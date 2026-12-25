@@ -6,7 +6,7 @@ import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { answered, CHILD_STATUS, childrenOf, isEnded, isSkipped, missingWith, NOT_READ, NOT_READ_NOTE, readMeeting, readOf, unsure, type Child, type Meeting, type Read } from "../../../lib/meeting";
+import { CHILD_STATUS, childrenOf, isEnded, isSkipped, missingWith, readLabel, readMeeting, readNote, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Read } from "../../../lib/meeting";
 import { AI_BADGE } from "../../../config/codes";
 import { can, useMe } from "../../../lib/session";
 import { Forbidden } from "../../MenuPage";
@@ -92,18 +92,18 @@ function Members({ run, done }: { run?: AiRun; done: boolean }) {
       <p className={form.small} role="status" aria-live="polite">
         {started.length}개 가운데 {ended}개 끝남{skipped > 0 && ` · 참여하지 않음 ${skipped}개`}{!done && ended === started.length && started.length > 0 && " · 보고서를 모으는 중…"}
       </p>
-      <ul className={styles.members}>{l.map((c) => <Member key={c.agentCd} c={c} read={answered(c) ? readOf(c, found) : "yes"} done={done} />)}</ul>
+      <ul className={styles.members}>{l.map((c) => <Member key={c.agentCd} c={c} read={readOf(c, found)} done={done} />)}</ul>
     </SectionCard>
   );
 }
 
 /** read: 자료를 읽지 않은 도우미의 글과 수는 확인된 결과로 읽히므로 보이지 않는다 (HX-32) */
-function Member({ c, read, done }: { c: Child; read: Read; done: boolean }) {
-  const id = `member-${c.agentCd}`, answer = read === "yes" && c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
+function Member({ c, read, done }: { c: Child; read: Read | null; done: boolean }) {
+  const id = `member-${c.agentCd}`, note = readNote(c, read, done), answer = (read === null || usable(read)) && wrote(c) && c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
   return (
     <li className={`${styles.member} ${isSkipped(c) ? styles.skipped : ""}`} aria-labelledby={id}>
-      <h3 id={id}>{c.name} <span className={c.status === "FAILED" || read === "no" ? table.badgeStrong : table.badge}>{read === "yes" ? CHILD_STATUS[c.status] : NOT_READ[read === "unknown" && !done ? "running" : read]}</span></h3>
-      {read !== "yes" && (read === "no" || done) && <p className={form.small}>{NOT_READ_NOTE[read]}</p>}
+      <h3 id={id}>{c.name} <span className={c.status === "FAILED" || read === "FAILED" || read === "NOT_READ" || read === "NO_BASIS" ? table.badgeStrong : table.badge}>{readLabel(c, read, done) ?? CHILD_STATUS[c.status]}</span></h3>
+      {note && <p className={form.small}>{note}{read !== "EMPTY" && read !== "UNKNOWN" && " 문제가 없다는 뜻이 아닙니다."}</p>}
       {c.status === "NOT_PERMITTED" && <p className={form.small}>이 자료를 볼 권한이 없어 시작하지 않았습니다. 문제가 없다는 뜻이 아닙니다.</p>}
       {c.status === "NOT_AVAILABLE" && <p className={form.small}>이 도우미를 지금 쓸 수 없어 건너뛰었습니다. 문제가 없다는 뜻이 아닙니다.</p>}
       {/* 총괄이 나누며 쓴 질문(c.question)은 보이지 않는다: 자료를 읽기 전에 AI가 쓴 글이라 근거가 없다 (AI-142 B) */}
@@ -122,7 +122,7 @@ function Member({ c, read, done }: { c: Child; read: Read; done: boolean }) {
 
 function Report({ run }: { run: AiRun }) {
   const answer = readAnswer(run.answer), found = readMeeting(run.answer), all = childrenOf(run) ?? [], missing = missingWith(run.missingParts ?? [], all, found);
-  const told = all.filter((c) => c.answer.text && !unsure(c, found)), at = (c: Child) => { const i = found?.order.indexOf(c.agentCd) ?? -1; return i < 0 ? told.length : i; };
+  const told = all.filter((c) => c.answer.text && usable(readOf(c, found)) && wrote(c)), at = (c: Child) => { const i = found?.order.indexOf(c.agentCd) ?? -1; return i < 0 ? told.length : i; };
   const parts = [...told].sort((a, b) => at(a) - at(b));   // 총괄이 고른 차례. 고르지 않은 부분도 뒤에 남는다 (AI-142 B)
   if (!answer) return <p className={form.alert} role="alert">보고서의 형식이 잘못되어 보여 드릴 수 없습니다.</p>;
   return (
@@ -130,6 +130,8 @@ function Report({ run }: { run: AiRun }) {
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {missing.join(", ")}. 이 부분에 문제가 없다는 뜻이 아닙니다.</p>}
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI가 고른 차례 · 글은 서버가 옮김"}</span> {answer.text}</p>
+        {found?.asked?.matched === false && <p className={form.notice} role="note"><strong>조회 기간이 질문과 다릅니다</strong> 질문한 기간은 {found.asked.label} ({found.asked.from} ~ {found.asked.to})입니다. 아래 기준의 기간으로 읽으세요.</p>}
+        {found?.systemCheck && <p className={form.small}><b>매일 검증</b> {systemCheckText(found.systemCheck).join(" · ")}{found.systemCheck.readAt && ` · ${shortDateTime(found.systemCheck.readAt)} 기준`}</p>}
         {parts.length > 0 && (
           <section>
             <h3>부분별 정리</h3>
