@@ -426,3 +426,19 @@ test("품절 줄이 있는 장바구니도 글자를 읽을 수 있다 (웹접�
   const axe = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
 });
+
+test("소셜 로그인의 작은 창은 로그인을 연장하지 않는다. 원래 창에서 로그인이 바뀌어도 마찬가지다", async ({ page }) => {
+  await page.route("**/api/members/token/refresh", (r) => json(r, {}, 401));
+  await page.goto(CUSTOMER);
+  await expect(page.getByRole("navigation", { name: "Account and bag" }).getByRole("link", { name: "Sign in" })).toBeAttached();
+  const n: string[] = [];
+  await page.context().route("**/api/members/token/refresh", (r) => (n.push(r.request().url()), json(r, {}, 401)));
+  await page.context().addInitScript(() => { window.close = () => undefined; });   // 창이 바로 닫히지 않게 해 두고 본다
+  const opened = page.waitForEvent("popup");
+  await page.evaluate(() => void window.open("/auth/callback?provider=NAVER&code=c&state=s", "monowave-social"));
+  const win = await opened;
+  await expect(win.getByText("Signing you in…").or(win.getByText("You can close this window."))).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("monowave.session", "changed"));
+  await win.waitForTimeout(800);
+  expect(n).toEqual([]);
+});
