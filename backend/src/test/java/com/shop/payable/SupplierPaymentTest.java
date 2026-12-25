@@ -141,6 +141,8 @@ class SupplierPaymentTest extends PayableTestSupport {
         assertThat(d).containsEntry("transferReferenceNo", p + "-2");
         assertThat(d.get("transferAttempt").toString()).contains("\"transferReferenceNo\":\"" + p + "\"", "RETURNED", "계좌번호 오류", "\"startedByAdminUserId\":1", "startedByAdminNm", "confirmedByAdminNm");
         assertThat(d.get("statusHistory").toString()).contains("증거 파일 SHA-256").doesNotContain("payment-evidence");
+        assertThat(d.get("transferAttempt").toString()).as("성공, 반송 두 기록이 같은 이체 번호이고 다음 번호는 -2").contains("\"result\":\"PAID\"", "\"result\":\"RETURNED\"", "evidenceSha256").doesNotContain("payment-evidence");
+        assertThat(payments.bankProof(p)).isEqualTo(PDF);
         as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF); return null; });
         assertThat(num(d, "paymentKrwAmt")).isEqualTo(4_180_000);
     }
