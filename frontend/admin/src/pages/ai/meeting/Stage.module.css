@@ -305,7 +305,23 @@
 }
 
 .top strong {
-  font-size: var(--fs28);
+  font-size: var(--fs40);
+  line-height: 1.2;
+}
+
+.top strong small {
+  margin-left: var(--sp10);
+  font-size: var(--fs18);
+  font-weight: 400;
+  color: var(--c-on-hero-sub);
+}
+
+/* 작은 상품 사진. 이름이 바로 옆에 있어 대체 글은 비운다 */
+.top img {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  background: var(--c-on-hero);
 }
 
 .top span {

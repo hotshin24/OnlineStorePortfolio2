@@ -125,12 +125,12 @@ const cross = (no: string, rt: string, rank: number | null, stock: string | null
 };
 const FOUR = [["PRICE_REVIEW", "가격 결재 도우미"], ["SALES_ANALYST", "매출 분석"], ["OPERATIONS_ASSISTANT", "운영 도우미"], ["DAILY_CHECK_EXPLAINER", "매일 검증 해설"]];
 for (const [name, args, want] of [
-  ["재고 3장", ["MW26FWSB103", "60", 1, "Black / M 3장", "2026-12-18 ~ 2026-12-24"], "최근 7일간 판매 금액 1위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 3장입니다."],
-  ["재고와 순위, 할인율, 기간이 다른 자료", ["MW26FWSB103", "35.5", 4, "Black / M 5장", "2026-12-11 ~ 2026-12-24"], "12월 11일~24일 판매 금액 4위인 상품에 35.5% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 5장입니다."],
-  ["지난 기간", ["MW26FWSB103", "60", 2, "Black / M 1장", "2026-11-01 ~ 2026-11-07"], "11월 1일~7일 판매 금액 2위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 1장입니다."],
-  ["달을 넘는 지난 7일", ["MW26FWSB103", "60", 2, "Black / M 1장", "2026-11-28 ~ 2026-12-04"], "11월 28일~12월 4일 판매 금액 2위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 1장입니다."],
-  ["기간을 읽지 못함", ["MW26FWSB103", "60", 1, "Black / M 3장", "-"], "할인 요청이 있는데 재고가 적음 · 할인 요청이 있는데 이미 잘 팔림. 현재 주문 가능 재고는 3장입니다."],
-  ["순위 없음", ["MW26FWSB103", "60", null, "Black / M 2장", "2026-12-18 ~ 2026-12-24"], "할인 요청이 있는데 재고가 적음. 현재 주문 가능 재고는 2장입니다."],
+  ["재고 3장", ["MW26FWSB103", "60", 1, "Black / M 3장", "2026-12-18 ~ 2026-12-24"], "최근 7일간 판매 금액 1위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 3개입니다."],
+  ["재고와 순위, 할인율, 기간이 다른 자료", ["MW26FWSB103", "35.5", 4, "Black / M 5장", "2026-12-11 ~ 2026-12-24"], "12월 11일~24일 판매 금액 4위인 상품에 35.5% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 5개입니다."],
+  ["지난 기간", ["MW26FWSB103", "60", 2, "Black / M 1장", "2026-11-01 ~ 2026-11-07"], "11월 1일~7일 판매 금액 2위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 1개입니다."],
+  ["달을 넘는 지난 7일", ["MW26FWSB103", "60", 2, "Black / M 1장", "2026-11-28 ~ 2026-12-04"], "11월 28일~12월 4일 판매 금액 2위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 1개입니다."],
+  ["기간을 읽지 못함", ["MW26FWSB103", "60", 1, "Black / M 3장", "-"], "할인 요청이 있는데 재고가 적음 · 할인 요청이 있는데 이미 잘 팔림. 현재 주문 가능 재고는 3개입니다."],
+  ["순위 없음", ["MW26FWSB103", "60", null, "Black / M 2장", "2026-12-18 ~ 2026-12-24"], "할인 요청이 있는데 재고가 적음. 현재 주문 가능 재고는 2개입니다."],
   ["재고 없음", ["MW26FWSB103", "60", 1, null, "2026-12-18 ~ 2026-12-24"], "최근 7일간 판매 금액 1위인 상품에 60% 할인 요청이 접수되었습니다."],
 ] as [string, Parameters<typeof cross>, string][])
   test(`회의실의 결론은 조회한 값으로 쓴다: ${name}`, async ({ page }) => {
@@ -145,7 +145,7 @@ for (const [name, args, want] of [
     const card = page.getByRole("region", { name: args[0], exact: true });
     await expect(card.getByRole("status")).toHaveText(want);
     await expect(card).toContainText("가짜 모델 답 · 시험용");
-    if (name === "재고 3장") await expect(card).toContainText("7장 판매 · 조회 기간 12월 18일~24일");
+    if (name === "재고 3장") await expect(card).toContainText("7개 판매 · 조회 기간 12월 18일~24일");
     if (name === "지난 기간") await expect(card).toContainText("11월 1일~7일 판매 금액 순위");
     if (name === "기간을 읽지 못함") await expect(card).not.toContainText("1위");
     await expect(card).toContainText("최종 승인 권한은 관리자에게 있습니다.");
@@ -222,6 +222,37 @@ test("회의실: 0건을 조회한 에이전트는 실패가 아니고, 보고�
   await expect(card).not.toContainText(/확인하지 못함|완료/);
   await expect(page.getByText("4개 중 3개 완료 · 조회 여부 알 수 없음 1개")).toBeVisible();
 });
+
+// 회의실-2 A: 상품명과 사진은 품번이 정확히 같은 상품의 것만, 세는 말은 대분류로. 확인하지 못하면 품번으로
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+for (const [name, path, items, media, title, unit, img] of [
+  ["가방", "BAG/BAG", ["MW26FWSB103"], "THUMBNAIL", "Loafer Bag MW26FWSB103", "개", 1],
+  ["옷", "TOP/KNIT", ["MW26FWSB103"], "THUMBNAIL", "Loafer Bag MW26FWSB103", "장", 1],
+  ["신발", "SHOES/BOOTS", ["MW26FWSB103"], "THUMBNAIL", "Loafer Bag MW26FWSB103", "켤레", 1],
+  ["비슷한 품번만 있음", "TOP/KNIT", ["MW26FWSB1034"], "THUMBNAIL", "MW26FWSB103", "개", 0],
+  ["다른 컬러의 사진만 있음", "BAG/BAG", ["MW26FWSB103"], "OTHER", "Loafer Bag MW26FWSB103", "개", 0],
+] as [string, string, string[], string, string, string, number][])
+  test(`회의실의 종합 카드: 상품명, 사진, 세는 말: ${name}`, async ({ page }) => {
+    await adminSession(page, ["PRD_STYLE:READ"], ROOM);
+    await page.route("**/api/admin/styles?*", (r) => json(r, { page: 1, size: 20, totalCnt: 1, items: items.map((STYLE_NO) => ({ STYLE_ID: 103, STYLE_NO, STYLE_NM: "Loafer Bag", CATEGORY_ID: 5 })) }));
+    await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], colors: [], mds: [], columns: {}, codes: {}, categories: [{ CATEGORY_ID: 5, CATEGORY_PATH_KEY_VAL: path }] }));
+    await page.route("**/api/admin/styles/103", (r) => json(r, { style: { STYLE_ID: 103, STYLE_NO: "MW26FWSB103" }, content: {}, saleDetail: {}, colors: [{ STYLE_COLOR_ID: 1, COLOR_DISPLAY_NM: "Black" }, { STYLE_COLOR_ID: 2, COLOR_DISPLAY_NM: "Red" }],
+      media: [{ MEDIA_TYPE_CD: "THUMBNAIL", FILE_REVIEW_STATUS_CD: "PASSED", MEDIA_URL: "red.png", STYLE_COLOR_ID: 2 }, ...(media === "OTHER" ? [] : [{ MEDIA_TYPE_CD: "THUMBNAIL", FILE_REVIEW_STATUS_CD: "PASSED", MEDIA_URL: "black.png", STYLE_COLOR_ID: 1 }])] }));
+    await page.route("**/media/*", (r) => r.fulfill({ contentType: "image/png", body: PIXEL }));
+    const all = FOUR.map(([cd, nm]) => part(cd, nm, "SUCCEEDED", done("", "조회했습니다.")));
+    await fakeAi(page, "admin", [{ ...ok(cross("MW26FWSB103", "60", 1, "Black / FREE 3장", "2026-12-18 ~ 2026-12-24"), { children: all }), status: "SUCCEEDED" }]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    const card = page.getByRole("region", { name: title, exact: true });
+    await expect(card.getByRole("status")).toContainText(`현재 주문 가능 재고는 3${unit}입니다.`);
+    await expect(card).toContainText(`7${unit} 판매`);
+    await expect(card.locator("img")).toHaveCount(img);
+    if (img) await expect(card.locator("img")).toHaveAttribute("src", "/media/black.png");
+    await noOverflow(page);
+    await page.waitForTimeout(1200);
+    await shot(page, `회의실_상품이름_${name}`);
+  });
 
 // 서버가 조회 상태를 주면 다섯 상태를 다른 말로 보인다 (HX-32, STB-158). 카드, 막대, 보고서, 다시 연 화면이 같다
 const READING: [string, object, string, RegExp | null][] = [
@@ -344,6 +375,26 @@ for (const [w, h] of [[1366, 768], [1920, 1080], [960, 540]] as const)
     await expect(page.locator("details[open]").first()).toBeVisible();
     await noOverflow(page);
     await shot(page, `회의실_${w}`);
+  });
+
+// 가격결재-1 A: 같은 상품의 할인율과 한도끼리, 차이는 %p로
+for (const [name, basis, has, not] of [
+  ["한 상품 초과", [[1, "60.00", "50", "Y"]], ["요청 할인율60%", "적용 한도50%", "한도를 넘은 폭10%p"], "상품 1개"],
+  ["상품 여럿", [[1, "30", "40", "N"], [2, "55.5", "40", "Y"], [3, "60", "50", "Y"]], ["MW26FWKN002", "상품 3개 가운데 한도를 가장 많이 넘은 것", "한도를 넘은 폭15.5%p", "MW26FWKN003요청 60% · 한도 50%10%p 초과", "MW26FWKN001요청 30% · 한도 40%한도까지 10%p"], "10% 초과"],
+  ["한도 안", [[1, "30", "40", "N"]], ["한도와의 차이10%p"], "넘은 폭"],
+] as [string, [number, string, string, string][], string[], string][])
+  test(`가격 결재: 할인율, 한도, 넘은 폭: ${name}`, async ({ page }) => {
+    await adminSession(page, ["PRD_PRICE_CHANGE:READ", "PRD_PRICE_CHANGE:APPROVE"], []);
+    await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
+    await page.route("**/api/admin/price-change-requests/PCR-1", (r) => json(r, { requestNo: "PCR-1", title: "연말 특가", approvalStatusCd: "PENDING", revokedAt: null, requestedByAdminUserId: 9, endChanges: [],
+      rows: basis.map(([id]) => ({ priceHistId: id, styleId: id, styleNo: `MW26FWKN00${id}`, priceRowTypeCd: "SALE", priceChangeReasonCd: "PROMOTION" })),
+      approvalBasis: basis.map(([id, rate, limit, over]) => ({ "스타일 ID": id, "최대 할인율": rate, "적용 한도": limit, "한도 초과": over })) }));
+    await page.goto(`${ADMIN}/products/price-changes/PCR-1`);
+    const box = page.getByRole("region", { name: /^할인율과 한도/ });
+    for (const x of has) await expect(box).toContainText(x);
+    await expect(box).not.toContainText(not);
+    await noOverflow(page);
+    await shot(page, `가격결재_${name}`);
   });
 
 test("홈의 [오늘 급한 일 정리]: 누를 때만 묻고, 표의 줄마다 상세 화면으로 간다", async ({ page }) => {
