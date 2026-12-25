@@ -164,3 +164,107 @@ test("조회 권한만 있으면 처리 칸이 없고, 월 마감 권한이 없�
   await expect(page.getByRole("link", { name: "월 마감" })).toHaveCount(0);
   await clean(page);
 });
+
+const page1 = (items: unknown[]) => ({ dataSourceCd: "MOCK", page: 1, size: 50, totalCnt: items.length, items });
+const bank = (over = {}) => ({ bankTransactionId: 7, transactedAt: "2026-12-03T14:20:00", companyAccountCd: "MAIN", companyAccountNm: "주거래 계좌", bankDirectionCd: "WITHDRAWAL", transactionAmt: 1000000, bankSummaryCn: "SP2611-0001", counterpartAccountMaskedVal: "****1234", transferReferenceNo: "SP2611-0001", matchStatusCd: "UNMATCHED", bankMatchTargetCd: null, matchedText: null, unidentified: true, actions: { match: null }, ...over });
+async function recon(page: Page, perms: string[]) {
+  const s = { sent: [] as { path: string; body: unknown }[], fail: null as unknown, bank: [bank()] };
+  await adminSession(page, perms);
+  await page.route("**/api/admin/settlement-differences?*", (r) => json(r, { ...page1([]), openCnt: 3 }));
+  await page.route(/\/api\/admin\/settlement-files(\?.*)?$/, (r) => {
+    if (r.request().method() === "GET") return json(r, page1([{ externalFileId: 1, externalFileTypeCd: "COURIER_BILL", vendorNm: "시연 택배", periodStartDt: "2026-11-01", periodEndDt: "2026-11-30", fileSn: 2, externalFileStatusCd: "FAILED", fileNm: "nov.csv", receivedAt: "2026-12-02T09:00:00", uploadedByAdminNm: "정재무", loadErrorCn: "합계가 줄의 합과 다릅니다." }]));
+    s.sent.push({ path: "files", body: r.request().postData() });
+    return s.fail ? json(r, s.fail, 400) : json(r, { lineCnt: 120 }, 201);
+  });
+  await page.route("**/api/admin/settlement-files/options", (r) => json(r, { vendors: [{ externalVendorId: 41, vendorNm: "시연 택배", fileTypeCds: ["COURIER_BILL"] }, { externalVendorId: 71, vendorNm: "시연 PG", fileTypeCds: ["PG_SETTLEMENT"] }] }));
+  await page.route(/\/api\/admin\/settlement-runs(\?.*)?$/, (r) => {
+    if (r.request().method() === "POST") { s.sent.push({ path: "runs", body: r.request().postDataJSON() }); return json(r, {}, 202); }
+    return json(r, page1([{ settlementRunId: 3, reconciliationKindCd: "COURIER_BILL", vendorNm: "시연 택배", periodStartDt: "2026-11-01", periodEndDt: "2026-11-30", runSn: 1, settlementRunStatusCd: "COMPLETED", ourCnt: 100, ourAmt: 250000, counterpartCnt: 100, counterpartAmt: 250300, differenceCnt: 1, differenceAmt: 300, startedAt: "2026-12-02T09:10:00", superseded: true }]));
+  });
+  await page.route(/\/api\/admin\/bank-transactions(\?.*)?$/, (r) => json(r, page1(s.bank)));
+  await page.route("**/api/admin/bank-transactions/7/match-candidates", (r) => json(r, [
+    { candidateKey: "SP:1", targetNm: "생산 협력사 대금", targetText: "SP2611-0001 한빛어패럴", amt: 1000000 },
+    { candidateKey: "SP:2", targetNm: "생산 협력사 대금", targetText: "SP2611-0002 한빛어패럴", amt: 990000 },
+    { candidateKey: "SP:3", targetNm: "생산 협력사 대금", targetText: "SP2611-0003 한빛어패럴", amt: 1000000, blockedReason: "이미 12-02 출금과 맞춰진 지급입니다." },
+  ]));
+  await page.route(/bank-transactions\/7\/(match|unmatch)$/, (r) => { s.sent.push({ path: r.request().url().split("/").pop()!, body: r.request().postDataJSON() }); return s.fail ? json(r, s.fail, 409) : json(r, {}); });
+  return s;
+}
+
+test("파일 올리기: 틀린 줄이 있으면 그 줄을 보이고 받지 않으며, 세금계산서 칸은 짝을 맞춰야 한다", async ({ page }) => {
+  const s = await recon(page, FINANCE);
+  await page.goto(`${ADMIN}/settlement-files`);
+  await expect(page.getByRole("region", { name: "받은 파일 목록" })).toContainText("합계가 줄의 합과 다릅니다.");
+  await clean(page);
+  await page.getByRole("button", { name: "파일 올리기" }).click();
+  const d = page.getByRole("dialog", { name: "파일 올리기" }), go = d.getByRole("button", { name: "올리기", exact: true });
+  const pick = async (name: string, option: string) => { await d.getByRole("combobox", { name }).click(); await page.getByRole("option", { name: option }).click(); };
+  await pick("종류", "은행 거래 내역");
+  await expect(d.getByRole("combobox", { name: "보낸 곳" })).toHaveCount(0);
+  await expect(d).toContainText("상대 계좌번호는 가린 값만 저장합니다.");
+  await pick("종류", "택배 청구서");
+  await d.getByRole("combobox", { name: "보낸 곳" }).click();
+  await expect(page.getByRole("option", { name: "시연 PG" })).toHaveCount(0);
+  await page.getByRole("option", { name: "시연 택배" }).click();
+  await d.getByLabel("기간 시작").fill("2026-11-01");
+  await d.getByLabel("기간 끝").fill("2026-11-30");
+  await d.getByLabel("파일 (.xlsx 또는 .csv)").setInputFiles({ name: "nov.csv", mimeType: "text/csv", buffer: Buffer.from("a,b") });
+  await d.getByLabel("세금계산서 승인번호 (선택)").fill("DEMO-1");
+  await expect(go).toBeDisabled();
+  await d.getByLabel("세금계산서 작성 일자 (선택)").fill("2026-11-30");
+  await d.getByLabel("청구 공급가액 (선택)").fill("250000");
+  await d.getByLabel("청구 부가세 (선택)").fill("25000");
+  await clean(page);
+  s.fail = { code: "EXCEL_ROWS_INVALID", detail: "틀린 줄이 1개 있어 받지 않았습니다.", errors: [{ rowNo: 14, message: "송장번호가 비었습니다." }] };
+  await go.click();
+  await expect(d.getByRole("region", { name: "틀린 줄" })).toContainText("송장번호가 비었습니다.");
+  s.fail = null;
+  await go.click();
+  await expect(page.getByRole("status").filter({ hasText: "120줄입니다." })).toBeVisible();
+  expect(s.sent[1].body).toContain('"externalVendorId":41');
+});
+
+test("은행 거래: 이미 맞춰진 지급은 고를 수 없고, 금액이 다르면 끝난 것으로 바뀌지 않는다고 알린다", async ({ page }) => {
+  const s = await recon(page, FINANCE);
+  await page.goto(`${ADMIN}/bank-transactions`);
+  await expect(page.getByRole("region", { name: "은행 거래 목록" })).toContainText("우리 기록 없음");
+  await expect(page.getByRole("navigation", { name: "대사" })).toContainText("차이 건3");
+  await clean(page);
+  await page.getByRole("button", { name: "맞추기" }).click();
+  const d = page.getByRole("dialog", { name: "거래 맞추기" }), go = d.getByRole("button", { name: "맞추기" });
+  await expect(d.getByRole("radio", { name: /SP2611-0003/ })).toBeDisabled();
+  await expect(d).toContainText("이미 12-02 출금과 맞춰진 지급입니다.");
+  await d.getByRole("radio", { name: /SP2611-0002/ }).check();
+  await expect(d).toContainText("지급이나 환불은 끝난 것으로 바뀌지 않습니다.");
+  await d.getByRole("radio", { name: /SP2611-0001/ }).check();
+  await expect(d.getByText("지급이나 환불은 끝난 것으로 바뀌지 않습니다.")).toHaveCount(0);
+  await expect(go).toBeDisabled();
+  await d.getByLabel("맞춘 근거 (필수)").fill("적요의 번호와 금액이 같음");
+  await clean(page);
+  await go.evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
+  await expect(page.getByRole("status").filter({ hasText: "거래를 맞췄습니다." })).toBeVisible();
+  expect(s.sent).toEqual([{ path: "match", body: { candidateKey: "SP:1", seenMatchStatusCd: "UNMATCHED", memoCn: "적요의 번호와 금액이 같음" } }]);
+});
+
+test("대사 실행: 앞 실행은 남고, 조회 권한만 있으면 실행과 올리기 단추가 없다", async ({ page }) => {
+  const s = await recon(page, FINANCE);
+  await page.goto(`${ADMIN}/settlement-runs`);
+  await expect(page.getByRole("region", { name: "대사 실행 목록" })).toContainText("다시 돌림");
+  await page.getByRole("button", { name: "대사 실행" }).click();
+  const d = page.getByRole("dialog", { name: "대사 실행" });
+  await d.getByRole("combobox", { name: "대사 종류" }).click();
+  await page.getByRole("option", { name: "택배 청구" }).click();
+  await d.getByLabel("기간 시작").fill("2026-11-30");
+  await d.getByLabel("기간 끝").fill("2026-11-01");
+  await expect(d.getByRole("button", { name: "실행", exact: true })).toBeDisabled();
+  await d.getByLabel("기간 시작").fill("2026-11-01");
+  await d.getByLabel("기간 끝").fill("2026-11-30");
+  await d.getByRole("button", { name: "실행", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "대사를 시작했습니다." })).toBeVisible();
+  expect(s.sent[0].body).toEqual({ reconciliationKindCd: "COURIER_BILL", periodStartDt: "2026-11-01", periodEndDt: "2026-11-30" });
+  await recon(page, APPROVER);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "대사 실행 목록" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "대사 실행" })).toHaveCount(0);
+  await clean(page);
+});

@@ -68,9 +68,12 @@ import { PurchaseOrderListPage } from "./pages/purchase-orders/PurchaseOrderList
 import { InspectionPage } from "./pages/receipts/InspectionPage";
 import { PurchaseLedgerPage } from "./pages/payables/PurchaseLedgerPage";
 import { SupplierAccountListPage } from "./pages/payables/SupplierAccountListPage";
+import { BankPage } from "./pages/settlement/BankPage";
 import { ClosingDetailPage } from "./pages/settlement/ClosingDetailPage";
 import { ClosingListPage } from "./pages/settlement/ClosingListPage";
 import { DifferencePage } from "./pages/settlement/DifferencePage";
+import { FilePage } from "./pages/settlement/FilePage";
+import { RunPage } from "./pages/settlement/RunPage";
 import { SupplierAccountCheckPage } from "./pages/suppliers/SupplierAccountCheckPage";
 import { SupplierPaymentDetailPage } from "./pages/payables/SupplierPaymentDetailPage";
 import { SupplierPaymentEditPage, SupplierPaymentNewPage } from "./pages/payables/SupplierPaymentFormPage";
@@ -238,7 +241,12 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "settlement-closings", element: <ClosingListPage /> },
     { path: "settlement-closings/:ym", element: <ClosingDetailPage /> },
   ],
-  SCM_SETTLEMENT_RECONCILIATION: [{ path: "settlement-differences", element: <DifferencePage /> }],
+  SCM_SETTLEMENT_RECONCILIATION: [
+    { path: "settlement-differences", element: <DifferencePage /> },
+    { path: "settlement-runs", element: <RunPage /> },
+    { path: "settlement-files", element: <FilePage /> },
+    { path: "bank-transactions", element: <BankPage /> },
+  ],
   SCM_IMPORT_COST: [{ path: "receipt-costs", element: <ReceiptCostListPage /> }],
   SCM_WAREHOUSE_WORK: [
     { path: "receipts", element: <ReceiptListPage /> },

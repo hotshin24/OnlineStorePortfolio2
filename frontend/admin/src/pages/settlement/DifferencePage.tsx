@@ -8,6 +8,7 @@ import { date, num } from "../../lib/format";
 import { DIFFERENCE_KEYS, fetchDifferences, side, signed } from "../../lib/settlement";
 import { useSearchForm } from "../../lib/useSearchForm";
 import { DifferenceDialog } from "./DifferenceDialog";
+import { ReconTabs } from "./ReconTabs";
 import { Again, DataTable, EmptyRow, FakeVendor, NotReady, SourceNote } from "./SettlementParts";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -25,6 +26,7 @@ export function DifferencePage() {
   return (
     <>
       <h1 className={styles.title}>대사 차이</h1>
+      <ReconTabs />
       {data && <SourceNote data={data} />}
       <form className={styles.filters} aria-label="차이 건 검색" onSubmit={sf.submit(refetch)}>
         <SelectField label="대사 종류" value={draft.kind} onChange={(v) => set("kind", v)} empty="전체" list={RECONCILIATION_KIND} />
