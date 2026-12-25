@@ -1,5 +1,5 @@
-"""2차 기준값 16개의 단일 출처 (NS-127 A, 2026-12-25 13:03 승인). 여러 도메인의 정책 그룹에 더하는 값이라 한 곳에 둔다.
-번호 106621~106636은 2번이 나눔(106621~106660). ddl/codes.py의 policies()가 읽어 정책값 목록과 V 파일에 넣는다. 허용 범위와 화면 수정 금지는 util/policy_range.py"""
+"""2차 기준값 21개의 단일 출처 (NS-127 A 16개, NS-130 A 3개, 2026-12-25 승인). 여러 도메인의 정책 그룹에 더하는 값이라 한 곳에 둔다.
+번호 106621~106639는 2번이 나눔(106621~106660). ddl/codes.py의 policies()가 읽어 정책값 목록과 V 파일에 넣는다. 허용 범위와 화면 수정 금지는 util/policy_range.py"""
 # (그룹, 키, 한글, 영문, 값, 단위, 설명, 근거, 쓰는 테이블)
 V = [
  ('MEMBER_POLICY', 'EMPLOYEE_DISCOUNT_RATE', '임직원 할인율', 'Employee Discount Rate', '30', 'PERCENT', '새 주문부터. 주문할 때 할인액을 주문에 저장하므로 바꿔도 이미 있는 주문은 그대로다', '주문 PM-204 A, NS-127 A', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'),
@@ -18,6 +18,16 @@ V = [
  ('PAYMENT_POLICY', 'TAX_INVOICE_INQUIRY_HOURS', '세금계산서 발급 결과 조회 시각', 'Tax Invoice Inquiry Hours', '24', 'HOUR', '발급을 요청하고 결과를 모르면 이 시간 뒤에 다시 묻는다', '결제 PYC-232 A, NS-127 A', 'PAY_TAX_INVOICE'),
  ('PROMOTION_POLICY', 'COUPON_PACK_CATCH_UP_DAYS', '쿠폰팩 늦은 발급 기간', 'Coupon Pack Catch-Up Days', '7', 'DAY', '발급 배치가 멈췄던 날의 쿠폰을 이 일수 안에서 채워 준다', '쿠폰 PM-197 A, NS-127 A', 'PRM_COUPON_PACK'),
  ('PROMOTION_POLICY', 'DISCOUNT_STAT_CHANGE_RETENTION_PERIOD', '할인 통계 재계산 기록 보관 기간', 'Discount Statistics Change Retention Period', '90', 'DAY', '이 일수가 지난 재계산 기록을 지운다', '할인 PM-189 A, NS-127 A', 'PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE'),
+ ('PAYMENT_POLICY', 'POINT_EXPIRY_FIRST_NOTICE_DAYS', '적립금 소멸 첫 안내 일수', 'Point Expiry First Notice Days', '30', 'DAY', '적립금이 사라지기 이 일수 전에 처음 알린다. 금액과 상관없이 알리고 같은 날 것은 한 건으로 합친다. 두 번째 안내 일수보다 커야 한다', '결제 PYC-250 B, PYC-251 A, NS-130 A', 'PAY_POINT_LEDGER'),
+ ('PAYMENT_POLICY', 'POINT_EXPIRY_SECOND_NOTICE_DAYS', '적립금 소멸 두 번째 안내 일수', 'Point Expiry Second Notice Days', '7', 'DAY', '적립금이 사라지기 이 일수 전에 다시 알린다. 그때 남은 금액을 다시 세고 0원이면 보내지 않는다', '결제 PYC-250 B, NS-130 A', 'PAY_POINT_LEDGER'),
+ ('CLAIM_POLICY', 'COURIER_LOSS_REVIEW_DAYS', '택배사 분실 다툼의 심사 목표 일수', 'Courier Loss Review Days', '7', 'DAY', '고객과 택배사의 말이 다를 때 담당자가 정할 목표 일수. 넘기면 알린다', '클레임 CL-220 A, NS-130 A', 'CLM_CLAIM_ITEM'),
 ]
+# 뒤에 더한 값 (C-350 A, NS-131 A, 2026-12-25 14:52 승인). V229는 이미 시험 중이라 V233에 담는다
+NEXT = [
+ ('MEMBER_POLICY', 'EVIDENCE_EXTENSION_MAX_DAYS', '증빙 연장 한 번의 최대 일수', 'Evidence Extension Maximum Days', '30', 'DAY', '신원 서류의 보관을 한 번에 이 일수까지만 늘린다. 저절로 늘리지 않고 매번 다른 관리자가 승인한다. 까닭이 풀리면 이 일수 전이라도 지운다. 법정 보존 기간이 아니다', '회원 C-350 A, NS-131 A', 'SYS_EVIDENCE_RETENTION_EXTENSION'),
+ ('MEMBER_POLICY', 'EVIDENCE_EXTENSION_MAX_COUNT', '증빙 연장 최대 횟수', 'Evidence Extension Maximum Count', '2', 'COUNT', '한 서류의 보관을 이 횟수까지만 늘린다. 이어 간 연장을 모두 센다', '회원 C-350 A, NS-131 A', 'SYS_EVIDENCE_RETENTION_EXTENSION'),
+]
+ALL = V + NEXT
 ID = {(v[0], v[1]): 106621 + n for n, v in enumerate(V)}
-assert len(V) == 16 and all(len(v[1]) <= 50 for v in V)
+ID.update({(v[0], v[1]): 106647 + n for n, v in enumerate(NEXT)})
+assert len(V) == 19 and all(len(v[1]) <= 50 for v in ALL)

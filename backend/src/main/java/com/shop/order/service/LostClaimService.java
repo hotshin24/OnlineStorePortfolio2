@@ -14,7 +14,6 @@ import com.shop.notification.domain.NotificationType;
 import com.shop.notification.domain.Recipient;
 import com.shop.notification.service.NotificationService;
 import com.shop.order.mapper.OrderMapper;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -62,10 +61,10 @@ public class LostClaimService {
     private final ConsumerWithdrawalReturnService refunds;
     private final NotificationService notifications;
     private final Clock clock;
-    private final int targetDays;
+    private final com.shop.common.code.PolicyValues policy;
 
     public LostClaimService(LostClaimMapper mapper, ClaimMapper claims, OrderMapper orders, ReturnRequestService returns, ConsumerWithdrawalReturnService refunds, NotificationService notifications, Clock clock,
-                            @Value("${shop.claim.lost-claim-review-target-days:7}") int targetDays) {
+                            com.shop.common.code.PolicyValues policy) {
         this.mapper = mapper;
         this.claims = claims;
         this.orders = orders;
@@ -73,7 +72,7 @@ public class LostClaimService {
         this.refunds = refunds;
         this.notifications = notifications;
         this.clock = clock;
-        this.targetDays = targetDays;
+        this.policy = policy;
     }
 
     /** @param stage START, REVIEW, REJECTED, APPROVED. 비우면 모두 @param scopes 담당 창고. 전체 담당이면 null */
@@ -82,7 +81,7 @@ public class LostClaimService {
         int p = page == null ? 1 : Math.max(1, page), n = size == null ? 50 : Math.min(100, Math.max(1, size));
         if (scopes != null && scopes.isEmpty()) return new Page(p, n, 0, List.of());
         String s = stage == null || stage.isBlank() ? null : stage;
-        return new Page(p, n, mapper.count(s, scopes), mapper.list(s, scopes, targetDays, LocalDateTime.now(clock).toLocalDate(), n, (long) (p - 1) * n));
+        return new Page(p, n, mapper.count(s, scopes), mapper.list(s, scopes, targetDays(), LocalDateTime.now(clock).toLocalDate(), n, (long) (p - 1) * n));
     }
 
     @Transactional(readOnly = true)
@@ -197,9 +196,11 @@ public class LostClaimService {
             case REQUESTED -> { asked = s.occurredAt; decided = null; }
             default -> decided = s.occurredAt;
         }
-        return new Review(base == null ? null : base.toLocalDate().plusDays(targetDays), asked, decided,
+        return new Review(base == null ? null : base.toLocalDate().plusDays(targetDays()), asked, decided,
                 asked == null ? null : ChronoUnit.DAYS.between(asked.toLocalDate(), (decided == null ? now() : decided).toLocalDate()));
     }
+
+    private int targetDays() { return policy.number(com.shop.common.code.PolicyKey.CLAIM_COURIER_LOSS_REVIEW_DAYS); }
 
     private static String last(List<Step> steps) { return steps.isEmpty() ? null : steps.get(steps.size() - 1).reasonCd; }
 
