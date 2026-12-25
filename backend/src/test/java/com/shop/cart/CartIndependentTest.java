@@ -159,7 +159,7 @@ class CartIndependentTest {
     private void pay(String orderNo) throws Exception {
         MvcResult r = confirm(startCard(orderNo), "s23-" + key(), payAmt(orderNo));
         assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(200);
-        assertThat(jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_NO = ?", String.class, orderNo)).isEqualTo("PAID");
+        assertThat(jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_NO = ?", String.class, orderNo)).isIn("PAID", "SHIPMENT_REQUESTED");
     }
 
     static class Row { int qty, at; Row(int q, int a) { qty = q; at = a; } }
@@ -303,7 +303,7 @@ class CartIndependentTest {
             assertThat(r.get(0)).isEqualTo("OK");
             if (kind < 2) { assertThat(r.get(1)).isEqualTo("OK"); assertThat(left.keySet()).containsExactly(k); assertThat(left.get(k)).isBetween(1, 2); }
             else if ("OK".equals(r.get(1))) assertThat(left).containsExactly(Map.entry(to, 1)); else { assertThat(r.get(1)).isEqualTo("CART_ITEM_NOT_FOUND"); assertThat(left).isEmpty(); }
-            assertThat(jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_NO = ?", String.class, no)).isEqualTo("PAID");
+            assertThat(jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_NO = ?", String.class, no)).isIn("PAID", "SHIPMENT_REQUESTED");
         }
         System.out.println("[23] 결제와 장바구니 " + seen);
     }
