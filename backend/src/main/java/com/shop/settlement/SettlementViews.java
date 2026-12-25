@@ -16,7 +16,7 @@ public final class SettlementViews {
     /** 조회 한 줄. MyBatis가 이름으로 채운다 */
     public static class Closing {
         public long settlementClosingId;
-        public String closingYm, settlementClosingStatusCd, preClosedByAdminNm, closedByAdminNm, handedOverByAdminNm, finalizedByAdminNm, closingNoteCn, closeCancelReasonCn;
+        public String accountingPolicyVer, closingYm, settlementClosingStatusCd, preClosedByAdminNm, closedByAdminNm, handedOverByAdminNm, finalizedByAdminNm, closingNoteCn, closeCancelReasonCn;
         public LocalDateTime preClosedAt, closedAt, handedOverAt, finalizedAt;
         public Integer openDifferenceCnt;
         public int closeCancelCnt;
@@ -43,6 +43,8 @@ public final class SettlementViews {
 
     public static class Revenue {
         public String salesChannelCd, brandNm, taxationTypeCd;
+        /** 반품액에 이미 포함된 이행 조정과 그 정정의 합계. 매출에 다시 더하지 않는다. */
+        public long preOpeningReturnAmt;
         public long salesAmt, discountAmt, pointAmt, netSalesAmt, vatAmt, returnAmt;
         public Long costOfGoodsSoldAmt, freightAmt;
         public int unknownCostItemCnt;

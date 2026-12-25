@@ -32,6 +32,7 @@ class RevenueTest {
     @Autowired RevenueService service;
     @Autowired JdbcTemplate jdbc;
     @Autowired RevenueMapper mapper;
+    @Autowired SettlementMapper settlement;
 
     @Test
     @DisplayName("시험 DB에서도 가짜 허용 설정을 쓰지 않으면 승인된 가짜 결제를 제외하고 실적은 남기지 않는다")
@@ -229,6 +230,12 @@ class RevenueTest {
         assertThat(n(adjustment, "NET_REVENUE_AMT")).isEqualTo(-29000);
         assertThat(service.recognize(7, YearMonth.of(2026, 12), w -> { })).isZero();
         assertThat(rows()).isOne();
+        service.aggregateOpenMonths();
+        List<SettlementViews.Revenue> monthly = settlement.findRevenues("202612");
+        assertThat(monthly).hasSize(1);
+        assertThat(monthly.getFirst().preOpeningReturnAmt).isEqualTo(-29000);
+        assertThat(monthly.getFirst().returnAmt).isEqualTo(-29000);
+        assertThat(monthly.getFirst().netSalesAmt).isEqualTo(-29000);
     }
 
     @Test

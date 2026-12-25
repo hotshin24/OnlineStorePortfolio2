@@ -62,7 +62,8 @@ public class SettlementQueryService {
         Facts f = withJournals(c, facts(c.closingYm));
         List<Check> checks = checks(c, f);
         ClosingRow r = row(c, f);
-        return new ClosingDetail(SettlementViews.DB, source.fakeVendorYn(), JournalPolicy.CURRENT, JournalPolicy.reviewed(JournalPolicy.CURRENT) ? "Y" : "N", r.closingYm(), r.settlementClosingStatusCd(), r.preClosedAt(), r.preClosedByAdminNm(), r.closedAt(), r.closedByAdminNm(),
+        String policy = "OPEN".equals(c.settlementClosingStatusCd) ? JournalPolicy.CURRENT : c.accountingPolicyVer;
+        return new ClosingDetail(SettlementViews.DB, source.fakeVendorYn(), policy, JournalPolicy.reviewed(policy) ? "Y" : "N", r.closingYm(), r.settlementClosingStatusCd(), r.preClosedAt(), r.preClosedByAdminNm(), r.closedAt(), r.closedByAdminNm(),
                 r.handedOverAt(), r.handedOverByAdminNm(), r.finalizedAt(), r.finalizedByAdminNm(), r.openDifferenceCnt(), r.blockCnt(), r.closeCancelCnt(), c.rowVer, c.closingNoteCn, c.closeCancelReasonCn,
                 f.calculatedAt, f.openDifferenceAmt, f.unknownCostItemCnt, f.provisionalReceiptCnt, f.estimatedCostItemCnt, f.pendingAdjustmentCnt, f.pendingOpeningBalanceCnt, checks,
                 mapper.findRevenues(c.closingYm), mapper.findBalances(c.closingYm), mapper.findVats(c.closingYm), mapper.findJournals(c.settlementClosingId), f.debitTotalAmt, f.creditTotalAmt,
