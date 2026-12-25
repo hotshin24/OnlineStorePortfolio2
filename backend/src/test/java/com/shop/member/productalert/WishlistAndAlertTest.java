@@ -732,6 +732,7 @@ class WishlistAndAlertTest {
     void toggleRaces() throws Exception {
         Map<String, Integer> seen = new java.util.TreeMap<>();
         for (int i = 0; i < 12; i++) {
+            soldOut();
             Member a = join();
             long id = request(a);
             boolean endsOn = i % 2 == 0;
