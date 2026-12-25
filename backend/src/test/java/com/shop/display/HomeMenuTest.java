@@ -378,6 +378,18 @@ class HomeMenuTest {
     }
 
     @Test
+    @DisplayName("기획전 칸: 끝난 기획전(501)과 아직 열지 않은 기획전(502)은 배너에서도 목록에서도 빠지고, 다른 칸은 그대로 보인다")
+    void endedExhibition() {
+        List<HomePageService.ItemInput> two = java.util.stream.Stream.of(501L, 502L).map(e -> new HomePageService.ItemInput(null, null, e, null, null, null, null, null, null, IMG, IMG, "사진", null, null)).toList();
+        List<HomePageService.ItemInput> bare = java.util.stream.Stream.of(501L, 502L).map(e -> new HomePageService.ItemInput(null, null, e, null, null, null, null, null, null, null, null, null, null, null)).toList();
+        approved(NOW.minusHours(1), null, banner(two.get(0), two.get(1), open(null, null, "/category")),
+                new SectionInput("EXHIBITION_LIST", null, "기획전", null, null, null, null, null, null, null, null, bare), text("안내"));
+        HomeQueryService.Home h = homes.home(PC);
+        assertThat(h.sections()).extracting(HomeQueryService.Section::kind).containsExactly("BANNER", "TEXT");
+        assertThat(h.sections().getFirst().banners()).extracting(HomeQueryService.Banner::href).containsExactly("/category");
+    }
+
+    @Test
     @DisplayName("거절: 바깥으로 나가는 주소, 사진 없는 배너, 여는 곳이 둘, 없는 상품, 개수 없는 신상품 줄")
     void refused() {
         long id = as(WRITER, () -> pages.create(null, WRITER));
