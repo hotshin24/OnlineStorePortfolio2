@@ -24,7 +24,7 @@ import java.util.function.Function;
 final class MeetingFacts {
 
     static final int PRODUCTS = 5;
-    private static final String DECIDE = "할인 여부는 이 사실을 보고 결정해 주세요.";
+    static final String DECIDE = "할인 여부는 이 사실을 보고 결정해 주세요.";
 
     private MeetingFacts() {}
 

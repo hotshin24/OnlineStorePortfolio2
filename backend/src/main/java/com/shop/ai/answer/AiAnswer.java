@@ -131,7 +131,10 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
 
     /** 이 회차에 상품마다 돌아온 값. 종류마다 이름이 있고 없으면 읽지 않은 것이다 @param conclusion 서버가 이번 값과 앞 회차의 값으로 쓴 결론 */
     public record ProductFacts(String styleNo, @JsonInclude(JsonInclude.Include.NON_NULL) String styleNm, String unit, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Discount> discounts, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Rank> ranks,
-                               @JsonInclude(JsonInclude.Include.NON_NULL) Stock stock, @JsonInclude(JsonInclude.Include.NON_NULL) String conclusion) {}
+                               @JsonInclude(JsonInclude.Include.NON_NULL) Stock stock, @JsonInclude(JsonInclude.Include.NON_NULL) String conclusion) {
+        /** 정한 요청이 더는 기다리지 않는다는 말을 앞에 두고, 할인을 결정하라는 말은 뺀다 */
+        public ProductFacts noticed(String notice, String decide) { return new ProductFacts(styleNo, styleNm, unit, discounts, ranks, stock, (notice + (conclusion == null ? "" : " " + conclusion.replace(decide, ""))).strip()); }
+    }
 
     /** 조회한 기간의 상품 판매 순위 앞의 다섯 줄. 도우미가 표에 고른 줄이 아니라 조회한 줄이다 */
     public record Ranking(@JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, String readAt, List<Ranked> rows) {}
