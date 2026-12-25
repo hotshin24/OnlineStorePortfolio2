@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 계정 병합 (회원 C-318 A, C-327 A, C-337 B). s = 흡수되는 회원, t = 남는 회원 -->
+<mapper namespace="com.shop.member.merge.MergeMapper">
+
+    <sql id="by">UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}</sql>
+    <sql id="ids"><foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach></sql>
+
+    <sql id="histCols">ACCOUNT_MERGE_HIST_ID, SOURCE_MEMBER_ID, TARGET_MEMBER_ID, MERGE_REQUEST_KEY_VAL, MERGE_STATUS_CD, ACCOUNT_VERIFICATION_METHOD_CD, IDENTITY_VERIFIED_AT,
+        SOURCE_ACCOUNT_VERIFIED_AT, EVIDENCE_TYPE_CD, EVIDENCE_FILE_URL, EVIDENCE_FILE_HASH, EVIDENCE_FILE_DELETED_AT, MERGE_REASON_CD, MERGE_REASON_CN, REQUESTED_AT, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, MERGED_AT, FAILURE_REASON_CD, MOVED_POINT_AMT, MOVED_DEPOSIT_AMT,
+        MOVED_COUPON_CNT, REVOKED_COUPON_CNT, MOVED_ORDER_CNT, MOVED_CLAIM_CNT, MOVED_REVIEW_CNT, MOVED_INQUIRY_CNT, MERGED_EMPLOYEE_DISCOUNT_AMT, MERGE_RESULT_JSON,
+        EXTERNAL_CLEANUP_STATUS_CD, EXTERNAL_CLEANUP_COMPLETED_AT, ROW_VER</sql>
+
+    <insert id="insertHist" useGeneratedKeys="true" keyProperty="accountMergeHistId" keyColumn="ACCOUNT_MERGE_HIST_ID">
+        INSERT INTO MBR_ACCOUNT_MERGE_HIST (SOURCE_MEMBER_ID, TARGET_MEMBER_ID, MERGE_REQUEST_KEY_VAL, MERGE_STATUS_CD, MERGE_REQUEST_PATH_CD, ACCOUNT_VERIFICATION_METHOD_CD,
+               IDENTITY_VERIFIED_AT, SOURCE_ACCOUNT_VERIFIED_AT, EVIDENCE_TYPE_CD, EVIDENCE_FILE_URL, EVIDENCE_FILE_HASH, MERGE_REASON_CD, MERGE_REASON_CN, REQUESTED_AT, REQUESTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{sourceMemberId}, #{targetMemberId}, #{mergeRequestKeyVal}, 'REQUESTED', 'ADMIN', #{accountVerificationMethodCd},
+               #{identityVerifiedAt}, #{sourceAccountVerifiedAt}, #{evidenceTypeCd}, #{evidenceFileUrl}, #{evidenceFileHash}, #{mergeReasonCd}, #{mergeReasonCn}, #{requestedAt}, #{requestedByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <select id="findHistViews" resultType="com.shop.member.merge.MergeMapper$HistView">
+        SELECT h.ACCOUNT_MERGE_HIST_ID, s.MEMBER_NO AS SOURCE_MEMBER_NO, t.MEMBER_NO AS TARGET_MEMBER_NO, h.MERGE_STATUS_CD, h.ACCOUNT_VERIFICATION_METHOD_CD, h.IDENTITY_VERIFIED_AT,
+               h.SOURCE_ACCOUNT_VERIFIED_AT, h.EVIDENCE_TYPE_CD, h.EVIDENCE_FILE_DELETED_AT, h.MERGE_REASON_CD, h.MERGE_REASON_CN, h.REQUESTED_AT, h.REQUESTED_BY_ADMIN_USER_ID,
+               ra.ADMIN_NM AS REQUESTED_BY_ADMIN_NM, h.APPROVED_BY_ADMIN_USER_ID, aa.ADMIN_NM AS APPROVED_BY_ADMIN_NM, h.MERGED_AT, h.FAILURE_REASON_CD, h.EXTERNAL_CLEANUP_STATUS_CD
+          FROM MBR_ACCOUNT_MERGE_HIST h JOIN MBR_MEMBER s ON s.MEMBER_ID = h.SOURCE_MEMBER_ID JOIN MBR_MEMBER t ON t.MEMBER_ID = h.TARGET_MEMBER_ID
+          LEFT JOIN SYS_ADMIN_USER ra ON ra.ADMIN_USER_ID = h.REQUESTED_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER aa ON aa.ADMIN_USER_ID = h.APPROVED_BY_ADMIN_USER_ID
+        <where><if test="id != null">h.ACCOUNT_MERGE_HIST_ID = #{id}</if><if test="status != null">h.MERGE_STATUS_CD = #{status}</if></where>
+         ORDER BY h.ACCOUNT_MERGE_HIST_ID DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="findHist" resultType="com.shop.member.merge.MergeMapper$Hist">SELECT <include refid="histCols"/> FROM MBR_ACCOUNT_MERGE_HIST WHERE ACCOUNT_MERGE_HIST_ID = #{id}</select>
+    <select id="findHistByKey" resultType="com.shop.member.merge.MergeMapper$Hist">SELECT <include refid="histCols"/> FROM MBR_ACCOUNT_MERGE_HIST WHERE MERGE_REQUEST_KEY_VAL = #{key}</select>
+    <select id="lockHist" resultType="com.shop.member.merge.MergeMapper$Hist">SELECT <include refid="histCols"/> FROM MBR_ACCOUNT_MERGE_HIST WHERE ACCOUNT_MERGE_HIST_ID = #{id} FOR UPDATE</select>
+    <update id="updateHist">
+        UPDATE MBR_ACCOUNT_MERGE_HIST
+           SET MERGE_STATUS_CD = #{mergeStatusCd}, MERGE_REASON_CN = #{mergeReasonCn}, APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, MERGED_AT = #{mergedAt},
+               FAILURE_REASON_CD = #{failureReasonCd}, MOVED_POINT_AMT = #{movedPointAmt}, MOVED_DEPOSIT_AMT = #{movedDepositAmt}, MOVED_COUPON_CNT = #{movedCouponCnt},
+               REVOKED_COUPON_CNT = #{revokedCouponCnt}, MOVED_ORDER_CNT = #{movedOrderCnt}, MOVED_CLAIM_CNT = #{movedClaimCnt}, MOVED_REVIEW_CNT = #{movedReviewCnt},
+               MOVED_INQUIRY_CNT = #{movedInquiryCnt}, MERGED_EMPLOYEE_DISCOUNT_AMT = #{mergedEmployeeDiscountAmt}, MERGE_RESULT_JSON = #{mergeResultJson},
+               EXTERNAL_CLEANUP_STATUS_CD = #{externalCleanupStatusCd}, EXTERNAL_CLEANUP_COMPLETED_AT = #{externalCleanupCompletedAt},
+               EVIDENCE_FILE_URL = #{evidenceFileUrl}, EVIDENCE_FILE_DELETED_AT = #{evidenceFileDeletedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ACCOUNT_MERGE_HIST_ID = #{accountMergeHistId} AND ROW_VER = #{rowVer}
+    </update>
+    <select id="countOpenHists" resultType="int">
+        SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST WHERE MERGE_STATUS_CD IN ('REQUESTED', 'IN_PROGRESS') AND (SOURCE_MEMBER_ID IN <include refid="ids"/> OR TARGET_MEMBER_ID IN <include refid="ids"/>)
+    </select>
+    <select id="findTargetOf" resultType="long">SELECT TARGET_MEMBER_ID FROM MBR_ACCOUNT_MERGE_HIST WHERE SOURCE_MEMBER_ID = #{memberId} AND MERGE_STATUS_CD = 'COMPLETED'</select>
+    <select id="findSourcesOf" resultType="long">SELECT SOURCE_MEMBER_ID FROM MBR_ACCOUNT_MERGE_HIST WHERE TARGET_MEMBER_ID = #{memberId} AND MERGE_STATUS_CD = 'COMPLETED' ORDER BY SOURCE_MEMBER_ID</select>
+    <select id="findEvidenceLeft" resultType="long">
+        SELECT ACCOUNT_MERGE_HIST_ID FROM MBR_ACCOUNT_MERGE_HIST WHERE MERGE_STATUS_CD &lt;&gt; 'REQUESTED' AND EVIDENCE_FILE_URL IS NOT NULL ORDER BY ACCOUNT_MERGE_HIST_ID LIMIT #{limit}
+    </select>
+    <select id="countEvidenceFile" resultType="int">SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST WHERE EVIDENCE_FILE_URL = #{name}</select>
+    <select id="findOpenHistIds" resultType="long">
+        SELECT ACCOUNT_MERGE_HIST_ID FROM MBR_ACCOUNT_MERGE_HIST WHERE MERGE_STATUS_CD = 'REQUESTED' AND (SOURCE_MEMBER_ID = #{memberId} OR TARGET_MEMBER_ID = #{memberId}) ORDER BY ACCOUNT_MERGE_HIST_ID
+    </select>
+    <select id="findCleanupPending" resultType="long">
+        SELECT ACCOUNT_MERGE_HIST_ID FROM MBR_ACCOUNT_MERGE_HIST WHERE EXTERNAL_CLEANUP_STATUS_CD = 'IN_PROGRESS' ORDER BY ACCOUNT_MERGE_HIST_ID LIMIT #{limit}
+    </select>
+
+    <select id="lockOrders" resultType="long">SELECT ORDER_ID FROM ORD_ORDER WHERE MEMBER_ID IN (#{s}, #{t}) ORDER BY ORDER_ID FOR UPDATE</select>
+    <select id="findOrderIds" resultType="long">SELECT ORDER_ID FROM ORD_ORDER WHERE MEMBER_ID IN (#{s}, #{t}) ORDER BY ORDER_ID</select>
+
+    <!-- 결제 결과를 기다리거나 끝나지 않은 환불. 가상계좌 입금 대기도 지금은 보류한다 (12:34 11번) -->
+    <select id="countOpenPayments" resultType="int">
+        SELECT (SELECT COUNT(*) FROM PAY_PAYMENT WHERE MEMBER_ID IN (#{s}, #{t}) AND PAYMENT_STATUS_CD IN ('READY', 'AUTHENTICATED', 'UNKNOWN', 'WAITING_DEPOSIT'))
+             + (SELECT COUNT(*) FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID WHERE o.MEMBER_ID IN (#{s}, #{t}) AND r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED')
+             + (SELECT COUNT(*) FROM ORD_ORDER WHERE MEMBER_ID IN (#{s}, #{t}) AND ORDER_STATUS_CD = 'PAYMENT_PENDING')
+    </select>
+    <select id="countOpenPayouts" resultType="int">SELECT COUNT(*) FROM PAY_DEPOSIT_PAYOUT_REQUEST WHERE MEMBER_ID IN (#{s}, #{t}) AND PAYOUT_STATUS_CD IN ('REQUESTED', 'TRANSFERRING')</select>
+    <select id="countPendingSanctions" resultType="int">
+        SELECT COUNT(*) FROM MBR_SANCTION WHERE MEMBER_ID IN (#{s}, #{t}) AND (SANCTION_STATUS_CD = 'PENDING' OR (SANCTION_STATUS_CD = 'ACTIVE' AND RELEASE_REQUESTED_AT IS NOT NULL))
+    </select>
+    <select id="countUnsupported" resultType="int">
+        SELECT (SELECT COUNT(*) FROM MBR_SAVED_PAYMENT_METHOD WHERE MEMBER_ID = #{s}) + (SELECT COUNT(*) FROM MBR_LEGAL_GUARDIAN_CONSENT WHERE MEMBER_ID = #{s} AND CONSENT_ENDED_AT IS NULL)
+             + (SELECT COUNT(*) FROM MBR_PROFILE_IMAGE WHERE MEMBER_ID = #{s})
+    </select>
+    <select id="countReservedCoupons" resultType="int">SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE MEMBER_ID IN (#{s}, #{t}) AND COUPON_STATUS_CD = 'RESERVED'</select>
+
+    <select id="counts" resultType="java.util.LinkedHashMap">
+        SELECT (SELECT COUNT(*) FROM ORD_ORDER WHERE MEMBER_ID = #{s}) AS orders,
+               (SELECT COUNT(*) FROM CLM_CLAIM WHERE MEMBER_ID = #{s}) AS claims,
+               (SELECT COUNT(*) FROM PRM_REVIEW WHERE MEMBER_ID = #{s}) AS reviews,
+               (SELECT COUNT(*) FROM CLM_INQUIRY WHERE MEMBER_ID = #{s}) AS inquiries,
+               (SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE MEMBER_ID = #{s} AND COUPON_STATUS_CD = 'AVAILABLE') AS coupons,
+               (SELECT COALESCE(SUM(REMAINING_AMT), 0) FROM PAY_DEPOSIT_LEDGER WHERE MEMBER_ID = #{s} AND REMAINING_AMT > 0) AS depositAmt,
+               (SELECT COALESCE(SUM(RESERVED_DISCOUNT_AMT + USED_DISCOUNT_AMT + MERGED_USED_DISCOUNT_AMT), 0) FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT
+                 WHERE MEMBER_ID = #{s} AND LIMIT_STATUS_CD &lt;&gt; 'MERGED') AS employeeDiscountAmt,
+               (SELECT COUNT(*) FROM MBR_DELIVERY_ADDRESS WHERE MEMBER_ID = #{s}) AS addresses,
+               (SELECT COUNT(*) FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{s}) AS wishes,
+               (SELECT COUNT(*) FROM ORD_CART WHERE MEMBER_ID = #{s}) AS cartRows
+    </select>
+    <select id="sanctions" resultType="java.util.LinkedHashMap">
+        SELECT SANCTION_ID AS sanctionId, MEMBER_ID AS memberId, RESTRICTION_TYPE_CD AS type, SANCTION_STATUS_CD AS status,
+               DATE_FORMAT(SANCTION_START_AT, '%Y-%m-%dT%H:%i:%s.%f') AS startAt, DATE_FORMAT(SANCTION_END_AT, '%Y-%m-%dT%H:%i:%s.%f') AS endAt
+          FROM MBR_SANCTION WHERE MEMBER_ID IN (#{s}, #{t}) AND SANCTION_STATUS_CD IN ('PENDING', 'ACTIVE') ORDER BY SANCTION_ID
+    </select>
+    <select id="totals" resultType="java.util.LinkedHashMap">
+        SELECT (SELECT COUNT(*) FROM ORD_ORDER WHERE MEMBER_ID IN (#{s}, #{t})) AS orders,
+               (SELECT COALESCE(SUM(PAYMENT_AMT), 0) FROM ORD_ORDER WHERE MEMBER_ID IN (#{s}, #{t})) AS orderAmt,
+               (SELECT COUNT(*) FROM PAY_PAYMENT WHERE MEMBER_ID IN (#{s}, #{t})) AS payments,
+               (SELECT COALESCE(SUM(APPROVED_AMT), 0) FROM PAY_PAYMENT WHERE MEMBER_ID IN (#{s}, #{t})) AS approvedAmt,
+               (SELECT COUNT(*) FROM CLM_CLAIM WHERE MEMBER_ID IN (#{s}, #{t})) AS claims,
+               (SELECT COUNT(*) FROM PRM_REVIEW WHERE MEMBER_ID IN (#{s}, #{t})) AS reviews,
+               (SELECT COUNT(*) FROM CLM_INQUIRY WHERE MEMBER_ID IN (#{s}, #{t})) AS inquiries,
+               (SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE MEMBER_ID IN (#{s}, #{t})) AS coupons,
+               (SELECT COALESCE(SUM(REMAINING_AMT), 0) FROM PAY_DEPOSIT_LEDGER WHERE MEMBER_ID IN (#{s}, #{t})) AS depositRemaining,
+               (SELECT COALESCE(SUM(DEPOSIT_AMT), 0) FROM PAY_DEPOSIT_LEDGER WHERE MEMBER_ID IN (#{s}, #{t})) AS depositLedgerSum,
+               (SELECT COALESCE(SUM(RESERVED_DISCOUNT_AMT + USED_DISCOUNT_AMT + MERGED_USED_DISCOUNT_AMT), 0) FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT
+                 WHERE MEMBER_ID IN (#{s}, #{t}) AND LIMIT_STATUS_CD &lt;&gt; 'MERGED') AS employeeDiscountAmt,
+               (SELECT COUNT(*) FROM MBR_SANCTION WHERE MEMBER_ID IN (#{s}, #{t})) AS sanctions,
+               (SELECT CAST(COALESCE(SUM(CRC32(CONCAT_WS('|', SANCTION_ID, RESTRICTION_TYPE_CD, SANCTION_STATUS_CD, SANCTION_START_AT, COALESCE(SANCTION_END_AT, 'NONE')))), 0) AS SIGNED)
+                  FROM MBR_SANCTION WHERE MEMBER_ID IN (#{s}, #{t})) AS sanctionTerms
+    </select>
+    <select id="pointTotals" resultType="java.util.LinkedHashMap">
+        SELECT COALESCE(SUM(CASE WHEN POINT_LEDGER_STATUS_CD = 'CONFIRMED' THEN POINT_AMT END), 0) AS pointConfirmedSum, COALESCE(SUM(REMAINING_AMT), 0) AS pointRemaining,
+               COALESCE(SUM(CASE WHEN POINT_LEDGER_STATUS_CD = 'SCHEDULED' THEN POINT_AMT END), 0) AS pointScheduled
+          FROM PAY_POINT_LEDGER WHERE MEMBER_ID IN (#{s}, #{t})
+    </select>
+    <select id="countLeftovers" resultType="int">
+        SELECT (SELECT COUNT(*) FROM ORD_ORDER WHERE MEMBER_ID = #{s}) + (SELECT COUNT(*) FROM PAY_PAYMENT WHERE MEMBER_ID = #{s}) + (SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE MEMBER_ID = #{s})
+             + (SELECT COUNT(*) FROM CLM_CLAIM WHERE MEMBER_ID = #{s}) + (SELECT COUNT(*) FROM PRM_REVIEW WHERE MEMBER_ID = #{s}) + (SELECT COUNT(*) FROM CLM_INQUIRY WHERE MEMBER_ID = #{s})
+             + (SELECT COUNT(*) FROM MBR_SANCTION WHERE MEMBER_ID = #{s}) + (SELECT COUNT(*) FROM MBR_DELIVERY_ADDRESS WHERE MEMBER_ID = #{s}) + (SELECT COUNT(*) FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{s})
+             + (SELECT COUNT(*) FROM ORD_CART WHERE MEMBER_ID = #{s}) + (SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = #{s})
+             + (SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE MEMBER_ID = #{s} AND COUPON_STATUS_CD IN ('AVAILABLE', 'RESERVED'))
+             + (SELECT COUNT(*) FROM PAY_DEPOSIT_LEDGER WHERE MEMBER_ID = #{s} AND REMAINING_AMT > 0)
+             + (SELECT COUNT(*) FROM MBR_PREFERENCE WHERE MEMBER_ID = #{s})
+    </select>
+
+    <update id="moveOrders">UPDATE ORD_ORDER SET MEMBER_ID = #{t}, ROW_VER = ROW_VER + 1, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="movePayments">UPDATE PAY_PAYMENT SET MEMBER_ID = #{t}, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="moveShipmentRequests">UPDATE DLV_SHIPMENT_REQUEST SET MEMBER_ID = #{t}, ROW_VER = ROW_VER + 1, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="moveClaims">UPDATE CLM_CLAIM SET MEMBER_ID = #{t}, ROW_VER = ROW_VER + 1, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="movePayouts">UPDATE PAY_DEPOSIT_PAYOUT_REQUEST SET MEMBER_ID = #{t}, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="moveSanctions">UPDATE MBR_SANCTION SET MEMBER_ID = #{t}, ROW_VER = ROW_VER + 1, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="moveReviews">UPDATE PRM_REVIEW SET MEMBER_ID = #{t}, ROW_VER = ROW_VER + 1, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="moveInquiries">UPDATE CLM_INQUIRY SET MEMBER_ID = #{t}, ROW_VER = ROW_VER + 1, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="moveProductQnas">UPDATE CLM_PRODUCT_QNA SET MEMBER_ID = #{t}, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="movePendingSends">UPDATE SYS_NOTIFICATION_SEND SET MEMBER_ID = #{t}, <include refid="by"/> WHERE MEMBER_ID = #{s} AND NOTIFICATION_SEND_STATUS_CD = 'PENDING'</update>
+
+    <select id="findReactedReviews" resultType="long">
+        SELECT REVIEW_ID FROM PRM_REVIEW_HELPFUL WHERE MEMBER_ID = #{s} UNION SELECT REVIEW_ID FROM PRM_REVIEW_REPORT WHERE REPORTER_MEMBER_ID = #{s} ORDER BY 1
+    </select>
+    <!-- 남는 회원에게 같은 반응이 있거나 자기 상품평이 되는 것은 지운다 (C-281 A). 상품평을 옮긴 뒤에 부른다 -->
+    <delete id="deleteDuplicateHelpfuls">
+        DELETE h FROM PRM_REVIEW_HELPFUL h JOIN PRM_REVIEW r ON r.REVIEW_ID = h.REVIEW_ID LEFT JOIN PRM_REVIEW_HELPFUL o ON o.REVIEW_ID = h.REVIEW_ID AND o.MEMBER_ID = #{t}
+         WHERE h.MEMBER_ID IN (#{s}, #{t}) AND (r.MEMBER_ID = #{t} OR (h.MEMBER_ID = #{s} AND o.REVIEW_ID IS NOT NULL))
+    </delete>
+    <delete id="deleteDuplicateReports">
+        DELETE h FROM PRM_REVIEW_REPORT h JOIN PRM_REVIEW r ON r.REVIEW_ID = h.REVIEW_ID
+          LEFT JOIN PRM_REVIEW_REPORT o ON o.REVIEW_ID = h.REVIEW_ID AND o.REPORTER_MEMBER_ID = #{t} AND o.REPORTED_EDIT_CNT = h.REPORTED_EDIT_CNT
+                AND o.REPORT_TARGET_CD = h.REPORT_TARGET_CD AND COALESCE(o.REVIEW_MEDIA_ID, 0) = COALESCE(h.REVIEW_MEDIA_ID, 0)
+         WHERE h.REPORTER_MEMBER_ID IN (#{s}, #{t}) AND (r.MEMBER_ID = #{t} OR (h.REPORTER_MEMBER_ID = #{s} AND o.REVIEW_REPORT_ID IS NOT NULL))
+    </delete>
+    <update id="moveHelpfuls">UPDATE PRM_REVIEW_HELPFUL SET MEMBER_ID = #{t}, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="moveReports">UPDATE PRM_REVIEW_REPORT SET REPORTER_MEMBER_ID = #{t}, <include refid="by"/> WHERE REPORTER_MEMBER_ID = #{s}</update>
+    <update id="recountReviews">
+        UPDATE PRM_REVIEW r
+           SET r.HELPFUL_CNT = (SELECT COUNT(*) FROM PRM_REVIEW_HELPFUL h WHERE h.REVIEW_ID = r.REVIEW_ID AND h.HELPFUL_YN = 'Y' AND (h.EXCLUSION_REASON_CD IS NULL OR h.EXCLUSION_RELEASED_AT IS NOT NULL)),
+               r.OPEN_REPORT_CNT = (SELECT COUNT(DISTINCT p.REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORT_RESULT_CD = 'PENDING' AND p.REPORTED_EDIT_CNT = r.EDIT_CNT),
+               r.UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, r.UPDATED_BY = #{w.updatedBy}, r.UPDATED_AT = #{w.updatedAt}
+         WHERE r.REVIEW_ID IN <include refid="ids"/>
+    </update>
+
+    <update id="clearDefaultAddress">UPDATE MBR_MEMBER_DETAIL SET DEFAULT_DELIVERY_ADDRESS_ID = NULL, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <delete id="deleteDuplicateWishes">DELETE a FROM MBR_WISHLIST_ITEM a JOIN MBR_WISHLIST_ITEM b ON b.MEMBER_ID = #{t} AND b.STYLE_COLOR_ID = a.STYLE_COLOR_ID WHERE a.MEMBER_ID = #{s}</delete>
+    <delete id="deleteDuplicateAlerts">
+        DELETE a FROM MBR_PRODUCT_NOTIFICATION_REQUEST a JOIN MBR_PRODUCT_NOTIFICATION_REQUEST b ON b.MEMBER_ID = #{t} AND b.NOTIFICATION_REQUEST_TYPE_CD = a.NOTIFICATION_REQUEST_TYPE_CD
+               AND b.STYLE_COLOR_ID = a.STYLE_COLOR_ID AND COALESCE(b.SKU_ID, 0) = COALESCE(a.SKU_ID, 0) WHERE a.MEMBER_ID = #{s}
+    </delete>
+    <update id="mergeCartQty">
+        UPDATE ORD_CART b JOIN ORD_CART a ON a.MEMBER_ID = #{s} AND a.SKU_ID = b.SKU_ID
+           SET b.ITEM_QTY = LEAST(99, b.ITEM_QTY + a.ITEM_QTY), b.UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, b.UPDATED_BY = #{w.updatedBy}, b.UPDATED_AT = #{w.updatedAt}
+         WHERE b.MEMBER_ID = #{t}
+    </update>
+    <delete id="deleteDuplicateCarts">DELETE a FROM ORD_CART a JOIN ORD_CART b ON b.MEMBER_ID = #{t} AND b.SKU_ID = a.SKU_ID WHERE a.MEMBER_ID = #{s}</delete>
+    <update id="moveAddresses">UPDATE MBR_DELIVERY_ADDRESS SET MEMBER_ID = #{t}, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="moveWishes">UPDATE MBR_WISHLIST_ITEM SET MEMBER_ID = #{t}, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="moveAlerts">UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST SET MEMBER_ID = #{t}, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+    <update id="moveCarts">UPDATE ORD_CART SET MEMBER_ID = #{t}, <include refid="by"/> WHERE MEMBER_ID = #{s}</update>
+
+    <select id="lockAvailableCoupons" resultType="com.shop.member.merge.MergeMapper$Coupon">
+        SELECT c.MEMBER_COUPON_ID, c.DISCOUNT_POLICY_ID, c.ROW_VER, c.ISSUED_AT, r.PER_MEMBER_ISSUE_LIMIT_QTY, r.PER_MEMBER_LIMIT_PERIOD_CD
+          FROM PRM_MEMBER_COUPON c JOIN PRM_DISCOUNT_POLICY_RULE r ON r.DISCOUNT_POLICY_ID = c.DISCOUNT_POLICY_ID
+         WHERE c.MEMBER_ID = #{memberId} AND c.COUPON_STATUS_CD = 'AVAILABLE' ORDER BY c.MEMBER_COUPON_ID DESC FOR UPDATE OF c
+    </select>
+    <update id="moveCoupon">UPDATE PRM_MEMBER_COUPON SET MEMBER_ID = #{t}, ROW_VER = ROW_VER + 1, <include refid="by"/> WHERE MEMBER_COUPON_ID = #{id} AND COUPON_STATUS_CD = 'AVAILABLE'</update>
+    <update id="revokeCoupon">
+        UPDATE PRM_MEMBER_COUPON SET COUPON_STATUS_CD = 'REVOKED', REVOCATION_REASON_CD = 'MERGE_LIMIT', STATUS_CHANGED_AT = #{now}, ROW_VER = ROW_VER + 1, <include refid="by"/>
+         WHERE MEMBER_COUPON_ID = #{id} AND COUPON_STATUS_CD = 'AVAILABLE'
+    </update>
+    <insert id="insertCouponHist">
+        INSERT INTO PRM_MEMBER_COUPON_HIST (MEMBER_COUPON_ID, AFTER_MEMBER_COUPON_ROW_VER, COUPON_EVENT_TYPE_CD, COUPON_EVENT_REASON_CD, BEFORE_STATUS_CD, AFTER_STATUS_CD, OCCURRED_AT, BEFORE_MEMBER_ID,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{id}, #{rowVer}, #{type}, #{reason}, 'AVAILABLE', #{after}, #{now}, #{beforeMemberId}, #{w.createdByTypeCd}, #{w.createdBy}, #{w.createdAt})
+    </insert>
+    <select id="countIssued" resultType="int">
+        SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE DISCOUNT_POLICY_ID = #{policyId} AND MEMBER_ID IN (#{s}, #{t})
+           AND (REVOCATION_REASON_CD IS NULL OR REVOCATION_REASON_CD &lt;&gt; 'MERGE_LIMIT') AND ISSUED_AT &gt;= #{from} AND ISSUED_AT &lt; #{to}
+    </select>
+
+    <select id="lockDeposits" resultType="com.shop.member.merge.MergeMapper$Deposit">
+        SELECT DEPOSIT_LEDGER_ID, REMAINING_AMT, DEPOSIT_SOURCE_TYPE_CD FROM PAY_DEPOSIT_LEDGER WHERE MEMBER_ID = #{s} AND REMAINING_AMT &gt; 0 ORDER BY DEPOSIT_LEDGER_ID FOR UPDATE
+    </select>
+    <insert id="insertDepositIn">
+        INSERT INTO PAY_DEPOSIT_LEDGER (MEMBER_ID, LEDGER_KEY_VAL, DEPOSIT_TRANSACTION_TYPE_CD, DEPOSIT_AMT, DEPOSIT_CREDIT_REASON_CD, TRANSACTION_DESC, DEPOSIT_SOURCE_TYPE_CD, REMAINING_AMT,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{t}, CONCAT('MOVE_IN:', #{d.depositLedgerId}), 'MOVE_IN', #{d.remainingAmt}, 'MEMBER_MERGE', '계정 통합', #{d.depositSourceTypeCd}, #{d.remainingAmt},
+               #{w.createdByTypeCd}, #{w.createdBy}, #{w.createdAt})
+    </insert>
+    <insert id="insertDepositOut">
+        INSERT INTO PAY_DEPOSIT_LEDGER (MEMBER_ID, LEDGER_KEY_VAL, DEPOSIT_TRANSACTION_TYPE_CD, DEPOSIT_AMT, TRANSACTION_DESC, DEPOSIT_DEDUCTION_JSON, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{s}, CONCAT('MOVE_OUT:', #{s}, ':', #{t}), 'MOVE_OUT', -#{amt}, '계정 통합', #{json}, #{w.createdByTypeCd}, #{w.createdBy}, #{w.createdAt})
+    </insert>
+    <update id="emptyDeposits">UPDATE PAY_DEPOSIT_LEDGER SET REMAINING_AMT = 0, <include refid="by"/> WHERE DEPOSIT_LEDGER_ID IN <include refid="ids"/></update>
+
+    <select id="lockLimits" resultType="com.shop.member.merge.MergeMapper$Limit">
+        SELECT EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID AS ID, DISCOUNT_YEAR_VAL, LIMIT_STATUS_CD, RESERVED_DISCOUNT_AMT + USED_DISCOUNT_AMT + MERGED_USED_DISCOUNT_AMT AS AMT
+          FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT WHERE MEMBER_ID = #{memberId} AND LIMIT_STATUS_CD &lt;&gt; 'MERGED' ORDER BY EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID FOR UPDATE
+    </select>
+    <update id="moveLimit">UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET MEMBER_ID = #{t}, ROW_VER = ROW_VER + 1, <include refid="by"/> WHERE EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = #{id}</update>
+    <update id="addMergedLimit">
+        UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET MERGED_USED_DISCOUNT_AMT = MERGED_USED_DISCOUNT_AMT + #{amt}, ROW_VER = ROW_VER + 1, <include refid="by"/> WHERE EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = #{id}
+    </update>
+    <update id="closeMergedLimit">
+        UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET LIMIT_STATUS_CD = 'MERGED', STATUS_CHANGED_AT = #{now}, MERGED_INTO_DISCOUNT_LIMIT_ID = #{into}, ROW_VER = ROW_VER + 1, <include refid="by"/>
+         WHERE EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = #{id}
+    </update>
+
+    <select id="lockLogins" resultType="com.shop.member.merge.MergeMapper$Login">
+        SELECT LOGIN_ACCOUNT_ID, LOGIN_TYPE_CD, LAST_LOGIN_AT FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId} ORDER BY LOGIN_ACCOUNT_ID FOR UPDATE
+    </select>
+    <update id="moveLogin">UPDATE MBR_LOGIN_ACCOUNT SET MEMBER_ID = #{t}, <include refid="by"/> WHERE LOGIN_ACCOUNT_ID = #{id}</update>
+    <select id="readLogin" resultType="java.util.LinkedHashMap">SELECT * FROM MBR_LOGIN_ACCOUNT WHERE LOGIN_ACCOUNT_ID = #{id}</select>
+    <delete id="deleteLogin">DELETE FROM MBR_LOGIN_ACCOUNT WHERE LOGIN_ACCOUNT_ID = #{id}</delete>
+    <!-- 읽은 행을 회원만 바꿔 다시 넣는다. 칸 이름은 DB가 준 것이다 -->
+    <insert id="insertLogin">
+        INSERT INTO MBR_LOGIN_ACCOUNT (<foreach collection="row" index="k" separator=",">${k}</foreach>) VALUES (<foreach collection="row" item="v" separator=",">#{v}</foreach>)
+    </insert>
+    <delete id="deleteEmailLogin">DELETE FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{s} AND LOGIN_TYPE_CD = 'EMAIL'</delete>
+    <select id="countSocialLogins" resultType="int">SELECT COUNT(*) FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{s}</select>
+
+    <delete id="deleteDetail">DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = #{s}</delete>
+    <update id="closeMember">
+        UPDATE MBR_MEMBER
+           SET MEMBER_STATUS_CD = 'MERGED', MEMBER_STATUS_CHANGED_AT = #{now}, CI_HASH = NULL, MEMBER_NM = NULL, BIRTH_DT = NULL, LAST_ACTIVITY_AT = NULL,
+               MANUAL_GRADE_YN = 'N', MANUAL_GRADE_END_DT = NULL, MANUAL_GRADE_REASON_CN = NULL, MEMBER_TYPE_CD = 'GENERAL', MANUAL_VIP_REASON_CN = NULL, MANUAL_VIP_END_DT = NULL, <include refid="by"/>
+         WHERE MEMBER_ID = #{s} AND MEMBER_STATUS_CD = 'ACTIVE'
+    </update>
+</mapper>

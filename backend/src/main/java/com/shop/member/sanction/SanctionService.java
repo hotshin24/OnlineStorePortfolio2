@@ -53,7 +53,10 @@ public class SanctionService {
     private final CodeCache codes;
     private final Clock clock;
 
-    public SanctionService(SanctionMapper mapper, StatusHistory history, CodeCache codes, Clock clock) {
+    private final com.shop.member.eligibility.EligibilityService eligibility;
+
+    public SanctionService(SanctionMapper mapper, StatusHistory history, CodeCache codes, Clock clock, com.shop.member.eligibility.EligibilityService eligibility) {
+        this.eligibility = eligibility;
         this.mapper = mapper;
         this.history = history;
         this.codes = codes;
@@ -363,9 +366,10 @@ public class SanctionService {
         boolean suspended = java.util.stream.Stream.concat(all.stream(), java.util.stream.Stream.ofNullable(added))
                 .anyMatch(s -> s.restrictionTypeCd.equals("ACCOUNT_SUSPENSION") && s.rule().effectiveAt(now));
         String to = suspended && status.equals("ACTIVE") ? "SUSPENDED" : !suspended && status.equals("SUSPENDED") ? "ACTIVE" : null;
-        if (to == null) return;
+        if (to == null) { eligibility.refreshRestrictions(memberId, now); return; }
         if (mapper.changeMemberStatus(memberId, status, to, now, new Audited() {}) != 1) throw new RowVersionConflictException("MBR_MEMBER", memberId);
         history.record("MBR_MEMBER", memberId, "MEMBER_STATUS_CD", status, to, suspended ? "전체 정지 적용" : "전체 정지 끝남", now);
+        eligibility.refreshRestrictions(memberId, now);
     }
 
     private void write(SanctionRow s) {

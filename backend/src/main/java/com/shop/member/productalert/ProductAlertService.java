@@ -66,9 +66,11 @@ public class ProductAlertService {
     private final NotificationService notifications;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final com.shop.cart.CartMapper carts;
 
     public ProductAlertService(ProductAlertMapper mapper, MemberAccountMapper members, MemberPolicy policy, ProductQueryService products,
-                               NotificationService notifications, Clock clock, PlatformTransactionManager tm) {
+                               NotificationService notifications, Clock clock, PlatformTransactionManager tm, com.shop.cart.CartMapper carts) {
+        this.carts = carts;
         this.mapper = mapper;
         this.members = members;
         this.policy = policy;
@@ -87,7 +89,11 @@ public class ProductAlertService {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "알림 신청 내용이 올바르지 않습니다.");
         Long colorId = restock ? products.styleColorIdOf(in.skuId()) : in.styleColorId();
         if (colorId == null) throw notFound();
-        return LockConflictRetry.run("상품 알림 신청", () -> tx.execute(s -> ActorContext.callAs(Actor.member(memberId), () -> save(memberId, channel, in, restock, colorId))));
+        return LockConflictRetry.run("상품 알림 신청", () -> tx.execute(s -> ActorContext.callAs(Actor.member(memberId), () -> {
+            Created c = save(memberId, channel, in, restock, colorId);
+            if (restock) carts.syncRestock(memberId, new Row());   // 장바구니의 "신청함" 표시 (OC-49 B)
+            return c;
+        })));
     }
 
     private Created save(long memberId, SalesChannel channel, Input in, boolean restock, long colorId) {
@@ -143,6 +149,7 @@ public class ProductAlertService {
             if (r == null || r.memberId != memberId) return;
             if (r.notificationSendId != null) notifications.withdraw(typeOf(r.notificationRequestTypeCd), REF, alertId, memberId);
             mapper.delete(alertId, memberId);
+            carts.syncRestock(memberId, new Row());
         })));
     }
 

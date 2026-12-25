@@ -64,6 +64,7 @@ public class SocialLoginService {
 
     public record LoginMethod(String loginTypeCd, boolean connected, LocalDateTime connectedAt, LocalDateTime lastLoginAt, boolean pendingRevoke) {}
 
+    private final org.springframework.beans.factory.ObjectProvider<SocialRevokeFollowUp> followUps;
     private final SocialProviderClient provider;
     private final SocialAccountMapper mapper;
     private final SocialAccounts accounts;
@@ -80,8 +81,9 @@ public class SocialLoginService {
 
     public SocialLoginService(SocialProviderClient provider, SocialAccountMapper mapper, SocialAccounts accounts, SocialTickets tickets,
                               MemberAccountMapper members, SignupService signup, AuthService auth, FieldCipher cipher, BatchRunner runner,
-                              PlatformTransactionManager tm, Clock clock,
+                              PlatformTransactionManager tm, Clock clock, org.springframework.beans.factory.ObjectProvider<SocialRevokeFollowUp> followUps,
                               @Value("${shop.member.social.redirect-uri:/auth/callback}") String redirectUri) {
+        this.followUps = followUps;
         this.provider = provider;
         this.mapper = mapper;
         this.accounts = accounts;
@@ -290,6 +292,7 @@ public class SocialLoginService {
                 after = ids.getLast();
                 if (ids.size() < ctx.pageSize()) break;
             }
+            followUps.forEach(SocialRevokeFollowUp::afterRevokes);
         });
     }
 

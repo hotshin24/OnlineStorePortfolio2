@@ -1,0 +1,72 @@
+package com.shop.member.eligibility;
+
+import com.shop.common.persistence.Audited;
+import com.shop.member.eligibility.EligibilityMapper.Row;
+import com.shop.member.merge.MemberMergeListener;
+import com.shop.member.service.MemberWithdrawalListener;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** 회원 자격 행 (C-168 C). 회원마다 언제나 한 행이 있다. 가입할 때 만들고, 탈퇴하면 비우고, 병합하면 합친다 */
+@Service
+public class EligibilityService implements MemberWithdrawalListener, MemberMergeListener {
+
+    private final EligibilityMapper mapper;
+
+    public EligibilityService(EligibilityMapper mapper) { this.mapper = mapper; }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void create(long memberId) { mapper.insertDefault(memberId, new Audited() {}); }
+
+    /** 제재가 바뀐 트랜잭션에서 부른다. 옛 서버로 가입해 행이 없던 회원이면 만든다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void refreshRestrictions(long memberId, LocalDateTime now) {
+        if (mapper.refreshRestrictions(memberId, now, new Audited() {}) == 1) return;
+        create(memberId);
+        mapper.refreshRestrictions(memberId, now, new Audited() {});
+    }
+
+    @Override
+    public void onWithdrawn(long memberId, LocalDateTime now) { mapper.reset(memberId, new Audited() {}); }
+
+    /**
+     * 임직원과 특수 자격은 남는 계정에 유효한 것이 없을 때만 옮긴다. 구매 실적은 더한다.
+     * 제재 검토 표시는 어느 한쪽에라도 있으면 남긴다(병합으로 검토를 피할 수 없게).
+     */
+    @Override
+    public Map<String, Object> onMerged(long s, long t, LocalDateTime now) {
+        create(Math.min(s, t));
+        create(Math.max(s, t));
+        mapper.lockBoth(s, t);
+        Row a = mapper.find(s), b = mapper.find(t);
+        mapper.reset(s, new Audited() {});
+        LocalDate today = now.toLocalDate();
+        boolean employee = "Y".equals(a.employeeYn) && !"Y".equals(b.employeeYn);
+        if (employee) mapper.giveEmployee(t, a, new Audited() {});
+        boolean qualified = rank(a, today) > rank(b, today);
+        if (qualified) mapper.giveQualification(t, a, new Audited() {});
+        mapper.addPurchases(t, a, new Audited() {});
+        refreshRestrictions(s, now);
+        refreshRestrictions(t, now);
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("employeeMoved", employee);
+        r.put("qualificationMoved", qualified);
+        return r;
+    }
+
+    /** 유효한 승인 > 심사 중 > 끝난 신청 > 없음 */
+    private static int rank(Row r, LocalDate today) {
+        if (r.qualificationApprovalStatusCd == null) return 0;
+        return switch (r.qualificationApprovalStatusCd) {
+            case "APPROVED" -> r.qualificationEndDt.isBefore(today) ? 1 : 3;
+            case "APPLIED" -> 2;
+            default -> 1;
+        };
+    }
+}

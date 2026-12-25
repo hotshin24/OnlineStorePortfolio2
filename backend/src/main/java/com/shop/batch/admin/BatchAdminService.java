@@ -52,6 +52,8 @@ public class BatchAdminService {
     /** DB 이벤트 작업 → 프로시저 (V14~V17, IM-433 A). 여기 없는 DB 작업은 코드가 없다 */
     static final Map<String, String> PROCEDURES = Map.ofEntries(
             Map.entry("PARTITION_MAINTENANCE", "PARTITION_MAINTENANCE_RUN"),
+            Map.entry("ORD_CART_PURGE", "ORD_CART_PURGE_RUN"),
+            Map.entry("INV_SNAPSHOT", "INV_SNAPSHOT_RUN"),
             Map.entry("MBR_PII_PURGE", "MBR_PII_PURGE_RUN"),
             Map.entry("SYS_ADMIN_RETENTION_PURGE", "SYS_ADMIN_RETENTION_PURGE_RUN"),
             Map.entry("SYS_ADMIN_RETIRED_PII_PURGE", "SYS_ADMIN_RETIRED_PII_PURGE_RUN"),

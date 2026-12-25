@@ -45,6 +45,7 @@ public enum NotificationType {
     MBR_AD_CONSENT_RESULT(false, List.of("ALIMTALK", "LMS", "EMAIL"), 4, 60, true, true),
     // 상품 알림 (3차, 회원 C-402 A). 앱 푸시가 없어 알림톡만, 대체 문자 템플릿도 아직 없다. 보내기는 shop.member.product-alert.send-enabled로 켠다
     MBR_RESTOCK(false, List.of("ALIMTALK"), 6, null, true, false),
+    MBR_WISH_PRICE_DROP(true, List.of("EMAIL"), 7, null, true, false),   // 찜 가격 인하 (C-406 조건부 A). 광고. 스위치가 N이면 만들지 않는다
     MBR_LAUNCH(false, List.of("ALIMTALK"), 6, null, true, false),
     SYS_PII_BREACH_NOTICE(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, false, true);
 

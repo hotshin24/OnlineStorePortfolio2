@@ -65,6 +65,25 @@ class ProductQueryTest {
         return JsonPath.read(r.getResponse().getContentAsString(), path);
     }
 
+    @Test
+    @DisplayName("정한 상품의 카드: 준 순서대로, 없는 상품과 되풀이는 빠지고, 컬러가 맞으면 먼저 고를 컬러를 준다. 틀린 글이나 30개를 넘으면 400")
+    void featuredCards() throws Exception {
+        String color = jdbc.queryForObject("SELECT k.COLOR_CD FROM PRD_STYLE_COLOR c JOIN PRD_COLOR k ON k.COLOR_ID = c.COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID "
+                + "WHERE s.STYLE_NO = 'MW26FWCT001' ORDER BY c.SORT_SN LIMIT 1", String.class);
+        MvcResult r = cards("MW26FWKN002:ZZ,NONE999,MW26FWCT001:" + color + ",MW26FWKN002");
+        assertThat(ProductQueryTest.<List<String>>read(r, "$[*].styleNo")).containsExactly("MW26FWKN002", "MW26FWCT001");
+        assertThat(ProductQueryTest.<Object>read(r, "$[0].featuredStyleColorId")).isNull();
+        int featured = read(r, "$[1].featuredStyleColorId");
+        assertThat(ProductQueryTest.<List<Integer>>read(r, "$[1].colors[?(@.colorCd == '" + color + "')].styleColorId")).containsExactly(featured);
+        assertThat(ProductQueryTest.<Integer>read(r, "$[1].salePriceAmt")).isPositive();
+        assertThat(cards("NONE999").getResponse().getContentAsString()).isEqualTo("[]");
+        for (String bad : List.of("", "MW26FWCT001:BK:M", "MW26FWCT001,", "%27 OR 1=1", String.join(",", java.util.Collections.nCopies(31, "MW26FWCT001"))))
+            assertThat(cards(bad).getResponse().getStatus()).as(bad).isEqualTo(400);
+        assertThat(mvc.perform(get("/api/products/cards").header(CH, "PC")).andReturn().getResponse().getStatus()).isEqualTo(400);
+    }
+
+    private MvcResult cards(String items) throws Exception { return mvc.perform(get("/api/products/cards").param("items", items).header(CH, "PC")).andReturn(); }
+
     // ---- 상세 ----
 
     @Test
