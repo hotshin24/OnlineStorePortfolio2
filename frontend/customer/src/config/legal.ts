@@ -1,3 +1,5 @@
+import { INQUIRY_ENABLED } from "./inquiry";
+
 // 고객 10 정적 쪽 내용 한 곳 (고객센터 CL-103~CL-106, 회원 C-299~C-300, 구현 결정은 결정 기록 고객 10).
 // 본문 문안은 설계 대조표(개인정보처리방침_화면.pdf, 배송반품안내_화면.pdf)의 항목 순서대로 영문으로 쓴 데모 문안이다(법률 문안 아님).
 // 업체 이름·담당자·이메일은 포트폴리오 데모 값이다(CL-106 A). 글 안의 [글자](주소)는 링크로 그린다(components/info/InfoSections).
@@ -24,6 +26,7 @@ export const contact = {
 
 // 정적 쪽 왼쪽 메뉴 하나 (구현 결정 고객 10 질문 1 A)
 export const infoMenu = [
+  ...(INQUIRY_ENABLED ? [{ href: "/faq", label: "FAQ" }] : []),
   { href: "/shipping-returns", label: "Shipping & Returns" },
   { href: "/track-order", label: "Track Your Order" },
   { href: "/customer-service", label: "Contact Us" },

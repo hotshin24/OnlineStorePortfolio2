@@ -6,6 +6,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { loginMethods, PROVIDER_NAME, runSocial, socialErrorText, type LoginMethod, type Provider } from "@/lib/social";
 import { requestWithdrawal, WITHDRAWAL_REASONS, type WithdrawalView } from "@/lib/account";
 import type { ApiError } from "@/lib/auth";
+import { INQUIRY_ENABLED } from "@/config/inquiry";
+import { getInquirySummary } from "@/lib/inquiries";
 import { ymd } from "@/lib/orderStatus";
 import { Field } from "@/components/ui/Field";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
@@ -35,6 +37,11 @@ export function DeleteAccount() {
     loginMethods()
       .then(setMethods)
       .catch(() => setMethods([]));
+  }, []);
+  // 유예 중에는 문의를 볼 수 없어, 답을 기다리는 문의가 있으면 미리 알린다. 못 읽어도 탈퇴는 막지 않는다 (CL-214)
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    if (INQUIRY_ENABLED) getInquirySummary().then((s) => setWaiting(s.waiting)).catch(() => {});
   }, []);
   const socialOnly = !!methods && methods.length > 0 && !methods.some((m) => m.loginTypeCd === "EMAIL" && m.connected);
   const socials = (methods ?? []).filter((m) => m.connected && m.loginTypeCd !== "EMAIL");
@@ -118,6 +125,11 @@ export function DeleteAccount() {
         <li>Your account is deleted after a grace period. Until then you can cancel the deletion from My Profile.</li>
         <li>If you have orders or refunds still in progress, the deletion waits until they are finished.</li>
         <li>Order and payment records are kept for the period required by law, then destroyed.</li>
+        {waiting > 0 && (
+          <li>
+            You have {waiting} {waiting === 1 ? "question" : "questions"} waiting for a reply. You won&apos;t be able to read our replies online after you ask to delete your account.
+          </li>
+        )}
         <li>If you sign up again with the same identity, new member benefits may be limited for a while.</li>
       </ul>
       <form className={styles.form} onSubmit={submit}>

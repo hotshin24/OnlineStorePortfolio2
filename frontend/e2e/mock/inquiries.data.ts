@@ -1,4 +1,4 @@
-// 고객센터 화면의 가짜 응답 자료 (29번). 모양은 18번의 18번_고객센터/01_API계약.md(s18-customer-center d10a23d53, 실제 DB 시험 전).
+// 고객센터 화면의 가짜 응답 자료 (29번). 모양은 18번의 18번_고객센터/01_API계약.md(s18-customer-center 93b4dc941, 실제 DB 시험 전).
 // 계약이 바뀌면 이 파일부터 고친다. 여기로 통과한 시험은 실제 연동이 아니다.
 
 const g = (code: string, englishName: string) => ({ code, name: code, englishName });
@@ -61,13 +61,6 @@ export const myQuestions = {
   items: [my, { ...my, questionId: 2, secret: true, question: "Private one", answer: "Only you can see this.", answeredAt: "2026-12-21T11:00:00" }, { ...my, questionId: 4, question: "Hidden one", hiddenReason: "PERSONAL_INFO_EXPOSED" }],
   nextCursor: null,
 };
-/** 로그인 없이, Next 서버가 읽는다 (mock/server.mjs가 답해야 함). 묶음 CLAIM·MEMBER·ETC에는 글이 없다 */
-export const faqs = [
-  { faqId: 1, group: "DELIVERY", question: "How long does delivery take?", answer: "Usually 2 to 3 days.\nIslands take longer.", top: true },
-  { faqId: 2, group: "DELIVERY", question: "Can I change my address?", answer: "Yes, before we start packing.", top: false },
-  { faqId: 3, group: "PRODUCT", question: "How do I wash wool?", answer: "<b>By hand</b> in cold water.", top: false },
-];
-
 /** [HTTP 상태, 본문] */
 export const errors = {
   photo: (reason: string, photoIndex: number) => [400, { code: "INQUIRY_PHOTO_INVALID", reason, photoIndex }] as const,

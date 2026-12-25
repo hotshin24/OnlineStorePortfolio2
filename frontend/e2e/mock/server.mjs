@@ -1,5 +1,6 @@
 // 가짜 백엔드 (DB 없이 화면만 보는 시험용). 고객 앱이 서버에서 읽는 주소만 답하고, 나머지는 시험이 브라우저 요청을 가로채 답한다.
 import { createServer } from "node:http";
+import { faqs } from "./faqs.mjs";
 
 const color = { styleColorId: 1, colorCd: "BK", colorDisplayNm: "Black", salePriceAmt: 199000, saleState: "ON_SALE", soldOut: false,
   skus: [{ skuId: 11, sizeCd: "M", salePriceAmt: 199000, saleState: "ON_SALE", soldOut: false, purchasable: true }] };
@@ -14,6 +15,7 @@ const sale = { ...detail, styleId: 2, styleNo: "MOCK002", styleNm: "Knit </scrip
 const ended = { ...detail, styleId: 3, styleNo: "MOCK003", saleState: "ENDED", colors: [{ ...color, saleState: "ENDED", skus: [sku(31, "M", 199000, false, "ENDED")] }] };
 const cat = (pathKey, name, styleCnt, children = []) => ({ categoryId: 1, level: 1, pathKey, name, styleCnt, children });
 const routes = [
+  [/^\/api\/faqs$/, faqs],
   [/^\/api\/products\/MOCK002/, sale], [/^\/api\/products\/MOCK003/, ended],
   [/^\/api\/products\?.*size=100.*cursor=next/, { items: [{ styleNo: "MOCK002" }], nextCursor: null }],
   [/^\/api\/products\/delivery-policy/, { freeDeliveryThresholdAmt: 50000, baseDeliveryFeeAmt: 3000, returnDeliveryFeeAmt: 3000 }],

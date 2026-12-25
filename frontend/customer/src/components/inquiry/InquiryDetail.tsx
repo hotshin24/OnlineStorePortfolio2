@@ -1,0 +1,265 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { INQUIRY_EVENT, INQUIRY_STATUS, TOPIC } from "@/config/inquiry";
+import { day } from "@/lib/day";
+import { getInquiry, getInquiryPhoto, getOptions, inquiryErrorText, postReply, withdrawInquiry, type Inquiry, type InquiryError, type Message, type Options } from "@/lib/inquiries";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Loading } from "@/components/ui/Loading";
+import form from "@/components/ui/Form.module.css";
+import account from "@/components/account/Account.module.css";
+import viewer from "@/components/review/ProductReviews.module.css";
+import { useOwnPhotos } from "@/components/review/OwnPhoto";
+import { Photos, SendError, TextArea } from "./Parts";
+import { usePhotos } from "./usePhotos";
+import styles from "./Inquiry.module.css";
+
+// 문의 한 건 (S5). 여는 순간 서버가 답을 읽은 것으로 적는다. 글은 모두 글자로만 그린다.
+
+const LIST = "/account/inquiries";
+const time = (at: string) => `${day(at)}, ${at.slice(11, 16)}`;
+
+export function InquiryDetail({ no, sent }: { no: string; sent: boolean }) {
+  const [q, setQ] = useState<Inquiry | null>(null);
+  const [failed, setFailed] = useState<InquiryError | null>(null);
+  const [tries, setTries] = useState(0);
+  const [message, setMessage] = useState(sent ? "We've received your question. You'll find our reply here." : "");
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<InquiryError | null>(null);
+  const reload = () => (setFailed(null), setTries((n) => n + 1));
+  useEffect(() => {
+    let on = true;
+    getInquiry(no)
+      .then((v) => on && setQ(v))
+      .catch((e) => on && setFailed(e));
+    return () => {
+      on = false;
+    };
+  }, [no, tries]);
+
+  const back = (
+    <Link href={LIST} className={account.back}>
+      Back
+    </Link>
+  );
+  if (failed && !q)
+    return (
+      <>
+        {back}
+        <p className={form.alert} role="alert">
+          {failed.status === 0 ? "This inquiry couldn't be loaded." : inquiryErrorText(failed)}{" "}
+          {failed.status !== 404 && (
+            <button type="button" className={form.textLink} onClick={reload}>
+              Try again
+            </button>
+          )}
+        </p>
+      </>
+    );
+  if (!q) return <Loading />;
+
+  async function withdraw() {
+    setBusy(true);
+    setError(null);
+    try {
+      setQ(await withdrawInquiry(no));
+      setMessage("You've withdrawn this question.");
+      setAsking(false);
+    } catch (e) {
+      const err = e as InquiryError;
+      setError(err);
+      if (err.status === 409) reload(); // 그사이 답이 왔다
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const ended = q.status === "CLOSED" || q.status === "WITHDRAWN" || !q.canReply;
+  const again = new URLSearchParams({ from: q.inquiryNo, type: q.type, ...(q.orderNo ? { orderNo: q.orderNo } : {}), ...(q.styleNo ? { styleNo: q.styleNo } : {}) });
+  const orderGone = !q.orderNo && q.messages.some((m) => m.event === "UNPAID_ORDER_DELETED");
+  return (
+    <>
+      {back}
+      <h1 className={`${account.title} ${styles.heading}`}>
+        <strong>{q.title}</strong>
+      </h1>
+      <p className={message ? form.notice : styles.quiet} role="status">
+        {message}
+      </p>
+      <dl className={styles.facts}>
+        <div>
+          <dt>Topic</dt>
+          <dd>{TOPIC[q.type] ?? "Inquiry"}</dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd>{INQUIRY_STATUS[q.status] ?? q.status}</dd>
+        </div>
+        <div>
+          <dt>Received</dt>
+          <dd>{time(q.receivedAt)}</dd>
+        </div>
+        {(q.orderNo || orderGone) && (
+          <div>
+            <dt>Order</dt>
+            <dd>{q.orderNo ? <Link href={`/account/orders/${encodeURIComponent(q.orderNo)}`}>{q.orderNo}</Link> : "This unpaid order has been deleted."}</dd>
+          </div>
+        )}
+        {q.productName && (
+          <div>
+            <dt>Product</dt>
+            <dd>{q.styleNo ? <Link href={`/products/${encodeURIComponent(q.styleNo)}`}>{q.productName}</Link> : q.productName}</dd>
+          </div>
+        )}
+      </dl>
+
+      <Thread no={q.inquiryNo} messages={q.messages} />
+
+      {ended ? (
+        <p className={styles.tip}>
+          {q.status === "WITHDRAWN" ? "You withdrew this question." : "This inquiry is closed."} <Link href={`${LIST}/new?${again}`}>Ask a new question about this</Link>
+        </p>
+      ) : (
+        <Reply q={q} onSent={(v) => (setQ(v), setMessage("Your reply was sent."))} onClosed={reload} />
+      )}
+      {q.canWithdraw && (
+        <button type="button" className={`${form.textLink} ${styles.withdraw}`} onClick={() => (setError(null), setAsking(true))}>
+          Withdraw this question
+        </button>
+      )}
+      <ConfirmDialog open={asking} title="Withdraw this question?" confirmLabel="Withdraw" busy={busy} error={error && inquiryErrorText(error)} confirmDisabled={error?.status === 409} onConfirm={withdraw} onClose={() => setAsking(false)}>
+        <p>We&apos;ll stop working on it.</p>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+function Thread({ no, messages }: { no: string; messages: Message[] }) {
+  const urls = useOwnPhotos(no, messages.flatMap((m) => m.photos.filter((p) => !p.deleted).map((p) => p.attachmentId)), getInquiryPhoto);
+  const [open, setOpen] = useState<string | null>(null);
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (open) ref.current?.showModal();
+    else ref.current?.close();
+  }, [open]);
+  return (
+    <>
+      <ol className={styles.thread} aria-label="Messages">
+        {messages.map((m) => {
+          if (m.writer === "SYSTEM") {
+            const text = m.event === "STATUS_CHANGED" ? (m.eventDetail?.status === "CLOSED" ? "Customer Service closed this inquiry." : undefined) : INQUIRY_EVENT[m.event ?? ""];
+            return (
+              text && (
+                <li key={m.messageId} className={styles.system}>
+                  {text} <time dateTime={m.sentAt}>{day(m.sentAt)}</time>
+                </li>
+              )
+            );
+          }
+          const mine = m.writer === "CUSTOMER";
+          return (
+            <li key={m.messageId} className={mine ? styles.mine : styles.theirs}>
+              <p className={styles.who}>
+                <b>{mine ? "You" : "Customer Service"}</b> <time dateTime={m.sentAt}>{time(m.sentAt)}</time>
+              </p>
+              {m.correctedMessageId && <p className={styles.sub}>This corrects our earlier reply.</p>}
+              <p className={styles.body}>{m.body}</p>
+              {m.photos.length > 0 && (
+                <ul className={styles.photos}>
+                  {m.photos.map((p, i) => (
+                    <li key={p.attachmentId}>
+                      {p.deleted ? (
+                        <span className={styles.sub}>Photo no longer available</span>
+                      ) : (
+                        <button type="button" aria-label={`Open photo ${i + 1}`} disabled={!urls[p.attachmentId]} onClick={() => setOpen(urls[p.attachmentId])}>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- 본인만 보는 blob: 주소 */}
+                          {urls[p.attachmentId] && <img src={urls[p.attachmentId]} alt="" />}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <dialog ref={ref} className={viewer.viewer} aria-label="Photo" onCancel={(e) => (e.preventDefault(), setOpen(null))} onClick={(e) => e.target === e.currentTarget && setOpen(null)}>
+        {open && (
+          <div className={viewer.viewerBox}>
+            <div className={viewer.viewerBar}>
+              <p>Photo</p>
+              <button type="button" className={viewer.close} onClick={() => setOpen(null)}>
+                Close
+              </button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 위와 같음 */}
+            <img src={open} alt="The photo you sent" />
+          </div>
+        )}
+      </dialog>
+    </>
+  );
+}
+
+const FALLBACK = { bodyMax: 2000, photoMax: 5, photoMaxBytes: 10 * 1024 * 1024, requestMaxBytes: 50 * 1024 * 1024 };
+
+function Reply({ q, onSent, onClosed }: { q: Inquiry; onSent: (v: Inquiry) => void; onClosed: () => void }) {
+  const [limits, setLimits] = useState<Pick<Options, "bodyMax" | "photoMax" | "photoMaxBytes" | "requestMaxBytes">>(FALLBACK);
+  const [body, setBody] = useState("");
+  const [empty, setEmpty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<InquiryError | null>(null);
+  const pics = usePhotos(limits.photoMax, limits.photoMaxBytes);
+  useEffect(() => {
+    getOptions().then(setLimits).catch(() => {});
+  }, []);
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    if (busy || pics.picking) return;
+    setError(null);
+    setEmpty(!body.trim());
+    if (!body.trim()) return document.getElementById("iq-reply")?.focus();
+    if (pics.bytes + 1024 * 1024 > limits.requestMaxBytes) return setError({ status: 413 });
+    pics.mark();
+    setBusy(true);
+    try {
+      const v = await postReply(q.inquiryNo, body.trim(), pics.blobs);
+      setBody("");
+      pics.clear();
+      onSent(v);
+    } catch (x) {
+      const err = x as InquiryError;
+      if (err.code === "INQUIRY_PHOTO_INVALID") pics.mark(err.photoIndex, err.reason);
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className={styles.form} noValidate onSubmit={send} aria-labelledby="iq-reply-title">
+      <div>
+        <h2 id="iq-reply-title" className={account.sectionTitle}>
+          {q.status === "WAITING_CUSTOMER" ? "We need your reply" : "Add a message"}
+        </h2>
+        {q.replyUntil && <p className={styles.sub}>You can reply here until {day(q.replyUntil)}.</p>}
+      </div>
+      <TextArea id="iq-reply" label="Your reply" max={limits.bodyMax} value={body} onChange={setBody} error={empty ? "Enter your reply." : undefined} />
+      <Photos pics={pics} max={limits.photoMax} />
+      {error && <SendError e={error} />}
+      {/* 닫힌 문의: 쓴 글을 옮겨 적을 수 있게 칸은 그대로 두고, 새로 읽는 것은 고객이 누를 때 */}
+      {error?.code === "INQUIRY_CLOSED" && (
+        <button type="button" className={account.btnLineFull} onClick={onClosed}>
+          Show this inquiry again
+        </button>
+      )}
+      <button type="submit" className={account.btnDarkFull} disabled={busy || pics.picking}>
+        {busy ? "Sending…" : "Send reply"}
+      </button>
+    </form>
+  );
+}
