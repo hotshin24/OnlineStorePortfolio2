@@ -1,0 +1,49 @@
+# 장애 시험을 GitHub에서 (14번, 2026-12-25). 이 가지에 올릴 때만 돈다. main에는 넣지 않는다.
+# 25일 10시 47분~59분에 RESTART, PG_SILENT, DB_CUT을 돌려 통과했다(실행 51703395405). 다시 돌리려면 matrix에 이름을 적는다.
+# 자료가 맞는지와 만료 시각만 보는 시험이다. 응답 시간을 견주는 시험(MODEL_DOWN, AI_FLOOD, 관제 부담)은 맥북에서만 한다.
+# 비밀 값, 유료 AI, 실제 결제 없음. 모델과 결제사는 우리가 만든 가짜 서버다.
+name: chaos
+on:
+  push:
+    branches: ["s14-chaos-ci*"]
+permissions:
+  contents: read
+jobs:
+  chaos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ["CANCEL_MANY"]
+    env:
+      TZ: Asia/Seoul
+      CHAOS_WHERE: "GitHub 리눅스 한 대"
+      CHAOS_DATA: /home/runner/chaos
+      CHAOS_TURN_SH: ${{ github.workspace }}/tools/resilience/ci/turn.sh
+      CHAOS_KEEP: "1"
+      CHAOS_MEM_OK: ${{ github.workspace }}/tools/resilience/ci/mem_ok.sh
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "25" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 장애 시험
+        run: |
+          git rev-parse HEAD; nproc; free -m
+          bash tools/resilience/chaos.sh round 65 "GitHub ${{ matrix.what }}" run ${{ matrix.what }} 2>&1 | tee chaos.log
+          grep '"block"' chaos.log >> "$GITHUB_STEP_SUMMARY" || true
+          grep -q '"result": "PASS"' chaos.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chaos-${{ matrix.what }}
+          retention-days: 14
+          path: |
+            chaos.log
+            /home/runner/chaos/*.json
+            /home/runner/chaos/keep/*
+            /home/runner/chaos/server.log
+            docs/아키텍처고도화/시험결과_14번.jsonl
+            docs/아키텍처고도화/시험기록_14번.jsonl
