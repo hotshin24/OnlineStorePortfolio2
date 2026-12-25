@@ -843,22 +843,22 @@ class ShortageReshipTest {
         var daily = new com.shop.settlement.RevenueProbe(revenue);
         Shipped s = shipped(3, 3);
         long w = s.waybillIds().getFirst(), pay = jdbc.queryForObject("SELECT ITEM_PAYMENT_AMT FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, s.orderItemId());
-        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0).atZone(ZoneId.of("Asia/Seoul")).toInstant());
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
         daily.run(s.orderId(), dec);
         assertThat(daily.qty(s.orderItemId())).isEqualTo(3);
 
-        clock.set(LocalDateTime.of(2026, 12, 7, 13, 0).atZone(ZoneId.of("Asia/Seoul")).toInstant());
+        clock.set(LocalDateTime.of(2026, 12, 7, 13, 0));
         refundOne(s, w);
         daily.run(s.orderId(), dec);
         assertThat(daily.qty(s.orderItemId())).as("환불 뒤 " + daily.events()).isEqualTo(2);
 
-        clock.set(LocalDateTime.of(2026, 12, 7, 14, 0).atZone(ZoneId.of("Asia/Seoul")).toInstant());
+        clock.set(LocalDateTime.of(2026, 12, 7, 14, 0));
         assertThat(asWorker(() -> completion.revertDelivered(w, "다른 상자를 잘못 입력")).done()).isTrue();
         daily.run(s.orderId(), dec);
         assertThat(daily.qty(s.orderItemId())).as("되돌린 뒤 " + daily.events()).isZero();
 
-        clock.set(LocalDateTime.of(2026, 12, 7, 15, 0).atZone(ZoneId.of("Asia/Seoul")).toInstant());
+        clock.set(LocalDateTime.of(2026, 12, 7, 15, 0));
         deliver(w, LocalDateTime.of(2026, 12, 7, 14, 30));
         daily.run(s.orderId(), dec);
         var once = new com.shop.settlement.RevenueProbe(revenue);
@@ -875,7 +875,7 @@ class ShortageReshipTest {
     void noRedeliveryAfterConfirmedMissingRefund() {
         Shipped s = shipped(3, 3);
         long w = s.waybillIds().getFirst();
-        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0).atZone(ZoneId.of("Asia/Seoul")).toInstant());
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
         ActorContext.callAs(Actor.member(MEMBER), () -> { confirm.confirmByCustomer(MEMBER, s.orderNo(), s.orderItemNo()); return null; });
         refundOne(s, w);
