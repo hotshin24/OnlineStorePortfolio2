@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<!-- 바깥으로 보내는 길을 막음: 이 쪽은 어떤 주소로도 요청을 보낼 수 없다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<meta name="viewport" content="width=device-width">
+<title>회의 음성 확인</title>
+<style>
+body{font:16px/1.6 -apple-system,sans-serif;max-width:1000px;margin:24px auto;padding:0 20px;color:#222}
+button,select{font:inherit}button{padding:10px 18px;margin:0 8px 8px 0;border:1px solid #222;background:#222;color:#fff;cursor:pointer}button:disabled{background:#ddd;color:#666;border-color:#bbb;cursor:default}
+button.pick{all:unset;cursor:pointer;text-decoration:underline}button.pick:focus-visible{outline:2px solid #a64b00}button.small{padding:1px 8px;margin:0;background:#fff;color:#222;font-size:13px}
+#now{font-size:28px;font-weight:600;line-height:1.4;margin:4px 0}#heard{font-size:24px;min-height:42px;border:2px solid #222;padding:8px 14px;margin:10px 0}
+#state,#sum{font-weight:600}#note,.how,#mic{color:#555;font-size:14px}
+table{border-collapse:collapse;width:100%}th,td{border-top:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}tr.on{background:#fff4e6}td:last-child{white-space:nowrap}li{margin:10px 0}
+</style>
+<h1>회의 음성 확인</h1>
+<p>회의 화면과 같은 부품으로 듣고 읽습니다. <b>녹음하지 않고, 저장하지 않고, 아무 데도 보내지 않습니다.</b> 여기서 되어도 회의 전체가 확인된 것은 아닙니다.</p>
+<h2>1. 말하기</h2>
+<p id="now"></p><p id="note"></p>
+<button id="talk" disabled>누르고 말하기</button><button id="next">다음 문장</button><button id="get" hidden>한국어 언어 자료 받기</button><button id="copy">결과 글 복사</button>
+<p id="state" role="status">브라우저를 확인하는 중</p>
+<div id="heard" aria-label="알아들은 글"></div>
+<p id="sum"></p><p id="mic"></p>
+<p>○: 숫자를 적는 모양(60%와 육십 퍼센트), 띄어쓰기, 문장 부호만 다른 것은 같게 셉니다. 낱말이 달라도 뜻이 같으면 "뜻이 같음"을 누르세요. 무대 문장 1, 2번은 열 번씩 말해 아홉 번을 넘는지 봅니다.</p>
+<table><thead><tr><th>번호</th><th>말할 문장 (눌러 고름)</th><th>알아들은 글 (최근 3번)</th><th>맞힘</th></tr></thead><tbody id="rows"></tbody></table>
+<h2>2. 듣기</h2>
+<p>화면의 글을 읽는 소리입니다. 목소리: <select id="voice" aria-label="목소리"></select> <button id="quiet" class="small">멈춤</button></p>
+<p id="novoice" hidden>이 컴퓨터에 한국어 목소리가 없습니다.</p>
+<ol id="reads"></ol>
+<script>/*CODE*/</script>
+</html>

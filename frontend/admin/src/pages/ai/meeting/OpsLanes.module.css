@@ -124,6 +124,25 @@
   top: 12px;
 }
 
+/* 하지 못한 호출: 속이 빈 막대에 굵은 테두리와 ✕. 색이 아니라 모양으로 갈린다 */
+.failed {
+  background: var(--c-surface);
+  border: 2px solid var(--ink);
+  box-shadow: none;
+}
+
+.markBad {
+  padding-right: var(--sp05);
+  padding-left: 18px;
+  background: var(--c-surface);
+  border: 1px solid var(--ink);
+}
+
+.markBad i {
+  top: 3px;
+  left: 4px;
+}
+
 .wait {
   background: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 6px);
   border: 1px dashed var(--ink);

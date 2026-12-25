@@ -50,6 +50,19 @@ export function AiRunOpsPage() {
       </div>
       {over ? <p className={page.muted}>끝난 실행이라 다시 묻지 않습니다. 기록을 읽은 때 {clock(readAt)}</p>
         : <RefreshLine seconds={SECONDS} measured={`기록을 DB에서 읽은 때 ${clock(q.data.readAt)}`} stale={q.data.stale} error={!!q.error} note="도는 동안만 다시 묻습니다" paused={paused} onPause={() => setPaused(!paused)} />}
+      {(v.turns?.length ?? 0) > 1 && (
+        <section className={page.block} aria-labelledby="run-turns">
+          <h2 id="run-turns">이어 물은 회차</h2>
+          <ol>
+            {v.turns!.map((t, i) => (
+              <li key={t.runNo} aria-current={t.runNo === run.runNo ? "true" : undefined}>
+                {i + 1}회차 · {clock(t.acceptedAt)} · {t.childCnt > 0 && `자식 ${t.childCnt}개 · `}{t.durationMs === null ? "끝나지 않음" : ms(t.durationMs)} <AiRunBadge status={t.status} fake={t.fake} /> {t.runNo === run.runNo ? <b>지금 보는 실행</b> : <Link to={`/ops-center/ai/${encodeURIComponent(t.runNo)}`}>실행 보기</Link>}
+              </li>
+            ))}
+          </ol>
+          <p className={form.small}>회차마다 자료를 다시 조회합니다. 앞 회차에서 넘어가는 것은 질문과 답의 짧은 글뿐입니다.</p>
+        </section>
+      )}
       <section className={page.block} aria-labelledby="run-time">
         <h2 id="run-time">시간{children.length > 0 && " (부모)"}</h2>
         <KpiGrid label="시간" items={[

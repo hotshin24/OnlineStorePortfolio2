@@ -122,6 +122,19 @@ test("실행 한 건: 시간 넷이 따로, 합계는 한 번씩, 부모와 자�
   expect(gets, "끝난 실행은 처음 한 번만 물음").toBe(1);
 });
 
+test("이어 물은 회차: 차례와 지금 보는 실행이 보이고, 하나뿐이거나 옛 서버면 구역이 없다", async ({ page }) => {
+  await open(page, "ai/AAAAAAAA-1");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "이어 물은 회차" })).toHaveCount(0);
+  const v = (tree as { value: { run: { runNo: string } } }).value, turn = (runNo: string, childCnt: number, durationMs: number | null) => ({ runNo, status: durationMs === null ? "RUNNING" : "SUCCEEDED", acceptedAt: "2026-12-24T10:00:00", durationMs, childCnt, fake: true });
+  await page.route("**/api/admin/ops/ai/runs/*", (r) => json(r, { ...(tree as object), value: { ...v, turns: [turn("FIRST-1", 4, 8200), turn(v.run.runNo, 2, null)] } }));
+  await page.reload();
+  const l = page.getByRole("region", { name: "이어 물은 회차" });
+  await expect(l.getByRole("listitem").nth(0)).toContainText(/1회차.*자식 4개/);
+  await expect(l.getByRole("link", { name: "실행 보기" })).toHaveAttribute("href", "/ops-center/ai/FIRST-1");
+  await expect(l.getByRole("listitem").nth(1)).toContainText(/2회차.*끝나지 않음.*지금 보는 실행/);
+});
+
 test("없는 실행 번호는 404 쪽", async ({ page }) => {
   await adminSession(page, PERMS, [], 200, true);
   await page.route("**/api/admin/ops/ai/runs/*", (r) => json(r, { code: "AI_NOT_FOUND" }, 404));
