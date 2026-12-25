@@ -89,4 +89,16 @@ class RecordsTest {
         Outcome week = new Outcome("sales_stat", null, Map.of(), null, null, null, AT, List.of(row("date", "2026-12-25", "orderCnt", 7)), Map.of("orderCnt", 7), Map.of("from", "2026-12-19", "to", "2026-12-25"), 1, false);
         for (String said : List.of("올해 주문은 7건입니다.", "지난 주말의 주문은 7건입니다.", "그제 주문은 7건입니다.")) assertThat(text(said, Map.of("r2", week), "주문이 몇 건이죠?")).as(said).doesNotContain(said);
     }
+
+    @Test
+    @DisplayName("코드 그대로 말한 상태는 조회한 줄에 있을 때만 남는다. 자료의 마감 시각을 말한 것은 끝났다는 말이 아니다")
+    void codeAndDeadline() {
+        Outcome row = new Outcome("deadlines", null, Map.of(), null, null, null, AT, List.of(row("orderNo", "20261213-3792MA", "status", "REFUND_REQUESTED")), Map.of("cutoffTime", "14:00"), Map.of(), 1, false);
+        Outcome none = new Outcome("deadlines", null, Map.of(), null, null, null, AT, List.of(row("orderNo", "20261213-3792MA")), Map.of(), Map.of(), 1, false);
+        assertThat(text("REFUND_REQUESTED 상태입니다.", Map.of("r1", row), "어때요?")).isEqualTo("REFUND_REQUESTED 상태입니다.");
+        assertThat(text("REFUND_REQUESTED 상태입니다.", Map.of("r1", none), "어때요?")).doesNotContain("REFUND_REQUESTED");
+        assertThat(text("오후 2시 마감입니다.", Map.of("r1", row), "언제까지죠?")).isEqualTo("오후 2시 마감입니다.");
+        assertThat(text("오후 3시 마감입니다.", Map.of("r1", row), "언제까지죠?")).doesNotContain("3시");
+        assertThat(text("이 주문은 마감입니다.", Map.of("r1", row), "언제까지죠?")).doesNotContain("마감입니다");
+    }
 }

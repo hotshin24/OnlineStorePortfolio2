@@ -651,7 +651,7 @@ class AiRunLoopTest {
     }
 
     @org.junit.jupiter.params.ParameterizedTest(name = "보통 말: {0}")
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"환불(refund)은 확인이 필요합니다.", "REFUND_REQUESTED 상태입니다.", "Preferred size를 보세요."})
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"환불(refund)은 확인이 필요합니다.", "REFUND_REQUESTED의 뜻은 확인이 필요합니다.", "Preferred size를 보세요."})
     @DisplayName("ref로 시작하거나 ref가 든 보통 말은 그대로 둔다")
     void ordinaryWordsStay(String text) {
         assertThat(orders("기한이 지난 주문은?", seen -> "{\"text\":\"" + text + "\"}").text()).isEqualTo(text);
