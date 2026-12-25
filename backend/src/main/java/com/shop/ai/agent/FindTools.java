@@ -142,9 +142,9 @@ class FindTools {
         List<String> notApplied = new ArrayList<>(), dropped = new ArrayList<>();
         try {
             for (Change x : kept(wanted(c, soft), stated, s, !said.prefers())) {
-                boolean required = s.required(x.kind), told = x.read && !required || stated.replaces(x.kind, s, x.values) || told(said, x, s) && !(x.kind.alwaysMust() && stated.denied(x.kind, x.values.getFirst()));
+                boolean required = s.required(x.kind), told = !required && (x.read || !x.values.isEmpty() && stated.values(x.kind).containsAll(x.values)) || stated.replaces(x.kind, s, x.values) || told(said, x, s) && !(x.kind.alwaysMust() && stated.denied(x.kind, x.values.getFirst()));
                 if (required && x.values.size() == s.values(x.kind).size() && s.values(x.kind).containsAll(x.values)) continue;   // 이미 그 조건이다
-                boolean must = required || x.must && told;
+                boolean must = required || told && (x.must || x.values.stream().allMatch(v -> said.firm(x.kind, v)));
                 SearchState next = s.set(x.kind, x.values, must, told ? Source.MESSAGE : Source.SUGGESTED);
                 // 최소 가격이 예산을 넘는 것처럼 서로 어긋나면 한쪽을 조용히 지우지 않는다
                 boolean drops = s.required(Kind.MIN_PRICE) && !next.required(Kind.MIN_PRICE) || s.required(Kind.MAX_PRICE) && !next.required(Kind.MAX_PRICE)
@@ -167,7 +167,7 @@ class FindTools {
             for (Kind k : READ) {   // 뜻이 갈리는 말은 넣지 않고 묻는다
                 SearchState now = s;
                 List<String> prices = Stream.of(Kind.MIN_PRICE, Kind.MAX_PRICE, Kind.PRICE_BELOW).flatMap(p -> now.values(p).stream()).toList();
-                if (stated.unclear(k).isEmpty() || (k == Kind.MAX_PRICE ? prices.containsAll(stated.unclear(k)) : now.has(k)) || asked.stream().anyMatch(a -> a.kind() == k)) continue;
+                if (stated.unclear(k).isEmpty() || (k == Kind.MAX_PRICE ? prices.containsAll(stated.unclear(k)) : k == Kind.GENDER ? now.values(k).containsAll(stated.unclear(k)) : now.has(k)) || asked.stream().anyMatch(a -> a.kind() == k)) continue;
                 stated.unclear(k).forEach(v -> asked.add(new Condition(k, v, true)));
             }
         } catch (IllegalArgumentException e) {
@@ -213,7 +213,7 @@ class FindTools {
             List<String> ok = g.values.stream().filter(v -> s.required(g.kind) || !s.refused(g.kind, v) || stated.told(g.kind, List.of(v)) && !stated.denied(g.kind, v)).toList();   // 싫다고 한 값을 모델이 다시 넣었다
             if (ok.isEmpty()) continue;
             Change x = ok.size() == g.values.size() ? g : new Change(g.kind, ok, g.must);
-            if (x.kind == Kind.GENDER && stated.unclear(Kind.GENDER).size() > 1) continue;   // 남녀를 함께 말했다. 한쪽으로 좁히지 않고 묻는다
+            if (x.kind == Kind.GENDER && (stated.unclear(Kind.GENDER).size() > 1 || s.has(Kind.GENDER) && !stated.unclear(Kind.GENDER).isEmpty())) continue;   // 남녀를 함께 말했다. 한쪽으로 좁히지 않고 묻는다
             List<String> told = stated.values(x.kind);
             boolean price = x.kind.alwaysMust() || x.kind == Kind.MIN_PRICE;
             if (price && stated.denied(x.kind, x.values.getFirst())) continue;   // "30만 원짜리 말고"의 30만 원

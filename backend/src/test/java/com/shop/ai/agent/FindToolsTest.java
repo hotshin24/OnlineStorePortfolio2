@@ -235,6 +235,29 @@ class FindToolsTest {
     }
 
     @Test
+    @DisplayName("STB-159: 빼 달라고 한 값의 금액과 지난 이야기의 세일은 모델이 넣어도 쓰지 않는다")
+    void notAsked() {
+        for (String said : List.of("30만 원짜리 상품은 빼 주세요", "no 300,000 won items please", "not the 300,000 won one", "I don't want the 300,000 won one", "anything but the ₩300,000 one", "other than the 300,000 won one, show me something", "not the 300,000 won coat", "except the one that costs 300,000 won")) for (String arg : List.of("maxPrice", "priceBelow", "minPrice"))
+            assertThat(run(SearchState.EMPTY, said, arg, 300_000).conditions()).as(said + arg).doesNotContainKeys("MAX_PRICE", "PRICE_BELOW", "MIN_PRICE");
+        assertThat(run(SearchState.EMPTY, "세일 때 산 니트는 있어요. 코트요", "onSale", "Y").conditions()).doesNotContainKeys("ON_SALE", "ON_SALE (preferred)");
+    }
+
+    @Test
+    @DisplayName("HX-26: 되도록이라는 말보다 먼저 말한 것은 필수, 뒤에 말한 것은 선호")
+    void preferably() {
+        for (Object[] given : new Object[][]{{}, {"materials", "COTTON", "prefer", "MATERIAL"}}) assertThat(run(SearchState.EMPTY, "a cotton polo, preferably black", given).conditions()).as(List.of(given).toString()).containsEntry("MATERIAL", "COTTON").containsEntry("COLOR (preferred)", "BLACK");
+        assertThat(run(SearchState.EMPTY, "preferably cotton. something nice").conditions()).doesNotContainKey("MATERIAL");
+    }
+
+    @Test
+    @DisplayName("HX-25: 붙여 쓴 소재도 필수다. 모델이 빠뜨리거나 넣거나 같다")
+    void joined() {
+        for (String said : List.of("검정색 울코트 찾아 줘", "검은색울코트 찾아 줘")) for (Object[] given : new Object[][]{{}, {"materials", "WOOL"}, {"materials", "WOOL", "colors", "BLACK"}, {"materials", "COTTON"}})
+            assertThat(run(SearchState.EMPTY, said, given).conditions()).as(said + List.of(given)).containsEntry("MATERIAL", "WOOL").containsEntry("COLOR", "BLACK");
+        assertThat(run(SearchState.EMPTY, "겨울코트 찾아 줘").conditions()).doesNotContainKey("MATERIAL");
+    }
+
+    @Test
     @DisplayName("STB-159: 뜻이 갈리면 넣지 않고 단추로 묻고, 거르지 못하는 말은 답에 적는다")
     void askedOrTold() {
         Rows r = run(SearchState.EMPTY, "30만 원짜리 오버핏 코트");
