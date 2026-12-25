@@ -235,9 +235,19 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
         Row r = mapper.find(row.businessRefId);
         if (r == null) return;
         r.notificationSendId = notifications.firstAttemptId(row.sendKeyVal);
-        r.statusChangedAt = r.skuId == null ? r.requestedAt : now();   // 발매는 신청한 때부터 기다린 것으로. 잠깐 가려졌다 다시 보이면 보내야 한다
+        r.statusChangedAt = waitsFrom(r);
         r.deleteDueAt = r.skuId == null ? null : r.requestedAt.plusDays(policy.restockRequestValidDays());   // 발매는 매일 정리가 판매 시작으로 다시 채운다
         mapper.backToWaiting(r);
+    }
+
+    /**
+     * 돌아온 신청이 언제부터의 소식을 받나. 발매와, 재고는 있는데 화면에서만 잠깐 내려간 재입고는 그 소식을 다시 받을 수 있게 그 입고 직전으로 둔다.
+     * 품절로 돌아온 재입고는 지금부터 기다려 다음 입고 때 받는다. 수신을 꺼서 돌아온 것은 다시 켤 때 그때로 바뀐다.
+     */
+    private LocalDateTime waitsFrom(Row r) {
+        if (r.skuId == null) return r.requestedAt;
+        LocalDateTime in = r.sourceStockLedgerId == null ? null : stock.ledgerCreatedAt(r.sourceStockLedgerId);
+        return in == null || stock.availability(List.of(r.skuId)).get(r.skuId).orderableQty() <= 0 ? now() : in.minusNanos(1000);
     }
 
     // ---------------------------------------------------------------- 결과 반영 (알림 NT-19 A)
