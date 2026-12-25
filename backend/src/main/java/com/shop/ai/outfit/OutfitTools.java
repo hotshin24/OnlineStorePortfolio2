@@ -108,9 +108,9 @@ public class OutfitTools {
                 soldOut.add(part);
                 kept = null;
             }
-            List<Hit> found = outfits.candidates(s, part, true);
+            List<Hit> found = find(s, part, true);
             if (found.isEmpty() && s.wants().stream().anyMatch(w -> w.part().equals(part) && !w.must())) {   // 모델이 고른 색이나 소재만 푼다
-                found = outfits.candidates(s, part, false);
+                found = find(s, part, false);
                 if (!found.isEmpty()) {
                     s.wants().stream().filter(w -> w.part().equals(part) && !w.must()).forEach(w -> relaxed.add(part + ":" + w.kind() + "=" + w.value()));
                     s = s.wants(s.wants().stream().filter(w -> !w.part().equals(part) || w.must()).toList());
@@ -195,6 +195,12 @@ public class OutfitTools {
             List<String> now = s.wants().stream().filter(w -> w.kind() == k).map(Want::value).distinct().toList(), gone = stated.removed(k, now);
             if (!gone.isEmpty()) s = s.wants(s.wants().stream().filter(w -> w.kind() != k || !gone.contains(w.value())).toList());
         }
+        List<String> refused = new ArrayList<>(s.refused());
+        own.forEach(w -> refused.removeIf(x -> x.equals(w.kind() + "=" + w.value()) || x.equals(w.part() + ":" + w.kind() + "=" + w.value())));   // 싫다던 색을 이번에 다시 말했다
+        refused.addAll(told.refused());
+        if (!refused.equals(s.refused())) s = s.refused(refused);
+        OutfitState dislikes = s;
+        if (s.wants().stream().anyMatch(w -> dislikes.refuses(w.part(), w.kind(), w.value()))) s = s.wants(s.wants().stream().filter(w -> !dislikes.refuses(w.part(), w.kind(), w.value())).toList());
         Set<String> sure = new HashSet<>();
         own.stream().filter(Want::must).forEach(w -> sure.add(w.part() + w.kind()));
         if (!sure.isEmpty()) {
@@ -209,7 +215,7 @@ public class OutfitTools {
             if (!s.parts().contains(want.part())) throw new BadArgument("고르지 않은 부위");
             boolean had = s.wants().stream().anyMatch(y -> y.part().equals(want.part()) && y.kind() == want.kind() && y.value().equals(want.value()));
             if (had) continue;
-            if (sure.contains(want.part() + want.kind()) || stated.denied(want.kind(), want.value()) || stated.doubted(want.kind(), want.value()) || !stated.removed(want.kind(), List.of(want.value())).isEmpty()) {
+            if (sure.contains(want.part() + want.kind()) || s.refuses(want.part(), want.kind(), want.value()) || told.elsewhere(want.part(), want.kind(), want.value()) || stated.denied(want.kind(), want.value()) || stated.doubted(want.kind(), want.value()) || !stated.removed(want.kind(), List.of(want.value())).isEmpty()) {
                 notApplied.add(want.part() + ":" + want.kind() + "=" + want.value());   // 고객이 그 부위에 말한 것과 다르거나, 싫다거나 빼 달라고 한 것이다
                 continue;
             }
@@ -232,7 +238,6 @@ public class OutfitTools {
             all.add(w);
             s = s.wants(all);
         }
-        for (Kind k : List.of(Kind.COLOR, Kind.MATERIAL)) stated.refused(k).forEach(v -> notApplied.add("not " + v + ": cannot be filtered, choose sets without it"));
         if (said.rejects()) {
             OutfitState seen = s;
             s = s.exclude(list(c, "exclude").stream().filter(no -> seen.now().stream().anyMatch(i -> i.styleNo().equals(no)) || said.styleNo(no)).toList());
@@ -240,12 +245,39 @@ public class OutfitTools {
         return s;
     }
 
+    /** 이 부위에서 살 수 있는 상품. 싫다고 한 소재는 빼고, 싫다고 한 색은 다른 색으로만 고른다 */
+    private List<Hit> find(OutfitState s, String part, boolean softToo) {
+        List<Hit> all = outfits.candidates(s, part, softToo);
+        for (String m : com.shop.ai.search.Materials.names().split("\\|")) if (s.refuses(part, Kind.MATERIAL, m)) {
+            Set<String> with = new HashSet<>(outfits.candidates(s.wants(plus(s.wants(), new Want(part, Kind.MATERIAL, m, true), Kind.MATERIAL)), part, softToo).stream().map(Hit::styleNo).toList());
+            all = all.stream().filter(h -> !with.contains(h.styleNo())).toList();
+        }
+        if (COLORS.stream().noneMatch(v -> s.refuses(part, Kind.COLOR, v)) || s.wants().stream().anyMatch(w -> w.part().equals(part) && w.kind() == Kind.COLOR && (w.must() || softToo))) return all;
+        List<String> rest = COLORS.stream().filter(v -> !s.refuses(part, Kind.COLOR, v)).toList();
+        Set<String> kept = new HashSet<>(all.stream().map(Hit::styleNo).toList());
+        Map<String, Hit> out = new LinkedHashMap<>();
+        for (int i = 0; i < rest.size(); i += SearchState.MAX_VALUES) {
+            List<Want> wants = new ArrayList<>(s.wants().stream().filter(w -> !(w.part().equals(part) && w.kind() == Kind.COLOR)).toList());
+            rest.subList(i, Math.min(rest.size(), i + SearchState.MAX_VALUES)).forEach(v -> wants.add(new Want(part, Kind.COLOR, v, true)));
+            outfits.candidates(s.wants(wants), part, softToo).stream().filter(h -> kept.contains(h.styleNo())).forEach(h -> out.merge(h.styleNo(), h, (a, b) -> b.price().compareTo(a.price()) < 0 ? b : a));
+        }
+        return out.values().stream().sorted(java.util.Comparator.comparing(Hit::price)).toList();
+    }
+
+    private static List<Want> plus(List<Want> wants, Want w, Kind only) {
+        List<Want> all = new ArrayList<>(wants.stream().filter(x -> !(x.part().equals(w.part()) && x.kind() == only)).toList());
+        all.add(w);
+        return all;
+    }
+
+    private static final List<String> COLORS = List.of("BLACK", "WHITE", "GRAY", "BEIGE", "BROWN", "NAVY", "BLUE", "GREEN", "KHAKI", "RED", "PINK", "PURPLE", "YELLOW", "ORANGE", "MULTI");
+
     /** 한 부위에 살 상품이 없다. 모자와 스카프는 공용이라 성별을 가리면 없을 수 있다: 넣지 않고 단추로 묻는다 */
     private Rows empty(Call c, Memo m, Map<String, Object> summary, String part) {
         OutfitState s = m.state;
         List<Button> out = new ArrayList<>();
         if (!s.anyGender().contains(part)) {
-            int n = outfits.candidates(s.anyGender(part), part, false).size();
+            int n = find(s.anyGender(part), part, false).size();
             if (n > 0) out.add(new Button(1, "SET", "ANY_GENDER", part, "Any gender (" + n + ")", n));
         }
         without(s, List.of(part), out);

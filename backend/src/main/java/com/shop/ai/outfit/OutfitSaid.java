@@ -1,6 +1,7 @@
 package com.shop.ai.outfit;
 
 import com.shop.ai.outfit.OutfitState.Want;
+import com.shop.ai.search.Amounts;
 import com.shop.ai.search.Said;
 import com.shop.ai.search.SearchState.Kind;
 import com.shop.ai.search.Stated;
@@ -60,8 +61,49 @@ final class OutfitSaid {
     /** 또렷이 말한 총액. 없거나 한 부위의 값이면 null */
     Budget budget(List<String> parts) {
         List<String> max = stated.values(Kind.MAX_PRICE), below = stated.values(Kind.PRICE_BELOW);
-        if (max.isEmpty() && below.isEmpty() || onePiece(parts)) return null;
+        if (onePiece(parts)) return null;
+        if (max.isEmpty() && below.isEmpty()) return spoken();
         return max.isEmpty() ? new Budget(Long.parseLong(below.getFirst()) - 1, true) : new Budget(Long.parseLong(max.getFirst()), false);
+    }
+
+    /** 찾기에서는 상한인지 모르는 금액도, 코디에서 한도나 가진 돈으로 말하면 총액이다: "300,000 won altogether at most", "I've got 300,000 won for this", "300,000 is my limit" */
+    private Budget spoken() {
+        for (String c : clauses(text)) {
+            if (FLOOR.matcher(c).find() || !LIMIT.matcher(c).find() || !stated.values(Kind.MIN_PRICE).isEmpty()) continue;
+            List<Long> all = Amounts.in(c).stream().filter(a -> a >= 10_000).toList();
+            if (all.size() == 1 && Kind.MAX_PRICE.accepts(all.getFirst().toString()) && !stated.denied(Kind.MAX_PRICE, all.getFirst().toString())) return new Budget(all.getFirst(), false);
+        }
+        return null;
+    }
+
+    private static final Pattern LIMIT = Pattern.compile("\\b(?:i|we)(?:'ve|'d| have| had)? (?:only |just |about |roughly )*(?:got|have|can spend|can do|set aside)\\b|\\bat (?:the )?most\\b|\\b(?:limit|max(?:imum)?|ceiling|cap|tops|to spend|to work with|is all i have)\\b|한도|최대|많아야|가지고 ?있|갖고 ?있|있어요|있는데|쓸 ?수 ?있|안에서");
+    private static final Pattern FLOOR = Pattern.compile("\\b(?:at least|minimum|or more|over|above)\\b|이상|최소|부터");
+
+    /** 싫다고 한 색과 소재. 부위에 붙여 말했으면 그 부위만 */
+    List<String> refused() {
+        List<String> out = new ArrayList<>();
+        for (Kind k : List.of(Kind.COLOR, Kind.MATERIAL)) for (String v : stated.refused(k)) {
+            Set<String> at = new LinkedHashSet<>();
+            for (String c : clauses(text)) {
+                Set<String> here = places(c, k, v);
+                if (here != null) at.addAll(here);
+            }
+            if (at.isEmpty()) out.add(k + "=" + v);
+            else at.forEach(p -> out.add(p + ":" + k + "=" + v));
+        }
+        return out;
+    }
+
+    /** 고객이 이 값을 다른 부위에만 붙여 말했다 */
+    boolean elsewhere(String part, Kind k, String v) {
+        Set<String> at = new LinkedHashSet<>();
+        for (String c : clauses(text)) {
+            Set<String> here = places(c, k, v);
+            if (here == null) continue;
+            if (here.isEmpty() || ALL.matcher(c).find()) return false;
+            at.addAll(here);
+        }
+        return !at.isEmpty() && !at.contains(part);
     }
 
     /** 말한 금액이 총액이 아니라 한 벌이나 한 부위의 값이다. 지킬 수 없으므로 총액으로 쓰지 않고 적는다 */
@@ -106,14 +148,15 @@ final class OutfitSaid {
         return out;
     }
 
-    /** 찾기가 조건으로 보지 않았지만 고르는 부위에 바로 붙은 말("가죽 구두", "shoes in 270"). 사이즈가 아니면 선호로만 쓴다 */
+    /** 찾기가 조건으로 보지 않았지만 고르는 부위에 바로 붙은 말("가죽 구두"). 가진 옷("my black pants")이면 쓰지 않는다 */
     private void beside(Kind k, List<String> parts, List<Want> out) {
         for (String v : stated.mentioned(k)) if (k.accepts(v) && !stated.values(k).contains(v) && !stated.denied(k, v) && !stated.doubted(k, v)) for (String c : clauses(text)) {
             Set<String> at = places(c, k, v);
-            if (at != null) for (String p : at) if (parts.contains(p) && (k != Kind.SIZE || sized(p, v)) && out.stream().noneMatch(w -> w.part().equals(p) && w.kind() == k)) out.add(new Want(p, k, v, k == Kind.SIZE));
+            if (at != null) for (String p : at) if (parts.contains(p) && (k != Kind.SIZE || sized(p, v)) && out.stream().noneMatch(w -> w.part().equals(p) && w.kind() == k) && !OWN.matcher(c).find()) out.add(new Want(p, k, v, true));
         }
     }
 
+    private static final Pattern OWN = Pattern.compile("\\b(?:my|his|her|these|those) (?:[a-z]+ ){0,3}?(?:" + String.join("|", WORDS.values()) + ")\\b|(?<![가-힣])(?:제|내|이미|갖고|가진|있는)(?![가-힣])|goes? with|match(?:es|ing)?|어울리");
     private static final Pattern PARTLY = Pattern.compile("\\ball[- ](?:the|my|your|these|those|of|items)\\b|\\bboth of\\b");
 
     /** 이 마디에서 값이 붙은 부위들. 값이 없으면 null, 값은 있는데 부위를 모르면 빈 것 */
