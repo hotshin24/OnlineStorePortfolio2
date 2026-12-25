@@ -20,6 +20,7 @@ import {
 } from "./ShipmentDialogs";
 import { ReturnDialog } from "../orders/ReturnDialog";
 import table from "../../components/ui/Table.module.css";
+import { RegisterAccidentButton } from "../accidents/RegisterAccident";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import { Loading } from "../../components/ui/Loading";
@@ -493,6 +494,8 @@ export function ShipmentDetailPage() {
                                     </button>
                                   </>
                                 )}
+                                {/* 배송 사고 (13번): 창고를 떠났고 송장을 취소하지 않은 박스만 */}
+                                {shipped && w.SHIPMENT_WAYBILL_STATUS_CD !== "WAYBILL_CANCELED" && <RegisterAccidentButton kind="shipment" waybillId={Number(w.SHIPMENT_WAYBILL_ID)} />}
                               </span>
                             )}
                           </td>

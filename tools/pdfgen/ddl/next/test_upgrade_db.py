@@ -4,7 +4,7 @@ START 앞의 표에 넣을 수 없는 행(새 칸, 새 표, 새 값)은 뒤에 �
 import os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 import testdata_sql as TS, verify as V, verify_next as VN
-START, END, SKIP = int(os.environ.get('UP_START', 270)), 299, (); fail = 0
+START, END, SKIP = int(os.environ.get('UP_START', 270)), 309, (); fail = 0
 def say(n, ok, more=''):
     global fail; fail += not ok; print('○' if ok else '×', n, '' if ok else f'→ {str(more)[:900]}', flush=True)
 no = lambda f: int(os.path.basename(f)[1:].split('__')[0]); m = V.start(); load = lambda f: m.run(open(f, encoding='utf-8').read())[1]

@@ -112,6 +112,9 @@ UNITS = [
      'changes': [('SYS_EXTERNAL_VENDOR', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*'), ('SCM_RECEIPT_COST', '*'), ('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', '*')]},
     {'file': 'V163__code_scm_cargo_loss_claim.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  {'file': 'V165__scm_settlement_revenue_sign.sql', 'merged': True, 'basis': '10번이 정함 2026-12-25. 매출 인식 원장의 칸 뜻(반품은 음수, 배송비 줄은 수량 0)을 CHECK로', 'tables': [], 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*')]},
+ {'file': 'V166__scm_settlement_adjustment_request.sql', 'merged': True, 'basis': 'IM-1603 A, IM-1604 A (2026-12-25 14:18 승인: 조정 요청 32칸, 자기 승인 금지, 은행 거래의 방향이 맞을 때만 지급 완료), WC-453 A(운송 손실의 증빙과 승인 뒤 청구)', 'tables': [('stl', 'SCM_SETTLEMENT_ADJUSTMENT_REQUEST')],
+  'changes': [('SCM_SETTLEMENT_BANK_TRANSACTION', '*'), ('SCM_CARGO_LOSS_CLAIM', '*')]},
+ {'file': 'V167__code_scm_settlement_adjustment_request.sql', 'merged': True, 'basis': 'IM-1603 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 15번: 2차의 남은 것 (번호 V200~V219는 2번이 줌). V201은 손으로 쓴 파일(저장 결제수단이 비어 있는지 확인), V205는 기준 행이라 여기에 적지 않는다
     {'file': 'V200__prm_budget_reason.sql', 'merged': True, 'basis': 'PM-188 A (2026-12-25 11:26 승인)', 'changes': [('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'CK_PRM_DISCOUNT_POLICY_BUDGET_LEDGER_EVENT_REASON')]},
     {'file': 'V202__mbr_saved_payment_method.sql', 'merged': True, 'basis': 'C-319 A (11:18), C-329 A (11:41)', 'changes': [('MBR_SAVED_PAYMENT_METHOD', '*'), ('MBR_SAVED_PAYMENT_METHOD', 'FK_MBR_SAVED_PAYMENT_METHOD_CONSENT_ID'), ('MBR_CONSENT', '*')]},
@@ -179,6 +182,8 @@ UNITS = [
  # 9번: 회원 태그와 노출 대상, 검색어 기록. V305(기준 행)는 여기에 적지 않는다
  {'file': 'V303__mbr_tag_search_log.sql', 'basis': '회원 C-401 A, 검색-임시 A와 조건 (사용자 승인 2026-12-25 11:33)', 'tables': [('cols', 'MBR_TAG'), ('cols', 'MBR_MEMBER_TAG'), ('dsp', 'PRM_DISPLAY_TARGET'), ('sys', 'SYS_SEARCH_KEYWORD_LOG')]},
  {'file': 'V304__code_mbr_tag_search_log.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 찜 가격 인하 알림의 칸 3개. V308(기준 행)은 여기에 적지 않는다. 발송 스위치는 N
+ {'file': 'V307__mbr_wishlist_price_drop.sql', 'basis': '회원 C-406 조건부 A (사용자 승인 2026-12-25 11:57)', 'changes': [('MBR_WISHLIST_ITEM', '*')]},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

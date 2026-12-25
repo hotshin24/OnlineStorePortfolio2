@@ -43,7 +43,12 @@ public class InquiryFiles {
     }
 
     boolean pdfAllowed() {
-        return pdfs.enabled();
+        return pdfs.enabled() && policy.pdfEnabled();
+    }
+
+    /** 정책값이 변환기의 한도보다 크더라도 변환기를 넘지 않는다 */
+    int pageMax() {
+        return Math.min(policy.pdfPageMax(), PdfRenderer.MAX_PAGES);
     }
 
     List<Attachment> save(List<MultipartFile> files) {
@@ -55,10 +60,12 @@ public class InquiryFiles {
             boolean pdf = false;
             for (int i = 0; i < files.size(); i++) {
                 if (!isPdf(files.get(i))) {
+                    String given = files.get(i).getOriginalFilename();   // PDF의 쪽과 헷갈리지 않게
+                    if (given != null && given.strip().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) throw invalid(PhotoException.Reason.TYPE, i);
                     saved.add(one(files.get(i), i, saved.size()));
                     continue;
                 }
-                if (!pdfs.enabled()) throw invalid(PhotoException.Reason.TYPE, i);
+                if (!pdfAllowed()) throw invalid(PhotoException.Reason.TYPE, i);
                 if (pdf) throw refused("PDF는 하나만 올릴 수 있습니다.", "PDF_TOO_MANY", i);
                 pdf = true;
                 pdf(files.get(i), i, saved);
@@ -85,6 +92,7 @@ public class InquiryFiles {
     private void pdf(MultipartFile f, int index, List<Attachment> saved) {
         try {
             List<byte[]> pages = pdfs.render(f.getBytes());
+            if (pages.size() > pageMax()) throw new PdfRenderer.PdfException(PdfRenderer.Reason.TOO_MANY_PAGES);
             String name = name(f.getOriginalFilename());
             if (name == null) name = "PDF";
             for (int i = 0; i < pages.size(); i++) {
@@ -96,7 +104,7 @@ public class InquiryFiles {
             switch (e.reason) {
                 case BUSY -> throw busy();
                 case ENCRYPTED -> throw refused("암호가 걸린 PDF는 올릴 수 없습니다. 암호를 풀거나 사진으로 올려 주세요.", "PDF_ENCRYPTED", index);
-                case TOO_MANY_PAGES -> throw refused("PDF는 " + PdfRenderer.MAX_PAGES + "쪽까지입니다.", "PDF_TOO_MANY_PAGES", index);
+                case TOO_MANY_PAGES -> throw refused("PDF는 " + pageMax() + "쪽까지입니다.", "PDF_TOO_MANY_PAGES", index);
                 default -> throw refused("열 수 없는 PDF입니다. 사진으로 올려 주세요.", "PDF_BROKEN", index);
             }
         } catch (PhotoException e) {

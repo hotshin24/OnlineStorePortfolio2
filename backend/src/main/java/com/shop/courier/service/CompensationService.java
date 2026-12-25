@@ -85,14 +85,14 @@ public class CompensationService {
         return accidents.move(k, State.CLAIMED, "COMPENSATION_CLAIMED", claimJson(k, claimedAt, null, claimAmt, by));
     }
 
-    /** 청구액 고치기. 결정을 기다리는 동안에만. 가장 크게 청구했던 금액보다 낮추면 승인이 필요하다 */
+    /** 청구액 고치기. 결정을 기다리는 동안에만. 지금 청구액보다 낮추면 승인이 필요하다. 승인받아 낮춘 뒤 다시 올리는 것은 낮추기가 아니고, 덜 받고 끝낼 때는 가장 크게 청구했던 금액과 다시 견준다 (D23-57) */
     @Transactional
     public Result changeClaim(AccidentKind kind, long id, long claimAmt, long rowVersion) {
         Locked k = accidents.locked(kind, id, rowVersion);
         AccidentRow a = k.row();
         stop(changeClaimBlocked(a));
         checkNewAmount(k, claimAmt);
-        if (claimAmt < claimed(kind, id, a).max) throw needsApproval("청구액을 낮추려면");
+        if (claimAmt < a.compensationClaimAmt) throw needsApproval("청구액을 낮추려면");
         return changeNow(k, claimAmt, me());
     }
 
@@ -240,7 +240,7 @@ public class CompensationService {
             case LOWERED -> {
                 stop(changeClaimBlocked(a));
                 checkNewAmount(k, in.agreedAmt);
-                if (in.agreedAmt >= c.max) throw conflict("승인이 필요 없는 금액입니다. 바로 고쳐 주세요.");
+                if (in.agreedAmt >= current) throw conflict("승인이 필요 없는 금액입니다. 바로 고쳐 주세요.");
                 yield new Plan(c.max, current, in.agreedAmt, null);
             }
             case REDUCED, WITHDRAWN -> {

@@ -32,3 +32,7 @@ P3E_POLICY = ('PRIVACY_OBJECTION_WAIT_DAYS', 'PRIVACY_RESULT_VIEW_DAYS', 'GUEST_
 POLICY += [(P3E_POLICY[0], '개인정보 요구 이의 대기 일수', 'Privacy Objection Wait Days', '3', 'DAY', _OKE, '본인인증을 못 한 요구를 받은 뒤 본인의 이의를 기다리는 날. 받을 때 끝나는 때를 적어 두므로 값을 바꿔도 이미 받은 요구는 그대로'),
  (P3E_POLICY[1], '개인정보 결과를 볼 수 있는 일수', 'Privacy Result View Days', '7', 'DAY', _OKE, '통지한 때부터 한 번 볼 수 있는 기간. 통지할 때 끝나는 때를 적어 두므로 값을 바꿔도 이미 보낸 것은 그대로 (CL-232 B). 지나면 다시 요구한다'),
  (P3E_POLICY[2], '본인인증을 못 하는 비회원의 요구 받기', 'Guest Privacy Alternative Verification', 'N', '', _OKE, '**법률과 보안 검증이 끝나기 전에는 N이고 관리자 화면에서 바꾸지 못한다.** N이면 기록 대조와 배송지 우편으로 확인할 수 없고 담당자가 보완 요청으로 답한다')]
+# CL-225 조건부 B: PDF는 서버가 쪽마다 그림으로 바꿔 첨부 행을 만들고 원본을 버린다. 표는 바뀌지 않는다(쪽 1개 = 첨부 1행, 원본 이름은 .pdf 그대로)
+P3PDF_POLICY = ('INQUIRY_PDF_ENABLED_YN', 'INQUIRY_PDF_MAX_PAGE_CNT')
+POLICY += [(P3PDF_POLICY[0], '문의 PDF 첨부 받기', 'Inquiry PDF Attachment Enabled', 'N', '', 'CL-225 조건부 B, 사용자 승인 2026-12-25', '바꾸는 도구를 네트워크와 파일이 막힌 곳에서 돌리는 것까지 보안 검증이 끝나기 전에는 N이고 관리자 화면에서 바꾸지 못한다'),
+ (P3PDF_POLICY[1], '문의 PDF 최대 쪽 수', 'Inquiry PDF Maximum Page Count', '20', 'PIECE', 'CL-225 조건부 B, 사용자 승인 2026-12-25', '메시지마다 PDF 1개. 크기는 INQUIRY_ATTACHMENT_MAX_SIZE(10MB)를 함께 쓴다. 넘으면 받지 않는다. 이미 받은 것은 그대로')]

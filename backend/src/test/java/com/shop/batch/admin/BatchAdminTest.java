@@ -130,7 +130,7 @@ class BatchAdminTest {
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
         // 작업 행이 서버 코드보다 먼저 오면 여기서 이름을 적어 뺀다. 지금은 모든 작업에 코드가 있다 (구현 IM-600 A~IM-610 A)
-        assertThat(list).filteredOn(j -> !j.runnable).extracting(j -> j.jobCd).containsExactly("MBR_TAG_APPLY");   // 회원 태그 서버를 만들 때 뺀다 (C-401 A)
+        assertThat(list).filteredOn(j -> !j.runnable).extracting(j -> j.jobCd).containsExactlyInAnyOrder("MBR_TAG_APPLY", "MBR_WISH_PRICE_DROP_SEND");   // 회원 태그(14번), 찜 가격 인하(26번) 서버를 만들 때 뺀다
         assertThat(BatchAdminService.PROCEDURES).hasSize(21);
         long running = runningRun();
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"

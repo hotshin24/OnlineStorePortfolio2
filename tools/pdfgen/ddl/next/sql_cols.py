@@ -230,6 +230,8 @@ ROWS = {
     # 별칭이나 마스킹 번호에 숫자 13~19자리가 이어지면 저장하지 않는다. 저장 동의는 그 회원의 PAYMENT_METHOD_STORAGE 행이다 (C-329 A)
     ('MBR_SAVED_PAYMENT_METHOD', 'ix', '4e851f1ae4'): [('APP', '별칭이나 마스킹 번호에 숫자 13~19자리가 이어지면 저장하지 않는다. 저장 동의는 그 회원의 `PAYMENT_METHOD_STORAGE` 행이다 (C-329 A)'),
  ('BATCH', '별칭이나 마스킹 번호에 숫자 13~19자리가 이어지면 저장하지 않는다. 저장 동의는 그 회원의 `PAYMENT_METHOD_STORAGE` 행이다 (C-329 A)')],
+    # 알린 때와 알린 값은 함께
+    ('MBR_WISHLIST_ITEM', 'ck', '9648c116ee'): [('CK', 'CK_MBR_WISHLIST_ITEM_PRICE_DROP_NOTIFIED', '(PRICE_DROP_NOTIFIED_AT IS NULL) = (PRICE_DROP_NOTIFIED_PRICE_AMT IS NULL)')],
     # UK UK_MBR_WISHLIST_ITEM_MEMBER_ID_STYLE_COLOR_ID (MEMBER_ID, STYLE_COLOR_ID) (회원당 한 번만 찜, C-212 A)
     ('MBR_WISHLIST_ITEM', 'ix', 'd669b283f6'): [('UK', 'UK_MBR_WISHLIST_ITEM_MEMBER_ID_STYLE_COLOR_ID', 'MEMBER_ID, STYLE_COLOR_ID')],
     # IX IX_MBR_WISHLIST_ITEM_MEMBER_ID_WISHLISTED_AT (MEMBER_ID, WISHLISTED_AT) (내 찜 목록)

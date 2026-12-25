@@ -47,7 +47,7 @@ public class InquiryQueryService {
     public Options options() {
         return new Options(policy.groups().stream().filter(InquiryPolicy::open).map(g -> new GroupView(g.codeCd, g.codeNm, g.codeEnglishNm)).toList(),
                 policy.types().stream().filter(InquiryPolicy.Type::open).map(t -> new TypeView(t.code(), t.name(), t.englishName(), t.groupCd())).toList(),
-                InquiryService.TITLE_MAX, InquiryService.BODY_MAX, policy.photoMax(), policy.photoMaxBytes(), files.pdfAllowed(), com.shop.common.pdf.PdfRenderer.MAX_PAGES, policy.requestMaxBytes(), policy.reopenDays());
+                InquiryService.TITLE_MAX, InquiryService.BODY_MAX, policy.photoMax(), policy.photoMaxBytes(), files.pdfAllowed(), files.pageMax(), policy.requestMaxBytes(), policy.reopenDays());
     }
 
     // ---------------------------------------------------------------- 고객
