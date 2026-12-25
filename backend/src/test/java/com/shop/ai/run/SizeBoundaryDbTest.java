@@ -183,6 +183,38 @@ class SizeBoundaryDbTest {
         }
     }
 
+    @Test
+    @DisplayName("글로 묻는 도우미에 몸 치수나 이름을 적으면 400과 안내만 준다. 저장, 비용, 모델 호출, 로그에 그 글이 없다. 앞선 대화를 이을 때도 같고, 보통 질문은 받는다 (치수-글 A)")
+    void bodyTextIsRefusedWhole(CapturedOutput log) throws Exception {
+        String token = member(1);
+        int from = model.requests().size(), n = 0;
+        for (String q : List.of("A coat for my chest, 97.3 cm", "저는 174에 63이에요. 코트 추천", "My name is Zanzibar Kim, show me coats"))
+            assertThat(send(ask(token, "body-" + n++, Map.of("agentCd", "PRODUCT_FINDER", "question", q))).andReturnBody(400)).doesNotContain("97.3", "174", "Zanzibar");
+        assertThat(model.requests()).hasSize(from);
+        assertThat(rows()).isEqualTo("0/0/0/0");
+        JsonNode first = finder(token, "ok-1", Map.of("agentCd", "PRODUCT_FINDER", "question", "Black wool coats in size M under 300,000 won"));
+        from = model.requests().size();
+        String before = rows();
+        send(ask(token, "body-9", Map.of("agentCd", "PRODUCT_FINDER", "question", "chest 97.3", "conversationNo", first.path("conversationNo").asString()))).andReturnBody(400);
+        assertThat(rows()).isEqualTo(before);
+        // 막기 전에 받아 둔 글이 대화에 남아 있어도 다시 보내지 않는다
+        jdbc.update("UPDATE SYS_AI_RUN SET QUESTION_ENC = ? WHERE RUN_NO = ?", cipher.encrypt("chest 97.3 cm"), first.path("runNo").asString());
+        finder(token, "ok-2", Map.of("agentCd", "PRODUCT_FINDER", "question", "Anything cheaper?", "conversationNo", first.path("conversationNo").asString()));
+        assertThat(model.requests().subList(from, model.requests().size()).toString()).contains("Anything cheaper?").doesNotContain("97.3");
+        assertThat(log.getAll()).doesNotContain("97.3", "174에", "Zanzibar");
+    }
+
+    private JsonNode finder(String token, String key, Map<String, Object> body) throws Exception {
+        model.thenText("PRODUCT_FINDER", JSON.writeValueAsString(Map.of("text", "What colour would you like?")));
+        JsonNode r = json(send(ask(token, key, body)), 202);
+        finished(token, r.path("runNo").asString());
+        return r;
+    }
+
+    private static MockHttpServletRequestBuilder ask(String token, String key, Map<String, Object> body) {
+        return post("/api/members/ai/runs").header("Authorization", token).header("Idempotency-Key", uuid(key)).contentType("application/json").content(JSON.writeValueAsString(body));
+    }
+
     // ---- 부르기
 
     private record Res(MockHttpServletResponse res) {
