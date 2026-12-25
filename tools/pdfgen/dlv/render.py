@@ -2,7 +2,7 @@
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, REUSE_NO_ROWS, SAME_NAME_FOLD, CONFIRMED_GROUPS, CONFIRMED_TABLES, UNCONFIRMED_COLS, UNCONFIRMED_VALS, P1_UNCONFIRMED_COLS, P1_UNCONFIRMED_X, EXTERNAL_SOURCED as PG_SOURCED, POLICY, PHASE, PHASE_COL
+from data import CODES_BY_TABLE, T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, REUSE_NO_ROWS, SAME_NAME_FOLD, CONFIRMED_GROUPS, CONFIRMED_TABLES, UNCONFIRMED_COLS, UNCONFIRMED_VALS, P1_UNCONFIRMED_COLS, P1_UNCONFIRMED_X, EXTERNAL_SOURCED as PG_SOURCED, POLICY, PHASE, PHASE_COL
 JSON_CODES = {}
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from col_review import C as _DC
@@ -31,9 +31,9 @@ assert not _pgm, _pgm
 missing = [(t['t'], c[0]) for t in T for c in t['cols'] if '값 목록' in c[6] and c[0] not in CODES]
 assert not missing, missing
 # SYS_CODE 가상 CODE_ID (2026-12-04 답 "a, b, b"): dlv/cmm.py가 정의서 출력 폴더에 먼저 만든 code_ids_dlv.json을 읽는다. 주문 그룹 값은 None이라 비운다 (답 2 B)
-_IDS = json.load(open(os.path.join(OUT, 'code_ids_dlv.json'), encoding='utf-8'))['col_codes']
+_J = json.load(open(os.path.join(OUT, 'code_ids_dlv.json'), encoding='utf-8')); _IDS, _IDST = _J['col_codes'], _J['col_codes_by_table']
 assert set(_IDS) == set(CODES), set(_IDS) ^ set(CODES)
-def code_id(col, code): x = _IDS[col][code]; return '주문 발번 후' if x is None else str(x)  # 비운 값은 이유를 적는다 (2026-12-05 답 A)
+def code_id(col, code, t=None): x = _IDST.get(f'{t}.{col}', _IDS[col])[code]; return '주문 발번 후' if x is None else str(x)  # 비운 값은 이유를 적는다 (2026-12-05 답 A)
 
 RV_CSS = 'tr.rv td{background:#fff4d6;font-size:8pt;border-top:1px solid #d9a521;border-bottom:2px solid #d9a521;color:#5a4300} tr.rv td:first-child{border-left:4px solid #d9a521} tr.rv td.p{padding-left:14px;font-weight:700}'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read() + 'td.ph{text-align:center;font-size:7pt;color:#777;white-space:nowrap}td.ph.p1{color:#0b5;font-weight:700}'
@@ -169,12 +169,12 @@ for i, t in enumerate(T, 1):
     prev = None
     if '_NUMG' not in globals():  # 코드 값별 관련 정보의 정의서 번호 (util/related_auto.py, 2026-12-05)
         _NUMG = {(_t['t'], _c[0][0]): f'{_i}-{_k}' for _i, _t in enumerate(T, 1) for _k, _c in enumerate(full_cols(_t), 1)}
-        _RA.check(_REL, _NUMG, CODES)
+        _RA.check(_REL, _NUMG, CODES, CODES_BY_TABLE)
     for k, ((p, ko, en, ty, nl, df, ck, ds), kind) in enumerate(fc, 1):
         g = t['grp_of'][p] if kind == 'b' else CMN
         if g != prev:
             secs += f'<tr class="grp"><td colspan="11">{il(g)}</td></tr>'; prev = g
-        vals = CODES.get(p, []) if ('값 목록' in ck) else []
+        vals = CODES_BY_TABLE.get((t['t'], p), CODES.get(p, [])) if ('값 목록' in ck) else []
         on_ = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS
         POS[(t['t'], p)] = f'{i}-{k}'
         reuse_row = ''
@@ -182,7 +182,7 @@ for i, t in enumerate(T, 1):
         if SAME_NAME_FOLD and vals and kind == 'b':
             if p in FIRST and FIRST[p] != t['t']: same = (FIRST[p], p)
             else: FIRST.setdefault(p, t['t'])
-        if not SAME_NAME_FOLD and vals and kind == 'b':  # 펼친 같은 이름 컬럼: 처음 나온 컬럼을 설명에 적는다 (2026-12-05)
+        if not SAME_NAME_FOLD and vals and kind == 'b' and (t['t'], p) not in CODES_BY_TABLE:  # 펼친 같은 이름 컬럼: 처음 나온 컬럼을 설명에 적는다 (2026-12-05)
             if p in FIRST and FIRST[p] != t['t'] and 'CK를 함께 고친다' not in ds:
                 ds = (ds + ' ' if ds else '') + f'값 목록은 `{FIRST[p]}.{p}`와 같다. 값 목록 CK를 함께 고친다.'
             else: FIRST.setdefault(p, t['t'])
@@ -209,7 +209,7 @@ for i, t in enumerate(T, 1):
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')
             secs += (f'<tr class="{_c}"><td class="n">{i}-{k}-{vi}</td><td class="p">└ {pn(v[0])}</td><td>{ln1(v[1], v[2])}</td>'
-                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + _RA.box(il, _RA.items(_REL, _NUMG, t['t'], p, v[0])) + '</td>' + ckcell((on or c1(t['t'], cphase(t['t'], p))) and (t['t'], p, v[0]) not in UNCONFIRMED_VALS) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0])}</span></td></tr>')
+                     f'<td colspan="5">정렬 {v[4]}' + (f' · {il(v[3])}' if v[3] else '') + _RA.box(il, _RA.items(_REL, _NUMG, t['t'], p, v[0])) + '</td>' + ckcell((on or c1(t['t'], cphase(t['t'], p))) and (t['t'], p, v[0]) not in UNCONFIRMED_VALS) + phcell(cphase(t['t'], p)) + f'<td class="memo"><span class="ty">{code_id(p, v[0], t['t'])}</span></td></tr>')
     secs += '</table>'
     if t['idx'] or t['check']:
         secs += '<h3>인덱스·제약 (제안)</h3><table><tr><th>No</th><th>내용</th><th>확정</th><th>차수</th><th>메모</th></tr>'

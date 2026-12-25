@@ -183,7 +183,7 @@ def main():
         p = os.path.join(ROOT, 'db', 'migration', name)
         if not os.path.exists(p) or open(p, encoding='utf-8').read() != sql: differ += 1; print(f'[경고] db/migration/{name}이 지금 생성기 출력과 다름 (다시 만들지 않음)')
     tables = set(counts)
-    perr, unread, head = PCHK.check(_cg)
+    perr, unread, head = PCHK.check(_cg, below=50)   # 1차만 넣는 검사라 2차 파일(V50~)의 키는 next/policy_check.py가 본다
     print(f'⓪ 정책 키 대조: {head}, 오류 {len(perr)}, 읽는 곳 없음 {len(unread)}')
     for e in perr: print('    ×', e)
     for e in unread: print('    [경고]', e)
