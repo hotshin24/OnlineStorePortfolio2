@@ -104,4 +104,88 @@ class RevenueJudgeTest {
         }
         if (!t.rows(0).equals(java.util.List.of("RECOGNIZE:3 2 20000"))) fail("원장: " + t.rows(0));
     }
+
+    // ---------------------------------------------------------------- 고침(c64e3604f)이 옆의 경우를 깨지 않았는지
+
+    @Test
+    @DisplayName("상세 없는 1개(열기 전), 상세 있는 1개(열기 전), 1개(연 뒤): 연 뒤의 1개만 −10,000원. 하나 더 오면 판 수량을 넘어 알림")
+    void threeKinds() {
+        Item i = partlyReturned();
+        t.back(i, 1, OLD.plusDays(5)).discountAmt = 0;
+        t.back(i, 1, DAY).discountAmt = 0;
+        set(i, "lastReturnedAt", DAY);
+        t.run();
+        assertThat(t.rows(0)).containsExactly("PRE_OPENING_RETURN:2 -1 -10000");
+        t.back(i, 1, DAY.plusDays(1)).discountAmt = 0;
+        assertThatThrownBy(t::run).hasMessageContaining("보다 많은 반품");
+    }
+
+    @Test
+    @DisplayName("열기 전 1개, 연 뒤 1개씩 두 번: 배치가 사이에 돌아도 한 번에 돌아도 −10,000원 두 줄")
+    void oneByOne() {
+        Item i = partlyReturned();
+        t.back(i, 1, DAY).discountAmt = 0;
+        t.run();
+        t.back(i, 1, DAY.plusDays(1)).discountAmt = 0;
+        set(i, "lastReturnedAt", DAY.plusDays(1));
+        t.run();
+        assertThat(t.rows(0)).containsExactly("PRE_OPENING_RETURN:1 -1 -10000", "PRE_OPENING_RETURN:2 -1 -10000");
+        java.util.List<String> daily = t.rows(0);
+        t.ledger.clear();
+        t.run();
+        assertThat(t.rows(0)).isEqualTo(daily);
+    }
+
+    @Test
+    @DisplayName("연 뒤의 반품 둘 가운데 하나에만 상세가 있고 전량이 되면 열기 전 것으로 여기지 않고 알림")
+    void oneDetailMissingAfterOpening() {
+        Item i = partlyReturned();
+        t.back(i, 1, DAY).discountAmt = 0;
+        i.returnedQty++;   // 상세가 없는 연 뒤의 반품
+        set(i, "missingClaimAt", DAY.plusDays(1));
+        set(i, "lastReturnedAt", DAY.plusDays(1));
+        assertThatThrownBy(t::run).hasMessageContaining("금액 상세가 없는 반품");
+        assertThat(t.ledger).isEmpty();
+    }
+
+    @Test
+    @DisplayName("열기 전 1개 반품(상세 없음)과 되돌림, 연 뒤 재배송 +2개 20,000원, 나머지 2개 반품 −20,000원이면 합 0원")
+    void redeliveredThenAllReturned() {
+        Item i = partlyReturned();
+        t.event("REVERTED", 2, i, OLD.plusDays(5));
+        t.event("DELIVERED", 3, i, DAY);
+        t.run();
+        assertThat(t.rows(0)).containsExactly("RECOGNIZE:3 2 20000");
+        t.back(i, 2, DAY.plusDays(1)).discountAmt = 0;
+        set(i, "lastReturnedAt", DAY.plusDays(1));
+        t.run();
+        assertThat(t.rows(1)).containsExactly("RETURN:1 -2 -20000");
+        assertThat(t.net()).isZero();
+        assertThat(t.run()).isZero();
+    }
+
+    @Test
+    @DisplayName("환불한 날에 빼는 기준: 연 뒤 전량이 됐지만 환불 전이면 0줄이고 알리지 않음. 환불되면 −20,000원")
+    void refundBasis() {
+        Item i = partlyReturned();
+        ReturnDetail d = restReturned(i);
+        set(i, "lastReturnedAt", DAY);
+        d.refundedAt = null;
+        assertThat(t.run(true)).isZero();
+        d.refundedAt = DAY.plusDays(2);
+        t.run(true);
+        assertThat(t.rows(0)).containsExactly("PRE_OPENING_RETURN:1 -2 -20000");
+    }
+
+    @Test
+    @DisplayName("열기 전에 전량 반품된 상품(상세 없음)은 조용하고, 같은 주문의 다른 상품 매출은 들어감")
+    void allReturnedBefore() {
+        Item i = partlyReturned();
+        i.returnedQty = 3;
+        set(i, "lastReturnedAt", OLD.plusDays(3));
+        t.event("DELIVERED", 2, t.item(9, 5000, 0, 0, 1), DAY);
+        t.run();
+        assertThat(t.rows(0)).containsExactly("RECOGNIZE:2 1 5000");
+        assertThat(t.notices).isEmpty();
+    }
 }
