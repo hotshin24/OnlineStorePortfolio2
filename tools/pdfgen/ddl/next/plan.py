@@ -31,6 +31,10 @@ UNITS = [
  # 8번: 08:14 답 가운데 표가 바뀌는 것. 기준 행은 V79(dlv/sysvals_p2b.py가 만든다)
  {'file': 'V78__dlv_pickup_accept_rules.sql', 'basis': '배송 DC-269 A (2026-12-25 승인, docs/db/2차재설계/확정설계_배송.md 28장)',
   'changes': [('DLV_PICKUP_WAYBILL', 'CK_DLV_PICKUP_WAYBILL_PICKED_UP_AT'), ('DLV_PICKUP_WAYBILL', 'EXPECTED_DELIVERY_DT')]},
+ {'file': 'V80__clm_courier_lost_qty.sql', 'basis': '클레임 CL-217 A, CL-219 A, CL-220 A, 이름 NS-120 A (2026-12-25 승인, docs/db/2차구현/질문_회수분실환불_CL-219.md)',
+  'changes': [('CLM_CLAIM', 'CK_CLM_CLAIM_SHIPPING_FEE_WAIVER_REASON_CD'), ('CLM_CLAIM_ITEM', 'CONFIRMED_COURIER_LOST_QTY'),
+              ('CLM_CLAIM_ITEM', 'CK_CLM_CLAIM_ITEM_CONFIRMED_COURIER_LOST_QTY'), ('CLM_CLAIM_ITEM', 'CK_CLM_CLAIM_ITEM_INSPECTION')]},
+ {'file': 'V81__code_clm_waiver_reason.sql', 'basis': '클레임 CL-217 A, 이름 NS-120 A (2026-12-25 승인), 공통코드 CM-9 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}
