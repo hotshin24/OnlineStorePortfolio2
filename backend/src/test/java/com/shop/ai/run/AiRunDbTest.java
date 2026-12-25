@@ -681,7 +681,7 @@ class AiRunDbTest {
         }
 
         for (String[] x : new String[][]{{"PENDING", "AWAITING_APPROVAL"}, {"APPROVED", "COMPLETED"}}) try (AutoCloseable back = pending(x[0].equals("PENDING"))) {
-            model.thenTools(PRICE, new ToolCall("a", "price_requests", Map.of("approval", x[0]))).thenText(PRICE, "{\"picks\":[],\"tables\":[{\"ref\":\"r1\",\"columns\":[\"requestNo\",\"approvalStatus\"],\"rows\":[0]}],\"links\":[]}");
+            model.thenTools(PRICE, new ToolCall("a", "price_requests", Map.of("approval", x[0]))).thenText(PRICE, "{\"picks\":[],\"tables\":[{\"ref\":\"r2\",\"columns\":[\"requestNo\",\"approvalStatus\"],\"rows\":[0]}],\"links\":[]}");
             r = ran(root, PRICE, "key-ex-" + x[0], "가격 요청을 보여 주세요");
             assertThat(execution(r).get("state")).as(r.toString()).isEqualTo(x[1]);
             assertThat(((Map<?, ?>) ((List<?>) execution(r).get("records")).getFirst()).get("path").toString()).startsWith("/products/price-changes/");
