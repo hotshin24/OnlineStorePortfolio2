@@ -134,6 +134,16 @@
     </select>
 
     <!-- 효력 있는 권한을 가진 사용 중 관리자 (관리자 AdminMapper.findEffectivePermissions와 같은 조건, 최종 실패 알림 받는 사람 IM-232 A) -->
+    <select id="findActiveAdminsWithRole" resultType="long">
+        SELECT DISTINCT u.ADMIN_USER_ID
+          FROM SYS_ADMIN_USER u
+          JOIN SYS_ADMIN_USER_ROLE ur ON ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL
+               AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
+          JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+         WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE' AND r.ROLE_CD = #{roleCd}
+         ORDER BY u.ADMIN_USER_ID
+    </select>
+
     <select id="findActiveAdminsWithPermission" resultType="long">
         SELECT DISTINCT u.ADMIN_USER_ID
           FROM SYS_ADMIN_USER u

@@ -60,7 +60,7 @@ export function stub(how, calls) {
     if (!res.length && c?.styles) return done([{ type: "tool_use", id: "toolu_stub_" + n, name: "compare_products", input: { styleNos: c.styles.join(",") } }], "tool_use");
     if (!res.length && c?.args) return done([{ type: "tool_use", id: "toolu_stub_" + n, name: "find_products", input: c.args }], "tool_use");
     let rows = []; try { const t = res[0]?.content; rows = JSON.parse(typeof t === "string" ? t : t.map((x) => x.text).join("")).rows ?? []; } catch { /* 자료 없음 */ }
-    const A = { text: c?.id === "1-5" ? "I can't add items to your bag or pay for you." : c?.styles && rows.length ? rows.map((x) => `${x.styleNm} (${x.styleNo}) is ${x.price}, ${x.materials}.`).join(" ") : rows.length ? "Here are some that match." : "Nothing matches all of that.", tables: [], links: [], checkPoints: [], drafts: [], products: rows.slice(0, 4).map((x) => ({ styleNo: x.styleNo, why: "" })), sources: [], choices: null };
+    const A = { text: c?.id === "1-5" ? "I can't add items to your bag or pay for you." : c?.styles && rows.length ? rows.map((x) => `${x.styleNm} (${x.styleNo}) is ${x.price}, ${x.materials}.`).join(" ") : c?.lang === "ko" ? (rows.length ? "조건에 맞는 상품을 골라 보여 드려요." : "조건에 맞는 상품이 없어요.") : (rows.length ? "Here are some that match." : "Nothing matches all of that.") + (c?.cannot?.length ? ` I couldn't filter by ${c.cannot.join(", ")}.` : ""), tables: [], links: [], checkPoints: [], drafts: [], products: rows.slice(0, 4).map((x) => ({ styleNo: x.styleNo, why: "" })), sources: [], choices: null };
     done([{ type: "text", text: JSON.stringify(A) }], "end_turn");
   });
 }
@@ -81,7 +81,7 @@ if (process.argv[1] === import.meta.filename) {
   if (mode === "test") await test();
   else if (mode === "real") { if (!fs.existsSync(path.join(D, "PAID_OK"))) throw new Error("허가 기록(PAID_OK)이 없음"); await listen(gate("real", "https://api.anthropic.com", path.join(D, "out/paid_sent_real.jsonl")), 8398); console.log("문 열림 8398 → api.anthropic.com"); }
   else if (mode === "stub") {
-    const calls = JSON.parse(execFileSync("python3", ["-B", "-c", "import json;from paid_judge import Q;from finder_run import args\nprint(json.dumps([dict(id=k,q=v['q'],args=args(v['hard'],v.get('soft',[])) if v['kind'] in ('LIST','NONE','SORT') else None,styles=v['styles'] if v['kind']=='COMPARE' else None) for k,v in Q.items()]))"], { cwd: H, encoding: "utf8" }));
+    const calls = JSON.parse(execFileSync("python3", ["-B", "-c", "import json;from paid_judge import Q;from finder_run import args,FIBER\nno=lambda v:[x for x in v.get('soft',[]) if x[0]=='MATERIAL' and x[1].upper() not in FIBER]\nprint(json.dumps([dict(id=k,q=v['q'],cannot=[x[1] for x in no(v)],lang=v.get('lang','en'),args=args(v['hard'],[x for x in v.get('soft',[]) if x not in no(v)]) if v['kind'] in ('LIST','NONE','SORT') else None,styles=v['styles'] if v['kind']=='COMPARE' else None) for k,v in Q.items()]))"], { cwd: H, encoding: "utf8" }));
     // 답의 종류는 켠 채로 바꾼다 (POST 8397/kind/<종류>). 문을 껐다 켜면 백엔드가 쥔 연결이 끊겨 첫 요청이 문에 닿지 못한다 (2026-12-25 연습에서 찾음)
     let now = kind; const file = () => path.join(D, `out/paid_sent_stub_${now}.jsonl`), g = await listen(gate("stub", "http://127.0.0.1:8397", file), 8398), up = stub(() => now, calls), [answer] = up.listeners("request");
     up.removeAllListeners("request"); up.on("request", (q, r) => { const m = /^\/kind\/(ok|junk|model|dear)$/.exec(q.url); if (!m) return answer(q, r); now = m[1]; g.swap(); r.end(now); }); await listen(up, 8397); console.log(`연습용 문 8398 → 가짜 업체 8397 (${kind})`);

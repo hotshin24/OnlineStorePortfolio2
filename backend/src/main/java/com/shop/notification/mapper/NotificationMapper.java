@@ -50,6 +50,8 @@ public interface NotificationMapper {
 
     RecipientContact findAdminContact(@Param("adminUserId") long adminUserId);
 
+    List<Long> findActiveAdminsWithRole(@Param("roleCd") String roleCd, @Param("now") LocalDateTime now);
+
     List<Long> findActiveAdminsWithPermission(@Param("menu") String menu, @Param("action") String action, @Param("now") LocalDateTime now);
 
     /**

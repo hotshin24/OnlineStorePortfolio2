@@ -112,7 +112,7 @@ _('GET /api/admin/refund-requests/{refundRequestId}', '환불 요청 상세: 취
 _('GET /api/admin/payments/export', '결제 목록 엑셀 (사유 필수, 10,000행까지)')
 _('GET /api/admin/refund-requests/export', '환불 요청 목록 엑셀')
 _('POST /api/admin/payments/{paymentNo}/inquire', 'PG 재조회로 결과 불명 결제 확정')
-_('POST /api/admin/payments/{paymentNo}/manual-confirm', '결제 예외 수동 확정 (승인·실패·확정 없이 완료)')
+_('POST /api/admin/payments/{paymentNo}/manual-confirm', '결제 예외 완료 (이미 승인·실패로 정해진 결제만, 결과를 모르면 거절)')
 _('POST /api/admin/payment-cancels/{cancelNo}/resend', '실패한 PG 취소 재전송 (같은 취소번호)')
 _('POST /api/admin/payment-cancels/{cancelNo}/confirm-completed', '결과 불명 취소를 완료로 확정')
 _('POST /api/admin/payment-cancels/{cancelNo}/confirm-failed', '취소를 실패로 확정')
