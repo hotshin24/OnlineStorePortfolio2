@@ -34,7 +34,8 @@ public class SumChecks {
     /** 폭은 제안값. 대용량 DB에서 재어 정한다 */
     public static final List<Rule> INVENTORY = List.of(new Rule("STOCK_LEDGER_SUM", "INV_STOCK", "STOCK_ID", 1_000));
     public static final List<Rule> PAYMENT = List.of(new Rule("PAYMENT_CANCELED_SUM", "PAY_PAYMENT", "PAYMENT_ID", 100_000), new Rule("REFUND_PENDING_SUM", "PAY_PAYMENT", "PAYMENT_ID", 100_000),
-            new Rule("REFUND_REQUEST_DONE_SUM", "PAY_REFUND_REQUEST", "REFUND_REQUEST_ID", Long.MAX_VALUE), new Rule("SHORTAGE_THREE_WAY", null, null, Long.MAX_VALUE));
+            new Rule("REFUND_REQUEST_DONE_SUM", "PAY_REFUND_REQUEST", "REFUND_REQUEST_ID", Long.MAX_VALUE), new Rule("SHORTAGE_THREE_WAY", null, null, Long.MAX_VALUE),
+            new Rule("DEPOSIT_BALANCE_SUM", "MBR_MEMBER", "MEMBER_ID", 100_000), new Rule("DEPOSIT_RESTORE_SUM", "PAY_DEPOSIT_LEDGER", "DEPOSIT_LEDGER_ID", 10_000));
     public static final List<Rule> ORDER = List.of(new Rule("RETURN_THREE_WAY", "PRD_SKU", "SKU_ID", 500));
     /** 옛 반품 가운데 신청과 대조하지 못한 것을 세는 구간 */
     private static final Rule NOT_COMPARED = new Rule("RETURN_NOT_COMPARED", "ORD_ORDER_ITEM_DETAIL", "ORDER_ITEM_ID", 200_000);

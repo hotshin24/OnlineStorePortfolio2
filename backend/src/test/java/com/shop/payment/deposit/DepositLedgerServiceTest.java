@@ -66,6 +66,7 @@ class DepositLedgerServiceTest {
     }
 
     @Autowired DepositLedgerService deposits;
+    @Autowired com.shop.batch.SumCheckMapper sums;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager tm;
     @Autowired MockMvc mvc;
@@ -90,9 +91,12 @@ class DepositLedgerServiceTest {
                     SELECT j.ID, SUM(j.D - j.R) AS USED FROM PAY_DEPOSIT_LEDGER g, JSON_TABLE(g.DEPOSIT_DEDUCTION_JSON, '$[*]' COLUMNS (ID BIGINT PATH '$.creditLedgerId', D BIGINT PATH '$.deductedAmt', R BIGINT PATH '$.restoredAmt')) j
                      GROUP BY j.ID) u ON u.ID = a.DEPOSIT_LEDGER_ID
                  WHERE a.DEPOSIT_LEDGER_ID > ? AND a.REMAINING_AMT IS NOT NULL AND a.REMAINING_AMT <> a.DEPOSIT_AMT - COALESCE(u.USED, 0)""", Long.class, max);
+        List<String> daily = new ArrayList<>(sums.find("DEPOSIT_BALANCE_SUM", 0, Long.MAX_VALUE, null, 100));
+        daily.addAll(sums.find("DEPOSIT_RESTORE_SUM", 0, Long.MAX_VALUE, null, 100));
         jdbc.update("DELETE FROM PAY_DEPOSIT_LEDGER WHERE DEPOSIT_LEDGER_ID > ? ORDER BY DEPOSIT_LEDGER_ID DESC", max);
         jdbc.update("DELETE FROM PAY_DEPOSIT_PAYOUT_REQUEST WHERE DEPOSIT_PAYOUT_REQUEST_ID > ?", maxPayout);
         assertThat(wrong).as("원장의 합과 잔액이 다른 회원").isEmpty();
+        assertThat(daily).as("매일 검증이 찾은 어긋남").isEmpty();
         assertThat(lots).as("남은 금액이 차감 내역과 다른 입금 건").isEmpty();
     }
 
@@ -148,6 +152,55 @@ class DepositLedgerServiceTest {
         tx(() -> deposits.restoreUse(ORDER, 13, null, 34));
         assertThat(deposits.balance(m)).isEqualTo(150);
         assertThatThrownBy(() -> run(() -> deposits.releaseUse(ORDER))).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("일부 환불은 현금성 → 기타 → 카드성 순: 유형마다 쓴 금액까지만, 카드성은 카드성으로 돌아와 출금할 수 없다. 여러 번 나눠도, 한 번에 모두 해도 처음과 같다 (PYC-246 A)")
+    void restoreCashFirst() {
+        long card = refund(1, "CARD_LIKE", 5_000), etc = tx(() -> deposits.creditByAdmin(admin("A", 2_000, 7, 1, null))), cash = refund(2, "CASH_LIKE", 9_000);
+        tx(() -> deposits.use(m, ORDER, 12_000));   // 카드성 5,000 + 기타 2,000 + 현금성 5,000
+        assertThat(left(card) + "/" + left(etc) + "/" + left(cash)).isEqualTo("0/0/4000");
+        long[] parts = {3_000, 3_000, 4_000, 2_000};
+        String[] after = {"0/0/7000", "0/1000/9000", "3000/2000/9000", "5000/2000/9000"};
+        for (int i = 0; i < parts.length; i++) {
+            long request = 31 + i, amt = parts[i];
+            tx(() -> deposits.restoreUse(ORDER, request, null, amt));
+            assertThat(left(card) + "/" + left(etc) + "/" + left(cash)).isEqualTo(after[i]);
+        }
+        assertThatThrownBy(() -> tx(() -> deposits.restoreUse(ORDER, 39, null, 1))).isInstanceOf(IllegalStateException.class);
+        assertThat(deposits.payoutable(m)).isEqualTo(9_000);
+        tx(() -> deposits.use(m, ORDER + 1, 12_000));
+        tx(() -> deposits.restoreUse(ORDER + 1, 40, null, 12_000));
+        assertThat(left(card) + "/" + left(etc) + "/" + left(cash)).isEqualTo("5000/2000/9000");
+    }
+
+    @Test
+    @DisplayName("동시성: 한 주문의 다른 환불 다섯과 같은 환불 둘, 출금 셋이 함께 와도 쓴 금액까지만 되돌리고, 돌아온 현금성으로만 출금하며 교착이 없다")
+    void restoreAndPayoutTogether() throws Exception {
+        for (int round = 0; round < 3; round++) {
+            long order = ORDER + 10 + round, base = 100 + round * 10L;
+            refund(base + 1, "CARD_LIKE", 6_000);
+            refund(base + 2, "CASH_LIKE", 6_000);
+            long all = deposits.balance(m);
+            tx(() -> deposits.use(m, order, all));
+            List<Supplier<Object>> work = new ArrayList<>();
+            for (int i = 0; i < 5; i++) {
+                long request = base + i;
+                work.add(() -> deposits.restoreUse(order, request, null, 3_000));
+            }
+            work.add(() -> deposits.restoreUse(order, base, null, 3_000));
+            for (int i = 0; i < 3; i++) {
+                long p = payoutRow(3_000);
+                work.add(() -> deposits.reservePayout(m, p, 3_000));
+            }
+            List<Object> out = parallel(work);
+            long done = out.subList(0, 6).stream().filter(o -> o instanceof Long).distinct().count(), paid = out.subList(6, 9).stream().filter(o -> o instanceof Long).count();
+            assertThat(done).isEqualTo(Math.min(5, all / 3_000));
+            assertThat(out.subList(6, 9)).allMatch(o -> o instanceof Long || o == ErrorCode.DEPOSIT_NOT_ENOUGH);
+            assertThat(deposits.balance(m)).isEqualTo((done - paid) * 3_000);
+            assertThat(deposits.payoutable(m)).isEqualTo(6_000 - paid * 3_000);
+            run(() -> deposits.recoverOverRefund(m, base + 1, Math.max(1, deposits.balance(m))));   // 다음 바퀴는 빈 잔액에서
+        }
     }
 
     @Test
@@ -316,6 +369,8 @@ class DepositLedgerServiceTest {
                     return tx(s);
                 } catch (BusinessException e) {
                     return e.code();
+                } catch (IllegalStateException e) {   // 쓴 금액보다 많이 되돌리려 함
+                    return "OVER";
                 }
             }));
             go.countDown();

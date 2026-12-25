@@ -139,7 +139,7 @@ public class DepositLedgerService {
         restore(use, closeKey(orderId), "USE_CANCEL", -use.depositAmt, null, null);
     }
 
-    /** 환불로 쓴 예치금을 되돌린다. 쓴 금액보다 많이 되돌릴 수 없다. 환불 요청 하나에 한 번. 되돌린 행 번호, 0원이면 null */
+    /** 환불로 쓴 예치금을 되돌린다. 나눠 되돌릴 때는 쓴 차례의 반대로, 현금성 → 기타 → 카드성 순이다 (PYC-246 A). 뺀 입금 건에 되돌리므로 유형이 바뀌지 않고 유형마다 쓴 금액을 넘지 않는다. 쓴 금액보다 많이 되돌릴 수 없다. 환불 요청 하나에 한 번. 되돌린 행 번호, 0원이면 null */
     public Long restoreUse(long orderId, long refundRequestId, Long claimId, long amt) {
         if (amt < 0) throw new IllegalArgumentException("되돌릴 금액은 0 이상: " + amt);
         if (amt == 0) return null;
@@ -205,13 +205,15 @@ public class DepositLedgerService {
 
     // ---------------------------------------------------------------- 도우미
 
-    /** 뺀 입금 건에 앞에서부터 되돌리고 되돌림 행을 넣는다. 계정이 합쳐졌으면 되돌린 금액을 남는 회원에게 옮긴다 */
+    /** 뺀 입금 건에 나중에 뺀 것부터 되돌리고 되돌림 행을 넣는다. 계정이 합쳐졌으면 되돌린 금액을 남는 회원에게 옮긴다 */
     private long restore(DepositLedgerRow from, String key, String type, long amt, Long refundRequestId, Long claimId) {
-        long left = amt;
-        List<Deduction> after = new ArrayList<>(), back = new ArrayList<>();
-        for (Deduction d : deductions(from)) {
+        List<Deduction> after = new ArrayList<>(deductions(from)), back = new ArrayList<>();
+        long left = amt, can = after.stream().mapToLong(d -> d.deductedAmt() - d.restoredAmt()).sum();
+        if (can < amt) throw new IllegalStateException("뺀 예치금보다 많이 되돌리려 함: 원장 " + from.depositLedgerId + ", 되돌릴 수 있는 " + can);
+        for (int i = after.size() - 1; i >= 0; i--) {
+            Deduction d = after.get(i);
             long t = Math.min(left, d.deductedAmt() - d.restoredAmt());
-            after.add(new Deduction(d.creditLedgerId(), d.deductedAmt(), d.restoredAmt() + t));
+            after.set(i, new Deduction(d.creditLedgerId(), d.deductedAmt(), d.restoredAmt() + t));
             if (t == 0) continue;
             DepositLedgerRow lot = mapper.find(d.creditLedgerId());
             lot.remainingAmt += t;
@@ -219,7 +221,6 @@ public class DepositLedgerService {
             back.add(new Deduction(d.creditLedgerId(), t, 0));
             left -= t;
         }
-        if (left > 0) throw new IllegalStateException("뺀 예치금보다 많이 되돌리려 함: 원장 " + from.depositLedgerId + ", 남은 " + left);
         from.depositDeductionJson = json(after);
         update(from);
         DepositLedgerRow r = row(from.memberId, key, type, amt);
