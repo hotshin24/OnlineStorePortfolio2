@@ -49,6 +49,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * 관리자 화면이 읽는 응답 칸 가운데 DB에 값이 없어 확인하지 못한 것 (STB-20, 6번의 "값 없음" 67개, 4번).
  * 칸에 값을 넣고 실제 API를 불러 같은 이름의 칸으로 같은 값이 오는지 본다. 값은 시험마다 되돌린다.
+ * 67개 중 3개(INVALIDATION_REASON_CD, RETIRED_KEY_TYPE_CD, RETIRED_KEY_VAL)는 서버 안에서만 읽는 칸이라 응답에 오지 않는다.
  * 경우 하나 = 넣을 자료, 부를 주소, 와야 하는 칸과 값. 실제 처리로 만들 수 있으면 처리 API로 만든다(불량 전환).
  */
 @SpringBootTest
@@ -86,7 +87,7 @@ class ResponseKeyTest {
     }
 
     MockHttpServletRequestBuilder with(MockHttpServletRequestBuilder b) {
-        return b.cookie(session, csrf).header("X-CSRF-Token", csrf.getValue()).header("X-Access-Reason", "ORDER_PROCESSING");
+        return b.cookie(session, csrf).header("X-CSRF-Token", csrf.getValue()).header("X-Access-Reason", "ORDER_DELIVERY");
     }
 
     /** @param sql 넣을 자료(; 로 여러 개). POST로 시작하면 처리 API와 본문 @param path {SQL}은 그 조회의 값으로 바뀐다 */
@@ -135,16 +136,17 @@ class ResponseKeyTest {
                 c("개인정보 접속 사유", "UPDATE SYS_PII_ACCESS_LOG SET ACCESS_REASON_CN = '응답 확인 열람 사유' ORDER BY PII_ACCESS_LOG_ID LIMIT 1", "/api/admin/pii-access-logs/{SELECT MIN(PII_ACCESS_LOG_ID) FROM SYS_PII_ACCESS_LOG}", "ACCESS_REASON_CN", "응답 확인 열람 사유"),
                 c("관리자 작업 사유", "INSERT INTO SYS_ADMIN_ACTION_LOG (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, REQUEST_IP, ACTION_REASON_CN, RESULT_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('2026-12-09 10:00:00', 1, 'UPDATE', 'PRD_STYLE', '127.0.0.1', '응답 확인 작업 사유', 'SUCCESS', 'ADMIN', '1')",
                         "/api/admin/admin-action-logs/{SELECT MAX(ADMIN_ACTION_LOG_ID) FROM SYS_ADMIN_ACTION_LOG}", "ACTION_REASON_CN", "응답 확인 작업 사유"),
-                c("등급별 회원 수", "", "/api/admin/stats/members?from=2026-12-01&to=2026-12-09", "GRADE_ACTIVE_MEMBER_CNT_JSON", ""),
+                c("등급별 회원 수 (GRADE_ACTIVE_MEMBER_CNT_JSON을 풀어 gradeMemberCount로 줌)", "", "/api/admin/stats/members?from=2026-12-01&to=2026-12-09", "GRADE_MEMBER_COUNT", ""),
                 c("대체 발송", "", "/api/admin/notification-sends/4", "FALLBACK_OF_NOTIFICATION_SEND_ID", "3"),
                 c("보내지 않은 알림의 까닭", "", "/api/admin/notification-sends/7", "SUPPRESS_REASON_CD", ""),
                 c("취소의 환불 계좌·지연 일수·예외 처리자", "UPDATE PAY_PAYMENT_REFUND_DETAIL SET MASKED_REFUND_ACCOUNT_NO = '110-***-456789', REFUND_DELAY_DAY_CNT = 6, MANUAL_CHECK_REQUIRED_YN = 'Y', REFUND_MANUAL_CHECK_REASON_CD = 'OTHER', MANUAL_CHECK_RESOLVED_AT = '2026-12-05 09:30:00', MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID = 1 WHERE PAYMENT_REFUND_ID = 1;"
                         + " UPDATE PAY_PAYMENT_REFUND SET NEXT_RETRY_AT = '" + at + "' WHERE PAYMENT_REFUND_ID = 1", "/api/admin/payments/20261110-K7Q2MA002",
                         "MASKED_REFUND_ACCOUNT_NO", "110-***-456789", "REFUND_DELAY_DAY_CNT", "6", "MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID", "1", "NEXT_RETRY_AT", at2),
-                c("결제의 이체 계좌·휴대폰·다음 조회·만료", "UPDATE PAY_PAYMENT_METHOD_DETAIL SET MASKED_TRANSFER_ACCOUNT_NO = '220-***-456789', MASKED_MOBILE_PHONE_NO = '010-****-4321' WHERE PAYMENT_ID = 5; UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = '" + at + "', EXPIRED_AT = '2026-12-05 09:30:00' WHERE PAYMENT_ID = 5",
-                        "/api/admin/payments/20261120-B5N7WE001", "MASKED_TRANSFER_ACCOUNT_NO", "220-***-456789", "MASKED_MOBILE_PHONE_NO", "010-****-4321", "NEXT_INQUIRY_AT", at2, "EXPIRED_AT", "2026-12-05T09:30"),
+                c("결제의 이체 계좌와 휴대폰", "UPDATE PAY_PAYMENT_METHOD_DETAIL SET MASKED_TRANSFER_ACCOUNT_NO = '220-***-456789', MASKED_MOBILE_PHONE_NO = '010-****-4321' WHERE PAYMENT_ID = 2",
+                        "/api/admin/payments/20261110-K7Q2MA002", "MASKED_TRANSFER_ACCOUNT_NO", "220-***-456789", "MASKED_MOBILE_PHONE_NO", "010-****-4321"),
+                c("결제의 다음 조회와 만료", "UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = '" + at + "', EXPIRED_AT = '2026-12-05 09:30:00' WHERE PAYMENT_ID = 5", "/api/admin/payments/20261120-B5N7WE001", "NEXT_INQUIRY_AT", at2, "EXPIRED_AT", "2026-12-05T09:30"),
                 c("환불 요청의 근거 클레임", "UPDATE PAY_REFUND_REQUEST SET SOURCE_CLAIM_ID = 1, PAYMENT_REFUND_REASON_CD = NULL WHERE REFUND_REQUEST_ID = 1", "/api/admin/refund-requests/1", "SOURCE_CLAIM_ID", "1"),
-                c("웹훅의 마지막 실패", "UPDATE PAY_PG_WEBHOOK_INBOX SET WEBHOOK_PROCESSING_STATUS_CD = 'NEEDS_REVIEW', WEBHOOK_PROCESSING_REASON_CD = 'TARGET_MISMATCH', REVIEW_REQUIRED_AT = '2026-12-05 09:00:00', LAST_FAILURE_STAGE_CD = 'INQUIRY', LAST_FAILURE_CODE_VAL = 'KEYTEST_TIMEOUT' WHERE PG_WEBHOOK_INBOX_ID = 4",
+                c("웹훅의 마지막 실패", "UPDATE PAY_PG_WEBHOOK_INBOX SET WEBHOOK_PROCESSING_STATUS_CD = 'NEEDS_REVIEW', WEBHOOK_PROCESSING_REASON_CD = 'TARGET_MISMATCH', REVIEW_REQUIRED_AT = '2026-12-05 09:00:00', LAST_FAILURE_STAGE_CD = 'INQUIRY', LAST_FAILURE_CODE_VAL = 'KEYTEST_TIMEOUT', NEXT_RETRY_AT = NULL WHERE PG_WEBHOOK_INBOX_ID = 4",
                         "/api/admin/pg-webhooks/reviews", "LAST_FAILURE_STAGE_CD", "INQUIRY", "LAST_FAILURE_CODE_VAL", "KEYTEST_TIMEOUT"),
                 c("처리를 마친 웹훅 검토", "UPDATE PAY_PG_WEBHOOK_INBOX SET REVIEW_REQUIRED_AT = '2026-12-05 09:00:00', REVIEW_RESOLVED_AT = '2026-12-05 09:30:00', REVIEW_RESOLVED_BY_ADMIN_USER_ID = 1 WHERE PG_WEBHOOK_INBOX_ID = 1", "/api/admin/pg-webhooks/reviews?includeResolved=true",
                         "REVIEW_RESOLVED_AT", "2026-12-05T09:30", "REVIEW_RESOLVER_ADMIN_NM", ""),
