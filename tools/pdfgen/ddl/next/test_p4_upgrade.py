@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 import verify_next as VN
 import verify as V, gen_next as N, testdata_sql as TS
-FIRST, LAST = 136, 142;   # V150(업체 반품 감액 서면)은 승인된 하도급 반품이 이미 있으면 새 규칙에 걸려 들어가지 않는다. 4차를 열기 전에만 넣는다
+FIRST, LAST = 136, 142;   # V150(업체 반품 감액 서면)은 승인된 하도급 반품이 이미 있으면 새 규칙에 걸려 들어가지 않는다. V153은 '다'에서 따로 본다. 4차를 열기 전에만 넣는다
 SQL = os.path.join(HERE, 'check_p4_money.sql')
 # (사례, 틀리게 고치는 문장, 찾아야 할 규칙). CHECK는 모두 지키는 값이다. 곧 DB가 막지 못하는 잘못이다
 BREAK = [
@@ -62,6 +62,12 @@ BREAK += [('나눈 매입의 합이 받은 20장보다 1장 적음', SPLIT % (7,
  ('나눈 매입의 남은 쪽을 뒤늦은 날짜로 적어 지급 기한이 늘어남', SPLIT % (8, 144000, 144000, '2026-11-28 10:00:00'), 'LEDGER_SPLIT_COPY')]
 # 새 지급 9번. %s = 지급 금액과 원장 합계
 PAY9 = "INSERT INTO SCM_SUPPLIER_PAYMENT (SUPPLIER_PAYMENT_ID, SUPPLIER_PAYMENT_NO, SUPPLIER_VENDOR_ID, SUPPLIER_PAYMENT_TYPE_CD, CURRENCY_CD, PAYMENT_FOREIGN_AMT, LEDGER_TOTAL_KRW_AMT, SUBCONTRACT_ACT_APPLIED_YN, DUE_BASE_TYPE_CD, DUE_BASE_DT, LEGAL_DUE_DT, AGREED_PAYMENT_DT, PAYMENT_MEANS_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (9, 'SP2612-0009', 92, 'MONTHLY', 'KRW', %s, %s, 'Y', 'RECEIPT_DATE', '2026-11-05', '2027-01-04', '2026-12-30', 'BANK_TRANSFER', 'SYSTEM', 'TEST');"
+# 지연 이자 9번. 원래 기한 2027-01-04, 치른 날 2027-01-14로 적음. %s = 원래 지급
+LATE = "INSERT INTO SCM_SUPPLIER_PAYMENT (SUPPLIER_PAYMENT_ID, SUPPLIER_PAYMENT_NO, SUPPLIER_VENDOR_ID, SUPPLIER_PAYMENT_TYPE_CD, BASE_SUPPLIER_PAYMENT_ID, LATE_INTEREST_RT, CURRENCY_CD, PAYMENT_FOREIGN_AMT, SUBCONTRACT_ACT_APPLIED_YN, DUE_BASE_TYPE_CD, DUE_BASE_DT, LEGAL_DUE_DT, AGREED_PAYMENT_DT, PAYMENT_MEANS_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (9, 'SP2701-0009', 92, 'LATE_INTEREST', %s, 15.5, 'KRW', 1600, 'Y', 'ACTUAL_PAYMENT', '2027-01-14', '2027-01-04', '2027-01-20', 'BANK_TRANSFER', 'SYSTEM', 'TEST');"
+PAID_LATE = "UPDATE SCM_SUPPLIER_PAYMENT SET PAID_AT = '2027-01-14 11:00:00' WHERE SUPPLIER_PAYMENT_ID = 2;"
+# 지급 2번을 요청 상태로 되돌림
+REQ2 = "UPDATE SCM_SUPPLIER_PAYMENT SET SUPPLIER_PAYMENT_STATUS_CD = 'REQUESTED', APPROVED_BY_ADMIN_USER_ID = NULL, APPROVED_AT = NULL, PAID_AT = NULL, PAID_BY_ADMIN_USER_ID = NULL, TRANSFER_REFERENCE_NO = NULL, TRANSFER_ATTEMPT_JSON = NULL WHERE SUPPLIER_PAYMENT_ID = 2;"
+PURGE2 = "UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET ACCOUNT_NUMBER_ENC = NULL, ACCOUNT_NUMBER_HASH = NULL, HASH_KEY_VER = NULL, ACCOUNT_HOLDER_NM = NULL, MASKED_ACCOUNT_NO = NULL, MASKED_VERIFICATION_CONTACT_NO = NULL, PII_PURGED_AT = '2027-12-13 04:00:00' WHERE SUPPLIER_BANK_ACCOUNT_ID = 2;"
 OK2 = SPLIT % (8, 144000, 144000, '2026-11-05 10:00:00')
 BIND = "UPDATE SCM_PURCHASE_LEDGER SET SUPPLIER_PAYMENT_ID = 9 WHERE LEDGER_KEY_VAL IN (%s);"
 BREAK += [('치른 매입을 나눈 뒤 되돌린 행 없이 남는 8장만 다시 지급', OK2 + PAY9 % (144000, 144000) + BIND % "'CONFIRM:RECEIPT:1:2:2'", 'LEDGER_REVERSAL_UNSETTLED'),
@@ -72,10 +78,16 @@ BREAK += [('치른 매입을 나눈 뒤 되돌린 행 없이 남는 8장만 다�
  ('출항한 날보다 하루 늦게 적은 매입', "UPDATE SCM_PURCHASE_LEDGER SET OCCURRED_AT = '2026-11-21 18:00:00' WHERE PURCHASE_LEDGER_ID = 4;", 'LEDGER_OCCURRED_DATE'),
  ('법정 기한이 기산일부터 61일', "UPDATE SCM_SUPPLIER_PAYMENT SET LEGAL_DUE_DT = '2027-01-05' WHERE SUPPLIER_PAYMENT_ID = 2;", 'PAYMENT_LEGAL_DUE'),
  ('기산일이 받은 날보다 하루 늦음', "UPDATE SCM_SUPPLIER_PAYMENT SET DUE_BASE_DT = '2026-11-06' WHERE SUPPLIER_PAYMENT_ID = 2;", 'PAYMENT_LEGAL_DUE'),
- ('기한 안에 치른 지급에 지연 이자', PAY9 % (1600, 0) + " UPDATE SCM_SUPPLIER_PAYMENT SET SUPPLIER_PAYMENT_TYPE_CD = 'LATE_INTEREST', BASE_SUPPLIER_PAYMENT_ID = 2, OVERDUE_DAY_CNT = 10, LATE_INTEREST_RT = 15.5 WHERE SUPPLIER_PAYMENT_ID = 9;", 'LATE_INTEREST_BASE'),
+ ('기한 안에 치른 지급에 지연 이자', LATE % 2, 'NOTICE_LATE_INTEREST_DATES'),
+ ('다른 협력사의 지급에 붙은 지연 이자', LATE % 4, 'LATE_INTEREST_BASE'),
  ('선급의 발주가 다른 협력사의 것', "UPDATE SCM_SUPPLIER_PAYMENT SET PURCHASE_ORDER_ID = 2 WHERE SUPPLIER_PAYMENT_ID = 1;", 'PREPAYMENT_ORDER'),
  ('업체 반품의 하도급 여부가 발주와 다름', "UPDATE SCM_VENDOR_RETURN SET SUBCONTRACT_ACT_APPLIED_YN = 'N' WHERE VENDOR_RETURN_ID = 1;", 'VENDOR_RETURN_COPY'),
  ('관세 청구가 신고한 관세보다 1천 원 많음', "UPDATE SCM_LANDED_COST_CHARGE SET CHARGE_FOREIGN_AMT = 390750, CHARGE_KRW_AMT = 390750 WHERE LANDED_COST_CHARGE_ID = 3;", 'NOTICE_DUTY_CHARGE')]
+BREAK += [('끝난 버전의 기간이 새 버전과 하루 겹침', "UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET APPLY_END_AT = '2026-12-13 09:30:00' WHERE SUPPLIER_BANK_ACCOUNT_ID = 2;", 'BANK_ACCOUNT_PERIOD'),
+ ('요청할 때 아직 승인되지 않은 새 계좌로 지급', "UPDATE SCM_SUPPLIER_PAYMENT SET SUPPLIER_BANK_ACCOUNT_ID = 3 WHERE SUPPLIER_PAYMENT_ID = 2;", 'PAYMENT_BANK_ACCOUNT'),
+ ('달러 계좌로 원화를 지급', "UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET CURRENCY_CD = 'USD' WHERE SUPPLIER_BANK_ACCOUNT_ID = 4;", 'PAYMENT_BANK_ACCOUNT'),
+ ('요청한 뒤 계좌가 바뀜', REQ2, 'NOTICE_PAYMENT_ACCOUNT_CHANGED'), ('요청한 지급이 남았는데 계좌를 파기', REQ2 + PURGE2, 'BANK_ACCOUNT_PURGED_EARLY')]
+GOOD += [('기한 뒤에 치른 지급에 열흘치 지연 이자', PAID_LATE + LATE % 2), ('지급이 모두 끝난 계좌를 파기', PURGE2)]
 GOOD += [('치른 매입을 나눈 뒤 되돌린 행과 두 행을 같은 지급에', OK2 + PAY9 % (126000, 126000) + BIND % "'CORRECTION:2', 'CONFIRM:RECEIPT:1:2:1', 'CONFIRM:RECEIPT:1:2:2', 'CONFIRM:RECEIPT:2'"),
  ('치른 매입이 있는 발주의 다음 납품을 새 지급에', PAY9 % (126000, 126000) + BIND % "'CONFIRM:RECEIPT:2'")]
 # 발주 4의 운송비 1만 원 가운데 도착한 7장 몫만 나눔. %s = 나눈 금액, 합계, 장당 원가
@@ -180,9 +192,74 @@ def money(m, db, fs):
         x, e = hits('SET NAMES utf8mb4; START TRANSACTION;\n' + s + '\n')
         if e or any(x.values()): bad(f'{d}: 받아야 하는데 {e[:1]} {[k for k, v in x.items() if v]}')
         else: print(f'   ○ 받음: {d}')
+    # 되돌린 입고 줄에 남은 원가는 세지 않는다: 7장에 운송비 1만 원을 다 나눈 뒤 그 줄을 되돌리고 새 줄이 다시 1만 원을 받음
+    have = columns(fs)
+    def copy(t, pk, src, **ch):
+        cs = [c for c in have[t] if c != pk]; return f"INSERT INTO {t} ({', '.join(cs)}) SELECT {', '.join(str(ch.get(c, c)) for c in cs)} FROM {t} WHERE {src};"
+    q = (PART.format(10000, 136000, 19428.5714) + ' SET @c = (SELECT MAX(LANDED_COST_CHARGE_ID) FROM SCM_LANDED_COST_CHARGE);' + copy('SCM_RECEIPT_LINE', 'RECEIPT_LINE_ID', 'RECEIPT_LINE_ID = 2', RECEIPT_LINE_SN=91, COUNTED_QTY=-7, RECEIVED_QTY=-7, REVERSED_RECEIPT_LINE_ID=2)
+         + copy('SCM_RECEIPT_LINE', 'RECEIPT_LINE_ID', 'RECEIPT_LINE_ID = 2', RECEIPT_LINE_SN=92) + copy('SCM_RECEIPT_COST', 'RECEIPT_COST_ID', 'RECEIPT_LINE_ID = 2', RECEIPT_LINE_ID='(SELECT RECEIPT_LINE_ID FROM SCM_RECEIPT_LINE WHERE RECEIPT_LINE_SN = 92)')
+         + " UPDATE SCM_LANDED_COST_CHARGE SET CHARGE_STATUS_CD = 'ALLOCATED', ALLOCATED_AT = '2026-11-28 10:00:00' WHERE LANDED_COST_CHARGE_ID = @c;")
+    x, e = hits('SET NAMES utf8mb4; START TRANSACTION;\n' + q + '\n')
+    if e or x.get('LANDED_COST_GROUP_SUM') != 0: bad(f'되돌린 입고 줄의 원가를 두 번 셈: {e[:1]} {x.get("LANDED_COST_GROUP_SUM")}')
+    else: print('   ○ 되돌린 입고 줄에 남은 원가는 부대비 합계에 세지 않음')
     for k in sorted(set(names) - {b[2] for b in BREAK}): bad(f'{k}을 시험하는 사례가 없음')
     r2, _e = hits()
     if r2 != r: bad('되돌린 뒤의 결과가 처음과 다름')
+
+
+def bank(m, db, fs):
+    # 다. 이미 요청했거나 치른 지급이 있으면 V153은 아무것도 만들지 않고 멈추고, 없으면 들어간다
+    f = next(x for x in fs if N.vno(x) == 153); pre = [x for x in fs if N.vno(x) < 153]
+    e = load(m, db, pre)
+    if e: return bad('V152까지 만들지 못함: ' + e)
+    have = columns(pre); _o, e = m.run(VN.rows_sql(have)[0], db=db, force=True)
+    if e: return bad(f'V152 DB에 테스트 행을 넣지 못함: {e[0]}')
+    was = m.run('SHOW TABLES;', db=db)[0]; keep = prints(m, db, have); _o, e = m.run(read(f), db=db)
+    if not e or 'no approved bank account' not in e[0] or m.run('SHOW TABLES;', db=db)[0] != was or prints(m, db, have) != keep: return bad(f'V153이 치른 지급 앞에서 멈추지 않음 {e[:1]}')
+    print('다. V153: 치른 지급 3건이 있어 만들지 않고 멈춤, 표와 값 그대로')
+    _o, e = m.run('SET FOREIGN_KEY_CHECKS = 0; UPDATE SCM_PURCHASE_LEDGER SET SUPPLIER_PAYMENT_ID = NULL; DELETE FROM SCM_SUPPLIER_PAYMENT;', db=db)
+    if e: return bad(f'지급을 비우지 못함 {e[0]}')
+    keep = prints(m, db, have); _o, e = m.run(read(f), db=db)
+    if e: return bad(f'지급이 없는데 V153이 들어가지 않음: {e[0]}')
+    now = prints(m, db, {t: c for t, c in have.items() if t != 'SCM_SUPPLIER_PAYMENT'})
+    if any(now[t] != keep[t] for t in now): bad('V153 뒤에 앞 표의 값이 바뀜')
+    print('   지급이 없으면 오류 없이 들어가고 앞 표의 값은 그대로')
+
+
+def race(m, db):
+    # 라. 두 사람이 동시에 (문서 8장 A-2, A-3, A-4, A-9). 서버가 쓸 문장 모양 그대로, 첫 사람이 잠금을 쥔 채 1.5초 뒤에 저장한다
+    def two(a, b, gap=0.5):
+        with ThreadPoolExecutor(2) as ex:
+            x = ex.submit(m.run, a, db); time.sleep(gap); y = ex.submit(m.run, b, db); return x.result(), y.result()
+    one = lambda q: m.run(q, db=db)[0].strip()
+    T, W = 'SET NAMES utf8mb4; START TRANSACTION; ', ' DO SLEEP(1.5); COMMIT;'
+    # 다음 버전은 둘 다 3으로 센다 (잠그지 않고 셌을 때의 가장 나쁜 경우)
+    new = ("INSERT INTO SCM_SUPPLIER_BANK_ACCOUNT (SUPPLIER_VENDOR_ID, ACCOUNT_SN, ACCOUNT_VER, CURRENCY_CD, BANK_CD, ACCOUNT_NUMBER_ENC, MASKED_ACCOUNT_NO, ACCOUNT_NUMBER_HASH, HASH_KEY_VER, ACCOUNT_HOLDER_NM, SUPPLIER_BANK_ACCOUNT_STATUS_CD, CHANGE_REQUESTED_AT, CHANGE_REASON_CN, VERIFICATION_METHOD_CD, VERIFICATION_CONTACT_SOURCE_CD, "
+           "VERIFICATION_CONTACT_CONFIRMED_AT, MASKED_VERIFICATION_CONTACT_NO, VERIFIED_BY_ADMIN_USER_ID, VERIFIED_AT, VERIFICATION_RESULT_CN, REGISTERED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (92, 1, 3, 'KRW', 'SHINHAN', X'01', '000-****-**0003', UNHEX(SHA2('T3', 256)), '1', '한빛어패럴', 'VERIFIED', '2026-12-20 10:00:00', '거래 은행을 바꿈', "
+           "'PHONE', 'CONTRACT', '2026-08-20 10:00:00', '02-****-1234', 7, '2026-12-21 10:00:00', '일치', 9, 'SYSTEM', 'TEST');")
+    (_o, e1), (_o, e2) = two(T + new + W, T + new + ' COMMIT;')
+    n = one('SELECT COUNT(*) FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_VENDOR_ID = 92 AND ACCOUNT_VER = 3;')
+    if e1 or not e2 or '1062' not in e2[0] or n != '1': return bad(f'A-2 같은 새 버전 두 개: {e1[:1]} {e2[:1]} {n}행')
+    print('라. A-2 같은 새 버전을 동시에 등록 → 하나만 저장, 둘째는 중복 오류')
+    v3 = one('SELECT SUPPLIER_BANK_ACCOUNT_ID FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_VENDOR_ID = 92 AND ACCOUNT_VER = 3;')
+    ok = lambda at: (f"SELECT SUPPLIER_BANK_ACCOUNT_ID FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_VENDOR_ID = 92 AND ACCOUNT_SN = 1 ORDER BY SUPPLIER_BANK_ACCOUNT_ID FOR UPDATE; SET @go = (SELECT COUNT(*) FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_ID = {v3} AND SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'VERIFIED' AND ROW_VER = 0 FOR UPDATE); "
+        f"UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'ENDED', APPLY_END_AT = '{at}', STATUS_CHANGE_REASON_CN = '버전 3으로 바뀜', ROW_VER = ROW_VER + 1 WHERE @go = 1 AND SUPPLIER_VENDOR_ID = 92 AND ACCOUNT_SN = 1 AND SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'APPROVED'; SELECT CONCAT('끝냄 ', ROW_COUNT()); "
+        f"UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'APPROVED', APPROVED_BY_ADMIN_USER_ID = 12, APPROVED_AT = '{at}', APPLY_START_AT = '{at}', ROW_VER = ROW_VER + 1 WHERE @go = 1 AND SUPPLIER_BANK_ACCOUNT_ID = {v3}; SELECT CONCAT('승인 ', ROW_COUNT());")
+    (o1, e1), (o2, e2) = two(T + ok('2026-12-22 10:00:00') + W, T + ok('2026-12-22 10:00:05') + ' COMMIT;')
+    if e1 or e2 or '끝냄 1' not in o1 or '승인 1' not in o1 or '끝냄 0' not in o2 or '승인 0' not in o2: return bad(f'A-3 동시 승인: {o1.split()} {e1[:1]} / {o2.split()} {e2[:1]}')
+    print('   A-3 같은 버전을 동시에 승인 → 앞 버전 종료 1번, 승인 1번')
+    # 승인된 계좌를 사용 중지하는 사이에 지급을 요청. 요청은 계좌 행에서 기다렸다가 쓸 계좌가 없어 저장하지 못한다
+    ask = ("SET @acc = (SELECT SUPPLIER_BANK_ACCOUNT_ID FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_VENDOR_ID = 92 AND ACCOUNT_SN = 1 AND SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'APPROVED' FOR SHARE); " + PAY9 % (1000, 1000)
+           + " UPDATE SCM_SUPPLIER_PAYMENT SET SUPPLIER_PAYMENT_STATUS_CD = 'REQUESTED', SUPPLIER_BANK_ACCOUNT_ID = @acc, SUPPLY_AMT = 1000, VAT_AMT = 0, PAYMENT_KRW_AMT = 1000, REQUESTED_BY_ADMIN_USER_ID = 9, REQUESTED_AT = '2026-12-23 10:00:00' WHERE SUPPLIER_PAYMENT_ID = 9;")
+    stop = f"UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'SUSPENDED', STATUS_CHANGE_REASON_CN = '사기 의심' WHERE SUPPLIER_BANK_ACCOUNT_ID = {v3};"
+    (_o, e1), (_o, e2) = two(T + stop + W, T + ask + ' COMMIT;')
+    n = one('SELECT COUNT(*) FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_ID = 9;')
+    if e1 or not e2 or 'BANK_ACCOUNT' not in e2[0] or n != '0': return bad(f'A-4 중지와 지급 요청: {e1[:1]} {e2[:1]} {n}행')
+    print('   A-4 계좌를 멈추는 사이의 지급 요청 → 기다렸다가 거절')
+    e = m.run('SET NAMES utf8mb4; ' + PAID_LATE + LATE % 2 + ' ' + PAID_LATE.replace('01-14', '01-07') + " UPDATE SCM_SUPPLIER_PAYMENT SET LEGAL_DUE_DT = '2027-01-03' WHERE SUPPLIER_PAYMENT_ID = 2;", db=db)[1]
+    o = one("SELECT DATEDIFF(DUE_BASE_DT, LEGAL_DUE_DT), PAYMENT_FOREIGN_AMT + 0 FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_ID = 9;").split()
+    if e or o[0] != '10' or float(o[1]) != 1600: return bad(f'A-9 이자 행: {e[:1]} {o}')
+    print('   A-9 원래 지급의 기한과 지급일을 고친 뒤에도 이자 행은 10일, 1,600원 그대로')
 
 
 def main():
@@ -193,9 +270,11 @@ def main():
     if '--static' in sys.argv: return
     m = V.start()
     try:
-        m.run('SET GLOBAL event_scheduler = OFF; CREATE DATABASE p4up; CREATE DATABASE p4money;', db=None)
+        m.run('SET GLOBAL event_scheduler = OFF; CREATE DATABASE p4up; CREATE DATABASE p4money; CREATE DATABASE p4bank;', db=None)
         with ThreadPoolExecutor(2) as ex:   # 두 DB는 서로 상관이 없어 함께 만든다
             for j in [ex.submit(upgrade, m, 'p4up', fs), ex.submit(money, m, 'p4money', fs)]: j.result()
+        bank(m, 'p4bank', fs)
+        if not fail: race(m, 'p4money')
     finally:
         import subprocess; subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
     print('모두 통과' if not fail else f'실패 {len(fail)}'); sys.exit(1 if fail else 0)
