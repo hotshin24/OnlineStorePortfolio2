@@ -101,6 +101,7 @@ class ShortageReshipTest {
     @Autowired PurchaseConfirmService confirm;
     @Autowired WaybillShortageService shortages;
     @Autowired FoundItemService foundItems;
+    @Autowired com.shop.admin.query.AdminQueryService queries;
 
     long maxOrderId;
     long maxShipmentId;
@@ -471,8 +472,10 @@ class ShortageReshipTest {
         clock.set(NOW.plusDays(1));
         deliver(w, NOW.plusDays(1).minusHours(1));
         confirmLine(w, s.requestItemId(), 1, "WAREHOUSE_OMISSION", 0, null);
+        long open = queries.shipmentStallCounts(null).missingOpenCnt();   // 이 박스가 들어 있다
         Map<String, Object> free = stock1();
         ReshipResult rs = reship(w, s.requestItemId(), 1);
+        assertThat(queries.shipmentStallCounts(null).missingOpenCnt()).as("재발송하면 빠진다").isEqualTo(open - 1);
         long rri = rs.shipmentRequestItemIds().getFirst();
         String own = "SELECT STOCK_COMMITMENT_STATUS_CD, REMAINING_COMMITTED_QTY, RELEASED_QTY FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID = ?";
         Map<String, Object> commitment = jdbc.queryForMap(own, s.orderItemId()), item = item(s.orderItemId());
@@ -487,6 +490,7 @@ class ShortageReshipTest {
         assertThat(jdbc.queryForMap("SELECT STOCK_COMMITMENT_STATUS_CD, RELEASED_QTY FROM INV_STOCK_COMMITMENT WHERE SHIPMENT_REQUEST_ITEM_ID = ?", rri))
                 .containsEntry("STOCK_COMMITMENT_STATUS_CD", "CLOSED").containsEntry("RELEASED_QTY", 1);
         assertThat(stock1()).containsEntry("ALLOCATED_QTY", free.get("ALLOCATED_QTY")).containsEntry("NORMAL_QTY", ((Number) free.get("NORMAL_QTY")).intValue() - 1);
+        assertThat(queries.shipmentStallCounts(null).missingOpenCnt()).as("재발송이 품절로 닫히면 다시 보인다").isEqualTo(open);
         assertThat(waybillItem(w, s.requestItemId())).containsEntry("SHORTAGE_RESHIPMENT_REQUEST_QTY", 0);
         assertThat(jdbc.queryForMap(own, s.orderItemId())).isEqualTo(commitment);
         assertThat(item(s.orderItemId())).isEqualTo(item);
@@ -551,7 +555,7 @@ class ShortageReshipTest {
     }
 
     private WaybillShortageService.MissingRefundResult refund(long w, long reqItem, int qty, long rowVer, long expected) {
-        return asWorker(() -> shortages.refundMissing(w, new WaybillShortageService.MissingRefundInput(reqItem, qty, rowVer, expected)));
+        return asWorker(() -> shortages.refundMissing(w, new WaybillShortageService.MissingRefundInput(reqItem, qty, rowVer, expected, "문의 전화 12-07", null), r -> {}));
     }
 
     private String shortageRows() {
@@ -562,17 +566,21 @@ class ShortageReshipTest {
     @Test
     @DisplayName("못 받은 1벌 환불 (IM-979): 재고가 있으면 재발송해야 해 거절, 없으면 낸 돈의 절반을 한 번만 돌려주고 받은 1벌로 배송 완료가 된다. 재고는 그대로이고 합계 검증이 어긋난 값을 잡는다")
     void refundMissing() {
+        long open = queries.shipmentStallCounts(null).missingOpenCnt();
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst(), it = s.requestItemId();
         code(() -> quote(w, it, 1), ErrorCode.MISSING_REFUND_NOT_ALLOWED);   // 미수령을 확정하기 전
         confirmLine(w, it, 1, "WAREHOUSE_OMISSION", 0, null);
-        assertThat(quote(w, it, null)).extracting("maxQty", "reshippableQty", "refundAmt").containsExactly(0, 1, 0L);
-        code(() -> quote(w, it, 1), ErrorCode.MISSING_REFUND_NOT_ALLOWED);
+        assertThat(queries.shipmentStallCounts(null).missingOpenCnt()).as("못 받은 수량이 남은 박스 (IM-982)").isEqualTo(open + 1);
+        assertThat(quote(w, it, null)).extracting("qty", "maxQty", "customerMaxQty", "reshippableQty", "refundAmt").containsExactly(0, 0, 1, 1, 0L);
+        var have = quote(w, it, 1);
+        code(() -> refund(w, it, 1, have.rowVer(), have.refundAmt()), ErrorCode.MISSING_REFUND_NOT_ALLOWED);   // 재고가 있으면 재발송이 기본
 
         leaveStock(0);
         Map<String, Object> stock = stock1();
         long pay = jdbc.queryForObject("SELECT ITEM_PAYMENT_AMT FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, s.orderItemId());
-        var q = quote(w, it, null);
+        var q = quote(w, it, 1);
+        assertThat(q.itemNm()).isNotBlank();
         assertThat(q).extracting("qty", "maxQty", "reshippableQty", "refundAmt", "deliveryFeeAmt").containsExactly(1, 1, 0, pay / 2, 0L);
         assertThat(refunds(s.orderId())).isZero();
         code(() -> refund(w, it, 1, q.rowVer(), q.refundAmt() + 1), ErrorCode.REFUND_AMOUNT_CHANGED);
@@ -583,11 +591,13 @@ class ShortageReshipTest {
         assertThat(item(s.orderItemId())).containsEntry("CANCELED_QTY", 1).containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 10, 0));
         assertThat(waybillItem(w, it)).containsEntry("CANCELED_INSTEAD_OF_RESHIPMENT_QTY", 1).containsEntry("SHORTAGE_RESHIPMENT_REQUEST_QTY", 0);
         assertThat(stock1()).isEqualTo(stock);
+        assertThat(queries.shipmentStallCounts(null).missingOpenCnt()).isEqualTo(open);
         assertThat(jdbc.queryForMap("SELECT REFUND_TOTAL_AMT, REFUND_REQUEST_STATUS_CD, PAYMENT_REFUND_REASON_CD FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", s.orderId()))
                 .containsEntry("REFUND_REQUEST_STATUS_CD", "COMPLETED").containsEntry("PAYMENT_REFUND_REASON_CD", "OUT_OF_STOCK_REFUND")
                 .satisfies(m -> assertThat(l(m.get("REFUND_TOTAL_AMT"))).isEqualTo(pay / 2));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ?", Integer.class, "PAY_REFUND_COMPLETED:" + r.refundRequestId() + "%")).isEqualTo(1);
         shortageSumsMatch(s);
+        assertThat(shortages.missingRefunds(w)).singleElement().satisfies(x -> assertThat(x).extracting("refundRequestId", "stateCd", "refundAmt").containsExactly(r.refundRequestId(), "SUCCEEDED", pay / 2));
 
         code(() -> refund(w, it, 1, q.rowVer(), q.refundAmt()), ErrorCode.MISSING_REFUND_NOT_ALLOWED);   // 두 번 눌러도 한 번
         leaveStock(5);
@@ -638,14 +648,59 @@ class ShortageReshipTest {
         Shipped t = deliveredTwo();
         long v = t.waybillIds().getFirst(), ti = t.requestItemId();
         confirmLine(v, ti, 2, "WAREHOUSE_OMISSION", 0, null);
-        leaveStock(1);   // 한 벌은 재발송, 한 벌은 환불할 수 있다
+        leaveStock(1);   // 한 벌은 재발송할 수 있고, 한 벌은 근거 없이 환불할 수 있다
         var p = quote(v, ti, 1);
-        assertThat(p).extracting("maxQty", "reshippableQty").containsExactly(1, 1);
+        assertThat(p).extracting("maxQty", "customerMaxQty", "reshippableQty").containsExactly(1, 2, 1);
         java.util.concurrent.atomic.AtomicInteger turn = new java.util.concurrent.atomic.AtomicInteger();
         assertThat(together(() -> turn.getAndIncrement() == 0 ? (Object) refund(v, ti, 1, p.rowVer(), p.refundAmt())
                 : asWorker(() -> shortages.requestMissingReship(v, List.of(new ReshipInput(ti, 1, p.rowVer())))))).isEqualTo(1);
         Map<String, Object> wi = waybillItem(v, ti);
         assertThat(l(wi.get("SHORTAGE_RESHIPMENT_REQUEST_QTY")) + l(wi.get("CANCELED_INSTEAD_OF_RESHIPMENT_QTY"))).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("재고가 있어도 고객이 환불을 요청했으면 근거를 적고 환불한다 (IM-979). 근거가 틀리거나 처리 기록을 남기지 못하면 아무것도 바뀌지 않고, 재발송이 진행 중인 수량은 환불되지 않는다")
+    void refundMissingOnCustomerRequest() {
+        Shipped s = deliveredTwo();
+        long w = s.waybillIds().getFirst(), it = s.requestItemId();
+        confirmLine(w, it, 1, "COURIER_PARTIAL_LOSS", 0, null);
+        leaveStock(5);
+        var q = quote(w, it, 1);
+        assertThat(q).extracting("maxQty", "customerMaxQty").containsExactly(0, 1);
+        LocalDateTime now = LocalDateTime.of(2026, 12, 7, 12, 0);
+        java.util.function.BiFunction<WaybillShortageService.CustomerRequest, java.util.function.Consumer<WaybillShortageService.MissingRefundResult>, WaybillShortageService.MissingRefundResult> go =
+                (cr, audit) -> asWorker(() -> shortages.refundMissing(w, new WaybillShortageService.MissingRefundInput(it, 1, q.rowVer(), q.refundAmt(), "문의 전화 12-07", cr), audit));
+        code(() -> go.apply(new WaybillShortageService.CustomerRequest("CHAT", now, "다른 곳에서 삼"), r -> {}), ErrorCode.INVALID_REQUEST);
+        code(() -> go.apply(new WaybillShortageService.CustomerRequest("PHONE", now.plusHours(1), "다른 곳에서 삼"), r -> {}), ErrorCode.INVALID_REQUEST);
+        var ok = new WaybillShortageService.CustomerRequest("PHONE", now.minusHours(1), "다른 곳에서 삼");
+        assertThatThrownBy(() -> go.apply(ok, r -> { throw new IllegalStateException("기록 실패"); })).isInstanceOf(IllegalStateException.class);
+        assertThat(refunds(s.orderId())).isZero();
+        assertThat(waybillItem(w, it)).containsEntry("CANCELED_INSTEAD_OF_RESHIPMENT_QTY", 0);
+        assertThat(go.apply(ok, r -> {}).orderItemStatusCd()).isEqualTo("DELIVERED");
+        assertThat(refunds(s.orderId())).isEqualTo(1);
+
+        Shipped t = deliveredTwo();
+        long v = t.waybillIds().getFirst();
+        confirmLine(v, t.requestItemId(), 1, "WAREHOUSE_OMISSION", 0, null);
+        reship(v, t.requestItemId(), 1);
+        code(() -> quote(v, t.requestItemId(), 1), ErrorCode.MISSING_REFUND_NOT_ALLOWED);
+        assertThat(quote(v, t.requestItemId(), null).customerMaxQty()).isZero();
+    }
+
+    @Test
+    @DisplayName("PG가 늦거나 답하지 않음 (IM-979): 화면에는 결과 미확인으로 보이고, 다시 눌러도 환불은 한 번이며 PG에 같은 번호로만 다시 묻는다")
+    void refundMissingPgUnknown(@Autowired com.shop.payment.pg.FakePgClient pg) {
+        Shipped s = deliveredTwo();
+        long w = s.waybillIds().getFirst(), it = s.requestItemId();
+        confirmLine(w, it, 1, "WAREHOUSE_OMISSION", 0, null);
+        leaveStock(0);
+        String cno = jdbc.queryForObject("SELECT PAYMENT_NO FROM PAY_PAYMENT WHERE ORDER_ID = ?", String.class, s.orderId()) + "-C001";
+        pg.prepareCancel(cno, x -> { throw new com.shop.payment.pg.PgUnknownResultException("read timeout"); });
+        var q = quote(w, it, 1);
+        refund(w, it, 1, q.rowVer(), q.refundAmt());
+        assertThat(shortages.missingRefunds(w)).singleElement().satisfies(x -> assertThat(x.stateCd()).isEqualTo("UNKNOWN"));
+        code(() -> refund(w, it, 1, q.rowVer(), q.refundAmt()), ErrorCode.MISSING_REFUND_NOT_ALLOWED);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_PAYMENT_REFUND c JOIN PAY_REFUND_REQUEST r ON r.REFUND_REQUEST_ID = c.REFUND_REQUEST_ID WHERE r.ORDER_ID = ?", Integer.class, s.orderId())).isEqualTo(1);
     }
 
     @Test
@@ -656,7 +711,7 @@ class ShortageReshipTest {
         ActorContext.callAs(Actor.member(MEMBER), () -> { confirm.confirmByCustomer(MEMBER, s.orderNo(), s.orderItemNo()); return null; });
         confirmLine(w, it, 1, "WAREHOUSE_OMISSION", 0, null);
         leaveStock(0);
-        var q = quote(w, it, null);
+        var q = quote(w, it, 1);
         assertThat(refund(w, it, 1, q.rowVer(), q.refundAmt()).orderItemStatusCd()).isEqualTo("PURCHASE_CONFIRMED");
         assertThat(item(s.orderItemId())).containsEntry("CANCELED_QTY", 1).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
         shortageSumsMatch(s);

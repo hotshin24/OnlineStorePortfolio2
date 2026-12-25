@@ -104,7 +104,11 @@ public class AdminWarehouseController {
     public record MissingReshipRequest(@NotEmpty List<@Valid ReshipLineRequest> lines) {}
 
     /** 받지 못한 수량의 환불 (구현 IM-979): 줄 하나, 수량, 화면에서 본 운송장 상품 행 버전과 환불 예정액 */
-    public record MissingRefundRequest(@NotNull Long shipmentRequestItemId, @Min(1) int qty, @NotNull Long rowVer, @NotNull @Min(0) Long expectedRefundAmt) {}
+    public record MissingRefundRequest(@NotNull Long shipmentRequestItemId, @Min(1) int qty, @NotNull Long rowVer, @NotNull @Min(0) Long expectedRefundAmt,
+                                       @NotBlank String evidenceDesc, @Valid MissingRefundCustomerRequest customerRequest) {}
+
+    /** 재고가 있는데도 고객이 환불을 요청했을 때의 접수 근거 */
+    public record MissingRefundCustomerRequest(@NotBlank String receiptChannelCd, @NotNull LocalDateTime receivedAt, @NotBlank String reasonDesc) {}
 
     /** 창고에서 찾은 상품 (DC-126 A, 구현 IM-896 A): 줄 하나, 수량, 찾은 내용, 화면에서 본 운송장 상품 행 버전 */
     public record FoundItemRequest(long shipmentRequestItemId, int qty, String note, long rowVer) {}
@@ -236,9 +240,45 @@ public class AdminWarehouseController {
     public WaybillShortageService.MissingRefundResult refundMissing(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
                                                                     @Valid @RequestBody MissingRefundRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
-        WaybillShortageService.MissingRefundResult r = shortages.refundMissing(id, new WaybillShortageService.MissingRefundInput(body.shipmentRequestItemId(), body.qty(), body.rowVer(), body.expectedRefundAmt()));
-        log(p, req, "DLV_SHIPMENT_WAYBILL", id, "못 받은 수량 환불", Map.of("출고요청상품ID", body.shipmentRequestItemId(), "수량", body.qty(), "환불액", r.refundAmt(), "환불배송비", r.deliveryFeeAmt()));
-        return r;
+        MissingRefundCustomerRequest cr = body.customerRequest();
+        return shortages.refundMissing(id, new WaybillShortageService.MissingRefundInput(body.shipmentRequestItemId(), body.qty(), body.rowVer(), body.expectedRefundAmt(), body.evidenceDesc(),
+                cr == null ? null : new WaybillShortageService.CustomerRequest(cr.receiptChannelCd(), cr.receivedAt(), cr.reasonDesc())), r -> {
+            Map<String, Object> ref = new LinkedHashMap<>();
+            ref.put("작업", "못 받은 수량 환불");
+            ref.put("운송장ID", id);
+            ref.put("출고요청상품ID", body.shipmentRequestItemId());
+            ref.put("수량", body.qty());
+            ref.put("환불액", r.refundAmt());
+            ref.put("환불배송비", r.deliveryFeeAmt());
+            ref.put("환불요청ID", r.refundRequestId());
+            if (cr != null) {
+                ref.put("고객요청경로", cr.receiptChannelCd());
+                ref.put("고객요청일시", cr.receivedAt().toString());
+                ref.put("고객요청까닭", cr.reasonDesc().strip());
+            }
+            actionLog.writeWithReasonTogether(p.adminUserId(), "STATUS_CHANGE", "DLV_SHIPMENT", req.getRemoteAddr(), JSON.writeValueAsString(ref), body.evidenceDesc().strip(), LocalDateTime.now(clock));
+        });
+    }
+
+    /** 못 받은 수량이나 반품으로 만든 환불 하나의 진행. 물류 담당은 결제 메뉴를 볼 수 없어 여기에서 읽는다 */
+    @GetMapping("/shipments/refund-status/{refundRequestId}")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public com.shop.payment.service.RefundRequestService.RefundState refundStatus(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long refundRequestId) {
+        var s = shortages.refundState(refundRequestId);
+        String[] key = s == null ? new String[0] : s.refundRequestKeyVal().split(":");
+        Long warehouseId = s == null ? null : key[0].equals("MISSING_REFUND") ? warehouses.ofWaybill(Long.parseLong(key[1]))
+                : key[0].equals("WITHDRAW") ? warehouses.ofShipment(returns.shipmentOf(Long.parseLong(key[1]))) : null;
+        if (warehouseId == null) throw new BusinessException(ErrorCode.NOT_FOUND, "이 화면에서 볼 수 있는 환불이 없습니다.");
+        authz.requireWarehouses(p.adminUserId(), one(warehouseId));
+        return s;
+    }
+
+    /** 이 박스에서 만든 환불과 진행 상태 */
+    @GetMapping("/waybills/{id}/missing-refunds")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "READ")
+    public List<com.shop.payment.service.RefundRequestService.RefundState> missingRefunds(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
+        authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
+        return shortages.missingRefunds(id);
     }
 
     /**

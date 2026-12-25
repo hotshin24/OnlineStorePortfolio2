@@ -436,6 +436,10 @@
          WHERE ORDER_ITEM_ID = #{orderItemId} AND (SUPPLY_DIFFICULTY_NOTIFIED_AT IS NULL OR SUPPLY_DIFFICULTY_NOTIFIED_AT &lt; #{at})
     </update>
 
+    <select id="findItemNames" resultType="map">
+        SELECT STYLE_NM, COLOR_DISPLAY_NM, SIZE_NM FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = #{orderItemId}
+    </select>
+
     <select id="findItemStyleNm" resultType="string">
         SELECT STYLE_NM FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = #{orderItemId}
     </select>

@@ -124,6 +124,8 @@ public interface OrderMapper {
     int markSupplyDifficultyNotified(@Param("orderItemId") long orderItemId, @Param("at") LocalDateTime at,
                                      @Param("audit") com.shop.common.persistence.Audited audit);
 
+    java.util.Map<String, Object> findItemNames(@Param("orderItemId") long orderItemId);
+
     String findItemStyleNm(@Param("orderItemId") long orderItemId);
 
     Long findOrderIdByNo(@Param("orderNo") String orderNo);

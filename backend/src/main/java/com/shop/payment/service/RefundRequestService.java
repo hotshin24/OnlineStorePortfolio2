@@ -68,6 +68,15 @@ public class RefundRequestService {
         return insert(r, pay, amount, pay.approvedAt.toLocalDate(), now);
     }
 
+    /** 환불 요청 하나의 진행. holdReasonCd는 보류일 때만 */
+    public record RefundState(long refundRequestId, String refundRequestKeyVal, long refundAmt, String stateCd, String holdReasonCd, LocalDateTime requestedAt, LocalDateTime completedAt) {}
+
+    @Transactional(readOnly = true)
+    public java.util.List<RefundState> missingRefunds(long waybillId) { return mapper.findRefundStates("MISSING\\_REFUND:" + waybillId + ":%", null); }
+
+    @Transactional(readOnly = true)
+    public RefundState state(long refundRequestId) { return mapper.findRefundStates(null, refundRequestId).stream().findFirst().orElse(null); }
+
     /** 받지 못한 수량의 환불 계산 (구현 IM-979). refundAmt = 상품 몫 + 배송비, 배송비는 주문이 모두 취소될 때만 (IM-86 A와 같음) */
     public record MissingQuote(long refundAmt, long deliveryFeeAmt) {}
 

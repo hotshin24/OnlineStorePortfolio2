@@ -936,8 +936,8 @@ class CustomerCancelReturnTest {
         asWorker(() -> shortages.confirm(w, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(it, 1, "WAREHOUSE_OMISSION", 0, null)), "고객 전화"));
         long sku = jdbc.queryForObject("SELECT SKU_ID FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, p.orderItemId());
         jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = RESERVED_QTY + ALLOCATED_QTY, SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL THEN COALESCE(SOLD_OUT_AT, '2026-12-06 12:00:00') END WHERE SKU_ID = ?", sku);
-        var q = asWorker(() -> shortages.quoteMissingRefund(w, it, null));
-        var r2 = asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(it, 1, q.rowVer(), q.refundAmt())));
+        var q = asWorker(() -> shortages.quoteMissingRefund(w, it, 1));
+        var r2 = asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(it, 1, q.rowVer(), q.refundAmt(), "재고 없음", null), r -> {}));
         assertThat(r2.orderItemStatusCd()).isEqualTo("RETURNED");
         assertThat(r1.refundAmt() + r2.refundAmt()).isEqualTo(pay - fee);
         assertThat(r2.deliveryFeeAmt()).isZero();

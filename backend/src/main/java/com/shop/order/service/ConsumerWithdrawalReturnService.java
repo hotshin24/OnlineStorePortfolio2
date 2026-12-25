@@ -57,7 +57,7 @@ public class ConsumerWithdrawalReturnService {
     }
 
     /** 저장하기 전에 보여 줄 값 (IM-980). refundableLeftAmt = 이번 환불 뒤 이 결제에서 더 돌려줄 수 있는 금액 */
-    public record ReturnPreview(int qty, int normalQty, int defectiveQty, int remainAfterQty, long productRefundAmt, long waivedDeliveryFeeDeductedAmt,
+    public record ReturnPreview(String itemNm, String colorNm, String sizeNm, int orderQty, int canceledQty, int previousReturnedQty, int qty, int normalQty, int defectiveQty, int remainAfterQty, long productRefundAmt, long waivedDeliveryFeeDeductedAmt,
                                 long deliveryFeeRefundedAmt, long refundAmt, long paidAmt, long alreadyRefundedAmt, long refundableLeftAmt,
                                 boolean sellerFault, long rowVersion) {}
 
@@ -107,7 +107,8 @@ public class ConsumerWithdrawalReturnService {
     public ReturnPreview preview(long orderItemId, ReturnRequest in) {
         Plan p = plan(orderItemId, in, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS));
         WithdrawalQuote q = p.quote();
-        return new ReturnPreview(in.qty(), in.normalQty(), in.defectiveQty(), p.left() - in.qty(), q.productRefundAmt(), q.waivedDeliveryFeeDeductedAmt(),
+        Map<String, Object> nm = mapper.findItemNames(orderItemId);
+        return new ReturnPreview((String) nm.get("STYLE_NM"), (String) nm.get("COLOR_DISPLAY_NM"), (String) nm.get("SIZE_NM"), p.item().orderQty, p.item().canceledQty, p.item().returnedQty, in.qty(), in.normalQty(), in.defectiveQty(), p.left() - in.qty(), q.productRefundAmt(), q.waivedDeliveryFeeDeductedAmt(),
                 q.deliveryFeeRefundedAmt(), q.refundAmt(), q.paidAmt(), q.alreadyRefundedAmt(), q.paidAmt() - q.alreadyRefundedAmt() - q.refundAmt(), p.allSeller(), p.item().rowVer);
     }
 

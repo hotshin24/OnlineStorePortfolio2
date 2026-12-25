@@ -165,6 +165,9 @@ public class OrderShipmentSupport {
         return new ShortageApplied(all, items.stream().allMatch(i -> "CANCELED".equals(i.orderItemStatusCd)));
     }
 
+    /** 주문 당시의 상품명, 컬러, 사이즈 */
+    public java.util.Map<String, Object> itemNames(long orderItemId) { return mapper.findItemNames(orderItemId); }
+
     /**
      * 받지 못한 수량을 다시 보내지 않고 취소 (배송 DC-128 A, 구현 IM-979). 호출자가 주문 행·주문 상품 상세를 잠근 뒤 부른다.
      * 취소로 끝나면 결품 취소, 이미 반품된 수량과 합쳐 끝나면 반품, 남은 수량이 있으면 상태 그대로(배송 완료 여부는 배송이 다시 판정).
