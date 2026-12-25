@@ -82,4 +82,9 @@ VER = 'V151'; K = dct(('SCM_VENDOR_RETURN',)); assert len(K) == 3
 o = ['-- V151__scm_vendor_return_deduction_notice_seed.sql: 업체 반품 감액 서면 3칸의 데이터 변경 대상', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
  '-- 근거: 사용자 승인 2026-12-25 11:01 "감액 서면 증빙의 접근권한, 변경 이력, 보존 정책을 포함하라". 보존은 업체 반품 행과 같이(WC-257 A, WC-264 A).', '', 'SET NAMES utf8mb4;', '',
  CC + ',\n'.join(row(T['codes'][f'DCT_{n:04d}'], T['gid'], 'DATA_CHANGE_TARGET', f'DCT_{n:04d}', x[2], x[3], x[5], n * 10, 'N', x[0], x[1], x[4], '4차', None) for n, x in K) + ';', '']
-open(os.path.join(sys.argv[1], 'V151__scm_vendor_return_deduction_notice_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142, V151')
+open(os.path.join(sys.argv[1], 'V151__scm_vendor_return_deduction_notice_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); 
+VER = 'V152'; K = dct(('SCM_LANDED_COST_CHARGE',)); assert len(K) == 2
+o = ['-- V152__scm_landed_cost_charge_history_seed.sql: 부대비 청구의 증빙 번호와 줄 번호를 데이터 변경 대상에 더함', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: 사용자 승인 2026-12-25 11:18 부대비줄번호 A, 조건 "중복 방지 및 변경 이력을 검증하라". 중복은 V136의 유일 키가 막는다.', '', 'SET NAMES utf8mb4;', '',
+ CC + ',\n'.join(row(T['codes'][f'DCT_{n:04d}'], T['gid'], 'DATA_CHANGE_TARGET', f'DCT_{n:04d}', x[2], x[3], x[5], n * 10, 'N', x[0], x[1], x[4], '4차', None) for n, x in K) + ';', '']
+open(os.path.join(sys.argv[1], 'V152__scm_landed_cost_charge_history_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142, V151, V152')
