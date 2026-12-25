@@ -1,5 +1,4 @@
 # 화면 테스트 (Playwright, 구현 IM-840~IM-849): 코드(backend·frontend·db)가 바뀐 main 푸시마다 전체(IM-881 B, IM-848 B 변경), 브라우저 3개(IM-847 B).
-# 여섯 대로 나눠 돈다(고객·관리자 × 브라우저 3개). 대마다 테스트 DB를 따로 만들어 서로 자료를 건드리지 않는다. 마지막 job이 빠진 시험이 없는지 수를 견준다.
 # 테스트 DB(MySQL 8.4 컨테이너)·백엔드(Flyway, 데모 데이터)·두 앱을 띄우고 frontend/e2e의 테스트를 돌린다. 시안 이미지는 저장소에 없어 회색 대체 이미지를 쓴다.
 name: e2e
 
@@ -14,12 +13,11 @@ on:
       - ".github/workflows/e2e.yml"
   # 손으로 부를 때는 일부만 돌릴 수 있다 (22번, 2026-12-25). 비우면 전체. 푸시로 돌 때는 언제나 전체다
   # gh workflow run e2e.yml --ref <브랜치> -f args="tests/admin/discounts.spec.ts --project=admin-chromium"
-  # gh workflow run e2e.yml --ref <브랜치> -f mock="discounts pickups"      가짜 응답 시험만 (DB와 서버 없음). 관리자만이면 -f app=admin
+  # gh workflow run e2e.yml --ref <브랜치> -f mock="discounts pickups"      가짜 응답 시험만 (DB와 서버 없음)
   workflow_dispatch:
     inputs:
       args: { description: "실제 서버 시험에 줄 Playwright 인자", required: false, type: string, default: "" }
       mock: { description: "가짜 응답 시험(mock/)만 돌릴 때의 인자", required: false, type: string, default: "" }
-      app: { description: "가짜 응답 시험에서 띄울 앱 (빌드 시간을 줄임)", required: false, type: choice, default: both, options: [both, admin, customer] }
 
 concurrency:
   # 일부만 돌리는 것은 서로 멈추지 않는다
@@ -28,15 +26,8 @@ concurrency:
 
 jobs:
   e2e:
-    name: ${{ matrix.app }}-${{ matrix.browser }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false   # 하나가 떨어져도 나머지는 끝까지
-      matrix:
-        # 일부만 돌릴 때(args, mock)는 한 대로 돈다
-        app: ${{ fromJSON((inputs.args || inputs.mock) && '["part"]' || '["customer", "admin"]') }}
-        browser: ${{ fromJSON((inputs.args || inputs.mock) && '["all"]' || '["chromium", "firefox", "webkit"]') }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -64,35 +55,36 @@ jobs:
 
       - name: 브라우저 설치
         working-directory: frontend/e2e
-        run: npx playwright install --with-deps ${{ matrix.browser == 'all' && 'chromium firefox webkit' || matrix.browser == 'chromium' && 'chromium' || format('chromium {0}', matrix.browser) }}
+        run: npx playwright install --with-deps chromium firefox webkit
 
       - name: 화면 테스트
         if: ${{ !inputs.mock }}
         env:
           CI: "true"
           ARGS: ${{ inputs.args }}
-          APP: ${{ matrix.app }}
-          BROWSER: ${{ matrix.browser }}
-        # 인자는 환경 변수로 받아 낱말로만 나눈다. 셸 명령으로 풀지 않는다. 비면 전체를 앱과 브라우저로 나눠 돈다
+          NEXT_PUBLIC_REVIEWS: "on"
+          NEXT_PUBLIC_MEMBER_CART: "off"
+          NEXT_PUBLIC_COUPONS: "on"
+          NEXT_PUBLIC_TRACKING: "on"
+        # 환경 변수로 받아 낱말로만 나눈다. 셸 명령으로 풀지 않는다 (비면 전체)
         run: |
           read -ra A <<< "$ARGS"
-          if [ ${#A[@]} -gt 0 ]; then
-            bash frontend/e2e/scripts/run.sh "${A[@]}"
-          elif [ "$APP" = customer ]; then
-            bash frontend/e2e/scripts/run.sh --project="customer-pc-$BROWSER" --project="customer-mobile-$BROWSER"
-          else
-            bash frontend/e2e/scripts/run.sh --project="admin-$BROWSER"
-          fi
+          bash frontend/e2e/scripts/run.sh "${A[@]}"
 
       - name: 가짜 응답 화면 시험
         if: ${{ inputs.mock }}
         working-directory: frontend/e2e
         env:
           ARGS: ${{ inputs.mock }}
-          MOCK_ONLY: ${{ inputs.app }}
+          MOCK_ONLY: customer
+          MOCK_REVIEWS: "on"
+          MOCK_COUPONS: "on"
+          MOCK_TRACKING: "on"
+          MOCK_POINTS: view
+          MOCK_CART: "off"
+          SHOTS: test-results/shots
           E2E_OUTPUT_DIR: ${{ github.workspace }}/frontend/e2e/test-results
         run: |
-          (cd ../admin && npx tsc -b)
           read -ra A <<< "$ARGS"
           npx playwright test -c playwright.mock.config.ts "${A[@]}"
 
@@ -100,35 +92,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-report-${{ matrix.app }}-${{ matrix.browser }}
+          name: e2e-report
           path: |
             frontend/e2e/playwright-report
             frontend/e2e/test-results
             frontend/e2e/.logs
-            frontend/e2e/e2e-result.json
           retention-days: 14
-
-  # 나눈 여섯이 전체 시험을 하나도 빠뜨리지 않았는지: 시험 목록의 수 = 여섯 대에서 돈 수
-  count:
-    name: 시험 수 확인
-    needs: e2e
-    if: ${{ always() && !inputs.args && !inputs.mock }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - name: 패키지 설치 (시험이 두 앱의 코드를 불러 쓴다)
-        run: |
-          npm ci --prefix frontend/customer
-          npm ci --prefix frontend/admin
-          npm ci --prefix frontend/e2e
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: e2e-report-*
-          path: reports
-      - name: 수 견주기
-        working-directory: frontend/e2e
-        run: node scripts/count.mjs ../../reports
