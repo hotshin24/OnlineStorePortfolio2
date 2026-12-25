@@ -138,11 +138,11 @@ PICTURE = [
     (3, 'C (상태 + 제재 행 + 유형)', '`MBR_SANCTION`, `MBR_TAG`, `MBR_MEMBER_TAG`, `MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT`, `MBR_LEGAL_GUARDIAN_CONSENT`'),
     (4, 'B (캐시 + 월 배치), 잔액은 A', '`MBR_GRADE`, `MBR_MEMBER_GRADE_CHANGE_HIST`, 실적 캐시 컬럼'),
     (5, 'C (현재 상태 + 이력, 2026-12-02 C-198 A로 한 테이블의 현재 행 표시)', '`MBR_CONSENT`, `MBR_JOIN_ATTRIBUTION`'),
-    (6, 'B (회원 컬럼 + 1:N)', '`MBR_DELIVERY_ADDRESS`, `MBR_WISHLIST_ITEM`, `MBR_RECENTLY_VIEWED_ITEM`, `MBR_PROFILE_IMAGE`, `MBR_PREFERENCE`, `MBR_ADVERTISING_PLATFORM_SHARE_HIST`, `MBR_RESTOCK_NOTIFICATION_REQUEST`'),
+    (6, 'B (회원 컬럼 + 1:N)', '`MBR_DELIVERY_ADDRESS`, `MBR_WISHLIST_ITEM`, `MBR_RECENTLY_VIEWED_ITEM`, `MBR_PROFILE_IMAGE`, `MBR_PREFERENCE`, `MBR_ADVERTISING_PLATFORM_SHARE_HIST`, `MBR_PRODUCT_NOTIFICATION_REQUEST`'),
     (7, 'C (빌링키 + 회원 기본값)', '`MBR_SAVED_PAYMENT_METHOD`, 결제 PIN·환불 계좌·현금영수증 기본값 컬럼'),
     (8, 'B (암호화 + 비식별화 + 분리 보관)', '`SYS_PII_ARCHIVE`, `SYS_DATA_CHANGE_LOG`, `SYS_PII_ACCESS_LOG`, 개인정보 보유 공통 컬럼'),
 ]
-PICTURE_NOTE = '테이블 26개. 재입고 알림 신청(`MBR_RESTOCK_NOTIFICATION_REQUEST`)은 상품 결정 36으로, 발매 알림 신청(`MBR_LAUNCH_NOTIFICATION_REQUEST`)은 상품 PC-43 A의 넘김으로 회원 C-249 A에서 회원 도메인에 더한 테이블이다.'
+PICTURE_NOTE = '테이블 25개. 재입고 알림 신청(상품 결정 36)과 발매 알림 신청(회원 C-249 A)은 회원 C-402 A로 `MBR_PRODUCT_NOTIFICATION_REQUEST` 하나가 되었다.'
 
 D = {1: [('', [
     ('1', '축 자체'), ('2', '이메일 + 소셜 병행'), ('3', '로그인 수단마다 1행'),
