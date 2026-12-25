@@ -38,11 +38,7 @@ public interface RefundMapper {
     /** 같은 주문 상품의 결품 환불 요청 총액 합계 (beforeId가 있으면 그보다 앞 요청만) */
     long sumItemOutOfStockRefunds(@Param("orderItemId") long orderItemId, @Param("beforeId") Long beforeId);
 
-    /** 이 주문 상품의 앞 회차 고객 철회 반품 수량 (재고 원장, 이번 회차 제외, 면제 배송비 되돌림 방지 IM-460 A) */
-    List<Integer> findPriorWithdrawalQtys(@Param("orderItemId") long orderItemId, @Param("seq") int seq);
 
-    /** 이 주문 상품의 고객 철회 반품 환불 합계 */
-    long sumItemWithdrawalRefunds(@Param("orderItemId") long orderItemId);
 
     /** 주문의 정상 승인 결제 (용도 주문, 상태 승인, 이상 승인 아님). 없으면 null */
     CancelBalance findApprovedOrderPayment(@Param("orderId") long orderId);

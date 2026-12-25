@@ -9,7 +9,7 @@
           FROM ORD_ORDER o
           JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
-         WHERE o.ORDER_ID = #{orderId} AND d.RETURNED_QTY &gt; 0
+         WHERE o.ORDER_ID = #{orderId}
          ORDER BY i.ORDER_ITEM_ID
     </select>
 
@@ -32,21 +32,7 @@
          WHERE ri.ORDER_ITEM_ID = #{orderItemId}
     </select>
 
-    <!-- 무료배송 기준으로 배송비를 면제받은 주문의 결품(피킹, 창고 이동 검수 부족) 상품. 재발송의 결품과 못 받은 수량의 환불은 여기 들지 않는다 -->
-    <select id="findShortages" resultType="map">
-        SELECT i.ORDER_ITEM_ID, i.ITEM_PAYMENT_AMT, i.ORDER_QTY, SUM(ri.OUT_OF_STOCK_QTY) AS QTY,
-               (SELECT COALESCE(SUM(r.REFUND_TOTAL_AMT), 0) FROM DLV_SHIPMENT_REQUEST_ITEM x
-                  JOIN PAY_REFUND_REQUEST r ON r.SOURCE_SHIPMENT_REQUEST_ITEM_ID = x.SHIPMENT_REQUEST_ITEM_ID
-                 WHERE x.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND r.REFUND_REQUEST_KEY_VAL LIKE 'OOS:%') AS REFUND_AMT
-          FROM ORD_ORDER o
-          JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
-          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND ri.SHIPMENT_REQUEST_REASON_CD = 'ORDER' AND ri.OUT_OF_STOCK_QTY &gt; 0
-         WHERE o.ORDER_ID = #{orderId} AND o.DELIVERY_FEE_DISCOUNT_REASON_CD = 'FREE_THRESHOLD'
-         GROUP BY i.ORDER_ITEM_ID, i.ITEM_PAYMENT_AMT, i.ORDER_QTY
-         ORDER BY i.ORDER_ITEM_ID
-    </select>
-
-    <!-- 반품을 확인했거나, 반품이 있던 주문에 결품 환불이 생긴 주문 -->
+    <!-- 반품을 확인했거나, 반품이 있던 주문에 결품이나 못 받은 수량의 환불이 생긴 주문 -->
     <select id="findOrdersReturnedSince" resultType="long">
         SELECT DISTINCT i.ORDER_ID
           FROM INV_STOCK_LEDGER l
@@ -56,7 +42,7 @@
         UNION
         SELECT r.ORDER_ID
           FROM PAY_REFUND_REQUEST r
-         WHERE r.REQUESTED_AT &gt;= #{since} AND r.REFUND_REQUEST_KEY_VAL LIKE 'OOS:%'
+         WHERE r.REQUESTED_AT &gt;= #{since} AND r.PAYMENT_REFUND_REASON_CD = 'OUT_OF_STOCK_REFUND'
            AND EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = r.ORDER_ID AND d.RETURNED_QTY &gt; 0)
          ORDER BY 1
     </select>
