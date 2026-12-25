@@ -3335,3 +3335,26 @@
 14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/adm/data.py	정책명세/운영기반_정책명세.pdf (권한표)	2번
+14:54	C-409	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	9번
+14:54	C-409	A	3차		"3차에서"로 구분	main 아님	정의서	tools/pdfgen/cols	테이블_컬럼/01_회원/회원_컬럼정의서_검토용.pdf	2번
+14:54	C-409	A	3차		"3차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+14:54	C-409	A	3차		"3차에서"로 구분	main 아님	공통코드	tools/pdfgen/ddl/codes.py, 도메인의 cmm.py (값 목록이 바뀔 때만)	테이블_컬럼/11_공통/공통코드_SYS_CODE_회원도메인.pdf	2번
+14:54	C-409	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_member.html	화면/관리자/관리자_회원_화면.pdf	6번
+14:54	C-409	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:58	F-185	A	1차		main에 오른 뒤에 넣음	과제 번호 없음, 확인 필요	화면	tools/pdfgen/screen/cart.html	화면/회원/장바구니_화면.pdf	6번
+14:58	F-185	A	1차		main에 오른 뒤에 넣음	과제 번호 없음, 확인 필요	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:58	WC-457	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
+14:58	WC-457	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/common_content.py	정책명세/운영기반_정책명세.pdf	2번
+14:58	WC-457	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_sourcing.html	화면/관리자/관리자_생산소싱_화면.pdf	30번
+14:58	WC-457	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+14:58	CL-233	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/clm_content.py	정책명세/고객지원_정책명세.pdf	8번
+14:58	CL-233	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+14:58	CL-233	A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/clm	테이블_컬럼/07_고객지원/고객지원_컬럼정의서_검토용.pdf	2번
+14:58	CL-233	A	2차		"2차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+14:58	CL-233	A	2차		"2차에서"로 구분	main 아님	공통코드	tools/pdfgen/ddl/codes.py, 도메인의 cmm.py (값 목록이 바뀔 때만)	테이블_컬럼/11_공통/공통코드_SYS_CODE_고객지원.pdf	2번
+14:58	CL-233	A	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/member_shipping_returns.html	화면/회원/배송반품안내_화면.pdf	6번
+14:58	IM-1607	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
+14:58	IM-1607	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/stl_content.py	정책명세/공급정산_정책명세.pdf	10번
+14:58	IM-1607	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_sourcing.html	화면/관리자/관리자_생산소싱_화면.pdf	30번
+14:58	IM-1607	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:58	IM-1607	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
