@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { choose, dialog, expect, mdAdmin, test } from "../../lib/adminFixtures";
+import { choose, dialog, expect, secondAdmin, test } from "../../lib/adminFixtures";
 
 // 배송 사고의 승인을 실제 서버와 MySQL로 끝까지 (사고승인-1 B, DC-281 A): 덜 받고 끝내기를 화면으로 요청 → 다른 관리자가 승인 → 그때 사고가 끝난다.
 type Acc = { accident: { accidentId: number; accidentStatusCd: string; rowVer: number }; remainingLimitAmt: number; approvals: { pending: { approvalRequestId: number } | null } };
@@ -23,11 +23,7 @@ test("배송 사고: 등록 → 청구 → 일부 받음 → 승인 요청 → �
   await act("POST", "decision", { decisionCd: "APPROVED_PARTIAL", approvedAmt: got, rejectionReason: null, at: now() });
   await act("PUT", "received", { totalAmt: got, at: now() });
 
-  // 다른 최고 관리자가 승인해야 한다. 시험 DB의 김하늘에게 최고 관리자 역할을 잠시 준다
-  const md = (await admin.call<{ adminUserId: number; loginId: string }[]>("GET", "/api/admin/admin-users")).find((a) => a.loginId === "md.kim")!.adminUserId;
-  const { roles } = await admin.call<{ roles: { adminRoleId: number; roleCd: string }[] }>("GET", "/api/admin/admin-users/options");
-  const role = await admin.call<{ id: number }>("POST", `/api/admin/admin-users/${md}/roles`, { adminRoleId: roles.find((r) => r.roleCd === "SUPER_ADMIN")!.adminRoleId, reasonCd: "TEMPORARY_DUTY", reasonCn: "배송 사고 승인 화면 테스트" });
-  const second = await mdAdmin();
+  const second = await secondAdmin();   // 다른 최고 관리자가 해야 하는 처리
   try {
     await page.goto(`/delivery-accidents/shipment/${accidentId}`);
     await page.getByRole("button", { name: "끝내기", exact: true }).click();
@@ -64,6 +60,5 @@ test("배송 사고: 등록 → 청구 → 일부 받음 → 승인 요청 → �
     await page.screenshot({ path: `test-results/accident-closed-${browserName}.png`, fullPage: true });
   } finally {
     await second.close();
-    await admin.call("POST", `/api/admin/admin-users/${md}/roles/${role.id}/revoke`, { revocationReasonCd: "DUTY_CHANGED", reasonCd: "TEMPORARY_DUTY", reasonCn: "배송 사고 승인 화면 테스트 끝" });
   }
 });
