@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- PG 정산 자료 (WC-24 A, WC-25 C, WC-35 A). 대체된 파일의 줄은 어디에서도 세지 않는다 -->
+<mapper namespace="com.shop.settlement.PgSettlementMapper">
+
+    <select id="findPgVendorCd" resultType="string">
+        SELECT VENDOR_CD FROM SYS_EXTERNAL_VENDOR WHERE EXTERNAL_VENDOR_ID = #{id} AND VENDOR_TYPE_CD = 'PG' AND USE_YN = 'Y' AND DELETED_AT IS NULL
+    </select>
+
+    <sql id="fileCols">
+        SELECT f.EXTERNAL_FILE_ID, f.EXTERNAL_FILE_TYPE_CD, f.EXTERNAL_VENDOR_ID, f.PERIOD_START_DT, f.PERIOD_END_DT, f.FILE_SN, f.EXTERNAL_FILE_STATUS_CD, f.FILE_NM, f.FILE_URL,
+               f.LINE_CNT, f.TOTAL_AMT, f.COLLECTION_ROUTE_CD, f.RECEIVED_AT, f.LOADED_AT
+    </sql>
+
+    <select id="findFileByHash" resultType="com.shop.settlement.PgSettlementMapper$ExternalFile">
+        <include refid="fileCols"/> FROM SCM_SETTLEMENT_EXTERNAL_FILE f WHERE f.EXTERNAL_FILE_TYPE_CD = 'PG_SETTLEMENT' AND f.FILE_HASH = #{hash}
+    </select>
+
+    <select id="lockOverlappingFiles" resultType="com.shop.settlement.PgSettlementMapper$ExternalFile">
+        <include refid="fileCols"/> FROM SCM_SETTLEMENT_EXTERNAL_FILE f
+         WHERE f.EXTERNAL_FILE_TYPE_CD = 'PG_SETTLEMENT' AND f.EXTERNAL_VENDOR_ID = #{vendorId} AND f.EXTERNAL_FILE_STATUS_CD = 'LOADED'
+           AND f.PERIOD_START_DT &lt;= #{end} AND f.PERIOD_END_DT &gt;= #{start} ORDER BY f.EXTERNAL_FILE_ID FOR UPDATE
+    </select>
+
+    <select id="nextFileSn" resultType="int">
+        SELECT COALESCE(MAX(FILE_SN), 0) + 1 FROM SCM_SETTLEMENT_EXTERNAL_FILE
+         WHERE EXTERNAL_FILE_TYPE_CD = 'PG_SETTLEMENT' AND EXTERNAL_VENDOR_ID = #{vendorId} AND PERIOD_START_DT = #{start}
+    </select>
+
+    <insert id="insertFile" useGeneratedKeys="true" keyProperty="externalFileId">
+        INSERT INTO SCM_SETTLEMENT_EXTERNAL_FILE (EXTERNAL_FILE_TYPE_CD, EXTERNAL_VENDOR_ID, PERIOD_START_DT, PERIOD_END_DT, FILE_SN, EXTERNAL_FILE_STATUS_CD, FILE_NM, FILE_HASH, FILE_URL,
+               LINE_CNT, TOTAL_AMT, COLLECTION_ROUTE_CD, RECEIVED_AT, LOADED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{externalFileTypeCd}, #{externalVendorId}, #{periodStartDt}, #{periodEndDt}, #{fileSn}, #{externalFileStatusCd}, #{fileNm}, #{fileHash}, #{fileUrl},
+               #{lineCnt}, #{totalAmt}, #{collectionRouteCd}, #{receivedAt}, #{loadedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateFileStatus">
+        UPDATE SCM_SETTLEMENT_EXTERNAL_FILE SET EXTERNAL_FILE_STATUS_CD = #{externalFileStatusCd},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE EXTERNAL_FILE_ID = #{externalFileId}
+    </update>
+
+    <sql id="fileList">
+        <include refid="fileCols"/>, v.VENDOR_NM, r.SETTLEMENT_RUN_ID LAST_SETTLEMENT_RUN_ID, r.SETTLEMENT_RUN_STATUS_CD LAST_RUN_STATUS_CD, r.DIFFERENCE_CNT LAST_DIFFERENCE_CNT
+          FROM SCM_SETTLEMENT_EXTERNAL_FILE f JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = f.EXTERNAL_VENDOR_ID
+          LEFT JOIN SCM_SETTLEMENT_RECONCILIATION_RUN r ON r.SETTLEMENT_RUN_ID = (SELECT MAX(x.SETTLEMENT_RUN_ID) FROM SCM_SETTLEMENT_RECONCILIATION_RUN x WHERE x.EXTERNAL_FILE_ID = f.EXTERNAL_FILE_ID)
+         WHERE f.EXTERNAL_FILE_TYPE_CD = 'PG_SETTLEMENT'
+    </sql>
+
+    <select id="findFile" resultType="com.shop.settlement.PgSettlementMapper$ExternalFile"><include refid="fileList"/> AND f.EXTERNAL_FILE_ID = #{id}</select>
+
+    <select id="countFiles" resultType="long">
+        SELECT COUNT(*) FROM SCM_SETTLEMENT_EXTERNAL_FILE WHERE EXTERNAL_FILE_TYPE_CD = 'PG_SETTLEMENT' <if test="vendorId != null">AND EXTERNAL_VENDOR_ID = #{vendorId}</if>
+    </select>
+
+    <select id="findFiles" resultType="com.shop.settlement.PgSettlementMapper$ExternalFile">
+        <include refid="fileList"/> <if test="vendorId != null">AND f.EXTERNAL_VENDOR_ID = #{vendorId}</if> ORDER BY f.PERIOD_START_DT DESC, f.EXTERNAL_FILE_ID DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- 건별 내역 -->
+
+    <select id="findPayoutDays" resultType="com.shop.settlement.PgSettlementMapper$Payout">
+        SELECT DISTINCT PG_MID_VAL, PAYOUT_DUE_DT PAYOUT_DT FROM SCM_SETTLEMENT_PG_TRANSACTION WHERE EXTERNAL_FILE_ID = #{fileId} AND PAYOUT_DUE_DT IS NOT NULL
+    </select>
+
+    <update id="detachFromPayout">
+        UPDATE SCM_SETTLEMENT_PG_TRANSACTION SET PG_PAYOUT_ID = NULL, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE EXTERNAL_FILE_ID = #{externalFileId} AND PG_PAYOUT_ID IS NOT NULL
+    </update>
+
+    <select id="lockTransaction" resultType="com.shop.settlement.PgSettlementMapper$PgTransaction">
+        SELECT t.PG_TRANSACTION_ID, t.EXTERNAL_FILE_ID, (SELECT f.EXTERNAL_FILE_STATUS_CD FROM SCM_SETTLEMENT_EXTERNAL_FILE f WHERE f.EXTERNAL_FILE_ID = t.EXTERNAL_FILE_ID) EXTERNAL_FILE_STATUS_CD
+          FROM SCM_SETTLEMENT_PG_TRANSACTION t
+         WHERE t.EXTERNAL_VENDOR_ID = #{vendorId} AND t.PG_TRANSACTION_NO = #{no} AND t.PG_TRANSACTION_TYPE_CD = #{type} AND COALESCE(t.PG_CANCEL_TRANSACTION_NO, '') = COALESCE(#{cancelNo}, '') FOR UPDATE OF t
+    </select>
+
+    <insert id="insertTransaction">
+        INSERT INTO SCM_SETTLEMENT_PG_TRANSACTION (EXTERNAL_VENDOR_ID, PG_TRANSACTION_NO, PG_TRANSACTION_TYPE_CD, PG_CANCEL_TRANSACTION_NO, EXTERNAL_FILE_ID, TRANSACTION_AMT, FEE_AMT, FEE_VAT_AMT, PAYOUT_AMT,
+               INTEREST_FREE_SHARE_AMT, PG_FEE_CONTRACT_ID, APPLIED_FEE_RT, APPLIED_INTEREST_FREE_RT, EXPECTED_FEE_AMT, TRANSACTED_AT, PAYOUT_DUE_DT, PG_MID_VAL, PAYMENT_METHOD_CD, CARD_COMPANY_CD,
+               INSTALLMENT_MONTH_CNT, EASY_PAY_PROVIDER_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{externalVendorId}, #{pgTransactionNo}, #{pgTransactionTypeCd}, #{pgCancelTransactionNo}, #{externalFileId}, #{transactionAmt}, #{feeAmt}, #{feeVatAmt}, #{payoutAmt},
+               #{interestFreeShareAmt}, #{pgFeeContractId}, #{appliedFeeRt}, #{appliedInterestFreeRt}, #{expectedFeeAmt}, #{transactedAt}, #{payoutDueDt}, #{pgMidVal}, #{paymentMethodCd}, #{cardCompanyCd},
+               #{installmentMonthCnt}, #{easyPayProviderCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateTransaction">
+        UPDATE SCM_SETTLEMENT_PG_TRANSACTION
+           SET EXTERNAL_FILE_ID = #{externalFileId}, TRANSACTION_AMT = #{transactionAmt}, FEE_AMT = #{feeAmt}, FEE_VAT_AMT = #{feeVatAmt}, PAYOUT_AMT = #{payoutAmt},
+               INTEREST_FREE_SHARE_AMT = #{interestFreeShareAmt}, PG_FEE_CONTRACT_ID = #{pgFeeContractId}, APPLIED_FEE_RT = #{appliedFeeRt}, APPLIED_INTEREST_FREE_RT = #{appliedInterestFreeRt},
+               EXPECTED_FEE_AMT = #{expectedFeeAmt}, TRANSACTED_AT = #{transactedAt}, PAYOUT_DUE_DT = #{payoutDueDt}, PG_MID_VAL = #{pgMidVal}, PAYMENT_METHOD_CD = #{paymentMethodCd},
+               CARD_COMPANY_CD = #{cardCompanyCd}, INSTALLMENT_MONTH_CNT = #{installmentMonthCnt}, EASY_PAY_PROVIDER_CD = #{easyPayProviderCd}, PG_PAYOUT_ID = NULL,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PG_TRANSACTION_ID = #{pgTransactionId}
+    </update>
+
+    <select id="findContracts" resultType="com.shop.settlement.PgSettlementMapper$FeeContract">
+        SELECT PG_FEE_CONTRACT_ID, EXTERNAL_VENDOR_ID, ROW_VER, CONTRACT_MEMO_CN, PAYMENT_METHOD_CD, CARD_COMPANY_CD, EASY_PAY_PROVIDER_CD, APPLY_START_DT, APPLY_END_DT, FEE_RT, FIXED_FEE_AMT, INTEREST_FREE_SHARE_JSON
+          FROM SCM_SETTLEMENT_PG_FEE_CONTRACT WHERE EXTERNAL_VENDOR_ID = #{vendorId} AND DELETED_AT IS NULL ORDER BY PAYMENT_METHOD_CD, CARD_COMPANY_CD, EASY_PAY_PROVIDER_CD, APPLY_START_DT
+    </select>
+
+    <insert id="insertContract" useGeneratedKeys="true" keyProperty="pgFeeContractId">
+        INSERT INTO SCM_SETTLEMENT_PG_FEE_CONTRACT (EXTERNAL_VENDOR_ID, PAYMENT_METHOD_CD, CARD_COMPANY_CD, EASY_PAY_PROVIDER_CD, APPLY_START_DT, APPLY_END_DT, FEE_RT, FIXED_FEE_AMT, INTEREST_FREE_SHARE_JSON,
+               CONTRACT_MEMO_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{externalVendorId}, #{paymentMethodCd}, #{cardCompanyCd}, #{easyPayProviderCd}, #{applyStartDt}, #{applyEndDt}, #{feeRt}, #{fixedFeeAmt}, #{interestFreeShareJson},
+               #{contractMemoCn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="endContract">
+        UPDATE SCM_SETTLEMENT_PG_FEE_CONTRACT SET APPLY_END_DT = #{applyEndDt}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PG_FEE_CONTRACT_ID = #{pgFeeContractId} AND ROW_VER = #{rowVer} AND APPLY_END_DT IS NULL AND APPLY_START_DT &lt;= #{applyEndDt} AND DELETED_AT IS NULL
+    </update>
+
+    <!-- 지급 합계 -->
+
+    <sql id="payoutCols">
+        SELECT p.PG_PAYOUT_ID, p.EXTERNAL_VENDOR_ID, p.PG_MID_VAL, p.PAYOUT_DT, p.PG_PAYOUT_STATUS_CD, p.EXPECTED_PAYOUT_AMT, p.DEPOSITED_AMT, p.APPROVED_AMT, p.CANCELED_AMT, p.FEE_TOTAL_AMT, p.FEE_VAT_TOTAL_AMT,
+               p.TRANSACTION_CNT, p.MATCHED_AT, p.CARRIED_IN_AMT, p.SHORTFALL_AMT, p.NEGATIVE_SETTLEMENT_METHOD_CD, p.NEGATIVE_SETTLEMENT_BASIS_JSON, p.HELD_CHANGE_AMT, p.HELD_BALANCE_AMT
+    </sql>
+
+    <select id="lockPayouts" resultType="com.shop.settlement.PgSettlementMapper$Payout">
+        <include refid="payoutCols"/> FROM SCM_SETTLEMENT_PG_PAYOUT p
+         WHERE p.EXTERNAL_VENDOR_ID = #{vendorId} AND p.PG_MID_VAL = #{mid}
+           AND p.PAYOUT_DT &gt;= COALESCE((SELECT MAX(b.PAYOUT_DT) FROM SCM_SETTLEMENT_PG_PAYOUT b WHERE b.EXTERNAL_VENDOR_ID = #{vendorId} AND b.PG_MID_VAL = #{mid} AND b.PAYOUT_DT &lt; #{from}), #{from})
+         ORDER BY p.PAYOUT_DT FOR UPDATE OF p
+    </select>
+
+    <insert id="insertPayout" useGeneratedKeys="true" keyProperty="pgPayoutId">
+        INSERT INTO SCM_SETTLEMENT_PG_PAYOUT (EXTERNAL_VENDOR_ID, PG_MID_VAL, PAYOUT_DT, EXPECTED_PAYOUT_AMT, APPROVED_AMT, CANCELED_AMT, FEE_TOTAL_AMT, FEE_VAT_TOTAL_AMT, TRANSACTION_CNT, CARRIED_IN_AMT,
+               SHORTFALL_AMT, NEGATIVE_SETTLEMENT_METHOD_CD, HELD_BALANCE_AMT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{externalVendorId}, #{pgMidVal}, #{payoutDt}, #{expectedPayoutAmt}, #{approvedAmt}, #{canceledAmt}, #{feeTotalAmt}, #{feeVatTotalAmt}, #{transactionCnt}, #{carriedInAmt},
+               #{shortfallAmt}, #{negativeSettlementMethodCd}, #{heldBalanceAmt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updatePayout">
+        UPDATE SCM_SETTLEMENT_PG_PAYOUT
+           SET EXPECTED_PAYOUT_AMT = #{expectedPayoutAmt}, APPROVED_AMT = #{approvedAmt}, CANCELED_AMT = #{canceledAmt}, FEE_TOTAL_AMT = #{feeTotalAmt}, FEE_VAT_TOTAL_AMT = #{feeVatTotalAmt},
+               TRANSACTION_CNT = #{transactionCnt}, CARRIED_IN_AMT = #{carriedInAmt}, SHORTFALL_AMT = #{shortfallAmt}, NEGATIVE_SETTLEMENT_METHOD_CD = #{negativeSettlementMethodCd},
+               NEGATIVE_SETTLEMENT_BASIS_JSON = #{negativeSettlementBasisJson}, PG_PAYOUT_STATUS_CD = #{pgPayoutStatusCd}, HELD_BALANCE_AMT = #{heldBalanceAmt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PG_PAYOUT_ID = #{pgPayoutId}
+    </update>
+
+    <update id="attachToPayout">
+        UPDATE SCM_SETTLEMENT_PG_TRANSACTION t JOIN SCM_SETTLEMENT_EXTERNAL_FILE f ON f.EXTERNAL_FILE_ID = t.EXTERNAL_FILE_ID AND f.EXTERNAL_FILE_STATUS_CD = 'LOADED'
+           SET t.PG_PAYOUT_ID = #{pgPayoutId}, t.UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, t.UPDATED_BY = #{updatedBy}, t.UPDATED_AT = #{updatedAt}
+         WHERE f.EXTERNAL_VENDOR_ID = #{externalVendorId} AND f.EXTERNAL_FILE_TYPE_CD = 'PG_SETTLEMENT' AND t.PG_MID_VAL = #{pgMidVal} AND t.PAYOUT_DUE_DT = #{payoutDt}
+           AND (t.PG_PAYOUT_ID IS NULL OR t.PG_PAYOUT_ID &lt;&gt; #{pgPayoutId})
+    </update>
+
+    <select id="sumPayout" resultType="com.shop.settlement.PgSettlementMapper$Payout">
+        SELECT COALESCE(SUM(CASE WHEN t.PG_TRANSACTION_TYPE_CD = 'APPROVAL' THEN t.TRANSACTION_AMT ELSE 0 END), 0) APPROVED_AMT,
+               COALESCE(-SUM(CASE WHEN t.PG_TRANSACTION_TYPE_CD = 'CANCEL' THEN t.TRANSACTION_AMT ELSE 0 END), 0) CANCELED_AMT,
+               COALESCE(SUM(t.FEE_AMT + t.FEE_VAT_AMT), 0) FEE_TOTAL_AMT, COALESCE(SUM(t.FEE_VAT_AMT), 0) FEE_VAT_TOTAL_AMT, COUNT(*) TRANSACTION_CNT
+          FROM SCM_SETTLEMENT_PG_TRANSACTION t JOIN SCM_SETTLEMENT_EXTERNAL_FILE f ON f.EXTERNAL_FILE_ID = t.EXTERNAL_FILE_ID AND f.EXTERNAL_FILE_STATUS_CD = 'LOADED'
+         WHERE f.EXTERNAL_VENDOR_ID = #{vendorId} AND f.EXTERNAL_FILE_TYPE_CD = 'PG_SETTLEMENT' AND t.PG_MID_VAL = #{mid} AND t.PAYOUT_DUE_DT = #{payoutDt}
+    </select>
+
+    <sql id="payoutWhere">
+        <where>
+            <if test="vendorId != null">p.EXTERNAL_VENDOR_ID = #{vendorId}</if>
+            <if test="status != null">AND p.PG_PAYOUT_STATUS_CD = #{status}</if>
+        </where>
+    </sql>
+
+    <select id="countPayouts" resultType="long">SELECT COUNT(*) FROM SCM_SETTLEMENT_PG_PAYOUT p <include refid="payoutWhere"/></select>
+
+    <select id="findPayouts" resultType="com.shop.settlement.PgSettlementMapper$Payout">
+        <include refid="payoutCols"/>, v.VENDOR_NM FROM SCM_SETTLEMENT_PG_PAYOUT p JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = p.EXTERNAL_VENDOR_ID <include refid="payoutWhere"/>
+         ORDER BY p.PAYOUT_DT DESC, p.PG_PAYOUT_ID DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <!-- 우리 기록과 맞춤. 결제와 환불 행은 읽기만 하고 잠그지 않는다 -->
+
+    <update id="matchApprovals">
+        UPDATE SCM_SETTLEMENT_PG_TRANSACTION t LEFT JOIN PAY_PAYMENT p ON p.PG_CD = #{pgCd} AND p.PG_TRANSACTION_NO = t.PG_TRANSACTION_NO
+           SET t.PAYMENT_ID = p.PAYMENT_ID, t.UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, t.UPDATED_BY = #{updatedBy}, t.UPDATED_AT = #{updatedAt}
+         WHERE t.EXTERNAL_FILE_ID = #{externalFileId} AND NOT (t.PAYMENT_ID &lt;=&gt; p.PAYMENT_ID)
+    </update>
+
+    <update id="matchCancels">
+        UPDATE SCM_SETTLEMENT_PG_TRANSACTION t LEFT JOIN PAY_PAYMENT_REFUND r ON r.PAYMENT_ID = t.PAYMENT_ID AND r.PG_CANCEL_TRANSACTION_NO = t.PG_CANCEL_TRANSACTION_NO
+           SET t.PAYMENT_CANCEL_ID = r.PAYMENT_REFUND_ID, t.UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, t.UPDATED_BY = #{updatedBy}, t.UPDATED_AT = #{updatedAt}
+         WHERE t.EXTERNAL_FILE_ID = #{externalFileId} AND t.PG_TRANSACTION_TYPE_CD = 'CANCEL' AND NOT (t.PAYMENT_CANCEL_ID &lt;=&gt; r.PAYMENT_REFUND_ID)
+    </update>
+
+    <!-- 승인되지 않은 결제나 끝나지 않은 취소는 우리 금액 0원이다. PG는 받았는데 우리는 모르는 돈이라 차이로 나온다 -->
+    <select id="findCompared" resultType="com.shop.settlement.PgSettlementMapper$Compared">
+        SELECT t.PG_TRANSACTION_ID, t.PG_TRANSACTION_TYPE_CD, t.PG_TRANSACTION_NO, t.PG_CANCEL_TRANSACTION_NO, t.TRANSACTION_AMT, t.FEE_AMT, t.PG_FEE_CONTRACT_ID, t.EXPECTED_FEE_AMT, t.PAYMENT_ID, t.PAYMENT_CANCEL_ID,
+               CASE WHEN t.PG_TRANSACTION_TYPE_CD = 'APPROVAL' THEN CASE WHEN p.PAYMENT_STATUS_CD = 'APPROVED' THEN p.APPROVED_AMT WHEN p.PAYMENT_ID IS NOT NULL THEN 0 END
+                    ELSE CASE WHEN r.PAYMENT_REFUND_PROCESS_STATUS_CD = 'COMPLETED' THEN -r.REFUND_AMT WHEN r.PAYMENT_REFUND_ID IS NOT NULL THEN 0 END END OUR_AMT
+          FROM SCM_SETTLEMENT_PG_TRANSACTION t LEFT JOIN PAY_PAYMENT p ON p.PAYMENT_ID = t.PAYMENT_ID LEFT JOIN PAY_PAYMENT_REFUND r ON r.PAYMENT_REFUND_ID = t.PAYMENT_CANCEL_ID
+         WHERE t.EXTERNAL_FILE_ID = #{fileId} AND t.PG_TRANSACTION_ID &gt; #{after} ORDER BY t.PG_TRANSACTION_ID LIMIT #{limit}
+    </select>
+
+    <!-- 0원 결제는 PG에 가지 않는다 -->
+    <select id="findOnlyOurs" resultType="com.shop.settlement.PgSettlementMapper$OnlyOurs">
+        SELECT 'PAY_PAYMENT' TABLE_NM, p.PAYMENT_ID ROW_ID, p.APPROVED_AMT AMT FROM PAY_PAYMENT p
+         WHERE p.PG_CD = #{pgCd} AND p.PAYMENT_STATUS_CD = 'APPROVED' AND p.APPROVED_AMT &gt; 0 AND p.APPROVED_AT &gt;= #{from} AND p.APPROVED_AT &lt; #{next}
+           AND NOT EXISTS (SELECT 1 FROM SCM_SETTLEMENT_PG_TRANSACTION t JOIN SCM_SETTLEMENT_EXTERNAL_FILE f ON f.EXTERNAL_FILE_ID = t.EXTERNAL_FILE_ID AND f.EXTERNAL_FILE_STATUS_CD = 'LOADED'
+                            WHERE t.EXTERNAL_VENDOR_ID = #{vendorId} AND t.PG_TRANSACTION_NO = p.PG_TRANSACTION_NO AND t.PG_TRANSACTION_TYPE_CD = 'APPROVAL')
+        UNION ALL
+        SELECT 'PAY_PAYMENT_REFUND', r.PAYMENT_REFUND_ID, -r.REFUND_AMT FROM PAY_PAYMENT_REFUND r JOIN PAY_PAYMENT p ON p.PAYMENT_ID = r.PAYMENT_ID AND p.PG_CD = #{pgCd}
+         WHERE r.REFUND_METHOD_CD = 'PG_CANCEL' AND r.PAYMENT_REFUND_PROCESS_STATUS_CD = 'COMPLETED' AND r.COMPLETED_AT &gt;= #{from} AND r.COMPLETED_AT &lt; #{next}
+           AND NOT EXISTS (SELECT 1 FROM SCM_SETTLEMENT_PG_TRANSACTION t JOIN SCM_SETTLEMENT_EXTERNAL_FILE f ON f.EXTERNAL_FILE_ID = t.EXTERNAL_FILE_ID AND f.EXTERNAL_FILE_STATUS_CD = 'LOADED'
+                            WHERE t.EXTERNAL_VENDOR_ID = #{vendorId} AND t.PG_TRANSACTION_NO = p.PG_TRANSACTION_NO AND t.PG_TRANSACTION_TYPE_CD = 'CANCEL' AND t.PG_CANCEL_TRANSACTION_NO = r.PG_CANCEL_TRANSACTION_NO)
+    </select>
+</mapper>

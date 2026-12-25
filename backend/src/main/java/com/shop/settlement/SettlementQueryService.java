@@ -172,12 +172,17 @@ public class SettlementQueryService {
         if (memo == null || memo.isBlank() || memo.strip().length() > 334) throw invalid("처리 내용을 334자 안으로 적으세요.");
         Difference d = seen(id, rowVer);
         allow(resolveBlocked(d, adminId));
+        checkAdjustment(id, resolutionCd);
         DifferenceWrite w = write(id, adminId, rowVer);
         w.differenceResolutionCd = resolutionCd;
         w.handlingMemoCn = memo.strip();
         w.resolvedAt = LocalDateTime.now(clock);
         RowVersions.requireUpdated(mapper.resolveDifference(w), "SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE", id);
-        String state = mapper.findAdjustmentState(id);   // 차이 건을 잠근 뒤에 본다. 요청과 승인도 이 행을 잠근다
+        checkAdjustment(id, resolutionCd);   // 차이 건을 잠근 뒤에 다시 본다. 요청과 승인도 이 행을 잠근다
+    }
+
+    private void checkAdjustment(long id, String resolutionCd) {
+        String state = mapper.findAdjustmentState(id);
         if ("WAITING".equals(state)) allow(WAITING);
         if ("POSTED".equals(state) != "LOSS_POSTED".equals(resolutionCd)) throw invalid("지금 고를 수 없는 처리 방법입니다.");
     }

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 대사 실행과 차이 건 (WC-27 A, WC-424 A) -->
+<mapper namespace="com.shop.settlement.ReconciliationMapper">
+
+    <select id="nextRunSn" resultType="int">
+        SELECT COALESCE(MAX(RUN_SN), 0) + 1 FROM SCM_SETTLEMENT_RECONCILIATION_RUN
+         WHERE RECONCILIATION_KIND_CD = #{kind} AND COALESCE(EXTERNAL_VENDOR_ID, 0) = COALESCE(#{vendorId}, 0) AND PERIOD_START_DT = #{start}
+    </select>
+
+    <insert id="insertRun" useGeneratedKeys="true" keyProperty="settlementRunId">
+        INSERT INTO SCM_SETTLEMENT_RECONCILIATION_RUN (RECONCILIATION_KIND_CD, EXTERNAL_VENDOR_ID, PERIOD_START_DT, PERIOD_END_DT, RUN_SN, SETTLEMENT_RUN_STATUS_CD, STARTED_AT,
+               EXTERNAL_FILE_ID, EXECUTED_BY_ADMIN_USER_ID, BATCH_RUN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{reconciliationKindCd}, #{externalVendorId}, #{periodStartDt}, #{periodEndDt}, #{runSn}, 'RUNNING', #{startedAt},
+               #{externalFileId}, #{executedByAdminUserId}, #{batchRunId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="finishRun">
+        UPDATE SCM_SETTLEMENT_RECONCILIATION_RUN
+           SET SETTLEMENT_RUN_STATUS_CD = #{settlementRunStatusCd}, FINISHED_AT = #{finishedAt}, DIFFERENCE_CNT = #{differenceCnt}, DIFFERENCE_AMT = #{differenceAmt},
+               OUR_CNT = #{ourCnt}, OUR_AMT = #{ourAmt}, COUNTERPART_CNT = #{counterpartCnt}, COUNTERPART_AMT = #{counterpartAmt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE SETTLEMENT_RUN_ID = #{settlementRunId} AND SETTLEMENT_RUN_STATUS_CD = 'RUNNING'
+    </update>
+
+    <select id="lockLatest" resultType="com.shop.settlement.ReconciliationMapper$Row">
+        SELECT RECONCILIATION_DIFFERENCE_ID, DIFFERENCE_STATUS_CD, DIFFERENCE_RESOLUTION_CD, OUR_AMT, COUNTERPART_AMT, OUR_VAL, COUNTERPART_VAL, RECURRENCE_SN, ROW_VER
+          FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE DIFFERENCE_KEY_VAL = #{key} ORDER BY RECURRENCE_SN DESC LIMIT 1 FOR UPDATE
+    </select>
+
+    <insert id="insertDifference" useGeneratedKeys="true" keyProperty="reconciliationDifferenceId">
+        INSERT INTO SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE (SETTLEMENT_RUN_ID, LAST_SETTLEMENT_RUN_ID, DIFFERENCE_TYPE_CD, DIFFERENCE_KEY_VAL, DIFFERENCE_AMT, OUR_AMT, COUNTERPART_AMT,
+               OUR_VAL, COUNTERPART_VAL, TARGET_TABLE_NM, TARGET_ROW_ID, FIRST_DETECTED_AT, LAST_DETECTED_AT, FIRST_OUR_AMT, FIRST_COUNTERPART_AMT,
+               PREVIOUS_RECONCILIATION_DIFFERENCE_ID, RECURRENCE_SN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{settlementRunId}, #{lastSettlementRunId}, #{differenceTypeCd}, #{differenceKeyVal}, #{differenceAmt}, #{ourAmt}, #{counterpartAmt},
+               #{ourVal}, #{counterpartVal}, #{targetTableNm}, #{targetRowId}, #{detectedAt}, #{detectedAt}, #{ourAmt}, #{counterpartAmt},
+               #{previousReconciliationDifferenceId}, #{recurrenceSn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 횟수는 실행이 다를 때만 오른다. SET은 왼쪽부터 계산되므로 횟수를 마지막 실행 번호보다 먼저 고친다 -->
+    <update id="updateFound">
+        UPDATE SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE
+           SET DETECTED_CNT = DETECTED_CNT + (LAST_SETTLEMENT_RUN_ID &lt;&gt; #{lastSettlementRunId}), LAST_SETTLEMENT_RUN_ID = #{lastSettlementRunId},
+               LAST_DETECTED_AT = GREATEST(LAST_DETECTED_AT, #{detectedAt}), DIFFERENCE_AMT = #{differenceAmt}, OUR_AMT = #{ourAmt}, COUNTERPART_AMT = #{counterpartAmt},
+               OUR_VAL = #{ourVal}, COUNTERPART_VAL = #{counterpartVal}, ROW_VER = ROW_VER + #{changed},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE RECONCILIATION_DIFFERENCE_ID = #{reconciliationDifferenceId}
+    </update>
+</mapper>

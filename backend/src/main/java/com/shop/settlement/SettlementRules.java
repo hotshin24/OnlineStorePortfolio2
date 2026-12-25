@@ -3,6 +3,7 @@ package com.shop.settlement;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
@@ -12,12 +13,30 @@ import java.math.RoundingMode;
 @Component
 public class SettlementRules {
 
-    private final RoundingMode vatRounding;
+    private final RoundingMode vatRounding, pgFeeRounding;
 
-    /** @param vatRounding 부가세의 원 미만. DOWN 버림(지금 주문의 PG 부가세와 같음), HALF_UP 반올림 */
-    public SettlementRules(@Value("${shop.settlement.vat-rounding:DOWN}") RoundingMode vatRounding) {
-        if (vatRounding != RoundingMode.DOWN && vatRounding != RoundingMode.HALF_UP) throw new IllegalArgumentException("부가세 끝수는 DOWN이나 HALF_UP: " + vatRounding);
-        this.vatRounding = vatRounding;
+    /**
+     * @param vatRounding   부가세의 원 미만. DOWN 버림(지금 주문의 PG 부가세와 같음), HALF_UP 반올림
+     * @param pgFeeRounding 계약으로 계산한 PG 수수료의 원 미만 [확인 필요: PG 계약]
+     */
+    public SettlementRules(@Value("${shop.settlement.vat-rounding:DOWN}") RoundingMode vatRounding, @Value("${shop.settlement.pg-fee-rounding:DOWN}") RoundingMode pgFeeRounding) {
+        this.vatRounding = known(vatRounding);
+        this.pgFeeRounding = known(pgFeeRounding);
+    }
+
+    private static RoundingMode known(RoundingMode m) {
+        if (m != RoundingMode.DOWN && m != RoundingMode.HALF_UP) throw new IllegalArgumentException("끝수는 DOWN이나 HALF_UP: " + m);
+        return m;
+    }
+
+    /**
+     * 계약대로면 나와야 하는 PG 수수료 (부가세 제외). 취소는 비율 수수료만 돌려받고 건당 수수료는 돌려받지 않는 것으로 본다 [확인 필요: PG 계약]
+     *
+     * @param ratePercent 수수료율 + 무이자 분담률, 퍼센트
+     */
+    public long pgFee(long transactionAmt, BigDecimal ratePercent, long fixedFeeAmt) {
+        long fee = BigDecimal.valueOf(Math.abs(transactionAmt)).multiply(ratePercent).movePointLeft(2).setScale(0, pgFeeRounding).longValueExact();
+        return transactionAmt < 0 ? -fee : fee + fixedFeeAmt;
     }
 
     public RoundingMode vatRounding() { return vatRounding; }

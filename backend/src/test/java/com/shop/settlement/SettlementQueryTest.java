@@ -101,7 +101,7 @@ class SettlementQueryTest {
     @DisplayName("그 달 생산 입고에 확정 원가가 없으면 막음. 원가 행이 아예 없어도 막음")
     void provisionalReceipt() {
         assertThat(levels(service.closing("2031-10", ALL))).containsEntry("PROVISIONAL_RECEIPT", "OK");
-        jdbc.update("UPDATE INV_STOCK_LEDGER SET BUSINESS_DT = '2031-10-05' WHERE STOCK_LEDGER_REASON_CD = 'PRODUCTION_INBOUND' LIMIT 1");
+        jdbc.update("UPDATE INV_STOCK_LEDGER SET BUSINESS_DT = '2031-10-05', CREATED_AT = '2031-10-05 10:00:00' WHERE STOCK_LEDGER_REASON_CD = 'PRODUCTION_INBOUND' LIMIT 1");
         ClosingDetail d = service.closing("2031-10", ALL);
         assertThat(d.provisionalReceiptCnt()).isEqualTo(1);
         assertThat(levels(d)).containsEntry("PROVISIONAL_RECEIPT", "CLOSE");
@@ -137,7 +137,7 @@ class SettlementQueryTest {
     }
 
     void journal(String side, int sn, long amt) {
-        String account = jdbc.queryForObject("SELECT CODE_CD FROM SYS_CODE WHERE CODE_GROUP_ID = 1809 ORDER BY SORT_SN, CODE_ID LIMIT 1", String.class);
+        String account = jdbc.queryForObject("SELECT CODE_CD FROM SYS_CODE WHERE CODE_GROUP_ID = 1809 ORDER BY SORT_SN, CODE_ID LIMIT 1 OFFSET " + (sn - 1), String.class);   // 같은 계정, 같은 쪽은 한 줄이다
         String source = jdbc.queryForObject("SELECT c.CODE_CD FROM SYS_CODE c JOIN SYS_CODE_GROUP_COLUMN g ON g.CODE_GROUP_ID = c.CODE_GROUP_ID"
                 + " WHERE g.TABLE_NM = 'SCM_SETTLEMENT_JOURNAL_SUMMARY' AND g.COLUMN_NM = 'JOURNAL_SOURCE_CD' ORDER BY c.CODE_ID LIMIT 1", String.class);
         jdbc.update("INSERT INTO SCM_SETTLEMENT_JOURNAL_SUMMARY (SETTLEMENT_CLOSING_ID, ACCOUNT_CD, DEBIT_CREDIT_CD, JOURNAL_LINE_SN, EXTERNAL_ACCOUNT_NO, JOURNAL_AMT, JOURNAL_SOURCE_CD, CALCULATED_AT,"

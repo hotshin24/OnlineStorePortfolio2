@@ -243,8 +243,14 @@ public class RevenueService {
 
         boolean feeLive() { return !liveFees().isEmpty(); }
 
+        /** 배송 완료가 모두 되돌려졌나. 배송된 뒤 반품된 상품은 배송된 것이라 배송비를 되돌리지 않는다 */
         boolean nothingDelivered() {
-            return lines.stream().noneMatch(l -> "RETURN".equals(l.revenueEventCd)) && lines.stream().mapToInt(l -> l.recognizedQty).sum() == 0;
+            Set<Long> live = new HashSet<>();
+            for (Line l : lines) {
+                if ("RECOGNITION".equals(l.revenueEventCd)) live.add(l.orderItemId);
+                else if ("RECOGNITION_REVERSAL".equals(l.revenueEventCd)) live.remove(l.orderItemId);
+            }
+            return live.isEmpty();
         }
 
         Line line(String key, String event, Event e, String originalYm) {

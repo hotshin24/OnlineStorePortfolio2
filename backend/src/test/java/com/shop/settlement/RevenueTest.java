@@ -56,7 +56,7 @@ class RevenueTest {
         long claim = one("SELECT LAST_INSERT_ID()");
         jdbc.update("INSERT INTO CLM_CLAIM_ITEM (CLAIM_ID, CLAIM_ITEM_KIND_CD, ORDER_ITEM_ID, SKU_ID, REQUESTED_QTY, APPROVED_QTY, ITEM_RESULT_CD, CUSTOMER_REASON_CD, CONFIRMED_REASON_CD, WITHDRAWAL_BASE_AT,"
                 + " REQUEST_DEADLINE_AT, WITHDRAWAL_BASIS_CD, DEADLINE_JUDGMENT_CD, RESTRICTION_JUDGMENT_CD, TAXATION_TYPE_CD, CREATED_BY_TYPE_CD, CREATED_BY)"
-                + " SELECT ?, 'ORDER_ITEM', ORDER_ITEM_ID, SKU_ID, ?, ?, 'APPROVED', 'CHANGE_OF_MIND', 'CHANGE_OF_MIND', ?, ?, 'SIMPLE_CHANGE_7D', 'WITHIN_DEADLINE', 'NOT_APPLICABLE', TAXATION_TYPE_CD, 'SYSTEM', 'TEST'"
+                + " SELECT ?, 'ORDER_ITEM', ORDER_ITEM_ID, SKU_ID, ?, ?, 'APPROVED', 'SIMPLE_CHANGE_OF_MIND', 'SIMPLE_CHANGE_OF_MIND', ?, ?, 'SIMPLE_CHANGE_7D', 'WITHIN_DEADLINE', 'NOT_APPLICABLE', TAXATION_TYPE_CD, 'SYSTEM', 'TEST'"
                 + " FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", claim, qty, qty, at, at, itemId);
         return one("SELECT LAST_INSERT_ID()");
     }
@@ -74,7 +74,7 @@ class RevenueTest {
     @Test
     @DisplayName("배송 완료 한 줄: 할인과 적립금을 빼고 부가세를 나눔. 두 번 돌려도 줄이 늘지 않음. 무료배송이면 배송비 줄이 없음")
     void recognizeOnce() {
-        assertThat(service.recognize(1, NOV)).isEqualTo(2);   // 상품 1, 2
+        assertThat(service.recognize(1, NOV)).isEqualTo(3);   // 상품 1, 2의 배송 완료와 테스트 데이터에 이미 있는 상품 2의 반품
         Map<String, Object> l = line("RECOGNIZE:5");
         assertThat(List.of(n(l, "GROSS_SALES_AMT"), n(l, "DISCOUNT_AMT"), n(l, "POINT_USED_AMT"), n(l, "NET_REVENUE_AMT"), n(l, "VAT_AMT"), n(l, "SUPPLY_REVENUE_AMT")))
                 .containsExactly(359000L, 20000L, 5000L, 334000L, 30363L, 303637L);
@@ -106,25 +106,39 @@ class RevenueTest {
     @Test
     @DisplayName("고객이 낸 배송비는 첫 배송 완료 때 한 번. 모두 되돌리면 함께 되돌리고, 다시 배송 완료되면 새로 넣음")
     void deliveryFeeAndReversal() {
-        jdbc.update("UPDATE ORD_ORDER SET DELIVERY_FEE_DISCOUNT_AMT = 0, DELIVERY_FEE_DISCOUNT_REASON_CD = NULL, PAYMENT_AMT = PAYMENT_AMT + 3000, PG_TAXABLE_AMT = PG_TAXABLE_AMT + 3000,"
-                + " PG_VAT_AMT = TRUNCATE(PG_TAXABLE_AMT / 11, 0) WHERE ORDER_ID = 1");
-        service.recognize(1, NOV);
-        assertThat(n(line("DELIVERY_FEE:BASE:1:%"), "NET_REVENUE_AMT")).isEqualTo(3000);
-        long back1 = revert(5, 90), back2 = revert(11, 91);
-        service.recognize(1, NOV);
-        assertThat(one("SELECT SUM(NET_REVENUE_AMT) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID = 1")).isZero();
+        paidFee(7);
+        service.recognize(7, NOV);
+        assertThat(n(line("DELIVERY_FEE:BASE:7:%"), "NET_REVENUE_AMT")).isEqualTo(3000);
+        assertThat(one("SELECT SUM(NET_REVENUE_AMT) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID = 7")).isEqualTo(68000 + 3000);
+        long back1 = revert(32, 90), back2 = revert(38, 91);
+        service.recognize(7, NOV);
+        assertThat(one("SELECT SUM(NET_REVENUE_AMT) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID = 7")).isZero();
         assertThat(one("SELECT COUNT(*) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE LEDGER_KEY_VAL IN (?, ?)", "REVERSE:" + back1, "REVERSE:" + back2)).isEqualTo(2);
         assertThat(one("SELECT COUNT(*) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE LEDGER_KEY_VAL LIKE 'REVERSE_FEE:%'")).isEqualTo(1);
-        Map<String, Object> again = new LinkedHashMap<>(Map.of("AFTER_ORDER_ITEM_ROW_VER", 92, "STATUS_CHANGED_AT", "2026-11-29 10:00:00", "CREATED_AT", "2026-11-29 10:00:00"));
-        hist(5, again);
+        hist(32, new LinkedHashMap<>(Map.of("AFTER_ORDER_ITEM_ROW_VER", 92, "STATUS_CHANGED_AT", "2026-11-29 10:00:00", "CREATED_AT", "2026-11-29 10:00:00")));
+        service.recognize(7, NOV);
+        assertThat(one("SELECT SUM(NET_REVENUE_AMT) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID = 7")).isEqualTo(39000 + 3000);
+        assertThat(service.recognize(7, NOV)).isZero();
+    }
+
+    @Test
+    @DisplayName("한 상품은 배송된 뒤 반품됐고 다른 상품의 배송 완료만 되돌렸으면 배송비는 되돌리지 않음")
+    void feeStaysWhenDelivered() {
+        paidFee(1);
         service.recognize(1, NOV);
-        assertThat(one("SELECT SUM(NET_REVENUE_AMT) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID = 1")).isEqualTo(334000 + 3000);
-        assertThat(service.recognize(1, NOV)).isZero();
+        revert(5, 90);
+        service.recognize(1, NOV);
+        assertThat(one("SELECT SUM(NET_REVENUE_AMT) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID = 1")).isEqualTo(3000);
+    }
+
+    void paidFee(long orderId) {
+        jdbc.update("UPDATE ORD_ORDER SET DELIVERY_FEE_DISCOUNT_AMT = 0, DELIVERY_FEE_DISCOUNT_REASON_CD = NULL, PAYMENT_AMT = PAYMENT_AMT + 3000, PG_TAXABLE_AMT = PG_TAXABLE_AMT + 3000,"
+                + " PG_VAT_AMT = TRUNCATE(PG_TAXABLE_AMT / 11, 0) WHERE ORDER_ID = ?", orderId);
     }
 
     long revert(long delivered, int ver) {
         Map<String, Object> c = new LinkedHashMap<>();
-        for (String k : List.of("DELIVERY_JUDGMENT_TRIGGER_CD", "DELIVERY_BASIS_SHIPMENT_WAYBILL_ID", "JUDGMENT_DELIVERED_QTY", "JUDGMENT_REQUIRED_QTY", "JUDGMENT_CONTRIBUTING_WAYBILL_CNT",
+        for (String k : List.of("SOURCE_SHIPMENT_ID", "DELIVERY_JUDGMENT_TRIGGER_CD", "DELIVERY_BASIS_SHIPMENT_WAYBILL_ID", "JUDGMENT_DELIVERED_QTY", "JUDGMENT_REQUIRED_QTY", "JUDGMENT_CONTRIBUTING_WAYBILL_CNT",
                 "JUDGMENT_CONFIRMED_SHORTAGE_QTY", "JUDGMENT_RESHIP_DELIVERED_QTY", "JUDGMENT_DAMAGE_RESHIP_EXCLUDED_QTY")) c.put(k, null);
         c.putAll(Map.of("BEFORE_STATUS_CD", "DELIVERED", "AFTER_STATUS_CD", "SHIPPED", "STATUS_CHANGE_REASON_CD", "CORRECTION", "STATUS_CORRECTION_TYPE_CD", "ADMIN_ENTRY_ERROR", "STATUS_CHANGE_REASON_CN", "잘못 넣음",
                 "AFTER_ORDER_ITEM_ROW_VER", ver, "STATUS_CHANGED_AT", "2026-11-28 10:00:00", "CREATED_AT", "2026-11-28 10:00:0" + ver % 10));
@@ -147,9 +161,10 @@ class RevenueTest {
     void beforeTheBooks() {
         jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET CLOSING_YM = '202612' WHERE CLOSING_YM = '202611'");
         assertThat(service.recognize(1, YearMonth.of(2026, 12))).isZero();
-        claim(1, 2, 1, "2026-12-02 09:00:00");
-        assertThat(service.pendingOrders(LocalDateTime.of(2026, 9, 1, 0, 0), YearMonth.of(2026, 12), 0, 100)).contains(1L).doesNotContain(7L);
-        assertThatThrownBy(() -> service.recognize(1, YearMonth.of(2026, 12))).isInstanceOf(RevenueService.UnclearException.class).hasMessageContaining("장부를 열기 전");
+        assertThat(service.recognize(7, YearMonth.of(2026, 12))).isZero();
+        claim(7, 9, 1, "2026-12-02 09:00:00");
+        assertThat(service.pendingOrders(LocalDateTime.of(2026, 9, 1, 0, 0), YearMonth.of(2026, 12), 0, 100)).contains(7L).doesNotContain(1L);
+        assertThatThrownBy(() -> service.recognize(7, YearMonth.of(2026, 12))).isInstanceOf(RevenueService.UnclearException.class).hasMessageContaining("장부를 열기 전");
         assertThat(rows()).isZero();
     }
 
@@ -174,7 +189,7 @@ class RevenueTest {
         assertThat(service.aggregateOpenMonths()).isEqualTo(1);
         assertThat(one("SELECT SUM(NET_REVENUE_AMT) FROM SCM_SETTLEMENT_MONTHLY_REVENUE WHERE RECOGNITION_YM = '202611'"))
                 .isEqualTo(one("SELECT SUM(NET_REVENUE_AMT) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE RECOGNITION_YM = '202611'"));
-        assertThat(one("SELECT SUM(RETURN_REVENUE_AMT) FROM SCM_SETTLEMENT_MONTHLY_REVENUE WHERE RECOGNITION_YM = '202611'")).isEqualTo(-39000);
+        assertThat(one("SELECT SUM(RETURN_REVENUE_AMT) FROM SCM_SETTLEMENT_MONTHLY_REVENUE WHERE RECOGNITION_YM = '202611'")).isEqualTo(one("SELECT SUM(NET_REVENUE_AMT) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE RECOGNITION_YM = '202611' AND REVENUE_EVENT_CD = 'RETURN'")).isNegative();
         assertThat(one("SELECT COUNT(*) FROM SCM_SETTLEMENT_MONTHLY_REVENUE WHERE RECOGNITION_YM = '202611' AND BRAND_ID IS NOT NULL AND COST_AMT IS NOT NULL")).isZero();
         jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_REVENUE WHERE RECOGNITION_YM = '202611'");
         preClose("202611");
