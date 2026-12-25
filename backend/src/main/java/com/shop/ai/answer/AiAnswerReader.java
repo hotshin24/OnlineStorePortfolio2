@@ -128,6 +128,7 @@ public class AiAnswerReader {
         if (actions == null && rules.voice()) {
             missing.add("화면 동작");
             actions = List.of();
+            text = "그 일은 말로 할 수 없어요. 화면에서 직접 눌러 주세요.";   // 하지 않은 일을 했다고 읽지 않게
         }
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게 (AI-100 A)
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
