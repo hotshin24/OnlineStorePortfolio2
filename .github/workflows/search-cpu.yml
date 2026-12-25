@@ -1,0 +1,32 @@
+# 시험용 가지에서만 돈다 (STB-131, 13번). 합치지 않는다
+name: search-cpu
+on: { push: { branches: [s13-search-cpu] } }
+jobs:
+  shrink:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q onnxruntime==1.32.0 onnx numpy
+      - run: python tools/ai_models/fetch.py /tmp/m bge-m3 && ls -la /tmp/m/bge-m3
+      - run: python tools/search_cpu/quantize.py /tmp/m/bge-m3/model.onnx /tmp/q
+      - uses: actions/upload-artifact@v4
+        with: { name: small, path: /tmp/q, retention-days: 1, compression-level: 0 }
+  measure:
+    needs: shrink
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q onnxruntime==1.32.0 numpy tokenizers
+      - run: python tools/ai_models/fetch.py /tmp/m bge-m3 bge-m3-int8
+      - uses: actions/download-artifact@v4
+        with: { name: small, path: /tmp/q }
+      - run: python tools/search_cpu/measure.py /tmp/cpu_${{ matrix.n }}.json /tmp/m/bge-m3/tokenizer.json float=/tmp/m/bge-m3/model.onnx given8=/tmp/m/bge-m3-int8/model.onnx full8=/tmp/q/full8/model.onnx safe7=/tmp/q/safe7/model.onnx
+      - uses: actions/upload-artifact@v4
+        with: { name: "cpu_${{ matrix.n }}", path: "/tmp/cpu_${{ matrix.n }}.json", retention-days: 5 }
