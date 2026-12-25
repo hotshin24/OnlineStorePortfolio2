@@ -45,8 +45,8 @@ public class InquiryQueryService {
     }
 
     public Options options() {
-        return new Options(policy.groups().stream().filter(InquiryPolicy::open).map(g -> new GroupView(g.codeCd, g.codeNm, g.codeEnglishNm)).toList(),
-                policy.types().stream().filter(InquiryPolicy.Type::open).map(t -> new TypeView(t.code(), t.name(), t.englishName(), t.groupCd())).toList(),
+        return new Options(policy.groups().stream().filter(g -> InquiryPolicy.open(g) && !InquiryService.RIGHTS_GROUP.equals(g.codeCd)).map(g -> new GroupView(g.codeCd, g.codeNm, g.codeEnglishNm)).toList(),
+                policy.types().stream().filter(t -> t.open() && !InquiryService.RIGHTS_GROUP.equals(t.groupCd())).map(t -> new TypeView(t.code(), t.name(), t.englishName(), t.groupCd())).toList(),
                 InquiryService.TITLE_MAX, InquiryService.BODY_MAX, policy.photoMax(), policy.photoMaxBytes(), files.pdfAllowed(), com.shop.common.pdf.PdfRenderer.MAX_PAGES, policy.requestMaxBytes(), policy.reopenDays());
     }
 

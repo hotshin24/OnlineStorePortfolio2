@@ -37,6 +37,8 @@ public class InquiryService {
 
     static final String TABLE = "CLM_INQUIRY";
     /** 구현 상수: 같은 내용을 이 시간 안에 다시 보내면 새로 만들지 않고 처음 것을 돌려준다 */
+    /** 개인정보와 권리침해: 법정 요구 행을 함께 만들어야 해서 따로 받는다 (LegalRequestService, 14번) */
+    static final String RIGHTS_GROUP = "PRIVACY_RIGHTS";
     private static final int RESEND_MINUTES = 10;
     static final int TITLE_MAX = 67, BODY_MAX = 5000;   // 본문 길이는 구현 상수
     private static final String SHORTAGE_TYPE = "DELIVERY_SHORTAGE_DAMAGE", AFTER_SERVICE = "AFTER_SERVICE";
@@ -86,7 +88,7 @@ public class InquiryService {
 
     public String open(long memberId, Input in, List<MultipartFile> photos, SalesChannel channel) {
         InquiryPolicy.Type type = policy.type(in.type());
-        if (type == null || !type.open()) throw invalid("문의 유형을 골라 주세요.");
+        if (type == null || !type.open() || RIGHTS_GROUP.equals(type.groupCd())) throw invalid("문의 유형을 골라 주세요.");
         String title = text(in.title(), TITLE_MAX, "제목"), body = text(in.body(), BODY_MAX, "내용");
         if (AFTER_SERVICE.equals(type.code()) && in.orderItemNo() == null && in.styleNo() == null) throw invalid("A/S는 상품을 골라 주세요.");
         requireWritable(memberId, type, in.orderNo() != null);   // 남의 주문이면 저장할 때 걸린다
