@@ -45,9 +45,9 @@ final class DraftFacts {
     }
 
     /** Materials가 보지 않는 소재. down은 "turn down"처럼 다른 뜻이 많아, 채움재로 쓴 꼴만 본다 */
-    private static final Pattern FIBER = Pattern.compile("\\b(?:tencel|lyocell|ramie|merino|feathers?|(?:goose|duck)[- ]down)\\b|\\bdown[- ](?:fill(?:ed|ing)?|padd(?:ed|ing)|insulat\\w+|feathers?|blend|jacket|coat|parka|vest|puffer)\\b"
+    private static final Pattern FIBER = Pattern.compile("\\b(?:tencel|lyocell|ramie|merino|pima|supima|feathers?|(?:goose|duck)[- ]down)\\b|\\bdown[- ](?:fill(?:ed|ing)?|padd(?:ed|ing)|insulat\\w+|feathers?|blend|jacket|coat|parka|vest|puffer)\\b"
             + "|(?<=% )down\\b|(?<=\\b(?:filled|padded|stuffed|insulated|lined) with )(?:[a-z]+ ){0,3}?down\\b", Pattern.CASE_INSENSITIVE);
-    private static final Map<String, String> FIBER_KOREAN = Map.of("tencel", "텐셀", "lyocell", "리오셀", "ramie", "라미|모시", "merino", "메리노", "feather", "깃털|페더", "down", "다운|솜털|\\bdown\\b");
+    private static final Map<String, String> FIBER_KOREAN = Map.of("tencel", "텐셀", "lyocell", "리오셀", "ramie", "라미|모시", "merino", "메리노", "pima", "피마", "feather", "깃털|페더", "down", "다운|솜털|\\bdown\\b");
     /** 함께 입을 다른 옷을 말하는 부분: "Pair this coat with denim jeans"의 with 뒤 */
     private static final Pattern OTHER_ITEM = Pattern.compile("(\\b(?:pair|wear|style|layer|team|match|combine|complete|finish)\\w*\\b[^.!?;]*?)\\b(?:with|over|under)\\b[^.!?;]*", Pattern.CASE_INSENSITIVE);
 
@@ -75,6 +75,7 @@ final class DraftFacts {
             String word = f.get("word").toString().toLowerCase(Locale.ROOT);
             if (!known.contains(word)) out.add(word);
         }
+        for (Matcher m = CARE.matcher(draft); m.find(); ) if (!known.contains(m.group().toLowerCase(Locale.ROOT))) out.add(m.group().toLowerCase(Locale.ROOT));
         for (String iso : Locale.getISOCountries()) {
             if (iso.equals("JE")) continue;   // Jersey는 천 이름
             Locale l = Locale.of("", iso);
@@ -92,6 +93,8 @@ final class DraftFacts {
         return new ArrayList<>(out);
     }
 
+    /** 세탁 방법은 고시에 있는 사실이다. 이미 올린 문구의 점검에서는 보지 않는다 */
+    private static final Pattern CARE = Pattern.compile("\\b(?:dry[- ]?clean(?:ing)?(?: only)?|do not (?:wash|bleach|iron|tumble dry)|tumble dry|cold wash|iron(?:ing)? (?:low|inside out))\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern MADE_IN = Pattern.compile("\\b(?i:made|crafted|stitched|handmade|woven|knit|knitted|spun|sewn|tailored|milled|sourced|dyed|finished|produced|designed|wool|cotton|silk|linen|leather|fabric|cloth)(?i: by hand)? (?:in|from)(?i: the)? ([A-Z][a-z]+)");
 
     /** "Made in Korea"의 Korea처럼 위에서 이미 등록된 나라로 본 말 */
