@@ -380,6 +380,7 @@ public enum ErrorCode {
     REVIEW_REQUEST_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE), // 사진이 든 요청 전체가 한도를 넘음 (본문을 읽기 전)
     REVIEW_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 상태에서 할 수 없는 처리
     REVIEW_OBJECTION_PENDING(HttpStatus.CONFLICT),         // 처리하지 않은 이의가 있어 다른 길로 끝낼 수 없음 (AD-56 조건 2)
+    REVIEW_REPLY_SAME_ADMIN(HttpStatus.CONFLICT),          // 답글을 쓰거나 고친 관리자는 그 답글의 신고를 처리하지 못함 (PM-431 A)
     REVIEW_OBJECTION_SAME_ADMIN(HttpStatus.CONFLICT),      // 숨겼거나 그 신고를 인정한 관리자는 이의를 판단하지 못함 (PM-433 A)
     REVIEW_OBJECTION_NOT_ALLOWED(HttpStatus.CONFLICT),     // 이의를 낼 수 없음. reason으로 구분
     REVIEW_HOLD_REMAINS(HttpStatus.CONFLICT),              // 숨길 까닭이 남아 다시 보일 수 없음. holds에 까닭
