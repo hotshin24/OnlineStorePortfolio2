@@ -107,4 +107,18 @@ class AiAnswerReaderTest {
         assertThat(r.apply("screen").sources()).extracting(s -> s.label()).containsExactly("공급 기한");
         assertThat(r.apply("list").tables()).isEmpty();
     }
+
+    @Test
+    @DisplayName("사이즈: 몸 둘레로 견준 답이 맞는다고 말하면 그 글을 빼고 표만 보인다. 여유를 말하는 글과 가진 옷으로 견준 글은 그대로 (AI-114)")
+    void noFitVerdictFromBody() {
+        for (String on : List.of("BODY", "GARMENT")) {
+            Outcome o = new Outcome("closest_size", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("size", "L", "roomCm", new java.math.BigDecimal("18.0"))), Map.of(), Map.of("measuredOn", on), 1, false);
+            for (String said : List.of("Size L will fit you.", "L is the best size for you.", "L 사이즈가 맞습니다.")) {
+                AiAnswer a = AiAnswerReader.read("{\"text\":\"" + said + "\",\"tables\":[{\"ref\":\"r1\",\"columns\":[\"size\",\"roomCm\"],\"rows\":[0]}]}", "", Map.of("r1", o), RULES);
+                assertThat(a.text().equals(said)).as(on + " " + said).isEqualTo(on.equals("GARMENT"));
+                assertThat(a.tables()).hasSize(1);
+            }
+            assertThat(AiAnswerReader.read("{\"text\":\"Size L leaves 18 cm of room.\"}", "", Map.of("r1", o), RULES).text()).contains("18 cm");
+        }
+    }
 }

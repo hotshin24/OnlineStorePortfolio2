@@ -118,12 +118,19 @@ public class AiAnswerReader {
         String text = a.path("text").asString().strip();
         Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
         Choices choices = found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : asked(a.path("choices"), ok, found, search);
-        if (!ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
+        if (!ok.text(text) || verdict(text, evidence) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
         return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices);
+    }
+
+    /** 몸 치수로 견준 답에서 "맞는다"고 말하면 그 글을 뺀다. 여유는 사실이지만 맞는지는 고객이 정한다 (AI-114 조건) */
+    private static final Pattern FITS = Pattern.compile("(?i)\\b(?:will|should|would|'ll) fit\\b|\\bfits? (?:you|your|well|perfectly|best|nicely)\\b|\\b(?:right|perfect|best|ideal) (?:size|fit)\\b|맞(?:습니다|아요|을|는 사이즈)");
+
+    private static boolean verdict(String text, Map<String, Outcome> evidence) {
+        return FITS.matcher(text).find() && evidence.values().stream().anyMatch(o -> o.ok() && o.tool().equals("closest_size") && "BODY".equals(o.conditions().get("measuredOn")));
     }
 
     /** 마지막으로 성공한 상품 찾기. 도구를 여러 번 불렀으면 부른 차례로 뒤의 것 */
