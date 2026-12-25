@@ -328,10 +328,17 @@ class FabricClaimTest {
         jdbc.update("UPDATE SYS_ADMIN_ACTION_LOG SET LOGGED_AT = ? WHERE ADMIN_ACTION_LOG_ID > ? AND REFERENCE_JSON LIKE '%시험성적서 열기%'", NOW.minusHours(1), maxLog);   // 요청하기 전에 연 것
         run(A, () -> claims.requestReview(COAT, id, 0, A));
         fails(ErrorCode.STYLE_STATE_CONFLICT, () -> run(B, () -> claims.approve(COAT, id, 1, ALL, B)));
+        run(A, () -> claims.report(COAT, id, A));
+        fails(ErrorCode.STYLE_STATE_CONFLICT, () -> run(B, () -> claims.approve(COAT, id, 1, ALL, B)));   // 다른 사람이 연 것
         run(B, () -> claims.report(COAT, id, B));
-        fails(ErrorCode.STYLE_INPUT_INVALID, () -> run(B, () -> claims.approve(COAT, id, 1, null, B)));
-        fails(ErrorCode.STYLE_INPUT_INVALID, () -> run(B, () -> claims.approve(COAT, id, 1, new Checks(true, true, true, false), B)));
-        run(B, () -> claims.approve(COAT, id, 1, ALL, B));
+        run(B, () -> claims.reject(COAT, id, 1, "파일이 흐립니다", B));
+        run(A, () -> claims.update(COAT, id, claim(2, "WATER_REPELLENT", null, claims.upload(COAT, pdf()), null), A));
+        run(A, () -> claims.requestReview(COAT, id, 3, A));
+        fails(ErrorCode.STYLE_STATE_CONFLICT, () -> run(B, () -> claims.approve(COAT, id, 4, ALL, B)));   // 연 뒤에 파일이 바뀜
+        run(B, () -> claims.report(COAT, id, B));
+        fails(ErrorCode.STYLE_INPUT_INVALID, () -> run(B, () -> claims.approve(COAT, id, 4, null, B)));
+        fails(ErrorCode.STYLE_INPUT_INVALID, () -> run(B, () -> claims.approve(COAT, id, 4, new Checks(true, true, true, false), B)));
+        run(B, () -> claims.approve(COAT, id, 4, ALL, B));
         assertThat(jdbc.queryForObject("SELECT REFERENCE_JSON FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND REFERENCE_JSON LIKE '%기능성 표시 승인%'", String.class, maxLog)).contains("WL70PA30 v1").contains("발수도 4급");
     }
 
