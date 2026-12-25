@@ -53,7 +53,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 1차 도착 예정일 (배송 DC-231 A, 구현 IM-393 A). 회원 1이 코트 블랙 M(SKU 1)을 산다. 시각은 2026-12-06(일) 12:00부터 테스트가 옮긴다.
  * 모두 커밋되므로 끝나면 이번 행을 지우고 현재고·작업 행을 되돌린다.
  */
-@SpringBootTest
+@SpringBootTest(properties = "shop.claim.reason-change-notice-enabled=true")
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, CustomerCancelReturnTest.Clocks.class, com.shop.NotificationInsertHook.class})
 class CustomerCancelReturnTest {
@@ -931,6 +931,34 @@ class CustomerCancelReturnTest {
     }
 
     @Autowired com.shop.pickup.mapper.PickupCheckMapper reasonChecks;
+
+    @Test
+    @DisplayName("반품 사유 변경 안내 (대기-53 A): 바꿔 확정하면 한 번만 알린다. 앞뒤 사유, 근거, 환불 금액, 뺀 내역이 문구에 모두 들어간다. 사유가 그대로면 알리지 않고, 확인이 거절되면 안내도 없다")
+    void reasonChangeNotice() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId());
+        requestReturn(p, 2, "DEFECTIVE");
+        ReturnRequest stale = decided(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "불량을 찾지 못함", "검수 사진 3장");
+        code(() -> asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", at, LocalDate.of(2026, 12, 7), null, stale.rowVersion(), 1L, null, null, null, stale.decision()))), ErrorCode.REFUND_AMOUNT_CHANGED);
+        assertThat(notices("CLM_REASON_CHANGED", "CLM_REASON_CHANGED:" + p.orderItemId() + ":1")).as("거절된 확인").isZero();
+        ReturnResult r = decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "불량을\n찾지 못함", "검수 사진 3장");
+        assertThat(r.waivedDeliveryFeeDeductedAmt()).isEqualTo(fee);
+        Map<String, Object> n = jdbc.queryForMap("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", "CLM_REASON_CHANGED:" + p.orderItemId() + ":1");
+        assertThat(n).containsEntry("NOTIFICATION_CHANNEL_CD", "ALIMTALK").containsEntry("BUSINESS_REF_TYPE_CD", "CLM_CLAIM");
+        String vars = String.valueOf(n.get("TEMPLATE_VARIABLE_JSON"));
+        assertThat(vars).contains("불량", "단순 변심", "불량을 찾지 못함 (확인한 자료: 검수 사진 3장)", String.format("%,d", r.refundAmt()), "무료로 받은 처음 배송비 " + String.format("%,d", fee) + "원");
+        for (String body : jdbc.queryForList("SELECT BODY_CN FROM SYS_NOTIFICATION_TEMPLATE WHERE NOTIFICATION_TYPE_CD = 'CLM_REASON_CHANGED'", String.class))
+            assertThat(com.shop.notification.service.TemplateRules.variables(body)).allSatisfy(v -> assertThat(vars).contains("\"" + v + "\""));
+        decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "앞과 같음", "사진");   // 같은 신청의 남은 수량
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'CLM_REASON_CHANGED' AND SEND_KEY_VAL LIKE ?", Integer.class, "CLM_REASON_CHANGED:" + p.orderItemId() + ":%")).isEqualTo(1);
+
+        clock.set(NOW);
+        Paid q = deliveredTwo();
+        requestReturn(q, 1, "DEFECTIVE");
+        decide(q, 1, at, "DEFECTIVE", null, null);
+        assertThat(notices("CLM_REASON_CHANGED", "CLM_REASON_CHANGED:" + q.orderItemId() + ":1")).as("사유 그대로").isZero();
+    }
 
     private ReturnRequest decided(Paid p, int qty, LocalDateTime at, String reason, String why, String evidence) {
         return new ReturnRequest(qty, qty, 0, "PHONE", at, LocalDate.of(2026, 12, 7), null, l(item(p.orderItemId()).get("ROW_VER")), null, null, null, null,

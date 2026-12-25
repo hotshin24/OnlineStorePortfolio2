@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.pickup.mapper.PickupExpiryMapper">
+    <select id="findDue" resultType="com.shop.pickup.mapper.PickupExpiryMapper$Candidate">
+        SELECT c.CLAIM_ID, r.PICKUP_REQUEST_ID, c.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, c.PICKUP_DUE_AT,
+               (SELECT CONCAT(MIN(oi.STYLE_NM), IF(COUNT(*) &gt; 1, CONCAT(' 외 ', COUNT(*) - 1, '건'), ''))
+                  FROM CLM_CLAIM_ITEM ci JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ci.ORDER_ITEM_ID WHERE ci.CLAIM_ID = c.CLAIM_ID) AS ITEM_NM
+          FROM CLM_CLAIM c
+          JOIN DLV_PICKUP_REQUEST r ON r.CLAIM_ID = c.CLAIM_ID
+          JOIN ORD_ORDER o ON o.ORDER_ID = c.ORDER_ID
+         WHERE c.CLAIM_TYPE_CD = 'RETURN' AND c.CLAIM_STATUS_CD = 'APPROVED' AND c.PICKUP_METHOD_CD = 'COURIER_PICKUP' AND c.PICKUP_DUE_AT &lt; #{until}
+           AND r.PICKUP_REQUEST_STATUS_CD IN ('PICKUP_READY', 'PICKUP_BOOKED', 'PICKUP_FAILED')
+         ORDER BY c.CLAIM_ID
+    </select>
+</mapper>

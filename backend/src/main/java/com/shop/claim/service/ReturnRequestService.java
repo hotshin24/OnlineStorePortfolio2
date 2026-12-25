@@ -56,6 +56,9 @@ public class ReturnRequestService {
      */
     public record Decision(String reasonCd, String changeDesc, String evidenceDesc) {}
 
+    /** 고객이 신청한 사유와 다르게 확정함. 신청 상품마다 처음 확정할 때 한 번뿐이다 @param requestedReasonCds 고객이 고른 사유 */
+    public record ReasonChange(long claimId, List<String> requestedReasonCds) {}
+
     /** 이번 반품 확인의 환불액과, 신청 사유 그대로였으면 환불했을 금액. 매일 검증이 실제 환불과 맞춰 본다 */
     public record Refunded(int seq, long amt, long byRequestedReason) {}
 
@@ -289,21 +292,41 @@ public class ReturnRequestService {
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "상품이 도착해 처리 중이거나 이미 끝난 신청은 철회할 수 없습니다.");
         LocalDateTime at = now();
         Actor a = ActorContext.current();
-        if (mapper.withdraw(c.claimId, c.rowVer, at, "MEMBER", a.type().name(), a.id()) == 0)
+        if (mapper.withdraw(c.claimId, c.rowVer, at, "CUSTOMER_REQUEST", "MEMBER", a.type().name(), a.id()) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
         hist(c.claimId, "APPROVED", "WITHDRAWN", "CUSTOMER_WITHDRAWN", c.rowVer + 1, at, null);
+    }
+
+    /** 회수 기한이 지난 신청을 끝내기 전의 잠금 (주문은 부르는 쪽이 먼저 잠금). 아직 승인이고 확인한 상품이 없을 때만 true */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockWaiting(long orderId, long claimId) {
+        mapper.lockTargets(orderId);
+        ClaimRows.Claim c = mapper.lockClaimById(claimId);
+        return c != null && "APPROVED".equals(c.claimStatusCd) && mapper.sumApproved(claimId) == 0;
+    }
+
+    /** 회수 기한이 지나 자동으로 철회한다 (CL-216 A). lockWaiting이 true를 준 같은 트랜잭션에서만 부른다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void withdrawExpired(long claimId, LocalDateTime at) {
+        ClaimRows.Claim c = mapper.lockClaimById(claimId);
+        Actor a = ActorContext.current();
+        if (mapper.withdraw(claimId, c.rowVer, at, "PICKUP_DEADLINE_EXPIRED", a.type().name(), a.type().name(), a.id()) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
+        hist(claimId, "APPROVED", "WITHDRAWN", "AUTO_WITHDRAWN", c.rowVer + 1, at, "회수 기한이 지남");
     }
 
     /**
      * 관리자 반품 확인(도착 확인)이 같은 트랜잭션에서 부른다 (CL-115 A). 그 주문 상품의 진행 중 신청 상품에 먼저 신청한 것부터 수량을 채우고,
      * 택배로 회수한 신청 상품에는 창고에서 센 수량까지만 담는다(D23-16). 센 것보다 많으면 거절해 없는 상품이 재고에 들어가거나 환불되지 않게 한다. 고객이 직접 부친 상품(sentByCustomer)은 센 기록이 없어 회수 중인 신청을 건너뛴다.
-     * 신청 상품이 모두 끝나면 클레임을 완료한다. 진행 중 신청이 모자라면 관리자 대리 신청을 만들어 남는 수량을 담는다(CL-114 A).
+     * 신청 상품이 모두 끝나면 클레임을 완료한다. 고객에게 알릴 사유 변경을 돌려주고 없으면 null. 진행 중 신청이 모자라면 관리자 대리 신청을 만들어 남는 수량을 담는다(CL-114 A).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void onArrival(long orderId, Long memberId, long orderItemId, int qty, Boolean sent, int returnableQty, LocalDateTime receivedAt, Decision d, Refunded refunded, LocalDateTime now) {
+    public ReasonChange onArrival(long orderId, Long memberId, long orderItemId, int qty, Boolean sent, int returnableQty, LocalDateTime receivedAt, Decision d, Refunded refunded, LocalDateTime now) {
         Actor a = ActorContext.current();
         int left = qty;
         Set<Long> touched = new LinkedHashSet<>();
+        Long changedClaim = null;
+        Set<String> was = new LinkedHashSet<>();
         List<ClaimRows.Item> open = mapper.lockOpenItems(orderItemId);
         Map<Long, Integer> arrived = arrivedByPickup(open);
         if (sent == null && !arrived.isEmpty())
@@ -318,6 +341,10 @@ public class ReturnRequestService {
             if (mapper.approveItem(e.getKey().claimItemId, e.getValue(), d == null ? null : d.reasonCd(), now, a.type().name(), a.id()) == 0)
                 throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
             if (d != null) decide(e.getKey(), e.getValue(), d, refunded, now);
+            if (d != null && e.getKey().approvedQty == 0 && !d.reasonCd().equals(e.getKey().customerReasonCd)) {
+                if (changedClaim == null) changedClaim = e.getKey().claimId;
+                was.add(e.getKey().customerReasonCd);
+            }
             left -= e.getValue();
             touched.add(e.getKey().claimId);
         }
@@ -333,6 +360,7 @@ public class ReturnRequestService {
             touched.add(proxy(orderId, memberId, orderItemId, left, receivedAt, "관리자 반품 확인에서 대리 신청", d, refunded, now).claimId);
         }
         touched.forEach(claimId -> completeIfDone(claimId, now));
+        return changedClaim == null ? null : new ReasonChange(changedClaim, List.copyOf(was));
     }
 
     /** 확정한 사유, 바꾼 까닭, 검수 증빙, 확정 전과 후의 환불액을 이력 한 줄(JSON)로 남기고 귀책을 확정한다. 정한 사람은 이력의 작성자와 귀책 확정 관리자다 */
@@ -404,6 +432,7 @@ public class ReturnRequestService {
         if (mapper.countPendingItems(claimId) > 0) return;
         Actor a = ActorContext.current();
         ClaimRows.Claim c = mapper.lockClaimById(claimId);
+        if (!"APPROVED".equals(c.claimStatusCd)) return;   // 끝난 신청의 이의를 다시 심사한 경우
         if (mapper.complete(claimId, c.rowVer, now, a.type().name(), a.id()) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
         hist(claimId, "APPROVED", "COMPLETED", "PROCESS_COMPLETED", c.rowVer + 1, now, null);
@@ -430,11 +459,12 @@ public class ReturnRequestService {
         return proxyItem(orderId, memberId, orderItemId, qty, now, "철회한 반품의 회수 중 분실로 대리 신청", false, ActorContext.current()).claimItemId;
     }
 
-    /** 분실을 승인 수량에 넣고 검수 수량을 한꺼번에 정한다. 나머지는 상자에 없던 것이라 거절로 남는다 */
+    /** 분실을 승인 수량에 넣고 검수 수량을 한꺼번에 정한다. 나머지는 상자에 없던 것이라 거절로 남는다. 0이면 오지 않은 수량을 모두 거절한다. 거절했던 것을 이의 심사에서 받아들일 때도 부른다 (CL-220 A) */
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordLoss(long claimItemId, int lostQty, LocalDateTime now) {
         Actor a = ActorContext.current();
-        if (mapper.recordLoss(claimItemId, lostQty, Long.parseLong(a.id()), now, a.type().name(), a.id()) == 0)
+        if (mapper.recordLoss(claimItemId, lostQty, Long.parseLong(a.id()), now, a.type().name(), a.id()) == 0
+                && (lostQty == 0 || mapper.recordLossAfterRejection(claimItemId, lostQty, Long.parseLong(a.id()), now, a.type().name(), a.id()) == 0))
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
         completeIfDone(mapper.findClaimId(claimItemId), now);
     }
