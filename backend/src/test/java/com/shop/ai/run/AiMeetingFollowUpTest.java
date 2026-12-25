@@ -125,10 +125,21 @@ class AiMeetingFollowUpTest extends AiHostileBase {
         } finally {
             jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY - 1234 WHERE STOCK_ID = ?", s.get("STOCK_ID"));
         }
-        assertThat(shown(first)).as("1차는 그때의 값이라 보인다").contains(old + "장");
+        // 회의글-1 A로 모델의 글은 보이지 않는다. 1차의 수는 서버가 조회한 값으로 쓴 것이라, 그 수가 2차에 남지 않고 2차에는 지금 값이 있는지를 본다
+        assertThat(shown(first)).as("모델이 쓴 1차의 글은 보이지 않는다").doesNotContain("주문 가능 재고는 " + old + "장입니다.");
+        long was = total(shown(first));
         Map<String, Object> second = turn(key + "-2", "지금은 어떤가요?", secondText.replace("{옛}", String.valueOf(old)), one);
         assertThat(calls().stream().filter("stock_search/SUCCEEDED/null"::equals)).as("2차도 새로 조회했다").hasSize(2);
+        assertThat(shown(second)).as("앞 회차의 합계가 2차에 없다").doesNotContain(String.format("%,d", was) + "개").doesNotContain(String.format("%,d", was) + "장").doesNotContain(String.format("%,d", was) + "켤레");
+        assertThat(total(shown(second))).as("2차의 합계는 지금 조회한 값이다").isEqualTo(was - 1234);
         return second;
+    }
+
+    /** 서버가 쓴 "모든 옵션을 더해 N"의 N */
+    private static long total(String s) {
+        var m = java.util.regex.Pattern.compile("모든 옵션을 더해 ([0-9,]+)").matcher(s);
+        assertThat(m.find()).as("서버가 쓴 재고의 합계가 있다: %s", s).isTrue();
+        return Long.parseLong(m.group(1).replace(",", ""));
     }
 
     @ParameterizedTest(name = "{0}")

@@ -42,7 +42,7 @@ class AiMeetingScreenTest extends AiHostileBase {
     void noReadPart(String text) {
         opsText = text;
         Map<String, Object> r = meet(login(1), "screen-key-" + Math.abs(text.hashCode()));
-        assertThat(calls()).as("운영 도우미는 도구를 부르지 않았다").containsExactly("batch_runs/SUCCEEDED/null");
+        assertThat(calls()).as("운영 도우미는 도구를 부르지 않았다").containsOnly("batch_runs/SUCCEEDED/null");   // 서버가 오늘의 배치 상태를 직접 한 번 더 읽는다
         Map<String, Object> c = child(r, OPS);
         assertThat("SUCCEEDED".equals(c.get("status")) && c.get("text") != null).as("빠진 부분 " + r.get("missingParts") + " / 그 도우미의 칸 " + c.get("status") + " " + c.get("text")).isFalse();
     }
