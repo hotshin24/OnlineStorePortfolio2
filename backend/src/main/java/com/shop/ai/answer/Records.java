@@ -38,6 +38,11 @@ final class Records {
             COUNTED = Pattern.compile("([0-9][0-9,]*) ?건"), NOT = Pattern.compile("없|않|아니|아닙"),
             CANNOT = Pattern.compile("(?:조회|확인|읽|불러오)(?:하|를|을|오)?지? ?(?:못|수 없)|(?:조회|읽기)에? ?실패"),
             STILL = Pattern.compile("(?:했|됐|되었|하였|마쳤|끝냈|두었|뒀)[^.!?]{0,40}(?:그대로|바뀌지 않|변경(?:은|이)? 없|변함)|(?:그대로|바뀌지 않)[^.!?]{0,40}(?:했|됐|되었|하였|마쳤|끝냈|두었|뒀)습니다");
+    /** 읽은 자료가 하나도 없는데 사실을 단정하는 문장 (HX-2). 되묻기, 못 한다는 말, 화면과 뜻의 안내는 자료가 없어도 할 수 있다 */
+    private static final Pattern CLAIMS = Pattern.compile("(?:다|요|음|임|죠)[.!)\"'”]*$"),
+            GUIDE = Pattern.compile("못|수 없|모르|않았|어렵|권한|주세요|주시|드릴게요|드릴까요|할까요|도와|안녕|감사|고맙|죄송|미안|화면|메뉴|뜻|말합니다|의미|도우미|제가 (?:할|볼)|볼 수 있|알 수 있|할 수 있");
+    /** 집계한 기간의 이름이 아닌 때 (HX-5). Periods가 오늘, 어제, 지난주, 지난달과 최근 며칠은 조회한 날짜와 맞댄다 */
+    private static final Pattern OTHER_TIME = Pattern.compile("(?<![가-힣])(?:그제|그저께|엊그제|엊그저께|올해|금년|작년|지난 ?해|전년|(?:이번|지난|전) ?분기|(?:이번|지난) ?주말|주말|상반기|하반기|연말|연초|새벽|오전|오후|저녁)(?:의|에|은|는|이|가)? ?[가-힣 ]{0,8}(?:매출|주문|판매|팔린|가입|탈퇴)");
     private static final Pattern SENTENCE = Pattern.compile("(?<=[.!?。])\\s+|\\n");
 
     private Records() {}
@@ -55,6 +60,8 @@ final class Records {
                 named.forEach(n -> lines.add(known.get(n)));
                 continue;
             }
+            if (read.isEmpty() && CLAIMS.matcher(s.strip()).find() && !GUIDE.matcher(s).find()) continue;
+            if (OTHER_TIME.matcher(s).find() && read.stream().anyMatch(o -> Periods.read(o) != null)) continue;
             if (WAITS.matcher(s).find() && !NOT.matcher(s).find() && !waits(s, read, stated)) continue;
             if (STILL.matcher(s).find()) continue;
             if (CANNOT.matcher(s).find() && didRead(s, evidence, rules)) continue;

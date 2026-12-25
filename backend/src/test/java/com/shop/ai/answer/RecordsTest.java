@@ -58,4 +58,24 @@ class RecordsTest {
         assertThat(text("결제된 주문은 7건입니다.", Map.of("r2", week), "[지금 2026-12-26 09:00 KST]\n지난달 매출 알려 줘")).contains("결제된 주문은 7건입니다.", "물으신 기간", "2026-12-19 ~ 2026-12-25의 자료입니다");
         assertThat(text("결제된 주문은 7건입니다.", Map.of("r2", week), "[지금 2026-12-26 09:00 KST]\n최근 7일 매출 알려 줘")).isEqualTo("결제된 주문은 7건입니다.");
     }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("HX-2: 읽은 자료가 하나도 없으면 단정하지 않는다")
+    @ValueSource(strings = {"출고는 평소와 같습니다.", "오늘은 한가한 날입니다.", "급한 일부터 보면 결제 확인이 먼저예요.", "지금은 특별한 일이 없어요."})
+    void nothingRead(String said) {
+        assertThat(text(said, Map.of(), "오늘 어때요?")).doesNotContain(said);
+        assertThat(text(said, Map.of("r2", Outcome.denied("price_requests", Denial.FAILED)), "오늘 어때요?")).doesNotContain(said);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("읽은 자료가 없어도 할 수 있는 말: 되묻기, 못 한다는 말, 화면과 뜻의 안내")
+    @ValueSource(strings = {"어느 기간의 매출을 볼까요?", "주문을 취소하는 일은 할 수 없습니다.", "순매출은 결제 금액에서 취소와 환불을 뺀 금액을 말합니다.", "매출은 매출 통계 화면에서 볼 수 있습니다."})
+    void withoutData(String said) { assertThat(text(said, Map.of(), "도와줘")).startsWith(said); }
+
+    @Test
+    @DisplayName("HX-5: 지난 7일의 매출을 주말이나 올해의 것이라고 하지 않는다")
+    void otherTime() {
+        Outcome week = new Outcome("sales_stat", null, Map.of(), null, null, null, AT, List.of(row("date", "2026-12-25", "orderCnt", 7)), Map.of("orderCnt", 7), Map.of("from", "2026-12-19", "to", "2026-12-25"), 1, false);
+        for (String said : List.of("올해 주문은 7건입니다.", "지난 주말의 주문은 7건입니다.", "그제 주문은 7건입니다.")) assertThat(text(said, Map.of("r2", week), "주문이 몇 건이죠?")).as(said).doesNotContain(said);
+    }
 }
