@@ -146,7 +146,7 @@ class ReturnOrderFeeTest {
     /** SKU 1(코트), 7과 8(파자마)과 그 판매가 행 */
     static final long[] SKUS = {1, 7, 8}, PRICE_HIST = {1, 16, 18};
     List<Long> savedPrices;
-    List<Map<String, Object>> savedDetails;
+    List<Map<String, Object>> savedDetails, savedLists;
 
     @BeforeEach
     void save() {
@@ -154,6 +154,8 @@ class ReturnOrderFeeTest {
         savedPrices = java.util.Arrays.stream(PRICE_HIST).mapToObj(h -> jdbc.queryForObject("SELECT SALE_PRICE_AMT FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID = ?", Long.class, h)).toList();
         savedDetails = jdbc.queryForList("SELECT STYLE_ID, GRADE_DISCOUNT_EXCLUDED_YN FROM PRD_STYLE_SALE_DETAIL");
         jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL SET GRADE_DISCOUNT_EXCLUDED_YN = 'Y'");
+        savedLists = jdbc.queryForList("SELECT PRICE_HIST_ID, LIST_PRICE_AMT FROM PRD_PRICE_HIST WHERE PRICE_ROW_TYPE_CD = 'LIST_PRICE'");
+        jdbc.update("UPDATE PRD_PRICE_HIST SET LIST_PRICE_AMT = 900000 WHERE PRICE_ROW_TYPE_CD = 'LIST_PRICE'");
         maxOrderId = max("ORDER_ID", "ORD_ORDER");
         maxShipmentId = max("SHIPMENT_ID", "DLV_SHIPMENT");
         maxExceptionId = max("STOCK_EXCEPTION_ID", "INV_STOCK_EXCEPTION");
@@ -171,6 +173,7 @@ class ReturnOrderFeeTest {
     void restorePrices() {
         cleanRows();
         for (int i = 0; i < PRICE_HIST.length; i++) jdbc.update("UPDATE PRD_PRICE_HIST SET SALE_PRICE_AMT = ? WHERE PRICE_HIST_ID = ?", savedPrices.get(i), PRICE_HIST[i]);
+        for (Map<String, Object> r : savedLists) jdbc.update("UPDATE PRD_PRICE_HIST SET LIST_PRICE_AMT = ? WHERE PRICE_HIST_ID = ?", r.get("LIST_PRICE_AMT"), r.get("PRICE_HIST_ID"));
         for (Map<String, Object> r : savedDetails) jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL SET GRADE_DISCOUNT_EXCLUDED_YN = ? WHERE STYLE_ID = ?", r.get("GRADE_DISCOUNT_EXCLUDED_YN"), r.get("STYLE_ID"));
     }
 
