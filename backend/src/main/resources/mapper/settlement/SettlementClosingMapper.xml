@@ -10,7 +10,8 @@
     <sql id="audit">ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE SETTLEMENT_CLOSING_ID = #{settlementClosingId} AND ROW_VER = #{rowVer}</sql>
 
     <update id="preClose">
-        UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', PRE_CLOSED_AT = #{at}, PRE_CLOSED_BY_ADMIN_USER_ID = #{adminUserId},
+        UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED',
+               CLOSING_VERSION_NO = CLOSING_VERSION_NO + 1, ACCOUNTING_POLICY_VER = #{accountingPolicyVer}, PRE_CLOSED_AT = #{at}, PRE_CLOSED_BY_ADMIN_USER_ID = #{adminUserId},
                <include refid="audit"/> AND SETTLEMENT_CLOSING_STATUS_CD = 'OPEN'
     </update>
 

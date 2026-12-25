@@ -53,6 +53,15 @@ class RevenueTest {
 
     @BeforeEach
     void month() {
+        // 시연용 원장과 가마감 자료를 이 시험 트랜잭션에서만 비운다.
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_FREIGHT_COST_ALLOCATION");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_REVENUE_LEDGER ORDER BY REVENUE_LEDGER_ID DESC");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_REVENUE");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_CLOSING_REOPENING");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_VAT");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_JOURNAL_SUMMARY");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_BALANCE ORDER BY BALANCE_YM DESC");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_CLOSING");
         open("202611");
         // 주문 1의 기존 환불 요청 1과 신청 상품 1은 상품 2의 전액 반품이다.
         detail(2, 1, 1, 109000, 0, "2026-11-20 16:00:00");
@@ -71,7 +80,7 @@ class RevenueTest {
 
     void open(String ym) { jdbc.update("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'TEST')", ym); }
 
-    void preClose(String ym) { jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', PRE_CLOSED_AT = NOW(6) WHERE CLOSING_YM = ?", ym); }
+    void preClose(String ym) { jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', ACCOUNTING_POLICY_VER = 'TEMP-1', CLOSING_VERSION_NO = 1, PRE_CLOSED_AT = NOW(6) WHERE CLOSING_YM = ?", ym); }
 
     long one(String sql, Object... a) { return jdbc.queryForObject(sql, Long.class, a); }
 

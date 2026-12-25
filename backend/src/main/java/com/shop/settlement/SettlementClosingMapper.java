@@ -39,7 +39,7 @@ public interface SettlementClosingMapper {
         public long settlementClosingId, rowVer;
         public Long adminUserId;
         public int openDifferenceCnt;
-        public String noteCn;
+        public String noteCn, accountingPolicyVer;
         public LocalDateTime at;
     }
 }

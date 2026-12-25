@@ -63,6 +63,7 @@ public class SettlementClosingService {
         balances.prepare(ym, m.settlementClosingId, before == null);
         journals.build(ym, m.settlementClosingId);
         Change c = change(m, adminId, null);
+        c.accountingPolicyVer = JournalPolicy.CURRENT;
         return done(mapper.preClose(c), m, "PRE_CLOSED", null, c.at);
     }
 

@@ -161,7 +161,7 @@ class ItemCostServiceTest {
         assertThatThrownBy(() -> service.prepare(DEC)).hasMessageContaining("SKU " + sku + ": 떠난 수, 판 수, 배송 중이 맞지 않습니다");
         assertThat(one("SELECT COUNT(*) FROM SCM_SETTLEMENT_ITEM_MONTHLY_COST")).isZero();
         jdbc.update("DELETE FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE REVENUE_LEDGER_ID = ?", l);
-        jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', PRE_CLOSED_AT = NOW(6) WHERE CLOSING_YM = '202612'");
+        jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', ACCOUNTING_POLICY_VER = 'TEMP-1', CLOSING_VERSION_NO = 1, PRE_CLOSED_AT = NOW(6) WHERE CLOSING_YM = '202612'");
         assertThatThrownBy(() -> service.prepare(DEC)).hasMessageContaining("미마감인 달만");
     }
 

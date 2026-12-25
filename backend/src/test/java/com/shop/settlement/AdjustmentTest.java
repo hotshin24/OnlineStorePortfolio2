@@ -164,7 +164,7 @@ class AdjustmentTest {
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
             Future<?> approving = pool.submit(() -> tx.executeWithoutResult(t -> { approve(id); posted.countDown(); await(finish); }));
             assertThat(posted.await(20, TimeUnit.SECONDS)).isTrue();
-            Future<Integer> closing = pool.submit(() -> jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', PRE_CLOSED_AT = NOW(6) WHERE CLOSING_YM = '203110'"));
+            Future<Integer> closing = pool.submit(() -> jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', ACCOUNTING_POLICY_VER = 'TEMP-1', CLOSING_VERSION_NO = 1, PRE_CLOSED_AT = NOW(6) WHERE CLOSING_YM = '203110'"));
             assertThatThrownBy(() -> closing.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);   // 승인이 끝나기를 기다림
             finish.countDown();
             approving.get(20, TimeUnit.SECONDS);
@@ -173,7 +173,7 @@ class AdjustmentTest {
         assertCode(() -> request(1), ErrorCode.SETTLEMENT_STATE);
         jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'OPEN', PRE_CLOSED_AT = NULL WHERE CLOSING_YM = '203110'");
         long late = request(8000);
-        jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', PRE_CLOSED_AT = NOW(6) WHERE CLOSING_YM = '203110'");
+        jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', ACCOUNTING_POLICY_VER = 'TEMP-1', CLOSING_VERSION_NO = 1, PRE_CLOSED_AT = NOW(6) WHERE CLOSING_YM = '203110'");
         assertCode(() -> approve(late), ErrorCode.SETTLEMENT_STATE);
         assertThat(status(late)).isEqualTo("REQUESTED");
         assertThat(ledgers()).isEqualTo(1);

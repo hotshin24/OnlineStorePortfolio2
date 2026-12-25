@@ -71,6 +71,8 @@ class SettlementClosingTest {
         jdbc.update("DELETE FROM SCM_SETTLEMENT_JOURNAL_SUMMARY");
         jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_BALANCE ORDER BY BALANCE_YM DESC");
         jdbc.update("DELETE FROM SCM_SETTLEMENT_OPENING_BALANCE WHERE BASIS_CN = 'S20'");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_CLOSING_REOPENING");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_VAT");
         jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_CLOSING");
     }
 
@@ -113,11 +115,12 @@ class SettlementClosingTest {
         assertThatThrownBy(() -> as(APPROVER, () -> service.cancelClose(SEP, APPROVER, " ", ver(SEP)))).hasMessageContaining("까닭");
         as(APPROVER, () -> service.cancelClose(SEP, APPROVER, "청구서를 다시 확인", ver(SEP)));
         assertThat(status(SEP)).isEqualTo("PRE_CLOSED");
+        assertThat(jdbc.queryForObject("SELECT ACCOUNTING_POLICY_VER FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202609'", String.class)).isEqualTo("TEMP-1");
         close(SEP);
         refused(() -> as(APPROVER, () -> service.finalizeMonth(SEP, APPROVER, ver(SEP))), "회계에 넘긴 달만");
         refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP))), "회계 검토 전");
         // 검토가 끝난 정책은 아직 없다. 넘긴 뒤의 규칙만 보려고 넘긴 것으로 적는다
-        jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET HANDED_OVER_AT = NOW(6), HANDED_OVER_BY_ADMIN_USER_ID = ? WHERE CLOSING_YM = '202609'", APPROVER);
+        jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET ACCOUNTING_POLICY_VER = 'V1', HANDED_OVER_AT = NOW(6), HANDED_OVER_BY_ADMIN_USER_ID = ? WHERE CLOSING_YM = '202609'", APPROVER);
         refused(() -> as(APPROVER, () -> service.cancelClose(SEP, APPROVER, "늦음", ver(SEP))), "회계에 넘긴 달은");
         refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP))), "이미");
         refused(() -> as(APPROVER, () -> service.finalizeMonth(SEP, APPROVER, ver(SEP))), "회계 검토 전");
