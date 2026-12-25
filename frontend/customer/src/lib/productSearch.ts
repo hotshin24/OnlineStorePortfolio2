@@ -8,7 +8,13 @@ import { measurementOf } from "@/lib/measurement";
 // 상품 찾기 (#1, AI-103~AI-112)의 조건 줄, 더 보기, 정렬, 비교. 모델을 부르지 않고 서버가 준 값만 보인다.
 // 조건을 빼거나 바꾸는 것은 고객이 누를 때만 보낸다. 화면이 스스로 조건을 풀지 않는다.
 
-export type Condition = { kind: string; value: string; must: boolean; label: string };
+/** 조건의 출처 (사진조건-1 A). 서버가 준 것만 보이고, 없거나 모르는 값이면 짐작해 적지 않는다 */
+export const SOURCES = { MESSAGE: "from your message", PHOTO: "from your photo", SUGGESTED: "suggested" } as const;
+export type Source = keyof typeof SOURCES;
+export type Condition = { kind: string; value: string; must: boolean; label: string; source?: Source };
+const KIND_NAMES: Record<string, string> = { CATEGORY: "Type", GENDER: "For", MIN_PRICE: "Price", MAX_PRICE: "Price", PRICE_BELOW: "Price", COLOR: "Color", SIZE: "Size", MATERIAL: "Material" };
+/** "Type: Coat (from your photo)" */
+export const sourced = (c: Condition) => `${KIND_NAMES[c.kind] ? `${KIND_NAMES[c.kind]}: ` : ""}${c.label}${c.source ? ` (${SOURCES[c.source]})` : ""}`;
 export type SearchSort = "MATCH" | "NEW" | "PRICE_ASC";
 export type SearchView = {
   conditions: Condition[]; relaxed: Condition[]; sort: SearchSort;
@@ -32,9 +38,9 @@ export const SEARCH_SORTS: { value: SearchSort; label: string }[] = [
 export const isBudget = (kind: string) => kind === "MAX_PRICE" || kind === "PRICE_BELOW";
 export const MAX_COMPARE = 4;
 
-/** 사진에서 읽은 종류나 색 가운데 찾은 조건에 없는 것. 고객이 다른 색을 말했을 수도 있어 틀렸다고 하지 않고 다르다는 것만 알린다 */
+/** 사진에서 읽은 종류나 색 가운데 찾은 조건에 없는 것. 고객이 글로 다르게 말한 것은 글이 먼저라 뺀다 (사진조건-1 A) */
 export function notFiltered(seen: { type: string | null; color: string | null }, conditions: Condition[]): string[] {
-  const has = (kind: string, code: string) => conditions.some((c) => c.kind === kind && c.value.split(/[/,]/).includes(code));
+  const has = (kind: string, code: string) => conditions.some((c) => c.kind === kind && (c.source === "MESSAGE" || c.value.split(/[/,]/).includes(code)));
   return [seen.type && !has("CATEGORY", seen.type) ? seen.type : null, seen.color && !has("COLOR", seen.color) ? seen.color : null].filter((x): x is string => !!x);
 }
 
@@ -58,7 +64,7 @@ type Row = Record<string, unknown>;
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter((x): x is Row => typeof x === "object" && x !== null) : []);
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
-const conditions = (v: unknown): Condition[] => rows(v).flatMap((c) => (text(c.kind) && text(c.value) && text(c.label) ? [{ kind: text(c.kind)!, value: text(c.value)!, label: text(c.label)!, must: c.must !== false }] : []));
+const conditions = (v: unknown): Condition[] => rows(v).flatMap((c) => (text(c.kind) && text(c.value) && text(c.label) ? [{ kind: text(c.kind)!, value: text(c.value)!, label: text(c.label)!, must: c.must !== false, source: typeof c.source === "string" && Object.hasOwn(SOURCES, c.source) ? (c.source as Source) : undefined }] : []));
 
 /** 답의 선택 단추. 상품 찾기와 스타일리스트가 같은 모양을 쓴다 */
 export function readChoices(raw: unknown): ChoiceSet | null {
