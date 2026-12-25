@@ -23,7 +23,7 @@ class DraftFactsTest {
     void found() {
         for (String s : List.of("Filled with goose down.", "Padded with 100% down.", "A down-filled coat.", "Quilted with feathers.", "Tencel lining.", "Lyocell and ramie.", "Merino wool.",
                 "A water resistant coat.", "A water-repellent shell.", "Stain resistant finish.", "Breathable and wrinkle free.", "UV-protective.", "Thermal insulation.", "Our best selling coat.", "Anti bacterial lining.",
-                "Crafted from Italian wool.", "Handmade in Milan.", "Made in the USA.", "Made in the U.S.A.", "Made in the UK.", "Made in Turkey.", "Made in France with Japanese fabric.", "Made in China.", "Machine washable.", "Pilling-free finish.", "Award-winning design.", "Limited edition.", "The warmest in its class.", "Loved by celebrities.", "Hand-stitched in Naples.", "Wool from Yorkshire."))
+                "Crafted from Italian wool.", "Handmade in Milan.", "Made in the USA.", "Made in the U.S.A.", "Made in the UK.", "Made in Turkey.", "Made in France with Japanese fabric.", "Made in China.", "Machine washable.", "Pilling-free finish.", "Award-winning design.", "Limited edition.", "The warmest in its class.", "Loved by celebrities.", "Hand-stitched in Naples.", "Wool from Yorkshire.", "Dry clean only.", "Dermatologist tested.", "Iron-free.", "Sun protection.", "Pima cotton.", "As seen in Vogue."))
             assertThat(check(s)).as(s).isNotEmpty();
         assertThat(check("Made in France with Japanese fabric.")).containsExactlyInAnyOrder("France", "Japanese");
         assertThat(facts("100% Wool", "이탈리아").toCheck("summaryDesc", "Made in Korea.")).containsExactly("Korea");

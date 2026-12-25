@@ -4,7 +4,7 @@ import type { AiRun } from "./aiRun";
 // 운영 회의실 (켜기-회의 A, AI-226 B, 회의실-화면 A). 갈린 판단과 기준은 서버가 조회한 값으로 만든 것이라 화면은 옮겨 보이기만 한다
 export type Conflict = { styleNo: string; pair: string; sides: { agent: string; fact: string }[] };
 export type Basis = { agent: string; what: string; period: string | null; scope: string | null; readAt: string | null; whole: boolean };
-export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[] };
+export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[] };
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -21,6 +21,7 @@ export function readMeeting(answer: unknown): Meeting | null {
   return {
     conflicts: m.conflicts as Conflict[], notCompared: m.notCompared as string[],
     basis: (m.basis as Obj[]).map((b) => ({ agent: b.agent as string, what: b.what as string, period: opt(b.period), scope: opt(b.scope), readAt: opt(b.readAt), whole: b.whole === true })),
+    order: Array.isArray(m.order) ? m.order.filter(text) : [],   // 없으면 서버가 준 차례 그대로 (AI-142 전의 보고서)
   };
 }
 

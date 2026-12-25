@@ -77,7 +77,7 @@ public class AiCatalog {
             Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"), Map.entry("outfit_sets", "Outfit sets"), Map.entry("choose_item", "Item to add"));
 
     /** 글을 쓰지 않고 항목만 고르는 도우미의 문장표 (AI-141 B). 여기에 있으면 지시문의 답 형식, 답의 모양, 답 검사가 모두 이 방식으로 바뀐다 */
-    private static final Map<String, com.shop.ai.answer.AiPhrases> PHRASES = Map.of();
+    private static final Map<String, com.shop.ai.answer.AiPhrases> PHRASES = Map.of("PRICE_REVIEW", new PricePhrases());
 
     public static com.shop.ai.answer.AiPhrases phrases(String agentCd) { return PHRASES.get(agentCd); }
 
@@ -210,7 +210,7 @@ public class AiCatalog {
         List<String> start = List.of("SALES_ANALYST", "OPERATIONS_ASSISTANT", "PRICE_REVIEW", "DAILY_CHECK_EXPLAINER").stream().flatMap(c -> all.get(c).startPermissions().stream()).distinct().sorted().toList();
         Caps full = new Caps(12, 12, 120_000, 8_000, 60_000, 1_200, BigDecimal.ZERO, PRICES);
         return new AiDefinition("OPERATIONS_MEETING", "운영 회의실", List.of("오늘 아침 회의를 준비해 주세요. 급한 일, 밤사이 검증 결과, 최근 7일 매출을 정리해 주세요.", "지난주 매출을 앞 주와 비교하고 확인할 상품을 정리해 주세요.", "결재할 가격 변경 요청과 그 상품의 재고, 판매 순위를 함께 정리해 주세요."),
-                true, Lane.REALTIME, "ADMIN", AgentTexts.system("OPERATIONS_MEETING") + FORMAT, List.of(), start, LABELS, UNITS, Map.of(),
+                true, Lane.REALTIME, "ADMIN", AgentTexts.system("OPERATIONS_MEETING"), List.of(), start, LABELS, UNITS, Map.of(),
                 new Caps(12, 12, 120_000, 8_000, 60_000, 1_200, full.fullCost(), PRICES), 4, vendor, MODEL, Options.DEFAULT, RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 

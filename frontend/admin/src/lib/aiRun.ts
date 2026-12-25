@@ -155,7 +155,8 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
 
   useEffect(() => {
     try {
-      const slim = turns.filter((t) => !t.photo || t.runNo).slice(-MAX_TURNS).map(({ key, question, context, follow, runNo, photo }) => ({ key, photo, context, runNo, question: runNo ? undefined : question,
+      // 서버가 받지 않은 글(치수, 이름 등)은 두지 않는다. 두면 다시 열 때 저절로 또 보낸다
+      const slim = turns.filter((t) => t.runNo || (!t.photo && t.error?.status !== 400)).slice(-MAX_TURNS).map(({ key, question, context, follow, runNo, photo }) => ({ key, photo, context, runNo, question: runNo ? undefined : question,
         follow: !runNo && follow?.choice ? { choice: follow.choice } : undefined }));   // 상태 토큰은 메모리에만 둔다
       if (slim.length) sessionStorage.setItem(PREFIX + storageKey, JSON.stringify(slim));
       else sessionStorage.removeItem(PREFIX + storageKey);

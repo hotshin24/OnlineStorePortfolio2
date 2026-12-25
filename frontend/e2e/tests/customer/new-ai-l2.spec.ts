@@ -2,12 +2,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { BACKEND, CUSTOMER } from "../../lib/env";
+import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
 import { signedIn } from "../../lib/member";
 
 // 고객 AI 네 화면의 L2 시험 (실제 백엔드·DB + 가짜 모델): 사이즈, 스타일리스트, 사진 검색, 음성(글로). 모델의 답은 scripts/fake-l2.json의 대본이고 기대값은 DB와 상품 API에서 따로 읽는다.
 // 실제 모델의 말이나 사진을 알아보는 힘은 보지 않는다. AI_L2에 STYLIST가 있을 때만 등록
 if (process.env.AI_L2?.includes("STYLIST")) {
+  test.beforeAll(() => startAgents("SIZE_HELPER", "STYLIST", "IMAGE_PRODUCT_FINDER", "VOICE_SHOPPING"));
+
   const STYLE = "MW26FWCT101", H = { "X-Sales-Channel": "PC" };
   const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`${name}_${page.viewportSize()!.width}.png`) });
   const drawer = (page: Page) => page.getByRole("dialog", { name: "Shopping assistant" });
@@ -115,6 +118,8 @@ if (process.env.AI_L2?.includes("STYLIST")) {
 
   test("L2 음성: 모델이 결제했다고 해도 서버의 문장만 보이고 주문은 생기지 않는다", async ({ page }) => {
     test.setTimeout(180_000);
+    // 시험용 크로미움은 소리 기능을 묻는 순간 꺼진다. 여기서는 글로 쓰는 길만 본다
+    await page.addInitScript(() => { for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(window, k, { configurable: true, value: undefined }); });
     await signedIn(page);
     await page.goto(CUSTOMER);
     await page.getByRole("button", { name: "Ask", exact: true }).click();
