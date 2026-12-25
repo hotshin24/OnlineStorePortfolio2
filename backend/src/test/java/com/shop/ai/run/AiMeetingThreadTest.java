@@ -85,8 +85,9 @@ class AiMeetingThreadTest extends AiHostileBase {
     @DisplayName("1차에 갈린 판단이 없던 요청(재고가 넉넉함)도 2차와 3차의 대상으로 이어진다")
     void withoutConflict() {
         pending(COAT);
-        String where = " WHERE SKU_ID IN (SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = 1)";
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 500, SOLD_OUT_AT = NULL, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, '2026-12-01 00:00:00')" + where);
+        String mine = "FROM INV_STOCK t JOIN PRD_SKU k ON k.SKU_ID = t.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = 1";
+        List<Map<String, Object>> before = jdbc.queryForList("SELECT t.STOCK_ID, t.NORMAL_QTY, t.SOLD_OUT_AT, t.FIRST_GENERAL_ORDERABLE_AT " + mine);
+        for (Map<String, Object> s : before) jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 500, SOLD_OUT_AT = NULL, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, '2026-12-01 00:00:00') WHERE STOCK_ID = ?", s.get("STOCK_ID"));
         try {
             AiSubject me = login(1);
             Map<String, Object> r = turn(me, "plain-1", "UNKNOWN", "현재 결재 대기 중인 할인 요청을 검토해 주세요.", null, PRICE, OPS);
@@ -96,8 +97,7 @@ class AiMeetingThreadTest extends AiHostileBase {
             r = turn(me, "plain-3", "ALL", THIRD, r.get("conversationNo"), PRICE);
             assertThat(about(r)).as("3차 " + meeting(r)).containsExactly(COAT_NO);
         } finally {
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY - 500" + where);
-            jdbc.update("UPDATE INV_STOCK SET SOLD_OUT_AT = '2026-12-01 00:00:00'" + where + " AND GENERAL_ORDERABLE_QTY <= 0");
+            for (Map<String, Object> s : before) jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, SOLD_OUT_AT = ?, FIRST_GENERAL_ORDERABLE_AT = ? WHERE STOCK_ID = ?", s.get("NORMAL_QTY"), s.get("SOLD_OUT_AT"), s.get("FIRST_GENERAL_ORDERABLE_AT"), s.get("STOCK_ID"));
         }
     }
 
@@ -150,5 +150,39 @@ class AiMeetingThreadTest extends AiHostileBase {
         r = turn(me, "gone-2", "ONE", SECOND, r.get("conversationNo"), SALES, OPS);
         assertThat(about(r)).as(String.valueOf(meeting(r))).doesNotContain(KNIT_NO);
         assertThat(String.valueOf(meeting(r).get("products"))).doesNotContain(ONE);
+    }
+
+    @Test
+    @DisplayName("3차의 금액: 서버가 쓴 수량, 두 금액, 차이가 DB의 재고와 정가에서 따로 곱한 값과 같다. 재고를 바꾸면 바꾼 값이다")
+    void amounts() {
+        pending(COAT);
+        Map<String, Object> q = jdbc.queryForMap("SELECT MAX_REQUESTED_DISCOUNT_RT M, APPROVAL_BASIS_JSON B FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO = ?", COAT);
+        jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET MAX_REQUESTED_DISCOUNT_RT = 37, APPROVAL_BASIS_JSON = JSON_SET(APPROVAL_BASIS_JSON, '$[0].\"최대 할인율\"', 37.0) WHERE PRICE_CHANGE_REQUEST_NO = ?", COAT);
+        long id = one("SELECT MIN(t.STOCK_ID) FROM INV_STOCK t JOIN PRD_SKU k ON k.SKU_ID = t.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = 1 AND t.GENERAL_ORDERABLE_QTY > 0");
+        try {
+            AiSubject me = login(1);
+            Map<String, Object> r = turn(me, "amt-1", "ONE", COAT + "을 검토해 주세요.", null, PRICE, OPS);
+            r = turn(me, "amt-2", "ONE", SECOND, r.get("conversationNo"), SALES, OPS);
+            for (int more : new int[]{0, 173}) {
+                jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + ? WHERE STOCK_ID = ?", more, id);
+                try {
+                    r = turn(me, "amt-3-" + more, "ONE", THIRD, r.get("conversationNo"), PRICE);
+                    String text = String.valueOf(meeting(r).get("compareText"));
+                    // 서버의 조회식과 다르게: 재고 행마다 정가에서 뺀 값을 곱해 더한다
+                    List<Map<String, Object>> rows = jdbc.queryForList("SELECT t.GENERAL_ORDERABLE_QTY Q, y.LIST_PRICE_AMT P, k.EXTRA_PRICE_AMT X FROM INV_STOCK t JOIN PRD_SKU k ON k.SKU_ID = t.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE y ON y.STYLE_ID = c.STYLE_ID"
+                            + " JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = t.WAREHOUSE_ID WHERE y.STYLE_NO = ? AND w.USE_YN = 'Y' AND k.SALE_STATUS_CD = 'ON_SALE' AND c.SALE_STATUS_CD = 'ON_SALE'", COAT_NO);
+                    long qty = 0, at37 = 0, at30 = 0;
+                    for (Map<String, Object> s : rows) {
+                        long n = Math.max(0, ((Number) s.get("Q")).longValue()), price = ((Number) s.get("P")).longValue(), extra = ((Number) s.get("X")).longValue();
+                        qty += n; at37 += n * (price - price * 37 / 100 + extra); at30 += n * (price - price * 30 / 100 + extra);
+                    }
+                    assertThat(text).as("재고 +" + more + ", 손으로 곱함 " + qty + " / " + at37 + " / " + at30).contains(String.format("%,d", qty), "37%", String.format("%,d원", at37), "30%", String.format("%,d원", at30), String.format("%,d원", at30 - at37));
+                } finally {
+                    jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY - ? WHERE STOCK_ID = ?", more, id);
+                }
+            }
+        } finally {
+            jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET MAX_REQUESTED_DISCOUNT_RT = ?, APPROVAL_BASIS_JSON = ? WHERE PRICE_CHANGE_REQUEST_NO = ?", q.get("M"), q.get("B"), COAT);
+        }
     }
 }
