@@ -123,7 +123,7 @@ export function inquiryErrorText(e: InquiryError): string {
       return "That code isn't right. Check it and try again.";
     case "CODE_EXPIRED":
       return "This code has expired. Send a new one.";
-    case "CODE_LOCKED":
+    case "GUEST_CODE_LOCKED":
       return "Too many tries. Please try again later, or call us.";
     case "RECOVERY_MISMATCH":
       return "The details don't match. Please check them, or call us.";

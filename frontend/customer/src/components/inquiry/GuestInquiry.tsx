@@ -110,7 +110,7 @@ function Editor({ options }: { options: Options }) {
   const problem = error && (
     <>
       {inquiryErrorText(error)}
-      {error.status === 0 && " Please try again."} {error.code?.startsWith("CODE_") && error.code !== "CODE_INVALID" && error.code !== "CODE_EXPIRED" && <Link href="/customer-service">Contact Us</Link>}
+      {error.status === 0 && " Please try again."} {(error.code === "GUEST_CODE_LOCKED" || error.code === "CODE_DAILY_LIMIT") && <Link href="/customer-service">Contact Us</Link>}
     </>
   );
 

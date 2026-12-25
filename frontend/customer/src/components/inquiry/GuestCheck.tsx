@@ -67,7 +67,7 @@ export function GuestCheck() {
 
   const opened = () => (setCode(null), setLost(false), setOpen(true));
   // 남이 일부러 잠가도 주인은 기다리지 않는다: 잠겼거나 그날 문자를 다 쓴 때만 본인인증으로 연다
-  const recovery = ["CODE_LOCKED", "CODE_DAILY_LIMIT", "RECOVERY_MISMATCH"].includes(error?.code ?? "") && (
+  const recovery = ["GUEST_CODE_LOCKED", "CODE_DAILY_LIMIT", "RECOVERY_MISMATCH"].includes(error?.code ?? "") && (
     <div className={styles.tip}>
       <p>If this is your inquiry, you can open it now by verifying your identity. The name and mobile number must match the ones you gave us.</p>
       <button type="button" className={account.btnLine} disabled={busy} onClick={() => setVerifying(true)}>

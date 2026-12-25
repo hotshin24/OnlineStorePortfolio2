@@ -96,7 +96,7 @@ test("[가짜 응답] 비회원 문의: 확인 전에는 번호만 가고, 확�
 
 test("[가짜 응답] 인증번호: 틀림, 만료, 다시 보내기 기다림, 잠김", async ({ page }) => {
   await page.clock.install();
-  await guest(page, { fail: (p, n) => (p === "inquiries/guest" ? (n === 1 ? [400, { code: "CODE_INVALID" }] : [423, { code: "CODE_LOCKED" }]) : undefined), code: { expiresInSec: 90, resendInSec: 60 } });
+  await guest(page, { fail: (p, n) => (p === "inquiries/guest" ? (n === 1 ? [400, { code: "CODE_INVALID" }] : [423, { code: "GUEST_CODE_LOCKED" }]) : undefined), code: { expiresInSec: 90, resendInSec: 60 } });
   await write(page);
   await page.getByRole("button", { name: "Continue" }).click();
   await code(page, "Confirm and send", "111111");
@@ -160,7 +160,7 @@ test("[가짜 응답] 다시 보기의 권한이 끝나면 쓰던 답을 지키�
 });
 
 test("[가짜 응답] 잠겨도 주인은 본인인증으로 바로 연다", async ({ page }) => {
-  const log = await guest(page, { fail: (p, n) => (p.endsWith("/access") ? [423, { code: "CODE_LOCKED" }] : p.endsWith("/recovery") && n === 1 ? [400, { code: "RECOVERY_MISMATCH" }] : undefined) });
+  const log = await guest(page, { fail: (p, n) => (p.endsWith("/access") ? [423, { code: "GUEST_CODE_LOCKED" }] : p.endsWith("/recovery") && n === 1 ? [400, { code: "RECOVERY_MISMATCH" }] : undefined) });
   await page.route("**/api/members/identity-verifications", (r) => json(r, { transactionNo: "T1" }));
   await page.route("**/api/members/identity-verifications/**", (r) => r.fulfill({ status: 204 }));
   await page.goto(`${CUSTOMER}/inquiry/check`);
