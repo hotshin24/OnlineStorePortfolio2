@@ -119,6 +119,8 @@ shop:
       models-dir: ${SHOP_AI_MODELS_DIR:}
       vector-file: ${SHOP_AI_SEARCH_VECTOR_FILE:}    # 다시 만들 수 있는 캐시. 비우면 메모리에만
       least: ${SHOP_AI_SEARCH_LEAST:0}    # 이보다 먼 상품은 의미의 근거가 없다고 본다 [조율용 질문으로 정함]
+      rerank-model: ${SHOP_AI_SEARCH_RERANK_MODEL:}    # 재정렬 모델 이름. 비우면 재정렬만 꺼진다 (검색재정렬-1 A)
+      rerank-top: ${SHOP_AI_SEARCH_RERANK_TOP:10}    # 다시 매길 앞의 상품 수 (2~20) [조율용 질문으로 정함]
   # 개인정보 암호화 키 (공통 결정 5번, IM-23 A). 로컬은 .env, 운영은 KMS 구현으로 바꾼다. 키는 Base64 32바이트: openssl rand -base64 32
   crypto:
     encryption-keys:

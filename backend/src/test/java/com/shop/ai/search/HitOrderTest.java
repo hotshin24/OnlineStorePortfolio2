@@ -41,8 +41,15 @@ class HitOrderTest {
     @Test
     @DisplayName("스위치: HYBRID만 켜지고, 비었거나 모르는 값이면 지금 방법")
     void mode() {
-        for (String m : List.of("CONDITION", "", "hybrid", "VECTOR")) assertThat(new SearchMode().searchRanking(m, "", "", "", 0).order()).as(m).isEmpty();
-        assertThat(new SearchMode().searchRanking("HYBRID", "", "", "", 0).order()).isPresent();
+        for (String m : List.of("CONDITION", "", "hybrid", "VECTOR")) assertThat(new SearchMode().searchRanking(m, "", "", "", 0, "rerank-gte-int8", 10).order()).as(m).isEmpty();
+        assertThat(new SearchMode().searchRanking("HYBRID", "", "", "", 0, "", 10).order()).isPresent();
+        // 재정렬만 끄고 켠다. 모델을 열지 못해도 앞 단계의 차례가 나온다
+        assertThat(new SearchMode().searchRanking("HYBRID", "", "/none", "", 0, "", 10).rerank()).isEmpty();
+        try (SearchMode.Ranking on = new SearchMode().searchRanking("HYBRID", "", "/none", "", 0, "rerank-gte-int8", 10)) {
+            List<HitOrder.Doc> docs = List.of(new HitOrder.Doc("A", "Wool Coat", "", ""), new HitOrder.Doc("B", "Rain Jacket", "", ""));
+            assertThat(on.rerank()).isPresent();
+            assertThat(on.order().orElseThrow().scores("rain", docs)).isEqualTo(new SearchMode().searchRanking("HYBRID", "", "", "", 0, "", 10).order().orElseThrow().scores("rain", docs));
+        }
     }
 
     @Test
