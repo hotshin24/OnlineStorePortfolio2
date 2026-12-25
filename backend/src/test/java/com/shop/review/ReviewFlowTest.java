@@ -514,6 +514,72 @@ class ReviewFlowTest {
         assertThat(out).filteredOn(BusinessException.class::isInstance).hasSize(1);
     }
 
+    /** 반품 확인이 하는 순서 그대로: 주문과 주문 상품 상세를 잠그고 고친 뒤 맨 끝에서 상품평에 알린다. pause 동안 잠금을 쥔 채 기다린다 */
+    private Object returned(Item i, long pause) {
+        inTx(() -> {
+            jdbc.queryForList("SELECT 1 FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", i.orderItemId);
+            jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET RETURNED_QTY = 1, ORDER_ITEM_STATUS_CD = 'RETURNED', PURCHASE_CONFIRMED_AT = NULL, PURCHASE_CONFIRMATION_METHOD_CD = NULL WHERE ORDER_ITEM_ID = ?", i.orderItemId);
+            pause(pause);
+            links.onOrderItemsChanged(List.of(i.orderItemId), NOW);
+            pause(pause);
+        });
+        return "ok";
+    }
+
+    private static void pause(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    @DisplayName("겹침 (3번 요청 ①): 반품 확인과 관리자의 숨김 해제가 어느 쪽이 먼저여도 교착 없이 끝나고, 반품한 상품평은 숨은 채로 남는다")
+    void returnWhileRepublish() throws Exception {
+        for (int n = 1; n <= 8; n++) {
+            Item i = buy(n);
+            long id = write(i);
+            admin.hide(id, ver(id), "OTHER", "다른 상품 이야기", HIDER);
+            int v = ver(id);
+            boolean returnFirst = n % 2 == 0;
+            List<Object> out = together(List.of(
+                    () -> { pause(returnFirst ? 0 : 60); return returned(i, 80); },
+                    () -> { pause(returnFirst ? 60 : 0); admin.republish(id, v); return "ok"; }));
+            assertThat(out).as("차례 " + n).allSatisfy(x -> assertThat("ok".equals(x) || x instanceof BusinessException || x instanceof RowVersionConflictException).as(String.valueOf(x)).isTrue());
+            assertThat(out.getFirst()).as("반품은 상품평 때문에 되돌아가지 않음").isEqualTo("ok");
+            assertThat(statusOf(id)).isEqualTo("HIDDEN");
+        }
+        assertThat(violations(NOW)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("겹침 (3번 요청 ②): 신고한 회원의 탈퇴 확정과 그 상품평의 반품 확인이 겹쳐도 교착 없이 둘 다 끝나고 신고 수가 맞다")
+    void returnWhileReporterWithdraws() throws Exception {
+        for (int n = 1; n <= 4; n++) {
+            Item i = buy(n);
+            long id = write(i), reporter = BASE + n + 4;
+            report(n + 4, id, null);
+            boolean returnFirst = n % 2 == 0;
+            List<Object> out = together(List.of(
+                    () -> { pause(returnFirst ? 0 : 60); return returned(i, 80); },
+                    () -> {
+                        pause(returnFirst ? 60 : 0);
+                        inTx(() -> {
+                            jdbc.queryForList("SELECT 1 FROM MBR_MEMBER WHERE MEMBER_ID = ? FOR UPDATE", reporter);
+                            links.onWithdrawn(reporter, NOW);
+                            pause(80);
+                        });
+                        return "ok";
+                    }));
+            assertThat(out).as("차례 " + n).containsOnly("ok");
+            assertThat(statusOf(id)).isEqualTo("HIDDEN");
+            assertThat(pending(id)).isEmpty();
+            assertThat(jdbc.queryForObject("SELECT OPEN_REPORT_CNT FROM PRM_REVIEW WHERE REVIEW_ID = ?", Integer.class, id)).isZero();
+        }
+        assertThat(violations(NOW)).isEmpty();
+    }
+
     private static List<Object> together(List<Callable<Object>> jobs) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         try (ExecutorService pool = Executors.newFixedThreadPool(jobs.size())) {

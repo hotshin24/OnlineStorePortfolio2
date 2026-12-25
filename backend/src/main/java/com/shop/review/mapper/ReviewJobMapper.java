@@ -33,10 +33,12 @@ public interface ReviewJobMapper {
     int recountHelpful(@Param("reviewId") long reviewId);
     int markHelpfulApplied(@Param("reviewId") long reviewId, @Param("now") LocalDateTime now);
     int countBurst(@Param("reviewId") long reviewId, @Param("from") LocalDateTime from, @Param("joinedAfter") LocalDateTime joinedAfter);
-    int excludeBurst(@Param("reviewId") long reviewId, @Param("from") LocalDateTime from, @Param("joinedAfter") LocalDateTime joinedAfter, @Param("now") LocalDateTime now, @Param("runId") long runId);
+    List<Long> findBurst(@Param("reviewId") long reviewId, @Param("from") LocalDateTime from, @Param("joinedAfter") LocalDateTime joinedAfter);
     int excludeToggling(@Param("reviewId") long reviewId, @Param("limit") int limit, @Param("now") LocalDateTime now, @Param("runId") long runId);
-    int excludeOverDaily(@Param("reviewId") long reviewId, @Param("limit") int limit, @Param("dayStart") LocalDateTime dayStart, @Param("now") LocalDateTime now, @Param("runId") long runId);
-    int releaseHelpful(@Param("reviewId") long reviewId, @Param("memberNo") String memberNo, @Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
+    List<Long> findOverDaily(@Param("reviewId") long reviewId, @Param("limit") int limit, @Param("dayStart") LocalDateTime dayStart);
+    int excludeHelpful(@Param("reviewId") long reviewId, @Param("memberIds") List<Long> memberIds, @Param("reason") String reason, @Param("now") LocalDateTime now, @Param("runId") long runId);
+    Long findMemberId(@Param("memberNo") String memberNo);
+    int releaseHelpful(@Param("reviewId") long reviewId, @Param("memberId") Long memberId, @Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
     List<Map<String, Object>> findExcludedHelpful(@Param("reviewId") long reviewId);
 
     // ---- 정리

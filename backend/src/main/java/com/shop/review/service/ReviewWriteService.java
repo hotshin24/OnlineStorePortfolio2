@@ -229,7 +229,7 @@ public class ReviewWriteService {
 
     private void requireWritable(Purchase p, LocalDateTime now) {
         if (p.remainingQty < 1) throw notWritable("NO_REMAINING_QTY", "취소하거나 반품한 상품에는 쓸 수 없습니다.");
-        if (p.deliveredAt == null || !RECEIVED.contains(p.orderItemStatusCd)) throw notWritable("NOT_DELIVERED", "배송이 끝난 상품에만 쓸 수 있습니다.");
+        if (p.deliveredAt == null || !RECEIVED.contains(p.orderItemStatusCd) || ReviewStateService.factualHold(p) != null) throw notWritable("NOT_DELIVERED", "배송이 끝난 상품에만 쓸 수 있습니다.");
         if (now.isAfter(policy.writableUntil(p.deliveredAt))) throw new BusinessException(ErrorCode.REVIEW_PERIOD_ENDED, "상품평을 쓰거나 고칠 수 있는 기간이 지났습니다.");
     }
 
