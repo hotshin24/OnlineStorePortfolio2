@@ -109,6 +109,7 @@ export function PickupDetailPage() {
   // 이력에는 회수 요청의 상태와 택배 접수의 상태가 함께 온다 (접수의 이력이면 PICKUP_ID가 있음)
   const histStatus = (h: Row, v: unknown) => label(h.PICKUP_ID ? PICKUP_STATUS : PICKUP_REQUEST_STATUS, v);
 
+  const withdrawn = (l: PickupBox["lines"][number]) => data.request.PICKUP_REQUEST_STATUS_CD === "CANCELED" && data.items.some((x) => x.PICKUP_REQUEST_ITEM_ID === l.PICKUP_REQUEST_ITEM_ID);   // 서버와 같은 기준: 취소로 끝난 회수 요청의 상품
   const boxView = (b: PickupBox) => {
     const bid = Number(b.PICKUP_WAYBILL_ID);
     return (
@@ -135,6 +136,7 @@ export function PickupDetailPage() {
                   <tr key={item}>
                     <td className={own.item}>
                       {lineName(l, data.items)}
+                      {withdrawn(l) && <span className={table.badgeStrong}>철회한 상품</span>}
                       {write && (
                         <ActionButtons id={`line-${bid}-${item}`} actions={l.actions} list={[
                           ["CORRECT", "센 수량 정정", () => setOpen({ k: "correct", box: bid, item })],
@@ -304,7 +306,7 @@ export function PickupDetailPage() {
       {open?.k === "count" && box && <CountDialog box={box} items={data.items} onClose={close} onDone={done} />}
       {open?.k === "loss" && box && <LossDialog box={box} items={data.items} onClose={close} onDone={done} />}
       {open?.k === "correct" && box && line && <CorrectDialog box={box} line={line} name={lineName(line, data.items)} onClose={close} onDone={done} />}
-      {open?.k === "difference" && box && line && <DifferenceDialog box={box} line={line} name={lineName(line, data.items)} onClose={close} onDone={done} />}
+      {open?.k === "difference" && box && line && <DifferenceDialog box={box} line={line} withdrawn={withdrawn(line)} name={lineName(line, data.items)} onClose={close} onDone={done} />}
       {excess && <ExcessDialog item={excess} onClose={close} onDone={done} />}
     </>
   );

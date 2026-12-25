@@ -11,6 +11,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "PRD_STYLE", name: "상품 등록·심사", path: "/products/styles", screen: "관리자_상품_화면.pdf" },
       { code: "PRD_PRICE_CHANGE", name: "가격 변경 요청·결재", path: "/products/price-changes", screen: "관리자_가격_화면.pdf" },
       { code: "PRD_MASTER", name: "브랜드·시즌·컬러·관리 분류", path: "/products/masters", screen: "관리자_상품마스터_화면.pdf" },
+      { code: "PRM_DISCOUNT_POLICY", name: "할인·쿠폰", path: "/discounts", screen: "관리자_프로모션_화면.pdf" },   // 22번 (AD-59 A, IM-1405 A)
       { code: "PRM_REVIEW", name: "상품평", path: "/reviews", screen: "관리자_리뷰_화면.pdf" },   // 22번 (AD-56 A, IM-1400 A)
     ],
   },

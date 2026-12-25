@@ -119,14 +119,16 @@ export function CorrectDialog({ box, line, name, onClose, onDone }: Props & { bo
   );
 }
 
-export function DifferenceDialog({ box, line, name, onClose, onDone }: Props & { box: PickupBox; line: Acted; name: string }) {
+/** 철회한 상품이면 판단 근거가 꼭 있어야 한다. 서버도 비면 400 (16번) */
+export function DifferenceDialog({ box, line, name, withdrawn, onClose, onDone }: Props & { box: PickupBox; line: Acted; name: string; withdrawn: boolean }) {
+  const [reason, setReason] = useState("");
   const [v, setV] = useState({ lost: "", notPacked: "", other: "" });
   const [lost, notPacked, other] = [qtyOf(v.lost), qtyOf(v.notPacked), qtyOf(v.other)];
   const short = Number(line.SHORTAGE_QTY ?? 0);
   const full = lost !== null && notPacked !== null && other !== null;
   const sum = (lost ?? 0) + (notPacked ?? 0) + (other ?? 0);
   const m = usePickupAction(
-    () => resolveDifference(Number(box.PICKUP_WAYBILL_ID), Number(line.PICKUP_REQUEST_ITEM_ID), { courierLostQty: lost!, notPackedQty: notPacked!, otherBoxQty: other!, rowVersion: Number(line.ROW_VER) }),
+    () => resolveDifference(Number(box.PICKUP_WAYBILL_ID), Number(line.PICKUP_REQUEST_ITEM_ID), { courierLostQty: lost!, notPackedQty: notPacked!, otherBoxQty: other!, reason: reason.trim() || null, rowVersion: Number(line.ROW_VER) }),
     () => onDone("부족한 까닭을 확정했습니다."),
   );
   const cell = (k: keyof typeof v, text: string) => (
@@ -136,7 +138,7 @@ export function DifferenceDialog({ box, line, name, onClose, onDone }: Props & {
     </label>
   );
   return (
-    <FormDialog id="pickup-difference" title="차이 확정" okText="확정" ok={full && sum === short} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <FormDialog id="pickup-difference" title="차이 확정" okText="확정" ok={full && sum === short && (!withdrawn || reason.trim() !== "")} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>{name} · 담기로 {num(line.BOOKED_QTY)}, 센 수량 {num(line.COUNTED_QTY)}, <b>부족 {num(line.SHORTAGE_QTY)}</b></p>
       <div className={own.three}>
         {cell("lost", "택배사 분실")}
@@ -144,6 +146,8 @@ export function DifferenceDialog({ box, line, name, onClose, onDone }: Props & {
         {cell("other", "다른 박스에서 나옴")}
       </div>
       <p className={form.small} role="status">합계 {sum} / 부족 {short}{full && sum !== short && " · 합계가 부족 수량과 같아야 확정할 수 있습니다."}</p>
+      {withdrawn && <p className={form.notice}>고객이 철회한 상품입니다. 박스에 들어 있었는지 회수 기록과 증거를 보고 정하세요.</p>}
+      <MemoField label={withdrawn ? "판단 근거 (필수)" : "판단 근거"} value={reason} onChange={setReason} maxLength={TEXT_MAX} />
       <p className={form.small}>책임을 정하는 일이라 확정한 사람이 기록에 남습니다.</p>
     </FormDialog>
   );

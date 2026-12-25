@@ -52,6 +52,10 @@ import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
 import { ShipmentListPage } from "./pages/shipments/ShipmentListPage";
 import { NonOrderNewPage } from "./pages/shipments/NonOrderNewPage";
 import { ShipmentDetailPage } from "./pages/shipments/ShipmentDetailPage";
+import { DiscountPolicyListPage } from "./pages/discounts/DiscountPolicyListPage";
+import { DiscountPolicyDetailPage } from "./pages/discounts/DiscountPolicyDetailPage";
+import { MemberCouponPage } from "./pages/discounts/MemberCouponPage";
+import { DiscountPolicyEditPage, DiscountPolicyNewPage } from "./pages/discounts/DiscountPolicyFormPage";
 import { ReviewListPage } from "./pages/reviews/ReviewListPage";
 import { ReviewDetailPage } from "./pages/reviews/ReviewDetailPage";
 import { PickupListPage } from "./pages/pickups/PickupListPage";
@@ -135,6 +139,14 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   PRD_STYLE: [
     { path: "products/styles", element: <StyleListPage /> },
     { path: "products/styles/:styleId", element: <StyleDetailPage /> },
+  ],
+  PRM_DISCOUNT_POLICY: [
+    { path: "discounts", element: <DiscountPolicyListPage key="all" mode="all" /> },
+    { path: "discounts/approvals", element: <DiscountPolicyListPage key="approvals" mode="approvals" /> },
+    { path: "discounts/member-coupons", element: <MemberCouponPage /> },
+    { path: "discounts/new", element: <DiscountPolicyNewPage /> },
+    { path: "discounts/:policyNo", element: <DiscountPolicyDetailPage /> },
+    { path: "discounts/:policyNo/edit", element: <DiscountPolicyEditPage /> },
   ],
   PRM_REVIEW: [
     { path: "reviews", element: <ReviewListPage key="all" mode="all" /> },

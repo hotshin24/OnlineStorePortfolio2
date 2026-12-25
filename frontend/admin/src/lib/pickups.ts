@@ -46,7 +46,7 @@ export const fetchPickup = (id: string, reason: AccessReason): Promise<PickupDet
 export const inputArrival = (box: number, b: { arrivedAt: string; basis: string; rowVersion: number }) => send(`${BOX}/${box}/arrival`, b);
 export const countBox = (box: number, b: { methodCd: string; lines: { pickupRequestItemId: number; countedQty: number; damagedQty: number }[]; rowVersion: number }) => send(`${BOX}/${box}/count`, b);
 export const correctCount = (box: number, item: number, b: { countedQty: number; reason: string; rowVersion: number }) => send(`${BOX}/${box}/items/${item}/count-correction`, b);
-export const resolveDifference = (box: number, item: number, b: { courierLostQty: number; notPackedQty: number; otherBoxQty: number; rowVersion: number }) => send(`${BOX}/${box}/items/${item}/difference`, b);
+export const resolveDifference = (box: number, item: number, b: { courierLostQty: number; notPackedQty: number; otherBoxQty: number; reason: string | null; rowVersion: number }) => send(`${BOX}/${box}/items/${item}/difference`, b);
 export const confirmLoss = (box: number, rowVersion: number) => send(`${BOX}/${box}/loss-confirmation`, { rowVersion });
 export const refreshTracking = (box: number) => send(`${BOX}/${box}/tracking-refresh`);
 export const handleExcess = (item: number, b: { handlingCd: string; rowVersion: number }) => send(`/api/admin/pickup-request-items/${item}/excess-handling`, b);

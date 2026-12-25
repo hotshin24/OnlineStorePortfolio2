@@ -1043,3 +1043,35 @@ export const REVIEW_SIZE_FEEDBACK: CodeList = [["SMALL", "작아요"], ["TRUE_TO
 export const REVIEW_MODERATION_TRIGGER: CodeList = [["REPORT_ACCUMULATED", "신고 누적 (자동)"], ["AUTO_CHECK", "자동 검사"], ["ADMIN", "관리자"], ["RIGHTS_REQUEST", "권리침해 요청"], ["ORDER_RETURNED", "반품 완료 (자동)"], ["SANCTIONED", "작성 제한 제재"]];
 export const REVIEW_MODERATION_STATE: CodeList = [["ACTIVE", "진행 중"], ["REPUBLISHED", "다시 게시"], ["DELETION_CONFIRMED", "삭제 확정"], ["CLOSED_BY_WRITER_DELETION", "작성자 삭제로 끝남"], ["SUPERSEDED", "다른 제한으로 바뀜"]];
 export const REVIEW_PHOTO_INSPECTION: CodeList = [["PENDING", "검사 중"], ["PASSED", "통과"], ["BLOCKED", "차단됨"]];
+
+// 할인·쿠폰 (22번, 서버 com.shop.promotion). 첫 범위는 쿠폰 3종 (IM-1407 A). 고를 수 없는 값은 _PICK 목록에서 뺀다
+export const DISCOUNT_TYPE: CodeList = [["PRODUCT_COUPON", "상품 쿠폰"], ["CART_COUPON", "장바구니 쿠폰"], ["DELIVERY_FEE_COUPON", "배송비 쿠폰"]];
+export const DISCOUNT_BENEFIT: CodeList = [["FIXED_AMOUNT", "정액"], ["RATE", "정률"], ["FREE_SHIPPING", "무료배송"]];
+export const DISCOUNT_STATUS: CodeList = [
+  ["SCHEDULED", "시작 예정"], ["RUNNING", "진행 중"], ["ENDED", "종료"], ["STOPPED", "중지"], ["APPROVAL_PENDING", "결재 대기"], ["APPROVAL_REJECTED", "반려"], ["APPROVAL_REVOKED", "요청 거둠"], ["BUDGET_EXHAUSTED", "예산 소진"], ["ISSUE_EXHAUSTED", "발급 소진"],
+];
+export const DISCOUNT_APPROVAL_STATUS: CodeList = [["PENDING", "결재 대기"], ["APPROVED", "승인"], ["REJECTED", "반려"], ["REVOKED", "요청 거둠"]];
+export const DISCOUNT_APPROVAL_TYPE: CodeList = [["INITIAL_START", "최초 시작"], ["CHANGE_BEFORE_START", "시작 전 변경"], ["CHANGE_AFTER_START", "시작 뒤 변경"]];
+export const DISCOUNT_APPROVAL_TRIGGER: CodeList = [["RATE_EXCEEDED", "할인율이 기준을 넘음"], ["COST_EXCEEDED", "비용이 기준을 넘음"], ["COST_NOT_CALCULABLE", "비용을 계산할 수 없음"], ["RATE_COST_EXCEEDED", "할인율과 비용이 기준을 넘음"], ["RATE_EXCEEDED_COST_NOT_CALCULABLE", "할인율이 기준을 넘고 비용을 계산할 수 없음"]];
+export const DISCOUNT_COST_BASIS: CodeList = [["BUDGET_AMOUNT", "예산 금액"], ["ISSUE_LIMIT", "총 발급 수 × 한 장의 최대 할인액"], ["NO_ISSUE_LIMIT", "총 발급 수를 정하지 않음"], ["NO_MAX_DISCOUNT", "한 장의 최대 할인액을 알 수 없음"], ["NO_BUDGET", "예산을 정하지 않음"]];
+export const DISCOUNT_REJECTION_REASON: CodeList = [["DISCOUNT_TOO_HIGH", "할인 과다"], ["COST_TOO_HIGH", "비용 과다"], ["TARGET_INAPPROPRIATE", "대상 부적절"], ["INSUFFICIENT_BASIS", "근거 부족"], ["OTHER", "기타"]];
+export const DISCOUNT_STOP_REASON: CodeList = [["PLANNED_END", "정상 조기 종료"], ["INPUT_ERROR", "입력 오류"], ["OTHER", "기타"]];
+export const COUPON_ISSUE_METHOD: CodeList = [["AUTO", "자동 발급"], ["DOWNLOAD", "다운로드"], ["CODE_ENTRY", "코드 입력"], ["ADMIN_GRANT", "관리자 지급"]];
+export const COUPON_ISSUE_METHOD_PICK = COUPON_ISSUE_METHOD.filter(([c]) => c === "CODE_ENTRY" || c === "ADMIN_GRANT");
+export const COUPON_USAGE_PERIOD: CodeList = [["FIXED_END", "정한 날까지"], ["DAYS_AFTER_ISSUE", "받은 날부터 며칠"]];
+export const COUPON_LIMIT_PERIOD: CodeList = [["ALL", "전체 기간"], ["YEAR", "해마다"], ["MONTH", "달마다"]];
+export const DISCOUNT_TARGET_TYPE: CodeList = [["STYLE", "상품"], ["STYLE_COLOR", "상품의 컬러"], ["CATEGORY", "관리 분류"], ["BRAND", "브랜드"], ["SEASON", "시즌"], ["MEMBER_GRADE", "회원 등급"]];
+export const DISCOUNT_INCLUSION: CodeList = [["INCLUDE", "포함"], ["EXCLUDE", "제외"]];
+export const COUPON_GRANT_RESULT: CodeList = [
+  ["ISSUED", "지급함"], ["ALREADY_ISSUED", "이미 지급함 (이번 요청)"], ["MEMBER_NOT_FOUND", "없는 회원번호"], ["COUPON_MEMBER_NOT_ELIGIBLE", "이 쿠폰의 조건에 맞지 않는 회원"], ["COUPON_LIMIT_REACHED", "1인 한도만큼 받음"],
+  ["COUPON_SOLD_OUT", "총 발급 수나 예산을 다 씀"], ["COUPON_NOT_ISSUABLE", "지금 발급할 수 없는 정책"], ["COUPON_ISSUE_CONFLICT", "같은 요청으로 다른 쿠폰이 있음"],
+];
+export const DISCOUNT_EXCLUSION_REASON: CodeList = [["NEW_ARRIVAL", "신상품"], ["LIMITED_EDITION", "한정판"], ["ALREADY_DISCOUNTED", "이미 특가"], ["LOW_MARGIN", "마진 부족"], ["BRAND_REQUEST", "브랜드 요청"], ["OTHER", "기타"]];
+export const COUPON_STATUS: CodeList = [["AVAILABLE", "사용 가능"], ["RESERVED", "결제 대기 주문이 잡음"], ["USED", "사용함"], ["EXPIRED", "만료"], ["REVOKED", "거둠"]];
+export const COUPON_ISSUE_ROUTE: CodeList = [
+  ["JOIN", "가입"], ["FIRST_PURCHASE", "첫 구매"], ["BIRTHDAY", "생일"], ["GRADE_COUPON_PACK", "등급 쿠폰팩"], ["DOWNLOAD", "다운로드"], ["CODE_ENTRY", "코드 입력"], ["ADMIN_GRANT", "관리자 지급"], ["CLAIM_COMPENSATION", "클레임 보상"],
+];
+export const COUPON_EVENT: CodeList = [["ISSUED", "발급"], ["RESERVED", "주문이 잡음"], ["RESERVATION_RELEASED", "주문에서 풀림"], ["USED", "사용"], ["RESTORED", "복원"], ["EXPIRED", "만료"], ["REVOKED", "거둠"], ["MEMBER_MERGED", "회원 병합으로 옮김"]];
+export const COUPON_EVENT_REASON: CodeList = [
+  ["PAYMENT_EXPIRED", "결제 기한 지남"], ["PAYMENT_FAILED", "결제 실패"], ["CANCELED_BEFORE_PAYMENT", "결제 전 취소"], ["ORDER_CANCELED", "주문 취소"], ["ORDER_RETURNED", "반품"], ["MERGE_LIMIT", "병합 뒤 한도 넘음"], ["POLICY_STOPPED", "정책 중지"], ["ADMIN_REVOKED", "관리자가 거둠"],
+];

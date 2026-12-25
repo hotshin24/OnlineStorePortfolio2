@@ -275,7 +275,24 @@ test("차이 확정: 세 까닭의 합계가 부족과 같아야 보낸다", asy
   await d.getByRole("textbox", { name: "다른 박스에서 나옴" }).fill("1");
   await ok.click();
   await expect(d).toHaveCount(0);
-  expect(sent[0].body).toEqual({ courierLostQty: 1, notPackedQty: 0, otherBoxQty: 1, rowVersion: 3 });
+  expect(sent[0].body).toEqual({ courierLostQty: 1, notPackedQty: 0, otherBoxQty: 1, reason: null, rowVersion: 3 });
+});
+
+test("차이 확정: 철회한 상품이면 따로 보이고, 판단 근거를 적어야 보낸다", async ({ page }) => {
+  const lines = [line(1, { COUNTED_QTY: 0, SHORTAGE_QTY: 2, ROW_VER: 3, actions: { RESOLVE: null } }), line(2)];
+  const { sent } = await setup(page, WRITE, () => ({ ...base, request: { ...base.request, PICKUP_REQUEST_STATUS_CD: "CANCELED" }, items: [item(1, "울 코트")], boxes: [box(71, "600000000001", lines, {})] }));
+  await open(page);
+  await expect(page.getByRole("region", { name: "박스 600000000001 상품" }).getByText("철회한 상품")).toHaveCount(1);
+  await btn(page, "차이 확정").click();
+  const d = dialog(page), ok = d.getByRole("button", { name: "확정", exact: true });
+  await d.getByRole("textbox", { name: "택배사 분실" }).fill("2");
+  await d.getByRole("textbox", { name: "고객 미동봉" }).fill("0");
+  await d.getByRole("textbox", { name: "다른 박스에서 나옴" }).fill("0");
+  await expect(ok).toBeDisabled();
+  await d.getByRole("textbox", { name: "판단 근거 (필수)" }).fill("집화 사진에 상품이 보임");
+  await ok.click();
+  await expect(d).toHaveCount(0);
+  expect(sent[0].body).toMatchObject({ courierLostQty: 2, reason: "집화 사진에 상품이 보임" });
 });
 
 test("접수: 접수할 수 있는 수량을 넘지 못하고, 답이 없으면 다시 접수하지 말라고 한다", async ({ page }) => {
