@@ -1,5 +1,6 @@
 # 1차 앱·프로시저가 읽지 않는 정책값 (공통코드 시드에는 있음). 구현 결정 IM-966 B의 "2차 표시 키 목록" 단일 출처.
 # 읽는 곳: 3번 백엔드 정책 키 대조 시험, 2번 ddl/verify.py, util/policy_range.py later_keys(). 키를 1차에서 읽게 되면 이 줄을 지운다.
+# 2~4차(next)에서는 서버가 아직 없는 값과, PolicyKey 필수 목록 밖에서 바로 읽는 값도 여기 적는다. 서버를 만들어 PolicyKey에 넣는 세션이 그 줄을 지운다.
 # 열: 정책 그룹	정책 키	쓰기 시작 차수	사유
 ORDER_POLICY	PAYMENT_DUE_ONE_CLICK	2차	원클릭 결제 2차 (결제 PYC-228 A)
 ORDER_POLICY	PAYMENT_DUE_VIRTUAL_ACCOUNT	2차	가상계좌 2차 (PYC-228 A)
@@ -15,3 +16,37 @@ STOCK_POLICY	DAILY_CLOSING_TIME	2차	일 스냅샷·실물 대사 2차 (배치 B
 STOCK_POLICY	INSPECTION_BACKLOG_DAYS	2차	검수 대기 적체 감시 2차 (1차 감시 신호는 창고 이동 도착 기한만, IC-540 A)
 STOCK_POLICY	RESTOCK_DEMAND_COUNT	2차	재입고 수요 신호 2차 (IC-540 A)
 STOCK_POLICY	INBOUND_WAIT_DUE_DAYS	2차	입고 예정 예약(예약 판매) 2차 (상품 PC-359 A)
+REVIEW_POLICY	REVIEW_VIDEO_MAX_CNT	3차 이후	영상은 이번 범위에서 받지 않음 (PM-415 A)
+REVIEW_POLICY	REVIEW_AGGREGATE_INTERVAL	3차 이후	주기는 DB 이벤트에 적혀 있고 이 값은 안내용 (PM-131 A)
+CLAIM_POLICY	CLAIM_PICKUP_LIMIT_DAYS	2차	회수 기한 알림 서버를 만들 때 (16번)
+DELIVERY_POLICY	ACCIDENT_NOTICE_PERIOD	2차	배송 사고 서버(AccidentService)가 그룹에서 바로 읽음. 없으면 그 처리만 거절
+DELIVERY_POLICY	COMPENSATION_DUE_PERIOD	2차	배송 사고 서버(AccidentService)가 그룹에서 바로 읽음. 없으면 그 처리만 거절
+DELIVERY_POLICY	COURIER_LIABILITY_PERIOD	2차	배송 사고 서버(AccidentService)가 그룹에서 바로 읽음. 없으면 그 처리만 거절
+DELIVERY_POLICY	COURIER_LOG_RETENTION	2차	파티션 정리 프로시저(V77)가 표 목록에서 골라 읽음
+DELIVERY_POLICY	PICKUP_RETRY_MAX	2차	회수 다시 접수 서버를 만들 때 (DC-267, 16번)
+DISPLAY_POLICY	PUBLISH_RETENTION_PERIOD	3차	기획전 게시 이력 정리 서버를 만들 때 (18번)
+INQUIRY_POLICY	INQUIRY_ATTACHMENT_MAX_CNT	3차	고객센터 서버를 만들 때 (18번)
+INQUIRY_POLICY	INQUIRY_ATTACHMENT_MAX_SIZE	3차	고객센터 서버를 만들 때 (18번)
+INQUIRY_POLICY	INQUIRY_DEADLINE_ALERT_HOURS	3차	고객센터 서버를 만들 때 (18번)
+INQUIRY_POLICY	INQUIRY_NO_RESPONSE_CLOSE_PERIOD	3차	고객센터 서버를 만들 때 (18번)
+INQUIRY_POLICY	INQUIRY_REOPEN_PERIOD	3차	고객센터 서버를 만들 때 (18번)
+INQUIRY_POLICY	PRODUCT_QNA_DAILY_LIMIT	3차	고객센터 서버를 만들 때 (18번)
+MEMBER_POLICY	RESTOCK_REQUEST_MAX_COUNT	3차	재입고 알림 서버를 만들 때 (26번)
+MEMBER_POLICY	RESTOCK_REQUEST_VALID_PERIOD	3차	재입고 알림 서버를 만들 때 (26번)
+MEMBER_POLICY	RESTOCK_SEND_MULTIPLIER	3차	재입고 알림 서버를 만들 때 (26번)
+MEMBER_POLICY	RESTOCK_SENT_RETENTION	3차	재입고 알림 서버를 만들 때 (26번)
+PAYMENT_POLICY	ADMIN_GRANT_APPROVAL_LIMIT_AMT	2차	적립금·예치금·대사 서버를 만들 때 (15번)
+PAYMENT_POLICY	ADMIN_GRANT_SUM_DAYS	2차	적립금·예치금·대사 서버를 만들 때 (15번)
+PAYMENT_POLICY	LEDGER_RETENTION	2차	적립금·예치금·대사 서버를 만들 때 (15번)
+PAYMENT_POLICY	PG_API_LOG_RETENTION	2차	파티션 정리 프로시저(V77)가 표 목록에서 골라 읽음
+PAYMENT_POLICY	PG_PERF_AGG_RETENTION	2차	파티션 정리 프로시저(V77)가 표 목록에서 골라 읽음
+PAYMENT_POLICY	POINT_RESTORE_GRACE_DAYS	2차	적립금·예치금·대사 서버를 만들 때 (15번)
+PAYMENT_POLICY	RECON_RETENTION	2차	적립금·예치금·대사 서버를 만들 때 (15번)
+PROMOTION_POLICY	APPROVAL_BUDGET_AMT_LIMIT	2차	프로모션 서버(PromotionPolicy)가 바로 읽음. 없어도 앱이 뜸
+PROMOTION_POLICY	APPROVAL_DISCOUNT_RT_LIMIT	2차	프로모션 서버(PromotionPolicy)가 바로 읽음. 없어도 앱이 뜸
+PROMOTION_POLICY	BUDGET_AGGREGATION_INTERVAL	2차	할인 실적·등급 할인 제외 서버를 만들 때 (20번, 16번)
+PROMOTION_POLICY	GRADE_EXCLUSION_DISCOUNT_RT	2차	할인 실적·등급 할인 제외 서버를 만들 때 (20번, 16번)
+PROMOTION_POLICY	GRADE_EXCLUSION_RELEASE_DAYS	2차	할인 실적·등급 할인 제외 서버를 만들 때 (20번, 16번)
+SOURCING_POLICY	INSPECTION_NOTICE_DUE_DAYS	4차	생산·소싱 서버를 만들 때 (19번)
+SOURCING_POLICY	SUBCONTRACT_PAYMENT_DUE_DAYS	4차	생산·소싱 서버를 만들 때 (19번)
+SOURCING_POLICY	SUPPLIER_CONTACT_RETENTION	4차	생산·소싱 서버를 만들 때 (19번)
