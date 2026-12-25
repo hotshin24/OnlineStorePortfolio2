@@ -8,6 +8,8 @@ import com.shop.batch.BatchRunner.Outcome;
 import com.shop.inquiry.InquiryPolicy;
 import com.shop.inquiry.domain.InquiryRows.Attachment;
 import com.shop.inquiry.domain.InquiryRows.Inquiry;
+import com.shop.inquiry.domain.GuestRows.LegalRequest;
+import com.shop.inquiry.mapper.GuestInquiryMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
 import com.shop.inquiry.mapper.QuestionMapper;
 import com.shop.notification.domain.NotificationType;
@@ -36,6 +38,7 @@ public class InquiryJobs {
 
     private final BatchRunner runner;
     private final InquiryMapper mapper;
+    private final GuestInquiryMapper guests;
     private final QuestionMapper questions;
     private final InquiryService inquiries;
     private final InquiryFiles files;
@@ -43,10 +46,11 @@ public class InquiryJobs {
     private final NotificationService notifications;
     private final TransactionTemplate tx;
 
-    public InquiryJobs(BatchRunner runner, InquiryMapper mapper, QuestionMapper questions, InquiryService inquiries, InquiryFiles files, InquiryPolicy policy, NotificationService notifications,
+    public InquiryJobs(BatchRunner runner, InquiryMapper mapper, GuestInquiryMapper guests, QuestionMapper questions, InquiryService inquiries, InquiryFiles files, InquiryPolicy policy, NotificationService notifications,
                        PlatformTransactionManager tm) {
         this.runner = runner;
         this.mapper = mapper;
+        this.guests = guests;
         this.questions = questions;
         this.inquiries = inquiries;
         this.files = files;
@@ -95,6 +99,11 @@ public class InquiryJobs {
                     ctx.count("held_by_claim_or_refund");
                     return Outcome.SKIPPED;
                 }
+                LegalRequest legal = guests.findLegal(id);   // 되물은 채 답이 없어도 법정 요구의 결과는 정해야 한다
+                if (legal != null && !legal.settled()) {
+                    ctx.count("held_by_legal_request");
+                    return Outcome.SKIPPED;
+                }
                 inquiries.end(q, "CLOSED", isAnswered ? "ANSWER_PERIOD_PASSED" : "NO_CUSTOMER_RESPONSE", null, inquiries.now());
                 inquiries.systemMessage(id, "AUTO_CLOSED", null, inquiries.now());
                 return Outcome.SUCCESS;
@@ -120,6 +129,8 @@ public class InquiryJobs {
                     if (mapper.lock(id) == null) return Outcome.SKIPPED;
                     if (!mapper.findFilesToDelete(id, 1).isEmpty()) return Outcome.failed("FILE_REMAINS");
                     for (String[] r : REFERENCES) mapper.clearReference(r[0], r[1], id);
+                    guests.deleteLegal(id);
+                    guests.deleteApplicant(id);
                     mapper.deleteAttachments(id);
                     mapper.deleteMessages(id);
                     mapper.deleteHistory(id);

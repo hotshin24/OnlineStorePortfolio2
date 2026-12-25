@@ -234,6 +234,7 @@ public class NotificationService {
         switch (to.typeCd()) {
             case "MEMBER" -> r.memberId = to.id();
             case "ADMIN" -> r.adminUserId = to.id();
+            case "GUEST_INQUIRER" -> {}
             default -> r.orderId = to.id();
         }
     }

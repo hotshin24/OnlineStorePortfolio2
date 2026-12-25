@@ -30,8 +30,10 @@ public class IdentityVerificationService {
     public static final String RESET_PASSWORD = "RESET_PASSWORD";
     public static final String UNLOCK_LOGIN = "UNLOCK_LOGIN";
     public static final String UPDATE_IDENTITY_INFO = "UPDATE_IDENTITY_INFO";
+    /** 잠긴 비회원 문의를 주인이 여는 데만 쓴다 (고객센터 CL-227 수정 A) */
+    public static final String GUEST_INQUIRY_RECOVERY = "GUEST_INQUIRY_RECOVERY";
     /** 이번에 여는 목적 (휴면 해제·소셜 복구·결제 PIN·법정대리인·비회원은 2차) */
-    public static final Set<String> PURPOSES = Set.of(JOIN, FIND_EMAIL, RESET_PASSWORD, UNLOCK_LOGIN, UPDATE_IDENTITY_INFO);
+    public static final Set<String> PURPOSES = Set.of(JOIN, FIND_EMAIL, RESET_PASSWORD, UNLOCK_LOGIN, UPDATE_IDENTITY_INFO, GUEST_INQUIRY_RECOVERY);
 
     private final IdentityVerificationClient client;
     private final IdentityVerificationLogMapper logs;
