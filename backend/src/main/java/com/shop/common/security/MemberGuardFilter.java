@@ -25,7 +25,7 @@ class MemberGuardFilter extends OncePerRequestFilter {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (guard != null && auth != null && auth.getPrincipal() instanceof Jwt jwt) {
             MemberAccessGuard.Denial d = guard.check(Long.parseLong(jwt.getSubject()),
-                    jwt.getClaim(JwtService.DEVICE) instanceof Number n ? n.longValue() : null, req.getMethod(), req.getRequestURI());
+                    jwt.getClaim(JwtService.DEVICE) instanceof Number n ? n.longValue() : null, jwt.getClaimAsString(JwtService.SESSION), req.getMethod(), req.getRequestURI());
             if (d != null) {
                 ProblemResponses.write(res, d.code(), d.detail());
                 return;

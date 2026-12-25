@@ -33,9 +33,9 @@ public class MemberGuard implements MemberAccessGuard {
             "POST /api/members/identity-verifications");
 
     @Override
-    public Denial check(long memberId, Long deviceId, String method, String path) {
-        GuardState g = mapper.findGuardState(memberId, deviceId);
-        if (g != null && "Y".equals(g.adminLoggedOutYn)) return new Denial(ErrorCode.UNAUTHORIZED, "로그아웃된 기기입니다. 다시 로그인하세요.");
+    public Denial check(long memberId, Long deviceId, String session, String method, String path) {
+        GuardState g = mapper.findGuardState(memberId, deviceId, session);
+        if (g != null && "Y".equals(g.loggedOutYn)) return new Denial(ErrorCode.UNAUTHORIZED, "로그아웃된 기기입니다. 다시 로그인하세요.");
         String status = g == null ? null : g.memberStatusCd;
         String p = path.endsWith("/") && path.length() > 1 ? path.substring(0, path.length() - 1) : path;
         if ("ACTIVE".equals(status)) {
