@@ -335,10 +335,10 @@ class DisplayFlowTest {
         fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> run(other, () -> exhibitions.approve(id, ver(id), null, null, other)));
         approve(id, null, null);
         clock.set(NOW.plusMinutes(1));
-        run(APPROVER, () -> exhibitions.update(id, input(ver(id), "7번이 고침", NOW.minusHours(1), null), APPROVER));
+        run(APPROVER, () -> exhibitions.update(id, input(ver(id), "7번이 고침", NOW.minusHours(1), null, tab(null, "코트", item(1))), APPROVER));
         fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> approve(id, "WORDING_CHANGE", null));
         run(WRITER, () -> exhibitions.reject(id, ver(id), "한 줄 더"));
-        run(other, () -> exhibitions.update(id, input(ver(id), "9번이 이어서 고침", NOW.minusHours(1), null), other));
+        run(other, () -> exhibitions.update(id, input(ver(id), "9번이 이어서 고침", NOW.minusHours(1), null, tab(null, "코트", item(1))), other));
         run(other, () -> exhibitions.requestReview(id, ver(id), other));
         fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> approve(id, "WORDING_CHANGE", null));   // 7번은 앞에서 고쳤다
         run(WRITER, () -> exhibitions.approve(id, ver(id), "WORDING_CHANGE", null, WRITER));   // 1번이 쓴 것은 지난번 승인으로 끝났다

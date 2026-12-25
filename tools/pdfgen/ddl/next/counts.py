@@ -4,6 +4,8 @@ import glob, os, re, sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *['..'] * 4))
 T = os.path.join(ROOT, 'backend/src/test/java/com/shop/common/MigrationTest.java')
 fs = [f for f in glob.glob(os.path.join(ROOT, 'db/migration/V*.sql')) if not os.path.basename(f).startswith('._')]
+num = [re.match(r'V(\d+)__', os.path.basename(f))[1] for f in fs]; dup = sorted({x for x in num if num.count(x) > 1}, key=int)
+if dup: sys.exit('같은 번호의 V 파일이 둘 이상: ' + ', '.join('V' + x for x in dup) + '. Flyway가 시작하지 못한다. 하나를 새 번호로 옮긴다')
 n = {}; sql = {f: open(f, encoding='utf-8').read() for f in fs}
 for q in sql.values():
     for t, b in re.findall(r'^INSERT INTO (\w+) [^;]*?VALUES\s*(.*?);[ \t]*\n', q, re.S | re.M): n[t] = n.get(t, 0) + max(1, len(re.findall(r'(?m)^\(', b)))
