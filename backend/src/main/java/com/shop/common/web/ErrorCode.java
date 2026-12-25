@@ -430,6 +430,9 @@ public enum ErrorCode {
     RECEIPT_QTY_EXCEEDED(HttpStatus.CONFLICT),             // 예정보다 많이 받거나 받은 것보다 많이 검수함
     PRODUCT_ALERT_NOT_SOLD_OUT(HttpStatus.CONFLICT),       // 재입고 알림: 지금 살 수 있거나 아직 팔지 않는 사이즈 (3차)
     PRODUCT_ALERT_ALREADY_ON_SALE(HttpStatus.CONFLICT),    // 발매 알림: 이미 판매를 시작한 컬러 (3차)
+    CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND),             // 장바구니에 없거나 남의 줄 (2차)
+    CART_FULL(HttpStatus.CONFLICT),                        // 장바구니 줄 수가 한도에 닿음. limit 칸에 한도 (2차)
+    CART_QTY_EXCEEDED(HttpStatus.CONFLICT),                // 한 상품의 수량이 한도를 넘음. limit 칸에 한도 (2차)
     PRODUCT_ALERT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),     // 재입고 신청이 회원당 한도에 닿음. limit 칸에 한도 (3차)
     // 회원 제재 (2차 회원, C-314 A, C-315 A)
     SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND),              // 회원이나 제재가 없음

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.cart.CartMapper">
+
+    <sql id="cols">CART_ID, MEMBER_ID, SKU_ID, ITEM_QTY, ADDED_SALE_PRICE_AMT, ADDED_DISPLAY_PRICE_AMT, ADDED_THUMBNAIL_URL, ADDED_SOURCE_TYPE_CD, EXHIBITION_ID,
+        LAST_CART_ACTIVITY_AT, RESTOCK_REQUESTED_YN</sql>
+    <sql id="by">UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}</sql>
+    <!-- 신청이 살아 있는가: 기다리거나 보내는 중 -->
+    <sql id="requested">EXISTS (SELECT 1 FROM MBR_PRODUCT_NOTIFICATION_REQUEST r WHERE r.MEMBER_ID = c.MEMBER_ID AND r.SKU_ID = c.SKU_ID
+        AND r.NOTIFICATION_REQUEST_TYPE_CD = 'RESTOCK' AND r.REQUEST_STATUS_CD IN ('WAITING', 'SEND_REQUESTED'))</sql>
+
+    <sql id="wanted"><choose><when test="skuIds.isEmpty()">'N'</when><otherwise>IF(SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>, 'Y', 'N')</otherwise></choose></sql>
+
+    <select id="list" resultType="com.shop.cart.CartMapper$Row">
+        SELECT <include refid="cols"/> FROM ORD_CART WHERE MEMBER_ID = #{memberId} ORDER BY LAST_CART_ACTIVITY_AT DESC, CART_ID DESC
+    </select>
+
+    <select id="find" resultType="com.shop.cart.CartMapper$Row">
+        SELECT <include refid="cols"/> FROM ORD_CART WHERE CART_ID = #{cartId} AND MEMBER_ID = #{memberId}
+    </select>
+
+    <select id="findBySku" resultType="com.shop.cart.CartMapper$Row">
+        SELECT <include refid="cols"/> FROM ORD_CART WHERE MEMBER_ID = #{memberId} AND SKU_ID = #{skuId}
+    </select>
+
+    <select id="count" resultType="int">SELECT COUNT(*) FROM ORD_CART WHERE MEMBER_ID = #{memberId}</select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="cartId" keyColumn="CART_ID">
+        INSERT INTO ORD_CART (MEMBER_ID, SKU_ID, ITEM_QTY, ADDED_SALE_PRICE_AMT, ADDED_DISPLAY_PRICE_AMT, ADDED_THUMBNAIL_URL, ADDED_SOURCE_TYPE_CD, EXHIBITION_ID,
+                              LAST_CART_ACTIVITY_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{skuId}, #{itemQty}, #{addedSalePriceAmt}, #{addedDisplayPriceAmt}, #{addedThumbnailUrl}, #{addedSourceTypeCd}, #{exhibitionId},
+                #{lastCartActivityAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="update">
+        UPDATE ORD_CART
+           SET SELECTED_MEMBER_COUPON_ID = IF(SKU_ID = #{skuId}, SELECTED_MEMBER_COUPON_ID, NULL), SKU_ID = #{skuId}, ITEM_QTY = #{itemQty},
+               ADDED_SALE_PRICE_AMT = #{addedSalePriceAmt}, ADDED_DISPLAY_PRICE_AMT = #{addedDisplayPriceAmt}, ADDED_THUMBNAIL_URL = #{addedThumbnailUrl},
+               ADDED_SOURCE_TYPE_CD = #{addedSourceTypeCd}, EXHIBITION_ID = #{exhibitionId}, DISPLAY_CONTENT_ID = NULL, AFFILIATE_ID = NULL,
+               PRICE_DROP_NOTIFIED_AT = NULL, PRICE_DROP_NOTIFIED_PRICE_AMT = NULL, LAST_CART_ACTIVITY_AT = #{lastCartActivityAt}, <include refid="by"/>
+         WHERE CART_ID = #{cartId} AND MEMBER_ID = #{memberId}
+    </update>
+
+    <update id="updateQty">
+        UPDATE ORD_CART SET ITEM_QTY = #{itemQty}, LAST_CART_ACTIVITY_AT = #{lastCartActivityAt}, <include refid="by"/> WHERE CART_ID = #{cartId} AND MEMBER_ID = #{memberId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM ORD_CART WHERE MEMBER_ID = #{memberId} AND CART_ID IN <foreach collection="cartIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <delete id="deleteOfMember">DELETE FROM ORD_CART WHERE MEMBER_ID = #{memberId}</delete>
+
+    <select id="findOrderedSkus" resultType="long">
+        SELECT i.SKU_ID FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID WHERE o.ORDER_ID = #{orderId} AND o.ORDER_ENTRY_PATH_CD = 'CART'
+    </select>
+
+    <delete id="deleteOrdered">
+        DELETE FROM ORD_CART WHERE MEMBER_ID = #{memberId} AND SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND LAST_CART_ACTIVITY_AT &lt;= (SELECT o.ORDERED_AT FROM ORD_ORDER o WHERE o.ORDER_ID = #{orderId})
+    </delete>
+
+    <!-- 읽기와 쓰기를 나눈다: UPDATE 안에서 신청 표를 읽으면 그 행을 공유로 잠가, 신청 → 장바구니 순서로 잠그는 발송 결과 반영과 교착이 날 수 있다 -->
+    <select id="findRequestedSkus" resultType="long">
+        SELECT c.SKU_ID FROM ORD_CART c WHERE c.MEMBER_ID = #{memberId} AND <include refid="requested"/>
+    </select>
+
+    <update id="markRestock">
+        UPDATE ORD_CART
+           SET RESTOCK_REQUESTED_YN = <include refid="wanted"/>, UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
+         WHERE MEMBER_ID = #{memberId} AND RESTOCK_REQUESTED_YN &lt;&gt; <include refid="wanted"/>
+    </update>
+
+    <select id="findStaleRestock" resultType="long">
+        SELECT c.CART_ID FROM ORD_CART c WHERE c.RESTOCK_REQUESTED_YN = 'Y' AND NOT <include refid="requested"/> ORDER BY c.CART_ID LIMIT 5000
+    </select>
+
+    <update id="clearRestock">
+        UPDATE ORD_CART SET RESTOCK_REQUESTED_YN = 'N', UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
+         WHERE CART_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+</mapper>

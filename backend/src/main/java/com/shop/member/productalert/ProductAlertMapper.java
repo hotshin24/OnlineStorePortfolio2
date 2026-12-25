@@ -66,12 +66,17 @@ public interface ProductAlertMapper {
     List<Long> findWaitingByColor(@Param("styleColorId") long styleColorId, @Param("after") long after, @Param("limit") int limit);
 
     /** 읽은 뒤 바뀌지 않은 대기 행만 잠근다. 다른 작업이 잡았으면 건너뛰고 null */
+    int resumeRestock(@Param("memberId") long memberId, @Param("now") LocalDateTime now, @Param("w") com.shop.common.persistence.Audited w);
+    int resumeLaunch(@Param("memberId") long memberId, @Param("now") LocalDateTime now, @Param("w") com.shop.common.persistence.Audited w);
     Long lockWaiting(@Param("id") long id, @Param("requestedAt") LocalDateTime requestedAt);
 
     int markSendRequested(Row row);
 
     /** 발송 번호가 같은 행만. 늦게 온 옛 결과는 0행 */
     int markSent(Row row);
+
+    /** 보내기 직전에 멈춘 신청을 대기로 되돌린다 */
+    int backToWaiting(Row row);
 
     /** 발송 행이 모두 실패로 끝난 신청 */
     List<Row> findFailedSends(@Param("limit") int limit);

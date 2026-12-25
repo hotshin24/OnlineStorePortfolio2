@@ -117,6 +117,24 @@ public class ProductQueryService {
         return styleNos.stream().distinct().map(byNo::get).filter(java.util.Objects::nonNull).toList();
     }
 
+    /** 품번 또는 품번:컬러 코드. 콤마로 잇는다 */
+    private static final java.util.regex.Pattern CARD_REF = java.util.regex.Pattern.compile("([A-Za-z0-9-]{1,30})(?::([A-Za-z0-9]{0,10}))?");
+    public static final int MAX_CARD_REFS = 30;
+
+    /** 최근 본 상품처럼 화면이 정한 상품의 지금 카드. 순서는 준 순서이고, 보이지 않는 상품과 같은 상품의 되풀이는 빠진다 */
+    public List<com.shop.product.domain.FeaturedCard> featuredCards(SalesChannel channel, String items) {
+        String[] refs = items == null || items.isBlank() ? new String[0] : items.split(",", -1);
+        if (refs.length == 0 || refs.length > MAX_CARD_REFS) throw new BusinessException(ErrorCode.INVALID_REQUEST, "상품은 1개에서 " + MAX_CARD_REFS + "개까지입니다.");
+        Map<String, String> colorOf = new java.util.LinkedHashMap<>();
+        for (String ref : refs) {
+            java.util.regex.Matcher m = CARD_REF.matcher(ref);
+            if (!m.matches()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "품번 또는 품번:컬러 코드로 적어 주세요.");
+            colorOf.putIfAbsent(m.group(1), m.group(2) == null ? "" : m.group(2));
+        }
+        return cards(channel, List.copyOf(colorOf.keySet())).stream().map(p -> new com.shop.product.domain.FeaturedCard(p, p.colors.stream()
+                .filter(c -> c.colorCd != null && c.colorCd.equals(colorOf.get(p.styleNo))).map(c -> c.styleColorId).findFirst().orElse(null))).toList();
+    }
+
     /** @param materials 고시의 소재 글 원문. 적지 않은 상품은 null */
     public record SearchText(Long styleId, String materials, String summary) {}
 
