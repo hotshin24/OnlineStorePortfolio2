@@ -5,7 +5,7 @@ import form from "@/components/ui/Form.module.css";
 import { aiApi } from "@/lib/ai";
 import type { AiAnswer } from "@/lib/aiRun";
 import { formatPrice } from "@/lib/format";
-import { appendNew, checksOf, compareProducts, isBudget, MAX_COMPARE, readFound, SEARCH_SORTS, searchProducts, type ChoiceOption, type CompareTable, type Condition, type Found, type SearchAction } from "@/lib/productSearch";
+import { appendNew, checksOf, compareProducts, notFiltered, isBudget, MAX_COMPARE, readFound, SEARCH_SORTS, searchProducts, type ChoiceOption, type CompareTable, type Condition, type Found, type SearchAction } from "@/lib/productSearch";
 import type { ProductCardData } from "@/lib/product";
 import { AnswerNotes, AnswerTables } from "./AnswerParts";
 import { Choices } from "./Choices";
@@ -23,10 +23,10 @@ type Pick = { styleNo: string; name: string; colorCd?: string };
  * tile: 사진 검색에서 상품과 같은 크기로 맨 앞에 놓을 것(고객의 사진). 있으면 넓은 화면에서 나란히 보인다 (사진검색-1 A).
  * active: 마지막 답일 때만 조건·정렬·더 보기·선택을 누를 수 있다. 담기, 링크, 비교는 지난 답에서도 된다.
  */
-export function FindAnswer({ runNo, answer, start, partial, active, onToken, onAsk, agentCd, tile, asked }: {
+export function FindAnswer({ runNo, answer, start, partial, active, onToken, onAsk, agentCd, tile, asked, seen }: {
   runNo: string; answer: AiAnswer<ProductCardData>; start: Found; partial: boolean; active: boolean; onToken: (token: string) => void; onAsk: (o: ChoiceOption) => void;
   /** 상품 찾기가 아닌 도우미(사진 검색)의 답이면 그 코드 */ agentCd?: string; tile?: ReactNode;
-  /** 고객이 쓴 글. 사진 검색에서 적용한 조건과 나란히 보여 빠진 조건을 눈으로 알게 한다 (STB-159). 화면이 이 글을 해석하지는 않는다 */ asked?: string;
+  /** 고객이 쓴 글. 사진 검색에서 적용한 조건과 나란히 보여 빠진 조건을 눈으로 알게 한다 (STB-159). 화면이 이 글을 해석하지는 않는다 */ asked?: string; seen?: { type: string | null; color: string | null } | null;
 }) {
   const [found, setFound] = useState(start);
   const [busy, setBusy] = useState<string | null>(null);
@@ -99,6 +99,7 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
     else void run(o.op === "REMOVE" ? { action: "REMOVE", kind: o.kind, value: o.value } : { action: "SET", kind: o.kind, value: o.value ?? "" }, `o${o.optionNo}`);
   }
 
+  const missed = seen ? notFiltered(seen, search.conditions) : [];
   const off = !active || !!busy || ended;
   const n = search.totalCount;
   return (
@@ -107,6 +108,8 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
       {side && <p>Similar items by type and color. They may not be the item in your photo.</p>}
       <div className={`${styles.search} ${side ? styles.searchWide : ""}`}>
         {side && asked && <p className={styles.asked}>You asked: “{asked}”</p>}
+        {side && seen && <p className={styles.asked}>Seen in your photo: {[seen.type, seen.color].filter(Boolean).map((x) => codeWords(x!)).join(" · ")}</p>}
+        {side && missed.length > 0 && <p className={form.alert} role="note">Seen in your photo but not in the filters: {missed.map(codeWords).join(", ")}.</p>}
         {side && <h3 className={styles.asked}>Applied filters{search.conditions.length === 0 && ": none"}</h3>}
         {search.conditions.length > 0 && (
           <ul className={styles.conditions} aria-label="What we looked for">
@@ -166,6 +169,8 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
     </article>
   );
 }
+
+const codeWords = (code: string) => code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, " ");
 
 /** 상품과 비교. 비교는 고객이 고른 상품만, 값은 상품 상세 API에서 지금 읽는다 (AI를 부르지 않음) */
 function Results({ found, fresh, tile }: { found: Found; fresh: string | null; tile?: ReactNode }) {

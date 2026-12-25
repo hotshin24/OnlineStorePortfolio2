@@ -128,18 +128,26 @@ function Report({ run }: { run: AiRun }) {
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {missing.join(", ")}. {TEXT.notNormal}</p>}
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> {answer.text}</p>
-        {parts.length > 0 && (
-          <section>
-            <h3>부분별 정리</h3>
-            <ul className={styles.parts}>{parts.map((c) => <li key={c.agentCd}><span className={table.badge}>{faceOf(c.agentCd, c.name).name}{AI_BADGE[c.agentCd] && ` · ${AI_BADGE[c.agentCd]}`}</span> <span className={styles.lead}>{c.answer.text}</span>
-              <AnswerTables tables={readAnswer({ ...c.answer, tables: c.answer.tables ?? [] })?.tables ?? []} max={3} />
-              {(found?.basis ?? []).filter((b) => b.agent === c.name).map((b, i) => <p key={i} className={form.small}>근거: {[b.what, b.period, b.scope, b.readAt && `${shortDateTime(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ")}</p>)}
-            </li>)}</ul>
-          </section>
-        )}
         {found ? <Conflicts m={found} /> : parts.length > 0 && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
-        {answer.checkPoints.length > 0 && <section><h3>확인할 점</h3><ol>{answer.checkPoints.map((x, i) => <li key={i}>{x}</li>)}</ol></section>}
         {answer.links.length > 0 && <section><h3>확인할 화면</h3><ul>{answer.links.map((l) => <li key={l.path + l.label}><Link className={form.textLink} to={l.path}>{l.label}</Link></li>)}</ul></section>}
+        {parts.length > 0 && (
+          <details>
+            <summary>{TEXT.answers} {parts.length}개 · {TEXT.aiWritten}</summary>
+            <div className={styles.body}>
+              <p className={form.small}>{TEXT.answersNote}</p>
+              {parts.length > 0 && (
+                <section>
+                  <h3>부분별 정리</h3>
+                  <ul className={styles.parts}>{parts.map((c) => <li key={c.agentCd}><span className={table.badge}>{faceOf(c.agentCd, c.name).name}{AI_BADGE[c.agentCd] && ` · ${AI_BADGE[c.agentCd]}`}{!AI_BADGE[c.agentCd] && ` · ${TEXT.aiWritten}`}</span> <span className={styles.lead}>{c.answer.text}</span>
+                    <AnswerTables tables={readAnswer({ ...c.answer, tables: c.answer.tables ?? [] })?.tables ?? []} max={3} />
+                    {(found?.basis ?? []).filter((b) => b.agent === c.name).map((b, i) => <p key={i} className={form.small}>근거: {[b.what, b.period, b.scope, b.readAt && `${shortDateTime(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ")}</p>)}
+                  </li>)}</ul>
+                </section>
+              )}
+              {answer.checkPoints.length > 0 && <section><h3>확인할 점 · {TEXT.aiWritten}</h3><ol>{answer.checkPoints.map((x, i) => <li key={i}>{x}</li>)}</ol></section>}
+            </div>
+          </details>
+        )}
         {found && found.basis.length > 0 && <BasisTable l={found.basis} />}
       </div>
     </SectionCard>

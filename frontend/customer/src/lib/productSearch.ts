@@ -32,6 +32,12 @@ export const SEARCH_SORTS: { value: SearchSort; label: string }[] = [
 export const isBudget = (kind: string) => kind === "MAX_PRICE" || kind === "PRICE_BELOW";
 export const MAX_COMPARE = 4;
 
+/** 사진에서 읽은 종류나 색 가운데 찾은 조건에 없는 것. 고객이 다른 색을 말했을 수도 있어 틀렸다고 하지 않고 다르다는 것만 알린다 */
+export function notFiltered(seen: { type: string | null; color: string | null }, conditions: Condition[]): string[] {
+  const has = (kind: string, code: string) => conditions.some((c) => c.kind === kind && c.value.split(/[/,]/).includes(code));
+  return [seen.type && !has("CATEGORY", seen.type) ? seen.type : null, seen.color && !has("COLOR", seen.color) ? seen.color : null].filter((x): x is string => !!x);
+}
+
 export type Check = { label: string; met: boolean };
 /**
  * 상품 하나가 조건을 채우는지. 가격은 카드에 보이는 DB의 판매가와 여기서 견주고, 나머지는 서버가 DB에서 그 조건으로 거른 결과다. AI의 말은 쓰지 않는다.

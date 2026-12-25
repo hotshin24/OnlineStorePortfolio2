@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Link } from "react-router";
 import { AiAnswerView } from "../../../components/ai/AiAnswerView";
 import { KpiGrid } from "../../../components/ui/KpiGrid";
+import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT, type AgentFace } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { isDone, readAnswer, type AiRun } from "../../../lib/aiRun";
@@ -132,7 +133,7 @@ function AgentCard({ c, question, basis: b, m, short }: { c: Child; question?: s
       {ok && <p className={styles.from}><b>{TEXT.dbValue}</b> {b ? [b.what, b.period, b.scope, b.readAt && `${clock(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ") : f.target}</p>}
       {answer && (
         <details>
-          <summary>{TEXT.detail}</summary>
+          <summary>{TEXT.detail}{!AI_BADGE[c.agentCd] && ` · ${TEXT.aiWritten}`}</summary>
           {c.costUsd !== null && <p className={form.small}>토큰 입력 {(c.inputTokens ?? 0).toLocaleString("ko-KR")}, 출력 {(c.outputTokens ?? 0).toLocaleString("ko-KR")} · {usd(c.costUsd)}</p>}
           <AiAnswerView answer={answer} agentCd={c.agentCd} />
         </details>

@@ -26,6 +26,10 @@ export const TEXT = {
   merge: "종합",
   dbValue: "DB 조회값",
   detail: "분석 내용 및 근거",
+  /** 에이전트가 쓴 글은 조회한 값과 어긋날 수 있어 접어 두고 표시한다 (STB-154). 가격 심사의 문장은 서버가 쓴다 */
+  aiWritten: "AI 작성",
+  answers: "에이전트별 답변",
+  answersNote: "AI가 작성한 글이 들어 있습니다. 수량과 금액은 DB 조회값과 표를 기준으로 확인하세요.",
   failed: "데이터 조회 실패",
   notNormal: "해당 항목은 정상으로 판정되지 않았습니다.",
   rule: "교차 분석 · 업무 규칙",
