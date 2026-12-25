@@ -31,7 +31,7 @@ case "${1:-}" in
     plist > "$PLIST"; plutil -lint "$PLIST"
     launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
     launchctl bootstrap "$DOMAIN" "$PLIST"
-    sleep 15; "$0" check ;;
+    sleep 15; bash "$HERE/schedule.sh" check ;;
   check)
     launchctl print "$DOMAIN/$LABEL" 2>/dev/null | grep -E "state =|runs =|last exit code" || echo "등록되어 있지 않음"
     [ -f "$OUT" ] && "$PY" - "$OUT" <<'P'
