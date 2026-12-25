@@ -111,4 +111,5 @@ PAY_DAILY_CHECK	PAYMENT_CANCELED_SUM	결제에 적힌 취소 금액이 실제로
 PAY_DAILY_CHECK	REFUND_PENDING_SUM	결제에 적힌 환불 처리 중 금액이 아직 끝나지 않은 환불을 더한 값과 다름	-	결제 목록에서 그 결제의 상세를 열어 취소 내역 상태를 확인하고 개발 담당에게 전달
 PAY_DAILY_CHECK	REFUND_REQUEST_DONE_SUM	환불 요청에 적힌 완료 금액이 그 요청으로 실제로 끝난 환불을 더한 값과 다름	REFUNDS	환불 요청 상세의 취소 내역과 비교
 PAY_DAILY_CHECK	SHORTAGE_THREE_WAY	팔았는데 보내지 못한 상품의 재고 해제, 출고 요청의 부족 수량, 환불 요청이 서로 맞지 않음. 모두 잡지는 못함: 돌려줄 상품 금액이 0원에 가깝거나, 배송비만 돌려주거나, 뒤의 다른 환불로 남은 돈이 없으면 빠진 환불 요청을 못 봄	REFUNDS	그 주문의 환불 요청이 빠졌는지 확인
+ORD_DAILY_CHECK	WAIVED_FEE_REFUND	반품한 상품의 낸 금액과 실제로 돌려준 금액의 차이가 그 주문의 배송비 규칙(면제받은 배송비를 한 번 뺌, 모두 판매자 잘못이면 처음 낸 배송비를 돌려줌)으로 설명되지 않음	REFUNDS	그 반품의 환불 금액과 주문의 배송비를 비교
 ORD_DAILY_CHECK	RETURN_THREE_WAY	반품된 상품의 주문 기록, 재고로 돌아온 수량, 반품 신청의 승인 수량이 서로 다름. 신청 기록이 없는 옛 반품은 재고 기록과만 비교함	ORDERS	주문 상세의 반품 수량과 재고 기록을 비교

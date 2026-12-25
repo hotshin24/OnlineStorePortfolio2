@@ -11,6 +11,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "PRD_STYLE", name: "상품 등록·심사", path: "/products/styles", screen: "관리자_상품_화면.pdf" },
       { code: "PRD_PRICE_CHANGE", name: "가격 변경 요청·결재", path: "/products/price-changes", screen: "관리자_가격_화면.pdf" },
       { code: "PRD_MASTER", name: "브랜드·시즌·컬러·관리 분류", path: "/products/masters", screen: "관리자_상품마스터_화면.pdf" },
+      { code: "PRM_REVIEW", name: "상품평", path: "/reviews", screen: "관리자_리뷰_화면.pdf" },   // 22번 (AD-56 A, IM-1400 A)
     ],
   },
   {
@@ -27,7 +28,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     items: [
       { code: "INV_STOCK", name: "재고 현황·조정·창고 이동·예외", path: "/stocks", screen: "관리자_재고_화면.pdf", also: ["/stock-exceptions", "/stock-transfers", "/set-conversions", "/stock-recon-runs", "/opening-stocks"] },
       { code: "INV_GRADE_STANDARD", name: "재고 등급 기준", path: "/stocks/grade-standards", screen: "관리자_재고_화면.pdf" },
-      { code: "DLV_SHIPMENT", name: "출고·배송 완료·재발송", path: "/shipments", screen: "관리자_출고작업_화면.pdf" },
+      { code: "DLV_SHIPMENT", name: "출고·배송 완료·재발송", path: "/shipments", screen: "관리자_출고작업_화면.pdf", also: ["/pickups", "/delivery-accidents"] },
       { code: "SCM_WAREHOUSE_SETUP", name: "창고·로케이션", path: "/warehouses", screen: "관리자_운영_화면.pdf" },
     ],
   },

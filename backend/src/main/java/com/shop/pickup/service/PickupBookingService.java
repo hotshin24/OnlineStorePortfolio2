@@ -5,6 +5,7 @@ import com.shop.common.time.BusinessCalendar;
 import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.delivery.DeliveryPolicy;
 import com.shop.delivery.DeliveryProperties;
 import com.shop.delivery.carrier.CourierException;
 import com.shop.pickup.courier.CourierUnknownException;
@@ -69,12 +70,13 @@ public class PickupBookingService {
     private final DeliveryProperties props;
     private final FieldCipher cipher;
     private final PickupFreightService freight;
+    private final DeliveryPolicy policy;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public PickupBookingService(PickupMapper mapper, PickupLocks locks, PickupSync sync, PickupAreas areas, CourierLogs logs, ReturnCourierClient courier,
                                 PickupRequestService requests, ExternalVendors vendors, DeliveryProperties props, FieldCipher cipher, PickupFreightService freight,
-                                PlatformTransactionManager tm, Clock clock) {
+                                DeliveryPolicy policy, PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.locks = locks;
         this.sync = sync;
@@ -86,12 +88,19 @@ public class PickupBookingService {
         this.props = props;
         this.cipher = cipher;
         this.freight = freight;
+        this.policy = policy;
         this.tx = new TransactionTemplate(tm);
         this.clock = clock;
     }
 
-    /** 여러 요청이면 한 번에 방문한다. 같은 신청 묶음, 같은 회수지, 같은 창고여야 한다 (DC-24 B, DC-192 A) */
-    public Booking book(List<Long> requestIds, List<Box> boxes) {
+    public Booking book(List<Long> requestIds, List<Box> boxes) { return book(requestIds, boxes, null); }
+
+    /**
+     * 여러 요청이면 한 번에 방문한다. 같은 신청 묶음, 같은 회수지, 같은 창고여야 한다 (DC-24 B, DC-192 A)
+     *
+     * @param overLimitReason 회수 실패로 다시 접수하는 횟수가 정책값을 넘을 때 더 접수하는 까닭 (DC-267 A)
+     */
+    public Booking book(List<Long> requestIds, List<Box> boxes, String overLimitReason) {
         shape(boxes);
         if (requestIds == null || requestIds.isEmpty() || requestIds.size() > 20 || new HashSet<>(requestIds).size() != requestIds.size()) throw invalid("회수 요청을 확인해 주세요.");
         long vendorId = vendors.id(props.carrierVendorCd());
@@ -103,7 +112,14 @@ public class PickupBookingService {
             for (Request r : rs) {
                 String why = bookBlocked(k, r);
                 if (why != null) throw conflict(why);
-                if (failedBefore(k, r)) throw new BusinessException(ErrorCode.PICKUP_NOT_DECIDED, FAILED_BEFORE);
+                if (!lastFailed(k, r)) continue;   // 응답을 못 받아 다시 보내거나 회수지를 바꿔 다시 접수하는 것은 세지 않는다
+                if (r.pickupRetryCnt >= policy.pickupRetryMax()) {
+                    if (overLimitReason == null || overLimitReason.isBlank())
+                        throw new BusinessException(ErrorCode.PICKUP_RETRY_LIMIT, "회수에 실패해 이미 " + r.pickupRetryCnt + "번 다시 접수했습니다. 더 접수하려면 까닭을 적어 주세요.");
+                    PickupRequestService.reason(overLimitReason);
+                }
+                r.pickupRetryCnt++;
+                if ("PICKUP_RETRY_LIMIT_EXCEEDED".equals(r.pickupManualCheckReasonCd) && r.manualCheckResolvedAt == null) r.manualCheckResolvedAt = now;
             }
             Request first = rs.get(0);
             for (Request r : rs.subList(1, rs.size())) sameVisit(first, r);
@@ -144,6 +160,7 @@ public class PickupBookingService {
                 l.pickupRequestId = r.pickupRequestId;
                 l.targetRowVer = r.rowVer;
                 l.sourcePickupId = p.pickupId;
+                if (overLimitReason != null && !overLimitReason.isBlank()) l.changeReasonCn = overLimitReason.strip();
                 mapper.insertHist(l);
             }
             CourierLog c = CourierLogs.row("BOOK_RETURN_PICKUP", vendorId, first.pickupRequestId, p.pickupId);
@@ -202,9 +219,10 @@ public class PickupBookingService {
         });
     }
 
-    /** 접수 취소 (회수지를 바꾸려고). 집화 전에만. 요청은 접수 대기로 돌아간다 */
-    public PickupResult cancelBooking(long pickupId, String reasonDesc) {
+    /** 접수 취소. 집화 전에만. 요청은 접수 대기로 돌아간다. 까닭은 회수지 변경이나 그 밖(DC-273 B)이고, 회수 자체를 그만두는 것은 요청 취소다 */
+    public PickupResult cancelBooking(long pickupId, String reasonCd, String reasonDesc) {
         PickupRequestService.reason(reasonDesc);
+        if (!List.of("ADDRESS_CHANGED", "OTHER").contains(reasonCd)) throw invalid("접수 취소 까닭은 회수지 변경(ADDRESS_CHANGED)이나 그 밖(OTHER)입니다. 고객이 직접 보내면 회수 요청을 취소하세요.");
         List<Waybill> boxes = tx.execute(t -> {
             Locked k = locks.byPickup(pickupId, false);
             String why = cancelBookingBlocked(k, k.pickup(pickupId));
@@ -222,7 +240,7 @@ public class PickupBookingService {
                 w.pickupWaybillStatusCd = PickupCodes.code(PickupWaybillState.CANCELED);
                 sync.write(w);
             }
-            k.cancelReason = "ADDRESS_CHANGED";
+            k.cancelReason = reasonCd;
             sync.apply(k, now, Cause.admin(reasonDesc.strip(), null));
             return PickupResult.of(k, pickupId);
         });
@@ -237,8 +255,6 @@ public class PickupBookingService {
 
     // ---------------------------------------------------------------- 접수할 수 있는지
 
-    static final String FAILED_BEFORE = "회수에 실패한 뒤 다시 접수하는 횟수가 아직 정해지지 않았습니다.";
-
     static String bookBlocked(Locked k, Request r) {
         if (r.pickupRequestStatusCd.equals("PICKUP_COMPLETED") || r.pickupRequestStatusCd.equals("CANCELED")) return "끝난 회수입니다.";
         if ("WITHDRAWN".equals(r.claimStatusCd) || "REJECTED".equals(r.claimStatusCd)) return "철회되거나 거절된 반품입니다.";
@@ -250,8 +266,9 @@ public class PickupBookingService {
         return k.itemsOf(r.pickupRequestId).stream().noneMatch(i -> openQty(i) > 0) ? "접수할 상품이 남지 않았습니다." : null;
     }
 
-    static boolean failedBefore(Locked k, Request r) {
-        return k.waybillsOfRequest(r.pickupRequestId).stream().anyMatch(w -> Locked.state(w) == PickupWaybillState.FAILED);
+    /** 바로 앞 접수에서 이 요청의 박스가 회수 실패로 끝났는지 */
+    static boolean lastFailed(Locked k, Request r) {
+        return r.currentPickupId != null && k.waybillsOfRequest(r.pickupRequestId).stream().anyMatch(w -> w.pickupId == r.currentPickupId && Locked.state(w) == PickupWaybillState.FAILED);
     }
 
     /** 새로 접수하거나 취소할 수 있는 수량. 이미 도착한 상품은 다시 접수하지 않는다 (DC-268 A) */

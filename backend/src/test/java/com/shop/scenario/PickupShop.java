@@ -110,6 +110,10 @@ abstract class PickupShop extends Phase2Shop {
         Map<String, Object> body = new HashMap<>(Map.of("qty", arrived, "normalQty", normal, "defectiveQty", defective, "receiptChannelCd", "PHONE",
                 "receivedAt", c.at().toString(), "arrivedDt", d.at("/request/LAST_BOX_ARRIVED_AT").asString().substring(0, 10), "memo", "택배 회수"));
         body.put("rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId()));
+        // 화면처럼 환불 예정액을 먼저 보고 그 금액을 확인으로 보낸다 (STB-111)
+        body.put("sentByCustomer", false);
+        body.put("expectedRefundAmt", admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns/preview", body, 200).get("refundAmt").asLong());
+        body.remove("sentByCustomer");
         admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", body, 409);   // 온 길을 고르지 않으면 받지 않는다 (D23-18)
         body.put("sentByCustomer", false);
         JsonNode r = admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", body, 200);

@@ -36,6 +36,7 @@ def rows_sql(have):
                 if ch: t2 = dict(t, cols=[c for c in t['cols'] if c[0] != 'UPDATED_AT']); match.append(V.SEED.match_sql(t2, {**row, **ch}))
                 else: match.append(V.SEED.match_sql(t, row))
                 continue
+            if row.get('VENDOR_TYPE_CD') == 'CARGO_INSURER' and 'SCM_CARGO_LOSS_CLAIM' not in have: continue   # 화물 보험사 유형은 V162부터
             out.append(V.SEED.insert(t, row)); n += 1
     out.append('SET FOREIGN_KEY_CHECKS = 1;')
     return '\n'.join(out) + '\n', n, warn, match, lost
@@ -96,6 +97,9 @@ def main():
     # GitHub에서는 주문 10년 삭제와 정리 작업을 실제 MySQL에서 이어서 돌린다 (맥북에서는 --purge를 줄 때만, 약 1분)
     if not only and (arg('--purge') or os.environ.get('GITHUB_ACTIONS')):
         print('⑥ 정리 작업 시험 (next/test_purge_db.py)', flush=True); fail += subprocess.run([sys.executable, os.path.join(HERE, 'next', 'test_purge_db.py')]).returncode != 0
+        for n, w in (('test_p3_concurrent_db.py', '3차 동시 처리'), ('test_p4_upgrade.py', '4차를 자료가 든 DB에 얹기와 금액 규칙')):
+            t = os.path.join(HERE, 'next', n)
+            if os.path.exists(t): print(f'⑦ {w} ({n})', flush=True); r = subprocess.run([sys.executable, t]).returncode; print(f'⑦ {w}: ' + ('통과' if r == 0 else '실패'), flush=True); fail += r != 0
     sys.exit(1 if fail else 0)
 
 
