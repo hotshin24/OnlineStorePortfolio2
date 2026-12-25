@@ -22,6 +22,7 @@ import java.util.List;
 
 import static com.shop.system.service.SystemDailyCheckService.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 시스템 매일 검증의 설계 규칙 (구현 IM-735 A~IM-738 A): 처음에는 위반 0, 규칙마다 잘못된 행을 만들면 그 규칙만 찾고, 규칙대로 지운 대상과 오래된 로그는 찾지 않는다 */
 @SpringBootTest
@@ -183,6 +184,66 @@ class SystemDailyCheckTest {
         assertThat(checks.sample(NOTIFICATION_FALLBACK, 20)).containsExactly(String.valueOf(fallback));
         jdbc.update("UPDATE PAY_PAYMENT SET PG_CD = 'TOSS_PAYMENT', CREATED_AT = ? ORDER BY PAYMENT_ID LIMIT 1", D5);
         assertThat(checks.sample(PG_VENDOR, 20)).hasSize(1).first().asString().endsWith("TOSS_PAYMENT");
+    }
+
+    @Test
+    @DisplayName("상품 판매 집계와 매출 집계의 날짜별 합계 (STB-57): 정상 0건, 상품 집계만 빠진 날·금액이 다른 날·매출 집계가 빠진 날을 8일 밖까지 찾고, 집계가 늦으면 통과가 아니라 미검증")
+    void productSumByDay() {
+        long maxRun = jdbc.queryForObject("SELECT MAX(BATCH_RUN_ID) FROM SYS_BATCH_RUN", Long.class);
+        List<String> tables = List.of("SYS_STAT_DAILY_SALES", "SYS_STAT_DAILY_MEMBER", "PRD_SKU_SALES_DAILY_STAT");
+        for (String t : tables) {
+            jdbc.execute("CREATE TABLE ZZ_" + t + " AS SELECT * FROM " + t);
+            jdbc.update("DELETE FROM " + t);   // 예시 행은 두 집계의 날짜가 서로 다르다
+        }
+        jdbc.execute("CREATE TABLE ZZ_PAID AS SELECT ORDER_ID, PAYMENT_COMPLETED_AT FROM ORD_ORDER");
+        try {
+            jdbc.update("UPDATE SYS_BATCH_RUN SET BASE_DT = '2026-11-01' WHERE BATCH_RUN_ID = 16");   // 예시 실행의 기준 일자(12-09)가 시험의 오늘보다 뒤다
+            assertThatThrownBy(() -> checks.count(STAT_PRODUCT_SUM)).as("집계한 적이 없으면 미검증").hasMessageContaining("끝나지 않음");
+            List<Long> paid = jdbc.queryForList("SELECT o.ORDER_ID FROM ORD_ORDER o LEFT JOIN ORD_MEMBER_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID"
+                    + " WHERE o.PAYMENT_COMPLETED_AT IS NOT NULL AND COALESCE(d.ORDER_TEST_ACCOUNT_YN, 'N') = 'N' ORDER BY 1 LIMIT 3", Long.class);
+            String[] days = {"2026-11-15", "2026-12-01", "2026-12-04"};
+            for (int i = 0; i < 3; i++) jdbc.update("UPDATE ORD_ORDER SET PAYMENT_COMPLETED_AT = ? WHERE ORDER_ID = ?", days[i] + " 10:00:00", paid.get(i));
+            for (String base : List.of("2026-11-20", "2026-11-28", "2026-12-04")) aggregate("SYS_STAT_DAILY_AGGREGATE_RUN", base);
+            for (String base : List.of("2026-11-20", "2026-11-28", "2026-12-04")) aggregate("PRD_SALES_AGGREGATE_RUN", base);
+
+            // 늦음: 두 작업 모두 12-04까지만. 그때까지는 맞지만 통과로 적지 않는다. 그 안에서 찾은 위반은 위반이다
+            assertThatThrownBy(() -> checks.count(STAT_PRODUCT_SUM)).hasMessageContaining("2026-12-05").hasMessageContaining("2026-12-04");
+            aggregate("SYS_STAT_DAILY_AGGREGATE_RUN", "2026-12-05");
+            assertThatThrownBy(() -> checks.count(STAT_PRODUCT_SUM)).as("한쪽만 끝남").hasMessageContaining("2026-12-04");
+            jdbc.update("UPDATE PRD_SKU_SALES_DAILY_STAT SET ORDER_AMT = ORDER_AMT + 1 WHERE SALES_DT = '2026-12-01' LIMIT 1");
+            assertThat(checks.sample(STAT_PRODUCT_SUM, 20)).containsExactly("2026-12-01");
+            jdbc.update("UPDATE PRD_SKU_SALES_DAILY_STAT SET ORDER_AMT = ORDER_AMT - 1 WHERE SALES_DT = '2026-12-01' AND ORDER_AMT % 10 = 1");
+
+            aggregate("PRD_SALES_AGGREGATE_RUN", "2026-12-05");
+            assertThat(checks.sample(STAT_PRODUCT_SUM, 20)).as("정상").isEmpty();
+            jdbc.update("DELETE FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT = '2026-12-01'");
+            jdbc.update("UPDATE PRD_SKU_SALES_DAILY_STAT SET ORDER_AMT = ORDER_AMT + 1000 WHERE SALES_DT = '2026-12-04' LIMIT 1");
+            assertThat(checks.sample(STAT_PRODUCT_SUM, 20)).containsExactly("2026-12-01", "2026-12-04");
+            aggregate("PRD_SALES_AGGREGATE_RUN", "2026-12-05");
+            jdbc.update("DELETE FROM SYS_STAT_DAILY_SALES WHERE SALES_DT = '2026-12-01'");
+            assertThat(checks.sample(STAT_PRODUCT_SUM, 20)).as("매출 집계 쪽이 빠짐").containsExactly("2026-12-01");
+            aggregate("SYS_STAT_DAILY_AGGREGATE_RUN", "2026-12-05");
+            // 다시 계산하는 규칙이 보지 않는 8일 밖
+            jdbc.update("UPDATE PRD_SKU_SALES_DAILY_STAT SET ORDER_AMT = ORDER_AMT + 1000 WHERE SALES_DT = '2026-11-15' LIMIT 1");
+            assertThat(checks.sample(STAT_PRODUCT, 20)).isEmpty();
+            assertThat(checks.sample(STAT_PRODUCT_SUM, 20)).containsExactly("2026-11-15");
+        } finally {
+            jdbc.update("UPDATE ORD_ORDER o JOIN ZZ_PAID z ON z.ORDER_ID = o.ORDER_ID SET o.PAYMENT_COMPLETED_AT = z.PAYMENT_COMPLETED_AT");
+            jdbc.execute("DROP TABLE ZZ_PAID");
+            for (String t : tables) {
+                jdbc.update("DELETE FROM " + t);
+                jdbc.update("INSERT INTO " + t + " SELECT * FROM ZZ_" + t);
+                jdbc.execute("DROP TABLE ZZ_" + t);
+            }
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
+            jdbc.update("UPDATE SYS_BATCH_RUN SET BASE_DT = '2026-12-09' WHERE BATCH_RUN_ID = 16");
+        }
+    }
+
+    private void aggregate(String procedure, String base) {
+        jdbc.update("UPDATE SYS_BATCH_RUN SET ONCE_PER_BASE_DATE_YN = 'N' WHERE BATCH_RUN_ID > 17");   // 같은 기준 일자를 다시 돌린다
+        jdbc.execute("CALL " + procedure + "('SCHEDULED', NULL, '" + base + "', NULL)");
+        assertThat(jdbc.queryForObject("SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN ORDER BY BATCH_RUN_ID DESC LIMIT 1", String.class)).isEqualTo("SUCCEEDED");
     }
 
     @Test

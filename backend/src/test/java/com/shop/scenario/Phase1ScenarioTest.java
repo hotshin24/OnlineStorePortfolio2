@@ -332,8 +332,10 @@ class Phase1ScenarioTest {
 
         clock.set(day(24, 11, 0));
         long version = count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId());
-        JsonNode r = admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", Map.of("qty", 1, "normalQty", 1, "defectiveQty", 0,
-                "receiptChannelCd", "PHONE", "receivedAt", day(23, 10, 0).toString(), "arrivedDt", "2026-12-24", "memo", "단순 변심", "rowVersion", version), 200);
+        Map<String, Object> ret = new java.util.HashMap<>(Map.of("qty", 1, "normalQty", 1, "defectiveQty", 0,
+                "receiptChannelCd", "PHONE", "receivedAt", day(23, 10, 0).toString(), "arrivedDt", "2026-12-24", "memo", "단순 변심", "rowVersion", version));
+        ret.put("expectedRefundAmt", admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns/preview", ret, 200).get("refundAmt").asLong());
+        JsonNode r = admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", ret, 200);
         assertThat(r.get("waivedDeliveryFeeDeductedAmt").asLong()).isEqualTo(DELIVERY_FEE);   // 남은 39,000원 < 50,000원 (OC-373 B)
         expectedNormal += 1;
         stockIs(0, 0);
@@ -348,6 +350,9 @@ class Phase1ScenarioTest {
 
     /** 검증 전 새벽 집계 2개 (통계 01:30, 상품 판매 01:20). DB 이벤트라 세션 시각을 시나리오 날짜로 바꿔 부른다. 시스템 매일 검증이 원천과 대조한다 (IM-738 A) */
     private void aggregate(LocalDate base) {
+        // 테스트 데이터의 통계 행은 화면 예시로 손으로 적은 값이라 주문과 맞지 않는다. 날짜별 상품 합계 대조(STB-57)가 그 날까지 보므로 먼저 지우고 새로 집계한 날만 남긴다
+        jdbc.update("DELETE FROM SYS_STAT_DAILY_SALES");
+        jdbc.update("DELETE FROM PRD_SKU_SALES_DAILY_STAT");
         long before = jdbc.queryForObject("SELECT MAX(BATCH_RUN_ID) FROM SYS_BATCH_RUN", Long.class);
         jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
             try (var st = c.createStatement()) {

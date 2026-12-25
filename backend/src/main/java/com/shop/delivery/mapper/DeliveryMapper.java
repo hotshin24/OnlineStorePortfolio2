@@ -144,6 +144,12 @@ public interface DeliveryMapper {
     /** 미수령 보충 재발송 수량 캐시 더하기 (id = 운송장, id2 = 요청 상품). 확정 미수령 이하일 때만 (CK_DLV_WAYBILL_ITEM_RESHIPPED_QTY) */
     int addShortageReshippedQty(ItemQtyChange change);
 
+    /** 재발송 대신 취소(환불)한 수량 더하기 (DC-128 A). 재발송과 합쳐 확정 미수령 이하일 때만 */
+    int addCanceledInsteadOfReshipment(ItemQtyChange change);
+
+    /** 이 주문 상품의 결품이 있는 주문 출고 요청에 공급 곤란 통지 일시 */
+    int markSupplyDifficultyNotified(@Param("orderItemId") long orderItemId, @Param("at") java.time.LocalDateTime at, @Param("audit") com.shop.common.persistence.Audited audit);
+
     /** 이 운송장을 원인으로 한 출고 누락 재발송 요청 수 (요청 키 순번, IM-133 A) */
     int countMissingReships(@Param("waybillId") long waybillId);
 

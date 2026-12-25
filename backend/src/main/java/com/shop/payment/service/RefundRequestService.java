@@ -67,6 +67,73 @@ public class RefundRequestService {
         return insert(r, pay, amount, pay.approvedAt.toLocalDate(), now);
     }
 
+    /** 환불 요청 하나의 진행. holdReasonCd는 보류일 때만 */
+    public record RefundState(long refundRequestId, String refundRequestKeyVal, long refundAmt, String stateCd, String holdReasonCd, LocalDateTime requestedAt, LocalDateTime completedAt) {}
+
+    @Transactional(readOnly = true)
+    public java.util.List<RefundState> missingRefunds(long waybillId) { return mapper.findRefundStates("MISSING\\_REFUND:" + waybillId + ":%", null); }
+
+    /** 요청 키로 확인한 처리 상태. stateCd: NONE 저장된 것이 없음 / NO_REFUND 저장됐고 돌려줄 금액이 0원 / 그 밖은 RefundState와 같음 */
+    public record RefundStatus(String stateCd, boolean saved, Long refundRequestId, Long refundAmt, String holdReasonCd) {}
+
+    /** saved = 환불 요청 행이 없을 때 원천(수량, 원장)으로 본 저장 여부 */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public RefundStatus status(String requestKey, boolean saved) {
+        RefundRequestRow r = mapper.findRefundByKey(requestKey);
+        if (r == null) return new RefundStatus(saved ? "NO_REFUND" : "NONE", saved, null, null, null);
+        RefundState s = state(r.refundRequestId);
+        return new RefundStatus(s.stateCd(), true, s.refundRequestId(), s.refundAmt(), s.holdReasonCd());
+    }
+
+    @Transactional(readOnly = true)
+    public RefundState state(long refundRequestId) { return mapper.findRefundStates(null, refundRequestId).stream().findFirst().orElse(null); }
+
+    /** 받지 못한 수량의 환불 계산 (구현 IM-979). refundAmt = 상품 몫 + 배송비, 배송비는 주문이 모두 취소될 때만 (IM-86 A와 같음) */
+    public record MissingQuote(long refundAmt, long deliveryFeeAmt) {}
+
+    /**
+     * @param finished         이번 수량으로 주문 상품이 모두 끝남 (취소 + 반품 = 주문 수량)
+     * @param orderAllCanceled 이번 수량으로 주문 상품이 모두 취소됨
+     */
+    public MissingQuote quoteMissing(long orderItemId, int qty, boolean finished, boolean orderAllCanceled) {
+        OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);
+        if (b == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
+        CancelBalance pay = mapper.findApprovedOrderPayment(b.orderId);
+        if (pay == null) throw new BusinessException(ErrorCode.PAYMENT_NOT_FOUND, "주문 " + b.orderId + "의 승인된 결제가 없습니다.");
+        long remaining = b.itemPaymentAmt - mapper.sumItemOutOfStockRefunds(orderItemId, null);
+        if (finished) remaining -= withheld(b, 0);
+        long item = Math.max(0, finished ? remaining : Math.min(remaining, Math.floorDiv(b.itemPaymentAmt * qty, (long) b.orderQty)));
+        long fee = orderAllCanceled ? Math.max(0, b.netDeliveryFeeAmt) : 0;
+        long left = pay.approvedAmt - mapper.sumPaymentRefunds(pay.paymentId);
+        if (item + fee > left)
+            throw new BusinessException(ErrorCode.PAYMENT_BALANCE_SHORT, "환불할 금액 " + (item + fee) + "원이 이 결제에서 더 돌려줄 수 있는 " + left + "원을 넘습니다.");
+        return new MissingQuote(item + fee, fee);
+    }
+
+    /** 앞 반품에서 뺀 면제 배송비. 마지막 회차의 끝수 보정으로 되돌아가지 않게 남은 금액에서 뺀다 (IM-460 A) */
+    private long withheld(OutOfStockBasis b, int seq) {
+        long gross = 0;
+        for (int q : mapper.findPriorWithdrawalQtys(b.orderItemId, seq)) gross += Math.floorDiv(b.itemPaymentAmt * q, (long) b.orderQty);
+        return Math.max(0, gross - mapper.sumItemWithdrawalRefunds(b.orderItemId));
+    }
+
+    /**
+     * 받지 못한 수량의 환불 요청 (배송 DC-128 A, 구현 IM-979). 사유는 결품 환불이고 원인은 못 받은 상자의 출고 요청 상품이다. 처리 키와 환불 요청 키가 같다.
+     * 기산일 = 결제 완료일(전자상거래법 15조 2항, 결품과 같음). 금액이 0이면 null.
+     */
+    public RefundRequestRow createMissing(long orderItemId, long shipmentRequestItemId, String processKey, MissingQuote quote, LocalDateTime now) {
+        if (quote.refundAmt() <= 0) return null;
+        OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);
+        CancelBalance pay = mapper.findApprovedOrderPayment(b.orderId);
+        RefundRequestRow r = new RefundRequestRow();
+        r.orderId = b.orderId;
+        r.refundRequestKeyVal = processKey;
+        r.paymentRefundReasonCd = "OUT_OF_STOCK_REFUND";
+        r.sourceShipmentRequestItemId = shipmentRequestItemId;
+        r.outOfStockProcessKeyVal = processKey;
+        return insert(r, pay, quote.refundAmt(), pay.approvedAt.toLocalDate(), now);
+    }
+
     /**
      * 고객 출고 전 주문 전체 취소 환불 (주문 OC-370 A, 결제 PYC-218 A). 금액 = 정상 승인 결제의 승인 금액 − 그 결제에 이미 걸린 환불 요청 합계(결품 환불 등).
      * 키 CANCEL:{주문 ID}:{결제 ID}, 기산일 = 취소 트랜잭션 일자(청약철회를 한 날, 결제 PYC-219 B). 남은 금액이 0이면 만들지 않고 null.
@@ -86,42 +153,44 @@ public class RefundRequestService {
         return insert(r, pay, amount, now.toLocalDate(), now);
     }
 
+    /** 반품 환불 계산. refundAmt = 상품 몫 − 뺀 면제 배송비 + 돌려주는 처음 배송비. 뒤의 둘은 이 결제의 승인 금액과 이미 걸린 환불 합계 */
+    public record WithdrawalQuote(long productRefundAmt, long waivedDeliveryFeeDeductedAmt, long deliveryFeeRefundedAmt, long refundAmt, long paidAmt, long alreadyRefundedAmt) {}
+
     /**
      * 고객 철회 반품 환불 (주문 OC-371 A, 구현 IM-392 A). 금액 = 상품 결제 분담액 × 반품 수량 ÷ 주문 수량(버림), 이번 반품으로 주문 상품이 모두 끝나면
      * (취소 + 반품 = 주문 수량) 분담액 − 그 상품의 앞 환불(결품·반품) 합계. 처음 낸 배송비는 돌려주지 않는다(단순 변심 [확인 필요: 법무]). 주문 전체가 판매자 잘못이면 돌려준다.
-     * 키 WITHDRAW:{주문 상품 ID}:{순번}, 기산일 = 관리자가 넣은 창고 도착 일자(재화를 반환받은 날, 결제 PYC-219 B). 금액이 0이면 null.
+     * 저장하기 전과 저장할 때 같은 계산을 쓴다 (IM-980). seq = 이번 반품의 순번.
      */
-    public RefundRequestRow createWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee,
-                                             LocalDate arrivedDt, LocalDateTime now) {
-        String key = "WITHDRAW:" + orderItemId + ":" + seq;
-        RefundRequestRow same = mapper.findRefundByKey(key);
-        if (same != null) return same;
+    public WithdrawalQuote quoteWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee) {
         OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);
         if (b == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
         CancelBalance pay = mapper.findApprovedOrderPayment(b.orderId);
         if (pay == null) throw new BusinessException(ErrorCode.PAYMENT_NOT_FOUND, "주문 " + b.orderId + "의 승인된 결제가 없습니다.");
         long remaining = b.itemPaymentAmt - mapper.sumItemOutOfStockRefunds(orderItemId, null);
-        if (itemFinished) {
-            // 앞 회차에서 뺀 면제 배송비가 마지막 회차 보정으로 되돌아오지 않게 (IM-460 A): 앞 회차 원래 금액 − 실제 환불
-            long gross = 0;
-            for (int q : mapper.findPriorWithdrawalQtys(orderItemId, seq)) gross += Math.floorDiv(b.itemPaymentAmt * q, (long) b.orderQty);
-            remaining -= Math.max(0, gross - mapper.sumItemWithdrawalRefunds(orderItemId));
-        }
-        long amount = itemFinished ? remaining : Math.min(remaining, Math.floorDiv(b.itemPaymentAmt * qty, (long) b.orderQty));
+        if (itemFinished) remaining -= withheld(b, seq);   // 앞 회차에서 뺀 면제 배송비가 마지막 회차 보정으로 되돌아오지 않게 (IM-460 A)
+        long amount = Math.max(0, itemFinished ? remaining : Math.min(remaining, Math.floorDiv(b.itemPaymentAmt * qty, (long) b.orderQty)));
         // 면제 배송비는 이번 환불 금액을 넘지 않게 뺀다 (주문 OC-373 B, 구현 IM-460 A)
-        long deducted = Math.min(Math.max(waivedDeliveryFeeAmt, 0), Math.max(amount, 0));
-        amount -= deducted;
+        long deducted = Math.min(Math.max(waivedDeliveryFeeAmt, 0), amount);
         // 주문 전체를 판매자 잘못으로 돌려받은 마지막 반품에만 처음 낸 배송비를 더한다 (결정 대기 34번 A). 이 뒤로는 환불할 상품이 없다
         long fee = refundDeliveryFee ? Math.max(0, b.netDeliveryFeeAmt) : 0;
-        amount += fee;
-        if (amount <= 0) return null;
+        long refunded = mapper.sumPaymentRefunds(pay.paymentId), total = amount - deducted + fee;
+        if (total > pay.approvedAmt - refunded)
+            throw new BusinessException(ErrorCode.PAYMENT_BALANCE_SHORT, "환불할 금액 " + total + "원이 이 결제에서 더 돌려줄 수 있는 " + (pay.approvedAmt - refunded) + "원을 넘습니다.");
+        return new WithdrawalQuote(amount, deducted, fee, total, pay.approvedAmt, refunded);
+    }
+
+    /** 키 WITHDRAW:{주문 상품 ID}:{순번}, 기산일 = 관리자가 넣은 창고 도착 일자(재화를 반환받은 날, 결제 PYC-219 B). 금액이 0이면 null */
+    public RefundRequestRow createWithdrawal(long orderItemId, int seq, WithdrawalQuote quote, LocalDate arrivedDt, LocalDateTime now) {
+        String key = "WITHDRAW:" + orderItemId + ":" + seq;
+        RefundRequestRow same = mapper.findRefundByKey(key);
+        if (same != null) return same;
+        if (quote.refundAmt() <= 0) return null;
+        OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);
         RefundRequestRow r = new RefundRequestRow();
-        r.waivedDeliveryFeeDeductedAmt = deducted;
-        r.deliveryFeeRefundedAmt = fee;
         r.orderId = b.orderId;
         r.refundRequestKeyVal = key;
         r.paymentRefundReasonCd = "CUSTOMER_WITHDRAWAL_REFUND";
-        return insert(r, pay, amount, arrivedDt, now);
+        return insert(r, mapper.findApprovedOrderPayment(b.orderId), quote.refundAmt(), arrivedDt, now);
     }
 
     /** 이상 승인·승인 금액 불일치 자동 전액 취소 (IM-92 A). 호출자가 결제 행을 승인으로 쓴 같은 트랜잭션 */

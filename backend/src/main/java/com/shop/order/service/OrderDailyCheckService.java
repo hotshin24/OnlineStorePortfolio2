@@ -11,6 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * 주문 매일 검증 ORD_DAILY_CHECK (매일 05:20, 구현 IM-248 A·IM-250 A). DDL 구현 목록의 주문 매일 검증 17개 문장을 규칙 15개로 대조하고, 탈퇴 회원 주문의 분리 보관 누락(구현 IM-865 A)을 더 본다
@@ -26,11 +27,16 @@ public class OrderDailyCheckService {
             "ITEM_PAYMENT_AMT", "ITEM_DETAIL_MISSING", "CART_COUPON_SAME", "WITHDRAWN_ORDER_PII", "CONFIRMED_WITH_OPEN_CLAIM",
             "STATUS_CURRENT");
 
+    /** 문장 하나로 견주지 못해 자바로 계산하는 규칙 (STB-53) */
+    public static final List<String> COMPUTED_RULES = List.of(ReturnRefundBreakdown.RULE);
+
+    private final ReturnRefundBreakdown returns;
     private final BatchRunner runner;
     private final DailyChecks checks;
     private final OrderCheckMapper mapper;
 
-    public OrderDailyCheckService(BatchRunner runner, DailyChecks checks, OrderCheckMapper mapper) {
+    public OrderDailyCheckService(BatchRunner runner, DailyChecks checks, OrderCheckMapper mapper, ReturnRefundBreakdown returns) {
+        this.returns = returns;
         this.runner = runner;
         this.checks = checks;
         this.mapper = mapper;
@@ -39,6 +45,10 @@ public class OrderDailyCheckService {
     @Scheduled(cron = "${shop.batch.schedule.ord-daily-check:0 20 5 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(JOB)
     public BatchRunRow dailyCheck() {
-        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "주문 매일 검증", RULES, mapper::countCheck, mapper::check, null, SumChecks.ORDER));
+        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "주문 매일 검증", Stream.concat(RULES.stream(), COMPUTED_RULES.stream()).toList(), this::count, this::sample, null, SumChecks.ORDER));
     }
+
+    private long count(String rule) { return COMPUTED_RULES.contains(rule) ? returns.violations().size() : mapper.countCheck(rule); }
+
+    private List<String> sample(String rule, int max) { return COMPUTED_RULES.contains(rule) ? returns.violations().stream().limit(max).toList() : mapper.check(rule, max); }
 }

@@ -1353,10 +1353,10 @@ table(t='PRD_SKU_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily
  ('수량·금액', [
   ('ORDER_QTY','주문 수량','Order Quantity','INT','N','0','CK (>= 0)','그날 결제 완료된 주문의 주문 상품 수량 합계 (PC-335 A).'),
   ('ORDER_AMT','주문 금액 (원화)','Order Amount (KRW)',AMT,'N','0','CK (>= 0)','상품 판매가 × 수량의 합계(할인 전, 배송비 제외). 통계 `PRODUCT_SALES_AMT`와 같은 정의다. 예: 니트 1장 판매가 129,000원에 등급 할인 3,870원·쿠폰 10,000원이 붙어도 129,000원 (PC-336 A).'),
-  ('CANCELED_QTY','취소 수량','Cancel Quantity','INT','N','0','CK (>= 0)','그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).'),
+  ('CANCELED_QTY','취소 수량','Cancel Quantity','INT','N','0','CK (>= 0)','그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소, 고객의 출고 전 취소, 못 받은 수량의 환불). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).'),
   ('CANCELED_AMT','취소 금액 (원화)','Cancel Amount (KRW)',AMT,'N','0','CK (>= 0)','취소 수량 × 판매가 (할인 전, PC-336 A).'),
-  ('RETURNED_QTY','반품 수량','Return Quantity','INT','N','0','CK (>= 0)','그날 반품 완료된 수량 합계 (2차 클레임, PC-337 A).'),
-  ('RETURNED_AMT','반품 금액 (원화)','Return Amount (KRW)',AMT,'N','0','CK (>= 0)','반품 수량 × 판매가 (할인 전, PC-336 A, 2차).'),
+  ('RETURNED_QTY','반품 수량','Return Quantity','INT','N','0','CK (>= 0)','그날 환불이 끝난 고객 반품 수량 합계(돌려줄 돈이 없으면 반품을 확인한 날). 순매출과 같은 날짜 기준이다. 최초 판매 수량은 고치지 않는다 (PC-363 A).'),
+  ('RETURNED_AMT','반품 금액 (원화)','Return Amount (KRW)',AMT,'N','0','CK (>= 0)','반품 수량 × 판매가 (할인 전, PC-336 A, PC-363 A).'),
   ('AGGREGATED_AT','집계 일시','Aggregated At',TS,'N','','','이 행을 마지막으로 넣은 집계 작업 실행 시각. 최근 n일은 날마다 다시 넣어 바뀐다 (PC-337 A).'),
  ]),
  ],
@@ -1626,7 +1626,6 @@ _P2 = {  # 결정 번호: [(테이블, [컬럼])]
                  ('PRD_STYLE_COLOR', ['RECENT_7_DAY_SALES_QTY', 'RECENT_30_DAY_SALES_QTY', 'WISHLIST_CNT']),
                  ('PRD_SKU', ['RECENT_7_DAY_SALES_QTY', 'RECENT_30_DAY_SALES_QTY', 'RESTOCK_REQUEST_CNT', 'WISHLIST_PREFERRED_CNT'])],  # 판매 일 집계·리뷰·위시리스트·재입고 알림 2차, 외부 분석
     'PC-332 A': [('PRD_STYLE_SALE_DETAIL', ['REVIEW_CACHE_UPDATED_AT'])],  # 리뷰 2차, 리뷰 배치가 씀
-    'PC-337 A': [('PRD_SKU_SALES_DAILY_STAT', ['RETURNED_QTY', 'RETURNED_AMT'])],  # 반품은 2차 클레임
     'PC-311 A': [('PRD_STYLE_SALE_DETAIL', ['COUPON_EXCLUDED_YN', 'POINT_USE_EXCLUDED_YN', 'POINT_EARN_EXCLUDED_YN', 'EMPLOYEE_DISCOUNT_EXCLUDED_YN'])],  # 쿠폰·적립금·임직원 할인 2차
     'PC-313 A': [('PRD_COLOR', ['EXTERNAL_COLOR_STANDARD_CD', 'EXTERNAL_COLOR_REFERENCE_NO', 'REFERENCE_CIELAB_L_VAL', 'REFERENCE_CIELAB_A_VAL', 'REFERENCE_CIELAB_B_VAL',
                                 'COLOR_MEASUREMENT_CONDITION_CD', 'REFERENCE_SWATCH_IMAGE_URL', 'REFERENCE_SWATCH_STORAGE_LOCATION_CN',
@@ -1644,7 +1643,7 @@ for _d, _tl in _P2.items():
         for _c in _cs:
             assert any(_t == x['t'] and _c in [c[0] for _, cs in x['cols'] for c in cs] for x in T), (_t, _c)
             PHASE_COL[(_t, _c)] = L2; PHASE_COL_BASIS[(_t, _c)] = _d
-assert len(PHASE_COL) == 49  # 16 + 4 + 10 + 3 + 5 + 3 + 1 + 4 + 1 (PC-332 A) + 2 (PC-337 A)
+assert len(PHASE_COL) == 47  # 16 + 4 + 10 + 3 + 5 + 3 + 1 + 4 + 1 (PC-332 A). 반품 2개는 PC-363 A로 1차부터 씀
 # 코드 값 차수: 컬럼과 차수가 다른 값만 ((테이블, 컬럼, 값): 차수). 값·CHECK는 컬럼 차수에 만들고 그 값을 쓰기 시작하는 차수를 적는다. 확정 칸은 비운다 (회원 C-147 A, 재고 IC-280 B)
 PHASE_VAL = {('PRD_STYLE_SALE_DETAIL', 'PURCHASE_TARGET_CD', 'EMPLOYEE'): '2차'}  # PC-312 A: 임직원 판별(회원 C-121 A)이 2차, 1차 화면에서 고를 수 없음
 
