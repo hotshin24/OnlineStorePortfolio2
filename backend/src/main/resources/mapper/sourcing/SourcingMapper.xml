@@ -5,7 +5,7 @@
 
     <!-- ================= 협력사 ================= -->
     <select id="shareSupplier" resultType="com.shop.sourcing.domain.SupplierRow">
-        SELECT EXTERNAL_VENDOR_ID, TRADE_STATUS_CD, COMPANY_SIZE_CD, PAYMENT_TERM_CD, PAYMENT_DAY_CNT FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID = #{id} FOR SHARE
+        SELECT EXTERNAL_VENDOR_ID, TRADE_STATUS_CD, COMPANY_SIZE_CD, PAYMENT_TERM_CD, PAYMENT_DAY_CNT, TRADE_CURRENCY_CD, INCOTERMS_CD FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID = #{id} FOR SHARE
     </select>
 
     <select id="existsSupplier" resultType="boolean">SELECT EXISTS (SELECT 1 FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID = #{id})</select>
