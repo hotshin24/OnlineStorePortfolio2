@@ -8,3 +8,4 @@ for v in 30 18 8; do for s in 1920,1080 1440,900 1280,720 1024,768; do
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --user-data-dir="$T/p" --window-size=$s --virtual-time-budget=60000 --dump-dom "file://$T/index.html?$v" 2>/dev/null | sed -n '/id="result"/,/<\/pre>/p' | sed 's/<[^>]*>//g'
 done; done
 rm -rf "$T"
+echo "== 실제 관리자 화면과 같은 말인지"; git -C "$D" fetch -q origin s11-demo-ui:refs/remotes/origin/s11-demo-ui 2>/dev/null; node "$D/tools/words.js" 2>/dev/null
