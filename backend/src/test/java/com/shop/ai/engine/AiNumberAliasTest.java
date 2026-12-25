@@ -113,8 +113,8 @@ class AiNumberAliasTest {
             "키 175/65", "chest:96", "가슴:96cm", "1.75m", "1m75", "5 foot 9", "waist size 34 inches", "bra size 75B", "chest96", "９６cm", "사이즈 95 입어요");
 
     @Test
-    @DisplayName("치수를 받는 도우미: 고객이 쓴 수는 어떤 모양이든 하나도 보내지 않고, 되돌리면 처음 값이다. 우리가 붙인 때와 품번만 남는다 (AI-114, 5번이 찾은 모양들)")
-    void hidesEveryNumber() {
+    @DisplayName("치수를 받는 도우미: 고객이 쓴 수는 어떤 모양이든 하나도 보내지 않고, 되돌리면 처음 값이다. 우리가 붙인 때와 품번만 남는다 (AI-114)")
+    void hidesEveryTypedNumber() {
         for (String said : SAID) {
             String sent = alias.hideAllNumbers(said);
             assertThat(sent.replaceAll("REF-[A-Z0-9]{4}(?![A-Z0-9])", "")).as(said).doesNotContainPattern("\\p{Nd}");
@@ -136,7 +136,16 @@ class AiNumberAliasTest {
     void hidesBodyOnly() {
         for (String said : SAID.subList(0, SAID.size() - 1)) assertThat(alias.hideBody(said).replaceAll("REF-[A-Z0-9]{4}(?![A-Z0-9])", "")).as(said).doesNotContainPattern("\\p{Nd}{2}");
         assertThat(alias.hideBody("my chest is ninety-six")).doesNotContain("ninety");
-        for (String said : List.of("coat under 300,000 won", "코트 20만원 이하", "MW26FWKN114 black", "show me 3 coats", "waist coat under 200", "사이즈 95 입어요", "니트 100000원에서 200000원", "under $200", "[지금 2026-12-25 11:50 KST, 화면 NONE] wool coat"))
+        for (String said : List.of("coat under 300,000 won", "코트 20만원 이하", "MW26FWKN114 black", "show me 3 coats", "waist coat under 200", "turtleneck under 200", "목도리 30만원", "2 coats and 3 bags", "사이즈 95 입어요", "니트 100000원에서 200000원", "under $200", "[지금 2026-12-25 11:50 KST, 화면 NONE] wool coat"))
             assertThat(alias.hideBody(said)).isEqualTo(said);
+    }
+
+    @Test
+    @DisplayName("이름을 준 치수는 도구 결과의 조건으로 되돌아와도 이름으로 나간다. 다른 수와 품번, 날짜는 그대로")
+    void hidesAgainInConditions() {
+        String name = names(alias.hideBody("my chest is 97 cm")).getFirst();
+        Map<String, Object> cond = new java.util.LinkedHashMap<>(Map.of("words", "chest 97 coat", "styleNo", "MW26FWKN197", "maxPrice", 300000, "from", "2026-12-97"));
+        cond.put("list", List.of("97", "970"));
+        assertThat(alias.hideAgain(cond)).isEqualTo(Map.of("words", "chest " + name + " coat", "styleNo", "MW26FWKN197", "maxPrice", 300000, "from", "2026-12-97", "list", List.of(name, "970")));
     }
 }

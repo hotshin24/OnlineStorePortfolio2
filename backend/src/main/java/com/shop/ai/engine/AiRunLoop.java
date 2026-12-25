@@ -275,7 +275,7 @@ public class AiRunLoop {
             m.put("ref", ref);
             m.put("tool", o.tool());
             m.put("asOf", o.asOf().toString());
-            m.put("conditions", o.conditions());
+            m.put("conditions", alias.hideAgain(o.conditions()));
             Map<String, String> units = new LinkedHashMap<>();
             units(o.summary(), labels, units);
             units(o.rows(), labels, units);
