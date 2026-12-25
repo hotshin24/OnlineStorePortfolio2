@@ -33,6 +33,7 @@ export function howToRead(text: string): string {
     .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, y: string, m: string, d: string) => `${sino(+y)}년 ${day(m, d)}`)
     .replace(/(\d{1,2})월 (\d{1,2})일/g, (_, m: string, d: string) => day(m, d))
     .replace(/\b(?=[A-Z-]*\d)(?=[\d-]*[A-Z])[A-Z\d]+(?:-[A-Z\d]+)*(?![a-z\d])/g, spell)   // 품번, 요청 번호
+    .replace(/\s*~\s*((?:\S+년 )?(?:\S+월 )?\S*일)(?=[\s,.)]|$)/g, "부터 $1까지")
     .replace(/\s*~\s*(?=\S)/g, "부터 ")
     .replace(/[-−](?=\d)/g, "마이너스 ")
     .replace(/(\d[\d,]*(?:\.\d+)?)\s*%p/g, (_, n: string) => `${number(n)} 퍼센트포인트`)
@@ -42,6 +43,9 @@ export function howToRead(text: string): string {
     .replace(new RegExp(`${N}(원|위|일|분|초|년|주)`, "g"), (_, n: string, u: string) => sino(num(n)) + (u === "원" ? " 원" : u))
     .replace(/\d[\d,]*\.\d+/g, number)
     .replace(/\d{1,3}(?:,\d{3})+/g, (n) => sino(num(n)))
+    .replace(/(\S)·(?=\S)/g, "$1 ")   // "재고·운영 에이전트"는 하나다. 띄운 가운뎃점만 끊어 읽는다
     .replace(/\s*·\s*/g, ", ")
+    .replace(/\s\/\s/g, " ")
+    .replace(/\s*\(([^()]*)\)/g, ", $1")
     .replace(/\s+/g, " ").trim();
 }
