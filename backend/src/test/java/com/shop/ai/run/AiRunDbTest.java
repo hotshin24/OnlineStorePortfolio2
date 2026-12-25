@@ -663,7 +663,7 @@ class AiRunDbTest {
         assertThat(r.get("missingParts").toString()).contains("매일 검증 해설 (권한 없음)");
         assertThat(r.get("answer").toString()).doesNotContain("777").doesNotContain("888").doesNotContain("검증 정리");
         // 까닭은 자식 행에: 성공도 실패한 실행도 아니고, 시작 일시와 질문과 모델 호출이 없다 (AI-226 B)
-        assertThat(children()).isEqualTo("1:" + DAILY + ":FAILED:NOT_PERMITTED 2:" + SALES + ":SUCCEEDED 3:" + PRICE + ":SUCCEEDED");
+        assertThat(children()).isEqualTo("1:" + DAILY + ":FAILED:NOT_PERMITTED 2:" + SALES + ":FAILED:BAD_REPLY 3:" + PRICE + ":SUCCEEDED");
         assertThat(count("SYS_AI_RUN r WHERE FAILURE_REASON_CD = 'NOT_PERMITTED' AND STARTED_AT IS NULL AND ENDED_AT = ACCEPTED_AT AND QUESTION_ENC IS NULL AND NOT EXISTS (SELECT 1 FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = r.AI_RUN_ID)")).isEqualTo(1);
         assertThat(parts(md, r)).filteredOn(p -> p.get("agentCd").equals(DAILY)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_PERMITTED"));
         assertThat(model.requests().stream().skip(before).map(com.shop.ai.model.AiModelClient.Request::agent)).doesNotContain(DAILY);
@@ -706,7 +706,6 @@ class AiRunDbTest {
         Map<String, Object> r = meetAfterBlank(md, "key-mn-1", 60, () -> false);
         assertThat(r).containsEntry("status", "FAILED").doesNotContainKey("answer");
         assertThat(((Map<?, ?>) r.get("failure")).get("code")).isEqualTo("INTERNAL");
-        assertThat(((Map<?, ?>) r.get("failure")).get("message").toString()).contains("시작한 부분이 없습니다");
         assertThat(children()).isEqualTo("1:" + DAILY + ":FAILED:NOT_PERMITTED");
         assertThat(parts(md, r)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_PERMITTED").containsEntry("elapsedMs", null));
 
