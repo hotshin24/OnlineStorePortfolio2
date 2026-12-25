@@ -162,3 +162,14 @@ test("회수 주소 바꾸기: 저장하면 다시 읽고, 그사이 접수됐�
   await expect(panel(page)).toContainText("Pickup booked");
   await expect(change).toHaveCount(0);
 });
+
+// 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만
+test("화면 사진", async ({ page }, info) => {
+  const dir = process.env.SHOTS;
+  test.skip(!dir);
+  await open(page, [way(1, "OUT_FOR_DELIVERY"), way(2, "DELIVERY_FAILED", { failureReasonCd: "RECIPIENT_ABSENT", redeliveryDt: "2026-12-23" })], { pickup: () => ({ ...pickup, statusCd: "PICKUP_FAILED", failureReasonCd: "CUSTOMER_ABSENT" }) });
+  await parcel(page, "Parcel 1 of 2").getByText("Tracking history").click();
+  await expect(parcel(page, "Parcel 1 of 2").locator("time")).toHaveCount(3);
+  await expect(panel(page)).toBeVisible();
+  await page.screenshot({ path: `${dir}/9_tracking_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
+});

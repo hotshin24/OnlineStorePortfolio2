@@ -33,6 +33,8 @@ async function open(page: Page, path: string, o: { balance?: (r: Route, n: numbe
 }
 const panel = (page: Page, name: string) => page.getByRole("tabpanel", { name });
 const menu = async (page: Page) => {
+  await expect(page.getByText("Welcome minji")).toBeAttached();   // 로그인과 내 정보를 읽은 뒤
+  await page.waitForLoadState("networkidle");                      // 잔액의 답까지 온 뒤에 메뉴를 본다
   const toggle = page.getByRole("button", { name: "Your Account" });
   if (await toggle.isVisible()) await toggle.click();
   return page.getByRole("navigation", { name: "Account" }).getByRole("link", { name: "Points & Credit" });
@@ -93,7 +95,6 @@ test("거르기: 늦게 온 앞 조건의 답을 보이지 않는다", async ({ 
 test("메뉴: 잔액도 내역도 없으면 없고, 예치금만 있어도 있고, 확인하지 못하면 숨기지 않는다", async ({ page }) => {
   let b: unknown = none;
   await open(page, "/account", { balance: (r) => (b ? json(r, b) : json(r, {}, 500)) });
-  await expect(page.getByText("Welcome minji")).toBeAttached();
   await expect(await menu(page)).toHaveCount(0);
   b = { ...none, storeCredit: { availableAmt: 0, hasHistory: true } };
   await page.reload();
@@ -118,4 +119,13 @@ test("탈퇴 화면은 사라질 적립금과 먼저 찾을 예치금을 알린�
   await open(page, "/account/delete");
   await expect(page.getByText("₩12,340 in points will be removed when your account is deleted.")).toBeVisible();
   await expect(page.getByText(/You have ₩35,000 in store credit/)).toBeVisible();
+});
+
+// 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만
+test("화면 사진", async ({ page }, info) => {
+  const dir = process.env.SHOTS;
+  test.skip(!dir);
+  await open(page, "/account/points");
+  await expect(panel(page, "Points").getByRole("listitem")).toHaveCount(6);
+  await page.screenshot({ path: `${dir}/10_points_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
 });

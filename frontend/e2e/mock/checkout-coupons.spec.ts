@@ -176,3 +176,17 @@ test("주문 상세의 할인 줄과 취소 안내", async ({ page }) => {
   await page.getByRole("button", { name: /cancel order/i }).click();
   await expect(page.getByRole("dialog")).toContainText("Coupons you used are returned unless they have expired.");
 });
+
+// 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만
+test("화면 사진", async ({ page }, info) => {
+  const dir = process.env.SHOTS;
+  test.skip(!dir);
+  await open(page, { unused: (b) => (b.cartMemberCouponId ? { "2": "MIN_PURCHASE" } : {}) });
+  await pick(page, "Lambswool Crewneck", /Knitwear 10%/);
+  await pick(page, "Shipping coupon", /Free delivery/);
+  await expect(pay(page)).toHaveText("Pay now · ₩180,000");
+  await page.screenshot({ path: `${dir}/7_checkout_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
+  await pick(page, "Bag coupon", /for you/);
+  await expect(slot(page, "Bag coupon").getByRole("alert")).toBeVisible();
+  await page.screenshot({ path: `${dir}/8_checkout_unused_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
+});
