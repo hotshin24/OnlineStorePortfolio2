@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
-import { MAYBE_SAVED, NOT_SAVED, RefundProgress, UnknownResult } from "../../components/ui/RefundOutcome";
+import { NOT_SAVED, RefundProgress, SavedRefund, UnknownResult } from "../../components/ui/RefundOutcome";
 import { REQUEST_CHANNEL } from "../../config/codes";
 import { isApiError } from "../../lib/api";
 import { errorText, seenErrorText } from "../../lib/errors";
-import { fetchMissingRefunds, isUnknownResult, type RefundStatus } from "../../lib/refundStatus";
+import { fetchRefundByKey, isUnknownResult } from "../../lib/refundStatus";
 import { itemName, quoteMissingRefund, requestMissingRefund, shortageLeft, type MissingRefundInput, type MissingRefundQuote } from "../../lib/shipments";
 import type { Row } from "../../lib/orders";
 import { num, won } from "../../lib/format";
@@ -31,7 +31,7 @@ export function MissingRefundDialog({ waybill, lines, items, onClose }: { waybil
   const [receivedAt, setReceivedAt] = useState("");
   const [reason, setReason] = useState("");
   const [evidence, setEvidence] = useState("");
-  const [seen, setSeen] = useState<{ body: MissingRefundInput; q: MissingRefundQuote; before: number[] } | null>(null);
+  const [seen, setSeen] = useState<{ body: MissingRefundInput; q: MissingRefundQuote} | null>(null);
   const [notice, setNotice] = useState("");
   const [stale, setStale] = useState(false);
 
@@ -50,12 +50,11 @@ export function MissingRefundDialog({ waybill, lines, items, onClose }: { waybil
     void limit.refetch();
   };
   const quote = useMutation({
-    // 보내기 전에 이 박스의 환불 목록도 읽어 둔다: 답을 놓쳤을 때 새로 생긴 것이 있는지 견준다
-    mutationFn: () => Promise.all([quoteMissingRefund(id, Number(item), n), fetchMissingRefunds(id)]),
+    mutationFn: () => quoteMissingRefund(id, Number(item), n),
     onMutate: () => setNotice(""),   // 앞의 안내가 이번 오류를 가리지 않게
-    onSuccess: ([q, before]) => {
-      setSeen({ q, before: before.map((r) => r.refundRequestId), body: {
-        shipmentRequestItemId: Number(item), qty: q.qty, rowVer: q.rowVer, expectedRefundAmt: q.refundAmt, evidenceDesc: evidence.trim(),
+    onSuccess: (q) => {
+      setSeen({ q, body: {
+        shipmentRequestItemId: Number(item), qty: q.qty, rowVer: q.rowVer, expectedRefundAmt: q.refundAmt, requestKey: q.requestKey!, evidenceDesc: evidence.trim(),
         customerRequest: asked ? { receiptChannelCd: channel, receivedAt: `${receivedAt}:00`, reasonDesc: reason.trim() } : null,
       } });
     },
@@ -70,34 +69,21 @@ export function MissingRefundDialog({ waybill, lines, items, onClose }: { waybil
       restart(seenErrorText(e));
     },
   });
-  // 응답을 못 받았을 때: 새로 생긴 환불이 있으면 저장된 것이고 그 상태를 보인다. 없으면 줄의 버전을 견준다.
-  // 저장되면 주문 상품의 상태가 바뀌어 견적이 409로 거절되는 일이 많으므로, 까닭이 있는 거절은 "바뀌었다"로 본다 (5번이 찾음)
-  const [found, setFound] = useState<RefundStatus | null>(null);
+  // 응답을 못 받았을 때: 요청 키로 서버의 처리 상태를 읽는다. 저장된 것이 없을 때만 처음부터 다시 확인하게 한다
   const verify = useMutation({
-    mutationFn: async ({ before, body }: { before: number[]; body: MissingRefundInput }) => {
-      const mine = (await fetchMissingRefunds(id)).find((r) => !before.includes(r.refundRequestId) && r.refundRequestKeyVal.startsWith(`MISSING_REFUND:${id}:${body.shipmentRequestItemId}:`));
-      if (mine) return mine;
-      try {
-        return (await quoteMissingRefund(id, body.shipmentRequestItemId)).rowVer === body.rowVer;
-      } catch (e) {
-        if (isUnknownResult(e)) throw e;
-        return false;
-      }
-    },
+    mutationFn: (key: string) => fetchRefundByKey(key),
     onSuccess: (r) => {
       refresh();
+      if (r.saved) return;
       m.reset();
-      if (typeof r === "object") return setFound(r);
-      if (!r) setStale(true);
-      restart(r ? NOT_SAVED : MAYBE_SAVED);
+      restart(NOT_SAVED);
     },
   });
 
-  if (found)
+  if (seen && verify.data?.saved)
     return (
       <Dialog title="못 받은 수량 환불" open onClose={onClose} actions={<button type="button" className={styles.ok} onClick={onClose}>닫기</button>}>
-        <p className={styles.lead}>환불은 이미 저장돼 있습니다. 다시 보내지 마세요.</p>
-        <RefundProgress id={found.refundRequestId} amt={found.refundAmt} />
+        <SavedRefund r={verify.data} expected={seen.body.expectedRefundAmt} />
       </Dialog>
     );
 
@@ -121,7 +107,7 @@ export function MissingRefundDialog({ waybill, lines, items, onClose }: { waybil
       }>
         <div className={styles.dialogForm}>
           <p className={styles.lead} tabIndex={-1} ref={headRef}>이대로 환불할까요?</p>
-          {unknown && <UnknownResult checking={verify.isPending} failed={verify.isError} onCheck={() => verify.mutate(seen)} />}
+          {unknown && <UnknownResult checking={verify.isPending} failed={verify.isError} onCheck={() => verify.mutate(body.requestKey)} />}
           <dl className={table.dl}>
             <dt>상품</dt><dd>{q.itemNm}</dd>
             <dt>컬러 / 사이즈</dt><dd>{q.colorNm} / {q.sizeNm}</dd>

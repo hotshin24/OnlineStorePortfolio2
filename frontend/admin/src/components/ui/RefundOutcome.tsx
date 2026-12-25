@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { REFUND_STATE, label } from "../../config/codes";
 import { won } from "../../lib/format";
-import { fetchRefundStatus } from "../../lib/refundStatus";
+import { fetchRefundStatus, type RefundStatus } from "../../lib/refundStatus";
 import form from "./Form.module.css";
 import styles from "./Page.module.css";
 
@@ -37,7 +37,7 @@ export function RefundProgress({ id, amt }: { id: number | null; amt: number }) 
   );
 }
 
-/** 저장을 보냈지만 응답을 못 받음: 다시 보내지 않고 먼저 저장됐는지 확인하게 한다 */
+/** 저장을 보냈지만 응답을 못 받음: 다시 보내지 않고 먼저 서버의 처리 상태를 읽게 한다 */
 export function UnknownResult({ checking, failed, onCheck }: { checking: boolean; failed?: boolean; onCheck: () => void }) {
   return (
     <div className={form.alert} role="alert">
@@ -48,5 +48,15 @@ export function UnknownResult({ checking, failed, onCheck }: { checking: boolean
   );
 }
 
-export const MAYBE_SAVED = "그 사이 이 상품의 처리 내용이 바뀌었습니다. 방금 보낸 것이 저장됐을 수 있습니다. 이 창을 닫고 처리된 수량을 확인하세요.";
+/** 요청 키로 찾은 저장된 환불. 금액이 확인한 것과 다르면 다른 관리자가 먼저 저장한 것일 수 있다 */
+export function SavedRefund({ r, expected }: { r: RefundStatus; expected: number }) {
+  return (
+    <>
+      <p className={styles.lead}>이미 저장돼 있습니다. 다시 보내지 마세요.</p>
+      {r.refundAmt !== expected && <p className={form.alert} role="alert">저장된 금액이 확인한 금액({won(expected)})과 다릅니다. 다른 관리자가 먼저 저장했을 수 있으니 처리된 내용을 확인하세요.</p>}
+      <RefundProgress id={r.refundRequestId} amt={r.refundAmt} />
+    </>
+  );
+}
+
 export const NOT_SAVED = "저장되지 않았습니다. 내용을 다시 확인하고 저장하세요.";

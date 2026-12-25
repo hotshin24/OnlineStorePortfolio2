@@ -4,8 +4,8 @@ import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
 import { isApiError } from "../../lib/api";
 import { errorText, seenErrorText } from "../../lib/errors";
-import { isUnknownResult } from "../../lib/refundStatus";
-import { MAYBE_SAVED, NOT_SAVED, RefundProgress, UnknownResult } from "../../components/ui/RefundOutcome";
+import { fetchRefundByKey, isUnknownResult } from "../../lib/refundStatus";
+import { NOT_SAVED, RefundProgress, SavedRefund, UnknownResult } from "../../components/ui/RefundOutcome";
 import { confirmReturn, previewReturn, type ReturnInput, type ReturnPreview, type ReturnResult } from "../../lib/orders";
 import { REQUEST_CHANNEL } from "../../config/codes";
 import { dateTime, num, won } from "../../lib/format";
@@ -60,7 +60,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
   useEffect(() => (checking ? headRef.current?.focus() : back ? qtyRef.current?.focus() : undefined), [checking, back]);
   const restart = (text: string) => (setNotice(text), setBack(true), setSeen(null));
   const m = useMutation({
-    mutationFn: (x: { body: ReturnInput; p: ReturnPreview }) => confirmReturn(target.orderItemId, { ...x.body, expectedRefundAmt: x.p.refundAmt }),
+    mutationFn: (x: { body: ReturnInput; p: ReturnPreview }) => confirmReturn(target.orderItemId, { ...x.body, expectedRefundAmt: x.p.refundAmt, requestKey: x.p.requestKey }),
     onSuccess: (r) => (setResult(r), reload()),
     onError: (e) => {
       if (isUnknownResult(e)) return;
@@ -71,16 +71,14 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
       restart(seenErrorText(e));
     },
   });
-  // 응답을 못 받았을 때: 같은 버전으로 다시 셈해 보면, 저장됐으면 서버가 버전이 다르다고 거절한다. 저장은 하지 않는다
+  // 응답을 못 받았을 때: 요청 키로 서버의 처리 상태를 읽는다. 저장된 것이 없을 때만 처음부터 다시 확인하게 한다
   const verify = useMutation({
-    mutationFn: (b: ReturnInput) => previewReturn(target.orderItemId, b),
-    onSuccess: () => (m.reset(), restart(NOT_SAVED)),
-    onError: (e) => {
-      if (!isApiError(e) || e.code !== "ROW_VERSION_CONFLICT") return;
-      setStale(true);
+    mutationFn: (key: string) => fetchRefundByKey(key),
+    onSuccess: (r) => {
       reload();
+      if (r.saved) return;
       m.reset();
-      restart(MAYBE_SAVED);
+      restart(NOT_SAVED);
     },
   });
   const needMemo = !target.requestedAt;   // 고객이 신청한 반품은 그 신청이 근거다. 없으면 근거를 적는다
@@ -94,6 +92,12 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
           {result.deliveryFeeRefundedAmt > 0 && ` · 처음 낸 배송비 ${won(result.deliveryFeeRefundedAmt)} 포함`}
         </p>
         <RefundProgress id={result.refundRequestId} amt={result.refundAmt ?? 0} />
+      </Dialog>
+    );
+  if (seen && verify.data?.saved)
+    return (
+      <Dialog title="반품 확인 저장됨" open onClose={onClose} actions={<button type="button" className={styles.ok} onClick={onClose}>닫기</button>}>
+        <SavedRefund r={verify.data} expected={seen.p.refundAmt} />
       </Dialog>
     );
   if (seen) {
@@ -113,7 +117,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
       >
         <div className={styles.dialogForm}>
           <p className={styles.lead} tabIndex={-1} ref={headRef}>이대로 저장할까요? 실제로 도착한 상품과 견주어 보세요.</p>
-          {unknown && <UnknownResult checking={verify.isPending} failed={verify.isError} onCheck={() => verify.mutate(seen.body)} />}
+          {unknown && <UnknownResult checking={verify.isPending} failed={verify.isError} onCheck={() => verify.mutate(seen.p.requestKey)} />}
           <dl className={table.dl}>
             <dt>상품</dt><dd>{p.itemNm}</dd>
             <dt>컬러 / 사이즈</dt><dd>{p.colorNm} / {p.sizeNm}</dd>
