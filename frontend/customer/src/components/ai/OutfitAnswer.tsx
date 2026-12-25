@@ -25,11 +25,12 @@ const chip = (p: ProductCardData | null, colorCd: string | null) => p?.colors?.f
 const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 
 /** 코디 한 벌. 바꾸기, 사이즈, 빼기는 AI를 부르지 않고 누를 때마다 서버가 가격, 재고, 합계를 다시 준다 (사용자 승인 2026-12-25) */
-export function OutfitAnswer({ view: v, start, choices }: { view: AnswerView; start: Outfit | null; choices: ChoiceSet | null }) {
+export function OutfitAnswer({ view: v, start, choices, notApplied }: { view: AnswerView; start: Outfit | null; choices: ChoiceSet | null; notApplied: string[] }) {
   return (
     <article className={ai.answer} aria-label="AI answer">
       <span className={ai.badge}>{v.answer.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
       {v.answer.text && <p>{v.answer.text}</p>}
+      {notApplied.length > 0 && <p className={form.notice} role="note">We couldn&apos;t filter by: {notApplied.join(", ")}. Please check these yourself.</p>}
       {start && <OutfitBox view={v} start={start} />}
       {choices && <Choices set={choices} now={[]} off={!v.active} onChoose={(o) => v.ask(o.label, { choice: { runNo: v.turn.run!.runNo, optionNo: o.optionNo } })} />}
       <AnswerNotes answer={v.answer} partial={v.partial} />

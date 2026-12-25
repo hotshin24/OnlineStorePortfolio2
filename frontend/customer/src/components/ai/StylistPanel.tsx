@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { Field } from "@/components/ui/Field";
 import { AGENT } from "@/lib/ai";
 import { formatPrice } from "@/lib/format";
-import { readOutfit } from "@/lib/outfit";
+import { readNotApplied, readOutfit } from "@/lib/outfit";
 import { readChoices } from "@/lib/productSearch";
 import { AiConversation } from "./AiConversation";
 import { OutfitAnswer } from "./OutfitAnswer";
@@ -22,8 +22,8 @@ export function StylistPanel({ styleNo, styleNm, onRemove }: { styleNo?: string;
       context={styleNo ? { screenCd: "PRODUCT_DETAIL", targetNo: styleNo } : undefined}
       intro={(ask) => <Brief start={styleNo ? (styleNm ?? styleNo) : undefined} onRemove={onRemove} onAsk={ask} />}
       render={(v) => {
-        const raw = v.turn.run?.answer, outfit = readOutfit((raw as { outfit?: unknown } | null)?.outfit), choices = readChoices(raw);
-        return outfit || choices ? <OutfitAnswer key={v.turn.key} view={v} start={outfit} choices={choices} /> : null;
+        const raw = v.turn.run?.answer, outfit = readOutfit((raw as { outfit?: unknown } | null)?.outfit), choices = readChoices(raw), notApplied = readNotApplied(raw);
+        return outfit || choices || notApplied.length ? <OutfitAnswer key={v.turn.key} view={v} start={outfit} choices={choices} notApplied={notApplied} /> : null;
       }}
     />
   );

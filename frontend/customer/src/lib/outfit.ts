@@ -34,6 +34,11 @@ export function readOutfit(raw: unknown): Outfit | null {
   return { pieces, totalAmt: num(raw.totalAmt), budgetAmt: num(raw.budgetAmt), budgetBelow: raw.budgetBelow === true, overBudgetAmt: num(raw.overBudgetAmt) };
 }
 
+/** 고객이 말했지만 코디에 적용하지 못한 것의 이름 (STB-161). 코디가 없는 답에도 온다 */
+export function readNotApplied(raw: unknown): string[] {
+  return row(raw) && Array.isArray(raw.notApplied) ? raw.notApplied.filter((x): x is string => !!text(x)) : [];
+}
+
 export async function changeOutfit(at: { conversationNo: string; runNo: string }, items: Pick[], swap?: { part: string; skip: string[] }): Promise<{ outfit: Outfit; swaps: Swaps | null }> {
   const r = await memberCall<Row>("/api/members/ai/outfit", { method: "POST", body: JSON.stringify({ ...at, items, swapPart: swap?.part, skip: swap?.skip }) });
   const outfit = readOutfit(r?.outfit), s = r?.swaps;

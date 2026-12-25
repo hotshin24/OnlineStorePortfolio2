@@ -137,6 +137,24 @@ test("맞는 코디가 없으면 단추로 묻고, 누른 단추의 번호만 �
   expect(log.starts[2].body.question).toBeUndefined();
 });
 
+// STB-161. 화면은 고객의 글을 해석하지 않고 서버가 준 이름만 적는다. 상품 찾기와 같은 문장이다
+test("적용하지 못한 말을 코디 위에 보인다. 코디가 없는 답에도 보이고, 서버가 주지 않으면 아무것도 덧붙이지 않는다", async ({ page }) => {
+  const { d, art } = await ask(page, { extra: { notApplied: ["Price per item", "On sale", 7, ""] } });
+  await expect(art.getByRole("note")).toHaveText("We couldn't filter by: Price per item, On sale. Please check these yourself.");
+  await shot(page, "stylist_5_not_applied");
+  expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations.map((x) => x.id)).toEqual([]);
+  expect(await page.evaluate(() => { const b = document.querySelector("dialog[open]")!; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
+  const none = { question: "Is this for men or women?", options: [{ optionNo: 1, op: "SET", kind: "GENDER", value: "MALE", label: "Men", count: null }] };
+  await page.route("**/api/members/ai/runs/*", (r) => json(r, { runNo: "R2", conversationNo: "C1", ...ok({ text: "Who is it for?", fake: true, choices: none, notApplied: ["Fit"] }) }));
+  await d.getByRole("button", { name: "Try another outfit" }).click();
+  await expect(art.last().getByRole("note")).toHaveText("We couldn't filter by: Fit. Please check these yourself.");
+  await page.route("**/api/members/ai/runs/*", (r) => json(r, { runNo: "R3", conversationNo: "C1", ...ok({ text: "Here you go.", fake: true, choices: none }) }));
+  await art.last().getByRole("button", { name: "Men" }).click();
+  await expect(art).toHaveCount(3);
+  await expect(art.last().getByText("Here you go.")).toBeVisible();
+  await expect(art.last().getByRole("note")).toHaveCount(0);
+});
+
 test("서버 목록에 없으면 탭이 없고, 예산이 잘못되면 보내지 않는다. 접근성과 가로 넘침", async ({ page }) => {
   const { d, log } = await open(page);
   await d.getByLabel(/Total budget/).fill("cheap");

@@ -265,6 +265,23 @@ class OutfitDbTest {
     }
 
     @Test
+    @DisplayName("STB-161: 적용하지 못한 말을 코디가 있는 답과 없는 답에 모두 싣는다. 볼 때마다 같고, 다음 말로는 이어지지 않는다")
+    void notApplied() {
+        Map<String, Object> no = ask(null, "An outfit, each under 150,000 won, only items on sale", null, Map.of("parts", "TOP,BOTTOM"), pick(null));
+        assertThat(answer(no).path("outfit").isMissingNode()).isTrue();
+        assertThat(answer(no).path("notApplied").valueStream().map(JsonNode::asString).toList()).containsExactly("Price per item", "On sale");
+        Map<String, Object> plain = ask(no, "", 1, Map.of(), pick("S1"));
+        assertThat(answer(plain).path("outfit").isObject()).isTrue();
+        assertThat(answer(plain).path("notApplied").isMissingNode()).isTrue();
+        Map<String, Object> slim = ask(plain, "Something slim please", null, Map.of(), pick("S1"));
+        for (Map<String, Object> r : List.of(slim, runs.get(me, (String) slim.get("runNo")))) {
+            assertThat(answer(r).path("outfit").isObject()).isTrue();
+            assertThat(answer(r).path("notApplied").valueStream().map(JsonNode::asString).toList()).containsExactly("Fit");
+        }
+        assertThat(answer(ask(slim, "Why this top?", null, null, pick(null))).path("notApplied").isMissingNode()).isTrue();
+    }
+
+    @Test
     @DisplayName("고른 묶음에 없는 상품의 소재나 이름을 설명하면 서버의 문장으로 바꾼다")
     void explainsOnlyTheChosenSet() {
         jdbc.update("UPDATE PRD_STYLE SET STYLE_NM = 'Velvet Opera Mule' WHERE STYLE_NO LIKE 'TP2%' AND STYLE_NO <> 'TP2000001'");
