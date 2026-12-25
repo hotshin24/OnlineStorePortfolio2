@@ -688,6 +688,9 @@ def race5(m, db):
         was = one(f'SELECT * FROM {RAD} WHERE {D1};'); a, b = two(q); n = one(f'SELECT COUNT(*) FROM {RAD} WHERE {cond};')
         if a or not b or '1062' not in b[0] or n != '1' or one(f'SELECT * FROM {RAD} WHERE {D1};') != was: return bad(f'{what}: {a[:1]} {b[:1]} {n}줄')
         print(('아. ' if q is new else '   ') + what)
+    e = m.run('SET NAMES utf8mb4; START TRANSACTION; ' + X(RL, 'DISCOUNT_AMT = 2, NET_REVENUE_AMT = -109002, SUPPLY_REVENUE_AMT = -99093', R3) + ' ROLLBACK;', db=db)[1]
+    if e: return bad(f'끝수가 풀려 할인이 +2원인 반품이 거절됨: {e[:1]}')
+    print('   마지막 회차에서 끝수가 풀려 할인이 +2원인 반품 줄 → 들어감')
     e = m.run(FIXD(CORRECTION_SN=1, RETURN_PROCESS_KEY_VAL="'WITHDRAW:2:2'"), db=db)[1]
     if not e or '1452' not in e[0]: return bad(f'다른 반품의 줄을 정정 대상으로 가리킬 수 있음: {e[:1]}')
     print('   다른 반품의 줄을 정정 대상으로 → 복합 FK가 막음')
