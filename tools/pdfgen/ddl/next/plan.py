@@ -108,10 +108,13 @@ UNITS = [
      'tables': [('stl', 'SCM_SETTLEMENT_' + x) for x in ('AFFILIATE', 'EXTERNAL_FILE', 'MONTHLY_CLOSING', 'PG_FEE_CONTRACT', 'PG_PAYOUT', 'PG_TRANSACTION', 'REVENUE_LEDGER', 'FREIGHT_COST_ALLOCATION', 'EXTERNAL_FILE_LINE', 'BANK_TRANSACTION', 'RECONCILIATION_RUN', 'RECONCILIATION_DIFFERENCE', 'ADJUSTMENT_LEDGER', 'ITEM_MONTHLY_COST', 'MONTHLY_REVENUE', 'MONTHLY_BALANCE', 'MONTHLY_VAT', 'JOURNAL_SUMMARY', 'AFFILIATE_PAYOUT', 'OPENING_BALANCE')] + [('sou', 'SCM_SET_COST_ALLOCATION')]},
     {'file': 'V158__code_scm_settlement.sql', 'merged': True, 'basis': '위의 두 파일과 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 27번: 해외 운송 손실 청구와 그 값을 쓰는 앞 표. 원본은 10번의 sou/phase4i.py
-    {'file': 'V162__scm_cargo_loss_claim.sql', 'basis': 'WC-455 A(외화 회수금 2칸, 회수 수수료), WC-449 B, WC-453 A, WC-454 조건부 A (2026-12-25 12:27, 12:46 승인)', 'tables': [('sou', 'SCM_CARGO_LOSS_CLAIM')],
+    {'merged': True, 'file': 'V162__scm_cargo_loss_claim.sql', 'basis': 'WC-455 A(외화 회수금 2칸, 회수 수수료), WC-449 B, WC-453 A, WC-454 조건부 A (2026-12-25 12:27, 12:46 승인)', 'tables': [('sou', 'SCM_CARGO_LOSS_CLAIM')],
      'changes': [('SYS_EXTERNAL_VENDOR', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*'), ('SCM_RECEIPT_COST', '*'), ('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', '*')]},
     {'file': 'V163__code_scm_cargo_loss_claim.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  {'file': 'V165__scm_settlement_revenue_sign.sql', 'basis': '10번이 정함 2026-12-25. 매출 인식 원장의 칸 뜻(반품은 음수, 배송비 줄은 수량 0)을 CHECK로', 'tables': [], 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*')]},
+ {'file': 'V166__scm_settlement_adjustment_request.sql', 'basis': 'IM-1603 A, IM-1604 A (2026-12-25 14:18 승인: 조정 요청 32칸, 자기 승인 금지, 은행 거래의 방향이 맞을 때만 지급 완료), WC-453 A(운송 손실의 증빙과 승인 뒤 청구)', 'tables': [('stl', 'SCM_SETTLEMENT_ADJUSTMENT_REQUEST')],
+  'changes': [('SCM_SETTLEMENT_BANK_TRANSACTION', '*'), ('SCM_CARGO_LOSS_CLAIM', '*')]},
+ {'file': 'V167__code_scm_settlement_adjustment_request.sql', 'basis': 'IM-1603 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 15번: 2차의 남은 것 (번호 V200~V219는 2번이 줌). V201은 손으로 쓴 파일(저장 결제수단이 비어 있는지 확인), V205는 기준 행이라 여기에 적지 않는다
     {'file': 'V200__prm_budget_reason.sql', 'basis': 'PM-188 A (2026-12-25 11:26 승인)', 'changes': [('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'CK_PRM_DISCOUNT_POLICY_BUDGET_LEDGER_EVENT_REASON')]},
     {'file': 'V202__mbr_saved_payment_method.sql', 'basis': 'C-319 A (11:18), C-329 A (11:41)', 'changes': [('MBR_SAVED_PAYMENT_METHOD', '*'), ('MBR_SAVED_PAYMENT_METHOD', 'FK_MBR_SAVED_PAYMENT_METHOD_CONSENT_ID'), ('MBR_CONSENT', '*')]},
