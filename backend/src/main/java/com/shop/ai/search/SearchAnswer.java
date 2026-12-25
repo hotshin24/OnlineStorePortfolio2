@@ -28,16 +28,18 @@ public final class SearchAnswer {
      * @param notApplied     고객이 말했지만 적용하지 못한 조건의 이름 (STB-159). 앞서 저장한 답에는 없어 null이면 빈 목록
      * @param withoutPriceCount 가격 조건만 뺐을 때의 totalCount. 가격 조건이 없거나 exact가 false면 null
      * @param removed 고객이 빼 달라고 해서 이번에 뺀 조건 (조건철회-1 A). 지금 적용 중인 것은 conditions
+     * @param waived  앞의 말까지 고객이 빼 달라고 한 종류. 화면에는 쓰지 않는다
      */
     public record Search(List<Cond> conditions, List<Cond> relaxed, List<String> shown, List<String> last, List<String> excluded, SearchState.Sort sort,
-                         Integer totalCount, Integer remainingCount, Integer candidateCount, Boolean exact, Integer soldOutCount, List<String> notApplied, Integer withoutPriceCount, List<Cond> removed) {
-        public Search { 
+                         Integer totalCount, Integer remainingCount, Integer candidateCount, Boolean exact, Integer soldOutCount, List<String> notApplied, Integer withoutPriceCount, List<Cond> removed, List<Kind> waived) {
+        public Search {
             if (notApplied == null) notApplied = List.of();
             if (removed == null) removed = List.of();
+            if (waived == null) waived = List.of();
         }
 
         public SearchState state() {
-            return new SearchState(conditions.stream().map(c -> new Condition(c.kind, c.value, c.must, c.source)).toList(), shown, last, excluded, sort);
+            return new SearchState(conditions.stream().map(c -> new Condition(c.kind, c.value, c.must, c.source)).toList(), shown, last, excluded, sort, waived);
         }
     }
 
@@ -54,13 +56,13 @@ public final class SearchAnswer {
 
     public static Search search(Result r, List<String> showing, int candidates) {
         SearchState s = r.state().show(showing);
-        return new Search(conds(s.conditions(), r.categories()), conds(r.relaxed(), r.categories()), s.shown(), s.last(), s.excluded(), s.sort(), r.total(), r.remainingAfter(showing), candidates, r.exact(), r.soldOut(), r.notApplied(), r.withoutPrice(), conds(r.removed(), r.categories()));
+        return new Search(conds(s.conditions(), r.categories()), conds(r.relaxed(), r.categories()), s.shown(), s.last(), s.excluded(), s.sort(), r.total(), r.remainingAfter(showing), candidates, r.exact(), r.soldOut(), r.notApplied(), r.withoutPrice(), conds(r.removed(), r.categories()), s.waived());
     }
 
     /** 새로 찾지 않은 답: 대화의 조건을 잃지 않게 그대로 적는다. 보인 상품이 있으면 차례를 바꾼다 */
     public static Search carried(SearchState state, List<String> showing) {
         SearchState s = showing.isEmpty() ? state : state.show(showing);
-        return new Search(conds(s.conditions(), Map.of()), List.of(), s.shown(), s.last(), s.excluded(), s.sort(), null, null, null, null, null, List.of(), null, List.of());
+        return new Search(conds(s.conditions(), Map.of()), List.of(), s.shown(), s.last(), s.excluded(), s.sort(), null, null, null, null, null, List.of(), null, List.of(), s.waived());
     }
 
     private static List<Cond> conds(List<Condition> cs, Map<String, String> categories) { return cs.stream().map(c -> new Cond(c.kind(), c.value(), c.must(), label(c.kind(), c.value(), categories), c.source())).toList(); }

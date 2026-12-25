@@ -19,8 +19,11 @@ import java.util.regex.Pattern;
  * @param shown      이 대화에서 보인 품번
  * @param last       방금 보인 품번, 화면의 차례대로 ("두 번째 거")
  * @param excluded   고객이 싫다고 한 품번
+ * @param waived     고객이 빼 달라고 한 종류 (조건철회-1 A). 고객이 다시 말하기 전에는 모델의 짐작으로 되살리지 않는다
  */
-public record SearchState(List<Condition> conditions, List<String> shown, List<String> last, List<String> excluded, Sort sort) {
+public record SearchState(List<Condition> conditions, List<String> shown, List<String> last, List<String> excluded, Sort sort, List<Kind> waived) {
+
+    public SearchState(List<Condition> conditions, List<String> shown, List<String> last, List<String> excluded, Sort sort) { this(conditions, shown, last, excluded, sort, List.of()); }
 
     public static final SearchState EMPTY = new SearchState(List.of(), List.of(), List.of(), List.of(), Sort.MATCH);
     /** 같은 종류의 값, 기억하는 품번의 수 */
@@ -46,6 +49,8 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
 
         /** 예산 상한은 "되도록"이라고 해도 늘 필수다 (AI-104) */
         public boolean alwaysMust() { return this == MAX_PRICE || this == PRICE_BELOW; }
+
+        boolean price() { return alwaysMust() || this == MIN_PRICE; }
 
         /** 값이 하나뿐인 종류 */
         public boolean single() { return this != CATEGORY && this != COLOR && this != SIZE && this != MATERIAL; }
@@ -74,6 +79,7 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
         last = List.copyOf(last);
         excluded = tail(excluded, MAX_EXCLUDED);
         if (sort == null) sort = Sort.MATCH;
+        waived = waived == null ? List.of() : List.copyOf(new LinkedHashSet<>(waived));
     }
 
     private static List<String> tail(Collection<String> nos, int max) {
@@ -92,7 +98,7 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
 
     /** 사진이 있던 답이면 글에서 오지 않은 종류와 색은 사진에서 온 것이다 */
     public SearchState fromPhoto() {
-        return new SearchState(conditions.stream().map(c -> c.source == Source.SUGGESTED && (c.kind == Kind.CATEGORY || c.kind == Kind.COLOR) ? new Condition(c.kind, c.value, c.must, Source.PHOTO) : c).toList(), shown, last, excluded, sort);
+        return new SearchState(conditions.stream().map(c -> c.source == Source.SUGGESTED && (c.kind == Kind.CATEGORY || c.kind == Kind.COLOR) ? new Condition(c.kind, c.value, c.must, Source.PHOTO) : c).toList(), shown, last, excluded, sort, waived);
     }
 
     public SearchState set(Kind kind, Collection<String> values, boolean must, Source source) {
@@ -101,11 +107,12 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
         next.removeIf(c -> c.kind == kind || kind.alwaysMust() && c.kind.alwaysMust());
         if (kind == Kind.CATEGORY && has(Kind.CATEGORY) && !tops(values(Kind.CATEGORY)).containsAll(tops(values))) next.removeIf(c -> c.kind == Kind.SIZE);
         new LinkedHashSet<>(values).forEach(v -> next.add(new Condition(kind, v, must, source)));
-        SearchState s = new SearchState(next, shown, last, excluded, sort);
+        List<Kind> waived = source == Source.SUGGESTED ? this.waived : this.waived.stream().filter(k -> k != kind && !(kind.price() && k.price())).toList();
+        SearchState s = new SearchState(next, shown, last, excluded, sort, waived);
         BigDecimal min = s.price(Kind.MIN_PRICE), max = s.price(Kind.MAX_PRICE) != null ? s.price(Kind.MAX_PRICE) : s.price(Kind.PRICE_BELOW);
         if (min != null && max != null && min.compareTo(max) > 0) {   // 새로 말한 쪽을 남긴다
             next.removeIf(c -> kind == Kind.MIN_PRICE ? c.kind.alwaysMust() : c.kind == Kind.MIN_PRICE);
-            return new SearchState(next, shown, last, excluded, sort);
+            return new SearchState(next, shown, last, excluded, sort, waived);
         }
         return s;
     }
@@ -121,26 +128,35 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
 
     /** @param value null이면 그 종류를 모두 */
     public SearchState remove(Kind kind, String value) {
-        return new SearchState(conditions.stream().filter(c -> c.kind != kind || value != null && !c.value.equals(value)).toList(), shown, last, excluded, sort);
+        return new SearchState(conditions.stream().filter(c -> c.kind != kind || value != null && !c.value.equals(value)).toList(), shown, last, excluded, sort, waived);
     }
+
+    /** 고객이 이 종류를 빼 달라고 했다 */
+    public SearchState waive(Kind kind) {
+        List<Kind> all = new ArrayList<>(waived);
+        all.add(kind);
+        return new SearchState(conditions, shown, last, excluded, sort, all);
+    }
+
+    public boolean waived(Kind kind) { return waived.contains(kind) || kind.price() && waived.stream().anyMatch(Kind::price); }
 
     public SearchState show(Collection<String> styleNos) {
         List<String> all = new ArrayList<>(shown);
         all.removeAll(styleNos);
         all.addAll(styleNos);
-        return new SearchState(conditions, all, List.copyOf(styleNos), excluded, sort);
+        return new SearchState(conditions, all, List.copyOf(styleNos), excluded, sort, waived);
     }
 
     public SearchState exclude(Collection<String> styleNos) {
         List<String> all = new ArrayList<>(excluded);
         all.addAll(styleNos);
-        return new SearchState(conditions, shown, last, all, sort);
+        return new SearchState(conditions, shown, last, all, sort, waived);
     }
 
     /** 고객이 품번으로 다시 찾은 상품 */
-    public SearchState include(String styleNo) { return new SearchState(conditions, shown, last, excluded.stream().filter(n -> !n.equals(styleNo)).toList(), sort); }
+    public SearchState include(String styleNo) { return new SearchState(conditions, shown, last, excluded.stream().filter(n -> !n.equals(styleNo)).toList(), sort, waived); }
 
-    public SearchState sort(Sort s) { return new SearchState(conditions, shown, last, excluded, s); }
+    public SearchState sort(Sort s) { return new SearchState(conditions, shown, last, excluded, s, waived); }
 
     /** 모델에 줄 한 줄. 앞 대화 3개에서 밀려난 뒤에도 조건과 차례를 알게 한다. 이름과 글은 넣지 않는다 */
     public String describe() {

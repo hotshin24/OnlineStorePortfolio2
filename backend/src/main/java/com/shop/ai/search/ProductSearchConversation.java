@@ -59,7 +59,7 @@ public class ProductSearchConversation implements AiConversationState {
             Kind k = Kind.valueOf(kind);
             return switch (op) {
                 case "SET" -> s.set(k, List.of(value), true);
-                case "REMOVE" -> s.remove(k, value);
+                case "REMOVE" -> s.remove(k, value).has(k) ? s.remove(k, value) : s.remove(k, value).waive(k);
                 default -> throw new Refused("하는 일");
             };
         } catch (IllegalArgumentException | NullPointerException e) {

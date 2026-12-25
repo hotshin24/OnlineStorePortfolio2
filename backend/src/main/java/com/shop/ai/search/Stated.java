@@ -29,17 +29,17 @@ public final class Stated {
     private static final String PERSON = "friend|husband|wife|boyfriend|girlfriend|partner|mom|mum|mother|dad|father|sister|brother|son|daughter|cousin|colleague|boss|roommate|he|she|who|that";
 
     /** 색이나 소재의 낱말이 들었지만 다른 뜻인 말 */
-    private static final Pattern IDIOM = Pattern.compile("\\bblack friday\\b|\\bblack[- ]tie\\b|\\bred carpet\\b|\\bwhite collar\\b|\\bgreen (?:tea|light)\\b|\\bpink slip\\b|블랙 ?프라이데이|블랙 ?타이|레드 ?카펫|블루투스|와인 ?(?:파티|모임|바|잔)|보라(?=고|는|면|니)|화이트 ?크리스마스|코트디부아르|(?:테니스|농구|배드민턴) ?코트|니트족"
+    private static final Pattern IDIOM = Pattern.compile("\\bblack friday\\b|\\bblack[- ]tie\\b|\\bred carpet\\b|\\bwhite collar\\b|\\bgreen (?:tea|light)\\b|\\bpink slip\\b|블랙 ?프라이데이|블랙 ?타이|레드 ?카펫|블루투스|와인 ?(?:파티|모임|바|잔)|보라(?=고|는|면|니)|화이트 ?크리스마스|블랙 ?핑크|\\bblack ?pink\\b|코트디부아르|(?:테니스|농구|배드민턴) ?코트|니트족"
             + "|\\b(?:faux|fake|vegan|artificial)[- ](?:leather|fur|suede|down)\\b|(?:인조|페이크|비건|에코) ?(?:가죽|퍼|레더|스웨이드)");
     /** 상품이 아니라 부분의 색 */
     private static final Pattern DETAIL = Pattern.compile("\\S+ (?:buttons?|logos?|lining|zips?|zippers?|trims?|stitching|embroidery|laces?)\\b|\\S+ ?(?:단추|버튼|로고|안감|지퍼|자수|배색)(?:이|가|는|은|의)?(?=\\s|$)");
     private static final List<Pattern> CONTEXT = List.of(
             Pattern.compile("\\b(?:go|goes|going|pairs?|paired|match|matches|matching|wear|wearing|worn|layer|style)\\b(?: \\w+){0,2}? (?:with|under|over|to)\\b(?!\\s*₩?\\s*[0-9]).*$"),
             Pattern.compile("\\b(?:with|matching) (?:my|the|his|her|a pair of)\\b.*$"),
-            Pattern.compile("^(?!.*\\bbudget\\b)(?:.*?)\\b(?:i|we|he|she|they)(?:'ve)? (?:already |just |also |recently |usually )?(?:have|has|had|own|owns|bought|got|ordered|returned|paid|spent|wore|tried|saw)\\b(?!\\s*₩?\\s*[0-9]).*$"),
+            Pattern.compile("^(?!.*\\bbudget\\b)(?:.*?)\\b(?:i|we|he|she|they)(?:'ve)? (?:already |just |also |recently |usually )?(?:have|has|had|own|owns|bought|got|ordered|returned|paid|spent|wore|tried|saw)\\b(?!\\s*₩?\\s*[0-9]).*?(?=\\s(?:so|and (?:now |i |we )*(?:want|need|looking)|need|now|looking|show|find|what about|how about)\\b|$)"),
             Pattern.compile("\\bi (?:already |just |recently )?(?:paid|spent)\\b.*$"),
             Pattern.compile("\\b(?:" + PERSON + ") (?:usually |always |normally )?(?:wears?|is|likes?|loves?|has)\\b.*$"),
-            Pattern.compile("(?<!'d )(?<!would )(?<!\\bi )(?<!\\bwe )(?<!n't )\\b(?:than|like|unlike|similar to)\\s+(?:the|my|this|that|those|these)\\b(?!\\s*₩?\\s*[0-9]).*$"),
+            Pattern.compile("(?<!'d )(?<!would )(?<!\\bi )(?<!\\bwe )(?<!n't )\\b(?:than|like|unlike|similar to)\\s+(?:(?:this|that|these|those)(?: one)?(?=\\s*(?:$|[,–—-]|in\\b|but\\b|and\\b|with\\b|under\\b|below\\b|up to\\b|less\\b|for\\b|only\\b|please\\b|size\\b|at\\b|within\\b|max\\b|₩|[0-9]))|(?:the|my|this|that|those|these)\\b(?!\\s*₩?\\s*[0-9]).*$)"),
             Pattern.compile("(?<!look )(?<!looking )(?<!search )(?<!searching )(?<!shopping )(?<!asking )(?<!ask )\\bfor (?:a |an |the |my |his |her )?(?:[a-z'-]+ ){0,3}?(?:part(?:y|ies)|weddings?|dinner|event|gala|work|office|interview|dates?|trip|travel|ceremony|funeral|concert|birthday|christmas|graduation)\\b"),
             Pattern.compile("\\S+(?:\\s*사이즈)?(?:를|을|인|이신)?\\s*(?:입는|입으시는|신는|신으시는|쓰는)\\s+(?:" + PEOPLE + ")\\S*"),
             Pattern.compile("\\bfor (?:a |an |my |his |her )?(?:size )?[a-z0-9]+[- ](?:sized? )?(?:" + PERSON + ")\\b"),
@@ -47,10 +47,11 @@ public final class Stated {
             Pattern.compile("\\S+(?:\\s*사이즈)?(?:인|이신)\\s+(?:" + PEOPLE + ")\\S*"));
     /** 앞의 말까지 함께 지울 자리: "흰 셔츠랑 입을", "검정 코트보다", "캐시미어 같은" */
     private static final Pattern BEFORE = Pattern.compile("\\S*(?:이랑|랑|와|과|하고|에|위에|안에|밑에|아래)\\s*(?:잘 |같이 |함께 )*(?:어울|매치|코디|받쳐|입을|입기|입고|입는|신을|맞는|맞춰|걸칠)[가-힣]*|\\S+보다(?=\\s|$)|\\S*(?:처럼|(?<=\\S)같은|\\s같은)(?=\\s|$)");
-    private static final Pattern OWNED = Pattern.compile("(?:있는데|있고|있어서|샀는데|샀고|샀어요|샀습니다|산 적|입어 ?봤\\S*|주문했\\S*)\\s*$");
+    private static final Pattern OWNED = Pattern.compile("(?:있는데|있고|있어서|있으니|있으니까|샀으니|샀으니까|샀는데|샀고|샀어요|샀습니다|산 적|입어 ?봤\\S*|주문했\\S*)\\s*$");
 
-    private static final Pattern NOT = Pattern.compile("\\b(?:not|no|nor|without|except(?: for)?|avoid|hate|dislike|exclude|skip|hide|forget(?: about)?|ditch|no longer|remove|other than|anything but|instead of|rather than|allergic to|\\w+n'?t (?:want|like|need|wear|do|show(?: me)?)|(?:is|are|was|were)n'?t)(?=\\s|$)");
-    private static final Pattern NOT_KO = Pattern.compile("((?:(?:첫|두|세|네)\\s+(?=번째))?\\S+(?:\\s+(?:건|거|것|색|계열|종류|거는|건은|사이즈)(?:은|는)?)?)\\s*(?:말고\\S*|빼고\\S*|빼\\S*|제외\\S*|싫\\S*|별로\\S*|아닌|아니고|됐고|됐어\\S*|안 ?좋아\\S*|피하\\S*|(?<!상관)없는|(?<!상관)없이|알레르기\\S*|알러지\\S*|안 ?어울\\S*|안 ?받\\S*|지겨\\S*|질려\\S*|(?:너무 )?(?:작아|작은데|작았|커서|컸)\\S*)(?=\\s|$)");
+    private static final Pattern NOT = Pattern.compile("\\b(?:not (?:really )?(?:a fan of|into|keen on|fond of)|no more|not (?:have|get|see|wear|buy|pick|want|go for)(?! to\\b)|not|no|nor|without|except(?: for)?|avoid|hate|dislike|(?:tired|sick|bored|weary) (?:of|with)|fed up with|can't stand|enough(?: of)?|steer clear of|stay away from|anti|exclude|skip|hide|forget(?: about)?|ditch|no longer|remove|other than|anything but|instead of|rather than|allergic to|\\w+n'?t (?:want|like|need|wear|do|show(?: me)?)|(?:is|are|was|were)n'?t)(?=\\s|$)");
+    private static final Pattern NOT_KO = Pattern.compile("((?:(?:첫|두|세|네)\\s+(?=번째))?\\S+(?:\\s+(?:건|거|것|색|계열|종류|거는|건은|사이즈)(?:은|는)?)?)\\s*(?:말고\\S*|빼고\\S*|빼\\S*|제외\\S*|싫\\S*|별로\\S*|아닌|아니고|됐고|됐어\\S*|안 ?좋아\\S*|피하\\S*|(?<!상관)없는|(?<!상관)없이|알레르기\\S*|알러지\\S*|안 ?(?:어울|땡|당|입|맞|끌|예쁘|이쁘)\\S*|못 ?입\\S*|그만\\S*|물렸\\S*|질렸\\S*|부담\\S*|꺼려\\S*|피해\\S*|사절\\S*|금지\\S*|노노|안 ?받\\S*|지겨\\S*|질려\\S*|(?:너무 )?(?:작아|작은데|작았|커서|컸)\\S*)(?=\\s|$)");
+    private static final Pattern AFTER_NOT = Pattern.compile("([a-z-]+)(?: (?:colou?rs?|ones?|coats?|clothes|stuff|size))? (?:(?:isn't|aren't|is not|are not|doesn't|don't|does not|do not|won't|never)(?! (?:bad|necessary|required|essential|a must|available|important|matter|in stock|have|need|that bad|only))|looks? (?:bad|terrible|awful|horrible)|washes me|makes me look|is (?:too (?!expensive|pricey)|boring|not for|overdone|out\\b|a no))\\b(?: (?!in\\b|show|but|so\\b)[a-z']+){0,4}");
     /** 꼭 그것이 아니어도 된다는 말: 조건도 거절도 아니다 */
     private static final Pattern EITHER = Pattern.compile("\\b(?:doesn't|does not|don't|do not|needn't|need not|not) (?:necessarily|(?:(?:have|need) to )?(?:necessarily )?be)(?=\\s)"), EITHER_KO = Pattern.compile("(\\S+(?:\\s+(?:상품|제품|색|사이즈|거|것|건))?)\\s*(?:아니어도|아니여도|아니라도|안 ?(?:해도|이어도|여도))\\S*(?: ?(?:돼|되|괜찮|좋|상관)\\S*)?");
     private static final Pattern MEN = Pattern.compile("(?<![a-z'-])(?:men(?:'?s)?|man's|male)(?![a-z'])|(?:남성|남자)(?!친구|답|스러|분|사람)"), WOMEN = Pattern.compile("(?<![a-z'-])(?:women(?:'?s)?|woman's|female|ladies'?)(?![a-z'])|(?:여성|여자)(?!친구|답|스러|분|사람)");
@@ -134,9 +135,12 @@ public final class Stated {
         if (!head.isEmpty() && !value(head) && !head.matches("[(\\[\"'/-]*|.*[/-]|연|진|다크|딥|라이트|올|쿨|웜|애쉬|오프|톤")) return false;
         if (ko && !KO_TAIL.matcher(tail).matches() && !(value(tail) && !THING.matcher(tail).lookingAt())) return false;
         if (!ko && !tail.isEmpty() && !tail.matches("[-/].*|ish|er|'s")) return false;
-        if (word.equals("보라") && !tail.matches("색.*|로.*|컬러.*|계열.*") && tail.matches("[는가를도랑이]?") && !near(c, b)) return false;
+        if (word.equals("보라") && !tail.matches("색.*|로.*|컬러.*|계열.*|빛.*") && !near(c, b)) return false;
+        if (Pattern.compile("\\b(?:name|surname|call me|named|called)\\b|이름|성함|성은 |성이 |라고 ?(?:해|합|불)").matcher(c).find() && !garment(c)) return false;
+        if (STAGE.matcher(c).find() && stage(c, b)) return false;
+        if (ko && !tail.isEmpty() && value(tail) && Said.COLORS.values().stream().anyMatch(p -> p.matcher(tail).lookingAt()) && STAGE.matcher(c).find()) return false;
         String next = after(c, b), before = before(c, a);
-        if (THING.matcher(word).matches()) return tail.matches("(?:색|컬러|빛|으로|로|이요|요).*") || next.matches("색.*|컬러.*|colou?r.*|shade|tone") || near(c, b) || asks(next) || next.isEmpty() && (before.isEmpty() || before.matches("in|or|and|이나|또는|/") || !words(before).isEmpty());
+        if (THING.matcher(word).matches()) return tail.matches("(?:색|컬러|빛|으로|로|이요|요).*") || next.matches("색.*|컬러.*|colou?r.*|shade|tone") || near(c, b) || asks(next) || (next.isEmpty() || before.equals("in") && EN_NEXT.matcher(next).matches()) && (before.isEmpty() || before.matches("in|or|and|이나|또는|/") || !words(before).isEmpty());
         if (ko || next.matches("[가-힣].*")) {
             if (!letter && ko && !tail.isEmpty()) return true;
             return next.isEmpty() || GARMENT.matcher(next).matches() || KO_NEXT.matcher(next).matches() && !next.matches("사(?:이다|탕|람).*|등급.*") || value(next) && !THING.matcher(next).lookingAt() || asks(next) || near(c, b);
@@ -144,6 +148,15 @@ public final class Stated {
         if (near(c, b)) return true;
         boolean ends = next.isEmpty() || asks(next) || EN_NEXT.matcher(next).matches() || GARMENT.matcher(next).matches() || value(next) && !THING.matcher(next).matches();
         return ends && (before.isEmpty() || asks(before) || EN_BEFORE.matcher(before).matches() || value(before) || before.matches(".*[0-9가-힣].*"));
+    }
+
+    private static final Pattern STAGE = Pattern.compile("\\b(?:concerts?|bands?|tour|albums?|songs?|singers?|fans?|gig|musical|movie|film)\\b|콘서트|가수|밴드|노래|앨범|팬(?!츠)|공연|멤버|뮤지컬|영화|블랙핑크");
+
+    /** 바로 뒤 몇 낱말 안에 공연이나 가수의 말이 있다 */
+    private static boolean stage(String c, int at) {
+        String[] ws = c.substring(at).strip().split("\\s+");
+        for (int i = 0; i < Math.min(3, ws.length); i++) if (STAGE.matcher(ws[i]).find()) return true;
+        return false;
     }
 
     private static boolean cutAt(char ch) { return Character.isWhitespace(ch) || ch == ',' || ch == '.' || ch == '(' || ch == ')'; }
@@ -176,9 +189,9 @@ public final class Stated {
             for (int i = 0; i < ws.length; i++) {
                 String w = ws[i].toLowerCase(java.util.Locale.ROOT).replaceAll("'s$", "");
                 if (Said.COLORS.values().stream().noneMatch(p -> p.matcher(w).matches()) && !Materials.isName(w) && Said.SIZES.values().stream().noneMatch(p -> p.matcher(w).matches())) continue;
-                boolean by = false;
+                boolean by = i > 0 && i == ws.length - 1 && ws[i - 1].equalsIgnoreCase("I'm");
                 for (int j = Math.max(0, i - 1); j <= Math.min(ws.length - 1, i + 1); j++) if (j != i && !(start && j == 0) && !value(ws[j].toLowerCase(java.util.Locale.ROOT)) && !asks(ws[j].toLowerCase(java.util.Locale.ROOT))) by = true;
-                if (ws.length == 1 && original.substring(0, m.start()).toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\b(?:name is|named|called|friend|sister|brother|daughter|son|wife|husband)\\s+")) by = true;
+                if (ws.length == 1 && original.substring(0, m.start()).toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\b(?:name is|named|called|friend|sister|brother|daughter|son|wife|husband|i'm|i am|this is|call me|it's|surname(?: is)?|last name(?: is)?|by)\\s+")) by = true;
                 if (by) out.add(w);
             }
         }
@@ -188,9 +201,9 @@ public final class Stated {
     // ---- 조건을 빼 달라는 말 (조건철회-1 A): 또렷하면 바로 빼고, 묻는 말이나 뜻이 갈리는 말이면 단추로 묻고, 남의 말과 부정문은 읽지 않는다
 
     private static final Map<Kind, String> NOUNS = new EnumMap<>(Map.of(Kind.MAX_PRICE, "가격대?|예산|금액|prices?|budget", Kind.SIZE, "사이즈|치수|sizes?|sizing", Kind.COLOR, "색상|색깔|색|컬러|colou?rs?", Kind.MATERIAL, "소재|재질|원단|materials?|fabrics?", Kind.GENDER, "성별|genders?", Kind.ON_SALE, "세일|할인|sales?|discounts?", Kind.CATEGORY, "종류|카테고리|분류|category|categories|types?"));
-    private static final String KO_CLEAR = "상관 ?(?:없|안)|무관|아무거나|신경 ?(?:안|쓰지 ?않)|빼 ?(?:줘|주|줄|달|도|버|자|볼|고 ?(?:다시 |그냥 |좀 )?(?:찾|보여|검색|골라|추천))|제외 ?(?:해|하고 ?(?:다시 )?(?:찾|보여|검색))|없애|지워|풀어|취소|해제|안 ?중요|중요하지 ?않|필요 ?없|안 ?봐도|안 ?따|(?:다|전부|모두|뭐든) ?(?:괜찮|좋|돼|상관)",
-            EN_CLEAR = "doesn't (?:really )?matter|does not matter|don't matter|isn't (?:important|an issue|a problem|a concern)|is not (?:important|an issue|a problem)|is (?:flexible|irrelevant|not important|no object|no issue|no problem|negotiable)|no object";
-    private static final Pattern QUOTED = Pattern.compile("(?:없|괜찮|좋|된|한|란|래|댄|달|않는|안 ?한)(?:대|댔|다고|다는데|다던|다네|래|랬|라고|라는데|라던)\\S*|(?:이|)라(?:고|는|던)(?=\\s|$)|\\b(?:says?|said|told|tells?|thinks?|thought|claims?|according to|asked)\\b");
+    private static final String KO_CLEAR = "상관 ?(?:없|안)|무관|아무거나|신경 ?(?:안|쓰지 ?않)|빼 ?(?:줘|주|줄|달|도|버|자|볼|고 ?(?:다시 |그냥 |좀 )?(?:찾|보여|검색|골라|추천))|제외 ?(?:해|하고 ?(?:다시 )?(?:찾|보여|검색))|없애|지워|풀어|취소|해제|안 ?중요|중요하지 ?않|필요 ?없|안 ?(?:봐|볼|보)|안 ?따|아무래도|넘어가|무시|삭제|빼면 ?(?:돼|됩|좋겠)|됐어요|제한 ?없|(?:다|전부|모두|뭐든) ?(?:괜찮|좋|돼|상관)",
+            EN_CLEAR = "doesn't (?:really )?matter|does not matter|don't matter|isn't (?:important|an issue|a problem|a concern)|is not (?:important|an issue|a problem)|(?:no longer|never) matters?|isn't (?:a factor|a big deal|relevant)|(?:is|are) (?:flexible|irrelevant|not a factor|no concern|unimportant|not important|no object|no issue|no problem|negotiable)|no object";
+    private static final Pattern QUOTED = Pattern.compile("(?:없|괜찮|좋|된|한|란|래|댄|달|않는|안 ?한)(?:대|댔|다고|다는데|다던|다네|래|랬|라고|라는데|라던)\\S*|(?:이|)라(?:고|는|던)(?=\\s|$)|\\b(?:says?|(?<!i )said|told|tells?|thinks?|thought|claims?|according to|asked)\\b");
     private static final Pattern KEPT = Pattern.compile("(?:빼|없애|지우|풀|취소하|제외하|해제하)지 ?(?:마|말|않)|빼면 ?안|상관 ?있|(?:없|않)(?:은|는|던) ?(?:건|게|것)\\S* ?(?:아니|아닙)|\\b(?:don't|do not|never|can't|cannot|shouldn't) (?:remove|drop|ignore|forget|lose|clear|cancel|change|touch)\\b|\\bnot (?:that|saying|true)\\b|\\bkeep\\b|그대로");
     private static final Pattern IF = Pattern.compile("(?:빼|없으|없애|지우|풀|없다|않으|제외하|상관없으|해제하|취소하)면|\\bif\\b|\\bhow many\\b|\\bwhat (?:happens|about)\\b|몇 ?(?:개|벌|가지)|얼마나"), PLEASE = Pattern.compile("줄래|줄 수|주실|주시겠|주세|줘|\\b(?:can|could|would|will) you\\b|\\bplease\\b|\\blet's\\b");
 
@@ -200,18 +213,36 @@ public final class Stated {
     /** 0 아니다, 1 묻는다, 2 또렷하다 */
     private int free(Kind k) { return free.computeIfAbsent(k, this::level); }
 
-    private int level(Kind k) {
-        String n = NOUNS.get(k == Kind.MIN_PRICE || k == Kind.PRICE_BELOW ? Kind.MAX_PRICE : k);
+    private static final String ANY_NOUN = NOUNS.values().stream().reduce((x, y) -> x + "|" + y).orElse(""), SUFFIX = "(?:\\s*(?:조건|제한|필터|한도|filters?|limits?|conditions?))?";
+    /** "가격이랑 사이즈", "price, size and color" */
+    private static final Pattern LIST = Pattern.compile("(?<![a-z가-힣])(?:the |my |either |both )?(?:" + ANY_NOUN + ")" + SUFFIX + "(?:\\s*(?:이랑|랑|하고|과|와|도|이나|나|,|/|&|\\band\\b|\\bor\\b|\\bnor\\b|그리고|또)+\\s*(?:the |my )?(?:" + ANY_NOUN + ")" + SUFFIX + ")+(?![a-z])");
+    private static final Map<Kind, Pattern> CLEAR = new java.util.concurrent.ConcurrentHashMap<>(), LOOSE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Pattern VAGUE = Pattern.compile("(?:조건|필터|filters?|conditions?|restrictions?)\\S*\\s*(?:을|를|은|는)?\\s*(?:다|전부|모두|좀|하나|하나만|몇 개|몇개)?\\s*(?:빼|없애|지워|풀|초기화|줄여|줄이|완화|느슨|넓)|\\b(?:remove|clear|reset|drop|relax|loosen|ease|lose|fewer|widen|broaden|lift)\\b(?: \\w+){0,3}? (?:filters?|conditions?|restrictions?|requirements?|search)\\b|\\b(?:loosen|widen|broaden|relax) (?:it|this|that|things)\\b|\\b(?:too|less|not so) (?:strict|narrow|picky|specific)\\b|(?:넓게|느슨하게|폭넓게|널널하게)|하나만? (?:빼|풀|없애)|(?:그거|그건|그것|저거|이거|그 ?조건|이 ?조건)(?:은|는|을|를|도)? ?(?:빼|없애|지워|풀어|취소)|\\b(?:remove|drop|forget|lose|ignore|scrap|take) (?:that|it|this|one|one of (?:them|those|these))(?: off| out)?(?=\\s*$|\\s+(?:please|filter|one|condition)|\\s*,)|너무 (?:까다|좁)");
+
+    private static Pattern clear(Kind k) {
+        return CLEAR.computeIfAbsent(k, x -> {
+            String n = noun(x), ko = "(?:" + n + ")(?:은|는|이|가|을|를|도|이야|야|에|대로)?(?:\\s*(?:조건|제한|필터|한도))?(?:은|는|이|가|을|를|도)?\\s*(?:[가-힣a-z0-9]{1,4}\\s){0,1}", en = "\\b(?:" + n + ")\\b";
+            return Pattern.compile(ko + "(?:" + KO_CLEAR + "|빼고(?=\\s*(?:" + ANY_NOUN + "))|없이(?=\\s*(?:다시 |그냥 )?(?:찾|보여|검색|골라|추천)))\\S*|(?:아무|어떤|무슨) ?(?:" + n + ")(?:이나|나|이든|든|이라도|라도|도)\\S*|" + en + "(?: \\w+){0,2}? (?:" + EN_CLEAR + ")|\\b(?:any|whatever|no matter the|regardless of(?: the)?|(?:open|flexible) (?:to|on|with|about)(?: any| the)?|don't need (?:a|any|the)|no longer need (?:a|any|the)|without (?:a|any|the)|doesn't matter what|don't care what) (?:" + n + ")\\b(?: (?:limit|filter|cap|range))?(?!\\s+(?:xs|s|m|l|xl|xxl|small|medium|large|[0-9]))"
+                    + "|\\b(?:forget|remove|drop|ignore|lose|clear|cancel|scrap|lift|skip|ditch|disregard|delete|take (?:off|out|away)|get rid of|leave out|turn off|never ?mind|don't (?:worry|care|mind)|do not (?:care|mind|worry))(?: (?:what|everything) i said)?(?: about)?(?: what)?(?: the| my| that| any| this)? (?:\\w+ )?" + en + "(?: (?:filter|limit|cap|range|condition|restriction))?|\\b(?:take|turn|leave) (?:the |my |that )?" + en + "(?: (?:filter|limit|cap|range|condition))? (?:off|out|away)\\b|\\bno (?:" + n + ")(?: (?:limit|cap|restrictions?|preference|filter|range))\\b"
+                    + (x == Kind.MAX_PRICE ? "|\\bmoney is no object\\b|\\bdon't care (?:about )?how much\\b|\\bhowever much\\b|\\bwhatever it costs\\b" : ""));
+        });
+    }
+
+    private static Pattern loose(Kind k) {
+        return LOOSE.computeIfAbsent(k, x -> Pattern.compile("(?:" + noun(x) + ")(?:은|는|이|가|을|를|도)?(?:\\s*(?:조건|제한|필터|한도))?(?:은|는|이|가|을|를|도)?\\s*(?:빼|제외|없이|됐|그만|넓|풀|느슨)|\\bwithout (?:" + noun(x) + ")\\b" + (x == Kind.MAX_PRICE ? "|비싸도 (?:돼|되|괜찮|좋|상관)|얼마든|얼마여도" : "")));
+    }
+
+    private static String noun(Kind k) { return NOUNS.get(k.price() ? Kind.MAX_PRICE : k); }
+
+    private int level(Kind kind) {
+        Kind k = kind.price() ? Kind.MAX_PRICE : kind;
+        Pattern mine = Pattern.compile("(?:" + noun(k) + ")");
         int level = 0;
-        for (String c : full.replaceAll("\\?+", " ? ;").split("[!;\\n]+|[.](?=\\s|$)|,(?=\\s)|\\bbut\\b|(?<=는데|은데|인데|한데|지만)\\s")) {
+        // "price, size and color don't matter"의 쉼표에서 끊지 않는다
+        String t = LIST.matcher(full).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(mine.matcher(m.group()).results().map(MatchResult::group).findFirst().orElse(m.group().replace(",", " "))));
+        for (String c : t.replaceAll("\\?+", " ? ;").split("[!;\\n]+|[.](?=\\s|$)|,(?=\\s)|\\bbut\\b|(?<=는데|은데|인데|한데|지만)\\s")) {
             if (KEPT.matcher(c).find() || QUOTED.matcher(c).find()) continue;
-            String ko = "(?:" + n + ")(?:은|는|이|가|을|를|도|이야|야|에|대로)?(?:\\s*(?:조건|제한|필터|한도))?(?:은|는|이|가|을|를|도)?\\s*(?:[가-힣a-z0-9]{1,4}\\s){0,1}", en = "\\b(?:" + n + ")\\b";
-            boolean clear = Pattern.compile(ko + "(?:" + KO_CLEAR + ")|(?:아무|어떤|무슨) ?(?:" + n + ")(?:이나|나|이든|든|이라도|라도|도)|" + en + "(?: \\w+){0,2}? (?:" + EN_CLEAR + ")|\\b(?:any|whatever|no matter the|regardless of(?: the)?) (?:" + n + ")\\b(?!\\s+(?:xs|s|m|l|xl|xxl|small|medium|large|[0-9]))"
-                    + "|\\b(?:forget|remove|drop|ignore|lose|clear|cancel|scrap|lift|take off|get rid of|never ?mind|don't (?:worry|care|mind)|do not (?:care|mind))(?: about)?(?: what)?(?: the| my| that| any| this)? (?:\\w+ )?" + en + "|\\bno (?:" + n + ")(?: (?:limit|cap|restrictions?|preference|filter))\\b").matcher(c).find()
-                    || k != Kind.ON_SALE && k != Kind.CATEGORY && k.name().contains("PRICE") && Pattern.compile("\\bmoney is no object\\b|\\bany price\\b").matcher(c).find();
-            boolean loose = Pattern.compile(ko + "(?:빼|제외|없이)|\\bwithout (?:the |a |any )?(?:" + n + ")\\b").matcher(c).find()
-                    || !NOUN.matcher(c).find() && Pattern.compile("(?:조건|필터|filters?)\\S* ?(?:을|를|은|는)?\\s*(?:다|전부|모두|좀|하나)? ?(?:빼|없애|지워|풀|초기화)|\\b(?:remove|clear|reset|drop) (?:all |the |all the |my |some )*filters?\\b").matcher(c).find()
-                    || k.name().contains("PRICE") && Pattern.compile("비싸도 (?:돼|되|괜찮|좋|상관)|얼마든|얼마여도").matcher(c).find();
+            boolean clear = clear(k).matcher(c).find(), loose = loose(k).matcher(c).find() || !NOUN.matcher(c).find() && VAGUE.matcher(c).find();
             if (clear && !IF.matcher(c).find() && (!c.contains("?") || PLEASE.matcher(c).find())) return 2;
             if (clear || loose) level = 1;
         }
@@ -232,10 +263,24 @@ public final class Stated {
         return !now.isEmpty() && !restated(k) && (free(k) > 0 || now.stream().anyMatch(v -> denied(k, v)) && !QUOTED.matcher(full).find());
     }
 
-    /** 앞의 값을 거두며 새 값을 말했다: "검정 빼고 네이비로", "forget navy, black please" */
-    public boolean replaces(Kind k, List<String> now, List<String> to) {
-        return !to.isEmpty() && values(k).equals(to) && !now.isEmpty() && (free(k) > 0 || now.stream().allMatch(v -> Stream.concat(denied.stream(), either.stream()).anyMatch(d -> said.has(d, k, v)) && !values(k).contains(v)));
+    /** 앞의 값을 거두며 새 값을 말했다: "검정 빼고 네이비로", "forget navy, black please". 다른 종류를 빼며 이 종류를 바꾸는 말과, 또렷한 새 예산도 */
+    public boolean replaces(Kind k, SearchState s, List<String> to) {
+        if (to.isEmpty() || !values(k).equals(to)) return false;
+        List<String> now = s.values(k);
+        if (k.price() && !NEVER.matcher(full).find()) return true;
+        if (now.isEmpty()) return false;
+        if (free(k) > 0 || now.stream().allMatch(v -> Stream.concat(denied.stream(), either.stream()).anyMatch(d -> said.has(d, k, v)) && !values(k).contains(v))) return true;
+        String rest = full;
+        for (Kind o : NOUNS.keySet()) if (o != k && free(o) == 2) rest = clear(o).matcher(rest).replaceAll(" , ");
+        if (rest.equals(full)) return false;
+        Said left = said.about(rest.replaceAll("^\\s*(?:그리고|하고|and)\\b|(?<=,)\\s*(?:고|요|and|then)(?=\\s)", " "));
+        return to.stream().allMatch(v -> left.wants(k, v));
     }
+
+    private static final Pattern NEVER = Pattern.compile("\\b(?:never|not|won't|can't|cannot|couldn't)\\b|못 ?(?:써|쓰|올)");
+
+    /** 고객이 이번에 이 값을 말했다 */
+    public boolean told(Kind k, List<String> to) { return to.stream().allMatch(v -> values(k).contains(v) || unclear(k).contains(v)) || values(k).isEmpty() && to.stream().allMatch(v -> said.mentions(k, v)) && !maybe.getOrDefault(k, Set.of()).containsAll(to); }
 
     /** 색이나 사이즈로 쓴 것인지 확실하지 않은 말. 넣지 않고, 모델이 넣었으면 그대로 둔다 */
     private final Map<Kind, Set<String>> maybe = new EnumMap<>(Map.of(Kind.COLOR, new HashSet<>(), Kind.SIZE, new HashSet<>(), Kind.MATERIAL, new HashSet<>()));
@@ -249,7 +294,7 @@ public final class Stated {
         this.said = said;
         this.named = names(original);
         this.full = text;
-        for (String c : normal(text).replaceAll("\\?+", " ? ;").split("[!;\\n]+|[.,](?=\\s|$)|\\bbut\\b|(?<=는데|은데|인데|한데|지만)\\s")) if (!c.isBlank()) clause(c.strip());
+        for (String c : normal(text).replaceAll("\\?+", " ? ;").split("[!;\\n]+|[.,](?=\\s|$)|\\bbut\\b|\\s[-–—](?=\\s)|(?<=는데|은데|인데|한데|지만|니까|으니|거든요|거든|있어서|있고|샀고)\\s")) if (!c.isBlank()) clause(c.strip());
         prices();
         genders();
         sale();
@@ -335,7 +380,7 @@ public final class Stated {
         if (occasion) out.add("Occasion");
     }
 
-    private static final Pattern LENGTH = Pattern.compile("(?<!키 )(?<!키가 )(?<!키는 )(?<!신장 )(?<!i'm )(?<!i am )(?<![0-9.])[0-9]{2,3}(?:\\.[0-9])?\\s*(?:cm|센티|센치|㎝)(?!\\s*(?:tall|키))|[0-9]+\\s*(?:inch(?:es)?|in) long|\\b(?:longer|shorter|floor[- ]length|above the knees?|below the knees?)\\b|\\b(?:long|short) (?!sleeve)(?:\\w+ )?(?:coat|dress|skirt|jacket|shirt|pants)|기장|총장|(?:^|\\s)(?:긴|짧은|롱|숏) |길이|무릎");
+    private static final Pattern LENGTH = Pattern.compile("(?<!키 )(?<!키가 )(?<!키는 )(?<!신장 )(?<!i'm )(?<!i am )(?<![0-9.])[0-9]{2,3}(?:\\.[0-9])?\\s*(?:cm|센티|센치|㎝)(?!\\s*(?:tall|키))|[0-9]+\\s*(?:inch(?:es)?|in) long|(?<!no )\\b(?:longer|shorter|floor[- ]length|above the knees?|below the knees?)\\b|\\b(?:long|short) (?!sleeve)(?:\\w+ )?(?:coat|dress|skirt|jacket|shirt|pants)|기장|총장|(?:^|\\s)(?:긴|짧은|롱|숏) |길이|무릎");
     private static final String LANDS = "한국|국내|이탈리아|이태리|프랑스|영국|일본|미국|중국|독일|스페인|포르투갈|베트남|인도|터키|튀르키예|유럽|해외|외국";
     private static final Pattern MADE = Pattern.compile("(?:에서|서)\\s*(?:만든|만들|제조|생산|제작|온 )|메이드 ?인|(?:" + LANDS + ")\\s?(?:산|제)(?![가-힣]{2})|(?:" + LANDS + ")\\s*(?:제조|생산|제작|브랜드)|제조국|\\b(?:made|produced|manufactured|sewn|crafted) in\\b|\\b[a-z]+-made\\b|\\bimported\\b|수입(?:산|품| )");
     private static final Pattern PART = Pattern.compile("\\b(?:pockets?|hoods?|hooded|belts?|belted|collars?|collared|cuffs?|buttons?|zips?|zippers?|zip-up|lining|lined|turtlenecks?|v-neck|crew ?neck|straps?|logos?)\\b|주머니|포켓|단추|버튼|지퍼|카라|깃|벨트|안감|로고|소매|넥라인|브이넥|터틀넥|목폴라|(?:모자|후드)(?:가|는)? ?(?:달린|있는|없는|붙은)");
@@ -352,13 +397,19 @@ public final class Stated {
 
     // ---- 읽기 전에 지우는 것
 
+    private static final Pattern OVER_NOT = Pattern.compile("\\b(?:(?:don't|do not|never|no need to) (?:show|give|send|include|want|need|list)(?: me)?|no|nothing|none|exclude|skip|hide|leave out|without|remove)((?: (?!up |to )[a-z'-]+){0,3}?) (?:that (?:is|are|cost|costs) |costing |priced )?(?:over|above|more than|higher than|exceeding)\\s+(?=₩?\\s*[0-9])");
+
     private static String normal(String t) {
+        t = t.replaceAll("\\s+", " ").replaceAll("\\s*,(?![0-9])\\s*", ", ").strip();
         t = IDIOM.matcher(t).replaceAll(" , ").replaceAll("\\b(?:anything|everything|any) but\\b", "except");
         t = t.replaceAll("([0-9]+)\\s*(?:~|-|–)\\s*([0-9]+)\\s*만", "$1만 ~ $2만").replaceAll("([0-9]+)\\s*(?:~|-|–)\\s*([0-9]+)\\s*(k)\\b", "$1k ~ $2k");
         t = Amounts.spelledOut(t).replaceAll("(?<=[0-9])\\s*(?:won|krw)(?![a-z])", "원").replaceAll("(?<=[0-9])\\s+(?=원)", "");
         t = t.replaceAll("\\b(?:not|nothing|none|never)(?: any)? (?:more expensive than|pricier than|over|above|more than)\\b", "up to");
         t = t.replaceAll("\\b(?:no|not|never) (?:more than|over|above|higher than|exceeding)\\b|\\b\\w+n'?t (?:go over|exceed|be over|cost more than|be more than)\\b|\\b(?:not|to) exceed\\b", "up to").replaceAll("\\b(?:no|not) (?:less than|under|below)\\b", "at least");
-        t = t.replaceAll("(?:이상|초과|넘는|넘어가는)\\s*(?:거|건|것|상품|제품)?(?:은|는)?\\s*(?:말고|빼고|빼\\S*|제외\\S*|싫\\S*|안 ?돼\\S*|안 ?되\\S*)", " 이하 ").replaceAll("(?:을|를|은|이)?\\s*(?:안 ?넘|넘지 ?(?:않|안|말)|넘기지 ?않|초과하지 ?않|넘으면 ?안)\\S*(?: ?(?:돼|되)\\S*)?", " 이하 ").replaceAll("(?<=[0-9원])\\s*보다\\s*(?:싼|저렴|낮|적|아래)\\S*", " 미만 ");
+        // "50만 원 넘는 코트는 빼고", "don't show me coats over 500,000": 상품이 아니라 그 값을 넘는 것을 빼라는 말이다
+        t = t.replaceAll("(?<=[0-9원])(?:을|를|이)?\\s*(?:이상|초과|넘는|넘어가는|넘는데)(?:인|하는|되는)?\\s+((?:[가-힣a-z]+\\s+){0,2}?[가-힣a-z]+?)(?:은|는|을|를|들은)?\\s*(?:말고|빼고|빼\\S*|제외\\S*|싫\\S*|안 ?돼\\S*|보여주지 ?마\\S*|보여 주지 ?마\\S*|필요 ?없\\S*)", " 이하 $1 ");
+        t = OVER_NOT.matcher(t).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(Said.COLORS.values().stream().anyMatch(p -> p.matcher(m.group(1)).find()) || !Materials.claims(m.group(1)).isEmpty() ? m.group() : m.group(1) + " up to "));
+        t = t.replaceAll("(?:이상|초과|넘는|넘어가는)\\s*(?:거|건|것|상품|제품)?(?:은|는)?\\s*(?:말고|빼고|빼\\S*|제외\\S*|싫\\S*|안 ?돼\\S*|안 ?되\\S*)", " 이하 ").replaceAll("(?:을|를|은|이)?\\s*(?:안 ?넘|넘지 ?(?:않|안|말)|넘기지 ?않|초과하지 ?않|넘으면 ?안)\\S*(?: ?(?:돼|되)\\S*)?", " 이하 ").replaceAll("(?<=[0-9원])(?:도|이|가)?\\s*안 ?(?:되는|돼는|되게|되면|되고|된)\\S*", " 미만 ").replaceAll("(?<=[0-9원])\\s*보다\\s*(?:싼|저렴|낮|적|아래)\\S*", " 미만 ");
         return t;
     }
 
@@ -392,6 +443,12 @@ public final class Stated {
             c = cut(c, from, m.end());
         }
         c = refuse(c, EITHER, either, null);
+        for (Matcher m = AFTER_NOT.matcher(c); m.find(); ) if (value(m.group(1))) {   // "black doesn't suit me"
+            int from = left(c, m.start(1), false);
+            denied.add(c.substring(from, m.end(1)));
+            c = cut(c, from, m.end());
+            m = AFTER_NOT.matcher(c);
+        }
         return refuse(c, NOT, denied, refused);
     }
 
@@ -503,8 +560,8 @@ public final class Stated {
             }
             for (MatchResult m : AMOUNT.matcher(t).results().toList()) {
                 long v = won(m.group());
-                if (v < 1_000) continue;
                 String before = t.substring(0, m.start()), after = t.substring(m.end());
+                if (v < 1_000 || !m.group().contains("원") && !m.group().contains("₩") && COUNTED.matcher(after).find()) continue;
                 if (v > TOP) {   // 그런 상품은 없다. 상한이면 거를 것이 없고, 하한이면 아무것도 맞지 않는다
                     if (BAND.matcher(after).find() || FLOOR_BEFORE.matcher(before).find() || FLOOR_AFTER.matcher(after).find()) found.add(Map.entry(Kind.MIN_PRICE, TOP));
                     continue;
@@ -526,6 +583,9 @@ public final class Stated {
         if (floors.size() == 1) values.put(Kind.MIN_PRICE, List.of(floors.getFirst().getValue().toString()));
         if (caps.isEmpty() && floors.isEmpty()) unclear.putAll(loose.isEmpty() ? Map.of() : Map.of(Kind.MAX_PRICE, loose.stream().filter(v -> v <= TOP).distinct().limit(SearchState.MAX_VALUES).map(String::valueOf).toList()));   // "30만 원짜리 코트": 상한인지 그 값인지 모른다
     }
+
+    /** 금액이 아닌 수 */
+    private static final Pattern COUNTED = Pattern.compile("^\\s*(?:runs?|race|marathon|steps?|followers|people|fans|users|views|miles|km|kg|years?|reviews|gold|명|보(?![가-힣])|번|개|걸음|km|팔로워|년|회|킬로|점|포인트)");
 
     /** 조건에 담을 수 있는 가장 큰 금액 */
     private static final long TOP = 999_999_999;

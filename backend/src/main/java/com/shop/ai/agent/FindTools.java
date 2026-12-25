@@ -134,13 +134,14 @@ class FindTools {
                 s.conditions().stream().filter(x -> x.kind() == k && x.value().equals(v)).forEach(gone::add);
                 s = s.remove(k, v);
             }
+            if (!out.isEmpty() && !s.has(k)) s = s.waive(k);
         }
         List<Change> accepted = new ArrayList<>();
         List<Condition> asked = new ArrayList<>();
         List<String> notApplied = new ArrayList<>(), dropped = new ArrayList<>();
         try {
             for (Change x : kept(wanted(c, soft), stated, s, !said.prefers())) {
-                boolean required = s.required(x.kind), told = x.read && !required || stated.replaces(x.kind, s.values(x.kind), x.values) || told(said, x, s) && !(x.kind.alwaysMust() && stated.denied(x.kind, x.values.getFirst()));
+                boolean required = s.required(x.kind), told = x.read && !required || stated.replaces(x.kind, s, x.values) || told(said, x, s) && !(x.kind.alwaysMust() && stated.denied(x.kind, x.values.getFirst()));
                 if (required && x.values.size() == s.values(x.kind).size() && s.values(x.kind).containsAll(x.values)) continue;   // 이미 그 조건이다
                 boolean must = required || x.must && told;
                 SearchState next = s.set(x.kind, x.values, must, told ? Source.MESSAGE : Source.SUGGESTED);
@@ -148,6 +149,10 @@ class FindTools {
                 boolean drops = s.required(Kind.MIN_PRICE) && !next.required(Kind.MIN_PRICE) || s.required(Kind.MAX_PRICE) && !next.required(Kind.MAX_PRICE)
                         || s.required(Kind.SIZE) && !next.required(Kind.SIZE) && x.kind == Kind.CATEGORY && !x.values.stream().allMatch(v -> said.wants(Kind.CATEGORY, v));   // 짐작한 분류로 바꾸며 필수 사이즈를 잃지 않게
                 boolean guess = x.kind.alwaysMust() && !required && !told && (!said.money() || stated.anyPrice());   // 예산은 늘 필수라, 금액 이야기가 없는데 짐작한 예산은 넣지 않는다
+                if (!required && !told && (x.kind == Kind.GENDER || x.kind == Kind.MIN_PRICE && !said.money())) {   // 짐작한 성별과 하한은 찾는 데 쓰지 않는다: 성별로 거르면 공용 상품이 숨는다 (HX-21)
+                    x.values.forEach(v -> notApplied.add(x.kind + "=" + v));
+                    continue;
+                }
                 if (drops || guess || required && !told) {
                     SearchState now = s;
                     x.values.stream().filter(v -> x.kind.single() || !now.values(x.kind).contains(v) || now.values(x.kind).containsAll(x.values)).forEach(v -> asked.add(new Condition(x.kind, v, true)));
@@ -207,11 +212,12 @@ class FindTools {
             List<String> told = stated.values(x.kind);
             boolean price = x.kind.alwaysMust() || x.kind == Kind.MIN_PRICE;
             if (price && stated.denied(x.kind, x.values.getFirst())) continue;   // "30만 원짜리 말고"의 30만 원
+            if (s.waived(x.kind) && !stated.told(x.kind, x.values)) continue;   // 앞에서 빼 달라고 한 종류를 모델이 다시 넣었다
             if (!stated.removed(x.kind, x.values).isEmpty()) continue;   // 빼 달라고 한 것을 모델이 다시 넣었다
             if (!price && !s.required(x.kind) && x.values.stream().anyMatch(v -> stated.denied(x.kind, v))) continue;
             if (x.kind.alwaysMust()) {
                 String cap = !stated.values(Kind.MAX_PRICE).isEmpty() ? stated.values(Kind.MAX_PRICE).getFirst() : !stated.values(Kind.PRICE_BELOW).isEmpty() ? stated.values(Kind.PRICE_BELOW).getFirst() : null;
-                if (cap != null && !cap.equals(x.values.getFirst())) continue;
+                if (cap != null && (!cap.equals(x.values.getFirst()) || stated.values(x.kind).isEmpty())) continue;   // "미만"을 "이하"로 넣은 것도 고객의 말로 바꾼다
             } else if (x.kind == Kind.MIN_PRICE) {   // 상한이라고 한 금액을 하한에 넣었다
                 if (!s.required(x.kind) && told.isEmpty() && (stated.values(Kind.MAX_PRICE).equals(x.values) || stated.values(Kind.PRICE_BELOW).equals(x.values)) || !told.isEmpty() && !told.equals(x.values)) continue;
             } else if (!told.isEmpty()) {

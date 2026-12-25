@@ -100,6 +100,9 @@ public final class Said {
         return (i < 0 ? 1 : i + 1) * unit;
     }
 
+    /** 같은 분류로 다른 글을 본다 */
+    Said about(String text) { return new Said(text, this::tree); }
+
     private Stated stated;
 
     /** 고객의 글에서 서버가 직접 읽은 조건 (STB-159) */
