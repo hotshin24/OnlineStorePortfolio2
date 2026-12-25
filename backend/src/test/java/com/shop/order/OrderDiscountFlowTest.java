@@ -107,6 +107,7 @@ class OrderDiscountFlowTest {
 
     @Autowired OrderPaymentSupport paymentSupport;
     @Autowired TransactionTemplate tx;
+    @Autowired com.shop.order.mapper.OrderCheckMapper checks;
 
     long maxPolicy;
     long maxCoupon;
@@ -350,6 +351,7 @@ class OrderDiscountFlowTest {
 
         long id = order(MEMBER, lines, cc, null, q.paymentAmt());
         balanced(id);
+        for (String rule : List.of("DISCOUNT_SUM", "COUPON_STATE")) assertThat(checks.countCheck(rule)).as(rule).isZero();
         assertThat(jdbc.queryForList("SELECT d.PRODUCT_DISCOUNT_POLICY_ID FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = ? AND d.PRODUCT_MEMBER_COUPON_ID = ?",
                 Long.class, id, pc)).containsExactly(sale);
         assertThat(state(pc) + state(cc)).isEqualTo("RESERVEDRESERVED");
@@ -358,6 +360,7 @@ class OrderDiscountFlowTest {
         cancelOrder(MEMBER, id);
         assertThat(state(pc) + state(cc)).isEqualTo("AVAILABLEAVAILABLE");
         assertThat(refunded(id)).isEqualTo(504_560);
+        assertThat(checks.countCheck("COUPON_STATE")).isZero();
         assertThat(quote(MEMBER, lines, cc, null).paymentAmt()).isEqualTo(504_560);   // 돌려받은 쿠폰을 다시 쓸 수 있다
     }
 
