@@ -1615,9 +1615,10 @@ class CustomerCancelReturnTest {
         assertThat(status(old)).isEqualTo("PURCHASE_CONFIRMED");
     }
 
-    @Test
-    @DisplayName("한 주문의 두 줄 가운데 한 줄만 반품 신청하면 다른 줄은 확정되고, 1개 반품이 끝나면 남은 것도 다음 배치에서 확정된다 (STB-59)")
-    void autoConfirmPerItem() {
+    /** 코트 M 2벌과 L 1벌을 한 주문으로 결제한 뒤. items는 SKU 순 출고 요청 상품 */
+    record TwoLines(String orderNo, long orderId, long req, List<Map<String, Object>> items) {}
+
+    private TwoLines paidTwoLines() {
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null, "101동 1001호", "DOOR", null, null, null, null);
         List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, 2), new OrderCreateRequest.Line(2L, 1));
         long amount = orders.quote(MEMBER, SalesChannel.APP, new OrderCreateService.QuoteRequest("BUY_NOW", lines)).paymentAmt();
@@ -1629,6 +1630,54 @@ class CustomerCancelReturnTest {
         long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, orderId);
         List<Map<String, Object>> ris = jdbc.queryForList("SELECT ri.SHIPMENT_REQUEST_ITEM_ID, ri.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.ORDER_QTY FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = ri.ORDER_ITEM_ID"
                 + " WHERE ri.SHIPMENT_REQUEST_ID = ? ORDER BY i.SKU_ID", req);
+        return new TwoLines(orderNo, orderId, req, ris);
+    }
+
+    @Test
+    @DisplayName("나눠 배송: 먼저 도착한 상품만 보류 날수만큼 미뤄지고, 뒤에 도착한 상품은 도착한 날부터 새로 센다. 앞의 보류 날수는 붙지 않는다 (OC-400 A)")
+    void holdOnSplitDelivery() {
+        TwoLines o = paidTwoLines();
+        long first = l(o.items().get(0).get("ORDER_ITEM_ID")), second = l(o.items().get(1).get("ORDER_ITEM_ID"));
+        assertThat(asWorker(() -> work.release(o.req())).done()).isTrue();
+        boxAndSend(o, 0);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliverLast(o, LocalDateTime.of(2026, 12, 7, 10, 0));
+        assertThat(item(first)).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        assertThat(item(second)).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPMENT_REQUESTED").containsEntry("AUTO_PURCHASE_CONFIRM_DUE_DT", null);
+        clock.set(LocalDateTime.of(2026, 12, 8, 9, 0));
+        asWorker(() -> holds.hold(o.orderNo(), "CUSTOMER_REQUEST", null, null, orderVer(o.orderId())));   // 출고 전 상품이 남아 실제 보류 화면으로 걸 수 있다
+        clock.set(LocalDateTime.of(2026, 12, 12, 9, 0));
+        asWorker(() -> holds.release(o.orderNo(), "REVIEW_CLEARED", null, null, orderVer(o.orderId()), 21));
+        assertThat(String.valueOf(item(first).get("AUTO_PURCHASE_CONFIRM_DUE_DT"))).as("12-15 + 4일").isEqualTo("2026-12-19");
+        assertThat(item(second)).containsEntry("AUTO_PURCHASE_CONFIRM_DUE_DT", null);
+        boxAndSend(o, 1);
+        clock.set(LocalDateTime.of(2026, 12, 14, 12, 0));
+        deliverLast(o, LocalDateTime.of(2026, 12, 14, 10, 0));
+        assertThat(String.valueOf(item(second).get("AUTO_PURCHASE_CONFIRM_DUE_DT"))).isEqualTo("2026-12-22");
+        assertThat(item(second)).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "POLICY_AT_DELIVERY");
+        assertThat(String.valueOf(item(first).get("AUTO_PURCHASE_CONFIRM_DUE_DT"))).isEqualTo("2026-12-19");
+    }
+
+    /** 한 줄만 담아 출발시킨다 */
+    private void boxAndSend(TwoLines o, int line) {
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(o.req())));
+        IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(l(o.items().get(line).get("SHIPMENT_REQUEST_ITEM_ID")), ((Number) o.items().get(line).get("ORDER_QTY")).intValue())), "LARGE"));
+        asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+    }
+
+    private void deliverLast(TwoLines o, LocalDateTime at) {
+        long w = jdbc.queryForObject("SELECT MAX(wi.SHIPMENT_WAYBILL_ID) FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID WHERE ri.SHIPMENT_REQUEST_ID = ?", Long.class, o.req());
+        asWorker(() -> completion.markDelivered(w, at, "문 앞 배달"));
+    }
+
+    @Test
+    @DisplayName("한 주문의 두 줄 가운데 한 줄만 반품 신청하면 다른 줄은 확정되고, 1개 반품이 끝나면 남은 것도 다음 배치에서 확정된다 (STB-59)")
+    void autoConfirmPerItem() {
+        TwoLines o = paidTwoLines();
+        String orderNo = o.orderNo();
+        long req = o.req();
+        List<Map<String, Object>> ris = o.items();
         assertThat(asWorker(() -> work.release(req)).done()).isTrue();
         ShipmentRow s = asWorker(() -> work.createShipment(List.of(req)));
         IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, ris.stream().map(r -> new PackLine(l(r.get("SHIPMENT_REQUEST_ITEM_ID")), ((Number) r.get("ORDER_QTY")).intValue())).toList(), "LARGE"));
