@@ -66,7 +66,7 @@ class SearchEvalTest {
         methods.keySet().forEach(m -> { out.put(m, new LinkedHashMap<>()); took.put(m, new double[0]); });
         double[] read = {};
         JsonMapper json = JsonMapper.builder().build();
-        JsonNode wishes = json.readTree(Files.readString(Path.of("../tools/search_eval/wishes.json")));   // 실제 찾기처럼 AI가 넘길 짧은 영어 말로 잰다
+        JsonNode wishes = json.readTree(Files.readString(Path.of("../tools/search_eval/wishes_v2.json")));   // 실제 찾기처럼 AI가 넘길 짧은 영어 말로 잰다
         for (JsonNode q : json.readTree(Files.readString(Path.of("../tools/search_eval/tune.json")))) {
             SearchState s = state(q.path("cond"));
             List<Hit> hits = null;
