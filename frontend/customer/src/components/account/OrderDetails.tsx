@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import type { ApiError } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
+import { MinusRow } from "@/components/checkout/MinusRow";
 import { cancelOrder, confirmPurchase, getOrder, type OrderView } from "@/lib/order";
 import { DELIVERY_PLACES, ITEM_STATUS, ORDER_STATUS, REFUND_STATUS, ymd, ymdHm } from "@/lib/orderStatus";
 import { PayNowDialog, type PayTarget } from "@/components/payment/PayNowDialog";
@@ -149,6 +150,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
                     {i.canceledQty} canceled{i.cancelReasonCd === "OUT_OF_STOCK" ? " (out of stock)" : ""}
                   </dd>
                 )}
+                {i.itemPromotionDiscountAmt ? <dd>{i.promotionNm ?? "Sale"} −{formatPrice(i.itemPromotionDiscountAmt)}</dd> : null}
                 <dd className={styles.price}>Total price : {formatPrice(i.itemPaymentAmt)}</dd>
                 {i.orderItemStatusCd === "DELIVERED" && (
                   <dd>
@@ -183,7 +185,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
             </li>
             <li>
               <h2>2. Shipping method</h2>
-              <p>{waybills[0]?.carrierNm ?? "Parcel delivery"} : {shipping === 0 ? "Free" : formatPrice(shipping)}</p>
+              <p>{waybills[0]?.carrierNm ?? "Parcel delivery"} : {shipping === 0 ? (order.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(shipping)}</p>
               {waybills.map((w) => (
                 <p key={w.trackingNo} className={styles.waybill}>
                   Tracking number{" "}
@@ -208,14 +210,11 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
           <dl className={styles.totals}>
             <dt>Subtotal</dt>
             <dd>{formatPrice(order.productTotalAmt)}</dd>
-            {order.gradeDiscountAmt! > 0 && (
-              <>
-                <dt>Member discount</dt>
-                <dd>−{formatPrice(order.gradeDiscountAmt)}</dd>
-              </>
-            )}
+            <MinusRow label="Sale discount" amt={order.promotionDiscountAmt} />
+            <MinusRow label="Member discount" amt={order.gradeDiscountAmt} />
+            <MinusRow label="Coupons" amt={order.couponDiscountAmt} />
             <dt>Shipping</dt>
-            <dd>{shipping === 0 ? "Free" : formatPrice(shipping)}</dd>
+            <dd>{shipping === 0 ? (order.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(shipping)}</dd>
             <dt className={styles.total}>Total</dt>
             <dd className={styles.total}>{formatPrice(order.paymentAmt)}</dd>
           </dl>
@@ -290,7 +289,9 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
         }}
       >
         {pending?.kind === "cancel" ? (
-          <p>All items in this order will be canceled and {formatPrice(order.paymentAmt)} will be refunded to your original payment method.</p>
+          <p>All items in this order will be canceled and {formatPrice(order.paymentAmt)} will be refunded to your original payment method.
+            {(order.couponDiscountAmt || order.deliveryFeeDiscountReasonCd === "COUPON") && " Coupons you used are returned unless they have expired."}
+          </p>
         ) : (
           <p>
             Confirm that you received {pending?.kind === "confirm" ? pending.name : ""}. This can&apos;t be undone. You can still request a return

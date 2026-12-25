@@ -9,7 +9,9 @@ import { mediaSrc } from "@/config/site";
 import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
-import { createOrder, getMe, quote as fetchQuote, rememberPlaced, startPayment, type Address, type OrderLine, type Quote } from "@/lib/order";
+import { createOrder, getMe, NO_COUPONS, pickedIds, quote as fetchQuote, rememberPlaced, startPayment, type Address, type CouponPicks, type OrderLine, type Quote } from "@/lib/order";
+import type { OrderCoupon } from "@/lib/coupons";
+import { COUPONS_ENABLED } from "@/config/coupons";
 import { completeHref, LOCK_RETRY_TEXT, PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
 import { DELIVERY_PLACES as PLACE } from "@/lib/orderStatus";
 import { useBagLines } from "@/components/layout/bag";
@@ -20,6 +22,8 @@ import form from "@/components/ui/Form.module.css";
 import { PaymentDialog, type PendingPayment } from "@/components/payment/PaymentDialog";
 import { AddressFields, EMPTY_ADDRESS, addressOk as draftOk, draftFrom, needsCode as draftNeedsCode, type AddressDraft } from "@/components/address/AddressFields";
 import { getAddress, listAddresses, type AddressItem } from "@/lib/addresses";
+import { CouponPicker, totalStatus } from "./CouponPicker";
+import { MinusRow } from "./MinusRow";
 import styles from "./Checkout.module.css";
 import { Loading } from "@/components/ui/Loading";
 
@@ -27,7 +31,7 @@ type BagSku = components["schemas"]["BagSku"];
 
 // 고객 07 체크아웃 (시안 checkout.html, 설계 주문서 화면, 구현 IM-490~IM-494).
 // 시안처럼 1/2 배송지 → Continue → 2/2 결제 수단·동의 → Pay now, 오른쪽에 My bag 요약.
-// 금액은 서버 미리 보기(IM-490 A)로 보이고 같은 금액으로 주문을 만든다(IM-50 A). 1차라 쿠폰·적립금·선물하기·도서산간 추가 배송비는 없다.
+// 금액은 서버 미리 보기(IM-490 A)로 보이고 같은 금액으로 주문을 만든다(IM-50 A). 쿠폰(2차, IM-1363 A)은 NEXT_PUBLIC_COUPONS=on일 때만 고를 수 있다. 적립금·선물하기·도서산간 추가 배송비는 없다.
 
 type Draft = AddressDraft;
 const EMPTY: Draft = EMPTY_ADDRESS;
@@ -41,6 +45,7 @@ const ERROR_TEXT: Record<string, string> = {
   MINOR_ORDER_NOT_ALLOWED: "Members under 19 can't place orders yet.",
   MEMBER_NOT_ACTIVE: "This account can't place orders. Please contact Customer Service.",
   IDENTITY_REVERIFICATION_REQUIRED: "Please verify your mobile number in My Account before ordering.",
+  COUPON_NOT_USABLE: "One of your coupons can't be used anymore. Please check your discounts.",
   ORDER_AMOUNT_CHANGED: "The total has changed. Please check the new amount and try again.",
   PAYMENT_ATTEMPT_LIMIT_EXCEEDED: "Too many payment attempts for this order. Please start again from your bag.",
   LOCK_CONFLICT_RETRY: LOCK_RETRY_TEXT,
@@ -59,6 +64,12 @@ export function CheckoutPage() {
   const bag = useBagLines();
   const [loadedSkus, setSkus] = useState<Record<number, BagSku> | null>(null);
   const [q, setQ] = useState<Quote | null>(null);
+  // 쿠폰: 고른 것, 고를 수 있는 것, 결제를 끝내지 않은 주문이 잡고 있는 것
+  const [picks, setPicks] = useState<CouponPicks>(NO_COUPONS);
+  const [coupons, setCoupons] = useState<OrderCoupon[]>([]);
+  const [held, setHeld] = useState<{ orderNo: string; ids: number[] } | null>(null);
+  const [qKey, setQKey] = useState(""); // q가 어떤 줄과 쿠폰의 금액인지. 지금 것과 다르면 다시 세는 중
+  const [again, setAgain] = useState(0);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const [d, setD] = useState<Draft>(EMPTY);
@@ -109,19 +120,29 @@ export function CheckoutPage() {
     [bag, skus],
   );
   const linesKey = JSON.stringify(lines);
+  const askKey = linesKey + JSON.stringify(picks);
+  const ready = !!q && qKey === askKey;
+
+  function applyQuote(r: Quote, key: string) {
+    setQ(r);
+    setQKey(key);
+    const fresh = r.availableCoupons ?? [];
+    // 고른 쿠폰이 목록에서 빠져도 이름과 까닭을 보이도록 남긴다
+    setCoupons((old) => [...fresh, ...old.filter((c) => pickedIds(picks).includes(c.memberCouponId) && !fresh.some((f) => f.memberCouponId === c.memberCouponId))]);
+  }
 
   useEffect(() => {
     if (session.status !== "signedIn" || !skus || lines.length === 0) return;
     let alive = true;
-    fetchQuote(lines)
-      .then((r) => alive && (setQ(r), setQuoteError(null)))
+    fetchQuote(lines, undefined, picks)
+      .then((r) => alive && (applyQuote(r, askKey), setQuoteError(null)))
       .catch((e) => alive && (setQ(null), setQuoteError(errorText(e))));
     return () => {
       alive = false;
     };
-    // linesKey가 줄 내용을 대신한다
+    // askKey가 줄과 고른 쿠폰을 대신한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.status, skus, linesKey]);
+  }, [session.status, skus, askKey, again]);
 
   // 주소록에 기본 배송지가 있으면 그것으로 채우고, 없으면 받는 사람 이름만 회원 이름으로 (IM-494 A, 주소록 IM-956 A)
   useEffect(() => {
@@ -166,6 +187,7 @@ export function CheckoutPage() {
 
   const needsCode = draftNeedsCode(d);
   const addressOk = draftOk(d);
+  const unusable = Object.keys(q?.unusedCoupons ?? {}).length > 0;
   const bookFull = !!book && book.items.length >= book.max;
 
   function finish(orderNo: string, paymentNo?: string) {
@@ -215,7 +237,7 @@ export function CheckoutPage() {
     setAreaError(null);
     setChecking(true);
     try {
-      setQ(await fetchQuote(lines, d.postalCode));
+      applyQuote(await fetchQuote(lines, d.postalCode, picks), askKey);
     } catch (e) {
       if ((e as ApiError).code?.startsWith("DELIVERY_AREA_")) return setAreaError(errorText(e));
     } finally {
@@ -225,25 +247,30 @@ export function CheckoutPage() {
   }
 
   async function payNow() {
-    if (!q || busy) return;
+    if (!q || !ready || busy) return;
     setError(null);
     if (!agreeOrder || !agreeTerms) {
       setError("Please agree to the required items.");
       return;
     }
+    if (unusable) {
+      setError("Remove the coupons that can't be used.");
+      return;
+    }
     setBusy(true);
     const pay = PAY_METHODS.find((m) => m.code === method)!;
     const addr = address();
-    const sig = JSON.stringify([lines, addr, q.paymentAmt]);
+    const sig = JSON.stringify([lines, addr, q.paymentAmt, picks]);
     try {
       if (pending.current?.sig !== sig) pending.current = { sig, orderNo: "", key: newKey() };
       if (!pending.current.orderNo) {
-        const o = await createOrder(pending.current.key, lines, q.paymentAmt!, addr, q.appliedTermsVer!, {
+        const o = await createOrder(pending.current.key, lines, q.paymentAmt!, addr, q.appliedTermsVer!, picks, {
           deliveryAddressId: chosen,
           saveAddress: chosen == null && saveAddr && !bookFull,
           makeDefaultAddress: chosen == null && saveAddr && saveDefault,
         });
         pending.current.orderNo = o.orderNo!;
+        setHeld({ orderNo: o.orderNo!, ids: pickedIds(picks) });
       }
       startKey.current = startKeyFor(startKey.current, pending.current.orderNo, pay.code);
       const p = await startPayment(startKey.current.key, pending.current.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd);
@@ -251,9 +278,11 @@ export function CheckoutPage() {
       setPayment({ paymentNo: p.paymentNo!, orderNo: pending.current.orderNo, amount: p.requestAmt!, methodLabel: pay.label });
     } catch (e) {
       const code = (e as ApiError).code;
-      if (code === "ORDER_AMOUNT_CHANGED") {
+      if (code === "ORDER_AMOUNT_CHANGED" || code === "COUPON_NOT_USABLE") {
         pending.current = null;
-        setQ(await fetchQuote(lines).catch(() => null));
+        const r = await fetchQuote(lines, undefined, picks).catch(() => null);
+        if (r) applyQuote(r, askKey);
+        else setQ(null);
       }
       if (code === "ORDER_NOT_PAYABLE") pending.current = null; // 기한이 지난 주문은 새로 만든다
       setError(errorText(e));
@@ -347,6 +376,21 @@ export function CheckoutPage() {
             </div>
             {step === 2 && (
               <>
+                {COUPONS_ENABLED && (
+                  <CouponPicker
+                    coupons={coupons}
+                    lines={lines.map((l) => ({ skuId: l.skuId, name: skus?.[l.skuId]?.styleNm ?? "" }))}
+                    picks={picks}
+                    onChange={(next) => {
+                      setPicks(next);
+                      setError(null);
+                    }}
+                    unused={ready ? (q.unusedCoupons ?? {}) : {}}
+                    freeAlready={q?.deliveryFeeAmt === 0 && q.deliveryFeeDiscountReasonCd !== "COUPON"}
+                    held={held}
+                    status={quoteError || picks === NO_COUPONS ? "" : totalStatus(ready, q?.paymentAmt)}
+                  />
+                )}
                 <fieldset className={styles.methods}>
                   <legend className={styles.srOnly}>Payment method</legend>
                   {PAY_METHODS.map((m) => (
@@ -381,8 +425,8 @@ export function CheckoutPage() {
                     {error}
                   </p>
                 )}
-                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={payNow} disabled={busy || !q}>
-                  {busy ? "Placing order…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
+                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={payNow} disabled={busy || !ready}>
+                  {busy ? "Placing order…" : q && !ready && !quoteError ? "Updating total…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
                 </button>
               </>
             )}
@@ -409,6 +453,7 @@ export function CheckoutPage() {
                       {k?.colorDisplayNm} · Size {k?.sizeCd}
                     </span>
                     <span>Quantity: {l.qty}</span>
+                    {ql?.promotionDiscountAmt ? <span>{ql.promotionNm ?? "Sale"} −{formatPrice(ql.promotionDiscountAmt)}</span> : null}
                   </span>
                   <span className={styles.itemPrice}>{ql ? formatPrice(ql.productAmt!) : k?.salePriceAmt != null ? formatPrice(k.salePriceAmt * l.qty) : ""}</span>
                 </li>
@@ -417,21 +462,23 @@ export function CheckoutPage() {
           </ul>
           {quoteError && (
             <p className={form.alert} role="alert">
-              {quoteError}
+              {quoteError}{" "}
+              {pickedIds(picks).length > 0 && (
+                <button type="button" className={styles.textLink} onClick={() => setAgain((n) => n + 1)}>
+                  Try again
+                </button>
+              )}
             </p>
           )}
           {q && (
             <dl className={styles.totals}>
               <dt>Subtotal</dt>
               <dd>{formatPrice(q.productTotalAmt!)}</dd>
-              {q.gradeDiscountAmt! > 0 && (
-                <>
-                  <dt>Member discount</dt>
-                  <dd>−{formatPrice(q.gradeDiscountAmt!)}</dd>
-                </>
-              )}
+              <MinusRow label="Sale discount" amt={q.promotionDiscountAmt} />
+              <MinusRow label="Member discount" amt={q.gradeDiscountAmt} />
+              <MinusRow label="Coupons" amt={q.couponDiscountAmt} />
               <dt>Shipping</dt>
-              <dd>{q.deliveryFeeAmt === 0 ? "Free" : formatPrice(q.deliveryFeeAmt!)}</dd>
+              <dd>{q.deliveryFeeAmt === 0 ? (q.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(q.deliveryFeeAmt!)}</dd>
               <dt className={styles.total}>Total</dt>
               <dd className={styles.total}>{formatPrice(q.paymentAmt!)}</dd>
             </dl>

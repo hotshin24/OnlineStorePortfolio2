@@ -33,6 +33,20 @@ export function enterCode(code: string, ownedCnt: number): Promise<CodeResult> {
   return memberCall("/api/members/me/coupons/code", { method: "POST", body: JSON.stringify({ code, ownedCnt }) });
 }
 
+/** 이 주문에 쓸 수 있는 내 쿠폰: 미리 보기 응답의 availableCoupons. skuIds는 상품 쿠폰을 쓸 수 있는 주문 상품 (16번과 맞추는 중) */
+export type OrderCoupon = Pick<Coupon, "memberCouponId" | "kind" | "name" | "benefit" | "expiresAt"> & { skuIds: number[] };
+
+/** 고른 쿠폰을 쓰지 못한 까닭 (16번 DiscountResolver.Unused) */
+export const COUPON_UNUSED: Record<string, string> = {
+  NOT_USABLE: "This coupon can't be used anymore.",
+  NOT_TARGET: "This coupon doesn't apply to this order.",
+  MIN_PURCHASE: "Your order doesn't reach the minimum for this coupon.",
+  BETTER_GRADE_DISCOUNT: "Your member discount is better than this coupon, so we kept that.",
+  NO_AMOUNT: "There's nothing left to discount.",
+  BUDGET_EXHAUSTED: "This coupon has just run out.",
+  ALREADY_FREE: "Your delivery is already free.",
+};
+
 export const COUPON_KIND: Record<string, string> = { PRODUCT_COUPON: "Item coupon", CART_COUPON: "Bag coupon", DELIVERY_FEE_COUPON: "Shipping coupon" };
 
 export const COUPON_FROM: Record<string, string> = {

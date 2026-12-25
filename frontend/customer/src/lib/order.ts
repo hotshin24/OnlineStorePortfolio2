@@ -6,13 +6,37 @@ import { once } from "@/lib/once";
 import type { ApiError } from "@/lib/auth";
 import { accessToken, withToken } from "@/components/layout/session";
 import { currentOs } from "@/lib/attribution";
+import type { OrderCoupon } from "@/lib/coupons";
 
 // 회원 주문·결제 API 호출 (고객 07 체크아웃, 구현 IM-490~IM-494). 액세스 토큰은 메모리의 로그인 상태에서 읽는다 (IM-382 A).
 
-export type Quote = components["schemas"]["Quote"];
-export type OrderView = components["schemas"]["OrderView"];
+// 할인 칸 (2차, 16번 API계약_주문할인.md). 서버에 이 기능이 없으면 칸도 없다
+type Discounts = { promotionDiscountAmt?: number; couponDiscountAmt?: number };
+export type Quote = Omit<components["schemas"]["Quote"], "lines"> &
+  Discounts & {
+    lines?: (components["schemas"]["QuoteLine"] & { promotionDiscountAmt?: number; promotionNm?: string | null })[];
+    /** 고른 쿠폰 가운데 쓰지 못한 것: 쿠폰 번호 → 까닭. 비어 있지 않으면 주문이 거절된다 */
+    unusedCoupons?: Record<string, string>;
+    availableCoupons?: OrderCoupon[];
+  };
+type RawView = components["schemas"]["OrderView"];
+export type OrderView = Omit<RawView, "items"> &
+  Discounts & { items?: (NonNullable<RawView["items"]>[number] & { itemPromotionDiscountAmt?: number; promotionNm?: string | null })[] };
 export type PaymentView = components["schemas"]["PaymentView"];
 export type OrderLine = { skuId: number; qty: number };
+/** 고객이 고른 쿠폰: 상품(SKU)마다 한 장, 장바구니 한 장, 배송비 한 장 (IM-1363 A) */
+export type CouponPicks = { items: Record<number, number>; cart: number | null; delivery: number | null };
+export const NO_COUPONS: CouponPicks = { items: {}, cart: null, delivery: null };
+export const pickedIds = (p: CouponPicks) => [...Object.values(p.items), p.cart, p.delivery].filter((x): x is number => x != null);
+
+/** 고른 것만 요청에 넣는다: 고르지 않으면 쿠폰이 생기기 전과 같은 본문이다 */
+function withCoupons(lines: OrderLine[], p: CouponPicks) {
+  return {
+    items: lines.map((l) => (p.items[l.skuId] == null ? l : { ...l, memberCouponId: p.items[l.skuId] })),
+    ...(p.cart == null ? {} : { cartMemberCouponId: p.cart }),
+    ...(p.delivery == null ? {} : { deliveryFeeMemberCouponId: p.delivery }),
+  };
+}
 export type Address = components["schemas"]["Address"];
 
 /** 회원 API 호출: 판매 채널·액세스 토큰·요청 키 머리글, 오류는 ApiError로 던진다. 204는 undefined */
@@ -45,8 +69,8 @@ async function send<T>(path: string, init: RequestInit, key?: string): Promise<T
 
 /** 주문서 금액 미리 보기 (IM-490 A): 저장 없이 주문 생성과 같은 계산 */
 /** postalCode를 주면 배송할 수 있는 지역인지도 본다 (STB-47 A): 아니면 409 DELIVERY_AREA_NOT_SUPPORTED */
-export function quote(lines: OrderLine[], postalCode?: string): Promise<Quote> {
-  return memberCall("/api/members/orders/quote", { method: "POST", body: JSON.stringify({ orderEntryPath: "CART", items: lines, postalCode }) });
+export function quote(lines: OrderLine[], postalCode?: string, coupons: CouponPicks = NO_COUPONS): Promise<Quote> {
+  return memberCall("/api/members/orders/quote", { method: "POST", body: JSON.stringify({ orderEntryPath: "CART", ...withCoupons(lines, coupons), postalCode }) });
 }
 
 /** 주문 생성 (기기 OS도 함께, IM-910 A): 요청 키가 같으면 같은 주문을 돌려준다 (IM-51 A). expectedPaymentAmt는 미리 보기 금액 (IM-50 A) */
@@ -56,6 +80,7 @@ export function createOrder(
   expectedPaymentAmt: number,
   address: Address,
   appliedTermsVer: string,
+  coupons: CouponPicks,
   book: { deliveryAddressId?: number | null; saveAddress?: boolean; makeDefaultAddress?: boolean } = {},
 ): Promise<OrderView> {
   return memberCall(
@@ -63,7 +88,7 @@ export function createOrder(
     {
       method: "POST",
       // 주소록 (구현 IM-956 A): 고른 배송지 ID(최근 사용 일시), 새 주소 저장·기본으로
-      body: JSON.stringify({ orderEntryPath: "CART", items: lines, expectedPaymentAmt, address, appliedTermsVer, osCd: currentOs(), ...book }),
+      body: JSON.stringify({ orderEntryPath: "CART", ...withCoupons(lines, coupons), expectedPaymentAmt, address, appliedTermsVer, osCd: currentOs(), ...book }),
     },
     key,
   );

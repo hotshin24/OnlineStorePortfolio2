@@ -12,6 +12,7 @@ import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
 import styles from "./Checkout.module.css";
+import { MinusRow } from "./MinusRow";
 import { Loading } from "@/components/ui/Loading";
 
 // 고객 07 주문 완료 (시안 checkoutCompleted.html, 구현 IM-493 A): 주문 상세 API로 그리고,
@@ -148,6 +149,7 @@ export function OrderComplete() {
                   {i.colorDisplayNm} · Size {i.sizeNm}
                 </span>
                 <span>Quantity: {i.orderQty}</span>
+                {i.itemPromotionDiscountAmt ? <span>{i.promotionNm ?? "Sale"} −{formatPrice(i.itemPromotionDiscountAmt)}</span> : null}
               </span>
               <span className={styles.itemPrice}>{formatPrice(i.itemPaymentAmt!)}</span>
             </li>
@@ -163,17 +165,14 @@ export function OrderComplete() {
           </div>
           <div className={styles.facts}>
             <h3>2. Shipping</h3>
-            <p>Standard delivery · {shipping === 0 ? "Free" : formatPrice(shipping)}</p>
+            <p>Standard delivery · {shipping === 0 ? (order.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(shipping)}</p>
           </div>
           <dl className={styles.totals}>
             <dt>Subtotal</dt>
             <dd>{formatPrice(order.productTotalAmt!)}</dd>
-            {order.gradeDiscountAmt! > 0 && (
-              <>
-                <dt>Member discount</dt>
-                <dd>−{formatPrice(order.gradeDiscountAmt!)}</dd>
-              </>
-            )}
+            <MinusRow label="Sale discount" amt={order.promotionDiscountAmt} />
+            <MinusRow label="Member discount" amt={order.gradeDiscountAmt} />
+            <MinusRow label="Coupons" amt={order.couponDiscountAmt} />
             <dt className={styles.total}>Total</dt>
             <dd className={styles.total}>{formatPrice(order.paymentAmt!)}</dd>
           </dl>
