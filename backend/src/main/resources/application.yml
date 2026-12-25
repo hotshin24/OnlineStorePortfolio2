@@ -91,6 +91,10 @@ shop:
   # 이 서버가 무엇인지 (STB-48): local, test, demo, production. 비우면 production이고, 그때 아래 업체가 하나라도 fake·demo면 서버가 뜨지 않는다
   environment: ${SHOP_ENVIRONMENT:}
   # AI 도우미 (AI-75~AI-94). 기본은 꺼짐. FAKE는 비용 없는 가짜 모델(시연·화면 개발), ANTHROPIC은 유료이고 paid-enabled와 키가 모두 있어야 뜬다
+  design-review:              # 설계 검토 화면 (개발 환경의 최고 관리자, 읽기만). 켜지 않으면 주소가 없다
+    enabled: ${SHOP_DESIGN_REVIEW_ENABLED:false}
+    dir: ${SHOP_DESIGN_REVIEW_DIR:}
+    commit: ${SHOP_BUILD_COMMIT:}
   ai:
     model:
       mode: ${SHOP_AI_MODEL_MODE:OFF}
