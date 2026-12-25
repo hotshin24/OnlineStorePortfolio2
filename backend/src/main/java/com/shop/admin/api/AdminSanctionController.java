@@ -5,6 +5,7 @@ import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.member.sanction.SanctionGuard;
 import com.shop.member.sanction.SanctionRow;
 import com.shop.member.sanction.SanctionService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -61,6 +62,8 @@ public class AdminSanctionController {
     @AdminPermission(menu = "MBR_SANCTION", action = "WRITE")
     public ResponseEntity<SanctionService.Result> request(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String memberNo,
                                                           @RequestBody SanctionService.Request b) {
+        if (SanctionGuard.CONNECTED.stream().noneMatch(t -> t.name().equals(b.type())))
+            throw new BusinessException(ErrorCode.SANCTION_INPUT_INVALID, "지금은 주문, 결제, 전체 이용만 제한할 수 있습니다.");
         SanctionService.Result r = service.request(memberNo, b, p.adminUserId());
         log(p, req, r.sanctionId(), b.previousId() == null ? "제재 걸기" : "제재 바꾸기", null);
         return ResponseEntity.status(HttpStatus.CREATED).body(r);

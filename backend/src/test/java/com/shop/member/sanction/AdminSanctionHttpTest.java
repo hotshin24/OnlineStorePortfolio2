@@ -94,6 +94,8 @@ class AdminSanctionHttpTest {
                 .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_SANCTION WHERE MEMBER_ID = ?", Integer.class, MEMBER)).isZero();
 
+        for (String type : List.of("COUPON_POINT", "REVIEW", "INQUIRY"))   // 막는 서버가 아직 없는 제한
+            mvc.perform(cs.with(post(url)).content(suspend.replace("ACCOUNT_SUSPENSION", type))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SANCTION_INPUT_INVALID"));
         long id = created(cs, url, suspend);
         String act = "/api/admin/sanctions/" + id;
         for (String path : List.of("/approve", "/reject", "/release-approve", "/release-reject"))

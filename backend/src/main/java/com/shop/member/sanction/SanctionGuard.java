@@ -14,6 +14,12 @@ import java.time.LocalDateTime;
 @Component
 public class SanctionGuard {
 
+    /**
+     * 실제로 막는 곳이 있는 제한. 관리자 API는 이것만 받는다. 나머지는 걸어도 막히지 않아, 관리자가 막은 줄 알게 되기 때문이다 (23번이 찾음, 구현 IM-1502).
+     * 쿠폰·적립금, 상품평, 문의의 서버가 {@link #require}를 부르게 되면 그 세션이 여기에 더한다.
+     */
+    public static final java.util.Set<SanctionRules.Type> CONNECTED = java.util.EnumSet.of(SanctionRules.Type.ORDER, SanctionRules.Type.PAYMENT, SanctionRules.Type.ACCOUNT_SUSPENSION);
+
     private final SanctionMapper mapper;
     private final Clock clock;
 
