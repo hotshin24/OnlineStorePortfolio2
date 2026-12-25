@@ -97,4 +97,15 @@ class AiNumberAliasTest {
     void argumentsAreSingleValues() {
         assertThat(com.shop.ai.tool.AiTool.Type.values()).extracting(Enum::name).containsExactlyInAnyOrder("CODE", "NO", "INT", "DATE", "DECIMAL", "TEXT");
     }
+
+    @Test
+    @DisplayName("한 번 송장번호로 알아본 값은 앞에 '송장'이라는 말이 없거나 줄표가 달라도 같은 이름으로 바꾼다. 처음 보는 긴 숫자는 그대로 둔다")
+    void bareInvoice() {
+        String sent = alias.hide("[맡은 부분] 561234567890 확인\n[질문] 송장번호 5612-3456-7890 어디쯤이야? 매출 561234567891원");
+        assertThat(names(sent)).hasSize(2).allMatch(names(sent).getFirst()::equals);
+        assertThat(sent).doesNotContain("7890 ", "561234567890").contains("561234567891원");
+        assertThat(alias.hide("561234567890은 도착")).isEqualTo(names(sent).getFirst() + "은 도착");
+        assertThat(alias.restore(names(sent).getFirst()).replace("-", "")).isEqualTo("561234567890");
+        assertThat(new AiNumberAlias().hide("합계 561234567890")).isEqualTo("합계 561234567890");
+    }
 }
