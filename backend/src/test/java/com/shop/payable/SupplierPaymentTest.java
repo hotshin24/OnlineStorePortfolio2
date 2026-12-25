@@ -141,6 +141,8 @@ class SupplierPaymentTest extends PayableTestSupport {
         assertThat(d).containsEntry("transferReferenceNo", p + "-2");
         assertThat(d.get("transferAttempt").toString()).contains("\"transferReferenceNo\":\"" + p + "\"", "RETURNED", "계좌번호 오류", "\"startedByAdminUserId\":1", "startedByAdminNm", "confirmedByAdminNm");
         assertThat(d.get("statusHistory").toString()).contains("증거 파일 SHA-256").doesNotContain("payment-evidence");
+        assertThat(d.get("transferAttempt").toString()).as("성공, 반송 두 기록이 같은 이체 번호이고 다음 번호는 -2").contains("\"result\":\"PAID\"", "\"result\":\"RETURNED\"", "evidenceSha256").doesNotContain("payment-evidence");
+        assertThat(payments.bankProof(p)).isEqualTo(PDF);
         as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF); return null; });
         assertThat(num(d, "paymentKrwAmt")).isEqualTo(4_180_000);
     }
@@ -277,6 +279,7 @@ class SupplierPaymentTest extends PayableTestSupport {
         broken("PAYABLE_LEDGER_COPY", "UPDATE SCM_PURCHASE_LEDGER SET SUBCONTRACT_ACT_APPLIED_YN = ? WHERE PURCHASE_LEDGER_ID = " + g, "N", "Y");
         broken("PAYABLE_PAYMENT_SUM", "UPDATE SCM_SUPPLIER_PAYMENT SET LEDGER_TOTAL_KRW_AMT = ? WHERE SUPPLIER_PAYMENT_NO = '" + p + "'", 3_799_999, 3_800_000);
         broken("PAYABLE_RECEIPT_COST", "UPDATE SCM_RECEIPT_COST SET RECEIPT_QTY = ?, CONFIRMED_UNIT_COST_AMT = ROUND(TOTAL_COST_AMT / RECEIPT_QTY, 4) WHERE RECEIPT_LINE_ID = (SELECT RECEIPT_LINE_ID FROM SCM_PURCHASE_LEDGER WHERE PURCHASE_LEDGER_ID = " + g + ")", 99, 100);
+        broken("PAYABLE_LEGAL_DUE", "UPDATE SCM_SUPPLIER_PAYMENT SET DUE_BASE_DT = ?, LEGAL_DUE_DT = DATE_ADD(DUE_BASE_DT, INTERVAL 60 DAY) WHERE SUPPLIER_PAYMENT_NO = '" + p + "'", LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 6));
         broken("PAYABLE_LEGAL_OVERDUE", "UPDATE SCM_SUPPLIER_PAYMENT SET LEGAL_DUE_DT = ?, AGREED_PAYMENT_DT = LEAST(AGREED_PAYMENT_DT, LEGAL_DUE_DT) WHERE SUPPLIER_PAYMENT_NO = '" + p + "'", LocalDate.of(2026, 12, 5), LocalDate.of(2027, 2, 4));
     }
 

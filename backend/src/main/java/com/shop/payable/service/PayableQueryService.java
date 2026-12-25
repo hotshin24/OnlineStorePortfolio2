@@ -145,9 +145,7 @@ public class PayableQueryService {
         d.put("deemedQty", ds.stream().mapToLong(DeliveryQty::deemedInPayment).sum());
         // 담은 뒤에 정정된 대금. 이 지급의 금액은 그대로이고 차이는 다음 지급에 담긴다
         d.put("correctedLedgerCnt", ls.stream().filter(l -> l.get("correctedByLedgerId") != null && ls.stream().noneMatch(x -> l.get("correctedByLedgerId").equals(x.get("purchaseLedgerId")))).count());
-        List<Map<String, Object>> hist = CamelRows.all(mapper.findPaymentHist(id));
-        for (Map<String, Object> h : hist) if (h.get("reasonCn") instanceof String r) h.put("reasonCn", r.replaceFirst("증거 payment-evidence/\\S+ SHA-256", "증거 파일 SHA-256"));   // 서버 경로는 화면에 주지 않는다
-        d.put("statusHistory", hist);
+        d.put("statusHistory", CamelRows.all(mapper.findPaymentHist(id)));
         if (d.get("transferAttempt") instanceof ArrayNode tried) names(tried);
 
         Object by = d.get("requestedByAdminUserId");
@@ -178,6 +176,7 @@ public class PayableQueryService {
     /** 끝난 송금 시도에 사람 이름을 붙인다 (저장된 값은 번호뿐이다) */
     private void names(ArrayNode attempts) {
         Map<Long, String> names = new LinkedHashMap<>();
+        for (JsonNode a : attempts) ((ObjectNode) a).remove("evidenceFilePath");   // 서버 경로는 화면에 주지 않는다. 파일은 은행 증거 API로 받는다
         for (JsonNode a : attempts) for (String who : List.of("startedBy", "confirmedBy")) {
             JsonNode id = a.get(who + "AdminUserId");
             if (id != null && !id.isNull()) ((ObjectNode) a).put(who + "AdminNm", names.computeIfAbsent(id.asLong(), mapper::findAdminNm));
