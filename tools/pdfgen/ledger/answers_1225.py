@@ -155,7 +155,7 @@ def main():
         s = st.get(stb, '')
         ok = n == 1 and (k in ON_MAIN or bool(re.match(r'^(\*\*)?(완료|닫음|고침, main에 있음|main 반영)', s)))
         word = ('확정 문서에 넣음' if ok else 'main에 오른 뒤에 넣음') if n == 1 else ('"승인, 검증 전"으로 구분' if n in ('AI', '관제') else f'"{n}차에서"로 구분')
-        now = ('main에 있음' + (': 서버. 화면은 6번에 확인' if k in ('대기-44', '대기-45') else ': 1차 코드 그대로, 정책 문장만' if k == '8-4' else ' (bc245980e)')) if k in ON_MAIN and n == 1 else s.split(' / 이전')[0][:80] if s else ('과제 번호 없음, 확인 필요' if n == 1 else 'main 아님')
+        now = ('main에 있음' + (': 서버. 화면은 6번에 확인' if k == '대기-44' else ': 새로 저장하는 기록만. 이미 저장된 기록의 나라 이름은 아홉 번째 묶음' if k == '대기-45' else ': 결제 처리만. 24시간 뒤 재고 풀기는 아홉 번째 묶음' if k == '대기-27' else ': 1차 코드 그대로, 정책 문장만' if k == '8-4' else ' (bc245980e)')) if k in ON_MAIN and n == 1 else s.split(' / 이전')[0][:80] if s else ('과제 번호 없음, 확인 필요' if n == 1 else 'main 아님')
         T = [('정책명세', 'tools/pdfgen/policy/' + POLICY[p], PDF[p], '2번' if '운영기반' in PDF[p] else OWN_P[n]) for p in pol]
         T += [('정의서', f'tools/pdfgen/{DEF[d][0]}', f'테이블_컬럼/{DEF[d][1]}_컬럼정의서_검토용.pdf', '2번') for d in df]
         T += [('ERD', 'tools/pdfgen/erd/erd.py', 'ERD (docs/drawio, docs/mmd)', '2번')] if df else []
