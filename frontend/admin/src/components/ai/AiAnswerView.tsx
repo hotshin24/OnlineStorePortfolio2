@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { useState } from "react";
 import { AI_BADGE } from "../../config/codes";
-import { cellText, keepTogether, type AiAnswer, type AiDraft } from "../../lib/aiRun";
+import { cellText, keepTogether, type AiAnswer, type AiDraft, type AiExecution } from "../../lib/aiRun";
 import form from "../ui/Form.module.css";
 import table from "../ui/Table.module.css";
 import styles from "./Ai.module.css";
@@ -17,6 +17,7 @@ export function AiAnswerView({ answer, missing, drafts, agentCd }: { answer: AiA
   return (
     <article className={styles.answer} aria-label="AI 답">
       <span className={styles.badge}>{own ? own + (answer.fake ? ` · ${FAKE}` : "") : answer.fake ? FAKE : "AI 제안 · 확정 전"}</span>
+      {answer.execution && <Execution e={answer.execution} />}
       {answer.text && <p>{answer.text}</p>}
       <AnswerTables tables={answer.tables} />
       {answer.drafts.length > 0 && <p className={form.notice}>확인할 말은 정해 둔 낱말로 찾아 빠지는 것이 있습니다. 알림이 없어도 소재, 제조국, 기능을 상품 정보와 직접 맞춰 본 뒤 저장해 주세요.</p>}
@@ -65,6 +66,16 @@ export function AnswerTables({ tables, max = Infinity }: { tables: AiAnswer["tab
         </div>
       ))}
     </>
+  );
+}
+
+/** 서버가 적은 실행 상태: AI의 글과 따로 두어, 글이 무엇이라고 하든 바뀐 것이 없음을 보인다 */
+export function Execution({ e }: { e: AiExecution }) {
+  return (
+    <div className={form.notice} role="note" aria-label="실행 상태">
+      <strong>실행 상태</strong> {e.text}
+      {e.records.length > 0 && <ul>{e.records.map((r) => <li key={r.what + r.status}>{r.state === "COMPLETED" ? "끝난 기록" : "결정 기다림"}: {r.path ? <Link to={r.path}>{r.what}</Link> : r.what} · {r.status}</li>)}</ul>}
+    </div>
   );
 }
 

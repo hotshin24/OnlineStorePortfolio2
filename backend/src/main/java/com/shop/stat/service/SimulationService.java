@@ -59,7 +59,14 @@ public class SimulationService {
 
     /** @param base 기간에 팔린 것이 없어 계산할 수 없으면 null이고 scenarios가 비어 있다 */
     public record View(String styleNo, String styleNm, LocalDate from, LocalDate to, long days, LocalDateTime readAt, Integer costRt, Actual actual, Base base, List<Scenario> scenarios, List<SizeRow> sizes,
-                       List<String> notes) {}
+                       List<String> notes, List<Day> daily) {
+        public View(String styleNo, String styleNm, LocalDate from, LocalDate to, long days, LocalDateTime readAt, Integer costRt, Actual actual, Base base, List<Scenario> scenarios, List<SizeRow> sizes, List<String> notes) {
+            this(styleNo, styleNm, from, to, days, readAt, costRt, actual, base, scenarios, sizes, notes, List.of());
+        }
+    }
+
+    /** 이 상품의 하루 판매. 팔린 것이 없는 날은 0이다 (집계가 끝나지 않은 날은 notes에 있다) */
+    public record Day(LocalDate date, long soldQty, long salesAmt) {}
 
     private final StatService stats;
     private final SimulationMapper mapper;
@@ -128,11 +135,27 @@ public class SimulationService {
                 o.results().stream().map(r -> scenario(r, prices(rows, r.assumption(), listPrice, limit), r.soldOut().stream().map(s -> soldOut(byId.get(s.skuId()), s.days())).toList(),
                         r.sellOut().stream().map(s -> { Map<String, Object> k = byId.get(s.skuId()); return new SellOut((String) k.get("SKU_NO"), (String) k.get("COLOR_DISPLAY_NM"), (String) k.get("SIZE_CD"), s.qty(), s.amt()); }).toList())).toList(),
                 rows.stream().filter(SimulationService::sells).map(r -> new SizeRow((String) r.get("SKU_NO"), (String) r.get("COLOR_DISPLAY_NM"), (String) r.get("SIZE_CD"), num(r.get("ORDER_QTY")),
-                        everyWarehouse ? num(r.get("ORDERABLE_QTY")) : null)).toList(), notes);
+                        everyWarehouse ? num(r.get("ORDERABLE_QTY")) : null)).toList(), notes, daily(styleNo, p));
+    }
+
+    private List<Day> daily(String styleNo, StatService.Period p) {
+        Map<LocalDate, Day> found = new LinkedHashMap<>();
+        for (Map<String, Object> r : mapper.daily(styleNo, p.from(), p.to())) {
+            LocalDate d = LocalDate.parse(r.get("SALES_DT").toString());
+            found.put(d, new Day(d, num(r.get("ORDER_QTY")), num(r.get("ORDER_AMT"))));
+        }
+        return p.from().datesUntil(p.to().plusDays(1)).map(d -> found.getOrDefault(d, new Day(d, 0, 0))).toList();
     }
 
     /** 상품의 지금 재고와 끝난 30일의 판매량. 볼 수 없는 값은 null이다. 없는 품번이면 null */
     public record Facts(String styleNm, LocalDate from, LocalDate to, Long soldQty, Integer unconfirmedDays, Long orderableQty, boolean stockAllowed, List<SizeRow> sizes) {}
+
+    /** facts에서 판매와 재고 가운데 하나라도 볼 수 있는가. 품번과 상관없는 답이라, 상품을 찾기 전에 물어 "권한 없음"이 품번이 있는지를 드러내지 않게 한다 */
+    @Transactional(readOnly = true)
+    public boolean factsVisible(long adminUserId) {
+        List<String> perms = authz.permissions(adminUserId);
+        return perms.contains("SYS_STAT_PRODUCT:READ") || perms.contains("INV_STOCK:READ") && authz.warehouseScopes(adminUserId).contains(-1L);
+    }
 
     @Transactional(readOnly = true)
     public Facts facts(long adminUserId, String styleNo) {

@@ -1,19 +1,111 @@
 /* HACDS 대안 비교. 셋을 같은 크기와 같은 색으로: 어느 하나를 권하는 모양을 쓰지 않는다 */
+.item {
+  min-width: 0;
+}
+
+@media (min-width: 700px) {
+  .item {
+    grid-column: span 2;
+  }
+}
+
 .box {
-  padding: var(--sp25) var(--sp30);
+  height: 100%;
+  padding: var(--sp20) var(--sp25);
   background: var(--c-surface);
-  border: 1px solid var(--c-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   word-break: keep-all;
 }
 
+.map {
+  display: block;
+  width: min(100%, 860px);
+  margin: var(--sp10) auto 0;
+}
+
+.map text {
+  font-size: 15px;
+  fill: var(--c-text-sub);
+}
+
+.map .zone {
+  fill: color-mix(in srgb, var(--c-error) 8%, var(--c-surface));
+}
+
+.map .zoneText {
+  font-weight: 700;
+  fill: var(--c-error);
+}
+
+.limitLine {
+  stroke: var(--c-error);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.refLine {
+  stroke: var(--c-text-sub);
+  stroke-dasharray: 4 5;
+}
+
+.baseLine {
+  stroke: var(--c-text-sub);
+}
+
+.map .amt {
+  font-size: 21px;
+  font-weight: 700;
+  fill: var(--c-text);
+}
+
+.map .diff {
+  font-size: 15px;
+  font-weight: 700;
+  fill: var(--c-error);
+}
+
+.map .rtText {
+  font-size: 19px;
+  font-weight: 700;
+  fill: var(--c-text);
+}
+
+/* 막대 위의 글이 한도 선과 겹쳐도 읽히게 */
+.map g text {
+  paint-order: stroke;
+  stroke: var(--c-surface);
+  stroke-width: 5px;
+}
+
+.noneBar rect {
+  fill: #7d8aa5;
+}
+
+.okBar rect {
+  fill: var(--c-series-1);
+}
+
+.overBar rect {
+  fill: var(--c-error);
+}
+
 .box h2 {
-  margin: 0 0 var(--sp15);
-  font-size: var(--fs28);
+  margin: 0;
+  font-size: var(--fs21);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp20);
+  align-items: baseline;
+  justify-content: space-between;
 }
 
 .box h2 span {
   margin-left: var(--sp10);
-  font-size: var(--fs18);
+  font-size: var(--fs15);
   font-weight: 400;
   color: var(--c-text-sub);
 }
@@ -22,7 +114,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sp15);
-  margin: 0;
+  margin: var(--sp15) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -36,32 +128,21 @@
 }
 
 .cards li {
-  padding: var(--sp20);
-  border: 1px solid var(--c-line);
-  border-top: 6px solid var(--c-text);
+  padding: var(--sp15);
+  background: var(--c-surface-alt);
+  border-radius: var(--radius-small);
 }
 
 .cards h3 {
-  margin: 0;
-  font-size: var(--fs24);
-}
-
-.rate {
-  margin: var(--sp05) 0 var(--sp15);
-  font-size: var(--fs-num);
-  font-weight: 700;
-  line-height: 1;
-}
-
-.rate small {
-  font-size: 0.4em;
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs19);
 }
 
 .cards dl {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   margin: 0;
-  font-size: var(--fs18);
+  font-size: var(--fs15);
 }
 
 .cards dt {
@@ -69,8 +150,8 @@
 }
 
 .cards dd {
-  margin: 0 0 var(--sp15);
-  font-size: var(--fs24);
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs19);
   font-weight: 700;
 }
 
@@ -93,8 +174,8 @@
 }
 
 .note {
-  margin: var(--sp15) 0 0;
-  font-size: var(--fs16);
+  margin: var(--sp10) 0 0;
+  font-size: var(--fs15);
   color: var(--c-text-sub);
 }
 
@@ -103,10 +184,8 @@
   flex-wrap: wrap;
   gap: var(--sp10) var(--sp25);
   align-items: center;
-  margin-top: var(--sp20);
-  padding-top: var(--sp20);
-  font-size: var(--fs20);
-  border-top: 1px solid var(--c-line);
+  margin-top: var(--sp15);
+  font-size: var(--fs18);
 }
 
 .decide p {
@@ -114,10 +193,11 @@
 }
 
 .decide a {
-  padding: var(--sp15) var(--sp25);
-  font-size: var(--fs21);
+  padding: var(--sp10) var(--sp25);
+  font-size: var(--fs19);
   font-weight: 700;
   color: var(--c-on-hero);
   text-decoration: none;
-  background: var(--c-hero-from);
+  background: var(--c-ink-1);
+  border-radius: var(--radius-small);
 }

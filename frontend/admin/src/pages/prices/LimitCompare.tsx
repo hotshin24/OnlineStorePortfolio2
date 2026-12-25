@@ -22,9 +22,10 @@ function Bar({ r }: { r: LimitRow }) {
 }
 
 /** 요청 할인율, 적용 한도, 넘은 폭을 나란히 (가격결재-1 A). 상품이 여럿이면 같은 상품의 할인율과 한도끼리 견준다. 넘은 폭이 큰 것부터 */
-export function LimitCompare({ rows }: { rows: LimitRow[] }) {
+export function LimitCompare({ rows, missing = [] }: { rows: LimitRow[]; /** 할인율이나 한도가 근거에 없는 상품. 말없이 빼지 않는다 */ missing?: string[] }) {
+  const lost = missing.length > 0 && <p className={styles.note}>결재 근거에 할인율이나 한도가 없어 비교하지 못한 상품: {missing.slice(0, 5).join(", ")}{missing.length > 5 && ` 외 ${missing.length - 5}개`}</p>;
   const [first, ...rest] = [...rows].sort((a, b) => Number(b.over) - Number(a.over) || b.rate - b.limit - (a.rate - a.limit)), more = rest.slice(0, 4);
-  if (!first) return null;
+  if (!first) return lost ? <section className={styles.box} aria-labelledby="sec-limit"><h2 id="sec-limit">할인율과 한도</h2>{lost}</section> : null;
   return (
     <section className={styles.box} aria-labelledby="sec-limit">
       <h2 id="sec-limit">할인율과 한도 <span>{first.styleNo}{rows.length > 1 && ` · 상품 ${rows.length}개 가운데 한도를 가장 많이 ${first.over ? "넘은" : "쓴"} 것`}</span></h2>
@@ -41,6 +42,7 @@ export function LimitCompare({ rows }: { rows: LimitRow[] }) {
         </ul>
       )}
       {rest.length > more.length && <p className={styles.note}>나머지 {rest.length - more.length}개는 아래 결재 근거 표에 있습니다.</p>}
+      {lost}
     </section>
   );
 }

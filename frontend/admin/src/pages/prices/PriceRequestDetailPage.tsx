@@ -57,7 +57,7 @@ export function PriceRequestDetailPage() {
   const rowState = (x: Row) => priceRowState({ ...x, approvalStatusCd: r.approvalStatusCd });
   const basis = (r.approvalBasis ?? []) as Row[];
   // 수가 아닌 값이 섞인 줄은 견주지 않는다 (표에는 그대로 남는다)
-  const limits = basis.map((b): LimitRow => ({ styleNo: styleNoOf.get(Number(b["스타일 ID"])) ?? String(b["스타일 ID"]), rate: Number(b["최대 할인율"] ?? NaN), limit: Number(b["적용 한도"] ?? NaN), over: b["한도 초과"] === "Y" })).filter((x) => Number.isFinite(x.rate) && Number.isFinite(x.limit));
+  const limits = basis.map((b): LimitRow => ({ styleNo: styleNoOf.get(Number(b["스타일 ID"])) ?? String(b["스타일 ID"]), rate: Number(b["최대 할인율"] || NaN), limit: Number(b["적용 한도"] || NaN), over: b["한도 초과"] === "Y" })), known = limits.filter((x) => Number.isFinite(x.rate) && Number.isFinite(x.limit));
   const done = (text: string) => (setOpen(null), setNotice(text));
 
   return (
@@ -91,7 +91,7 @@ export function PriceRequestDetailPage() {
         </p>
       )}
 
-      <LimitCompare rows={limits} />
+      <LimitCompare rows={known} missing={limits.filter((x) => !known.includes(x)).map((x) => x.styleNo)} />
       <div className={styles.grid}>
         <section className={styles.card} aria-labelledby="sec-basis">
           <h2 id="sec-basis">결재 근거</h2>

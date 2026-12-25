@@ -237,17 +237,31 @@ class OutfitDbTest {
     }
 
     @Test
-    @DisplayName("한 질문 안에서 예산 없이 부른 뒤 예산을 넣어 다시 부르면, 앞의 번호는 고를 수 없다")
+    @DisplayName("한 질문 안에서 부위를 바꿔 다시 부르면, 앞의 번호는 고를 수 없다")
     void oldSetsAreGone() {
-        Map<String, Object> free = Map.of("gender", "MALE", "parts", "TOP,BOTTOM,SHOES");
+        Map<String, Object> two = Map.of("gender", "MALE", "parts", "TOP,BOTTOM");
         for (long budget : new long[]{3 * one, 3 * one - 1}) {   // 예산 안의 묶음이 있을 때와 없을 때
-            model.thenTools(AGENT, new ToolCall("t1", "outfit_sets", free));
-            model.thenTools(AGENT, new ToolCall("t2", "outfit_sets", Map.of("maxTotal", budget)));
+            model.thenTools(AGENT, new ToolCall("t1", "outfit_sets", two));
+            model.thenTools(AGENT, new ToolCall("t2", "outfit_sets", Map.of("parts", "TOP,BOTTOM,SHOES", "maxTotal", budget)));
             JsonNode a = answer(ask(null, "A men's outfit up to ₩" + won(budget), null, null, pick("S1")));
             assertThat(a.path("outfit").isMissingNode()).isTrue();
             assertThat(a.path("text").asString()).contains("try again");
             assertThat(a.path("choices").isNull() || a.path("choices").isMissingNode()).as("예산을 넘으면 단추가 나간다").isEqualTo(budget == 3 * one);
         }
+    }
+
+    @Test
+    @DisplayName("STB-160: 말한 총액은 모델이 빠뜨린 첫 호출부터 지킨다. 그래서 뒤늦게 예산을 넣어 다시 불러도 앞의 번호가 예산 안이라 그대로 고를 수 있다")
+    void budgetFromTheFirstCall() {
+        Map<String, Object> free = Map.of("gender", "MALE", "parts", "TOP,BOTTOM,SHOES");
+        model.thenTools(AGENT, new ToolCall("t1", "outfit_sets", free));
+        model.thenTools(AGENT, new ToolCall("t2", "outfit_sets", Map.of("maxTotal", 3 * one)));
+        JsonNode in = answer(ask(null, "A men's outfit up to ₩" + won(3 * one), null, null, pick("S1"))).path("outfit");
+        assertThat(in.path("totalAmt").asLong()).isEqualTo(3 * one);
+        assertThat(in.path("budgetAmt").asLong()).isEqualTo(3 * one);
+        JsonNode over = answer(ask(null, "A men's outfit up to ₩" + won(3 * one - 1), null, free, pick("S1")));
+        assertThat(over.path("outfit").isMissingNode()).as("모델이 예산을 빠뜨려도 넘는 묶음은 없다").isTrue();
+        assertThat(over.at("/choices/question").asString()).contains("lowest total");
     }
 
     @Test

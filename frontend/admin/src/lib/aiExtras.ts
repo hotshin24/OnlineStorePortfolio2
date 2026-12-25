@@ -15,7 +15,7 @@ export type Scenario = {
 const CHILD_STATUSES = ["ACCEPTED", "RUNNING", "SUCCEEDED", "PARTIALLY_SUCCEEDED", "FAILED", "CANCELED", "NOT_PERMITTED", "NOT_AVAILABLE"] as const;
 /** 하위 도우미가 자료를 읽은 상태 (STB-158). 0건(EMPTY)은 읽은 것이고 실패가 아니다. writing: 조회와 따로, 분석 글을 만들었는지 */
 const READINGS = ["NOT_READ", "FAILED", "EMPTY", "PARTIAL", "COMPLETE"] as const;
-export type MeetingReading = { state: (typeof READINGS)[number]; writing: "DONE" | "FAILED"; reasons: string[] };
+export type MeetingReading = { state: (typeof READINGS)[number] | "UNKNOWN"; writing: "DONE" | "FAILED"; reasons: string[] };
 export type MeetingChild = {
   agentCd: string; name: string; status: (typeof CHILD_STATUSES)[number]; question: string; failure: string | null; elapsedMs: number | null;
   /** SYS_AI 조회 권한이 없으면 null: 0으로 보이지 않는다 */
@@ -61,8 +61,9 @@ export function readScenarios(raw: unknown): Scenario[] | null {
   return out.includes(null) ? null : (out as Scenario[]);
 }
 
-const reading = (v: unknown): MeetingReading | null => (obj(v) && READINGS.includes(v.state as MeetingReading["state"]) && (v.writing === "DONE" || v.writing === "FAILED")
-  ? { state: v.state as MeetingReading["state"], writing: v.writing, reasons: Array.isArray(v.reasons) ? v.reasons.filter(text) : [] } : null);
+const reading = (v: unknown): MeetingReading | null => (obj(v) && READINGS.includes(v.state as (typeof READINGS)[number]) && (v.writing === "DONE" || v.writing === "FAILED")
+  ? { state: v.state as MeetingReading["state"], writing: v.writing, reasons: Array.isArray(v.reasons) ? v.reasons.filter(text) : [] }
+  : v === undefined || v === null ? null : { state: "UNKNOWN", writing: "DONE", reasons: [] });   // 칸은 있는데 모르는 값이면 "분석 완료"로 보이지 않게
 
 /** 상태를 모르는 자식이 하나라도 있으면 null: 실패를 빼고 "모두 끝남"으로 보이지 않게 */
 export function readChildren(raw: unknown): MeetingChild[] | null {

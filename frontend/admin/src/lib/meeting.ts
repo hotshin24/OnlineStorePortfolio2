@@ -2,12 +2,17 @@ import { readChildren } from "./aiExtras";
 import type { AiRun } from "./aiRun";
 
 // 운영 회의실 (켜기-회의 A, AI-226 B, 회의실-화면 A). 갈린 판단과 기준은 서버가 조회한 값으로 만든 것이라 화면은 옮겨 보이기만 한다
-export type Conflict = { styleNo: string; pair: string; sides: { agent: string; fact: string }[] };
+/** 서버가 이름으로 갈라 준 값 (STB-164). 옛 답에는 없고, 그때는 fact의 글에서 읽는다 */
+export type Discount = { requestNo: string; maxDiscountRt: number; limitRt: number | null };
+export type StockFact = { options: { name: string; qty: number }[]; totalQty: number };
+export type Ranking = { from: string; to: string; rows: { rank: number; styleNo: string; name: string; salesAmt: number }[] };
+export type Side = { agent: string; fact: string; discount?: Discount; stock?: StockFact };
+export type Conflict = { styleNo: string; pair: string; sides: Side[] };
 export type Basis = { agent: string; what: string; period: string | null; scope: string | null; readAt: string | null; whole: boolean };
 /** 질문한 기간. matched: 조회한 기간과 같은가 (집계한 조회가 없으면 null) */
 export type Asked = { label: string; from: string; to: string; matched: boolean | null };
 export type SystemCheck = { finished: boolean; jobCnt: number; doneCnt: number; violatedCnt: number; unverifiedCnt: number; readAt: string | null };
-export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null };
+export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다 (회의글-1 A). 옛 답이면 null */ compared: boolean | null };
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -17,6 +22,21 @@ const askedOf = (v: unknown): Asked | null => (obj(v) && text(v.label) && text(v
 /** 수가 하나라도 빠지면 null: 0으로 보이면 위반이 없는 것으로 읽힌다 */
 const checkOf = (v: unknown): SystemCheck | null => (obj(v) && typeof v.finished === "boolean" && [v.jobCnt, v.doneCnt, v.violatedCnt, v.unverifiedCnt].every((n) => typeof n === "number" && n >= 0) ? { ...(v as SystemCheck), readAt: opt(v.readAt) } : null);
 
+const nums = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+function sideOf(s: Obj): Side {
+  const l = Array.isArray(s.discounts) ? s.discounts.filter((d): d is Obj => obj(d) && text(d.requestNo) && nums(d.maxDiscountRt)) : [], k = s.stock, d = l[0];
+  const options = obj(k) && Array.isArray(k.options) && k.options.every((o) => obj(o) && nums(o.qty)) ? (k.options as Obj[]).map((o) => ({ name: optionOf([o.color, o.size].filter(text).join(" / ")), qty: o.qty as number })) : null;
+  return { agent: s.agent as string, fact: s.fact as string,
+    ...(d && { discount: { requestNo: d.requestNo as string, maxDiscountRt: d.maxDiscountRt as number, limitRt: nums(d.limitRt) ? d.limitRt : null } }),
+    // 옵션의 합이 전체와 다르면 그래프로 그리지 않는다 (일부만 온 것)
+    ...(options && obj(k) && nums(k.totalQty) && options.reduce((a, o) => a + o.qty, 0) === k.totalQty && { stock: { options, totalQty: k.totalQty } }) };
+}
+const rankingOf = (v: unknown): Ranking | null => {
+  if (!obj(v) || !text(v.from) || !text(v.to) || !Array.isArray(v.rows)) return null;
+  const rows = v.rows.filter((r): r is Obj => obj(r) && nums(r.rank) && text(r.styleNo) && nums(r.salesAmt));
+  return rows.length === v.rows.length ? { from: v.from, to: v.to, rows: rows.map((r) => ({ rank: r.rank as number, styleNo: r.styleNo as string, name: text(r.name) ? r.name : (r.styleNo as string), salesAmt: r.salesAmt as number })) } : null;
+};
+
 /** 하나라도 읽지 못하면 null: 일부만 보이면 "갈린 상품이 이것뿐"으로 읽힌다 */
 export function readMeeting(answer: unknown): Meeting | null {
   const m = obj(answer) ? answer.meeting : null;
@@ -25,10 +45,10 @@ export function readMeeting(answer: unknown): Meeting | null {
     && m.notCompared.every(text) && m.basis.every((b) => obj(b) && text(b.agent) && text(b.what));
   if (!good) return null;
   return {
-    conflicts: m.conflicts as Conflict[], notCompared: m.notCompared as string[],
+    conflicts: (m.conflicts as Obj[]).map((c) => ({ styleNo: c.styleNo as string, pair: c.pair as string, sides: (c.sides as Obj[]).map(sideOf) })), notCompared: m.notCompared as string[],
     basis: (m.basis as Obj[]).map((b) => ({ agent: b.agent as string, what: b.what as string, period: opt(b.period), scope: opt(b.scope), readAt: opt(b.readAt), whole: b.whole === true })),
     order: Array.isArray(m.order) ? m.order.filter(text) : [],   // 없으면 서버가 준 차례 그대로 (AI-142 전의 보고서)
-    asked: askedOf(m.asked), systemCheck: checkOf(m.systemCheck),
+    asked: askedOf(m.asked), systemCheck: checkOf(m.systemCheck), rankings: Array.isArray(m.rankings) ? m.rankings.map(rankingOf).filter((x) => x !== null) : [], compared: typeof m.compared === "boolean" ? m.compared : null,
   };
 }
 
@@ -89,7 +109,7 @@ export function systemCheckText(k: SystemCheck): string[] {
 }
 
 /** 종합 카드의 값 셋. 서버의 규칙이 정해진 모양으로 쓴 근거 문장에서만 읽고, 읽지 못하면 없는 것으로 둔다 */
-export type Metrics = { styleNo: string; pairs: string[]; discount?: string; rank?: { rank: string; qty: string; period: string; dates: string }; stock?: { qty: string; what: string }; /** 결재 요청의 번호: 근거 문장에 하나만 있을 때 */ requestNo?: string };
+export type Metrics = { styleNo: string; pairs: string[]; discount?: string; rank?: { rank: string; qty: string; period: string; dates: string }; stock?: { qty: string; what: string }; /** 요청 상세에서 읽은 한도. 읽지 않았으면 null */ limit?: number | null; /** 그 상품의 모든 옵션 */ options?: StockFact; /** 결재 요청의 번호: 근거 문장에 하나만 있을 때 */ requestNo?: string };
 /**
  * 판매 순위를 센 기간. 서버가 넘긴 조회 조건에서만 읽는다: 7일이고 끝이 오늘이나 어제일 때만 "최근 7일", 아니면 날짜를 적는다 (HX-18).
  * 기간이 다른 조회가 섞였거나 읽지 못하면 null이고, 그때는 순위를 보이지 않는다.
@@ -112,7 +132,9 @@ export function metricsOf(l: Conflict[], basis: Basis[]): Metrics[] {
     const m = by.get(c.styleNo) ?? { styleNo: c.styleNo, pairs: [] };
     by.set(c.styleNo, m);
     m.pairs.push(c.pair);
-    for (const { fact } of c.sides) {
+    for (const { fact, discount, stock } of c.sides) {
+      if (discount) m.limit = discount.limitRt;
+      if (stock) m.options = stock;
       const d = /최대 할인율 ([\d.]+)%/.exec(fact), r = /^판매 순위 (\d+)위, ([\d,]+)장/.exec(fact);
       const no = /가격 변경 요청 (PCR-\d{8}-\d{3,})/.exec(fact)?.[1];
       if (d && no) m.requestNo = no;
