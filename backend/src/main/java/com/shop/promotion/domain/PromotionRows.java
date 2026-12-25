@@ -55,7 +55,8 @@ public final class PromotionRows {
         public Long budgetAmt;
         public Long budgetExhaustionBaseAmt;
         public LocalDateTime budgetExhaustedAt;
-        /** 화면에 보일 상태 하나. 칸이 아니라 서비스가 지금 시각으로 정한다 */
+        public String registeredByAdminNm;
+        /** 화면에 보일 상태 하나. 칸이 아니라 조회할 때 지금 시각으로 정한다 (목록과 상세에서만 채움) */
         public String displayStatusCd;
     }
 
@@ -74,9 +75,14 @@ public final class PromotionRows {
         public LocalDateTime targetApplyStartAt;
         /** 읽을 때만: 회원 등급 대상의 등급 코드 (등급 버전이 바뀌어도 코드로 판정, PM-19 A) */
         public String gradeCd;
+        /** 읽을 때만: 화면에 보일 코드와 이름 */
+        public String targetCode;
+        public String targetNm;
     }
 
     public static class Approval extends Audited {
+        public String requestedByAdminNm;
+        public String decidedByAdminNm;
         public Long discountPolicyApprovalHistId;
         public long discountPolicyId;
         public int approvalRoundSn;
@@ -136,6 +142,7 @@ public final class PromotionRows {
         public LocalDateTime usedAt;
         public String revocationReasonCd;
         /** 칸이 아님: 다음 이력에 남길 경위 (관리자 지급 사유) */
+        public Long batchRunId;
         public String eventDetailDesc;
         public long rowVer;
     }
@@ -152,6 +159,7 @@ public final class PromotionRows {
         public LocalDateTime occurredAt;
         public Long orderId;
         public Long processedByAdminUserId;
+        public Long batchRunId;
     }
 
     /** 일별 실적 변경 기록의 쿠폰 증감. 행위자는 언제나 SYSTEM이다 (회원 번호를 남기지 않음, 확정설계 10-4) */
@@ -191,6 +199,34 @@ public final class PromotionRows {
         public Long orderItemId;
         public Long paymentId;
         public Long memberCouponId;
+        public LocalDateTime occurredAt;
+    }
+
+    /** 관리자 회원 쿠폰 목록 한 줄 */
+    public static class AdminCoupon {
+        public long memberCouponId;
+        public String memberNo;
+        public String discountPolicyNo;
+        public String discountPolicyTypeCd;
+        public String customerDisplayNm;
+        public String couponStatusCd;
+        public String issueRouteCd;
+        public LocalDateTime issuedAt;
+        public LocalDateTime usageStartAt;
+        public LocalDateTime expiresAt;
+        public String orderNo;
+        public long rowVer;
+    }
+
+    public static class AdminCouponHist {
+        public long afterMemberCouponRowVer;
+        public String couponEventTypeCd;
+        public String couponEventReasonCd;
+        public String beforeStatusCd;
+        public String afterStatusCd;
+        public String eventDetailDesc;
+        public String orderNo;
+        public String processedByAdminNm;
         public LocalDateTime occurredAt;
     }
 
