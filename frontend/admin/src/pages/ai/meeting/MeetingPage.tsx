@@ -8,6 +8,7 @@ import { isDone, readAnswer, useAiConversation, type AiRun } from "../../../lib/
 import { shortDateTime } from "../../../lib/format";
 import { CHILD_STATUS, childrenOf, isEnded, isSkipped, readMeeting, type Child, type Meeting } from "../../../lib/meeting";
 import { AI_BADGE } from "../../../config/codes";
+import { canOps } from "../../../lib/opsCenter";
 import { can, useMe } from "../../../lib/session";
 import { Forbidden } from "../../MenuPage";
 import form from "../../../components/ui/Form.module.css";
@@ -30,6 +31,7 @@ function Room({ agent }: { agent: AiAgent }) {
   const [text, setText] = useState("");
   const turn = c.turns.at(-1), run = turn?.run, done = isDone(run);
   const samples = examplesOf(agent);
+  const { data: me } = useMe();
 
   const start = (e: FormEvent) => {
     e.preventDefault();
@@ -45,6 +47,8 @@ function Room({ agent }: { agent: AiAgent }) {
           <>
             <p className={styles.lead}><b>이번 회의</b> {turn.question || "(질문을 불러오는 중)"}</p>
             <div className={page.buttons}>
+              {/* 같은 실행 번호로 열어, 도는 중에도 총괄과 도우미의 막대를 본다 */}
+              {turn.runNo && canOps(me) && <Link className={form.textLink} to={`/ops-center/ai/${turn.runNo}`}>이 실행을 관제에서 보기</Link>}
               {c.busy && turn.runNo && <button type="button" className={page.toolSmall} disabled={turn.canceling} onClick={c.cancel}>{turn.canceling ? "취소하는 중…" : "취소"}</button>}
               <button type="button" className={page.search} disabled={c.busy} onClick={() => { setText(""); c.reset(); }}>{c.busy ? "정리하는 중…" : "새 회의"}</button>
             </div>
