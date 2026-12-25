@@ -399,3 +399,8 @@ P4_COUNT = {'REVENUE_LEDGER': 37, 'MONTHLY_REVENUE': 23, 'FREIGHT_COST_ALLOCATIO
 assert len(T) == 22
 _bad = {n: (_P4.count(_t(n)), k) for n, k in P4_COUNT.items() if _P4.count(_t(n)) != k}
 assert not _bad, _bad
+
+# 나눠 반품한 마지막 회차는 끝수가 음수라, 끝수를 더한 할인 칸이 몇 원 양수가 될 수 있다 (20번이 찾음, 2026-12-25). 정확한 폭은 매일 검증이 본다
+_x = next(t for t in T if t['t'] == 'SCM_SETTLEMENT_REVENUE_LEDGER')
+_i = next(i for i, c in enumerate(_x['check']) if c.startswith("`REVENUE_EVENT_CD NOT IN ('RECOGNITION_REVERSAL', 'RETURN', 'PRE_OPENING_RETURN')") and 'DISCOUNT_AMT <= 0' in c)
+_x['check'][_i] = _x['check'][_i].replace('DISCOUNT_AMT <= 0', "DISCOUNT_AMT <= IF(REVENUE_EVENT_CD = 'RECOGNITION_REVERSAL', 0, 1000)").replace('모두 0 이하. 정정만', '모두 0 이하. 반품의 할인 칸만 끝수 때문에 몇 원 양수가 될 수 있음. 정정만')
