@@ -3280,3 +3280,58 @@
 14:22	PYC-255	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 14:22	PYC-255	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
 14:22	PYC-255	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+14:52	환불-시험	A	1차		main에 오른 뒤에 넣음	과제 번호 없음, 확인 필요	정책명세	tools/pdfgen/policy/pay_content.py	정책명세/결제도메인_정책명세.pdf	8번
+14:52	C-350	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	8번
+14:52	C-350	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/adm_content.py	정책명세/운영기반_정책명세.pdf	2번
+14:52	C-350	A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/cols	테이블_컬럼/01_회원/회원_컬럼정의서_검토용.pdf	2번
+14:52	C-350	A	2차		"2차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+14:52	C-350	A	2차		"2차에서"로 구분	main 아님	공통코드	tools/pdfgen/ddl/codes.py, 도메인의 cmm.py (값 목록이 바뀔 때만)	테이블_컬럼/11_공통/공통코드_SYS_CODE_회원도메인.pdf	2번
+14:52	C-350	A	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_member.html	화면/관리자/관리자_회원_화면.pdf	6번
+14:52	C-350	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:52	C-350	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+14:52	C-350	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/adm/data.py	정책명세/운영기반_정책명세.pdf (권한표)	2번
+14:52	NS-131	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	8번
+14:52	NS-131	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/adm_content.py	정책명세/운영기반_정책명세.pdf	2번
+14:52	NS-131	A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/cols	테이블_컬럼/01_회원/회원_컬럼정의서_검토용.pdf	2번
+14:52	NS-131	A	2차		"2차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+14:52	NS-131	A	2차		"2차에서"로 구분	main 아님	공통코드	tools/pdfgen/ddl/codes.py, 도메인의 cmm.py (값 목록이 바뀔 때만)	테이블_컬럼/11_공통/공통코드_SYS_CODE_회원도메인.pdf	2번
+14:52	NS-131	A	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_member.html	화면/관리자/관리자_회원_화면.pdf	6번
+14:52	NS-131	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:52	NS-131	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+14:52	NS-131	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/adm/data.py	정책명세/운영기반_정책명세.pdf (권한표)	2번
+14:52	결제수단할인-화면	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+14:52	결제수단할인-화면	A	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/order.html	화면/회원/주문서_화면.pdf	21번
+14:52	결제수단할인-화면	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:52	IM-1367	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+14:52	IM-1367	A	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/order.html	화면/회원/주문서_화면.pdf	21번
+14:52	IM-1367	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:52	PC-407	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/prd_content.py	정책명세/상품도메인_정책명세.pdf	9번
+14:52	PC-407	A	3차		"3차에서"로 구분	main 아님	정의서	tools/pdfgen/prd	테이블_컬럼/02_상품/상품_컬럼정의서_검토용.pdf	2번
+14:52	PC-407	A	3차		"3차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+14:52	PC-407	A	3차		"3차에서"로 구분	main 아님	공통코드	tools/pdfgen/ddl/codes.py, 도메인의 cmm.py (값 목록이 바뀔 때만)	테이블_컬럼/11_공통/공통코드_SYS_CODE_상품도메인.pdf	2번
+14:52	PC-407	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/member_product.html	화면/회원/상품상세_화면.pdf	6번
+14:52	PC-407	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_product.html	화면/관리자/관리자_상품_화면.pdf	6번
+14:52	PC-407	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:52	CL-232	B	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/cs_content.py	정책명세/고객지원_정책명세.pdf	9번
+14:52	CL-232	B	3차		"3차에서"로 구분	main 아님	정의서	tools/pdfgen/cs	테이블_컬럼/07_고객지원/고객지원_컬럼정의서_검토용.pdf	2번
+14:52	CL-232	B	3차		"3차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+14:52	CL-232	B	3차		"3차에서"로 구분	main 아님	공통코드	tools/pdfgen/ddl/codes.py, 도메인의 cmm.py (값 목록이 바뀔 때만)	테이블_컬럼/11_공통/공통코드_SYS_CODE_고객지원.pdf	2번
+14:52	CL-232	B	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_inquiry.html	화면/관리자/관리자_고객센터_화면.pdf	22번
+14:52	CL-232	B	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:52	CL-232	B	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+14:52	맥북부하화면-1	A	1차		main에 오른 뒤에 넣음	과제 번호 없음, 확인 필요	-		고칠 현재 문서 없음 (결정 기록만)	
+14:52	C-408	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	9번
+14:52	C-408	A	3차		"3차에서"로 구분	main 아님	정의서	tools/pdfgen/cols	테이블_컬럼/01_회원/회원_컬럼정의서_검토용.pdf	2번
+14:52	C-408	A	3차		"3차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+14:52	C-408	A	3차		"3차에서"로 구분	main 아님	공통코드	tools/pdfgen/ddl/codes.py, 도메인의 cmm.py (값 목록이 바뀔 때만)	테이블_컬럼/11_공통/공통코드_SYS_CODE_회원도메인.pdf	2번
+14:52	C-408	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_member.html	화면/관리자/관리자_회원_화면.pdf	6번
+14:52	C-408	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	8번
+14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/adm_content.py	정책명세/운영기반_정책명세.pdf	2번
+14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/cols	테이블_컬럼/01_회원/회원_컬럼정의서_검토용.pdf	2번
+14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	공통코드	tools/pdfgen/ddl/codes.py, 도메인의 cmm.py (값 목록이 바뀔 때만)	테이블_컬럼/11_공통/공통코드_SYS_CODE_회원도메인.pdf	2번
+14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_member.html	화면/관리자/관리자_회원_화면.pdf	6번
+14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+14:52	AD-64	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/adm/data.py	정책명세/운영기반_정책명세.pdf (권한표)	2번

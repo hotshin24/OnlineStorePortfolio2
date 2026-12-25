@@ -39,6 +39,8 @@ def main():
             dur = [(utc(r['updatedAt']) - utc(r['startedAt'])).seconds / 60 for r in ok]
             print(w, '부름', len(q), '성공', len(ok), '실패', sum(r['conclusion'] == 'failure' for r in q), '취소', sum(r['conclusion'] == 'cancelled' for r in q),
                   '도는 중', sum(r['status'] != 'completed' for r in q), '| 시간당 성공', round(len(ok) / h, 1), '| 성공한 것의 가운데 시간(분)', mid(dur), '| 가장 이른 기록', min(utc(r['createdAt']) for r in R if r['w'] == w).strftime('%m-%d %H:%M'))
+            f = [r for r in R if r['w'] == w and r['status'] == 'completed' and s <= utc(r['updatedAt']) < e]   # 줄이 길면 만든 때로 센 값이 뒤 구간에 불리하다
+            print('   끝난 때로 셈: 시간당 끝난 것', round(sum(r['conclusion'] in ('success', 'failure') for r in f) / h, 1), '성공', round(sum(r['conclusion'] == 'success' for r in f) / h, 1), '| 지금 줄 선 것', sum(r['status'] == 'queued' for r in R if r['w'] == w))
         b = [d for t, d in B if s <= t < e]
         print('맥북 빌드', len(b), '| 시간당', round(len(b) / h, 1), '| 가운데 시간(분)', mid(b), '| 합(분)', round(sum(b)))
         z = [r for r in res if s <= datetime.strptime('2026-' + r[0], '%Y-%m-%d %H:%M') < e]
