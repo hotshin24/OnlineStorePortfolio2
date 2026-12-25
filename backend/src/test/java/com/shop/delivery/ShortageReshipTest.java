@@ -629,7 +629,7 @@ class ShortageReshipTest {
         var r2 = refund(w, it, 1, q2.rowVer(), q2.refundAmt());
         assertThat(r2.orderItemStatusCd()).isEqualTo("CANCELED");
         assertThat(q1.refundAmt() + q2.refundAmt()).isEqualTo(paid);
-        assertThat(orderStatus(s.orderId())).isEqualTo("CANCELED");
+        assertThat(orderStatus(s.orderId())).isEqualTo("ALL_CANCELED");
         assertThat(jdbc.queryForObject("SELECT REFUNDABLE_AMT FROM PAY_PAYMENT WHERE ORDER_ID = ?", Long.class, s.orderId())).isZero();
         shortageSumsMatch(s);
     }
@@ -645,6 +645,7 @@ class ShortageReshipTest {
         assertThat(together(() -> refund(w, it, 1, q.rowVer(), q.refundAmt()))).isEqualTo(1);
         assertThat(refunds(s.orderId())).isEqualTo(1);
 
+        leaveStock(20);   // 다음 주문을 받을 재고 (안전 재고 5)
         Shipped t = deliveredTwo();
         long v = t.waybillIds().getFirst(), ti = t.requestItemId();
         confirmLine(v, ti, 2, "WAREHOUSE_OMISSION", 0, null);
@@ -730,6 +731,7 @@ class ShortageReshipTest {
         String notice = "SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ?";
         assertThat(jdbc.queryForObject(notice, Integer.class, "ORD_SUPPLY_DIFFICULTY:" + s.orderItemId() + ":%")).isZero();
 
+        leaveStock(20);   // 다음 주문을 받을 재고 (안전 재고 5)
         Shipped u = deliveredTwo();   // 운송 중 분실은 재발송할 길이 없어 재고가 있어도 근거 없이 환불한다
         long uw = u.waybillIds().getFirst(), ui = u.requestItemId();
         confirmLine(uw, ui, 1, "COURIER_PARTIAL_LOSS", 0, null);
