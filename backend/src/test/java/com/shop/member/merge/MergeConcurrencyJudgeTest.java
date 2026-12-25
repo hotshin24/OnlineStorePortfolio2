@@ -68,7 +68,7 @@ class MergeConcurrencyJudgeTest {
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final long ASKER = 7, APPROVER = 1, SKU = 7;
-    static final int ROUNDS = 12;
+    static final int ROUNDS = 20;
     static final AtomicLong SEQ = new AtomicLong(System.nanoTime() % 1_000_000 * 1000);
     static final byte[] PAPER = "%PDF-1.4 fake paper for tests".getBytes(StandardCharsets.UTF_8);
 
@@ -202,12 +202,12 @@ class MergeConcurrencyJudgeTest {
         }
     }
 
-    /** 두 일을 같은 때에 시작한다 @param lateMs 둘째를 늦게 시작할 밀리초 */
+    /** 두 일을 같은 때에 시작한다 @param lateMs 둘째를 늦게 시작할 밀리초. 음수면 첫째를 늦춘다 */
     private static List<String> together(Callable<?> a, Callable<?> b, int lateMs) throws Exception {
         CountDownLatch go = new CountDownLatch(1);
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
-            Future<String> x = pool.submit(() -> { go.await(); return outcome(a); });
-            Future<String> y = pool.submit(() -> { go.await(); Thread.sleep(lateMs); return outcome(b); });
+            Future<String> x = pool.submit(() -> { go.await(); Thread.sleep(Math.max(0, -lateMs)); return outcome(a); });
+            Future<String> y = pool.submit(() -> { go.await(); Thread.sleep(Math.max(0, lateMs)); return outcome(b); });
             go.countDown();
             return List.of(x.get(60, TimeUnit.SECONDS), y.get(60, TimeUnit.SECONDS));
         }
@@ -229,7 +229,7 @@ class MergeConcurrencyJudgeTest {
             long c = coupon(s), o = paidOrder(s, c), id = ask();
             String no = no(o), fp = merges.preview(id).fingerprint(), hash = opened(id);
             long from = s;
-            List<String> r = together(() -> merges.approve(id, APPROVER, fp, hash).mergeStatusCd, () -> cancel(from, no), i * 3);
+            List<String> r = together(() -> merges.approve(id, APPROVER, fp, hash).mergeStatusCd, () -> cancel(from, no), 10 - i * 8);
             seen.add(r + " " + state(id));
             assertThat(r).as("%d번째 %s", i, seen).noneMatch(x -> x.startsWith("오류:"));
             if (r.get(1).startsWith("거절:")) cancel(t, no);   // 병합이 먼저 끝나 남는 회원의 주문이 됨
@@ -246,6 +246,7 @@ class MergeConcurrencyJudgeTest {
             assertThat(count("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID = ? AND MEMBER_ID = ?", o, t)).isEqualTo(1);
         }
         System.out.println("판정 취소: " + seen);
+        assertThat(seen).as("병합이 먼저인 차례").anyMatch(x -> x.startsWith("[COMPLETED")).as("취소가 먼저인 차례").anyMatch(x -> x.startsWith("[거절"));
     }
 
     @Test
@@ -258,7 +259,7 @@ class MergeConcurrencyJudgeTest {
             long c = coupon(buyer), id = ask();
             paidOrder(s, null);
             String fp = merges.preview(id).fingerprint(), hash = opened(id);
-            List<String> r = together(() -> merges.approve(id, APPROVER, fp, hash).mergeStatusCd, () -> "주문:" + order(buyer, c), i * 2);
+            List<String> r = together(() -> merges.approve(id, APPROVER, fp, hash).mergeStatusCd, () -> "주문:" + order(buyer, c), 10 - i / 2 * 8);
             seen.add((i % 2 == 0 ? "없어지는 " : "남는 ") + r + " " + state(id));
             assertThat(r).as("%d번째 %s", i, seen).noneMatch(x -> x.startsWith("오류:"));
             assertThat(state(id)).isIn("REQUESTED", "COMPLETED");
@@ -272,6 +273,7 @@ class MergeConcurrencyJudgeTest {
             }
         }
         System.out.println("판정 새 주문: " + seen);
+        for (String who : List.of("없어지는 ", "남는 ")) assertThat(seen).as("주문이 먼저인 차례").anyMatch(x -> x.startsWith(who + "[거절")).as("병합이 먼저인 차례").anyMatch(x -> x.startsWith(who + "[COMPLETED"));
     }
 
     @Test
@@ -290,7 +292,7 @@ class MergeConcurrencyJudgeTest {
                 shipments.lockOrder(o);
                 locks.lockShared(t);
                 return coupons.restore(o, List.of(c), "ORDER_RETURNED", NOW);
-            }), i * 10);
+            }), i * 10 - 60);
             seen.add(r + " " + status(t) + " " + couponOf(c));
             assertThat(r).as("%d번째 %s", i, seen).noneMatch(x -> x.startsWith("오류:"));
             assertThat(r.get(1)).isEqualTo("1");
@@ -303,7 +305,7 @@ class MergeConcurrencyJudgeTest {
 
     /** 배송과 구매 확정을 거친 것처럼 상품의 상태를 바꾼다. 값 규칙을 지키려고 시험 자료의 확정된 상품에서 때를 본뜬다 */
     private void finishItems(long orderId) {
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID SET d.ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED', d.SHIPPED_AT = ?, d.DELIVERED_AT = ?,"
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID SET d.ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED', d.FIRST_SHIPPED_AT = ?, d.DELIVERED_AT = ?,"
                 + " d.PURCHASE_CONFIRMED_AT = ?, d.PURCHASE_CONFIRMATION_METHOD_CD = 'CUSTOMER' WHERE i.ORDER_ID = ?", NOW, NOW, NOW, orderId);
     }
 
