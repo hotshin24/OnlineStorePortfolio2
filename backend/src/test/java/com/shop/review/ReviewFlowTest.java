@@ -257,6 +257,49 @@ class ReviewFlowTest {
         assertThat(monitor.dailyCheck().batchRunStatusCd).isEqualTo("SUCCEEDED");
     }
 
+    @Test
+    @DisplayName("임시조치: 법률 검토 전이라 저절로 다시 보이거나 지우지 않는다. 기한이 지난 뒤 한 달 동안 상품평 작업을 매일 모두 돌려도 상품평·제한·사진 행과 파일이 그대로다 (PM-432 C)")
+    void overdueTempMeasureChangesNothing() {
+        Item i = buy(1);
+        long id = submits.write(i.memberId, i.orderNo, i.orderItemNo, input(5, GOOD), List.of(photo(60, 40)));
+        admin.startRights(id, null, ver(id), NOW.minusHours(1), "상호를 지워 달라는 이메일", HIDER);
+        LocalDateTime end = jdbc.queryForObject("SELECT TEMP_MEASURE_END_AT FROM PRM_REVIEW_MODERATION WHERE REVIEW_MODERATION_ID = ?", LocalDateTime.class, active(id, null));
+        String file = jdbc.queryForObject("SELECT FILE_URL FROM PRM_REVIEW_MEDIA WHERE REVIEW_ID = ?", String.class, id);
+        List<Object> before = rowsOf(id);
+        for (int day = -1; day <= 30; day++) {
+            clock.set(end.toLocalDate().plusDays(day).atTime(9, 15));
+            monitor.tempMeasures();
+            retention.purge();
+            helpful.apply();
+            monitor.dailyCheck();
+        }
+        assertThat(rowsOf(id)).isEqualTo(before);
+        assertThat(statusOf(id)).isEqualTo("HIDDEN");
+        assertThat(storage.read(file)).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("상품평 제한: 쓰기와 고치기를 막고 지우기와 이의제기는 막지 않는다. 기간이 지나면 다시 쓴다")
+    void sanctioned() {
+        Item a = buy(1), b = buy(1 + 1);
+        long id = write(a);
+        for (long m : List.of(a.memberId, b.memberId))
+            jdbc.update("INSERT INTO MBR_SANCTION (MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT,"
+                    + " REQUESTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'REVIEW', 'ADMIN', 'REVIEWTEST', 'ACTIVE', ?, ?, ?, 1, 'ADMIN', '1')", m, NOW, NOW, NOW.plusDays(7));
+        assertThatThrownBy(() -> write(b)).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.MEMBER_RESTRICTED));
+        assertThatThrownBy(() -> submits.edit(a.memberId, id, ver(id), input(1, GOOD), List.of(), List.of())).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.MEMBER_RESTRICTED));
+        submits.delete(a.memberId, id);
+        clock.set(NOW.plusDays(7));
+        write(b);
+    }
+
+    private List<Object> rowsOf(long id) {
+        List<Object> out = new ArrayList<>();
+        for (String t : List.of("PRM_REVIEW", "PRM_REVIEW_MODERATION", "PRM_REVIEW_MEDIA")) out.add(jdbc.queryForList("SELECT * FROM " + t + " WHERE REVIEW_ID = ?", id).stream()
+                .map(r -> r.entrySet().stream().map(e -> e.getKey() + "=" + (e.getValue() instanceof byte[] b ? HexFormat.of().formatHex(b) : e.getValue())).toList()).toList());
+        return out;
+    }
+
     @BeforeEach
     void rows() {
         clock.set(NOW);
@@ -290,6 +333,7 @@ class ReviewFlowTest {
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID IN (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'PRM_REVIEW%')");
         jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'N' WHERE CODE_CD = 'REVIEW_HELPFUL_GUARD_YN'");
         codes.reload();
+        jdbc.update("DELETE FROM MBR_SANCTION WHERE MEMBER_ID > ?", BASE);
         jdbc.update("DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID > ?", BASE);
         jdbc.update("DELETE FROM MBR_MEMBER WHERE MEMBER_ID > ?", BASE);
     }
@@ -334,7 +378,7 @@ class ReviewFlowTest {
 
     private static MultipartFile photo(int w, int h) {
         try {
-            return new MockMultipartFile("photos", "a.jpg", "image/jpeg", PhotoSanitizerTest.bytes(new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB), "jpeg"));
+            return new MockMultipartFile("photos", "a.jpg", "image/jpeg", com.shop.common.photo.PhotoSanitizerTest.bytes(new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB), "jpeg"));
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }

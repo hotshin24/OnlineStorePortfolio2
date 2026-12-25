@@ -1,7 +1,7 @@
-package com.shop.review;
+package com.shop.common.photo;
 
-import com.shop.review.photo.PhotoException;
-import com.shop.review.photo.PhotoSanitizer;
+import com.shop.common.photo.PhotoException;
+import com.shop.common.photo.PhotoSanitizer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /** 고객 사진 검사 (PM-412 A, PM-418 A의 조건). DB 없이 돈다. 사진 자료는 모두 여기서 그린다 */
-class PhotoSanitizerTest {
+public class PhotoSanitizerTest {
 
     private final PhotoSanitizer sut = new PhotoSanitizer();
 
@@ -40,7 +40,7 @@ class PhotoSanitizerTest {
         return i;
     }
 
-    static byte[] bytes(BufferedImage i, String format) throws IOException {
+    public static byte[] bytes(BufferedImage i, String format) throws IOException {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         ImageIO.write(i, format, o);
         return o.toByteArray();

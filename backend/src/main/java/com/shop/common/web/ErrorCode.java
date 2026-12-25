@@ -354,6 +354,26 @@ public enum ErrorCode {
     COURIER_BASIS_CONFLICT(HttpStatus.CONFLICT),           // 기간이 겹치거나 이미 쓴 행이라 바꿀 수 없음
     COURIER_BASIS_SELF_VERIFY(HttpStatus.CONFLICT),        // 값을 넣은 사람은 확인할 수 없음
     // 상품평 (3차, PM-101 A~PM-147 A)
+    EXHIBITION_NOT_FOUND(HttpStatus.NOT_FOUND),            // 없음, 끝남, 숨김, 다른 채널을 가리지 않음
+    NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND),
+    DISPLAY_INPUT_INVALID(HttpStatus.BAD_REQUEST),         // 기획전·공지의 저장
+    DISPLAY_IMAGE_INVALID(HttpStatus.BAD_REQUEST),
+    DISPLAY_STATE_CONFLICT(HttpStatus.CONFLICT),
+    DISPLAY_SAME_ADMIN(HttpStatus.CONFLICT),               // 자기가 쓴 것을 승인 (PM-78 A)
+    DISPLAY_DISCOUNT_OVERSTATED(HttpStatus.CONFLICT),      // 할인율 문구가 실제보다 큼 (PM-95 A), actualMaxDiscountRt
+    INQUIRY_NOT_OPEN(HttpStatus.SERVICE_UNAVAILABLE),      // 고객센터 기준값이 없음
+    INQUIRY_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없거나 남의 문의 (구분하지 않음)
+    INQUIRY_INPUT_INVALID(HttpStatus.BAD_REQUEST),
+    INQUIRY_PHOTO_INVALID(HttpStatus.BAD_REQUEST),         // reason과 photoIndex
+    INQUIRY_PHOTO_BUSY(HttpStatus.SERVICE_UNAVAILABLE),
+    INQUIRY_REQUEST_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE),
+    INQUIRY_CLOSED(HttpStatus.CONFLICT),                   // 끝났거나 이어 묻기 기간이 지남. 새 문의로 (CL-57 A)
+    INQUIRY_STATE_CONFLICT(HttpStatus.CONFLICT),
+    INQUIRY_RESTRICTED(HttpStatus.FORBIDDEN),              // 문의 쓰기 제재
+    QUESTION_NOT_FOUND(HttpStatus.NOT_FOUND),              // 상품 Q&A
+    QUESTION_ANSWERED(HttpStatus.CONFLICT),                // 답변이 달려 고칠 수 없음
+    QUESTION_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS),    // 하루 질문 수
+    FAQ_NOT_FOUND(HttpStatus.NOT_FOUND),
     REVIEW_NOT_OPEN(HttpStatus.SERVICE_UNAVAILABLE),       // 상품평 기준값(REVIEW_POLICY)이 없거나 틀려 그 기능을 열 수 없음
     REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없거나 볼 수 없거나 남의 상품평 (구분하지 않음)
     REVIEW_NOT_WRITABLE(HttpStatus.CONFLICT),              // 배송 완료 전, 남은 수량 없음. reason으로 구분

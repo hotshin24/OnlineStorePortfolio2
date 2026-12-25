@@ -95,7 +95,7 @@
     <update id="excludeHelpful">
         UPDATE PRM_REVIEW_HELPFUL
            SET EXCLUSION_REASON_CD = #{reason}, EXCLUDED_AT = #{now}, EXCLUSION_BATCH_RUN_ID = #{runId}, COUNT_APPLIED_AT = NULL
-         WHERE REVIEW_ID = #{reviewId} AND EXCLUSION_REASON_CD IS NULL
+         WHERE REVIEW_ID = #{reviewId} AND HELPFUL_YN = 'Y' AND EXCLUSION_REASON_CD IS NULL
            AND MEMBER_ID IN <foreach collection="memberIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </update>
 
