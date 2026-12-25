@@ -1777,10 +1777,10 @@ class CustomerCancelReturnTest {
                     boolean ok = !d.isAfter(LocalDate.of(2026, 12, 14)) && q <= room;
                     String[] no = new String[1];
                     if (s23Try(at + " 신청 " + q, ok, () -> no[0] = requestReturn(o.p, q, "SIMPLE_CHANGE_OF_MIND"))) { S23Claim n = new S23Claim(); n.no = no[0]; n.day = d; n.qty = q; o.claims.add(n); }
-                } else if (op == 2 && c != null && r.nextInt(4) == 0) {
+                } else if (op == 2 && c != null && r.nextInt(12) == 0) {
                     if (s23Try(at + " 철회", c.state.equals("APPROVED") && c.got == 0, () -> ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, o.p.orderNo(), c.no)))) c.state = "WITHDRAWN";
                 } else if (op == 3 && c != null) {
-                    var cause = com.shop.claim.service.NotArrivedReturnService.Cause.values()[r.nextInt(4)];
+                    var cause = com.shop.claim.service.NotArrivedReturnService.Cause.values()[r.nextInt(3) == 0 ? r.nextInt(4) : 0];
                     boolean mine = cause == com.shop.claim.service.NotArrivedReturnService.Cause.CUSTOMER;
                     boolean ok = c.state.equals("APPROVED") && (!mine || !d.isBefore(c.day.plusDays(15)));
                     boolean[] closed = new boolean[1];
@@ -1788,7 +1788,7 @@ class CustomerCancelReturnTest {
                         assertThat(closed[0]).as(at).isEqualTo(mine);
                         if (mine) { c.state = c.got > 0 ? "COMPLETED" : "REJECTED"; o.closedLeft = true; }
                     }
-                } else if (op == 4 && r.nextInt(3) == 0) {
+                } else if (op == 4 && r.nextInt(5) == 0) {
                     int q = 1 + r.nextInt(2);
                     if (q > 2 - o.returned || q > o.open() && !o.closedLeft) continue;      // 신청 없는 반품은 앞선 시험들이 본다
                     LocalDate day = d;
