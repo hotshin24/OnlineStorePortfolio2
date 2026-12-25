@@ -353,12 +353,12 @@ class PickupScenarioTest extends PickupShop {
     @DisplayName("한 상자로 보내기로 한 두 반품 가운데 하나를 철회: 남은 하나가 반품 배송비를 한 번 내고 36,000원 환불. 철회한 쪽에는 배송비가 남지 않는다 (승인 조건: 부분 철회 뒤 재계산)")
     void withdrawOneOfTwoInOneBox() {
         Member m = join();
-        Placed o = bought(m, 94, 3);
-        Claim a = apply(m, o, day(97, 10, 0), 1);
-        clock.set(day(97, 11, 0));
+        Placed o = bought(m, 87, 3);
+        Claim a = apply(m, o, day(90, 10, 0), 1);
+        clock.set(day(90, 11, 0));
         String itemNo = m.order(o).get("items").get(0).get("orderItemNo").asString();
         m.call("POST", "/api/members/orders/" + o.no() + "/returns", Map.of("items", List.of(Map.of("orderItemNo", itemNo, "qty", 1, "reasonCd", "SIMPLE_CHANGE_OF_MIND"))), 201);
-        Claim b = new Claim(jdbc.queryForObject("SELECT CLAIM_NO FROM CLM_CLAIM WHERE ORDER_ID = ? AND CLAIM_NO <> ?", String.class, o.id(), a.no()), day(97, 11, 0), 1);
+        Claim b = new Claim(jdbc.queryForObject("SELECT CLAIM_NO FROM CLM_CLAIM WHERE ORDER_ID = ? AND CLAIM_NO <> ?", String.class, o.id(), a.no()), day(90, 11, 0), 1);
         assertThat(jdbc.update("UPDATE CLM_CLAIM x JOIN CLM_CLAIM y ON y.CLAIM_NO = ? SET x.REQUEST_GROUP_NO = y.REQUEST_GROUP_NO WHERE x.CLAIM_NO = ?", a.no(), b.no())).isEqualTo(1);
         List<Long> requests = List.of(create(a), create(b));
         List<Map<String, Object>> lines = new ArrayList<>();
@@ -368,9 +368,9 @@ class PickupScenarioTest extends PickupShop {
         m.call("POST", "/api/members/orders/" + o.no() + "/returns/" + a.no() + "/withdraw", null, 200);
         assertThat(claimStatus(a)).isEqualTo("WITHDRAWN");
         Pickup q = new Pickup(requests.get(1), nos);
-        event(nos.get(0), "PICKUP", day(98, 14, 0));
-        event(nos.get(0), "ARRIVE", day(99, 10, 0));
-        clock.set(day(99, 11, 0));
+        event(nos.get(0), "PICKUP", day(91, 14, 0));
+        event(nos.get(0), "ARRIVE", day(92, 10, 0));
+        clock.set(day(92, 11, 0));
         track(q, nos.get(0));
         JsonNode box = box(q, nos.get(0));
         // 철회한 상품은 상자에 들어 있지 않았다
@@ -411,7 +411,7 @@ class PickupScenarioTest extends PickupShop {
         assertThat(expectedNormal).isEqualTo(9);
         assertThat(expectedDefective).isEqualTo(1);
         stockIs(0, 0);
-        assertThat(violations(day(106, 0, 0).toLocalDate())).isEmpty();
+        assertThat(violations(day(100, 0, 0).toLocalDate())).isEmpty();
         // 23번 X-5의 날짜: 회수에 남은 이름과 주소는 주문과 같은 날에 파기된다. 끝나지 않은 주문이면 둘 다 비어 있다 (탈퇴 회원의 정보를 옮기는 일은 아직 없음)
         String pickups = "SELECT COUNT(*) FROM DLV_PICKUP_REQUEST q JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = q.ORDER_ID LEFT JOIN DLV_PICKUP p ON p.PICKUP_ID = q.CURRENT_PICKUP_ID"
                 + " JOIN ORD_ORDER o ON o.ORDER_ID = q.ORDER_ID AND o.ORDERED_AT >= '2026-12-07 13:00:00' AND q.CREATED_AT >= '2026-12-07 13:00:00'";   // 미리 넣어 둔 시험 자료의 회수는 뺀다

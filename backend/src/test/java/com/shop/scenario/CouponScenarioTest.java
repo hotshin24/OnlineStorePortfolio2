@@ -344,8 +344,12 @@ class CouponScenarioTest extends PickupShop {
 
     void giveBack(Placed o, int qty, LocalDateTime at) {
         clock.set(at);
-        admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", Map.of("qty", qty, "normalQty", qty, "defectiveQty", 0, "receiptChannelCd", "PHONE",
-                "receivedAt", at.minusHours(1).toString(), "arrivedDt", at.toLocalDate().toString(), "memo", "단순 변심", "rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId())), 200);
+        // 고객이 직접 부친 반품이라 반품 배송비는 빼지 않는다. 화면처럼 환불 예정액을 먼저 보고 그 금액을 확인으로 보낸다 (STB-111)
+        String url = "/order-items/" + o.itemId() + "/withdrawal-returns";
+        Map<String, Object> body = new java.util.HashMap<>(Map.of("qty", qty, "normalQty", qty, "defectiveQty", 0, "receiptChannelCd", "PHONE",
+                "receivedAt", at.minusHours(1).toString(), "arrivedDt", at.toLocalDate().toString(), "memo", "단순 변심", "rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId())));
+        body.put("expectedRefundAmt", admin(WAREHOUSE, "POST", url + "/preview", body, 200).get("refundAmt").asLong());
+        admin(WAREHOUSE, "POST", url, body, 200);
         expectedNormal += qty;
         stockIs(0, 0);
     }
