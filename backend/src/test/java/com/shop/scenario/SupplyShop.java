@@ -49,10 +49,11 @@ abstract class SupplyShop extends PickupShop {
 
         JsonNode a = admin(CLERK, "POST", "/supplier-bank-accounts", Map.of("supplierVendorId", id, "currencyCd", "KRW", "bankCd", "002", "accountNumber", DEMO_ACCOUNT, "accountHolderNm", "시험 예금주",
                 "accountHolderDifferenceReasonCn", "법인 이름이 상호와 다름", "changeRequestedAt", now().minusDays(1).toString(), "changeReasonCn", "첫 거래의 계좌 안내 메일"), 201);
-        String at = "/supplier-bank-accounts/" + a.get("supplierBankAccountId").asLong();
-        a = admin(BUYER, "POST", at + "/verify", Map.of("rowVer", ver(a), "verification", Map.of("heardAccountNumber", DEMO_ACCOUNT, "verificationMethodCd", "PHONE", "verificationContactSourceCd", "CONTRACT",
+        long acc = a.get("supplierBankAccountId").asLong();   // 등록과 확인의 답에는 행 버전이 없다
+        String at = "/supplier-bank-accounts/" + acc;
+        admin(BUYER, "POST", at + "/verify", Map.of("rowVer", accountVer(acc), "verification", Map.of("heardAccountNumber", DEMO_ACCOUNT, "verificationMethodCd", "PHONE", "verificationContactSourceCd", "CONTRACT",
                 "contactNo", "02-1234-5678", "contactConfirmedAt", now().minusDays(60).toString(), "verificationResultCn", "재무 팀장과 통화함")), 200);
-        admin(BOSS, "POST", at + "/approve", Map.of("rowVer", ver(a)), 200);
+        admin(BOSS, "POST", at + "/approve", Map.of("rowVer", accountVer(acc)), 200);
         return id;
     }
 
@@ -125,6 +126,8 @@ abstract class SupplyShop extends PickupShop {
     }
 
     java.time.LocalDateTime now() { return java.time.LocalDateTime.ofInstant(clock.instant(), KST); }
+
+    long accountVer(long id) { return jdbc.queryForObject("SELECT ROW_VER FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", Long.class, id); }
 
     static long ver(JsonNode v) { return v.get("rowVer").asLong(); }
 
