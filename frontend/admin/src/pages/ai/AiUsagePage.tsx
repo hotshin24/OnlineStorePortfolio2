@@ -11,7 +11,6 @@ import { errorText } from "../../lib/errors";
 import { daysAgo, num, shortDateTime } from "../../lib/format";
 import { useStatQuery } from "../../lib/stats";
 import { StatForm } from "../stats/StatForm";
-import { AiTabs } from "./AiTabs";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
@@ -27,7 +26,6 @@ export function AiUsagePage() {
   return (
     <>
       <h1 className={styles.title}>AI 사용량·비용</h1>
-      <AiTabs />
       <StatForm keys={KEYS} defaults={defaults} hint="접수한 날 기준" busy={isFetching} />
       {error && <p className={form.alert} role="alert">{errorText(error)}</p>}
       {!u ? !error && <Loading /> : (

@@ -4,6 +4,9 @@ import { can, useMe } from "../lib/session";
 import { fetchSummary, type Card } from "../lib/stats";
 import { num, won } from "../lib/format";
 import { MENU_GROUPS, RETURNS_PAGE } from "../config/menu";
+import { aiMenuGroups } from "../config/aiMenu";
+import { useAgents } from "../lib/ai";
+import { useReviewScreens } from "../lib/designReview";
 import styles from "./Pages.module.css";
 import tabs from "../components/ui/LinkTabs.module.css";
 import { HomeTab } from "./home/HomeTab";
@@ -42,8 +45,11 @@ function StatCards() {
 export function HomePage() {
   const { data: me } = useMe();
   const [params] = useSearchParams();
+  const agents = useAgents();
+  const review = useReviewScreens(me).data?.screens.SUMMARY;
   if (!me) return null;
   const menu = params.get("tab") === "menu";
+  const ai = aiMenuGroups(me, agents, !!review && review !== "OFF");
   const tab = (to: string, text: string, on: boolean) => (
     <Link to={to} className={`${tabs.tab} ${on ? tabs.active : ""}`} aria-current={on ? "page" : undefined}>{text}</Link>
   );
@@ -83,6 +89,14 @@ export function HomePage() {
           </section>
         );
       })}
+      {menu && ai.map((g) => (
+        <section key={g.name}>
+          <h2 className={styles.groupTitle}>{g.name}</h2>
+          <ul className={styles.cards}>
+            {g.pages.map((p) => <li key={p.path}><Link to={p.path}>{p.label}</Link></li>)}
+          </ul>
+        </section>
+      ))}
     </>
   );
 }
