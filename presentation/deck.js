@@ -66,6 +66,8 @@
     const name = (now().demo || [])[k], url = name && local.urls[name];
     if (!url) return backup();
     window.open(url, `demo-${name}`);
+    const to = scenes.findIndex((s) => s.id === now().after);
+    if (to > at) go(to, 0);
   };
   // 대신할 것: 녹화가 없으면 사진으로, 둘 다 없으면 그 장의 그림을 그대로 둔다. 무엇인지 늘 글자로 보인다
   const backup = (from = 0) => {

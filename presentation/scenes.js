@@ -117,7 +117,7 @@
             <p class="state"><span class="on">${t(s.working)}</span><span class="off">${t(s.done)}</span></p>
           </li>`).join("")}</ol>
         <section class="sheet"><ol class="meet">${s.found.filter((x) => known(x.n)).map((x, i) => `<li style="--c:${x.at};--i:${i};--called:${s.called}"><b>${t(x.n).replace(/^([\d.,]+)(.*)$/, "$1<small>$2</small>")}</b><span>${t(x.t)}</span></li>`).join("")}</ol>
-          <p class="met">${t(s.met)}</p><p class="how">${t(s.small)}</p>
+          <p class="met"><b>${t(s.met)}</b><span>${t(s.meaning)}</span></p><p class="how">${t(s.small)}</p>
           <p class="closing">${t(s.closing)}</p></section>
         ${tags(s, deck)}`,
     },

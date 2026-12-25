@@ -97,6 +97,7 @@ ol, ul { list-style: none; }
 .meeting.s2 .sheet { transform: none; }
 .meet li { position: absolute; left: calc(var(--c) * 1920px / var(--called, 4)); top: 0; width: 480px; height: 330px; padding: 26px 0 0 36px; } .meet li:first-child { padding-left: 60px; }
 .meet b { display: block; font: 400 220px/.95 "Old Standard TT", serif; letter-spacing: -.05em; white-space: nowrap; } .meet small { font: 800 120px/1 "Noto Sans KR", sans-serif; letter-spacing: -.05em; } .meet span { font-size: 48px; font-weight: 800; letter-spacing: -.03em; }
+.met b { font-weight: 800; } .met span { position: absolute; left: 1100px; right: 60px; top: 42px; font-size: 42px; font-weight: 700; letter-spacing: -.03em; line-height: 1.36; }
 /* 세 줄이 내려와 한 상품에서 만난다 */
 .meet li::after { content: ""; position: absolute; left: 60px; top: 312px; width: 14px; height: 78px; background: #000; transform: scaleY(0); transform-origin: 0 0; transition: transform .5s calc(1.2s + var(--i) * .25s); } .meeting.s2 .meet li::after { transform: none; }
 .met { position: absolute; left: 0; right: 0; top: 388px; height: 200px; padding-left: 52px; background: #000; color: var(--hot); font-size: 150px; font-weight: 800; letter-spacing: -.05em; line-height: 184px; clip-path: inset(0 100% 0 0); transition: clip-path .9s var(--ease) 2.1s; } .meeting.s2 .met { clip-path: inset(0); }

@@ -22,6 +22,7 @@ const more = [["추가", "추가 시연", deck.extras || []], ["질문", "예상
 
 if (process.argv[2] === "out") {
   const label = { 화면: "화면 문구", 작은글: "작은 글 (아는 사람을 위한 한 줄)", 대본: "대본 (괄호 안은 동작이나 메모, / 는 화면이 바뀌는 자리)", 잇는말: "잇는 말 (앞 장이 빠지는 판에서 먼저 함)", 막힘: "막혔을 때 (발표자만 봄)" };
+  const more2 = path.join(__dirname, "../../docs/presentation_korean_review_뒤표.md"), tail = fs.existsSync(more2) ? fs.readFileSync(more2, "utf8").trim() : "## 회의실과 관제 화면의 문구\n\n(11번의 표가 오면 여기에 붙습니다: 앞, 뒤, 적용 위치)";
   const ask = fs.readFileSync(path.join(__dirname, "../../docs/presentation_korean_review_부탁글.md"), "utf8").trim();
   const lines = (items) => items.map((x) => `- **${x.no}** ${x.text.replace(/\n/g, " ")}`).join("\n");
   const out = `${ask}
@@ -33,6 +34,10 @@ if (process.argv[2] === "out") {
 ${pages.map(({ s, no, row, items }) => { const on = kinds.filter(([, i]) => row[i] > 0).map(([k, i]) => `${k}분판 ${Math.floor(row[i] / 60)}:${String(row[i] % 60).padStart(2, "0")}`); const g = {}; items.forEach((x) => { (g[x.group] = g[x.group] || []).push(x); }); const run = deck.runs[s.run] || s.run; return `## ${no}. ${s.headline || s.q || (s.opener && s.opener.name) || (items[0] && items[0].text) || s.id}\n\n테마: ${deck.sections[s.section - 1]}\n드는 판: ${on.length ? on.join(" · ") : "지금은 어느 판에도 들지 않음"}${s.state || run ? `\n표지(바꾸지 않음): ${[s.state, run].filter(Boolean).join(", ")}` : ""}\n\n${Object.entries(g).map(([k, a]) => `**${label[k]}**\n${lines(a)}`).join("\n\n")}`; }).join("\n\n")}
 
 ${more.map((m) => `## ${m.name}\n\n${lines(m.items)}`).join("\n\n")}
+
+---
+
+${tail}
 `;
   if (/\b\d{1,3}(\.\d{1,3}){3}\b|localhost|https?:|@[\w-]+\.\w/.test(out)) { console.error("주소나 계정으로 보이는 글이 있어 만들지 않음"); process.exit(1); }
   fs.writeFileSync(process.argv[3], out); console.log(`${list.length}줄, 장 ${pages.length}`);
