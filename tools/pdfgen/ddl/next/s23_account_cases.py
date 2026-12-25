@@ -58,10 +58,38 @@ CASES += [
  ('승인된 지급의 계좌만 요청 뒤에 바꿈 (조건 4)', P('SUPPLIER_BANK_ACCOUNT_ID = 3, ' + UNSENT, 2), '규칙'),
  ('송금 기록이 빈 목록인 지급 완료', P('TRANSFER_ATTEMPT_JSON = JSON_ARRAY()', 2), 'DB'),
  ('송금 기록이 목록이 아니라 글자인 지급 완료', P("TRANSFER_ATTEMPT_JSON = JSON_QUOTE('성공')", 2), '규칙'),
- ('송금 기록이 모두 실패인데 지급 완료', P("TRANSFER_ATTEMPT_JSON = JSON_ARRAY(JSON_OBJECT('번호', 'SP2611-0001', '결과', '실패'))", 2), '규칙'),
+ ('송금 기록이 모두 실패인데 지급 완료', P("TRANSFER_ATTEMPT_JSON = JSON_ARRAY(JSON_OBJECT('transferReferenceNo', TRANSFER_REFERENCE_NO, 'result', 'FAILED'))", 2), '규칙'),
  ('지연 이자율이 음수', T.PAID_LATE + (T.LATE % 2).replace('15.5', '-15.5'), 'DB'),
  ('지연 이자가 1,600원이 아니라 16,000원', T.PAID_LATE + (T.LATE % 2).replace("1600", "16000"), '규칙'),
  ('한 지급에 지연 이자를 두 번', T.PAID_LATE + T.LATE % 2 + (T.LATE % 2).replace("(9, 'SP2701-0009'", "(10, 'SP2701-0010'"), '규칙'),
+]
+
+
+def E(**o):
+    """운임 추정 하나. 이미 든 다른 비용은 두지 않고 27번 시험과 같은 입고 원가에, 값만 다르게"""
+    v = {'문서종류': "'QUOTE'", '문서번호': "'Q-1'", '파일번호': "'est/1'", '지문': "'ab'", '요청관리자': '9', '승인관리자': '12', '승인일시': "'2026-11-27 10:00:00'"}
+    v.update(o); v = {k: x for k, x in v.items() if x is not None}
+    est = 'JSON_OBJECT(' + ', '.join(f"'{k}', {x}" for k, x in v.items()) + ')'
+    return ("UPDATE SCM_RECEIPT_COST SET LANDED_COST_JSON = JSON_OBJECT('DOMESTIC_FREIGHT', JSON_OBJECT('금액', 7000, '추정', " + est + ")), LANDED_COST_AMT = 7000, TOTAL_COST_AMT = 133000, "
+            "CONFIRMED_UNIT_COST_AMT = 19000 WHERE RECEIPT_LINE_ID = 2;")
+
+
+CASES += [
+ ('운임 추정: 견적서와 다른 관리자의 승인', E(), 'OK'),
+ ('운임 추정: 계약서', E(문서종류="'CONTRACT'"), 'OK'),
+ ('운임 추정: 요청자와 승인자가 같고 한쪽은 글자', E(승인관리자="'9'"), '규칙'),
+ ('운임 추정: 승인자를 0으로', E(승인관리자='0'), '규칙'),
+ ('운임 추정: 없는 관리자가 승인', E(승인관리자='987654'), '규칙'),
+ ('운임 추정: 승인자는 있고 승인 일시가 빔', E(승인일시=None), '규칙'),
+ ('운임 추정: 승인 일시가 빈 글자', E(승인일시="''"), '규칙'),
+ ('운임 추정: 요청자가 없음', E(요청관리자=None), '규칙'),
+ ('운임 추정: 정해 둔 비율로 계산', E(문서종류="'RATE'"), '규칙'),
+ ('운임 추정: 문서번호가 공백뿐', E(문서번호="'   '"), '규칙'),
+ ('운임 추정: 파일이 없음', E(파일번호=None), '규칙'),
+ ('운임 추정: 추정 표시만 있고 내용이 없음', E(문서종류=None, 문서번호=None, 파일번호=None, 지문=None, 요청관리자=None, 승인관리자=None, 승인일시=None), '규칙'),
+ ('운임 추정: 금액 0원으로 닫음', E().replace("'금액', 7000", "'금액', 0").replace('LANDED_COST_AMT = 7000, TOTAL_COST_AMT = 133000, CONFIRMED_UNIT_COST_AMT = 19000', 'LANDED_COST_AMT = 0, TOTAL_COST_AMT = 126000, CONFIRMED_UNIT_COST_AMT = 18000'), '규칙'),
+ ('운임 추정: 추정이 남은 달의 확정 마감', E() + T.CLOSE11, '규칙'),
+ ('운임 추정: 추정이 남은 달의 가마감 (자료의 11월은 가마감)', E() + "SELECT 1 / (SELECT COUNT(*) FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE SETTLEMENT_CLOSING_ID = 2 AND SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED');", 'OK'),
 ]
 
 
