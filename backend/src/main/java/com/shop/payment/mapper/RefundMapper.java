@@ -47,6 +47,7 @@ public interface RefundMapper {
     /** 주문의 정상 승인 결제 (용도 주문, 상태 승인, 이상 승인 아님). 없으면 null */
     CancelBalance findApprovedOrderPayment(@Param("orderId") long orderId);
 
+    long findOrderItemOfClaimItem(@Param("claimItemId") long claimItemId);
     OutOfStockBasis findItemRefundBasis(@Param("orderItemId") long orderItemId);
 
     long sumPaymentRefunds(@Param("paymentId") long paymentId);

@@ -86,7 +86,7 @@ public class AdminPickupController {
                                 String placeCd, String requestNote, @NotNull Long rowVersion) {}
     public record CancelRequest(@NotBlank @Size(max = 167) String reasonDesc, @NotNull Long rowVersion) {}
     public record ReasonRequest(@NotBlank @Size(max = 167) String reasonDesc) {}
-    public record BookRequest(@NotNull List<Long> pickupRequestIds, @NotNull List<Box> boxes) {}
+    public record BookRequest(@NotNull List<Long> pickupRequestIds, @NotNull List<Box> boxes, String overLimitReason) {}
     public record BoxesRequest(List<Box> boxes) {}
     public record ArrivalRequest(@NotNull LocalDateTime arrivedAt, @NotBlank @Size(max = 167) String basis, @NotNull Long rowVersion) {}
     public record WeightRequest(@NotNull Integer weightGram, @NotNull Long rowVersion) {}
@@ -214,8 +214,8 @@ public class AdminPickupController {
     public ResponseEntity<Booking> book(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @Valid @RequestBody BookRequest b) {
         List<Long> ids = b.pickupRequestIds().stream().filter(Objects::nonNull).toList();
         authz.requireWarehouses(p.adminUserId(), ids.stream().map(find::warehouseOfRequest).filter(Objects::nonNull).toList());
-        Booking r = bookings.book(ids, b.boxes());
-        log(p, req, "DLV_PICKUP", r.pickupId(), "회수 택배 접수", null, Map.of("회수요청ID", ids, "결과확인중", r.resultPending()));
+        Booking r = bookings.book(ids, b.boxes(), b.overLimitReason());
+        log(p, req, "DLV_PICKUP", r.pickupId(), "회수 택배 접수", b.overLimitReason(), Map.of("회수요청ID", ids, "결과확인중", r.resultPending()));
         return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 

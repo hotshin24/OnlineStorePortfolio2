@@ -68,14 +68,26 @@ UNITS = [
     {'file': 'V105__clm_inquiry_rules.sql', 'basis': '고객센터 CL-211 A(답변 뒤 7일), CL-48 A(상품 Q&A의 대상). 칸은 그대로',
      'changes': [('CLM_INQUIRY', '*'), ('CLM_PRODUCT_QNA', '*')]},
     # 17번: 4차 핵심 11개 (협력사 → 발주 → 입고·검수 → 로트). 설계 원본은 10번의 sou/phase4.py, wms/phase4.py. 사용자 승인 2026-12-25 08:18
-    {'file': 'V130__scm_core.sql', 'basis': 'WC-435 A, WC-406 A, WC-415 A, WC-427 A + 대기-50 조건부 A (2026-12-25 승인)',
+    {'file': 'V130__scm_core.sql', 'merged': True, 'basis': 'WC-435 A, WC-406 A, WC-415 A, WC-427 A + 대기-50 조건부 A (2026-12-25 승인)',
      'tables': [('sou', x) for x in ('SCM_SUPPLIER', 'SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_PURCHASE_ORDER_DOCUMENT')]
                + [('wms', x) for x in ('SCM_RECEIPT', 'SCM_RECEIPT_LINE', 'SCM_STOCK_LOT', 'SCM_RECEIPT_INSPECTION', 'SCM_RECEIPT_INSPECTION_LINE')] + [('sou', 'SCM_DELIVERY_RECEIPT')]},
-    {'file': 'V131__code_scm_core.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V131__code_scm_core.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 다음 줄 6개 (업체 반품 → 처분 → 원가 → 지급 → 매입 원장). 원본은 10번의 sou/phase4b.py, wms/phase4b.py
-    {'file': 'V133__scm_cost_payment.sql', 'basis': 'WC-436 조건부 A, WC-407 A, WC-408 A, WC-411 A, WC-404 A (2026-12-25 08:26), WC-437 A (09:50)',
+    {'file': 'V133__scm_cost_payment.sql', 'merged': True, 'basis': 'WC-436 조건부 A, WC-407 A, WC-408 A, WC-411 A, WC-404 A (2026-12-25 08:26), WC-437 A (09:50)',
      'tables': [('sou', 'SCM_VENDOR_RETURN'), ('wms', 'SCM_DISPOSAL_WORK'), ('wms', 'SCM_DISPOSAL_WORK_LINE'), ('sou', 'SCM_RECEIPT_COST'), ('sou', 'SCM_SUPPLIER_PAYMENT'), ('sou', 'SCM_PURCHASE_LEDGER')]},
-    {'file': 'V134__code_scm_cost_payment.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V134__code_scm_cost_payment.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    # 해외 조달과 생산 관리 11개. 원본은 10번의 sou/phase4c.py
+    {'file': 'V136__scm_production_import.sql', 'basis': 'WC-409 A, WC-413 A, WC-414 A, WC-415 A, WC-427 A, WC-429 수정 A (2026-12-25 09:47 승인)',
+     'tables': [('sou', x) for x in ('SCM_EXCHANGE_RATE', 'SCM_SEASON_PLAN', 'SCM_STYLE_TARGET_COST', 'SCM_PRODUCTION_PLAN', 'SCM_CARGO_SHIPMENT', 'SCM_CARGO_SHIPMENT_ITEM', 'SCM_LANDED_COST_CHARGE', 'SCM_DELIVERY_CONFIRMATION', 'SCM_FACTORY_INSPECTION', 'SCM_PRODUCTION_SCHEDULE', 'SCM_COLOR_SWATCH')],
+     'changes': [(x, '*') for x in ('SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_RECEIPT_COST', 'SCM_SUPPLIER_PAYMENT', 'SCM_PURCHASE_LEDGER')]},  # 발주 단위·환산 수량·혼용률 버전 (WC-416 A, WC-430 A)
+    {'file': 'V137__code_scm_production_import.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    # 부자재 마스터와 운영자재. 원본은 10번의 sou/phase4d.py, wms/phase4c.py, inv/phase4.py. 창고 이동(IC-603)은 답 대기라 없음. 자재 명세·단가·원장·현재고·로트 판정은 3차 원단 표 뒤
+    {'file': 'V139__scm_supply.sql', 'basis': 'WC-415 A, WC-416 A, WC-427 A, IC-601 A, IC-602 A (2026-12-25 09:47 승인)',
+     'tables': [('sou', 'SCM_MATERIAL'), ('wms', 'SCM_SUPPLY_ITEM'), ('inv', 'INV_SUPPLY_STOCK'), ('inv', 'INV_SUPPLY_LEDGER'), ('inv', 'INV_SUPPLY_MONTHLY_SNAPSHOT')]},
+    {'file': 'V140__code_scm_supply.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    # 27번: 하도급 감액 서면을 승인할 때 적는 칸 3개. 앞 파일과 따로 넣고 뺄 수 있게 나눔
+    {'file': 'V150__scm_vendor_return_deduction_notice.sql', 'basis': 'WC-262 A (하도급 감액은 서면을 미리 줌)',
+     'changes': [('SCM_VENDOR_RETURN', '*')]},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

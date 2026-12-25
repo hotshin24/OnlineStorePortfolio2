@@ -78,8 +78,8 @@ class PickupEndingsTest {
         PickupLocks locks = new PickupLocks(m);
         PickupSync sync = new PickupSync(m);
         CourierLogs logs = mock(CourierLogs.class);
-        counts = new PickupCountService(locks, sync, m, clock);
-        tracking = new PickupTrackingService(m, locks, sync, logs, mock(ReturnCourierClient.class), cal, tm, clock);
+        counts = new PickupCountService(locks, sync, m, mock(PickupLossRefund.class), clock);
+        tracking = new PickupTrackingService(m, locks, sync, logs, mock(ReturnCourierClient.class), cal, mock(com.shop.delivery.DeliveryPolicy.class), tm, clock);
         requestService = new PickupRequestService(m, locks, sync, logs, mock(ReturnCourierClient.class), mock(FieldCipher.class), mock(CodeCache.class), cal, tm, clock);
     }
 

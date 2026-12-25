@@ -4,6 +4,11 @@ import org.springframework.http.HttpStatus;
 
 /** API 오류 응답의 code 값과 HTTP 상태. */
 public enum ErrorCode {
+    POINT_NOT_ENOUGH(HttpStatus.CONFLICT),          // 쓸 수 있는 적립금이 모자람. availableAmt (2차 적립금)
+    POINT_IN_USE(HttpStatus.CONFLICT),              // 결제가 끝나지 않은 주문이 적립금을 쓰고 있어 계정을 합칠 수 없음
+    POINT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),  // 같은 요청 번호로 다른 금액
+    POINT_APPROVAL_REQUIRED(HttpStatus.CONFLICT),   // 관리자 지급에 다른 관리자의 승인이 필요함 (PYC-230 A)
+
     ROW_VERSION_CONFLICT(HttpStatus.CONFLICT),          // 행 버전 충돌
     LOCK_CONFLICT_RETRY(HttpStatus.CONFLICT),           // 교착·잠금 대기 초과가 다시 시도 뒤에도 남음. 같은 요청(요청 키)으로 다시 보내면 안전 (구현 IM-974 A)
     DUPLICATE(HttpStatus.CONFLICT),                     // UK 중복
@@ -338,11 +343,13 @@ public enum ErrorCode {
     PICKUP_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 회수 수량·박스 구성·일시·까닭이 틀림
     PICKUP_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 회수 상태에서 할 수 없음
     PICKUP_BOXES_REQUIRED(HttpStatus.CONFLICT),            // 택배사 답에 박스 구성이 없어 박스마다 담은 상품을 다시 받아야 함
-    PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 아직 열리지 않은 처리: 실패 뒤 재접수(DC-267, 정책값 대기)
+    PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 정책값이 없어 아직 할 수 없는 처리
+    PICKUP_RETRY_LIMIT(HttpStatus.CONFLICT),               // 회수 실패 뒤 다시 접수하는 횟수를 넘음. 까닭을 적으면 접수 (DC-267 A)
     PICKUP_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT),        // 회수할 수 없거나 확인되지 않은 지역 (DC-253 B)
     ACCIDENT_NOT_FOUND(HttpStatus.NOT_FOUND),              // 배송 사고나 그 운송장이 없음 (2차 배송)
     ACCIDENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 사고 입력값이 틀림
     ACCIDENT_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없음. 문구에 까닭
+    ACCIDENT_APPROVAL_REQUIRED(HttpStatus.CONFLICT),       // 덜 받고 끝내기, 청구액 낮추기, 같은 사고의 재청구는 다른 관리자의 승인이 필요함 (AD-57 B)
     ACCIDENT_CONFIRM_REQUIRED(HttpStatus.CONFLICT),        // 같은 박스에서 배상을 받은 적이 있어 확인이 필요함
     COURIER_BASIS_NOT_FOUND(HttpStatus.NOT_FOUND),         // 운임표나 도서산간 기준이 없음 (2차 배송)
     COURIER_BASIS_INVALID(HttpStatus.BAD_REQUEST),         // 운임표·도서산간 기준의 값이 틀림
@@ -386,6 +393,22 @@ public enum ErrorCode {
     REVIEW_HOLD_REMAINS(HttpStatus.CONFLICT),              // 숨길 까닭이 남아 다시 보일 수 없음. holds에 까닭
     REVIEW_ALREADY_REPORTED(HttpStatus.CONFLICT),          // 같은 내용을 이미 신고함 (PM-410 A)
     REVIEW_SELF_REACTION(HttpStatus.CONFLICT),             // 자기 상품평에 신고·도움돼요
+    SUPPLIER_NOT_FOUND(HttpStatus.NOT_FOUND),              // 협력사가 없음 (4차 핵심)
+    SUPPLIER_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 협력사 값이 틀림
+    SUPPLIER_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 거래 상태에서 할 수 없음
+    PURCHASE_ORDER_NOT_FOUND(HttpStatus.NOT_FOUND),        // 발주, 발주서 판, 발주 변경이 없음
+    PURCHASE_ORDER_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 발주 값이 틀림
+    PURCHASE_ORDER_NOT_OPENED(HttpStatus.BAD_REQUEST),     // 처음에 열지 않은 값 (외화, 임가공, 선급, 자재 발주 등, WC-435 A)
+    PURCHASE_ORDER_STATE_CONFLICT(HttpStatus.CONFLICT),    // 지금 상태에서 할 수 없음. 문구에 까닭
+    PURCHASE_ORDER_NOT_WRITER(HttpStatus.FORBIDDEN),       // 쓴 사람만 고칠 수 있음 (WC-415 조건 15)
+    PURCHASE_ORDER_SELF_APPROVAL(HttpStatus.CONFLICT),     // 내가 쓴 발주나 내가 올린 변경은 결재할 수 없음 (WC-415 A)
+    PURCHASE_ORDER_TERMS_MISSING(HttpStatus.CONFLICT),     // 발주서에 빠진 필수 조건. missing에 칸 목록
+    PURCHASE_ORDER_CHANGE_STALE(HttpStatus.CONFLICT),      // 변경을 올린 뒤 발주가 바뀌어 앞 값이 다름
+    RECEIPT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 입고 작업, 입고 줄, 검수가 없음
+    RECEIPT_INPUT_INVALID(HttpStatus.BAD_REQUEST),         // 입고·검수 값이 틀림
+    RECEIPT_STATE_CONFLICT(HttpStatus.CONFLICT),           // 지금 작업 상태에서 할 수 없음
+    RECEIPT_ALREADY_OPEN(HttpStatus.CONFLICT),             // 같은 입고 예정에 끝나지 않은 입고가 있음. receiptNo에 그 번호
+    RECEIPT_QTY_EXCEEDED(HttpStatus.CONFLICT),             // 예정보다 많이 받거나 받은 것보다 많이 검수함
     PRODUCT_ALERT_NOT_SOLD_OUT(HttpStatus.CONFLICT),       // 재입고 알림: 지금 살 수 있거나 아직 팔지 않는 사이즈 (3차)
     PRODUCT_ALERT_ALREADY_ON_SALE(HttpStatus.CONFLICT),    // 발매 알림: 이미 판매를 시작한 컬러 (3차)
     PRODUCT_ALERT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),     // 재입고 신청이 회원당 한도에 닿음. limit 칸에 한도 (3차)

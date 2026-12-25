@@ -71,13 +71,16 @@ MG = max(v['gid'] for v in ALL if v['gid'] < INV_FIRST_G); MC = max(x for v in A
 # IC-497 A: 기존 그룹에 나중에 더한 값은 블록 번호가 밀리지 않게 늦은 값 목록으로 블록 끝 뒤 번호(102274~, 블록 값 자리 102280까지)를 받는다.
 INV_LATE_VALS = [('FREEBIE_LEDGER_REASON_CD', 'OPENING_STOCK'), ('SUPPLY_LEDGER_REASON_CD', 'OPENING_STOCK'), ('ADJUSTMENT_DETAIL_REASON_CD', 'PICK_SHORTAGE'), ('HOLD_ORIGIN_TYPE_CD', 'LOT_SHIPMENT_STOP'), ('STOCK_EXCEPTION_TYPE_CD', 'INTERNAL_RECONCILIATION_FREEBIE'), ('STOCK_LEDGER_REASON_CD', 'CONSUMER_WITHDRAWAL_RETURN')]  # IC-544 A 102279 (2026-12-13)  # IC-520 A 102276, IC-534 A 102277, IC-537 A 102278
 INV_LATE_LAST_C = 102280
+# 2026-12-25 IC-602 A: 늦은 값 자리가 다 차서 창고 본 설계 블록의 끝 자리 104591~104600을 쓴다
+INV_LATE_VALS2 = [('SUPPLY_LEDGER_REASON_CD', 'VENDOR_RETURN'), ('SUPPLY_LEDGER_REASON_CD', 'BULK_SALE')]
+INV_LATE2_FIRST_C, INV_LATE2_LAST_C = 104591, 104600
 g, c = INV_FIRST_G, INV_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
 for x in G:
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[1], v[0]) in INV_LATE_VALS: continue
+        if (x[1], v[0]) in INV_LATE_VALS + INV_LATE_VALS2: continue
         CODEID[(x[0], v[0])] = c; c += 1
 _GN = {x[1]: x[0] for x in G}
 for col, code in INV_LATE_VALS:
@@ -85,6 +88,8 @@ for col, code in INV_LATE_VALS:
     CODEID[(_GN[col], code)] = c; c += 1
 assert c - 1 <= INV_LATE_LAST_C, f'재고 늦은 값이 블록 값 자리({INV_LATE_LAST_C})를 넘음: 다음 빈 블록에서 받게 고친다'
 LG, LC = g - 1, c - 1
+for _k, (col, code) in enumerate(INV_LATE_VALS2): CODEID[(_GN[col], code)] = INV_LATE2_FIRST_C + _k
+assert len(INV_LATE_VALS2) <= 10 and not [x for v in ALL for x in v['codes'].values() if INV_LATE2_FIRST_C <= x <= INV_LATE2_LAST_C]
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= INV_LATE_LAST_C)
 assert not _og and not _oc, f'다른 도메인 번호가 재고 블록(그룹 {G0}~{LG}, 값 {C0}~{LC})과 겹침: 그룹 {_og}, 값 {_oc}. 그 도메인 생성기에서 재고 블록 뒤 번호를 받게 고친다'

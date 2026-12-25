@@ -49,17 +49,19 @@ public class PickupTrackingService {
     private final CourierLogs logs;
     private final ReturnCourierClient courier;
     private final BusinessCalendar calendar;
+    private final com.shop.delivery.DeliveryPolicy policy;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public PickupTrackingService(PickupMapper mapper, PickupLocks locks, PickupSync sync, CourierLogs logs, ReturnCourierClient courier, BusinessCalendar calendar,
-                                 PlatformTransactionManager tm, Clock clock) {
+                                 com.shop.delivery.DeliveryPolicy policy, PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.locks = locks;
         this.sync = sync;
         this.logs = logs;
         this.courier = courier;
         this.calendar = calendar;
+        this.policy = policy;
         this.tx = new TransactionTemplate(tm);
         this.clock = clock;
     }
@@ -175,6 +177,11 @@ public class PickupTrackingService {
                 changed = true;
             }
         }
+        if (next != current && w.pickedUpAt == null && w.expectedDeliveryDt == null && (next == PickupWaybillState.IN_TRANSIT || next == PickupWaybillState.ARRIVED)) {
+            // 가져간 시각을 모른다. 도착 예정일만 처음 받은 이동 소식의 날짜로 센다 (DC-269 A)
+            LocalDateTime first = replay.stream().filter(e -> e.state() == PickupWaybillState.IN_TRANSIT || e.state() == PickupWaybillState.ARRIVED).map(TrackingReplay.Event::occurredAt).min(LocalDateTime::compareTo).orElseThrow();
+            w.expectedDeliveryDt = expected(k, w, first.toLocalDate());
+        }
         String code = PickupCodes.code(next);
         Event basis = null;
         if (next != current) {
@@ -204,6 +211,14 @@ public class PickupTrackingService {
         Event cause = basis == null ? null : fresh.contains(basis) ? basis : redecided(w, basis, all.get(all.size() - 1), before, now);
         if (changed) sync.write(w);
         sync.apply(k, now, new Cause(null, w.pickupWaybillId, cause == null ? null : cause.pickupTrackingEventId));
+        if (next == PickupWaybillState.FAILED && next != current) {   // 정한 횟수만큼 다시 접수했는데 또 실패했다. 더 접수할지 사람이 정한다 (DC-267 A)
+            int max = policy.pickupRetryMax();
+            for (Request r : k.requests.values())
+                if (r.pickupRequestStatusCd.equals("PICKUP_FAILED") && r.pickupRetryCnt >= max && w.pickupId == r.currentPickupId) {
+                    PickupSync.flag(r, "PICKUP_RETRY_LIMIT_EXCEEDED", now);
+                    if (r.dirty) sync.write(r);
+                }
+        }
     }
 
     private static String judged(Event e, Event basis, PickupWaybillState current, boolean uncertain, Waybill w) {

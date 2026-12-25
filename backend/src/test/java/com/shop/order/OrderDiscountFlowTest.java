@@ -590,6 +590,20 @@ class OrderDiscountFlowTest {
         assertThat(com.shop.common.persistence.LockConflictRetry.retryCount()).isEqualTo(before);   // 다시 하기가 교착을 가리지 않았다
     }
 
+    @Test
+    @DisplayName("쓸 수 있는 쿠폰: 걸리는 상품과 함께 나오고, 다른 회원의 쿠폰과 끝난 쿠폰, 이 상품에 걸리지 않는 쿠폰은 나오지 않는다")
+    void availableCoupons() {
+        long p = policy(102, 5_000, null, 0, "Y"), only4 = policy(102, 5_000, null, 0, "Y", 2);
+        long mine = coupon(MEMBER, p), knit = coupon(MEMBER, only4), others = coupon(3, p), old = coupon(MEMBER, p);
+        jdbc.update("UPDATE PRM_MEMBER_COUPON SET USAGE_START_AT = ?, EXPIRES_AT = ? WHERE MEMBER_COUPON_ID = ?", NOW.minusDays(3), NOW.minusDays(1), old);
+        List<OrderCreateRequest.Line> both = List.of(line(4, 1, null), line(7, 1, null));
+        var got = quote(MEMBER, both, null, null).availableCoupons();
+        assertThat(got).filteredOn(c -> c.memberCouponId() == mine).singleElement().satisfies(c -> assertThat(c.skuIds()).containsExactlyInAnyOrder(4L, 7L));
+        assertThat(got).filteredOn(c -> c.memberCouponId() == knit).singleElement().satisfies(c -> assertThat(c.skuIds()).containsExactly(4L));
+        assertThat(got).noneMatch(c -> c.memberCouponId() == others || c.memberCouponId() == old);
+        assertThat(quote(MEMBER, List.of(line(7, 1, null)), null, null).availableCoupons()).noneMatch(c -> c.memberCouponId() == knit);
+    }
+
     /** 정책의 예약 금액과 사용 금액 */
     private List<Long> money(long policyId) {
         Map<String, Object> m = jdbc.queryForMap("SELECT BUDGET_RESERVED_AMT, BUDGET_USED_AMT FROM PRM_DISCOUNT_POLICY_RULE WHERE DISCOUNT_POLICY_ID = ?", policyId);
@@ -633,5 +647,56 @@ class OrderDiscountFlowTest {
         long id = order(3, both, null, null, 97_000);
         balanced(id);
         assertThat(quote(3, List.of(line(7, 2, null)), null, null).promotionDiscountAmt()).isZero();
+    }
+
+    /** 할인이 셋 겹친 주문을 하나씩 결품·반품한다. 나눠 적은 할인은 처음 그대로이고, 환불 합계는 낸 금액에서 면제 배송비 한 번을 뺀 금액이다 (PM-197 A) */
+    @Test
+    @DisplayName("할인이 겹친 주문을 결품 1벌, 반품 4번으로 나눠 돌려받아도 나눠 적은 할인은 바뀌지 않고 환불 합계가 낸 금액과 원까지 맞는다. 쿠폰은 마지막에만 돌아온다")
+    void allocationStaysThroughPartialRefunds() {
+        long cc = coupon(3, policy(102, 4_999, null, 0, "Y"));
+        List<OrderCreateRequest.Line> lines = List.of(line(7, 3, null), line(8, 2, null));   // 117,000 + 58,000
+        Quote q = quote(3, lines, cc, null);
+        assertThat(q.promotionDiscountAmt()).isEqualTo(20_000);   // 짝 두 벌
+        assertThat(q.paymentAmt()).isEqualTo(150_001);
+        long id = order(3, lines, cc, null, 150_001);
+        pay(3, id);
+        balanced(id);
+        String basis = "SELECT i.ORDER_ITEM_ID, i.ITEM_PAYMENT_AMT, d.ITEM_PROMOTION_DISCOUNT_AMT, d.ITEM_CART_COUPON_DISCOUNT_AMT, d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT, d.ITEM_GRADE_DISCOUNT_AMT"
+                + " FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = " + id + " ORDER BY i.ORDER_ITEM_ID";
+        List<Map<String, Object>> first = jdbc.queryForList(basis);
+        long top = jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ? AND SKU_ID = 7", Long.class, id);
+        long bottom = jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ? AND SKU_ID = 8", Long.class, id);
+        long topPay = l(first.stream().filter(r -> l(r.get("ORDER_ITEM_ID")) == top).findFirst().orElseThrow().get("ITEM_PAYMENT_AMT"));
+        long bottomPay = l(first.stream().filter(r -> l(r.get("ORDER_ITEM_ID")) == bottom).findFirst().orElseThrow().get("ITEM_PAYMENT_AMT"));
+        assertThat(topPay + bottomPay).isEqualTo(150_001);
+
+        NotificationTestSupport.issueContract(ntfSender, jdbc, ntfCipher, id);
+        long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, id);
+        String reqItem = "SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ? AND ORDER_ITEM_ID = ?";
+        long topReq = jdbc.queryForObject(reqItem, Long.class, req, top), bottomReq = jdbc.queryForObject(reqItem, Long.class, req, bottom);
+        assertThat(asWorker(() -> work.release(req)).done()).isTrue();
+        asWorker(() -> work.reportPickShortage(topReq, 1, "NT" + key().substring(0, 8).toUpperCase()));
+        long expected = topPay / 3;
+        assertThat(refunded(id)).isEqualTo(expected);
+        assertThat(state(cc)).isEqualTo("USED");
+
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(req)));
+        IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(topReq, 2), new PackLine(bottomReq, 2)), "MEDIUM"));
+        asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w.waybillId(), LocalDateTime.of(2026, 12, 7, 10, 0), "문 앞 배달"));
+
+        long[] items = {top, bottom, bottom, top};
+        long[] amounts = {topPay / 3, bottomPay / 2, bottomPay - bottomPay / 2 - 3_000, topPay - topPay / 3 * 2};   // 세 번째에 무료배송 기준 아래로 내려감
+        for (int n = 0; n < 4; n++) {
+            long item = items[n], ver = l(item(item).get("ROW_VER"));
+            asWorker(() -> returns.confirm(item, 1L, new ReturnRequest(1, 1, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7), "단순 변심", ver)));
+            expected += amounts[n];
+            assertThat(refunded(id)).as("%d번째 반품", n + 1).isEqualTo(expected);
+            assertThat(state(cc)).isEqualTo(n < 3 ? "USED" : "AVAILABLE");
+            assertThat(jdbc.queryForList(basis)).isEqualTo(first);
+        }
+        assertThat(expected).isEqualTo(150_001 - 3_000);
     }
 }
