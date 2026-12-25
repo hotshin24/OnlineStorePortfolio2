@@ -8,6 +8,8 @@ import com.shop.courier.domain.AccidentKind;
 import com.shop.courier.service.AccidentQueryService;
 import com.shop.courier.service.AccidentService;
 import com.shop.courier.service.AccidentService.Result;
+import com.shop.courier.service.CompensationService;
+import com.shop.courier.service.CompensationService.Approval;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -26,7 +28,7 @@ import java.util.Map;
 
 /**
  * 배송 사고 (2차 배송, DC-207~DC-243). 경로의 {kind}는 shipment(출고)나 pickup(회수)이다. 메뉴 DLV_SHIPMENT, 담당 창고의 박스만.
- * 배상 결정·이의·받은 금액은 확정 권한(AD-57)이 정해진 뒤 더한다.
+ * 청구보다 덜 받고 끝내기, 청구액 낮추기, 같은 사고의 재청구는 approval을 채워 보내고, 그때는 (DLV_SHIPMENT, APPROVE)가 더 있어야 한다 (AD-57 B).
  */
 @RestController
 @RequestMapping("/api/admin/accidents/{kind}")
@@ -35,13 +37,15 @@ public class AdminAccidentController {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final AccidentService service;
+    private final CompensationService money;
     private final AccidentQueryService find;
     private final AdminAuthorization authz;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
-    public AdminAccidentController(AccidentService service, AccidentQueryService find, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+    public AdminAccidentController(AccidentService service, CompensationService money, AccidentQueryService find, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
         this.service = service;
+        this.money = money;
         this.find = find;
         this.authz = authz;
         this.actionLog = actionLog;
@@ -55,9 +59,14 @@ public class AdminAccidentController {
     public record LinkRequest(@NotNull List<Long> requestItemIds, @NotNull Long rowVersion) {}
     public record AtRequest(LocalDateTime at, @NotNull Long rowVersion) {}
     public record AcceptedRequest(String caseNo, LocalDateTime at, @NotNull Long rowVersion) {}
-    public record ClaimRequest(@NotNull Long amount, LocalDateTime at, String expectedMethodCd, @NotNull Long rowVersion) {}
+    public record ClaimRequest(@NotNull Long amount, LocalDateTime at, String expectedMethodCd, Approval approval, @NotNull Long rowVersion) {}
+    public record ClaimAmountRequest(@NotNull Long amount, Approval approval, @NotNull Long rowVersion) {}
+    public record DecisionRequest(String decisionCd, @NotNull Long approvedAmt, String rejectionReason, LocalDateTime at, @NotNull Long rowVersion) {}
+    public record ObjectionRequest(String ground, LocalDateTime at, @NotNull Long rowVersion) {}
+    public record ReceivedRequest(@NotNull Long totalAmt, LocalDateTime at, @NotNull Long rowVersion) {}
     public record SupplementRequest(LocalDateTime at, LocalDate dueDt, @NotNull Long rowVersion) {}
-    public record CloseRequest(String reasonCd, String reasonDesc, @NotNull Long rowVersion) {}
+    public record RepaymentRequest(LocalDate foundOn, String condition, @NotNull Long repayAmt, String evidence, @NotNull Approval approval, @NotNull Long rowVersion) {}
+    public record CloseRequest(String reasonCd, String reasonDesc, Approval approval, @NotNull Long rowVersion) {}
 
     @GetMapping
     @AdminPermission(menu = "DLV_SHIPMENT", action = "READ")
@@ -134,7 +143,44 @@ public class AdminAccidentController {
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public Result claim(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody ClaimRequest b) {
         AccidentKind k = scope(p, kind(kind), id);
-        return log(p, req, k, "배상 청구 " + b.amount() + "원", null, service.claim(k, id, b.amount(), b.at(), b.expectedMethodCd(), b.rowVersion()));
+        approver(p, b.approval());
+        return log(p, req, k, "배상 청구 " + b.amount() + "원", reason(b.approval()), money.claim(k, id, b.amount(), b.at(), b.expectedMethodCd(), b.approval(), b.rowVersion()));
+    }
+
+    @PutMapping("/{id}/claim")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public Result changeClaim(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody ClaimAmountRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        approver(p, b.approval());
+        return log(p, req, k, "청구액 고치기 " + b.amount() + "원", reason(b.approval()), money.changeClaim(k, id, b.amount(), b.approval(), b.rowVersion()));
+    }
+
+    @PostMapping("/{id}/decision")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public Result decide(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody DecisionRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        return log(p, req, k, "택배사 결정 " + b.decisionCd() + " " + b.approvedAmt() + "원", null, money.decide(k, id, b.decisionCd(), b.approvedAmt(), b.rejectionReason(), b.at(), b.rowVersion()));
+    }
+
+    @PutMapping("/{id}/decision")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public Result correctDecision(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody DecisionRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        return log(p, req, k, "잘못 적은 결정 고치기 " + b.decisionCd() + " " + b.approvedAmt() + "원", null, money.correctDecision(k, id, b.decisionCd(), b.approvedAmt(), b.rejectionReason(), b.at(), b.rowVersion()));
+    }
+
+    @PostMapping("/{id}/objection")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public Result object(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody ObjectionRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        return log(p, req, k, "결정에 이의", b.ground(), money.object(k, id, b.ground(), b.at(), b.rowVersion()));
+    }
+
+    @PutMapping("/{id}/received")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public Result received(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody ReceivedRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        return log(p, req, k, "받은 배상 합계 " + b.totalAmt() + "원", null, money.received(k, id, b.totalAmt(), b.at(), b.rowVersion()));
     }
 
     @PostMapping("/{id}/proof")
@@ -162,8 +208,24 @@ public class AdminAccidentController {
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public Result close(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody CloseRequest b) {
         AccidentKind k = scope(p, kind(kind), id);
-        return log(p, req, k, "사고 종결 " + b.reasonCd(), b.reasonDesc(), service.close(k, id, b.reasonCd(), b.reasonDesc(), b.rowVersion()));
+        approver(p, b.approval());
+        return log(p, req, k, "사고 종결 " + b.reasonCd(), b.reasonDesc(), money.close(k, id, b.reasonCd(), b.reasonDesc(), b.approval(), b.rowVersion()));
     }
+
+    /** 배상을 받은 뒤 되찾은 상품: 택배사에 돌려줄 배상금의 승인 (DC-280 A) */
+    @PostMapping("/{id}/repayment-approvals")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "APPROVE")
+    public Result approveRepayment(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody RepaymentRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        return log(p, req, k, "배상 반환 승인 " + b.repayAmt() + "원", reason(b.approval()),
+                money.approveRepayment(k, id, new CompensationService.Repayment(b.foundOn(), b.condition(), b.repayAmt(), b.evidence()), b.approval(), b.rowVersion()));
+    }
+
+    private void approver(AdminPrincipal p, Approval v) {
+        if (v != null) authz.requirePermission(p.adminUserId(), "DLV_SHIPMENT", "APPROVE");
+    }
+
+    private static String reason(Approval v) { return v == null ? null : v.reason(); }
 
     private static AccidentKind kind(String v) {
         return switch (v) {

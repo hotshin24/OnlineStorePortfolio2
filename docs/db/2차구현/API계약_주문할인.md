@@ -19,6 +19,7 @@
 | 미리 보기 | `promotionDiscountAmt`, `couponDiscountAmt` | 주문 전체의 즉시 할인·함께 구매 합계, 상품·장바구니 쿠폰 합계 |
 | | `lines[].promotionDiscountAmt`, `promotionNm`, `productCouponDiscountAmt`, `cartCouponDiscountAmt` | 상품별 할인 |
 | | `unusedCoupons` | 고른 쿠폰 가운데 쓰지 못한 것. `{"쿠폰 번호":"까닭"}`. 비어 있지 않으면 주문이 거절된다 |
+| | `availableCoupons` | 이 상품들에 걸 수 있는 쿠폰, 먼저 끝나는 것부터 100장까지. `memberCouponId`, `kind`(`PRODUCT_COUPON`·`CART_COUPON`·`DELIVERY_FEE_COUPON`), `name`, `benefit`(쿠폰함과 같은 `method`·`value`·`maxAmt`), `minPurchaseAmt`, `expiresAt`, `skuIds`(이 쿠폰이 걸리는 상품). 최소 구매 금액과 예산은 거르지 않으므로 고르면 `unusedCoupons`에 까닭이 올 수 있다 |
 | 주문 상세 | `promotionDiscountAmt`, `couponDiscountAmt`, `items[].itemPromotionDiscountAmt`, `promotionNm`, `itemProductCouponDiscountAmt`, `itemCartCouponDiscountAmt` | 주문 때 저장한 값 |
 
 `deliveryFeeDiscountReasonCd`에 `COUPON`이 올 수 있다.

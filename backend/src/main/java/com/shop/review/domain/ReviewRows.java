@@ -135,6 +135,7 @@ public final class ReviewRows {
     public static class Writer {
         public String memberStatusCd;
         public Long gradeId;
+        public String gradeCd;
         public String gradeNm;
     }
 

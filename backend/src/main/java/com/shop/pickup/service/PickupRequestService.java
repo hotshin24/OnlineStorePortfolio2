@@ -112,6 +112,7 @@ public class PickupRequestService {
         r.piiRetentionBaseDt = s.piiRetentionBaseDt;
         r.piiRetentionEndDt = s.piiRetentionEndDt;
         mapper.insertRequest(r);
+        mapper.updateClaimPickupMethod(method(s.claimId, "COURIER_PICKUP", now));
         for (SourceItem x : items) {
             Item i = new Item();
             i.pickupRequestId = r.pickupRequestId;
@@ -190,9 +191,11 @@ public class PickupRequestService {
     /**
      * 회수 요청 취소. 내 상품만 든 박스는 송장을 취소하고, 다른 반품과 함께 담기로 한 박스는 그대로 보내며 내 상품만 세지 않는다 (DC-271 A).
      * 택배사에 먼저 취소를 보내고 다시 잠가 확인한 뒤 반영한다. 중간에 끊겨도 같은 요청을 다시 보내면 이어진다.
+     * 철회된 반품이면 까닭은 언제나 철회다. 아니면 관리자가 고른다: 고객 직접 발송이면 클레임의 회수 방법을 직접 발송으로 바꾸고 반품 신청은 그대로 둔다 (DC-273 B)
      */
-    public PickupResult cancel(long requestId, String reasonDesc, long rowVersion) {
+    public PickupResult cancel(long requestId, String reasonCd, String reasonDesc, long rowVersion) {
         reason(reasonDesc);
+        if (!CANCEL_REASONS.contains(reasonCd)) throw invalid("취소 까닭은 고객 직접 발송(CUSTOMER_SEND)이나 그 밖(OTHER)입니다.");
         record Plan(List<Waybill> boxes, Long pickupId) {}
         Plan plan = tx.execute(t -> {
             Locked k = locks.byRequest(requestId, true);
@@ -210,8 +213,9 @@ public class PickupRequestService {
             // 취소를 보내는 사이 기사가 가져갔으면 회수를 이어 간다. 되돌릴 송장이 있어 사람이 본다
             requireCancelable(k, r);
             boolean withdrawn = "WITHDRAWN".equals(r.claimStatusCd);
-            k.cancelReason = "CLAIM_WITHDRAWN";   // 접수의 취소 사유에 "그 밖"이 없다. DC-273의 답을 기다린다. 까닭은 요청의 사유와 이력에 남는다
-            k.requestCancelReason = withdrawn ? "CLAIM_WITHDRAWN" : "OTHER";
+            k.cancelReason = withdrawn ? "CLAIM_WITHDRAWN" : reasonCd;
+            k.requestCancelReason = k.cancelReason;
+            if (!withdrawn && reasonCd.equals("CUSTOMER_SEND") && r.claimId > 0) mapper.updateClaimPickupMethod(method(r.claimId, reasonCd, now));
             if (open(k, r).stream().anyMatch(w -> plan.boxes().stream().noneMatch(b -> b.pickupWaybillId.equals(w.pickupWaybillId))))
                 throw conflict("그사이 접수가 바뀌었습니다. 새로 고친 뒤 다시 해 주세요.");
             for (Waybill w : open(k, r)) {
@@ -227,6 +231,16 @@ public class PickupRequestService {
             sync.apply(k, now, Cause.admin(reasonDesc.strip(), null));
             return PickupResult.of(k, r.currentPickupId);
         });
+    }
+
+    private static final java.util.Set<String> CANCEL_REASONS = java.util.Set.of("CUSTOMER_SEND", "OTHER");
+
+    private static com.shop.pickup.domain.PickupRows.ClaimMethod method(long claimId, String methodCd, LocalDateTime now) {
+        var m = new com.shop.pickup.domain.PickupRows.ClaimMethod();
+        m.claimId = claimId;
+        m.pickupMethodCd = methodCd;
+        m.setUpdatedAt(now);
+        return m;
     }
 
     /** 함께 취소할 박스: 아직 가져가지 않았고 내 상품만 든 것 */

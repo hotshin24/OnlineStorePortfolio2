@@ -24,11 +24,24 @@ public interface ClaimMapper {
                  @Param("ut") String ut, @Param("ub") String ub);
     /** 도착 확인할 주문 상품의 진행 중 신청 상품 (먼저 신청한 것부터) */
     List<ClaimRows.Item> lockOpenItems(@Param("orderItemId") long orderItemId);
-    int approveItem(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("at") LocalDateTime at,
+    /** confirmedReasonCd: 관리자가 확정한 사유. null이면 신청 사유 그대로 */
+    int approveItem(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("confirmedReasonCd") String confirmedReasonCd, @Param("at") LocalDateTime at,
                     @Param("ut") String ut, @Param("ub") String ub);
+    long findOrderItemId(@Param("claimItemId") long claimItemId);
+    long findClaimId(@Param("claimItemId") long claimItemId);
+    int recordLoss(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("adminId") long adminId, @Param("at") LocalDateTime at,
+                   @Param("ut") String ut, @Param("ub") String ub);
     int sumApproved(@Param("claimId") long claimId);
 
+    /** 관리자가 확정한 사유, 없으면 고객이 신청한 사유 */
+    String findReason(@Param("claimItemId") long claimItemId);
+    /** 확정한 사유로 클레임의 귀책을 다시 정한다. 한 상품이라도 판매자 잘못이면 판매자 귀책이다 */
+    int confirmFault(@Param("claimId") long claimId, @Param("rowVer") long rowVer, @Param("adminId") long adminId, @Param("at") LocalDateTime at,
+                     @Param("ut") String ut, @Param("ub") String ub);
     int sumSellerFaultReturned(long orderId);
+    /** 같은 신청의 다른 상품 가운데 판매자 잘못 */
+    int countSellerFaultItems(@Param("claimId") long claimId, @Param("exceptClaimItemId") long exceptClaimItemId);
+    int sumLostRefunded(@Param("orderItemId") long orderItemId);
     Map<String, Object> findOrder(@Param("orderNo") String orderNo);
     int countPendingItems(@Param("claimId") long claimId);
     ClaimRows.Claim lockClaimById(@Param("claimId") long claimId);

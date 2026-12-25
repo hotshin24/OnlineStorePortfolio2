@@ -4,7 +4,6 @@ import com.shop.common.persistence.RowVersionConflictException;
 import com.shop.common.persistence.RowVersions;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.member.service.MemberLockSupport;
 import com.shop.review.ReviewPolicy;
 import com.shop.review.domain.ReviewRows;
 import com.shop.review.domain.ReviewRows.*;
@@ -30,15 +29,15 @@ public class ReviewAdminService {
 
     private final ReviewMapper mapper;
     private final ReviewStateService states;
-    private final MemberLockSupport memberLocks;
+    private final ReviewRewardService rewards;
     private final ReviewNotices notices;
     private final ReviewPolicy policy;
     private final Clock clock;
 
-    public ReviewAdminService(ReviewMapper mapper, ReviewStateService states, MemberLockSupport memberLocks, ReviewNotices notices, ReviewPolicy policy, Clock clock) {
+    public ReviewAdminService(ReviewMapper mapper, ReviewStateService states, ReviewRewardService rewards, ReviewNotices notices, ReviewPolicy policy, Clock clock) {
         this.mapper = mapper;
         this.states = states;
-        this.memberLocks = memberLocks;
+        this.rewards = rewards;
         this.notices = notices;
         this.policy = policy;
         this.clock = clock;
@@ -74,6 +73,7 @@ public class ReviewAdminService {
         String text = detail(reason(reason), detail);
         Locked x = lock(reviewId, rowVersion);
         states.deleteByAdmin(x.r, reason, text, adminUserId, x.now);
+        rewards.settle(x.r, x.p, x.now);
     }
 
     // ---- 신고
@@ -252,6 +252,7 @@ public class ReviewAdminService {
             else states.releasePhoto(x.r, p, x.now);
         } else if (remove) states.deleteByAdmin(x.r, "OTHER", text, adminUserId, x.now);
         else states.release(x.r, x.p, x.now);
+        if (remove) rewards.settle(x.r, x.p, x.now);
     }
 
     /** 담당자가 신청인에게 직접 알린 때를 남긴다 (정보통신망법 44조의2 2항) */
@@ -300,7 +301,7 @@ public class ReviewAdminService {
         Review seen = found(mapper.find(reviewId));
         long orderId = mapper.lockOrderOfItemShared(seen.orderItemId);
         Purchase p = mapper.lockPurchase(orderId, null, seen.orderItemId);
-        if (seen.memberId != null) memberLocks.lockShared(seen.memberId);
+        rewards.lockMember(seen.memberId);
         Review r = found(mapper.lock(reviewId));
         if (rowVersion != null && r.rowVer != rowVersion) throw new RowVersionConflictException("PRM_REVIEW", reviewId);
         return new Locked(r, p, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS));

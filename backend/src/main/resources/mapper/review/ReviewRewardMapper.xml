@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.review.mapper.ReviewRewardMapper">
+
+    <select id="lockOf" resultType="com.shop.review.mapper.ReviewRewardMapper$Reward">
+        SELECT REVIEW_REWARD_ID, REVIEW_ID, MEMBER_ID, REWARD_TYPE_CD, LEDGER_KEY_VAL, DISCOUNT_POLICY_ID, REWARD_AMT, REWARD_STATUS_CD, POINT_LEDGER_ID, GRANTED_AT,
+               REVOCATION_REASON_CD, REVOCATION_TARGET_AMT, REVOKED_AMT, REVOCATION_POINT_LEDGER_ID, REVOKED_AT, REPLACED_REVIEW_REWARD_ID
+          FROM PRM_REVIEW_REWARD WHERE REVIEW_ID = #{reviewId} ORDER BY REVIEW_REWARD_ID FOR UPDATE
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="reviewRewardId">
+        INSERT INTO PRM_REVIEW_REWARD (REVIEW_ID, MEMBER_ID, REWARD_TYPE_CD, LEDGER_KEY_VAL, DISCOUNT_POLICY_ID, REWARD_AMT, REWARD_STATUS_CD, POINT_LEDGER_ID, GRANTED_AT,
+                                       REPLACED_REVIEW_REWARD_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{reviewId}, #{memberId}, #{rewardTypeCd}, #{ledgerKeyVal}, #{discountPolicyId}, #{rewardAmt}, #{rewardStatusCd}, #{pointLedgerId}, #{grantedAt},
+                #{replacedReviewRewardId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 대조 결과는 비운다. 금액이 바뀌었으니 다음 대조가 다시 본다 -->
+    <update id="updateRevocation">
+        UPDATE PRM_REVIEW_REWARD
+           SET REWARD_STATUS_CD = #{rewardStatusCd}, REVOCATION_REASON_CD = #{revocationReasonCd}, REVOCATION_TARGET_AMT = #{revocationTargetAmt}, REVOKED_AMT = #{revokedAmt},
+               REVOCATION_POINT_LEDGER_ID = #{revocationPointLedgerId}, REVOKED_AT = #{revokedAt},
+               LEDGER_VERIFICATION_STATUS_CD = 'NOT_VERIFIED', LEDGER_VERIFIED_AT = NULL, LEDGER_VERIFICATION_REASON_CD = NULL,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE REVIEW_REWARD_ID = #{reviewRewardId}
+    </update>
+
+    <!-- 정률은 무엇의 몇 퍼센트인지 정한 것이 없어 고르지 않는다. 별점과 글 내용은 조건이 아니다 (PM-146 A) -->
+    <select id="findOffers" resultType="com.shop.review.mapper.ReviewRewardMapper$Offer">
+        SELECT p.DISCOUNT_POLICY_ID, p.DISCOUNT_AMT, r.POINT_VALID_MONTH_CNT, p.CUSTOMER_DISPLAY_NM, r.FIRST_PURCHASE_ONLY_YN, r.NEW_MEMBER_JOIN_DAY_CNT, r.REJOIN_RESTRICTION_APPLIED_YN
+          FROM PRM_DISCOUNT_POLICY p JOIN PRM_DISCOUNT_POLICY_RULE r ON r.DISCOUNT_POLICY_ID = p.DISCOUNT_POLICY_ID
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = #{orderItemId}
+         WHERE p.DISCOUNT_POLICY_TYPE_CD = 'POINT_ACCRUAL' AND r.ACCRUAL_TRIGGER_CD = #{trigger} AND p.BENEFIT_METHOD_CD = 'FIXED_AMOUNT' AND p.DELETED_AT IS NULL
+           AND (p.USE_YN = 'Y' OR p.STOPPED_AT > #{at})
+           AND p.POLICY_START_AT &lt;= #{at} AND p.POLICY_END_AT > #{at}
+           AND (p.APPROVAL_REQUIRED_YN = 'N' OR p.APPROVAL_STATUS_CD = 'APPROVED')
+           AND p.MIN_PURCHASE_AMT &lt;= i.PRODUCT_AMT
+         ORDER BY p.DISCOUNT_AMT DESC, p.POLICY_END_AT, p.DISCOUNT_POLICY_ID
+    </select>
+
+    <select id="validMonths" resultType="int">SELECT POINT_VALID_MONTH_CNT FROM PRM_DISCOUNT_POLICY_RULE WHERE DISCOUNT_POLICY_ID = #{discountPolicyId}</select>
+
+    <select id="isRewardable" resultType="boolean">SELECT TEST_ACCOUNT_YN = 'N' FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId}</select>
+
+    <select id="sumSellerFaultReturned" resultType="int">
+        SELECT COALESCE(SUM(ci.APPROVED_QTY), 0) FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
+         WHERE ci.ORDER_ITEM_ID = #{orderItemId} AND c.CLAIM_TYPE_CD = 'RETURN'
+           AND COALESCE(ci.CONFIRMED_REASON_CD, ci.CUSTOMER_REASON_CD) IN ('DEFECTIVE', 'WRONG_DELIVERY', 'MISREPRESENTATION')
+    </select>
+
+    <select id="findMembersToSettle" resultType="long">
+        SELECT DISTINCT r.MEMBER_ID FROM PRM_REVIEW r JOIN PRM_REVIEW_REWARD w ON w.REVIEW_ID = r.REVIEW_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = r.ORDER_ITEM_ID
+         WHERE r.ORDER_ITEM_ID IN <foreach collection="orderItemIds" item="i" open="(" separator="," close=")">#{i}</foreach>
+           AND r.MEMBER_ID IS NOT NULL AND w.REWARD_STATUS_CD IN ('GRANTED', 'PARTIALLY_REVOKED')
+           AND (d.ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED' OR d.RETURNED_QTY > 0)
+         ORDER BY r.MEMBER_ID
+    </select>
+
+    <update id="forgetMember">UPDATE PRM_REVIEW_REWARD SET MEMBER_ID = NULL WHERE REVIEW_ID = #{reviewId}</update>
+
+    <select id="lastIdOfPage" resultType="long">
+        SELECT MAX(x.REVIEW_REWARD_ID) FROM (SELECT REVIEW_REWARD_ID FROM PRM_REVIEW_REWARD WHERE REVIEW_REWARD_ID > #{after} ORDER BY REVIEW_REWARD_ID LIMIT #{size}) x
+    </select>
+
+    <!-- 원장이 금액의 기준이다. 다르면 표시만 하고 어느 쪽도 고치지 않는다. 예정 적립을 취소한 것은 원장의 그 행이 취소 상태인 것으로 견준다 -->
+    <update id="verify">
+        UPDATE PRM_REVIEW_REWARD w
+          LEFT JOIN PAY_POINT_LEDGER l ON l.POINT_LEDGER_ID = w.POINT_LEDGER_ID
+          LEFT JOIN (SELECT ORIGINAL_POINT_LEDGER_ID, -SUM(POINT_AMT) AS TAKEN_AMT FROM PAY_POINT_LEDGER
+                      WHERE POINT_TRANSACTION_TYPE_CD = 'ACCRUAL_CLAWBACK' AND ORIGINAL_POINT_LEDGER_ID IN
+                            (SELECT POINT_LEDGER_ID FROM PRM_REVIEW_REWARD WHERE REVIEW_REWARD_ID > #{after} AND REVIEW_REWARD_ID &lt;= #{upTo})
+                      GROUP BY ORIGINAL_POINT_LEDGER_ID) c ON c.ORIGINAL_POINT_LEDGER_ID = w.POINT_LEDGER_ID
+           SET w.LEDGER_VERIFICATION_STATUS_CD = IF(l.POINT_LEDGER_ID IS NOT NULL AND l.POINT_AMT = w.REWARD_AMT AND l.LEDGER_KEY_VAL = w.LEDGER_KEY_VAL
+                                                    AND w.REVOKED_AMT = IF(l.POINT_LEDGER_STATUS_CD = 'CANCELED', l.POINT_AMT, COALESCE(c.TAKEN_AMT, 0)), 'MATCHED', 'MISMATCHED'),
+               w.LEDGER_VERIFICATION_REASON_CD = IF(l.POINT_LEDGER_ID IS NULL, 'LEDGER_MISSING',
+                                                    IF(l.POINT_AMT = w.REWARD_AMT AND l.LEDGER_KEY_VAL = w.LEDGER_KEY_VAL
+                                                       AND w.REVOKED_AMT = IF(l.POINT_LEDGER_STATUS_CD = 'CANCELED', l.POINT_AMT, COALESCE(c.TAKEN_AMT, 0)), NULL, 'AMOUNT_DIFFERENT')),
+               w.LEDGER_VERIFIED_AT = #{now}
+         WHERE w.REVIEW_REWARD_ID > #{after} AND w.REVIEW_REWARD_ID &lt;= #{upTo} AND w.REWARD_STATUS_CD != 'NOT_REVOCABLE'
+    </update>
+</mapper>
