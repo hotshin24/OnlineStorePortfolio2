@@ -3,6 +3,7 @@ package com.shop.product.api;
 import com.shop.common.web.SalesChannel;
 import com.shop.product.domain.ProductDetail;
 import com.shop.product.service.ProductQueryService;
+import com.shop.product.service.StyleRelationService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -16,20 +17,26 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductController {
 
     private final ProductQueryService service;
+    private final com.shop.display.service.MenuService menus;
+    private final StyleRelationService relations;
 
-    public ProductController(ProductQueryService service) {
+    public ProductController(ProductQueryService service, com.shop.display.service.MenuService menus, StyleRelationService relations) {
+        this.relations = relations;
+        this.menus = menus;
         this.service = service;
     }
 
-    /** 목록: category = 관리 분류 경로 키(`TOP`, `TOP/KNIT`), gender = MALE·FEMALE(그 성별만, 공용 제외, IM-363 B), sort = NEW(신상품순)·PRICE_ASC(낮은 가격순), cursor = 이전 응답의 nextCursor */
+    /** 목록: category = 관리 분류 경로 키(`TOP`, `TOP/KNIT`), gender = MALE·FEMALE(그 성별만, 공용 제외, IM-363 B), menu = 고객 메뉴의 주소(`outer/coat`, 있으면 category보다 앞서고 sort를 빼면 그 메뉴의 기본 정렬), sort = NEW(신상품순)·PRICE_ASC(낮은 가격순), cursor = 이전 응답의 nextCursor */
     @GetMapping
     public ProductQueryService.Page list(@RequestHeader(SalesChannel.HEADER) SalesChannel channel,
                                          @RequestParam(required = false) String category,
                                          @RequestParam(required = false) ProductQueryService.Gender gender,
-                                         @RequestParam(defaultValue = "NEW") ProductQueryService.Sort sort,
+                                         @RequestParam(required = false) String menu,
+                                         @RequestParam(required = false) ProductQueryService.Sort sort,
                                          @RequestParam(required = false) String cursor,
                                          @RequestParam(defaultValue = "40") int size) {
-        return service.list(channel, category, gender, sort, cursor, size);
+        if (menu != null && !menu.isBlank()) return menus.products(channel, menu, gender, sort, cursor, size);
+        return service.list(channel, category, gender, sort == null ? ProductQueryService.Sort.NEW : sort, cursor, size);
     }
 
     /** 장바구니 줄 (구현 IM-383 A): ids = SKU ID 쉼표 목록, 최대 50개 (OC-369 A). 경로 `/skus`는 품번 경로보다 먼저 맞는다 */
@@ -45,8 +52,16 @@ public class ProductController {
         return service.deliveryPolicy();
     }
 
+    /** 담당자가 고른 연관 상품 (PC-403 A): 컬러 코드 → 보일 줄 */
+    @GetMapping("/{styleNo}/related")
+    public java.util.Map<String, java.util.List<StyleRelationService.Related>> related(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo) {
+        return relations.related(channel, styleNo);
+    }
+
     @GetMapping("/{styleNo}")
-    public ProductDetail detail(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo) {
-        return service.detail(channel, styleNo);
+    public ProductDetail detail(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo, @RequestParam(required = false) String menu) {
+        ProductDetail d = service.detail(channel, styleNo);
+        d.menuPathKey = menus.pathOf(channel, styleNo, menu);
+        return d;
     }
 }

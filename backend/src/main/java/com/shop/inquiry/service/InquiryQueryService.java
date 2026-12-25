@@ -4,6 +4,8 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.inquiry.InquiryPolicy;
 import com.shop.inquiry.domain.InquiryRows.*;
+import com.shop.inquiry.domain.Evaluation;
+import com.shop.inquiry.mapper.EvaluationMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
 import com.shop.inquiry.mapper.InquiryMapper.Search;
 import org.springframework.stereotype.Service;
@@ -21,7 +23,7 @@ public class InquiryQueryService {
 
     public record TypeView(String code, String name, String englishName, String group) {}
     public record GroupView(String code, String name, String englishName) {}
-    public record Options(List<GroupView> groups, List<TypeView> types, int titleMax, int bodyMax, int photoMax, int photoMaxBytes, long requestMaxBytes, int reopenDays) {}
+    public record Options(List<GroupView> groups, List<TypeView> types, int titleMax, int bodyMax, int photoMax, int photoMaxBytes, boolean pdfAllowed, int pdfPageMax, long requestMaxBytes, int reopenDays) {}
     public record Page(List<Map<String, Object>> items, String nextCursor) {}
     public record AdminPage(List<Map<String, Object>> items, int totalCnt, int page, int size) {}
     public record Detail(Map<String, Object> body, Long memberId) {}
@@ -30,18 +32,22 @@ public class InquiryQueryService {
     private final InquiryPolicy policy;
     private final InquiryService inquiries;
     private final InquiryFiles files;
+    private final EvaluationMapper evaluations;
+    private final com.shop.display.service.BannedWordChecker bannedWords;
 
-    public InquiryQueryService(InquiryMapper mapper, InquiryPolicy policy, InquiryService inquiries, InquiryFiles files) {
+    public InquiryQueryService(InquiryMapper mapper, InquiryPolicy policy, InquiryService inquiries, InquiryFiles files, EvaluationMapper evaluations, com.shop.display.service.BannedWordChecker bannedWords) {
+        this.bannedWords = bannedWords;
         this.mapper = mapper;
         this.policy = policy;
         this.inquiries = inquiries;
         this.files = files;
+        this.evaluations = evaluations;
     }
 
     public Options options() {
-        return new Options(policy.groups().stream().filter(InquiryPolicy::open).map(g -> new GroupView(g.codeCd, g.codeNm, g.codeEnglishNm)).toList(),
-                policy.types().stream().filter(InquiryPolicy.Type::open).map(t -> new TypeView(t.code(), t.name(), t.englishName(), t.groupCd())).toList(),
-                InquiryService.TITLE_MAX, InquiryService.BODY_MAX, policy.photoMax(), policy.photoMaxBytes(), policy.requestMaxBytes(), policy.reopenDays());
+        return new Options(policy.groups().stream().filter(g -> InquiryPolicy.open(g) && !InquiryService.RIGHTS_GROUP.equals(g.codeCd)).map(g -> new GroupView(g.codeCd, g.codeNm, g.codeEnglishNm)).toList(),
+                policy.types().stream().filter(t -> t.open() && !InquiryService.RIGHTS_GROUP.equals(t.groupCd())).map(t -> new TypeView(t.code(), t.name(), t.englishName(), t.groupCd())).toList(),
+                InquiryService.TITLE_MAX, InquiryService.BODY_MAX, policy.photoMax(), policy.photoMaxBytes(), files.pdfAllowed(), com.shop.common.pdf.PdfRenderer.MAX_PAGES, policy.requestMaxBytes(), policy.reopenDays());
     }
 
     // ---------------------------------------------------------------- 고객
@@ -89,12 +95,14 @@ public class InquiryQueryService {
         LocalDateTime now = inquiries.now();
         mapper.markRead(q.inquiryId, now);
         Map<String, Object> out = head(q);
-        Map<String, Object> t = mapper.findTargetView(q.inquiryId);
-        for (String k : List.of("orderNo", "orderItemNo", "claimNo", "styleNo", "productName", "parentInquiryNo")) out.put(k, t.get(k));
+        out.putAll(target(q.inquiryId, "orderNo", "orderItemNo", "claimNo", "styleNo", "productName", "parentInquiryNo"));
         LocalDateTime until = "ANSWERED".equals(q.inquiryStatusCd) ? q.answeredAt.plusDays(policy.reopenDays()) : null;
         out.put("replyUntil", until);
         out.put("canReply", !q.ended() && (until == null || now.isBefore(until)));
         out.put("canWithdraw", !q.ended() && q.firstRespondedAt == null);
+        Evaluation e = evaluations.find(q.inquiryId);
+        out.put("satisfaction", InquiryEvaluationService.satisfaction(e));   // 악성 표시는 고객에게 주지 않는다
+        out.put("canRate", e != null && e.satisfactionDueAt != null && e.satisfactionSubmittedAt == null && now.isBefore(e.satisfactionDueAt));
         out.put("messages", messages(q, true));
         return out;
     }
@@ -109,15 +117,16 @@ public class InquiryQueryService {
     // ---------------------------------------------------------------- 관리자
 
     @Transactional(readOnly = true)
-    public AdminPage search(String status, String type, Long assigned, boolean unassigned, boolean overdue, boolean openOnly, String inquiryNo, String memberNo, String orderNo, java.time.LocalDate from,
+    public AdminPage search(String status, String type, Long assigned, boolean unassigned, boolean overdue, boolean openOnly, boolean abuseOnly, String inquiryNo, String memberNo, String orderNo, java.time.LocalDate from,
                             java.time.LocalDate to, String sort, Integer page, Integer size) {
         int p = page == null ? 1 : Math.max(1, page), n = size == null ? 50 : Math.clamp(size, 1, 100);
-        Search s = new Search(status, type, assigned, unassigned, overdue, openOnly, inquiryNo, memberNo, orderNo, from, to == null ? null : to.plusDays(1), sort, inquiries.now(),
+        Search s = new Search(status, type, assigned, unassigned, overdue, openOnly, abuseOnly, inquiryNo, memberNo, orderNo, from, to == null ? null : to.plusDays(1), sort, inquiries.now(),
                 Math.multiplyExact(p - 1, n), n);
         List<Map<String, Object>> rows = mapper.search(s);
         rows.forEach(r -> {
             r.put("autoCloseHeld", yes(r.get("autoCloseHeld")));
             r.put("overdue", yes(r.get("overdue")));
+            r.put("abuse", yes(r.get("abuse")));
         });
         return new AdminPage(rows, mapper.countSearch(s), p, n);
     }
@@ -143,7 +152,7 @@ public class InquiryQueryService {
         out.put("inquiryId", q.inquiryId);
         out.put("rowVersion", q.rowVer);
         out.put("kind", q.inquiryKindCd);
-        out.putAll(mapper.findTargetView(id));
+        out.putAll(target(id, "orderNo", "orderItemNo", "claimNo", "styleNo", "productName", "parentInquiryNo", "memberNo", "assignedAdminName"));
         out.put("requestChannel", q.requestChannelCd);
         out.put("salesChannel", q.salesChannelCd);
         out.put("dueAt", q.dueAt);
@@ -152,6 +161,9 @@ public class InquiryQueryService {
         out.put("assignedAt", q.assignedAt);
         out.put("autoCloseHoldReason", q.autoCloseHoldReasonCn);
         out.put("deliveryReport", report(q));
+        Evaluation e = evaluations.find(id);
+        out.put("satisfaction", InquiryEvaluationService.satisfaction(e));
+        out.put("abuse", InquiryEvaluationService.abuse(e));
         out.put("messages", messages(q, false));
         out.put("history", mapper.findHistory(id));
         out.put("otherInquiries", mapper.findRelated(id, q.memberId));
@@ -206,6 +218,8 @@ public class InquiryQueryService {
             x.put("sentAt", m.sentAt);
             x.put("photos", photos.getOrDefault(m.inquiryMessageId, List.of()));
             if (!customer) {
+                // 1:1 문의는 막지 않고 상담원에게만 표시한다 (IM-1422 A)
+                x.put("roughWords", "CUSTOMER".equals(m.writerTypeCd) ? bannedWords.find(com.shop.display.service.BannedWordChecker.Use.INQUIRY, m.messageBodyCn).stream().map(h -> h.matched()).distinct().toList() : List.of());
                 x.put("memo", "N".equals(m.customerVisibleYn));
                 x.put("adminName", m.adminUserNm);
                 x.put("customerReadAt", m.customerReadAt);
@@ -240,4 +254,11 @@ public class InquiryQueryService {
     static boolean yes(Object v) {
         return v instanceof Number n ? n.intValue() != 0 : Boolean.TRUE.equals(v);
     }
+    /** 칸이 모두 비면 MyBatis는 빈 Map이 아니라 null을 준다: 아무것도 고르지 않은 비회원이나 탈퇴한 회원의 문의 (14번이 찾음) */
+    private Map<String, Object> target(long id, String... keys) {
+        Map<String, Object> t = mapper.findTargetView(id), out = new LinkedHashMap<>();
+        for (String k : keys) out.put(k, t == null ? null : t.get(k));
+        return out;
+    }
+
 }

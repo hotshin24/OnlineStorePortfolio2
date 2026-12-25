@@ -100,7 +100,7 @@
     </select>
 
     <select id="findWriter" resultType="com.shop.review.domain.ReviewRows$Writer">
-        SELECT m.MEMBER_STATUS_CD, m.GRADE_ID, g.GRADE_NM
+        SELECT m.MEMBER_STATUS_CD, m.GRADE_ID, g.GRADE_CD, g.GRADE_NM
           FROM MBR_MEMBER m JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
          WHERE m.MEMBER_ID = #{memberId}
     </select>
@@ -155,6 +155,21 @@
          WHERE REVIEW_ID = #{reviewId}
     </update>
 
+    <!-- 다른 체계의 칸은 비운다. 지웠다가 다시 적으면 파기 표시도 비운다 -->
+    <update id="saveBody">
+        UPDATE PRM_REVIEW_WRITER_SNAPSHOT
+           SET USUAL_TOP_SIZE_CD = NULL, USUAL_BOTTOM_SIZE_CD = NULL, USUAL_WAIST_SIZE_CD = NULL, USUAL_SHOE_SIZE_CD = NULL<if test="column != null">, ${column} = #{usualSize}</if>,
+               HEIGHT_CM_VAL = #{heightCm}, BODY_CONSENT_ID = #{consentId}, BODY_DISCLOSED_YN = #{shown}, BODY_INFORMATION_PURGED_AT = NULL, BODY_INFORMATION_PURGE_REASON_CD = NULL
+         WHERE REVIEW_ID = #{reviewId}
+    </update>
+    <update id="purgeBody">
+        UPDATE PRM_REVIEW r JOIN PRM_REVIEW_WRITER_SNAPSHOT w ON w.REVIEW_ID = r.REVIEW_ID
+           SET w.USUAL_TOP_SIZE_CD = NULL, w.USUAL_BOTTOM_SIZE_CD = NULL, w.USUAL_WAIST_SIZE_CD = NULL, w.USUAL_SHOE_SIZE_CD = NULL, w.HEIGHT_CM_VAL = NULL, w.BODY_CONSENT_ID = NULL,
+               w.BODY_DISCLOSED_YN = 'N', w.BODY_INFORMATION_PURGED_AT = #{now}, w.BODY_INFORMATION_PURGE_REASON_CD = #{reason}
+         WHERE <choose><when test="reviewId != null">r.REVIEW_ID = #{reviewId}</when><otherwise>r.MEMBER_ID = #{memberId}</otherwise></choose>
+           AND (w.HEIGHT_CM_VAL IS NOT NULL OR COALESCE(w.USUAL_TOP_SIZE_CD, w.USUAL_BOTTOM_SIZE_CD, w.USUAL_WAIST_SIZE_CD, w.USUAL_SHOE_SIZE_CD) IS NOT NULL)
+    </update>
+
     <update id="updateStatus">
         UPDATE PRM_REVIEW
            SET REVIEW_STATUS_CD = #{reviewStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, CURRENT_REVIEW_MODERATION_ID = #{currentReviewModerationId},
@@ -182,22 +197,22 @@
     </select>
 
     <insert id="insertModeration" useGeneratedKeys="true" keyProperty="reviewModerationId">
-        INSERT INTO PRM_REVIEW_MODERATION (REVIEW_ID, REVIEW_MEDIA_ID, MODERATION_SN, MODERATION_TRIGGER_CD, HIDDEN_REASON_CD, HIDDEN_REASON_CN, HIDDEN_AT,
+        INSERT INTO PRM_REVIEW_MODERATION (REVIEW_ID, MODERATION_TARGET_CD, REVIEW_MEDIA_ID, MODERATION_SN, MODERATION_TRIGGER_CD, HIDDEN_REASON_CD, HIDDEN_REASON_CN, HIDDEN_AT,
                                            HIDDEN_BY_ADMIN_USER_ID, REPORT_CNT, RIGHTS_REQUEST_RECEIVED_AT, TEMP_MEASURE_END_AT, MODERATION_STATUS_CD, ROW_VER,
                                            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{reviewId}, #{reviewMediaId}, #{moderationSn}, #{moderationTriggerCd}, #{hiddenReasonCd}, #{hiddenReasonCn}, #{hiddenAt},
+        VALUES (#{reviewId}, #{moderationTargetCd}, #{reviewMediaId}, #{moderationSn}, #{moderationTriggerCd}, #{hiddenReasonCd}, #{hiddenReasonCn}, #{hiddenAt},
                 #{hiddenByAdminUserId}, #{reportCnt}, #{rightsRequestReceivedAt}, #{tempMeasureEndAt}, 'ACTIVE', 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <sql id="moderationColumns">
-        REVIEW_MODERATION_ID, REVIEW_ID, REVIEW_MEDIA_ID, MODERATION_SN, MODERATION_TRIGGER_CD, HIDDEN_REASON_CD, HIDDEN_REASON_CN, HIDDEN_AT,
+        REVIEW_MODERATION_ID, REVIEW_ID, MODERATION_TARGET_CD, REVIEW_MEDIA_ID, MODERATION_SN, MODERATION_TRIGGER_CD, HIDDEN_REASON_CD, HIDDEN_REASON_CN, HIDDEN_AT,
         HIDDEN_BY_ADMIN_USER_ID, REPORT_CNT, WRITER_NOTIFIED_AT, RIGHTS_REQUEST_RECEIVED_AT, RIGHTS_APPLICANT_NOTIFIED_AT, TEMP_MEASURE_END_AT,
         OBJECTION_AT, OBJECTION_CN, OBJECTION_RESULT_CD, OBJECTION_RESULT_CN, OBJECTION_PROCESSED_AT, OBJECTION_PROCESSED_BY_ADMIN_USER_ID,
         MODERATION_STATUS_CD, CLOSED_AT, ROW_VER
     </sql>
 
     <select id="findModerations" resultType="com.shop.review.domain.ReviewRows$Moderation">
-        SELECT <include refid="moderationColumns"/> FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = #{reviewId} ORDER BY MODERATION_SN
+        SELECT <include refid="moderationColumns"/> FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = #{reviewId} AND MODERATION_TARGET_CD != 'SELLER_REPLY' ORDER BY MODERATION_SN
     </select>
 
     <!-- 이의는 회차마다 한 번 (PM-126 A) -->
@@ -354,7 +369,7 @@
     </delete>
 
     <select id="findPendingReports" resultType="com.shop.review.domain.ReviewRows$Report">
-        SELECT REVIEW_REPORT_ID, REVIEW_ID, REPORTER_MEMBER_ID, REPORTED_EDIT_CNT, REPORT_TARGET_CD, REVIEW_MEDIA_ID, REPORT_RESULT_CD
+        SELECT REVIEW_REPORT_ID, REVIEW_ID, REPORTER_MEMBER_ID, REPORTED_EDIT_CNT, REPORT_TARGET_CD, REVIEW_MEDIA_ID, REPORTED_REPLY_WRITER_ADMIN_USER_ID, REPORT_RESULT_CD
           FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = #{reviewId} AND REPORT_RESULT_CD = 'PENDING' ORDER BY REVIEW_REPORT_ID
     </select>
 
@@ -372,15 +387,34 @@
     </select>
 
     <insert id="insertReport" useGeneratedKeys="true" keyProperty="reviewReportId">
-        INSERT INTO PRM_REVIEW_REPORT (REVIEW_ID, REPORTER_MEMBER_ID, REPORTED_EDIT_CNT, REPORT_REASON_CD, REPORT_DETAIL_CN, REPORT_TARGET_CD, REVIEW_MEDIA_ID,
+        INSERT INTO PRM_REVIEW_REPORT (REVIEW_ID, REPORTER_MEMBER_ID, REPORTED_EDIT_CNT, REPORT_REASON_CD, REPORT_DETAIL_CN, REPORT_TARGET_CD, REVIEW_MEDIA_ID, REPORTED_REPLY_WRITTEN_AT, REPORTED_REPLY_WRITER_ADMIN_USER_ID,
                                        SALES_CHANNEL_CD, REPORT_RESULT_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{reviewId}, #{reporterMemberId}, #{reportedEditCnt}, #{reportReasonCd}, #{reportDetailCn}, #{reportTargetCd}, #{reviewMediaId},
+        VALUES (#{reviewId}, #{reporterMemberId}, #{reportedEditCnt}, #{reportReasonCd}, #{reportDetailCn}, #{reportTargetCd}, #{reviewMediaId}, #{reportedReplyWrittenAt}, #{reportedReplyWriterAdminUserId},
                 #{salesChannelCd}, 'PENDING', #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <!-- 자동 숨김에 세는 신고자의 유일한 식 (PM-422 A, PM-428 A, PM-429의 수정된 C): 처리 전이고, 글이면 지금 판에 대한 신고이며, 서로 다른 회원.
          최근에 고의적인 허위로 확정된 신고가 기준만큼 있는 회원은 뺀다. 단순 기각은 세지 않는다. 빠진 신고도 행은 남아 담당자가 본다.
          사진은 저장한 뒤 바뀌지 않으므로 글을 고쳐도 그 사진의 신고는 그대로 센다 -->
+    <select id="findActiveReplyModeration" resultType="long">
+        SELECT REVIEW_MODERATION_ID FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = #{reviewId} AND MODERATION_TARGET_CD = 'SELLER_REPLY' AND MODERATION_STATUS_CD = 'ACTIVE'
+    </select>
+
+    <!-- 답글의 임시 숨김에 세는 회원 수: 지금 답글에 온 처리 전 신고. 가입한 지 얼마 안 된 회원과 허위가 잦은 회원은 빼지만 담당자에게는 보인다 (답글-숨김 조건부 B) -->
+    <select id="countReplyReporters" resultType="int">
+        SELECT COUNT(DISTINCT p.REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT p JOIN MBR_MEMBER m ON m.MEMBER_ID = p.REPORTER_MEMBER_ID
+         WHERE p.REVIEW_ID = #{reviewId} AND p.REPORT_RESULT_CD = 'PENDING' AND p.REPORT_TARGET_CD = 'SELLER_REPLY' AND p.REPORTED_REPLY_WRITTEN_AT = #{writtenAt}
+           AND m.JOINED_AT &lt;= #{joinedBefore}
+           AND (SELECT COUNT(*) FROM PRM_REVIEW_REPORT x WHERE x.REPORTER_MEMBER_ID = p.REPORTER_MEMBER_ID AND x.FALSE_REPORT_YN = 'Y' AND x.PROCESSED_AT >= #{falseSince}) &lt; #{falseLimit}
+    </select>
+
+    <!-- 답글을 쓰거나 마지막으로 고친 관리자. 고친 사람은 데이터 변경 로그에만 있다 -->
+    <select id="findReplyEditor" resultType="long">
+        SELECT CAST(l.CREATED_BY AS UNSIGNED) FROM SYS_DATA_CHANGE_LOG l
+         WHERE l.TARGET_TABLE_NM = 'PRM_REVIEW' AND l.TARGET_ROW_ID = #{reviewId} AND l.LOGGED_AT >= #{since} AND l.CREATED_BY_TYPE_CD = 'ADMIN'
+         ORDER BY l.LOGGED_AT DESC, l.DATA_CHANGE_LOG_ID DESC LIMIT 1
+    </select>
+
     <select id="countReporters" resultType="int">
         SELECT COUNT(DISTINCT REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT
          WHERE REVIEW_ID = #{reviewId} AND REPORT_RESULT_CD = 'PENDING' AND REPORT_TARGET_CD = #{target}
@@ -403,9 +437,10 @@
     </select>
 
     <select id="findMine" resultType="com.shop.review.domain.ReviewRows$Mine">
-        SELECT r.REVIEW_ID, r.ROW_VER, o.ORDER_NO, i.ORDER_ITEM_NO, i.STYLE_NO, i.STYLE_NM, i.PRODUCT_IMAGE_URL, w.COLOR_DISPLAY_NM, w.SIZE_DISPLAY_NM,
+        SELECT r.REVIEW_ID, r.ROW_VER, o.ORDER_NO, i.ORDER_ITEM_NO, i.STYLE_NO, i.STYLE_NM, i.PRODUCT_IMAGE_URL, w.COLOR_DISPLAY_NM, w.SIZE_DISPLAY_NM, w.HEIGHT_CM_VAL, COALESCE(w.USUAL_TOP_SIZE_CD, w.USUAL_BOTTOM_SIZE_CD, w.USUAL_WAIST_SIZE_CD, w.USUAL_SHOE_SIZE_CD) AS USUAL_SIZE_CD, w.BODY_DISCLOSED_YN,
                cat.LARGE_CATEGORY_CD, cat.SIZE_SYSTEM_CD, r.RATING_VAL, r.SIZE_FEEDBACK_CD, r.DETAIL_RATING_JSON, r.REVIEW_BODY_CN, r.REVIEW_STATUS_CD, m.HIDDEN_REASON_CD, m.HIDDEN_AT,
-               m.OBJECTION_AT, m.OBJECTION_RESULT_CD, m.OBJECTION_RESULT_CN, d.DELIVERED_AT, r.CREATED_AT, r.LAST_EDITED_AT, r.SELLER_REPLY_CN, r.SELLER_REPLIED_AT, r.SELLER_REPLY_UPDATED_AT
+               m.OBJECTION_AT, m.OBJECTION_RESULT_CD, m.OBJECTION_RESULT_CN, d.DELIVERED_AT, r.CREATED_AT, r.LAST_EDITED_AT, EXISTS (SELECT 1 FROM PRM_REVIEW_MODERATION y WHERE y.REVIEW_ID = r.REVIEW_ID AND y.MODERATION_TARGET_CD = 'SELLER_REPLY' AND y.MODERATION_STATUS_CD = 'ACTIVE') AS REPLY_UNDER_REVIEW,
+               IF(EXISTS (SELECT 1 FROM PRM_REVIEW_MODERATION y WHERE y.REVIEW_ID = r.REVIEW_ID AND y.MODERATION_TARGET_CD = 'SELLER_REPLY' AND y.MODERATION_STATUS_CD = 'ACTIVE'), NULL, r.SELLER_REPLY_CN) AS SELLER_REPLY_CN, r.SELLER_REPLIED_AT, r.SELLER_REPLY_UPDATED_AT
           FROM PRM_REVIEW r
           JOIN PRM_REVIEW_WRITER_SNAPSHOT w ON w.REVIEW_ID = r.REVIEW_ID
           JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = r.ORDER_ITEM_ID
@@ -456,9 +491,10 @@
 
     <select id="findList" resultType="com.shop.review.domain.ReviewRows$Listed">
         SELECT r.REVIEW_ID, r.REVIEW_STATUS_CD = 'HIDDEN' AS TEMP_MEASURE, md.NICKNAME_NM, r.MEMBER_ID IS NULL AS WRITER_WITHDRAWN,
-               r.RATING_VAL, r.SIZE_FEEDBACK_CD, w.COLOR_DISPLAY_NM, w.SIZE_DISPLAY_NM, w.GRADE_NM, r.DETAIL_RATING_JSON, r.REVIEW_BODY_CN, r.LAST_EDITED_AT, r.HELPFUL_CNT,
+               r.RATING_VAL, r.SIZE_FEEDBACK_CD, w.COLOR_DISPLAY_NM, w.SIZE_DISPLAY_NM, w.GRADE_NM,
+               IF(w.BODY_DISCLOSED_YN = 'Y', w.HEIGHT_CM_VAL, NULL) AS HEIGHT_CM_VAL, IF(w.BODY_DISCLOSED_YN = 'Y', COALESCE(w.USUAL_TOP_SIZE_CD, w.USUAL_BOTTOM_SIZE_CD, w.USUAL_WAIST_SIZE_CD, w.USUAL_SHOE_SIZE_CD), NULL) AS USUAL_SIZE_CD, r.DETAIL_RATING_JSON, r.REVIEW_BODY_CN, r.LAST_EDITED_AT, r.HELPFUL_CNT,
                r.COMPENSATION_DISCLOSURE_DESC, r.STYLE_ID != #{styleId} AS PREVIOUS_GENERATION, r.CREATED_AT,
-               r.SELLER_REPLY_CN, r.SELLER_REPLIED_AT, r.SELLER_REPLY_UPDATED_AT
+               IF(EXISTS (SELECT 1 FROM PRM_REVIEW_MODERATION y WHERE y.REVIEW_ID = r.REVIEW_ID AND y.MODERATION_TARGET_CD = 'SELLER_REPLY' AND y.MODERATION_STATUS_CD = 'ACTIVE'), NULL, r.SELLER_REPLY_CN) AS SELLER_REPLY_CN, r.SELLER_REPLIED_AT, r.SELLER_REPLY_UPDATED_AT
           FROM PRM_REVIEW r
           JOIN PRM_REVIEW_WRITER_SNAPSHOT w ON w.REVIEW_ID = r.REVIEW_ID
           LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = r.MEMBER_ID
@@ -501,7 +537,12 @@
         SELECT r.REVIEW_ID, COALESCE(r.MEMBER_ID = #{memberId}, FALSE) AS MINE,
                EXISTS (SELECT 1 FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORTER_MEMBER_ID = #{memberId}
                           AND p.REPORTED_EDIT_CNT = r.EDIT_CNT AND p.REPORT_TARGET_CD = 'BODY') AS REPORTED_BY_ME,
-               EXISTS (SELECT 1 FROM PRM_REVIEW_HELPFUL h WHERE h.REVIEW_ID = r.REVIEW_ID AND h.MEMBER_ID = #{memberId} AND h.HELPFUL_YN = 'Y') AS HELPFUL_BY_ME
+               EXISTS (SELECT 1 FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORTER_MEMBER_ID = #{memberId} AND p.REPORT_TARGET_CD = 'SELLER_REPLY'
+                          AND p.REPORTED_REPLY_WRITTEN_AT = COALESCE(r.SELLER_REPLY_UPDATED_AT, r.SELLER_REPLIED_AT)) AS REPLY_REPORTED_BY_ME,
+               EXISTS (SELECT 1 FROM PRM_REVIEW_HELPFUL h WHERE h.REVIEW_ID = r.REVIEW_ID AND h.MEMBER_ID = #{memberId} AND h.HELPFUL_YN = 'Y') AS HELPFUL_BY_ME,
+               EXISTS (SELECT 1 FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORTER_MEMBER_ID = #{memberId} AND p.REPORT_TARGET_CD = 'BODY' AND p.REPORT_RESULT_CD = 'PENDING') AS REPORT_CANCELABLE,
+               EXISTS (SELECT 1 FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORTER_MEMBER_ID = #{memberId} AND p.REPORT_TARGET_CD = 'SELLER_REPLY' AND p.REPORT_RESULT_CD = 'PENDING') AS REPLY_REPORT_CANCELABLE,
+               (SELECT GROUP_CONCAT(DISTINCT p.REVIEW_MEDIA_ID ORDER BY p.REVIEW_MEDIA_ID) FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORTER_MEMBER_ID = #{memberId} AND p.REPORT_TARGET_CD = 'MEDIA' AND p.REPORT_RESULT_CD = 'PENDING') AS CANCELABLE_PHOTO_ID_LIST
           FROM PRM_REVIEW r
          WHERE r.REVIEW_STATUS_CD = 'PUBLISHED'
            AND r.REVIEW_ID IN <foreach collection="reviewIds" item="id" open="(" separator="," close=")">#{id}</foreach>
