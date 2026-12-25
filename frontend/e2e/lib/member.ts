@@ -62,8 +62,8 @@ export const ADDRESS = {
 };
 
 /** 주문 만들기(결제 전). pay면 데모 PG로 카드 결제 승인까지 */
-export async function placeOrder(rq: APIRequestContext, m: Member, skuId: number, pay = true, qty = 1): Promise<string> {
-  const items = [{ skuId, qty }];
+export async function placeOrder(rq: APIRequestContext, m: Member, skuId: number | number[], pay = true, qty = 1): Promise<string> {
+  const items = [skuId].flat().map((id) => ({ skuId: id, qty }));
   const q = await ok(await rq.post("/api/members/orders/quote", { headers: auth(m), data: { orderEntryPath: "CART", items } }), "미리 보기");
   const o = await ok(await rq.post("/api/members/orders", {
     headers: { ...auth(m), "Idempotency-Key": randomUUID() },
