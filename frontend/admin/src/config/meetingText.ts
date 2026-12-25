@@ -71,7 +71,7 @@ export const TEXT = {
   follow: "이어서 물어보세요", followNote: "앞 회차의 맥락을 함께 보내고, 필요한 자료는 지금 다시 조회합니다.", send: "보내기",
   subject: "이 회의의 상품", noSubject: "상품을 정하지 않음", choose: "어느 상품에 대한 질문인지 골라 주세요", detach: "떼기",
   compare: "대안 비교", compareNote: "서버가 계산한 값이며 실제 매출이 아닙니다. 할인하면 얼마나 더 팔릴지는 자료가 없어 넣지 않았습니다.",
-  asRequested: "요청대로", inLimit: "한도 안에서", noDiscount: "할인하지 않고 요청을 다시 검토",
+  asRequested: "요청대로", inLimit: "한도 안에서", noDiscount: "할인하지 않고 다시 검토",
   price: "새 판매가", limit: "할인 한도", sellOut: "예상 판매 금액", sellOutNote: "주문 가능 재고가 모두 팔린다고 가정",
   decide: "가격 결재에서 결정하기", request: "요청의 지금 상태",
   /** 없는 것과 볼 수 없는 것을 다르게 말하지 않는다 */

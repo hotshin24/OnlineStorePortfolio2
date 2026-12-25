@@ -348,6 +348,7 @@ test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실�
 });
 
 // HACDS-1 A: 한 회의에 1차와 2차가 이어진다. 2차가 도는 동안에도 1차가 남고, 품번을 함께 보내며, 대안의 값은 서버의 계산이다
+const AGAIN = "재고가 이렇게 적은데, 지금 할인을 승인할 필요가 있을까요?";
 const SB = "MW26FWSB103", PCR = "/api/admin/price-change-requests/PCR-20261225-001";
 const sim = (rates: number[], over: object = {}) => ({ styleNo: SB, styleNm: "Loafer Bag", from: "2026-11-28", to: "2026-12-25", days: 28, readAt: "2026-12-26T10:00:00", costRt: null,
   actual: { soldQty: 9, productSalesAmt: 1, netSalesAmt: null, listPriceAmt: 1_350_000, discountLimitRt: 50, orderableQty: 45, missingDays: null }, base: { amt: 1, priceChangeAmt: 0, droppedQty: 0, afterCostAmt: null }, sizes: [], notes: [],
@@ -360,7 +361,7 @@ async function hacds(page: Page, second: { status: string }[] = [], more: string
   await page.route(`**/api/admin/stats/products/${SB}/simulation?*`, (r) => json(r, sim(new URL(r.request().url()).searchParams.get("scenarios")!.split(",").map((x) => Number(x.split(":")[0])))));
   const kids = (l: number[], st: string) => l.map((i) => part(FOUR[i][0], FOUR[i][1], st, st === "SUCCEEDED" ? done("", "조회했습니다.") : undefined));
   const one = { ...ok(cross(SB, "60", 1, "Black / FREE 3장", "2026-12-18 ~ 2026-12-24"), { children: kids([0, 1, 2, 3], "SUCCEEDED") }), status: "SUCCEEDED" };
-  const r2 = cross(SB, "60", null, "Black / FREE 2장", "-"), two = { ...ok({ ...r2, meeting: { ...r2.meeting, basis: r2.meeting.basis.filter((b) => ["가격 결재 도우미", "운영 도우미"].includes(b.agent)).map((b) => ({ ...b, readAt: "2026-12-25T10:07:30" })) } }, { children: kids([0, 2], "SUCCEEDED") }), status: "SUCCEEDED" };
+  const r2 = cross(SB, "60", null, "Black / FREE 2장", "-"), two = { ...ok({ ...r2, meeting: { ...r2.meeting, basis: r2.meeting.basis.filter((b) => ["가격 결재 도우미", "운영 도우미"].includes(b.agent)).map((b) => ({ ...b, readAt: "2026-12-25T10:07:30" })) } }, { children: kids([0, 2], "SUCCEEDED") }), status: "SUCCEEDED", question: AGAIN };
   const steps = [{ status: "RUNNING", children: kids([0, 1, 2, 3], "RUNNING") }, one] as Parameters<typeof fakeAi>[2];
   const log = await fakeAi(page, "admin", steps, async (n) => { if (n === 2) steps.splice(0, steps.length, ...(second.length ? second : [{ status: "RUNNING", children: [] }, { status: "RUNNING", children: kids([0, 2], "RUNNING") }, { status: "RUNNING", children: kids([0, 2], "RUNNING") }, two])); return false; });
   await page.route("**/api/admin/ai/runs/R1", (r) => (log.starts.length < 2 ? r.fallback() : json(r, { runNo: "R1", conversationNo: "C1", question: `${SB} 60% 할인 요청을 확인해 주세요.`, ...one })));
@@ -370,7 +371,6 @@ async function hacds(page: Page, second: { status: string }[] = [], more: string
   await expect(page.getByRole("form", { name: "이어 묻기" })).toBeVisible();
   return { log, decide: (s: string) => { status = s; } };
 }
-const AGAIN = "재고가 이렇게 적은데, 지금 할인을 승인할 필요가 있을까요?";
 
 test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하고, 대안을 견준 뒤 사람이 결정한다", async ({ page }) => {
   const { log, decide } = await hacds(page);
@@ -400,7 +400,7 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   await expect(cards).toHaveCount(3);
   await expect(cards.nth(0)).toContainText("요청대로60%새 판매가540,000원할인 한도한도 50%를 10%p 초과");
   await expect(cards.nth(1)).toContainText("한도 안에서50%새 판매가675,000원할인 한도한도 50% 이내");
-  await expect(cards.nth(2)).toContainText("할인하지 않고 요청을 다시 검토0%새 판매가1,350,000원");
+  await expect(cards.nth(2)).toContainText("할인하지 않고 다시 검토0%새 판매가1,350,000원");
   await expect(cards.nth(0)).toContainText("24,300,000원모든 컬러와 사이즈 45개");
   await expect(box).not.toContainText(/추천|권장|승인하세요|반려하세요|매출 예측/);
   await expect(page.getByText(/토론|반론/)).toHaveCount(0);
@@ -411,6 +411,7 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   // 결정은 가격 결재 화면에서. 돌아오면 두 회차가 그대로이고 상태는 다시 읽는다
   await box.getByRole("link", { name: "가격 결재에서 결정하기" }).click();
   await expect(page).toHaveURL(/price-changes\/PCR-20261225-001$/);
+  await expect(page.getByRole("heading", { name: /연말/ })).toBeVisible();
   decide("REJECTED");
   await page.goBack();
   await expect(page.getByText("요청의 지금 상태: 반려")).toBeVisible();
