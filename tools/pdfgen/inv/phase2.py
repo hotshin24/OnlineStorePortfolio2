@@ -219,3 +219,8 @@ for _t in T:
             if _c[3].startswith('VARCHAR(') and _c[0] in CODES:
                 _long = [v[0] for v in CODES[_c[0]] if len(v[0]) > int(_c[3][8:-1])]
                 assert not _long, (_t['t'], _c[0], _c[3], _long)
+
+# 1차 원장이 같은 재고의 보류 건만 가리키게 (IC-297 A). 1차에는 보류 건 표가 없어 걸지 못했던 복합 FK
+_s = 'FK (`STOCK_HOLD_ID`, `STOCK_ID`) → `INV_STOCK_HOLD` UK1. 다른 재고의 보류 건을 가리키는 원장 행을 막는다 (IC-297 A)'
+_BY2['INV_STOCK_LEDGER']['idx'].append(_s)
+P2_SQL['INV_STOCK_LEDGER', 'ix', _s] = [('FK', 'FK_INV_STOCK_LEDGER_STOCK_HOLD_STOCK', 'STOCK_HOLD_ID, STOCK_ID', 'INV_STOCK_HOLD', 'STOCK_HOLD_ID, STOCK_ID')]
