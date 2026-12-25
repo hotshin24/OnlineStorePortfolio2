@@ -35,6 +35,9 @@ class SupplierBankAccountTest extends PayableTestSupport {
         as(BUYER, () -> accounts.verify(BUYER, a, aver(a), heard("0000-0000-2023-45"), null));   // 끊어 불러도 같은 번호
         code(BUYER, () -> { accounts.approve(BUYER, a, aver(a)); return null; }, ErrorCode.SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL);
         code(CLERK, () -> { accounts.approve(CLERK, a, aver(a)); return null; }, ErrorCode.SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL);
+        jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET MASKED_ACCOUNT_NO = '**********1234' WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", a);
+        code(BOSS, () -> { accounts.approve(BOSS, a, aver(a)); return null; }, ErrorCode.SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT);   // 승인 전에 보이는 끝자리만 바뀜
+        jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET MASKED_ACCOUNT_NO = '**********2345' WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", a);
         as(BOSS, () -> { accounts.approve(BOSS, a, aver(a)); return null; });
         assertThat(as(BOSS, () -> accounts.detail(a))).containsEntry("maskedAccountNo", "**********2345").containsEntry("supplierBankAccountStatusCd", "APPROVED");
         assertThat(jdbc.queryForObject("SELECT CONCAT_WS(' ', CHANGE_REASON_CN, VERIFICATION_RESULT_CN, MASKED_ACCOUNT_NO, MASKED_VERIFICATION_CONTACT_NO) FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", String.class, a)).doesNotContain(B);

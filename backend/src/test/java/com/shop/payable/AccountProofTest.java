@@ -60,13 +60,14 @@ class AccountProofTest extends PayableTestSupport {
 
         swap(p, acc, "BANK_CD = '088'", "BANK_CD = '002'");
         swap(p, acc, "ACCOUNT_HOLDER_NM = '다른 사람'", "ACCOUNT_HOLDER_NM = '시험 예금주'");
+        swap(p, acc, "MASKED_ACCOUNT_NO = '**********2345'", "MASKED_ACCOUNT_NO = '**********1234'");   // 사람이 화면에서 보는 끝자리만
         swap(p, acc, "ACCOUNT_VER = 9", "ACCOUNT_VER = 1");
         swap(p, acc, "APPROVED_BY_ADMIN_USER_ID = 22", "APPROVED_BY_ADMIN_USER_ID = 1");
         swap(p, pay, "PAYMENT_FOREIGN_AMT = 4180001, PAYMENT_KRW_AMT = 4180001", "PAYMENT_FOREIGN_AMT = 4180000, PAYMENT_KRW_AMT = 4180000");
         swap(p, pay, "SUPPLIER_BANK_ACCOUNT_ID = " + second, "SUPPLIER_BANK_ACCOUNT_ID = " + a);
         swap(p, pay, "REQUESTED_BY_ADMIN_USER_ID = 7", "REQUESTED_BY_ADMIN_USER_ID = 21");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + LOG + " WHERE TARGET_ROW_ID IN (?, ?, ?) AND TARGET_TABLE_NM LIKE 'SCM_SUPPLIER_%' AND RESULT_CD = 'FAILED' AND JSON_EXTRACT(REFERENCE_JSON, '$.\"까닭\"') IS NOT NULL", Integer.class, a, second, pid(p)))
-                .as("막힌 사실은 지급이 되돌려져도 남는다").isGreaterThanOrEqualTo(9);
+                .as("막힌 사실은 지급이 되돌려져도 남는다").isGreaterThanOrEqualTo(10);
 
         // 암호문을 새로 만들어도 번호가 같으면 통과한다 (암호화 키를 바꿀 때)
         jdbc.update(acc.formatted("ACCOUNT_NUMBER_ENC = ?"), (Object) cipher.encrypt(sp + ":1:1|" + A));
