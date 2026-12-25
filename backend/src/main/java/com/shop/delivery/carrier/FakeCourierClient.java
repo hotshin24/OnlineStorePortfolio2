@@ -20,7 +20,10 @@ public class FakeCourierClient implements CourierClient {
     private final AtomicLong seq = new AtomicLong(690_000_000_000L + (System.currentTimeMillis() / 1000 % 1_000_000) * 100_000L);
     private final Map<String, String> issued = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> calls = new ConcurrentHashMap<>();
-    private final Map<String, WaybillIssueRequest> requests = new ConcurrentHashMap<>();
+    /** 받는 사람 정보와 공동현관 비밀번호가 들어 있어 마지막 20건만 둔다 */
+    private final Map<String, WaybillIssueRequest> requests = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>() {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, WaybillIssueRequest> eldest) { return size() > 20; }
+    });
     private final Map<String, String> failures = new ConcurrentHashMap<>();
 
     @Override
