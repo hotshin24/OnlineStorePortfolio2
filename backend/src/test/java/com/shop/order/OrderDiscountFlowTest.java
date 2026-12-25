@@ -295,6 +295,8 @@ class OrderDiscountFlowTest {
         return tx.execute(x -> {
             long id = insert("PRM_DISCOUNT_POLICY", "DISCOUNT_POLICY_ID", from, o);
             Map<String, Object> rule = new LinkedHashMap<>(Map.of("DISCOUNT_POLICY_ID", id));
+            for (String c : List.of("BUDGET_AMT", "BUDGET_EXHAUSTION_BASE_AMT", "BUDGET_EXHAUSTED_AT", "BUDGET_STATUS_CHANGED_AT", "BUDGET_ARCHIVED_LEDGER_ID", "BUDGET_ARCHIVED_AT")) rule.put(c, null);
+            for (String c : List.of("BUDGET_RESERVED_AMT", "BUDGET_USED_AMT", "BUDGET_ARCHIVED_USED_AMT")) rule.put(c, 0);
             if (from == 102) rule.put("PUBLIC_COUPON_CD", "T" + id);
             insert("PRM_DISCOUNT_POLICY_RULE", "DISCOUNT_POLICY_ID", from, rule);
             for (long style : styles) insert("PRM_DISCOUNT_POLICY_TARGET", "DISCOUNT_POLICY_TARGET_ID", 1L, Map.of("DISCOUNT_POLICY_ID", id, "STYLE_ID", style, "TARGET_APPLY_START_AT", NOW.minusDays(1)));
@@ -509,7 +511,7 @@ class OrderDiscountFlowTest {
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET FIRST_PURCHASE_ONLY_YN = 'Y' WHERE DISCOUNT_POLICY_ID = ?", p);
         long fresh = copyMember("첫구매");
         List<OrderCreateRequest.Line> lines = List.of(line(7, 1, null));
-        assertThat(quote(3, lines, null, null).promotionDiscountAmt()).isZero();   // 회원 3은 구매 확정한 상품이 있다
+        assertThat(quote(MEMBER, lines, null, null).promotionDiscountAmt()).isZero();   // 회원 1은 구매 확정한 상품이 있다
         long amount = quote(fresh, lines, null, null).paymentAmt();
         assertThat(amount).isEqualTo(39_000);   // 39,000 − 3,000 + 배송비 3,000
         List<String> r = together(2, n -> order(fresh, lines, null, null, amount));
