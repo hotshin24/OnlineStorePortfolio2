@@ -94,7 +94,7 @@ export function PriceRequestDetailPage() {
           <dl className={table.dl}>
             <dt>요청 최대 할인율</dt>
             <dd>{r.maxRequestedDiscountRt == null ? "-" : `${num(r.maxRequestedDiscountRt)}%`}</dd>
-            <dt>한도 초과 스타일</dt>
+            <dt>특별 할인 스타일</dt>
             <dd>{num(r.overLimitStyleCnt)}</dd>
             <dt>기본 한도</dt>
             <dd>{r.requestDefaultDiscountLimitRt == null ? "-" : `${num(r.requestDefaultDiscountLimitRt)}%`}</dd>
@@ -108,7 +108,7 @@ export function PriceRequestDetailPage() {
                     <th className={table.num}>최대 할인율</th>
                     <th>근거 행</th>
                     <th className={table.num}>적용 한도</th>
-                    <th>한도 초과</th>
+                    <th>특별 할인</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -122,7 +122,7 @@ export function PriceRequestDetailPage() {
                       <td className={table.num}>
                         {String(b["적용 한도"])}% <span className={styles.muted}>{label(limitSources, b["한도 출처"])}</span>
                       </td>
-                      <td>{b["한도 초과"] === "Y" ? <span className={table.badgeStrong}>초과</span> : "-"}</td>
+                      <td>{b["한도 초과"] === "Y" ? <span className={table.badgeStrong}>기준 {String(b["기준 한도"] ?? b["적용 한도"])}% 초과</span> : "-"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -136,7 +136,7 @@ export function PriceRequestDetailPage() {
           <h2 id="sec-decide">결재</h2>
           <dl className={table.dl}>
             <dt>결재 필요</dt>
-            <dd>{r.approvalRequired ? "필요 (한도 초과)" : "불필요"}</dd>
+            <dd>{r.approvalRequired ? "필요 (특별 할인)" : "불필요"}</dd>
             <dt>결재자 · 일시</dt>
             <dd>{r.approvalDecidedAt ? `${r.approvedByAdminNm ?? r.approvalDecidedByAdminUserId} · ${dateTime(r.approvalDecidedAt)}` : "-"}</dd>
             <dt>의견</dt>
@@ -263,7 +263,7 @@ export function PriceRequestDetailPage() {
                     <td className={table.nowrap}>{shortDateTime(e.applyDeadlineAt)}</td>
                     <td>
                       {e.extendedMaxDiscountRt == null ? "-" : `${String(e.extendedMaxDiscountRt)}%`}
-                      {e.overLimitYn === "Y" && <span className={table.badgeStrong}> 한도 초과</span>}
+                      {e.overLimitYn === "Y" && <span className={table.badgeStrong}> 특별 할인</span>}
                     </td>
                     <td>
                       <span className={e.applyEndChangeStatusCd === "PENDING" ? table.badgeStrong : table.badge}>{label(endStatuses, e.applyEndChangeStatusCd)}</span>

@@ -9,7 +9,7 @@ import {
   createPriceRequest, fetchStylePrices, targetText, toServerTime, type CreateBody, type EndChangeBody, type LineBody, type Overlap,
 } from "../../lib/prices";
 import type { Row } from "../../lib/orders";
-import { num, shortDateTime } from "../../lib/format";
+import { dateTime, num, shortDateTime } from "../../lib/format";
 import { label } from "../../config/codes";
 import { PriceTimeline } from "./PriceTimeline";
 import table from "../../components/ui/Table.module.css";
@@ -125,7 +125,7 @@ export function PriceRequestNewPage() {
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ["priceRequests"] });
       for (const id of Object.keys(all)) void qc.invalidateQueries({ queryKey: ["stylePrices", Number(id)] });
-      const text = `요청 ${r.requestNo}을(를) 저장했습니다. ${r.approvalRequired ? `결재가 필요합니다 (최대 할인율 ${r.maxRequestedDiscountRt}%, 한도 초과 스타일 ${r.overLimitStyleCnt}).` : "결재 없이 예약했습니다."}`;
+      const text = `요청 ${r.requestNo}을(를) 저장했습니다. ${r.approvalRequired ? `결재가 필요합니다 (최대 할인율 ${r.maxRequestedDiscountRt}%, 특별 할인 스타일 ${r.overLimitStyleCnt}).` : "결재 없이 예약했습니다."}`;
       navigate(`/products/price-changes/${r.requestNo}`, { state: { notice: text } });
     },
     onError: (e) => {
@@ -173,7 +173,7 @@ export function PriceRequestNewPage() {
               <div className={styles.countRow}>
                 <p className={styles.lead}>
                   <b>{String(d.style.STYLE_NO)}</b> {String(d.style.STYLE_NM)} · 정가 {num(d.style.LIST_PRICE_AMT)} · 판매가 {num(d.style.CURRENT_SALE_PRICE_AMT)}
-                  {d.style.DISCOUNT_LIMIT_RT != null && ` · 할인 한도 ${num(d.style.DISCOUNT_LIMIT_RT)}%`}
+                  {d.style.DISCOUNT_LIMIT_RT != null && ` · 할인 한도 ${num(d.style.DISCOUNT_LIMIT_RT)}%${d.style.DISCOUNT_LIMIT_APPLY_END_AT ? ` (${dateTime(d.style.DISCOUNT_LIMIT_APPLY_END_AT)}까지)` : ""}`}
                 </p>
                 <button type="button" className={styles.toolSmall} onClick={() => addLine(Number(d.style.STYLE_ID))}>
                   이 스타일에 가격 행 더하기

@@ -141,7 +141,7 @@ function CheckResult({ r }: { r: UploadCheck }) {
         <dt>줄 · 품번</dt>
         <dd>{num(r.lineCnt)}줄 · {num(r.styleCnt)}개</dd>
         <dt>결재 필요</dt>
-        <dd>{r.approvalRequired == null ? "-" : r.approvalRequired ? <b>필요 (한도 초과 {num(r.overLimitStyleNos.length)}개)</b> : "불필요"}</dd>
+        <dd>{r.approvalRequired == null ? "-" : r.approvalRequired ? <b>필요 (특별 할인 {num(r.overLimitStyleNos.length)}개)</b> : "불필요"}</dd>
         <dt>요청 최대 할인율</dt>
         <dd>{r.maxRequestedDiscountRt == null ? "-" : `${num(r.maxRequestedDiscountRt)}%`}</dd>
       </dl>
@@ -158,7 +158,7 @@ function CheckResult({ r }: { r: UploadCheck }) {
       {r.styles.length > 0 && (
         <div className={table.wrap}>
           <table className={table.table}>
-            <thead><tr><th>품번</th><th className={table.num}>최대 할인율</th><th className={table.num}>한도</th><th>한도 초과</th></tr></thead>
+            <thead><tr><th>품번</th><th className={table.num}>최대 할인율</th><th className={table.num}>한도</th><th>특별 할인</th></tr></thead>
             <tbody>
               {r.styles.map((s) => (
                 <tr key={s.styleNo}>

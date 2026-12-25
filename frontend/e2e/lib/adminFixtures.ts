@@ -1,6 +1,6 @@
 import { request, test as base, expect } from "@playwright/test";
 import { Admin, orderSkuCandidates } from "./admin";
-import { ADMIN_STATE, CUSTOMER, MD_STATE } from "./env";
+import { ADMIN_STATE, CUSTOMER, MD_STATE, PLAN_STATE } from "./env";
 import { fakePostcode } from "./fixtures";
 import { newMember, placeOrder, type Member } from "./member";
 
@@ -77,3 +77,19 @@ export async function pickOther(box: import("@playwright/test").Locator): Promis
 
 /** 두 번째 관리자 (김하늘, MD) API: 요청자 ≠ 승인자인 처리의 요청 쪽 */
 export const mdAdmin = async (): Promise<Admin> => Admin.open(MD_STATE);
+
+type Limit = { limitRt: number | null; endAt: string | null; effectiveRt: number };
+/** 상품의 할인 한도를 rt%까지 올려 둔다 (이미 그만큼이면 그대로). 김하늘이 요청하고 이정민이 승인해, 최고 관리자는 특별 할인을 승인할 수 있다 (STB-123) */
+export async function raiseLimit(styleId: number, rt: number): Promise<void> {
+  const md = await mdAdmin(), plan = await Admin.open(PLAN_STATE);
+  const now = await md.call<Limit>("GET", `/api/admin/styles/${styleId}/discount-limit`);
+  if (now.effectiveRt < rt) {
+    const c = await md.call<{ id: number }>("POST", `/api/admin/styles/${styleId}/discount-limit`,
+      { limitRt: rt, endAt: null, reasonCd: "SEASON_OFF", reasonCn: "화면 시험", seenLimitRt: now.limitRt, seenEndAt: now.endAt });
+    await plan.call("POST", `/api/admin/discount-limit-changes/${c.id}/approve`, { comment: null });
+  }
+  await md.close();
+  await plan.close();
+}
+/** 세 번째 관리자 (이정민) API */
+export const planAdmin = async (): Promise<Admin> => Admin.open(PLAN_STATE);
