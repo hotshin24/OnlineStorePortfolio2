@@ -90,3 +90,11 @@ jobs:
         run: |
           git rev-parse HEAD
           if [ "$WHICH" = next ]; then python3 "$(git ls-files 'tools/pdfgen/ddl/*verify_next.py' | head -1)"; else python3 tools/pdfgen/ddl/verify.py; fi
+  p4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.ref }}" }
+      - name: 4차 금액 규칙과 자료가 든 DB에 얹기
+        run: git rev-parse HEAD && python3 tools/pdfgen/ddl/next/test_p4_upgrade.py
