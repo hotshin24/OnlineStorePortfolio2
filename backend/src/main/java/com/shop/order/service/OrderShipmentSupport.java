@@ -171,9 +171,10 @@ public class OrderShipmentSupport {
     /**
      * 받지 못한 수량을 다시 보내지 않고 취소 (배송 DC-128 A, 구현 IM-979). 호출자가 주문 행·주문 상품 상세를 잠근 뒤 부른다.
      * 취소로 끝나면 결품 취소, 이미 반품된 수량과 합쳐 끝나면 반품, 남은 수량이 있으면 상태 그대로(배송 완료 여부는 배송이 다시 판정).
+     * supplyDifficulty = 보내지 못해서 취소하는 것. 재고가 있는데 고객이 환불을 요청했으면 거짓이고, 공급이 어렵다고 적거나 알리지 않는다.
      */
     public void cancelMissing(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, int qty,
-                              long shipmentRequestId, long shipmentRequestItemId, String processKey, LocalDateTime now) {
+                              long shipmentRequestId, long shipmentRequestItemId, String processKey, boolean supplyDifficulty, LocalDateTime now) {
         OrderShipmentItem it = find(items, orderItemId);
         if (!java.util.Set.of("SHIPPED", "PURCHASE_CONFIRMED").contains(it.orderItemStatusCd) || it.canceledQty + it.returnedQty + qty > it.orderQty)
             throw new BusinessException(ErrorCode.MISSING_REFUND_NOT_ALLOWED, "주문 상품 " + orderItemId + "의 상태나 남은 수량이 달라 취소할 수 없습니다. 지금 " + it.orderItemStatusCd);
@@ -184,7 +185,7 @@ public class OrderShipmentSupport {
         c.beforeStatusCd = it.orderItemStatusCd;
         c.afterStatusCd = !finished ? it.orderItemStatusCd : it.returnedQty > 0 ? "RETURNED" : "CANCELED";
         c.rowVer = it.rowVer;
-        c.supplyDifficultyReasonCd = "OUT_OF_STOCK";
+        c.supplyDifficultyReasonCd = supplyDifficulty ? "OUT_OF_STOCK" : null;
         if (mapper.addItemShortage(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + orderItemId + "이 다른 처리에서 바뀌었습니다.");
         it.rowVer++;
@@ -203,7 +204,7 @@ public class OrderShipmentSupport {
             it.orderItemStatusCd = c.afterStatusCd;
         }
         summary.resummarize(o, items);
-        notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);
+        if (supplyDifficulty) notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);
     }
 
     /**

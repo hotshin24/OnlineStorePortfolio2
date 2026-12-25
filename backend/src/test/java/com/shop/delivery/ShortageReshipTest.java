@@ -663,7 +663,7 @@ class ShortageReshipTest {
     void refundMissingOnCustomerRequest() {
         Shipped s = deliveredTwo();
         long w = s.waybillIds().getFirst(), it = s.requestItemId();
-        confirmLine(w, it, 1, "COURIER_PARTIAL_LOSS", 0, null);
+        confirmLine(w, it, 1, "WAREHOUSE_OMISSION", 0, null);
         leaveStock(5);
         var q = quote(w, it, 1);
         assertThat(q).extracting("maxQty", "customerMaxQty").containsExactly(0, 1);
@@ -678,6 +678,17 @@ class ShortageReshipTest {
         assertThat(waybillItem(w, it)).containsEntry("CANCELED_INSTEAD_OF_RESHIPMENT_QTY", 0);
         assertThat(go.apply(ok, r -> {}).orderItemStatusCd()).isEqualTo("DELIVERED");
         assertThat(refunds(s.orderId())).isEqualTo(1);
+        assertThat(item(s.orderItemId())).as("고객이 요청한 환불은 공급 곤란이 아님").containsEntry("SUPPLY_DIFFICULTY_REASON_CD", null);
+        String notice = "SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ?";
+        assertThat(jdbc.queryForObject(notice, Integer.class, "ORD_SUPPLY_DIFFICULTY:" + s.orderItemId() + ":%")).isZero();
+
+        Shipped u = deliveredTwo();   // 운송 중 분실은 재발송할 길이 없어 재고가 있어도 근거 없이 환불한다
+        long uw = u.waybillIds().getFirst(), ui = u.requestItemId();
+        confirmLine(uw, ui, 1, "COURIER_PARTIAL_LOSS", 0, null);
+        var lost = quote(uw, ui, 1);
+        assertThat(lost).extracting("maxQty", "customerMaxQty", "reshippableQty").containsExactly(1, 1, 0);
+        assertThat(refund(uw, ui, 1, lost.rowVer(), lost.refundAmt()).orderItemStatusCd()).isEqualTo("DELIVERED");
+        assertThat(jdbc.queryForObject(notice, Integer.class, "ORD_SUPPLY_DIFFICULTY:" + u.orderItemId() + ":%")).isEqualTo(1);
 
         Shipped t = deliveredTwo();
         long v = t.waybillIds().getFirst();

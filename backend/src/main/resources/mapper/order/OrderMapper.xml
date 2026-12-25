@@ -272,7 +272,7 @@
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET CANCELED_QTY = CANCELED_QTY + #{qty},
                ORDER_ITEM_STATUS_CD = #{afterStatusCd},
-               SUPPLY_DIFFICULTY_REASON_CD = #{supplyDifficultyReasonCd},
+               SUPPLY_DIFFICULTY_REASON_CD = COALESCE(#{supplyDifficultyReasonCd}, SUPPLY_DIFFICULTY_REASON_CD),
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}

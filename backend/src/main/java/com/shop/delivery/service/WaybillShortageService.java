@@ -388,7 +388,7 @@ public class WaybillShortageService {
         List<OrderShipmentItem> items = p.k().items().get(l.orderId);
         // 키의 끝은 이 줄에서 환불한 수량의 누계라 같은 줄을 나눠 환불해도 겹치지 않는다
         String key = "MISSING_REFUND:" + waybillId + ":" + l.shipmentRequestItemId + ":" + (l.canceledInsteadOfReshipmentQty + in.qty());
-        orders.cancelMissing(o, items, l.orderItemId, in.qty(), l.shipmentRequestId, l.shipmentRequestItemId, key, now);
+        orders.cancelMissing(o, items, l.orderItemId, in.qty(), l.shipmentRequestId, l.shipmentRequestItemId, key, in.qty() <= q.maxQty(), now);
         if (mapper.addCanceledInsteadOfReshipment(new ItemQtyChange(waybillId, l.shipmentRequestItemId, in.qty(), l.rowVer)) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "이 상품의 수량이 다른 처리에서 바뀌었습니다.");
         OrderShipmentItem it = p.item();
@@ -415,7 +415,8 @@ public class WaybillShortageService {
         if (!Set.of("SHIPPED", "PURCHASE_CONFIRMED").contains(it.orderItemStatusCd))   // 배송 완료면 다른 상자나 재발송으로 다 받은 것
             throw new BusinessException(ErrorCode.MISSING_REFUND_NOT_ALLOWED, "주문 상품의 상태가 " + it.orderItemStatusCd + "라 환불할 미수령이 없습니다.");
         int left = l.confirmedShortageQty - l.shortageReshipmentRequestQty - l.canceledInsteadOfReshipmentQty;
-        int stock = Math.min(Math.max(left, 0), commitments.directlyAllocatableQty(l.skuId));
+        // 운송 중 분실은 1차에 재발송하는 길이 없어(사고 재발송은 2차) 재고가 있어도 재발송을 권하지 않는다
+        int stock = "WAREHOUSE_OMISSION".equals(l.shortageCauseCd) ? Math.min(Math.max(left, 0), commitments.directlyAllocatableQty(l.skuId)) : 0;
         int max = Math.max(0, Math.min(left, it.orderQty - it.canceledQty - it.returnedQty - claims.openQty(it.orderItemId)));
         int qty = wanted == null ? 0 : wanted, free = Math.min(max, Math.max(0, left - stock));
         Map<String, Object> nm = orders.itemNames(it.orderItemId);
