@@ -36,6 +36,9 @@ import java.util.TreeSet;
  * 창고 이동 (구현 결정 IM-283 A~IM-292 A, 재고 정책명세 "창고 이동"·"입고 예정", IC-358 C·IC-359 A·IC-361 B·IC-362 B·IC-436 A·IC-438 B·IC-466 B·IC-471 A·IC-473 A·IC-476 A).
  * <ul>
  *   <li>이동 1건 = 도착 창고 행의 입고 예정(유형 TRANSFER) 1행. 출발은 한 번(원장 키 TRANSFER_OUT:{입고 예정 ID}:{현재고 ID}), 도착 검수는 여러 번(요청 키마다 1행).</li>
+ *   <li>도착 기록과 주문 취소 결정은 따로다 (대기-58 B, 대기-61 A, STB-109). 도착은 언제나 그대로 적는다. 더 올 물건이 있는데 어떤 차례로도 취소를 피할 수 없으면,
+ *       모자라는 만큼의 도착 양품을 "검수 대기"로 두고(팔리지 않음) 주문은 그대로 기다린다. 담당자가 나머지를 기다리거나 {@link #confirmShortage}로 취소를 확정한다.
+ *       이동의 검수 대기 = 입고 − 검수 누계. 다음 도착, 정정, 확정, 접수 종료 때 다시 셈한다. 불량이나 출발 부족처럼 끝내 올 수 없는 수량은 지금까지처럼 바로 푼다(IC-471 A).</li>
  *   <li>출발: 부산 행의 결제 끝난 확보(할당)만 넘긴다(IM-292 A). 확보는 통째로만 넘기므로(활성 확보 UK, 전환 해제는 종결) 출발 수량 안에 들어가는 확보를
  *       출고 기한 → 확보 일시 순으로 고르고, 안 들어가면 건너뛴다(IM-285 A 반영 해석). 넘긴 확보는 도착 행의 입고 대기 대체 확보가 된다.</li>
  *   <li>도착 검수: 이동 입고 원장, 입고·검수 누계, 양품이 확보 전체를 채우면 실물 전환(입고 대기 → 할당, IM-286 A). 더 올 수량이 남은 확보보다 적으면 그 트랜잭션에서
@@ -56,7 +59,7 @@ public class StockTransferService {
                                String statusCd, String closeReasonCd, LocalDate plannedDt, LocalDate initialPlannedDt, String delayReasonCd,
                                int plannedQty, int shippedQty, int receivedQty, int inspectedNormalQty, int inspectedDefectiveQty, int committedQty,
                                Integer canceledQty, Integer lostQty, LocalDateTime shippedAt, LocalDateTime arrivalDueAt, LocalDateTime closedAt,
-                               LocalDateTime settledAt, long rowVer) {}
+                               LocalDateTime settledAt, long rowVer, int inspectionPendingQty) {}
 
     public record Moved(long orderItemId, long fromCommitmentId, long replacementCommitmentId, int qty) {}
 
@@ -67,6 +70,13 @@ public class StockTransferService {
     public record DispatchResult(TransferView transfer, long ledgerId, List<Moved> moved) {}
 
     public record ArrivalResult(TransferView transfer, long ledgerId, List<Converted> converted, List<Short> shortages, boolean replayed) {}
+
+    /** 취소 확정이나 접수 종료를 하면 풀릴 주문과 바로 나갈 주문 (저장하지 않음). heldQty = 지금 검수 대기로 둔 수량 */
+    public record ShortagePreview(int heldQty, int cancelQty, List<Allotted> cancels, List<Allotted> converts) {}
+
+    public record Allotted(long orderItemId, long stockCommitmentId, int qty) {}
+
+    public record ShortageResult(TransferView transfer, List<Converted> converted, List<Short> shortages) {}
 
     public record CloseResult(TransferView transfer, List<Converted> converted, List<Short> shortages) {}
 
@@ -82,9 +92,11 @@ public class StockTransferService {
     private final InventoryPolicy props;
     private final Clock clock;
     private final StockRowService stockRows;
+    private final TransferHolds holds;
 
     public StockTransferService(TransferMapper mapper, StockMapper stocks, TransferOutcomeHandler outcome, InventoryPolicy props, Clock clock,
-                                StockRowService stockRows) {
+                                StockRowService stockRows, TransferHolds holds) {
+        this.holds = holds;
         this.stockRows = stockRows;
         this.mapper = mapper;
         this.stocks = stocks;
@@ -235,28 +247,20 @@ public class StockTransferService {
         LocalDateTime now = now();
         stocks.lockStocks(List.of(p.stockId));
 
-        LedgerRow in = new LedgerRow();
-        in.stockId = p.stockId;
-        in.stockLedgerReasonCd = "TRANSFER_IN";
-        in.ledgerKeyVal = ledgerKey;
-        in.businessDt = now.toLocalDate();
-        in.normalDeltaQty = good;
-        in.defectiveDeltaQty = defective;
-        in.inboundPlanId = id;
-        stocks.insertLedger(in);
-        mapper.transferInStock(p.stockId, good, defective, now, new IdRow(p.stockId));
+        // 도착한 양품을 주문에 나눈다 (IC-471 A, IM-286 A, STB-104, STB-109). 끝내 올 수 없는 수량만 풀고, 곧 올 물건으로 채울 수 있으면 그만큼을 검수 대기로 둔다
+        List<TransferCommitment> waiting = lockedWaiting(id, waiting0);
+        int held = TransferHolds.held(p), capacity = p.transferShippedQty - lost - (p.receivedQty + good + defective);
+        List<Share> shares = share(prioritized(waiting), freeNormal(p) + held + good, capacity, urgent(waiting, p, now.toLocalDate()), true);
+        int hold = Math.max(waiting(shares) - capacity, 0);
 
-        // 검수 결과를 주문에 나눈다 (IC-471 A, IM-286 A): 양품과 더 올 수량을 넘는 만큼만 뒤에서부터 풀고, 남은 확보를 실물로 바꾼다
-        List<TransferCommitment> waiting = waiting0.isEmpty() ? List.of() : mapper.lockCommitments(ids(waiting0)).stream()
-                .filter(c -> "WAITING_INBOUND".equals(c.stockCommitmentStatusCd) && Objects.equals(c.inboundPlanId, id)).toList();
-        int avail = Math.max(Math.min(p.inspectedNormalQty + good - mapper.sumConverted(id), mapper.sellableQty(p.stockId)), 0);
-        int capacity = p.transferShippedQty - lost - (p.inspectedNormalQty + p.inspectedDefectiveQty + good + defective);
-        List<Share> shares = share(prioritized(waiting), avail, capacity, urgent(waiting, p, now.toLocalDate()));
+        int here = Math.min(Math.max(hold - held, 0), good);
+        LedgerRow in = TransferHolds.arrivalLedger(p, ledgerKey, good - here, here, defective, now, null);
+        stocks.insertLedger(in);
+        holds.moveHold(p, hold, now, "창고 이동 " + id + " 도착 " + (good + defective) + "장: 기다리는 주문 몫 다시 나눔");
+        mapper.transferInStock(p.stockId, held + good - hold, hold - held, defective, now, new IdRow(p.stockId));
         List<Short> shortages = releaseShort(id, shares, String.valueOf(in.stockLedgerId), now);
         List<Converted> converted = convert(p, shares, String.valueOf(in.stockLedgerId), now);
-        int conv = converted.stream().mapToInt(Converted::qty).sum();
-        int released = shortages.stream().mapToInt(Short::qty).sum();
-        if (mapper.updatePlanArrival(id, good, defective, -conv - released, now, new IdRow(id)) == 0)
+        if (mapper.updatePlanArrival(id, good + defective, held + good - hold, defective, -moved(converted, shortages), now, new IdRow(id)) == 0)
             throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
         outcome.stockSecured(converted.stream().map(Converted::orderItemId).toList(), now);
         return new ArrivalResult(view(mapper.findPlan(id)), in.stockLedgerId, converted, shortages, false);
@@ -285,59 +289,109 @@ public class StockTransferService {
             throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "도착을 받은 이동만 고칩니다.");
         LedgerRow live = mapper.findLiveArrivalLedger(id, ledgerId);
         if (live == null) throw invalid("이 이동의 살아 있는 도착 원장이 아닙니다: " + ledgerId);
-        int dN = good - live.normalDeltaQty, dD = defective - live.defectiveDeltaQty;
+        int dN = good - live.normalDeltaQty - live.inspectionPendingDeltaQty, dD = defective - live.defectiveDeltaQty;
         if (dN == 0 && dD == 0) throw invalid("바뀐 수량이 없습니다.");
         int lost = p.transferLostQty == null ? 0 : p.transferLostQty;
         int received = p.receivedQty + dN + dD;
         if (received < 1) throw invalid("정정 뒤 입고 누계가 1 이상이어야 합니다. 도착을 잘못 넣었으면 실사 조정으로 맞춥니다.");
         if (received + lost > p.transferShippedQty)
             throw new BusinessException(ErrorCode.TRANSFER_QTY_EXCEEDED, "입고 " + received + "이 출발 수량 " + p.transferShippedQty + "을 넘습니다.");
-        int converted = mapper.sumConverted(id);
-        if (p.inspectedNormalQty + dN < converted)
+        int converted = mapper.sumConverted(id), held = TransferHolds.held(p);
+        if (p.inspectedNormalQty + held + dN < converted)
             throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "이미 주문에 넘긴 양품 " + converted + "개보다 적게 고칠 수 없습니다.");
-        int capacity = p.transferShippedQty - lost - (p.inspectedNormalQty + p.inspectedDefectiveQty + dN + dD);
-        if (p.committedQty > capacity)
-            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "늘리면 기다리는 주문 확보 " + p.committedQty + "개가 더 올 수량 " + capacity + "개를 넘습니다. 접수 종료 뒤 고쳐 주세요.");
         LocalDateTime now = now();
         stocks.lockStocks(List.of(p.stockId));
-        if (mapper.correctTransferStock(p.stockId, dN, dD, now, new IdRow(p.stockId)) == 0)
+        // 기다리는 확보가 더 올 수량을 넘으면 그만큼을 검수 대기로 둔다 (STB-109). 둘 양품이 없으면 막는다
+        int capacity = p.transferShippedQty - lost - received, hold = Math.max(p.committedQty - capacity, 0), free = freeNormal(p) + held + dN;
+        if (free < 0) throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "도착 창고의 판매 가능 수량보다 많이 줄일 수 없습니다.");
+        if (hold > free)
+            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "늘리면 기다리는 주문 확보 " + p.committedQty + "개가 더 올 수량 " + capacity + "개를 넘습니다. 접수 종료 뒤 고쳐 주세요.");
+        if (mapper.correctTransferStock(p.stockId, held + dN - hold, hold - held, dD, now, new IdRow(p.stockId)) == 0)
             throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "도착 창고의 판매 가능 수량(또는 불량 수량)보다 많이 줄일 수 없습니다.");
-        LedgerRow rev = arrivalLedger(p, "REVERSAL:" + live.stockLedgerId, -live.normalDeltaQty, -live.defectiveDeltaQty, now, n);
-        rev.reversedStockLedgerId = live.stockLedgerId;
-        stocks.insertLedger(rev);
-        Long repId = null;
-        if (good + defective > 0) {
-            LedgerRow rep = arrivalLedger(p, "REPOST:" + live.stockLedgerId, good, defective, now, n);
-            rep.repostedFromStockLedgerId = live.stockLedgerId;
-            stocks.insertLedger(rep);
-            repId = rep.stockLedgerId;
-        }
-        if (mapper.correctPlanArrival(id, dN, dD, now, new IdRow(id)) == 0)
+        int here = Math.min(Math.max(hold - (held - live.inspectionPendingDeltaQty), 0), good);
+        LedgerRow[] w = holds.repost(p, live, good - here, here, defective, now, n);
+        holds.moveHold(p, hold, now, n);
+        if (mapper.correctPlanArrival(id, dN + dD, held + dN - hold, dD, now, new IdRow(id)) == 0)
             throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
-        return new CorrectionResult(view(mapper.findPlan(id)), rev.stockLedgerId, repId, dN, dD);
+        return new CorrectionResult(view(mapper.findPlan(id)), w[0].stockLedgerId, w[1] == null ? null : w[1].stockLedgerId, dN, dD);
     }
 
-    private static LedgerRow arrivalLedger(TransferPlanRow p, String key, int normal, int defective, LocalDateTime now, String note) {
-        LedgerRow r = new LedgerRow();
-        r.stockId = p.stockId;
-        r.stockLedgerReasonCd = "TRANSFER_IN";
-        r.ledgerKeyVal = key;
-        r.businessDt = now.toLocalDate();
-        r.normalDeltaQty = normal;
-        r.defectiveDeltaQty = defective;
-        r.inboundPlanId = p.inboundPlanId;
-        r.reasonNoteCn = note;
-        return r;
+    // ---------------------------------------------------------------- 검수 대기로 둔 도착분 (STB-109)
+
+    /** 이 이동으로 들어온 정상 가운데 아직 주문에 넘기지 않았고 팔리지도 않은 수량. 현재고를 잠근 뒤 읽는다 */
+    private int freeNormal(TransferPlanRow p) {
+        return Math.max(Math.min(p.inspectedNormalQty - mapper.sumConverted(p.inboundPlanId), mapper.sellableQty(p.stockId)), 0);
+    }
+
+    private List<TransferCommitment> lockedWaiting(long id, List<TransferCommitment> seen) {
+        return seen.isEmpty() ? List.of() : mapper.lockCommitments(ids(seen)).stream()
+                .filter(c -> "WAITING_INBOUND".equals(c.stockCommitmentStatusCd) && Objects.equals(c.inboundPlanId, id)).toList();
+    }
+
+    private static int moved(List<Converted> converted, List<Short> shortages) {
+        return converted.stream().mapToInt(Converted::qty).sum() + shortages.stream().mapToInt(Short::qty).sum();
+    }
+
+    /** 취소 확정(closing = false)이나 접수 종료(true)를 지금 하면 어떻게 나뉘는지. 저장하지 않는다 */
+    @Transactional(readOnly = true)
+    public ShortagePreview previewShortage(long id, boolean closing) {
+        TransferPlanRow p = found(id);
+        if (!OPEN.contains(p.inboundPlanStatusCd)) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이미 닫힌 이동입니다.");
+        List<Share> shares = decide(p, mapper.findWaiting(id), closing, now().toLocalDate());
+        List<Allotted> cancels = new ArrayList<>(), converts = new ArrayList<>();
+        for (Share x : shares) {
+            if (x.release > 0) cancels.add(new Allotted(x.commitment.orderItemId, x.commitment.stockCommitmentId, x.release));
+            if (x.convert > 0) converts.add(new Allotted(x.commitment.orderItemId, x.commitment.stockCommitmentId, x.convert));
+        }
+        return new ShortagePreview(TransferHolds.held(p), cancels.stream().mapToInt(Allotted::qty).sum(), cancels, converts);
+    }
+
+    private List<Share> decide(TransferPlanRow p, List<TransferCommitment> waiting, boolean closing, LocalDate today) {
+        int lost = p.transferLostQty == null ? 0 : p.transferLostQty;
+        return share(prioritized(waiting), freeNormal(p) + TransferHolds.held(p), closing ? 0 : p.transferShippedQty - lost - p.receivedQty, closing ? Set.of() : urgent(waiting, p, today), false);
+    }
+
+    /**
+     * 담당자의 취소 확정 (대기-58 B, STB-109): 검수 대기로 둔 물건을 정상으로 바꿔 주문에 나누고, 채우지 못하는 만큼만 취소·환불한다.
+     * 화면에서 본 취소 수량이 지금과 다르면(그 사이 고객이 취소했거나 더 도착함) 아무것도 하지 않고 409와 지금 수량을 돌려준다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ShortageResult confirmShortage(long id, int cancelQty, String reason) {
+        requireAdmin();
+        String note = reason == null ? "" : reason.strip();
+        if (note.isEmpty() || note.length() > 334) throw invalid("사유는 1~334자입니다.");
+        found(id);
+        List<TransferCommitment> waiting0 = mapper.findWaiting(id);
+        outcome.lock(orderItemIds(waiting0));
+        TransferPlanRow p = locked(id);
+        int held = TransferHolds.held(p);
+        if (!OPEN.contains(p.inboundPlanStatusCd) || held == 0) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "확인을 기다리는 도착 수량이 없습니다.");
+        LocalDateTime now = now();
+        stocks.lockStocks(List.of(p.stockId));
+        List<Share> shares = decide(p, lockedWaiting(id, waiting0), false, now.toLocalDate());
+        int cancel = shares.stream().mapToInt(x -> x.release).sum();
+        if (cancel != cancelQty)
+            throw new BusinessException(ErrorCode.TRANSFER_SHORTAGE_UNCONFIRMED, "그 사이 바뀌어 지금 취소될 수량은 " + cancel + "장입니다. 다시 보고 정해 주세요.", Map.of("cancelQty", cancel));
+        String suffix = String.valueOf(holds.moveHold(p, 0, now, note));
+        if (mapper.correctTransferStock(p.stockId, held, -held, 0, now, new IdRow(p.stockId)) == 0)
+            throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "도착 창고 수량이 바뀌었습니다.");
+        List<Short> shortages = releaseShort(id, shares, suffix, now);
+        List<Converted> converted = convert(p, shares, suffix, now);
+        if (mapper.releaseHold(id, held, -moved(converted, shortages), now, new IdRow(id)) == 0)
+            throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
+        outcome.stockSecured(converted.stream().map(Converted::orderItemId).toList(), now);
+        return new ShortageResult(view(mapper.findPlan(id)), converted, shortages);
     }
 
     // ---------------------------------------------------------------- 접수 종료
 
     /**
+     * 취소될 주문이 있으면 화면에서 본 취소 수량(cancelQty)이 지금과 같아야 닫는다. 다르거나 없으면 409와 지금 수량 (대기-58 B, STB-109).
      * 접수 종료 (IM-287 A ①): 남은 양품만큼 주문에 넘기고 나머지 확보를 검수 양품 부족으로 풀고(IC-471 A) 상태·종료 사유(IC-435 A, IC-477 A)를 정한다. 출발 전이면 등록 취소(입고 계획 철회).
      * 입고 = 출발이면 수량 정리까지 한 번에(취소 = 예정 − 출발, 분실 0). 아니면 분실 정리를 기다린다.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public CloseResult close(long id) {
+    public CloseResult close(long id, Integer cancelQty) {
         requireAdmin();
         TransferPlanRow p0 = found(id);
         List<TransferCommitment> waiting0 = mapper.findWaiting(id);
@@ -345,19 +399,27 @@ public class StockTransferService {
         TransferPlanRow p = locked(id);
         if (!OPEN.contains(p.inboundPlanStatusCd)) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이미 닫힌 이동입니다.");
         LocalDateTime now = now();
-        List<TransferCommitment> waiting = waiting0.isEmpty() ? List.of() : mapper.lockCommitments(ids(waiting0)).stream()
-                .filter(c -> "WAITING_INBOUND".equals(c.stockCommitmentStatusCd) && Objects.equals(c.inboundPlanId, id)).toList();
-        // 남은 양품이 있으면 그만큼은 주문에 넘기고 나머지만 푼다 (IC-471 A). 더 올 수량은 0
+        List<TransferCommitment> waiting = lockedWaiting(id, waiting0);
+        // 검수 대기로 둔 것을 정상으로 돌리고(STB-109), 남은 양품이 있으면 그만큼은 주문에 넘기고 나머지만 푼다 (IC-471 A). 더 올 수량은 0
         stocks.lockStocks(List.of(p.stockId));
-        int left = Math.max(Math.min(p.inspectedNormalQty - mapper.sumConverted(id), mapper.sellableQty(p.stockId)), 0);
-        List<Share> shares = share(prioritized(waiting), left, 0, Set.of());
+        List<Share> shares = decide(p, waiting, true, now.toLocalDate());
+        int cancel = shares.stream().mapToInt(x -> x.release).sum();
+        if (cancel != (cancelQty == null ? 0 : cancelQty))
+            throw new BusinessException(ErrorCode.TRANSFER_SHORTAGE_UNCONFIRMED, "접수를 닫으면 " + cancel + "장이 주문에서 취소되고 환불됩니다. 확인한 뒤 닫아 주세요.", Map.of("cancelQty", cancel));
+        int held = TransferHolds.held(p);
+        if (held > 0) {
+            holds.moveHold(p, 0, now, "창고 이동 " + id + " 접수 종료");
+            if (mapper.correctTransferStock(p.stockId, held, -held, 0, now, new IdRow(p.stockId)) == 0)
+                throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "도착 창고 수량이 바뀌었습니다.");
+            p.inspectedNormalDelta = held;
+        }
         List<Short> shortages = releaseShort(id, shares, "CLOSE", now);
         List<Converted> converted = convert(p, shares, "CLOSE", now);
         boolean received = p.receivedQty > 0;
         p.inboundPlanStatusCd = received ? "COMPLETED" : "CANCELED";
         p.inboundPlanCloseReasonCd = !received ? "PLAN_REVOKED" : p.receivedQty == p.transferShippedQty ? "FULL_RECEIPT" : "TRANSFER_SHORTAGE";
         p.closedAt = now;
-        p.committedDelta = -shortages.stream().mapToInt(Short::qty).sum() - converted.stream().mapToInt(Converted::qty).sum();
+        p.committedDelta = -moved(converted, shortages);
         if (p.receivedQty == p.transferShippedQty) {   // 출발 전 취소 포함: 분실 없음
             p.unreceivedCanceledQty = p.plannedQty - p.transferShippedQty;
             p.rolledOverQty = 0;
@@ -470,11 +532,17 @@ public class StockTransferService {
      * ③ ②로도 양품이 남았는데 어느 확보에도 모자라 기다리는 수량이 더 올 수량을 넘으면(CK_INV_INBOUND_PLAN_TRANSFER_COMMITTED가 막음) 푸는 수량이 적은 쪽을 고른다:
      *    한 확보를 남은 양품에 맞춰 줄여 바꾸거나, 넘는 만큼만 풀고 계속 기다리거나. 같으면 바로 보낼 수 있는 앞쪽.
      *
+     * hold이면 ③에서 풀지 않는다(STB-109). 부르는 쪽이 기다리는 수량 − 더 올 수량만큼을 검수 대기로 둔다. ①이 있어 그 수량은 늘 남은 양품 안이다.
+     *
      * @param normal   아직 주문에 넘기지 않은 검수 양품
      * @param capacity 더 올 수량 (접수 종료면 0)
      * @param urgent   나머지를 기다리면 출고 기한을 넘기는 확보 ID
      */
     static List<Share> share(List<TransferCommitment> order, int normal, int capacity, Set<Long> urgent) {
+        return share(order, normal, capacity, urgent, false);
+    }
+
+    static List<Share> share(List<TransferCommitment> order, int normal, int capacity, Set<Long> urgent, boolean hold) {
         List<Share> out = order.stream().map(Share::new).toList();
         releaseBack(out, waiting(out) - normal - capacity);
         List<Share> first = withoutCancel(out, normal, capacity, urgent);
@@ -484,7 +552,7 @@ public class StockTransferService {
             left -= x.waiting();
             x.convert = x.waiting();
         }
-        int over = waiting(out) - capacity;
+        int over = hold ? 0 : waiting(out) - capacity;
         if (over > 0) {
             Share small = null;
             for (Share x : out) if (x.waiting() > 0 && (small == null || x.waiting() <= small.waiting())) small = x;
@@ -552,7 +620,7 @@ public class StockTransferService {
         return out;
     }
 
-    private static int waiting(List<Share> shares) {
+    static int waiting(List<Share> shares) {
         return shares.stream().mapToInt(Share::waiting).sum();
     }
 
@@ -627,7 +695,7 @@ public class StockTransferService {
     }
 
     private ArrivalResult replay(long id, int good, int defective, LedgerRow done) {
-        if (!Objects.equals(done.inboundPlanId, id) || done.normalDeltaQty != good || done.defectiveDeltaQty != defective)
+        if (!Objects.equals(done.inboundPlanId, id) || done.normalDeltaQty + done.inspectionPendingDeltaQty != good || done.defectiveDeltaQty != defective)
             throw new BusinessException(ErrorCode.TRANSFER_REQUEST_KEY_REUSED, "같은 요청 키로 다른 도착 검수가 이미 있습니다.");
         return new ArrivalResult(view(mapper.findPlan(id)), done.stockLedgerId, List.of(), List.of(), true);
     }
@@ -669,7 +737,7 @@ public class StockTransferService {
         return new TransferView(p.inboundPlanId, p.skuId, p.fromWarehouseId, p.toWarehouseId, p.fromStockId, p.stockId, p.inboundRoundSn,
                 p.inboundPlanStatusCd, p.inboundPlanCloseReasonCd, p.plannedDt, p.initialPlannedDt, p.delayReasonCd, p.plannedQty, p.transferShippedQty,
                 p.receivedQty, p.inspectedNormalQty, p.inspectedDefectiveQty, p.committedQty, p.unreceivedCanceledQty, p.transferLostQty,
-                p.shippedAt, p.transferArrivalDueAt, p.closedAt, p.qtySettledAt, p.rowVer);
+                p.shippedAt, p.transferArrivalDueAt, p.closedAt, p.qtySettledAt, p.rowVer, TransferHolds.held(p));
     }
 
     private LocalDateTime now() {

@@ -24,6 +24,8 @@ public interface StockMoveAdminMapper {
         public String skuNo;
         public boolean overdue;
         public boolean lossPending;
+        /** 도착했는데 취소할지 기다릴지 정하지 않은 수량이 있음 (STB-109) */
+        public boolean decisionPending;
         public LocalDateTime now;
     }
 

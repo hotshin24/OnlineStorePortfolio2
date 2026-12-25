@@ -105,4 +105,20 @@ class TransferShareTest {
         }
         return false;
     }
+
+    @Test
+    @DisplayName("검수 대기로 두는 방식 (STB-109): 끝내 모자란 수량만 풀고, 남는 몫은 기다린다. 둘 수량은 늘 남은 양품 안이고 두지 않아도 되면 0이다")
+    void hold() {
+        for (int a = 0; a <= 4; a++) for (int b = 0; b <= 4; b++) for (int c = 0; c <= 4; c++)
+            for (int normal = 0; normal <= 7; normal++) for (int cap = 0; cap <= 6; cap++) {
+                List<StockTransferService.Share> s = StockTransferService.share(waiting(a + " " + b + " " + c), normal, cap, Set.of(), true);
+                int all = a + b + c, released = s.stream().mapToInt(x -> x.release).sum(), converted = s.stream().mapToInt(x -> x.convert).sum();
+                String at = a + " " + b + " " + c + ", 양품 " + normal + ", 더 올 " + cap;
+                assertThat(released).as(at).isEqualTo(Math.max(all - normal - cap, 0));
+                int hold = Math.max(StockTransferService.waiting(s) - cap, 0);
+                assertThat(hold).as(at).isBetween(0, normal - converted);
+                assertThat(released + converted + StockTransferService.waiting(s)).as(at).isEqualTo(all);
+            }
+    }
+
 }

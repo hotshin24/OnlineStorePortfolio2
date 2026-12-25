@@ -89,13 +89,17 @@ public class AdminStockTransferController {
         return ResponseEntity.status(r.replayed() ? HttpStatus.OK : HttpStatus.CREATED).body(r);
     }
 
+    /** 취소될 주문이 있으면 화면에서 본 취소 수량이 있어야 닫는다. 없거나 다르면 409 TRANSFER_SHORTAGE_UNCONFIRMED와 cancelQty (STB-109) */
+    public record CloseRequest(Integer cancelQty) {}
+
     @PostMapping("/{id}/close")
     @AdminPermission(menu = "INV_STOCK", action = "WRITE")
-    public StockTransferService.CloseResult close(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id) {
+    public StockTransferService.CloseResult close(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
+                                                  @RequestBody(required = false) CloseRequest b) {
         StockTransferService.TransferView v = transfers.detail(id).transfer();
         scope(p, id, v.shippedQty() > 0);   // 출발 전 = 등록 취소는 출발 창고, 출발 뒤 = 접수 종료는 도착 창고
-        StockTransferService.CloseResult r = transfers.close(id);
-        log(p, req, id, v.shippedQty() > 0 ? "창고 이동 접수 종료" : "창고 이동 등록 취소", Map.of());
+        StockTransferService.CloseResult r = transfers.close(id, b == null ? null : b.cancelQty());
+        log(p, req, id, v.shippedQty() > 0 ? "창고 이동 접수 종료" : "창고 이동 등록 취소", b == null || b.cancelQty() == null ? Map.of() : Map.of("취소수량", b.cancelQty()));
         return r;
     }
 
@@ -109,6 +113,27 @@ public class AdminStockTransferController {
         scope(p, id, true);
         StockTransferService.CorrectionResult r = transfers.correctArrival(id, b.ledgerId(), b.goodQty(), b.defectiveQty(), b.reason());
         log(p, req, id, "창고 이동 도착 정정", Map.of("원장ID", b.ledgerId(), "정상", b.goodQty(), "불량", b.defectiveQty()));
+        return r;
+    }
+
+    /** 취소 확정(기본)이나 접수 종료(closing=true)를 지금 하면 취소될 주문과 수량 (대기-58 B, STB-109). 저장하지 않는다 */
+    @GetMapping("/{id}/shortage-preview")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
+    public StockTransferService.ShortagePreview previewShortage(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestParam(defaultValue = "false") boolean closing) {
+        scope(p, id, true);
+        return transfers.previewShortage(id, closing);
+    }
+
+    /** cancelQty는 화면에서 본 취소 수량. 지금과 다르면 409와 지금 수량 */
+    public record ShortageConfirmRequest(@Min(0) int cancelQty, String reason) {}
+
+    @PostMapping("/{id}/shortage-confirmation")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
+    public StockTransferService.ShortageResult confirmShortage(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
+                                                               @Valid @RequestBody ShortageConfirmRequest b) {
+        scope(p, id, true);
+        StockTransferService.ShortageResult r = transfers.confirmShortage(id, b.cancelQty(), b.reason());
+        log(p, req, id, "창고 이동 부족분 취소 확정", Map.of("취소수량", b.cancelQty()));
         return r;
     }
 
@@ -131,9 +156,10 @@ public class AdminStockTransferController {
                                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate plannedTo,
                                                 @RequestParam(required = false) String styleNo, @RequestParam(required = false) String skuNo,
                                                 @RequestParam(defaultValue = "false") boolean overdue, @RequestParam(defaultValue = "false") boolean lossPending,
+                                                @RequestParam(defaultValue = "false") boolean decisionPending,
                                                 @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
         return queries.transfers(new AdminStockMoveQueryService.TransferSearch(status, fromWarehouseId, toWarehouseId, plannedFrom, plannedTo, styleNo, skuNo,
-                overdue, lossPending), page, size, authz.warehouseScopes(p.adminUserId()));
+                overdue, lossPending, decisionPending), page, size, authz.warehouseScopes(p.adminUserId()));
     }
 
     /** 상세 (구현 IM-589 A): 걸린 주문 확보(주문번호)와 원장 포함 */

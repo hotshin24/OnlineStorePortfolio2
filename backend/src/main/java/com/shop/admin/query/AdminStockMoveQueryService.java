@@ -37,7 +37,11 @@ public class AdminStockMoveQueryService {
     static final Set<String> STATUSES = Set.of("PLANNED", "PARTIALLY_RECEIVED", "COMPLETED", "CANCELED");
 
     public record TransferSearch(String status, Long fromWarehouseId, Long toWarehouseId, LocalDate plannedFrom, LocalDate plannedTo,
-                                 String styleNo, String skuNo, boolean overdue, boolean lossPending) {}
+                                 String styleNo, String skuNo, boolean overdue, boolean lossPending, boolean decisionPending) {
+        public TransferSearch(String status, Long fromWarehouseId, Long toWarehouseId, LocalDate plannedFrom, LocalDate plannedTo, String styleNo, String skuNo, boolean overdue, boolean lossPending) {
+            this(status, fromWarehouseId, toWarehouseId, plannedFrom, plannedTo, styleNo, skuNo, overdue, lossPending, false);
+        }
+    }
 
     public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items) {}
 
@@ -71,6 +75,7 @@ public class AdminStockMoveQueryService {
         f.skuNo = blank(s.skuNo());
         f.overdue = s.overdue();
         f.lossPending = s.lossPending();
+        f.decisionPending = s.decisionPending();
         f.now = now();
         long total = mapper.countTransfers(f);
         return new Page(pg, sz, total, total == 0 ? List.of() : mapper.findTransfers(f, (pg - 1) * sz, sz));

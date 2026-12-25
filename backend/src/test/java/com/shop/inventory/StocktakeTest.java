@@ -238,7 +238,7 @@ class StocktakeTest {
         TransferView t = as(22, () -> transfers.register(1, BSN, ICH, 15, LocalDate.of(2026, 12, 8)));
         as(22, () -> transfers.dispatch(t.inboundPlanId(), 15));
         as(21, () -> transfers.arrive(t.inboundPlanId(), 3, 0, UUID.randomUUID().toString()));
-        as(21, () -> transfers.close(t.inboundPlanId()));
+        as(21, () -> transfers.close(t.inboundPlanId(), null));
         assertError(() -> as(21, () -> transfers.settleLoss(t.inboundPlanId(), "운송사 분실 확인", null)), ErrorCode.TRANSFER_LOSS_APPROVAL_REQUIRED);
         var loss = as(22, () -> transfers.settleLoss(t.inboundPlanId(), "운송사 분실 확인", 21L));
         assertThat(loss.transfer().lostQty()).isEqualTo(12);
