@@ -50,7 +50,7 @@ class My:
 
 
 def start():
-    pw = secrets.token_hex(12)
+    pw = secrets.token_hex(12); open('/tmp/s15pw','w').write(pw)
     subprocess.run(['docker', 'rm', '-f', '-v', NAME], capture_output=True)
     subprocess.run(['docker', 'run', '-d', '--name', NAME, '-e', f'MYSQL_ROOT_PASSWORD={pw}', '-e', 'TZ=Asia/Seoul',
                     '-v', os.path.join(ROOT, 'db', 'conf', 'my.cnf') + ':/etc/mysql/conf.d/shop.cnf:ro', IMAGE], check=True, capture_output=True)
