@@ -78,16 +78,10 @@ public class FabricService {
         x.put("stopDetail", f.fabricStopReasonCn);
         x.put("successorId", f.successorFabricId);
         x.put("successorCode", f.successorFabricCd);
-        // 혼용률을 고치면 내려갈 기능성 표시: 이 원단을 시험한 것과, 이 원단을 쓰는 상품의 완제품 시험
-        x.put("claimsToStop", mapper.findPostedByFabric(id).stream().map(c -> {
-            Map<String, Object> y = new LinkedHashMap<>();
-            y.put("claimId", c.styleFunctionalClaimId);
-            y.put("styleId", c.styleId);
-            y.put("styleNo", c.styleNo);
-            y.put("type", c.functionalClaimCd);
-            y.put("text", c.claimTextCn);
-            return y;
-        }).toList());
+        // 혼용률을 고치면 바로 내려갈 표시(이 원단을 시험한 것)와 다시 봐야 할 표시(이 원단을 쓰는 상품의 완제품 시험)
+        List<Claim> posted = mapper.findPostedByFabric(id);
+        x.put("claimsToStop", posted.stream().filter(c -> c.fabricId != null).map(FabricService::claim).toList());
+        x.put("claimsToReview", posted.stream().filter(c -> c.fabricId == null).map(FabricService::claim).toList());
         x.put("styles", mapper.findStylesOf(id).stream().map(FabricService::ref).toList());
         return x;
     }
@@ -133,6 +127,16 @@ public class FabricService {
         x.put("used", "Y".equals(f.useYn));
         x.put("outdatedStyleCnt", f.outdatedStyleCnt);
         return x;
+    }
+
+    private static Map<String, Object> claim(Claim c) {
+        Map<String, Object> y = new LinkedHashMap<>();
+        y.put("claimId", c.styleFunctionalClaimId);
+        y.put("styleId", c.styleId);
+        y.put("styleNo", c.styleNo);
+        y.put("type", c.functionalClaimCd);
+        y.put("text", c.claimTextCn);
+        return y;
     }
 
     private static Map<String, Object> ref(StyleRef r) {

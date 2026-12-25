@@ -220,6 +220,8 @@ class FabricClaimTest {
         assertThatThrownBy(() -> as(B, () -> styleFabrics.verify(COAT, new VerifyInput(SHELL, List.of()), B))).isInstanceOf(RowVersionConflictException.class);
         long finished = draft("WATER_REPELLENT", null, null);
         post(finished);
+        assertThat(styleFabrics.list(COAT).get("waiting")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST).singleElement()
+                .satisfies(w -> assertThat((List<?>) ((Map<?, ?>) w).get("claimsToStop")).hasSize(2));
         assertThat(verify(SHELL)).containsExactlyInAnyOrder(POSTED, finished);   // 완제품을 시험한 표시도 원단이 바뀌면 근거가 사라진다
         assertThat(shown("ITEM_NOTICE")).contains("\"소재\": \"겉감 면 100%\"");
         assertThat(state(POSTED)).isEqualTo("STOPPED/FABRIC_CHANGED");
@@ -232,9 +234,16 @@ class FabricClaimTest {
         // 같은 원단을 이름만 바꿔 다시 확인하면 내리지 않는다
         run(A, () -> styleFabrics.save(COAT, new SaveInput(SHELL, List.of(), List.of(new RowInput(COTTON, "몸판", null, null, null, null, null))), A));
         assertThat(verify(SHELL)).isEmpty();
-        assertThat(fabrics.detail(COTTON).get("claimsToStop")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST).hasSize(1);
+        assertThat(fabrics.detail(COTTON).get("claimsToReview")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST).hasSize(1);
         run(A, () -> fabrics.changeComposition(COTTON, new CompositionInput(ver(COTTON), List.of(new Part("COTTON", 90), new Part("NYLON", 10)), "바뀜"), A));
-        assertThat(state(again)).isEqualTo("STOPPED/FABRIC_CHANGED");
+        // 원단만 고친 때는 이 상품이 새 원단으로 만들어졌는지 모른다: 보인 채 알리고, 상품에서 새 버전을 확인하면 내린다
+        assertThat(state(again)).isEqualTo("POSTED/-");
+        @SuppressWarnings("unchecked") var items = (List<Map<String, Object>>) claims.list(COAT, A).get("items");
+        assertThat(items).filteredOn(x -> x.get("claimId").equals(again)).extracting(x -> x.get("reviewNeeded")).containsExactly(true);
+        run(A, () -> fabrics.attachEvidence(COTTON, ver(COTTON), fabrics.upload(COTTON, pdf()), A));
+        run(B, () -> fabrics.verify(COTTON, ver(COTTON), B));
+        write(SHELL, COTTON);
+        assertThat(verify(SHELL)).containsExactly(again);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_FABRIC WHERE STYLE_FABRIC_ID = 1 AND APPLIED_END_AT = ?", Integer.class, NOW)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 1 AND STYLE_DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE' AND CONTENT_JSON LIKE '%울 70%'", Integer.class)).isGreaterThanOrEqualTo(1);   // 앞서 보인 글은 남는다
     }
@@ -377,6 +386,18 @@ class FabricClaimTest {
         if (failed.isEmpty()) assertThat(fabrics.outdated(null, null).items()).extracting(x -> x.get("fabricId")).contains(COTTON);
         else assertThat(seen(SHELL, true)).hasSize(1);
         noStaleClaim();
+    }
+
+    @Test
+    @DisplayName("동시: 완제품 표시의 승인과 상품의 원단 확인이 겹치면 게시된 채 남지 않는다")
+    void approveWhileStyleFabricChanges() throws Exception {
+        write(SHELL, COTTON);
+        long id = draft("WATER_REPELLENT", null, null);
+        run(A, () -> claims.requestReview(COAT, id, 0, A));
+        List<Seen> s = seen(SHELL, true);
+        List<Throwable> failed = both(() -> run(B, () -> claims.approve(COAT, id, 1, B)), () -> run(B, () -> styleFabrics.verify(COAT, new VerifyInput(SHELL, s), B)));
+        assertThat(state(id)).isEqualTo(failed.isEmpty() ? "STOPPED/FABRIC_CHANGED" : "DRAFT/-");   // 승인이 나중이면 거절
+        assertThat(claims.posted(COAT)).isEmpty();
     }
 
     @Test

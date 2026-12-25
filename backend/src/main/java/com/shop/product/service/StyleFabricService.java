@@ -48,8 +48,10 @@ public class StyleFabricService {
     private final EvidenceFiles files;
     private final CodeCache codes;
     private final AdminWorkLog workLog;
+    private final java.time.Clock clock;
 
-    public StyleFabricService(FabricMapper mapper, FunctionalClaimService claims, MaterialDisplay display, DisplayPublisher publisher, DisplayVersioner versioner, EvidenceFiles files, CodeCache codes, AdminWorkLog workLog) {
+    public StyleFabricService(FabricMapper mapper, FunctionalClaimService claims, MaterialDisplay display, DisplayPublisher publisher, DisplayVersioner versioner, EvidenceFiles files, CodeCache codes, AdminWorkLog workLog, java.time.Clock clock) {
+        this.clock = clock;
         this.mapper = mapper;
         this.claims = claims;
         this.display = display;
@@ -75,6 +77,18 @@ public class StyleFabricService {
         x.put("rows", all.stream().map(StyleFabricService::view).toList());
         x.put("textNow", display.text(styleId, now, colors));
         x.put("textAfter", waiting.isEmpty() ? null : display.text(styleId, after, colors));
+        List<Claim> posted = mapper.findPosted(styleId, java.time.LocalDate.now(clock));
+        x.put("waiting", waiting.stream().map(StyleFabric::slot).distinct().map(slot -> {
+            List<StyleFabric> in = waiting.stream().filter(r -> r.slot().equals(slot)).toList(), old = now.stream().filter(r -> r.slot().equals(slot)).toList(), then = new ArrayList<>(now.stream().filter(r -> !r.slot().equals(slot)).toList());
+            then.addAll(in);
+            StyleFabric one = in.getFirst();
+            Map<String, Object> y = new LinkedHashMap<>();
+            y.put("colorId", one.styleColorId);
+            y.put("piece", one.pieceSn);
+            y.put("part", one.fabricPartCd);
+            y.put("claimsToStop", claims.wouldStop(posted, then, !old.isEmpty() && !same(old, in)));
+            return y;
+        }).toList());
         x.put("outdated", now.stream().anyMatch(r -> !r.fabricCompositionVer.equals(r.currentVer)));
         x.put("pieces", mapper.findPieces(styleId).stream().map(p -> {
             Map<String, Object> y = new LinkedHashMap<>();
