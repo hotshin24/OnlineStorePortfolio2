@@ -198,4 +198,40 @@ class SumChecksDbTest {
             assertThat(plan).as(plan.toString()).allSatisfy(x -> assertThat(x.get("type")).as(x.toString()).isIn("range", "eq_ref", "ref", "const"));
         }
     }
+
+    /** 나누기 전에 돌던 조회문 그대로 (OrderCheckMapper.xml, STB-30 전) */
+    static final Map<String, String> BEFORE_SPLIT = Map.of(
+            "ITEM_PRICE_OWNERSHIP", "SELECT CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID JOIN PRD_SKU k ON k.SKU_ID = i.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID"
+                    + " JOIN PRD_PRICE_HIST h ON h.PRICE_HIST_ID = i.PRICE_HIST_ID WHERE c.STYLE_ID <> i.STYLE_ID OR h.STYLE_ID <> i.STYLE_ID OR o.ORDERED_AT < h.APPLY_START_AT OR (h.APPLY_END_AT IS NOT NULL AND o.ORDERED_AT >= h.APPLY_END_AT) OR NOT (i.SALE_PRICE_AMT <=> h.SALE_PRICE_AMT)",
+            "ORDERED_BEFORE_DISPLAY", "SELECT CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID JOIN PRD_STYLE s ON s.STYLE_ID = i.STYLE_ID JOIN PRD_SKU k ON k.SKU_ID = i.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID"
+                    + " WHERE s.FIRST_DISPLAYED_AT IS NULL OR c.FIRST_DISPLAYED_AT IS NULL OR o.ORDERED_AT < s.FIRST_DISPLAYED_AT OR o.ORDERED_AT < c.FIRST_DISPLAYED_AT",
+            "STATUS_HIST_CHAIN", "SELECT CONCAT('ORD_ORDER_ITEM_STATUS_HIST:', x.ORDER_ITEM_STATUS_HIST_ID) AS K FROM (SELECT h.ORDER_ITEM_STATUS_HIST_ID, h.BEFORE_STATUS_CD, LAG(h.AFTER_STATUS_CD) OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.AFTER_ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS PREV_NEW,"
+                    + " ROW_NUMBER() OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.AFTER_ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS RN FROM ORD_ORDER_ITEM_STATUS_HIST h) x WHERE x.RN > 1 AND NOT (x.BEFORE_STATUS_CD <=> x.PREV_NEW)");
+
+    @Test
+    @DisplayName("STB-30: 첫 줄, 끝 줄, 구간의 경계에 위반이 있고 번호가 빈 구간이 있어도, 나누기 전 조회문과 위반 목록이 똑같다")
+    void sameListAsBeforeSplit() {
+        new TransactionTemplate(tm).executeWithoutResult(s -> {
+            s.setRollbackOnly();
+            jdbc.execute("SET FOREIGN_KEY_CHECKS = 0");   // 번호를 옮겨 빈 구간을 만든다. 같은 접속이라 바로 되돌린다
+            try {
+                for (String t : List.of("ORD_ORDER_ITEM", "ORD_ORDER_ITEM_STATUS_HIST")) assertThat(jdbc.update("UPDATE " + t + " SET ORDER_ITEM_ID = ORDER_ITEM_ID + 20 WHERE ORDER_ITEM_ID >= 6 ORDER BY ORDER_ITEM_ID DESC")).isPositive();
+            } finally {
+                jdbc.execute("SET FOREIGN_KEY_CHECKS = 1");
+            }
+            jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = '2020-01-01 00:00:00'");   // 두 규칙은 주문 상품 모두가 위반
+            jdbc.update("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET BEFORE_STATUS_CD = 'GIFT_ACCEPT_PENDING' WHERE AFTER_ORDER_ITEM_ROW_VER = 2");   // 처음과 끝 주문 상품이 들고, 사이에 정상도 있다
+            long first = jdbc.queryForObject("SELECT MIN(ORDER_ITEM_ID) FROM ORD_ORDER_ITEM", Long.class), last = jdbc.queryForObject("SELECT MAX(ORDER_ITEM_ID) FROM ORD_ORDER_ITEM", Long.class);
+            assertThat(jdbc.queryForList("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM_STATUS_HIST WHERE BEFORE_STATUS_CD = 'GIFT_ACCEPT_PENDING'", Long.class)).contains(first, last);
+            for (SumChecks.Rule r : SumChecks.ORDER.stream().filter(x -> BEFORE_SPLIT.containsKey(x.code())).toList()) {
+                List<String> before = jdbc.queryForList(BEFORE_SPLIT.get(r.code()), String.class);
+                assertThat(before).as(r.code()).hasSizeBetween(5, DailyChecks.SAMPLE_MAX);
+                for (long width = 1; width <= 10; width++) {   // 폭마다 다른 줄이 구간의 첫 줄과 끝 줄이 된다
+                    Map<String, Object> now = run(new SumChecks.Rule(r.code(), r.table(), r.idCol(), width));
+                    assertThat((List<?>) now.get("rows")).as(r.code() + " 폭 " + width).map(String::valueOf).containsExactlyInAnyOrderElementsOf(before);
+                    assertThat(now).as(r.code() + " 폭 " + width).containsEntry("violations", (long) before.size()).containsEntry("rowsSeen", now.get("rowsTotal"));
+                }
+            }
+        });
+    }
 }

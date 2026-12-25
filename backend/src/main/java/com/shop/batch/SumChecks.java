@@ -152,7 +152,7 @@ public class SumChecks {
             try {
                 work.read(from, to);
                 r.slices++;
-                if (!rule.code().equals(NOT_COMPARED.code())) r.readTo = to - 1;
+                if (r.failed.isEmpty() && !rule.code().equals(NOT_COMPARED.code())) r.readTo = to - 1;   // 빠진 구간 없이 본 끝
             } catch (DataAccessException e) {
                 log.warn("합계 검증 {} 구간 {}~{} 실패", rule.code(), from, to - 1, DbErrors.forLog(e));
                 r.failed.add(rule.code().equals(NOT_COMPARED.code()) ? NOT_COMPARED.code() + ":" + from + "~" + (to - 1) : from + "~" + (to - 1));
