@@ -38,6 +38,14 @@ public interface PointLedgerMapper {
     /** 소멸시킬 것이 있는 회원 */
     List<Long> findMembersToExpire(@Param("today") LocalDate today, @Param("afterMemberId") long afterMemberId, @Param("limit") int limit);
 
+    /** 곧 사라질 적립금이 있는 정상 회원과 날짜 */
+    record Expiring(Long memberId, LocalDate expiresDt) {}
+
+    List<Expiring> findExpiring(@Param("from") LocalDate from, @Param("until") LocalDate until, @Param("afterMemberId") long afterMemberId, @Param("limit") int limit);
+
+    /** 그날까지만 쓸 수 있는 남은 금액. 회원이 정상이 아니면 0 */
+    long sumExpiringOn(@Param("memberId") long memberId, @Param("expiresDt") LocalDate expiresDt);
+
     long sumSpendable(@Param("memberId") long memberId, @Param("today") LocalDate today);
 
     /** 그 적립에서 이미 거둔 금액 (양수). exceptKey의 행은 뺀다 */

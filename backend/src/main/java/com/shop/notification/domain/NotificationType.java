@@ -17,6 +17,7 @@ public enum NotificationType {
     ORD_ORDER_RECEIPT(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, true, true),
     ORD_CONTRACT_DOCUMENT(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, true, true),
     ORD_SUPPLY_DIFFICULTY(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, true, true),
+    PAY_POINT_EXPIRY_NOTICE(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 적립금이 사라지기 30일 전과 7일 전 (결제 PYC-250 B)
     DLV_SHIPPED(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),
     DLV_DISPATCH_VOIDED(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),   // 알림 NT-65 A, 구현 IM-824 B
     DLV_OUT_FOR_DELIVERY(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),

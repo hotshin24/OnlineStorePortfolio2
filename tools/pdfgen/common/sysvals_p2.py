@@ -5,14 +5,14 @@ H = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(os.path.dirname
 sys.path.insert(0, D)
 import codes as C
 q = C.q; G = C.generators(tempfile.mkdtemp())
-OLD = '\n'.join(open(os.path.join(MIG, f), encoding='utf-8').read() for f in os.listdir(MIG) if re.match(r'V\d+__', f) and not f.startswith(('V220_', 'V222_', 'V226_')))
+OLD = '\n'.join(open(os.path.join(MIG, f), encoding='utf-8').read() for f in os.listdir(MIG) if re.match(r'V\d+__', f) and not f.startswith(('V220_', 'V222_', 'V226_', 'V229_')))
 KEYS = {
  'ORDER_POLICY': ['CART_MEMBER_MAX_ROWS', 'CART_GUEST_MAX_ROWS', 'GIFT_ADDRESS_INPUT_DAYS', 'GIFT_LINK_MAX_SEND', 'GIFT_LINK_MIN_INTERVAL', 'GUEST_LOOKUP_LOCK_COUNT', 'GUEST_LOOKUP_LOCK_PERIOD', 'GUEST_LOOKUP_FAIL_RESET',
                   'GUEST_LOOKUP_IP_FAIL_LIMIT', 'GUEST_LOOKUP_IP_WINDOW', 'GUEST_LOOKUP_IP_BLOCK_PERIOD', 'GUEST_LOOKUP_CAPTCHA_COUNT'],
  'PAYMENT_POLICY': ['ADDITIONAL_PAYMENT_TIMEOUT', 'PAYOUT_TRANSFER_RETRY_MAX', 'RECON_UNRESOLVED_ALERT_DAYS'],
  'DELIVERY_POLICY': ['WAYBILL_LOCK_WAIT_SECONDS'], 'STOCK_POLICY': ['STALE_HOLD_DAYS', 'INBOUND_MOVE_CONSENT_DUE'],
  'MEMBER_POLICY': ['RETURN_ABUSE_RATE', 'UNSUBSCRIBE_LINK_VALID_PERIOD'],
- 'SYSTEM_POLICY': [f'VERIFICATION_{a}_{b}' for a in ('VALID_PERIOD', 'ATTEMPT_LIMIT') for b in ('REFUND_ACCOUNT_ONE_WON', 'GIFT_RECIPIENT')],   # 비회원 조회 비밀번호 재설정의 두 값은 이름이 52·53자라 CODE_CD VARCHAR(50)에 들어가지 않는다. 이름은 NS-128 답 대기
+ 'SYSTEM_POLICY': [f'VERIFICATION_{a}_{b}' for a in ('VALID_PERIOD', 'ATTEMPT_LIMIT') for b in ('REFUND_ACCOUNT_ONE_WON', 'GIFT_RECIPIENT', 'GUEST_ORDER_PASSWORD')],   # 마지막 것은 NS-128 A
 }
 CLAIM = {'CLAIM_APPROVAL_DUE_BUSINESS_DAYS': ('1', '5'), 'CLAIM_PAYMENT_WAIT_LIMIT_DAYS': ('1', '7')}   # 허용 범위 (CM-58 A)
 def run(ver, gc, keys):
@@ -76,4 +76,55 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 ({P['CODEID']['VERIFICATION_PURPOSE', v[0]]}, {gid}, 'VERIFICATION_PURPOSE', '{v[0]}', {q(C.clean(v[1]))}, {q(C.clean(v[2]))}, {q(C.cut(C.clean(v[3]), 500))}, {so}, 'Y', 'SYSTEM', 'FLYWAY:V226');
 
 {run('V226', 'SYSTEM_POLICY', ['VERIFICATION_VALID_PERIOD_EMPLOYEE_COMPANY_EMAIL', 'VERIFICATION_ATTEMPT_LIMIT_EMPLOYEE_COMPANY_EMAIL'])}
+''')
+# 2차 기준값 16개, 회사 이메일 도메인 그룹, 임직원·계정 합치기 안내 4종 (NS-127 A)
+import policy_ns127 as N2
+def vals(gc):
+    g = [v for v in N2.V if v[0] == gc]; r = []
+    top = max(int(x) for x in re.findall(rf"^\(\d+, \d+, '{gc}', .*?, (\d+), '[YN]', (?:NULL|'[^']*'), '[A-Z_]+', ", OLD, re.M))
+    gid = re.search(rf"^\(\d+, (\d+), '{gc}', ", OLD, re.M)[1]
+    for n, (_, cd, ko, en, val, unit, desc, basis, _u) in enumerate(g, 1):
+        a, b = C.PR.rng(gc, cd); r.append('(' + ', '.join([str(N2.ID[(gc, cd)]), gid, q(gc), q(cd), q(ko), q(en), q(f'{desc}.{C.PR.note(gc, cd)} ({basis}).'), str(top + n * 10), q(C.PR.edit_yn(gc, cd)), q(val), q(unit), q('INTEGER'), q(a or None), q(b or None), q('SYSTEM'), q('FLYWAY:V229')]) + ')')
+    return f'-- {gc} {len(g)}개\n' + head.replace('\n', '\n', 1) + ',\n'.join(r) + ';'
+NOTI = [
+ ('MBR_EMPLOYEE_REVERIFICATION_DUE', '임직원 재인증 안내', '#{재인증기한}까지 회사 이메일을 다시 확인해 주세요.\\n기한이 지나면 임직원 할인을 쓸 수 없습니다. 이미 하신 주문은 그대로입니다.'),
+ ('MBR_EMPLOYEE_ELIGIBILITY_ENDED', '임직원 자격 종료 안내', '임직원 할인 자격이 #{종료일자}에 끝났습니다.\\n이미 하신 주문은 그대로입니다. 다시 쓰시려면 회사 이메일을 확인해 주세요.'),
+ ('MBR_ACCOUNT_MERGE_REQUESTED', '계정 합치기 신청 안내', '두 계정을 하나로 합치는 신청을 받았습니다.\\n신청 번호: #{신청번호}\\n본인이 신청하지 않았으면 바로 고객센터로 알려 주세요. 확인이 끝나기 전에는 합치지 않습니다.'),
+ ('MBR_ACCOUNT_MERGE_COMPLETED', '계정 합치기 결과 안내', '두 계정을 하나로 합쳤습니다.\\n완료 일시: #{완료일시}\\n남은 계정으로 다시 로그인해 주세요. 주문과 적립금은 남은 계정에서 볼 수 있습니다.'),
+ ('CLM_PICKUP_EXPIRY_NOTICE', '회수 기한 안내', '#{회수기한}까지 회수되지 않으면 반품 신청이 끝납니다.\\n주문번호: #{주문번호}\\n상품: #{상품명}\\n상품을 문 앞에 준비해 주세요. 날짜나 주소를 바꾸시려면 고객센터로 알려 주세요.'),
+ ('PAY_POINT_EXPIRY_NOTICE', '적립금 소멸 예정 안내', '적립금 #{소멸금액}원이 #{소멸일자}에 사라집니다.\\n오늘 #{기준시각} 기준이며, 그 전에 쓰시면 금액이 달라집니다. 남은 적립금은 내 계정에서 볼 수 있습니다.'),
+]
+ts = []; cs = []; tid = 83
+m0 = re.search(r"^\(\d+, (\d+), 'NOTIFICATION_TYPE', 'DLV_SHIPPED', ", OLD, re.M)[1]
+for t, ti, bd in NOTI:
+    x = next(v for v in N['CODES']['NOTIFICATION_TYPE_CD'] if v[0] == t); so = (N['CODES']['NOTIFICATION_TYPE_CD'].index(x) + 1) * 10
+    cs.append(f"({N['CODEID'][gn, t]}, {m0}, 'NOTIFICATION_TYPE', '{t}', {q(C.clean(x[1]))}, {q(C.clean(x[2]))}, {q(C.cut(C.clean(x[3]), 500))}, {so}, {m[2]}, 'SYSTEM', 'FLYWAY:V229')")
+    for ch, pre, title in (('ALIMTALK', '', 'NULL'), ('LMS', 'lms_', f"'[예시몰] {ti}'")):
+        ts.append(f"({tid}, '{t}', '{ch}', 1, 'APPROVED', '2026-09-01 09:00:00', '2026-09-01 09:00:00', 5, '{pre}{t.lower()}_v1', {title}, '[예시몰] {ti}\\n{bd}', 'SYSTEM', 'FLYWAY:V229')"); tid += 1
+# 기한이 지난 회수의 자동 철회 (CL-216 A): 배치 작업 행과 철회 결과 문구
+for ch, pre, title in (('ALIMTALK', '', 'NULL'), ('LMS', 'lms_', "'[예시몰] 반품 신청 종료 안내'")):
+    ts.append(f"({tid}, 'CLM_WITHDRAWN', '{ch}', 1, 'APPROVED', '2026-09-01 09:00:00', '2026-09-01 09:00:00', 5, '{pre}clm_withdrawn_v1', {title}, '[예시몰] 반품 신청 종료 안내\\n반품 신청이 끝났습니다.\\n주문번호: #{{주문번호}}\\n상품: #{{상품명}}\\n까닭: #{{철회사유}}\\n반품할 수 있는 기간이 남아 있으면 주문 상세에서 다시 신청할 수 있습니다.', 'SYSTEM', 'FLYWAY:V229')"); tid += 1
+# 심사에서 받아들이지 않은 상품의 거절 안내 (CL-220 조건부 A)
+for ch, pre, title in (('ALIMTALK', '', 'NULL'), ('LMS', 'lms_', "'[예시몰] 반품 거절 안내'")):
+    ts.append(f"({tid}, 'CLM_REJECTED', '{ch}', 1, 'APPROVED', '2026-09-01 09:00:00', '2026-09-01 09:00:00', 5, '{pre}clm_rejected_v1', {title}, '[예시몰] 반품 거절 안내\\n신청하신 반품 가운데 아래 상품은 환불해 드리지 못합니다.\\n주문번호: #{{주문번호}}\\n상품: #{{상품명}}\\n수량: #{{거절수량}}개\\n까닭: #{{거절사유}}\\n이의가 있으면 고객센터로 알려 주세요. 전화와 이메일은 사이트의 배송·반품 안내에 있습니다.', 'SYSTEM', 'FLYWAY:V229')"); tid += 1
+out('V229__phase2_values_ns127.sql', f'''-- V229__phase2_values_ns127.sql: 2차 기준값 {len(N2.V)}개, 회사 이메일 도메인 그룹 1개, 알림 종류 6개와 문구, 배치 작업 1개
+-- tools/pdfgen/common/sysvals_p2.py가 만든다. 손으로 고치지 않는다. 알림 종류의 값 목록 검사는 V221
+-- 근거: NS-127 A, NS-129 A, NS-130 A (2026-12-25 승인). 허용 범위의 최소·최대는 제안값이다. 회사 이메일 도메인 그룹은 값 없이 만들고, 관리자가 화면에서 더한다(값이 없으면 누구도 임직원으로 인정되지 않는다)
+
+SET NAMES utf8mb4;
+
+''' + '\n\n'.join(vals(gc) for gc in dict.fromkeys(v[0] for v in N2.V)) + f'''
+
+INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(2254, 'EMPLOYEE_EMAIL_DOMAIN', '회사 이메일 도메인', 'Employee Email Domain', 'MBR', '임직원으로 인정하는 회사 이메일의 @ 뒤 주소. 코드 이름에 주소를 적는다. 여기에 없는 주소로는 임직원 인증을 할 수 없다. 회사 이메일 인증만으로 실제 재직이 확인된 것은 아니다 (회원 C-332 A, NS-127 A)', 'SYSTEM', 'FLYWAY:V229');
+
+INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, USE_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+{(","+chr(10)).join(cs)};
+
+INSERT INTO SYS_NOTIFICATION_TEMPLATE (NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VER, TEMPLATE_APPROVAL_STATUS_CD, APPROVED_AT, USE_START_AT, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD, TITLE_CN, BODY_CN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+{(","+chr(10)).join(ts)};
+
+-- 기한이 지난 회수의 자동 철회 (클레임 CL-216 A, 배치 BT-38 A)
+INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(96, 'CLM_AUTO_WITHDRAW', '클레임 기한 경과 자동 철회 (회수 기한, 추가 결제 대기 기한)', '클레임 기한 경과 자동 철회. 고객 책임이 확인된 회수만 철회하고 나머지는 관리자 확인으로 올린다 (클레임 CL-9 A, CL-216 A, BT-38 A)', 'CLM', 'APPLICATION', 'Y', 10, 5, '1시간마다', 60, 'N', 0, 'N', 'SYSTEM', 'FLYWAY:V229');
 ''')

@@ -46,6 +46,17 @@
     <select id="findMembersToExpire" resultType="long">
         SELECT DISTINCT MEMBER_ID FROM PAY_POINT_LEDGER WHERE MEMBER_ID &gt; #{afterMemberId} AND <include refid="liveExpires"/> &lt; #{today} ORDER BY MEMBER_ID LIMIT #{limit}
     </select>
+    <!-- 회원 단위로 끊어 읽는다. 한 회원의 날짜가 여러 개여도 갈라지지 않게 회원 번호로 먼저 자른다 -->
+    <select id="findExpiring" resultType="com.shop.payment.point.PointLedgerMapper$Expiring">
+        SELECT DISTINCT l.MEMBER_ID, l.EXPIRES_DT FROM PAY_POINT_LEDGER l
+          JOIN (SELECT DISTINCT p.MEMBER_ID FROM PAY_POINT_LEDGER p JOIN MBR_MEMBER m ON m.MEMBER_ID = p.MEMBER_ID AND m.MEMBER_STATUS_CD = 'ACTIVE'
+                 WHERE p.MEMBER_ID &gt; #{afterMemberId} AND p.POINT_LEDGER_STATUS_CD = 'CONFIRMED' AND p.REMAINING_AMT &gt; 0 AND p.EXPIRES_DT BETWEEN #{from} AND #{until} ORDER BY p.MEMBER_ID LIMIT #{limit}) t ON t.MEMBER_ID = l.MEMBER_ID
+         WHERE l.POINT_LEDGER_STATUS_CD = 'CONFIRMED' AND l.REMAINING_AMT &gt; 0 AND l.EXPIRES_DT BETWEEN #{from} AND #{until} ORDER BY l.MEMBER_ID, l.EXPIRES_DT
+    </select>
+    <select id="sumExpiringOn" resultType="long">
+        SELECT COALESCE(SUM(l.REMAINING_AMT), 0) FROM PAY_POINT_LEDGER l JOIN MBR_MEMBER m ON m.MEMBER_ID = l.MEMBER_ID AND m.MEMBER_STATUS_CD = 'ACTIVE'
+         WHERE l.MEMBER_ID = #{memberId} AND l.POINT_LEDGER_STATUS_CD = 'CONFIRMED' AND l.EXPIRES_DT = #{expiresDt}
+    </select>
     <select id="sumSpendable" resultType="long">SELECT COALESCE(SUM(REMAINING_AMT), 0) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId} AND <include refid="liveExpires"/> &gt;= #{today}</select>
 
     <select id="sumClawedBack" resultType="long">

@@ -72,6 +72,7 @@ class PointLedgerServiceTest {
 
     @Autowired PointLedgerService points;
     @Autowired PointExpireBatchService batch;
+    @Autowired PointExpiryNoticeBatchService notices;
     @Autowired MePointController view;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager tm;
@@ -312,6 +313,31 @@ class PointLedgerServiceTest {
         assertThat(tx(() -> points.restoreUse(m, ORDER, 81, null, 0, 3_000, 2_500))).as("기한이 가까운 건은 새로 주고 거기서 뺀다").isEqualTo(new PointLedgerService.RestoredWithFee(2_000, 1_000, 1_000));
         assertThat(List.of(left(damage), left(old), left(good))).containsExactly(1_000L, 1_000L, 0L);
         assertThat(points.balance(m)).isEqualTo(2_000);
+    }
+
+    @Test
+    @DisplayName("소멸 예정 안내 (PYC-250 B): 30일 전과 7일 전에 날짜마다 한 건, 같은 날 두 번 돌아도 한 번. 그사이 쓴 만큼 줄고 다 썼으면 보내지 않는다. 10일 남은 것에 30일 전 안내를 보내지 않는다")
+    void expiryNotice() {
+        long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class), sent = jdbc.queryForObject("SELECT COALESCE(MAX(NOTIFICATION_SEND_ID), 0) FROM SYS_NOTIFICATION_SEND", Long.class);
+        try {
+            long week = grant("N1", "OTHER", 1_200, TODAY.plusDays(7)), month = grant("N2", "OTHER", 300, TODAY.plusDays(30));
+            grant("N3", "OTHER", 50, TODAY.plusDays(30));
+            grant("N4", "OTHER", 900, TODAY.plusDays(10));
+            run(() -> points.reserveUse(m, ORDER, 200));   // 7일 남은 것부터 쓴다
+            notices.notice();
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", run);
+            notices.notice();
+            assertThat(jdbc.queryForList("SELECT CONCAT(SEND_KEY_VAL, ' ', JSON_UNQUOTE(JSON_EXTRACT(TEMPLATE_VARIABLE_JSON, '$.\"소멸금액\"'))) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? AND MEMBER_ID = ? ORDER BY SEND_KEY_VAL", String.class, sent, m))
+                    .containsExactlyInAnyOrder("PAY_POINT_EXPIRY_NOTICE:" + m + ":" + TODAY.plusDays(7) + ":7 1,000", "PAY_POINT_EXPIRY_NOTICE:" + m + ":" + TODAY.plusDays(30) + ":30 350");
+            // 알릴 것으로 뽑힌 뒤 다 썼으면 보내지 않는다
+            jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", sent);
+            run(() -> points.reserveUse(m, ORDER + 1, points.balance(m)));
+            assertThat(tx(() -> notices.request(new PointLedgerMapper.Expiring(m, TODAY.plusDays(7)), 7))).isEqualTo(com.shop.batch.BatchRunner.Outcome.SKIPPED);
+            assertThat(week).isLessThan(month);
+        } finally {
+            jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", sent);
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", run);
+        }
     }
 
     @Test
