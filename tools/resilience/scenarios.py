@@ -48,10 +48,13 @@ def chaos(*a): subprocess.run(['bash', HERE + '/chaos.sh', *a], check=True)
 
 # 시각이나 만료를 앞당기는 시나리오는 두지 않는다. 그래서 결과 줄의 accelerated는 늘 False다 (13번과의 약속, 필수 칸)
 # ok: True 통과, False 기준 미달, None 판정 불가(UNDECIDED). 판정 불가도 적는다: 빼면 앞의 통과가 최신으로 보인다 (13번과 정함)
+WHERE = os.environ.get('CHAOS_WHERE') or '맥북 한 대'      # 어디서 쟀는지. 응답 시간은 다른 곳의 값과 견주지 않는다
+
+
 def save(w, block, rounds, values, ok, model, note, raw):
     f = f'{w}/{block}_{time.strftime("%m%d_%H%M%S")}.json'; near = beside(); json.dump(dict(rounds=rounds, beside=near, raw=raw), open(f, 'w'), ensure_ascii=False, indent=1)
     if bad_values(values): print('★13번이 받지 못하는 값이 있음:', bad_values(values))      # 잰 것을 잃지 않게 적기는 한다
-    row = dict(block=block, result='UNDECIDED' if ok is None else 'PASS' if ok else 'FAIL', commit=open(w + '/commit').read().strip(), at=time.strftime('%Y-%m-%d %H:%M'), env='격리 DB shop-chaos, 맥북 한 대' + (', 시연 사이트를 켜 둔 채' if near['demoPorts'] else ''), model=model, accelerated=False, runs=len(rounds), values=values, evidence=os.path.basename(f), note=note)
+    row = dict(block=block, result='UNDECIDED' if ok is None else 'PASS' if ok else 'FAIL', commit=open(w + '/commit').read().strip(), at=time.strftime('%Y-%m-%d %H:%M'), env='격리 DB shop-chaos, ' + WHERE + (', 시연 사이트를 켜 둔 채' if near['demoPorts'] else ''), model=model, accelerated=False, runs=len(rounds), values=values, evidence=os.path.basename(f), note=note)
     LAST.update(verdict=row['result'], why=note, evidence=row['evidence'])
     if DEMO: print('시연 결과(결과 파일에는 적지 않음):', json.dumps(values, ensure_ascii=False)); return 2 if ok is None else 0 if ok else 1
     open(RESULT, 'a').write(json.dumps(row, ensure_ascii=False) + '\n'); print(json.dumps(row, ensure_ascii=False)); return 2 if ok is None else 0 if ok else 1
@@ -115,7 +118,7 @@ def race(w):
         rounds.append(dict(sku=sku, buyers=BUYERS, sold=sum(o.ok for o in os_), soldOut=code.count('OUT_OF_STOCK'), other=len(code) - code.count('OUT_OF_STOCK') - code.count('OK'), stockLeft=left(sku), slowestMs=max(ms), bad=checks.bad(r))); raw += [o.row() for o in os_]; print(rounds[-1])
     v = dict(buyers=BUYERS, sold=max((r['sold'] for r in rounds), key=lambda n: abs(n - 1)), soldOut=min(r['soldOut'] for r in rounds), otherErrors=max(r['other'] for r in rounds), stockNegative=worst(rounds, '재고보다 많이 잡힘'),
              duplicateOrders=worst(rounds, '같은 요청 키의 주문 2건'), duplicatePayments=worst(rounds, '승인 2건인 주문', '한 주문에서 돈이 두 번 나감'), slowestMs=max(r['slowestMs'] for r in rounds))
-    return save(w, 'RACE', rounds, v, all(r['sold'] == 1 and r['soldOut'] == BUYERS - 1 and not r['bad'] for r in rounds), '없음', '50명은 맥북 한 대에서 만든 요청이고 운영 규모가 아님', raw)
+    return save(w, 'RACE', rounds, v, all(r['sold'] == 1 and r['soldOut'] == BUYERS - 1 and not r['bad'] for r in rounds), '없음', '50명은 컴퓨터 한 대에서 만든 요청이고 운영 규모가 아님', raw)
 
 
 def low(): return [int(r[0]) for r in sql("SELECT SKU_ID FROM INV_STOCK GROUP BY SKU_ID HAVING SUM(GREATEST(GENERAL_ORDERABLE_QTY,0)) BETWEEN 1 AND 6")]
