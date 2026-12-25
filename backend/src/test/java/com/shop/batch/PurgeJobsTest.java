@@ -346,6 +346,9 @@ class PurgeJobsTest {
         jdbc.update("INSERT INTO CLM_CLAIM_STATUS_HIST (CLAIM_ID, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD, OCCURRED_AT, CLAIM_ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY)"
                 + " VALUES (?, NULL, 'REQUESTED', 'REQUESTED', NOW(6), 99, 'SYSTEM', 'TEST')", claim);
         age(1, "CURDATE() - INTERVAL 11 YEAR", true);
+        // 회수 중인 반품(예시 신청 3)이 있으면 10년이 지나도 남긴다 (STB-93). 끝나면 지운다
+        assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 0").contains("\"skippedUnfinishedOrders\": 1");
+        jdbc.update("UPDATE CLM_CLAIM SET CLAIM_STATUS_CD = 'COMPLETED', COMPLETED_AT = NOW(6) WHERE ORDER_ID = 1 AND CLAIM_STATUS_CD = 'COLLECTING'");
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 0");
         assertThat(orderRows(1)).isZero();
         // 반품 신청(클레임)도 함께 지우고 번호는 재사용 금지로 남긴다 (클레임 CL-40 A·CL-107 A, 배치 BT-41 A)
