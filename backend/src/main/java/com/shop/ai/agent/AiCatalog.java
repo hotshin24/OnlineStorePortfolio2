@@ -61,6 +61,10 @@ public class AiCatalog {
             "imageFeatures": what you read from the photo in this message, or null. type is one of %s. color is one of %s. fit is one of %s. pattern is one of %s.
             """.formatted(words(com.shop.ai.answer.PhotoWords.TYPES), words(com.shop.ai.answer.PhotoWords.COLORS), words(com.shop.ai.answer.PhotoWords.FITS), words(com.shop.ai.answer.PhotoWords.PATTERNS));
 
+    private static final String OUTFIT_FORMAT = """
+            "outfitSet": the number of the set you chose, like "S3", or null. "products" stays empty.
+            """;
+
     /** 차례를 정해야 지시문의 해시가 서버마다 같다 */
     private static String words(java.util.Set<String> s) { return String.join(", ", new java.util.TreeSet<>(s)); }
 
@@ -70,7 +74,7 @@ public class AiCatalog {
             Map.entry("stock_exceptions", "재고 예외"), Map.entry("recon_runs", "재고 대사"), Map.entry("sales_stat", "매출 통계"), Map.entry("product_stat", "상품 통계"), Map.entry("member_stat", "가입·탈퇴 통계"),
             Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"),
             Map.entry("styles", "상품 목록"), Map.entry("style_info", "상품 등록 내용"), Map.entry("scan_copy", "상품 문구 점검"), Map.entry("check_notice", "상품 고시 점검"),
-            Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"), Map.entry("choose_item", "Item to add"));
+            Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"), Map.entry("outfit_sets", "Outfit sets"), Map.entry("choose_item", "Item to add"));
 
     /** Claude Haiku 5.5, 100만 토큰당 USD. 입력이 10만 토큰을 넘으면 더 비싸므로 요청 입력을 그 아래로 막는다 (공식 문서 2026-12-24 확인) */
     private static final String MODEL = "claude-haiku-5-5";
@@ -99,6 +103,7 @@ public class AiCatalog {
     private final AdReviewChecks review;
     private final FindTools find;
     private final BagTools bag;
+    private final com.shop.ai.outfit.OutfitTools outfits;
 
     public AiCatalog(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks,
                      BatchAdminService batches, StockExceptionService exceptions, StatService stats, StatProperties statProps, PriceChangeService prices,
@@ -112,6 +117,7 @@ public class AiCatalog {
         this.review = new AdReviewChecks(styles, products, prices, codes, clock);
         this.find = new FindTools(products, search);
         this.bag = new BagTools(products);
+        this.outfits = new com.shop.ai.outfit.OutfitTools(products, new com.shop.ai.outfit.Outfits(products, search));
     }
 
     public static String step(String progress, boolean forAdmin) {
@@ -142,7 +148,9 @@ public class AiCatalog {
                 more(define("VOICE_SHOPPING", "Voice Shopping", List.of("검은색 코트 보여 줘", "M으로 하나 담아 줘"), false, "CUSTOMER", List.of(find.find(), sizes.info(), sizes.closest(), bag.choose()), List.of(), Map.of(), 32_000, 2_400, vendor), VOICE_FORMAT,
                         "actions", array(object(Map.of("type", TEXT, "styleNo", Map.of("type", List.of("string", "null")))))),
                 more(define("IMAGE_PRODUCT_FINDER", "Search with a photo", List.of("Find something like this.", "Like this, but under ₩1,000,000."), false, "CUSTOMER", List.of(find.find(), sizes.compare(), sizes.info()), List.of(), Map.of(), 32_000, 2_400, vendor), PHOTO_FORMAT,
-                        "imageFeatures", Map.of("anyOf", List.of(object(Map.of("type", MAYBE, "color", MAYBE, "fit", MAYBE, "pattern", MAYBE)), Map.of("type", "null"))))))
+                        "imageFeatures", Map.of("anyOf", List.of(object(Map.of("type", MAYBE, "color", MAYBE, "fit", MAYBE, "pattern", MAYBE)), Map.of("type", "null")))),
+                more(define("STYLIST", "Stylist", List.of("A men's weekend outfit, up to ₩800,000.", "A dress and shoes for a dinner, under ₩1,000,000."), false, "CUSTOMER", List.of(outfits.sets(), sizes.info()), List.of(), Map.of(), 48_000, 2_400, vendor), OUTFIT_FORMAT,
+                        "outfitSet", MAYBE)))
             m.put(d.code(), d);
         return m;
     }

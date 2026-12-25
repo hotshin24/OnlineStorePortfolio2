@@ -1,6 +1,7 @@
 package com.shop.member.api;
 
 import com.shop.ai.run.AiRunService;
+import com.shop.ai.outfit.OutfitDesk;
 import com.shop.ai.search.ProductSearchDesk;
 import com.shop.ai.tool.AiSubject;
 import com.shop.common.security.JwtService;
@@ -31,15 +32,24 @@ public class MemberAiController {
 
     private final ProductSearchDesk desk;
 
-    public MemberAiController(AiRunService runs, ProductSearchDesk desk) {
+    private final OutfitDesk outfits;
+
+    public MemberAiController(AiRunService runs, ProductSearchDesk desk, OutfitDesk outfits) {
         this.runs = runs;
         this.desk = desk;
+        this.outfits = outfits;
     }
 
     /** 상품 찾기의 더 보기, 정렬, 조건 바꾸기. 모델을 부르지 않고 저장하지 않는다 (AI-108 B) */
     @PostMapping("/product-search")
     public ProductSearchDesk.Response search(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestBody ProductSearchDesk.Request body) {
         return desk.search(subject(jwt), channel, body);
+    }
+
+    /** 코디의 한 부위 바꾸기, 사이즈 고르기, 합계. 모델을 부르지 않고 저장하지 않는다 */
+    @PostMapping("/outfit")
+    public OutfitDesk.Response outfit(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestBody OutfitDesk.Request body) {
+        return outfits.change(subject(jwt), channel, body);
     }
 
     /** 지금 쓸 수 있는 도우미 */

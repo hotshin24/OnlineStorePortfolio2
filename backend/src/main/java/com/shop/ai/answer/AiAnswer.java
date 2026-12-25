@@ -12,10 +12,13 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
                        List<Product> products, List<Source> sources, List<String> missingParts,
                        @JsonInclude(JsonInclude.Include.NON_NULL) Search search, @JsonInclude(JsonInclude.Include.NON_NULL) Choices choices,
                        @JsonInclude(JsonInclude.Include.NON_NULL) List<Action> actions, @JsonInclude(JsonInclude.Include.NON_NULL) BagPick.Pending pending,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) ImageFeatures imageFeatures) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) ImageFeatures imageFeatures,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) com.shop.ai.outfit.OutfitState outfit) {
+
+    public AiAnswer withOutfit(com.shop.ai.outfit.OutfitState o) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, o); }
 
     public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts, Search search, Choices choices) {
-        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, null, null, null);
+        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, null, null, null, null);
     }
 
     /** 상품 찾기가 아닌 답 */

@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 지시문, 말뜻, 설계 문서 찾기, 문구 검사. DB와 모델을 쓰지 않는다 */
 class AiAgentTextTest {
 
-    private static final List<String> AGENTS = List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "PRODUCT_FINDER", "SIZE_HELPER", "VOICE_SHOPPING", "IMAGE_PRODUCT_FINDER",
+    private static final List<String> AGENTS = List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "PRODUCT_FINDER", "SIZE_HELPER", "VOICE_SHOPPING", "IMAGE_PRODUCT_FINDER", "STYLIST",
             "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "VIRTUAL_CUSTOMER");
 
     @Test

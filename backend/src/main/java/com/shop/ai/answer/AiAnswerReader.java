@@ -27,6 +27,9 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import com.shop.ai.outfit.OutfitState.Item;
+import com.shop.ai.outfit.OutfitTurn;
+
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -43,7 +46,7 @@ import java.util.regex.Pattern;
 public class AiAnswerReader {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices", "actions", "imageFeatures");
+    private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices", "actions", "imageFeatures", "outfitSet");
     private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"), "actions", Set.of("type", "styleNo"));
     /** 한 답에 할 수 있는 화면 동작 */
     private static final int MAX_ACTIONS = 3;
@@ -123,7 +126,9 @@ public class AiAnswerReader {
         evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
         String text = a.path("text").asString().strip();
         Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
-        Choices choices = found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : asked(a.path("choices"), ok, found, search);
+        OutfitTurn outfits = last(evidence, OutfitTurn.class);
+        List<Item> chosen = outfits == null ? null : outfits.sets().get(a.path("outfitSet").asString(""));
+        Choices choices = outfits != null && chosen == null && outfits.offer() != null ? outfits.offer() : found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : asked(a.path("choices"), ok, found, search);
         BagPick pick = rules.voice() ? picked(evidence) : null;
         List<Action> actions = rules.voice() ? actions(a.path("actions"), ok, found, pick) : null;
         if (actions == null && rules.voice()) {
@@ -132,14 +137,19 @@ public class AiAnswerReader {
             text = "그 일은 말로 할 수 없어요. 화면에서 직접 눌러 주세요.";   // 하지 않은 일을 했다고 읽지 않게
         }
         if (rules.photo() && PhotoWords.forbidden(text)) text = products.isEmpty() ? "Please try another photo, or crop closer to one item." : PhotoWords.SIMILAR;
+        if (chosen != null) products.clear();   // 코디가 곧 상품이다
+        else if (outfits != null && outfits.offer() == null && !outfits.sets().isEmpty() && !a.path("outfitSet").asString("").isEmpty()) {   // 없는 묶음 번호. 다른 것으로 몰래 바꾸지 않는다
+            missing.add("Outfit");
+            text = "We couldn't put that outfit together. Please try again.";
+        }
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게 (AI-100 A)
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
         else if (!ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
-            if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null) return null;
+            if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
-        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), rules.photo() ? PhotoWords.features(a.path("imageFeatures")) : null);
+        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), rules.photo() ? PhotoWords.features(a.path("imageFeatures")) : null, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen));
     }
 
     /** 마지막으로 성공한 상품 찾기. 도구를 여러 번 불렀으면 부른 차례로 뒤의 것 */
@@ -231,6 +241,10 @@ public class AiAnswerReader {
             if (e.getKey().equals("text")) continue;
             if (e.getKey().equals("choices") || e.getKey().equals("imageFeatures")) {
                 if (!e.getValue().isObject() && !e.getValue().isNull()) return false;
+                continue;
+            }
+            if (e.getKey().equals("outfitSet")) {
+                if (!e.getValue().isString() && !e.getValue().isNull()) return false;
                 continue;
             }
             if (!e.getValue().isArray()) return false;

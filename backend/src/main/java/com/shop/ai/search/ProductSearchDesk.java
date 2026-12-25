@@ -21,7 +21,6 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 고객이 누르는 더 보기, 정렬, 조건 바꾸기 (AI-108 B). 모델을 부르지 않고 아무것도 저장하지 않는다.
@@ -33,7 +32,7 @@ public class ProductSearchDesk {
     /** 화면에 더 보기와 조건 줄이 있는 도우미 */
     private static final java.util.Set<String> AGENTS = java.util.Set.of("PRODUCT_FINDER", "IMAGE_PRODUCT_FINDER");
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    /** 회원마다 1분에. ponytail: 서버 메모리에서 센다. 서버가 둘이면 합쳐 두 배까지 된다 */
+    /** 회원마다 1분에 */
     static final int PER_MINUTE = 60;
 
     /**
@@ -48,14 +47,12 @@ public class ProductSearchDesk {
 
     public record Response(List<Map<String, Object>> products, Map<String, Object> search, SearchAnswer.Choices choices) {}
 
-    private record Minute(long minute, int count) {}
-
     private final AiRunService runs;
     private final SearchTokens tokens;
     private final ProductSearch search;
     private final ProductQueryService products;
     private final Clock clock;
-    private final Map<Long, Minute> counts = new ConcurrentHashMap<>();
+    private final PerMinute limit;
 
     public ProductSearchDesk(AiRunService runs, SearchTokens tokens, ProductSearch search, ProductQueryService products, Clock clock) {
         this.runs = runs;
@@ -63,13 +60,14 @@ public class ProductSearchDesk {
         this.search = search;
         this.products = products;
         this.clock = clock;
+        this.limit = new PerMinute(PER_MINUTE, clock);
     }
 
     public Response search(AiSubject.Member me, SalesChannel channel, Request q) {
         String agent = q.agentCd() == null ? "PRODUCT_FINDER" : q.agentCd();
         if (!AGENTS.contains(agent)) throw invalid();
         runs.requireSignedIn(me, agent);
-        limit(me.memberId());
+        limit.check(me.memberId());
         SearchTokens.Owner owner = new SearchTokens.Owner(me.memberId(), me.deviceId());
         SearchTokens.Opened t;
         SearchState s;
@@ -121,13 +119,6 @@ public class ProductSearchDesk {
         m.put("colorCd", h.colorCd());
         m.put("liningOnly", h.liningOnly());
         return m;
-    }
-
-    private void limit(long memberId) {
-        long now = clock.instant().getEpochSecond() / 60;
-        if (counts.size() > 10_000) counts.values().removeIf(x -> x.minute < now);
-        if (counts.merge(memberId, new Minute(now, 1), (a, b) -> a.minute == now ? new Minute(now, a.count + 1) : b).count > PER_MINUTE)
-            throw new BusinessException(ErrorCode.AI_LIMITED, "Too many requests. Please try again in a minute.");
     }
 
     private static BusinessException invalid() { return new BusinessException(ErrorCode.AI_INPUT_INVALID, "Please check the filter and try again."); }
