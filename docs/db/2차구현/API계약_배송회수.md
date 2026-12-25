@@ -291,3 +291,21 @@
 3. 한 회수에 한 번이다. 번호가 가장 작은 살아 있는 반품이 낸다. 다른 반품이 이미 냈거나 무료 횟수를 썼거나 환불액이 없어 못 냈으면 나머지는 면제(`SAME_PICKUP_CHARGED`)다.
 4. 환불액보다 배송비가 크면 같은 반품의 다음 환불에서 나머지를 뺀다.
 5. **이미 환불한 반품의 면제는 다시 매기지 않는다.** 한 상자의 둘째를 "첫째가 낼 것"이라는 까닭으로 면제한 뒤 첫째가 철회, 판매자 잘못, 분실로 끝나면 그 회수의 배송비는 아무도 내지 않는다. 환불을 끝낸 고객에게 나중에 다시 청구하지 않으려는 것이다. 반대로 아직 환불하지 않은 반품은 철회된 것을 빼고 다시 셈한다.
+
+## 오지 않은 반품 상품의 심사 (클레임 CL-220 A, 시험 전)
+
+고객은 보냈다는데 창고에 오지 않았고 택배사도 분실을 인정하지 않은 상품을 담당자가 근거를 적어 올리고, **다른** 관리자가 승인하거나 거절한다. 메뉴 `DLV_SHIPMENT`, 담당 창고만. 신청 상품 번호(`claimItemId`)로 부르고 `rowVersion`은 상세의 `item.claimRowVer`다.
+
+| 하는 일 | API | 본문 | 권한 |
+|---|---|---|---|
+| 목록 | `GET /api/admin/lost-claims?stage=&page=&size=` | - | READ |
+| 상세 | `GET /api/admin/lost-claims/{claimItemId}` | - | READ |
+| 심사 요청 | `POST …/{claimItemId}/review-requests` | `{"basis":"상자 무게가 두 벌과 같음","evidence":"저울 사진","opinion":"ACCEPT","rowVersion":3}` `opinion`은 ACCEPT, REJECT | WRITE |
+| 승인, 거절 | `POST …/approve`, `POST …/reject` | `{"reason":"…","rowVersion":4}` | APPROVE |
+| 이의 적기 | `POST …/objections` | `{"content":"…","rowVersion":6}` | WRITE |
+
+- 목록의 `STAGE`: `START` 심사를 시작해야 함(이의를 받은 것도), `REVIEW` 결정을 기다림, `REJECTED`, `APPROVED`. `TARGET_DT`는 회사 안의 심사 목표일이고 `OVERDUE_YN = Y`가 맨 위에 온다. 넘겨도 저절로 거절하지 않는다. `MISSING_QTY`는 오지 않은 수량.
+- 상세의 `actions`: `REQUEST`, `DECIDE`, `OBJECT`마다 지금 할 수 없는 까닭(할 수 있으면 null). `steps`는 지금까지의 단계이고 `detail`은 JSON 글(`qty`, `opinion`, `why`, `evidence`)이다.
+- 409 `PICKUP_STATE_CONFLICT`: 스스로 요청한 것을 결정, 앞서 거절한 사람이 이의를 다시 결정, 온 상품의 반품 확인이 먼저, 이미 분실로 환불함. 409 `ROW_VERSION_CONFLICT`: 그사이 바뀜. 400: 빈 글이나 긴 글(모두 합쳐 300자쯤).
+- **거절한 까닭은 고객에게 그대로 간다.** 입력 칸 옆에 그렇게 적어 주세요. 승인하면 그 자리에서 환불 요청이 만들어지고 재고는 바뀌지 않는다.
+- 회수 기한이 지난 반품은 1시간마다 배치가 정리한다(CL-216 A). 고객 책임이 확인된 것만 끝내고, 나머지는 회수 예외 처리함에 사유 `OTHER`로 올라온다. 회수 상세에서 반품 신청의 회수 기한이 지났으면 그렇게 보여 주세요.
