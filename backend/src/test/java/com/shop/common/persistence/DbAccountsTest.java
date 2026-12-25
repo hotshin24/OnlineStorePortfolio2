@@ -92,6 +92,9 @@ class DbAccountsTest {
     void takesBackAfterMigration() throws SQLException {
         try (Connection owner = DriverManager.getConnection(mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword()); Statement s = owner.createStatement()) {
             s.execute("CREATE PROCEDURE ZZ_MOVE() SELECT COUNT(*) FROM SYS_CODE");
+            // 예전에 더 많이 준 권한도 거둔다
+            s.execute("GRANT UPDATE, DELETE ON shop.INV_STOCK_LEDGER TO '" + AppAccount.JOB + "'@'%'");
+            s.execute("GRANT SELECT ON shop.MBR_MEMBER TO '" + AppAccount.READER + "'@'%'");
             s.execute("CREATE EVENT EV_ZZ_MOVE ON SCHEDULE EVERY 1 DAY STARTS '2030-01-01 03:00:00' DO CALL ZZ_MOVE()");
             try {
                 assertThat(definers("ZZ_MOVE")).doesNotContain(AppAccount.JOB + "@%");
@@ -104,6 +107,46 @@ class DbAccountsTest {
             }
         }
         denied(AppAccount.JOB, "CREATE PROCEDURE ZZ_P() SELECT 1");
+        denied(AppAccount.JOB, "UPDATE INV_STOCK_LEDGER SET NORMAL_DELTA_QTY = 0 WHERE 1 = 0");
+        denied(AppAccount.JOB, "DELETE FROM INV_STOCK_LEDGER WHERE 1 = 0");
+        denied(AppAccount.READER, "SELECT MEMBER_NM FROM MBR_MEMBER LIMIT 1");
+        ownerIsJobAccount();
+    }
+
+    @Test
+    @DisplayName("다시 만들기가 중간에 실패하면 앞 주인의 것이 같은 본문으로 남고, 사라진 작업이 있으면 마이그레이션이 실패한다")
+    void failureKeepsTheOldOne() throws SQLException {
+        try (Connection owner = DriverManager.getConnection(mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword()); Statement s = owner.createStatement()) {
+            s.execute("CREATE PROCEDURE ZZ_KEEP() SELECT COUNT(*) FROM SYS_CODE");
+            s.execute("CREATE EVENT EV_ZZ_KEEP ON SCHEDULE EVERY 1 DAY STARTS '2030-01-01 03:00:00' COMMENT '남아야 한다' DO CALL ZZ_KEEP()");
+            try (Connection cannot = as(AppAccount.READER)) {   // 만들 권한이 없는 계정으로 바꾸려 한다
+                assertThatThrownBy(() -> DbAccounts.move(owner, cannot, "PROCEDURE", "ZZ_KEEP", "Create Procedure")).isInstanceOf(SQLException.class).hasMessageContaining("denied");
+                assertThatThrownBy(() -> DbAccounts.move(owner, cannot, "EVENT", "EV_ZZ_KEEP", "Create Event")).isInstanceOf(SQLException.class).hasMessageContaining("denied");
+            }
+            assertThat(definers("ZZ_KEEP")).hasSize(2).containsOnly(mysql.getUsername() + "@%");
+            s.execute("CALL ZZ_KEEP()");
+            assertThat(jdbc.queryForMap("SELECT EVENT_COMMENT c, STATUS s FROM information_schema.EVENTS WHERE EVENT_NAME = 'EV_ZZ_KEEP'")).containsEntry("c", "남아야 한다").containsEntry("s", "ENABLED");
+            s.execute("DROP EVENT EV_ZZ_KEEP");
+            s.execute("DROP PROCEDURE ZZ_KEEP");
+
+            // 비밀번호가 틀리면 아무것도 지우기 전에 멈춘다
+            s.execute("CREATE PROCEDURE ZZ_KEEP() SELECT 1");
+            assertThatThrownBy(() -> new DbAccounts(new DbAccounts.Account(AppAccount.JOB, "wrong"), new DbAccounts.Account("", null)).apply(owner)).isInstanceOf(SQLException.class);
+            assertThat(definers("ZZ_KEEP")).containsExactly(mysql.getUsername() + "@%");
+            s.execute("DROP PROCEDURE ZZ_KEEP");
+
+            // 지우고 만드는 사이에 서버가 꺼진 것과 같은 상태
+            String event = jdbc.queryForObject("SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'shop' ORDER BY EVENT_NAME LIMIT 1", String.class);
+            String body;
+            try (var r = s.executeQuery("SHOW CREATE EVENT " + event)) {
+                r.next();
+                body = r.getString("Create Event").replaceFirst("DEFINER=`[^`]*`@`[^`]*` ", "");
+            }
+            s.execute("DROP EVENT " + event);
+            assertThatThrownBy(() -> accounts.apply(owner)).hasMessageContaining("DB에 없는 작업").hasMessageContaining(event);
+            s.execute(body);
+            accounts.apply(owner);
+        }
         ownerIsJobAccount();
     }
 

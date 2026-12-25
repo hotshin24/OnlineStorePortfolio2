@@ -79,9 +79,11 @@ def grants():
 def main():
     if '--tsv' in sys.argv:
         out = os.path.join(MIG, '..', 'accounts', 'job_grants.tsv'); text = ('# DB 작업 계정(정리·집계 프로시저의 주인)의 표 권한. tools/pdfgen/ddl/priv.py --tsv가 V 파일에서 만든다. 손으로 고치지 않는다\n'
-            + ''.join(f'{t}\t{p}\n' for t, p in grants()))
+            + ''.join(f'{t}\t{p}\n' for t, p in grants())
+            + '# 있어야 하는 프로시저와 이벤트. 하나라도 없으면 마이그레이션이 실패로 끝난다\n'
+            + ''.join(f'PROCEDURE {n}\t-\n' for n in sorted(load()[0])) + ''.join(f'EVENT {n}\t-\n' for n in sorted(load()[1])))
         if '--check' in sys.argv: same = os.path.exists(out) and open(out, encoding='utf-8').read() == text; print('job_grants.tsv', '같음' if same else '다름: --tsv로 다시 만든다'); sys.exit(0 if same else 1)
-        os.makedirs(os.path.dirname(out), exist_ok=True); open(out, 'w', encoding='utf-8').write(text); print('씀', os.path.normpath(out), text.count('\n') - 1, '표'); return
+        os.makedirs(os.path.dirname(out), exist_ok=True); open(out, 'w', encoding='utf-8').write(text); print('씀', os.path.normpath(out), text.count('\n') - 2, '줄'); return
     procs, events, tables = load(); want = [a for a in sys.argv[1:] if not a.startswith('--')]
     top = [n for n in procs if n.endswith('_RUN') and (not want or any(w in n for w in want))]
     ev = {}

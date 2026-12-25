@@ -79,9 +79,12 @@ public class DbAccounts implements Callback {
         try {
             String db = one(owner, "SELECT DATABASE()");
             if (job.used()) {
-                tableGrants(owner, db, job.user(), jobGrants());
+                Map<String, String> file = grantFile(), grants = new LinkedHashMap<>(file);
+                grants.keySet().removeIf(k -> k.contains(" "));
+                tableGrants(owner, db, job.user(), grants);
                 run(owner, "GRANT EXECUTE, CREATE TEMPORARY TABLES, EVENT ON `" + db + "`.* TO " + name(job.user()));   // 이벤트는 돌 때도 주인의 EVENT 권한을 본다
                 takeOver(owner, db);
+                present(owner, file);
             }
             if (reader.used()) readerGrants(owner, db);
         } finally {
@@ -107,11 +110,24 @@ public class DbAccounts implements Callback {
         }
     }
 
-    private void move(Connection owner, Connection as, String kind, String object, String column) throws SQLException {
+    /** 지우고 만드는 사이에 서버가 꺼져 사라진 작업이 있으면 여기서 멈춰 알 수 있게 한다 */
+    private static void present(Connection owner, Map<String, String> file) throws SQLException {
+        List<String> now = list(owner, "SELECT CONCAT('PROCEDURE ', ROUTINE_NAME) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE()"
+                + " UNION ALL SELECT CONCAT('EVENT ', EVENT_NAME) FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE()");
+        List<String> gone = file.keySet().stream().filter(k -> k.contains(" ") && !now.contains(k)).toList();
+        if (!gone.isEmpty()) throw new SQLException("DB에 없는 작업: " + gone + ". 마지막으로 만든 V 파일의 정의로 되살린다");
+    }
+
+    static String body(Map<String, String> created, String column) throws SQLException {
+        String ddl = created.get(column);
+        if (ddl == null) throw new SQLException("본문을 읽지 못함: " + created.values().stream().findFirst().orElse("?"));
+        return ddl.replaceFirst("^CREATE DEFINER=`[^`]*`@`[^`]*` ", "CREATE ");
+    }
+
+    /** 하나의 주인을 바꾼다. 만들지 못하거나 만든 본문이 앞의 것과 다르면 소유 계정의 것으로 되살리고 실패한다 */
+    static void move(Connection owner, Connection as, String kind, String object, String column) throws SQLException {
         Map<String, String> r = row(owner, "SHOW CREATE " + kind + " `" + object + "`");
-        String ddl = r.get(column);
-        if (ddl == null) throw new SQLException(kind + " " + object + "의 본문을 읽지 못함");
-        String body = ddl.replaceFirst("^CREATE DEFINER=`[^`]*`@`[^`]*` ", "CREATE ");
+        String body = body(r, column);
         for (Connection c : List.of(owner, as)) {   // 처음 만들 때의 설정까지 같게. 소유 계정 쪽은 되살릴 때만 쓴다
             run(c, "SET SESSION sql_mode = '" + r.get("sql_mode") + "'");
             if (r.get("time_zone") != null) run(c, "SET SESSION time_zone = '" + r.get("time_zone") + "'");
@@ -120,7 +136,10 @@ public class DbAccounts implements Callback {
         run(owner, "DROP " + kind + " `" + object + "`");
         try {
             run(as, body);
+            String made = body(row(as, "SHOW CREATE " + kind + " `" + object + "`"), column);
+            if (!made.equals(body)) throw new SQLException(kind + " " + object + "의 본문이 바뀌기 전과 다름");
         } catch (SQLException e) {
+            run(owner, "DROP " + kind + " IF EXISTS `" + object + "`");
             run(owner, body);   // 작업이 사라진 채 두지 않는다
             throw e;
         }
@@ -147,7 +166,7 @@ public class DbAccounts implements Callback {
         tableGrants(owner, db, reader.user(), grants);
     }
 
-    private static Map<String, String> jobGrants() {
+    private static Map<String, String> grantFile() {
         try (var in = DbAccounts.class.getResourceAsStream(GRANTS)) {
             if (in == null) throw new IllegalStateException(GRANTS + "이 없음");
             Map<String, String> m = new LinkedHashMap<>();

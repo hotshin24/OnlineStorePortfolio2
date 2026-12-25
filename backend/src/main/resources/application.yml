@@ -90,6 +90,7 @@ mybatis:
 shop:
   # DB 계정 나누기 (STB-117). 비어 있으면 나누지 않는다: 정리 작업은 소유 계정의 권한으로 돈다
   db:
+    schema-check: ${SHOP_DB_SCHEMA_CHECK:true}   # 서버의 Flyway를 껐을 때 DB의 판이 다르면 켜지지 않음. 앞 판으로 되돌릴 때만 false
     job:      # 정리·집계 프로시저와 이벤트의 주인. 비밀번호는 마이그레이션할 때만 쓴다
       user: ${MYSQL_JOB_USER:}
       password: ${MYSQL_JOB_PASSWORD:}

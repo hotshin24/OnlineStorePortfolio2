@@ -1,7 +1,7 @@
 package com.shop.common.persistence;
 
 import org.springframework.beans.factory.InitializingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -10,9 +10,12 @@ import java.util.Arrays;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/** 서버가 마이그레이션을 하지 않게 켰을 때(STB-117), DB가 이 서버의 판과 같은지 보고 아니면 켜지지 않는다. 옛 DB에 새 코드가 붙어 조용히 틀리는 일을 막는다 */
+/**
+ * 서버가 마이그레이션을 하지 않게 켰을 때(STB-117), DB가 이 서버의 판과 같은지 보고 아니면 켜지지 않는다. 옛 DB에 새 코드가 붙어 조용히 틀리는 일을 막는다.
+ * 앞 판의 서버로 되돌릴 때는 DB가 더 새것이다. 그때만 SHOP_DB_SCHEMA_CHECK=false로 켠다: 앞 판이 새 DB에서 도는지 배포 계획이 확인한 뒤에.
+ */
 @Component
-@ConditionalOnProperty(name = "spring.flyway.enabled", havingValue = "false")
+@ConditionalOnExpression("!${spring.flyway.enabled:true} and ${shop.db.schema-check:true}")
 class SchemaVersionCheck implements InitializingBean {
 
     private static final Pattern VERSION = Pattern.compile("V(\\d+)__.*\\.sql");
