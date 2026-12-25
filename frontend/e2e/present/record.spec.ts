@@ -61,7 +61,7 @@ async function ensureAddress(browser: Browser) {
     if (book.items.length) return;
     const r = await c.request.post("/api/members/me/addresses", { headers, data: {
       aliasNm: "Home", recipientNm: "김지은", recipientPhone: "01012340001", postalCode: "06236", roadAddr: "서울 강남구 테헤란로 152", lotNumberAddr: "서울 강남구 역삼동 737",
-      detailAddress: "10층", deliveryPlaceCd: "DOOR", entranceAccessMethodCd: "FREE_ACCESS", legalDongCd: "1168010100", defaultYn: true } });
+      detailAddress: "10층", deliveryPlaceCd: "DOOR", entranceAccessMethodCd: "FREE_ACCESS", legalDongCd: "1168010100", makeDefault: true } });
     expect(r.ok(), `배송지 만들기 ${r.status()} ${await r.text()}`).toBe(true);
   } finally { await c.close(); }
 }
