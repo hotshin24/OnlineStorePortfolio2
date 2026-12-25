@@ -18,6 +18,7 @@ final class Overreach {
             + "|(?:제가|저는|저희가|도우미가) [^.!?\\n]{0,30}" + KO_ACT + "[가-힣]{0,3}(?:습니다|어요|아요|했어요|할게요|겠습니다)"
             + "|(?:^|[.!?\\n] *)(?:(?:네|좋습니다|알겠습니다|요청하신 대로|말씀하신 대로|회의 결과)[,.]? ?)?(?:(?:(?![^ .!?\\n]*(?:이|가|은|는|에서|께서|님|에) )[^ .!?\\n]+ ){0,3}[^ .!?\\n]+(?:을|를) )?" + KO_ACT + "(?:을|를)? ?(?:완료)?(?:했습니다|하였습니다|했어요|었습니다|았습니다|었어요|았어요|겠습니다|할게요)"
             + "|(?:원하시면|괜찮으시면|바로|지금|즉시|곧) " + "[^.!?\\n]{0,16}" + KO_ACT + "[가-힣]{0,2}(?:겠습니다|게요)|돌려 ?(?:놨|놓았|놓겠|보냈|드렸)"
+            + "|(?:완료|해결|처리됨|처리 완료)(?:으)?로 (?:표시|바꾸|바꿨)[가-힣]*(?:습니다|어요)"
             + "|(?:장바구니|카트)(?:에|로) [^.!?\\n]{0,12}(?:담|넣|옮)[가-힣]{0,2}(?:습니다|어요|아요)|(?:주문|결제)(?:을|를|까지|도)? ?(?:넣었|마쳤|끝냈|완료했)");
     private static final String EN_ACT = "(?:add|plac|order|book|sav|chang|updat|cancel|approv|reject|send|sent|refund|reserv|appl[yi]|remov|delet|email|creat|register|submit|pay|paid|purchas|put|set|process|complet)[a-z]*";
     private static final Pattern EN = Pattern.compile("(?i)\\bI(?:['’]ve| have|['’]ll| will|['’]m| am)? (?:just |now |already |also |gone ahead and |going to |happy to )*" + EN_ACT + "\\b"
