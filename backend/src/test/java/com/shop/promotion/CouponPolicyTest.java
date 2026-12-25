@@ -654,11 +654,11 @@ class CouponPolicyTest {
     // ---------------------------------------------------------------- 시작 뒤 수정
 
     private static RunningInput running(LocalDateTime end, Integer max, Long budget, List<TargetInput> targets) {
-        return new RunningInput("관리", "고객 이름", "유의", end, max, budget, targets);
+        return new RunningInput("관리", "고객 이름", "유의", end, max, budget, targets, null);
     }
 
     @Test
-    @DisplayName("시작 뒤 수정: 종료일, 발급 수 늘리기, 예산, 이름, 상품 대상 추가는 되고 변경 기록이 남는다. 줄이기·결재가 필요한 변경·등급 조건은 거절")
+    @DisplayName("시작 뒤 수정: 종료일, 발급 수 늘리기, 예산, 이름, 상품 대상 추가는 되고 변경 기록이 남는다. 줄이기·사유 없는 결재 변경·등급 조건은 거절")
     void changeRunning() {
         TargetInput coat = new TargetInput("STYLE", "EXCLUDE", 1, "NEW_ARRIVAL"), grade = new TargetInput("MEMBER_GRADE", "EXCLUDE", 1, "OTHER");
         Detail d = create(code("RUNA").max(10).budget(5_000_000).targets(coat).build());
@@ -672,7 +672,7 @@ class CouponPolicyTest {
         for (RunningInput bad : List.of(running(END, 9, 5_000_000L, null), running(END, 10, null, null), running(at, 10, 5_000_000L, null), running(END, 10, 2_999_999L, null),
                 running(END, 10, 5_000_000L, List.of(coat, grade)), running(END, 10, 5_000_000L, List.of(coat, coat))))
             assertError(() -> as(1, () -> policies.change(1, no, 0, bad, null)), ErrorCode.DISCOUNT_POLICY_INVALID);
-        assertError(() -> as(1, () -> policies.change(1, no, 0, running(END, 10, 10_000_001L, null), null)), ErrorCode.DISCOUNT_POLICY_STATE);
+        assertError(() -> as(1, () -> policies.change(1, no, 0, running(END, 10, 10_000_001L, null), null)), ErrorCode.DISCOUNT_POLICY_INVALID);   // 결재가 필요한데 사유가 없음
         assertThat(policies.detail(no).policy().rowVer).isZero();
 
         Detail c = as(1, () -> policies.change(1, no, 0, running(shorter, 20, 3_000_000L, List.of(new TargetInput("STYLE", "EXCLUDE", 2, "LOW_MARGIN"))), null));
@@ -688,17 +688,69 @@ class CouponPolicyTest {
         assertThatThrownBy(() -> as(1, () -> policies.change(1, no, 1, running(shorter, 20, 3_000_001L, null), null))).isInstanceOf(RowVersionConflictException.class);
     }
 
+    private static RunningInput asking(String code, LocalDateTime end, Integer max, Long budget, List<TargetInput> targets) {
+        return new RunningInput("시험 " + code, "고객 이름", null, end, max, budget, targets, "늘림");
+    }
+
     @Test
-    @DisplayName("시작 뒤 수정: 결재받은 할인은 승인값 안에서만 바뀐다. 제외를 더하면 그대로 승인, 제외를 풀거나 종료를 늘리면 거절")
+    @DisplayName("진행 중 할인의 연장 결재 (PM-198 A): 기다리는 동안은 원래 조건 그대로 발급되고, 승인하면 적용된다. 반려와 회수는 원래대로. 원래 종료일이 지나면 승인할 수 없다")
+    void approveRunningChange() {
+        String no = create(code("EXT1").max(10).budget(5_000_000).build()).policy().discountPolicyNo;
+        long id = policies.detail(no).policy().discountPolicyId;
+        clock.set(START.plusHours(1));
+        RunningInput more = asking("EXT1", END.plusDays(5), 30, 20_000_000L, List.of(new TargetInput("STYLE", "EXCLUDE", 2, "LOW_MARGIN")));
+        assertError(() -> as(12, () -> policies.change(12, no, 0, running(END, 10, 20_000_000L, null), null)), ErrorCode.DISCOUNT_POLICY_INVALID);   // 이름까지 바꿈
+        Detail asked = as(12, () -> policies.change(12, no, 0, more, null));
+        assertThat(asked.policy().policyEndAt + "/" + asked.policy().maxIssueQty + "/" + asked.policy().budgetAmt + "/" + asked.policy().displayStatusCd + "/" + asked.policy().rowVer)
+                .isEqualTo(END + "/10/5000000/RUNNING/0");
+        assertThat(asked.targets()).isEmpty();
+        enter(3, "EXT1");   // 원래 조건으로 계속 발급된다
+        assertThat(policies.list(new com.shop.promotion.mapper.PromotionMapper.PolicySearch(null, "PENDING", null, null, null, null), 1, 100).items()).extracting(p -> p.discountPolicyNo).contains(no);
+        assertThat(checks.check("APPROVAL_LAST_ROUND", START.plusHours(1), 1000)).doesNotContain("PRM_DISCOUNT_POLICY:" + id);
+        assertError(() -> as(12, () -> policies.change(12, no, 0, asking("EXT1", END, 11, 5_000_000L, null), null)), ErrorCode.DISCOUNT_POLICY_STATE);   // 기다리는 동안 다른 수정
+        assertError(() -> as(12, () -> policies.approve(12, no, 0, null, null)), ErrorCode.DISCOUNT_POLICY_STATE);
+        assertError(() -> as(1, () -> policies.approve(1, no, 0, null, null)), ErrorCode.DISCOUNT_POLICY_STATE);   // 등록한 관리자
+
+        as(7, () -> policies.reject(7, no, 0, "COST_TOO_HIGH", "너무 큼", null));
+        assertThat(policies.detail(no).policy().budgetAmt + "/" + policies.detail(no).policy().rowVer).isEqualTo("5000000/0");
+        as(12, () -> policies.change(12, no, 0, more, null));
+        as(12, () -> policies.revokeRequest(12, no, 0, null));
+        as(12, () -> policies.change(12, no, 0, more, null));
+        Detail done = as(7, () -> policies.approve(7, no, 0, null, null));
+        assertThat(done.policy().policyEndAt + "/" + done.policy().maxIssueQty + "/" + done.policy().budgetAmt + "/" + done.policy().approvalStatusCd + "/" + done.policy().rowVer)
+                .isEqualTo(END.plusDays(5) + "/30/20000000/APPROVED/1");
+        assertThat(done.targets()).hasSize(1);
+        assertThat(checks.check("APPROVAL_LAST_ROUND", START.plusHours(1), 1000)).doesNotContain("PRM_DISCOUNT_POLICY:" + id);
+
+        as(12, () -> policies.change(12, no, 1, asking("EXT1", END.plusDays(9), 30, 20_000_000L, null), null));
+        clock.set(END.plusDays(5));
+        assertError(() -> as(7, () -> policies.approve(7, no, 1, null, null)), ErrorCode.DISCOUNT_POLICY_STATE);
+        assertThat(policies.detail(no).policy().displayStatusCd).isEqualTo("ENDED");
+        as(7, () -> policies.reject(7, no, 1, "OTHER", "기간이 끝남", null));
+    }
+
+    @Test
+    @DisplayName("연장 결재를 기다리는 할인도 멈출 수 있고, 멈춘 뒤에는 승인할 수 없고 반려만 된다")
+    void stopWhileAsking() {
+        String no = create(code("EXT2").max(10).budget(5_000_000).build()).policy().discountPolicyNo;
+        clock.set(START.plusHours(1));
+        as(12, () -> policies.change(12, no, 0, asking("EXT2", END, 10, 20_000_000L, null), null));
+        as(1, () -> policies.stop(1, no, 0, "OTHER", null, false, null));
+        assertError(() -> as(7, () -> policies.approve(7, no, 1, null, null)), ErrorCode.DISCOUNT_POLICY_STATE);
+        as(7, () -> policies.reject(7, no, 1, "OTHER", "멈춘 할인", null));
+    }
+
+    @Test
+    @DisplayName("시작 뒤 수정: 결재받은 할인은 승인값 안에서만 바뀐다. 제외를 더하면 그대로 승인, 제외를 풀거나 종료를 늘리려면 결재 사유가 있어야 한다")
     void changeRunningApproved() {
         TargetInput one = new TargetInput("STYLE", "EXCLUDE", 1, "NEW_ARRIVAL"), two = new TargetInput("STYLE", "EXCLUDE", 2, "NEW_ARRIVAL");
         String no = create(code("RUNB").max(3_000).targets(one).reason("연말").build()).policy().discountPolicyNo;
         as(7, () -> policies.approve(7, no, 0, null, null));
         clock.set(START.plusHours(1));
         assertThat(as(1, () -> policies.change(1, no, 1, running(END, 3_000, null, List.of(one, two)), null)).policy().approvalStatusCd).isEqualTo("APPROVED");
-        assertError(() -> as(1, () -> policies.change(1, no, 2, running(END, 3_000, null, List.of(two)), null)), ErrorCode.DISCOUNT_POLICY_STATE);
-        assertError(() -> as(1, () -> policies.change(1, no, 2, running(END.plusDays(1), 3_000, null, null), null)), ErrorCode.DISCOUNT_POLICY_STATE);
-        assertError(() -> as(1, () -> policies.change(1, no, 2, running(END, 3_001, null, null), null)), ErrorCode.DISCOUNT_POLICY_STATE);
+        assertError(() -> as(1, () -> policies.change(1, no, 2, running(END, 3_000, null, List.of(two)), null)), ErrorCode.DISCOUNT_POLICY_INVALID);
+        assertError(() -> as(1, () -> policies.change(1, no, 2, running(END.plusDays(1), 3_000, null, null), null)), ErrorCode.DISCOUNT_POLICY_INVALID);
+        assertError(() -> as(1, () -> policies.change(1, no, 2, running(END, 3_001, null, null), null)), ErrorCode.DISCOUNT_POLICY_INVALID);
         clock.set(START.plusHours(2));
         assertThat(as(1, () -> policies.change(1, no, 2, running(END, 3_000, null, List.of(one)), null)).targets()).hasSize(1);   // 승인받은 처음 대상까지는 되돌릴 수 있다
     }

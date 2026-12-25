@@ -154,7 +154,7 @@ public class CampaignService {
         if (c != null && !OPEN.contains(c.campaignStatusCd)) throw state("기획 중이거나 확정한 캠페인에만 묶을 수 있습니다.");
         Policy p = policies.lockPolicy(id);
         if (p.rowVer != seenRowVer) throw new RowVersionConflictException("PRM_DISCOUNT_POLICY", id);
-        if ("PENDING".equals(p.approvalStatusCd)) throw state("결재를 기다리는 할인입니다. 결재가 끝난 뒤에 바꾸세요.");
+        if (policies.lockPendingApproval(id) != null) throw state("결재를 기다리는 할인입니다. 결재가 끝난 뒤에 바꾸세요.");
         PolicyCampaign u = new PolicyCampaign();
         u.discountPolicyId = id;
         u.campaignId = c == null ? null : c.campaignId;

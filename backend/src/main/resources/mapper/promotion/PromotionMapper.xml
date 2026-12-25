@@ -135,7 +135,8 @@
     <sql id="policyWhere">
         WHERE p.DELETED_AT IS NULL
         <if test="q.typeCd != null">AND p.DISCOUNT_POLICY_TYPE_CD = #{q.typeCd}</if>
-        <if test="q.approvalStatusCd != null">AND p.APPROVAL_STATUS_CD = #{q.approvalStatusCd}</if>
+        <if test="q.approvalStatusCd == 'PENDING'">AND EXISTS (SELECT 1 FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST h WHERE h.DISCOUNT_POLICY_ID = p.DISCOUNT_POLICY_ID AND h.APPROVAL_STATUS_CD = 'PENDING')</if>
+        <if test="q.approvalStatusCd != null and q.approvalStatusCd != 'PENDING'">AND p.APPROVAL_STATUS_CD = #{q.approvalStatusCd}</if>
         <if test="q.displayStatusCd != null">AND <include refid="displayStatus"/> = #{q.displayStatusCd}</if>
         <if test="q.keyword != null">AND (INSTR(p.DISCOUNT_POLICY_NO, #{q.keyword}) &gt; 0 OR INSTR(p.MANAGEMENT_NM, #{q.keyword}) &gt; 0 OR INSTR(p.CUSTOMER_DISPLAY_NM, #{q.keyword}) &gt; 0)</if>
         <if test="q.from != null">AND p.POLICY_END_AT &gt; #{q.from}</if>

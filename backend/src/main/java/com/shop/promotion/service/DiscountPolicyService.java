@@ -110,7 +110,7 @@ public class DiscountPolicyService {
         Map<String, String> m = new LinkedHashMap<>();
         if (permissions.contains(MENU + ":WRITE")) {
             m.put("update", updateBlocked(p, now));
-            m.put("change", changeBlocked(p, now));
+            m.put("change", changeBlocked(p, pending, now));
             m.put("revokeRequest", decideBlocked(p, pending, adminId, "REVOKED", involved, now));
             m.put("stop", stopBlocked(p));
             m.put("grant", CouponIssueService.isOpen(p, now) ? null : "지금 발급할 수 있는 정책이 아닙니다.");
@@ -140,8 +140,10 @@ public class DiscountPolicyService {
         // 요청자가 아니어도 정책을 등록한 관리자면 결정하지 못한다 (AD-59 A). 다른 담당자를 시켜 다시 요청하는 우회를 막는다
         if (p.registeredByAdminUserId == adminId) return "자신이 등록한 정책은 스스로 결정할 수 없습니다.";
         if (involved.contains(adminId)) return "마지막 승인 뒤에 이 할인을 넓히거나 결재를 요청한 관리자는 스스로 결정할 수 없습니다.";
+        if ("REJECTED".equals(status)) return null;
+        if (!"Y".equals(p.useYn)) return "중지한 할인은 승인할 수 없습니다.";
         if (a.requestedPolicyRowVer != p.rowVer) return "결재를 요청한 뒤 정책이 바뀌었습니다. 회수하고 다시 요청하세요.";
-        return "REJECTED".equals(status) || now.isBefore(p.policyEndAt) ? null : "기간이 끝난 정책은 승인할 수 없습니다.";
+        return now.isBefore(p.policyEndAt) ? null : "기간이 끝난 정책은 승인할 수 없습니다.";
     }
 
     /** 회수하기로 하고 중지했는데 사용 가능 쿠폰이 남았으면 이어서 할 수 있다 */
@@ -193,7 +195,7 @@ public class DiscountPolicyService {
         mapper.insertPolicy(p);
         mapper.insertRule(p);
         insertTargets(p, in.targets(), p.policyStartAt);
-        if (j.required) request(p, j, adminId, in, "INITIAL_START", now, 0);
+        if (j.required) request(p, j, adminId, in.targets(), in.requestReason(), "INITIAL_START", now, 0);
         log(adminId, "CREATE", p, ip, now);
         return detail(p.discountPolicyNo);
     }
@@ -228,25 +230,26 @@ public class DiscountPolicyService {
             mapper.deleteBundleGroups(p.discountPolicyId);
             insertTargets(p, in.targets(), p.policyStartAt);
         }
-        if (ask) request(p, j, adminId, in, approvedBefore ? "CHANGE_BEFORE_START" : "INITIAL_START", now, old.rowVer + 1);
+        if (ask) request(p, j, adminId, in.targets(), in.requestReason(), approvedBefore ? "CHANGE_BEFORE_START" : "INITIAL_START", now, old.rowVer + 1);
         recordChanges(old, p, now);
         logUpdate(adminId, p, enlarged(snapshot(old, inputs(oldTargets)), p, in.targets()), ip, now);
         return detail(policyNo);
     }
 
-    /** 시작 뒤에 고칠 수 있는 것 (PM-37 A, PM-169 A). 바꾸지 않을 칸에도 지금 값을 보낸다. targets가 null이면 대상은 그대로 */
+    /** 시작 뒤에 고칠 수 있는 것 (PM-37 A, PM-169 A). 바꾸지 않을 칸에도 지금 값을 보낸다. targets가 null이면 대상은 그대로. requestReason은 결재가 필요할 때 */
     public record RunningInput(String managementNm, String customerDisplayNm, String noticeDesc, LocalDateTime endAt, Integer maxIssueQty, Long budgetAmt,
-                               List<TargetInput> targets) {}
+                               List<TargetInput> targets, String requestReason) {}
 
     /**
      * 시작 뒤 수정: 이름과 유의 사항, 종료 일시, 총 발급 수 늘리기, 예산, 상품 대상 추가·제외. 할인 내용과 회원 조건은 바꾸지 못한다.
-     * 결재가 필요한 변경은 아직 받지 않는다. 요청하는 동안 원래 할인이 계속되는지가 정해지지 않았다(8번에 물음)
+     * 결재가 필요하면 바꿀 조건을 결재 이력에만 적고 정책은 그대로 둔다 (PM-198 A). 기다리는 동안은 이미 승인된 조건과 기간만 적용되고,
+     * 원래 종료일이 지나면 할인은 끝나며 승인할 수 없다. 승인하는 트랜잭션에서 그 조건을 옮긴다
      */
     @Transactional
     public Detail change(long adminId, String policyNo, long seenRowVer, RunningInput in, String ip) {
         LocalDateTime now = now();
         Policy old = lock(policyNo, seenRowVer);
-        allow(changeBlocked(old, now));
+        allow(changeBlocked(old, mapper.lockPendingApproval(old.discountPolicyId), now));
         Policy p = mapper.findPolicy(old.discountPolicyId, now);
         p.managementNm = required(in.managementNm(), 100, "관리 이름");
         p.customerDisplayNm = required(in.customerDisplayNm(), 50, "고객 표시 이름");
@@ -268,27 +271,44 @@ public class DiscountPolicyService {
 
         Judged j = judge(p);
         boolean approved = "APPROVED".equals(old.approvalStatusCd);
-        if (approved ? enlarged(mapper.findLastApproved(p.discountPolicyId), p, after) : j.required)
-            throw state("결재가 필요한 변경입니다. 진행 중인 할인의 결재 변경은 아직 지원하지 않습니다. 새 할인으로 만드세요.");
+        boolean beyond = approved && enlarged(mapper.findLastApproved(p.discountPolicyId), p, after);
+        if (beyond && !j.required) throw state("결재받은 조건보다 커진 곳이 있지만 결재 사유를 고를 수 없습니다. 이 정책을 중지하고 새로 만드세요.");
+        if (approved ? beyond : j.required) {
+            // 이름은 결재 이력에 남지 않으므로 함께 바꾸면 결정하는 사람이 알 수 없다
+            if (!Objects.equals(old.managementNm, p.managementNm) || !Objects.equals(old.customerDisplayNm, p.customerDisplayNm) || !Objects.equals(old.noticeDesc, p.noticeDesc))
+                throw invalid("결재가 필요한 변경입니다. 이름과 유의 사항은 따로 저장하세요.");
+            requireReason(j, in.requestReason());
+            request(p, j, adminId, after, in.requestReason(), AFTER_START, now, old.rowVer);
+            log(adminId, "UPDATE", p, ip, now);
+            return detail(policyNo);
+        }
+        apply(adminId, old, p, rows, after, enlarged(snapshot(old, before), p, after), ip, now);
+        return detail(policyNo);
+    }
 
+    private static final String AFTER_START = "CHANGE_AFTER_START";
+
+    /** 시작한 정책에 새 조건을 옮긴다. 바로 저장할 때와 승인할 때가 같은 길을 쓴다 */
+    private void apply(long adminId, Policy old, Policy p, List<Target> rows, List<TargetInput> after, boolean enlarged, String ip, LocalDateTime now) {
+        List<TargetInput> before = inputs(rows);
         if (p.budgetAmt != null) budget.resize(p.discountPolicyId, p.budgetAmt, now);
         RowVersions.requireUpdated(mapper.updatePolicy(p), "PRM_DISCOUNT_POLICY", p.discountPolicyId);
         mapper.updateMaxIssue(p);
         for (int i = 0; i < rows.size(); i++) {
-            if (!removed.contains(before.get(i))) continue;
+            if (after.contains(before.get(i))) continue;
             rows.get(i).targetApplyEndAt = now;
             RowVersions.requireUpdated(mapper.closeTarget(rows.get(i)), "PRM_DISCOUNT_POLICY_TARGET", rows.get(i).discountPolicyTargetId);
         }
-        insertTargets(p, added, now);
+        insertTargets(p, after.stream().filter(t -> !before.contains(t)).toList(), now);
         recordChanges(old, p, now);
-        logUpdate(adminId, p, enlarged(snapshot(old, before), p, after), ip, now);
-        return detail(policyNo);
+        logUpdate(adminId, p, enlarged, ip, now);
     }
 
-    private static String changeBlocked(Policy p, LocalDateTime now) {
+    private static String changeBlocked(Policy p, Approval pending, LocalDateTime now) {
         if (!"Y".equals(p.useYn)) return "중지한 정책은 고칠 수 없습니다.";
         if (!now.isAfter(p.policyStartAt)) return "아직 시작하지 않은 정책입니다.";
         if (!now.isBefore(p.policyEndAt)) return "기간이 끝난 정책은 고칠 수 없습니다.";
+        if (pending != null) return "결재를 기다리는 변경이 있습니다. 결정이 나거나 요청을 회수한 뒤 고치세요.";
         return p.approvalStatusCd == null || "APPROVED".equals(p.approvalStatusCd) ? null : "승인되지 않은 정책은 고칠 수 없습니다.";
     }
 
@@ -322,10 +342,29 @@ public class DiscountPolicyService {
         a.rejectionReasonCd = rejectionReasonCd;
         a.decisionCommentDesc = text(comment, 334, "결정 의견");
         RowVersions.requireUpdated(mapper.decideApproval(a), "PRM_DISCOUNT_POLICY_APPROVAL_HIST", a.discountPolicyApprovalHistId);
-        p.approvalStatusCd = status;
-        RowVersions.requireUpdated(mapper.updateApprovalStatus(p), "PRM_DISCOUNT_POLICY", p.discountPolicyId);
+        if (AFTER_START.equals(a.approvalRequestTypeCd)) {
+            if ("APPROVED".equals(status)) applyRequested(adminId, p, a, ip, now);   // 반려하거나 회수하면 정책은 그대로다
+        } else {
+            p.approvalStatusCd = status;
+            RowVersions.requireUpdated(mapper.updateApprovalStatus(p), "PRM_DISCOUNT_POLICY", p.discountPolicyId);
+        }
         log(adminId, "STATUS_CHANGE", p, ip, now);
         return detail(policyNo);
+    }
+
+    /** 승인된 시작 뒤 변경을 정책에 옮긴다. 기다리는 동안 예산을 더 썼거나 새 종료일이 지났으면 여기서 거절된다 */
+    @SuppressWarnings("unchecked")
+    private void applyRequested(long adminId, Policy old, Approval a, String ip, LocalDateTime now) {
+        if (!a.policyEndAt.isAfter(now)) throw state("요청한 종료 일시가 이미 지났습니다. 반려하고 다시 요청하게 하세요.");
+        Policy p = mapper.findPolicy(old.discountPolicyId, now);
+        p.policyEndAt = a.policyEndAt;
+        p.budgetAmt = a.budgetAmt;
+        Long max = num(((Map<String, String>) JSON.readValue(a.ruleJson, Map.class)).get("maxIssueQty"));
+        p.maxIssueQty = max == null ? null : Math.toIntExact(max);
+        p.approvalRequiredYn = "Y";
+        p.approvalStatusCd = "APPROVED";
+        // 넓혔다는 표시는 요청한 관리자의 것이다. 승인한 관리자를 다음 결재에서 막지 않는다
+        apply(adminId, old, p, mapper.findTargets(p.discountPolicyId, now), List.of(JSON.readValue(a.targetJson, TargetInput[].class)), false, ip, now);
     }
 
     /**
@@ -419,15 +458,15 @@ public class DiscountPolicyService {
         return a;
     }
 
-    private void request(Policy p, Judged j, long adminId, PolicyInput in, String typeCd, LocalDateTime now, long rowVer) {
-        Approval a = snapshot(p, in.targets());
+    private void request(Policy p, Judged j, long adminId, List<TargetInput> targets, String reason, String typeCd, LocalDateTime now, long rowVer) {
+        Approval a = snapshot(p, targets);
         a.discountPolicyId = p.discountPolicyId;
         a.approvalRoundSn = mapper.findLastRound(p.discountPolicyId) + 1;
         a.approvalRequestTypeCd = typeCd;
         a.approvalTriggerCd = j.trigger;
         a.requestedByAdminUserId = adminId;
         a.requestedAt = now;
-        a.requestReasonDesc = text(in.requestReason(), 334, "결재 요청 사유");
+        a.requestReasonDesc = text(reason, 334, "결재 요청 사유");
         a.requestedPolicyRowVer = rowVer;
         a.approvalLimitDiscountRt = j.rateLimit;
         a.approvalLimitBudgetAmt = j.costLimit;
