@@ -61,6 +61,7 @@ public class ReturnShippingFee {
             List<Claim> all = mapper.lock(mapper.findSamePickup(e.getKey()));
             Claim c = all.stream().filter(x -> x.claimId == e.getKey()).findFirst().orElseThrow();
             if (!"COURIER_PICKUP".equals(c.pickupMethodCd)) continue;
+            all.forEach(x -> x.sellerFault = sellerFault.getOrDefault(x.claimId, x.sellerFault));   // 이번에 함께 확정하는 사유는 아직 행에 없다
             Share s = share(c, all, e.getValue(), simple == null ? c.freeCountReason : simple);
             out.add(s);
             sum += s.fee + s.remote;
