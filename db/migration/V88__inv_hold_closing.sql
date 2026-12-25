@@ -1,6 +1,6 @@
 -- V88__inv_hold_closing.sql: 2차 테이블 4개
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
--- 근거: IC-551 A, IC-552 A, IC-555 A (이름 NS-122 대기)
+-- 근거: IC-551 A, IC-552 A, IC-555 A, IC-297 A, IC-605 A, NS-122 A
 
 SET NAMES utf8mb4;
 
@@ -211,7 +211,7 @@ CREATE TABLE INV_STOCK_SNAPSHOT (
   CONSTRAINT CK_INV_STOCK_SNAPSHOT_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_INV_STOCK_SNAPSHOT_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   UNIQUE KEY UK_INV_STOCK_SNAPSHOT_STOCK_ID_SNAPSHOT_DT (STOCK_ID, SNAPSHOT_DT)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='재고 스냅샷 (판매 상품 일별·월말 수량) | Stock Snapshot | 매일 마감 시각에 그날 원장 변화가 있었거나 수량이 바뀐(현재고 STOCK_QUANTITY_CHANGED_AT이 그날 0시 이후, 다음 날 포함) 행만, 월말에는 모든 행을 남긴다 (8-1 A, IC-14 A, IC-24 A, IC-78 A). 배치가 마감 시각보다 늦게 돌면 실물 4개는 읽은 값에서 마감 시각 이후 원장(업무 일자가 다음 날인 행)을 빼서 마감 시각 값으로 되돌리고, 예약·할당·안전 재고는 읽은 시점 값을 남기며 읽은 시각을 CAPTURED_AT에 둔다 (IC-78 A). 예약·할당·안전 재고만 바뀐 날도 남고, 등급·기준만 바뀐 날은 남지 않는다. 그 달의 사유별 누계 수불을 함께 남겨 월말 행이 10년짜리 월 수불부가 된다 (IC-7 A). 특정 날짜 수량은 그 날 이전의 가장 가까운 스냅샷 + 그 사이 원장(업무 일자)으로 계산하며, 원장이 실물만 담으므로 실물 4개에만 해당한다 (IC-80 A). 늦게 돈 행은 실물(마감 시각)과 예약·할당·안전 재고(CAPTURED_AT)의 시점이 달라 이 행에서 판매 가능을 계산하지 않는다. 예: 자정 정상 10·예약 8, 00:05 정상 15·예약 12이면 행에는 정상 10, 예약 12가 남는다 (IC-80 A). 월 마감을 수정하면 그 달 이후 스냅샷의 실물 4개와 월 누계 6개(IC-380 A)만 원장으로 다시 계산해 고치고, 예약·할당·안전 재고는 당시 값을 둔다. 그 뒤 내부 대사 ①④를 그 달부터 다시 돌린다 (8-2 C, IC-15 A). 그래서 스냅샷에는 판매 가능 CHECK를 두지 않는다(정정한 실물이 당시 예약보다 적을 수 있다). MySQL Event Scheduler 저장 프로시저가 만든다 (선행 11, MY-12 A). 사은품·운영자재는 월말 스냅샷 테이블을 따로 둔다 (IC-47 B).'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='재고 스냅샷 (판매 상품 일별·월말 수량) | Stock Snapshot | 매일 마감 시각에 그날 원장 변화가 있었거나 수량이 바뀐(현재고 STOCK_QUANTITY_CHANGED_AT이 그날 0시 이후, 다음 날 포함) 행만, 월말에는 모든 행을 남긴다 (8-1 A, IC-14 A, IC-24 A, IC-78 A). 배치가 마감 시각보다 늦게 돌면 실물 4개는 읽은 값에서 마감 시각 이후 원장(업무 일자가 다음 날인 행)을 빼서 마감 시각 값으로 되돌리고, 예약·할당·안전 재고는 읽은 시점 값을 남기며 읽은 시각을 CAPTURED_AT에 둔다 (IC-78 A). 예약·할당·안전 재고만 바뀐 날도 남고, 등급·기준만 바뀐 날은 남지 않는다. 그 달의 사유별 누계 수불을 함께 남겨 월말 행이 10년짜리 월 수불부가 된다 (IC-7 A). 특정 날짜 수량은 그 날 이전의 가장 가까운 스냅샷 + 그 사이 원장(업무 일자)으로 계산하며, 원장이 실물만 담으므로 실물 4개에만 해당한다 (IC-80 A). 늦게 돈 행은 실물(마감 시각)과 예약·할당·안전 재고(CAPTURED_AT)의 시점이 달라 이 행에서 판매 가능을 계산하지 않는다. 예: 자정 정상 10·예약 8, 00:05 정상 15·예약 12이면 행에는 정상 10, 예약 12가 남는다 (IC-80 A). 월 마감을 수정하면 그 달 이후 스냅샷의 실물 4개와 월 누계 6개(IC-380 A)만 원장으로 다시 계산해 고치고, 예약·할당·안전 재고는 당시 값을 둔다. 그 뒤 내부 대사 ①④를 그 달부터 다시 돌린다 (8-2 C, IC-15 A). 그래서 스냅샷에는 판매 가능 CHECK를 두지 않는다(정정한 실물이 당시 예약보다 적을 수 있다). MySQL Event Scheduler 저장 프로시저가 만든다 (선행 11, MY-12 A). 사은품·운영자재는 월말 스냅샷 테이블을 따로 둔다 (IC-47 B). 그날의 수량이 0보다 작게 계산되는 재고는 행을 만들지 않고 재고 예외로 남긴다. 0으로 고치지 않으며, 바로잡기 전에는 그 달을 마감할 수 없다 (IC-605 A).'
 PARTITION BY RANGE COLUMNS (SNAPSHOT_DT) (
   PARTITION p202612 VALUES LESS THAN ('2027-01-01'),
   PARTITION p202701 VALUES LESS THAN ('2027-02-01'),

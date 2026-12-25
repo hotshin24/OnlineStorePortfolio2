@@ -1,12 +1,12 @@
 # 재고 2차 7개 (IC-550 A, IC-551 A, IC-552 A, IC-553 A, IC-554 A, IC-555 A, 2026-12-25). data.py 끝에서 이 파일을 실행한다 (15번).
-# 원문은 docs/db/2차재설계/초안_재고.md. 새 칸과 바꾼 이름은 NS-122 답을 기다리는 후보다. 답 전에는 next에 합치지 않는다.
+# 원문은 docs/db/2차재설계/초안_재고.md. 새 칸과 바꾼 이름은 NS-122 A(2026-12-25 11:01)로 확정.
 # CHECK·인덱스 SQL은 `python3 tools/pdfgen/util/p2_sql.py inv`가 ddl/next/sql_inv.py로 옮긴다.
 import re as _re
 _BY2 = {t['t']: t for t in T}
 P2_SQL = {}    # {(테이블, 'ck'|'ix', 문장): [SQL 항목]}
 P2_COUNT = {}  # 컬럼 수 (공통 포함)
 
-# 1차에서 이미 정한 이름을 따른다 (후보, NS-122)
+# 1차에서 이미 정한 이름을 따른다 (NS-122 A)
 _REN = {
     'INV_STOCK_HOLD': {'CS_INQUIRY_ID': 'SOURCE_INQUIRY_ID', 'LAST_REVIEWED_ADMIN_USER_ID': 'LAST_REVIEWED_BY_ADMIN_USER_ID'},
     'INV_SAFETY_STOCK_HIST': {'STOCK_GRADE_EVAL_YM_AT_CHANGE': 'STOCK_GRADE_EVALUATION_YM_AT_CHANGE'},
@@ -55,7 +55,7 @@ def _cons(new): return lambda c: c[:6] + (new,) + c[7:]
 # ---------------------------------------------------------------- 1. 보류 건 34 (그대로)
 X = 'INV_STOCK_HOLD'; _D = ['SOURCE_INQUIRY_ID', 'RECEIPT_INSPECTION_ID', 'CLAIM_ITEM_ID', 'STOCK_LOT_ID']
 def _only(c): return ' AND '.join(f'{x} IS {"NOT " if x == c else ""}NULL' for x in _D)
-_mod(X, 34, 'NS-122', check=[
+_mod(X, 34, 'NS-122 A', check=[
     _ck(X, 'STATUS', '진행 ⇔ 남은 보류 수량 > 0이고 종결 일시 NULL. 종결 ⇔ 남은 보류 수량 0이고 종결 일시 NOT NULL (IC-296 A)', "(HOLD_STATUS_CD = 'OPEN') = (HOLD_QTY - RELEASED_NORMAL_QTY - DEFECT_TRANSFERRED_QTY > 0) AND (HOLD_STATUS_CD = 'CLOSED') = (CLOSED_AT IS NOT NULL)"),
     _ck(X, 'CLOSED_AT', '종결 일시 >= 보류 시작 일시 (NULL이면 통과, IC-296 A)', 'CLOSED_AT >= HOLD_STARTED_AT'),
     _ck(X, 'EXPECTED_RELEASE_DT', '해제 예정일과 최초 해제 예정일은 보류를 시작한 날보다 이를 수 없음 (각각 NULL이면 통과)', '(EXPECTED_RELEASE_DT IS NULL OR EXPECTED_RELEASE_DT >= DATE(HOLD_STARTED_AT)) AND (INITIAL_EXPECTED_RELEASE_DT IS NULL OR INITIAL_EXPECTED_RELEASE_DT >= DATE(HOLD_STARTED_AT))'),
@@ -75,7 +75,7 @@ _mod(X, 34, 'NS-122', check=[
 # ---------------------------------------------------------------- 2. 안전 재고 변경 이력 41 → 40 (IC-552 A)
 X = 'INV_SAFETY_STOCK_HIST'; R1 = 'SAFETY_STOCK_CHANGE_REASON_CD'; A1 = 'ADMIN_CHANGE_REASON_CD'; _AV = '(NORMAL_QTY_AT_CHANGE - RESERVED_QTY_AT_CHANGE - ALLOCATED_QTY_AT_CHANGE)'
 _ADM3 = "('ADMIN_EDIT', 'DEFAULT_RESTORE', 'OPERATION_REVERT')"
-_mod(X, 40, 'IC-552 A, NS-122', drop=['AVAILABLE_QTY_AT_CHANGE'],
+_mod(X, 40, 'IC-552 A, NS-122 A', drop=['AVAILABLE_QTY_AT_CHANGE'],
   desc={'NORMAL_QTY_AT_CHANGE': '변경 시점 판매 가능 수량은 저장하지 않고 정상 − 예약 − 할당으로 계산한다 (IC-552 A).'},
   check=[
     _ck(X, 'BEFORE_VALUES', '신규 행 기본값 ⇔ 이전 안전 재고와 이전 수동 지정 여부가 NULL. 신규 행이면 이전 종료일도 NULL (IC-130 A)', f"({R1} = 'NEW_ROW_DEFAULT') = (BEFORE_SAFETY_STOCK_QTY IS NULL) AND ({R1} = 'NEW_ROW_DEFAULT') = (BEFORE_MANUAL_YN IS NULL) AND ({R1} <> 'NEW_ROW_DEFAULT' OR BEFORE_MANUAL_END_DT IS NULL)"),
@@ -110,7 +110,7 @@ _mod(X, 40, 'IC-552 A, NS-122', drop=['AVAILABLE_QTY_AT_CHANGE'],
 
 # ---------------------------------------------------------------- 3. 재고 스냅샷 24 (IC-551 A)
 X = 'INV_STOCK_SNAPSHOT'; _M3 = [f'MONTH_TO_DATE_{x}_QTY' for x in ('INBOUND', 'OUTBOUND', 'DISPOSAL')]
-_mod(X, 24, 'IC-551 A, NS-122', alter={**{c: _cons('') for c in _M3}, 'STOCK_ID': _cons('FK 없음')},
+_mod(X, 24, 'IC-551 A, NS-122 A', alter={**{c: _cons('') for c in _M3}, 'STOCK_ID': _cons('FK 없음')},
   desc={c: '음수일 수 있다: 마감한 앞 달의 오류를 이번 달에 되돌린 몫이 이번 달 실적보다 큰 경우다 (IC-551 A). 예: 11월 출고 2장을 12-01에 취소하면 −2.' for c in _M3},
   check=[_app('월말 스냅샷의 등식: 앞 달 월말 실물 합계 + 입고 − 출고 − 처분 + 조정 + 창고 이동 + 세트 전환 = 이번 달 월말 실물 합계 (내부 대사 ④, IC-380 A). 월 누계 여섯 칸은 부호 있음', 'BATCH')],
   idx=[_ix(X, 'STOCK_ID_SNAPSHOT_DT', 'STOCK_ID, SNAPSHOT_DT', '(파티션 키 포함, 현재고별 조회, IC-404 A)', True)])
@@ -118,7 +118,7 @@ _mod(X, 24, 'IC-551 A, NS-122', alter={**{c: _cons('') for c in _M3}, 'STOCK_ID'
 # ---------------------------------------------------------------- 4. 월 마감 26 (IC-555 A는 여는 절차)
 X = 'INV_MONTHLY_CLOSING'; S = 'MONTHLY_CLOSING_STATUS_CD'; _CL = ['CLOSED_AT', 'FIRST_CLOSED_AT', 'CLOSED_BY_ADMIN_USER_ID', 'CLOSED_LEDGER_ROW_CNT', 'CLOSED_LEDGER_NET_QTY']
 _RV = ['REVISION_ALLOWED_AT', 'CLOSING_REVISION_REASON_CN', 'CLOSING_REVISION_REQUESTED_BY_ADMIN_USER_ID', 'CLOSING_REVISION_APPROVED_BY_ADMIN_USER_ID']
-_mod(X, 26, 'IC-555 A, NS-122', end=' 2차를 여는 날에는 1차 첫 원장의 달부터 다음 달까지 행을 모두 미마감으로 먼저 만들고, 그 뒤에 원장 저장이 마감을 확인하게 한다. 담당자가 앞 달부터 차례로 마감한다 (IC-555 A).',
+_mod(X, 26, 'IC-555 A, NS-122 A', end=' 2차를 여는 날에는 1차 첫 원장의 달부터 다음 달까지 행을 모두 미마감으로 먼저 만들고, 그 뒤에 원장 저장이 마감을 확인하게 한다. 담당자가 앞 달부터 차례로 마감한다 (IC-555 A).',
   check=[
     _ck(X, 'CLOSED_VALUES', '미마감·가마감이면 마감 값 다섯 칸과 예외 수, 메모, 수정 입력 허용 일시가 모두 NULL이고 수정 횟수 0. 마감·수정 입력 허용·결산 확정이면 마감 값 다섯 칸이 모두 NOT NULL이고 최초 마감 <= 마감 (IC-252 A, IC-253 A, IC-275 A)',
         _case(S, (('OPEN', 'PRE_CLOSED'), _null(*_CL, 'REVISION_ALLOWED_AT', 'OPEN_EXCEPTION_CNT', 'CLOSING_NOTE_CN') + ' AND CLOSING_REVISION_CNT = 0'), other=_set(*_CL) + ' AND FIRST_CLOSED_AT <= CLOSED_AT')),
@@ -139,7 +139,7 @@ _mod(X, 26, 'IC-555 A, NS-122', end=' 2차를 여는 날에는 1차 첫 원장�
 
 # ---------------------------------------------------------------- 5. 사은품 현재고 28 → 29 (IC-554 A)
 X = 'INV_FREEBIE_STOCK'; _FQ = 'NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY'
-_mod(X, 29, 'IC-554 A, NS-122', add=[('ISSUE_STATUS_CHANGED_AT', ('ROW_VER', '행 버전', 'Row Version (Optimistic Lock)', 'BIGINT', 'N', '0', 'CK (>= 0)', '관리자가 증정 상태, 안전 재고, 리오더 기준, 대표 로케이션을 고칠 때 화면에서 본 값과 다르면 저장하지 않고, 저장하면 1 올린다. 주문이 예약을 늘리고 줄이는 UPDATE는 올리지 않는다 (IC-554 A).'))],
+_mod(X, 29, 'IC-554 A, NS-122 A', add=[('ISSUE_STATUS_CHANGED_AT', ('ROW_VER', '행 버전', 'Row Version (Optimistic Lock)', 'BIGINT', 'N', '0', 'CK (>= 0)', '관리자가 증정 상태, 안전 재고, 리오더 기준, 대표 로케이션을 고칠 때 화면에서 본 값과 다르면 저장하지 않고, 저장하면 1 올린다. 주문이 예약을 늘리고 줄이는 UPDATE는 올리지 않는다 (IC-554 A).'))],
   check=[
     _ck(X, 'STOP_REASON', '증정 중 ⇔ 중지 사유 NULL. 사유가 기타이면 설명 NOT NULL (IC-382 A)', "(FREEBIE_ISSUE_STATUS_CD = 'ACTIVE') = (ISSUE_STOP_REASON_CD IS NULL) AND (ISSUE_STOP_REASON_CD IS NULL OR ISSUE_STOP_REASON_CD <> 'OTHER' OR ISSUE_STOP_REASON_CN IS NOT NULL)"),
     _ck(X, 'DEPLETED_AT', '최초 증정 가능 일시가 있고 정상 − 예약 − 안전 재고 <= 0 ⇔ 소진 시작 일시 NOT NULL (IC-386 A)', f'(FIRST_ISSUABLE_AT IS NOT NULL AND {_FQ} <= 0) = (DEPLETED_AT IS NOT NULL)'),
@@ -157,7 +157,7 @@ def _pick(*ok, need=True):   # ok 가운데 정확히 하나(need=False면 많�
 def _sgn(c): return f'(CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN {c} ELSE -{c} END)'
 _N, _DF = _sgn('NORMAL_DELTA_QTY'), _sgn('DEFECTIVE_DELTA_QTY')
 _RET = ('RETURN_INBOUND_NORMAL', 'COURIER_RETURN_INBOUND_NORMAL'); _RED = ('RETURN_INBOUND_DEFECTIVE', 'COURIER_RETURN_INBOUND_DEFECTIVE')
-_mod(X, 27, 'IC-553 A, NS-122',
+_mod(X, 27, 'IC-553 A, NS-122 A',
   add=[('WAYBILL_ID', ('CLAIM_ITEM_ID', '재고를 바꾼 클레임 상품 식별 번호', 'Stock-Changing Claim Item Identifier', ID, 'Y', '', 'FK 없음', '고객이 직접 부친 반품의 사은품을 넣을 때, 그 사은품 반환 클레임 상품 (CL-20 A, IC-553 A). 회수 운송장이 없는 정상 반품의 근거다. 근거를 모르는 물건은 반품으로 넣지 않고 실사 조정(초과 발견)으로 넣는다.'))],
   alter={R1: lambda c: c[:3] + ('VARCHAR(40)',) + c[4:], **{c: _cons('FK 없음') for c in _P if c not in ('CLAIM_ITEM_ID', 'STOCK_EXCEPTION_ID')}, 'REVERSED_FREEBIE_LEDGER_ID': _cons('FK 없음'), 'LEDGER_KEY_VAL': _cons(''), 'APPROVAL_THRESHOLD_QTY': _cons('CK (>= 0)')},
   desc={'WAYBILL_ID': '반품 입고면 회수 운송장, 반송 입고면 돌아온 출고 운송장이다. 어느 쪽인지는 사유로 가린다 (IC-553 A, IC-539 A와 같은 방식).',
@@ -183,15 +183,16 @@ _mod(X, 27, 'IC-553 A, NS-122',
   idx=[_ix(X, 'FREEBIE_STOCK_ID_BUSINESS_DT', 'FREEBIE_STOCK_ID, BUSINESS_DT', '(현재고별 수불, 월말 스냅샷)'), _ix(X, 'LEDGER_KEY_VAL', 'LEDGER_KEY_VAL', '(같은 사건을 한 번만, IC-401 A)', True), _ix(X, 'REVERSED_FREEBIE_LEDGER_ID', 'REVERSED_FREEBIE_LEDGER_ID', '(한 행은 한 번만 정정, IC-401 A)', True)]
       + [_ix(X, c, c, w) for c, w in (('INBOUND_PLAN_ID', '(FK)'), ('STOCK_EXCEPTION_ID', '(FK)'), ('REQUESTED_BY_ADMIN_USER_ID', '(FK)'), ('APPROVED_BY_ADMIN_USER_ID', '(FK)'), ('RECEIPT_ID', '(값 참조)'), ('SHIPMENT_ID', '(값 참조)'), ('WAYBILL_ID', '(값 참조)'), ('CLAIM_ITEM_ID', '(값 참조, IC-553 A)'), ('DISPOSAL_WORK_ID', '(값 참조)'))])
 
-# ---------------------------------------------------------------- 7. 사은품 월말 스냅샷 15 → 23 (IC-550 A)
+# ---------------------------------------------------------------- 7. 사은품 월말 스냅샷 15 → 24 (IC-550 A, IC-604 A)
 X = 'INV_FREEBIE_MONTHLY_SNAPSHOT'
 def _q(p, ko, en, desc): return (p, ko, en, QTY, 'N', '0', '', desc)
 _t = _BY2[X]; _t['cols'] = [(g, [c for c in cs if c[0] not in ('MONTH_INBOUND_QTY', 'MONTH_DISPOSAL_QTY', 'MONTH_ADJUST_QTY')]) for g, cs in _t['cols']]
-_mod(X, 23, 'IC-550 A, IC-551 A, NS-122',
+_mod(X, 24, 'IC-550 A, IC-551 A, IC-604 A, NS-122 A',
   add=[('DEFECTIVE_QTY', qty('OPENING_NORMAL_QTY', '월초 정상 수량', 'Opening Normal Quantity', '앞 달 월말의 정상 수량. 첫 달은 0. 앞 달 행과 같은지는 매일 검증이 본다 (IC-550 A).')),
        ('OPENING_NORMAL_QTY', qty('OPENING_DEFECTIVE_QTY', '월초 불량 수량', 'Opening Defective Quantity', '앞 달 월말의 불량 수량. 첫 달은 0 (IC-550 A).')),
-       ('MONTH_OUTBOUND_QTY', _q('MONTH_INITIAL_STOCK_QTY', '월 기초 재고 입력 수량', 'Monthly Initial Stock Entry Quantity', '기초 재고로 처음 넣은 정상 수량. 구매가 아니라 나눈다 (IC-550 A).')),
-       ('MONTH_INITIAL_STOCK_QTY', _q('MONTH_PURCHASE_QTY', '월 구매 입고 수량', 'Monthly Purchase Inbound Quantity', '구매 원가와 견준다 (IC-550 A).')),
+       ('MONTH_OUTBOUND_QTY', _q('MONTH_INITIAL_NORMAL_QTY', '월 기초 재고 입력 수량 (정상)', 'Monthly Initial Stock Entry Quantity (Normal)', '기초 재고로 처음 넣은 정상 수량. 구매가 아니라 나눈다 (IC-550 A).')),
+       ('MONTH_INITIAL_NORMAL_QTY', _q('MONTH_INITIAL_DEFECTIVE_QTY', '월 기초 재고 입력 수량 (불량)', 'Monthly Initial Stock Entry Quantity (Defective)', '기초 재고로 처음 넣은 불량 수량 (IC-604 A).')),
+       ('MONTH_INITIAL_DEFECTIVE_QTY', _q('MONTH_PURCHASE_QTY', '월 구매 입고 수량', 'Monthly Purchase Inbound Quantity', '구매 원가와 견준다 (IC-550 A).')),
        ('MONTH_PURCHASE_QTY', _q('MONTH_RETURN_NORMAL_QTY', '월 반품·반송 입고 수량 (정상)', 'Monthly Return Inbound Quantity (Normal)', '다시 줄 수 있는 수 (IC-550 A).')),
        ('MONTH_RETURN_NORMAL_QTY', _q('MONTH_RETURN_DEFECTIVE_QTY', '월 반품·반송 입고 수량 (불량)', 'Monthly Return Inbound Quantity (Defective)', '못 쓰게 돌아온 수 (IC-550 A).')),
        ('MONTH_RETURN_DEFECTIVE_QTY', _q('MONTH_DEFECT_TRANSFER_QTY', '월 불량 전환 수량', 'Monthly Defect Transfer Quantity', '정상에서 불량으로 옮긴 수 (IC-550 A).')),
@@ -202,8 +203,8 @@ _mod(X, 23, 'IC-550 A, IC-551 A, NS-122',
   alter={'MONTH_OUTBOUND_QTY': _cons(''), 'SNAPSHOT_YM': _cons('CK (YYYYMM)')},
   end=' 월 수량은 음수일 수 있다: 앞 달 오류를 이번 달에 되돌린 몫이 더 큰 경우다. 월초와 월말 수량은 0 아래로 내려가지 않는다 (IC-551 A).',
   check=[
-    _ck(X, 'NORMAL_BALANCE', '정상 = 월초 정상 + 기초 재고 + 구매 + 반품(정상) − 출고 − 불량 전환 + 조정(정상) (IC-550 A)', 'NORMAL_QTY = OPENING_NORMAL_QTY + MONTH_INITIAL_STOCK_QTY + MONTH_PURCHASE_QTY + MONTH_RETURN_NORMAL_QTY - MONTH_OUTBOUND_QTY - MONTH_DEFECT_TRANSFER_QTY + MONTH_ADJUST_NORMAL_QTY'),
-    _ck(X, 'DEFECTIVE_BALANCE', '불량 = 월초 불량 + 반품(불량) + 불량 전환 − 폐기 − 업체 반품 + 조정(불량) (IC-550 A)', 'DEFECTIVE_QTY = OPENING_DEFECTIVE_QTY + MONTH_RETURN_DEFECTIVE_QTY + MONTH_DEFECT_TRANSFER_QTY - MONTH_SCRAP_QTY - MONTH_VENDOR_RETURN_QTY + MONTH_ADJUST_DEFECTIVE_QTY'),
+    _ck(X, 'NORMAL_BALANCE', '정상 = 월초 정상 + 기초 재고 + 구매 + 반품(정상) − 출고 − 불량 전환 + 조정(정상) (IC-550 A)', 'NORMAL_QTY = OPENING_NORMAL_QTY + MONTH_INITIAL_NORMAL_QTY + MONTH_PURCHASE_QTY + MONTH_RETURN_NORMAL_QTY - MONTH_OUTBOUND_QTY - MONTH_DEFECT_TRANSFER_QTY + MONTH_ADJUST_NORMAL_QTY'),
+    _ck(X, 'DEFECTIVE_BALANCE', '불량 = 월초 불량 + 기초 재고(불량) + 반품(불량) + 불량 전환 − 폐기 − 업체 반품 + 조정(불량) (IC-550 A, IC-604 A)', 'DEFECTIVE_QTY = OPENING_DEFECTIVE_QTY + MONTH_INITIAL_DEFECTIVE_QTY + MONTH_RETURN_DEFECTIVE_QTY + MONTH_DEFECT_TRANSFER_QTY - MONTH_SCRAP_QTY - MONTH_VENDOR_RETURN_QTY + MONTH_ADJUST_DEFECTIVE_QTY'),
     _app('월초 수량 = 앞 달 행의 월말 수량. 월 수량 = 그 달 원장의 사유별 합계 (IC-550 A)', 'BATCH')],
   idx=[_ix(X, 'FREEBIE_STOCK_ID_SNAPSHOT_YM', 'FREEBIE_STOCK_ID, SNAPSHOT_YM', '(FK, 달마다 1행)', True)])
 
@@ -224,3 +225,7 @@ for _t in T:
 _s = 'FK (`STOCK_HOLD_ID`, `STOCK_ID`) → `INV_STOCK_HOLD` UK1. 다른 재고의 보류 건을 가리키는 원장 행을 막는다 (IC-297 A)'
 _BY2['INV_STOCK_LEDGER']['idx'].append(_s)
 P2_SQL['INV_STOCK_LEDGER', 'ix', _s] = [('FK', 'FK_INV_STOCK_LEDGER_STOCK_HOLD_STOCK', 'STOCK_HOLD_ID, STOCK_ID', 'INV_STOCK_HOLD', 'STOCK_HOLD_ID, STOCK_ID')]
+
+# 음수가 되는 날은 0으로 고치지 않는다 (IC-605 A)
+_BY2['INV_STOCK_SNAPSHOT']['desc'] += ' 그날의 수량이 0보다 작게 계산되는 재고는 행을 만들지 않고 재고 예외로 남긴다. 0으로 고치지 않으며, 바로잡기 전에는 그 달을 마감할 수 없다 (IC-605 A).'
+_BY2['INV_FREEBIE_MONTHLY_SNAPSHOT']['desc'] += ' 월말이 0보다 작게 계산되면 행을 만들지 않고 재고 예외로 남긴다 (IC-605 A).'

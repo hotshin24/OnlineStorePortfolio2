@@ -1,6 +1,6 @@
 -- V87__inv_freebie_item.sql: 2차 테이블 4개
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
--- 근거: WC-274 A, IC-550 A, IC-551 A, IC-553 A, IC-554 A (이름 NS-122 대기)
+-- 근거: WC-274 A, IC-550 A, IC-551 A, IC-553 A, IC-554 A, IC-604 A, NS-122 A
 
 SET NAMES utf8mb4;
 
@@ -196,7 +196,8 @@ CREATE TABLE INV_FREEBIE_MONTHLY_SNAPSHOT (
   OPENING_NORMAL_QTY INT NOT NULL DEFAULT 0 COMMENT '월초 정상 수량 | Opening Normal Quantity | 앞 달 월말의 정상 수량. 첫 달은 0. 앞 달 행과 같은지는 매일 검증이 본다 (IC-550 A).',
   OPENING_DEFECTIVE_QTY INT NOT NULL DEFAULT 0 COMMENT '월초 불량 수량 | Opening Defective Quantity | 앞 달 월말의 불량 수량. 첫 달은 0 (IC-550 A).',
   MONTH_OUTBOUND_QTY INT NOT NULL DEFAULT 0 COMMENT '월 출고 수량 | Monthly Outbound Quantity | 주문 출고 (양수로 적음).',
-  MONTH_INITIAL_STOCK_QTY INT NOT NULL DEFAULT 0 COMMENT '월 기초 재고 입력 수량 | Monthly Initial Stock Entry Quantity | 기초 재고로 처음 넣은 정상 수량. 구매가 아니라 나눈다 (IC-550 A).',
+  MONTH_INITIAL_NORMAL_QTY INT NOT NULL DEFAULT 0 COMMENT '월 기초 재고 입력 수량 (정상) | Monthly Initial Stock Entry Quantity (Normal) | 기초 재고로 처음 넣은 정상 수량. 구매가 아니라 나눈다 (IC-550 A).',
+  MONTH_INITIAL_DEFECTIVE_QTY INT NOT NULL DEFAULT 0 COMMENT '월 기초 재고 입력 수량 (불량) | Monthly Initial Stock Entry Quantity (Defective) | 기초 재고로 처음 넣은 불량 수량 (IC-604 A).',
   MONTH_PURCHASE_QTY INT NOT NULL DEFAULT 0 COMMENT '월 구매 입고 수량 | Monthly Purchase Inbound Quantity | 구매 원가와 견준다 (IC-550 A).',
   MONTH_RETURN_NORMAL_QTY INT NOT NULL DEFAULT 0 COMMENT '월 반품·반송 입고 수량 (정상) | Monthly Return Inbound Quantity (Normal) | 다시 줄 수 있는 수 (IC-550 A).',
   MONTH_RETURN_DEFECTIVE_QTY INT NOT NULL DEFAULT 0 COMMENT '월 반품·반송 입고 수량 (불량) | Monthly Return Inbound Quantity (Defective) | 못 쓰게 돌아온 수 (IC-550 A).',
@@ -219,10 +220,10 @@ CREATE TABLE INV_FREEBIE_MONTHLY_SNAPSHOT (
   CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_OPENING_DEFECTIVE_QTY CHECK (OPENING_DEFECTIVE_QTY >= 0),
   CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
-  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_NORMAL_BALANCE CHECK (NORMAL_QTY = OPENING_NORMAL_QTY + MONTH_INITIAL_STOCK_QTY + MONTH_PURCHASE_QTY + MONTH_RETURN_NORMAL_QTY - MONTH_OUTBOUND_QTY - MONTH_DEFECT_TRANSFER_QTY + MONTH_ADJUST_NORMAL_QTY),
-  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_DEFECTIVE_BALANCE CHECK (DEFECTIVE_QTY = OPENING_DEFECTIVE_QTY + MONTH_RETURN_DEFECTIVE_QTY + MONTH_DEFECT_TRANSFER_QTY - MONTH_SCRAP_QTY - MONTH_VENDOR_RETURN_QTY + MONTH_ADJUST_DEFECTIVE_QTY),
+  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_NORMAL_BALANCE CHECK (NORMAL_QTY = OPENING_NORMAL_QTY + MONTH_INITIAL_NORMAL_QTY + MONTH_PURCHASE_QTY + MONTH_RETURN_NORMAL_QTY - MONTH_OUTBOUND_QTY - MONTH_DEFECT_TRANSFER_QTY + MONTH_ADJUST_NORMAL_QTY),
+  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_DEFECTIVE_BALANCE CHECK (DEFECTIVE_QTY = OPENING_DEFECTIVE_QTY + MONTH_INITIAL_DEFECTIVE_QTY + MONTH_RETURN_DEFECTIVE_QTY + MONTH_DEFECT_TRANSFER_QTY - MONTH_SCRAP_QTY - MONTH_VENDOR_RETURN_QTY + MONTH_ADJUST_DEFECTIVE_QTY),
   UNIQUE KEY UK_INV_FREEBIE_MONTHLY_SNAPSHOT_FREEBIE_STOCK_ID_SNAPSHOT_YM (FREEBIE_STOCK_ID, SNAPSHOT_YM)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='사은품 월말 스냅샷 (월말 수량과 월 수불) | Free Gift Month-End Snapshot | 월 마감 때 사은품 현재고 행마다 1행 (IC-47 B). 월말 수량과 그 달의 사유별 수불을 남겨, 원장이 지워진 뒤에도 결산 확정 + 10년짜리 월 수불부가 된다 (8-6 C와 같은 기준). 월 마감을 수정하면 그 달 이후 행을 원장으로 다시 계산한다 (8-2 C, IC-15 A와 같은 방식). 월 수량은 음수일 수 있다: 앞 달 오류를 이번 달에 되돌린 몫이 더 큰 경우다. 월초와 월말 수량은 0 아래로 내려가지 않는다 (IC-551 A).';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='사은품 월말 스냅샷 (월말 수량과 월 수불) | Free Gift Month-End Snapshot | 월 마감 때 사은품 현재고 행마다 1행 (IC-47 B). 월말 수량과 그 달의 사유별 수불을 남겨, 원장이 지워진 뒤에도 결산 확정 + 10년짜리 월 수불부가 된다 (8-6 C와 같은 기준). 월 마감을 수정하면 그 달 이후 행을 원장으로 다시 계산한다 (8-2 C, IC-15 A와 같은 방식). 월 수량은 음수일 수 있다: 앞 달 오류를 이번 달에 되돌린 몫이 더 큰 경우다. 월초와 월말 수량은 0 아래로 내려가지 않는다 (IC-551 A). 월말이 0보다 작게 계산되면 행을 만들지 않고 재고 예외로 남긴다 (IC-605 A).';
 -- [BATCH] 월초 수량 = 앞 달 행의 월말 수량. 월 수량 = 그 달 원장의 사유별 합계 (IC-550 A)
 
 -- FK (자식과 부모가 이 파일에서 모두 갖춰진 것)

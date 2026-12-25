@@ -1,5 +1,5 @@
 # 사은품 품목 2차 (WC-274 A, IC-554 A와 같은 행 버전, 2026-12-25). data.py 끝에서 이 파일을 실행한다 (15번).
-# 원문은 docs/db/2차재설계/초안_주문_사은품품목.md 7장. 새 칸과 코드 값의 이름은 NS-122 답을 기다리는 후보다.
+# 원문은 docs/db/2차재설계/초안_주문_사은품품목.md 7장. 새 칸과 코드 값의 이름은 NS-122 A(2026-12-25 11:01)로 확정.
 _X = 'SCM_FREEBIE_ITEM'; _t2 = next(t for t in T if t['t'] == _X)
 P2_SQL = {}; P2_COUNT = {_X: 27}
 def _ck(n, s, e): P2_SQL[_X, 'ck', s] = [('CK', f'CK_{_X}_{n}', e)]; return s
