@@ -840,7 +840,11 @@ DCT_LATE13 = [
 # 생산 계획과 시즌 예산 3개 (2026-12-25 WC-415 A 조건 5: 최초 계획과 변경 계획을 보존). 번호는 늦은 블록 12의 105911~
 DCT_LATE14 = [('SCM_PRODUCTION_PLAN', 'PLANNED_QTY', '생산 계획 · 계획 수량', 'Production Plan · Planned Quantity', 'VALUE', '생산·소싱 WC-415 A'),
               ('SCM_PRODUCTION_PLAN', 'TARGET_INBOUND_DT', '생산 계획 · 목표 입고일', 'Production Plan · Target Inbound Date', 'VALUE', '생산·소싱 WC-415 A'),
-              ('SCM_SEASON_PLAN', 'PURCHASE_BUDGET_AMT', '시즌 생산 계획 · 매입 예산', 'Season Plan · Purchase Budget', 'VALUE', '생산·소싱 WC-415 A')]
+              ('SCM_SEASON_PLAN', 'PURCHASE_BUDGET_AMT', '시즌 생산 계획 · 매입 예산', 'Season Plan · Purchase Budget', 'VALUE', '생산·소싱 WC-415 A'),
+              # 업체 반품 감액 서면 3개 (2026-12-25 11:01 승인 "업체반품칸 A"의 조건: 증빙의 변경 이력)
+              ('SCM_VENDOR_RETURN', 'DEDUCTION_CONDITION_KEY_VAL', '업체 반품 · 근거 감액 조건 키', 'Vendor Return · Deduction Condition Key', 'VALUE', '생산·소싱 WC-262 A, WC-411 A'),
+              ('SCM_VENDOR_RETURN', 'DEDUCTION_NOTICE_ISSUED_AT', '업체 반품 · 감액 서면 발급 일시', 'Vendor Return · Deduction Notice Issued At', 'VALUE', '생산·소싱 WC-262 A, WC-411 A'),
+              ('SCM_VENDOR_RETURN', 'DEDUCTION_NOTICE_FILE_URL', '업체 반품 · 감액 서면 경로', 'Vendor Return · Deduction Notice File Path', 'VALUE', '생산·소싱 WC-262 A, WC-411 A')]
 DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10 + DCT_LATE11 + DCT_LATE12 + DCT_LATE13 + DCT_LATE14
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)

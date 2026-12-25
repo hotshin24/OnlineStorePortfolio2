@@ -1,5 +1,5 @@
 # 4차 V136~V142를 실제 MySQL로 보는 두 가지 시험 (27번 세션). verify_next.py는 빈 DB만 보므로 여기서 따로 본다.
-#   가. 자료가 든 DB에 얹기: V135까지 만든 DB에 테스트 행을 넣은 뒤 V136~V142를 차례로 넣는다
+#   가. 자료가 든 DB에 얹기: V135까지 만든 DB에 테스트 행을 넣은 뒤 V136부터 4차 끝까지를 차례로 넣는다
 #      ① 뒤 표를 기다리던 칸에 값이 있으면 아무것도 만들지 않고 멈추는지 ② 그 값을 비우면 오류 없이 들어가는지 ③ 앞 표의 행과 값이 그대로인지, 파일마다 걸린 시간
 #   나. 금액 검증 SQL (check_p4_money.sql): 테스트 자료에서 모두 0인지, 값을 일부러 틀리게 고치면 그 규칙이 찾는지 (사례마다 되돌림)
 # 사용: python3 tools/pdfgen/ddl/next/test_p4_upgrade.py [--static]    Docker가 필요하다. 맥북에서는 돌리지 않고 GitHub에서 돌린다
@@ -8,7 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 import verify_next as VN
 import verify as V, gen_next as N, testdata_sql as TS
-FIRST = 136; SQL = os.path.join(HERE, 'check_p4_money.sql')
+FIRST, LAST = 136, 142;   # V150(업체 반품 감액 서면)은 승인된 하도급 반품이 이미 있으면 새 규칙에 걸려 들어가지 않는다. 4차를 열기 전에만 넣는다
+SQL = os.path.join(HERE, 'check_p4_money.sql')
 # (사례, 틀리게 고치는 문장, 찾아야 할 규칙). CHECK는 모두 지키는 값이다. 곧 DB가 막지 못하는 잘못이다
 BREAK = [
  ('선적 관세를 상품 합계보다 1원 크게', "UPDATE SCM_CARGO_SHIPMENT SET CUSTOMS_DUTY_AMT = CUSTOMS_DUTY_AMT + 1 WHERE CARGO_SHIPMENT_ID = 1;", 'CARGO_CUSTOMS_SUM'),
@@ -62,7 +63,7 @@ def prints(m, db, tabs):
 
 
 def upgrade(m, db, fs):
-    log = []; pre = [f for f in fs if N.vno(f) < FIRST]; new = [f for f in fs if N.vno(f) >= FIRST]
+    log = []; pre = [f for f in fs if N.vno(f) < FIRST]; new = [f for f in fs if FIRST <= N.vno(f) <= LAST]
     e = load(m, db, pre)
     if e: return bad('V135까지 만들지 못함: ' + e)
     have = columns(pre); sql, n, _w, _m, _l = VN.rows_sql(have)
@@ -97,12 +98,12 @@ def upgrade(m, db, fs):
         if less: bad(f'{name} 뒤에 행이 준 앞 표: {less}')
     o, _ = m.run(f"SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '{db}';", db=db)
     print(f'   앞 표 {len(base)}개의 행과 값이 그대로 (기준 행이 더해지는 {len(touched & set(base))}개는 줄지 않은 것만 봄), 표 {o.strip()}개')
-    if int(o) != len(columns(fs)): bad('표의 수가 빈 DB에 만든 것과 다름')
+    if int(o) != len(columns(pre + new)): bad('표의 수가 빈 DB에 만든 것과 다름')
 
 
 def money(m, db, fs):
     e = load(m, db, fs)
-    if e: return bad('V142까지 만들지 못함: ' + e)
+    if e: return bad('끝까지 만들지 못함: ' + e)
     sql, n, _w, _m, _l = VN.rows_sql(columns(fs)); _o, e = m.run(sql, db=db, force=True)
     if e: return bad(f'테스트 행을 넣지 못함: {e[0]}')
     chk = 'SET NAMES utf8mb4;\n' + read(SQL)
@@ -125,7 +126,7 @@ def money(m, db, fs):
 
 
 def main():
-    fs = VN.vfiles(); fs = [f for f in fs if N.vno(f) <= 142]
+    fs = VN.vfiles(); fs = [f for f in fs if N.vno(f) <= 169]
     names = re.findall(r'^-- \[(\w+)\]', read(SQL), re.M); sel = re.findall(r"^SELECT '(\w+)'", read(SQL), re.M)
     if names != sel or {b[2] for b in BREAK} != set(names): sys.exit(f'규칙 이름과 사례가 맞지 않음: {set(names) ^ {b[2] for b in BREAK}}')
     print(f'V 파일 {len(fs)}개, 규칙 {len(names)}개, 틀리게 고치는 사례 {len(BREAK)}개')
