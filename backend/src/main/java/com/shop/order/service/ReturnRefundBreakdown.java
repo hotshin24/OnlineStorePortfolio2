@@ -30,7 +30,7 @@ public class ReturnRefundBreakdown {
 
     /** consistent = 뺀 금액과 돌려준 금액이 그 주문의 배송비 규칙으로 설명된다 */
     public record Line(long orderItemId, int seq, int qty, LocalDateTime confirmedAt, long productRefundAmt, long waivedDeliveryFeeDeductedAmt,
-                       long deliveryFeeRefundedAmt, long refundAmt, Long refundRequestId, boolean consistent) {}
+                       long deliveryFeeRefundedAmt, long refundAmt, Long refundRequestId, boolean consistent, long returnShippingFeeDeductedAmt) {}
 
     private final ReturnRefundMapper mapper;
     private final Clock clock;
@@ -48,7 +48,7 @@ public class ReturnRefundBreakdown {
         // 면제 배송비와 처음 배송비는 주문에 하나라 한 번만 빼고 한 번만 돌려준다
         boolean once = out.stream().filter(l -> l.waivedDeliveryFeeDeductedAmt() > 0 || l.deliveryFeeRefundedAmt() > 0).count() <= 1;
         return once ? out : out.stream().map(l -> l.waivedDeliveryFeeDeductedAmt() + l.deliveryFeeRefundedAmt() == 0 ? l
-                : new Line(l.orderItemId(), l.seq(), l.qty(), l.confirmedAt(), l.productRefundAmt(), l.waivedDeliveryFeeDeductedAmt(), l.deliveryFeeRefundedAmt(), l.refundAmt(), l.refundRequestId(), false)).toList();
+                : new Line(l.orderItemId(), l.seq(), l.qty(), l.confirmedAt(), l.productRefundAmt(), l.waivedDeliveryFeeDeductedAmt(), l.deliveryFeeRefundedAmt(), l.refundAmt(), l.refundRequestId(), false, l.returnShippingFeeDeductedAmt())).toList();
     }
 
     private void item(Map<String, Object> it, List<Line> out) {
@@ -78,9 +78,10 @@ public class ReturnRefundBreakdown {
             before += gross;
             Map<String, Object> r = refunds.get(num(ret.get("SEQ")));
             long refund = r == null ? 0 : num(r.get("REFUND_TOTAL_AMT"));
-            long deducted = Math.max(0, gross - refund), fee = Math.max(0, refund - gross);
-            boolean ok = (deducted == 0 || waivable && deducted == Math.min(base, gross)) && (fee == 0 || fee == net);
-            out.add(new Line(id, (int) num(ret.get("SEQ")), n, when, gross, deducted, fee, refund, r == null ? null : num(r.get("REFUND_REQUEST_ID")), ok));
+            long returnFee = r == null ? num(mapper.findReturnFee(own + num(ret.get("SEQ")))) : num(r.get("RETURN_FEE"));   // 클레임 이력에 적은, 이 환불에서 뺀 반품 배송비 (CL-217 A)
+            long deducted = Math.max(0, gross - returnFee - refund), fee = Math.max(0, refund - gross + returnFee);
+            boolean ok = (deducted == 0 || waivable && deducted == Math.min(base, gross)) && returnFee <= gross && (fee == 0 || fee == net);
+            out.add(new Line(id, (int) num(ret.get("SEQ")), n, when, gross, deducted, fee, refund, r == null ? null : num(r.get("REFUND_REQUEST_ID")), ok, returnFee));
         }
     }
 

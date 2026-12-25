@@ -109,6 +109,10 @@
     </update>
 
     <select id="findOrderItemId" resultType="long">SELECT ORDER_ITEM_ID FROM CLM_CLAIM_ITEM WHERE CLAIM_ITEM_ID = #{claimItemId}</select>
+    <select id="countSellerFaultItems" resultType="int">
+        SELECT COUNT(*) FROM CLM_CLAIM_ITEM WHERE CLAIM_ID = #{claimId} AND CLAIM_ITEM_ID &lt;&gt; #{exceptClaimItemId}
+           AND COALESCE(CONFIRMED_REASON_CD, CUSTOMER_REASON_CD) IN ('DEFECTIVE', 'WRONG_DELIVERY', 'MISREPRESENTATION')
+    </select>
     <select id="sumLostRefunded" resultType="int">SELECT COALESCE(SUM(CONFIRMED_COURIER_LOST_QTY), 0) FROM CLM_CLAIM_ITEM WHERE ORDER_ITEM_ID = #{orderItemId}</select>
     <select id="findReason" resultType="string">SELECT COALESCE(CONFIRMED_REASON_CD, CUSTOMER_REASON_CD) FROM CLM_CLAIM_ITEM WHERE CLAIM_ITEM_ID = #{claimItemId}</select>
     <select id="findClaimId" resultType="long">SELECT CLAIM_ID FROM CLM_CLAIM_ITEM WHERE CLAIM_ITEM_ID = #{claimItemId}</select>

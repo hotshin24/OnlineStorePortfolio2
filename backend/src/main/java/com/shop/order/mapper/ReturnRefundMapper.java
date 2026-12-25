@@ -22,4 +22,6 @@ public interface ReturnRefundMapper {
 
     /** since부터 반품 확인을 한 주문. 확인 중 다시 읽지 않게 번호 순 */
     List<Long> findOrdersReturnedSince(@Param("since") LocalDate since);
+
+    long findReturnFee(@org.apache.ibatis.annotations.Param("refundKey") String refundKey);
 }

@@ -344,7 +344,7 @@ public class AdminWarehouseController {
         ReturnResult r = returns.confirm(id, warehouseId, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(),
                 body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion(), body.expectedRefundAmt(), body.requestKey(), body.sentByCustomer(), body.lostRefundedQty(), body.decision()));
         Map<String, Object> more = new LinkedHashMap<>(Map.of("수량", body.qty(), "정상", body.normalQty(), "불량", body.defectiveQty(),
-                "환불액", r.refundAmt() == null ? 0 : r.refundAmt(), "뺀면제배송비", r.waivedDeliveryFeeDeductedAmt(), "환불배송비", r.deliveryFeeRefundedAmt()));
+                "환불액", r.refundAmt() == null ? 0 : r.refundAmt(), "뺀면제배송비", r.waivedDeliveryFeeDeductedAmt(), "환불배송비", r.deliveryFeeRefundedAmt(), "뺀반품배송비", r.returnShippingFeeDeductedAmt()));
         if (body.lostRefundedQty() != null && body.lostRefundedQty() > 0) more.put("분실환불과다른상품임을확인", body.lostRefundedQty());
         if (body.confirmedReasonCd() != null) more.put("확정사유", body.confirmedReasonCd());
         log(p, req, "ORD_ORDER_ITEM", id, "반품 도착 확인", more);

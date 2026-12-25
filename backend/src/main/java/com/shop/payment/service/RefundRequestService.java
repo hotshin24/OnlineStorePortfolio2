@@ -155,14 +155,15 @@ public class RefundRequestService {
     }
 
     /** 반품 환불 계산. refundAmt = 상품 몫 − 뺀 면제 배송비 + 돌려주는 처음 배송비. 뒤의 둘은 이 결제의 승인 금액과 이미 걸린 환불 합계 */
-    public record WithdrawalQuote(long productRefundAmt, long waivedDeliveryFeeDeductedAmt, long deliveryFeeRefundedAmt, long refundAmt, long paidAmt, long alreadyRefundedAmt) {}
+    public record WithdrawalQuote(long productRefundAmt, long waivedDeliveryFeeDeductedAmt, long deliveryFeeRefundedAmt, long refundAmt, long paidAmt, long alreadyRefundedAmt,
+                                  /* 고객이 부담하는 반품 배송비 (CL-217 A) */ long returnShippingFeeDeductedAmt) {}
 
     /**
      * 고객 철회 반품 환불 (주문 OC-371 A, 구현 IM-392 A). 금액 = 상품 결제 분담액 × 반품 수량 ÷ 주문 수량(버림), 이번 반품으로 주문 상품이 모두 끝나면
      * (취소 + 반품 = 주문 수량) 분담액 − 그 상품의 앞 환불(결품·반품) 합계. 처음 낸 배송비는 돌려주지 않는다(단순 변심 [확인 필요: 법무]). 주문 전체가 판매자 잘못이면 돌려준다.
      * 저장하기 전과 저장할 때 같은 계산을 쓴다 (IM-980). seq = 이번 반품의 순번.
      */
-    public WithdrawalQuote quoteWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee) {
+    public WithdrawalQuote quoteWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee, long returnShippingFeeAmt) {
         OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);
         if (b == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
         CancelBalance pay = mapper.findApprovedOrderPayment(b.orderId);
@@ -174,10 +175,10 @@ public class RefundRequestService {
         long deducted = Math.min(Math.max(waivedDeliveryFeeAmt, 0), amount);
         // 주문 전체를 판매자 잘못으로 돌려받은 마지막 반품에만 처음 낸 배송비를 더한다 (결정 대기 34번 A). 이 뒤로는 환불할 상품이 없다
         long fee = refundDeliveryFee ? Math.max(0, b.netDeliveryFeeAmt) : 0;
-        long refunded = mapper.sumPaymentRefunds(pay.paymentId), total = amount - deducted + fee;
+        long refunded = mapper.sumPaymentRefunds(pay.paymentId), returnFee = Math.min(Math.max(returnShippingFeeAmt, 0), amount - deducted), total = amount - deducted - returnFee + fee;
         if (total > pay.approvedAmt - refunded)
             throw new BusinessException(ErrorCode.PAYMENT_BALANCE_SHORT, "환불할 금액 " + total + "원이 이 결제에서 더 돌려줄 수 있는 " + (pay.approvedAmt - refunded) + "원을 넘습니다.");
-        return new WithdrawalQuote(amount, deducted, fee, total, pay.approvedAmt, refunded);
+        return new WithdrawalQuote(amount, deducted, fee, total, pay.approvedAmt, refunded, returnFee);
     }
 
     /** 키 WITHDRAW:{주문 상품 ID}:{순번}, 기산일 = 관리자가 넣은 창고 도착 일자(재화를 반환받은 날, 결제 PYC-219 B). 금액이 0이면 null */

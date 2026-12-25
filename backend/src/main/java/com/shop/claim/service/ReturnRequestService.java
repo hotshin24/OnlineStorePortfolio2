@@ -110,6 +110,22 @@ public class ReturnRequestService {
         return d != null && SELLER_REASONS.contains(d.reasonCd()) ? seller + noRequest : seller;
     }
 
+    /** 이번에 도착을 확인하는 신청 → 확정 뒤 판매자 잘못인지. 고객이 직접 부친 상품과 신청 없이 온 상품은 우리가 받을 반품 배송비가 없다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<Long, Boolean> feeClaims(long orderItemId, int qty, Boolean sent, Decision d) {
+        if (Boolean.TRUE.equals(sent)) return Map.of();
+        List<ClaimRows.Item> open = mapper.lockOpenItems(orderItemId);
+        Map<Long, Boolean> out = new TreeMap<>();
+        for (ClaimRows.Item i : fill(open, arrivedByPickup(open), qty, false).keySet())
+            out.put(i.claimId, SELLER_REASONS.contains(reason(i, d)) || mapper.countSellerFaultItems(i.claimId, i.claimItemId) > 0);
+        return out;
+    }
+
+    /** 등급의 월 무료 횟수를 쓸 수 있는 사유로 확정하는지. 확정하지 않으면 null */
+    public static Boolean freeCountReason(Decision d) {
+        return d == null ? null : Set.of("SIMPLE_CHANGE_OF_MIND", "SIZE_TOO_SMALL", "SIZE_TOO_LARGE").contains(d.reasonCd());
+    }
+
     private static String reason(ClaimRows.Item i, Decision d) {
         return d != null ? d.reasonCd() : i.confirmedReasonCd != null ? i.confirmedReasonCd : i.customerReasonCd;
     }

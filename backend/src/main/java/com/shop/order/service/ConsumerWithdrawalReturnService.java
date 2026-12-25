@@ -1,6 +1,7 @@
 package com.shop.order.service;
 
 import com.shop.claim.service.ReturnRequestService;
+import com.shop.claim.service.ReturnShippingFee;
 
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
@@ -66,14 +67,15 @@ public class ConsumerWithdrawalReturnService {
     public record ReturnPreview(String itemNm, String colorNm, String sizeNm, int orderQty, int canceledQty, int previousReturnedQty, int qty, int normalQty, int defectiveQty, int remainAfterQty, long productRefundAmt, long waivedDeliveryFeeDeductedAmt,
                                 long deliveryFeeRefundedAmt, long refundAmt, long paidAmt, long alreadyRefundedAmt, long refundableLeftAmt,
                                 boolean sellerFault, long rowVersion, String requestKey, int lostRefundedQty,
-                                /* 신청 사유 그대로 환불할 때의 금액. 확정 사유를 고르지 않았으면 refundAmt와 같다 */ long refundAmtByRequestedReason) {}
+                                /* 신청 사유 그대로 환불할 때의 금액. 확정 사유를 고르지 않았으면 refundAmt와 같다 */ long refundAmtByRequestedReason,
+                                long returnShippingFeeDeductedAmt) {}
 
     private record Plan(long orderId, long skuId, long shipmentId, OrderShipmentOrder order, List<OrderShipmentItem> items, OrderShipmentItem item,
-                        int left, int seq, boolean allSeller, WithdrawalQuote quote, long refundAmtByRequestedReason) {}
+                        int left, int seq, boolean allSeller, WithdrawalQuote quote, long refundAmtByRequestedReason, ReturnShippingFee.Due fee) {}
 
     public record ReturnResult(long orderItemId, String orderItemStatusCd, int returnedQty, long rowVersion, int seq,
                                long stockLedgerId, Long refundRequestId, Long refundAmt, long waivedDeliveryFeeDeductedAmt,
-                               long deliveryFeeRefundedAmt) {}
+                               long deliveryFeeRefundedAmt, long returnShippingFeeDeductedAmt) {}
 
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
@@ -85,11 +87,13 @@ public class ConsumerWithdrawalReturnService {
     private final OrderShipmentSupport shipments;
 
     private final com.shop.order.discount.OrderCoupons coupons;
+    private final ReturnShippingFee fees;
 
     public ConsumerWithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockConsumerWithdrawalReturnService stock,
                                    RefundRequestService refunds, Clock clock, ReturnRequestService claims,
                                     com.shop.member.service.MemberLockSupport memberLocks, OrderShipmentSupport shipments,
-                                    com.shop.order.discount.OrderCoupons coupons) {
+                                    com.shop.order.discount.OrderCoupons coupons, ReturnShippingFee fees) {
+        this.fees = fees;
         this.shipments = shipments;
         this.coupons = coupons;
         this.memberLocks = memberLocks;
@@ -122,7 +126,7 @@ public class ConsumerWithdrawalReturnService {
         WithdrawalQuote q = p.quote();
         Map<String, Object> nm = mapper.findItemNames(orderItemId);
         return new ReturnPreview((String) nm.get("STYLE_NM"), (String) nm.get("COLOR_DISPLAY_NM"), (String) nm.get("SIZE_NM"), p.item().orderQty, p.item().canceledQty, p.item().returnedQty, in.qty(), in.normalQty(), in.defectiveQty(), p.left() - in.qty(), q.productRefundAmt(), q.waivedDeliveryFeeDeductedAmt(),
-                q.deliveryFeeRefundedAmt(), q.refundAmt(), q.paidAmt(), q.alreadyRefundedAmt(), q.paidAmt() - q.alreadyRefundedAmt() - q.refundAmt(), p.allSeller(), p.item().rowVer, withdrawKey(orderItemId, p.seq()), claims.lostRefundedQty(orderItemId), p.refundAmtByRequestedReason());
+                q.deliveryFeeRefundedAmt(), q.refundAmt(), q.paidAmt(), q.alreadyRefundedAmt(), q.paidAmt() - q.alreadyRefundedAmt() - q.refundAmt(), p.allSeller(), p.item().rowVer, withdrawKey(orderItemId, p.seq()), claims.lostRefundedQty(orderItemId), p.refundAmtByRequestedReason(), q.returnShippingFeeDeductedAmt());
     }
 
     private static String withdrawKey(long orderItemId, int seq) { return "WITHDRAW:" + orderItemId + ":" + seq; }
@@ -171,18 +175,24 @@ public class ConsumerWithdrawalReturnService {
         if (in.qty() > left)
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "반품 수량 " + in.qty() + "이 남은 수량 " + left + "을 넘습니다.", Map.of("availableQty", left));
         int seq = stock.nextSeq(orderItemId);
-        WithdrawalQuote q = quote(o, items, it, seq, in.qty(), sellerQty);
+        ReturnShippingFee.Due due = fee(orderItemId, in, in.decision());
+        WithdrawalQuote q = quote(o, items, it, seq, in.qty(), sellerQty, due.due());
         int requested = in.decision() == null ? sellerQty : claims.sellerFaultQty(orderItemId, in.qty(), in.sentByCustomer(), null);
-        return new Plan(orderId, skuId, shipmentId, o, items, it, left, seq, allSeller, q, requested == sellerQty ? q.refundAmt() : quote(o, items, it, seq, in.qty(), requested).refundAmt());
+        long byRequested = in.decision() == null ? q.refundAmt() : quote(o, items, it, seq, in.qty(), requested, fee(orderItemId, in, null).due()).refundAmt();
+        return new Plan(orderId, skuId, shipmentId, o, items, it, left, seq, allSeller, q, byRequested, due);
+    }
+
+    private ReturnShippingFee.Due fee(long orderItemId, ReturnRequest in, ReturnRequestService.Decision d) {
+        return fees.due(claims.feeClaims(orderItemId, in.qty(), in.sentByCustomer(), d), ReturnRequestService.freeCountReason(d));
     }
 
     /** 이번 수량의 환불 계산. items와 it은 이번 반품 반영 전 */
-    private WithdrawalQuote quote(OrderShipmentOrder o, List<OrderShipmentItem> items, OrderShipmentItem it, int seq, int qty, int sellerQty) {
+    private WithdrawalQuote quote(OrderShipmentOrder o, List<OrderShipmentItem> items, OrderShipmentItem it, int seq, int qty, int sellerQty, long returnShippingFee) {
         boolean finished = qty == it.orderQty - it.canceledQty - it.returnedQty;
         // 남은 상품이 없고 돌려받은 것이 모두 판매자 잘못이면 처음 낸 배송비도 돌려준다 (결정 대기 34번 A)
         boolean feeBack = sellerQty == qty && finished && items.stream().allMatch(i -> i == it || i.orderQty == i.canceledQty + i.returnedQty)
                 && claims.sellerFaultReturned(o.orderId) == items.stream().mapToInt(i -> i.returnedQty).sum();
-        return refunds.quoteWithdrawal(it.orderItemId, seq, qty, finished, waivedFee(o.orderId, items, it.orderItemId, qty, sellerQty), feeBack);
+        return refunds.quoteWithdrawal(it.orderItemId, seq, qty, finished, waivedFee(o.orderId, items, it.orderItemId, qty, sellerQty), feeBack, returnShippingFee);
     }
 
     @Transactional
@@ -212,11 +222,12 @@ public class ConsumerWithdrawalReturnService {
         claims.onArrival(p.orderId(), o.memberId, orderItemId, in.qty(), in.sentByCustomer(), p.left(), in.receivedAt(), in.decision(), new ReturnRequestService.Refunded(seq, q.refundAmt(), p.refundAmtByRequestedReason()), now);
         // 환불
         RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, q, in.arrivedDt(), now);
+        fees.record(p.fee(), q.returnShippingFeeDeductedAmt(), withdrawKey(orderItemId, seq), now);
         shipments.itemsChanged(List.of(orderItemId), now);
         settleLosses(orderItemId);   // 택배사가 잃어버린 수량이 이 확인을 기다리고 있었으면 이어서 환불한다 (CL-219 A)
         OrderShipmentItem last = mapper.lockShipmentItems(p.orderId()).stream().filter(x -> x.orderItemId == orderItemId).findFirst().orElseThrow();
         return new ReturnResult(orderItemId, last.orderItemStatusCd, last.returnedQty, last.rowVer, seq, ledgerId,
-                r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt, q.waivedDeliveryFeeDeductedAmt(), q.deliveryFeeRefundedAmt());
+                r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt, q.waivedDeliveryFeeDeductedAmt(), q.deliveryFeeRefundedAmt(), q.returnShippingFeeDeductedAmt());
     }
 
     /**
@@ -253,7 +264,7 @@ public class ConsumerWithdrawalReturnService {
         OrderShipmentItem it = items.stream().filter(x -> x.orderItemId == orderItemId).findFirst().orElseThrow();
         if (!Set.of("DELIVERED", "PURCHASE_CONFIRMED").contains(it.orderItemStatusCd) || qty > it.orderQty - it.canceledQty - it.returnedQty)
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "분실한 " + qty + "개를 환불할 수 없는 주문 상품입니다. 이미 반품되었는지 확인해 주세요.");
-        WithdrawalQuote q = quote(o, items, it, 0, qty, claims.sellerFault(claimItemId) ? qty : 0);
+        WithdrawalQuote q = quote(o, items, it, 0, qty, claims.sellerFault(claimItemId) ? qty : 0, 0);
         apply(o, items, it, qty, q, "회수 중 택배사 분실 환불 (수량 " + qty + ")", basis == null ? "" : " 판단 근거: " + basis.strip(), now);
         summary.resummarize(o, items);
         refunds.createLostWithdrawal(orderItemId, claimItemId, q, now);

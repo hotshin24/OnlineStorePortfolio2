@@ -39,6 +39,8 @@ public interface ClaimMapper {
     int confirmFault(@Param("claimId") long claimId, @Param("rowVer") long rowVer, @Param("adminId") long adminId, @Param("at") LocalDateTime at,
                      @Param("ut") String ut, @Param("ub") String ub);
     int sumSellerFaultReturned(long orderId);
+    /** 같은 신청의 다른 상품 가운데 판매자 잘못 */
+    int countSellerFaultItems(@Param("claimId") long claimId, @Param("exceptClaimItemId") long exceptClaimItemId);
     int sumLostRefunded(@Param("orderItemId") long orderItemId);
     Map<String, Object> findOrder(@Param("orderNo") String orderNo);
     int countPendingItems(@Param("claimId") long claimId);
