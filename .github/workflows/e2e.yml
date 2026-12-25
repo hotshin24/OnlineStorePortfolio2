@@ -24,7 +24,7 @@ jobs:
         if: always()
         working-directory: frontend/e2e
         env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/out" }
-        run: SHOTS=$GITHUB_WORKSPACE/out/shots npx playwright test -c playwright.mock.config.ts --workers=2 --timeout=90000 --project=${{ matrix.b }}-pc --project=${{ matrix.b }}-mobile simulator-meeting admin-ai ai-extras
+        run: SHOTS=$GITHUB_WORKSPACE/out/shots npx playwright test -c playwright.mock.config.ts --workers=2 --timeout=90000 --project=${{ matrix.b }}-pc --project=${{ matrix.b }}-mobile admin-ai simulator-meeting ai-extras contest customer design-review find photo size stylist voice
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "mock-${{ matrix.b }}", path: out, retention-days: 5 }
