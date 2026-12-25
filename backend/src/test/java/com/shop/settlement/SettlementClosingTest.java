@@ -44,7 +44,7 @@ class SettlementClosingTest {
     }
 
     static final YearMonth SEP = YearMonth.of(2026, 9), OCT = YearMonth.of(2026, 10);
-    static final long STAFF = 1, APPROVER = 2, OTHER = 3;
+    static final long STAFF = 1, APPROVER = 3, OTHER = 7;
 
     @Autowired SettlementClosingService service;
     @Autowired SettlementQueryService query;

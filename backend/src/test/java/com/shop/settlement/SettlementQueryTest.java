@@ -141,7 +141,7 @@ class SettlementQueryTest {
         String source = jdbc.queryForObject("SELECT c.CODE_CD FROM SYS_CODE c JOIN SYS_CODE_GROUP_COLUMN g ON g.CODE_GROUP_ID = c.CODE_GROUP_ID"
                 + " WHERE g.TABLE_NM = 'SCM_SETTLEMENT_JOURNAL_SUMMARY' AND g.COLUMN_NM = 'JOURNAL_SOURCE_CD' ORDER BY c.CODE_ID LIMIT 1", String.class);
         jdbc.update("INSERT INTO SCM_SETTLEMENT_JOURNAL_SUMMARY (SETTLEMENT_CLOSING_ID, ACCOUNT_CD, DEBIT_CREDIT_CD, JOURNAL_LINE_SN, EXTERNAL_ACCOUNT_NO, JOURNAL_AMT, JOURNAL_SOURCE_CD, CALCULATED_AT,"
-                + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, ?, ?, '1000', ?, ?, NOW(6), 'SYSTEM', 'TEST')", closingId, account, side, sn, amt, source);
+                + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, ?, ?, '1000', ?, ?, NOW(6), 'SYSTEM', 'TEST')", closingId, account, side, "DEBIT".equals(side) ? sn : 100 + sn, amt, source);
     }
 
     @Test
