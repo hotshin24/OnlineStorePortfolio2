@@ -53,6 +53,8 @@ public interface RefundMapper {
 
     int countUnknownPayments(@Param("orderId") long orderId);
 
+    int countCanceledNoCharge(@Param("orderId") long orderId);
+
     List<RefundView> findOrderRefunds(@Param("orderId") long orderId, @Param("today") java.time.LocalDate today);
 
     // ---- 결제 행 금액

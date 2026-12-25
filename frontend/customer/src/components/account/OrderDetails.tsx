@@ -204,7 +204,9 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
                   ? order.orderStatusCd === "PAYMENT_EXPIRED"
                     ? "We're still confirming your payment. This order has closed, so if the payment went through we'll refund it in full."
                     : "We're confirming your payment. Please don't pay again."
-                  : order.orderStatusCd === "PAYMENT_PENDING" || order.orderStatusCd === "PAYMENT_EXPIRED"
+                  : order.paymentCanceledNoCharge
+                    ? "This payment was canceled. Nothing is left to be charged."
+                    : order.orderStatusCd === "PAYMENT_PENDING" || order.orderStatusCd === "PAYMENT_EXPIRED"
                     ? "Not paid"
                     : "Paid"}
               </p>

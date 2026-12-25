@@ -220,7 +220,9 @@ public class PaymentBatchService {
         p.expectApprovalRequested = p.approvalRequestedAt != null;
         p.nextInquiryAt = now.plus(AFTER_LIMIT_INTERVAL);
         payments.write(p);
-        PaymentService.manual(pr, "INQUIRY_LIMIT_EXCEEDED", "조회 " + p.inquiryCnt + "회에도 결과 없음, " + text);
+        // PG가 취소됐다고 답했으면 무엇을 확인하지 못했는지 적은 글을 덮지 않는다 (PYC-242)
+        boolean canceled = PaymentService.CANCELED_NO_BALANCE.equals(pr.pgResultCodeRawVal) && pr.resultConfirmReasonCn != null;
+        PaymentService.manual(pr, canceled ? "STATUS_MISMATCH" : "INQUIRY_LIMIT_EXCEEDED", canceled ? pr.resultConfirmReasonCn : "조회 " + p.inquiryCnt + "회에도 결과 없음, " + text);
         mapper.updateProcessing(pr);
     }
 }

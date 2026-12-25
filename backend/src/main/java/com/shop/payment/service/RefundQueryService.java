@@ -22,6 +22,11 @@ public class RefundQueryService {
         return mapper.countUnknownPayments(orderId) > 0;
     }
 
+    /** PG가 취소됐고 남은 청구가 0원이라고 답한 결제만 있는 주문인가. 처음부터 결제되지 않은 것과 다르다 (PYC-242) */
+    public boolean canceledWithoutCharge(long orderId) {
+        return mapper.countCanceledNoCharge(orderId) > 0;
+    }
+
     public List<RefundView> ofOrder(long orderId, LocalDate today) {
         return mapper.findOrderRefunds(orderId, today);
     }
