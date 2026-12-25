@@ -185,18 +185,33 @@ test.describe("상품 상세", () => {
 const NEW = `${CUSTOMER}/account/reviews/new?order=20261201-AB12CD&item=20261201-AB12CD-01`;
 /** 내 계정: 쓸 수 있는 상품과 내 상품평 */
 async function mine(page: Page, items: unknown[] = [d.myReviews.published], nickname: string | null = "minji") {
+  await keepForm(page);
   await memberSession(page);
   await page.route("**/api/members/me", (r) => json(r, { name: "김민지", nickname }));
   await page.route(/\/api\/members\/me\/reviews\/writable/, (r) => json(r, d.writable));
   await page.route(/\/api\/members\/me\/reviews(\?|$)/, (r) => json(r, { items, nextCursor: null, totalCount: items.length }));
   await page.route("**/api/members/me/reviews/*/media/*", img);
 }
-/** multipart의 review JSON과 사진 수 */
-function sentForm(r: Route) {
-  const b = r.request().postDataBuffer()?.toString("latin1") ?? "";
-  const m = /name="review"[\s\S]*?\r\n\r\n([\s\S]*?)\r\n--/.exec(b);
-  return { review: m ? JSON.parse(Buffer.from(m[1], "latin1").toString("utf8")) : null, photos: (b.match(/name="photos"/g) ?? []).length, gps: b.includes("GPS") || b.includes("Exif") };
+/**
+ * multipart의 review JSON과 사진 수. Playwright의 WebKit은 파일 조각(Blob)의 내용을 비운 채 보여 준다(실제로는 다 보냄: 작은 서버로 받아 확인).
+ * 그래서 화면이 보내기 직전의 내용을 머리글로 받아 본다(keepForm).
+ */
+function sentForm(r: Route): { review: Record<string, unknown>; photos: number; gps: boolean } {
+  return JSON.parse(decodeURIComponent(r.request().headers()["x-test-form"]));
 }
+const keepForm = (page: Page) =>
+  page.addInitScript(() => {
+    const go = window.fetch;
+    window.fetch = async (u, o) => {
+      if (!(o?.body instanceof FormData)) return go(u, o);
+      const photos = o.body.getAll("photos") as File[];
+      const raw = (await Promise.all(photos.map(async (p) => new TextDecoder("latin1").decode(await p.arrayBuffer())))).join("");
+      const sent = { review: JSON.parse(await (o.body.get("review") as File).text()), photos: photos.length, gps: raw.includes("GPS") || raw.includes("Exif") };
+      const headers = new Headers(o.headers);
+      headers.set("x-test-form", encodeURIComponent(JSON.stringify(sent)));
+      return go(u, { ...o, headers });
+    };
+  });
 
 test.describe("쓰기와 고치기", () => {
   test("비운 채 보내면 별로 초점, 채우면 사진과 함께 올라간다", async ({ page }) => {

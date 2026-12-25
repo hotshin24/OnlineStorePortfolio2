@@ -252,8 +252,7 @@
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  line-clamp: 6;
+  -webkit-line-clamp: 6; /* line-clamp는 함께 적지 않는다: 사파리가 잘린 줄을 높이에서 빼 Read more가 나오지 않음 */
 }
 
 .photos {

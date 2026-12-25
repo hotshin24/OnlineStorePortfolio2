@@ -22,6 +22,11 @@
   composes: btn dark from "../ui/Button.module.css";
 }
 
+/* 입력 칸(47px)과 같은 높이. composes한 높이보다 앞서게 부모와 함께 적는다 */
+.code .add {
+  height: 47px;
+}
+
 .list {
   display: grid;
   gap: var(--sp15);
@@ -69,8 +74,10 @@
   line-height: 20px;
 }
 
-.state a {
+.state a,
+.sub a {
   color: inherit;
+  text-decoration: underline;
 }
 
 .soon {
@@ -83,10 +90,6 @@
   font-size: var(--fs13);
   line-height: 18px;
   color: var(--c-text-sub);
-}
-
-.sub a {
-  color: inherit;
 }
 
 .coupon summary {
