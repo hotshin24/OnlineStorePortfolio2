@@ -89,7 +89,7 @@
     </select>
 
     <select id="lockSource" resultType="com.shop.pickup.domain.PickupRows$Source">
-        SELECT c.CLAIM_ID, c.ORDER_ID, c.CLAIM_TYPE_CD, c.CLAIM_STATUS_CD, d.RECIPIENT_NM AS SENDER_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC AS SENDER_MOBILE_PHONE_NUMBER_ENC,
+        SELECT c.CLAIM_ID, c.ORDER_ID, c.CLAIM_TYPE_CD, c.CLAIM_STATUS_CD, c.APPROVED_AT, d.RECIPIENT_NM AS SENDER_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC AS SENDER_MOBILE_PHONE_NUMBER_ENC,
                d.POSTAL_CODE_VAL, d.LEGAL_DONG_CD, d.ROAD_ADDR, d.LOT_NUMBER_ADDR, d.DETAIL_ADDRESS_ENC, d.DELIVERY_PLACE_CD AS PICKUP_PLACE_CD,
                d.PII_RETENTION_REASON_CD, d.PII_RETENTION_BASE_DT, d.PII_RETENTION_END_DT, d.PII_PURGED_AT
           FROM CLM_CLAIM c JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = c.ORDER_ID
@@ -301,7 +301,7 @@
 
     <!-- 주문 행을 잠근 뒤에만 부른다. 클레임 상태는 바뀌지 않아 상태 이력과 행 버전은 그대로 둔다 -->
     <update id="updateClaimPickupMethod">
-        UPDATE CLM_CLAIM SET PICKUP_METHOD_CD = #{pickupMethodCd}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+        UPDATE CLM_CLAIM SET PICKUP_METHOD_CD = #{pickupMethodCd}, PICKUP_DUE_AT = #{pickupDueAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE CLAIM_ID = #{claimId} AND CLAIM_STATUS_CD NOT IN ('WITHDRAWN', 'REJECTED', 'COMPLETED')
     </update>
 </mapper>

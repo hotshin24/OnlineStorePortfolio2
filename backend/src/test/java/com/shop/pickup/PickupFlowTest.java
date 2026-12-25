@@ -1051,6 +1051,102 @@ class PickupFlowTest {
                 () -> counts.count(b, "MANUAL_COUNT", List.of(new CountLine(m.itemId(), 1, 0)), v, ADMIN)))).containsExactlyInAnyOrder("OK", "ROW_VERSION_CONFLICT");
     }
 
+    // ---------------------------------------------------------------- 회수 기한 (CL-216 A)
+
+    @Autowired com.shop.pickup.service.PickupExpiryService expiry;
+
+    private Map<String, Object> claim(Made m) { return jdbc.queryForMap("SELECT * FROM CLM_CLAIM WHERE CLAIM_NO = ?", m.claimNo()); }
+    private long notices(Made m, String type) { return num("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ? AND SEND_ATTEMPT_SN = 1", type + ":" + claim(m).get("CLAIM_ID")); }
+    private void expiryAt(int day, int hour) {
+        clock.set(LocalDateTime.of(2026, 12, day, hour, 20));
+        assertThat(expiry.withdrawExpired().batchRunStatusCd).isEqualTo("SUCCEEDED");
+    }
+    /** 기사가 갔다가 못 가져온다 */
+    private String failed(Made m, String reason) {
+        String no = book(m, 1).trackingNos().get(0);
+        clock.set(LocalDateTime.of(2026, 12, 9, 20, 0));
+        LocalDateTime at = LocalDateTime.of(2026, 12, 9, 18, 0);
+        courier.addEvent(no, new ReturnCourierClient.Event("PICKUP_FAIL", "PICKUP_FAIL", at, null, "F-" + no, "강남", reason, null));
+        track(no);
+        return no;
+    }
+    private void noticeArrives(Made m) {
+        NotificationTestSupport.deliver(sender, jdbc, cipher, num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo()), "CLM_PICKUP_EXPIRY_NOTICE:" + claim(m).get("CLAIM_ID"));
+    }
+
+    @Test
+    @DisplayName("회수 기한: 고객이 집에 없어 못 가져갔으면 3일 전에 한 번 알리고, 기한이 지나면 신청과 회수를 함께 끝내고 결과를 알린다. 다시 돌려도 그대로다 (CL-216 A)")
+    void expiredByCustomer() {
+        Made m = made(1);
+        LocalDateTime due = (LocalDateTime) claim(m).get("PICKUP_DUE_AT");
+        assertThat(due).isEqualTo(LocalDateTime.of(2026, 12, 21, 23, 59, 59));   // 12월 7일에 승인
+        failed(m, "CUSTOMER_ABSENT");
+        expiryAt(17, 9);
+        assertThat(notices(m, "CLM_PICKUP_EXPIRY_NOTICE")).isZero();
+        expiryAt(18, 9);
+        expiryAt(18, 10);
+        assertThat(notices(m, "CLM_PICKUP_EXPIRY_NOTICE")).isOne();
+        noticeArrives(m);
+        expiryAt(21, 23);
+        assertThat(claim(m)).containsEntry("CLAIM_STATUS_CD", "APPROVED");
+        expiryAt(22, 0);
+        assertThat(claim(m)).containsEntry("CLAIM_STATUS_CD", "WITHDRAWN").containsEntry("WITHDRAWAL_REASON_CD", "PICKUP_DEADLINE_EXPIRED").containsEntry("WITHDRAWAL_ACTOR_TYPE_CD", "BATCH");
+        assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "CANCELED").containsEntry("PICKUP_REQUEST_CANCEL_REASON_CD", "CLAIM_WITHDRAWN");
+        assertThat(notices(m, "CLM_WITHDRAWN")).isOne();
+        long hist = num("SELECT COUNT(*) FROM CLM_CLAIM_STATUS_HIST WHERE CLAIM_ID = ? AND STATUS_CHANGE_REASON_CD = 'AUTO_WITHDRAWN'", claim(m).get("CLAIM_ID"));
+        expiryAt(22, 1);
+        assertThat(num("SELECT COUNT(*) FROM CLM_CLAIM_STATUS_HIST WHERE CLAIM_ID = ? AND STATUS_CHANGE_REASON_CD = 'AUTO_WITHDRAWN'", claim(m).get("CLAIM_ID"))).isEqualTo(hist).isOne();
+        assertThat(num("SELECT COUNT(*) FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo())).isZero();
+    }
+
+    @Test
+    @DisplayName("회수 기한: 기사가 오지 않았거나, 한 번도 접수하지 않았거나, 안내가 닿지 않았으면 끝내지 않고 확인 목록에 한 번만 올린다. 고객이 직접 보내면 기한이 없다")
+    void expiredButCheck() {
+        Made missed = made(1), never = made(1), unreached = made(1), self = made(1);
+        failed(missed, "COURIER_MISSED");
+        failed(unreached, "CUSTOMER_ABSENT");
+        admin(() -> requests.cancel(self.requestId(), "CUSTOMER_SEND", "직접 부친다고 함", ver(request(self))));
+        assertThat(claim(self).get("PICKUP_DUE_AT")).isNull();
+        expiryAt(18, 9);
+        assertThat(notices(missed, "CLM_PICKUP_EXPIRY_NOTICE")).isZero();
+        assertThat(notices(unreached, "CLM_PICKUP_EXPIRY_NOTICE")).isOne();
+        jdbc.update("UPDATE SYS_NOTIFICATION_SEND SET NOTIFICATION_SEND_STATUS_CD = 'CANCELED', RESULT_CONFIRMED_AT = ?, RETAIN_UNTIL_AT = ? WHERE SEND_KEY_VAL = ?",
+                LocalDateTime.of(2026, 12, 18, 10, 0), LocalDateTime.of(2027, 12, 18, 10, 0), "CLM_PICKUP_EXPIRY_NOTICE:" + claim(unreached).get("CLAIM_ID"));
+        expiryAt(22, 0);
+        for (Made m : List.of(missed, never, unreached)) {
+            assertThat(claim(m)).containsEntry("CLAIM_STATUS_CD", "APPROVED");
+            assertThat(request(m).get("PICKUP_MANUAL_CHECK_REASON_CD")).isNotNull();
+            assertThat(request(m).get("MANUAL_CHECK_RESOLVED_AT")).isNull();
+        }
+        jdbc.update("UPDATE DLV_PICKUP_REQUEST SET MANUAL_CHECK_RESOLVED_AT = ? WHERE PICKUP_REQUEST_ID = ?", LocalDateTime.of(2026, 12, 22, 9, 0), missed.requestId());
+        expiryAt(22, 10);
+        assertThat(request(missed).get("MANUAL_CHECK_RESOLVED_AT")).as("담당자가 끝낸 것을 다시 올리지 않음").isNotNull();
+        assertThat(claim(self)).containsEntry("CLAIM_STATUS_CD", "APPROVED");
+    }
+
+    @Test
+    @DisplayName("동시성: 자동 철회와 뒤늦은 집화가 겹치면 회수가 이어지거나, 철회되고 그 박스가 확인으로 올라가거나 둘 중 하나다")
+    void expiryWhilePickedUp() throws Exception {
+        for (int n = 0; n < 5; n++) {
+            Made m = made(1);
+            String no = failed(m, "CUSTOMER_ABSENT");
+            expiryAt(18, 9);
+            noticeArrives(m);
+            clock.set(LocalDateTime.of(2026, 12, 22, 0, 20));
+            event(no, "PICKUP", LocalDateTime.of(2026, 12, 21, 23, 0));
+            long b = boxId(no);
+            assertThat(together(List.of(() -> expiry.withdrawExpired(), () -> tracking.refresh(b)))).containsOnly("OK");
+            if ("WITHDRAWN".equals(claim(m).get("CLAIM_STATUS_CD"))) {
+                assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "CANCELED");
+                assertThat(box(b).get("PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD")).isNotNull();
+            } else {
+                assertThat(claim(m)).containsEntry("CLAIM_STATUS_CD", "APPROVED");
+                assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_BOOKED");
+                assertThat(notices(m, "CLM_WITHDRAWN")).isZero();
+            }
+        }
+    }
+
     @Test
     @DisplayName("동시성: 회수 취소와 집화가 겹치면 취소되거나 회수가 이어지거나 둘 중 하나이고, 가져간 박스가 취소로 숨지 않는다")
     void cancelWhilePickedUp() throws Exception {

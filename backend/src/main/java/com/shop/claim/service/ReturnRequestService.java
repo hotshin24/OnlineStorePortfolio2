@@ -292,9 +292,27 @@ public class ReturnRequestService {
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "상품이 도착해 처리 중이거나 이미 끝난 신청은 철회할 수 없습니다.");
         LocalDateTime at = now();
         Actor a = ActorContext.current();
-        if (mapper.withdraw(c.claimId, c.rowVer, at, "MEMBER", a.type().name(), a.id()) == 0)
+        if (mapper.withdraw(c.claimId, c.rowVer, at, "CUSTOMER_REQUEST", "MEMBER", a.type().name(), a.id()) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
         hist(c.claimId, "APPROVED", "WITHDRAWN", "CUSTOMER_WITHDRAWN", c.rowVer + 1, at, null);
+    }
+
+    /** 회수 기한이 지난 신청을 끝내기 전의 잠금 (주문은 부르는 쪽이 먼저 잠금). 아직 승인이고 확인한 상품이 없을 때만 true */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockWaiting(long orderId, long claimId) {
+        mapper.lockTargets(orderId);
+        ClaimRows.Claim c = mapper.lockClaimById(claimId);
+        return c != null && "APPROVED".equals(c.claimStatusCd) && mapper.sumApproved(claimId) == 0;
+    }
+
+    /** 회수 기한이 지나 자동으로 철회한다 (CL-216 A). lockWaiting이 true를 준 같은 트랜잭션에서만 부른다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void withdrawExpired(long claimId, LocalDateTime at) {
+        ClaimRows.Claim c = mapper.lockClaimById(claimId);
+        Actor a = ActorContext.current();
+        if (mapper.withdraw(claimId, c.rowVer, at, "PICKUP_DEADLINE_EXPIRED", a.type().name(), a.type().name(), a.id()) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
+        hist(claimId, "APPROVED", "WITHDRAWN", "AUTO_WITHDRAWN", c.rowVer + 1, at, "회수 기한이 지남");
     }
 
     /**

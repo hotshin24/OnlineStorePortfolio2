@@ -79,7 +79,7 @@
     <update id="withdraw">
         UPDATE CLM_CLAIM
            SET CLAIM_STATUS_CD = 'WITHDRAWN', STATUS_CHANGED_AT = #{at}, COMPLETED_AT = #{at}, WITHDRAWN_AT = #{at},
-               WITHDRAWAL_REASON_CD = 'CUSTOMER_REQUEST', WITHDRAWAL_ACTOR_TYPE_CD = #{actorTypeCd}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
+               WITHDRAWAL_REASON_CD = #{reasonCd}, WITHDRAWAL_ACTOR_TYPE_CD = #{actorTypeCd}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
          WHERE CLAIM_ID = #{claimId} AND ROW_VER = #{rowVer} AND CLAIM_STATUS_CD = 'APPROVED'
     </update>
 

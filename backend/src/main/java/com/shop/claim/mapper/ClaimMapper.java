@@ -20,7 +20,7 @@ public interface ClaimMapper {
     void insertItem(ClaimRows.Item i);
     void insertHist(ClaimRows.Hist h);
     ClaimRows.Claim lockClaim(@Param("orderId") long orderId, @Param("claimNo") String claimNo);
-    int withdraw(@Param("claimId") long claimId, @Param("rowVer") long rowVer, @Param("at") LocalDateTime at, @Param("actorTypeCd") String actorTypeCd,
+    int withdraw(@Param("claimId") long claimId, @Param("rowVer") long rowVer, @Param("at") LocalDateTime at, @Param("reasonCd") String reasonCd, @Param("actorTypeCd") String actorTypeCd,
                  @Param("ut") String ut, @Param("ub") String ub);
     /** 도착 확인할 주문 상품의 진행 중 신청 상품 (먼저 신청한 것부터) */
     List<ClaimRows.Item> lockOpenItems(@Param("orderItemId") long orderItemId);
