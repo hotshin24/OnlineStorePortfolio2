@@ -48,8 +48,8 @@ public class AdminSanctionController {
     @GetMapping("/api/admin/sanctions")
     @AdminPermission(menu = "MBR_SANCTION", action = "READ")
     public SanctionService.Page list(@RequestParam(required = false) String status, @RequestParam(required = false) String type,
-                                     @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        return service.list(status, type, page, size);
+                                     @RequestParam(defaultValue = "false") boolean releaseRequested, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return service.list(status, type, releaseRequested, page, size);
     }
 
     @GetMapping("/api/admin/members/{memberNo}/sanctions")
@@ -88,6 +88,31 @@ public class AdminSanctionController {
     public SanctionService.Result release(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ReleaseRequest b) {
         SanctionService.Result r = service.release(id, b.reasonCd(), b.reasonDesc(), b.rowVersion());
         log(p, req, id, "제재 풀기", b.reasonCd());
+        return r;
+    }
+
+    /** 전체 정지와 무기한 제한을 풀어 달라는 요청. 다른 관리자가 승인해야 풀린다 (AD-58 고친 A, C-325 A) */
+    @PostMapping("/api/admin/sanctions/{id}/release-request")
+    @AdminPermission(menu = "MBR_SANCTION", action = "WRITE")
+    public SanctionService.Result requestRelease(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ReleaseRequest b) {
+        SanctionService.Result r = service.requestRelease(id, b.reasonCd(), b.reasonDesc(), b.rowVersion(), p.adminUserId());
+        log(p, req, id, "제재 해제 요청", b.reasonCd());
+        return r;
+    }
+
+    @PostMapping("/api/admin/sanctions/{id}/release-approve")
+    @AdminPermission(menu = "MBR_SANCTION", action = "APPROVE")
+    public SanctionService.Result approveRelease(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody VersionRequest b) {
+        SanctionService.Result r = service.approveRelease(id, b.rowVersion(), p.adminUserId());
+        log(p, req, id, "제재 해제 승인", null);
+        return r;
+    }
+
+    @PostMapping("/api/admin/sanctions/{id}/release-reject")
+    @AdminPermission(menu = "MBR_SANCTION", action = "APPROVE")
+    public SanctionService.Result rejectRelease(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody RejectRequest b) {
+        SanctionService.Result r = service.rejectRelease(id, b.reason(), b.rowVersion());
+        log(p, req, id, "제재 해제 거절", b.reason());
         return r;
     }
 

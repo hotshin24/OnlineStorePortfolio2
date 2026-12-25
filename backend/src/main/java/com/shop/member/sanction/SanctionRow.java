@@ -23,6 +23,10 @@ public class SanctionRow extends Audited {
     public Long requestedByAdminUserId;
     public Long approvedByAdminUserId;
     public LocalDateTime approvedAt;
+    /** 지금 기다리는 해제 요청. 거절되면 비운다 (C-325 A) */
+    public Long releaseRequestedByAdminUserId;
+    public LocalDateTime releaseRequestedAt;
+    public Long releaseApprovedByAdminUserId;
     public LocalDateTime releasedAt;
     public String releasedByTypeCd;
     public String releasedBy;

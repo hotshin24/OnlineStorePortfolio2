@@ -50,6 +50,7 @@ class SanctionServiceTest {
     void clean() {
         jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = ?", SanctionBatchService.JOB);
         jdbc.update("UPDATE MBR_SANCTION SET PREVIOUS_SANCTION_ID = NULL WHERE MEMBER_ID = ?", MEMBER);
+        jdbc.update("DELETE h FROM SYS_STATUS_HIST h JOIN MBR_SANCTION s ON s.SANCTION_ID = h.TARGET_ROW_ID WHERE h.TARGET_TABLE_NM = 'MBR_SANCTION' AND s.MEMBER_ID = ?", MEMBER);
         jdbc.update("DELETE FROM MBR_SANCTION WHERE MEMBER_ID = ?", MEMBER);
         jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE', WITHDRAWAL_REQUESTED_AT = NULL, WITHDRAWAL_SCHEDULED_AT = NULL, WITHDRAWAL_TYPE_CD = NULL,"
                 + " WITHDRAWAL_REVOKED_AT = NULL WHERE MEMBER_ID = ?", MEMBER);
@@ -193,6 +194,77 @@ class SanctionServiceTest {
         Result c = ask("ORDER", LocalDateTime.now().plusDays(7), null);
         assertThat(ask("ORDER", LocalDateTime.now().plusDays(2), c.sanctionId()).statusCd()).isEqualTo("ACTIVE");
         assertThat(row(c.sanctionId()).sanctionStatusCd).isEqualTo("RELEASED");
+    }
+
+    private List<String> releaseHistory(long id) {
+        return jdbc.queryForList("SELECT CONCAT(STATUS_CHANGE_REASON_CD, '/', AFTER_STATUS_CD, '/', CREATED_BY, '/', COALESCE(STATUS_CHANGE_REASON_CN, '-'), '/', IF(SOURCE_REF_VAL IS NULL, '-', 'REF'))"
+                + " FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_SANCTION' AND TARGET_ROW_ID = ? ORDER BY STATUS_HIST_ID", String.class, id);
+    }
+
+    @Test
+    @DisplayName("전체 정지의 해제: 요청해도 정지는 그대로, 요청자는 승인 못 함, 거절하면 다시 요청할 수 있고, 다른 관리자가 승인하면 풀린다. 요청·거절·승인이 모두 이력에 남는다 (C-325 A)")
+    void releaseApproval() {
+        Result a = ask("ACCOUNT_SUSPENSION", null, null);
+        long id = a.sanctionId();
+        as(APPROVER, () -> service.approve(id, 0, APPROVER));
+        as(ASKER, () -> service.requestRelease(id, "MISJUDGMENT", "다른 회원의 신고였음", 1, ASKER));
+        assertThat(memberStatus()).isEqualTo("SUSPENDED");
+        fails(ErrorCode.SANCTION_STATE_CONFLICT, () -> as(APPROVER, () -> service.requestRelease(id, "MISJUDGMENT", "또 요청", 2, APPROVER)));
+        fails(ErrorCode.SANCTION_STATE_CONFLICT, () -> ask("REVIEW", LocalDateTime.now().plusDays(1), id));   // 기다리는 해제 요청이 있으면 바꾸는 요청을 받지 않는다
+        fails(ErrorCode.SANCTION_SELF_APPROVAL, () -> as(ASKER, () -> service.approveRelease(id, 2, ASKER)));
+        as(APPROVER, () -> service.rejectRelease(id, "증거가 더 필요함", 2));
+        assertThat(row(id).releaseRequestedAt).isNull();
+        assertThat(memberStatus()).isEqualTo("SUSPENDED");
+        fails(ErrorCode.SANCTION_STATE_CONFLICT, () -> as(APPROVER, () -> service.approveRelease(id, 3, APPROVER)));
+        as(ASKER, () -> service.requestRelease(id, "APPEAL_ACCEPTED", "증거를 확인함", 3, ASKER));
+        assertThat(service.list("ACTIVE", null, true, 1, 10).items()).hasSize(1);
+        as(APPROVER, () -> service.approveRelease(id, 4, APPROVER));
+        SanctionRow s = row(id);
+        assertThat(memberStatus()).isEqualTo("ACTIVE");
+        assertThat(s.sanctionStatusCd).isEqualTo("RELEASED");
+        assertThat(s.releaseReasonCd).isEqualTo("APPEAL_ACCEPTED");
+        assertThat(s.releaseReasonDesc).isEqualTo("증거를 확인함");
+        assertThat(s.releaseRequestedByAdminUserId).isEqualTo(ASKER);
+        assertThat(s.releaseApprovedByAdminUserId).isEqualTo(APPROVER);
+        assertThat(releaseHistory(id)).containsExactly("RELEASE_REQUESTED/ACTIVE/7/MISJUDGMENT: 다른 회원의 신고였음/-", "RELEASE_REJECTED/ACTIVE/1/증거가 더 필요함/REF",
+                "RELEASE_REQUESTED/ACTIVE/7/APPEAL_ACCEPTED: 증거를 확인함/-", "RELEASE_APPROVED/RELEASED/1/-/REF");
+        tx.executeWithoutResult(t -> service.forget(MEMBER));
+        assertThat(releaseHistory(id)).allMatch(h -> h.contains("/-/"));   // 탈퇴를 확정하면 적은 글만 비운다
+        // 가벼운 제한은 승인 없이 바로 푼다
+        Result light = ask("REVIEW", LocalDateTime.now().plusDays(3), null);
+        fails(ErrorCode.SANCTION_STATE_CONFLICT, () -> as(ASKER, () -> service.requestRelease(light.sanctionId(), "MISJUDGMENT", "잘못 봄", 0, ASKER)));
+    }
+
+    @Test
+    @DisplayName("전체 정지를 다른 제재로 바꾸면 새 제재의 요청자와 승인자가 이전 행에 옮겨진다. 바꾸는 요청이 기다리면 해제 요청을 받지 않는다. 기간이 끝나면 기다리던 해제 요청을 비운다")
+    void releaseByReplacement() {
+        Result a = ask("ACCOUNT_SUSPENSION", null, null);
+        as(APPROVER, () -> service.approve(a.sanctionId(), 0, APPROVER));
+        Result b = ask("ACCOUNT_SUSPENSION", LocalDateTime.now().plusDays(1), a.sanctionId());
+        fails(ErrorCode.SANCTION_STATE_CONFLICT, () -> as(ASKER, () -> service.requestRelease(a.sanctionId(), "MISJUDGMENT", "풀기", 1, ASKER)));
+        as(APPROVER, () -> service.approve(b.sanctionId(), 0, APPROVER));
+        SanctionRow old = row(a.sanctionId());
+        assertThat(old.sanctionStatusCd).isEqualTo("RELEASED");
+        assertThat(old.releaseRequestedByAdminUserId).isEqualTo(ASKER);
+        assertThat(old.releaseApprovedByAdminUserId).isEqualTo(APPROVER);
+        as(ASKER, () -> service.requestRelease(b.sanctionId(), "MISJUDGMENT", "풀기", 1, ASKER));
+        jdbc.update("UPDATE MBR_SANCTION SET SANCTION_START_AT = SANCTION_START_AT - INTERVAL 3 DAY, SANCTION_END_AT = NOW(6) - INTERVAL 1 SECOND WHERE SANCTION_ID = ?", b.sanctionId());
+        service.sync(MEMBER);
+        SanctionRow ended = row(b.sanctionId());
+        assertThat(ended.sanctionStatusCd).isEqualTo("ENDED");
+        assertThat(ended.releaseRequestedAt).isNull();
+        assertThat(memberStatus()).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    @DisplayName("동시성: 해제 요청의 승인과 거절이 겹치면 하나만 된다")
+    void releaseRace() throws Exception {
+        Result a = ask("ACCOUNT_SUSPENSION", null, null);
+        as(APPROVER, () -> service.approve(a.sanctionId(), 0, APPROVER));
+        as(ASKER, () -> service.requestRelease(a.sanctionId(), "MISJUDGMENT", "풀기", 1, ASKER));
+        assertThat(race(() -> as(APPROVER, () -> service.approveRelease(a.sanctionId(), 2, APPROVER)), () -> as(12, () -> service.rejectRelease(a.sanctionId(), "안 됨", 2)))).isEqualTo(1);
+        assertThat(releaseHistory(a.sanctionId())).hasSize(2);
+        assertThat(memberStatus().equals("ACTIVE")).isEqualTo(row(a.sanctionId()).sanctionStatusCd.equals("RELEASED"));
     }
 
     @Test
@@ -361,7 +433,7 @@ class SanctionServiceTest {
         fails(ErrorCode.SANCTION_INPUT_INVALID, () -> ask("LOGIN", LocalDateTime.now().plusDays(1), null));
         fails(ErrorCode.SANCTION_NOT_FOUND, () -> service.ofMember("M0000000000"));
         ask("INQUIRY", LocalDateTime.now().plusDays(1), null);
-        assertThat(service.list("ACTIVE", "INQUIRY", 1, 10).items()).isNotEmpty().allSatisfy(m -> assertThat(m).containsKey("MEMBER_NO").doesNotContainKey("MEMBER_NM"));
-        assertThat(service.list(null, null, null, null).totalCnt()).isPositive();
+        assertThat(service.list("ACTIVE", "INQUIRY", false, 1, 10).items()).isNotEmpty().allSatisfy(m -> assertThat(m).containsKey("MEMBER_NO").doesNotContainKey("MEMBER_NM"));
+        assertThat(service.list(null, null, false, null, null).totalCnt()).isPositive();
     }
 }

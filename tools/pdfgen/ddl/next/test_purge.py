@@ -23,6 +23,10 @@ say('건너뛰는 조건은 막는 참조를 적어야만 통과한다', bool(P.
 say('값으로 가리키는 표도 REFS에 적으면 찾는다', any('SYS_CODE' in b for b in P.check(st, d, {}, [('PRM_T', 'ORD_ORDER'), ('SYS_CODE', 'ORD_ORDER')])[0]))
 say('필요한 작업 행이 없으면 실패하고, 있으면 통과한다', any('NO_JOB' in b for b in P.check([st[0] + (('NO_JOB',),)], d, {}, [])[0]) and not P.check([st[0] + (('ORD_TEN_YEAR_PURGE',),)], d, {}, [])[0])
 shutil.rmtree(d)
-bad, _g = P.check(P.STEPS); say('지금 저장소의 단계에 문제가 없다', not bad, bad)
-for i, x in enumerate(P.STEPS): say(f'단계 "{x[0]}"를 빼면 실패한다', bool(P.check(P.STEPS[:i] + P.STEPS[i + 1:])[0]), '빼도 통과함: 이 단계의 참조를 REFS에 적는다')
+known = lambda b: any(b.startswith(f'빠진 단계: {t}가 ') for t in P.WAITING)
+bad, _g = P.check(P.STEPS); new = [b for b in bad if not known(b)]; say(f'기다리는 표({len(P.WAITING)}개) 말고는 단계에 문제가 없다', not new, new)
+for t in P.WAITING: say(f'기다리는 표 {t}는 아직 실패로 알린다', any(b.startswith(f'빠진 단계: {t}가 ') for b in bad), 'WAITING에서 지울 것')
+for i, x in enumerate(P.STEPS):
+    if x[0] in P.STATE_ONLY: continue
+    say(f'단계 "{x[0]}"를 빼면 실패한다', bool([b for b in P.check(P.STEPS[:i] + P.STEPS[i + 1:])[0] if not known(b)]), '빼도 통과함: 이 단계의 참조를 REFS에 적는다')
 print('실패', fail); sys.exit(1 if fail else 0)

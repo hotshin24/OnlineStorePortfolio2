@@ -4,7 +4,8 @@
 
     <sql id="cols">s.SANCTION_ID, s.MEMBER_ID, s.RESTRICTION_TYPE_CD, s.SANCTION_SOURCE_CD, s.SANCTION_REASON_CD, s.SANCTION_STATUS_CD, s.STATUS_CHANGED_AT,
                s.SANCTION_START_AT, s.SANCTION_END_AT, s.CUSTOMER_NOTICE_CN, s.SANCTION_MEMO_DESC, s.EVIDENCE_TARGET_TYPE_CD, s.EVIDENCE_TARGET_ID,
-               s.PREVIOUS_SANCTION_ID, s.REQUESTED_BY_ADMIN_USER_ID, s.APPROVED_BY_ADMIN_USER_ID, s.APPROVED_AT, s.RELEASED_AT, s.RELEASED_BY_TYPE_CD, s.RELEASED_BY,
+               s.PREVIOUS_SANCTION_ID, s.REQUESTED_BY_ADMIN_USER_ID, s.APPROVED_BY_ADMIN_USER_ID, s.APPROVED_AT, s.RELEASE_REQUESTED_BY_ADMIN_USER_ID,
+               s.RELEASE_REQUESTED_AT, s.RELEASE_APPROVED_BY_ADMIN_USER_ID, s.RELEASED_AT, s.RELEASED_BY_TYPE_CD, s.RELEASED_BY,
                s.RELEASE_REASON_CD, s.RELEASE_REASON_DESC, s.ROW_VER</sql>
 
     <!-- 유효한 제재 = 상태가 적용이고 지금이 기간 안. 끝나는 시각은 들지 않는다 (2-11) -->
@@ -41,6 +42,16 @@
          WHERE MEMBER_ID = #{memberId}
     </update>
 
+    <select id="findLastReleaseRequest" resultType="com.shop.common.history.StatusHistRow">
+        SELECT STATUS_HIST_ID, STATUS_CHANGE_REASON_CN, CHANGED_AT, CREATED_BY FROM SYS_STATUS_HIST
+         WHERE TARGET_TABLE_NM = 'MBR_SANCTION' AND TARGET_ROW_ID = #{sanctionId} AND STATUS_CHANGE_REASON_CD = 'RELEASE_REQUESTED' ORDER BY STATUS_HIST_ID DESC LIMIT 1
+    </select>
+    <update id="clearHistoryTexts">
+        UPDATE SYS_STATUS_HIST h JOIN MBR_SANCTION s ON s.SANCTION_ID = h.TARGET_ROW_ID
+           SET h.STATUS_CHANGE_REASON_CN = NULL, h.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, h.UPDATED_BY = #{row.updatedBy}, h.UPDATED_AT = #{row.updatedAt}
+         WHERE h.TARGET_TABLE_NM = 'MBR_SANCTION' AND s.MEMBER_ID = #{memberId}
+    </update>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="sanctionId">
         INSERT INTO MBR_SANCTION (MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT,
             CUSTOMER_NOTICE_CN, SANCTION_MEMO_DESC, EVIDENCE_TARGET_TYPE_CD, EVIDENCE_TARGET_ID, PREVIOUS_SANCTION_ID, REQUESTED_BY_ADMIN_USER_ID,
@@ -56,7 +67,9 @@
     <update id="update">
         UPDATE MBR_SANCTION
            SET SANCTION_STATUS_CD = #{sanctionStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, SANCTION_START_AT = #{sanctionStartAt},
-               APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt}, RELEASED_AT = #{releasedAt},
+               APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt},
+               RELEASE_REQUESTED_BY_ADMIN_USER_ID = #{releaseRequestedByAdminUserId}, RELEASE_REQUESTED_AT = #{releaseRequestedAt},
+               RELEASE_APPROVED_BY_ADMIN_USER_ID = #{releaseApprovedByAdminUserId}, RELEASED_AT = #{releasedAt},
                RELEASED_BY_TYPE_CD = #{releasedByTypeCd}, RELEASED_BY = #{releasedBy}, RELEASE_REASON_CD = #{releaseReasonCd},
                RELEASE_REASON_DESC = #{releaseReasonDesc}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy},
                UPDATED_AT = #{updatedAt}
@@ -66,6 +79,7 @@
     <sql id="listWhere">
         <where>
             <if test="status != null">s.SANCTION_STATUS_CD = #{status}</if>
+            <if test="releaseRequested">AND s.RELEASE_REQUESTED_AT IS NOT NULL AND s.SANCTION_STATUS_CD = 'ACTIVE'</if>
             <if test="type != null">AND s.RESTRICTION_TYPE_CD = #{type}</if>
         </where>
     </sql>
@@ -73,7 +87,7 @@
     <select id="list" resultType="java.util.LinkedHashMap">
         SELECT s.SANCTION_ID, m.MEMBER_NO, s.RESTRICTION_TYPE_CD, s.SANCTION_REASON_CD, s.SANCTION_SOURCE_CD, s.SANCTION_STATUS_CD, s.SANCTION_START_AT, s.SANCTION_END_AT,
                s.REQUESTED_BY_ADMIN_USER_ID, (SELECT u.ADMIN_NM FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = s.REQUESTED_BY_ADMIN_USER_ID) AS REQUESTED_BY_ADMIN_NM,
-               s.PREVIOUS_SANCTION_ID, s.CREATED_AT, s.ROW_VER
+               s.PREVIOUS_SANCTION_ID, s.RELEASE_REQUESTED_BY_ADMIN_USER_ID, s.RELEASE_REQUESTED_AT, s.CREATED_AT, s.ROW_VER
           FROM MBR_SANCTION s JOIN MBR_MEMBER m ON m.MEMBER_ID = s.MEMBER_ID
         <include refid="listWhere"/>
          ORDER BY s.SANCTION_ID DESC LIMIT #{size} OFFSET #{offset}

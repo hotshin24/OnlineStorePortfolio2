@@ -123,17 +123,17 @@ th{background:#eee;font-weight:normal}.no{white-space:nowrap}.v{break-inside:avo
 ol li,ul li{margin:2px 0}'''
     gen = sum(1 for x in V if DESC[x['n']][1] != HAND)
     b = [f'<h1>V 파일 안내 (db/migration, V1~V{len(V)})</h1>',
-         f'<div class="meta">자체 브랜드 패션 온라인몰 · MySQL 8.4 LTS · 2026-12-24 · 파일 {len(V)}개, 테이블 {ntab}개, DB 자동 작업 {nev}개 · 생성기 <code>tools/pdfgen/impl/vfiles.py</code> (내용은 V 파일에서 직접 읽음)</div>',
+         f'<div class="meta">자체 브랜드 패션 온라인몰 · MySQL 8.4 LTS · 2026-12-25 · 파일 {len(V)}개, 테이블 {ntab}개, DB 자동 작업 {nev}개 · 생성기 <code>tools/pdfgen/impl/vfiles.py</code> (내용은 V 파일에서 직접 읽음)</div>',
          '<div class="box"><b>V 파일이 무엇인가.</b> 빈 MySQL DB를 이 쇼핑몰이 쓰는 DB로 만드는 SQL 파일이다. 백엔드를 켜면 Flyway가 V1부터 V' + str(len(V)) + '까지 번호 순서대로 한 번씩 실행하고, 어디까지 실행했는지를 DB 안 <code>flyway_schema_history</code> 표에 적는다.<br>'
          '<b>이름 읽는 법.</b> <code>V6__mbr.sql</code> = 6번째로 실행하는 파일, 내용은 회원(MBR). 번호가 실행 순서다.<br>'
-         '<b>네 종류.</b> ① V1~V12, V28: 테이블과 FK를 만든다 ② V13, V30: 처음부터 있어야 하는 기준 행을 넣는다 ③ V18~V25, V27, V29, V32: 공통코드 값을 넣는다 ④ V14~V17, V26, V31, V33, V34: DB가 정해진 시각에 스스로 도는 작업(파기·정리·통계)을 만든다.<br>'
-         f'<b>누가 만드나.</b> {gen}개는 설계 원본(<code>tools/pdfgen/*/data.py</code>)에서 생성기가 만든다. 손으로 고치지 않고 설계를 고친 뒤 다시 만든다. 나머지 {len(V) - gen}개(V14~V17, V26, V31~V34)는 손으로 쓴 파일이다.</div>',
+         '<b>네 종류.</b> ① V1~V12, V28: 테이블과 FK를 만든다 ② V13, V30: 처음부터 있어야 하는 기준 행을 넣는다 ③ V18~V25, V27, V29, V32: 공통코드 값을 넣는다 ④ V14~V17, V26, V31, V33, V34: DB가 정해진 시각에 스스로 도는 작업(파기·정리·통계)을 만들거나 고친다. V35는 이미 넣은 작업 행 하나만 고친다.<br>'
+         f'<b>누가 만드나.</b> {gen}개는 설계 원본(<code>tools/pdfgen/*/data.py</code>)에서 생성기가 만든다. 손으로 고치지 않고 설계를 고친 뒤 다시 만든다. 나머지 {len(V) - gen}개({', '.join('V' + str(x['n']) for x in V if DESC[x['n']][1] == HAND)})는 손으로 쓴 파일이다.</div>',
          '<h2>한눈에 보기</h2><table><tr><th style="width:4%">번호</th><th style="width:20%">파일</th><th>하는 일</th><th style="width:20%">개수</th><th style="width:13%">만드는 방법</th></tr>' + ''.join(rows) + '</table>',
          '<h2>알아 둘 것</h2><ul>'
          '<li><b>실행 순서가 중요하다.</b> FK는 가리킬 테이블이 먼저 있어야 걸 수 있어서, 테이블은 V1~V11에서 만들고 도메인 사이 FK는 V12에서 한꺼번에 건다. AI 테이블(V28)은 나중에 더해져 뒤 번호다. 기준 행(V13, V30)과 코드 값(V18~V25, V27, V29, V32)은 테이블이 다 생긴 뒤에 넣는다.</li>'
-         '<li><b>정식 배포 전이라 덮어쓴다.</b> 원래 Flyway는 한 번 실행한 파일을 고치지 않고 새 번호를 붙여 바꾼다. 이 프로젝트는 아직 배포 전이라 설계가 바뀌면 같은 번호 파일을 다시 만들어 덮어쓴다(구현 결정 IM-4 A).</li>'
+         '<li><b>정식 배포 전이라 덮어쓴다.</b> 원래 Flyway는 한 번 실행한 파일을 고치지 않고 새 번호를 붙여 바꾼다. 이 프로젝트는 아직 배포 전이라 설계가 바뀌면 같은 번호 파일을 다시 만들어 덮어쓴다(구현 결정 IM-4 A). 다만 2026-12-25부터는 이미 실행한 파일을 고치지 않고 새 번호로 고친다. 발표용 DB를 비우지 않고 이어 쓰기 위해서다. V34와 V35가 이렇게 고친 파일이다.</li>'
          '<li><b>그래서 로컬 DB를 다시 만들어야 할 때가 있다.</b> 이미 실행한 파일이 바뀌면 Flyway가 "파일이 달라졌다"며 백엔드를 켜지 않는다. 그때는 로컬 DB를 비우고 처음부터 다시 만든다: <code>docker compose down -v</code> → 백엔드 켜기(V1~V' + str(len(V)) + ' 실행) → <code>./gradlew demoSeed</code> → <code>demoOrders</code> → <code>demoProducts</code>(데모 데이터).</li>'
-         '<li><b>2·3·4차 테이블은 아직 없다.</b> V 파일에는 1차 테이블만 있다. 2차 테이블은 2차를 시작할 때 파일을 더한다.</li>'
+         '<li><b>2·3·4차 테이블은 여기에 없다.</b> 이 문서는 발표하는 판(main)의 파일만 적었고, 여기에는 1차 테이블만 있다. 2차부터는 따로 둔 브랜치(next)에서 V50 뒤의 번호로 만들고 있다.</li>'
          '<li><b>V 파일 뒤에 한 번 더 도는 파일.</b> <code>db/callback/afterMigrate__app_grants.sql</code>은 번호가 없고, V 파일을 실행할 때마다 끝에 돈다. 백엔드가 쓰는 DB 계정에 권한을 준다(접속 기록·작업 로그는 추가·조회만, 시스템 SY-29 A).</li>'
          '<li><b>시험용 데이터는 V 파일이 아니다.</b> 화면을 볼 때 쓰는 데모 데이터는 <code>demoSeed</code> 등 Gradle 작업이 넣고, 백엔드 시험 데이터는 <code>backend/src/test/resources/db/testdata/afterMigrate.sql</code>에 있다.</li></ul>',
          '<h2>파일별 내용</h2>'] + det

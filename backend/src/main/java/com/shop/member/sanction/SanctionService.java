@@ -3,6 +3,7 @@ package com.shop.member.sanction;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.code.CodeCache;
+import com.shop.common.history.StatusHistRow;
 import com.shop.common.history.StatusHistory;
 import com.shop.common.persistence.Audited;
 import com.shop.common.persistence.RowVersionConflictException;
@@ -41,6 +42,7 @@ public class SanctionService {
     public record Result(long sanctionId, String statusCd, long rowVersion) {}
     public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items) {}
 
+    private static final String STATUS = "SANCTION_STATUS_CD";
     private static final Set<String> EVIDENCE = Set.of("ORDER", "PAYMENT", "CLAIM", "REVIEW", "INQUIRY");
     /** 다른 제재로 바꾸는 것(REPLACED)은 새 제재를 적용할 때 서비스가 적는다 */
     private static final Set<String> RELEASE_REASONS = Set.of("MISJUDGMENT", "APPEAL_ACCEPTED", "RESOLVED_BY_MEMBER");
@@ -80,6 +82,7 @@ public class SanctionService {
             previous = all.stream().filter(x -> x.sanctionId.equals(in.previousId())).findFirst().orElseThrow(() -> invalid("이 회원의 제재가 아닙니다."));
             if (!previous.rule().effectiveAt(now)) throw conflict("지금 유효한 제재만 바꾸거나 늘릴 수 있습니다.");
             if (start.isAfter(now)) throw invalid("이어지는 제재는 바로 시작합니다. 시작을 비워 주세요.");   // 그때까지 이전 행을 살려 둘 상태가 없다
+            if (previous.releaseRequestedAt != null) throw conflict("이 제재를 풀어 달라는 요청이 승인을 기다립니다. 먼저 승인하거나 거절해 주세요.");
             linkTo = linkTo(all, in.previousId());
         }
 
@@ -100,7 +103,7 @@ public class SanctionService {
         // 중대한 제재를 잇는 것은 새 제재가 가벼워도 승인을 받는다. 정지를 하루짜리 제한으로 바꿔 혼자 푸는 것을 막는다 (AD-58 고친 A, 2-16)
         boolean wait = SanctionRules.needsApproval(type, in.endAt()) || (previous != null && severe(previous));
         s.sanctionStatusCd = wait ? "PENDING" : "ACTIVE";
-        if (!wait) replace(s, all, now);   // 이전 행을 먼저 끝낸다
+        if (!wait) replace(s, all, now, now);   // 이전 행을 먼저 끝낸다
         mapper.insert(s);
         if (!wait) syncMember(memberId, status, all, s, now);
         return result(s);
@@ -116,12 +119,13 @@ public class SanctionService {
         if (!why.isEmpty()) throw conflict("회원에게 보일 사유가 없어 적용할 수 없습니다.");
         if (k.memberStatus().equals("WITHDRAWN") || k.memberStatus().equals("MERGED")) throw conflict("탈퇴했거나 합쳐진 회원입니다.");
         if (s.sanctionEndAt != null && !s.sanctionEndAt.isAfter(k.now())) throw conflict("승인하기 전에 제재 기간이 끝났습니다. 반려하고 다시 요청해 주세요.");
+        LocalDateTime askedAt = s.statusChangedAt;   // 승인 대기 행의 상태 변경 일시 = 요청한 때
         s.sanctionStartAt = SanctionRules.startWhenApplied(s.sanctionStartAt, s.sanctionEndAt, k.now());   // 지난 기간을 소급하지 않는다
         s.sanctionStatusCd = "ACTIVE";
         s.statusChangedAt = k.now();
         s.approvedByAdminUserId = adminId;
         s.approvedAt = k.now();
-        replace(s, k.all(), k.now());
+        replace(s, k.all(), k.now(), askedAt);
         write(s);
         syncMember(s.memberId, k.memberStatus(), k.all(), null, k.now());
         return result(s);
@@ -142,15 +146,62 @@ public class SanctionService {
     /** 끝나기 전에 푼다. 겹친 다른 제재가 있으면 그 제한은 남는다 */
     @Transactional
     public Result release(long id, String reasonCd, String reasonDesc, long rowVersion) {
-        if (!RELEASE_REASONS.contains(Objects.toString(reasonCd))) throw invalid("푸는 까닭을 골라 주세요.");
-        if (blank(reasonDesc) || reasonDesc.strip().length() > 167) throw invalid("푸는 까닭을 적어 주세요(167자까지).");
+        requireReleaseReason(reasonCd, reasonDesc);
         Locked k = locked(id, rowVersion);
         SanctionRow s = k.row();
-        if (!s.sanctionStatusCd.equals("ACTIVE") || (s.sanctionEndAt != null && !s.sanctionEndAt.isAfter(k.now()))) throw conflict("적용 중인 제재만 풀 수 있습니다.");
-        if (severe(s)) throw conflict("전체 정지와 무기한 제한은 다른 관리자의 승인을 받아야 풀 수 있습니다. 끝나는 때를 정해 바꾸는 요청을 올려 주세요.");   // 해제 승인을 적을 칸은 C-325 답 대기
+        requireReleasable(s, k.now());
+        if (severe(s)) throw conflict("전체 정지와 무기한 제한은 다른 관리자의 승인을 받아야 풀 수 있습니다. 해제를 요청해 주세요.");
         released(s, k.now(), reasonCd, reasonDesc.strip(), k.now());
         write(s);
         syncMember(s.memberId, k.memberStatus(), k.all(), null, k.now());
+        return result(s);
+    }
+
+    /** 중대한 제재를 풀어 달라고 요청한다. 승인할 때까지 제재는 그대로다 (AD-58 고친 A, C-325 A) */
+    @Transactional
+    public Result requestRelease(long id, String reasonCd, String reasonDesc, long rowVersion, long adminId) {
+        requireReleaseReason(reasonCd, reasonDesc);
+        Locked k = locked(id, rowVersion);
+        SanctionRow s = k.row();
+        requireReleasable(s, k.now());
+        if (!severe(s)) throw conflict("이 제재는 승인 없이 바로 풀 수 있습니다.");
+        if (s.releaseRequestedAt != null) throw conflict("이미 해제 요청이 승인을 기다립니다.");
+        linkTo(k.all(), id);   // 이 제재를 바꾸는 요청이 기다리면 거절한다
+        s.releaseRequestedByAdminUserId = adminId;
+        s.releaseRequestedAt = k.now();
+        write(s);
+        history.record("MBR_SANCTION", id, STATUS, "ACTIVE", "ACTIVE", "RELEASE_REQUESTED", reasonCd + ": " + reasonDesc.strip(), k.now());
+        return result(s);
+    }
+
+    @Transactional
+    public Result approveRelease(long id, long rowVersion, long adminId) {
+        Locked k = locked(id, rowVersion);
+        SanctionRow s = k.row();
+        requireReleaseWaiting(s);
+        if (s.releaseRequestedByAdminUserId == adminId) throw new BusinessException(ErrorCode.SANCTION_SELF_APPROVAL, "해제를 요청한 사람은 승인할 수 없습니다. 다른 관리자가 승인해 주세요.");
+        requireReleasable(s, k.now());
+        StatusHistRow asked = mapper.findLastReleaseRequest(id);
+        String[] why = asked.statusChangeReasonCn == null ? null : asked.statusChangeReasonCn.split(": ", 2);
+        if (why == null) throw conflict("해제를 요청한 까닭이 지워졌습니다. 거절하고 다시 요청해 주세요.");   // 탈퇴를 확정하며 비운 경우
+        s.releaseApprovedByAdminUserId = adminId;
+        released(s, k.now(), why[0], why[1], k.now());
+        write(s);
+        history.record("MBR_SANCTION", id, STATUS, "ACTIVE", "RELEASED", "RELEASE_APPROVED", null, k.now(), "STATUS_HIST:" + asked.statusHistId);
+        syncMember(s.memberId, k.memberStatus(), k.all(), null, k.now());
+        return result(s);
+    }
+
+    /** 거절하면 기다리는 요청 칸을 비운다. 누가 왜 요청했고 왜 거절했는지는 상태 이력에 남는다 */
+    @Transactional
+    public Result rejectRelease(long id, String reason, long rowVersion) {
+        if (blank(reason) || reason.strip().length() > 167) throw invalid("거절하는 까닭을 적어 주세요(167자까지).");
+        Locked k = locked(id, rowVersion);
+        SanctionRow s = k.row();
+        requireReleaseWaiting(s);
+        history.record("MBR_SANCTION", id, STATUS, "ACTIVE", "ACTIVE", "RELEASE_REJECTED", reason.strip(), k.now(), "STATUS_HIST:" + mapper.findLastReleaseRequest(id).statusHistId);
+        clearReleaseRequest(s);
+        write(s);
         return result(s);
     }
 
@@ -166,6 +217,7 @@ public class SanctionService {
         int n = 0;
         for (SanctionRow s : all) {
             if (!s.sanctionStatusCd.equals("ACTIVE") || s.sanctionEndAt == null || s.sanctionEndAt.isAfter(now)) continue;
+            clearReleaseRequest(s);   // 기다리던 해제 요청은 필요 없어졌다. 요청한 기록은 상태 이력에 있다
             s.sanctionStatusCd = "ENDED";
             s.statusChangedAt = now;
             write(s);
@@ -181,16 +233,19 @@ public class SanctionService {
 
     /** 탈퇴를 확정할 때 자유롭게 적은 칸(메모, 회원에게 보인 사유, 푼 까닭)을 비운다. 행은 남긴다 (C-245 A, 2-11). 확정 트랜잭션 안에서 부른다 */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void forget(long memberId) { mapper.clearTexts(memberId, new Audited() {}); }
+    public void forget(long memberId) {
+        mapper.clearTexts(memberId, new Audited() {});
+        mapper.clearHistoryTexts(memberId, new Audited() {});
+    }
 
     /** 배치가 처리할 회원 번호 */
     @Transactional(readOnly = true)
     public List<Long> membersToSync(long afterId, int size) { return mapper.findMembersToSync(now(), afterId, size); }
 
     @Transactional(readOnly = true)
-    public Page list(String status, String type, Integer page, Integer size) {
+    public Page list(String status, String type, boolean releaseRequested, Integer page, Integer size) {
         int p = page == null ? 1 : Math.max(1, page), n = size == null ? 50 : Math.min(100, Math.max(1, size));
-        return new Page(p, n, mapper.count(status, type), mapper.list(status, type, n, (long) (p - 1) * n));
+        return new Page(p, n, mapper.count(status, type, releaseRequested), mapper.list(status, type, releaseRequested, n, (long) (p - 1) * n));
     }
 
     @Transactional(readOnly = true)
@@ -215,12 +270,17 @@ public class SanctionService {
     }
 
     /** 새 제재가 적용될 때 이전 제재를 새 제재의 시작 시각에 끝낸다. 그때 이미 유효하지 않으면 그대로 둔다 */
-    private void replace(SanctionRow next, List<SanctionRow> all, LocalDateTime now) {
+    private void replace(SanctionRow next, List<SanctionRow> all, LocalDateTime now, LocalDateTime askedAt) {
         if (next.previousSanctionId == null) return;
         SanctionRow p = byId(all, next.previousSanctionId);
         while (p.sanctionStatusCd.equals("REJECTED") && p.previousSanctionId != null) p = byId(all, p.previousSanctionId);   // 반려된 요청은 건너뛴다
         LocalDateTime at = SanctionRules.releaseForReplacement(p.rule(), next.sanctionStartAt);
         if (at == null) return;
+        if (severe(p)) {   // 중대한 제재를 바꾸며 끝내는 승인은 새 제재의 승인이다. 그 요청자와 승인자를 옮겨 적는다 (C-325 A)
+            p.releaseRequestedByAdminUserId = next.requestedByAdminUserId;
+            p.releaseRequestedAt = askedAt;
+            p.releaseApprovedByAdminUserId = next.approvedByAdminUserId;
+        }
         released(p, at, "REPLACED", null, now);
         write(p);
     }
@@ -241,6 +301,24 @@ public class SanctionService {
 
     private static SanctionRow byId(List<SanctionRow> all, Long id) {
         return all.stream().filter(x -> x.sanctionId.equals(id)).findFirst().orElseThrow(SanctionService::notFound);
+    }
+
+    private static void requireReleaseReason(String cd, String desc) {
+        if (!RELEASE_REASONS.contains(Objects.toString(cd))) throw invalid("푸는 까닭을 골라 주세요.");
+        if (blank(desc) || desc.strip().length() > 167) throw invalid("푸는 까닭을 적어 주세요(167자까지).");
+    }
+
+    private static void requireReleasable(SanctionRow s, LocalDateTime now) {
+        if (!s.sanctionStatusCd.equals("ACTIVE") || (s.sanctionEndAt != null && !s.sanctionEndAt.isAfter(now))) throw conflict("적용 중인 제재만 풀 수 있습니다.");
+    }
+
+    private static void requireReleaseWaiting(SanctionRow s) {
+        if (!s.sanctionStatusCd.equals("ACTIVE") || s.releaseRequestedAt == null) throw conflict("승인을 기다리는 해제 요청이 없습니다.");
+    }
+
+    private static void clearReleaseRequest(SanctionRow s) {
+        s.releaseRequestedByAdminUserId = null;
+        s.releaseRequestedAt = null;
     }
 
     /** 중대한 제재 = 전체 정지와 무기한 제한. 걸 때, 바꿀 때, 풀 때 모두 다른 관리자의 승인이 필요하다 */

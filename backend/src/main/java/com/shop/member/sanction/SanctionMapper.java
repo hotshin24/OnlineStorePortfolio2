@@ -24,10 +24,14 @@ public interface SanctionMapper {
     int countPayment(@Param("id") long id, @Param("memberId") long memberId);
     int countClaim(@Param("id") long id, @Param("memberId") long memberId);
     int clearTexts(@Param("memberId") long memberId, @Param("row") Audited row);
+    /** 이 제재의 마지막 해제 요청 이력. 거절되었거나 승인된 것도 준다 */
+    com.shop.common.history.StatusHistRow findLastReleaseRequest(long sanctionId);
+    /** 탈퇴 확정: 해제 요청·거절·승인 이력에 적은 글을 비운다 */
+    int clearHistoryTexts(@Param("memberId") long memberId, @Param("row") Audited row);
     int insert(SanctionRow r);
     int update(SanctionRow r);
-    List<Map<String, Object>> list(@Param("status") String status, @Param("type") String type, @Param("size") int size, @Param("offset") long offset);
-    long count(@Param("status") String status, @Param("type") String type);
+    List<Map<String, Object>> list(@Param("status") String status, @Param("type") String type, @Param("releaseRequested") boolean releaseRequested, @Param("size") int size, @Param("offset") long offset);
+    long count(@Param("status") String status, @Param("type") String type, @Param("releaseRequested") boolean releaseRequested);
     /** 기간이 지났는데 아직 "적용"인 제재가 있거나, 전체 정지가 유효한데 상태가 정상인 회원. 번호 순 */
     List<Long> findMembersToSync(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("size") int size);
 }
