@@ -1,4 +1,4 @@
-# 2~4차 V 파일 목록 (Flyway 번호는 2번 세션이 준다. 2차 V50~89, 3차 V90~129, 4차 V130~169)
+# 2~4차 V 파일 목록 (Flyway 번호는 2번 세션이 준다. 2차 V50~89, 3차 V90~129와 V180~199, 4차 V130~169)
 # 파일 하나 = 함께 승인받아 함께 만드는 테이블 묶음. 위에서 아래로, 번호 순서로 적는다.
 #   file    : V 파일 이름
 #   basis   : 사용자가 승인한 결정 번호. 비어 있으면 만들지 않고 멈춘다
@@ -52,9 +52,9 @@ UNITS = [
  {'file': 'V87__inv_freebie_item.sql', 'basis': 'WC-274 A, IC-550 A, IC-551 A, IC-553 A, IC-554 A, IC-604 A, NS-122 A', 'tables': [('wms', 'SCM_FREEBIE_ITEM')] + [('inv', x) for x in ('INV_FREEBIE_STOCK', 'INV_FREEBIE_LEDGER', 'INV_FREEBIE_MONTHLY_SNAPSHOT')]},
  {'file': 'V88__inv_hold_closing.sql', 'basis': 'IC-551 A, IC-552 A, IC-555 A, IC-297 A, IC-605 A, NS-122 A', 'tables': [('inv', x) for x in ('INV_STOCK_HOLD', 'INV_SAFETY_STOCK_HIST', 'INV_STOCK_SNAPSHOT', 'INV_MONTHLY_CLOSING')]},
  {'file': 'V89__code_inv_phase2.sql', 'basis': 'IC-550 A~IC-555 A, WC-274 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
- {'file': 'V90__prm_review.sql', 'basis': '리뷰 PM-407 A, PM-409 A, PM-410 A, PM-412 A, PM-416 A, PM-425 A, PM-427 A, PM-430 A (사용자 승인 2026-12-25 07:30), PM-415 A (07:35), AD-56 A, PM-422 A, PM-424 A',
+ {'file': 'V90__prm_review.sql', 'merged': True, 'basis': '리뷰 PM-407 A, PM-409 A, PM-410 A, PM-412 A, PM-416 A, PM-425 A, PM-427 A, PM-430 A (사용자 승인 2026-12-25 07:30), PM-415 A (07:35), AD-56 A, PM-422 A, PM-424 A',
   'tables': [('rvw', x) for x in ('PRM_REVIEW', 'PRM_REVIEW_WRITER_SNAPSHOT', 'PRM_REVIEW_MODERATION', 'PRM_REVIEW_MEDIA', 'PRM_REVIEW_REPORT', 'PRM_REVIEW_HELPFUL')]},
- {'file': 'V91__code_prm_review.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V91__code_prm_review.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 고객센터에서 먼저 여는 5개. V97(기준 행)과 V98(미결제 주문 삭제)은 손으로 쓰는 파일이라 여기에 적지 않는다
  {'file': 'V95__clm_inquiry.sql', 'merged': True, 'basis': '고객센터 CL-209 A(조건부), CL-201 A, CL-211 A, CL-215 A, 고객-임시 A(조건부) (사용자 승인 2026-12-25 08:26)',
   'tables': [('cs', x) for x in ('CLM_INQUIRY', 'CLM_INQUIRY_MESSAGE', 'CLM_INQUIRY_ATTACHMENT', 'CLM_PRODUCT_QNA', 'CLM_FAQ')]},
@@ -69,8 +69,20 @@ UNITS = [
   'tables': [('dsp', x) for x in ('PRM_EXHIBITION', 'PRM_EXHIBITION_SECTION', 'PRM_DISPLAY_EXCEPTION', 'PRM_NOTICE', 'PRM_DISPLAY_PUBLISH_HIST')]},
  {'file': 'V103__code_prm_exhibition_notice.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 17번: V95~V104가 합쳐진 뒤 시험에서 저장되는 것을 확인한 빈 곳 (GitHub 51703910982)
-    {'file': 'V105__clm_inquiry_rules.sql', 'basis': '고객센터 CL-211 A(답변 뒤 7일), CL-48 A(상품 Q&A의 대상). 칸은 그대로',
+    {'file': 'V105__clm_inquiry_rules.sql', 'merged': True, 'basis': '고객센터 CL-211 A(답변 뒤 7일), CL-48 A(상품 Q&A의 대상). 칸은 그대로',
      'changes': [('CLM_INQUIRY', '*'), ('CLM_PRODUCT_QNA', '*')]},
+    # 17번: 회원 개인 설정. 원본은 cols/setting.py. V108(기존 회원마다 1행)은 손으로 쓰는 파일이라 여기에 적지 않는다
+    {'file': 'V106__mbr_member_setting.sql', 'merged': True, 'basis': '회원 C-326 A (사용자 승인 2026-12-25 11:01)', 'tables': [('cols', 'MBR_MEMBER_SETTING')],
+     'on_delete': {'FK_MBR_MEMBER_SETTING_LAST_SAVED_PAYMENT_METHOD_ID': 'SET NULL'}},
+    {'file': 'V107__code_mbr_member_setting.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    # 17번: 장바구니. SQL은 ord/cart_sql.py. 전시 콘텐츠(3차)와 제휴처(4차)의 FK는 그 표가 생기는 파일에 도구가 넣는다. V111(기준 행)은 여기에 적지 않는다
+    {'file': 'V109__ord_cart.sql', 'merged': True, 'basis': 'OC-15 B~OC-56 B, OC-251 A, OC-343 A, OC-352 A, OC-389 A (2026-12-25 11:11 승인)', 'tables': [('ord', 'ORD_CART')]},
+    {'file': 'V110__code_ord_cart.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 고객센터의 나머지 4개. V116(기준 행: 첫 약관·처리방침, 권한, 정책값)은 손으로 쓰는 파일이라 여기에 적지 않는다
+ {'file': 'V114__clm_applicant_legal_document.sql', 'basis': '고객센터 CL-221 A, CL-222 A, CL-204 A, CL-206 A (사용자 승인 2026-12-25 11:33)',
+  'tables': [('cs', x) for x in ('CLM_INQUIRY_APPLICANT', 'CLM_INQUIRY_LEGAL_REQUEST', 'CLM_ANSWER_TEMPLATE', 'CLM_POLICY_DOCUMENT')],
+  'changes': [('CLM_INQUIRY', '*'), ('CLM_INQUIRY_MESSAGE', '*'), ('PRM_REVIEW_MODERATION', 'RIGHTS_REQUEST_INQUIRY_ID'), ('SYS_VERIFICATION_CODE', '*'), ('MBR_EXTERNAL_IDENTITY_LOG', '*'), ('ORD_CART', 'RESTOCK_REQUESTED_YN'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT'), ('SYS_NOTIFICATION_SEND', 'RECIPIENT_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT_TYPE_CD')]},
+ {'file': 'V115__code_clm_applicant_legal_document.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 17번: 4차 핵심 11개 (협력사 → 발주 → 입고·검수 → 로트). 설계 원본은 10번의 sou/phase4.py, wms/phase4.py. 사용자 승인 2026-12-25 08:18
     {'file': 'V130__scm_core.sql', 'basis': 'WC-435 A, WC-406 A, WC-415 A, WC-427 A + 대기-50 조건부 A (2026-12-25 승인)',
      'tables': [('sou', x) for x in ('SCM_SUPPLIER', 'SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_PURCHASE_ORDER_DOCUMENT')]
@@ -80,6 +92,22 @@ UNITS = [
     {'file': 'V133__scm_cost_payment.sql', 'basis': 'WC-436 조건부 A, WC-407 A, WC-408 A, WC-411 A, WC-404 A (2026-12-25 08:26), WC-437 A (09:50)',
      'tables': [('sou', 'SCM_VENDOR_RETURN'), ('wms', 'SCM_DISPOSAL_WORK'), ('wms', 'SCM_DISPOSAL_WORK_LINE'), ('sou', 'SCM_RECEIPT_COST'), ('sou', 'SCM_SUPPLIER_PAYMENT'), ('sou', 'SCM_PURCHASE_LEDGER')]},
     {'file': 'V134__code_scm_cost_payment.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 매거진·룩북, 검색 사전, 상담 평가와 상품평의 새 칸. V183(기준 행)은 손으로 쓰는 파일이라 여기에 적지 않는다
+ {'file': 'V181__prm_content_dictionary_evaluation.sql', 'basis': '전시 PM-404 B, PM-419 A, 검색-임시 A, 고객센터 CL-224 A, 리뷰 PM-417 B (사용자 승인 2026-12-25 11:33, 11:57), 답글-숨김 조건부 B (12:20)',
+  'tables': [('dsp', 'PRM_DISPLAY_CONTENT'), ('dsp', 'PRM_DISPLAY_CONTENT_PRODUCT'), ('dsp', 'PRM_SEARCH_DICTIONARY'), ('cs', 'CLM_INQUIRY_EVALUATION')],
+  'changes': [('CLM_INQUIRY_MESSAGE', '*'), ('SYS_PII_ACCESS_LOG', 'CK_SYS_PII_ACCESS_LOG_SUBJECT_TYPE_CD'), ('SYS_PII_ACCESS_LOG_SUBJECT', 'CK_SYS_PII_ACCESS_LOG_SUBJECT_SUBJECT_TYPE_CD'), ('PRM_REVIEW_WRITER_SNAPSHOT', '*'), ('PRM_REVIEW_MODERATION', '*'), ('PRM_REVIEW_REPORT', '*')],
+  'stop': [('SELECT 1 FROM PRM_REVIEW_WRITER_SNAPSHOT WHERE WEIGHT_KG_VAL IS NOT NULL', 'Reviews keep no weight. Clear PRM_REVIEW_WRITER_SNAPSHOT.WEIGHT_KG_VAL first'),
+           ("SELECT 1 FROM PRM_REVIEW_REPORT r JOIN PRM_REVIEW v ON v.REVIEW_ID = r.REVIEW_ID WHERE r.REPORT_TARGET_CD = 'SELLER_REPLY' AND v.SELLER_REPLIED_AT IS NULL", 'Reply reports without a reply cannot be filled'),
+           ("SELECT 1 FROM PRM_REVIEW_REPORT r JOIN PRM_REVIEW v ON v.REVIEW_ID = r.REVIEW_ID WHERE r.REPORT_TARGET_CD = 'SELLER_REPLY' AND r.PROCESSED_BY_ADMIN_USER_ID = v.SELLER_REPLIED_BY_ADMIN_USER_ID", 'A reply report was processed by the reply writer')],
+  'fill': {'PRM_REVIEW_MODERATION': "UPDATE PRM_REVIEW_MODERATION SET MODERATION_TARGET_CD = 'MEDIA' WHERE REVIEW_MEDIA_ID IS NOT NULL",
+           'PRM_REVIEW_REPORT': "UPDATE PRM_REVIEW_REPORT r JOIN PRM_REVIEW v ON v.REVIEW_ID = r.REVIEW_ID SET r.REPORTED_REPLY_WRITTEN_AT = COALESCE(IF(v.SELLER_REPLY_UPDATED_AT <= r.CREATED_AT, v.SELLER_REPLY_UPDATED_AT, NULL), v.SELLER_REPLIED_AT), r.REPORTED_REPLY_WRITER_ADMIN_USER_ID = v.SELLER_REPLIED_BY_ADMIN_USER_ID WHERE r.REPORT_TARGET_CD = 'SELLER_REPLY'"}},
+ {'file': 'V182__code_prm_content_dictionary_evaluation.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 사진 외부 게시 건. V186(기준 행)은 여기에 적지 않는다
+ {'file': 'V184__prd_media_usage.sql', 'basis': '상품 PC-405 A (사용자 승인 2026-12-25 11:57), IM-1420 A와 조건 7 (13:03)', 'tables': [('prd', 'PRD_STYLE_MEDIA_USAGE')]},
+ {'file': 'V185__code_prd_media_usage.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 연관 상품. 관리자가 고른 것만 저장한다. 19칸은 사용자의 예외 승인 (PC-406 A)
+ {'file': 'V187__prd_style_relation.sql', 'basis': '상품 PC-403 A (사용자 승인 2026-12-25 11:57), PC-406 A (19칸 예외)', 'tables': [('prd', 'PRD_STYLE_RELATION')]},
+ {'file': 'V188__code_prd_style_relation.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 15번: 2차의 남은 것 (번호 V200~V219는 2번이 줌). V201은 손으로 쓴 파일(저장 결제수단이 비어 있는지 확인), V205는 기준 행이라 여기에 적지 않는다
     {'file': 'V200__prm_budget_reason.sql', 'basis': 'PM-188 A (2026-12-25 11:26 승인)', 'changes': [('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'CK_PRM_DISCOUNT_POLICY_BUDGET_LEDGER_EVENT_REASON')]},
     {'file': 'V202__mbr_saved_payment_method.sql', 'basis': 'C-319 A (11:18), C-329 A (11:41)', 'changes': [('MBR_SAVED_PAYMENT_METHOD', '*'), ('MBR_SAVED_PAYMENT_METHOD', 'FK_MBR_SAVED_PAYMENT_METHOD_CONSENT_ID'), ('MBR_CONSENT', '*')]},
@@ -92,9 +120,9 @@ UNITS = [
  # 8번: 배송 사고 승인 요청
  {'file': 'V223__dlv_accident_approval.sql', 'basis': '배송 DC-281 A (2026-12-25 12:41 승인, docs/db/2차구현/질문_사고승인목록_DC-281.md). DC-282 A(13:03): 31칸', 'tables': [('dlv', 'DLV_ACCIDENT_APPROVAL_REQUEST')]},
  {'file': 'V224__code_dlv_accident_approval.sql', 'basis': '배송 DC-281 A, DC-282 A, 공통코드 CM-9 A', 'codes': True},
- # 8번: 임직원. 인증 목적 하나를 더하고, 합친 계정이 한도를 넘은 채 주문할 수 있게 1차 주문 표의 검사 하나를 뺀다. 값은 V226(common/sysvals_p2.py)
+ # 8번: 임직원. 인증 목적의 값 규칙은 비회원 문의와 함께 V114가 한 번에 바꾼다(뒤 파일이 앞 파일의 값을 지우지 않게). 합친 계정이 한도를 넘은 채 주문할 수 있게 1차 주문 표의 검사 하나를 뺀다. 값은 V226(common/sysvals_p2.py)
  {'file': 'V225__employee_email_and_limit.sql', 'basis': '회원 C-332 A, 주문 OC-394 A (2026-12-25 12:13 승인, docs/db/2차구현/질문_임직원할인.md)',
-  'changes': [('SYS_VERIFICATION_CODE', 'CK_SYS_VERIFICATION_CODE_VERIFICATION_PURPOSE_CD'), ('ORD_MEMBER_ORDER_DETAIL', '*')]},
+  'changes': [('ORD_MEMBER_ORDER_DETAIL', '*')]},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

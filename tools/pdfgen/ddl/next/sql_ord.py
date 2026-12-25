@@ -1,5 +1,37 @@
 # ord 2~4차 DDL 대응 파일. ROWS는 util/p2_sql.py ord가 ord/phase2.py에서 만든다. 손으로 고치지 않는다.
 ROWS = {
+    # MEMBER_ID와 GUEST_CART_KEY_HASH 중 정확히 하나만 NOT NULL (선행 14)
+    ('ORD_CART', 'ck', '1e0900951d'): [('CK', 'CK_ORD_CART_OWNER', '(MEMBER_ID IS NULL) <> (GUEST_CART_KEY_HASH IS NULL)')],
+    # PRICE_DROP_NOTIFIED_AT과 PRICE_DROP_NOTIFIED_PRICE_AMT는 함께 NULL이거나 함께 NOT NULL (OC-32 B)
+    ('ORD_CART', 'ck', '7a05b86f4c'): [('CK', 'CK_ORD_CART_PRICE_DROP_NOTIFIED', '(PRICE_DROP_NOTIFIED_AT IS NULL) = (PRICE_DROP_NOTIFIED_PRICE_AMT IS NULL)')],
+    # ADDED_SOURCE_TYPE_CD에 맞는 FK 하나만 NOT NULL: EXHIBITION → EXHIBITION_ID, CONTENT → DISPLAY_CONTENT_ID, AFFILIATE → AFFILIAT
+    # E_ID, DIRECT → 셋 다 NULL (OC-34 B, OC-36 B)
+    ('ORD_CART', 'ck', '39eb91400a'): [('CK',
+  'CK_ORD_CART_ADDED_SOURCE',
+  "(ADDED_SOURCE_TYPE_CD = 'EXHIBITION') = (EXHIBITION_ID IS NOT NULL) AND (ADDED_SOURCE_TYPE_CD = 'CONTENT') = (DISPLAY_CONTENT_ID IS NOT NULL) AND (ADDED_SOURCE_TYPE_CD = 'AFFILIATE') = "
+  '(AFFILIATE_ID IS NOT NULL)')],
+    # GUEST_CART_KEY_HASH NOT NULL이면 SELECTED_MEMBER_COUPON_ID IS NULL (비회원은 쿠폰 없음, OC-38 B)
+    ('ORD_CART', 'ck', 'f654bd30aa'): [('CK', 'CK_ORD_CART_GUEST_COUPON', 'GUEST_CART_KEY_HASH IS NULL OR SELECTED_MEMBER_COUPON_ID IS NULL')],
+    # GUEST_CART_KEY_HASH NOT NULL이면 RESTOCK_REQUESTED_YN = N (재입고 알림은 회원만, OC-50 A)
+    ('ORD_CART', 'ck', '2ecbb7be67'): [('CK', 'CK_ORD_CART_GUEST_RESTOCK', "GUEST_CART_KEY_HASH IS NULL OR RESTOCK_REQUESTED_YN = 'N'")],
+    # ADDED_SHIPMENT_EXPECTED_END_DT IS NULL 또는 ADDED_SHIPMENT_EXPECTED_DT NOT NULL이고 ADDED_SHIPMENT_EXPECTED_END_DT >= ADDED_
+    # SHIPMENT_EXPECTED_DT (OC-56 B)
+    ('ORD_CART', 'ck', 'a8b3e474a3'): [('CK', 'CK_ORD_CART_SHIPMENT_EXPECTED', 'ADDED_SHIPMENT_EXPECTED_END_DT IS NULL OR (ADDED_SHIPMENT_EXPECTED_DT IS NOT NULL AND ADDED_SHIPMENT_EXPECTED_END_DT >= ADDED_SHIPMENT_EXPECTED_DT)')],
+    # UK UK_ORD_CART_MEMBER_ID_SKU_ID (MEMBER_ID, SKU_ID) (회원 행, 회원 FK 인덱스를 겸함, 2-1 A, OC-251 A)
+    ('ORD_CART', 'ix', 'eabf57ad39'): [('UK', 'UK_ORD_CART_MEMBER_ID_SKU_ID', 'MEMBER_ID, SKU_ID')],
+    # UK UK_ORD_CART_GUEST_CART_KEY_HASH_SKU_ID (GUEST_CART_KEY_HASH, SKU_ID) (비회원 행, 비회원 조회·병합·결제 완료 정리를 겸함, 2-1 A, OC-251 A)
+    # . 회원 ID와 비회원 키 중 하나만 값이 있어(CHECK), 각 UK는 다른 쪽 행을 NULL로 건너뛰고 자기 쪽 행만 막는다. 세 컬럼 UK 하나로는 MySQL에서 모든 행에 NULL이 있어 아무것도 막지 못한다
+    ('ORD_CART', 'ix', '9ff9bed6ea'): [('UK', 'UK_ORD_CART_GUEST_CART_KEY_HASH_SKU_ID', 'GUEST_CART_KEY_HASH, SKU_ID')],
+    # UK UK_ORD_CART_SELECTED_MEMBER_COUPON_ID (한 쿠폰은 한 행에만, OC-38 B)
+    ('ORD_CART', 'ix', '2b82374245'): [('UK', 'UK_ORD_CART_SELECTED_MEMBER_COUPON_ID', 'SELECTED_MEMBER_COUPON_ID')],
+    # IX IX_ORD_CART_LAST_CART_ACTIVITY_AT (정리 배치, 10-5 A)
+    ('ORD_CART', 'ix', 'f92070ab49'): [('IX', 'IX_ORD_CART_LAST_CART_ACTIVITY_AT', 'LAST_CART_ACTIVITY_AT')],
+    # IX IX_ORD_CART_SKU_ID (FK)
+    ('ORD_CART', 'ix', 'c7e810151e'): [('IX', 'IX_ORD_CART_SKU_ID', 'SKU_ID')],
+    # IX IX_ORD_CART_EXHIBITION_ID, IX_ORD_CART_DISPLAY_CONTENT_ID (FK, 기획전·콘텐츠 삭제 배치가 비울 행 찾기, OC-352 A)
+    ('ORD_CART', 'ix', 'ed01b43850'): [('IX', 'IX_ORD_CART_EXHIBITION_ID', 'EXHIBITION_ID'), ('IX', 'IX_ORD_CART_DISPLAY_CONTENT_ID', 'DISPLAY_CONTENT_ID')],
+    # IX IX_ORD_CART_AFFILIATE_ID (FK, OC-360 A)
+    ('ORD_CART', 'ix', '723803bd58'): [('IX', 'IX_ORD_CART_AFFILIATE_ID', 'AFFILIATE_ID')],
     # 본인인증 업체, 거래번호, 인증 일시는 셋 다 있거나 셋 다 비움. CI 해시가 있으면 인증 일시도 있음 (파기한 뒤에는 비움)
     ('ORD_GUEST_ORDER_DETAIL', 'ck', '576adeb379'): [('CK',
   'CK_ORD_GUEST_ORDER_DETAIL_GUEST_IDENTITY',
@@ -109,6 +141,8 @@ ROWS = {
     # 결제 할인이 있는 주문이면 조건의 결제 수단이 있고, 결제 시작과 승인에서 실제 수단과 카드사가 이 조건과 같은지 서버가 확인한다 (OC-392 B)
     ('ORD_ORDER_SUPPLEMENT', 'ix', 'b7ec459d6e'): [('APP', '결제 할인이 있는 주문이면 조건의 결제 수단이 있고, 결제 시작과 승인에서 실제 수단과 카드사가 이 조건과 같은지 서버가 확인한다 (OC-392 B)'), ('BATCH', '결제 할인이 있는 주문이면 조건의 결제 수단이 있고, 결제 시작과 승인에서 실제 수단과 카드사가 이 조건과 같은지 서버가 확인한다 (OC-392 B)')],
 }
-COL = {}
+COL = {('ORD_CART', 'ADDED_DISPLAY_PRICE_AMT', 'CK (>= 0, <= `ADDED_SALE_PRICE_AMT`)'): [('CK',
+                                                                                    'CK_ORD_CART_ADDED_DISPLAY_PRICE_AMT',
+                                                                                    'ADDED_DISPLAY_PRICE_AMT >= 0 AND ADDED_DISPLAY_PRICE_AMT <= ADDED_SALE_PRICE_AMT')]}
 GEN = {}
 TABLE = {}

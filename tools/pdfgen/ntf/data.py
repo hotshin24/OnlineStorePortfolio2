@@ -70,7 +70,7 @@ table(t='SYS_NOTIFICATION_SEND', ko='알림 발송', en='Notification Send',
  ]),
  ('수신 대상', [
   cd('RECIPIENT_TYPE_CD', '알림 수신 대상 유형 코드', 'Notification Recipient Type Code',
-     desc='회원, 비회원 주문자, 선물 받는 사람, 관리자 (NT-13 A). 유형에 맞는 FK 하나만 채운다 (CHECK, 선행 6).'),
+     desc='회원, 비회원 주문자, 선물 받는 사람, 관리자 (NT-13 A), 비회원 문의자 (고객센터 CL-221 A). 유형에 맞는 FK 하나만 채운다 (CHECK, 선행 6).'),
   fk('MEMBER_ID', '회원 ID', 'Member Identifier', 'MBR_MEMBER', 'Y', extra='CK (테이블 수준)',
      desc='회원 대상 행. 탈퇴 확정 뒤에도 법정 통지 증빙으로 남기고 보관 기한에 지운다 (NT-24 A).'),
   fk('ORDER_ID', '주문 ID', 'Order Identifier', 'ORD_ORDER', 'Y', extra='CK (테이블 수준)',
@@ -167,7 +167,7 @@ table(t='SYS_NOTIFICATION_SEND', ko='알림 발송', en='Notification Send',
         '`NOTIFICATION_SEND_STATUS_CD IN (\'ACCEPTED\', \'DELIVERED\')`이면 `VENDOR_ACCEPTED_AT IS NOT NULL` (NT-5 A)',
         '`VENDOR_ACCEPTED_AT IS NOT NULL`이면 `EXTERNAL_VENDOR_ID IS NOT NULL AND CONTENT_HASH IS NOT NULL` (NT-7 A, NT-11 A)',
         '`NOTIFICATION_SEND_STATUS_CD = \'SENDING\'`이면 `LOCK_EXPIRES_AT`, `LOCK_OWNER_INSTANCE_NM` NOT NULL, 아니면 둘 다 NULL (NT-22 A)',
-        '`RECIPIENT_TYPE_CD = \'MEMBER\'`이면 `MEMBER_ID`만, `IN (\'GUEST_ORDERER\', \'GIFT_RECIPIENT\')`이면 `ORDER_ID`만, `\'ADMIN\'`이면 `ADMIN_USER_ID`만 NOT NULL (나머지 둘은 NULL, NT-13 A, 선행 6)',
+        '`RECIPIENT_TYPE_CD = \'MEMBER\'`이면 `MEMBER_ID`만, `IN (\'GUEST_ORDERER\', \'GIFT_RECIPIENT\')`이면 `ORDER_ID`만, `\'ADMIN\'`이면 `ADMIN_USER_ID`만 NOT NULL (나머지 둘은 NULL, NT-13 A, 선행 6. `\'GUEST_INQUIRER\'`이면 셋 모두 NULL이고 업무 참조가 문의나 인증번호 (고객센터 CL-221 A))',
         '`RECIPIENT_HASH`와 `RECIPIENT_HASH_KEY_VER`는 함께 NULL / NOT NULL (NT-13 A)',
         '`NOTIFICATION_CHANNEL_CD <> \'APP_PUSH\'`이면 `DEVICE_SESSION_ID IS NULL` (NT-16 A)',
         '`ADVERTISING_YN = \'N\'`이면 `ADVERTISING_CONSENT_ID IS NULL AND NIGHT_ADVERTISING_CONSENT_ID IS NULL` (NT-14 A)',
@@ -475,7 +475,8 @@ CODES = {
    ('MEMBER', '회원', 'Member', '`MEMBER_ID`만 채움'),
    ('GUEST_ORDERER', '비회원 주문자', 'Guest Orderer', '`ORDER_ID`만 채움. 연락처는 비회원 주문 상세 사본'),
    ('GIFT_RECIPIENT', '선물 받는 사람', 'Gift Recipient', '`ORDER_ID`만 채움. 연락처는 주문 선물 정보 사본 (2차)'),
-   ('ADMIN', '관리자', 'Administrator', '`ADMIN_USER_ID`만 채움 (NT-17 A)')),
+   ('ADMIN', '관리자', 'Administrator', '`ADMIN_USER_ID`만 채움 (NT-17 A)'),
+   ('GUEST_INQUIRER', '비회원 문의자', 'Guest Inquirer', '회원·주문·관리자 칸은 비우고 업무 참조가 문의나 인증번호를 가리킴. 연락처는 문의 신청인 `CLM_INQUIRY_APPLICANT` (고객센터 CL-221 A)')),
  'BUSINESS_REF_TYPE_CD': vals(*[(t, _REF_KO.get(t, t), _REF_EN.get(t, t), '업무 참조 테이블 (NT-25 A)') for t in
    ['ORD_ORDER', 'ORD_ORDER_ITEM', 'ORD_CART', 'DLV_SHIPMENT', 'DLV_SHIPMENT_WAYBILL', 'PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'MBR_MEMBER', 'MBR_CONSENT',
     'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'SYS_BATCH_JOB', 'SYS_NOTIFICATION_SEND', 'SYS_VERIFICATION_CODE', 'CLM_CLAIM', 'PRM_MEMBER_COUPON', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY', 'DLV_SHIPMENT_REQUEST', 'MBR_PRODUCT_NOTIFICATION_REQUEST']]),
@@ -495,7 +496,7 @@ assert all(x[0] in {t[0] for t in TYPES} for x in [(c,) for c in _T3])
 # 값 차수: 2·3·4차 알림 종류, 업무 참조 유형, 선물 받는 사람 (CODE_PHASE (컬럼, 값) → 차수)
 CODE_PHASE = {('NOTIFICATION_TYPE_CD', x[0]): x[3] for x in TYPES if x[3] != '1차'}
 CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '2차' for t in ['ORD_CART', 'MBR_MEMBER', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'CLM_CLAIM', 'PRM_MEMBER_COUPON', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY']})
-CODE_PHASE[('RECIPIENT_TYPE_CD', 'GIFT_RECIPIENT')] = '2차'
+CODE_PHASE[('RECIPIENT_TYPE_CD', 'GIFT_RECIPIENT')] = '2차'; CODE_PHASE[('RECIPIENT_TYPE_CD', 'GUEST_INQUIRER')] = '3차'
 CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '3차' for t in ('MBR_PRODUCT_NOTIFICATION_REQUEST', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY')})  # 3단계 운영 기반 (2026-12-15)
 
 # 알림 정책값 (공통코드 정책 그룹 `NOTIFICATION_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 값을 정하지 않은 것은 빈 값 (CM-26 A).
