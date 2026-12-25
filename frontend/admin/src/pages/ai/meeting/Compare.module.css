@@ -287,3 +287,9 @@
     font-size: var(--fs17);
   }
 }
+
+.assume {
+  margin: var(--sp05) 0 0;
+  font-size: var(--fs15);
+  font-weight: 700;
+}

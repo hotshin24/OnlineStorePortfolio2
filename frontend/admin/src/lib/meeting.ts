@@ -4,7 +4,7 @@ import type { AiRun } from "./aiRun";
 // 운영 회의실 (켜기-회의 A, AI-226 B, 회의실-화면 A). 갈린 판단과 기준은 서버가 조회한 값으로 만든 것이라 화면은 옮겨 보이기만 한다
 /** 서버가 이름으로 갈라 준 값 (STB-164). 옛 답에는 없고, 그때는 fact의 글에서 읽는다 */
 export type Discount = { requestNo: string; maxDiscountRt: number; limitRt: number | null };
-export type StockFact = { options: { name: string; qty: number }[]; totalQty: number };
+export type StockFact = { options: { name: string; qty: number }[]; totalQty: number; /** 옵션이 모두 왔는가. 서버는 적은 것부터 셋만 준다 */ whole: boolean };
 export type Ranking = { from: string; to: string; rows: { rank: number; styleNo: string; name: string; salesAmt: number }[] };
 export type Side = { agent: string; fact: string; discount?: Discount; stock?: StockFact };
 export type Conflict = { styleNo: string; pair: string; sides: Side[] };
@@ -30,8 +30,8 @@ function sideOf(s: Obj): Side {
   const options = obj(k) && Array.isArray(k.options) && k.options.every((o) => obj(o) && nums(o.qty)) ? (k.options as Obj[]).map((o) => ({ name: optionOf([o.color, o.size].filter(text).join(" / ")), qty: o.qty as number })) : null;
   return { agent: s.agent as string, fact: s.fact as string,
     ...(d && { discount: { requestNo: d.requestNo as string, maxDiscountRt: d.maxDiscountRt as number, limitRt: nums(d.limitRt) ? d.limitRt : null } }),
-    // 옵션의 합이 전체와 다르면 그래프로 그리지 않는다 (일부만 온 것)
-    ...(options && obj(k) && nums(k.totalQty) && options.reduce((a, o) => a + o.qty, 0) === k.totalQty && { stock: { options, totalQty: k.totalQty } }) };
+    // 옵션의 합이 전체와 다르면 일부만 온 것이라 도넛으로 그리지 않는다 (도넛은 할인 계산에서 읽은 옵션으로)
+    ...(options?.length && obj(k) && nums(k.totalQty) && { stock: { options, totalQty: k.totalQty, whole: options.reduce((a, o) => a + o.qty, 0) === k.totalQty } }) };
 }
 const rankingOf = (v: unknown): Ranking | null => {
   if (!obj(v) || !text(v.from) || !text(v.to) || !Array.isArray(v.rows)) return null;

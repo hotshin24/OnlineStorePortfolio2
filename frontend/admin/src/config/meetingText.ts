@@ -34,6 +34,7 @@ export const TEXT = {
   assign: "업무 배정",
   merge: "종합",
   dbValue: "DB 조회값",
+  assume: (n: number, unit: string) => `예상 판매 금액: 주문 가능 재고 ${n.toLocaleString("ko-KR")}${unit}${unit === "장" ? "이" : "가"} 모두 팔린다고 가정`, askRound: "확인",
   askTitle: (n: number) => `결재를 기다리는 할인 요청이 ${n}건입니다. 어느 요청을 볼까요?`, askHow: "번호나 할인율을 말하거나 줄을 고른 뒤 보내기를 누르세요.",
   askPicked: (n: number, name: string) => `${n}번 ${name}, 이 요청으로 봅니다. 보내기를 누르면 조사합니다.`, askMany: (l: number[]) => `${l.join("번, ")}번이 해당합니다. 어느 것인가요?`, askNone: "목록에 없는 말입니다. 번호로 말하거나 줄을 골라 주세요.",
   slot: "결과를 기다리는 중", slotEnded: "조회를 마쳤습니다. 종합할 때 보입니다", detail: "분석 내용 및 근거", basisOpen: "근거",
