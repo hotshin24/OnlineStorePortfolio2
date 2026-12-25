@@ -659,6 +659,54 @@ class ShortageReshipTest {
         assertThat(l(wi.get("SHORTAGE_RESHIPMENT_REQUEST_QTY")) + l(wi.get("CANCELED_INSTEAD_OF_RESHIPMENT_QTY"))).isEqualTo(1);
     }
 
+    /** 상품 판매 집계의 계산 프로시저가 그날의 SKU 1에 준 값: 판매 수량, 판매 금액, 취소 수량, 취소 금액 */
+    private List<Long> sold(java.time.LocalDate day) {
+        return new org.springframework.transaction.support.TransactionTemplate(new org.springframework.jdbc.support.JdbcTransactionManager(jdbc.getDataSource())).execute(st -> {
+            jdbc.execute("CALL PRD_SALES_CALC('" + day.minusDays(7) + "', '" + day + "', '2027-01-01 00:00:00', 0)");
+            return jdbc.query("SELECT ORDER_QTY, ORDER_AMT, CANCELED_QTY, CANCELED_AMT FROM tmp_prd_sales WHERE SALES_DT = ? AND SKU_ID = 1",
+                    (rs, i) -> List.of(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4)), day).stream().findFirst().orElse(List.of(0L, 0L, 0L, 0L));
+        });
+    }
+
+    @Test
+    @DisplayName("판매 집계 (STB-111): 못 받은 수량을 이틀에 나눠 1벌씩 환불하면 그날그날 취소 수량 1과 단가만큼 늘고, 처음 판매한 날의 수량과 금액은 그대로다")
+    void missingRefundInSalesStat() {
+        Shipped s = deliveredTwo();
+        long w = s.waybillIds().getFirst(), it = s.requestItemId();
+        confirmLine(w, it, 2, "WAREHOUSE_OMISSION", 0, null);
+        leaveStock(0);
+        java.time.LocalDate paid = jdbc.queryForObject("SELECT DATE(PAYMENT_COMPLETED_AT) FROM ORD_ORDER WHERE ORDER_ID = ?", java.time.LocalDate.class, s.orderId());
+        long unit = jdbc.queryForObject("SELECT UNIT_PRICE_AMT FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, s.orderItemId());
+        java.time.LocalDate d1 = java.time.LocalDate.of(2026, 12, 8), d2 = d1.plusDays(1);
+        List<Long> first = sold(paid), b1 = sold(d1), b2 = sold(d2);
+        clock.set(d1.atTime(9, 0));
+        var q = quote(w, it, 1);
+        refund(w, it, 1, q.rowVer(), q.refundAmt());
+        clock.set(d2.atTime(9, 0));
+        var r = quote(w, it, 1);
+        refund(w, it, 1, r.rowVer(), r.refundAmt());
+        assertThat(sold(d1)).containsExactly(b1.get(0), b1.get(1), b1.get(2) + 1, b1.get(3) + unit);
+        assertThat(sold(d2)).as("누계가 아니라 그날의 수량").containsExactly(b2.get(0), b2.get(1), b2.get(2) + 1, b2.get(3) + unit);
+        assertThat(sold(paid)).as("처음 판매한 날").isEqualTo(first);
+
+        // 재발송하려던 것이 품절로 닫히고(재고 확보 해제) 환불되면 한 번만 센다
+        clock.set(NOW);
+        leaveStock(20);
+        Shipped t = deliveredTwo();
+        long v = t.waybillIds().getFirst(), ti = t.requestItemId();
+        confirmLine(v, ti, 1, "WAREHOUSE_OMISSION", 0, null);
+        java.time.LocalDate d3 = d2.plusDays(1);
+        List<Long> b3 = sold(d3);
+        clock.set(d3.atTime(9, 0));
+        long rri = reship(v, ti, 1).shipmentRequestItemIds().getFirst();
+        asWorker(() -> work.reportPickShortage(rri, 1, "RESHIPSTAT01"));
+        assertThat(sold(d3)).as("재발송의 결품은 판매 취소가 아님").isEqualTo(b3);
+        leaveStock(0);
+        var z = quote(v, ti, 1);
+        refund(v, ti, 1, z.rowVer(), z.refundAmt());
+        assertThat(sold(d3)).containsExactly(b3.get(0), b3.get(1), b3.get(2) + 1, b3.get(3) + unit);
+    }
+
     @Test
     @DisplayName("저장의 답이 끊김 (환불 화면 조건 5): 미리 받은 요청 키로 처리 상태를 확인한다. 저장 전에는 없음, 저장이 도는 동안 물으면 끝난 다음의 답, 저장이 되돌려지면 없음, 같은 키로 다시 저장하면 거절")
     void refundStatusByRequestKey() throws Exception {
