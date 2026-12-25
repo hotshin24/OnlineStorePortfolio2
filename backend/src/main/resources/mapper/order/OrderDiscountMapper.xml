@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.order.mapper.OrderDiscountMapper">
+
+    <select id="findStyleKeys" resultType="com.shop.order.mapper.OrderDiscountMapper$StyleKeys">
+        SELECT s.STYLE_ID, s.SEASON_ID, s.BRAND_ID, b.PARENT_BRAND_ID, s.CATEGORY_ID, m.CATEGORY_ID AS MIDDLE_CATEGORY_ID, l.CATEGORY_ID AS LARGE_CATEGORY_ID,
+               d.COUPON_EXCLUDED_YN
+          FROM PRD_STYLE s
+          JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+          JOIN PRD_STYLE_SALE_DETAIL d ON d.STYLE_ID = s.STYLE_ID
+          JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID
+          LEFT JOIN PRD_CATEGORY m ON m.CATEGORY_PATH_KEY_VAL = c.PARENT_CATEGORY_PATH_KEY_VAL
+          LEFT JOIN PRD_CATEGORY l ON l.CATEGORY_PATH_KEY_VAL = m.PARENT_CATEGORY_PATH_KEY_VAL
+         WHERE s.STYLE_ID IN <foreach collection="styleIds" item="x" open="(" separator="," close=")">#{x}</foreach>
+    </select>
+
+    <!-- 지금 걸 수 있는 즉시 할인과 함께 구매 할인. 임직원 제외 정책은 임직원인지 알 수 있을 때까지 걸지 않는다 -->
+    <select id="findOpenPolicies" resultType="com.shop.order.mapper.OrderDiscountMapper$PolicyRow">
+        SELECT p.DISCOUNT_POLICY_ID, p.DISCOUNT_POLICY_NO, p.DISCOUNT_POLICY_TYPE_CD, p.CUSTOMER_DISPLAY_NM, p.BENEFIT_METHOD_CD, p.DISCOUNT_AMT, p.DISCOUNT_RT,
+               p.MAX_DISCOUNT_AMT, p.MIN_PURCHASE_AMT, p.POLICY_END_AT, p.GRADE_DISCOUNT_STACKABLE_YN, r.BUDGET_AMT IS NOT NULL AS BUDGETED, r.FIRST_PURCHASE_ONLY_YN, r.NEW_MEMBER_JOIN_DAY_CNT, r.REJOIN_RESTRICTION_APPLIED_YN
+          FROM PRM_DISCOUNT_POLICY p JOIN PRM_DISCOUNT_POLICY_RULE r ON r.DISCOUNT_POLICY_ID = p.DISCOUNT_POLICY_ID
+         WHERE p.DISCOUNT_POLICY_TYPE_CD IN ('INSTANT_DISCOUNT', 'BUNDLE_DISCOUNT') AND p.USE_YN = 'Y' AND p.DELETED_AT IS NULL
+           AND p.POLICY_START_AT &lt;= #{now} AND p.POLICY_END_AT &gt; #{now}
+           AND (p.APPROVAL_REQUIRED_YN = 'N' OR p.APPROVAL_STATUS_CD = 'APPROVED')
+           AND r.EMPLOYEE_EXCLUDED_YN = 'N'
+         ORDER BY p.DISCOUNT_POLICY_ID
+    </select>
+
+    <select id="findTargets" resultType="com.shop.order.mapper.OrderDiscountMapper$TargetRow">
+        SELECT t.DISCOUNT_POLICY_ID, t.TARGET_TYPE_CD, t.INCLUSION_TYPE_CD, t.TARGET_KEY_ID, g.GRADE_CD, t.BUNDLE_GROUP_NO, t.DEFINED_BUNDLE_GROUP_NO, t.BUNDLE_MIN_QTY
+          FROM PRM_DISCOUNT_POLICY_TARGET t LEFT JOIN MBR_GRADE g ON g.GRADE_ID = t.GRADE_ID
+         WHERE t.DISCOUNT_POLICY_ID IN <foreach collection="policyIds" item="x" open="(" separator="," close=")">#{x}</foreach>
+           AND t.TARGET_APPLY_START_AT &lt;= #{now} AND (t.TARGET_APPLY_END_AT IS NULL OR t.TARGET_APPLY_END_AT &gt; #{now})
+    </select>
+
+    <!-- 첫 구매 혜택을 쓴 주문이 살아 있다는 것은 결제를 기다리거나 결제됐고 취소·반품되지 않은 상품이 하나라도 남았다는 뜻이다. 부르는 쪽이 회원 행을 배타로 잡아 동시 주문이 줄을 선다 -->
+    <select id="findMemberFacts" resultType="com.shop.order.mapper.OrderDiscountMapper$MemberFacts">
+        SELECT m.JOINED_AT, m.NEW_MEMBER_BENEFIT_RESTRICTION_END_DT,
+               EXISTS (SELECT 1 FROM MBR_SANCTION x WHERE x.MEMBER_ID = m.MEMBER_ID AND x.SANCTION_STATUS_CD = 'ACTIVE' AND x.RESTRICTION_TYPE_CD IN ('COUPON_POINT', 'ACCOUNT_SUSPENSION')
+                          AND x.SANCTION_START_AT &lt;= #{now} AND (x.SANCTION_END_AT IS NULL OR x.SANCTION_END_AT &gt; #{now})) AS COUPON_RESTRICTED,
+               NOT EXISTS (SELECT 1 FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                            WHERE o.MEMBER_ID = m.MEMBER_ID AND d.ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED')
+               AND NOT EXISTS (SELECT 1 FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                                WHERE o.MEMBER_ID = m.MEMBER_ID AND o.ORDER_STATUS_CD &lt;> 'PAYMENT_EXPIRED' AND d.CANCELED_QTY + d.RETURNED_QTY &lt; i.ORDER_QTY
+                                  AND EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i2 JOIN ORD_ORDER_ITEM_DETAIL d2 ON d2.ORDER_ITEM_ID = i2.ORDER_ITEM_ID
+                                                LEFT JOIN PRM_MEMBER_COUPON c ON c.MEMBER_COUPON_ID IN (d2.PRODUCT_MEMBER_COUPON_ID, d2.CART_MEMBER_COUPON_ID, o.DELIVERY_FEE_MEMBER_COUPON_ID)
+                                                JOIN PRM_DISCOUNT_POLICY_RULE r ON r.DISCOUNT_POLICY_ID IN (d2.PRODUCT_DISCOUNT_POLICY_ID, c.DISCOUNT_POLICY_ID)
+                                               WHERE i2.ORDER_ID = o.ORDER_ID AND r.FIRST_PURCHASE_ONLY_YN = 'Y')) AS FIRST_PURCHASE
+          FROM MBR_MEMBER m WHERE m.MEMBER_ID = #{memberId}
+    </select>
+
+    <select id="findUsedCoupons" resultType="com.shop.order.mapper.OrderDiscountMapper$UsedCoupon">
+        SELECT i.ORDER_ITEM_ID, d.PRODUCT_MEMBER_COUPON_ID AS MEMBER_COUPON_ID
+          FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = #{orderId} AND d.PRODUCT_MEMBER_COUPON_ID IS NOT NULL
+        UNION ALL
+        SELECT i.ORDER_ITEM_ID, d.CART_MEMBER_COUPON_ID
+          FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = #{orderId} AND d.CART_MEMBER_COUPON_ID IS NOT NULL
+        UNION ALL
+        SELECT NULL, o.DELIVERY_FEE_MEMBER_COUPON_ID FROM ORD_ORDER o WHERE o.ORDER_ID = #{orderId} AND o.DELIVERY_FEE_MEMBER_COUPON_ID IS NOT NULL
+    </select>
+
+    <select id="findBudgets" resultType="com.shop.order.mapper.OrderDiscountMapper$BudgetLeft">
+        SELECT DISCOUNT_POLICY_ID, BUDGET_AMT - BUDGET_RESERVED_AMT - BUDGET_USED_AMT AS LEFT_AMT FROM PRM_DISCOUNT_POLICY_RULE
+         WHERE DISCOUNT_POLICY_ID IN <foreach collection="policyIds" item="x" open="(" separator="," close=")">#{x}</foreach> AND BUDGET_AMT IS NOT NULL
+         ORDER BY DISCOUNT_POLICY_ID
+        <if test="lock">FOR UPDATE</if>
+    </select>
+
+    <select id="findApplied" resultType="com.shop.order.mapper.OrderDiscountMapper$AppliedDiscount">
+        SELECT x.*, COALESCE((SELECT -SUM(l.USED_DELTA_AMT) FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER l
+                               WHERE l.DISCOUNT_POLICY_ID = x.DISCOUNT_POLICY_ID AND l.ORDER_ID = #{orderId} AND l.ORDER_ITEM_ID = x.ORDER_ITEM_ID AND l.BUDGET_EVENT_TYPE_CD = 'RESTORED'), 0) AS RESTORED_AMT
+          FROM (SELECT d.PRODUCT_DISCOUNT_POLICY_ID AS DISCOUNT_POLICY_ID, d.ORDER_ITEM_ID, d.ITEM_PROMOTION_DISCOUNT_AMT AS DISCOUNT_AMT, FALSE AS DELIVERY_FEE
+                  FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = #{orderId} AND d.PRODUCT_DISCOUNT_POLICY_ID IS NOT NULL
+                UNION ALL
+                SELECT c.DISCOUNT_POLICY_ID, d.ORDER_ITEM_ID, d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT, FALSE
+                  FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID JOIN PRM_MEMBER_COUPON c ON c.MEMBER_COUPON_ID = d.PRODUCT_MEMBER_COUPON_ID WHERE i.ORDER_ID = #{orderId}
+                UNION ALL
+                SELECT c.DISCOUNT_POLICY_ID, d.ORDER_ITEM_ID, d.ITEM_CART_COUPON_DISCOUNT_AMT, FALSE
+                  FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID JOIN PRM_MEMBER_COUPON c ON c.MEMBER_COUPON_ID = d.CART_MEMBER_COUPON_ID WHERE i.ORDER_ID = #{orderId}
+                UNION ALL
+                SELECT c.DISCOUNT_POLICY_ID, (SELECT MIN(i.ORDER_ITEM_ID) FROM ORD_ORDER_ITEM i WHERE i.ORDER_ID = o.ORDER_ID), o.DELIVERY_FEE_DISCOUNT_AMT, TRUE
+                  FROM ORD_ORDER o JOIN PRM_MEMBER_COUPON c ON c.MEMBER_COUPON_ID = o.DELIVERY_FEE_MEMBER_COUPON_ID WHERE o.ORDER_ID = #{orderId}) x
+         ORDER BY x.DISCOUNT_POLICY_ID, x.ORDER_ITEM_ID
+    </select>
+</mapper>

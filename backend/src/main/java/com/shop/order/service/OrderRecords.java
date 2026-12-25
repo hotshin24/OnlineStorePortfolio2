@@ -34,11 +34,13 @@ public class OrderRecords {
     private final OrderRecordMapper mapper;
     private final FieldCipher cipher;
     private final com.shop.order.OrderPolicy policy;
+    private final com.shop.pickup.service.PickupRetention pickups;
 
-    public OrderRecords(OrderRecordMapper mapper, FieldCipher cipher, com.shop.order.OrderPolicy policy) {
+    public OrderRecords(OrderRecordMapper mapper, FieldCipher cipher, com.shop.order.OrderPolicy policy, com.shop.pickup.service.PickupRetention pickups) {
         this.mapper = mapper;
         this.cipher = cipher;
         this.policy = policy;
+        this.pickups = pickups;
     }
 
     /** 보류 행. 사유가 결제 확인이면 원인 결제 = 그 주문의 승인 결제 (OC-212 A) */
@@ -135,6 +137,7 @@ public class OrderRecords {
             if (((Number) s.get("OPEN_CNT")).intValue() > 0) continue;   // 묶인 주문이 아직 끝나지 않음
             mapper.setShipmentRetention(((Number) s.get("SHIPMENT_ID")).longValue(), date(s.get("BASE_DT")), date(s.get("END_DT")), new Audited() {});
         }
+        pickups.apply(orderId, reasonCd, base, end);   // 이 주문의 회수 요청과 접수도 같은 날로 (2차 배송)
     }
 
     /** 보류 중이면 보류 사유, 아니면 null */

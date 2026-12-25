@@ -45,6 +45,8 @@ public class AiAnswerReader {
     private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"));
     /** 영문 대문자와 숫자가 섞인 번호(주문번호, 품번, SKU). 통째로 비교한다 */
     private static final Pattern CODE = Pattern.compile("(?<![A-Za-z0-9])(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*[0-9])[A-Z0-9]+(?:-[A-Z0-9]+)*(?![A-Za-z0-9])");
+    /** 되돌리지 못한 임시 이름. 모델이 잘못 옮겨 숫자가 없어졌거나 줄표가 바뀐 것도 본다. 화면의 글에 나오면 안 된다 (대기-20) */
+    private static final Pattern LEFT_ALIAS = Pattern.compile("(?i)(?<![A-Z0-9])REF(?:[\\s_\\p{Pd}\\u2212]+[A-Z0-9]+|(?=[A-Z]{0,3}[0-9])[A-Z0-9]{1,4}(?![A-Z0-9])|(?![A-Z0-9]))");
     private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?");
     // 날짜와 시각은 숫자와 따로 본다: 자료에 있는 날짜는 쓸 수 있지만, 11월 29일이 있다고 "29건"이 되지는 않는다
     private static final Pattern ISO_DATE = Pattern.compile("(?<![0-9-])([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9-])T?");
@@ -259,6 +261,7 @@ public class AiAnswerReader {
         }
 
         private void add(String given) {
+            LEFT_ALIAS.matcher(given).results().forEach(x -> codes.add(x.group()));   // 자료에 원래 있던 글은 쓸 수 있다
             String s = Amounts.spelledOut(given);
             String rest = ISO_DATE.matcher(s).replaceAll(m -> date(m.group(1), m.group(2), m.group(3)));
             rest = DATE.matcher(rest).replaceAll(m -> date(m.group(1), m.group(2), m.group(3)));
@@ -289,6 +292,7 @@ public class AiAnswerReader {
         boolean has(String field, String value) { return byField.getOrDefault(field, Set.of()).contains(value); }
 
         boolean text(String s) {
+            if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
             String rest = LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll("");   // "169만 원" = 1,690,000 (AI-111 C)
             for (Pattern p : List.of(ISO_DATE, DATE)) {   // 날짜를 다 적었으면 자료에 있는 날이어야 한다
                 Matcher d = p.matcher(rest);

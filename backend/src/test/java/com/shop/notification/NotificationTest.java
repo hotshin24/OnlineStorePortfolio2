@@ -607,6 +607,22 @@ class NotificationTest {
     }
 
     @Test
+    @DisplayName("동시성: 화면에서 같은 수를 보고 누른 계약 서면 다시 보내기 두 건이 함께 오면 하나만 나간다 (STB-94)")
+    void concurrentSameResend() throws Exception {
+        Paid p = paidOrder();
+        java.util.concurrent.Callable<Object> request = () -> ActorContext.callAs(Actor.admin(7), () -> {
+            try {
+                return noticeAdmin.resendContract(p.orderNo(), 0);
+            } catch (BusinessException e) {
+                return e.code();
+            }
+        });
+        List<Object> r = race(request, request);
+        assertThat(r).filteredOn(ErrorCode.ROW_VERSION_CONFLICT::equals).hasSize(1);
+        assertThat(contractKeys(p.orderId())).hasSize(2);
+    }
+
+    @Test
     @DisplayName("동시성 ④: 자동 재발송과 교부 성공 반영이 동시에 와도 새 발송이 생기지 않고 교부 일시가 남는다 (IM-610 A ②)")
     void concurrentAutoResendAndDelivery() throws Exception {
         Paid p = paidOrder();
@@ -657,11 +673,16 @@ class NotificationTest {
         assertThat(body).doesNotContain(PHONE);
 
         for (int i = 1; i <= 3; i++) {
-            String res = mvc.perform(l.with(post("/api/admin/orders/" + p.orderNo() + "/contract-document/resend")))
+            String res = mvc.perform(l.with(post("/api/admin/orders/" + p.orderNo() + "/contract-document/resend?seenCnt=" + (i - 1))))
                     .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
             assertThat((String) JsonPath.read(res, "$.sendKey")).isEqualTo("ORD_CONTRACT_DOCUMENT:" + p.orderId() + ":" + i);
+            // 같은 요청이 다시 오면 고객에게 또 보내지 않는다 (STB-94)
+            String again = mvc.perform(l.with(post("/api/admin/orders/" + p.orderNo() + "/contract-document/resend?seenCnt=" + (i - 1))))
+                    .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
+            assertThat((String) JsonPath.read(again, "$.code")).isEqualTo(ErrorCode.ROW_VERSION_CONFLICT.name());
+            assertThat(contractKeys(p.orderId())).hasSize(1 + i);
         }
-        String over = mvc.perform(l.with(post("/api/admin/orders/" + p.orderNo() + "/contract-document/resend")))
+        String over = mvc.perform(l.with(post("/api/admin/orders/" + p.orderNo() + "/contract-document/resend?seenCnt=3")))
                 .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
         assertThat((String) JsonPath.read(over, "$.code")).isEqualTo(ErrorCode.CONTRACT_DOC_RESEND_LIMIT.name());
         mvc.perform(l.with(get("/api/admin/orders/NO-SUCH/notifications"))).andExpect(status().isNotFound());

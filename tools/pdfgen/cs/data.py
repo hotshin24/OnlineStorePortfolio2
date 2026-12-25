@@ -572,3 +572,6 @@ CONFIRM = [
 
 PHASE = {t['t']: '3차' for t in T}  # 차수 계획표 util/phase_plan.py와 같음 (차수-1 B)
 PHASE_COL = {}
+
+# 먼저 여는 테이블 5개의 확정 설계는 phase3.py가 위 정의를 고쳐 만든다 (2026-12-25)
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))

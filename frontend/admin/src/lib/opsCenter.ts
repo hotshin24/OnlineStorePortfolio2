@@ -7,7 +7,7 @@ import { AI_MENU } from "./aiAdmin";
 // 시각이 둘이다: respondedAt은 서버가 답한 때, at·readAt은 그 값을 잰 때나 DB에서 읽은 때. 화면은 둘을 따로 보인다.
 // null은 "잴 수 없음"이다. 0으로 바꾸지 않는다.
 
-/** 메뉴와 쪽을 보일지. 네 화면 모두 최고 관리자 역할만 (사용자 조건 4). SYS_AI나 SYS_BATCH 조회 권한만으로는 열리지 않고, 서버도 역할까지 본다 */
+/** 메뉴와 쪽을 보일지. 모든 화면이 최고 관리자 역할만 (사용자 조건 4). SYS_AI나 SYS_BATCH 조회 권한만으로는 열리지 않고, 서버도 역할까지 본다 */
 export const canOps = (me: Me | undefined) => me?.superAdmin === true && can(me, AI_MENU);
 
 export type Reading<T> = { value: T | null; readAt: string | null; stale: boolean };
@@ -63,8 +63,17 @@ export const fetchOpsRun = (runNo: string) => adminCall<Reading<RunTree>>(`/api/
 export const fetchOpsSystem = (points: number) => adminCall<OpsSystem>(`/api/admin/ops/system?points=${points}`);
 export const fetchOpsIntegrity = () => adminCall<Reading<OpsIntegrity>>("/api/admin/ops/integrity");
 
+export const fetchOpsStorage = () => adminCall<OpsStorage>("/api/admin/ops/storage");
+
 /** "20:15:03" */
 export const clock = (s: string | null | undefined) => (s && s.length >= 19 ? s.slice(11, 19) : "-");
+/** 크기. 1,000배씩 (Docker와 맥이 보이는 단위와 같게). 모르면 "-"이고 0은 0B */
+export function bytes(n: number | null | undefined): string {
+  if (n === null || n === undefined) return "-";
+  const at = [[1e12, "TB"], [1e9, "GB"], [1e6, "MB"], [1e3, "KB"]] as [number, string][];
+  const u = at.find(([x]) => Math.abs(n) >= x);
+  return u ? `${(n / u[0]).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${u[1]}` : `${n}B`;
+}
 /** 서버 시각 두 개의 차이(ms). 브라우저 시계는 쓰지 않는다 */
 export const gap = (from: string, to: string) => Date.parse(to) - Date.parse(from);
 /** 0도 그대로 보이고, 모르면 "-" */
@@ -90,3 +99,33 @@ export function ago(from: string, to: string): string {
   const m = Math.max(0, Math.floor(gap(from, to) / 60_000));
   return m < 60 ? `${m}분 지남` : m < 2880 ? `${Math.floor(m / 60)}시간 지남` : `${Math.floor(m / 1440)}일 지남`;
 }
+
+// ---- 저장 공간 ----
+// 크기와 행 수는 MySQL의 어림값이고 센 값이 아니다. 칸이 null이면 "재지 못함"이고 빈 목록과 다르다.
+export type StorageSize = { name: string | null; domain: string | null; tableCnt: number | null; dataBytes: number; indexBytes: number; totalBytes: number; freeBytes: number; estimatedRows: number };
+export type StorageAlarm = { kind: string; level: "DANGER" | "WARN" | "UNKNOWN"; target: string | null; value: number | null };
+export type StorageDisk = { code: string; available: boolean; totalBytes: number | null; freeBytes: number | null };
+export type StorageFiles = { db: string; available: boolean; tables: number | null; binlog: number | null; redo: number | null; undo: number | null; temp: number | null; system: number | null };
+export type StorageCopy = { name: string; db: string; place: string; kind: string; copiedAt: string; bytes: number; checksumSaved: boolean; restoreResult: string; restoreTestedAt: string | null; ledgerMismatchRows: number | null };
+export type StorageDay = { date: string; daily: boolean; totalBytes: number | null; domains: Record<string, number> | null };
+export type StorageKeep = {
+  table: string; domain: string; what: string; periodText: string; periodValue: string | null; periodUnit: string | null; basis: string; jobCd: string | null;
+  job: { jobNm: string; schedule: string; stopped: boolean | number; lastRunId: number | null; lastStatus: string | null; lastEndedAt: string | null; targetCnt: number | null; successCnt: number | null; failureCnt: number | null } | null;
+};
+export type OpsStorage = {
+  respondedAt: string; enabled: boolean;
+  database: { readAt: string | null; failedAt: string | null; outdated: boolean; everyMinutes: number; statsCacheHours: number; total?: StorageSize; domains?: StorageSize[]; tables?: StorageSize[] };
+  outside: { state: "OFF" | "MISSING" | "BROKEN" | "OUTDATED" | "OK"; collectedAt: string | null; disks: StorageDisk[] | null; docker: { type: string; count: number; bytes: number; reclaimableBytes: number }[] | null; files: StorageFiles[] | null;
+    places: { name: string; available: boolean; unfinishedCnt: number }[] | null; copies: StorageCopy[] | null;
+    /** 항목마다 마지막으로 잰 때(없으면 한 번도 못 잼)와 재지 못하기 시작한 때(없으면 지금 재고 있음) */
+    health?: { kind: string; name: string; lastOkAt: string | null; failedSince: string | null }[] | null };
+  expectedBackupDbs: string[]; alarms: StorageAlarm[];
+  limits: { warnFreePct: number; dangerFreePct: number; warnDays: number; dangerDays: number; backupDays: number; dangerFreeBytes: Record<string, number> };
+  forecasts: Record<string, { guess: "NO_DATA" | "NOT_GROWING" | "JUMP" | "GAP" | "DAYS"; days: number | null; bytesPerDay: number | null; dayCnt: number }>;
+  history: StorageDay[] | null; retention: StorageKeep[];
+};
+export const STORAGE_DOMAIN: CodeList = [["MEMBER", "회원"], ["PRODUCT", "상품"], ["ORDER", "주문"], ["PAYMENT", "결제"], ["STOCK", "재고"], ["DELIVERY", "배송"], ["CLAIM", "클레임"], ["PROMOTION", "마케팅·전시"], ["SUPPLY", "공급·정산"], ["CODE", "공통코드"], ["ADMIN", "관리자"], ["SYSTEM", "시스템"], ["BATCH", "배치"], ["NOTIFICATION", "알림"], ["STATISTICS", "통계"], ["AI", "AI"], ["OTHER", "그 밖"]];
+export const DISK: CodeList = [["INTERNAL", "내장 디스크"], ["EXTERNAL", "외장 디스크"]];
+export const DOCKER: CodeList = [["IMAGES", "이미지"], ["CONTAINERS", "컨테이너"], ["VOLUMES", "볼륨"], ["BUILD_CACHE", "빌드 캐시"]];
+export const COPY_KIND: CodeList = [["VOLUME_COPY", "볼륨 전체"], ["DUMP", "SQL"]];
+export const PERIOD_UNIT: CodeList = [["DAY", "일"], ["MONTH", "개월"], ["YEAR", "년"]];

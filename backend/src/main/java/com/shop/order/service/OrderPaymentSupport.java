@@ -39,8 +39,12 @@ public class OrderPaymentSupport {
     private final com.shop.member.service.MemberLockSupport memberLocks;
     private final com.shop.order.OrderPolicy policy;
 
+    private final com.shop.order.discount.OrderCoupons coupons;
+
     public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records, BusinessCalendar calendar,
-                               com.shop.member.service.MemberLockSupport memberLocks, com.shop.order.OrderPolicy policy) {
+                               com.shop.member.service.MemberLockSupport memberLocks, com.shop.order.OrderPolicy policy,
+            com.shop.order.discount.OrderCoupons coupons) {
+        this.coupons = coupons;
         this.policy = policy;
         this.memberLocks = memberLocks;
         this.calendar = calendar;
@@ -100,6 +104,7 @@ public class OrderPaymentSupport {
         // 재고 행보다 회원 행을 먼저 잡는다: 아래 알림 행 INSERT가 회원 행을 공유 잠금으로 확인하므로, 같은 회원의 주문 생성(회원 → 재고)과
         // 순서를 맞춰 교착을 막는다 (구현 IM-970 B). 알림 요청은 같은 트랜잭션 그대로 (IM-230 A)
         memberLocks.lockSharedBeforeStock(o.memberId);
+        coupons.paid(o.orderId, o.memberId, paymentId, now);   // 예약한 쿠폰 → 사용
         stock.allocate(ids);
         notices.requestPaidNotices(o.orderId, o.orderNo, o.memberId, o.representativeProductNm, o.paymentAmt);   // 청약 수신 확인·계약 서면 교부 (IM-230 A)
     }
@@ -132,6 +137,7 @@ public class OrderPaymentSupport {
             long histId = hist(it, "PAYMENT_EXPIRED", reasonCd, timeout ? null : paymentId, triggerCd, batchRunId, now);
             release.add(new ReleaseLine(it.orderItemId, null, "ORD_HIST:" + histId + ":"));
         }
+        coupons.expired(o.orderId, o.memberId, !timeout, now);   // 예약한 쿠폰을 돌려준다. 재고보다 먼저
         stock.release(release, timeout ? ReleaseReason.PAYMENT_EXPIRED : ReleaseReason.PAYMENT_FAILED);
         records.retainExpired(o.orderId, now);   // 만료일 + 30일 (주문 3-5 A, 구현 IM-457 A)
     }

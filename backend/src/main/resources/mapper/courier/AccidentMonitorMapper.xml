@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 배송 사고 기한 감시 DLV_ACCIDENT_DEADLINE_MONITOR (배송 DC-221 A, 배치 BT-51 A). 표와 키의 이름은 열거형 AccidentKind에서만 온다 -->
+<mapper namespace="com.shop.courier.mapper.AccidentMonitorMapper">
+
+    <select id="findDelaysToFill" resultType="long">
+        SELECT a.${k.idColumn} FROM ${k.table} a
+          JOIN <choose><when test="k.name() == 'SHIPMENT'">DLV_SHIPMENT_WAYBILL</when><otherwise>DLV_PICKUP_WAYBILL</otherwise></choose> w ON w.${k.waybillColumn} = a.${k.waybillColumn}
+         WHERE a.ACCIDENT_TYPE_CD = 'DELAY' AND a.ACCIDENT_STATUS_CD != 'CLOSED' AND a.DEADLINE_BASE_DT IS NULL AND w.DELIVERED_AT IS NOT NULL
+         ORDER BY a.${k.idColumn}
+    </select>
+
+    <!-- 배상 기한은 임박이 아니라 지난 것만, 다음 확인은 오늘까지인 것 (DC-221 A). 이의를 내면 배상 청구로 돌아가고 옛 결정은 남는다 (DC-243 A) -->
+    <select id="findDue" resultType="com.shop.courier.mapper.AccidentMonitorMapper$Due">
+        SELECT * FROM (
+            SELECT a.${k.idColumn} AS ACCIDENT_ID,
+                   (SELECT u.ADMIN_USER_ID FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = a.RESPONSIBLE_ADMIN_USER_ID AND u.ADMIN_USER_STATUS_CD = 'ACTIVE') AS ADMIN_USER_ID,
+                   a.COURIER_NOTIFIED_AT IS NULL AND COALESCE(a.COURIER_NOTICE_DEADLINE_DT &lt;= #{noticeUntil}, FALSE) AS NOTICE,
+                   a.SUPPLEMENT_SUBMITTED_AT IS NULL AND COALESCE(a.SUPPLEMENT_DUE_DT &lt;= #{supplementUntil}, FALSE) AS SUPPLEMENT,
+                   COALESCE(DATE(a.NEXT_FOLLOWUP_AT) &lt;= #{today}, FALSE) AS FOLLOWUP,
+                   a.COMPENSATION_DECIDED_AT IS NULL AND COALESCE(a.COMPENSATION_DUE_DT &lt; #{today}, FALSE) AS COMPENSATION,
+                   a.ACCIDENT_STATUS_CD = 'COMPENSATION_CLAIMED' AND a.OBJECTION_AT IS NOT NULL AS OBJECTION,
+                   COALESCE(a.LIABILITY_EXPIRY_DT &lt;= #{liabilityUntil}, FALSE) AS LIABILITY
+              FROM ${k.table} a
+             WHERE a.ACCIDENT_STATUS_CD != 'CLOSED') x
+         WHERE x.NOTICE OR x.SUPPLEMENT OR x.FOLLOWUP OR x.COMPENSATION OR x.OBJECTION OR x.LIABILITY
+         ORDER BY x.ACCIDENT_ID
+    </select>
+</mapper>
