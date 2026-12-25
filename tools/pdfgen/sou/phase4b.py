@@ -9,7 +9,7 @@ def _aft(t, name, new):
     raise AssertionError((t['t'], name))
 # --- 입고 원가: 도착 1번(입고 줄)마다 1행 (WC-407 A)
 _aft(_RC, 'INBOUND_PLAN_ID', [fk('RECEIPT_LINE_ID', '창고 입고 줄 식별 번호', 'Receipt Line Identifier', 'SCM_RECEIPT_LINE', 'Y', 'UK, CK (테이블 수준)', '원가의 단위. 한 입고 예정이 두 번에 나눠 도착하면 행이 두 개라 앞 달에 확정한 원가를 고치지 않는다 (WC-407 A).'),
-  fk('CARGO_SHIPMENT_ITEM_ID', '선적 상품 식별 번호', 'Cargo Shipment Item Identifier', 'SCM_SHIPMENT_ITEM', 'Y', desc='이 도착분의 환율과 관세를 읽을 선적 상품. 해외 조달을 열 때부터 쓰고 국내 원화는 비운다 (WC-407 A).')])
+  fk('CARGO_SHIPMENT_ITEM_ID', '선적 상품 식별 번호', 'Cargo Shipment Item Identifier', 'SCM_CARGO_SHIPMENT_ITEM', 'Y', desc='이 도착분의 환율과 관세를 읽을 선적 상품. 해외 조달을 열 때부터 쓰고 국내 원화는 비운다 (WC-407 A).')])
 _P4.swap(_RC, 'check', "`(INBOUND_PLAN_ID IS NULL) <>", "`(RECEIPT_LINE_ID IS NULL) <> (MATERIAL_LEDGER_ID IS NULL) AND (RECEIPT_LINE_ID IS NULL) = (INBOUND_PLAN_ID IS NULL)` (대상 하나, WC-407 A)")
 _RC['check'] += ["`RECEIPT_QTY > 0 AND CONFIRMED_UNIT_COST_AMT = ROUND(TOTAL_COST_AMT / RECEIPT_QTY, 4)` (단가 = 합계 ÷ 수량)",
                  "`CURRENCY_CD <> 'KRW' OR GOODS_FOREIGN_AMT = GOODS_KRW_AMT` (원화는 두 금액이 같음)"]
