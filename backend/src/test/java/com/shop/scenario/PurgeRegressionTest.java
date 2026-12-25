@@ -48,6 +48,14 @@ class PurgeRegressionTest {
         if (n < 1) throw new IllegalStateException("0행: " + template);
     }
 
+    /** 결제 만료 배치가 하는 것과 같이 결제 5를 만료로 끝내고, 남아 있던 웹훅도 처리한 상태로 */
+    static void finishPayment(JdbcTemplate jdbc) {
+        for (String q : new String[]{
+                "UPDATE ${PAY_PAYMENT} SET ${PAY_PAYMENT.PAYMENT_STATUS_CD} = 'EXPIRED', ${PAY_PAYMENT.PAYMENT_FAILURE_REASON_CD} = 'ORDER_EXPIRED', ${PAY_PAYMENT.EXPIRED_AT} = NOW(6), ${PAY_PAYMENT.RESULT_CONFIRM_ROUTE_CD} = 'INTERNAL_DECISION', ${PAY_PAYMENT.RESULT_CONFIRMED_AT} = NOW(6), ${PAY_PAYMENT.NEXT_INQUIRY_AT} = NULL WHERE ${PAY_PAYMENT.PAYMENT_ID} = 5",
+                "UPDATE ${PAY_PG_WEBHOOK_INBOX} SET ${PAY_PG_WEBHOOK_INBOX.WEBHOOK_PROCESSING_STATUS_CD} = 'IGNORED', ${PAY_PG_WEBHOOK_INBOX.WEBHOOK_PROCESSING_REASON_CD} = 'ALREADY_APPLIED' WHERE ${PAY_PG_WEBHOOK_INBOX.PG_WEBHOOK_INBOX_ID} = 4"})
+            if (jdbc.update(sql(q)) != 1) throw new IllegalStateException("0행: " + q);
+    }
+
     void caseOf(String name, String table, Object id, String condition, String expected) {
         ArrayNode a = facts.withArray("cases");
         a.addObject().put("case", name).put("table", table).put("id", String.valueOf(id)).put("condition", condition).put("expected", expected);
@@ -91,7 +99,13 @@ class PurgeRegressionTest {
         u("UPDATE ${ORD_ORDER_DETAIL} SET ${ORD_ORDER_DETAIL.PII_RETENTION_END_DT} = CURDATE() - INTERVAL 1 DAY WHERE ${ORD_ORDER_DETAIL.ORDER_ID} = 4");
         // 실제 만료 흐름은 재고 확보를 풀고 종결한다. SQL로 상태만 바꾸면 "진행 중 확보가 지워진 주문을 가리키는" 가짜 결함이 생기므로 함께 푼다 (2026-12-24)
         release(jdbc, 5, "RESERVED_QTY", "PAYMENT_EXPIRED");
-        caseOf("E1 결제 만료 주문 4 만료일 어제", "ORD_ORDER", 4, "결제 만료, 참조 없음", "행 삭제 + 주문번호·결제번호 재사용 금지 값");
+        // 끝나지 않은 결제가 남은 만료 주문은 지우지 않는다 (V38, 사용자 조건 2026-12-25): 결제 5(인증까지만 됨)를 복사한 주문 9005로 보고, 주문 4의 결제와 웹훅은 끝낸다
+        copyRow("ORD_ORDER", "ORDER_ID", 4, Map.of("ORDER_ID", 9005, "ORDER_NO", "20261101-E3SKPW", "ORDER_REQUEST_KEY_VAL", "E3KEEP-9005"));
+        copyRow("ORD_ORDER_DETAIL", "ORDER_ID", 4, Map.of("ORDER_ID", 9005));
+        copyRow("PAY_PAYMENT", "PAYMENT_ID", 5, Map.of("PAYMENT_ID", 9005, "ORDER_ID", 9005, "PAYMENT_NO", "20261101-E3SKPW001", "PAYMENT_REQUEST_KEY_VAL", "E3KEEP-9005", "PG_TRANSACTION_NO", "E3KEEP-9005"));
+        caseOf("E3 결제 만료 주문 9005 끝나지 않은 결제", "ORD_ORDER", 9005, "결제 만료(주문 4 복사), 만료일 어제, 인증까지만 된 결제가 남음", "행 보존(끝나지 않은 일), 개인정보는 ORD_PII로 파기");
+        finishPayment(jdbc);
+        caseOf("E1 결제 만료 주문 4 만료일 어제", "ORD_ORDER", 4, "결제 만료, 참조 없음, 결제와 웹훅이 끝남", "행 삭제 + 주문번호·결제번호 재사용 금지 값");
         // 주문 4를 복사한 가상 결제 만료 주문 9004 + 그 주문을 가리키는 알림 발송 행 1건 → 건너뜀(보존) 대상
         copyRow("ORD_ORDER", "ORDER_ID", 4, Map.of("ORDER_ID", 9004, "ORDER_NO", "20261101-E2SKPW", "ORDER_REQUEST_KEY_VAL", "E2SKIP-9004"));
         copyRow("ORD_ORDER_DETAIL", "ORDER_ID", 4, Map.of("ORDER_ID", 9004));
@@ -103,6 +117,9 @@ class PurgeRegressionTest {
         // ---------------- 비주문 출고 (DLV_NON_ORDER_PURGE: 종결 + 1년 개인정보, 출고 사업연도 신고기한 + 5년 행 삭제)
         u("UPDATE ${DLV_SHIPMENT} SET ${DLV_SHIPMENT.SHIPMENT_STATUS_CD} = 'DELIVERED', ${DLV_SHIPMENT.CLOSED_AT} = NOW(6) - INTERVAL 1 YEAR - INTERVAL 1 DAY, ${DLV_SHIPMENT.SHIPPED_AT} = '2019-06-03 10:00:00', ${DLV_SHIPMENT.DELIVERED_AT} = '2019-06-05 14:00:00', ${DLV_SHIPMENT.DELIVERED_WAYBILL_CNT} = ${DLV_SHIPMENT.VALID_WAYBILL_CNT}"
                 + " WHERE ${DLV_SHIPMENT.SHIPMENT_ID} = 3");
+        // 끝난 요청만 지운다 (V36). 일부 출고로 남은 요청 3을 나머지 취소로 끝낸다
+        u("UPDATE ${DLV_SHIPMENT_REQUEST} SET ${DLV_SHIPMENT_REQUEST.SHIPMENT_REQUEST_STATUS_CD} = 'SHIPPED', ${DLV_SHIPMENT_REQUEST.REQUEST_COMPLETED_AT} = NOW(6) WHERE ${DLV_SHIPMENT_REQUEST.SHIPMENT_REQUEST_ID} = 3");
+        u("UPDATE ${DLV_SHIPMENT_REQUEST_ITEM} SET ${DLV_SHIPMENT_REQUEST_ITEM.CANCELED_QTY} = ${DLV_SHIPMENT_REQUEST_ITEM.REQUEST_QTY} - ${DLV_SHIPMENT_REQUEST_ITEM.SHIPPED_QTY} WHERE ${DLV_SHIPMENT_REQUEST_ITEM.SHIPMENT_REQUEST_ID} = 3");
         release(jdbc, 7, "ALLOCATED_QTY", "SHIPMENT_REQUEST_CANCELED");   // 비주문 요청의 남은 할당도 끝난 상태로 (2026-12-24)
         caseOf("N1 비주문 출고 3 종결 1년+1일, 2019 출고", "DLV_SHIPMENT", 3, "비주문만 담긴 출고(배송 완료로 구성), 재고 원장 26~28이 값으로 가리킴", "개인정보 파기 후 행 삭제(참조가 없으면)");
 

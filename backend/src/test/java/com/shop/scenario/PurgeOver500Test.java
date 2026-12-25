@@ -79,11 +79,12 @@ class PurgeOver500Test {
         jdbc.update(sql("UPDATE ${ORD_ORDER_DETAIL} SET ${ORD_ORDER_DETAIL.PII_RETENTION_END_DT} = CURDATE() - INTERVAL 1 DAY WHERE ${ORD_ORDER_DETAIL.ORDER_ID} IN (1, 4)"));
         jdbc.update(sql("UPDATE ${DLV_SHIPMENT} SET ${DLV_SHIPMENT.PII_RETENTION_END_DT} = CURDATE() - INTERVAL 1 DAY WHERE ${DLV_SHIPMENT.SHIPMENT_ID} = 1"));
         PurgeRegressionTest.release(jdbc, 5, "RESERVED_QTY", "PAYMENT_EXPIRED");
+        PurgeRegressionTest.finishPayment(jdbc);   // 끝나지 않은 결제가 있으면 남긴다 (V38)
 
         long e = 100_000, i = 200_000, o = 300_000;
         copy("ORD_ORDER", "ORDER_ID", 4, rows(EXPIRED, k -> Map.of("ORDER_ID", e + k, "ORDER_NO", no("20261031", k), "ORDER_REQUEST_KEY_VAL", "P2E-" + (e + k))));
         copy("ORD_ORDER_DETAIL", "ORDER_ID", 4, rows(EXPIRED, k -> Map.of("ORDER_ID", e + k)));
-        copy("ORD_ORDER_ITEM", "ORDER_ITEM_ID", 5, rows(EXPIRED, k -> Map.of("ORDER_ITEM_ID", i + k, "ORDER_ID", e + k)));
+        copy("ORD_ORDER_ITEM", "ORDER_ITEM_ID", 5, rows(EXPIRED, k -> Map.of("ORDER_ITEM_ID", i + k, "ORDER_ID", e + k, "ORDER_ITEM_NO", no("20261031", k) + "-01")));
         copy("ORD_ORDER_ITEM_DETAIL", "ORDER_ITEM_ID", 5, rows(EXPIRED, k -> Map.of("ORDER_ITEM_ID", i + k)));
         // 종결된 확보: 주문이 지워진 뒤 값 참조가 끊기는 것이 정상인지(IM-967) 많은 건수로 본다
         copy("INV_STOCK_COMMITMENT", "STOCK_COMMITMENT_ID", 5, rows(EXPIRED, k -> Map.of("STOCK_COMMITMENT_ID", i + k, "ORDER_ITEM_ID", i + k)));
