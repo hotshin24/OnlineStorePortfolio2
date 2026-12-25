@@ -103,4 +103,10 @@ public interface RefundMapper {
     int countOpenExceptionCancels(@Param("refundRequestId") long refundRequestId);
 
     Long findCancelIdByNo(@Param("cancelNo") String cancelNo);
+
+    com.shop.payment.domain.ItemPointUse findItemPointUse(@org.apache.ibatis.annotations.Param("orderItemId") long orderItemId);
+
+    java.util.List<com.shop.payment.domain.ItemPointUse> findOrderPointUses(@org.apache.ibatis.annotations.Param("orderId") long orderId);
+
+    long findOrderMember(@org.apache.ibatis.annotations.Param("orderId") long orderId);
 }

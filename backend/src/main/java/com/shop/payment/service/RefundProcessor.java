@@ -258,14 +258,16 @@ public class RefundProcessor {
      * 키 PAY_REFUND_COMPLETED:{환불 요청 ID}, 받는 사람 주문 회원(비회원 주문은 1차에 받는 사람 처리가 없어 보내지 않음).
      * 변수 주문번호·환불금액(완료된 취소 합계)·환불수단
      */
-    private void refundCompletedNotice(RefundRequestRow r) {
+    void refundCompletedNotice(RefundRequestRow r) {
         if (!COMPLETED_NOTICE_REASONS.contains(r.paymentRefundReasonCd)) return;
         RefundNoticeInfo i = mapper.findRefundNoticeInfo(r.refundRequestId);
         if (i == null || i.memberId == null) return;
         Map<String, String> vars = new java.util.LinkedHashMap<>();
         vars.put("주문번호", i.orderNo);
-        vars.put("환불금액", String.format("%,d원", r.paymentRefundCompletedAmt));
-        vars.put("환불수단", METHOD_NM.getOrDefault(String.valueOf(i.paymentMethodCd), "결제 수단"));
+        boolean pointsOnly = r.paymentRefundAmt == 0;
+        String method = METHOD_NM.getOrDefault(String.valueOf(i.paymentMethodCd), "결제 수단"), point = String.format("%,d원", r.pointRestoreAmt);
+        vars.put("환불금액", pointsOnly ? point : String.format("%,d원", r.paymentRefundCompletedAmt));
+        vars.put("환불수단", pointsOnly ? "적립금" : r.pointRestoreAmt == 0 ? method : method + ", 적립금 " + point + " 별도");
         notifications.request(NotificationType.PAY_REFUND_COMPLETED, Recipient.member(i.memberId),
                 NotificationType.PAY_REFUND_COMPLETED.name() + ":" + r.refundRequestId, "PAY_REFUND_REQUEST", r.refundRequestId, vars);
     }
@@ -601,7 +603,7 @@ public class RefundProcessor {
             } else {
                 shortage = remaining - (bal == null ? 0 : Math.max(0, bal.refundableAmt));
                 if (keepHold) return new Rejudged(r.refundRequestId, r.refundRequestStatusCd, r.refundHoldReasonCd, shortage);
-                r.status(r.paymentRefundCompletedAmt == 0 ? "FAILED" : "PARTIALLY_FAILED", now);
+                r.status(r.paymentRefundCompletedAmt + r.pointRestoreCompletedAmt == 0 ? "FAILED" : "PARTIALLY_FAILED", now);
                 clearHold(r);
                 r.nextProcessAt = null;
             }
@@ -688,7 +690,7 @@ public class RefundProcessor {
             b = mapper.findItemRefundBasis(mapper.findOrderItemOfClaimItem(Long.parseLong(r.refundRequestKeyVal.substring(RefundRequestService.LOST_KEY.length()))));
         else return Long.MAX_VALUE;   // 자동 전액 취소·고객 출고 전 취소는 남은 면세 전부
         if (b == null || !"TAX_EXEMPT".equals(b.taxationTypeCd)) return 0;
-        long itemPart = Math.min(r.refundTotalAmt, b.itemPaymentAmt - mapper.sumItemOutOfStockRefunds(b.orderItemId, r.refundRequestId));
+        long itemPart = Math.min(r.paymentRefundAmt, b.itemPaymentAmt - mapper.sumItemOutOfStockRefunds(b.orderItemId, r.refundRequestId));
         long sentFree = mapper.findCancelsOfRefund(r.refundRequestId).stream()
                 .filter(x -> !"FAILED".equals(x.paymentRefundProcessStatusCd) || x.retryPending()).mapToLong(x -> x.taxExemptAmt).sum();
         return Math.max(0, Math.min(outstanding, itemPart - sentFree));

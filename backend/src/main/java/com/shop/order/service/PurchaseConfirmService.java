@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * 구매 확정 (7-5 A). 고객 확정(IM-112 A)과 자동 구매 확정 배치(IM-110 A, IM-111 A). 둘 다 주문 행 → 주문 상품 상세 행 순으로 잠그고
- * 상태가 배송 완료일 때만 확정한다 (OC-301 A). 적립금 확정은 2차라 하지 않는다.
+ * 상태가 배송 완료일 때만 확정한다 (OC-301 A). 구매 적립의 예정도 같은 트랜잭션에서 확정한다 (2차, 기본 꺼짐).
  * <ul>
  *   <li>자동 확정: 배송 완료 날짜 + 일수 + 1일 0시가 지난 주문 상품. 주문 1개 = 트랜잭션 1개 (IM-111 A). 이력에 기준 배송 완료 일시와
  *       기준 이력 행(바로 앞 배송 완료 행, OC-293 A·OC-302 A)과 배치 실행 ID. 시각 정정 처리 기록은 2차라 1차 기준은 늘 이력 행이다.</li>
@@ -39,11 +39,13 @@ public class PurchaseConfirmService {
     private final OrderSummaryWriter summary;
     private final BatchRunner runner;
     private final OrderPolicy props;
+    private final com.shop.payment.point.PurchasePoints earn;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public PurchaseConfirmService(OrderMapper mapper, OrderSummaryWriter summary, BatchRunner runner, OrderPolicy props,
-                                  PlatformTransactionManager tm, Clock clock) {
+                                  PlatformTransactionManager tm, Clock clock, com.shop.payment.point.PurchasePoints earn) {
+        this.earn = earn;
         this.mapper = mapper;
         this.summary = summary;
         this.runner = runner;
@@ -71,6 +73,7 @@ public class PurchaseConfirmService {
         OrderItemStatusHistRow h = hist(it, "CUSTOMER_ACTION", now);
         mapper.insertStatusHist(h);
         it.orderItemStatusCd = "PURCHASE_CONFIRMED";
+        earn.confirmed(List.of(it.orderItemId));
         summary.resummarize(o, items);
     }
 
@@ -123,6 +126,7 @@ public class PurchaseConfirmService {
             it.orderItemStatusCd = "PURCHASE_CONFIRMED";
             ctx.count("confirmed_items");
         }
+        earn.confirmed(targets.stream().map(i -> i.orderItemId).toList());
         summary.resummarize(o, items);
         return Outcome.SUCCESS;
     }

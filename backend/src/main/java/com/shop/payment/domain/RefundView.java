@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
  */
 public class RefundView {
     public long refundAmt;
+    /** 함께 되돌린 적립금 */
+    public long pointRestoreAmt;
     public String customerStatusCd;
     public String paymentRefundReasonCd;
     public LocalDateTime requestedAt;
