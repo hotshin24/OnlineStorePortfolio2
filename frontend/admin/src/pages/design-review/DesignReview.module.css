@@ -1,0 +1,7 @@
+/* 설계 검토 화면의 표만 (13번). 긴 표·칸 이름이 다른 칸을 밀어내지 않게 꺾는다. 모양은 공용 Table */
+.fit tbody th,
+.fit tbody td {
+  min-width: 90px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

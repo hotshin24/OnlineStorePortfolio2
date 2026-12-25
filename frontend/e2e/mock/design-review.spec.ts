@@ -138,7 +138,7 @@ test("비교·이력·영향도: 견줄 것이 없는 값, 바뀐 검사 규칙,
   await page.getByRole("combobox", { name: "견줄 두 쪽" }).click();
   await page.getByRole("option", { name: "파일과 실제 DB", exact: true }).click();
   await expect(page.getByRole("columnheader", { name: "실제 DB" })).toBeVisible();
-  await expect.poll(() => asked.at(-1)!.searchParams.get("pair")).toBe("FILE,DB");
+  await expect.poll(() => asked.at(-1)!.searchParams.get("right")).toBe("DB");
   expect(asked.some((u) => u.pathname.endsWith("/schema-check")), "단추를 누르기 전에는 실제 DB를 읽지 않음").toBe(false);
   await page.getByRole("button", { name: "실제 DB와 지금 견주기" }).click();
   await expect(page.getByRole("list", { name: "지금 견준 수" }).getByRole("listitem").filter({ hasText: "견줄 것이 없음" })).toContainText("2");

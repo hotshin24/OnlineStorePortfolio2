@@ -12,6 +12,7 @@ import { Forbidden } from "../MenuPage";
 import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
+import own from "./DesignReview.module.css";
 
 // 설계·아키텍처 검토 화면의 공통 틀 (13번). 읽기만 하는 화면이다: 고치기, 실행, 적용 단추를 두지 않는다.
 const TABS: [ScreenCd, string, string][] = [["SUMMARY", "/design-review", "전체"], ["FINDINGS", "/design-review/findings", "결함과 권고"], ["COMPARE", "/design-review/compare", "정합성 비교"], ["HISTORY", "/design-review/history", "이력"], ["IMPACT", "/design-review/impact", "영향도"]];
@@ -88,7 +89,7 @@ export function CountGrid({ label, counts, ai }: { label: string; counts: Counts
 export function ReviewTable({ label, head, empty, children }: { label: string; head: string[]; empty?: string; children: ReactNode[] }) {
   return (
     <div className={table.wrap} role="group" aria-label={label} tabIndex={0}>
-      <table className={table.table}>
+      <table className={`${table.table} ${own.fit}`}>
         <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>{children.length > 0 ? children : <tr><td colSpan={head.length} className={table.empty}>{empty ?? "보일 것이 없습니다."}</td></tr>}</tbody>
       </table>

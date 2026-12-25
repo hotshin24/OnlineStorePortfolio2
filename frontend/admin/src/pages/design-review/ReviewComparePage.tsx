@@ -17,7 +17,7 @@ export function ReviewComparePage() {
   const at = (k: string) => params.get(k) ?? FIRST[k] ?? "";
   const put = (o: Record<string, string>) => setParams((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(o)) if (v && v !== FIRST[k]) n.set(k, v); else n.delete(k); return n; });
   const [left, right] = at("pair").split(",") as [Side, Side];
-  const ask = new URLSearchParams({ pair: at("pair"), page: at("page"), size: at("size") });
+  const ask = new URLSearchParams({ left, right, page: at("page"), size: at("size") });
   if (at("domain")) ask.set("domain", at("domain"));
   if (at("result") !== "ALL") ask.set("result", at("result"));
   const q = useReview<CompareView>("compare", ask);
