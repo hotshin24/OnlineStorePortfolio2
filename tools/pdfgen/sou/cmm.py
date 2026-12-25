@@ -22,6 +22,9 @@ for t in ORDER:
 assert set(CODES) == set(USES), set(CODES) ^ set(USES)
 # 하도급 연동 구분은 WC-406 A로 발주에서 발주서로 옮겼다. 번호가 밀리지 않게 옛 자리(발주 변경 사유 앞)에 둔다
 USES = {k: USES[k] for x in USES if x != 'PRICE_LINKAGE_CD' for k in (['PRICE_LINKAGE_CD', x] if x == 'PURCHASE_ORDER_CHANGE_REASON_CD' else [x])}
+# 생산 방식은 WC-415 A로 목표 원가에도 쓰여 먼저 나오게 됐다. 번호가 밀리지 않게 옛 자리(발주 상태 뒤)에 둔다
+PM_AFTER = 'PURCHASE_ORDER_STATUS_CD'
+USES = {k: USES[k] for x in USES if x != 'PRODUCTION_METHOD_CD' for k in ([x, 'PRODUCTION_METHOD_CD'] if x == PM_AFTER else [x])}
 for c, (d, g) in REUSE.items():  # 값 목록이 원래 그룹과 같은지
     src = (MBR if d == 'MBR' else PRD)[g]['codes']
     assert list(src) == [v[0] for v in CODES[c]], (c, g, list(src), [v[0] for v in CODES[c]])
