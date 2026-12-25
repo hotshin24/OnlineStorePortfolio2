@@ -1,0 +1,73 @@
+package com.shop.settlement;
+
+import com.shop.settlement.JournalBook.Amount;
+import com.shop.settlement.JournalMapper.Row;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** 한 달의 전기 자료 (WC-458 A). 가마감할 때 만들고 그 뒤에는 고치지 않는다. 원천과 계정 정책만으로 언제든 다시 만들 수 있다 (WC-473 A) */
+@Service
+public class JournalService {
+
+    /** 회계 시스템의 계정 번호를 아직 모를 때 적는 값. 이런 줄이 있는 달은 회계로 넘기지 못한다 */
+    static final String NO_ACCOUNT = "미정";
+
+    private final JournalMapper mapper;
+    private final Clock clock;
+
+    public JournalService(JournalMapper mapper, Clock clock) {
+        this.mapper = mapper;
+        this.clock = clock;
+    }
+
+    /** 원천에서 다시 센다. 저장하지 않는다 */
+    @Transactional(readOnly = true)
+    public JournalBook compute(YearMonth month, int policyVersion) {
+        String ym = ItemCostService.ym(month);
+        LocalDate first = month.atDay(1), next = first.plusMonths(1);
+        List<Amount> all = new ArrayList<>(mapper.findRevenue(ym));
+        all.addAll(mapper.findOtherOut(ym, first, next));
+        all.addAll(mapper.findFreight(ym));
+        all.addAll(mapper.findPgFees(first, next));
+        all.addAll(mapper.findCustomerPayments(first, next));
+        all.addAll(mapper.findDeposits(first, next));
+        all.addAll(mapper.findPgPayouts(first, next));
+        all.addAll(mapper.findPurchases(first, next));
+        all.addAll(mapper.findSupplierPayments(first, next));
+        all.addAll(mapper.findAdjustments(ym));
+        return JournalBook.of(JournalPolicy.load(policyVersion), all);
+    }
+
+    /** 부르는 쪽이 그 달을 잠근 뒤에. 짝이 없는 금액이 있어도 만든다. 그런 달은 마감이 막힌다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public JournalBook build(YearMonth month, long closingId) {
+        JournalBook b = compute(month, JournalPolicy.CURRENT);
+        if (b.difference() != 0) throw new IllegalStateException("차변과 대변이 다름: " + b.difference());
+        mapper.deleteMonth(closingId);
+        Map<String, String> numbers = new HashMap<>();
+        LocalDateTime now = LocalDateTime.now(clock);
+        for (JournalBook.Line l : b.lines()) {
+            Row r = new Row();
+            r.settlementClosingId = closingId;
+            r.journalLineSn = b.lines().indexOf(l) + 1;
+            r.l = l;
+            r.externalAccountNo = numbers.computeIfAbsent(l.accountCd(), a -> {
+                String no = mapper.findExternalAccountNo(a);
+                return no == null || no.isBlank() ? NO_ACCOUNT : no;
+            });
+            r.calculatedAt = now;
+            mapper.insert(r);
+        }
+        return b;
+    }
+}

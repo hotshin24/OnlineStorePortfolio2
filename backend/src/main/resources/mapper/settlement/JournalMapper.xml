@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 전기 자료의 원천. 종류 이름은 settlement-journal-policy-*.tsv의 둘째 칸이다. 거기에 없는 종류는 마감을 막고 알린다 -->
+<mapper namespace="com.shop.settlement.JournalMapper">
+
+    <select id="findRevenue" resultType="com.shop.settlement.JournalBook$Amount">
+        WITH l AS (
+            SELECT SALES_CHANNEL_CD, BRAND_ID, TAXATION_TYPE_CD, SUPPLY_REVENUE_AMT, VAT_AMT, COST_AMT,
+                   CASE WHEN FEE_TYPE_CD IS NULL THEN 'PRODUCT_SUPPLY' WHEN FEE_TYPE_CD IN ('REPAIR', 'POINT_SHORTAGE') THEN 'OTHER_FEE_SUPPLY' ELSE 'DELIVERY_SUPPLY' END SUPPLY_KIND,
+                   IF(FEE_TYPE_CD IS NULL, 'PRODUCT_VAT', 'FEE_VAT') VAT_KIND
+              FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE RECOGNITION_YM = #{ym})
+        SELECT 'REVENUE' SOURCE_CD, SUPPLY_KIND KIND_CD, SALES_CHANNEL_CD, BRAND_ID, TAXATION_TYPE_CD, SUM(SUPPLY_REVENUE_AMT) AMT, COUNT(*) ROW_CNT FROM l GROUP BY SUPPLY_KIND, SALES_CHANNEL_CD, BRAND_ID, TAXATION_TYPE_CD
+        UNION ALL
+        SELECT 'REVENUE', VAT_KIND, NULL, NULL, NULL, SUM(VAT_AMT), COUNT(*) FROM l GROUP BY VAT_KIND
+        UNION ALL
+        SELECT 'COST', 'SOLD', SALES_CHANNEL_CD, BRAND_ID, NULL, SUM(COST_AMT), COUNT(*) FROM l WHERE COST_AMT IS NOT NULL GROUP BY SALES_CHANNEL_CD, BRAND_ID
+    </select>
+
+    <!-- 팔리지 않고 나간 상품. 까닭이 재고 원장에 적힌 것은 그 수량에 이 달 단가를 곱하고, 나머지가 분실, 폐기, 실사 부족, 하나 더 보낸 것이다. 그래서 합은 언제나 품목 월 원가의 기타와 같다.
+         교환은 나간 것과 돌아온 것을 함께 봐야 하는데 서버에 아직 교환이 없어 가르지 않고 알린다 -->
+    <select id="findOtherOut" resultType="com.shop.settlement.JournalBook$Amount">
+        WITH moved AS (
+            SELECT s.SKU_ID, -SUM(g.PHYSICAL_TOTAL_DELTA_QTY) QTY,
+                   CASE WHEN g.STOCK_LEDGER_REASON_CD LIKE 'SET\_%' THEN 'SET_CONVERSION' WHEN g.STOCK_LEDGER_REASON_CD = 'NON_ORDER_SHIPMENT' THEN 'NON_ORDER'
+                        WHEN g.STOCK_LEDGER_REASON_CD IN ('BULK_SALE', 'VENDOR_RETURN') THEN g.STOCK_LEDGER_REASON_CD ELSE 'EXCHANGE_UNSPLIT' END KIND_CD,
+                   (SELECT c.ATTR1_VAL FROM SYS_CODE c WHERE c.CODE_GROUP_CD = 'NON_ORDER_SHIPMENT_TYPE' AND c.CODE_CD = q.NON_ORDER_TYPE_CD) ACCOUNT_CD, COUNT(*) ROW_CNT
+              FROM INV_STOCK_LEDGER g JOIN INV_STOCK s ON s.STOCK_ID = g.STOCK_ID LEFT JOIN DLV_SHIPMENT_REQUEST q ON q.SHIPMENT_REQUEST_ID = g.SHIPMENT_REQUEST_ID
+             WHERE g.BUSINESS_DT &gt;= #{first} AND g.BUSINESS_DT &lt; #{next} AND g.PHYSICAL_TOTAL_DELTA_QTY &lt;&gt; 0
+               AND (g.STOCK_LEDGER_REASON_CD IN ('SET_BREAKDOWN_OUT', 'SET_BREAKDOWN_IN', 'SET_ASSEMBLY_OUT', 'SET_ASSEMBLY_IN', 'NON_ORDER_SHIPMENT', 'BULK_SALE', 'VENDOR_RETURN')
+                    OR g.STOCK_LEDGER_REASON_CD = 'RESHIP_SHIPMENT' AND q.SHIPMENT_REQUEST_REASON_CD = 'EXCHANGE_RESHIPMENT')
+             GROUP BY s.SKU_ID, KIND_CD, ACCOUNT_CD),
+        priced AS (SELECT m.SKU_ID, m.KIND_CD, m.ACCOUNT_CD, ROUND(m.QTY * k.AVERAGE_UNIT_COST_AMT) AMT, m.ROW_CNT FROM moved m JOIN SCM_SETTLEMENT_ITEM_MONTHLY_COST k ON k.COST_YM = #{ym} AND k.SKU_ID = m.SKU_ID WHERE k.OTHER_OUT_AMT IS NOT NULL)
+        SELECT 'COST' SOURCE_CD, KIND_CD, ACCOUNT_CD, SUM(AMT) AMT, SUM(ROW_CNT) ROW_CNT FROM priced GROUP BY KIND_CD, ACCOUNT_CD
+        UNION ALL
+        SELECT 'COST', 'LOST_GOODS', NULL, SUM(k.OTHER_OUT_AMT - COALESCE((SELECT SUM(p.AMT) FROM priced p WHERE p.SKU_ID = k.SKU_ID), 0)), COUNT(*)
+          FROM SCM_SETTLEMENT_ITEM_MONTHLY_COST k WHERE k.COST_YM = #{ym} AND k.SKU_ID IS NOT NULL AND k.OTHER_OUT_AMT IS NOT NULL HAVING COUNT(*) &gt; 0
+    </select>
+
+    <!-- 떠난 달에 줄 돈과 선급비용, 매출이 난 달에 비용. 주문 출고의 계정 칸은 비어 있고 운반비다 -->
+    <select id="findFreight" resultType="com.shop.settlement.JournalBook$Amount">
+        SELECT 'FREIGHT' SOURCE_CD, 'SHIPPED' KIND_CD, NULL ACCOUNT_CD, SUM(ALLOCATED_FREIGHT_AMT) AMT, COUNT(*) ROW_CNT FROM SCM_SETTLEMENT_FREIGHT_COST_ALLOCATION WHERE SHIPPED_YM = #{ym} HAVING COUNT(*) &gt; 0
+        UNION ALL
+        SELECT 'FREIGHT', 'RECOGNIZED', COALESCE(ACCOUNT_CD, 'FREIGHT_EXPENSE') A, SUM(ALLOCATED_FREIGHT_AMT), COUNT(*) FROM SCM_SETTLEMENT_FREIGHT_COST_ALLOCATION WHERE COST_YM = #{ym} GROUP BY A
+    </select>
+
+    <!-- 수수료를 어느 달에 넣을지는 회계 검토 전이다. 지금은 거래한 달 (WC-459 B) -->
+    <select id="findPgFees" resultType="com.shop.settlement.JournalBook$Amount">
+        WITH t AS (SELECT FEE_AMT, FEE_VAT_AMT FROM SCM_SETTLEMENT_PG_TRANSACTION WHERE TRANSACTED_AT &gt;= #{first} AND TRANSACTED_AT &lt; #{next})
+        SELECT 'FEE' SOURCE_CD, 'PG_FEE' KIND_CD, SUM(FEE_AMT) AMT, COUNT(*) ROW_CNT FROM t HAVING COUNT(*) &gt; 0
+        UNION ALL
+        SELECT 'FEE', 'PG_FEE_VAT', SUM(FEE_VAT_AMT), COUNT(*) FROM t HAVING COUNT(*) &gt; 0
+    </select>
+
+    <select id="findCustomerPayments" resultType="com.shop.settlement.JournalBook$Amount">
+        SELECT 'PAYMENT' SOURCE_CD, 'CUSTOMER_PAID' KIND_CD, SUM(APPROVED_AMT) AMT, COUNT(*) ROW_CNT FROM PAY_PAYMENT WHERE APPROVED_AT &gt;= #{first} AND APPROVED_AT &lt; #{next} AND APPROVED_AMT &gt; 0 HAVING COUNT(*) &gt; 0
+        UNION ALL
+        SELECT 'PAYMENT', 'CUSTOMER_PAID', -SUM(REFUND_AMT), COUNT(*) FROM PAY_PAYMENT_REFUND
+         WHERE PAYMENT_REFUND_PROCESS_STATUS_CD = 'COMPLETED' AND COMPLETED_AT &gt;= #{first} AND COMPLETED_AT &lt; #{next} HAVING COUNT(*) &gt; 0
+    </select>
+
+    <!-- 회원끼리 옮긴 것(계정 합치기)은 합이 0원이라 뺀다. 나머지 종류는 그 이름 그대로 내보내 짝이 없으면 알린다 -->
+    <select id="findDeposits" resultType="com.shop.settlement.JournalBook$Amount">
+        SELECT 'PAYMENT' SOURCE_CD, CASE WHEN DEPOSIT_TRANSACTION_TYPE_CD IN ('USE', 'USE_CANCEL') THEN 'DEPOSIT_USED' WHEN DEPOSIT_CREDIT_REASON_CD = 'REFUND_CREDIT' THEN 'REFUNDED_TO_DEPOSIT'
+                    ELSE CONCAT('DEPOSIT_', COALESCE(DEPOSIT_CREDIT_REASON_CD, DEPOSIT_TRANSACTION_TYPE_CD)) END KIND_CD,
+               SUM(IF(DEPOSIT_TRANSACTION_TYPE_CD IN ('USE', 'USE_CANCEL'), -DEPOSIT_AMT, DEPOSIT_AMT)) AMT, COUNT(*) ROW_CNT
+          FROM PAY_DEPOSIT_LEDGER WHERE CREATED_AT &gt;= #{first} AND CREATED_AT &lt; #{next} AND DEPOSIT_TRANSACTION_TYPE_CD NOT IN ('MOVE_IN', 'MOVE_OUT') GROUP BY KIND_CD
+    </select>
+
+    <!-- 통장에서 확인한 것만. PG에 되돌려 준 것은 나간 돈이라 0보다 작다 -->
+    <select id="findPgPayouts" resultType="com.shop.settlement.JournalBook$Amount">
+        SELECT 'PAYMENT' SOURCE_CD, 'PG_PAYOUT' KIND_CD, SUM(IF(BANK_DIRECTION_CD = 'WITHDRAWAL', -TRANSACTION_AMT, TRANSACTION_AMT)) AMT, COUNT(*) ROW_CNT FROM SCM_SETTLEMENT_BANK_TRANSACTION
+         WHERE MATCH_STATUS_CD = 'MATCHED' AND MATCHED_TABLE_NM = 'SCM_SETTLEMENT_PG_PAYOUT' AND TRANSACTED_AT &gt;= #{first} AND TRANSACTED_AT &lt; #{next} HAVING COUNT(*) &gt; 0
+    </select>
+
+    <!-- 정정은 원래 줄의 종류를 따른다. 부가세는 증빙을 받은 달 -->
+    <select id="findPurchases" resultType="com.shop.settlement.JournalBook$Amount">
+        SELECT 'PURCHASE' SOURCE_CD, CASE COALESCE(o.PURCHASE_LEDGER_EVENT_CD, p.PURCHASE_LEDGER_EVENT_CD) WHEN 'CONFIRM' THEN 'CONFIRMED' WHEN 'DEDUCTION' THEN 'DEDUCTED' ELSE COALESCE(o.PURCHASE_LEDGER_EVENT_CD, p.PURCHASE_LEDGER_EVENT_CD) END KIND_CD,
+               p.SUPPLIER_VENDOR_ID EXTERNAL_VENDOR_ID, SUM(p.KRW_AMT) AMT, COUNT(*) ROW_CNT
+          FROM SCM_PURCHASE_LEDGER p LEFT JOIN SCM_PURCHASE_LEDGER o ON o.PURCHASE_LEDGER_ID = p.ORIGINAL_PURCHASE_LEDGER_ID AND p.PURCHASE_LEDGER_EVENT_CD = 'CORRECTION'
+         WHERE p.OCCURRED_AT &gt;= #{first} AND p.OCCURRED_AT &lt; #{next} GROUP BY KIND_CD, p.SUPPLIER_VENDOR_ID
+        UNION ALL
+        SELECT 'PURCHASE', 'PURCHASE_VAT', SUPPLIER_VENDOR_ID, SUM(VAT_AMT), COUNT(*) FROM SCM_SUPPLIER_PAYMENT
+         WHERE EVIDENCE_ISSUED_DT &gt;= #{first} AND EVIDENCE_ISSUED_DT &lt; #{next} AND VAT_AMT &gt; 0 AND SUPPLIER_PAYMENT_STATUS_CD &lt;&gt; 'CANCELED' GROUP BY SUPPLIER_VENDOR_ID
+    </select>
+
+    <select id="findSupplierPayments" resultType="com.shop.settlement.JournalBook$Amount">
+        SELECT 'PAYMENT' SOURCE_CD, CASE SUPPLIER_PAYMENT_TYPE_CD WHEN 'PREPAYMENT' THEN 'SUPPLIER_PREPAYMENT' WHEN 'LATE_INTEREST' THEN 'LATE_INTEREST' ELSE 'SUPPLIER_PAYMENT' END KIND_CD,
+               SUPPLIER_VENDOR_ID EXTERNAL_VENDOR_ID, SUM(PAYMENT_KRW_AMT) AMT, COUNT(*) ROW_CNT
+          FROM SCM_SUPPLIER_PAYMENT WHERE PAID_AT &gt;= #{first} AND PAID_AT &lt; #{next} AND SUPPLIER_PAYMENT_TYPE_CD &lt;&gt; 'NETTING' GROUP BY KIND_CD, SUPPLIER_VENDOR_ID
+    </select>
+
+    <!-- 상대 계정 칸은 표에 들어오면 읽는다 (WC-472 A). 그때까지 마감 뒤 조정과 기타는 짝이 없어 알린다 -->
+    <select id="findAdjustments" resultType="com.shop.settlement.JournalBook$Amount">
+        SELECT 'ADJUSTMENT' SOURCE_CD, ADJUSTMENT_TYPE_CD KIND_CD, ACCOUNT_CD, NULLIF(ORIGINAL_YM, ADJUSTMENT_YM) ORIGINAL_YM, SUM(ADJUSTMENT_AMT) AMT, COUNT(*) ROW_CNT
+          FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER WHERE ADJUSTMENT_YM = #{ym} GROUP BY ADJUSTMENT_TYPE_CD, ACCOUNT_CD, NULLIF(ORIGINAL_YM, ADJUSTMENT_YM)
+    </select>
+
+    <delete id="deleteMonth">DELETE FROM SCM_SETTLEMENT_JOURNAL_SUMMARY WHERE SETTLEMENT_CLOSING_ID = #{closingId}</delete>
+
+    <insert id="insert">
+        INSERT INTO SCM_SETTLEMENT_JOURNAL_SUMMARY (SETTLEMENT_CLOSING_ID, ACCOUNT_CD, DEBIT_CREDIT_CD, JOURNAL_LINE_SN, EXTERNAL_ACCOUNT_NO, JOURNAL_AMT, SALES_CHANNEL_CD, BRAND_ID, TAXATION_TYPE_CD, ORIGINAL_YM,
+               JOURNAL_SOURCE_CD, EXTERNAL_VENDOR_ID, SOURCE_ROW_CNT, CALCULATED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{settlementClosingId}, #{l.accountCd}, #{l.debitCreditCd}, #{journalLineSn}, #{externalAccountNo}, #{l.amt}, #{l.salesChannelCd}, #{l.brandId}, #{l.taxationTypeCd}, #{l.originalYm},
+               #{l.sourceCd}, #{l.externalVendorId}, #{l.rowCnt}, #{calculatedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findExternalAccountNo" resultType="string">SELECT ATTR1_VAL FROM SYS_CODE WHERE CODE_GROUP_ID = 1809 AND CODE_CD = #{accountCd}</select>
+</mapper>

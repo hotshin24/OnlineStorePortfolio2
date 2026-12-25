@@ -29,6 +29,7 @@ class RevenueReturnsTest {
     final List<Event> events = new ArrayList<>();
     final List<ReturnDetail> details = new ArrayList<>();
     final List<Line> ledger = new ArrayList<>();
+    final List<String> notices = new ArrayList<>();
     final TreeSet<String> open = new TreeSet<>(List.of("202701", "202702", "202703"));
 
     RevenueReturnsTest() {
@@ -48,7 +49,7 @@ class RevenueReturnsTest {
             case "insertLine" -> insert((Line) a[0]);
             default -> throw new UnsupportedOperationException(m.getName());
         });
-        return new RevenueService(mapper, new SettlementRules(RoundingMode.DOWN, RoundingMode.DOWN, onRefund), Clock.systemUTC()).recognize(7, START);
+        return new RevenueService(mapper, new SettlementRules(RoundingMode.DOWN, RoundingMode.DOWN, onRefund), Clock.systemUTC()).recognize(7, START, notices::add);
     }
 
     int run() { return run(false); }
@@ -275,6 +276,32 @@ class RevenueReturnsTest {
         assertThat(rows(5)).containsExactly("CORRECT:100:1 0 500");
         back(i, 2, DAY.plusDays(6));
         assertThatThrownBy(this::run).hasMessageContaining("판 수량보다 많은");
+    }
+
+    @Test
+    @DisplayName("멈추지 않고 알리는 것: 열기 전에 받은 배송비를 돌려줌(상품 줄은 남음), 열기 전에 끝난 반품의 정정. 수량을 줄인 정정은 멈추지 않음 (23번이 찾음)")
+    void noticesOnly() {
+        LocalDateTime old = LocalDateTime.of(2026, 12, 20, 9, 0);
+        Item i = item(8, 10000, 0, 0, 2), j = item(9, 5000, 0, 0, 1);
+        event("DELIVERED", 1, i, old);
+        event("DELIVERED", 2, j, old);
+        ReturnDetail before = back(j, 1, old.plusDays(2));
+        correct(before, DAY).discountAmt = 1000;
+        back(i, 2, DAY).deliveryFeeRefundAmt = 3000;
+        run();
+        assertThat(rows(0)).containsExactly("PRE_OPENING_RETURN:3 -2 -20000");
+        assertThat(notices).hasSize(2).anyMatch(n -> n.contains("배송비를 돌려줌")).anyMatch(n -> n.contains("끝난 반품의 정정"));
+        items.clear();
+        events.clear();
+        details.clear();
+        ledger.clear();
+        Item k = item(8, 10000, 0, 0, 2);
+        event("DELIVERED", 1, k, DAY);
+        ReturnDetail c = correct(back(k, 2, DAY.plusDays(1)), DAY.plusDays(2));
+        c.qty = 1;
+        c.grossSalesAmt = 10000;
+        run();
+        assertThat(rows(1)).containsExactly("RETURN:1 -2 -20000", "CORRECT:101:1 1 10000");
     }
 
     @Test

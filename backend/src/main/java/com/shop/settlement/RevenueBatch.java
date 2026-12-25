@@ -44,7 +44,7 @@ public class RevenueBatch {
             for (List<Long> ids; !(ids = service.pendingOrders(from, first, after, ctx.pageSize())).isEmpty(); after = ids.getLast()) {
                 ctx.each(ids, String::valueOf, id -> {
                     try {
-                        return service.recognize(id, first) > 0 ? Outcome.SUCCESS : Outcome.SKIPPED;
+                        return service.recognize(id, first, why -> ctx.note("notices", Map.of("order_id", id, "why", why))) > 0 ? Outcome.SUCCESS : Outcome.SKIPPED;
                     } catch (RevenueService.UnclearException e) {
                         ctx.note("unclear", Map.of("order_id", id, "why", e.getMessage()));
                         return Outcome.failed("UNCLEAR");

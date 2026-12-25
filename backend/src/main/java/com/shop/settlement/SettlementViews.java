@@ -30,6 +30,8 @@ public final class SettlementViews {
         public LocalDateTime calculatedAt;
         /** 같은 달의 재고 월 마감. 재고 월 마감 기능이 없으면 null */
         public Boolean inventoryClosed;
+        /** 짝 계정이 정해지지 않아 전기 자료에 넣지 못한 금액. 살피지 않았으면 null */
+        public List<String> journalProblems;
     }
 
     public record Check(String checkCd, String levelCd, String messageCn) {}

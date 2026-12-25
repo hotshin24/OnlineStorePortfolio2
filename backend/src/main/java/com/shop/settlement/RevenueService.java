@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import java.util.stream.Collectors;
 
@@ -70,13 +71,17 @@ public class RevenueService {
         return mapper.findPendingOrders(from, first.atDay(1).atStartOfDay(), after, limit);
     }
 
-    /** 주문 하나 = 트랜잭션 하나. @return 넣은 줄 수 */
+    /**
+     * 주문 하나 = 트랜잭션 하나.
+     * @param notice 넣을 수 있는 줄은 넣었지만 사람이 알아야 하는 것. 주문을 멈추는 것은 UnclearException이다
+     * @return 넣은 줄 수
+     */
     @Transactional
-    public int recognize(long orderId, YearMonth first) {
+    public int recognize(long orderId, YearMonth first, Consumer<String> notice) {
         Order o = mapper.findOrder(orderId);
         if (o == null || !countable(o)) return 0;
         Map<Long, Item> items = mapper.findItems(orderId).stream().collect(Collectors.toMap(i -> i.orderItemId, i -> i));
-        Book book = new Book(o, mapper.findLines(orderId), items);
+        Book book = new Book(o, mapper.findLines(orderId), items, notice);
         LocalDateTime start = first.atDay(1).atStartOfDay();
         for (Event e : events(orderId, items, book, start)) {
             Item it = items.get(e.orderItemId);
@@ -98,10 +103,10 @@ public class RevenueService {
     /** 배송 완료, 되돌림, 반품을 기록한 차례로. 상품 → 이력 → 반품 순으로 읽으므로 반품이 상품보다 새것일 수는 있어도 옛것일 수는 없다 */
     private List<Event> events(long orderId, Map<Long, Item> items, Book book, LocalDateTime start) {
         List<Event> all = new ArrayList<>(mapper.findEvents(orderId));
-        Map<String, ReturnDetail> last = new HashMap<>();
+        Map<Long, Integer> known = new HashMap<>();   // 처음 줄의 수량. 정정은 기록만 고치므로 주문의 반품 수량은 처음 줄과 맞는다
         for (ReturnDetail d : mapper.findReturns(orderId)) {
             book.chains.computeIfAbsent(d.processKeyVal, k -> new ArrayList<>()).add(d);
-            last.put(d.processKeyVal, d);
+            if (d.correctionSn == 0 && d.claimItemId != null) known.merge(d.orderItemId, d.qty, Integer::sum);
             LocalDateTime at = d.correctionSn == 0 && rules.returnOnRefund() ? d.refundedAt : d.confirmedAt;
             if (at == null) continue;   // 환불한 날에 빼기로 했고 아직 환불 전
             Event e = new Event();
@@ -114,7 +119,6 @@ public class RevenueService {
             e.detail = d;
             all.add(e);
         }
-        Map<Long, Integer> known = last.values().stream().filter(d -> d.claimItemId != null).collect(Collectors.groupingBy(d -> d.orderItemId, Collectors.summingInt(d -> d.qty)));
         for (Item i : items.values()) if (i.returnedQty > known.getOrDefault(i.orderItemId, 0) && book.lastRecognition(i.orderItemId) != null)
             throw new UnclearException("금액 상세가 없는 반품이 있음: 주문 상품 " + i.orderItemId + " " + i.returnedQty + "/" + known.getOrDefault(i.orderItemId, 0));
         all.sort(Comparator.comparing((Event e) -> e.recordedAt).thenComparing(e -> e.sourceId));
@@ -249,7 +253,10 @@ public class RevenueService {
     private void corrected(Book b, Item it, Event e, Line root) {
         ReturnDetail d = e.detail, before = b.chains.get(d.processKeyVal).stream().filter(x -> x.correctionSn == d.correctionSn - 1).findFirst()
                 .orElseThrow(() -> new UnclearException("앞 줄이 없는 반품 정정: " + d.returnDetailId));
-        if (root == null) return;   // 처음 줄이 아직 들어가지 않음(환불 전)
+        if (root == null) {   // 처음 줄이 아직 들어가지 않았거나(환불 전), 장부를 열기 전에 끝난 반품이다
+            if (b.closedBefore.contains(d.processKeyVal)) b.notice.accept("장부를 열기 전에 끝난 반품의 정정이라 넣지 않음: 반품 상세 " + d.returnDetailId);
+            return;
+        }
         long gross = d.grossSalesAmt - before.grossSalesAmt, discount = d.discountAmt - before.discountAmt, point = d.pointAmt - before.pointAmt;
         int qty = d.qty - before.qty;
         String key = "CORRECT:" + root.revenueLedgerId + ":" + d.correctionSn;
@@ -306,7 +313,9 @@ public class RevenueService {
             if (take > 0) fee(b, "FEE_REFUND:" + f.revenueLedgerId + ":" + e.detail.refundRequestId, "DELIVERY_FEE", f.feeTypeCd, -take, e, f, e.detail);
             left -= Math.max(take, 0);
         }
-        if (left > 0) throw new UnclearException("돌려준 배송비가 매출로 넣은 배송비보다 많음: 주문 " + b.order.orderNo + " " + left);
+        // 장부를 열기 전의 배송비는 되돌릴 줄이 없다. 상품 줄은 넣고 알린다 (확정_판매후환불상세, 건수를 센 뒤 정함)
+        if (left > 0 && !b.old.isEmpty()) b.notice.accept("장부를 열기 전에 받은 배송비를 돌려줌, 넣지 않음: 주문 " + b.order.orderNo + " " + left);
+        else if (left > 0) throw new UnclearException("돌려준 배송비가 매출로 넣은 배송비보다 많음: 주문 " + b.order.orderNo + " " + left);
     }
 
     /** 상세의 금액을 뺀다. 부가세는 고객에게 남은 매출의 부가세가 줄어든 만큼이라 다 반품하면 합이 0이다 @param left 남은 매출. 장부를 열기 전 판매면 null */
@@ -357,10 +366,14 @@ public class RevenueService {
         /** 반품 처리 키마다 처음 줄과 정정 줄 */
         final Map<String, List<ReturnDetail>> chains = new HashMap<>();
         final Map<Long, Item> items;
+        final Consumer<String> notice;
+        /** 장부를 열기 전에 끝난 반품의 처리 키 */
+        final Set<String> closedBefore = new HashSet<>();
         int added;
 
-        Book(Order order, List<Line> lines, Map<Long, Item> items) {
+        Book(Order order, List<Line> lines, Map<Long, Item> items, Consumer<String> notice) {
             this.items = items;
+            this.notice = notice;
             this.order = order;
             this.lines = new ArrayList<>(lines);
         }
@@ -368,7 +381,10 @@ public class RevenueService {
         void beforeBooks(Item it, Event e) {
             if ("DELIVERED".equals(e.kind)) old.put(it.orderItemId, e);
             else if ("REVERTED".equals(e.kind)) old.remove(it.orderItemId);
-            else if (e.detail.correctionSn == 0) oldReturned.merge(it.orderItemId, e.qty, Integer::sum);
+            else if (e.detail.correctionSn == 0) {
+                oldReturned.merge(it.orderItemId, e.qty, Integer::sum);
+                closedBefore.add(e.detail.processKeyVal);
+            }
         }
 
         /** 장부를 열기 전에 배송 완료된 상품 가운데 지금 고객에게 남은 수량 */

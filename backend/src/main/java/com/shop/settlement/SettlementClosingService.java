@@ -32,19 +32,21 @@ public class SettlementClosingService {
     private final SettlementQueryService query;
     private final ItemCostService costs;
     private final RevenueService revenue;
+    private final JournalService journals;
     private final StatusHistory history;
     private final Clock clock;
 
-    public SettlementClosingService(SettlementClosingMapper mapper, SettlementQueryService query, ItemCostService costs, RevenueService revenue, StatusHistory history, Clock clock) {
+    public SettlementClosingService(SettlementClosingMapper mapper, SettlementQueryService query, ItemCostService costs, RevenueService revenue, JournalService journals, StatusHistory history, Clock clock) {
         this.mapper = mapper;
         this.query = query;
         this.costs = costs;
         this.revenue = revenue;
+        this.journals = journals;
         this.history = history;
         this.clock = clock;
     }
 
-    /** 그 달의 원가와 월 매출을 다시 만들고 가마감한다. 하나라도 실패하면 모두 되돌린다. @param adminId 배치가 하면 null @return 정산 달 번호 */
+    /** 그 달의 원가와 월 매출을 전기 자료를 다시 만들고 가마감한다. 하나라도 실패하면 모두 되돌린다. @param adminId 배치가 하면 null @return 정산 달 번호 */
     @Transactional
     public long preClose(YearMonth ym, Long adminId, Long rowVer) {
         List<Month> all = mapper.lockMonths();
@@ -56,6 +58,7 @@ public class SettlementClosingService {
         if (u.cnt > 0) throw state("받지 못한 상품을 환불했는데 매출에서 빼지 않은 주문 상품이 " + u.cnt + "건, " + String.format("%,d", u.amt) + "원 있습니다. 이 환불을 적는 방법이 정해진 뒤에 가마감할 수 있습니다.");
         costs.prepare(ym);
         revenue.aggregate(m.closingYm);   // 원가를 채운 뒤에 더해야 월 매출의 원가가 맞다
+        journals.build(ym, m.settlementClosingId);
         Change c = change(m, adminId, null);
         return done(mapper.preClose(c), m, "PRE_CLOSED", null, c.at);
     }
@@ -92,6 +95,7 @@ public class SettlementClosingService {
     public long handOver(YearMonth ym, long adminId, long rowVer) {
         Month m = find(mapper.lockMonths(), ym, "CLOSED", rowVer);
         if (m.handedOverAt != null) throw state("이미 회계에 넘긴 달입니다.");
+        if (JournalPolicy.load(JournalPolicy.CURRENT).draft()) throw state("계정 기준이 회계 검토 전이라 회계에 넘길 수 없습니다.");
         int unmapped = mapper.countUnmappedAccounts(m.settlementClosingId);
         if (unmapped > 0) throw state("회계 시스템의 계정 번호가 정해지지 않은 줄이 " + unmapped + "개 있습니다.");
         RowVersions.requireUpdated(mapper.handOver(change(m, adminId, null)), TABLE, m.settlementClosingId);

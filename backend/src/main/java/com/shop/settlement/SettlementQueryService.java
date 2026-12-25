@@ -39,8 +39,10 @@ public class SettlementQueryService {
     private final SettlementSource source;
     private final Clock clock;
     private final ObjectProvider<InventoryClosingStatus> inventoryClosing;
+    private final JournalService journals;
 
-    public SettlementQueryService(SettlementMapper mapper, SettlementSource source, Clock clock, ObjectProvider<InventoryClosingStatus> inventoryClosing) {
+    public SettlementQueryService(SettlementMapper mapper, SettlementSource source, Clock clock, ObjectProvider<InventoryClosingStatus> inventoryClosing, JournalService journals) {
+        this.journals = journals;
         this.inventoryClosing = inventoryClosing;
         this.mapper = mapper;
         this.source = source;
@@ -57,7 +59,7 @@ public class SettlementQueryService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ClosingDetail closing(String ym, List<String> permissions) {
         Closing c = find(ym);
-        Facts f = facts(c.closingYm);
+        Facts f = withJournals(c, facts(c.closingYm));
         List<Check> checks = checks(c, f);
         ClosingRow r = row(c, f);
         return new ClosingDetail(SettlementViews.DB, source.fakeVendorYn(), r.closingYm(), r.settlementClosingStatusCd(), r.preClosedAt(), r.preClosedByAdminNm(), r.closedAt(), r.closedByAdminNm(),
@@ -81,7 +83,16 @@ public class SettlementQueryService {
     }
 
     /** 마감하는 트랜잭션이 달을 잠근 뒤 다시 보는 까닭 */
-    List<Check> checksNow(String ym) { return checks(mapper.findClosing(ym), facts(ym)); }
+    List<Check> checksNow(String ym) {
+        Closing c = mapper.findClosing(ym);
+        return checks(c, withJournals(c, facts(ym)));
+    }
+
+    /** 원천을 다시 세므로 한 달을 볼 때만. 미마감이면 아직 만들지 않은 것이라 살피지 않는다 */
+    private Facts withJournals(Closing c, Facts f) {
+        if (!"OPEN".equals(c.settlementClosingStatusCd)) f.journalProblems = journals.compute(YearMonth.of(Integer.parseInt(c.closingYm.substring(0, 4)), Integer.parseInt(c.closingYm.substring(4))), JournalPolicy.CURRENT).problems();
+        return f;
+    }
 
     int openDifferenceCnt(String ym) { return facts(ym).openDifferenceCnt; }
 
@@ -111,6 +122,7 @@ public class SettlementQueryService {
         out.add(f.journalRowCnt == 0 ? new Check("JOURNAL_BALANCE", "CLOSE", "이 달의 집계와 전기 자료를 아직 만들지 않았습니다.")
                 : f.debitTotalAmt != f.creditTotalAmt ? new Check("JOURNAL_BALANCE", "CLOSE", "차변과 대변의 합이 " + String.format("%,d", Math.abs(f.debitTotalAmt - f.creditTotalAmt)) + "원 다릅니다.")
                 : new Check("JOURNAL_BALANCE", "OK", "차변과 대변의 합이 같습니다."));
+        if (f.journalProblems != null && !f.journalProblems.isEmpty()) out.add(new Check("JOURNAL_UNMAPPED", "CLOSE", "계정이 정해지지 않아 전기 자료에 넣지 못한 금액이 있습니다: " + String.join(", ", f.journalProblems)));
         out.add(f.openDifferenceCnt > 0 ? new Check("OPEN_DIFFERENCE", "MEMO", "풀리지 않은 대사 차이가 " + f.openDifferenceCnt + "건 있습니다. 마감하려면 까닭을 적어야 합니다.")
                 : new Check("OPEN_DIFFERENCE", "OK", "풀리지 않은 대사 차이가 없습니다."));
         if (f.olderOpenDifferenceCnt > 0) out.add(new Check("OLDER_OPEN_DIFFERENCE", "NOTE", "앞선 달의 풀리지 않은 차이가 " + f.olderOpenDifferenceCnt + "건 있습니다."));
