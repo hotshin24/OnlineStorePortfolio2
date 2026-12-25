@@ -155,7 +155,7 @@
         SELECT LANDED_COST_CHARGE_ID FROM SCM_LANDED_COST_CHARGE WHERE BILLING_VENDOR_ID = #{billingVendorId} AND LANDED_COST_TYPE_CD = #{landedCostTypeCd} AND EVIDENCE_NO = #{evidenceNo} AND EVIDENCE_LINE_SN = #{evidenceLineSn}
            AND CHARGE_STATUS_CD &lt;&gt; 'CANCELED' LIMIT 1
     </select>
-    <!-- 그 선적(또는 발주)의 원가 행을 상태와 상관없이 잠그고 읽는다. 원가 확정과 겹치면 한쪽이 기다려, 청구가 어느 쪽에도 안 잡히는 일이 없다 (28번과 약속).
+    <!-- 그 선적(또는 발주)의 원가 행을 상태와 상관없이 잠그고 읽는다. 청구가 다 모이면 같은 트랜잭션이 원가를 확정하므로 처음부터 배타로 잡는다(공유로 잡고 올리면 검수와 교착). 원가 확정과 겹치면 한쪽이 기다려, 청구가 어느 쪽에도 안 잡히는 일이 없다 (28번과 약속).
          되돌린 입고 줄의 원가는 확정이어도 세지 않는다 -->
     <select id="lockReceiptCosts" resultType="string">
         SELECT CASE WHEN c.COST_STATUS_CD = 'CONFIRMED' AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = c.RECEIPT_LINE_ID) THEN 'Y' ELSE 'N' END
@@ -164,7 +164,7 @@
             <when test="shipmentId != null">WHERE c.CARGO_SHIPMENT_ITEM_ID IN (SELECT i.CARGO_SHIPMENT_ITEM_ID FROM SCM_CARGO_SHIPMENT_ITEM i WHERE i.CARGO_SHIPMENT_ID = #{shipmentId})</when>
             <otherwise>WHERE c.PURCHASE_ORDER_LINE_ID IN (SELECT l.PURCHASE_ORDER_LINE_ID FROM SCM_PURCHASE_ORDER_LINE l WHERE l.PURCHASE_ORDER_ID = #{orderId})</otherwise>
           </choose>
-         ORDER BY c.RECEIPT_COST_ID FOR SHARE OF c
+         ORDER BY c.RECEIPT_COST_ID FOR UPDATE OF c
     </select>
     <select id="findCharges" resultType="map">
         SELECT c.LANDED_COST_CHARGE_ID, c.BILLING_VENDOR_ID, v.VENDOR_NM AS BILLING_VENDOR_NM, c.LANDED_COST_TYPE_CD, c.CARGO_SHIPMENT_ID, s.BILL_OF_LADING_NO, o.PURCHASE_ORDER_NO, c.CURRENCY_CD, c.CHARGE_FOREIGN_AMT, c.EXCHANGE_RATE_VAL,

@@ -36,7 +36,7 @@ import java.util.TreeMap;
 @Transactional(propagation = Propagation.MANDATORY)
 public class LandedCostAllocator {
 
-    static final String AMT = "금액", CHARGES = "청구";
+    static final String AMT = "금액", CHARGES = "청구", ESTIMATE = "추정", APPROVED_BY = "승인관리자", PAST = "지난추정";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final LandedCostMapper mapper;
@@ -53,6 +53,7 @@ public class LandedCostAllocator {
     /** 확정하려는 원가 행의 부대비 칸을 채운다 (저장은 부른 쪽이). 다시 확정하는 행이면 새로 센다 */
     void fill(ReceiptCostRow c) {
         ObjectNode out = JSON.createObjectNode();
+        JsonNode old = c.landedCostJson == null ? null : JSON.readTree(c.landedCostJson);
         BigDecimal sum = BigDecimal.ZERO;
         for (Map.Entry<String, List<LandedCostChargeRow>> g : groups(c).entrySet()) {
             List<LandedCostChargeRow> cs = g.getValue();
@@ -77,10 +78,23 @@ public class LandedCostAllocator {
             n.put(AMT, share);
             ArrayNode ids = n.putArray(CHARGES);
             cs.forEach(x -> ids.add(x.landedCostChargeId));
+            if (old != null && old.get(g.getKey()) != null) keep(old.get(g.getKey()), n);
             sum = sum.add(share);
+        }
+        // 해상으로 추정했는데 항공 청구가 온 것처럼 유형이 달라져도 추정의 기록은 금액 없이 남긴다
+        if (old != null) for (Map.Entry<String, JsonNode> e : old.properties()) if (out.get(e.getKey()) == null) {
+            ObjectNode n = JSON.createObjectNode();
+            keep(e.getValue(), n);
+            if (!n.isEmpty()) out.set(e.getKey(), n);
         }
         c.landedCostJson = out.isEmpty() ? null : JSON.writeValueAsString(out);
         c.landedCostAmt = sum;
+    }
+
+    /** 금액은 청구로 바뀌어도 추정과 그 판단의 기록은 옮긴다 (WC-456 A). 승인받지 못한 채 청구가 온 추정도 남는다 */
+    private static void keep(JsonNode from, ObjectNode to) {
+        if (from.get(ESTIMATE) != null) to.set(ESTIMATE, from.get(ESTIMATE));
+        if (from.get(PAST) != null) to.set(PAST, from.get(PAST));
     }
 
     /** 원가 행을 저장한 뒤: 다 나눈 묶음의 청구는 배분 완료로, 입고 정정으로 다시 모자라진 묶음은 받음으로 */
@@ -128,6 +142,7 @@ public class LandedCostAllocator {
     private static BigDecimal amountOf(Object json, String type, List<LandedCostChargeRow> cs) {
         JsonNode n = json == null ? null : JSON.readTree(json.toString()).get(type);
         if (n == null) return null;
+        if (n.get(CHARGES) == null) return null;   // 청구 없이 추정만 있음
         for (JsonNode id : n.get(CHARGES)) if (cs.stream().anyMatch(x -> x.landedCostChargeId == id.asLong())) return new BigDecimal(n.get(AMT).asString());
         return null;
     }

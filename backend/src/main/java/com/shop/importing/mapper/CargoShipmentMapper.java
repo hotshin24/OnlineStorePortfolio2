@@ -67,7 +67,7 @@ public interface CargoShipmentMapper {
 
     Long findDuplicateCharge(LandedCostChargeRow row);
 
-    /** 원가 행마다 확정(되돌리지 않은)이면 Y. 원가 행을 공유로 잠근다 */
+    /** 원가 행마다 확정(되돌리지 않은)이면 Y. 원가 행을 배타로 잠근다 */
     List<String> lockReceiptCosts(@Param("shipmentId") Long shipmentId, @Param("orderId") Long orderId);
 
     List<Map<String, Object>> findCharges(@Param("shipmentId") Long shipmentId, @Param("orderNo") String orderNo);

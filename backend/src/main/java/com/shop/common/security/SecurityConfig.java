@@ -19,7 +19,7 @@ import org.springframework.security.web.SecurityFilterChain;
  * 관리자 경로 /api/admin/**는 관리자 설계대로 DB 세션 쿠키 + CSRF (IM-115 A, IM-123 A, admin.web.AdminSecurityConfig, @Order(2)).
  */
 @Configuration
-@EnableConfigurationProperties({JwtProperties.class, CryptoProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, CryptoProperties.class, com.shop.common.crypto.ProofProperties.class})
 public class SecurityConfig {
 
     /** 비밀번호 해시 Argon2id (공통 결정 5번, IM-22 A). 비용 값은 Spring Security 5.8 기본값(메모리 16MB, 반복 2). */

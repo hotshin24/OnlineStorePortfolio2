@@ -90,6 +90,22 @@ public class ActionLogWriter {
         mapper.insertActionLog(r);
     }
 
+    /** 막힌 일. 업무는 되돌려지므로 따로 커밋한다 (승인한 계좌와 달라 지급을 막음, WC-457 A) */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void writeFailed(long adminUserId, String actionTypeCd, String screenFunctionCd, String referenceJson, LocalDateTime at, String targetTableNm, long targetId) {
+        ActionLogRow r = new ActionLogRow();
+        r.loggedAt = at;
+        r.adminUserId = adminUserId;
+        r.actionTypeCd = actionTypeCd;
+        r.screenFunctionCd = screenFunctionCd;
+        r.targetTableNm = targetTableNm;
+        r.targetRowId = targetId;
+        r.requestIp = "-";
+        r.resultCd = "FAILED";
+        r.referenceJson = referenceJson;
+        mapper.insertActionLog(r);
+    }
+
     private long insertWithReason(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
                                   String reasonDesc, LocalDateTime at, String targetTable, Long targetRowId) {
         ActionLogRow r = new ActionLogRow();
