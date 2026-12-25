@@ -21,8 +21,6 @@ public interface CargoLossClaimMapper {
 
     String findLastNo(@Param("prefix") String prefix);
 
-    long sumClaimedQty(@Param("shipmentId") long shipmentId, @Param("typeCd") String typeCd, @Param("itemId") long itemId, @Param("exceptId") long exceptId);
-
     /** 같은 상품을 같은 유형으로 청구한 살아 있는 청구. 취소와 덜 받고 종결은 뺀다 */
     String findLiveClaimNo(@Param("shipmentId") long shipmentId, @Param("typeCd") String typeCd, @Param("itemId") long itemId, @Param("exceptId") long exceptId);
 

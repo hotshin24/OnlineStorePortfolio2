@@ -13,11 +13,6 @@
     </update>
     <select id="findShipmentId" resultType="long">SELECT CARGO_SHIPMENT_ID FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_NO = #{no}</select>
     <select id="findLastNo" resultType="string">SELECT MAX(CARGO_LOSS_CLAIM_NO) FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_NO LIKE CONCAT(#{prefix}, '%')</select>
-    <!-- 같은 유형으로 이미 청구한 수량. 선적 행을 잠근 뒤에 읽는다 -->
-    <select id="sumClaimedQty" resultType="long">
-        SELECT COALESCE(SUM(j.Q), 0) FROM SCM_CARGO_LOSS_CLAIM c JOIN JSON_TABLE(c.LOSS_ITEM_JSON, '$[*]' COLUMNS (IT BIGINT PATH '$.cargoShipmentItemId', Q INT PATH '$.lostQty')) j
-         WHERE c.CARGO_SHIPMENT_ID = #{shipmentId} AND c.LOSS_CLAIM_TYPE_CD = #{typeCd} AND c.LOSS_CLAIM_STATUS_CD &lt;&gt; 'CANCELED' AND j.IT = #{itemId} AND c.CARGO_LOSS_CLAIM_ID &lt;&gt; #{exceptId}
-    </select>
     <select id="findLiveClaimNo" resultType="string">
         SELECT MIN(c.CARGO_LOSS_CLAIM_NO) FROM SCM_CARGO_LOSS_CLAIM c JOIN JSON_TABLE(c.LOSS_ITEM_JSON, '$[*]' COLUMNS (IT BIGINT PATH '$.cargoShipmentItemId')) j
          WHERE c.CARGO_SHIPMENT_ID = #{shipmentId} AND c.LOSS_CLAIM_TYPE_CD = #{typeCd} AND c.LOSS_CLAIM_STATUS_CD NOT IN ('CANCELED', 'CLOSED_SHORT') AND j.IT = #{itemId} AND c.CARGO_LOSS_CLAIM_ID &lt;&gt; #{exceptId}

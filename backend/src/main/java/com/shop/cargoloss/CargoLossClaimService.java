@@ -121,8 +121,7 @@ public class CargoLossClaimService {
             if (at == null) throw invalid("이 배에 실은 상품이 아니거나 두 번 적었습니다: " + i.cargoShipmentItemId());
             String same = mapper.findLiveClaimNo(c.cargoShipmentId, c.lossClaimTypeCd, at.cargoShipmentItemId, selfId);
             if (same != null) throw new BusinessException(ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT, "이 상품은 같은 유형으로 이미 청구했습니다: " + same, Map.of("cargoLossClaimNo", same));
-            long left = at.shippedQty - mapper.sumClaimedQty(c.cargoShipmentId, c.lossClaimTypeCd, at.cargoShipmentItemId, selfId);
-            if (i.lostQty() == null || i.lostQty() < 1 || i.lostQty() > left) throw new BusinessException(ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID, "더 청구할 수 있는 수량은 " + left + "개입니다.", Map.of("availableQty", left));
+            if (i.lostQty() == null || i.lostQty() < 1 || i.lostQty() > at.shippedQty) throw new BusinessException(ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID, "청구할 수 있는 수량은 실은 " + at.shippedQty + "개까지입니다.", Map.of("availableQty", at.shippedQty));
             BigDecimal amt = i.claimForeignAmt();
             if (amt == null || amt.signum() <= 0 || amt.stripTrailingZeros().scale() > ("KRW".equals(c.currencyCd) ? 0 : ExchangeRateService.digits(c.currencyCd)) || amt.compareTo(new BigDecimal("100000000000")) > 0) throw invalid("상품마다 청구할 금액을 바르게 적어 주세요.");
             items.addObject().put("cargoShipmentItemId", at.cargoShipmentItemId).put("lostQty", i.lostQty()).put("claimForeignAmt", amt).putNull("adjustmentLedgerId");

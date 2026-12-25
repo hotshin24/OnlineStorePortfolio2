@@ -336,6 +336,10 @@ class ForeignPurchaseTest extends PayableTestSupport {
         assertThat((List<?>) d.get("otherClaims")).hasSize(1);
         assertThat(claims.evidenceFile(no, 1)).isEqualTo(PDF);
         assertThat(((List<?>) claims.list("DRAFT", null, s[0], 60, 1, 50).get("items"))).hasSize(1);
+
+        // 덜 받고 종결한 청구는 살아 있는 청구가 아니다. 종결의 API는 정산 서버 뒤에 생기므로 여기서는 행을 바꾼다
+        jdbc.update("UPDATE SCM_CARGO_LOSS_CLAIM SET LOSS_CLAIM_STATUS_CD = 'CLOSED_SHORT', CLOSED_AT = ?, CLOSE_REASON_CN = '잘못 청구함', CLOSE_APPROVED_BY_ADMIN_USER_ID = ? WHERE CARGO_LOSS_CLAIM_NO = ?", NOW, BOSS, no);
+        assertThat(as(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 60, "900")))).isNotEqualTo(no);
     }
 
     @Test
