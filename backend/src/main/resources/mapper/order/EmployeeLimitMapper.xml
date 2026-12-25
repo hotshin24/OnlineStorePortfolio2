@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.order.mapper.EmployeeLimitMapper">
+
+    <sql id="cols">EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID, MEMBER_ID, DISCOUNT_YEAR_VAL, LIMIT_STATUS_CD, BASE_DISCOUNT_LIMIT_AMT, ANNUAL_DISCOUNT_LIMIT_AMT, RESERVED_DISCOUNT_AMT,
+        USED_DISCOUNT_AMT, MERGED_USED_DISCOUNT_AMT, MERGED_INTO_DISCOUNT_LIMIT_ID, LIMIT_GRANTED_AT</sql>
+    <sql id="touch">UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = #{employeeAnnualDiscountLimitId}</sql>
+
+    <select id="findEligibility" resultType="com.shop.order.mapper.EmployeeLimitMapper$Eligibility">
+        SELECT EMPLOYEE_YN, EMPLOYEE_REVERIFICATION_DUE_DT, COUPON_POINT_RESTRICTED_YN, RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <select id="findByYear" resultType="com.shop.order.mapper.EmployeeLimitMapper$Limit">
+        SELECT <include refid="cols"/> FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT WHERE MEMBER_ID = #{memberId} AND DISCOUNT_YEAR_VAL = #{year}
+    </select>
+
+    <select id="find" resultType="com.shop.order.mapper.EmployeeLimitMapper$Limit">
+        SELECT <include refid="cols"/> FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT WHERE EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = #{id}
+    </select>
+
+    <select id="lock" resultType="com.shop.order.mapper.EmployeeLimitMapper$Limit">
+        SELECT <include refid="cols"/> FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT
+         WHERE EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID IN <foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach>
+         ORDER BY EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID FOR UPDATE
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="employeeAnnualDiscountLimitId">
+        INSERT INTO MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT (MEMBER_ID, DISCOUNT_YEAR_VAL, LIMIT_STATUS_CD, STATUS_CHANGED_AT, BASE_DISCOUNT_LIMIT_AMT, ANNUAL_DISCOUNT_LIMIT_AMT, LIMIT_GRANTED_AT,
+                                                        CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{discountYearVal}, 'AVAILABLE', #{limitGrantedAt}, #{baseDiscountLimitAmt}, #{baseDiscountLimitAmt}, #{limitGrantedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 행 버전은 관리자가 고칠 때만 올린다 -->
+    <update id="reserve">
+        UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET RESERVED_DISCOUNT_AMT = RESERVED_DISCOUNT_AMT + #{amt}, <include refid="touch"/>
+           AND LIMIT_STATUS_CD = 'AVAILABLE' AND ANNUAL_DISCOUNT_LIMIT_AMT - RESERVED_DISCOUNT_AMT - USED_DISCOUNT_AMT - MERGED_USED_DISCOUNT_AMT &gt;= #{amt}
+    </update>
+
+    <update id="confirm">
+        UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET RESERVED_DISCOUNT_AMT = RESERVED_DISCOUNT_AMT - #{amt}, USED_DISCOUNT_AMT = USED_DISCOUNT_AMT + #{amt}, LAST_USED_AT = #{at}, <include refid="touch"/>
+           AND RESERVED_DISCOUNT_AMT &gt;= #{amt}
+    </update>
+
+    <update id="release">
+        UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET RESERVED_DISCOUNT_AMT = RESERVED_DISCOUNT_AMT - #{amt}, <include refid="touch"/> AND RESERVED_DISCOUNT_AMT &gt;= #{amt}
+    </update>
+
+    <update id="restore">
+        UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET USED_DISCOUNT_AMT = USED_DISCOUNT_AMT - #{amt}, RESTORED_DISCOUNT_AMT = RESTORED_DISCOUNT_AMT + #{amt}, <include refid="touch"/>
+           AND USED_DISCOUNT_AMT &gt;= #{amt}
+    </update>
+
+    <update id="reduceMerged">
+        UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET MERGED_USED_DISCOUNT_AMT = MERGED_USED_DISCOUNT_AMT - #{amt}, <include refid="touch"/> AND MERGED_USED_DISCOUNT_AMT &gt;= #{amt}
+    </update>
+
+    <select id="findOrderUse" resultType="com.shop.order.mapper.EmployeeLimitMapper$OrderUse">
+        SELECT o.MEMBER_ID, m.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID AS LIMIT_ID, o.EMPLOYEE_DISCOUNT_AMT AS DISCOUNT_AMT
+          FROM ORD_ORDER o JOIN ORD_MEMBER_ORDER_DETAIL m ON m.ORDER_ID = o.ORDER_ID WHERE o.ORDER_ID = #{orderId} AND o.EMPLOYEE_DISCOUNT_AMT &gt; 0
+    </select>
+
+    <sql id="item">
+        SELECT o.MEMBER_ID, d.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID AS LIMIT_ID, d.ITEM_EMPLOYEE_DISCOUNT_AMT AS DISCOUNT_AMT, d.ORDER_QTY, d.CANCELED_QTY + d.RETURNED_QTY AS ENDED_QTY
+          FROM ORD_ORDER_ITEM i JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+    </sql>
+    <select id="findItemUse" resultType="com.shop.order.mapper.EmployeeLimitMapper$ItemUse"><include refid="item"/> WHERE i.ORDER_ITEM_ID = #{orderItemId} AND d.ITEM_EMPLOYEE_DISCOUNT_AMT &gt; 0</select>
+    <select id="findOrderItemUses" resultType="com.shop.order.mapper.EmployeeLimitMapper$ItemUse"><include refid="item"/> WHERE i.ORDER_ID = #{orderId} AND d.ITEM_EMPLOYEE_DISCOUNT_AMT &gt; 0</select>
+</mapper>

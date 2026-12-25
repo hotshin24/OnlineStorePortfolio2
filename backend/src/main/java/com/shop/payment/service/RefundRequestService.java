@@ -41,8 +41,10 @@ public class RefundRequestService {
     private final BusinessCalendar calendar;
     private final com.shop.payment.point.PointLedgerService points;
     private final com.shop.payment.point.PurchasePoints earn;
+    private final com.shop.order.discount.EmployeeLimits employees;
 
-    public RefundRequestService(RefundMapper mapper, RefundProcessor processor, BusinessCalendar calendar, com.shop.payment.point.PointLedgerService points, com.shop.payment.point.PurchasePoints earn) {
+    public RefundRequestService(RefundMapper mapper, RefundProcessor processor, BusinessCalendar calendar, com.shop.payment.point.PointLedgerService points, com.shop.payment.point.PurchasePoints earn, com.shop.order.discount.EmployeeLimits employees) {
+        this.employees = employees;
         this.points = points;
         this.earn = earn;
         this.calendar = calendar;
@@ -96,6 +98,7 @@ public class RefundRequestService {
         if (in.orderAllCanceled()) amount += Math.max(0, b.netDeliveryFeeAmt);
         PointShare back = pointShare(b.orderItemId, in.qty(), true);
         if (amount <= 0 && back.total() == 0) {
+            employees.ended(b.orderItemId, in.qty());
             earn.ended(b.orderItemId, in.qty(), key, null);
             return null;
         }
@@ -106,6 +109,7 @@ public class RefundRequestService {
         r.sourceShipmentRequestItemId = in.shipmentRequestItemId();
         r.outOfStockProcessKeyVal = in.shortageKey();
         insert(r, pay, Math.max(0, amount), back, pay.approvedAt.toLocalDate(), now);
+        employees.ended(b.orderItemId, in.qty());
         earn.ended(b.orderItemId, in.qty(), key, r.refundRequestId);
         return r;
     }
@@ -166,6 +170,7 @@ public class RefundRequestService {
      */
     public RefundRequestRow createMissing(long orderItemId, long shipmentRequestItemId, String processKey, MissingQuote quote, LocalDateTime now) {
         if (quote.refundAmt() <= 0 && quote.points().total() == 0) {
+            employees.ended(orderItemId, quote.qty());
             earn.ended(orderItemId, quote.qty(), processKey, null);
             return null;
         }
@@ -178,6 +183,7 @@ public class RefundRequestService {
         r.sourceShipmentRequestItemId = shipmentRequestItemId;
         r.outOfStockProcessKeyVal = processKey;
         insert(r, pay, quote.refundAmt(), quote.points(), pay.approvedAt.toLocalDate(), now);
+        employees.ended(orderItemId, quote.qty());
         earn.ended(orderItemId, quote.qty(), processKey, r.refundRequestId);   // 고객이 받지 못한 상품이라 거두지 못한 금액은 환불에서 빼지 않는다
         return r;
     }
@@ -252,6 +258,7 @@ public class RefundRequestService {
         RefundRequestRow same = mapper.findRefundByKey(key);
         if (same != null) return same;
         if (quote.refundAmt() <= 0 && quote.points().total() == 0) {
+            employees.ended(orderItemId, quote.qty());
             earn.ended(orderItemId, quote.qty(), key, null);
             return null;
         }
@@ -261,6 +268,7 @@ public class RefundRequestService {
         r.refundRequestKeyVal = key;
         r.paymentRefundReasonCd = "CUSTOMER_WITHDRAWAL_REFUND";
         insert(r, mapper.findApprovedOrderPayment(b.orderId), quote.refundAmt(), quote.points(), arrivedDt, now);
+        employees.ended(orderItemId, quote.qty());
         earn.ended(orderItemId, quote.qty(), key, r.refundRequestId);
         return r;
     }

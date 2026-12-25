@@ -45,10 +45,12 @@ public class OrderCancelService {
 
     private final com.shop.order.discount.OrderCoupons coupons;
     private final com.shop.order.discount.OrderPoints points;
+    private final com.shop.order.discount.EmployeeLimits employees;
 
     public OrderCancelService(OrderMapper mapper, OrderSummaryWriter summary, ShipmentRequestService requests,
                               StockCommitmentService commitments, RefundRequestService refunds, Clock clock,
-            com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points) {
+            com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points, com.shop.order.discount.EmployeeLimits employees) {
+        this.employees = employees;
         this.points = points;
         this.coupons = coupons;
         this.mapper = mapper;
@@ -85,6 +87,7 @@ public class OrderCancelService {
         keyByItem.forEach((id, key) -> release.add(new ReleaseLine(id, null, key)));
         if (!release.isEmpty()) commitments.release(release, ReleaseReason.ORDER_CANCELED);
         RefundRequestService.PointShare back = refunds.pointsLeft(orderId);   // 취소 수량을 바꾸기 전에
+        long employeeBack = employees.left(orderId);
         // 주문 상품
         for (OrderShipmentItem it : open) {
             OrderItemShortageChange c = new OrderItemShortageChange();
@@ -107,6 +110,7 @@ public class OrderCancelService {
             it.orderItemStatusCd = "CANCELED";
             it.canceledQty = it.orderQty;
         }
+        employees.canceled(orderId, employeeBack);
         coupons.ended(orderId, o.memberId, items, false, now);   // 이 주문에 쓴 쿠폰을 돌려준다 (PM-13 A). 회원 공유 잠금은 재고 앞에서 잡았다
         summary.resummarize(o, items);
         refunds.createCustomerCancel(orderId, back, now);

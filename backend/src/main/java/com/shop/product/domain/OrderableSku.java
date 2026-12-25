@@ -40,6 +40,7 @@ public class OrderableSku {
     public Integer dailyLimitQty;
     public Integer perMemberTotalLimitQty;
     public String gradeDiscountExcludedYn;
+    public String employeeDiscountExcludedYn;
     public String pointEarnExcludedYn;
     public String consumerWithdrawalRestrictionCd;
     public String consumerWithdrawalRestrictionNoticeCn;

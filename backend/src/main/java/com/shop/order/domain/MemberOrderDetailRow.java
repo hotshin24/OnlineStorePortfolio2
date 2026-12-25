@@ -24,4 +24,13 @@ public class MemberOrderDetailRow extends Audited {
     public String orderManualGradeYn;
     public LocalDate orderManualGradeEndDt;
     public LocalDate orderManualVipEndDt;
+    /** 자격을 보지 않은 주문은 아래가 모두 null */
+    public String orderEmployeeYn;
+    public LocalDate orderEmployeeReverificationDueDt;
+    public String orderCouponPointRestrictedYn;
+    public Long orderRecentTwelveMonthPurchaseConfirmedAmt;
+    public Long employeeAnnualDiscountLimitId;
+    public Long orderEmployeeAnnualLimitAmt;
+    public Long employeeUsedBeforeOrderAmt;
+    public String employeeDiscountResultCd;
 }
