@@ -74,6 +74,8 @@ def parse_alter(sql, tabs, name):
                     s.cols = dict(it[:i] + [(n, a.group(2))] + it[i:])
                 else: assert n in s.cols; s.cols[n] = a.group(2)
                 continue
+            a = re.match(r'DROP COLUMN (\w+)$', l)
+            if a: del s.cols[a.group(1)]; continue
             a = re.match(r'DROP CHECK (\w+)$', l)
             if a: del s.cks[a.group(1)]; continue
             a = re.match(r'DROP (?:KEY|INDEX) (\w+)$', l)
@@ -265,8 +267,9 @@ def build(g, units, folder):
             for (k, n), ls in d.items():
                 if '*' not in pick and n not in pick: continue
                 used.add((t, n))
-                if k == '막음': bad.append(f"{u['file']}: {t}.{n}: {ls[0]}"); continue
-                acts += [(0 if l.startswith('DROP') else 1 if 'COLUMN' in l else 2, l) for l in ls]
+                if k == '막음' and (t, n) in u.get('drops', []): ls = [f'DROP COLUMN {n}']
+                elif k == '막음': bad.append(f"{u['file']}: {t}.{n}: {ls[0]}"); continue
+                acts += [(0 if re.match('DROP (?:CHECK|KEY)', l) else 1 if 'COLUMN' in l else 2, l) for l in ls]
             for n in pick - {'*'} - {n for _k, n in d}: bad.append(f"{u['file']}: 바뀐 것이 없는데 changes에 있음 {t}.{n}")
             fill = u.get('fill', {}).get(t)   # 있던 행을 새 규칙에 맞게 채우는 UPDATE. 칸 더하기 → 채우기 → 규칙 걸기
             if fill:
