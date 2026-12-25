@@ -152,8 +152,8 @@ public class AiRunService {
         this.states = states.orderedStream().toList();
     }
 
-    /** 실제 모델은 고객에게 따로 열어야 한다. 요청의 어떤 값으로도 바꿀 수 없다 */
-    private boolean closed(AiSubject subject, AiDefinition d) { return closed(subject, d.vendor(), props.openToCustomers()); }
+    /** 1:1을 숨긴 도우미이거나 (관리자글-1 A), 고객에게 아직 열지 않은 실제 모델. 요청의 어떤 값으로도 바꿀 수 없다 */
+    private boolean closed(AiSubject subject, AiDefinition d) { return props.hiddenChats().contains(d.code()) || closed(subject, d.vendor(), props.openToCustomers()); }
 
     static boolean closed(AiSubject subject, String vendor, boolean open) { return subject instanceof AiSubject.Member && !"FAKE".equals(vendor) && !open; }
 

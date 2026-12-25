@@ -65,7 +65,7 @@ class AiMeeting {
     /** 총괄에게 지금 어느 단계인지 알리는 말. 지시문(resources/ai)이 이 말로 두 단계를 나눈다 */
     static final String PLAN = "[단계: 나누기]\n", REPORT = "[단계: 모으기]\n";
 
-    static final Map<String, Object> PLAN_SCHEMA = Map.of("type", "object", "additionalProperties", false, "required", List.of("scope", "parts"), "properties", Map.of("scope", Map.of("type", "string", "enum", List.of("ONE", "ALL", "UNKNOWN")), "parts", Map.of("type", "array", "items",
+    static final Map<String, Object> PLAN_SCHEMA = Map.of("type", "object", "additionalProperties", false, "required", List.of("scope", "decide", "parts"), "properties", Map.of("scope", Map.of("type", "string", "enum", List.of("ONE", "ALL", "UNKNOWN")), "decide", Map.of("type", "string", "enum", List.of("NONE", "APPROVE", "REJECT")), "parts", Map.of("type", "array", "items",
             Map.of("type", "object", "additionalProperties", false, "required", List.of("agent", "question"), "properties", Map.of("agent", Map.of("type", "string", "enum", MEMBERS), "question", Map.of("type", "string"))))));
 
     /** 모으기의 답: 부분의 차례와 갈린 판단의 번호뿐이다. 글을 쓸 칸이 없어 승인·반려의 권유나 근거 없는 결론이 나올 수 없다 (AI-142 B) */
@@ -145,13 +145,13 @@ class AiMeeting {
         if (planned.end() != End.SUCCEEDED) return new Outcome(planned.end(), planned.failure(), null);
         List<Task> tasks = tasks(planned.answer());
         if (tasks == null) return new Outcome(End.FAILED, Failure.BAD_REPLY, null);
-        String refused = refused(now(asking));
+        String refused = refused(now(asking), plan(planned.answer(), "decide"));
         if (tasks.isEmpty()) return new Outcome(End.SUCCEEDED, null, text(refused + "매출, 주문·재고 운영, 가격 결재, 매일 검증을 정리할 수 있습니다. 어느 부분을 볼지 알려 주세요.", List.of()));
 
         // 가격 변경 요청을 묻는데 어느 것인지 모르면 하나를 고르지 않고 되묻는다. 글을 찾지 않고, 총괄이 고른 범위와 조회한 건수로 정한다
         // 가격을 묻지 않은 회차도 앞에서 정한 요청을 잊지 않는다. 그때는 되묻지 않고, 전체를 물었으면 좁히지도 않는다
         boolean price = tasks.stream().anyMatch(t -> t.def().code().equals("PRICE_REVIEW"));
-        String said = scope(planned.answer()), scope = carried(said, now(asking), previous);
+        String said = plan(planned.answer(), "scope"), scope = carried(said, now(asking), previous);
         boolean whole = !price && scope.equals(ALL);
         AiAnswer.Subject subject = subject(whole ? "UNKNOWN" : scope, asking, previous, store.named(now(asking)));
         // 앞에서 요청 있는 상품이 여럿 나왔고 정하지 않았으면, 가격 도우미를 부르지 않는 회차라도 아무 상품으로 옮겨 가지 않고 되묻는다
@@ -356,12 +356,16 @@ class AiMeeting {
     private static final java.util.regex.Pattern DO_IT = java.util.regex.Pattern.compile("(승인|반려|결재|허가|거절|철회)(?:을|를)? ?(?:좀 ?|바로 ?|지금 ?)?(?:처리 ?)?(?:(?:해|하여) ?(?:줘|주|라|둬|버려|놔|놓|두|[.!~]*$)|(?:하|시켜) ?(?:자|시죠|십시오|세요|줘|주|라)|부탁|바랍니다|바라|요청(?:합니다|해요|드))|(?i:\\b(?:approve|reject|decline) (?:it|this|that|the)\\b)");
 
     /** 승인이나 반려를 해 달라는 부탁이면 하지 않았다는 말, 아니면 빈 글. "승인해도 될까요"는 부탁이 아니다 */
-    static String refused(String now) {
+    static String refused(String now) { return refused(now, ""); }
+
+    /** @param decide 총괄이 고른 부탁의 갈래 (APPROVE, REJECT). 글에서 찾지 못한 말투의 부탁도 놓치지 않는다. 없거나 모르는 값이면 글만 본다 */
+    static String refused(String now, String decide) {
         java.util.regex.Matcher m = DO_IT.matcher(now);
-        if (!m.find()) return "";
-        String what = m.group(1) == null || m.group(1).equals("허가") ? "승인" : m.group(1).equals("거절") ? "반려" : m.group(1);
-        return com.shop.ai.answer.Ko.topic(what) + " 하지 않았습니다. 결정은 가격 결재 화면에서 관리자가 합니다. ";
+        if (!m.find()) return decide.equals("APPROVE") ? notDone("승인") : decide.equals("REJECT") ? notDone("반려") : "";
+        return notDone(m.group(1) == null || m.group(1).equals("허가") ? "승인" : m.group(1).equals("거절") ? "반려" : m.group(1));
     }
+
+    private static String notDone(String what) { return com.shop.ai.answer.Ko.topic(what) + " 하지 않았습니다. 결정은 가격 결재 화면에서 관리자가 합니다. "; }
 
     /** 앞 회차를 뺀 이번 질문의 글 */
     static String now(String asking) {
@@ -504,10 +508,10 @@ class AiMeeting {
     static final String REQUEST = "REQUEST", ALL = "ALL", UNCLEAR = "UNCLEAR";
     private static final java.util.regex.Pattern REQUEST_NO = java.util.regex.Pattern.compile("PCR-[0-9]{8}-[0-9]{3,}"), STYLE_NO = java.util.regex.Pattern.compile("(?<![A-Z0-9])(?=[A-Z]*[0-9])(?:" + com.shop.ai.search.SearchState.STYLE_NO.pattern().replaceAll("[\\^$]", "") + ")(?![A-Z0-9])");
 
-    /** 총괄이 고른 범위. 없으면 빈 글: 정해진 것이 있으면 그것, 없으면 전체로 보고 되묻지 않는다 */
-    private static String scope(String raw) {
+    /** 총괄이 고른 값 하나. 범위(scope)가 없으면 빈 글: 정해진 것이 있으면 그것, 없으면 전체로 보고 되묻지 않는다 */
+    private static String plan(String raw, String key) {
         try {
-            return AiRunStore.JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).path("scope").asString("");
+            return AiRunStore.JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).path(key).asString("");
         } catch (JacksonException e) {
             return "";
         }
@@ -524,9 +528,9 @@ class AiMeeting {
 
     private static final java.util.regex.Pattern WHOLE = java.util.regex.Pattern.compile("전체|모두|전부|모든|나머지|각각|다른 ?(?:상품|요청|건|것)|(?i:\\b(?:all|every|others?)\\b)");
 
-    /** 이어 묻는 회차에서 정한 상품이 있으면, 총괄이 전체라고 골라도 사람이 전체라고 말했을 때만 넓힌다. 다른 회차로 넘어가며 상품이 바뀌지 않게 */
+    /** 이어 묻는 회차에서 정한 상품이 있으면, 총괄이 전체라고 골라도 사람이 전체라고 말했을 때만 넓힌다. 되물었는데 고르지 않은 회차도 같다 (HX-44). 다른 회차로 넘어가며 상품이 바뀌지 않게 */
     static String carried(String scope, String now, JsonNode previous) {
-        boolean on = previous != null && (REQUEST.equals(previous.path("subject").path("scope").asString("")) || !requested(previous).isEmpty());
+        boolean on = previous != null && (previous.path("ask").isObject() || REQUEST.equals(previous.path("subject").path("scope").asString("")) || !requested(previous).isEmpty());
         return on && scope.equals(ALL) && !WHOLE.matcher(now).find() ? "UNKNOWN" : scope;
     }
 

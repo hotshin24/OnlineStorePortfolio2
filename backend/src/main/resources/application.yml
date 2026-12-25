@@ -113,6 +113,11 @@ shop:
     customer-open: ${SHOP_AI_CUSTOMER_OPEN:}
     # 고객 사진을 실제 AI 업체에 보내는 스위치. 법무 확인 전에는 켜지 않는다. 꺼져 있으면 가짜 모델에서만 사진 검색이 열린다
     photo-external-enabled: ${SHOP_AI_PHOTO_EXTERNAL_ENABLED:false}
+    # 아래 둘은 발표 전 임시 안정화 정책이다 (사용자 2026-12-26 08:42). 발표 뒤의 개선 과제: STB-165
+    # 고객 상품 찾기는 서버의 문장과 카드로만 답한다 (찾기글-1 A)
+    finder-server-text: ${SHOP_AI_FINDER_SERVER_TEXT:true}
+    # 1:1로 부를 수 없는 도우미 (관리자글-1 A). 비우면 모두 보인다. 회의실, 가격 결재 심사, 표와 그래프, 검사 결과는 그대로다
+    hidden-chats: ${SHOP_AI_HIDDEN_CHATS:OPERATIONS_ASSISTANT,SALES_ANALYST,DAILY_CHECK_EXPLAINER,BUSINESS_SIMULATOR,PRODUCT_DRAFT}
   # 개인정보 암호화 키 (공통 결정 5번, IM-23 A). 로컬은 .env, 운영은 KMS 구현으로 바꾼다. 키는 Base64 32바이트: openssl rand -base64 32
   crypto:
     encryption-keys:
