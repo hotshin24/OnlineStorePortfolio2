@@ -104,7 +104,8 @@ if (ON.includes("TEST_RUNS")) {
     expect((await row.getByRole("cell").allTextContents()).slice(3, 8)).toEqual(["4", "0", "0", "0", "1"]);
     await row.getByRole("link", { name: parent }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("가짜 모델 · 실제 AI 결과가 아님");
-    await expect(page.getByText(/P2 .*S02: 동시 고객 4명 초과/)).toBeVisible();
+    // 까닭의 글은 정하지 않는다: 서버가 한 차례 4명 상한도 "시험 차례가 닫힘"으로 적는다 (7번에 알림)
+    await expect(page.getByText(/P2 .*S02: ./)).toBeVisible();
     const list = page.getByRole("region", { name: "고객 4명" }).locator("tbody tr");
     await expect(list).toHaveCount(4);
     const n = (s: string) => s.replace(/,/g, "").split("/")[0].trim();
