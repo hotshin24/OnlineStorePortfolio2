@@ -4,6 +4,7 @@ import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.admin.service.AdminAuthorization;
+import com.shop.importing.mapper.CargoShipmentMapper;
 import com.shop.importing.mapper.CargoShipmentMapper.Filter;
 import com.shop.importing.service.CargoQueryService;
 import com.shop.importing.service.CargoShipmentService;
@@ -192,6 +193,15 @@ public class AdminImportController {
     public List<Map<String, Object>> chargesOfOrder(@AuthenticationPrincipal AdminPrincipal p, @RequestParam String orderNo) {
         requireOrder(p, orderNo);
         return queries.chargesOfOrder(orderNo);
+    }
+
+    /** 부대비를 업체, 종류, 상태, 늦은 청구로 모아 본다. 기간은 청구 일자 */
+    @GetMapping("/landed-cost-charges/search")
+    @AdminPermission(menu = "SCM_IMPORT_COST", action = "READ")
+    public Page charges(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(required = false) Long vendorId, @RequestParam(required = false) String typeCd, @RequestParam(required = false) String statusCd,
+                        @RequestParam(defaultValue = "false") boolean lateOnly, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
+        return queries.charges(new CargoShipmentMapper.ChargeFilter(vendorId, typeCd, statusCd, lateOnly, from, to, brands(p)), page, size);
     }
 
     @PostMapping("/landed-cost-charges")
