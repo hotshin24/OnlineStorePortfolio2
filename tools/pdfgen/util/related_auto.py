@@ -12,12 +12,12 @@ CSS = ('\n.rel { margin-top:4px; border:1px solid #c5d6ea; border-left:4px solid
        '\n.rel ul { margin:0; padding-left:12px; } .rel li { margin:0; font-size:7.8pt; color:#333; }')
 
 
-def check(rel, num, codes):
+def check(rel, num, codes, by_table=None):
     """num: {(테이블, 컬럼): 'i-k'}. 없는 테이블·컬럼·코드 값이 있으면 멈춘다."""
     bad = []
     for (tb, col), d in rel.items():
         if (tb, col) not in num: bad.append(('code column', tb, col)); continue
-        known = {v[0] for v in codes.get(col, [])}
+        known = {v[0] for v in (by_table or {}).get((tb, col), codes.get(col, []))}  # by_table: 같은 이름 칸인데 값 목록이 다른 곳
         for code, xs in d.items():
             if code not in known: bad.append(('code', tb, col, code))
             for x in xs:

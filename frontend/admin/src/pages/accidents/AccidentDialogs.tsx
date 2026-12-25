@@ -92,19 +92,19 @@ export function ChangeClaimDialog(props: Props) {
 
 /** 끝난 사고에서 상품을 되찾았을 때. 승인해도 돈이 나가지 않고 돌려줄 금액만 정해진다 (DC-280 A) */
 export function RepaymentDialog(props: Props) {
-  const { detail, onClose } = props, got = detail.accident.compensationReceivedAmt ?? 0;
+  const { detail, onClose } = props, got = detail.accident.compensationReceivedAmt ?? 0, repaid = detail.approvals?.repaidAmt ?? 0, left = got - repaid;
   const [amount, setAmount] = useState("");
   const [day, setDay] = useState("");
   const [condition, setCondition] = useState("");
-  const v = wonOf(amount), over = v !== null && v > got;
+  const v = wonOf(amount), over = v !== null && v > left;
   const ask = useAsk(props, () => ({ typeCd: "COMPENSATION_REPAYMENT", amount: v!, recoveredDt: day, recoveredItemCondition: condition.trim() }));
   return (
     <AccidentForm detail={detail} id="accident-repayment" title="배상금 돌려주기 요청" okText="승인 요청" ok={v !== null && v > 0 && !over && day !== "" && condition.trim() !== "" && ask.ok} busy={ask.m.isPending} error={ask.m.error} onClose={onClose} onSubmit={() => ask.m.mutate(undefined)}>
-      <p className={styles.lead}>받은 배상금 <b>{won(got)}</b>. 이미 돌려주기로 한 금액이 있으면 그만큼 뺀 금액까지만 됩니다.</p>
-      <DateField label="상품을 되찾은 날 (필수)" value={day} onChange={setDay} />
+      <p className={styles.lead}>받은 배상금 <b>{won(got)}</b> · 이미 돌려주기로 한 금액 <b>{won(repaid)}</b> · 더 돌려줄 수 있는 금액 <b>{won(left)}</b></p>
+      <DateField label="상품을 되찾은 날 (필수, 사고를 확인한 날부터 오늘까지)" value={day} onChange={setDay} />
       <MemoField label="되찾은 상품의 상태 (필수)" value={condition} onChange={setCondition} maxLength={APPROVAL_TEXT_MAX} />
       <WonField label="돌려줄 금액 (필수, 원)" value={amount} onChange={setAmount} />
-      {over && <p className={form.small} role="status">받은 배상금보다 많습니다.</p>}
+      {over && <p className={form.small} role="status">더 돌려줄 수 있는 금액보다 많습니다.</p>}
       <AskFields ask={ask} agreed={null} lead="다른 관리자의 승인이 필요합니다. 승인하면 돌려줄 금액이 정해지고, 돈을 보내는 일은 이 화면이 하지 않습니다." />
     </AccidentForm>
   );

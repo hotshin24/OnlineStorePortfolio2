@@ -199,7 +199,7 @@ def shape_sql(tabs):
 def codes_sql(g, tabs, sqls, fname, bad):
     """지금 테이블 모양이 쓰는 공통코드 가운데 아직 없는 그룹·값·사용 칸만 INSERT"""
     import codes as C
-    C.FOLDER.clear(); C.FOLDER.update({t: g.folder[t] for t in tabs if t in g.folder and t not in g.p1})
+    C.FOLDER.clear(); C.FOLDER.update({t: {'cols': 'cmm'}.get(g.folder[t], g.folder[t]) for t in tabs if t in g.folder and t not in g.p1})
     base = {t: s for t, s in tabs.items() if not t.startswith('SYS_AI_')}   # AI 공통코드는 V29가 따로 만든다
     groups, cols, _G = C.collect(sql=shape_sql(base), later=sorted(set(C.FOLDER.values()) & set(C.LATER_DOMS)))
     grp, code, col, top = code_rows(sqls); q = C.q; by = f"'SYSTEM', 'FLYWAY:{fname.split('__')[0]}'"
@@ -230,9 +230,12 @@ def codes_sql(g, tabs, sqls, fname, bad):
 def build(g, units, folder):
     """파일마다 SQL을 만든다 → [(파일 이름, SQL)], 문제 목록"""
     bad, files = [], []
-    names = [u['file'] for u in units]
+    # merged: next에 합친 파일. 다시 만들지 않고 폴더의 파일을 그대로 읽는다. 뒤에 원본이 바뀌면 새 번호 파일의 changes가 그 차이를 만든다
+    names = [u['file'] for u in units if not u.get('merged')]
+    for u in units:
+        if u.get('merged') and not os.path.exists(os.path.join(folder, u['file'])): bad.append(f"{u['file']}: merged인데 폴더에 파일이 없음")
     now, fks = state(folder, skip=set(names))
-    nums = [vno(n) for n in names]
+    nums = [vno(u['file']) for u in units]
     if nums != sorted(set(nums)): bad.append('plan.py의 번호가 순서대로가 아니거나 겹침')
     # 손으로 쓴 파일이 뒤 번호에 있으면 모양이 어긋날 수 있어, 파일마다 그 앞까지의 모양에서 다시 시작한다
     g.desired(); used = set()
@@ -242,6 +245,7 @@ def build(g, units, folder):
         no = vno(u['file']); ph = next((p for p, (a, b) in RANGE.items() if a <= no <= b), None)
         if ph is None: bad.append(f"{u['file']}: 번호가 2~4차 범위(V50~V169) 밖")
         if not str(u.get('basis', '')).strip(): bad.append(f"{u['file']}: 승인한 결정 번호(basis)가 없음")
+        if u.get('merged'): continue
         now, fks = state(folder, upto=no, skip=set(names))
         for f, s in files: parse_create(strip_comments(s), now); parse_alter(strip_comments(s), now, f); fks.update({n: (t, c, p, pc) for t, n, c, p, pc in FK_RE.findall(strip_comments(s))})
         if u.get('codes'):
