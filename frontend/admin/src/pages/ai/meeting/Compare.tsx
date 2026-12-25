@@ -56,7 +56,8 @@ function Cards({ v, m, rate, limit, unit }: { v: Simulation; m: Metrics; rate: n
   if (list === null) return <p>정가를 볼 수 없어 정가 대비로 비교할 수 없습니다.</p>;
   if (!prices.length || prices.some((p) => p.currentAmt !== list)) return <p>지금 이미 할인 중인 상품이라 정가 대비로 비교할 수 없습니다.</p>;
   const all = v.scenarios.map((s) => { const l = s.sellOut ?? []; return { rt: s.discountRt, amt: l.length && l.every((x) => x.amt !== null) ? l.reduce((a, x) => a + x.amt!, 0) : null, over: s.prices.some((p) => p.overLimit) }; });
-  return <div className={styles.pair}>{all.every((x) => x.amt !== null) && <PlanMap l={all as Plan[]} limit={limit} rate={rate} />}<ul className={styles.cards}>{v.scenarios.map((s) => <Card key={s.discountRt} s={s} m={m} rate={rate} limit={limit} unit={unit} />)}</ul></div>;
+  const sum = v.scenarios[0].sellOut?.reduce((a, x) => a + (x.qty ?? 0), 0) ?? 0;
+  return <div className={styles.pair}>{all.every((x) => x.amt !== null) && <div><p className={styles.assume}>{TEXT.assume(sum, unit)}</p><PlanMap l={all as Plan[]} limit={limit} rate={rate} /></div>}<ul className={styles.cards}>{v.scenarios.map((s) => <Card key={s.discountRt} s={s} m={m} rate={rate} limit={limit} unit={unit} />)}</ul></div>;
 }
 
 type Plan = { rt: number; amt: number; over: boolean };

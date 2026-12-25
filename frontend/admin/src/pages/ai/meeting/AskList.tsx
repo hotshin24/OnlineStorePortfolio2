@@ -8,7 +8,7 @@ import styles from "./AskList.module.css";
 export function AskList({ ask, picked, hint, near, onPick }: { ask: NonNullable<Meeting["ask"]>; picked: string | null; /** 말로 고르지 못한 까닭 */ hint: string; /** 말한 것에 걸린 줄들 */ near: string[]; onPick: (r: WaitingRequest) => void }) {
   return (
     <fieldset className={styles.ask}>
-      <legend>{TEXT.askTitle(ask.totalCnt)}</legend>
+      <legend><span data-say>{TEXT.askTitle(ask.totalCnt)}</span></legend>
       <p className={styles.how}>{TEXT.askHow}{ask.totalCnt > ask.requests.length && ` 앞의 ${ask.requests.length}건만 보입니다.`}</p>
       <ul>{ask.requests.map((r, i) => <Row key={r.requestNo} r={r} n={i + 1} on={picked === r.requestNo} near={near.includes(r.requestNo)} onPick={() => onPick(r)} />)}</ul>
       <p className={styles.hint} role="status">{hint}</p>

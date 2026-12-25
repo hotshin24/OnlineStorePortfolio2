@@ -99,17 +99,20 @@ function Room({ agent }: { agent: AiAgent }) {
         </ul>)}
       {turn && (
         <ol className={stage.rounds} aria-label="회차">
-          {c.turns.map((t, i) => (
-            <li key={t.key} aria-label={TEXT.round(i + 1)}>
-              {i < c.turns.length - 1 ? <Past turn={t} no={i + 1}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now c={c} turn={t} no={i + 1} box={now} ask={box()} list={waitingFor && <AskList ask={waitingFor} picked={now1.no} hint={now1.hint} near={now1.near} onPick={pick} />} before={c.turns.slice(0, i)} voice={v.state} />}
+          {/* 되묻기만 한 차례는 회차로 세지 않는다: 조사한 것부터 1차 */}
+          {c.turns.map((t, i) => { const before = c.turns.slice(0, i).filter((x) => !isAsk(x)), no = before.length + 1, label = isAsk(t) ? TEXT.askRound : TEXT.round(no); return (
+            <li key={t.key} aria-label={label}>
+              {i < c.turns.length - 1 ? <Past turn={t} label={label} no={no}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now c={c} turn={t} label={label} no={no} box={now} ask={box()} list={waitingFor && <AskList ask={waitingFor} picked={now1.no} hint={now1.hint} near={now1.near} onPick={pick} />} before={before} voice={v.state} />}
             </li>
-          ))}
+          ); })}
         </ol>
       )}
       <p className={form.small}>AI 답은 틀릴 수 있습니다. 업무 처리는 관련 화면에서 직접 하세요. 질문과 답은 30일 뒤 지워집니다.</p>
     </div>
   );
 }
+
+const isAsk = (t: AiTurn) => !!readMeeting(t.run?.answer)?.ask;
 
 /** 앞 회차에서 이 상품의 가격 요청을 찾은 것. 어느 요청의 어느 옵션인지만 쓰고, 재고와 요청의 상태는 비교할 때 다시 읽는다 */
 function priorOf(before: AiTurn[], no: string | null | undefined): Metrics | undefined {
@@ -126,14 +129,14 @@ function lastOf(before: AiTurn[]): { round: number; list: Metrics[] } | undefine
 }
 
 /** 지금 회차: 사람의 질문을 크게, 그 아래에 조사와 결론 */
-function Now({ c, turn, no, box, ask, list, before, voice }: { list: ReactNode; c: ReturnType<typeof useAiConversation>; turn: AiTurn; no: number; box: RefObject<HTMLDivElement | null>; ask: ReactNode; before: AiTurn[]; voice: VoiceState }) {
+function Now({ c, turn, label, no, box, ask, list, before, voice }: { label: string; list: ReactNode; c: ReturnType<typeof useAiConversation>; turn: AiTurn; no: number; box: RefObject<HTMLDivElement | null>; ask: ReactNode; before: AiTurn[]; voice: VoiceState }) {
   const run = turn.run, done = isDone(run);
   useEffect(() => {
     if (no > 1) box.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [no, box]);
   return (
     <div className={`${styles.body} ${stage.now}`} ref={box}>
-      {turn.error && <Asked no={no} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />}
+      {turn.error && <Asked label={label} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />}
       {no > 1 && turn.fresh && <p className={form.notice} role="note">{TEXT.fresh}</p>}
       {turn.error && <Fail text={turn.error.status === 403 || turn.error.status === 404 ? TEXT.notFound : sendErrorText(turn.error)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} />}
       {turn.stalled && <Fail text="보고서가 늦어지고 있습니다. 회의가 아직 끝나지 않았습니다." retry={() => c.retry(turn)} action="계속 확인" />}
@@ -141,7 +144,7 @@ function Now({ c, turn, no, box, ask, list, before, voice }: { list: ReactNode; 
       {done && run!.status === "CANCELED" && <p className={form.notice}>회의를 취소했습니다.</p>}
       {!turn.error && (
         <>
-          {list ? <><Asked no={no} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />{list}</> : <Stage key={turn.runNo ?? "wait"} asked={<Asked no={no} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />} run={run} runNo={turn.runNo} question={`${turn.question} ${styleOf(turn) ?? ""}`} done={done} again={no > 1} prior={priorOf(before, styleOf(turn))} before={lastOf(before)} voice={voice} />}
+          {list ? <><Asked label={label} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />{list}</> : <Stage key={turn.runNo ?? "wait"} asked={<Asked label={label} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />} run={run} runNo={turn.runNo} question={`${turn.question} ${styleOf(turn) ?? ""}`} done={done} again={no > 1} prior={priorOf(before, styleOf(turn))} before={lastOf(before)} voice={voice} />}
           {!list && done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED") && <Report run={run!} />}
         </>
       )}

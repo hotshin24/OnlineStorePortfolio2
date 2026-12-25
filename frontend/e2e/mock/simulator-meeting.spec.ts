@@ -569,6 +569,7 @@ test("회의실: 할인 요청이 여럿이면 목록을 보이고, 고른 요�
   await box.getByRole("button", { name: "보내기" }).click();
   await expect.poll(() => log.starts.length).toBe(2);
   expect(log.starts[1].body).toMatchObject({ conversationNo: "C1", question: "결재 대기 중인 할인 요청을 검토해 주세요.", context: { screenCd: "PRICE_REQUEST", targetNo: "PCR-20261225-002" } });
+  await expect(page.getByRole("listitem", { name: "확인", exact: true }), "되묻기만 한 차례는 회차로 세지 않는다").toHaveCount(1);
 });
 
 // HX-39: 갈린 상품이 없는 회의가 이 화면 앞에서 끝나는 여러 모양. 지표 카드가 하나도 없어도 화면이 멈추지 않는다
