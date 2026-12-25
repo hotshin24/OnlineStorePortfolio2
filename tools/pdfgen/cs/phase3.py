@@ -174,3 +174,4 @@ CONFIRM = [c for c in CONFIRM if c[0] not in ('문의 유형 값',)]
 CONFIRM = [('정책값', '`INQUIRY_POLICY` 6개를 정했다 (CL-211 A, 고객-임시 A). 만족도 기간, 민감 증빙 보관, 개인정보 요구 기한은 그 기능을 열 때 넣는다.', '`INQUIRY_POLICY`') if c[0] == '정책값' else
            ('테이블 이름', '먼저 여는 5개는 확정했다 (CL-209 A, 2026-12-25). 답변 템플릿과 법정 문서는 여는 때 정한다.', '테이블 2개') if c[0] == '테이블 이름' else c for c in CONFIRM]
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3b.py'), encoding='utf-8').read(), 'phase3b.py', 'exec'))
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3c.py'), encoding='utf-8').read(), 'phase3c.py', 'exec'))

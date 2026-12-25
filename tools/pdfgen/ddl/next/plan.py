@@ -1,4 +1,4 @@
-# 2~4차 V 파일 목록 (Flyway 번호는 2번 세션이 준다. 2차 V50~89, 3차 V90~129, 4차 V130~169)
+# 2~4차 V 파일 목록 (Flyway 번호는 2번 세션이 준다. 2차 V50~89, 3차 V90~129와 V180~199, 4차 V130~169)
 # 파일 하나 = 함께 승인받아 함께 만드는 테이블 묶음. 위에서 아래로, 번호 순서로 적는다.
 #   file    : V 파일 이름
 #   basis   : 사용자가 승인한 결정 번호. 비어 있으면 만들지 않고 멈춘다
@@ -64,11 +64,11 @@ UNITS = [
     # 9번: 리뷰 적립. 번호는 2번이 준 V112~V119에서 씀. 부모(할인 정책 V61, 적립금 원장 V69는 값 참조)가 먼저 있어야 한다
     {'file': 'V112__prm_review_reward.sql', 'merged': True, 'basis': '리뷰 PM-408 A (사용자 승인 2026-12-25 11:26)', 'tables': [('rvw', 'PRM_REVIEW_REWARD')]},
     {'file': 'V113__code_prm_review_reward.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
- # 9번: 고객센터의 나머지 4개. V116(기준 행: 첫 약관·처리방침, 권한, 정책값)은 손으로 쓰는 파일이라 여기에 적지 않는다
- {'file': 'V114__clm_applicant_legal_document.sql', 'basis': '고객센터 CL-221 A, CL-222 A, CL-204 A, CL-206 A (사용자 승인 2026-12-25 11:33)',
+ # 9번: 고객센터의 나머지 4개. V180(기준 행: 첫 약관·처리방침, 권한, 정책값)은 손으로 쓰는 파일이라 여기에 적지 않는다
+ {'file': 'V118__clm_applicant_legal_document.sql', 'basis': '고객센터 CL-221 A, CL-222 A, CL-204 A, CL-206 A (사용자 승인 2026-12-25 11:33)',
   'tables': [('cs', x) for x in ('CLM_INQUIRY_APPLICANT', 'CLM_INQUIRY_LEGAL_REQUEST', 'CLM_ANSWER_TEMPLATE', 'CLM_POLICY_DOCUMENT')],
-  'changes': [('CLM_INQUIRY', '*'), ('CLM_INQUIRY_MESSAGE', '*'), ('PRM_REVIEW_MODERATION', '*'), ('SYS_VERIFICATION_CODE', '*'), ('MBR_EXTERNAL_IDENTITY_LOG', '*'), ('ORD_CART', 'RESTOCK_REQUESTED_YN'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT'), ('SYS_NOTIFICATION_SEND', 'RECIPIENT_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT_TYPE_CD')]},
- {'file': 'V115__code_clm_applicant_legal_document.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+  'changes': [('CLM_INQUIRY', '*'), ('CLM_INQUIRY_MESSAGE', '*'), ('PRM_REVIEW_MODERATION', 'RIGHTS_REQUEST_INQUIRY_ID'), ('SYS_VERIFICATION_CODE', '*'), ('MBR_EXTERNAL_IDENTITY_LOG', '*'), ('ORD_CART', 'RESTOCK_REQUESTED_YN'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT'), ('SYS_NOTIFICATION_SEND', 'RECIPIENT_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT_TYPE_CD')]},
+ {'file': 'V119__code_clm_applicant_legal_document.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 17번: 4차 핵심 11개 (협력사 → 발주 → 입고·검수 → 로트). 설계 원본은 10번의 sou/phase4.py, wms/phase4.py. 사용자 승인 2026-12-25 08:18
     {'file': 'V130__scm_core.sql', 'basis': 'WC-435 A, WC-406 A, WC-415 A, WC-427 A + 대기-50 조건부 A (2026-12-25 승인)',
      'tables': [('sou', x) for x in ('SCM_SUPPLIER', 'SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_PURCHASE_ORDER_DOCUMENT')]
@@ -78,6 +78,11 @@ UNITS = [
     {'file': 'V133__scm_cost_payment.sql', 'basis': 'WC-436 조건부 A, WC-407 A, WC-408 A, WC-411 A, WC-404 A (2026-12-25 08:26), WC-437 A (09:50)',
      'tables': [('sou', 'SCM_VENDOR_RETURN'), ('wms', 'SCM_DISPOSAL_WORK'), ('wms', 'SCM_DISPOSAL_WORK_LINE'), ('sou', 'SCM_RECEIPT_COST'), ('sou', 'SCM_SUPPLIER_PAYMENT'), ('sou', 'SCM_PURCHASE_LEDGER')]},
     {'file': 'V134__code_scm_cost_payment.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 매거진·룩북, 검색 사전, 상담 평가와 상품평의 새 칸. V183(기준 행)은 손으로 쓰는 파일이라 여기에 적지 않는다
+ {'file': 'V181__prm_content_dictionary_evaluation.sql', 'basis': '전시 PM-404 B, PM-419 A, 검색-임시 A, 고객센터 CL-224 A, 리뷰 PM-417 B (사용자 승인 2026-12-25 11:33, 11:57), 답글-숨김 조건부 B (12:20)',
+  'tables': [('dsp', 'PRM_DISPLAY_CONTENT'), ('dsp', 'PRM_DISPLAY_CONTENT_PRODUCT'), ('dsp', 'PRM_SEARCH_DICTIONARY'), ('cs', 'CLM_INQUIRY_EVALUATION')],
+  'changes': [('PRM_REVIEW_WRITER_SNAPSHOT', '*'), ('PRM_REVIEW_MODERATION', '*'), ('PRM_REVIEW_REPORT', '*')]},
+ {'file': 'V182__code_prm_content_dictionary_evaluation.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

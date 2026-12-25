@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 sys.path.insert(0, HERE)
 import gen as G, model as M
 
-RANGE = {'2': (50, 89), '3': (90, 129), '4': (130, 169)}
+RANGE = [('2', 50, 89), ('3', 90, 129), ('4', 130, 169), ('3', 180, 199)]   # V180~199는 3차에 더 준 자리 (2026-12-25)
 # 1차 때부터 있던 표시 (제약이 아니라 설명)
 KNOWN = {('SYS_STATUS_HIST', 'TARGET_TABLE_NM'), ('SYS_DATA_CHANGE_LOG', 'CHANGED_COLUMN_JSON'), ('SYS_ADMIN_ACTION_LOG', 'ACTION_TYPE_CD')}
 FK_RE = re.compile(r'ALTER TABLE (\w+) ADD CONSTRAINT (\w+) FOREIGN KEY \(([^)]*)\) REFERENCES (\w+) \(([^)]*)\)')
@@ -242,8 +242,8 @@ def build(g, units, folder):
     phase = {n: '1' for n in g.p1}
     made = {}
     for u in units:
-        no = vno(u['file']); ph = next((p for p, (a, b) in RANGE.items() if a <= no <= b), None)
-        if ph is None: bad.append(f"{u['file']}: 번호가 2~4차 범위(V50~V169) 밖")
+        no = vno(u['file']); ph = next((p for p, a, b in RANGE if a <= no <= b), None)
+        if ph is None: bad.append(f"{u['file']}: 번호가 2~4차 범위(V50~V169, V180~V199) 밖")
         if not str(u.get('basis', '')).strip(): bad.append(f"{u['file']}: 승인한 결정 번호(basis)가 없음")
         if u.get('merged'): continue
         now, fks = state(folder, upto=no, skip=set(names))

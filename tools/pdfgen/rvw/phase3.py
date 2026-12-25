@@ -296,3 +296,4 @@ CONFIRM = [('이의신청 기간과 탈퇴 사진 즉시 파기', '90일과 바�
  ('임시조치 기한 경과', '30일 안에 판단하지 못한 임시조치를 어떻게 닫을지. 법률 검토 뒤 다시 묻는다. 그때까지 저절로 공개하거나 지우지 않고 최고 관리자에게 매일 알린다 (PM-432 보류)', '`PRM_REVIEW_MODERATION`'), ('공식 증거 보존 요구', '수사기관이나 법원이 문서로 보존을 요구한 사진. 만들지 않았고 따로 검토한다 (PM-434 A 조건)', '`PRM_REVIEW_MEDIA`'),
  ('조작 판정 기준', '집계에서 빼는 숫자 기준 (PM-435).', '`PRM_REVIEW_HELPFUL`'), ('리뷰 적립의 남은 정책', '회사 잘못으로 반품한 때도 거둘지, 검사를 기다리는 사이 사진을 바꿔 끼운 때, 원장을 지우기 전 확인하는 기간 (PM-408 A에서 정하지 않음).', '`PRM_REVIEW_REWARD`'),
  ('세부 평가 항목 값', '`REVIEW_DETAIL_RATING_ITEM` 값 4개는 [제안] 예시다 (PM-114 A).', '`REVIEW_DETAIL_RATING_ITEM`')]
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3c.py'), encoding='utf-8').read(), 'phase3c.py', 'exec'))
