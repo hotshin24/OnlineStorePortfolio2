@@ -264,6 +264,8 @@ for f, names in TABLES.items():
                     y = G.nm(f'CK_{n}_{x[1]}' if x[0] == 'CK' else x[1], n); assert len(y) <= 64, y; assert y not in seen, y; seen[y] = 1; new.append((x[0], y) + x[2:])
                 txt = G.clean(s); out += ['    # ' + txt[j:j + 120] for j in range(0, len(txt), 120)]
                 out.append(f'    {(n, kind, G.H(str(s)))!r}: {pprint.pformat(new, width=200)},')
+    for k, v in cur.get('ROWS', {}).items():   # 다른 차수가 만든 테이블의 줄은 그대로 둔다 (p2_sql.py)
+        if k[0] not in names: out.append(f'    {k!r}: {pprint.pformat(v, width=200)},')
     out.append('}')
     for k in ('COL', 'GEN', 'TABLE'): out.append(f'{k} = {pprint.pformat(cur.get(k, {}), width=200)}')
     open(p, 'w', encoding='utf-8').write('\n'.join(out) + '\n'); print('씀', os.path.basename(p), len(seen), '제약')

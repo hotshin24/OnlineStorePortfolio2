@@ -117,7 +117,9 @@ public class AiRunLoop {
         Map<String, AiTool> tools = AiToolGate.index(agent.tools());
         List<AiModelClient.ToolSpec> specs = agent.tools().stream().map(t -> new AiModelClient.ToolSpec(t.name(), t.description(), t.schema(), t.requiredParams())).toList();
         // 접수에서 걸러도 앞선 대화, 상품 글, 시험 화면에 남아 있을 수 있어 보내기 바로 앞에서 한 번 더 (IM-1030)
-        List<Message> messages = new ArrayList<>(List.of(Message.user(AiPhoneNumber.hide(question), image)));
+        // 주문번호와 회원번호는 이 실행에서만 쓰는 임시 이름으로 바꿔 보내고 답과 도구 인자에서 되돌린다. 근거(evidence)와 기록은 원래 번호 그대로다 (대기-20)
+        AiNumberAlias alias = new AiNumberAlias();
+        List<Message> messages = new ArrayList<>(List.of(Message.user(alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(question))), image)));
         Map<String, Outcome> evidence = new LinkedHashMap<>();
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
         try {
@@ -130,7 +132,14 @@ public class AiRunLoop {
                     Duration left = Duration.ofNanos(end - System.nanoTime());
                     if (left.isNegative() || left.isZero()) return Result.failed(Failure.TIMEOUT);
                     List<Message> soFar = List.copyOf(messages);
-                    AiRunAllowance.Hold hold = allowance.reserveModel(inputUpper(agent, soFar, specs));
+                    AiRunAllowance.Hold hold;
+                    try {
+                        hold = allowance.reserveModel(inputUpper(agent, soFar, specs));
+                    } catch (AiRunAllowance.ExhaustedException e) {
+                        // 끊긴 호출은 요금이 나갔을 수 있어 상한만큼 쓴 것으로 남는다. 다시 부를 몫이 모자라면 질문이 길어서가 아니라 모델 오류로 끝낸다 (14번이 실제 서버에서 찾음)
+                        if (attempt > 1) return Result.failed(Failure.MODEL_ERROR);
+                        throw e;
+                    }
                     modelSeq = ++seq;
                     recorder.modelStarted(new ModelStart(modelSeq, turn, attempt, retryOf, hold.upper()));
                     long asked = System.nanoTime();
@@ -186,7 +195,7 @@ public class AiRunLoop {
                 if (reply.calls().isEmpty()) {
                     if (reply.text() == null || reply.text().isBlank()) return Result.failed(Failure.BAD_REPLY);
                     if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
-                    return gate.stillAlive(subject) ? new Result(End.SUCCEEDED, null, reply.text(), evidence) : Result.failed(Failure.SUBJECT_REVOKED);
+                    return gate.stillAlive(subject) ? new Result(End.SUCCEEDED, null, alias.restore(reply.text()), evidence) : Result.failed(Failure.SUBJECT_REVOKED);
                 }
                 if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
                 if (reply.calls().stream().map(AiModelClient.ToolCall::id).distinct().count() < reply.calls().size()) return Result.failed(Failure.BAD_REPLY);   // 결과를 어느 요청에 돌려줄지 모른다
@@ -195,7 +204,8 @@ public class AiRunLoop {
                 int firstToolSeq = seq + 1;
                 for (AiModelClient.ToolCall c : reply.calls()) {
                     recorder.toolStarted(++seq, modelSeq, c.id(), AiToolGate.nameForRecord(tools, c.name()));
-                    work.add(() -> gate.call(subject, tools, c.name(), c.args(), talk));
+                    Map<String, Object> args = alias.restore(c.args());
+                    work.add(() -> gate.call(subject, tools, c.name(), args, talk));
                 }
                 List<AiRunExecutor.Branch<Outcome>> done = new ArrayList<>();
                 for (int i = 0; i < work.size(); i += TOOLS_AT_ONCE)
@@ -205,7 +215,7 @@ public class AiRunLoop {
                 for (int i = 0; i < done.size(); i++) {
                     AiModelClient.ToolCall c = reply.calls().get(i);
                     Outcome o = done.get(i).ok() ? done.get(i).value() : Outcome.denied(AiToolGate.nameForRecord(tools, c.name()), AiToolGate.Denial.INTERRUPTED);
-                    String sent = AiPhoneNumber.hide(JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i), agent.units())));   // 관리자가 적은 글(요청 제목 등)에 든 번호 (IM-1030)
+                    String sent = alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i), agent.units())))));   // 관리자가 적은 글(요청 제목 등)에 든 번호 (IM-1030)
                     recorder.toolEnded(firstToolSeq + i, o, sent.length());
                     if (o.ok()) evidence.put("r" + (firstToolSeq + i), o);
                     revoked |= o.denial() != null && o.denial().fatal;

@@ -4,12 +4,13 @@ import os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
 import purge as P
 D = P.DLV2
+M = P._u.spec_from_file_location('mbr_purge_p2', os.path.join(P.N.ROOT, 'tools', 'pdfgen', 'cols', 'purge_p2.py')); MBR2 = P._u.module_from_spec(M); M.loader.exec_module(MBR2)   # 회원 2차 (주인 15번)
 # (V 파일, 머리말, 앞에 둘 SQL, [(1차 파일, 프로시저, [(자리, 끼울 문장, 이름)], [(찾을 글, 바꿀 글)])])
 FILES = [
     ('V52__dlv_phase2_purge.sql', '배송 2차의 개인정보 파기와 취소된 회수 요청 5년 삭제 (DC-257 A, DC-258 A, DC-173 A), 배송 2차 정책값 4개 (DC-19 A, CM-39 A)',
      open(os.path.join(HERE, 'pol_V52.sql'), encoding='utf-8').read(), [
         ('V17__ord_batch_events.sql', 'ORD_PII_PURGE_RUN', [(D.PII_SLOT, D.PII_SQL, '2차 회수의 개인정보')], []),
-        ('V26__purge_batch_events.sql', 'DLV_CANCELED_REQUEST_PURGE_RUN', [(D.CANCEL_SLOT, D.CANCEL_SQL, '2차 취소된 회수 요청')], [D.CANCEL_RESULT]),
+        ('V39__purge_skip_locked.sql', 'DLV_CANCELED_REQUEST_PURGE_RUN', [(D.CANCEL_SLOT, D.CANCEL_SQL, '2차 취소된 회수 요청')], [D.CANCEL_RESULT]),
     ]),
     ('V53__dlv_phase2_partitions.sql', '월 파티션 관리에 배송 추적 이벤트 2개와 택배사 연동 로그를 더함 (보관 12개월: DC-14 B, DC-19 A, DC-100 A, DC-191 A)', '', [
         ('V34__sys_purge_continue_on_error.sql', 'PARTITION_MAINTENANCE_RUN', [], [], [
@@ -20,6 +21,24 @@ FILES = [
             ('        CALL SYS_POLICY_INT(v_group, v_key, v_keep);', '        -- 추적 이벤트 2개는 정책값 없이 12개월로 정해져 있다 (DC-14 B, DC-191 A)\n        IF v_key IS NULL THEN SET v_keep = 12; ELSE CALL SYS_POLICY_INT(v_group, v_key, v_keep); END IF;'),
             ("WHEN 5 THEN 'FAILED'", "WHEN 8 THEN 'FAILED'"), ('개 (전체 5개)', '개 (전체 8개)'),
         ]),
+    ]),
+    # 결제 로그 2개 (표는 15번). V53이 한 일을 모두 담아 다시 만든다. 뒤의 정의가 앞의 것을 통째로 대신한다
+    ('V77__pay_partitions.sql', '월 파티션 관리에 PG 호출 로그(12개월)와 PG 5분 집계(3년)를 더함 (PAYMENT_POLICY의 PG_API_LOG_RETENTION, PG_PERF_AGG_RETENTION: 결제 11-2 A, 7-6 B)', '', [
+        ('V34__sys_purge_continue_on_error.sql', 'PARTITION_MAINTENANCE_RUN', [], [], [
+            ('WHILE i <= 5 DO', 'WHILE i <= 10 DO'),
+            ("'SYS_DATA_CHANGE_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT'),", "'SYS_DATA_CHANGE_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',\n                        'DLV_COURIER_INTERFACE_LOG', 'DLV_SHIPMENT_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT',\n                        'PAY_PG_API_LOG', 'PAY_PG_METRIC_5MIN'),"),
+            ("v_group = IF(i = 2, 'PII_RETENTION_REASON', 'SYSTEM_POLICY'), v_unit = IF(i = 2, 1, 12),", "v_group = CASE i WHEN 2 THEN 'PII_RETENTION_REASON' WHEN 6 THEN 'DELIVERY_POLICY' WHEN 9 THEN 'PAYMENT_POLICY' WHEN 10 THEN 'PAYMENT_POLICY' ELSE 'SYSTEM_POLICY' END, v_unit = IF(i IN (2, 6, 7, 8, 9), 1, 12),"),
+            ("'DATA_CHANGE_LOG_RETENTION_PERIOD', 'PII_ACCESS_LOG_RETENTION_PERIOD'),", "'DATA_CHANGE_LOG_RETENTION_PERIOD', 'PII_ACCESS_LOG_RETENTION_PERIOD', 'COURIER_LOG_RETENTION',\n                      NULL, NULL, 'PG_API_LOG_RETENTION', 'PG_PERF_AGG_RETENTION'),"),
+            ('        CALL SYS_POLICY_INT(v_group, v_key, v_keep);', '        -- 추적 이벤트 2개는 정책값 없이 12개월로 정해져 있다 (DC-14 B, DC-191 A)\n        IF v_key IS NULL THEN SET v_keep = 12; ELSE CALL SYS_POLICY_INT(v_group, v_key, v_keep); END IF;'),
+            ("WHEN 5 THEN 'FAILED'", "WHEN 10 THEN 'FAILED'"), ('개 (전체 5개)', '개 (전체 10개)'),
+        ]),
+    ]),
+    # 비회원 주문 상세와 주문 부가 정보. V52가 한 일(회수의 개인정보)을 모두 담아 다시 만든다
+    ('V207__ord_phase2_pii_purge.sql', '주문 개인정보 파기에 비회원 주문자와 선물 받는 사람을 더함 (OC-133 B, OC-390 A, OC-393 A). 문장은 15번', '', [
+        ('V17__ord_batch_events.sql', 'ORD_PII_PURGE_RUN', [(D.PII_SLOT, D.PII_SQL + P.ORD2.PII_SQL, '2차 회수, 비회원 주문, 주문 부가 정보의 개인정보')], []),
+    ]),
+    ('V206__mbr_phase2_purge.sql', '회원 개인정보 파기에 제재(끝난 때 + 3년), 법정대리인 동의(파기 예정일), 계정 병합 이력(10년)을 더함 (C-245 A, C-89, C-93, C-96, C-181 B). 문장은 15번', '', [
+        ('V14__sys_batch_events.sql', 'MBR_PII_PURGE_RUN', [(MBR2.SLOT, MBR2.SQL, '2차 회원 표')], [], [MBR2.DECL, MBR2.FAIL, MBR2.RESULT]),
     ]),
 ]
 

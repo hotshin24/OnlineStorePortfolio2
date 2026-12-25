@@ -350,6 +350,21 @@ def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
                  BREAKDOWN_WORK_INSTRUCTION_CN='세트 봉투에서 하의를 꺼내 낱개 봉투에 넣고 라벨을 붙인다.')]
 
 
+# 최고 관리자 한 명 더 (22번 부탁, 2026-12-25): 쓴 사람은 승인할 수 없는 업무(기획전, 공지 등)를 데모에서 끝까지 해 보려면 두 명이 필요하다. 관리자 1의 계정, 최고 관리자 역할, 담당 범위를 본뜬다.
+# 휴대폰과 비밀번호는 다른 관리자처럼 백엔드 demoSeed가 데모 값으로 다시 쓴다
+SECOND_ADMIN = dict(ADMIN_USER_ID=31, LOGIN_ID='admin.second', EMPLOYEE_NO='E20200002', ADMIN_NM='한지원', MOBILE_PHONE_NUMBER_ENC='ENC(010-9000-0031)',
+                    MOBILE_PHONE_NUMBER_HASH='HMAC(01090000031)', EMAIL_ENC='ENC(second@example-mall.com)', EMAIL_HASH='HMAC(second@example-mall.com)', PASSWORD_HASH='ARGON2ID(admin.second-pw)', LAST_LOGIN_AT=None)
+
+
+def second_admin(rows):
+    new = SECOND_ADMIN['ADMIN_USER_ID']
+    assert all(r['ADMIN_USER_ID'] != new and r['LOGIN_ID'] != SECOND_ADMIN['LOGIN_ID'] for r in rows['SYS_ADMIN_USER'])
+    rows['SYS_ADMIN_USER'].append(dict(copy.deepcopy(next(r for r in rows['SYS_ADMIN_USER'] if r['ADMIN_USER_ID'] == 1)), **SECOND_ADMIN))
+    for t, pk in (('SYS_ADMIN_USER_ROLE', 'ADMIN_USER_ROLE_ID'), ('SYS_ADMIN_USER_SCOPE', 'ADMIN_USER_SCOPE_ID')):
+        mine = [r for r in rows[t] if r['ADMIN_USER_ID'] == 1]; assert mine, t
+        for i, r in enumerate(mine): rows[t].append(dict(copy.deepcopy(r), **{pk: 901 + i, 'ADMIN_USER_ID': new}))
+
+
 def extra_members(rows):
     base = {t: [r for r in rows[t] if r.get('MEMBER_ID') == 3] for t in ('MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_CONSENT', 'MBR_JOIN_ATTRIBUTION')}
     assert all(base.values()), '테스트 데이터 회원 3 행이 없음'
@@ -545,6 +560,7 @@ def build(src):
     for b in rows['PRD_BRAND']:
         b['BRAND_NM'] = BRAND_EN.get(b['BRAND_CD'], b['BRAND_NM'])
     extra_members(rows)
+    second_admin(rows)
     cat = {r['CATEGORY_PATH_KEY_VAL']: r for r in D['PRD_CATEGORY']}
     mid = {r['CATEGORY_PATH_KEY_VAL']: r for r in D['PRD_CATEGORY'] if r['CATEGORY_LEVEL_VAL'] == 2}
     imgs = image_index(src)

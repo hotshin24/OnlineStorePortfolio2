@@ -196,6 +196,9 @@ _apply(X, 27, 'PM-163, PM-164 A~PM-166 A', [
   _ck(X, 'ORDER_ITEM', '환원이면 주문 상품 ID 필수. 사은품 환원(`RESTORE_FREEBIE:`)은 주문 단위라 예외', "BUDGET_EVENT_TYPE_CD <> 'RESTORED' OR ORDER_ITEM_ID IS NOT NULL OR BUDGET_EVENT_KEY_VAL REGEXP '^RESTORE_FREEBIE:'"),
   _ck(X, 'PAYMENT', '확정이면 결제 ID 필수', "BUDGET_EVENT_TYPE_CD <> 'SETTLED' OR PAYMENT_ID IS NOT NULL"),
   _ck(X, 'POINT_LEDGER', '적립·적립 취소면 적립금 원장 ID 필수', "BUDGET_EVENT_TYPE_CD NOT IN ('ACCRUED', 'ACCRUAL_REVERSED') OR POINT_LEDGER_ID IS NOT NULL"),
+  _ck(X, 'EVENT_REASON', '사건과 까닭의 짝: 거절은 예산 부족, 해제는 결제 기한 경과·최종 실패·결제 전 취소, 환원은 취소·반품, 정정은 관리자 정정. 예약·확정·적립·적립 취소는 비움 (PM-188 A)',
+      "(CASE WHEN BUDGET_EVENT_TYPE_CD = 'REJECTED' THEN BUDGET_EVENT_REASON_CD = 'BUDGET_SHORTAGE' WHEN BUDGET_EVENT_TYPE_CD = 'RELEASED' THEN BUDGET_EVENT_REASON_CD IN ('PAYMENT_EXPIRED', 'PAYMENT_FAILED', 'CANCELED_BEFORE_PAYMENT')"
+      " WHEN BUDGET_EVENT_TYPE_CD = 'RESTORED' THEN BUDGET_EVENT_REASON_CD IN ('ORDER_CANCELED', 'ORDER_RETURNED') WHEN BUDGET_EVENT_TYPE_CD = 'ADJUSTED' THEN BUDGET_EVENT_REASON_CD = 'ADMIN_ADJUSTMENT' ELSE BUDGET_EVENT_REASON_CD IS NULL END) IS TRUE"),
   _ck(X, 'ADJUSTMENT', '정정이면 처리 관리자와 사건 상세 필수', "BUDGET_EVENT_TYPE_CD <> 'ADJUSTED' OR (PROCESSED_BY_ADMIN_USER_ID IS NOT NULL AND EVENT_DETAIL_DESC IS NOT NULL)")],
  [_ix(X, 'EVENT_KEY', 'DISCOUNT_POLICY_ID, BUDGET_EVENT_KEY_VAL', '(같은 사건을 한 번만)', True), _ix(X, 'SOURCE_TARGET', 'DISCOUNT_POLICY_BUDGET_LEDGER_ID, DISCOUNT_POLICY_ID, ORDER_ID', '(원래 원장 복합 FK의 대상)', True),
   _cfk(X, 'SOURCE_LEDGER', 'SOURCE_BUDGET_LEDGER_ID, DISCOUNT_POLICY_ID, ORDER_ID', L, 'DISCOUNT_POLICY_BUDGET_LEDGER_ID, DISCOUNT_POLICY_ID, ORDER_ID', '(자기 참조)'), _ix(X, 'SOURCE_LEDGER', 'SOURCE_BUDGET_LEDGER_ID, DISCOUNT_POLICY_ID, ORDER_ID', '(복합 FK)'),
@@ -211,22 +214,24 @@ X = 'PRM_DISCOUNT_POLICY_DAILY_STAT'
 _STAT = [('ISSUED_COUPON_CNT', '발급 장수', 'Issued Coupon Count'), ('USED_COUPON_CNT', '사용 장수', 'Used Coupon Count'), ('RESTORED_COUPON_CNT', '복원 장수', 'Restored Coupon Count'), ('EXPIRED_COUPON_CNT', '만료 장수', 'Expired Coupon Count'), ('REVOKED_COUPON_CNT', '회수 장수', 'Revoked Coupon Count'),
          ('APPLIED_ORDER_CNT', '적용 주문 수', 'Applied Order Count'), ('APPLIED_MEMBER_CNT', '적용 회원 수', 'Applied Member Count'), ('FIRST_PURCHASE_ORDER_CNT', '첫 구매 주문 수', 'First Purchase Order Count'), ('APPLIED_ITEM_QTY', '적용 상품 수량', 'Applied Item Quantity'),
          ('APPLIED_SALES_AMT', '적용 상품 판매가 합계', 'Applied Sales Amount'), ('DISCOUNT_AMT', '할인 금액', 'Discount Amount'), ('RESTORED_DISCOUNT_AMT', '환원 할인 금액', 'Restored Discount Amount'), ('ACCRUED_POINT_AMT', '적립 금액', 'Accrued Point Amount'), ('ACCRUAL_REVERSED_POINT_AMT', '적립 취소 금액', 'Accrual Reversed Point Amount'),
-         ('FREEBIE_GIVEN_QTY', '사은품 증정 수량', 'Free Gift Given Quantity'), ('FREEBIE_GIVEN_VALUE_AMT', '사은품 증정 가액', 'Free Gift Given Value Amount'), ('FREEBIE_RESTORED_VALUE_AMT', '사은품 환원 가액', 'Free Gift Restored Value Amount'), ('BUDGET_ADJUSTED_AMT', '예산 정정 금액', 'Budget Adjusted Amount'), ('BUDGET_REJECTED_ORDER_CNT', '예산 부족 거절 주문 수', 'Budget Rejected Order Count')]
-_SD = {'APPLIED_MEMBER_CNT': '날짜끼리 더할 수 없다(같은 회원이 여러 날에 있음).', 'BUDGET_ADJUSTED_AMT': '부호가 있다.'}
-_apply(X, 30, 'PM-155 B, PM-167, PM-178 A', [
+         ('FREEBIE_GIVEN_QTY', '사은품 증정 수량', 'Free Gift Given Quantity'), ('FREEBIE_GIVEN_VALUE_AMT', '사은품 증정 가액', 'Free Gift Given Value Amount'), ('FREEBIE_RESTORED_VALUE_AMT', '사은품 환원 가액', 'Free Gift Restored Value Amount'), ('BUDGET_ADJUSTED_AMT', '예산 정정 금액', 'Budget Adjusted Amount'), ('BUDGET_REJECTED_ORDER_CNT', '예산 부족 거절 주문 수', 'Budget Rejected Order Count'),
+         ('FIRST_PAID_CUSTOMER_CNT', '최초 결제 고객 수', 'First Paid Customer Count'), ('FIRST_CONFIRMED_CUSTOMER_CNT', '최초 구매 확정 고객 수', 'First Confirmed Customer Count')]
+_SD = {'APPLIED_MEMBER_CNT': '날짜끼리 더할 수 없다(같은 회원이 여러 날에 있음).', 'BUDGET_ADJUSTED_AMT': '부호가 있다.', 'FIRST_PURCHASE_ORDER_CNT': '첫 구매 할인을 받은 주문 수.',
+       'FIRST_PAID_CUSTOMER_CNT': '가입 뒤 처음 결제한 주문에 이 할인이 쓰인 회원 수. 결제한 날에 센다. 취소해도 줄이지 않는다 (PM-194 A).', 'FIRST_CONFIRMED_CUSTOMER_CNT': '가입 뒤 처음 구매 확정한 주문에 이 할인이 쓰인 회원 수. 확정한 날에 세고, 모두 반품되면 그날 뺀다. 하루 숫자는 음수일 수 있다 (PM-194 A).'}
+_apply(X, 32, 'PM-155 B, PM-167, PM-178 A, PM-194 A', [
  ('식별', [fk('DISCOUNT_POLICY_ID', '할인 정책 식별 번호', 'Discount Policy Identifier', P, extra='PK'), ('STAT_DT', '집계 일자', 'Statistics Date', 'DATE', 'N', '', 'PK', '사건이 일어난 날.')]),
  ('쿠폰 장수 (증감으로만 고침)', [qty(a, b, c, _SD.get(a, '')) for a, b, c in _STAT[:5]]),
- ('주문·금액 (원본에서 재계산)', [(amt if a.endswith('_AMT') else qty)(a, b, c, _SD.get(a, ''), ck='' if a == 'BUDGET_ADJUSTED_AMT' else 'CK (0 이상)') for a, b, c in _STAT[5:]]),
+ ('주문·금액 (원본에서 재계산)', [(amt if a.endswith('_AMT') else qty)(a, b, c, _SD.get(a, ''), ck='' if a in ('BUDGET_ADJUSTED_AMT', 'FIRST_PAID_CUSTOMER_CNT', 'FIRST_CONFIRMED_CUSTOMER_CNT') else 'CK (0 이상)') for a, b, c in _STAT[5:]]),
  ('집계', [ts('AGGREGATED_AT', '집계 일시', 'Aggregated At', '', null='N'), ref('BATCH_RUN_ID', '집계 배치 실행 식별 번호', 'Batch Run Identifier', 'N'),
          ts('RECALCULATION_CLOSED_AT', '재계산 마감 일시', 'Recalculation Closed At', '원본을 지우기 시작한 날짜에 넣는다. 값이 있으면 재계산하지 않고 증감으로만 정정한다. 한 번 넣으면 지우지 않는다 (PM-178 A).')])],
  [], [_app('전 기간의 (할인 − 환원 할인 + 사은품 가액 − 환원 가액 + 적립 − 적립 취소 + 예산 정정) 합계 = 예산 사용 누계', 'BATCH')],
  ko='할인 정책 일별 실적', en='Discount Policy Daily Statistics', pk='복합 PK (`DISCOUNT_POLICY_ID`, `STAT_DT`)', delete='정책을 지울 때 먼저 지운다', keep='정책과 같이. 회원을 알아볼 값이 없다',
- desc='할인 정책 × 날짜 = 1행인 실적 (PM-155 B). 통계 화면과 AI는 이 테이블만 읽는다. 쿠폰 장수 5개는 변경 기록의 증감을 더하고, 나머지 14개는 원본에서 그 날짜를 통째로 다시 계산한다 (PM-177 A). 예: 정책 11, 12-01, 발급 120장, 사용 45장, 할인 225,000원.')
+ desc='할인 정책 × 날짜 = 1행인 실적 (PM-155 B). 통계 화면과 AI는 이 테이블만 읽는다. 쿠폰 장수 5개는 변경 기록의 증감을 더하고, 나머지 16개는 원본에서 그 날짜를 통째로 다시 계산한다 (PM-177 A). 예: 정책 11, 12-01, 발급 120장, 사용 45장, 할인 225,000원.')
 
 # ---------------------------------------------------------------- 6. 결재 이력 32 (신설)
 X = 'PRM_DISCOUNT_POLICY_APPROVAL_HIST'
 _RQ = ' (요청 당시)'
-_apply(X, 32, 'PM-157 A, PM-168 A, PM-169 A, PM-174 A', [
+_apply(X, 33, 'PM-157 A, PM-168 A, PM-169 A, PM-174 A, PM-193 A', [
  ('식별', [('DISCOUNT_POLICY_APPROVAL_HIST_ID', '결재 이력 고유 식별 번호', 'Discount Policy Approval History Unique Identifier', ID, 'N', '', 'PK', ''), fk('DISCOUNT_POLICY_ID', '할인 정책 식별 번호', 'Discount Policy Identifier', P),
          qty('APPROVAL_ROUND_SN', '결재 회차', 'Approval Round Sequence', '정책 안에서 1부터.', df='', ck='CK (1 이상)')]),
  ('요청', [cd('APPROVAL_REQUEST_TYPE_CD', '결재 요청 유형 코드', 'Approval Request Type Code', desc='최초 시작, 시작 전 변경, 시작 뒤 변경.'), cd('APPROVAL_STATUS_CD', '결재 상태 코드', 'Approval Status Code', desc='대기, 승인, 반려, 요청 회수. 대기는 정책마다 하나 (함수 UK).'),
@@ -240,12 +245,14 @@ _apply(X, 32, 'PM-157 A, PM-168 A, PM-169 A, PM-174 A', [
  ('결정', [fk('DECIDED_BY_ADMIN_USER_ID', '결정 관리자 식별 번호', 'Decided By Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'CK (테이블 수준)', '승인·반려면 요청자와 다른 관리자, 요청 회수면 요청자 본인 (CK).'), ts('DECIDED_AT', '결정 일시', 'Decided At', '시작 뒤 변경은 적용 일시와 같다.', ck='CK (테이블 수준)'),
          cd('REJECTION_REASON_CD', '반려 사유 코드', 'Rejection Reason Code', 'Y', '반려면 필수, 아니면 NULL (CK, PM-187 B).', ck='CK (값 목록), CK (테이블 수준)'), _tx('DECISION_COMMENT_DESC', '결정 의견', 'Decision Comment Description', 334, '반려면 필수 (CK, PM-187 B). 승인이나 회수에서는 고른다.')]),
  ('비용', [cd('DISCOUNT_COST_BASIS_CD', '최대 할인 비용 산정 근거 코드' + _RQ, 'Discount Cost Basis Code at Request', desc='예산 금액, 발급 한도, 계산 불가 3가지 (PM-174 A).', ck='CK (값 목록), CK (테이블 수준)'),
-         amt('MAX_DISCOUNT_COST_AMT', '최대 할인 비용' + _RQ, 'Maximum Discount Cost Amount at Request', '계산할 수 없으면 NULL이고 0원으로 적지 않는다 (CK).', 'Y', '', 'CK (0 이상), CK (테이블 수준)')])],
+         amt('MAX_DISCOUNT_COST_AMT', '최대 할인 비용' + _RQ, 'Maximum Discount Cost Amount at Request', '계산할 수 없으면 NULL이고 0원으로 적지 않는다 (CK).', 'Y', '', 'CK (0 이상), CK (테이블 수준)'),
+         amt('COMBINED_DISCOUNT_COST_AMT', '합쳐 본 할인 비용' + _RQ, 'Combined Discount Cost Amount at Request', '이번 비용에 결재받지 않은 다른 할인의 비용을 더한 값. 같은 담당자의 최근 등록분 합계와 같은 캠페인 합계 가운데 큰 쪽 (PM-193 A). 이번 비용을 계산할 수 없으면 NULL.', 'Y', '', 'CK (0 이상), CK (테이블 수준)')])],
  [_ck(X, 'MAX_DISCOUNT_AMT', '최대 할인 금액의 사본은 할인율이 있을 때만, 넣으면 1 이상 (정책과 같은 규칙)', "MAX_DISCOUNT_AMT IS NULL OR (DISCOUNT_RT IS NOT NULL AND MAX_DISCOUNT_AMT >= 1)"),
   _ck(X, 'DECISION', '대기면 결정 관리자·일시 NULL, 아니면 둘 다 필수. 승인·반려는 요청자와 다른 사람, 요청 회수는 요청자 본인. 결정 일시 ≥ 요청 일시',
       "(APPROVAL_STATUS_CD = 'PENDING' AND DECIDED_BY_ADMIN_USER_ID IS NULL AND DECIDED_AT IS NULL) OR (APPROVAL_STATUS_CD <> 'PENDING' AND DECIDED_BY_ADMIN_USER_ID IS NOT NULL AND DECIDED_AT IS NOT NULL AND DECIDED_AT >= REQUESTED_AT AND (APPROVAL_STATUS_CD = 'REVOKED') = (DECIDED_BY_ADMIN_USER_ID = REQUESTED_BY_ADMIN_USER_ID))"),
   _ck(X, 'REJECTION', '반려 ⇔ 반려 사유. 반려면 결정 의견도 필수 (PM-187 B)', "(APPROVAL_STATUS_CD = 'REJECTED') = (REJECTION_REASON_CD IS NOT NULL) AND (REJECTION_REASON_CD IS NULL OR (DECISION_COMMENT_DESC IS NOT NULL AND TRIM(DECISION_COMMENT_DESC) <> ''))"),
   _ck(X, 'COST_BASIS', '근거가 예산 금액·발급 한도 ⇔ 최대 할인 비용 NOT NULL (PM-174 A)', "(DISCOUNT_COST_BASIS_CD IN ('BUDGET_AMOUNT', 'ISSUE_LIMIT')) = (MAX_DISCOUNT_COST_AMT IS NOT NULL)"),
+  _ck(X, 'COMBINED_COST', '합쳐 본 비용은 이번 비용이 있을 때만, 이번 비용 이상 (PM-193 A)', 'COMBINED_DISCOUNT_COST_AMT IS NULL OR (MAX_DISCOUNT_COST_AMT IS NOT NULL AND COMBINED_DISCOUNT_COST_AMT >= MAX_DISCOUNT_COST_AMT)'),
   _ck(X, 'TRIGGER_BASIS', '비용 계산 불가가 든 결재 사유 ⇔ 산정 근거가 계산 불가 (PM-174 A)', "(APPROVAL_TRIGGER_CD IN ('COST_NOT_CALCULABLE', 'RATE_EXCEEDED_COST_NOT_CALCULABLE')) = (DISCOUNT_COST_BASIS_CD NOT IN ('BUDGET_AMOUNT', 'ISSUE_LIMIT'))")],
  [_ix(X, 'ROUND', 'DISCOUNT_POLICY_ID, APPROVAL_ROUND_SN', uk=True), (f'함수 UK `UK_{X}_PENDING` (대기 요청은 정책마다 하나)', [('UK', f'UK_{X}_PENDING', "(CASE WHEN APPROVAL_STATUS_CD = 'PENDING' THEN DISCOUNT_POLICY_ID END)")]),
   _ix(X, 'STATUS_REQUESTED', 'APPROVAL_STATUS_CD, REQUESTED_AT', '(결재 대기 목록)'), _ix(X, 'REQUESTED_BY', 'REQUESTED_BY_ADMIN_USER_ID', '(FK)'), _ix(X, 'DECIDED_BY', 'DECIDED_BY_ADMIN_USER_ID', '(FK)'),

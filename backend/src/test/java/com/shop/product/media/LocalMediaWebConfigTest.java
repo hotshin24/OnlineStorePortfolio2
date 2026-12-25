@@ -26,7 +26,7 @@ class LocalMediaWebConfigTest {
     @Test
     @DisplayName("정한 폴더의 사진은 열리고, 저장소의 다른 폴더와 맨 위 파일은 이름과 상관없이 404")
     void onlyPublicFolders() throws Exception {
-        for (String f : new String[]{"styles/1/a.jpg", "demo/a.webp", "editorial/a.webp", "price-uploads/2026/a.xlsx", "other/a.jpg", "a.jpg"}) {
+        for (String f : new String[]{"styles/1/a.jpg", "demo/a.webp", "editorial/a.webp", "exhibitions/a.jpg", "price-uploads/2026/a.xlsx", "other/a.jpg", "a.jpg"}) {
             Files.createDirectories(root.resolve(f).getParent());
             Files.writeString(root.resolve(f), "x");
         }
@@ -36,7 +36,7 @@ class LocalMediaWebConfigTest {
             ctx.addBeanFactoryPostProcessor(f -> f.registerSingleton("media", new LocalMediaWebConfig(props())));
             ctx.refresh();
             MockMvc mvc = MockMvcBuilders.webAppContextSetup(ctx).build();
-            for (String ok : new String[]{"styles/1/a.jpg", "demo/a.webp", "editorial/a.webp"}) assertThat(status(mvc, ok)).as(ok).isEqualTo(200);
+            for (String ok : new String[]{"styles/1/a.jpg", "demo/a.webp", "editorial/a.webp", "exhibitions/a.jpg"}) assertThat(status(mvc, ok)).as(ok).isEqualTo(200);
             for (String no : new String[]{"price-uploads/2026/a.xlsx", "other/a.jpg", "a.jpg"}) assertThat(status(mvc, no)).as(no).isEqualTo(404);
         }
     }

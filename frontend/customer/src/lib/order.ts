@@ -2,8 +2,9 @@
 
 import type { components } from "@/api/schema";
 import { channelFromUserAgent } from "@/lib/channel";
+import { once } from "@/lib/once";
 import type { ApiError } from "@/lib/auth";
-import { accessToken } from "@/components/layout/session";
+import { accessToken, withToken } from "@/components/layout/session";
 import { currentOs } from "@/lib/attribution";
 
 // 회원 주문·결제 API 호출 (고객 07 체크아웃, 구현 IM-490~IM-494). 액세스 토큰은 메모리의 로그인 상태에서 읽는다 (IM-382 A).
@@ -15,9 +16,12 @@ export type OrderLine = { skuId: number; qty: number };
 export type Address = components["schemas"]["Address"];
 
 /** 회원 API 호출: 판매 채널·액세스 토큰·요청 키 머리글, 오류는 ApiError로 던진다. 204는 undefined */
-export async function memberCall<T>(path: string, init: RequestInit = {}, key?: string): Promise<T> {
-  const token = accessToken();
-  const res = await fetch(path, {
+export function memberCall<T>(path: string, init: RequestInit = {}, key?: string): Promise<T> {
+  return once(path, init, () => send<T>(path, init, key), accessToken() ?? "");
+}
+
+async function send<T>(path: string, init: RequestInit, key?: string): Promise<T> {
+  const res = await withToken((token) => fetch(path, {
     ...init,
     credentials: "same-origin",
     headers: {
@@ -26,7 +30,7 @@ export async function memberCall<T>(path: string, init: RequestInit = {}, key?: 
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(key ? { "Idempotency-Key": key } : {}),
     },
-  });
+  }));
   if (!res.ok) {
     let body: { code?: string; detail?: string; paymentAmt?: number } = {};
     try {

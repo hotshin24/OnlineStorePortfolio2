@@ -55,6 +55,12 @@ public class MemberPolicy {
     /** 회원 비밀번호 최소 길이 (PASSWORD_MIN_LENGTH, C-294 A) */
     public int passwordMinLength() { return p.number(PolicyKey.MEMBER_PASSWORD_MIN_LENGTH); }
 
+    /** 재입고·발매 알림 신청 (3차 C-402 A, V101): 보낸 뒤 보관 일수, 보내지 않은 재입고 신청의 유효 일수, 회원당 개수, 입고 수량의 몇 배까지 보낼지 */
+    public int restockSentRetentionDays() { return p.number(PolicyKey.MEMBER_RESTOCK_SENT_RETENTION); }
+    public int restockRequestValidDays() { return p.number(PolicyKey.MEMBER_RESTOCK_REQUEST_VALID_PERIOD); }
+    public int restockRequestMaxCount() { return p.number(PolicyKey.MEMBER_RESTOCK_REQUEST_MAX_COUNT); }
+    public int restockSendMultiplier() { return p.number(PolicyKey.MEMBER_RESTOCK_SEND_MULTIPLIER); }
+
     /** 회원당 배송지 최대 개수 (C-64, 주소록 1차 C-311 A) */
     public int deliveryAddressMaxCount() { return p.number(PolicyKey.MEMBER_DELIVERY_ADDRESS_MAX_COUNT); }
 

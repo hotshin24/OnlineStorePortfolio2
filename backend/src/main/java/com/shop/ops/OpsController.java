@@ -26,13 +26,15 @@ public class OpsController {
     private final AiOpsService ai;
     private final IntegrityService integrity;
     private final TestResultService tests;
+    private final StorageService storage;
     private final AdminAuthorization authz;
 
-    public OpsController(SystemMonitor system, AiOpsService ai, IntegrityService integrity, TestResultService tests, AdminAuthorization authz) {
+    public OpsController(SystemMonitor system, AiOpsService ai, IntegrityService integrity, TestResultService tests, StorageService storage, AdminAuthorization authz) {
         this.system = system;
         this.ai = ai;
         this.integrity = integrity;
         this.tests = tests;
+        this.storage = storage;
         this.authz = authz;
     }
 
@@ -76,8 +78,16 @@ public class OpsController {
         return tests.read();
     }
 
+    /** 표와 도메인의 크기, 바깥에서 잰 디스크와 백업, 보관과 파기. 1시간마다 읽어 둔 값이고 이 주소는 DB를 읽지 않는다 */
+    @GetMapping("/storage")
+    @AdminPermission(menu = "SYS_BATCH", action = "READ")
+    public Map<String, Object> storage(@AuthenticationPrincipal AdminPrincipal p) {
+        requireSuper(p);
+        return storage.view();
+    }
+
     /**
-     * 다섯 API 모두 최고 관리자만 (사용자 조건 4, 총괄 결정). SYS_BATCH 조회는 개인정보 보호 담당도 파기 작업 확인용으로 갖고,
+     * 여섯 API 모두 최고 관리자만 (사용자 조건 4, 총괄 결정). SYS_BATCH 조회는 개인정보 보호 담당도 파기 작업 확인용으로 갖고,
      * SYS_AI 조회는 지금은 최고 관리자뿐이지만 역할 화면에서 다른 역할에 줄 수 있다. 도는 실행과 서버 내부 값이 함께 열리지 않게 역할까지 본다.
      */
     private void requireSuper(AdminPrincipal p) {

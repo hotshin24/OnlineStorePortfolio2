@@ -144,6 +144,21 @@ public class DiscountBudgetService {
         mapper.insertBudgetLedger(r);
         b.reservedAmt = r.reservedAfterAmt;
         b.usedAmt = r.usedAfterAmt;
+        save(b, now);
+    }
+
+    /** 시작 뒤 예산 금액 바꾸기. 이미 예약하거나 쓴 금액보다 작게는 못 한다. 늘려서 다시 쓸 수 있게 되면 소진이 풀린다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void resize(long policyId, long amt, LocalDateTime now) {
+        Budget b = mapper.lockBudget(policyId);
+        if (b.budgetAmt == amt) return;
+        if (amt < b.reservedAmt + b.usedAmt) throw new BusinessException(ErrorCode.DISCOUNT_POLICY_INVALID, "이미 예약하거나 쓴 금액보다 예산을 줄일 수 없습니다.");
+        mapper.updateBudgetAmt(policyId, amt);
+        b.budgetAmt = amt;
+        save(b, now);
+    }
+
+    private void save(Budget b, LocalDateTime now) {
         boolean exhausted = b.budgetAmt - b.usedAmt < (b.exhaustionBaseAmt == null ? 1 : b.exhaustionBaseAmt);
         if (exhausted != (b.exhaustedAt != null)) {
             b.exhaustedAt = exhausted ? now : null;

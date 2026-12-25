@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.inquiry.mapper.InquiryMapper">
+
+    <sql id="columns">q.INQUIRY_ID, q.INQUIRY_NO, q.INQUIRY_KIND_CD, q.INQUIRY_TYPE_CD, q.PARENT_INQUIRY_ID, q.REQUEST_CHANNEL_CD, q.SALES_CHANNEL_CD, q.RECEIVED_AT, q.INQUIRY_TITLE_NM,
+        q.MEMBER_ID, q.ORDER_ID, q.ORDER_ITEM_ID, q.CLAIM_ID, q.STYLE_ID, q.DELIVERY_REPORT_JSON, q.INQUIRY_STATUS_CD, q.STATUS_CHANGED_AT, q.CLOSE_REASON_CD, q.AUTO_CLOSE_HOLD_REASON_CN,
+        q.ASSIGNED_ADMIN_USER_ID, q.ASSIGNED_AT, q.DUE_AT, q.FIRST_RESPONDED_AT, q.ANSWERED_AT, q.CLOSED_AT, q.LAST_MESSAGE_AT, q.LAST_MESSAGE_WRITER_TYPE_CD, q.PII_ARCHIVED_AT, q.ROW_VER,
+        q.PII_RETENTION_REASON_CD, q.PII_RETENTION_BASE_DT, q.PII_RETENTION_END_DT, q.INQUIRY_STATUS_CD AS EXPECT_STATUS_CD</sql>
+
+    <select id="findMemberStatus" resultType="string">SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId}</select>
+
+    <select id="lockMember" resultType="long">SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR UPDATE</select>
+    <select id="findRecent" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">
+        SELECT <include refid="columns"/> FROM CLM_INQUIRY q
+         WHERE q.MEMBER_ID = #{memberId} AND q.RECEIVED_AT >= #{since} AND q.INQUIRY_TYPE_CD = #{typeCd} AND q.INQUIRY_STATUS_CD != 'WITHDRAWN' ORDER BY q.INQUIRY_ID DESC LIMIT 50
+    </select>
+    <select id="lockOrderShared" resultType="long">SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = #{orderNo} AND MEMBER_ID = #{memberId} FOR SHARE</select>
+
+    <select id="findOrderItem" resultType="com.shop.inquiry.domain.InquiryRows$OrderTarget">
+        SELECT i.ORDER_ID, i.ORDER_ITEM_ID, i.STYLE_ID, d.ORDER_QTY FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE i.ORDER_ID = #{orderId} AND i.ORDER_ITEM_NO = #{orderItemNo}
+    </select>
+
+    <select id="findClaim" resultType="long">SELECT CLAIM_ID FROM CLM_CLAIM WHERE CLAIM_NO = #{claimNo} AND ORDER_ID = #{orderId}</select>
+    <select id="findStyle" resultType="long">SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = #{styleNo} AND FIRST_DISPLAYED_AT IS NOT NULL</select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="inquiryId" keyColumn="INQUIRY_ID">
+        INSERT INTO CLM_INQUIRY (INQUIRY_NO, INQUIRY_KIND_CD, INQUIRY_TYPE_CD, PARENT_INQUIRY_ID, REQUEST_CHANNEL_CD, SALES_CHANNEL_CD, RECEIVED_AT, INQUIRY_TITLE_NM, MEMBER_ID, ORDER_ID,
+                                 ORDER_ITEM_ID, CLAIM_ID, STYLE_ID, DELIVERY_REPORT_JSON, INQUIRY_STATUS_CD, STATUS_CHANGED_AT, DUE_AT, LAST_MESSAGE_AT, LAST_MESSAGE_WRITER_TYPE_CD, ROW_VER,
+                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{inquiryNo}, #{inquiryKindCd}, #{inquiryTypeCd}, #{parentInquiryId}, #{requestChannelCd}, #{salesChannelCd}, #{receivedAt}, #{inquiryTitleNm}, #{memberId}, #{orderId},
+                #{orderItemId}, #{claimId}, #{styleId}, #{deliveryReportJson}, #{inquiryStatusCd}, #{statusChangedAt}, #{dueAt}, #{lastMessageAt}, #{lastMessageWriterTypeCd}, 0,
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertMessage" useGeneratedKeys="true" keyProperty="inquiryMessageId" keyColumn="INQUIRY_MESSAGE_ID">
+        INSERT INTO CLM_INQUIRY_MESSAGE (INQUIRY_ID, WRITER_TYPE_CD, WRITTEN_BY_ADMIN_USER_ID, CUSTOMER_VISIBLE_YN, MESSAGE_BODY_CN, SYSTEM_EVENT_CD, SYSTEM_EVENT_JSON, CORRECTED_INQUIRY_MESSAGE_ID,
+                                         SENT_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{inquiryId}, #{writerTypeCd}, #{writtenByAdminUserId}, #{customerVisibleYn}, #{messageBodyCn}, #{systemEventCd}, #{systemEventJson}, #{correctedInquiryMessageId},
+                #{sentAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertAttachment" useGeneratedKeys="true" keyProperty="inquiryAttachmentId" keyColumn="INQUIRY_ATTACHMENT_ID">
+        INSERT INTO CLM_INQUIRY_ATTACHMENT (INQUIRY_MESSAGE_ID, SORT_SN, FILE_URL, ORIGINAL_FILE_NM, FILE_SIZE_BYTE_VAL, FILE_FORMAT_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{inquiryMessageId}, #{sortSn}, #{fileUrl}, #{originalFileNm}, #{fileSizeByteVal}, #{fileFormatCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findOwn" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">SELECT <include refid="columns"/> FROM CLM_INQUIRY q WHERE q.INQUIRY_NO = #{inquiryNo} AND q.MEMBER_ID = #{memberId}</select>
+    <select id="find" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">SELECT <include refid="columns"/> FROM CLM_INQUIRY q WHERE q.INQUIRY_ID = #{inquiryId}</select>
+    <select id="lock" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">SELECT <include refid="columns"/> FROM CLM_INQUIRY q WHERE q.INQUIRY_ID = #{inquiryId} FOR UPDATE</select>
+
+    <select id="findOwnList" resultType="map">
+        SELECT q.INQUIRY_ID AS inquiryId, q.INQUIRY_NO AS inquiryNo, q.INQUIRY_TYPE_CD AS type, q.INQUIRY_TITLE_NM AS title, q.INQUIRY_STATUS_CD AS status, q.RECEIVED_AT AS receivedAt,
+               q.ANSWERED_AT AS answeredAt, q.LAST_MESSAGE_AT AS lastMessageAt,
+               EXISTS (SELECT 1 FROM CLM_INQUIRY_MESSAGE m WHERE m.INQUIRY_ID = q.INQUIRY_ID AND m.WRITER_TYPE_CD = 'AGENT' AND m.CUSTOMER_VISIBLE_YN = 'Y' AND m.SENT_AT IS NOT NULL
+                          AND m.HIDDEN_AT IS NULL AND m.CUSTOMER_READ_AT IS NULL) AS unread
+          FROM CLM_INQUIRY q
+         WHERE q.MEMBER_ID = #{memberId}
+        <if test="before != null">AND q.INQUIRY_ID &lt; #{before}</if>
+         ORDER BY q.INQUIRY_ID DESC LIMIT #{limit}
+    </select>
+
+    <select id="findReportItems" resultType="map">
+        SELECT ORDER_ITEM_ID AS id, ORDER_ITEM_NO AS orderItemNo, STYLE_NM AS productName, SIZE_NM AS sizeName FROM ORD_ORDER_ITEM WHERE ORDER_ID = #{orderId}
+    </select>
+
+    <select id="findOwnSummary" resultType="map">
+        SELECT COALESCE(SUM(INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS')), 0) AS waiting, COALESCE(SUM(INQUIRY_STATUS_CD NOT IN ('CLOSED', 'WITHDRAWN')), 0) AS open,
+               COALESCE(SUM(EXISTS (SELECT 1 FROM CLM_INQUIRY_MESSAGE m WHERE m.INQUIRY_ID = q.INQUIRY_ID AND m.WRITER_TYPE_CD = 'AGENT' AND m.CUSTOMER_VISIBLE_YN = 'Y' AND m.SENT_AT IS NOT NULL
+                                       AND m.HIDDEN_AT IS NULL AND m.CUSTOMER_READ_AT IS NULL)), 0) AS unread
+          FROM CLM_INQUIRY q WHERE q.MEMBER_ID = #{memberId}
+    </select>
+
+    <select id="findTargetView" resultType="map">
+        SELECT o.ORDER_NO AS orderNo, i.ORDER_ITEM_NO AS orderItemNo, c.CLAIM_NO AS claimNo, COALESCE(i.STYLE_NO, s.STYLE_NO) AS styleNo, COALESCE(i.STYLE_NM, s.STYLE_NM) AS productName,
+               p.INQUIRY_NO AS parentInquiryNo, m.MEMBER_NO AS memberNo, a.ADMIN_NM AS assignedAdminName
+          FROM CLM_INQUIRY q
+          LEFT JOIN ORD_ORDER o ON o.ORDER_ID = q.ORDER_ID LEFT JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = q.ORDER_ITEM_ID LEFT JOIN CLM_CLAIM c ON c.CLAIM_ID = q.CLAIM_ID
+          LEFT JOIN PRD_STYLE s ON s.STYLE_ID = q.STYLE_ID LEFT JOIN CLM_INQUIRY p ON p.INQUIRY_ID = q.PARENT_INQUIRY_ID LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = q.MEMBER_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = q.ASSIGNED_ADMIN_USER_ID
+         WHERE q.INQUIRY_ID = #{inquiryId}
+    </select>
+
+    <sql id="visible">m.CUSTOMER_VISIBLE_YN = 'Y' AND m.SENT_AT IS NOT NULL AND m.HIDDEN_AT IS NULL</sql>
+
+    <select id="findMessages" resultType="com.shop.inquiry.domain.InquiryRows$Message">
+        SELECT m.*, a.ADMIN_NM AS ADMIN_USER_NM FROM CLM_INQUIRY_MESSAGE m LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = m.WRITTEN_BY_ADMIN_USER_ID
+         WHERE m.INQUIRY_ID = #{inquiryId} <if test="customer">AND <include refid="visible"/></if>
+         ORDER BY m.INQUIRY_MESSAGE_ID
+    </select>
+
+    <select id="findMessage" resultType="com.shop.inquiry.domain.InquiryRows$Message">
+        SELECT * FROM CLM_INQUIRY_MESSAGE WHERE INQUIRY_MESSAGE_ID = #{inquiryMessageId} AND INQUIRY_ID = #{inquiryId}
+    </select>
+
+    <select id="findAttachments" resultType="com.shop.inquiry.domain.InquiryRows$Attachment">
+        SELECT f.*, m.INQUIRY_ID FROM CLM_INQUIRY_ATTACHMENT f JOIN CLM_INQUIRY_MESSAGE m ON m.INQUIRY_MESSAGE_ID = f.INQUIRY_MESSAGE_ID
+         WHERE m.INQUIRY_ID = #{inquiryId} ORDER BY f.INQUIRY_MESSAGE_ID, f.SORT_SN
+    </select>
+
+    <select id="findAttachment" resultType="com.shop.inquiry.domain.InquiryRows$Attachment">
+        SELECT f.*, m.INQUIRY_ID FROM CLM_INQUIRY_ATTACHMENT f JOIN CLM_INQUIRY_MESSAGE m ON m.INQUIRY_MESSAGE_ID = f.INQUIRY_MESSAGE_ID
+         WHERE m.INQUIRY_ID = #{inquiryId} AND f.INQUIRY_ATTACHMENT_ID = #{inquiryAttachmentId} AND f.FILE_URL IS NOT NULL
+        <if test="customer">AND <include refid="visible"/></if>
+    </select>
+
+    <update id="markRead">
+        UPDATE CLM_INQUIRY_MESSAGE m SET m.CUSTOMER_READ_AT = GREATEST(#{now}, m.SENT_AT)
+         WHERE m.INQUIRY_ID = #{inquiryId} AND m.WRITER_TYPE_CD = 'AGENT' AND m.CUSTOMER_READ_AT IS NULL AND <include refid="visible"/>
+    </update>
+
+    <update id="save">
+        UPDATE CLM_INQUIRY
+           SET INQUIRY_STATUS_CD = #{inquiryStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, CLOSE_REASON_CD = #{closeReasonCd}, ASSIGNED_ADMIN_USER_ID = #{assignedAdminUserId},
+               ASSIGNED_AT = #{assignedAt}, DUE_AT = #{dueAt}, FIRST_RESPONDED_AT = #{firstRespondedAt}, ANSWERED_AT = #{answeredAt}, CLOSED_AT = #{closedAt}, LAST_MESSAGE_AT = #{lastMessageAt},
+               LAST_MESSAGE_WRITER_TYPE_CD = #{lastMessageWriterTypeCd}, PII_RETENTION_REASON_CD = #{piiRetentionReasonCd}, PII_RETENTION_BASE_DT = #{piiRetentionBaseDt},
+               PII_RETENTION_END_DT = #{piiRetentionEndDt}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE INQUIRY_ID = #{inquiryId} AND INQUIRY_STATUS_CD = #{expectStatusCd} AND ROW_VER = #{rowVer}
+    </update>
+
+    <update id="bumpVersion">UPDATE CLM_INQUIRY SET ROW_VER = ROW_VER + 1 WHERE INQUIRY_ID = #{inquiryId}</update>
+
+    <update id="saveHold">
+        UPDATE CLM_INQUIRY SET AUTO_CLOSE_HOLD_REASON_CN = #{autoCloseHoldReasonCn}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE INQUIRY_ID = #{inquiryId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <update id="hideMessage">
+        UPDATE CLM_INQUIRY_MESSAGE
+           SET HIDDEN_AT = #{hiddenAt}, HIDDEN_BY_ADMIN_USER_ID = #{hiddenByAdminUserId}, HIDDEN_REASON_CN = #{hiddenReasonCn}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy},
+               UPDATED_AT = #{updatedAt}
+         WHERE INQUIRY_MESSAGE_ID = #{inquiryMessageId} AND HIDDEN_AT IS NULL
+    </update>
+
+    <update id="markFileDeleted">
+        UPDATE CLM_INQUIRY_ATTACHMENT SET FILE_URL = NULL, ORIGINAL_FILE_NM = NULL, FILE_DELETED_AT = #{now} WHERE INQUIRY_ATTACHMENT_ID = #{inquiryAttachmentId} AND FILE_URL IS NOT NULL
+    </update>
+
+    <!-- 관리자 목록. 이름과 연락처는 넣지 않는다 -->
+    <sql id="searchFrom">
+          FROM CLM_INQUIRY q
+          LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = q.MEMBER_ID LEFT JOIN ORD_ORDER o ON o.ORDER_ID = q.ORDER_ID LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = q.ASSIGNED_ADMIN_USER_ID
+        <where>
+            q.PII_ARCHIVED_AT IS NULL
+            <if test="status != null">AND q.INQUIRY_STATUS_CD = #{status}</if>
+            <if test="openOnly">AND q.INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS')</if>
+            <if test="typeCd != null">AND q.INQUIRY_TYPE_CD = #{typeCd}</if>
+            <if test="assignedAdminUserId != null">AND q.ASSIGNED_ADMIN_USER_ID = #{assignedAdminUserId}</if>
+            <if test="unassigned">AND q.ASSIGNED_ADMIN_USER_ID IS NULL</if>
+            <if test="overdue">AND q.INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS') AND q.DUE_AT &lt;= #{now}</if>
+            <if test="inquiryNo != null">AND q.INQUIRY_NO = #{inquiryNo}</if>
+            <if test="memberNo != null">AND m.MEMBER_NO = #{memberNo}</if>
+            <if test="orderNo != null">AND o.ORDER_NO = #{orderNo}</if>
+            <if test="from != null">AND q.RECEIVED_AT >= #{from}</if>
+            <if test="toExclusive != null">AND q.RECEIVED_AT &lt; #{toExclusive}</if>
+        </where>
+    </sql>
+
+    <select id="search" resultType="map">
+        SELECT q.INQUIRY_ID AS inquiryId, q.INQUIRY_NO AS inquiryNo, q.INQUIRY_KIND_CD AS kind, q.INQUIRY_TYPE_CD AS type, q.INQUIRY_TITLE_NM AS title, q.INQUIRY_STATUS_CD AS status,
+               q.RECEIVED_AT AS receivedAt, q.DUE_AT AS dueAt, q.LAST_MESSAGE_AT AS lastMessageAt, q.LAST_MESSAGE_WRITER_TYPE_CD AS lastMessageWriter, m.MEMBER_NO AS memberNo, o.ORDER_NO AS orderNo,
+               a.ADMIN_NM AS assignedAdminName, q.AUTO_CLOSE_HOLD_REASON_CN IS NOT NULL AS autoCloseHeld,
+               COALESCE(q.INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS') AND q.DUE_AT &lt;= #{now}, FALSE) AS overdue
+        <include refid="searchFrom"/>
+        <choose>
+            <when test="sort == 'NEW'">ORDER BY q.RECEIVED_AT DESC, q.INQUIRY_ID DESC</when>
+            <when test="sort == 'LAST_MESSAGE'">ORDER BY q.LAST_MESSAGE_AT, q.INQUIRY_ID</when>
+            <otherwise>ORDER BY q.DUE_AT IS NULL, q.DUE_AT, q.INQUIRY_ID</otherwise>
+        </choose>
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countSearch" resultType="int">SELECT COUNT(*) <include refid="searchFrom"/></select>
+
+    <select id="counts" resultType="map">
+        SELECT COALESCE(SUM(ASSIGNED_ADMIN_USER_ID IS NULL), 0) AS unassigned, COALESCE(SUM(ASSIGNED_ADMIN_USER_ID = #{adminUserId}), 0) AS mine, COALESCE(SUM(DUE_AT &lt;= #{now}), 0) AS overdue, COUNT(*) AS open
+          FROM CLM_INQUIRY WHERE INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS')
+    </select>
+
+    <select id="findHistory" resultType="map">
+        SELECT BEFORE_STATUS_CD AS beforeStatus, AFTER_STATUS_CD AS afterStatus, CHANGED_AT AS at, CREATED_BY_TYPE_CD AS byType FROM SYS_STATUS_HIST
+         WHERE TARGET_TABLE_NM = 'CLM_INQUIRY' AND TARGET_ROW_ID = #{inquiryId} ORDER BY STATUS_HIST_ID
+    </select>
+
+    <select id="findRelated" resultType="map">
+        SELECT INQUIRY_ID AS inquiryId, INQUIRY_NO AS inquiryNo, INQUIRY_TYPE_CD AS type, INQUIRY_TITLE_NM AS title, INQUIRY_STATUS_CD AS status, RECEIVED_AT AS receivedAt
+          FROM CLM_INQUIRY WHERE MEMBER_ID = #{memberId} AND INQUIRY_ID != #{inquiryId} ORDER BY INQUIRY_ID DESC LIMIT 10
+    </select>
+
+    <select id="findAutoCloseTargets" resultType="long">
+        SELECT INQUIRY_ID FROM CLM_INQUIRY
+         WHERE ((INQUIRY_STATUS_CD = 'ANSWERED' AND ANSWERED_AT &lt;= #{answeredBefore}) OR (INQUIRY_STATUS_CD = 'WAITING_CUSTOMER' AND STATUS_CHANGED_AT &lt;= #{waitingBefore}))
+           AND AUTO_CLOSE_HOLD_REASON_CN IS NULL AND INQUIRY_ID > #{after}
+         ORDER BY INQUIRY_ID LIMIT #{limit}
+    </select>
+
+    <!-- 고른 클레임, 고르지 않았으면 그 주문의 클레임 -->
+    <select id="countOpenClaims" resultType="int">
+        SELECT COUNT(*) FROM CLM_CLAIM WHERE CLAIM_STATUS_CD NOT IN ('COMPLETED', 'WITHDRAWN', 'REJECTED')
+        <choose><when test="claimId != null">AND CLAIM_ID = #{claimId}</when><otherwise>AND ORDER_ID = #{orderId}</otherwise></choose>
+    </select>
+    <select id="countOpenRefunds" resultType="int">SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = #{orderId} AND REFUND_REQUEST_STATUS_CD != 'COMPLETED'</select>
+
+    <select id="findDue" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">
+        SELECT <include refid="columns"/> FROM CLM_INQUIRY q WHERE q.INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS') AND q.DUE_AT &lt;= #{until} ORDER BY q.DUE_AT
+    </select>
+
+    <select id="findIdsOfMember" resultType="long">SELECT INQUIRY_ID FROM CLM_INQUIRY WHERE MEMBER_ID = #{memberId} ORDER BY INQUIRY_ID</select>
+
+    <!-- 탈퇴 분리 보관. 행 버전과 수정 시각에 탈퇴 시각을 남기지 않는다 -->
+    <update id="archive">
+        UPDATE CLM_INQUIRY
+           SET MEMBER_ID = NULL, INQUIRY_TITLE_NM = NULL, DELIVERY_REPORT_JSON = NULL, AUTO_CLOSE_HOLD_REASON_CN = NULL, INQUIRY_STATUS_CD = #{inquiryStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, CLOSE_REASON_CD = #{closeReasonCd},
+               DUE_AT = NULL, CLOSED_AT = #{closedAt}, PII_ARCHIVED_AT = #{piiArchivedAt}, PII_RETENTION_REASON_CD = #{piiRetentionReasonCd}, PII_RETENTION_BASE_DT = #{piiRetentionBaseDt},
+               PII_RETENTION_END_DT = #{piiRetentionEndDt}, ROW_VER = ROW_VER + 1
+         WHERE INQUIRY_ID = #{inquiryId}
+    </update>
+    <update id="purgeMessages">
+        <!-- 숨긴 까닭은 숨긴 글이면 비울 수 없어(CK) 정한 말로 바꾼다 -->
+        UPDATE CLM_INQUIRY_MESSAGE SET HIDDEN_REASON_CN = IF(HIDDEN_REASON_CN IS NULL, NULL, '탈퇴로 분리 보관함'),
+               BODY_PURGED_AT = IF(MESSAGE_BODY_CN IS NULL, BODY_PURGED_AT, #{now}), MESSAGE_BODY_CN = NULL
+         WHERE INQUIRY_ID = #{inquiryId} AND (MESSAGE_BODY_CN IS NOT NULL OR HIDDEN_REASON_CN IS NOT NULL)
+    </update>
+    <update id="maskActor">
+        UPDATE ${table} t
+        <if test="table == 'CLM_INQUIRY_ATTACHMENT'">JOIN CLM_INQUIRY_MESSAGE m ON m.INQUIRY_MESSAGE_ID = t.INQUIRY_MESSAGE_ID AND m.INQUIRY_ID = #{inquiryId}</if>
+           SET t.CREATED_BY = IF(t.CREATED_BY_TYPE_CD = 'MEMBER' AND t.CREATED_BY = CAST(#{memberId} AS CHAR), 'WITHDRAWN', t.CREATED_BY),
+               t.UPDATED_BY = IF(t.UPDATED_BY_TYPE_CD = 'MEMBER' AND t.UPDATED_BY = CAST(#{memberId} AS CHAR), 'WITHDRAWN', t.UPDATED_BY)
+        <if test="table != 'CLM_INQUIRY_ATTACHMENT'">WHERE t.INQUIRY_ID = #{inquiryId}</if>
+    </update>
+    <update id="maskHistory">
+        UPDATE SYS_STATUS_HIST SET CREATED_BY = 'WITHDRAWN'
+         WHERE TARGET_TABLE_NM = 'CLM_INQUIRY' AND TARGET_ROW_ID = #{inquiryId} AND CREATED_BY_TYPE_CD = 'MEMBER' AND CREATED_BY = CAST(#{memberId} AS CHAR)
+    </update>
+
+    <!-- 지워야 하는데 남은 파일. 번호를 주면 그 문의의 파일 모두, 아니면 탈퇴로 보관한 문의의 파일 -->
+    <select id="findFilesToDelete" resultType="com.shop.inquiry.domain.InquiryRows$Attachment">
+        SELECT f.INQUIRY_ATTACHMENT_ID, f.FILE_URL, m.INQUIRY_ID FROM CLM_INQUIRY_ATTACHMENT f JOIN CLM_INQUIRY_MESSAGE m ON m.INQUIRY_MESSAGE_ID = f.INQUIRY_MESSAGE_ID
+          JOIN CLM_INQUIRY q ON q.INQUIRY_ID = m.INQUIRY_ID
+         WHERE f.FILE_URL IS NOT NULL
+        <choose><when test="inquiryId != null">AND q.INQUIRY_ID = #{inquiryId}</when><otherwise>AND q.PII_ARCHIVED_AT IS NOT NULL</otherwise></choose>
+         ORDER BY f.INQUIRY_ATTACHMENT_ID LIMIT #{limit}
+    </select>
+    <select id="findPurgeTargets" resultType="long">
+        SELECT INQUIRY_ID FROM CLM_INQUIRY WHERE PII_RETENTION_END_DT &lt; #{today} AND INQUIRY_STATUS_CD IN ('CLOSED', 'WITHDRAWN') AND INQUIRY_ID > #{after} ORDER BY INQUIRY_ID LIMIT #{limit}
+    </select>
+    <update id="clearReference">UPDATE ${table} SET ${column} = NULL WHERE ${column} = #{inquiryId}</update>
+    <insert id="retireNo">
+        INSERT INTO SYS_RETIRED_KEY (RETIRED_KEY_TYPE_CD, RETIRED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RETIREMENT_REASON_CD, SOURCE_CREATED_AT, CREATED_BY_TYPE_CD, CREATED_BY)
+        SELECT 'INQUIRY_NO', INQUIRY_NO, 'CLM_INQUIRY', INQUIRY_ID, 'RETENTION_EXPIRED', CREATED_AT, 'BATCH', 'CLM_INQUIRY_PURGE' FROM CLM_INQUIRY WHERE INQUIRY_ID = #{inquiryId}
+    </insert>
+    <delete id="deleteAttachments">DELETE f FROM CLM_INQUIRY_ATTACHMENT f JOIN CLM_INQUIRY_MESSAGE m ON m.INQUIRY_MESSAGE_ID = f.INQUIRY_MESSAGE_ID WHERE m.INQUIRY_ID = #{inquiryId}</delete>
+    <delete id="deleteMessages">DELETE FROM CLM_INQUIRY_MESSAGE WHERE INQUIRY_ID = #{inquiryId}</delete>
+    <delete id="deleteHistory">DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'CLM_INQUIRY' AND TARGET_ROW_ID = #{inquiryId}</delete>
+    <delete id="delete">DELETE FROM CLM_INQUIRY WHERE INQUIRY_ID = #{inquiryId}</delete>
+    <select id="findAssignees" resultType="map">
+        SELECT DISTINCT u.ADMIN_USER_ID AS adminUserId, u.ADMIN_NM AS name
+          FROM SYS_ADMIN_USER u
+          JOIN SYS_ADMIN_USER_ROLE ur ON ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
+          JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+          JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ADMIN_ROLE_ID = r.ADMIN_ROLE_ID
+          JOIN SYS_ADMIN_PERMISSION p ON p.ADMIN_PERMISSION_ID = rp.ADMIN_PERMISSION_ID AND p.USE_YN = 'Y' AND p.MENU_CD = 'CLM_INQUIRY' AND p.PERMISSION_ACTION_CD = 'WRITE'
+         WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY u.ADMIN_USER_ID
+    </select>
+</mapper>

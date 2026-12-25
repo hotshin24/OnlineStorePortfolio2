@@ -50,13 +50,22 @@ public class DelayNoticeService implements NotificationBusinessApplier {
         return n;
     }
 
-    /** 관리자가 다시 보낸다. 안내 차수를 돌려준다 */
     public int resend(long shipmentRequestId) {
+        return resend(shipmentRequestId, null);
+    }
+
+    /**
+     * 관리자가 다시 보낸다. 안내 차수를 돌려준다.
+     * seenCnt: 화면에서 본 지금까지의 안내 수. 같은 요청이 두 번 오면 첫 요청이 수를 늘려 두어 거절된다 (STB-94). null이면 보지 않는다
+     */
+    public int resend(long shipmentRequestId, Integer seenCnt) {
         return tx.execute(s -> {
             String prefix = lockedPrefix(shipmentRequestId);
             if (!sendable(shipmentRequestId))
                 throw new BusinessException(ErrorCode.DELAY_NOTICE_NOT_ALLOWED, "아직 다 나가지 않은 회원 주문의 출고 요청에만 지연 안내를 보낼 수 있습니다.");
-            int seq = notifications.countRequests(prefix) + 1;
+            int sent = notifications.countRequests(prefix), seq = sent + 1;
+            if (seenCnt != null && seenCnt != sent)
+                throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "화면을 연 뒤 이 요청의 지연 안내가 이미 나갔습니다. 지금까지 " + sent + "번");
             send(shipmentRequestId, seq);
             return seq;
         });

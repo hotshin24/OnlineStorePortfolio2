@@ -27,7 +27,7 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 3,
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  reporter: [["list"], ["html", { open: "never", outputFolder: process.env.E2E_OUTPUT_DIR ? `${process.env.E2E_OUTPUT_DIR}/report` : "playwright-report" }]],
+  reporter: [["list"], ["html", { open: "never", outputFolder: process.env.E2E_OUTPUT_DIR ? `${process.env.E2E_OUTPUT_DIR}/report` : "playwright-report" }], ...(process.env.CI ? [["json", { outputFile: "e2e-result.json" }] as const] : [])],
   use: { trace: "retain-on-failure", screenshot: "only-on-failure", actionTimeout: 15_000, locale: "ko-KR", timezoneId: "Asia/Seoul" },
   metadata: { backend },
   globalSetup: "./lib/global-setup.ts",

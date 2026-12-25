@@ -98,9 +98,9 @@ public class AdminNonOrderShipmentController {
     /** 누가 보냈는지는 발송 행의 생성자에 남는다 (계약 서면 다시 보내기와 같음) */
     @PostMapping("/{id}/delay-notice")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public ResponseEntity<DelayNoticeResult> delayNotice(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
+    public ResponseEntity<DelayNoticeResult> delayNotice(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestParam int seenCnt) {
         scope(p, id);
-        return ResponseEntity.status(HttpStatus.CREATED).body(new DelayNoticeResult(delays.resend(id)));
+        return ResponseEntity.status(HttpStatus.CREATED).body(new DelayNoticeResult(delays.resend(id, seenCnt)));
     }
 
     private void scope(AdminPrincipal p, long id) {

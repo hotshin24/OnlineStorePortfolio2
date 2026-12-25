@@ -167,7 +167,7 @@ public class PaymentBatchService {
         PgPayment result = null;
         String error = null;
         try {
-            result = payments.pg(c.pgCd()).inquire(c.pgCd(), c.paymentKey(), c.paymentNo());
+            result = payments.inquirePg(c.pgCd(), c.paymentKey(), c.paymentNo());
         } catch (PgNotFoundException e) {
             // 거래 없음: 승인 요청이 PG에 닿지 않음 → 실패 (3-7 A)
         } catch (PgUnknownResultException e) {

@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /** 소셜 로그인 1차 (회원 C-309, 구현 IM-925 A~IM-930 A): 가입·로그인·기존 회원 연결·연결·해제·탈퇴 재확인·폐기 재시도 */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, com.shop.MapperPause.class})
 class SocialLoginTest {
 
     static final String CH = "X-Sales-Channel";
@@ -259,6 +259,18 @@ class SocialLoginTest {
         assertThat(out).containsExactlyInAnyOrder("LINKED", "SOCIAL_ACCOUNT_IN_USE");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_LOGIN_ACCOUNT WHERE LOGIN_TYPE_CD = 'NAVER' AND EXTERNAL_ACCOUNT_IDENTIFIER_VAL = ?",
                 Integer.class, "naver-" + target)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("잠금 순서 (STB-49): 소셜 로그인이 회원 행을 고치기 직전에 같은 회원이 그 연결을 해제해도 교착 없이 둘 다 성공")
+    void loginWhileUnlink() throws Exception {
+        String a = "l" + UUID.randomUUID();
+        long id = newSocialMember("KAKAO", a);
+        assertThat(socialFlow("APPLE", "l" + UUID.randomUUID(), "/api/members/me/social/apple/start", "{\"intent\":\"LINK\"}", access("KAKAO", a)).outcome()).isEqualTo("LINKED");
+        com.shop.MapperPause.Race r = com.shop.MapperPause.race("touchActivity", () -> login("KAKAO", a).outcome(), () -> social.unlink(id, "KAKAO", "127.0.0.1"));
+        assertThat(r.holder()).isEqualTo(new com.shop.MapperPause.Outcome("SIGNED_IN", null));
+        assertThat(r.intruder().error()).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = ? AND LOGIN_TYPE_CD = 'KAKAO'", Integer.class, id)).isZero();
     }
 
     @Test

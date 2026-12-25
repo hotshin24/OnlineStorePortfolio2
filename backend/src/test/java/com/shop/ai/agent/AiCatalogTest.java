@@ -29,7 +29,7 @@ class AiCatalogTest {
     void ruleGuide() {
         Map<String, BatchTools.Guide> guides = AiCatalog.guides();
         Set<String> rules = new HashSet<>(Set.of("INTERNAL_RECONCILIATION_COMMITMENT", "INTERNAL_RECONCILIATION_INBOUND_PLAN", "INTERNAL_RECONCILIATION_TRANSFER", "FIELD_DISCOVERY", "OVERDUE_INBOUND_PLAN"));
-        Stream.of(OrderDailyCheckService.RULES, PaymentDailyCheckService.RULES, DeliveryDailyCheckService.RULES, InventoryReconService.RULES, MemberWithdrawalBatchService.CHECK_RULES,
+        Stream.of(OrderDailyCheckService.RULES, OrderDailyCheckService.COMPUTED_RULES, PaymentDailyCheckService.RULES, DeliveryDailyCheckService.RULES, InventoryReconService.RULES, MemberWithdrawalBatchService.CHECK_RULES,
                 ProductDisplayBatchService.RULES, CodeDailyCheckService.RULES, SystemDailyCheckService.RULES).forEach(rules::addAll);
         Stream.of(SumChecks.INVENTORY, SumChecks.PAYMENT, SumChecks.ORDER).flatMap(List::stream).map(SumChecks.Rule::code).forEach(rules::add);
         assertThat(guides.keySet()).containsExactlyInAnyOrderElementsOf(rules);

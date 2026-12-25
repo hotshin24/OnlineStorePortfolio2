@@ -8,6 +8,7 @@ import { ymd } from "@/lib/orderStatus";
 import form from "@/components/ui/Form.module.css";
 import styles from "./Account.module.css";
 import { Loading } from "@/components/ui/Loading";
+import { orLockText } from "@/lib/lockRetry";
 
 // My Profile Communication Preferences (시안 .myProfile 마지막 div, 구현 IM-534 A~IM-537 A).
 // 가입 때 받은 선택 동의 8개 + 이용·제공 내역 통지 (IM-535 C), Save 버튼으로 바뀐 것만 한 번에 (IM-536 A),
@@ -20,11 +21,13 @@ const ADS: { item: string; label: string; text: string }[] = [
   { item: "NIGHT_ADVERTISING", label: "At night (9 pm – 8 am)", text: "Also send SMS and app offers at night. Emails are not limited by time." },
 ];
 
+// 해외 분석: 쓰지 않아 새로 받지 않는다. 예전에 동의한 회원에게만 보여 거둘 수 있게 한다 (대기-48 B)
+const ANALYTICS = { item: "ANALYTICS_OVERSEAS_TRANSFER", label: "Transfer abroad for analytics", text: "We do not send this data now. Clear this box to withdraw the consent you gave earlier." };
+
 const DATA: { item: string; label: string; text: string }[] = [
   { item: "MARKETING_PRIVACY_COLLECTION", label: "Marketing use of my information", text: "Use my purchase and browsing history to tailor offers." },
   { item: "BODY_INFORMATION", label: "Body measurements", text: "Keep my height and weight for size advice (coming soon)." },
   { item: "ADVERTISING_PLATFORM_SHARE", label: "Sharing with ad platforms", text: "Share data with advertising platforms for tailored ads (coming soon)." },
-  { item: "ANALYTICS_OVERSEAS_TRANSFER", label: "Transfer abroad for analytics", text: "Send anonymous usage data to our analytics provider abroad." },
   { item: "PRIVACY_USAGE_NOTICE", label: "Yearly notice of how my data is used", text: "Receive a yearly summary of how your personal information is used and shared." },
 ];
 
@@ -78,7 +81,7 @@ export function CommunicationPreferences() {
       const code = (err as ApiError).code;
       setMessage({
         kind: "error",
-        text: code === "CONSENT_CHANGED" ? "Your preferences were changed elsewhere. Please reload the page and try again." : "We couldn't save your preferences. Please try again.",
+        text: code === "CONSENT_CHANGED" ? "Your preferences were changed elsewhere. Please reload the page and try again." : orLockText(code, "We couldn't save your preferences. Please try again."),
       });
     } finally {
       setBusy(false);
@@ -124,6 +127,7 @@ export function CommunicationPreferences() {
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>Use of personal information</legend>
           {DATA.map(row)}
+          {saved[ANALYTICS.item]?.agreed && row(ANALYTICS)}
         </fieldset>
         {message && (
           <p className={message.kind === "ok" ? form.notice : form.alert} role={message.kind === "ok" ? "status" : "alert"}>

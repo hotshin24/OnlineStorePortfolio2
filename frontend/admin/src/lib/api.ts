@@ -2,6 +2,8 @@
 // 세션은 HttpOnly 쿠키 SHOP_ADMIN_SESSION(경로 /api/admin), 쓰기 요청은 쿠키 SHOP_ADMIN_CSRF 값을 머리글 X-CSRF-Token으로 (이중 제출, IM-123 A).
 // 오류는 ApiError로 던진다. 세션 만료(401)는 lib/queryClient가 로그인 쪽으로 보낸다 (IM-543 A).
 
+import { once } from "./once";
+
 /** body: 서버 오류 본문 전체 (예: 가격 겹침 409의 overlaps, 관리자 09) */
 export type ApiError = { status: number; code?: string; detail?: string; body?: Record<string, unknown> };
 
@@ -14,7 +16,11 @@ function csrfToken(): string | null {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-export async function adminCall<T>(path: string, init: RequestInit = {}): Promise<T> {
+export function adminCall<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return once(path, init, () => send<T>(path, init));
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
   const method = (init.method ?? "GET").toUpperCase();
   const token = method === "GET" ? null : csrfToken();
   const res = await fetch(path, {
@@ -39,7 +45,11 @@ export async function adminCall<T>(path: string, init: RequestInit = {}): Promis
 }
 
 /** 파일 내려받기 (관리자 05 엑셀, 관리자 12 개인정보 다운로드는 POST 본문): 오류는 adminCall과 같은 ApiError, 성공이면 서버가 준 파일 이름으로 저장하고 그 이름을 돌려줌 */
-export async function adminDownload(path: string, init: RequestInit = {}): Promise<string> {
+export function adminDownload(path: string, init: RequestInit = {}): Promise<string> {
+  return once(path, init, () => download(path, init));
+}
+
+async function download(path: string, init: RequestInit): Promise<string> {
   const method = (init.method ?? "GET").toUpperCase();
   const token = method === "GET" ? null : csrfToken();
   const res = await fetch(path, {

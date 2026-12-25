@@ -61,13 +61,15 @@ public class SignupService {
     private final AdConsentNotices adNotices;
     private final JoinAttributions attributions;
     private final com.shop.member.social.SocialAccounts socials;
+    private final com.shop.member.mapper.MemberAccountMapper memberLocks;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public SignupService(MemberMapper members, com.shop.member.mapper.MemberGradeMapper grades, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
                          FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberPolicy props,
                          com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, JoinAttributions attributions,
-                         com.shop.member.social.SocialAccounts socials, Clock clock) {
+                         com.shop.member.social.SocialAccounts socials, com.shop.member.mapper.MemberAccountMapper memberLocks, Clock clock) {
+        this.memberLocks = memberLocks;
         this.members = members;
         this.grades = grades;
         this.accounts = accounts;
@@ -143,6 +145,7 @@ public class SignupService {
         ExternalIdentityLogRow idv = usableJoin(ticket, now);
         Long memberId = members.findIdByCiHash(idv.getCiHash());
         if (memberId == null) return null;
+        memberLocks.lockMember(memberId);   // 회원 행 → 로그인 계정 행 순서 (STB-49)
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             idv.setVerificationResultUsedAt(now).setMemberId(memberId);
             if (logs.consumeForJoin(idv, now.minus(props.identityResultValidity())) == 0) throw invalid();
@@ -219,6 +222,7 @@ public class SignupService {
             }
             java.util.List<AdConsentNotices.Changed> joined = new java.util.ArrayList<>();
             for (SignupCommand.ConsentItem c : cmd.consents()) {
+                if (com.shop.member.domain.ConsentItems.CLOSED.contains(c.itemCd())) continue;   // 옛 화면이 보내도 가입은 된다 (결정 48번 B)
                 ConsentRow row = new ConsentRow().setMemberId(memberId).setConsentItemCd(c.itemCd()).setAgreedYn(c.agreed() ? "Y" : "N")
                         .setTermsVer(termsVer(c)).setConsentChangedAt(now).setConsentPathCd("JOIN")
                         .setSalesChannelCd(cmd.salesChannelCd()).setRequestIp(cmd.requestIp());

@@ -48,6 +48,8 @@ public class AdminDiscountPolicyController {
 
     public record UpdateRequest(@NotNull Long rowVer, @NotNull PolicyInput policy) {}
 
+    public record ChangeRequest(@NotNull Long rowVer, @NotNull DiscountPolicyService.RunningInput policy) {}
+
     public record DecisionRequest(@NotNull Long rowVer, @Size(max = 334) String comment) {}
 
     /** 사유 코드와 설명 모두 필수 (PM-187 B) */
@@ -94,6 +96,13 @@ public class AdminDiscountPolicyController {
         return view(p, service.update(p.adminUserId(), policyNo, body.rowVer(), body.policy(), req.getRemoteAddr()));
     }
 
+    /** 시작 뒤 수정. 결재가 필요한 변경은 409 DISCOUNT_POLICY_STATE */
+    @PostMapping("/{policyNo}/change")
+    @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "WRITE")
+    public AdminDetail change(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String policyNo, @Valid @RequestBody ChangeRequest body, HttpServletRequest req) {
+        return view(p, service.change(p.adminUserId(), policyNo, body.rowVer(), body.policy(), req.getRemoteAddr()));
+    }
+
     @PostMapping("/{policyNo}/approve")
     @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "APPROVE")
     public AdminDetail approve(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String policyNo, @Valid @RequestBody DecisionRequest body, HttpServletRequest req) {
@@ -115,11 +124,13 @@ public class AdminDiscountPolicyController {
     @PostMapping("/{policyNo}/stop")
     @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "WRITE")
     public Stopped stop(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String policyNo, @Valid @RequestBody StopRequest body, HttpServletRequest req) {
+        // 이미 준 쿠폰까지 거두는 중지는 회수 권한도 있어야 한다 (AD-61 A)
+        if (body.revokeIssued()) authz.requirePermission(p.adminUserId(), "PRM_MEMBER_COUPON", "APPROVE");
         return service.stop(p.adminUserId(), policyNo, body.rowVer(), body.reasonCd(), body.detail(), body.revokeIssued(), req.getRemoteAddr());
     }
 
     @PostMapping("/{policyNo}/grants")
-    @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "WRITE")
+    @AdminPermission(menu = "PRM_MEMBER_COUPON", action = "WRITE")
     public List<Granted> grant(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String policyNo, @Valid @RequestBody GrantRequest body, HttpServletRequest req) {
         return issue.grant(p.adminUserId(), policyNo, body.requestKey(), body.memberNos(), body.reason(), req.getRemoteAddr());
     }

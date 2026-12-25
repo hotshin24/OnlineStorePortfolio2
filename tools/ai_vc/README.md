@@ -63,6 +63,7 @@
 
 1. `node paid_gate.mjs stub ok` (업체인 척하는 서버와 문)
 2. `db.sh start rehearsal` (유료 방식 그대로 켜고, 하루 비용 한도 넷을 $0.0416으로 낮춘 뒤 다시 읽어 확인)
-3. `node paid_run.mjs run 1 --rehearsal` → 첫 질문 뒤 멈춤 → `confirm` → 이어서
+3. `node paid_run.mjs use 1 --rehearsal` (최고 관리자로 상품 찾기 설정을 쓰기 시작한다. 빠뜨리면 질문을 보내기 전에 멈춘다)
+4. `node paid_run.mjs run 1 --rehearsal` → 첫 질문 뒤 멈춤 → `confirm` → 이어서
 
 멈추는지는 `stub junk`(형식이 틀린 답), `stub model`(다른 모델), `stub dear`(비싼 답)로 본다. 실제 유료는 `paid_gate.mjs real`과 `db.sh start paid`이고, 1번이 적은 `PAID_OK`가 없으면 둘 다 켜지지 않는다.
