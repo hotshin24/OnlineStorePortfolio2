@@ -187,7 +187,7 @@ export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boole
 
   const state = voiceState(support, phase, busy, accepted);
   return {
-    state, interim, draft, setDraft, sound, saying, error, muted, press: () => void press(), send, read, stop,
+    state, interim, draft, setDraft, sound, saying, error, muted, press: (): void => { void press(); }, send, read, stop,
     discard: () => (setDraft(""), setError(null), setPhase("idle")),
     setMuted: (v: boolean) => (v && stop(), mute(v)),
     install: async () => {

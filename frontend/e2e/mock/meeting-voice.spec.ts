@@ -29,7 +29,10 @@ const report = (...styles: string[]) => ({
 });
 const box = (page: Page) => page.getByRole("region", { name: "말이나 글로 묻기" });
 const question = (page: Page) => box(page).getByRole("textbox");
-const press = (page: Page, name: string) => box(page).getByRole("button", { name: name === "보내기" ? /^(회의 시작|보내기)$/ : name, exact: true }).click();
+async function press(page: Page, name: string) {
+  await box(page).getByRole("button", { name: name === "보내기" ? /^(회의 시작|보내기)$/ : name, exact: true }).click();
+  if (/말하기$/.test(name)) await expect(box(page)).toHaveAttribute("data-voice", "listening");   // 처음 누르면 브라우저에 먼저 묻는다
+}
 async function room(page: Page, steps = [ok(report("MW26FWSB103"), EXTRA)], mode?: "ready" | "none") {
   await voice(page, mode);
   await adminSession(page, ["INV_STOCK:READ"], [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["오늘 아침 회의를 준비해 주세요."] }]);
