@@ -13,7 +13,7 @@ export type Basis = { agent: string; what: string; period: string | null; scope:
 export type Asked = { label: string; from: string; to: string; matched: boolean | null };
 export type SystemCheck = { finished: boolean; jobCnt: number; doneCnt: number; violatedCnt: number; unverifiedCnt: number; readAt: string | null };
 export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다 (회의글-1 A). 옛 답이면 null */ compared: boolean | null;
-  /** 대기 중인 요청이 여럿이라 되묻는 회차 (되물음-1 A). 이때는 에이전트를 부르지 않는다 */ ask: { totalCnt: number; requests: WaitingRequest[] } | null; /** 서버가 쓴 결론: 대안의 금액 차이, 상품마다의 결론 */ compareText: string | null; conclusions: Map<string, string> };
+  /** 대기 중인 요청이 여럿이라 되묻는 회차 (되물음-1 A). 이때는 에이전트를 부르지 않는다 */ ask: { totalCnt: number; requests: WaitingRequest[] } | null; /** 서버가 쓴 결론: 대안의 금액 차이, 상품마다의 결론 */ compareText: string | null; conclusions: Map<string, string>; /** 이번 회차에 상품마다 돌아온 값 (갈리지 않은 상품도) */ products: unknown[] };
 export type WaitingRequest = { requestNo: string; styleNo: string; styleNm: string | null; styleCnt: number | null; maxDiscountRt: number | null; requestedAt: string | null };
 
 type Obj = Record<string, unknown>;
@@ -58,7 +58,7 @@ export function readMeeting(answer: unknown): Meeting | null {
     basis: (m.basis as Obj[]).map((b) => ({ agent: b.agent as string, what: b.what as string, period: opt(b.period), scope: opt(b.scope), readAt: opt(b.readAt), whole: b.whole === true })),
     order: Array.isArray(m.order) ? m.order.filter(text) : [],   // 없으면 서버가 준 차례 그대로 (AI-142 전의 보고서)
     asked: askedOf(m.asked), systemCheck: checkOf(m.systemCheck), rankings: Array.isArray(m.rankings) ? m.rankings.map(rankingOf).filter((x) => x !== null) : [], compared: typeof m.compared === "boolean" ? m.compared : null,
-    ask: askOf(m.ask), compareText: opt(m.compareText), conclusions: new Map((Array.isArray(m.products) ? m.products : []).flatMap((p) => (obj(p) && text(p.styleNo) && text(p.conclusion) ? [[p.styleNo, p.conclusion] as const] : []))),
+    ask: askOf(m.ask), compareText: opt(m.compareText), products: Array.isArray(m.products) ? m.products : [], conclusions: new Map((Array.isArray(m.products) ? m.products : []).flatMap((p) => (obj(p) && text(p.styleNo) && text(p.conclusion) ? [[p.styleNo, p.conclusion] as const] : []))),
   };
 }
 
@@ -170,14 +170,22 @@ export function metricsOf(l: Conflict[], basis: Basis[]): Metrics[] {
  * 어느 상품의 값인지 분명할 때만 준다: 질문한 품번이 있거나, 지금까지 온 값의 상품이 하나이거나, 할인 요청이 있는 상품이 하나일 때.
  */
 export function arrived(l: Child[], question: string | undefined): Metrics | undefined {
-  const rows = l.filter(isEnded).flatMap((c) => (Array.isArray(c.facts) ? c.facts : []).filter((f): f is Obj => obj(f) && text(f.styleNo)).map((f) => ({ no: f.styleNo as string, side: sideOf(f), rank: Array.isArray(f.ranks) ? f.ranks.find((k): k is Obj => obj(k) && nums(k.rank) && nums(k.soldQty)) : undefined })));
+  return ofFacts(l.filter(isEnded).flatMap((c) => (Array.isArray(c.facts) ? c.facts : [])), styleIn(question));
+}
+
+/** 이름 있는 칸에서 한 상품의 값. 도는 중의 facts와 끝난 뒤의 products가 같은 모양이다. 상품이 하나로 정해지지 않으면 주지 않는다 */
+function ofFacts(facts: unknown[], want: string | undefined): Metrics | undefined {
+  const rows = facts.filter((f): f is Obj => obj(f) && text(f.styleNo)).map((f) => ({ no: f.styleNo as string, side: sideOf(f), rank: Array.isArray(f.ranks) ? f.ranks.find((k): k is Obj => obj(k) && nums(k.rank) && nums(k.soldQty)) : undefined }));
   const only = (x: string[]) => { const s = [...new Set(x)]; return s.length === 1 ? s[0] : undefined; };
-  const no = styleIn(question) ?? only(rows.filter((r) => r.side.discount).map((r) => r.no)) ?? only(rows.map((r) => r.no)), mine = rows.filter((r) => r.no === no);
+  const no = want ?? only(rows.filter((r) => r.side.discount).map((r) => r.no)) ?? only(rows.map((r) => r.no)), mine = rows.filter((r) => r.no === no);
   if (!no || !mine.length) return undefined;
   const d = mine.find((r) => r.side.discount)?.side.discount, k = mine.find((r) => r.rank)?.rank, stock = mine.find((r) => r.side.stock)?.side.stock;
   const period = k && salesPeriod([{ agent: "", what: "상품 통계", period: `${String(k.from)} ~ ${String(k.to)}`, scope: null, readAt: opt(k.readAt), whole: true }]), low = stock && [...stock.options].sort((a, b) => a.qty - b.qty)[0];
   return { styleNo: no, pairs: [], ...(d && { discount: String(d.maxDiscountRt), limit: d.limitRt, requestNo: d.requestNo }), ...(k && period && { rank: { rank: String(k.rank), qty: String(k.soldQty), ...period } }), ...(stock && low && { stock: { qty: String(low.qty), what: low.name }, options: stock }) };
 }
+
+/** 갈린 상품이 없는 회차: 물은 상품이나 하나뿐인 상품의 값 */
+export const productOf = (m: Meeting | null, question: string | undefined) => (m ? ofFacts(m.products, styleIn(question)) : undefined);
 
 const styleIn = (question: string | undefined) => /[A-Z]{2}\d{2}[A-Z]{4}\d{3}/.exec(question ?? "")?.[0];
 /** 그 답의 표에 질문한 품번의 줄이 있고 그 칸이 있으면 그 값 */

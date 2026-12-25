@@ -6,7 +6,7 @@ import { faceOf, TEXT, type AgentFace } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { isApiError } from "../../../lib/api";
 import { isDone, type AiRun } from "../../../lib/aiRun";
-import { childrenOf, isEnded, isSkipped, metricsOf, optionOf, type Meeting, type Metrics } from "../../../lib/meeting";
+import { productOf, childrenOf, isEnded, isSkipped, metricsOf, optionOf, type Meeting, type Metrics } from "../../../lib/meeting";
 import { canOps, fetchOpsRun, ms, type Reading, type RunTree } from "../../../lib/opsCenter";
 import { can, useMe } from "../../../lib/session";
 import form from "../../../components/ui/Form.module.css";
@@ -87,7 +87,7 @@ export function Insight({ m, card, others, told, answer, fake }: { m: Metrics; /
     <section className={styles.insight} aria-labelledby="insight-h">
       <p className={styles.top}><span>{TEXT.rule}</span>{fake && <span>가짜 모델 답 · 시험용</span>}</p>
       <p className={styles.goods}>{card.img && !broken && <img src={card.img} alt="" onError={() => setBroken(true)} />}<strong id="insight-h">{card.name ? <>{card.name} <small>{m.styleNo}</small></> : m.styleNo}</strong></p>
-      <p className={styles.say} data-say role="status">{told ?? conclusion(m, card.unit)}</p>
+      <p className={styles.say} role="status" data-long={(told?.length ?? 0) > 95 || undefined}>{(told ?? conclusion(m, card.unit)).split(/(?<=\.) (?=\S)/).map((x, i) => <span key={i} data-say>{i > 0 && " "}{x}</span>)}</p>
       {/* 이어 물은 회차의 고정 문장도 결정은 사람이 한다는 말이라 둘을 함께 쓰지 않는다 */}
       <p className={styles.authority}><b data-say>{answer ? TEXT.answerLine : TEXT.authority}</b></p>
       <div className={styles.foot}>
@@ -126,6 +126,6 @@ export function OpsInline({ clock: k, runNo, labels }: { clock: Clock; runNo: st
 
 /** 종합 카드에 쓸 것: 질문한 품번을 먼저, 없으면 짝이 가장 많은 것 */
 export function pickMetrics(m: Meeting | null, question: string | undefined): { first?: Metrics; others: Metrics[] } {
-  const all = m ? metricsOf(m.conflicts, m.basis) : [], first = all.find((x) => question?.includes(x.styleNo)) ?? all[0];
+  const all = m ? metricsOf(m.conflicts, m.basis) : [], first = all.find((x) => question?.includes(x.styleNo)) ?? all[0] ?? productOf(m, question);
   return { first, others: all.filter((x) => x !== first) };
 }
