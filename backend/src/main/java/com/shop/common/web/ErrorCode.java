@@ -345,6 +345,9 @@ public enum ErrorCode {
     COURIER_BASIS_INVALID(HttpStatus.BAD_REQUEST),         // 운임표·도서산간 기준의 값이 틀림
     COURIER_BASIS_CONFLICT(HttpStatus.CONFLICT),           // 기간이 겹치거나 이미 쓴 행이라 바꿀 수 없음
     COURIER_BASIS_SELF_VERIFY(HttpStatus.CONFLICT),        // 값을 넣은 사람은 확인할 수 없음
+    PRODUCT_ALERT_NOT_SOLD_OUT(HttpStatus.CONFLICT),       // 재입고 알림: 지금 살 수 있거나 아직 팔지 않는 사이즈 (3차)
+    PRODUCT_ALERT_ALREADY_ON_SALE(HttpStatus.CONFLICT),    // 발매 알림: 이미 판매를 시작한 컬러 (3차)
+    PRODUCT_ALERT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),     // 재입고 신청이 회원당 한도에 닿음. limit 칸에 한도 (3차)
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

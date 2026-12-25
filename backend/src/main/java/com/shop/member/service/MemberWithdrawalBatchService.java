@@ -61,12 +61,16 @@ public class MemberWithdrawalBatchService {
     private final com.shop.ai.run.AiMemberSupport ai;
     private final com.shop.member.mapper.ConsentMapper consents;
 
+    private final com.shop.member.productalert.ProductAlertMapper productAlerts;
+
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, MemberGradeMapper grades, StatusHistory history,
                                         NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
                                         DailyChecks checks, MemberAccountService accounts, OrderPiiArchiveService orderArchive, PiiArchive archive,
                                         FieldCipher cipher, com.shop.member.social.SocialLoginService social,
                                         com.shop.member.mapper.DeliveryAddressMapper addresses, com.shop.ai.run.AiMemberSupport ai,
-                                        com.shop.member.mapper.ConsentMapper consents) {
+                                        com.shop.member.mapper.ConsentMapper consents,
+                                        com.shop.member.productalert.ProductAlertMapper productAlerts) {
+        this.productAlerts = productAlerts;
         this.consents = consents;
         this.ai = ai;
         this.runner = runner;
@@ -152,6 +156,7 @@ public class MemberWithdrawalBatchService {
         grades.deleteHists(memberId);   // 등급 변경 이력 즉시 삭제 (C-167 B, 구현 IM-671 A)
         mapper.deleteDetail(memberId);
         consents.closeOnWithdrawal(memberId, new Write());   // 동의 행은 증빙만 남김: 현재 표시·안내 일시·요청 IP를 비움 (C-200 A, STB-70)
+        productAlerts.forget(memberId);   // 찜과 상품 알림 신청 (28-4, C-402 A)
         addresses.deleteAll(memberId);   // 배송지 주소록은 상세 행(기본 배송지 FK)을 지운 뒤 모두 지움 (28-4, C-189 B, 1차 C-311 A)
         social.revokeOnWithdrawal(memberId, now);   // 소셜 행: 제공자 연결 폐기 1회, 실패한 행은 재시도 배치가 (28-3 보완, 구현 IM-929 A)
         mapper.deleteLoginAccounts(memberId);   // 이메일 행과 폐기가 끝난 행만 (폐기 대기 행은 남김)

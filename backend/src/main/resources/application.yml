@@ -195,6 +195,8 @@ shop:
       batch-monitor: PT5M                     # 배치 감시 (작업 목록 5분마다, BT-16 A, 구현 IM-248 A)
       inv-recon: "0 0 1 * * *"                # 재고 대사: 1차는 매일 검증 규칙만 (작업 목록 매일 01:00, 구현 IM-249 A)
       mbr-manual-grade-expiry: "0 10 0 * * *"  # 회원 수동 등급 만료 (작업 목록 매일 00:10, BT-75 A, 구현 IM-672 A)
+      mbr-product-notification-send: PT5M      # 재입고·발매 알림 (3차, 구현 IM-1505). 보내기는 shop.member.product-alert.send-enabled를 켜야 나간다
+      mbr-product-notification-purge: "0 15 4 * * *"  # 상품 알림 신청 정리 (매일 04:15)
       mbr-social-token-revoke: "0 0 * * * *"  # 소셜 연결 폐기 재시도 (1시간마다, 구현 IM-929 A)
       inv-grade-standard-apply: "0 5 0 * * *" # 재고 등급 기준의 새 기본값 적용 (작업 목록 매일 00:05, BT-71 A, 구현 IM-634 A)
       dlv-accident-deadline-monitor: "0 0 9 * * *"   # 배송 사고 기한 감시 (작업 목록 매일 09:00, DC-221 A, BT-51 A)

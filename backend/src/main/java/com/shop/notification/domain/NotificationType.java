@@ -34,6 +34,9 @@ public enum NotificationType {
     SYS_VERIFICATION_CODE(false, List.of("SMS", "EMAIL"), 1, null, false, false),
     MBR_PASSWORD_RESET_LINK(false, List.of("EMAIL"), 1, null, false, false),   // 알림 NT-57 A, 구현 IM-373 B
     MBR_AD_CONSENT_RESULT(false, List.of("ALIMTALK", "LMS", "EMAIL"), 4, 60, true, true),
+    // 상품 알림 (3차, 회원 C-402 A). 앱 푸시가 없어 알림톡만, 대체 문자 템플릿도 아직 없다. 보내기는 shop.member.product-alert.send-enabled로 켠다
+    MBR_RESTOCK(false, List.of("ALIMTALK"), 6, null, true, false),
+    MBR_LAUNCH(false, List.of("ALIMTALK"), 6, null, true, false),
     SYS_PII_BREACH_NOTICE(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, false, true);
 
     public final boolean advertising;
