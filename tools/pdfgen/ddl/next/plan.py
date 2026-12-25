@@ -182,6 +182,8 @@ UNITS = [
  # 9번: 회원 태그와 노출 대상, 검색어 기록. V305(기준 행)는 여기에 적지 않는다
  {'file': 'V303__mbr_tag_search_log.sql', 'basis': '회원 C-401 A, 검색-임시 A와 조건 (사용자 승인 2026-12-25 11:33)', 'tables': [('cols', 'MBR_TAG'), ('cols', 'MBR_MEMBER_TAG'), ('dsp', 'PRM_DISPLAY_TARGET'), ('sys', 'SYS_SEARCH_KEYWORD_LOG')]},
  {'file': 'V304__code_mbr_tag_search_log.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 찜 가격 인하 알림의 칸 3개. V308(기준 행)은 여기에 적지 않는다. 발송 스위치는 N
+ {'file': 'V307__mbr_wishlist_price_drop.sql', 'basis': '회원 C-406 조건부 A (사용자 승인 2026-12-25 11:57)', 'changes': [('MBR_WISHLIST_ITEM', '*')]},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}
