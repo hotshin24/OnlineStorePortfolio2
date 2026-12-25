@@ -1,4 +1,4 @@
-"""V305 회원 태그와 검색어 기록의 기준 행: 정책값 2개, 변경 기록 대상 1개, 메뉴 1개와 권한 2개, 배치 작업 1개. 9번 세션
+"""V305 회원 태그와 검색어 기록의 기준 행: 정책값 3개, 변경 기록 대상 1개, 메뉴 1개와 권한 2개, 배치 작업 1개. 9번 세션
 사용: python3 tools/pdfgen/cols/seed_tag.py db/migration/V305__mbr_tag_search_log_seed.sql"""
 import importlib.util, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE); V = 'FLYWAY:V305'
@@ -11,9 +11,9 @@ s = importlib.util.spec_from_file_location('bat', os.path.join(R, 'bat', 'data.p
 q = lambda x: 'NULL' if x in (None, '') else str(x) if isinstance(x, int) else "'" + str(x).replace("'", "''") + "'"
 row = lambda *a: '(' + ', '.join(map(q, a)) + ", 'SYSTEM', '" + V + "')"
 j = next(j for j in B.JOBS if j[0] == 'MBR_TAG_APPLY')
-o = ['-- V305__mbr_tag_search_log_seed.sql: 정책값 2개, 변경 기록 대상 1개, 메뉴 1개와 권한 2개, 배치 작업 1개', '-- tools/pdfgen/cols/seed_tag.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+o = ['-- V305__mbr_tag_search_log_seed.sql: 정책값 3개, 변경 기록 대상 1개, 메뉴 1개와 권한 2개, 배치 작업 1개', '-- tools/pdfgen/cols/seed_tag.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
  '-- 근거: 회원 C-401 A, 검색-임시 A와 조건 (사용자 승인 2026-12-25 11:33). **태그는 한 줄도 넣지 않는다.** 옛 초안의 처음 태그 8개(반품 잦음, 이탈 위험 등)는 조건에 맞지 않아 쓰지 않는다', '', 'SET NAMES utf8mb4;', '',
- pol('MEMBER_POLICY', 'MEMBER_TAG_RELEASED_RETENTION', 30, 1095), '', pol('SYSTEM_POLICY', 'SEARCH_KEYWORD_LOG_RETENTION', 1, 3), '',
+ pol('MEMBER_POLICY', 'MEMBER_TAG_RELEASED_RETENTION', 30, 365), pol('MEMBER_POLICY', 'MEMBER_TAG_RULE_MAX_PERIOD', 30, 365), '', pol('SYSTEM_POLICY', 'SEARCH_KEYWORD_LOG_RETENTION', 1, 3), '',
  '-- 조건을 고친 이력(앞의 조건, 고친 관리자, 까닭)을 데이터 변경 로그에 남긴다',
  'INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
  + row(106104, 1601, 'DATA_CHANGE_TARGET', 'DCT_0191', '회원 태그 · 자동 부여 조건', 'Tag Assignment Rule', '조건을 고칠 때마다 (C-401 A)', 1910, 'N', 'MBR_TAG', 'ASSIGNMENT_RULE_JSON', 'VALUE', '3차', None) + ';', '',
