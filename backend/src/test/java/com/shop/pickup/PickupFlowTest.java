@@ -1074,6 +1074,6 @@ class PickupFlowTest {
     private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty, Boolean sentByCustomer, Integer lostSeen) {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 12, 0);
         return admin(() -> returns.confirm(orderItemId, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(qty, qty, 0, "PHONE", at,
-                java.time.LocalDate.of(2026, 12, 11), null, num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId), null, null, sentByCustomer, lostSeen)));
+                java.time.LocalDate.of(2026, 12, 11), null, num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId), null, null, sentByCustomer, lostSeen, null)));
     }
 }

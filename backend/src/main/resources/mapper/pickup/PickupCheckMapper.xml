@@ -82,6 +82,14 @@
                 SELECT CONCAT('DLV_PICKUP_WAYBILL:', w.PICKUP_WAYBILL_ID) FROM DLV_PICKUP_WAYBILL_ACCIDENT x JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = x.PICKUP_WAYBILL_ID
                  GROUP BY w.PICKUP_WAYBILL_ID, w.DECLARED_VALUE_AMT HAVING SUM(COALESCE(x.COMPENSATION_RECEIVED_AMT, 0)) &gt; COALESCE(w.DECLARED_VALUE_AMT, <include refid="limit"/>)
             </when>
+            <!-- 관리자가 사유를 확정한 반품: 이력에 적은 환불액과 실제 환불 요청, 적은 사유와 신청 상품의 확정 사유가 같다 (대기-53) -->
+            <when test="rule == 'RETURN_REASON_REFUND'">
+                SELECT h.CLAIM_STATUS_HIST_ID AS K FROM CLM_CLAIM_STATUS_HIST h JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ITEM_ID = h.CLAIM_ITEM_ID
+                  LEFT JOIN PAY_REFUND_REQUEST r ON r.REFUND_REQUEST_KEY_VAL = CONCAT('WITHDRAW:', ci.ORDER_ITEM_ID, ':', CASE WHEN JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC) THEN JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.seq') END)
+                 WHERE h.STATUS_CHANGE_REASON_CD = 'ITEM_RESULT_CHANGED' AND JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC)
+                   AND (CASE WHEN JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC) THEN CAST(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.after') AS SIGNED) END &lt;&gt; COALESCE(r.REFUND_TOTAL_AMT, 0)
+                        OR NOT (CASE WHEN JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC) THEN JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.to')) END &lt;=&gt; ci.CONFIRMED_REASON_CD))
+            </when>
             <!-- 사고의 결정 = 마지막으로 적은 결정 이력. 고친 결정도 이력이 근거다 (확정설계_배송.md 2-14). 이 형식의 이력이 없는 사고는 보지 않는다 -->
             <when test="rule == 'ACCIDENT_DECISION_HIST'">
                 SELECT CONCAT(a.T, ':', a.ID) AS K FROM (<include refid="accidents"/>) a

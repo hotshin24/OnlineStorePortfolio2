@@ -835,6 +835,46 @@ class CustomerCancelReturnTest {
     }
 
     @Test
+    @DisplayName("관리자의 사유 확정 (대기-53): 불량으로 신청한 상품을 단순 변심으로 확정하면 배송비 규칙이 바뀐다. 신청 사유는 남고, 까닭·증빙·확정 전후 환불액·담당자가 이력에 남는다. 까닭 없이 바꾸거나, 일부를 환불한 뒤 바꾸지 못한다")
+    void adminDecidesReason() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId()), half = itemPaymentAmt(p.orderItemId()) / 2;
+        String no = requestReturn(p, 2, "DEFECTIVE");
+        code(() -> decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", null, "흠 없음"), ErrorCode.WITHDRAWAL_RETURN_INVALID);
+        code(() -> decide(p, 1, at, "DELIVERY_DELAY", "x", "y"), ErrorCode.WITHDRAWAL_RETURN_INVALID);
+        var v = asWorker(() -> returns.preview(p.orderItemId(), decided(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "검수에서 흠이 없음", "사진 3장 확인")));
+        assertThat(v.refundAmt()).isEqualTo(half - fee);
+        assertThat(v.refundAmtByRequestedReason()).isEqualTo(half);
+        assertThat(claim(no).get("FAULT_CONFIRMED_BY_ADMIN_USER_ID")).as("미리 보기는 아무것도 정하지 않는다").isNull();
+
+        assertThat(decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "검수에서 흠이 없음", "사진 3장 확인").refundAmt()).isEqualTo(half - fee);
+        Map<String, Object> ci = jdbc.queryForMap("SELECT ci.* FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID WHERE c.CLAIM_NO = ?", no);
+        assertThat(ci).containsEntry("CUSTOMER_REASON_CD", "DEFECTIVE").containsEntry("CONFIRMED_REASON_CD", "SIMPLE_CHANGE_OF_MIND").containsEntry("APPROVED_QTY", 1);
+        assertThat(claim(no)).containsEntry("FAULT_PARTY_CD", "CUSTOMER").containsEntry("SHIPPING_FEE_WAIVER_REASON_CD", null);
+        assertThat(claim(no).get("FAULT_CONFIRMED_BY_ADMIN_USER_ID")).isNotNull();
+        String why = jdbc.queryForObject("SELECT STATUS_CHANGE_DETAIL_DESC FROM CLM_CLAIM_STATUS_HIST WHERE CLAIM_ITEM_ID = ? AND STATUS_CHANGE_REASON_CD = 'ITEM_RESULT_CHANGED'", String.class, ci.get("CLAIM_ITEM_ID"));
+        assertThat(why).contains("\"from\":\"DEFECTIVE\"", "\"before\":" + half, "\"after\":" + (half - fee), "검수에서 흠이 없음", "사진 3장 확인");
+        assertThat(reasonChecks.check("RETURN_REASON_REFUND", 10)).isEmpty();
+
+        code(() -> decide(p, 1, at, "DEFECTIVE", "다시 보니 불량", "사진"), ErrorCode.RETURN_REASON_FIXED);
+        assertThat(decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "앞과 같음", "사진").returnedQty()).isEqualTo(2);
+        assertThat(claim(no)).containsEntry("CLAIM_STATUS_CD", "COMPLETED");
+    }
+
+    @Autowired com.shop.pickup.mapper.PickupCheckMapper reasonChecks;
+
+    private ReturnRequest decided(Paid p, int qty, LocalDateTime at, String reason, String why, String evidence) {
+        return new ReturnRequest(qty, qty, 0, "PHONE", at, LocalDate.of(2026, 12, 7), null, l(item(p.orderItemId()).get("ROW_VER")), null, null, null, null,
+                new com.shop.claim.service.ReturnRequestService.Decision(reason, why, evidence));
+    }
+
+    private ReturnResult decide(Paid p, int qty, LocalDateTime at, String reason, String why, String evidence) {
+        ReturnRequest in = decided(p, qty, at, reason, why, evidence);
+        return asWorker(() -> returns.confirm(p.orderItemId(), 1L, in));
+    }
+
+    @Test
     @DisplayName("판매자 잘못 반품 (STB-73): 주문 전체를 그 사유로 돌려받으면 마지막 반품에 처음 낸 배송비를 한 번 더해 낸 돈을 모두 돌려준다. 단순 변심이 섞이면 더하지 않는다")
     void sellerFaultRefundsPaidFee() {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
