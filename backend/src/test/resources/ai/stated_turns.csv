@@ -38,6 +38,8 @@ M 사이즈 필터 빼 주세요|-SIZE
 사이즈 M 조건은 빼 주세요|-SIZE
 울 소재 조건은 빼 주세요|-MATERIAL
 25만 원 가격 조건은 빼 주세요|-MAX_PRICE
+검정 색상 조건 빼고요|-COLOR
+검정 컬러 조건은 빼 주세요|-COLOR
 # 바꾼다
 검정 말고 네이비로|>COLOR=NAVY
 change black to navy|>COLOR=NAVY

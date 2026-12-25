@@ -76,6 +76,7 @@ public final class Said {
     private static final Pattern EOK = Pattern.compile("([0-9]+(?:\\.[0-9]+)?|(?<![가-힣])[일이삼사오육칠팔구]?십?[일이삼사오육칠팔구]?)억(?:\\s*([0-9]+)\\s*만)?(?=\\s*(?:원|이하|미만|이내|이상|까지|대(?![가-힣])|아래|안쪽|정도|짜리|넘|에서|부터|~|-))");
 
     private static String figures(String t) {
+        t = t.replaceAll("\\b(?:a |one )?half (?:a )?million\\b", "500,000").replaceAll("\\b(?:a |one )?quarter (?:of )?(?:a )?million\\b", "250,000").replaceAll("\\b(?:a|one) million\\b(?! and\\b)", "1,000,000").replaceAll("\\b(?:a|one) million and a half\\b", "1,500,000");
         t = Pattern.compile("([0-9]+)\\s*(천|백|십)\\s*만").matcher(t).replaceAll(m -> Long.parseLong(m.group(1).length() > 6 ? "0" : m.group(1)) * (m.group(2).equals("천") ? 1000 : m.group(2).equals("백") ? 100 : 10) + "만");
         t = man(t);
         t = KOREAN_REST.matcher(t).replaceAll(m -> {
@@ -113,6 +114,14 @@ public final class Said {
     public Stated stated() { return stated == null ? stated = new Stated(this, text, original) : stated; }
 
     public boolean prefers() { return PREFERS.matcher(text).find(); }
+
+    /** "a cotton hat, preferably cheap"의 모자와 면: 되도록이라는 말보다 먼저 말한 것은 선호가 아니다 */
+    public boolean firm(Kind k, String v) {
+        java.util.regex.Matcher m = Pattern.compile("\\b(?:preferably|ideally)\\b").matcher(text);
+        if (!m.find()) return false;
+        String before = text.substring(0, m.start());
+        return !PREFERS.matcher(m.replaceAll(" ")).find() && has(before, k, v);
+    }
 
     /** 읽지 못한 금액 이야기가 있는가. "오십만 원"이면 모델이 읽은 값을 믿는다. 읽은 금액이 있으면 그것과 견주면 되므로 거짓이다 */
     public boolean money() { return MONEY.matcher(text).find() && Amounts.in(text).stream().noneMatch(a -> a >= 1_000); }

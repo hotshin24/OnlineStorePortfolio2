@@ -243,6 +243,13 @@ class FindToolsTest {
     }
 
     @Test
+    @DisplayName("HX-26: 되도록이라는 말보다 먼저 말한 것은 필수, 뒤에 말한 것은 선호")
+    void preferably() {
+        for (Object[] given : new Object[][]{{}, {"materials", "COTTON", "prefer", "MATERIAL"}}) assertThat(run(SearchState.EMPTY, "a cotton polo, preferably black", given).conditions()).as(List.of(given).toString()).containsEntry("MATERIAL", "COTTON").containsEntry("COLOR (preferred)", "BLACK");
+        assertThat(run(SearchState.EMPTY, "preferably cotton. something nice").conditions()).doesNotContainKey("MATERIAL");
+    }
+
+    @Test
     @DisplayName("HX-25: 붙여 쓴 소재도 필수다. 모델이 빠뜨리거나 넣거나 같다")
     void joined() {
         for (String said : List.of("검정색 울코트 찾아 줘", "검은색울코트 찾아 줘")) for (Object[] given : new Object[][]{{}, {"materials", "WOOL"}, {"materials", "WOOL", "colors", "BLACK"}, {"materials", "COTTON"}})

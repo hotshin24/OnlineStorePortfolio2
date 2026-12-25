@@ -42,7 +42,7 @@ public final class Stated {
             Pattern.compile("\\b(?:my |our |the )?(?:" + PERSON + "|parents|aunt|uncle|grandma|grandpa|family) (?:just |already |recently |once )?(?:bought|got|gave|knitted|knit|made|sent|gifted|handed)\\b.*?(?=\\s(?:so|need|now|looking|show|find)\\b|$)"),
             Pattern.compile("(?:사 ?(?:준|주신)|선물(?:해 ?준|해 ?주신|한|받은)|떠 ?준|물려받은|물려준)\\s+[^,]*?(?:이|가|은|는|을|를|이랑|랑|하고|말고|인데|있\\S*)(?=\\s|$)"),
             Pattern.compile("(?<!like )(?<!to )\\bthe [a-z]+(?: [a-z]+)? (?:that )?(?:i|we) (?:bought|got|ordered)\\b.*?(?=\\s(?:so|need|now|looking|show|find)\\b|$)"),
-            Pattern.compile("^(?!.*(?:비슷|같은|처럼|스타일)).*(?:지난|저번|작년|예전|전에|어제|엊그제|먼저|처음)\\S*(?:\\s\\S+){0,2}?\\s?산\\s.*?(?=\\s(?:이번|이제|다른|새)|$)"),
+            Pattern.compile("^(?!.*(?:비슷|같은|처럼|스타일)).*(?:지난|저번|작년|예전|전에|어제|엊그제|먼저|처음)\\S*(?:\\s\\S+){0,2}?\\s?산\\s.*?(?:(?:이랑|랑|와|과|하고|에)\\s*(?:잘 |같이 |함께 )*(?:어울|매치|코디|받쳐|입을|입기|신을|맞는|맞춰|걸칠|들)[가-힣]*|(?=\\s(?:이번|이제|다른|새)|$))"),
             Pattern.compile("\\bi (?:already |just |recently )?(?:paid|spent)\\b.*$"),
             Pattern.compile("\\b(?:" + PERSON + ") (?:usually |always |normally )?(?:wears?|is|likes?|loves?|has)\\b.*$"),
             Pattern.compile("(?<!'d )(?<!would )(?<!\\bi )(?<!\\bwe )(?<!n't )\\b(?:than|like|unlike|similar to)\\s+(?:(?:this|that|these|those)(?: one)?(?=\\s*(?:$|[,–—-]|in\\b|but\\b|and\\b|with\\b|under\\b|below\\b|up to\\b|less\\b|for\\b|only\\b|please\\b|size\\b|at\\b|within\\b|max\\b|₩|[0-9]))|(?:the|my|this|that|those|these)\\b(?!\\s*₩?\\s*[0-9]).*$)"),
@@ -65,7 +65,7 @@ public final class Stated {
     private static final Pattern FOR = Pattern.compile("\\bfor (?:(him|her)|my ([a-z]+))(?![a-z'])|(남편|남친|남자 ?친구|아빠|아버지|오빠|아들|할아버지|아내|와이프|여친|여자 ?친구|엄마|어머니|언니|누나|딸|할머니)(?:께|한테|에게)?\\s*(?:생일 ?)?(?:선물|드릴|줄(?=\\s)|(?:이|가|께서)\\s*(?:입을|신을)|(?:거|것|꺼|옷)(?:로|를|을|요|이요)?(?=\\s|$))");
     private static final Pattern MINE = Pattern.compile("\\bfor (?:me|myself)\\b|\\bmy own\\b|(?:제|내) ?(?:옷|꺼|것|거)(?![가-힣]{2})|(?:제가|내가|저도|나도) ?(?:입|신|쓸)"), UNISEX = Pattern.compile("\\bunisex\\b|유니섹스|남녀 ?공용");
     private static final Pattern SALE = Pattern.compile("\\bon sale\\b|\\b(?:sale|discounted|marked[- ]down) (?:items?|products?|ones|only|pieces?)\\b|\\bdiscounted\\b|\\bmarked[- ]down\\b|(?:세일|할인) ?(?:상품|제품|품목|하는|된|되는|중인(?=\\s)|만(?=\\s|$)|인 것만)"), SALE_ASKED = Pattern.compile("\\b(?:is|are) (?:it|this|that|they|these|those)\\b|\\b(?:when|will|goes?|going)\\b.*\\bon sale\\b|언제");
-    private static final Set<String> LINK = Set.of("a", "an", "the", "in", "any", "really", "or", "and", "of", "for", "me", "anything", "something", "ones", "one", "this", "that", "made", "with", "colour", "color", "size");
+    private static final Set<String> LINK = Set.of("a", "an", "the", "those", "these", "in", "any", "really", "or", "and", "of", "for", "me", "anything", "something", "ones", "one", "this", "that", "made", "with", "colour", "color", "size");
 
     private static final Pattern AMOUNT = Pattern.compile("(?<![a-z0-9.,])" + NUM);
     private static final Pattern MONEY = Pattern.compile("₩|원|won|krw|[0-9]\\s*(?:k|m|million|thousand)$");
@@ -109,9 +109,9 @@ public final class Stated {
 
     private static final Pattern KO_TAIL = Pattern.compile("(?:색|색상|컬러|계열|톤|빛)?(?:으로|로|은|는|이|을|를|도|만|나|이나|이랑|랑|요|이요|이에요|예요|이예요|입니다|이고|이고요|이면|면|이면은|인|인데|이든|든|의|한|으로요|로요|으로만|로만|쪽|쪽으로|이라면|라면|이면서|가)?");
     private static final Pattern KO_STOP = Pattern.compile(".*(?:을|를|에|에서|러|때|갈|할|볼|마실|먹을|는|은|이|가|의|씨|님|한테|에게|고|서)");
-    private static final Pattern KO_NEXT = Pattern.compile("(?:앤|있|찾|보|추천|좋|중|위주|계열|톤|색|컬러|사이즈|되|정도|쪽|주세|줘|부탁|원하|원해|선호|사고|입|신|아니|그리고|또는|혹은|이하|한|하나|요|네|같|괜찮|어울|구해|구합|필요|부터|사려|살|고르|골라|둘|없|품절|다른|더|만|제품|상품|걸|거|것|건|옷|여름|겨울|봄|가을|옵션|버전|말|대신|₩|[0-9]).*");
+    private static final Pattern KO_NEXT = Pattern.compile("(?:앤|있|남(?:아|았|은|는)|재고|찾|보|추천|좋|중|위주|계열|톤|색|컬러|사이즈|되|정도|쪽|주세|줘|부탁|원하|원해|선호|사고|입|신|아니|그리고|또는|혹은|이하|한|하나|요|네|같|괜찮|어울|구해|구합|필요|부터|사려|살|고르|골라|둘|없|품절|다른|더|만|제품|상품|걸|거|것|건|옷|여름|겨울|봄|가을|옵션|버전|말|대신|₩|[0-9]).*");
     private static final Pattern EN_NEXT = Pattern.compile("[&/+].*|with|that|which|if|shade|tone|toned|version|pair|option|options|preferably|ideally|but|size|sized|as|by|everything|clothes|clothing|outfit|because|since|when|not|without|has|have|looks?|suits?|works?|goes|too|again|today|here|thx|next|so|any|coloured|colored|both|either|there|got|under|up|less|style|styles|[₩0-9].*");
-    private static final Pattern EN_BEFORE = Pattern.compile("[&/+]|dark|light|deep|bright|pale|off|plain|solid|classic|jet|all|mostly|nice|new|long|short|simple|basic|formal|casual|warm|good|maybe|perhaps|prefer|with|as|bit|got|have|has|different|other|another|cheap|cheaper|cute|elegant|same|very|really|definitely|pure|matte|soft|favou?rite|wearing|wear|buy|need|either|both|not|but|than|pair|pairs|real|genuine|fine|heavy|thick|thin|light");
+    private static final Pattern EN_BEFORE = Pattern.compile("[&/+]|dark|light|deep|bright|pale|off|plain|solid|classic|jet|all|mostly|nice|new|long|short|simple|basic|formal|casual|warm|good|maybe|perhaps|prefer|preferably|ideally|with|as|bit|got|have|has|different|other|another|cheap|cheaper|cute|elegant|same|very|really|definitely|pure|matte|soft|favou?rite|wearing|wear|buy|need|either|both|not|but|than|pair|pairs|real|genuine|fine|heavy|thick|thin|light");
 
     /** 색이기보다 물건이나 먹을 것의 이름일 때가 많은 말. 색이라는 표시가 있어야 한다 */
     private static final Pattern THING = Pattern.compile("wine|cream|olive|mint|chocolate|orange|gold|sand|camel|oatmeal|sage|와인|크림|올리브|민트|오렌지|골드|카멜|오트밀|머스터드");
@@ -279,7 +279,7 @@ public final class Stated {
     private boolean named(String t, Kind k, String v) { return !KEPT.matcher(t).find() && NAMED_ANY.matcher(t).results().anyMatch(m -> said.has(m.group(), k, v)); }
 
     private static final Pattern NAMED_ANY = Pattern.compile("\\S+(?:\\s?색)?\\s?(?:조건|필터|요구|요건|제한)\\S*\\s*(?:빼|없|풀|끄|꺼)|\\b(?:drop|remove|lose|without|lift|skip|ignore|forget|take off|turn off|relax)(?: the| my| that)? [a-z0-9,₩' -]{1,30}? (?:filter|limit|cap|requirement|condition|restriction|preference)\\b|\\b[a-z]+ (?:filter|requirement|condition|restriction) (?:were|was|is|can|off|gone)\\b");
-    private static final Pattern NAMED = Pattern.compile("((?:[0-9]?x{0,2}[sml]|xs|[a-z]?[0-9]{2,3}|프리|스몰|미디엄|미듐|라지|엑스라지|투엑스라지|엑스스몰)\\s?(?:사이즈|치수)|(?:울|양모|면|코튼|실크|캐시미어|린넨|리넨|모헤어|알파카|가죽|스웨이드|나일론|폴리에스터)\\s?(?:소재|재질)|\\S*[0-9]\\S*\\s?(?:가격|예산|금액)|\\S+(?:\\s?색)?)\\s?(?:조건|필터|요구|요건|제한|옵션)(?:은|는|이|가|을|를|도)?\\s*(?:이제 |그냥 |좀 )?(?:" + KO_CLEAR + "|빼고)|\\b(?:forget|remove|drop|ignore|lose|clear|cancel|scrap|lift|skip|ditch|disregard|delete|get rid of|take (?:off|away|out)|(?:turn|switch) off|undo|kill|don't need|no longer need)(?: about)?(?: the| my| that| any| a)? ([a-z0-9,₩' -]{1,30}?) (?:filter|limit|cap|requirement|condition|restriction|preference|criteri(?:a|on)|constraint|part)\\b|(?:^|[;,.]\\s*|\\b(?:the|my|that) )([a-z0-9,₩' -]{1,30}?) (?:filter|limit|cap|requirement|condition|restriction|preference|constraint) (?:can|should|has to|needs to|must) (?:go|come off|be (?:removed|dropped|lifted))\\b");
+    private static final Pattern NAMED = Pattern.compile("((?:[0-9]?x{0,2}[sml]|xs|[a-z]?[0-9]{2,3}|프리|스몰|미디엄|미듐|라지|엑스라지|투엑스라지|엑스스몰)\\s?(?:사이즈|치수)|(?:울|양모|면|코튼|실크|캐시미어|린넨|리넨|모헤어|알파카|가죽|스웨이드|나일론|폴리에스터)\\s?(?:소재|재질)|\\S*[0-9]\\S*\\s?(?:가격|예산|금액)|\\S+(?:\\s?(?:색상|색깔|색|컬러))?)\\s?(?:조건|필터|요구|요건|제한|옵션)(?:은|는|이|가|을|를|도)?\\s*(?:이제 |그냥 |좀 )?(?:" + KO_CLEAR + "|빼고)|\\b(?:forget|remove|drop|ignore|lose|clear|cancel|scrap|lift|skip|ditch|disregard|delete|get rid of|take (?:off|away|out)|(?:turn|switch) off|undo|kill|don't need|no longer need)(?: about)?(?: the| my| that| any| a)? ([a-z0-9,₩' -]{1,30}?) (?:filter|limit|cap|requirement|condition|restriction|preference|criteri(?:a|on)|constraint|part)\\b|(?:^|[;,.]\\s*|\\b(?:the|my|that) )([a-z0-9,₩' -]{1,30}?) (?:filter|limit|cap|requirement|condition|restriction|preference|constraint) (?:can|should|has to|needs to|must) (?:go|come off|be (?:removed|dropped|lifted))\\b");
     private static final Pattern ANY_GENDER = Pattern.compile("남녀 ?(?:상관|구분|무관|안 ?가리|다|모두)|(?:남성|여성|남자|여자)(?:용|것|거|옷)?도 ?(?:괜찮|좋|돼|되|상관|보여|같이)|\\b(?:either|any) (?:gender|sex)\\b|\\bboth men'?s? and women'?s?\\b|\\b(?:men|women)'?s? (?:is|are|ones|stuff|clothes)? ?(?:is |are )?(?:fine|ok|okay|good) too\\b|\\bmen'?s? or women'?s?,? (?:doesn't matter|either|whatever|is fine)");
     private static final Pattern FULL_PRICE = Pattern.compile("\\bsale or not\\b|세일이든 ?아니든|(?:세일|할인) ?여부|(?:정가|신상)(?: ?(?:상품|제품|품목|옷|거|것|건))?(?:도|여도|라도|이어도|이라도)|(?:세일|할인) ?(?:상품|하는 ?거|품목|제품|것)?(?:만)? ?(?:말고도|아닌 ?것도|아닌 ?거도|안 ?하는 ?것도|안 ?하는 ?거도|이? ?아니어도)|\\b(?:full|regular)[- ]price(?:d)?(?: \\w+)? (?:is|are|items? (?:is|are)) (?:fine|ok|okay|good)|\\bnot (?:just|only) (?:sale|discounted|on sale)|\\binclude (?:full|regular)[- ]price");
 
@@ -730,12 +730,15 @@ public final class Stated {
     }
 
     /** 붙어 있으면 뒤의 말이 상품이다("데님 재킷", "니트 원피스"). "코트나 재킷"은 그중 하나. 떨어져 둘이 나오면 뜻이 갈린다 */
+    private static final Pattern MOST = Pattern.compile("[0-9](?:k|m)?\\s*(?:원)?\\s*tops$");
+
     private void categories() {
         List<Set<String>> heads = new ArrayList<>();
         boolean apart = false;
         for (String c : clean) {
             Word last = null;
             for (Word w : words(c)) {
+                if (MOST.matcher(c.substring(0, w.to)).find() && clean.stream().flatMap(x -> words(x).stream()).anyMatch(x -> !x.paths.equals(w.paths))) continue;   // "a hat, 100,000 won tops"의 tops는 최대라는 말이다
                 String gap = last == null ? null : c.substring(last.to, w.from);
                 if (last != null && gap.matches("\\s*|\\s*-\\s*")) heads.removeLast();
                 else if (last != null && !gap.matches("(?:이나|나|이랑|랑|와|과|하고|이|도)?\\s*(?:or|and|/|&|또는|혹은|아니면|그리고)?\\s*(?:an? |some )?\\s*")) apart = true;

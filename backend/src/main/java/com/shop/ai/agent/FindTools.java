@@ -144,7 +144,7 @@ class FindTools {
             for (Change x : kept(wanted(c, soft), stated, s, !said.prefers())) {
                 boolean required = s.required(x.kind), told = !required && (x.read || !x.values.isEmpty() && stated.values(x.kind).containsAll(x.values)) || stated.replaces(x.kind, s, x.values) || told(said, x, s) && !(x.kind.alwaysMust() && stated.denied(x.kind, x.values.getFirst()));
                 if (required && x.values.size() == s.values(x.kind).size() && s.values(x.kind).containsAll(x.values)) continue;   // 이미 그 조건이다
-                boolean must = required || x.must && told;
+                boolean must = required || told && (x.must || x.values.stream().allMatch(v -> said.firm(x.kind, v)));
                 SearchState next = s.set(x.kind, x.values, must, told ? Source.MESSAGE : Source.SUGGESTED);
                 // 최소 가격이 예산을 넘는 것처럼 서로 어긋나면 한쪽을 조용히 지우지 않는다
                 boolean drops = s.required(Kind.MIN_PRICE) && !next.required(Kind.MIN_PRICE) || s.required(Kind.MAX_PRICE) && !next.required(Kind.MAX_PRICE)
