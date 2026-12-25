@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""맥의 디스크, Docker 크기, 백업 상태를 관제가 읽을 파일 하나로: collect.py <출력.json> [--db <DB 컨테이너>]... <보관 폴더> [<보관 폴더> ...]
+"""맥의 디스크, Docker 크기, 백업 상태를 관제가 읽을 파일 하나로: collect.py <출력.json> [--db <DB 컨테이너>]... [--sessions <세션 폴더들이 있는 곳>] <보관 폴더> [<보관 폴더> ...]
 읽기만 한다(df, docker system df, DB 폴더와 보관 폴더의 파일 크기). 지우거나 정리하는 명령은 없다. 1시간에 한 번 돌리면 된다. 서버는 이 파일만 읽고 Docker 권한이 없다.
 이름은 정해진 코드(INTERNAL, IMAGES …)로만 적고 경로와 볼륨 이름은 적지 않는다. DB는 --db로 준 이름으로 적는다. 재지 못한 것은 null이고 0이 아니다"""
 import json, os, re, subprocess, sys, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'db_archive'))
 import status as backup
+from sessions import sessions
 
 DISKS = {'INTERNAL': '/', 'EXTERNAL': '/Volumes/Extreme SSD'}
 TYPES = {'Images': 'IMAGES', 'Containers': 'CONTAINERS', 'Local Volumes': 'VOLUMES', 'Build Cache': 'BUILD_CACHE'}
@@ -55,6 +56,13 @@ def files(db):
     return dict(db=db, available=out['system'] > 0, **out) if out['system'] else dict(db=db, available=False)
 
 
+def virtual(db):
+    """Docker 가상 디스크 안에서 쓴 양(DB 컨테이너가 보는 디스크). 맥에 있는 가상 디스크 파일의 크기(fileBytes)는 다른 앱의 폴더에 있어 재지 않는다: 권한 창을 띄우지 않으려는 것. null은 모름이다"""
+    try: r = subprocess.run(['docker', 'exec', db, 'df', '-B1', '--output=used', '/var/lib/mysql'], capture_output=True, text=True, timeout=30, check=True)
+    except (OSError, subprocess.SubprocessError): return dict(code='DOCKER', disk='INTERNAL', available=False, fileBytes=None, usedBytes=None)
+    return dict(code='DOCKER', disk='INTERNAL', available=True, fileBytes=None, usedBytes=int(r.stdout.split()[-1]))
+
+
 def backups(places):
     """폴더마다 따로 읽는다. 폴더가 보여도 맥이 읽기를 막을 수 있다(예약 작업의 외장 디스크). 그때는 그 폴더만 "확인할 수 없음"이고 디스크와 다른 폴더는 그대로 적는다"""
     out = dict(version=backup.status()['version'], places=[], copies=[])
@@ -67,7 +75,7 @@ def backups(places):
 
 def collect(*places, dbs=()):
     b = backups(places)
-    return dict(version=1, collectedAt=backup.iso(time.time()), disks=[disk(c, p) for c, p in DISKS.items()], docker=docker(), files=[files(d) for d in dbs] or None, backup=dict(version=b['version'], places=b['places'], copies=b['copies']))
+    return dict(version=1, collectedAt=backup.iso(time.time()), disks=[disk(c, p) for c, p in DISKS.items()], docker=docker(), files=[files(d) for d in dbs] or None, virtualDisks=[virtual(dbs[0])] if dbs else None, backup=dict(version=b['version'], places=b['places'], copies=b['copies']))
 
 
 def health(d, before):
@@ -90,10 +98,19 @@ def last(path):
     except (OSError, ValueError): return {}
 
 
-if __name__ == '__main__':
-    out, rest, dbs = sys.argv[1], sys.argv[2:], []
-    while '--db' in rest: i = rest.index('--db'); dbs.append(rest[i + 1]); del rest[i:i + 2]
+def save(out, d):
     tmp = out + '.part'
-    d = collect(*rest, dbs=dbs); d['health'] = health(d, last(out))
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(d, f, ensure_ascii=False, indent=1)
     os.replace(tmp, out)      # 읽는 쪽이 반만 쓰인 파일을 보지 않게
+
+
+if __name__ == '__main__':
+    out, rest, dbs, root = sys.argv[1], sys.argv[2:], [], None
+    if '--sessions' in rest: i = rest.index('--sessions'); root = rest[i + 1]; del rest[i:i + 2]
+    while '--db' in rest: i = rest.index('--db'); dbs.append(rest[i + 1]); del rest[i:i + 2]
+    d = collect(*rest, dbs=dbs); before = last(out); d['health'] = health(d, before)
+    d['sessions'] = before.get('sessions')      # 세션 폴더를 재는 데 몇 분 걸릴 수 있어, 나머지 값을 먼저 놓는다
+    save(out, d)
+    if root:
+        got = sessions(root, d['sessions'], d['collectedAt'])
+        if got != d['sessions']: d['sessions'] = got; save(out, d)

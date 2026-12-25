@@ -40,6 +40,7 @@ import { IntegrityOpsPage } from "./pages/ops-center/IntegrityOpsPage";
 import { OpsOnly } from "./pages/ops-center/OpsFrame";
 import { StorageOpsPage } from "./pages/ops-center/StorageOpsPage";
 import { SystemOpsPage } from "./pages/ops-center/SystemOpsPage";
+import { TestOpsPage } from "./pages/ops-center/TestOpsPage";
 import { DesignDocPage } from "./pages/ai/DesignDocPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
 import { OrderListPage } from "./pages/orders/OrderListPage";
@@ -234,6 +235,7 @@ const router = createBrowserRouter([
           { path: "ops-center/system", element: <OpsOnly><SystemOpsPage /></OpsOnly> },
           { path: "ops-center/integrity", element: <OpsOnly><IntegrityOpsPage /></OpsOnly> },
           { path: "ops-center/storage", element: <OpsOnly><StorageOpsPage /></OpsOnly> },
+          { path: "ops-center/tests", element: <OpsOnly><TestOpsPage /></OpsOnly> },
           { path: "ai/docs", element: <DesignDocPage /> },   // 메뉴 권한이 아니라 서버의 도우미 목록으로 판단 (IM-1004 A)
           { path: "*", element: <NotFound /> },
         ],

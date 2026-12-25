@@ -59,6 +59,22 @@ final class StorageHistory {
         return all.stream().filter(r -> r.diskUsed().containsKey(disk)).map(r -> new StorageAlarm.Day(r.date(), r.diskUsed().get(disk))).toList();
     }
 
+    /**
+     * 하루와 이레 동안 늘어난 양. 하루 기록끼리 뺀다. 견줄 날의 기록이 없으면 null이고 0이 아니다. 줄었으면 음수
+     * @param baseDate 견준 마지막 기록의 날. 오늘이나 어제의 기록이 없으면 셋 다 null
+     */
+    record Growth(LocalDate baseDate, Long day, Long week) {}
+
+    static Growth growth(List<StorageAlarm.Day> days, LocalDate today) {
+        Map<LocalDate, Long> by = new TreeMap<>();
+        days.stream().filter(d -> !d.date().isAfter(today)).forEach(d -> by.put(d.date(), d.usedBytes()));
+        LocalDate last = by.containsKey(today) ? today : today.minusDays(1);
+        Long now = by.get(last);
+        return now == null ? new Growth(null, null, null) : new Growth(last, minus(now, by.get(last.minusDays(1))), minus(now, by.get(last.minusDays(7))));
+    }
+
+    private static Long minus(long a, Long b) { return b == null ? null : a - b; }
+
     /** 화면이 받는 것: 최근 31일은 날마다, 그 앞은 달마다 마지막 기록 하나 */
     static List<Map<String, Object>> shown(List<Record> all, LocalDate today) {
         LocalDate from = today.minusDays(DAILY);
@@ -70,6 +86,7 @@ final class StorageHistory {
             m.put("daily", r.date().isAfter(from));
             m.put("totalBytes", r.totalBytes());
             m.put("domains", r.domains());
+            m.put("disks", r.diskUsed());
             return m;
         }).toList();
     }
