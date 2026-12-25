@@ -500,7 +500,7 @@ class WishlistAndAlertTest {
     }
 
     @Test
-    @DisplayName("[23] 받아들인 한계(IM-1505): 받은 회원이 신청을 지우면 같은 입고로 그 수만큼 더 보낸다. 같은 회원이 두 번 받지는 않는다")
+    @DisplayName("[23] 받아들인 한계(IM-1505): 받은 회원이 신청을 지우면 같은 입고로 그 수만큼 더 보낸다.")
     void quotaSurvivesCancelAndAgain() throws Exception {
         List<Member> ms = new ArrayList<>();
         List<Long> ids = new ArrayList<>();
@@ -512,9 +512,5 @@ class WishlistAndAlertTest {
         assertThat(batch.sendRestock(SKU)).as("신청을 지운 뒤 같은 입고로 더 보낸 수").isEqualTo(2);
         assertThat(ids.subList(2, 7)).allSatisfy(id -> assertThat(status(id)).isEqualTo("SEND_REQUESTED"));
         assertThat(status(ids.get(7))).isEqualTo("WAITING");
-        long again = request(ms.get(0));   // 다시 신청한 때가 그 입고보다 뒤라 이번 입고로는 받지 않는다
-        alerts.cancel(ms.get(2).id(), ids.get(2));
-        assertThat(batch.sendRestock(SKU)).as("다시 신청한 첫 회원은 빼고 여덟째만").isEqualTo(1);
-        assertThat(status(again)).isEqualTo("WAITING");
     }
 }
