@@ -202,7 +202,7 @@ public class AiAnswerReader {
             choices = null;
         }
         else if (rules.photo()) {   // 사진 도우미의 글은 모두 서버의 문장이다: 같은 상품이라거나 사람을 말할 자리를 두지 않는다. 표의 값은 도구의 것이고 제목만 지운다
-            text = products.isEmpty() ? tables.isEmpty() ? PhotoWords.NONE : PhotoWords.TABLE : rules.photoSent() ? PhotoWords.SIMILAR : PhotoWords.FOUND;
+            text = products.isEmpty() ? tables.isEmpty() ? PhotoWords.NONE : PhotoWords.TABLE : rules.photoSent() ? PhotoWords.line(features, found) : PhotoWords.FOUND;
         }
         if (rules.voice() && !text.isEmpty()) text = VoiceClaims.honest(text, actions.stream().map(Action::type).toList());
         if (chosen != null) {
@@ -222,7 +222,8 @@ public class AiAnswerReader {
         }
         // 고객의 상품 찾기: 상품 정보에 있는 말로 쓴 문장만. 뺀 자리는 서버가 찾은 결과로 채운다
         if (!rules.forAdmin() && !rules.voice() && !rules.photo() && !rules.general() && chosen == null && outfits == null && !text.isEmpty() && (found != null || evidence.values().stream().noneMatch(Outcome::ok) && choices == null)) {
-            String kept = ShopTalk.kept(text, given, evidence.values(), found);
+            String about = CardFacts.kept(text, evidence.values(), found, products.stream().map(Product::styleNo).toList());
+            String kept = about.isEmpty() && found != null ? ShopTalk.result(found) : ShopTalk.kept(about, given, evidence.values(), found);
             text = found != null && !kept.isEmpty() && !ok.text(kept) ? ShopTalk.result(found) : kept;
         }
         String echoed = null;
