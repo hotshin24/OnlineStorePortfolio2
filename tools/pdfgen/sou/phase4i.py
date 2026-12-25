@@ -22,8 +22,8 @@ _CL = dict(t='SCM_CARGO_LOSS_CLAIM', ko='해외 운송 손실 청구', en='Cargo
    ('CLAIM_EXCHANGE_RATE_VAL', '청구일 환율', 'Claim Exchange Rate Value', 'DECIMAL(18,6)', 'Y', '', 'CK (0 초과)', '원화면 NULL'),
    ('CLAIM_KRW_AMT', '청구액 (원화)', 'Claim Amount in Korean Won', 'DECIMAL(15,0)', 'N', '', 'CK (0 초과)', ''),
    ('ACCEPTED_FOREIGN_AMT', '상대가 인정한 금액 (청구 통화)', 'Accepted Amount in Claim Currency', 'DECIMAL(18,4)', 'Y', '', 'CK (0 이상)', '답이 오기 전에는 NULL. 거절이면 0'),
-   ('RECEIVED_FOREIGN_AMT', '실제 받은 금액 합계 (청구 통화)', 'Received Amount in Claim Currency', 'DECIMAL(18,4)', 'N', '0', 'CK (0 이상)', '입금마다의 외화를 더한 값. 원장에 외화 칸이 없어 어디에 남길지 답을 기다린다(WC-455). 답 전에는 외화 청구의 입금을 받지 않는다'),
-   ('RECEIVED_KRW_AMT', '실제 받은 금액 합계 (원화)', 'Received Amount in Korean Won', 'DECIMAL(15,0)', 'N', '0', 'CK (0 이상)', '들어온 날의 실제 원화 합계. 손으로 적지 않고, 손실·조정 원장에 줄을 넣는 트랜잭션이 이 청구의 회수 줄을 다시 세어 적는다. 매일 검증이 다시 견준다'),
+   ('RECEIVED_FOREIGN_AMT', '실제 받은 금액 합계 (청구 통화)', 'Received Amount in Claim Currency', 'DECIMAL(18,4)', 'N', '0', 'CK (0 이상)', '이 청구를 가리키는 손실·조정 원장 회수 줄의 외화 합(`FOREIGN_AMT`, 부호를 뒤집음). 원화 청구면 원화 합과 같다. 손으로 적지 않고 원장에 줄을 넣는 트랜잭션이 다시 세어 적으며 매일 검증이 견준다 (WC-455 A)'),
+   ('RECEIVED_KRW_AMT', '실제 받은 금액 합계 (원화)', 'Received Amount in Korean Won', 'DECIMAL(15,0)', 'N', '0', 'CK (0 이상)', '들어온 날의 실제 원화 합계이고 은행 수수료를 빼기 전이다. 통장에 찍힌 금액 = 회수 합 − 수수료 합(`RECOVERY_FEE` 줄). 손으로 적지 않고, 손실·조정 원장에 줄을 넣는 트랜잭션이 이 청구의 회수 줄을 다시 세어 적는다. 매일 검증이 다시 견준다'),
   ]),
   ('진행', [
    ('LOSS_CLAIM_STATUS_CD', '손실 청구 상태 코드', 'Loss Claim Status Code', 'VARCHAR(30)', 'N', "'DRAFT'", 'CK (값 목록)', '작성 → 청구함 → 답 받음 → 일부 받음 → 다 받음. 더 받음, 덜 받고 종결, 취소도 있다'),
