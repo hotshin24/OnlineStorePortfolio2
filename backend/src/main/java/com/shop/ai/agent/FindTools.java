@@ -142,7 +142,7 @@ class FindTools {
         List<String> notApplied = new ArrayList<>(), dropped = new ArrayList<>();
         try {
             for (Change x : kept(wanted(c, soft), stated, s, !said.prefers())) {
-                boolean required = s.required(x.kind), told = x.read && !required || stated.replaces(x.kind, s, x.values) || told(said, x, s) && !(x.kind.alwaysMust() && stated.denied(x.kind, x.values.getFirst()));
+                boolean required = s.required(x.kind), told = !required && (x.read || !x.values.isEmpty() && stated.values(x.kind).containsAll(x.values)) || stated.replaces(x.kind, s, x.values) || told(said, x, s) && !(x.kind.alwaysMust() && stated.denied(x.kind, x.values.getFirst()));
                 if (required && x.values.size() == s.values(x.kind).size() && s.values(x.kind).containsAll(x.values)) continue;   // 이미 그 조건이다
                 boolean must = required || x.must && told;
                 SearchState next = s.set(x.kind, x.values, must, told ? Source.MESSAGE : Source.SUGGESTED);

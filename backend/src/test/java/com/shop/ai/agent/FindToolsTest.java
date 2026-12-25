@@ -235,6 +235,14 @@ class FindToolsTest {
     }
 
     @Test
+    @DisplayName("HX-25: 붙여 쓴 소재도 필수다. 모델이 빠뜨리거나 넣거나 같다")
+    void joined() {
+        for (String said : List.of("검정색 울코트 찾아 줘", "검은색울코트 찾아 줘")) for (Object[] given : new Object[][]{{}, {"materials", "WOOL"}, {"materials", "WOOL", "colors", "BLACK"}, {"materials", "COTTON"}})
+            assertThat(run(SearchState.EMPTY, said, given).conditions()).as(said + List.of(given)).containsEntry("MATERIAL", "WOOL").containsEntry("COLOR", "BLACK");
+        assertThat(run(SearchState.EMPTY, "겨울코트 찾아 줘").conditions()).doesNotContainKey("MATERIAL");
+    }
+
+    @Test
     @DisplayName("STB-159: 뜻이 갈리면 넣지 않고 단추로 묻고, 거르지 못하는 말은 답에 적는다")
     void askedOrTold() {
         Rows r = run(SearchState.EMPTY, "30만 원짜리 오버핏 코트");

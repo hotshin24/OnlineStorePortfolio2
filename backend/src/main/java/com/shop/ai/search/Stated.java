@@ -114,7 +114,7 @@ public final class Stated {
     /** 색이기보다 물건이나 먹을 것의 이름일 때가 많은 말. 색이라는 표시가 있어야 한다 */
     private static final Pattern THING = Pattern.compile("wine|cream|olive|mint|chocolate|orange|gold|sand|camel|oatmeal|sage|와인|크림|올리브|민트|오렌지|골드|카멜|오트밀|머스터드");
     /** 분류의 이름은 아니지만 옷을 가리키는 말 */
-    private static final Pattern GARMENT = Pattern.compile("tops?|bags?|suits?|polos?|boots?|bottoms?|socks|leggings|gloves|(?:티|슈트|수트|정장|가방|백|양말|폴로|부츠|레깅스|상의|하의|장갑)(?:를|을|는|은|이|가|로|으로|요|이요|도)?");
+    private static final Pattern GARMENT = Pattern.compile("tops?|bags?|suits?|polos?|boots?|bottoms?|socks|leggings|gloves|(?:코트|니트|재킷|자켓|점퍼|패딩|셔츠|티셔츠|바지|팬츠|스커트|치마|원피스|스웨터|카디건|가디건|머플러|스카프|모자|티|슈트|수트|정장|가방|백|양말|폴로|부츠|레깅스|상의|하의|장갑)(?:를|을|는|은|이|가|로|으로|요|이요|도)?");
 
     /**
      * 상품 이야기가 아닌 문장인가("저 블랙야크 다녀요. 니트 보여주세요"의 앞 문장). 다른 문장이 상품을 말하고, 이 문장에는 상품도 색·소재·사이즈라는 말도 없이 모르는 말이 있다.
