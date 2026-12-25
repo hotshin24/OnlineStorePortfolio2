@@ -98,3 +98,6 @@ jobs:
         with: { ref: "${{ inputs.ref }}" }
       - name: 4차 금액 규칙과 자료가 든 DB에 얹기
         run: git rev-parse HEAD && python3 tools/pdfgen/ddl/next/test_p4_upgrade.py
+      - name: 23번이 만든 틀린 값 22가지
+        if: ${{ !cancelled() }}
+        run: git fetch -q --depth 1 origin s23-phase234-verification && git show FETCH_HEAD:docs/db/2-4차검증/시험/s23_money_cases.py > tools/pdfgen/ddl/next/s23_money_cases.py && python3 tools/pdfgen/ddl/next/s23_money_cases.py
