@@ -182,6 +182,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     const rate = Number(sql(`SELECT MAX(r.MAX_REQUESTED_DISCOUNT_RT) FROM PRD_PRICE_CHANGE_REQUEST r JOIN PRD_PRICE_HIST h ON h.PRICE_CHANGE_REQUEST_ID = r.PRICE_CHANGE_REQUEST_ID JOIN PRD_STYLE s ON s.STYLE_ID = h.STYLE_ID WHERE s.STYLE_NO = '${styleNo}' AND r.PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING' AND r.REVOKED_AT IS NULL`)[0][0]);
     const left = sql(`SELECT MIN(q) FROM (SELECT SUM(v.GENERAL_ORDERABLE_QTY) q FROM INV_STOCK v JOIN PRD_SKU k ON k.SKU_ID = v.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = '${styleNo}' GROUP BY k.SKU_ID) t`)[0][0];
     const place = rank.indexOf(styleNo) + 1;
+    s.note(`할인 요청을 올린 뒤의 판매가 ${sql(`SELECT CURRENT_SALE_PRICE_AMT FROM PRD_STYLE WHERE STYLE_NO = '${styleNo}'`)[0][0]}`);   // 승인 전이라 그대로여야 한다
     s.note(`DB의 값: 할인율 ${rate}, 순위 ${place}, 가장 적은 사이즈 ${left}`);
     await expect(card.getByRole("status")).toHaveText(`최근 7일간 판매 금액 ${place}위인 상품에 ${rate}% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 ${left}장입니다.`);
     await page.waitForTimeout(1200);

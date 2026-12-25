@@ -21,16 +21,20 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   };
   // 정답: 4번의 조회와 같은 것 (tools/ai_vc/cases_new.py PIC)
   const TRUTH = ["SELECT DISTINCT s.STYLE_NO, s.STYLE_NM FROM PRD_STYLE s JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID JOIN PRD_COLOR b ON b.COLOR_ID = c.COLOR_ID WHERE s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE') AND s.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND s.PC_EXPOSURE_YN = 'Y' AND c.FIRST_APPROVED_AT IS NOT NULL AND c.DISPLAY_YN = 'Y' AND c.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND (c.DISPLAY_END_AT IS NULL OR c.DISPLAY_END_AT > NOW()) AND g.CATEGORY_PATH_KEY_VAL LIKE 'OUTER/JACKET%' AND (b.COLOR_FAMILY_CD IN ('BLACK') OR (b.COLOR_FAMILY_CD = 'MULTI' AND b.COLOR_NM REGEXP 'Black' AND b.COLOR_NM NOT LIKE '% and %' AND b.COLOR_NM NOT LIKE '%Multi%')) ORDER BY s.STYLE_NO", "SELECT DISTINCT s.STYLE_NO, s.STYLE_NM FROM PRD_STYLE s JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID JOIN PRD_COLOR b ON b.COLOR_ID = c.COLOR_ID WHERE s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE') AND s.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND s.PC_EXPOSURE_YN = 'Y' AND c.FIRST_APPROVED_AT IS NOT NULL AND c.DISPLAY_YN = 'Y' AND c.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND (c.DISPLAY_END_AT IS NULL OR c.DISPLAY_END_AT > NOW()) AND g.CATEGORY_PATH_KEY_VAL LIKE 'TOP/KNIT%' AND (b.COLOR_FAMILY_CD IN ('BEIGE') OR (b.COLOR_FAMILY_CD = 'MULTI' AND b.COLOR_NM REGEXP 'Beige' AND b.COLOR_NM NOT LIKE '% and %' AND b.COLOR_NM NOT LIKE '%Multi%')) ORDER BY s.STYLE_NO"];
+  const SHOULDER = "BAG/SHOULDER";
+  TRUTH.push(TRUTH[0].replace("OUTER/JACKET", SHOULDER));
   const flat = (t: string) => t.replace(/\s+/g, " ");
 
-  for (const [i, [what, args, photo]] of ([["재킷", { categories: "OUTER/JACKET", colors: "BLACK" }, "stage-jacket.jpg"], ["니트", { categories: "TOP/KNIT", colors: "BEIGE", priceBelow: 600000 }, "stage-knit.jpg"]] as const).entries())
+  for (const [i, [what, args, photo]] of ([["재킷", { categories: "OUTER/JACKET", colors: "BLACK" }, "stage-jacket.jpg"], ["니트", { categories: "TOP/KNIT", colors: "BEIGE", priceBelow: 600000 }, "stage-knit.jpg"],
+    // 가방 사진은 상표가 있는 그림이라 저장소에 넣지 않는다. 가짜 모델은 사진을 보지 않으므로 자리만 채운다
+    ["검은 숄더백", { categories: SHOULDER, colors: "BLACK" }, "stage-jacket.jpg"], ["검은 숄더백 가격", { categories: SHOULDER, colors: "BLACK", priceBelow: 1400000 }, "stage-jacket.jpg"]] as const).entries())
     test(`무대 사진 검색 ${i + 1}: ${what}`, async ({ page }) => {
-      const more = i ? "But under ₩600,000." : "";
-      const truth = sql(TRUTH[i]);
+      const more = ["", "But under ₩600,000.", "", "But under ₩1,400,000."][i], bag = i > 1;
+      const truth = sql(TRUTH[Math.min(i, 2)]);
       console.log(`FACT|${what} 정답 ${truth.length}개|${truth.map((r) => r.join(" ")).join(" / ")}`);
-      const nos = truth.slice(0, 3).map((r) => r[0]);
+      const nos = (i === 3 ? truth.filter((r) => ["MW26FWSB103", "MW26FWSB104", "MW26FWSB105"].includes(r[0])) : truth.slice(0, 3)).map((r) => r[0]);
       scripts({ agent: "IMAGE_PRODUCT_FINDER", delayMs: 2500, tools: [{ name: "find_products", args }], reply: { text: "Here are items that look close to your photo.", tables: [], links: [], checkPoints: [], drafts: [], sources: [],
-        products: nos.map((styleNo) => ({ styleNo, why: i ? "A soft knit in a close colour." : "A tailored jacket with a similar shape." })), imageFeatures: { type: i ? "KNIT" : "JACKET", color: i ? "BEIGE" : "BLACK", fit: null, pattern: null } } });
+        products: nos.map((styleNo) => ({ styleNo, why: bag ? "A black shoulder bag." : i ? "A soft knit in a close colour." : "A tailored jacket with a similar shape." })), imageFeatures: { type: bag ? "SHOULDER" : i ? "KNIT" : "JACKET", color: i === 1 ? "BEIGE" : "BLACK", fit: null, pattern: null } } });
       const s = new Stage(page, `사진검색${i + 1}`), d = await open(page);
       await s.shot("0_서랍");
       s.start();
@@ -51,12 +55,16 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       s.note(`답 글: ${flat(await art.or(bad).first().innerText())}`);
       await s.shot("9_답");
       await art.evaluate((e) => e.scrollIntoView({ block: "start" }));
-      await s.media(i ? "photo2" : "photo");
+      await s.media(`photo${i + 1}`);
       // 내 사진과 상품 셋이 한 줄에, 조건 충족은 DB의 값으로
       const tiles = art.getByRole("list").filter({ has: page.getByRole("img", { name: "Your photo, selected area" }) }).first().locator("> li");
       // 데모의 "Beige Melange"가 MULTI 계열이라 베이지 니트는 둘만 나온다. 자료를 고치면 셋
       const found = Number(/([0-9,]+)\+? match/.exec(await art.innerText())![1]), shown = Math.min(3, found);
       s.note(`서버가 찾은 수 ${found}`);
+      if (bag) {
+        expect(found, "검은 숄더백 여섯에서 셋").toBe(i === 2 ? 6 : 3);
+        if (i === 3) for (const x of ["₩1,350,000", "₩1,190,000", "₩1,090,000"]) await expect(art).toContainText(x);
+      }
       expect(shown).toBeGreaterThanOrEqual(2);
       await expect(tiles).toHaveCount(1 + shown);
       const at = await tiles.evaluateAll((l) => l.map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.left), Math.round(b.width)]; }));
@@ -70,7 +78,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       await expect(art.getByRole("heading", { name: /^Applied filters/ })).toBeVisible();
       s.note(`적용한 조건 ${flat((await art.getByRole("list", { name: "What we looked for" }).allInnerTexts()).join())}`);
       if (more) {
-        for (const c of checks) { expect(c).toContain("600,000"); expect(c).not.toContain("not matched"); }
+        for (const c of checks) { expect(c).toContain(bag ? "1,400,000" : "600,000"); expect(c).not.toContain("not matched"); }
         // 올리기부터 결과까지 세 번 이어서
         for (let n = 1; n <= 3; n++) {
           s.start();
