@@ -159,7 +159,11 @@ public class PurchaseOrderChangeService {
         orders.requireTerms(d);
         LocalDateTime now = orders.now();
 
+        BigDecimal total = o.plannedTotalAmt;
         apply(o, lines, c, after, now);
+        // 결재자가 본 금액과 반영되는 금액이 같아야 한다. 올린 뒤 일부를 받으면 새 단가가 매겨지는 수량이 달라진다 (D23-39)
+        if (o.plannedTotalAmt.subtract(total).compareTo(c.amountChangeAmt) != 0)
+            throw new BusinessException(ErrorCode.PURCHASE_ORDER_CHANGE_STALE, "이 변경을 올린 뒤 물건이 들어와 금액 증감이 달라졌습니다. 반려하고 새 변경을 올려 주세요.");
 
         // 새 판 발급, 앞 판은 대체됨. 먼저 올린 변경이 나중에 반영되면 판 번호를 맨 뒤로 옮긴다
         int max = mapper.maxDocumentVer(o.purchaseOrderId);
