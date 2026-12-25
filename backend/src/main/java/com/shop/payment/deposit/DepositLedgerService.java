@@ -72,7 +72,7 @@ public class DepositLedgerService {
         if (c.amt() < 0) throw new IllegalArgumentException("입금 금액은 0 이상: " + c.amt());
         if (c.amt() == 0) return null;
         long owner = lockOwner(c.memberId());
-        DepositLedgerRow done = same(c.key(), c.amt());
+        DepositLedgerRow done = same(c.key(), c.amt(), owner);
         if (done != null) return done.depositLedgerId;
         DepositLedgerRow r = lot(owner, c.key(), "CREDIT", c.amt(), c.reasonCd(), c.sourceCd());
         r.transactionDesc = c.desc();
@@ -89,7 +89,7 @@ public class DepositLedgerService {
     public long creditByAdmin(Adjustment a) {
         requireAdjustment(a);
         long owner = lockOwner(a.memberId());
-        DepositLedgerRow done = same(a.key(), a.amt());
+        DepositLedgerRow done = same(a.key(), a.amt(), owner);
         if (done != null) return done.depositLedgerId;
         DepositLedgerRow o = original(a, owner);
         DepositLedgerRow r = lot(owner, a.key(), "CREDIT", a.amt(), o == null ? "ADMIN_ADJUSTMENT" : "ERROR_CORRECTION", o == null || o.depositSourceTypeCd == null ? "OTHER" : o.depositSourceTypeCd);
@@ -102,7 +102,7 @@ public class DepositLedgerService {
         requireAdjustment(a);
         if (a.originalDepositLedgerId() == null) throw new IllegalArgumentException("빼는 정정은 원래 거래가 있어야 한다");
         long owner = lockOwner(a.memberId());
-        DepositLedgerRow done = same(a.key(), -a.amt());
+        DepositLedgerRow done = same(a.key(), -a.amt(), owner);
         if (done != null) return done.depositLedgerId;
         long from = original(a, owner).depositLedgerId;
         List<DepositLedgerRow> lots = new ArrayList<>(mapper.findLots(owner));
@@ -119,7 +119,7 @@ public class DepositLedgerService {
     public long use(long memberId, long orderId, long amt) {
         if (amt <= 0) throw new IllegalArgumentException("사용 금액은 1원 이상: " + amt);
         points.lockMember(memberId);
-        DepositLedgerRow done = same(useKey(orderId), -amt);
+        DepositLedgerRow done = same(useKey(orderId), -amt, memberId);
         if (done != null) {
             if (mapper.findByKey(closeKey(orderId)) != null) throw new IllegalStateException("결제하지 못해 이미 되돌린 주문이다: " + orderId);   // 돌려준 돈을 또 쓴 것으로 답하면 안 된다
             return done.depositLedgerId;
@@ -146,7 +146,7 @@ public class DepositLedgerService {
         DepositLedgerRow use = lockRow(mapper.findByKey(useKey(orderId)));
         if (use == null || mapper.findByKey(closeKey(orderId)) != null) throw new IllegalStateException("되돌릴 예치금 사용이 없음: 주문 " + orderId);
         String key = "USE_CANCEL:" + refundRequestId + ":" + use.depositLedgerId;
-        DepositLedgerRow done = same(key, amt);
+        DepositLedgerRow done = same(key, amt, survivorOf(use.memberId));
         return done != null ? done.depositLedgerId : Long.valueOf(restore(use, key, "USE_CANCEL", amt, refundRequestId, claimId));
     }
 
@@ -156,7 +156,7 @@ public class DepositLedgerService {
     public long reservePayout(long memberId, long payoutRequestId, long amt) {
         if (amt <= 0) throw new IllegalArgumentException("출금 금액은 1원 이상: " + amt);
         points.lockMember(memberId);
-        DepositLedgerRow done = same("PAYOUT:" + payoutRequestId, -amt);
+        DepositLedgerRow done = same("PAYOUT:" + payoutRequestId, -amt, memberId);
         if (done != null) return done.depositLedgerId;
         DepositLedgerRow r = row(memberId, "PAYOUT:" + payoutRequestId, "PAYOUT", -amt);
         r.depositPayoutRequestId = payoutRequestId;
@@ -181,6 +181,7 @@ public class DepositLedgerService {
         long owner = lockOwner(memberId);
         String key = "OVER_REFUND_RECOVERY:" + paymentRefundId;
         DepositLedgerRow done = mapper.findByKey(key);
+        if (done != null) requireOwner(done, owner);
         if (done != null) return new Recovered(done.depositLedgerId, -done.depositAmt, Math.max(0, amt + done.depositAmt));
         List<Deduction> ds = take(mapper.findLots(owner), amt);
         long got = total(ds);
@@ -312,11 +313,17 @@ public class DepositLedgerService {
 
     private static List<Deduction> deductions(DepositLedgerRow r) { return List.of(JSON.readValue(r.depositDeductionJson, Deduction[].class)); }
 
-    /** 같은 키의 행. 금액이 다르면 다른 요청이 같은 키를 쓴 것이라 거절한다 */
-    private DepositLedgerRow same(String key, long amt) {
+    /** 같은 키의 행. 회원이나 금액이 다르면 다른 요청이 같은 키를 쓴 것이라 거절한다. 앞사람의 거래를 성공으로 답하지 않는다 (23번이 찾음) */
+    private DepositLedgerRow same(String key, long amt, long owner) {
         DepositLedgerRow r = mapper.findByKey(key);
+        if (r != null) requireOwner(r, owner);
         if (r != null && r.depositAmt != amt) throw new BusinessException(ErrorCode.DEPOSIT_REQUEST_KEY_REUSED, "같은 요청 번호로 다른 금액이 이미 처리됐습니다.");
         return r;
+    }
+
+    /** 계정이 합쳐졌으면 앞 회원의 거래도 남은 회원의 것이다 */
+    private void requireOwner(DepositLedgerRow r, long owner) {
+        if (survivorOf(r.memberId) != survivorOf(owner)) throw new BusinessException(ErrorCode.DEPOSIT_REQUEST_KEY_REUSED, "같은 요청 번호로 다른 회원의 거래가 이미 처리됐습니다.");
     }
 
     private static DepositLedgerRow row(long memberId, String key, String type, long amt) {

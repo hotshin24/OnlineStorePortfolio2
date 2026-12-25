@@ -112,6 +112,20 @@ class DepositLedgerServiceTest {
     }
 
     @Test
+    @DisplayName("같은 요청 번호가 다른 회원으로 들어오면 앞사람의 거래를 성공으로 답하지 않고 409. 계정이 합쳐졌으면 앞 회원의 거래도 같은 사람의 것 (23번이 찾음)")
+    void sameKeyOtherMember() {
+        Long id = refund(1, "CASH_LIKE", 5_000);
+        Credit mine = credit(1, "CASH_LIKE", 5_000);
+        Credit theirs = new Credit(other, mine.key(), mine.reasonCd(), mine.sourceCd(), mine.amt(), mine.desc(), mine.paymentId(), mine.paymentRefundId(), mine.orderId(), mine.orderItemId(), mine.claimId(), mine.refundRequestId());
+        code(() -> deposits.credit(theirs), ErrorCode.DEPOSIT_REQUEST_KEY_REUSED);
+        assertThat(deposits.balance(other)).isZero();
+        MERGED.put(m, other);
+        assertThat(tx(() -> deposits.credit(theirs))).isEqualTo(id);
+        MERGED.clear();
+        assertThat(rows()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("사용: 카드성 → 기타 → 현금성 순으로 빼고, 모자라면 409이고 그대로. 같은 주문을 다시 불러도 한 번, 금액이 다르면 409")
     void useOrder() {
         long cash = refund(1, "CASH_LIKE", 10_000), card = refund(2, "CARD_LIKE", 10_000), etc = tx(() -> deposits.creditByAdmin(admin("A", 10_000, 7, 1, null)));
