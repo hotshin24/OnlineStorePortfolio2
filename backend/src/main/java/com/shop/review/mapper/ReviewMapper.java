@@ -33,6 +33,12 @@ public interface ReviewMapper {
     void insertSnapshot(Snapshot s);
     int updateContent(Review r);
     int updateSnapshot(Snapshot s);
+
+    /** @param column 사이즈 체계에 맞는 칸 하나. 코드가 정한 이름만 온다 */
+    int saveBody(@Param("reviewId") long reviewId, @Param("consentId") long consentId, @Param("heightCm") Integer heightCm, @Param("column") String column, @Param("usualSize") String usualSize, @Param("shown") String shown);
+
+    /** 상품평 하나 또는 그 회원의 모든 상품평. 적은 것이 없는 행은 그대로 둔다 */
+    int purgeBody(@Param("reviewId") Long reviewId, @Param("memberId") Long memberId, @Param("reason") String reason, @Param("now") LocalDateTime now);
     int updateStatus(Review r);
     int updateOpenReportCnt(Review r);
 

@@ -41,7 +41,11 @@ public class ReviewWriteService {
     private static final Set<String> RECEIVED = Set.of("DELIVERED", "PURCHASE_CONFIRMED");
 
     /** newPhotoConsents: 이번에 보낸 사진 순서대로의 마케팅 활용 동의. 모자라면 동의하지 않은 것 (PM-147 A) */
-    public record Input(int rating, String sizeFeedback, Map<String, String> detailRatings, String body, List<Boolean> newPhotoConsents) {}
+    public record Input(int rating, String sizeFeedback, Map<String, String> detailRatings, String body, List<Boolean> newPhotoConsents, ReviewBodyInfoService.Given bodyInfo, String channel, String ip) {
+        public Input(int rating, String sizeFeedback, Map<String, String> detailRatings, String body, List<Boolean> newPhotoConsents) {
+            this(rating, sizeFeedback, detailRatings, body, newPhotoConsents, null, null, null);
+        }
+    }
 
     private final ReviewMapper mapper;
     private final ReviewStateService states;
@@ -49,9 +53,11 @@ public class ReviewWriteService {
     private final SanctionGuard sanctions;
     private final ReviewPolicy policy;
     private final DetailRatings details;
+    private final ReviewBodyInfoService bodies;
     private final Clock clock;
 
-    public ReviewWriteService(ReviewMapper mapper, ReviewStateService states, MemberLockSupport memberLocks, SanctionGuard sanctions, ReviewPolicy policy, DetailRatings details, Clock clock) {
+    public ReviewWriteService(ReviewMapper mapper, ReviewStateService states, MemberLockSupport memberLocks, SanctionGuard sanctions, ReviewPolicy policy, DetailRatings details, ReviewBodyInfoService bodies, Clock clock) {
+        this.bodies = bodies;
         this.mapper = mapper;
         this.states = states;
         this.memberLocks = memberLocks;
@@ -72,6 +78,7 @@ public class ReviewWriteService {
         sanctions.require(memberId, SanctionRules.Type.REVIEW);   // 지우기와 이의제기는 막지 않는다
         checkSizeFeedback(p, in.sizeFeedback());
         details.toJson(p.largeCategoryCd, in.detailRatings());
+        bodies.check(p.sizeSystemCd, in.bodyInfo(), bodies.consented(memberId));
     }
 
     @Transactional(readOnly = true)
@@ -91,6 +98,7 @@ public class ReviewWriteService {
         requireNotWritten(p.orderItemId);   // 이미 썼으면 다른 까닭보다 이것을 먼저 알려 준다
         requireWritable(p, now);
         checkSizeFeedback(p, in.sizeFeedback());
+        bodies.agree(memberId, in.bodyInfo(), in.channel(), in.ip());
         Writer w = lockWriter(memberId);
 
         Review r = new Review();
@@ -117,6 +125,7 @@ public class ReviewWriteService {
             throw e;
         }
         mapper.insertSnapshot(snapshot(r.reviewId, p, w));
+        bodies.save(r.reviewId, memberId, p.sizeSystemCd, in.bodyInfo(), now);
         addPhotos(r.reviewId, photos, 1, in.newPhotoConsents(), now);
         if (PersonalInfoPatterns.found(body)) states.hideNew(r, ReviewStateService.cause("AUTO_CHECK", "PERSONAL_INFO_EXPOSED", 0), now);
         else states.recordPublished(r);
@@ -131,6 +140,7 @@ public class ReviewWriteService {
         Review seen = own(memberId, mapper.find(reviewId));   // 잠그지 않고 읽어 주문을 찾는다. 주문 번호는 바뀌지 않는다
         long orderId = mapper.lockOrderOfItemShared(seen.orderItemId);
         Purchase p = mapper.lockPurchase(orderId, null, seen.orderItemId);
+        bodies.agree(memberId, in.bodyInfo(), in.channel(), in.ip());
         Writer w = lockWriter(memberId);
         Review r = own(memberId, mapper.lock(reviewId));
         requireEditable(r, rowVersion);
@@ -147,6 +157,7 @@ public class ReviewWriteService {
         RowVersions.requireUpdated(mapper.updateContent(r), "PRM_REVIEW", reviewId);
         r.rowVer++;
         RowVersions.requireUpdated(mapper.updateSnapshot(snapshot(reviewId, p, w)), "PRM_REVIEW_WRITER_SNAPSHOT", reviewId);
+        bodies.save(reviewId, memberId, p.sizeSystemCd, in.bodyInfo(), now);
         editPhotos(r, keepMediaIds, photos, in.newPhotoConsents(), now);
         if (PersonalInfoPatterns.found(body)) states.hide(r, ReviewStateService.cause("AUTO_CHECK", "PERSONAL_INFO_EXPOSED", 0), now);
     }

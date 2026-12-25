@@ -69,6 +69,7 @@ public class ReviewLinkService implements OrderItemChangeListener, MemberWithdra
                 for (Media m : mapper.findMedia(List.of(reviewId))) states.removePhoto(m, now);
                 mapper.refreshPhotoYn(r);
                 jobs.clearObjections(reviewId);
+                mapper.purgeBody(reviewId, null, "MEMBER_WITHDRAWN", now.toLocalDate().atStartOfDay());   // 아래 비식별화와 같은 까닭으로 날짜만
                 jobs.deidentify(reviewId, now.toLocalDate().atStartOfDay());   // 비식별화 일시는 날짜만: 탈퇴 시각과 같은 값이면 다시 이어진다
             }
             jobs.recountHelpful(reviewId);

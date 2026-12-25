@@ -83,6 +83,8 @@ class ReviewFlowTest {
 
     @Autowired ReviewHelpfulService helpful;
     @Autowired ReviewReplyService replies;
+    @Autowired ReviewBodyInfoService bodies;
+    @Autowired com.shop.member.service.ConsentService consents;
     @Autowired ReviewLinkService links;
     @Autowired ReviewRetentionService retention;
     @Autowired ReviewMonitorService monitor;
@@ -486,6 +488,7 @@ class ReviewFlowTest {
         jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'N' WHERE CODE_CD = 'REVIEW_HELPFUL_GUARD_YN'");
         codes.reload();
         jdbc.update("DELETE FROM MBR_SANCTION WHERE MEMBER_ID > ?", BASE);
+        jdbc.update("DELETE FROM MBR_CONSENT WHERE MEMBER_ID > ?", BASE);
         jdbc.update("DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID > ?", BASE);
         jdbc.update("DELETE FROM MBR_MEMBER WHERE MEMBER_ID > ?", BASE);
     }
@@ -574,6 +577,61 @@ class ReviewFlowTest {
     }
 
     // ----------------------------------------------------------------
+
+    private static Input body(Integer height, String size, Boolean shown, Boolean consent) {
+        return new Input(5, "TRUE_TO_SIZE", Map.of(), GOOD, List.of(), new ReviewBodyInfoService.Given(height, size, shown, consent), "PC", "127.0.0.1");
+    }
+
+    private Map<String, Object> bodyRow(long reviewId) {
+        return jdbc.queryForMap("SELECT HEIGHT_CM_VAL, COALESCE(USUAL_TOP_SIZE_CD, USUAL_BOTTOM_SIZE_CD, USUAL_WAIST_SIZE_CD, USUAL_SHOE_SIZE_CD) AS SIZE_CD, BODY_CONSENT_ID, BODY_DISCLOSED_YN, BODY_INFORMATION_PURGE_REASON_CD"
+                + " FROM PRM_REVIEW_WRITER_SNAPSHOT WHERE REVIEW_ID = ?", reviewId);
+    }
+
+    private ReviewQueryService.ListedReview listed(long reviewId) {
+        return queries.list(SalesChannel.PC, styleNo, Sort.NEW, null, null, false, null, 30).items().stream().filter(l -> l.reviewId() == reviewId).findFirst().orElseThrow();
+    }
+
+    @Test
+    @DisplayName("키와 평소 사이즈: 동의해야 저장되고 처음은 비공개다. 공개한 것만 목록에 나오고, 빼거나 지우거나 동의를 거두면 없어진다")
+    void bodyInfo() {
+        Item a = buy(1), b = buy(2);
+        var options = queries.writable(a.memberId, a.orderNo, null, null).items().getFirst().bodyInfoOptions();
+        assertThat(options.consentNeeded()).isTrue();
+        assertThat(options.usualSizes()).isNotEmpty();
+        String size = options.usualSizes().getFirst();
+        refused(ErrorCode.REVIEW_INPUT_INVALID, () -> submits.write(a.memberId, a.orderNo, a.orderItemNo, body(172, size, true, null), List.of()));
+        refused(ErrorCode.REVIEW_INPUT_INVALID, () -> submits.write(a.memberId, a.orderNo, a.orderItemNo, body(99, size, true, true), List.of()));
+        refused(ErrorCode.REVIEW_INPUT_INVALID, () -> submits.write(a.memberId, a.orderNo, a.orderItemNo, body(172, "NOPE", true, true), List.of()));
+        assertThat(consents.bodyConsentId(a.memberId)).as("거절된 요청은 동의도 남기지 않는다").isNull();
+
+        long id = submits.write(a.memberId, a.orderNo, a.orderItemNo, body(172, size, null, true), List.of());
+        Long consent = consents.bodyConsentId(a.memberId);
+        assertThat(bodyRow(id)).containsEntry("HEIGHT_CM_VAL", 172).containsEntry("SIZE_CD", size).containsEntry("BODY_CONSENT_ID", consent).containsEntry("BODY_DISCLOSED_YN", "N");
+        assertThat(listed(id).bodyInfo()).as("고르지 않으면 보이지 않는다").isNull();
+        assertThat(mine(a, id).bodyInfo().heightCm()).isEqualTo(172);
+        assertThat(mine(a, id).bodyInfoOptions().consentNeeded()).isFalse();
+
+        submits.edit(a.memberId, id, ver(id), body(173, null, true, null), List.of(), List.of());
+        assertThat(listed(id).bodyInfo()).isEqualTo(new ReviewBodyInfoService.View(173, null, true));
+        submits.edit(a.memberId, id, ver(id), input(5, GOOD), List.of(), List.of());
+        assertThat(bodyRow(id)).containsEntry("HEIGHT_CM_VAL", null).containsEntry("BODY_CONSENT_ID", null).containsEntry("BODY_INFORMATION_PURGE_REASON_CD", "DELETED_BY_WRITER");
+        submits.edit(a.memberId, id, ver(id), body(174, size, true, null), List.of(), List.of());
+        assertThat(bodyRow(id)).containsEntry("BODY_INFORMATION_PURGE_REASON_CD", null);
+        refused(ErrorCode.REVIEW_NOT_FOUND, () -> bodies.remove(b.memberId, id));
+        bodies.remove(a.memberId, id);
+        bodies.remove(a.memberId, id);
+        assertThat(mine(a, id).bodyInfo()).isNull();
+
+        submits.edit(a.memberId, id, ver(id), body(174, size, true, null), List.of(), List.of());
+        long other = submits.write(b.memberId, b.orderNo, b.orderItemNo, body(160, null, true, true), List.of());
+        consents.change(a.memberId, List.of(new com.shop.member.service.ConsentService.Change("BODY_INFORMATION", false, null)), "PC", "127.0.0.1");
+        assertThat(bodyRow(id)).containsEntry("HEIGHT_CM_VAL", null).containsEntry("SIZE_CD", null).containsEntry("BODY_DISCLOSED_YN", "N").containsEntry("BODY_INFORMATION_PURGE_REASON_CD", "CONSENT_REVOKED");
+        assertThat(listed(id).bodyInfo()).isNull();
+        assertThat(listed(other).bodyInfo().heightCm()).as("다른 회원 것은 그대로").isEqualTo(160);
+        inTx(() -> links.onWithdrawn(b.memberId, NOW.plusHours(5)));
+        assertThat(bodyRow(other)).containsEntry("HEIGHT_CM_VAL", null).containsEntry("BODY_INFORMATION_PURGE_REASON_CD", "MEMBER_WITHDRAWN");
+        assertThat(violations(NOW.plusHours(5))).isEmpty();
+    }
 
     @Test
     @DisplayName("쓰기: 사본과 첫 이력이 남고 목록에 나온다. 두 번째는 거절, 고치면 덮어쓰고, 지우면 끝 상태라 다시 쓸 수 없다")

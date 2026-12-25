@@ -45,7 +45,7 @@ public final class ReviewRows {
         public String beforeStatusCd;
     }
 
-    /** PRM_REVIEW_WRITER_SNAPSHOT. 체형은 받지 않는다 (PM-417의 답 전) */
+    /** PRM_REVIEW_WRITER_SNAPSHOT. 키와 평소 사이즈는 saveBody가 따로 적는다 */
     public static class Snapshot extends Audited {
         public long reviewId;
         public String colorDisplayNm;
@@ -165,6 +165,9 @@ public final class ReviewRows {
 
     /** 내 상품평 한 건 */
     public static class Mine {
+        public Integer heightCmVal;
+        public String usualSizeCd;
+        public String bodyDisclosedYn;
         public boolean replyUnderReview;
         public String sellerReplyCn;
         public LocalDateTime sellerRepliedAt;
@@ -197,6 +200,9 @@ public final class ReviewRows {
 
     /** 상품 화면의 한 줄 */
     public static class Listed {
+        /** 공개한 것만 온다 */
+        public Integer heightCmVal;
+        public String usualSizeCd;
         public String sellerReplyCn;
         public LocalDateTime sellerRepliedAt;
         public LocalDateTime sellerReplyUpdatedAt;

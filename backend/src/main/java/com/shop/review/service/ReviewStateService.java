@@ -169,6 +169,7 @@ public class ReviewStateService {
             throw new BusinessException(ErrorCode.REVIEW_STATE_CONFLICT, "지금은 지울 수 없는 상품평입니다.");
         for (Media m : mapper.findMedia(List.of(r.reviewId))) removePhoto(m, now);   // 사진은 바로 접근을 막고 파기한다. 글만 30일 뒤 비운다 (PM-415 A 조건 4)
         r.photoReviewYn = "N";
+        mapper.purgeBody(r.reviewId, null, "DELETED_BY_WRITER", now);
         end(r, ReviewRows.DELETED_BY_WRITER, "CLOSED_BY_WRITER_DELETION", now);
         history.record(TABLE, r.reviewId, COLUMN, before, ReviewRows.DELETED_BY_WRITER, null, now);
     }
