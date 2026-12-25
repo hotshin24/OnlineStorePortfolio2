@@ -331,6 +331,12 @@ public enum ErrorCode {
     AI_STATE_CHANGED(HttpStatus.CONFLICT),                 // 고른 단추, 대화 상태, 고른 상품이 이 대화의 마지막 답의 것이 아님 (까닭은 가르지 않음)
     AI_LIMITED(HttpStatus.TOO_MANY_REQUESTS),              // 동시 1건, 하루 횟수, 금액, 대기 수
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),        // 모델이 꺼짐, 사용 중인 설정이 없거나 코드와 다름, 업체 지출 한도
+    // 회원 제재 (2차 회원, C-314 A, C-315 A)
+    SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND),              // 회원이나 제재가 없음
+    SANCTION_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 제재 입력값이 틀림
+    SANCTION_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없음
+    SANCTION_SELF_APPROVAL(HttpStatus.CONFLICT),           // 요청한 관리자는 승인할 수 없음
+    MEMBER_RESTRICTED(HttpStatus.FORBIDDEN),               // 이용이 제한된 회원의 요청
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

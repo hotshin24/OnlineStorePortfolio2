@@ -226,6 +226,15 @@ class PurgeJobsTest {
         jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_PURGED_AT = " + (purged ? "NOW(6)" : "NULL") + " WHERE ORDER_ID = ?", orderId);
     }
 
+    /** 할인 실적을 모두 확정하고 끝나지 않은 결제 일을 끝낸다. 실제로는 실적 마감 작업과 담당자가 한다 */
+    private void settleDiscountAndPayment() {
+        jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE WHERE PROCESS_STATUS_CD <> 'APPLIED'");
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_DAILY_STAT SET RECALCULATION_CLOSED_AT = NOW(6)");
+        jdbc.update("UPDATE PAY_CHARGEBACK SET CHARGEBACK_RESULT_CD = 'REJECTED', RESULT_AT = NOW(6)");
+        jdbc.update("UPDATE PAY_RECONCILIATION_MISMATCH SET MISMATCH_RESOLUTION_STATUS_CD = 'AUTO_RESOLVED', MISMATCH_RESOLUTION_METHOD_CD = 'DATE_BOUNDARY_AUTO', RESOLVED_AT = NOW(6)"
+                + " WHERE MISMATCH_RESOLUTION_STATUS_CD IN ('UNRESOLVED', 'IN_PROGRESS')");
+    }
+
     private int orderRows(long orderId) {
         return count("SELECT (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID = ?) + (SELECT COUNT(*) FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?)"
                 + " + (SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = ?) + (SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?)"
@@ -278,6 +287,10 @@ class PurgeJobsTest {
         jdbc.update("INSERT INTO CLM_CLAIM_STATUS_HIST (CLAIM_ID, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD, OCCURRED_AT, CLAIM_ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY)"
                 + " VALUES (?, NULL, 'REQUESTED', 'REQUESTED', NOW(6), 99, 'SYSTEM', 'TEST')", claim);
         age(1, "CURDATE() - INTERVAL 11 YEAR", true);
+        // 할인 실적이 확정되지 않았거나 차지백의 결론이 나지 않았으면 기한이 지나도 남긴다 (PM-189 A, PYC-233 A)
+        assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 0");
+        assertThat(orderRows(1)).isPositive();
+        settleDiscountAndPayment();
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 0");
         assertThat(orderRows(1)).isZero();
         // 반품 신청(클레임)도 함께 지우고 번호는 재사용 금지로 남긴다 (클레임 CL-40 A·CL-107 A, 배치 BT-41 A)
@@ -295,8 +308,8 @@ class PurgeJobsTest {
 
     private long receipt(long paymentId, String action, Long original, Long previous) {
         jdbc.update("INSERT INTO PAY_CASH_RECEIPT (PAYMENT_ID, ORIGINAL_CASH_RECEIPT_ID, PREVIOUS_CASH_RECEIPT_ID, CASH_RECEIPT_ACTION_CD, CASH_RECEIPT_ISSUE_TYPE_CD,"
-                + " CASH_RECEIPT_PROCESS_STATUS_CD, CASH_RECEIPT_ISSUE_ROUTE_CD, PG_CD, TOTAL_AMT, TAXABLE_SUPPLY_AMT, VAT_AMT, CREATED_BY_TYPE_CD, CREATED_BY)"
-                + " VALUES (?, ?, ?, ?, 'SELF_ISSUED', 'REQUESTED', 'PG_AGENT', 'TOSS_PAYMENTS', 11000, 10000, 1000, 'SYSTEM', 'TEST')", paymentId, original, previous, action);
+                + " CASH_RECEIPT_PROCESS_STATUS_CD, CASH_RECEIPT_ISSUE_ROUTE_CD, PG_CD, TOTAL_AMT, TAXABLE_SUPPLY_AMT, VAT_AMT, CREATED_BY_TYPE_CD, CREATED_BY, ISSUE_REQUEST_NO)"
+                + " VALUES (?, ?, ?, ?, 'SELF_ISSUED', 'REQUESTED', 'PG_AGENT', 'TOSS_PAYMENTS', 11000, 10000, 1000, 'SYSTEM', 'TEST', CONCAT('CR2612-', UPPER(LEFT(REPLACE(UUID(), '-', ''), 12))))", paymentId, original, previous, action);
         return jdbc.queryForObject("SELECT MAX(CASH_RECEIPT_ID) FROM PAY_CASH_RECEIPT", Long.class);
     }
 

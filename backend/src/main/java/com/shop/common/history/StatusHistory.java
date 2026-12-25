@@ -13,7 +13,7 @@ import java.util.Set;
 public class StatusHistory {
 
     /** 공통코드 STATUS_HIST_TARGET 중 지금 쓰는 값 (공통코드 시드가 생기면 DB를 읽는다) */
-    static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU", "MBR_MEMBER", "PRD_SEASON");   // 시즌 운영 상태 (PC-240 A, 구현 IM-481 A)
+    static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU", "MBR_MEMBER", "PRD_SEASON", "MBR_SANCTION");   // 시즌 운영 상태 (PC-240 A, 구현 IM-481 A), 제재 해제 요청 (C-325 A)
 
     private final StatusHistMapper mapper;
 
@@ -27,6 +27,11 @@ public class StatusHistory {
 
     /** 사유 코드가 있는 행: 수정 검수 반려·철회처럼 상태 컬럼은 이전 값으로 돌아가는 되돌림 (구현 IM-193 A 반영 해석) */
     public StatusHistRow record(String table, long targetId, String column, String before, String after, String reasonCd, String reasonDesc, LocalDateTime at) {
+        return record(table, targetId, column, before, after, reasonCd, reasonDesc, at, null);
+    }
+
+    /** @param sourceRef 앞선 이력 행을 가리킬 때 "STATUS_HIST:번호" (C-325 A) */
+    public StatusHistRow record(String table, long targetId, String column, String before, String after, String reasonCd, String reasonDesc, LocalDateTime at, String sourceRef) {
         if (!TARGETS.contains(table)) throw new IllegalArgumentException("상태 이력 대상이 아닌 테이블: " + table);
         StatusHistRow r = new StatusHistRow();
         r.targetTableNm = table;
@@ -37,6 +42,7 @@ public class StatusHistory {
         r.statusChangeReasonCd = reasonCd;
         r.statusChangeReasonCn = reasonDesc;
         r.changedAt = at;
+        r.sourceRefVal = sourceRef;
         mapper.insert(r);
         return r;
     }
