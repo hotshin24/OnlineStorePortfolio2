@@ -22,72 +22,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  plan:
+  screen:
     runs-on: ubuntu-latest
-    outputs:
-      shards: ${{ steps.p.outputs.shards }}
-    steps:
-      - id: p
-        env: { TESTS: "${{ inputs.tests }}" }
-        run: |
-          case "$TESTS" in
-            none) echo 'shards=[]' ;;
-            all) echo 'shards=[0,1,2,3,4,5,6,7]' ;;
-            *) echo 'shards=[0]' ;;
-          esac >> "$GITHUB_OUTPUT"
-
-  test:
-    needs: plan
-    if: inputs.tests != 'none'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      max-parallel: 8
-      matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ inputs.ref }}", persist-credentials: false }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "25" }
-      - uses: gradle/actions/setup-gradle@v4
-      - name: DB 시험
-        env:
-          TESTS: "${{ inputs.tests }}"
-          SHARD: "${{ matrix.shard }}"
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: |
+          sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+          for a in customer admin e2e; do npm ci --prefix frontend/$a & done; wait
+          cd frontend/e2e && npx playwright install --with-deps chromium
+      - name: 화면 시험
+        env: { MOCK_SHOT: "${{ github.workspace }}/shot" }
         run: |
-          git rev-parse HEAD
-          if [ "$TESTS" = all ]; then
-            LIST=$(find backend/src/test/java -name '*Test.java' -printf '%f\n' | sed 's/\.java$//' | sort | awk -v s="$SHARD" 'NR % 8 == s')
-          else LIST="$TESTS"; fi
-          ARGS=(); for t in $LIST; do ARGS+=(--tests "*$t"); done
-          cd backend && bash ./gradlew --no-daemon test "${ARGS[@]}"
-      - name: 결과 요약
-        if: always()
-        run: |
-          python3 - <<'P' | tee -a "$GITHUB_STEP_SUMMARY"
-          import glob, xml.etree.ElementTree as E
-          n = f = s = 0
-          for p in sorted(glob.glob('backend/build/test-results/test/*.xml')):
-              r = E.parse(p).getroot(); n += int(r.get('tests')); s += int(r.get('skipped')); f += int(r.get('failures')) + int(r.get('errors'))
-              for c in r.iter('testcase'):
-                  if c.find('failure') is not None or c.find('error') is not None: print('실패:', c.get('classname'), c.get('name'))
-          print(f'시험 {n}개, 실패 {f}, 건너뜀 {s}')
-          P
+          mkdir -p "$MOCK_SHOT"; cd frontend/e2e
+          npx playwright test -c playwright.mock.config.ts payment-exceptions payment-canceled --project chromium-pc --project chromium-mobile
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "test-${{ matrix.shard }}", path: backend/build/test-results/test, retention-days: 7 }
-
-  verify:
-    if: inputs.verify != 'none'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}", persist-credentials: false }
-      - name: 적재와 거절 사례
-        env: { WHICH: "${{ inputs.verify }}" }
-        run: |
-          git rev-parse HEAD
-          if [ "$WHICH" = next ]; then python3 "$(git ls-files 'tools/pdfgen/ddl/*verify_next.py' | head -1)"; else python3 tools/pdfgen/ddl/verify.py; fi
+        with: { name: shot, path: shot, retention-days: 3, if-no-files-found: ignore }

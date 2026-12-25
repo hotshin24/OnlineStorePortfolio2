@@ -68,3 +68,27 @@ test("취소 확정: 거래번호를 손으로 넣지 않고, 확인되지 않�
   await row(page, "P-8-C001").getByRole("button", { name: "실패 확정" }).click();
   await expect(page.getByRole("dialog").getByText(/PG에 이 취소를 물어/)).toHaveCount(0);
 });
+
+// PYC-243: PG가 "취소됨, 남은 금액 0원"이라고 답했지만 승인됐던 기록은 확인되지 않은 결제
+test("PG가 전액 취소라고 답한 결제는 다시 조회와 예외 완료를 함께 보이고, 결제 상태가 바뀌지 않는다고 알린다", async ({ page }) => {
+  await open(page);
+  const list = { payments: [pay({ PAYMENT_ID: 4, PAYMENT_NO: "P-4", PG_PAYMENT_STATUS_RAW_VAL: "CANCELED", PG_RESULT_CODE_RAW_VAL: "CANCELED_NO_BALANCE", RESULT_CONFIRM_REASON_CN: "확인 불가: 승인 시각" }),
+    pay({ PAYMENT_ID: 5, PAYMENT_NO: "P-5", PG_RESULT_CODE_RAW_VAL: "CANCELED_CONTRADICTED", RESULT_CONFIRM_REASON_CN: "PG의 답이 달라짐" })], cancels: [] };
+  await page.route("**/api/admin/payment-exceptions?*", (r) => json(r, list));
+  await page.reload();
+  await expect(row(page, "P-4").getByRole("button")).toHaveCount(2);
+  await expect(row(page, "P-4").getByText("확인 불가: 승인 시각")).toBeVisible();
+  // 답이 엇갈린 결제는 다시 물어보는 것만 된다
+  await expect(row(page, "P-5").getByRole("button")).toHaveCount(1);
+  await expect(row(page, "P-5").getByRole("button", { name: "PG에 다시 조회" })).toBeVisible();
+  let sent: unknown;
+  await page.route("**/api/admin/payments/P-4/manual-confirm", (r) => { sent = r.request().postDataJSON(); return json(r, {}); });
+  await row(page, "P-4").getByRole("button", { name: "예외 완료" }).click();
+  const d = page.getByRole("dialog", { name: "결제 예외 완료" });
+  await expect(d.getByText(/남은 금액 0원이라고 답한 결제/)).toBeVisible();
+  await expect(d.getByText(/결제 상태와 금액은 바뀌지 않고/)).toBeVisible();
+  await d.getByRole("textbox").fill("PG 화면에서 확인");
+  await d.getByRole("button", { name: "예외 완료" }).click();
+  await expect(d).toBeHidden();
+  expect(sent).toEqual({ resultCd: "NONE", memo: "PG 화면에서 확인", seenStatusCd: "UNKNOWN" });
+});
