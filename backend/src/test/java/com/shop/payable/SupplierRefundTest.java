@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SupplierRefundTest extends PayableTestSupport {
 
     @Autowired SupplierRefundService refunds;
+    @Autowired com.shop.payable.service.PurchaseLedgerService ledger;
 
     @Test
     @DisplayName("두 번에 나눠 돌려받고 서로 지움으로 닫는다: 원래 지급과 차감은 그대로, 보낸 돈은 0원, 승인하면 바로 끝나고 계좌와 이체 번호가 없다")
@@ -96,6 +97,36 @@ class SupplierRefundTest extends PayableTestSupport {
         code(CLERK, () -> refunds.bankProof(a), ErrorCode.PAYABLE_EVIDENCE_TAMPERED);
     }
 
+    @Test
+    @DisplayName("하도급 대금과 차감을 서로 지울 때 법정 기한이 지났으면 실제 합의일이 그대로 남고, 기한이 지났다는 사실이 조회와 이력에 보인다 (10번)")
+    void netAfterDue() {
+        long sp = supplier("SME");
+        String no = confirmed(sp), rc = receive(no, 100);
+        inspect(rc, no, 97, 3);
+        as(CLERK, () -> { inspections.notifyResult(rc, NOW, PDF); return null; });
+        String v = as(CLERK, () -> returns.create(CLERK, new ReturnForm(delivery(rc), "DEDUCT_ONLY", "SUPPLIER", "얼룩", 0, dec(114_000), null)));
+        as(CLERK, () -> { returns.agree(v, rv(v), NOW.minusHours(1)); return null; });
+        as(BOSS, () -> { returns.approve(BOSS, v, rv(v), new com.shop.payable.service.VendorReturnService.Notice(NOW.minusMinutes(5), "DEFECT", PDF)); return null; });
+        List<Long> pick = new java.util.ArrayList<>(as(CLERK, () -> ledger.split(left(sp).getFirst(), 3)));
+        pick.add(jdbc.queryForObject("SELECT PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ? AND PURCHASE_LEDGER_EVENT_CD = 'DEDUCTION'", Long.class, sp));
+        java.time.LocalDateTime arrived = NOW.minusDays(70);
+        jdbc.update("UPDATE SCM_RECEIPT SET ARRIVED_AT = ? WHERE RECEIPT_NO = ?", arrived, rc);
+        jdbc.update("UPDATE SCM_DELIVERY_RECEIPT SET RECEIVED_AT = ? WHERE DELIVERY_RECEIPT_ID = ?", arrived, delivery(rc));
+        LocalDate agreed = NOW.toLocalDate();
+        String p = as(CLERK, () -> payments.create(new PaymentForm(sp, "NETTING", agreed, pick, BigDecimal.ZERO)));
+        as(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("TAX_INVOICE", tax(), agreed, BigDecimal.ZERO, null)); return null; });
+        as(CLERK, () -> { payments.request(CLERK, p, ver(p), null); return null; });
+        as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); return null; });
+        Map<String, Object> row = jdbc.queryForMap("SELECT AGREED_PAYMENT_DT, SUBCONTRACT_ACT_APPLIED_YN, DUE_BASE_TYPE_CD, DUE_BASE_DT, LEGAL_DUE_DT, SUPPLIER_PAYMENT_STATUS_CD FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_NO = ?", p);
+        assertThat(row.get("AGREED_PAYMENT_DT").toString()).isEqualTo(agreed.toString());
+        assertThat(row).containsEntry("SUBCONTRACT_ACT_APPLIED_YN", "Y").containsEntry("DUE_BASE_TYPE_CD", null).containsEntry("DUE_BASE_DT", null).containsEntry("LEGAL_DUE_DT", null).containsEntry("SUPPLIER_PAYMENT_STATUS_CD", "PAID");
+        Map<String, Object> d = detail(p, BOSS);
+        String due = arrived.toLocalDate().plusDays(60).toString();
+        assertThat(d.get("legalDueDt").toString()).isEqualTo(due);
+        assertThat(d).containsEntry("lateInterestArisen", true);
+        assertThat(jdbc.queryForList("SELECT STATUS_CHANGE_REASON_CN FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER_PAYMENT' AND AFTER_STATUS_CD = 'PAID' ORDER BY STATUS_HIST_ID DESC LIMIT 1", String.class).getFirst()).contains(due).contains("지난 대금");
+    }
+
     // ---------------------------------------------------------------- 도우미
 
     /** 100장을 모두 정상으로 보고 다 치른 뒤, 불량 3장을 놓친 것을 정정하고 114,000원을 깎기로 합의한 협력사 */
@@ -131,6 +162,8 @@ class SupplierRefundTest extends PayableTestSupport {
     private long refundable(long sp) {
         return ((List<?>) queries.payable(sp).get("amounts")).stream().map(x -> ((BigDecimal) ((Map<?, ?>) x).get("refundableAmt")).longValue()).findFirst().orElse(0L);
     }
+
+    private long delivery(String rc) { return jdbc.queryForObject("SELECT d.DELIVERY_RECEIPT_ID FROM SCM_DELIVERY_RECEIPT d JOIN SCM_RECEIPT r ON r.RECEIPT_ID = d.RECEIPT_ID WHERE r.RECEIPT_NO = ?", Long.class, rc); }
 
     private long rv(String no) { return jdbc.queryForObject("SELECT ROW_VER FROM SCM_VENDOR_RETURN WHERE VENDOR_RETURN_NO = ?", Long.class, no); }
 }

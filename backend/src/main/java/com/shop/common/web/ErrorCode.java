@@ -364,6 +364,7 @@ public enum ErrorCode {
     SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT(HttpStatus.CONFLICT), // 지금 계좌 상태에서 할 수 없음. 지급에 적힌 계좌가 승인 상태가 아님
     SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL(HttpStatus.CONFLICT), // 등록, 확인, 승인은 서로 다른 세 사람
     SUPPLIER_BANK_ACCOUNT_NUMBER_MISMATCH(HttpStatus.CONFLICT), // 불러 준 번호가 등록한 번호와 다름. triesLeft에 남은 횟수
+    INSPECTION_DECISION_CONFLICT(HttpStatus.CONFLICT),     // 검수 대금 판단: 남은 수량을 넘거나, 이미 담긴 지급의 근거를 없앰 (WC-440 A)
     PAYABLE_EVIDENCE_TAMPERED(HttpStatus.CONFLICT),        // 보관한 은행 증빙이 받을 때의 지문과 다름. 열지 않는다 (WC-452 A)
     SUPPLIER_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),      // 협력사 지급 건이 없음 (4차 대금)
     SUPPLIER_PAYMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),// 지급 값이 틀림

@@ -157,13 +157,14 @@ public class SupplierPaymentService {
         PaymentDue due = due(p.supplierVendorId, ls);
         if (!netting && due != null && f.agreedPaymentDt().isAfter(due.legalDueDt())) throw invalid("약정 지급일은 법정 기한 " + due.legalDueDt() + "보다 늦을 수 없습니다.");
         p.supplierPaymentTypeCd = f.supplierPaymentTypeCd();
-        p.agreedPaymentDt = due != null && f.agreedPaymentDt().isAfter(due.legalDueDt()) ? due.legalDueDt() : f.agreedPaymentDt();   // 서로 지움은 보내는 돈이 없어 기한을 넘겨도 닫을 수 있다
+        p.agreedPaymentDt = f.agreedPaymentDt();   // 서로 지움도 실제로 합의한 날 그대로
         p.currencyCd = ls.getFirst().currencyCd;
         p.paymentMeansCd = won(ls) ? "BANK_TRANSFER" : "TELEGRAPHIC_TRANSFER";
         p.ledgerTotalKrwAmt = krwTotal(ls);
         p.paymentForeignAmt = supply;   // 원화면 세금계산서를 넣으면 세액까지 더한 금액으로 바뀐다
         p.paymentKrwAmt = null;
         p.subcontractActAppliedYn = due == null ? "N" : "Y";
+        if (netting) due = null;   // 보내는 돈이 없어 기한 세 칸은 비운다. 기한이 지난 대금이 들어 있으면 조회가 다시 세어 보이고 이력과 작업 로그에 남는다 (10번)
         p.dueBaseTypeCd = due == null ? null : due.baseTypeCd();
         p.dueBaseDt = due == null ? null : due.baseDt();
         p.legalDueDt = due == null ? null : due.legalDueDt();
@@ -268,7 +269,8 @@ public class SupplierPaymentService {
         if (!netting) return;
         p.paidAt = now;   // 보내는 돈이 없어 승인하면 끝난다. 이체 번호와 송금 기록은 없다 (WC-446 A)
         p.paidByAdminUserId = adminUserId;
-        move(p, "PAID", "서로 지움을 닫음. 보낸 돈은 없음", now);
+        PaymentDue due = due(p.supplierVendorId, ls);
+        move(p, "PAID", "서로 지움을 닫음. 보낸 돈은 없음" + (due != null && due.legalDueDt().isBefore(now.toLocalDate()) ? ". 법정 기한(" + due.legalDueDt() + ")이 지난 대금이 들어 있음" : ""), now);
     }
 
     /** 요청을 돌려보내거나 승인을 되돌린다. 요청자와 승인자 칸을 비우고, 누가 했었는지는 상태 이력에 남는다 */

@@ -8,6 +8,7 @@ import com.shop.payable.service.PayableQueryService;
 import com.shop.payable.service.PurchaseLedgerService;
 import com.shop.payable.service.PayableQueryService.Page;
 import com.shop.payable.service.SupplierPaymentService;
+import com.shop.payable.service.InspectionDecisionService;
 import com.shop.payable.service.SupplierRefundService;
 import com.shop.payable.service.SupplierPaymentService.Evidence;
 import com.shop.payable.service.SupplierPaymentService.PaymentForm;
@@ -60,15 +61,17 @@ public class AdminSupplierPaymentController {
     private final PayableQueryService queries;
     private final PurchaseLedgerService ledger;
     private final SupplierRefundService refunds;
+    private final InspectionDecisionService decisions;
     private final AdminAuthorization authz;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
-    public AdminSupplierPaymentController(SupplierPaymentService payments, PayableQueryService queries, PurchaseLedgerService ledger, SupplierRefundService refunds, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+    public AdminSupplierPaymentController(SupplierPaymentService payments, PayableQueryService queries, PurchaseLedgerService ledger, SupplierRefundService refunds, InspectionDecisionService decisions, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
         this.payments = payments;
         this.queries = queries;
         this.ledger = ledger;
         this.refunds = refunds;
+        this.decisions = decisions;
         this.authz = authz;
         this.actionLog = actionLog;
         this.clock = clock;
@@ -130,6 +133,32 @@ public class AdminSupplierPaymentController {
         byte[] body = refunds.bankProof(ledgerId);
         ledgerLog(p, req, "DATA_EXPORT", ledgerId, Map.of("작업", "은행 증빙 열람"));
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header("Content-Disposition", "attachment; filename=\"refund_" + ledgerId + ".pdf\"")
+                .header("X-Content-Type-Options", "nosniff").header("Cache-Control", "no-store").body(body);
+    }
+
+    /** 납품의 검수 대금 판단 목록 (WC-440 A) */
+    @GetMapping("/purchase-ledger/deliveries/{deliveryReceiptId}/decisions")
+    @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "READ")
+    public Map<String, Object> decisions(@PathVariable long deliveryReceiptId) { return decisions.list(deliveryReceiptId); }
+
+    /** 판단을 끝에 더한다. 부르는 사람이 승인자이고, 본문의 담당자는 이 메뉴의 쓰기 권한이 있는 다른 사람이다 */
+    @PostMapping("/purchase-ledger/deliveries/{deliveryReceiptId}/decisions")
+    @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "APPROVE")
+    public ResponseEntity<Map<String, Object>> decide(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long deliveryReceiptId, @RequestParam String kind,
+                                                      @RequestParam(required = false) Integer qty, @RequestParam(required = false) String decision, @RequestParam(required = false) String faultCd, @RequestParam String reason,
+                                                      @RequestParam(required = false) Integer reversedSn, @RequestParam long handledByAdminUserId, @RequestPart(name = "evidence", required = false) MultipartFile evidence) throws IOException {
+        authz.requirePermission(handledByAdminUserId, MENU, "WRITE");
+        int sn = decisions.record(p.adminUserId(), deliveryReceiptId, new InspectionDecisionService.DecisionForm(kind, qty, decision, faultCd, reason, reversedSn, handledByAdminUserId), evidence == null ? null : evidence.getBytes());
+        actionLog.write(p.adminUserId(), "STATUS_CHANGE", MENU, req.getRemoteAddr(), JSON.writeValueAsString(Map.of("작업", "검수 대금 판단", "종류", kind, "순번", sn, "담당자", handledByAdminUserId)), LocalDateTime.now(clock), "SCM_DELIVERY_RECEIPT", deliveryReceiptId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(decisions.list(deliveryReceiptId));
+    }
+
+    @GetMapping("/purchase-ledger/deliveries/{deliveryReceiptId}/decisions/{sn}/evidence")
+    @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "READ")
+    public ResponseEntity<byte[]> decisionEvidence(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long deliveryReceiptId, @PathVariable int sn) {
+        byte[] body = decisions.evidence(deliveryReceiptId, sn);
+        actionLog.write(p.adminUserId(), "DATA_EXPORT", MENU, req.getRemoteAddr(), JSON.writeValueAsString(Map.of("작업", "판단 증빙 열람", "순번", sn)), LocalDateTime.now(clock), "SCM_DELIVERY_RECEIPT", deliveryReceiptId);
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header("Content-Disposition", "attachment; filename=\"decision_" + deliveryReceiptId + "_" + sn + ".pdf\"")
                 .header("X-Content-Type-Options", "nosniff").header("Cache-Control", "no-store").body(body);
     }
 
@@ -273,7 +302,9 @@ public class AdminSupplierPaymentController {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("작업", what);
         m.put("지급", paymentNo);
+        Map<String, Object> v = view(p, paymentNo);
+        if ("NETTING".equals(v.get("supplierPaymentTypeCd")) && Boolean.TRUE.equals(v.get("lateInterestArisen"))) m.put("지난 법정 기한", v.get("legalDueDt").toString());
         actionLog.write(p.adminUserId(), type, MENU, req.getRemoteAddr(), JSON.writeValueAsString(m), LocalDateTime.now(clock), "SCM_SUPPLIER_PAYMENT", queries.paymentId(paymentNo));
-        return view(p, paymentNo);
+        return v;
     }
 }

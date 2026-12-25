@@ -122,7 +122,10 @@ public class PayableQueryService {
         LocalDate today = LocalDate.now(clock);
         PaymentFilter f = new PaymentFilter(no == null || no.isBlank() ? null : no.strip(), supplierId, status, from, to, approver, dueWithinDays == null ? null : today.plusDays(Math.clamp(dueWithinDays, 0, 60)));
         List<Map<String, Object>> items = CamelRows.all(mapper.findPayments(f, s, (long) (p - 1) * s));
-        for (Map<String, Object> x : items) deadline(x, today);
+        for (Map<String, Object> x : items) {
+            nettingDue(x);
+            deadline(x, today);
+        }
         return new Page(p, s, mapper.countPayments(f), CamelRows.one(mapper.findPaymentAlerts(today)), items);
     }
 
@@ -136,6 +139,7 @@ public class PayableQueryService {
         long id = paymentId(paymentNo);
         Map<String, Object> d = CamelRows.one(mapper.findPayment(id));
         String st = (String) d.get("supplierPaymentStatusCd");
+        nettingDue(d);
         deadline(d, LocalDate.now(clock));
         // 이체 번호는 송금을 시작한 사람만 본다. 응답이 끊겨 다시 열어도 같은 번호가 보인다
         StatusHistRow sending = d.get("transferReferenceNo") == null ? null : statusHistory.last("SCM_SUPPLIER_PAYMENT", id, "SUPPLIER_PAYMENT_STATUS_CD", "SENDING");
@@ -186,6 +190,14 @@ public class PayableQueryService {
             JsonNode id = a.get(who + "AdminUserId");
             if (id != null && !id.isNull()) ((ObjectNode) a).put(who + "AdminNm", names.computeIfAbsent(id.asLong(), mapper::findAdminNm));
         }
+    }
+
+    /** 서로 지움은 기한 칸이 비어 있다. 담은 대금에서 다시 세어, 기한을 넘긴 사실이 가려지지 않게 한다 */
+    private void nettingDue(Map<String, Object> p) {
+        if (!"NETTING".equals(p.get("supplierPaymentTypeCd"))) return;
+        List<Long> ids = mapper.findLedgersOfPayment(paymentId((String) p.get("supplierPaymentNo"))).stream().map(l -> ((Number) l.get("PURCHASE_LEDGER_ID")).longValue()).toList();
+        PaymentDue due = ids.isEmpty() ? null : PaymentDue.of(mapper.findSubcontractReceiptDates(ids), mapper.findAgreedInvoiceDay(((Number) p.get("supplierVendorId")).longValue()), policy.number(PolicyKey.SOURCING_SUBCONTRACT_PAYMENT_DUE_DAYS));
+        if (due != null) p.put("legalDueDt", due.legalDueDt());
     }
 
     private static void deadline(Map<String, Object> p, LocalDate today) {
