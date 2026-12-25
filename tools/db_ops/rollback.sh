@@ -45,7 +45,7 @@ check(){
  [ "$s" = 2,1,2,3,1 ] && ok "V42~V44가 끝까지 들어감" || no "V42~V44가 끝까지 들어가지 않음 ($s). 복구 문서 1장으로"
  n=$(root -e "SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD IN ($NEWKIND) AND (NOTIFICATION_SEND_STATUS_CD IN ('PENDING', 'SENDING') OR (NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED' AND RESULT_CONFIRMED_AT IS NULL))")
  [ "$n" = 0 ] && ok "옛 서버가 모르는 종류의 통지 가운데 끝나지 않은 것 없음" || no "옛 서버가 모르는 종류의 통지 ${n}건이 끝나지 않음. 새 서버에서 끝낸 뒤에"
- n=$(root -e "SELECT COUNT(*) FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_TYPE_CD = 'TRANSFER' AND INBOUND_PLAN_STATUS_CD IN ('SCHEDULED', 'RECEIVING')")
+ n=$(root -e "SELECT COUNT(*) FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_TYPE_CD = 'TRANSFER' AND INBOUND_PLAN_STATUS_CD NOT IN ('COMPLETED', 'CANCELED')")
  echo "알림: 끝나지 않은 창고 이동 ${n}건. 되돌린 동안 도착을 등록할 수 없고 새 서버에서 이어 간다"
  [ "$BAD" = 0 ] && echo "서버와 화면만 되돌려도 되는 상태" || echo "서버만 되돌리지 않는다"; return $BAD; }
 
