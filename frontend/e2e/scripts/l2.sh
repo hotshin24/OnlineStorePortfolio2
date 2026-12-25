@@ -9,7 +9,7 @@ export SHOP_AI_MODEL_MODE=FAKE NEXT_PUBLIC_AI_ASSISTANT=on SHOP_AI_APPLICATION_V
 export E2E_DB_CONTAINER=shop-l2 E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199
 export E2E_OUTPUT_DIR="${E2E_OUTPUT_DIR:-${TMPDIR:-/tmp}/monowave-l2}"
 case "${1:-}" in
-  up) rm -f "$DIR/../.auth/"{admin,md,wh}.json; exec bash "$DIR/db.sh" up ;;
+  up) rm -f "$DIR/../.auth/"{admin,md,second,wh}.json; exec bash "$DIR/db.sh" up ;;
   down) exec bash "$DIR/db.sh" down ;;
   test) export AI_L2="${2:?에이전트 코드}"; . "$DIR/env.sh"; cd "$E2E_DIR" && exec npx playwright test ai-l2 --workers=1 "${@:3}" ;;   # 모든 표를 앞뒤로 비교하므로 한 번에 하나
   *) echo "사용: l2.sh up|test|down" >&2; exit 2 ;;
