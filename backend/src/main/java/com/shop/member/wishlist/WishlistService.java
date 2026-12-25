@@ -44,10 +44,13 @@ public class WishlistService {
 
     public record Size(long skuId, String sizeCd, BigDecimal salePriceAmt, String saleState, boolean soldOut, boolean purchasable, Integer remainingQty) {}
 
-    /** available이 거짓이면 이름만 있고 나머지는 null. source는 찜한 화면이고, 지운 찜을 되돌릴 때 화면이 이 값을 그대로 다시 보낸다 */
+    /**
+     * savedPriceAmt는 찜했을 때의 판매가(모르면 null), droppedAmt는 지금 값이 그보다 낮을 때만 그 차이. 할인율(discountRt)은 이전 20일 최저가와 견준 다른 값이다.
+     * available이 거짓이면 이름과 savedPriceAmt만 있고 나머지는 null. source는 찜한 화면이고, 지운 찜을 되돌릴 때 화면이 이 값을 그대로 다시 보낸다
+     */
     public record Item(long wishlistItemId, long styleColorId, LocalDateTime wishlistedAt, String source, boolean available, String styleNo, String styleNm, String colorCd,
                        String colorDisplayNm, String thumbnailUrl, String hoverImageUrl, BigDecimal salePriceAmt, BigDecimal compareBasePriceAmt, Integer discountRt,
-                       String saleState, LocalDateTime saleStartAt, Boolean soldOut, Long preferredSkuId, List<Size> sizes) {}
+                       String saleState, LocalDateTime saleStartAt, Boolean soldOut, Long preferredSkuId, List<Size> sizes, BigDecimal savedPriceAmt, BigDecimal droppedAmt) {}
 
     /** totalCount는 첫 쪽만 */
     public record Page(List<Item> items, String nextCursor, Integer totalCount) {}
@@ -108,9 +111,11 @@ public class WishlistService {
 
     public List<Long> keys(long memberId) { return mapper.keys(memberId); }
 
-    public Page list(long memberId, SalesChannel channel, String cursor, int size) {
+    /** @param dropped 참이면 찜했을 때보다 값이 내린 것만. 건수도 그 수 */
+    public Page list(long memberId, SalesChannel channel, String cursor, int size, boolean dropped) {
         int n = Math.min(Math.max(size, 1), MAX_SIZE);
         TimeCursor c = TimeCursor.decode(cursor);
+        if (dropped) return droppedPage(memberId, channel, c, n);
         List<Row> rows = mapper.page(memberId, c == null ? null : c.at(), c == null ? null : c.id(), n + 1);
         boolean more = rows.size() > n;
         if (more) rows = rows.subList(0, n);
@@ -119,11 +124,23 @@ public class WishlistService {
                 more ? new TimeCursor(rows.getLast().wishlistedAt, rows.getLast().wishlistItemId).encode() : null, c == null ? mapper.count(memberId) : null);
     }
 
+    private Page droppedPage(long memberId, SalesChannel channel, TimeCursor c, int n) {
+        List<Row> all = mapper.dropped(memberId);
+        Map<Long, ColorItem> colors = products.colorItems(channel, all.stream().map(r -> r.styleColorId).toList());
+        List<Item> items = all.stream().map(r -> item(r, colors.get(r.styleColorId))).filter(i -> i.droppedAmt() != null).toList();
+        List<Item> rest = c == null ? items : items.stream().filter(i -> i.wishlistedAt().isBefore(c.at()) || i.wishlistedAt().equals(c.at()) && i.wishlistItemId() < c.id()).toList();
+        boolean more = rest.size() > n;
+        List<Item> page = more ? rest.subList(0, n) : rest;
+        return new Page(page, more ? new TimeCursor(page.getLast().wishlistedAt(), page.getLast().wishlistItemId()).encode() : null, c == null ? items.size() : null);
+    }
+
     private static Item item(Row r, ColorItem c) {
         if (!c.visible) return new Item(r.wishlistItemId, r.styleColorId, r.wishlistedAt, r.wishlistSourceCd, false, null, c.styleNm, null, c.colorDisplayNm,
-                null, null, null, null, null, null, null, null, null, List.of());
+                null, null, null, null, null, null, null, null, null, List.of(), r.wishlistedSalePriceAmt, null);
+        BigDecimal drop = r.wishlistedSalePriceAmt == null || c.salePriceAmt == null ? null : r.wishlistedSalePriceAmt.subtract(c.salePriceAmt);
         return new Item(r.wishlistItemId, r.styleColorId, r.wishlistedAt, r.wishlistSourceCd, true, c.styleNo, c.styleNm, c.colorCd, c.colorDisplayNm, c.thumbnailUrl, c.hoverImageUrl,
-                c.salePriceAmt, c.comparisonBasePriceAmt, c.discountRt, c.saleState, c.saleStartAt, c.soldOut, r.preferredSkuId, c.skus.stream().map(WishlistService::size).toList());
+                c.salePriceAmt, c.comparisonBasePriceAmt, c.discountRt, c.saleState, c.saleStartAt, c.soldOut, r.preferredSkuId, c.skus.stream().map(WishlistService::size).toList(),
+                r.wishlistedSalePriceAmt, drop == null || drop.signum() <= 0 ? null : drop);
     }
 
     private static Size size(ProductDetail.Sku k) { return new Size(k.skuId, k.sizeCd, k.salePriceAmt, k.saleState, k.soldOut, k.purchasable, k.remainingQty); }

@@ -22,8 +22,8 @@ public class MeWishlistController {
     /** 찜 목록, 찜한 때가 새 것부터 */
     @GetMapping
     public WishlistService.Page list(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @AuthenticationPrincipal Jwt jwt,
-                                     @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int size) {
-        return service.list(id(jwt), channel, cursor, size);
+                                     @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "false") boolean dropped) {
+        return service.list(id(jwt), channel, cursor, size, dropped);
     }
 
     /** 찜한 컬러 번호만 (카드의 표시용) */

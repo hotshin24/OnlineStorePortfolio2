@@ -218,6 +218,17 @@ class WishlistAndAlertTest {
         assertThat(WishlistAndAlertTest.<List<Integer>>read(call(get(WISH + "/keys"), m, null, 200), "$.styleColorIds")).containsExactly(4, 5);
         assertThat(WishlistAndAlertTest.<List<Integer>>read(call(get(WISH + "/keys"), other, null, 200), "$.styleColorIds")).isEmpty();
 
+        // 찜했을 때의 값과 내린 금액. 내린 것만 보기
+        assertThat(WishlistAndAlertTest.<Object>read(p2, "$.items[0].droppedAmt")).isNull();
+        assertThat(WishlistAndAlertTest.<Integer>read(call(get(WISH + "?dropped=true"), m, null, 200), "$.totalCount")).isZero();
+        jdbc.update("UPDATE MBR_WISHLIST_ITEM SET WISHLISTED_SALE_PRICE_AMT = WISHLISTED_SALE_PRICE_AMT + 7000 WHERE MEMBER_ID = ? AND STYLE_COLOR_ID = 5", m.id());
+        MvcResult cheaper = call(get(WISH + "?dropped=true&size=1"), m, null, 200);
+        assertThat(WishlistAndAlertTest.<Integer>read(cheaper, "$.totalCount")).isEqualTo(1);
+        assertThat(WishlistAndAlertTest.<Integer>read(cheaper, "$.items[0].styleColorId")).isEqualTo(5);
+        assertThat(WishlistAndAlertTest.<Integer>read(cheaper, "$.items[0].droppedAmt")).isEqualTo(7000);
+        assertThat(WishlistAndAlertTest.<Integer>read(cheaper, "$.items[0].savedPriceAmt") - WishlistAndAlertTest.<Integer>read(cheaper, "$.items[0].salePriceAmt")).isEqualTo(7000);
+        assertThat(WishlistAndAlertTest.<Object>read(cheaper, "$.nextCursor")).isNull();
+
         call(delete(WISH + "/5"), other, null, 204);
         assertThat(wishes.keys(m.id())).containsExactly(4L, 5L);
         call(delete(WISH + "/5"), m, null, 204);
