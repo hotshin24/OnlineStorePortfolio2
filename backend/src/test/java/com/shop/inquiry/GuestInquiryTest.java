@@ -413,6 +413,9 @@ class GuestInquiryTest {
         GuestTickets.Ticket second = codes.opened(codes.recover(identity(NAME, phone), again.inquiryNo(), ip()).cookie());
         refused(ErrorCode.IDENTITY_VERIFICATION_INVALID, () -> legals.verifyIdentity(second, checked));
         refused(ErrorCode.LEGAL_IDENTITY_REQUIRED, () -> legals.decide(id(again.inquiryNo()), 0, "ACCEPTED", null, null, ROOT));
+        inquiries.withdrawAsGuest(second.inquiryId(), second.inquiryNo());
+        assertThat(rights(second.inquiryId())).containsEntry("identityRequired", false);
+        refused(ErrorCode.INQUIRY_STATE_CONFLICT, () -> legals.verifyIdentity(second, identity(NAME, phone, "PRIVACY_REQUEST")));
         legals.decide(id, 1, "ACCEPTED", null, null, ROOT);
         refused(ErrorCode.INQUIRY_STATE_CONFLICT, () -> legals.verifyIdentity(mine, identity(NAME, phone, "PRIVACY_REQUEST")));
 

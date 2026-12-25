@@ -133,7 +133,7 @@ public class InquiryQueryService {
         out.put("replyUntil", until);
         out.put("canReply", !q.ended() && (until == null || now.isBefore(until)));
         out.put("canWithdraw", !q.ended() && q.firstRespondedAt == null);
-        out.put("rights", rights(guests.findLegal(q.inquiryId), guests.findApplicant(q.inquiryId)));
+        out.put("rights", rights(q, guests.findLegal(q.inquiryId), guests.findApplicant(q.inquiryId)));
         out.put("messages", messages(q, true));
         return out;
     }
@@ -213,7 +213,7 @@ public class InquiryQueryService {
     // ----------------------------------------------------------------
 
     /** 고객에게 보이는 권리 요청. 권리침해의 조치는 개인정보 요구와 같은 네 가지 말로 바꾼다 */
-    private static Map<String, Object> rights(LegalRequest r, Applicant a) {
+    private static Map<String, Object> rights(Inquiry q, LegalRequest r, Applicant a) {
         if (r == null) return null;
         String result = r.privacy() ? r.privacyResultCd : r.rightsActionCd == null ? null : "NO_ACTION".equals(r.rightsActionCd) ? "REFUSED" : "ACCEPTED";
         Map<String, Object> out = new LinkedHashMap<>();
@@ -222,7 +222,7 @@ public class InquiryQueryService {
         out.put("result", result);
         out.put("resultReason", r.resultReasonCn);
         out.put("resultAt", r.resultDecidedAt);
-        out.put("identityRequired", r.privacy() && !r.settled() && r.identityVerifiedAt == null && a != null && !a.representative());   // 비회원 본인이 본인인증을 해야 들어줄 수 있다
+        out.put("identityRequired", r.privacy() && !r.settled() && !q.ended() && r.identityVerifiedAt == null && a != null && !a.representative());   // 비회원 본인이 본인인증을 해야 들어줄 수 있다
         return out;
     }
 
