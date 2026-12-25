@@ -70,15 +70,12 @@ public class DesignReviewController {
         return review.findings(domain, area, foundBy, result, severity, handling, id, page, size);
     }
 
-    /** @param pair 견줄 두 쪽. "DOC,FILE" */
     @GetMapping("/compare")
     @AdminPermission(menu = "SYS_AI", action = "READ")
-    public Map<String, Object> compare(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(defaultValue = "DOC,FILE") String pair, @RequestParam(required = false) String domain, @RequestParam(required = false) String result,
-                                       @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
+    public Map<String, Object> compare(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(defaultValue = "DOC") String left, @RequestParam(defaultValue = "FILE") String right, @RequestParam(required = false) String domain,
+                                       @RequestParam(required = false) String result, @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
         requireSuper(p);
-        String[] s = pair.split(",");
-        if (s.length != 2) throw new BusinessException(ErrorCode.INVALID_REQUEST, "견줄 두 쪽을 골라 주세요.");
-        return review.compare(s[0], s[1], domain, result, page, size);
+        return review.compare(left, right, domain, result, page, size);
     }
 
     @GetMapping("/history")
