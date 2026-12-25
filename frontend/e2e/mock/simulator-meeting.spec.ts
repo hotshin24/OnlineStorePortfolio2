@@ -49,12 +49,13 @@ const MEETING = {
   children: CHILDREN, missingParts: ["매일 검증 해설 (실패)", "매출 분석 (권한 없음)"],
 };
 const REPORT = {
-  text: "매일 검증과 매출은 확인하지 못했습니다.\n운영 도우미의 자료로는 기한이 지난 주문 상품이 3건입니다. 가격 결재 도우미의 자료로는 결재 대기 요청이 1건입니다.", tables: [], drafts: [], products: [], fake: true,
+  text: "가격 결재 도우미, 운영 도우미의 답을 모았습니다. 판단이 갈린 상품이 1개 있습니다.\n확인하지 못한 부분: 매일 검증 해설 (실패), 매출 분석 (권한 없음). 문제가 없다는 뜻이 아닙니다.\n최종 판단과 승인은 사람이 합니다.", tables: [], drafts: [], products: [], fake: true,
   checkPoints: ["기한이 지난 주문 상품 3건", "MW26FWKN103의 입고 예정"], links: [{ label: "공급 기한", path: "/orders/supply-deadlines" }], sources: [{ label: "가격 변경 요청 목록", readAt: "2026-12-25T10:00:00" }],
   meeting: {
     conflicts: [{ styleNo: "MW26FWKN103", pair: "할인 요청과 적은 재고", sides: [{ agent: "가격 결재 도우미", fact: "할인 요청 PCR-20261225-001 (결재 대기, 최대 60%)" }, { agent: "운영 도우미", fact: "Navy / M 재고 2장" }] }],
     notCompared: ["상품 판매 순위가 답에 없어 잘 팔리는 상품과는 견주지 못했습니다."],
     basis: [{ agent: "운영 도우미", what: "재고 조회", period: null, scope: "모든 창고", readAt: "2026-12-25T10:00:00", whole: true }, { agent: "가격 결재 도우미", what: "가격 변경 요청 목록", period: null, scope: "담당 브랜드", readAt: "2026-12-25T10:00:02", whole: false }],
+    order: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"],
   },
 };
 const ROOM = [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["오늘 아침 회의를 준비해 주세요.", "지난주 매출을 정리해 주세요."] }];
@@ -82,6 +83,12 @@ test("회의실: 도우미마다 성공·실패·권한 없음을 구분하고, 
   await price.getByText("답과 근거").click();
   await expect(price.getByRole("article", { name: "AI 답" })).toContainText("시스템 검증 결과 및 AI 분석 참고 정보 · 가짜 모델 답 · 시험용");
   await expect(page.getByText("가격 결재 도우미 · 시스템 검증 결과 및 AI 분석 참고 정보")).toBeVisible();
+  // 총괄이 고른 차례, 부분마다의 근거와 읽은 시각 (AI-142 B)
+  const told = page.getByRole("heading", { name: "부분별 정리" }).locator("..").getByRole("listitem");
+  await expect(told).toHaveCount(2);
+  await expect(told.first()).toContainText("결재 대기 요청이 1건입니다.");
+  await expect(told.first()).toContainText(/근거: 가격 변경 요청 목록 · 담당 브랜드 · .+ 기준 · 일부만 읽음/);
+  await expect(told.last()).toContainText(/근거: 재고 조회 · 모든 창고 · .+ 기준/);
   await page.getByText("기준 (근거 2개)").click();
   await expect(page.getByText("담당 범위가 달라 숫자를 직접 견줄 수 없습니다.")).toBeVisible();
   await noOverflow(page);
