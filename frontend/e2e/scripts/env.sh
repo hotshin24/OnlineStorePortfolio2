@@ -15,6 +15,7 @@ export SHOP_CRYPTO_PROOF_KEY_1='XwIUDiLa5/g9NV3UCxczP6f2ozPvFvEovmkiELQpdkI='   
 export SHOP_JWT_MEMBER_KEY='DJ9UJWcB1ztvYXFZ7/D7kO22DWbOzR7iE41GzzOxGmU='
 export SHOP_ADMIN_COOKIE_SECURE=false SHOP_MEMBER_COOKIE_SECURE=false   # WebKit은 http의 Secure 쿠키를 받지 않음
 export SHOP_ENVIRONMENT=test   # 없으면 백엔드가 운영으로 보고 가짜 업체로는 켜지지 않는다 (STB-48)
+export SHOP_PICKUP_CREATE_ENABLED=true   # 회수 요청 만들기는 기본이 꺼짐 (분실 환불의 확인이 끝날 때까지). 화면 시험에서는 켠다
 export SHOP_MEDIA_ROOT="$E2E_DIR/.media"
 export SHOP_DEMO_IMAGE_PLACEHOLDER=true
 export E2E_BACKEND_PORT="${E2E_BACKEND_PORT:-8189}" E2E_CUSTOMER_PORT="${E2E_CUSTOMER_PORT:-3189}" E2E_ADMIN_PORT="${E2E_ADMIN_PORT:-5189}"
