@@ -582,7 +582,7 @@ class ShipmentTrackingTest {
     }
 
     @Test
-    @DisplayName("추적 멈춤: 쉬는 날을 빼고 72시간이 지난 배송 중 박스만, 도서산간은 우편번호 행의 추가 일수(제주 1일)만큼 더. 배송이 끝난 박스는 뺀다. 다시 움직이면 저절로 닫히고, 사람이 닫은 뒤에는 그때부터 다시 센다")
+    @DisplayName("추적 멈춤: 72시간이 지난 배송 중 박스만 올리고 배송이 끝난 박스는 뺀다(도서산간도 답 전에는 같은 72시간). 다시 움직이면 저절로 닫히고, 사람이 닫은 뒤에는 그때부터 다시 센다")
     void stalled() {
         Shipped s = shipped(2, 1, 1), far = shipped(1, 1);
         long a = s.waybillIds().get(0), done = s.waybillIds().get(1), island = far.waybillIds().getFirst();
@@ -595,10 +595,10 @@ class ShipmentTrackingTest {
             clock.set(dec(10, 8).plusMinutes(59));   // 71시간 59분
             monitor.stall();
             assertThat(waybill(a)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", null);
-            clock.set(dec(11, 9));   // 96시간: 도서산간의 한도(72 + 24)
+            clock.set(dec(10, 9));   // 72시간
             BatchRunRow r = monitor.stall();
             assertThat(r.batchRunStatusCd).as(r.errorSummaryCn).isEqualTo("SUCCEEDED");
-            assertThat(waybill(a)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", "TRACKING_STALLED").containsEntry("MANUAL_CHECK_FLAGGED_AT", dec(11, 9)).containsEntry("SHIPMENT_WAYBILL_STATUS_CD", "PICKED_UP");
+            assertThat(waybill(a)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", "TRACKING_STALLED").containsEntry("MANUAL_CHECK_FLAGGED_AT", dec(10, 9)).containsEntry("SHIPMENT_WAYBILL_STATUS_CD", "PICKED_UP");
             assertThat(waybill(island)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", "TRACKING_STALLED");
             assertThat(waybill(done)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", null);
 
@@ -615,22 +615,20 @@ class ShipmentTrackingTest {
     }
 
     @Test
-    @DisplayName("쉬는 날은 세지 않는다: 도서산간이 아닌 박스가 금요일 18시에 멈추면 72시간이 지난 월요일 저녁에는 올리지 않는다")
-    void weekend() {
+    @DisplayName("평일인 공휴일은 세지 않고 토·일은 센다: 24일(목) 18시에 멈추면 28일 9시는 63시간이라 올리지 않고, 28일 18시(72시간)에 올린다")
+    void holiday() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
-        event(w, PICKED, dec(11, 18));   // 금요일
-        clock.set(dec(11, 20));
+        event(w, PICKED, dec(24, 18));
+        clock.set(dec(24, 20));
         refresh(w);
-        List<Integer> closed = new ArrayList<>();
-        for (int d = 12; d <= 14; d++)
-            if ("N".equals(jdbc.queryForObject("SELECT COURIER_PICKUP_YN FROM SYS_BUSINESS_CALENDAR WHERE CALENDAR_DT = ?", String.class, LocalDate.of(2026, 12, d)))) closed.add(d);
-        assertThat(closed).isNotEmpty();
+        assertThat(jdbc.queryForObject("SELECT COURIER_PICKUP_YN FROM SYS_BUSINESS_CALENDAR WHERE CALENDAR_DT = '2026-12-25'", String.class)).isEqualTo("N");
         keepingTestdata(() -> {
-            clock.set(dec(14, 19));
+            clock.set(dec(28, 9));
             monitor.stall();
             assertThat(waybill(w)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", null);
-            clock.set(dec(14, 18).plusDays(closed.size()).plusHours(1));
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = 'DLV_STALL_MONITOR')");
+            clock.set(dec(28, 18));
             monitor.stall();
             assertThat(waybill(w)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", "TRACKING_STALLED");
         });

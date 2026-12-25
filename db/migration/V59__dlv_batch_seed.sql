@@ -11,5 +11,5 @@ INSERT INTO SYS_NOTIFICATION_TEMPLATE (NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TY
 
 -- 정책값 (tools/pdfgen/ddl/next/policy_check.py --sql V59)
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102404, 1546, 'DELIVERY_POLICY', 'TRACKING_STALLED_HOURS', '추적 멈춤 시간', 'Tracking Stalled Hours', '배송이 끝나지 않은 박스에 이 시간 동안 새 추적 기록이 없으면 추적 멈춤으로 예외 처리 목록에 올린다. 택배 집화가 없는 날(주말·공휴일)은 세지 않고, 도서산간은 추가 일수만큼 더 기다린다. (세부 4-10, DC-275 B).', 50, 'Y', '72', 'HOUR', 'INTEGER', '24', '336', 'SYSTEM', 'FLYWAY:V59'),
+(102404, 1546, 'DELIVERY_POLICY', 'TRACKING_STALLED_HOURS', '추적 멈춤 시간', 'Tracking Stalled Hours', '배송이 끝나지 않은 박스에 이 시간 동안 새 추적 기록이 없으면 추적 멈춤으로 예외 처리 목록에 올린다. 평일인 공휴일과 택배 휴무일은 세지 않고 토·일은 센다. (세부 4-10, DC-275 B).', 50, 'Y', '72', 'HOUR', 'INTEGER', '24', '336', 'SYSTEM', 'FLYWAY:V59'),
 (102435, 1546, 'DELIVERY_POLICY', 'TRACKING_INQUIRY_INTERVAL', '추적 다시 묻는 간격', 'Tracking Inquiry Interval', '배송이 끝나지 않은 박스를 마지막으로 물은 뒤 이 시간이 지나면 택배사에 다시 묻는다. (DC-20 B, DC-274 B).', 60, 'Y', '60', 'MINUTE', 'INTEGER', '10', '1440', 'SYSTEM', 'FLYWAY:V59');

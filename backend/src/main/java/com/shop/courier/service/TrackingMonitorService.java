@@ -31,7 +31,8 @@ import java.util.function.IntSupplier;
  *       접수를 새로 보내지는 않는다. 다시 움직인 박스와 접수된 요청의 예외는 여기서 닫는다.</li>
  *   <li>DLV_STALL_MONITOR (매일 09:00): 새 기록이 오래 없는 박스(DC-275 B, 72시간)와 목표일까지 택배사에 접수하지 못한 회수 요청(DC-276 A)을 예외 처리 목록에 올린다.</li>
  * </ul>
- * 배송이 끝난 박스는 묻지도 올리지도 않는다. 멈춘 시간은 택배 집화가 있는 날만 세고, 도서산간은 추가 일수만큼 더 기다려 주말·공휴일·도서산간의 정상 지연을 거른다.
+ * 배송이 끝난 박스는 묻지도 올리지도 않는다. 72시간을 셀 때 평일인 공휴일과 택배 휴무일은 빼고 토·일은 그대로 센다
+ * (72시간이 주말을 넣어 정한 숫자, 확정설계_배송 28-7). 도서산간에 더할 시간은 답 대기(DC-277)라 지금은 똑같이 센다.
  */
 @Service
 public class TrackingMonitorService {
@@ -99,16 +100,17 @@ public class TrackingMonitorService {
     }
 
     private void flag(BatchContext ctx, String kind, List<Quiet> boxes, Duration limit, LocalDateTime now) {
-        List<Quiet> stalled = boxes.stream().filter(q -> openTime(q.lastAt, now).compareTo(limit.plusDays(q.extraDays)) >= 0).toList();
+        List<Quiet> stalled = boxes.stream().filter(q -> openTime(q.lastAt, now).compareTo(limit) >= 0).toList();
         ctx.each(stalled, q -> kind + ":" + q.id, q ->
                 (kind.equals("SHIPMENT") ? mapper.flagShipment(q, new Stamp(), now) : mapper.flagPickup(q, new Stamp(), now)) == 1 ? Outcome.SUCCESS : Outcome.SKIPPED);
     }
 
-    /** 택배 집화가 있는 날에 든 시간만 더한다. 예: 금요일 18시 → 화요일 9시는 토·일이 쉬는 날이면 39시간 */
+    /** 평일인데 택배 집화가 없는 날만 뺀 시간. 예: 12월 24일(목) 18시 → 28일(월) 9시는 87시간에서 25일 하루를 뺀 63시간 */
     Duration openTime(LocalDateTime from, LocalDateTime to) {
         Duration sum = Duration.ZERO;
         for (LocalDate d = from.toLocalDate(); !d.isAfter(to.toLocalDate()); d = d.plusDays(1)) {
-            if (!calendar.isOpen(d, BusinessCalendar.Kind.PICKUP)) continue;
+            boolean weekend = d.getDayOfWeek().getValue() >= 6;
+            if (!weekend && !calendar.isOpen(d, BusinessCalendar.Kind.PICKUP)) continue;
             LocalDateTime a = d.atStartOfDay().isBefore(from) ? from : d.atStartOfDay(), b = d.plusDays(1).atStartOfDay().isAfter(to) ? to : d.plusDays(1).atStartOfDay();
             sum = sum.plus(Duration.between(a, b));
         }

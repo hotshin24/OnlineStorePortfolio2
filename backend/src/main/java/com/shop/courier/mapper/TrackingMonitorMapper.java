@@ -16,7 +16,6 @@ public interface TrackingMonitorMapper {
         public long id;
         public LocalDateTime lastAt;
         /** 도서산간 추가 일수 */
-        public int extraDays;
         public long rowVer;
     }
 
