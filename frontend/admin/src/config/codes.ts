@@ -1042,6 +1042,11 @@ export const REVIEW_OBJECTION_RESULT: CodeList = [["ACCEPTED", "인정 (다시 �
 export const REVIEW_SIZE_FEEDBACK: CodeList = [["SMALL", "작아요"], ["TRUE_TO_SIZE", "정사이즈"], ["LARGE", "커요"]];
 export const REVIEW_MODERATION_TRIGGER: CodeList = [["REPORT_ACCUMULATED", "신고 누적 (자동)"], ["AUTO_CHECK", "자동 검사"], ["ADMIN", "관리자"], ["RIGHTS_REQUEST", "권리침해 요청"], ["ORDER_RETURNED", "반품 완료 (자동)"], ["SANCTIONED", "작성 제한 제재"]];
 export const REVIEW_MODERATION_STATE: CodeList = [["ACTIVE", "진행 중"], ["REPUBLISHED", "다시 게시"], ["DELETION_CONFIRMED", "삭제 확정"], ["CLOSED_BY_WRITER_DELETION", "작성자 삭제로 끝남"], ["SUPERSEDED", "다른 제한으로 바뀜"]];
+/** 자동 숨김에 세지 않은 까닭 (처리한 신고는 따로 적지 않음) */
+export const REVIEW_NOT_COUNTED: CodeList = [["OLD_VERSION", "고치기 전 글의 신고"], ["FALSE_REPORTER", "허위 신고로 제한된 회원"], ["DUPLICATE", "같은 회원이 또 신고함"]];
+export const REVIEW_HELPFUL_EXCLUDED: CodeList = [["CONCENTRATED", "짧은 때에 몰림"], ["EXCESSIVE_REACTION", "되풀이하거나 하루 한도를 넘음"], ["SANCTIONED_MEMBER", "제재된 회원"], ["ADMIN_DECISION", "관리자 판단"]];
+export const REVIEW_PRESERVED_FOR: CodeList = [["RIGHTS_REQUEST", "권리침해 요청"], ["REPORT_OR_OBJECTION", "신고나 이의"]];
+export const REVIEW_RIGHTS_NOTIFY: CodeList = [["PHONE", "전화"], ["EMAIL", "이메일"]];
 export const REVIEW_PHOTO_INSPECTION: CodeList = [["PENDING", "검사 중"], ["PASSED", "통과"], ["BLOCKED", "차단됨"]];
 
 // 할인·쿠폰 (22번, 서버 com.shop.promotion). 첫 범위는 쿠폰 3종 (IM-1407 A). 고를 수 없는 값은 _PICK 목록에서 뺀다

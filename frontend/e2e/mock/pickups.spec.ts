@@ -279,8 +279,8 @@ test("차이 확정: 세 까닭의 합계가 부족과 같아야 보낸다", asy
 });
 
 test("차이 확정: 철회한 상품이면 따로 보이고, 판단 근거를 적어야 보낸다", async ({ page }) => {
-  const lines = [line(1, { COUNTED_QTY: 0, SHORTAGE_QTY: 2, ROW_VER: 3, actions: { RESOLVE: null } }), line(2)];
-  const { sent } = await setup(page, WRITE, () => ({ ...base, request: { ...base.request, PICKUP_REQUEST_STATUS_CD: "CANCELED" }, items: [item(1, "울 코트")], boxes: [box(71, "600000000001", lines, {})] }));
+  const lines = [line(1, { WITHDRAWN_YN: "Y", COUNTED_QTY: 0, SHORTAGE_QTY: 2, ROW_VER: 3, actions: { RESOLVE: null } }), line(2)];
+  const { sent } = await setup(page, WRITE, () => ({ ...base, items: [item(1, "울 코트")], boxes: [box(71, "600000000001", lines, {})] }));
   await open(page);
   await expect(page.getByRole("region", { name: "박스 600000000001 상품" }).getByText("철회한 상품")).toHaveCount(1);
   await btn(page, "차이 확정").click();

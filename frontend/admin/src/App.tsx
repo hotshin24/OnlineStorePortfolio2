@@ -152,6 +152,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "reviews", element: <ReviewListPage key="all" mode="all" /> },
     { path: "reviews/reports", element: <ReviewListPage key="reports" mode="reports" /> },
     { path: "reviews/objections", element: <ReviewListPage key="objections" mode="objections" /> },
+    { path: "reviews/rights", element: <ReviewListPage key="rights" mode="rights" /> },
     { path: "reviews/:reviewId", element: <ReviewDetailPage /> },
   ],
   PRD_PRICE_CHANGE: [

@@ -109,7 +109,7 @@ export function PickupDetailPage() {
   // 이력에는 회수 요청의 상태와 택배 접수의 상태가 함께 온다 (접수의 이력이면 PICKUP_ID가 있음)
   const histStatus = (h: Row, v: unknown) => label(h.PICKUP_ID ? PICKUP_STATUS : PICKUP_REQUEST_STATUS, v);
 
-  const withdrawn = (l: PickupBox["lines"][number]) => data.request.PICKUP_REQUEST_STATUS_CD === "CANCELED" && data.items.some((x) => x.PICKUP_REQUEST_ITEM_ID === l.PICKUP_REQUEST_ITEM_ID);   // 서버와 같은 기준: 취소로 끝난 회수 요청의 상품
+  const withdrawn = (l: PickupBox["lines"][number]) => l.WITHDRAWN_YN === "Y";
   const boxView = (b: PickupBox) => {
     const bid = Number(b.PICKUP_WAYBILL_ID);
     return (
