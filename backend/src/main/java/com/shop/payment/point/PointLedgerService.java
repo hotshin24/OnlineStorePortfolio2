@@ -200,6 +200,7 @@ public class PointLedgerService {
         lockMember(memberId);
         PointLedgerRow done = existing(useKey(orderId), memberId);
         if (done != null) {
+            if ("CANCELED".equals(done.pointLedgerStatusCd)) throw new IllegalStateException("결제하지 못해 이미 풀린 주문이다: " + orderId);   // 돌려준 돈을 또 쓴 것으로 답하면 안 된다
             if (-done.pointAmt != amt) throw new BusinessException(ErrorCode.POINT_REQUEST_KEY_REUSED, "이 주문은 다른 금액의 적립금을 이미 쓰고 있습니다.");
             return used(done);
         }
