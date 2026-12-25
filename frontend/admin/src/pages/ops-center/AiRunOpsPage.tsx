@@ -10,7 +10,7 @@ import { AI_AGENT, AI_BUDGET, AI_FAILURE, usd } from "../../lib/aiAdmin";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { num } from "../../lib/format";
-import { clock, fetchOpsRun, gap, ms, notJoined, REJECTION, STOP, type Call, type RunNode } from "../../lib/opsCenter";
+import { clock, fetchOpsRun, gap, ms, notJoined, REJECTION, STOP, type Call, type RunNode, type RunTree } from "../../lib/opsCenter";
 import { Forbidden } from "../MenuPage";
 import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
@@ -41,7 +41,6 @@ export function AiRunOpsPage() {
   if (!q.data || !v) return <>{back}{q.error || q.data ? <p className={form.alert} role="alert">{q.error ? errorText(q.error) : "지금 읽을 수 없습니다. 기록이 없다는 뜻이 아닙니다."}</p> : <Loading />}</>;
   const { run, children, total } = v, all = [run, ...children], over = all.every((r) => r.endedAt), readAt = q.data.readAt ?? run.acceptedAt;
   const from = run.startedAt ?? run.acceptedAt;
-  const span = Math.max(1, ...all.flatMap((r) => [gap(from, r.endedAt ?? readAt), ...r.calls.map((c) => gap(from, c.endedAt ?? readAt))]));
   return (
     <>
       {back}
@@ -72,10 +71,7 @@ export function AiRunOpsPage() {
       </section>
       <section className={page.block} aria-labelledby="run-line">
         <h2 id="run-line">호출 순서</h2>
-        <ul className={styles.legend}>
-          <li><i className={styles.model} />모델</li><li><i className={styles.tool} />도구</li><li><i className={styles.wait} />허가 대기</li><li>가로 전체 {ms(span)}</li>
-        </ul>
-        <div aria-hidden="true">{all.map((r) => <Lane key={r.runNo} r={r} root={r === run} from={from} span={span} readAt={readAt} />)}</div>
+        <RunLanes tree={v} readAt={readAt} />
         {all.map((r, i) => (
           <details key={r.runNo} open={i === 0} className={page.gapTop}>
             <summary>{r === run ? (children.length > 0 ? "부모" : "이 실행") : `자식 ${r.childSn}`} · {label(AI_AGENT, r.agentCd)} · {absent(r) ?? `호출 ${r.calls.length}개 · ${usd(r.usage.costUsd)}`}</summary>
@@ -92,6 +88,20 @@ export function AiRunOpsPage() {
         </dl>
         <p className={form.small}>질문과 답의 글, 도구에 넘긴 값, 이용자는 이 화면에 나오지 않습니다.</p>
       </section>
+    </>
+  );
+}
+
+/** 부모와 자식이 같은 시각 축에서 무엇을 불렀는지. 운영 회의실에서도 같은 것을 펼친다 */
+export function RunLanes({ tree, readAt }: { tree: RunTree; readAt: string }) {
+  const { run, children } = tree, all = [run, ...children], from = run.startedAt ?? run.acceptedAt;
+  const span = Math.max(1, ...all.flatMap((r) => [gap(from, r.endedAt ?? readAt), ...r.calls.map((c) => gap(from, c.endedAt ?? readAt))]));
+  return (
+    <>
+      <ul className={styles.legend}>
+        <li><i className={styles.model} />모델</li><li><i className={styles.tool} />도구</li><li><i className={styles.wait} />허가 대기</li><li>가로 전체 {ms(span)}</li>
+      </ul>
+      <div aria-hidden="true">{all.map((r) => <Lane key={r.runNo} r={r} root={r === run} from={from} span={span} readAt={readAt} />)}</div>
     </>
   );
 }

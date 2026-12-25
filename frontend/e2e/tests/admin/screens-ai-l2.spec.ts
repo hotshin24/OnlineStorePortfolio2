@@ -282,7 +282,7 @@ if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK
   };
   // 가짜 모델은 이번 질문의 글만 견준다. 모으기의 글에만 [부분별 답]이 있고 나누기는 그 나머지다. 대본은 앞의 것이 먼저라 모으기를 나중에 넣는다
   const plan = (...agents: string[]) => chief("", { parts: agents.map((agent) => ({ agent, question: "맡은 자료를 정리해 주세요." })) });
-  const member = (page: Page, name: string) => card(page, "참여한 도우미").getByRole("listitem").filter({ has: page.getByRole("heading", { name: new RegExp(`^${name}`) }) });
+  const member = (page: Page, name: string) => page.getByRole("listitem", { name, exact: true });
   async function meet(page: Page): Promise<Locator> {
     const posts: string[] = [];
     page.on("request", (r) => { if (r.method() !== "GET") posts.push(`${r.method()} ${new URL(r.url()).pathname}`); });
@@ -306,11 +306,11 @@ if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK
     await page.goto(`${ADMIN}/ai/meeting`);
     const before = snapshot(), report = await meet(page), parts = names(report);
     await expect(parts).toHaveCount(3);
-    for (const [i, n] of ["매일 검증 해설", "매출 분석", "운영 도우미"].entries()) await expect(parts.nth(i)).toContainText(n);
+    for (const [i, n] of ["시스템 검증 에이전트", "매출 분석 에이전트", "재고·운영 에이전트"].entries()) await expect(parts.nth(i)).toContainText(n);
     await expect(parts.nth(1)).toContainText(new RegExp(`근거: 상품 통계 · ${from} ~ ${to} · .*기준`));
-    for (const n of ["매출 분석", "운영 도우미", "매일 검증 해설"]) await expect(member(page, n)).toContainText(/성공/);
-    const sales = member(page, "매출 분석");
-    await sales.getByText("답과 근거").click();
+    for (const n of ["매출 분석 에이전트", "재고·운영 에이전트", "시스템 검증 에이전트"]) await expect(member(page, n)).toContainText(/분석 완료/);
+    const sales = member(page, "매출 분석 에이전트");
+    await sales.getByText("분석 내용 및 근거").click();
     const { head, rows } = await read(sales.getByRole("table").first());
     expect(rows).toHaveLength(3);
     for (const r of rows) {
@@ -326,12 +326,12 @@ if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK
     script("DAILY_CHECK_EXPLAINER", [{ name: "batch_runs" }], "정한 모양이 아닌 글");
     await page.goto(`${ADMIN}/ai/meeting`);
     const report = await meet(page);
-    await expect(member(page, "매일 검증 해설")).toContainText("실패");
+    await expect(member(page, "시스템 검증 에이전트")).toContainText("조회 실패");
     await expect(report.getByRole("note")).toContainText("매일 검증 해설 (답을 만들지 못함)");
     await expect(report.getByRole("note")).toContainText("급한 차례 정하기");
-    await expect(names(report).filter({ hasText: "운영 도우미" })).toHaveCount(1);
-    await expect(names(report).filter({ hasText: "매출 분석" })).toHaveCount(1);
-    await expect(names(report).filter({ hasText: "매일 검증 해설" })).toHaveCount(0);
+    await expect(names(report).filter({ hasText: "재고·운영 에이전트" })).toHaveCount(1);
+    await expect(names(report).filter({ hasText: "매출 분석 에이전트" })).toHaveCount(1);
+    await expect(names(report).filter({ hasText: "시스템 검증 에이전트" })).toHaveCount(0);
     await expect(page.getByRole("main")).not.toContainText("승인하세요");
   });
 
@@ -339,9 +339,9 @@ if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK
     plan("SALES_ANALYST", "OPERATIONS_ASSISTANT");
     expect(await asWarehouse(page, "/ai/meeting")).toContain("OPERATIONS_MEETING");
     const report = await meet(page);
-    await expect(member(page, "매출 분석")).toContainText("이 자료를 볼 권한이 없어 시작하지 않았습니다.");
+    await expect(member(page, "매출 분석 에이전트")).toContainText("이 자료를 볼 권한이 없어 분석하지 않았습니다.");
     await expect(report.getByRole("note")).toContainText("매출 분석 (권한 없음)");
     await expect(names(report)).toHaveCount(1);
-    await expect(names(report)).toContainText("운영 도우미");
+    await expect(names(report)).toContainText("재고·운영 에이전트");
   });
 }
