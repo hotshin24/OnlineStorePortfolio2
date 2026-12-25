@@ -89,7 +89,7 @@ Docker|씀|3|41|compose.yaml
 WSL2|개발에만|3|41|docs/개발기록/학습/30_2-4차와_홈서버_과정기록.md
 Linux|씀|2|41|.github/workflows/db-test.yml
 SSH|개발에만|2|41|docs/개발기록/학습/30_2-4차와_홈서버_과정기록.md
-VPN과 Tailscale|개발에만|2|41|docs/개발기록/학습/30_2-4차와_홈서버_과정기록.md
+VPN|개발에만|2|41|docs/개발기록/학습/30_2-4차와_홈서버_과정기록.md
 Nginx와 Reverse Proxy|목표만|2|39 41|docs/db/2-4차구현/배포구조_검토_2026-12-25.md
 CI/CD|일부|2|04 27 41|.github/workflows/db-test.yml
 Health Check|일부|2|39|compose.yaml

@@ -79,7 +79,7 @@ AI	AI 보안과 개인정보	만드는 중	2	07 36	backend/src/main/java/com/sho
 운영체제·인프라	WSL2	개발에만	3	41	docs/개발기록/학습/30_2-4차와_홈서버_과정기록.md
 운영체제·인프라	Linux	씀	2	41	.github/workflows/db-test.yml
 운영체제·인프라	SSH	개발에만	2	41	docs/개발기록/학습/30_2-4차와_홈서버_과정기록.md
-운영체제·인프라	VPN과 Tailscale	개발에만	2	41	docs/개발기록/학습/30_2-4차와_홈서버_과정기록.md
+운영체제·인프라	VPN	개발에만	2	41	docs/개발기록/학습/30_2-4차와_홈서버_과정기록.md
 운영체제·인프라	Nginx와 Reverse Proxy	목표만	2	39 41	docs/db/2-4차구현/배포구조_검토_2026-12-25.md
 운영체제·인프라	CI/CD	일부	2	04 27 41	.github/workflows/db-test.yml
 운영체제·인프라	Health Check	일부	2	39	compose.yaml
