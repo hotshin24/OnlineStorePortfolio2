@@ -581,7 +581,7 @@ class CustomerCancelReturnTest {
         Paid b = paid(3, 3, "777동101호");   // 띄어쓰기만 다른 같은 집: 합계 9
         assertThat(held(b)).isFalse();
         clock.set(NOW.plusMinutes(2));
-        Paid c = paid(3, 1, "777동 101호");   // 합계 10 = 기준
+        Paid c = paid(3, 1, "777-101");   // 동·호 대신 줄표로 적은 같은 집 (STB-76): 합계 10 = 기준
         assertThat(held(c)).isTrue();
         assertThat(jdbc.queryForMap("SELECT HOLD_REASON_CD, HELD_AT, ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", c.orderId()))
                 .containsEntry("HOLD_REASON_CD", "RESALE_SUSPECTED").containsEntry("HELD_AT", NOW.plusMinutes(2));

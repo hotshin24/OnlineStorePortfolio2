@@ -177,7 +177,8 @@ export function AddressDialog({ order, onClose }: { order: Row; onClose: () => v
     onError: (e) => isApiError(e) && e.code === "ROW_VERSION_CONFLICT" && saved.reload(),
   });
   const ok = a.recipientNm.trim() !== "" && /^[0-9-]{9,20}$/.test(a.recipientPhone) && /^[0-9]{5}$/.test(a.postalCode) && a.roadAddr !== "" && a.detailAddress.trim() !== ""
-    && (a.entranceAccessMethodCd !== "PASSWORD" || a.entranceAccess.trim() !== "");
+    && (a.entranceAccessMethodCd !== "PASSWORD" || a.entranceAccess.trim() !== "")
+    && (a.deliveryPlaceCd !== "OTHER" || a.deliveryRequest.trim() !== "");
   return (
     <Dialog title="배송지 변경" open onClose={onClose} wide actions={<Actions busy={m.isPending} ok={ok} okText="변경" onCancel={onClose} />}>
       <form id="order-dialog-form" className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
