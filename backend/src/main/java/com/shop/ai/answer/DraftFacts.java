@@ -90,8 +90,34 @@ final class DraftFacts {
             String place = m.group(1);
             if (!known.contains(place.toLowerCase(Locale.ROOT)) && !(registeredOrigin(known, place)) && out.stream().noneMatch(x -> x.contains(place))) out.add(place);
         }
+        for (Matcher m = SHARE.matcher(own); m.find(); ) if (!has(known, "(?<![0-9])" + m.group(1) + " ?% ?" + Pattern.quote(m.group(2).toLowerCase(Locale.ROOT)))
+                && (known.contains(m.group(2).toLowerCase(Locale.ROOT)) || !has(known, "(?<![0-9])" + m.group(1) + " ?%"))) out.add(m.group());   // 고시가 우리말이면 비율만 맞댄다
+        for (Matcher m = NUMBER.matcher(own); m.find(); ) if (!has(known, "(?<![0-9.])" + Pattern.quote(m.group(1)) + "(?![0-9])") && out.stream().noneMatch(x -> x.contains(m.group(1)))) out.add(m.group().strip());
+        // 나머지 낱말: 옷의 모양과 입는 자리를 말하는 말이거나 등록된 사실에 있어야 한다. 지우지는 않고 사람이 볼 말로 알린다
+        Set<String> facts = new LinkedHashSet<>(), said = new LinkedHashSet<>();
+        for (Matcher m = WORD.matcher(known); m.find(); ) facts.add(ShopTalk.stem(m.group()));
+        out.forEach(x -> { for (Matcher m = WORD.matcher(x.toLowerCase(Locale.ROOT)); m.find(); ) said.add(m.group()); });
+        for (Matcher m = WORD.matcher(own); m.find(); ) {
+            String w = m.group().toLowerCase(Locale.ROOT).replaceAll("['’]s$", "");
+            if (!FIBERS.contains(ShopTalk.stem(w)) && !ShopTalk.neutral(w) && !GARMENT.contains(ShopTalk.stem(w)) && !facts.contains(ShopTalk.stem(w)) && !said.contains(w) && !place(m.group(), known)) out.add(m.group());
+        }
         return new ArrayList<>(out);
     }
+
+    /** 위의 나라 검사가 등록된 나라로 본 말 */
+    private static boolean place(String word, String known) { return Character.isUpperCase(word.charAt(0)) && registeredOrigin(known, word); }
+
+    private static final Pattern SHARE = Pattern.compile("([0-9]+(?:\\.[0-9]+)?) ?% ([A-Za-z]+)"), NUMBER = Pattern.compile("([0-9][0-9,]*(?:\\.[0-9]+)?)(?: ?(?:%|°[CF]|cm|mm|kg|g|oz|won))?"), WORD = Pattern.compile("[A-Za-z]{2,}(?:['’][a-z]+)?");
+    /** 소재의 이름은 위에서 이미 고시와 맞댔다 (고시가 우리말이어도) */
+    private static final Set<String> FIBERS = java.util.Arrays.stream("wool woolen woollen cotton silk linen cashmere polyester polyamide nylon acrylic viscose rayon cupro acetate elastane spandex mohair alpaca angora leather suede denim velvet satin fleece tweed corduroy canvas jersey tencel lyocell modal ramie merino hemp down feather feathers goose duck filled padding polyurethane".split(" ")).map(ShopTalk::stem).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    /** 옷의 모양, 부분, 짜임, 색, 입는 자리를 말하는 낱말. 맞는지는 사람이 사진과 견준다 */
+    private static final Set<String> GARMENT = java.util.Arrays.stream(("coat jacket blazer parka trench vest cape knit knitwear sweater cardigan jumper pullover top tee shirt blouse hoodie sweatshirt dress skirt trousers pants jeans shorts leggings shoes boots sneakers loafers heels sandals flats bag tote clutch backpack hat cap beanie scarf gloves belt socks suit garment layer layering outerwear tailoring "
+            + "fabric cloth yarn weave woven twill rib ribbed cable gauge brushed quilted padded lined lining unlined shell seam stitch stitching topstitch pleat pleated dart gather tuck hem cuff collar lapel notch placket button buttoned zip zipper snap clasp buckle strap handle pocket flap patch welt hood drawstring waistband elastic neckline neck crew turtleneck mock scoop boat sleeve raglan shoulder dropped back yoke vent slit panel fringe tie bow trim piping logo embroidery print stripe check plaid pattern graphic motif bodice bust chest waist hip thigh leg knee ankle wrist body toe sole heel upper insole gusset compartment interior exterior closure fastening "
+            + "breasted single double row line column shape silhouette cut drape fall volume structure proportion length long longline midi maxi mini cropped short straight slim relaxed loose boxy oversized fitted tapered wide flared aline narrow clean minimal simple classic modern timeless soft smooth light lightweight heavy heavyweight thick thin fine textured matte sheen crisp fluid easy comfortable cozy warm warmth cool sharp neat polished refined understated elegant casual formal everyday tonal contrast solid neutral bold subtle deep pale muted rich "
+            + "black white ivory cream beige camel brown grey gray charcoal navy blue green khaki olive red burgundy pink purple yellow orange silver gold color shade tone hue "
+            + "office commute evening weekend dinner travel layer indoors outdoors morning night city street season autumn winter spring summer "
+            + "designed crafted made constructed built shaped finished detailed framed defined balanced worn styled drapes sits falls skims opens closes keeps holds adds brings offers creates gives features moves "
+            + "blend craftsmanship fully two three four one pair side front inner outer upper lower full half detachable removable adjustable reversible hidden concealed visible throughout underneath over under open closed turn down up drape button clean french combine complete team match layered pieces wardrobe staple look touch detail element edge feel hand handfeel").split(" ")).map(ShopTalk::stem).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     /** 세탁 방법은 고시에 있는 사실이다. 이미 올린 문구의 점검에서는 보지 않는다 */
     private static final Pattern CARE = Pattern.compile("\\b(?:dry[- ]?clean(?:ing)?(?: only)?|do not (?:wash|bleach|iron|tumble dry)|tumble dry|cold wash|iron(?:ing)? (?:low|inside out))\\b", Pattern.CASE_INSENSITIVE);

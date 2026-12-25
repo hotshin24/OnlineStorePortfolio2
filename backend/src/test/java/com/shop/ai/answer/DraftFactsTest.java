@@ -40,6 +40,16 @@ class DraftFactsTest {
     }
 
     @Test
+    @DisplayName("등록된 사실에 없는 수와 말은 지우지 않고 확인할 말로 알린다. 고시가 우리말이면 비율로 맞댄다")
+    void unknownWords() {
+        assertThat(check("Made from 100% wool.")).contains("100% wool");
+        assertThat(check("As worn by Zendaya.")).contains("Zendaya");
+        assertThat(check("Keeps out wind and rain.")).contains("wind", "rain");
+        assertThat(facts("울 90%, 폴리아미드 10%", "대한민국").toCheck("summaryDesc", "90% wool with a clean collar.")).isEmpty();
+        assertThat(facts("울 90%, 폴리아미드 10%", "대한민국").toCheck("summaryDesc", "95% wool.")).isNotEmpty();
+    }
+
+    @Test
     @DisplayName("스타일링 팁이 권하는 다른 옷의 소재는 알리지 않지만, 이 상품의 소재를 지어내면 알린다")
     void stylingTip() {
         DraftFacts f = facts("100% Wool", "대한민국");

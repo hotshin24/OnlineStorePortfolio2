@@ -38,8 +38,15 @@ final class ShopTalk {
         return s;
     }
 
+    /**
+     * 이 거름을 끄려면 -Dshop.ai.shop-words=off. 시연 앞의 안정화 조치다: 상품의 사실(자료에 있어야 함)과 입는 법, 색의 어울림 같은 일반적인 의견(자료가 없어도 됨)을
+     * 나눌 자리가 여기다. 나누면 의견은 의견이라고 보이게 하고 사실만 맞댄다 (발표 뒤의 일)
+     */
+    static final boolean ON = !"off".equals(System.getProperty("shop.ai.shop-words"));
+
     /** @return 남긴 글. 다 빠지면 서버가 찾은 결과로 쓴 문장 */
     static String kept(String text, String given, Collection<Outcome> evidence, Result found) {
+        if (!ON) return text;
         Set<String> known = new HashSet<>();
         StringBuilder data = new StringBuilder();
         for (Outcome o : evidence) if (o.ok()) data.append(o.rows()).append(' ').append(o.summary()).append(' ').append(o.conditions()).append(' ');
@@ -74,7 +81,12 @@ final class ShopTalk {
 
     private static List<String> words(String s) { return WORD.matcher(s.replaceAll("(?<=[a-z])(?=[A-Z])", " ")).results().map(m -> m.group().toLowerCase(Locale.ROOT).replace('’', '\'')).map(w -> w.replaceAll("(?:'s|'ve|'ll|'re|'d|'m|n't)$", "")).filter(w -> !w.isEmpty()).toList(); }
 
-    private static String stem(String w) {
+    private static final Set<String> SELLING = Set.of("sale", "discount", "stock", "available", "unavailable", "sold", "price", "prices", "priced", "cheaper", "cheapest", "budget", "shipping", "free", "order", "orders", "delivery", "delivered", "return", "returns", "better", "won", "gift");
+
+    /** 상품 문구에도 쓸 수 있는 보통 말. 값과 재고, 배송을 말하는 것은 뺀다 */
+    static boolean neutral(String w) { return PLAIN.contains(w) && !SELLING.contains(w); }
+
+    static String stem(String w) {
         String x = w.length() > 4 ? w.replaceAll("(?:ies)$", "y").replaceAll("(?:ing|ed|es|s|ly|er)$", "") : w.length() == 4 ? w.replaceAll("s$", "") : w;
         return x.length() > 3 && x.endsWith("e") ? x.substring(0, x.length() - 1) : x;
     }
