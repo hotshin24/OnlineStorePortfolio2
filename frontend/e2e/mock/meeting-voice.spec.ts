@@ -166,7 +166,7 @@ test("쪽을 열기만 하면 브라우저에 음성을 묻지 않고, 말하기
   expect(await win(page, (w) => w.asked)).toBe(1);
 });
 
-test("가짜 음성을 심지 않은 진짜 브라우저에서도 회의실이 열린다 (Chromium 161은 여는 때 물으면 탭이 죽음)", async ({ page }) => {
+test("가짜 음성을 심지 않은 진짜 브라우저에서도 회의실이 열린다 (창 없는 시험용 브라우저는 여는 때 물으면 탭이 죽음)", async ({ page }) => {
   await adminSession(page, ["INV_STOCK:READ"], [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["오늘 아침 회의를 준비해 주세요."] }]);
   let crashed = false;
   page.on("crash", () => { crashed = true; });
@@ -175,4 +175,17 @@ test("가짜 음성을 심지 않은 진짜 브라우저에서도 회의실이 �
   await page.waitForTimeout(2_000);
   expect(crashed).toBe(false);
   await expect(question(page)).toBeEditable();
+});
+
+test("탭이 죽었다가 다시 열려도 1차 회의가 남고, 같은 대화에 이어 묻는다", async ({ page }) => {
+  const log = await room(page);
+  await ask(page, "아침 회의 해 줘");
+  await expect(box(page)).toContainText("MW26FWSB103");
+  await page.reload();   // 같은 탭의 저장소가 남는 다시 열기
+  await expect(page.getByRole("listitem", { name: "1차", exact: true })).toContainText("최종 판단과 승인은 사람이 합니다.");
+  const n = await win(page, (w) => w.spoken.length);
+  expect(n, "다시 열린 답은 저절로 읽지 않는다").toBe(0);
+  await ask(page, "재고는 어때");
+  await expect.poll(() => log.starts.length).toBe(2);
+  expect(log.starts[1].body).toMatchObject({ conversationNo: "C1", question: "재고는 어때" });
 });
