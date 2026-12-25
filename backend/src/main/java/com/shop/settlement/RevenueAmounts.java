@@ -25,23 +25,7 @@ record RevenueAmounts(long gross, long discount, long point, long net, long vat)
         return split(s, s.unitPrice * qty, net, s.point * qty / s.orderQty, vat(s, net));
     }
 
-    /**
-     * 반품이나 되돌림으로 빠지는 금액. 모두 0 이하로 돌려준다
-     * @param left 지금 고객에게 남아 있는 매출(원장의 합), held 그 수량
-     */
-    static RevenueAmounts taken(Sold s, RevenueAmounts left, int held, int qty) {
-        if (qty < 1 || qty > held) throw new IllegalArgumentException("갖고 있는 수량을 벗어남: " + qty + "/" + held);
-        RevenueAmounts t;
-        if (qty == held) t = left;
-        else {
-            long gross = s.unitPrice * qty;
-            RevenueAmounts w = split(s, gross, s.refund(qty), s.point * qty / s.orderQty, 0);
-            // 할인이 수량보다도 작으면(예: 9장에 10원) 버린 끝수가 남은 할인을 넘을 수 있다. 원장은 그것을 받지 않으므로 남은 것까지만 뺀다
-            long d = Math.min(w.discount, left.discount), p = Math.min(w.point, left.point), n = Math.min(gross - d - p, left.net);
-            t = new RevenueAmounts(gross, d, gross - d - n, n, left.vat - vat(s, left.net - n));
-        }
-        return new RevenueAmounts(-t.gross, -t.discount, -t.point, -t.net, -t.vat);
-    }
+    RevenueAmounts negate() { return new RevenueAmounts(-gross, -discount, -point, -net, -vat); }
 
     private static long vat(Sold s, long net) { return s.vat == null ? 0 : SettlementRules.vat(net, s.vat); }
 

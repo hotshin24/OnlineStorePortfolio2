@@ -6,6 +6,9 @@
     <!-- 분실을 우리가 안 때. 택배사가 지난달의 분실을 이번 달에 알려 주면 이번 달의 기타다. 마감한 달의 숫자가 뒤늦게 달라지지 않는다 (WC-463 A와 같은 기준) -->
     <sql id="lostKnownAt">COALESCE((SELECT MIN(e.STATUS_DECIDED_AT) FROM DLV_SHIPMENT_TRACKING_EVENT e WHERE e.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID AND e.WAYBILL_STATUS_CD = 'LOST' AND e.STATUS_DECISION_CD = 'APPLIED'), w.STATUS_EVENT_OCCURRED_AT)</sql>
 
+    <!-- 정산을 열기 전 판매의 줄과 그 정정. 이 달의 매출과 섞어 세지 않는다 (WC-461 A) -->
+    <sql id="beforeStart">(l.REVENUE_EVENT_CD = 'PRE_OPENING_RETURN' OR l.REVENUE_EVENT_CD = 'CORRECTION' AND EXISTS (SELECT 1 FROM SCM_SETTLEMENT_REVENUE_LEDGER p WHERE p.REVENUE_LEDGER_ID = l.ORIGINAL_REVENUE_LEDGER_ID AND p.REVENUE_EVENT_CD = 'PRE_OPENING_RETURN'))</sql>
+
     <select id="lockOpenClosing" resultType="long">
         SELECT SETTLEMENT_CLOSING_ID FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = #{ym} AND SETTLEMENT_CLOSING_STATUS_CD = 'OPEN' FOR UPDATE
     </select>
@@ -53,7 +56,7 @@
         월말에 아직 줄 것이 남은 주문의 상품. 한 주문의 같은 SKU는 서로 바꿔 쓸 수 있어 한 줄로 묶는다. 셈은 TransitCount가 한다.
         언제 계산해도 같게 날짜가 있는 자료만 쓴다: 떠난 수는 재고 원장의 업무 일자(출고 확정 무효와 찾은 상품도 그날의 반대 줄), 받지 못해 환불한 수는 환불 요청을 만든 때, 매출과 반품은 인식 연월.
         떠나기 전의 취소는 날짜로 가르지 않는다. 떠난 수가 이미 그만큼 적어 답이 달라지지 않는다.
-        정산을 열기 전에 배송 완료로 적힌 상품은 장부에 매출 줄이 없으므로 뺀다.
+        정산을 열기 전에 배송 완료로 적힌 상품은 고객에게 있으므로 뺀다. 그 배송 완료를 되돌렸으면 다시 배송 중이다.
     -->
     <select id="findTransit" resultType="com.shop.settlement.TransitCount$Line">
         WITH sent AS (
@@ -62,16 +65,17 @@
              WHERE g.BUSINESS_DT &gt;= #{from} AND g.BUSINESS_DT &lt; #{next} AND g.STOCK_LEDGER_REASON_CD IN ('SALES_SHIPMENT', 'RESHIP_SHIPMENT') AND q.ORDER_ID IS NOT NULL
              GROUP BY q.ORDER_ID, k.SKU_ID),
         booked AS (
-            SELECT i.ORDER_ID, i.SKU_ID, SUM(l.RECOGNIZED_QTY) SOLD_QTY, -SUM(IF(l.REVENUE_EVENT_CD = 'RETURN', l.RECOGNIZED_QTY, 0)) RETURNED_QTY
+            SELECT i.ORDER_ID, i.SKU_ID, SUM(l.RECOGNIZED_QTY) SOLD_QTY, -SUM(IF((l.REVENUE_EVENT_CD = 'RETURN' AND l.LEDGER_KEY_VAL NOT LIKE 'MISSING\_REFUND:%' OR l.REVENUE_EVENT_CD = 'CORRECTION'), l.RECOGNIZED_QTY, 0)) RETURNED_QTY
               FROM SCM_SETTLEMENT_REVENUE_LEDGER l JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = l.ORDER_ITEM_ID
-             WHERE l.RECOGNITION_YM &lt;= #{ym} AND i.ORDER_ID IN (SELECT ORDER_ID FROM sent)
+             WHERE l.RECOGNITION_YM &lt;= #{ym} AND NOT <include refid="beforeStart"/> AND i.ORDER_ID IN (SELECT ORDER_ID FROM sent)
              GROUP BY i.ORDER_ID, i.SKU_ID),
         ordered AS (
             SELECT i.ORDER_ID, i.SKU_ID, SUM(d.ORDER_QTY - d.CANCELED_QTY) KEPT_QTY
               FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
              WHERE i.ORDER_ID IN (SELECT ORDER_ID FROM sent)
                AND NOT (EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST t WHERE t.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND t.AFTER_STATUS_CD = 'DELIVERED' AND t.CREATED_AT &lt; #{openedAt})
-                        AND NOT EXISTS (SELECT 1 FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = i.ORDER_ITEM_ID))
+                        AND NOT EXISTS (SELECT 1 FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                                          AND l.RECOGNITION_YM &lt;= #{ym} AND (NOT <include refid="beforeStart"/> OR l.LEDGER_KEY_VAL LIKE 'PRE\_OPENING\_REVERSAL:%')))
              GROUP BY i.ORDER_ID, i.SKU_ID),
         refunded AS (
             SELECT q.ORDER_ID, r.SKU_ID, SUM(x.CANCELED_QTY) ALL_QTY, SUM(x.BY_THEN_QTY) BY_THEN_QTY
@@ -133,9 +137,15 @@
         SELECT s.SKU_ID, SUM(g.PHYSICAL_TOTAL_DELTA_QTY) QTY FROM INV_STOCK_LEDGER g JOIN INV_STOCK s ON s.STOCK_ID = g.STOCK_ID WHERE g.BUSINESS_DT &lt; #{first} AND g.STOCK_LEDGER_REASON_CD NOT IN ('TRANSFER_OUT', 'TRANSFER_IN') GROUP BY s.SKU_ID
     </select>
 
+    <!-- 이 달에 판 줄이 아니면 처음 판 달과 그때의 단가. 정산을 열기 전 판매면 승인된 처음 값의 단가이고 "미확인"이면 비운다 -->
     <select id="findSales" resultType="com.shop.settlement.ItemCostMapper$SaleRow">
-        SELECT l.SKU_ID, l.REVENUE_LEDGER_ID, l.RECOGNIZED_QTY, l.ORIGINAL_REVENUE_LEDGER_ID, o.RECOGNITION_YM ORIGINAL_YM, o.UNIT_COST_AMT ORIGINAL_UNIT_COST_AMT
+        SELECT l.SKU_ID, l.REVENUE_LEDGER_ID, l.RECOGNIZED_QTY,
+               CASE l.REVENUE_EVENT_CD WHEN 'PRE_OPENING_RETURN' THEN l.ORIGINAL_RECOGNITION_YM ELSE COALESCE(f.RECOGNITION_YM, o.RECOGNITION_YM) END ORIGINAL_YM,
+               CASE l.REVENUE_EVENT_CD WHEN 'PRE_OPENING_RETURN' THEN
+                    (SELECT MAX(b.UNIT_COST_AMT) FROM SCM_SETTLEMENT_OPENING_BALANCE b WHERE b.OPENING_BALANCE_TYPE_CD = 'ITEM_COST' AND b.OPENING_BALANCE_STATUS_CD = 'APPROVED' AND b.SKU_ID = l.SKU_ID AND b.OPENING_BALANCE_BASIS_CD &lt;&gt; 'UNKNOWN')
+                    ELSE COALESCE(f.UNIT_COST_AMT, o.UNIT_COST_AMT) END ORIGINAL_UNIT_COST_AMT
           FROM SCM_SETTLEMENT_REVENUE_LEDGER l LEFT JOIN SCM_SETTLEMENT_REVENUE_LEDGER o ON o.REVENUE_LEDGER_ID = l.ORIGINAL_REVENUE_LEDGER_ID
+          LEFT JOIN SCM_SETTLEMENT_REVENUE_LEDGER f ON f.REVENUE_LEDGER_ID = o.ORIGINAL_REVENUE_LEDGER_ID AND l.REVENUE_EVENT_CD = 'CORRECTION'
          WHERE l.RECOGNITION_YM = #{ym} AND l.SKU_ID IS NOT NULL AND l.RECOGNIZED_QTY &lt;&gt; 0 ORDER BY l.REVENUE_LEDGER_ID
     </select>
 

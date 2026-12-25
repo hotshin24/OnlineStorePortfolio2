@@ -58,7 +58,7 @@ public interface ItemCostMapper {
     /** deltaQty 창고 수량의 변화, definiteQty 늘 기타인 것, backQty 돌아온 것, reshippedQty 다시 보낸 것 */
     class MoveRow { public long skuId; public int deltaQty, definiteQty, backQty, reshippedQty; }
 
-    class SaleRow { public long skuId, revenueLedgerId; public int recognizedQty; public Long originalRevenueLedgerId; public String originalYm; public BigDecimal originalUnitCostAmt; }
+    class SaleRow { public long skuId, revenueLedgerId; public int recognizedQty; public String originalYm; public BigDecimal originalUnitCostAmt; }
 
     class CostRow extends Audited {
         public String costYm, openingBasisCd;

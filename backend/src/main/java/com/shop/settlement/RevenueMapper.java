@@ -26,8 +26,8 @@ public interface RevenueMapper {
 
     List<Line> findLines(@Param("orderId") long orderId);
 
-    /** 무료배송 조건이 깨져 반품 환불에서 뺀 배송비. 1차 환불은 그 금액을 따로 적지 않아, 돌려줬어야 할 금액과 실제 환불의 차이로 구한다 */
-    long findRebilledDeliveryFee(@Param("orderId") long orderId);
+    /** 반품 금액 상세. 처리 키, 정정 순번 순 (WC-466 A) */
+    List<ReturnDetail> findReturns(@Param("orderId") long orderId);
 
     int insertLine(Line l);
 

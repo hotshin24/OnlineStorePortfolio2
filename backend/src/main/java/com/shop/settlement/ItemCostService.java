@@ -65,7 +65,7 @@ public class ItemCostService {
         TransitCount.count(mapper.findTransit(ym, from, next, opened.atDay(1)), mapper.findBoxReturns(from, next), problems).forEach((sku, q) -> item(items, sku).transitQty = q);
         for (MoveRow m : mapper.findMissingRefunds(first, next)) item(items, m.skuId).refundedQty = m.deltaQty;
         for (SaleRow s : mapper.findSales(ym)) {
-            boolean earlier = s.originalRevenueLedgerId != null && !ym.equals(s.originalYm);   // 같은 달에 판 것이 돌아오면 이번 달 평균이 곧 처음 단가다
+            boolean earlier = s.originalYm != null && !ym.equals(s.originalYm);   // 같은 달에 판 것이 돌아오면 이번 달 평균이 곧 처음 단가다
             item(items, s.skuId).sales.add(new Sale(s.revenueLedgerId, s.recognizedQty, earlier, s.originalUnitCostAmt));
         }
         if (firstMonth) {

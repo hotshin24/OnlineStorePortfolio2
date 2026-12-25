@@ -14,12 +14,16 @@ import java.math.RoundingMode;
 public class SettlementRules {
 
     private final RoundingMode vatRounding, pgFeeRounding;
+    private final boolean returnOnRefund;
 
     /**
      * @param vatRounding   부가세의 원 미만. DOWN 버림(지금 주문의 PG 부가세와 같음), HALF_UP 반올림
      * @param pgFeeRounding 계약으로 계산한 PG 수수료의 원 미만 [확인 필요: PG 계약]
+     * @param returnOnRefund 반품의 매출을 빼는 날. false 검수를 확정한 날, true 환불이 끝난 날 (WC-467 A, 미확정). 정책값이 DB에 들어오면 그것을 읽는다
      */
-    public SettlementRules(@Value("${shop.settlement.vat-rounding:DOWN}") RoundingMode vatRounding, @Value("${shop.settlement.pg-fee-rounding:DOWN}") RoundingMode pgFeeRounding) {
+    public SettlementRules(@Value("${shop.settlement.vat-rounding:DOWN}") RoundingMode vatRounding, @Value("${shop.settlement.pg-fee-rounding:DOWN}") RoundingMode pgFeeRounding,
+                           @Value("${shop.settlement.return-on-refund:false}") boolean returnOnRefund) {
+        this.returnOnRefund = returnOnRefund;
         this.vatRounding = known(vatRounding);
         this.pgFeeRounding = known(pgFeeRounding);
     }
@@ -38,6 +42,8 @@ public class SettlementRules {
         long fee = BigDecimal.valueOf(Math.abs(transactionAmt)).multiply(ratePercent).movePointLeft(2).setScale(0, pgFeeRounding).longValueExact();
         return transactionAmt < 0 ? -fee : fee + fixedFeeAmt;
     }
+
+    public boolean returnOnRefund() { return returnOnRefund; }
 
     public RoundingMode vatRounding() { return vatRounding; }
 

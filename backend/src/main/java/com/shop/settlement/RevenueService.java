@@ -13,11 +13,14 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.LongConsumer;
 import java.util.stream.Collectors;
 
 /**
@@ -73,9 +76,9 @@ public class RevenueService {
         Order o = mapper.findOrder(orderId);
         if (o == null || !countable(o)) return 0;
         Map<Long, Item> items = mapper.findItems(orderId).stream().collect(Collectors.toMap(i -> i.orderItemId, i -> i));
-        Book book = new Book(o, mapper.findLines(orderId));
+        Book book = new Book(o, mapper.findLines(orderId), items);
         LocalDateTime start = first.atDay(1).atStartOfDay();
-        for (Event e : mapper.findEvents(orderId)) {
+        for (Event e : events(orderId, items, book, start)) {
             Item it = items.get(e.orderItemId);
             if (it == null) throw new UnclearException("주문 상품이 없음: " + e.orderItemId);
             // 장부를 열기 전에 끝난 일. 열기 전 날짜라도 연 뒤에 적은 것은 열 때 몰랐던 것이라 열린 달에 넣는다
@@ -90,6 +93,32 @@ public class RevenueService {
             }
         }
         return book.added;
+    }
+
+    /** 배송 완료, 되돌림, 반품을 기록한 차례로. 상품 → 이력 → 반품 순으로 읽으므로 반품이 상품보다 새것일 수는 있어도 옛것일 수는 없다 */
+    private List<Event> events(long orderId, Map<Long, Item> items, Book book, LocalDateTime start) {
+        List<Event> all = new ArrayList<>(mapper.findEvents(orderId));
+        Map<String, ReturnDetail> last = new HashMap<>();
+        for (ReturnDetail d : mapper.findReturns(orderId)) {
+            book.chains.computeIfAbsent(d.processKeyVal, k -> new ArrayList<>()).add(d);
+            last.put(d.processKeyVal, d);
+            LocalDateTime at = d.correctionSn == 0 && rules.returnOnRefund() ? d.refundedAt : d.confirmedAt;
+            if (at == null) continue;   // 환불한 날에 빼기로 했고 아직 환불 전
+            Event e = new Event();
+            e.kind = "RETURNED";
+            e.sourceId = d.returnDetailId;
+            e.orderItemId = d.orderItemId;
+            e.qty = d.qty;
+            e.occurredAt = d.correctionSn == 0 ? at : d.recordedAt;
+            e.recordedAt = d.recordedAt;
+            e.detail = d;
+            all.add(e);
+        }
+        Map<Long, Integer> known = last.values().stream().filter(d -> d.claimItemId != null).collect(Collectors.groupingBy(d -> d.orderItemId, Collectors.summingInt(d -> d.qty)));
+        for (Item i : items.values()) if (i.returnedQty > known.getOrDefault(i.orderItemId, 0) && book.lastRecognition(i.orderItemId) != null)
+            throw new UnclearException("금액 상세가 없는 반품이 있음: 주문 상품 " + i.orderItemId + " " + i.returnedQty + "/" + known.getOrDefault(i.orderItemId, 0));
+        all.sort(Comparator.comparing((Event e) -> e.recordedAt).thenComparing(e -> e.sourceId));
+        return all;
     }
 
     /**
@@ -119,22 +148,32 @@ public class RevenueService {
         fee(b, "DELIVERY_FEE:REMOTE_AREA:" + o.orderId + ":" + e.sourceId, "REMOTE_AREA", o.remoteAreaDeliveryFeeAmt - (o.deliveryFeeDiscountAmt - offBase), e, null);
     }
 
-    private void fee(Book b, String key, String type, long amt, Event e, Line original) {
+    private void fee(Book b, String key, String type, long amt, Event e, Line original) { fee(b, key, "DELIVERY_FEE", type, amt, e, original, null); }
+
+    private void fee(Book b, String key, String event, String type, long amt, Event e, Line original, ReturnDetail d) {
         if (amt == 0 || b.has(key)) return;
-        Line l = b.line(key, "DELIVERY_FEE", e, original == null ? monthOf(e.occurredAt) : original.originalRecognitionYm);
+        Line l = b.line(key, event, e, original == null ? monthOf(e.occurredAt) : original.originalRecognitionYm);
         l.feeTypeCd = type;
         l.taxationTypeCd = "TAXABLE";
         l.originalRevenueLedgerId = original == null ? null : original.revenueLedgerId;
         l.grossSalesAmt = l.netRevenueAmt = amt;
-        l.vatAmt = original == null ? rules.vat(amt) : -original.vatAmt;
+        long had = original == null ? 0 : b.feeLeft(original);   // 남은 배송비의 부가세가 달라진 만큼. 다 돌려주면 합이 0이다
+        l.vatAmt = rules.vat(had + amt) - rules.vat(had);
+        if (d != null) {
+            l.claimItemId = d.claimItemId;
+            l.refundRequestId = d.refundRequestId;
+        }
         l.supplyRevenueAmt = amt - l.vatAmt;
         b.insert(l);
     }
 
     private void reverted(Book b, Item it, Event e) {
+        if (b.lastRecognition(it.orderItemId) == null && b.old.containsKey(it.orderItemId)) {
+            preOpeningReverted(b, it, e);
+            return;
+        }
         String key = "REVERSE:" + e.sourceId;
         if (b.has(key)) return;
-        requireInBooks(b, it);
         int held = b.held(it.orderItemId);
         if (held == 0) return;   // 이미 다 반품된 것
         Line original = b.lastRecognition(it.orderItemId);
@@ -142,49 +181,152 @@ public class RevenueService {
         if (original.orderItemStatusHistId != null && original.orderItemStatusHistId > e.sourceId) throw new UnclearException("되돌림이 나중 배송 완료보다 늦게 들어옴: 주문 상품 " + it.orderItemId);
         Line l = b.line(key, "RECOGNITION_REVERSAL", e, original.originalRecognitionYm);
         l.orderItemStatusHistId = e.sourceId;
-        minus(b, l, it, original, held, held);
+        cost(l, original, -held);
+        fill(l, it, b.left(it.orderItemId).negate(), -held);
         b.insert(l);
-        if (b.nothingDelivered()) for (Line f : b.liveFees()) fee(b, "REVERSE_FEE:" + f.revenueLedgerId + ":" + e.sourceId, f.feeTypeCd, -f.netRevenueAmt, e, f);
+        if (b.nothingDelivered()) for (Line f : b.liveFees()) fee(b, "REVERSE_FEE:" + f.revenueLedgerId + ":" + e.sourceId, f.feeTypeCd, -b.feeLeft(f), e, f);
     }
 
+    /** 반품 금액 상세의 한 줄. 순번 0이면 새 줄, 그 뒤는 바로 앞 줄과의 차이만 (WC-467 A, WC-468 A) */
     private void returned(Book b, Item it, Event e) {
-        String key = "RETURN:" + e.sourceId;
-        if (b.has(key)) return;
-        requireInBooks(b, it);
-        int held = b.held(it.orderItemId);
+        ReturnDetail d = e.detail;
+        Line root = b.root(d);
+        if (d.correctionSn > 0) {
+            corrected(b, it, e, root);
+            return;
+        }
+        if (root != null) return;   // 이 줄에서 나오는 원장 줄은 한 트랜잭션에서 모두 들어간다
         Line original = b.lastRecognition(it.orderItemId);
-        if (original == null) throw new UnclearException("매출로 넣은 적이 없는 상품의 반품: 주문 상품 " + it.orderItemId);
-        if (e.qty > held) throw new UnclearException("갖고 있는 수량보다 많은 반품: 주문 상품 " + it.orderItemId + " " + e.qty + "/" + held);
-        Line l = b.line(key, "RETURN", e, original.originalRecognitionYm);
-        l.claimItemId = e.sourceId;
-        minus(b, l, it, original, held, e.qty);
+        if (original == null && b.old.containsKey(it.orderItemId)) preOpeningReturned(b, it, e);
+        else {
+            if (original == null) throw new UnclearException("매출로 넣은 적이 없는 상품의 반품: 주문 상품 " + it.orderItemId);
+            int held = b.held(it.orderItemId);
+            if (d.qty > held) throw new UnclearException("갖고 있는 수량보다 많은 반품: 주문 상품 " + it.orderItemId + " " + d.qty + "/" + held);
+            Line l = b.line((d.claimItemId == null ? "MISSING_REFUND:" : "RETURN:") + d.returnDetailId, "RETURN", e, original.originalRecognitionYm);
+            l.originalRevenueLedgerId = original.revenueLedgerId;
+            l.claimItemId = d.claimItemId;
+            cost(l, original, -d.qty);
+            fill(l, it, minus(it, d, b.left(it.orderItemId)), -d.qty);
+            b.insert(l);
+        }
+        claimFee(b, e, "RETURN_DELIVERY", d.returnFeeAmt);
+        claimFee(b, e, "POINT_SHORTAGE", d.pointShortageAmt);
+        waivedFee(b, e, d.waivedDeliveryFeeAmt);
+        refundFee(b, e, d.deliveryFeeRefundAmt);
+    }
+
+    /** 장부를 열기 전에 판 상품. 없던 매출 줄을 지어내지 않고 이행 조정으로 따로 적는다 (WC-461 A). 단가는 처음 값에서 월 준비가 채운다 */
+    private void preOpeningReturned(Book b, Item it, Event e) {
+        ReturnDetail d = e.detail;
+        if (d.claimItemId == null) throw new UnclearException("장부를 열기 전에 배송 완료된 상품의 미수령 환불: 주문 상품 " + it.orderItemId);
+        Line l = preOpening(b, it, e, "PRE_OPENING_RETURN:" + d.returnDetailId, d.qty);
+        l.claimItemId = d.claimItemId;
+        l.refundRequestId = d.refundRequestId;
+        fill(l, it, minus(it, d, null), -d.qty);
         b.insert(l);
-        waivedFee(b, e);
     }
 
-    /** 장부를 열기 전의 매출은 지어내지 않는다 (WC-459 B). 적는 방법이 정해질 때까지 그 주문을 넣지 않고 배치 결과에 남긴다 */
-    private static void requireInBooks(Book b, Item it) {
-        if (b.lastRecognition(it.orderItemId) == null && b.old.contains(it.orderItemId))
-            throw new UnclearException("장부를 열기 전에 배송 완료된 상품의 반품이나 되돌림: 주문 상품 " + it.orderItemId);
+    private void preOpeningReverted(Book b, Item it, Event e) {
+        String key = "PRE_OPENING_REVERSAL:" + e.sourceId;
+        int left = b.oldLeft(it.orderItemId);
+        if (b.has(key) || left == 0) return;
+        Line l = preOpening(b, it, e, key, left);
+        // 열기 전에 이미 반품된 것이 있으면 그때 얼마를 돌려줬는지 여기서 알 수 없다
+        if (left != it.orderQty - it.canceledQty) throw new UnclearException("일부 반품된, 장부를 열기 전 판매의 배송 완료를 되돌림: 주문 상품 " + it.orderItemId);
+        fill(l, it, RevenueAmounts.recognized(sold(it), left).negate(), -left);
+        b.insert(l);
     }
 
-    /** 무료배송 조건이 깨져 환불에서 뺀 배송비. 주문마다 한 번. 구한 금액이 기본 배송비를 넘거나 0보다 작으면 다른 까닭의 차이라 넣지 않고 알린다 */
-    private void waivedFee(Book b, Event e) {
+    private Line preOpening(Book b, Item it, Event e, String key, int qty) {
+        Event delivered = b.old.get(it.orderItemId);
+        if (qty > b.oldLeft(it.orderItemId)) throw new UnclearException("장부를 열기 전에 판 수량보다 많은 반품: 주문 상품 " + it.orderItemId);
+        Line l = b.line(key, "PRE_OPENING_RETURN", e, monthOf(delivered.occurredAt));
+        l.orderItemStatusHistId = delivered.sourceId;
+        return l;
+    }
+
+    /** 정정은 기록만 고친 것이다. 처음 줄을 먼저 넣은 뒤 구분마다 차이만 넣고, 처음에 0원이라 줄이 없던 구분은 새 줄을 만든다 */
+    private void corrected(Book b, Item it, Event e, Line root) {
+        ReturnDetail d = e.detail, before = b.chains.get(d.processKeyVal).stream().filter(x -> x.correctionSn == d.correctionSn - 1).findFirst()
+                .orElseThrow(() -> new UnclearException("앞 줄이 없는 반품 정정: " + d.returnDetailId));
+        if (root == null) return;   // 처음 줄이 아직 들어가지 않음(환불 전)
+        long gross = d.grossSalesAmt - before.grossSalesAmt, discount = d.discountAmt - before.discountAmt, point = d.pointAmt - before.pointAmt;
+        int qty = d.qty - before.qty;
+        String key = "CORRECT:" + root.revenueLedgerId + ":" + d.correctionSn;
+        if ((gross != 0 || discount != 0 || point != 0 || qty != 0) && !b.has(key)) {
+            if (qty > (Book.preOpening(root) ? b.oldLeft(it.orderItemId) : b.held(it.orderItemId))) throw new UnclearException("갖고 있는 수량보다 많은 반품 정정: 주문 상품 " + it.orderItemId);
+            Line l = b.line(key, "CORRECTION", e, root.originalRecognitionYm);
+            l.originalRevenueLedgerId = root.revenueLedgerId;
+            l.claimItemId = d.claimItemId;
+            cost(l, root, -qty);
+            long net = gross - discount - point, vat = Book.preOpening(root) ? vat(it, d.netAmt()) - vat(it, before.netAmt()) : 0;
+            if (!Book.preOpening(root)) {
+                RevenueAmounts left = b.left(it.orderItemId);
+                if (net > left.net()) throw new UnclearException("남은 매출보다 많은 반품 정정: 주문 상품 " + it.orderItemId);
+                vat = left.vat() - vat(it, left.net() - net);
+            }
+            fill(l, it, new RevenueAmounts(-gross, -discount, -point, -net, -vat), -qty);
+            b.insert(l);
+        }
+        correctFee(b, e, "CLAIM_FEE:RETURN_DELIVERY:", d.returnFeeAmt - before.returnFeeAmt, amt -> claimFee(b, e, "RETURN_DELIVERY", amt));
+        correctFee(b, e, "CLAIM_FEE:POINT_SHORTAGE:", d.pointShortageAmt - before.pointShortageAmt, amt -> claimFee(b, e, "POINT_SHORTAGE", amt));
+        long waived = d.waivedDeliveryFeeAmt - before.waivedDeliveryFeeAmt;
+        Line w = b.find("DELIVERY_FEE:WAIVED:" + b.order.orderId);
+        boolean here = w != null && w.occurredAt.equals(e.occurredAt) && Objects.equals(w.claimItemId, d.claimItemId);   // 이 정정이 앞서 만든 줄
+        boolean earlier = b.chains.get(d.processKeyVal).stream().anyMatch(x -> x.correctionSn < d.correctionSn && x.waivedDeliveryFeeAmt != 0);
+        if (waived != 0 && w != null && earlier) fee(b, "CORRECT:" + w.revenueLedgerId + ":" + d.correctionSn, "CORRECTION", w.feeTypeCd, waived, e, w, d);
+        else if (waived != 0 && !here) waivedFee(b, e, waived);
+        // 돌려준 처음 배송비는 줄이 여럿일 수 있고, 정정은 돈을 움직이지 않는다. 어느 줄을 고칠지 짐작하지 않는다
+        if (d.deliveryFeeRefundAmt != before.deliveryFeeRefundAmt) throw new UnclearException("돌려준 배송비의 정정: 반품 상세 " + d.returnDetailId);
+    }
+
+    private void correctFee(Book b, Event e, String prefix, long diff, LongConsumer fresh) {
+        if (diff == 0) return;
+        ReturnDetail d = e.detail;
+        Line first = b.chains.get(d.processKeyVal).stream().filter(x -> x.correctionSn < d.correctionSn).map(x -> b.find(prefix + x.returnDetailId)).filter(Objects::nonNull).findFirst().orElse(null);
+        if (first == null) fresh.accept(diff);
+        else fee(b, "CORRECT:" + first.revenueLedgerId + ":" + d.correctionSn, "CORRECTION", first.feeTypeCd, diff, e, first, d);
+    }
+
+    private void claimFee(Book b, Event e, String type, long amt) { fee(b, "CLAIM_FEE:" + type + ":" + e.detail.returnDetailId, "CLAIM_FEE", type, amt, e, null, e.detail); }
+
+    /** 무료배송 조건이 깨져 다시 받은 처음 배송비. 주문마다 한 번이다 */
+    private void waivedFee(Book b, Event e, long amt) {
         String key = "DELIVERY_FEE:WAIVED:" + b.order.orderId;
-        if (b.has(key) || !"FREE_THRESHOLD".equals(b.order.deliveryFeeDiscountReasonCd)) return;
-        long amt = mapper.findRebilledDeliveryFee(b.order.orderId);
-        if (amt < 0 || amt > b.order.baseDeliveryFeeAmt) throw new UnclearException("반품 환불에서 덜 돌려준 금액이 배송비와 맞지 않음: 주문 " + b.order.orderNo + " " + amt);
-        fee(b, key, "WAIVED_REBILL", amt, e, null);
+        if (amt == 0) return;
+        if (b.has(key)) throw new UnclearException("무료배송비를 두 번 다시 받음: 주문 " + b.order.orderNo);
+        fee(b, key, "DELIVERY_FEE", "WAIVED_REBILL", amt, e, null, e.detail);
+    }
+
+    /** 돌려준 처음 배송비. 되돌릴 배송비 줄에서 기본, 도서산간 순으로 뺀다 */
+    private void refundFee(Book b, Event e, long amt) {
+        long left = amt;
+        for (Line f : b.liveFees()) {
+            long take = Math.min(left, b.feeLeft(f));
+            if (take > 0) fee(b, "FEE_REFUND:" + f.revenueLedgerId + ":" + e.detail.refundRequestId, "DELIVERY_FEE", f.feeTypeCd, -take, e, f, e.detail);
+            left -= Math.max(take, 0);
+        }
+        if (left > 0) throw new UnclearException("돌려준 배송비가 매출로 넣은 배송비보다 많음: 주문 " + b.order.orderNo + " " + left);
+    }
+
+    /** 상세의 금액을 뺀다. 부가세는 고객에게 남은 매출의 부가세가 줄어든 만큼이라 다 반품하면 합이 0이다 @param left 남은 매출. 장부를 열기 전 판매면 null */
+    private RevenueAmounts minus(Item it, ReturnDetail d, RevenueAmounts left) {
+        long net = d.netAmt();
+        if (left != null && net > left.net()) throw new UnclearException("남은 매출보다 많은 반품 금액: 주문 상품 " + it.orderItemId + " " + net + "/" + left.net());
+        long vat = left == null ? vat(it, net) : left.vat() - vat(it, left.net() - net);
+        return new RevenueAmounts(-d.grossSalesAmt, -d.discountAmt, -d.pointAmt, -net, -vat);
+    }
+
+    private long vat(Item it, long net) { return "TAXABLE".equals(it.taxationTypeCd) ? rules.vat(net) : 0; }
+
+    /** 처음 인식한 단가로 되돌린다 (WC-46 A). 아직 모르면 월 준비가 함께 채운다 */
+    private static void cost(Line l, Line original, int qty) {
+        l.originalRevenueLedgerId = original.revenueLedgerId;
+        l.unitCostAmt = original.unitCostAmt;
+        if (original.unitCostAmt != null) l.costAmt = original.unitCostAmt.multiply(BigDecimal.valueOf(qty)).setScale(0, RoundingMode.HALF_UP).longValueExact();
     }
 
     private RevenueAmounts.Sold sold(Item i) { return new RevenueAmounts.Sold(i.unitPriceAmt, i.discountAmt, i.pointAmt, i.orderQty, "TAXABLE".equals(i.taxationTypeCd) ? rules.vatRounding() : null); }
-
-    private void minus(Book b, Line l, Item it, Line original, int held, int qty) {
-        l.originalRevenueLedgerId = original.revenueLedgerId;
-        l.unitCostAmt = original.unitCostAmt;   // 처음 인식한 단가로 되돌린다 (WC-46 A). 아직 모르면 월 준비가 함께 채운다
-        if (original.unitCostAmt != null) l.costAmt = original.unitCostAmt.multiply(BigDecimal.valueOf(-qty)).setScale(0, RoundingMode.HALF_UP).longValueExact();
-        fill(l, it, RevenueAmounts.taken(sold(it), b.left(it.orderItemId), held, qty), -qty);
-    }
 
     private static void fill(Line l, Item it, RevenueAmounts a, int qty) {
         l.recognizedQty = qty;
@@ -210,29 +352,60 @@ public class RevenueService {
         final List<Line> lines;
         final Map<String, String> months = new HashMap<>();
         /** 장부를 열기 전에 배송 완료되고 되돌리지 않은 주문 상품 */
-        final Set<Long> old = new HashSet<>();
+        final Map<Long, Event> old = new HashMap<>();
+        final Map<Long, Integer> oldReturned = new HashMap<>();
+        /** 반품 처리 키마다 처음 줄과 정정 줄 */
+        final Map<String, List<ReturnDetail>> chains = new HashMap<>();
+        final Map<Long, Item> items;
         int added;
 
-        Book(Order order, List<Line> lines) {
+        Book(Order order, List<Line> lines, Map<Long, Item> items) {
+            this.items = items;
             this.order = order;
             this.lines = new ArrayList<>(lines);
         }
 
         void beforeBooks(Item it, Event e) {
-            if ("DELIVERED".equals(e.kind)) old.add(it.orderItemId);
+            if ("DELIVERED".equals(e.kind)) old.put(it.orderItemId, e);
             else if ("REVERTED".equals(e.kind)) old.remove(it.orderItemId);
+            else if (e.detail.correctionSn == 0) oldReturned.merge(it.orderItemId, e.qty, Integer::sum);
         }
+
+        /** 장부를 열기 전에 배송 완료된 상품 가운데 지금 고객에게 남은 수량 */
+        int oldLeft(long itemId) {
+            Item i = items.get(itemId);
+            return i.orderQty - i.canceledQty - oldReturned.getOrDefault(itemId, 0)
+                    + lines.stream().filter(l -> l.orderItemId != null && l.orderItemId == itemId && beforeStart(l)).mapToInt(l -> l.recognizedQty).sum();
+        }
+
+        Line find(String key) { return lines.stream().filter(l -> l.ledgerKeyVal.equals(key)).findFirst().orElse(null); }
+
+        static boolean preOpening(Line l) { return "PRE_OPENING_RETURN".equals(l.revenueEventCd); }
+
+        /** 장부를 열기 전 판매의 줄과 그 정정. 원장의 매출과 섞어 세지 않는다 */
+        private boolean beforeStart(Line l) {
+            return preOpening(l) || "CORRECTION".equals(l.revenueEventCd) && lines.stream().anyMatch(o -> o.revenueLedgerId.equals(l.originalRevenueLedgerId) && preOpening(o));
+        }
+
+        /** 그 반품의 처음 상세로 넣은 상품 줄 */
+        Line root(ReturnDetail d) {
+            long first = chains.get(d.processKeyVal).getFirst().returnDetailId;
+            return lines.stream().filter(l -> l.ledgerKeyVal.equals("RETURN:" + first) || l.ledgerKeyVal.equals("PRE_OPENING_RETURN:" + first) || l.ledgerKeyVal.equals("MISSING_REFUND:" + first)).findFirst().orElse(null);
+        }
+
+        /** 그 배송비 줄에서 돌려주거나 고치고 남은 금액 */
+        long feeLeft(Line f) { return f.netRevenueAmt + lines.stream().filter(l -> f.revenueLedgerId.equals(l.originalRevenueLedgerId)).mapToLong(l -> l.netRevenueAmt).sum(); }
 
         boolean has(String key) { return lines.stream().anyMatch(l -> l.ledgerKeyVal.equals(key)); }
 
-        int held(long itemId) { return lines.stream().filter(l -> l.orderItemId != null && l.orderItemId == itemId).mapToInt(l -> l.recognizedQty).sum(); }
+        int held(long itemId) { return lines.stream().filter(l -> l.orderItemId != null && l.orderItemId == itemId && !beforeStart(l)).mapToInt(l -> l.recognizedQty).sum(); }
 
         RevenueAmounts left(long itemId) {
-            return lines.stream().filter(l -> l.orderItemId != null && l.orderItemId == itemId)
+            return lines.stream().filter(l -> l.orderItemId != null && l.orderItemId == itemId && !beforeStart(l))
                     .map(l -> new RevenueAmounts(l.grossSalesAmt, l.discountAmt, l.pointUsedAmt, l.netRevenueAmt, l.vatAmt)).reduce(RevenueAmounts.ZERO, RevenueAmounts::plus);
         }
 
-        int returned(long itemId) { return -lines.stream().filter(l -> "RETURN".equals(l.revenueEventCd) && l.orderItemId == itemId).mapToInt(l -> l.recognizedQty).sum(); }
+        int returned(long itemId) { return -lines.stream().filter(l -> l.orderItemId != null && l.orderItemId == itemId && !beforeStart(l) && ("RETURN".equals(l.revenueEventCd) || "CORRECTION".equals(l.revenueEventCd))).mapToInt(l -> l.recognizedQty).sum(); }
 
         Line lastRecognition(long itemId) { return lines.stream().filter(l -> "RECOGNITION".equals(l.revenueEventCd) && l.orderItemId == itemId).reduce((a, x) -> x).orElse(null); }
 
