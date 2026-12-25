@@ -70,7 +70,12 @@ class BagTools {
             this.said = new Said(spoken.text(), List::of);
             this.families = families;
             BagPick.Pending b = screen.pending();
-            this.before = b != null && b.styleNo().equals(d.styleNo) && !spoken.refuses() ? b : null;
+            this.before = b != null && b.styleNo().equals(d.styleNo) && !spoken.refuses() && (spoken.asks() || answers()) ? b : null;
+        }
+
+        /** 되물은 것에 답했는가: 수량, 이 상품의 색이나 사이즈를 말했다. 다른 이야기로 넘어갔으면 앞의 부탁을 잇지 않는다 */
+        private boolean answers() {
+            return spoken.qty() != null || d.colors.stream().anyMatch(this::named) || d.colors.stream().flatMap(x -> x.skus.stream()).anyMatch(k -> said.mentions(Kind.SIZE, k.sizeCd));
         }
 
         BagPick pick(String color, String size, int qty) {

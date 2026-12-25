@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
 import { WITHDRAWAL_LABEL } from "@/lib/detailLabels";
@@ -15,6 +15,7 @@ import { Gallery } from "./Gallery";
 import { ProductInfo } from "./ProductInfo";
 import { parseStory, ProductStory, storyMediaIds } from "./ProductStory";
 import { AI_ENABLED } from "@/lib/ai";
+import { setAiFocus, setChosen, useAiFocus } from "@/lib/voiceStore";
 import form from "@/components/ui/Form.module.css";
 import { PartOfSets, SetIncludes } from "./SetLinks";
 import styles from "./ProductView.module.css";
@@ -89,6 +90,25 @@ export function ProductView({
   const [skuId, setSkuId] = useState<number | null>(null);
   const [qty, setQty] = useState(1);
   const [message, setMessage] = useState("");
+  // 음성 도우미가 고른 컬러·사이즈 (#9): 고객이 누른 것과 똑같이 고르기만 하고 담지는 않는다. 살 수 없는 사이즈는 고르지 않는다
+  const aiFocus = useAiFocus();
+  const picked = aiFocus?.styleNo === product.styleNo ? aiFocus : null;
+  const [pickSeen, setPickSeen] = useState(0);
+  if (picked && picked.seq !== pickSeen) {
+    setPickSeen(picked.seq);
+    const at = colors.findIndex((c) => (picked.skuId ? c.skus?.some((k) => k.skuId === picked.skuId) : c.colorCd === picked.colorCd));
+    if (at >= 0) {
+      const buyable = colors[at].skus?.find((k) => k.skuId === picked.skuId && k.purchasable);
+      setColorIdx(at);
+      setSkuId(buyable?.skuId ?? null);
+      setQty(1);
+      setMessage("");
+    }
+  }
+  useEffect(() => {
+    setChosen(skuId ? { styleNo: product.styleNo!, skuId } : null);
+    return () => void setChosen(null);
+  }, [skuId, product.styleNo]);
   const sizeGroup = useId();
   const color = colors[colorIdx];
   const skus = color?.skus ?? [];
@@ -113,6 +133,7 @@ export function ProductView({
     product.withdrawalRestrictionCd !== "NONE";
 
   function chooseColor(i: number) {
+    setAiFocus(null);
     setColorIdx(i);
     setSkuId(null);
     setQty(1);
@@ -199,6 +220,7 @@ export function ProductView({
                     type="button"
                     className={styles.chip}
                     aria-pressed={i === colorIdx}
+                    data-ai-focus={(picked?.colorCd && i === colorIdx) || undefined}
                     title={c.colorDisplayNm}
                     onClick={() => chooseColor(i)}
                     style={
@@ -247,8 +269,10 @@ export function ProductView({
                     type="button"
                     id={i === 0 ? `${sizeGroup}-first` : undefined}
                     aria-pressed={k.skuId === skuId}
+                    data-ai-focus={(picked?.skuId === k.skuId && k.skuId === skuId) || undefined}
                     disabled={!k.purchasable}
                     onClick={() => {
+                      setAiFocus(null);
                       setSkuId(k.skuId ?? null);
                       setQty(1);
                       setMessage("");

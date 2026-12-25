@@ -9,6 +9,7 @@ import { formatPrice } from "@/lib/format";
 import { productHref } from "@/lib/product";
 import { mediaSrc } from "@/config/site";
 import { BAG_MAX_QTY, removeFromBag, replaceBagSku, setBagQty, useBagLines } from "@/components/layout/bag";
+import { useAiFocus } from "@/lib/voiceStore";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import styles from "./BagPage.module.css";
@@ -20,6 +21,7 @@ type DeliveryPolicy = components["schemas"]["DeliveryPolicy"];
 // 2차 항목(위시리스트, 쿠폰, 담았을 때보다 할인, 셋업 할인, 발송 예정일 지연)은 뺐다.
 export function BagPage() {
   const lines = useBagLines();
+  const aiSku = useAiFocus()?.skuId;
   const session = useSession();
   const { openAuth } = useShell();
   const [skus, setSkus] = useState<Record<number, BagSku>>({});
@@ -89,7 +91,7 @@ export function BagPage() {
               const off = loaded && !usable(l.skuId);
               const max = Math.min(BAG_MAX_QTY, k?.perOrderLimitQty ?? BAG_MAX_QTY);
               return (
-                <li key={l.skuId} className={`${styles.line} ${off ? styles.off : ""}`}>
+                <li key={l.skuId} className={`${styles.line} ${off ? styles.off : ""}`} data-ai-focus={aiSku === l.skuId || undefined}>
                   {href && k?.thumbnailUrl ? (
                     <Link href={href} className={styles.thumb} tabIndex={-1} aria-hidden="true">
                       <Image src={mediaSrc(k.thumbnailUrl)!} alt="" fill sizes="170px" unoptimized />

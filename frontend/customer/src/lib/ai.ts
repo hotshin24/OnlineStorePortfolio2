@@ -11,9 +11,12 @@ export const aiApi: AiApi = {
 /** 백엔드가 연결되기 전에는 단추를 숨긴다: 빌드할 때 NEXT_PUBLIC_AI_ASSISTANT=on일 때만 보임 */
 export const AI_ENABLED = process.env.NEXT_PUBLIC_AI_ASSISTANT === "on";
 
-export type AiTab = "find" | "size";
+/** 음성 쇼핑(#9). 화면 태그 트리의 사용자 확인과 3번 연결 전에는 꺼 둔다: 빌드할 때 NEXT_PUBLIC_AI_VOICE=on일 때만 보임 */
+export const VOICE_ENABLED = AI_ENABLED && process.env.NEXT_PUBLIC_AI_VOICE === "on";
+
+export type AiTab = "find" | "size" | "voice";
 /** 에이전트 코드 [제안: 3번이 정하면 여기만 바꿈] */
-export const AGENT: Record<AiTab, string> = { find: "PRODUCT_FINDER", size: "SIZE_HELPER" };   // #1, #2
+export const AGENT: Record<AiTab, string> = { find: "PRODUCT_FINDER", size: "SIZE_HELPER", voice: "VOICE_SHOPPING" };   // #1, #2, #9 (AI-96 A)
 
 export function sendErrorText(e: AiError): string {
   if (e.status === 401) return "Your session has ended. Please sign in again.";

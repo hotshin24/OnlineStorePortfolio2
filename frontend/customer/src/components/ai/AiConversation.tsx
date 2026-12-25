@@ -7,6 +7,7 @@ import { aiApi, canRetry, failureText, sendErrorText } from "@/lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
 import type { ProductCardData } from "@/lib/product";
 import { readFound } from "@/lib/productSearch";
+import { failureKo, progressKo, sendErrorKo } from "@/lib/voiceText";
 import { AnswerNotes, AnswerTables } from "./AnswerParts";
 import { FindAnswer } from "./FindAnswer";
 import styles from "./Ai.module.css";
@@ -96,12 +97,13 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
   );
 }
 
-/** numbered: 음성 쇼핑에서 "두 번째 거"라고 말할 수 있게 상품에 번호를 붙인다 */
+/** numbered: 음성 쇼핑. "두 번째 거"라고 말할 수 있게 상품에 번호를 붙이고, 안내를 한국어로 한다 (AI-261 B) */
 /** found: 상품 찾기 답이면 조건 줄이 있는 화면을 돌려준다. null이면 보통 답으로 그린다 */
 export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, found }: {
   turn: AiTurn; busy: boolean; numbered?: boolean; onRetry: () => void; onCancel: () => void; found?: (answer: AiAnswer<ProductCardData>, partial: boolean) => ReactNode;
 }) {
-  const fail = (text: string, action = "Try again") => (
+  const say = (en: string, ko: string) => (numbered ? ko : en);
+  const fail = (text: string, action = say("Try again", "다시 시도")) => (
     <p className={form.alert} role="alert">
       {text}{" "}
       {canRetry(t) && (
@@ -111,25 +113,25 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
       )}
     </p>
   );
-  if (t.error) return fail(sendErrorText(t.error));
-  if (t.stalled) return fail("This is taking longer than usual and hasn't finished yet.", "Keep checking");
+  if (t.error) return fail(numbered ? sendErrorKo(t.error) : sendErrorText(t.error));
+  if (t.stalled) return fail(say("This is taking longer than usual and hasn't finished yet.", "평소보다 오래 걸리고 있어요."), say("Keep checking", "계속 확인"));
   const r = t.run;
   if (r && isDone(r)) {
-    if (r.status === "FAILED") return fail(failureText(r.failure?.code), "Ask again");
-    if (r.status === "CANCELED") return fail("Canceled.", "Ask again");
+    if (r.status === "FAILED") return fail(numbered ? failureKo(r.failure?.code) : failureText(r.failure?.code), say("Ask again", "다시 묻기"));
+    if (r.status === "CANCELED") return fail(say("Canceled.", "멈췄어요."), say("Ask again", "다시 묻기"));
     const answer = readAnswer<ProductCardData>(r.answer);
     const partial = r.status === "PARTIALLY_SUCCEEDED";
-    return answer ? (found?.(answer, partial) ?? <Answer answer={answer} numbered={numbered} partial={partial} />) : fail("We couldn't read this answer.", "Ask again");
+    return answer ? (found?.(answer, partial) ?? <Answer answer={answer} numbered={numbered} partial={partial} />) : fail(say("We couldn't read this answer.", "답을 읽지 못했어요."), say("Ask again", "다시 묻기"));
   }
   const looked = r?.progress?.toolCallCnt ?? 0;
   return (
     <div className={styles.state} role="status">
       <span>
-        {t.canceling ? "Canceling…" : !r ? "Sending…" : r.status === "ACCEPTED" ? "Waiting for your turn…" : looked ? "Checking products…" : "Working on your question…"}
+        {numbered ? progressKo(r, t.canceling) : t.canceling ? "Canceling…" : !r ? "Sending…" : r.status === "ACCEPTED" ? "Waiting for your turn…" : looked ? "Checking products…" : "Working on your question…"}
       </span>
       {t.runNo && !t.canceling && (
         <button type="button" className={styles.link} onClick={onCancel}>
-          Cancel
+          {say("Cancel", "멈추기")}
         </button>
       )}
     </div>
@@ -139,21 +141,21 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
 /** 답은 글자로만 그린다. 상품은 서버가 고른 상품 카드 자료를 기존 카드로 보인다 (가격·품절은 서버 값) */
 function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCardData>; partial: boolean; numbered: boolean }) {
   return (
-    <article className={styles.answer} aria-label="AI answer">
-      <span className={styles.badge}>{a.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
+    <article className={styles.answer} aria-label={numbered ? "AI의 답" : "AI answer"}>
+      <span className={styles.badge}>{numbered ? (a.fake ? "시험 답 (실제 AI 아님)" : "AI의 답") : a.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
       {a.text && <p>{a.text}</p>}
       <AnswerTables answer={a} />
       {a.products.length > 0 && (
         <ul className={styles.products}>
           {a.products.map((p, i) => (
             <li key={p.styleNo}>
-              {numbered && <span className={styles.badge}>No. {i + 1}</span>}
+              {numbered && <span className={styles.badge}>{i + 1}번</span>}
               <ProductCard product={p} sizeOpen="float" />
             </li>
           ))}
         </ul>
       )}
-      <AnswerNotes answer={a} partial={partial} />
+      <AnswerNotes answer={a} partial={partial} ko={numbered} />
     </article>
   );
 }

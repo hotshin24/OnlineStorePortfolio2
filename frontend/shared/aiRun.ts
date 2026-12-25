@@ -25,7 +25,7 @@ export type AiRun = {
   children?: unknown;
 };
 /** 앞 답에 이어 묻기: 서버가 준 대화 상태와, 답의 선택 단추. 단추로 물을 때는 질문 글을 보내지 않는다(글은 서버가 저장해 둔 단추에서 읽음) */
-export type AiFollow = { stateToken?: string; choice?: { runNo: string; optionNo: number } };
+export type AiFollow = { stateToken?: string; choice?: { runNo: string; optionNo: number }; /** 화면에서 고른 상품: 이 대화에 보인 것만 (음성 쇼핑) */ selected?: { runNo: string; skuId: number } };
 export type AiStart = { agentCd: string; conversationNo?: string; question?: string; context?: AiContext } & AiFollow;
 export type AiApi = {
   start: (body: AiStart, key: string) => Promise<AiRun>;

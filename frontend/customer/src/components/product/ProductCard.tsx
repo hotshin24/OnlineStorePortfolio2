@@ -8,6 +8,7 @@ import { formatPrice } from "@/lib/format";
 import { productHref, type ProductCardData } from "@/lib/product";
 import { addToBag, BAG_MAX_LINES } from "@/components/layout/bag";
 import { useShell } from "@/components/layout/ShellProvider";
+import { useAiFocus } from "@/lib/voiceStore";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import styles from "./ProductCard.module.css";
 
@@ -22,6 +23,7 @@ export function ProductCard({ product, eager = false, sizeOpen = "down" }: { pro
   const [message, setMessage] = useState("");
   const selectRef = useRef<HTMLButtonElement>(null);
   const { setBagOpen } = useShell();
+  const picked = useAiFocus()?.styleNo === product.styleNo;
   const color = colors[colorIdx];
   const sizes = color?.sizes ?? [];
   const size = sizes.find((s) => s.skuId === skuId);
@@ -48,7 +50,7 @@ export function ProductCard({ product, eager = false, sizeOpen = "down" }: { pro
   }
 
   return (
-    <article className={styles.card}>
+    <article className={styles.card} data-ai-focus={picked || undefined}>
       <Link href={href} className={styles.media} tabIndex={-1} aria-hidden="true">
         {thumb && (
           <Image

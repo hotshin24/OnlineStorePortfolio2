@@ -148,6 +148,7 @@ class BagToolsTest {
         BagPick next = pick("M이요", SearchState.EMPTY, new Screen(COAT, null, first.pending()), COAT, "size", "M");
         assertThat(next.ready()).as(next.needs().toString()).isTrue();
         assertThat(next.skuId()).isEqualTo(12);
+        assertThat(pick("이건 어떤 옷이야?", SearchState.EMPTY, new Screen(COAT, null, first.pending()), COAT, "size", "M").asked()).as("딴 이야기로 넘어가면 앞의 부탁을 잇지 않는다").isFalse();
         assertThat(pick("아니 됐어", SearchState.EMPTY, new Screen(COAT, null, first.pending()), COAT, "size", "M").ready()).isFalse();
         assertThat(pick("M이요", SearchState.EMPTY, new Screen(SHIRT, null, first.pending()), SHIRT, "size", "M").ready()).as("다른 상품으로 옮겨 붙지 않는다").isFalse();
     }

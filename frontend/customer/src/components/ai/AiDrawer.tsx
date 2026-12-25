@@ -7,13 +7,15 @@ import { useShell } from "@/components/layout/ShellProvider";
 import drawer from "@/components/layout/BagDrawer.module.css";
 import form from "@/components/ui/Form.module.css";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
-import { AGENT, AI_ENABLED, type AiTab } from "@/lib/ai";
+import { AGENT, AI_ENABLED, VOICE_ENABLED, type AiTab } from "@/lib/ai";
 import { AiConversation } from "./AiConversation";
+import { VoiceStart } from "./VoiceStart";
 import styles from "./Ai.module.css";
 
 const TABS = [
   { id: "find", label: "Find products" },
   { id: "size", label: "Find my size" },
+  ...(VOICE_ENABLED ? [{ id: "voice", label: "Shop by voice" }] : []),
 ];
 
 // 고객 도우미 서랍 (IM-1001 A): 장바구니 서랍과 같은 틀·키보드 동작(dialog: 초점 가둠, Esc 닫기, 닫으면 연 단추로 초점)
@@ -61,7 +63,9 @@ export function AiDrawer() {
           <>
             <Tabs label="Assistant" idPrefix="ai" tabs={TABS} value={ai.tab} onChange={(id) => openAi(id as AiTab, ai.styleNo)} />
             <TabPanel idPrefix="ai" id={ai.tab} active>
-              {ai.tab === "find" ? (
+              {ai.tab === "voice" ? (
+                <VoiceStart />
+              ) : ai.tab === "find" ? (
                 <AiConversation
                   key="find"
                   agentCd={AGENT.find}
