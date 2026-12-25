@@ -8,7 +8,7 @@ export const AGENT_FACE: Record<string, AgentFace> = {
   PRICE_REVIEW: { name: "가격 심사 에이전트", icon: "price", color: "var(--c-series-1)", ink: "var(--c-ink-1)", onNavy: "var(--c-hero-1)", target: "가격 변경 요청", done: "가격 변경 요청 조회 완료" },
   SALES_ANALYST: { name: "매출 분석 에이전트", icon: "sales", color: "var(--c-series-2)", ink: "var(--c-ink-2)", onNavy: "var(--c-hero-2)", target: "매출 · 상품 판매 순위", done: "판매 통계 조회 완료" },
   OPERATIONS_ASSISTANT: { name: "재고·운영 에이전트", icon: "stock", color: "var(--c-series-3)", ink: "var(--c-ink-3)", onNavy: "var(--c-hero-3)", target: "주문 · 출고 · 재고", done: "운영 자료 조회 완료" },
-  DAILY_CHECK_EXPLAINER: { name: "시스템 검증 에이전트", icon: "check", color: "var(--c-series-4)", ink: "var(--c-ink-4)", onNavy: "var(--c-hero-4)", target: "매일 검증 · 배치 결과", done: "검증 결과 조회 완료" },
+  DAILY_CHECK_EXPLAINER: { name: "시스템 검증 에이전트", icon: "check", color: "var(--c-series-4)", ink: "var(--c-ink-4)", onNavy: "var(--c-hero-4)", target: "매일 검증 · 배치 결과", done: "조회 완료, 결과는 상세에서" },
 };
 export const faceOf = (agentCd: string, name: string): AgentFace => AGENT_FACE[agentCd] ?? { ...AGENT_FACE.OPERATIONS_MEETING, name, target: "맡은 자료", done: "조회 완료" };
 
@@ -32,6 +32,8 @@ export const TEXT = {
   answersNote: "AI가 작성한 글이 들어 있습니다. 수량과 금액은 DB 조회값과 표를 기준으로 확인하세요.",
   failed: "데이터 조회 실패",
   rankRead: "판매 순위 조회 완료", periodLater: "조회 기간 확인 중",
+  /** "정상"은 쓰지 않는다: 대상 검증이 모두 끝났는지를 서버가 아직 주지 않는다 */
+  violated: (n: number) => `위반이 나온 검사 ${n}개`, unverified: (n: number) => `확인하지 못한 검사 ${n}개`, runFailed: (n: number) => `실행 실패 ${n}건`,
   notNormal: "해당 항목은 정상으로 판정되지 않았습니다.",
   rule: "교차 분석 · 업무 규칙",
   ruleLong: "업무 규칙 기반 교차 분석",

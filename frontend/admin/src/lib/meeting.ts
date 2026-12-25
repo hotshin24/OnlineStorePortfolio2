@@ -89,3 +89,23 @@ function cell(c: Child, question: string | undefined, want: string): string | nu
 export const earlyDiscount = (c: Child, question: string | undefined) => (c.agentCd === "PRICE_REVIEW" ? cell(c, question, "최대 할인율") : null);
 /** 순위는 조회했으나 언제의 순위인지는 이때의 답에 없다. 수는 보이지 않고 조회한 것만 알린다 (HX-18) */
 export const rankRead = (c: Child, question: string | undefined) => c.agentCd === "SALES_ANALYST" && cell(c, question, "순위") !== null;
+
+/**
+ * 시스템 검증의 결과: 답의 표에 서버가 채운 "위반 확인", "미검증"의 수만 읽는다. 에이전트가 쓴 "정상입니다"는 쓰지 않는다 (STB-154).
+ * 표의 줄은 에이전트가 골라 빠진 실행이 있을 수 있으므로, 위반이 있으면 있다고 하지만 없다고 해서 정상이라고 하지 않는다.
+ * 실행 하나의 표(규칙마다 한 줄)에는 서버가 위반이 나온 규칙만 준다. 같은 실행이 표 둘에 나와도 한 번만 센다.
+ */
+export function checksRead(c: Child): { violated: number; unverified: number; failed: number } | null {
+  if (c.agentCd !== "DAILY_CHECK_EXPLAINER" || !Array.isArray(c.answer.tables)) return null;
+  const runs = new Map<string, { v: number; u: number; f: boolean }>();
+  c.answer.tables.forEach((t, i) => {
+    const at = (n: string) => t.columns.findIndex((x) => x.startsWith(n)), v = at("위반이 나온 검사"), u = at("확인하지 못한 검사"), st = at("상태"), key = at("실행 번호"), rule = at("규칙");
+    if (v < 0 && u < 0 && st < 0 && rule < 0) return;
+    t.rows.forEach((r, j) => {
+      const n = (k: number) => (k >= 0 && /^[\d,]+\D*$/.test(String(r[k])) ? Number(String(r[k]).replace(/\D/g, "")) : 0);
+      runs.set(key >= 0 && rule < 0 ? String(r[key]) : `${i}.${j}`, { v: v < 0 && rule >= 0 ? 1 : n(v), u: n(u), f: st >= 0 && ["실패", "일부 실패", "중단"].includes(String(r[st])) });
+    });
+  });
+  const l = [...runs.values()], sum = (f: (x: { v: number; u: number; f: boolean }) => number) => l.reduce((a, x) => a + f(x), 0);
+  return { violated: sum((x) => x.v), unverified: sum((x) => x.u), failed: l.filter((x) => x.f).length };
+}

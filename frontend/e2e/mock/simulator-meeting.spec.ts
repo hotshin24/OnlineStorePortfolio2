@@ -153,6 +153,25 @@ for (const [name, args, want] of [
     await noOverflow(page);
   });
 
+for (const [name, tables, want, not] of [
+  ["위반", [{ title: "", columns: ["작업", "상태", "위반이 나온 검사(개)", "확인하지 못한 검사(개)"], rows: [["재고 대사", "성공", "2", "0"], ["주문 매일 검증", "실패", "-", "-"]] }], "위반이 나온 검사 2개 · 실행 실패 1건", "정상"],
+  ["미검증", [{ title: "", columns: ["작업", "확인하지 못한 검사(개)"], rows: [["재고 대사", "3"]] }], "확인하지 못한 검사 3개", "정상"],
+  ["규칙의 표", [{ title: "", columns: ["규칙", "건수(건)"], rows: [["LEDGER", "7"], ["FLAG", "1"]] }], "위반이 나온 검사 2개", "정상"],
+  ["모두 0", [{ title: "", columns: ["작업", "상태", "위반이 나온 검사(개)"], rows: [["재고 대사", "성공", "0"]] }], "조회 완료, 결과는 상세에서", "정상"],
+  ["표 없음", [], "조회 완료, 결과는 상세에서", "정상"],
+] as [string, object[], string, string][])
+  test(`시스템 검증 카드는 서버의 값만 쓴다. 에이전트가 정상이라고 써도 정상이라고 하지 않는다: ${name}`, async ({ page }) => {
+    await adminSession(page, [], ROOM);
+    const all = FOUR.map(([cd, nm]) => part(cd, nm, "SUCCEEDED", { ...done("", "모두 정상입니다."), tables: cd === "DAILY_CHECK_EXPLAINER" ? tables : [] }));
+    await fakeAi(page, "admin", [{ ...ok(cross("MW26FWSB103", "60", 1, "Black / M 3장", "2026-12-18 ~ 2026-12-24"), { children: all }), status: "SUCCEEDED" }]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    const card = page.getByRole("listitem", { name: "시스템 검증 에이전트" });
+    await expect(card).toContainText(want);
+    expect(await card.innerText()).not.toContain(not);
+  });
+
 test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실행의 내역이 펼쳐진다", async ({ page }) => {
   await adminSession(page, ["INV_STOCK:READ", "SYS_AI:READ"], ROOM, 200, true);
   const used = { modelCallCnt: 1, toolCallCnt: 1, inputTokens: 900, outputTokens: 80, costUsd: 0.002 };
