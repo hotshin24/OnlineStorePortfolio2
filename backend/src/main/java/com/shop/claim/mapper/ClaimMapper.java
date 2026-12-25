@@ -58,6 +58,8 @@ public interface ClaimMapper {
                          @Param("ut") String ut, @Param("ub") String ub);
     ClaimRows.Claim findClosedNotArrived(@Param("orderItemId") long orderItemId);
     List<Map<String, Object>> listNotArrivedChecks(@Param("claimId") long claimId);
+    /** 검수한 반품 사유의 확정 기록 (IM-1425 A) */
+    List<Map<String, Object>> listReasonDecisions(@Param("claimId") long claimId);
     List<Map<String, Object>> listClaims(@Param("orderId") long orderId);
     List<Map<String, Object>> listItems(@Param("orderId") long orderId);
     /** 관리자 반품 목록 (IM-958 A) */

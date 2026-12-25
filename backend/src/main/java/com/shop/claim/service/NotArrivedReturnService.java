@@ -43,7 +43,8 @@ public class NotArrivedReturnService {
     public enum Cause { CUSTOMER, CARRIER, SELLER, UNKNOWN }
 
     /** @param closeBlocked null이면 지금 닫을 수 있다 @param closableFrom 닫을 수 있는 첫날 @param rejectionDetail 닫은 근거. 고객에게는 주지 않는다 */
-    public record AdminClaim(@JsonUnwrapped ClaimView claim, long rowVersion, String closeBlocked, LocalDate closableFrom, String rejectionDetail, List<Map<String, Object>> checks) {}
+    public record AdminClaim(@JsonUnwrapped ClaimView claim, long rowVersion, String closeBlocked, LocalDate closableFrom, String rejectionDetail, List<Map<String, Object>> checks,
+                             /* 검수에서 사유를 확정한 기록, 오래된 것부터 (IM-1425 A) */ List<Map<String, Object>> reasonChanges) {}
 
     /** @param closed 닫았으면 true, 확인한 내용만 남겼으면 false */
     public record Result(boolean closed, List<AdminClaim> claims) {}
@@ -129,7 +130,7 @@ public class NotArrivedReturnService {
             Map<String, Object> r = rows.get(v.claimNo());
             LocalDate from = closableFrom(v.requestedAt(), (LocalDateTime) r.get("CREATED_AT"));
             return new AdminClaim(v, ((Number) r.get("ROW_VER")).longValue(), blocked(v.claimStatusCd(), from, today), from, (String) r.get("REJECTION_DETAIL_DESC"),
-                    mapper.listNotArrivedChecks(((Number) r.get("CLAIM_ID")).longValue()));
+                    mapper.listNotArrivedChecks(((Number) r.get("CLAIM_ID")).longValue()), mapper.listReasonDecisions(((Number) r.get("CLAIM_ID")).longValue()));
         }).toList();
     }
 

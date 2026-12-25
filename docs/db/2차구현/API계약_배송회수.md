@@ -318,3 +318,11 @@
 - 회수 상세의 `items`마다 `LOST_CLAIM_ITEM_ID`: 심사가 있거나 시작해야 하면 심사 화면으로 가는 신청 상품 번호, 아니면 null.
 - 택배사가 일부만 인정했으면 그만큼은 바로 환불하고 나머지만 심사한다. 거절한 뒤라도 택배사가 인정하면 그 수량은 저절로 환불한다.
 - 거절 안내는 끄는 스위치가 없다. 거절은 이 화면(API)에서만 할 수 있어, 화면이 없으면 나갈 일이 없다.
+
+## 반품 확인의 검수 사유 (IM-1425 A, 관리자 화면 22번과 같은 묶음)
+
+- 저장 `POST /api/admin/order-items/{주문 상품}/withdrawal-returns`: `confirmedReasonCd`가 꼭 있어야 한다. 없으면 400 `INVALID_REQUEST`. 미리 보기는 없어도 되고, 없으면 고객 사유로 셈한다.
+- 고객 사유와 다르면 `reasonChangeDesc`, `inspectionEvidenceDesc`가 필수(각각 80자까지).
+- 관리자 주문의 반품 신청 `reasonChanges[]`: `at, adminNm, claimItemId, seq, fromCd, toCd, refundBefore, refundAfter, why, evidence`. 오래된 것부터. 사유를 바꾸지 않고 확정한 기록도 나온다(fromCd = toCd). 신청 없이 온 상품은 fromCd가 대리 신청의 사유다.
+- 출고 상세 `items[].RETURN_REASON_CD`: 가장 먼저 채워질 신청의 고객 사유. 진행 중 신청이 없으면 없음.
+- 반품 목록 `items[]`: `pickup`(Y/N), `pickupConfirmableQty`, `pickupOpenQty`. 출고 상세의 `RETURN_PICKUP_*`와 같은 셈이고 주문 상품 기준이다(한 상품에 신청이 둘이면 두 줄에 같은 값). 주문 상세의 주문 상품에는 대문자 이름으로 이미 있다.

@@ -207,6 +207,17 @@
          ORDER BY l.LOGGED_AT, l.ADMIN_ACTION_LOG_ID
     </select>
 
+    <!-- 고객 사유와 검수 사유, 앞뒤 환불액, 까닭, 증빙, 정한 사람 (IM-1425 A) -->
+    <select id="listReasonDecisions" resultType="map">
+        SELECT h.CLAIM_ITEM_ID AS claimItemId, h.OCCURRED_AT AS at, u.ADMIN_NM AS adminNm, j.fromCd, j.toCd, j.refundBefore, j.refundAfter, j.seq, j.why, j.evidence
+          FROM CLM_CLAIM_STATUS_HIST h
+          JOIN JSON_TABLE(CASE WHEN JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC) THEN h.STATUS_CHANGE_DETAIL_DESC ELSE '{}' END, '$' COLUMNS (fromCd VARCHAR(40) PATH '$.from', toCd VARCHAR(40) PATH '$.to',
+               refundBefore BIGINT PATH '$.before', refundAfter BIGINT PATH '$.after', seq INT PATH '$.seq', why VARCHAR(334) PATH '$.why', evidence VARCHAR(334) PATH '$.evidence')) j
+          LEFT JOIN SYS_ADMIN_USER u ON h.CREATED_BY_TYPE_CD = 'ADMIN' AND u.ADMIN_USER_ID = CAST(h.CREATED_BY AS UNSIGNED)
+         WHERE h.CLAIM_ID = #{claimId} AND h.STATUS_CHANGE_REASON_CD = 'ITEM_RESULT_CHANGED' AND j.toCd IS NOT NULL
+         ORDER BY h.OCCURRED_AT, h.CLAIM_ROW_VER
+    </select>
+
     <select id="listClaims" resultType="map">
         SELECT CLAIM_ID, CLAIM_NO, CLAIM_STATUS_CD, APPLICANT_TYPE_CD, FAULT_PARTY_CD, REQUESTED_AT, COMPLETED_AT, WITHDRAWN_AT,
                REJECTION_REASON_CD, REJECTION_DETAIL_DESC, CREATED_AT, ROW_VER
@@ -226,6 +237,12 @@
                   JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
                   JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
                  WHERE ri.ORDER_ITEM_ID = ci.ORDER_ITEM_ID AND w.SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED')</sql>
+    <!-- 관리자 조회의 returnPickup과 같다 -->
+    <sql id="returnPickup">
+        FROM CLM_CLAIM_ITEM pci JOIN CLM_CLAIM pc ON pc.CLAIM_ID = pci.CLAIM_ID AND pc.CLAIM_STATUS_CD = 'APPROVED'
+        JOIN DLV_PICKUP_REQUEST_ITEM pi ON pi.CLAIM_ITEM_ID = pci.CLAIM_ITEM_ID JOIN DLV_PICKUP_REQUEST pr ON pr.PICKUP_REQUEST_ID = pi.PICKUP_REQUEST_ID AND pr.PICKUP_REQUEST_STATUS_CD &lt;&gt; 'CANCELED'
+        WHERE pci.APPROVED_QTY &lt; pci.REQUESTED_QTY AND pci.ORDER_ITEM_ID
+    </sql>
     <sql id="returnFrom">
           FROM CLM_CLAIM c
           JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ID = c.CLAIM_ID AND ci.CLAIM_ITEM_KIND_CD = 'ORDER_ITEM'
@@ -258,6 +275,10 @@
         SELECT r.*, i.STYLE_NM AS styleNm, i.COLOR_DISPLAY_NM AS colorNm, i.SIZE_NM AS sizeNm,
                i.ORDER_QTY - COALESCE(d.CANCELED_QTY, 0) - COALESCE(d.RETURNED_QTY, 0) AS remainQty,
                d.ROW_VER AS rowVersion, d.DELIVERED_AT AS deliveredAt,
+               <!-- 주문 상품에 아직 확인하지 않은 택배 회수가 있는지와 그 수량. 출고 상세의 RETURN_PICKUP_*와 같은 셈 (대기-54 A) -->
+               (SELECT IF(COUNT(*) &gt; 0, 'Y', 'N') <include refid="returnPickup"/> = r.orderItemId) AS pickup,
+               (SELECT COALESCE(SUM(GREATEST(pi.ARRIVED_QTY - pci.APPROVED_QTY, 0)), 0) <include refid="returnPickup"/> = r.orderItemId) AS pickupConfirmableQty,
+               (SELECT COALESCE(SUM(pci.REQUESTED_QTY - pci.APPROVED_QTY), 0) <include refid="returnPickup"/> = r.orderItemId) AS pickupOpenQty,
                (SELECT s.WAREHOUSE_ID FROM DLV_SHIPMENT s WHERE s.SHIPMENT_ID = r.shipmentId) AS warehouseId
           FROM (SELECT ci.CLAIM_ITEM_ID AS claimItemId, c.CLAIM_NO AS claimNo, o.ORDER_NO AS orderNo, ci.ORDER_ITEM_ID AS orderItemId,
                        c.REQUESTED_AT AS requestedAt, c.APPLICANT_TYPE_CD AS applicantTypeCd, c.FAULT_PARTY_CD AS faultPartyCd,

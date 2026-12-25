@@ -105,6 +105,7 @@ class CustomerCancelReturnTest {
     @Autowired com.shop.order.mapper.OrderMapper orderMapper;
     @Autowired com.shop.claim.service.ReturnRequestService claims;
     @Autowired com.shop.claim.service.NotArrivedReturnService notArrived;
+    @Autowired com.shop.admin.query.AdminQueryMapper shipmentItems;
     @Autowired org.springframework.transaction.PlatformTransactionManager txm;
     @Autowired com.shop.notification.service.NotificationService notifications;
 
@@ -925,6 +926,16 @@ class CustomerCancelReturnTest {
         assertThat(why).contains("\"from\":\"DEFECTIVE\"", "\"before\":" + half, "\"after\":" + (half - fee), "검수에서 흠이 없음", "사진 3장 확인");
         assertThat(reasonChecks.check("RETURN_REASON_REFUND", 10)).isEmpty();
 
+        // 관리자 주문 상세에서 다시 보는 기록과, 출고 상세에 보이는 고객 사유 (IM-1425 A)
+        assertThat(notArrived.listByOrderNo(p.orderNo())).singleElement().satisfies(c -> assertThat(c.reasonChanges()).singleElement().satisfies(x -> {
+            assertThat(x).containsEntry("fromCd", "DEFECTIVE").containsEntry("toCd", "SIMPLE_CHANGE_OF_MIND").containsEntry("refundBefore", half).containsEntry("refundAfter", half - fee)
+                    .containsEntry("why", "검수에서 흠이 없음").containsEntry("evidence", "사진 3장 확인");
+            assertThat(x.get("adminNm")).isNotNull();
+            assertThat(x.get("at")).isNotNull();
+        }));
+        long request = jdbc.queryForObject("SELECT MIN(SHIPMENT_REQUEST_ID) FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, p.orderId());
+        assertThat(shipmentItems.findShipmentRequestItems(request).getFirst()).containsEntry("RETURN_REASON_CD", "DEFECTIVE");
+
         code(() -> decide(p, 1, at, "DEFECTIVE", "다시 보니 불량", "사진"), ErrorCode.RETURN_REASON_FIXED);
         assertThat(decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "앞과 같음", "사진").returnedQty()).isEqualTo(2);
         assertThat(claim(no)).containsEntry("CLAIM_STATUS_CD", "COMPLETED");
@@ -1670,7 +1681,7 @@ class CustomerCancelReturnTest {
         assertThat(w.totalCnt()).isEqualTo(1);
         long wh = ((Number) w.items().get(0).get("warehouseId")).longValue();
         assertThat(w.items().get(0)).containsEntry("claimNo", c2).containsEntry("statusCd", "WAITING").containsEntry("faultPartyCd", "SELLER")
-                .containsEntry("requestedQty", 2).containsEntry("receivedQty", 0);
+                .containsEntry("requestedQty", 2).containsEntry("receivedQty", 0).containsEntry("pickup", "N");
         assertThat(w.summary().waitingCnt()).isEqualTo(returnPage("WAITING", null, false, null, null, null).totalCnt()).isEqualTo(returnList.waitingCount(null));
         assertThat(returnPage("WAITING", p.orderNo(), false, List.of(wh), null, null).totalCnt()).isEqualTo(1);
         assertThat(returnPage("WAITING", p.orderNo(), false, List.of(wh + 1), null, null).totalCnt()).isZero();

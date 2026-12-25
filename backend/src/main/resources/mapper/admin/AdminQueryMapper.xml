@@ -380,6 +380,9 @@
                od.DELIVERED_AT AS ORDER_DELIVERED_AT, od.ROW_VER AS ORDER_ITEM_ROW_VERSION_NO,
                (SELECT MIN(cl.REQUESTED_AT) FROM CLM_CLAIM_ITEM cli JOIN CLM_CLAIM cl ON cl.CLAIM_ID = cli.CLAIM_ID
                  WHERE cli.ORDER_ITEM_ID = ri.ORDER_ITEM_ID AND cl.CLAIM_STATUS_CD = 'APPROVED' AND cli.APPROVED_QTY &lt; cli.REQUESTED_QTY) AS RETURN_REQUESTED_AT,
+               <!-- 가장 먼저 채워질 신청에서 고객이 고른 사유 (IM-1425 A) -->
+               (SELECT cli.CUSTOMER_REASON_CD FROM CLM_CLAIM_ITEM cli JOIN CLM_CLAIM cl ON cl.CLAIM_ID = cli.CLAIM_ID
+                 WHERE cli.ORDER_ITEM_ID = ri.ORDER_ITEM_ID AND cl.CLAIM_STATUS_CD = 'APPROVED' AND cli.APPROVED_QTY &lt; cli.REQUESTED_QTY ORDER BY cli.CLAIM_ID, cli.CLAIM_ITEM_ID LIMIT 1) AS RETURN_REASON_CD,
                <!-- 반품 확인에서 택배 회수분인지 고객이 부친 것인지 꼭 골라야 하는 상품(Y), 택배로 와서 지금 확인할 수 있는 수량, 택배로 받기로 했고 아직 확인하지 않은 수량 (대기-54 A) -->
                (SELECT IF(COUNT(*) &gt; 0, 'Y', 'N') <include refid="returnPickup"/> = ri.ORDER_ITEM_ID) AS RETURN_PICKUP_YN,
                (SELECT COALESCE(SUM(GREATEST(pi.ARRIVED_QTY - pci.APPROVED_QTY, 0)), 0) <include refid="returnPickup"/> = ri.ORDER_ITEM_ID) AS RETURN_PICKUP_CONFIRMABLE_QTY,

@@ -113,6 +113,7 @@ abstract class PickupShop extends Phase2Shop {
         // 화면처럼 환불 예정액을 먼저 보고 그 금액을 확인으로 보낸다 (STB-111)
         body.put("sentByCustomer", false);
         body.put("expectedRefundAmt", admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns/preview", body, 200).get("refundAmt").asLong());
+        body.put("confirmedReasonCd", "SIMPLE_CHANGE_OF_MIND");   // 검수한 사람이 고른 사유 (IM-1425 A)
         body.remove("sentByCustomer");
         admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", body, 409);   // 온 길을 고르지 않으면 받지 않는다 (D23-18)
         body.put("sentByCustomer", false);

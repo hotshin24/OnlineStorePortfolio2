@@ -553,6 +553,11 @@ class PickupFlowTest {
         arrived(no);
         long box = boxId(no);
         admin(() -> counts.count(box, "BARCODE_SCAN", List.of(new CountLine(a.itemId(), 1, 0), new CountLine(b.itemId(), 1, 0)), ver(box(box)), ADMIN));
+        assertThat(returnList.list(new com.shop.claim.service.ReturnListService.Search("WAITING", null, null, null, null, a.orderNo(), null, false, false, null), 1, 10).items()).singleElement().satisfies(r -> {
+            assertThat(r).containsEntry("pickup", "Y");
+            assertThat(l(r.get("pickupConfirmableQty"))).isEqualTo(1);
+            assertThat(l(r.get("pickupOpenQty"))).isEqualTo(1);
+        });
         inspect(b, 1);
         assertThat(claim(b)).containsEntry("SHIPPING_FEE_WAIVER_REASON_CD", "SAME_PICKUP_CHARGED");
         assertThat(refunds(b)).containsExactly(paid(b));
@@ -563,6 +568,7 @@ class PickupFlowTest {
     }
 
     @Autowired com.shop.claim.mapper.ReturnShippingFeeMapper feeMapper;
+    @Autowired com.shop.claim.service.ReturnListService returnList;
 
     /** @param seller 불량으로 확정하면 참 */
     private void inspectAs(Made m, boolean seller) {

@@ -362,7 +362,7 @@ class AdminAuthTest {
         });
         long ver = jdbc.queryForObject("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", Long.class, orderItem);
         String body = "{\"qty\": 1, \"normalQty\": 1, \"defectiveQty\": 0, \"receiptChannelCd\": \"PHONE\", \"receivedAt\": \"" + NOW
-                + "\", \"arrivedDt\": \"" + NOW.toLocalDate() + "\", \"memo\": \"단순 변심\", \"rowVersion\": " + ver + "}";
+                + "\", \"arrivedDt\": \"" + NOW.toLocalDate() + "\", \"memo\": \"단순 변심\", \"confirmedReasonCd\": \"SIMPLE_CHANGE_OF_MIND\", \"rowVersion\": " + ver + "}";
         String url = "/api/admin/order-items/" + orderItem + "/withdrawal-returns";
         Login md = fullLogin("md.kim", 7);
         mvc.perform(md.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))

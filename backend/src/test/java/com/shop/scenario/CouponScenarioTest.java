@@ -280,6 +280,7 @@ class CouponScenarioTest extends PickupShop {
                 "rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId())));
         long expected = admin(WAREHOUSE, "POST", url + "/preview", body, 200).get("refundAmt").asLong();
         body.put("expectedRefundAmt", expected);
+        body.put("confirmedReasonCd", "SIMPLE_CHANGE_OF_MIND");   // 검수한 사람이 고른 사유 (IM-1425 A)
         JsonNode r = admin(WAREHOUSE, "POST", url, body, 200);
         expectedNormal += 1;
         stockIs(0, 0);
@@ -400,6 +401,7 @@ class CouponScenarioTest extends PickupShop {
         Map<String, Object> body = new java.util.HashMap<>(Map.of("qty", qty, "normalQty", qty, "defectiveQty", 0, "receiptChannelCd", "PHONE",
                 "receivedAt", at.minusHours(1).toString(), "arrivedDt", at.toLocalDate().toString(), "memo", "단순 변심", "rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId())));
         body.put("expectedRefundAmt", admin(WAREHOUSE, "POST", url + "/preview", body, 200).get("refundAmt").asLong());
+        body.put("confirmedReasonCd", "SIMPLE_CHANGE_OF_MIND");   // 검수한 사람이 고른 사유 (IM-1425 A)
         admin(WAREHOUSE, "POST", url, body, 200);
         expectedNormal += qty;
         stockIs(0, 0);

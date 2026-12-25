@@ -335,6 +335,8 @@ class Phase1ScenarioTest {
         Map<String, Object> ret = new java.util.HashMap<>(Map.of("qty", 1, "normalQty", 1, "defectiveQty", 0,
                 "receiptChannelCd", "PHONE", "receivedAt", day(23, 10, 0).toString(), "arrivedDt", "2026-12-24", "memo", "단순 변심", "rowVersion", version));
         ret.put("expectedRefundAmt", admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns/preview", ret, 200).get("refundAmt").asLong());
+        assertThat(admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", ret, 400).get("code").asString()).isEqualTo("INVALID_REQUEST");   // 검수 사유를 고르지 않음
+        ret.put("confirmedReasonCd", "SIMPLE_CHANGE_OF_MIND");   // 검수한 사람이 고른 사유 (IM-1425 A)
         JsonNode r = admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", ret, 200);
         assertThat(r.get("waivedDeliveryFeeDeductedAmt").asLong()).isEqualTo(DELIVERY_FEE);   // 남은 39,000원 < 50,000원 (OC-373 B)
         expectedNormal += 1;

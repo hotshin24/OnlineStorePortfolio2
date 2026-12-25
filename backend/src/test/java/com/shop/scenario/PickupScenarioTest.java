@@ -213,6 +213,7 @@ class PickupScenarioTest extends PickupShop {
         clock.set(day(55, 10, 0));
         Map<String, Object> direct = new java.util.HashMap<>(Map.of("qty", 1, "normalQty", 1, "defectiveQty", 0, "receiptChannelCd", "PHONE", "receivedAt", day(54, 15, 0).toString(),
                 "arrivedDt", day(55, 0, 0).toLocalDate().toString(), "memo", "고객 직접 발송", "rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId())));
+        direct.put("confirmedReasonCd", "SIMPLE_CHANGE_OF_MIND");   // 검수한 사람이 고른 사유 (IM-1425 A)
         direct.put("sentByCustomer", true);
         direct.put("expectedRefundAmt", admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns/preview", direct, 200).get("refundAmt").asLong());
         direct.remove("sentByCustomer");

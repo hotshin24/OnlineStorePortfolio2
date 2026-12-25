@@ -117,7 +117,7 @@ public class AdminWarehouseController {
     public record WithdrawalReturnBody(@Min(1) int qty, @Min(0) int normalQty, @Min(0) int defectiveQty, @NotBlank String receiptChannelCd,
                                        @NotNull LocalDateTime receivedAt, @NotNull LocalDate arrivedDt, String memo, @NotNull Long rowVersion, @Min(0) Long expectedRefundAmt, String requestKey, Boolean sentByCustomer,
                                        Integer lostRefundedQty, String confirmedReasonCd, String reasonChangeDesc, String inspectionEvidenceDesc) {
-        /** 확정 사유를 고르지 않으면 신청 사유 그대로 처리하고, 귀책은 확정하지 않은 것으로 남는다 (대기-53) */
+        /** 미리 보기는 고르기 전에도 부른다. 고르지 않았으면 신청 사유 그대로 셈한다. 저장에는 꼭 있어야 한다 (IM-1425 A) */
         com.shop.claim.service.ReturnRequestService.Decision decision() {
             return confirmedReasonCd == null ? null : new com.shop.claim.service.ReturnRequestService.Decision(confirmedReasonCd, reasonChangeDesc, inspectionEvidenceDesc);
         }
@@ -339,6 +339,7 @@ public class AdminWarehouseController {
         Long warehouseId = warehouses.ofShipment(shipmentId);
         authz.requireWarehouses(p.adminUserId(), one(warehouseId));
         if (body.expectedRefundAmt() == null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "확인한 환불 금액(expectedRefundAmt)이 필요합니다. 환불 예정액을 먼저 확인하세요.");
+        if (body.confirmedReasonCd() == null || body.confirmedReasonCd().isBlank()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "검수한 반품 사유(confirmedReasonCd)를 고르세요. 고객이 신청한 사유가 맞아도 직접 확인해 골라야 합니다.");
         if ((body.memo() == null || body.memo().isBlank()) && returns.requestedQty(id) == 0)
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "고객의 반품 신청이 없으면 접수한 근거(문의 번호, 까닭)를 적어야 합니다.");
         ReturnResult r = returns.confirm(id, warehouseId, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(),
@@ -346,7 +347,7 @@ public class AdminWarehouseController {
         Map<String, Object> more = new LinkedHashMap<>(Map.of("수량", body.qty(), "정상", body.normalQty(), "불량", body.defectiveQty(),
                 "환불액", r.refundAmt() == null ? 0 : r.refundAmt(), "뺀면제배송비", r.waivedDeliveryFeeDeductedAmt(), "환불배송비", r.deliveryFeeRefundedAmt(), "뺀반품배송비", r.returnShippingFeeDeductedAmt()));
         if (body.lostRefundedQty() != null && body.lostRefundedQty() > 0) more.put("분실환불과다른상품임을확인", body.lostRefundedQty());
-        if (body.confirmedReasonCd() != null) more.put("확정사유", body.confirmedReasonCd());
+        more.put("확정사유", body.confirmedReasonCd());
         log(p, req, "ORD_ORDER_ITEM", id, "반품 도착 확인", more);
         return r;
     }
