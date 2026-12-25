@@ -27,6 +27,10 @@ function recognition(): RecognitionClass | null {
   return c && "processLocally" in c.prototype && typeof c.available === "function" ? c : null;   // 안에서 처리할 수 있다고 밝힌 브라우저만
 }
 
+/** 기기 안 인식을 밝힌 브라우저인가. 브라우저에 묻지 않고 있는지만 본다: 쪽을 열 때는 이것만 쓴다 */
+export const hasRecognition = () => recognition() !== null;
+
+/** 언어 자료까지 준비됐는가. Chromium 161은 이 물음(available)에서 탭이 죽는 것이 보고되어, 사람이 단추를 누른 뒤에만 부른다 */
 export async function voiceSupport(lang: VoiceLang): Promise<VoiceSupport> {
   const c = recognition();
   if (!c) return "unsupported";

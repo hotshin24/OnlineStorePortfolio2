@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { howToRead, VOICE_NAMES } from "./readAloud";
-import { installVoice, isStopWord, listen, speak, stopSpeaking, voiceSupport, type VoiceError, type VoiceSupport } from "./voice";
+import { hasRecognition, installVoice, isStopWord, listen, speak, stopSpeaking, voiceSupport, type VoiceError, type VoiceSupport } from "./voice";
 
 // 회의를 말로 하는 흐름 (HACDS-1 A, HACDS-2 A): 누르고 말하기 → 인식한 문장 확인 → 보내기 → 답 → 진행자가 읽기 → 다시 누르고 말하기.
 // 지키는 것: 누르기 전에는 마이크가 켜지지 않음 · 인식한 문장은 사람이 [보내기]를 눌러야 감 · 읽는 동안 마이크는 꺼짐 · 읽는 글은 화면에 보이는 글자이고 읽는 법만 바꿈(readAloud.ts) ·
@@ -8,20 +8,20 @@ import { installVoice, isStopWord, listen, speak, stopSpeaking, voiceSupport, ty
 
 /**
  * 회의의 상태는 언제나 이 가운데 하나다. 화면은 이 값 하나로 전체의 모습을 정한다.
- *   checking 브라우저 확인 중 · unsupported 음성을 못 씀(글만) · download 언어 자료가 필요함
+ *   checking 처음 말하기를 눌러 브라우저에 확인하는 중 · unsupported 음성을 못 씀(글만) · download 언어 자료가 필요함
  *   idle 대기 → listening 듣는 중 → confirm 인식 완료(고치기) → sending 보냄 → waiting 분석 중 → reading 음성 응답 중 → idle
  *   failed 듣거나 읽지 못함: 같은 자리에서 글로 쓰거나 다시 말하면 벗어난다
  * 글로 물어도 sending부터는 같은 길이다.
  */
 export type VoiceState = "checking" | "unsupported" | "download" | "idle" | "listening" | "confirm" | "sending" | "waiting" | "reading" | "failed";
-export const VOICE_STATE: Partial<Record<VoiceState, string>> = { listening: "듣는 중", confirm: "인식 완료", sending: "보냄", waiting: "분석 중", reading: "음성 응답 중", failed: "글로 물어 주세요" };
-type Phase = "idle" | "listening" | "confirm" | "reading" | "failed";
+export const VOICE_STATE: Partial<Record<VoiceState, string>> = { checking: "음성 준비 중", listening: "듣는 중", confirm: "인식 완료", sending: "보냄", waiting: "분석 중", reading: "음성 응답 중", failed: "글로 물어 주세요" };
+type Phase = "idle" | "checking" | "listening" | "confirm" | "reading" | "failed";
 /** 답을 기다리는 일이 먼저다: 그동안에는 듣지도 읽지도 않는다. accepted = 서버가 회의를 받았는가 */
+/** support: 아직 묻지 않았으면 null. 말하기를 처음 누를 때 묻는다 */
 export function voiceState(support: VoiceSupport | null, phase: Phase, busy: boolean, accepted: boolean): VoiceState {
   if (busy) return accepted ? "waiting" : "sending";
-  if (phase === "reading" || phase === "failed") return phase;   // 듣지 못하는 브라우저도 읽을 수는 있다
-  if (support === null) return "checking";
-  return support === "ready" ? phase : support;
+  if (phase === "reading" || phase === "failed" || phase === "checking") return phase;   // 듣지 못하는 브라우저도 읽을 수는 있다
+  return support === "ready" || support === null ? phase : support;
 }
 
 const ERRORS: Record<VoiceError, string> = {
@@ -50,7 +50,7 @@ export function sayLines(root: Element | null): string[] {
 
 /** @param busy 답을 기다리는 중. accepted는 서버가 회의를 받았는가(주지 않으면 받은 것으로 봄). onSend가 false를 돌려주면 보내지 못한 것이고 문장이 그대로 남는다 */
 export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boolean; accepted?: boolean; onSend: (text: string) => boolean }) {
-  const [support, setSupport] = useState<VoiceSupport | null>(null);
+  const [support, setSupport] = useState<VoiceSupport | null>(() => (hasRecognition() ? null : "unsupported"));
   const [phase, setPhase] = useState<Phase>("idle");
   const [interim, setInterim] = useState("");
   const [draft, setDraft] = useState("");
@@ -60,7 +60,11 @@ export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boole
   const [error, setError] = useState<string | null>(null);
   const off = useRef<(() => void) | null>(null);
   const silence = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const gone = useRef(false), asking = useRef(false);
   const turn = useRef(0);   // 읽기의 차례. 멈추면 올라가고, 옛 차례의 다음 문장은 읽지 않는다
+
+  const waiting = useRef(busy);
+  useEffect(() => { waiting.current = busy; }, [busy]);
 
   const micOff = useCallback(() => {
     clearTimeout(silence.current);
@@ -77,13 +81,12 @@ export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boole
   }, []);
 
   useEffect(() => {
-    let alive = true;
     globalThis.speechSynthesis?.getVoices();   // 처음 부르면 비어 있는 브라우저가 있어 미리 부른다
-    void voiceSupport("ko-KR").then((s) => alive && setSupport(s));
     const hide = () => document.hidden && (micOff(), stop());
+    gone.current = false;
     document.addEventListener("visibilitychange", hide);
     return () => {
-      alive = false;
+      gone.current = true;
       document.removeEventListener("visibilitychange", hide);
       micOff();
       stop();
@@ -97,11 +100,21 @@ export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boole
   };
 
   /** 말하기 단추. 한 번 누르면 한마디를 듣고 스스로 꺼진다. 듣는 중에 다시 누르면 그만둔다 */
-  function press() {
-    if (busy || support !== "ready") return;
+  async function press() {
+    if (busy || asking.current || support === "unsupported" || support === "download") return;
     if (off.current) return micOff();
     stop();   // 읽는 소리가 마이크로 들어오지 않게 먼저 멈춘다
     setError(null);
+    if (support === null) {
+      asking.current = true;
+      setPhase("checking");
+      const s = await voiceSupport("ko-KR");
+      asking.current = false;
+      if (gone.current) return;
+      setSupport(s);
+      setPhase("idle");
+      if (s !== "ready" || document.hidden || waiting.current) return;   // 묻는 사이에 글로 보냈으면 듣지 않는다
+    }
     setSound(false);
     setPhase("listening");
     const rest = () => {
@@ -174,13 +187,14 @@ export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boole
 
   const state = voiceState(support, phase, busy, accepted);
   return {
-    state, interim, draft, setDraft, sound, saying, error, muted, press, send, read, stop,
+    state, interim, draft, setDraft, sound, saying, error, muted, press: () => void press(), send, read, stop,
     discard: () => (setDraft(""), setError(null), setPhase("idle")),
     setMuted: (v: boolean) => (v && stop(), mute(v)),
     install: async () => {
-      setSupport(null);
+      setPhase("checking");
       await installVoice("ko-KR");
       setSupport(await voiceSupport("ko-KR"));
+      setPhase("idle");
     },
   };
 }
