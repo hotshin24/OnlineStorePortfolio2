@@ -26,14 +26,14 @@ class RevenueJudgeTest {
         Item i = t.item(8, 10000, 0, 0, 3);
         t.event("DELIVERED", 1, i, OLD);
         i.returnedQty = 1;
-        i.missingClaimAt = OLD.plusDays(3);
+        set(i, "missingClaimAt", OLD.plusDays(3));
         return i;
     }
 
-    /** 고치기 전 코드에는 이 칸이 없다 */
-    static void lastReturnedAt(Item i, LocalDateTime at) {
+    /** 고치기 전 코드에는 missingClaimAt, lastReturnedAt 칸이 없다 */
+    static void set(Item i, String field, LocalDateTime at) {
         try {
-            Item.class.getField("lastReturnedAt").set(i, at);
+            Item.class.getField(field).set(i, at);
         } catch (ReflectiveOperationException ignored) {
         }
     }
@@ -59,7 +59,7 @@ class RevenueJudgeTest {
     void restReturnedAfterOpening() {
         Item i = partlyReturned();
         restReturned(i);
-        lastReturnedAt(i, DAY);   // 이제 전량이라 연 뒤의 이력이 생긴다
+        set(i, "lastReturnedAt", DAY);   // 이제 전량이라 연 뒤의 이력이 생긴다
         t.run();
         assertThat(t.rows(0)).containsExactly("PRE_OPENING_RETURN:1 -2 -20000");
         assertThat(t.run()).isZero();
@@ -77,14 +77,14 @@ class RevenueJudgeTest {
     @Test
     @DisplayName("울타리: 연 뒤에 끝난 일부 반품에 상세가 없으면 넣지 않고 알림")
     void partialAfterOpening() {
-        partlyReturned().missingClaimAt = DAY;
+        set(partlyReturned(), "missingClaimAt", DAY);
         assertThatThrownBy(t::run).hasMessageContaining("금액 상세가 없는 반품");
     }
 
     @Test
     @DisplayName("울타리: 끝난 때를 어디서도 알 수 없는 반품은 짐작하지 않고 알림")
     void unknownTime() {
-        partlyReturned().missingClaimAt = null;
+        set(partlyReturned(), "missingClaimAt", null);
         assertThatThrownBy(t::run).hasMessageContaining("금액 상세가 없는 반품");
     }
 
