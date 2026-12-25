@@ -10,8 +10,24 @@
 +                WHERE a.ADJUSTMENT_LEDGER_ID = 2;""")
 +    if not v or v == 'NULL': raise KeyError('다른 계정 예시 없음')
      return f'SET FOREIGN_KEY_CHECKS = 0; ' + upd(AR, 'ADJUSTMENT_LEDGER_ID = 2', **{CA: v}) + upd(AL, 'ADJUSTMENT_LEDGER_ID = 2', **{CA: v}) + ' SET FOREIGN_KEY_CHECKS = 1;'
-@@ -196,3 +199,3 @@
+@@ -192,3 +195,7 @@
+     er = [(os.path.basename(f), e) for f in sorted(VN.vfiles(), key=lambda f: int(os.path.basename(f)[1:].split('__')[0])) for e in m.run(open(f, encoding='utf-8').read())[1][:2]]; print('V 파일 오류', er)
+-    sql, n, _w, _m, _l = VN.rows_sql(TS.migration_columns(VN.MIG)); e = m.run(sql, force=True)[1]; print(f'예시 자료 {n}행, 오류', e[:3])
++    # 상세의 첫 행부터 시험이 직접 넣는다. 기본 자료에 같은 처리 키가 있어 다른 오류가 가려지지 않게 한다.
++    have = TS.migration_columns(VN.MIG)
++    have.pop(PS)
++    sql, n, _w, _m, _l = VN.rows_sql(have); e = m.run(sql, force=True)[1]; print(f'예시 자료 {n}행, 오류', e[:3])
++    if one(f'SELECT COUNT(*) FROM {PS};') != '0': sys.exit('환불 상세 시험 시작 전 이미 행이 있음')
+     if er or e: sys.exit('바탕이 만들어지지 않아 시험하지 않음')
+@@ -196,3 +203,3 @@
      for t, c, want in (('CLM_CLAIM_ITEM', 'CLAIM_ITEM_ID = 1 AND ORDER_ITEM_ID = 2', 1), ('CLM_CLAIM_ITEM', 'CLAIM_ITEM_ID = 2 AND ORDER_ITEM_ID <> 2', 1), ('DLV_SHIPMENT_REQUEST_ITEM', 'SHIPMENT_REQUEST_ITEM_ID = 2 AND ORDER_ITEM_ID = 2', 1), ('DLV_SHIPMENT_REQUEST_ITEM', 'SHIPMENT_REQUEST_ITEM_ID = 3 AND ORDER_ITEM_ID IS NULL', 1), ('DLV_SHIPMENT_WAYBILL_ITEM', 'SHIPMENT_WAYBILL_ID = 1 AND SHIPMENT_REQUEST_ITEM_ID IN (1, 2, 3)', 3),
 -                       ('DLV_SHIPMENT_WAYBILL_ITEM', 'SHIPMENT_WAYBILL_ID = 2 AND SHIPMENT_REQUEST_ITEM_ID = 4', 1), ('ORD_ORDER_ITEM_STATUS_HIST', "ORDER_ITEM_STATUS_HIST_ID = 11 AND ORDER_ITEM_ID = 2 AND NEW_ORDER_ITEM_STATUS_CD = 'DELIVERED'", 1), (RL, "REVENUE_LEDGER_ID = 3 AND REVENUE_EVENT_CD = 'RETURN' AND ORDER_ITEM_ID = 2", 1), (RO, "CLOSING_REOPENING_ID = 2 AND CLOSING_REOPENING_STATUS_CD = 'REQUESTED'", 1), ('PAY_REFUND_REQUEST', 'REFUND_REQUEST_ID = 1 AND ORDER_ID = 1', 1)):
 +                       ('DLV_SHIPMENT_WAYBILL_ITEM', 'SHIPMENT_WAYBILL_ID = 2 AND SHIPMENT_REQUEST_ITEM_ID = 4', 1), ('ORD_ORDER_ITEM_STATUS_HIST', "ORDER_ITEM_STATUS_HIST_ID = 11 AND ORDER_ITEM_ID = 2 AND AFTER_STATUS_CD = 'DELIVERED'", 1), (RL, "REVENUE_LEDGER_ID = 3 AND REVENUE_EVENT_CD = 'RETURN' AND ORDER_ITEM_ID = 2", 1), (RO, "CLOSING_REOPENING_ID = 2 AND CLOSING_REOPENING_STATUS_CD = 'REQUESTED'", 1), ('PAY_REFUND_REQUEST', 'REFUND_REQUEST_ID = 1 AND ORDER_ID = 1', 1)):
          g, e = m.run(f'SELECT COUNT(*) FROM {t} WHERE {c};'); print('바탕' if g.strip() == str(want) else '바탕이 다름', t, c, g.strip(), e[:1] if e else '')
+@@ -217,4 +224,4 @@
+         try:
+-            r = both(raw(ARR), raw(ARR)); n = one(f'SELECT COUNT(*) FROM {PS};'); ok = n == '1' and '1062' in str(r[1][1]); print('○' if ok else '×', '동시: 같은 도착을 두 번 →', n, r[1][1][:1]); ok or fail.append(('동시', '환불 상세', '같은 도착', str(r)))
+-            f = lambda sn: raw(dict(ARR, **dict(COR, CORRECTION_SN=sn))); r = both(f(1), f(2)); n = one(f'SELECT COUNT(*) FROM {PS} WHERE CORRECTION_SN > 0;'); ok = n == '1' and '1062' in str(r[1][1]); print('○' if ok else '×', '동시: 같은 줄을 두 사람이 정정(순번 1과 2) →', n, r[1][1][:1]); ok or fail.append(('동시', '환불 상세', '정정', str(r)))
++            r = both(raw(ARR), raw(ARR)); n = one(f'SELECT COUNT(*) FROM {PS};'); ok = n == '1' and sum(not errors for _, errors in r) == 1 and sum('ERROR 1062' in str(errors) for _, errors in r) == 1; print('○' if ok else '×', '동시: 같은 도착을 두 번 →', n, r[1][1][:1]); ok or fail.append(('동시', '환불 상세', '같은 도착', str(r)))
++            f = lambda sn: raw(dict(ARR, **dict(COR, CORRECTION_SN=sn))); r = both(f(1), f(2)); n = one(f'SELECT COUNT(*) FROM {PS} WHERE CORRECTION_SN > 0;'); ok = n == '1' and sum(not errors for _, errors in r) == 1 and sum('ERROR 1062' in str(errors) for _, errors in r) == 1; print('○' if ok else '×', '동시: 같은 줄을 두 사람이 정정(순번 1과 2) →', n, r[1][1][:1]); ok or fail.append(('동시', '환불 상세', '정정', str(r)))
+         except KeyError as x: skip.setdefault('동시', []).append(('환불 상세', str(x)))
