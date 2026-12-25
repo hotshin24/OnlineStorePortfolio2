@@ -338,6 +338,31 @@ class SanctionServiceTest {
     }
 
     @Test
+    @DisplayName("동시성: 정리 작업이 회원 행을 기다리는 사이에 전체 정지가 승인되면 회원은 정지로 남는다 (23번이 찾음)")
+    void syncWaitsForApproval() throws Exception {
+        Result r = ask("ACCOUNT_SUSPENSION", null, null);
+        ExecutorService pool = Executors.newFixedThreadPool(1);
+        try {
+            var sync = new java.util.concurrent.atomic.AtomicReference<java.util.concurrent.Future<Integer>>();
+            tx.executeWithoutResult(t -> {
+                mapper.lockMemberStatus(MEMBER);
+                sync.set(pool.submit(() -> service.sync(MEMBER)));   // 여기서부터 회원 행을 기다린다
+                try {
+                    Thread.sleep(700);
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                assertThat(sync.get().isDone()).as("정리 작업이 회원 행을 기다린다").isFalse();
+                as(APPROVER, () -> service.approve(r.sanctionId(), 0, APPROVER));   // 정지의 시작은 정리 작업이 시작한 때보다 뒤다
+            });
+            sync.get().get(30, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(memberStatus()).isEqualTo("SUSPENDED");
+    }
+
+    @Test
     @DisplayName("근거는 그 회원의 주문이나 결제여야 한다")
     void evidence() {
         long mine = jdbc.queryForObject("SELECT MIN(ORDER_ID) FROM ORD_ORDER WHERE MEMBER_ID = ?", Long.class, MEMBER);

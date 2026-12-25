@@ -64,9 +64,9 @@ public class SanctionService {
     public Result request(String memberNo, Request in, long adminId) {
         Long memberId = mapper.findMemberIdByNo(memberNo);
         if (memberId == null) throw notFound();
-        LocalDateTime now = now();
         String status = mapper.lockMemberStatus(memberId);
         List<SanctionRow> all = mapper.lockByMember(memberId);
+        LocalDateTime now = now();   // 잠근 뒤에 읽는다. 기다리는 사이에 승인된 제재를 "아직 시작 전"으로 보지 않게 (23번이 찾음)
         if (status.equals("WITHDRAWN") || status.equals("MERGED")) throw conflict("탈퇴했거나 합쳐진 회원입니다.");
         Type type = type(in.type());
         if (codes.values("SANCTION_REASON").get(in.reasonCd()) == null) throw invalid("제재 사유를 골라 주세요.");
@@ -212,9 +212,9 @@ public class SanctionService {
      */
     @Transactional
     public int sync(long memberId) {
-        LocalDateTime now = now();
         String status = mapper.lockMemberStatus(memberId);
         List<SanctionRow> all = mapper.lockByMember(memberId);
+        LocalDateTime now = now();   // 잠근 뒤에 읽는다. 기다리는 사이에 승인된 제재를 "아직 시작 전"으로 보지 않게 (23번이 찾음)
         int n = 0;
         for (SanctionRow s : all) {
             if (!s.sanctionStatusCd.equals("ACTIVE") || s.sanctionEndAt == null || s.sanctionEndAt.isAfter(now)) continue;
