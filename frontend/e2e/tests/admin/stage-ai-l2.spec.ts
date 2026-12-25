@@ -210,8 +210,8 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   // HACDS-1 A: 두 회차짜리 회의. 2차는 가격과 재고만 다시 조사한다. 값은 모두 실제 서버와 DB, 모델만 가짜
   test("무대 HACDS: 사람이 묻고, 다시 묻고, 대안을 견주고, 결정하러 간다 (1920×1080)", async ({ browser, admin }) => {
     await stats(admin);
-    const { styleNo, requestNo } = await material(), { lines } = crossScripts(styleNo), AGAIN = "판매 실적과 재고 상황을 고려하면 지금 할인이 꼭 필요할까요?", THIRD = "할인율을 낮추거나 유지하는 경우를 비교해 주세요.";
-    const chief = (contains: string, agents: string[]) => ({ agent: "OPERATIONS_MEETING", contains, delayMs: 1500, tools: [], reply: { parts: agents.map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } });
+    const { styleNo, requestNo } = await material(true), { lines } = crossScripts(styleNo), AGAIN = "판매 실적과 재고 상황을 고려하면 지금 할인이 꼭 필요할까요?", THIRD = "할인율을 낮추거나 유지하는 경우를 비교해 주세요.";
+    const chief = (contains: string, agents: string[]) => ({ agent: "OPERATIONS_MEETING", contains, delayMs: 1500, tools: [], reply: { scope: "UNKNOWN", parts: agents.map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } });
     scripts(lines[0], chief("할인율을 낮추거나", ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"]), chief("지금 할인이 꼭 필요", ["SALES_ANALYST", "OPERATIONS_ASSISTANT"]), ...lines.slice(1));
     const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
     await hideNames(cx);
@@ -227,8 +227,10 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     const r1 = page.getByRole("listitem", { name: "1차", exact: true }), r2 = page.getByRole("listitem", { name: "2차", exact: true }), text = async () => (await main.getByRole("status").allInnerTexts()).join(" / ");
     // 대기 중인 요청이 여럿이면 어느 것인지 되묻는다. 사람이 줄을 고르고 보낸다 (되물음-1 A)
     const rows = main.getByRole("radio", { name: new RegExp(styleNo) });
-    await rows.or(r1.getByRole("listitem").first()).first().waitFor({ timeout: 30_000 });
-    s.note(`되물음: ${await rows.count() ? "나옴" : "나오지 않음 (대기 요청이 하나)"}`);
+    await rows.or(r1.getByText(/에이전트 \d개가 조사하고/)).first().waitFor({ timeout: 30_000 });
+    s.note(`되물음: ${await rows.count() ? "나옴" : "나오지 않음"}`);
+    expect(await rows.count(), "대기 요청이 둘이면 되묻는다").toBeGreaterThan(0);
+    s.note(`되묻는 글: ${(await main.getByRole("group").first().innerText()).replace(/\s+/g, " ")}`);
     if (await rows.count()) {
       await page.waitForTimeout(1500);
       await s.shot("0b_되물음");
