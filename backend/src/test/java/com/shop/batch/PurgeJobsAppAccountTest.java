@@ -8,7 +8,19 @@ import org.junit.jupiter.api.DisplayName;
 @DisplayName("보관 정리 (제한된 앱 계정)")
 class PurgeJobsAppAccountTest extends PurgeJobsTest {
 
-    /** DB 이벤트는 소유 계정이 만들고 앱 계정은 만들 수 없다(AppAccountPrivilegeTest). 이벤트로 도는 T13은 소유 계정으로 PurgeJobsTest에서만 돌린다 */
+    // 프로시저를 바꿔 끼우거나 DB 이벤트로 도는 시험은 소유 계정으로 PurgeJobsTest에서만 돌린다. 앱 계정은 둘 다 할 수 없다 (AppAccountPrivilegeTest)
     @Override
     void lockTimeoutInRealEvent() { }
+
+    @Override
+    void newNotificationDoesNotWait() { }
+
+    @Override
+    void deviceComesBackWhilePurging() { }
+
+    @Override
+    void newReferenceWhilePurging() { }
+
+    @Override
+    void lockedRowIsSkippedThenPurged() { }
 }
