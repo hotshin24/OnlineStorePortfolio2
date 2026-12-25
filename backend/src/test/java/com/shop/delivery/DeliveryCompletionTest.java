@@ -579,4 +579,62 @@ class DeliveryCompletionTest {
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
         assertThat(itemHist(s.orderItemId()).stream().filter(h -> "DELIVERED".equals(h.get("AFTER_STATUS_CD"))).count()).isEqualTo(1);
     }
+
+    // ---------------------------------------------------------------- 23번 독립 시험 (STB-114)
+
+    @org.junit.jupiter.api.RepeatedTest(8)
+    @DisplayName("[23] 배송 완료를 늦게 넣고, 두 번 넣고, 되돌리고, 다시 넣기를 24일 동안 섞어도 매일 새벽 2시에 확정되는 날이 따로 만든 모형과 같다: 배송 완료 날짜 + 8일과 마지막으로 배송 완료가 된 때 + 48시간 가운데 늦은 때")
+    void s23LateNoticeWalk(org.junit.jupiter.api.RepetitionInfo info) {
+        int confirmed = 0, late = 0, reverted = 0, twice = 0;
+        int seed = info.getCurrentRepetition(); {
+            Random r = new Random(23_114L * seed);
+            List<Shipped> os = new ArrayList<>();
+            for (int i = 0; i < 3; i++) { clock.set(NOW); os.add(i % 2 == 0 ? shipped(1, 1) : shipped(2, 1, 1)); }
+            int n = os.size();
+            LocalDateTime[][] at = new LocalDateTime[n][2];
+            LocalDateTime[] known = new LocalDateTime[n];
+            boolean[] done = new boolean[n];
+            StringBuilder log = new StringBuilder("seed " + seed);
+            for (LocalDate d = LocalDate.of(2026, 12, 8); d.isBefore(LocalDate.of(2027, 1, 2)); d = d.plusDays(1)) {
+                for (LocalTime t : List.of(LocalTime.of(1, 59), LocalTime.of(2, 0), LocalTime.of(2, 0, 1), LocalTime.of(2, 1), LocalTime.of(15, 0))) {
+                    LocalDateTime now = d.atTime(t);
+                    clock.set(now);
+                    if (t.equals(LocalTime.of(2, 0))) {
+                        confirm.autoConfirm();
+                        for (int i = 0; i < n; i++) {
+                            if (done[i] || known[i] == null) continue;
+                            LocalDateTime last = at[i][1] != null && at[i][1].isAfter(at[i][0]) ? at[i][1] : at[i][0];
+                            boolean week = !d.isBefore(last.toLocalDate().plusDays(8)), two = !now.isBefore(known[i].plusHours(48));
+                            if (week && !two) late++;
+                            if (week && two) { done[i] = true; confirmed++; log.append(" [").append(i).append(" 확정 ").append(d).append(']'); }
+                        }
+                    }
+                    if (r.nextInt(3) == 0 && d.isBefore(LocalDate.of(2026, 12, 26))) {
+                        int i = r.nextInt(n), b = r.nextInt(os.get(i).waybillIds().size());
+                        long w = os.get(i).waybillIds().get(b);
+                        if (done[i]) continue;
+                        if (at[i][b] == null) {
+                            LocalDateTime when = NOW.plusMinutes(1 + r.nextInt((int) Duration.between(NOW, now).toMinutes()));
+                            if (r.nextInt(2) == 0) when = NOW.plusHours(1 + b);          // 같은 배송 완료 일시로 다시 넣는 경우를 늘린다
+                            deliver(w, when);
+                            at[i][b] = when;
+                            if (Arrays.stream(at[i]).limit(os.get(i).waybillIds().size()).allMatch(Objects::nonNull)) known[i] = now;
+                            log.append(' ').append(i).append('.').append(b).append(" 넣음 ").append(now).append('(').append(when).append(')');
+                        } else if (r.nextInt(3) == 0) {
+                            asWorker(() -> completion.revertDelivered(w, "[23] 잘못 입력"));
+                            at[i][b] = null; known[i] = null; reverted++;
+                            log.append(' ').append(i).append('.').append(b).append(" 되돌림 ").append(now);
+                        } else {
+                            LocalDateTime same = at[i][b];
+                            assertThatThrownBy(() -> deliver(w, same)).isInstanceOf(BusinessException.class);
+                            twice++;
+                        }
+                    }
+                    for (int i = 0; i < n; i++)
+                        assertThat(item(os.get(i).orderItemId()).get("ORDER_ITEM_STATUS_CD")).as(log + " | 지금 " + now + " 주문 " + i).isEqualTo(done[i] ? "PURCHASE_CONFIRMED" : known[i] != null ? "DELIVERED" : "SHIPPED");
+                }
+            }
+        }
+        System.out.println("[23] seed " + seed + " 확정 " + confirmed + ", 48시간 때문에 기다린 날 " + late + ", 되돌림 " + reverted + ", 두 번 넣기 " + twice);
+    }
 }

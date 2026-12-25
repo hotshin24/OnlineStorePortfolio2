@@ -1831,6 +1831,7 @@ class CustomerCancelReturnTest {
             for (int i = 0; i < 2; i++) { clock.set(NOW); ps.add(deliveredTwo()); }
             clock.set(LocalDateTime.of(2026, 12, 13, 12, 0));   // 접수 일자는 배송 완료 + 7일 안
             jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = '2026-12-06 13:00:00' WHERE ORDER_ITEM_ID IN (?, ?)", ps.get(0).orderItemId(), ps.get(1).orderItemId());
+            jdbc.update("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET STATUS_CHANGED_AT = '2026-12-06 13:00:00' WHERE AFTER_STATUS_CD = 'DELIVERED' AND ORDER_ITEM_ID IN (?, ?)", ps.get(0).orderItemId(), ps.get(1).orderItemId());
             CyclicBarrier go = new CyclicBarrier(4);
             ExecutorService ex = Executors.newFixedThreadPool(4);
             List<Future<String>> fs = new ArrayList<>();
