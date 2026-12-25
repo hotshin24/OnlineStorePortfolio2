@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 품목 월 원가 (WC-45 A). 판매 상품만 다룬다. 사은품과 운영자재는 원장이 따로라 다음에 잇는다 -->
+<mapper namespace="com.shop.settlement.ItemCostMapper">
+
+    <select id="lockOpenClosing" resultType="long">
+        SELECT SETTLEMENT_CLOSING_ID FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = #{ym} AND SETTLEMENT_CLOSING_STATUS_CD = 'OPEN' FOR UPDATE
+    </select>
+
+    <select id="findFirstYm" resultType="string">SELECT MIN(CLOSING_YM) FROM SCM_SETTLEMENT_MONTHLY_CLOSING</select>
+
+    <select id="findPreviousOpenings" resultType="com.shop.settlement.ItemCostMapper$OpeningRow">
+        SELECT SKU_ID, CLOSING_QTY QTY, IN_TRANSIT_QTY, CLOSING_AMT AMT, AVERAGE_UNIT_COST_AMT UNIT_COST_AMT, COST_BASIS_STATUS_CD STATUS_CD, 'PREVIOUS_MONTH' BASIS_CD
+          FROM SCM_SETTLEMENT_ITEM_MONTHLY_COST WHERE COST_YM = #{ym} AND SKU_ID IS NOT NULL
+    </select>
+
+    <select id="findOpeningBalances" resultType="com.shop.settlement.ItemCostMapper$OpeningRow">
+        SELECT SKU_ID, OPENING_QTY QTY, 0 IN_TRANSIT_QTY, OPENING_AMT AMT, UNIT_COST_AMT,
+               CASE OPENING_BALANCE_BASIS_CD WHEN 'UNKNOWN' THEN 'UNKNOWN' WHEN 'ESTIMATE' THEN 'ESTIMATED' ELSE 'CONFIRMED' END STATUS_CD, 'OPENING_BALANCE' BASIS_CD
+          FROM SCM_SETTLEMENT_OPENING_BALANCE WHERE OPENING_BALANCE_TYPE_CD = 'ITEM_COST' AND OPENING_BALANCE_STATUS_CD = 'APPROVED' AND SKU_ID IS NOT NULL AND BASE_DT = #{day}
+    </select>
+
+    <!-- 임시 원가도 0보다 크면 쓴다. 임시가 남은 달은 마감을 따로 막는다(PROVISIONAL_RECEIPT). 기초 재고와 세트 전환으로 들어온 것은 원가 행이 없어 모르는 원가다 -->
+    <select id="findInbounds" resultType="com.shop.settlement.ItemCostMapper$InboundRow">
+        SELECT x.SKU_ID, SUM(x.QTY) QTY, x.UNIT_COST_AMT
+          FROM (SELECT s.SKU_ID, g.PHYSICAL_TOTAL_DELTA_QTY QTY,
+                       CASE WHEN g.STOCK_LEDGER_REASON_CD = 'PRODUCTION_INBOUND' THEN
+                            (SELECT NULLIF(k.CONFIRMED_UNIT_COST_AMT, 0) FROM SCM_RECEIPT_COST k LEFT JOIN SCM_RECEIPT_LINE n ON n.RECEIPT_LINE_ID = k.RECEIPT_LINE_ID
+                              WHERE k.INBOUND_PLAN_ID = g.INBOUND_PLAN_ID AND (n.RECEIPT_ID IS NULL OR g.RECEIPT_ID IS NULL OR n.RECEIPT_ID = g.RECEIPT_ID)
+                              ORDER BY k.COST_STATUS_CD = 'CONFIRMED' DESC, k.RECEIPT_COST_ID DESC LIMIT 1) END UNIT_COST_AMT
+                  FROM INV_STOCK_LEDGER g JOIN INV_STOCK s ON s.STOCK_ID = g.STOCK_ID
+                 WHERE g.BUSINESS_DT &gt;= #{first} AND g.BUSINESS_DT &lt; #{next}
+                   AND g.STOCK_LEDGER_REASON_CD IN ('PRODUCTION_INBOUND', 'OPENING_STOCK', 'SET_BREAKDOWN_IN', 'SET_ASSEMBLY_IN')) x
+         GROUP BY x.SKU_ID, x.UNIT_COST_AMT HAVING SUM(x.QTY) &lt;&gt; 0
+    </select>
+
+    <!-- 이 달 창고 수량의 변화. 창고끼리의 이동은 회사 전체로는 그대로라 뺀다(이동 중도 우리 창고로 본다). definite는 주문과 상관없이 늘 기타인 것 -->
+    <select id="findMoves" resultType="com.shop.settlement.ItemCostMapper$MoveRow">
+        SELECT s.SKU_ID, SUM(g.PHYSICAL_TOTAL_DELTA_QTY) DELTA_QTY,
+               -SUM(IF(g.STOCK_LEDGER_REASON_CD NOT IN ('SALES_SHIPMENT', 'RESHIP_SHIPMENT', 'RETURN_INBOUND', 'DIRECT_RETURN_INBOUND', 'COURIER_RETURN_INBOUND', 'CONSUMER_WITHDRAWAL_RETURN'), g.PHYSICAL_TOTAL_DELTA_QTY, 0)) DEFINITE_QTY,
+               SUM(IF(g.STOCK_LEDGER_REASON_CD IN ('RETURN_INBOUND', 'DIRECT_RETURN_INBOUND', 'COURIER_RETURN_INBOUND', 'CONSUMER_WITHDRAWAL_RETURN'), g.PHYSICAL_TOTAL_DELTA_QTY, 0)) BACK_QTY,
+               -SUM(IF(g.STOCK_LEDGER_REASON_CD = 'RESHIP_SHIPMENT', g.PHYSICAL_TOTAL_DELTA_QTY, 0)) RESHIPPED_QTY
+          FROM INV_STOCK_LEDGER g JOIN INV_STOCK s ON s.STOCK_ID = g.STOCK_ID
+         WHERE g.BUSINESS_DT &gt;= #{first} AND g.BUSINESS_DT &lt; #{next} AND g.PHYSICAL_TOTAL_DELTA_QTY &lt;&gt; 0
+           AND g.STOCK_LEDGER_REASON_CD NOT IN ('PRODUCTION_INBOUND', 'OPENING_STOCK', 'SET_BREAKDOWN_IN', 'SET_ASSEMBLY_IN', 'TRANSFER_OUT', 'TRANSFER_IN')
+         GROUP BY s.SKU_ID
+    </select>
+
+    <!--
+        월말에 배송 중인 수량. 주문한 한 벌마다 자리가 하나라는 규칙(넘김_정산서버_할일차례.md)을 월말의 상태로 바로 센 것이다.
+        배송 중 = max(0, min(처음 떠난 벌 − 반품 − 매출, 떠난 총수 − 반송 − 분실 − 반품 − 매출)). 추가로 보낸 상자는 처음 상자의 자리를 대신할 뿐 자리를 늘리지 않는다.
+        여러 벌 가운데 일부만 매출이거나 일부가 돌아왔는데 추가로 보낸 상자까지 있으면 어느 벌의 상자인지 알 수 없어 UNCLEAR로 알린다. 확인: src/test/resources/settlement/slot_check.py
+        정산을 열기 전에 배송 완료로 적힌 상품은 장부에 매출 줄이 없으므로 뺀다.
+    -->
+    <select id="findTransit" resultType="com.shop.settlement.ItemCostMapper$TransitRow">
+        WITH sent AS (
+            SELECT r.ORDER_ITEM_ID, r.SKU_ID, SUM(IF(q.SHIPMENT_REQUEST_REASON_CD = 'ORDER', i.NET_SHIPPED_QTY, 0)) FIRST_QTY, SUM(i.NET_SHIPPED_QTY) SENT_QTY,
+                   SUM(IF(w.SHIPMENT_WAYBILL_STATUS_CD = 'LOST' AND w.STATUS_EVENT_OCCURRED_AT &lt; #{next}, i.NET_SHIPPED_QTY, 0))
+                   + SUM(COALESCE((SELECT SUM(g.PHYSICAL_TOTAL_DELTA_QTY) FROM INV_STOCK_LEDGER g JOIN INV_STOCK k ON k.STOCK_ID = g.STOCK_ID
+                                    WHERE g.WAYBILL_ID = w.SHIPMENT_WAYBILL_ID AND g.STOCK_LEDGER_REASON_CD = 'COURIER_RETURN_INBOUND' AND g.BUSINESS_DT &lt; #{next} AND k.SKU_ID = r.SKU_ID), 0)) GONE_QTY
+              FROM DLV_SHIPMENT h JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_ID = h.SHIPMENT_ID JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
+              JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST q ON q.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+             WHERE h.SHIPPED_AT &gt;= #{from} AND h.SHIPPED_AT &lt; #{next} AND r.ORDER_ITEM_ID IS NOT NULL AND r.SKU_ID IS NOT NULL AND i.NET_SHIPPED_QTY &gt; 0
+             GROUP BY r.ORDER_ITEM_ID, r.SKU_ID),
+        booked AS (
+            SELECT s.*, COALESCE((SELECT SUM(l.RECOGNIZED_QTY) FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = s.ORDER_ITEM_ID AND l.RECOGNITION_YM &lt;= #{ym}), 0) SOLD_QTY,
+                   COALESCE((SELECT -SUM(l.RECOGNIZED_QTY) FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = s.ORDER_ITEM_ID AND l.RECOGNITION_YM &lt;= #{ym} AND l.REVENUE_EVENT_CD = 'RETURN'), 0) RETURNED_QTY,
+                   EXISTS (SELECT 1 FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = s.ORDER_ITEM_ID AND l.RECOGNITION_YM &lt;= #{ym} AND l.REVENUE_EVENT_CD = 'RECOGNITION_REVERSAL') REVERSED
+              FROM sent s
+             WHERE EXISTS (SELECT 1 FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = s.ORDER_ITEM_ID)
+                OR NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST t WHERE t.ORDER_ITEM_ID = s.ORDER_ITEM_ID AND t.AFTER_STATUS_CD = 'DELIVERED' AND t.CREATED_AT &lt; #{openedAt}))
+        SELECT SKU_ID, SUM(GREATEST(0, LEAST(FIRST_QTY - RETURNED_QTY - SOLD_QTY, SENT_QTY - GONE_QTY - RETURNED_QTY - SOLD_QTY))) QTY,
+               MIN(CASE WHEN SENT_QTY &gt; FIRST_QTY AND FIRST_QTY - RETURNED_QTY - SOLD_QTY &gt; 0
+                         AND (FIRST_QTY &gt; 1 AND (SOLD_QTY + RETURNED_QTY &gt; 0 OR GONE_QTY &gt; 0) OR REVERSED AND GONE_QTY &gt; 0) THEN ORDER_ITEM_ID END) UNCLEAR_ORDER_ITEM_ID
+          FROM booked GROUP BY SKU_ID HAVING QTY &gt; 0 OR UNCLEAR_ORDER_ITEM_ID IS NOT NULL
+    </select>
+
+    <!-- 배송 완료 전에 잃어버린 상자. 재고 원장에는 줄이 없다: 떠날 때 이미 줄었다. 기타가 얼마까지 커질 수 있는지 볼 때 쓴다 -->
+    <select id="findLost" resultType="com.shop.settlement.ItemCostMapper$MoveRow">
+        SELECT r.SKU_ID, SUM(i.NET_SHIPPED_QTY) DELTA_QTY
+          FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID
+         WHERE w.SHIPMENT_WAYBILL_STATUS_CD = 'LOST' AND w.STATUS_EVENT_OCCURRED_AT &gt;= #{first} AND w.STATUS_EVENT_OCCURRED_AT &lt; #{next} AND r.SKU_ID IS NOT NULL
+         GROUP BY r.SKU_ID HAVING SUM(i.NET_SHIPPED_QTY) &lt;&gt; 0
+    </select>
+
+    <!-- 정산을 여는 순간 창고에 있던 수량. 처음 값(창고 + 배송 중)에서 빼면 그때의 배송 중이다 -->
+    <select id="findPhysicalBefore" resultType="com.shop.settlement.ItemCostMapper$InboundRow">
+        SELECT s.SKU_ID, SUM(g.PHYSICAL_TOTAL_DELTA_QTY) QTY FROM INV_STOCK_LEDGER g JOIN INV_STOCK s ON s.STOCK_ID = g.STOCK_ID WHERE g.BUSINESS_DT &lt; #{first} AND g.STOCK_LEDGER_REASON_CD NOT IN ('TRANSFER_OUT', 'TRANSFER_IN') GROUP BY s.SKU_ID
+    </select>
+
+    <select id="findSales" resultType="com.shop.settlement.ItemCostMapper$SaleRow">
+        SELECT l.SKU_ID, l.REVENUE_LEDGER_ID, l.RECOGNIZED_QTY, l.ORIGINAL_REVENUE_LEDGER_ID, o.RECOGNITION_YM ORIGINAL_YM, o.UNIT_COST_AMT ORIGINAL_UNIT_COST_AMT
+          FROM SCM_SETTLEMENT_REVENUE_LEDGER l LEFT JOIN SCM_SETTLEMENT_REVENUE_LEDGER o ON o.REVENUE_LEDGER_ID = l.ORIGINAL_REVENUE_LEDGER_ID
+         WHERE l.RECOGNITION_YM = #{ym} AND l.SKU_ID IS NOT NULL AND l.RECOGNIZED_QTY &lt;&gt; 0 ORDER BY l.REVENUE_LEDGER_ID
+    </select>
+
+    <delete id="deleteMonth">DELETE FROM SCM_SETTLEMENT_ITEM_MONTHLY_COST WHERE COST_YM = #{ym} AND SKU_ID IS NOT NULL</delete>
+
+    <insert id="insert">
+        INSERT INTO SCM_SETTLEMENT_ITEM_MONTHLY_COST (COST_YM, SKU_ID, AVERAGE_UNIT_COST_AMT, OPENING_BASIS_CD, COST_BASIS_STATUS_CD, OPENING_QTY, OPENING_AMT, INBOUND_QTY, INBOUND_AMT, SOLD_QTY,
+               COST_OF_GOODS_SOLD_AMT, OTHER_OUT_QTY, OTHER_OUT_AMT, CLOSING_QTY, IN_TRANSIT_QTY, CLOSING_AMT, CALCULATED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{costYm}, #{skuId}, #{r.unitCost}, #{openingBasisCd}, #{r.statusCd}, #{r.openingQty}, #{r.openingAmt}, #{r.inboundQty}, #{r.inboundAmt}, #{r.soldQty},
+               #{r.costOfGoodsSoldAmt}, #{r.otherOutQty}, #{r.otherOutAmt}, #{r.closingQty}, #{inTransitQty}, #{r.closingAmt}, #{calculatedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="fillLedger">
+        UPDATE SCM_SETTLEMENT_REVENUE_LEDGER SET UNIT_COST_AMT = #{unitCostAmt}, COST_AMT = #{costAmt}, COST_FILLED_AT = #{filledAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE REVENUE_LEDGER_ID = #{revenueLedgerId} AND NOT (UNIT_COST_AMT &lt;=&gt; #{unitCostAmt} AND COST_AMT &lt;=&gt; #{costAmt})
+    </update>
+</mapper>
