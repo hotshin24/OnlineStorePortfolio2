@@ -33,7 +33,10 @@ public enum NotificationType {
     SYS_VERIFICATION_CODE(false, List.of("SMS", "EMAIL"), 1, null, false, false),
     MBR_PASSWORD_RESET_LINK(false, List.of("EMAIL"), 1, null, false, false),   // 알림 NT-57 A, 구현 IM-373 B
     MBR_AD_CONSENT_RESULT(false, List.of("ALIMTALK", "LMS", "EMAIL"), 4, 60, true, true),
-    SYS_PII_BREACH_NOTICE(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, false, true);
+    SYS_PII_BREACH_NOTICE(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, false, true),   // 유출 확정 통지 (개인정보 보호법 34조 1항)
+    SYS_PII_BREACH_SUSPECTED(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, false, true),   // 유출 의심 통지 (법 34조 2항, 시행령 39조의2, STB-99)
+    SYS_PII_BREACH_ADDITIONAL(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, false, true),   // 추가 통지 (시행령 39조 2항, STB-99)
+    SYS_PII_BREACH_NOT_LEAKED(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, false, true);   // 유출 아님 통지 (시행령 39조의3 3항, STB-99)
 
     public final boolean advertising;
     public final List<String> channels;
