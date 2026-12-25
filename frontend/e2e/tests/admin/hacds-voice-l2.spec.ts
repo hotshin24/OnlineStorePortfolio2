@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { howToRead } from "../../../admin/src/lib/readAloud";
+import { howToRead, toRead } from "../../../admin/src/lib/readAloud";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../lib/adminFixtures";
 import type { Admin } from "../../lib/admin";
@@ -124,7 +124,7 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     await page.waitForLoadState("networkidle");
     const out: string[] = [], posts: Record<string, unknown>[] = [];
     page.on("request", (r) => { out.push(r.url()); if (r.method() === "POST") posts.push({ url: new URL(r.url()).pathname, ...(r.postDataJSON() as object) }); });
-    const say = () => page.locator("[data-say]").filter({ visible: true }).allInnerTexts().then((l) => l.map((x) => howToRead(x.replace(/\s+/g, " ").trim())).filter(Boolean));
+    const say = () => page.locator("[data-say]").filter({ visible: true }).allInnerTexts().then((l) => toRead(l.map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean)).map(howToRead));
     const log = () => page.evaluate(() => (window as unknown as Win).voiceLog);
 
     const sentCnt = () => posts.filter((p) => p.url === "/api/admin/ai/runs").length;
