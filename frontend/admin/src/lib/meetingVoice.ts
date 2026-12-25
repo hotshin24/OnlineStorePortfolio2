@@ -1,0 +1,171 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { howToRead, VOICE_NAMES } from "./readAloud";
+import { installVoice, isStopWord, listen, speak, stopSpeaking, voiceSupport, type VoiceError, type VoiceSupport } from "./voice";
+
+// 회의를 말로 하는 흐름 (HACDS-1 A, HACDS-2 A): 누르고 말하기 → 인식한 문장 확인 → 보내기 → 답 → 진행자가 읽기 → 다시 누르고 말하기.
+// 지키는 것: 누르기 전에는 마이크가 켜지지 않음 · 인식한 문장은 사람이 [보내기]를 눌러야 감 · 읽는 동안 마이크는 꺼짐 · 읽는 글은 화면에 보이는 글자이고 읽는 법만 바꿈(readAloud.ts) ·
+// 말은 이 컴퓨터 안에서만 글자로 바꾸고(AI-98 A), 안 되는 브라우저면 글로만 씀. 소리를 저장하거나 보내지 않음
+
+/** listening 듣는 중, confirm 인식 완료, waiting 분석 중, reading 음성 응답 중 */
+export type VoiceState = "checking" | "unsupported" | "download" | "idle" | "listening" | "confirm" | "waiting" | "reading";
+export const VOICE_STATE: Partial<Record<VoiceState, string>> = { listening: "듣는 중", confirm: "인식 완료", waiting: "분석 중", reading: "음성 응답 중" };
+
+const ERRORS: Record<VoiceError, string> = {
+  denied: "마이크가 막혀 있습니다. 브라우저 설정에서 허용하거나 글로 적어 주세요.",
+  "no-mic": "마이크를 찾지 못했습니다. 글로 적어 주세요.",
+  "no-speech": "말소리가 들어오지 않았습니다. 다시 말하거나 글로 적어 주세요.",
+  "not-understood": "말소리는 들어왔지만 알아듣지 못했습니다. 다시 말하거나 글로 적어 주세요.",
+  failed: "음성 인식이 멈췄습니다. 글로 적어 주세요.",
+};
+const NO_VOICE = "이 컴퓨터에 한국어 목소리가 없어 읽지 못합니다. 화면의 글로 확인해 주세요.";
+/** 인식기가 오류도 결과도 주지 않는 때가 실제로 있다. 말없이 켜 두지 않는다 */
+const SILENCE_MS = 15_000;
+
+/** 상품 이름과 세는 말은 답보다 늦게 온다. 글자가 이만큼 그대로여야 읽기 시작한다 */
+const STILL_MS = 400, STILL_TRIES = 15;
+
+const clean = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
+/**
+ * 읽을 문장: data-say를 붙인 요소의, 지금 보이는 글자. 따로 만든 글을 읽지 않으므로 화면과 말이 달라질 수 없다.
+ * data-say는 서버의 값과 서버의 문장으로 만든 글에만 붙인다. 에이전트(AI)가 쓴 글에는 붙이지 않는다
+ */
+export function sayLines(root: Element | null): string[] {
+  if (!root) return [];
+  return [...(root.matches("[data-say]") ? [root] : []), ...root.querySelectorAll("[data-say]")].filter((e) => e.checkVisibility()).map((e) => clean(e.textContent)).filter(Boolean);
+}
+
+/** @param busy 답을 기다리는 중. onSend가 false를 돌려주면 보내지 못한 것이고 문장이 그대로 남는다 */
+export function useMeetingVoice({ busy, onSend }: { busy: boolean; onSend: (text: string) => boolean }) {
+  const [support, setSupport] = useState<VoiceSupport | null>(null);
+  const [phase, setPhase] = useState<"idle" | "listening" | "confirm" | "reading">("idle");
+  const [interim, setInterim] = useState("");
+  const [draft, setDraft] = useState("");
+  const [sound, setSound] = useState(false);
+  const [muted, mute] = useState(false);
+  const [saying, setSaying] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const off = useRef<(() => void) | null>(null);
+  const silence = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const turn = useRef(0);   // 읽기의 차례. 멈추면 올라가고, 옛 차례의 다음 문장은 읽지 않는다
+
+  const micOff = useCallback(() => {
+    clearTimeout(silence.current);
+    off.current?.();
+    off.current = null;
+    setInterim("");
+    setPhase((p) => (p === "listening" ? "idle" : p));
+  }, []);
+  const stop = useCallback(() => {
+    turn.current++;
+    stopSpeaking();
+    setSaying(null);
+    setPhase((p) => (p === "reading" ? "idle" : p));
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    globalThis.speechSynthesis?.getVoices();   // 처음 부르면 비어 있는 브라우저가 있어 미리 부른다
+    void voiceSupport("ko-KR").then((s) => alive && setSupport(s));
+    const hide = () => document.hidden && (micOff(), stop());
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", hide);
+      micOff();
+      stop();
+    };
+  }, [micOff, stop]);
+
+  const fail = (e: VoiceError) => {
+    micOff();
+    setPhase("idle");
+    setError(ERRORS[e]);
+  };
+
+  /** 말하기 단추. 한 번 누르면 한마디를 듣고 스스로 꺼진다. 듣는 중에 다시 누르면 그만둔다 */
+  function press() {
+    if (busy || support !== "ready") return;
+    if (off.current) return micOff();
+    stop();   // 읽는 소리가 마이크로 들어오지 않게 먼저 멈춘다
+    setError(null);
+    setSound(false);
+    setPhase("listening");
+    const rest = () => {
+      clearTimeout(silence.current);
+      silence.current = setTimeout(() => fail("no-speech"), SILENCE_MS);
+    };
+    rest();
+    off.current = listen("ko-KR", {
+      onInterim: (t) => (rest(), setSound(true), setInterim(t)),
+      onSpeech: () => setSound(true),
+      onFinal: (t) => {
+        off.current = null;
+        clearTimeout(silence.current);
+        setInterim("");
+        if (isStopWord(t)) return setPhase("idle");
+        setDraft(t.slice(0, 1000));
+        setPhase("confirm");
+      },
+      onError: fail,
+      onEnd: () => {
+        off.current = null;
+        clearTimeout(silence.current);
+        setInterim("");
+        setPhase((p) => (p === "listening" ? "idle" : p));
+      },
+    });
+  }
+
+  function send() {
+    const t = draft.trim();
+    if (!t || busy) return;
+    micOff();
+    stop();
+    if (!onSend(t)) return;
+    setDraft("");
+    setError(null);
+    setPhase("idle");
+  }
+
+  /** 화면의 글을 차례로 읽는다. 소리를 껐거나, 듣는 중이거나, 확인할 문장이 있으면 읽지 않는다 */
+  function read(root: Element | null) {
+    if (muted || off.current || phase === "confirm" || !sayLines(root).length) return;
+    stop();
+    const mine = turn.current;
+    let lines: string[] = [];
+    const still = (tries: number) => {
+      if (turn.current !== mine) return;
+      const now = sayLines(root);
+      if (tries && now.join("\n") !== lines.join("\n")) {
+        lines = now;
+        return void setTimeout(() => still(tries - 1), STILL_MS);
+      }
+      lines = now;
+      next(0);
+    };
+    const next = (i: number) => {
+      if (turn.current !== mine) return;
+      if (i >= lines.length) return stop();
+      setSaying(lines[i]);
+      if (!speak(howToRead(lines[i]), "ko-KR", () => next(i + 1), VOICE_NAMES)) {
+        stop();
+        setError(NO_VOICE);
+      }
+    };
+    setPhase((p) => (p === "idle" ? "reading" : p));
+    still(STILL_TRIES);
+  }
+
+  const state: VoiceState = support === null ? "checking" : phase === "reading" ? "reading" : busy ? "waiting" : support !== "ready" ? support : phase;
+  return {
+    state, interim, draft, setDraft, sound, saying, error, muted, press, send, read, stop,
+    discard: () => (setDraft(""), setPhase("idle")),
+    setMuted: (v: boolean) => (v && stop(), mute(v)),
+    install: async () => {
+      setSupport(null);
+      await installVoice("ko-KR");
+      setSupport(await voiceSupport("ko-KR"));
+    },
+  };
+}
+export type MeetingVoice = ReturnType<typeof useMeetingVoice>;

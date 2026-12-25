@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { AnswerTables } from "../../../components/ai/AiAnswerView";
 import { Loading } from "../../../components/ui/Loading";
@@ -6,7 +6,8 @@ import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { childrenOf, complete, isEnded, isSkipped, missingWith, readTime, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting } from "../../../lib/meeting";
+import { childrenOf, complete, followStyles, isEnded, isSkipped, missingWith, readTime, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting } from "../../../lib/meeting";
+import { useMeetingVoice } from "../../../lib/meetingVoice";
 import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { can, useMe } from "../../../lib/session";
@@ -16,7 +17,7 @@ import page from "../../../components/ui/Page.module.css";
 import table from "../../../components/ui/Table.module.css";
 import { AgentCards, Insight, OpsInline, pickMetrics, Timeline, useClock } from "./Stage";
 import { Compare } from "./Compare";
-import { Asked, Follow, Past } from "./Rounds";
+import { AskBox, Asked, Past } from "./Rounds";
 import { useStyleCard } from "./styleCard";
 import stage from "./Stage.module.css";
 import styles from "./Meeting.module.css";
@@ -34,41 +35,46 @@ export function MeetingPage() {
 
 function Room({ agent }: { agent: AiAgent }) {
   const c = useAiConversation(aiApi, agent.agentCd, "meeting");
-  const [text, setText] = useState("");
-  const turn = c.turns.at(-1), run = turn?.run, done = isDone(run);
-  const samples = examplesOf(agent);
-  const [wide, setWide] = useState(false);
-
-  const start = (e: FormEvent) => {
-    e.preventDefault();
-    if (text.trim() && !c.busy) c.ask(text);
-  };
+  const turn = c.turns.at(-1), run = turn?.run, done = isDone(run), told = done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED");
+  const samples = examplesOf(agent), [wide, setWide] = useState(false), now = useRef<HTMLDivElement>(null);
+  // 앞 회차에서 견준 상품과, 이미 붙여 물은 상품. 하나면 저절로 붙이고 사람이 뗄 수 있다
+  const asked = turn?.context?.targetNo ?? null, styleNos = [...new Set([...(asked ? [asked] : []), ...followStyles(c.turns.map((t) => t.run?.answer))])];
+  const [picked, setPicked] = useState<{ at?: string; no: string | null }>({ no: null });
+  const styleNo = picked.at === turn?.key && turn ? picked.no : asked ?? (styleNos.length === 1 ? styleNos[0] : null);
+  // 말로 시작한 회의의 답만 저절로 읽는다. 글로만 묻거나 새로고침으로 다시 열린 답은 읽지 않는다
+  const spoke = useRef(false), waiting = useRef(false);
+  const v = useMeetingVoice({ busy: c.busy, onSend: (t) => { const ok = !!c.ask(t, turn && styleNo ? { screenCd: "STYLE_DETAIL", targetNo: styleNo } : undefined); waiting.current = ok && spoke.current; return ok; } });
+  const { saying } = v, voice = { ...v, press: () => { spoke.current = true; v.press(); } };
+  useEffect(() => {
+    if (c.busy || !told || !waiting.current) return;
+    waiting.current = false;
+    v.read(now.current);
+  });
+  useEffect(() => {   // 지금 읽는 문장을 화면에서 짚는다
+    now.current?.querySelectorAll("[data-say]").forEach((e) => e.toggleAttribute("data-saying", !!saying && (e.textContent ?? "").replace(/\s+/g, " ").trim() === saying));
+  }, [saying]);
+  const box = (children?: ReactNode) => <AskBox v={voice} again={!!turn} busy={c.busy} styleNos={turn ? styleNos : []} styleNo={turn ? styleNo : null} onStyle={(no) => setPicked({ at: turn?.key, no })} onSend={v.send} onRead={told ? () => v.read(now.current) : undefined}>{children}</AskBox>;
 
   return (
     <>
       <div className={stage.headLine} data-wide={wide ? "" : undefined}>
         <h1 className={page.title}>{TEXT.title}</h1>
-        <button type="button" className={page.toolSmall} aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? TEXT.narrow : TEXT.wide}</button>
-        {turn && c.busy && turn.runNo && <button type="button" className={page.toolSmall} disabled={turn.canceling} onClick={c.cancel}>{turn.canceling ? "취소하는 중…" : "취소"}</button>}
-        {turn && <button type="button" className={page.search} disabled={c.busy} onClick={() => { setText(""); c.reset(); }}>{c.busy ? "정리하는 중…" : "새 회의"}</button>}
+        <div className={page.buttons}>
+          {turn && c.busy && turn.runNo && <button type="button" className={page.toolSmall} disabled={turn.canceling} onClick={c.cancel}>{turn.canceling ? "취소하는 중…" : "취소"}</button>}
+          {turn && <button type="button" className={page.toolSmall} disabled={c.busy} onClick={() => { v.stop(); v.discard(); spoke.current = false; c.reset(); }}>{c.busy ? "정리하는 중…" : "새 회의"}</button>}
+          <button type="button" className={page.toolSmall} aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? TEXT.narrow : TEXT.wide}</button>
+        </div>
       </div>
       {!turn && <p className={form.small} role="note">{TEXT.note}</p>}
-      {!turn && <form className={page.filters} aria-label="회의 시작" onSubmit={start}>
-            <ul className={styles.starts} aria-label="회의 고르기">
-              {START.filter(([, i]) => samples[i]).map(([name, i]) => <li key={name}><button type="button" className={page.toolSmall} onClick={() => setText(samples[i])}>{name}</button></li>)}
-            </ul>
-            <label className={form.field}>
-              <span>무엇을 볼까요?</span>
-              <textarea className={form.control} rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} required />
-            </label>
-            <div className={page.buttons}><button type="submit" className={page.search} disabled={!text.trim()}>회의 시작</button></div>
-      </form>}
-
+      {!turn && box(
+        <ul className={styles.starts} aria-label="회의 고르기">
+          {START.filter(([, i]) => samples[i]).map(([name, i]) => <li key={name}><button type="button" className={page.toolSmall} onClick={() => v.setDraft(samples[i])}>{name}</button></li>)}
+        </ul>)}
       {turn && (
         <ol className={stage.rounds} aria-label="회차">
           {c.turns.map((t, i) => (
             <li key={t.key} aria-label={TEXT.round(i + 1)}>
-              {i < c.turns.length - 1 ? <Past turn={t} no={i + 1}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now c={c} turn={t} no={i + 1} follow={!c.busy && (done || t.error) && <Follow key={turn.key} answers={c.turns.map((t) => t.run?.answer)} last={turn.context?.targetNo ?? undefined} onSend={(q, no) => c.ask(q, no ? { screenCd: "STYLE_DETAIL", targetNo: no } : undefined)} />} />}
+              {i < c.turns.length - 1 ? <Past turn={t} no={i + 1}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now c={c} turn={t} no={i + 1} box={now} ask={box()} />}
             </li>
           ))}
         </ol>
@@ -79,11 +85,11 @@ function Room({ agent }: { agent: AiAgent }) {
 }
 
 /** 지금 회차: 사람의 질문을 크게, 그 아래에 조사와 결론 */
-function Now({ c, turn, no, follow }: { c: ReturnType<typeof useAiConversation>; turn: AiTurn; no: number; follow: ReactNode }) {
-  const run = turn.run, done = isDone(run), box = useRef<HTMLDivElement>(null);
+function Now({ c, turn, no, box, ask }: { c: ReturnType<typeof useAiConversation>; turn: AiTurn; no: number; box: RefObject<HTMLDivElement | null>; ask: ReactNode }) {
+  const run = turn.run, done = isDone(run);
   useEffect(() => {
     if (no > 1) box.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [no]);
+  }, [no, box]);
   return (
     <div className={`${styles.body} ${stage.now}`} ref={box}>
       <Asked no={no} question={turn.question} styleNo={turn.context?.targetNo} />
@@ -95,11 +101,11 @@ function Now({ c, turn, no, follow }: { c: ReturnType<typeof useAiConversation>;
       {!turn.error && (
         <>
           <Stage key={turn.runNo ?? "wait"} run={run} runNo={turn.runNo} question={`${turn.question} ${turn.context?.targetNo ?? ""}`} done={done} again={no > 1} />
-          {follow}
+          {ask}
           {done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED") && <Report run={run!} />}
         </>
       )}
-      {turn.error && follow}
+      {turn.error && ask}
     </div>
   );
 }

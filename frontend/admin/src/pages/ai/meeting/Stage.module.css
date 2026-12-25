@@ -664,27 +664,123 @@
   color: var(--c-text-sub);
 }
 
-.follow {
+/* 묻는 칸: 말과 글을 한 자리에서. 테두리의 색으로 누구 차례인지도 보인다 */
+.askBox {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sp10);
-  margin-bottom: var(--sp20);
   padding: var(--sp20) var(--sp25);
   background: var(--c-surface);
   border: 2px solid var(--c-hero-from);
 }
 
-.follow textarea {
+.askBox form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp10);
+}
+
+.askBox textarea {
   font-size: var(--fs21);
 }
 
-.follow fieldset {
+.askBox fieldset {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp10);
+  gap: var(--sp10) var(--sp20);
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.askBox[data-voice="listening"] {
+  border: 6px solid var(--c-error);
+}
+
+.askBox[data-voice="reading"] {
+  border: 6px solid var(--c-series-1);
+}
+
+.askRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp15);
+  align-items: stretch;
+}
+
+.askRow > label {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.mic {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp05);
+  align-items: center;
+  justify-content: center;
+  min-width: 170px;
+  padding: var(--sp10) var(--sp20);
+  font: inherit;
+  font-size: var(--fs18);
+  font-weight: 700;
+  color: var(--c-on-hero);
+  cursor: pointer;
+  background: var(--c-hero-from);
+  border: 0;
+}
+
+.mic svg {
+  width: 40px;
+  height: 40px;
+}
+
+.mic:disabled {
+  color: var(--c-text-sub);
+  cursor: default;
+  background: var(--c-surface-alt);
+}
+
+.mic[aria-pressed="true"] {
+  background: var(--c-error);
+}
+
+.who2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp15);
+  align-items: center;
+  margin: 0;
+  font-size: var(--fs28);
+  font-weight: 700;
+}
+
+.who2:empty {
+  display: none;
+}
+
+.who2 b {
+  padding: 2px var(--sp10);
+  font-size: var(--fs20);
+  color: var(--c-on-hero);
+  background: var(--c-hero-from);
+}
+
+.who2 span {
+  flex-basis: 100%;
+  font-size: var(--fs24);
+  font-weight: 400;
+}
+
+.who2 small {
+  font-size: var(--fs16);
+  font-weight: 400;
+}
+
+/* 지금 읽는 문장 */
+.now [data-saying] {
+  outline: 4px solid var(--c-series-4);
+  outline-offset: 4px;
 }
 
 .subject {
