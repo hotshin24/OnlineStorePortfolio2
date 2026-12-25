@@ -36,7 +36,7 @@ const fakeVoice = () => {
   Object.defineProperty(w, "speechSynthesis", { configurable: true, value: { getVoices: () => [{ name: "Yuna", lang: "ko-KR", localService: true }], cancel() { talking = 0; },
     speak(u: { text: string; onend?: () => void }) {
       if (live) log.both++;
-      const mine = (talking = Math.random() + 1), ms = Math.max(1200, u.text.length * 130);
+      const mine = (talking = Math.random() + 1), ms = Math.max(1200, u.text.length * 145);
       log.spoken.push({ at: Date.now(), ms, text: u.text });
       setTimeout(() => { if (talking === mine) { talking = 0; u.onend?.(); } }, ms);
     } } });
@@ -140,6 +140,7 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     expect(posts.filter((p) => p.url !== "/api/admin/ai/runs"), "질문 말고 보낸 것이 없다").toEqual([]);
     expect(out.filter((u) => new URL(u).origin !== new URL(ADMIN).origin && !u.startsWith("data:") && !u.startsWith("blob:")), "바깥으로 나간 요청").toEqual([]);
     const v = await log();
+    writeFileSync(test.info().outputPath("voice.json"), JSON.stringify({ began, ...v }, null, 1));   // 영상에 기기의 목소리를 입힐 때 쓰는 때와 글
     expect(v.local, "이 컴퓨터 안에서만 알아듣게").toEqual([true, true]);
     expect(v.both, "듣기와 읽기가 겹치지 않는다").toBe(0);
     // DB: 같은 대화의 두 실행. 2차는 두 에이전트만 불렀고, 승인된 요청은 없다
@@ -156,7 +157,6 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     await expect(turns.getByRole("listitem").nth(1)).toContainText("지금 보는 실행");
     await page.waitForTimeout(1500);
     await s.shot("관제_회차");
-    writeFileSync(test.info().outputPath("voice.json"), JSON.stringify({ began, ...v }, null, 1));
     s.save();
     await cx.close();
   });
