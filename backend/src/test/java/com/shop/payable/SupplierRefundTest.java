@@ -125,6 +125,9 @@ class SupplierRefundTest extends PayableTestSupport {
         assertThat(d.get("legalDueDt").toString()).isEqualTo(due);
         assertThat(d).containsEntry("lateInterestArisen", true);
         assertThat(jdbc.queryForList("SELECT STATUS_CHANGE_REASON_CN FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER_PAYMENT' AND AFTER_STATUS_CD = 'PAID' ORDER BY STATUS_HIST_ID DESC LIMIT 1", String.class).getFirst()).contains(due).contains("지난 대금");
+        assertThat(checkRules.sample("PAYABLE_LEGAL_OVERDUE", 10)).as("서로 지우고 남은 94장 값도 기한이 지났으므로 매일 검증이 알린다").hasSize(1);
+        jdbc.update("UPDATE SCM_RECEIPT SET ARRIVED_AT = ? WHERE RECEIPT_NO = ?", NOW.minusHours(1), rc);   // 끝난 뒤의 전체 확인은 이 시험이 일부러 어긋낸 날짜를 되돌리고 본다
+        jdbc.update("UPDATE SCM_DELIVERY_RECEIPT SET RECEIVED_AT = ? WHERE DELIVERY_RECEIPT_ID = ?", NOW.minusHours(1), delivery(rc));
     }
 
     // ---------------------------------------------------------------- 도우미
