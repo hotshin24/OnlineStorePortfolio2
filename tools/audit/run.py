@@ -44,16 +44,17 @@ def documents(L):
         rows = [l.rstrip('\n').split('\t') for l in open(t.name, encoding='utf-8')][1:]
     said = o.getvalue(); n = sum(int(x) for x in re.findall(r'(?:테이블|칸|설명|문장|UK·IX|선|상자|파일) (\d+)', said.split('문서별')[1])); out = []
     for doc, kind, table, col, a, b in rows:
+        if kind == 'SQL로 옮기지 않은 문장': continue      # constraints가 센다. 같은 것을 두 번 세지 않는다
         known = kind.startswith('공통 컬럼 설명'); src = 'tools/pdfgen' if doc == '설계 원본' else paths.get(doc.split(' ')[0]) or paths.get(doc.replace('ERD ', '전체_ERD.'))
         out.append(finding('documents', f'{doc}: {kind}', table, col, 'KNOWN' if known else 'MISMATCH', [dict(path=src or doc, line=None, value=a), L.ddl(table, col, b)], '공통 칸의 설명은 생성기가 한 문장으로 적는다 (IM-14 A)' if known else ''))
     for dom, k in re.findall(r'([가-힣]+) (\d+)', re.search(r'없는 테이블: (.*?) \(모두', said).group(1)): out.append(finding('documents', '견줄 DDL이 없는 2~4차 테이블', result='NOT_CHECKED', note=f'{dom} {k}개', status='UNKNOWN'))
     return n, out
 
 
-def migrations(L):
-    """설계 원본에서 다시 만든 시드·정책값과 V 파일, 앱이 읽는 정책 키"""
+def policies(L):
+    """공통코드 시드의 정책값과 앱·프로시저가 읽는 키"""
     import codes, policy_check
-    err, unread, head = policy_check.check([g for g in codes.collect()[0]]); err = [e for e in err if not e.startswith('AI_POLICY.')]      # AI 정책은 V29에 따로 있어 이 모음에 없다
+    err, unread, head = policy_check.check(codes.collect()[0]); err = [e for e in err if not e.startswith('AI_POLICY.')]      # AI 정책은 V29에 따로 있어 이 모음에 없다
     out = [finding('policies', '정책값과 코드', evidence=[dict(path='backend/src/main/java/com/shop/common/code/PolicyKey.java', line=None, value='')], note=e) for e in err + unread]
     return int(re.search(r'시드 정책값 (\d+)', head).group(1)), out + [finding('policies', 'AI 정책값', result='NOT_CHECKED', note='이 검사가 읽는 시드 모음에 AI_POLICY가 없다. verify.py가 따로 견준다')]
 
@@ -84,7 +85,7 @@ def constraints(L):
 
 
 CHECKS = [('documents', '설계 원본·정의서·ERD와 DDL', documents, '문서끼리 같은지만 본다. 설계가 알맞은지, PDF가 다시 만들어졌는지는 보지 않는다'),
-          ('policies', '정책값과 코드', migrations, '키, 단위, 허용 범위만 본다. 값이 업무에 맞는지, 정책 문장끼리 부딪히는지는 보지 않는다'),
+          ('policies', '정책값과 코드', policies, '키, 단위, 허용 범위만 본다. 값이 업무에 맞는지, 정책 문장끼리 부딪히는지는 보지 않는다'),
           ('mysql', 'MySQL에서 만들 수 있는 설계인가', mysql_rules, '실제로 만들어 보지는 않는다. 그것은 DB 시험이 한다'),
           ('constraints', '규칙 문장이 DB 제약이 되었나', constraints, '앱과 매일 검증에 맡긴 규칙이 정말 구현됐는지 모른다. 잠금 순서와 교착도 보지 않는다')]
 
