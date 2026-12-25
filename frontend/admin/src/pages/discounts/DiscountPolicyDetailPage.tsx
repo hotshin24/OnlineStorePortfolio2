@@ -12,7 +12,7 @@ import { isApiError } from "../../lib/api";
 import { benefitText, costText, fetchPolicy, issuedText, targetName, usageText, who, type PolicyAction } from "../../lib/discounts";
 import { errorText } from "../../lib/errors";
 import { dateTime, num, won } from "../../lib/format";
-import { DecideDialog, GrantDialog, RevokeRequestDialog, StopDialog } from "./DiscountDialogs";
+import { ChangeDialog, DecideDialog, GrantDialog, RevokeRequestDialog, StopDialog } from "./DiscountDialogs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -38,6 +38,8 @@ export function DiscountPolicyDetailPage() {
     a in d.actions && <button key={a} type="button" className={styles.toolSmall} disabled={why(a) !== null} aria-describedby={why(a) === null ? undefined : `why-${a}`} onClick={() => setOpen(a)}>{text}</button>;
   const blocked = (list: [PolicyAction, string][]) => list.map(([a, text]) => why(a) && <p key={a} id={`why-${a}`} className={`${form.small} ${own.why}`}>{text}: {why(a)}</p>);
   const dialog = { d, onClose: () => setOpen(null), onDone: (t: string) => { setNotice(t); setOpen(null); } };
+  // 시작한 뒤에는 고칠 수 있는 칸이 적은 창으로 (서버가 둘 중 하나만 허락한다)
+  const running = d.actions.change === null;
   const stopText = p.useYn === "Y" ? "사용 중지" : "남은 쿠폰 거두기";
   const canStop = p.useYn === "Y" || (p.issuedCouponRevokedYn === "Y" && d.availableCouponCnt > 0);
 
@@ -82,8 +84,8 @@ export function DiscountPolicyDetailPage() {
           </SectionCard>
         )}
 
-        <SectionCard title="혜택과 발급" tools={<>{"update" in d.actions && (why("update") === null ? <Link to={`/discounts/${p.discountPolicyNo}/edit`} className={styles.toolSmall}>고치기</Link> : button("update", "고치기"))}{button("grant", "쿠폰 지급")}</>}>
-          {blocked([["update", "고치기"], ["grant", "쿠폰 지급"]])}
+        <SectionCard title="혜택과 발급" tools={<>{running ? button("change", "고치기") : "update" in d.actions && (why("update") === null ? <Link to={`/discounts/${p.discountPolicyNo}/edit`} className={styles.toolSmall}>고치기</Link> : button("update", "고치기"))}{button("grant", "쿠폰 지급")}</>}>
+          {blocked([...(running ? [] : [["update", "고치기"] as [PolicyAction, string]]), ["grant", "쿠폰 지급"]])}
           <InfoList rows={[
             ["정책 번호", p.discountPolicyNo], ["종류", label(DISCOUNT_TYPE, p.discountPolicyTypeCd)], ["혜택", benefitText(p)], ["최소 구매 금액", p.minPurchaseAmt ? won(p.minPurchaseAmt) : "없음"],
             ["함께 쓰기", `등급 할인 ${p.gradeDiscountStackableYn === "Y" ? "됨" : "안 됨"} · 임직원 할인 ${p.employeeDiscountStackableYn === "Y" ? "됨" : "안 됨"}`],
@@ -119,6 +121,7 @@ export function DiscountPolicyDetailPage() {
       </div>
       {(open === "approve" || open === "reject") && pending && <DecideDialog {...dialog} pending={pending} reject={open === "reject"} />}
       {open === "revokeRequest" && <RevokeRequestDialog {...dialog} />}
+      {open === "change" && <ChangeDialog {...dialog} />}
       {open === "stop" && <StopDialog {...dialog} />}
       {open === "grant" && <GrantDialog {...dialog} />}
     </>

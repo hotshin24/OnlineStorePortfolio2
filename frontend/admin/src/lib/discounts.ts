@@ -26,7 +26,7 @@ export type Approval = {
   requestedByAdminUserId: number; requestedByAdminNm: string | null; requestedAt: string; requestReasonDesc: string; discountCostBasisCd: string; maxDiscountCostAmt: number | null;
   decidedByAdminUserId: number | null; decidedByAdminNm: string | null; decidedAt: string | null; rejectionReasonCd: string | null; decisionCommentDesc: string | null;
 };
-export type PolicyAction = "update" | "revokeRequest" | "stop" | "grant" | "approve" | "reject";
+export type PolicyAction = "update" | "change" | "revokeRequest" | "stop" | "grant" | "approve" | "reject";
 export type PolicyDetail = { policy: Policy; targets: PolicyTarget[]; approvals: Approval[]; availableCouponCnt: number; actions: Partial<Record<PolicyAction, string | null>> };
 export type PolicyPage = { page: number; size: number; totalCnt: number; items: Policy[] };
 export type Checked = { approvalRequired: boolean; approvalTriggerCd: string | null; costBasisCd: string; maxDiscountCostAmt: number | null };
@@ -48,6 +48,9 @@ export const fetchPolicy = (no: string): Promise<PolicyDetail> => adminCall(at(n
 export const checkPolicy = (p: PolicyInput) => send<Checked>("POST", `${BASE}/check`, p);
 export const createPolicy = (p: PolicyInput) => send<PolicyDetail>("POST", BASE, p);
 export const updatePolicy = (no: string, rowVer: number, policy: PolicyInput) => send<PolicyDetail>("PUT", at(no), { rowVer, policy });
+/** 시작한 할인 고치기. 바꾸지 않은 칸도 지금 값을 보내고, 대상을 건드리지 않았으면 null */
+export type RunningInput = Pick<PolicyInput, "managementNm" | "customerDisplayNm" | "noticeDesc" | "endAt" | "maxIssueQty" | "budgetAmt"> & { targets: TargetInput[] | null };
+export const changePolicy = (no: string, rowVer: number, policy: RunningInput) => send<PolicyDetail>("POST", at(no, "/change"), { rowVer, policy });
 export const approvePolicy = (no: string, rowVer: number, comment: string) => send<PolicyDetail>("POST", at(no, "/approve"), { rowVer, comment: comment.trim() || null });
 export const rejectPolicy = (no: string, rowVer: number, reasonCd: string, comment: string) => send<PolicyDetail>("POST", at(no, "/reject"), { rowVer, reasonCd, comment: comment.trim() });
 export const revokeRequest = (no: string, rowVer: number) => send<PolicyDetail>("POST", at(no, "/revoke-request"), { rowVer });
@@ -125,6 +128,12 @@ export function inputOf(f: PolicyForm, requestReason = ""): PolicyInput {
     targets: f.targets.map(({ targetTypeCd, inclusionTypeCd, targetId: id, exclusionReasonCd }) => ({ targetTypeCd, inclusionTypeCd, targetId: id, exclusionReasonCd })), requestReason: requestReason.trim() || null,
   };
 }
+export function runningInputOf(f: PolicyForm, withTargets: boolean): RunningInput {
+  const { managementNm, customerDisplayNm, noticeDesc, endAt, maxIssueQty, budgetAmt, targets } = inputOf(f);
+  return { managementNm, customerDisplayNm, noticeDesc, endAt, maxIssueQty, budgetAmt, targets: withTargets ? targets : null };
+}
+/** 두 때의 값이 다른 칸의 이름 (남이 먼저 고쳤을 때 알림) */
+export const changedLabels = (a: PolicyForm, b: PolicyForm) => (Object.keys(FORM_LABEL) as (keyof PolicyForm)[]).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => FORM_LABEL[k]);
 const INT = /^[\d,]+$/;
 /** 확인을 부르기 전에 빈 칸과 숫자 모양만 본다. 규칙은 서버가 본다 */
 export function blanks(f: PolicyForm): string[] {

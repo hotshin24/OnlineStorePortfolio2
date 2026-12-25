@@ -3,8 +3,9 @@ import { MemoField, SelectField } from "../../components/ui/DialogParts";
 import { FormDialog } from "../../components/ui/FormDialog";
 import { InfoList } from "../../components/ui/InfoList";
 import { COUPON_GRANT_RESULT, DISCOUNT_APPROVAL_TRIGGER, DISCOUNT_REJECTION_REASON, DISCOUNT_STOP_REASON, label } from "../../config/codes";
-import { approvePolicy, benefitText, costText, grantCoupon, rejectPolicy, revokeRequest, stopPolicy, useDiscountAction, type Approval, type Granted, type PolicyDetail } from "../../lib/discounts";
+import { approvePolicy, benefitText, changedLabels, changePolicy, costText, formOf, grantCoupon, rejectPolicy, revokeRequest, runningInputOf, stopPolicy, useDiscountAction, type Approval, type Granted, type PolicyDetail, type PolicyForm } from "../../lib/discounts";
 import { num, shortDateTime } from "../../lib/format";
+import { TargetEditor } from "./TargetEditor";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -75,6 +76,45 @@ export function StopDialog({ d, onClose, onDone }: Props) {
           </label>
         </>
       )}
+    </FormDialog>
+  );
+}
+
+/**
+ * 시작한 할인 고치기 (PM-37 A, PM-169 A). 할인 내용과 회원 조건은 칸이 없다. 결재가 필요한 변경은 서버가 거절한다.
+ * 모든 칸을 함께 보내므로, 여는 사이 남이 고쳤으면 달라진 칸을 보이고 확인을 받은 뒤에만 보낸다.
+ */
+export function ChangeDialog({ d, onClose, onDone }: Props) {
+  const p = d.policy;
+  const [seen, setSeen] = useState(d);
+  const [f, setF] = useState<PolicyForm>(() => formOf(d));
+  const [withTargets, setWithTargets] = useState(false);
+  const m = useDiscountAction(() => changePolicy(p.discountPolicyNo, seen.policy.rowVer, runningInputOf(f, withTargets)), () => onDone("고쳤습니다. 고객에게 바로 적용됩니다."));
+  const set = (k: keyof PolicyForm) => (v: string) => setF({ ...f, [k]: v });
+  const line = (k: "managementNm" | "customerDisplayNm" | "maxIssueQty" | "budgetAmt", text: string, maxLength: number) => (
+    <label className={form.field}><span>{text}</span><input className={form.control} value={f[k]} maxLength={maxLength} onChange={(e) => set(k)(e.target.value)} autoComplete="off" inputMode={k === "maxIssueQty" || k === "budgetAmt" ? "numeric" : undefined} /></label>
+  );
+  const stale = seen.policy.rowVer !== p.rowVer;
+  const diff = stale ? changedLabels(formOf(seen), formOf(d)) : [];
+  const whole = (v: string) => /^[\d,]+$/.test(v.trim());
+  const ok = !stale && f.managementNm.trim() !== "" && f.customerDisplayNm.trim() !== "" && f.endAt !== "" && (p.maxIssueQty === null || whole(f.maxIssueQty)) && (p.budgetAmt === null || whole(f.budgetAmt));
+  return (
+    <FormDialog id="discount-change" title="시작한 할인 고치기" okText="고치기" ok={ok} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+      <p className={styles.lead}>할인 내용과 회원 조건은 바꿀 수 없습니다. 결재가 필요한 변경이면 저장되지 않습니다.</p>
+      {stale && (
+        <div className={form.alert} role="alert">
+          <p>다른 관리자가 먼저 고쳤습니다. {diff.length > 0 ? `달라진 칸: ${diff.join(", ")}.` : "이 창의 칸은 달라지지 않았습니다."}</p>
+          <button type="button" className={styles.toolSmall} onClick={() => setSeen(d)}>확인했고, 내가 쓴 값으로 저장하겠습니다</button>
+        </div>
+      )}
+      {line("managementNm", "관리 이름 (필수)", 100)}
+      {line("customerDisplayNm", "고객 표시 이름 (필수)", 50)}
+      <MemoField label="유의 사항" value={f.noticeDesc} onChange={set("noticeDesc")} maxLength={667} />
+      <label className={form.field}><span>발급 종료 (필수)</span><input type="datetime-local" className={form.control} value={f.endAt} onChange={(e) => set("endAt")(e.target.value)} /></label>
+      {p.maxIssueQty !== null && line("maxIssueQty", `총 발급 수 (필수, 지금 ${num(p.maxIssueQty)}에서 늘리기만 됨)`, 13)}
+      {p.budgetAmt !== null && line("budgetAmt", "예산 (필수)", 20)}
+      <label className={form.check}><input type="checkbox" checked={withTargets} onChange={(e) => { setWithTargets(e.target.checked); if (!e.target.checked) setF({ ...f, targets: formOf(d).targets }); }} />대상 상품도 고치기</label>
+      {withTargets && <TargetEditor value={f.targets} onChange={(targets) => setF({ ...f, targets })} />}
     </FormDialog>
   );
 }

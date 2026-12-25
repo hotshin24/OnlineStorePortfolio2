@@ -229,6 +229,37 @@ test("고치기: 서버가 막은 정책은 폼을 열지 않고 까닭을 보�
   await expect(btn(page, "확인하기")).toHaveCount(0);
 });
 
+test("시작한 할인 고치기: 적은 칸만 있고, 남이 먼저 고쳤으면 확인한 뒤에만 보내고, 결재가 필요하면 까닭이 남는다", async ({ page }) => {
+  const started = { ...running, policy: { ...running.policy, maxIssueQty: 1000, budgetAmt: null }, actions: { ...running.actions, update: "이미 시작한 정책입니다.", change: null } };
+  let now: object = started;
+  const { sent } = await setup(page, ALL, () => now, (s, n) => {
+    if (n === 1) {
+      now = { ...started, policy: { ...started.policy, rowVer: 5, maxIssueQty: 1500 } };
+      return { status: 409, body: { code: "ROW_VERSION_CONFLICT", detail: "x" } };
+    }
+    return n === 2 ? { status: 409, body: { code: "DISCOUNT_POLICY_STATE", detail: "결재가 필요한 변경입니다." } } : undefined;
+  });
+  await go(page, `/${NO}`);
+  await btn(page, "고치기").click();
+  const d = dialog(page), ok = d.getByRole("button", { name: "고치기", exact: true });
+  await expect(d.getByRole("textbox", { name: /할인율|예산/ })).toHaveCount(0);
+  await d.getByRole("textbox", { name: /^총 발급 수/ }).fill("2,000");
+  await ok.click();
+  await expect(d.getByText("달라진 칸: 총 발급 수.")).toBeVisible();
+  await expect(ok).toBeDisabled();
+  await d.getByRole("button", { name: "확인했고, 내가 쓴 값으로 저장하겠습니다" }).click();
+  await ok.click();
+  await expect(d.getByText("결재가 필요한 변경입니다.", { exact: true })).toBeVisible();
+  await expect(d.getByRole("textbox", { name: /^총 발급 수/ })).toHaveValue("2,000");
+  await d.getByRole("checkbox", { name: "대상 상품도 고치기" }).check();
+  await d.getByRole("button", { name: /빼기$/ }).click();
+  await ok.click();
+  await expect(page.getByText("고쳤습니다. 고객에게 바로 적용됩니다.")).toBeVisible();
+  expect(sent.map((s) => [s.path, s.body.rowVer])).toEqual([[`/${NO}/change`, 4], [`/${NO}/change`, 5], [`/${NO}/change`, 5]]);
+  expect(sent[0].body.policy).toEqual({ managementNm: policy.managementNm, customerDisplayNm: "Knit 10% off", noticeDesc: null, endAt: expect.stringContaining("2026-12-31T23:59"), maxIssueQty: 2000, budgetAmt: null, targets: null });
+  expect((sent[2].body.policy as { targets: unknown[] }).targets).toEqual([]);
+});
+
 test("중지: 준 쿠폰까지 거두려면 정책 번호를 따라 써야 한다", async ({ page }) => {
   const { sent } = await setup(page, ALL, () => running);
   await go(page, `/${NO}`);
