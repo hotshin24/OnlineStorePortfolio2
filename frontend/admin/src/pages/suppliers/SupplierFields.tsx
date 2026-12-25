@@ -1,5 +1,5 @@
 import { SelectField } from "../../components/ui/DialogParts";
-import { COMPANY_SIZE, COUNTRY, PAYMENT_TERM, PRODUCTION_METHOD } from "../../config/codes";
+import { COMPANY_SIZE, countriesWith, PAYMENT_TERM, PRODUCTION_METHOD } from "../../config/codes";
 import type { Contact, SupplierTerms } from "../../lib/suppliers";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -50,7 +50,7 @@ export function TermsFields({ value: d, onChange }: { value: TermsDraft; onChang
         <div className={styles.dialogForm}>
           <p className={form.small}>통화는 원화, 인도 조건은 국내 납품입니다. 지금은 다른 조건을 고를 수 없습니다.</p>
           <SelectField label="기본 생산 방식 (필수)" value={d.defaultProductionMethodCd} onChange={(v) => set("defaultProductionMethodCd", v)} list={PRODUCTION_METHOD} empty="고르세요" />
-          <SelectField label="생산 국가" value={d.productionCountryCd} onChange={(v) => set("productionCountryCd", v)} list={COUNTRY} />
+          <SelectField label="생산 국가" value={d.productionCountryCd} onChange={(v) => set("productionCountryCd", v)} list={countriesWith([d.productionCountryCd])} />
           <SelectField label="결제 조건 (필수)" value={d.paymentTermCd} onChange={(v) => set("paymentTermCd", v)} list={PAYMENT_TERM} empty="고르세요" />
           {number("paymentDayCnt", "지급 일수 (필수)")}
           <SelectField label="세금계산서 발행일 약정" value={d.taxInvoiceAgreedDayNo} onChange={(v) => set("taxInvoiceAgreedDayNo", v)} list={INVOICE_DAYS} empty="약정 없음" />

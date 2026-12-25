@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { SelectField } from "../../components/ui/DialogParts";
 import { Loading } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
-import { COUNTRY, label, PAYMENT_TERM, PRODUCTION_METHOD, WAREHOUSE } from "../../config/codes";
+import { countriesWith, COUNTRY, label, PAYMENT_TERM, PRODUCTION_METHOD, WAREHOUSE } from "../../config/codes";
 import { errorText } from "../../lib/errors";
 import { daysAgo, num } from "../../lib/format";
 import { createOrder, editOrder, fetchOrderStyle, fetchPurchaseOrder, orderStep, uploadOrderDocument, useOrderAction, type OrderDetail, type OrderForm, type OrderStyle } from "../../lib/purchaseOrders";
@@ -120,7 +120,7 @@ function OrderEditor({ o, first }: { o?: OrderDetail; first?: OrderStyle }) {
             {find.error ? <p className={form.alert} role="alert">{errorText(find.error)}</p> : null}
             {style && <p role="status">{style.styleNm} ({style.styleNo}). 고시한 제조국: {style.manufacturingCountry?.length ? style.manufacturingCountry.map((c) => label(COUNTRY, c)).join(", ") : "없음"}</p>}
             <SelectField label="생산 방식" value={v.method} onChange={(x) => set("method", x)} list={PRODUCTION_METHOD} empty="고르세요" />
-            <SelectField label="제조국" value={v.country} onChange={(x) => set("country", x)} list={COUNTRY} />
+            <SelectField label="제조국" value={v.country} onChange={(x) => set("country", x)} list={countriesWith([v.country, ...(style?.manufacturingCountry ?? [])])} />
             {notInNotice && <p className={form.notice}>상품 고시의 제조국에 없는 나라입니다. 상품 정보를 먼저 고치지 않으면 발주를 확정할 때 막힙니다.</p>}
             {text("supplierStyleNo", "협력사 품번", 30)}
           </div>

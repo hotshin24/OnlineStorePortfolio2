@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { nowLocal } from "../../lib/format";
 import { Select } from "./Select";
 import form from "./Form.module.css";
 import styles from "./Page.module.css";
@@ -47,3 +48,19 @@ export function DialogActions({ busy, ok, okText, onCancel, formId }: { busy: bo
     </>
   );
 }
+
+/** 일시 칸 (4차 입고 처리 창에서 옮김). 지금보다 뒤는 고를 수 없다. 앞뒤 순서를 초까지 따지는 일시는 seconds */
+export const DateTimeField = ({ label, value, onChange, seconds }: { label: string; value: string; onChange: (v: string) => void; seconds?: boolean }) => (
+  <label className={form.field}>
+    <span>{label}</span>
+    <input type="datetime-local" className={form.control} step={seconds ? 1 : undefined} max={nowLocal(seconds ? 19 : 16)} value={value} onChange={(e) => onChange(e.target.value)} />
+  </label>
+);
+
+/** PDF 고르기 (4차 입고 처리 창에서 옮김) */
+export const PdfField = ({ label, onChange }: { label: string; onChange: (f: File | null) => void }) => (
+  <label className={form.field}>
+    <span>{label}</span>
+    <input type="file" className={form.control} accept=".pdf,application/pdf" onChange={(e) => onChange(e.target.files?.[0] ?? null)} />
+  </label>
+);
