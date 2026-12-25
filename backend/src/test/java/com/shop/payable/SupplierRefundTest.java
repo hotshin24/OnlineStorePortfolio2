@@ -30,12 +30,12 @@ class SupplierRefundTest extends PayableTestSupport {
         assertThat(refundable(sp)).isEqualTo(114_000);
         long a = as(CLERK, () -> refunds.record(form(sp, 50_000, 55_000, "TX-1"), PDF));
         assertThat(refundable(sp)).isEqualTo(64_000);
-        code(CLERK, () -> payments.create(net(sp, ledgers(sp))), ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);   // 아직 합이 0이 아님
+        code(CLERK, () -> payments.create(net(sp, left(sp))), ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);   // 아직 합이 0이 아님
         as(CLERK, () -> refunds.record(form(sp, 64_000, 70_400, "TX-2"), PDF));
         assertThat(refundable(sp)).isZero();
-        code(CLERK, () -> payments.create(form(sp, 1, ledgers(sp))), ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);   // 보내는 지급으로는 만들 수 없음
+        code(CLERK, () -> payments.create(form(sp, 1, left(sp))), ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);   // 보내는 지급으로는 만들 수 없음
 
-        String p = as(CLERK, () -> payments.create(net(sp, ledgers(sp))));
+        String p = as(CLERK, () -> payments.create(net(sp, left(sp))));
         code(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("TAX_INVOICE", tax(), NOW.toLocalDate(), dec(10_000), null)); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 돌려받은 세액은 11,400원
         as(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("TAX_INVOICE", tax(), NOW.toLocalDate(), dec(11_400), null)); return null; });
         as(CLERK, () -> { payments.request(CLERK, p, ver(p), null); return null; });
@@ -48,7 +48,7 @@ class SupplierRefundTest extends PayableTestSupport {
         assertThat(((Map<?, ?>) d.get("actions")).containsKey("fail")).isFalse();
         code(BOSS, () -> { payments.fail(BOSS, p, ver(p), "돌아옴", true); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);
         code(CLERK, () -> { refunds.reverse(a); return null; }, ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 닫힌 줄은 뒤집지 못함
-        assertThat(ledgers(sp)).as("남은 줄 없음").isEmpty();
+        assertThat(left(sp)).as("남은 줄 없음").isEmpty();
         Map<String, Object> s = queries.settlement(sp, null).getFirst();
         assertThat(List.of(num(s, "netAmt"), num(s, "paidAmt"), num(s, "unpaidAmt"))).containsExactly(3_686_000L, 3_686_000L, 0L);
         assertThat(refunds.bankProof(a)).isEqualTo(PDF);
@@ -88,9 +88,9 @@ class SupplierRefundTest extends PayableTestSupport {
     @DisplayName("보관한 은행 증빙이 받을 때의 지문과 다르면 열지 않는다. PDF가 아니면 받지 않고 원장에도 남지 않는다")
     void evidence() {
         long sp = overpaid();
-        int n = ledgers(sp).size();
+        int n = left(sp).size();
         code(CLERK, () -> refunds.record(form(sp, 10_000, 10_000, "E"), "hello".getBytes()), ErrorCode.INVALID_REQUEST);
-        assertThat(ledgers(sp)).hasSize(n);
+        assertThat(left(sp)).hasSize(n);
         long a = as(CLERK, () -> refunds.record(form(sp, 10_000, 10_000, "E"), PDF));
         jdbc.update("UPDATE SCM_PURCHASE_LEDGER SET BANK_EVIDENCE_JSON = JSON_SET(BANK_EVIDENCE_JSON, '$.sha256', ?) WHERE PURCHASE_LEDGER_ID = ?", "00".repeat(32), a);
         code(CLERK, () -> refunds.bankProof(a), ErrorCode.PAYABLE_EVIDENCE_TAMPERED);
@@ -120,6 +120,9 @@ class SupplierRefundTest extends PayableTestSupport {
         as(BOSS, () -> { returns.approve(BOSS, v, rv(v), null); return null; });
         return sp;
     }
+
+    /** 아직 어느 지급에도 담기지 않은 줄 */
+    private List<Long> left(long sp) { return jdbc.queryForList("SELECT PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ? AND SUPPLIER_PAYMENT_ID IS NULL ORDER BY PURCHASE_LEDGER_ID", Long.class, sp); }
 
     private static RefundForm form(long sp, long amt, long received, String tx) { return new RefundForm(sp, "KRW", dec(amt), dec(received), NOW.minusHours(1), "OPERATING", tx, "1234"); }
 
