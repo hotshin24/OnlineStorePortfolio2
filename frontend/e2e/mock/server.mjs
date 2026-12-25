@@ -13,8 +13,8 @@ const sale = { ...detail, styleId: 2, styleNo: "MOCK002", styleNm: "Knit </scrip
   { ...color, styleColorId: 3, colorCd: "RD", colorDisplayNm: "Red", salePriceAmt: 100000, preorderYn: "Y", skus: [sku(23, "M", 100000, false)] }] };
 const ended = { ...detail, styleId: 3, styleNo: "MOCK003", saleState: "ENDED", colors: [{ ...color, saleState: "ENDED", skus: [sku(31, "M", 199000, false, "ENDED")] }] };
 // 컬러마다 다른 실측 (STB-106): Navy는 이 컬러만의 표, Cream은 없어서 스타일의 표
-const fit = { ...detail, styleId: 6, styleNo: "MOCK006", styleNm: "Mock Knit", sizeMeasurementJson: { XL: { 총장: 68 } }, itemNotice: { 제조국: "포르투갈" }, colors: [
-  { ...color, styleColorId: 61, colorCd: "NV", colorDisplayNm: "Navy", sizeMeasurementJson: { XL: { 총장: 66 } }, skus: [sku(61, "XL", 199000, false)] },
+const fit = { ...detail, styleId: 6, styleNo: "MOCK006", styleNm: "Mock Knit", sizeMeasurementJson: { XL: { TOTAL_LENGTH: 68 } }, itemNotice: { 제조국: "포르투갈" }, colors: [
+  { ...color, styleColorId: 61, colorCd: "NV", colorDisplayNm: "Navy", sizeMeasurementJson: { XL: { TOTAL_LENGTH: 66 } }, skus: [sku(61, "XL", 199000, false)] },
   { ...color, styleColorId: 62, colorCd: "CR", colorDisplayNm: "Cream", sizeMeasurementJson: null, skus: [sku(62, "XL", 199000, false)] }] };
 const cat = (pathKey, name, styleCnt, children = []) => ({ categoryId: 1, level: 1, pathKey, name, styleCnt, children });
 const routes = [
