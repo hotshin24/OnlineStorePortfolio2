@@ -83,7 +83,12 @@ PAY_RETIRED_AFTER = {('POINT_ACCRUAL_REASON', 'PURCHASE'): 'REVIEW', ('MISMATCH_
 PAY_LATE_NEW = ['WITHDRAWAL_MANUAL_CHECK_REASON']
 # 2026-12-13 PYC-216 A: 결제 수단 목록을 따라 쓰는 수단 범위 그룹에 생긴 외부 상품권 값은 새 그룹 값 뒤(101996)에서 받는다 (결제 수단 값 자체는 회원 그룹 1164)
 PAY_LATE_VALS2 = [('PAYMENT_METHOD_SCOPE', 'GIFT_CERTIFICATE'), ('PAYMENT_REFUND_REASON', 'CUSTOMER_WITHDRAWAL_REFUND'), ('REFUND_EXECUTION_REASON', 'CUSTOMER_WITHDRAWAL_REFUND')]  # PYC-218 A 101997·101998
+PAY_FIXED = {'PG_ENVIRONMENT': (2259, 106681)}  # 결제 블록의 값 번호가 모자라 2번의 번호표에서 받음 (정산 WC-462 A)
 for x in G:
+    if x[0] in PAY_FIXED:
+        GID[x[0]] = PAY_FIXED[x[0]][0]
+        for i, v in enumerate(x[7]): CODEID[(x[0], v[0])] = PAY_FIXED[x[0]][1] + i
+        continue
     if x[0] in PAY_LATE_NEW: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:

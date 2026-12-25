@@ -1531,3 +1531,12 @@ UNCONFIRMED_VALS = {('PAY_REFUND_REQUEST', 'PAYMENT_REFUND_REASON_CD', 'CUSTOMER
 UNCONFIRMED_X = {'PYC-212 A'}  # 1차 확정 뒤 더한 UK·CHECK (2026-12-12). 2026-12-05 PYC-194 A로 PYC-182 A·PYC-183 A CHECK 행 확정 (전 값은 git 이력)
 REUSE_NO_ROWS = {}
 SAME_NAME_FOLD = False
+
+# =========================================================== 결제의 연결 구분 (정산 WC-462 A, 사용자 2026-12-25 15:30). 1차 표이지만 `next`에만 넣는다
+_PP = next(x for x in T if x['t'] == 'PAY_PAYMENT_PROCESSING')
+_pg = next(i for i, (g, _) in enumerate(_PP['cols']) if g == '가맹점·정산·증빙')
+_PP['cols'][_pg] = (_PP['cols'][_pg][0], list(_PP['cols'][_pg][1]) + [('PG_ENVIRONMENT_CD', 'PG 연결 구분 코드', 'PG Environment Code', 'VARCHAR(20)', 'N', '', 'CK (값 목록)',
+    '이 결제를 어느 연결로 처리했는지. 서버가 결제 행을 만들 때 연결한 결제사 어댑터가 알려 준 값을 적는다. 화면과 요청 본문으로 받지 않고 기본값이 없다. 한 번 적으면 바꾸지 못한다(앱의 DB 계정에 이 칸을 고칠 권한을 주지 않음). 실제 정산은 `LIVE`만 넣는다. 시험 계정이라도 실제 돈이 오갔으면 `LIVE`다. 취소와 환불은 이 결제의 값을 따른다 (WC-462 A).')])
+_PP['check'].append('DB 권한 + 애플리케이션 검사: 앱 계정은 이 표의 다른 칸만 고칠 수 있고 `PG_ENVIRONMENT_CD`의 UPDATE 권한이 없다. 승인을 요청하기 직전에 지금 연결한 결제사의 구분과 다르면 승인하지 않는다 (WC-462 A)')
+CODES['PG_ENVIRONMENT_CD'] = [('LIVE', '실제', 'Live', '실제 상점으로 연결. 실제 돈이 오간다', 1), ('PG_TEST', 'PG 시험', 'PG Test', 'PG가 준 시험 상점으로 연결. 돈이 오가지 않는다', 2), ('FAKE', '가짜', 'Fake', '우리 서버 안의 가짜 결제사. PG에 연결하지 않는다', 3)]
+UNCONFIRMED_COLS |= {('PAY_PAYMENT_PROCESSING', 'PG_ENVIRONMENT_CD')}  # 1차 확정 뒤 더함
