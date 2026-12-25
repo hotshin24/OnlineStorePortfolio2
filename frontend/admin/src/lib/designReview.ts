@@ -65,7 +65,7 @@ export const AREAS: [string, string][] = [
   ["TABLE_SPLIT", "나누기와 합치기"], ["COLUMN_DESIGN", "컬럼 구성"], ["LOCK_ORDER", "잠금 차례와 동시성"], ["POLICY_CONFLICT", "업무 정책 충돌"], ["IMPACT", "변경 영향도"],
 ];
 export const DOMAINS: [string, string][] = [["MBR", "회원"], ["PRD", "상품"], ["ORD", "주문"], ["PAY", "결제"], ["INV", "재고"], ["DLV", "배송"], ["CLM", "고객 지원"], ["PRM", "마케팅·전시"], ["SCM", "공급·정산"], ["SYS", "운영 기반"]];
-/** 견줄 두 쪽. 값은 서버의 pair */
+/** 견줄 두 쪽. 값은 서버의 left,right */
 export const PAIRS: [string, string][] = [["DOC,FILE", "설계 문서와 파일"], ["FILE,DB", "파일과 실제 DB"], ["DOC,DB", "설계 문서와 실제 DB"], ["DB,CODE", "실제 DB와 코드"], ["ERD,FILE", "관계도와 파일"]];
 export const nameOf = (list: [string, string][], cd: string | null) => list.find(([c]) => c === cd)?.[1] ?? cd ?? "정하지 않음";
 export const commit8 = (c: string | null | undefined) => c?.slice(0, 8) ?? "모름";
