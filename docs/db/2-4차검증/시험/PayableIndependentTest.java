@@ -207,7 +207,7 @@ class PayableIndependentTest extends PayableTestSupport {
         boolean over = ins.stream().anyMatch(i -> held(i, p) > 0 && inPayment(i) > i.payable());
         switch (s) {
             case "DRAFT" -> confirm(p, total);
-            case "SUPPLIER_CONFIRMED" -> gate(over, "요청", () -> as(CLERK, () -> { payments.request(CLERK, p, ver(p)); return null; }));
+            case "SUPPLIER_CONFIRMED" -> gate(over, "요청", () -> as(CLERK, () -> { payments.request(CLERK, p, ver(p), null); return null; }));
             case "REQUESTED" -> gate(over, "승인", () -> as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); return null; }));
             case "APPROVED" -> gate(over, "송금", () -> as(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; }));
             case "SENDING", "RESULT_UNKNOWN" -> {
@@ -307,7 +307,7 @@ class PayableIndependentTest extends PayableTestSupport {
         System.out.println("[23] 내보내기와 담기: " + o.get(1) + ", 담지 않은 줄 합계 " + sum("SUPPLIER_PAYMENT_ID IS NULL"));
     }
 
-    @RepeatedTest(4)
+    @RepeatedTest(30)
     @DisplayName("[23] 입고 정정과 나누기, 정정과 지급 요청이 겹쳐도 원장 합계는 받은 수량의 값이고, 요청된 지급은 검수한 수량을 넘지 않는다")
     void correctionMeetsSplitAndRequest() throws Exception {
         sp = supplier("LARGE"); order = confirmed(sp);
@@ -332,7 +332,7 @@ class PayableIndependentTest extends PayableTestSupport {
         carry(x);
         String p = as(CLERK, () -> payments.create(form(sp, 97 * PRICE, ledgers(sp))));
         confirm(p, 97 * PRICE);
-        as(CLERK, () -> { payments.request(CLERK, p, ver(p)); return null; });
+        as(CLERK, () -> { payments.request(CLERK, p, ver(p), null); return null; });
         assertThat(found()).isEmpty();
         jdbc.update("UPDATE SCM_VENDOR_RETURN SET VENDOR_RETURN_STATUS_CD = 'APPROVED' WHERE VENDOR_RETURN_NO = ?", x.no);
         assertThat(found()).as("불량 3장이 정하지 않은 것이 됨").contains("PAYABLE_OVER_INSPECTED");
