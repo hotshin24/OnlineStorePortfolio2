@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 생산 계획, 시즌 생산 계획, 목표 원가 (4차, 확정_해외조달11표.md) -->
+<mapper namespace="com.shop.production.mapper.ProductionPlanMapper">
+
+    <insert id="insertProductionPlan" useGeneratedKeys="true" keyProperty="productionPlanId">
+        INSERT INTO SCM_PRODUCTION_PLAN (STYLE_ID, PRODUCTION_ROUND_SN, SEASON_ID, PRODUCTION_PLAN_STATUS_CD, PLANNED_QTY, TARGET_INBOUND_DT, INITIAL_PLANNED_QTY, INITIAL_TARGET_INBOUND_DT, REORDER_YN, PLAN_REASON_CN, REORDER_DEADLINE_PASSED_YN, RESPONSIBLE_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{productionRoundSn}, #{seasonId}, #{productionPlanStatusCd}, #{plannedQty}, #{targetInboundDt}, #{initialPlannedQty}, #{initialTargetInboundDt}, #{reorderYn}, #{planReasonCn}, #{reorderDeadlinePassedYn}, #{responsibleAdminUserId}, #{approvedByAdminUserId}, #{approvedAt}, #{rowVer}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="updateProductionPlan">
+        UPDATE SCM_PRODUCTION_PLAN SET STYLE_ID = #{styleId}, PRODUCTION_ROUND_SN = #{productionRoundSn}, SEASON_ID = #{seasonId}, PRODUCTION_PLAN_STATUS_CD = #{productionPlanStatusCd}, PLANNED_QTY = #{plannedQty}, TARGET_INBOUND_DT = #{targetInboundDt}, INITIAL_PLANNED_QTY = #{initialPlannedQty}, INITIAL_TARGET_INBOUND_DT = #{initialTargetInboundDt}, REORDER_YN = #{reorderYn}, PLAN_REASON_CN = #{planReasonCn}, REORDER_DEADLINE_PASSED_YN = #{reorderDeadlinePassedYn}, RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId}, APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE PRODUCTION_PLAN_ID = #{productionPlanId}
+    </update>
+    <select id="lockProductionPlan" resultType="com.shop.production.domain.ProductionPlanRow">SELECT PRODUCTION_PLAN_ID, STYLE_ID, PRODUCTION_ROUND_SN, SEASON_ID, PRODUCTION_PLAN_STATUS_CD, PLANNED_QTY, TARGET_INBOUND_DT, INITIAL_PLANNED_QTY, INITIAL_TARGET_INBOUND_DT, REORDER_YN, PLAN_REASON_CN, REORDER_DEADLINE_PASSED_YN, RESPONSIBLE_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, ROW_VER FROM SCM_PRODUCTION_PLAN WHERE PRODUCTION_PLAN_ID = #{id} FOR UPDATE</select>
+
+    <insert id="insertSeasonPlan" useGeneratedKeys="true" keyProperty="seasonPlanId">
+        INSERT INTO SCM_SEASON_PLAN (SEASON_ID, BRAND_ID, PURCHASE_BUDGET_AMT, PLANNED_STYLE_CNT, PLANNED_PRODUCTION_QTY, DESIGN_FREEZE_TARGET_DT, FIRST_INBOUND_TARGET_DT, REORDER_REQUEST_DEADLINE_DT, RESPONSIBLE_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{seasonId}, #{brandId}, #{purchaseBudgetAmt}, #{plannedStyleCnt}, #{plannedProductionQty}, #{designFreezeTargetDt}, #{firstInboundTargetDt}, #{reorderRequestDeadlineDt}, #{responsibleAdminUserId}, #{approvedByAdminUserId}, #{approvedAt}, #{rowVer}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="updateSeasonPlan">
+        UPDATE SCM_SEASON_PLAN SET SEASON_ID = #{seasonId}, BRAND_ID = #{brandId}, PURCHASE_BUDGET_AMT = #{purchaseBudgetAmt}, PLANNED_STYLE_CNT = #{plannedStyleCnt}, PLANNED_PRODUCTION_QTY = #{plannedProductionQty}, DESIGN_FREEZE_TARGET_DT = #{designFreezeTargetDt}, FIRST_INBOUND_TARGET_DT = #{firstInboundTargetDt}, REORDER_REQUEST_DEADLINE_DT = #{reorderRequestDeadlineDt}, RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId}, APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE SEASON_PLAN_ID = #{seasonPlanId}
+    </update>
+    <select id="lockSeasonPlan" resultType="com.shop.production.domain.SeasonPlanRow">SELECT SEASON_PLAN_ID, SEASON_ID, BRAND_ID, PURCHASE_BUDGET_AMT, PLANNED_STYLE_CNT, PLANNED_PRODUCTION_QTY, DESIGN_FREEZE_TARGET_DT, FIRST_INBOUND_TARGET_DT, REORDER_REQUEST_DEADLINE_DT, RESPONSIBLE_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, ROW_VER FROM SCM_SEASON_PLAN WHERE SEASON_PLAN_ID = #{id} AND DELETED_AT IS NULL FOR UPDATE</select>
+
+    <insert id="insertStyleTargetCost" useGeneratedKeys="true" keyProperty="styleTargetCostId">
+        INSERT INTO SCM_STYLE_TARGET_COST (STYLE_ID, COST_VER, PRODUCTION_METHOD_CD, VERSION_REASON_CN, TARGET_SALE_PRICE_AMT, FABRIC_COST_AMT, TRIM_COST_AMT, LABOR_COST_AMT, EXPECTED_LANDED_COST_AMT, OTHER_COST_AMT, TARGET_COST_AMT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, REQUESTED_BY_ADMIN_USER_ID, MEMO_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{costVer}, #{productionMethodCd}, #{versionReasonCn}, #{targetSalePriceAmt}, #{fabricCostAmt}, #{trimCostAmt}, #{laborCostAmt}, #{expectedLandedCostAmt}, #{otherCostAmt}, #{targetCostAmt}, #{approvedByAdminUserId}, #{approvedAt}, #{requestedByAdminUserId}, #{memoCn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="updateStyleTargetCost">
+        UPDATE SCM_STYLE_TARGET_COST SET STYLE_ID = #{styleId}, COST_VER = #{costVer}, PRODUCTION_METHOD_CD = #{productionMethodCd}, VERSION_REASON_CN = #{versionReasonCn}, TARGET_SALE_PRICE_AMT = #{targetSalePriceAmt}, FABRIC_COST_AMT = #{fabricCostAmt}, TRIM_COST_AMT = #{trimCostAmt}, LABOR_COST_AMT = #{laborCostAmt}, EXPECTED_LANDED_COST_AMT = #{expectedLandedCostAmt}, OTHER_COST_AMT = #{otherCostAmt}, TARGET_COST_AMT = #{targetCostAmt}, APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt}, REQUESTED_BY_ADMIN_USER_ID = #{requestedByAdminUserId}, MEMO_CN = #{memoCn},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE STYLE_TARGET_COST_ID = #{styleTargetCostId}
+    </update>
+    <select id="lockStyleTargetCost" resultType="com.shop.production.domain.StyleTargetCostRow">SELECT STYLE_TARGET_COST_ID, STYLE_ID, COST_VER, PRODUCTION_METHOD_CD, VERSION_REASON_CN, TARGET_SALE_PRICE_AMT, FABRIC_COST_AMT, TRIM_COST_AMT, LABOR_COST_AMT, EXPECTED_LANDED_COST_AMT, OTHER_COST_AMT, TARGET_COST_AMT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, REQUESTED_BY_ADMIN_USER_ID, MEMO_CN FROM SCM_STYLE_TARGET_COST WHERE STYLE_TARGET_COST_ID = #{id} FOR UPDATE</select>
+
+    <select id="findStyle" resultType="map">
+        SELECT s.STYLE_ID, s.SEASON_ID, s.BRAND_ID, COALESCE(b.PARENT_BRAND_ID, b.BRAND_ID) AS TOP_BRAND_ID FROM PRD_STYLE s JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID WHERE s.STYLE_NO = #{styleNo}
+    </select>
+    <select id="maxRound" resultType="int">SELECT COALESCE(MAX(PRODUCTION_ROUND_SN), 0) FROM SCM_PRODUCTION_PLAN WHERE STYLE_ID = #{styleId}</select>
+    <select id="maxCostVer" resultType="int">SELECT COALESCE(MAX(COST_VER), 0) FROM SCM_STYLE_TARGET_COST WHERE STYLE_ID = #{styleId}</select>
+
+    <select id="countOrders" resultType="long">
+        SELECT COUNT(*) FROM SCM_PURCHASE_ORDER WHERE PRODUCTION_PLAN_ID = #{planId} AND PURCHASE_ORDER_STATUS_CD &lt;&gt; 'CANCELED'
+        <if test="finished != null and finished"> AND PURCHASE_ORDER_STATUS_CD = 'RECEIVED'</if>
+        <if test="finished != null and !finished"> AND PURCHASE_ORDER_STATUS_CD &lt;&gt; 'RECEIVED'</if>
+    </select>
+    <select id="countPlacedOrders" resultType="long">SELECT COUNT(*) FROM SCM_PURCHASE_ORDER WHERE PRODUCTION_PLAN_ID = #{planId} AND CONFIRMED_AT IS NOT NULL AND PURCHASE_ORDER_STATUS_CD &lt;&gt; 'CANCELED'</select>
+
+    <select id="findSeasonPlanOf" resultType="map">SELECT SEASON_PLAN_ID, REORDER_REQUEST_DEADLINE_DT FROM SCM_SEASON_PLAN WHERE SEASON_ID = #{seasonId} AND BRAND_ID = #{brandId} AND DELETED_AT IS NULL</select>
+    <select id="countTopBrand" resultType="int">SELECT COUNT(*) FROM PRD_BRAND WHERE BRAND_ID = #{brandId} AND BRAND_TYPE_CD = 'BRAND' AND DELETED_AT IS NULL</select>
+    <select id="countSeason" resultType="int">SELECT COUNT(*) FROM PRD_SEASON WHERE SEASON_ID = #{seasonId} AND DELETED_AT IS NULL</select>
+
+    <!-- 발주 수량과 받은 수량은 저장하지 않고 이 계획을 가리키는 발주 줄에서 센다 -->
+    <sql id="cols">
+        SELECT p.PRODUCTION_PLAN_ID, s.STYLE_NO, s.STYLE_NM, p.PRODUCTION_ROUND_SN, n.SEASON_CD, p.PRODUCTION_PLAN_STATUS_CD, p.PLANNED_QTY, p.TARGET_INBOUND_DT, p.INITIAL_PLANNED_QTY, p.INITIAL_TARGET_INBOUND_DT,
+               p.REORDER_YN, p.REORDER_DEADLINE_PASSED_YN, p.PLAN_REASON_CN, p.RESPONSIBLE_ADMIN_USER_ID, ra.ADMIN_NM AS RESPONSIBLE_ADMIN_NM, aa.ADMIN_NM AS APPROVED_BY_ADMIN_NM, p.APPROVED_AT, p.ROW_VER,
+               (SELECT CAST(COALESCE(SUM(l.ORDER_QTY - l.CANCELED_QTY), 0) AS SIGNED) FROM SCM_PURCHASE_ORDER o JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_ID = o.PURCHASE_ORDER_ID
+                 WHERE o.PRODUCTION_PLAN_ID = p.PRODUCTION_PLAN_ID AND o.CONFIRMED_AT IS NOT NULL AND o.PURCHASE_ORDER_STATUS_CD &lt;&gt; 'CANCELED') AS ORDERED_QTY,
+               (SELECT CAST(COALESCE(SUM(l.RECEIVED_QTY), 0) AS SIGNED) FROM SCM_PURCHASE_ORDER o JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_ID = o.PURCHASE_ORDER_ID
+                 WHERE o.PRODUCTION_PLAN_ID = p.PRODUCTION_PLAN_ID) AS RECEIVED_QTY
+    </sql>
+    <sql id="from">
+          FROM SCM_PRODUCTION_PLAN p JOIN PRD_STYLE s ON s.STYLE_ID = p.STYLE_ID JOIN PRD_SEASON n ON n.SEASON_ID = p.SEASON_ID LEFT JOIN SYS_ADMIN_USER ra ON ra.ADMIN_USER_ID = p.RESPONSIBLE_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER aa ON aa.ADMIN_USER_ID = p.APPROVED_BY_ADMIN_USER_ID
+    </sql>
+    <sql id="where">
+        <where>
+            <if test="f.styleNo != null">s.STYLE_NO = #{f.styleNo}</if>
+            <if test="f.seasonId != null"> AND p.SEASON_ID = #{f.seasonId}</if>
+            <if test="f.status == 'OPEN'"> AND p.PRODUCTION_PLAN_STATUS_CD NOT IN ('CLOSED', 'CANCELED')</if>
+            <if test="f.status != 'OPEN' and f.status != 'ALL'"> AND p.PRODUCTION_PLAN_STATUS_CD = #{f.status}</if>
+            <if test="f.approver != null"> AND p.PRODUCTION_PLAN_STATUS_CD = 'DRAFT' AND p.RESPONSIBLE_ADMIN_USER_ID &lt;&gt; #{f.approver}</if>
+            <if test="f.brands != null"> AND s.BRAND_ID IN <foreach collection="f.brands" item="b" open="(" separator="," close=")">#{b}</foreach></if>
+        </where>
+    </sql>
+    <select id="count" resultType="long">SELECT COUNT(*) <include refid="from"/> <include refid="where"/></select>
+    <select id="find" resultType="map"><include refid="cols"/> <include refid="from"/> <include refid="where"/> ORDER BY p.PRODUCTION_PLAN_ID DESC LIMIT #{limit} OFFSET #{offset}</select>
+    <select id="findOne" resultType="map"><include refid="cols"/> <include refid="from"/> WHERE p.PRODUCTION_PLAN_ID = #{planId}</select>
+
+    <select id="findOrders" resultType="map">
+        SELECT o.PURCHASE_ORDER_NO, o.PURCHASE_ORDER_STATUS_CD, v.VENDOR_NM AS SUPPLIER_NM, CAST(SUM(l.ORDER_QTY - l.CANCELED_QTY) AS SIGNED) AS ORDER_QTY, CAST(SUM(l.RECEIVED_QTY) AS SIGNED) AS RECEIVED_QTY
+          FROM SCM_PURCHASE_ORDER o JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_ID = o.PURCHASE_ORDER_ID JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = o.SUPPLIER_VENDOR_ID
+         WHERE o.PRODUCTION_PLAN_ID = #{planId} GROUP BY o.PURCHASE_ORDER_ID, o.PURCHASE_ORDER_NO, o.PURCHASE_ORDER_STATUS_CD, v.VENDOR_NM ORDER BY o.PURCHASE_ORDER_ID
+    </select>
+
+    <select id="findChanges" resultType="map">
+        SELECT d.LOGGED_AT, d.BEFORE_VALUE_JSON, d.AFTER_VALUE_JSON, d.CHANGE_REASON_CN, a.ADMIN_NM FROM SYS_DATA_CHANGE_LOG d
+          LEFT JOIN SYS_ADMIN_USER a ON d.CREATED_BY_TYPE_CD = 'ADMIN' AND a.ADMIN_USER_ID = CAST(d.CREATED_BY AS UNSIGNED)
+         WHERE d.TARGET_TABLE_NM = #{table} AND d.TARGET_ROW_ID = #{rowId} ORDER BY d.DATA_CHANGE_LOG_ID DESC LIMIT 50
+    </select>
+
+    <!-- 발주 금액은 확정한 원화 발주만 더한다. 외화 발주는 환율이 붙는 때 19번의 조회와 함께 더한다 -->
+    <select id="findSeasonPlans" resultType="map">
+        SELECT p.SEASON_PLAN_ID, p.SEASON_ID, n.SEASON_CD, p.BRAND_ID, b.BRAND_NM, p.PURCHASE_BUDGET_AMT, p.PLANNED_STYLE_CNT, p.PLANNED_PRODUCTION_QTY, p.DESIGN_FREEZE_TARGET_DT, p.FIRST_INBOUND_TARGET_DT,
+               p.REORDER_REQUEST_DEADLINE_DT, p.RESPONSIBLE_ADMIN_USER_ID, ra.ADMIN_NM AS RESPONSIBLE_ADMIN_NM, aa.ADMIN_NM AS APPROVED_BY_ADMIN_NM, p.APPROVED_AT, p.ROW_VER,
+               (SELECT COALESCE(SUM(ROUND((l.ORDER_QTY - l.CANCELED_QTY) * l.UNIT_PRICE_AMT)), 0) FROM SCM_PURCHASE_ORDER o JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_ID = o.PURCHASE_ORDER_ID
+                  JOIN PRD_STYLE s ON s.STYLE_ID = o.STYLE_ID JOIN PRD_BRAND sb ON sb.BRAND_ID = s.BRAND_ID
+                 WHERE s.SEASON_ID = p.SEASON_ID AND COALESCE(sb.PARENT_BRAND_ID, sb.BRAND_ID) = p.BRAND_ID AND o.CURRENCY_CD = 'KRW' AND o.CONFIRMED_AT IS NOT NULL AND o.PURCHASE_ORDER_STATUS_CD &lt;&gt; 'CANCELED') AS ORDERED_KRW_AMT
+          FROM SCM_SEASON_PLAN p JOIN PRD_SEASON n ON n.SEASON_ID = p.SEASON_ID JOIN PRD_BRAND b ON b.BRAND_ID = p.BRAND_ID LEFT JOIN SYS_ADMIN_USER ra ON ra.ADMIN_USER_ID = p.RESPONSIBLE_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER aa ON aa.ADMIN_USER_ID = p.APPROVED_BY_ADMIN_USER_ID
+         WHERE p.DELETED_AT IS NULL <if test="seasonId != null">AND p.SEASON_ID = #{seasonId}</if>
+        <if test="brands != null"> AND p.BRAND_ID IN <foreach collection="brands" item="b" open="(" separator="," close=")">#{b}</foreach></if>
+         ORDER BY p.SEASON_ID DESC, b.BRAND_NM
+    </select>
+
+    <select id="findTargetCosts" resultType="map">
+        SELECT t.STYLE_TARGET_COST_ID, t.COST_VER, t.PRODUCTION_METHOD_CD, t.VERSION_REASON_CN, t.TARGET_SALE_PRICE_AMT, t.FABRIC_COST_AMT, t.TRIM_COST_AMT, t.LABOR_COST_AMT, t.EXPECTED_LANDED_COST_AMT,
+               t.OTHER_COST_AMT, t.TARGET_COST_AMT, t.MEMO_CN, t.REQUESTED_BY_ADMIN_USER_ID, ra.ADMIN_NM AS REQUESTED_BY_ADMIN_NM, aa.ADMIN_NM AS APPROVED_BY_ADMIN_NM, t.APPROVED_AT, t.CREATED_AT
+          FROM SCM_STYLE_TARGET_COST t LEFT JOIN SYS_ADMIN_USER ra ON ra.ADMIN_USER_ID = t.REQUESTED_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER aa ON aa.ADMIN_USER_ID = t.APPROVED_BY_ADMIN_USER_ID
+         WHERE t.STYLE_ID = #{styleId} ORDER BY t.COST_VER DESC
+    </select>
+
+    <select id="findBrandOfPlan" resultType="long">SELECT s.BRAND_ID FROM SCM_PRODUCTION_PLAN p JOIN PRD_STYLE s ON s.STYLE_ID = p.STYLE_ID WHERE p.PRODUCTION_PLAN_ID = #{planId}</select>
+    <select id="findBrandOfTargetCost" resultType="long">SELECT s.BRAND_ID FROM SCM_STYLE_TARGET_COST t JOIN PRD_STYLE s ON s.STYLE_ID = t.STYLE_ID WHERE t.STYLE_TARGET_COST_ID = #{id}</select>
+</mapper>

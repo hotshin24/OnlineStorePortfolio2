@@ -348,6 +348,10 @@ public enum ErrorCode {
     RECEIPT_ALREADY_OPEN(HttpStatus.CONFLICT),             // 같은 입고 예정에 끝나지 않은 입고가 있음. receiptNo에 그 번호
     RECEIPT_QTY_EXCEEDED(HttpStatus.CONFLICT),             // 예정보다 많이 받거나 받은 것보다 많이 검수함
     PURCHASE_LEDGER_STATE_CONFLICT(HttpStatus.CONFLICT),   // 매입 원장을 지금 정정하거나 지급에 담을 수 없음. ledgers에 그 줄
+    PRODUCTION_PLAN_NOT_FOUND(HttpStatus.NOT_FOUND),       // 생산 계획, 시즌 계획, 목표 원가가 없음 (4차 생산)
+    PRODUCTION_PLAN_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 생산 계획 값이 틀림
+    PRODUCTION_PLAN_STATE_CONFLICT(HttpStatus.CONFLICT),   // 지금 상태에서 할 수 없음
+    PRODUCTION_PLAN_SELF_APPROVAL(HttpStatus.CONFLICT),    // 마지막으로 고친 사람은 승인할 수 없음 (WC-415 A)
     VENDOR_RETURN_NOT_FOUND(HttpStatus.NOT_FOUND),         // 업체 반품이 없음 (4차 대금)
     VENDOR_RETURN_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 업체 반품 값이 틀림
     VENDOR_RETURN_STATE_CONFLICT(HttpStatus.CONFLICT),     // 지금 상태에서 할 수 없거나 남은 수량·금액을 넘음
