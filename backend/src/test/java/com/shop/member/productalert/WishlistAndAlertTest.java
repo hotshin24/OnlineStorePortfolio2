@@ -192,6 +192,8 @@ class WishlistAndAlertTest {
         assertThat(WishlistAndAlertTest.<Boolean>read(p2, "$.items[0].soldOut")).isTrue();
         assertThat(WishlistAndAlertTest.<Integer>read(p2, "$.items[0].preferredSkuId")).isEqualTo(7);
         assertThat(WishlistAndAlertTest.<Integer>read(p2, "$.items[0].sizes[0].skuId")).isEqualTo(7);
+        assertThat(WishlistAndAlertTest.<String>read(p2, "$.items[0].sizes[0].saleState")).isEqualTo("ON_SALE");
+        assertThat(WishlistAndAlertTest.<String>read(p2, "$.items[0].source")).isEqualTo("PRODUCT_DETAIL");
         assertThat(WishlistAndAlertTest.<List<Integer>>read(call(get(WISH + "/keys"), m, null, 200), "$.styleColorIds")).containsExactly(4, 5);
         assertThat(WishlistAndAlertTest.<List<Integer>>read(call(get(WISH + "/keys"), other, null, 200), "$.styleColorIds")).isEmpty();
 

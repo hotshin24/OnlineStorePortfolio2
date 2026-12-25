@@ -42,10 +42,10 @@ public class WishlistService {
 
     public record Saved(long wishlistItemId, LocalDateTime wishlistedAt) {}
 
-    public record Size(long skuId, String sizeCd, BigDecimal salePriceAmt, boolean soldOut, boolean purchasable, Integer remainingQty) {}
+    public record Size(long skuId, String sizeCd, BigDecimal salePriceAmt, String saleState, boolean soldOut, boolean purchasable, Integer remainingQty) {}
 
-    /** available이 거짓이면 이름만 있고 나머지는 null */
-    public record Item(long wishlistItemId, long styleColorId, LocalDateTime wishlistedAt, boolean available, String styleNo, String styleNm, String colorCd,
+    /** available이 거짓이면 이름만 있고 나머지는 null. source는 찜한 화면이고, 지운 찜을 되돌릴 때 화면이 이 값을 그대로 다시 보낸다 */
+    public record Item(long wishlistItemId, long styleColorId, LocalDateTime wishlistedAt, String source, boolean available, String styleNo, String styleNm, String colorCd,
                        String colorDisplayNm, String thumbnailUrl, String hoverImageUrl, BigDecimal salePriceAmt, BigDecimal compareBasePriceAmt, BigDecimal discountRt,
                        String saleState, LocalDateTime saleStartAt, Boolean soldOut, Long preferredSkuId, List<Size> sizes) {}
 
@@ -120,13 +120,13 @@ public class WishlistService {
     }
 
     private static Item item(Row r, ColorItem c) {
-        if (!c.visible) return new Item(r.wishlistItemId, r.styleColorId, r.wishlistedAt, false, null, c.styleNm, null, c.colorDisplayNm,
+        if (!c.visible) return new Item(r.wishlistItemId, r.styleColorId, r.wishlistedAt, r.wishlistSourceCd, false, null, c.styleNm, null, c.colorDisplayNm,
                 null, null, null, null, null, null, null, null, null, List.of());
-        return new Item(r.wishlistItemId, r.styleColorId, r.wishlistedAt, true, c.styleNo, c.styleNm, c.colorCd, c.colorDisplayNm, c.thumbnailUrl, c.hoverImageUrl,
+        return new Item(r.wishlistItemId, r.styleColorId, r.wishlistedAt, r.wishlistSourceCd, true, c.styleNo, c.styleNm, c.colorCd, c.colorDisplayNm, c.thumbnailUrl, c.hoverImageUrl,
                 c.salePriceAmt, c.comparisonBasePriceAmt, c.discountRt, c.saleState, c.saleStartAt, c.soldOut, r.preferredSkuId, c.skus.stream().map(WishlistService::size).toList());
     }
 
-    private static Size size(ProductDetail.Sku k) { return new Size(k.skuId, k.sizeCd, k.salePriceAmt, k.soldOut, k.purchasable, k.remainingQty); }
+    private static Size size(ProductDetail.Sku k) { return new Size(k.skuId, k.sizeCd, k.salePriceAmt, k.saleState, k.soldOut, k.purchasable, k.remainingQty); }
 
     private static BusinessException invalid(String m) { return new BusinessException(ErrorCode.INVALID_REQUEST, m); }
 }
