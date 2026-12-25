@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { howToRead, sino } from "../../admin/src/lib/readAloud";
+import { howToRead, sino, toRead } from "../../admin/src/lib/readAloud";
 
 // 화면의 글을 소리로 읽는 법. 화면을 열지 않는다
 test("숫자, 단위, 품번을 뜻 그대로 한글로 읽는다", () => {
@@ -27,4 +27,11 @@ test("금액은 반올림하거나 줄이지 않는다: 읽은 말을 다시 수
     return total + four + d;
   };
   for (const n of [0, 1, 10, 11, 100, 110, 1_001, 10_000, 11_000, 20_000, 99_999, 110_000, 1_350_000, 10_010_010, 100_000_000, 467_200_000_001, ...Array.from({ length: 500 }, (_, i) => (i * 7_919_113) % 9_876_543_210)]) expect(back(sino(n)), `${n} ${sino(n)}`).toBe(n);
+});
+
+test("승인하지 않았다는 답은 두 문장만 읽고, 다른 답은 모두 읽는다. 글은 바꾸지 않는다", () => {
+  const no = ["승인은 하지 않았습니다.", "결정은 가격 결재 화면에서 관리자가 합니다.", "모든 옵션 254장이 모두 팔린다고 가정하면, …", "차이는 48,006,000원입니다."];
+  expect(toRead(no)).toEqual(no.slice(0, 2));
+  expect(toRead(["반려는 하지 않았습니다.", "나", "다"])).toEqual(["반려는 하지 않았습니다.", "나"]);
+  for (const l of [[], ["하나"], ["할인 요청이 접수되었습니다.", "승인은 하지 않았습니다.", "셋"], ["승인할지는 관리자가 정합니다.", "둘", "셋"], ["승인은 하지 않았습니다만 값은 이렇습니다.", "둘", "셋"]]) expect(toRead(l)).toEqual(l);
 });
