@@ -90,7 +90,7 @@ public class AiEngine implements DisposableBean {
         if (client != null && testEnv.open()) defs.put("VIRTUAL_CUSTOMER", catalog.virtualCustomer(vendor));
         this.definitions = java.util.Collections.unmodifiableMap(defs);
         this.versions = versions;
-        this.meeting = new AiMeeting(store, loop, executor, definitions, versions);
+        this.meeting = new AiMeeting(store, loop, executor, definitions, versions, () -> policies.number(com.shop.common.code.PolicyKey.STOCK_LOW_REMAINING_DISPLAY_QTY));
         this.policies = policies;
         log.info("AI 모델 {}", props.model());
     }

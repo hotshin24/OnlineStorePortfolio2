@@ -1,6 +1,7 @@
 package com.shop.ai.run;
 
-import com.shop.ai.run.MeetingConflicts.Conflict;
+import com.shop.ai.answer.AiAnswer.Conflict;
+import com.shop.ai.answer.AiAnswer.Side;
 import com.shop.ai.run.MeetingConflicts.Seen;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,32 @@ class MeetingConflictsTest {
         assertThat(MeetingConflicts.find(List.of(), 5)).isEmpty();
     }
 
+    private static com.shop.ai.tool.AiToolGate.Outcome outcome(boolean all, boolean truncated, Map<String, Object> args, List<Map<String, Object>> rows) {
+        return new com.shop.ai.tool.AiToolGate.Outcome("stock_search", null, args, null, new com.shop.ai.tool.AiTool.Warehouses(all, List.of(1L)), null, null, rows, Map.of(), Map.of(), rows.size(), truncated);
+    }
+
+    @Test
+    @DisplayName("조회 결과에서 꺼내기: 답이 한 창고의 줄만 골랐어도 그 사이즈의 다른 창고 줄을 더한다. 품절만, 일부 창고, 잘린 조회는 다 본 것이 아니다")
+    void seen() {
+        List<Map<String, Object>> rows = List.of(row("warehouse", "이천", "styleNo", A, "color", "Black", "size", "L", "orderableQty", 0L), row("warehouse", "부산", "styleNo", A, "color", "Black", "size", "L", "orderableQty", 60L),
+                row("warehouse", "이천", "styleNo", B, "color", "Black", "size", "L", "orderableQty", 1L));
+        Seen s = MeetingConflicts.seen("운영 도우미", outcome(true, false, Map.of(), rows), List.of(0));
+        assertThat(s.complete()).isTrue();
+        assertThat(s.rows()).hasSize(2);
+        assertThat(pairs(price(A, "결재 대기"), s)).isEmpty();
+        assertThat(MeetingConflicts.seen("운영 도우미", outcome(true, false, Map.of("soldOut", "Y"), rows), List.of(0)).complete()).isFalse();
+        assertThat(MeetingConflicts.seen("운영 도우미", outcome(false, false, Map.of(), rows), List.of(0)).complete()).isFalse();
+        assertThat(MeetingConflicts.seen("운영 도우미", outcome(true, true, null, rows), List.of(0)).complete()).isFalse();
+    }
+
+    @Test
+    @DisplayName("견주지 못한 것: 빠진 자료마다 까닭을 적고, 다 있으면 비어 있다")
+    void notCompared() {
+        assertThat(MeetingConflicts.notCompared(List.of())).hasSize(3);
+        assertThat(MeetingConflicts.notCompared(List.of(price(A, "승인"), rank(A, 1), stock(A, false, 3)))).singleElement().satisfies(x -> assertThat(x).contains("일부 창고만"));
+        assertThat(MeetingConflicts.notCompared(List.of(price(A, "승인"), rank(A, 1), stock(A, true, 3)))).isEmpty();
+    }
+
     @Test
     @DisplayName("같은 사이즈는 창고를 더해서 보고, 사실의 글은 서버가 조회한 값으로 만든다")
     void sumsWarehouses() {
@@ -61,7 +88,7 @@ class MeetingConflictsTest {
                 row("warehouse", "이천", "styleNo", A, "color", "Black", "size", "M", "orderableQty", 1L), row("warehouse", "부산", "styleNo", A, "color", "Black", "size", "M", "orderableQty", 2L)), true);
         assertThat(MeetingConflicts.find(List.of(price(A, "결재 대기"), two), 5)).singleElement().satisfies(c -> {
             assertThat(c.styleNo()).isEqualTo(A);
-            assertThat(c.sides()).extracting(MeetingConflicts.Side::fact).containsExactly("가격 변경 요청 PCR-20261220-001, 최대 할인율 60.0%, 결재 대기", "재고 Black / M 3장");
+            assertThat(c.sides()).extracting(Side::fact).containsExactly("가격 변경 요청 PCR-20261220-001, 최대 할인율 60.0%, 결재 대기", "재고 Black / M 3장");
         });
     }
 }

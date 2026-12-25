@@ -43,3 +43,4 @@ TOOL	(등록 전)	check_notice	PRD_STYLE:READ	BRAND	읽기 전용	8	styleNo* [A-
 TOOL	(등록 전)	check_price_display	PRD_PRICE_CHANGE:READ	BRAND	읽기 전용	8	styleNo* [A-Z][A-Z0-9]{7,11}	basePrice,color,lowestIn20Days,ok,shownPrice
 TOOL	(등록 전)	search_docs	SYS_AI:READ	NONE	읽기 전용	10	words* 글 2~60자 (기록 안 함)	id,snippet,source,title
 TOOL	(등록 전)	read_doc	SYS_AI:READ	NONE	읽기 전용	1	id* 글 1~60자 (기록 안 함)	changedBy,cut,id,line,source,text,title
+AGENT	OPERATIONS_MEETING	관리자	DLV_SHIPMENT:READ 또는 INV_STOCK:READ 또는 ORD_ORDER:READ 또는 PAY_PAYMENT:READ 또는 PRD_PRICE_CHANGE:READ 또는 SYS_BATCH:READ 또는 SYS_STAT_MEMBER:READ 또는 SYS_STAT_PRODUCT:READ 또는 SYS_STAT_SALES:READ	모델 12, 도구 12, 자식 4	입력 120000, 출력 8000, 요청 출력 1200	$0.016000	호출 60초, 전체 120초	초안 []

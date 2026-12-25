@@ -1,5 +1,9 @@
 package com.shop.ai.run;
 
+import com.shop.ai.answer.AiAnswer.Conflict;
+import com.shop.ai.answer.AiAnswer.Side;
+import com.shop.ai.tool.AiToolGate.Outcome;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -28,16 +32,34 @@ final class MeetingConflicts {
 
     /**
      * 부분 하나가 조회한 것.
-     * @param rows     답의 표에 쓴 줄. 답에 쓰지 않은 줄은 넣지 않는다
+     * @param rows     답의 표에 쓴 줄. 재고는 그 사이즈의 다른 창고 줄까지
      * @param complete 조건에 맞는 줄을 모두 읽었고 담당 창고가 전부인가
      */
     record Seen(String agent, String tool, List<Map<String, Object>> rows, boolean complete) {}
 
-    record Side(String agent, String fact) {}
-
-    record Conflict(String styleNo, String pair, List<Side> sides) {}
-
     private MeetingConflicts() {}
+
+    /** 조회 하나에서 견줄 줄을 꺼낸다 @param used 답의 표가 고른 줄의 번호 */
+    static Seen seen(String agent, Outcome o, List<Integer> used) {
+        List<Map<String, Object>> rows = used.stream().map(o.rows()::get).toList();
+        if (!o.tool().equals("stock_search")) return new Seen(agent, o.tool(), rows, !o.truncated());
+        // 한 창고의 줄만 보고 적다고 하지 않게, 답에 나온 사이즈는 조회한 창고를 모두 더한다. 품절만 조회했으면 다른 창고의 재고가 빠져 있다
+        java.util.Set<List<String>> skus = rows.stream().map(MeetingConflicts::sku).collect(java.util.stream.Collectors.toSet());
+        return new Seen(agent, o.tool(), o.rows().stream().filter(r -> skus.contains(sku(r))).toList(), !o.truncated() && o.warehouses() != null && o.warehouses().all() && !"Y".equals(o.args() == null ? null : o.args().get("soldOut")));
+    }
+
+    private static List<String> sku(Map<String, Object> r) { return List.of(Objects.toString(r.get("styleNo"), ""), Objects.toString(r.get("color"), ""), Objects.toString(r.get("size"), "")); }
+
+    /** 무엇을 견주지 못했는지. "갈린 판단이 없다"로 읽히지 않게 한다 */
+    static List<String> notCompared(List<Seen> seen) {
+        List<String> l = new ArrayList<>();
+        java.util.Set<String> tools = seen.stream().map(Seen::tool).collect(java.util.stream.Collectors.toSet());
+        if (!tools.contains("price_requests")) l.add("가격 변경 요청 목록이 답에 없어 할인 요청과는 견주지 못했습니다.");
+        if (!tools.contains("product_stat")) l.add("상품 판매 순위가 답에 없어 잘 팔리는 상품과는 견주지 못했습니다.");
+        if (!tools.contains("stock_search")) l.add("재고가 답에 없어 재고가 적은 상품과는 견주지 못했습니다.");
+        else if (seen.stream().noneMatch(s -> s.tool().equals("stock_search") && s.complete())) l.add("재고를 일부만 읽었거나 일부 창고만 볼 수 있어 재고가 적은지는 견주지 못했습니다.");
+        return l;
+    }
 
     /** @param lowStock 이 수량 이하면 재고가 적다. 고객 화면의 "남은 수량" 기준과 같은 정책값 */
     static List<Conflict> find(List<Seen> seen, int lowStock) {

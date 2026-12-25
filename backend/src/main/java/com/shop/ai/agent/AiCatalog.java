@@ -130,6 +130,7 @@ public class AiCatalog {
                 define("PRODUCT_FINDER", "Product Finder", List.of("Show me wool coats under ₩2,000,000 for work.", "I need a gift. A hat or a scarf, please."), false, "CUSTOMER", List.of(find.find(), sizes.compare(), sizes.info()), List.of(), Map.of(), 32_000, 2_400, vendor),
                 define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "What size is the model wearing?"), false, "CUSTOMER", List.of(sizes.info(), sizes.closest()), List.of(), Map.of(), 20_000, 2_000, vendor)))
             m.put(d.code(), d);
+        m.put("OPERATIONS_MEETING", meeting(m, vendor));
         return m;
     }
 
@@ -156,6 +157,15 @@ public class AiCatalog {
         Caps full = new Caps(8, 12, 120_000, 8_000, 20_000, 1_600, BigDecimal.ZERO, PRICES);
         return new AiDefinition(code, name, examples, true, Lane.REALTIME, "ADMIN", AgentTexts.system(code) + FORMAT, tools, List.of("PRD_STYLE:READ"), LABELS, UNITS, Map.of(),
                 new Caps(8, 12, 120_000, 8_000, 20_000, 1_600, full.fullCost(), PRICES), 3, vendor, MODEL, Options.DEFAULT, RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
+    }
+
+    /** 운영 회의실 (켜기-회의 A): 도구가 없는 총괄 하나와 자식 넷까지. 한 부분이라도 볼 수 있으면 시작할 수 있고, 볼 수 없는 부분은 실행하지 않는다. 모델은 다시 부르는 것까지 12번 */
+    private static AiDefinition meeting(Map<String, AiDefinition> all, String vendor) {
+        List<String> start = List.of("SALES_ANALYST", "OPERATIONS_ASSISTANT", "PRICE_REVIEW", "DAILY_CHECK_EXPLAINER").stream().flatMap(c -> all.get(c).startPermissions().stream()).distinct().sorted().toList();
+        Caps full = new Caps(12, 12, 120_000, 8_000, 60_000, 1_200, BigDecimal.ZERO, PRICES);
+        return new AiDefinition("OPERATIONS_MEETING", "운영 회의실", List.of("오늘 아침 회의를 준비해 주세요. 급한 일, 밤사이 검증 결과, 최근 7일 매출을 정리해 주세요.", "지난주 매출을 앞 주와 비교하고 확인할 상품을 정리해 주세요.", "결재할 가격 변경 요청과 그 상품의 재고, 판매 순위를 함께 정리해 주세요."),
+                true, Lane.REALTIME, "ADMIN", AgentTexts.system("OPERATIONS_MEETING") + FORMAT, List.of(), start, LABELS, UNITS, Map.of(),
+                new Caps(12, 12, 120_000, 8_000, 60_000, 1_200, full.fullCost(), PRICES), 4, vendor, MODEL, Options.DEFAULT, RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 
     private static AiDefinition define(String code, String name, List<String> examples, boolean forAdmin, String budget, List<AiTool> tools, List<String> start, Map<String, DraftField> drafts, long input, long output, String vendor) {
