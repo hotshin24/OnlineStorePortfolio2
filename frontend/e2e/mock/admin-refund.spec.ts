@@ -109,10 +109,10 @@ async function shipment(page: Page, l: Record<string, unknown> = line) {
   await page.goto(`${ADMIN}/shipments/1`);
 }
 /** 확정 미수령 3개: 바로 환불할 수 있는 것 1개, 재고가 있는 것 2개 */
-async function quotes(page: Page, rowVer = () => 8) {
+async function quotes(page: Page) {
   await page.route("**/missing-refunds/quote?*", (r) => {
     const q = Number(new URL(r.request().url()).searchParams.get("qty") ?? 0);
-    return json(r, { itemNm: "니트", colorNm: "Navy", sizeNm: "M", qty: q, maxQty: 1, customerMaxQty: 3, reshippableQty: 2, refundAmt: q * 99000, deliveryFeeAmt: 0, rowVer: rowVer() });
+    return json(r, { itemNm: "니트", colorNm: "Navy", sizeNm: "M", qty: q, maxQty: 1, customerMaxQty: 3, reshippableQty: 2, refundAmt: q * 99000, deliveryFeeAmt: 0, rowVer: 8 });
   });
 }
 async function openMissing(page: Page): Promise<Locator> {
@@ -123,7 +123,7 @@ async function openMissing(page: Page): Promise<Locator> {
 test("못 받은 수량 환불: 재고가 있으면 재발송을 권하고, 고객이 요청했을 때만 그 까닭과 근거를 적고 환불한다", async ({ page }) => {
   const sent: unknown[] = [];
   await quotes(page);
-  await page.route("**/missing-refunds", (r) => (sent.push(r.request().postDataJSON()), json(r, { refundRequestId: 32, refundAmt: 198000, deliveryFeeAmt: 0 })));
+  await page.route("**/missing-refunds", (r) => (r.request().method() === "GET" ? json(r, []) : sent.push(r.request().postDataJSON()) && json(r, { refundRequestId: 32, refundAmt: 198000, deliveryFeeAmt: 0 })));
   await status(page, "FAILED");
   await shipment(page);
   const d = await openMissing(page);
@@ -151,22 +151,36 @@ test("못 받은 수량 환불: 재고가 있으면 재발송을 권하고, 고�
   expect(sent).toEqual([{ shipmentRequestItemId: 9, qty: 2, rowVer: 8, expectedRefundAmt: 198000, evidenceDesc: "문의 1024", customerRequest: { receiptChannelCd: "PHONE", receivedAt: "2026-12-22T09:30:00", reasonDesc: "여행 전에 필요했음" } }]);
 });
 
-test("못 받은 수량 환불: 응답을 못 받았는데 줄이 바뀌었으면 저장됐을 수 있다고 알리고 다시 보내지 못하게 한다", async ({ page }) => {
-  let sent = 0;
-  await quotes(page, () => 8 + sent);
-  await page.route("**/missing-refunds", (r) => (sent++, json(r, { detail: "x" }, 502)));
-  await shipment(page);
-  const d = await openMissing(page);
-  await d.getByLabel("환불 수량").fill("1");
-  await d.getByLabel(/^근거/).fill("문의 1024");
-  await d.getByRole("button", { name: "다음" }).click();
-  await d.getByRole("button", { name: "99,000원 환불" }).click();
-  await expect(d.getByRole("button", { name: "99,000원 환불" })).toBeDisabled();
-  await d.getByRole("button", { name: "저장됐는지 확인" }).click();
-  await expect(d.getByRole("alert")).toContainText("저장됐을 수 있습니다");
-  await expect(d.getByRole("button", { name: "다음" })).toBeDisabled();
-  expect(sent).toBe(1);
-});
+// 답을 놓친 뒤: 저장됐으면 주문 상품의 상태가 바뀌어 견적은 409로 거절되는 일이 많다 (5번이 찾음)
+for (const [name, listed, after, text] of [
+  ["환불 목록에 새로 있음", true, 409, "환불은 이미 저장돼 있습니다"],
+  ["목록에 없고 견적이 거절됨", false, 409, "저장됐을 수 있습니다"],
+  ["목록에 없고 줄이 그대로", false, 200, "저장되지 않았습니다"],
+] as const)
+  test(`못 받은 수량 환불: 답을 놓치면 다시 보내지 않고 저장됐는지부터 확인한다 (${name})`, async ({ page }) => {
+    let sent = 0;
+    await quotes(page);
+    if (after === 409)
+      await page.route("**/missing-refunds/quote?*", (r) => (sent ? json(r, { code: "MISSING_REFUND_NOT_ALLOWED", detail: "환불할 수량이 없습니다." }, 409) : r.fallback()));
+    const old = { refundRequestId: 30, refundRequestKeyVal: "MISSING_REFUND:5:9:1", refundAmt: 1, stateCd: "SUCCEEDED", holdReasonCd: null };
+    await page.route("**/missing-refunds", (r) => (r.request().method() === "GET"
+      ? json(r, sent && listed ? [old, { ...old, refundRequestId: 32, refundRequestKeyVal: "MISSING_REFUND:5:9:2", refundAmt: 99000, stateCd: "REQUESTED" }] : [old])
+      : (sent++, json(r, { detail: "x" }, 502))));
+    await status(page, "PROCESSING");
+    await shipment(page);
+    const d = await openMissing(page);
+    await d.getByLabel("환불 수량").fill("1");
+    await d.getByLabel(/^근거/).fill("문의 1024");
+    await d.getByRole("button", { name: "다음" }).click();
+    await d.getByRole("button", { name: "99,000원 환불" }).click();
+    await expect(d.getByRole("button", { name: "99,000원 환불" })).toBeDisabled();
+    await d.getByRole("button", { name: "저장됐는지 확인" }).click();
+    await expect(d).toContainText(text);
+    if (listed) await expect(d).toContainText("환불 99,000원 · 처리 중");
+    else if (after === 409) await expect(d.getByRole("button", { name: "다음" })).toBeDisabled();
+    else await expect(d.getByRole("button", { name: "다음" })).toBeEnabled();
+    expect(sent).toBe(1);
+  });
 
 test("못 받은 수량 환불: 이미 환불한 수량은 표에 보이고, 환불 단추와 재발송 수량에서 빠진다", async ({ page }) => {
   await shipment(page, { ...line, SHORTAGE_RESHIPMENT_REQUEST_QTY: 1, CANCELED_INSTEAD_OF_RESHIPMENT_QTY: 2 });
@@ -192,6 +206,7 @@ if (process.env.SHOTS)
     await expect(page.getByRole("dialog", { name: "반품 확인 저장됨" })).toBeVisible();
     await shot("환불화면_3_반품확인_저장됨");
     await quotes(page);
+    await page.route("**/missing-refunds", (r) => json(r, []));
     await shipment(page);
     const m = await openMissing(page);
     await m.getByLabel("환불 수량").fill("2");

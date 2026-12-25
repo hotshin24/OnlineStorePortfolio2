@@ -38,10 +38,11 @@ export function RefundProgress({ id, amt }: { id: number | null; amt: number }) 
 }
 
 /** 저장을 보냈지만 응답을 못 받음: 다시 보내지 않고 먼저 저장됐는지 확인하게 한다 */
-export function UnknownResult({ checking, onCheck }: { checking: boolean; onCheck: () => void }) {
+export function UnknownResult({ checking, failed, onCheck }: { checking: boolean; failed?: boolean; onCheck: () => void }) {
   return (
     <div className={form.alert} role="alert">
       <p>결과를 확인하지 못했습니다. 저장됐을 수도 있으니 다시 보내지 말고 먼저 확인하세요.</p>
+      {failed && !checking && <p>지금은 확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요.</p>}
       <button type="button" className={styles.tool} disabled={checking} onClick={onCheck}>{checking ? "확인 중…" : "저장됐는지 확인"}</button>
     </div>
   );

@@ -49,7 +49,8 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
   const body: ReturnInput = { qty: q, normalQty: n, defectiveQty: q - n, receiptChannelCd: channel, receivedAt: exactAt, arrivedDt, memo: memo.trim(), rowVersion: target.rowVersion };
   const preview = useMutation({
     mutationFn: (b: ReturnInput) => previewReturn(target.orderItemId, b),
-    onSuccess: (p, b) => (setNotice(""), setSeen({ body: b, p })),
+    onMutate: () => setNotice(""),   // 앞의 안내가 이번 오류를 가리지 않게
+    onSuccess: (p, b) => setSeen({ body: b, p }),
     onError: (e) => isApiError(e) && e.code === "ROW_VERSION_CONFLICT" && (setStale(true), reload()),
   });
   const headRef = useRef<HTMLParagraphElement>(null);
@@ -112,7 +113,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
       >
         <div className={styles.dialogForm}>
           <p className={styles.lead} tabIndex={-1} ref={headRef}>이대로 저장할까요? 실제로 도착한 상품과 견주어 보세요.</p>
-          {unknown && <UnknownResult checking={verify.isPending} onCheck={() => verify.mutate(seen.body)} />}
+          {unknown && <UnknownResult checking={verify.isPending} failed={verify.isError} onCheck={() => verify.mutate(seen.body)} />}
           <dl className={table.dl}>
             <dt>상품</dt><dd>{p.itemNm}</dd>
             <dt>컬러 / 사이즈</dt><dd>{p.colorNm} / {p.sizeNm}</dd>
