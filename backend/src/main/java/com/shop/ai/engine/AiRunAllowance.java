@@ -17,6 +17,10 @@ public class AiRunAllowance {
 
     private static final Logger log = LoggerFactory.getLogger(AiRunAllowance.class);
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
+    /** 어느 도우미도, 끊겨서 다시 부른 때에도 실행 하나가 넘지 못하는 입력 (AI-83 추가값, DB의 CHECK와 같은 값) */
+    private static final long RUN_INPUT_MAX = 120_000;
+    /** 끊긴 뒤 남은 답 몫이 이보다 작으면 다시 부르지 않는다: 답이 중간에 잘려 돈만 나간다 */
+    private static final int LEAST_REPLY_AFTER_LOSS = 500;
 
     /** 100만 토큰당 단가 (USD). 호출 하나의 비용마다 6자리로 올린다: 실행의 비용이 호출 비용의 합과 같아야 한다 */
     public record Prices(BigDecimal input, BigDecimal output, BigDecimal cacheRead, BigDecimal cacheWrite) {
@@ -92,7 +96,9 @@ public class AiRunAllowance {
         /** 답을 못 받음 (시간 초과, 끊김, 서버 오류). 몫을 돌려주지 않는다 */
         public Charge settleUnknown() {
             synchronized (AiRunAllowance.this) {
-                return charge != null ? charge : (charge = upper());
+                if (charge != null) return charge;
+                if (lostInput == 0) lostInput = max.input();   // 처음 끊긴 하나만. 비용과 호출 수에는 그대로 남는다
+                return charge = upper();
             }
         }
 
@@ -109,6 +115,8 @@ public class AiRunAllowance {
     private final Caps caps;
     private int modelCalls, toolCalls;
     private long input, output;
+    /** 답을 못 받은 첫 호출의 입력 상한. 끊긴 것 때문에 다시 부르기가 도우미의 입력 한도에 막히지 않게 이만큼만 더 준다 (STB-96) */
+    private long lostInput;
     private BigDecimal spent = BigDecimal.ZERO;
     private long deadline;
     private boolean closed;
@@ -165,9 +173,17 @@ public class AiRunAllowance {
         requireOpen();
         if (modelCalls >= caps.modelCalls() - keep.modelCalls()) throw new ExhaustedException(Failure.CALL_LIMIT);
         long out = Math.min(caps.requestOutputTokens(), caps.outputTokens() - keep.output() - output);
-        if (inputUpper > caps.requestInputTokens() || input + inputUpper > caps.inputTokens() - keep.input() || out <= 0) throw new ExhaustedException(Failure.TOKEN_LIMIT);
-        BigDecimal cost = caps.prices().highestInput().multiply(BigDecimal.valueOf(inputUpper)).add(caps.prices().output().multiply(BigDecimal.valueOf(out)))
-                .divide(MILLION).setScale(6, RoundingMode.CEILING);
+        BigDecimal inputCost = caps.prices().highestInput().multiply(BigDecimal.valueOf(inputUpper));
+        if (lostInput > 0) {   // 비용 상한은 그대로다. 남은 돈이 모자라면 답의 길이를 줄여 부르고, 너무 짧아지면 부르지 않는다
+            BigDecimal left = caps.cost().subtract(spent).multiply(MILLION).subtract(inputCost);
+            out = Math.min(out, left.signum() <= 0 ? 0 : left.divide(caps.prices().output(), 0, RoundingMode.DOWN).longValue());
+            if (out < Math.min(LEAST_REPLY_AFTER_LOSS, caps.requestOutputTokens())) out = 0;
+        }
+        long inputCap = Math.min(caps.inputTokens() + lostInput, Math.max(caps.inputTokens(), RUN_INPUT_MAX));
+        if (inputUpper > caps.requestInputTokens()) throw new ExhaustedException(Failure.TOKEN_LIMIT);
+        // 끊긴 호출이 있었으면 질문이 길어서가 아니라 모델과의 연결 때문에 몫이 모자란 것이다
+        if (input + inputUpper > inputCap - keep.input() || out <= 0) throw new ExhaustedException(lostInput > 0 ? Failure.MODEL_ERROR : Failure.TOKEN_LIMIT);
+        BigDecimal cost = inputCost.add(caps.prices().output().multiply(BigDecimal.valueOf(out))).divide(MILLION).setScale(6, RoundingMode.CEILING);
         if (spent.add(cost).compareTo(caps.cost()) > 0) throw new ExhaustedException(Failure.COST_LIMIT);
         modelCalls++;
         input += inputUpper;

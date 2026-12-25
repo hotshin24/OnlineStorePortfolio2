@@ -395,12 +395,30 @@ class AiRunLoopTest {
     }
 
     @Test
+    @DisplayName("STB-96 끊긴 호출이 입력 한도를 다 썼어도 한 번은 다시 부른다. 두 번째도 끊기면 더 부르지 않고, 더 주는 입력도 한 번뿐이다")
+    void retryDespiteInputLimit() {
+        model.thenError(A, Kind.CONNECTION);
+        ask(budget(5, 5, 0));
+        long one = used.inputTokens();
+        Budget tight = new Budget(new Caps(5, 5, one, 8_000, 90_000, 500, BigDecimal.ONE, PRICES), timing(1, 5000));
+        modelLog.clear();
+        model.thenError(A, Kind.CONNECTION).thenText(A, "답");
+        assertThat(ask(tight).end()).isEqualTo(End.SUCCEEDED);
+        assertThat(modelLog).hasSize(2);
+        modelLog.clear();
+        model.thenError(A, Kind.CONNECTION).thenError(A, Kind.CONNECTION);
+        assertThat(ask(tight).failure()).isEqualTo(Failure.MODEL_ERROR);
+        assertThat(modelLog).hasSize(2);
+        assertThat(used.inputTokens()).isEqualTo(2 * one);
+    }
+
+    @Test
     @DisplayName("연결이 끊긴 뒤 다시 부를 몫이 모자라면 한 번만 부르고, 질문이 길다는 안내가 아니라 모델 오류로 끝난다. 과부하처럼 요금이 없는 오류는 같은 한도에서도 다시 부른다")
     void retryWithoutAllowance() {
         model.thenError(A, Kind.CONNECTION);
         ask(budget(5, 5, 0));
-        long one = used.inputTokens();
-        Budget tight = new Budget(new Caps(5, 5, one * 3 / 2, 8_000, 90_000, 500, BigDecimal.ONE, PRICES), timing(1, 5000));
+        BigDecimal one = used.spent();
+        Budget tight = new Budget(new Caps(5, 5, 90_000, 8_000, 90_000, 500, one.multiply(new BigDecimal("1.2")), PRICES), timing(1, 5000));
         modelLog.clear();
         model.thenError(A, Kind.CONNECTION);
         assertThat(ask(tight).failure()).isEqualTo(Failure.MODEL_ERROR);
