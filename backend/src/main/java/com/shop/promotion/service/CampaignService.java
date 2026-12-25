@@ -60,6 +60,8 @@ public class CampaignService {
 
     public record Detail(Campaign campaign, List<CampaignPolicy> policies, Compared compared) {}
 
+    public List<CampaignMapper.AdminOption> adminOptions() { return mapper.findAdminOptions(); }
+
     public List<Campaign> list(String status, LocalDateTime from, LocalDateTime to) { return mapper.findCampaigns(status, from, to); }
 
     public Detail detail(String no) {
