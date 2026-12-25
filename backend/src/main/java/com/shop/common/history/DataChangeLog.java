@@ -54,9 +54,12 @@ public class DataChangeLog {
             Map.entry("SCM_SUPPLIER.PAYMENT_DAY_CNT", "VALUE"),
             Map.entry("SCM_SUPPLIER.PREPAYMENT_RT", "VALUE"),
             Map.entry("SCM_SUPPLIER.INCOTERMS_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.CONTACT_JSON_ENC", "FACT"),
             Map.entry("SCM_SUPPLIER.DEFAULT_PRODUCTION_METHOD_CD", "VALUE"),
             Map.entry("SCM_SUPPLIER.TAX_INVOICE_DAY_AGREED_YN", "VALUE"),
             Map.entry("SCM_SUPPLIER.TAX_INVOICE_AGREED_DAY_NO", "VALUE"),
+            Map.entry("SCM_SUPPLY_ITEM.USE_YN", "VALUE"),
+            Map.entry("SCM_SUPPLY_ITEM.ITEM_STOP_REASON_CD", "VALUE"),
             Map.entry("SCM_WAREHOUSE.USE_YN", "VALUE"),
             Map.entry("SCM_WAREHOUSE.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
             Map.entry("SCM_WAREHOUSE.WAYBILL_DISPLAY_NM", "VALUE"),
@@ -144,6 +147,10 @@ public class DataChangeLog {
             Map.entry("PRM_DISCOUNT_POLICY.POLICY_END_AT", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY.USE_YN", "VALUE"),
             Map.entry("PRM_DISCOUNT_POLICY.CUSTOMER_DISPLAY_NM", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY.NOTICE_DESC", "VALUE"),
             Map.entry("PRM_DISCOUNT_POLICY_RULE.MAX_ISSUE_QTY", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY_RULE.BUDGET_AMT", "VALUE"),
+            // 생산 계획 수량과 목표일, 시즌 매입 예산 (4차, 생산·소싱 WC-415 A)
+            Map.entry("SCM_PRODUCTION_PLAN.PLANNED_QTY", "VALUE"), Map.entry("SCM_PRODUCTION_PLAN.TARGET_INBOUND_DT", "VALUE"), Map.entry("SCM_SEASON_PLAN.PURCHASE_BUDGET_AMT", "VALUE"),
+            // 업체 반품의 감액 서면 (4차, 업체반품칸 A. 코드 행은 V151)
+            Map.entry("SCM_VENDOR_RETURN.DEDUCTION_CONDITION_KEY_VAL", "VALUE"), Map.entry("SCM_VENDOR_RETURN.DEDUCTION_NOTICE_ISSUED_AT", "VALUE"), Map.entry("SCM_VENDOR_RETURN.DEDUCTION_NOTICE_FILE_URL", "VALUE"),
             // 공통코드 (공통 CM-16 A·CM-20 A 추가 속성 5개, 시스템 SY-78 A 이름·설명·정렬·사용 여부 9개, 구현 IM-572 A)
             Map.entry("SYS_CODE.ATTR1_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR2_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR3_VAL", "VALUE"),
             Map.entry("SYS_CODE.ATTR4_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR5_VAL", "VALUE"),

@@ -17,9 +17,11 @@ public interface ReceiptOutcomeHandler {
      *
      * @param rootReceiptId 처음 입고 작업. 정정 작업의 줄이어도 처음 입고를 가리킨다
      * @param replacement   업체 반품의 대체 납품이면 참. 매입 확정을 만들지 않고 원가만 만든다
+     * @param currencyCd    발주 통화. unitPriceAmt가 이 통화의 값이다
+     * @param incotermsCd   인도 조건. FOB·CIF는 출항 때 이미 매입이 확정됐다 (CargoOutcomeHandler). 국내 납품과 DDP는 입고 때다
      */
     record Line(long rootReceiptId, long receiptLineId, long inboundPlanId, long purchaseOrderLineId, long supplierVendorId, boolean subcontractActApplied,
-                BigDecimal unitPriceAmt, int receivedQty, boolean replacement) {}
+                BigDecimal unitPriceAmt, int receivedQty, boolean replacement, String currencyCd, String incotermsCd) {}
 
     /** 입고 완료. 받기로 한 줄만 온다. 처리 대기 줄은 오지 않는다 */
     void received(List<Line> lines, LocalDateTime arrivedAt, LocalDateTime now);

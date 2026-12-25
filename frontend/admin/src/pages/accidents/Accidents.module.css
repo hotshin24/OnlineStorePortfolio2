@@ -1,0 +1,40 @@
+/* 배송 사고 화면의 배치만 (13번). 모양은 공용 Page·Table·Form */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp20);
+  margin: 0 0 var(--sp15);
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.steps [aria-current] {
+  color: var(--c-text);
+  font-weight: 700;
+}
+
+.why {
+  margin: var(--sp10) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.acts {
+  margin-top: var(--sp10);
+}
+
+.items {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.item {
+  min-width: 140px;
+}

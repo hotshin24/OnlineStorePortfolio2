@@ -100,6 +100,12 @@ public class PointLedgerService {
     /** 원장 행의 상태: SCHEDULED면 cancelScheduled로 취소하고 CONFIRMED면 clawback으로 거둔다. 회원을 잠근 뒤에 물어야 바뀌지 않는다 */
     public String statusOf(long pointLedgerId) { return lockRow(pointLedgerId).pointLedgerStatusCd; }
 
+    /** 구매 적립을 확정한다. 끝나는 날은 오늘부터 정책의 개월 수(1년)가 되는 달의 말일이고 행에 저장한다 (PYC-245 A) */
+    public boolean confirm(long pointLedgerId) { return confirm(pointLedgerId, defaultExpiry()); }
+
+    /** 오늘 준 적립금이 끝나는 날. 구매 적립, 그리고 관리자가 날짜를 고르지 않은 지급 [제안] */
+    public LocalDate defaultExpiry() { return java.time.YearMonth.from(today().plusMonths(policy.number(PolicyKey.POINT_VALID_MONTHS))).atEndOfMonth(); }
+
     /** 예정을 확정한다. 이미 확정됐으면 그대로 참, 취소된 예정이면 거짓. */
     public boolean confirm(long pointLedgerId, LocalDate expiresDt) {
         PointLedgerRow r = lockRow(pointLedgerId);
@@ -344,6 +350,30 @@ public class PointLedgerService {
             sum += amt;
         }
         return sum;
+    }
+
+    /**
+     * 탈퇴가 확정된 회원의 남은 적립금을 없앤다 (PYC-244 B). 유효기한이 지나 사라진 것과 다른 유형으로 적는다. 탈퇴 확정 트랜잭션 안에서 부른다.
+     * 기한이 지난 것은 먼저 소멸로 적고, 예정 적립은 취소한다. 두 번 불러도 한 번이다. 결제를 기다리는 주문이 적립금을 잡고 있으면 409
+     *
+     * @return 이번에 없앤 금액. 남은 것이 없거나 이미 했으면 0
+     */
+    public long forfeit(long memberId) {
+        lockMember(memberId);
+        String key = "WITHDRAWAL_FORFEITURE:" + memberId;
+        if (existing(key, memberId) != null) return 0;
+        List<PointLedgerRow> scheduled = mapper.findScheduled(memberId);
+        if (scheduled.stream().anyMatch(s -> "USE".equals(s.pointTransactionTypeCd))) throw new BusinessException(ErrorCode.POINT_IN_USE, "결제가 끝나지 않은 주문이 적립금을 쓰고 있습니다.");
+        for (PointLedgerRow s : scheduled) cancelScheduled(s.pointLedgerId);
+        expire(memberId);
+        List<PointLedgerRow> lots = mapper.findSpendable(memberId, today());
+        long all = lots.stream().mapToLong(l -> l.remainingAmt).sum();
+        if (all == 0) return 0;
+        PointLedgerRow r = row(memberId, key, "WITHDRAWAL_FORFEITURE", "CONFIRMED", -all);
+        r.transactionDesc = "탈퇴로 사라짐";
+        r.pointDeductionJson = JSON.writeValueAsString(take(lots, all));
+        insert(r);
+        return all;
     }
 
     /** 소멸시킬 것이 있는 회원. 회원 번호 순으로 이어 읽는다 */
