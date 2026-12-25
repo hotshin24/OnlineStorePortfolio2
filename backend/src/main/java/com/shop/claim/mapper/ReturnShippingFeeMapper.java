@@ -41,4 +41,8 @@ public interface ReturnShippingFeeMapper {
     int countFreeUsed(@Param("memberId") long memberId, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("exceptClaimId") long exceptClaimId);
 
     int update(@Param("c") Claim c, @Param("limit") Integer limit, @Param("useSn") Integer useSn, @Param("at") LocalDateTime at, @Param("ut") String ut, @Param("ub") String ub);
+
+    long findLastClaim(@org.apache.ibatis.annotations.Param("orderItemId") long orderItemId);
+
+    int touch(@org.apache.ibatis.annotations.Param("claimId") long claimId, @org.apache.ibatis.annotations.Param("rowVer") long rowVer, @org.apache.ibatis.annotations.Param("at") java.time.LocalDateTime at, @org.apache.ibatis.annotations.Param("ut") String updatedByTypeCd, @org.apache.ibatis.annotations.Param("ub") String updatedBy);
 }

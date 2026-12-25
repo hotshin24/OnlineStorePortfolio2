@@ -26,12 +26,14 @@ public class AdminSupplyController {
 
     private final SupplyItemService items;
     private final SupplyStockService stocks;
+    private final com.shop.supply.service.SupplyDisposalService disposals;
     private final AdminAuthorization authz;
     private final AdminWorkLog workLog;
 
-    public AdminSupplyController(SupplyItemService items, SupplyStockService stocks, AdminAuthorization authz, AdminWorkLog workLog) {
+    public AdminSupplyController(SupplyItemService items, SupplyStockService stocks, com.shop.supply.service.SupplyDisposalService disposals, AdminAuthorization authz, AdminWorkLog workLog) {
         this.items = items;
         this.stocks = stocks;
+        this.disposals = disposals;
         this.authz = authz;
         this.workLog = workLog;
     }
@@ -112,6 +114,19 @@ public class AdminSupplyController {
         if (b.requestedByAdminUserId() != null) authz.requirePermission(p.adminUserId(), MENU, "APPROVE");   // 승인 호출 (IM-303 A와 같은 방식)
         SupplyStockService.Counted r = stocks.count(id, b);
         workLog.done(p, req, MENU, "INV_SUPPLY_STOCK", id, "운영자재 실사", Map.of("장부", b.seenQty(), "센수량", b.countedQty()));
+        return r;
+    }
+
+    /** 폐기. disposal: {seenQty, qty, reason, requestedByAdminUserId}, evidence: 폐기 확인서 PDF. 승인 관리자가 요청 관리자를 지정해 넣는다 */
+    @PostMapping("/supply-stocks/{id}/disposal")
+    @ResponseStatus(HttpStatus.CREATED)
+    @AdminPermission(menu = MENU, action = "APPROVE")
+    public com.shop.supply.service.SupplyDisposalService.Disposed dispose(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
+                                                                          @RequestPart("disposal") com.shop.supply.service.SupplyDisposalService.Disposal b,
+                                                                          @RequestPart("evidence") org.springframework.web.multipart.MultipartFile evidence) throws java.io.IOException {
+        scope(p, id);
+        var r = disposals.dispose(id, b, evidence.getBytes());
+        workLog.done(p, req, MENU, "INV_SUPPLY_STOCK", id, "운영자재 폐기", Map.of("처분", r.disposalNo(), "수량", b.qty()));
         return r;
     }
 

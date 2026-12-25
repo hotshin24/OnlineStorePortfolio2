@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 sys.path.insert(0, HERE)
 import gen as G, model as M
 
-RANGE = {'2': (50, 89), '3': (90, 129), '4': (130, 169), '2 ': (200, 219)}   # V200~V219는 2차의 뒤 묶음 (15번)
+RANGE = {'2': (50, 89), '3': (90, 129), '4': (130, 169), '2 ': (200, 249), '3 ': (270, 309), '2  ': (330, 349)}   # 뒤에 덧댄 자리는 열쇠에 빈칸을 더해 적는다. 누구 번호인지는 next/README.md
 # 1차 때부터 있던 표시 (제약이 아니라 설명)
 KNOWN = {('SYS_STATUS_HIST', 'TARGET_TABLE_NM'), ('SYS_DATA_CHANGE_LOG', 'CHANGED_COLUMN_JSON'), ('SYS_ADMIN_ACTION_LOG', 'ACTION_TYPE_CD')}
 FK_RE = re.compile(r'ALTER TABLE (\w+) ADD CONSTRAINT (\w+) FOREIGN KEY \(([^)]*)\) REFERENCES (\w+) \(([^)]*)\)')
@@ -245,7 +245,7 @@ def build(g, units, folder):
     made = {}
     for u in units:
         no = vno(u['file']); ph = next((p for p, (a, b) in RANGE.items() if a <= no <= b), None)
-        if ph is None: bad.append(f"{u['file']}: 번호가 2~4차 범위(V50~V169, V200~V219) 밖")
+        if ph is None: bad.append(f"{u['file']}: 번호가 2~4차 범위(V50~V169, V200~V229) 밖")
         if not str(u.get('basis', '')).strip(): bad.append(f"{u['file']}: 승인한 결정 번호(basis)가 없음")
         if u.get('merged'): continue
         now, fks = state(folder, upto=no, skip=set(names))

@@ -48,7 +48,10 @@ _add(_x, '원천', [cd('FEE_TYPE_CD', '배송비·클레임 비용 구분 코드
 _x['check'] += ["`(REVENUE_EVENT_CD NOT IN ('DELIVERY_FEE', 'CLAIM_FEE') OR FEE_TYPE_CD IS NOT NULL) AND (FEE_TYPE_CD IS NULL OR REVENUE_EVENT_CD IN ('DELIVERY_FEE', 'CLAIM_FEE', 'CORRECTION'))` (배송비와 클레임 비용은 구분 필수, WC-431 A)",
  "`(REVENUE_EVENT_CD <> 'DELIVERY_FEE' OR FEE_TYPE_CD IN ('BASE', 'REMOTE_AREA', 'WAIVED_REBILL')) AND (REVENUE_EVENT_CD <> 'CLAIM_FEE' OR FEE_TYPE_CD IN ('RETURN_DELIVERY', 'EXCHANGE_DELIVERY', 'REPAIR'))` (사건과 구분의 짝)",
  "`REVENUE_EVENT_CD NOT IN ('DELIVERY_FEE', 'CLAIM_FEE') OR NET_REVENUE_AMT >= 0 OR ORIGINAL_REVENUE_LEDGER_ID IS NOT NULL` (돌려준 배송비는 원래 줄을 가리킴)",
- "`REFUND_REQUEST_ID IS NULL OR FEE_TYPE_CD IS NOT NULL`"]
+ "`REFUND_REQUEST_ID IS NULL OR FEE_TYPE_CD IS NOT NULL`",
+ "`REVENUE_EVENT_CD <> 'RECOGNITION' OR (RECOGNIZED_QTY >= 1 AND GROSS_SALES_AMT >= 0 AND DISCOUNT_AMT >= 0 AND POINT_USED_AMT >= 0 AND NET_REVENUE_AMT >= 0 AND VAT_AMT >= 0 AND (COST_AMT IS NULL OR COST_AMT >= 0))` (인식은 모두 0 이상, 2026-12-25 27번)",
+ "`REVENUE_EVENT_CD NOT IN ('RECOGNITION_REVERSAL', 'RETURN') OR (RECOGNIZED_QTY <= -1 AND GROSS_SALES_AMT <= 0 AND DISCOUNT_AMT <= 0 AND POINT_USED_AMT <= 0 AND NET_REVENUE_AMT <= 0 AND VAT_AMT <= 0 AND (COST_AMT IS NULL OR COST_AMT <= 0))` (되돌림과 반품은 모두 0 이하. 정정만 부호가 자유)",
+ "`REVENUE_EVENT_CD NOT IN ('DELIVERY_FEE', 'CLAIM_FEE') OR RECOGNIZED_QTY = 0` (배송비와 클레임 비용은 수량 없음)"]
 _P4.edit(_x, 'LEDGER_KEY_VAL', add='배송비 키: `DELIVERY_FEE:{BASE 또는 REMOTE_AREA}:{주문 ID}:{배송 완료 이력 ID}`, `DELIVERY_FEE:WAIVED:{주문 ID}`(무료배송 조건이 깨져 받은 것, 주문마다 한 번), `CLAIM_FEE:{구분}:{클레임 ID}`, 환불 `FEE_REFUND:{원래 원장 ID}:{환불 요청 ID}`, 되돌림 `REVERSE_FEE:{원래 원장 ID}:{이력 ID}` (WC-431 A).')
 _x['idx'].append('IX `IX_SCM_SETTLEMENT_REVENUE_LEDGER_REFUND_REQUEST_ID` (`REFUND_REQUEST_ID`)')
 CODES['FEE_TYPE_CD'] = vals(('BASE', '기본 배송비', 'Base Delivery Fee', '처음 주문 때 낸 것'), ('REMOTE_AREA', '도서산간 추가 배송비', 'Remote Area Delivery Fee', ''), ('WAIVED_REBILL', '조건이 깨져 받은 배송비', 'Waived Fee Rebilled', '반품 뒤 무료배송 기준 아래가 돼 환불에서 뺀 것 (주문 OC-373 B)'),
@@ -71,6 +74,10 @@ _add(_x, '원인', [yn('CORRECTION_YN', '정정 행 여부', 'Correction Yes or 
 _P4.swap(_x, 'check', "`(ADJUSTMENT_TYPE_CD IN ('FOREIGN_EXCHANGE_DIFFERENCE', 'BULK_SALE')) = ", "`(ADJUSTMENT_TYPE_CD IN ('FOREIGN_EXCHANGE_DIFFERENCE', 'BULK_SALE') AND CORRECTION_YN = 'N') = (APPROVED_BY_ADMIN_USER_ID IS NULL) AND (APPROVED_BY_ADMIN_USER_ID IS NULL) = (APPROVED_AT IS NULL)` (환차손익과 일괄 매각의 처음 줄만 승인 없음. 정정은 늘 승인, WC-69 A, WC-270 A, WC-405 A)")
 _P4.swap(_x, 'check', "`(ADJUSTMENT_TYPE_CD = 'BULK_SALE') = (BOOK_VALUE_AMT", "`(ADJUSTMENT_TYPE_CD = 'BULK_SALE') = (BOOK_VALUE_AMT IS NOT NULL) AND (ADJUSTMENT_TYPE_CD <> 'BULK_SALE' OR (SOURCE_TABLE_NM IS NOT NULL AND SOURCE_TABLE_NM = 'SCM_DISPOSAL_WORK' AND (ADJUSTMENT_AMT < 0) = (CORRECTION_YN = 'N')))` (매각은 장부가 필수, 처음은 음수·정정은 양수, WC-270 A, WC-405 A)")
 _P4.swap(_x, 'check', "`(ADJUSTMENT_TYPE_CD = 'LOSS_RECOVERY') = (ORIGINAL", "`(ADJUSTMENT_TYPE_CD = 'LOSS_RECOVERY' OR CORRECTION_YN = 'Y') = (ORIGINAL_ADJUSTMENT_LEDGER_ID IS NOT NULL) AND (ADJUSTMENT_TYPE_CD <> 'LOSS_RECOVERY' OR (ADJUSTMENT_AMT < 0) = (CORRECTION_YN = 'N'))` (회수와 정정은 원래 줄 필수, WC-405 A)")
+_add(_x, '금액', [('CURRENCY_CD', '회수 통화 코드', 'Recovery Currency Code', 'CHAR(3)', 'Y', '', 'CK (테이블 수준)', '손실 회수금이나 그 수수료가 외화였을 때만. 원화로 생긴 줄은 비운다 (WC-455 A).'),
+  ('FOREIGN_AMT', '회수 외화 금액', 'Recovery Foreign Amount', 'DECIMAL(18,4)', 'Y', '', 'CK (테이블 수준)', '조정 금액과 같은 부호. 환율은 두 금액에서 계산하고(조정 금액 ÷ 이 값) 적용 시점은 발생 일시(입금 일시)다. 예: 600달러가 840,000원이면 −600, −840,000, 환율 1,400 (WC-455 A).')])
+_x['check'].append("`(CURRENCY_CD IS NULL) = (FOREIGN_AMT IS NULL) AND (CURRENCY_CD IS NULL OR (CURRENCY_CD <> 'KRW' AND ADJUSTMENT_TYPE_CD IN ('LOSS_RECOVERY', 'RECOVERY_FEE') AND FOREIGN_AMT <> 0 AND (FOREIGN_AMT < 0) = (ADJUSTMENT_AMT < 0)))` (외화는 회수와 그 수수료 줄에만, 부호가 같음, WC-455 A)")
+_x['check'].append("`ADJUSTMENT_TYPE_CD <> 'RECOVERY_FEE' OR (SOURCE_TABLE_NM IS NOT NULL AND SOURCE_TABLE_NM = 'SCM_CARGO_LOSS_CLAIM' AND (ADJUSTMENT_AMT > 0) = (CORRECTION_YN = 'N'))` (수수료는 비용이라 양수, WC-455 A 조건)")
 _x['idx'].append("UK 함수 인덱스: `UK_SCM_SETTLEMENT_ADJUSTMENT_LEDGER_CORRECTION` `((CASE WHEN CORRECTION_YN = 'Y' THEN ORIGINAL_ADJUSTMENT_LEDGER_ID END))` (한 줄은 한 번만 정정)")
 # --- 6. 받은 자료 파일: 경비 부가세 (WC-421 A, 23 → 27)
 _x = _t('EXTERNAL_FILE')
@@ -207,12 +214,92 @@ CODES['OPENING_BALANCE_TYPE_CD'] = vals(('ITEM_COST', '품목 원가', 'Item Cos
 CODES['OPENING_BALANCE_BASIS_CD'] = vals(('PURCHASE_EVIDENCE', '매입 증빙', 'Purchase Evidence', ''), ('ACCOUNTING_BOOK', '회계 장부', 'Accounting Book', ''), ('LEDGER_TOTAL', '원장 합계', 'Ledger Total', ''), ('ESTIMATE', '추정', 'Estimate', '승인 화면에 건수와 금액을 따로 보임'), ('UNKNOWN', '미확인', 'Unknown', '단가와 금액을 비움'))
 CODES['OPENING_BALANCE_STATUS_CD'] = vals(('DRAFT', '작성', 'Draft', ''), ('APPROVED', '승인', 'Approved', ''), ('SUPERSEDED', '대체됨', 'Superseded', ''))
 _val('ADJUSTMENT_TYPE_CD', ('TRANSIT_LOSS', '운송 중 분실 손실', 'Transit Loss', '배에서 사라진 물건. 물건값, 운임, 관세를 줄마다 나눠 적는다. 키 `TRANSIT_LOSS:{선적 상품 ID}:{GOODS 또는 FREIGHT 또는 DUTY}`. 돌려받은 관세, 보험금, 배상금은 손실 회수 줄이 이 줄을 가리킨다. 회계 처리를 검토하기 전에는 서버가 막는다 [확인 필요: 회계] (WC-445 조건부 A)'))
-P4_LATE_VALS2 = [('ADJUSTMENT_TYPE', 'TRANSIT_LOSS')]  # 번호는 맨 뒤
+_val('ADJUSTMENT_TYPE_CD', ('RECOVERY_FEE', '회수 수수료', 'Recovery Fee', '손실 회수금이 들어올 때 은행이 뗀 돈, 양수. 키 `RECOVERY_FEE:{청구 번호}:{회사 계좌}:{은행 거래번호}`. 통장에 찍힌 금액 = 회수 합 − 수수료 합. 계정은 [확인 필요: 회계] (WC-455 A 조건)'))
+_val('BANK_MATCH_TARGET_CD', ('CARGO_LOSS_CLAIM', '해외 운송 손실 청구', 'Cargo Loss Claim', '보험금, 관세 환급, 운송사 배상 입금 (WC-453 A)'))
+# --- 조정 요청 (IM-1603 A, 사용자 2026-12-25 14:18). 승인 전에는 원장에 줄이 없다
+_q = dict(t='SCM_SETTLEMENT_ADJUSTMENT_REQUEST', ko='정산 조정 요청', en='Settlement Adjustment Request',
+ desc='손실·조정 원장에 넣어 달라는 요청 1건 = 1행 (IM-1603 A). 원장은 승인된 줄만 갖고 고치지 않으므로, 기다리는 것과 반려한 것은 여기에 남는다. 요청자는 로그인한 사람이고 승인자와 달라야 한다. 내용은 올린 뒤 고치지 않고, 틀리면 본인이 거두고 새로 올린다. '
+  '승인은 한 트랜잭션이다: 요청 행 잠금, 열린 달 확인, 원장 줄 넣기, 요청을 승인으로. 환차손익과 창고 매각의 처음 줄은 승인 없이 계산으로 들어가므로 이 표를 쓰지 않는다. 예: 정재무가 10월 택배비 누락 300,000원을 올리고 윤승인이 승인하면 11월 원장에 한 줄이 생긴다.',
+ basis='IM-1603 A, WC-51 A', pk='대리 PK `ADJUSTMENT_REQUEST_ID` `AUTO_INCREMENT`', delete='지우지 않는다', part='없음', keep='만든 원장 줄과 같은 날까지. 반려와 거둠은 판단 일시 + 정책값 `RECONCILIATION_RETENTION_PERIOD`(5년)',
+ cols=[
+  ('식별', [
+   ('ADJUSTMENT_REQUEST_ID', '조정 요청 고유 식별 번호', 'Adjustment Request Unique Identifier', 'BIGINT', 'N', '', 'PK', 'PK'),
+   ('ADJUSTMENT_REQUEST_NO', '조정 요청 번호', 'Adjustment Request Number', 'VARCHAR(11)', 'N', '', 'UK, CK (형식)', '`AR` + 연월 4자리 + `-` + 순번 4자리'),
+   ('ADJUSTMENT_REQUEST_STATUS_CD', '요청 상태 코드', 'Adjustment Request Status Code', 'VARCHAR(20)', 'N', "'REQUESTED'", 'CK (값 목록), CK (테이블 수준)', '승인 대기, 승인, 반려, 거둠'),
+   ('LEDGER_KEY_VAL', '원장 키', 'Ledger Key Value', 'VARCHAR(100)', 'N', '', 'UK', '승인하면 원장에 들어갈 키. 같은 일의 요청이 두 개 살아 있지 못함'),
+  ]),
+  ('금액', [
+   ('ADJUSTMENT_TYPE_CD', '조정 유형 코드', 'Adjustment Type Code', 'VARCHAR(30)', 'N', '', 'CK (값 목록), CK (테이블 수준)', '원장과 같은 값'),
+   ('ADJUSTMENT_AMT', '조정 금액', 'Adjustment Amount', 'DECIMAL(15,0)', 'N', '', 'CK (테이블 수준)', '비용 +, 회수 −'),
+   ('CURRENCY_CD', '회수 통화 코드', 'Recovery Currency Code', 'CHAR(3)', 'Y', '', '', '원장과 같음 (WC-455 A)'),
+   ('FOREIGN_AMT', '회수 외화 금액', 'Recovery Foreign Amount', 'DECIMAL(18,4)', 'Y', '', '', '원장과 같음'),
+  ]),
+  ('달·계정', [
+   ('ADJUSTMENT_YM', '반영 연월', 'Adjustment Year Month', 'VARCHAR(6)', 'N', '', 'CK (YYYYMM)', '요청할 때의 열린 달. 승인할 때 닫혔으면 승인을 막고 다시 올리게 함'),
+   ('ORIGINAL_YM', '원래 연월', 'Original Year Month', 'VARCHAR(6)', 'N', '', 'CK (YYYYMM)', ''),
+   ('ACCOUNT_CD', '계정 코드', 'Account Code', 'VARCHAR(30)', 'N', '', '', ''),
+  ]),
+  ('원인', [
+   ('CORRECTION_YN', '정정 여부', 'Correction Yes or No', 'CHAR(1)', 'N', "'N'", 'CK (Y/N)', '원래 줄을 되돌리는 요청'),
+   ('ORIGINAL_ADJUSTMENT_LEDGER_ID', '원래 조정 원장 식별 번호', 'Original Adjustment Ledger Identifier', 'BIGINT', 'Y', '', 'FK → `SCM_SETTLEMENT_ADJUSTMENT_LEDGER`, CK (테이블 수준)', '회수와 정정이면 필수'),
+   ('RECONCILIATION_DIFFERENCE_ID', '근거 차이 건 식별 번호', 'Source Reconciliation Difference Identifier', 'BIGINT', 'Y', '', 'FK → `SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE`', '대사 차이에서 온 것이면'),
+   ('SOURCE_TABLE_NM', '원천 테이블 물리명', 'Source Table Name', 'VARCHAR(64)', 'Y', '', '', ''),
+   ('SOURCE_ROW_ID', '원천 행 식별 번호', 'Source Row Identifier', 'BIGINT', 'Y', '', '값 참조 (FK 없음), CK (테이블 수준)', ''),
+   ('OCCURRED_AT', '발생 일시', 'Occurred At', 'DATETIME(6)', 'N', '', '', ''),
+   ('REASON_CN', '요청 사유', 'Request Reason', 'VARCHAR(334)', 'N', '', '', ''),
+   ('EVIDENCE_JSON', '증빙 파일 목록', 'Evidence Files JSON', 'JSON', 'Y', '', '', '경로, 지문, 올린 사람, 일시. 근거가 되는 행도 차이 건도 없이 사람이 올린 요청은 필수'),
+  ]),
+  ('요청', [
+   ('REQUESTED_BY_ADMIN_USER_ID', '요청 관리자 식별 번호', 'Requested By Administrator Identifier', 'BIGINT', 'Y', '', 'FK → `SYS_ADMIN_USER`, CK (테이블 수준)', '로그인한 사람. 화면에서 고를 수 없음. 배치가 올린 요청(택배사 배상 등)만 비움'),
+   ('REQUESTED_AT', '요청 일시', 'Requested At', 'DATETIME(6)', 'N', '', '', ''),
+  ]),
+  ('판단', [
+   ('DECIDED_BY_ADMIN_USER_ID', '판단 관리자 식별 번호', 'Decided By Administrator Identifier', 'BIGINT', 'Y', '', 'FK → `SYS_ADMIN_USER`, CK (테이블 수준)', '승인하거나 반려한 사람. 거두면 요청한 본인'),
+   ('DECIDED_AT', '판단 일시', 'Decided At', 'DATETIME(6)', 'Y', '', '', ''),
+   ('DECISION_REASON_CN', '판단 사유', 'Decision Reason', 'VARCHAR(334)', 'Y', '', '', '반려와 거둠이면 필수'),
+   ('ADJUSTMENT_LEDGER_ID', '만든 조정 원장 식별 번호', 'Created Adjustment Ledger Identifier', 'BIGINT', 'Y', '', 'FK → `SCM_SETTLEMENT_ADJUSTMENT_LEDGER`, UK, CK (테이블 수준)', '승인할 때 생긴 원장 줄. 한 줄은 한 요청에서만'),
+   ('ROW_VER', '행 버전', 'Row Version', 'BIGINT', 'N', '0', 'CK (0 이상)', ''),
+  ]),
+ ],
+ check=[
+  '`ADJUSTMENT_AMT <> 0` (0원 조정은 없음, IM-1603 A)',
+  '`ORIGINAL_YM <= ADJUSTMENT_YM` (원래 달은 늦을 수 없음, IM-1603 A)',
+  '`(SOURCE_TABLE_NM IS NULL) = (SOURCE_ROW_ID IS NULL)` (원천은 함께, IM-1603 A)',
+  "`(CURRENCY_CD IS NULL) = (FOREIGN_AMT IS NULL) AND (CURRENCY_CD IS NULL OR (CURRENCY_CD <> 'KRW' AND FOREIGN_AMT <> 0 AND (FOREIGN_AMT < 0) = (ADJUSTMENT_AMT < 0)))` (외화는 원장과 같은 규칙, IM-1603 A)",
+  "`(ADJUSTMENT_TYPE_CD = 'LOSS_RECOVERY' OR CORRECTION_YN = 'Y') = (ORIGINAL_ADJUSTMENT_LEDGER_ID IS NOT NULL)` (회수와 정정은 원래 줄 필수, IM-1603 A)",
+  "`(ADJUSTMENT_REQUEST_STATUS_CD = 'REQUESTED') = (DECIDED_BY_ADMIN_USER_ID IS NULL) AND (DECIDED_BY_ADMIN_USER_ID IS NULL) = (DECIDED_AT IS NULL)` (판단하기 전에만 비어 있음, IM-1603 A)",
+  "`ADJUSTMENT_REQUEST_STATUS_CD NOT IN ('APPROVED', 'REJECTED') OR DECIDED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID` (자기 승인과 자기 반려 금지, IM-1603 A)",
+  "`ADJUSTMENT_REQUEST_STATUS_CD <> 'WITHDRAWN' OR (REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND DECIDED_BY_ADMIN_USER_ID = REQUESTED_BY_ADMIN_USER_ID)` (거두는 것은 본인만, IM-1603 A)",
+  "`REQUESTED_BY_ADMIN_USER_ID IS NOT NULL OR CREATED_BY_TYPE_CD = 'BATCH'` (사람이 올린 요청은 요청자 필수, IM-1603 A)",
+  "`(ADJUSTMENT_REQUEST_STATUS_CD = 'APPROVED') = (ADJUSTMENT_LEDGER_ID IS NOT NULL)` (승인과 원장 줄은 늘 함께, IM-1603 A)",
+  "`ADJUSTMENT_REQUEST_STATUS_CD NOT IN ('REJECTED', 'WITHDRAWN') OR DECISION_REASON_CN IS NOT NULL` (반려와 거둠은 까닭 필수, IM-1603 A)",
+  "`ADJUSTMENT_TYPE_CD <> 'FOREIGN_EXCHANGE_DIFFERENCE' AND (ADJUSTMENT_TYPE_CD <> 'BULK_SALE' OR CORRECTION_YN = 'Y')` (승인 없이 들어가는 유형은 요청하지 않음)",
+  "`(EVIDENCE_JSON IS NULL OR JSON_TYPE(EVIDENCE_JSON) = 'ARRAY') AND (REQUESTED_BY_ADMIN_USER_ID IS NULL OR SOURCE_ROW_ID IS NOT NULL OR RECONCILIATION_DIFFERENCE_ID IS NOT NULL OR CORRECTION_YN = 'Y' OR (EVIDENCE_JSON IS NOT NULL AND JSON_LENGTH(EVIDENCE_JSON) >= 1))` (근거가 되는 행도 차이 건도 없이 사람이 올린 요청은 증빙 필수)",
+  "`DECIDED_AT IS NULL OR DECIDED_AT >= REQUESTED_AT` (요청보다 먼저 판단할 수 없음)",
+  "`REGEXP_LIKE(ADJUSTMENT_REQUEST_NO, '^AR[0-9]{4}-[0-9]{4}$')`"],
+ idx=[
+  'UK `UK_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_NO` (`ADJUSTMENT_REQUEST_NO`)',
+  "UK 함수 인덱스: `UK_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_LIVE_KEY` `((CASE WHEN ADJUSTMENT_REQUEST_STATUS_CD IN ('REQUESTED', 'APPROVED') THEN LEDGER_KEY_VAL END))` (같은 일의 살아 있는 요청은 하나)",
+  'UK `UK_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_LEDGER` (`ADJUSTMENT_LEDGER_ID`, FK) (원장 줄 하나에 요청 하나)',
+  'IX `IX_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_STATUS_AT` (`ADJUSTMENT_REQUEST_STATUS_CD`, `REQUESTED_AT`) (승인을 기다리는 목록)',
+  'IX `IX_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_ORIGINAL_LEDGER` (`ORIGINAL_ADJUSTMENT_LEDGER_ID`, FK)',
+  'IX `IX_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_DIFFERENCE` (`RECONCILIATION_DIFFERENCE_ID`, FK)',
+  'IX `IX_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_REQUESTED_BY` (`REQUESTED_BY_ADMIN_USER_ID`, FK)',
+  'IX `IX_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_DECIDED_BY` (`DECIDED_BY_ADMIN_USER_ID`, FK)'],
+ pii=False, ldel=False)
+T.append(_q); _B4[_q['t']] = _q; next(ns for g, ns in TABLE_GROUPS if g == '매출·원가').append(_q['t'])
+CODES['ADJUSTMENT_REQUEST_STATUS_CD'] = vals(('REQUESTED', '승인 대기', 'Requested', ''), ('APPROVED', '승인', 'Approved', '원장 줄이 생김'), ('REJECTED', '반려', 'Rejected', '까닭 필수'), ('WITHDRAWN', '거둠', 'Withdrawn', '요청한 본인만'))
+# 은행 거래의 방향 (사용자 조건 2026-12-25 14:18: 번호, 금액, 방향이 맞을 때만 지급 완료)
+_x = _t('BANK_TRANSACTION')
+_P4.swap(_x, 'check', "`(MATCHED_TABLE_NM IS NULL) = ", _x['check'][0].replace("'SUPPLIER_PAYMENT', 'SUPPLIER_REFUND') OR MATCHED_ROW_ID", "'SUPPLIER_PAYMENT', 'SUPPLIER_REFUND', 'CARGO_LOSS_CLAIM') OR MATCHED_ROW_ID"))
+_x['check'].append("`MATCH_STATUS_CD <> 'MATCHED' OR ((BANK_MATCH_TARGET_CD NOT IN ('DEPOSIT_WITHDRAWAL', 'REFUND_TRANSFER', 'AFFILIATE_PAYOUT', 'VENDOR_BILL', 'SUPPLIER_PAYMENT') OR BANK_DIRECTION_CD = 'WITHDRAWAL') AND (BANK_MATCH_TARGET_CD NOT IN ('COURIER_COMPENSATION', 'SUPPLIER_REFUND', 'CARGO_LOSS_CLAIM') OR BANK_DIRECTION_CD = 'DEPOSIT'))` (보낸 돈은 출금과, 받은 돈은 입금과만 맞음)")
+P4_LATE_VALS2 = [('ADJUSTMENT_TYPE', 'TRANSIT_LOSS'), ('BANK_MATCH_TARGET', 'CARGO_LOSS_CLAIM'), ('ADJUSTMENT_TYPE', 'RECOVERY_FEE')]  # 번호는 맨 뒤
 P4_LATE_GROUPS = ('FEE_TYPE_CD', 'OPENING_BASIS_CD', 'JOURNAL_SOURCE_CD', 'OPENING_BALANCE_TYPE_CD', 'OPENING_BALANCE_BASIS_CD', 'OPENING_BALANCE_STATUS_CD', 'COST_BASIS_STATUS_CD', 'NEGATIVE_SETTLEMENT_METHOD_CD')
+P4_LATE_GROUPS2 = ('ADJUSTMENT_REQUEST_STATUS_CD',)  # 번호는 맨 뒤
 P4_LATE_VALS = [('PG_PAYOUT_STATUS', 'CARRIED_OVER'), ('MATCH_STATUS', 'RETURNED'), ('BANK_MATCH_TARGET', 'SUPPLIER_REFUND'), ('DIFFERENCE_TYPE', 'DUPLICATE_BILLED'), ('DIFFERENCE_TYPE', 'PAYEE_ACCOUNT_MISMATCH'), ('VAT_LINE_KIND', 'EXPENSE_PURCHASE')]
 PHASE = {t['t']: '4차' for t in T}
-P4_COUNT = {'REVENUE_LEDGER': 37, 'MONTHLY_REVENUE': 23, 'FREIGHT_COST_ALLOCATION': 22, 'ITEM_MONTHLY_COST': 26, 'ADJUSTMENT_LEDGER': 24, 'EXTERNAL_FILE': 27, 'EXTERNAL_FILE_LINE': 20, 'PG_TRANSACTION': 33, 'PG_PAYOUT': 25, 'PG_FEE_CONTRACT': 21, 'BANK_TRANSACTION': 24,
+P4_COUNT = {'REVENUE_LEDGER': 37, 'MONTHLY_REVENUE': 23, 'FREIGHT_COST_ALLOCATION': 22, 'ITEM_MONTHLY_COST': 26, 'ADJUSTMENT_LEDGER': 26, 'ADJUSTMENT_REQUEST': 32, 'EXTERNAL_FILE': 27, 'EXTERNAL_FILE_LINE': 20, 'PG_TRANSACTION': 33, 'PG_PAYOUT': 25, 'PG_FEE_CONTRACT': 21, 'BANK_TRANSACTION': 24,
   'RECONCILIATION_RUN': 25, 'RECONCILIATION_DIFFERENCE': 31, 'AFFILIATE': 36, 'AFFILIATE_PAYOUT': 36, 'MONTHLY_CLOSING': 22, 'MONTHLY_BALANCE': 23, 'MONTHLY_VAT': 23, 'JOURNAL_SUMMARY': 22, 'OPENING_BALANCE': 25}
-assert len(T) == 20
+assert len(T) == 21
 _bad = {n: (_P4.count(_t(n)), k) for n, k in P4_COUNT.items() if _P4.count(_t(n)) != k}
 assert not _bad, _bad

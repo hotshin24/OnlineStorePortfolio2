@@ -296,7 +296,7 @@ table(t='ORD_MEMBER_ORDER_DETAIL', ko='회원 주문 상세 (주문 당시 회�
   amt('ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT','주문 당시 임직원 연간 할인 한도 금액','Annual Employee Discount Limit Amount at Order',
       '한도 행을 잠근 트랜잭션에서 사용액을 더하기 직전에 복사한다 (6-9 A, OC-265 A).', null='Y', d='', ck='CK (>= 0), CK (테이블 수준)'),
   amt('EMPLOYEE_USED_BEFORE_ORDER_AMT','주문 직전 임직원 할인 사용 금액','Employee Discount Used Before This Order',
-      '같은 시점에 복사한다. 반품 반환·한도 조정 뒤에도 당시 남은 한도를 설명한다 (OC-265 A).', null='Y', d='', ck='CK (0 ~ 한도), CK (테이블 수준)'),
+      '같은 시점에 복사한다. 반품 반환·한도 조정 뒤에도 당시 남은 한도를 설명한다 합친 계정은 한도보다 클 수 있고 그대로 적는다 (OC-394 A). (OC-265 A).', null='Y', d='', ck='CK (>= 0), CK (테이블 수준)'),
   ('EMPLOYEE_DISCOUNT_RESULT_CD','임직원 할인 판정 결과 코드','Employee Discount Decision Result Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','임직원 주문만 (OC-265 A).'),
  ]),
  ('주문 당시 체형', [
@@ -323,7 +323,7 @@ table(t='ORD_MEMBER_ORDER_DETAIL', ko='회원 주문 상세 (주문 당시 회�
         '`ORDER_EMPLOYEE_YN`, `ORDER_COUPON_POINT_RESTRICTED_YN`, `ORDER_RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT`는 모두 NULL이거나 모두 NOT NULL (같은 2차 테이블에서 함께 복사, OC-264 A, 반영 때 더한 제안)',
         '`ORDER_EMPLOYEE_REVERIFICATION_DUE_DT` NOT NULL ⇔ (`ORDER_EMPLOYEE_YN` IS NOT NULL AND `ORDER_EMPLOYEE_YN` = Y). 임직원 여부가 NULL이면 기한도 NULL (OC-264 A)',
         '(`ORDER_EMPLOYEE_YN` IS NOT NULL AND `ORDER_EMPLOYEE_YN` = Y) ⇔ `EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID`, `ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT`, `EMPLOYEE_USED_BEFORE_ORDER_AMT`, `EMPLOYEE_DISCOUNT_RESULT_CD` 모두 NOT NULL. 아니면(N 또는 NULL) 4개 모두 NULL (OC-265 A)',
-        '`EMPLOYEE_USED_BEFORE_ORDER_AMT` IS NULL OR (`ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT` IS NOT NULL AND `EMPLOYEE_USED_BEFORE_ORDER_AMT` <= `ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT`) (OC-265 A)',
+        # 쓴 금액 ≤ 한도 검사는 뺐다 (OC-394 A, 2026-12-25): 계정을 합치면 한도를 넘은 채로 주문할 수 있다. V225
         '`GRADE_DISCOUNT_RESULT_CD` = ALL_EXCLUDED이면 `GRADE_DISCOUNT_BASE_AMT` = 0, IN (APPLIED, PARTIALLY_EXCLUDED)이면 `GRADE_DISCOUNT_BASE_AMT` > 0 (OC-266 A)',
         '`GRADE_DISCOUNT_RESULT_CD` = NO_GRADE_BENEFIT이면 `ORDER_GRADE_DISCOUNT_RT` = 0 (OC-266 A, 반영 때 더한 제안)',
         '`GRADE_POINT_EARN_RESULT_CD` = NO_BASE_AMOUNT이면 `GRADE_POINT_EARN_BASE_AMT` = 0 (OC-266 A)',

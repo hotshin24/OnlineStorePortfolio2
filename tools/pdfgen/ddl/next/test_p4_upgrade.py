@@ -136,7 +136,7 @@ BREAK += [('송금 기록이 실패뿐인데 지급 완료', P2("TRANSFER_ATTEMP
  ('확인을 마쳤는데 등록 상태', A % ("SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'REGISTERED', APPROVED_BY_ADMIN_USER_ID = NULL, APPROVED_AT = NULL, APPLY_START_AT = NULL", 3), 'NOTICE_BANK_ACCOUNT_LEFT_REGISTERED'),
  ('운임 추정을 넣은 사람이 승인', EST(9, 9), 'LANDED_ESTIMATE_APPROVAL'), ('승인 없는 운임 추정', EST(9, 'NULL'), 'LANDED_ESTIMATE_APPROVAL'), ('없는 관리자가 승인한 추정', EST(9, 0), 'LANDED_ESTIMATE_APPROVAL'), ('승인 일시가 빈 글자', EST(9, 12).replace("'2026-11-27 10:00:00'", "''"), 'LANDED_ESTIMATE_APPROVAL'),
  ('0원으로 적은 추정', EST(9, 12).replace("'금액', 7000", "'금액', 0").replace('LANDED_COST_AMT = 7000, TOTAL_COST_AMT = 133000, CONFIRMED_UNIT_COST_AMT = 19000', 'LANDED_COST_AMT = 0, TOTAL_COST_AMT = 126000, CONFIRMED_UNIT_COST_AMT = 18000'), 'LANDED_ESTIMATE_APPROVAL'),
- ('연락처를 확인한 때가 요청 열흘 전', A % ("VERIFICATION_CONTACT_CONFIRMED_AT = '2026-11-30 10:00:00'", 3), 'BANK_ACCOUNT_CONTACT_HOLD'), ('견적서 번호가 없는 추정', EST(9, 12, 'NULL'), 'LANDED_ESTIMATE_DOCUMENT'),
+ ('연락처를 확인한 때가 요청 열흘 전', A % ("VERIFICATION_CONTACT_CONFIRMED_AT = '2026-11-30 10:00:00'", 3), 'BANK_ACCOUNT_CONTACT_HOLD'), ('견적서 번호가 없는 추정', EST(9, 12, 'NULL'), 'LANDED_ESTIMATE_DOCUMENT'), ('견적서 번호가 공백뿐', EST(9, 12, "'   '"), 'LANDED_ESTIMATE_DOCUMENT'),
  ('추정이 남은 달을 마감', EST(9, 12) + CLOSE11, 'LANDED_ESTIMATE_CLOSED'), ('월 원가가 추정인데 마감', X(ST + 'ITEM_MONTHLY_COST', "COST_BASIS_STATUS_CD = 'ESTIMATED'", 'ITEM_MONTHLY_COST_ID = 2') + CLOSE11, 'LANDED_ESTIMATE_CLOSED'),
  ('은행에는 9천 원이 왔는데 1만 원을 돌려받음', RF % 9000, 'SUPPLIER_REFUND_RECEIVED'), ('돌려받은 1만 원만 담은 서로 지움', RF % 11000 + NET9, 'PAYMENT_LEDGER_SUM'),
  ('100장을 보내고 101장을 받음', SENT + GOT(60, 'a') + GOT(41, 'b'), 'SUPPLY_TRANSFER'), ('보내지 않은 이동을 받음', STOCK9 + GOT(10, 'a'), 'SUPPLY_TRANSFER'),
@@ -156,6 +156,71 @@ GOOD += [('석 달 전에 바뀐 연락처로 계좌를 확인', CHG % '2026-09-
  ('이동 100장을 60, 35장 받고 5장 분실 정리', SENT + GOT(60, 'a') + GOT(35, 'b') + GOT(5, 'loss') + mv(9, 'STOCKTAKE_ADJUSTMENT', 'STOCKTAKE_ADJUSTMENT:TF261226-0001', -5, extra=(", STOCK_EXCEPTION_ID, REQUESTED_BY_ADMIN_USER_ID, APPROVAL_THRESHOLD_QTY, ADJUSTMENT_DETAIL_REASON_CD", ", (SELECT MIN(STOCK_EXCEPTION_ID) FROM INV_STOCK_EXCEPTION), 21, 10, 'TRANSFER_LOSS'"))),
  ('아직 40장이 이동 중', SENT + GOT(60, 'a')), ('받기 전에 이동을 취소', SENT + mv(1, 'TRANSFER_OUT', 'REVERSAL:TF261226-0001', 100, '(SELECT x FROM (SELECT MAX(SUPPLY_LEDGER_ID) x FROM INV_SUPPLY_LEDGER) z)', extra=(', REASON_NOTE_CN', ", '보내지 않기로 함'"))),
  ('모자란 PG 돈을 다음 지급에서 한 번 뺌', PO3 % (595602, -106602) + NEG2('CARRY_OVER'))]
+CL = lambda s: X('SCM_CARGO_LOSS_CLAIM', s, 'CARGO_LOSS_CLAIM_ID = 1')
+BREAK += [('원장에는 84만 원인데 청구에는 90만 원을 받았다고 적음 (L-6)', CL('RECEIVED_KRW_AMT = 900000'), 'CARGO_CLAIM_RECEIVED'), ('잃은 상품의 합이 청구액보다 1달러 적음', CL("LOSS_ITEM_JSON = JSON_SET(LOSS_ITEM_JSON, '$[0].claimForeignAmt', 1239)"), 'CARGO_CLAIM_ITEMS'),
+ ('다른 선적의 상품을 잃었다고 적음', CL("LOSS_ITEM_JSON = JSON_SET(LOSS_ITEM_JSON, '$[0].cargoShipmentItemId', 999)"), 'CARGO_CLAIM_ITEMS'), ('보험금을 포워더에게 청구', CL('COUNTERPARTY_VENDOR_ID = 93'), 'CARGO_CLAIM_COUNTERPARTY'),
+ ('원장에는 600달러인데 청구에는 610달러를 받았다고 적음', CL('RECEIVED_FOREIGN_AMT = 610'), 'CARGO_CLAIM_RECEIVED'), ('수수료 1만 원을 9천 원으로 적음', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'ADJUSTMENT_AMT = 9000', 'ADJUSTMENT_LEDGER_ID = 4'), 'CARGO_CLAIM_BANK'),
+ ('맞춘 입금이 없는 회수 줄', "DELETE FROM SCM_SETTLEMENT_BANK_TRANSACTION WHERE BANK_TRANSACTION_ID = 4;", 'CARGO_CLAIM_BANK'), ('달러 청구인데 유로로 받았다고 적음', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', "CURRENCY_CD = 'EUR'", 'ADJUSTMENT_LEDGER_ID = 3'), 'CARGO_CLAIM_CURRENCY'),
+ ('600달러를 60달러로 적음', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'FOREIGN_AMT = -60', 'ADJUSTMENT_LEDGER_ID = 3'), 'CARGO_CLAIM_RATE'),
+ ('견줄 고시 환율이 없음', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', "OCCURRED_AT = '2026-10-01 10:00:00'", 'ADJUSTMENT_LEDGER_ID = 3'), 'CARGO_CLAIM_RATE')]
+def CP(t, pk, src, **k):
+    # 행 하나를 베껴 칸 몇 개만 바꿔 넣는다
+    body = next(b for f in VN.vfiles() for b in re.findall(r'CREATE TABLE ' + t + r' \((.*?)\n\)', open(f, encoding='utf8').read(), re.S))
+    cs = [c for c, r in re.findall(r'^  ([A-Z][A-Z0-9_]+) (.*)$', body, re.M) if c not in ('CONSTRAINT', 'PRIMARY', 'UNIQUE', 'KEY', pk) and ' GENERATED ' not in r]
+    return f"INSERT INTO {t} ({', '.join(cs)}) SELECT {', '.join(str(k.get(c, c)) for c in cs)} FROM {t} WHERE {pk} = {src};"
+
+
+# 23번이 넣어 보고 걸리지 않는다고 알린 것 (docs/db/2-4차검증/20_정산_매일확인_빈곳.md)
+RL, MR, AL, RN = [ST + x for x in ('REVENUE_LEDGER', 'MONTHLY_REVENUE', 'ADJUSTMENT_LEDGER', 'RECONCILIATION_RUN')]
+R1, R3, IC1 = 'REVENUE_LEDGER_ID = 1', 'REVENUE_LEDGER_ID = 3', 'ITEM_MONTHLY_COST_ID = 1'
+FIX = lambda amt, key="'CORRECT:1'", org=1: CP(AL, 'ADJUSTMENT_LEDGER_ID', 1, LEDGER_KEY_VAL=key, ADJUSTMENT_AMT=amt, CORRECTION_YN="'Y'", ORIGINAL_ADJUSTMENT_LEDGER_ID=org)
+BREAK += [('같은 PG 지급을 입금 두 줄과 맞춤', CP(ST + 'BANK_TRANSACTION', 'BANK_TRANSACTION_ID', 1, BANK_TRANSACTION_NO="'T-1'"), 'SETTLE_BANK_PAYOUT_TWICE'),
+ ('조정 30만 원을 20만 원만 되돌림', FIX(-200000), 'SETTLE_ADJUST_REVERSAL'), ('되돌림이 같은 부호라 두 배가 됨', FIX(300000), 'SETTLE_ADJUST_REVERSAL'),
+ ('되돌린 것을 다시 되돌림', FIX(-300000) + ' SET @c = LAST_INSERT_ID(); ' + FIX(300000, "'CORRECT:2'", '@c'), 'SETTLE_ADJUST_REVERSAL'),
+ ('손실 172만 원보다 많은 180만 원을 회수', CP(AL, 'ADJUSTMENT_LEDGER_ID', 3, LEDGER_KEY_VAL="'T:REC'", ADJUSTMENT_AMT=-1800000, SOURCE_TABLE_NM='NULL', SOURCE_ROW_ID='NULL'), 'SETTLE_LOSS_OVER_RECOVERY'),
+ ('1벌을 반품했는데 2벌 값을 뺌', X(RL, 'GROSS_SALES_AMT = -218000, NET_REVENUE_AMT = -218000, SUPPLY_REVENUE_AMT = -208091', R3), 'SETTLE_RETURN_PAIR'),
+ ('다른 주문 상품의 매출에서 반품을 뺌', X(RL, 'ORIGINAL_REVENUE_LEDGER_ID = 1', R3), 'SETTLE_RETURN_PAIR'), ('원래 달이 원래 행의 달과 다름', X(RL, "ORIGINAL_RECOGNITION_YM = '202610'", R3), 'SETTLE_RETURN_PAIR'),
+ ('반품을 다시 반품', CP(RL, 'REVENUE_LEDGER_ID', 3, LEDGER_KEY_VAL="'RETURN:99'", ORIGINAL_REVENUE_LEDGER_ID=3), 'SETTLE_RETURN_PAIR'),
+ ('원가가 단가 × 수량과 다름', X(RL, 'COST_AMT = 90000', R1), 'SETTLE_LEDGER_COST'), ('매출 단가가 그 달 품목 원가와 다름', X(RL, 'UNIT_COST_AMT = 90000, COST_AMT = 90000', R1), 'SETTLE_LEDGER_COST'),
+ ('과세 상품인데 부가세 0원', X(RL, 'VAT_AMT = 0, SUPPLY_REVENUE_AMT = 334000', R1), 'SETTLE_LEDGER_VAT'), ('12월에 배송 완료했는데 11월 매출', X(RL, "OCCURRED_AT = '2026-12-02 13:40:00'", R1), 'SETTLE_LEDGER_MONTH'),
+ ('마감하지 않은 9월의 매출을 11월에 적음', X(RL, "OCCURRED_AT = '2026-09-12 13:40:00'", R1), 'SETTLE_LEDGER_MONTH'),
+ ('마감한 10월에 매출을 더 넣음', CP(RL, 'REVENUE_LEDGER_ID', 1, LEDGER_KEY_VAL="'RECOGNIZE:T'", RECOGNITION_YM="'202610'", ORIGINAL_RECOGNITION_YM="'202610'", OCCURRED_AT="'2026-10-12 10:00:00'"), 'SETTLE_CLOSED_MONTH_ADDED'),
+ ('총액과 할인을 1만 원씩 함께 부풀림', X(MR, 'GROSS_SALES_AMT = 369000, DISCOUNT_AMT = 30000', '1=1'), 'SETTLE_REVENUE_DETAIL'), ('월 매출의 반품액이 원장과 다름', X(MR, 'RETURN_REVENUE_AMT = -10000', '1=1'), 'SETTLE_REVENUE_DETAIL'),
+ ('운임이 배분 표와 다름', X(RL, 'FREIGHT_COST_AMT = 9148', R1), 'SETTLE_LEDGER_FREIGHT'), ('배송 중 운임의 잔액이 배분 표와 다름', X(ST + 'MONTHLY_BALANCE', 'EARNED_AMT = 9300, CLOSING_BALANCE_AMT = 3500, LEDGER_TOTAL_AMT = 3500', "BALANCE_TYPE_CD = 'UNRECOGNIZED_FREIGHT'"), 'SETTLE_FREIGHT_BALANCE'),
+ ('매출원가가 원장과 1만 원 다름', X(ST + 'ITEM_MONTHLY_COST', 'COST_OF_GOODS_SOLD_AMT = 108000, CLOSING_AMT = 3616000', IC1), 'SETTLE_ITEM_COST_LEDGER'), ('판 수량이 원장과 다름', X(ST + 'ITEM_MONTHLY_COST', 'SOLD_QTY = 2, OTHER_OUT_QTY = 1', IC1), 'SETTLE_ITEM_COST_LEDGER'),
+ ('평균 단가가 월초 + 입고와 다름', X(ST + 'ITEM_MONTHLY_COST', 'AVERAGE_UNIT_COST_AMT = 49000', IC1), 'SETTLE_ITEM_COST_LEDGER'),
+ ('전기 자료의 매출을 양쪽에 1만 원씩 부풀림', X(ST + 'JOURNAL_SUMMARY', 'JOURNAL_AMT = JOURNAL_AMT + 10000', 'JOURNAL_SUMMARY_ID IN (1, 2)'), 'SETTLE_JOURNAL_SOURCE'),
+ ('열린 차이가 있는데 0건으로 적고 마감', CLOSE11, 'SETTLE_CLOSE_OPEN_DIFF'),
+ ('10월을 다시 열어 둔 채 11월을 마감', X(ST + 'MONTHLY_CLOSING', "SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', CLOSED_AT = NULL, CLOSED_BY_ADMIN_USER_ID = NULL, OPEN_DIFFERENCE_CNT = NULL, HANDED_OVER_AT = NULL, HANDED_OVER_BY_ADMIN_USER_ID = NULL, CLOSE_CANCEL_CNT = 1, CLOSE_CANCEL_REASON_CN = '다시 봄'", 'SETTLEMENT_CLOSING_ID = 1') + ' ' + CLOSE11, 'SETTLE_CLOSE_ORDER'),
+ ('새 대사가 끝났는데 앞 대사를 대체하지 않음', CP(RN, 'SETTLEMENT_RUN_ID', 4, RUN_SN=2), 'SETTLE_RUN_SUPERSEDE'),
+ ('앞선 대사로 대체됨', CP(RN, 'SETTLEMENT_RUN_ID', 4, RUN_SN=2) + ' SET @r = LAST_INSERT_ID(); ' + X(RN, 'SUPERSEDED_BY_SETTLEMENT_RUN_ID = 4', 'SETTLEMENT_RUN_ID = @r'), 'SETTLE_RUN_SUPERSEDE'),
+ ('차이 건수가 실제 행과 다름', X(RN, 'DIFFERENCE_CNT = 1', 'SETTLEMENT_RUN_ID = 4'), 'SETTLE_RUN_DIFF_CNT'),
+ ('월 부가세가 10%가 아님', X(ST + 'MONTHLY_VAT', 'VAT_AMT = 53000, ISSUED_VAT_AMT = 95545', "VAT_EVIDENCE_TYPE_CD = 'CARD_SLIP'"), 'SETTLE_VAT_RATE'),
+ ('제휴 수수료가 매출 × 율과 다름', X(ST + 'AFFILIATE_PAYOUT', 'COMMISSION_AMT = 90000, PAYABLE_AMT = 90000, NET_PAYOUT_AMT = 97000', 'AFFILIATE_PAYOUT_ID = 4'), 'SETTLE_AFFILIATE_CALC'),
+ ('개인 제휴처인데 소득세를 떼지 않음', X(ST + 'AFFILIATE_PAYOUT', 'INCOME_TAX_AMT = 0, LOCAL_INCOME_TAX_AMT = 0, NET_PAYOUT_AMT = 30000', 'AFFILIATE_PAYOUT_ID = 3'), 'SETTLE_AFFILIATE_CALC')]
+JS_ = lambda k, v: CL(f"LOSS_ITEM_JSON = JSON_SET(LOSS_ITEM_JSON, '$[0].{k}', {v})")
+AGAIN = lambda **k: CP('SCM_CARGO_LOSS_CLAIM', 'CARGO_LOSS_CLAIM_ID', 1, **{**dict(CARGO_LOSS_CLAIM_NO="'LC2612-0009'", LOSS_CLAIM_STATUS_CD="'DECIDED'", RECEIVED_FOREIGN_AMT=0, RECEIVED_KRW_AMT=0), **k})
+BREAK += [('실은 수량보다 많이 잃었다고 청구', JS_('lostQty', 100000), 'CARGO_CLAIM_LOST_QTY'), ('잃은 수량이 0', JS_('lostQty', 0), 'CARGO_CLAIM_LOST_QTY'), ('없는 손실 줄을 가리킴', JS_('adjustmentLedgerId', 9999), 'CARGO_CLAIM_LOSS_LINE'),
+ ('손실이 아닌 줄(10월 조정)을 가리킴', JS_('adjustmentLedgerId', 1), 'CARGO_CLAIM_LOSS_LINE'), ('같은 손실로 보험금을 두 번 청구', AGAIN(), 'CARGO_CLAIM_TWICE'), ('회수 줄이 다른 손실에서 뺌', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'ORIGINAL_ADJUSTMENT_LEDGER_ID = 1', 'ADJUSTMENT_LEDGER_ID = 3'), 'CARGO_CLAIM_RECOVERY_LINE'),
+ ('600달러의 원화가 열 배', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'ADJUSTMENT_AMT = -8400000', 'ADJUSTMENT_LEDGER_ID = 3'), 'CARGO_CLAIM_RATE')]
+GOOD += [('같은 손실의 관세 환급을 관세사에게 따로 청구', AGAIN(LOSS_CLAIM_TYPE_CD="'DUTY_REFUND'", COUNTERPARTY_VENDOR_ID=94)),
+ ('취소한 뒤 같은 손실을 다시 청구', AGAIN(LOSS_CLAIM_STATUS_CD="'CANCELED'", CLOSED_AT="'2026-12-09 10:00:00'", CLOSE_REASON_CN="'잘못 만듦'")),
+ ('거절되어 덜 받고 종결한 손실을 다시 청구', AGAIN(LOSS_CLAIM_STATUS_CD="'CLOSED_SHORT'", CLOSED_AT="'2026-12-09 10:00:00'", CLOSE_REASON_CN="'서류 부족으로 거절'", CLOSE_APPROVED_BY_ADMIN_USER_ID=12))]
+RQ = ST + 'ADJUSTMENT_REQUEST'
+# 1,240달러를 모두 받았는데 환율이 1,390원에서 1,440원으로 오른 경우: 원화 62,000원이 손실보다 크지만 맞는 자료 (23번). 끝의 외화 +10은 더 받은 경우
+def FULL(f, k):
+    return (CL(f"ACCEPTED_FOREIGN_AMT = {f}, RECEIVED_FOREIGN_AMT = {f}, RECEIVED_KRW_AMT = {k}, LOSS_CLAIM_STATUS_CD = 'RECEIVED', CLOSED_AT = '2026-12-20 10:00:00'") + ' ' + X(ST + 'ADJUSTMENT_LEDGER', f'FOREIGN_AMT = -{f}, ADJUSTMENT_AMT = -{k}', 'ADJUSTMENT_LEDGER_ID = 3') + ' '
+      + X(RQ, f"FOREIGN_AMT = -{f}, ADJUSTMENT_AMT = -{k}, EVIDENCE_JSON = JSON_SET(EVIDENCE_JSON, '$[0].bankRate', 1440, '$[0].depositAmt', {k} - 10000)", 'ADJUSTMENT_REQUEST_ID = 3') + ' ' + X(ST + 'BANK_TRANSACTION', f'TRANSACTION_AMT = {k} - 10000', 'BANK_TRANSACTION_ID = 4'))
+GOOD.append(('환율이 올라 받은 원화가 손실보다 큰 보험금', FULL(1240, 1785600)))
+BREAK += [('손실 1,240달러보다 10달러 더 회수', FULL(1250, 1800000), 'SETTLE_LOSS_OVER_RECOVERY'), ('승인한 뒤 요청의 사유를 바꿈', X(RQ, "REASON_CN = '바꾼 사유'", 'ADJUSTMENT_REQUEST_ID = 1'), 'ADJUST_REQUEST_SAME'),
+ ('요청의 판단 일시가 원장의 승인 일시와 다름', X(RQ, "DECIDED_AT = '2026-12-31 10:00:00'", 'ADJUSTMENT_REQUEST_ID = 1'), 'ADJUST_REQUEST_SAME')]
+BREAK += [('승인된 요청은 30만 원인데 원장은 다름', X(RQ, 'ADJUSTMENT_AMT = 290000', 'ADJUSTMENT_REQUEST_ID = 1'), 'ADJUST_REQUEST_SAME'), ('원장의 승인자와 요청의 판단자가 다름', X(RQ, 'DECIDED_BY_ADMIN_USER_ID = 1', 'ADJUSTMENT_REQUEST_ID = 1'), 'ADJUST_REQUEST_SAME'),
+ ('요청 없이 승인된 원장 줄', FIX(-300000), 'ADJUST_REQUEST_REQUIRED'), ('제휴 지급 완료인데 이체 번호가 다름', X(ST + 'BANK_TRANSACTION', "TRANSFER_REFERENCE_NO = 'AF2610-0009'", 'BANK_TRANSACTION_ID = 5'), 'SETTLE_AFFILIATE_PAID'),
+ ('제휴 지급 완료인데 맞춘 출금이 없음', 'DELETE FROM SCM_SETTLEMENT_BANK_TRANSACTION WHERE BANK_TRANSACTION_ID = 5;', 'SETTLE_AFFILIATE_PAID')]
+SLIP = lambda k, v: X(RQ, f"EVIDENCE_JSON = JSON_SET(EVIDENCE_JSON, '$[0].{k}', {v})", 'ADJUSTMENT_REQUEST_ID = 3')
+BREAK += [('외화 회수의 요청에 입금 확인서의 값이 없음', X(RQ, "EVIDENCE_JSON = JSON_REMOVE(EVIDENCE_JSON, '$[0].bankRate', '$[0].feeAmt', '$[0].depositAmt')", 'ADJUSTMENT_REQUEST_ID = 3'), 'CARGO_RECOVERY_SLIP'),
+ ('확인서에 수수료만 적지 않음', X(RQ, "EVIDENCE_JSON = JSON_REMOVE(EVIDENCE_JSON, '$[0].feeAmt')", 'ADJUSTMENT_REQUEST_ID = 3'), 'CARGO_RECOVERY_SLIP'), ('확인서의 환율은 1,390원인데 1,400원으로 계산', SLIP('bankRate', 1390), 'CARGO_RECOVERY_SLIP'),
+ ('확인서의 수수료는 15,000원인데 줄은 10,000원', SLIP('feeAmt', 15000), 'CARGO_RECOVERY_SLIP'), ('확인서의 입금액이 통장과 다름', SLIP('depositAmt', 840000), 'CARGO_RECOVERY_SLIP')]
 GUARD = re.compile(r'FROM (\w+) WHERE (\w+) IS NOT NULL\) THEN SIGNAL')
 read = lambda f: open(f, encoding='utf-8').read()
 fail = []
@@ -350,6 +415,85 @@ def race2(m, db):
     print('   S-4 해결한 차이를 두 대사가 동시에 다시 찾음 → 재발 행 하나')
 
 
+def race3(m, db):
+    # 바. 운송 손실 청구(L-2~L-5)와 정산의 남은 동시 처리(S-3, S-6, S-8, S-10). 격리 수준은 앱과 같은 READ COMMITTED
+    def two(a, b, gap=0.5):
+        with ThreadPoolExecutor(2) as ex:
+            x = ex.submit(m.run, a, db); time.sleep(gap); y = ex.submit(m.run, b, db); return x.result(), y.result()
+    one = lambda q: m.run(q, db=db)[0].strip(); LV = 'SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED; '
+    T, W = 'SET NAMES utf8mb4; ' + LV + 'START TRANSACTION; ', ' DO SLEEP(1.5); COMMIT;'
+    now = lambda: one("SELECT CONCAT_WS(' ', LOSS_CLAIM_STATUS_CD, CAST(RECEIVED_FOREIGN_AMT AS SIGNED), RECEIVED_KRW_AMT) FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_ID = 1;")
+    led = lambda: one("SELECT COUNT(*), -SUM(ADJUSTMENT_AMT) FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER WHERE ADJUSTMENT_TYPE_CD = 'LOSS_RECOVERY' AND SOURCE_TABLE_NM = 'SCM_CARGO_LOSS_CLAIM';").split()
+    # 입금을 맞춤: 청구 행을 잠그고, 끝난 청구가 아니면 회수 줄을 넣고, 원장에서 원화를 다시 세어 적는다
+    def pay(bank, usd, krw, tail=''):
+        return ("SET @go = (SELECT COUNT(*) FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_ID = 1 AND LOSS_CLAIM_STATUS_CD IN ('DECIDED', 'PARTIALLY_RECEIVED', 'OVER_RECEIVED') FOR UPDATE); "
+         f"INSERT INTO SCM_SETTLEMENT_ADJUSTMENT_LEDGER (LEDGER_KEY_VAL, ADJUSTMENT_TYPE_CD, ADJUSTMENT_AMT, ADJUSTMENT_YM, ORIGINAL_YM, ACCOUNT_CD, SOURCE_TABLE_NM, SOURCE_ROW_ID, ORIGINAL_ADJUSTMENT_LEDGER_ID, CURRENCY_CD, FOREIGN_AMT, REASON_CN, OCCURRED_AT, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CREATED_BY_TYPE_CD, CREATED_BY) SELECT 'LOSS_RECOVERY:LC2611-0001:OPERATING:{bank}:2{tail}', 'LOSS_RECOVERY', -{krw}, '202612', '202611', 'LOSS', 'SCM_CARGO_LOSS_CLAIM', 1, 2, 'USD', -{usd}, '보험금', '2026-12-20 10:00:00', 9, 12, '2026-12-20 11:00:00', 'ADMIN', '9' FROM DUAL WHERE @go = 1; "
+         "SELECT -SUM(ADJUSTMENT_AMT), -SUM(FOREIGN_AMT) INTO @k, @f FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER WHERE ADJUSTMENT_TYPE_CD = 'LOSS_RECOVERY' AND SOURCE_TABLE_NM = 'SCM_CARGO_LOSS_CLAIM' AND SOURCE_ROW_ID = 1; "
+         "UPDATE SCM_CARGO_LOSS_CLAIM SET RECEIVED_FOREIGN_AMT = @f, RECEIVED_KRW_AMT = @k, LOSS_CLAIM_STATUS_CD = CASE WHEN @f > ACCEPTED_FOREIGN_AMT THEN 'OVER_RECEIVED' WHEN @f = ACCEPTED_FOREIGN_AMT THEN 'RECEIVED' ELSE 'PARTIALLY_RECEIVED' END, "
+         "CLOSED_AT = IF(@f = ACCEPTED_FOREIGN_AMT, '2026-12-20 12:00:00', NULL), ROW_VER = ROW_VER + 1 WHERE CARGO_LOSS_CLAIM_ID = 1 AND @go = 1; SELECT CONCAT('적음 ', ROW_COUNT());")
+    (_o, e1), (_o, e2) = two(T + pay('OP1', 100, 140000) + W, T + pay('OP1', 100, 140000) + ' COMMIT;')
+    if e1 or not e2 or '1062' not in e2[0] or now() != 'PARTIALLY_RECEIVED 700 980000': return bad(f'L-2 같은 입금 두 번: {e1[:1]} {e2[:1]} {now()}')
+    print('바. L-2 같은 입금을 두 사람이 동시에 맞춤 → 원장 한 줄')
+    (_o, e1), (_o, e2) = two(T + pay('OP2', 50, 70000) + W, T + pay('OP3', 50, 70500) + ' COMMIT;')
+    if e1 or e2 or now() != 'PARTIALLY_RECEIVED 800 1120500' or led()[1] != '1120500': return bad(f'L-3 입금 두 개: {e1[:1]} {e2[:1]} {now()} {led()}')
+    print('   L-3 입금 두 개를 동시에 → 둘 다 들어가고 받은 합계 = 원장 합계')
+    drop = "UPDATE SCM_CARGO_LOSS_CLAIM SET LOSS_CLAIM_STATUS_CD = 'CLOSED_SHORT', CLOSED_AT = '2026-12-21 10:00:00', CLOSE_REASON_CN = '나머지 포기', CLOSE_APPROVED_BY_ADMIN_USER_ID = 12, ROW_VER = ROW_VER + 1 WHERE CARGO_LOSS_CLAIM_ID = 1 AND ROW_VER = %s; SELECT CONCAT('포기 ', ROW_COUNT());"
+    v = one('SELECT ROW_VER FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_ID = 1;')
+    (_o, e1), (o2, e2) = two(T + pay('OP4', 50, 70000) + W, T + drop % v + ' COMMIT;')
+    if e1 or e2 or '포기 0' not in o2 or now() != 'PARTIALLY_RECEIVED 850 1190500': return bad(f'L-4 받는 중에 포기: {e1[:1]} {o2.split()} {e2[:1]} {now()}')
+    print('   L-4 받는 중에 다른 사람이 포기 → 포기는 0행(409)')
+    e = m.run(T + pay('OP5', 150, 210000) .replace("'RECEIVED' ELSE", "'RECEIVED' ELSE") + ' COMMIT;', db=db)[1]; a = now()
+    if e or not a.startswith('RECEIVED 1000'): return bad(f'다 받음이 되지 않음: {e[:1]} {a}')
+    # 다 받은 뒤 들어온 돈은 지금 문장 모양으로는 넣지 못한다. 한 번에 넘게 들어온 경우를 시험하려고 마지막 입금을 되돌리고 200달러로 받는다
+    e = m.run(T + "DELETE FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER WHERE LEDGER_KEY_VAL LIKE '%:OP5:%'; UPDATE SCM_CARGO_LOSS_CLAIM SET LOSS_CLAIM_STATUS_CD = 'PARTIALLY_RECEIVED', CLOSED_AT = NULL, RECEIVED_FOREIGN_AMT = 850, RECEIVED_KRW_AMT = 1190500 WHERE CARGO_LOSS_CLAIM_ID = 1; " + pay('OP6', 150, 210000) + " UPDATE SCM_CARGO_LOSS_CLAIM SET LOSS_CLAIM_STATUS_CD = 'PARTIALLY_RECEIVED', CLOSED_AT = NULL, RECEIVED_FOREIGN_AMT = 999 WHERE CARGO_LOSS_CLAIM_ID = 1; " + pay('OP6', 50, 70000, ':EXCESS') + ' COMMIT;', db=db)[1]
+    if e or not now().startswith('OVER_RECEIVED 1050'): return bad(f'L-5 넘게 받음: {e[:1]} {now()}')
+    e = m.run("UPDATE SCM_CARGO_LOSS_CLAIM SET CLOSED_AT = '2026-12-22 10:00:00' WHERE CARGO_LOSS_CLAIM_ID = 1;", db=db)[1]
+    if not e: return bad('L-5 더 받음으로 끝낼 수 있음')
+    e = m.run(T + "INSERT INTO SCM_SETTLEMENT_ADJUSTMENT_LEDGER (LEDGER_KEY_VAL, ADJUSTMENT_TYPE_CD, ADJUSTMENT_AMT, ADJUSTMENT_YM, ORIGINAL_YM, ACCOUNT_CD, SOURCE_TABLE_NM, SOURCE_ROW_ID, ORIGINAL_ADJUSTMENT_LEDGER_ID, CURRENCY_CD, FOREIGN_AMT, CORRECTION_YN, REASON_CN, OCCURRED_AT, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CREATED_BY_TYPE_CD, CREATED_BY) SELECT CONCAT('CORRECTION:', ADJUSTMENT_LEDGER_ID), ADJUSTMENT_TYPE_CD, -ADJUSTMENT_AMT, '202612', '202611', ACCOUNT_CD, SOURCE_TABLE_NM, SOURCE_ROW_ID, ADJUSTMENT_LEDGER_ID, CURRENCY_CD, -FOREIGN_AMT, 'Y', '잘못 보낸 돈을 돌려보냄', '2026-12-22 10:00:00', 9, 12, '2026-12-22 11:00:00', 'ADMIN', '9' FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER WHERE LEDGER_KEY_VAL LIKE '%:EXCESS'; "
+      "SELECT -SUM(ADJUSTMENT_AMT), -SUM(FOREIGN_AMT) INTO @k, @f FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER WHERE ADJUSTMENT_TYPE_CD = 'LOSS_RECOVERY' AND SOURCE_TABLE_NM = 'SCM_CARGO_LOSS_CLAIM' AND SOURCE_ROW_ID = 1; UPDATE SCM_CARGO_LOSS_CLAIM SET RECEIVED_FOREIGN_AMT = @f, RECEIVED_KRW_AMT = @k, LOSS_CLAIM_STATUS_CD = 'RECEIVED', CLOSED_AT = '2026-12-22 11:00:00' WHERE CARGO_LOSS_CLAIM_ID = 1; COMMIT;", db=db)[1]
+    if e or now() != 'RECEIVED 1000 1400500' or led()[1] != '1400500': return bad(f'L-5 돌려보냄: {e[:1]} {now()} {led()}')
+    print('   L-5 넘게 받으면 끝내지 못하고, 돌려보내 정정하면 인정한 금액으로 돌아옴')
+    fee = CP('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'ADJUSTMENT_LEDGER_ID', 4, LEDGER_KEY_VAL="'RECOVERY_FEE:LC2611-0001:OPERATING:OP1'")
+    (_o, e1), (_o, e2) = two(T + fee + W, T + fee + ' COMMIT;')
+    if e1 or not e2 or '1062' not in e2[0]: return bad(f'L-8 같은 수수료 두 번: {e1[:1]} {e2[:1]}')
+    print('   L-8 같은 입금의 수수료를 두 사람이 동시에 적음 → 한 줄')
+    # 같은 조정 요청을 두 사람이 동시에 승인 (IM-1603 A): 요청 행을 잠그고, 기다리는 것이면 원장 줄을 넣고 승인으로
+    okq = ("SET @go = (SELECT COUNT(*) FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST WHERE ADJUSTMENT_REQUEST_ID = 11 AND ADJUSTMENT_REQUEST_STATUS_CD = 'REQUESTED' FOR UPDATE); "
+      "INSERT INTO SCM_SETTLEMENT_ADJUSTMENT_LEDGER (LEDGER_KEY_VAL, ADJUSTMENT_TYPE_CD, ADJUSTMENT_AMT, ADJUSTMENT_YM, ORIGINAL_YM, ACCOUNT_CD, REASON_CN, OCCURRED_AT, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CREATED_BY_TYPE_CD, CREATED_BY) SELECT LEDGER_KEY_VAL, ADJUSTMENT_TYPE_CD, ADJUSTMENT_AMT, ADJUSTMENT_YM, ORIGINAL_YM, ACCOUNT_CD, REASON_CN, OCCURRED_AT, REQUESTED_BY_ADMIN_USER_ID, 12, '2026-12-06 10:00:00', 'ADMIN', '12' FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST WHERE ADJUSTMENT_REQUEST_ID = 11 AND @go = 1; SET @l = LAST_INSERT_ID(); "
+      "UPDATE SCM_SETTLEMENT_ADJUSTMENT_REQUEST SET ADJUSTMENT_REQUEST_STATUS_CD = 'APPROVED', DECIDED_BY_ADMIN_USER_ID = 12, DECIDED_AT = '2026-12-06 10:00:00', ADJUSTMENT_LEDGER_ID = @l, ROW_VER = ROW_VER + 1 WHERE ADJUSTMENT_REQUEST_ID = 11 AND @go = 1; SELECT CONCAT('승인 ', ROW_COUNT());")
+    (o1, e1), (o2, e2) = two(T + okq + W, T + okq + ' COMMIT;'); n = one("SELECT COUNT(*) FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER WHERE LEDGER_KEY_VAL = 'MANUAL:20261205-01';")
+    if e1 or e2 or '승인 1' not in o1 or '승인 0' not in o2 or n != '1': return bad(f'같은 요청 동시 승인: {o1.split()} {e1[:1]} / {o2.split()} {e2[:1]} {n}')
+    print('   같은 조정 요청을 두 사람이 동시에 승인 → 한 번만, 원장 한 줄')
+    # S-3 같은 기간 대사 두 개가 같은 차이를 찾음. 열린 차이가 있으면 같은 행의 횟수를 올린다
+    find = "INSERT INTO SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE (DIFFERENCE_KEY_VAL, SETTLEMENT_RUN_ID, LAST_SETTLEMENT_RUN_ID, DIFFERENCE_TYPE_CD, DIFFERENCE_STATUS_CD, DIFFERENCE_AMT, FIRST_DETECTED_AT, LAST_DETECTED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('COURIER_BILL:41:S3', %d, %d, 'BOX_SIZE_MISMATCH', 'OPEN', 300, '2027-01-03 10:00:00', '2027-01-03 10:00:00', 'BATCH', 'TEST') ON DUPLICATE KEY UPDATE LAST_SETTLEMENT_RUN_ID = %d, DETECTED_CNT = DETECTED_CNT + 1, ROW_VER = ROW_VER + 1;"
+    (_o, e1), (_o, e2) = two(T + find % (1, 1, 1) + W, T + find % (2, 2, 2) + ' COMMIT;'); n = one("SELECT CONCAT(COUNT(*), ' ', MAX(DETECTED_CNT)) FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE DIFFERENCE_KEY_VAL = 'COURIER_BILL:41:S3';")
+    if e1 or e2 or n != '1 2': return bad(f'S-3 대사 두 개: {e1[:1]} {e2[:1]} {n}')
+    print('   S-3 같은 기간 대사 두 개를 동시에 → 같은 차이는 한 행, 횟수 2')
+    # S-6 담당자가 보는 동안 배치가 금액을 고침 (WC-424 A)
+    D = "WHERE DIFFERENCE_KEY_VAL = 'COURIER_BILL:41:S3'"; v = one(f'SELECT ROW_VER FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE {D};')
+    (_o, e1), (o2, e2) = two(T + f'UPDATE SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE SET DIFFERENCE_AMT = 500, DETECTED_CNT = DETECTED_CNT + 1, ROW_VER = ROW_VER + 1 {D};' + W, T + f"UPDATE SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE SET DIFFERENCE_STATUS_CD = 'RESOLVED', RESOLVED_AT = '2027-01-04 10:00:00', DIFFERENCE_RESOLUTION_CD = 'COUNTERPART_CORRECTED', RESPONSIBLE_ADMIN_USER_ID = 9, ROW_VER = ROW_VER + 1 {D} AND ROW_VER = {v}; SELECT CONCAT('해결 ', ROW_COUNT()); COMMIT;")
+    if e1 or e2 or '해결 0' not in o2: return bad(f'S-6 담당자와 배치: {e1[:1]} {o2.split()} {e2[:1]}')
+    print('   S-6 담당자가 보는 동안 배치가 금액을 고침 → 담당자의 저장은 0행(409)')
+    # S-8 같은 세트의 새 비율 두 벌을 동시에 승인. 세트 상품 행을 먼저 잠그고 승인된 합을 다시 센다
+    m.run("INSERT INTO SCM_SET_COST_ALLOCATION (SET_SKU_ID, COMPONENT_SKU_ID, APPLY_START_DT, COMPONENT_QTY, ALLOCATION_RT, REMAINDER_ABSORB_YN, ALLOCATION_BASIS_CD, BASIS_UNIT_AMT, ALLOCATION_STATUS_CD, REQUESTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY) SELECT SET_SKU_ID, COMPONENT_SKU_ID, '2027-02-01', COMPONENT_QTY, ALLOCATION_RT, REMAINDER_ABSORB_YN, ALLOCATION_BASIS_CD, BASIS_UNIT_AMT, 'DRAFT', 9, 'ADMIN', '9' FROM SCM_SET_COST_ALLOCATION WHERE APPLY_START_DT = '2026-11-01';", db=db)
+    okset = ("SELECT SKU_ID FROM PRD_SKU WHERE SKU_ID = 6 FOR UPDATE; SET @s = (SELECT COALESCE(SUM(ALLOCATION_RT), 0) FROM SCM_SET_COST_ALLOCATION WHERE SET_SKU_ID = 6 AND APPLY_START_DT = '2027-02-01' AND ALLOCATION_STATUS_CD = 'APPROVED'); "
+             "UPDATE SCM_SET_COST_ALLOCATION SET ALLOCATION_STATUS_CD = 'APPROVED', APPROVED_BY_ADMIN_USER_ID = 12, APPROVED_AT = '2027-01-20 10:00:00' WHERE SET_SKU_ID = 6 AND APPLY_START_DT = '2027-02-01' AND @s = 0; SELECT CONCAT('승인 ', ROW_COUNT());")
+    (o1, e1), (o2, e2) = two(T + okset + W, T + okset + ' COMMIT;'); n = one("SELECT SUM(ALLOCATION_RT) + 0 FROM SCM_SET_COST_ALLOCATION WHERE APPLY_START_DT = '2027-02-01' AND ALLOCATION_STATUS_CD = 'APPROVED';")
+    if e1 or e2 or '승인 2' not in o1 or '승인 0' not in o2 or float(n or 0) != 100: return bad(f'S-8 세트 승인 두 개: {o1.split()} {e1[:1]} / {o2.split()} {e2[:1]} {n}')
+    print('   S-8 같은 세트를 두 사람이 동시에 승인 → 한 번만, 비율 합 100')
+    # S-10 맡아 둔 10만 원을 두 사람이 7만 원씩 풂. 마지막 지급 행을 잠그고 잔액을 센다
+    P = 'SCM_SETTLEMENT_PG_PAYOUT'; col = '(EXTERNAL_VENDOR_ID, PG_MID_VAL, PAYOUT_DT, PG_PAYOUT_STATUS_CD, EXPECTED_PAYOUT_AMT, APPROVED_AMT, CANCELED_AMT, FEE_TOTAL_AMT, FEE_VAT_TOTAL_AMT, TRANSACTION_CNT, HELD_CHANGE_AMT, HELD_BALANCE_AMT, CREATED_BY_TYPE_CD, CREATED_BY)'
+    e = m.run(f"INSERT INTO {P} {col} VALUES (71, 'S10', '2027-01-01', 'EXPECTED', 0, 100000, 0, 0, 0, 0, 100000, 100000, 'BATCH', 'TEST');", db=db)[1]
+    if e: return bad(f'S-10 자료 {e[0]}')
+    free = lambda d: (f"SELECT PG_PAYOUT_ID, HELD_BALANCE_AMT INTO @i, @h FROM {P} WHERE EXTERNAL_VENDOR_ID = 71 AND PG_MID_VAL = 'S10' ORDER BY PAYOUT_DT DESC, PG_PAYOUT_ID DESC LIMIT 1 FOR UPDATE; SELECT HELD_BALANCE_AMT INTO @h FROM {P} WHERE EXTERNAL_VENDOR_ID = 71 AND PG_MID_VAL = 'S10' ORDER BY PAYOUT_DT DESC, PG_PAYOUT_ID DESC LIMIT 1 FOR UPDATE; "
+      f"INSERT INTO {P} {col} SELECT 71, 'S10', '{d}', 'EXPECTED', 70000, 0, 0, 0, 0, 0, -70000, @h - 70000, 'BATCH', 'TEST' FROM DUAL WHERE @h >= 70000; SELECT CONCAT('풂 ', ROW_COUNT());")
+    (o1, e1), (o2, e2) = two(T + free('2027-01-02') + W, T + free('2027-01-03') + ' COMMIT;'); n = one(f"SELECT MIN(HELD_BALANCE_AMT) FROM {P} WHERE PG_MID_VAL = 'S10';")
+    if e1 or e2 or '풂 1' not in o1 or '풂 0' not in o2 or n != '30000': return bad(f'S-10 보류 두 번 풂: {o1.split()} {e1[:1]} / {o2.split()} {e2[:1]} {n}')
+    e = m.run(f"INSERT INTO {P} {col} VALUES (71, 'S10', '2027-01-04', 'EXPECTED', 40000, 0, 0, 0, 0, 0, -40000, -10000, 'BATCH', 'TEST');", db=db)[1]
+    if not e: return bad('S-10 잔액보다 많이 풀 수 있음')
+    print('   S-10 맡아 둔 10만 원을 두 사람이 7만 원씩 풂 → 한 사람만, 잔액보다 많이는 DB가 거절')
+
+
 def main():
     fs = VN.vfiles(); fs = [f for f in fs if N.vno(f) <= 169]
     names = re.findall(r'^-- \[(\w+)\]', read(SQL), re.M); sel = re.findall(r"^SELECT '(\w+)'", read(SQL), re.M)
@@ -364,6 +508,7 @@ def main():
         bank(m, 'p4bank', fs)
         if not fail: race(m, 'p4money')
         if not fail: race2(m, 'p4money')
+        if not fail: race3(m, 'p4money')
     finally:
         import subprocess; subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
     print('모두 통과' if not fail else f'실패 {len(fail)}'); sys.exit(1 if fail else 0)

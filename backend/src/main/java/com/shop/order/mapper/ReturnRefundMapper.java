@@ -24,4 +24,6 @@ public interface ReturnRefundMapper {
     List<Long> findOrdersReturnedSince(@Param("since") LocalDate since);
 
     long findReturnFee(@org.apache.ibatis.annotations.Param("refundKey") String refundKey);
+
+    Long findPointShortage(@org.apache.ibatis.annotations.Param("refundKey") String refundKey);
 }
