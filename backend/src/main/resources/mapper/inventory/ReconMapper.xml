@@ -108,6 +108,8 @@
                                 AND nr.RECONCILIATION_SCOPE_CD = 'ALL' AND nr.RECONCILIATION_RUN_STATUS_CD = 'COMPLETED'
                                 AND (nr.RECONCILIATION_DT, nr.COMPARISON_CUTOFF_AT) &gt; (lr.RECONCILIATION_DT, lr.COMPARISON_CUTOFF_AT)
                            WHERE lr.RECONCILIATION_RUN_ID = e.LAST_RECONCILIATION_RUN_ID) END AS OUTDATED,
+        GREATEST(-(SELECT COALESCE(SUM(pl.NORMAL_DELTA_QTY), 0) FROM INV_STOCK_LEDGER pl WHERE pl.STOCK_EXCEPTION_ID = e.STOCK_EXCEPTION_ID
+                    AND pl.STOCK_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT' AND pl.ADJUSTMENT_DETAIL_REASON_CD = 'PICK_SHORTAGE'), 0) AS PICK_SHORTAGE_QTY,
         <!-- 대상 상품 (구현 IM-584 A) -->
         t.STOCK_ID AS TARGET_STOCK_ID, w.WAREHOUSE_NM, t.SKU_ID, k.SKU_NO, st.STYLE_NO, st.STYLE_NM, sc.COLOR_DISPLAY_NM, k.SIZE_CD,
         t.NORMAL_QTY, t.DEFECTIVE_QTY, t.RESERVED_QTY, t.ALLOCATED_QTY
@@ -180,10 +182,15 @@
         SELECT <include refid="excCols"/> WHERE e.STOCK_EXCEPTION_ID = #{id}
     </select>
 
+    <select id="sumPickShortage" resultType="int">
+        SELECT COALESCE(SUM(NORMAL_DELTA_QTY), 0) FROM INV_STOCK_LEDGER
+         WHERE STOCK_EXCEPTION_ID = #{stockExceptionId} AND STOCK_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT' AND ADJUSTMENT_DETAIL_REASON_CD = 'PICK_SHORTAGE'
+    </select>
+
     <update id="closeException">
         UPDATE INV_STOCK_EXCEPTION
            SET STOCK_EXCEPTION_STATUS_CD = #{statusCd}, PROCESSED_BY_ADMIN_USER_ID = #{processedByAdminUserId}, PROCESSED_AT = #{now},
-               HANDLING_CN = LEFT(CONCAT_WS('\n', HANDLING_CN, #{handlingCn}), 667), ROW_VER = ROW_VER + 1,
+               HANDLING_CN = RIGHT(CONCAT_WS('\n', HANDLING_CN, #{handlingCn}), 667), ROW_VER = ROW_VER + 1,   -- 길면 앞의 것을 줄인다: 종결 사유와 위치가 잘리지 않게 (결품 수량의 원본은 원장)
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_EXCEPTION_ID = #{stockExceptionId} AND ROW_VER = #{rowVer} AND STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
     </update>

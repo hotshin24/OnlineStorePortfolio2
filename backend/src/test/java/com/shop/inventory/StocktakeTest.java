@@ -9,7 +9,11 @@ import com.shop.common.web.ErrorCode;
 import com.shop.inventory.domain.StockExceptionView;
 import com.shop.inventory.service.InventoryReconService;
 import com.shop.inventory.service.StockCommitmentService;
+import com.shop.inventory.service.StockCommitmentService.ReleaseLine;
+import com.shop.inventory.service.StockCommitmentService.ReleaseReason;
 import com.shop.inventory.service.StockCommitmentService.ReserveLine;
+import com.shop.inventory.service.StockExceptionService;
+import com.shop.inventory.service.StockExceptionService.Close;
 import com.shop.inventory.service.StockTransferService;
 import com.shop.inventory.service.StockTransferService.TransferView;
 import com.shop.inventory.service.StocktakeService;
@@ -75,6 +79,7 @@ class StocktakeTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired StocktakeService stocktake;
+    @Autowired StockExceptionService exceptions;
     @Autowired StockCommitmentService commitments;
     @Autowired InventoryReconService reconService;
     @Autowired StockTransferService transfers;
@@ -184,6 +189,39 @@ class StocktakeTest {
         assertThat(qty("NORMAL_QTY", ICH_STOCK)).isEqualTo(normal);
     }
 
+    @Test
+    @DisplayName("피킹 결품 조정 완료 (STB-121): 원장이 있을 때만 닫고 재고·원장은 그대로, 줄이는 실사 조정은 409, 다시 닫으면 409, 뒤에 찾으면 새 현장 발견으로 되돌림")
+    void pickShortageClose() {
+        long plain = as(22, () -> stocktake.registerFieldDiscovery(BSN_STOCK, BSN, "선반이 비어 보임")).exception().stockExceptionId;
+        assertError(() -> as(22, () -> exceptions.closePickShortage(plain, List.of("A-01-02", " A-01-03 ", "A-01-02"), "없음", 0)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);   // 재고를 뺀 원장이 없음
+
+        int before = qty("NORMAL_QTY", ICH_STOCK);
+        long e = pickShortage(9611, "DLV_PICK:9611:S19A0001");
+        assertThat(qty("NORMAL_QTY", ICH_STOCK)).isEqualTo(before - 1);
+        assertError(() -> as(21, () -> stocktake.adjust(e, req(-1, 0, "LOSS", before - 1, qty("DEFECTIVE_QTY", ICH_STOCK), null))), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);
+        assertThat(exceptions.detail(e).pickShortageQty).isEqualTo(1);
+        assertThat(exceptions.detail(plain).pickShortageQty).isZero();
+        assertError(() -> as(21, () -> exceptions.close(e, Close.NO_ADJUSTMENT, "조정 없음", exceptions.detail(e).rowVer)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);   // 이미 뺀 것을 "조정 없음"으로 적지 않는다
+        String stock = stock(), ledger = ledgerCount();
+        long ver = exceptions.detail(e).rowVer;
+        assertError(() -> as(21, () -> exceptions.closePickShortage(e, List.of("A-01-02", " A-01-03 ", "A-01-02"), " ", ver)), ErrorCode.STOCK_EXCEPTION_INPUT_INVALID);
+        for (List<String> bad : java.util.Arrays.asList(null, List.<String>of(), List.of(" "), List.of("A".repeat(21)), List.of("A]")))
+            assertError(() -> as(21, () -> exceptions.closePickShortage(e, bad, "없음", ver)), ErrorCode.STOCK_EXCEPTION_INPUT_INVALID);
+        jdbc.update("UPDATE INV_STOCK_EXCEPTION SET HANDLING_CN = RPAD(HANDLING_CN, 667, '.') WHERE STOCK_EXCEPTION_ID = ?", e);   // 앞 내용이 꽉 차도 종결 사유와 위치는 남는다
+        var v = as(21, () -> exceptions.closePickShortage(e, List.of("A-01-02", " A-01-03 ", "A-01-02"), "A-01 전체를 다시 셈", ver));
+        assertThat(v.stockExceptionStatusCd).isEqualTo("ADJUSTED");
+        assertThat(v.processedByAdminUserId).isEqualTo(21L);
+        assertThat(v.handlingCn).contains("피킹 결품 1개").contains("[위치 A-01-02, A-01-03]").contains("A-01 전체를 다시 셈");
+        assertThat(stock()).isEqualTo(stock);
+        assertThat(ledgerCount()).isEqualTo(ledger);
+        assertError(() -> as(21, () -> exceptions.closePickShortage(e, List.of("A-01-02", " A-01-03 ", "A-01-02"), "또", v.rowVer)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);
+        assertError(() -> as(21, () -> stocktake.adjust(e, req(1, 0, "FOUND", before - 1, qty("DEFECTIVE_QTY", ICH_STOCK), null))), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);
+
+        long again = as(21, () -> stocktake.registerFieldDiscovery(ICH_STOCK, ICH, "뒤에 찾음")).exception().stockExceptionId;
+        as(21, () -> stocktake.adjust(again, req(1, 0, "FOUND", before - 1, qty("DEFECTIVE_QTY", ICH_STOCK), null)));
+        assertThat(qty("NORMAL_QTY", ICH_STOCK)).isEqualTo(before);
+    }
+
     // ---------------------------------------------------------------- 관리자 정정
 
     @Test
@@ -266,6 +304,36 @@ class StocktakeTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE STOCK_EXCEPTION_ID = ?", Integer.class, e)).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("동시성: 피킹 결품 닫기 두 건 → 하나만, 닫기와 찾음 조정 → 하나만, 닫기와 새 결품 → 새 결품이 닫힌 예외에 묻히지 않고 재고는 결품 수만큼만 준다")
+    void concurrentPickShortageClose() throws Exception {
+        int start = qty("NORMAL_QTY", ICH_STOCK), def = qty("DEFECTIVE_QTY", ICH_STOCK);
+        long e1 = pickShortage(9621, "DLV_PICK:9621:S19B0001");
+        long v1 = exceptions.detail(e1).rowVer;
+        assertThat(both(() -> as(21, () -> exceptions.closePickShortage(e1, List.of("A-01-02", " A-01-03 ", "A-01-02"), "없음", v1)), () -> as(22, () -> exceptions.closePickShortage(e1, List.of("A-01-02", " A-01-03 ", "A-01-02"), "없음", v1))))
+                .containsExactlyInAnyOrder("OK", "STOCK_EXCEPTION_STATE_CONFLICT");
+        assertThat(qty("NORMAL_QTY", ICH_STOCK)).isEqualTo(start - 1);
+
+        long e2 = pickShortage(9622, "DLV_PICK:9622:S19B0002");
+        long v2 = exceptions.detail(e2).rowVer;
+        List<String> r = both(() -> as(21, () -> exceptions.closePickShortage(e2, List.of("A-01-02", " A-01-03 ", "A-01-02"), "없음", v2)), () -> as(21, () -> stocktake.adjust(e2, req(1, 0, "FOUND", start - 2, def, null))));
+        assertThat(r).filteredOn("OK"::equals).hasSize(1);
+        assertThat(r).filteredOn("STOCK_EXCEPTION_STATE_CONFLICT"::equals).hasSize(1);
+        assertThat(qty("NORMAL_QTY", ICH_STOCK)).isEqualTo("OK".equals(r.get(0)) ? start - 2 : start - 1);
+
+        int base = qty("NORMAL_QTY", ICH_STOCK);
+        long e3 = pickShortage(9623, "DLV_PICK:9623:S19B0003");
+        long v3 = exceptions.detail(e3).rowVer;
+        allocate(9624);
+        List<String> n = both(() -> as(21, () -> exceptions.closePickShortage(e3, List.of("A-01-02", " A-01-03 ", "A-01-02"), "없음", v3)), () -> shortage(9624, "DLV_PICK:9624:S19B0004"));
+        assertThat(n.get(1)).isEqualTo("OK");
+        assertThat(n.get(0)).isIn("OK", "ROW_VERSION_CONFLICT");
+        assertThat(qty("NORMAL_QTY", ICH_STOCK)).isEqualTo(base - 2);
+        // 새 결품은 언제나 확인 중인 예외에 남는다: 먼저 닫혔으면 새 예외, 아니면 같은 예외
+        assertThat(jdbc.queryForObject("SELECT x.STOCK_EXCEPTION_STATUS_CD FROM INV_STOCK_LEDGER l JOIN INV_STOCK_EXCEPTION x ON x.STOCK_EXCEPTION_ID = l.STOCK_EXCEPTION_ID"
+                + " WHERE l.LEDGER_KEY_VAL = ?", String.class, "DLV_PICK:9624:S19B0004:" + ICH_STOCK)).isEqualTo("CHECKING");
+    }
+
     // ---------------------------------------------------------------- HTTP
 
     @Test
@@ -295,14 +363,55 @@ class StocktakeTest {
                         .content("{\"normalDelta\": -1, \"defectiveDelta\": 0, \"reasonCd\": \"DAMAGE\", \"expectedNormalQty\": 20, \"expectedDefectiveQty\": 0,"
                                 + " \"noteCn\": \"파손 폐기\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.exception.stockExceptionStatusCd").value("ADJUSTED"));
+        long pick = pickShortage(9631, "DLV_PICK:9631:S19C0001");
+        String body = "{\"locations\": [\"A-01-02\"], \"handlingCn\": \"다시 찾아도 없음\", \"rowVer\": " + exceptions.detail(pick).rowVer + "}";
+        mvc.perform(bsn.with(post("/api/admin/stock-exceptions/" + pick + "/pick-shortage-close")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+        mvc.perform(ich.with(post("/api/admin/stock-exceptions/" + pick + "/pick-shortage-close")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.stockExceptionStatusCd").value("ADJUSTED"));
         // 끝난 작업만 1행씩: 403·400과 같은 키의 재전송은 남지 않는다
-        assertThat(works()).containsExactly("현장 발견 등록:INV_STOCK_EXCEPTION", "실사 조정:INV_STOCK_EXCEPTION");
+        assertThat(works()).containsExactly("현장 발견 등록:INV_STOCK_EXCEPTION", "실사 조정:INV_STOCK_EXCEPTION", "피킹 결품 조정 완료:INV_STOCK_EXCEPTION");
     }
 
     // ---------------------------------------------------------------- 도우미
 
     private static AdjustRequest req(int normal, int defective, String reason, int expNormal, int expDefective, Long requested) {
         return new AdjustRequest(normal, defective, reason, expNormal, expDefective, "실사 결과", requested);
+    }
+
+    private void allocate(long orderItemId) {
+        inTx(() -> { commitments.reserve(List.of(new ReserveLine(orderItemId, 1, 1))); commitments.allocate(List.of(orderItemId)); return null; });
+    }
+
+    private void shortage(long orderItemId, String key) {
+        as(21, () -> inTx(() -> { commitments.release(List.of(new ReleaseLine(orderItemId, 1, key)), ReleaseReason.OUT_OF_STOCK); return null; }));
+    }
+
+    /** 이천 현재고 1에서 1개 피킹 결품. 원장이 가리키는 현장 발견 예외 ID */
+    private long pickShortage(long orderItemId, String key) {
+        allocate(orderItemId);
+        shortage(orderItemId, key);
+        return jdbc.queryForObject("SELECT STOCK_EXCEPTION_ID FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", Long.class, key + ":" + ICH_STOCK);
+    }
+
+    private String stock() {
+        return jdbc.queryForMap("SELECT NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY FROM INV_STOCK WHERE STOCK_ID = ?", ICH_STOCK).toString();
+    }
+
+    private String ledgerCount() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER", String.class);
+    }
+
+    private static List<String> both(Runnable x, Runnable y) throws Exception {
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch go = new CountDownLatch(1);
+            Future<String> a = ex.submit(() -> { go.await(); return outcome(x); }), b = ex.submit(() -> { go.await(); return outcome(y); });
+            go.countDown();
+            return List.of(a.get(60, TimeUnit.SECONDS), b.get(60, TimeUnit.SECONDS));
+        } finally {
+            ex.shutdownNow();
+        }
     }
 
     private long commitmentId(long orderItemId) {
@@ -337,6 +446,8 @@ class StocktakeTest {
             return "OK";
         } catch (BusinessException e) {
             return e.code().name();
+        } catch (com.shop.common.persistence.RowVersionConflictException e) {
+            return "ROW_VERSION_CONFLICT";
         }
     }
 

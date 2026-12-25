@@ -129,6 +129,19 @@ public class AdminStockExceptionController {
         return v;
     }
 
+    /** locations: 다시 찾아본 위치 1~10곳 (사용자 조건: 확인 위치를 기록) */
+    public record PickShortageCloseRequest(List<String> locations, String handlingCn, long rowVer) {}
+
+    /** 피킹 결품을 다시 찾아도 없을 때 조정 완료로 닫는다. 재고는 결품 때 이미 뺐으므로 바꾸지 않는다 (STB-121) */
+    @PostMapping("/api/admin/stock-exceptions/{id}/pick-shortage-close")
+    @AdminPermission(menu = "INV_STOCK", action = "WRITE")
+    public StockExceptionView pickShortageClose(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody PickShortageCloseRequest b) {
+        scope(p, exceptions.detail(id));
+        StockExceptionView v = exceptions.closePickShortage(id, b.locations(), b.handlingCn(), b.rowVer());
+        log(p, req, id, "피킹 결품 조정 완료", Map.of("결품수량", v.pickShortageQty, "위치", StockExceptionService.checkedLocations(b.locations())));
+        return v;
+    }
+
     @PostMapping("/api/admin/stock-exceptions/{id}/resolve")
     @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StockExceptionView resolve(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody CloseRequest b) {
