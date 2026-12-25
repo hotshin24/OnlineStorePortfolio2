@@ -635,6 +635,7 @@ class PurchaseToStockTest {
             inspections.save(in, iver(in), List.of(new Checked(plan(no, M), null, 100, 0, null, 0, 0), new Checked(plan(no, L), null, 80, 0, null, 0, 0)));
             return inspections.complete(in, iver(in));
         });
+        code(() -> { suppliers.changeTradeStatus(sp, sver(sp), "TERMINATED", "거래 종료", LocalDate.of(2026, 12, 6)); return null; }, ErrorCode.SUPPLIER_STATE_CONFLICT);   // 아직 치르지 않은 대금이 있음 (28번)
         jdbc.update("DELETE FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ? ORDER BY PURCHASE_LEDGER_ID DESC", sp);   // 대금을 모두 치른 뒤 (매입·지급은 PayableTest가 본다)
         as(() -> { suppliers.changeTradeStatus(sp, sver(sp), "TERMINATED", "거래 종료", LocalDate.of(2026, 12, 6)); return null; });
         Map<String, Object> s = jdbc.queryForMap("SELECT PII_RETENTION_REASON_CD, PII_RETENTION_END_DT, CONTACT_JSON_ENC FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID = ?", sp);
