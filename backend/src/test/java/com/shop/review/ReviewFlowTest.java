@@ -542,6 +542,18 @@ class ReviewFlowTest {
     }
 
     @Test
+    @DisplayName("적립: 작성 적립이 포토 적립보다 크면 사진을 붙여도 작성 적립을 받고, 사진을 빼도 그대로다 (23번이 찾음)")
+    void rewardPhotoSmaller() {
+        Item a = buy(1);
+        writtenPolicy(3000, null);
+        long id = submits.write(a.memberId, a.orderNo, a.orderItemNo, input(5, GOOD), List.of(photo(200, 200)));
+        assertThat(rewardsOf(id)).containsExactly("REVIEW_WRITTEN 3000 0 GRANTED");
+        editPhotos(a, id, List.of());
+        assertThat(rewardsOf(id)).containsExactly("REVIEW_WRITTEN 3000 0 GRANTED");
+        assertThat(points.balance(a.memberId)).isEqualTo(3000);
+    }
+
+    @Test
     @DisplayName("적립: 구매 확정 전이면 예정이라 쓸 수 없고, 구매를 확정하면 쓸 수 있다. 예정인 동안 사진을 빼면 예정을 새로 만든다")
     void rewardScheduled() {
         Item a = buy(1), b = buy(2);
