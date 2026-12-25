@@ -288,6 +288,33 @@ class PointLedgerServiceTest {
     }
 
     @Test
+    @DisplayName("반품 배송비 (PYC-247 A): 구매 20,000원과 행사 18,000원을 되돌리며 2,000원을 빼면 행사에서 먼저 빠진다. 미리 본 금액과 같고, 두 번 와도 한 번이며, 되돌린 적립금 밖의 것은 건드리지 않는다")
+    void returnFee() {
+        long event = grant("R1", "OTHER", 18_000, TODAY.plusDays(90)), buy = grant("R2", "PURCHASE", 20_000, NEXT_YEAR), mine = grant("R3", "PURCHASE", 5_000, TODAY.plusYears(2));
+        run(() -> { points.reserveUse(m, ORDER, 38_000); points.confirmUse(ORDER); });
+        assertThat(points.previewReturnFee(m, ORDER, 20_000, 18_000, 2_000)).isEqualTo(2_000);
+        var r = tx(() -> points.restoreUse(m, ORDER, 81, null, 20_000, 18_000, 2_000));
+        assertThat(r).isEqualTo(new PointLedgerService.RestoredWithFee(38_000, 0, 2_000));
+        assertThat(tx(() -> points.restoreUse(m, ORDER, 81, null, 20_000, 18_000, 2_000))).isEqualTo(r);
+        assertThat(List.of(left(event), left(buy), left(mine))).containsExactly(16_000L, 20_000L, 5_000L);
+        assertThat(jdbc.queryForObject("SELECT POINT_AMT FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = 'RETURN_FEE:81'", Long.class)).isEqualTo(-2_000);
+    }
+
+    @Test
+    @DisplayName("반품 배송비는 손해 배상에서 빼지 않는다. 손해 배상의 값이 생기기 전에 준 고객 보상도 빼지 않고, 뒤에 준 것에서는 뺀다. 모자라면 뺄 수 있는 만큼만")
+    void returnFeeKeepsDamage() {
+        long damage = grant("D1", "OTHER", 1_000, TODAY.plusDays(90)), old = grant("D2", "OTHER", 1_000, TODAY.plusDays(91)), good = grant("D3", "OTHER", 1_000, TODAY.plusDays(5));
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'DAMAGE_COMPENSATION', CLAIM_ID = 1 WHERE POINT_LEDGER_ID = ?", damage);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1, CREATED_AT = '2026-01-01' WHERE POINT_LEDGER_ID = ?", old);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1, CREATED_AT = '2030-01-01' WHERE POINT_LEDGER_ID = ?", good);
+        run(() -> { points.reserveUse(m, ORDER, 3_000); points.confirmUse(ORDER); });
+        assertThat(points.previewReturnFee(m, ORDER, 0, 3_000, 2_500)).isEqualTo(1_000);
+        assertThat(tx(() -> points.restoreUse(m, ORDER, 81, null, 0, 3_000, 2_500))).as("기한이 가까운 건은 새로 주고 거기서 뺀다").isEqualTo(new PointLedgerService.RestoredWithFee(2_000, 1_000, 1_000));
+        assertThat(List.of(left(damage), left(old), left(good))).containsExactly(1_000L, 1_000L, 0L);
+        assertThat(points.balance(m)).isEqualTo(2_000);
+    }
+
+    @Test
     @DisplayName("소멸 배치: 기한이 지난 회원만 처리하고, 같은 날 두 번째는 건너뛴다")
     void expireBatch() {
         long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);

@@ -48,6 +48,9 @@ public interface PointLedgerMapper {
 
     List<PointLedgerRow> findReissuedOfRefund(@Param("refundRequestId") long refundRequestId);
 
+    /** 손해 배상이라는 사유(V215)가 생기기 전에 준 건인지. 언제 생겼는지 모르면 참 */
+    boolean givenBeforeDamageReason(@Param("id") long id);
+
     /** 최근에 승인 없이 관리자가 준 금액. 합쳐진 옛 계정의 것도 넣는다 */
     long sumGrantedWithoutApproval(@Param("memberId") long memberId, @Param("since") LocalDateTime since);
 

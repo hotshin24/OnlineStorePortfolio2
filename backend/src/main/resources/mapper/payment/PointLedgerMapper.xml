@@ -54,6 +54,9 @@
     <select id="sumReissued" resultType="long">
         SELECT COALESCE(SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE RESTORED_FROM_POINT_LEDGER_ID = #{accrualId} AND ORDER_ID = #{orderId} AND POINT_TRANSACTION_TYPE_CD = 'RESTORE_REISSUE'
     </select>
+    <select id="givenBeforeDamageReason" resultType="boolean">
+        SELECT COALESCE(l.CREATED_AT &lt; (SELECT MIN(h.installed_on) FROM flyway_schema_history h WHERE h.version = '215' AND h.success = 1), TRUE) FROM PAY_POINT_LEDGER l WHERE l.POINT_LEDGER_ID = #{id}
+    </select>
     <select id="findReissuedOfRefund" resultType="com.shop.payment.point.PointLedgerRow">SELECT <include refid="cols"/> FROM PAY_POINT_LEDGER WHERE REFUND_REQUEST_ID = #{refundRequestId} AND POINT_TRANSACTION_TYPE_CD = 'RESTORE_REISSUE' ORDER BY POINT_LEDGER_ID</select>
     <!-- 준 금액의 합으로 센다. 취소하거나 거둔 금액을 빼면 줬다 뺐다 하며 기준을 피할 수 있다 -->
     <select id="sumGrantedWithoutApproval" resultType="long">
@@ -65,9 +68,9 @@
           FROM PAY_POINT_LEDGER l LEFT JOIN ORD_ORDER o ON o.ORDER_ID = l.ORDER_ID
          WHERE l.MEMBER_ID = #{memberId}<if test="before != null"> AND l.POINT_LEDGER_ID &lt; #{before}</if>
         <choose>
-            <when test="group == 'USED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('USE', 'USE_CANCEL')</when>
-            <when test="group == 'EXPIRED'">AND l.POINT_TRANSACTION_TYPE_CD = 'EXPIRATION'</when>
-            <when test="group == 'EARNED'">AND l.POINT_TRANSACTION_TYPE_CD NOT IN ('USE', 'USE_CANCEL', 'EXPIRATION')</when>
+            <when test="group == 'USED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('USE', 'USE_CANCEL', 'RETURN_SHIPPING_FEE_DEDUCTION')</when>
+            <when test="group == 'EXPIRED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('EXPIRATION', 'WITHDRAWAL_FORFEITURE')</when>
+            <when test="group == 'EARNED'">AND l.POINT_TRANSACTION_TYPE_CD NOT IN ('USE', 'USE_CANCEL', 'RETURN_SHIPPING_FEE_DEDUCTION', 'EXPIRATION', 'WITHDRAWAL_FORFEITURE')</when>
         </choose>
          ORDER BY l.POINT_LEDGER_ID DESC LIMIT #{limit}
     </select>
