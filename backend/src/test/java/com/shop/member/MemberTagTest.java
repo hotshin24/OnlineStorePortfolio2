@@ -253,7 +253,7 @@ class MemberTagTest {
         jdbc.update("UPDATE MBR_MEMBER_TAG SET ASSIGNED_AT = NOW(6) - INTERVAL ? DAY, RELEASED_AT = NOW(6) - INTERVAL ? DAY WHERE MEMBER_TAG_ID = ?", days + 1, days, id);
     }
 
-    private static void ok(BatchRunRow r) { assertThat(r.runStatusCd).as("%s", r.errorSummaryCn).isEqualTo("SUCCESS"); }
+    private static void ok(BatchRunRow r) { assertThat(r.batchRunStatusCd).as("%s", r.errorSummaryCn).isEqualTo("SUCCESS"); }
 
     private static void sleep(long ms) {
         try { Thread.sleep(ms); } catch (InterruptedException e) { throw new IllegalStateException(e); }
