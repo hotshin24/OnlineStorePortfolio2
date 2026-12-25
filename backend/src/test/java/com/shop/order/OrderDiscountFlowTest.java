@@ -295,6 +295,8 @@ class OrderDiscountFlowTest {
         return tx.execute(x -> {
             long id = insert("PRM_DISCOUNT_POLICY", "DISCOUNT_POLICY_ID", from, o);
             Map<String, Object> rule = new LinkedHashMap<>(Map.of("DISCOUNT_POLICY_ID", id));
+            for (String c : List.of("BUDGET_AMT", "BUDGET_EXHAUSTION_BASE_AMT", "BUDGET_EXHAUSTED_AT", "BUDGET_STATUS_CHANGED_AT", "BUDGET_ARCHIVED_LEDGER_ID", "BUDGET_ARCHIVED_AT")) rule.put(c, null);
+            for (String c : List.of("BUDGET_RESERVED_AMT", "BUDGET_USED_AMT", "BUDGET_ARCHIVED_USED_AMT")) rule.put(c, 0);
             if (from == 102) rule.put("PUBLIC_COUPON_CD", "T" + id);
             insert("PRM_DISCOUNT_POLICY_RULE", "DISCOUNT_POLICY_ID", from, rule);
             for (long style : styles) insert("PRM_DISCOUNT_POLICY_TARGET", "DISCOUNT_POLICY_TARGET_ID", 1L, Map.of("DISCOUNT_POLICY_ID", id, "STYLE_ID", style, "TARGET_APPLY_START_AT", NOW.minusDays(1)));
@@ -509,7 +511,7 @@ class OrderDiscountFlowTest {
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET FIRST_PURCHASE_ONLY_YN = 'Y' WHERE DISCOUNT_POLICY_ID = ?", p);
         long fresh = copyMember("첫구매");
         List<OrderCreateRequest.Line> lines = List.of(line(7, 1, null));
-        assertThat(quote(3, lines, null, null).promotionDiscountAmt()).isZero();   // 회원 3은 구매 확정한 상품이 있다
+        assertThat(quote(MEMBER, lines, null, null).promotionDiscountAmt()).isZero();   // 회원 1은 구매 확정한 상품이 있다
         long amount = quote(fresh, lines, null, null).paymentAmt();
         assertThat(amount).isEqualTo(39_000);   // 39,000 − 3,000 + 배송비 3,000
         List<String> r = together(2, n -> order(fresh, lines, null, null, amount));
@@ -563,6 +565,29 @@ class OrderDiscountFlowTest {
         long cp = policy(102, 9_000, null, 0, "Y"), cc = coupon(MEMBER, cp);
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 8000 WHERE DISCOUNT_POLICY_ID = ?", cp);
         assertThat(quote(MEMBER, lines, cc, null).unusedCoupons()).isEqualTo(Map.of(cc, Unused.BUDGET_EXHAUSTED));
+    }
+
+    @Test
+    @DisplayName("예산이 있는 같은 행사의 쿠폰을 쓴 두 주문을 동시에 결제하고 동시에 취소해도 서로 막히지 않고, 예약과 사용 금액이 0으로 돌아온다 (D23-26)")
+    void samePolicyOrdersDoNotDeadlock() throws Exception {
+        long p = policy(102, 5_000, null, 0, "Y");
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 1000000 WHERE DISCOUNT_POLICY_ID = ?", p);
+        long[] who = {MEMBER, 3};
+        List<OrderCreateRequest.Line> lines = List.of(line(7, 1, null));
+        long before = com.shop.common.persistence.LockConflictRetry.retryCount();
+        for (int round = 0; round < 6; round++) {
+            long[] id = new long[2];
+            for (int n = 0; n < 2; n++) {
+                long c = coupon(who[n], p);
+                id[n] = order(who[n], lines, c, null, quote(who[n], lines, c, null).paymentAmt());
+            }
+            assertThat(money(p)).containsExactly(10_000L, 0L);
+            assertThat(together(2, n -> { pay(who[n], id[n]); return n; })).containsExactly("0", "1");
+            assertThat(money(p)).containsExactly(0L, 10_000L);
+            assertThat(together(2, n -> { cancelOrder(who[n], id[n]); return n; })).containsExactly("0", "1");
+            assertThat(money(p)).containsExactly(0L, 0L);
+        }
+        assertThat(com.shop.common.persistence.LockConflictRetry.retryCount()).isEqualTo(before);   // 다시 하기가 교착을 가리지 않았다
     }
 
     /** 정책의 예약 금액과 사용 금액 */
