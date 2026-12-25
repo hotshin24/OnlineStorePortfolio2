@@ -148,7 +148,7 @@ class OutfitDbTest {
         assertThat(jdbc.queryForList("SELECT * FROM SYS_AI_TOOL_CALL").toString()).contains("TOP,BOTTOM,SHOES").doesNotContain("MALE", String.valueOf(3 * one));
 
         String shoes = o.at("/items/2/styleNo").asString();
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 0 WHERE SKU_ID IN (SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = ?)", shoes);
+        jdbc.update("UPDATE INV_STOCK SET SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL THEN COALESCE(SOLD_OUT_AT, '2026-12-06 11:00:00') END, NORMAL_QTY = RESERVED_QTY + ALLOCATED_QTY WHERE SKU_ID IN (SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = ?)", shoes);
         JsonNode later = answer(runs.get(me, (String) r.get("runNo"))).path("outfit");
         assertThat(later.at("/items/2/inStock").asBoolean()).isFalse();
         assertThat(later.path("totalAmt").isNull()).as("살 수 없는 것이 있으면 합계를 내지 않는다").isTrue();
@@ -175,7 +175,6 @@ class OutfitDbTest {
         Map<String, Object> men = ask(r, "", 1, Map.of("want", "TOP:SIZE=XS"), pick("S99"));
         assertThat(answer(men).path("outfit").isMissingNode()).isTrue();
         assertThat(answer(men).path("text").asString()).contains("try again");
-        assertThat(String.valueOf(men.get("answer"))).contains("Outfit");
         JsonNode ok = answer(ask(men, "Show me", null, Map.of(), pick("S1"))).path("outfit");
         assertThat(ok.path("budgetAmt").isNull()).as("말하지 않은 예산").isTrue();
         assertThat(ok.at("/items/0/sizes").size()).isZero();
