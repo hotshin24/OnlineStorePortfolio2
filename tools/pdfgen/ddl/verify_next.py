@@ -36,6 +36,7 @@ def rows_sql(have):
                 if ch: t2 = dict(t, cols=[c for c in t['cols'] if c[0] != 'UPDATED_AT']); match.append(V.SEED.match_sql(t2, {**row, **ch}))
                 else: match.append(V.SEED.match_sql(t, row))
                 continue
+            if row.get('VENDOR_TYPE_CD') == 'CARGO_INSURER' and 'SCM_CARGO_LOSS_CLAIM' not in have: continue   # 화물 보험사 유형은 V162부터
             out.append(V.SEED.insert(t, row)); n += 1
     out.append('SET FOREIGN_KEY_CHECKS = 1;')
     return '\n'.join(out) + '\n', n, warn, match, lost
