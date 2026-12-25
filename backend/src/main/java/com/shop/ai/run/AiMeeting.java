@@ -192,7 +192,7 @@ class AiMeeting {
         notCompared.addAll(skipped);
         AiAnswer.AskedPeriod asked = asked(prompt, good, missing);
         Map<String, Goods> goods = store.goods(MeetingConflicts.toCheck(seen));
-        AiAnswer.Meeting found = new AiAnswer.Meeting(MeetingConflicts.find(seen, lowStock.getAsInt(), no -> goods.getOrDefault(no, Goods.UNKNOWN)), List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen));
+        AiAnswer.Meeting found = new AiAnswer.Meeting(MeetingConflicts.find(seen, lowStock.getAsInt(), no -> goods.getOrDefault(no, Goods.UNKNOWN)), List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen), MeetingConflicts.rankings(seen));
         good.forEach(p -> p.answer().missingParts().forEach(m -> missing.add(p.task().def().name() + ": " + m)));
         Order order = Order.NONE;
         if (good.size() > 1 || found.conflicts().size() > 1) {
@@ -215,11 +215,11 @@ class AiMeeting {
     private static final int MOST_STYLES = 40, MOST_REQUESTS = 10;
 
     /**
-     * 부분들이 읽지 않은 것을 서버가 직접 읽어 견줄 줄을 채운다: 상품이 여럿인 요청의 상품 모두(HX-22), 요청과 순위에 나온 품번의 재고 모두(HX-17), 오늘의 검사.
+     * 부분들이 읽지 않은 것을 서버가 직접 읽어 견줄 줄을 채운다: 결재를 기다리는 요청마다의 상품과 할인 한도(HX-22), 요청과 순위에 나온 품번의 재고 모두(HX-17), 오늘의 검사.
      * 도우미와 같은 관문을 지나므로 묻는 관리자의 권한과 담당 창고만큼만 읽고, 읽은 것은 이 실행의 도구 호출로 남는다. 읽지 못하면 견주지 못했다고 적힌다.
      */
     private AiAnswer.SystemCheck readMore(AiSubject.Admin me, Numbered own, List<MeetingConflicts.Seen> seen, List<AiAnswer.Basis> basis, List<String> skipped, boolean daily, long until, BooleanSupplier canceled) throws InterruptedException {
-        List<String> many = List.copyOf(MeetingConflicts.manyStyles(seen));
+        List<String> many = MeetingConflicts.waiting(seen);
         for (String no : many.subList(0, Math.min(MOST_REQUESTS, many.size()))) {
             if (seen.stream().anyMatch(s -> no.equals(s.head().get("requestNo")))) continue;
             com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "price_request", Map.of("requestNo", no), until, canceled);
@@ -403,7 +403,7 @@ class AiMeeting {
     private static AiAnswer report(List<Part> good, Order order, List<String> missing, AiAnswer.Meeting found) {
         List<Part> parts = arrange(good.stream().map(p -> p.task().def().code()).toList(), order.agents).stream().map(c -> good.stream().filter(p -> p.task().def().code().equals(c)).findFirst().orElseThrow()).toList();
         List<Integer> nos = java.util.stream.IntStream.range(0, found.conflicts().size()).boxed().toList();
-        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared());
+        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings());
         String text = String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다. "
                 + (!Boolean.TRUE.equals(meeting.compared()) ? "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다." : meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다." : "판단이 갈린 상품이 " + meeting.conflicts().stream().map(AiAnswer.Conflict::styleNo).distinct().count() + "개 있습니다.")
                 + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.") + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;

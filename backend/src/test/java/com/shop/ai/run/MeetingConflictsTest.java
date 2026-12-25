@@ -97,4 +97,19 @@ class MeetingConflictsTest {
             });
         });
     }
+
+    @Test
+    @DisplayName("할인과 순위의 값도 이름이 있는 칸으로 준다: 한도는 요청 상세를 읽었을 때만 있다")
+    void typedValues() {
+        Seen one = new Seen("가격 결재", "price_request", List.of(row("styleNo", A, "styleMaxDiscountRt", 60, "styleLimitRt", 50, "overLimit", "예")), true, null, null, row("requestNo", "PCR-20261220-009", "approvalStatus", "결재 대기"));
+        Seen rank = new Seen("매출 분석", "product_stat", List.of(row("styleNo", A, "rank", 1, "soldQty", 12, "salesAmt", 900_000)), true, "2026-12-20 ~ 2026-12-26", null, java.util.Map.of());
+        assertThat(MeetingConflicts.find(List.of(one, rank), 5)).singleElement().satisfies(c -> {
+            assertThat(c.sides().getFirst().discounts()).singleElement().satisfies(d -> assertThat(d.requestNo() + " " + d.maxDiscountRt() + " " + d.limitRt() + " " + d.overLimit()).isEqualTo("PCR-20261220-009 60 50 true"));
+            assertThat(c.sides().getLast().ranks()).singleElement().satisfies(r -> assertThat(r.rank() + " " + r.soldQty() + " " + r.salesAmt() + " " + r.from() + " " + r.to()).isEqualTo("1 12 900000 2026-12-20 2026-12-26"));
+        });
+        assertThat(MeetingConflicts.find(List.of(price(A, "결재 대기"), rank), 5)).singleElement().satisfies(c -> assertThat(c.sides().getFirst().discounts().getFirst().limitRt()).isNull());
+        assertThat(MeetingConflicts.waiting(List.of(price(A, "결재 대기"), rank))).hasSize(1);
+        assertThat(MeetingConflicts.waiting(List.of(price(A, "승인")))).isEmpty();
+        assertThat(MeetingConflicts.rankings(List.of(rank))).singleElement().satisfies(r -> assertThat(r.rows()).singleElement().satisfies(x -> assertThat(x.styleNo() + x.rank()).isEqualTo(A + "1")));
+    }
 }

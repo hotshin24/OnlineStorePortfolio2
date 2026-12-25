@@ -83,8 +83,8 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
      * @param compared    견줄 자료가 두 가지 이상 있어 교차 분석을 했는가. 거짓이면 "갈린 판단이 없다"고 할 수 없다
      * @param order       결과를 낸 도우미의 코드, 보일 차례 (AI-142 B)
      */
-    public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, @JsonInclude(JsonInclude.Include.NON_NULL) AskedPeriod asked, @JsonInclude(JsonInclude.Include.NON_NULL) SystemCheck systemCheck, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean compared) {
-        public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order) { this(conflicts, notCompared, basis, order, null, null, null); }
+    public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, @JsonInclude(JsonInclude.Include.NON_NULL) AskedPeriod asked, @JsonInclude(JsonInclude.Include.NON_NULL) SystemCheck systemCheck, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean compared, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Ranking> rankings) {
+        public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order) { this(conflicts, notCompared, basis, order, null, null, null, List.of()); }
     }
 
     /** 질문에 적힌 기간. 서버가 질문의 글에서 읽는다. matched = 기간으로 집계한 조회가 모두 이 기간인가, 집계한 조회가 없으면 null */
@@ -104,10 +104,26 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
         public Conflict(String styleNo, String pair, List<Side> sides) { this(styleNo, pair, sides, null, null); }
     }
 
-    /** @param stock 재고의 짝에만. 옵션 하나의 수가 상품 전체의 수로 읽히지 않게 둘을 따로 준다 */
-    public record Side(String agent, String fact, @JsonInclude(JsonInclude.Include.NON_NULL) Stock stock) {
-        public Side(String agent, String fact) { this(agent, fact, null); }
+    /**
+     * 값은 종류마다 이름이 다른 칸에 하나만 들어 있다: 화면이 글을 풀어 읽지 않게 한다.
+     * @param stock     재고의 짝에만. 옵션 하나의 수가 상품 전체의 수로 읽히지 않게 둘을 따로 준다
+     * @param discounts 결재를 기다리는 요청마다의 할인율과 한도
+     * @param ranks     조회한 기간마다의 판매 순위
+     */
+    public record Side(String agent, String fact, @JsonInclude(JsonInclude.Include.NON_NULL) Stock stock, @JsonInclude(JsonInclude.Include.NON_NULL) List<Discount> discounts, @JsonInclude(JsonInclude.Include.NON_NULL) List<Rank> ranks) {
+        public Side(String agent, String fact) { this(agent, fact, null, null, null); }
     }
+
+    /** @param limitRt 요청할 때의 할인 한도. 요청 상세를 읽었을 때만, 아니면 null @param styleCnt 요청의 상품이 여럿이면 rate는 그 가운데 가장 큰 할인율이다 */
+    public record Discount(String requestNo, String status, @JsonInclude(JsonInclude.Include.NON_NULL) java.math.BigDecimal maxDiscountRt, @JsonInclude(JsonInclude.Include.NON_NULL) java.math.BigDecimal limitRt, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean overLimit,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) Long styleCnt, String readAt) {}
+
+    /** 조회한 기간의 상품 판매 순위 앞의 다섯 줄. 도우미가 표에 고른 줄이 아니라 조회한 줄이다 */
+    public record Ranking(@JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, String readAt, List<Ranked> rows) {}
+
+    public record Ranked(long rank, String styleNo, @JsonInclude(JsonInclude.Include.NON_NULL) String name, @JsonInclude(JsonInclude.Include.NON_NULL) Long soldQty, @JsonInclude(JsonInclude.Include.NON_NULL) Long salesAmt) {}
+
+    public record Rank(long rank, @JsonInclude(JsonInclude.Include.NON_NULL) Long soldQty, @JsonInclude(JsonInclude.Include.NON_NULL) Long salesAmt, @JsonInclude(JsonInclude.Include.NON_NULL) String from, @JsonInclude(JsonInclude.Include.NON_NULL) String to, String readAt) {}
 
     /**
      * 모든 창고를 더한 주문 가능 재고.
