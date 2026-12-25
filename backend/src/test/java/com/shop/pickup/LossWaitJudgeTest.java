@@ -343,6 +343,8 @@ class LossWaitJudgeTest {
     }
 
     /** 상자마다 두 벌을 보냈는데 한 벌씩만 온 반품. 부족은 모두 분실로 정했고 상자마다 사고를 청구해 두었다 */
+    record Claimed(long id, long version) {}
+
     record Shorts(Made m, List<Claimed> accidents) {}
 
     private Shorts shorts(int boxes) {
