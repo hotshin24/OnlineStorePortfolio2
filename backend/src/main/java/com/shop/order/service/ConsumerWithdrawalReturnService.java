@@ -88,11 +88,13 @@ public class ConsumerWithdrawalReturnService {
 
     private final com.shop.order.discount.OrderCoupons coupons;
     private final ReturnShippingFee fees;
+    private final ReturnReasonNotice reasonNotice;
 
     public ConsumerWithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockConsumerWithdrawalReturnService stock,
                                    RefundRequestService refunds, Clock clock, ReturnRequestService claims,
                                     com.shop.order.discount.OrderPoints points, OrderShipmentSupport shipments,
-                                    com.shop.order.discount.OrderCoupons coupons, ReturnShippingFee fees) {
+                                    com.shop.order.discount.OrderCoupons coupons, ReturnShippingFee fees, ReturnReasonNotice reasonNotice) {
+        this.reasonNotice = reasonNotice;
         this.fees = fees;
         this.shipments = shipments;
         this.coupons = coupons;
@@ -219,12 +221,13 @@ public class ConsumerWithdrawalReturnService {
         long ledgerId = stock.returnWithdrawal(orderItemId, seq, p.skuId(), warehouseId, p.shipmentId(), in.normalQty(), in.defectiveQty(), cut(note, 167), now);
         summary.resummarize(o, items);
         // 반품 신청 (클레임 CL-115 A): 진행 중 신청 상품에 도착 수량을 채우고, 없으면 관리자 대리 신청(CL-114 A)
-        claims.onArrival(p.orderId(), o.memberId, orderItemId, in.qty(), in.sentByCustomer(), p.left(), in.receivedAt(), in.decision(), new ReturnRequestService.Refunded(seq, q.refundAmt(), p.refundAmtByRequestedReason()), now);
+        ReturnRequestService.ReasonChange change = claims.onArrival(p.orderId(), o.memberId, orderItemId, in.qty(), in.sentByCustomer(), p.left(), in.receivedAt(), in.decision(), new ReturnRequestService.Refunded(seq, q.refundAmt(), p.refundAmtByRequestedReason()), now);
         // 환불
         RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, q, in.arrivedDt(), now);
         fees.record(p.fee(), q.returnShippingFeeDeductedAmt(), withdrawKey(orderItemId, seq), now);
         if (q.pointShortageDeductedAmt() > 0) fees.recordPointShortage(orderItemId, q.pointShortageDeductedAmt(), withdrawKey(orderItemId, seq), now);
         shipments.itemsChanged(List.of(orderItemId), now);
+        if (change != null && o.memberId != null) reasonNotice.request(o, orderItemId, seq, change, in.decision(), q);
         settleLosses(orderItemId);   // 택배사가 잃어버린 수량이 이 확인을 기다리고 있었으면 이어서 환불한다 (CL-219 A)
         OrderShipmentItem last = mapper.lockShipmentItems(p.orderId()).stream().filter(x -> x.orderItemId == orderItemId).findFirst().orElseThrow();
         return new ReturnResult(orderItemId, last.orderItemStatusCd, last.returnedQty, last.rowVer, seq, ledgerId,
