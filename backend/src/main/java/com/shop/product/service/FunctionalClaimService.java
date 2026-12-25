@@ -46,6 +46,16 @@ public class FunctionalClaimService {
         WORDS.put("ANTIBACTERIAL", Pattern.compile("항균|antibacterial", Pattern.CASE_INSENSITIVE));
     }
 
+    /** 방수(물이 새지 않음)와 발수(물방울이 맺힘)는 다른 시험이다. 한쪽만 보이는 시험으로 다른 쪽을 말하지 못한다 (구현 상수) */
+    private static final Pattern REPELLENT_TEST = Pattern.compile("0590|\\b4920\\b|AATCC\\s*22\\b", Pattern.CASE_INSENSITIVE), WATERPROOF_TEST = Pattern.compile("\\b811\\b|AATCC\\s*127\\b", Pattern.CASE_INSENSITIVE);
+    private static final String OPENED = "시험성적서 열기";
+
+    /** 승인하는 사람이 성적서와 견주어 확인한 네 가지: 시험한 물건, 시험 조건, 원단과 완제품의 버전, 문구가 결과를 넘지 않음 */
+    public record Checks(Boolean target, Boolean condition, Boolean version, Boolean wording) {
+        boolean all() {
+            return Boolean.TRUE.equals(target) && Boolean.TRUE.equals(condition) && Boolean.TRUE.equals(version) && Boolean.TRUE.equals(wording);
+        }
+    }
     /** report는 올린 파일의 경로. 고칠 때 비우면 지금 파일. 새로 적을 때 copyOf(이 상품의 앞 표시 번호)를 주면 그 성적서를 그대로 쓴다 */
     public record Input(Integer rowVersion, String type, String text, Integer sort, String target, Long fabricId, String report, String agency, String reportNo, LocalDate issuedOn, String method, String result, LocalDate validUntil, Long copyOf) {}
     /** 고객에게 보이는 한 줄 */
@@ -123,8 +133,10 @@ public class FunctionalClaimService {
         x.put("displayStartAt", c.displayStartAt);
         x.put("displayEndAt", c.displayEndAt);
         x.put("stopReason", c.functionalClaimStopReasonCd);
-        // 완제품을 시험한 표시: 쓰는 원단의 혼용률이 바뀌었는데 상품에서 아직 확인하지 않았거나, 승인한 뒤에 원단을 처음 적었다
-        x.put("reviewNeeded", POSTED.equals(c.functionalClaimStatusCd) && c.fabricId == null && fabrics.stream().anyMatch(f -> !f.fabricCompositionVer.equals(f.currentVer) || f.verifiedAt.isAfter(c.approvedAt)));
+        // 완제품을 시험한 표시인데 적은(승인한) 뒤에 상품의 원단을 확인했다. 원단이 바뀐 것이면 이미 내려가 있고, 처음 적은 것이거나 준비 중이면 사람이 본다
+        LocalDateTime since = c.approvedAt == null ? c.getCreatedAt() : c.approvedAt;
+        x.put("reviewNeeded", !STOPPED.equals(c.functionalClaimStatusCd) && c.fabricId == null && fabrics.stream().anyMatch(f -> f.verifiedAt.isAfter(since)));
+        x.put("openedByMe", IN_REVIEW.equals(c.functionalClaimStatusCd) && opened(c, adminUserId));
         boolean mine = c.registeredByAdminUserId == adminUserId;
         x.put("actions", switch (c.functionalClaimStatusCd) {
             case DRAFT -> List.of("EDIT", "REQUEST_REVIEW", "DELETE");
@@ -150,10 +162,18 @@ public class FunctionalClaimService {
         return out;
     }
 
-    public byte[] report(long styleId, long id) {
+    /** 열 때마다 누가 언제 어느 파일을 열었는지 남긴다 (IM-1426 A) */
+    @Transactional
+    public byte[] report(long styleId, long id, long adminUserId) {
         Claim c = mapper.findClaim(id);
         if (c == null || c.styleId != styleId) throw none();
+        log(adminUserId, c, OPENED, null);
         return files.read(c.testReportFileUrl);
+    }
+
+    /** 검수를 요청한 뒤에 이 파일을 열어 보았는가 */
+    private boolean opened(Claim c, long adminUserId) {
+        return mapper.countOpened(adminUserId, c.styleId, OPENED, c.styleFunctionalClaimId, c.testReportFileUrl, c.statusChangedAt) > 0;
     }
 
     public String upload(long styleId, MultipartFile file) {
@@ -230,7 +250,8 @@ public class FunctionalClaimService {
 
     /** 승인하면 바로 게시한다. 원단을 시험한 것은 이 상품이 지금 그 원단의 그 버전을 쓰고 있어야 한다 */
     @Transactional
-    public void approve(long styleId, long id, Integer rowVersion, long adminUserId) {
+    public void approve(long styleId, long id, Integer rowVersion, Checks checks, long adminUserId) {
+        if (checks == null || !checks.all()) throw FabricService.bad("성적서와 견주어 네 가지를 모두 확인해 주세요.");
         Claim seen = mapper.findClaim(id);
         if (seen == null || seen.styleId != styleId) throw none();
         Fabric fabric = seen.fabricId == null ? null : mapper.lockShared(List.of(seen.fabricId)).stream().findFirst().orElse(null);
@@ -238,10 +259,13 @@ public class FunctionalClaimService {
         Claim c = own(styleId, id, rowVersion);
         if (!IN_REVIEW.equals(c.functionalClaimStatusCd)) throw state("검수를 기다리는 표시가 아닙니다.");
         if (c.registeredByAdminUserId == adminUserId) throw new BusinessException(ErrorCode.STYLE_SELF_APPROVAL, "적은 사람은 승인할 수 없습니다.");
+        if (!opened(c, adminUserId)) throw state("성적서를 먼저 열어 봐 주세요.");
+        List<StyleFabric> using = mapper.findCurrent(styleId);
+        if (c.fabricId == null && using.stream().anyMatch(f -> !f.fabricCompositionVer.equals(f.currentVer))) throw state("원단의 혼용률이 바뀌었습니다. 상품의 원단을 먼저 다시 확인해 주세요.");
         if (c.reportValidUntilDt != null && c.reportValidUntilDt.isBefore(l.at.toLocalDate())) throw state("성적서의 기한이 지났습니다.");
         if (c.fabricId != null) {
             if (fabric == null || !fabric.fabricId.equals(c.fabricId) || !fabric.compositionVer.equals(c.fabricCompositionVer)) throw state("시험한 뒤에 원단의 혼용률이 바뀌었습니다.");
-            if (mapper.findCurrent(styleId).stream().noneMatch(f -> f.fabricId.equals(c.fabricId) && f.fabricCompositionVer.equals(c.fabricCompositionVer))) throw state("이 상품이 지금 쓰는 원단이 아닙니다.");
+            if (using.stream().noneMatch(f -> f.fabricId.equals(c.fabricId) && f.fabricCompositionVer.equals(c.fabricCompositionVer))) throw state("이 상품이 지금 쓰는 원단이 아닙니다.");
         }
         byte[] file = files.read(c.testReportFileUrl);
         if (!MessageDigest.isEqual(sha256(file), c.testReportFileSha256Hash)) throw state("올린 뒤에 성적서 파일이 바뀌었습니다. 다시 올려 주세요.");
@@ -252,7 +276,9 @@ public class FunctionalClaimService {
         c.approvedByAdminUserId = adminUserId;
         save(c);
         refresh(l, "기능성 표시 승인", c.registeredByAdminUserId, adminUserId);
-        log(adminUserId, c, "기능성 표시 승인", null);
+        // 무엇과 무엇을 견주어 승인했는지
+        log(adminUserId, c, "기능성 표시 승인", null, Map.of("확인", List.of("시험한 물건", "시험 조건", "원단과 완제품의 버전", "문구"), "시험 결과", c.testResultCn, "시험 방법", c.testMethodNm,
+                "상품의 원단", using.stream().map(f -> f.fabricCd + " v" + f.fabricCompositionVer).distinct().toList()));
     }
 
     @Transactional
@@ -271,7 +297,7 @@ public class FunctionalClaimService {
 
     /**
      * 원단의 혼용률이 바뀐 트랜잭션에서. 부르는 쪽이 원단 행을 배타로 잡고 있다.
-     * 그 원단을 시험한 표시만 내린다. 완제품 시험은 그 상품이 새 원단으로 만들어졌는지 아직 몰라 알리기만 하고(reviewNeeded), 상품에서 새 버전을 확인할 때 내린다
+     * 그 원단을 시험한 표시와 그 원단을 쓰는 상품의 완제품 시험 표시를 모두 내린다. 다시 검증하고 승인해야 보인다 (사용자 2026-12-25 15:17)
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public List<Long> stopByFabricChange(long fabricId, long adminUserId) {
@@ -279,11 +305,14 @@ public class FunctionalClaimService {
         for (long styleId : mapper.findStylesWithPostedFabric(fabricId)) {
             DisplayPublisher.Locked l = lock(styleId);
             int before = stopped.size();
-            for (Claim c : mapper.findClaims(styleId))
-                if (POSTED.equals(c.functionalClaimStatusCd) && c.fabricId != null && c.fabricId == fabricId) {
+            boolean uses = mapper.findCurrent(styleId).stream().anyMatch(f -> f.fabricId == fabricId);
+            for (Claim c : mapper.findClaims(styleId)) {
+                if (uses) back(c, l.at);
+                if (POSTED.equals(c.functionalClaimStatusCd) && (c.fabricId == null ? uses : c.fabricId == fabricId)) {
                     stop(c, "FABRIC_CHANGED", "원단의 혼용률이 바뀜", l.at);
                     stopped.add(c.styleFunctionalClaimId);
                 }
+            }
             if (stopped.size() > before) refresh(l, "원단이 바뀌어 기능성 표시를 내림", adminUserId, adminUserId);
         }
         return stopped;
@@ -298,16 +327,20 @@ public class FunctionalClaimService {
         List<Long> stopped = new ArrayList<>();
         List<StyleFabric> now = mapper.findCurrent(styleId);
         for (Claim c : mapper.findClaims(styleId)) {
-            if (changed && c.fabricId == null && IN_REVIEW.equals(c.functionalClaimStatusCd)) {   // 옛 원단으로 만든 옷의 성적서로 승인하지 못하게 되돌린다
-                move(c, DRAFT, "상품의 원단이 바뀜", l.at);
-                save(c);
-            }
+            if (changed) back(c, l.at);
             if (!POSTED.equals(c.functionalClaimStatusCd) || !losesBasis(c, now, changed)) continue;
             stop(c, "FABRIC_CHANGED", "상품의 원단이 바뀜", l.at);
             log(adminUserId, c, "원단이 바뀌어 기능성 표시를 내림", null);
             stopped.add(c.styleFunctionalClaimId);
         }
         return stopped;
+    }
+
+    /** 검수를 기다리던 완제품 표시: 옛 원단으로 만든 옷의 성적서로 승인하지 못하게 작성으로 되돌린다 */
+    private void back(Claim c, LocalDateTime at) {
+        if (c.fabricId != null || !IN_REVIEW.equals(c.functionalClaimStatusCd)) return;
+        move(c, DRAFT, "상품의 원단이 바뀜", at);
+        save(c);
     }
 
     /** @param now 바뀐 뒤 상품이 쓰는 원단 */
@@ -360,6 +393,9 @@ public class FunctionalClaimService {
         if (in.type() == null || !TYPES.contains(in.type())) throw FabricService.bad("기능을 골라 주세요.");
         c.functionalClaimCd = in.type();
         c.claimTextCn = FabricService.text(in.text(), 167, "고객에게 보일 문구");
+        WORDS.forEach((type, p) -> {
+            if (!type.equals(in.type()) && p.matcher(c.claimTextCn).find()) throw FabricService.bad("고른 기능과 다른 기능의 말이 문구에 있습니다. 기능마다 따로 적어 주세요.");
+        });
         if (in.sort() != null && in.sort() < 1) throw FabricService.bad("순서는 1부터입니다.");
         c.sortSn = in.sort() == null ? 1 : in.sort();
         boolean fabric = "FABRIC".equals(in.target());
@@ -374,6 +410,8 @@ public class FunctionalClaimService {
         c.testAgencyNm = FabricService.text(in.agency(), 67, "시험 기관");
         c.testReportNo = in.reportNo() == null || in.reportNo().isBlank() ? null : FabricService.text(in.reportNo(), 50, "성적서 번호");
         c.testMethodNm = FabricService.text(in.method(), 67, "시험 방법");
+        if ("WATERPROOF".equals(in.type()) && REPELLENT_TEST.matcher(c.testMethodNm).find() || "WATER_REPELLENT".equals(in.type()) && WATERPROOF_TEST.matcher(c.testMethodNm).find())
+            throw FabricService.bad("방수와 발수는 다른 시험입니다. 시험 방법과 고른 기능을 확인해 주세요.");
         c.testResultCn = FabricService.text(in.result(), 167, "시험 결과");
         if (in.issuedOn() == null || in.issuedOn().isAfter(today())) throw FabricService.bad("성적서의 발급일을 확인해 주세요.");
         if (in.validUntil() != null && !in.validUntil().isAfter(in.issuedOn())) throw FabricService.bad("성적서의 기한이 발급일보다 뒤여야 합니다.");
@@ -408,7 +446,11 @@ public class FunctionalClaimService {
     }
 
     private void log(long adminUserId, Claim c, String work, String reason) {
-        Map<String, Object> x = new LinkedHashMap<>();
+        log(adminUserId, c, work, reason, Map.of());
+    }
+
+    private void log(long adminUserId, Claim c, String work, String reason, Map<String, Object> more) {
+        Map<String, Object> x = new LinkedHashMap<>(more);
         x.put("표시번호", c.styleFunctionalClaimId);
         x.put("기능", c.functionalClaimCd);
         x.put("문구", c.claimTextCn);

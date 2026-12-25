@@ -16,7 +16,7 @@
 | `GET ?keyword=&used=&unverified=&page=&size=` | READ | `items, totalCnt, page, size`. 줄: `fabricId, rowVersion, code, name, structure, composition[{fiber, rate}], version, changedAt, changedByAdminUserId, changedByName, hasEvidence, verifiedAt, verifiedByName, responsibleAdminName, used, outdatedStyleCnt` |
 | `GET /options` | READ | `FIBER, FABRIC_STRUCTURE, FABRIC_STOP_REASON, FABRIC_PART, FUNCTIONAL_CLAIM, CARE_SYMBOL`(모두 `[{code, name}]`), `admins[{adminUserId, name}]` |
 | `GET /outdated-styles` | READ | 다시 볼 상품: `styleId, styleNo, styleName, fabricId, fabricCode, verifiedVersion, currentVersion, changedAt` |
-| `GET /{id}` | READ | 위의 칸 + `weight, thickness, stretch, sheerness, careSymbols, description, responsibleAdminUserId, stopReason, stopDetail, successorId, successorCode, styles[], claimsToStop[{claimId, styleId, styleNo, type, text}]`(혼용률을 고치면 바로 내려갈 표시), `claimsToReview[]`(같은 모양. 이 원단을 쓰는 상품의 완제품 시험이라 알리기만 하는 표시) |
+| `GET /{id}` | READ | 위의 칸 + `weight, thickness, stretch, sheerness, careSymbols, description, responsibleAdminUserId, stopReason, stopDetail, successorId, successorCode, styles[], claimsToStop[{claimId, styleId, styleNo, type, text}]`(혼용률을 고치면 내려갈 표시. 완제품 시험 포함) |
 | `POST` 201, `PUT /{id}` | WRITE | `code`(만들 때만), `name, structure, composition`(만들 때만), `weight, thickness, stretch, sheerness, careSymbols, description, responsibleAdminUserId, successorId`, 고칠 때 `rowVersion` |
 | `POST /{id}/composition` | WRITE | `rowVersion, composition, reason`. 버전 +1, 확인과 성적서를 비움, `claimsToStop`의 기능성 표시를 내림 |
 | `POST /{id}/evidence?rowVersion=` | WRITE | multipart `file`(PDF, 10MB). 확인이 비워짐 |
@@ -36,11 +36,13 @@
 
 ## 4. 기능성 표시 `/api/admin/styles/{styleId}/claims` (`PRD_STYLE`, 담당 브랜드)
 
-- `GET`: `items[]`(`claimId, rowVersion, type, text, sort, target, fabricId, fabricCode, fabricVersion, agency, reportNo, issuedOn, method, result, validUntil, status, statusChangedAt, registeredByName, approvedByName, approvedAt, displayStartAt, displayEndAt, stopReason, reviewNeeded, actions[]`), `unbackedWords[{type, words[]}]`(상품 글에 있는데 게시 중인 표시가 없는 기능의 말. 알려 주기만 한다)
+- `GET`: `items[]`(`claimId, rowVersion, type, text, sort, target, fabricId, fabricCode, fabricVersion, agency, reportNo, issuedOn, method, result, validUntil, status, statusChangedAt, registeredByName, approvedByName, approvedAt, displayStartAt, displayEndAt, stopReason, reviewNeeded, openedByMe, actions[]`), `unbackedWords[{type, words[]}]`(상품 글에 있는데 게시 중인 표시가 없는 기능의 말. 알려 주기만 한다)
 - `actions`: EDIT, REQUEST_REVIEW, DELETE, APPROVE, REJECT, STOP. 권한은 따로 본다.
 - `POST /reports` 201: multipart `file` → `{path}`
 - `POST` 201, `PUT /{id}`: `rowVersion, type, text, sort, target`(FABRIC, FINISHED_GOODS)`, fabricId, report`(path)`, agency, reportNo, issuedOn, method, result, validUntil`. 새로 적을 때 `report` 대신 `copyOf`(이 상품의 앞 표시 번호)를 주면 그 성적서를 쓴다. 고친 사람이 등록한 사람이 된다.
-- `DELETE /{id}?rowVersion=`, `POST /{id}/review-request`, `/approve`(APPROVE), `/reject`(APPROVE, `reason`), `/stop`(`reason` EVIDENCE_INSUFFICIENT, TEXT_ERROR, `detail`), `GET /{id}/report`
+- `DELETE /{id}?rowVersion=`, `POST /{id}/review-request`, `/approve`(APPROVE, `{rowVersion, checks: {target, condition, version, wording}}`), `/reject`(APPROVE, `reason`), `/stop`(`reason` EVIDENCE_INSUFFICIENT, TEXT_ERROR, `detail`), `GET /{id}/report`(열 때마다 작업 로그 1행)
+- **승인의 조건** (IM-1426 A, 사용자 2026-12-25 15:17): ① 승인하는 사람이 검수 요청 뒤에 `GET /{id}/report`로 성적서를 열었어야 한다(`openedByMe`). 안 열었으면 409 ② `checks` 네 가지(시험한 물건, 시험 조건, 원단과 완제품의 버전, 문구가 결과를 넘지 않음)가 모두 true. 아니면 400 ③ 적은 사람은 승인하지 못한다 ④ 원단 시험은 상품이 지금 쓰는 원단의 그 버전이어야 하고, 완제품 시험은 상품의 원단이 모두 최신 버전으로 확인돼 있어야 한다. 확인한 것, 시험 방법과 결과, 그때 상품의 원단과 버전이 작업 로그에 남는다.
+- **방수와 발수**: 고른 기능과 다른 기능의 말이 문구에 있으면 400. 발수 시험(KS K 0590, ISO 4920, AATCC 22)으로 방수를, 방수 시험(ISO 811, AATCC 127)으로 발수를 적으면 400. 그 밖의 시험은 승인하는 사람이 본다.
 
 오류: 입력 400 `STYLE_INPUT_INVALID`, 상태 409 `STYLE_STATE_CONFLICT`, 적은 사람의 승인 `STYLE_SELF_APPROVAL`, 그사이 바뀜 409 `ROW_VERSION_CONFLICT`, 없음 404 `STYLE_NOT_FOUND`.
 
@@ -49,6 +51,6 @@
 1. 승인된 컬러의 모든 구성품에 확인한 겉감이 있어야 소재 글을 만든다. 하나라도 없으면 고시에 적은 글을 그대로 보인다.
 2. 컬러마다 소재가 다르면 `[블랙] … [크림] …`으로 적는다.
 3. 원단의 혼용률을 바꾸면 그 원단의 성적서도 비운다(옛 파일 경로는 작업 로그에 남는다).
-4. 완제품을 시험한 표시 (9번이 정함, 원단_확정표 3장): 원단 마스터의 혼용률만 고친 때는 보인 채 `reviewNeeded`로 알리고, 상품에서 다른 원단이나 새 버전을 확인하거나 자리를 끝내는 때 내린다. 그때 검수를 기다리던 완제품 표시는 작성으로 돌아간다. 다시 보이려면 새로 적어 승인받는다. 원단을 처음 적은 것은 바뀐 것인지 알 수 없어 내리지 않고 알린다.
+4. 원단이 바뀌면 (사용자 2026-12-25 15:17) 원단을 시험한 표시와 완제품을 시험한 표시를 모두 내린다. 원단 마스터의 혼용률을 고친 때도, 상품에서 다른 원단이나 새 버전을 확인하거나 자리를 끝낸 때도 같다. 검수를 기다리던 완제품 표시는 작성으로 돌아간다. 원단을 처음 적은 것은 바뀐 것인지 알 수 없어 내리지 않고 `reviewNeeded`로 알린다.
 5. 급히 내리는 것(`/stop`)은 승인 권한 없이도 할 수 있다.
 6. 기능의 말 찾기는 막지 않고 알려 주기만 한다.

@@ -49,6 +49,7 @@ public interface FabricMapper {
     int insertClaim(Claim c);
     int updateClaim(Claim c);
     int deleteDraft(@Param("id") long id, @Param("rowVer") int rowVer);
+    int countOpened(@Param("adminUserId") long adminUserId, @Param("styleId") long styleId, @Param("work") String work, @Param("claimId") long claimId, @Param("path") String path, @Param("since") java.time.LocalDateTime since);
     List<Claim> findPostedByFabric(@Param("fabricId") long fabricId);
     List<Long> findStylesWithPostedFabric(@Param("fabricId") long fabricId);
     List<Long> findExpired(@Param("today") LocalDate today, @Param("after") long after, @Param("limit") int limit);
