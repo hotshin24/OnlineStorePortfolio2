@@ -354,3 +354,24 @@ test("\"더 읽어 줘\"와 \"다시 읽어 줘\"는 AI를 부르지 않고 화�
   await expect.poll(() => spoken(page)).toHaveLength(4);
   expect(log.starts).toHaveLength(1);
 });
+
+test("다른 도우미로 넘어가기: 상품이 하나로 분명할 때만 단추가 있고, 누르면 마이크를 끄고 그 상품으로 연다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "STYLIST" }, { agentCd: "SIZE_HELPER" }]));
+  const steps = [ok({ text: "두 개를 찾았습니다.", products: [card, { ...card, styleId: 2, styleNo: "MOCK002", styleNm: "Other Coat" }], actions: [] })];
+  await fakeAi(page, "members", steps);
+  await page.goto(CUSTOMER);
+  await open(page);
+  await say(page, "코트 보여 줘");
+  await expect(dock(page).getByText("두 개를 찾았습니다.")).toBeVisible();
+  await expect(dock(page).getByRole("button", { name: "이 상품으로 코디 보기" })).toHaveCount(0);
+  steps[0] = ok({ text: "한 개를 찾았습니다.", products: [card], actions: [] });
+  await say(page, "검은색만");
+  await expect(dock(page).getByRole("button", { name: "사이즈 견주기" })).toBeVisible();
+  await dock(page).getByRole("button", { name: "말하기" }).click();
+  expect(await micOn(page)).toBe(1);
+  await dock(page).getByRole("button", { name: "이 상품으로 코디 보기" }).click();
+  await expect(page.getByRole("dialog", { name: "Shopping assistant" }).getByText("Starting with Mock Wool Coat.")).toBeVisible();
+  expect(await micOn(page)).toBe(0);
+});

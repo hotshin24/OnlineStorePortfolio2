@@ -4,8 +4,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addToBag, readBag, removeFromBag, setBagQty } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
+import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
-import { AGENT, aiApi, VOICE_ENABLED } from "@/lib/ai";
+import { AGENT, aiApi, useAgents, VOICE_ENABLED } from "@/lib/ai";
 import { addProblem, certain, createActionGate, type AiAction } from "@/lib/aiActions";
 import { isDone, readAnswer, useAiConversation, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
 import { channelFromUserAgent } from "@/lib/channel";
@@ -63,6 +64,8 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const [mic, setMic] = useState<string | null>(null);   // 소리가 들어오지 않았을 때만: 지금 골라진 마이크 이름
   const off = useRef<(() => void) | null>(null);
   const heard = useRef(false);
+  const { openAi } = useShell();
+  const agents = useAgents();
   const silence = useRef<ReturnType<typeof setTimeout>>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const goingTo = useRef<string | null>(null);
@@ -350,6 +353,10 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       </section>
     );
 
+  // 다른 도우미로는 고객이 단추를 눌러 넘어간다 (AI-271 A). 어느 상품인지 분명할 때만 보인다: 보고 있는 상품이거나 답의 상품이 하나일 때
+  const cards = cardsOf(last), here = /^\/products\/([A-Z0-9]+)$/.exec(path)?.[1];
+  const about = cards.find((p) => p.styleNo === here) ?? (cards.length === 1 ? cards[0] : undefined);
+  const handOver = (tab: "size" | "style") => (micOff(), quiet(), openAi(tab, about!.styleNo!, about!.styleNm));
   const turns = showAll ? c.turns : c.turns.slice(-1);
   const state = listening ? interim || "듣고 있어요…" : speaking ? "읽고 있어요…" : mode === "voice" ? "마이크 꺼짐" : "";
   return (
@@ -394,6 +401,18 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
             />
           </div>
         ))}
+        {about && !c.busy && (
+          <div className={styles.row} role="group" aria-label={`${about.styleNm} 더 보기`}>
+            <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={() => handOver("size")}>
+              사이즈 견주기
+            </button>
+            {agents.includes(AGENT.style) && (
+              <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={() => handOver("style")}>
+                이 상품으로 코디 보기
+              </button>
+            )}
+          </div>
+        )}
         {error && (
           <p className={form.alert} role="alert">
             {error}
