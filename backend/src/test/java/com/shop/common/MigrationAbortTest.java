@@ -46,17 +46,19 @@ class MigrationAbortTest {
     static void stop() { MYSQL.stop(); }
 
     @Test
-    @DisplayName("V44: 재고 원장만 바뀌고 실패하거나 끊겨도 자료는 그대로다. 실패한 기록이 있으면 repair가 필요하고, 그 뒤 처음부터 다시 돌리면 한 번에 올린 것과 같다")
+    @DisplayName("V44: 아무것도 바뀌기 전이나 재고 원장만 바뀐 뒤에 실패하거나 끊겨도 자료는 그대로다. 실패한 기록이 있으면 repair가 필요하고, 그 뒤 처음부터 다시 돌리면 한 번에 올린 것과 같다")
     void v44() throws Exception {
         String clean = prepared("a_clean", "43");
         flyway(clean, "44", 0).migrate();
-        for (boolean kill : new boolean[]{false, true}) {
-            String db = prepared("a44_" + (kill ? "kill" : "fail"), "43");
+        // 재고 원장은 입고 예정을 가리켜서 입고 예정을 잠그면 첫 문장부터 기다린다. 재고 확보는 입고 예정만의 이웃이라 둘째 문장에서만 기다린다
+        for (String table : List.of("INV_INBOUND_PLAN", "INV_STOCK_COMMITMENT")) for (boolean kill : new boolean[]{false, true}) {
+            boolean second = table.equals("INV_STOCK_COMMITMENT");
+            String db = prepared("a44_" + (second ? "second_" : "first_") + (kill ? "kill" : "fail"), "43");
             Map<String, String> before = sums(db);
-            say(db, stopAt(db, "44", "INV_INBOUND_PLAN", kill));
+            say(db, stopAt(db, "44", table, kill));
             assertThat(sums(db)).isEqualTo(before);
-            assertThat(shape(db, "INV_STOCK_LEDGER")).as("첫 표는 바뀜").isEqualTo(shape(clean, "INV_STOCK_LEDGER"));
-            assertThat(shape(db, "INV_INBOUND_PLAN")).as("둘째 표는 그대로").isNotEqualTo(shape(clean, "INV_INBOUND_PLAN"));
+            assertThat(shape(db, "INV_STOCK_LEDGER").equals(shape(clean, "INV_STOCK_LEDGER"))).as("첫 표가 바뀌었나").isEqualTo(second);
+            assertThat(shape(db, "INV_INBOUND_PLAN").equals(shape(clean, "INV_INBOUND_PLAN"))).as("둘째 표는 그대로").isFalse();
             again(db, "44");
             assertThat(shape(db, "INV_INBOUND_PLAN")).isEqualTo(shape(clean, "INV_INBOUND_PLAN"));
             assertThat(shape(db, "INV_STOCK_LEDGER")).isEqualTo(shape(clean, "INV_STOCK_LEDGER"));
