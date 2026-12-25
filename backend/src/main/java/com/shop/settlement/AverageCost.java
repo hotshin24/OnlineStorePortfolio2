@@ -13,9 +13,9 @@ import java.util.List;
  *   <li>모르는 원가가 하나라도 섞이면 금액을 모두 비운다. 0원으로 적지 않는다.</li>
  * </ul>
  */
-public final class ItemCost {
+public final class AverageCost {
 
-    private ItemCost() {}
+    private AverageCost() {}
 
     public static final String CONFIRMED = "CONFIRMED", ESTIMATED = "ESTIMATED", UNKNOWN = "UNKNOWN";
 

@@ -177,39 +177,49 @@ class ItemCostServiceTest {
         physicalMatches("202612", "2027-01-01");
     }
 
-    @Test
-    @DisplayName("같은 주문 상품을 두 상자로 보내 한 상자만 잃어버림(23번의 예): 나머지 한 상자는 계속 배송 중")
-    void oneOfTwoLost() {
-        Map<String, Object> w = box();
-        // 배송 완료를 정산을 연 뒤에 적은 것으로 바꾼다. 매출 줄이 아직 없으니 배송 중이다
-        jdbc.update("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET CREATED_AT = '2026-12-20' WHERE ORDER_ITEM_ID = ? AND AFTER_STATUS_CD = 'DELIVERED'", w.get("I"));
-        copy("DLV_SHIPMENT_WAYBILL", "SHIPMENT_WAYBILL_ID = " + w.get("W"), Map.of("TRACKING_NO", "'S20TWO'", "REISSUED_FROM_SHIPMENT_WAYBILL_ID", "NULL"));
-        long second = one("SELECT LAST_INSERT_ID()");
-        copy("DLV_SHIPMENT_WAYBILL_ITEM", "SHIPMENT_WAYBILL_ID = " + w.get("W") + " AND SHIPMENT_REQUEST_ITEM_ID IN (SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE ORDER_ITEM_ID = " + w.get("I") + ")",
-                Map.of("SHIPMENT_WAYBILL_ID", String.valueOf(second)));
-        opening(0, 0);   // 두 상자가 모두 배송 중으로 들어간다
-        service.prepare(DEC);
-        long both = n(cost("202612", n(w, "S")), "IN_TRANSIT_QTY");
-        lose(second);
-        service.prepare(DEC);
-        Map<String, Object> c = cost("202612", n(w, "S"));
-        assertThat(both).isGreaterThanOrEqualTo(2 * n(w, "Q"));
-        assertThat(List.of(n(c, "IN_TRANSIT_QTY"), n(c, "OTHER_OUT_QTY"))).containsExactly(both - n(w, "Q"), n(w, "Q"));
-        physicalMatches("202612", "2027-01-01");
-    }
-
-    @Test
-    @DisplayName("재발송하지 않고 환불한 벌(23번의 예): 취소 수량으로 빠져 배송 중이 끝나고, 추가로 보낸 상자가 있어도 멈추지 않음")
-    void refundedInsteadOfReshipped() {
+    /** 11월에 떠났고 배송 완료는 정산을 연 뒤에 적힌 상자. 매출 줄이 아직 없으니 배송 중이다 */
+    Map<String, Object> moving() {
         Map<String, Object> w = box();
         jdbc.update("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET CREATED_AT = '2026-12-20' WHERE ORDER_ITEM_ID = ? AND AFTER_STATUS_CD = 'DELIVERED'", w.get("I"));
         opening(0, 0);
         service.prepare(DEC);
+        assertThat(n(cost("202612", n(w, "S")), "IN_TRANSIT_QTY")).isGreaterThanOrEqualTo(n(w, "Q"));
+        month("202701");
+        return w;
+    }
+
+    /** 1월의 일이 12월의 숫자를 바꾸지 않고, 1월에는 배송 중이 move만큼 줄고 기타가 other만큼 늘어남 */
+    void onlyJanuary(Map<String, Object> w, long move, long other) {
         long before = n(cost("202612", n(w, "S")), "IN_TRANSIT_QTY");
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET CANCELED_QTY = CANCELED_QTY + 1 WHERE ORDER_ITEM_ID = ?", w.get("I"));
-        lose(w.get("W"));
         service.prepare(DEC);
-        assertThat(n(cost("202612", n(w, "S")), "IN_TRANSIT_QTY")).isEqualTo(before - n(w, "Q"));
+        Map<String, Object> d = cost("202612", n(w, "S"));
+        assertThat(List.of(n(d, "IN_TRANSIT_QTY"), n(d, "OTHER_OUT_QTY"))).as("12월은 언제 계산해도 같음").containsExactly(before, 0L);
+        service.prepare(JAN);
+        Map<String, Object> j = cost("202701", n(w, "S"));
+        assertThat(List.of(n(j, "IN_TRANSIT_QTY"), n(j, "OTHER_OUT_QTY"))).containsExactly(before - move, other);
         physicalMatches("202612", "2027-01-01");
+        physicalMatches("202701", "2027-02-01");
+    }
+
+    @Test
+    @DisplayName("두 달에 걸친 미수령 환불: 12월에 떠난 상품을 1월에 재발송하지 않고 환불하면 1월에만 기타가 됨")
+    void refundedNextMonth() {
+        Map<String, Object> w = moving();
+        long line = one("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE ORDER_ITEM_ID = ? ORDER BY 1 LIMIT 1", w.get("I"));
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET CANCELED_QTY = CANCELED_QTY + 1 WHERE ORDER_ITEM_ID = ?", w.get("I"));
+        jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL_ITEM SET CANCELED_INSTEAD_OF_RESHIPMENT_QTY = 1 WHERE SHIPMENT_WAYBILL_ID = ? AND SHIPMENT_REQUEST_ITEM_ID = ?", w.get("W"), line);
+        copy("PAY_REFUND_REQUEST", "REFUND_REQUEST_ID = 4", Map.of("REFUND_REQUEST_KEY_VAL", "'MISSING_REFUND:" + w.get("W") + ":" + line + ":1'", "CREATED_AT", "'2027-01-03'"));
+        onlyJanuary(w, 1, 1);
+    }
+
+    @Test
+    @DisplayName("두 달에 걸친 출고 확정 무효: 1월에 창고로 되돌아온 것이라 기타는 두 달 모두 0")
+    void voidedNextMonth() {
+        Map<String, Object> w = moving();
+        long shipped = one("SELECT g.STOCK_LEDGER_ID FROM INV_STOCK_LEDGER g JOIN INV_STOCK s ON s.STOCK_ID = g.STOCK_ID JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ID = g.SHIPMENT_REQUEST_ID AND r.SKU_ID = s.SKU_ID"
+                + " WHERE r.ORDER_ITEM_ID = ? AND g.STOCK_LEDGER_REASON_CD = 'SALES_SHIPMENT'", w.get("I"));
+        copy("INV_STOCK_LEDGER", "STOCK_LEDGER_ID = " + shipped, Map.of("LEDGER_KEY_VAL", "'REVERSAL:S20'", "BUSINESS_DT", "'2027-01-02'", "CREATED_AT", "'2027-01-02'", "NORMAL_DELTA_QTY", "-NORMAL_DELTA_QTY",
+                "REVERSED_STOCK_LEDGER_ID", String.valueOf(shipped), "REASON_NOTE_CN", "'TEST'"));
+        onlyJanuary(w, n(w, "Q"), 0);
     }
 }

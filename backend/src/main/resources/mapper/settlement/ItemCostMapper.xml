@@ -47,33 +47,74 @@
     </select>
 
     <!--
-        월말에 배송 중인 수량. 주문한 한 벌마다 자리가 하나라는 규칙(넘김_정산서버_할일차례.md)을 월말의 상태로 바로 센 것이다.
-        배송 중 = max(0, min(줄 벌 − 반품 − 매출, 떠난 총수 − 반송 − 분실 − 반품 − 매출)). 추가로 보낸 상자는 처음 상자의 자리를 대신할 뿐 자리를 늘리지 않는다.
-        줄 벌 = min(처음 떠난 벌, 주문 − 취소). 재발송하지 않고 환불한 벌(분실, 미수령)은 취소 수량에 들어 여기서 빠진다.
-        매출은 주문 상품의 필요한 수량이 다 왔을 때 한꺼번에 생기므로 상자가 어느 벌의 것인지 몰라도 수량은 정해진다(23번이 따로 짠 모형과 240만 번 같음).
-        그런데도 일부만 매출인 줄에 추가로 보낸 상자까지 있으면 UNCLEAR로 알린다. 매출이 되기 전에 잃어버려 환불한 벌은 매출 줄도 반품 줄도 없어 분실에만 든다. 확인: src/test/resources/settlement/slot_check.py
+        월말에 아직 줄 것이 남은 주문의 상품. 한 주문의 같은 SKU는 서로 바꿔 쓸 수 있어 한 줄로 묶는다. 셈은 TransitCount가 한다.
+        언제 계산해도 같게 날짜가 있는 자료만 쓴다: 떠난 수는 재고 원장의 업무 일자(출고 확정 무효와 찾은 상품도 그날의 반대 줄), 받지 못해 환불한 수는 환불 요청을 만든 때, 매출과 반품은 인식 연월.
+        떠나기 전의 취소는 날짜로 가르지 않는다. 떠난 수가 이미 그만큼 적어 답이 달라지지 않는다.
         정산을 열기 전에 배송 완료로 적힌 상품은 장부에 매출 줄이 없으므로 뺀다.
     -->
-    <select id="findTransit" resultType="com.shop.settlement.ItemCostMapper$TransitRow">
+    <select id="findTransit" resultType="com.shop.settlement.TransitCount$Line">
         WITH sent AS (
-            SELECT r.ORDER_ITEM_ID, r.SKU_ID, SUM(IF(q.SHIPMENT_REQUEST_REASON_CD = 'ORDER', i.NET_SHIPPED_QTY, 0)) FIRST_QTY, SUM(i.NET_SHIPPED_QTY) SENT_QTY,
-                   SUM(IF(w.SHIPMENT_WAYBILL_STATUS_CD = 'LOST' AND w.STATUS_EVENT_OCCURRED_AT &lt; #{next}, i.NET_SHIPPED_QTY, 0))
-                   + SUM(COALESCE((SELECT SUM(g.PHYSICAL_TOTAL_DELTA_QTY) FROM INV_STOCK_LEDGER g JOIN INV_STOCK k ON k.STOCK_ID = g.STOCK_ID
-                                    WHERE g.WAYBILL_ID = w.SHIPMENT_WAYBILL_ID AND g.STOCK_LEDGER_REASON_CD = 'COURIER_RETURN_INBOUND' AND g.BUSINESS_DT &lt; #{next} AND k.SKU_ID = r.SKU_ID), 0)) GONE_QTY
-              FROM DLV_SHIPMENT h JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_ID = h.SHIPMENT_ID JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
-              JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST q ON q.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
-             WHERE h.SHIPPED_AT &gt;= #{from} AND h.SHIPPED_AT &lt; #{next} AND r.ORDER_ITEM_ID IS NOT NULL AND r.SKU_ID IS NOT NULL AND i.NET_SHIPPED_QTY &gt; 0
-             GROUP BY r.ORDER_ITEM_ID, r.SKU_ID),
+            SELECT q.ORDER_ID, k.SKU_ID, -SUM(IF(g.STOCK_LEDGER_REASON_CD = 'SALES_SHIPMENT', g.PHYSICAL_TOTAL_DELTA_QTY, 0)) FIRST_QTY, -SUM(g.PHYSICAL_TOTAL_DELTA_QTY) SENT_QTY
+              FROM INV_STOCK_LEDGER g JOIN INV_STOCK k ON k.STOCK_ID = g.STOCK_ID JOIN DLV_SHIPMENT_REQUEST q ON q.SHIPMENT_REQUEST_ID = g.SHIPMENT_REQUEST_ID
+             WHERE g.BUSINESS_DT &gt;= #{from} AND g.BUSINESS_DT &lt; #{next} AND g.STOCK_LEDGER_REASON_CD IN ('SALES_SHIPMENT', 'RESHIP_SHIPMENT') AND q.ORDER_ID IS NOT NULL
+             GROUP BY q.ORDER_ID, k.SKU_ID),
         booked AS (
-            SELECT s.*, LEAST(s.FIRST_QTY, d.ORDER_QTY - d.CANCELED_QTY) OWED_QTY,
-                   COALESCE((SELECT SUM(l.RECOGNIZED_QTY) FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = s.ORDER_ITEM_ID AND l.RECOGNITION_YM &lt;= #{ym}), 0) SOLD_QTY,
-                   COALESCE((SELECT -SUM(l.RECOGNIZED_QTY) FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = s.ORDER_ITEM_ID AND l.RECOGNITION_YM &lt;= #{ym} AND l.REVENUE_EVENT_CD = 'RETURN'), 0) RETURNED_QTY
-              FROM sent s JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = s.ORDER_ITEM_ID
-             WHERE EXISTS (SELECT 1 FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = s.ORDER_ITEM_ID)
-                OR NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST t WHERE t.ORDER_ITEM_ID = s.ORDER_ITEM_ID AND t.AFTER_STATUS_CD = 'DELIVERED' AND t.CREATED_AT &lt; #{openedAt}))
-        SELECT SKU_ID, SUM(GREATEST(0, LEAST(OWED_QTY - RETURNED_QTY - SOLD_QTY, SENT_QTY - GONE_QTY - RETURNED_QTY - SOLD_QTY))) QTY,
-               MIN(CASE WHEN SOLD_QTY NOT IN (0, OWED_QTY - RETURNED_QTY) AND SENT_QTY &gt; FIRST_QTY THEN ORDER_ITEM_ID END) UNCLEAR_ORDER_ITEM_ID
-          FROM booked GROUP BY SKU_ID HAVING QTY &gt; 0 OR UNCLEAR_ORDER_ITEM_ID IS NOT NULL
+            SELECT i.ORDER_ID, i.SKU_ID, SUM(l.RECOGNIZED_QTY) SOLD_QTY, -SUM(IF(l.REVENUE_EVENT_CD = 'RETURN', l.RECOGNIZED_QTY, 0)) RETURNED_QTY
+              FROM SCM_SETTLEMENT_REVENUE_LEDGER l JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = l.ORDER_ITEM_ID
+             WHERE l.RECOGNITION_YM &lt;= #{ym} AND i.ORDER_ID IN (SELECT ORDER_ID FROM sent)
+             GROUP BY i.ORDER_ID, i.SKU_ID),
+        ordered AS (
+            SELECT i.ORDER_ID, i.SKU_ID, SUM(d.ORDER_QTY - d.CANCELED_QTY) KEPT_QTY
+              FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+             WHERE i.ORDER_ID IN (SELECT ORDER_ID FROM sent)
+               AND NOT (EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST t WHERE t.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND t.AFTER_STATUS_CD = 'DELIVERED' AND t.CREATED_AT &lt; #{openedAt})
+                        AND NOT EXISTS (SELECT 1 FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = i.ORDER_ITEM_ID))
+             GROUP BY i.ORDER_ID, i.SKU_ID),
+        refunded AS (
+            SELECT q.ORDER_ID, r.SKU_ID, SUM(x.CANCELED_QTY) ALL_QTY, SUM(x.BY_THEN_QTY) BY_THEN_QTY
+              FROM (SELECT w.SHIPMENT_REQUEST_ITEM_ID, w.CANCELED_INSTEAD_OF_RESHIPMENT_QTY CANCELED_QTY,
+                           CASE WHEN m.FIRST_AT IS NULL THEN w.CANCELED_INSTEAD_OF_RESHIPMENT_QTY ELSE COALESCE(m.QTY, 0) END BY_THEN_QTY
+                      FROM DLV_SHIPMENT_WAYBILL_ITEM w
+                      LEFT JOIN (SELECT SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', 3) LINE_KEY, MIN(CREATED_AT) FIRST_AT,
+                                        MAX(CASE WHEN CREATED_AT &lt; #{next} THEN CAST(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED) END) QTY
+                                   FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL LIKE 'MISSING\_REFUND:%' GROUP BY LINE_KEY) m
+                        ON m.LINE_KEY = CONCAT('MISSING_REFUND:', w.SHIPMENT_WAYBILL_ID, ':', w.SHIPMENT_REQUEST_ITEM_ID)
+                     WHERE w.CANCELED_INSTEAD_OF_RESHIPMENT_QTY &gt; 0) x
+              JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = x.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST q ON q.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+             WHERE q.ORDER_ID IS NOT NULL AND r.SKU_ID IS NOT NULL GROUP BY q.ORDER_ID, r.SKU_ID)
+        SELECT s.ORDER_ID, s.SKU_ID, s.FIRST_QTY, s.SENT_QTY, COALESCE(b.SOLD_QTY, 0) SOLD_QTY, COALESCE(b.RETURNED_QTY, 0) RETURNED_QTY,
+               LEAST(s.FIRST_QTY, o.KEPT_QTY + COALESCE(f.ALL_QTY - f.BY_THEN_QTY, 0)) OWED_QTY,
+               COALESCE((SELECT SUM(i.NET_SHIPPED_QTY) FROM DLV_SHIPMENT_REQUEST q JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ID = q.SHIPMENT_REQUEST_ID AND r.SKU_ID = s.SKU_ID
+                           JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_REQUEST_ITEM_ID = r.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = i.SHIPMENT_WAYBILL_ID
+                          WHERE q.ORDER_ID = s.ORDER_ID AND w.SHIPMENT_WAYBILL_STATUS_CD = 'LOST' AND w.STATUS_EVENT_OCCURRED_AT &lt; #{next}), 0) LOST_QTY
+          FROM sent s JOIN ordered o ON o.ORDER_ID = s.ORDER_ID AND o.SKU_ID = s.SKU_ID
+          LEFT JOIN booked b ON b.ORDER_ID = s.ORDER_ID AND b.SKU_ID = s.SKU_ID LEFT JOIN refunded f ON f.ORDER_ID = s.ORDER_ID AND f.SKU_ID = s.SKU_ID
+        HAVING OWED_QTY &gt; RETURNED_QTY + SOLD_QTY
+         ORDER BY s.ORDER_ID, s.SKU_ID
+    </select>
+
+    <!-- 월말까지 반송되어 돌아온 상자. 한 상자에 여러 주문의 같은 SKU가 들 수 있어 주문마다 한 줄이고, 돌아온 수는 상자와 SKU마다 하나다 -->
+    <select id="findBoxReturns" resultType="com.shop.settlement.TransitCount$BoxReturn">
+        SELECT x.WAYBILL_ID, x.SKU_ID, x.BACK_QTY, q.ORDER_ID, SUM(i.NET_SHIPPED_QTY) BOX_QTY
+          FROM (SELECT g.WAYBILL_ID, k.SKU_ID, SUM(g.PHYSICAL_TOTAL_DELTA_QTY) BACK_QTY
+                  FROM INV_STOCK_LEDGER g JOIN INV_STOCK k ON k.STOCK_ID = g.STOCK_ID
+                 WHERE g.BUSINESS_DT &gt;= #{from} AND g.BUSINESS_DT &lt; #{next} AND g.STOCK_LEDGER_REASON_CD = 'COURIER_RETURN_INBOUND' AND g.WAYBILL_ID IS NOT NULL
+                 GROUP BY g.WAYBILL_ID, k.SKU_ID HAVING BACK_QTY &gt; 0) x
+          JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_WAYBILL_ID = x.WAYBILL_ID JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID AND r.SKU_ID = x.SKU_ID
+          JOIN DLV_SHIPMENT_REQUEST q ON q.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+         WHERE q.ORDER_ID IS NOT NULL
+         GROUP BY x.WAYBILL_ID, x.SKU_ID, x.BACK_QTY, q.ORDER_ID ORDER BY x.WAYBILL_ID, x.SKU_ID, q.ORDER_ID
+    </select>
+
+    <!-- 이 달에 재발송하지 않고 환불한 미수령. 키의 끝이 그 줄에서 환불한 누계라 앞 요청과의 차이가 이번 수량이다. 기타가 얼마까지 커질 수 있는지 볼 때 쓴다 -->
+    <select id="findMissingRefunds" resultType="com.shop.settlement.ItemCostMapper$MoveRow">
+        SELECT r.SKU_ID, SUM(x.QTY - x.BEFORE_QTY) DELTA_QTY
+          FROM (SELECT CREATED_AT, CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', 3), ':', -1) AS UNSIGNED) LINE_ID, CAST(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED) QTY,
+                       COALESCE(LAG(CAST(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED)) OVER (PARTITION BY SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', 3)
+                                ORDER BY CAST(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED)), 0) BEFORE_QTY
+                  FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL LIKE 'MISSING\_REFUND:%') x
+          JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = x.LINE_ID
+         WHERE x.CREATED_AT &gt;= #{first} AND x.CREATED_AT &lt; #{next} AND r.SKU_ID IS NOT NULL GROUP BY r.SKU_ID
     </select>
 
     <!-- 배송 완료 전에 잃어버린 상자. 재고 원장에는 줄이 없다: 떠날 때 이미 줄었다. 기타가 얼마까지 커질 수 있는지 볼 때 쓴다 -->

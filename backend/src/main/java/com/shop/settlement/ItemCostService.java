@@ -2,10 +2,10 @@ package com.shop.settlement;
 
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.settlement.ItemCost.Inbound;
-import com.shop.settlement.ItemCost.Opening;
-import com.shop.settlement.ItemCost.Result;
-import com.shop.settlement.ItemCost.Sale;
+import com.shop.settlement.AverageCost.Inbound;
+import com.shop.settlement.AverageCost.Opening;
+import com.shop.settlement.AverageCost.Result;
+import com.shop.settlement.AverageCost.Sale;
 import com.shop.settlement.ItemCostMapper.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -43,7 +43,7 @@ public class ItemCostService {
         final List<Inbound> inbound = new ArrayList<>();
         final List<Sale> sales = new ArrayList<>();
         MoveRow move = new MoveRow();
-        int lostQty, transitQty;
+        int lostQty, refundedQty, transitQty;
     }
 
     /** @return 만든 행 수 */
@@ -61,10 +61,9 @@ public class ItemCostService {
         for (MoveRow m : mapper.findMoves(first, next)) item(items, m.skuId).move = m;
         for (MoveRow l : mapper.findLost(first, next)) item(items, l.skuId).lostQty = l.deltaQty;
         YearMonth opened = YearMonth.parse(mapper.findFirstYm(), java.time.format.DateTimeFormatter.ofPattern("yyyyMM"));
-        for (TransitRow t : mapper.findTransit(ym, first.minusDays(TRANSIT_LOOKBACK_DAYS), next, opened.atDay(1))) {
-            item(items, t.skuId).transitQty = t.qty;
-            if (t.unclearOrderItemId != null) problems.add("SKU " + t.skuId + ": 주문 상품 " + t.unclearOrderItemId + "은(는) 다시 보낸 상자가 어느 벌의 것인지 알 수 없습니다");
-        }
+        LocalDate from = first.minusDays(TRANSIT_LOOKBACK_DAYS);
+        TransitCount.count(mapper.findTransit(ym, from, next, opened.atDay(1)), mapper.findBoxReturns(from, next), problems).forEach((sku, q) -> item(items, sku).transitQty = q);
+        for (MoveRow m : mapper.findMissingRefunds(first, next)) item(items, m.skuId).refundedQty = m.deltaQty;
         for (SaleRow s : mapper.findSales(ym)) {
             boolean earlier = s.originalRevenueLedgerId != null && !ym.equals(s.originalYm);   // 같은 달에 판 것이 돌아오면 이번 달 평균이 곧 처음 단가다
             item(items, s.skuId).sales.add(new Sale(s.revenueLedgerId, s.recognizedQty, earlier, s.originalUnitCostAmt));
@@ -87,13 +86,13 @@ public class ItemCostService {
             int other = before - sold - it.move.deltaQty - it.transitQty;   // 월말 = 창고 + 배송 중이 되게 하는 나머지
             // 나머지로 구한 값이 잘못을 숨기지 않게, 까닭이 있는 범위 안인지 본다
             int extra = other - it.move.definiteQty;
-            if (before < 0 || extra < -it.move.backQty || extra > it.move.reshippedQty + it.lostQty + returned) {
+            if (before < 0 || extra < -it.move.backQty || extra > it.move.reshippedQty + it.lostQty + it.refundedQty + returned) {
                 problems.add("SKU " + sku + ": 떠난 수, 판 수, 배송 중이 맞지 않습니다(까닭 없는 기타 " + extra + "개, 월초 배송 중 " + before + "개)");
                 return;
             }
             Result r;
             try {
-                r = ItemCost.calculate(o == null ? new Opening(0, 0L, null, ItemCost.CONFIRMED) : new Opening(o.qty, o.amt, o.unitCostAmt, o.statusCd), it.inbound, it.sales, other);
+                r = AverageCost.calculate(o == null ? new Opening(0, 0L, null, AverageCost.CONFIRMED) : new Opening(o.qty, o.amt, o.unitCostAmt, o.statusCd), it.inbound, it.sales, other);
             } catch (IllegalStateException e) {
                 problems.add("SKU " + sku + ": " + e.getMessage());
                 return;
@@ -116,7 +115,7 @@ public class ItemCostService {
         mapper.deleteMonth(ym);
         for (CostRow c : rows) {
             mapper.insert(c);
-            for (ItemCost.SaleCost s : c.r.sales()) {
+            for (AverageCost.SaleCost s : c.r.sales()) {
                 LedgerCost l = new LedgerCost();
                 l.revenueLedgerId = s.ledgerId();
                 l.unitCostAmt = s.unitCost();

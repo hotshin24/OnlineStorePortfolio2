@@ -32,7 +32,12 @@ public interface ItemCostMapper {
     List<SaleRow> findSales(@Param("ym") String ym);
 
     /** @param from 이보다 먼저 떠난 상자는 보지 않는다. @param openedAt 정산을 연 때 */
-    List<TransitRow> findTransit(@Param("ym") String ym, @Param("from") LocalDate from, @Param("next") LocalDate next, @Param("openedAt") LocalDate openedAt);
+    List<TransitCount.Line> findTransit(@Param("ym") String ym, @Param("from") LocalDate from, @Param("next") LocalDate next, @Param("openedAt") LocalDate openedAt);
+
+    List<TransitCount.BoxReturn> findBoxReturns(@Param("from") LocalDate from, @Param("next") LocalDate next);
+
+    /** 이 달에 재발송하지 않고 환불한 미수령 수량 */
+    List<MoveRow> findMissingRefunds(@Param("first") LocalDate first, @Param("next") LocalDate next);
 
     /** 이 달에 잃어버린 상자의 수량 */
     List<MoveRow> findLost(@Param("first") LocalDate first, @Param("next") LocalDate next);
@@ -53,16 +58,13 @@ public interface ItemCostMapper {
     /** deltaQty 창고 수량의 변화, definiteQty 늘 기타인 것, backQty 돌아온 것, reshippedQty 다시 보낸 것 */
     class MoveRow { public long skuId; public int deltaQty, definiteQty, backQty, reshippedQty; }
 
-    /** unclearOrderItemId 어느 벌의 상자인지 알 수 없는 주문 상품 하나 */
-    class TransitRow { public long skuId; public int qty; public Long unclearOrderItemId; }
-
     class SaleRow { public long skuId, revenueLedgerId; public int recognizedQty; public Long originalRevenueLedgerId; public String originalYm; public BigDecimal originalUnitCostAmt; }
 
     class CostRow extends Audited {
         public String costYm, openingBasisCd;
         public long skuId;
         public int inTransitQty;
-        public ItemCost.Result r;
+        public AverageCost.Result r;
         public LocalDateTime calculatedAt;
     }
 
