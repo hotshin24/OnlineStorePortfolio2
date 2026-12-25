@@ -42,6 +42,7 @@ W-3 요청 { "source": "PRODUCT_DETAIL|PRODUCT_LIST|EXHIBITION|RECOMMENDATION", 
 - `exhibitionNo`가 이미 끝난 기획전이면 오류로 하지 말고 번호 없이 저장하는 것을 제안한다. 끝나는 순간에 누른 고객의 찜이 실패하지 않게.
 - 26번이 정한 것(12-25, 코드로 확인): 내려간 상품은 `available=false`와 이름만 남고, **단종한 상품의 찜은 행을 지워 목록에서 사라진다**(상품 42 세부 B). 다른 사이즈로 다시 찜해도 `preferredSkuId`는 처음 값이다. `size`는 50까지이고 더 크게 보내면 50으로 줄인다. `saleState`는 `COMING_SOON|ON_SALE|SUSPENDED|ENDED`이고, 보이는데 판매가 끝난 컬러도 `available=true`로 온다.
 - 26번이 더한 것(12-25, 시험 전, 커밋 번호는 아직): `sizes[]`에 `saleState`, 항목에 처음 찜한 화면 `source`. 재입고 신청이 되는 사이즈는 `soldOut`이고 `saleState`가 `ON_SALE`이나 `SUSPENDED`인 것이다. 되돌리기(Undo)는 받은 `source`와 `preferredSkuId`를 그대로 PUT한다. 찜한 때는 새로 잡혀 맨 앞에 오고, `EXHIBITION`이어도 기획전 번호 없이 저장된다. `available=false`이거나 `source`가 W-3이 받는 네 값이 아니면(`UNKNOWN` 등) Undo를 보이지 않는다.
+- `discountRt`는 1차 카드와 같은 계산이다. 비교 기준가가 없을 때의 값도 카드와 같으므로 화면은 카드의 표시 규칙을 그대로 쓴다. 다른 사이즈로 바꾸려면 지웠다가 다시 찜해야 하므로, 이미 찜한 상품에서 사이즈를 바꿔도 "Saved"의 뜻은 컬러뿐이다(사이즈까지 저장됐다고 말하지 않는다).
 - W-1의 정렬 키는 (찜한 일시, 찜 번호). 같은 일시가 있어도 빠지거나 겹치지 않게.
 
 ## 3. 상품 알림 (재입고, 발매)
