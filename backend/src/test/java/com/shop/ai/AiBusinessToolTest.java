@@ -289,6 +289,21 @@ class AiBusinessToolTest {
         assertThat(cond(cut).get("compareNote").toString()).contains("두 기간에 모두 나온 것에서만");
     }
 
+    @Test
+    @DisplayName("상품의 수량 셋 (STB-111): 판매 수량은 그대로 두고, 반품 수량과 취소·반품을 뺀 순판매 수량을 따로 준다. 합계도 같다")
+    void soldReturnedNet() {
+        Map<String, Object> a = item(1, 900_000), b = item(2, 100_000);
+        a.put("orderQty", 10L); a.put("canceledQty", 2L); a.put("returnedQty", 3L);
+        b.put("orderQty", 4L); b.put("returnedQty", 5L);   // 앞 기간에 판 것이 이번에 반품됨: 순판매는 음수일 수 있다
+        when(stats.products(eq(day("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(a, b));
+        Rows r = run(stat(500), "product_stat");
+        assertUnits(r);
+        assertThat(r.rows().get(0)).containsEntry("soldQty", 10L).containsEntry("returnedQty", 3L).containsEntry("netQty", 5L);
+        assertThat(r.rows().get(1)).containsEntry("netQty", -1L);
+        assertThat(r.summary()).containsEntry("soldQty", 14L).containsEntry("returnedQty", 8L).containsEntry("netQty", 4L);
+        assertThat(cond(r).get("note").toString()).contains("netQty만 취소와 반품을 뺀");
+    }
+
     private static Map<String, Object> item(long id, long amt) {
         return row("rank", 1, "keyId", id, "keyCd", "MW26FWCT00" + id, "keyNm", "상품" + id, "orderQty", 1L, "orderAmt", amt, "canceledQty", 0L, "canceledAmt", 0L);
     }

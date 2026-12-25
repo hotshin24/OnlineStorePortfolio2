@@ -140,6 +140,8 @@ cancelPart	취소·환불이 달라진 몫	원
 dailyNetSales	하루 평균 순매출	원
 previousDailyNetSales	앞 기간 하루 평균 순매출	원
 canceledQty	취소 수량	개
+returnedQty	반품 수량	개
+netQty	순판매 수량	개
 canceledAmt	취소 금액	원
 previousSalesAmt	앞 기간 판매 금액	원
 salesAmtDiff	판매 금액 차이	원
