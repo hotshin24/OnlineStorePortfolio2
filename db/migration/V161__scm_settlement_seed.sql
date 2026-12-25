@@ -1,7 +1,7 @@
--- V161__scm_settlement_seed.sql: 정산의 계정 28개와 회사 계좌 2개, 정책값 7개, 보유 사유 2개, 상태 이력 대상 3개, 데이터 변경 대상 8개, 메뉴 4개의 권한 17개
+-- V161__scm_settlement_seed.sql: 정산의 계정 28개와 회사 계좌 2개, 정책값 10개, 보유 사유 2개, 상태 이력 대상 3개, 데이터 변경 대상 8개, 메뉴 4개의 권한 17개
 -- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: AD-32 A·AD-33 A(메뉴와 역할), SY-62 A(이력), WC-22 A·WC-36 A·WC-59 A(계정, 회사 계좌), WC-56 A(보유 사유).
--- 넣지 않은 것: 값이 아직 정해지지 않은 정책값 ESCROW_PAYOUT_DUE_DAYS, NOTIFICATION_COUNT_DIFF_RT, BANK_MATCH_WAIT_DAYS, 정산 배치 작업 행(서버 코드와 함께 넣어야 배치 시험이 통과한다).
+-- 넣지 않은 것: 값이 아직 정해지지 않은 정책값 , 정산 배치 작업 행(서버 코드와 함께 넣어야 배치 시험이 통과한다).
 
 SET NAMES utf8mb4;
 
@@ -42,13 +42,16 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (103959, 1809, 'SETTLEMENT_ACCOUNT', 'BULK_SALE_SALES', '처분 매출', 'Bulk Sale Sales', '대변. 창고 일괄 매각의 공급가액, 장부가는 매출원가로. 상품 매출과 나눠 일반 판매 통계·순매출에 넣지 않음 [확인 필요: 회계] (WC-269 A)', 280, 'Y', NULL, '대변', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
 (103926, 1810, 'COMPANY_BANK_ACCOUNT', 'OPERATING', '운영 계좌', 'Operating Account', 'PG 입금, 업체 대금', 10, 'Y', NULL, NULL, 'PG 입금, 업체 대금', NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
 (103927, 1810, 'COMPANY_BANK_ACCOUNT', 'REFUND', '환불·출금 계좌', 'Refund Account', '예치금 출금, 계좌 송금 환불, 제휴 지급', 20, 'Y', NULL, NULL, '예치금 출금, 계좌 송금 환불, 제휴 지급', NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
-(103931, 1811, 'SETTLEMENT_POLICY', 'OTHER_POINT_TAXABLE_YN', '기타 적립금 과세 포함 여부', 'Other Point Taxable', 'Y면 리뷰·이벤트·보상 적립금 사용액을 과세 금액에 넣는다. 세무 확인 뒤 바꾸면 그 뒤 마감하는 달부터 [확인 필요: 세무] (WC-42 A).', 10, 'Y', 'Y', NULL, 'YN', NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
-(103932, 1811, 'SETTLEMENT_POLICY', 'EMPLOYEE_DISCOUNT_VAT_YN', '임직원 할인 차액 과세 포함 여부', 'Employee Discount VAT', 'N이면 차액을 줄로만 보이고 합계에 넣지 않는다. 실제 운영 전에 세무 확인을 마친다 [확인 필요: 세무] (WC-44 A).', 20, 'Y', 'N', NULL, 'YN', NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
-(103944, 1811, 'SETTLEMENT_POLICY', 'FREE_SUPPLY_VAT_YN', '무상 제공 과세 포함 여부', 'Free Supply VAT', 'N이면 협찬·보상품의 시가를 줄로만 보이고 합계에 넣지 않는다. 실제 운영 전에 세무 확인을 마친다 [확인 필요: 세무] (WC-61 A).', 30, 'Y', 'N', NULL, 'YN', NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
-(103933, 1811, 'SETTLEMENT_POLICY', 'WITHHOLDING_INCOME_TAX_RT', '사업소득 원천징수 세율', 'Withholding Income Tax Rate', '소득세법 129조 1항 3호 (WC-54 A).', 40, 'Y', '3', 'PERCENT', 'DECIMAL', '0', '100', 'SYSTEM', 'FLYWAY:V161'),
-(103934, 1811, 'SETTLEMENT_POLICY', 'LOCAL_INCOME_TAX_RT', '지방소득세 비율', 'Local Income Tax Rate', '소득세의 10% [확인 필요: 세무] (WC-54 A).', 50, 'Y', '10', 'PERCENT', 'DECIMAL', '0', '100', 'SYSTEM', 'FLYWAY:V161'),
-(103935, 1811, 'SETTLEMENT_POLICY', 'LEDGER_RETENTION_PERIOD', '정산 장부 보관 기간', 'Settlement Ledger Retention Period', '결산 확정 일시 뒤 (상법 33조 10년) (WC-49 A). 지우는 기간이라 화면에서 고치지 않는다.', 60, 'N', '120', 'MONTH', 'INTEGER', '120', '240', 'SYSTEM', 'FLYWAY:V161'),
-(103936, 1811, 'SETTLEMENT_POLICY', 'RECONCILIATION_RETENTION_PERIOD', '정산 대사 자료 보관 기간', 'Settlement Reconciliation Retention Period', '신고 기한 뒤 (국세기본법 85조의3 2항 5년) (WC-49 A). 지우는 기간이라 화면에서 고치지 않는다.', 70, 'N', '60', 'MONTH', 'INTEGER', '60', '240', 'SYSTEM', 'FLYWAY:V161');
+(103928, 1811, 'SETTLEMENT_POLICY', 'ESCROW_PAYOUT_DUE_DAYS', '결제대금예치 지급 확인 일수', 'Escrow Payout Due Days', '구매 확정 등록 뒤 이 일수가 지나도 지급이 없으면 차이 건. 내부 처리 목표이고 줄 돈을 늦출 근거가 아니다 (기준값-4차 A) [확인 필요: PG 계약] 허용 범위 1 ~ 30 (공통코드 CM-56 A). (WC-29 A).', 10, 'Y', '7', 'DAY', 'YN', NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
+(103929, 1811, 'SETTLEMENT_POLICY', 'NOTIFICATION_COUNT_DIFF_RT', '알림 청구 건수 차이 허용 비율', 'Notification Count Difference Rate', '이 비율을 넘으면 차이 건. 경고 기준일 뿐이고 이하인 차이도 정상으로 처리하지 않고 건수를 남긴다 (기준값-4차 A) 허용 범위 0 ~ 10 (공통코드 CM-56 A). (WC-34 A).', 20, 'Y', '1', 'PERCENT', 'YN', NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
+(103930, 1811, 'SETTLEMENT_POLICY', 'BANK_MATCH_WAIT_DAYS', '계좌 대사 대기 일수', 'Bank Match Wait Days', '완료로 적힌 이체가 이 일수 안에 계좌에 없으면 차이 건. 내부 처리 목표이고 줄 돈을 늦출 근거가 아니다 (기준값-4차 A) 허용 범위 1 ~ 10 (공통코드 CM-56 A). (WC-37 B).', 30, 'Y', '3', 'DAY', 'YN', NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
+(103931, 1811, 'SETTLEMENT_POLICY', 'OTHER_POINT_TAXABLE_YN', '기타 적립금 과세 포함 여부', 'Other Point Taxable', 'Y면 리뷰·이벤트·보상 적립금 사용액을 과세 금액에 넣는다. 세무 확인 뒤 바꾸면 그 뒤 마감하는 달부터 [확인 필요: 세무] (WC-42 A).', 40, 'Y', 'Y', NULL, 'YN', NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
+(103932, 1811, 'SETTLEMENT_POLICY', 'EMPLOYEE_DISCOUNT_VAT_YN', '임직원 할인 차액 과세 포함 여부', 'Employee Discount VAT', 'N이면 차액을 줄로만 보이고 합계에 넣지 않는다. 실제 운영 전에 세무 확인을 마친다 [확인 필요: 세무] (WC-44 A).', 50, 'Y', 'N', NULL, 'YN', NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
+(103944, 1811, 'SETTLEMENT_POLICY', 'FREE_SUPPLY_VAT_YN', '무상 제공 과세 포함 여부', 'Free Supply VAT', 'N이면 협찬·보상품의 시가를 줄로만 보이고 합계에 넣지 않는다. 실제 운영 전에 세무 확인을 마친다 [확인 필요: 세무] (WC-61 A).', 60, 'Y', 'N', NULL, 'YN', NULL, NULL, 'SYSTEM', 'FLYWAY:V161'),
+(103933, 1811, 'SETTLEMENT_POLICY', 'WITHHOLDING_INCOME_TAX_RT', '사업소득 원천징수 세율', 'Withholding Income Tax Rate', '소득세법 129조 1항 3호 (WC-54 A).', 70, 'Y', '3', 'PERCENT', 'DECIMAL', '0', '100', 'SYSTEM', 'FLYWAY:V161'),
+(103934, 1811, 'SETTLEMENT_POLICY', 'LOCAL_INCOME_TAX_RT', '지방소득세 비율', 'Local Income Tax Rate', '소득세의 10% [확인 필요: 세무] (WC-54 A).', 80, 'Y', '10', 'PERCENT', 'DECIMAL', '0', '100', 'SYSTEM', 'FLYWAY:V161'),
+(103935, 1811, 'SETTLEMENT_POLICY', 'LEDGER_RETENTION_PERIOD', '정산 장부 보관 기간', 'Settlement Ledger Retention Period', '결산 확정 일시 뒤 (상법 33조 10년) (WC-49 A). 지우는 기간이라 화면에서 고치지 않는다.', 90, 'N', '120', 'MONTH', 'INTEGER', '120', '240', 'SYSTEM', 'FLYWAY:V161'),
+(103936, 1811, 'SETTLEMENT_POLICY', 'RECONCILIATION_RETENTION_PERIOD', '정산 대사 자료 보관 기간', 'Settlement Reconciliation Retention Period', '신고 기한 뒤 (국세기본법 85조의3 2항 5년) (WC-49 A). 지우는 기간이라 화면에서 고치지 않는다.', 100, 'N', '60', 'MONTH', 'INTEGER', '60', '240', 'SYSTEM', 'FLYWAY:V161');
 
 INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (1809, 'SCM_SETTLEMENT_FREIGHT_COST_ALLOCATION', 'ACCOUNT_CD', 'N', 'SYSTEM', 'FLYWAY:V161'),
