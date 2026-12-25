@@ -24,6 +24,7 @@ const click = (b: Locator) => b.first().evaluate((el: HTMLElement) => el.click()
 async function signOut(page: Page) {
   await expect(page.getByRole("button", { name: "Sign out" }).first()).toBeAttached();
   await click(page.getByRole("button", { name: "Sign out" }));
+  await expect(page).toHaveURL(/:\d+\/$/);   // 로그아웃하면 첫 화면으로 간다
   await expect(page.getByRole("link", { name: "Sign in", exact: true }).first()).toBeAttached();
 }
 async function signIn(page: Page, m: Member) {
