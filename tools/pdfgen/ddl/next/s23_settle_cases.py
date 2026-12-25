@@ -43,7 +43,8 @@ CASES = [
  ('매출 단가가 그 달의 품목 원가와 다름', X(RL, 'UNIT_COST_AMT = 90000, COST_AMT = 90000', 'REVENUE_LEDGER_ID = 1') + X(MR, 'COST_AMT = 90000', '1=1'), '규칙'),
  ('과세 상품인데 부가세 0원', X(RL, 'VAT_AMT = 0, SUPPLY_REVENUE_AMT = 334000', 'REVENUE_LEDGER_ID = 1') + X(MR, 'VAT_AMT = 0, SUPPLY_REVENUE_AMT = 334000', '1=1'), '규칙'),
  ('반품이 가리키는 원래 달이 원래 행의 달과 다름', X(RL, "ORIGINAL_RECOGNITION_YM = '202610'", RET), '규칙'),
- ('주문 일시의 달과 인식한 달이 다름', X(RL, "OCCURRED_AT = '2026-10-12 13:40:00'", 'REVENUE_LEDGER_ID = 1'), '규칙'),
+ ('마감한 10월에 일어난 일을 11월에 인식 (WC-21 A)', X(RL, "OCCURRED_AT = '2026-10-12 13:40:00'", 'REVENUE_LEDGER_ID = 1'), 'OK'),
+ ('12월에 일어난 일을 11월로 당겨 인식', X(RL, "OCCURRED_AT = '2026-12-02 13:40:00'", 'REVENUE_LEDGER_ID = 1'), '규칙'),
  ('월 매출의 할인과 총액을 1만 원씩 함께 부풀림', X(MR, 'GROSS_SALES_AMT = 369000, DISCOUNT_AMT = 30000', '1=1'), '규칙'),
  ('월 매출의 반품액이 원장과 다름', X(MR, 'RETURN_REVENUE_AMT = -10000', '1=1'), '규칙'),
  ('운임이 배분 표와 다름', X(RL, 'FREIGHT_COST_AMT = 9148', 'REVENUE_LEDGER_ID = 1') + X(MR, 'FREIGHT_COST_AMT = 12800', '1=1'), '규칙'),
@@ -66,7 +67,7 @@ CASES = [
  # 대사
  ('S-3 같은 기간의 두 번째 대사 (첫 대사는 끝남)', run(2, 'COMPLETED') + ' SET @r = LAST_INSERT_ID();' + X(RR, 'SUPERSEDED_BY_SETTLEMENT_RUN_ID = @r', 'SETTLEMENT_RUN_ID = 4'), 'OK'),
  ('S-3 같은 기간, 같은 순번의 대사 둘', run(1, 'RUNNING'), 'DB'),
- ('S-3 같은 기간의 대사 둘이 함께 도는 중 (순번 2와 3)', run(2, 'RUNNING') + run(3, 'RUNNING'), '막힘'),
+ ('S-3 같은 기간의 대사 둘이 함께 도는 중 (순번 2와 3)', run(2, 'RUNNING') + run(3, 'RUNNING'), 'OK'),
  ('S-3 새 대사가 끝났는데 앞 대사를 대체하지 않음', run(2, 'COMPLETED'), '규칙'),
  ('끝난 대사가 자기보다 앞선 대사로 대체됨', run(2, 'COMPLETED') + ' SET @r = LAST_INSERT_ID();' + X(RR, 'SUPERSEDED_BY_SETTLEMENT_RUN_ID = 4', 'SETTLEMENT_RUN_ID = @r'), '규칙'),
  ('대사의 차이 건수가 실제 차이 행과 다름', X(RR, 'DIFFERENCE_CNT = 1', 'SETTLEMENT_RUN_ID = 4'), '규칙'),
