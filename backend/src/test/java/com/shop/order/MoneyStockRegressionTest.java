@@ -181,7 +181,7 @@ class MoneyStockRegressionTest {
     private void stocks(Order o) {
         var rows = jdbc.queryForList("""
                 SELECT s.STOCK_ID, s.SKU_ID, s.NORMAL_QTY, s.RESERVED_QTY, s.ALLOCATED_QTY,
-                  (SELECT SUM(NORMAL_DELTA_QTY) FROM INV_STOCK_LEDGER l WHERE l.STOCK_ID=s.STOCK_ID) ledger,
+                  (SELECT COALESCE(SUM(NORMAL_DELTA_QTY),0) FROM INV_STOCK_LEDGER l WHERE l.STOCK_ID=s.STOCK_ID) ledger,
                   (SELECT COALESCE(SUM(REMAINING_COMMITTED_QTY),0) FROM INV_STOCK_COMMITMENT c
                    WHERE c.STOCK_ID=s.STOCK_ID AND c.STOCK_COMMITMENT_STATUS_CD='RESERVED') reservedSum,
                   (SELECT COALESCE(SUM(REMAINING_COMMITTED_QTY),0) FROM INV_STOCK_COMMITMENT c
@@ -200,7 +200,11 @@ class MoneyStockRegressionTest {
         var checks = tools.jackson.databind.json.JsonMapper.builder().build().readTree(jdbc.queryForObject(
                 "SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID=?", String.class, run.batchRunId)).get("checks");
         assertThat(checks).isNotEmpty();
-        checks.forEach(c -> assertThat(c.path("violations").asLong(-1)).as(c.toString()).isZero());
+        List<String> failed = new ArrayList<>();
+        checks.forEach(c -> {
+            if (c.path("violations").asLong(-1) != 0) failed.add(c.toString());
+        });
+        assertThat(failed).isEmpty();
         assertThat(run.batchRunStatusCd).isEqualTo("SUCCEEDED");
     }
 
@@ -258,7 +262,7 @@ class MoneyStockRegressionTest {
     private Order order(boolean paidFee, int... qtys) {
         clock.set(NOW);
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
-                "401동 " + key().substring(0, 8), "DOOR", null, null, null, null);
+                "401동 " + key().substring(0, 8), "DOOR", null, null, null, "1168010100");
         List<OrderCreateRequest.Line> lines = new ArrayList<>();
         for (int i = 0; i < qtys.length; i++) lines.add(new OrderCreateRequest.Line(i + 1L, qtys[i]));
         long amount;
@@ -271,6 +275,11 @@ class MoneyStockRegressionTest {
         }
         String no = orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("CART", "IOS", lines, amount, ad, "TERMS-2026-11")).orderNo();
         assertThat(jdbc.queryForObject("SELECT BASE_DELIVERY_FEE_AMT FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, no)).isEqualTo(FEE);
+        // 등급 무료배송 대상이 아닌 주문으로 설정하고 결제 전 주문 스냅샷을 일치시킨다.
+        assertThat(jdbc.update("""
+                UPDATE ORD_MEMBER_ORDER_DETAIL m JOIN ORD_ORDER o ON o.ORDER_ID=m.ORDER_ID
+                SET m.ORDER_GRADE_FREE_DELIVERY_YN='N' WHERE o.ORDER_NO=?
+                """, no)).isOne();
         if (paidFee) {   // 회원 1은 등급 무료배송이라, 결제하기 전에 배송비를 내는 주문으로 바꾼다
             jdbc.update("UPDATE ORD_ORDER SET DELIVERY_FEE_DISCOUNT_AMT = 0, DELIVERY_FEE_DISCOUNT_REASON_CD = NULL, PAYMENT_AMT = PAYMENT_AMT + ?,"
                     + " PG_VAT_AMT = TRUNCATE((PG_TAXABLE_AMT + ?) / 11, 0), PG_TAXABLE_AMT = PG_TAXABLE_AMT + ? WHERE ORDER_NO = ?", FEE, FEE, FEE, no);
