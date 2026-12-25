@@ -18,7 +18,9 @@ final class AiNumberAlias {
 
     /** 주문번호와 거기서 나온 번호(결제, 취소, 출고, 문의, 클레임), 회원번호, "송장번호"라고 적은 뒤의 숫자. 사람이 소문자나 빈칸, 긴 줄표로 적은 것도 본다 */
     private static final Pattern NUMBER = Pattern.compile("(?<![A-Za-z0-9])(?:[A-Za-z]?20[0-9]{6}(?:[\\p{Pd}\\u2212]| (?=[A-Z0-9]*[A-Z]))[A-Za-z0-9]{6}(?:[0-9]{3})?(?:-C[0-9]{3})?|[Mm][0-9]{10})(?![A-Za-z0-9])"
-            + "|(?<=(?:송장|송장번호|송장 번호)[^0-9A-Za-z]{0,4})[1-9][0-9]{2,3}-?[0-9]{4}-?[0-9]{3,6}(?![0-9-])");
+            + "|(?<=(?:송장|송장번호|송장 번호)[^0-9A-Za-z]{0,4})" + "(?<invoice>[1-9][0-9]{2,3}-?[0-9]{4}-?[0-9]{3,6})(?![0-9-])");
+    /** "송장"이라는 말 없이 적은 같은 모양. 이 실행에서 이미 송장번호로 알아본 값일 때만 바꾼다. 회의실의 자식 질문이나 앞선 답에는 번호만 옮겨진다 (5번이 찾음) */
+    private static final Pattern BARE_INVOICE = Pattern.compile("(?<![0-9A-Za-z-])[1-9][0-9]{2,3}-?[0-9]{4}-?[0-9]{3,6}(?![0-9A-Za-z-])");
     private static final Pattern DASH = Pattern.compile("[\\p{Pd}\\u2212 ]");
     private static final String PREFIX = "REF-";
     private static final Pattern ALIAS = Pattern.compile("(?<![A-Za-z0-9])REF-[A-Z0-9]+(?![A-Za-z0-9])", Pattern.CASE_INSENSITIVE);
@@ -33,7 +35,11 @@ final class AiNumberAlias {
     AiNumberAlias(RandomGenerator random) { this.random = random; }
 
     /** 모델에 보낼 글. 같은 번호는 이 실행에서 늘 같은 이름이다(사람이 소문자나 빈칸으로 적은 것도). 번호가 없으면 받은 글 그대로 */
-    String hide(String text) { return text == null ? null : NUMBER.matcher(text).replaceAll(m -> Matcher.quoteReplacement(alias(m.group()))); }
+    String hide(String text) {
+        if (text == null) return null;
+        String s = NUMBER.matcher(text).replaceAll(m -> Matcher.quoteReplacement(m.group("invoice") == null ? alias(m.group(), key(m.group())) : alias(m.group(), digits(m.group()))));
+        return BARE_INVOICE.matcher(s).replaceAll(m -> Matcher.quoteReplacement(aliasOf.getOrDefault(digits(m.group()), m.group())));
+    }
 
     /** 모델이 준 글. 모르는 이름은 대문자로만 바꿔 그대로 둔다 */
     String restore(String text) {
@@ -53,12 +59,16 @@ final class AiNumberAlias {
     }
 
     /** 되돌릴 때는 자료에 있는 모양을 쓴다. 자료에 없으면 사람이 처음 적은 그대로 */
-    private String alias(String written) {
-        String key = DASH.matcher(written.toUpperCase(Locale.ROOT)).replaceAll("-"), a = aliasOf.computeIfAbsent(key, k -> name());
+    private String alias(String written, String key) {
+        String a = aliasOf.computeIfAbsent(key, k -> name());
         if (written.equals(key)) numberOf.put(a, written);
         else numberOf.putIfAbsent(a, written);
         return a;
     }
+
+    private static String key(String written) { return DASH.matcher(written.toUpperCase(Locale.ROOT)).replaceAll("-"); }
+
+    private static String digits(String written) { return written.replace("-", ""); }
 
     /** 이 실행의 다른 이름과 두 글자 이상 다른 새 이름 */
     private String name() {
