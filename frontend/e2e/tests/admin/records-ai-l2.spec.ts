@@ -64,8 +64,8 @@ if (ON.includes("TEST_RUNS")) {
     const secret = "화면에만 있던 글 7391";
     const step = (no: string, stepNo: number) => send(root, "POST", `${base}/${no}/steps`, { stepNo, screen: `/ 첫 화면 ${secret}`, actions: [{ id: "a1", label: "Outer" }, { id: "a2", label: "Bag" }], lastResult: stepNo > 1 ? { action: "a1", error: null } : null });
     const settled = async (no: string, n: number) => {
-      let v = {} as { status: string; next: unknown; used: { steps: number } };
-      await expect.poll(async () => ((v = (await send(root, "GET", `${base}/${no}`)).body), v.used?.steps === n && (v.status !== "RUNNING" || v.next !== null)), { timeout: 60_000 }).toBe(true);
+      let v = {} as { status: string; next: { stepNo: number } | null; used: { steps: number } };
+      await expect.poll(async () => ((v = (await send(root, "GET", `${base}/${no}`)).body), v.used?.steps === n && (v.status !== "RUNNING" || v.next?.stepNo === n)), { timeout: 60_000 }).toBe(true);
       return v;
     };
     expect((await step(nos[0], 2)).status).toBe(409);
