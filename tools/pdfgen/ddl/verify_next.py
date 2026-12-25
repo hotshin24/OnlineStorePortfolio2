@@ -98,4 +98,5 @@ def main():
 
 if __name__ == '__main__':
     import subprocess as _sp; _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'next', 's23_money_cases.py')])   # 23번의 시험용 가지에서만
+    import subprocess as _sp; _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'next', 's23_money_cases2.py')])   # 23번의 시험용 가지에서만
     main()
