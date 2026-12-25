@@ -269,6 +269,29 @@ BREAK += [('여는 날 뒤의 배송 완료를 정산 전 판매로 적음', OLD
 GOOD += [('정산을 열기 전에 판 상품을 연 뒤에 되돌림', OLD8 + COST8 + PRE8()), ('원가를 모르면 비워 두고 그 달은 아직 미마감', OLD8 + PRE8(**NOCOST)), ('10월에 배송됐지만 연 뒤에 알게 된 것은 매출로', "UPDATE ORD_ORDER_ITEM_STATUS_HIST SET STATUS_CHANGED_AT = '2026-10-31 13:40:00' WHERE ORDER_ITEM_STATUS_HIST_ID = 5;")]
 
 
+# 반품 금액 상세 (WC-466 A~WC-468 A). 1번: 니트 1벌 109,000원, 뺀 금액 없음, 정산 줄 RETURN:1
+RAD = 'CLM_RETURN_AMOUNT_DETAIL'; D1 = 'RETURN_AMOUNT_DETAIL_ID = 1'
+def FIXD(**k):   # 1번 줄의 정정
+    return CP(RAD, 'RETURN_AMOUNT_DETAIL_ID', 1, **{**dict(CORRECTION_SN=1, PREVIOUS_RETURN_AMOUNT_DETAIL_ID=1, CORRECTION_REASON_CN="'할인 몫을 바로 적음'", CREATED_AT="'2026-11-25 10:00:00'"), **k}) + ' '
+def FEE1(kind, amt, vat, key=None):   # 반품에 딸린 돈 한 줄
+    return CP(RL, 'REVENUE_LEDGER_ID', 3, LEDGER_KEY_VAL=f"'{key or 'CLAIM_FEE:' + kind + ':1'}'", REVENUE_EVENT_CD="'DELIVERY_FEE'" if key else "'CLAIM_FEE'", FEE_TYPE_CD=f"'{kind}'", RECOGNITION_YM="'202612'", OCCURRED_AT="'2026-12-01 10:00:00'", RECOGNIZED_QTY=0, GROSS_SALES_AMT=amt, NET_REVENUE_AMT=amt, VAT_AMT=vat, SUPPLY_REVENUE_AMT=amt - vat,
+        **{c: 'NULL' for c in ('BRAND_ID', 'STYLE_ID', 'SKU_ID', 'ORDER_ITEM_ID', 'UNIT_COST_AMT', 'COST_AMT', 'FREIGHT_COST_AMT', 'ORIGINAL_REVENUE_LEDGER_ID', 'ORDER_ITEM_STATUS_HIST_ID', 'CLAIM_ITEM_ID')}) + ' '
+def CUT(ship=0, short=0, waive=0):   # 배송비, 적립 부족분, 무료배송비를 빼고 환불
+    back = 109000 - ship - short - waive
+    return X(RAD, f'RETURN_DELIVERY_FEE_DEDUCTION_AMT = {ship}, POINT_SHORTAGE_DEDUCTION_AMT = {short}, WAIVED_DELIVERY_FEE_DEDUCTION_AMT = {waive}, PAYMENT_REFUND_AMT = {back}', D1) + X('PAY_REFUND_REQUEST', f'REFUND_TOTAL_AMT = {back}, PAYMENT_REFUND_AMT = {back}, PAYMENT_REFUND_COMPLETED_AMT = {back}', 'REFUND_REQUEST_ID = 1') + ' '
+BREAK += [('상세의 환불액이 환불 요청과 다름', X(RAD, 'RETURN_DELIVERY_FEE_DEDUCTION_AMT = 3000, PAYMENT_REFUND_AMT = 106000', D1), 'RETURN_AMOUNT_REFUND'), ('다른 환불 요청의 키를 적음', X(RAD, "RETURN_PROCESS_KEY_VAL = 'WITHDRAW:2:1'", D1), 'RETURN_AMOUNT_REFUND'),
+ ('정정하면서 실제 환불액을 바꿈', FIXD(RETURN_DELIVERY_FEE_DEDUCTION_AMT=3000, PAYMENT_REFUND_AMT=106000), 'RETURN_AMOUNT_REFUND'),
+ ('판매 금액이 주문 단가와 다름', X(RAD, 'GROSS_SALES_AMT = 119000, COUPON_DISCOUNT_AMT = 10000', D1), 'RETURN_AMOUNT_ITEM'), ('1벌을 사고 2벌을 반품', X(RAD, 'RETURNED_QTY = 2, GROSS_SALES_AMT = 218000, OTHER_DISCOUNT_AMT = 109000', D1), 'RETURN_AMOUNT_ITEM'),
+ ('다 반품했는데 끝수가 남음', X(RAD, 'ROUNDING_DIFF_AMT = 1, ITEM_REFUND_AMT = 108999, ORIGINAL_DELIVERY_FEE_REFUND_AMT = 1', D1), 'RETURN_AMOUNT_ITEM'), ('다른 주문 상품의 신청을 가리킴', X(RAD, 'CLAIM_ITEM_ID = 2', D1), 'RETURN_AMOUNT_ITEM'),
+ ('정정 순번을 건너뜀', FIXD(CORRECTION_SN=2), 'RETURN_AMOUNT_CHAIN'), ('정정 줄이 다른 반품의 키', FIXD(RETURN_PROCESS_KEY_VAL="'WITHDRAW:2:9'"), 'RETURN_AMOUNT_CHAIN'),
+ ('반품 배송비를 상품 매출에서 덜 뺌', CUT(ship=3000) + X(RL, 'GROSS_SALES_AMT = -106000, NET_REVENUE_AMT = -106000, SUPPLY_REVENUE_AMT = -96091', R3), 'RETURN_AMOUNT_LEDGER'), ('반품 배송비 줄이 없음', CUT(ship=3000), 'RETURN_AMOUNT_LEDGER'),
+ ('거두지 못한 적립금 줄이 없음', CUT(short=1100), 'RETURN_AMOUNT_LEDGER'), ('거두지 못한 적립금을 두 배로 적음', CUT(short=1100) + FEE1('POINT_SHORTAGE', 2200, 200), 'RETURN_AMOUNT_LEDGER'), ('다시 받은 무료배송비 줄이 없음', CUT(waive=3000), 'RETURN_AMOUNT_LEDGER'),
+ ('뺀 돈이 없는데 반품 배송비 줄이 있음', FEE1('RETURN_DELIVERY', 3300, 300), 'RETURN_AMOUNT_LEDGER')]
+GOOD += [('반품 배송비, 적립 부족분, 무료배송비를 빼고 줄마다 따로 적음', CUT(3300, 1100, 3300) + FEE1('RETURN_DELIVERY', 3300, 300) + FEE1('POINT_SHORTAGE', 1100, 100) + FEE1('WAIVED_REBILL', 3300, 300, 'DELIVERY_FEE:WAIVED:1')),
+ ('나눈 할인만 바로 적는 정정. 앞 줄은 그대로', FIXD()),
+ ('배송비가 상품값과 같아 0원 환불, 환불 요청 없음', X(RAD, 'RETURN_DELIVERY_FEE_DEDUCTION_AMT = 109000, PAYMENT_REFUND_AMT = 0, REFUND_REQUEST_ID = NULL', D1) + ' ' + FEE1('RETURN_DELIVERY', 109000, 9909))]
+
+
 def _proof(tab, pk, who, cond, steps):
     out = ''
     for i, (kind, sts) in enumerate(steps, 1):
@@ -630,6 +653,22 @@ def race4(m, db):
     print('   R-4 두 번 열고 다시 가마감 → 버전 1, 2, 3의 금액이 모두 남음')
 
 
+def race5(m, db):
+    # 아. 반품 금액 상세 (A-2, A-6): 같은 도착을 두 사람이 저장, 같은 줄을 두 사람이 정정
+    T = 'SET NAMES utf8mb4; SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED; START TRANSACTION; '; one = lambda q: m.run(q, db=db)[0].strip()
+    def two(q):
+        with ThreadPoolExecutor(2) as ex:
+            x = ex.submit(m.run, T + q + ' DO SLEEP(1.5); COMMIT;', db); time.sleep(0.5); y = ex.submit(m.run, T + q + ' COMMIT;', db); return x.result()[1], y.result()[1]
+    new = CP(RAD, 'RETURN_AMOUNT_DETAIL_ID', 1, RETURN_PROCESS_KEY_VAL="'WITHDRAW:2:2'", RETURN_SN=2)
+    for q, what, cond in ((new, '같은 도착을 두 사람이 동시에 저장 → 한 줄', "RETURN_PROCESS_KEY_VAL = 'WITHDRAW:2:2'"), (FIXD(), '같은 줄을 두 사람이 동시에 정정 → 정정 하나', 'CORRECTION_SN = 1')):
+        was = one(f'SELECT * FROM {RAD} WHERE {D1};'); a, b = two(q); n = one(f'SELECT COUNT(*) FROM {RAD} WHERE {cond};')
+        if a or not b or '1062' not in b[0] or n != '1' or one(f'SELECT * FROM {RAD} WHERE {D1};') != was: return bad(f'{what}: {a[:1]} {b[:1]} {n}줄')
+        print(('아. ' if q is new else '   ') + what)
+    e = m.run(FIXD(CORRECTION_SN=2), db=db)[1]
+    if not e or 'PREVIOUS' not in e[0]: return bad(f'한 줄을 두 번 정정할 수 있음: {e[:1]}')
+    print('   이미 정정한 줄을 순번만 바꿔 다시 정정 → 막힘')
+
+
 def main():
     fs = VN.vfiles(); fs = [f for f in fs if N.vno(f) <= 169 or 314 <= N.vno(f) <= 349]
     names = re.findall(r'^-- \[(\w+)\]', read(SQL), re.M); sel = re.findall(r"^SELECT '(\w+)'", read(SQL), re.M)
@@ -646,6 +685,7 @@ def main():
         if not fail: race2(m, 'p4money')
         if not fail: race3(m, 'p4money')
         if not fail: race4(m, 'p4money')
+        if not fail: race5(m, 'p4money')
     finally:
         import subprocess; subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
     print('모두 통과' if not fail else f'실패 {len(fail)}'); sys.exit(1 if fail else 0)

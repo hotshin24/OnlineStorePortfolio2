@@ -113,6 +113,7 @@ for (gc_, k_), (lo_, hi_) in _pm.RANGE.items():
     if gc_ in ('SETTLEMENT_POLICY', 'SOURCING_POLICY'): RG[k_] = ('DECIMAL' if k_.endswith('_RT') else 'INTEGER', lo_, hi_)
 SP = [PP[k_] for k_ in ('STANDARD_FREIGHT_COST_RT', 'STANDARD_CUSTOMS_DUTY_RT', 'LEADTIME_DIFF_ALERT_DAYS')]
 _LP = {k for gc_, k in L.P4_LATE_VALS4 if gc_ == 'SETTLEMENT_POLICY'}   # 뒤에 정한 정책값은 V314
+_LP3 = {'RETURN_REVENUE_ON_REFUND_YN'}   # 그보다 뒤는 V323
 OP = [r for r in L.POLICY if r[3] and r[0] not in _LP]; NO = [r[0] for r in L.POLICY if not r[3]]
 vr += [row(g['codes'][r[0]], g['gid'], 'SETTLEMENT_POLICY', r[0], r[1], r[2], f'{clean(r[6])} ({r[5]}).' + (' 지우는 기간이라 화면에서 고치지 않는다.' if 'RETENTION' in r[0] else ''), n * 10, 'N' if 'RETENTION' in r[0] else 'Y', r[3], r[4], *RG.get(r[0], ('YN', None, None))) for n, r in enumerate(OP, 1)]
 vr += [row(G['codes'][r[0]], G['gid'], 'SOURCING_POLICY', r[0], r[1], r[2], f'{clean(r[6])} ({r[5]}).', 300 + n * 10, 'Y', r[3], r[4], *RG[r[0]], ) for n, r in enumerate(SP, 1)]
@@ -145,8 +146,14 @@ open(os.path.join(sys.argv[1], 'V164__scm_cargo_loss_claim_seed.sql'), 'w', enco
 VER = 'V314'; x = ST['SETTLEMENT_ACCOUNT']; _sv = [v for v in next(q[5] for q in L.EXTRA_GROUPS if q[0] == 'SETTLEMENT_ACCOUNT') if ('SETTLEMENT_ACCOUNT', v[0]) in L.P4_LATE_VALS3]; assert len(_sv) == 3
 o = ['-- V314__scm_settlement_account_seed.sql: 정산 계정 3개(선수금, 선급비용, 미지급금)와 정책값 2개(부가세 끝수, PG 수수료의 달)', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
  '-- 근거: WC-458 A (2026-12-25 15:13 승인), WC-459 B (15:19 승인). 계정과목과 처리 기준, 정책값 둘은 회계 검토 전이라 미확정이다.', '', 'SET NAMES utf8mb4;', '',
- CC + ',\n'.join(row(x['codes'][v[0]], x['gid'], 'SETTLEMENT_ACCOUNT', v[0], v[1], v[2], clean(v[3]), v[4] * 10, 'Y', None, side(v[3]), None, None, None) for v in _sv) + ',\n' + ',\n'.join(row(g['codes'][r[0]], g['gid'], 'SETTLEMENT_POLICY', r[0], r[1], r[2], f'{clean(r[6])} ({r[5]}).', (len(OP) + n) * 10, 'Y', r[3], r[4], 'YN', None, None) for n, r in enumerate((r for r in L.POLICY if r[0] in _LP), 1)) + ';', '']
+ CC + ',\n'.join(row(x['codes'][v[0]], x['gid'], 'SETTLEMENT_ACCOUNT', v[0], v[1], v[2], clean(v[3]), v[4] * 10, 'Y', None, side(v[3]), None, None, None) for v in _sv) + ',\n' + ',\n'.join(row(g['codes'][r[0]], g['gid'], 'SETTLEMENT_POLICY', r[0], r[1], r[2], f'{clean(r[6])} ({r[5]}).', (len(OP) + n) * 10, 'Y', r[3], r[4], 'YN', None, None) for n, r in enumerate((r for r in L.POLICY if r[0] in _LP - _LP3), 1)) + ';', '']
 open(os.path.join(sys.argv[1], 'V314__scm_settlement_account_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V314')
+# ---- V323: 반품의 매출을 빼는 날 (WC-467 A). 회계 검토 전이라 확정하지 않은 정책값
+VER = 'V323'; _r = next(r for r in L.POLICY if r[0] in _LP3)
+o = ['-- V323__scm_settlement_return_policy_seed.sql: 정산 정책값 1개(반품의 매출을 빼는 날)', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: WC-467 A (2026-12-25 15:48 승인). 실제 회계상 매출 차감 시점은 회계 검토 전까지 미확정이다.', '', 'SET NAMES utf8mb4;', '',
+ CC + row(g['codes'][_r[0]], g['gid'], 'SETTLEMENT_POLICY', _r[0], _r[1], _r[2], f'{clean(_r[6])} ({_r[5]}).', (len(OP) + len(_LP)) * 10, 'Y', _r[3], _r[4], 'YN', None, None) + ';', '']
+open(os.path.join(sys.argv[1], 'V323__scm_settlement_return_policy_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V323')
 # ---- V315: 정산 배치 작업 여섯. 서버 코드(20번)와 같은 판에 넣는다. 행만 있으면 BatchAdminTest가 실패하므로 파일이 이미 있거나 --jobs를 줄 때만 쓴다
 _f = os.path.join(sys.argv[1], 'V315__scm_settlement_job_seed.sql')
 if '--jobs' in sys.argv or os.path.exists(_f):

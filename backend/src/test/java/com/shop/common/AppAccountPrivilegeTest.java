@@ -61,6 +61,17 @@ class AppAccountPrivilegeTest {
     }
 
     @Test
+    @DisplayName("반품 금액 상세는 추가와 조회만 되고 고치거나 지울 수 없다 (WC-466 A)")
+    void returnAmountDetailIsAppendOnly() throws SQLException {
+        app("SELECT COUNT(*) FROM CLM_RETURN_AMOUNT_DETAIL");
+        denied("UPDATE CLM_RETURN_AMOUNT_DETAIL SET PAYMENT_REFUND_AMT = 0 WHERE 1 = 0");
+        denied("DELETE FROM CLM_RETURN_AMOUNT_DETAIL WHERE 1 = 0");
+        // 추가 권한은 있다. 필수 칸이 빠져 거절되는 것이다
+        assertThatThrownBy(() -> app("INSERT INTO CLM_RETURN_AMOUNT_DETAIL (RETURN_PROCESS_KEY_VAL) VALUES ('x')"))
+                .isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getErrorCode()).as(e.getMessage()).isEqualTo(1364));
+    }
+
+    @Test
     @DisplayName("업무 테이블은 추가·수정·삭제가 되고 로그에는 추가 권한이 있다")
     void businessTables() throws SQLException {
         app("UPDATE ORD_ORDER SET ROW_VER = ROW_VER WHERE 1 = 0", "DELETE FROM ORD_ORDER WHERE 1 = 0",

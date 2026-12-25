@@ -132,10 +132,13 @@ UNITS = [
  {'file': 'V225__employee_email_and_limit.sql', 'basis': '회원 C-332 A, 주문 OC-394 A (2026-12-25 12:13 승인, docs/db/2차구현/질문_임직원할인.md)',
   'changes': [('SYS_VERIFICATION_CODE', 'CK_SYS_VERIFICATION_CODE_VERIFICATION_PURPOSE_CD'), ('ORD_MEMBER_ORDER_DETAIL', '*')]},
  # 27번: 정산 달 다시 열기와 정산 전 판매의 반품. 원본은 10번의 stl/phase4.py. 계정(V314), 정책값과 값 하나(V319 뒤쪽)는 sou/seed_p4.py가 만든다
- {'file': 'V316__scm_settlement_closing_reopening.sql', 'basis': 'WC-460 A (2026-12-25 15:31 승인, docs/db/4차재설계/확정_다시열기와결제구분.md 1장)', 'tables': [('stl', 'SCM_SETTLEMENT_CLOSING_REOPENING')], 'changes': [('SCM_SETTLEMENT_MONTHLY_CLOSING', '*')],
+ {'file': 'V316__scm_settlement_closing_reopening.sql', 'merged': True, 'basis': 'WC-460 A (2026-12-25 15:31 승인, docs/db/4차재설계/확정_다시열기와결제구분.md 1장)', 'tables': [('stl', 'SCM_SETTLEMENT_CLOSING_REOPENING')], 'changes': [('SCM_SETTLEMENT_MONTHLY_CLOSING', '*')],
   'fill': {'SCM_SETTLEMENT_MONTHLY_CLOSING': "UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET CLOSING_VERSION_NO = 1 WHERE SETTLEMENT_CLOSING_STATUS_CD <> 'OPEN'"}},
- {'file': 'V317__scm_settlement_pre_opening_return.sql', 'basis': 'WC-461 A (2026-12-25 15:31 승인, 같은 문서 2장), 부가세 끝수와 원래 연월의 설명은 WC-459 B', 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*')]},   # 은행 거래는 설명만
- {'file': 'V319__code_scm_settlement_closing_reopening.sql', 'basis': 'WC-460 A, WC-461 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V317__scm_settlement_pre_opening_return.sql', 'merged': True, 'basis': 'WC-461 A (2026-12-25 15:31 승인, 같은 문서 2장), 부가세 끝수와 원래 연월의 설명은 WC-459 B', 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*')]},   # 은행 거래는 설명만
+ {'file': 'V319__code_scm_settlement_closing_reopening.sql', 'merged': True, 'basis': 'WC-460 A, WC-461 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 27번: 반품 금액 상세. 원본은 10번의 clm/return_amount.py. 정책값 104016은 V323이 넣는다(sou/seed_p4.py)
+ {'file': 'V321__clm_return_amount_detail.sql', 'basis': 'WC-466 A, WC-467 A, WC-468 A (2026-12-25 15:48 승인, docs/db/4차재설계/확정_반품금액상세.md)', 'tables': [('clm', 'CLM_RETURN_AMOUNT_DETAIL')], 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*')]},
+ {'file': 'V322__code_clm_return_amount_detail.sql', 'basis': 'WC-466 A, WC-468 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

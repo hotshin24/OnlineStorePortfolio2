@@ -67,7 +67,8 @@ for k in LATE_VALS: CODEID[k] = c; c += 1  # WC-59~WC-66으로 나중에 더한 
 for k in P4_LATE_VALS: CODEID[k] = c; c += 1  # 2026-12-25 4차 확정
 for n in P4_LATE_GROUPS:
     x = next(y for y in G if y[1] == n); GID[x[0]] = g; g += 1
-    for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
+    for v in x[7]:
+        if (x[0], v[0]) not in P4_LATE_VALS4: CODEID[(x[0], v[0])] = c; c += 1
 for k in P4_LATE_VALS2: CODEID[k] = c; c += 1  # WC-445 조건부 A
 for n in P4_LATE_GROUPS2:  # IM-1603 A
     x = next(y for y in G if y[1] == n); GID[x[0]] = g; g += 1

@@ -77,7 +77,12 @@ g, c = CLM_FIRST_G, CLM_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
 LATE_CODES = [('CLAIM_SHIPPING_FEE_WAIVER_REASON', 'SAME_PICKUP_CHARGED')] + [('CLAIM_STATUS_CHANGE_REASON', 'LOST_CLAIM_' + x) for x in ('REVIEW_REQUESTED', 'APPROVED', 'REJECTED', 'OBJECTED')]  # 나중에 더한 값: 정책값 뒤 번호를 받아 앞 번호를 지킨다 (CL-217 A, CL-220 A)
+CLM_FIXED = {'RETURN_PROCESS_TYPE': (2261, 106689)}  # 클레임 블록의 그룹 번호가 다 차서 2번의 번호표에서 받음 (WC-466 A)
 for x in G:
+    if x[0] in CLM_FIXED:
+        GID[x[0]] = CLM_FIXED[x[0]][0]
+        for i, v in enumerate(x[7]): CODEID[(x[0], v[0])] = CLM_FIXED[x[0]][1] + i
+        continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
         if (x[0], v[0]) in LATE_CODES: continue
