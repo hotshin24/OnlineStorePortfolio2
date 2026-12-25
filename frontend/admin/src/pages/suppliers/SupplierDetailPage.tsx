@@ -7,7 +7,7 @@ import { SectionCard } from "../../components/ui/SectionCard";
 import { COMPANY_SIZE, COUNTRY, INCOTERMS, label, PAYMENT_TERM, PRODUCTION_METHOD, PURCHASE_ORDER_STATUS, SUPPLIER_TRADE_STATUS, TRADE_CURRENCY } from "../../config/codes";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
-import { date, dateTime, num, phone, won } from "../../lib/format";
+import { date, dateTime, money, num, phone, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
 import { fetchSupplier, invoiceDayText, roleText } from "../../lib/suppliers";
 import { ContactViewDialog, EditContactsDialog, EditTermsDialog, TradeStatusDialog } from "./SupplierDialogs";
@@ -85,7 +85,7 @@ export function SupplierDetailPage() {
                   <td className={table.nowrap}>{showOrders ? <Link to={`/purchase-orders/${o.purchaseOrderNo}`}>{o.purchaseOrderNo}</Link> : o.purchaseOrderNo}</td>
                   <td>{o.styleNm ?? "-"} <span className={styles.muted}>{o.styleNo}</span></td>
                   <td className={table.nowrap}>{date(o.dueDt)}</td>
-                  <td className={table.num}>{won(o.plannedTotalAmt)}</td>
+                  <td className={table.num}>{money(o.plannedTotalAmt, o.currencyCd)}</td>
                   <td className={table.nowrap}><span className={table.badge}>{label(PURCHASE_ORDER_STATUS, o.purchaseOrderStatusCd)}</span></td>
                 </tr>
               ))}

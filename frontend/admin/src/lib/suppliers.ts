@@ -12,7 +12,7 @@ export type SupplierRow = SupplierRoles & {
   externalVendorId: number; vendorCd: string; vendorNm: string; companySizeCd: string; defaultProductionMethodCd: string; paymentTermCd: string; paymentDayCnt: number;
   agreedLeadDayCnt?: Opt<number>; evaluationGradeCd?: Opt<string>; tradeStatusCd: string; openOrderCnt: number;
 };
-export type SupplierOrder = { purchaseOrderNo: string; styleNo?: Opt<string>; styleNm?: Opt<string>; dueDt: string; plannedTotalAmt: number; purchaseOrderStatusCd: string };
+export type SupplierOrder = { purchaseOrderNo: string; styleNo?: Opt<string>; styleNm?: Opt<string>; dueDt: string; plannedTotalAmt: number; purchaseOrderStatusCd: string; /** 없으면 원화 */ currencyCd?: Opt<string> };
 export type Contact = { name: string; role?: Opt<string>; phone?: Opt<string>; email?: Opt<string> };
 export type StatusHist = { beforeStatusCd?: Opt<string>; afterStatusCd: string; reasonCn?: Opt<string>; changedAt: string; changedByNm?: Opt<string> };
 export type SupplierDetail = SupplierRow & {
