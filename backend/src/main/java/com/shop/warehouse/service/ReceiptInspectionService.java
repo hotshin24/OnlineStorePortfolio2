@@ -54,7 +54,13 @@ public class ReceiptInspectionService {
     static final int PHOTO_MAX = 20;
 
     /** 예정과 제조연월(yyyyMM, 라벨에 없으면 null)마다 한 줄 */
-    public record Checked(long inboundPlanId, String manufacturedYm, int normalQty, int defectiveQty, Map<String, Integer> defectReasons, int labelScannedQty, int labelFailedQty) {}
+    public record Checked(long inboundPlanId, String manufacturedYm, int normalQty, int defectiveQty, Map<String, Integer> defectReasons, Integer labelScannedQty, Integer labelFailedQty) {
+        /** 라벨을 찍어 보지 않은 줄은 비워 보내도 된다 */
+        public Checked {
+            if (labelScannedQty == null) labelScannedQty = 0;
+            if (labelFailedQty == null) labelFailedQty = 0;
+        }
+    }
 
     public record Corrected(long receiptInspectionLineId, int normalQty, int defectiveQty, Map<String, Integer> defectReasons) {}
 
