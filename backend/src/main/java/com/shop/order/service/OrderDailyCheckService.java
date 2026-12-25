@@ -23,7 +23,8 @@ public class OrderDailyCheckService {
     public static final String JOB = "ORD_DAILY_CHECK";
     public static final List<String> RULES = List.of("GRADE_FREE_SHIPPING_REASON", "ORDER_DETAIL_MISSING", "MEMBER_DETAIL_MATCH",
             "CONTENT_CONFIRMED_MISSING", "CONTENT_CONFIRMED_AFTER_PAYMENT", "REMOTE_AREA_FEE", "RECIPIENT_REQUIRED", "GRADE_DISCOUNT_SUM",
-            "ITEM_PAYMENT_AMT", "ITEM_DETAIL_MISSING", "CART_COUPON_SAME", "WITHDRAWN_ORDER_PII", "STATUS_CURRENT");
+            "ITEM_PAYMENT_AMT", "ITEM_DETAIL_MISSING", "CART_COUPON_SAME", "WITHDRAWN_ORDER_PII", "CONFIRMED_WITH_OPEN_CLAIM",
+            "STATUS_CURRENT");
 
     private final BatchRunner runner;
     private final DailyChecks checks;
