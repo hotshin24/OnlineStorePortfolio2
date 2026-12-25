@@ -70,8 +70,11 @@ public class StockExceptionService {
         if (!allowed || !"CHECKING".equals(v.stockExceptionStatusCd))
             throw new BusinessException(ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT, "재고 예외 " + id + "은(는) " + v.stockExceptionTypeCd + "·"
                     + v.stockExceptionStatusCd + "이라 " + kind + "로 처리할 수 없습니다.");
+        int missing = "FIELD_DISCOVERY".equals(v.stockExceptionTypeCd) ? -mapper.sumPickShortage(id) : 0;
+        if (kind == Close.NO_ADJUSTMENT && missing > 0) throw new BusinessException(ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT,
+                "피킹 결품으로 이미 재고를 " + missing + "개 뺀 예외라 조정 없음으로 닫을 수 없습니다. 다시 찾아도 없으면 피킹 결품 조정 완료로, 찾았으면 실사 조정으로 처리해 주세요.");
         if (kind == Close.ADJUSTED) {
-            int missing = -mapper.sumPickShortage(id);   // 결품 때 이미 뺀 수량. 여기서는 재고도 원장도 바꾸지 않는다
+            // 결품 때 이미 뺀 수량. 여기서는 재고도 원장도 바꾸지 않는다
             if (missing <= 0) throw new BusinessException(ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT,
                     "이 예외에는 피킹 결품으로 재고를 뺀 원장이 없습니다. 실사 조정이나 조정 없음으로 처리해 주세요.");
             cn = "[피킹 결품 " + missing + "개, 다시 찾아도 없음. 결품 때 이미 뺌] " + cn;

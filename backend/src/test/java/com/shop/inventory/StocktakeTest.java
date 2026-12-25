@@ -199,6 +199,9 @@ class StocktakeTest {
         long e = pickShortage(9611, "DLV_PICK:9611:S19A0001");
         assertThat(qty("NORMAL_QTY", ICH_STOCK)).isEqualTo(before - 1);
         assertError(() -> as(21, () -> stocktake.adjust(e, req(-1, 0, "LOSS", before - 1, qty("DEFECTIVE_QTY", ICH_STOCK), null))), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);
+        assertThat(exceptions.detail(e).pickShortageQty).isEqualTo(1);
+        assertThat(exceptions.detail(plain).pickShortageQty).isZero();
+        assertError(() -> as(21, () -> exceptions.close(e, Close.NO_ADJUSTMENT, "조정 없음", exceptions.detail(e).rowVer)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);   // 이미 뺀 것을 "조정 없음"으로 적지 않는다
         String stock = stock(), ledger = ledgerCount();
         long ver = exceptions.detail(e).rowVer;
         assertError(() -> as(21, () -> exceptions.close(e, Close.ADJUSTED, " ", ver)), ErrorCode.STOCK_EXCEPTION_INPUT_INVALID);
