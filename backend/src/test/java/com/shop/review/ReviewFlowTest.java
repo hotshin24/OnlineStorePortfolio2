@@ -753,10 +753,10 @@ class ReviewFlowTest {
     @Test
     @DisplayName("HTTP: 로그인 없이 쓸 수 없고, 사진과 함께 쓰면 201, 숨긴 사진은 바로 404. MD는 보기만 되고 처리는 403, 열람 사유가 없으면 400, 상세를 열면 접속 기록이 남는다")
     void http() throws Exception {
-        List<Map<String, Object>> saved = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LAST_LOGIN_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7)");
+        List<Map<String, Object>> saved = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LAST_LOGIN_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 3)");
         try {
             String hash = passwords.encode("Shop!Pass2026");
-            for (long id : new long[]{1, 7})
+            for (long id : new long[]{1, 3})
                 jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ? WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt("0109000" + String.format("%04d", id)), id);
             Item i = buy(1);
             String url = "/api/members/orders/" + i.orderNo + "/items/" + i.orderItemNo + "/review";
@@ -780,12 +780,13 @@ class ReviewFlowTest {
             mvc.perform(put("/api/members/reviews/" + id + "/helpful").header("Authorization", token(BASE + 2)).header("X-Sales-Channel", "PC")).andExpect(status().isNoContent());
 
             String admins = "/api/admin/reviews/" + id, hide = "{\"reason\": \"OTHER\", \"detail\": \"다른 상품 이야기\", \"rowVersion\": 0}";
-            Login md = login("md.kim", 7);
+            // 이정민: MD와 가격 결재. 상품평은 보기만 된다 (김하늘은 고객 응대를 함께 가져 처리할 수 있다)
+            Login md = login("plan.lee", 3);
             mvc.perform(md.with(get("/api/admin/reviews"))).andExpect(status().isOk());
             mvc.perform(md.with(get(admins))).andExpect(status().isBadRequest());
-            int seen = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE ADMIN_USER_ID = 7", Integer.class);
+            int seen = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE ADMIN_USER_ID = 3", Integer.class);
             mvc.perform(md.with(get(admins)).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isOk());
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE ADMIN_USER_ID = 7", Integer.class)).isEqualTo(seen + 1);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE ADMIN_USER_ID = 3", Integer.class)).isEqualTo(seen + 1);
             for (String path : List.of("/hide", "/republish", "/delete", "/reports/accept", "/reports/dismiss", "/objection/accept", "/media/" + photo + "/hide", "/rights", "/rights/judge", "/helpful/restore"))
                 mvc.perform(md.with(post(admins + path)).header("X-Access-Reason", "CUSTOMER_INQUIRY").contentType(MediaType.APPLICATION_JSON).content(hide)).andExpect(status().isForbidden());
             assertThat(statusOf(id)).isEqualTo("PUBLISHED");
