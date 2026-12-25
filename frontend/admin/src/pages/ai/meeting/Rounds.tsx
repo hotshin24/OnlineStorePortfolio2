@@ -57,6 +57,7 @@ export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onR
   const card = useStyleCard(styleNo ?? undefined, undefined), send = (e: FormEvent) => { e.preventDefault(); onSend(); };
   const talk = v.state === "listening" ? "그만 듣기" : v.state === "reading" ? "멈추고 말하기" : v.state === "confirm" ? "다시 말하기" : v.state === "checking" ? "음성 준비 중" : "누르고 말하기";
   const label = v.state === "confirm" ? "이렇게 들었습니다. 고친 뒤 보내세요" : again ? "글로 묻기" : "무엇을 볼까요?";
+  const few = styleNos.length > 3 ? 1 : 3, radio = (x: string) => <label key={x} className={form.check}><input type="radio" name="follow-style" checked={x === styleNo} onChange={() => onStyle(x)} />{x}</label>;
   const can = v.state !== "unsupported" && v.state !== "download";
   return (
     <section className={styles.askBox} aria-label="말이나 글로 묻기" data-voice={v.state}>
@@ -72,7 +73,8 @@ export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onR
           {v.error && <p className={form.alert} role="alert">{v.error}</p>}
           <form aria-label={again ? "이어 묻기" : "회의 시작"} onSubmit={send}>
             {children}
-            {styleNos.length > 1 && <fieldset><legend>{TEXT.choose}</legend>{styleNos.map((x) => <label key={x} className={form.check}><input type="radio" name="follow-style" checked={x === styleNo} onChange={() => onStyle(x)} />{x}</label>)}</fieldset>}
+            {/* 결론의 상품이 맨 앞. 많으면 나머지는 접는다: 묻는 칸이 그래프를 가리지 않게 */}
+            {styleNos.length > 1 && <fieldset><legend>{TEXT.choose}</legend>{styleNos.slice(0, few).map(radio)}{styleNos.length > few && <details open={!!styleNo && styleNos.indexOf(styleNo) >= few || undefined}><summary>다른 상품 고르기 {styleNos.length - few}개</summary>{styleNos.slice(few).map(radio)}</details>}</fieldset>}
             <div className={styles.sendRow}>
               <label className={form.field}><span>{label}</span>
                 <textarea className={form.control} rows={1} placeholder={label} maxLength={1000} value={v.draft} disabled={v.state === "listening"} onChange={(e) => v.setDraft(e.target.value)} required /></label>

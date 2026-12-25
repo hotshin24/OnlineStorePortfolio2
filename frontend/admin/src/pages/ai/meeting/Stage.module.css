@@ -736,3 +736,19 @@
     margin-top: var(--sp10);
   }
 }
+
+.askBox fieldset {
+  align-items: center;
+  font-size: var(--fs15);
+}
+
+.askBox fieldset legend {
+  float: left;
+  padding: 0;
+}
+
+.askBox fieldset details[open] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp15);
+}

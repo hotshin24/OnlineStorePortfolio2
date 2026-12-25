@@ -570,3 +570,27 @@ test("회의실: 할인 요청이 여럿이면 목록을 보이고, 고른 요�
   await expect.poll(() => log.starts.length).toBe(2);
   expect(log.starts[1].body).toMatchObject({ conversationNo: "C1", question: "결재 대기 중인 할인 요청을 검토해 주세요.", context: { screenCd: "PRICE_REQUEST", targetNo: "PCR-20261225-002" } });
 });
+
+// HX-39: 갈린 상품이 없는 회의가 이 화면 앞에서 끝나는 여러 모양. 지표 카드가 하나도 없어도 화면이 멈추지 않는다
+const EMPTY = { conflicts: [], notCompared: [], basis: [{ agent: "가격 결재 도우미", what: "가격 변경 요청", period: null, scope: null, readAt: "2026-12-25T10:09:00", whole: true }], order: [] };
+for (const [name, status, statuses, reading] of [
+  ["갈린 상품이 없음", "SUCCEEDED", ["SUCCEEDED", "SUCCEEDED"], "COMPLETE"],
+  ["0건", "SUCCEEDED", ["SUCCEEDED", "SUCCEEDED"], "EMPTY"],
+  ["일부 실패", "PARTIALLY_SUCCEEDED", ["SUCCEEDED", "FAILED"], "COMPLETE"],
+  ["한 에이전트만 부름", "SUCCEEDED", ["SUCCEEDED"], "COMPLETE"],
+] as [string, string, string[], string][])
+  test(`회의실: 지표가 없는 회차가 끝나도 화면이 멈추지 않는다: ${name}`, async ({ page }) => {
+    const broken: string[] = [];
+    page.on("pageerror", (e) => broken.push(e.message));
+    await adminSession(page, [], ROOM);
+    const kids = (over: boolean) => statuses.map((st, i) => (over ? { ...part(FOUR[i][0], FOUR[i][1], st, st === "FAILED" ? undefined : done("", "조회했습니다.")), reading: { state: st === "FAILED" ? "FAILED" : reading, writing: "DONE", reasons: [] } } : part(FOUR[i][0], FOUR[i][1], "RUNNING")));
+    await fakeAi(page, "admin", [{ status: "RUNNING", children: kids(false) }, { ...ok({ ...REPORT, meeting: { ...EMPTY, compared: statuses.length > 1 } }, { children: kids(true), missingParts: [] }), status }]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    await expect(page.getByRole("heading", { name: "종합 보고서" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "핵심 지표" })).toHaveCount(0);
+    await expect(page.getByRole("form", { name: "이어 묻기" }).getByRole("textbox"), "이어 물을 수 있다").toBeEnabled();
+    expect(broken).toEqual([]);
+    await noOverflow(page);
+  });
