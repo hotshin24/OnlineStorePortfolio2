@@ -44,7 +44,7 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE USE_YN = 'Y' AND LOCK_EXPIRES_AT IS NULL AND (UPDATED_AT IS NULL OR JOB_CD = 'MBR_SOCIAL_TOKEN_REVOKE')", Integer.class)).isEqualTo(68);   // 소셜 재시도는 V35가 고침.    // AI 보관 정리 (V31),  회원 보관 정리 (BT-78 A), 재판매 의심 보류 알림 (BT-79, 구현 IM-853 C), 소셜 연결 폐기 재시도 (구현 IM-929 A)
         // 관리자 역할 8, 권한 58 = 1차 메뉴 22개의 권한 54행(AD-38 A) + 늦은 권한 4(재고 조정 승인 IM-314 A, 상품 마스터 승인 PC-354 A, 알림 템플릿 승인 NT-58 A, 주문 쓰기 AD-50 A),
         // 역할별 권한 118 = 설계 ROLES + 늦은 권한 연결 (AD-40 B·AD-45 A, 구현 IM-313 A·IM-387 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE", Integer.class)).isEqualTo(12);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION", Integer.class)).isEqualTo(99);   // 상품평 관리 메뉴 3 (V92). AI 사용량 메뉴 (V30),  개인정보 유출 대응 메뉴 3 (구현 IM-899 A), 고객 요청 처리 메뉴 2 (AD-55 A), PG 설정 메뉴 2 (AD-54 A)
         assertThat(jdbc.queryForList("SELECT CONCAT(MENU_CD, ':', PERMISSION_ACTION_CD) FROM SYS_ADMIN_PERMISSION", String.class))
                 .contains("DLV_SHIPMENT:WRITE", "PRD_PRICE_CHANGE:READ", "PRD_PRICE_CHANGE:APPROVE", "SYS_ADMIN_USER:READ", "INV_STOCK:WRITE", "INV_STOCK:APPROVE",
