@@ -31,6 +31,8 @@ class AppAccountPrivilegeTest {
     private static final String APP = "app_priv_test";
     private static final String PW = "App-priv-1!";
 
+    private String before;
+
     @Autowired
     MySQLContainer mysql;
 
@@ -38,9 +40,11 @@ class AppAccountPrivilegeTest {
     void grant() throws SQLException {
         // 예전처럼 DB 전체 권한을 가진 계정에서 시작해도 콜백이 거두는지 함께 본다
         root("CREATE USER '" + APP + "'@'%' IDENTIFIED BY '" + PW + "'", "GRANT ALL PRIVILEGES ON shop.* TO '" + APP + "'@'%'");
-        for (int i = 0; i < 2; i++) {   // 마이그레이션 뒤마다 다시 실행돼도 된다
+        // 이미 쓰던 DB: 원장의 수정·삭제까지 주던 앞의 콜백(12-25까지 main에 있던 파일 그대로)으로 권한을 받은 계정에 새 콜백을 올린다. 옛 권한이 정말 있었는지도 본다
+        for (String callback : new String[]{"db/callback_before", "db/callback", "db/callback"}) {   // 마이그레이션 뒤마다 다시 실행돼도 된다
+            if (callback.equals("db/callback")) before = before == null ? grants() : before;
             Flyway.configure().dataSource(mysql.getJdbcUrl(), "root", mysql.getPassword())
-                    .locations("classpath:db/migration", "classpath:db/callback").placeholders(java.util.Map.of("appUser", APP)).load().migrate();
+                    .locations("classpath:db/migration", "classpath:" + callback).placeholders(java.util.Map.of("appUser", APP)).load().migrate();
         }
     }
 
@@ -68,10 +72,15 @@ class AppAccountPrivilegeTest {
         denied("DELETE FROM INV_STOCK_LEDGER WHERE 1 = 0");
         denied("SELECT STOCK_LEDGER_ID FROM INV_STOCK_LEDGER WHERE 1 = 0 FOR UPDATE");
         denied("TRUNCATE TABLE INV_STOCK_LEDGER");
+        assertThat(before).contains("GRANT INSERT, UPDATE, DELETE ON `shop`.`INV_STOCK_LEDGER`");
+        assertThat(grants()).contains("GRANT INSERT ON `shop`.`INV_STOCK_LEDGER`").contains("GRANT INSERT, UPDATE, DELETE ON `shop`.`INV_STOCK`");
+    }
+
+    private String grants() throws SQLException {
         try (Connection c = connect(); Statement s = c.createStatement(); var r = s.executeQuery("SHOW GRANTS")) {
             StringBuilder b = new StringBuilder();
             while (r.next()) b.append(r.getString(1)).append('\n');
-            assertThat(b.toString()).contains("GRANT INSERT ON `shop`.`INV_STOCK_LEDGER`");
+            return b.toString();
         }
     }
 
