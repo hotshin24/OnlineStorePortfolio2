@@ -51,7 +51,6 @@ public final class ReviewRows {
         public String colorDisplayNm;
         public String sizeDisplayNm;
         public Long gradeId;
-        public String gradeCd;
         public String gradeNm;
     }
 
@@ -136,6 +135,7 @@ public final class ReviewRows {
     public static class Writer {
         public String memberStatusCd;
         public Long gradeId;
+        public String gradeCd;
         public String gradeNm;
     }
 
