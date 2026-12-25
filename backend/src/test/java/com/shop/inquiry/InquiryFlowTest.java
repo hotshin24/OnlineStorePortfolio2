@@ -368,7 +368,7 @@ class InquiryFlowTest {
         admin.assign(id(working), ver(working), ROOT);
         admin.hold(id(held), ver(held), "택배사와 다투는 중");
         clone("PAY_REFUND_REQUEST", "REFUND_REQUEST_ID = 1", Map.of("REFUND_REQUEST_ID", "" + (BASE + 3), "ORDER_ID", "" + i.orderItemId, "REFUND_REQUEST_KEY_VAL", "'NQ:" + BASE + "'",
-                "REFUND_REQUEST_STATUS_CD", "'REQUESTED'", "COMPLETED_AT", "NULL"));
+                "REFUND_REQUEST_STATUS_CD", "'REQUESTED'", "COMPLETED_AT", "NULL", "PAYMENT_REFUND_COMPLETED_AMT", "0", "POINT_RESTORE_COMPLETED_AMT", "0", "DEPOSIT_RESTORE_COMPLETED_AMT", "0"));
         clock.set(NOW.plusDays(7).minusHours(12));
         ran(jobs.autoClose());
         assertThat(state(answered)).isEqualTo("ANSWERED");
@@ -390,7 +390,7 @@ class InquiryFlowTest {
         admin.assign(id(mine), ver(mine), ROOT);
         clock.set(LocalDateTime.of(2026, 12, 7, 8, 5));
         ran(jobs.monitor());
-        String sent = "SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'CLM_INQUIRY_DEADLINE_ALERT'";
+        String sent = "SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'CLM_INQUIRY_DEADLINE_ALERT' AND ADMIN_USER_ID = " + ROOT;   // 테스트 데이터의 문의는 다른 담당자에게 간다
         assertThat(jdbc.queryForObject(sent, Integer.class)).isZero();
         clock.set(LocalDateTime.of(2026, 12, 7, 9, 5));
         ran(jobs.monitor());
@@ -398,11 +398,13 @@ class InquiryFlowTest {
         clock.set(LocalDateTime.of(2026, 12, 7, 13, 5));
         ran(jobs.monitor());
         assertThat(jdbc.queryForObject(sent, Integer.class)).as("같은 날은 한 통").isEqualTo(1);
+        admin.close(id(mine), ver(mine), "AGENT_CLOSED");
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'CLM_INQUIRY_DEADLINE_ALERT'");
         clock.set(NOW);
         open(2);
         clock.set(LocalDateTime.of(2026, 12, 7, 14, 5));
         ran(jobs.monitor());
-        assertThat(jdbc.queryForObject(sent, Integer.class)).as("담당이 없는 것은 모두에게").isGreaterThan(1);
+        assertThat(jdbc.queryForObject(sent, Integer.class)).as("담당이 없는 것은 처리할 권한이 있는 모두에게").isEqualTo(1);
     }
 
     @Test
