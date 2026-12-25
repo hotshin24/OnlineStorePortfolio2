@@ -9,6 +9,7 @@ import gen_next as N
 import testdata_sql as TS
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'next'))
 import plan as N_PLAN
+import codelen as N_LEN
 HERE = os.path.dirname(os.path.abspath(__file__)); MIG = os.path.join(V.ROOT, 'db', 'migration')
 
 
@@ -48,6 +49,8 @@ def main():
     r = subprocess.run([sys.executable, os.path.join(HERE, 'gen_next.py'), '--check'], capture_output=True, text=True)
     print('⑤ 단일 출처와 비교:', (r.stdout.strip().splitlines() or ['출력 없음'])[-1]); fail += r.returncode != 0
     if r.returncode: print(r.stdout[-2000:], r.stderr[-1000:])
+    ln, lb = N_LEN.check(MIG); print(f'   코드 값 {ln}개 중 칸보다 긴 것 {len(lb)}개'); fail += bool(lb)
+    for x in lb[:10]: print('    ', x)
     print(f'V 파일 {len(fs)}개 (마지막 V{N.vno(fs[-1])}), 테이블 {len(have)}개, 테스트 행 {n}개, 시드와 대조할 행 {len(match)}개, 생성기 경고 {len(warn)}개')
     for w in warn[:10]: print('    [경고]', w)
     for x in sorted(lost): print('    [경고] V 파일에 없어 뺀 칸', x)
@@ -90,6 +93,9 @@ def main():
     finally:
         if arg('--keep'): print(f'컨테이너 {V.NAME} 남김')
         else: subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
+    # GitHub에서는 주문 10년 삭제와 정리 작업을 실제 MySQL에서 이어서 돌린다 (맥북에서는 --purge를 줄 때만, 약 1분)
+    if not only and (arg('--purge') or os.environ.get('GITHUB_ACTIONS')):
+        print('⑥ 정리 작업 시험 (next/test_purge_db.py)', flush=True); fail += subprocess.run([sys.executable, os.path.join(HERE, 'next', 'test_purge_db.py')]).returncode != 0
     sys.exit(1 if fail else 0)
 
 

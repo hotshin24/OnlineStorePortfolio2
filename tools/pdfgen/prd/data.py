@@ -1362,23 +1362,7 @@ table(t='PRD_SKU_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily
  ],
  idx=['IX `IX_PRD_SKU_SALES_DAILY_STAT_STYLE_ID_SALES_DT`', 'IX `IX_PRD_SKU_SALES_DAILY_STAT_SKU_ID` (FK, PK가 `SALES_DT`로 시작해 SKU FK에 따로 둔다)', 'IX `IX_PRD_SKU_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, `STYLE_COLOR_ID`) (복합 FK, PC-302 A)'])
 
-# =========================================================== 10. 회원 도메인 추가 예정
-table(t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (SKU 단위)', en='Member Restock Notification Request (SKU Level)',
- desc='회원 × SKU 신청 (상품 결정 36 B, 36-1 `MBR`). 회원 소유 목록: 회원 취소, 단종, 휴면 전환(R-6 A), 탈퇴 확정 때 물리 삭제하고, 발송한 행은 발송 뒤 30일(R-1 B), 발송하지 않은 행은 신청 뒤 90일(R-3 B)이 지나면 매일 배치로 물리 삭제한다. 발송은 `MBR_MEMBER_SETTING.RESTOCK_NOTIFICATION_YN` = Y인 회원에게만 하고, 수신이 꺼져 있어도 신청은 남긴다 (R-2 B). 입고 수량 × 5배까지 신청 순서대로 보내고 나머지는 다음 입고 때 이어서 보낸다 (R-5 B). 회원당 신청은 50개까지 (애플리케이션 검사, R-4 B). 일수·상한·배수는 공통코드 정책값이다 (R-9 B). 회원 도메인 문서(컬럼정의서, ERD, 정책명세)에 2026-11-24 반영했다. 사이즈 추천 결과 테이블은 두지 않는다 (컬럼 검토 M-13 B).',
- basis='상품 36 B, 36-1, 42 세부 B, 컬럼 검토 R-1~R-9', pk='복합 PK (MEMBER_ID, SKU_ID)', cache='-', delete='물리 삭제 (회원 소유 목록)', part='없음', keep='발송 뒤 30일, 미발송 신청은 신청 뒤 90일 (R-1 B, R-3 B)', ldel=False,
- cols=[
- ('식별', [
-  fk('MEMBER_ID','신청 회원 식별 번호','Requesting Member Identifier','MBR_MEMBER',extra='PK'),
-  fk('SKU_ID','신청 SKU 식별 번호','Requested SKU Identifier','PRD_SKU',extra='PK'),
- ]),
- ('신청·발송', [
-  ('REQUESTED_AT','신청 일시','Requested At',TS,'N','','','발송 순서(R-5 B)와 유효 기간(R-3 B)의 기준. 발송 뒤 다시 신청하면 지금 시각으로 갱신한다 (R-8 A).'),
-  ('REQUEST_SOURCE_CD','신청 경로 코드','Request Source Code','VARCHAR(30)','N','','CK (회원 정의서)','마지막으로 신청한 화면. 값 목록은 회원 공통코드 `RESTOCK_REQUEST_SOURCE`(상품 상세 `PRODUCT_DETAIL` / 장바구니 `CART` / 위시리스트 `WISHLIST`)이고 회원 정의서가 기준이다. 다른 화면에서 같은 SKU를 다시 신청하면 그 경로로 바꾼다 (주문 OC-51 B, OC-53 A). 예: 상품 상세에서 신청한 니트 M을 장바구니에서 다시 신청하면 `CART`.'),
-  ('NOTIFICATION_SENT_AT','알림 발송 일시','Notification Sent At',TS,'Y','','','NULL = 발송 대기. 발송 배치가 기록하고 30일 뒤 행을 지운다 (R-1 B). 같은 SKU를 다시 신청하면 NULL로 되돌린다 (R-8 A). 발송 기록 원본은 알림 도메인 통합 발송 이력.'),
- ]),
- ],
- idx=['IX `IX_MBR_RESTOCK_NOTIFICATION_REQUEST_SKU_ID_REQUESTED_AT` (입고 때 신청 순서대로 대상 추출, R-5 B)'])
-
+# 재입고 알림 신청은 회원의 `MBR_PRODUCT_NOTIFICATION_REQUEST`로 합쳤다 (회원 C-402 A, 2026-12-25). 상품에 두던 사본은 지웠다
 TABLE_GROUPS = [  # 컬럼 검토 G-1 A (2026-11-24)
  ('상품 계층', ['PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_SET_COMPONENT']),  # PC-93 A: 콘텐츠는 스타일 바로 뒤, PC-105 A: 세트 구성은 SKU 뒤
  ('상품 상세 정보', ['PRD_STYLE_MEDIA', 'PRD_STYLE_MEDIA_USAGE', 'PRD_STYLE_FABRIC', 'PRD_STYLE_FUNCTIONAL_CLAIM']),
@@ -1386,7 +1370,6 @@ TABLE_GROUPS = [  # 컬럼 검토 G-1 A (2026-11-24)
  ('연관·검색', ['PRD_STYLE_RELATION', 'PRD_SEARCH_INDEX_OUTBOX']),
  ('표시 기록·집계', ['PRD_STYLE_DISPLAY_CONTENT_HIST', 'PRD_SKU_SALES_DAILY_STAT']),
  ('기준 정보', ['PRD_CATEGORY', 'PRD_BRAND', 'PRD_SEASON', 'PRD_COLOR', 'PRD_FABRIC']),
- ('회원 도메인 추가 예정 (상품 결정 36)', ['MBR_RESTOCK_NOTIFICATION_REQUEST']),
 ]
 
 # ---------------------------------------------------------------- 코드 값 (CHECK + SYS_CODE)

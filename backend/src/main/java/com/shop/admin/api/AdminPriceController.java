@@ -1,5 +1,6 @@
 package com.shop.admin.api;
 
+import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
@@ -14,6 +15,7 @@ import com.shop.product.service.PriceChangeService.Withdrawn;
 import com.shop.product.service.PriceUploadService;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,7 +28,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -36,6 +40,7 @@ import java.util.Map;
  * 종료 변경(IM-158 A~IM-165 A)도 같은 권한이고, 대상 가격 행 스타일의 브랜드로 범위를 본다.
  * 대상 스타일의 브랜드가 담당 범위 안이어야 한다(상위 브랜드 담당이면 그 라인 포함, 전체 담당은 통과, IM-149 A). 목록은 권한만 본다.
  * 목록·상세 조회는 (PRD_PRICE_CHANGE, READ)이라 가격 결재 역할도 볼 수 있다 (AD-39 A, 구현 IM-313 A).
+ * 쓰기 작업마다 관리자 작업 로그 1행을 남긴다. 거절된 요청과 엑셀 검사는 남기지 않는다 (SY-7 A, STB-85).
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -46,8 +51,12 @@ public class AdminPriceController {
     private final PriceChangeService prices;
     private final PriceUploadService uploads;
     private final AdminAuthorization authz;
+    private final ActionLogWriter actionLog;
+    private final Clock clock;
 
-    public AdminPriceController(PriceChangeService prices, PriceUploadService uploads, AdminAuthorization authz) {
+    public AdminPriceController(PriceChangeService prices, PriceUploadService uploads, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+        this.actionLog = actionLog;
+        this.clock = clock;
         this.prices = prices;
         this.uploads = uploads;
         this.authz = authz;
@@ -70,7 +79,7 @@ public class AdminPriceController {
 
     @PostMapping("/price-change-requests")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
-    public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody CreateRequest body) {
+    public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @Valid @RequestBody CreateRequest body) {
         List<LineRequest> ls = body.lines() == null ? List.of() : body.lines();
         List<EndChangeRequest> es = body.endChanges() == null ? List.of() : body.endChanges();
         authz.requireBrands(p.adminUserId(), prices.brandsOfCreate(ls.stream().map(LineRequest::styleId).toList(),
@@ -78,8 +87,9 @@ public class AdminPriceController {
         List<Line> lines = ls.stream().map(l -> new Line(l.priceRowTypeCd(), l.styleId(), l.styleColorId(), l.skuId(), l.amount(),
                 l.applyStartAt(), l.applyEndAt(), l.priceChangeReasonCd())).toList();
         List<EndChange> ends = es.stream().map(e -> new EndChange(e.priceHistId(), e.newApplyEndAt(), e.reasonCd(), e.reasonCn(), e.retryOfEndChangeId())).toList();
-        Created c = prices.create(p.adminUserId(), new CreateInput(body.title(), body.desc(), lines, body.overlapChoices(), ends));
-        return ResponseEntity.status(HttpStatus.CREATED).body(c);
+        Created r = prices.create(p.adminUserId(), new CreateInput(body.title(), body.desc(), lines, body.overlapChoices(), ends));
+        log(p, req, "CREATE", "PRD_PRICE_CHANGE_REQUEST", prices.requestId(r.requestNo()), "가격 변경 요청", "요청번호", r.requestNo());
+        return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
     // ---- 엑셀 일괄 업로드 (구현 IM-773 A~IM-781 A): 양식 → 검사 → 저장, 파일 하나 = 요청 하나
@@ -104,13 +114,15 @@ public class AdminPriceController {
     /** 저장 (IM-778 A, IM-779 A): 겹치면 409 + overlaps(품번), 다시 보낼 때 overlapChoices */
     @PostMapping("/price-change-requests/excel")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
-    public ResponseEntity<PriceUploadService.Saved> excelSave(@AuthenticationPrincipal AdminPrincipal p, @RequestPart("file") MultipartFile file,
+    public ResponseEntity<PriceUploadService.Saved> excelSave(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @RequestPart("file") MultipartFile file,
                                                               @RequestParam String title, @RequestParam(required = false) String desc,
                                                               @RequestParam(required = false) String overlapChoices) throws IOException {
         byte[] bytes = file.getBytes();
         PriceUploadService.Parsed parsed = uploads.parse(bytes);
         authz.requireBrands(p.adminUserId(), prices.brandsOfStyles(parsed.styleIdList()));
-        return ResponseEntity.status(HttpStatus.CREATED).body(uploads.save(p.adminUserId(), bytes, parsed, title, desc, choices(overlapChoices)));
+        PriceUploadService.Saved r = uploads.save(p.adminUserId(), bytes, parsed, title, desc, choices(overlapChoices));
+        log(p, req, "BULK_UPLOAD", "PRD_PRICE_CHANGE_REQUEST", prices.requestId(r.created().requestNo()), "가격 변경 엑셀 요청", "요청번호", r.created().requestNo(), "줄수", r.lineCnt());
+        return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
     /** 원본 파일 내려받기 (조회 권한 + 담당 브랜드). 화면 입력 요청이면 404 */
@@ -162,38 +174,56 @@ public class AdminPriceController {
 
     @PostMapping("/price-change-requests/{requestNo}/approve")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "APPROVE")
-    public Decided approve(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String requestNo, @RequestBody(required = false) CommentRequest body) {
+    public Decided approve(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String requestNo, @RequestBody(required = false) CommentRequest body) {
         authz.requireBrands(p.adminUserId(), prices.brandsOfRequest(requestNo));
-        return prices.approve(p.adminUserId(), requestNo, body == null ? null : body.comment());
+        Decided r = prices.approve(p.adminUserId(), requestNo, body == null ? null : body.comment());
+        log(p, req, "APPROVE", "PRD_PRICE_CHANGE_REQUEST", prices.requestId(requestNo), "가격 변경 승인", "요청번호", requestNo);
+        return r;
     }
 
     @PostMapping("/price-change-requests/{requestNo}/reject")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "APPROVE")
-    public Decided reject(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String requestNo, @RequestBody CommentRequest body) {
+    public Decided reject(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String requestNo, @RequestBody CommentRequest body) {
         authz.requireBrands(p.adminUserId(), prices.brandsOfRequest(requestNo));
-        return prices.reject(p.adminUserId(), requestNo, body.comment());
+        Decided r = prices.reject(p.adminUserId(), requestNo, body.comment());
+        log(p, req, "REJECT", "PRD_PRICE_CHANGE_REQUEST", prices.requestId(requestNo), "가격 변경 반려", "요청번호", requestNo);
+        return r;
     }
 
     @PostMapping("/price-change-requests/{requestNo}/withdraw")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
-    public Withdrawn withdrawRequest(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String requestNo, @Valid @RequestBody WithdrawRequest body) {
+    public Withdrawn withdrawRequest(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String requestNo, @Valid @RequestBody WithdrawRequest body) {
         authz.requireBrands(p.adminUserId(), prices.brandsOfRequest(requestNo));
-        return prices.withdrawRequest(p.adminUserId(), requestNo, body.reasonCd(), body.reasonCn());
+        Withdrawn r = prices.withdrawRequest(p.adminUserId(), requestNo, body.reasonCd(), body.reasonCn());
+        log(p, req, "STATUS_CHANGE", "PRD_PRICE_CHANGE_REQUEST", prices.requestId(requestNo), "가격 변경 요청 철회", "요청번호", requestNo, "사유코드", body.reasonCd());
+        return r;
     }
 
     @PostMapping("/price-hists/{priceHistId}/withdraw")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
-    public Withdrawn withdrawRow(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long priceHistId, @Valid @RequestBody WithdrawRequest body) {
+    public Withdrawn withdrawRow(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long priceHistId, @Valid @RequestBody WithdrawRequest body) {
         authz.requireBrands(p.adminUserId(), prices.brandsOfHist(priceHistId));
-        return prices.withdrawRow(p.adminUserId(), priceHistId, body.reasonCd(), body.reasonCn());
+        Withdrawn r = prices.withdrawRow(p.adminUserId(), priceHistId, body.reasonCd(), body.reasonCn());
+        log(p, req, "STATUS_CHANGE", "PRD_PRICE_HIST", priceHistId, "예약 가격 철회", "요청번호", r.requestNo(), "사유코드", body.reasonCd());
+        return r;
     }
 
     /** 종료 변경 행 단위 철회 (IM-163 A) */
     @PostMapping("/price-end-changes/{priceApplyEndChangeId}/withdraw")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
-    public EndChangeWithdrawn withdrawEndChange(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long priceApplyEndChangeId,
+    public EndChangeWithdrawn withdrawEndChange(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long priceApplyEndChangeId,
                                                 @Valid @RequestBody WithdrawRequest body) {
         authz.requireBrands(p.adminUserId(), prices.brandsOfEndChange(priceApplyEndChangeId));
-        return prices.withdrawEndChange(p.adminUserId(), priceApplyEndChangeId, body.reasonCd(), body.reasonCn());
+        EndChangeWithdrawn r = prices.withdrawEndChange(p.adminUserId(), priceApplyEndChangeId, body.reasonCd(), body.reasonCn());
+        log(p, req, "STATUS_CHANGE", "PRD_PRICE_APPLY_END_CHANGE", priceApplyEndChangeId, "종료 변경 철회", "요청번호", r.requestNo(), "사유코드", body.reasonCd());
+        return r;
+    }
+
+    /** 관리자 작업 로그 1행 (SY-7 A, STB-85). more는 이름과 값의 짝, 값이 없으면 뺀다. 직접 적은 글(사유 상세, 의견)은 개인정보가 섞일 수 있어 넣지 않는다 */
+    private void log(AdminPrincipal p, HttpServletRequest req, String type, String table, long id, String work, Object... more) {
+        Map<String, Object> ref = new LinkedHashMap<>();
+        ref.put("작업", work);
+        for (int i = 0; i < more.length; i += 2) if (more[i + 1] != null) ref.put((String) more[i], more[i + 1]);
+        actionLog.write(p.adminUserId(), type, "PRD_PRICE_CHANGE", req.getRemoteAddr(), JSON.writeValueAsString(ref), LocalDateTime.now(clock), table, id);
     }
 }

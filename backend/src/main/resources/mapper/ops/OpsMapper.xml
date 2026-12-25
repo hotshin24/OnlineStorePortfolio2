@@ -91,4 +91,41 @@
                   FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_DT &gt;= #{from} AND RECONCILIATION_RUN_STATUS_CD != 'RUNNING') q
          WHERE q.n = 1 ORDER BY q.typeCd, q.targetCd
     </select>
+
+    <!-- 저장 용량. information_schema의 저장된 통계만 읽는다(표를 열어 세지 않음). 0이나 NULL인 크기는 서비스가 0으로 받는다 -->
+    <select id="findTableSizes" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT TABLE_NAME AS name, DATA_LENGTH AS dataBytes, INDEX_LENGTH AS indexBytes, DATA_FREE AS freeBytes, TABLE_ROWS AS estimatedRows
+          FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'
+    </select>
+
+    <select id="findRetentionJobs" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT j.JOB_CD AS jobCd, j.JOB_NM AS jobNm, j.SCHEDULE_DESC AS schedule, j.USE_YN = 'N' AS stopped, r.BATCH_RUN_ID AS lastRunId, r.BATCH_RUN_STATUS_CD AS lastStatus, r.ENDED_AT AS lastEndedAt,
+               r.TARGET_CNT AS targetCnt, r.SUCCESS_CNT AS successCnt, r.FAILURE_CNT AS failureCnt
+          FROM SYS_BATCH_JOB j
+          LEFT JOIN SYS_BATCH_RUN r ON r.BATCH_RUN_ID = (SELECT MAX(x.BATCH_RUN_ID) FROM SYS_BATCH_RUN x WHERE x.BATCH_JOB_ID = j.BATCH_JOB_ID AND x.BATCH_RUN_STATUS_CD NOT IN ('SKIPPED', 'RUNNING'))
+         WHERE j.DELETED_AT IS NULL AND j.JOB_CD IN <foreach collection="jobCds" item="c" open="(" separator="," close=")">#{c}</foreach>
+    </select>
+
+    <select id="findPolicies" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT CODE_GROUP_CD AS groupCd, CODE_CD AS codeCd, ATTR1_VAL AS val, ATTR2_VAL AS unit
+          FROM SYS_CODE WHERE (CODE_GROUP_CD, CODE_CD) IN <foreach collection="codes" item="c" open="(" separator="," close=")">(#{c.group}, #{c.code})</foreach>
+    </select>
+
+    <select id="findStorageRecords" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT r.BASE_DT AS baseDt, CAST(JSON_EXTRACT(r.RESULT_SUMMARY_JSON, '$.domains') AS CHAR) AS domains, CAST(JSON_EXTRACT(r.RESULT_SUMMARY_JSON, '$.disks') AS CHAR) AS disks
+          FROM SYS_BATCH_JOB j JOIN SYS_BATCH_RUN r ON r.BATCH_JOB_ID = j.BATCH_JOB_ID AND r.STARTED_AT &gt;= #{from}
+         WHERE j.JOB_CD = #{jobCd} AND r.BATCH_RUN_STATUS_CD IN ('SUCCEEDED', 'PARTIALLY_FAILED') AND r.BASE_DT IS NOT NULL AND r.RESULT_SUMMARY_JSON IS NOT NULL
+         ORDER BY r.BASE_DT, r.BATCH_RUN_ID
+    </select>
+
+    <select id="findBatchJobId" resultType="long">SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = #{jobCd} AND DELETED_AT IS NULL</select>
+
+    <select id="findSuperAdmins" resultType="long">
+        SELECT DISTINCT u.ADMIN_USER_ID
+          FROM SYS_ADMIN_USER u
+          JOIN SYS_ADMIN_USER_ROLE ur ON ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
+          JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+         WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE' AND r.ROLE_CD = 'SUPER_ADMIN'
+         ORDER BY u.ADMIN_USER_ID
+    </select>
 </mapper>

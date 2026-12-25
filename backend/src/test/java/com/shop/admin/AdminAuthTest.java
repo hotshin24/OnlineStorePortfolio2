@@ -116,7 +116,7 @@ class AdminAuthTest {
     @Autowired WarehouseWorkService work;
     @Autowired DeliveryCompletionService completion;
 
-    long maxSession, maxCode, maxLog, maxHist, maxOrderId, maxShipmentId;
+    long maxSession, maxCode, maxLog, maxHist, maxOrderId, maxShipmentId, maxActionLog;
     List<Map<String, Object>> savedAdmins, savedStock;
 
     @BeforeEach
@@ -126,6 +126,7 @@ class AdminAuthTest {
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         maxHist = max("ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID", "SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST");
+        maxActionLog = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
         maxOrderId = max("ORDER_ID", "ORD_ORDER");
         maxShipmentId = max("SHIPMENT_ID", "DLV_SHIPMENT");
         savedAdmins = jdbc.queryForList("SELECT * FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7, 15, 16, 21, 22)");
@@ -139,6 +140,7 @@ class AdminAuthTest {
 
     @AfterEach
     void restore() {
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxActionLog);
         jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
@@ -154,6 +156,12 @@ class AdminAuthTest {
     }
 
     // ---------------------------------------------------------------- 도우미
+
+    /** 이 시험이 남긴 관리자 21의 작업 로그: 작업:대상 테이블:대상 행 */
+    private List<String> works() {
+        return jdbc.queryForList("SELECT CONCAT(REFERENCE_JSON ->> '$.\"작업\"', ':', TARGET_TABLE_NM, ':', TARGET_ROW_ID) FROM SYS_ADMIN_ACTION_LOG"
+                + " WHERE ADMIN_ACTION_LOG_ID > ? AND ADMIN_USER_ID = 21 ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxActionLog);
+    }
 
     private long max(String col, String table) {
         return jdbc.queryForObject("SELECT COALESCE(MAX(" + col + "), 0) FROM " + table, Long.class);
@@ -308,7 +316,7 @@ class AdminAuthTest {
         long shipmentId = ((Number) JsonPath.read(s.getResponse().getContentAsString(), "$.shipmentId")).longValue();
         long item = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
         MvcResult w = mvc.perform(l.with(post("/api/admin/shipments/" + shipmentId + "/waybills")).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"qty\": 1}], \"boxSizeCd\": \"MEDIUM\"}")).andExpect(status().isCreated()).andReturn();
+                .content("{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"qty\": 1, \"rowVer\": " + itemVer(item) + "}], \"boxSizeCd\": \"MEDIUM\"}")).andExpect(status().isCreated()).andReturn();
         long waybillId = ((Number) JsonPath.read(w.getResponse().getContentAsString(), "$.waybillId")).longValue();
         mvc.perform(l.with(post("/api/admin/waybills/" + waybillId + "/pack-verification")).contentType(MediaType.APPLICATION_JSON)
                 .content(json("methodCd", "BARCODE_SCAN"))).andExpect(status().isNoContent());
@@ -316,6 +324,21 @@ class AdminAuthTest {
 
         assertThat(jdbc.queryForObject("SELECT CONCAT(SHIPMENT_STATUS_CD, ':', UPDATED_BY_TYPE_CD, ':', UPDATED_BY) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?",
                 String.class, shipmentId)).isEqualTo("SHIPPED:ADMIN:21");
+        // 작업마다 작업 로그 1행, 2차 인증 전에 거절된 요청은 남지 않는다 (SY-7 A, STB-85)
+        assertThat(works()).containsExactly("작업 지시:DLV_SHIPMENT_REQUEST:" + req, "출고 생성:DLV_SHIPMENT:" + shipmentId, "송장 발번:DLV_SHIPMENT_WAYBILL:" + waybillId,
+                "포장 확인:DLV_SHIPMENT_WAYBILL:" + waybillId, "출발 확정:DLV_SHIPMENT:" + shipmentId);
+        // 배송 완료 입력과 되돌림도 (AD-42 A). 사유가 빈 요청은 400이고 로그가 없다
+        clock.set(NOW.plusMinutes(10));
+        mvc.perform(l.with(post("/api/admin/waybills/" + waybillId + "/delivery")).contentType(MediaType.APPLICATION_JSON)
+                .content(json("deliveredAt", NOW.plusMinutes(5).toString(), "basisDesc", "택배사 조회 화면"))).andExpect(status().isOk());
+        mvc.perform(l.with(post("/api/admin/waybills/" + waybillId + "/delivery-revert")).contentType(MediaType.APPLICATION_JSON)
+                .content(json("reasonDesc", " "))).andExpect(status().isBadRequest());
+        mvc.perform(l.with(post("/api/admin/waybills/" + waybillId + "/delivery-revert")).contentType(MediaType.APPLICATION_JSON)
+                .content(json("reasonDesc", "다른 송장을 입력함"))).andExpect(status().isOk());
+        assertThat(works()).hasSize(7).endsWith("배송 완료 입력:DLV_SHIPMENT_WAYBILL:" + waybillId, "배송 완료 되돌림:DLV_SHIPMENT_WAYBILL:" + waybillId);
+        assertThat(jdbc.queryForObject("SELECT REFERENCE_JSON ->> '$.\"사유\"' FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID DESC LIMIT 1",
+                String.class, maxActionLog)).isEqualTo("다른 송장을 입력함");
+        clock.set(NOW);
         assertThat(accessLog(21)).containsExactly("LOGIN_SUCCESS:SUCCESS:-", "MFA_SUCCESS:SUCCESS:-");
         assertThat(jdbc.queryForObject("SELECT LAST_LOGIN_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21", LocalDateTime.class)).isEqualTo(NOW);
         // 인증번호 행: 확인 완료, 원문은 저장하지 않음 (해시만)
@@ -525,7 +548,6 @@ class AdminAuthTest {
         });
         String confirmBody = "{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"shortageQty\": 1, \"shortageCauseCd\": \"WAREHOUSE_OMISSION\","
                 + " \"confirmedDamagedQty\": 0}], \"basisDesc\": \"고객 전화: 박스 비어 있음\"}";
-        String reshipBody = "{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"qty\": 1}]}";
 
         Login md = fullLogin("md.kim", 7);
         mvc.perform(md.with(post("/api/admin/waybills/" + waybillId + "/shortage-confirmation")).contentType(MediaType.APPLICATION_JSON).content(confirmBody))
@@ -537,13 +559,18 @@ class AdminAuthTest {
         mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/shortage-confirmation")).contentType(MediaType.APPLICATION_JSON).content(confirmBody))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.orderItems[0].outcomeCd").value("REVERTED"))
                 .andExpect(jsonPath("$.lines[0].confirmedShortageQty").value(1));
+        long seen = jdbc.queryForObject("SELECT ROW_VER FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = ?", Long.class, waybillId);
+        String line = "{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"qty\": 1";
+        String reshipBody = line + ", \"rowVer\": " + seen + "}]}";
+        mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(line + "}]}"))
+                .andExpect(status().isBadRequest());   // 화면에서 본 행 버전은 필수 (STB-94)
         mvc.perform(bsn.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(reshipBody))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
         mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(reshipBody))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.shipmentRequestKeyVal").value("MISSING:" + waybillId + ":1"))
                 .andExpect(jsonPath("$.shipmentRequestStatusCd").value("READY"));
         mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(reshipBody))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RESHIP_QTY_EXCEEDED"));
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROW_VERSION_CONFLICT"));   // 같은 요청이 다시 옴 (STB-94)
         assertThat(jdbc.queryForObject("SELECT CONCAT(UPDATED_BY_TYPE_CD, ':', UPDATED_BY) FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = ?", String.class, waybillId))
                 .isEqualTo("ADMIN:21");
     }
@@ -780,5 +807,9 @@ class AdminAuthTest {
             jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE ADMIN_USER_ID > ?", before);   // 인증번호 발송 행 (IM-233 A)
             jdbc.update("DELETE FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID > ?", before);
         }
+    }
+
+    private long itemVer(long shipmentRequestItemId) {
+        return jdbc.queryForObject("SELECT ROW_VER FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, shipmentRequestItemId);
     }
 }

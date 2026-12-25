@@ -39,7 +39,7 @@ public class SizeTools {
 
     private ProductDetail detail(String styleNo) { return ToolKit.visible(products, SalesChannel.PC, styleNo); }
 
-    /** 고객 화면은 영어라 세트의 구성품 번호도 영어로 */
+    /** 고객 화면은 영어라 세트의 구성품 번호도 영어로. 실측은 화면의 표와 같은 상품 실측만 쓴다: 컬러별 예외(colors[].sizeMeasurementJson)는 화면과 표시 기록이 담기 전까지 쓰지 않는다 */
     private List<Map<String, Object>> measurements(ProductDetail d) {
         List<Map<String, Object>> all = Measurements.read(d.sizeMeasurementJson, p -> english("MEASUREMENT_PART", p));
         all.forEach(m -> m.computeIfPresent("piece", (k, v) -> "Piece " + v.toString().replace("번 구성품", "")));

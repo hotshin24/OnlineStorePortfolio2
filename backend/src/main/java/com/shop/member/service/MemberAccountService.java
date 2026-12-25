@@ -2,6 +2,7 @@ package com.shop.member.service;
 
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
+import com.shop.common.code.CodeCache;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
 import com.shop.common.history.DataChangeLog;
@@ -46,14 +47,12 @@ import java.util.Set;
 @Service
 public class MemberAccountService {
 
-    /** 본인 탈퇴 사유 14개 (C-153 B, C-156 A: CHECK에 열거하지 않고 앱이 공통코드 값으로 검증, 공통코드 시드 전이라 상수) */
-    static final Set<String> SELF_REASONS = Set.of("LOW_USAGE", "PRICE_BENEFIT_DISSATISFACTION", "PRODUCT_DISSATISFACTION",
-            "SIZE_FIT_DISSATISFACTION", "PRODUCT_ASSORTMENT_LACK", "DELIVERY_DISSATISFACTION", "RETURN_REFUND_DISSATISFACTION",
-            "SERVICE_DISSATISFACTION", "APP_WEB_INCONVENIENCE", "SWITCH_TO_OTHER_MALL", "PRIVACY_CONCERN", "TOO_MANY_NOTIFICATIONS",
-            "REJOIN_PLANNED", "OTHER");
+    /** 탈퇴 사유: CHECK에 열거하지 않고 공통코드의 사용 중인 값으로 확인한다 (C-156 A, CM-12 A). ADMIN_으로 시작하는 값은 직권 탈퇴 전용이다 (C-131 A) */
+    static final String REASON_GROUP = "MEMBER_WITHDRAWAL_REASON", ADMIN_ONLY = "ADMIN_";
     static final String MEMBER = "MBR_MEMBER";
     static final String STATUS = "MEMBER_STATUS_CD";
 
+    private final CodeCache codes;
     private final MemberAccountMapper mapper;
     private final MemberMapper members;
     private final LoginAccountMapper accounts;
@@ -74,7 +73,8 @@ public class MemberAccountService {
     public MemberAccountService(MemberAccountMapper mapper, MemberMapper members, LoginAccountMapper accounts, StatusHistory history,
                                 DataChangeLog changes, NotificationService notifications, FieldCipher cipher, Hasher hasher,
                                 PasswordEncoder passwords, MemberPolicy props, MemberPasswordPolicy policy, IdentityVerificationService idv,
-                                OrderMemberSupport orders, PaymentMemberSupport payments, Clock clock) {
+                                OrderMemberSupport orders, PaymentMemberSupport payments, CodeCache codes, Clock clock) {
+        this.codes = codes;
         this.mapper = mapper;
         this.members = members;
         this.accounts = accounts;
@@ -159,7 +159,7 @@ public class MemberAccountService {
                                              String reasonCd, String reasonDesc) {
         boolean self = actor.type() == com.shop.common.actor.ActorType.MEMBER;
         String desc = reasonDesc == null || reasonDesc.isBlank() ? null : reasonDesc.strip();
-        if (reasonCd != null && !SELF_REASONS.contains(reasonCd))
+        if (reasonCd != null && (reasonCd.startsWith(ADMIN_ONLY) || !codes.selectable(REASON_GROUP, reasonCd)))
             throw new BusinessException(ErrorCode.WITHDRAWAL_REASON_INVALID, "없는 탈퇴 사유입니다: " + reasonCd);
         if ("OTHER".equals(reasonCd) && desc == null)
             throw new BusinessException(ErrorCode.WITHDRAWAL_REASON_INVALID, "기타를 고르면 내용을 입력하세요.");
@@ -222,7 +222,7 @@ public class MemberAccountService {
 
     /**
      * @param prompt                이번 조회에서 철회 안내를 띄울지 (첫 조회 한 번만)
-     * @param pendingTransactionCnt 끝나지 않은 거래 수(진행 중 주문 상품 + 완료되지 않은 환불 요청). 0이 아니면 확정 배치가 확정을 미룬다 (C-297 A)
+     * @param pendingTransactionCnt 끝나지 않은 거래 수(진행 중이거나 반품이 끝나지 않은 주문 상품 + 완료되지 않은 환불 요청). 0이 아니면 확정 배치가 확정을 미룬다 (C-297 A)
      */
     public record WithdrawalView(String memberStatusCd, LocalDateTime requestedAt, LocalDateTime scheduledAt, boolean revocable, boolean prompt,
                                  int pendingTransactionCnt) {}

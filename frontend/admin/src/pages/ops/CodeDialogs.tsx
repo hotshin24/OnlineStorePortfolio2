@@ -42,7 +42,7 @@ export function GroupDialog({ g, onClose, onDone }: { g: CodeGroupDetail; onClos
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <Text label="이름" value={nm} set={setNm} max={50} required />
         <Text label="영문 이름" value={en} set={setEn} max={100} required />
-        <MemoField label="설명" value={desc} onChange={setDesc} maxLength={500} />
+        <MemoField label="설명" value={desc} onChange={setDesc} maxLength={1000} />
         <SelectField label="사용 여부" value={use} onChange={setUse} list={YN} disabled={groupLocked(g)} />
         {groupLocked(g) && <p className={form.small}>업무 CHECK에 쓰거나 정책 그룹이라 사용 여부는 Flyway로만 바꿉니다 (CM-19 A).</p>}
         {m.isError && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
