@@ -248,6 +248,7 @@ class ReceiptIndependentTest {
                 long sku = r.nextBoolean() ? M : L;
                 P p = m.get(sku);
                 int op = r.nextInt(10);
+                boolean failed = false;
                 try {
                     if (op <= 3) {                                             // 새 입고: 예정보다 많이 세기도 한다
                         int left = p.planned - p.received;
@@ -272,6 +273,7 @@ class ReceiptIndependentTest {
                             insp.put(in, new Object[]{rc, s, n, b});
                         } else if (op == 7) {                                  // 입고 정정
                             int q = r.nextInt(g[0] + 6);
+                            if (q < g[1] + g[2]) continue;                     // correctBelowInspected가 따로 본다
                             boolean ok = g[0] > 0 && q != g[0] && q >= g[1] + g[2] && x.received - g[0] + q <= x.planned && !x.canceled;
                             boolean did = attempt(at, ok, () -> receipts.correct(rc, "잘못 셈", List.of(new ReceiptService.Corrected(plan(no, s), q))));
                             if (did) { x.received += q - g[0]; g[0] = q; if (q == 0) { done.remove(rc); } }
@@ -291,13 +293,16 @@ class ReceiptIndependentTest {
                             p.planned = p.received;
                         }
                     }
+                } catch (AssertionError | RuntimeException x) {
+                    failed = true;
+                    throw x;
                 } finally {
-                    for (long k : List.of(M, L)) {
+                    if (!failed) for (long k : List.of(M, L)) {
                         P z = m.get(k); int[] st = stock(k), b0 = base.get(k);
                         assertThat(List.of(st[0] - b0[0], st[1] - b0[1], st[2] - b0[2])).as(at + " 재고(정상, 불량, 검수 대기) 상품 " + k).isEqualTo(List.of(z.normal, z.bad, z.received - z.normal - z.bad));
                         assertThat(jdbc.queryForObject("SELECT RECEIVED_QTY FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = ?", Integer.class, plan(no, k))).as(at + " 받은 수").isEqualTo(z.received);
                     }
-                    assertConsistent(no);
+                    if (!failed) assertConsistent(no);
                 }
             }
         }
@@ -325,13 +330,28 @@ class ReceiptIndependentTest {
     }
 
     @Test
-    @DisplayName("[23] 정상 10개로 끝낸 검수를 정정으로 불량 3개로 바꾸면 사진이 있어야 한다 (처음 검수와 같은 기준)")
+    @DisplayName("[23] 정정으로 새로 생긴 불량은 사진을 올리기 전에는 매일 검증에 나오고, 결과 통지가 막힌다")
     void correctionNeedsPhoto() {
         String no = confirmed(supplier("LARGE"), 20, 20);
         String rc = receive(no, Map.of(M, 10));
         String in = inspect(no, rc, M, 10, 0);
         long line = jdbc.queryForList(LIVE, Long.class, in, in).getFirst();
-        code(() -> inspections.correct(in, "불량을 놓침", List.of(new ReceiptInspectionService.Corrected(line, 7, 3, Map.of("STAIN", 3)))), ErrorCode.RECEIPT_STATE_CONFLICT);
+        as(() -> inspections.correct(in, "불량을 놓침", List.of(new ReceiptInspectionService.Corrected(line, 7, 3, Map.of("STAIN", 3)))));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_RECEIPT_INSPECTION_LINE l WHERE l.DEFECTIVE_QTY > 0 AND l.DEFECT_PHOTO_JSON IS NULL AND l.RECEIPT_INSPECTION_LINE_ID > ?", Integer.class, line)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("[23] 두 번에 나눠 받아 처음 입고만 다 검수했을 때, 처음 입고를 검수한 수보다 적게 고치지 못한다 (둘째 입고의 검수 전 수량으로 메워지면 안 됨)")
+    void correctBelowInspected() {
+        String no = confirmed(supplier("LARGE"), 40, 20);
+        String a = receive(no, Map.of(M, 10)), b = receive(no, Map.of(M, 10));
+        inspect(no, a, M, 10, 0);
+        try {
+            as(() -> receipts.correct(a, "잘못 셈", List.of(new ReceiptService.Corrected(plan(no, M), 0))));
+        } catch (BusinessException e) { return; }
+        String then;
+        try { inspect(no, b, M, 10, 0); then = "둘째 입고는 검수됨"; } catch (BusinessException e) { then = "둘째 입고의 10개를 검수할 수 없음: " + e.getMessage(); }
+        throw new AssertionError("검수를 마친 10개 입고가 0개로 정정됨. 그 뒤 " + then);
     }
 
     @Test
