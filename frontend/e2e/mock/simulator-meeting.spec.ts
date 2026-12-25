@@ -594,3 +594,17 @@ for (const [name, status, statuses, reading] of [
     expect(broken).toEqual([]);
     await noOverflow(page);
   });
+
+test("회의실: 끝난 에이전트의 값은 종합을 기다리지 않고 바로 지표가 된다. 옵션이 셋만 와도 전체 재고는 서버의 합계다", async ({ page }) => {
+  await adminSession(page, [], ROOM);
+  const facts = [{ styleNo: SB, styleNm: "Loafer Bag", unit: "개", stock: { options: [{ color: "Brown", size: "L", qty: 3 }, { color: "Navy", size: "S", qty: 20 }, { color: "Khaki", size: "S", qty: 38 }], totalQty: 254, optionCnt: 10, readAt: "2026-12-26T10:00:00" } }];
+  await fakeAi(page, "admin", [{ status: "RUNNING", children: [part("PRICE_REVIEW", "가격 결재 도우미", "RUNNING"), { ...part("OPERATIONS_ASSISTANT", "운영 도우미", "SUCCEEDED", done("", "조회했습니다.")), reading: { state: "COMPLETE", writing: "DONE", reasons: [] }, facts }] }]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByRole("listitem", { name: "재고·운영 에이전트" })).toContainText("3개Brown L 주문 가능 재고");
+  const kpi = page.getByRole("region", { name: "핵심 지표" });
+  await expect(kpi).toContainText("모든 옵션 254개");
+  await expect(kpi, "아직 오지 않은 부분").toContainText("가격 변경 요청결과를 기다리는 중");
+  await expect(page.getByRole("heading", { name: "종합 보고서" })).toHaveCount(0);
+});

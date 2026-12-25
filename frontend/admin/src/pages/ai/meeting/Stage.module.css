@@ -763,3 +763,22 @@
     height: 48px;
   }
 }
+
+/* 접힌 앞 회차는 한 줄. 온전한 결론은 펼치면 보고서에 있다 */
+@container room (min-width: 1140px) {
+  .past > summary {
+    flex-wrap: nowrap;
+  }
+
+  .past > summary > .ask {
+    flex: none;
+  }
+
+  .past > summary > .gist {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
