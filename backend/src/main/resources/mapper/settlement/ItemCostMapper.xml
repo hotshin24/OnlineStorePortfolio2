@@ -3,6 +3,9 @@
 <!-- 품목 월 원가 (WC-45 A). 판매 상품만 다룬다. 사은품과 운영자재는 원장이 따로라 다음에 잇는다 -->
 <mapper namespace="com.shop.settlement.ItemCostMapper">
 
+    <!-- 분실을 우리가 안 때. 택배사가 지난달의 분실을 이번 달에 알려 주면 이번 달의 기타다. 마감한 달의 숫자가 뒤늦게 달라지지 않는다 (WC-463 A와 같은 기준) -->
+    <sql id="lostKnownAt">COALESCE((SELECT MIN(e.STATUS_DECIDED_AT) FROM DLV_SHIPMENT_TRACKING_EVENT e WHERE e.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID AND e.WAYBILL_STATUS_CD = 'LOST' AND e.STATUS_DECISION_CD = 'APPLIED'), w.STATUS_EVENT_OCCURRED_AT)</sql>
+
     <select id="lockOpenClosing" resultType="long">
         SELECT SETTLEMENT_CLOSING_ID FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = #{ym} AND SETTLEMENT_CLOSING_STATUS_CD = 'OPEN' FOR UPDATE
     </select>
@@ -20,7 +23,7 @@
           FROM SCM_SETTLEMENT_OPENING_BALANCE WHERE OPENING_BALANCE_TYPE_CD = 'ITEM_COST' AND OPENING_BALANCE_STATUS_CD = 'APPROVED' AND SKU_ID IS NOT NULL AND BASE_DT = #{day}
     </select>
 
-    <!-- 임시 원가도 0보다 크면 쓴다. 임시가 남은 달은 마감을 따로 막는다(PROVISIONAL_RECEIPT). 기초 재고와 세트 전환으로 들어온 것은 원가 행이 없어 모르는 원가다 -->
+    <!-- 임시 원가도 0보다 크면 쓴다. 임시가 남은 달은 마감을 따로 막는다(PROVISIONAL_RECEIPT). 기초 재고는 원가 행이 없어 모르는 원가다. 세트 풀기와 되묶기는 세트와 구성품을 모두 기타로 센다 -->
     <select id="findInbounds" resultType="com.shop.settlement.ItemCostMapper$InboundRow">
         SELECT x.SKU_ID, SUM(x.QTY) QTY, x.UNIT_COST_AMT
           FROM (SELECT s.SKU_ID, g.PHYSICAL_TOTAL_DELTA_QTY QTY,
@@ -30,7 +33,7 @@
                               ORDER BY k.COST_STATUS_CD = 'CONFIRMED' DESC, k.RECEIPT_COST_ID DESC LIMIT 1) END UNIT_COST_AMT
                   FROM INV_STOCK_LEDGER g JOIN INV_STOCK s ON s.STOCK_ID = g.STOCK_ID
                  WHERE g.BUSINESS_DT &gt;= #{first} AND g.BUSINESS_DT &lt; #{next}
-                   AND g.STOCK_LEDGER_REASON_CD IN ('PRODUCTION_INBOUND', 'OPENING_STOCK', 'SET_BREAKDOWN_IN', 'SET_ASSEMBLY_IN')) x
+                   AND g.STOCK_LEDGER_REASON_CD IN ('PRODUCTION_INBOUND', 'OPENING_STOCK')) x
          GROUP BY x.SKU_ID, x.UNIT_COST_AMT HAVING SUM(x.QTY) &lt;&gt; 0
     </select>
 
@@ -42,7 +45,7 @@
                -SUM(IF(g.STOCK_LEDGER_REASON_CD = 'RESHIP_SHIPMENT', g.PHYSICAL_TOTAL_DELTA_QTY, 0)) RESHIPPED_QTY
           FROM INV_STOCK_LEDGER g JOIN INV_STOCK s ON s.STOCK_ID = g.STOCK_ID
          WHERE g.BUSINESS_DT &gt;= #{first} AND g.BUSINESS_DT &lt; #{next} AND g.PHYSICAL_TOTAL_DELTA_QTY &lt;&gt; 0
-           AND g.STOCK_LEDGER_REASON_CD NOT IN ('PRODUCTION_INBOUND', 'OPENING_STOCK', 'SET_BREAKDOWN_IN', 'SET_ASSEMBLY_IN', 'TRANSFER_OUT', 'TRANSFER_IN')
+           AND g.STOCK_LEDGER_REASON_CD NOT IN ('PRODUCTION_INBOUND', 'OPENING_STOCK', 'TRANSFER_OUT', 'TRANSFER_IN')
          GROUP BY s.SKU_ID
     </select>
 
@@ -86,7 +89,7 @@
                LEAST(s.FIRST_QTY, o.KEPT_QTY + COALESCE(f.ALL_QTY - f.BY_THEN_QTY, 0)) OWED_QTY,
                COALESCE((SELECT SUM(i.NET_SHIPPED_QTY) FROM DLV_SHIPMENT_REQUEST q JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ID = q.SHIPMENT_REQUEST_ID AND r.SKU_ID = s.SKU_ID
                            JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_REQUEST_ITEM_ID = r.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = i.SHIPMENT_WAYBILL_ID
-                          WHERE q.ORDER_ID = s.ORDER_ID AND w.SHIPMENT_WAYBILL_STATUS_CD = 'LOST' AND w.STATUS_EVENT_OCCURRED_AT &lt; #{next}), 0) LOST_QTY
+                          WHERE q.ORDER_ID = s.ORDER_ID AND w.SHIPMENT_WAYBILL_STATUS_CD = 'LOST' AND <include refid="lostKnownAt"/> &lt; #{next}), 0) LOST_QTY
           FROM sent s JOIN ordered o ON o.ORDER_ID = s.ORDER_ID AND o.SKU_ID = s.SKU_ID
           LEFT JOIN booked b ON b.ORDER_ID = s.ORDER_ID AND b.SKU_ID = s.SKU_ID LEFT JOIN refunded f ON f.ORDER_ID = s.ORDER_ID AND f.SKU_ID = s.SKU_ID
         HAVING OWED_QTY &gt; RETURNED_QTY + SOLD_QTY
@@ -121,7 +124,7 @@
     <select id="findLost" resultType="com.shop.settlement.ItemCostMapper$MoveRow">
         SELECT r.SKU_ID, SUM(i.NET_SHIPPED_QTY) DELTA_QTY
           FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID
-         WHERE w.SHIPMENT_WAYBILL_STATUS_CD = 'LOST' AND w.STATUS_EVENT_OCCURRED_AT &gt;= #{first} AND w.STATUS_EVENT_OCCURRED_AT &lt; #{next} AND r.SKU_ID IS NOT NULL
+         WHERE w.SHIPMENT_WAYBILL_STATUS_CD = 'LOST' AND <include refid="lostKnownAt"/> &gt;= #{first} AND <include refid="lostKnownAt"/> &lt; #{next} AND r.SKU_ID IS NOT NULL
          GROUP BY r.SKU_ID HAVING SUM(i.NET_SHIPPED_QTY) &lt;&gt; 0
     </select>
 

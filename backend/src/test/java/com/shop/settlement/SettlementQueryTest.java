@@ -149,7 +149,8 @@ class SettlementQueryTest {
     void actionsAndMissing() {
         assertThat(service.closing("2031-10", List.of("SCM_SETTLEMENT_CLOSING:READ")).actions()).isEmpty();
         assertThat(service.closing("2031-10", List.of("SCM_SETTLEMENT_CLOSING:WRITE")).actions()).containsOnlyKeys("preClose");
-        assertThat(service.closing("2031-10", ALL).actions()).containsOnlyKeys("preClose", "close", "handOver", "cancelClose", "finalize").doesNotContainValue(null);
+        assertThat(service.closing("2031-10", ALL).actions()).containsOnlyKeys("preClose", "close", "handOver", "cancelClose", "finalize")
+                .satisfies(m -> assertThat(m.entrySet().stream().filter(e -> e.getValue() == null).map(java.util.Map.Entry::getKey).toList()).as("미마감인 달은 가마감만").containsExactly("preClose"));
         assertCode(() -> service.closing("2031-11", ALL), ErrorCode.SETTLEMENT_NOT_FOUND);
         assertCode(() -> service.closing("203110", ALL), ErrorCode.SETTLEMENT_INVALID);
         assertCode(() -> service.closings("20a1"), ErrorCode.SETTLEMENT_INVALID);

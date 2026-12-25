@@ -28,6 +28,8 @@ public final class SettlementViews {
         public int openDifferenceCnt, olderOpenDifferenceCnt, unknownCostItemCnt, estimatedCostItemCnt, provisionalReceiptCnt, pendingAdjustmentCnt, pendingOpeningBalanceCnt, journalRowCnt;
         public long openDifferenceAmt, debitTotalAmt, creditTotalAmt;
         public LocalDateTime calculatedAt;
+        /** 같은 달의 재고 월 마감. 재고 월 마감 기능이 없으면 null */
+        public Boolean inventoryClosed;
     }
 
     public record Check(String checkCd, String levelCd, String messageCn) {}

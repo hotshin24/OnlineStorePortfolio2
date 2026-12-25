@@ -5,6 +5,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.settlement.SettlementMapper.DifferenceWrite;
 import com.shop.settlement.SettlementViews.*;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 월 마감 화면과 대사 차이 화면의 조회, 차이 건의 맡기와 해결 (IM-1602 A, IM-1606 A). 마감 상태를 바꾸는 일은 월 집계와 함께 만든다.
+ * 월 마감 화면과 대사 차이 화면의 조회, 차이 건의 맡기와 해결 (IM-1602 A, IM-1606 A). 마감 상태는 SettlementClosingService가 바꾼다.
  * 막는 까닭은 여기 한 곳에서 정하고, 마감을 만들 때도 같은 checks를 쓴다.
  */
 @Service
@@ -37,8 +38,10 @@ public class SettlementQueryService {
     private final SettlementMapper mapper;
     private final SettlementSource source;
     private final Clock clock;
+    private final ObjectProvider<InventoryClosingStatus> inventoryClosing;
 
-    public SettlementQueryService(SettlementMapper mapper, SettlementSource source, Clock clock) {
+    public SettlementQueryService(SettlementMapper mapper, SettlementSource source, Clock clock, ObjectProvider<InventoryClosingStatus> inventoryClosing) {
+        this.inventoryClosing = inventoryClosing;
         this.mapper = mapper;
         this.source = source;
         this.clock = clock;
@@ -61,17 +64,26 @@ public class SettlementQueryService {
                 r.handedOverAt(), r.handedOverByAdminNm(), r.finalizedAt(), r.finalizedByAdminNm(), r.openDifferenceCnt(), r.blockCnt(), r.closeCancelCnt(), c.rowVer, c.closingNoteCn, c.closeCancelReasonCn,
                 f.calculatedAt, f.openDifferenceAmt, f.unknownCostItemCnt, f.provisionalReceiptCnt, f.estimatedCostItemCnt, f.pendingAdjustmentCnt, f.pendingOpeningBalanceCnt, checks,
                 mapper.findRevenues(c.closingYm), mapper.findBalances(c.closingYm), mapper.findVats(c.closingYm), mapper.findJournals(c.settlementClosingId), f.debitTotalAmt, f.creditTotalAmt,
-                mapper.findClosingHistory(c.settlementClosingId), closingActions(permissions));
+                mapper.findClosingHistory(c.settlementClosingId), closingActions(c, checks, permissions));
     }
 
-    /** 마감 상태를 바꾸는 일은 아직 없다. 권한이 있는 단추는 까닭과 함께 막아 둔다 */
-    private static Map<String, String> closingActions(List<String> permissions) {
-        String why = "월 집계와 마감 처리를 만드는 중이라 아직 할 수 없습니다.";
+    /** 권한이 있는 단추만. 값은 막는 까닭이고 null이면 할 수 있다. 앞뒤 달과 가마감한 사람은 누를 때 서버가 다시 본다 */
+    private static Map<String, String> closingActions(Closing c, List<Check> checks, List<String> permissions) {
+        String st = c.settlementClosingStatusCd, not = "지금 상태에서는 할 수 없습니다.";
         Map<String, String> m = new LinkedHashMap<>();
-        if (permissions.contains(CLOSING + ":WRITE")) m.put("preClose", why);
-        if (permissions.contains(CLOSING + ":APPROVE")) for (String k : List.of("close", "handOver", "cancelClose", "finalize")) m.put(k, why);
+        if (permissions.contains(CLOSING + ":WRITE")) m.put("preClose", "OPEN".equals(st) ? null : not);
+        if (!permissions.contains(CLOSING + ":APPROVE")) return m;
+        m.put("close", !"PRE_CLOSED".equals(st) ? "가마감한 달만 마감할 수 있습니다." : checks.stream().filter(k -> "CLOSE".equals(k.levelCd())).map(Check::messageCn).findFirst().orElse(null));
+        m.put("handOver", !"CLOSED".equals(st) ? "마감한 달만 넘길 수 있습니다." : c.handedOverAt != null ? "이미 회계에 넘겼습니다." : null);
+        m.put("cancelClose", !"CLOSED".equals(st) ? not : c.handedOverAt != null ? "회계에 넘긴 달은 취소할 수 없습니다." : null);
+        m.put("finalize", !"CLOSED".equals(st) ? not : c.handedOverAt == null ? "회계에 넘긴 달만 확정할 수 있습니다." : null);
         return m;
     }
+
+    /** 마감하는 트랜잭션이 달을 잠근 뒤 다시 보는 까닭 */
+    List<Check> checksNow(String ym) { return checks(mapper.findClosing(ym), facts(ym)); }
+
+    int openDifferenceCnt(String ym) { return facts(ym).openDifferenceCnt; }
 
     @Transactional(readOnly = true)
     public ItemCostPage itemCosts(String ym, String status, int page, int size) {
@@ -89,7 +101,8 @@ public class SettlementQueryService {
      */
     static List<Check> checks(Closing c, Facts f) {
         List<Check> out = new ArrayList<>();
-        out.add(new Check("INVENTORY_CLOSING", "CLOSE", "같은 달의 재고 월 마감이 끝났는지 아직 확인할 수 없습니다. 재고 월 마감 기능이 이어진 뒤에 마감할 수 있습니다."));
+        out.add(f.inventoryClosed == null ? new Check("INVENTORY_CLOSING", "CLOSE", "같은 달의 재고 월 마감이 끝났는지 아직 확인할 수 없습니다. 재고 월 마감 기능이 이어진 뒤에 마감할 수 있습니다.")
+                : f.inventoryClosed ? new Check("INVENTORY_CLOSING", "OK", "같은 달의 재고 월 마감이 끝났습니다.") : new Check("INVENTORY_CLOSING", "CLOSE", "같은 달의 재고 월 마감을 먼저 끝내야 합니다."));
         out.add(f.unknownCostItemCnt > 0 ? new Check("UNKNOWN_COST", "CLOSE", "원가를 모르는 품목이 " + f.unknownCostItemCnt + "개 있습니다. 가마감까지만 할 수 있습니다.")
                 : new Check("UNKNOWN_COST", "OK", "원가를 모르는 품목이 없습니다."));
         if (f.estimatedCostItemCnt > 0) out.add(new Check("ESTIMATED_COST", "NOTE", "승인된 추정 원가를 쓴 품목이 " + f.estimatedCostItemCnt + "개 있습니다. 보고서에 추정이라고 표시합니다."));
@@ -107,8 +120,11 @@ public class SettlementQueryService {
     }
 
     private Facts facts(String ym) {
-        LocalDate first = YearMonth.of(Integer.parseInt(ym.substring(0, 4)), Integer.parseInt(ym.substring(4))).atDay(1);
-        return mapper.findFacts(ym, first, first.plusMonths(1));
+        YearMonth m = YearMonth.of(Integer.parseInt(ym.substring(0, 4)), Integer.parseInt(ym.substring(4)));
+        Facts f = mapper.findFacts(ym, m.atDay(1), m.plusMonths(1).atDay(1));
+        InventoryClosingStatus inventory = inventoryClosing.getIfAvailable();
+        f.inventoryClosed = inventory == null ? null : inventory.closed(m);
+        return f;
     }
 
     /** 마감한 달의 차이 건수는 마감할 때 적어 둔 수가 아니라 지금 남은 수다. 화면이 같은 뜻으로 읽게 한다 */

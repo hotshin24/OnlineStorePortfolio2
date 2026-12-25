@@ -1,0 +1,177 @@
+package com.shop.settlement;
+
+import com.shop.TestcontainersConfiguration;
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
+import com.shop.common.persistence.RowVersionConflictException;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import java.time.YearMonth;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.Supplier;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** 정산 달의 상태 바꾸기. 재고가 없는 달(시험 자료는 2026-11부터)을 써서 원가 계산과 섞이지 않게 한다. 재고 월 마감은 시험용으로 답한다 */
+@SpringBootTest
+@ActiveProfiles("testdata")
+@Import({TestcontainersConfiguration.class, SettlementClosingTest.Inventory.class})
+class SettlementClosingTest {
+
+    static volatile boolean inventoryClosed;
+
+    @TestConfiguration
+    static class Inventory {
+        @Bean InventoryClosingStatus inventoryClosingStatus() { return m -> inventoryClosed; }
+    }
+
+    static final YearMonth SEP = YearMonth.of(2026, 9), OCT = YearMonth.of(2026, 10);
+    static final long STAFF = 1, APPROVER = 2, OTHER = 3;
+
+    @Autowired SettlementClosingService service;
+    @Autowired SettlementQueryService query;
+    @Autowired JdbcTemplate jdbc;
+
+    @BeforeEach
+    void months() {
+        clear();
+        inventoryClosed = true;
+        for (String ym : List.of("202609", "202610")) jdbc.update("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'TEST')", ym);
+        for (YearMonth m : List.of(SEP, OCT)) for (String side : List.of("DEBIT", "CREDIT")) journal(m, side, "1000");
+    }
+
+    @AfterEach
+    void clear() {
+        jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_SETTLEMENT_MONTHLY_CLOSING'");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE DIFFERENCE_KEY_VAL = 'S20:CLOSING'");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_RUN WHERE PERIOD_START_DT = '2026-09-01'");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_JOURNAL_SUMMARY");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_CLOSING");
+    }
+
+    void journal(YearMonth m, String side, String accountNo) {
+        jdbc.update("INSERT INTO SCM_SETTLEMENT_JOURNAL_SUMMARY (SETTLEMENT_CLOSING_ID, ACCOUNT_CD, DEBIT_CREDIT_CD, JOURNAL_LINE_SN, EXTERNAL_ACCOUNT_NO, JOURNAL_AMT, JOURNAL_SOURCE_CD, CALCULATED_AT,"
+                + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'LOSS', ?, ?, ?, 500, 'ADJUSTMENT', NOW(6), 'SYSTEM', 'TEST')", id(m), side, "DEBIT".equals(side) ? 1 : 2, accountNo);
+    }
+
+    void openDifference() {
+        jdbc.update("INSERT INTO SCM_SETTLEMENT_RECONCILIATION_RUN (RECONCILIATION_KIND_CD, PERIOD_START_DT, PERIOD_END_DT, SETTLEMENT_RUN_STATUS_CD, STARTED_AT, FINISHED_AT, EXECUTED_BY_ADMIN_USER_ID,"
+                + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('PG_FEE', '2026-09-01', '2026-09-30', 'COMPLETED', NOW(6), NOW(6), 1, 'SYSTEM', 'TEST')");
+        jdbc.update("INSERT INTO SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE (SETTLEMENT_RUN_ID, LAST_SETTLEMENT_RUN_ID, DIFFERENCE_TYPE_CD, DIFFERENCE_AMT, OUR_AMT, COUNTERPART_AMT, DIFFERENCE_KEY_VAL,"
+                + " FIRST_DETECTED_AT, LAST_DETECTED_AT, CREATED_BY_TYPE_CD, CREATED_BY) SELECT MAX(SETTLEMENT_RUN_ID), MAX(SETTLEMENT_RUN_ID), 'AMOUNT_MISMATCH', 5, 0, 5, 'S20:CLOSING', NOW(6), NOW(6), 'SYSTEM', 'TEST'"
+                + " FROM SCM_SETTLEMENT_RECONCILIATION_RUN WHERE PERIOD_START_DT = '2026-09-01'");
+    }
+
+    static String ym(YearMonth m) { return ItemCostService.ym(m); }
+
+    long id(YearMonth m) { return jdbc.queryForObject("SELECT SETTLEMENT_CLOSING_ID FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = ?", Long.class, ym(m)); }
+
+    long ver(YearMonth m) { return jdbc.queryForObject("SELECT ROW_VER FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = ?", Long.class, ym(m)); }
+
+    String status(YearMonth m) { return jdbc.queryForObject("SELECT SETTLEMENT_CLOSING_STATUS_CD FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = ?", String.class, ym(m)); }
+
+    static <T> T as(long admin, Supplier<T> c) { return ActorContext.callAs(Actor.admin(admin), c); }
+
+    void preClose(YearMonth m) throws Exception { as(STAFF, () -> service.preClose(m, STAFF, ver(m))); }
+
+    void close(YearMonth m) throws Exception { as(APPROVER, () -> service.close(m, APPROVER, null, ver(m))); }
+
+    static void refused(ThrowingCallable c, String message) {
+        assertThatThrownBy(c).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.SETTLEMENT_STATE)).hasMessageContaining(message);
+    }
+
+    @Test
+    @DisplayName("가마감 → 마감 → 취소 → 마감 → 회계 전달 → 결산 확정. 상태 이력이 모두 남고, 넘긴 뒤에는 취소하지 못함")
+    void wholeWay() throws Exception {
+        preClose(SEP);
+        close(SEP);
+        assertThatThrownBy(() -> as(APPROVER, () -> service.cancelClose(SEP, APPROVER, " ", ver(SEP)))).hasMessageContaining("까닭");
+        as(APPROVER, () -> service.cancelClose(SEP, APPROVER, "청구서를 다시 확인", ver(SEP)));
+        assertThat(status(SEP)).isEqualTo("PRE_CLOSED");
+        close(SEP);
+        refused(() -> as(APPROVER, () -> service.finalizeMonth(SEP, APPROVER, ver(SEP))), "회계에 넘긴 달만");
+        as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP)));
+        refused(() -> as(APPROVER, () -> service.cancelClose(SEP, APPROVER, "늦음", ver(SEP))), "회계에 넘긴 달은");
+        refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP))), "이미");
+        as(APPROVER, () -> service.finalizeMonth(SEP, APPROVER, ver(SEP)));
+        assertThat(jdbc.queryForList("SELECT CONCAT(BEFORE_STATUS_CD, '>', AFTER_STATUS_CD) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_SETTLEMENT_MONTHLY_CLOSING' ORDER BY STATUS_HIST_ID", String.class))
+                .containsExactly("OPEN>PRE_CLOSED", "PRE_CLOSED>CLOSED", "CLOSED>PRE_CLOSED", "PRE_CLOSED>CLOSED", "CLOSED>FINALIZED");
+        assertThat(query.closing("2026-09", List.of("SCM_SETTLEMENT_CLOSING:APPROVE")).actions().values()).doesNotContainNull();
+    }
+
+    @Test
+    @DisplayName("차례와 사람: 앞 달부터, 가마감한 사람은 승인 못 함, 뒤 달이 마감됐으면 앞 달 취소 못 함, 끝나지 않은 달은 가마감 못 함, 옛 화면은 거절")
+    void orderAndPeople() throws Exception {
+        refused(() -> preClose(OCT), "앞 달(202609)을 먼저 가마감");
+        preClose(SEP);
+        preClose(OCT);
+        refused(() -> close(OCT), "앞 달(202609)을 먼저 마감");
+        refused(() -> as(STAFF, () -> service.close(SEP, STAFF, null, ver(SEP))), "가마감한 사람은");
+        long old = ver(SEP);
+        close(SEP);
+        assertThatThrownBy(() -> as(OTHER, () -> service.cancelClose(SEP, OTHER, "옛 화면", old))).isInstanceOf(RowVersionConflictException.class);
+        close(OCT);
+        refused(() -> as(APPROVER, () -> service.cancelClose(SEP, APPROVER, "앞 달만", ver(SEP))), "뒤의 달(202610)부터");
+        jdbc.update("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('209901', 'SYSTEM', 'TEST')");
+        refused(() -> preClose(YearMonth.of(2099, 1)), "그 달이 끝난 뒤에");
+    }
+
+    @Test
+    @DisplayName("막는 것: 재고 월 마감 전, 차변과 대변이 다름. 남은 차이는 까닭을 적어야 하고 건수가 남음. 회계 계정 번호가 미정이면 넘기지 못함")
+    void blocks() throws Exception {
+        preClose(SEP);
+        inventoryClosed = false;
+        refused(() -> close(SEP), "재고 월 마감을 먼저");
+        inventoryClosed = true;
+        jdbc.update("UPDATE SCM_SETTLEMENT_JOURNAL_SUMMARY SET JOURNAL_AMT = 501, EXTERNAL_ACCOUNT_NO = '미정' WHERE SETTLEMENT_CLOSING_ID = ? AND DEBIT_CREDIT_CD = 'DEBIT'", id(SEP));
+        refused(() -> close(SEP), "1원 다릅니다");
+        jdbc.update("UPDATE SCM_SETTLEMENT_JOURNAL_SUMMARY SET JOURNAL_AMT = 500 WHERE SETTLEMENT_CLOSING_ID = ?", id(SEP));
+        openDifference();
+        assertThatThrownBy(() -> close(SEP)).hasMessageContaining("까닭을 적으세요");
+        assertThat(status(SEP)).isEqualTo("PRE_CLOSED");
+        as(APPROVER, () -> service.close(SEP, APPROVER, "5원은 다음 달에 확인", ver(SEP)));
+        assertThat(jdbc.queryForObject("SELECT CONCAT(OPEN_DIFFERENCE_CNT, CLOSING_NOTE_CN) FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202609'", String.class)).isEqualTo("15원은 다음 달에 확인");
+        refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP))), "계정 번호가 정해지지 않은 줄이 1개");
+    }
+
+    @Test
+    @DisplayName("동시성: 두 승인자가 같은 달을 함께 마감해도 한 번만 되고 이력도 한 줄")
+    void twoApprovers() throws Exception {
+        preClose(SEP);
+        long v = ver(SEP);
+        CountDownLatch go = new CountDownLatch(1);
+        int ok = 0;
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            List<Future<Long>> f = List.of(APPROVER, OTHER).stream().map(a -> pool.submit(() -> { go.await(); return as(a, () -> service.close(SEP, a, null, v)); })).toList();
+            go.countDown();
+            for (Future<Long> x : f) {
+                try {
+                    x.get();
+                    ok++;
+                } catch (java.util.concurrent.ExecutionException e) {
+                    assertThat(e.getCause()).isInstanceOf(RowVersionConflictException.class);
+                }
+            }
+        }
+        assertThat(ok).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_SETTLEMENT_MONTHLY_CLOSING' AND AFTER_STATUS_CD = 'CLOSED'", Integer.class)).isEqualTo(1);
+    }
+}

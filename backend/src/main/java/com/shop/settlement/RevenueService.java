@@ -3,6 +3,7 @@ package com.shop.settlement;
 import com.shop.settlement.RevenueMapper.SettlementMonth;
 import com.shop.settlement.RevenueRows.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -283,13 +284,19 @@ public class RevenueService {
         int n = 0;
         for (Month m : mapper.findMonths()) {
             if (!m.closingYm.equals(mapper.lockOpenMonthFrom(m.closingYm))) continue;
-            SettlementMonth row = new SettlementMonth();
-            row.closingYm = m.closingYm;
-            row.at = LocalDateTime.now(clock);
-            mapper.deleteMonthlyRevenue(m.closingYm);
-            mapper.insertMonthlyRevenue(row);
+            aggregate(m.closingYm);
             n++;
         }
         return n;
+    }
+
+    /** 부르는 쪽이 그 달을 잠그고 미마감인 것을 확인한 뒤에 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void aggregate(String ym) {
+        SettlementMonth row = new SettlementMonth();
+        row.closingYm = ym;
+        row.at = LocalDateTime.now(clock);
+        mapper.deleteMonthlyRevenue(ym);
+        mapper.insertMonthlyRevenue(row);
     }
 }

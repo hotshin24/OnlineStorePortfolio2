@@ -4,6 +4,7 @@ import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.admin.web.AdminWorkLog;
+import com.shop.settlement.SettlementClosingService;
 import com.shop.settlement.SettlementQueryService;
 import com.shop.settlement.SettlementViews.*;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,6 +17,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.Map;
 
 /** 월 정산 마감과 대사 차이 관리자 API (4차, 관리자 AD-32 A). 담당 범위는 두지 않는다. 회사 전체의 숫자다 */
@@ -24,14 +26,18 @@ import java.util.Map;
 public class AdminSettlementController {
 
     private final SettlementQueryService service;
+    private final SettlementClosingService closing;
     private final AdminAuthorization authz;
     private final AdminWorkLog workLog;
 
-    public AdminSettlementController(SettlementQueryService service, AdminAuthorization authz, AdminWorkLog workLog) {
+    public AdminSettlementController(SettlementQueryService service, SettlementClosingService closing, AdminAuthorization authz, AdminWorkLog workLog) {
         this.service = service;
+        this.closing = closing;
         this.authz = authz;
         this.workLog = workLog;
     }
+
+    public record ClosingRequest(@Size(max = 334) String noteCn, @NotNull Long rowVer) {}
 
     public record AssignRequest(@NotNull Long rowVer) {}
 
@@ -45,6 +51,42 @@ public class AdminSettlementController {
     @GetMapping("/settlement-closings/{ym}")
     @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "READ")
     public ClosingDetail closing(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String ym) { return service.closing(ym, authz.permissions(p.adminUserId())); }
+
+    /** 재무 담당. 원가와 월 매출을 다시 만든 뒤 가마감한다 */
+    @PostMapping("/settlement-closings/{ym}/pre-close")
+    @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "WRITE")
+    public ClosingDetail preClose(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable YearMonth ym, @Valid @RequestBody ClosingRequest b) {
+        return closed(p, req, ym, closing.preClose(ym, p.adminUserId(), b.rowVer()), "정산 가마감");
+    }
+
+    @PostMapping("/settlement-closings/{ym}/close")
+    @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "APPROVE")
+    public ClosingDetail close(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable YearMonth ym, @Valid @RequestBody ClosingRequest b) {
+        return closed(p, req, ym, closing.close(ym, p.adminUserId(), b.noteCn(), b.rowVer()), "정산 마감");
+    }
+
+    @PostMapping("/settlement-closings/{ym}/cancel-close")
+    @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "APPROVE")
+    public ClosingDetail cancelClose(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable YearMonth ym, @Valid @RequestBody ClosingRequest b) {
+        return closed(p, req, ym, closing.cancelClose(ym, p.adminUserId(), b.noteCn(), b.rowVer()), "정산 마감 취소");
+    }
+
+    @PostMapping("/settlement-closings/{ym}/hand-over")
+    @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "APPROVE")
+    public ClosingDetail handOver(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable YearMonth ym, @Valid @RequestBody ClosingRequest b) {
+        return closed(p, req, ym, closing.handOver(ym, p.adminUserId(), b.rowVer()), "전기 자료 회계 전달");
+    }
+
+    @PostMapping("/settlement-closings/{ym}/finalize")
+    @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "APPROVE")
+    public ClosingDetail finalizeMonth(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable YearMonth ym, @Valid @RequestBody ClosingRequest b) {
+        return closed(p, req, ym, closing.finalizeMonth(ym, p.adminUserId(), b.rowVer()), "정산 결산 확정");
+    }
+
+    private ClosingDetail closed(AdminPrincipal p, HttpServletRequest req, YearMonth ym, long id, String work) {
+        workLog.done(p, req, "SCM_SETTLEMENT_CLOSING", "SCM_SETTLEMENT_MONTHLY_CLOSING", id, work, Map.of("정산 달", ym.toString()));
+        return closing(p, ym.toString());
+    }
 
     @GetMapping("/settlement-closings/{ym}/item-costs")
     @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "READ")
