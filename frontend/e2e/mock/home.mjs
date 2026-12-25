@@ -16,6 +16,7 @@ const sections = [
 const node = (pathKey, name, children = [], more = {}) => ({ categoryId: 1, level: pathKey.split("/").length, pathKey, name, styleCnt: 1, children, ...more });
 const menus = [node("WOMEN", "Women", [node("WOMEN/HOMEWEAR", "Homewear", [], { genderFixed: "FEMALE" })], { genderFixed: "FEMALE" }), node("GIFTS", "Gifts")];
 export const homeRoutes = [
+  [/^\/api\/products\?sort=NEW&size=9.*category=OUTER/, { items: [cards.bag], nextCursor: null }], // 상세의 "You may also like"는 관리 분류로
   [/^\/api\/home$/, { sections }, { sections: [] }],
   [/^\/api\/menus$/, menus],
   [/^\/api\/menus\/redirect\?path=OLD-GIFTS$/, { path: "GIFTS" }],

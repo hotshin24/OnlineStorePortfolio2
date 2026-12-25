@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { TASTE_ENABLED } from "@/config/taste";
-import { getCategories } from "@/lib/catalog";
+import { getManagedCategories } from "@/lib/catalog";
 import { visibleTree } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
 import { MyStyle } from "@/components/account/MyStyle";
@@ -21,6 +21,6 @@ export default function Page() {
 }
 
 async function View() {
-  const tree = visibleTree(await getCategories(channelFromUserAgent((await headers()).get("user-agent"))));
+  const tree = visibleTree(await getManagedCategories(channelFromUserAgent((await headers()).get("user-agent"))));
   return <MyStyle categories={tree.map((c) => ({ key: c.pathKey!, name: c.name! }))} />;
 }

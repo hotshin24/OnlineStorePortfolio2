@@ -113,9 +113,10 @@ test("[가짜 응답] 최근 찾은 말: 하나씩, 모두 지우고, 다른 회
 });
 
 test("[가짜 응답] 결과의 성별·정렬, 넓힌 말, 없을 때의 비슷한 말, 글자 그대로", async ({ page }) => {
-  const calls = await search(page, (_, q) => (q.get("q") === "트위드 자켓" ? [200, { items: both, nextCursor: null, totalCnt: 2, expandedTo: "트위드 재킷" }] : [200, { items: [], nextCursor: null, totalCnt: 0, suggestion: "wool" }]));
+  const calls = await search(page, (_, q) => (q.get("q") === "트위드 자켓" ? [200, { items: both, nextCursor: null, totalCnt: 2, expandedTo: "트위드 재킷", ignored: ["하객룩", "<i>x</i>"] }] : [200, { items: [], nextCursor: null, totalCnt: 0, suggestion: "wool" }]));
   await at(page, `q=${encodeURIComponent("트위드 자켓")}`);
   await expect(main(page).getByText("Also showing results for “트위드 재킷”.")).toBeVisible();
+  await expect(main(page).getByText("Showing results without “하객룩”, “<i>x</i>”.")).toBeVisible();
   await main(page).getByRole("link", { name: "Men", exact: true }).click();
   await expect(page).toHaveURL(/gender=MALE/);
   const n = calls.length;

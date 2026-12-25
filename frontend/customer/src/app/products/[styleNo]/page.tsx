@@ -119,7 +119,7 @@ async function Detail({ params, searchParams }: Props) {
         <Related
           channel={channel}
           styleNo={product.styleNo!}
-          category={trail[0]?.pathKey ?? null}
+          category={(DISPLAY_MENU_ENABLED ? product.categoryPathKeyVal?.split("/")[0] : trail[0]?.pathKey) ?? null}
           gender={
             product.targetGenderCd === "MALE" ||
             product.targetGenderCd === "FEMALE"

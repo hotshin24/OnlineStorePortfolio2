@@ -8,8 +8,8 @@ import { ownedList } from "./ownedList";
 
 // 상품 검색 (서버는 7번). 브라우저가 바로 부른다: 요청 한도를 접속한 고객마다 세야 해서 고객 앱 서버를 거치지 않는다.
 export type SearchSort = "RELEVANCE" | "NEW" | "PRICE_ASC";
-/** expandedTo: 동의어로 넓힌 말. suggestion: 결과가 없을 때 비슷한 말 */
-export type SearchPage = FeaturedPage & { expandedTo?: string | null; suggestion?: string | null };
+/** expandedTo: 동의어로 넓힌 말. suggestion: 결과가 없을 때 비슷한 말. ignored: 아는 상품이 없어 빼고 찾은 낱말 */
+export type SearchPage = FeaturedPage & { expandedTo?: string | null; suggestion?: string | null; ignored?: string[] };
 
 export const tidy = (q: string) => q.trim().replace(/\s+/g, " ");
 /** 찾을 수 있는 길이: 한글이 하나라도 있으면 한 글자("울")부터, 영문과 숫자는 두 글자부터 */

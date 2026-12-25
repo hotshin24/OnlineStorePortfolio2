@@ -63,6 +63,11 @@ test("[가짜 응답] 옛 메뉴 주소는 새 주소로, 모르는 주소는 �
   await expect(page.getByRole("main")).toContainText("Page not found");
 });
 
+test("[가짜 응답] 메뉴를 켜도 상세의 비슷한 상품은 관리 분류로 고른다", async ({ page }) => {
+  await page.goto(`${CUSTOMER}/products/MOCK001`);
+  await expect(page.getByRole("region", { name: "You may also like" })).toContainText("Loafer Bag");
+});
+
 // 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만
 test("화면 사진", async ({ page }, info) => {
   const dir = process.env.SHOTS;

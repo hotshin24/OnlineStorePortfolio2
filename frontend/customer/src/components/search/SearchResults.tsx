@@ -96,6 +96,7 @@ function Found({ q, gender, sort }: { q: string; gender: Gender | null; sort: Se
   const none = !page.items?.length;
   return (
     <>
+      {!!page.ignored?.length && !none && <p className={`${list.lead} ${styles.word}`}>Showing results without {page.ignored.map((w) => `“${w}”`).join(", ")}.</p>}
       {page.expandedTo && !none && <p className={list.lead}>Also showing results for “{page.expandedTo}”.</p>}
       <div className={list.toolbar}>
         <nav className={list.genderTabs} aria-label="Gender">
