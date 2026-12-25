@@ -64,7 +64,9 @@ export function PointsPage() {
 /** 잔액은 서버의 셈만. 읽기 전에는 0원을 보이지 않는다 */
 function BalanceBox({ of }: { of: "points" | "credit" }) {
   const { balance, reloadBalance } = useAccount();
-  if (balance === "error")
+  const points = of === "points" && balance && balance !== "error" ? balance.points : null;
+  const credit = of === "credit" && balance && balance !== "error" ? balance.storeCredit : null;
+  if (balance && !points && !credit)
     return (
       <p className={form.alert} role="alert">
         {of === "points" ? "Your points" : "Your store credit"} couldn&apos;t be loaded.{" "}
@@ -74,20 +76,19 @@ function BalanceBox({ of }: { of: "points" | "credit" }) {
       </p>
     );
   if (!balance) return <Loading />;
-  const p = balance.points;
   return (
     <dl className={styles.balance}>
       <dt>Available</dt>
-      <dd className={styles.main}>{formatPrice(of === "points" ? p.availableAmt : balance.storeCredit.availableAmt)}</dd>
-      {of === "points" && (
+      <dd className={styles.main}>{formatPrice(points?.availableAmt ?? credit?.balanceAmt ?? 0)}</dd>
+      {points && (
         <>
           <dt>On the way</dt>
-          <dd>{formatPrice(p.scheduledAmt)}</dd>
-          {p.expiringAmt > 0 && p.expiringDt && (
+          <dd>{formatPrice(points.scheduledAmt)}</dd>
+          {points.expiringAmt > 0 && points.expiringDt && (
             <>
               <dt>Expiring soon</dt>
               <dd>
-                {formatPrice(p.expiringAmt)} by {day(p.expiringDt)}
+                {formatPrice(points.expiringAmt)} by {day(points.expiringDt)}
               </dd>
             </>
           )}

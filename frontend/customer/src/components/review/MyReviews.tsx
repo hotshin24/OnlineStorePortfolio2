@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { mediaSrc } from "@/config/site";
 import {
-  deleteReview, detailLines, FITS, getMyReviews, getWritable, hiddenReason, objectTo, reviewErrorText, setPhotoConsent,
+  deleteReview, detailLines, FITS, getMyReviews, getWritable, hiddenReason, objectTo, reviewErrorText, bodyText, removeBodyInfo, setPhotoConsent,
   type MyPhoto, type MyReview, type Objection, type ReviewError, type Writable,
 } from "@/lib/reviews";
 import { day } from "@/lib/day";
@@ -17,6 +17,8 @@ import account from "@/components/account/Account.module.css";
 import { CursorList, useList } from "@/components/account/CursorList";
 import { useOwnPhotos } from "./OwnPhoto";
 import { Body } from "./ReviewItem";
+import { ReportDialog } from "./ReportDialog";
+import { SellerReply } from "./SellerReply";
 import styles from "./Reviews.module.css";
 
 // 내 상품평 (R3, IM-1352 A): 쓸 것과 쓴 것. 고치기만 기간이 있고, 지우기·이의·사진 활용 동의 끄기는 언제나 된다 (07:35 조건 1).
@@ -27,6 +29,7 @@ const SAVED: Record<string, string> = {
   hidden: "Your review was saved, but it isn't visible. It looks like it contains personal information. You can ask us to check it, or delete it.",
 };
 
+type Notice = (text: string) => void;
 type Asking = { review: MyReview; photo: MyPhoto | null } | null;
 
 export function MyReviews({ tab: first, saved }: { tab: string; saved: string | null }) {
@@ -131,6 +134,7 @@ export function MyReviews({ tab: first, saved }: { tab: string; saved: string | 
               <Mine
                 r={r}
                 onChanged={replace}
+                onMessage={setMessage}
                 onDelete={() => (setError(null), setDeleting(r))}
                 onAsk={(photo) => (setError(null), setContent(""), setAsking({ review: r, photo }))}
               />
@@ -178,10 +182,12 @@ function Appeal({ o }: { o: Objection | null }) {
   );
 }
 
-function Mine({ r, onChanged, onDelete, onAsk }: { r: MyReview; onChanged: (r: MyReview) => void; onDelete: () => void; onAsk: (photo: MyPhoto | null) => void }) {
+function Mine({ r, onChanged, onMessage, onDelete, onAsk }: { r: MyReview; onChanged: (r: MyReview) => void; onMessage: Notice; onDelete: () => void; onAsk: (photo: MyPhoto | null) => void }) {
   const urls = useOwnPhotos(r.reviewId, r.photos.map((p) => p.mediaId));
   const [saving, setSaving] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const [replyReported, setReplyReported] = useState(false);
   const hidden = r.status === "HIDDEN";
   const gone = r.status === "DELETED_BY_ADMIN";
   const fit = FITS.find((f) => f.value === r.sizeFeedback);
@@ -191,6 +197,19 @@ function Mine({ r, onChanged, onDelete, onAsk }: { r: MyReview; onChanged: (r: M
     setError(null);
     try {
       onChanged(await setPhotoConsent(r.reviewId, p.mediaId, on));
+    } catch (e) {
+      setError(reviewErrorText(e as ReviewError));
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  async function forget() {
+    setSaving(0);
+    setError(null);
+    try {
+      onChanged(await removeBodyInfo(r.reviewId));
+      onMessage("Your height and size were removed from this review.");
     } catch (e) {
       setError(reviewErrorText(e as ReviewError));
     } finally {
@@ -221,6 +240,14 @@ function Mine({ r, onChanged, onDelete, onAsk }: { r: MyReview; onChanged: (r: M
             {d.label}: {d.value}
           </p>
         ))}
+        {r.bodyInfo && (
+          <p className={styles.sub}>
+            {bodyText(r.bodyInfo)} · {r.bodyInfo.public ? "Shown with your review" : "Not shown to others"}{" "}
+            <button type="button" className={form.textLink} disabled={saving !== null} onClick={forget}>
+              Remove<span className={styles.srOnly}> my height and size from this review</span>
+            </button>
+          </p>
+        )}
         <Body text={r.body} />
         {r.photos.length > 0 && (
           <ul className={styles.photos} aria-label="Your photos">
@@ -257,6 +284,19 @@ function Mine({ r, onChanged, onDelete, onAsk }: { r: MyReview; onChanged: (r: M
               </li>
             ))}
           </ul>
+        )}
+        {r.sellerReply && <SellerReply reply={r.sellerReply} reported={replyReported} onReport={() => setReporting(true)} />}
+        {!r.sellerReply && r.replyUnderReview && <p className={styles.sub}>The reply to your review is being checked.</p>}
+        {reporting && (
+          <ReportDialog
+            review={{ reviewId: r.reviewId, photos: [], reply: true, own: true, first: "SELLER_REPLY" }}
+            onClose={() => setReporting(false)}
+            onDone={(_, result) => {
+              setReporting(false);
+              setReplyReported(result !== "gone");
+              onMessage(result === "gone" ? "This reply is no longer available." : result === "already" ? "You've already reported this reply." : "Thanks. We'll look into it.");
+            }}
+          />
         )}
         {error && (
           <p className={form.alert} role="alert">

@@ -6,8 +6,9 @@ import { CUSTOMER, json, memberSession } from "./lib";
 // 쓰는 기능을 열기 전의 모습(view)으로 빌드해 본다: 잔액이나 내역이 있는 회원에게만 보인다.
 test.skip(process.env.MOCK_POINTS !== "view", "MOCK_POINTS=view일 때만");
 
-const none = { points: { availableAmt: 0, scheduledAmt: 0, expiringAmt: 0, expiringDt: null as string | null, hasHistory: false }, storeCredit: { availableAmt: 0, hasHistory: false } };
-const some = { points: { availableAmt: 12340, scheduledAmt: 1190, expiringAmt: 2000, expiringDt: "2027-01-31", hasHistory: true }, storeCredit: { availableAmt: 35000, hasHistory: true } };
+type Money = { points: object | null; storeCredit: object | null };
+const none = { points: { availableAmt: 0, scheduledAmt: 0, expiringAmt: 0, expiringDt: null as string | null, hasHistory: false }, storeCredit: { balanceAmt: 0, hasHistory: false } };
+const some = { points: { availableAmt: 12340, scheduledAmt: 1190, expiringAmt: 2000, expiringDt: "2027-01-31", hasHistory: true }, storeCredit: { balanceAmt: 35000, hasHistory: true } };
 const e = { ledgerId: 1, typeCd: "ACCRUAL", reasonCd: "PURCHASE" as string | null, amt: 1190, statusCd: "CONFIRMED" as string | null, occurredAt: "2026-12-20T10:00:00", expiresDt: "2027-12-31" as string | null, orderNo: "20261220-AB12CD" as string | null, description: null as string | null };
 const points = [
   { ...e, ledgerId: 9, statusCd: "SCHEDULED", expiresDt: null },
@@ -18,17 +19,25 @@ const points = [
   { ...e, ledgerId: 4, typeCd: "SOMETHING_NEW", reasonCd: null, orderNo: null },
 ];
 const credit = [
-  { ...e, ledgerId: 3, typeCd: "WITHDRAWAL", reasonCd: null, amt: -10000, statusCd: null, expiresDt: null, orderNo: null },
-  { ...e, ledgerId: 2, typeCd: "CREDIT", reasonCd: "REFUND_CREDIT", amt: 45000, statusCd: null, expiresDt: null },
+  { depositLedgerId: 3, transactionTypeCd: "PAYOUT", creditReasonCd: null, amt: -10000, description: "계좌로 출금", orderNo: null, createdAt: "2026-12-20T10:00:00" },
+  { depositLedgerId: 2, transactionTypeCd: "CREDIT", creditReasonCd: "REFUND_CREDIT", amt: 45000, description: "환불", orderNo: "20261220-AB12CD", createdAt: "2026-12-19T10:00:00" },
 ];
 
-async function open(page: Page, path: string, o: { balance?: (r: Route, n: number) => unknown; history?: (u: URL, r: Route) => unknown } = {}) {
+async function open(page: Page, path: string, o: { balance?: (n: number) => Money | null; history?: (u: URL, r: Route) => unknown } = {}) {
   await memberSession(page);
   await page.route("**/api/members/me", (r) => json(r, { name: "김민지", nickname: "minji", memberStatusCd: "ACTIVE" }));
-  let n = 0;
-  await page.route("**/api/members/me/points", (r) => (o.balance?.(r, ++n) ?? json(r, some)) as Promise<void>);
+  // 적립금과 예치금은 서버의 주소가 다르다. balance가 null이면 둘 다 실패한 것
+  const part = (key: "points" | "storeCredit") => {
+    let n = 0;
+    return (r: Route) => {
+      const b = o.balance ? o.balance(++n) : some;
+      return b?.[key] ? json(r, b[key]) : json(r, {}, 500);
+    };
+  };
+  await page.route("**/api/members/me/points", part("points"));
+  await page.route("**/api/members/me/deposits", part("storeCredit"));
   await page.route("**/api/members/me/points/history?**", (r) => (o.history?.(new URL(r.request().url()), r) ?? json(r, { items: points, nextCursor: null })) as Promise<void>);
-  await page.route("**/api/members/me/store-credit/history?**", (r) => json(r, { items: credit, nextCursor: null }));
+  await page.route("**/api/members/me/deposits/history?**", (r) => json(r, { items: credit, nextCursor: null }));
   await page.goto(CUSTOMER + path);
 }
 const panel = (page: Page, name: string) => page.getByRole("tabpanel", { name });
@@ -93,10 +102,10 @@ test("거르기: 늦게 온 앞 조건의 답을 보이지 않는다", async ({ 
 });
 
 test("메뉴: 잔액도 내역도 없으면 없고, 예치금만 있어도 있고, 확인하지 못하면 숨기지 않는다", async ({ page }) => {
-  let b: unknown = none;
-  await open(page, "/account", { balance: (r) => (b ? json(r, b) : json(r, {}, 500)) });
+  let b: Money | null = none;
+  await open(page, "/account", { balance: () => b });
   await expect(await menu(page)).toHaveCount(0);
-  b = { ...none, storeCredit: { availableAmt: 0, hasHistory: true } };
+  b = { ...none, storeCredit: { balanceAmt: 0, hasHistory: true } };
   await page.reload();
   await expect(await menu(page)).toBeVisible();
   b = null;
@@ -105,13 +114,21 @@ test("메뉴: 잔액도 내역도 없으면 없고, 예치금만 있어도 있�
 });
 
 test("잔액을 읽지 못하면 0원이라고 하지 않고 다시 읽을 수 있다", async ({ page }) => {
-  await open(page, "/account/points", { balance: (r, n) => (n === 1 ? json(r, {}, 500) : json(r, some)) });
+  await open(page, "/account/points", { balance: (n) => (n === 1 ? null : some) });
   const p = panel(page, "Points");
   await expect(p.getByRole("alert")).toContainText("Your points couldn't be loaded.");
   await expect(p).not.toContainText("₩0");
   await expect(p.getByRole("listitem")).toHaveCount(6);
   await p.getByRole("button", { name: "Try again" }).click();
   await expect(p).toContainText("Available₩12,340");
+});
+
+test("적립금 서버만 실패해도 예치금은 보인다", async ({ page }) => {
+  await open(page, "/account/points?tab=credit", { balance: () => ({ points: null, storeCredit: some.storeCredit }) });
+  await expect(panel(page, "Store credit")).toContainText("Available₩35,000");
+  await expect(await menu(page)).toBeVisible();
+  await page.getByRole("tab", { name: "Points" }).click();
+  await expect(panel(page, "Points").getByRole("alert")).toContainText("Your points couldn't be loaded.");
 });
 
 test("탈퇴 화면은 사라질 적립금과 먼저 찾을 예치금을 알린다", async ({ page }) => {

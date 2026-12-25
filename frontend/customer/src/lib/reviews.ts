@@ -16,6 +16,11 @@ export type Summary = {
   sizeTrueToSize: number;
   sizeLarge: number;
 };
+/** 판매자 답글 (PM-431 A) */
+export type Reply = { text: string; repliedAt: string; editedAt: string | null };
+/** 키와 평소 사이즈 (PM-417 B): 선택 입력, 처음 값은 비공개. 앞의 상품평에서 가져오지 않는다 (IM-1366 A) */
+export type BodyInfo = { heightCm: number | null; usualSize: string | null };
+export type MyBodyInfo = BodyInfo & { public: boolean };
 export type Review = {
   reviewId: number;
   notice: null;
@@ -32,6 +37,9 @@ export type Review = {
   photos: { mediaId: number; width: number; height: number }[];
   helpfulCount: number;
   compensationText: string | null;
+  sellerReply?: Reply | null;
+  /** 공개로 고른 것만 온다 */
+  bodyInfo?: BodyInfo | null;
   previousGeneration: boolean;
   createdAt: string;
 };
@@ -39,7 +47,7 @@ export type Review = {
 export type ReviewNotice = { reviewId: number; notice: string };
 export type ReviewRow = Review | ReviewNotice;
 export type ReviewPage = { items: ReviewRow[]; nextCursor: string | null; totalCount: number | null };
-export type Reaction = { reviewId: number; mine: boolean; helpfulByMe: boolean; reportedByMe: boolean };
+export type Reaction = { reviewId: number; mine: boolean; helpfulByMe: boolean; reportedByMe: boolean; replyReportedByMe?: boolean };
 export type Objection = { allowed: boolean; at: string | null; result: string | null; resultReason: string | null };
 export type MyPhoto = {
   mediaId: number;
@@ -54,7 +62,7 @@ export type MyPhoto = {
 };
 export type Limits = { bodyMin: number; bodyMax: number; photoMax: number; photoMaxBytes: number; requestMaxBytes: number; photoTypes: string[] };
 /** 쓰기 화면이 상품마다 달라지는 것. 고치기 화면도 써서 내 상품평에도 온다 */
-export type FormRules = { limits: Limits; sizeFeedbackRequired: boolean; detailRatingItems?: string[] };
+export type FormRules = { limits: Limits; sizeFeedbackRequired: boolean; detailRatingItems?: string[]; /** 키와 평소 사이즈를 받을 때만 온다. 그 상품의 사이즈 체계에 맞는 값이고, 사이즈가 없는 상품이면 빈 배열(키만) */ bodyInfoOptions?: { usualSizes: string[] } | null };
 export type Writable = Omit<FormRules, "limits"> & {
   orderNo: string;
   orderItemNo: string;
@@ -86,6 +94,10 @@ export type MyReview = Partial<FormRules> & {
   hiddenReason: string | null;
   /** 숨긴 상품평에만 있다 */
   objection: Objection | null;
+  sellerReply?: Reply | null;
+  /** 신고가 쌓여 답글을 확인하는 중 */
+  replyUnderReview?: boolean;
+  bodyInfo?: MyBodyInfo | null;
   editable: boolean;
   editableUntil: string | null;
   createdAt: string;
@@ -175,7 +187,8 @@ export function setHelpful(reviewId: number, on: boolean): Promise<void> {
   return call(`/api/members/reviews/${reviewId}/helpful`, { method: on ? "PUT" : "DELETE" });
 }
 
-export function reportReview(reviewId: number, body: { reason: string; target: "BODY" | "MEDIA"; mediaId?: number; detail?: string }): Promise<void> {
+export type ReportTarget = "BODY" | "MEDIA" | "SELLER_REPLY";
+export function reportReview(reviewId: number, body: { reason: string; target: ReportTarget; mediaId?: number; detail?: string }): Promise<void> {
   return call(`/api/members/reviews/${reviewId}/reports`, { method: "POST", body: JSON.stringify(body) });
 }
 
@@ -196,7 +209,7 @@ export function getMyReview(reviewId: number | string): Promise<MyReview> {
   return call(`${ME}/${enc(reviewId)}`);
 }
 
-export type Draft = { rating: number; sizeFeedback: Fit | null; body: string; detailRatings: DetailRatings };
+export type Draft = { rating: number; sizeFeedback: Fit | null; body: string; detailRatings: DetailRatings; /** 서버가 받을 때만 넣는다. 비웠으면 null */ bodyInfo?: MyBodyInfo | null };
 export type NewPhoto = { blob: Blob; marketingUse: boolean };
 
 function form(review: object, photos: NewPhoto[]): FormData {
@@ -237,7 +250,15 @@ export async function updateReview(r: MyReview, d: Draft, keepMediaIds: number[]
 function same(r: MyReview, d: Draft): boolean {
   const a = r.detailRatings ?? {};
   const keys = new Set([...Object.keys(a), ...Object.keys(d.detailRatings)]);
-  return r.rating === d.rating && r.body === d.body && (r.sizeFeedback ?? null) === d.sizeFeedback && [...keys].every((k) => a[k] === d.detailRatings[k]);
+  return r.rating === d.rating && r.body === d.body && (r.sizeFeedback ?? null) === d.sizeFeedback && [...keys].every((k) => a[k] === d.detailRatings[k]) && sameBody(r.bodyInfo, d.bodyInfo);
+}
+
+const sameBody = (a?: MyBodyInfo | null, b?: MyBodyInfo | null) =>
+  b === undefined || (a?.heightCm ?? null) === (b?.heightCm ?? null) && (a?.usualSize ?? null) === (b?.usualSize ?? null) && (a?.public ?? false) === (b?.public ?? false);
+
+/** 키와 평소 사이즈 지우기 = 동의 철회. 고칠 수 있는 기간이 지나도 된다 */
+export function removeBodyInfo(reviewId: number): Promise<MyReview> {
+  return call(`${ME}/${reviewId}/body-info`, { method: "DELETE" });
 }
 
 export function deleteReview(reviewId: number): Promise<void> {
@@ -281,6 +302,9 @@ export function detailLines(d: Record<string, string> | undefined): { label: str
     return o ? [{ label: v.label, value: o.label }] : [];
   });
 }
+
+export const HEIGHT = { min: 100, max: 230 };
+export const bodyText = (b: BodyInfo) => [b.heightCm && `${b.heightCm} cm`, b.usualSize && `Usually wears ${b.usualSize}`].filter(Boolean).join(" · ");
 
 export const SORTS = [
   { value: "NEW", label: "Newest" },
@@ -327,7 +351,7 @@ export function reviewErrorText(e: ReviewError, withPhotos = false): string {
     case "REVIEW_ALREADY_WRITTEN":
       return "You've already reviewed this item.";
     case "REVIEW_BLOCKED_WORD":
-      return e.word ? `Please remove: ${e.word}` : "Please remove words that aren't allowed in reviews.";
+      return `Your review contains ${e.word ? `a word we can't publish: “${e.word}”` : "words we can't publish"}. Please change it and try again. Critical reviews are welcome; we only block abusive language.`;
     case "REVIEW_INPUT_INVALID":
       return "Please check your rating, fit and review.";
     case "REVIEW_PHOTO_INVALID":
@@ -344,6 +368,8 @@ export function reviewErrorText(e: ReviewError, withPhotos = false): string {
       return "This review can't be changed right now. Please load it again.";
     case "REVIEW_NOT_OPEN":
       return "Reviews aren't available right now. Please try again later.";
+    case "MEMBER_RESTRICTED":
+      return "You can't post or edit reviews right now. You can still delete your reviews or contact Customer Service.";
     case "MEMBER_NOT_ACTIVE":
       return "You can't use reviews with this account right now.";
     case "REVIEW_SELF_REACTION":

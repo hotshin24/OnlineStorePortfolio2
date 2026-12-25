@@ -72,7 +72,8 @@
   border-top-color: var(--c-text);
 }
 
-.sub {
+.parcel .sub,
+.pickup .sub {
   margin: var(--sp10) 0 0;
   font-size: var(--fs13);
   line-height: 18px;
@@ -122,6 +123,10 @@
 
 .pickup > p {
   margin: 0 0 var(--sp10);
+}
+
+.pickup .change {
+  margin-top: var(--sp15);
 }
 
 .change {

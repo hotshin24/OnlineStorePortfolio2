@@ -156,3 +156,20 @@
   min-height: 44px;
   line-height: 44px;
 }
+
+/* 키와 평소 사이즈 (선택): 접어 둔다 */
+.bodyInfo {
+  display: grid;
+  gap: var(--sp15);
+}
+
+.bodyInfo summary {
+  min-height: 44px;
+  font-size: var(--fs14);
+  line-height: 44px;
+  cursor: pointer;
+}
+
+.bodyInfo fieldset {
+  margin-top: var(--sp20);
+}

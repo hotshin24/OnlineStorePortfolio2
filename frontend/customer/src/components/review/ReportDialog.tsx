@@ -2,17 +2,19 @@
 
 import { useState } from "react";
 import { contact } from "@/config/legal";
-import { reportReview, REPORT_REASONS, reviewErrorText, type Review, type ReviewError } from "@/lib/reviews";
+import { reportReview, REPORT_REASONS, reviewErrorText, type ReportTarget, type ReviewError } from "@/lib/reviews";
 import { ChoiceChips } from "@/components/ui/ChoiceChips";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import form from "@/components/ui/Form.module.css";
 import styles from "./ProductReviews.module.css";
 
 // 신고 창 (R4, PM-410 A): 글과 사진(어느 사진)을 나눠 신고한다. 몇 명이 신고했는지는 알리지 않는다.
-type Props = { review: Review; onClose: () => void; onDone: (reviewId: number, result: "sent" | "already" | "gone") => void };
+/** own: 자기 상품평이면 답글만 신고할 수 있다. first: 누른 곳 */
+export type Reportable = { reviewId: number; photos: { mediaId: number }[]; reply: boolean; own?: boolean; first?: ReportTarget };
+type Props = { review: Reportable; onClose: () => void; onDone: (reviewId: number, result: "sent" | "already" | "gone", target: ReportTarget) => void };
 
 export function ReportDialog({ review, onClose, onDone }: Props) {
-  const [target, setTarget] = useState<"BODY" | "MEDIA">("BODY");
+  const [target, setTarget] = useState<ReportTarget>(review.first ?? "BODY");
   const [mediaId, setMediaId] = useState<string | null>(review.photos.length === 1 ? String(review.photos[0].mediaId) : null);
   const [reason, setReason] = useState<string | null>(null);
   const [detail, setDetail] = useState("");
@@ -22,30 +24,30 @@ export function ReportDialog({ review, onClose, onDone }: Props) {
   async function send() {
     if (target === "MEDIA" && !mediaId) return setError("Choose the photo you are reporting.");
     if (!reason) return setError("Choose a reason.");
-    if (reason === "OTHER" && !detail.trim()) return setError("Tell us what is wrong with this review.");
+    if (reason === "OTHER" && !detail.trim()) return setError(`Tell us what is wrong with this ${target === "SELLER_REPLY" ? "reply" : "review"}.`);
     setBusy(true);
     setError(null);
     try {
       await reportReview(review.reviewId, { reason, target, ...(target === "MEDIA" ? { mediaId: Number(mediaId) } : {}), ...(detail.trim() ? { detail: detail.trim() } : {}) });
-      onDone(review.reviewId, "sent");
+      onDone(review.reviewId, "sent", target);
     } catch (e) {
       const err = e as ReviewError;
-      if (err.code === "REVIEW_ALREADY_REPORTED") return onDone(review.reviewId, "already");
-      if (err.status === 404) return onDone(review.reviewId, "gone");
+      if (err.code === "REVIEW_ALREADY_REPORTED") return onDone(review.reviewId, "already", target);
+      if (err.status === 404) return onDone(review.reviewId, "gone", target);
       setError(reviewErrorText(err));
       setBusy(false);
     }
   }
 
   return (
-    <ConfirmDialog open title="Report this review" confirmLabel="Send report" busy={busy} error={error} onConfirm={send} onClose={onClose}>
-      {review.photos.length > 0 && (
+    <ConfirmDialog open title={review.own ? "Report this reply" : "Report this review"} confirmLabel="Send report" busy={busy} error={error} onConfirm={send} onClose={onClose}>
+      {!review.own && (review.photos.length > 0 || review.reply) && (
         <ChoiceChips
           name="report-target"
           legend="What are you reporting?"
-          options={[{ value: "BODY", label: "Text" }, { value: "MEDIA", label: "Photo" }]}
+          options={[{ value: "BODY", label: "Text" }, ...(review.photos.length > 0 ? [{ value: "MEDIA", label: "Photo" }] : []), ...(review.reply ? [{ value: "SELLER_REPLY", label: "MONOWAVE's reply" }] : [])]}
           value={target}
-          onChange={(v) => setTarget(v as "BODY" | "MEDIA")}
+          onChange={(v) => setTarget(v as ReportTarget)}
         />
       )}
       {target === "MEDIA" && review.photos.length > 1 && (

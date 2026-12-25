@@ -412,3 +412,13 @@
     height: 100px;
   }
 }
+
+/* 판매자 답글: 상품평보다 한 칸 안쪽 */
+.reply {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp05);
+  margin-top: var(--sp10);
+  padding: var(--sp15);
+  background: var(--c-surface);
+}

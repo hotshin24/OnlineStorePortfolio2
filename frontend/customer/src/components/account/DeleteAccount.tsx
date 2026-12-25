@@ -120,10 +120,10 @@ export function DeleteAccount() {
         <li>Your account is deleted after a grace period. Until then you can cancel the deletion from My Profile.</li>
         <li>If you have orders or refunds still in progress, the deletion waits until they are finished.</li>
         <li>Order and payment records are kept for the period required by law, then destroyed.</li>
-        {money && money.points.availableAmt > 0 && <li>{formatPrice(money.points.availableAmt)} in points will be removed when your account is deleted.</li>}
-        {money && money.storeCredit.availableAmt > 0 && (
+        {money?.points && money.points.availableAmt > 0 && <li>{formatPrice(money.points.availableAmt)} in points will be removed when your account is deleted.</li>}
+        {money?.storeCredit && money.storeCredit.balanceAmt > 0 && (
           <li>
-            You have {formatPrice(money.storeCredit.availableAmt)} in store credit. Please <Link href="/customer-service">contact Customer Service</Link> to withdraw it first.
+            You have {formatPrice(money.storeCredit.balanceAmt)} in store credit. Please <Link href="/customer-service">contact Customer Service</Link> to withdraw it first.
           </li>
         )}
         <li>If you sign up again with the same identity, new member benefits may be limited for a while.</li>

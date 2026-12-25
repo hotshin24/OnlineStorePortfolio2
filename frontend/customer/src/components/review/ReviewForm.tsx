@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { mediaSrc } from "@/config/site";
 import { fileProblem, shrinkPhoto, WHOLE } from "@/lib/photo";
 import {
-  DETAILS, FITS, getMyReview, getWritable, photoErrorText, postReview, reviewErrorText, updateReview,
+  DETAILS, FITS, HEIGHT, getMyReview, getWritable, photoErrorText, postReview, reviewErrorText, updateReview,
   type DetailRatings, type Fit, type FormRules, type MyReview, type ReviewError,
 } from "@/lib/reviews";
 import { day } from "@/lib/day";
@@ -16,6 +16,8 @@ import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import { ChoiceChips } from "@/components/ui/ChoiceChips";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Field } from "@/components/ui/Field";
+import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import { Loading } from "@/components/ui/Loading";
 import { PhotoPicker } from "@/components/ui/PhotoPicker";
 import { RatingInput } from "@/components/ui/RatingInput";
@@ -105,7 +107,7 @@ export function EditReview({ reviewId }: { reviewId: string }) {
     <Editor
       key={r.rowVersion}
       item={{ ...r, until: r.editableUntil }}
-      rules={{ limits: r.limits, sizeFeedbackRequired: r.sizeFeedbackRequired ?? r.sizeFeedback !== null, detailRatingItems: r.detailRatingItems }}
+      rules={{ limits: r.limits, sizeFeedbackRequired: r.sizeFeedbackRequired ?? r.sizeFeedback !== null, detailRatingItems: r.detailRatingItems, bodyInfoOptions: r.bodyInfoOptions }}
       review={r}
       onReload={() => (setR(null), setTries(tries + 1))}
     />
@@ -148,11 +150,16 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
   const [fit, setFit] = useState<Fit | null>(review?.sizeFeedback ?? null);
   const [details, setDetails] = useState<DetailRatings>(review?.detailRatings ?? {});
   const [body, setBody] = useState(review?.body ?? "");
+  const [height, setHeight] = useState(review?.bodyInfo?.heightCm ? String(review.bodyInfo.heightCm) : "");
+  const [size, setSize] = useState(review?.bodyInfo?.usualSize ?? "");
+  const [showBody, setShowBody] = useState(review?.bodyInfo?.public ?? false);
+  const usualSizes = rules.bodyInfoOptions?.usualSizes ?? [];
+  const bodyGiven = !!height.trim() || !!size;
   const [removed, setRemoved] = useState<number[]>([]);
   const [added, setAdded] = useState<Added[]>([]);
   const [picking, setPicking] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [errors, setErrors] = useState<{ rating?: string; fit?: string; body?: string }>({});
+  const [errors, setErrors] = useState<{ rating?: string; fit?: string; body?: string; height?: string }>({});
   const [failed, setFailed] = useState<ReviewError | null>(null);
   const [busy, setBusy] = useState(false);
   const [leave, setLeave] = useState<string | null>(null);
@@ -165,6 +172,9 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
     rating !== (review?.rating ?? 0) ||
     fit !== (review?.sizeFeedback ?? null) ||
     body !== (review?.body ?? "") ||
+    height !== (review?.bodyInfo?.heightCm ? String(review.bodyInfo.heightCm) : "") ||
+    size !== (review?.bodyInfo?.usualSize ?? "") ||
+    (bodyGiven && showBody !== (review?.bodyInfo?.public ?? false)) ||
     removed.length > 0 ||
     added.length > 0 ||
     JSON.stringify(details) !== JSON.stringify(review?.detailRatings ?? {});
@@ -231,15 +241,21 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
       rating: rating ? undefined : "Choose a rating.",
       fit: rules.sizeFeedbackRequired && !fit ? "Choose how it fits." : undefined,
       body: text.length < limits.bodyMin ? `Write at least ${limits.bodyMin} characters.` : undefined,
+      height: height.trim() && !(/^[0-9]{3}$/.test(height.trim()) && +height >= HEIGHT.min && +height <= HEIGHT.max) ? `Enter a height from ${HEIGHT.min} to ${HEIGHT.max} cm, or leave it blank.` : undefined,
     };
     setErrors(bad);
     setFailed(null);
-    const first = bad.rating ? 'input[name="rating"]' : bad.fit ? 'input[name="fit"]' : bad.body ? "textarea" : null;
-    if (first) return formRef.current?.querySelector<HTMLElement>(first)?.focus();
+    const first = bad.rating ? 'input[name="rating"]' : bad.fit ? 'input[name="fit"]' : bad.body ? "textarea" : bad.height ? 'input[name="height"]' : null;
+    if (first) {
+      const el = formRef.current?.querySelector<HTMLElement>(first);
+      el?.closest("details")?.setAttribute("open", ""); // 접힌 칸은 초점을 받지 못한다
+      return el?.focus();
+    }
     if (added.reduce((n, p) => n + p.blob.size, 0) + 1024 * 1024 > limits.requestMaxBytes) return setFailed({ status: 413 });
     setBusy(true);
     setAdded((a) => a.map((p) => ({ ...p, error: undefined })));
-    const draft = { rating, sizeFeedback: rules.sizeFeedbackRequired ? fit : null, body: text, detailRatings: details };
+    const draft = { rating, sizeFeedback: rules.sizeFeedbackRequired ? fit : null, body: text, detailRatings: details,
+      ...(rules.bodyInfoOptions ? { bodyInfo: bodyGiven ? { heightCm: height.trim() ? Number(height) : null, usualSize: size || null, public: showBody } : null } : {}) };
     try {
       const r = review ? await updateReview(review, draft, keep, added) : await postReview(item.orderNo, item.orderItemNo, draft, added);
       // 전화번호·계좌번호·웹 주소가 있으면 저장은 되고 숨겨진 채로 온다 (PM-116 A)
@@ -248,8 +264,13 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
       const err = e as ReviewError;
       if (err.code === "REVIEW_PHOTO_INVALID" && err.photoIndex != null && added[err.photoIndex])
         setAdded((a) => a.map((p, i) => (i === err.photoIndex ? { ...p, error: photoErrorText(err.reason, limits.photoMax) } : p)));
-      setFailed(err);
       setBusy(false);
+      // 쓸 수 없는 말은 글 칸 바로 아래에 알린다. 쓴 글과 사진은 그대로다 (PM-419 A)
+      if (err.code === "REVIEW_BLOCKED_WORD") {
+        setErrors({ body: reviewErrorText(err) });
+        return formRef.current?.querySelector("textarea")?.focus();
+      }
+      setFailed(err);
     }
   }
 
@@ -315,6 +336,31 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
             {body.length.toLocaleString("en-US")} / {limits.bodyMax.toLocaleString("en-US")}
           </p>
         </div>
+
+        {rules.bodyInfoOptions && (
+          <details className={styles.bodyInfo} open={review?.bodyInfo || errors.height ? true : undefined}>
+            <summary>Add your height{usualSizes.length > 0 && " and usual size"} (optional)</summary>
+            <p className={styles.sub}>This helps other shoppers judge the fit. You can post your review without it.</p>
+            <Field label="Height in cm (optional)" name="height" inputMode="numeric" autoComplete="off" maxLength={3} value={height} error={errors.height} onChange={(e) => setHeight(e.target.value)} />
+            {usualSizes.length > 0 && <ListboxSelect size="form" label="Usual size (optional)" options={[{ value: "", label: "Not selected" }, ...usualSizes.map((s) => ({ value: s, label: s }))]} value={size} onChange={setSize} />}
+            {bodyGiven && (
+              <fieldset className={form.fieldset}>
+                <legend className={form.legend}>Who can see this?</legend>
+                <label className={form.check}>
+                  <input type="radio" name="body-public" checked={showBody} onChange={() => setShowBody(true)} />
+                  <span>Show with my review</span>
+                </label>
+                <label className={form.check}>
+                  <input type="radio" name="body-public" checked={!showBody} onChange={() => setShowBody(false)} />
+                  <span>Only MONOWAVE</span>
+                </label>
+                <button type="button" className={form.textLink} onClick={() => (setHeight(""), setSize(""), setShowBody(false))}>
+                  Remove my height{usualSizes.length > 0 && " and size"}
+                </button>
+              </fieldset>
+            )}
+          </details>
+        )}
 
         <PhotoPicker
           legend={`Photos (optional, up to ${limits.photoMax})`}

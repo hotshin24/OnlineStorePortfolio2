@@ -33,7 +33,7 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
   const [mine, setMine] = useState<Record<number, Reaction>>({});
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [report, setReport] = useState<number | null>(null);
+  const [report, setReport] = useState<{ id: number; reply: boolean } | null>(null);
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const focusId = useRef<number | null>(null);
 
@@ -123,7 +123,7 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
     try {
       await setHelpful(id, on);
       const was = mine[id]?.helpfulByMe ?? false;
-      setMine((m) => ({ ...m, [id]: { reviewId: id, mine: false, reportedByMe: m[id]?.reportedByMe ?? false, helpfulByMe: on } }));
+      setMine((m) => ({ ...m, [id]: { ...m[id], reviewId: id, mine: false, reportedByMe: m[id]?.reportedByMe ?? false, helpfulByMe: on } }));
       if (was !== on)
         setData((d) => d && { ...d, items: d.items.map((r) => (r.reviewId === id && r.notice === null ? { ...r, helpfulCount: Math.max(0, r.helpfulCount + (on ? 1 : -1)) } : r)) });
     } catch (e) {
@@ -139,7 +139,7 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
   const filtered = q.colorId !== "" || q.sizeCd !== "" || q.photoOnly;
   const set = (p: Partial<Query>) => (setMessage(""), setQ((v) => ({ ...v, ...p })));
   const sizes = [...new Set(colors.flatMap((c) => (c.skus ?? []).map((k) => k.sizeCd)).filter((s): s is string => !!s))];
-  const reporting = items.find((r) => r.reviewId === report);
+  const reporting = items.find((r) => r.reviewId === report?.id);
   const none = !!data && !data.error && !loading && items.length === 0;
 
   return (
@@ -224,7 +224,7 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
                   reaction={signedIn ? mine[r.reviewId] : undefined}
                   busy={busyId === r.reviewId}
                   onHelpful={(on) => helpful(r.reviewId, on)}
-                  onReport={() => member() && setReport(r.reviewId)}
+                  onReport={(reply) => member() && setReport({ id: r.reviewId, reply: !!reply })}
                   onPhoto={(index) => setViewing({ review: r, index })}
                 />
               )}
@@ -246,17 +246,20 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
       <PhotoViewer viewing={viewing} onChange={setViewing} />
       {reporting && reporting.notice === null && (
         <ReportDialog
-          review={reporting}
+          review={{ reviewId: reporting.reviewId, photos: reporting.photos, reply: !!reporting.sellerReply, own: mine[reporting.reviewId]?.mine, first: report?.reply ? "SELLER_REPLY" : undefined }}
           onClose={() => setReport(null)}
-          onDone={(id, result) => {
+          onDone={(id, result, target) => {
             setReport(null);
             if (result === "gone") {
               drop(id);
               setMessage("This review is no longer available.");
               return;
             }
-            setMine((m) => ({ ...m, [id]: { reviewId: id, mine: false, helpfulByMe: m[id]?.helpfulByMe ?? false, reportedByMe: true } }));
-            setMessage(result === "already" ? "You've already reported this review." : "Thanks. We'll look into it.");
+            setMine((m) => {
+              const had = m[id] ?? { reviewId: id, mine: false, helpfulByMe: false, reportedByMe: false };
+              return { ...m, [id]: target === "SELLER_REPLY" ? { ...had, replyReportedByMe: true } : { ...had, reportedByMe: true } };
+            });
+            setMessage(result === "already" ? `You've already reported this ${target === "SELLER_REPLY" ? "reply" : "review"}.` : "Thanks. We'll look into it.");
           }}
         />
       )}

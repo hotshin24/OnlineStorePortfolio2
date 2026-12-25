@@ -431,6 +431,100 @@ test.describe("내 상품평", () => {
 });
 
 // 태그 트리 문서에 넣을 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만
+// 상품평-바뀐화면 A, IM-1366 A (12-25 12:41). 키와 평소 사이즈는 서버가 bodyInfoOptions를 줄 때만 보인다
+const REPLY = { text: "Thank you. We'll check the buttons.", repliedAt: "2026-12-21T10:00:00", editedAt: "2026-12-22T10:00:00" };
+
+test.describe("판매자 답글과 키·평소 사이즈", () => {
+  test("상세: 답글은 따로 신고하고, 상품평의 Report는 그대로다", async ({ page }) => {
+    await memberSession(page);
+    const items = [
+      { ...d.page1.items[0], sellerReply: REPLY, bodyInfo: { heightCm: 168, usualSize: "M" } },
+      { ...d.page1.items[8], sellerReply: REPLY }, // 내 상품평: 답글만 신고할 수 있다
+      d.page1.items[9],
+    ];
+    await open(page, { list: (_u, r) => json(r, { items, nextCursor: null, totalCount: 3 }) });
+    await page.route("**/api/members/me/review-reactions?**", (r) => json(r, d.reactions));
+    const sent: unknown[] = [];
+    await page.route("**/api/members/reviews/*/reports", (r) => (sent.push(r.request().postDataJSON()), json(r, {}, 201)));
+    await page.goto(`${CUSTOMER}/products/MOCK001`);
+    const one = page.locator("#rv-9001");
+    await expect(one.getByText("168 cm · Usually wears M · Bought M")).toBeVisible();
+    const reply = one.getByRole("group", { name: "Reply from MONOWAVE" });
+    await expect(reply).toContainText("(edited)");
+    await expect(page.locator("#rv-9010").getByRole("group")).toHaveCount(0);
+    await axe(page, "#reviews");
+    await noOverflow(page);
+
+    await reply.getByRole("button", { name: "Report this reply" }).click();
+    const w = page.getByRole("dialog");
+    await expect(w.getByRole("radio", { name: "MONOWAVE's reply" })).toBeChecked();
+    await w.getByLabel("Abusive language").check();
+    await w.getByRole("button", { name: "Send report" }).click();
+    await expect(reply.getByText("Reported")).toBeVisible();
+    await expect(one.getByRole("button", { name: "Report minji's review" })).toBeVisible();
+
+    const own = page.locator("#rv-9009");
+    await own.getByRole("button", { name: "Report this reply" }).click();
+    await expect(page.getByRole("dialog", { name: "Report this reply" }).getByText("What are you reporting?")).toHaveCount(0);
+    await w.getByLabel("Advertising").check();
+    await w.getByRole("button", { name: "Send report" }).click();
+    await expect(own.getByText("Reported")).toBeVisible();
+    expect(sent).toEqual([{ reason: "ABUSIVE", target: "SELLER_REPLY" }, { reason: "ADVERTISEMENT", target: "SELLER_REPLY" }]);
+  });
+
+  test("쓰기: 비워도 되고, 처음 값은 비공개이고, 쓸 수 없는 말은 글 칸 아래에 알린다", async ({ page }) => {
+    await mine(page);
+    await page.route(/\/api\/members\/me\/reviews\/writable/, (r) => json(r, { ...d.writable, items: d.writable.items.map((i) => ({ ...i, bodyInfoOptions: { usualSizes: i.sizeName === "FREE" ? [] : ["S", "M", "L"] } })) }));
+    const sent: Record<string, unknown>[] = [];
+    await page.route("**/api/members/orders/*/items/*/review", (r) => (sent.push(sentForm(r).review), sent.length === 1 ? err(r, d.errors.blockedWord) : json(r, d.myReviews.published, 201)));
+    await page.goto(NEW);
+    const text = page.getByLabel("Your review (required)");
+    await page.getByRole("radio", { name: "5 stars" }).check();
+    await page.getByRole("radio", { name: "True to size" }).check();
+    await text.fill("The fabric is thin and the seams are badly made.");
+    await page.getByRole("button", { name: "Post review" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "badword" })).toContainText("Critical reviews are welcome");
+    await expect(text).toBeFocused();
+    await expect(text).toHaveValue("The fabric is thin and the seams are badly made.");
+    expect(sent[0].bodyInfo).toBeNull();
+
+    await page.getByText("Add your height and usual size (optional)").click();
+    await page.getByLabel(/Height in cm/).fill("20");
+    await expect(page.getByLabel("Only MONOWAVE")).toBeChecked();
+    await page.getByRole("button", { name: "Post review" }).click();
+    await expect(page.getByLabel(/Height in cm/)).toBeFocused();
+    await page.getByLabel(/Height in cm/).fill("168");
+    await page.getByRole("combobox", { name: /Usual size/ }).click();
+    await page.getByRole("option", { name: "M", exact: true }).click();
+    await axe(page, "form");
+    await noOverflow(page);
+    await page.getByRole("button", { name: "Post review" }).click();
+    await expect(page).toHaveURL(/saved=posted/);
+    expect(sent[1].bodyInfo).toEqual({ heightCm: 168, usualSize: "M", public: false });
+  });
+
+  test("서버가 받지 않으면 칸이 없고 보내지도 않는다", async ({ page }) => {
+    await mine(page);
+    await page.goto(NEW);
+    await expect(page.getByLabel("Your review (required)")).toBeVisible();
+    await expect(page.getByText(/usual size/i)).toHaveCount(0);
+  });
+
+  test("내 상품평: 기간이 지나도 키와 사이즈를 지울 수 있고, 확인 중인 답글은 그렇게 알린다", async ({ page }) => {
+    const r1 = { ...d.myReviews.periodEnded, bodyInfo: { heightCm: 168, usualSize: "M", public: false }, replyUnderReview: true };
+    await mine(page, [r1]);
+    let how = "";
+    await page.route("**/api/members/me/reviews/*/body-info", (r) => ((how = r.request().method()), json(r, { ...r1, bodyInfo: null })));
+    await page.goto(`${CUSTOMER}/account/reviews?tab=reviewed`);
+    await expect(page.getByText("The reply to your review is being checked.")).toBeVisible();
+    await expect(page.getByText("Not shown to others")).toBeVisible();
+    await page.getByRole("button", { name: /Remove my height and size/ }).click();
+    await expect(page.getByText("Your height and size were removed from this review.")).toBeVisible();
+    await expect(page.getByText("168 cm")).toHaveCount(0);
+    expect(how).toBe("DELETE");
+  });
+});
+
 test("화면 사진", async ({ page }, info) => {
   const dir = process.env.SHOTS;
   test.skip(!dir);

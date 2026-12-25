@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { detailLines, FITS, photoSrc, writer, type Reaction, type Review } from "@/lib/reviews";
+import { bodyText, detailLines, FITS, photoSrc, writer, type Reaction, type Review } from "@/lib/reviews";
 import { day } from "@/lib/day";
 import { StarRating } from "@/components/ui/StarRating";
 import form from "@/components/ui/Form.module.css";
+import { SellerReply } from "./SellerReply";
 import styles from "./ProductReviews.module.css";
 
-// 상품평 한 개 (R1). 고객이 쓴 글은 글자 그대로 보인다 (React가 태그를 글자로 바꿈). 적립금·체형·영상·판매자 답글은 자리도 두지 않는다.
-type Props = { review: Review; reaction?: Reaction; busy: boolean; onHelpful: (on: boolean) => void; onReport: () => void; onPhoto: (index: number) => void };
+// 상품평 한 개 (R1). 고객이 쓴 글은 글자 그대로 보인다 (React가 태그를 글자로 바꿈). 적립금·영상은 자리도 두지 않는다.
+type Props = { review: Review; reaction?: Reaction; busy: boolean; onHelpful: (on: boolean) => void; onReport: (reply?: boolean) => void; onPhoto: (index: number) => void };
 
 export function ReviewItem({ review: r, reaction, busy, onHelpful, onReport, onPhoto }: Props) {
   const fit = FITS.find((f) => f.value === r.sizeFeedback);
@@ -31,6 +32,7 @@ export function ReviewItem({ review: r, reaction, busy, onHelpful, onReport, onP
       </header>
       {r.compensationText && <p className={styles.disclosure}>{r.compensationText}</p>}
       {r.previousGeneration && <p className={styles.sub}>Review of an earlier edition of this item</p>}
+      {r.bodyInfo && <p className={styles.sub}>{bodyText(r.bodyInfo)} · Bought {r.sizeName}</p>}
       {fit && <p className={styles.sub}>Fit: {fit.label}</p>}
       {details.length > 0 && (
         <dl className={styles.details}>
@@ -78,6 +80,7 @@ export function ReviewItem({ review: r, reaction, busy, onHelpful, onReport, onP
           </>
         )}
       </footer>
+      {r.sellerReply && <SellerReply reply={r.sellerReply} reported={reaction?.replyReportedByMe ?? false} onReport={() => onReport(true)} />}
     </article>
   );
 }
