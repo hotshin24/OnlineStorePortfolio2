@@ -37,6 +37,7 @@ class VendorReturnTest extends PayableTestSupport {
         as(BOSS, () -> { returns.approve(BOSS, v, rv(v), null); return null; });
         assertThat(defective()).isEqualTo(bad);
         assertThat(amounts(s.supplier)).containsExactly(3_800_000L);
+        code(CLERK, () -> payments.create(form(s.supplier, 3_800_000, ledgers(s.supplier))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 승인만 하고 내보내기 전에 다 치르면 나중의 차감을 돌려받을 길이 없다
 
         code(OTHER, () -> returns.carryOut(OTHER, v, rv(v), lots(s, 2), PDF), ErrorCode.VENDOR_RETURN_INPUT_INVALID);
         code(OTHER, () -> returns.carryOut(OTHER, v, rv(v), List.of(new LotOut(lot(s), 1, 3)), PDF), ErrorCode.VENDOR_RETURN_INPUT_INVALID);   // 불량 로케이션이 아님

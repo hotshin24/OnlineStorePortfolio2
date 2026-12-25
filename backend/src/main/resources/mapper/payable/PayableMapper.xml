@@ -36,7 +36,7 @@
 
     <!--
       고른 원장이 속한 납품(처음 입고, 입고 예정)마다 한 줄. 정정한 입고와 검수까지 합친 값이다.
-      IN_PAYMENT_QTY 이미 지급에 담긴 수량, SELECTED_QTY 지금 고른 것 가운데 아직 담기지 않은 수량, DECIDED_QTY 처리를 정한 불량(승인한 업체 반품. 반품 없이 차감이면 그 납품의 불량 전부)
+      IN_PAYMENT_QTY 이미 지급에 담긴 수량, SELECTED_QTY 지금 고른 것 가운데 아직 담기지 않은 수량, DECIDED_QTY 처리를 정한 불량(내보내 차감이 적힌 업체 반품, 승인한 대체 납품. 반품 없이 차감이면 그 납품의 불량 전부). 승인만 하고 내보내기 전이면 정한 것이 아니다: 먼저 다 치르면 나중에 적히는 차감을 돌려받을 길이 없다
     -->
     <select id="findDeliveries" resultType="map">
         SELECT CONCAT(d.ROOT_ID, ':', d.PLAN_ID) AS DELIVERY_KEY, rr.RECEIPT_NO, rr.ARRIVED_AT, dr.SUBCONTRACT_ACT_APPLIED_YN, dr.INSPECTION_NOTIFIED_AT,
@@ -44,7 +44,7 @@
                  WHERE COALESCE(q.ORIGINAL_RECEIPT_ID, q.RECEIPT_ID) = d.ROOT_ID AND q.WORK_STATUS_CD = 'COMPLETED' AND l.INBOUND_PLAN_ID = d.PLAN_ID AND l.RECEIPT_LINE_HANDLING_CD = 'RECEIVE') AS RECEIVED_QTY,
                COALESCE(n.INSPECTED_QTY, 0) AS INSPECTED_QTY, COALESCE(n.DEFECTIVE_QTY, 0) AS DEFECTIVE_QTY,
                (SELECT LEAST(COALESCE(n.DEFECTIVE_QTY, 0), COALESCE(SUM(IF(v.VENDOR_RETURN_TYPE_CD = 'DEDUCT_ONLY', COALESCE(n.DEFECTIVE_QTY, 0), v.RETURN_QTY)), 0)) FROM SCM_VENDOR_RETURN v
-                 WHERE v.DELIVERY_RECEIPT_ID = dr.DELIVERY_RECEIPT_ID AND v.VENDOR_RETURN_STATUS_CD IN ('APPROVED', 'CARRIED_OUT', 'COMPLETED')) AS DECIDED_QTY,
+                 WHERE v.DELIVERY_RECEIPT_ID = dr.DELIVERY_RECEIPT_ID AND (v.VENDOR_RETURN_STATUS_CD IN ('CARRIED_OUT', 'COMPLETED') OR v.VENDOR_RETURN_STATUS_CD = 'APPROVED' AND v.VENDOR_RETURN_TYPE_CD = 'RETURN_REPLACE')) AS DECIDED_QTY,
                COALESCE(a.IN_PAYMENT_QTY, 0) AS IN_PAYMENT_QTY, COALESCE(a.SELECTED_QTY, 0) AS SELECTED_QTY
           FROM (SELECT DISTINCT COALESCE(gr.ORIGINAL_RECEIPT_ID, gr.RECEIPT_ID) AS ROOT_ID, g.INBOUND_PLAN_ID AS PLAN_ID FROM SCM_PURCHASE_LEDGER g <include refid="receiptOf"/>
                  WHERE g.PURCHASE_LEDGER_ID <include refid="in"/> AND g.RECEIPT_LINE_ID IS NOT NULL) d
