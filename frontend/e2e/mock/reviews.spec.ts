@@ -637,7 +637,7 @@ test("화면 사진", async ({ page }, info) => {
   await page.route("**/api/members/me/review-reactions?**", (r) => json(r, [{ reviewId: one.reviewId, mine: false, helpfulByMe: false, reportedByMe: true, reportCancelable: true }]));
   await page.goto(`${CUSTOMER}/products/MOCK001`);
   await expect(page.getByRole("group", { name: "Reply from MONOWAVE" })).toBeVisible();
-  await page.locator("#reviews").screenshot({ path: `${dir}/5_reply_${info.project.name}.jpg`, type: "jpeg", quality: 75 });
+  await snap("5_reply");
   await page.getByRole("button", { name: /Cancel report/ }).click();
   await page.screenshot({ path: `${dir}/6_cancel_${info.project.name}.jpg`, type: "jpeg", quality: 75 });
   await page.route(/\/api\/members\/me\/reviews\/writable/, (r) => json(r, { ...d.writable, items: d.writable.items.map((i) => ({ ...i, bodyInfoOptions: { usualSizes: ["S", "M", "L"], consentNeeded: true } })) }));

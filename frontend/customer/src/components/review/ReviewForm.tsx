@@ -365,7 +365,7 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
               </fieldset>
             )}
             {asksConsent && (
-              <>
+              <div className={styles.consent}>
                 <label className={form.check}>
                   <input type="checkbox" name="body-consent" checked={consent} aria-invalid={!!errors.consent} aria-describedby={errors.consent ? "body-consent-error" : undefined} onChange={(e) => setConsent(e.target.checked)} />
                   <span>I agree to MONOWAVE collecting my body information (height and size). You can withdraw this in My Profile at any time.</span>
@@ -375,7 +375,7 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
                     {errors.consent}
                   </p>
                 )}
-              </>
+              </div>
             )}
           </details>
         )}

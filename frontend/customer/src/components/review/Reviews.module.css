@@ -86,6 +86,9 @@
   font-weight: 500;
 }
 
+.consent {
+  margin-top: var(--sp15);
+}
 .error {
   margin: 0 0 var(--sp05);
   font-size: var(--fs13);
