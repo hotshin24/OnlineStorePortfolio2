@@ -563,6 +563,28 @@ class PickupFlowTest {
     }
 
     @Test
+    @DisplayName("한 박스로 온 두 반품에서 월 무료 횟수는 한 번만 쓰고, 어느 쪽을 먼저 확인해도 둘 다 배송비를 내지 않는다 (23번이 찾음)")
+    void onePickupOneFreeCount() {
+        for (boolean smallFirst : List.of(true, false)) {
+            int used = (int) num("SELECT COUNT(*) FROM CLM_CLAIM WHERE MEMBER_ID = ? AND FREE_COUNT_USED_YN = 'Y' AND REQUESTED_AT >= '2026-12-01' AND CLAIM_STATUS_CD NOT IN ('WITHDRAWN', 'REJECTED')", MEMBER);
+            freeReturns(used + 1);
+            Made a = made(1), b = made(1);
+            sameGroup(a, b);
+            String no = admin(() -> bookings.book(List.of(a.requestId(), b.requestId()), List.of(new Box("LARGE", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 1)))))).trackingNos().get(0);
+            arrived(no);
+            long box = boxId(no);
+            admin(() -> counts.count(box, "BARCODE_SCAN", List.of(new CountLine(a.itemId(), 1, 0), new CountLine(b.itemId(), 1, 0)), ver(box(box)), ADMIN));
+            inspect(smallFirst ? a : b, 1);
+            inspect(smallFirst ? b : a, 1);
+            assertThat(refunds(a)).as("작은 번호부터 " + smallFirst).containsExactly(paid(a));
+            assertThat(refunds(b)).containsExactly(paid(b));
+            assertThat(claim(a)).containsEntry("SHIPPING_FEE_WAIVER_REASON_CD", "GRADE_FREE_COUNT").containsEntry("FREE_COUNT_USED_YN", "Y");
+            assertThat(claim(b)).containsEntry("SHIPPING_FEE_WAIVER_REASON_CD", "SAME_PICKUP_CHARGED").containsEntry("FREE_COUNT_USED_YN", "N");
+            feesExplained(a, b);
+        }
+    }
+
+    @Test
     @DisplayName("등급의 월 무료 횟수: 신청한 달에 남은 횟수를 먼저 쓰고 다 쓰면 배송비를 뺀다. 같은 회원의 두 반품을 동시에 확인해도 마지막 한 번을 함께 쓰지 않는다")
     void freeReturnCount() throws Exception {
         int used = (int) num("SELECT COUNT(*) FROM CLM_CLAIM WHERE MEMBER_ID = ? AND FREE_COUNT_USED_YN = 'Y' AND REQUESTED_AT >= '2026-12-01' AND CLAIM_STATUS_CD NOT IN ('WITHDRAWN', 'REJECTED')", MEMBER);
