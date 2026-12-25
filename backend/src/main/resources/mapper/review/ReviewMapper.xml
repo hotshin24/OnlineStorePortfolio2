@@ -14,14 +14,16 @@
            FOR SHARE OF o
     </select>
 
+    <sql id="receivedQty">(SELECT COALESCE(SUM(wi.NET_DELIVERED_QTY), 0) FROM DLV_SHIPMENT_REQUEST_ITEM ri
+           JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+           JOIN DLV_SHIPMENT_WAYBILL dw ON dw.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
+          WHERE ri.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND dw.SHIPMENT_WAYBILL_STATUS_CD = 'DELIVERED')</sql>
+
     <sql id="purchaseColumns">
         i.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.SKU_ID, i.STYLE_ID, k.STYLE_COLOR_ID,
         COALESCE(s.ORIGINAL_STYLE_ID, s.STYLE_ID) AS REVIEW_GROUP_STYLE_ID,
         d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY - d.CANCELED_QTY - d.RETURNED_QTY AS REMAINING_QTY, d.RETURNED_QTY, d.DELIVERED_AT,
-        (SELECT COALESCE(SUM(wi.NET_DELIVERED_QTY), 0) FROM DLV_SHIPMENT_REQUEST_ITEM ri
-           JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
-           JOIN DLV_SHIPMENT_WAYBILL dw ON dw.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
-          WHERE ri.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND dw.SHIPMENT_WAYBILL_STATUS_CD = 'DELIVERED') AS RECEIVED_QTY,
+        <include refid="receivedQty"/> AS RECEIVED_QTY,
         i.COLOR_DISPLAY_NM, i.SIZE_NM, cat.SIZE_SYSTEM_CD, cat.LARGE_CATEGORY_CD, d.ITEM_EMPLOYEE_DISCOUNT_AMT > 0 AS EMPLOYEE_PURCHASE
     </sql>
 
@@ -66,6 +68,7 @@
            AND d.ORDER_ITEM_STATUS_CD IN ('DELIVERED', 'PURCHASE_CONFIRMED')
            AND d.DELIVERED_AT >= #{deliveredAfter}
            AND d.ORDER_QTY - d.CANCELED_QTY - d.RETURNED_QTY > 0
+           AND <include refid="receivedQty"/> > 0
            AND NOT EXISTS (SELECT 1 FROM PRM_REVIEW r WHERE r.ORDER_ITEM_ID = i.ORDER_ITEM_ID)
         <if test="orderNo != null">AND o.ORDER_NO = #{orderNo}</if>
         <if test="orderItemNo != null">AND i.ORDER_ITEM_NO = #{orderItemNo}</if>
@@ -83,6 +86,7 @@
            AND d.ORDER_ITEM_STATUS_CD IN ('DELIVERED', 'PURCHASE_CONFIRMED')
            AND d.DELIVERED_AT >= #{deliveredAfter}
            AND d.ORDER_QTY - d.CANCELED_QTY - d.RETURNED_QTY > 0
+           AND <include refid="receivedQty"/> > 0
            AND NOT EXISTS (SELECT 1 FROM PRM_REVIEW r WHERE r.ORDER_ITEM_ID = i.ORDER_ITEM_ID)
     </select>
 
@@ -215,7 +219,7 @@
     <!-- 숨김을 이어 갈 때: 상태는 숨김 그대로이고 현재 제한만 바뀐다 -->
     <update id="updateCurrentModeration">
         UPDATE PRM_REVIEW
-           SET CURRENT_REVIEW_MODERATION_ID = #{currentReviewModerationId}, ROW_VER = ROW_VER + 1,
+           SET CURRENT_REVIEW_MODERATION_ID = #{currentReviewModerationId}, AGGREGATE_CHANGED_AT = #{aggregateChangedAt}, ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE REVIEW_ID = #{reviewId} AND REVIEW_STATUS_CD = 'HIDDEN' AND ROW_VER = #{rowVer}
     </update>

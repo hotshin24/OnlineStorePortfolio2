@@ -83,8 +83,8 @@ public class ReviewHelpfulService {
             ctx.each(ids, id -> "REVIEW:" + id, id -> tx.execute(s -> {
                 mapper.lock(id);
                 if (guard) guard(id, ctx.now(), ctx.runId());
+                jobs.markHelpfulApplied(id, ctx.now());   // 적고 나서 센다: 그 뒤에 온 취소는 표시가 다시 비어 다음 번에 센다
                 jobs.recountHelpful(id);
-                jobs.markHelpfulApplied(id, ctx.now());
                 return Outcome.SUCCESS;
             }));
             after = ids.getLast();
@@ -98,9 +98,14 @@ public class ReviewHelpfulService {
         LocalDateTime joinedAfter = now.minusDays(policy.number("REVIEW_HELPFUL_NEW_MEMBER_DAYS", "DAY"));
         int members = jobs.countBurst(reviewId, from, null), fresh = jobs.countBurst(reviewId, from, joinedAfter);
         if (members >= policy.number("REVIEW_HELPFUL_BURST_MEMBER_CNT", null) && fresh * 100L > (long) members * policy.number("REVIEW_HELPFUL_NEW_MEMBER_RATE", null))
-            jobs.excludeBurst(reviewId, from, joinedAfter, now, runId);
+            exclude(reviewId, jobs.findBurst(reviewId, from, joinedAfter), "CONCENTRATED", now, runId);
         jobs.excludeToggling(reviewId, policy.number("REVIEW_HELPFUL_TOGGLE_LIMIT", null), now, runId);
-        jobs.excludeOverDaily(reviewId, policy.number("REVIEW_HELPFUL_DAILY_LIMIT", null), now.toLocalDate().atStartOfDay(), now, runId);
+        exclude(reviewId, jobs.findOverDaily(reviewId, policy.number("REVIEW_HELPFUL_DAILY_LIMIT", null), now.toLocalDate().atStartOfDay()), "EXCESSIVE_REACTION", now, runId);
+    }
+
+    /** 회원 번호를 따로 읽어 고친다. UPDATE에서 회원 표를 조인하면 회원 행까지 잠겨 탈퇴 확정(회원 → 상품평)과 서로 기다린다 */
+    private void exclude(long reviewId, List<Long> memberIds, String reason, LocalDateTime now, long runId) {
+        if (!memberIds.isEmpty()) jobs.excludeHelpful(reviewId, memberIds, reason, now, runId);
     }
 
     /** 잘못 거른 누름을 되돌린다. 다시 거르지 않는다. memberNo가 없으면 그 상품평에서 거른 것을 모두 */
@@ -108,7 +113,8 @@ public class ReviewHelpfulService {
     public int restore(long reviewId, String memberNo, long adminUserId) {
         if (mapper.lock(reviewId) == null) throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "상품평이 없습니다.");
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
-        int n = jobs.releaseHelpful(reviewId, memberNo, adminUserId, now);
+        Long memberId = memberNo == null ? null : jobs.findMemberId(memberNo);
+        int n = memberNo != null && memberId == null ? 0 : jobs.releaseHelpful(reviewId, memberId, adminUserId, now);
         if (n == 0) throw new BusinessException(ErrorCode.REVIEW_STATE_CONFLICT, "되돌릴 누름이 없습니다.");
         jobs.recountHelpful(reviewId);
         return n;

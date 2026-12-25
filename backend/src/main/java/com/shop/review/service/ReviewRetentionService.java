@@ -51,8 +51,8 @@ public class ReviewRetentionService {
     public BatchRunRow purge() {
         return runner.run(JOB, ctx -> {
             LocalDateTime old = ctx.now().toLocalDate().minusYears(YEARS).atStartOfDay();
-            each(ctx, "PHOTO:", after -> jobs.findDuePhotos(ctx.now(), after, ctx.pageSize()), id -> photo(ctx, id));
-            each(ctx, "PHOTO_10Y:", after -> jobs.findOldPhotos(old, after, ctx.pageSize()), id -> photo(ctx, id));
+            each(ctx, "PHOTO:", after -> jobs.findDuePhotos(ctx.now(), after, ctx.pageSize()), id -> photo(ctx, id, false));
+            each(ctx, "PHOTO_10Y:", after -> jobs.findOldPhotos(old, after, ctx.pageSize()), id -> photo(ctx, id, true));
             each(ctx, "CONTENT:", after -> jobs.findContentDue(ctx.now(), after, ctx.pageSize()), id -> tx.execute(s -> {
                 mapper.lock(id);
                 if (jobs.purgeContent(id, ctx.now()) == 0) return Outcome.SKIPPED;
@@ -73,13 +73,15 @@ public class ReviewRetentionService {
     }
 
     /** 먼저 접근을 막고 커밋한 뒤 파일을 지운다. 파일이 지워져야 행을 지우므로 중간에 멈춰도 다음 날 다시 한다 */
-    private Outcome photo(BatchContext ctx, long mediaId) {
+    private Outcome photo(BatchContext ctx, long mediaId, boolean old) {
         Media m = tx.execute(s -> {
             Long reviewId = jobs.findReviewIdOfMedia(mediaId);
             if (reviewId == null) return null;
             mapper.lock(reviewId);
             Media found = mapper.findAnyMedia(reviewId, mediaId);
             if (found == null) return null;
+            // 목록을 읽은 뒤 관리자가 다시 보였거나 이의가 들어와 예정이 비었으면 지우지 않는다
+            if (!old && (found.fileDeleteDueAt == null || found.fileDeleteDueAt.isAfter(ctx.now()))) return null;
             if (!"REMOVED_BY_WRITER".equals(found.mediaDisplayStatusCd)) {   // 보관 기간이 지났거나 10년: 상태는 "없앰" 하나뿐이다
                 found.fileDeleteDueAt = ctx.now();
                 mapper.removeMedia(found);
