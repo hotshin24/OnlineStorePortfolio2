@@ -25,6 +25,12 @@ jobs:
           git archive "$base" db tools/pdfgen | tar -x -C "$target"
           git archive "$pg" db/migration/V318__pay_pg_environment.sql db/migration/V320__code_pay_pg_environment.sql | tar -x -C "$target"
           git diff "$(git merge-base "$base" "$pg")" "$pg" -- db/callback/afterMigrate__app_grants.sql | (cd "$target" && git apply -)
+          # 결제 구분을 채우는 예시 자료도 두 판의 공통 조상 기준으로 합친다.
+          for file in tools/pdfgen/pay/{cmm,data}.py tools/pdfgen/testdata/rows.py; do
+            git show "$(git merge-base "$base" "$pg"):$file" > "$target/ancestor"
+            git show "$pg:$file" > "$target/pg"
+            git merge-file "$target/$file" "$target/ancestor" "$target/pg"
+          done
           script=tools/pdfgen/ddl/next/s17_settle_check.py
           git show "$check:$script" > "$target/$script"
           cd "$target"
