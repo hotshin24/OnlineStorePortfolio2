@@ -475,6 +475,27 @@ class WishlistAndAlertTest {
     }
 
     @Test
+    @DisplayName("재고는 그대로인데 화면에서 잠깐 내려가 돌아온 신청은 다시 보일 때 받는다. 그보다 앞선 입고로는 보내지 않는다 (23번이 찾음 D23-54)")
+    void hiddenForAWhile() throws Exception {
+        Member a = join();
+        long id = request(a);
+        long ledger = arrive(5, 5);
+        batch.sendRestock(SKU);
+        long color = ((Number) row(id).get("STYLE_COLOR_ID")).longValue();
+        String shown = jdbc.queryForObject("SELECT DISPLAY_YN FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = ?", String.class, color);
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'N' WHERE STYLE_COLOR_ID = ?", color);
+        try {
+            deliver(a, sendIdOf(id));
+            assertThat(status(id)).isEqualTo("WAITING");
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = ? WHERE STYLE_COLOR_ID = ?", shown, color);
+        }
+        batch.sendRestock(SKU);
+        assertThat(status(id)).isEqualTo("SEND_REQUESTED");
+        assertThat(((Number) row(id).get("SOURCE_STOCK_LEDGER_ID")).longValue()).isEqualTo(ledger);
+    }
+
+    @Test
     @DisplayName("발매 수신을 껐다 켬: 꺼 둔 동안 판매를 시작한 컬러는 보내지 않고, 켠 뒤에 시작하는 컬러는 보낸다. 재입고 설정과 섞이지 않는다 (IM-1578 A)")
     void launchPaused() throws Exception {
         Member paused = join(), resumed = join();
@@ -497,6 +518,7 @@ class WishlistAndAlertTest {
     void offWhileSending() throws Exception {
         for (int i = 0; i < 5; i++) {
             Member a = join();
+            soldOut();
             long id = request(a);
             arrive(5, 5);
             together(2, k -> () -> k == 0 ? (Object) batch.sendRestock(SKU)

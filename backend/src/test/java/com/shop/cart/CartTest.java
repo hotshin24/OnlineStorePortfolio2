@@ -57,6 +57,7 @@ class CartTest {
     @Autowired ProductAlertService alerts;
     @Autowired MemberSettingService settings;
     @Autowired TransactionTemplate tx;
+    @Autowired com.shop.member.service.MemberLockSupport memberLocks;
     @Autowired Clock clock;
 
     /** 지금 살 수 있는 SKU 두 개 (같은 컬러의 두 사이즈) */
@@ -223,7 +224,13 @@ class CartTest {
         assertThat(item(a).qty()).isEqualTo(1);
     }
 
-    private void ordered() { tx.executeWithoutResult(s -> carts.ordered(ORDER, MEMBER)); }
+    /** 결제 반영처럼 회원 행을 공유로 잠근 뒤에 부른다. 이 잠금이 없으면 담기가 읽은 줄이 그사이 지워져 담은 것이 사라진다 */
+    private void ordered() {
+        tx.executeWithoutResult(s -> {
+            memberLocks.lockSharedBeforeStock(MEMBER);
+            carts.ordered(ORDER, MEMBER);
+        });
+    }
 
     @Test
     @DisplayName("결제 완료: 주문한 상품의 줄만 지우고, 주문한 뒤 다시 담거나 수량을 바꾼 줄은 남긴다. 바로 구매는 지우지 않는다 (OC-389 A)")

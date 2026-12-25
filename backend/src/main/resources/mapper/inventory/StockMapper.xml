@@ -24,6 +24,8 @@
     </resultMap>
 
     <!-- 재입고 알림의 근거: 신청한 뒤 정상 수량이 늘어난 원장 (상품 R-5 B) -->
+    <select id="findLedgerCreatedAt" resultType="java.time.LocalDateTime">SELECT CREATED_AT FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = #{stockLedgerId}</select>
+
     <select id="findNormalIncreases" resultMap="increase">
         SELECT l.STOCK_LEDGER_ID, l.NORMAL_DELTA_QTY, l.CREATED_AT
           FROM INV_STOCK st
