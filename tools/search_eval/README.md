@@ -27,6 +27,6 @@
 
 1. 방식 하나를 정한 뒤에만 돌린다. 지금 정한 것: **의미만, bge-m3 8비트, 재정렬 없음**(4번). 새 방식을 재려면 그 전에 조율용으로 먼저 재고 다시 정한다.
 2. 4번이 `tools/search_eval/hidden_run.json`을 만든다: `[{"id","cond","wish"}]`. 질문의 글(`q`)과 정답은 넣지 않는다(있으면 시험이 멈춘다).
-3. 이 파일이 있으면 `SearchEvalTest`는 조율용 대신 숨긴 질문만 돌린다. 출력과 산출물에는 번호와 품번만 남는다: `hidden_newest.json`, `hidden_meaning_bge-m3-int8.json`.
+3. 이 파일이 있으면 `SearchEvalTest`는 조율용 대신 숨긴 질문만 돌린다. 출력과 산출물에는 번호와 품번만 남는다: `hidden_newest.json`, `hidden_words.json`(기준), `hidden_meaning_bge-m3-int8.json`.
 4. `gh workflow run db-test.yml --ref <가지> -f ref=<커밋 40자> -f tests=SearchEvalTest -f verify=none -f models=bge-m3-int8`. 채점은 4번이 저장소 밖의 정답으로 한다.
 5. 저장소가 공개이므로 파일을 올리는 순간 짧은 영어 말과 조건은 보인다. 그래서 방식을 굳힌 뒤, 돌리는 그 커밋에만 넣는다.
