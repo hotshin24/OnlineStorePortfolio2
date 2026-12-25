@@ -60,8 +60,9 @@
       steps: 2,
       html: (s, deck) => {
         const r = run("duplicate");
-        return `${big(s)}<ol class="taps">${[...Array(20).keys()].map((i) => `<li style="--i:${i}">Pay</li>`).join("")}</ol>
-        <ul class="ones">${r ? lis(s.rows.map(([k, n]) => ({ n, v: r.made[k] })), (x) => `<b>${Number(x.v)}</b><span>${esc(x.n)}</span>`) : ""}</ul>${ran(s, deck, r)}`;
+        // 네 줄을 같은 20칸 위에 놓는다. 첫 줄은 보낸 요청, 나머지는 실제로 생긴 수
+        const line = (name, n, i) => `<li class="r${i}"><span>${esc(name)}</span><ol class="taps">${[...Array(20).keys()].map((k) => `<li class="${k < n ? "on" : ""}" style="--i:${k}">${i ? "" : "Pay"}</li>`).join("")}</ol><b>${n}</b></li>`;
+        return `${big(s)}<ul class="same20">${line(s.sent, 20, 0)}${r ? s.rows.map(([k, n], i) => line(n, Number(r.made[k]), i + 1)).join("") : ""}</ul>${ran(s, deck, r)}`;
       },
     },
 
@@ -197,7 +198,7 @@
       steps: 2,
       html: (s, deck) => `
         <p class="what">${t(s.what)}</p><p class="ask60">${Number(s.ask)}<small>%</small></p>
-        <div class="gauge" style="--ask:${Number(s.ask)}%;--limit:${Number(s.limit)}%"><i></i><b><span>${t(s.limitLabel)} ${Number(s.limit)}%</span></b></div>
+        <div class="gauge" style="--ask:${Number(s.ask)}%;--limit:${Number(s.limit)}%"><i></i><em></em><b><span>${t(s.limitLabel)} ${Number(s.limit)}%</span></b>${s.ask > s.limit ? `<u>${t(s.over)} ${s.ask - s.limit}%p</u>` : ""}</div>
         <ol class="hands">${lis(s.rows, (r) => `<b>${t(r.who)}</b><span>${t(r.does)}</span>`)}</ol>${tags(s, deck)}`,
     },
 

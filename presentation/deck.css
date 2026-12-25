@@ -103,7 +103,7 @@ ol, ul { list-style: none; }
 .meet li::after { content: ""; position: absolute; left: 216px; top: 300px; width: 14px; height: 56px; background: #000; transform: scaleY(0); transform-origin: 0 0; transition: transform .5s calc(1.2s + var(--i) * .25s); } .meeting.s2 .meet li::after { transform: none; }
 .met { position: absolute; left: 24px; right: 24px; top: 376px; height: 196px; padding-left: 36px; border-radius: 28px; background: #fff; color: #000; font-size: 140px; font-weight: 800; letter-spacing: -.05em; line-height: 180px; clip-path: inset(0 100% 0 0); transition: clip-path .9s var(--ease) 2.1s; } .meeting.s2 .met { clip-path: inset(0); }
 .met b { font-weight: 800; } .met span { position: absolute; left: 950px; right: 32px; top: 24px; font-size: 38px; font-weight: 700; letter-spacing: -.03em; line-height: 1.32; }
-.how { position: absolute; left: 60px; bottom: 26px; width: 960px; font-size: 28px; line-height: 1.4; }
+.how { position: absolute; left: 60px; bottom: 26px; width: 1120px; font-size: 28px; line-height: 1.4; }
 .sheet .closing { position: absolute; right: 24px; bottom: 20px; padding: 0 36px 12px; border-radius: 28px; background: #000; color: var(--hot); font-size: 84px; font-weight: 800; letter-spacing: -.045em; line-height: 1.2; }
 .meeting .tags { left: auto; right: 60px; top: 30px; bottom: auto; }
 .meeting .tags span { border-color: #000; background: var(--hot); }
@@ -178,7 +178,7 @@ ol, ul { list-style: none; }
 .values { position: absolute; right: 60px; bottom: 34px; display: flex; gap: 40px; font-size: 36px; font-weight: 700; opacity: 0; } .returned.s2 .values { opacity: 1; }
 
 /* 5. 세 번째 칸 */
-.words { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr 1fr; transition: grid-template-columns .9s var(--ease); }
+.words { position: absolute; inset: 0; display: grid; grid-template-columns: 520px 480px 920px; transition: grid-template-columns .9s var(--ease); }
 .rules.s1 .words { grid-template-columns: 330px 330px 1260px; }
 .words li { position: relative; padding: 50px 0 0 60px; font-size: 84px; font-weight: 800; letter-spacing: -.045em; white-space: nowrap; overflow: hidden; transition: font-size .9s var(--ease); }
 .words li:nth-child(1) { background: var(--be01); color: #171412; } .words li:nth-child(2) { background: var(--rd01); color: #fff; }
@@ -231,12 +231,14 @@ ol, ul { list-style: none; }
 /* 9. 60% */
 .what { position: absolute; left: 60px; top: 40px; font-size: 64px; font-weight: 800; letter-spacing: -.04em; }
 .ask60 { position: absolute; left: 30px; top: 130px; font: 400 640px/.92 "Old Standard TT", serif; letter-spacing: -.07em; } .ask60 small { font-size: 300px; letter-spacing: 0; margin-left: 40px; }
-.gauge { position: absolute; left: 60px; width: 960px; bottom: 190px; height: 90px; border: 3px solid #000; }
-.gauge i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--ask); background: linear-gradient(90deg, #000 0 calc(var(--limit) / var(--ask) * 100%), #000 0); }
-.gauge b { position: absolute; left: var(--limit); top: -26px; bottom: -26px; width: 6px; background: var(--rd01); } .gauge b span { position: absolute; top: 146px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 44px; color: var(--rd01); }
+.gauge { position: absolute; left: 60px; width: 1800px; bottom: 170px; height: 150px; background: rgba(0, 0, 0, .1); transition: width .7s var(--ease); } .price.s1 .gauge { width: 980px; } .price.s1 .gauge u { font-size: 50px; }
+.gauge i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--ask); background: #000; } .gauge em { position: absolute; left: var(--limit); top: 0; bottom: 0; width: calc(var(--ask) - var(--limit)); background: var(--rd01); }
+.gauge u { position: absolute; left: calc(var(--ask) + 24px); top: 0; line-height: 146px; font-size: 56px; font-weight: 800; letter-spacing: -.04em; color: var(--rd01); text-decoration: none; white-space: nowrap; }
+.gauge b { position: absolute; left: var(--limit); top: 0; bottom: 0; } .gauge b span { position: absolute; top: 160px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 44px; color: var(--rd01); }
 .hands { position: absolute; left: 1120px; right: 0; top: 130px; bottom: 0; }
-.hands li { height: 316px; padding: 40px 60px; border-top: 3px solid #000; border-left: 3px solid #000; transform: translateX(101%); transition: transform .6s var(--ease) calc(var(--i) * .15s); } .price.s1 .hands li { transform: none; }
+.hands li { height: 316px; padding: 40px 60px; background: #f0f07e; transform: translateX(101%); transition: transform .6s var(--ease) calc(var(--i) * .15s); } .price.s1 .hands li { transform: none; }
 .hands b { display: block; font-size: 110px; font-weight: 800; line-height: 1.2; letter-spacing: -.045em; } .hands span { font-size: 54px; font-weight: 500; }
+.hands li:nth-child(2) { background: #dede62; }
 .hands li:last-child { background: #000; color: var(--hot); height: 318px; }
 
 /* 11. 실행 하나의 시간표. 에이전트의 색은 관리자 화면과 같다 (tokens의 --c-series) */
@@ -280,7 +282,8 @@ ol, ul { list-style: none; }
 
 /* 14. 결함의 여행: 지금 서 있는 칸이 넓어진다 */
 .stops { position: absolute; inset: 0 0 200px; display: flex; }
-.stops li { position: relative; flex: 1; overflow: hidden; border-right: 3px solid var(--ink); background: #fff; transition: flex .8s var(--ease), background .4s; }
+.stops li:nth-child(even) { background: #eae2d4; }
+.stops li { position: relative; flex: 1; overflow: hidden; background: #fff; transition: flex .8s var(--ease), background .4s; }
 .stops span { position: absolute; left: 36px; top: 36px; font-size: 44px; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; }
 .stops b { position: absolute; left: 30px; bottom: 150px; font: 400 104px/1 "Old Standard TT", "Noto Sans KR", serif; letter-spacing: -.05em; transition: font-size .8s var(--ease); white-space: nowrap; }
 .stops p { position: absolute; left: 36px; bottom: 60px; font-size: 48px; font-weight: 700; white-space: nowrap; opacity: 0; letter-spacing: -.03em; }
@@ -350,11 +353,12 @@ ol, ul { list-style: none; }
 .race .foot { left: 60px; right: auto; bottom: 120px; } .race .tags { bottom: 50px; }
 
 /* 20번 눌러도 하나 */
-.taps { position: absolute; left: 60px; right: 60px; top: 230px; display: grid; grid-template-columns: repeat(10, 1fr); gap: 16px; }
-.taps li { height: 150px; background: var(--be01); color: #171412; font: 400 80px/138px "Old Standard TT", serif; text-align: center; } .twice:not(.s1) .taps li { animation: tap .3s calc(var(--i) * .09s) both; } @keyframes tap { 50% { background: var(--hot); transform: translateY(12px); } }
-.twice.s1 .taps li:not(:first-child) { opacity: .16; transition: opacity .3s calc(var(--i) * .03s); } .twice.s1 .taps li:first-child { background: var(--hot); }
-.ones { position: absolute; left: 60px; right: 60px; bottom: 110px; display: grid; grid-template-columns: repeat(3, 1fr); opacity: 0; transition: opacity .3s .7s; } .twice.s1 .ones { opacity: 1; }
-.ones li { display: flex; align-items: baseline; gap: 30px; } .ones b { font: 400 440px/.95 "Old Standard TT", serif; color: var(--hot); } .ones span { font-size: 56px; font-weight: 800; letter-spacing: -.04em; }
+.same20 { position: absolute; left: 60px; right: 60px; top: 250px; display: grid; gap: 26px; }
+.same20 > li { display: grid; grid-template-columns: 170px 1fr 190px; align-items: center; } .same20 span { font-size: 56px; font-weight: 800; letter-spacing: -.04em; } .same20 b { font: 400 150px/.8 "Old Standard TT", serif; text-align: right; }
+.taps { display: grid; grid-template-columns: repeat(20, 1fr); gap: 8px; } .taps li { height: 138px; background: rgba(243, 237, 227, .08); font: 400 34px/138px "Old Standard TT", serif; text-align: center; } .taps .on { background: var(--be01); color: #171412; }
+.twice:not(.s1) .taps .on { animation: tap .3s calc(var(--i) * .09s) both; } @keyframes tap { 50% { background: var(--hot); transform: translateY(12px); } }
+.same20 .r1 { --r: 1; } .same20 .r2 { --r: 2; } .same20 .r3 { --r: 3; } .twice:not(.s1) .same20 > li:not(.r0) .on { background: rgba(243, 237, 227, .08); } .same20 > li:not(.r0) .on { background: var(--hot); transition: background .3s calc(.25s * var(--r)); } .same20 > li:not(.r0) b { color: var(--hot); opacity: 0; transition: opacity .3s calc(.25s * var(--r)); } .twice.s1 .same20 > li b { opacity: 1; }
+.twice.s1 .r0 .on:not(:first-child) { opacity: .4; transition: opacity .3s calc(var(--i) * .03s); } .twice.s1 .r0 .on:first-child { background: var(--hot); }
 
 /* 모르면 모른다고 적는다 */
 .wire { position: absolute; left: 60px; right: 60px; top: 400px; height: 300px; display: grid; grid-template-columns: 420px 1fr 1fr 420px; align-items: center; } .wire b { height: 300px; border-radius: 28px; font-size: 96px; font-weight: 800; letter-spacing: -.045em; line-height: 290px; text-align: center; background: var(--be01); color: #171412; } .wire b:last-child { background: none; border: 5px dashed #7d7167; color: #a89c90; line-height: 280px; } .wire i { height: 14px; background: var(--hot); } .wire i + i { background: repeating-linear-gradient(90deg, #5d534b 0 26px, transparent 26px 52px); } .wire i:first-of-type { animation: grow 1s var(--ease) .3s both; }
