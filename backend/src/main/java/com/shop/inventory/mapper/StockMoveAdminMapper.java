@@ -38,6 +38,8 @@ public interface StockMoveAdminMapper {
         public LocalDate to;
     }
 
+    List<Map<String, Object>> findShortageOrders(@Param("ids") java.util.Collection<Long> orderItemIds);
+
     long countTransfers(@Param("f") TransferFilter f);
 
     List<Map<String, Object>> findTransfers(@Param("f") TransferFilter f, @Param("offset") int offset, @Param("size") int size);

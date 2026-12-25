@@ -581,14 +581,14 @@ public final class DemoOrders {
             stockEvent(today.minusDays(10).atTime(10, 0), now, "이동 등록·출발", BUSAN_WORKER, () -> done[0] = send(0, 12, 12, today.minusDays(8)));
             stockEvent(today.minusDays(8).atTime(11, 0), now, "이동 도착·종료", () -> {
                 transfers.arrive(done[0], 11, 1, key());
-                transfers.close(done[0], null);
+                transfers.close(done[0]);
             });
             // 분실 정리 대기: 출발 10, 도착 9에서 접수를 닫음
             long[] lost = new long[1];
             stockEvent(today.minusDays(7).atTime(10, 0), now, "이동 등록·출발", BUSAN_WORKER, () -> lost[0] = send(1, 10, 10, today.minusDays(5)));
             stockEvent(today.minusDays(5).atTime(14, 0), now, "이동 도착·종료", () -> {
                 transfers.arrive(lost[0], 9, 0, key());
-                transfers.close(lost[0], null);
+                transfers.close(lost[0]);
             });
             // 도착 기한 지남: 나흘 전 8장 중 5장만 도착 (재고 대사가 감시 신호 예외도 만듦, IM-298 A)
             long[] late = new long[1];

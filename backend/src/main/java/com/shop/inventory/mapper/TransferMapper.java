@@ -83,6 +83,9 @@ public interface TransferMapper {
 
     boolean existsEvent(@Param("commitmentId") long commitmentId, @Param("key") String key);
 
+    /** 이 이동의 도착을 적거나 수량을 고친 관리자인가. 주문 몫을 다시 나누며 옮겨 적은 행은 세지 않는다 */
+    boolean wroteArrival(@Param("planId") long planId, @Param("adminId") String adminId);
+
     int sumConverted(@Param("planId") long planId);
 
     int sellableQty(@Param("stockId") long stockId);

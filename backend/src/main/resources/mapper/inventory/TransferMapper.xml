@@ -147,9 +147,10 @@
     <!-- 취소 확정 (STB-109): 검수 대기로 둔 양품을 검수 양품으로. 남는 확보는 더 올 수량 안이다 -->
     <update id="releaseHold">
         UPDATE INV_INBOUND_PLAN
-           SET INSPECTED_NORMAL_QTY = INSPECTED_NORMAL_QTY + #{held}, COMMITTED_QTY = COMMITTED_QTY + #{committedDelta}, INSPECTION_COMPLETED_AT = #{now},
+           SET INSPECTED_NORMAL_QTY = INSPECTED_NORMAL_QTY + #{held}, COMMITTED_QTY = COMMITTED_QTY + #{committedDelta},
+               INSPECTION_COMPLETED_AT = CASE WHEN #{held} &gt; 0 THEN #{now} ELSE INSPECTION_COMPLETED_AT END,
                ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
-         WHERE INBOUND_PLAN_ID = #{id} AND INBOUND_PLAN_STATUS_CD = 'PARTIALLY_RECEIVED' AND RECEIVED_QTY = INSPECTED_NORMAL_QTY + INSPECTED_DEFECTIVE_QTY + #{held}
+         WHERE INBOUND_PLAN_ID = #{id} AND INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED') AND RECEIVED_QTY = INSPECTED_NORMAL_QTY + INSPECTED_DEFECTIVE_QTY + #{held}
     </update>
 
     <!-- 접수 종료 (IC-435 A, IC-477 A): 상태·종료 사유·종료 일시, 남은 확보 해제(→ 0). 입고 = 출발이면 정리까지 한 번에 (구현 IM-287 A) -->
@@ -288,6 +289,14 @@
     </select>
 
     <!-- 이 이동에서 실물 전환한 수량 합계 (전환 이력의 해제·전환 전 차수 = 이 이동, IC-207 A) -->
+    <select id="wroteArrival" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER l LEFT JOIN INV_STOCK_LEDGER o ON o.STOCK_LEDGER_ID = l.REPOSTED_FROM_STOCK_LEDGER_ID
+         WHERE l.INBOUND_PLAN_ID = #{planId} AND l.STOCK_LEDGER_REASON_CD = 'TRANSFER_IN' AND l.CREATED_BY_TYPE_CD = 'ADMIN' AND l.CREATED_BY = #{adminId}
+           AND (l.LEDGER_KEY_VAL LIKE 'TRANSFER\_IN:%'
+                OR (l.REPOSTED_FROM_STOCK_LEDGER_ID IS NOT NULL AND (l.DEFECTIVE_DELTA_QTY &lt;&gt; o.DEFECTIVE_DELTA_QTY
+                    OR l.NORMAL_DELTA_QTY + l.INSPECTION_PENDING_DELTA_QTY &lt;&gt; o.NORMAL_DELTA_QTY + o.INSPECTION_PENDING_DELTA_QTY))))
+    </select>
+
     <select id="sumConverted" resultType="int">
         SELECT CAST(COALESCE(SUM(EVENT_QTY), 0) AS SIGNED) FROM INV_STOCK_COMMITMENT_EVENT
          WHERE FROM_INBOUND_PLAN_ID = #{planId} AND STOCK_COMMITMENT_EVENT_TYPE_CD = 'TO_ON_HAND'

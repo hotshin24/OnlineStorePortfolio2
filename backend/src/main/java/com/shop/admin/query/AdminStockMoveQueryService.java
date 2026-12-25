@@ -59,6 +59,31 @@ public class AdminStockMoveQueryService {
     }
 
     /** scopes: 담당 창고 ID 목록, 전체 담당이면 -1 포함 */
+    /** 주문 담당이 정해야 하는 이동 (STB-109). 창고 범위 없이 모두: 주문을 보는 권한이다 */
+    public Page shortages(Integer page, Integer size) {
+        return transfers(new TransferSearch(null, null, null, null, null, null, null, false, false, true), page, size, null);
+    }
+
+    public Map<String, Object> shortage(long planId, com.shop.inventory.service.StockTransferService.ShortagePreview v, java.util.function.Function<List<Long>, Map<Long, LocalDate>> dueDates) {
+        List<Long> ids = java.util.stream.Stream.concat(v.cancels().stream(), v.converts().stream()).map(x -> x.orderItemId()).distinct().toList();
+        Map<Long, LocalDate> due = dueDates.apply(ids);
+        Map<Long, Map<String, Object>> orders = new java.util.HashMap<>();
+        if (!ids.isEmpty()) for (Map<String, Object> o : mapper.findShortageOrders(ids)) orders.put(((Number) o.get("orderItemId")).longValue(), o);
+        java.util.function.Function<List<com.shop.inventory.service.StockTransferService.Allotted>, List<Map<String, Object>>> lines = list -> list.stream().map(x -> {
+            Map<String, Object> m = new java.util.LinkedHashMap<>(orders.get(x.orderItemId()));
+            m.put("qty", x.qty());
+            m.put("shipDueDt", due.get(x.orderItemId()));
+            return m;
+        }).toList();
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("inboundPlanId", planId);
+        out.put("heldQty", v.heldQty());
+        out.put("cancelQty", v.cancelQty());
+        out.put("cancels", lines.apply(v.cancels()));
+        out.put("converts", lines.apply(v.converts()));
+        return out;
+    }
+
     public Page transfers(TransferSearch s, Integer page, Integer size, List<Long> scopes) {
         int pg = page(page), sz = size(size);
         if (s.status() != null && !STATUSES.contains(s.status())) throw invalid("이동 상태 " + s.status() + "은(는) 없습니다.");

@@ -157,6 +157,7 @@ class StockTransferTest {
         jdbc.update("DELETE FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID > ?", maxPlan);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrder);
+        jdbc.update("DELETE FROM ORD_ORDER_RECORD WHERE ORDER_ID > ? ORDER BY ORDER_RECORD_ID DESC", maxOrder);   // 재판매 의심 보류 기록
         jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrder);
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrder);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrder);
@@ -239,48 +240,86 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("검수 양품 부족: 2장 주문의 2장 이동에 양품 1·불량 1 → 넘는 1장만 결품·일부 취소·환불 요청, 남은 1장은 실물 전환·출고 대기 → 접수 종료 전량 입고·정리 (IC-471 A)")
+    @DisplayName("불량으로 끝내 모자람 (이동불량 B): 2장 주문의 2장 이동에 양품 1·불량 1 → 취소 0, 양품 1장은 두고 새 주문이 못 가져간다. 닫기는 거절, 도착을 적은 사람의 확정도 거절 → 주문 담당이 확정하면 1장만 결품·환불, 1장은 출고 대기 → 접수 종료")
     void inspectionShortage() {
+        List<String> gap = ledgerGap();
         Paid b = paid(2);
         TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 2, LocalDate.of(2026, 12, 8)));
-        as(() -> transfers.dispatch(t.inboundPlanId(), 2));
+        long id = t.inboundPlanId();
+        as(() -> transfers.dispatch(id, 2));
         int ichNormal = normal(ICH_STOCK), ichAlloc = allocated(ICH_STOCK), ichDefective = defective(ICH_STOCK);
-        ArrivalResult r = as(() -> transfers.arrive(t.inboundPlanId(), 1, 1, UUID.randomUUID().toString()));
-        String key = "INSPECT_SHORT:" + t.inboundPlanId() + ":";
-        assertThat(r.shortages()).singleElement().satisfies(s -> {
+        ArrivalResult r = as(() -> transfers.arrive(id, 1, 1, key()));
+        String key = "INSPECT_SHORT:" + id + ":";
+        assertThat(r.shortages()).isEmpty();
+        assertThat(r.converted()).isEmpty();
+        assertThat(r.transfer().inspectionPendingQty()).isEqualTo(1);
+        assertThat(r.transfer().shortageQty()).isEqualTo(1);
+        assertThat(r.transfer().committedQty()).isEqualTo(2);
+        assertThat(refunds(b)).isZero();
+        assertThat(requestStatus(b.requestId())).isEqualTo("WAITING_STOCK");
+        assertThat(normal(ICH_STOCK)).as("팔 수 있는 정상은 늘지 않는다").isEqualTo(ichNormal);
+        assertThat(defective(ICH_STOCK)).isEqualTo(ichDefective + 1);
+        assertThat(ledgerGap()).isEqualTo(gap);
+        Paid later = paid(1);
+        assertThat(commitment(later.orderItemId())).as("두고 있는 양품은 새 주문이 가져가지 못한다").containsEntry("STOCK_ID", BSN_STOCK);
+        assertThat(pending(ICH_STOCK)).isEqualTo(1);
+        assertThat(queries.shortages(null, null).items()).extracting(x -> ((Number) x.get("INBOUND_PLAN_ID")).longValue()).contains(id);
+        assertThat(((List<?>) queries.shortage(id, transfers.previewShortage(id, false), transfers::shipDueDates).get("cancels"))).hasSize(1);
+        assertError(() -> as(() -> transfers.close(id)), ErrorCode.TRANSFER_SHORTAGE_UNCONFIRMED);
+        assertError(() -> as(() -> transfers.confirmShortage(id, 1, false, "내가 적고 내가 취소")), ErrorCode.TRANSFER_SHORTAGE_SELF_CONFIRM);
+
+        var f = confirm(id, 1, false, "1장이 불량");
+        assertThat(f.shortages()).singleElement().satisfies(s -> {
             assertThat(s.qty()).isEqualTo(1);
             assertThat(s.eventKey()).isEqualTo(key);
         });
-        assertThat(r.converted()).singleElement().satisfies(c -> assertThat(c.qty()).isEqualTo(1));
-        assertThat(r.transfer().committedQty()).isZero();
+        assertThat(f.converted()).singleElement().satisfies(c -> assertThat(c.qty()).isEqualTo(1));
+        assertThat(f.transfer().committedQty()).isZero();
+        assertThat(f.transfer().shortageQty()).isZero();
         assertThat(normal(ICH_STOCK)).isEqualTo(ichNormal + 1);
         assertThat(allocated(ICH_STOCK)).isEqualTo(ichAlloc + 1);
-        assertThat(defective(ICH_STOCK)).isEqualTo(ichDefective + 1);
         assertThat(commitment(b.orderItemId())).containsEntry("STOCK_ID", ICH_STOCK).containsEntry("STOCK_COMMITMENT_STATUS_CD", "ALLOCATED");
         assertShort(b, 1, 1, key);
         assertThat(requestStatus(b.requestId())).isEqualTo("READY");
         assertThat(jdbc.queryForObject("SELECT BEFORE_REMAINING_INSPECTED_NORMAL_QTY FROM INV_STOCK_COMMITMENT_EVENT WHERE EVENT_KEY_VAL = ?", Integer.class, key)).isEqualTo(1);
+        assertThat(ledgerGap()).isEqualTo(gap);
         assertSku1StockMatchesCommitments();
 
-        var c = as(() -> closeAll(t.inboundPlanId()));
+        var c = as(() -> transfers.close(id));
         assertThat(c.transfer().closeReasonCd()).isEqualTo("FULL_RECEIPT");
         assertThat(c.transfer().settledAt()).isNotNull();
         assertThat(c.transfer().lostQty()).isZero();
-        assertThat(c.shortages()).isEmpty();
     }
 
     @Test
-    @DisplayName("검수 양품 0: 전부 불량이면 확보를 모두 풀고 주문 상품·출고 요청 취소")
+    @DisplayName("모두 불량 (이동불량 B): 도착만으로는 취소하지 않는다. 확정하면 확보를 모두 풀고 주문 상품·출고 요청 취소. 고객이 먼저 취소하면 정할 것이 없어진다")
     void inspectionAllDefective() {
         Paid b = paid(2);
         TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 2, LocalDate.of(2026, 12, 8)));
-        as(() -> transfers.dispatch(t.inboundPlanId(), 2));
-        ArrivalResult r = as(() -> transfers.arrive(t.inboundPlanId(), 0, 2, UUID.randomUUID().toString()));
+        long id = t.inboundPlanId();
+        as(() -> transfers.dispatch(id, 2));
+        ArrivalResult r = as(() -> transfers.arrive(id, 0, 2, key()));
         assertThat(r.converted()).isEmpty();
+        assertThat(r.transfer().shortageQty()).isEqualTo(2);
+        assertThat(refunds(b)).isZero();
+        confirm(id, 2, false, "모두 불량");
         assertThat(commitment(b.orderItemId())).isNull();   // 종결 (진행 중 확보 없음)
-        assertShort(b, 2, 1, "INSPECT_SHORT:" + t.inboundPlanId() + ":");
+        assertShort(b, 2, 1, "INSPECT_SHORT:" + id + ":");
         assertThat(requestStatus(b.requestId())).isEqualTo("CANCELED");
         assertThat(jdbc.queryForObject("SELECT ORDER_ITEM_STATUS_CD FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", String.class, b.orderItemId())).isEqualTo("CANCELED");
+        assertSku1StockMatchesCommitments();
+
+        Paid d = paid(2);
+        long id2 = as(() -> transfers.register(SKU, BSN, ICH, 2, LocalDate.of(2026, 12, 8))).inboundPlanId();
+        as(() -> transfers.dispatch(id2, 2));
+        as(() -> transfers.arrive(id2, 1, 1, key()));
+        int normal = normal(ICH_STOCK);
+        cancels.cancelByCustomer(MEMBER, jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, d.orderId()));
+        assertThat(normal(ICH_STOCK)).isEqualTo(normal + 1);
+        assertThat(pending(ICH_STOCK)).isZero();
+        assertThat(transfers.detail(id2).transfer().shortageQty()).isZero();
+        assertError(() -> confirm(id2, 0, false, "없음"), ErrorCode.TRANSFER_STATE_CONFLICT);
+        as(() -> transfers.close(id2));
         assertSku1StockMatchesCommitments();
     }
 
@@ -305,13 +344,13 @@ class StockTransferTest {
         assertThat(pre.heldQty()).isEqualTo(1);
         assertThat(pre.cancelQty()).isEqualTo(1);
         assertThat(pre.cancels()).extracting(x -> x.orderItemId() + ":" + x.qty()).containsExactly(b.orderItemId() + ":1");
-        assertError(() -> as(() -> transfers.confirmShortage(t.inboundPlanId(), 2, "본 수량이 다름")), ErrorCode.TRANSFER_SHORTAGE_UNCONFIRMED);
-        var f = as(() -> transfers.confirmShortage(t.inboundPlanId(), 1, "나머지 1장은 언제 올지 모름"));
+        assertError(() -> confirm(t.inboundPlanId(), 2, false, "본 수량이 다름"), ErrorCode.TRANSFER_SHORTAGE_UNCONFIRMED);
+        var f = confirm(t.inboundPlanId(), 1, false, "나머지 1장은 언제 올지 모름");
         assertThat(f.converted()).extracting(x -> x.orderItemId() + ":" + x.qty()).containsExactly(b.orderItemId() + ":1");
         assertThat(f.shortages()).extracting(x -> x.orderItemId() + ":" + x.qty()).containsExactly(b.orderItemId() + ":1");
         assertThat(f.transfer().inspectionPendingQty()).isZero();
         assertThat(pending(ICH_STOCK)).isZero();
-        assertError(() -> as(() -> transfers.confirmShortage(t.inboundPlanId(), 1, "두 번")), ErrorCode.TRANSFER_STATE_CONFLICT);
+        assertError(() -> confirm(t.inboundPlanId(), 1, false, "두 번"), ErrorCode.TRANSFER_STATE_CONFLICT);
         assertThat(allocated(ICH_STOCK)).isEqualTo(ichAlloc + 3);
         assertThat(requestStatus(a.requestId())).isEqualTo("READY");
         assertThat(requestStatus(b.requestId())).isEqualTo("READY");
@@ -389,7 +428,7 @@ class StockTransferTest {
         as(() -> transfers.dispatch(t.inboundPlanId(), 4));
         as(() -> transfers.arrive(t.inboundPlanId(), 3, 0, UUID.randomUUID().toString()));
         assertThat(transfers.previewShortage(t.inboundPlanId(), true).cancelQty()).isEqualTo(1);
-        assertError(() -> as(() -> transfers.close(t.inboundPlanId(), null)), ErrorCode.TRANSFER_SHORTAGE_UNCONFIRMED);
+        assertError(() -> as(() -> transfers.close(t.inboundPlanId())), ErrorCode.TRANSFER_SHORTAGE_UNCONFIRMED);
         assertThat(refunds(b)).isZero();
         var c = as(() -> closeAll(t.inboundPlanId()));
         assertThat(c.converted()).extracting(x -> x.orderItemId() + ":" + x.qty()).containsExactly(b.orderItemId() + ":1");
@@ -407,6 +446,8 @@ class StockTransferTest {
     void customerCancelReleasesHold() throws Exception {
         List<String> gap = ledgerGap();
         for (int turn = 0; turn < 4; turn++) {
+            emptyIch();
+            gap = ledgerGap();
             Paid a = paid(2), b = paid(2);
             String bNo = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, b.orderId());
             TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 4, LocalDate.of(2026, 12, 8)));
@@ -418,9 +459,9 @@ class StockTransferTest {
             if (turn == 0) {
                 cancels.cancelByCustomer(MEMBER, bNo);
                 assertThat(normal(ICH_STOCK)).isEqualTo(normal + 1);
-                assertError(() -> as(() -> transfers.confirmShortage(id, 0, "없음")), ErrorCode.TRANSFER_STATE_CONFLICT);
+                assertError(() -> confirm(id, 0, false, "없음"), ErrorCode.TRANSFER_STATE_CONFLICT);
             } else {
-                List<String> o = run2(() -> outcome(() -> as(() -> transfers.confirmShortage(id, 1, "취소"))), () -> outcome(() -> cancels.cancelByCustomer(MEMBER, bNo)));
+                List<String> o = run2(() -> outcome(() -> confirm(id, 1, false, "취소")), () -> outcome(() -> cancels.cancelByCustomer(MEMBER, bNo)));
                 assertThat(o).allMatch(x -> x.equals("OK") || x.endsWith("CONFLICT") || x.endsWith("UNCONFIRMED") || x.startsWith("ORDER_")).contains("OK");
             }
             assertThat(pending(ICH_STOCK)).isZero();
@@ -434,7 +475,7 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("검수 대기가 있을 때 도착 정정 (STB-109): 3장을 2장으로 고치면 검수 대기가 0, 다시 3장이면 1. 불량으로 고치면 그 1장은 끝내 모자라 늘리지 못한다")
+    @DisplayName("검수 대기가 있을 때 도착 정정 (STB-109): 3장을 2장으로 고치면 검수 대기가 0, 다시 3장이면 1. 불량으로 고치면 그 1장은 끝내 모자란 채 취소를 기다린다")
     void correctArrivalWithHold() {
         List<String> gap = ledgerGap();
         Paid a = paid(2), b = paid(2);
@@ -450,7 +491,9 @@ class StockTransferTest {
         var c2 = as(() -> transfers.correctArrival(id, c1.repostLedgerId(), 3, 0, "역시 3장"));
         assertThat(c2.transfer().inspectionPendingQty()).isEqualTo(1);
         assertThat(pending(ICH_STOCK)).isEqualTo(1);
-        assertError(() -> as(() -> transfers.correctArrival(id, c2.repostLedgerId(), 2, 1, "1장은 불량")), ErrorCode.TRANSFER_STATE_CONFLICT);
+        var c3 = as(() -> transfers.correctArrival(id, c2.repostLedgerId(), 2, 1, "1장은 불량"));   // 끝내 1장이 모자란다. 취소는 하지 않는다
+        assertThat(c3.transfer().inspectionPendingQty()).isZero();
+        assertThat(c3.transfer().shortageQty()).isEqualTo(1);
         assertThat(refunds(a) + refunds(b)).isZero();
         assertThat(ledgerGap()).isEqualTo(gap);
         assertSku1StockMatchesCommitments();
@@ -461,11 +504,13 @@ class StockTransferTest {
     void confirmMeetsArrival() throws Exception {
         List<String> gap = ledgerGap();
         for (int turn = 0; turn < 4; turn++) {
+            emptyIch();
+            gap = ledgerGap();
             Paid a = paid(2), b = paid(2);
             TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 4, LocalDate.of(2026, 12, 8)));
             as(() -> transfers.dispatch(t.inboundPlanId(), 4));
             as(() -> transfers.arrive(t.inboundPlanId(), 3, 0, key()));
-            List<String> o = run2(() -> outcome(() -> as(() -> transfers.confirmShortage(t.inboundPlanId(), 1, "취소"))),
+            List<String> o = run2(() -> outcome(() -> confirm(t.inboundPlanId(), 1, false, "취소")),
                     () -> outcome(() -> as(() -> transfers.arrive(t.inboundPlanId(), 1, 0, key()))));
             assertThat(o.get(1)).isEqualTo("OK");
             assertThat(o.get(0)).isIn("OK", "TRANSFER_STATE_CONFLICT", "TRANSFER_SHORTAGE_UNCONFIRMED");
@@ -709,6 +754,7 @@ class StockTransferTest {
     @DisplayName("동시성 (STB-104): 나눠 도착한 2장을 나누는 동안 뒤 주문이 취소되거나 다른 고객이 같은 상품을 사도, 교착 없이 끝나고 확보 합계가 재고·입고 예정과 맞고 환불은 한 번")
     void partialArrivalVersusCancelAndNewOrder() throws Exception {
         for (int turn = 0; turn < 3; turn++) {
+            emptyIch();
             Paid a = paid(1), b = paid(2);
             String bNo = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, b.orderId());
             TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 3, LocalDate.of(2026, 12, 8)));
@@ -771,6 +817,10 @@ class StockTransferTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.transfer.receivedQty").value(3));
         mvc.perform(ich.with(post("/api/admin/stock-transfers/" + id + "/arrivals")).header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(arrival))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.replayed").value(true));
+        // 주문 취소 확정은 주문 권한이라 물류와 MD는 못 한다 (이동불량 B)
+        for (Login l : List.of(ich, kim))
+            mvc.perform(l.with(post("/api/admin/orders/transfer-shortages/" + id + "/confirm")).contentType(MediaType.APPLICATION_JSON).content("{\"cancelQty\": 0, \"reason\": \"x\"}"))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
         // 끝난 작업만 1행씩: 403·400과 같은 키의 재전송은 남지 않는다
         assertThat(works()).containsExactly("창고 이동 등록:INV_INBOUND_PLAN", "창고 이동 출발:INV_INBOUND_PLAN", "창고 이동 도착 검수:INV_INBOUND_PLAN");
     }
@@ -933,9 +983,29 @@ class StockTransferTest {
                 + " GROUP BY s.STOCK_ID, s.NORMAL_QTY, s.INSPECTION_PENDING_QTY, s.DEFECTIVE_QTY ORDER BY s.STOCK_ID", String.class);
     }
 
-    /** 화면처럼 취소될 수량을 먼저 보고 닫는다 */
+    /** 주문 담당이 취소를 확정한 뒤(있으면) 물류가 접수를 닫는다. 두 결과를 합쳐 돌려준다 */
     private StockTransferService.CloseResult closeAll(long id) {
-        return transfers.close(id, transfers.previewShortage(id, true).cancelQty());
+        List<StockTransferService.Converted> converted = new java.util.ArrayList<>();
+        List<StockTransferService.Short> shortages = new java.util.ArrayList<>();
+        int cancel = transfers.detail(id).transfer().shippedQty() == 0 ? 0 : transfers.previewShortage(id, true).cancelQty();
+        if (cancel > 0) {
+            var f = confirm(id, cancel, true, "더 오지 않음");
+            converted.addAll(f.converted());
+            shortages.addAll(f.shortages());
+        }
+        var c = transfers.close(id);
+        converted.addAll(c.converted());
+        return new StockTransferService.CloseResult(c.transfer(), converted, shortages);
+    }
+
+    /** 주문 담당(도착을 적은 사람이 아님)의 취소 확정 */
+    private StockTransferService.ShortageResult confirm(long id, int cancelQty, boolean closing, String reason) {
+        return ActorContext.callAs(Actor.admin(1), () -> transfers.confirmShortage(id, cancelQty, closing, reason));
+    }
+
+    /** 이천에 남은 양품이 다음 주문에 먼저 잡히지 않게 (주문이 부산 재고로 가야 이동에 실린다) */
+    private void emptyIch() {
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = RESERVED_QTY + ALLOCATED_QTY + SAFETY_STOCK_QTY, SOLD_OUT_AT = COALESCE(SOLD_OUT_AT, ?) WHERE STOCK_ID = ?", NOW.minusHours(1), ICH_STOCK);
     }
 
     private int pending(long stockId) {
@@ -962,13 +1032,14 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("잠금 순서: 창고 이동 도착 검수 부족이 공급 곤란 통지 INSERT 직전에 있을 때 같은 회원이 같은 SKU를 새로 주문해도 교착 없이 둘 다 성공")
+    @DisplayName("잠금 순서: 창고 이동 부족분의 취소 확정이 공급 곤란 통지 INSERT 직전에 있을 때 같은 회원이 같은 SKU를 새로 주문해도 교착 없이 둘 다 성공")
     void inspectionShortageVersusSameMemberOrder() throws Exception {
         paid(2);
         TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 2, LocalDate.of(2026, 12, 8)));
         as(() -> transfers.dispatch(t.inboundPlanId(), 2));
+        as(() -> transfers.arrive(t.inboundPlanId(), 1, 1, key()));
         NotificationInsertHook.Race r = NotificationInsertHook.race("ORD_SUPPLY_DIFFICULTY", NotificationInsertHook.Mode.PAUSE_BEFORE,
-                () -> as(() -> transfers.arrive(t.inboundPlanId(), 1, 1, UUID.randomUUID().toString())).shortages().size(), this::intruderOrder);
+                () -> confirm(t.inboundPlanId(), 1, false, "1장이 불량").shortages().size(), this::intruderOrder);
         assertBothOk("창고 이동 검수 부족", r);
         assertThat(r.holder().value()).isEqualTo(1);
         assertSku1StockMatchesCommitments();

@@ -42,6 +42,12 @@ class TransferHolds {
         return p.receivedQty - p.inspectedNormalQty - p.inspectedDefectiveQty;
     }
 
+    /** 더 올 물건과 두고 있는 양품으로도 못 채우는 주문 수량. 불량 때문에 생기고 주문 담당이 취소를 확정할 때까지 남는다 (이동불량 B) */
+    static int missing(TransferPlanRow p) {
+        int lost = p.transferLostQty == null ? 0 : p.transferLostQty;
+        return Math.max(p.committedQty - (p.transferShippedQty - lost - p.receivedQty) - held(p), 0);
+    }
+
     /** 이동의 살아 있는 도착 원장들의 검수 대기 합을 target으로 맞춘다. 원장은 고치지 않고 되돌린 뒤 다시 적는다. 수량 칸은 부르는 쪽이 한 번에 고친다. 마지막에 넣은 원장 ID, 바꾼 것이 없으면 null */
     Long moveHold(TransferPlanRow p, int target, LocalDateTime now, String note) {
         List<LedgerRow> live = mapper.findLiveArrivalLedgers(p.inboundPlanId);
