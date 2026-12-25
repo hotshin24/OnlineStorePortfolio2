@@ -477,10 +477,10 @@ public class AiRunService {
                 m.put("answer", a);
             }
         }
-        if (def.meeting() && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) m.put("children", children((AiSubject.Admin) subject, r.aiRunId, (List<?>) m.get("missingParts")));
+        if (def.meeting() && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) m.put("children", children((AiSubject.Admin) subject, r.aiRunId));
         if (r.failureReasonCd != null) {
             m.put("failure", failure(r.failureReasonCd, r.startedAt != null, def.forAdmin()));
-            if (def.meeting() && "INTERNAL".equals(r.failureReasonCd) && mapper.findChildViews(r.aiRunId).isEmpty())
+            if (def.meeting() && "INTERNAL".equals(r.failureReasonCd) && mapper.findChildViews(r.aiRunId).stream().allMatch(c -> AiMeeting.Skip.is(c.failureReasonCd)))
                 m.put("failure", Map.of("code", "INTERNAL", "message", "시작한 부분이 없습니다. 볼 수 있는 메뉴와 도우미 설정을 확인하거나 다시 질문해 주세요."));
         }
         if (hidden) m.put("failure", Map.of("code", "NOT_PERMITTED", "message", "권한이 바뀌어 이 답을 볼 수 없습니다."));
@@ -491,13 +491,17 @@ public class AiRunService {
     }
 
     /** 회의실의 부분별 상태와 답. 저장하지 않고 볼 때 자식 행에서 읽는다(도는 중에도). 지금 그 부분을 볼 권한이 없으면 내용은 주지 않는다 */
-    List<Map<String, Object>> children(AiSubject.Admin me, long parentId, List<?> missing) {
+    List<Map<String, Object>> children(AiSubject.Admin me, long parentId) {
         java.util.Collection<String> mine = authz.permissions(me.adminUserId());
         boolean usage = mine.contains("SYS_AI:READ");
         List<Map<String, Object>> out = new ArrayList<>();
         AiAnswerAccess.Viewer viewer = access.viewer(me);
         for (Run c : mapper.findChildViews(parentId)) {
             AiDefinition d = engine.definitions().get(c.aiAgentCd);
+            if (d != null && AiMeeting.Skip.is(c.failureReasonCd)) {   // 시작하지 못한 부분: 그때의 까닭만
+                out.add(child(d.code(), d.name(), c.failureReasonCd));
+                continue;
+            }
             if (d == null || !allowed(me, d) || !viewer.canSee(c.aiRunId, c.aiAgentCd)) {
                 out.add(child(c.aiAgentCd, d == null ? c.aiAgentCd : d.name(), "NOT_PERMITTED"));
                 continue;
@@ -519,12 +523,6 @@ public class AiRunService {
                 m.put("costUsd", c.actualCostAmt);
             }
             out.add(m);
-        }
-        // 행을 만들지 않은 부분: 까닭은 부모 답의 missingParts에 있다
-        for (AiDefinition d : engine.definitions().values()) {
-            if (missing == null) break;
-            if (missing.contains(d.name() + AiMeeting.NOT_PERMITTED)) out.add(child(d.code(), d.name(), "NOT_PERMITTED"));
-            if (missing.contains(d.name() + AiMeeting.NOT_AVAILABLE)) out.add(child(d.code(), d.name(), "NOT_AVAILABLE"));
         }
         return out;
     }

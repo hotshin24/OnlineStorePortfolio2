@@ -26,7 +26,14 @@
          금액에 owner 조건이 없어도 합이 같다: 부모가 비용을 맡는 자식은 예상·실제가 모두 0으로 저장된다 (AiMapper의 cost) -->
     <select id="countRunsByStatus" resultType="java.util.LinkedHashMap" timeout="2">
         SELECT r.AI_BUDGET_TYPE_CD = 'TEST' AS test, r.AI_RUN_STATUS_CD AS status, r.FAILURE_REASON_CD AS failureCd, COUNT(*) AS cnt
-          FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{since} AND <include refid="owner"/> GROUP BY test, r.AI_RUN_STATUS_CD, r.FAILURE_REASON_CD
+          FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{since} AND <include refid="owner"/>
+           AND COALESCE(r.FAILURE_REASON_CD, '') NOT IN ('NOT_PERMITTED', 'NOT_AVAILABLE') GROUP BY test, r.AI_RUN_STATUS_CD, r.FAILURE_REASON_CD
+    </select>
+
+    <!-- 회의에서 부르지 못한 도우미 (AI-226 B): 권한이 없거나 쓸 수 있는 설정이 없어 시작하지 않은 자식. 모델을 부르지 않았으므로 성공에도 실패에도 넣지 않는다 -->
+    <select id="countNotJoined" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT r.FAILURE_REASON_CD AS failureCd, COUNT(*) AS cnt FROM SYS_AI_RUN r
+         WHERE r.ACCEPTED_AT &gt;= #{since} AND r.CHILD_SN &gt; 0 AND r.FAILURE_REASON_CD IN ('NOT_PERMITTED', 'NOT_AVAILABLE') GROUP BY r.FAILURE_REASON_CD ORDER BY cnt DESC
     </select>
 
     <!-- 접수가 하루 한도를 볼 때와 같은 셈: 끝난 것은 실제, 도는 것은 예약 (AiMapper.sumSpentSince) -->

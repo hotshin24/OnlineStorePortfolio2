@@ -19,6 +19,8 @@ public interface OpsMapper {
 
     List<Map<String, Object>> countRunsByStatus(@Param("since") LocalDateTime since);
 
+    List<Map<String, Object>> countNotJoined(@Param("since") LocalDateTime since);
+
     List<Map<String, Object>> sumSpent(@Param("since") LocalDateTime since);
 
     Map<String, Object> sumCalls(@Param("since") LocalDateTime since);
