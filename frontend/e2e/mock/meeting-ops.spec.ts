@@ -79,8 +79,8 @@ test("실패한 조회와 거절된 조회는 모양과 글이 성공과 다르�
   await send(page, "할인 요청을 확인해 주세요.");
   await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
   const ops = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
-  await expect(ops.getByText("실패 40ms", { exact: true })).toBeVisible();
-  await expect(ops.getByText("거절 (권한 없음) 40ms", { exact: true })).toBeVisible();
+  await expect(ops.getByText(/^✕실패 40ms$/)).toBeVisible();
+  await expect(ops.getByText(/^✕거절 \(권한 없음\) 40ms$/)).toBeVisible();
   await expect(ops.getByText("✕", { exact: true })).toHaveCount(4);   // 막대 셋과 범례
   const tools = (await bars(ops)).filter(([ms]) => ms === 40);
   expect(tools.filter((x) => x[3] === "none"), "하지 못한 조회는 세로줄이 없는 빈 막대").toHaveLength(2);

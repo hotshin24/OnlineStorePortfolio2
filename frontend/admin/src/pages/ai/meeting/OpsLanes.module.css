@@ -72,8 +72,10 @@
   bottom: 0;
 }
 
+/* 바탕이 회색인 자리에서도 보이게 점선 테두리와 점무늬로 (색만으로 나타내지 않는다) */
 .both {
-  background: var(--c-surface-alt);
+  background: radial-gradient(circle, var(--c-text-sub) 0.8px, transparent 1px) 0 0 / 10px 10px;
+  border: 1px dashed var(--c-text-sub);
 }
 
 .line {
@@ -192,6 +194,11 @@
 
 .ticks > div span:first-child {
   transform: none;
+}
+
+/* 오른쪽 끝의 눈금은 안쪽으로 붙인다 */
+.ticks > div .last {
+  transform: translateX(-100%);
 }
 
 @media (max-width: 767px) {
