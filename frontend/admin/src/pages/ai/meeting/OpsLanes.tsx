@@ -46,7 +46,7 @@ export function OpsLanes({ tree, readAt, labels, icon }: { tree: RunTree; readAt
           {ticks.map((t) => <span key={t} className={styles.line} style={{ left: pct(t) }} />)}
         </div></div>
         {all.map((r) => <Lane key={r.runNo} r={r} root={r === run} at={(c) => gap(from, c.startedAt)} readAt={readAt} pct={pct} label={labels.get(r.agentCd)} icon={icon(r.agentCd)} />)}
-        <div className={`${styles.row} ${styles.ticks}`}><span /><div>{ticks.map((t) => <span key={t} style={{ left: pct(t) }}>{t / 1000}초</span>)}</div></div>
+        <div className={`${styles.row} ${styles.ticks}`}><span /><div>{ticks.map((t) => <span key={t} className={t > span * 0.97 ? styles.last : undefined} style={{ left: pct(t) }}>{t / 1000}초</span>)}</div></div>
       </div>
     </div>
   );
