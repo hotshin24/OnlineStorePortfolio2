@@ -69,7 +69,7 @@ test("말하기 → 인식한 문장 확인 → 보내기 → 진행자가 읽�
   expect(log.starts[0].body).toMatchObject({ question: "오늘 결재할 할인 요청을 봐 줘." });
 
   await expect.poll(() => win(page, (w) => w.spoken.length)).toBeGreaterThan(2);
-  await expect(box(page).getByRole("status")).not.toContainText("음성 응답 중");
+  await expect(box(page)).not.toHaveAttribute("data-voice", "reading");
   const spoken = await win(page, (w) => w.spoken), shown = (await page.locator("[data-say]").filter({ visible: true }).allInnerTexts()).map((x) => howToRead(x.replace(/\s+/g, " ").trim()));
   expect(spoken, "화면에 보이는 문장을 읽는 법만 바꾸어 차례대로").toEqual(shown);
   expect(spoken.join(" ")).toContain("최종 판단과 승인은 사람이 합니다.");
@@ -100,7 +100,7 @@ test("읽는 중에 말하기를 누르면 읽기가 먼저 멈추고, 소리를
   expect(await win(page, (w) => w.micOn())).toBe(false);
   await press(page, "결과 듣기");
   await press(page, "읽기 멈춤");
-  await expect(box(page).getByRole("status")).not.toContainText("음성 응답 중");
+  await expect(box(page)).not.toHaveAttribute("data-voice", "reading");
   const n = await win(page, (w) => w.spoken.length);
   await press(page, "소리 끄기");
   await ask(page, "다시 봐 줘");
