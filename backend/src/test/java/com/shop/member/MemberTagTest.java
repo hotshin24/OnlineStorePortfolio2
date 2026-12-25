@@ -50,6 +50,7 @@ class MemberTagTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ConsentService consents;
     @Autowired MemberTagJob job;
+    @Autowired com.shop.member.tag.MemberTagCleaner cleaner;
     @Autowired TagAdminService admin;
     @Autowired ObjectProvider<MemberWithdrawalListener> withdrawals;
     @Autowired PlatformTransactionManager tm;
@@ -195,6 +196,27 @@ class MemberTagTest {
             s.setRollbackOnly();
         });
     }
+
+    @Test
+    @DisplayName("계정을 합치면 손으로 붙인 것은 기록까지 옮기고 겹치면 하나만 남긴다. 조건으로 붙은 것은 옮기지 않고, 남는 계정의 동의가 꺼졌으면 거기서도 뗀다")
+    void merge() {
+        long source = 2, target = 1;
+        for (long m : new long[]{source, target}) {
+            jdbc.update("INSERT INTO MBR_MEMBER_TAG (MEMBER_ID, TAG_ID, TAG_ASSIGNMENT_METHOD_CD, ASSIGNED_AT, ASSIGNMENT_RULE_VER, ASSIGNMENT_BASIS_JSON, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 1, 'RULE', NOW(6), 1, '{}', 'BATCH', 'MBR_TAG_APPLY')", m);
+            jdbc.update("INSERT INTO MBR_MEMBER_TAG (MEMBER_ID, TAG_ID, TAG_ASSIGNMENT_METHOD_CD, ASSIGNED_AT, ASSIGNED_BY_ADMIN_USER_ID, ASSIGNMENT_REASON_CN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 2, 'MANUAL', NOW(6) - INTERVAL 1 DAY, 7, '전담 상담', 'ADMIN', '7')", m);
+        }
+        agree(true);
+        assertThat(merge(source, target)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_MEMBER_TAG WHERE MEMBER_ID = ?", Integer.class, source)).isZero();
+        assertThat(jdbc.queryForList("SELECT CONCAT(TAG_ID, '/', COALESCE(TAG_RELEASE_REASON_CD, 'OPEN')) FROM MBR_MEMBER_TAG WHERE MEMBER_ID = ?", String.class, target))
+                .containsExactlyInAnyOrder("1/OPEN", "2/OPEN", "2/ACCOUNT_MERGED");
+
+        jdbc.update("UPDATE MBR_CONSENT SET AGREED_YN = 'N', TERMS_VER = NULL WHERE MEMBER_ID = ? AND CONSENT_ITEM_CD = ? AND CURRENT_YN = 'Y'", target, ITEM);   // 한쪽만 켰으면 병합이 끈다
+        merge(source, target);
+        assertThat(jdbc.queryForObject("SELECT TAG_RELEASE_REASON_CD FROM MBR_MEMBER_TAG WHERE MEMBER_ID = ? AND TAG_ID = 1", String.class, target)).isEqualTo("PERSONALIZATION_OFF");
+    }
+
+    private int merge(long source, long target) { return new TransactionTemplate(tm).execute(s -> cleaner.merge(source, target, LocalDateTime.now())); }
 
     @Test
     @DisplayName("뗀 지 1년이 지난 행만 지운다")

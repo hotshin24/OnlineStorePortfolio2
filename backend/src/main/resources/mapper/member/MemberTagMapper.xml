@@ -13,6 +13,15 @@
     </update>
     <delete id="deleteAll">DELETE FROM MBR_MEMBER_TAG WHERE MEMBER_ID = #{memberId}</delete>
 
+    <select id="lockOfMembers" resultType="long">SELECT MEMBER_TAG_ID FROM MBR_MEMBER_TAG WHERE MEMBER_ID IN (#{s}, #{t}) ORDER BY MEMBER_TAG_ID FOR UPDATE</select>
+    <delete id="deleteRuleTags">DELETE FROM MBR_MEMBER_TAG WHERE MEMBER_ID = #{memberId} AND TAG_ASSIGNMENT_METHOD_CD = 'RULE'</delete>
+    <update id="closeDuplicates">
+        UPDATE MBR_MEMBER_TAG a JOIN MBR_MEMBER_TAG b ON b.TAG_ID = a.TAG_ID AND b.MEMBER_ID = #{t} AND b.RELEASED_AT IS NULL
+           SET a.RELEASED_AT = #{at}, a.TAG_RELEASE_REASON_CD = 'ACCOUNT_MERGED', a.UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, a.UPDATED_BY = #{w.updatedBy}, a.UPDATED_AT = #{w.updatedAt}
+         WHERE a.MEMBER_ID = #{s} AND a.RELEASED_AT IS NULL
+    </update>
+    <update id="move">UPDATE MBR_MEMBER_TAG SET MEMBER_ID = #{t}, <include refid="upd"/> WHERE MEMBER_ID = #{s}</update>
+
     <select id="findConsented" resultType="long">
         SELECT m.MEMBER_ID FROM MBR_MEMBER m WHERE m.MEMBER_ID &gt; #{after} AND m.MEMBER_STATUS_CD = 'ACTIVE' AND <include refid="consent"/> ORDER BY m.MEMBER_ID LIMIT #{limit}
     </select>

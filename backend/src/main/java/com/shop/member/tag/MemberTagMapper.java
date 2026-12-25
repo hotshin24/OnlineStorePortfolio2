@@ -37,6 +37,15 @@ public interface MemberTagMapper {
     int releaseRuleTags(@Param("memberId") long memberId, @Param("reason") String reason, @Param("at") LocalDateTime at, @Param("runId") Long runId, @Param("w") Audited w);
     int deleteAll(@Param("memberId") long memberId);
 
+    // ---- 계정 병합
+    /** 두 회원의 태그 행을 번호 순으로 잠근다 */
+    List<Long> lockOfMembers(@Param("s") long s, @Param("t") long t);
+    /** 조건으로 붙은 것은 뗀 기록까지 지운다 */
+    int deleteRuleTags(@Param("memberId") long memberId);
+    /** 남는 회원에게 같은 태그가 붙어 있으면 없어지는 쪽을 닫는다 */
+    int closeDuplicates(@Param("s") long s, @Param("t") long t, @Param("at") LocalDateTime at, @Param("w") Audited w);
+    int move(@Param("s") long s, @Param("t") long t, @Param("w") Audited w);
+
     // ---- 밤 작업
     /** 지금 맞춤 기획전에 동의한 정상 회원, 회원 번호 순 */
     List<Long> findConsented(@Param("after") long after, @Param("limit") int limit);
