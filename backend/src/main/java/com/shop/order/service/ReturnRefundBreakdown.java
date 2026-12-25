@@ -96,7 +96,7 @@ public class ReturnRefundBreakdown {
         return new Before(returned + c.othersProduct().getOrDefault(orderItemId, 0L), c.waivable() ? c.deducted() - c.returned() : 0);
     }
 
-    private record Item(Map<String, Object> row, List<Map<String, Object>> returns, Map<Long, Map<String, Object>> refunds, long others, LocalDateTime lastOther) {
+    private record Item(Map<String, Object> row, List<Map<String, Object>> returns, Map<Long, Map<String, Object>> refunds, long others, LocalDateTime lastOther, long lastOtherId) {
         long id() { return num(row.get("ORDER_ITEM_ID")); }
 
         /** 취소 수량의 환불이 그 수량의 상품 값보다 많은 만큼. 상품 몫은 버림이라 끝수 몇 원을 넘지 않는다 */
@@ -130,6 +130,7 @@ public class ReturnRefundBreakdown {
         Map<Long, Map<String, Object>> refunds = new HashMap<>();
         long others = 0;   // 결품과 미수령으로 돌려준 금액
         LocalDateTime lastOther = LocalDateTime.MIN;
+        long lastOtherId = 0;
         String own = "WITHDRAW:" + id + ":";
         for (Map<String, Object> r : mapper.findRefunds(id)) {
             String key = (String) r.get("REFUND_REQUEST_KEY_VAL");
@@ -137,9 +138,10 @@ public class ReturnRefundBreakdown {
             else {
                 others += num(r.get("REFUND_TOTAL_AMT"));
                 if (at(r.get("REQUESTED_AT")).isAfter(lastOther)) lastOther = at(r.get("REQUESTED_AT"));
+                lastOtherId = Math.max(lastOtherId, num(r.get("REFUND_REQUEST_ID")));
             }
         }
-        return new Item(it, num(it.get("RETURNED_QTY")) > 0 ? mapper.findReturns(id) : List.of(), refunds, others, lastOther);
+        return new Item(it, num(it.get("RETURNED_QTY")) > 0 ? mapper.findReturns(id) : List.of(), refunds, others, lastOther, lastOtherId);
     }
 
     /** @param back 취소 환불에 들어 있는 면제 배송비, waived 이 주문에서 뺀 면제 배송비 */
@@ -153,10 +155,12 @@ public class ReturnRefundBreakdown {
             Map<String, Object> ret = i.returns().get(k);
             int n = (int) num(ret.get("QTY"));
             LocalDateTime when = at(ret.get("CREATED_AT"));
-            boolean last = k == i.returns().size() - 1 && num(it.get("CANCELED_QTY")) + num(it.get("RETURNED_QTY")) == qty && !i.lastOther().isAfter(when);
+            Map<String, Object> r = i.refunds().get(num(ret.get("SEQ")));
+            // 앞뒤는 환불 요청 번호로 본다: 주문 행을 잠그고 만들어 처리한 차례와 같고, 같은 시각이어도 갈린다. 이 반품의 환불이 0원이라 요청이 없으면 시각으로 본다
+            boolean after = r == null ? i.lastOther().isAfter(when) : i.lastOtherId() > num(r.get("REFUND_REQUEST_ID"));
+            boolean last = k == i.returns().size() - 1 && num(it.get("CANCELED_QTY")) + num(it.get("RETURNED_QTY")) == qty && !after;
             long gross = last ? Math.max(0, pay - others - before) : Math.floorDiv(pay * n, qty);
             before += gross;
-            Map<String, Object> r = i.refunds().get(num(ret.get("SEQ")));
             long refund = r == null ? 0 : num(r.get("REFUND_TOTAL_AMT"));
             long deducted = Math.max(0, gross - refund), fee = Math.max(0, refund - gross);
             boolean ok = (deducted == 0 || waivable && deducted == Math.min(base, gross)) && (fee == 0 || fee == net || waivable && (fee == waived || fee == net + waived));
