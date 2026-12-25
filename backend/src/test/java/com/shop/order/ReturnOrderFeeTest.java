@@ -143,8 +143,8 @@ class ReturnOrderFeeTest {
     long maxOrderId, maxShipmentId, maxExceptionId, maxLedgerId, maxRunId;
     List<Map<String, Object>> savedStock;
 
-    /** SKU 4(니트), 7과 8(파자마)과 그 판매가 행 */
-    static final long[] SKUS = {4, 7, 8}, PRICE_HIST = {3, 16, 18};
+    /** SKU 1(코트), 7과 8(파자마)과 그 판매가 행 */
+    static final long[] SKUS = {1, 7, 8}, PRICE_HIST = {1, 16, 18};
     List<Long> savedPrices;
     List<Map<String, Object>> savedDetails;
 
@@ -317,7 +317,7 @@ class ReturnOrderFeeTest {
 
     private Order order(List<Buy> buys) {
         clock.set(NOW);
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = RESERVED_QTY + ALLOCATED_QTY + 40, SOLD_OUT_AT = NULL, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, '2026-12-01') WHERE WAREHOUSE_ID = 1 AND SKU_ID IN (4, 7, 8)");
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = RESERVED_QTY + ALLOCATED_QTY + 40, SOLD_OUT_AT = NULL, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, '2026-12-01') WHERE WAREHOUSE_ID = 1 AND SKU_ID IN (1, 7, 8)");
         List<OrderCreateRequest.Line> lines = new ArrayList<>();
         long total = 0;
         for (int i = 0; i < buys.size(); i++) {
