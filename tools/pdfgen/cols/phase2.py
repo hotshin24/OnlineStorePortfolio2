@@ -49,7 +49,7 @@ _p2(X, 27, 'C-312 A, C-313 A', [
  '임직원 한 명의 한 해 할인 한도와 쓴 금액 (11-4 C, C-312 A). 남은 한도 = 적용 한도 − 예약 − 사용 − 병합으로 넘어온 금액이고 0보다 작으면 새 할인을 막는다. 예: 기준 100만 원, 조정 +20만 원, 예약 10만 원, 사용 70만 원이면 40만 원이 남는다.')
 
 X = 'MBR_SANCTION'
-_p2(X, 36, 'C-314 A, C-315 A', [
+_p2(X, 39, 'C-314 A, C-315 A, C-325 A', [
  ('식별·상태', ['SANCTION_ID', 'MEMBER_ID', 'RESTRICTION_TYPE_CD', _cd2('SANCTION_SOURCE_CD', '제재 경로 코드', 'Sanction Source Code', '관리자, 자동 규칙. AI 값은 두지 않는다 (C-314 A).', n=20), 'SANCTION_REASON_CD',
          _cd2('SANCTION_STATUS_CD', '제재 상태 코드', 'Sanction Status Code', '승인 대기, 적용, 반려, 조기 해제, 종료. 유효한 제재는 상태가 적용이고 지금이 기간 안인 것이다.', n=20), _ts2('STATUS_CHANGED_AT', '상태 변경 일시', 'Status Changed At', null='N')]),
  ('기간·설명', ['SANCTION_START_AT', {'n': 'SANCTION_END_AT', 'cons': 'CK (테이블 수준)', 'desc': 'NULL이면 무기한. 이 시각은 제재에 들지 않는다.'}, _tx2('CUSTOMER_NOTICE_CN', '회원에게 보이는 사유', 'Customer Notice Content', 334, '적용되면 필수 (앱 검사). 내부 메모와 나눈다. 탈퇴 확정 때 NULL로 바꾼다.'), 'SANCTION_MEMO_DESC']),
@@ -58,6 +58,7 @@ _p2(X, 36, 'C-314 A, C-315 A', [
          ('PREVIOUS_SANCTION_ID', '이전 제재 식별 번호', 'Previous Sanction Identifier', ID, 'Y', '', 'FK → `MBR_SANCTION` (자기 참조)', '연장하거나 바꾸면 새 행이 이전 행을 가리킨다. 만들 때만 넣는다 (C-315 A).')]),
  ('요청·승인', [_ad2('REQUESTED_BY_ADMIN_USER_ID', '요청 관리자 식별 번호', 'Requested By Administrator Identifier', '관리자 경로면 필수 (CK).', 'CK (테이블 수준)'), _ad2('APPROVED_BY_ADMIN_USER_ID', '승인 관리자 식별 번호', 'Approved By Administrator Identifier', '요청자와 다른 사람 (CK). 적용 상태의 전체 정지와 무기한은 필수 (CK).', 'CK (테이블 수준)'), _ts2('APPROVED_AT', '승인 일시', 'Approved At', ck='CK (테이블 수준)'), _ts2('NOTICE_SENT_AT', '회원 통지 일시', 'Notice Sent At')]),
  ('이의제기', [('APPEAL_INQUIRY_ID', '이의제기 문의 식별 번호', 'Appeal Inquiry Identifier', ID, 'Y', '', '', '값 참조. 문의가 3차라 그때까지 비운다.'), _ts2('APPEALED_AT', '이의제기 일시', 'Appealed At'), _cd2('APPEAL_RESULT_CD', '이의제기 결과 코드', 'Appeal Result Code', '유지, 변경, 해제.', 'Y', 20, 'CK (값 목록), CK (테이블 수준)'), _ts2('APPEAL_DECIDED_AT', '이의제기 결정 일시', 'Appeal Decided At', ck='CK (테이블 수준)')]),
+ ('해제 요청·승인 (지금 기다리는 요청)', [_ad2('RELEASE_REQUESTED_BY_ADMIN_USER_ID', '해제 요청 관리자 식별 번호', 'Release Requested By Administrator Identifier', '중대한 제재(전체 정지, 무기한)의 해제나 기간 단축을 요청한 관리자. 거절되면 비우고, 지난 요청과 거절은 상태 이력에 남긴다 (C-325 A).', 'CK (테이블 수준)'), _ts2('RELEASE_REQUESTED_AT', '해제 요청 일시', 'Release Requested At', ck='CK (테이블 수준)'), _ad2('RELEASE_APPROVED_BY_ADMIN_USER_ID', '해제 승인 관리자 식별 번호', 'Release Approved By Administrator Identifier', '요청자와 다른 사람 (CK). 승인 일시는 해제 일시와 같다.', 'CK (테이블 수준)')]),
  ('조기 해제·버전', ['RELEASED_AT', 'RELEASED_BY_TYPE_CD', 'RELEASED_BY', _cd2('RELEASE_REASON_CD', '제재 조기 해제 사유 코드', 'Sanction Early Release Reason Code', '오판, 이의 수용, 본인 해결, 다른 제재로 교체 [값은 제안].', 'Y', ck='CK (값 목록), CK (테이블 수준)'), {'n': 'RELEASE_REASON_DESC', 'ko': '제재 조기 해제 상세 사유'}, _RV2])],
  [_ck2(X, 'PERIOD', '종료 예정 일시는 시작보다 뒤 (NULL이면 통과)', 'SANCTION_END_AT IS NULL OR SANCTION_END_AT > SANCTION_START_AT'),
   _ck2(X, 'EVIDENCE_TARGET', '근거 대상 유형과 ID는 함께 NULL이거나 함께 NOT NULL', '(EVIDENCE_TARGET_TYPE_CD IS NULL) = (EVIDENCE_TARGET_ID IS NULL)'),
@@ -66,9 +67,11 @@ _p2(X, 36, 'C-314 A, C-315 A', [
   _ck2(X, 'APPROVER_REQUIRED', '적용 상태이고 전체 정지이거나 무기한이면 승인 관리자 필수 (C-315 A)', "SANCTION_STATUS_CD <> 'ACTIVE' OR (RESTRICTION_TYPE_CD <> 'ACCOUNT_SUSPENSION' AND SANCTION_END_AT IS NOT NULL) OR APPROVED_BY_ADMIN_USER_ID IS NOT NULL"),
   _ck2(X, 'APPEAL', '이의제기 결과와 결정 일시는 짝', '(APPEAL_RESULT_CD IS NULL) = (APPEAL_DECIDED_AT IS NULL)'),
   _ck2(X, 'RELEASE', '해제 일시·행위자 유형·행위자·사유 코드는 함께 NULL이거나 함께 NOT NULL', '(RELEASED_AT IS NULL) = (RELEASED_BY_TYPE_CD IS NULL) AND (RELEASED_AT IS NULL) = (RELEASED_BY IS NULL) AND (RELEASED_AT IS NULL) = (RELEASE_REASON_CD IS NULL)'),
-  _ck2(X, 'RELEASED_STATUS', '조기 해제 상태 ⇔ 해제 일시. 기간이 끝난 종료는 해제 칸을 비움', "(SANCTION_STATUS_CD = 'RELEASED') = (RELEASED_AT IS NOT NULL)")],
+  _ck2(X, 'RELEASED_STATUS', '조기 해제 상태 ⇔ 해제 일시. 기간이 끝난 종료는 해제 칸을 비움', "(SANCTION_STATUS_CD = 'RELEASED') = (RELEASED_AT IS NOT NULL)"),
+  _ck2(X, 'RELEASE_REQUEST', '해제 요청 관리자와 요청 일시는 짝. 승인 관리자가 있으면 요청자가 있고 서로 다르며 해제 일시도 있음 (C-325 A)', '(RELEASE_REQUESTED_BY_ADMIN_USER_ID IS NULL) = (RELEASE_REQUESTED_AT IS NULL) AND (RELEASE_APPROVED_BY_ADMIN_USER_ID IS NULL OR (RELEASE_REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND RELEASE_APPROVED_BY_ADMIN_USER_ID <> RELEASE_REQUESTED_BY_ADMIN_USER_ID AND RELEASED_AT IS NOT NULL))'),
+  _ck2(X, 'RELEASE_APPROVER_REQUIRED', '중대한 제재(전체 정지, 무기한)가 조기 해제되었으면 해제 승인 관리자 필수 (AD-58 고친 A, C-325 A)', "SANCTION_STATUS_CD <> 'RELEASED' OR (RESTRICTION_TYPE_CD <> 'ACCOUNT_SUSPENSION' AND SANCTION_END_AT IS NOT NULL) OR RELEASE_APPROVED_BY_ADMIN_USER_ID IS NOT NULL")],
  [_ix2(X, 'AUTO_RULE_KEY_VAL', 'AUTO_RULE_KEY_VAL', '(같은 일로 두 번 제한하지 않음)', True), _ix2(X, 'PREVIOUS_SANCTION_ID', 'PREVIOUS_SANCTION_ID', '(한 제재를 잇는 제재는 하나)', True), _ix2(X, 'MEMBER_ID_SANCTION_END_AT', 'MEMBER_ID, SANCTION_END_AT'), _ix2(X, 'SANCTION_END_AT', 'SANCTION_END_AT', '(종료 배치)'),
-  _ix2(X, 'EVIDENCE_TARGET', 'EVIDENCE_TARGET_TYPE_CD, EVIDENCE_TARGET_ID', '(값 참조)'), _ix2(X, 'REQUESTED_BY_ADMIN_USER_ID', 'REQUESTED_BY_ADMIN_USER_ID', '(FK)'), _ix2(X, 'APPROVED_BY_ADMIN_USER_ID', 'APPROVED_BY_ADMIN_USER_ID', '(FK)'),
+  _ix2(X, 'EVIDENCE_TARGET', 'EVIDENCE_TARGET_TYPE_CD, EVIDENCE_TARGET_ID', '(값 참조)'), _ix2(X, 'REQUESTED_BY_ADMIN_USER_ID', 'REQUESTED_BY_ADMIN_USER_ID', '(FK)'), _ix2(X, 'APPROVED_BY_ADMIN_USER_ID', 'APPROVED_BY_ADMIN_USER_ID', '(FK)'), _ix2(X, 'RELEASE_REQUESTED_BY', 'RELEASE_REQUESTED_BY_ADMIN_USER_ID', '(FK)'), _ix2(X, 'RELEASE_APPROVED_BY', 'RELEASE_APPROVED_BY_ADMIN_USER_ID', '(FK)'),
   _app2('회원 자격·실적의 제한 Y/N은 유효한 제재로 다시 계산한 값과 같다')],
  '회원 기능 제한이나 전체 정지 1건 = 1행 (12-1 C, C-314 A). 기간이나 유형을 바꾸면 고치지 않고 새 행을 만들어 이전 행을 가리킨다. 예: 반품 남용으로 주문 제한 30일을 요청하고 다른 관리자가 승인.')
 

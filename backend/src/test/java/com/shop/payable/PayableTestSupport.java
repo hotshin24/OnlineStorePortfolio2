@@ -127,11 +127,15 @@ abstract class PayableTestSupport {
 
     long supplier(String size) {
         String cd = "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
-        long id = as(BUYER, () -> suppliers.create(BUYER, null, new NewVendor(cd, "한빛어패럴 " + cd, null, null, null, null), new Terms(true, false, false, true, "KR", "RECEIPT_BASED", 30, "FOB", "한빛나", null, size,
-                LocalDate.of(2026, 11, 1), null, 30, 50, 100, null, null, null), List.of(new Contact("한빛담당", "영업", "01012345678", "a@example.com"))));
+        long id = as(BUYER, () -> suppliers.create(BUYER, null, new NewVendor(cd, "한빛어패럴 " + cd, null, null, null, null), terms(size), List.of(new Contact("한빛담당", "영업", "01012345678", "a@example.com"))));
         as(BUYER, () -> { suppliers.changeTradeStatus(id, sver(id), "ACTIVE", "검토를 마침", null); return null; });
         account(id, null, "KRW", "00000000101234");
         return id;
+    }
+
+    static Terms terms(String size) {
+        return new Terms(true, false, false, true, "KR", "RECEIPT_BASED", 30, "FOB", "한빛나", null, size,
+                LocalDate.of(2026, 11, 1), null, 30, 50, 100, null, null, null);
     }
 
     /** 등록, 확인, 승인을 세 사람이 마친 계좌 */

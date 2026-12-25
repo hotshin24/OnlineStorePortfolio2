@@ -216,7 +216,7 @@ body = (f'<h1>회원 도메인 테이블 이름 (확정){SUF}</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 설명</h2>' + rows + '</table>' + '<h2 class="t">문서 안내</h2>'
         '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-23 (법률 검토·컬럼 검토 반영) · 물리명은 B-1~B-14 결정과 이후 추가 결정으로 확정 · 논리명과 설명은 제안 (확인 칸으로 검토)</div>'
-        f'<div class="box">' + (f'1차 판: 회원 테이블 {len(_ALLT)}개 중 차수가 1차인 {len(T)}개만 담았다 (1차 범위, 2026-11-28). 전체는 <code>회원_테이블이름_확정.pdf</code>.<br>' if P1 else '') + f'물리명 {len(_ALLT)}개 중 {len(_ALLT)-4}개는 확정했다. 2026-11-24 상품 도메인에서 추가한 <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, 2026-12-02 회원 테이블에서 나눈 <code>MBR_MEMBER_DETAIL</code>(C-188 B, C-191 A), 본인인증 로그와 소셜 로그를 합친 <code>MBR_EXTERNAL_IDENTITY_LOG</code>(C-193 B, C-196 A), 리프레시 토큰과 기기를 합친 <code>MBR_DEVICE_SESSION</code>(C-205 A, C-206 A)은 나중에 이름을 정했다(2026-12-21 명명 결정). '
+        f'<div class="box">' + (f'1차 판: 회원 테이블 {len(_ALLT)}개 중 차수가 1차인 {len(T)}개만 담았다 (1차 범위, 2026-11-28). 전체는 <code>회원_테이블이름_확정.pdf</code>.<br>' if P1 else '') + f'물리명 {len(_ALLT)}개 중 {len(_ALLT)-4}개는 확정했다. 2026-11-24 상품 도메인에서 추가하고 2026-12-25 발매 알림과 합친 <code>MBR_PRODUCT_NOTIFICATION_REQUEST</code>, 2026-12-02 회원 테이블에서 나눈 <code>MBR_MEMBER_DETAIL</code>(C-188 B, C-191 A), 본인인증 로그와 소셜 로그를 합친 <code>MBR_EXTERNAL_IDENTITY_LOG</code>(C-193 B, C-196 A), 리프레시 토큰과 기기를 합친 <code>MBR_DEVICE_SESSION</code>(C-205 A, C-206 A)은 나중에 이름을 정했다(2026-12-21 명명 결정). '
         '확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다(차수 표시는 확정이 아님). 1차 테이블은 코드로 처음 구현할 범위이고(1차 범위, 2026-11-28), ' + _PP.NOTE_HTML + '.</div>'
         )
 B = [('B-1','로그인 계정','A','MBR_LOGIN_ACCOUNT'),('B-2','배송지','B','MBR_DELIVERY_ADDRESS'),('B-3','위시리스트 (2026-12-02 C-212 A로 대리 PK)','B','MBR_WISHLIST_ITEM'),
@@ -229,8 +229,7 @@ B = [('B-1','로그인 계정','A','MBR_LOGIN_ACCOUNT'),('B-2','배송지','B','
      ('C-20','가입 유입 경로 (2026-11-23 회원 테이블에서 분리)','A (후보 이름 그대로)','MBR_JOIN_ATTRIBUTION'),
      ('C-52','소셜 로그인 연결·해제·실패 로그 (2026-11-23 추가, 2026-12-02 C-193 B로 본인인증 로그와 합침)','B (선택지에 적은 이름)','MBR_SOCIAL_LOGIN_LOG'),
      ('C-88','미성년 회원 법정대리인 구매 동의 (2026-11-23 추가)','B (선택지에 적은 이름)','MBR_LEGAL_GUARDIAN_CONSENT'),
-     ('상품 결정 36-1','재입고 알림 신청 (2026-11-24 상품 도메인에서 추가)','이름 후보 (이름 결정 질문 전)','MBR_RESTOCK_NOTIFICATION_REQUEST'),
-     ('C-249','발매 알림 신청 (2026-12-05 상품 PC-43 A의 넘김, C-249 A)','이름 후보 (이름 결정 질문 전)','MBR_LAUNCH_NOTIFICATION_REQUEST'),
+     ('C-402','상품 알림 신청: 재입고(상품 결정 36-1)와 발매(C-249 A)를 합침','사용자 승인 (2026-12-25)','MBR_PRODUCT_NOTIFICATION_REQUEST'),
      ('C-170','회원 자격·실적, 회원 개인 설정 (2026-11-30 회원 테이블에서 분리, C-168 C)','A','MBR_MEMBER_ELIGIBILITY, MBR_MEMBER_SETTING'),
      ('C-191','회원 연락처·로그인 상세 (2026-12-02 회원 테이블에서 분리, C-188 B)','A (이름 후보)','MBR_MEMBER_DETAIL'),
      ('C-196','회원 외부 인증 연동 로그 (2026-12-02 본인인증 로그와 소셜 로그를 합침, C-193 B)','A (이름 후보)','MBR_EXTERNAL_IDENTITY_LOG'),
@@ -239,7 +238,7 @@ B = [('B-1','로그인 계정','A','MBR_LOGIN_ACCOUNT'),('B-2','배송지','B','
 body += '<h2>이름 결정 기록</h2><table><tr><th>질문</th><th>대상</th><th>선택</th><th>확정 이름</th></tr>' + ''.join(
     f'<tr><td>{a}</td><td>{b}</td><td>{c}</td><td class="p">{d}</td></tr>' for a, b, c, d in B) + '</table>'
 body += ('<h2>공통 사항</h2><ul><li>모든 이름은 64자 이내 (MySQL, MY-6 A). 가장 긴 테이블 이름은 <code>MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT</code>(34자), <code>MBR_ADVERTISING_PLATFORM_SHARE_HIST</code>(35자).</li>'
-         '<li>대리 PK는 <code>AUTO_INCREMENT</code> (MY-1 A). 외부 인증 연동 로그는 파티션 키를 넣은 복합 PK (로그 ID, 발생 일시)다 (C-236 A). 복합 PK인 <code>MBR_MEMBER_TAG</code>, <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>, <code>MBR_RECENTLY_VIEWED_ITEM</code>과 회원 PK를 공유하는 <code>MBR_JOIN_ATTRIBUTION</code>(C-21), <code>MBR_MEMBER_ELIGIBILITY</code>, <code>MBR_MEMBER_SETTING</code>(C-168 C), <code>MBR_MEMBER_DETAIL</code>(C-188 B)은 <code>AUTO_INCREMENT</code> 없음.</li>'
+         '<li>대리 PK는 <code>AUTO_INCREMENT</code> (MY-1 A). 외부 인증 연동 로그는 파티션 키를 넣은 복합 PK (로그 ID, 발생 일시)다 (C-236 A). 복합 PK인 <code>MBR_MEMBER_TAG</code>, <code>MBR_RECENTLY_VIEWED_ITEM</code>과 회원 PK를 공유하는 <code>MBR_JOIN_ATTRIBUTION</code>(C-21), <code>MBR_MEMBER_ELIGIBILITY</code>, <code>MBR_MEMBER_SETTING</code>(C-168 C), <code>MBR_MEMBER_DETAIL</code>(C-188 B)은 <code>AUTO_INCREMENT</code> 없음.</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹도 그룹 안도 중요도 순이다 (8-C A, 2026-11-30 C-122 A로 다시 정렬, 그룹 구성과 순서는 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li><li>B-7 C는 PK 컬럼 이름에 약어 <code>AD</code>가 들어가 재확인했고, 풀어 쓴 C로 확정.</li></ul>')
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
 page = build_state.wrap(page, T)

@@ -52,6 +52,9 @@ public class NotificationService {
         this.clock = clock;
     }
 
+    /** 발송 키의 시도 1 행 번호, 없으면 null */
+    public Long firstAttemptId(String sendKey) { return mapper.findFirstAttemptId(sendKey); }
+
     /** 같은 발송 키로 이미 요청했는지 */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean requested(String sendKey) {

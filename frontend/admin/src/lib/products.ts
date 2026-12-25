@@ -1,4 +1,5 @@
 import { adminCall } from "./api";
+import { once } from "./once";
 import type { Row } from "./orders";
 import type { CodeList } from "../config/codes";
 
@@ -244,13 +245,19 @@ export type MediaMeta = {
   videoFramePerSecondVal: number | null; videoHasAudioYn: string | null; focalXRatioVal: number | null; focalYRatioVal: number | null;
 };
 
-/** 올리기 (multipart: file + meta JSON). adminCall은 JSON 본문 전용이라 따로 (CSRF 머리글은 같음) */
-export async function uploadMedia(styleId: number, file: File, meta: MediaMeta): Promise<{ styleMediaId: number }> {
+/** 올리기 (multipart: file + meta JSON). adminCall은 JSON 본문 전용이라 따로 (CSRF 머리글은 같음). 두 번 누르기는 같은 파일과 같은 정보인지로 막는다 (STB-94) */
+export function uploadMedia(styleId: number, file: File, meta: MediaMeta): Promise<{ styleMediaId: number }> {
+  const path = `/api/admin/styles/${styleId}/media`;
+  const same = JSON.stringify([file.name, file.size, file.lastModified, meta]);
+  return once(path, { method: "POST", body: same }, () => sendMedia(path, file, meta));
+}
+
+async function sendMedia(path: string, file: File, meta: MediaMeta): Promise<{ styleMediaId: number }> {
   const fd = new FormData();
   fd.append("file", file);
   fd.append("meta", new Blob([JSON.stringify(meta)], { type: "application/json" }));
   const token = decodeURIComponent((document.cookie.match(/(?:^|;\s*)SHOP_ADMIN_CSRF=([^;]+)/) ?? [])[1] ?? "");
-  const res = await fetch(`/api/admin/styles/${styleId}/media`, { method: "POST", body: fd, credentials: "same-origin", headers: { "X-CSRF-Token": token } });
+  const res = await fetch(path, { method: "POST", body: fd, credentials: "same-origin", headers: { "X-CSRF-Token": token } });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { code?: string; detail?: string };
     throw { status: res.status, code: body.code, detail: body.detail };

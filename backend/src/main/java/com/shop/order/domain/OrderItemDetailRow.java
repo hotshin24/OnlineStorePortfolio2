@@ -10,6 +10,12 @@ public class OrderItemDetailRow extends Audited {
     public String orderItemStatusCd = "PAYMENT_PENDING";
     public int orderQty;
     public long itemGradeDiscountAmt;
+    public Long productDiscountPolicyId;
+    public long itemPromotionDiscountAmt;
+    public Long productMemberCouponId;
+    public long itemProductCouponDiscountAmt;
+    public Long cartMemberCouponId;
+    public long itemCartCouponDiscountAmt;
     public BigDecimal pointEarnRt;
     public long expectedPointEarnAmt;
     public String deliveryServiceTypeCd = "STANDARD";

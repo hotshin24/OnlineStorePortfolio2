@@ -310,7 +310,7 @@ JOBS = [
  ('CLM_DAILY_CHECK', '클레임 매일 검증 (값 참조 대상, 보상 원인 사고의 존재와 주문 일치 등, 3차 문의 단계: 처리 시각 캐시·대상 소속·통지 누락)', 'CLM', _M, '매일 06:00', 1440, 60, 10, 'Y', 0, None, None, '클레임 CL-39 A, 고객센터 CL-96 A, 배송 DC-219 A, BT-37 A, 고객센터 CL-63 A·CL-83 A, BT-48 A, BT-51 A'),
  # 프로모션 작업 (BT-42 A, 2026-12-06, 모두 2차): 테스트 데이터 실행 행의 작업 ID를 지키려고 끝에 더한다
  ('PRM_COUPON_EXPIRE', '회원 쿠폰 만료 (사용 기간이 끝난 발급 쿠폰을 만료로)', 'PRM', _M, '매일 00:10', 1440, 30, 10, 'Y', 0, None, None, '프로모션 PM-5 A, PM-7 A, PM-8 A, BT-42 A'),
- ('PRM_COUPON_PACK_ISSUE', '등급 월 쿠폰팩 발급', 'PRM', _M, '매월 1일 00:30', 44640, 120, 10, 'Y', 0, None, None, '프로모션 PM-9 A, PM-11 B, 회원 등급 월 산정 뒤, BT-42 A'),
+ ('PRM_COUPON_PACK_ISSUE', '쿠폰팩 발급', 'PRM', _M, '매일 00:30', 1440, 60, 10, 'Y', 0, None, None, '프로모션 PM-9 A, PM-11 B, PM-183 A, 등급 월 팩은 회원 등급 월 산정 뒤 그 달 1일분만, BT-42 A'),
  ('PRM_BUDGET_AGGREGATE', '할인 정책 예산 사용 금액 집계·초과 정책 사용 중지 (주기는 정책값 `BUDGET_AGGREGATION_INTERVAL`)', 'PRM', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '프로모션 PM-36 B, 알림 NT-42 A, BT-42 A'),
  ('PRM_DAILY_CHECK', '프로모션 매일 검증 (발급 누계, 대상 칸별 유형, 예약·사용 주문)', 'PRM', _M, '매일 06:10', 1440, 60, 10, 'Y', 0, None, None, '프로모션 PM-12 A, PM-16 A, PM-34 A, BT-42 A'),
  ('PRM_RETENTION_PURGE', '프로모션 보관 정리 (미사용 쿠폰 1년, 끝난 정책 마스터 1년)', 'PRM', _M, '매일 04:40', 1440, 60, 10, 'Y', 0, None, None, '프로모션 PM-40 A, PM-47 A, PM-48 A, BT-42 A'),
@@ -320,17 +320,17 @@ JOBS = [
  # 구현에서 더한 환불 요청 처리 작업 (BT-45 A, 2026-12-07, 1차): 시드 45번. 근거 문구는 구현 시드(V12)와 같게 둔다
  ('PAY_REFUND_PROCESS', '환불 요청 처리', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 1-3 A, 5-1 B, 구현 IM-89 A·IM-94 A'),
  # 전시·리뷰·고객센터 2차 작업 11개 (BT-46 A, 2026-12-10): 기존 작업 ID를 지키려고 끝에 둔다. 주기·한도는 제안값
- ('PRM_DISPLAY_PUBLISH', '전시 기간 도래 공개·종료 (기획전·콘텐츠·공지·섹션·아이템)', 'PRM', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '전시 PM-59 A, PM-91 A, BT-46 A'),
+ ('PRM_DISPLAY_PUBLISH', '전시 기간 도래 공개·종료 (기획전·공지)', 'PRM', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '전시 PM-59 A, PM-91 A, PM-406 A, BT-46 A'),
  ('PRM_DISPLAY_MAPPING', '전시 편입 아웃박스 처리 (편입 결과 캐시 다시 계산)', 'PRM', _M, '1분마다', 1, 10, 5, 'N', 0, None, None, '전시 PM-54 A, PM-94 A, 알림 NT-44 A, BT-46 A'),
  ('PRM_DISPLAY_USAGE_EXPIRE', '콘텐츠 사용 허용 종료·사전 알림', 'PRM', _M, '매일 08:30', 1440, 30, 10, 'Y', 0, None, None, '전시 PM-72 A, 알림 NT-44 A, BT-46 A'),
- ('PRM_DISPLAY_PURGE', '전시 보관 정리 (게시 이력 최소 보존 뒤, 끝난 기획전·콘텐츠 물리 삭제)', 'PRM', _M, '매일 04:50', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-86 A, PM-89 A, 시스템 SY-56 A·SY-57 A, BT-46 A'),
- ('PRM_DISPLAY_DAILY_CHECK', '전시 매일 검증 (공개 중 기획전 혜택 통계 재계산, 종료·철회 대상을 가리키는 아이템 노출 종료 대조)', 'PRM', _M, '매일 06:20', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-95 A, PM-96 A, BT-46 A'),
+ ('PRM_DISPLAY_PURGE', '전시 보관 정리 (게시 이력 최소 보존 뒤, 끝난 기획전·공지 물리 삭제)', 'PRM', _M, '매일 04:50', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-86 A, PM-89 A, 시스템 SY-56 A·SY-57 A, BT-46 A'),
+ ('PRM_DISPLAY_DAILY_CHECK', '전시 매일 검증 (공개 중 기획전 할인율 다시 계산, 상태와 진행 중 게시 버전 대조, 핀 겹침)', 'PRM', _M, '매일 06:20', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-81 A, PM-85 A, PM-95 A, PM-406 A, BT-46 A'),
  ('PRM_REVIEW_AGGREGATE', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개)', 'PRM', _D, '10분마다', 10, 5, 3, 'N', 0, None, None, '리뷰 PM-131 A·PM-132 A, BT-46 A'),
  ('PRM_REVIEW_PURGE', '리뷰 정리 (작성자 삭제 내용 비움, 사진 파일 삭제)', 'PRM', _M, '매일 03:50', 1440, 60, 10, 'Y', 0, None, None, '리뷰 PM-123 A, PM-139 A, PM-434 A, PM-436 A, BT-46 A·BT-47 A. 임시조치가 만료돼도 저절로 지우지 않는다 (PM-432 보류)'),
  ('PRM_REVIEW_DAILY_CHECK', '리뷰 매일 검증 (포토 여부·신고·도움돼요 수, 세대 묶음 키, SKU 소속)', 'PRM', _M, '매일 06:30', 1440, 60, 10, 'Y', 0, None, None, '리뷰 PM-118 A, PM-120 A, PM-132 A, BT-46 A'),
  ('CLM_INQUIRY_DEADLINE_MONITOR', '문의 기한 감시 (처리 기한 임박·경과)', 'CLM', _M, '1시간마다', 60, 10, 5, 'N', 0, None, None, '고객센터 CL-62 A, CL-63 A, CL-84 A, 알림 NT-47 A, BT-46 A'),
  ('CLM_INQUIRY_AUTO_CLOSE', '문의 무응답 자동 종료', 'CLM', _M, '매일 00:20', 1440, 30, 10, 'Y', 0, None, None, '고객센터 CL-64 A, BT-46 A'),
- ('CLM_INQUIRY_PURGE', '문의 파기·첨부 파일 정리 (종료 + 3년, 민감 증빙 종료 + 30일)', 'CLM', _M, '매일 03:55', 1440, 60, 10, 'Y', 0, None, None, '고객센터 CL-73 A, CL-80 A, 시스템 SY-56 A·SY-57 A, BT-46 A·BT-47 A'),
+ ('CLM_INQUIRY_PURGE', '문의·상품 Q&A 파기 (종료나 답변 + 3년, 첨부 파일 먼저)', 'CLM', _M, '매일 03:55', 1440, 60, 10, 'Y', 0, None, None, '고객센터 CL-80 A, CL-215 A, 시스템 SY-56 A·SY-57 A, BT-46 A·BT-47 A'),
  # 통계 일 집계 (2026-12-10 통계 ST-35 A, 1차): 같은 운영 기반 묶음이라 BT 번호 없이 ST-35 A로 더함. 기존 작업 ID를 지키려고 끝에 둔다(1차 시드 46번)
  ('SYS_STAT_DAILY_AGGREGATE', '통계 일 집계 (일 매출·일 회원, 전날 + 최근 n일 재집계)', 'SYS', _D, '매일 01:30', 1440, 60, 10, 'Y', 0, None, None, '통계 ST-5 A, ST-7 A, ST-8 A, ST-35 A'),
  # 상품 판매 일 집계 (2026-12-10 상품 PC-338 A, 1차): 판매 일 집계를 1차로 당김(PC-334 A). 같은 이유로 BT 번호 없이 상품 결정 근거로 끝에 더함(1차 시드 47번)
@@ -386,9 +386,14 @@ JOBS = [
  ('MBR_SOCIAL_TOKEN_REVOKE', '소셜 연결 폐기 재시도 (실패한 행 1시간마다, 총 3회 뒤 행 삭제)', 'MBR', _M, '1시간마다', 60, 10, 5, 'N', 0, None, None, '회원 C-54, C-194, C-309, 구현 IM-929 A'),
  # 2026-12-24 AI 기록 보관 정리 (AI-80 A): V13을 바꾸지 않고 프로시저·이벤트와 함께 V31에 넣는다 (ddl/seed.py HAND_SEED). 끝에 둔다
  ('SYS_AI_RETENTION_PURGE', 'AI 기록 보관 정리 (질문·답 본문 30일 → 실행 기록 1년)', 'SYS', _D, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, 'AI-80 A, 구현 IM-571 B'),
+ # 2026-12-25 저장 용량 관제 (용량-1 A, BT-81): V13을 바꾸지 않고 손으로 쓴 V37에 넣는다 (ddl/seed.py HAND_SEED). 새벽 파기와 매일 검증이 끝난 뒤의 크기를 적는다. 끝에 둔다
+ ('SYS_STORAGE_DAILY_RECORD', '저장 용량 하루 기록', 'SYS', _M, '매일 06:40', 1440, 10, 5, 'Y', 0, None, None, 'BT-81, 구현 IM-1056'),
  # 2026-12-25 상품평 서버를 쓰며 찾은 작업 2개 (3차, V92의 83·84). 끝에 둔다
  ('PRM_REVIEW_HELPFUL_APPLY', '도움돼요 수 반영 (새로 누르거나 취소한 것을 모아서 셈)', 'PRM', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '리뷰 PM-409 A. 조작 방지 규칙 3개는 REVIEW_HELPFUL_GUARD_YN이 Y일 때만 거른다 (PM-435 A)'),
  ('PRM_REVIEW_TEMP_MEASURE_MONITOR', '권리침해 임시조치 기한 알림 (7일 전, 3일 전부터 매일, 1일 전 최고 관리자 이관, 지난 것은 매일)', 'PRM', _M, '매일 09:15', 1440, 10, 5, 'Y', 0, None, None, '리뷰 PM-143 A, PM-432 보류의 경보. 공개하거나 지우지 않는다'),
+ # 상품 알림 (2026-12-25 회원 C-402 A, 3차): 기존 작업 ID를 지키려고 끝에 둔다
+ ('MBR_PRODUCT_NOTIFICATION_SEND', '재입고·발매 알림 보내기 (신청 순, 입고 수량 × 배수까지)', 'MBR', _M, '5분마다', 5, 10, 5, 'N', 0, None, None, '상품 R-5 B, 회원 C-249 A, C-402 A'),
+ ('MBR_PRODUCT_NOTIFICATION_PURGE', '상품 알림 신청 정리 (보낸 뒤 30일, 보내지 않은 신청의 기한)', 'MBR', _M, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, '상품 R-1 B, R-3 B, 회원 C-249 A, C-402 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['SYS_AI_RETENTION_PURGE', 'PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'ORD_EXPIRED_ORDER_PURGE', 'ORD_PII_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'DLV_NON_ORDER_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A
@@ -411,7 +416,8 @@ JOB_PHASE.update({c: '2차' for c in ('INV_SNAPSHOT', 'PAY_RECON', 'PAY_METRIC',
 # 위 줄들은 결정 때 모두 "2차"로 적었다. 클레임·프로모션 쿠폰·결제 이체·배송 사고 작업은 2차 그대로. 미확인 물품 감시는 창고 입고(4차)를 읽어 4차.
 JOB_PHASE.update({c: '3차' for c in ('PRM_REVIEW_HELPFUL_APPLY', 'PRM_REVIEW_TEMP_MEASURE_MONITOR')})
 JOB_PHASE.update({c: '3차' for c in JOB_PHASE if c.startswith(('PRM_DISPLAY_', 'PRM_REVIEW_', 'CLM_INQUIRY_'))})
+JOB_PHASE.update({c: '3차' for c in ('MBR_PRODUCT_NOTIFICATION_SEND', 'MBR_PRODUCT_NOTIFICATION_PURGE')})
 JOB_PHASE.update({c: '4차' for c in JOB_PHASE if c.startswith('SCM_')})
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
-assert len(JOBS_P1) == 51, len(JOBS_P1)  # 2026-12-24 AI 기록 보관 정리 +1, 2026-12-20 IM-929 A로 +1, BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1, BT-79로 +1
+assert len(JOBS_P1) == 52, len(JOBS_P1)  # 2026-12-25 저장 용량 하루 기록 +1, 2026-12-24 AI 기록 보관 정리 +1, 2026-12-20 IM-929 A로 +1, BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1, BT-79로 +1
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}

@@ -50,14 +50,17 @@ class SupplierBankAccountTest extends PayableTestSupport {
     }
 
     @Test
-    @DisplayName("저장된 담당자는 계좌 변경 요청 30일 전부터 그대로일 때만 쓸 수 있다")
+    @DisplayName("저장된 담당자는 연락처가 계좌 변경 요청 30일 전부터 그대로일 때만 쓸 수 있다. 다른 정보를 고친 것은 세지 않는다")
     void contactHold() {
         long sp = supplier("SME");
         long a = as(CLERK, () -> accounts.register(CLERK, accountForm(sp, null, "KRW", B)));
         VerifyForm f = new VerifyForm(B, "PHONE", "SUPPLIER_CONTACT", 0, null, null, "담당자와 통화함");
-        jdbc.update("UPDATE SCM_SUPPLIER SET CREATED_AT = ?, UPDATED_AT = ? WHERE EXTERNAL_VENDOR_ID = ?", NOW.minusDays(90), NOW.minusDays(30), sp);
+        code(BUYER, () -> accounts.verify(BUYER, a, aver(a), f, null), ErrorCode.SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT);   // 방금 등록한 협력사
+        jdbc.update("UPDATE SCM_SUPPLIER SET CREATED_AT = ? WHERE EXTERNAL_VENDOR_ID = ?", NOW.minusDays(90), sp);
+        as(BUYER, () -> { suppliers.edit(sp, sver(sp), terms("SME"), null, null, java.util.List.of(new com.shop.sourcing.service.SupplierService.Contact("새담당", "영업", "01012345678", "b@example.com"))); return null; });
         code(BUYER, () -> accounts.verify(BUYER, a, aver(a), f, null), ErrorCode.SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT);
-        jdbc.update("UPDATE SCM_SUPPLIER SET UPDATED_AT = ? WHERE EXTERNAL_VENDOR_ID = ?", NOW.minusDays(31), sp);
+        jdbc.update("UPDATE SYS_DATA_CHANGE_LOG SET LOGGED_AT = ? WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER' AND TARGET_ROW_ID = ?", NOW.minusDays(31), sp);
+        as(BUYER, () -> { suppliers.edit(sp, sver(sp), terms("SME"), "A", NOW.toLocalDate(), null); return null; });   // 연락처가 아닌 것을 고쳐도 다시 기다리지 않는다
         assertThat(as(BUYER, () -> accounts.verify(BUYER, a, aver(a), f, null)).matched()).isTrue();
         assertThat(as(BUYER, () -> accounts.detail(a)).get("maskedVerificationContactNo")).isEqualTo("*******5678");
     }

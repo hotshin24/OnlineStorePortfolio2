@@ -51,6 +51,7 @@ public class SystemDailyCheckService {
     public static final String STAT_MEMBER = "STAT_MEMBER";
     public static final String STAT_PRODUCT = "STAT_PRODUCT";
     public static final String STAT_GRADE_SUM = "STAT_GRADE_SUM";
+    public static final String STAT_PRODUCT_SUM = "STAT_PRODUCT_SUM";
     public static final String CHANGE_TARGET_LIST = "CHANGE_TARGET_LIST";
     public static final String ROLE_READ = "ROLE_READ";
     public static final String BATCH_RUN_REF = "BATCH_RUN_REF";
@@ -58,7 +59,7 @@ public class SystemDailyCheckService {
     public static final String NOTIFICATION_FALLBACK = "NOTIFICATION_FALLBACK";
     public static final String PG_VENDOR = "PG_VENDOR";
     private static final List<String> OWN = List.of(CALENDAR_COVERAGE, DOWNLOAD_SUBJECT_CNT, STATUS_HIST_TARGET, STATUS_HIST_VALUE, CHANGE_LOG_TARGET,
-            ACTION_LOG_TARGET, ACTION_LOG_REF, LOG_ADMIN, RESERVED_KEY_REUSED, STAT_SALES, STAT_MEMBER, STAT_PRODUCT, STAT_GRADE_SUM, CHANGE_TARGET_LIST,
+            ACTION_LOG_TARGET, ACTION_LOG_REF, LOG_ADMIN, RESERVED_KEY_REUSED, STAT_SALES, STAT_MEMBER, STAT_PRODUCT, STAT_GRADE_SUM, STAT_PRODUCT_SUM, CHANGE_TARGET_LIST,
             ROLE_READ, BATCH_RUN_REF, BATCH_SELF_RERUN, NOTIFICATION_FALLBACK, PG_VENDOR);
     /** 이 서비스의 규칙과 AI 기록의 규칙 */
     public static final List<String> RULES = java.util.stream.Stream.concat(OWN.stream(), AiDailyChecks.RULES.stream()).toList();
@@ -127,6 +128,7 @@ public class SystemDailyCheckService {
             case LOG_ADMIN -> mapper.findMissingAdmins(since, max);
             case RESERVED_KEY_REUSED -> mapper.findReusedKeys(max);
             case STAT_SALES, STAT_MEMBER, STAT_PRODUCT, STAT_GRADE_SUM -> stat(rule, max);
+            case STAT_PRODUCT_SUM -> productSums(max);
             case CHANGE_TARGET_LIST -> mapper.findBadChangeTargets(max);
             case ROLE_READ -> mapper.findRolesWithoutRead(max);
             case BATCH_RUN_REF -> mapper.findMissingBatchRuns(since, max);
@@ -162,6 +164,25 @@ public class SystemDailyCheckService {
             out.addAll(mapper.findMissingTargets(log, logIdCol, timeCol, table, l.table, l.idCol, l.trace, since, left));
         }
         return out;
+    }
+
+    /** 어제까지의 집계가 끝나지 않아 끝까지 보지 못함. 규칙은 통과가 아니라 미검증으로 남는다 */
+    static final class AggregateLateException extends RuntimeException {
+        AggregateLateException(String message) { super(message); }
+    }
+
+    /**
+     * 상품 판매 집계와 매출 집계의 날짜별 합계 (STB-57). 둘은 다른 작업이 따로 만들어, 한쪽만 빠지거나 실패한 날이 있으면 합계가 달라진다.
+     * 다시 계산하는 규칙은 최근 며칠만 보지만 이 규칙은 두 집계가 함께 있는 첫날부터 모두 본다. 두 작업이 모두 끝낸 날까지만 견주고,
+     * 어제까지 끝나지 않았으면 이미 찾은 위반은 위반으로, 위반이 없으면 통과가 아니라 미검증으로 끝낸다.
+     */
+    private List<String> productSums(int max) {
+        LocalDate yesterday = LocalDate.now(clock).minusDays(1), done = mapper.findAggregatedUntil(STAT_JOB, PRODUCT_JOB);
+        LocalDate to = done == null || done.isAfter(yesterday) ? yesterday : done;
+        List<String> diffs = done == null ? List.of() : mapper.findProductSumDiffs(to, max);
+        if (diffs.isEmpty() && (done == null || done.isBefore(yesterday)))
+            throw new AggregateLateException("매출 또는 상품 판매 집계가 " + yesterday + "까지 끝나지 않음 (끝난 날 " + done + ")");
+        return diffs;
     }
 
     /** 통계 대조 (ST-35 A, IM-738 A). 계산 결과가 세션 임시 테이블이라 같은 트랜잭션(연결)에서 부르고 읽는다 */

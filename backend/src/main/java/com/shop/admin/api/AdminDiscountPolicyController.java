@@ -48,6 +48,8 @@ public class AdminDiscountPolicyController {
 
     public record UpdateRequest(@NotNull Long rowVer, @NotNull PolicyInput policy) {}
 
+    public record ChangeRequest(@NotNull Long rowVer, @NotNull DiscountPolicyService.RunningInput policy) {}
+
     public record DecisionRequest(@NotNull Long rowVer, @Size(max = 334) String comment) {}
 
     /** 사유 코드와 설명 모두 필수 (PM-187 B) */
@@ -92,6 +94,13 @@ public class AdminDiscountPolicyController {
     @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "WRITE")
     public AdminDetail update(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String policyNo, @Valid @RequestBody UpdateRequest body, HttpServletRequest req) {
         return view(p, service.update(p.adminUserId(), policyNo, body.rowVer(), body.policy(), req.getRemoteAddr()));
+    }
+
+    /** 시작 뒤 수정. 결재가 필요한 변경은 409 DISCOUNT_POLICY_STATE */
+    @PostMapping("/{policyNo}/change")
+    @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "WRITE")
+    public AdminDetail change(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String policyNo, @Valid @RequestBody ChangeRequest body, HttpServletRequest req) {
+        return view(p, service.change(p.adminUserId(), policyNo, body.rowVer(), body.policy(), req.getRemoteAddr()));
     }
 
     @PostMapping("/{policyNo}/approve")

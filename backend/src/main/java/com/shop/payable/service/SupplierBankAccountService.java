@@ -156,11 +156,10 @@ public class SupplierBankAccountService {
                 List<Contact> cs = enc == null ? List.of() : List.of(JSON.readValue(cipher.decryptToString(enc), Contact[].class));
                 if (f.contactIndex() == null || f.contactIndex() < 0 || f.contactIndex() >= cs.size()) throw invalid("전화한 담당자를 골라 주세요.");
                 contact = cs.get(f.contactIndex()).phone();
-                // 연락처만 바뀐 때는 따로 남지 않는다. 협력사 정보가 마지막으로 바뀐 때로 보면 늦게 잡을 수는 있어도 이르게 잡지는 않는다
-                confirmed = time(s.get("CHANGED_AT"));
+                confirmed = time(s.get("CONTACT_CHANGED_AT"));
                 int hold = policy.number(PolicyKey.SOURCING_SUPPLIER_CONTACT_HOLD_DAYS);
                 if (confirmed.isAfter(a.changeRequestedAt.minusDays(hold)))
-                    throw conflict("협력사 정보가 계좌 변경 요청 전 " + hold + "일 안에 바뀌어 저장된 연락처를 쓸 수 없습니다. 계약서나 공공 등록 정보의 번호로 확인하세요.");
+                    throw conflict("담당자 연락처가 계좌 변경 요청 전 " + hold + "일 안에 바뀌어 저장된 연락처를 쓸 수 없습니다. 계약서나 공공 등록 정보의 번호로 확인하세요.");
             }
             case "CONTRACT", "OFFICIAL_REGISTRY" -> {
                 contact = f.contactNo();

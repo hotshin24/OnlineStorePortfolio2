@@ -300,7 +300,8 @@ class NonOrderShipmentTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.shipmentRequestStatusCd").value("READY"));
         mvc.perform(ich.with(post(url)).header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
         long id = max("SHIPMENT_REQUEST_ID", "DLV_SHIPMENT_REQUEST");
-        mvc.perform(ich.with(post("/api/admin/shipment-requests/" + id + "/delay-notice"))).andExpect(status().isConflict())
+        mvc.perform(ich.with(post("/api/admin/shipment-requests/" + id + "/delay-notice"))).andExpect(status().isBadRequest());   // 화면에서 본 안내 수는 필수 (STB-94)
+        mvc.perform(ich.with(post("/api/admin/shipment-requests/" + id + "/delay-notice?seenCnt=0"))).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("DELAY_NOTICE_NOT_ALLOWED"));
         String cancel = "/api/admin/shipment-requests/" + id + "/non-order-cancel", why = "{\"reasonDesc\": \"촬영 취소\"}";
         mvc.perform(bsn.with(post(cancel)).contentType(MediaType.APPLICATION_JSON).content(why)).andExpect(status().isForbidden());

@@ -70,7 +70,7 @@ public class DispatchVoidService {
 
     /**
      * @param waybillIds     되돌릴 박스. 비우면 그 출고의 유효 송장 전부 (IM-826 A)
-     * @param notPickedUp    택배사 조회에서 집화 전임을 확인했다는 표시. 1차는 집화 이벤트를 받지 않아 사람이 확인한다 (IM-822 A)
+     * @param notPickedUp    택배사 조회에서 집화 전임을 확인했다는 표시. 추적 기록이 아직 오지 않았을 수 있어 사람이 확인한다 (IM-822 A)
      * @param cancelWork     창고 작업도 취소: 남은 송장·출고 수량이 없는 요청을 출고 대기로 (IM-823 A)
      */
     public VoidResult voidDispatch(long shipmentId, Collection<Long> waybillIds, String reasonCd, String reasonDesc, boolean notPickedUp, boolean cancelWork) {
@@ -205,6 +205,9 @@ public class DispatchVoidService {
         LocalDateTime issued = mapper.findValidWaybills(shipmentId).stream().map(w -> w.waybillIssuedAt).max(Comparator.naturalOrder()).orElseThrow();
         if (at.isBefore(issued) || at.isAfter(now))
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "출고 일시는 송장 발급 " + issued + " 이후, 지금 이전이어야 합니다.");
+        LocalDateTime firstEvent = mapper.findFirstCourierEventAt(shipmentId);
+        if (firstEvent != null && at.isAfter(firstEvent))
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "출고 일시는 택배사의 첫 기록 " + firstEvent + "보다 늦을 수 없습니다.");
         if (at.equals(s.shippedAt)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "지금 출고 일시와 같습니다.");
         s.shippedAt = at;
         update(s, s.shipmentStatusCd);
@@ -230,7 +233,8 @@ public class DispatchVoidService {
     private ShipmentRow lockShipped(long shipmentId) {
         ShipmentRow s = mapper.lockShipment(shipmentId);
         if (s == null) throw new BusinessException(ErrorCode.SHIPMENT_NOT_FOUND, "출고가 없습니다. " + shipmentId);
-        if (!Set.of("SHIPPED", "PARTIALLY_DELIVERED").contains(s.shipmentStatusCd))
+        // 배송 중(IN_TRANSIT)도 받는다: 한 박스만 집화된 출고에서 남은 박스는 되돌릴 수 있다 (DC-119 A). 집화된 박스는 targets()가 막는다
+        if (!Set.of("SHIPPED", "IN_TRANSIT", "PARTIALLY_DELIVERED").contains(s.shipmentStatusCd))
             throw conflict("출발한 출고만 고칠 수 있습니다. 지금 " + s.shipmentStatusCd);
         return s;
     }

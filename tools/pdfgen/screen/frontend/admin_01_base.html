@@ -113,7 +113,7 @@ CSRF 인증 전략 끔 NullAuthenticatedSessionStrategy  (GET마다 CSRF 쿠키�
 <ul class="note">
 <li>관리자 앱 새 공용: <code>components/ui/Field</code>(고객 앱 것을 옮기고 글자 한글), <code>Button.module.css</code>(btn·line·muted·dark·large·full·small 36px), <code>Form.module.css</code>(alert·notice·textLink·srOnly·fieldset·legend·small), 아이콘 <code>public/icons</code>.</li>
 <li>색: 바탕은 고객 사이트와 같은 베이지 <code>--c-bg</code>(사용자 지시 "배경 컬러를 사이트랑 좀 맞춰."). 영역은 선 없이 진한 베이지 <code>--c-surface</code>로 나눔: 로그인 칸, 위쪽 줄, 왼쪽 메뉴, 홈 바로가기 카드(사용자 지시 "라인을 넣지 말고 --c-surface로 컬러를 진하게 해서 영역을 나눠봐."). 왼쪽 메뉴 마우스 올림·선택은 <code>--c-bg</code> + 굵게, 카드 마우스 올림은 그림자 <code>--c-shadow</code>, 진한 칸 안 데모 번호 상자는 <code>--c-bg</code>. 입력 칸·단추 테두리는 그대로.</li>
-<li>글꼴: 고객 앱과 같은 Roboto(<code>--font-sans</code>)·Old Standard TT(<code>--font-serif</code>)와 한글 Noto Sans KR을 <code>index.html</code>에서 Google Fonts로 불러옴(사용자 지시 "관리자 페이지도 Roboto와 Old Standard TT로 통일해.", "한글은 noto sans로 바꾸자.."). 본문은 새 토큰 <code>--font-sans-kr</code>("Roboto", "Noto Sans KR", sans-serif). <code>--font-sans</code>는 sans-serif가 먼저라 한글이 시스템 글꼴로 가서 따로 둠.</li>
+<li>글꼴: 고객 앱과 같은 Roboto(<code>--font-sans</code>)·Old Standard TT(<code>--font-serif</code>)와 한글 Noto Sans KR. 2026-12-25부터 파일을 우리 서버(<code>public/fonts</code>)에서 줌, 그 전에는 Google Fonts(대기-51 A) (사용자 지시 "관리자 페이지도 Roboto와 Old Standard TT로 통일해.", "한글은 noto sans로 바꾸자.."). 본문은 새 토큰 <code>--font-sans-kr</code>("Roboto", "Noto Sans KR", sans-serif). <code>--font-sans</code>는 sans-serif가 먼저라 한글이 시스템 글꼴로 가서 따로 둠.</li>
 <li>토큰은 고객 앱과 같은 <code>frontend/tokens.css</code>. 쪽 CSS(<code>LoginPage</code>·<code>AdminShell</code>·<code>Pages</code>)는 배치만, px 글자 크기·간격·#색 없음.</li>
 </ul>
 <h2>확인</h2>
