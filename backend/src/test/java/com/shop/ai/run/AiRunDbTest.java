@@ -574,7 +574,8 @@ class AiRunDbTest {
         reads(SALES, "매출 정리");
         reads(DAILY, "검증 정리");
         model.thenError(PRICE, com.shop.ai.model.AiModelException.Kind.CONNECTION);
-        readsPrice();
+        // 자료의 이름은 호출의 순번이라, 한 번 더 부르면 r2가 아니라 r3이다. 실제 모델은 받은 이름을 보고 쓴다
+        model.thenTools(PRICE, new ToolCall("c1", "price_requests", Map.of())).thenText(PRICE, PRICE_PICKS.replace("\"r2\"", "\"r3\""));
         model.thenText(MEETING, plan(PRICE, OPS, SALES, DAILY)).thenText(MEETING, order(PRICE, OPS, SALES, DAILY));
         int from = model.requests().size();
         Map<String, Object> r = meetAfterBlank("key-mt-lost", 60);
