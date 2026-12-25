@@ -70,10 +70,13 @@
   background: repeating-linear-gradient(135deg, var(--c-error) 0 8px, transparent 8px 14px);
 }
 
+/* 막대가 끝까지 차면 글을 안쪽에: 칸 밖으로 나가지 않는다 */
 .barText {
   position: absolute;
   top: 12px;
-  margin-left: var(--sp10);
+  left: min(var(--to) + 5px, 100% - 150px);
+  padding: 0 var(--sp05);
+  background: var(--c-surface);
   font-size: var(--fs20);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
