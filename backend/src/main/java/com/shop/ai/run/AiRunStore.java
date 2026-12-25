@@ -235,7 +235,7 @@ class AiRunStore {
     private static List<AiAnswer.ProductFacts> facts(AiDefinition def, AiRunLoop.Result result, Map<String, Goods> goods) {
         List<MeetingConflicts.Seen> seen = result.evidence().values().stream().filter(Outcome::ok).map(o -> MeetingConflicts.seen(def.name(), o)).toList();
         List<String> nos = seen.stream().flatMap(s -> s.rows().stream()).map(r -> r.get("styleNo")).filter(java.util.Objects::nonNull).map(Object::toString).distinct().toList();
-        return MeetingFacts.of(nos, seen, 0, no -> goods.getOrDefault(no, Goods.UNKNOWN), null, null, java.util.Set.of());
+        return MeetingFacts.of(nos, seen, 0, no -> goods.getOrDefault(no, Goods.UNKNOWN), null, null, List.of(), null, java.util.Set.of());
     }
 
     /** 품번 → 상품 이름과 세는 말. 품번은 모두 이 사람이 조회한 결과에서 온 것이다 */

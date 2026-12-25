@@ -226,7 +226,7 @@ class SizeBoundaryDbTest {
         String andReturnBody(int expected) throws Exception {
             String s = res.getContentAsString(StandardCharsets.UTF_8);
             assertThat(res.getStatus()).as(s).isEqualTo(expected);
-            return s;
+            return s.replaceAll("\"traceId\":\"[0-9a-f]+\"", "\"traceId\":\"\"");   // 무작위 추적 번호 973df01b…가 치수 973과 겹쳐 실패한 적이 있다
         }
     }
 
