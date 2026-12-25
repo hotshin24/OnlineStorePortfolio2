@@ -35,6 +35,7 @@ public class AdminSettlementController {
 
     public record AssignRequest(@NotNull Long rowVer) {}
 
+    public record ReraiseRequest(@NotBlank @Size(max = 320) String reasonCn, @NotNull Long rowVer) {}
     public record ResolveRequest(@NotBlank String differenceResolutionCd, @NotBlank @Size(max = 334) String handlingMemoCn, @NotNull Long rowVer) {}
 
     @GetMapping("/settlement-closings")
@@ -79,6 +80,13 @@ public class AdminSettlementController {
     public DifferenceDetail resolve(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ResolveRequest b) {
         service.resolve(id, p.adminUserId(), b.differenceResolutionCd(), b.handlingMemoCn(), b.rowVer());
         return done(p, req, id, "차이 건 해결", Map.of("처리방법", b.differenceResolutionCd()));
+    }
+
+    /** 닫은 차이를 새 건으로 다시 올린다. 응답은 새 건이다 */
+    @PostMapping("/settlement-differences/{id}/reraise")
+    @AdminPermission(menu = "SCM_SETTLEMENT_RECONCILIATION", action = "WRITE")
+    public DifferenceDetail reraise(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ReraiseRequest b) {
+        return done(p, req, service.reraise(id, b.reasonCn(), b.rowVer()), "차이 건 다시 올림", Map.of("앞 건", id));
     }
 
     private DifferenceDetail done(AdminPrincipal p, HttpServletRequest req, long id, String work, Map<String, Object> more) {

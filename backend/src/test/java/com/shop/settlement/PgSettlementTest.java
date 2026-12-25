@@ -218,14 +218,45 @@ class PgSettlementTest {
         assertThatThrownBy(() -> act(() -> { settlement.resolve(id, ADMIN, "ACCEPTED", "적은 금액", 1); return null; })).isInstanceOf(com.shop.common.persistence.RowVersionConflictException.class);
         act(() -> { settlement.resolve(id, ADMIN, "ACCEPTED", "적은 금액", 2); return null; });
         find(1200);
-        assertThat(differences("AMOUNT_MISMATCH")).hasSize(1);
+        assertThat(differences("AMOUNT_MISMATCH")).as("끝난 건의 횟수만 오름").containsExactly("RESOLVED/500/1200/700/4/1");
         find(1300);
-        assertThat(differences("AMOUNT_MISMATCH")).containsExactly("RESOLVED/500/1200/700/3/1", "OPEN/500/1300/800/1/2");
+        assertThat(differences("AMOUNT_MISMATCH")).containsExactly("RESOLVED/500/1200/700/4/1", "OPEN/500/1300/800/1/2");
         assertThat(jdbc.queryForObject("SELECT CONCAT(FIRST_OUR_AMT, '/', FIRST_COUNTERPART_AMT) FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE RECONCILIATION_DIFFERENCE_ID = ?", String.class, id)).isEqualTo("500/1000");
     }
 
-    long find(long theirs) {
-        return act(() -> runs.run(new Target("PG_FEE", PG, day, day, null, ADMIN, null), r -> r.accept(new Found("AMOUNT_MISMATCH", null, "PAY_PAYMENT", payId, 500L, theirs, null, null))));
+    @Test
+    @DisplayName("닫은 차이: 금액이 같아도 근거가 바뀌면 새 건. 담당자가 사유를 적어 새 건으로 올리면 앞 건의 처리는 그대로 남고, 두 번 올릴 수 없음")
+    void closedDifference() {
+        find(1000, "수수료 계약 1");
+        long first = last();
+        close(first, 0);
+        find(1000, "수수료 계약 2");
+        assertThat(differences("AMOUNT_MISMATCH")).containsExactly("RESOLVED/500/1000/500/1/1", "OPEN/500/1000/500/1/2");
+        long second = last();
+        code(() -> act(() -> settlement.reraise(second, "아직 열린 건", 0)), ErrorCode.SETTLEMENT_STATE);
+        close(second, 0);
+        code(() -> act(() -> settlement.reraise(first, "더 새 건이 있음", 2)), ErrorCode.SETTLEMENT_STATE);
+        code(() -> act(() -> settlement.reraise(second, " ", 2)), ErrorCode.SETTLEMENT_INVALID);
+        long third = act(() -> settlement.reraise(second, "계약서를 다시 확인", 2));
+        code(() -> act(() -> settlement.reraise(second, "한 번 더", 2)), ErrorCode.SETTLEMENT_STATE);
+        assertThat(differences("AMOUNT_MISMATCH")).containsExactly("RESOLVED/500/1000/500/1/1", "RESOLVED/500/1000/500/1/2", "OPEN/500/1000/500/1/3");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(PREVIOUS_RECONCILIATION_DIFFERENCE_ID = " + second + ", HANDLING_MEMO_CN) FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE RECONCILIATION_DIFFERENCE_ID = ?", String.class, third))
+                .isEqualTo("1다시 올림: 계약서를 다시 확인");
+        find(1000, "수수료 계약 2");
+        assertThat(differences("AMOUNT_MISMATCH")).as("다시 올린 건에 이어 셈").last().isEqualTo("OPEN/500/1000/500/2/3");
+    }
+
+    long last() { return jdbc.queryForObject("SELECT MAX(RECONCILIATION_DIFFERENCE_ID) FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE", Long.class); }
+
+    void close(long id, long rowVer) {
+        act(() -> { settlement.assign(id, ADMIN, rowVer); return null; });
+        act(() -> { settlement.resolve(id, ADMIN, "ACCEPTED", "확인함", rowVer + 1); return null; });
+    }
+
+    long find(long theirs) { return find(theirs, null); }
+
+    long find(long theirs, String basis) {
+        return act(() -> runs.run(new Target("PG_FEE", PG, day, day, null, ADMIN, null), r -> r.accept(new Found("AMOUNT_MISMATCH", null, "PAY_PAYMENT", payId, 500L, theirs, basis, null))));
     }
 
     @Test

@@ -351,7 +351,7 @@ public class PgSettlementService {
                 if (!found) report.accept(new Found("ONLY_COUNTERPART", subject, table, row, null, c.transactionAmt, null, null));
                 else if (c.ourAmt != c.transactionAmt) report.accept(new Found("AMOUNT_MISMATCH", null, table, row, c.ourAmt, c.transactionAmt, null, null));
                 if (c.pgFeeContractId == null) report.accept(new Found("FEE_CONTRACT_MISSING", subject, table, row, null, c.feeAmt, null, null));
-                else if (c.expectedFeeAmt != c.feeAmt) report.accept(new Found("FEE_MISMATCH", subject, table, row, c.expectedFeeAmt, c.feeAmt, null, null));
+                else if (c.expectedFeeAmt != c.feeAmt) report.accept(new Found("FEE_MISMATCH", subject, table, row, c.expectedFeeAmt, c.feeAmt, "수수료 계약 " + c.pgFeeContractId, null));
             }
         }
         for (OnlyOurs o : mapper.findOnlyOurs(f.externalVendorId, pgCd, f.periodStartDt, f.periodEndDt.plusDays(1))) {

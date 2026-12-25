@@ -153,6 +153,7 @@ public class SettlementQueryService {
             actions.put("assign", assignBlocked(d, adminId));
             String blocked = resolveBlocked(d, adminId);
             actions.put("resolve", blocked == null && "WAITING".equals(state) ? WAITING : blocked);
+            actions.put("reraise", reraiseBlocked(d, state));
         }
         return new DifferenceDetail(SettlementViews.DB, d, "POSTED".equals(state) ? List.of("LOSS_POSTED") : RESOLUTIONS, actions);
     }
@@ -179,6 +180,27 @@ public class SettlementQueryService {
         w.resolvedAt = LocalDateTime.now(clock);
         RowVersions.requireUpdated(mapper.resolveDifference(w), "SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE", id);
         checkAdjustment(id, resolutionCd);   // 차이 건을 잠근 뒤에 다시 본다. 요청과 승인도 이 행을 잠근다
+    }
+
+    /**
+     * 닫은 차이를 사유와 함께 새 건으로 올린다 (WC-465 A). 앞 건의 처리와 메모는 그대로 남는다.
+     *
+     * @return 새 건 번호
+     */
+    @Transactional
+    public long reraise(long id, String reason, long rowVer) {
+        if (reason == null || reason.isBlank() || reason.strip().length() > 320) throw invalid("다시 올리는 까닭을 320자 안으로 적으세요.");
+        Difference d = seen(id, rowVer);
+        allow(reraiseBlocked(d, mapper.findAdjustmentState(id)));
+        DifferenceWrite w = write(id, 0, rowVer);
+        w.handlingMemoCn = "다시 올림: " + reason.strip();
+        w.resolvedAt = LocalDateTime.now(clock);
+        try {
+            if (mapper.reraiseDifference(w) != 1) allow("이미 더 새로운 건이 있습니다.");
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            allow("이미 더 새로운 건이 있습니다.");   // 대사나 다른 담당자가 방금 만들었다
+        }
+        return w.newDifferenceId;
     }
 
     private void checkAdjustment(long id, String resolutionCd) {
@@ -212,6 +234,12 @@ public class SettlementQueryService {
     private static String resolveBlocked(Difference d, long adminId) {
         if (!open(d)) return "이미 끝난 차이입니다.";
         return d.responsibleAdminUserId == null || d.responsibleAdminUserId != adminId ? "먼저 담당자로 맡아야 합니다." : null;
+    }
+
+    /** 원장에 살아 있는 손실을 둔 채 다시 올리면 같은 손실을 두 번 넣을 수 있다 */
+    private static String reraiseBlocked(Difference d, String adjustmentState) {
+        if (!"RESOLVED".equals(d.differenceStatusCd)) return "끝난 차이만 다시 올릴 수 있습니다.";
+        return "POSTED".equals(adjustmentState) ? "손실로 넣은 차이입니다. 손실·조정 원장을 먼저 정정하세요." : null;
     }
 
     private static void allow(String blocked) { if (blocked != null) throw new BusinessException(ErrorCode.SETTLEMENT_STATE, blocked); }

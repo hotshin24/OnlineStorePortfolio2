@@ -23,7 +23,8 @@ import java.util.function.Consumer;
  * 대사 한 번을 돌리는 틀 (WC-27 A, WC-424 A). 실행 중 행을 먼저 커밋하고, 비교와 차이 건은 한 트랜잭션에서 넣는다. 실패하면 비교한 것은 모두 되돌리고 실행만 실패로 남긴다.
  * <ul>
  *   <li>같은 차이는 한 행이다. 다시 나오면 금액과 횟수를 고치고, 처음 찾은 금액은 그대로 둔다. 담당자와 메모는 건드리지 않는다.</li>
- *   <li>해결한 뒤 다시 나오면 앞 건을 가리키는 새 건이다. 다만 받아들였거나 손실로 넣은 차이가 같은 금액으로 다시 나오면 이미 처리한 것이라 만들지 않는다.</li>
+ *   <li>해결한 뒤 다시 나오면 앞 건을 가리키는 새 건이다. 다만 받아들였거나 손실로 넣은 차이가 금액과 근거까지 그대로 다시 나오면 새 건을 만들지 않고, 끝난 건의 횟수와 마지막 본 때만 고친다 (WC-465 A).</li>
+ *   <li>비교한 근거(적용한 계약 번호 등)는 ourVal과 counterpartVal에 적는다. 금액이 같아도 근거가 바뀌면 새 건이 된다. 파일을 다시 올리면 바뀌는 행 번호는 근거로 적지 않는다.</li>
  *   <li>나오지 않게 된 차이를 저절로 닫지 않는다. 사람이 확인하고 닫는다. 이체처럼 번호, 금액, 방향이 모두 맞은 것이 확인된 대상만 {@link Report#settled}로 닫는다.</li>
  * </ul>
  */
@@ -160,7 +161,11 @@ public class ReconciliationRuns {
                 if (mapper.updateFound(d) != 1) throw new IllegalStateException("잠근 차이 건을 고치지 못함: " + last.reconciliationDifferenceId);
                 return true;
             }
-            if (same && List.of("ACCEPTED", "LOSS_POSTED").contains(String.valueOf(last.differenceResolutionCd))) return false;
+            if (same && List.of("ACCEPTED", "LOSS_POSTED").contains(String.valueOf(last.differenceResolutionCd))) {
+                d.reconciliationDifferenceId = last.reconciliationDifferenceId;
+                if (mapper.updateFound(d) != 1) throw new IllegalStateException("잠근 차이 건을 고치지 못함: " + last.reconciliationDifferenceId);
+                return false;
+            }
             if (last != null) {
                 d.previousReconciliationDifferenceId = last.reconciliationDifferenceId;
                 d.recurrenceSn = last.recurrenceSn + 1;
