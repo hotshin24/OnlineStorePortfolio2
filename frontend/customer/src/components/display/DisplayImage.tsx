@@ -8,7 +8,6 @@ export function DisplayImage({ image, alt = "", eager = false }: { image: Pick<E
   return (
     <picture>
       {image.pcImageUrl && <source media="(min-width: 768px)" srcSet={mediaSrc(image.pcImageUrl)} />}
-      {/* eslint-disable-next-line @next/next/no-img-element -- 화면 폭마다 다른 그림이라 next/image로는 하나만 그릴 수 없다 */}
       <img src={src} alt={alt} loading={eager ? undefined : "lazy"} fetchPriority={eager ? "high" : undefined} />
     </picture>
   );
