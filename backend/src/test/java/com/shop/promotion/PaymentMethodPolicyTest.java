@@ -57,7 +57,8 @@ class PaymentMethodPolicyTest {
         Detail d = create(in("PAYMENT_METHOD_DISCOUNT", "CARD", "SHINHAN", null, 60, 20_000_000L));
         String no = d.policy().discountPolicyNo;
         assertThat(d.policy().approvalStatusCd).isEqualTo("PENDING");
-        assertThat(d.approvals().getFirst().ruleJson).contains("\"conditionPaymentMethodCd\":\"CARD\"").contains("\"conditionCardCompanyCd\":\"SHINHAN\"");
+        assertThat(d.approvals().getFirst().ruleJson.replace(": ", ":"))   // MySQL은 JSON을 읽을 때 쌍점 뒤를 띄운다
+               .contains("\"conditionPaymentMethodCd\":\"CARD\"").contains("\"conditionCardCompanyCd\":\"SHINHAN\"");
         d = as(APPROVER, () -> policies.approve(APPROVER, no, rowVer(no), "확인", null));
         assertThat(d.policy().approvalStatusCd).isEqualTo("APPROVED");
         d = as(MD, () -> policies.update(MD, no, rowVer(no), in("PAYMENT_METHOD_DISCOUNT", "CARD", "SHINHAN", null, 60, 20_000_000L), null));
