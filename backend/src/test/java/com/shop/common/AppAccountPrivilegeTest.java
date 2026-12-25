@@ -61,6 +61,21 @@ class AppAccountPrivilegeTest {
     }
 
     @Test
+    @DisplayName("재고 원장은 추가와 조회만 되고 수정·삭제·잠금 조회·비우기는 막힌다 (STB-117)")
+    void stockLedgerIsAppendOnly() throws SQLException {
+        app("SELECT COUNT(*) FROM INV_STOCK_LEDGER");
+        denied("UPDATE INV_STOCK_LEDGER SET NORMAL_DELTA_QTY = 0 WHERE 1 = 0");
+        denied("DELETE FROM INV_STOCK_LEDGER WHERE 1 = 0");
+        denied("SELECT STOCK_LEDGER_ID FROM INV_STOCK_LEDGER WHERE 1 = 0 FOR UPDATE");
+        denied("TRUNCATE TABLE INV_STOCK_LEDGER");
+        try (Connection c = connect(); Statement s = c.createStatement(); var r = s.executeQuery("SHOW GRANTS")) {
+            StringBuilder b = new StringBuilder();
+            while (r.next()) b.append(r.getString(1)).append('\n');
+            assertThat(b.toString()).contains("GRANT INSERT ON `shop`.`INV_STOCK_LEDGER`");
+        }
+    }
+
+    @Test
     @DisplayName("업무 테이블은 추가·수정·삭제가 되고 로그에는 추가 권한이 있다")
     void businessTables() throws SQLException {
         app("UPDATE ORD_ORDER SET ROW_VER = ROW_VER WHERE 1 = 0", "DELETE FROM ORD_ORDER WHERE 1 = 0",
@@ -80,6 +95,7 @@ class AppAccountPrivilegeTest {
         denied("DROP TABLE ORD_ORDER");
         denied("CREATE TABLE X_HACK (A INT)");
         denied("DROP PROCEDURE SYS_BATCH_RUN_START");
+        denied("CREATE EVENT X_HACK ON SCHEDULE AT NOW() DO SELECT 1");   // 자동 작업은 소유 계정만 만든다
         denied("UPDATE flyway_schema_history SET checksum = 0 WHERE 1 = 0");
         denied("SELECT * FROM mysql.user");
     }
