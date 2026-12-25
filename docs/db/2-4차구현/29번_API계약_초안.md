@@ -28,8 +28,8 @@ W-1 200  { "items": [{
              "thumbnailUrl": "styles/…", "hoverImageUrl": "styles/…",
              "salePriceAmt": 109000, "compareBasePriceAmt": null, "discountRt": 0,
              "saleState": "ON_SALE", "saleStartAt": null, "soldOut": false,
-             "preferredSkuId": 5530,
-             "sizes": [{ "skuId": 5530, "sizeCd": "M", "salePriceAmt": 109000, "soldOut": true, "purchasable": false, "remainingQty": null }]
+             "preferredSkuId": 5530, "source": "PRODUCT_DETAIL",
+             "sizes": [{ "skuId": 5530, "sizeCd": "M", "salePriceAmt": 109000, "soldOut": true, "purchasable": false, "remainingQty": null, "saleState": "ON_SALE" }]
            }], "nextCursor": "…", "totalCount": 12 }
 W-2 200  { "styleColorIds": [1204, 1377] }
 W-3 요청 { "source": "PRODUCT_DETAIL|PRODUCT_LIST|EXHIBITION|RECOMMENDATION", "preferredSkuId": 5530, "exhibitionNo": "EXH2612-0001" }
@@ -41,7 +41,7 @@ W-3 요청 { "source": "PRODUCT_DETAIL|PRODUCT_LIST|EXHIBITION|RECOMMENDATION", 
 - 판매 상태, 품절, 가격은 상품 상세와 같은 판정(`ProductQueryService.judge`)을 쓴다. 화면마다 다르면 안 된다.
 - `exhibitionNo`가 이미 끝난 기획전이면 오류로 하지 말고 번호 없이 저장하는 것을 제안한다. 끝나는 순간에 누른 고객의 찜이 실패하지 않게.
 - 26번이 정한 것(12-25, 코드로 확인): 내려간 상품은 `available=false`와 이름만 남고, **단종한 상품의 찜은 행을 지워 목록에서 사라진다**(상품 42 세부 B). 다른 사이즈로 다시 찜해도 `preferredSkuId`는 처음 값이다. `size`는 50까지이고 더 크게 보내면 50으로 줄인다. `saleState`는 `COMING_SOON|ON_SALE|SUSPENDED|ENDED`이고, 보이는데 판매가 끝난 컬러도 `available=true`로 온다.
-- **물을 것 (26번):** ① `sizes[]`에 사이즈의 `saleState`가 없다. 품절이면서 판매 전이거나 끝난 사이즈를 가릴 수 없어, 되지 않는 알림 단추를 보이게 된다(상품 상세의 사이즈에는 있다). ② 찜 목록에서 지운 것을 되돌릴(Undo) 때 보낼 `source`가 없다.
+- 26번이 더한 것(12-25, 시험 전, 커밋 번호는 아직): `sizes[]`에 `saleState`, 항목에 처음 찜한 화면 `source`. 재입고 신청이 되는 사이즈는 `soldOut`이고 `saleState`가 `ON_SALE`이나 `SUSPENDED`인 것이다. 되돌리기(Undo)는 받은 `source`와 `preferredSkuId`를 그대로 PUT한다. 찜한 때는 새로 잡혀 맨 앞에 오고, `EXHIBITION`이어도 기획전 번호 없이 저장된다. `available=false`이거나 `source`가 W-3이 받는 네 값이 아니면(`UNKNOWN` 등) Undo를 보이지 않는다.
 - W-1의 정렬 키는 (찜한 일시, 찜 번호). 같은 일시가 있어도 빠지거나 겹치지 않게.
 
 ## 3. 상품 알림 (재입고, 발매)
