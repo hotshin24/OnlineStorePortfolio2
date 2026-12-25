@@ -352,6 +352,7 @@ _('GET /api/admin/ops/ai', '관제: 도는 AI 실행, 방금 끝난 실행, 오�
 _('GET /api/admin/ops/ai/runs/{runNo}', '관제: AI 실행 한 건의 모델·도구 호출 순서와 하위 실행. 질문과 답은 나오지 않음')
 _('GET /api/admin/ops/integrity', '관제: 도메인별 검증 상태 (결함, 미검증, 정상 예외, 정상). 마지막 결과를 읽기만 하고 검증을 다시 돌리지 않음')
 _('GET /api/admin/ops/test-results', '관제: 미리 잰 부하·장애 시험 결과. 지금 값이 아님')
+_('GET /api/admin/ops/storage', '관제: DB·디스크·Docker·백업의 크기와 경보, 맥북과 홈서버를 나눔. 서버 밖의 값은 수집기가 남긴 파일을 읽기만 함')
 
 # 권한이 @AdminPermission에 없거나 서비스·컨트롤러가 더 확인하는 API. 키: '메서드 경로' (AUTH는 권한 칸을 바꾸고, AUTH_MORE는 뒤에 붙인다)
 AUTH = {
@@ -362,7 +363,7 @@ AUTH = {
     'GET /api/admin/ai/agent-versions': '최고 관리자만',
     'POST /api/admin/ai/agent-versions/{id}/start': '최고 관리자만',
 }
-AUTH_MORE = {k: ' + 최고 관리자만' for k in ('GET /api/admin/ops/system', 'GET /api/admin/ops/ai', 'GET /api/admin/ops/ai/runs/{runNo}', 'GET /api/admin/ops/integrity', 'GET /api/admin/ops/test-results')}
+AUTH_MORE = {k: ' + 최고 관리자만' for k in ('GET /api/admin/ops/system', 'GET /api/admin/ops/ai', 'GET /api/admin/ops/ai/runs/{runNo}', 'GET /api/admin/ops/integrity', 'GET /api/admin/ops/test-results', 'GET /api/admin/ops/storage')}
 
 # 시험 환경에서만 되는 API (주황 줄)
 TEST_ONLY = {'POST /api/admin/ai/runs/{runNo}/customers', 'POST /api/admin/ai/runs/{runNo}/steps'}
