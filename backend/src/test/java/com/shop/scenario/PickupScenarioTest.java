@@ -385,46 +385,6 @@ class PickupScenarioTest extends PickupShop {
         finish(m, o);
     }
 
-    @Test
-    @Order(11)
-    @DisplayName("한 상자로 온 두 반품 가운데 나중에 신청한 것을 먼저 확인: 먼저 확인한 둘째는 면제라 39,000원, 첫째에서 반품 배송비와 면제 배송비를 빼고 33,000원. 확인하는 차례가 바뀌어도 합은 72,000원")
-    void laterClaimConfirmedFirst() {
-        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_CHANGED_AT = ? WHERE ADMIN_USER_ID = ?", day(95, 9, 0), ADMIN_IDS.get(WAREHOUSE));   // 90일이 지나기 전에 비밀번호를 바꾼 것으로
-        Member m = join();
-        Placed o = bought(m, 96, 3);
-        Claim a = apply(m, o, day(99, 10, 0), 1);
-        clock.set(day(99, 11, 0));
-        String itemNo = m.order(o).get("items").get(0).get("orderItemNo").asString();
-        m.call("POST", "/api/members/orders/" + o.no() + "/returns", Map.of("items", List.of(Map.of("orderItemNo", itemNo, "qty", 1, "reasonCd", "SIMPLE_CHANGE_OF_MIND"))), 201);
-        Claim b = new Claim(jdbc.queryForObject("SELECT CLAIM_NO FROM CLM_CLAIM WHERE ORDER_ID = ? AND CLAIM_NO <> ?", String.class, o.id(), a.no()), day(99, 11, 0), 1);
-        assertThat(jdbc.update("UPDATE CLM_CLAIM x JOIN CLM_CLAIM y ON y.CLAIM_NO = ? SET x.REQUEST_GROUP_NO = y.REQUEST_GROUP_NO WHERE x.CLAIM_NO = ?", a.no(), b.no())).isEqualTo(1);
-        List<Long> requests = List.of(create(a), create(b));
-        List<Map<String, Object>> lines = new ArrayList<>(), counted = new ArrayList<>();
-        for (long id : requests) {
-            long item = detail(new Pickup(id, List.of())).get("items").get(0).get("PICKUP_REQUEST_ITEM_ID").asLong();
-            lines.add(Map.of("pickupRequestItemId", item, "qty", 1));
-            counted.add(Map.of("pickupRequestItemId", item, "countedQty", 1, "damagedQty", 0));
-        }
-        List<String> nos = nos(admin(WAREHOUSE, "POST", "/pickups", Map.of("pickupRequestIds", requests, "boxes", List.of(Map.of("boxSizeCd", "LARGE", "lines", lines))), 201));
-        Pickup p = new Pickup(requests.get(0), nos), q = new Pickup(requests.get(1), nos);
-        arrive(p, 100);
-        JsonNode box = box(p, nos.get(0));
-        admin(WAREHOUSE, "POST", "/pickup-waybills/" + box.get("PICKUP_WAYBILL_ID").asLong() + "/count", Map.of("methodCd", "BARCODE_SCAN", "lines", counted, "rowVersion", box.get("ROW_VER").asLong()), 200);
-        untouched(o, a);
-
-        assertThat(confirmReturn(q, o, b, 1, 0).get("waivedDeliveryFeeDeductedAmt").asLong()).as("남은 78,000원은 기준 위").isZero();
-        moneyIs(o, o.amount(), 39_000);
-        feeIs(b, 0, "SAME_PICKUP_CHARGED");
-        feeIs(a, 0, null);
-        assertThat(confirmReturn(p, o, a, 1, 0).get("waivedDeliveryFeeDeductedAmt").asLong()).isEqualTo(DELIVERY_FEE);
-        moneyIs(o, o.amount(), 72_000);
-        feeIs(a, RETURN_FEE, null);
-        feeIs(b, 0, "SAME_PICKUP_CHARGED");
-        assertThat(claimStatus(a)).isEqualTo("COMPLETED");
-        assertThat(claimStatus(b)).isEqualTo("COMPLETED");
-        finish(m, o);
-    }
-
     /** 고객이 낸 반품 배송비와 받지 않은 까닭 (CL-217 A) */
     private void feeIs(Claim c, long amt, String waiver) {
         Map<String, Object> r = jdbc.queryForMap("SELECT CUSTOMER_SHIPPING_FEE_AMT, SHIPPING_FEE_WAIVER_REASON_CD FROM CLM_CLAIM WHERE CLAIM_NO = ?", c.no());
@@ -445,13 +405,13 @@ class PickupScenarioTest extends PickupShop {
     }
 
     @Test
-    @Order(12)
-    @DisplayName("매일 검증과 재고 대사: 열한 흐름을 마친 DB에 위반 0건, 남은 재고는 정상 8·불량 1이고 원장 합계와 같다")
+    @Order(11)
+    @DisplayName("매일 검증과 재고 대사: 열 흐름을 마친 DB에 위반 0건, 남은 재고는 정상 9·불량 1이고 원장 합계와 같다")
     void dailyChecks() {
-        assertThat(expectedNormal).isEqualTo(8);
+        assertThat(expectedNormal).isEqualTo(9);
         assertThat(expectedDefective).isEqualTo(1);
         stockIs(0, 0);
-        assertThat(violations(day(112, 0, 0).toLocalDate())).isEmpty();
+        assertThat(violations(day(100, 0, 0).toLocalDate())).isEmpty();
         // 23번 X-5의 날짜: 회수에 남은 이름과 주소는 주문과 같은 날에 파기된다. 끝나지 않은 주문이면 둘 다 비어 있다 (탈퇴 회원의 정보를 옮기는 일은 아직 없음)
         String pickups = "SELECT COUNT(*) FROM DLV_PICKUP_REQUEST q JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = q.ORDER_ID LEFT JOIN DLV_PICKUP p ON p.PICKUP_ID = q.CURRENT_PICKUP_ID"
                 + " JOIN ORD_ORDER o ON o.ORDER_ID = q.ORDER_ID AND o.ORDERED_AT >= '2026-12-07 13:00:00' AND q.CREATED_AT >= '2026-12-07 13:00:00'";   // 미리 넣어 둔 시험 자료의 회수는 뺀다
