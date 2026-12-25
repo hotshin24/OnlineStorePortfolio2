@@ -84,6 +84,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
         as(BUYER, () -> { orders.putFile(BUYER, no, PDF); return null; });
         as(BUYER, () -> { orders.submit(BUYER, no, over(no)); return null; });
         as(BOSS, () -> { orders.confirm(BOSS, no, over(no)); return null; });
+        jdbc.update("UPDATE SCM_PURCHASE_ORDER SET CONFIRMED_AT = ? WHERE PURCHASE_ORDER_NO = ?", java.sql.Timestamp.valueOf(NOW.minusDays(5)), no);   // 며칠 전에 확정한 발주. 출항은 확정 뒤여야 한다
         assertThat(jdbc.queryForObject("SELECT PRODUCTION_PLAN_STATUS_CD FROM SCM_PRODUCTION_PLAN WHERE PRODUCTION_PLAN_ID = ?", String.class, plan)).isEqualTo("ORDERED");
         return no;
     }
