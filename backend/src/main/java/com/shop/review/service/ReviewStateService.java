@@ -83,7 +83,7 @@ public class ReviewStateService {
         if (again) close(r.currentReviewModerationId, "SUPERSEDED", now);
         open(r, null, m, now);
         r.currentReviewModerationId = m.reviewModerationId;
-        if (again) moveCurrent(r);
+        if (again) moveCurrent(r, now);
         else change(r, ReviewRows.HIDDEN, now);
         history.record(TABLE, r.reviewId, COLUMN, historyBefore, ReviewRows.HIDDEN, m.hiddenReasonCd, null, now);
         refreshFileDue(r, now);
@@ -107,7 +107,7 @@ public class ReviewStateService {
             Moderation next = holds.getFirst();
             open(r, null, next, now);
             r.currentReviewModerationId = next.reviewModerationId;
-            moveCurrent(r);
+            moveCurrent(r, now);
             history.record(TABLE, r.reviewId, COLUMN, ReviewRows.HIDDEN, ReviewRows.HIDDEN, next.hiddenReasonCd, null, now);
         }
         refreshFileDue(r, now);
@@ -320,7 +320,9 @@ public class ReviewStateService {
         RowVersions.requireUpdated(mapper.closeModeration(m), "PRM_REVIEW_MODERATION", moderationId);
     }
 
-    private void moveCurrent(Review r) {
+    /** 까닭에 따라 별점에 세고 안 세고가 달라지므로 숨긴 까닭만 바뀌어도 다시 집계하게 한다 (PM-133 A) */
+    private void moveCurrent(Review r, LocalDateTime now) {
+        r.aggregateChangedAt = now;
         RowVersions.requireUpdated(mapper.updateCurrentModeration(r), TABLE, r.reviewId);
         r.rowVer++;
     }

@@ -87,10 +87,16 @@
          WHERE h.REVIEW_ID = #{reviewId} AND h.HELPFUL_YN = 'Y' AND h.FIRST_REACTED_AT >= #{from}
     </select>
 
-    <update id="excludeBurst">
-        UPDATE PRM_REVIEW_HELPFUL h JOIN MBR_MEMBER m ON m.MEMBER_ID = h.MEMBER_ID AND m.JOINED_AT >= #{joinedAfter}
-           SET h.EXCLUSION_REASON_CD = 'CONCENTRATED', h.EXCLUDED_AT = #{now}, h.EXCLUSION_BATCH_RUN_ID = #{runId}, h.COUNT_APPLIED_AT = NULL
+    <select id="findBurst" resultType="long">
+        SELECT h.MEMBER_ID FROM PRM_REVIEW_HELPFUL h JOIN MBR_MEMBER m ON m.MEMBER_ID = h.MEMBER_ID AND m.JOINED_AT >= #{joinedAfter}
          WHERE h.REVIEW_ID = #{reviewId} AND h.HELPFUL_YN = 'Y' AND h.FIRST_REACTED_AT >= #{from} AND h.EXCLUSION_REASON_CD IS NULL
+    </select>
+
+    <update id="excludeHelpful">
+        UPDATE PRM_REVIEW_HELPFUL
+           SET EXCLUSION_REASON_CD = #{reason}, EXCLUDED_AT = #{now}, EXCLUSION_BATCH_RUN_ID = #{runId}, COUNT_APPLIED_AT = NULL
+         WHERE REVIEW_ID = #{reviewId} AND EXCLUSION_REASON_CD IS NULL
+           AND MEMBER_ID IN <foreach collection="memberIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </update>
 
     <update id="excludeToggling">
@@ -100,20 +106,20 @@
     </update>
 
     <!-- 하루 한도를 넘긴 것만: 그 회원이 오늘 이 상품평보다 먼저 누른 것이 한도 이상이면 뺀다 -->
-    <update id="excludeOverDaily">
-        UPDATE PRM_REVIEW_HELPFUL h
-          JOIN (SELECT a.MEMBER_ID FROM PRM_REVIEW_HELPFUL a JOIN PRM_REVIEW_HELPFUL b ON b.MEMBER_ID = a.MEMBER_ID AND b.FIRST_REACTED_AT >= #{dayStart}
-                   AND (b.FIRST_REACTED_AT, b.REVIEW_ID) &lt; (a.FIRST_REACTED_AT, a.REVIEW_ID)
-                 WHERE a.REVIEW_ID = #{reviewId} AND a.FIRST_REACTED_AT >= #{dayStart} GROUP BY a.MEMBER_ID HAVING COUNT(*) >= #{limit}) x ON x.MEMBER_ID = h.MEMBER_ID
-           SET h.EXCLUSION_REASON_CD = 'EXCESSIVE_REACTION', h.EXCLUDED_AT = #{now}, h.EXCLUSION_BATCH_RUN_ID = #{runId}, h.COUNT_APPLIED_AT = NULL
-         WHERE h.REVIEW_ID = #{reviewId} AND h.EXCLUSION_REASON_CD IS NULL
-    </update>
+    <select id="findOverDaily" resultType="long">
+        SELECT a.MEMBER_ID FROM PRM_REVIEW_HELPFUL a JOIN PRM_REVIEW_HELPFUL b ON b.MEMBER_ID = a.MEMBER_ID AND b.FIRST_REACTED_AT >= #{dayStart}
+           AND (b.FIRST_REACTED_AT, b.REVIEW_ID) &lt; (a.FIRST_REACTED_AT, a.REVIEW_ID)
+         WHERE a.REVIEW_ID = #{reviewId} AND a.FIRST_REACTED_AT >= #{dayStart} AND a.EXCLUSION_REASON_CD IS NULL
+         GROUP BY a.MEMBER_ID HAVING COUNT(*) >= #{limit}
+    </select>
+
+    <select id="findMemberId" resultType="long">SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = #{memberNo}</select>
 
     <update id="releaseHelpful">
-        UPDATE PRM_REVIEW_HELPFUL h JOIN MBR_MEMBER m ON m.MEMBER_ID = h.MEMBER_ID
-           SET h.EXCLUSION_RELEASED_AT = #{now}, h.EXCLUSION_RELEASED_BY_ADMIN_USER_ID = #{adminUserId}, h.COUNT_APPLIED_AT = NULL
-         WHERE h.REVIEW_ID = #{reviewId} AND h.EXCLUSION_REASON_CD IS NOT NULL AND h.EXCLUSION_RELEASED_AT IS NULL
-        <if test="memberNo != null">AND m.MEMBER_NO = #{memberNo}</if>
+        UPDATE PRM_REVIEW_HELPFUL
+           SET EXCLUSION_RELEASED_AT = #{now}, EXCLUSION_RELEASED_BY_ADMIN_USER_ID = #{adminUserId}, COUNT_APPLIED_AT = NULL
+         WHERE REVIEW_ID = #{reviewId} AND EXCLUSION_REASON_CD IS NOT NULL AND EXCLUSION_RELEASED_AT IS NULL
+        <if test="memberId != null">AND MEMBER_ID = #{memberId}</if>
     </update>
 
     <select id="findExcludedHelpful" resultType="map">
@@ -176,12 +182,15 @@
         <choose>
             <when test="rule == 'PHOTO_YN'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r
                  WHERE (r.PHOTO_REVIEW_YN = 'Y') != (EXISTS (SELECT 1 FROM PRM_REVIEW_MEDIA p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.MEDIA_DISPLAY_STATUS_CD = 'PUBLISHED' AND p.SCAN_STATUS_CD = 'PASSED'))</when>
+            <!-- 허위 신고가 잦은 회원의 신고는 뺀다. 그 판정은 다른 글을 처리하거나 1년이 지나면 저절로 바뀌는데 적어 둔 수는 이 글이 바뀔 때만 다시 센다.
+                 그래서 그런 회원을 모두 뺀 수와 모두 넣은 수 사이면 맞다고 본다. 그런 회원이 없으면 두 수가 같아 딱 맞아야 한다 -->
             <when test="rule == 'OPEN_REPORT_CNT'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r
-                 LEFT JOIN (SELECT p.REVIEW_ID, p.REPORTED_EDIT_CNT, COUNT(DISTINCT p.REPORTER_MEMBER_ID) AS N FROM PRM_REVIEW_REPORT p
-                             WHERE p.REPORT_RESULT_CD = 'PENDING' AND p.REPORT_TARGET_CD = 'BODY'
-                               AND (SELECT COUNT(*) FROM PRM_REVIEW_REPORT f WHERE f.REPORTER_MEMBER_ID = p.REPORTER_MEMBER_ID AND f.FALSE_REPORT_YN = 'Y' AND f.PROCESSED_AT >= #{falseSince}) &lt; #{falseLimit}
+                 LEFT JOIN (SELECT p.REVIEW_ID, p.REPORTED_EDIT_CNT, COUNT(DISTINCT p.REPORTER_MEMBER_ID) AS MAX_N,
+                                   COUNT(DISTINCT IF((SELECT COUNT(*) FROM PRM_REVIEW_REPORT f WHERE f.REPORTER_MEMBER_ID = p.REPORTER_MEMBER_ID AND f.FALSE_REPORT_YN = 'Y') &lt; #{falseLimit},
+                                                     p.REPORTER_MEMBER_ID, NULL)) AS MIN_N
+                              FROM PRM_REVIEW_REPORT p WHERE p.REPORT_RESULT_CD = 'PENDING' AND p.REPORT_TARGET_CD = 'BODY'
                              GROUP BY p.REVIEW_ID, p.REPORTED_EDIT_CNT) c ON c.REVIEW_ID = r.REVIEW_ID AND c.REPORTED_EDIT_CNT = r.EDIT_CNT
-                 WHERE r.REVIEW_STATUS_CD IN ('PUBLISHED', 'HIDDEN') AND r.OPEN_REPORT_CNT != COALESCE(c.N, 0)</when>
+                 WHERE r.REVIEW_STATUS_CD IN ('PUBLISHED', 'HIDDEN') AND r.OPEN_REPORT_CNT NOT BETWEEN COALESCE(c.MIN_N, 0) AND COALESCE(c.MAX_N, 0)</when>
             <when test="rule == 'HELPFUL_CNT'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r
                  WHERE NOT EXISTS (SELECT 1 FROM PRM_REVIEW_HELPFUL h WHERE h.REVIEW_ID = r.REVIEW_ID AND h.COUNT_APPLIED_AT IS NULL)
                    AND r.HELPFUL_CNT != (SELECT COUNT(*) FROM PRM_REVIEW_HELPFUL h WHERE h.REVIEW_ID = r.REVIEW_ID AND h.COUNT_APPLIED_YN = 'Y')</when>
