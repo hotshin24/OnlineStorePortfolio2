@@ -453,3 +453,4 @@ ol, ul { list-style: none; }
 .judged .nq ol { display: flex; align-items: flex-end; gap: 16px; } .judged .qb ol { position: absolute; left: 36px; bottom: 88px; gap: 18px; } .judged .nq li { width: 122px; text-align: center; } .judged .qb li { width: 108px; }
 .judged .nq li b { display: block; font: 700 64px/1.15 "Old Standard TT", serif; } .judged .nq li i { display: block; background: #000; transform-origin: 0 100%; } .judged .qb li i { background: #ff4a3d; min-height: 4px; } .judged .qb li:last-child b { font-size: 150px; line-height: .9; } .judged .qb li:last-child i { background: #fff; }
 .judged .nq em { display: block; margin-top: 10px; padding-top: 8px; font-style: normal; font-size: 32px; font-weight: 700; } .judged .qp em { border-top: 4px solid #000; margin-top: 0; }
+.judged .qb > p small { font-size: 34px; font-weight: 500; margin-left: 10px; }
