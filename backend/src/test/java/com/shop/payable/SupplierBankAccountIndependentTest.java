@@ -89,7 +89,7 @@ class SupplierBankAccountIndependentTest extends PayableTestSupport {
                     what = "승인";
                     want = !"VERIFIED".equals(a.st) ? "SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT" : a.by == me || a.checked == me ? "SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL" : "OK";
                     got = tried(me, () -> { accounts.approve(me, a.id, v); return null; });
-                    if ("OK".equals(got)) { for (Acc o : all) if (o.sn == a.sn && Set.of("APPROVED", "SUSPENDED").contains(o.st)) o.st = "ENDED"; a.st = "APPROVED"; older(a.id); }
+                    if ("OK".equals(got)) { for (Acc o : all) if (o.sn == a.sn && Set.of("APPROVED", "SUSPENDED").contains(o.st)) o.st = "ENDED"; a.st = "APPROVED"; }
                 } else if (dice < 50) {
                     what = "반려";
                     want = Set.of("REGISTERED", "VERIFIED").contains(a.st) ? "OK" : "SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT";
