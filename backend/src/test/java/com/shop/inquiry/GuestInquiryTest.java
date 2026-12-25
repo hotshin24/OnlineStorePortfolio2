@@ -460,7 +460,7 @@ class GuestInquiryTest {
         assertThat(rights(MEMBER, no)).containsEntry("result", "ACCEPTED");
         assertThat(queries.detail(id(no)).body()).containsEntry("applicant", null);
 
-        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_TYPE_CD = 'SELF', WITHDRAWAL_REQUESTED_AT = NOW(6), WITHDRAWAL_SCHEDULED_AT = NOW(6) WHERE MEMBER_ID = ?", MEMBER);
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_TYPE_CD = 'SELF', WITHDRAWAL_REQUESTED_AT = NOW(6), WITHDRAWAL_SCHEDULED_AT = NOW(6) + INTERVAL 7 DAY WHERE MEMBER_ID = ?", MEMBER);
         mvc.perform(post("/api/privacy-requests").header("Authorization", token).header("X-Sales-Channel", "PC").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"request\":\"DELETION\",\"requester\":\"SELF\",\"body\":\"탈퇴 중에도 받는다\"}")).andExpect(status().isCreated());
         jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE', WITHDRAWAL_TYPE_CD = NULL, WITHDRAWAL_REQUESTED_AT = NULL, WITHDRAWAL_SCHEDULED_AT = NULL WHERE MEMBER_ID = ?", MEMBER);
@@ -493,7 +493,8 @@ class GuestInquiryTest {
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'CLM_INQUIRY_DEADLINE_ALERT'");
         assertThat(jobs.monitor().batchRunStatusCd).isEqualTo("SUCCEEDED");
         assertThat(jdbc.queryForList("SELECT TEMPLATE_VARIABLE_JSON FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'CLM_INQUIRY_DEADLINE_ALERT'", String.class)).isNotEmpty()
-                .allSatisfy(v -> assertThat(v).contains("\"경과건수\": \"" + others + "\"").contains("\"임박건수\": \"1\""));
+                .allSatisfy(v -> assertThat(v).contains("\"경과건수\": \"" + others + "\""))
+                .filteredOn(v -> v.contains("\"임박건수\": \"1\"")).as("법정 기한은 답한 담당자 한 사람에게만").hasSize(1);
         clock.set(NOW.plusDays(40));
         assertThat(jobs.autoClose().batchRunStatusCd).isEqualTo("SUCCEEDED");
         assertThat(state(no)).isEqualTo("CLOSED/ANSWER_PERIOD_PASSED");
