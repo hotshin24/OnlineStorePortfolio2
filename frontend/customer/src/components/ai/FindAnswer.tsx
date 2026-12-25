@@ -328,7 +328,7 @@ function ConditionChip({ condition: c, off, onRemove, onBudget }: { condition: C
         {!c.must && " (nice to have)"}
       </span>
       {isBudget(c.kind) && (
-        <button type="button" className={styles.edit} disabled={off} aria-label={`Change ${c.label}`} onClick={() => setDraft(Number(c.value).toLocaleString("en-US"))}>
+        <button type="button" className={styles.edit} disabled={off} aria-label={`Edit ${c.label}`} onClick={() => setDraft(Number(c.value).toLocaleString("en-US"))}>
           Edit
         </button>
       )}
