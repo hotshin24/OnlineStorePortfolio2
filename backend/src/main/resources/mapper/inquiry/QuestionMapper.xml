@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.inquiry.mapper.QuestionMapper">
+
+    <select id="countSince" resultType="int">SELECT COUNT(*) FROM CLM_PRODUCT_QNA WHERE MEMBER_ID = #{memberId} AND CREATED_AT >= #{from}</select>
+    <!-- 하루 한도를 셀 때 같은 회원의 질문을 한 줄로 세운다 -->
+    <select id="lockMember" resultType="long">SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR UPDATE</select>
+    <select id="findSku" resultType="long">
+        SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = #{styleId} AND k.SKU_ID = #{skuId}
+    </select>
+    <select id="purchased" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                        WHERE o.MEMBER_ID = #{memberId} AND i.STYLE_ID = #{styleId} AND d.ORDER_ITEM_STATUS_CD IN ('DELIVERED', 'PURCHASE_CONFIRMED'))
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="productQnaId" keyColumn="PRODUCT_QNA_ID">
+        INSERT INTO CLM_PRODUCT_QNA (STYLE_ID, STYLE_COLOR_ID, SKU_ID, MEMBER_ID, QUESTION_TYPE_CD, QUESTION_BODY_CN, SECRET_YN, PURCHASED_YN, PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT,
+                                     PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{styleColorId}, #{skuId}, #{memberId}, #{questionTypeCd}, #{questionBodyCn}, #{secretYn}, #{purchasedYn}, #{piiRetentionReasonCd}, #{piiRetentionBaseDt},
+                #{piiRetentionEndDt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="find" resultType="com.shop.inquiry.domain.QuestionRow">SELECT * FROM CLM_PRODUCT_QNA WHERE PRODUCT_QNA_ID = #{productQnaId}</select>
+    <select id="lock" resultType="com.shop.inquiry.domain.QuestionRow">SELECT * FROM CLM_PRODUCT_QNA WHERE PRODUCT_QNA_ID = #{productQnaId} FOR UPDATE</select>
+
+    <update id="save">
+        UPDATE CLM_PRODUCT_QNA
+           SET QUESTION_TYPE_CD = #{questionTypeCd}, QUESTION_BODY_CN = #{questionBodyCn}, QUESTION_EDITED_AT = #{questionEditedAt}, SECRET_YN = #{secretYn}, ANSWER_BODY_CN = #{answerBodyCn},
+               ANSWERED_BY_ADMIN_USER_ID = #{answeredByAdminUserId}, ANSWERED_AT = #{answeredAt}, ANSWER_EDITED_AT = #{answerEditedAt}, HIDDEN_REASON_CD = #{hiddenReasonCd},
+               HIDDEN_REASON_CN = #{hiddenReasonCn}, HIDDEN_AT = #{hiddenAt}, HIDDEN_BY_ADMIN_USER_ID = #{hiddenByAdminUserId}, PII_RETENTION_BASE_DT = #{piiRetentionBaseDt},
+               PII_RETENTION_END_DT = #{piiRetentionEndDt}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PRODUCT_QNA_ID = #{productQnaId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <sql id="publicWhere">
+         WHERE q.STYLE_ID = #{styleId} AND q.HIDDEN_AT IS NULL AND q.PII_ARCHIVED_AT IS NULL
+        <if test="type != null">AND q.QUESTION_TYPE_CD = #{type}</if>
+    </sql>
+    <select id="findPublic" resultType="map">
+        SELECT q.PRODUCT_QNA_ID AS questionId, q.QUESTION_TYPE_CD AS type, q.SECRET_YN = 'Y' AS secret, IF(q.SECRET_YN = 'Y', NULL, q.QUESTION_BODY_CN) AS question,
+               IF(q.SECRET_YN = 'Y', NULL, q.ANSWER_BODY_CN) AS answer, q.ANSWERED_AT AS answeredAt, IF(q.SECRET_YN = 'Y', NULL, d.NICKNAME_NM) AS nickname,
+               q.PURCHASED_YN = 'Y' AS purchased, q.CREATED_AT AS createdAt
+          FROM CLM_PRODUCT_QNA q LEFT JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = q.MEMBER_ID
+        <include refid="publicWhere"/>
+        <if test="before != null">AND q.PRODUCT_QNA_ID &lt; #{before}</if>
+         ORDER BY q.PRODUCT_QNA_ID DESC LIMIT #{limit}
+    </select>
+    <select id="countPublic" resultType="int">SELECT COUNT(*) FROM CLM_PRODUCT_QNA q <include refid="publicWhere"/></select>
+
+    <!-- 작성자가 지운 것은 본인에게도 나오지 않는다. 관리자가 숨긴 것은 까닭과 함께 나온다 (CL-207) -->
+    <select id="findMine" resultType="map">
+        SELECT q.PRODUCT_QNA_ID AS questionId, s.STYLE_NO AS styleNo, s.STYLE_NM AS productName, q.QUESTION_TYPE_CD AS type, q.SECRET_YN = 'Y' AS secret, q.QUESTION_BODY_CN AS question,
+               q.ANSWER_BODY_CN AS answer, q.ANSWERED_AT AS answeredAt, q.HIDDEN_REASON_CD AS hiddenReason, q.ROW_VER AS rowVersion, q.CREATED_AT AS createdAt
+          FROM CLM_PRODUCT_QNA q JOIN PRD_STYLE s ON s.STYLE_ID = q.STYLE_ID
+         WHERE q.MEMBER_ID = #{memberId} AND (q.HIDDEN_REASON_CD IS NULL OR q.HIDDEN_REASON_CD != 'WRITER_REQUEST')
+        <if test="before != null">AND q.PRODUCT_QNA_ID &lt; #{before}</if>
+         ORDER BY q.PRODUCT_QNA_ID DESC LIMIT #{limit}
+    </select>
+
+    <sql id="adminFrom">
+          FROM CLM_PRODUCT_QNA q JOIN PRD_STYLE s ON s.STYLE_ID = q.STYLE_ID LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = q.ANSWERED_BY_ADMIN_USER_ID
+         WHERE q.PII_ARCHIVED_AT IS NULL
+        <if test="state == 'WAITING'">AND q.ANSWERED_AT IS NULL AND q.HIDDEN_AT IS NULL</if>
+        <if test="state == 'ANSWERED'">AND q.ANSWERED_AT IS NOT NULL AND q.HIDDEN_AT IS NULL</if>
+        <if test="state == 'HIDDEN'">AND q.HIDDEN_AT IS NOT NULL</if>
+        <if test="type != null">AND q.QUESTION_TYPE_CD = #{type}</if>
+        <if test="styleNo != null">AND s.STYLE_NO = #{styleNo}</if>
+    </sql>
+    <select id="search" resultType="map">
+        SELECT q.PRODUCT_QNA_ID AS questionId, s.STYLE_NO AS styleNo, s.STYLE_NM AS productName, q.QUESTION_TYPE_CD AS type, q.SECRET_YN = 'Y' AS secret,
+               IF(q.SECRET_YN = 'Y', NULL, LEFT(q.QUESTION_BODY_CN, 80)) AS question, q.ANSWERED_AT AS answeredAt, a.ADMIN_NM AS answeredByName, q.HIDDEN_REASON_CD AS hiddenReason, q.CREATED_AT AS createdAt
+        <include refid="adminFrom"/>
+         ORDER BY <choose><when test="state == 'WAITING'">q.PRODUCT_QNA_ID</when><otherwise>q.PRODUCT_QNA_ID DESC</otherwise></choose> LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countSearch" resultType="int">SELECT COUNT(*) <include refid="adminFrom"/></select>
+
+    <select id="findAdminView" resultType="map">
+        SELECT q.PRODUCT_QNA_ID AS questionId, q.ROW_VER AS rowVersion, s.STYLE_NO AS styleNo, s.STYLE_NM AS productName, c.COLOR_DISPLAY_NM AS colorName, k.SKU_NO AS skuNo, m.MEMBER_NO AS memberNo,
+               q.QUESTION_TYPE_CD AS type, q.SECRET_YN = 'Y' AS secret, q.PURCHASED_YN = 'Y' AS purchased, q.QUESTION_BODY_CN AS question, q.QUESTION_EDITED_AT AS questionEditedAt,
+               q.ANSWER_BODY_CN AS answer, q.ANSWERED_AT AS answeredAt, q.ANSWER_EDITED_AT AS answerEditedAt, a.ADMIN_NM AS answeredByName, q.HIDDEN_REASON_CD AS hiddenReason,
+               q.HIDDEN_REASON_CN AS hiddenDetail, q.HIDDEN_AT AS hiddenAt, q.CREATED_AT AS createdAt
+          FROM CLM_PRODUCT_QNA q JOIN PRD_STYLE s ON s.STYLE_ID = q.STYLE_ID LEFT JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = q.STYLE_COLOR_ID LEFT JOIN PRD_SKU k ON k.SKU_ID = q.SKU_ID
+          LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = q.MEMBER_ID LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = q.ANSWERED_BY_ADMIN_USER_ID
+         WHERE q.PRODUCT_QNA_ID = #{productQnaId} AND q.PII_ARCHIVED_AT IS NULL
+    </select>
+
+    <select id="findIdsOfMember" resultType="long">SELECT PRODUCT_QNA_ID FROM CLM_PRODUCT_QNA WHERE MEMBER_ID = #{memberId} ORDER BY PRODUCT_QNA_ID</select>
+    <update id="archive">
+        UPDATE CLM_PRODUCT_QNA SET MEMBER_ID = NULL, QUESTION_BODY_CN = NULL, ANSWER_BODY_CN = NULL, HIDDEN_REASON_CN = IF(HIDDEN_REASON_CD = 'OTHER', '탈퇴로 분리 보관함', NULL), PII_ARCHIVED_AT = #{piiArchivedAt}, ROW_VER = ROW_VER + 1 WHERE PRODUCT_QNA_ID = #{productQnaId}
+    </update>
+    <update id="maskActor">
+        UPDATE CLM_PRODUCT_QNA
+           SET CREATED_BY = IF(CREATED_BY_TYPE_CD = 'MEMBER' AND CREATED_BY = CAST(#{memberId} AS CHAR), 'WITHDRAWN', CREATED_BY),
+               UPDATED_BY = IF(UPDATED_BY_TYPE_CD = 'MEMBER' AND UPDATED_BY = CAST(#{memberId} AS CHAR), 'WITHDRAWN', UPDATED_BY)
+         WHERE PRODUCT_QNA_ID = #{productQnaId}
+    </update>
+    <select id="findPurgeTargets" resultType="long">
+        SELECT PRODUCT_QNA_ID FROM CLM_PRODUCT_QNA WHERE PII_RETENTION_END_DT &lt; #{today} AND PRODUCT_QNA_ID > #{after} ORDER BY PRODUCT_QNA_ID LIMIT #{limit}
+    </select>
+    <delete id="delete">DELETE FROM CLM_PRODUCT_QNA WHERE PRODUCT_QNA_ID = #{productQnaId}</delete>
+</mapper>

@@ -47,7 +47,7 @@ public class ReturnRequestService {
     public record ItemView(long orderItemId, String orderItemNo, String styleNm, String colorNm, String sizeNm, int requestedQty,
                            int approvedQty, String itemResultCd, String reasonCd, String reasonDetail) {}
     public record ClaimView(String claimNo, String claimStatusCd, String applicantTypeCd, String faultPartyCd, LocalDateTime requestedAt,
-                            LocalDateTime completedAt, LocalDateTime withdrawnAt, boolean withdrawable, List<ItemView> items) {}
+                            LocalDateTime completedAt, LocalDateTime withdrawnAt, boolean withdrawable, List<ItemView> items, String rejectionReasonCd) {}
 
     private final ClaimMapper mapper;
     private final Clock clock;
@@ -237,6 +237,12 @@ public class ReturnRequestService {
         }
         if (left > 0 && !sentByCustomer && !arrived.isEmpty())
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "택배로 회수한 반품은 창고에서 센 수량까지만 확인할 수 있습니다. 고객이 직접 부친 상품이면 그렇게 골라 주세요.");
+        if (left > 0) {
+            ClaimRows.Claim closed = mapper.findClosedNotArrived(orderItemId);
+            if (closed != null)   // 처음 신청한 사유(반송비 부담)와 신청 일시를 잃지 않게 사람이 보고 다시 접수한다 (STB-103)
+                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "오지 않아 닫은 반품 신청 " + closed.claimNo + "(신청 " + closed.requestedAt.withNano(0).toString().replace('T', ' ')
+                        + ")의 상품일 수 있습니다. 그 신청 일시와 사유로 반품을 대신 접수한 뒤 확인하세요.");
+        }
         if (left > 0) {   // 신청 없이 들어온 반품: 관리자 대리 신청 (사유 단순 변심, 접수 일시 = 고객센터 접수 일시)
             ClaimRows.Target t = mapper.findTarget(orderItemId);
             ClaimRows.Claim c = new ClaimRows.Claim();
@@ -288,7 +294,7 @@ public class ReturnRequestService {
             boolean open = "APPROVED".equals(r.get("CLAIM_STATUS_CD"));
             boolean anyArrived = is.stream().anyMatch(x -> x.approvedQty() > 0);
             out.add(new ClaimView(str(r.get("CLAIM_NO")), str(r.get("CLAIM_STATUS_CD")), str(r.get("APPLICANT_TYPE_CD")), str(r.get("FAULT_PARTY_CD")),
-                    (LocalDateTime) r.get("REQUESTED_AT"), (LocalDateTime) r.get("COMPLETED_AT"), (LocalDateTime) r.get("WITHDRAWN_AT"), open && !anyArrived, is));
+                    (LocalDateTime) r.get("REQUESTED_AT"), (LocalDateTime) r.get("COMPLETED_AT"), (LocalDateTime) r.get("WITHDRAWN_AT"), open && !anyArrived, is, str(r.get("REJECTION_REASON_CD"))));
         }
         return out;
     }

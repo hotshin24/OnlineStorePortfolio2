@@ -4,7 +4,7 @@
 # 방식은 배송 dlv/cmm.py(2026-12-04 답 "a, b, b")와 같다: 번호는 회원·상품·배송 마지막 번호 다음 20 단위 블록, 다른 도메인 그룹 재사용은 원래 번호.
 import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, REUSE, TABLE_GROUPS
+from data import T, CODES, REUSE, TABLE_GROUPS, _RETIRED_CODES
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
@@ -15,11 +15,13 @@ USES = []
 for t in ORDER:
     for g, cs in t['cols']:
         for c in cs:
+            if (t['t'], c[0]) == ('ORD_GUEST_ORDER_DETAIL', 'GUEST_CART_KEY_HASH'): USES.append('MEMBER_LINK_METHOD_CD')   # OC-390 A로 뺀 칸의 옛 자리. 번호를 비워 뒤 번호를 지킨다
             if c[0] in CODES and c[0] not in USES: USES.append(c[0])
 for c in CODES:
-    if c not in USES: USES.append(c)  # 공통 컬럼(개인정보 보유 사유 등)
+    if c not in USES and c not in ('CONDITION_PAYMENT_METHOD_CD',): USES.append(c)  # 공통 컬럼(개인정보 보유 사유 등)
 # 다른 도메인 그룹 재사용: 원래 번호 (값 목록이 같은지 검사)
-MBR_REUSE = {'DELIVERY_PLACE_CD': 'DELIVERY_PLACE', 'ENTRANCE_ACCESS_METHOD_CD': 'ENTRANCE_ACCESS_METHOD', 'SALES_CHANNEL_CD': 'SALES_CHANNEL'}
+MBR_REUSE = {'DELIVERY_PLACE_CD': 'DELIVERY_PLACE', 'ENTRANCE_ACCESS_METHOD_CD': 'ENTRANCE_ACCESS_METHOD', 'SALES_CHANNEL_CD': 'SALES_CHANNEL', 'CONDITION_PAYMENT_METHOD_CD': 'PAYMENT_METHOD', 'CONDITION_CARD_COMPANY_CD': 'CARD_COMPANY'}
+PAY_LATER = {'CONDITION_EASY_PAY_PROVIDER_CD'}  # 결제 그룹 EASY_PAY_PROVIDER. 결제 번호는 주문 뒤에 매겨 여기서는 비워 둔다 (ddl/codes.py COL_GROUP이 잇는다)
 PRD_REUSE = {'TAXATION_TYPE_CD': 'TAXATION_TYPE', 'CONSUMER_WITHDRAWAL_RESTRICTION_CD': 'CONSUMER_WITHDRAWAL_RESTRICTION'}
 DLV_REUSE = {'DELIVERY_SERVICE_TYPE_CD': 'DELIVERY_SERVICE_TYPE'}  # OC-325 A: 배송 그룹 재사용 (배송 번호)
 # 주문 안 재사용: 같은 값 목록을 쓰는 다른 이름 컬럼
@@ -33,9 +35,9 @@ for c, g in MBR_REUSE.items(): assert list(MBR[g]['codes']) == [v[0] for v in CO
 for c, g in PRD_REUSE.items(): assert set(v[0] for v in CODES[c]) <= set(PRD[g]['codes']), (c, g)  # 청약철회 제한은 NONE을 NULL로 저장해 값 하나가 적다
 for c, g in ORD_SAME.items(): assert [v[0] for v in CODES[g]] == [v[0] for v in CODES[c]], (c, g)
 for c, g in DLV_REUSE.items(): assert list(DLV[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
-for c in REUSE: assert c in MBR_REUSE or c in PRD_REUSE or c in DLV_REUSE or c in ORD_SAME, c
-G = [c for c in USES if c not in MBR_REUSE and c not in PRD_REUSE and c not in DLV_REUSE and c not in ORD_SAME and c != PII_COL]
-NAME = {c: GROUP_NAME.get(c, c[:-3]) for c in G}
+for c in REUSE: assert c in MBR_REUSE or c in PRD_REUSE or c in DLV_REUSE or c in ORD_SAME or c in PAY_LATER, c
+G = [c for c in USES if c not in MBR_REUSE and c not in PRD_REUSE and c not in DLV_REUSE and c not in ORD_SAME and c not in PAY_LATER and c != PII_COL]
+NAME = {c: GROUP_NAME.get(c, c[:-3]) for c in G if c not in _RETIRED_CODES}
 _clash = set(NAME.values()) & (set(MBR) | set(PRD) | set(DLV))
 assert not _clash, _clash
 def nxt_block(last, start, cache=20): return start + ((last - start) // cache + 1) * cache
@@ -56,6 +58,7 @@ OTHER_BLOCK_VALS = {('REQUEST_CHANNEL_CD', 'EMAIL'): 103569}
 ORD_LATE_GROUPS = {'FREEBIE_RESERVATION_STATUS_CD': (1941, 104701)}
 for col in G:
     if col in ORD_LATE_GROUPS: continue
+    if col in _RETIRED_CODES: g += 1; c += len(_RETIRED_CODES[col]); continue
     codes = {}
     for v in CODES[col]:
         if (col, v[0]) in OTHER_BLOCK_VALS: continue
@@ -76,6 +79,7 @@ for col, gname in MBR_REUSE.items(): COLMAP[col] = dict(MBR[gname]['codes'])
 for col, gname in PRD_REUSE.items(): COLMAP[col] = {v[0]: PRD[gname]['codes'][v[0]] for v in CODES[col]}
 for col, gname in DLV_REUSE.items(): COLMAP[col] = dict(DLV[gname]['codes'])
 for col, src in ORD_SAME.items(): COLMAP[col] = dict(COLMAP[src])
+for col in PAY_LATER: COLMAP[col] = {}
 assert set(COLMAP) == set(CODES), set(CODES) ^ set(COLMAP)
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= g - 1)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= c - 1)
@@ -83,4 +87,4 @@ assert not _og and not _oc, f'다른 도메인 번호가 주문 블록(그룹 {G
 json.dump({'groups': GROUPS, 'pii_values': {'gid': MBR[PII_GROUP]['gid'], 'codes': pii}, 'col_codes': COLMAP,
            'reuse': {**{c: f'{g} (회원 {MBR[g]["gid"]})' for c, g in MBR_REUSE.items()}, **{c: f'{g} (상품 {PRD[g]["gid"]})' for c, g in PRD_REUSE.items()}, **{c: f'{g} (배송 {DLV[g]["gid"]})' for c, g in DLV_REUSE.items()}}},
           open(os.path.join(OUT, 'code_ids_ord.json'), 'w', encoding='utf-8'), ensure_ascii=False)
-print('groups', len(G), 'values', c - C0, 'gid', G0, g - 1, 'cid', C0, c - 1)
+print('groups', len(NAME), 'values', c - C0, 'gid', G0, g - 1, 'cid', C0, c - 1)

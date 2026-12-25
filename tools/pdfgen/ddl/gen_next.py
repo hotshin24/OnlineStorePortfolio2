@@ -267,17 +267,17 @@ def build(g, units, folder):
                 used.add((t, n))
                 if k == '막음': bad.append(f"{u['file']}: {t}.{n}: {ls[0]}"); continue
                 acts += [(0 if l.startswith('DROP') else 1 if 'COLUMN' in l else 2, l) for l in ls]
-            for n in pick - {'*'} - {n for _k, n in d}: bad.append(f"{u['file']}: 바뀐 것이 없는데 changes에 있음 {t}.{n}")
+            for n in {x for x in pick if not x.startswith('FK_')} - {'*'} - {n for _k, n in d}: bad.append(f"{u['file']}: 바뀐 것이 없는데 changes에 있음 {t}.{n}")
             if acts: body.append(f'ALTER TABLE {t}\n  ' + ',\n  '.join(l for _o, l in sorted(acts, key=lambda x: x[0])) + ';\n')
         fk, pre = [], []
         new_here = {t for _f, t in u.get('tables', [])}
         for n, (c, cols, p, pc) in g.wfk.items():
             if n in fks or c not in here or p not in here: continue
-            if c in g.p1 and p in g.p1: continue   # 1차끼리의 FK 차이는 아래에서 알린다
+            if c in g.p1 and p in g.p1 and (c, n) not in u.get('changes', []): continue   # changes에 FK 이름을 적은 것만 건다. 1차끼리의 FK 차이는 아래에서 알린다
             fk.append(f'ALTER TABLE {c} ADD CONSTRAINT {n} FOREIGN KEY ({cols}) REFERENCES {p} ({pc});\n')
             if c not in new_here and p in new_here: pre.append((c, cols, p))   # 이미 있는 표의 칸이 이제 막 만드는 빈 표를 가리킨다
         head = (f"-- {u['file']}: {ph}차 테이블 {len(u.get('tables', []))}개" + (f", 앞 테이블 {len({x[0] for x in u.get('changes', [])})}개 고침" if u.get('changes') else '')
-                + f"\n-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.\n-- 근거: {u.get('basis', '')}\n\nSET NAMES utf8mb4;\n\n")
+                + f"\n-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.\n-- 근거: {u.get('basis', '')}\n\nSET NAMES utf8mb4;\n\n").replace(' 차 테이블', '차 테이블', 1)
         if pre:   # DDL은 되돌려지지 않으므로 아무것도 만들기 전에 본다. 값이 하나라도 있으면 FK가 걸리지 않는다(1452)
             head += ('-- 뒤 차수를 기다리던 칸에 값이 들어 있으면 아무것도 만들지 않고 멈춘다\nDROP PROCEDURE IF EXISTS NEXT_FK_PRECHECK;\nDELIMITER $$\nCREATE PROCEDURE NEXT_FK_PRECHECK()\nBEGIN\n'
                      + ''.join(f"  IF EXISTS (SELECT 1 FROM {c} WHERE {' AND '.join(x.strip() + ' IS NOT NULL' for x in cols.split(','))}) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '{c}.{cols} has rows before {p} exists'; END IF;\n" for c, cols, p in pre)
