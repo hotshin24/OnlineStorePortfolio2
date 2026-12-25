@@ -247,7 +247,7 @@ _q = dict(t='SCM_SETTLEMENT_ADJUSTMENT_REQUEST', ko='정산 조정 요청', en='
    ('SOURCE_ROW_ID', '원천 행 식별 번호', 'Source Row Identifier', 'BIGINT', 'Y', '', '값 참조 (FK 없음), CK (테이블 수준)', ''),
    ('OCCURRED_AT', '발생 일시', 'Occurred At', 'DATETIME(6)', 'N', '', '', ''),
    ('REASON_CN', '요청 사유', 'Request Reason', 'VARCHAR(334)', 'N', '', '', ''),
-   ('EVIDENCE_JSON', '증빙 파일 목록', 'Evidence Files JSON', 'JSON', 'Y', '', '', '경로, 지문, 올린 사람, 일시. 사람이 직접 넣는 유형은 필수'),
+   ('EVIDENCE_JSON', '증빙 파일 목록', 'Evidence Files JSON', 'JSON', 'Y', '', '', '경로, 지문, 올린 사람, 일시. 근거가 되는 행도 차이 건도 없이 사람이 올린 요청은 필수'),
   ]),
   ('요청', [
    ('REQUESTED_BY_ADMIN_USER_ID', '요청 관리자 식별 번호', 'Requested By Administrator Identifier', 'BIGINT', 'Y', '', 'FK → `SYS_ADMIN_USER`, CK (테이블 수준)', '로그인한 사람. 화면에서 고를 수 없음. 배치가 올린 요청(택배사 배상 등)만 비움'),
@@ -274,6 +274,7 @@ _q = dict(t='SCM_SETTLEMENT_ADJUSTMENT_REQUEST', ko='정산 조정 요청', en='
   "`(ADJUSTMENT_REQUEST_STATUS_CD = 'APPROVED') = (ADJUSTMENT_LEDGER_ID IS NOT NULL)` (승인과 원장 줄은 늘 함께, IM-1603 A)",
   "`ADJUSTMENT_REQUEST_STATUS_CD NOT IN ('REJECTED', 'WITHDRAWN') OR DECISION_REASON_CN IS NOT NULL` (반려와 거둠은 까닭 필수, IM-1603 A)",
   "`ADJUSTMENT_TYPE_CD <> 'FOREIGN_EXCHANGE_DIFFERENCE' AND (ADJUSTMENT_TYPE_CD <> 'BULK_SALE' OR CORRECTION_YN = 'Y')` (승인 없이 들어가는 유형은 요청하지 않음)",
+  "`(EVIDENCE_JSON IS NULL OR JSON_TYPE(EVIDENCE_JSON) = 'ARRAY') AND (REQUESTED_BY_ADMIN_USER_ID IS NULL OR SOURCE_ROW_ID IS NOT NULL OR RECONCILIATION_DIFFERENCE_ID IS NOT NULL OR CORRECTION_YN = 'Y' OR (EVIDENCE_JSON IS NOT NULL AND JSON_LENGTH(EVIDENCE_JSON) >= 1))` (근거가 되는 행도 차이 건도 없이 사람이 올린 요청은 증빙 필수)",
   "`REGEXP_LIKE(ADJUSTMENT_REQUEST_NO, '^AR[0-9]{4}-[0-9]{4}$')`"],
  idx=[
   'UK `UK_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_NO` (`ADJUSTMENT_REQUEST_NO`)',
