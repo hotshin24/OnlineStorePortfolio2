@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import type { ApiError } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { startPayment } from "@/lib/order";
+import { AREA_UNVERIFIED } from "@/config/delivery";
 import { completeHref, LOCK_RETRY, LOCK_RETRY_TEXT, PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import form from "@/components/ui/Form.module.css";
@@ -43,9 +44,11 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
             ? "A payment for this order is already in progress. Please check again in a moment."
             : code === "DELIVERY_AREA_NOT_SUPPORTED"
               ? "We can't deliver to this order's address yet, so it can't be paid. Please place a new order with a different address."
-              : code === LOCK_RETRY
-                ? LOCK_RETRY_TEXT
-                : "We couldn't start the payment. Please try again.",
+              : code === "DELIVERY_AREA_UNVERIFIED"
+                ? `${AREA_UNVERIFIED} This order can't be paid until then. Please contact Customer Service.`
+                : code === LOCK_RETRY
+                  ? LOCK_RETRY_TEXT
+                  : "We couldn't start the payment. Please try again.",
       );
     } finally {
       setBusy(false);

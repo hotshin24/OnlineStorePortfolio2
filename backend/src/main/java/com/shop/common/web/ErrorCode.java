@@ -70,6 +70,7 @@ public enum ErrorCode {
     ORDER_AMOUNT_CHANGED(HttpStatus.CONFLICT),             // 화면의 예상 결제 금액과 서버 계산이 다름, 속성 paymentAmt (IM-50 A)
     ORDER_AMOUNT_BELOW_MIN(HttpStatus.BAD_REQUEST),        // 결제 금액이 최소 결제 금액보다 작음, 속성 paymentAmt·minPaymentAmt (3-8 C, IM-854 B)
     DELIVERY_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT),      // 제주·도서산간이라 배송하지 않음, 속성 remoteAreaCd (1차-9 B, IM-993)
+    DELIVERY_AREA_UNVERIFIED(HttpStatus.CONFLICT),         // 배송 가능 여부와 배송비를 확인하고 있는 지역 (대기-57 A)
     DELIVERY_AREA_CHECK_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),  // 배송 제한 지역 목록을 읽을 수 없어 받지 않음 (IM-993)
     PRODUCT_NOT_ORDERABLE(HttpStatus.CONFLICT),            // 공개·판매 상태·기간·가격·고시 버전 조건을 못 맞춤 (OC-327 A, OC-303 A, OC-328 A)
     PREORDER_NOT_SUPPORTED(HttpStatus.CONFLICT),           // 예약 판매 상품은 아직 받지 않음 (IM-46 A)
@@ -262,6 +263,7 @@ public enum ErrorCode {
     PAYMENT_EXCEPTION_NOT_OPEN(HttpStatus.CONFLICT),       // 예외 처리를 기다리는 결제·취소 행이 아니거나 그 처리를 받지 않는 상태
     PAYMENT_BALANCE_SHORT(HttpStatus.CONFLICT),            // 재전송할 취소 가능 잔액이 모자람 (PYC-166 A)
     PAYMENT_STATE_CHANGED(HttpStatus.CONFLICT),            // 화면에서 본 상태와 지금 상태가 다름
+    PAYMENT_EVIDENCE_REQUIRED(HttpStatus.CONFLICT),        // 승인됐는지 모르는 결제를 PG 조회 결과 없이 정하거나 닫으려 함 (대기-27 A)
     PAYMENT_MANUAL_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 수동 확정 입력값 잘못 (확정 결과·사유·승인 금액·거래 번호·메모)
     PAYMENT_CANCEL_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 결제 취소
     REFUND_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 환불 요청
@@ -320,6 +322,9 @@ public enum ErrorCode {
     COUPON_SOLD_OUT(HttpStatus.CONFLICT),                  // 총 발급 한도 소진 (PM-34 A) 또는 예산 소진
     COUPON_MEMBER_NOT_ELIGIBLE(HttpStatus.CONFLICT),       // 회원 조건에 맞지 않음. 어떤 조건인지 알리지 않음 (PM-19 A)
     BUDGET_EVENT_CONFLICT(HttpStatus.CONFLICT),            // 같은 예산 사건인데 금액이나 원천이 다름 (PM-163)
+    CAMPAIGN_NOT_FOUND(HttpStatus.NOT_FOUND),
+    CAMPAIGN_INVALID(HttpStatus.BAD_REQUEST),              // 캠페인 입력이 틀림
+    CAMPAIGN_STATE(HttpStatus.CONFLICT),                   // 지금 캠페인 상태에서 할 수 없는 처리
     COUPON_PACK_NOT_FOUND(HttpStatus.NOT_FOUND),
     COUPON_PACK_INVALID(HttpStatus.BAD_REQUEST),           // 쿠폰팩과 구성의 입력이 틀림
     COUPON_PACK_STATE(HttpStatus.CONFLICT),                // 지금 상태에서 할 수 없는 처리

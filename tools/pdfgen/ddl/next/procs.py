@@ -9,7 +9,7 @@ FILES = [
     ('V52__dlv_phase2_purge.sql', '배송 2차의 개인정보 파기와 취소된 회수 요청 5년 삭제 (DC-257 A, DC-258 A, DC-173 A), 배송 2차 정책값 4개 (DC-19 A, CM-39 A)',
      open(os.path.join(HERE, 'pol_V52.sql'), encoding='utf-8').read(), [
         ('V17__ord_batch_events.sql', 'ORD_PII_PURGE_RUN', [(D.PII_SLOT, D.PII_SQL, '2차 회수의 개인정보')], []),
-        ('V26__purge_batch_events.sql', 'DLV_CANCELED_REQUEST_PURGE_RUN', [(D.CANCEL_SLOT, D.CANCEL_SQL, '2차 취소된 회수 요청')], [D.CANCEL_RESULT]),
+        ('V39__purge_skip_locked.sql', 'DLV_CANCELED_REQUEST_PURGE_RUN', [(D.CANCEL_SLOT, D.CANCEL_SQL, '2차 취소된 회수 요청')], [D.CANCEL_RESULT]),
     ]),
     ('V53__dlv_phase2_partitions.sql', '월 파티션 관리에 배송 추적 이벤트 2개와 택배사 연동 로그를 더함 (보관 12개월: DC-14 B, DC-19 A, DC-100 A, DC-191 A)', '', [
         ('V34__sys_purge_continue_on_error.sql', 'PARTITION_MAINTENANCE_RUN', [], [], [

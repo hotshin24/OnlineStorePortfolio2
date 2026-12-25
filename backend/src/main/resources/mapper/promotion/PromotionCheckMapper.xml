@@ -63,7 +63,9 @@
             <when test="rule == 'APPROVAL_LAST_ROUND'">
                 SELECT CONCAT('PRM_DISCOUNT_POLICY:', p.DISCOUNT_POLICY_ID) AS K FROM PRM_DISCOUNT_POLICY p
                  WHERE p.APPROVAL_REQUIRED_YN = 'Y' AND NOT (p.APPROVAL_STATUS_CD &lt;=&gt; (SELECT h.APPROVAL_STATUS_CD FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST h
-                                          WHERE h.DISCOUNT_POLICY_ID = p.DISCOUNT_POLICY_ID ORDER BY h.APPROVAL_ROUND_SN DESC LIMIT 1))
+                                          WHERE h.DISCOUNT_POLICY_ID = p.DISCOUNT_POLICY_ID
+                                            AND (h.APPROVAL_REQUEST_TYPE_CD &lt;&gt; 'CHANGE_AFTER_START' OR h.APPROVAL_STATUS_CD = 'APPROVED')   /* 시작 뒤 변경은 승인될 때만 정책에 옮긴다 (PM-198 A) */
+                                          ORDER BY h.APPROVAL_ROUND_SN DESC LIMIT 1))
             </when>
             <when test="rule == 'BUNDLE_SHAPE'">
                 SELECT CONCAT('PRM_DISCOUNT_POLICY:', p.DISCOUNT_POLICY_ID) AS K FROM PRM_DISCOUNT_POLICY p

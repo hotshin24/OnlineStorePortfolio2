@@ -15,14 +15,14 @@ import java.util.Set;
 
 /**
  * 관리자 반품 목록 (관리자 35, 구현 IM-958 A). 반품 신청 상품 1개 = 1행.
- * 상태는 상품 기준: 도착 대기(신청 승인 + 아직 덜 받음) · 완료(신청 수량을 다 받음) · 철회.
+ * 상태는 상품 기준: 도착 대기(신청 승인 + 아직 덜 받음) · 완료(신청 수량을 다 받음) · 철회 · 미도착으로 닫음(STB-103).
  * 신청하고 7일이 지나도 도착하지 않으면 late. 기간은 신청 일자이고, 상태가 완료이면 완료 일자(이번 달 완료 건수와 목록이 같게).
  */
 @Service
 public class ReturnListService {
     static final int LATE_DAYS = 7;
     static final int MAX_SIZE = 100;
-    private static final Set<String> STATUS = Set.of("WAITING", "COMPLETED", "WITHDRAWN");
+    private static final Set<String> STATUS = Set.of("WAITING", "COMPLETED", "WITHDRAWN", "NOT_ARRIVED");
 
     /** scopes: 담당 창고 ID. null이면 전부 */
     public record Search(String status, String reason, String fault, LocalDate from, LocalDate to, String orderNo, String claimNo, boolean late,

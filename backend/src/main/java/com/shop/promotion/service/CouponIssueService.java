@@ -74,17 +74,19 @@ public class CouponIssueService {
     public Entered enterCode(long memberId, String rawCode, int ownedCnt) {
         String code = normalize(rawCode);
         String key = Long.toString(memberId);
-        if (!limiter.acquire(key)) throw new BusinessException(ErrorCode.COUPON_CODE_TOO_MANY_ATTEMPTS, "코드를 여러 번 틀렸습니다. 잠시 뒤 다시 하세요.");
-        Long policyId = code.matches("[A-Z0-9]{4,30}") ? mapper.findPolicyIdByCode(code) : null;
+        Long policyId;
+        try {
+            policyId = limiter.find(key, () -> code.matches("[A-Z0-9]{4,30}") ? mapper.findPolicyIdByCode(code) : null);
+        } catch (CouponCodeLimiter.Blocked e) {
+            throw new BusinessException(ErrorCode.COUPON_CODE_TOO_MANY_ATTEMPTS, "코드를 여러 번 틀렸습니다. 잠시 뒤 다시 하세요.");
+        }
         if (policyId == null) throw badCode();
         try {
-            Entered id = selfIssue(memberId, policyId, "CODE_ENTRY", "CODE", ownedCnt);
-            limiter.release(key);
-            return id;
+            return selfIssue(memberId, policyId, "CODE_ENTRY", "CODE", ownedCnt);
         } catch (BusinessException e) {
-            if (e.code() == ErrorCode.COUPON_NOT_ISSUABLE) throw badCode();
-            limiter.release(key);   // 코드는 맞았다
-            throw e;
+            if (e.code() != ErrorCode.COUPON_NOT_ISSUABLE) throw e;   // 코드는 맞았다
+            limiter.failed(key);
+            throw badCode();
         }
     }
 
@@ -112,7 +114,7 @@ public class CouponIssueService {
         List<Granted> out = new ArrayList<>();
         for (String no : new LinkedHashSet<>(memberNos)) out.add(grantOne(adminId, policyId, requestKey, no, reason.strip()));
         long issued = out.stream().filter(g -> "ISSUED".equals(g.resultCd())).count();
-        actions.writeWithReason(adminId, "CREATE", DiscountPolicyService.MENU, ip,
+        actions.writeWithReason(adminId, "CREATE", DiscountPolicyService.COUPON_MENU, ip,
                 "{\"policyNo\":\"" + policyNo + "\",\"requestKey\":\"" + requestKey + "\",\"requested\":" + out.size() + ",\"issued\":" + issued + "}", reason.strip(), now());
         return out;
     }
