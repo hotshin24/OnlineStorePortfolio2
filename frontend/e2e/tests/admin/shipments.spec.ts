@@ -143,11 +143,11 @@ test("피킹 결품 뒤 다시 찾아도 없으면 닫고, 재고는 한 번만 
   await page.goto(`/stock-exceptions/${ex.stockExceptionId}`);
   await page.getByRole("button", { name: "못 찾음, 닫기" }).click();
   const c = dialog(page, "못 찾은 결품 닫기");
-  await c.getByLabel("찾아본 곳 (필수)").fill("A-01-02와 옆 선반");
-  await c.getByLabel("닫는 까닭 (필수)").fill("두 번 찾아도 없음");
+  await c.getByLabel(/^확인한 위치/).fill("A-01-02, 반품 대기 구역");
+  await c.getByLabel(/^어떻게 찾아봤고/).fill("두 번 찾아도 없음");
   await ok(page, "못 찾은 결품 닫기", `결품 ${ex.pickShortageQty}장 닫기`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("조정 완료");
-  await expect(page.getByRole("region", { name: "처리 내용" })).toContainText("찾아본 곳: A-01-02와 옆 선반");
+  await expect(page.getByRole("region", { name: "처리 내용" })).toContainText("[위치 A-01-02, 반품 대기 구역]");
   const after = await admin.call<Ex>("GET", `/api/admin/stock-exceptions/${ex.stockExceptionId}`);
   expect(after.normalQty).toBe(ex.normalQty);   // 닫아도 재고는 더 줄지 않음
 });

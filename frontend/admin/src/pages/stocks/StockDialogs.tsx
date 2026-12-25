@@ -6,7 +6,7 @@ import { errorText } from "../../lib/errors";
 import { can, useMe } from "../../lib/session";
 import { useStockRefresh } from "../../lib/useStockRefresh";
 import {
-  adjustStock, closeException, correctCommitment, fetchCommitments, fetchStockOptions, registerDiscovery, signed, type StockException,
+  adjustStock, closeException, closePickShortage, correctCommitment, fetchCommitments, fetchStockOptions, registerDiscovery, signed, type StockException,
 } from "../../lib/stocks";
 import type { Row } from "../../lib/orders";
 import { RequesterField } from "./RequesterField";
@@ -225,15 +225,17 @@ export function PickShortageCloseDialog({ exception: e, onClose, onDone }: { exc
   const refresh = useStockRefresh();
   const [place, setPlace] = useState("");
   const [why, setWhy] = useState("");
+  const locations = [...new Set(place.split(",").map((x) => x.trim()).filter(Boolean))];
+  const wrong = locations.length > 10 ? "위치는 10곳까지 적습니다." : locations.some((x) => x.length > 20 || /[[\]]/.test(x)) ? "한 곳은 20자까지이고 대괄호는 쓸 수 없습니다. 여러 곳은 쉼표로 나누세요." : "";
   const sent = useRef(false);   // 빠르게 두 번 눌러도 한 번만
   const qty = num(e.pickShortageQty);
   const m = useMutation({
-    mutationFn: () => closeException(e.stockExceptionId, "pick-shortage-close", `찾아본 곳: ${place.trim()}. 닫는 까닭: ${why.trim()}`, e.rowVer),
+    mutationFn: () => closePickShortage(e.stockExceptionId, { locations, handlingCn: why.trim(), rowVer: e.rowVer }),
     onSuccess: () => (refresh(), onDone(`못 찾은 결품 ${qty}장을 닫았습니다. 재고는 바뀌지 않았습니다.`)),
     onError: refresh,
     onSettled: () => { sent.current = false; },
   });
-  const ok = place.trim() !== "" && why.trim() !== "";
+  const ok = locations.length > 0 && !wrong && why.trim() !== "";
   const submit = () => {
     if (!ok || sent.current) return;
     sent.current = true;
@@ -246,10 +248,11 @@ export function PickShortageCloseDialog({ exception: e, onClose, onDone }: { exc
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <p className={form.notice}>재고는 결품을 등록할 때 {qty}장을 이미 뺐습니다. 닫아도 더 줄지 않습니다.</p>
         <label className={form.field}>
-          <span>찾아본 곳 (필수)</span>
-          <input className={form.control} maxLength={100} value={place} onChange={(ev) => setPlace(ev.target.value)} placeholder="A-01-02와 옆 선반, 반품 대기 자리" />
+          <span>확인한 위치 (필수, 여러 곳은 쉼표로)</span>
+          <input className={form.control} maxLength={220} value={place} aria-invalid={!!wrong || undefined} onChange={(ev) => setPlace(ev.target.value)} placeholder="A-01-02, A-01-03, 반품 대기 구역" />
         </label>
-        <MemoField value={why} onChange={setWhy} label="닫는 까닭 (필수)" maxLength={180} />
+        {wrong && <p className={form.alert} role="alert">{wrong}</p>}
+        <MemoField value={why} onChange={setWhy} label="어떻게 찾아봤고 왜 닫나 (필수)" maxLength={MEMO_MAX} />
         <p className={form.small}>담당자와 시각은 저절로 남습니다. 뒤에 물건을 찾으면 재고 상세에서 현장 발견을 새로 등록해 되돌립니다.</p>
       </form>
     </Dialog>
