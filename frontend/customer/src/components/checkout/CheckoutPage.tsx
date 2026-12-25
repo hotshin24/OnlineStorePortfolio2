@@ -7,9 +7,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
-import { createOrder, getMe, NO_COUPONS, pickedIds, quote as fetchQuote, rememberPlaced, startPayment, type Address, type CouponPicks, type OrderLine, type Quote } from "@/lib/order";
+import { createOrder, getMe, NO_COUPONS, pickedIds, quote as fetchQuote, rememberPlaced, saleOnly, startPayment, type Address, type CouponPicks, type OrderLine, type PaymentView, type Quote } from "@/lib/order";
 import type { OrderCoupon } from "@/lib/coupons";
 import { COUPONS_ENABLED } from "@/config/coupons";
+import { PAYMENT_DISCOUNT } from "@/config/paymentDiscount";
+import { choiceOf, type PayCondition } from "@/lib/paymentDiscount";
 import { AREA_UNVERIFIED, ISLAND_NOTE } from "@/config/delivery";
 import { completeHref, LOCK_RETRY_TEXT, PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
 import { DELIVERY_PLACES as PLACE } from "@/lib/orderStatus";
@@ -24,6 +26,8 @@ import { PaymentDialog, type PendingPayment } from "@/components/payment/Payment
 import { AddressFields, EMPTY_ADDRESS, addressOk as draftOk, draftFrom, needsCode as draftNeedsCode, type AddressDraft } from "@/components/address/AddressFields";
 import { getAddress, listAddresses, type AddressItem } from "@/lib/addresses";
 import { CouponPicker, totalStatus } from "./CouponPicker";
+import { PaymentMethods } from "@/components/checkout/PaymentMethods";
+import { CardMismatch } from "@/components/payment/CardMismatch";
 import { MinusRow } from "./MinusRow";
 import styles from "./Checkout.module.css";
 import { Loading } from "@/components/ui/Loading";
@@ -85,6 +89,12 @@ function Checkout() {
   const [areaError, setAreaError] = useState<string | null>(null);   // 배송할 수 없는 지역 (STB-47 A)
   const [checking, setChecking] = useState(false);
   const [method, setMethod] = useState("CARD");
+  // 결제 수단 할인 (IM-1367 A): 고른 카드사, 달라진 금액, 다른 카드로 낸 결제
+  const [card, setCard] = useState("");
+  const [changed, setChanged] = useState<{ from: number; to: number } | null>(null);
+  const [mismatch, setMismatch] = useState<{ paymentNo: string; view: PaymentView | null; condition: PayCondition } | null>(null);
+  const shownAmt = useRef<number | null>(null);
+  const choice = PAYMENT_DISCOUNT ? choiceOf(method, card) : undefined;
   const [agreeOrder, setAgreeOrder] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -114,12 +124,19 @@ function Checkout() {
     [bag, skus],
   );
   const linesKey = JSON.stringify(lines);
-  const askKey = linesKey + JSON.stringify(picks);
+  const askKey = linesKey + JSON.stringify(picks) + (choice ? JSON.stringify(choice) : "");
   const ready = !!q && qKey === askKey;
 
   function applyQuote(r: Quote, key: string) {
     setQ(r);
     setQKey(key);
+    // 금액이 달라지면 앞의 동의는 무효다. 새 금액을 알리고 다시 받는다 (IM-1367 A)
+    const to = r.paymentAmt!;
+    if (PAYMENT_DISCOUNT && step === 2 && shownAmt.current !== null && shownAmt.current !== to) {
+      setChanged({ from: shownAmt.current, to });
+      setAgreeOrder(false);
+    }
+    shownAmt.current = to;
     const fresh = r.availableCoupons ?? [];
     // 고른 쿠폰이 목록에서 빠져도 이름과 까닭을 보이도록 남긴다
     setCoupons((old) => [...fresh, ...old.filter((c) => pickedIds(picks).includes(c.memberCouponId) && !fresh.some((f) => f.memberCouponId === c.memberCouponId))]);
@@ -128,7 +145,7 @@ function Checkout() {
   useEffect(() => {
     if (session.status !== "signedIn" || !skus || lines.length === 0) return;
     let alive = true;
-    fetchQuote(lines, undefined, picks)
+    fetchQuote(lines, undefined, picks, choice)
       .then((r) => alive && (applyQuote(r, askKey), setQuoteError(null)))
       .catch((e) => alive && (setQ(null), setQuoteError(errorText(e))));
     return () => {
@@ -232,7 +249,7 @@ function Checkout() {
     setAreaError(null);
     setChecking(true);
     try {
-      applyQuote(await fetchQuote(lines, d.postalCode, picks), askKey);
+      applyQuote(await fetchQuote(lines, d.postalCode, picks, choice), askKey);
     } catch (e) {
       if ((e as ApiError).code?.startsWith("DELIVERY_AREA_")) return setAreaError(errorText(e));
     } finally {
@@ -255,7 +272,9 @@ function Checkout() {
     setBusy(true);
     const pay = PAY_METHODS.find((m) => m.code === method)!;
     const addr = address();
-    const sig = JSON.stringify([lines, addr, q.paymentAmt, picks]);
+    // 할인을 받은 때만 고른 수단을 주문에 넣는다. 할인이 없으면 수단을 바꿔도 같은 주문이다
+    const paid = choice && q.paymentMethodDiscountAmt ? choice : undefined;
+    const sig = JSON.stringify([lines, addr, q.paymentAmt, picks, paid]);
     try {
       if (pending.current?.sig !== sig) pending.current = { sig, orderNo: "", key: newKey() };
       if (!pending.current.orderNo) {
@@ -263,22 +282,26 @@ function Checkout() {
           deliveryAddressId: chosen,
           saveAddress: chosen == null && saveAddr && !bookFull,
           makeDefaultAddress: chosen == null && saveAddr && saveDefault,
-        });
+        }, paid);
         pending.current.orderNo = o.orderNo!;
         setHeld({ orderNo: o.orderNo!, ids: pickedIds(picks) });
       }
       startKey.current = startKeyFor(startKey.current, pending.current.orderNo, pay.code);
-      const p = await startPayment(startKey.current.key, pending.current.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd);
+      const p = await startPayment(startKey.current.key, pending.current.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd, PAYMENT_DISCOUNT ? q.paymentAmt : undefined);
       startKey.current = null;
+      if (PAYMENT_DISCOUNT && p.requestAmt !== q.paymentAmt) throw { status: 409, code: "ORDER_AMOUNT_CHANGED" } as ApiError; // 보인 금액과 다르면 결제창을 열지 않는다
+      setMismatch(null);
       setPayment({ paymentNo: p.paymentNo!, orderNo: pending.current.orderNo, amount: p.requestAmt!, methodLabel: pay.label });
     } catch (e) {
       const code = (e as ApiError).code;
       if (code === "ORDER_AMOUNT_CHANGED" || code === "COUPON_NOT_USABLE") {
         pending.current = null;
-        const r = await fetchQuote(lines, undefined, picks).catch(() => null);
+        const r = await fetchQuote(lines, undefined, picks, choice).catch(() => null);
         if (r) applyQuote(r, askKey);
         else setQ(null);
       }
+      const canceling = (e as { paymentNo?: string }).paymentNo;
+      if (code === "PAYMENT_CANCEL_UNCONFIRMED" && canceling && choice) return setMismatch({ paymentNo: canceling, view: null, condition: choice });
       if (code === "ORDER_NOT_PAYABLE") pending.current = null; // 기한이 지난 주문은 새로 만든다
       setError(errorText(e));
     } finally {
@@ -387,6 +410,22 @@ function Checkout() {
                     status={quoteError || picks === NO_COUPONS ? "" : totalStatus(ready, q?.paymentAmt)}
                   />
                 )}
+                {PAYMENT_DISCOUNT ? (
+                  <PaymentMethods
+                    method={method}
+                    card={card}
+                    onChange={(m, c) => {
+                      setMethod(m);
+                      setCard(c);
+                      setError(null);
+                    }}
+                    offers={q?.paymentOffers ?? []}
+                    applied={ready && q.paymentMethodDiscountAmt ? { name: q.paymentMethodDiscountNm ?? "Payment discount", amt: q.paymentMethodDiscountAmt } : null}
+                    better={ready ? (q.betterPayment ?? null) : null}
+                    changed={ready ? changed : null}
+                    locked={!!mismatch}
+                  />
+                ) : (
                 <fieldset className={styles.methods}>
                   <legend className={styles.srOnly}>Payment method</legend>
                   {PAY_METHODS.map((m) => (
@@ -396,10 +435,11 @@ function Checkout() {
                     </label>
                   ))}
                 </fieldset>
+                )}
                 <fieldset className={styles.agree}>
                   <legend className={styles.srOnly}>Agreements</legend>
                   <label className={form.check}>
-                    <input type="checkbox" checked={agreeOrder} onChange={(e) => setAgreeOrder(e.target.checked)} />
+                    <input type="checkbox" checked={agreeOrder} onChange={(e) => (setAgreeOrder(e.target.checked), setChanged(null))} />
                     (Required) I have checked the items, prices, delivery fee, delivery date and cancellation terms of this order.
                   </label>
                   <label className={form.check}>
@@ -421,7 +461,8 @@ function Checkout() {
                     {error}
                   </p>
                 )}
-                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={payNow} disabled={busy || !ready}>
+                {mismatch && <CardMismatch key={mismatch.paymentNo} paymentNo={mismatch.paymentNo} first={mismatch.view} condition={mismatch.condition} onPayAgain={payNow} busy={busy} />}
+                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={payNow} disabled={busy || !ready || !!mismatch}>
                   {busy ? "Placing order…" : q && !ready && !quoteError ? "Updating total…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
                 </button>
               </>
@@ -470,9 +511,10 @@ function Checkout() {
             <dl className={styles.totals}>
               <dt>Subtotal</dt>
               <dd>{formatPrice(q.productTotalAmt!)}</dd>
-              <MinusRow label="Sale discount" amt={q.promotionDiscountAmt} />
+              <MinusRow label="Sale discount" amt={saleOnly(q.promotionDiscountAmt, q.paymentMethodDiscountAmt)} />
               <MinusRow label="Member discount" amt={q.gradeDiscountAmt} />
               <MinusRow label="Coupons" amt={q.couponDiscountAmt} />
+              <MinusRow label="Payment discount" amt={q.paymentMethodDiscountAmt} />
               <dt>Shipping</dt>
               <dd>{q.deliveryFeeAmt === 0 ? (q.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(q.deliveryFeeAmt!)}</dd>
               <dt className={styles.total}>Total</dt>
@@ -491,6 +533,10 @@ function Checkout() {
         onFailed={(message) => {
           setPayment(null);
           setError(message);
+        }}
+        onMismatch={(p, view) => {
+          setPayment(null);
+          setMismatch({ paymentNo: p.paymentNo, view, condition: choice ?? choiceOf(method, "") });
         }}
       />
     </div>

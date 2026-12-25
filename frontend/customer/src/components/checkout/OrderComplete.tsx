@@ -6,7 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
-import { getOrder, getPayment, takePlaced, type OrderView } from "@/lib/order";
+import { getOrder, getPayment, saleOnly, takePlaced, type OrderView } from "@/lib/order";
+import { MISMATCH } from "@/lib/paymentDiscount";
+import { PayNowDialog } from "@/components/payment/PayNowDialog";
+import { CardMismatch } from "@/components/payment/CardMismatch";
 import { takeOrdered } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
@@ -34,29 +37,39 @@ export function OrderComplete() {
   const [order, setOrder] = useState<OrderView | null>(null);
   const [failed, setFailed] = useState(false);
   const [payStatus, setPayStatus] = useState<string | null>(null);
+  const [wrongCard, setWrongCard] = useState(false); // 다른 카드로 낸 결제 (PYC-254 A)
+  const [paying, setPaying] = useState(false);
   const [waited, setWaited] = useState(false); // 5분을 다 기다림
   const [checking, setChecking] = useState(false);
+
+  const readOrder = useCallback(
+    () =>
+      getOrder(orderNo)
+        .then((o) => {
+          setOrder(o);
+          if (isPaid(o)) takeOrdered(takePlaced(orderNo)); // 결제가 확정된 주문만 장바구니에서 뺀다 (OC-367 A)
+        })
+        .catch(() => setFailed(true)),
+    [orderNo],
+  );
 
   useEffect(() => {
     if (session.status === "signedOut") openAuth("login", `/checkout/complete?order=${encodeURIComponent(orderNo)}`);
     if (session.status !== "signedIn" || !orderNo) return;
-    getOrder(orderNo)
-      .then((o) => {
-        setOrder(o);
-        if (isPaid(o)) takeOrdered(takePlaced(orderNo)); // 결제가 확정된 주문만 장바구니에서 뺀다 (OC-367 A)
-      })
-      .catch(() => setFailed(true));
-  }, [session.status, orderNo, openAuth]);
+    void readOrder();
+  }, [session.status, orderNo, openAuth, readOrder]);
 
   /** 결제 상태를 한 번 조회. 끝난 상태면 주문도 다시 읽고 true */
   const checkPayment = useCallback(async () => {
-    const st = (await getPayment(paymentNo).catch(() => null))?.paymentStatusCd ?? null;
+    const view = await getPayment(paymentNo).catch(() => null);
+    const st = view?.paymentStatusCd ?? null;
     if (st !== "APPROVED" && st !== "FAILED" && st !== "EXPIRED") return false;
     const o = await getOrder(orderNo).catch(() => null);
     if (!o) return false;
     if (isPaid(o)) takeOrdered(takePlaced(orderNo));
     setOrder(o);
     setPayStatus(st);
+    setWrongCard(view?.paymentFailureReasonCd === MISMATCH);
     return true;
   }, [orderNo, paymentNo]);
 
@@ -125,6 +138,11 @@ export function OrderComplete() {
             </button>
           )}
         </div>
+      ) : wrongCard ? (
+        <>
+          <CardMismatch paymentNo={paymentNo} condition={order.paymentCondition ?? null} dueAt={order.paymentDueAt} onPayAgain={() => setPaying(true)} />
+          <PayNowDialog target={paying ? { orderNo, amount: order.paymentAmt! } : null} onClose={() => setPaying(false)} onPaid={() => (setPaying(false), setWrongCard(false), void readOrder())} />
+        </>
       ) : payStatus === "APPROVED" ? (
         <p className={form.notice}>This order could not be completed. Your payment will be canceled automatically.</p>
       ) : (
@@ -170,7 +188,8 @@ export function OrderComplete() {
           <dl className={styles.totals}>
             <dt>Subtotal</dt>
             <dd>{formatPrice(order.productTotalAmt!)}</dd>
-            <MinusRow label="Sale discount" amt={order.promotionDiscountAmt} />
+            <MinusRow label="Sale discount" amt={saleOnly(order.promotionDiscountAmt, order.paymentCondition?.discountAmt)} />
+            <MinusRow label="Payment discount" amt={order.paymentCondition?.discountAmt} />
             <MinusRow label="Member discount" amt={order.gradeDiscountAmt} />
             <MinusRow label="Coupons" amt={order.couponDiscountAmt} />
             <dt className={styles.total}>Total</dt>

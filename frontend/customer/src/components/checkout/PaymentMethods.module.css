@@ -1,0 +1,52 @@
+/* 결제 수단과 붙은 할인: 배치만 */
+.box {
+  display: grid;
+  gap: var(--sp15);
+  margin-bottom: var(--sp30);
+}
+
+.methods {
+  display: grid;
+  gap: var(--sp05);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.srOnly {
+  composes: srOnly from "@/components/ui/Form.module.css";
+}
+
+.hint {
+  margin-left: var(--sp05);
+  font-weight: 500;
+  color: var(--c-accent);
+}
+
+.applied {
+  padding: var(--sp15);
+  background: var(--c-surface);
+}
+
+.applied p,
+.changed,
+.sub {
+  margin: 0;
+  font-size: var(--fs14);
+  line-height: 20px;
+}
+
+.sub,
+.applied .sub {
+  font-size: var(--fs13);
+  line-height: 18px;
+  color: var(--c-text-sub);
+}
+
+.changed {
+  font-weight: 500;
+}
+
+.changed:empty {
+  display: none;
+}

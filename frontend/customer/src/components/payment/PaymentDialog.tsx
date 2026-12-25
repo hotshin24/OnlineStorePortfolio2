@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
-import { confirmPayment, failPayment, getPayment } from "@/lib/order";
+import { confirmPayment, failPayment, getPayment, type PaymentView } from "@/lib/order";
+import { MISMATCH } from "@/lib/paymentDiscount";
 import { demoPaymentKey, LOCK_RETRY, USER_CANCEL_CODE } from "@/lib/payment";
 import form from "@/components/ui/Form.module.css";
 import styles from "@/components/ui/DemoDialog.module.css";
@@ -20,13 +21,15 @@ type Props = {
   /** 결과를 아직 모름: 완료 쪽이 "확인 중"으로 이어서 조회한다 */
   onUnresolved: (orderNo: string, paymentNo: string) => void;
   onFailed: (message: string) => void;
+  /** 할인받은 카드가 아닌 카드로 냄 (PYC-254 A). 승인됐더라도 주문이 끝난 것이 아니다 */
+  onMismatch: (p: PendingPayment, view: PaymentView) => void;
 };
 
 const DECLINED = "Your payment was declined. Please try another payment method.";
 const RECHECK_MS = 2000;
 const RECHECKS = 3;
 
-export function PaymentDialog({ payment, onClose, onApproved, onUnresolved, onFailed }: Props) {
+export function PaymentDialog({ payment, onClose, onApproved, onUnresolved, onFailed, onMismatch }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<"idle" | "paying" | "checking">("idle");
   const [notSent, setNotSent] = useState(false); // 서버가 PG를 부르기 전에 멈춤: 이 창에서 다시 누를 수 있다
@@ -46,8 +49,10 @@ export function PaymentDialog({ payment, onClose, onApproved, onUnresolved, onFa
 
   if (!payment) return null;
 
-  function settle(status: string | undefined, p: PendingPayment): boolean {
-    if (status === "APPROVED") onApproved(p.orderNo);
+  function settle(view: PaymentView | null | undefined, p: PendingPayment): boolean {
+    const status = view?.paymentStatusCd;
+    if (view?.paymentFailureReasonCd === MISMATCH && (status === "APPROVED" || status === "FAILED")) onMismatch(p, view);
+    else if (status === "APPROVED") onApproved(p.orderNo);
     else if (status === "FAILED" || status === "EXPIRED") onFailed(DECLINED);
     else return false;
     done.current = true;
@@ -62,7 +67,7 @@ export function PaymentDialog({ payment, onClose, onApproved, onUnresolved, onFa
     setStep("paying");
     try {
       const r = await confirmPayment(p.paymentNo, paymentKey.current.key, p.amount);
-      if (!settle(r.paymentStatusCd, p)) {
+      if (!settle(r, p)) {
         done.current = true;
         onUnresolved(p.orderNo, p.paymentNo);
       }
@@ -83,8 +88,9 @@ export function PaymentDialog({ payment, onClose, onApproved, onUnresolved, onFa
     let status: string | undefined;
     for (let i = 0; i <= RECHECKS; i++) {
       if (i > 0) await new Promise((r) => setTimeout(r, RECHECK_MS));
-      status = (await getPayment(p.paymentNo).catch(() => null))?.paymentStatusCd;
-      if (settle(status, p)) return;
+      const view = await getPayment(p.paymentNo).catch(() => null);
+      status = view?.paymentStatusCd;
+      if (settle(view, p)) return;
       if (status === "READY" && rejected) break; // 요청이 되돌려진 것이 확실함
     }
     if (status === "READY") return setNotSent(true); // PG를 부른 적이 없는 결제

@@ -10,7 +10,7 @@ import { POINTS } from "@/config/points";
 import { TRACKING_ENABLED } from "@/config/tracking";
 import { ParcelCard } from "@/components/delivery/ParcelCard";
 import { MinusRow } from "@/components/checkout/MinusRow";
-import { cancelOrder, confirmPurchase, getOrder, type OrderView } from "@/lib/order";
+import { cancelOrder, confirmPurchase, getOrder, saleOnly, type OrderView } from "@/lib/order";
 import { DELIVERY_PLACES, ITEM_STATUS, ORDER_STATUS, REFUND_STATUS, ymd, ymdHm } from "@/lib/orderStatus";
 import { PayNowDialog, type PayTarget } from "@/components/payment/PayNowDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -224,7 +224,8 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
           <dl className={styles.totals}>
             <dt>Subtotal</dt>
             <dd>{formatPrice(order.productTotalAmt)}</dd>
-            <MinusRow label="Sale discount" amt={order.promotionDiscountAmt} />
+            <MinusRow label="Sale discount" amt={saleOnly(order.promotionDiscountAmt, order.paymentCondition?.discountAmt)} />
+            <MinusRow label="Payment discount" amt={order.paymentCondition?.discountAmt} />
             <MinusRow label="Member discount" amt={order.gradeDiscountAmt} />
             <MinusRow label="Coupons" amt={order.couponDiscountAmt} />
             <dt>Shipping</dt>
