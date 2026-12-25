@@ -323,7 +323,7 @@ export function DeliverDialog({ waybill, shippedAt, onClose }: { waybill: Row; s
         <p className={styles.lead}>
           송장 {String(waybill.TRACKING_NO)} · 출고 {dateTime(shippedAt)}
         </p>
-        <p className={form.small}>주문 상품은 받은 수량이 필요 수량에 닿으면 배송 완료가 되고, 고객에게 배송 완료 안내가 갑니다. 7일 뒤 자동 구매 확정됩니다.</p>
+        <p className={form.small}>주문 상품은 받은 수량이 필요 수량에 닿으면 배송 완료가 되고, 고객에게 배송 완료 안내가 갑니다. 배송 완료 7일 뒤에 자동 구매 확정됩니다. 늦게 입력했으면 입력한 때부터 적어도 48시간은 기다립니다.</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <label className={form.field}>
           <span>배송 완료 일시 (출고 일시 ~ 지금)</span>

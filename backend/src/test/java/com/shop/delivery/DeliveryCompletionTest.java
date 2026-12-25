@@ -463,6 +463,50 @@ class DeliveryCompletionTest {
     }
 
     @Test
+    @DisplayName("늦게 안 배송 완료: 12-07에 도착한 것을 12-17 02:01에 넣으면 48시간이 1분 모자란 12-19 02:00에는 그대로, 12-20 02:00에 확정한다. 같은 완료를 다시 넣어도 늘지 않는다 (DC-277 B)")
+    void autoConfirmWaitsAfterLateNotice() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        clock.set(LocalDateTime.of(2026, 12, 17, 2, 1));
+        deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        int n = itemHist(s.orderItemId()).size();
+        clock.set(LocalDateTime.of(2026, 12, 18, 9, 0));
+        assertThatThrownBy(() -> deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0))).isInstanceOf(BusinessException.class);
+        assertThat(itemHist(s.orderItemId())).hasSize(n);
+
+        clock.set(LocalDateTime.of(2026, 12, 19, 2, 0));
+        BatchRunRow early = confirm.autoConfirm();
+        assertThat(early.batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(early.resultSummaryJson).contains("waiting_after_late_notice");
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        assertThat(itemHist(s.orderItemId())).hasSize(n);
+
+        clock.set(LocalDateTime.of(2026, 12, 20, 2, 0));
+        confirm.autoConfirm();
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED").containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 10, 0));
+    }
+
+    @Test
+    @DisplayName("잘못 넣은 배송 완료를 되돌렸다가 다시 넣으면 다시 넣은 때부터 48시간을 센다. 꼭 48시간이면 확정한다 (DC-277 B)")
+    void autoConfirmCountsFromReentry() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        clock.set(LocalDateTime.of(2026, 12, 14, 9, 0));
+        asWorker(() -> completion.revertDelivered(w, "다른 운송장 번호를 보고 잘못 입력"));
+        clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+        deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));   // 배송 완료 일시가 처음과 같아도
+
+        clock.set(LocalDateTime.of(2026, 12, 16, 2, 0));   // 처음 넣은 때(12-07)로 세면 확정되는 날
+        confirm.autoConfirm();
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        clock.set(LocalDateTime.of(2026, 12, 17, 2, 0));
+        confirm.autoConfirm();
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
+    }
+
+    @Test
     @DisplayName("고객 구매 확정: 출고 상태면 409, 배송 완료면 확정(CUSTOMER_ACTION), 다시 눌러도 그대로, 다른 회원은 404 (IM-112 A)")
     void customerConfirm() {
         Shipped s = shipped(1, 1);

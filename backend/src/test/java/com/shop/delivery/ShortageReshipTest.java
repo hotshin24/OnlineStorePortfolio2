@@ -644,6 +644,20 @@ class ShortageReshipTest {
     }
 
     @Test
+    @DisplayName("미수령을 확정했다가 0으로 되돌려 같은 배송 완료가 다시 기록돼도 자동 구매 확정이 늦춰지지 않는다 (DC-277 B)")
+    void restoredDeliveryDoesNotExtendAutoConfirm() {
+        Shipped s = deliveredTwo();
+        long w = s.waybillIds().getFirst();
+        clock.set(LocalDateTime.of(2026, 12, 14, 9, 0));
+        confirmLine(w, s.requestItemId(), 1, "WAREHOUSE_OMISSION", 0, null);
+        clock.set(LocalDateTime.of(2026, 12, 14, 15, 0));
+        confirmLine(w, s.requestItemId(), 0, "NO_SHORTAGE", 0, null);
+        clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+        confirm.autoConfirm();
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
+    }
+
+    @Test
     @DisplayName("분할 배송: 3벌을 W1 2벌(09:00)·W2 1벌(10:00)로 받은 뒤 W1 미수령 1 → 출고 정정, 0으로 다시 확정하면 복귀 행의 판정 근거는 W2·10:00")
     void splitShipmentRestoreBasis() {
         Shipped s = shipped(3, 2, 1);

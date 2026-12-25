@@ -104,6 +104,8 @@ public interface OrderMapper {
     /** 주문 상품의 마지막 상태 이력 행 (행 버전 순) */
     OrderItemStatusHistRow findLastItemHist(@Param("orderItemId") long orderItemId);
 
+    java.time.LocalDateTime findDeliveryKnownAt(@Param("orderItemId") long orderItemId, @Param("deliveredAt") java.time.LocalDateTime deliveredAt);
+
     /** 자동 구매 확정 대상 주문: 배송 완료이고 배송 완료 일시 &lt; cutoff 인 주문 상품이 있는 주문 (주문 ID 순) */
     List<Long> findAutoConfirmOrderIds(@Param("cutoff") LocalDateTime cutoff, @Param("afterId") long afterId, @Param("limit") int limit);
     List<Long> findItemsWithOpenClaim(@Param("orderId") long orderId);
