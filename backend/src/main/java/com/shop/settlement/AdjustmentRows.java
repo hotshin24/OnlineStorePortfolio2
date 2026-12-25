@@ -41,6 +41,17 @@ public final class AdjustmentRows {
         public Map<String, String> actions;
     }
 
+    /** 원장 한 줄. 고칠 수 없고, 틀리면 반대 줄이 correctedYn을 Y로 만든다 */
+    public static class LedgerView {
+        public long adjustmentLedgerId, adjustmentAmt;
+        public String ledgerKeyVal, adjustmentTypeCd, adjustmentTypeNm, adjustmentYm, originalYm, accountCd, accountNm, reasonCn, correctionYn, correctedYn, requestedByAdminNm, approvedByAdminNm, sourceTableNm;
+        public Long bookValueAmt, sourceRowId, reconciliationDifferenceId, originalAdjustmentLedgerId, adjustmentRequestId;
+        public java.time.LocalDateTime occurredAt, approvedAt, createdAt;
+    }
+
+    /** totalAmt는 조건에 맞는 모든 줄의 합. 0보다 크면 손실, 작으면 수익 */
+    public record LedgerPage(String dataSourceCd, String fakeVendorYn, int page, int size, long totalCnt, long totalAmt, List<LedgerView> items) {}
+
     public record Page(String dataSourceCd, String fakeVendorYn, int page, int size, long totalCnt, long waitingCnt, List<View> items) {}
 
     /** @param openYm 지금 넣을 수 있는 달. 없으면 null이고 요청할 수 없다 */

@@ -60,6 +60,13 @@ public class AdminSettlementAdjustmentController {
         return service.list(status, ym, mine, p.adminUserId(), authz.permissions(p.adminUserId()), page, size);
     }
 
+    /** 승인되어 원장에 들어간 줄. 다른 업무(손실 회수, 추정 운임 차액 등)가 넣은 줄도 함께 나온다 */
+    @GetMapping("/ledger")
+    @AdminPermission(menu = "SCM_SETTLEMENT_ADJUSTMENT", action = "READ")
+    public LedgerPage ledger(@RequestParam(required = false) String ym, @RequestParam(required = false) String type, @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
+        return service.ledger(ym, type, page, size);
+    }
+
     @GetMapping("/{id}")
     @AdminPermission(menu = "SCM_SETTLEMENT_ADJUSTMENT", action = "READ")
     public View one(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) { return service.one(id, p.adminUserId(), authz.permissions(p.adminUserId())); }

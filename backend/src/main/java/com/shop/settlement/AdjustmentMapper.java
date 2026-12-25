@@ -48,4 +48,10 @@ public interface AdjustmentMapper {
     View findOne(@Param("id") long id);
 
     String findEvidence(@Param("id") long id);
+
+    long countLedger(@Param("ym") String ym, @Param("type") String type);
+
+    long sumLedger(@Param("ym") String ym, @Param("type") String type);
+
+    List<AdjustmentRows.LedgerView> findLedgers(@Param("ym") String ym, @Param("type") String type, @Param("limit") int limit, @Param("offset") int offset);
 }

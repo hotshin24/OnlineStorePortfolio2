@@ -108,6 +108,15 @@ class AdjustmentTest {
         assertThat(status(id)).isEqualTo("APPROVED");
         assertCode(() -> as(APPROVER, () -> service.approve(id, APPROVER, 1, null)), ErrorCode.SETTLEMENT_STATE);
         assertThat(ledgers()).isEqualTo(1);
+        assertThat(service.ledger("2031-10", null, 1, 50)).satisfies(p -> {
+            assertThat(p.totalCnt() + "/" + p.totalAmt()).isEqualTo("1/300000");
+            assertThat(p.items()).singleElement().satisfies(l -> {
+                assertThat(List.of(l.adjustmentLedgerId, l.adjustmentRequestId)).containsExactly(line, id);
+                assertThat(l.adjustmentYm + l.correctedYn).isEqualTo("2031-10N");
+                assertThat(l.adjustmentTypeNm).isNotEqualTo(l.adjustmentTypeCd).isNotNull();
+            });
+        });
+        assertThat(service.ledger("2031-10", "BULK_SALE", 1, 50).items()).isEmpty();
         assertThat(service.evidence(id, 1).bytes()).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
     }
 

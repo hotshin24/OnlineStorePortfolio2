@@ -106,4 +106,23 @@
     <select id="findOne" resultType="com.shop.settlement.AdjustmentRows$View"><include refid="view"/> WHERE q.ADJUSTMENT_REQUEST_ID = #{id}</select>
 
     <select id="findEvidence" resultType="string">SELECT EVIDENCE_JSON FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST WHERE ADJUSTMENT_REQUEST_ID = #{id}</select>
+
+    <sql id="ledgerWhere"><where><if test="ym != null">l.ADJUSTMENT_YM = #{ym}</if><if test="type != null"> AND l.ADJUSTMENT_TYPE_CD = #{type}</if></where></sql>
+
+    <select id="countLedger" resultType="long">SELECT COUNT(*) FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER l <include refid="ledgerWhere"/></select>
+
+    <select id="sumLedger" resultType="long">SELECT COALESCE(SUM(l.ADJUSTMENT_AMT), 0) FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER l <include refid="ledgerWhere"/></select>
+
+    <select id="findLedgers" resultType="com.shop.settlement.AdjustmentRows$LedgerView">
+        SELECT l.ADJUSTMENT_LEDGER_ID, l.LEDGER_KEY_VAL, l.ADJUSTMENT_TYPE_CD, t.CODE_NM ADJUSTMENT_TYPE_NM, l.ADJUSTMENT_AMT, l.BOOK_VALUE_AMT, CONCAT(LEFT(l.ADJUSTMENT_YM, 4), '-', RIGHT(l.ADJUSTMENT_YM, 2)) ADJUSTMENT_YM,
+               CONCAT(LEFT(l.ORIGINAL_YM, 4), '-', RIGHT(l.ORIGINAL_YM, 2)) ORIGINAL_YM, l.ACCOUNT_CD, a.CODE_NM ACCOUNT_NM, l.SOURCE_TABLE_NM, l.SOURCE_ROW_ID, l.RECONCILIATION_DIFFERENCE_ID, l.ORIGINAL_ADJUSTMENT_LEDGER_ID,
+               l.REASON_CN, l.OCCURRED_AT, l.CORRECTION_YN, IF(EXISTS (SELECT 1 FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER c WHERE c.ORIGINAL_ADJUSTMENT_LEDGER_ID = l.ADJUSTMENT_LEDGER_ID AND c.CORRECTION_YN = 'Y'), 'Y', 'N') CORRECTED_YN,
+               r.ADMIN_NM REQUESTED_BY_ADMIN_NM, p.ADMIN_NM APPROVED_BY_ADMIN_NM, l.APPROVED_AT, l.CREATED_AT,
+               (SELECT MAX(q.ADJUSTMENT_REQUEST_ID) FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST q WHERE q.ADJUSTMENT_LEDGER_ID = l.ADJUSTMENT_LEDGER_ID) ADJUSTMENT_REQUEST_ID
+          FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER l
+          LEFT JOIN SYS_CODE a ON a.CODE_GROUP_ID = 1809 AND a.CODE_CD = l.ACCOUNT_CD
+          LEFT JOIN SYS_CODE t ON t.CODE_GROUP_ID = 1784 AND t.CODE_CD = l.ADJUSTMENT_TYPE_CD
+          LEFT JOIN SYS_ADMIN_USER r ON r.ADMIN_USER_ID = l.REQUESTED_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER p ON p.ADMIN_USER_ID = l.APPROVED_BY_ADMIN_USER_ID
+          <include refid="ledgerWhere"/> ORDER BY l.ADJUSTMENT_LEDGER_ID DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
 </mapper>

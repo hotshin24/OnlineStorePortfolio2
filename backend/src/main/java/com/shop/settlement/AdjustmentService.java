@@ -81,6 +81,13 @@ public class AdjustmentService {
         return new Page(SettlementViews.DB, source.fakeVendorYn(), p, s, mapper.count(status, m, who), mapper.count("REQUESTED", null, null), items);
     }
 
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)   // 합계와 목록이 같은 때의 것이 되게
+    public LedgerPage ledger(String ym, String type, int page, int size) {
+        String m = ym == null ? null : month(ym);
+        int s = Math.clamp(size, 1, 100), p = Math.max(page, 1);
+        return new LedgerPage(SettlementViews.DB, source.fakeVendorYn(), p, s, mapper.countLedger(m, type), mapper.sumLedger(m, type), mapper.findLedgers(m, type, s, Math.multiplyExact(p - 1, s)));
+    }
+
     @Transactional(readOnly = true)
     public View one(long id, long adminId, List<String> permissions) {
         View v = mapper.findOne(id);
