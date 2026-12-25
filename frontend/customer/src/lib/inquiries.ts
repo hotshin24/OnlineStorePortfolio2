@@ -31,8 +31,8 @@ export type Inquiry = {
   replyUntil: string | null;
   canWithdraw: boolean;
   messages: Message[];
-  /** 개인정보·권리 요청일 때만. 기한은 서버가 정한 날짜 그대로다 */
-  rights?: { request: string; dueDate: string; result: string | null; resultReason: string | null; resultAt: string | null } | null;
+  /** 개인정보·권리 요청일 때만. identityRequired: 비회원이 자기 정보를 요구해 본인인증이 더 필요함. 기한은 서버가 정한 날짜 그대로다 */
+  rights?: { request: string; dueDate: string; result: string | null; resultReason: string | null; resultAt: string | null; identityRequired?: boolean } | null;
 };
 export type NewInquiry = {
   type: string;
@@ -86,6 +86,8 @@ export const postGuestInquiry = (v: Pick<NewInquiry, "type" | "title" | "body"> 
 export const openGuestInquiry = (v: Proof & { inquiryNo: string }): Promise<void> => call(`${GUEST}/access`, { method: "POST", body: JSON.stringify(v), open: true });
 /** 잠겼을 때 주인이 여는 길 (CL-227 수정 A): 본인인증의 이름과 휴대폰이 신청인과 같으면 연다 */
 export const recoverGuestInquiry = (inquiryNo: string): Promise<void> => call(`${GUEST}/access/recovery`, { method: "POST", body: JSON.stringify({ inquiryNo }), open: true });
+/** 본인 확인 (문의를 연 것은 본인 확인이 아니다). 본인인증 뒤에 부르고, 바뀐 문의를 돌려받는다 */
+export const confirmIdentity = (): Promise<Inquiry> => call(`${GUEST}/current/identity`, { method: "POST", open: true });
 export const closeGuestInquiry = (): Promise<void> => call(`${GUEST}/access`, { method: "DELETE", open: true });
 export type RightsRequest = { request: string; requester: "SELF" | "LEGAL_REPRESENTATIVE" | "DELEGATE"; subjectName?: string; pageUrl?: string; body: string };
 export const postRights = (v: RightsRequest & Partial<Contact & Proof>, guest: boolean): Promise<{ inquiryNo: string; receivedAt: string; dueDate: string }> => call("/api/privacy-requests", { method: "POST", body: JSON.stringify(v), open: guest });
@@ -124,7 +126,7 @@ export function inquiryErrorText(e: InquiryError): string {
     case "CODE_LOCKED":
       return "Too many tries. Please try again later, or call us.";
     case "RECOVERY_MISMATCH":
-      return "The details don't match. Check the inquiry number, or call us.";
+      return "The details don't match. Please check them, or call us.";
     case "CODE_DAILY_LIMIT":
       return "You've reached today's limit. Please try again tomorrow, or call us.";
     case "INQUIRY_NOT_FOUND":

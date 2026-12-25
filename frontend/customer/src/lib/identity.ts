@@ -12,7 +12,8 @@ export type IdentityPurpose =
   | "RESET_PASSWORD"
   | "UNLOCK_LOGIN"
   | "UPDATE_IDENTITY_INFO"
-  | "GUEST_INQUIRY_RECOVERY";
+  | "GUEST_INQUIRY_RECOVERY"
+  | "PRIVACY_REQUEST";
 
 /** ① 시작: 업체 거래번호를 받는다 */
 export async function startVerification(

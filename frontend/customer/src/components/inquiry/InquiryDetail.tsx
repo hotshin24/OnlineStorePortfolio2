@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { INQUIRY_EVENT, INQUIRY_STATUS, RIGHTS_REQUESTS, RIGHTS_RESULT, TOPIC } from "@/config/inquiry";
 import { day } from "@/lib/day";
-import { getOptions, inquiryErrorText, memberDesk, type Desk, type Inquiry, type InquiryError, type Message, type Options } from "@/lib/inquiries";
+import { confirmIdentity, getOptions, inquiryErrorText, memberDesk, type Desk, type Inquiry, type InquiryError, type Message, type Options } from "@/lib/inquiries";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Loading } from "@/components/ui/Loading";
 import form from "@/components/ui/Form.module.css";
 import account from "@/components/account/Account.module.css";
 import viewer from "@/components/review/ProductReviews.module.css";
+import { IdentityDialog } from "@/components/auth/IdentityDialog";
 import { useOwnPhotos } from "@/components/review/OwnPhoto";
 import { Photos, SendError, TextArea } from "./Parts";
 import { usePhotos } from "./usePhotos";
@@ -177,6 +178,7 @@ export function InquiryDetail({ no, sent, desk = memberDesk, onLost }: { no: str
           </>
         )}
       </dl>
+      {!member && q.rights?.identityRequired && <Identity onDone={setQ} onLost={onLost} />}
       {q.rights?.resultReason && <p className={styles.body}>{q.rights.resultReason}</p>}
 
       <Thread no={q.inquiryNo} messages={q.messages} photo={desk.photo} />
@@ -326,5 +328,39 @@ function Reply({ q, desk, onLost, onSent, onClosed }: { q: Inquiry; desk: Desk; 
         {busy ? "Sending…" : "Send reply"}
       </button>
     </form>
+  );
+}
+
+/** 비회원이 자기 개인정보를 요구했을 때: 문의를 열었다고 본인이 확인된 것은 아니라 한 번 더 확인한다 */
+function Identity({ onDone, onLost }: { onDone: (q: Inquiry) => void; onLost?: () => void }) {
+  const [verifying, setVerifying] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<InquiryError | null>(null);
+  async function confirm() {
+    setVerifying(false);
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await confirmIdentity());
+    } catch (e) {
+      if ((e as InquiryError).status === 401) onLost?.();
+      setError(e as InquiryError);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className={styles.tip}>
+      <p>We need to verify your identity before we can act on this request.</p>
+      <button type="button" className={account.btnLine} disabled={busy} onClick={() => setVerifying(true)}>
+        Verify your identity
+      </button>
+      {error && (
+        <p className={form.alert} role="alert">
+          {inquiryErrorText(error)}
+        </p>
+      )}
+      {verifying && <IdentityDialog method="MOBILE_PHONE" purpose="PRIVACY_REQUEST" onClose={() => setVerifying(false)} onVerified={() => void confirm()} />}
+    </div>
   );
 }

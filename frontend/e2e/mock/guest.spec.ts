@@ -37,6 +37,7 @@ async function guest(page: Page, o: { fail?: (path: string, n: number) => Reply 
     if (path === "privacy-requests") return json(r, { inquiryNo: NO, receivedAt: "2026-12-25T10:00:00", dueDate: "2027-01-04" }, 201);
     if (/\/access(\/recovery)?$/.test(path)) return r.fulfill({ status: 204 });
     if (path.endsWith("/version")) return json(r, { version: 1, status: "ANSWERED" });
+    if (path.endsWith("current/identity")) return json(r, { ...o.inquiry, rights: { ...(o.inquiry as { rights: object }).rights, identityRequired: false } });
     if (path.includes("guest/current")) return json(r, o.inquiry ?? { ...inquiries.answered, inquiryNo: NO });
     return json(r, { code: "NOT_MOCKED" }, 404);
   };
@@ -236,6 +237,29 @@ test("[가짜 응답] 권리 요청의 진행: 기한, 결과, 까닭", async ({
   const main = page.getByRole("main");
   for (const t of ["See my data", "Jan 4, 2027", "Partly accepted · Dec 30, 2026", "One file includes another person's data."]) await expect(main.getByText(t)).toBeVisible();
   await clean(page);
+});
+
+test("[가짜 응답] 비회원이 자기 정보를 요구했으면 본인인증을 한 번 더 받는다", async ({ page }) => {
+  const log = await guest(page, { inquiry: { ...inquiries.answered, inquiryNo: NO, type: "PRIVACY_REQUEST", rights: { request: "DELETION", dueDate: "2027-01-04", result: null, resultReason: null, resultAt: null, identityRequired: true } }, fail: (p, n) => (p.endsWith("/identity") && n === 1 ? [400, { code: "RECOVERY_MISMATCH" }] : undefined) });
+  const purposes: string[] = [];
+  await page.route("**/api/members/identity-verifications", (r) => (purposes.push(r.request().postDataJSON().purpose), json(r, { transactionNo: "T1" })));
+  await page.route("**/api/members/identity-verifications/**", (r) => r.fulfill({ status: 204 }));
+  await page.goto(`${CUSTOMER}/inquiry/check`);
+  await page.getByLabel("Inquiry number (required)").fill(NO);
+  await page.getByLabel("Mobile number (required)").fill("01090005678");
+  await page.getByRole("button", { name: "Send a code" }).click();
+  await code(page, "Show my inquiry");
+  const ask = page.getByText("We need to verify your identity before we can act on this request.");
+  await expect(ask).toBeVisible();
+  await clean(page);
+  for (const wrong of [true, false]) {
+    await page.getByRole("button", { name: "Verify your identity" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Complete verification" }).click();
+    if (wrong) await expect(alert(page, "The details don't match.")).toBeVisible();
+  }
+  await expect(ask).toHaveCount(0);
+  expect(purposes).toEqual(["PRIVACY_REQUEST", "PRIVACY_REQUEST"]);
+  expect(log.filter((l) => l.path.endsWith("/identity"))).toHaveLength(2);
 });
 
 // 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { PREVIEW_COUNT, PREVIEW_WAIT_MS, SEARCH_ENABLED, SEARCH_MAX_LENGTH } from "@/config/search";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
@@ -31,7 +32,10 @@ function Search() {
   const { items, looking } = usePreview(open ? tidy(q) : "");
   const typed = tidy(q);
 
-  const show = () => (setQ(""), setShort(false), setOpen(true), ref.current?.showModal());
+  const show = () => (setQ(""), setShort(false), setOpen(true));
+  useEffect(() => {
+    if (open) ref.current?.showModal();
+  }, [open]);
   const close = () => ref.current?.close();
   function go(word: string) {
     addWord(me ?? null, word);
@@ -50,6 +54,8 @@ function Search() {
       <button type="button" className={header.utilityButton} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), show())}>
         Search
       </button>
+      {/* 헤더 밖에 그린다: 메인에서는 헤더의 글자색이 흰색이라 창 안까지 물려받는다 */}
+      {open && createPortal(
       <dialog ref={ref} className={styles.dialog} aria-label="Search" onClose={() => setOpen(false)} onClick={(e) => e.target === e.currentTarget && close()}>
         <div className={`container ${styles.panel}`}>
           <form role="search" action="/search" className={styles.bar} onSubmit={submit}>
@@ -69,7 +75,7 @@ function Search() {
           <p className={form.srOnly} role="status">
             {looking ? "" : items && typed ? (items.length ? `${items.length} suggested ${items.length === 1 ? "product" : "products"}` : "No suggested products") : ""}
           </p>
-          {open && !typed && !!words?.length && (
+          {!typed && !!words?.length && (
             <section aria-labelledby="search-words">
               <h2 id="search-words" className={styles.title}>
                 Recent searches
@@ -118,7 +124,9 @@ function Search() {
             </section>
           )}
         </div>
-      </dialog>
+      </dialog>,
+      document.body,
+      )}
     </>
   );
 }

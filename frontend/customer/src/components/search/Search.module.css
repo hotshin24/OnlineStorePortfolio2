@@ -9,7 +9,6 @@
   color: var(--c-text);
   background: var(--c-bg);
   border: 0;
-  text-shadow: none; /* 메인의 사진 위 헤더 글자 그림자를 물려받지 않게 */
 }
 
 .dialog::backdrop {
