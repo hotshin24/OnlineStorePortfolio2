@@ -2,16 +2,18 @@
 (() => {
   const deck = window.DECK, local = window.LOCAL || { urls: {} }, stage = document.getElementById("stage"), bar = document.getElementById("bar"), clock = document.getElementById("clock");
   const arg = new URLSearchParams(location.search), root = document.documentElement;
-  const short = arg.has("short") || (!arg.has("full") && deck.version === "short");
-  const secs = (s) => (short ? s.short : s.seconds) || 0;
-  const scenes = deck.scenes.filter((s) => secs(s) > 0), total = scenes.reduce((a, s) => a + secs(s), 0);
+  const kind = ["30", "18", "8"], pick = kind.find((v) => arg.has(v)) || deck.version;
+  const row = Object.fromEntries(deck.plan.map(([id, ...t]) => [id, t[kind.indexOf(pick)] || 0]));
+  const secs = (s) => row[s.id], look = (s) => s.look || s.id;
+  const scenes = deck.plan.filter(([id]) => row[id] > 0).map(([id]) => { const s = deck.scenes.find((x) => x.id === id); if (!s) throw new Error(`차례표의 장이 없음: ${id}`); return s; }), total = scenes.reduce((a, s) => a + secs(s), 0);
   const asks = deck.questions.map((q, i) => ({ ...q, id: "question", no: i + 1 }));
-  const steps = (s) => SCENES[s.id].steps;
+  const extras = (deck.extras || []).map((q, i) => ({ ...q, id: "extra", no: i + 1 }));
+  const steps = (s) => { const n = SCENES[look(s)].steps; return typeof n === "function" ? n(s) : n; };
   const show = (el, step) => { for (let k = 0; k < 9; k++) el.classList.toggle(`s${k}`, k <= step); el.dataset.step = step; };
   const make = (s, step) => {
     const el = document.createElement("section");
-    el.className = `scene ${s.id}`;
-    el.innerHTML = SCENES[s.id].html(s, deck);
+    el.className = `scene ${look(s)}`;
+    el.innerHTML = SCENES[look(s)].html(s, deck);
     show(el, step);
     return el;
   };
@@ -57,7 +59,7 @@
   const back = () => { if (closeOver()) return; if (ask) return esc(); if (step > 0) go(at, step - 1); else if (at > 0) go(at - 1, steps(scenes[at - 1]) - 1); };
   const section = (n) => { const i = scenes.findIndex((s) => s.section === n); if (i >= 0) { go(i, 0); draw(true); } };
   const esc = () => { root.classList.remove("black"); if (closeOver()) return; if (ask) { ask = null; draw(true); } };
-  const question = (n) => { if (asks[n - 1]) { leave(); ask = asks[n - 1]; draw(true); } };
+  const jump = (list, n) => { if (list[n - 1]) { leave(); ask = list[n - 1]; draw(true); } };
 
   // 시연 창: 주소는 저장소 밖의 media/local.js에 둔다. 창을 바꾸거나 닫으면 이 화면이 같은 장, 같은 단계로 있다
   const demo = (k) => {
@@ -91,8 +93,8 @@
     if (!talk || talk.closed) return;
     const s = now(), notes = s.notes || [];
     put("t", mmss(total - gone()));
-    put("w", ask ? `예상 질문 ${ask.no}` : `${deck.sections[s.section - 1]}  ·  ${at + 1}/${scenes.length}장 ${step + 1}/${steps(s)}  ·  이 장은 ${mmss(due(at))} ~ ${mmss(due(at) + secs(s))}, 지금 ${mmss(gone())}`);
-    put("n", ask ? `${ask.a}. ${notes[0] || ""}` : notes[step] || "");
+    put("w", (total === pick * 60 ? "" : `★ 차례표의 합이 ${mmss(total)} (바라는 것 ${pick}:00)  ·  `) + (ask ? `${ask.id === "extra" ? "추가 시연" : "예상 질문"} ${ask.no}` : `${deck.sections[s.section - 1]}  ·  ${at + 1}/${scenes.length}장 ${step + 1}/${steps(s)}  ·  이 장은 ${mmss(due(at))} ~ ${mmss(due(at) + secs(s))}, 지금 ${mmss(gone())}`));
+    put("n", ask ? `${ask.a ? `${ask.a}. ` : ""}${notes[0] || ""}` : `${step === 0 && s.bridge && s.bridge[pick] ? `${s.bridge[pick]} / ` : ""}${notes[step] || ""}`);
     put("x", !ask && notes[step + 1] ? `다음: ${notes[step + 1]}` : "");
     put("d", [s.demo && `D 시연 창: ${s.demo.map((d, i) => `${i ? "⇧" : ""}D ${d}${local.urls[d] ? "" : " (주소 없음)"}`).join(", ")}`, s.ifStuck && `막히면: ${s.ifStuck}`].filter(Boolean).join("\n"));
   };
@@ -107,8 +109,8 @@
   };
   const speaker = () => {
     const list = asks.map(() => "<li></li>").join("");
-    talk = popup("talk", `<p id="t" style="font:700 72px sans-serif;margin:0"></p><p id="w" style="color:#666"></p><p id="n" style="font-size:28px"></p><p id="x" style="font-size:19px;color:#777"></p><p id="d" style="white-space:pre-line;background:#ffff99;padding:0 12px;font-size:18px"></p><details><summary>예상 질문 (Q, 번호, 엔터)</summary><ol>${list}</ol></details>`, "발표자 글");
-    if (talk) { talk.document.querySelectorAll("li").forEach((li, i) => { li.textContent = asks[i].q; }); tell(); }
+    talk = popup("talk", `<p id="t" style="font:700 72px sans-serif;margin:0"></p><p id="w" style="color:#666"></p><p id="n" style="font-size:28px"></p><p id="x" style="font-size:19px;color:#777"></p><p id="d" style="white-space:pre-line;background:#ffff99;padding:0 12px;font-size:18px"></p><details><summary>추가 시연 (E, 번호, 엔터)</summary><ol>${extras.map(() => "<li></li>").join("")}</ol></details><details><summary>예상 질문 (Q, 번호, 엔터)</summary><ol>${list}</ol></details>`, "발표자 글");
+    if (talk) { talk.document.querySelectorAll("li").forEach((li, i) => { li.textContent = [...extras, ...asks][i].q; }); tell(); }
   };
   // 리허설: 장마다 쓴 시간과 계획
   const log = () => {
@@ -124,11 +126,11 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     let f;
-    if (typed !== null) {   // Q 다음의 번호
-      if (/^\d$/.test(k)) { typed += k; f = () => {}; } else { const n = +typed; typed = null; f = k === "Enter" ? () => question(n) : () => {}; }
+    if (typed) {   // Q나 E 다음의 번호
+      if (/^\d$/.test(k)) { typed.n += k; f = () => {}; } else { const { list, n } = typed; typed = null; f = k === "Enter" ? () => jump(list, +n) : () => {}; }
     } else f = { ArrowRight: next, " ": next, PageDown: next, Enter: next, ArrowLeft: back, PageUp: back, Escape: esc,
       Home: () => go(0, 0), End: () => go(scenes.length - 1, steps(scenes[scenes.length - 1]) - 1),
-      f: full, n: speaker, b: () => backup(), d: () => demo(e.shiftKey ? 1 : 0), l: log, q: () => { typed = ""; }, ".": () => root.classList.toggle("black"),
+      f: full, n: speaker, b: () => backup(), d: () => demo(e.shiftKey ? 1 : 0), l: log, q: () => { typed = { list: asks, n: "" }; }, e: () => { typed = { list: extras, n: "" }; }, ".": () => root.classList.toggle("black"),
       t: () => { clock.hidden = !clock.hidden; }, r: () => { begin(); spent.fill(0); tick(); } }[k] || (/^[1-6]$/.test(k) ? () => section(+k) : null);
     if (f) { e.preventDefault(); f(); }
   }
@@ -145,6 +147,16 @@
     tell();
   };
   setInterval(tick, 1000);
+  // 결과로 그리는 장이 떠 있는 동안 새 결과가 왔는지 1초마다 본다. 왔으면 그 단계를 새 결과로 다시 그린다
+  setInterval(() => {
+    const name = now().live, was = name && (window.RUN || {})[name];
+    if (!name) return;
+    const x = document.createElement("script");
+    x.src = `media/run/${name}.js?${Date.now()}`;
+    x.onload = () => { x.remove(); const r = window.RUN[name]; if ((!was || r.at !== was.at) && now().live === name) draw(true); };
+    x.onerror = () => x.remove();
+    document.head.append(x);
+  }, 1000);
   const fit = () => root.style.setProperty("--fit", Math.min(innerWidth / 1920, innerHeight / 1080));
   addEventListener("resize", fit);
   fit(); read(); draw(true); tick();

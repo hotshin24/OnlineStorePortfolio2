@@ -4,8 +4,8 @@
 @font-face { font-family: "Old Standard TT"; src: url(fonts/OldStandardTT-Bold.woff2) format("woff2"); font-weight: 700; }
 @font-face { font-family: "Old Standard TT"; src: url(fonts/OldStandardTT-Italic.woff2) format("woff2"); font-style: italic; }
 /* 그림 네 장. 배포용(.share)은 저장소의 AI 원단 이미지에서 뽑은 것 */
-:root { --eye-photo: url(media/eye_photo.jpg); --eye-data: url(media/eye_data.jpg); --eye-net: url(media/eye_net.png); --eye-diff: url(media/eye_diff.png); }
-.share { --eye-photo: url(media/share/eye_photo.jpg); --eye-data: url(media/share/eye_data.jpg); --eye-net: url(media/share/eye_net.png); --eye-diff: url(media/share/eye_diff.png); }
+:root { --eye-photo: url(media/eye_photo.jpg); --eye-data: url(media/eye_data.jpg); --eye-net: url(media/eye_net.png); --eye-diff: url(media/eye_diff.png); --eye-lapse: url(media/eye_lapse.jpg); }
+.share { --eye-photo: url(media/share/eye_photo.jpg); --eye-data: url(media/share/eye_data.jpg); --eye-net: url(media/share/eye_net.png); --eye-diff: url(media/share/eye_diff.png); --eye-lapse: url(media/share/eye_lapse.jpg); }
 :root { --ink: var(--gs06); --hot: var(--ac02); --ease: cubic-bezier(.7, 0, .15, 1); }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; background: #000; }
@@ -17,7 +17,9 @@ ol, ul { list-style: none; }
 #bar i { background: rgb(255 255 255 / 25%); }
 #bar b { display: block; height: 100%; background: #fff; }
 #clock { position: fixed; right: 24px; top: 18px; font-size: 28px; color: #fff; mix-blend-mode: difference; font-variant-numeric: tabular-nums; }
-.tags { position: absolute; left: 60px; bottom: 34px; display: flex; gap: 12px; }
+.tags { position: absolute; left: 60px; bottom: 34px; display: flex; gap: 12px; align-items: center; }
+.order .tags em, .photo .tags em, .stats .tags em { background: #fff; padding-left: 16px; padding-right: 16px; } .photo .tags em { background: var(--hot); }
+.tags em { padding: 4px 10px 8px 0; font-size: 32px; font-weight: 700; font-style: normal; letter-spacing: -.02em; }
 .tags span { border: 2px solid var(--ink); padding: 6px 18px 8px; font-size: 28px; font-weight: 500; }
 
 /* 1. 오프닝: 사진 한 장, 네 가지 눈 */
@@ -52,14 +54,15 @@ ol, ul { list-style: none; }
 .ask { position: absolute; left: 100px; top: 0; right: 100px; height: 1080px; display: flex; align-items: center; transform-origin: 0 0; transition: transform .9s var(--ease); }
 .ask p { font-size: 176px; font-weight: 800; line-height: 1.22; letter-spacing: -.045em; max-width: 1500px; }
 .ask p::before { content: "“"; } .ask p::after { content: "”"; }
-.meeting.s1 .ask { transform: translate(-40px, -8px) scale(.29); }
+.meeting.s1 .ask { transform: translate(-40px, 14px) scale(.2); }
+.deadlock.s2 .tags em, .meeting.s1 .tags em { opacity: 0; }
 .meeting.s1 .ask p { max-width: none; white-space: nowrap; }
 .meeting.s1 .ask { height: 440px; }
 .lead { position: absolute; left: 0; right: 0; top: 118px; height: 92px; padding: 0 60px; display: flex; align-items: center; gap: 28px; background: #000; color: var(--hot); font-size: 40px; clip-path: inset(0 50%); transition: clip-path .8s var(--ease) .35s; }
 .lead b { font-weight: 800; } .lead .gather { display: none; }
 .meeting.s1 .lead { clip-path: inset(0); }
 .meeting.s2 .lead .split { display: none; } .meeting.s2 .lead .gather { display: inline; }
-.helpers { position: absolute; inset: 210px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.helpers { position: absolute; inset: 210px 0 0; display: grid; grid-template-columns: repeat(var(--called), 1fr); }
 .helpers > li { position: relative; padding: 44px 36px 0 60px; border-left: 3px solid #000; overflow: hidden; height: 870px; transform: translateY(102%); transition: transform .8s var(--ease) calc(.6s + var(--i) * .1s), height .7s var(--ease); }
 .helpers > li:first-child { border-left: 0; }
 .helpers > li + li { padding-left: 36px; }
@@ -92,12 +95,13 @@ ol, ul { list-style: none; }
 .meeting.s2 .helpers ul, .meeting.s2 .state { opacity: 0; transition: opacity .2s; }
 .sheet { position: absolute; inset: 360px 0 0; background: #fff; border-top: 3px solid #000; transform: translateY(125%); transition: transform .9s var(--ease) .25s; }
 .meeting.s2 .sheet { transform: none; }
-.count { position: absolute; left: 60px; top: 10px; display: flex; align-items: flex-end; gap: 30px; }
-.count b { font: 400 560px/.92 "Old Standard TT", serif; letter-spacing: -.05em; }
-.count span { font-size: 60px; font-weight: 800; letter-spacing: -.03em; margin-bottom: 70px; }
-.sheet ul { position: absolute; left: 960px; right: 60px; top: 60px; border-top: 3px solid #000; }
-.sheet ul li { font-size: 40px; font-weight: 500; padding: 24px 0 26px; border-bottom: 1px solid #000; }
-.sheet .closing { position: absolute; right: 0; bottom: 0; width: 960px; padding: 0 60px 48px 0; font-size: 150px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
+.meet li { position: absolute; left: calc(var(--c) * 1920px / var(--called, 4)); top: 0; width: 480px; height: 330px; padding: 26px 0 0 36px; } .meet li:first-child { padding-left: 60px; }
+.meet b { display: block; font: 400 220px/.95 "Old Standard TT", serif; letter-spacing: -.05em; white-space: nowrap; } .meet small { font: 800 120px/1 "Noto Sans KR", sans-serif; letter-spacing: -.05em; } .meet span { font-size: 48px; font-weight: 800; letter-spacing: -.03em; }
+/* 세 줄이 내려와 한 상품에서 만난다 */
+.meet li::after { content: ""; position: absolute; left: 60px; top: 312px; width: 14px; height: 78px; background: #000; transform: scaleY(0); transform-origin: 0 0; transition: transform .5s calc(1.2s + var(--i) * .25s); } .meeting.s2 .meet li::after { transform: none; }
+.met { position: absolute; left: 0; right: 0; top: 388px; height: 200px; padding-left: 52px; background: #000; color: var(--hot); font-size: 150px; font-weight: 800; letter-spacing: -.05em; line-height: 184px; clip-path: inset(0 100% 0 0); transition: clip-path .9s var(--ease) 2.1s; } .meeting.s2 .met { clip-path: inset(0); }
+.how { position: absolute; left: 60px; bottom: 26px; width: 900px; font-size: 28px; line-height: 1.4; }
+.sheet .closing { position: absolute; right: 0; bottom: 0; width: 860px; padding: 0 60px 26px 0; text-align: right; font-size: 104px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
 .meeting .tags { left: auto; right: 60px; top: 30px; bottom: auto; }
 .meeting .tags span { border-color: #000; background: var(--hot); }
 
@@ -144,15 +148,15 @@ ol, ul { list-style: none; }
 .right ul { position: absolute; left: 0; right: 0; bottom: 150px; }
 .right li { height: 160px; padding: 0 60px; font-size: 90px; font-weight: 800; letter-spacing: -.045em; line-height: 154px; background: var(--be01); color: #171412; border-bottom: 4px solid #171412; transform: translateX(101%); transition: transform .6s var(--ease) calc(.25s + var(--i) * .25s); }
 .order.s1 .right li { transform: none; }
-.no { position: absolute; left: 60px; bottom: 50px; font-size: 56px; font-weight: 700; background: #171412; }
+.order .no { position: absolute; left: 60px; bottom: 50px; font-size: 56px; font-weight: 700; background: #171412; }
 .order .tags { bottom: 50px; } .order .tags span { background: #fff; }
 
 /* 4. 두 벌 중 한 벌 */
-.returned, .rules, .deadlock { background: #171412; color: var(--be01); --ink: var(--be01); }
+.returned, .rules, .deadlock, .race, .twice, .silent { background: #171412; color: var(--be01); --ink: var(--be01); }
 .returned .big { position: absolute; left: 60px; top: 44px; }
 .pair { position: absolute; left: 60px; right: 60px; top: 210px; height: 460px; display: flex; gap: 40px; }
 .pair i { width: 880px; background: #cbc9bf var(--eye-photo) 50% 34% / 116% auto; }
-.pair .back { filter: grayscale(1) contrast(1.05); }
+.returned.s1 .pair .back { filter: grayscale(1) contrast(1.05); }
 .pair .back { position: relative; }
 /* 돌아온 한 벌은 기록이 된다 */
 .pair .back::after { content: ""; position: absolute; inset: 0; background: #171412 var(--eye-data) 50% 34% / 116% auto; clip-path: inset(0 100% 0 0); transition: clip-path 1.6s linear; }
@@ -194,7 +198,7 @@ ol, ul { list-style: none; }
 .deadlock .foot, .deadlock .tags { bottom: 50px; }
 
 /* 03: 노란 바탕 */
-.inside, .photo, .price, .trace, .lies { background: var(--hot); color: #000; --ink: #000; }
+.inside, .photo, .price, .trace, .lies, .down { background: var(--hot); color: #000; --ink: #000; }
 .nums { position: absolute; inset: 0 0 230px; display: grid; grid-template-columns: 560px 560px 800px; }
 .nums li { position: relative; border-right: 3px solid #000; }
 .nums b { position: absolute; left: 34px; bottom: 150px; font: 400 440px/.9 "Old Standard TT", serif; letter-spacing: -.07em; }
@@ -203,7 +207,7 @@ ol, ul { list-style: none; }
 .nums .unknown b { left: 56px; bottom: 190px; font: 800 210px/1 "Noto Sans KR", sans-serif; letter-spacing: -.06em; }
 .rule { position: absolute; left: 0; right: 0; bottom: 0; height: 230px; padding: 0 60px; display: flex; align-items: center; justify-content: space-between; background: #000; color: var(--hot); font-size: 72px; letter-spacing: -.04em; }
 .rule b { font-size: 110px; font-weight: 800; }
-.inside .tags, .photo .tags, .price .tags, .trace .tags, .lies .tags { left: auto; right: 60px; top: 30px; bottom: auto; }
+.inside .tags, .photo .tags, .price .tags, .trace .tags, .lies .tags, .down .tags { left: auto; right: 60px; top: 30px; bottom: auto; }
 
 /* 8. 사진 한 장 */
 .shot { position: absolute; left: 0; top: 0; bottom: 0; width: 1920px; background: #cbc9bf var(--eye-photo) 50% 50% / 1920px 1080px; transition: width .9s var(--ease); }
@@ -232,20 +236,13 @@ ol, ul { list-style: none; }
 .hands b { display: block; font-size: 110px; font-weight: 800; line-height: 1.2; letter-spacing: -.045em; } .hands span { font-size: 54px; font-weight: 500; }
 .hands li:last-child { background: #000; color: var(--hot); height: 318px; }
 
-/* 11. 나무 */
-.tree { position: absolute; left: 60px; top: 60px; width: 1060px; bottom: 60px; }
-.root { position: absolute; left: 0; top: 380px; width: 300px; height: 190px; background: #000; color: var(--hot); font-size: 100px; font-weight: 800; line-height: 176px; text-align: center; letter-spacing: -.045em; }
-.tree ul { position: absolute; left: 480px; right: 0; top: 0; bottom: 0; display: grid; grid-template-rows: repeat(4, 1fr); gap: 34px; border-left: 0; }
-.tree li { position: relative; display: flex; align-items: center; padding-left: 40px; border: 3px solid #000; background: #fff; font-size: 80px; font-weight: 800; letter-spacing: -.045em; }
-.tree li::before { content: ""; position: absolute; left: -99px; width: 96px; border-top: 6px solid #000; } .tree ul::before { content: ""; position: absolute; left: -96px; top: 113px; bottom: 113px; border-left: 6px solid #000; } .tree::before { content: ""; position: absolute; left: 300px; width: 86px; top: 472px; border-top: 6px solid #000; }
-.keeps { position: absolute; left: 1200px; right: 60px; top: 200px; border-top: 3px solid #000; } .keeps li { padding: 20px 0 24px; font-size: 52px; font-weight: 700; letter-spacing: -.03em; border-bottom: 3px solid #000; }
-.facts { position: absolute; left: 1200px; top: 580px; font-size: 48px; font-weight: 700; }
-.cap { position: absolute; left: 1200px; right: 0; bottom: 0; height: 400px; padding: 40px 0 0 40px; background: #000; color: var(--hot); clip-path: inset(100% 0 0); transition: clip-path .7s var(--ease); } .trace.s1 .cap { clip-path: inset(0); }
-.cap span { font-size: 52px; font-weight: 700; } .cap b { display: block; font: 400 220px/1.1 "Old Standard TT", serif; letter-spacing: -.05em; }
+/* 11. 실제 관제 화면 */
+.screen { position: absolute; inset: 0; overflow: hidden; background: #f3f4f7; } .screen img { position: absolute; width: 2490px; left: -519px; top: 6px; }
+.cap { position: absolute; left: 1300px; right: 0; bottom: 0; height: 330px; padding: 26px 0 0 40px; background: #000; color: var(--hot); clip-path: inset(100% 0 0); transition: clip-path .7s var(--ease); } .trace.s1 .cap { clip-path: inset(0); }
+.cap span { font-size: 52px; font-weight: 700; } .cap b { display: block; font: 400 180px/1.15 "Old Standard TT", serif; letter-spacing: -.05em; }
 
 /* 12. 막은 말, 지나간 말 */
 .lies .big { position: absolute; left: 60px; top: 90px; }
-.count b:empty + span { font-size: 190px; line-height: 1.1; margin: 90px 0 0; letter-spacing: -.055em; }
 .wall { position: absolute; left: 1330px; top: 300px; height: calc(var(--n) * 126px + 2px); width: 40px; background: #000; }
 .lies .row { position: absolute; left: 0; right: 0; } .stop { top: 300px; } .pass { top: calc(342px + var(--n) * 126px); }
 .row ul { position: absolute; left: 60px; } .row li { width: max-content; font-size: 84px; font-weight: 700; line-height: 126px; letter-spacing: -.03em; }
@@ -313,6 +310,71 @@ ol, ul { list-style: none; }
 .share .pane { clip-path: none; width: 112px; height: 132px; } .share .pane-photo, .share .pane-net { left: 1100px; } .share .pane-data, .share .pane-diff { left: 1222px; } .share .pane-photo, .share .pane-data { top: 360px; } .share .pane-net, .share .pane-diff { top: 502px; }
 .end { position: absolute; left: 60px; bottom: 50px; font-size: 44px; font-weight: 700; letter-spacing: -.02em; color: var(--be01); opacity: 0; transition: opacity .8s 4.6s; } .closing.s2 .end { opacity: 1; }
 .closing.s2 .last, .closing.s2 .tags { opacity: 0; transition-delay: 0s; }
+
+/* 가린 이름, 본 것도 남음 */
+.privacy { background: var(--be01); } .privacy .tags { left: auto; right: 60px; bottom: 40px; }
+.masked { position: absolute; left: 40px; top: 40px; font-size: 500px; font-weight: 800; letter-spacing: -.07em; line-height: 1.1; }
+.why { position: absolute; left: 0; right: 0; top: 640px; height: 200px; background: #000; color: #fff; } .why span { position: absolute; left: 56px; font-size: 130px; font-weight: 800; letter-spacing: -.05em; line-height: 184px; }
+.kept { position: absolute; left: 0; right: 0; top: 640px; height: 200px; padding-left: 56px; background: var(--rd01); color: #fff; font-size: 130px; font-weight: 800; letter-spacing: -.05em; line-height: 184px; clip-path: inset(0 100% 0 0); transition: clip-path .9s var(--ease); } .privacy.s1 .kept { clip-path: inset(0); }
+.who { position: absolute; left: 60px; bottom: 56px; display: flex; gap: 70px; font-size: 84px; font-weight: 800; letter-spacing: -.04em; opacity: 0; transition: opacity .3s .8s; } .privacy.s1 .who { opacity: 1; }
+
+/* 큰 화면과 손안의 화면. media/stats_0.png, stats_1.png가 있으면 그 안에 들어간다 */
+.stats { background: #cbc9bf var(--eye-photo) 0 0 / 1920px 1080px; } .stats .big { position: absolute; left: 0; top: 0; padding: 20px 60px 34px; background: #fff; }
+.frame { position: absolute; background: #171412; overflow: hidden; } .frame-0 { left: 60px; top: 250px; width: 1240px; height: 700px; } .frame-1 { left: 1420px; top: 120px; width: 400px; height: 830px; }
+.frame i { position: absolute; inset: 0; background: var(--eye-data) 30% 30% / 1920px 1080px; } .frame-1 i { background-position: 72% 40%; } .frame img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+.frame span { position: absolute; left: 0; bottom: 0; padding: 4px 24px 12px; background: #fff; font-size: 56px; font-weight: 800; letter-spacing: -.04em; } .stats .tags span { background: #fff; }
+
+/* 50명: 점 하나가 한 사람. 켜지는 때는 그 사람이 답을 받은 때 */
+.race .big, .twice .big, .silent .big, .down .big { position: absolute; left: 60px; top: 50px; }
+.crowd { position: absolute; left: 60px; top: 240px; width: 1300px; display: grid; grid-template-columns: repeat(10, 100px); gap: 34px 33px; }
+.crowd li { width: 100px; height: 100px; border: 5px solid var(--be01); border-radius: 50%; }
+.race.s2 .crowd .no { animation: gone .25s var(--ms) both; } @keyframes gone { to { border-color: #4a413a; transform: scale(.34); background: #4a413a; } }
+.race.s2 .crowd .ok { animation: won .5s var(--ms) both; } @keyframes won { to { background: var(--hot); border-color: var(--hot); transform: scale(1.5); } }
+.score { position: absolute; left: 1470px; top: 170px; width: 420px; opacity: 0; } .race.s2 .score { animation: show .2s 3.6s both; }
+.score b { display: block; font: 400 300px/1 "Old Standard TT", serif; letter-spacing: -.06em; } .score b:first-child { color: var(--hot); } .score span { display: block; font-size: 64px; font-weight: 800; letter-spacing: -.04em; margin: 0 0 14px 8px; }
+.race .foot { left: 60px; right: auto; bottom: 120px; } .race .tags { bottom: 50px; }
+
+/* 20번 눌러도 하나 */
+.taps { position: absolute; left: 60px; right: 60px; top: 230px; display: grid; grid-template-columns: repeat(10, 1fr); gap: 16px; }
+.taps li { height: 150px; background: var(--be01); color: #171412; font: 400 80px/138px "Old Standard TT", serif; text-align: center; } .twice:not(.s1) .taps li { animation: tap .3s calc(var(--i) * .09s) both; } @keyframes tap { 50% { background: var(--hot); transform: translateY(12px); } }
+.twice.s1 .taps li:not(:first-child) { opacity: .16; transition: opacity .3s calc(var(--i) * .03s); } .twice.s1 .taps li:first-child { background: var(--hot); }
+.ones { position: absolute; left: 60px; right: 60px; bottom: 110px; display: grid; grid-template-columns: repeat(3, 1fr); opacity: 0; transition: opacity .3s .7s; } .twice.s1 .ones { opacity: 1; }
+.ones li { display: flex; align-items: baseline; gap: 30px; } .ones b { font: 400 440px/.95 "Old Standard TT", serif; color: var(--hot); } .ones span { font-size: 56px; font-weight: 800; letter-spacing: -.04em; }
+
+/* 모르면 모른다고 적는다 */
+.unk { position: absolute; left: 0; right: 0; top: 250px; height: 470px; padding-left: 44px; font-size: 380px; font-weight: 800; letter-spacing: -.07em; line-height: 420px; background: repeating-linear-gradient(135deg, #171412 0 26px, #3a332d 26px 52px); clip-path: inset(0 100% 0 0); transition: clip-path .9s var(--ease); } .silent.s1 .unk { clip-path: inset(0); }
+.again { position: absolute; left: 60px; top: 760px; font-size: 72px; font-weight: 800; letter-spacing: -.04em; opacity: 0; transition: opacity .3s .8s; } .silent.s1 .again { opacity: 1; } .silent.s2 .again { opacity: 0; transition-delay: 0s; }
+.sure { position: absolute; left: 0; right: 0; top: 250px; height: 470px; padding-left: 52px; background: var(--be01); color: #171412; font-size: 190px; font-weight: 800; letter-spacing: -.06em; line-height: 440px; clip-path: inset(0 100% 0 0); transition: clip-path 1.1s var(--ease); } .silent.s2 .sure { clip-path: inset(0); }
+.zero { position: absolute; left: 60px; top: 760px; display: flex; gap: 90px; font-size: 72px; font-weight: 800; letter-spacing: -.04em; opacity: 0; transition: opacity .3s 1s; } .silent.s2 .zero { opacity: 1; }
+.silent .foot { bottom: 50px; } .silent .tags { bottom: 50px; }
+
+/* 취소 100건 */
+.cancel { position: absolute; inset: 0; background: #171412; clip-path: inset(100% 0 0); transition: clip-path .8s var(--ease); } .deadlock.s2 .cancel { clip-path: inset(0); }
+.cancel ol { position: absolute; left: 60px; top: 60px; display: grid; grid-template-columns: repeat(10, 64px); gap: 24px; } .cancel li { height: 64px; background: #6f655c; } .cancel .bad { background: #ff4a3d; }
+.deadlock.s2 .cancel .bad { animation: healed .3s calc(2.4s + var(--i) * .012s) both; } @keyframes healed { to { background: #6f655c; } }
+.cancel > div { position: absolute; left: 1010px; top: 60px; } .cancel > div p { font-size: 48px; font-weight: 700; letter-spacing: -.03em; } .cancel h2 { position: relative; height: 520px; } .cancel h2 span { position: absolute; left: 0; top: 60px; font-size: 84px; font-weight: 800; letter-spacing: -.04em; }
+.cancel h2 b { position: absolute; left: 190px; top: 0; font: 400 520px/1 "Old Standard TT", serif; letter-spacing: -.06em; } .c0 { color: #ff4a3d; } .deadlock.s2 .c0 { animation: hide .2s 3.4s both; } .c1 { opacity: 0; } .deadlock.s2 .c1 { animation: show .2s 3.4s both; } @keyframes hide { to { opacity: 0; } }
+.cancel .cfix { font-size: 60px !important; font-weight: 800 !important; } .cancel .foot { bottom: 50px; } .deadlock.s2 .tags { z-index: 2; }
+
+/* AI는 멈춰 있고 주문은 끝난다: 실제 속도 */
+@property --sec { syntax: "<integer>"; inherits: false; initial-value: 0; }
+.stuck { position: absolute; left: 0; right: 0; top: 220px; height: 250px; background: #000; color: var(--hot); } .stuck b { position: absolute; left: 60px; top: 20px; font: 400 200px/1 "Old Standard TT", serif; }
+.stuck i { position: absolute; left: 0; bottom: 0; width: 100%; height: 14px; background: var(--hot); transform: scaleX(0); transform-origin: 0 0; } .down.s1 .stuck i { animation: grow var(--wait) linear both; } @keyframes grow { to { transform: none; } }
+.stuck p { position: absolute; left: 420px; top: 62px; font-size: 90px; font-weight: 800; letter-spacing: -.045em; } .w2 { opacity: 0; } .down.s1 .w1 { animation: hide .2s var(--wait) both; } .down.s1 .w2 { animation: show .2s var(--wait) both; }
+.stuck .secs { left: auto; right: 60px; top: 10px; font: 400 200px/1.1 "Old Standard TT", "Noto Sans KR"; } .secs::after { counter-reset: sec var(--sec); content: counter(sec) "초"; } .down.s1 .secs::after { --sec: var(--to); animation: sec var(--wait) linear both; } @keyframes sec { from { --sec: 0; } to { --sec: var(--to); } }
+.flow { position: absolute; left: 60px; right: 60px; top: 510px; } .flow p { font-size: 60px; font-weight: 800; letter-spacing: -.04em; } .flow ol { margin-top: 22px; width: 1200px; display: grid; grid-template-columns: repeat(40, 1fr); gap: 8px; }
+.flow li { height: 22px; border: 2px solid #000; } .down.s1 .flow .ok { animation: done .01s var(--at) both; } .down.s1 .flow .no { animation: fail .01s var(--at) both; } @keyframes done { to { background: #000; } } @keyframes fail { to { background: var(--rd01); } }
+.flow b { position: absolute; right: 0; top: 60px; font: 400 130px/1.4 "Old Standard TT", serif; letter-spacing: -.05em; opacity: 0; } .down.s1 .flow b { animation: show .2s 6.6s both; } .down .foot { right: auto; left: 60px; bottom: 30px; }
+
+.back { position: absolute; right: 60px; top: 490px; font-size: 48px; font-weight: 800; opacity: 0; } .down.s1 .back { animation: show .2s calc(var(--wait, 60s) + 1s) both; }
+/* 하루하루 쌓여 한 벌이 된다 */
+.lapse { background: var(--be01); } .woven i { position: absolute; left: 0; width: 1920px; top: calc(var(--i) * 1080px / var(--n)); height: calc(1080px / var(--n) + 1px); background: var(--eye-lapse) 0 calc(var(--i) * -1080px / var(--n)) / 1920px 1080px; clip-path: inset(0 100% 0 0); }
+.lapse.s1 .woven i { animation: weave .5s calc(.9s + var(--i) * .24s) var(--ease) both; } @keyframes weave { to { clip-path: inset(0); } }
+.days li { position: absolute; left: 0; bottom: 120px; padding: 0 40px 0 36px; background: var(--be01); font: 400 300px/1.02 "Old Standard TT", serif; letter-spacing: -.05em; opacity: 0; } .lapse.s1 .days li { animation: day .24s calc(.9s + var(--i) * .24s) steps(1, end); } .lapse.s1 .days .today1 { animation: show .01s calc(.9s + var(--i) * .24s) both; } @keyframes day { from, to { opacity: 1; } }
+.lapse .foot, .lapse .tags span { background: var(--be01); } .lapse .foot { padding: 4px 16px 8px; }
+
+/* 추가 시연 */
+.extra { background: var(--hot); color: #000; } .extra h2 { position: absolute; left: 60px; top: 60px; font-size: 72px; font-weight: 800; letter-spacing: -.04em; } .extra .tags { left: auto; right: 60px; top: 30px; bottom: auto; } .extra .one { position: absolute; left: 54px; right: 60px; bottom: 80px; font-size: 170px; font-weight: 800; letter-spacing: -.055em; line-height: 1.16; }
 
 /* 대신 트는 녹화와 사진 */
 .over { position: absolute; inset: 0; z-index: 8; background: #000; }

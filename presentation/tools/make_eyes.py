@@ -3,7 +3,7 @@
 자를 자리를 주지 않으면 가운데를 16:9로 자른다.
 나오는 것: eye_photo, eye_data(테이블 이름으로 짠 옷), eye_net(점과 선), eye_diff(고친 줄). 사진에서 나온 그림이라 저장소에 올리지 않는다.
 """
-import glob, random, re, sys
+import glob, random, re, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
@@ -93,4 +93,22 @@ for r in range(H // rh + 1):
             d.rounded_rectangle((x, r * rh + 2, min(W, x + n) - 5, (r + 1) * rh - 2), 3, fill=tuple(int(243 + (b - 243) * mix) for b in base))
         x += n
 diff.save(f'{out}/eye_diff.png')
+
+# 04를 여는 그림: 날마다 남긴 커밋 제목을 차례로 이어 쓴 글자로 옷을 짠다. 커밋이 있는 하루가 같은 줄 수를 가진다
+log = subprocess.run(['git', '-C', root, 'log', 'origin/main', '--no-merges', '--reverse', '--date=format:%m.%d', '--format=%ad\t%s'], capture_output=True, text=True, check=True).stdout
+days = {}
+for line in log.splitlines():
+    day, title = line.split('\t', 1); title = re.sub(r'\(?(\w+ ?계정|nif|hotshin24|wyffashion|ddh096200|bellashoes24|reviewelio24|choineiu24)[^\s,)]*\)?', '', title); days.setdefault(day, []).append(title)
+rows = max(1, round(H / len(days) / 17)); rh = H / len(days) / rows
+kr = ImageFont.truetype('/System/Library/Fonts/AppleSDGothicNeo.ttc', int(rh * .94), index=6)
+lapse = Image.new('RGB', (W, H), '#f3ede3'); d = ImageDraw.Draw(lapse)
+for i, titles in enumerate(days.values()):
+    text = '  '.join(titles); k = 0
+    for r in range(rows):
+        x, y = 0, (i * rows + r) * rh
+        while x < W:
+            c = text[k % len(text)]; k += 1; L = lum[min(H - 1, int(y + rh / 2)), min(W - 1, int(x + 6))]; p = rgb[min(H - 1, int(y + rh / 2)), min(W - 1, int(x + 6))]
+            a = min(1, max(.10, 1.55 - L * 1.75)); d.text((x, y), c, font=kr, fill=tuple(int(243 + (v * .8 - 243) * a) for v in p)); x += kr.getlength(c)
+lapse.save(f'{out}/eye_lapse.jpg', quality=90)
+open(f'{out}/lapse.js', 'w').write('window.LAPSE = ' + repr(list(days)).replace("'", '"') + ';\n')
 print(len(names), '테이블 이름,', len(pts), '점')

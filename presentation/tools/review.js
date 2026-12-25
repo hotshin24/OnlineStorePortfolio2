@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+/* 발표의 글을 content.js에서 뽑아 한국어 검토용 글로 만들고, 검토받은 표를 다시 content.js에 옮긴다.
+ * 뽑기:  node tools/review.js out ../docs/presentation_korean_review.md
+ * 옮기기: node tools/review.js apply <검토받은 표가 든 파일>    ("| 번호 | 앞 | 뒤 |" 모양의 줄을 읽는다. 숫자가 달라진 줄은 옮기지 않고 알려 준다)
+ */
+const fs = require("fs"), path = require("path"), vm = require("vm");
+const file = path.join(__dirname, "../content.js"), src = fs.readFileSync(file, "utf8");
+const load = (code) => { const box = { window: {} }; vm.runInNewContext(code, box); return box.window.DECK; };
+const deck = load(src);
+// 화면에 글로 나오지 않거나, 바꾸면 안 되는 칸
+const skip = new Set(["id", "look", "section", "state", "run", "live", "shot", "demo", "backup", "n", "at", "seconds", "called", "total", "failed", "ask", "limit", "no", "cap"]);
+const texts = (o, at = []) => (typeof o === "string" ? (o && !/^\[\s*\]$/.test(o) && /[가-힣A-Za-z]/.test(o) ? [{ at, text: o }] : []) : o && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => (skip.has(k) && !(k === "ask" && typeof v === "string") ? [] : texts(v, [...at, k]))) : []);
+const kinds = [["30", 1], ["18", 2], ["8", 3]];
+const list = [];   // { no, text, group }
+const add = (no, group, o, only) => texts(o).filter((x) => only(x.at[0])).forEach((x, i) => list.push({ no: `${no}.${group}.${i + 1}`, group, text: x.text }));
+const pages = deck.plan.map(([id], i) => {
+  const s = deck.scenes.find((x) => x.id === id), no = String(i + 1).padStart(2, "0"), from = list.length;
+  add(id, "화면", s, (k) => !["notes", "ifStuck", "bridge", "pro"].includes(k)); add(id, "작은글", s, (k) => k === "pro"); add(id, "대본", s, (k) => k === "notes"); add(id, "잇는말", s, (k) => k === "bridge"); add(id, "막힘", s, (k) => k === "ifStuck");
+  return { s, no, row: deck.plan[i], items: list.slice(from) };
+});
+const more = [["추가", "추가 시연", deck.extras || []], ["질문", "예상 질문과 답", deck.questions]].map(([m, name, a]) => { const from = list.length; let n = 0; a.forEach((q) => texts(q).forEach((x) => list.push({ no: `${m}.${++n}`, text: x.text }))); return { name, items: list.slice(from) }; });
+
+if (process.argv[2] === "out") {
+  const label = { 화면: "화면 문구", 작은글: "작은 글 (아는 사람을 위한 한 줄)", 대본: "대본 (괄호 안은 동작이나 메모, / 는 화면이 바뀌는 자리)", 잇는말: "잇는 말 (앞 장이 빠지는 판에서 먼저 함)", 막힘: "막혔을 때 (발표자만 봄)" };
+  const ask = fs.readFileSync(path.join(__dirname, "../../docs/presentation_korean_review_부탁글.md"), "utf8").trim();
+  const lines = (items) => items.map((x) => `- **${x.no}** ${x.text.replace(/\n/g, " ")}`).join("\n");
+  const out = `${ask}
+
+---
+
+<!-- 아래는 presentation/content.js에서 자동으로 뽑은 것. 여기를 고쳐도 화면은 바뀌지 않음 (node presentation/tools/review.js) -->
+
+${pages.map(({ s, no, row, items }) => { const on = kinds.filter(([, i]) => row[i] > 0).map(([k, i]) => `${k}분판 ${Math.floor(row[i] / 60)}:${String(row[i] % 60).padStart(2, "0")}`); const g = {}; items.forEach((x) => { (g[x.group] = g[x.group] || []).push(x); }); const run = deck.runs[s.run] || s.run; return `## ${no}. ${s.headline || s.q || (s.opener && s.opener.name) || (items[0] && items[0].text) || s.id}\n\n테마: ${deck.sections[s.section - 1]}\n드는 판: ${on.length ? on.join(" · ") : "지금은 어느 판에도 들지 않음"}${s.state || run ? `\n표지(바꾸지 않음): ${[s.state, run].filter(Boolean).join(", ")}` : ""}\n\n${Object.entries(g).map(([k, a]) => `**${label[k]}**\n${lines(a)}`).join("\n\n")}`; }).join("\n\n")}
+
+${more.map((m) => `## ${m.name}\n\n${lines(m.items)}`).join("\n\n")}
+`;
+  if (/\b\d{1,3}(\.\d{1,3}){3}\b|localhost|https?:|@[\w-]+\.\w/.test(out)) { console.error("주소나 계정으로 보이는 글이 있어 만들지 않음"); process.exit(1); }
+  fs.writeFileSync(process.argv[3], out); console.log(`${list.length}줄, 장 ${pages.length}`);
+} else if (process.argv[2] === "apply") {
+  const by = new Map(list.map((x) => [x.no, x.text])), nums = (t) => (t.match(/\d[\d.,]*/g) || []).sort().join(" "), blanks = (t) => (t.match(/\[[^\]]*\]/g) || []).join(" ");
+  let code = src, done = 0; const no = [];
+  for (const line of fs.readFileSync(process.argv[3], "utf8").split("\n")) {
+    const c = line.split("|").map((x) => x.trim().replace(/^(\*\*|`)|(\*\*|`)$/g, "")); if (c.length < 5 || !/^[a-z가-힣]+(\.[가-힣]+)?\.\d+$/.test(c[1])) continue;
+    const old = by.get(c[1]), to = c[3], lit = JSON.stringify(old), n = old ? code.split(lit).length - 1 : 0;
+    const why = !old ? "번호가 없음" : old !== c[2] ? "앞의 글이 지금과 다름" : nums(old) !== nums(to) ? "숫자가 달라짐" : blanks(old) !== blanks(to) ? "빈칸이 달라짐" : n !== 1 ? `같은 글이 ${n}곳` : "";
+    if (why) { no.push(`${c[1]}: ${why}`); continue; }
+    code = code.replace(lit, () => JSON.stringify(to)); done++;
+  }
+  load(code); fs.writeFileSync(file, code); console.log(`옮김 ${done}, 옮기지 않음 ${no.length}`); no.forEach((x) => console.log("  " + x));
+} else { console.error("out <파일> 또는 apply <파일>"); process.exit(1); }

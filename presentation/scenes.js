@@ -6,7 +6,7 @@
   const t = (s) => (known(s) ? esc(s) : "");
   const tags = (s, deck) => {
     const run = s.run && (deck.runs[s.run] || s.run).split(" · ").filter(known).join(" · ");
-    return `<p class="tags">${[s.state, run].filter(known).map((x) => `<span>${esc(x)}</span>`).join("")}</p>`;
+    return `<p class="tags">${known(s.pro) ? `<em>${esc(s.pro)}</em>` : ""}${[s.state, run].filter(known).map((x) => `<span>${esc(x)}</span>`).join("")}</p>`;
   };
 
   const opener = (s, eye) => `<div class="opener op-${eye}"><b>${t(s.opener.no)}</b><h2>${t(s.opener.name)}</h2><p>${t(s.opener.line)}</p></div>`;
@@ -24,7 +24,75 @@
     return c.map((e, i) => `<img class="dots dots-${i}" alt="" src="${e.toDataURL()}">`).join("");
   };
 
+  /** 실제로 돌린 결과의 표지. 10분 안의 것만 "방금"이라고 한다 */
+  const ran = (s, deck, r) => {
+    const d = r && new Date(r.at), z = (n) => String(n).padStart(2, "0"), hm = d && `${z(d.getHours())}:${z(d.getMinutes())}`;
+    return tags({ state: s.state, pro: s.pro, run: !r ? "아직 결과 없음" : Date.now() - r.at < 600000 ? `방금 돌린 결과 · ${hm}` : `미리 잰 결과 · ${z(d.getMonth() + 1)}-${z(d.getDate())} ${hm}` }, deck);
+  };
+  const run = (name) => (window.RUN || {})[name];
+
   window.SCENES = {
+    privacy: {
+      steps: 2,
+      html: (s, deck) => `<p class="masked">${t(s.masked)}</p><p class="why"><span>${t(s.ask)}</span></p><p class="kept">${t(s.kept)}</p><ul class="who">${lis(s.who)}</ul>${tags(s, deck)}`,
+    },
+
+    stats: {
+      steps: 1,
+      html: (s, deck) => `<h2 class="big">${t(s.headline)}</h2>${s.frames.map((f, i) => `<div class="frame frame-${i}"><i></i><img alt="" src="media/stats_${i}.png" onerror="this.remove()"><span>${t(f)}</span></div>`).join("")}${tags(s, deck)}`,
+    },
+
+    race: {
+      steps: 3,
+      html: (s, deck) => {
+        const r = run("race"), sold = r && r.people.filter((p) => p.ok).length;
+        return `<h2 class="big">${t(s.headline)}</h2>
+        <ol class="crowd">${[...Array(50).keys()].map((i) => { const p = r && r.people[i]; return `<li class="${p ? (p.ok ? "ok" : "no") : ""}" style="--ms:${p ? p.ms * 20 : 0}ms"></li>`; }).join("")}</ol>
+        ${r ? `<p class="score"><b>${sold}</b><span>${t(s.won)}</span><b>${r.people.length - sold}</b><span>${t(s.lost)}</span></p>` : ""}
+        <p class="foot">${r ? `${t(s.slow)} · ` : ""}${t(s.small)}</p>${ran(s, deck, r)}${opener(s, "data")}`;
+      },
+    },
+
+    twice: {
+      steps: 2,
+      html: (s, deck) => {
+        const r = run("duplicate");
+        return `<h2 class="big">${t(s.headline)}</h2><ol class="taps">${[...Array(20).keys()].map((i) => `<li style="--i:${i}">Pay</li>`).join("")}</ol>
+        <ul class="ones">${r ? lis(s.rows.map(([k, n]) => ({ n, v: r.made[k] })), (x) => `<b>${Number(x.v)}</b><span>${esc(x.n)}</span>`) : ""}</ul>${ran(s, deck, r)}`;
+      },
+    },
+
+    silent: {
+      steps: 3,
+      html: (s, deck) => `<h2 class="big">${t(s.headline)}</h2><p class="unk">${t(s.unknown)}</p><p class="again">${t(s.ask)}</p><p class="sure">${t(s.sure)}</p><ul class="zero">${lis(s.facts)}</ul><p class="foot">${t(s.small)}</p>${tags(s, deck)}`,
+    },
+
+    down: {
+      steps: 2,
+      html: (s, deck) => {
+        const r = run("down");
+        return `<h2 class="big">${t(s.headline)}</h2>
+        <div class="stuck" style="--wait:${r ? r.aiSeconds : 0}s;--to:${r ? Math.round(r.aiSeconds) : 0}"><b>${t(s.ai)}</b><i></i><p class="w1">${t(s.waiting)}</p><p class="w2">${t(s.closed)}</p>${r ? `<p class="secs"></p>` : ""}</div>${r && r.recovered ? `<p class="back">${t(s.back)}</p>` : ""}
+        <div class="flow"><p>${t(s.orders)}</p><ol>${r ? r.orders.map((ok, i) => `<li class="${ok ? "ok" : "no"}" style="--at:${((i + 1) / r.perSec).toFixed(2)}s"></li>`).join("") : ""}</ol>${r ? `<b>${r.orders.filter(Boolean).length} / ${r.orders.length}</b>` : ""}</div>
+        <p class="foot">${t(s.small)}</p>${ran(s, deck, r)}`;
+      },
+    },
+
+    lapse: {
+      steps: 2,
+      html: (s, deck) => {
+        const days = window.LAPSE || [], n = days.length;
+        return `<div class="woven">${days.map((d, i) => `<i style="--i:${i};--n:${n}"></i>`).join("")}</div>
+        <ol class="days">${days.map((d, i) => `<li style="--i:${i}"${i === n - 1 ? ' class="today1"' : ""}>${esc(d)}</li>`).join("")}</ol>
+        <p class="foot">${t(s.small)}</p>${tags(s, deck)}${opener(s, "diff")}`;
+      },
+    },
+
+    extra: {
+      steps: 1,
+      html: (s, deck) => `<h2>${t(s.q)}</h2><p class="one">${t(s.line)}</p>${s.state ? tags(s, deck) : ""}`,
+    },
+
     opening: {
       steps: 2,
       html: (s) => `
@@ -39,14 +107,14 @@
       html: (s, deck) => `
         <blockquote class="ask"><p>${t(s.question)}</p></blockquote>
         <div class="lead"><b>${t(s.lead)}</b><span class="split">${t(s.leadSplit)}</span><span class="gather">${t(s.leadGather)}</span></div>
-        <ol class="helpers">${s.helpers.map((h, i) => `
+        <ol class="helpers" style="--called:${s.called}">${s.helpers.slice(0, s.called).map((h, i) => `
           <li style="--i:${i};--s:${h.seconds}s"><i class="fill"></i>
             <h2>${t(h.name)}</h2>
             <ul>${h.looks.filter(known).map((l, k, a) => `<li style="--at:${((k + 0.75) / a.length).toFixed(3)}">${esc(l)}</li>`).join("")}</ul>
             <p class="state"><span class="on">${t(s.working)}</span><span class="off">${t(s.done)}</span></p>
           </li>`).join("")}</ol>
-        <section class="sheet"><p class="count"><b>${t(s.reportNumber)}</b><span>${t(s.reportTitle)}</span></p>
-          <ul>${s.report.filter(known).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+        <section class="sheet"><ol class="meet">${s.found.filter((x) => known(x.n)).map((x, i) => `<li style="--c:${x.at};--i:${i};--called:${s.called}"><b>${t(x.n).replace(/^([\d.,]+)(.*)$/, "$1<small>$2</small>")}</b><span>${t(x.t)}</span></li>`).join("")}</ol>
+          <p class="met">${t(s.met)}</p><p class="how">${t(s.small)}</p>
           <p class="closing">${t(s.closing)}</p></section>
         ${tags(s, deck)}`,
     },
@@ -71,7 +139,7 @@
         <h2 class="big">${t(s.headline)}</h2>
         <div class="pair"><i></i><i class="back"></i></div>
         <ol class="path">${lis(s.path)}</ol><p class="pathline">${t(s.pathLine)}</p>
-        <ul class="values">${lis(s.values)}</ul>${tags(s, deck)}${opener(s, "data")}`,
+        <ul class="values">${lis(s.values)}</ul>${tags(s, deck)}`,
     },
 
     rules: {
@@ -80,10 +148,11 @@
     },
 
     deadlock: {
-      steps: 2,
+      steps: (s) => (s.cancel ? 3 : 2),
       html: (s, deck) => `${dots(s.total, s.failed)}
         <div class="board"><p>${t(s.line)}</p><h2><span>${t(s.label)}</span><b class="was">${s.failed.toLocaleString("en")}</b><b class="now">${t(s.after)}</b></h2><p class="fix">${t(s.fix)}</p></div>
-        <p class="foot">${t(s.small)}</p>${tags(s, deck)}`,
+        <p class="foot">${t(s.small)}</p>
+        ${s.cancel ? `<div class="cancel"><ol>${[...Array(100).keys()].map((i) => `<li class="${i < Number(s.cancel.before) ? "bad" : ""}" style="--i:${i}"></li>`).join("")}</ol><div><p>${t(s.cancel.line)}</p><h2><span>${t(s.cancel.label)}</span><b class="c0">${t(s.cancel.before)}</b><b class="c1">${t(s.cancel.after)}</b></h2><p class="cfix">${t(s.cancel.fix)}</p></div><p class="foot">${t(s.cancel.small)}</p></div>` : ""}${tags(s, deck)}`,
     },
 
     inside: {
@@ -112,9 +181,7 @@
 
     trace: {
       steps: 2,
-      html: (s, deck) => `
-        <div class="tree"><p class="root">${t(s.root)}</p><ul>${lis(s.leaves)}</ul></div>
-        <ul class="keeps">${lis(s.keeps)}</ul><p class="facts">${s.facts.filter(known).map(esc).join(" · ")}</p>
+      html: (s, deck) => `<div class="screen"><img alt="" src="media/${esc(s.shot)}"></div>
         <p class="cap"><span>${t(s.capLabel)}</span><b>${t(s.cap)}</b></p>${tags(s, deck)}`,
     },
 
@@ -129,7 +196,7 @@
 
     makers: {
       steps: 2,
-      html: (s, deck) => `<ol class="roles">${lis(s.roles, (x) => `<span>${esc(x)}</span>`)}</ol><p class="person">${t(s.person)}</p><p class="line">${t(s.line)}</p>${tags(s, deck)}${opener(s, "diff")}`,
+      html: (s, deck) => `<ol class="roles">${lis(s.roles, (x) => `<span>${esc(x)}</span>`)}</ol><p class="person">${t(s.person)}</p><p class="line">${t(s.line)}</p>${tags(s, deck)}`,
     },
 
     journey: {

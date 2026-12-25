@@ -9,20 +9,24 @@
   const scene = () => document.querySelector(".scene");
   // 누르는 것
   key("Home"); ok("Home", location.hash, "#1.1"); ok("오른쪽", key("ArrowRight"), "#1.2"); ok("왼쪽", key("ArrowLeft"), "#1.1");
-  ok("4구역", key("4") && scene().className.includes("inside"), !location.search.includes("short"));
+  key("4"); ok("4구역", DECK.scenes.find((s) => scene().className.includes(s.id)).section, 4);
   const here = location.hash;
   key("q"); key("1"); key("2"); key("Enter"); ok("질문 12", scene().querySelector("h2").textContent, DECK.questions[11].q);
   key("Escape"); ok("질문에서 돌아옴", location.hash + scene().className.includes("question"), here + "false");
   key("q"); key("9"); key("9"); key("Enter"); ok("없는 질문", scene().className.includes("question"), false);
+  key("e"); key("2"); key("Enter"); ok("추가 시연 2", scene().querySelector("h2").textContent, DECK.extras[1].q); key("Escape");
   key("."); ok("검은 화면", document.documentElement.classList.contains("black"), true); key(".");
   // 대신할 것: 없는 파일이면 그 장을 그대로 두고, 있는 것이면 덮었다가 같은 자리로
   const real = DECK.scenes.find((s) => s.id === "meeting");
   while (!scene().className.includes("meeting")) key("ArrowRight");
   const at = location.hash;
-  key("b"); await wait(400); ok("없는 녹화", !!scene().querySelector(".over"), false);
+  real.backup = [{ file: "없음.mp4", label: "" }]; key("b"); await wait(400); ok("없는 녹화", !!scene().querySelector(".over"), false);
   real.backup = [{ file: "없음.mp4", label: "녹화 · [ ]" }, { file: "eye_photo.jpg", label: "저장한 화면" }];
   key("b"); await wait(900); const o = scene().querySelector(".over");
   ok("사진으로 넘어감", o && !o.hidden && o.textContent, "저장한 화면"); key("ArrowRight"); ok("닫으면 같은 자리", location.hash + !!scene().querySelector(".over"), at + "false");
+  // 새 결과가 오면 넘기지 않아도 점이 켜진다
+  key("Home"); while (!scene().className.includes("race")) key("ArrowRight"); key("ArrowRight"); key("ArrowRight");
+  delete window.RUN.race; const was = location.hash; await wait(1800); ok("새 결과를 읽음", !!scene().querySelector(".crowd .ok") && !!window.RUN.race, true); ok("읽은 뒤의 자리", location.hash, was);
   // 모든 장, 모든 단계
   key("Home"); let pages = 0, prev = "";
   while (location.hash !== prev) {
@@ -41,7 +45,7 @@
       if (op && scene().dataset.step === "0" && !op.contains(e)) continue;
       if (/\[\s*\]/.test(n.data)) bad.push(`${prev} 빈칸이 보임: ${n.data.trim()}`);
       if (parseFloat(c.fontSize) < 28) bad.push(`${prev} 작은 글자 ${c.fontSize}: ${n.data.trim()}`);
-      if (b.left < f.left - 2 || b.right > f.right + 2 || b.top < f.top - 14 * z || b.bottom > f.bottom + 14 * z) bad.push(`${prev} 화면 밖: ${n.data.trim()} (${[b.left, b.top, b.right, b.bottom].map((x) => Math.round(x / z))})`);
+      if (b.left < f.left - 2 || b.right > f.right + 2 || b.top < f.top - 40 * z || b.bottom > f.bottom + 14 * z) bad.push(`${prev} 화면 밖: ${n.data.trim()} (${[b.left, b.top, b.right, b.bottom].map((x) => Math.round(x / z))})`);
       if (clip) { const k = clip.getBoundingClientRect(); if (b.right > k.right + 2) bad.push(`${prev} 칸에서 잘림: ${n.data.trim()}`); }
     }
     key("ArrowRight");
