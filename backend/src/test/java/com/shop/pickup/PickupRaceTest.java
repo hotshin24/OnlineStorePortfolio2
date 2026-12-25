@@ -456,6 +456,30 @@ class PickupRaceTest {
         }
     }
 
+    private Object confirmDirect(long orderItem, int qty, long ver) {
+        return returns.confirm(orderItem, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(qty, qty, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 12, 0), LocalDate.of(2026, 12, 11), "직접 부침", ver, true));
+    }
+
+    @Test
+    @DisplayName("회수 요청 취소 ∥ 고객이 직접 부친 상품의 확인: 회수로 오는 중이면 거절, 취소된 뒤에만 되고, 산 수량보다 많이 반품되지 않는다 (D23-18)")
+    void cancelAndDirect() throws Exception {
+        for (int n = 0; n < TIMES; n++) {
+            Made m = made(2);
+            book(m, 2);
+            clock.set(LocalDateTime.of(2026, 12, 11, 12, 0));
+            long orderItem = num("SELECT oi.ORDER_ITEM_ID FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
+            long ov = num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItem), rv = ver(request(m));
+            assertThatThrownBy(() -> admin(() -> confirmReturn(orderItem, 1, ov))).as("아직 세지 않음").isInstanceOf(BusinessException.class);
+            assertThatThrownBy(() -> admin(() -> confirmDirect(orderItem, 1, ov))).as("두 벌 모두 택배로 오는 중").isInstanceOf(BusinessException.class);
+            List<String> r = race(() -> requests.cancel(m.requestId(), "직접 부침", rv), () -> confirmDirect(orderItem, 2, ov));
+            boolean canceled = request(m).get("PICKUP_REQUEST_STATUS_CD").equals("CANCELED");
+            long returned = num("SELECT RETURNED_QTY FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItem);
+            assertThat(returned).as(r.toString()).isEqualTo(r.get(1).equals("OK") ? 2 : 0);
+            assertThat(returned == 0 || canceled).as("택배로 오는 중인데 직접 부친 것으로 반품됨 " + r).isTrue();
+            assertThat(num("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL LIKE ?", "WITHDRAW:" + orderItem + ":%")).isEqualTo(returned / 2);
+        }
+    }
+
     // ---------------------------------------------------------------- 준비: 함께 시작
 
     /** 두 일을 동시에 시작해 결과(성공이면 OK, 아니면 오류 코드)를 모은다 */
