@@ -582,18 +582,29 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("예정일: 기준을 몰라 비어 있는 옛 상품은 자동으로 확정하지 않고, 고객은 직접 확정할 수 있다 (OC-397 답 전)")
-    void emptyDueWaits() {
-        Shipped s = shipped(1, 1);
+    @DisplayName("예정일: 기준을 몰라 비어 있는 옛 상품만 배송 완료 + 31일. 보통 상품과 섞인 배치에서 따로 확정되고 근거가 이력에 구분된다 (OC-397 A)")
+    void unknownBasisWaits31Days() {
+        Shipped old = shipped(1, 1);
         clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
-        deliver(s.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = NULL WHERE ORDER_ITEM_ID = ?", s.orderItemId());
-        clock.set(LocalDateTime.of(2027, 1, 30, 2, 0));
-        confirm.autoConfirm();
-        assertThat(status(s)).isEqualTo("DELIVERED");
-        assertThat(seen(s)).isNull();
-        ActorContext.runAs(Actor.member(MEMBER), () -> confirm.confirmByCustomer(MEMBER, s.orderNo(), s.orderItemNo()));
-        assertThat(status(s)).isEqualTo("PURCHASE_CONFIRMED");
+        deliver(old.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = NULL WHERE ORDER_ITEM_ID = ?", old.orderItemId());
+        assertThat(seen(old)).isEqualTo("2027-01-07");
+        clock.set(NOW);
+        Shipped normal = shipped(1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 30, 12, 0));
+        deliver(normal.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 29, 10, 0));
+        assertThat(due(normal)).isEqualTo("2027-01-06");
+
+        clock.set(LocalDateTime.of(2027, 1, 6, 2, 0));
+        assertThat(confirm.autoConfirm().successCnt).isEqualTo(1);
+        assertThat(status(normal)).isEqualTo("PURCHASE_CONFIRMED");
+        assertThat(status(old)).as("31일째 전날").isEqualTo("DELIVERED");
+        assertThat(itemHist(normal.orderItemId()).getLast().get("STATUS_CHANGE_REASON_CN")).isNull();
+        clock.set(LocalDateTime.of(2027, 1, 7, 2, 0));
+        assertThat(confirm.autoConfirm().successCnt).isEqualTo(1);
+        assertThat(status(old)).isEqualTo("PURCHASE_CONFIRMED");
+        assertThat(itemHist(old.orderItemId()).getLast()).containsEntry("STATUS_CHANGE_REASON_CN", PurchaseConfirmService.UNKNOWN_BASIS);
+        assertThat(due(old)).as("모르는 예정일을 지어내지 않는다").isNull();
     }
 
     // ---------------------------------------------------------------- 동시성 (IM-113 A)

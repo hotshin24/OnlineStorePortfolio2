@@ -1589,6 +1589,33 @@ class CustomerCancelReturnTest {
     }
 
     @Test
+    @DisplayName("교환이 진행 중이면 자동 구매 확정하지 않는다: 예정일이 있는 상품도, 기준을 몰라 31일을 기다린 옛 상품도. 신청이 끝나면 확정한다 (OC-397 A)")
+    void autoConfirmWaitsForExchange() {
+        Paid p = deliveredTwo();
+        clock.set(NOW);
+        Paid old = deliveredTwo();
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = NULL WHERE ORDER_ITEM_ID = ?", old.orderItemId());
+        clock.set(LocalDateTime.of(2026, 12, 13, 9, 0));
+        requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND");
+        requestReturn(old, 1, "SIMPLE_CHANGE_OF_MIND");
+        // 교환 신청 화면은 2차라, 반품 신청으로 만든 행을 교환으로 바꿔 본다. 배치는 유형을 가리지 않는다
+        assertThat(jdbc.update("UPDATE CLM_CLAIM SET CLAIM_TYPE_CD = 'EXCHANGE' WHERE ORDER_ID IN (?, ?) AND CLAIM_TYPE_CD = 'RETURN'", p.orderId(), old.orderId())).isEqualTo(2);
+        clock.set(LocalDateTime.of(2027, 1, 20, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(p)).isEqualTo("DELIVERED");
+        assertThat(status(old)).isEqualTo("DELIVERED");
+        jdbc.update("UPDATE CLM_CLAIM SET CLAIM_TYPE_CD = 'RETURN' WHERE ORDER_ID IN (?, ?)", p.orderId(), old.orderId());
+        for (Paid x : List.of(p, old)) {
+            String no = jdbc.queryForObject("SELECT CLAIM_NO FROM CLM_CLAIM WHERE ORDER_ID = ?", String.class, x.orderId());
+            ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, x.orderNo(), no));
+        }
+        clock.set(LocalDateTime.of(2027, 1, 21, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(p)).isEqualTo("PURCHASE_CONFIRMED");
+        assertThat(status(old)).isEqualTo("PURCHASE_CONFIRMED");
+    }
+
+    @Test
     @DisplayName("한 주문의 두 줄 가운데 한 줄만 반품 신청하면 다른 줄은 확정되고, 1개 반품이 끝나면 남은 것도 다음 배치에서 확정된다 (STB-59)")
     void autoConfirmPerItem() {
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null, "101동 1001호", "DOOR", null, null, null, null);
