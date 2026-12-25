@@ -412,6 +412,123 @@ class AccidentAndBasisTest {
         approvalChecksClean();
     }
 
+    // ---------------------------------------------------------------- 23번 독립 시험 (합치지 않는 가지)
+
+    @Test
+    @DisplayName("[23] 80,000원을 50,000원으로 낮춘 뒤 60,000원으로 올린다: 승인이 필요하면 승인을 요청할 수 있어야 하고, 필요 없으면 바로 바뀌어야 한다")
+    void raiseAfterLowering() {
+        long id = claimed(copyBox(), 80_000).accidentId();
+        assertThat(approve(OTHER, request(ADMIN, id, ask("CLAIM_AMOUNT_REDUCTION", 50_000, null)))).isEqualTo("APPROVED");
+        String direct, asked = "-";
+        try { admin(() -> money.changeClaim(SHIPMENT, id, 60_000, version(id))); direct = "OK"; } catch (BusinessException e) { direct = e.code().name(); }
+        if (direct.equals("ACCIDENT_APPROVAL_REQUIRED")) {
+            try { asked = admin(() -> approvals.request(SHIPMENT, id, ask("CLAIM_AMOUNT_REDUCTION", 60_000, null), version(id))).statusCd(); }
+            catch (BusinessException e) { asked = e.code().name(); } catch (RuntimeException e) { asked = e.getClass().getSimpleName() + " " + e.getMessage().replaceAll("(?s).*(Check constraint '[^']+').*", "$1"); }
+        }
+        System.out.println("[23] 낮춘 뒤 올리기: 바로 " + direct + ", 요청 " + asked);
+        assertThat(direct.equals("OK") || asked.equals("PENDING")).as(direct + " / " + asked).isTrue();
+    }
+
+    private String attempt(long who, Callable<?> c) {
+        try { admin(who, c); return "OK"; }
+        catch (BusinessException e) { return e.code().name(); }
+        catch (RowVersionConflictException e) { return "ROW_VERSION"; }
+        catch (RuntimeException e) { return "!! " + e.getClass().getSimpleName() + " " + String.valueOf(e.getMessage()).replaceAll("(?s).*(Check constraint '[^']+').*", "$1"); }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "[23] 사고 승인 무작위 {0}")
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16})
+    void approvalWalk(int seed) {
+        java.util.Random r = new java.util.Random(seed * 7_919L);
+        long[] who = {ADMIN, OTHER, 1, 12};
+        long id = claimed(copyBox(), 80_000).accidentId();
+        String money0 = jdbc.queryForObject("SELECT CONCAT((SELECT COUNT(*) FROM PAY_REFUND_REQUEST), ':', (SELECT COALESCE(SUM(NORMAL_QTY), 0) FROM INV_STOCK), ':', (SELECT COUNT(*) FROM INV_STOCK_LEDGER))", String.class);
+        long max = 80_000;
+        java.util.Set<Long> claimants = new java.util.HashSet<>(List.of(ADMIN));
+        Map<String, Integer> did = new java.util.TreeMap<>();
+        List<String> odd = new ArrayList<>();
+        for (int step = 0; step < 70; step++) {
+            long me = who[r.nextInt(4)];
+            long amt = 10_000L * (1 + r.nextInt(9));
+            Map<String, Object> b = row(SHIPMENT, id);
+            long v = version(id), claim0 = n(b.get("COMPENSATION_CLAIM_AMT")), got0 = n(b.get("COMPENSATION_RECEIVED_AMT"));
+            List<Map<String, Object>> ps = jdbc.queryForList("SELECT * FROM DLV_ACCIDENT_APPROVAL_REQUEST WHERE WAYBILL_ACCIDENT_ID = ? AND APPROVAL_STATUS_CD = 'PENDING'", id);
+            Map<String, Object> p = ps.isEmpty() ? null : ps.getFirst();
+            int d = r.nextInt(100);
+            String what, got;
+            String[] st = new String[1];
+            if (d < 10) { what = "청구액"; got = attempt(me, () -> money.changeClaim(SHIPMENT, id, amt, v)); if (got.equals("OK")) { claimants.add(me); assertThat(amt).as("승인 없이 낮춤").isGreaterThan(claim0); max = Math.max(max, amt); } }
+            else if (d < 22) { what = "결정"; String code = List.of("APPROVED_FULL", "APPROVED_PARTIAL", "REJECTED").get(r.nextInt(3)); long ok = code.equals("APPROVED_FULL") ? claim0 : code.equals("REJECTED") ? 0 : Math.max(1, claim0 - 10_000);
+                got = attempt(me, () -> money.decide(SHIPMENT, id, code, ok, "까닭", NOW.minusHours(1), v)); }
+            else if (d < 26) { what = "이의"; got = attempt(me, () -> money.object(SHIPMENT, id, "다툼", NOW.minusMinutes(30), v)); }
+            else if (d < 36) { what = "받음"; long total = r.nextBoolean() ? n(b.get("COMPENSATION_APPROVED_AMT")) : amt; got = attempt(me, () -> money.received(SHIPMENT, id, total, NOW, v)); }
+            else if (d < 42) { what = "바로 끝냄"; String why = List.of("SETTLEMENT_CONFIRMED", "REJECTION_ACCEPTED", "CLAIM_WITHDRAWN").get(r.nextInt(3)); got = attempt(me, () -> money.close(SHIPMENT, id, why, "끝", v)); if (got.equals("OK")) assertThat(got0).as("승인 없이 덜 받고 끝냄").isGreaterThanOrEqualTo(max); }
+            else if (d < 72 || p == null) {
+                int t = r.nextInt(4);
+                what = "요청 " + List.of("낮추기", "덜 받기", "철회", "돌려주기").get(t);
+                var in = t == 0 ? ask("CLAIM_AMOUNT_REDUCTION", amt, null) : t == 1 ? ask("REDUCED_SETTLEMENT", got0, r.nextBoolean() ? "SETTLEMENT_CONFIRMED" : "REJECTION_ACCEPTED") : t == 2 ? ask("CLAIM_WITHDRAWAL", 0, "CLAIM_WITHDRAWN") : repay(amt / 2, "멀쩡함");
+                got = attempt(me, () -> approvals.request(SHIPMENT, id, in, v));
+            } else {
+                long q = n(p.get("ACCIDENT_APPROVAL_REQUEST_ID")), qv = n(p.get("ROW_VER")), by = n(p.get("REQUESTED_BY_ADMIN_USER_ID"));
+                String type = (String) p.get("APPROVAL_TYPE_CD");
+                if (d < 90) {
+                    got = attempt(me, () -> { st[0] = approvals.approve(q, "확인", qv).statusCd(); return null; });
+                    what = "승인 " + st[0];
+                    if ("APPROVED".equals(st[0])) {
+                        assertThat(me).as("자기 승인").isNotEqualTo(by);
+                        assertThat(claimants).as("청구한 사람의 승인").doesNotContain(me);
+                        if (type.equals("CLAIM_AMOUNT_REDUCTION")) { claimants.add(by); assertThat(n(row(SHIPMENT, id).get("COMPENSATION_CLAIM_AMT"))).isEqualTo(n(p.get("AGREED_AMT"))); }
+                        if (type.equals("COMPENSATION_REPAYMENT")) assertThat(row(SHIPMENT, id)).as("돌려주기는 사고를 바꾸지 않음").isEqualTo(b);
+                    } else if ("INVALIDATED".equals(st[0])) {
+                        assertThat(row(SHIPMENT, id)).as("무효면 그대로").isEqualTo(b);
+                        assertThat(n(p.get("ACCIDENT_ROW_VER"))).as("바뀌지 않았는데 무효").isNotEqualTo(v);
+                    }
+                } else if (d < 95) { what = "반려"; got = attempt(me, () -> approvals.reject(q, "안 됨", qv)); if (got.equals("OK")) assertThat(me).isNotEqualTo(by); }
+                else { what = "거둠"; got = attempt(me, () -> approvals.withdraw(q, null, qv)); if (got.equals("OK")) assertThat(me).isEqualTo(by); }
+            }
+            did.merge(what + (got.equals("OK") ? "" : " 거절"), 1, Integer::sum);
+            if (got.startsWith("!!")) odd.add("걸음 " + step + " " + what + " " + amt + " (청구 " + claim0 + ", 최대 " + max + "): " + got);
+            Map<String, Object> a = row(SHIPMENT, id);
+            if (!got.equals("OK")) assertThat(a).as("거절됐는데 바뀜: " + what).isEqualTo(b);
+            if (n(a.get("COMPENSATION_CLAIM_AMT")) < claim0) assertThat(what).as("청구액이 줄었다").isEqualTo("승인 APPROVED");
+            if ("CLOSED".equals(a.get("ACCIDENT_STATUS_CD")) && !"CLOSED".equals(b.get("ACCIDENT_STATUS_CD")) && n(a.get("COMPENSATION_RECEIVED_AMT")) < max) assertThat(what).as("덜 받고 끝났다").isEqualTo("승인 APPROVED");
+            long repaid = jdbc.queryForObject("SELECT COALESCE(SUM(AGREED_AMT), 0) FROM DLV_ACCIDENT_APPROVAL_REQUEST WHERE WAYBILL_ACCIDENT_ID = ? AND APPROVAL_TYPE_CD = 'COMPENSATION_REPAYMENT' AND APPROVAL_STATUS_CD = 'APPROVED'", Long.class, id);
+            assertThat(repaid).as("돌려준 합").isLessThanOrEqualTo(n(a.get("COMPENSATION_RECEIVED_AMT")));
+        }
+        System.out.println("[23] 사고 승인 seed " + seed + " " + row(SHIPMENT, id).get("ACCIDENT_STATUS_CD") + " " + did + (odd.isEmpty() ? "" : " 이상 " + odd));
+        approvalChecksClean();
+        assertThat(jdbc.queryForObject("SELECT CONCAT((SELECT COUNT(*) FROM PAY_REFUND_REQUEST), ':', (SELECT COALESCE(SUM(NORMAL_QTY), 0) FROM INV_STOCK), ':', (SELECT COUNT(*) FROM INV_STOCK_LEDGER))", String.class)).as("환불과 재고").isEqualTo(money0);
+        assertThat(odd).as("우리 오류가 아닌 오류").isEmpty();
+    }
+
+    private static long n(Object o) { return o == null ? 0 : ((Number) o).longValue(); }
+
+    @Test
+    @DisplayName("[23] 돌려주기 승인을 두 사람이 함께, 받은 금액 고치기와 덜 받기 승인이 함께: 합은 넘지 않고, 이미 바뀐 사고에는 승인이 무효다")
+    void approvalMeetsMoney() throws Exception {
+        Map<String, Integer> seen = new java.util.TreeMap<>();
+        for (int i = 0; i < 8; i++) {
+            long id = claimed(copyBox(), 80_000).accidentId();
+            admin(() -> money.decide(SHIPMENT, id, "APPROVED_PARTIAL", 40_000, null, NOW.minusHours(2), version(id)));
+            admin(() -> money.received(SHIPMENT, id, 40_000, NOW.minusHours(1), version(id)));
+            long q = request(OTHER, id, ask("REDUCED_SETTLEMENT", 40_000, "SETTLEMENT_CONFIRMED")), v = version(id), qv = n(approval(q).get("ROW_VER"));
+            CountDownLatch go = new CountDownLatch(1);
+            ExecutorService ex = Executors.newFixedThreadPool(2);
+            try {
+                Future<String> a = ex.submit(() -> { go.await(); return attempt(1, () -> approvals.approve(q, "확인", qv)); });
+                Future<String> b = ex.submit(() -> { go.await(); return attempt(ADMIN, () -> money.received(SHIPMENT, id, 30_000, NOW, v)); });
+                go.countDown();
+                String x = a.get(), y = b.get(), st = (String) approval(q).get("APPROVAL_STATUS_CD");
+                seen.merge(x + "/" + y + " " + st + " " + row(SHIPMENT, id).get("ACCIDENT_STATUS_CD"), 1, Integer::sum);
+                assertThat(x + y).doesNotContain("!!");
+                if (st.equals("APPROVED")) assertThat(row(SHIPMENT, id)).containsEntry("ACCIDENT_STATUS_CD", "CLOSED").containsEntry("COMPENSATION_RECEIVED_AMT", new java.math.BigDecimal(40_000));
+                else assertThat(row(SHIPMENT, id)).containsEntry("ACCIDENT_STATUS_CD", "COMPENSATION_DECIDED").containsEntry("COMPENSATION_RECEIVED_AMT", new java.math.BigDecimal(30_000));
+            } finally { ex.shutdownNow(); }
+        }
+        System.out.println("[23] 승인과 받은 금액의 겹침 " + seen);
+        approvalChecksClean();
+    }
+
     @Test
     @DisplayName("승인 대기 목록: 내가 결정할 수 있는 것에는 내가 요청했거나 청구한 사고가 없다. 증빙은 내용이 PDF나 사진인 파일만 받고 저장한 그대로 열린다")
     void approvalList() {
