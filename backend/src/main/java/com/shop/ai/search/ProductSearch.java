@@ -55,8 +55,11 @@ public class ProductSearch {
      * @param soldOut    다른 조건은 맞지만 품절인 수. soldOutHits는 고객이 달라고 했을 때만 찬다
      * @param options    0건이거나 고객에게 물어야 할 때 바꿀 수 있는 조건
      * @param categories 지금 상품이 있는 분류: 경로 → 이름
+     * @param notApplied 고객이 말했지만 적용하지 못한 조건의 이름
      */
-    public record Result(SearchState state, List<Condition> relaxed, int total, int remaining, List<Hit> hits, boolean exact, int soldOut, List<Hit> soldOutHits, List<Option> options, Map<String, String> categories) {
+    public record Result(SearchState state, List<Condition> relaxed, int total, int remaining, List<Hit> hits, boolean exact, int soldOut, List<Hit> soldOutHits, List<Option> options, Map<String, String> categories, List<String> notApplied) {
+        public Result telling(List<String> notes) { return new Result(state, relaxed, total, remaining, hits, exact, soldOut, soldOutHits, options, categories, List.copyOf(notes)); }
+
         /** 이 상품들을 보인 뒤에 남는 수 */
         public int remainingAfter(java.util.Collection<String> showing) {
             return remaining - (int) hits.stream().filter(h -> !h.seen && showing.contains(h.styleNo)).count();
@@ -105,7 +108,7 @@ public class ProductSearch {
         if (more) rows.removeIf(Hit::seen);
         else if (used.sort() == Sort.MATCH) rows.sort(Comparator.comparing(Hit::seen).thenComparing(Hit::liningOnly));   // 정렬을 골랐으면 그 차례를 지킨다
         return new Result(used, List.copyOf(relaxed), all.size(), remaining, List.copyOf(rows.subList(0, Math.min(limit, rows.size()))), !read.cut, sold.size(),
-                withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), options(read, used, all.isEmpty(), remove, change), categories());
+                withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), options(read, used, all.isEmpty(), remove, change), categories(), List.of());
     }
 
     private Read read(SearchState s) {

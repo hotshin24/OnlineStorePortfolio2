@@ -162,6 +162,59 @@ class FindToolsTest {
         for (String said : List.of("no more than 500,000 won", "50만 원 이하면 돼요", "50만원까지 볼게요")) assertThat(run(navy, said, "maxPrice", 500_000).conditions()).as(said).containsEntry("MAX_PRICE", "500000");
     }
 
+    private static SearchState after(Rows r) { return ((SearchAnswer.Turn) r.state()).result().state(); }
+
+    @Test
+    @DisplayName("STB-159: 모델이 조건을 빠뜨리거나 바꿔도 고객이 말한 것으로 찾는다. 조건 밖 상품은 없다")
+    void saidWins() {
+        for (Object[] given : new Object[][]{{}, {"colors", "NAVY"}, {"categories", "ACC/HAT"}, {"maxPrice", 3_000_000}, {"minPrice", 250_000}, {"colors", "BLACK,NAVY"}, {"materials", "WOOL"}, {"prefer", "COLOR,MATERIAL"}, {"sizes", "L"}, {"colors", "BLACK", "maxPrice", 250_000}}) {
+            Rows r = run(SearchState.EMPTY, "a black cotton coat in M, up to 250,000 won", given);
+            assertThat(r.conditions()).as(List.of(given).toString()).containsEntry("COLOR", "BLACK").containsEntry("MAX_PRICE", "250000").containsEntry("MATERIAL", "COTTON").containsEntry("SIZE", "M").containsEntry("CATEGORY", "OUTER/COAT").doesNotContainKey("MIN_PRICE");
+            assertThat(r.rows()).as(List.of(given).toString()).extracting(m -> m.get("styleNo")).containsExactly("MW26FWCT104", "MW26FWCT105", "MW26FWCT106");
+        }
+        assertThat(after(run(SearchState.EMPTY, "black coat, not MW26FWCT105")).excluded()).containsExactly("MW26FWCT105");
+        assertThat(run(SearchState.EMPTY, "not a black coat", "colors", "BLACK").conditions()).as("싫다는 색으로 찾지 않는다").doesNotContainKeys("COLOR", "COLOR (preferred)");
+        assertThat(run(SearchState.EMPTY, "예산은 상관없어요", "maxPrice", 300_000).conditions()).doesNotContainKey("MAX_PRICE");
+        assertThat(run(SearchState.EMPTY, "30만 원짜리 말고요", "maxPrice", 300_000).conditions()).doesNotContainKey("MAX_PRICE");
+    }
+
+    @Test
+    @DisplayName("STB-159: 뜻이 갈리면 넣지 않고 단추로 묻고, 거르지 못하는 말은 답에 적는다")
+    void askedOrTold() {
+        Rows r = run(SearchState.EMPTY, "30만 원짜리 오버핏 코트");
+        assertThat(r.conditions()).doesNotContainKey("MAX_PRICE");
+        assertThat(r.conditions()).containsEntry("cannotFilterBy", "Fit");
+        AiAnswer a = answer("{\"text\":\"Ok.\"}", r);
+        assertThat(a.choices().options()).extracting(SearchAnswer.Button::label, SearchAnswer.Button::count).containsExactly(org.assertj.core.groups.Tuple.tuple("Up to ₩300,000", 4));
+        assertThat(a.search().notApplied()).containsExactly("Fit");
+        assertThat(ProductSearchConversation.saved(saved(a))).as("저장했다 다시 읽어도 같은 조건").isEqualTo(a.search().state());
+    }
+
+    @Test
+    @DisplayName("STB-159: 이어진 대화에서도 새로 말한 조건을 모델이 빠뜨리지 못하고, 앞의 조건은 남는다")
+    void saidLater() {
+        SearchState s = SearchState.EMPTY.set(Kind.MAX_PRICE, List.of("300000"), true).set(Kind.COLOR, List.of("NAVY"), true);
+        assertThat(run(s, "검정 말고... 아니, 검정으로 보여 주세요").conditions()).as("부정이 섞이면 바꾸지 않고 묻는다").containsEntry("COLOR", "NAVY");
+        assertThat(run(s, "블랙으로 보여 주세요").conditions()).containsEntry("COLOR", "BLACK").containsEntry("MAX_PRICE", "300000");
+        assertThat(run(s, "up to 200,000 won please").conditions()).containsEntry("COLOR", "NAVY").containsEntry("MAX_PRICE", "200000");
+        assertThat(run(s, "black is fine too").conditions()).containsEntry("COLOR", "NAVY,BLACK");
+        assertThat(run(s, "", "more", "Y").conditions()).containsEntry("COLOR", "NAVY").containsEntry("MAX_PRICE", "300000");
+    }
+
+    @Test
+    @DisplayName("사진조건-1 A: 조건의 출처는 서버가 정한다. 글이 사진보다 먼저고, 글에 없는 종류와 색만 사진에서 온다")
+    void sources() {
+        java.util.function.Function<SearchState, Map<Kind, SearchState.Source>> of = s -> s.conditions().stream().collect(java.util.stream.Collectors.toMap(SearchState.Condition::kind, SearchState.Condition::source, (a, b) -> a));
+        Rows r = run(SearchState.EMPTY, "Like this, but in black and under ₩300,000.", "categories", "OUTER/COAT", "colors", "NAVY");   // 사진에서 남색 코트를 읽었다
+        assertThat(r.conditions()).containsEntry("COLOR", "BLACK").containsEntry("PRICE_BELOW", "300000").containsEntry("CATEGORY (preferred)", "OUTER/COAT");
+        assertThat(of.apply(after(r))).isEqualTo(Map.of(Kind.COLOR, SearchState.Source.MESSAGE, Kind.PRICE_BELOW, SearchState.Source.MESSAGE, Kind.CATEGORY, SearchState.Source.SUGGESTED));
+        tools.jackson.databind.node.ObjectNode a = (tools.jackson.databind.node.ObjectNode) saved(answer("{\"text\":\"Hi\"}", r));
+        assertThat(of.apply(ProductSearchConversation.saved(a))).as("사진이 없으면 모델의 짐작").containsEntry(Kind.CATEGORY, SearchState.Source.SUGGESTED);
+        a.putObject("imageFeatures").put("type", "COAT");
+        assertThat(of.apply(ProductSearchConversation.saved(a))).isEqualTo(Map.of(Kind.COLOR, SearchState.Source.MESSAGE, Kind.PRICE_BELOW, SearchState.Source.MESSAGE, Kind.CATEGORY, SearchState.Source.PHOTO));
+        assertThat(ProductSearchConversation.apply(SearchState.EMPTY, "SET", "COLOR", "BLACK").conditions().getFirst().source()).isEqualTo(SearchState.Source.CHOICE);
+    }
+
     @Test
     @DisplayName("대분류를 바꿔 달라고 하면 사이즈를 비우고 알린다. 모델이 짐작한 분류로는 필수 사이즈가 사라지지 않는다")
     void sizeAndCategory() {
