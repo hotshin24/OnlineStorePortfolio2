@@ -44,6 +44,8 @@ public class CodeAdminService {
     /** 사람의 승인이 필요한지를 가르는 기준값. 한 사람이 올렸다 내리면 승인을 피할 수 있어 Flyway로만 바꾼다 (CM-61 A) */
     static final Set<String> APPROVAL_CRITERIA = Set.of("STOCK_POLICY.STOCKTAKE_APPROVAL_QTY", "PRODUCT_POLICY.MAX_DISCOUNT_RATE_DEFAULT", "PAYMENT_POLICY.ADMIN_GRANT_APPROVAL_LIMIT_AMT");
     static final int REASON_MAX = 500;
+    /** 바꾸면 언제부터 적용되나: NEW_TRANSACTION 새 거래부터, NEXT_DECISION 다음 판단부터, EXISTING_RECORD 이미 쌓인 기록까지 (CM-59 A). 원본은 tools/pdfgen/util/policy_range.py */
+    static final Map<String, String> APPLY_SCOPE = applyScopes();
 
     private final CodeMapper mapper;
     private final CodeCache cache;
@@ -55,6 +57,19 @@ public class CodeAdminService {
         this.cache = cache;
         this.changeLog = changeLog;
         this.clock = clock;
+    }
+
+    private static Map<String, String> applyScopes() {
+        try (java.io.InputStream in = CodeAdminService.class.getResourceAsStream("/ops/policy_apply_scope.tsv")) {
+            Map<String, String> m = new LinkedHashMap<>();
+            for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+                String[] c = line.split("\t");
+                m.put(c[0] + "." + c[1], c[2]);
+            }
+            return Map.copyOf(m);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     /** 정책 그룹인가 (도메인 정책 그룹 {도메인}_POLICY, CM-15 A) */
@@ -121,7 +136,10 @@ public class CodeAdminService {
         m.put("useYn", v.useYn);
         boolean criterion = approvalCriterion(v);
         m.put("adminValueEditYn", criterion ? "N" : v.adminValueEditYn);
-        if (policyGroup(v.codeGroupCd)) m.put("editLockReasonCd", criterion ? "APPROVAL_CRITERION" : "N".equals(v.adminValueEditYn) ? "MIGRATION_ONLY" : null);
+        if (policyGroup(v.codeGroupCd)) {
+            m.put("editLockReasonCd", criterion ? "APPROVAL_CRITERION" : "N".equals(v.adminValueEditYn) ? "MIGRATION_ONLY" : null);
+            m.put("applyScopeCd", APPLY_SCOPE.get(v.codeGroupCd + "." + v.codeCd));   // 모르는 정책값이면 NULL (화면은 "확인되지 않음")
+        }
         String[] a = v.attrs();
         for (int i = 0; i < 5; i++) m.put("attr" + (i + 1) + "Val", a[i]);
         m.put("rowVer", v.rowVer);

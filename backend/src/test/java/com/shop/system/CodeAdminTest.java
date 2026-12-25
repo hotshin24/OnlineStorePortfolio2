@@ -128,6 +128,21 @@ class CodeAdminTest {
     }
 
     @Test
+    @DisplayName("정책값마다 언제부터 적용되는지가 응답에 있다: DB의 모든 정책값에 구분이 있고, 정책값이 아닌 코드에는 칸이 없다 (CM-59 A)")
+    void applyScope() {
+        List<String> none = new java.util.ArrayList<>();
+        java.util.Set<Object> kinds = new java.util.TreeSet<>();
+        for (String g : jdbc.queryForList("SELECT CODE_GROUP_CD FROM SYS_CODE_GROUP WHERE CODE_GROUP_CD LIKE '%\\_POLICY'", String.class))
+            for (Object o : (List<?>) codes.group(g).get("values")) {
+                Map<?, ?> v = (Map<?, ?>) o;
+                if (v.get("applyScopeCd") == null) none.add(g + "." + v.get("codeCd")); else kinds.add(v.get("applyScopeCd"));
+            }
+        assertThat(none).as("util/policy_range.py SCOPE에 더하고 다시 만든다").isEmpty();
+        assertThat(kinds).containsExactly("EXISTING_RECORD", "NEW_TRANSACTION", "NEXT_DECISION");
+        assertThat(((Map<?, ?>) ((List<?>) codes.group("POLICY_UNIT").get("values")).getFirst()).containsKey("applyScopeCd")).isFalse();
+    }
+
+    @Test
     @DisplayName("승인 기준은 어느 길로도 못 바꾸고(DB의 수정 허용을 Y로 돌려도), 정책값은 까닭이 없거나 501자면 거절하고 아무것도 남기지 않는다 (CM-61 A)")
     void approvalCriterionAndReason() {
         assertLocked("STOCK_POLICY", "STOCKTAKE_APPROVAL_QTY");
