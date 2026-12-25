@@ -3,6 +3,7 @@ package com.shop.promotion.service;
 import com.shop.common.persistence.RowVersions;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.member.service.MemberLockSupport;
 import com.shop.promotion.domain.PromotionRows.Coupon;
 import com.shop.promotion.domain.PromotionRows.Policy;
 import com.shop.promotion.mapper.PromotionMapper;
@@ -31,10 +32,12 @@ public class CouponOrderService {
     private static final Set<String> RELEASE_REASONS = Set.of("PAYMENT_EXPIRED", "PAYMENT_FAILED", "CANCELED_BEFORE_PAYMENT");
     private static final Set<String> RESTORE_REASONS = Set.of("ORDER_CANCELED", "ORDER_RETURNED");
 
+    private final MemberLockSupport members;
     private final PromotionMapper mapper;
     private final CouponRecorder recorder;
 
-    public CouponOrderService(PromotionMapper mapper, CouponRecorder recorder) {
+    public CouponOrderService(MemberLockSupport members, PromotionMapper mapper, CouponRecorder recorder) {
+        this.members = members;
         this.mapper = mapper;
         this.recorder = recorder;
     }
@@ -117,10 +120,15 @@ public class CouponOrderService {
         return n;
     }
 
-    /** 만료 배치: 잠근 뒤에도 사용 가능하고 만료가 지난 쿠폰만 만료로. 그 사이 주문이 예약했거나 회수됐으면 false */
+    /**
+     * 쿠폰의 상태를 바꾸면 회원 행이 공유로 잠긴다(회원 외래 키의 색인에 상태가 들어 있다). 주문은 회원 → 쿠폰 순이므로 여기서도 회원부터 잡는다 (D23-28).
+     * 예약·사용·해제·복원은 부르는 쪽이 회원 행을 먼저 잡는다.
+     * 만료 배치: 잠근 뒤에도 사용 가능하고 만료가 지난 쿠폰만 만료로. 그 사이 주문이 예약했거나 회수됐으면 false */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean expire(long couponId, long batchRunId, LocalDateTime now) {
-        for (Coupon c : lock(mapper.findCouponsByIds(Set.of(couponId))).coupons) {
+        List<Coupon> found = mapper.findCouponsByIds(Set.of(couponId));
+        members.lockShared(found.stream().map(c -> c.memberId).toList());
+        for (Coupon c : lock(found).coupons) {
             if (!"AVAILABLE".equals(c.couponStatusCd) || now.isBefore(c.expiresAt)) return false;
             c.batchRunId = batchRunId;
             change(c, "EXPIRED", "EXPIRED", null, null, "EXPIRED_COUPON_CNT", now);
