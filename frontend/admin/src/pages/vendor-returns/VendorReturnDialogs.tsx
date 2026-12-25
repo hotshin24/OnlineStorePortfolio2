@@ -5,7 +5,7 @@ import { FormDialog } from "../../components/ui/FormDialog";
 import { InfoList } from "../../components/ui/InfoList";
 import { label, VENDOR_RETURN_FAULT, VENDOR_RETURN_TYPE } from "../../config/codes";
 import { errorText } from "../../lib/errors";
-import { dateTime, nowLocal, num, won } from "../../lib/format";
+import { dateTime, isAmount, money, nowLocal, num } from "../../lib/format";
 import { fetchPurchaseOrder } from "../../lib/purchaseOrders";
 import { agreeReturn, approveReturn, cancelReturn, itemName, receivedBySupplier, settleReturn, useReturnAction, type Notice, type VendorReturnDetail } from "../../lib/vendorReturns";
 import form from "../../components/ui/Form.module.css";
@@ -61,7 +61,7 @@ export function ApproveReturnDialog({ r, onClose, onDone }: Base) {
   return (
     <FormDialog id="return-approve" title="업체 반품 승인" okText="승인" ok={!need || !!toNotice(n)} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => a.mutate(need ? toNotice(n) : null)}>
       <InfoList rows={[
-        ["협력사", r.supplierNm], ["상품", itemName(r)], ["종류", label(VENDOR_RETURN_TYPE, r.vendorReturnTypeCd)], ["돌려보낼 수량", `${num(r.returnQty)}장`], ["깎을 금액", won(r.deductionAmt)], ["책임", label(VENDOR_RETURN_FAULT, r.faultCd)],
+        ["협력사", r.supplierNm], ["상품", itemName(r)], ["종류", label(VENDOR_RETURN_TYPE, r.vendorReturnTypeCd)], ["돌려보낼 수량", `${num(r.returnQty)}장`], ["깎을 금액", money(r.deductionAmt, r.currencyCd)], ["책임", label(VENDOR_RETURN_FAULT, r.faultCd)],
         ["까닭", r.returnReasonCn], ["합의", dateTime(r.supplierAgreedAt)], ["작성", r.processedByAdminNm],
       ]} />
       <p className={form.notice}>{only ? "승인하면 바로 대금이 깎이고 되돌릴 수 없습니다." : "승인해도 재고와 대금은 아직 그대로입니다. 창고에서 내보낼 때 함께 줄어듭니다."}</p>
@@ -93,12 +93,12 @@ export function ReceivedDialog({ r, onClose, onDone }: Base) {
 export function SettleDialog({ r, onClose, onDone }: Base) {
   const [amt, setAmt] = useState("");
   const [n, setN] = useState<NoticeDraft>({ at: "", key: "", file: null });
-  const deduct = r.vendorReturnTypeCd !== "RETURN_REPLACE", next = amt.trim() === "" ? null : Number(amt), valid = amt.trim() === "" || /^\d{1,14}$/.test(amt.trim());
+  const deduct = r.vendorReturnTypeCd !== "RETURN_REPLACE", next = amt.trim() === "" ? null : Number(amt), valid = amt.trim() === "" || isAmount(amt, r.currencyCd);
   const need = valid && next !== null && next > r.deductionAmt && r.subcontractActAppliedYn === "Y";
   const a = useReturnAction((x: Notice | null) => settleReturn(r.vendorReturnNo, r.rowVer, next, x), () => onDone("차이를 정리하고 반품을 마쳤습니다."));
   return (
     <FormDialog id="return-settle" title="차이 정리하고 승인" okText="승인하고 마치기" ok={valid && (!need || !!toNotice(n))} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => a.mutate(need ? toNotice(n) : null)}>
-      <InfoList rows={[["창고에서 내보낸 수량", `${num(r.returnQty)}장`], ["협력사가 받은 수량", `${num(r.supplierReceivedQty)}장`], ["정리한 방법", r.qtyDifferenceResolutionCn ?? "-"], ["깎을 금액", next !== null && valid ? `${won(r.deductionAmt)} → ${won(next)}` : won(r.deductionAmt)]]} />
+      <InfoList rows={[["창고에서 내보낸 수량", `${num(r.returnQty)}장`], ["협력사가 받은 수량", `${num(r.supplierReceivedQty)}장`], ["정리한 방법", r.qtyDifferenceResolutionCn ?? "-"], ["깎을 금액", next !== null && valid ? `${money(r.deductionAmt, r.currencyCd)} → ${money(next, r.currencyCd)}` : money(r.deductionAmt, r.currencyCd)]]} />
       {deduct && <label className={form.field}><span>합의한 최종 금액 (바뀌지 않으면 비움)</span><input className={form.control} inputMode="numeric" maxLength={14} value={amt} onChange={(e) => setAmt(e.target.value)} aria-invalid={!valid || undefined} /></label>}
       <p className={form.small}>금액이 바뀌면 처음 차감 행을 되돌리고 새 행을 더합니다. 재고는 바뀌지 않습니다.</p>
       {need && <NoticeFields orderNo={r.purchaseOrderNo} value={n} onChange={setN} />}

@@ -9,6 +9,7 @@ import { num } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
 import { fetchSuppliers, roleText, SUPPLIER_KEYS } from "../../lib/suppliers";
 import { useSearchForm } from "../../lib/useSearchForm";
+import { SupplierTabs } from "./SupplierAccountCheckPage";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -25,6 +26,7 @@ export function SupplierListPage() {
   return (
     <>
       <h1 className={styles.title}>협력사</h1>
+      <SupplierTabs />
       <form className={styles.filters} aria-label="협력사 검색" onSubmit={sf.submit(refetch)}>
         <label className={form.field}>
           <span>이름 또는 업체 코드</span>

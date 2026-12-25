@@ -10,17 +10,18 @@ type Item = { skuNo: string; sizeCd: string; colorNm: string; styleNm: string };
 
 export type VendorReturnRow = Item & {
   vendorReturnNo: string; vendorReturnStatusCd: string; vendorReturnTypeCd: string; supplierVendorId: number; supplierNm: string; purchaseOrderNo: string; receiptNo?: Opt<string>; returnQty: number; supplierReceivedQty?: Opt<number>;
-  deductionAmt: number; agreedDeductionAmt?: Opt<number>; subcontractActAppliedYn: string; processedByAdminNm: string; approvedByAdminNm?: Opt<string>; approvedAt?: Opt<string>; createdAt: string; rowVer: number;
+  /** 금액의 통화 */ currencyCd?: Opt<string>; deductionAmt: number; agreedDeductionAmt?: Opt<number>; subcontractActAppliedYn: string; processedByAdminNm: string; approvedByAdminNm?: Opt<string>; approvedAt?: Opt<string>; createdAt: string; rowVer: number;
 };
 export type VendorReturnPage = { page: number; size: number; totalCnt: number; items: VendorReturnRow[] };
-export type VendorReturnLedger = { purchaseLedgerId: number; purchaseLedgerEventCd: string; krwAmt: number; occurredAt: string; supplierPaymentNo?: Opt<string> };
+export type VendorReturnLedger = { purchaseLedgerId: number; purchaseLedgerEventCd: string; currencyCd?: Opt<string>; foreignAmt?: Opt<number>; krwAmt: number; occurredAt: string; supplierPaymentNo?: Opt<string> };
 export type Disposal = { disposalNo: string; disposalStatusCd: string; carriedOutAt?: Opt<string>; stockLotNo?: Opt<string>; disposedQty: number; stockLedgerKeyVal?: Opt<string>; carriedOutByAdminNm?: Opt<string> };
 export type VendorReturnDetail = VendorReturnRow & {
   faultCd: string; returnReasonCn: string; supplierAgreedAt?: Opt<string>; cancelReasonCn?: Opt<string>; supplierReceivedAt?: Opt<string>; qtyDifferenceResolutionCn?: Opt<string>; differenceApprovedByAdminNm?: Opt<string>;
+  /** 외화만: 산 날(원장에 적는 환율)과 협력사가 동의한 날의 환율 (WC-451 조건부 A) */ purchaseRateVal?: Opt<number>; agreedRateVal?: Opt<number>;
   /** 볼 수 없는 사람의 응답에는 아래 셋이 없다 */ deductionConditionKeyVal?: Opt<string>; deductionNoticeIssuedAt?: Opt<string>; deductionNoticeFileYn?: string;
   disposal: Disposal[]; ledgers: VendorReturnLedger[]; statusHistory: { changedAt: string; beforeStatusCd?: Opt<string>; afterStatusCd: string; reasonCn?: Opt<string>; adminNm?: Opt<string> }[]; actions: Actions;
 };
-export type Returnable = Item & { deliveryReceiptId: number; receiptNo: string; receivedAt: string; receivedQty: number; failedQty: number; returnedQty: number; returnableQty: number; unitPriceAmt: number; deductibleAmt: number; subcontractActAppliedYn: string; supplierVendorId: number };
+export type Returnable = Item & { deliveryReceiptId: number; receiptNo: string; receivedAt: string; receivedQty: number; failedQty: number; returnedQty: number; returnableQty: number; unitPriceAmt: number; deductibleAmt: number; subcontractActAppliedYn: string; supplierVendorId: number; currencyCd?: Opt<string> };
 export type ReturnForm = { deliveryReceiptId: number; vendorReturnTypeCd: string; faultCd: string; returnReasonCn: string; returnQty: number; deductionAmt: number; replacementDueDt: Opt<string> };
 export type Notice = { issuedAt: string; conditionKey: string; file: File };
 export type CarryOutRow = Item & { vendorReturnNo: string; vendorReturnTypeCd: string; supplierNm: string; purchaseOrderNo: string; receiptNo: string; warehouseId: number; returnQty: number; returnReasonCn: string; approvedAt: string; rowVer: number };

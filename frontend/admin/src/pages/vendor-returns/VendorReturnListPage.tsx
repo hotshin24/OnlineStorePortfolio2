@@ -5,7 +5,7 @@ import { LoadingRow } from "../../components/ui/Loading";
 import { Pagination } from "../../components/ui/Pagination";
 import { label, VENDOR_RETURN_STATUS, VENDOR_RETURN_TYPE } from "../../config/codes";
 import { errorText } from "../../lib/errors";
-import { num, won } from "../../lib/format";
+import { money, num } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
 import { fetchSuppliers } from "../../lib/suppliers";
 import { useSearchForm } from "../../lib/useSearchForm";
@@ -57,7 +57,7 @@ export function VendorReturnListPage() {
             ) : data.items.length === 0 ? <tr><td colSpan={COLS} className={table.empty}>조건에 맞는 업체 반품이 없습니다.</td></tr> : data.items.map((r) => (
               <tr key={r.vendorReturnNo}>
                 <td className={table.nowrap}><Link to={`/vendor-returns/${r.vendorReturnNo}`}>{r.vendorReturnNo}</Link></td><td>{r.supplierNm}</td><td className={table.nowrap}><Link to={`/purchase-orders/${r.purchaseOrderNo}`}>{r.purchaseOrderNo}</Link></td>
-                <td>{itemName(r)}</td><td className={table.nowrap}>{label(VENDOR_RETURN_TYPE, r.vendorReturnTypeCd)}</td><td className={table.num}>{num(r.returnQty)} / {num(r.supplierReceivedQty)}</td><td className={table.num}>{won(r.agreedDeductionAmt ?? r.deductionAmt)}</td>
+                <td>{itemName(r)}</td><td className={table.nowrap}>{label(VENDOR_RETURN_TYPE, r.vendorReturnTypeCd)}</td><td className={table.num}>{num(r.returnQty)} / {num(r.supplierReceivedQty)}</td><td className={table.num}>{money(r.agreedDeductionAmt ?? r.deductionAmt, r.currencyCd)}</td>
                 <td className={table.nowrap}>{r.processedByAdminNm}</td><td className={table.nowrap}><span className={table.badge}>{label(VENDOR_RETURN_STATUS, r.vendorReturnStatusCd)}</span>{qtyDiffers(r) && <span className={table.badgeStrong}>수량 다름</span>}</td>
               </tr>
             ))}
