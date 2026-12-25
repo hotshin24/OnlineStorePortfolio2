@@ -55,7 +55,7 @@ public class AiCatalog {
     public static final Map<String, String> TOOL_NAMES = Map.ofEntries(Map.entry("today_todo", "오늘 할 일"), Map.entry("supply_deadlines", "공급 기한"), Map.entry("shipment_stalls", "출고 지연"),
             Map.entry("hold_reasons", "주문 보류"), Map.entry("payment_exceptions", "결제 예외"), Map.entry("stock_search", "재고"), Map.entry("batch_run", "배치 실행 결과"), Map.entry("batch_runs", "배치 실행 이력"),
             Map.entry("stock_exceptions", "재고 예외"), Map.entry("recon_runs", "재고 대사"), Map.entry("sales_stat", "매출 통계"), Map.entry("product_stat", "상품 통계"), Map.entry("member_stat", "가입·탈퇴 통계"),
-            Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"),
+            Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("simulate_sales", "전체 매출 시뮬레이션"), Map.entry("simulate_product", "상품 시뮬레이션"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"),
             Map.entry("styles", "상품 목록"), Map.entry("style_info", "상품 등록 내용"), Map.entry("scan_copy", "상품 문구 점검"), Map.entry("check_notice", "상품 고시 점검"),
             Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"));
 
@@ -85,10 +85,11 @@ public class AiCatalog {
     private final SizeTools sizes;
     private final AdReviewChecks review;
     private final FindTools find;
+    private final SimulationTools simulation;
 
     public AiCatalog(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks,
                      BatchAdminService batches, StockExceptionService exceptions, StatService stats, StatProperties statProps, PriceChangeService prices,
-                     StyleAdminService styles, ProductQueryService products, com.shop.ai.search.ProductSearch search, CodeCache codes, Clock clock) {
+                     StyleAdminService styles, ProductQueryService products, com.shop.ai.search.ProductSearch search, com.shop.stat.service.SimulationService simulation, CodeCache codes, Clock clock) {
         this.operations = new OperationsTools(home, supply, queries, payments, stocks, codes);
         this.batches = new BatchTools(batches, exceptions, guides(), codes, clock);
         this.stats = new StatTools(stats, statProps, codes, clock);
@@ -97,6 +98,7 @@ public class AiCatalog {
         this.sizes = new SizeTools(products, codes);
         this.review = new AdReviewChecks(styles, products, prices, codes, clock);
         this.find = new FindTools(products, search);
+        this.simulation = new SimulationTools(simulation);
     }
 
     public static String step(String progress, boolean forAdmin) {
@@ -113,12 +115,13 @@ public class AiCatalog {
     public Map<String, AiDefinition> definitions(String vendor) {
         List<AiTool> forOperations = new ArrayList<>(operations.all());
         forOperations.add(stats.all().stream().filter(t -> t.name().equals("sales_stat")).findFirst().orElseThrow());
-        List<AiTool> forDraft = styles.all(), forStats = stats.all();
+        List<AiTool> forDraft = styles.all(), forStats = stats.all(), forSimulation = simulation.all();
         Map<String, AiDefinition> m = new LinkedHashMap<>();
         for (AiDefinition d : List.of(
                 admin("OPERATIONS_ASSISTANT", "운영 도우미", List.of("오늘 급한 일부터 알려 주세요.", "공급 기한이 지난 주문이 있나요?", "품절된 재고를 보여 주세요."), forOperations, readMenus(forOperations), Map.of(), 60_000, 6_000, vendor),
                 admin("DAILY_CHECK_EXPLAINER", "매일 검증 해설", List.of("이 실행 결과를 설명해 주세요.", "어젯밤 실패한 작업이 있나요?"), batches.all(), List.of("SYS_BATCH:READ"), Map.of(), 48_000, 6_000, vendor),
                 admin("SALES_ANALYST", "매출 분석", List.of("지난 7일 매출을 앞 기간과 비교해 주세요.", "많이 팔린 상품을 알려 주세요."), forStats, readMenus(forStats), Map.of(), 40_000, 6_000, vendor),
+                admin("BUSINESS_SIMULATOR", "경영 시뮬레이터", List.of("세 안을 견줘 주세요.", "빠뜨린 점이 있나요?"), forSimulation, readMenus(forSimulation), Map.of(), 24_000, 3_000, vendor),
                 admin("PRICE_REVIEW", "가격 결재 도우미", List.of("이 요청에서 확인할 점을 정리해 주세요.", "내가 결재할 요청이 있나요?"), prices.all(), List.of("PRD_PRICE_CHANGE:READ"), Map.of(), 32_000, 4_000, vendor),
                 admin("PRODUCT_DRAFT", "상품 등록 도우미", List.of("빠진 항목을 알려 주세요.", "요약 설명 초안을 써 주세요."), forDraft, List.of("PRD_STYLE:WRITE"), DRAFTS, 32_000, 8_000, vendor),
                 review("AD_LABEL_REVIEW", "표시·광고 점검", List.of("이 상품의 문구, 고시, 할인 표시를 점검해 주세요."), review.all(), vendor),

@@ -166,3 +166,19 @@ totalCount	맞는 상품	개
 remainingCount	남은 상품	개
 candidateCount	후보	개
 soldOutCount	품절	개
+qtyChangeRt	주문량 변화 (가정)	%
+projectedQty	예상 수량 (가정)	개
+projectedSalesAmt	예상 상품 판매가 합계 (가정)	원
+salesDiffRt	기준값과의 차이 비율	%
+salesDiffAmt	기준값과의 차이	원
+discountGivenAmt	할인으로 덜 받는 금액	원
+stockLimitedAmt	지금 재고로 팔 수 있는 금액	원
+breakEvenRt	매출이 그대로이려면 필요한 주문 증가	%
+afterCostAmt	원가를 뺀 금액 (가정)	원
+newPrices	컬러별 새 판매가	
+firstSoldOut	가장 먼저 떨어지는 사이즈	
+firstSoldOutDt	떨어지는 날	
+baseAmt	지금 판매가로 다시 곱한 기준값	원
+priceChangeAmt	그동안의 가격 변화	원
+listPrice	정가	원
+baseAfterCostAmt	기준값에서 원가를 뺀 금액 (가정)	원

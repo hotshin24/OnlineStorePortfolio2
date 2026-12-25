@@ -418,7 +418,8 @@ class AiBusinessToolTest {
         all.addAll(new StyleTools(styles, codes).all());
         all.addAll(new AdReviewChecks(styles, products, prices, codes, CLOCK).all());
         all.addAll(new SizeTools(products, codes).all());
-        assertThat(all).hasSize(15).extracting(AiTool::name).doesNotHaveDuplicates();
+        all.addAll(new com.shop.ai.agent.SimulationTools(null).all());
+        assertThat(all).hasSize(17).extracting(AiTool::name).doesNotHaveDuplicates();
         for (AiTool t : all) {
             java.util.Set<String> own = t.fields();
             assertThat(AgentTexts.labels().keySet()).as(t.name()).containsAll(own);
@@ -427,7 +428,7 @@ class AiBusinessToolTest {
         }
         assertThat(all).filteredOn(t -> t.menu() == null).extracting(AiTool::name).containsExactlyInAnyOrder("product_info", "closest_size", "compare_products");
         assertThat(all).filteredOn(t -> t.menu() != null && t.menu().startsWith("PRD_")).hasSize(8).allMatch(t -> t.scope() == AiTool.Scope.BRAND);
-        assertThat(all).filteredOn(t -> !t.readOnly()).extracting(AiTool::name).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat");
+        assertThat(all).filteredOn(t -> !t.readOnly()).extracting(AiTool::name).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat", "simulate_sales");
     }
 
     @Test
@@ -435,8 +436,8 @@ class AiBusinessToolTest {
     void promptsMatchTools() {
         java.util.Set<String> names = new java.util.HashSet<>(java.util.Set.of("find_products", "search_docs", "read_doc", "give_up"));
         for (List<AiTool> l : List.of(stat(500), new PriceTools(prices, styles, codes, CLOCK).all(), new StyleTools(styles, codes).all(), new SizeTools(products, codes).all(),
-                new com.shop.ai.agent.OperationsTools(null, null, null, null, null, null).all(), new com.shop.ai.agent.BatchTools(null, null, Map.of(), null, null).all())) l.forEach(t -> names.add(t.name()));
-        for (String a : List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "PRODUCT_FINDER", "SIZE_HELPER", "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "VIRTUAL_CUSTOMER"))
+                new com.shop.ai.agent.OperationsTools(null, null, null, null, null, null).all(), new com.shop.ai.agent.BatchTools(null, null, Map.of(), null, null).all(), new com.shop.ai.agent.SimulationTools(null).all())) l.forEach(t -> names.add(t.name()));
+        for (String a : List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "BUSINESS_SIMULATOR", "PRODUCT_FINDER", "SIZE_HELPER", "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "VIRTUAL_CUSTOMER"))
             assertThat(java.util.regex.Pattern.compile("\\b[a-z]+(?:_[a-z]+)+\\b").matcher(AgentTexts.system(a)).results().map(java.util.regex.MatchResult::group).toList()).as(a).isSubsetOf(names);
         assertThat(StyleTools.DRAFTS).hasSize(5).allSatisfy((k, f) -> assertThat(AgentTexts.system("PRODUCT_DRAFT")).contains(k + "(" + f.label() + ") " + f.maxLength()));
     }
