@@ -226,6 +226,49 @@ read = lambda f: open(f, encoding='utf-8').read()
 fail = []
 
 
+# 승인 기록 (WC-457 A). 비밀키는 서버에만 있어 확인 값은 뜻이 없는 가짜 64자이고, 테스트 자료(rows.py)에는 넣지 않는다. 사례가 상태를 바꾼 뒤의 값에 맞춰 만든다
+def _proof(tab, pk, who, cond, steps):
+    out = ''
+    for i, (kind, sts) in enumerate(steps, 1):
+        mac = lambda n: f"SHA2(CONCAT('{tab}', x.{pk}, '-', {n}), 256)"
+        out += (f" INSERT INTO SYS_ADMIN_ACTION_LOG (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ROW_ID, REQUEST_IP, RESULT_CD, REFERENCE_JSON, CREATED_BY_TYPE_CD, CREATED_BY)"
+                f" SELECT '2026-12-24 10:00:00', COALESCE(x.{who}, 1), 'STATUS_CHANGE', 'SCM_SUPPLIER_PAYMENT', '{tab}', x.{pk}, '127.0.0.1', 'SUCCESS', JSON_OBJECT('proof', JSON_OBJECT('kind', '{kind}', 'seq', {i}, 'keyVer', 'T1', 'prev', {mac(i - 1) if i > 1 else 'NULL'}, 'at', '2026-12-24T10:00:00', 'mac', {mac(i)})), 'ADMIN', '1'"
+                f" FROM {tab} x WHERE {cond} AND x.{tab[4:]}_STATUS_CD IN ({', '.join(repr(x) for x in sts)});")
+    return out
+_SENT = ['SENDING', 'RESULT_UNKNOWN', 'FAILED', 'PAID', 'RECONCILED']
+_BA, _PAY, _LOG = 'SCM_SUPPLIER_BANK_ACCOUNT', 'SCM_SUPPLIER_PAYMENT', 'SYS_ADMIN_ACTION_LOG'
+PROOF = (_proof(_BA, 'SUPPLIER_BANK_ACCOUNT_ID', 'APPROVED_BY_ADMIN_USER_ID', 'x.APPROVED_AT IS NOT NULL', [('ACCOUNT_APPROVED', ['APPROVED', 'SUSPENDED', 'ENDED'])])
+         + _proof(_BA, 'SUPPLIER_BANK_ACCOUNT_ID', 'APPROVED_BY_ADMIN_USER_ID', 'x.APPROVED_AT IS NOT NULL', [('X', []), ('ACCOUNT_SUSPENDED', ['SUSPENDED'])]).replace("IN ()", "IN ('')")
+         + _proof(_BA, 'SUPPLIER_BANK_ACCOUNT_ID', 'APPROVED_BY_ADMIN_USER_ID', 'x.APPROVED_AT IS NOT NULL', [('X', []), ('ACCOUNT_ENDED', ['ENDED'])]).replace("IN ()", "IN ('')")
+         + _proof(_PAY, 'SUPPLIER_PAYMENT_ID', 'APPROVED_BY_ADMIN_USER_ID', "x.SUPPLIER_PAYMENT_TYPE_CD <> 'NETTING'", [('PAYMENT_REQUESTED', ['REQUESTED', 'APPROVED'] + _SENT), ('PAYMENT_APPROVED', ['APPROVED'] + _SENT), ('PAYMENT_STARTED', _SENT)]) + '\n')
+_LAST = lambda tab: f"SET @p = (SELECT MAX(ADMIN_ACTION_LOG_ID) FROM {_LOG} WHERE TARGET_TABLE_NM = '{tab}' AND JSON_CONTAINS_PATH(REFERENCE_JSON, 'one', '$.proof')), @a = (SELECT MIN(SUPPLIER_BANK_ACCOUNT_ID) FROM {_BA} WHERE SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'APPROVED'); SET @r = (SELECT TARGET_ROW_ID FROM {_LOG} WHERE ADMIN_ACTION_LOG_ID = @p); "
+_J = lambda expr, tab=_PAY: _LAST(tab) + f"UPDATE {_LOG} SET REFERENCE_JSON = {expr} WHERE ADMIN_ACTION_LOG_ID = @p;"
+_COPY = lambda kind, mac="REPEAT('a', 64)", key="'T1'", tab=_BA, row='@a': (_LAST(tab) + f"INSERT INTO {_LOG} (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ROW_ID, REQUEST_IP, RESULT_CD, REFERENCE_JSON, CREATED_BY_TYPE_CD, CREATED_BY)"
+    f" SELECT LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ROW_ID, REQUEST_IP, RESULT_CD, JSON_OBJECT('proof', JSON_OBJECT('kind', '{kind}', 'seq', JSON_VALUE(REFERENCE_JSON, '$.proof.seq' RETURNING SIGNED) + 1, 'keyVer', {key}, 'prev', JSON_VALUE(REFERENCE_JSON, '$.proof.mac'), 'at', '2026-12-24T11:00:00', 'mac', {mac})), 'ADMIN', '1'"
+    f" FROM {_LOG} WHERE TARGET_TABLE_NM = '{tab}' AND TARGET_ROW_ID = {row} AND JSON_CONTAINS_PATH(REFERENCE_JSON, 'one', '$.proof') ORDER BY ADMIN_ACTION_LOG_ID DESC LIMIT 1;")
+_STOP = f" UPDATE {_BA} SET SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'SUSPENDED' WHERE SUPPLIER_BANK_ACCOUNT_ID = @a;"
+# 승인 기록을 먼저 만든 뒤에 고치는 사례
+PROOF_BREAK = [
+ ('승인 기록 한 줄을 지움', _LAST(_PAY) + f"DELETE FROM {_LOG} WHERE TARGET_TABLE_NM = '{_PAY}' AND TARGET_ROW_ID = @r AND JSON_VALUE(REFERENCE_JSON, '$.proof.kind') = 'PAYMENT_REQUESTED';", 'PROOF_CHAIN'),
+ ('앞 기록의 확인 값을 바꿈', _J("JSON_SET(REFERENCE_JSON, '$.proof.prev', REPEAT('b', 64))"), 'PROOF_CHAIN'),
+ ('첫 기록이 1번이 아님', _LAST(_BA) + f"UPDATE {_LOG} SET REFERENCE_JSON = JSON_SET(REFERENCE_JSON, '$.proof.seq', JSON_VALUE(REFERENCE_JSON, '$.proof.seq' RETURNING SIGNED) + 1) WHERE TARGET_TABLE_NM = '{_BA}' AND TARGET_ROW_ID = @a;", 'PROOF_CHAIN'),
+ ('승인 기록에 확인 값이 없음', _J("JSON_SET(REFERENCE_JSON, '$.proof.mac', CAST('null' AS JSON), '$.proof.keyVer', CAST('null' AS JSON))"), 'PROOF_CHAIN'),
+ ('확인 값이 64자가 아님', _J("JSON_SET(REFERENCE_JSON, '$.proof.mac', 'abc')"), 'PROOF_CHAIN'),
+ ('계좌의 기록에 지급의 종류를 적음', _J("JSON_SET(REFERENCE_JSON, '$.proof.kind', 'PAYMENT_STARTED')", _BA), 'PROOF_CHAIN'),
+ ('승인된 계좌의 기록을 모두 지움', _LAST(_BA) + f"DELETE FROM {_LOG} WHERE TARGET_TABLE_NM = '{_BA}' AND TARGET_ROW_ID = @a;", 'ACCOUNT_PROOF_STATE'),
+ ('멈춘 기록이 있는데 계좌는 승인 상태로 되돌림', _COPY('ACCOUNT_SUSPENDED'), 'ACCOUNT_PROOF_STATE'),
+ ('기록 없이 계좌를 멈춤', _LAST(_BA) + _STOP, 'ACCOUNT_PROOF_STATE'),
+ ('치른 지급의 기록을 모두 지움', _LAST(_PAY) + f"DELETE FROM {_LOG} WHERE TARGET_TABLE_NM = '{_PAY}' AND TARGET_ROW_ID = @r;", 'PAYMENT_PROOF_STATE'),
+ ('송금을 시작한 기록만 지움', _LAST(_PAY) + f"DELETE FROM {_LOG} WHERE ADMIN_ACTION_LOG_ID = @p;", 'PAYMENT_PROOF_STATE'),
+ ('치른 지급에 되돌린 기록이 뒤에 붙음', _COPY('PAYMENT_CLEARED', tab=_PAY, row='@r'), 'PAYMENT_PROOF_STATE'),
+ ('계좌의 승인자를 다른 관리자로 고침', _LAST(_BA) + f"UPDATE {_LOG} SET ADMIN_USER_ID = 7777 WHERE TARGET_TABLE_NM = '{_BA}' AND TARGET_ROW_ID = @a;", 'PROOF_ADMIN'),
+ ('지급의 승인 기록이 다른 관리자의 것', _LAST(_PAY) + f"UPDATE {_LOG} SET ADMIN_USER_ID = 7777 WHERE TARGET_TABLE_NM = '{_PAY}' AND TARGET_ROW_ID = @r;", 'PROOF_ADMIN'),
+ ('기록이 가리키는 지급이 없음', _LAST(_PAY) + f"UPDATE {_LOG} SET TARGET_ROW_ID = 99999999 WHERE TARGET_TABLE_NM = '{_PAY}' AND TARGET_ROW_ID = @r;", 'PROOF_TARGET_GONE'),
+ ('비밀키가 없는 동안 계좌를 멈춤 (알림)', _COPY('ACCOUNT_SUSPENDED', 'NULL', 'NULL') + _STOP, 'NOTICE_PROOF_WITHOUT_KEY')]
+PROOF_GOOD = [('기록을 남기고 계좌를 멈춤', _COPY('ACCOUNT_SUSPENDED') + _STOP),
+ ('승인 기록이 아닌 작업 로그와 실패한 작업', _LAST(_PAY) + f"UPDATE {_LOG} SET RESULT_CD = RESULT_CD WHERE ADMIN_ACTION_LOG_ID = @p; INSERT INTO {_LOG} (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ROW_ID, REQUEST_IP, RESULT_CD, REFERENCE_JSON, CREATED_BY_TYPE_CD, CREATED_BY) SELECT LOGGED_AT, 9, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ROW_ID, REQUEST_IP, 'FAILED', REFERENCE_JSON, 'ADMIN', '9' FROM {_LOG} WHERE ADMIN_ACTION_LOG_ID = @p;")]
+
+
 def bad(x): fail.append(x); print('   ×', x)
 
 
@@ -299,8 +342,9 @@ def money(m, db, fs):
     sql, n, _w, _m, _l = VN.rows_sql(columns(fs)); _o, e = m.run(sql, db=db, force=True)
     if e: return bad(f'테스트 행을 넣지 못함: {e[0]}')
     chk = 'SET NAMES utf8mb4;\n' + read(SQL)
-    def hits(before=''):
-        o, e = m.run(before + chk + 'ROLLBACK;\n', db=db)
+    T = 'SET NAMES utf8mb4; START TRANSACTION;\n'
+    def hits(before=T, after=''):   # 승인 기록은 사례가 고친 상태에 맞춰 만들고, 기록을 고치는 사례(after)는 그 뒤에 한다
+        o, e = m.run(before + PROOF + after + chk + 'ROLLBACK;\n', db=db)
         return {x.split('\t')[0]: int(x.split('\t')[1]) for x in o.splitlines()}, e
     r, e = hits(); names = re.findall(r'^-- \[(\w+)\]', read(SQL), re.M)
     print(f'나. 금액 규칙 {len(names)}개, 테스트 행 {n}개')
@@ -316,6 +360,14 @@ def money(m, db, fs):
         x, e = hits('SET NAMES utf8mb4; START TRANSACTION;\n' + s + '\n')
         if e or any(x.values()): bad(f'{d}: 받아야 하는데 {e[:1]} {[k for k, v in x.items() if v]}')
         else: print(f'   ○ 받음: {d}')
+    for d, s, rule in PROOF_BREAK:
+        x, e = hits(after=s + '\n')
+        if e or not x.get(rule): bad(f'{d}: {rule}이 찾지 못함 {e[:1]}')
+        else: print(f'   ○ {d} → {", ".join(k for k, v in x.items() if v)}')
+    for d, s in PROOF_GOOD:
+        x, e = hits(after=s + '\n')
+        if e or any(x.values()): bad(f'{d}: 받아야 하는데 {e[:1]} {[k for k, v in x.items() if v]}')
+        else: print(f'   ○ 받음: {d}')
     # 되돌린 입고 줄에 남은 원가는 세지 않는다: 7장에 운송비 1만 원을 다 나눈 뒤 그 줄을 되돌리고 새 줄이 다시 1만 원을 받음
     have = columns(fs)
     def copy(t, pk, src, **ch):
@@ -326,7 +378,7 @@ def money(m, db, fs):
     x, e = hits('SET NAMES utf8mb4; START TRANSACTION;\n' + q + '\n')
     if e or x.get('LANDED_COST_GROUP_SUM') != 0: bad(f'되돌린 입고 줄의 원가를 두 번 셈: {e[:1]} {x.get("LANDED_COST_GROUP_SUM")}')
     else: print('   ○ 되돌린 입고 줄에 남은 원가는 부대비 합계에 세지 않음')
-    for k in sorted(set(names) - {b[2] for b in BREAK}): bad(f'{k}을 시험하는 사례가 없음')
+    for k in sorted(set(names) - {b[2] for b in BREAK + PROOF_BREAK}): bad(f'{k}을 시험하는 사례가 없음')
     r2, _e = hits()
     if r2 != r: bad('되돌린 뒤의 결과가 처음과 다름')
 
@@ -497,8 +549,8 @@ def race3(m, db):
 def main():
     fs = VN.vfiles(); fs = [f for f in fs if N.vno(f) <= 169]
     names = re.findall(r'^-- \[(\w+)\]', read(SQL), re.M); sel = re.findall(r"^SELECT '(\w+)'", read(SQL), re.M)
-    if names != sel or {b[2] for b in BREAK} != set(names): sys.exit(f'규칙 이름과 사례가 맞지 않음: {set(names) ^ {b[2] for b in BREAK}}')
-    print(f'V 파일 {len(fs)}개, 규칙 {len(names)}개, 틀리게 고치는 사례 {len(BREAK)}개')
+    if names != sel or {b[2] for b in BREAK + PROOF_BREAK} != set(names): sys.exit(f'규칙 이름과 사례가 맞지 않음: {set(names) ^ {b[2] for b in BREAK}}')
+    print(f'V 파일 {len(fs)}개, 규칙 {len(names)}개, 틀리게 고치는 사례 {len(BREAK + PROOF_BREAK)}개')
     if '--static' in sys.argv: return
     m = V.start()
     try:
