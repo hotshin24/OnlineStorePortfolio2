@@ -168,6 +168,11 @@ export function checksRead(c: Child): { violated: number; unverified: number; fa
   return { violated: sum((x) => x.v), unverified: sum((x) => x.u), failed: l.filter((x) => x.f).length };
 }
 
+/** 재고가 적은 옵션의 이름: "Black Leather / FREE 외 1개" → "Black Leather". 상품 전체의 재고로 읽히지 않게 늘 함께 쓴다. 사이즈가 하나뿐인 상품의 FREE는 뺀다 */
+export const optionOf = (what: string) => what.replace(/ 외 \d+개$/, "").replace(/ \/ FREE$/, "").replace(" / ", " ");
+/** 서버의 글에 남은 도우미 이름을 화면의 이름으로. 뜻은 바꾸지 않는다 */
+export const renamed = (s: string, l: Child[], name: (c: Child) => string) => l.reduce((x, c) => x.split(c.name).join(name(c)), s);
+
 /** 이어 물을 때 함께 보낼 품번의 후보: 앞 회차에서 서버가 견준 상품. 가까운 회차부터, 겹치지 않게 */
 export const followStyles = (answers: unknown[]): string[] => [...new Set([...answers].reverse().flatMap((a) => (readMeeting(a)?.conflicts ?? []).map((c) => c.styleNo)))];
 /** 그 회차가 자료를 조회한 때 (가장 늦은 것) */
