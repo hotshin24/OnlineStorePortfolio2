@@ -87,6 +87,7 @@ class DisplayFlowTest {
     void clean() {
         for (String t : List.of("PRM_EXHIBITION", "PRM_NOTICE")) jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = ?", t);
         for (String t : List.of("PRM_DISPLAY_PUBLISH_HIST", "PRM_DISPLAY_EXCEPTION", "PRM_EXHIBITION_SECTION", "PRM_EXHIBITION", "PRM_NOTICE")) jdbc.update("DELETE FROM " + t);
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE REQUEST_IP = '192.0.2.18'");
         jdbc.update("DELETE FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = 'EXHIBITION_NO'");
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID IN (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'PRM_DISPLAY%')");
     }
@@ -364,6 +365,11 @@ class DisplayFlowTest {
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE '%OPENING_REFUSED%'");
     }
 
+    private void incident(String no, String step) {
+        jdbc.update("INSERT INTO SYS_ADMIN_ACTION_LOG (ADMIN_USER_ID, LOGGED_AT, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, REQUEST_IP, REFERENCE_JSON, RESULT_CD, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (1, ?, 'PII_BREACH_RESPONSE', 'SYS_PII_BREACH', '192.0.2.18', JSON_OBJECT('incidentNo', ?, 'step', ?), 'SUCCESS', 'ADMIN', '1')", NOW.minusHours(1), no, step);
+    }
+
     private long tabOf(String name) {
         return jdbc.queryForObject("SELECT MAX(EXHIBITION_SECTION_ID) FROM PRM_EXHIBITION_SECTION WHERE SECTION_NM = ?", Long.class, name);
     }
@@ -435,6 +441,13 @@ class DisplayFlowTest {
     @Test
     @DisplayName("공지: 승인 전에는 목록·상세·중요 알림에 없다. 유출 공지는 맨 위와 중요 알림에 보이고 30일 동안 숨기거나 철회할 수 없지만 고칠 수는 있다")
     void noticeFlow() {
+        fails(ErrorCode.DISPLAY_INPUT_INVALID, () -> notices.create(notice(null, "PII_BREACH", "없는 사고", NOW, NOW.plusDays(40), "PIB20261205-01"), WRITER));
+        incident("PIB20261205-01", "DETECTED");
+        incident("PIB20261205-02", "DETECTED");
+        incident("PIB20261205-02", "CLOSED");
+        long closed = as(WRITER, () -> notices.create(notice(null, "PII_BREACH", "끝난 사고", NOW, NOW.plusDays(40), "PIB20261205-02"), WRITER));
+        run(WRITER, () -> notices.requestReview(closed, nver(closed), WRITER));
+        fails(ErrorCode.DISPLAY_STATE_CONFLICT, () -> run(APPROVER, () -> notices.approve(closed, nver(closed), null, null, APPROVER)));
         long a = notice("GENERAL", "연말 배송 안내", NOW.minusMinutes(1), null, null), b = notice("PII_BREACH", "개인정보 유출 안내", NOW.minusMinutes(5), NOW.plusDays(40), "PIB20261205-01");
         assertThat(customer.notices(null, null).items()).isEmpty();
         assertThat(customer.important()).isEmpty();

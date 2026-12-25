@@ -2,6 +2,7 @@ package com.shop.display.service;
 
 import com.shop.display.domain.DisplayRows.*;
 import com.shop.display.mapper.DisplayMapper;
+import com.shop.system.service.PiiBreachService;
 import com.shop.display.service.ExhibitionService.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,16 +26,19 @@ public class NoticeService {
 
     private final DisplayMapper mapper;
     private final DisplayFlowService flow;
+    private final PiiBreachService breaches;
 
-    public NoticeService(DisplayMapper mapper, DisplayFlowService flow) {
+    public NoticeService(DisplayMapper mapper, DisplayFlowService flow, PiiBreachService breaches) {
         this.mapper = mapper;
         this.flow = flow;
+        this.breaches = breaches;
     }
 
     @Transactional
     public long create(Input in, long adminUserId) {
         if (in.type() == null || !TYPES.contains(in.type())) throw DisplayFlowService.invalid("공지 유형을 골라 주세요.");
         Notice n = row(in, in.type());
+        requireIncident(n.piiBreachIncidentNo, false);
         n.writtenByAdminUserId = adminUserId;
         mapper.insertNotice(n);
         return n.noticeId;
@@ -46,12 +50,22 @@ public class NoticeService {
         DisplayFlowService.requireEditable(f);
         if (in.type() != null && !in.type().equals(f.typeCd)) throw DisplayFlowService.invalid("유형은 만든 뒤 바꿀 수 없습니다.");
         Notice n = row(in, f.typeCd);
+        requireIncident(n.piiBreachIncidentNo, false);
         if (!n.postStartAt.equals(f.startAt) && flow.visible(KIND, id)) throw DisplayFlowService.invalid("보이는 동안에는 시작 시각을 바꿀 수 없습니다.");
         n.noticeId = id;
         mapper.updateNotice(n);
         f.startAt = n.postStartAt;
         f.endAt = n.postEndAt;
         flow.saved(KIND, f, adminUserId, flow.now());
+    }
+
+    /** 유출 공지는 "개인정보 유출 대응"에 등록된 사고에만 쓴다. 고객의 모든 쪽 위에 띠가 뜨기 때문이다 */
+    private void requireIncident(String incidentNo, boolean mustBeOpen) {
+        if (incidentNo == null) return;
+        List<Map<String, Object>> steps = breaches.detail(incidentNo).steps();   // 없는 번호면 비어 있다
+        if (steps.stream().noneMatch(s -> "DETECTED".equals(s.get("step"))))
+            throw DisplayFlowService.invalid("등록되지 않은 유출 사고 번호입니다. 개인정보 유출 대응에서 먼저 등록해 주세요.");
+        if (mustBeOpen && steps.stream().anyMatch(s -> "CLOSED".equals(s.get("step")))) throw DisplayFlowService.state("이미 끝난 사고입니다.");
     }
 
     private static Notice row(Input in, String type) {
@@ -80,7 +94,9 @@ public class NoticeService {
 
     @Transactional
     public void approve(long id, Integer rowVersion, String reason, String detail, long adminUserId) {
-        flow.approve(KIND, flow.lock(KIND, id, rowVersion), adminUserId, content(id), reason, detail, flow.now());
+        Flow f = flow.lock(KIND, id, rowVersion);
+        requireIncident(mapper.findNotice(id).piiBreachIncidentNo, !flow.visible(KIND, id));   // 이미 보이는 공지는 끝난 사고여도 바로잡을 수 있다
+        flow.approve(KIND, f, adminUserId, content(id), reason, detail, flow.now());
     }
 
     @Transactional
