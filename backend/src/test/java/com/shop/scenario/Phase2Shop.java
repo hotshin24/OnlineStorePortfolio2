@@ -281,11 +281,16 @@ abstract class Phase2Shop {
 
     long pack(Request r, int qty) {
         long s = admin(WAREHOUSE, "POST", "/shipments", Map.of("shipmentRequestIds", List.of(r.id())), 201).get("shipmentId").asLong();
-        long w = admin(WAREHOUSE, "POST", "/shipments/" + s + "/waybills", Map.of("lines", List.of(Map.of("shipmentRequestItemId", r.itemId(), "qty", qty)), "boxSizeCd", "MEDIUM"), 201)
+        long w = admin(WAREHOUSE, "POST", "/shipments/" + s + "/waybills", Map.of("lines", List.of(Map.of("shipmentRequestItemId", r.itemId(), "qty", qty, "rowVer", itemVer(r.itemId()))), "boxSizeCd", "MEDIUM"), 201)
                 .get("waybillId").asLong();
         admin(WAREHOUSE, "POST", "/waybills/" + w + "/pack-verification", Map.of("methodCd", "BARCODE_SCAN"), 204);
         assertThat(admin(WAREHOUSE, "POST", "/shipments/" + s + "/dispatch", null, 200).get("done").asBoolean()).isTrue();
         return w;
+    }
+
+    /** 화면이 상세에서 읽어 보내는 줄의 행 버전 (다른 담당이 먼저 담으면 서버가 409) */
+    long itemVer(long shipmentRequestItemId) {
+        return jdbc.queryForObject("SELECT ROW_VER FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, shipmentRequestItemId);
     }
 
     void deliver(long waybillId, LocalDateTime at) {
