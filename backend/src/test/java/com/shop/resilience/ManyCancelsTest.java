@@ -11,9 +11,12 @@ import com.shop.order.service.OrderCancelService;
 import com.shop.order.service.OrderCreateRequest;
 import com.shop.order.service.OrderCreateService;
 import com.shop.order.service.OrderCreateService.QuoteRequest;
+import com.shop.payment.pg.FakePgClient;
 import com.shop.payment.service.PaymentConfirmRequest;
 import com.shop.payment.service.PaymentService;
 import com.shop.payment.service.PaymentStartRequest;
+import com.shop.product.service.ProductQueryService;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -121,6 +124,63 @@ class ManyCancelsTest {
         assertThat(saved).isEqualTo(CANCELS);
         assertThat(refunds).isEqualTo(CANCELS);
         assertThat(java.util.Arrays.stream(ms).max().orElse(0)).as("가장 느린 요청(ms)").isLessThan(5_000);
+    }
+
+    static final int PAYS = 10, READS = 20;
+    static final long PG_MS = 700;
+
+    @Test
+    @DisplayName("결제사가 느릴 때(0.7초) 25건을 저마다 두 번 눌러 취소하고, 그동안 결제 10건·주문 10건·상품 조회 20건이 온다. 모두 되고, 환불은 주문마다 한 번이며, 재고가 돌아오고, 연결이 남김없이 돌아온다")
+    void slowPgDoubleCancels(@Autowired FakePgClient pg, @Autowired ProductQueryService products, @Autowired HikariDataSource pool) throws Exception {
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 1000, SOLD_OUT_AT = NULL, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, ?) WHERE SKU_ID = 7 AND WAREHOUSE_ID = 1", NOW);
+        String styleNo = jdbc.queryForObject("SELECT st.STYLE_NO FROM PRD_SKU s JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = s.STYLE_COLOR_ID JOIN PRD_STYLE st ON st.STYLE_ID = c.STYLE_ID WHERE s.SKU_ID = 7", String.class);
+        long[] who = IntStream.range(0, CANCELS + PAYS + ORDERS).mapToLong(i -> copyMember("취소")).toArray(), id = new long[CANCELS + PAYS];
+        for (int i = 0; i < CANCELS + PAYS; i++) id[i] = order(who[i]);
+        String held = "SELECT SUM(ALLOCATED_QTY + RESERVED_QTY) FROM INV_STOCK WHERE SKU_ID = 7", normal = "SELECT SUM(NORMAL_QTY) FROM INV_STOCK WHERE SKU_ID = 7";
+        String[] cno = new String[CANCELS];
+        for (int i = 0; i < CANCELS; i++) {
+            pay(who[i], id[i]);
+            cno[i] = jdbc.queryForObject("SELECT PAYMENT_NO FROM PAY_PAYMENT WHERE ORDER_ID = ? AND PAYMENT_STATUS_CD = 'APPROVED'", String.class, id[i]) + "-C001";
+            pg.prepareCancel(cno[i], c -> {
+                sleep(PG_MS);
+                return FakePgClient.doneCancel(c, java.time.OffsetDateTime.now());
+            });
+        }
+        long heldBefore = one(held), normalBefore = one(normal);
+        int total = CANCELS * 2 + PAYS + ORDERS + READS;
+        long[] ms = new long[total];
+        List<String> r = together(total, total, n -> {
+            if (n >= CANCELS * 2) sleep(300);   // 취소가 먼저 들어온 뒤에
+            long t = System.nanoTime();
+            try {
+                if (n < CANCELS * 2) cancelOrder(who[n / 2], id[n / 2]);
+                else if (n < CANCELS * 2 + PAYS) pay(who[n - CANCELS], id[n - CANCELS]);
+                else if (n < total - READS) order(who[n - CANCELS]);
+                else products.detail(SalesChannel.APP, styleNo);
+                return n;
+            } finally {
+                ms[n] = (System.nanoTime() - t) / 1_000_000;
+            }
+        });
+        int[] cut = {0, CANCELS * 2, CANCELS * 2 + PAYS, total - READS, total};
+        String[] name = {"취소(두 번씩)", "결제", "주문", "상품 조회"};
+        for (int g = 0; g < name.length; g++)
+            System.out.println("LOAD 느린 결제사 " + name[g] + "=" + tally(r.subList(cut[g], cut[g + 1])) + " 가장 느림=" + java.util.Arrays.stream(ms, cut[g], cut[g + 1]).max().orElse(0) + "ms");
+        assertThat(made(r)).as("모두 됨 %s", tally(r)).isEqualTo(total);
+        assertThat(java.util.Arrays.stream(ms).max().orElse(0)).as("가장 느린 요청(ms)").isLessThan(5_000);
+
+        String range = " BETWEEN " + who[0] + " AND " + who[CANCELS - 1];
+        assertThat(one("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_STATUS_CD = 'ALL_CANCELED' AND MEMBER_ID" + range)).isEqualTo(CANCELS);
+        assertThat(jdbc.queryForList("SELECT o.ORDER_ID FROM ORD_ORDER o JOIN PAY_PAYMENT p ON p.ORDER_ID = o.ORDER_ID LEFT JOIN PAY_REFUND_REQUEST q ON q.ORDER_ID = o.ORDER_ID"
+                + " WHERE o.MEMBER_ID" + range + " AND p.PAYMENT_STATUS_CD = 'APPROVED' GROUP BY o.ORDER_ID, p.APPROVED_AMT, p.PG_CANCELED_AMT"
+                + " HAVING COUNT(q.REFUND_REQUEST_ID) <> 1 OR SUM(q.REFUND_REQUEST_STATUS_CD = 'COMPLETED') <> 1 OR p.PG_CANCELED_AMT <> p.APPROVED_AMT", Long.class)).as("환불이 빠지거나 두 번인 주문").isEmpty();
+        for (String c : cno) assertThat(pg.cancelCalls(c)).as("결제사에 보낸 취소 " + c).isEqualTo(1);
+        assertThat(one(held)).as("취소한 25벌이 풀리고 새 주문 10벌이 잡힘").isEqualTo(heldBefore - CANCELS + ORDERS);
+        assertThat(one(normal)).isEqualTo(normalBefore);
+        assertThat(pool.getHikariPoolMXBean().getActiveConnections()).as("돌아오지 않은 연결").isZero();
+        assertThat(pool.getHikariPoolMXBean().getThreadsAwaitingConnection()).isZero();
+        assertThat(pool.getMaximumPoolSize()).as("연결 수를 늘려서 통과한 것이 아님").isEqualTo(10);
+        assertThat(pool.getConnectionTimeout()).isEqualTo(30_000);
     }
 
     private static Map<String, Integer> tally(List<String> r) {
