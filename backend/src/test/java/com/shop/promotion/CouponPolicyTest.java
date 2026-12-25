@@ -15,6 +15,7 @@ import com.shop.promotion.service.CouponIssueService;
 import com.shop.promotion.service.CouponIssueService.Granted;
 import com.shop.promotion.service.CouponOrderService;
 import com.shop.promotion.service.CouponWalletService;
+import com.shop.promotion.service.DiscountBudgetService;
 import com.shop.promotion.service.DiscountPolicyService;
 import com.shop.promotion.service.DiscountPolicyService.Detail;
 import com.shop.promotion.service.DiscountPolicyService.PolicyInput;
@@ -109,6 +110,7 @@ class CouponPolicyTest {
     @Autowired CouponIssueService issue;
     @Autowired CouponWalletService wallet;
     @Autowired CouponOrderService orders;
+    @Autowired DiscountBudgetService budget;
     @Autowired TransactionTemplate tx;
     @Autowired com.shop.promotion.service.CouponCodeLimiter limiter;
 
@@ -129,7 +131,8 @@ class CouponPolicyTest {
     @AfterEach
     void clean() {
         jdbc.update("DELETE FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID > ?", maxCoupon);
-        for (String t : List.of("PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE", "PRM_MEMBER_COUPON", "PRM_DISCOUNT_POLICY_APPROVAL_HIST", "PRM_DISCOUNT_POLICY_TARGET",
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_BUDGET_LEDGER SET SOURCE_BUDGET_LEDGER_ID = NULL WHERE DISCOUNT_POLICY_ID > ?", maxPolicy);
+        for (String t : List.of("PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE", "PRM_DISCOUNT_POLICY_BUDGET_LEDGER", "PRM_MEMBER_COUPON", "PRM_DISCOUNT_POLICY_APPROVAL_HIST", "PRM_DISCOUNT_POLICY_TARGET",
                 "PRM_DISCOUNT_POLICY_RULE", "PRM_DISCOUNT_POLICY")) jdbc.update("DELETE FROM " + t + " WHERE DISCOUNT_POLICY_ID > ?", maxPolicy);
         jdbc.update("DELETE FROM MBR_SANCTION WHERE SANCTION_REASON_CD = 'COUPONTEST'");
         jdbc.update("DELETE FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", maxChange);
@@ -252,7 +255,7 @@ class CouponPolicyTest {
         assertError(() -> enter(3, "NEWB"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);   // 2025-06 가입
         assertThat(enter(2, "NEWB")).isPositive();                                      // 2026-09-01 가입
         assertError(() -> enter(4, "ANYONE"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
-        Long buyer = jdbc.queryForObject("SELECT MIN(o.MEMBER_ID) FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN MBR_MEMBER m ON m.MEMBER_ID = o.MEMBER_ID"
+        Long buyer = jdbc.queryForObject("SELECT MIN(o.MEMBER_ID) FROM ORD_ORDER o JOIN ORD_ORDER_ITEM x ON x.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL i ON i.ORDER_ITEM_ID = x.ORDER_ITEM_ID JOIN MBR_MEMBER m ON m.MEMBER_ID = o.MEMBER_ID"
                 + " WHERE i.ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED' AND m.MEMBER_STATUS_CD = 'ACTIVE'", Long.class);
         assertThat(buyer).as("구매 확정이 있는 회원").isNotNull();
         assertError(() -> enter(buyer, "FIRST"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
@@ -374,6 +377,69 @@ class CouponPolicyTest {
         }
     }
 
+    @Test
+    @DisplayName("예산: 예약 → 확정 → 일부 환원. 모자라면 거절만 기록, 다시 불러도 그대로, 다른 금액이면 409, 쓴 것보다 많이 환원 못 함, 다 쓰면 소진되고 환원하면 풀림")
+    void budgetFlow() {
+        long id = create(code("BUDG").budget(10_000).build()).policy().discountPolicyId;
+        assertThat(ok(() -> budget.reserve(id, 1, 6_000, null, START))).isTrue();
+        assertThat(ok(() -> budget.reserve(id, 1, 6_000, null, START))).isTrue();
+        assertError(() -> ok(() -> budget.reserve(id, 1, 5_000, null, START)), ErrorCode.BUDGET_EVENT_CONFLICT);
+        assertThat(ok(() -> budget.reserve(id, 2, 6_000, null, START))).isFalse();
+        assertThat(ok(() -> budget.reserve(id, 2, 6_000, null, START))).isFalse();
+        assertThat(sums(id)).isEqualTo("6000/0/N");
+        assertThat(run(() -> budget.settle(1, 77, START))).isEqualTo(1);
+        assertThat(run(() -> budget.settle(1, 77, START))).isZero();
+        assertThat(run(() -> budget.release(1, "PAYMENT_EXPIRED", START))).isZero();   // 확정 뒤의 만료는 바꾸지 않는다
+        assertThat(ok(() -> budget.reserve(id, 3, 4_000, null, START))).isTrue();
+        assertThat(sums(id)).isEqualTo("4000/6000/N");                                    // 예약까지 차도 소진은 아니다
+        run(() -> budget.release(3, "PAYMENT_FAILED", START));
+        assertThat(run(() -> budget.settle(3, 78, START))).isZero();                      // 늦은 승인
+        assertThat(ok(() -> budget.reserve(id, 4, 4_000, null, START))).isTrue();
+        run(() -> budget.settle(4, 79, START));
+        assertThat(sums(id)).isEqualTo("0/10000/Y");
+        assertThat(policies.detail(policyNo(id)).policy().displayStatusCd).isEqualTo("BUDGET_EXHAUSTED");
+        assertThat(ok(() -> budget.restore(id, 1, 501, 1, 2_000, "ORDER_RETURNED", START))).isTrue();
+        assertThat(ok(() -> budget.restore(id, 1, 501, 1, 2_000, "ORDER_RETURNED", START))).isFalse();
+        assertError(() -> ok(() -> budget.restore(id, 1, 501, 2, 4_001, "ORDER_RETURNED", START)), ErrorCode.BUDGET_EVENT_CONFLICT);
+        assertThat(ok(() -> budget.restore(id, 1, 501, 3, 4_000, "ORDER_CANCELED", START))).isTrue();
+        assertThat(sums(id)).isEqualTo("0/4000/N");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(SUM(RESERVED_DELTA_AMT), '/', SUM(USED_DELTA_AMT)) FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE DISCOUNT_POLICY_ID = ?", String.class, id)).isEqualTo("0/4000");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(CHANGE_SOURCE_TYPE_CD, ':', CREATED_BY_TYPE_CD) FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE WHERE DISCOUNT_POLICY_ID = ?", String.class, id))
+                .isEqualTo("BUDGET_EVENT:SYSTEM");
+        assertThat(policies.detail(policyNo(id)).policy().rowVer).isZero();   // 누계는 관리자의 저장과 부딪치지 않는다
+    }
+
+    @Test
+    @DisplayName("동시성: 남은 예산으로 한 건만 될 때 네 주문이 함께 예약하면 한 건만, 확정과 해제가 겹치면 하나만")
+    void budgetRaces() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            long id = create(code("BUDR" + i).budget(9_000).build()).policy().discountPolicyId, base = 100 + i * 10;
+            List<Callable<String>> c = new ArrayList<>();
+            for (int k = 0; k < 4; k++) {
+                long order = base + k;
+                c.add(() -> order + ":" + ok(() -> budget.reserve(id, order, 5_000, null, START)));
+            }
+            List<String> r = together(c);
+            assertThat(r.stream().filter(x -> x.endsWith("true"))).hasSize(1);
+            long won = Long.parseLong(r.stream().filter(x -> x.endsWith("true")).findFirst().orElseThrow().split(":")[0]);
+            assertThat(together(List.of(() -> "" + run(() -> budget.settle(won, 1, START)), () -> "" + run(() -> budget.release(won, "PAYMENT_EXPIRED", START))))).containsExactlyInAnyOrder("1", "0");
+            assertThat(sums(id)).isIn("0/5000/N", "0/0/N");
+        }
+    }
+
+    private boolean ok(java.util.function.BooleanSupplier work) {
+        return tx.execute(s -> work.getAsBoolean());
+    }
+
+    private String sums(long policyId) {
+        return jdbc.queryForObject("SELECT CONCAT(BUDGET_RESERVED_AMT, '/', BUDGET_USED_AMT, '/', IF(BUDGET_EXHAUSTED_AT IS NULL, 'N', 'Y')) FROM PRM_DISCOUNT_POLICY_RULE WHERE DISCOUNT_POLICY_ID = ?",
+                String.class, policyId);
+    }
+
+    private String policyNo(long id) {
+        return jdbc.queryForObject("SELECT DISCOUNT_POLICY_NO FROM PRM_DISCOUNT_POLICY WHERE DISCOUNT_POLICY_ID = ?", String.class, id);
+    }
+
     private int run(java.util.function.IntSupplier work) {
         return tx.execute(s -> work.getAsInt());
     }
@@ -428,7 +494,7 @@ class CouponPolicyTest {
         create(code("FIRSTA").firstPurchase().build());
         create(code("FIRSTB").firstPurchase().perMember(1, "ALL").build());
         clock.set(START);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID WHERE o.MEMBER_ID = 3 AND i.ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED'",
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER o JOIN ORD_ORDER_ITEM x ON x.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL i ON i.ORDER_ITEM_ID = x.ORDER_ITEM_ID WHERE o.MEMBER_ID = 3 AND i.ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED'",
                 Integer.class)).isZero();
         enter(3, "FIRSTA");
         enter(3, "FIRSTA", 1);
@@ -508,8 +574,10 @@ class CouponPolicyTest {
         BigDecimal rt;
         Integer max = 1_000, per, joinDays;
         boolean first, emp;
+        Long budget;
         List<TargetInput> targets = List.of();
         In max(Integer v) { max = v; return this; }
+        In budget(long v) { budget = v; return this; }
         In reason(String v) { reason = v; return this; }
         In name(String v) { name = v; return this; }
         In perMember(int n, String p) { per = n; period = p; return this; }
@@ -520,7 +588,7 @@ class CouponPolicyTest {
         In targets(TargetInput... t) { targets = List.of(t); return this; }
         PolicyInput build() {
             return new PolicyInput("CART_COUPON", "시험 " + code, name, null, method, amt, rt, maxAmt, 50_000, START, END, true, true, joinDays, first, emp, false,
-                    "DAYS_AFTER_ISSUE", null, 7, "CODE_ENTRY", code, max, per, period, null, targets, reason);
+                    "DAYS_AFTER_ISSUE", null, 7, "CODE_ENTRY", code, max, per, period, budget, targets, reason);
         }
     }
 
