@@ -16,7 +16,7 @@ async function voice(page: Page, mode: "ready" | "none" = "ready") {
     w.say = (t, final = true) => { const l = live; l?.onresult?.({ results: [Object.assign([{ transcript: t }], { isFinal: final })] }); if (final) { live = null; l?.onend?.(); } };
     w.fail = (error) => { const l = live; l?.onerror?.({ error }); };
     Object.defineProperty(w, "SpeechSynthesisUtterance", { configurable: true, value: class { constructor(public text: string) {} } });
-    Object.defineProperty(w, "speechSynthesis", { configurable: true, value: { getVoices: () => [{ lang: "ko-KR", localService: true }], cancel() { talking = false; },
+    Object.defineProperty(w, "speechSynthesis", { configurable: true, value: { getVoices: () => [{ name: "Yuna", lang: "ko-KR", localService: true }], cancel() { talking = false; },
       speak: (u: { text: string; onend?: () => void }) => { if (live) w.both++; talking = true; w.spoken.push(u.text); if (!w.hold) setTimeout(() => { talking = false; u.onend?.(); }, 50); } } });
   }, mode);
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { howToRead, VOICE_NAMES } from "./readAloud";
-import { hasRecognition, installVoice, isStopWord, listen, speak, stopSpeaking, voiceSupport, type VoiceError, type VoiceSupport } from "./voice";
+import { howToRead } from "./readAloud";
+import { calledAgent, HOST_VOICE, voiceOf } from "./callAgent";
+import { hasRecognition, installVoice, localVoices, isStopWord, listen, speak, stopSpeaking, voiceSupport, type VoiceError, type VoiceSupport } from "./voice";
 
 // 회의를 말로 하는 흐름 (HACDS-1 A, HACDS-2 A): 누르고 말하기 → 인식한 문장 확인 → 보내기 → 답 → 진행자가 읽기 → 다시 누르고 말하기.
 // 지키는 것: 누르기 전에는 마이크가 켜지지 않음 · 인식한 문장은 사람이 [보내기]를 눌러야 감 · 읽는 동안 마이크는 꺼짐 · 읽는 글은 화면에 보이는 글자이고 읽는 법만 바꿈(readAloud.ts) ·
@@ -48,8 +49,8 @@ export function sayLines(root: Element | null): string[] {
   return [...(root.matches("[data-say]") ? [root] : []), ...root.querySelectorAll("[data-say]")].filter((e) => e.checkVisibility()).map((e) => clean(e.textContent)).filter(Boolean);
 }
 
-/** @param busy 답을 기다리는 중. accepted는 서버가 회의를 받았는가(주지 않으면 받은 것으로 봄). onSend가 false를 돌려주면 보내지 못한 것이고 문장이 그대로 남는다 */
-export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boolean; accepted?: boolean; onSend: (text: string) => boolean }) {
+/** @param busy 답을 기다리는 중. perAgent는 한 에이전트에게만 물은 답을 그 목소리로 읽는가(28일에는 켜지 않음). accepted는 서버가 회의를 받았는가(주지 않으면 받은 것으로 봄). onSend가 false를 돌려주면 보내지 못한 것이고 문장이 그대로 남는다 */
+export function useMeetingVoice({ busy, accepted = true, perAgent = false, onSend }: { busy: boolean; accepted?: boolean; perAgent?: boolean; onSend: (text: string) => boolean }) {
   const [support, setSupport] = useState<VoiceSupport | null>(() => (hasRecognition() ? null : "unsupported"));
   const [phase, setPhase] = useState<Phase>("idle");
   const [interim, setInterim] = useState("");
@@ -125,6 +126,7 @@ export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boole
     off.current = listen("ko-KR", {
       onInterim: (t) => (rest(), setSound(true), setInterim(t)),
       onSpeech: () => setSound(true),
+      onQuiet: () => setSound(false),
       onFinal: (t) => {
         off.current = null;
         clearTimeout(silence.current);
@@ -154,8 +156,9 @@ export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boole
     setPhase("idle");
   }
 
-  /** 화면의 글을 차례로 읽는다. 소리를 껐거나, 듣는 중이거나, 확인할 문장이 있으면 읽지 않는다 */
-  function read(root: Element | null) {
+  /** 화면의 글을 차례로 읽는다. answered: 이번에 답한 에이전트(에이전트별 목소리를 켰을 때만 쓴다). 소리를 껐거나, 듣는 중이거나, 확인할 문장이 있으면 읽지 않는다 */
+  function read(root: Element | null, answered: string[] = []) {
+    const { names, tone } = perAgent ? voiceOf(answered, localVoices("ko-KR").map((x) => x.name)) : HOST_VOICE;
     if (muted || off.current || phase === "confirm" || !sayLines(root).length) return;
     stop();
     const mine = turn.current;
@@ -174,7 +177,7 @@ export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boole
       if (turn.current !== mine) return;
       if (i >= lines.length) return stop();
       setSaying(lines[i]);
-      if (!speak(howToRead(lines[i]), "ko-KR", () => next(i + 1), VOICE_NAMES)) {
+      if (!speak(howToRead(lines[i]), "ko-KR", () => next(i + 1), names, tone)) {
         stop();
         setPhase("failed");
         setError(NO_VOICE);
@@ -188,6 +191,8 @@ export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boole
   const state = voiceState(support, phase, busy, accepted);
   return {
     state, interim, draft, setDraft, sound, saying, error, muted, press: (): void => { void press(); }, send, read, stop,
+    /** 보내려는 문장이 부른 에이전트. 서버가 그 에이전트만 부르게 된 뒤에 쓴다. 보내기 전에 화면에 보이고 사람이 뗄 수 있어야 한다 */
+    called: calledAgent(draft),
     discard: () => (setDraft(""), setError(null), setPhase("idle")),
     setMuted: (v: boolean) => (v && stop(), mute(v)),
     install: async () => {
