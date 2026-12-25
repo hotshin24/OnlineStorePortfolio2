@@ -3,8 +3,7 @@ import { Link } from "react-router";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
-import { isApiError } from "../../lib/api";
-import { errorText } from "../../lib/errors";
+import { errorText, seenErrorText } from "../../lib/errors";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import type { Row } from "../../lib/orders";
 import {
@@ -129,11 +128,6 @@ function useFirstSeen(items: Row[]): Row[] {
     if (!seen.has(id)) seen.set(id, i);
     return seen.get(id)!;
   });
-}
-
-/** 처음 본 값으로만 보내는 창의 오류 문구: 같은 창에서 다시 눌러도 받지 않으므로 서버가 준 안내(닫고 확인)를 그대로 보인다 */
-function seenErrorText(e: unknown): string {
-  return isApiError(e) && e.code === "ROW_VERSION_CONFLICT" ? `${e.detail ?? "이미 처리됐을 수 있습니다."} 이 창을 닫고 확인한 뒤 다시 여세요.` : errorText(e);
 }
 
 function linesOf(items: Row[], qty: Record<number, string>) {
@@ -575,7 +569,8 @@ export function NonOrderCancelDialog({ request, onClose }: { request: Row; onClo
 /** 배송 지연 안내 보내기 (배송 DC-232 B, 문구 IM-870 A): 자동 안내는 기한 당일 09:00에 한 번, 여기서는 몇 번이든 */
 export function DelayNoticeDialog({ request, onClose }: { request: Row; onClose: () => void }) {
   const refresh = useRefresh();
-  const m = useMutation({ mutationFn: () => sendDelayNotice(Number(request.SHIPMENT_REQUEST_ID)), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  const [seen] = useState(() => Number(request.DELAY_NOTICE_CNT));   // 창을 열 때 본 안내 수 (STB-94)
+  const m = useMutation({ mutationFn: () => sendDelayNotice(Number(request.SHIPMENT_REQUEST_ID), seen), onSuccess: () => (refresh(), onClose()), onError: refresh });
   return (
     <Shell title="배송 지연 안내" onClose={onClose} busy={m.isPending} ok okText="보내기">
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
@@ -584,7 +579,7 @@ export function DelayNoticeDialog({ request, onClose }: { request: Row; onClose:
         </p>
         <p className={form.notice}>출고가 늦어지고 있다는 것과 출고 기한 {String(request.SHIP_DUE_DT).slice(0, 10)}만 적습니다. 새 예정일과 보류 이유는 적지 않습니다.</p>
         <p className={form.small}>마지막 안내: {request.LAST_DELAY_NOTIFIED_AT ? dateTime(request.LAST_DELAY_NOTIFIED_AT) : "아직 없음"}</p>
-        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        {m.error && <p className={form.alert} role="alert">{seenErrorText(m.error)}</p>}
       </form>
     </Shell>
   );
