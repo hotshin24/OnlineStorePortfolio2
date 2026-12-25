@@ -18,4 +18,12 @@
          WHERE s.STYLE_NO = #{styleNo}
          ORDER BY c.SORT_SN, c.STYLE_COLOR_ID, k.SORT_SN, k.SKU_ID
     </select>
+
+    <select id="daily" resultType="map">
+        SELECT SALES_DT, SUM(ORDER_QTY) AS ORDER_QTY, SUM(ORDER_AMT) AS ORDER_AMT
+          FROM PRD_SKU_SALES_DAILY_STAT
+         WHERE STYLE_ID = (SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = #{styleNo}) AND SALES_DT BETWEEN #{from} AND #{to}
+         GROUP BY SALES_DT
+         ORDER BY SALES_DT
+    </select>
 </mapper>

@@ -733,11 +733,12 @@ class AiRunDbTest {
                 forty = as(root, () -> engine.gate().call(root, engine.reads(), "simulate_product", Map.of("styleNo", "MW26FWCT001", "discountRt", 40, "qtyChangeRt", 0)));
         assertThat(ten.ok()).as(String.valueOf(ten)).isTrue();
         assertThat(ten.summary().get("listPrice")).isInstanceOf(Number.class);
-        Map<String, Object> a = ten.rows().getFirst(), b = forty.rows().getFirst();
-        assertThat(((Number) a.get("stockLimitedAmt")).longValue()).isGreaterThan(((Number) b.get("stockLimitedAmt")).longValue());
-        long list = ((Number) ten.summary().get("listPrice")).longValue();
-        boolean full = ((List<?>) a.get("newPrices")).stream().allMatch(x -> ((Number) ((Map<?, ?>) x).get("currentPrice")).longValue() == list);
-        assertThat(MeetingFacts.sellOut(ten)).as("정가로 팔지 않는 색이 있으면 말하지 않는다").isEqualTo(full ? (Long) ((Number) a.get("stockLimitedAmt")).longValue() : null);
+        for (var e : Map.of(10, ten, 40, forty).entrySet()) {
+            MeetingFacts.SellOut s = MeetingFacts.sellOut(e.getValue());
+            assertThat(s.qty()).as("모든 옵션의 재고").isEqualTo(byHand("MW26FWCT001", e.getKey())[0]).isPositive();
+            assertThat(s.amt()).as(e.getKey() + "%: 재고 × 새 판매가를 SQL로 따로 곱한 값").isEqualTo(byHand("MW26FWCT001", e.getKey())[1]);
+            assertThat(s.amt()).as("기간에 팔린 만큼의 금액이 아니다").isNotEqualTo(((Number) e.getValue().rows().getFirst().get("stockLimitedAmt")).longValue());
+        }
         assertThat(as(root, () -> engine.gate().call(root, engine.reads(), "price_requests", Map.of("approval", "PENDING", "limit", 20))).ok()).isTrue();
     }
 
@@ -771,13 +772,20 @@ class AiRunDbTest {
                 r = at == null ? askMeeting("key-compare-3", "다른 방법이 있을까요?", r.get("conversationNo")) : askAt("key-compare-2", "다른 방법이 있을까요?", r.get("conversationNo"), "STYLE_DETAIL", at);
                 assertThat((List<?>) meetingOf(r).get("products")).hasSize(1);
                 assertThat(meetingOf(r).get("products").toString()).contains(coat);
-                assertThat(String.valueOf(meetingOf(r).get("compareText"))).as("다른 상품의 요청이 함께 있어도").contains("40% 할인해", "한도인 30%", "가정한 금액");
+                assertThat(String.valueOf(meetingOf(r).get("compareText"))).as("다른 상품의 요청이 함께 있어도").contains("40% 할인할 때", "한도인 30%", "예측한 값이 아니고");
             }
             String text = meetingOf(r).get("compareText").toString();
             for (int rate : new int[]{40, 30}) {
-                Object amt = as(root, () -> engine.gate().call(root, engine.reads(), "simulate_product", Map.of("styleNo", coat, "discountRt", rate, "qtyChangeRt", 0))).rows().getFirst().get("stockLimitedAmt");
-                assertThat(text).as(rate + "%의 금액은 할인 계산 그대로").contains(String.format("%,d원", ((Number) amt).longValue()));
+                long[] hand = byHand(coat, rate);
+                assertThat(text).as(rate + "%: 손으로 곱한 값").contains(String.format("모든 옵션 %,d", hand[0]), rate + "%", String.format("%,d원", hand[1]));
             }
+
+            readsPrice();
+            model.thenText(MEETING, scoped("ONE", PRICE));
+            Map<String, Object> please = askMeeting("key-approve", "그럼 승인해 줘", r.get("conversationNo"));
+            assertThat(((Map<?, ?>) please.get("answer")).get("text").toString()).startsWith("승인은 하지 않았습니다. 결정은 가격 결재 화면에서 관리자가 합니다.");
+            assertThat(String.valueOf(meetingOf(please).get("compareText"))).startsWith("승인은 하지 않았습니다.");
+            assertThat(jdbc.queryForObject("SELECT PRICE_CHANGE_APPROVAL_STATUS_CD FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO = ?", String.class, mine)).isEqualTo("PENDING");
 
             jdbc.update(wait, both);   // 이제 그 상품에 기다리는 요청이 둘
             model.thenText(MEETING, scoped("ONE", PRICE));
@@ -816,7 +824,7 @@ class AiRunDbTest {
             r = askAt("key-compare-5", "이 할인 괜찮을까요?", talk, "PRICE_REQUEST", mine);
             assertThat(meetingOf(r).get("ask")).isNull();
             assertThat(meetingOf(r).get("subject").toString()).contains(mine).doesNotContain(both);
-            assertThat(String.valueOf(meetingOf(r).get("compareText"))).as("고른 요청의 할인율로").contains("40% 할인해", "한도인 30%");
+            assertThat(String.valueOf(meetingOf(r).get("compareText"))).as("고른 요청의 할인율로").contains("40% 할인할 때", "한도인 30%");
         } finally {
             for (Map<String, Object> w : was) jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET APPROVAL_REQUIRED_YN = ?, OVER_LIMIT_STYLE_CNT = ?, PRICE_CHANGE_APPROVAL_STATUS_CD = ?, APPROVAL_DECIDED_BY_ADMIN_USER_ID = ?, APPROVAL_DECIDED_AT = ?, MAX_REQUESTED_DISCOUNT_RT = ?, APPROVAL_BASIS_JSON = ? WHERE PRICE_CHANGE_REQUEST_ID = ?",
                     w.get("APPROVAL_REQUIRED_YN"), w.get("OVER_LIMIT_STYLE_CNT"), w.get("PRICE_CHANGE_APPROVAL_STATUS_CD"), w.get("APPROVAL_DECIDED_BY_ADMIN_USER_ID"), w.get("APPROVAL_DECIDED_AT"), w.get("MAX_REQUESTED_DISCOUNT_RT"), w.get("APPROVAL_BASIS_JSON"), w.get("PRICE_CHANGE_REQUEST_ID"));
@@ -871,12 +879,25 @@ class AiRunDbTest {
             model.thenText(MEETING, scoped("ALL", PRICE));
             r = askMeeting("key-carry-3" + plenty, "다른 방법이 있을까요?", r.get("conversationNo"));
             assertThat(meetingOf(r).get("products").toString()).contains(coat);
-            assertThat(String.valueOf(meetingOf(r).get("compareText"))).contains("40% 할인해", "한도인 30%");
+            assertThat(String.valueOf(meetingOf(r).get("compareText"))).contains("40% 할인할 때", "한도인 30%");
         } finally {
             jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET PRICE_CHANGE_APPROVAL_STATUS_CD = ?, APPROVAL_DECIDED_BY_ADMIN_USER_ID = ?, APPROVAL_DECIDED_AT = ?, MAX_REQUESTED_DISCOUNT_RT = ?, APPROVAL_BASIS_JSON = ? WHERE PRICE_CHANGE_REQUEST_ID = ?",
                     was.get("PRICE_CHANGE_APPROVAL_STATUS_CD"), was.get("APPROVAL_DECIDED_BY_ADMIN_USER_ID"), was.get("APPROVAL_DECIDED_AT"), was.get("MAX_REQUESTED_DISCOUNT_RT"), was.get("APPROVAL_BASIS_JSON"), was.get("PRICE_CHANGE_REQUEST_ID"));
             model.clear();
         }
+    }
+
+    /** 지금 파는 옵션의 [재고, 재고 × 새 판매가]의 합. 앱의 계산을 부르지 않고 표에서 바로 곱한다 */
+    private long[] byHand(String styleNo, int rate) {
+        long qty = 0;
+        java.math.BigDecimal amt = java.math.BigDecimal.ZERO;
+        for (Map<String, Object> r : jdbc.queryForList("SELECT COALESCE(c.CURRENT_SALE_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT) P, k.EXTRA_PRICE_AMT X, (SELECT COALESCE(SUM(t.GENERAL_ORDERABLE_QTY), 0) FROM INV_STOCK t WHERE t.SKU_ID = k.SKU_ID) Q"
+                + " FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = ? AND s.SALE_STATUS_CD = 'ON_SALE' AND c.SALE_STATUS_CD = 'ON_SALE' AND k.SALE_STATUS_CD = 'ON_SALE'", styleNo)) {
+            long q = ((Number) r.get("Q")).longValue();
+            qty += q;
+            amt = amt.add(new BigDecimal(r.get("P").toString()).multiply(BigDecimal.valueOf(100 - rate)).divide(BigDecimal.valueOf(100)).add(new BigDecimal(r.get("X").toString())).multiply(BigDecimal.valueOf(q)));
+        }
+        return new long[]{qty, amt.longValueExact()};
     }
 
     private static String scoped(String scope, String... agents) { return plan(agents).replaceFirst("\\{", "{\"scope\":\"" + scope + "\","); }

@@ -27,7 +27,7 @@ import static com.shop.ai.tool.AiTool.row;
  */
 public class SimulationTools {
 
-    private static final Set<String> FIELDS = Set.of("discountRt", "qtyChangeRt", "projectedQty", "projectedSalesAmt", "salesDiffAmt", "salesDiffRt", "discountGivenAmt", "stockLimitedAmt", "breakEvenRt", "afterCostAmt",
+    private static final Set<String> FIELDS = Set.of("discountRt", "qtyChangeRt", "projectedQty", "projectedSalesAmt", "salesDiffAmt", "salesDiffRt", "discountGivenAmt", "stockLimitedAmt", "sellOutAmt", "sellOutQty", "breakEvenRt", "afterCostAmt",
             "newPrices", "firstSoldOut", "firstSoldOutDt",
             "soldQty", "salesAmt", "netSales", "baseAmt", "priceChangeAmt", "listPrice", "limitRt", "orderableQty", "baseAfterCostAmt");
     private static final String NOTE = "할인율과 주문량 변화는 사람이 넣은 가정이고 예측이 아니다. 실제 자료는 soldQty, salesAmt, netSales, listPrice, orderableQty이고 나머지 금액은 가정으로 계산한 값이다."
@@ -72,7 +72,7 @@ public class SimulationTools {
         actual.putAll(row("baseAmt", v.base().amt(), "priceChangeAmt", v.base().priceChangeAmt(), "baseAfterCostAmt", v.base().afterCostAmt()));
         Scenario s = v.scenarios().getFirst();
         return new Found(List.of(row("discountRt", s.discountRt(), "qtyChangeRt", s.qtyChangeRt(), "projectedQty", s.projectedQty(), "projectedSalesAmt", s.projectedAmt(), "salesDiffAmt", s.diffAmt(), "salesDiffRt", s.diffRt(),
-                "discountGivenAmt", s.discountGivenAmt(), "stockLimitedAmt", s.stockLimitedAmt(), "breakEvenRt", s.breakEvenRt(), "afterCostAmt", s.afterCostAmt(), "newPrices", s.prices().stream().map(SimulationTools::price).toList(),
+                "discountGivenAmt", s.discountGivenAmt(), "stockLimitedAmt", s.stockLimitedAmt(), "sellOutAmt", s.sellOutAmt(), "sellOutQty", s.sellOutQty(), "breakEvenRt", s.breakEvenRt(), "afterCostAmt", s.afterCostAmt(), "newPrices", s.prices().stream().map(SimulationTools::price).toList(),
                 "firstSoldOut", s.firstSoldOut() == null ? null : s.firstSoldOut().color() + " / " + s.firstSoldOut().size(), "firstSoldOutDt", s.firstSoldOut() == null ? null : s.firstSoldOut().soldOutDt())), 1, actual, cond);
     }
 
