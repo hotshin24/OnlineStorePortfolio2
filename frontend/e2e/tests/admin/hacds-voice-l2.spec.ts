@@ -141,16 +141,17 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     await expect(box).toContainText(styleNo);
     s.note(`2차가 시작하는 때: 영상의 ${((Date.now() - began) / 1000).toFixed(1)}초`);
     await round(2, AGAIN, "보내기");
+    await expect(main, "고르지 않아도 2차의 결론이 1차의 상품이다").toContainText(styleNo);
+    writeFileSync(test.info().outputPath("voice.json"), JSON.stringify({ began, ...(await log()) }, null, 1));   // 영상에 목소리를 입힐 때 쓰는 때와 글
 
     const sent = posts.filter((p) => p.url === "/api/admin/ai/runs");
     s.note(`보낸 것: ${JSON.stringify(sent)}`);
     expect(sent).toHaveLength(2);
     expect(sent[0]).toMatchObject({ question: FIRST });
-    expect(sent[1]).toMatchObject({ question: AGAIN, context: { screenCd: "STYLE_DETAIL", targetNo: styleNo } });
+    expect(sent[1]).toMatchObject({ question: AGAIN, conversationNo: expect.any(String) });   // 상품을 고르지 않으면 서버가 앞 회차의 범위를 이어받는다
     expect(posts.filter((p) => p.url !== "/api/admin/ai/runs"), "질문 말고 보낸 것이 없다").toEqual([]);
     expect(out.filter((u) => new URL(u).origin !== new URL(ADMIN).origin && !u.startsWith("data:") && !u.startsWith("blob:")), "바깥으로 나간 요청").toEqual([]);
     const v = await log();
-    writeFileSync(test.info().outputPath("voice.json"), JSON.stringify({ began, ...v }, null, 1));   // 영상에 기기의 목소리를 입힐 때 쓰는 때와 글
     expect(v.local, "이 컴퓨터 안에서만 알아듣게").toEqual([true, true]);
     expect(v.both, "듣기와 읽기가 겹치지 않는다").toBe(0);
     // DB: 같은 대화의 두 실행. 2차는 세 에이전트만 불렀다
