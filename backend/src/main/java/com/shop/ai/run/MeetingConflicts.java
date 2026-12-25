@@ -191,7 +191,7 @@ final class MeetingConflicts {
         Map<String, List<Rank>> out = new TreeMap<>();
         for (Seen s : of(seen, "product_stat")) for (Map<String, Object> r : s.rows()) if (r.get("styleNo") != null && r.get("rank") != null)
             out.computeIfAbsent(r.get("styleNo").toString(), k -> new ArrayList<>()).add(new Rank(s.agent(), num(r.get("rank")),
-                    "판매 순위 " + r.get("rank") + "위" + (r.get("soldQty") == null ? "" : ", " + r.get("soldQty") + "장") + (s.period() == null ? "" : " (" + s.period() + ")"),
+                    "판매 순위 " + r.get("rank") + "위" + (r.get("soldQty") == null ? "" : ", " + r.get("soldQty") + "장") + (s.period() == null ? "" : " (" + s.period() + ")") + ", 판매 금액 기준",
                     new AiAnswer.Rank(num(r.get("rank")), r.get("soldQty") == null ? null : num(r.get("soldQty")), r.get("salesAmt") == null ? null : num(r.get("salesAmt")), from(s), to(s), at(s))));
         return out;
     }
@@ -238,7 +238,7 @@ final class MeetingConflicts {
             boolean known = mine.stream().allMatch(r -> r.get("orderableQty") != null);   // 읽지 못한 수량이 있으면 전체를 말하지 않는다
             long all = mine.stream().mapToLong(r -> num(r.get("orderableQty"))).sum();
             Stock stock = !known ? null : new Stock(options.get(no).stream().sorted(Comparator.comparingLong(Option::qty)).toList(), all, (int) mine.stream().map(r -> r.get("color") + "/" + r.get("size")).distinct().count(), last.at() == null ? null : last.at().toString());
-            out.put(no, new Side(agents.get(no), "재고 " + String.join(", ", l.subList(0, Math.min(3, l.size()))) + (l.size() > 3 ? " 외 " + (l.size() - 3) + "개" : ""), stock, null, null));
+            out.put(no, new Side(agents.get(no), "재고 " + String.join(", ", l.subList(0, Math.min(3, l.size()))) + " (주문 가능)" + (l.size() > 3 ? " 외 " + (l.size() - 3) + "개" : ""), stock, null, null));
         });
         return out;
     }

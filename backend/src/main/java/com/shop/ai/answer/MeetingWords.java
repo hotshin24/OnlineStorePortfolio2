@@ -80,8 +80,16 @@ public final class MeetingWords {
             LocalDate d = LocalDate.parse(s.get("bestDate").toString());
             b.append(" 순매출이 가장 높았던 날은 ").append(Ko.period(d, d)).append("(").append(Ko.won(s.get("bestNetSales"))).append(")입니다.");
         }
-        return b.toString();
+        return b.append(today(o)).toString();
     }
+
+    /** 오늘이 든 기간의 합계는 아직 늘어난다 */
+    private static String today(Outcome o) {
+        LocalDate[] p = Periods.read(o);
+        return p == null || o.asOf() == null || p[1].isBefore(o.asOf().toLocalDate()) ? "" : " 오늘은 아직 끝나지 않아 " + CLOCK.format(o.asOf()) + "까지의 값입니다.";
+    }
+
+    private static final java.time.format.DateTimeFormatter CLOCK = java.time.format.DateTimeFormatter.ofPattern("H시 m분");
 
     private static String products(Outcome o, Function<String, Goods> goods) {
         String by = Objects.toString(o.conditions().get("groupBy"), "상품");
@@ -90,7 +98,7 @@ public final class MeetingWords {
         boolean style = top.get("styleNo") != null;
         String who = Objects.toString(top.get("name"), "") + (style ? "(" + top.get("styleNo") + ")" : ""), unit = style ? goods.apply(top.get("styleNo").toString()).unit() : "개";
         return period(o) + " 판매 금액이 가장 큰 " + Ko.topic(by) + " " + who + "입니다. " + Ko.n(top.get("soldQty")) + unit + ", " + Ko.won(top.get("salesAmt")) + "어치가 팔렸습니다."
-                + (o.totalCnt() > 1 && !o.summary().isEmpty() ? " 팔린 " + Ko.topic(by) + " 모두 " + Ko.n(o.totalCnt()) + "개입니다." : "");
+                + (o.totalCnt() > 1 && !o.summary().isEmpty() ? " 팔린 " + Ko.topic(by) + " 모두 " + Ko.n(o.totalCnt()) + "개입니다." : "") + today(o);
     }
 
     private static String todo(Outcome o) {
@@ -102,6 +110,9 @@ public final class MeetingWords {
 
     private static String deadlines(Outcome o) {
         long over = Ko.num(o.summary().get("overdueCnt")), today = Ko.num(o.summary().get("dueTodayCnt"));
+        Object reason = o.conditions().get("reason");
+        if (reason != null && !reason.equals("전체"))   // 까닭을 좁혀 물었다: 그 까닭의 수와 까닭과 상관없는 전체를 섞지 않는다 (HX-38)
+            return "공급 기한이 지났거나 다가온 주문 상품 가운데 출고가 막힌 까닭이 '" + reason + "'인 것은 " + (o.totalCnt() == 0 ? "없습니다." : Ko.n(o.totalCnt()) + "건입니다.") + " 까닭과 상관없이 기한이 지난 것은 모두 " + Ko.n(over) + "건, 오늘까지인 것은 " + Ko.n(today) + "건입니다.";
         if (over == 0 && today == 0) return o.totalCnt() == 0 ? "공급 기한이 지났거나 다가온 주문 상품이 없습니다." : "공급 기한이 지난 주문 상품은 없고, 기한이 다가온 것이 " + Ko.n(o.totalCnt()) + "건 있습니다.";
         return over == 0 ? "공급 기한이 오늘인 주문 상품이 " + Ko.n(today) + "건 있습니다. 기한이 지난 것은 없습니다." : "공급 기한이 지난 주문 상품이 " + Ko.n(over) + "건" + (today == 0 ? " 있습니다." : ", 오늘까지인 것이 " + Ko.n(today) + "건 있습니다.");
     }
@@ -120,7 +131,10 @@ public final class MeetingWords {
     private static String holds(Outcome o) {
         if (o.rows().isEmpty() || Ko.num(o.summary().get("total")) == 0) return "보류 중인 주문이 없습니다.";
         Map<String, Object> top = o.rows().stream().max(Comparator.comparingLong(r -> Ko.num(r.get("count")))).orElseThrow();
-        return "보류 중인 주문은 " + Ko.n(o.summary().get("total")) + "건입니다." + (o.rows().size() == 1 ? " 사유는 모두 '" + top.get("reason") + "'입니다." : " 사유로는 '" + top.get("reason") + (Ko.last(top.get("reason").toString()) ? "'이 " : "'가 ") + Ko.n(top.get("count")) + "건으로 가장 많습니다.");
+        List<String> most = o.rows().stream().filter(r -> Ko.num(r.get("count")) == Ko.num(top.get("count"))).map(r -> "'" + r.get("reason") + "'").toList();
+        String why = o.rows().size() == 1 ? " 사유는 모두 " + most.getFirst() + "입니다." : most.size() > 1 ? " 사유별로는 " + String.join(", ", most) + (most.size() == 2 ? " 둘 다 " : " 모두 ") + Ko.n(top.get("count")) + "건씩입니다."
+                : " 사유로는 " + most.getFirst() + (Ko.last(top.get("reason").toString()) ? "이 " : "가 ") + Ko.n(top.get("count")) + "건으로 가장 많습니다.";
+        return "보류 중인 주문은 " + Ko.n(o.summary().get("total")) + "건입니다." + why;
     }
 
     private static String payments(Outcome o) {
@@ -128,7 +142,10 @@ public final class MeetingWords {
         List<String> l = new ArrayList<>();
         if (Ko.num(s.get("paymentCnt")) > 0) l.add("결제 " + Ko.n(s.get("paymentCnt")) + "건(" + Ko.won(s.get("paymentAmt")) + ")");
         if (Ko.num(s.get("refundCnt")) > 0) l.add("환불 " + Ko.n(s.get("refundCnt")) + "건(" + Ko.won(s.get("refundAmt")) + ")");
-        return l.isEmpty() ? "사람이 확인해야 할 결제나 환불이 없습니다." : "사람이 확인해야 할 " + String.join(", ", l) + "이 있습니다.";
+        Object kind = o.conditions().get("kind");
+        boolean one = "결제".equals(kind) || "환불".equals(kind);   // 한 가지만 물었으면 다른 것은 0건이 아니라 조회하지 않은 것이다 (HX-38)
+        return (l.isEmpty() ? "사람이 확인해야 할 " + (one ? kind + (kind.equals("결제") ? "가" : "이") : "결제나 환불이") + " 없습니다." : "사람이 확인해야 할 " + String.join(", ", l) + "이 있습니다.")
+                + (one ? (kind.equals("결제") ? " 환불은" : " 결제는") + " 이번에 조회하지 않았습니다." : "") + (o.conditions().get("note") == null ? "" : " 종류마다 정해진 수까지만 읽어 더 있을 수 있습니다.");
     }
 
     private static String stock(Outcome o, Function<String, Goods> goods) {
