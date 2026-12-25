@@ -86,7 +86,7 @@ test("더 보기는 사진 도우미의 것으로 부르고, 이어 묻는 말�
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await d.getByRole("button", { name: "See your last photo search" }).click();
   await expect(d.getByText("Photo not kept.")).toBeVisible();
-  await d.getByRole("button", { name: "Style this item: Navy Knit" }).first().click();
+  await d.getByRole("button", { name: "Style this item with Navy Knit" }).first().click();
   await expect(d.getByText("Starting with Navy Knit.")).toBeVisible();
 });
 

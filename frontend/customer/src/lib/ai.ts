@@ -43,7 +43,11 @@ export function useAgents(): string[] {
   return status === "signedIn" ? list : [];
 }
 
+/** 글에 몸 치수가 있는 것 같아 서버가 AI에 보내지 않음 (치수-글 A). 서버의 코드 이름은 7번과 맞춘다 */
+export const MEASUREMENT_BLOCKED = "AI_MEASUREMENT_NOT_SENT";
+
 export function sendErrorText(e: AiError): string {
+  if (e.code === MEASUREMENT_BLOCKED) return "Your message looks like it includes a body measurement, so we didn't send it to AI. Compare sizes with Find my size on the product page.";
   if (e.status === 401) return "Your session has ended. Please sign in again.";
   if (e.status === 403 || e.status === 404) return "This answer isn't available.";
   if (e.code === "AI_STATE_CHANGED") return "This search has changed or ended. Ask again to continue.";

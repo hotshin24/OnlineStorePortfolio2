@@ -1,0 +1,84 @@
+/* Find my size: 배치만 */
+.panel {
+  display: grid;
+  gap: var(--sp35);
+}
+
+.title {
+  margin: 0 0 var(--sp10);
+  font-family: var(--font-sans);
+  font-size: var(--fs16);
+  font-weight: 700;
+}
+
+.small {
+  margin: 0 0 var(--sp15);
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.form {
+  display: grid;
+  gap: var(--sp15);
+}
+
+.fieldset {
+  composes: fieldset from "../ui/Form.module.css";
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp20);
+}
+
+.fieldset legend {
+  margin-bottom: var(--sp10);
+  padding: 0;
+  font-size: var(--fs14);
+  font-weight: 500;
+}
+
+.check {
+  composes: check from "../ui/Form.module.css";
+}
+
+.main {
+  composes: btn dark full from "../ui/Button.module.css";
+}
+
+.link {
+  composes: textLink from "../ui/Form.module.css";
+}
+
+.links,
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp15);
+}
+
+.result {
+  margin-top: var(--sp20);
+}
+
+.topics {
+  margin-bottom: var(--sp15);
+}
+
+.topic {
+  min-height: 40px;
+  padding: 0 var(--sp15);
+  font: inherit;
+  font-size: var(--fs14);
+  color: var(--c-text);
+  background: none;
+  border: 1px solid var(--c-text);
+  cursor: pointer;
+}
+
+.topic[aria-pressed="true"] {
+  color: var(--c-bg);
+  background: var(--c-text);
+}
+
+.topic:disabled {
+  cursor: not-allowed;
+}

@@ -115,7 +115,7 @@ export function CompactCard({ product: p, colorCd, why, focus = false, pick }: {
             </button>
             {agents.includes(AGENT.style) && (
               <button type="button" className={styles.link} onClick={() => openAi("style", p.styleNo!, p.styleNm)}>
-                Style this item<span className={styles.srOnly}>: {p.styleNm}</span>
+                Style this item<span className={styles.srOnly}> with {p.styleNm}</span>
               </button>
             )}
           </p>
