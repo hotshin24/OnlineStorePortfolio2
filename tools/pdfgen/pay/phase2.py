@@ -186,6 +186,24 @@ X = 'PAY_PAYMENT_REFUND_DETAIL'
 _mod(X, sum(len(cs) for _, cs in _BY2[X]['cols']) + 6 + (4 if _BY2[X]['pii'] else 0), 'PYC-236 A', keep=True,
  check=[_ck(X, 'TRANSFER_REFERENCE_NO', '이체 번호는 RT + 연월 4자리 + - + 결제 환불 ID (NULL이면 통과). 예치금 출금의 DW와 겹치지 않는다 (PYC-236 A, WC-432 A)', "REGEXP_LIKE(TRANSFER_REFERENCE_NO, '^RT[0-9]{4}-[0-9]+$', 'c')")])
 
+# ---------------------------------------------------------------- 빈 칸으로 규칙을 피하지 못하게 (확정 설계 2장의 표, 23번 대조 D23-29)
+def _more(tn, n, s, e): _BY2[tn]['check'].append(s); P2_SQL[tn, 'ck', s] = _ck(tn, n, s, e)[1]
+X = 'PAY_POINT_LEDGER'
+_more(X, 'ACCRUAL_REASON', '적립 행이면 적립 사유 NOT NULL. 비면 관리자 지급의 승인 검사를 지나친다', "POINT_TRANSACTION_TYPE_CD <> 'ACCRUAL' OR POINT_ACCRUAL_REASON_CD IS NOT NULL")
+_more(X, 'CONFIRMED_AT', '상태가 확정 ⇔ `CONFIRMED_AT` NOT NULL', "(POINT_LEDGER_STATUS_CD = 'CONFIRMED') = (CONFIRMED_AT IS NOT NULL)")
+_more(X, 'SCHEDULED_REMAINING', '예정이면 `REMAINING_AMT` NULL. 아직 쓸 수 없는 돈이다', "POINT_LEDGER_STATUS_CD <> 'SCHEDULED' OR REMAINING_AMT IS NULL")
+_more(X, 'ORIGINAL_LEDGER', '사용 취소, 거둔 행, 빼는 조정이면 원래 거래(`ORIGINAL_POINT_LEDGER_ID`) NOT NULL. 여러 거래에 걸친 조정은 거래마다 한 줄', "POINT_TRANSACTION_TYPE_CD NOT IN ('USE_CANCEL', 'ACCRUAL_CLAWBACK', 'ADJUSTMENT') OR ORIGINAL_POINT_LEDGER_ID IS NOT NULL")
+_more(X, 'REISSUE_SOURCE', '유예 기한으로 다시 준 적립이면 원래 적립 건(`RESTORED_FROM_POINT_LEDGER_ID`) NOT NULL', "POINT_TRANSACTION_TYPE_CD <> 'RESTORE_REISSUE' OR RESTORED_FROM_POINT_LEDGER_ID IS NOT NULL")
+_more(X, 'PURCHASE_ORDER_ITEM', '적립 사유가 구매이면 `ORDER_ITEM_ID` NOT NULL (사유가 NULL이면 통과)', "COALESCE(POINT_ACCRUAL_REASON_CD, '') <> 'PURCHASE' OR ORDER_ITEM_ID IS NOT NULL")
+X = 'PAY_DEPOSIT_LEDGER'
+_more(X, 'ORIGINAL_LEDGER', '사용 취소, 출금 취소, 빼는 조정이면 원래 거래(`ORIGINAL_DEPOSIT_LEDGER_ID`) NOT NULL. 여러 거래에 걸친 조정은 거래마다 한 줄', "DEPOSIT_TRANSACTION_TYPE_CD NOT IN ('USE_CANCEL', 'WITHDRAWAL_CANCEL', 'ADJUSTMENT') OR ORIGINAL_DEPOSIT_LEDGER_ID IS NOT NULL")
+_more(X, 'REFUND_BASIS', '환불 입금과 과다 환불 회수이면 결제 환불(`PAYMENT_CANCEL_ID`) NOT NULL', "(COALESCE(DEPOSIT_CREDIT_REASON_CD, '') <> 'REFUND_CREDIT' AND DEPOSIT_TRANSACTION_TYPE_CD <> 'OVER_REFUND_RECOVERY') OR PAYMENT_CANCEL_ID IS NOT NULL")
+_more('PAY_DEPOSIT_WITHDRAWAL_REQUEST', 'TRANSFER_WATCHED', '이체 중이면 다음 조회 일시가 있거나 사람에게 넘긴 표시가 Y. 아무도 다시 보지 않는 송금을 막는다', "WITHDRAWAL_STATUS_CD <> 'TRANSFERRING' OR NEXT_INQUIRY_AT IS NOT NULL OR MANUAL_CHECK_REQUIRED_YN = 'Y'")
+_more('PAY_CASH_RECEIPT', 'ISSUE_REQUEST_NO', '발급 요청 번호는 CR로 시작', "REGEXP_LIKE(ISSUE_REQUEST_NO, '^CR', 'c')")
+_more('PAY_TAX_INVOICE', 'ISSUE_REQUEST_NO', '발급 요청 번호는 TI로 시작', "REGEXP_LIKE(ISSUE_REQUEST_NO, '^TI', 'c')")
+_more('PAY_CHARGEBACK', 'RESULT_AT_REQUIRED', '결과가 기각, 인용, 일부 인용으로 정해지면 `RESULT_AT` NOT NULL', "CHARGEBACK_RESULT_CD NOT IN ('REJECTED', 'ACCEPTED', 'PARTIALLY_ACCEPTED') OR RESULT_AT IS NOT NULL")
+_more('PAY_RECONCILIATION_MISMATCH', 'OPEN_RESOLVER', '미해결, 처리 중이면 해결한 관리자 NULL', "MISMATCH_RESOLUTION_STATUS_CD NOT IN ('UNRESOLVED', 'IN_PROGRESS') OR RESOLVER_ADMIN_USER_ID IS NULL")
+
 # 칸의 제약 글을 도구가 읽는 말로. 규칙은 위의 테이블 수준 CHECK에 있다
 _CONS = {'CK (유형별 부호)': 'CK (테이블 수준)', 'CK (0 ~ POINT_AMT)': 'CK (테이블 수준)', 'CK (0 ~ DEPOSIT_AMT)': 'CK (테이블 수준)', 'CK (차감 행만 NOT NULL)': 'CK (테이블 수준)', 'CK (부호: 당초 > 0)': 'CK (테이블 수준)',
          'CK (`PAYMENT_METHOD_CD` 값 목록)': 'CK (값 목록)', 'CK (`EASY_PAY_PROVIDER_CD` 값 목록)': 'CK (값 목록)', 'CK (일부일 때만 NOT NULL)': 'CK (테이블 수준)', 'CK (자동 감지면 NOT NULL)': 'CK (테이블 수준)', 'CK (<= CALL_CNT)': 'CK (>= 0)'}
