@@ -171,7 +171,7 @@ function Scenarios({ r }: { r: Simulation }) {
   const base = r.base!, l = r.scenarios;
   const line = (name: string, baseCell: ReactNode, cell: (s: Scenario) => ReactNode) => (
     <tr>
-      <th scope="row">{name}</th>
+      <th scope="row" className={styles.item}>{name}</th>
       <td className={table.num}>{baseCell}</td>
       {l.map((s, i) => <td key={i} className={table.num}>{cell(s)}</td>)}
     </tr>

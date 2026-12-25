@@ -51,3 +51,12 @@
   margin: var(--sp10) 0 0;
   padding-left: var(--sp20);
 }
+
+/* 좁은 화면: 항목 이름의 줄을 바꿔 안의 값이 함께 보이게 */
+@media (max-width: 767px) {
+  .result .item {
+    width: 90px;
+    min-width: 90px;
+    white-space: normal;
+  }
+}
