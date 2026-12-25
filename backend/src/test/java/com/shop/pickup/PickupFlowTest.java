@@ -1191,7 +1191,6 @@ class PickupFlowTest {
     @Autowired com.shop.pickup.service.PickupExpiryService expiry;
     @Autowired com.shop.admin.query.AdminQueryMapper adminItems;
 
-    private Map<String, Object> claim(Made m) { return jdbc.queryForMap("SELECT * FROM CLM_CLAIM WHERE CLAIM_NO = ?", m.claimNo()); }
     private long notices(Made m, String type) { return num("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ? AND SEND_ATTEMPT_SN = 1", type + ":" + claim(m).get("CLAIM_ID")); }
     private void expiryAt(int day, int hour) {
         clock.set(LocalDateTime.of(2026, 12, day, hour, 20));
