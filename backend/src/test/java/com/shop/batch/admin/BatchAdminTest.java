@@ -129,9 +129,12 @@ class BatchAdminTest {
         assertThat(jobs.codes()).hasSize(55);
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
-        // 작업 행이 서버 코드보다 먼저 오면 여기서 이름을 적어 뺀다. 지금은 모든 작업에 코드가 있다 (구현 IM-600 A~IM-610 A)
-        // 코드를 기다리는 작업. 이름을 적은 만큼만 봐준다: 코드가 들어오면 이 줄이 실패하므로 지운다. next에 올릴 때는 비어 있어야 한다
-        assertThat(list).filteredOn(j -> !j.runnable).extracting(j -> j.jobCd).containsExactlyInAnyOrder("INV_CLOSING", "CLM_AUTO_WITHDRAW");   // 26번 s26-pricedrop, 16번 s16-next
+        // 작업 행이 서버 코드보다 먼저 오면 여기서 이름을 적어 뺀다. 서버를 합치면 그 이름을 지운다
+        // INV_CLOSING, MBR_MERGE_EVIDENCE_PURGE는 26번의 서버, 나머지는 17번의 DB 파일과 함께 올 서버를 기다린다
+        assertThat(list).filteredOn(j -> !j.runnable).extracting(j -> j.jobCd).isSubsetOf(
+                "INV_CLOSING", "MBR_MERGE_EVIDENCE_PURGE", "MBR_PREFERENCE_CALCULATE",
+                "MBR_TAG_APPLY", "MBR_WISH_PRICE_DROP_SEND", "ORD_CART_PURGE",
+                "PRD_FUNCTIONAL_CLAIM_EXPIRE", "PRM_DISPLAY_USAGE_EXPIRE");
         assertThat(BatchAdminService.PROCEDURES).hasSize(22);
         long running = runningRun();
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"

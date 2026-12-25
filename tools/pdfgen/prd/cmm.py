@@ -84,8 +84,10 @@ PRD_LATE6_VALS = [('PRICE_REVOCATION_REASON', 'DISCOUNT_BASIS_CHANGED'), ('PRICE
 PRD_LATE7 = ['SALE_SUSPENSION_REASON']  # PC-346 A
 PRD_LATE7_VALS = [('PRODUCT_POLICY', 'NOTICE_REGULATION_REVISION_DT'),  # 공통 CM-40 A
                   ('SEARCH_INDEX_EVENT_TYPE', 'SOLD_OUT')]  # PC-348 A: 102036
+# PC-401 A (2026-12-25): 원단 조직·중지 사유, 기능성 표시 상태·중지 사유. 9번의 3차 새 블록(그룹 2171~2174, 값 106057~106076)에서 받는다
+PRD_P3 = ['FABRIC_STRUCTURE', 'FABRIC_STOP_REASON', 'FUNCTIONAL_CLAIM_STATUS', 'FUNCTIONAL_CLAIM_STOP_REASON']
 for x in G:
-    if x[0] in PRD_LATE7: continue
+    if x[0] in PRD_LATE7 or x[0] in PRD_P3: continue
     if x[0] in PRD_LATE or x[0] in PRD_LATE2 or x[0] in PRD_LATE3 or x[0] in PRD_LATE4 or x[0] in PRD_LATE5 or x[0] in PRD_LATE6: continue
     GID[x[0]] = g; g += 1
     if not x[6]:
@@ -136,6 +138,11 @@ for gc0 in PRD_LATE7:
 for gc0, v0 in PRD_LATE7_VALS:
     CODEID[(gc0, v0)] = lc; lc += 1; NLATE += 1
 assert lg - 1 < 1461 and lc - 1 < 102041, '상품 PRD_LATE6 블록이 그룹 1441~1460·값 102001~102040을 넘음'
+lg, lc = 2171, 106057
+for gc0 in PRD_P3:
+    x = next(y for y in G if y[0] == gc0); GID[gc0] = lg; lg += 1
+    for v in x[6]: CODEID[(gc0, v[0])] = lc; lc += 1; NLATE += 1
+assert lg == 2175 and lc == 106077, (lg, lc)
 REUSED = [(gname, [col for col, gg in REUSE.items() if gg == gname]) for gname in sorted(set(REUSE.values()))]
 SIZE_REUSE = ['TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE']
 

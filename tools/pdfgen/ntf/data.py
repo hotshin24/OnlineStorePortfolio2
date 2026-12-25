@@ -70,7 +70,7 @@ table(t='SYS_NOTIFICATION_SEND', ko='알림 발송', en='Notification Send',
  ]),
  ('수신 대상', [
   cd('RECIPIENT_TYPE_CD', '알림 수신 대상 유형 코드', 'Notification Recipient Type Code',
-     desc='회원, 비회원 주문자, 선물 받는 사람, 관리자 (NT-13 A). 유형에 맞는 FK 하나만 채운다 (CHECK, 선행 6).'),
+     desc='회원, 비회원 주문자, 선물 받는 사람, 관리자 (NT-13 A), 비회원 문의자 (고객센터 CL-221 A). 유형에 맞는 FK 하나만 채운다 (CHECK, 선행 6).'),
   fk('MEMBER_ID', '회원 ID', 'Member Identifier', 'MBR_MEMBER', 'Y', extra='CK (테이블 수준)',
      desc='회원 대상 행. 탈퇴 확정 뒤에도 법정 통지 증빙으로 남기고 보관 기한에 지운다 (NT-24 A).'),
   fk('ORDER_ID', '주문 ID', 'Order Identifier', 'ORD_ORDER', 'Y', extra='CK (테이블 수준)',
@@ -167,7 +167,7 @@ table(t='SYS_NOTIFICATION_SEND', ko='알림 발송', en='Notification Send',
         '`NOTIFICATION_SEND_STATUS_CD IN (\'ACCEPTED\', \'DELIVERED\')`이면 `VENDOR_ACCEPTED_AT IS NOT NULL` (NT-5 A)',
         '`VENDOR_ACCEPTED_AT IS NOT NULL`이면 `EXTERNAL_VENDOR_ID IS NOT NULL AND CONTENT_HASH IS NOT NULL` (NT-7 A, NT-11 A)',
         '`NOTIFICATION_SEND_STATUS_CD = \'SENDING\'`이면 `LOCK_EXPIRES_AT`, `LOCK_OWNER_INSTANCE_NM` NOT NULL, 아니면 둘 다 NULL (NT-22 A)',
-        '`RECIPIENT_TYPE_CD = \'MEMBER\'`이면 `MEMBER_ID`만, `IN (\'GUEST_ORDERER\', \'GIFT_RECIPIENT\')`이면 `ORDER_ID`만, `\'ADMIN\'`이면 `ADMIN_USER_ID`만 NOT NULL (나머지 둘은 NULL, NT-13 A, 선행 6)',
+        '`RECIPIENT_TYPE_CD = \'MEMBER\'`이면 `MEMBER_ID`만, `IN (\'GUEST_ORDERER\', \'GIFT_RECIPIENT\')`이면 `ORDER_ID`만, `\'ADMIN\'`이면 `ADMIN_USER_ID`만 NOT NULL (나머지 둘은 NULL, NT-13 A, 선행 6. `\'GUEST_INQUIRER\'`이면 셋 모두 NULL이고 업무 참조가 문의나 인증번호 (고객센터 CL-221 A))',
         '`RECIPIENT_HASH`와 `RECIPIENT_HASH_KEY_VER`는 함께 NULL / NOT NULL (NT-13 A)',
         '`NOTIFICATION_CHANNEL_CD <> \'APP_PUSH\'`이면 `DEVICE_SESSION_ID IS NULL` (NT-16 A)',
         '`ADVERTISING_YN = \'N\'`이면 `ADVERTISING_CONSENT_ID IS NULL AND NIGHT_ADVERTISING_CONSENT_ID IS NULL` (NT-14 A)',
@@ -291,8 +291,8 @@ TYPES = [
   '`MBR_PRODUCT_NOTIFICATION_REQUEST.NOTIFICATION_SENT_AT`', '`MBR_RESTOCK:{신청 ID}:{신청 일시 YYYYMMDDHHMISS}`', '회원 18-2, R-1 B'),
  ('MBR_LAUNCH', '발매 알림', 'Launch Notice', '2차', 'N', (_P, _AT), 'LAUNCH_NOTIFICATION_YN', 6, None, '회원', 'MBR_PRODUCT_NOTIFICATION_REQUEST',
   '`MBR_PRODUCT_NOTIFICATION_REQUEST.NOTIFICATION_SENT_AT`', '`MBR_LAUNCH:{신청 ID}:{신청 일시 YYYYMMDDHHMISS}`', '회원 C-249 A, C-250 A'),
- ('MBR_WISH_PRICE_DROP', '위시 가격 인하 알림', 'Wishlist Price Drop Notice', '2차', 'Y', (_P,), 'PRICE_DROP_NOTIFICATION_YN', 7, None, '회원', 'MBR_WISHLIST_ITEM',
-  '`MBR_WISHLIST_ITEM.PRICE_DROP_NOTIFIED_AT`·`PRICE_DROP_NOTIFIED_PRICE_AMT`', '`MBR_WISH_PRICE_DROP:{찜 행 ID}:{판매가}`', '회원 18-2, C-214 A'),
+ ('MBR_WISH_PRICE_DROP', '위시 가격 인하 알림', 'Wishlist Price Drop Notice', '2차', 'Y', (_E,), 'PRICE_DROP_NOTIFICATION_YN', 7, None, '회원', 'MBR_WISHLIST_ITEM',
+  '`MBR_WISHLIST_ITEM.PRICE_DROP_NOTIFIED_AT`·`PRICE_DROP_NOTIFIED_PRICE_AMT`', '`MBR_WISH_PRICE_DROP:{찜 행 ID}:{판매가}`', '회원 18-2, C-214 A, C-406 조건부 A(앱이 없어 이메일)'),
  ('ORD_CART_REMINDER', '장바구니 리마인드', 'Cart Reminder', '2차', 'Y', (_P,), '', 8, None, '회원', 'MBR_MEMBER', '',
   '`ORD_CART_REMINDER:{회원 ID}:{마지막 담기·변경 일시 YYYYMMDDHHMISS}`', '주문 OC-29 B'),
  ('ORD_CART_PRICE_DROP', '장바구니 가격 인하 알림', 'Cart Price Drop Notice', '2차', 'Y', (_P,), '', 7, None, '회원', 'ORD_CART',
@@ -395,6 +395,9 @@ TYPES = [
  # 2026-12-25 NS-126 A: 관리자가 확정한 반품 사유가 신청한 사유와 다를 때 (대기-53 A의 고객 통지 이력)
  ('CLM_REASON_CHANGED', '반품 사유 변경 안내', 'Return Reason Changed Notice', '2차', 'N', (_AT, _L), '', 4, None, '신청자 (회원·비회원 주문자·선물 받는 사람)', 'CLM_CLAIM', '',
   '`CLM_REASON_CHANGED:{클레임 상품 ID}:{상태 이력 ID}`', '클레임 대기-53 A, NS-126 A (이의가 있어도 환불 기한을 늦추지 않음)'),
+ # 2026-12-25 본인인증을 못 하는 비회원의 요구로 더함 (고객센터 CL-229 A, 3차). 번호 106087
+ ('CLM_PRIVACY_REQUEST_RECEIVED', '개인정보 요구 접수 확인 (본인이 아니면 알림)', 'Privacy Request Received Notice', '3차', 'N', (_S, _E), '', 2, None, '주문이나 문의에 적힌 연락처의 주인. 요구에 새로 적은 연락처로는 보내지 않는다', 'CLM_INQUIRY', '',
+  '`CLM_PRIVACY_REQUEST_RECEIVED:{문의 ID}:{채널}`', '고객센터 CL-229 A (본인인증을 못 한 요구만. 문자와 이메일에 모두 보내고 대체 발송이 아니다. 무엇을 요구했는지와 개인정보는 적지 않는다)'),
  # 2026-12-25 NS-127 A: 임직원 자격과 계정 합치기 안내 4종
  ('MBR_EMPLOYEE_REVERIFICATION_DUE', '임직원 재인증 안내', 'Employee Reverification Due Notice', '2차', 'N', (_AT, _L), '', 4, None, '회원', '', '',
   '`MBR_EMPLOYEE_REVERIFICATION_DUE:{회원 ID}:{재인증 기한}`', '회원 C-334 A, NS-127 A (기한 14일 전 1번)'),
@@ -438,7 +441,7 @@ def retain_label(v):
     return f'{v}개월 (전자상거래법 시행령 6조)'
 assert len({x[0] for x in TYPES}) == len(TYPES)
 # 채널을 대체 순서가 아니라 "보낼 수 있는 채널"로 읽는 종류: 인증번호 행의 전달 채널 하나로만 보내고 대체하지 않는다 (시스템 SY-47 A, SY-49 A)
-NO_FALLBACK = {'SYS_VERIFICATION_CODE': '인증번호 행의 전달 채널 하나', 'CLM_RIGHTS_ACTION_NOTICE': '신청인이 고른 결과 통지 수단 하나 (고객센터 CL-89 A, NT-46 A)', 'MBR_PASSWORD_RESET_LINK': '이메일 하나 (NT-57 A)'}
+NO_FALLBACK = {'CLM_PRIVACY_REQUEST_RECEIVED': '적힌 연락처 모두에 하나씩 (고객센터 CL-229 A)', 'SYS_VERIFICATION_CODE': '인증번호 행의 전달 채널 하나', 'CLM_RIGHTS_ACTION_NOTICE': '신청인이 고른 결과 통지 수단 하나 (고객센터 CL-89 A, NT-46 A)', 'MBR_PASSWORD_RESET_LINK': '이메일 하나 (NT-57 A)'}
 def channel_label(x, names=None):
     ch = [names[c] if names else c for c in x[5]]
     return (', '.join(ch) + f' (대체 없음, {NO_FALLBACK[x[0]]})') if x[0] in NO_FALLBACK else ' → '.join(ch)
@@ -490,7 +493,8 @@ CODES = {
    ('MEMBER', '회원', 'Member', '`MEMBER_ID`만 채움'),
    ('GUEST_ORDERER', '비회원 주문자', 'Guest Orderer', '`ORDER_ID`만 채움. 연락처는 비회원 주문 상세 사본'),
    ('GIFT_RECIPIENT', '선물 받는 사람', 'Gift Recipient', '`ORDER_ID`만 채움. 연락처는 주문 선물 정보 사본 (2차)'),
-   ('ADMIN', '관리자', 'Administrator', '`ADMIN_USER_ID`만 채움 (NT-17 A)')),
+   ('ADMIN', '관리자', 'Administrator', '`ADMIN_USER_ID`만 채움 (NT-17 A)'),
+   ('GUEST_INQUIRER', '비회원 문의자', 'Guest Inquirer', '회원·주문·관리자 칸은 비우고 업무 참조가 문의나 인증번호를 가리킴. 연락처는 문의 신청인 `CLM_INQUIRY_APPLICANT` (고객센터 CL-221 A)')),
  'BUSINESS_REF_TYPE_CD': vals(*[(t, _REF_KO.get(t, t), _REF_EN.get(t, t), '업무 참조 테이블 (NT-25 A)') for t in
    ['ORD_ORDER', 'ORD_ORDER_ITEM', 'ORD_CART', 'DLV_SHIPMENT', 'DLV_SHIPMENT_WAYBILL', 'PAY_PAYMENT', 'PAY_REFUND_REQUEST', 'MBR_MEMBER', 'MBR_CONSENT',
     'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'SYS_BATCH_JOB', 'SYS_NOTIFICATION_SEND', 'SYS_VERIFICATION_CODE', 'CLM_CLAIM', 'PRM_MEMBER_COUPON', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY', 'DLV_SHIPMENT_REQUEST', 'MBR_PRODUCT_NOTIFICATION_REQUEST']]),
@@ -510,7 +514,7 @@ assert all(x[0] in {t[0] for t in TYPES} for x in [(c,) for c in _T3])
 # 값 차수: 2·3·4차 알림 종류, 업무 참조 유형, 선물 받는 사람 (CODE_PHASE (컬럼, 값) → 차수)
 CODE_PHASE = {('NOTIFICATION_TYPE_CD', x[0]): x[3] for x in TYPES if x[3] != '1차'}
 CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '2차' for t in ['ORD_CART', 'MBR_MEMBER', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'CLM_CLAIM', 'PRM_MEMBER_COUPON', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY']})
-CODE_PHASE[('RECIPIENT_TYPE_CD', 'GIFT_RECIPIENT')] = '2차'
+CODE_PHASE[('RECIPIENT_TYPE_CD', 'GIFT_RECIPIENT')] = '2차'; CODE_PHASE[('RECIPIENT_TYPE_CD', 'GUEST_INQUIRER')] = '3차'
 CODE_PHASE.update({('BUSINESS_REF_TYPE_CD', t): '3차' for t in ('MBR_PRODUCT_NOTIFICATION_REQUEST', 'MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST', 'MBR_WISHLIST_ITEM', 'PRM_DISPLAY_CONTENT', 'PRM_REVIEW', 'CLM_INQUIRY')})  # 3단계 운영 기반 (2026-12-15)
 
 # 알림 정책값 (공통코드 정책 그룹 `NOTIFICATION_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 값을 정하지 않은 것은 빈 값 (CM-26 A).
