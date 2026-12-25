@@ -88,6 +88,9 @@ public interface AiMapper {
     /** 상품 이름과 대분류: 회의실의 글에서 세는 말을 고르는 데 쓴다 */
     List<StyleUnit> findStyleUnits(@Param("styleNos") java.util.Collection<String> styleNos);
 
+    /** 이 글에 이름이 그대로 적힌 상품. 긴 이름부터 */
+    List<StyleUnit> findNamedStyles(@Param("text") String text);
+
     /** 자식마다의 도구 호출: 번호 순. 무엇을 조회했는지 정하는 데 쓴다 (AiReading) */
     List<ToolCall> findChildCalls(@Param("parentId") long parentId);
 
