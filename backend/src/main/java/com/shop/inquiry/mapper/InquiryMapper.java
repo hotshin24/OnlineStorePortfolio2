@@ -65,8 +65,8 @@ public interface InquiryMapper {
     List<Long> findAutoCloseTargets(@Param("answeredBefore") LocalDateTime answeredBefore, @Param("waitingBefore") LocalDateTime waitingBefore, @Param("after") long after, @Param("limit") int limit);
     int countOpenClaims(@Param("claimId") Long claimId, @Param("orderId") Long orderId);
     int countOpenRefunds(@Param("orderId") long orderId);
-    /** 답변 목표나 법정 기한이 until 안인 것. dueAt에는 둘 중 이른 것 */
-    List<Inquiry> findDue(@Param("until") LocalDateTime until);
+    /** 답변 목표가 until 안이거나 법정 기한이 legalUntil 안인 것. dueAt에는 둘 중 이른 것 */
+    List<Inquiry> findDue(@Param("legalUntil") LocalDateTime legalUntil, @Param("until") LocalDateTime until);
 
     // ---- 탈퇴와 파기
     List<Long> findIdsOfMember(@Param("memberId") long memberId);

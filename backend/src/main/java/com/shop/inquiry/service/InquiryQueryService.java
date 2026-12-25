@@ -128,7 +128,7 @@ public class InquiryQueryService {
         mapper.markRead(q.inquiryId, now);
         Map<String, Object> out = head(q);
         Map<String, Object> t = mapper.findTargetView(q.inquiryId);
-        for (String k : List.of("orderNo", "orderItemNo", "claimNo", "styleNo", "productName", "parentInquiryNo")) out.put(k, t.get(k));
+        for (String k : List.of("orderNo", "orderItemNo", "claimNo", "styleNo", "productName", "parentInquiryNo")) out.put(k, t == null ? null : t.get(k));   // 대상이 하나도 없으면 MyBatis가 행을 null로 준다
         LocalDateTime until = "ANSWERED".equals(q.inquiryStatusCd) ? q.answeredAt.plusDays(policy.reopenDays()) : null;
         out.put("replyUntil", until);
         out.put("canReply", !q.ended() && (until == null || now.isBefore(until)));
@@ -182,7 +182,8 @@ public class InquiryQueryService {
         out.put("inquiryId", q.inquiryId);
         out.put("rowVersion", q.rowVer);
         out.put("kind", q.inquiryKindCd);
-        out.putAll(mapper.findTargetView(id));
+        Map<String, Object> target = mapper.findTargetView(id);
+        if (target != null) out.putAll(target);
         out.put("requestChannel", q.requestChannelCd);
         out.put("salesChannel", q.salesChannelCd);
         out.put("dueAt", q.dueAt);

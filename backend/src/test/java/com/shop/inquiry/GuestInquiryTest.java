@@ -49,6 +49,8 @@ class GuestInquiryTest {
 
     static final long MEMBER = 9_310_001, ROOT = 1;
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 28, 10, 0);   // 월요일
+    /** MockMvc는 multipart의 길이를 주지 않아, 길이를 모르는 요청으로 거절된다 */
+    static final byte[] SMALL = new byte[100];
     static final String VER = "2026-12-25", NAME = "김서연";
 
     static class MovableClock extends Clock {
@@ -140,12 +142,12 @@ class GuestInquiryTest {
         assertThat(code.getAttribute("SameSite")).isEqualTo("Strict");
         String body = "{\"type\":\"PRODUCT_INFO\",\"title\":\"코트 길이\",\"body\":\"긴가요?\",\"name\":\"김서연\",\"mobile\":\"" + phone + "\",\"agreementVersion\":\"" + VER + "\",\"codeId\":\"" + field(r, "codeId")
                 + "\",\"code\":\"" + sent(phone, 1) + "\"}";
-        MvcResult made = mvc.perform(multipart("/api/inquiries/guest").file(part("inquiry", body)).cookie(code).header("X-Sales-Channel", "PC")).andExpect(status().isCreated()).andReturn();
+        MvcResult made = mvc.perform(multipart("/api/inquiries/guest").content(SMALL).file(part("inquiry", body)).cookie(code).header("X-Sales-Channel", "PC")).andExpect(status().isCreated()).andReturn();
         String no = field(made, "inquiryNo");
         assertThat(no).matches("Q20261228-\\d{6}");
         assertThat(jdbc.queryForMap("SELECT APPLICANT_NM, APPLICANT_TYPE_CD, PRIVACY_NOTICE_VER, CREATED_BY_TYPE_CD FROM CLM_INQUIRY_APPLICANT WHERE INQUIRY_ID = ?", id(no)).values())
                 .containsExactly(NAME, "GUEST", VER, "GUEST");
-        mvc.perform(multipart("/api/inquiries/guest").file(part("inquiry", body)).cookie(code).header("X-Sales-Channel", "PC")).andExpect(status().isCreated()).andExpect(jsonPath("$.inquiryNo").value(no));
+        mvc.perform(multipart("/api/inquiries/guest").content(SMALL).file(part("inquiry", body)).cookie(code).header("X-Sales-Channel", "PC")).andExpect(status().isCreated()).andExpect(jsonPath("$.inquiryNo").value(no));
 
         tick();
         MvcResult v = mvc.perform(post("/api/inquiries/guest/codes").contentType(MediaType.APPLICATION_JSON).content("{\"purpose\":\"VIEW\",\"mobile\":\"" + phone + "\",\"inquiryNo\":\"" + no.toLowerCase() + "\"}"))
@@ -163,7 +165,7 @@ class GuestInquiryTest {
         String key = jdbc.queryForObject("SELECT SEND_KEY_VAL FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'CLM_INQUIRY_ANSWERED' AND RECIPIENT_TYPE_CD = 'GUEST_INQUIRER'", String.class);
         for (NotificationSender.Claim c : sender.claim(10, key)) sender.send(c);
         assertThat(sms.calls().getLast().recipient()).isEqualTo(phone);
-        mvc.perform(multipart("/api/inquiries/guest/current/messages").file(part("message", "{\"body\":\"고맙습니다\"}")).cookie(access)).andExpect(status().isCreated())
+        mvc.perform(multipart("/api/inquiries/guest/current/messages").content(SMALL).file(part("message", "{\"body\":\"고맙습니다\"}")).cookie(access)).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS")).andExpect(jsonPath("$.messages.length()").value(3));
         assertThat(jdbc.queryForObject("SELECT CREATED_BY FROM CLM_INQUIRY_MESSAGE WHERE INQUIRY_ID = ? ORDER BY INQUIRY_MESSAGE_ID DESC LIMIT 1", String.class, id(no))).isEqualTo(no);
         mvc.perform(get("/api/inquiries/guest/current/version").cookie(access)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
@@ -195,6 +197,9 @@ class GuestInquiryTest {
         refused(ErrorCode.GUEST_CODE_LOCKED, () -> codes.sendForView("01077770004", "Q20261228-000000", ip()));
         assertThat(failures(a)).isZero();
         refused(ErrorCode.INQUIRY_NOT_FOUND, () -> queries.guestOne(id(member)));
+        assertThat(queries.mineOne(MEMBER, member)).as("대상을 고르지 않은 문의도 열린다").containsEntry("orderNo", null);
+        assertThat(queries.detail(id(member)).memberId()).isEqualTo(MEMBER);
+        assertThat(queries.detail(id(a)).memberId()).isNull();
     }
 
     @Test
@@ -455,10 +460,10 @@ class GuestInquiryTest {
         assertThat(rights(MEMBER, no)).containsEntry("result", "ACCEPTED");
         assertThat(queries.detail(id(no)).body()).containsEntry("applicant", null);
 
-        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING' WHERE MEMBER_ID = ?", MEMBER);
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_TYPE_CD = 'SELF', WITHDRAWAL_REQUESTED_AT = NOW(6), WITHDRAWAL_SCHEDULED_AT = NOW(6) WHERE MEMBER_ID = ?", MEMBER);
         mvc.perform(post("/api/privacy-requests").header("Authorization", token).header("X-Sales-Channel", "PC").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"request\":\"DELETION\",\"requester\":\"SELF\",\"body\":\"탈퇴 중에도 받는다\"}")).andExpect(status().isCreated());
-        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE' WHERE MEMBER_ID = ?", MEMBER);
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE', WITHDRAWAL_TYPE_CD = NULL, WITHDRAWAL_REQUESTED_AT = NULL, WITHDRAWAL_SCHEDULED_AT = NULL WHERE MEMBER_ID = ?", MEMBER);
 
         Received child = request(MEMBER, null, "CORRECTION", "DELEGATE", "박하늘");
         refused(ErrorCode.LEGAL_IDENTITY_REQUIRED, () -> legals.decide(id(child.inquiryNo()), 0, "ACCEPTED", null, null, ROOT));
@@ -482,11 +487,13 @@ class GuestInquiryTest {
         long legal = id(r.inquiryNo());
         admin.answer(id(no), ver(no), "답변", false, null, ROOT);
         admin.answer(legal, ver(r.inquiryNo()), "어느 정보인가요", true, null, ROOT);
-        clock.set(NOW.plusDays(9).withHour(11));
+        jdbc.update("UPDATE CLM_INQUIRY SET DUE_AT = NULL WHERE INQUIRY_ID = ?", legal);   // 되물은 문의는 답변 목표가 없다. 남는 것은 법정 기한뿐
+        clock.set(NOW.plusDays(8).withHour(11));
+        int others = jdbc.queryForObject("SELECT COUNT(*) FROM CLM_INQUIRY WHERE INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS') AND DUE_AT <= '2027-01-06'", Integer.class);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'CLM_INQUIRY_DEADLINE_ALERT'");
         assertThat(jobs.monitor().batchRunStatusCd).isEqualTo("SUCCEEDED");
         assertThat(jdbc.queryForList("SELECT TEMPLATE_VARIABLE_JSON FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'CLM_INQUIRY_DEADLINE_ALERT'", String.class)).isNotEmpty()
-                .allSatisfy(v -> assertThat(v).contains("2027-01-07 10:0"));
+                .allSatisfy(v -> assertThat(v).contains("\"경과건수\": \"" + others + "\"").contains("\"임박건수\": \"1\""));
         clock.set(NOW.plusDays(40));
         assertThat(jobs.autoClose().batchRunStatusCd).isEqualTo("SUCCEEDED");
         assertThat(state(no)).isEqualTo("CLOSED/ANSWER_PERIOD_PASSED");
