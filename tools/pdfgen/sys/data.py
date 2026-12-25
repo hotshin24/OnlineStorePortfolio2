@@ -556,7 +556,7 @@ CODES = {
                         ('PII_ACCESS_REVIEW', '접속 기록 점검 완료', 'PII Access Log Review', '접속 기록 정기 점검을 마침. 대상 NULL, 참고 JSON에 점검 기간·유형별 건수·조치 내용 (SY-34 A, 안전성 확보조치 기준 8조 2항)'),
                         ('PERMISSION_REVIEW', '접근 권한 점검 완료', 'Permission Review', '접근 권한 정기 점검을 마침. 점검 1번에 1행, 대상 NULL, 참고 JSON에 점검 기간·점검한 관리자 수·회수·변경 건수·조치 내용 (SY-41 A, 관리자 AD-25 A, 안전성 확보조치 기준 5조 3항)'),
                         ('PII_PURGE_REVIEW', '파기 결과 확인 완료', 'Personal Information Purge Review', '개인정보 보호책임자가 파기 작업 실행 결과를 확인함. 확인 1번에 1행, 대상 NULL, 참고 JSON에 확인 기간·작업별 실행·성공·실패·처리 건수·조치 (SY-42 A, 배치 BT-31 A, 표준 개인정보 보호지침 10조 4항)'),
-                        ('PII_BREACH_RESPONSE', '개인정보 유출 대응', 'Personal Information Breach Response', '유출 사고의 인지·통지 요청·게시 시작·게시 종료·신고 단계마다 1행. 대상 NULL, 참고 JSON에 사고 번호(`PIB` + 인지 일자 8자리 + `-` + 2자리 순번)·단계·대상 수·게시 URL (SY-44 A, 알림 NT-31 A, 개인정보 보호법 34조)'),
+                        ('PII_BREACH_RESPONSE', '개인정보 유출 대응', 'Personal Information Breach Response', '유출 사고의 인지·내용 수정·상태 변경(의심 → 확정·유출 아님)·담당자 변경·통지 요청·통지 발송·게시 시작·게시 종료·신고·늦은 까닭·종결 단계마다 1행이고, 저장과 함께 커밋한다. 대상 NULL, 참고 JSON에 사고 번호(`PIB` + 인지 일자 8자리 + `-` + 2자리 순번)·단계·대상 수·게시 URL (SY-44 A, 알림 NT-31 A, 개인정보 보호법 34조)'),
                         ('STAT_DOWNLOAD', '통계 다운로드', 'Statistics Download', '통계 화면 엑셀 내려받기. 대상 NULL, 참고 JSON에 화면·기간·행 수. 개인정보가 아니라 접속 기록 대상이 아니다 (통계 ST-33 C, ST-37 A)'),
                         ('DATA_EXPORT', '자료 내려받기', 'Data Export', '개인정보가 없는 관리 화면의 엑셀 내려받기(재고 현황 등, 통계 화면은 `STAT_DOWNLOAD`). 대상 NULL, 참고 JSON에 화면·조건·행 수. 개인정보가 없어 접속 기록 대상이 아니다 (구현 IM-509 A)')),
  'RESULT_CD': vals(('SUCCESS', '성공', 'Success', ''), ('FAILED', '실패', 'Failure', '')),
