@@ -43,6 +43,9 @@ type Open =
 
 /** 피킹 결품을 받는 요청 상태. 1차는 주문 출고 요청만 (IM-81 A, 재발송 줄은 서버가 409) */
 const PICKABLE = ["READY", "WAREHOUSE_WORKING", "PARTIALLY_SHIPPED"];
+/** 배송 완료를 넣을 수 있는 박스와 출고. 추적으로 집화·이동까지 반영된 박스도 받는다 (서버 DeliveryCompletionService와 같음). 반송·분실·취소는 받지 않는다 */
+const ON_THE_WAY = ["WAYBILL_ISSUED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERY_FAILED"];
+const DELIVERABLE = ["SHIPPED", "IN_TRANSIT", "PARTIALLY_DELIVERED"];
 
 /** 반품할 수 있는 남은 수량: 주문 − 취소 − 이미 반품 (주문 상품 기준, 분할 출고여도 주문 상품 전체, IM-728 A) */
 const returnLeft = (i: Row) => Number(i.ORDER_QTY ?? 0) - Number(i.ORDER_CANCELED_QTY ?? 0) - Number(i.ORDER_RETURNED_QTY ?? 0);
@@ -469,7 +472,7 @@ export function ShipmentDetailPage() {
                                     송장 재발번
                                   </button>
                                 )}
-                                {shipped && w.SHIPMENT_WAYBILL_STATUS_CD === "WAYBILL_ISSUED" && (s.SHIPMENT_STATUS_CD === "SHIPPED" || s.SHIPMENT_STATUS_CD === "PARTIALLY_DELIVERED") && (
+                                {shipped && ON_THE_WAY.includes(String(w.SHIPMENT_WAYBILL_STATUS_CD)) && DELIVERABLE.includes(String(s.SHIPMENT_STATUS_CD)) && (
                                   <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "deliver", waybill: w, shippedAt: s.SHIPPED_AT })}>
                                     배송 완료 입력
                                   </button>
