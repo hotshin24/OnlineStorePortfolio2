@@ -331,6 +331,22 @@ public enum ErrorCode {
     AI_STATE_CHANGED(HttpStatus.CONFLICT),                 // 고른 단추, 대화 상태, 고른 상품이 이 대화의 마지막 답의 것이 아님 (까닭은 가르지 않음)
     AI_LIMITED(HttpStatus.TOO_MANY_REQUESTS),              // 동시 1건, 하루 횟수, 금액, 대기 수
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),        // 모델이 꺼짐, 사용 중인 설정이 없거나 코드와 다름, 업체 지출 한도
+    SUPPLIER_NOT_FOUND(HttpStatus.NOT_FOUND),              // 협력사가 없음 (4차 핵심)
+    SUPPLIER_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 협력사 값이 틀림
+    SUPPLIER_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 거래 상태에서 할 수 없음
+    PURCHASE_ORDER_NOT_FOUND(HttpStatus.NOT_FOUND),        // 발주, 발주서 판, 발주 변경이 없음
+    PURCHASE_ORDER_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 발주 값이 틀림
+    PURCHASE_ORDER_NOT_OPENED(HttpStatus.BAD_REQUEST),     // 처음에 열지 않은 값 (외화, 임가공, 선급, 자재 발주 등, WC-435 A)
+    PURCHASE_ORDER_STATE_CONFLICT(HttpStatus.CONFLICT),    // 지금 상태에서 할 수 없음. 문구에 까닭
+    PURCHASE_ORDER_NOT_WRITER(HttpStatus.FORBIDDEN),       // 쓴 사람만 고칠 수 있음 (WC-415 조건 15)
+    PURCHASE_ORDER_SELF_APPROVAL(HttpStatus.CONFLICT),     // 내가 쓴 발주나 내가 올린 변경은 결재할 수 없음 (WC-415 A)
+    PURCHASE_ORDER_TERMS_MISSING(HttpStatus.CONFLICT),     // 발주서에 빠진 필수 조건. missing에 칸 목록
+    PURCHASE_ORDER_CHANGE_STALE(HttpStatus.CONFLICT),      // 변경을 올린 뒤 발주가 바뀌어 앞 값이 다름
+    RECEIPT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 입고 작업, 입고 줄, 검수가 없음
+    RECEIPT_INPUT_INVALID(HttpStatus.BAD_REQUEST),         // 입고·검수 값이 틀림
+    RECEIPT_STATE_CONFLICT(HttpStatus.CONFLICT),           // 지금 작업 상태에서 할 수 없음
+    RECEIPT_ALREADY_OPEN(HttpStatus.CONFLICT),             // 같은 입고 예정에 끝나지 않은 입고가 있음. receiptNo에 그 번호
+    RECEIPT_QTY_EXCEEDED(HttpStatus.CONFLICT),             // 예정보다 많이 받거나 받은 것보다 많이 검수함
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;
