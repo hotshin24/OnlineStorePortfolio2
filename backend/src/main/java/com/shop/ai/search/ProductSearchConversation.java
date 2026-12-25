@@ -81,7 +81,7 @@ public class ProductSearchConversation implements AiConversationState {
     public AiAnswer keep(Object state, AiAnswer a) {
         if (a.search() != null || !(state instanceof SearchState s)) return a;
         return new AiAnswer(a.text(), a.tables(), a.links(), a.checkPoints(), a.drafts(), a.products(), a.sources(), a.missingParts(), SearchAnswer.carried(s, a.products().stream().map(AiAnswer.Product::styleNo).toList()),
-                a.choices() == null ? null : new SearchAnswer.Choices(a.choices().question(), a.choices().options(), s.conditionHash()), a.actions(), a.pending(), a.imageFeatures(), a.outfit(), a.meeting());
+                a.choices() == null ? null : new SearchAnswer.Choices(a.choices().question(), a.choices().options(), s.conditionHash()), a.actions(), a.pending(), a.imageFeatures(), a.outfit(), a.meeting(), a.picks());
     }
 
     @Override public String note(Object state) { return state instanceof SearchState s ? s.describe() : ""; }

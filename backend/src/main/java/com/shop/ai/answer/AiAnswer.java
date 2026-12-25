@@ -13,13 +13,17 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
                        @JsonInclude(JsonInclude.Include.NON_NULL) Search search, @JsonInclude(JsonInclude.Include.NON_NULL) Choices choices,
                        @JsonInclude(JsonInclude.Include.NON_NULL) List<Action> actions, @JsonInclude(JsonInclude.Include.NON_NULL) BagPick.Pending pending,
                        @JsonInclude(JsonInclude.Include.NON_NULL) ImageFeatures imageFeatures,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) com.shop.ai.outfit.OutfitState outfit, @JsonInclude(JsonInclude.Include.NON_NULL) Meeting meeting) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) com.shop.ai.outfit.OutfitState outfit, @JsonInclude(JsonInclude.Include.NON_NULL) Meeting meeting,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) List<AiPhrases.Pick> picks) {
 
-    public AiAnswer withOutfit(com.shop.ai.outfit.OutfitState o) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, o, meeting); }
+    public AiAnswer withOutfit(com.shop.ai.outfit.OutfitState o) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, o, meeting, picks); }
+
+    /** 모델이 고른 항목 (AI-141 B). text는 그 항목으로 서버가 쓴 문장이고, 고른 것은 맞게 골랐는지 재려고 함께 둔다 */
+    public AiAnswer withPicks(List<AiPhrases.Pick> p) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, p); }
 
     /** 운영 회의실의 보고서 */
     public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts, Search search, Choices choices, Meeting meeting) {
-        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, null, null, null, null, meeting);
+        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, null, null, null, null, meeting, null);
     }
 
     public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts, Search search, Choices choices) {
