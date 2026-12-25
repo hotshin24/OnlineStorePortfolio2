@@ -657,8 +657,13 @@ class DeliveryTest {
         long[] a = readyShipment(), b = readyShipment();
         long wa = ((Number) validWaybill(a[2]).get("SHIPMENT_WAYBILL_ID")).longValue(), wb = ((Number) validWaybill(b[2]).get("SHIPMENT_WAYBILL_ID")).longValue();
         assertThat(validWaybill(a[2]).get("COURIER_RATE_ID")).as("단가가 없을 때").isNull();
-        List<Long> made = List.of(shipRate("MEDIUM", 0, 5000, 2300), shipRate("MEDIUM", 5000, null, 4100));
+        // 시험 자료의 중형 단가(1번)는 이 시험의 단가와 기간이 겹치므로 11월까지만 쓰던 것으로 두고 끝나면 되돌린다
+        Object ended = jdbc.queryForMap("SELECT APPLY_END_DT FROM DLV_COURIER_RATE WHERE COURIER_RATE_ID = 1").get("APPLY_END_DT");
+        List<Long> made = new ArrayList<>();
         try {
+            jdbc.update("UPDATE DLV_COURIER_RATE SET APPLY_END_DT = '2026-11-30' WHERE COURIER_RATE_ID = 1");
+            made.add(shipRate("MEDIUM", 0, 5000, 2300));
+            made.add(shipRate("MEDIUM", 5000, null, 4100));
             run(() -> work.verifyPack(wa, "BARCODE_SCAN"));
             assertThat(validWaybill(a[2]).get("COURIER_RATE_ID")).as("무게를 모르면 어느 구간인지 정하지 못한다").isNull();
 
@@ -684,8 +689,11 @@ class DeliveryTest {
             assertThat(validWaybill(b[2])).containsEntry("COURIER_RATE_ID", null).containsEntry("WEIGHT_GRAM_VAL", null);
             assertThat(asWorker(() -> work.dispatch(a[2])).done()).isTrue();
         } finally {
-            jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET COURIER_RATE_ID = NULL, BASE_FREIGHT_AMT = NULL, SURCHARGE_FREIGHT_AMT = NULL, FREIGHT_BEARER_CD = NULL WHERE COURIER_RATE_ID IN (?, ?)", made.toArray());
-            jdbc.update("DELETE FROM DLV_COURIER_RATE WHERE COURIER_RATE_ID IN (?, ?)", made.toArray());
+            for (long id : made) {
+                jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET COURIER_RATE_ID = NULL, BASE_FREIGHT_AMT = NULL, SURCHARGE_FREIGHT_AMT = NULL, FREIGHT_BEARER_CD = NULL WHERE COURIER_RATE_ID = ?", id);
+                jdbc.update("DELETE FROM DLV_COURIER_RATE WHERE COURIER_RATE_ID = ?", id);
+            }
+            jdbc.update("UPDATE DLV_COURIER_RATE SET APPLY_END_DT = ? WHERE COURIER_RATE_ID = 1", ended);
         }
     }
 
