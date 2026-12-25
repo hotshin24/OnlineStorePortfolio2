@@ -243,6 +243,86 @@ test("목록과 원장: 기한 경고, 협력사별 금액, 발주 줄마다의 
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 });
 
+// 돌려받은 돈과 서로 지움 (WC-446 A, WC-452 A, IM-1600 A)
+const BACK = ledger(4, { purchaseLedgerEventCd: "SUPPLIER_REFUND", ledgerQty: 0, krwAmt: 114000, bankReceivedAmt: 125400, companyAccountCd: "OPERATING", counterpartLast4: "1234", deliveryKey: null, receiptNo: null, legalDueDt: null, payableQty: 0 });
+const PDF = { name: "bank.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") };
+test("돌려받은 돈: 남은 돈보다 많으면 막고, 은행 증빙이 있어야 적으며, 두 번 눌러도 한 번", async ({ page }) => {
+  await base(page, WRITER, [CUT]);
+  await page.route("**/api/admin/purchase-ledger/payable?*", (r) => json(r, { ...payable([CUT]), amounts: [{ currencyCd: "KRW", payableAmt: 0, uninspectedAmt: 0, refundableAmt: 114000 }] }));
+  const sent: string[] = [];
+  await page.route("**/purchase-ledger/supplier-refunds", async (r) => { sent.push(r.request().postDataBuffer()!.toString("utf8")); await new Promise((x) => setTimeout(x, 300)); await json(r, { purchaseLedgerId: 4 }, 201); });
+  await page.goto(`${ADMIN}/purchase-ledger?supplierId=7`);
+  await expect(page.getByText("협력사에게 돌려받을 돈이 남아 있습니다: 114,000원")).toBeVisible();
+  await page.getByRole("button", { name: "돌려받은 돈 적기" }).click();
+  const d = dialog(page, "돌려받은 돈 적기"), save = d.getByRole("button", { name: "적기", exact: true });
+  await d.getByLabel("통장에 들어온 돈 (원)").fill("66000");
+  await d.getByLabel("그 가운데 부가세를 뺀 금액 (원)").fill("200000");
+  await expect(d.getByText("돌려받을 돈 114,000원보다 많습니다.")).toBeVisible();
+  await d.getByLabel("그 가운데 부가세를 뺀 금액 (원)").fill("60000");
+  await expect(d.getByText("부가세 6,000원. 적고 나면 54,000원이 더 남습니다.")).toBeVisible();
+  await d.getByLabel("입금된 일시").fill("2026-12-24T10:30");
+  await pick(page, "받은 회사 계좌", "운영 계좌");
+  await d.getByLabel(/^은행 거래번호/).fill("KB-20261224-01");
+  await d.getByLabel("보낸 계좌의 뒤 네 자리").fill("1234");
+  await expect(save).toBeDisabled();
+  await d.getByLabel("은행 입금 내역 PDF (필수)").setInputFiles(PDF);
+  expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations).toEqual([]);
+  await save.dblclick();
+  await expect(page.getByRole("status").filter({ hasText: "54,000원이 더 남아 있습니다." })).toBeVisible();
+  expect(sent).toHaveLength(1);
+  for (const [k, v] of [["supplierVendorId", "7"], ["currencyCd", "KRW"], ["amt", "60000"], ["receivedAmt", "66000"], ["companyAccountCd", "OPERATING"], ["bankTransactionNo", "KB-20261224-01"], ["counterpartLast4", "1234"]])
+    expect(sent[0]).toMatch(new RegExp(`name="${k}"\\r\\n\\r\\n${v}\\r\\n`));
+});
+
+test("돌려받은 돈: 같은 입금은 서버의 까닭을 보이고 창이 남는다. 적은 줄은 증빙을 열고 되돌릴 수 있다", async ({ page }) => {
+  await base(page, WRITER, [CUT, BACK]);
+  await page.route("**/api/admin/purchase-ledger/payable?*", (r) => json(r, { ...payable([CUT, BACK]), amounts: [{ currencyCd: "KRW", payableAmt: 0, uninspectedAmt: 0, refundableAmt: 0 }] }));
+  let body: unknown;
+  await page.route("**/purchase-ledger/supplier-refunds/4/reverse", (r) => { body = r.request().postDataJSON(); return json(r, { code: "PURCHASE_LEDGER_STATE_CONFLICT", detail: "이미 뒤집은 입금입니다." }, 409); });
+  await page.route("**/purchase-ledger/4/bank-proof", (r) => json(r, { code: "PAYABLE_EVIDENCE_TAMPERED", detail: "보관한 파일이 받을 때와 다릅니다. 열지 않았습니다. 보안 담당에게 알려 주세요." }, 409));
+  await page.goto(`${ADMIN}/purchase-ledger?supplierId=7`);
+  await expect(page.getByRole("button", { name: "돌려받은 돈 적기" })).toHaveCount(0);
+  const row = page.getByRole("row").filter({ hasText: "협력사 반환" });
+  await expect(row).toContainText("통장 125,400원, 운영 계좌");
+  await expect(row).toContainText("보낸 계좌 ****1234");
+  await row.getByRole("button", { name: "은행 증빙 PDF" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "받을 때와 다릅니다" })).toBeVisible();
+  await row.getByRole("button", { name: "잘못 적음" }).click();
+  const d = dialog(page, "잘못 적은 입금 되돌리기");
+  await d.getByLabel("되돌리는 까닭 (필수)").fill("금액을 잘못 적음");
+  await d.getByRole("button", { name: "되돌리기" }).click();
+  await expect(d.getByRole("alert")).toContainText("이미 뒤집은 입금입니다.");
+  expect(body).toEqual({ rowVer: 0, reason: "금액을 잘못 적음" });
+});
+
+test("서로 지움: 합이 0원이면 종류를 바꾸게 하고, 계좌 없이 요청하고, 다른 승인자가 승인하면 끝난다", async ({ page }) => {
+  await base(page, WRITER, [CUT, BACK]);
+  const sent: Record<string, unknown>[] = [];
+  const NET = { ...QUOTE, supplyAmt: 0, suggestedVatAmt: 11400, paymentAmt: 0, purchasedAmt: 114000, deductedAmt: -114000, legalDueDt: null };
+  const netted = (st: string, actions: Record<string, string | null>) => payment(st, actions, { supplierPaymentTypeCd: "NETTING", ledgerTotalKrwAmt: 0, supplyAmt: 0, vatAmt: 11400, paymentKrwAmt: 0, vatBasisCn: "협력사가 돌려준 세액", ledgers: [CUT, BACK] });
+  await page.route("**/api/admin/supplier-payments/quote", (r) => { sent.push(r.request().postDataJSON()); return json(r, NET); });
+  await page.route("**/api/admin/supplier-payments", (r) => { sent.push(r.request().postDataJSON()); return json(r, netted("DRAFT", { edit: null }), 201); });
+  await page.route("**/api/admin/supplier-payments/SP2612-0001", (r) => json(r, netted("SUPPLIER_CONFIRMED", { request: null })));
+  await page.route("**/SP2612-0001/request", (r) => { sent.push(r.request().postDataJSON()); return json(r, netted("REQUESTED", {})); });
+  await page.goto(`${ADMIN}/supplier-payments/new?supplierId=7`);
+  await page.getByRole("button", { name: "서로 지움으로 바꾸기" }).click();
+  await page.getByLabel("약정 지급일").fill("2027-01-31");
+  await page.getByRole("button", { name: "금액 확인" }).click();
+  await expect(page.getByText("협력사가 돌려준 세액")).toBeVisible();
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("SP2612-0001");
+  await expect(page.getByText("3 닫기 요청")).toBeVisible();
+  await expect(page.getByText("수취 계좌")).toHaveCount(0);
+  await page.getByRole("button", { name: "서로 지움 닫기 요청" }).click();
+  const d = dialog(page, "서로 지움 닫기 요청");
+  await expect(d.getByRole("combobox")).toHaveCount(0);
+  await d.getByRole("button", { name: "닫기 요청" }).click();
+  await expect(d).toBeHidden();
+  expect(sent[0]).toMatchObject({ supplierPaymentTypeCd: "NETTING", purchaseLedgerIds: [3, 4] });
+  expect(sent[1]).toMatchObject({ supplierPaymentTypeCd: "NETTING", seenSupplyAmt: 0 });
+  expect(sent[2]).toEqual({ rowVer: 4 });
+});
+
 test("권한이 없으면 화면도 메뉴도 없다", async ({ page }) => {
   await base(page, ["SCM_WAREHOUSE_WORK:READ"]);
   await page.goto(`${ADMIN}/supplier-payments`);

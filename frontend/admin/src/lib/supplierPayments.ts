@@ -12,11 +12,12 @@ export type LedgerRow = {
   purchaseLedgerId: number; purchaseLedgerEventCd: string; occurredAt: string; ledgerQty: number; /** 거래 통화와 그 금액. 원화면 krwAmt와 같다 */ currencyCd?: Opt<string>; foreignAmt?: Opt<number>; exchangeRateVal?: Opt<number>; billOfLadingNo?: Opt<string>; krwAmt: number; subcontractActAppliedYn: string; originalPurchaseLedgerId?: Opt<number>; correctedByLedgerId?: Opt<number>;
   purchaseOrderNo: string; skuNo?: Opt<string>; sizeCd?: Opt<string>; colorNm?: Opt<string>; styleNo?: Opt<string>; styleNm?: Opt<string>; receiptNo?: Opt<string>; arrivedAt?: Opt<string>; vendorReturnNo?: Opt<string>;
   deductionReasonCd?: Opt<string>; deliveryKey?: Opt<string>; originalPaymentNo?: Opt<string>;
+  /** 협력사 반환만. 보낸 계좌는 뒤 네 자리만 온다 */ bankReceivedAmt?: Opt<number>; companyAccountCd?: Opt<string>; counterpartLast4?: Opt<string>;
 };
 /** 아직 지급에 담지 않은 대금. preselect와 blockedReason은 서버 판정 */
 export type PayableRow = LedgerRow & { payableQty: number; deemedQty: number; preselect: boolean; blockedReason?: Opt<string>; legalDueDt?: Opt<string> };
 export type Delivery = { receiptNo: string; received: number; inspected: number; defective: number; undecided: number; deemed: number; payable: number; inPayment: number };
-export type CurrencyAmount = { currencyCd: string; payableAmt: number; uninspectedAmt: number };
+export type CurrencyAmount = { currencyCd: string; payableAmt: number; uninspectedAmt: number; /** 다 치른 뒤 생겨 돌려받아야 하는 돈 */ refundableAmt?: number };
 export type Payable = { nearestLegalDueDt?: Opt<string>; legalOverdue: boolean; /** 원화만 */ payableAmt: number; uninspectedAmt: number; amounts?: CurrencyAmount[]; deliveries: Record<string, Delivery>; ledgers: PayableRow[] };
 export type PayableSupplier = { supplierVendorId: number; supplierNm: string; ledgerCnt: number; payableAmt: number; uninspectedAmt: number; amounts?: CurrencyAmount[]; nearestLegalDueDt?: Opt<string>; legalOverdue: boolean };
 export type SettlementRow = {
@@ -28,6 +29,7 @@ export type PaymentRow = {
   supplierPaymentNo: string; supplierVendorId: number; supplierNm: string; supplierPaymentTypeCd: string; supplierPaymentStatusCd: string; currencyCd?: Opt<string>; paymentForeignAmt?: Opt<number>; ledgerTotalKrwAmt: number; supplyAmt?: Opt<number>; vatAmt?: Opt<number>;
   paymentKrwAmt?: Opt<number>; agreedPaymentDt: string; subcontractActAppliedYn: string; dueBaseTypeCd?: Opt<string>; dueBaseDt?: Opt<string>; legalDueDt?: Opt<string>; legalDueRemainingDays?: Opt<number>;
   requestedByAdminNm?: Opt<string>; requestedAt?: Opt<string>; approvedByAdminNm?: Opt<string>; approvedAt?: Opt<string>; paidAt?: Opt<string>; paidByAdminNm?: Opt<string>; rowVer: number;
+  /** 외화로 실제 나간 원화 ÷ 외화 */ paidRateVal?: Opt<number>; /** 법정 기한을 넘겨 지연 이자가 생김. 금액은 아직 계산하지 않는다 */ lateInterestArisen?: boolean;
 };
 export type PaymentPage = { page: number; size: number; totalCnt: number; alerts: { legalOverdueCnt: number; resultUnknownCnt: number }; items: PaymentRow[] };
 export type TransferAttempt = { transferReferenceNo: string; startedAt: string; startedByAdminUserId: number; startedByAdminNm?: Opt<string>; endedAt: string; /** 성공한 뒤 돌아온 돈은 같은 번호로 PAID와 RETURNED 두 줄 */ result: "PAID" | "FAILED" | "RETURNED"; reason?: Opt<string>; evidenceSha256?: Opt<string>; confirmedByAdminUserId: number; confirmedByAdminNm?: Opt<string> };
@@ -77,6 +79,17 @@ export const completeTransfer = (no: string, rowVer: number, bankProof: File, pa
   if (paidKrwAmt !== undefined) f.append("paidKrwAmt", String(paidKrwAmt));   // 외화 지급에서 실제로 나간 원화
   return adminCall<PaymentDetail>(at(no, "/transfer/paid"), { method: "POST", body: f });
 };
+export type RefundForm = { supplierVendorId: string; amt: number; receivedAmt: number; receivedAt: string; companyAccountCd: string; bankTransactionNo: string; counterpartLast4: string; bankProof: File };
+/** 협력사가 돌려준 돈을 은행 증빙과 함께 적는다. 지금은 원화만 (WC-446 A) */
+export const recordRefund = ({ bankProof, ...b }: RefundForm) => {
+  const f = new FormData();
+  Object.entries({ ...b, currencyCd: "KRW" }).forEach(([k, v]) => f.append(k, String(v)));
+  f.append("bankProof", bankProof);
+  return adminCall<{ purchaseLedgerId: number }>(`${LEDGER}/supplier-refunds`, { method: "POST", body: f });
+};
+export const reverseRefund = (id: number, reason: string) => send<{ purchaseLedgerId: number }>(`${LEDGER}/supplier-refunds/${id}/reverse`, { rowVer: 0, reason });
+export const downloadRefundProof = (id: number) => adminDownload(`${LEDGER}/${id}/bank-proof`);
+export const isNetting = (p: { supplierPaymentTypeCd: string }) => p.supplierPaymentTypeCd === "NETTING";
 export const downloadBankProof = (no: string) => adminDownload(at(no, "/bank-proof"));
 
 export const usePaymentAction = <V, R = unknown>(fn: (v: V) => Promise<R>, onDone: (r: R) => void) => useSafeAction(["supplierPayment", "supplierPayments", "payable", "payableSuppliers", "settlement"], fn, onDone);

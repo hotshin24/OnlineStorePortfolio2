@@ -1,14 +1,16 @@
+import { useState } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { SelectField } from "../../components/ui/DialogParts";
 import { LoadingRow } from "../../components/ui/Loading";
-import { label, PURCHASE_DEDUCTION_REASON, PURCHASE_LEDGER_EVENT } from "../../config/codes";
+import { COMPANY_BANK_ACCOUNT, label, PURCHASE_DEDUCTION_REASON, PURCHASE_LEDGER_EVENT } from "../../config/codes";
 import { errorText } from "../../lib/errors";
 import { date, dateTime, money, num, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
-import { fetchPayable, fetchPayableSuppliers, currencyOf, fetchSettlement, ledgerMoney, productName, type CurrencyAmount, type LedgerRow } from "../../lib/supplierPayments";
+import { downloadRefundProof, fetchPayable, fetchPayableSuppliers, currencyOf, fetchSettlement, ledgerMoney, productName, type CurrencyAmount, type LedgerRow } from "../../lib/supplierPayments";
 import { useSearchForm } from "../../lib/useSearchForm";
 import { PayableTabs } from "./PayableTabs";
+import { RefundDialog, ReverseRefundDialog } from "./SupplierRefundDialogs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -22,6 +24,10 @@ export function PurchaseLedgerPage() {
   const payable = useQuery({ queryKey: ["payable", supplierId], queryFn: () => fetchPayable(supplierId), enabled: !!supplierId });
   const settle = useQuery({ queryKey: ["settlement", supplierId, orderNo], queryFn: () => fetchSettlement(supplierId, orderNo), enabled: !!supplierId });
   const write = can(me, "SCM_SUPPLIER_PAYMENT", "WRITE");
+  const [refund, setRefund] = useState(false), [reverse, setReverse] = useState<LedgerRow | null>(null), [notice, setNotice] = useState("");
+  const proof = useMutation({ mutationFn: downloadRefundProof });
+  const owed = (payable.data?.amounts ?? []).filter((a) => (a.refundableAmt ?? 0) > 0), krwOwed = owed.find((a) => a.currencyCd === "KRW")?.refundableAmt ?? 0;
+  const done = (t: string) => { setRefund(false); setReverse(null); setNotice(t); };
   const reload = () => { void suppliers.refetch(); if (supplierId) { void payable.refetch(); void settle.refetch(); } };
   const ledgers = (payable.data?.ledgers ?? []).filter((l) => !orderNo || l.purchaseOrderNo === orderNo);
   const fail = (q: { error: unknown; refetch: () => unknown }, cols: number) => (
@@ -60,8 +66,17 @@ export function PurchaseLedgerPage() {
       </form>
       {!supplierId ? <p>협력사를 고르면 대금과 발주 줄마다의 수량이 나옵니다.</p> : (
         <>
+          {notice && <p className={form.notice} role="status">{notice}</p>}
+          {owed.length > 0 && (
+            <div className={form.notice}>
+              <p>협력사에게 돌려받을 돈이 남아 있습니다: {owed.map((a) => money(a.refundableAmt, a.currencyCd)).join(", ")} (부가세 빼고). 다음 지급에서 빼거나, 돈으로 돌려받으면 적습니다.</p>
+              {krwOwed > 0 && write && <button type="button" className={styles.tool} onClick={() => { setNotice(""); setRefund(true); }}>돌려받은 돈 적기</button>}
+              {owed.some((a) => a.currencyCd !== "KRW") && <p className={form.small}>외화로 돌려받은 돈은 아직 적을 수 없습니다. 다음 지급에서 빼세요.</p>}
+            </div>
+          )}
           <section>
             <h2>아직 지급에 담지 않은 대금</h2>
+            {proof.error && <p className={form.alert} role="alert">{errorText(proof.error)}</p>}
             <div className={table.wrap} tabIndex={0} role="region" aria-label="대금 원장">
               <table className={table.table}>
                 <thead><tr><th scope="col">발생 일시</th><th scope="col">발주 번호</th><th scope="col">상품</th><th scope="col">사건</th><th scope="col" className={table.num}>수량</th><th scope="col" className={table.num}>금액</th><th scope="col">근거</th><th scope="col">담을 수 있나</th></tr></thead>
@@ -69,7 +84,12 @@ export function PurchaseLedgerPage() {
                   {payable.isLoading ? <LoadingRow cols={8} /> : !payable.data ? fail(payable, 8) : ledgers.length === 0 ? <tr><td colSpan={8} className={table.empty}>조건에 맞는 대금이 없습니다.</td></tr> : ledgers.map((l) => (
                     <tr key={l.purchaseLedgerId}>
                       <LedgerCells l={l} order={can(me, "SCM_PURCHASE_ORDER")} />
-                      <td>{l.blockedReason ?? "담을 수 있음"}{l.deemedQty > 0 && <span className={table.badgeStrong}>합격 간주 {num(l.deemedQty)}장</span>}</td>
+                      <td>{l.purchaseLedgerEventCd === "SUPPLIER_REFUND" && (
+                        <span className={styles.rowTools}>
+                          <button type="button" className={styles.toolSmall} disabled={proof.isPending} onClick={() => proof.mutate(l.purchaseLedgerId)}>은행 증빙 PDF</button>
+                          {write && l.correctedByLedgerId == null && <button type="button" className={styles.toolSmall} onClick={() => { setNotice(""); setReverse(l); }}>잘못 적음</button>}
+                        </span>
+                      )}{l.blockedReason ?? "담을 수 있음"}{l.deemedQty > 0 && <span className={table.badgeStrong}>합격 간주 {num(l.deemedQty)}장</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -102,6 +122,8 @@ export function PurchaseLedgerPage() {
           </section>
         </>
       )}
+      {refund && supplierId && <RefundDialog supplierId={supplierId} supplierNm={suppliers.data?.find((s) => String(s.supplierVendorId) === supplierId)?.supplierNm ?? "-"} left={krwOwed} onClose={() => setRefund(false)} onDone={done} />}
+      {reverse && <ReverseRefundDialog l={reverse} onClose={() => setReverse(null)} onDone={done} />}
     </>
   );
 }
@@ -126,7 +148,7 @@ export function LedgerCells({ l, order }: { l: LedgerRow; order: boolean }) {
       </td>
       <td className={table.num}>{num(l.ledgerQty)}</td>
       <td className={table.num}>{ledgerMoney(l)}{currencyOf(l) !== "KRW" && <><br /><small className={styles.muted}>{won(l.krwAmt)}, 산 날 환율 {num(l.exchangeRateVal)}</small></>}</td>
-      <td className={table.nowrap}>{l.vendorReturnNo ? (order ? <Link to={`/vendor-returns/${l.vendorReturnNo}`}>{l.vendorReturnNo}</Link> : l.vendorReturnNo) : (l.billOfLadingNo ?? l.receiptNo ?? "-")}</td>
+      <td className={table.nowrap}>{l.purchaseLedgerEventCd === "SUPPLIER_REFUND" ? <>통장 {won(l.bankReceivedAmt)}, {label(COMPANY_BANK_ACCOUNT, l.companyAccountCd)}<br />보낸 계좌 ****{l.counterpartLast4}</> : l.vendorReturnNo ? (order ? <Link to={`/vendor-returns/${l.vendorReturnNo}`}>{l.vendorReturnNo}</Link> : l.vendorReturnNo) : (l.billOfLadingNo ?? l.receiptNo ?? "-")}</td>
     </>
   );
 }

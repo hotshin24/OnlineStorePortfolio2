@@ -8,7 +8,7 @@ import { InfoList } from "../../components/ui/InfoList";
 import { FOREIGN_EVIDENCE_TYPE, SUPPLIER_EVIDENCE_TYPE } from "../../config/codes";
 import { date, daysAgo, money, num, won } from "../../lib/format";
 import { bankName, fetchAccounts } from "../../lib/supplierAccounts";
-import { completeTransfer, confirmBySupplier, currencyOf, failTransfer, paymentMoney, paymentStep, usePaymentAction, type Evidence, type PaymentDetail, type PaymentStep } from "../../lib/supplierPayments";
+import { completeTransfer, confirmBySupplier, currencyOf, failTransfer, isNetting, paymentMoney, paymentStep, usePaymentAction, type Evidence, type PaymentDetail, type PaymentStep } from "../../lib/supplierPayments";
 import { accountText } from "./PayableTabs";
 import form from "../../components/ui/Form.module.css";
 
@@ -19,7 +19,7 @@ const REASON_MAX = 167;
 function Summary({ p }: { p: PaymentDetail }) {
   return (
     <InfoList rows={[
-      ["지급 번호", p.supplierPaymentNo], ["협력사", p.supplierNm], ["수취 계좌", accountText(p)], ["담은 대금", `${num(p.ledgers.length)}건`],
+      ["지급 번호", p.supplierPaymentNo], ["협력사", p.supplierNm], ...(isNetting(p) ? [] : [["수취 계좌", accountText(p)] as [string, string]]), ["담은 대금", `${num(p.ledgers.length)}건`],
       ...(currencyOf(p) === "KRW" ? [["공급가액", won(p.supplyAmt ?? p.ledgerTotalKrwAmt)], ["세액", won(p.vatAmt)]] as [string, string][] : [["매입한 날의 원화 합계", won(p.ledgerTotalKrwAmt)]] as [string, string][]),
       ["보낼 돈", <b key="a">{paymentMoney(p)}</b>], ["약정 지급일", date(p.agreedPaymentDt)], ...(p.legalDueDt ? [["법정 기한", date(p.legalDueDt)] as [string, string]] : []),
       ...(p.vatBasisCn ? [["세액이 10%와 다른 까닭", p.vatBasisCn] as [string, string]] : []), ...(p.deemedQty > 0 ? [["합격 간주로 담은 수량", `${num(p.deemedQty)}장`] as [string, string]] : []),
@@ -38,11 +38,16 @@ const STEP: Record<PaymentStep, { title: string; ok: string; lead: string; memo?
   "transfer/unknown": { title: "결과를 모르겠습니다", ok: "결과 불명으로 적기", lead: "은행에서 확인할 때까지 다시 보낼 수 없습니다.", memo: "모르는 까닭 (필수)", done: "결과 불명으로 적었습니다. 은행에서 먼저 확인하세요." },
 };
 
+const NET_STEP: Partial<typeof STEP> = {
+  request: { title: "서로 지움 닫기 요청", ok: "닫기 요청", summary: true, lead: "합이 0원이라 보내는 돈이 없습니다. 요청한 사람은 승인할 수 없습니다.", done: "닫기를 요청했습니다. 다른 재무 승인자가 승인하면 끝납니다." },
+  approve: { title: "서로 지움 승인", ok: "승인하고 닫기", summary: true, lead: "승인하면 바로 끝나고 되돌릴 수 없습니다. 은행으로 나가는 돈은 없습니다.", done: "서로 지움을 닫았습니다. 보낸 돈은 없습니다." },
+};
+
 export function PaymentStepDialog({ p, step, onClose, onDone }: Base & { step: PaymentStep }) {
-  const t = STEP[step];
+  const net = isNetting(p), t = (net ? NET_STEP[step] : undefined) ?? STEP[step];
   const [reason, setReason] = useState("");
   const [account, setAccount] = useState("");
-  const asks = step === "request";
+  const asks = step === "request" && !net;
   const accounts = useQuery({ queryKey: ["supplierAccounts", String(p.supplierVendorId), "APPROVED"], queryFn: () => fetchAccounts(String(p.supplierVendorId), "APPROVED"), enabled: asks });
   const usable = (accounts.data ?? []).filter((x) => x.currencyCd === currencyOf(p));
   const to = account || (usable.length === 1 ? String(usable[0].supplierBankAccountId) : "");   // 하나면 골라 둔다

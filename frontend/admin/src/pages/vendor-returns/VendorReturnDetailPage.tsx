@@ -7,7 +7,7 @@ import { SectionCard } from "../../components/ui/SectionCard";
 import { label, PURCHASE_LEDGER_EVENT, VENDOR_RETURN_FAULT, VENDOR_RETURN_STATUS, VENDOR_RETURN_TYPE } from "../../config/codes";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
-import { dateTime, num, won } from "../../lib/format";
+import { dateTime, money, num } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
 import { downloadDeductionNotice, fetchVendorReturn, itemName } from "../../lib/vendorReturns";
 import { ActionButtons } from "../purchase-orders/PurchaseOrderDetailPage";
@@ -75,7 +75,7 @@ export function VendorReturnDetailPage() {
               {r.disposal.map((x, i) => <tr key={i}><th scope="row">불량 재고</th><td>{num(x.disposedQty)}장 줄어듦</td><td>처분 {x.disposalNo}, 로트 {x.stockLotNo ?? "-"}, {dateTime(x.carriedOutAt)} {x.carriedOutByAdminNm}</td></tr>)}
               {r.ledgers.length === 0 && <tr><th scope="row">협력사 대금</th><td>{r.vendorReturnTypeCd === "RETURN_REPLACE" ? "깎지 않음 (다시 받음)" : "아직 깎지 않음"}</td><td>-</td></tr>}
               {r.ledgers.map((l) => (
-                <tr key={l.purchaseLedgerId}><th scope="row">협력사 대금</th><td>{label(PURCHASE_LEDGER_EVENT, l.purchaseLedgerEventCd)} {won(l.krwAmt)}</td>
+                <tr key={l.purchaseLedgerId}><th scope="row">협력사 대금</th><td>{label(PURCHASE_LEDGER_EVENT, l.purchaseLedgerEventCd)} {money(l.foreignAmt ?? l.krwAmt, l.currencyCd)}</td>
                   <td>원장 #{l.purchaseLedgerId}, {dateTime(l.occurredAt)}{l.supplierPaymentNo && <>, 지급 {pay ? <Link to={`/supplier-payments/${l.supplierPaymentNo}`}>{l.supplierPaymentNo}</Link> : l.supplierPaymentNo}</>}</td></tr>
               ))}
             </tbody>
@@ -86,7 +86,8 @@ export function VendorReturnDetailPage() {
         {file.error && <p className={form.alert} role="alert">{errorText(file.error)}</p>}
         <InfoList rows={[
           ["협력사", can(me, "SCM_SUPPLIER") ? <Link to={`/suppliers/${r.supplierVendorId}`}>{r.supplierNm}</Link> : r.supplierNm], ["발주", <Link key="o" to={`/purchase-orders/${r.purchaseOrderNo}`}>{r.purchaseOrderNo}</Link>], ["입고", r.receiptNo ?? "-"], ["상품", `${itemName(r)} (${r.skuNo})`],
-          ["종류", label(VENDOR_RETURN_TYPE, r.vendorReturnTypeCd)], ["책임", label(VENDOR_RETURN_FAULT, r.faultCd)], ["까닭", r.returnReasonCn], ["깎을 금액", won(r.deductionAmt)], ...(r.agreedDeductionAmt != null ? [["합의한 최종 금액", won(r.agreedDeductionAmt)] as [string, string]] : []),
+          ["종류", label(VENDOR_RETURN_TYPE, r.vendorReturnTypeCd)], ["책임", label(VENDOR_RETURN_FAULT, r.faultCd)], ["까닭", r.returnReasonCn], ["깎을 금액", money(r.deductionAmt, r.currencyCd)], ...(r.agreedDeductionAmt != null ? [["합의한 최종 금액", money(r.agreedDeductionAmt, r.currencyCd)] as [string, string]] : []),
+          ...(r.purchaseRateVal != null ? [["산 날의 환율 (원장에 쓰는 것)", num(r.purchaseRateVal)], ["합의한 날의 환율", r.agreedRateVal == null ? "합의 전이거나 고시가 없음" : num(r.agreedRateVal)]] as [string, string][] : []),
           ["하도급법", r.subcontractActAppliedYn === "Y" ? "적용" : "적용 안 됨"], ["협력사 합의", r.supplierAgreedAt ? dateTime(r.supplierAgreedAt) : "합의 전"], ...(r.qtyDifferenceResolutionCn ? [["수량 차이를 정리한 방법", r.qtyDifferenceResolutionCn] as [string, string]] : []),
           ...(r.deductionNoticeIssuedAt ? [["감액 서면", `${dateTime(r.deductionNoticeIssuedAt)}에 줌, 조건 ${r.deductionConditionKeyVal}`] as [string, string]] : []),
         ]} />

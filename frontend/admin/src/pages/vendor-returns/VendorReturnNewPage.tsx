@@ -7,7 +7,7 @@ import { Loading } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
 import { VENDOR_RETURN_FAULT, VENDOR_RETURN_TYPE } from "../../config/codes";
 import { errorText } from "../../lib/errors";
-import { dateTime, daysAgo, num, won } from "../../lib/format";
+import { dateTime, daysAgo, isAmount, money, num } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
 import { agreeReturn, createVendorReturn, fetchReturnable, itemName, useReturnAction, type ReturnForm } from "../../lib/vendorReturns";
 import { Forbidden } from "../MenuPage";
@@ -30,8 +30,8 @@ export function VendorReturnNewPage() {
   const list = found.data ?? [];
   const d = list.find((x) => String(x.deliveryReceiptId) === picked);
   const goods = v.type !== "DEDUCT_ONLY", deduct = v.type === "RETURN_DEDUCT" || v.type === "DEDUCT_ONLY", replace = v.type === "RETURN_REPLACE";
-  const tooMany = goods && !!d && INT.test(v.qty) && Number(v.qty) > d.returnableQty, tooMuch = deduct && !!d && WON.test(v.amt) && Number(v.amt) > d.deductibleAmt;
-  const ok = !!d && !!v.type && !!v.fault && !!v.why.trim() && (!goods || INT.test(v.qty)) && !tooMany && (!deduct || WON.test(v.amt)) && !tooMuch && (!replace || !!v.due);
+  const tooMany = goods && !!d && INT.test(v.qty) && Number(v.qty) > d.returnableQty, tooMuch = deduct && !!d && isAmount(v.amt, d.currencyCd) && Number(v.amt) > d.deductibleAmt;
+  const ok = !!d && !!v.type && !!v.fault && !!v.why.trim() && (!goods || INT.test(v.qty)) && !tooMany && (!deduct || (isAmount(v.amt, d.currencyCd) && Number(v.amt) > 0)) && !tooMuch && (!replace || !!v.due);
   /** 저장이 된 뒤에 합의가 막히면 반품은 이미 있으므로 상세로 보내고 까닭을 그곳에 보인다 */
   const save = useReturnAction(async (b: ReturnForm) => {
     const r = await createVendorReturn(b);
@@ -71,7 +71,7 @@ export function VendorReturnNewPage() {
             ))}
           </fieldset>
         )}
-        {d && <InfoList rows={[["불합격", `${num(d.failedQty)}장`], ["이미 돌려보내기로 한 수량", `${num(d.returnedQty)}장`], ["돌려보낼 수 있는 수량", `${num(d.returnableQty)}장`], ["깎을 수 있는 금액", won(d.deductibleAmt)], ["발주 단가", won(d.unitPriceAmt)], ["하도급법", d.subcontractActAppliedYn === "Y" ? "적용" : "적용 안 됨"]]} />}
+        {d && <InfoList rows={[["불합격", `${num(d.failedQty)}장`], ["이미 돌려보내기로 한 수량", `${num(d.returnedQty)}장`], ["돌려보낼 수 있는 수량", `${num(d.returnableQty)}장`], ["깎을 수 있는 금액", money(d.deductibleAmt, d.currencyCd)], ["발주 단가", money(d.unitPriceAmt, d.currencyCd)], ["하도급법", d.subcontractActAppliedYn === "Y" ? "적용" : "적용 안 됨"]]} />}
       </SectionCard>
       <form onSubmit={submit} aria-label="업체 반품">
         <SectionCard title="어떻게">
@@ -81,8 +81,8 @@ export function VendorReturnNewPage() {
             {d?.subcontractActAppliedYn === "Y" && v.fault.startsWith("COMPANY_") && <p className={form.alert}>하도급 발주에서 회사가 준 원재료 탓이면 돌려보내거나 깎을 수 없습니다 (하도급법 10조 2항).</p>}
             {v.type && goods && <label className={form.field}><span>돌려보낼 수량</span><input className={form.control} inputMode="numeric" maxLength={9} value={v.qty} onChange={(e) => set("qty")(e.target.value)} aria-invalid={tooMany || undefined} /></label>}
             {tooMany && <p className={form.alert} role="alert">돌려보낼 수 있는 수량은 {num(d?.returnableQty)}장입니다.</p>}
-            {deduct && <label className={form.field}><span>깎을 금액 (원, 부가세 제외)</span><input className={form.control} inputMode="numeric" maxLength={14} value={v.amt} onChange={(e) => set("amt")(e.target.value)} aria-invalid={tooMuch || undefined} /></label>}
-            {tooMuch && <p className={form.alert} role="alert">깎을 수 있는 금액은 {won(d?.deductibleAmt)}입니다.</p>}
+            {deduct && <label className={form.field}><span>깎을 금액 ({!d?.currencyCd || d.currencyCd === "KRW" ? "원, 부가세 제외" : d.currencyCd})</span><input className={form.control} inputMode="numeric" maxLength={14} value={v.amt} onChange={(e) => set("amt")(e.target.value)} aria-invalid={tooMuch || undefined} /></label>}
+            {tooMuch && <p className={form.alert} role="alert">깎을 수 있는 금액은 {money(d?.deductibleAmt, d?.currencyCd)}입니다.</p>}
             {replace && <><label className={form.field}><span>다시 받을 날</span><input type="date" className={form.control} min={daysAgo(0)} value={v.due} onChange={(e) => set("due")(e.target.value)} /></label><p className={form.small}>다시 받는 물건 값은 또 치르지 않습니다. 승인하면 창고에 입고 예정이 생깁니다.</p></>}
             <MemoField label="까닭 (필수)" value={v.why} onChange={set("why")} maxLength={334} />
             <DateTimeField label="협력사와 합의한 일시 (나중에 적어도 됩니다)" value={v.agreedAt} onChange={set("agreedAt")} />

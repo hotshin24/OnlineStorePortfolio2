@@ -22,7 +22,7 @@ import table from "../../components/ui/Table.module.css";
 
 // 지급 작성·고치기 (4차, 30번, 태그 트리 관리자화면_4차확장/01 4-4, IM-1591 A).
 // 처음에는 서버가 고른 것(preselect: 검수를 마친 확정, 승인된 차감, 정정 짝)만 골라 둔다. 금액은 [금액 확인]을 눌러 서버가 계산한 뒤에만 저장한다.
-const OPEN_TYPES = SUPPLIER_PAYMENT_TYPE.filter(([c]) => c === "MONTHLY" || c === "BALANCE");
+const OPEN_TYPES = SUPPLIER_PAYMENT_TYPE.filter(([c]) => ["MONTHLY", "BALANCE", "NETTING"].includes(c));
 
 export function SupplierPaymentNewPage() {
   const { data: me } = useMe();
@@ -65,6 +65,8 @@ function PaymentEditor({ p, firstSupplier }: { p?: PaymentDetail; firstSupplier:
   const first = p ? mine : ready.filter((l) => currencyOf(l) === currencyOf(ready[0]));   // 한 지급에는 한 통화만
   const chosen = new Set([...(picked ?? first.map((l) => l.purchaseLedgerId))].filter((id) => free.has(id)));
   const currency = rows.filter((l) => chosen.has(l.purchaseLedgerId)).map(currencyOf)[0];
+  // 보낼 돈이 0원인지 미리 알려 주기만 한다. 서로 지움이 되는지는 서버가 다시 계산해 정한다
+  const zero = currency === "KRW" && rows.filter((l) => chosen.has(l.purchaseLedgerId)).reduce((s, l) => s + l.krwAmt, 0) === 0, net = type === "NETTING";
   const mixed = new Set(rows.map(currencyOf)).size > 1;
   const choose = (next: Set<number>, text = "") => { setPicked(next); setQuote(null); setNotice(text); };
   const toggle = (l: PayableRow) => {
@@ -85,7 +87,7 @@ function PaymentEditor({ p, firstSupplier }: { p?: PaymentDetail; firstSupplier:
   const error = save.error ?? price.error;
   const stuck = isApiError(error) && Array.isArray(error.body?.ledgers) ? (error.body.ledgers as number[]) : [];   // 서버가 막은 줄
   const missing = stuck.filter((id) => free.has(id) && !chosen.has(id));
-  const ok = !!quote && !!type && !!agreed && (!quote.legalDueDt || agreed <= quote.legalDueDt);
+  const ok = !!quote && !!type && !!agreed && (net || !quote.legalDueDt || agreed <= quote.legalDueDt);
   const submit = (e: FormEvent) => { e.preventDefault(); if (ok && !save.isPending) save.mutate(undefined); };
 
   return (
@@ -96,9 +98,10 @@ function PaymentEditor({ p, firstSupplier }: { p?: PaymentDetail; firstSupplier:
         <SectionCard title="협력사와 종류">
           <div className={styles.dialogForm}>
             <SelectField label="협력사" value={supplier} onChange={(v) => { setSupplier(v); setPicked(null); setQuote(null); setNotice(""); }} list={list} empty="고르세요" disabled={!!p} />
-            <SelectField label="종류" value={type} onChange={setType} list={OPEN_TYPES} empty="고르세요" />
-            <label className={form.field}><span>약정 지급일</span><input type="date" className={form.control} max={quote?.legalDueDt ?? undefined} value={agreed} onChange={(e) => setAgreed(e.target.value)} /></label>
-            {quote?.legalDueDt && <p className={form.small}>법정 기한 {date(quote.legalDueDt)}보다 늦을 수 없습니다.</p>}
+            <SelectField label="종류" value={type} onChange={(v) => { setType(v); if ((v === "NETTING") !== net) { setQuote(null); price.reset(); } }} list={OPEN_TYPES} empty="고르세요" />
+            <label className={form.field}><span>약정 지급일</span><input type="date" className={form.control} max={net ? undefined : quote?.legalDueDt ?? undefined} value={agreed} onChange={(e) => setAgreed(e.target.value)} /></label>
+            {net && <p className={form.small}>돌려받은 돈과 차감의 합이 0원일 때 원장을 닫는 종류입니다. 보내는 돈과 계좌가 없고, 요청한 사람이 아닌 승인자가 승인하면 끝납니다.</p>}
+            {!net && quote?.legalDueDt && <p className={form.small}>법정 기한 {date(quote.legalDueDt)}보다 늦을 수 없습니다.</p>}
           </div>
         </SectionCard>
         <SectionCard title="담을 대금">
@@ -140,14 +143,16 @@ function PaymentEditor({ p, firstSupplier }: { p?: PaymentDetail; firstSupplier:
           <div aria-live="polite">
             {quote ? (
               <InfoList rows={[
-                ["매입", money(quote.purchasedAmt, quote.currencyCd)], ["차감", money(quote.deductedAmt, quote.currencyCd)], ["공급가액", money(quote.supplyAmt, quote.currencyCd)],
-                ...(currencyOf(quote) === "KRW" ? [["제안 세액 (10%)", won(quote.suggestedVatAmt)] as [string, string]] : [["매입한 날의 원화 합계", won(quote.ledgerTotalKrwAmt)] as [string, string]]), ["최종 송금 예정액", <b key="t">{money(quote.paymentAmt, quote.currencyCd)}</b>],
+                [net ? "돌려받은 돈과 되돌린 줄" : "매입", money(quote.purchasedAmt, quote.currencyCd)], ["차감", money(quote.deductedAmt, quote.currencyCd)], ["공급가액", money(quote.supplyAmt, quote.currencyCd)],
+                ...(currencyOf(quote) === "KRW" ? [[net ? "협력사가 돌려준 세액" : "제안 세액 (10%)", won(quote.suggestedVatAmt)] as [string, string]] : [["매입한 날의 원화 합계", won(quote.ledgerTotalKrwAmt)] as [string, string]]), ["최종 송금 예정액", <b key="t">{money(quote.paymentAmt, quote.currencyCd)}</b>],
                 ["하도급법", quote.subcontractActApplied ? "적용" : "적용 안 됨"], ["법정 기한", quote.legalDueDt ? `${date(quote.legalDueDt)} (${label(SUPPLIER_PAYMENT_DUE_BASE, quote.dueBaseTypeCd)} ${date(quote.dueBaseDt)}부터)` : "-"],
                 ...(quote.deemedQty > 0 ? [["합격 간주로 담는 수량", `${num(quote.deemedQty)}장`] as [string, string]] : []),
               ]} />
             ) : <p>고른 대금의 합계와 기한은 [금액 확인]을 누르면 서버가 계산합니다.</p>}
           </div>
-          <p className={form.small}>세금계산서나 거래명세서는 협력사가 금액을 확인한 뒤 적습니다. 받을 계좌는 지급을 요청할 때 정합니다.</p>
+          {zero && !net && <p className={form.notice}>고른 줄의 합이 0원이라 보낼 돈이 없습니다. 종류를 "서로 지움"으로 바꾸면 원장을 닫을 수 있습니다. <button type="button" className={styles.toolSmall} onClick={() => { setType("NETTING"); setQuote(null); price.reset(); }}>서로 지움으로 바꾸기</button></p>}
+          {net && !zero && chosen.size > 0 && <p className={form.alert}>고른 줄의 합이 0원이 아니라 서로 지울 수 없습니다. 돌려받은 돈과 짝이 되는 차감만 고르세요.</p>}
+          <p className={form.small}>세금계산서나 거래명세서는 협력사가 금액을 확인한 뒤 적습니다.{net ? "" : " 받을 계좌는 지급을 요청할 때 정합니다."}</p>
           {error ? <p className={form.alert} role="alert">{errorText(error)}</p> : null}
           {missing.length > 0 && <button type="button" className={styles.tool} onClick={() => { price.reset(); choose(new Set([...chosen, ...missing]), "빠진 줄을 함께 골랐습니다."); }}>빠진 {num(missing.length)}줄 함께 고르기</button>}
           <div className={styles.buttons}>
