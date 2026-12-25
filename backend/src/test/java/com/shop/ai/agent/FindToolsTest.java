@@ -174,6 +174,10 @@ class FindToolsTest {
         }
         assertThat(after(run(SearchState.EMPTY, "black coat, not MW26FWCT105")).excluded()).containsExactly("MW26FWCT105");
         assertThat(run(SearchState.EMPTY, "not a black coat", "colors", "BLACK").conditions()).as("싫다는 색으로 찾지 않는다").doesNotContainKeys("COLOR", "COLOR (preferred)");
+        assertThat(run(SearchState.EMPTY, "men's black coat").conditions()).as("성별도 빠뜨리지 못한다").containsEntry("GENDER", "MALE");
+        assertThat(run(SearchState.EMPTY, "men's black coat", "gender", "FEMALE").conditions()).containsEntry("GENDER", "MALE");
+        assertThat(run(SearchState.EMPTY, "black coats on sale only").conditions()).containsEntry("ON_SALE", "Y");
+        for (Object[] t : new Object[][]{{"남자친구 선물인데 제 옷", "gender", "MALE", "GENDER"}, {"여성용 말고", "gender", "FEMALE", "GENDER"}, {"세일 아니어도 돼요", "onSale", "Y", "ON_SALE"}}) assertThat(run(SearchState.EMPTY, (String) t[0], t[1], t[2]).conditions()).as((String) t[0]).doesNotContainKeys((String) t[3], t[3] + " (preferred)");
         assertThat(run(SearchState.EMPTY, "예산은 상관없어요", "maxPrice", 300_000).conditions()).doesNotContainKey("MAX_PRICE");
         assertThat(run(SearchState.EMPTY, "30만 원짜리 말고요", "maxPrice", 300_000).conditions()).doesNotContainKey("MAX_PRICE");
     }

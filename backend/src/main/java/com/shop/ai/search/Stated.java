@@ -50,6 +50,13 @@ public final class Stated {
 
     private static final Pattern NOT = Pattern.compile("\\b(?:not|no|nor|without|except(?: for)?|avoid|hate|dislike|exclude|skip|hide|remove|other than|anything but|instead of|rather than|allergic to|\\w+n'?t (?:want|like|need|wear|do|show(?: me)?)|(?:is|are|was|were)n'?t)(?=\\s|$)");
     private static final Pattern NOT_KO = Pattern.compile("((?:(?:첫|두|세|네)\\s+(?=번째))?\\S+(?:\\s+(?:건|거|것|색|계열|종류|거는|건은|사이즈)(?:은|는)?)?)\\s*(?:말고\\S*|빼고\\S*|빼\\S*|제외\\S*|싫\\S*|별로\\S*|아닌|아니고|됐고|됐어\\S*|안 ?좋아\\S*|피하\\S*|(?<!상관)없는|(?<!상관)없이|알레르기\\S*|알러지\\S*|(?:너무 )?(?:작아|작은데|작았|커서|컸)\\S*)(?=\\s|$)");
+    /** 꼭 그것이 아니어도 된다는 말: 조건도 거절도 아니다 */
+    private static final Pattern EITHER = Pattern.compile("\\b(?:doesn't|does not|don't|do not|needn't|need not|not) (?:necessarily|(?:(?:have|need) to )?(?:necessarily )?be)(?=\\s)"), EITHER_KO = Pattern.compile("(\\S+(?:\\s+(?:상품|제품|색|사이즈|거|것|건))?)\\s*(?:아니어도|아니여도|아니라도|안 ?(?:해도|이어도|여도))\\S*(?: ?(?:돼|되|괜찮|좋|상관)\\S*)?");
+    private static final Pattern MEN = Pattern.compile("(?<![a-z'-])(?:men(?:'?s)?|man's|male)(?![a-z'])|(?:남성|남자)(?!친구|답|스러|분|사람)"), WOMEN = Pattern.compile("(?<![a-z'-])(?:women(?:'?s)?|woman's|female|ladies'?)(?![a-z'])|(?:여성|여자)(?!친구|답|스러|분|사람)");
+    /** 받을 사람: "for my dad", "아빠 선물", "여자친구가 입을" */
+    private static final Pattern FOR = Pattern.compile("\\bfor (?:(him|her)|my ([a-z]+))(?![a-z'])|(남편|남친|남자 ?친구|아빠|아버지|오빠|아들|할아버지|아내|와이프|여친|여자 ?친구|엄마|어머니|언니|누나|딸|할머니)(?:께|한테|에게)?\\s*(?:생일 ?)?(?:선물|드릴|줄(?=\\s)|(?:이|가|께서)\\s*(?:입을|신을))");
+    private static final Pattern MINE = Pattern.compile("\\bfor (?:me|myself)\\b|\\bmy own\\b|(?:제|내) ?(?:옷|꺼|것|거)(?![가-힣]{2})|(?:제가|내가|저도|나도) ?(?:입|신|쓸)"), UNISEX = Pattern.compile("\\bunisex\\b|유니섹스|남녀 ?공용");
+    private static final Pattern SALE = Pattern.compile("\\bon sale\\b|\\b(?:sale|discounted|marked[- ]down) (?:items?|products?|ones|only|pieces?)\\b|\\bdiscounted\\b|\\bmarked[- ]down\\b|(?:세일|할인) ?(?:상품|제품|품목|하는|된|되는|중인(?=\\s)|만(?=\\s|$)|인 것만)"), SALE_ASKED = Pattern.compile("\\b(?:is|are) (?:it|this|that|they|these|those)\\b|\\b(?:when|will|goes?|going)\\b.*\\bon sale\\b|언제");
     private static final Set<String> LINK = Set.of("a", "an", "the", "in", "any", "really", "or", "and", "of", "for", "me", "anything", "something", "ones", "one", "this", "that", "made", "with", "colour", "color", "size");
 
     private static final Pattern AMOUNT = Pattern.compile("(?<![a-z0-9.,])" + NUM);
@@ -87,7 +94,7 @@ public final class Stated {
 
     private final Said said;
     private final String full;
-    private final List<String> clean = new ArrayList<>(), denied = new ArrayList<>(), refused = new ArrayList<>();
+    private final List<String> clean = new ArrayList<>(), whole = new ArrayList<>(), denied = new ArrayList<>(), either = new ArrayList<>(), refused = new ArrayList<>();
     private final Map<Kind, List<String>> values = new EnumMap<>(Kind.class), unclear = new EnumMap<>(Kind.class);
 
     Stated(Said said, String text) {
@@ -95,6 +102,8 @@ public final class Stated {
         this.full = text;
         for (String c : normal(text).split("[!?;\\n]+|[.,](?=\\s|$)|\\bbut\\b|(?<=는데|은데|인데|한데|지만)\\s")) if (!c.isBlank()) clause(c.strip());
         prices();
+        genders();
+        sale();
         colors();
         materials();
         categories();
@@ -118,7 +127,7 @@ public final class Stated {
     }
 
     /** 싫다고 한 자리에만 나온 값 */
-    public boolean denied(Kind k, String v) { return !values(k).contains(v) && denied.stream().anyMatch(d -> said.has(d, k, v)) && clean.stream().noneMatch(c -> said.has(c, k, v)); }
+    public boolean denied(Kind k, String v) { return !values(k).contains(v) && denied.stream().anyMatch(d -> said.has(d, k, v)) && (k == Kind.GENDER || clean.stream().noneMatch(c -> said.has(c, k, v))) || !values(k).contains(v) && either.stream().anyMatch(d -> said.has(d, k, v)) && (k == Kind.GENDER || clean.stream().noneMatch(c -> said.has(c, k, v))); }
 
     /** 앞의 조건에 더하는 말: "cotton is fine too", "면도 괜찮아요" */
     public boolean widens() { return Pattern.compile("\\b(?:too|also|as well)\\b|[가-힣]도 (?:괜찮|좋|돼|되|보여|같이)").matcher(full).find(); }
@@ -143,7 +152,7 @@ public final class Stated {
     /** 거르지 못한 말. 화면에 적용하지 않았다고 적는다. now는 마지막에 쓴 조건 */
     public List<String> notes(SearchState now, Map<String, String> categories) {
         List<String> out = new ArrayList<>();
-        for (Kind k : List.of(Kind.CATEGORY, Kind.COLOR, Kind.MATERIAL, Kind.SIZE)) for (String v : in(k, denied)) {
+        for (Kind k : List.of(Kind.CATEGORY, Kind.GENDER, Kind.COLOR, Kind.MATERIAL, Kind.SIZE, Kind.ON_SALE)) for (String v : in(k, denied)) {
             if (denied(k, v) && (!now.has(k) || now.values(k).contains(v))) out.add("Not " + SearchAnswer.label(k, v, categories));   // 다른 값으로 좁혔으면 이미 나오지 않는다
         }
         String t = String.join(" , ", clean);
@@ -151,6 +160,7 @@ public final class Stated {
             Matcher m = p.matcher(t + " , " + idioms());
             if (m.find()) out.add(name.equals("Material detail") ? "Material detail" : name);
         });
+        if (UNISEX.matcher(t).find()) out.add("Unisex");
         if (values(Kind.SIZE).isEmpty() && OTHER_SIZE.matcher(t).find()) out.add("Size");
         return out.stream().distinct().toList();
     }
@@ -174,9 +184,20 @@ public final class Stated {
 
     private void clause(String c) {
         if (OWNED.matcher(c).find() && !c.contains("예산")) return;
+        whole.add(c);
         c = DETAIL.matcher(c).replaceAll(" , ");
         for (Pattern p : CONTEXT) c = p.matcher(c).replaceAll(" , ");
         for (Matcher m = BEFORE.matcher(c); m.find(); m = BEFORE.matcher(c)) c = cut(c, left(c, m.start(), true), m.end());
+        clean.add(refuse(c).strip());
+    }
+
+    /** 싫다는 말과 "아니어도 된다"는 말을 따로 담고 지운다 */
+    private String refuse(String c) {
+        for (Matcher m = EITHER_KO.matcher(c); m.find(); m = EITHER_KO.matcher(c)) {
+            int from = left(c, m.start(1), true);
+            either.add(c.substring(from, m.end(1)));
+            c = cut(c, from, m.end());
+        }
         for (Matcher m = NOT_KO.matcher(c); m.find(); m = NOT_KO.matcher(c)) {
             int from = left(c, m.start(1), true);
             String d = c.substring(from, m.end(1)).strip();
@@ -185,21 +206,26 @@ public final class Stated {
             if (!m.group().matches(".*(?:없는|없이|알레르기|알러지).*")) refused.add(d);
             c = cut(c, from, m.end());
         }
-        for (Matcher m = NOT.matcher(c); m.find(); m = NOT.matcher(c)) {
+        c = refuse(c, EITHER, either, null);
+        return refuse(c, NOT, denied, refused);
+    }
+
+    private String refuse(String c, Pattern p, List<String> to1, List<String> to2) {
+        for (Matcher m = p.matcher(c); m.find(); m = p.matcher(c)) {
             int to = m.end();
             Matcher w = Pattern.compile("\\s+([^\\s,]+)").matcher(c);
             boolean any = false;
-            while (w.find(to) && w.start() == to && (LINK.contains(w.group(1)) || value(w.group(1)) || w.group(1).matches("[a-z]+[0-9]+[a-z]*[0-9]+") || ORDER.stream().anyMatch(o -> o.matcher(w.group(1)).find()))) {
+            while (w.find(to) && w.start() == to && (LINK.contains(w.group(1)) || c.startsWith("on sale", w.start(1)) || w.group(1).equals("sale") || value(w.group(1)) || w.group(1).matches("[a-z]+[0-9]+[a-z]*[0-9]+") || ORDER.stream().anyMatch(o -> o.matcher(w.group(1)).find()))) {
                 to = w.end();
                 any = true;
             }
             if (any) {
-                denied.add(c.substring(m.end(), to));
-                refused.add(c.substring(m.end(), to));
+                to1.add(c.substring(m.end(), to));
+                if (to2 != null) to2.add(c.substring(m.end(), to));
             }
             c = cut(c, m.start(), to);
         }
-        clean.add(c.strip());
+        return c;
     }
 
     private static String cut(String c, int from, int to) { return c.substring(0, from) + " , " + c.substring(to); }
@@ -228,7 +254,7 @@ public final class Stated {
     private boolean value(String w) {
         String x = w.replaceAll("^\\p{Punct}+|\\p{Punct}+$", "");
         if (x.isEmpty() || x.matches(".*[0-9].*(?:원|won|krw|k).*") || x.equals(",")) return false;
-        return Said.COLORS.values().stream().anyMatch(p -> p.matcher(x).find()) || Said.SIZES.values().stream().anyMatch(p -> p.matcher(x).find()) || !Materials.claims(x).isEmpty() || !words(x).isEmpty() || x.matches("색|컬러|계열|사이즈");
+        return Said.COLORS.values().stream().anyMatch(p -> p.matcher(x).find()) || Said.SIZES.values().stream().anyMatch(p -> p.matcher(x).find()) || Said.GENDERS.values().stream().anyMatch(p -> p.matcher(x).find()) || Said.ON_SALE.matcher(x).find() || !Materials.claims(x).isEmpty() || !words(x).isEmpty() || x.matches("색|컬러|계열|사이즈");
     }
 
     // ---- 종류마다
@@ -237,6 +263,8 @@ public final class Stated {
         List<String> all = switch (k) {
             case COLOR -> List.copyOf(Said.COLORS.keySet());
             case SIZE -> List.copyOf(Said.SIZES.keySet());
+            case GENDER -> List.of("MALE", "FEMALE");
+            case ON_SALE -> List.of("Y");
             case MATERIAL -> List.copyOf(Materials.WORDS.keySet());
             default -> texts.stream().flatMap(t -> words(t).stream()).flatMap(w -> w.paths.stream()).distinct().toList();
         };
@@ -251,6 +279,26 @@ public final class Stated {
             to.remove(k);
             unclear.put(k, List.copyOf(all.subList(0, SearchState.MAX_VALUES)));
         } else to.put(k, List.copyOf(all));
+    }
+
+    /** 옷의 성별. "남자친구 선물인데 제 옷"처럼 자기 옷이라고 하면 받을 사람을 보지 않는다. 남녀를 함께 말하면 거르지 않는다 */
+    private void genders() {
+        Set<String> out = new LinkedHashSet<>();
+        for (String c : clean) if (!UNISEX.matcher(c).find()) {
+            if (MEN.matcher(c).find()) out.add("MALE");
+            if (WOMEN.matcher(c).find()) out.add("FEMALE");
+        }
+        boolean mine = whole.stream().anyMatch(c -> MINE.matcher(c).find());
+        if (out.isEmpty()) for (String c : whole) for (MatchResult m : FOR.matcher(c).results().toList()) {
+            String who = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3).replace(" ", "").replace("남자친구", "남친").replace("여자친구", "여친").replace("와이프", "아내");
+            Said.GENDERS.entrySet().stream().filter(e -> e.getValue().matcher(who).find()).map(Map.Entry::getKey).forEach(v -> { if (mine) either.add(who); else out.add(v); });
+        }
+        if (out.size() == 1) values.put(Kind.GENDER, List.copyOf(out));
+    }
+
+    private void sale() {
+        if (clean.stream().anyMatch(c -> SALE.matcher(c).find() && !SALE_ASKED.matcher(c).find())) values.put(Kind.ON_SALE, List.of("Y"));
+        else if (said.prefers() && clean.stream().anyMatch(c -> Pattern.compile("(?:세일|할인)이면").matcher(c).find())) values.put(Kind.ON_SALE, List.of("Y"));
     }
 
     private void prices() {

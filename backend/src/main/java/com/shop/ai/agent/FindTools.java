@@ -186,7 +186,7 @@ class FindTools {
     }
 
     /** 서버가 고객의 글에서 직접 읽는 종류 (STB-159) */
-    private static final List<Kind> READ = List.of(Kind.CATEGORY, Kind.COLOR, Kind.SIZE, Kind.MATERIAL, Kind.MIN_PRICE, Kind.MAX_PRICE, Kind.PRICE_BELOW);
+    private static final List<Kind> READ = List.of(Kind.CATEGORY, Kind.GENDER, Kind.COLOR, Kind.SIZE, Kind.MATERIAL, Kind.ON_SALE, Kind.MIN_PRICE, Kind.MAX_PRICE, Kind.PRICE_BELOW);
 
     /** 모델이 준 조건을 고객의 글과 맞춘다: 빠뜨린 것은 넣고, 말한 것과 다른 값은 말한 것으로 바꾸고, 싫다고 한 값은 버린다 */
     private static List<Change> kept(List<Change> given, Stated stated, SearchState s, boolean must) {
