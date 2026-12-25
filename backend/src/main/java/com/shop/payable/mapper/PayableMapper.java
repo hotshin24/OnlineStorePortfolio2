@@ -81,4 +81,11 @@ public interface PayableMapper {
     record PaymentFilter(String no, Long supplierId, String status, LocalDate from, LocalDate to, Long approver, LocalDate dueBy) {}
 
     String findAdminNm(@Param("adminUserId") long adminUserId);
+
+    // 원장 행을 넣기 전에 외래 키가 볼 행을 입고 정정과 같은 순서로 잡는다: 발주, 입고 줄, 입고 예정
+    Long shareOrderOfLedger(@Param("ledgerId") long ledgerId);
+
+    Long shareReceiptLineOfLedger(@Param("ledgerId") long ledgerId);
+
+    Long sharePlanOfLedger(@Param("ledgerId") long ledgerId);
 }

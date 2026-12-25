@@ -124,6 +124,10 @@ public class PurchaseLedgerService {
      */
     @Transactional
     public List<Long> split(long purchaseLedgerId, int qty) {
+        // 새 원장 행을 넣을 때 외래 키 확인이 발주 줄, 입고 줄, 입고 예정을 공유로 잠근다. 입고 정정은 그것들을 먼저 잡고 원장을 뒤에 잡으므로 여기서도 같은 순서로 먼저 잡는다 (23번이 찾은 교착)
+        mapper.shareOrderOfLedger(purchaseLedgerId);
+        mapper.shareReceiptLineOfLedger(purchaseLedgerId);
+        mapper.sharePlanOfLedger(purchaseLedgerId);
         List<PurchaseLedgerRow> found = rows.lockPurchaseLedgers(List.of(purchaseLedgerId));
         if (found.isEmpty() || !"CONFIRM".equals(found.getFirst().purchaseLedgerEventCd) || found.getFirst().receiptLineId == null) throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "나눌 수 있는 대금이 아닙니다.");
         PurchaseLedgerRow o = found.getFirst();

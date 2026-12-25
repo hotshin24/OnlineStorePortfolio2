@@ -116,4 +116,7 @@
     <select id="findOpenNos" resultType="string">
         SELECT VENDOR_RETURN_NO FROM SCM_VENDOR_RETURN WHERE SUPPLIER_VENDOR_ID = #{supplierId} AND VENDOR_RETURN_STATUS_CD IN ('DRAFT', 'APPROVED', 'CARRIED_OUT') ORDER BY VENDOR_RETURN_ID
     </select>
+
+    <select id="findDeliveryReceiptId" resultType="long">SELECT DELIVERY_RECEIPT_ID FROM SCM_VENDOR_RETURN WHERE VENDOR_RETURN_ID = #{returnId}</select>
+    <select id="sharePlanOfDelivery" resultType="long">SELECT INBOUND_PLAN_ID FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = (SELECT d.INBOUND_PLAN_ID FROM SCM_DELIVERY_RECEIPT d WHERE d.DELIVERY_RECEIPT_ID = #{deliveryReceiptId}) FOR SHARE</select>
 </mapper>
