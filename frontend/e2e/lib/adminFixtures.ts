@@ -1,6 +1,6 @@
 import { request, test as base, expect } from "@playwright/test";
 import { Admin, orderSkuCandidates } from "./admin";
-import { ADMIN_STATE, CUSTOMER, MD_STATE } from "./env";
+import { ADMIN_STATE, CUSTOMER, MD_STATE, SECOND_STATE } from "./env";
 import { fakePostcode } from "./fixtures";
 import { newMember, placeOrder, type Member } from "./member";
 
@@ -77,6 +77,8 @@ export async function pickOther(box: import("@playwright/test").Locator): Promis
 
 /** 두 번째 관리자 (김하늘, MD) API: 요청자 ≠ 승인자인 처리의 요청 쪽 */
 export const mdAdmin = async (): Promise<Admin> => Admin.open(MD_STATE);
+/** 두 번째 최고 관리자 (이정민) API. 시험 안에서 다른 관리자의 역할을 바꾸지 않는다: 역할을 거두면 서버가 그 계정의 세션을 끝내(IM-208 A) 같은 세션을 쓰는 다른 시험이 401이 된다 */
+export const secondAdmin = async (): Promise<Admin> => Admin.open(SECOND_STATE);
 
 /** 전시 메뉴의 쓰기 권한은 최고 관리자뿐이라, 시험용 역할로 MD에게 한 시간 준다. 거두면 MD의 세션이 끊겨 다른 시험을 깨므로 기간으로 끝낸다 */
 export async function letMdWrite(admin: Admin, menus: string[]) {

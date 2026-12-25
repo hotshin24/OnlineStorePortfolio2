@@ -52,7 +52,10 @@ public class StockCommitmentService {
     public record DirectLine(long shipmentRequestItemId, long skuId, int qty) {}
 
     /** qty가 null이면 남은 확보 수량 전부. eventKey는 해제·전환 이력 요청 키(재시도 이중 반영 방지, 예: ORDER_CANCEL:{주문 ID}:{주문 상품 ID}) */
-    public record ReleaseLine(long orderItemId, Integer qty, String eventKey) {}
+    /** @param shipmentRequestItemId 재발송 확보는 출고 요청 상품에 걸려 있어 이 값으로 찾는다(IC-483 A ①). 비면 주문 상품으로 찾는다 */
+    public record ReleaseLine(long orderItemId, Integer qty, String eventKey, Long shipmentRequestItemId) {
+        public ReleaseLine(long orderItemId, Integer qty, String eventKey) { this(orderItemId, qty, eventKey, null); }
+    }
 
     /** 결제 전 해제 사유 (이번 범위). 재고 결정 4-3 A, IC-187 A */
     /**
@@ -152,6 +155,12 @@ public class StockCommitmentService {
      */
     public List<CommitmentRow> allocateDirect(List<DirectLine> lines) {
         return allocate(lines, false);
+    }
+
+    /** allocateDirect로 지금 잡을 수 있는 수량. 잠그지 않은 값이라 안내와 판단에만 쓴다 */
+    public int directlyAllocatableQty(long skuId) {
+        Integer q = mapper.findDirectlyAllocatableQty(skuId);
+        return q == null ? 0 : q;
     }
 
     /** 비주문 출고 요청 상품의 확보 (IM-867 A): 위와 같되 안전 재고를 뺀 일반 주문 가능 수량 안에서만 잡는다. 안전 재고 사용 수량은 늘 0 */
@@ -264,8 +273,8 @@ public class StockCommitmentService {
         List<Work> work = new ArrayList<>();
         for (ReleaseLine l : lines) {
             if (reason != ReleaseReason.OUT_OF_STOCK && mapper.existsEvent(l.orderItemId(), l.eventKey())) continue;
-            CommitmentRow c = mapper.findActiveByOrderItem(l.orderItemId());
-            if (c == null) throw new BusinessException(ErrorCode.COMMITMENT_NOT_FOUND, "주문 상품 " + l.orderItemId() + "의 진행 중 재고 확보가 없습니다.");
+            CommitmentRow c = l.shipmentRequestItemId() == null ? mapper.findActiveByOrderItem(l.orderItemId()) : mapper.findActiveByRequestItem(l.shipmentRequestItemId());
+            if (c == null) throw new BusinessException(ErrorCode.COMMITMENT_NOT_FOUND, (l.shipmentRequestItemId() == null ? "주문 상품 " + l.orderItemId() : "출고 요청 상품 " + l.shipmentRequestItemId()) + "의 진행 중 재고 확보가 없습니다.");
             boolean ok = "RESERVED".equals(c.stockCommitmentStatusCd)
                     || (reason == ReleaseReason.ORDER_CANCELED || reason == ReleaseReason.OUT_OF_STOCK) && "ALLOCATED".equals(c.stockCommitmentStatusCd)
                     // 재고 입고 대기 주문의 고객 취소 (구현 IM-389 B): 창고 이동 입고 대기 확보도 풀고 입고 예정 확보 수량을 줄인다

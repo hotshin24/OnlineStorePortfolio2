@@ -18,6 +18,7 @@ import type { Row } from "../../lib/orders";
 import { can, useMe } from "../../lib/session";
 import { ActionButtons } from "./ActionButtons";
 import { ArrivalDialog, BookDialog, CorrectDialog, CountDialog, DifferenceDialog, ExcessDialog, LossDialog, ReasonDialog, SenderDialog } from "./PickupDialogs";
+import { RegisterAccidentButton } from "../accidents/RegisterAccident";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -102,6 +103,8 @@ export function PickupDetailPage() {
             ["REFRESH_TRACKING", "추적 다시 읽기", () => track.mutate(bid)],
           ]} />
         )}
+        {/* 배송 사고 (13번): 택배사가 가져간 뒤이고 송장을 취소하지 않은 박스만 */}
+        {write && !["INVOICE_ISSUED", "INVOICE_CANCELED", "PICKUP_FAILED"].includes(String(b.PICKUP_WAYBILL_STATUS_CD)) && <div className={own.acts}><RegisterAccidentButton kind="pickup" waybillId={bid} /></div>}
         <div className={`${table.wrap} ${styles.gapTop}`} tabIndex={0} role="region" aria-label={`박스 ${b.TRACKING_NO} 상품`}>
           <table className={table.table}>
             <thead><tr><th>상품</th><th className={table.num}>담기로</th><th className={table.num}>센 수량</th><th className={table.num}>부족</th><th className={table.num}>초과</th><th>부족한 까닭 · 훼손</th><th>센 사람 · 때</th></tr></thead>

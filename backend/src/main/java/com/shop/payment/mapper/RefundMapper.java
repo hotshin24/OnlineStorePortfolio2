@@ -47,7 +47,10 @@ public interface RefundMapper {
     /** 주문의 정상 승인 결제 (용도 주문, 상태 승인, 이상 승인 아님). 없으면 null */
     CancelBalance findApprovedOrderPayment(@Param("orderId") long orderId);
 
+    long findOrderItemOfClaimItem(@Param("claimItemId") long claimItemId);
     OutOfStockBasis findItemRefundBasis(@Param("orderItemId") long orderItemId);
+
+    java.util.List<com.shop.payment.service.RefundRequestService.RefundState> findRefundStates(@Param("keyLike") String keyLike, @Param("id") Long id);
 
     long sumPaymentRefunds(@Param("paymentId") long paymentId);
 
@@ -100,4 +103,10 @@ public interface RefundMapper {
     int countOpenExceptionCancels(@Param("refundRequestId") long refundRequestId);
 
     Long findCancelIdByNo(@Param("cancelNo") String cancelNo);
+
+    com.shop.payment.domain.ItemPointUse findItemPointUse(@org.apache.ibatis.annotations.Param("orderItemId") long orderItemId);
+
+    java.util.List<com.shop.payment.domain.ItemPointUse> findOrderPointUses(@org.apache.ibatis.annotations.Param("orderId") long orderId);
+
+    long findOrderMember(@org.apache.ibatis.annotations.Param("orderId") long orderId);
 }

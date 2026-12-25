@@ -274,7 +274,7 @@ export function DispatchDialog({ shipment, waybillCnt, onClose }: { shipment: Ro
 }
 
 /** ⑥ 피킹 결품 (IM-81 A~IM-84 A): 결품 수량만 주문 취소·부분 환불 */
-export function PickShortageDialog({ item, onClose }: { item: Row; onClose: () => void }) {
+export function PickShortageDialog({ item, reship, onClose }: { item: Row; reship: boolean; onClose: () => void }) {
   const refresh = useRefresh();
   const [qty, setQty] = useState("1");
   const [notice, setNotice] = useState("");
@@ -287,7 +287,10 @@ export function PickShortageDialog({ item, onClose }: { item: Row; onClose: () =
         <p className={styles.lead}>
           {itemName(item)} · 남은 출고 {left}개
         </p>
-        <p className={form.small}>결품 수량만큼 재고 확보를 풀고 실사 조정·현장 발견 예외를 남기며, 주문 상품을 그만큼 취소하고 부분 환불을 요청합니다.</p>
+        <p className={form.small}>
+          결품 수량만큼 재고 확보를 풀고 실사 조정·현장 발견 예외를 남기며,{" "}
+          {reship ? "보낼 상품이 남지 않으면 재발송을 닫습니다. 환불은 만들지 않고, 재고가 생기면 원래 박스에서 다시 재발송할 수 있습니다." : "주문 상품을 그만큼 취소하고 부분 환불을 요청합니다."}
+        </p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <div className={styles.pair}>
           <label className={form.field}>

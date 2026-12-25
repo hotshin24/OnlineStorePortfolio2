@@ -272,4 +272,10 @@ public final class PickupRows {
         public String pickupAvailableYn;
         public Integer pickupAdditionalDayCnt;
     }
+
+    /** 클레임의 회수 방법: 택배 회수 COURIER_PICKUP, 고객 직접 발송 CUSTOMER_SEND */
+    public static class ClaimMethod extends Audited {
+        public long claimId;
+        public String pickupMethodCd;
+    }
 }

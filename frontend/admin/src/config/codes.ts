@@ -1122,6 +1122,29 @@ export const DISPLAY_ITEM_KEY: CodeList = [
 export const CONTENT_TYPE: CodeList = [["LOOK", "코디"], ["LOOKBOOK", "룩북"], ["MAGAZINE", "매거진"]];
 export const CONTENT_BLOCK: CodeList = [["TEXT", "글"], ["PHOTO", "사진"], ["PRODUCTS", "상품 묶음"]];
 export const CONTENT_USAGE: CodeList = [["NONE", "제한 없음"], ["OK", "쓸 수 있음"], ["ENDS_BEFORE_POST", "게시 종료보다 먼저 끝남"], ["EXPIRED", "지남"]];
+// ---------------------------------------------------------------- 배송 사고 (13번, 값은 배송 정의서와 16번의 계약 5장)
+export const ACCIDENT_KIND: CodeList = [["shipment", "출고 박스"], ["pickup", "회수 박스"]];
+export const ACCIDENT_TYPE: CodeList = [["TOTAL_LOSS", "전부 분실"], ["PARTIAL_LOSS", "일부 분실"], ["DAMAGE", "훼손"], ["DELAY", "연착"], ["MISDELIVERY", "오배송"]];
+/** 처리 순서 그대로 */
+export const ACCIDENT_STATUS: CodeList = [
+  ["RECEIVED", "접수"], ["COURIER_NOTIFIED", "택배사 통지"], ["COURIER_ACCEPTED", "접수 확인"], ["COMPENSATION_CLAIMED", "배상 청구"], ["COMPENSATION_DECIDED", "배상 결정"], ["CLOSED", "종결"],
+];
+export const ACCIDENT_DETECTION: CodeList = [["COURIER_NOTICE", "택배사가 알려 줌"], ["CUSTOMER_REPORT", "고객이 알려 줌"], ["RETURN_INSPECTION", "반품 확인 중 발견"], ["INTERNAL_CHECK", "우리가 확인"]];
+export const ACCIDENT_METHOD: CodeList = [["BANK_TRANSFER", "계좌 이체"], ["FREIGHT_OFFSET", "운임에서 뺌"], ["MIXED", "섞어서"]];
+export const ACCIDENT_DECISION: CodeList = [["APPROVED_FULL", "전액 승인"], ["APPROVED_PARTIAL", "일부 승인"], ["REJECTED", "거절"]];
+export const ACCIDENT_CLOSE_REASON: CodeList = [
+  ["CLAIM_WITHDRAWN", "청구 철회"], ["NO_LOSS", "손해 없음"], ["DUPLICATE_CASE", "중복 접수"], ["LIABILITY_EXPIRED", "책임 기간 지남"],
+  ["SETTLEMENT_CONFIRMED", "승인액을 모두 받음"], ["REJECTION_ACCEPTED", "거절을 받아들임"],
+];
+/** 사고 승인 요청의 유형과 상태 (배송 DC-281 A, DC-282 A) */
+export const APPROVAL_TYPE: CodeList = [["REDUCED_SETTLEMENT", "덜 받기"], ["CLAIM_AMOUNT_REDUCTION", "청구액 낮추기"], ["CLAIM_WITHDRAWAL", "청구 철회"], ["DUPLICATE_CLAIM", "다시 청구"], ["COMPENSATION_REPAYMENT", "배상금 돌려주기"]];
+export const APPROVAL_STATUS: CodeList = [["PENDING", "대기"], ["APPROVED", "승인"], ["REJECTED", "반려"], ["WITHDRAWN", "철회"], ["INVALIDATED", "무효"]];
+/** 상태 이력에 남는 배상 처리 (서버 CompensationService의 까닭 코드) */
+export const ACCIDENT_EVENT: CodeList = [
+  ["COMPENSATION_CLAIMED", "배상 청구"], ["COURIER_DECIDED", "택배사 결정"], ["DECISION_CORRECTED", "결정 고침"], ["OBJECTION_FILED", "이의 제기"], ["REDUCTION_APPROVED", "덜 받기로 승인"], ["DUPLICATE_CLAIM_APPROVED", "다시 청구 승인"],
+  ["COMPENSATION_REPAYMENT_APPROVED", "배상금 반환 승인"],
+];
+export const ACCIDENT_DEADLINE: CodeList = [["NOTICE", "통지"], ["SUPPLEMENT", "서류 보완"], ["COMPENSATION", "배상"], ["LIABILITY", "책임 소멸"]];
 
 /** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석). 목록에 없는 코드는 코드 그대로 보인다 */
 export const COUNTRY: CodeList = [
