@@ -1,0 +1,17 @@
+--- a/tools/pdfgen/ddl/next/s17_settle_check.py
++++ b/tools/pdfgen/ddl/next/s17_settle_check.py
+@@ -104,4 +104,7 @@
+ def both_wrong():
+-    a = one(f"SELECT CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CHECK_CLAUSE LIKE '%{CA}%in (%' LIMIT 1;"); vals = re.findall(r"'([A-Z_]+)\\*'", a)
+-    now = one(f'SELECT CONCAT(ACCOUNT_CD, ",", {CA}) FROM {AL} WHERE ADJUSTMENT_LEDGER_ID = 2;').split(','); v = next(x for x in vals if x not in now)
++    # V326은 두 계정이 다른지만 검사한다. 실제 예시 원장의 다른 계정을 고른다.
++    v = one(f"""SELECT MIN(x.ACCOUNT_CD) FROM {AL} a JOIN {AL} x
++                ON x.ACCOUNT_CD NOT IN (a.ACCOUNT_CD, a.COUNTER_ACCOUNT_CD)
++                WHERE a.ADJUSTMENT_LEDGER_ID = 2;""")
++    if not v or v == 'NULL': raise KeyError('다른 계정 예시 없음')
+     return f'SET FOREIGN_KEY_CHECKS = 0; ' + upd(AR, 'ADJUSTMENT_LEDGER_ID = 2', **{CA: v}) + upd(AL, 'ADJUSTMENT_LEDGER_ID = 2', **{CA: v}) + ' SET FOREIGN_KEY_CHECKS = 1;'
+@@ -196,3 +199,3 @@
+     for t, c, want in (('CLM_CLAIM_ITEM', 'CLAIM_ITEM_ID = 1 AND ORDER_ITEM_ID = 2', 1), ('CLM_CLAIM_ITEM', 'CLAIM_ITEM_ID = 2 AND ORDER_ITEM_ID <> 2', 1), ('DLV_SHIPMENT_REQUEST_ITEM', 'SHIPMENT_REQUEST_ITEM_ID = 2 AND ORDER_ITEM_ID = 2', 1), ('DLV_SHIPMENT_REQUEST_ITEM', 'SHIPMENT_REQUEST_ITEM_ID = 3 AND ORDER_ITEM_ID IS NULL', 1), ('DLV_SHIPMENT_WAYBILL_ITEM', 'SHIPMENT_WAYBILL_ID = 1 AND SHIPMENT_REQUEST_ITEM_ID IN (1, 2, 3)', 3),
+-                       ('DLV_SHIPMENT_WAYBILL_ITEM', 'SHIPMENT_WAYBILL_ID = 2 AND SHIPMENT_REQUEST_ITEM_ID = 4', 1), ('ORD_ORDER_ITEM_STATUS_HIST', "ORDER_ITEM_STATUS_HIST_ID = 11 AND ORDER_ITEM_ID = 2 AND NEW_ORDER_ITEM_STATUS_CD = 'DELIVERED'", 1), (RL, "REVENUE_LEDGER_ID = 3 AND REVENUE_EVENT_CD = 'RETURN' AND ORDER_ITEM_ID = 2", 1), (RO, "CLOSING_REOPENING_ID = 2 AND CLOSING_REOPENING_STATUS_CD = 'REQUESTED'", 1), ('PAY_REFUND_REQUEST', 'REFUND_REQUEST_ID = 1 AND ORDER_ID = 1', 1)):
++                       ('DLV_SHIPMENT_WAYBILL_ITEM', 'SHIPMENT_WAYBILL_ID = 2 AND SHIPMENT_REQUEST_ITEM_ID = 4', 1), ('ORD_ORDER_ITEM_STATUS_HIST', "ORDER_ITEM_STATUS_HIST_ID = 11 AND ORDER_ITEM_ID = 2 AND AFTER_STATUS_CD = 'DELIVERED'", 1), (RL, "REVENUE_LEDGER_ID = 3 AND REVENUE_EVENT_CD = 'RETURN' AND ORDER_ITEM_ID = 2", 1), (RO, "CLOSING_REOPENING_ID = 2 AND CLOSING_REOPENING_STATUS_CD = 'REQUESTED'", 1), ('PAY_REFUND_REQUEST', 'REFUND_REQUEST_ID = 1 AND ORDER_ID = 1', 1)):
+         g, e = m.run(f'SELECT COUNT(*) FROM {t} WHERE {c};'); print('바탕' if g.strip() == str(want) else '바탕이 다름', t, c, g.strip(), e[:1] if e else '')

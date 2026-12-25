@@ -2,7 +2,7 @@ name: s31-settlement
 on:
   push:
     branches: [s31-point-clawback]
-    paths: [.github/workflows/s31-settlement.yml]
+    paths: [.github/workflows/s31-settlement.yml, tools/pdfgen/ddl/next/s31_settlement.patch]
 permissions:
   contents: read
 jobs:
@@ -33,7 +33,9 @@ jobs:
           done
           script=tools/pdfgen/ddl/next/s17_settle_check.py
           git show "$check:$script" > "$target/$script"
+          patch="$PWD/tools/pdfgen/ddl/next/s31_settlement.patch"
           cd "$target"
+          git apply "$patch"
           python3 -u "$script" | tee result.log
           grep -F '=== 못 돌림(표나 칸이 아직 없음) {}' result.log
           ! grep -q '^바탕이 다름' result.log || exit 1
