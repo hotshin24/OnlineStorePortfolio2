@@ -41,25 +41,13 @@ export function dispatchTransfer(id: number, shippedQty: number): Promise<{ move
   return post(`/api/admin/stock-transfers/${id}/dispatch`, { shippedQty });
 }
 
-export function arriveTransfer(id: number, goodQty: number, defectiveQty: number, key: string): Promise<{ transfer: { inspectionPendingQty?: number }; converted: QtyItem[]; shortages: QtyItem[] }> {
+export function arriveTransfer(id: number, goodQty: number, defectiveQty: number, key: string): Promise<{ transfer: { inspectionPendingQty?: number; shortageQty?: number }; converted: QtyItem[]; shortages: QtyItem[] }> {
   return post(`/api/admin/stock-transfers/${id}/arrivals`, { goodQty, defectiveQty }, key);
 }
 
-export type ShortageItem = QtyItem & { orderItemId: number; stockCommitmentId: number };
-export type ShortagePreview = { heldQty: number; cancelQty: number; cancels: ShortageItem[]; converts: ShortageItem[] };
-
-/** 취소를 확정하거나(closing=false) 접수를 닫으면(true) 취소될 주문. 저장하지 않는다 (STB-109) */
-export function fetchShortagePreview(id: number, closing: boolean): Promise<ShortagePreview> {
-  return adminCall(`/api/admin/stock-transfers/${id}/shortage-preview?closing=${closing}`);
-}
-
-/** 취소 확정. cancelQty는 화면에서 본 수량이고 지금과 다르면 409 */
-export function confirmShortage(id: number, cancelQty: number, reason: string): Promise<{ converted: QtyItem[]; shortages: QtyItem[] }> {
-  return post(`/api/admin/stock-transfers/${id}/shortage-confirmation`, { cancelQty, reason });
-}
-
-export function closeTransfer(id: number, cancelQty: number): Promise<{ converted: QtyItem[]; shortages: QtyItem[] }> {
-  return post(`/api/admin/stock-transfers/${id}/close`, cancelQty > 0 ? { cancelQty } : undefined);
+/** 취소될 주문이 남아 있으면 409 TRANSFER_SHORTAGE_UNCONFIRMED. 취소는 주문 담당이 확정한다 (STB-109, 이동불량 B) */
+export function closeTransfer(id: number): Promise<{ converted: QtyItem[]; shortages: QtyItem[] }> {
+  return post(`/api/admin/stock-transfers/${id}/close`);
 }
 
 export function settleTransferLoss(id: number, reasonCn: string, requestedByAdminUserId: number | null): Promise<{ stockExceptionId: number }> {
