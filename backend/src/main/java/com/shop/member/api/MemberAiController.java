@@ -60,6 +60,8 @@ public class MemberAiController {
     public ResponseEntity<Map<String, Object>> fitNote(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                                        @PathVariable String styleNo, @PathVariable String topic, jakarta.servlet.http.HttpServletRequest http) {
         if (http.getContentLengthLong() > 0 || http.getHeader("Transfer-Encoding") != null || http.getQueryString() != null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "Please choose one of the questions.");
+        // 요청 키는 그대로 저장되므로 화면이 만드는 UUID만 받는다
+        if (key == null || !key.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")) throw new BusinessException(ErrorCode.INVALID_REQUEST, "Please try again.");
         return respond(runs.ask(subject(jwt), channel, key, "SIZE_HELPER", styleNo, topic));
     }
 

@@ -140,6 +140,7 @@ class SizeBoundaryDbTest {
             assertThat(send(post("/api/members/ai/runs").header("Authorization", token).header("Idempotency-Key", "size-key-1").contentType("application/json").content(JSON.writeValueAsString(body))).andReturnBody(400)).doesNotContain("97.3");
         assertThat(send(noteRequest(token, "size-key-1", COAT, "FIT").contentType("application/json").content("{\"note\":\"chest 97.3\"}")).andReturnBody(400)).doesNotContain("97.3");
         assertThat(send(noteRequest(token, "size-key-1", COAT, "FIT").queryParam("chest", "97.3")).andReturnBody(400)).doesNotContain("97.3");
+        send(post("/api/members/ai/products/" + COAT + "/fit-notes/FIT").header("Authorization", token).header("Idempotency-Key", "my-chest-is-97")).andReturnBody(400);
         for (String t : List.of("fit", "CHEST_97", "chest97.3")) send(noteRequest(token, "size-key-1", COAT, t)).andReturnBody(400);
         for (String no : List.of("CHEST0973", "MW26FWZZ999", "chest97")) send(noteRequest(token, "size-key-1", no, "FIT")).andReturnBody(400);
         assertThat(send(post("/api/members/ai/products/" + COAT + "/fit-notes/FIT").header(CH, "PC").header("Idempotency-Key", "size-key-1")).status()).as("로그인하지 않으면").isEqualTo(401);
@@ -205,8 +206,10 @@ class SizeBoundaryDbTest {
     private static JsonNode json(Res r, int expected) throws Exception { return JSON.readTree(r.andReturnBody(expected)); }
 
     private static MockHttpServletRequestBuilder noteRequest(String token, String key, String styleNo, String topic) {
-        return post("/api/members/ai/products/" + styleNo + "/fit-notes/" + topic).header("Authorization", token).header("Idempotency-Key", key);
+        return post("/api/members/ai/products/" + styleNo + "/fit-notes/" + topic).header("Authorization", token).header("Idempotency-Key", uuid(key));
     }
+
+    private static String uuid(String s) { return java.util.UUID.nameUUIDFromBytes(s.getBytes(StandardCharsets.UTF_8)).toString(); }
 
     private String note(String token, String key, String styleNo, String topic) throws Exception { return json(send(noteRequest(token, key, styleNo, topic)), 202).path("runNo").asString(); }
 

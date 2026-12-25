@@ -222,11 +222,20 @@ public class AiAnswerReader {
 
     /** 이번 실행의 자료와 질문에 있는 값 */
     /**
-     * 고객 한 사람에게 하는 말과 맞는다는 판정. 일반 설명에서는 어느 칸에 나와도 그 글을 뺀다 (치수-한계 B). "relaxed fit"처럼 상품의 핏을 말하는 것은 괜찮다.
-     * 정해 둔 말만 볼 수 있어 돌려 말하면 놓칠 수 있다. 다만 모델은 고객에 대해 아는 것이 없으므로 새어 나갈 값도 없다
+     * 누구에게나 같은 설명이어야 하는 답에서 뺄 글 (치수-한계 B). 이 도우미는 고객을 모르므로 사이즈를 권하는 말은 모두 근거가 없다.
+     * 정해 둔 말만 볼 수 있어 돌려 말하면 놓칠 수 있다. 그래도 모델이 고객에 대해 아는 것이 없어 새어 나갈 값은 없다
      */
-    private static final Pattern PERSONAL = Pattern.compile("(?i)\\b(?:fits?|fitting|suits?|suited (?:to|for)|right for|perfect for|best for) you(?:r|rs)?\\b|\\bsize \\S+ (?:will |would |should |may |might )?fits?\\b|\\b(?:right|perfect|best|ideal|correct|your) size\\b"
-            + "|\\byour (?:own )?(?:body|chest|bust|waist|hips?|height|weight|shoulders?|measurements?|build|figure)\\b|\\b(?:go|going) (?:with|for) (?:an? |the )?(?:size )?(?:XXS|XS|S|M|L|XL|XXL)\\b|\\brecommend\\b|\\byou(?:'re| are) (?:an? )?(?:XXS|XS|S|M|L|XL|XXL)\\b|고객님|맞(?:습니다|아요)|추천");
+    private static final Pattern PERSONAL = Pattern.compile("(?i)\\b(?:fits?|fitting|suits?|suited (?:to|for)|right for|perfect for|best for|good for) (?:you|most|many|everyone|anyone)\\b|\\b(?:right|perfect|best|ideal|correct|your|usual|normal|regular) size\\b"
+            + "|\\byour (?:own )?(?:body|chest|bust|waist|hips?|height|weight|shoulders?|measurements?|build|figure)\\b|\\bsiz(?:e|ing) (?:up|down)\\b|\\b(?:one|a) size (?:up|down|larger|smaller|bigger)\\b|\\btrue to size\\b|\\bruns? (?:small|large|big)\\b"
+            + "|\\bif you(?:'re| are|r)\\b|\\bfor (?:a|an) [0-9.]+ ?(?:cm|kg|in|inch)|\\brecommend|고객님|추천|맞(?:습니다|아요|을 거)"),
+            SIZE_NAME = Pattern.compile("\\b(?:XXS|XS|S|M|L|XL|XXL|XXXL|FREE)\\b|(?i:\\bsize \\S+|\\b(?:a|an|the) (?:small|medium|(?:extra )?large)\\b(?! \\w))"),
+            ADVICE = Pattern.compile("(?i)\\b(?:choose|take|pick|order|buy|get|try|go|suggest|advise|want|need|should|would|will|works?|good|great|better|best|safe|ideal|for you|you|fits?|suits?)\\b|고르|선택|좋");
+
+    /** 한 문장에 사이즈 이름과 권하는 말이 함께 있는가 */
+    private static boolean advises(String s) {
+        for (String one : s.split("(?<=[.!?。])\\s+|\\n")) if (SIZE_NAME.matcher(one).find() && ADVICE.matcher(one).find()) return true;
+        return false;
+    }
 
     private static class Allowed {
         private final Set<BigDecimal> numbers = new HashSet<>();
@@ -307,7 +316,7 @@ public class AiAnswerReader {
         boolean has(String field, String value) { return byField.getOrDefault(field, Set.of()).contains(value); }
 
         boolean text(String s) {
-            if (general && PERSONAL.matcher(s).find()) return false;
+            if (general && (PERSONAL.matcher(s).find() || advises(s))) return false;
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
             String rest = LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll("");   // "169만 원" = 1,690,000 (AI-111 C)
             for (Pattern p : List.of(ISO_DATE, DATE)) {   // 날짜를 다 적었으면 자료에 있는 날이어야 한다
