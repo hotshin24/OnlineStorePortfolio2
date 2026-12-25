@@ -33,7 +33,7 @@ _CI['cols'].append(('통관', [txt('HS_CODE_NO', '품목별 세번', 'HS Code Nu
   ('CUSTOMS_DUTY_AMT', '상품별 관세', 'Item Customs Duty Amount', '신고필증의 실제 관세. 세율로 계산한 값과 다를 수 있어 따로 적는다 (WC-409 A).'), ('IMPORT_VAT_AMT', '상품별 수입 부가세', 'Item Import VAT Amount', '원가에는 넣지 않는다 (WC-409 A).'))]))
 _CI['check'] += ["`(CUSTOMS_VALUE_KRW_AMT IS NOT NULL) + (GOODS_CUSTOMS_AMT IS NOT NULL) + (FREIGHT_CUSTOMS_AMT IS NOT NULL) + (INSURANCE_CUSTOMS_AMT IS NOT NULL) + (PROVIDED_MATERIAL_CUSTOMS_AMT IS NOT NULL) + (OTHER_CUSTOMS_AMT IS NOT NULL) + (CUSTOMS_DUTY_AMT IS NOT NULL) + (IMPORT_VAT_AMT IS NOT NULL) + (CUSTOMS_DUTY_RT IS NOT NULL) + (HS_CODE_NO IS NOT NULL) IN (0, 10)` (통관 값은 모두 있거나 모두 없음)",
  "`CUSTOMS_VALUE_KRW_AMT IS NULL OR CUSTOMS_VALUE_KRW_AMT = GOODS_CUSTOMS_AMT + FREIGHT_CUSTOMS_AMT + INSURANCE_CUSTOMS_AMT + PROVIDED_MATERIAL_CUSTOMS_AMT + OTHER_CUSTOMS_AMT` (과세가격 = 구성 합)",
- "`CUSTOMS_DUTY_RT IS NULL OR DUTY_RATE_EVIDENCE_CN IS NOT NULL` (근거 없이 세율을 정하지 않음, WC-409 A)"]
+ "`CUSTOMS_DUTY_RT IS NULL OR (DUTY_RATE_EVIDENCE_CN IS NOT NULL AND TRIM(DUTY_RATE_EVIDENCE_CN) <> '')` (근거 없이 세율을 정하지 않음, 빈 글자도 거절, WC-409 A)"]
 # --- 부대비 청구 (WC-414 A)
 _P4.rename(_LC, {'SHIPMENT_ID': 'CARGO_SHIPMENT_ID'})
 _P4.edit(_LC, 'EVIDENCE_NO', null='N', add='같은 청구를 두 번 넣지 못하게 하는 번호라 필수다. 번호가 없는 증빙은 `{작성 일자}-{금액}`으로 적는다 (WC-414 A).')
@@ -42,7 +42,7 @@ _aft(_LC, 'CHARGE_KRW_AMT', [won('VAT_AMT', '청구 부가세', 'Charge VAT Amou
 _LC['cols'].append(('상태', [cd('CHARGE_STATUS_CD', '부대비 청구 상태 코드', 'Landed Cost Charge Status Code', d="'RECEIVED'", ck='CK (값 목록), CK (테이블 수준)', desc='받음 → 배분 완료, 또는 취소. 원가를 확정한 뒤에는 취소하지 않고 손실·조정 원장으로 바로잡는다 (WC-414 A).'),
   txt('CANCEL_REASON_CN', '취소 사유', 'Cancel Reason', 167, '취소면 필수 (WC-414 A).'), rowver()])); _P4.edit(_LC, 'ROW_VER', typ=_BIG)
 _LC['check'] += ["`(CHARGE_STATUS_CD = 'CANCELED') = (CANCEL_REASON_CN IS NOT NULL)`", "`(CHARGE_STATUS_CD = 'ALLOCATED') = (ALLOCATED_AT IS NOT NULL)`", "`CURRENCY_CD <> 'KRW' OR CHARGE_FOREIGN_AMT = CHARGE_KRW_AMT` (원화는 두 금액이 같음)"]
-_LC['idx'].append("UK 함수 인덱스: `UK_SCM_LANDED_COST_CHARGE_EVIDENCE` `((CASE WHEN CHARGE_STATUS_CD <> 'CANCELED' THEN CONCAT(BILLING_VENDOR_ID, ':', LANDED_COST_TYPE_CD, ':', EVIDENCE_NO) END))` (같은 곳의 같은 증빙은 비용 종류마다 한 번, WC-414 A)")
+_LC['idx'].append("UK 함수 인덱스: `UK_SCM_LANDED_COST_CHARGE_EVIDENCE` `((CASE WHEN CHARGE_STATUS_CD <> 'CANCELED' THEN CONCAT(BILLING_VENDOR_ID, ':', LANDED_COST_TYPE_CD, ':', EVIDENCE_LINE_SN, ':', EVIDENCE_NO) END))` (같은 곳의 같은 증빙은 비용 종류와 청구서 줄마다 한 번, WC-414 A)")
 # --- 목표 원가 (WC-415 A)
 _P4.take(_TC, ['TARGET_COST_RT']); _P4.rename(_TC, {'COST_VER_NO': 'COST_VER', 'APPROVED_ADMIN_USER_ID': 'APPROVED_BY_ADMIN_USER_ID'})
 _aft(_TC, 'COST_VER', [cd('PRODUCTION_METHOD_CD', '전제 생산 방식 코드', 'Assumed Production Method Code', desc='임가공과 완사입은 원단비 구성이 다르다 (WC-415 A).'), txt('VERSION_REASON_CN', '버전 작성 사유', 'Version Reason', 334, '왜 목표를 바꿨는지. 앞 버전은 그대로 남는다 (WC-415 A).', null='N')])
@@ -94,5 +94,13 @@ CODES['CHARGE_STATUS_CD'] = vals(('RECEIVED', '받음', 'Received', ''), ('ALLOC
 P4_LATE_GROUPS2 = ('CONFIRMATION_CHANNEL_CD', 'CHARGE_STATUS_CD')
 for _t, _b in ((_ER, 'WC-413 A'), (_CS, 'WC-409 A, WC-427 A'), (_CI, 'WC-409 A, WC-427 A'), (_LC, 'WC-414 A, WC-427 A'), (_TC, 'WC-415 A, WC-427 A'), (_PP4, 'WC-415 A, WC-427 A'), (_DC, 'WC-415 A, WC-427 A'), (_FI, 'WC-427 A'), (_PS, 'WC-415 A'), (_SW, 'WC-415 A, WC-427 A'),
                (_SE, 'WC-415 A, WC-427 A'), (_PO, 'WC-429 수정 A, WC-413 A'), (_LG, 'WC-429 수정 A, WC-413 A'), (_RC, 'WC-413 A')): _t['basis'] += ', ' + _b
-P4_COUNT3 = {'SCM_EXCHANGE_RATE': 20, 'SCM_CARGO_SHIPMENT': 27, 'SCM_CARGO_SHIPMENT_ITEM': 22, 'SCM_LANDED_COST_CHARGE': 25, 'SCM_STYLE_TARGET_COST': 22, 'SCM_PRODUCTION_PLAN': 23, 'SCM_DELIVERY_CONFIRMATION': 20, 'SCM_FACTORY_INSPECTION': 22, 'SCM_PRODUCTION_SCHEDULE': 20, 'SCM_COLOR_SWATCH': 21, 'SCM_SEASON_PLAN': 22}
+# --- 23번 대조로 더한 규칙 (2026-12-25, docs/db/2-4차검증/13_해외조달_원단_이동_기대값.md 1장)
+_aft(_LC, 'EVIDENCE_NO', [('EVIDENCE_LINE_SN', '청구서 줄 번호', 'Evidence Line Sequence', 'INT', 'N', '1', 'UK, CK (테이블 수준)', '청구서 한 장에 선적이 둘이면 1, 2로 나눠 적는다. 기본값이 1이라 같은 청구를 실수로 다시 넣으면 막힌다 (WC-414 A).')])
+_LC['check'] += ["`EVIDENCE_LINE_SN >= 1`", "`EVIDENCE_NO <> '' AND CHAR_LENGTH(EVIDENCE_NO) = CHAR_LENGTH(TRIM(EVIDENCE_NO)) AND EVIDENCE_NO = UPPER(EVIDENCE_NO)` (앞뒤 빈칸과 소문자를 막아 같은 증빙이 다른 글자로 두 번 들어가지 않음, WC-414 A)",
+ "`EXCHANGE_RATE_VAL IS NULL OR ABS(CHARGE_KRW_AMT - CHARGE_FOREIGN_AMT * EXCHANGE_RATE_VAL) < 1` (원화 = 외화 × 환율. 청구한 곳의 반올림이나 버림 차이 1원 미만만 허용, WC-413 A)"]
+_CS['check'] += ["`CLEARED_DT IS NULL OR (IMPORT_DECLARATION_NO IS NOT NULL AND DECLARED_DT IS NOT NULL AND DECLARED_DT <= CLEARED_DT)` (수리 전에 신고, WC-409 A)"]
+_P4.swap(_PP4, 'check', '`(APPROVED_AT IS NULL) OR (INITIAL_PLANNED_QTY', '`APPROVED_AT IS NULL OR (INITIAL_PLANNED_QTY IS NOT NULL AND INITIAL_TARGET_INBOUND_DT IS NOT NULL AND TARGET_INBOUND_DT IS NOT NULL)` (승인하면 처음 수량과 처음 목표일 필수, WC-415 A)')
+_FI['check'].append("`SAMPLE_QTY >= 1` (하나도 보지 않고 판정하지 않음)")
+_PO['desc'] += ' 일부를 받은 뒤 남은 줄을 취소했는데 선급금이 받은 물건 값보다 많으면 이때도 "취소 정산 중"이 되고, 선급 잔액이 0이 되면 "입고 완료"로 끝난다 (WC-429 수정 A의 조건 4, 2026-12-25 23번이 찾음).'
+P4_COUNT3 = {'SCM_EXCHANGE_RATE': 20, 'SCM_CARGO_SHIPMENT': 27, 'SCM_CARGO_SHIPMENT_ITEM': 22, 'SCM_LANDED_COST_CHARGE': 26, 'SCM_STYLE_TARGET_COST': 22, 'SCM_PRODUCTION_PLAN': 23, 'SCM_DELIVERY_CONFIRMATION': 20, 'SCM_FACTORY_INSPECTION': 22, 'SCM_PRODUCTION_SCHEDULE': 20, 'SCM_COLOR_SWATCH': 21, 'SCM_SEASON_PLAN': 22}
 for _n, _k in P4_COUNT3.items(): assert _P4.count(_B4[_n]) == _k, (_n, _P4.count(_B4[_n]), _k)
