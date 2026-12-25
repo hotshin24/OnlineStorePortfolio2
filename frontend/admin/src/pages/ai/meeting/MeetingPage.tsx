@@ -76,7 +76,7 @@ function Room({ agent }: { agent: AiAgent }) {
   useEffect(() => {   // 지금 읽는 문장을 화면에서 짚는다
     now.current?.querySelectorAll("[data-say]").forEach((e) => e.toggleAttribute("data-saying", !!saying && (e.textContent ?? "").replace(/\s+/g, " ").trim() === saying));
   }, [saying]);
-  const box = (children?: ReactNode) => <AskBox chosen={!!waitingFor && !!now1.no} v={voice} again={!!turn} busy={c.busy} styleNos={turn ? styleNos : []} styleNo={turn ? styleNo : null} onStyle={(no) => setPicked({ at: turn?.key, no })} onSend={v.send} onRead={told ? () => v.read(now.current) : undefined}>{children}</AskBox>;
+  const box = (children?: ReactNode) => <AskBox chosen={!!waitingFor && !!now1.no} v={voice} again={!!turn} busy={c.busy} styleNos={turn ? styleNos : []} styleNo={turn ? styleNo : null} onStyle={(no) => setPicked({ at: turn?.key, no })} onSend={v.send} onRead={told ? () => v.read(now.current, [], true) : undefined}>{children}</AskBox>;
 
   return (
     <div className={stage.room} data-voice={v.state} data-start={!turn || undefined}>

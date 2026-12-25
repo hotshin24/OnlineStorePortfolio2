@@ -651,3 +651,53 @@ test("회의실: 끝난 에이전트의 값은 종합을 기다리지 않고 바
   await expect(kpi, "아직 오지 않은 부분").toContainText("가격 변경 요청결과를 기다리는 중");
   await expect(page.getByRole("heading", { name: "종합 보고서" })).toHaveCount(0);
 });
+
+// 권한이 좁은 관리자 (27일 권한 검증). 화면의 단추와 조회가 권한을 따라 줄고, 서버가 거절해도 값이 남거나 화면이 멈추지 않는다
+test("회의실: 메뉴 권한이 하나도 없으면 링크도 조회도 없고, 못 부른 부분은 권한 없음으로 남는다", async ({ page }) => {
+  const broken: string[] = [], asked: string[] = [];
+  page.on("pageerror", (e) => broken.push(e.message));
+  await adminSession(page, [], ROOM);
+  page.on("request", (r) => { const u = new URL(r.url()).pathname; if (/\/api\/admin\/(stats|price-change-requests|styles|stocks|ops)/.test(u)) asked.push(u); });
+  const kids = FOUR.map(([cd, nm], i) => (i === 0 ? { ...part(cd, nm, "SUCCEEDED", done("", "조회했습니다.")), reading: { state: "COMPLETE", writing: "DONE", reasons: [] } } : part(cd, nm, "NOT_PERMITTED")));
+  await fakeAi(page, "admin", [{ ...ok(cross(SB, "60", null, "Black / M 3장", "2026-12-18 ~ 2026-12-24"), { children: kids, missingParts: [] }), status: "PARTIALLY_SUCCEEDED" }]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByText("1개 중 1개 완료 · 참여하지 않음 3개")).toBeVisible();
+  for (const x of ["재고 상세", "가격 요청 상세", "할인 시뮬레이션", "가격 결재에서 결정하기"]) await expect(page.getByRole("link", { name: x })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /대안 비교하기|AI 관제에서/ })).toHaveCount(0);
+  expect(asked, "권한이 없는 자료는 묻지도 않는다").toEqual([]);
+  expect(broken).toEqual([]);
+  await noOverflow(page);
+});
+
+test("회의실: 담당 브랜드 밖이라 서버가 거절하면 금액 없이 같은 안내만 남는다", async ({ page }) => {
+  await adminSession(page, ["SYS_STAT_PRODUCT:READ", "PRD_PRICE_CHANGE:READ", "INV_STOCK:READ"], ROOM);
+  await page.route("**/api/admin/stats/**", (r) => json(r, { code: "ADMIN_SCOPE_DENIED" }, 403));
+  await page.route("**/api/admin/price-change-requests/**", (r) => json(r, { code: "ADMIN_SCOPE_DENIED" }, 403));
+  const kids = FOUR.map(([cd, nm]) => ({ ...part(cd, nm, "SUCCEEDED", done("", "조회했습니다.")), reading: { state: "COMPLETE", writing: "DONE", reasons: [] } }));
+  await fakeAi(page, "admin", [ok(cross(SB, "60", null, "Black / M 3장", "2026-12-18 ~ 2026-12-24"), { children: kids, missingParts: [] })]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await page.getByRole("button", { name: "대안 비교하기" }).click();
+  const box = page.getByRole("region", { name: /^대안 비교/ });
+  await expect(box).toContainText("요청한 정보를 찾지 못했습니다 (없거나 담당 범위 밖)");
+  await expect(box).not.toContainText(/\d원/);
+  await expect(box.getByRole("img")).toHaveCount(0);
+});
+
+// 1:1 도우미를 숨긴 때: 서버의 목록에 회의실만 있다
+test("회의실만 열려 있으면 다른 화면에 빈 도우미 단추나 카드가 남지 않는다", async ({ page }) => {
+  const broken: string[] = [];
+  page.on("pageerror", (e) => broken.push(e.message));
+  await adminSession(page, ["SYS_STAT_PRODUCT:READ", "SYS_STAT_SALES:READ", "SYS_STAT_MEMBER:READ", "PRD_PRICE_CHANGE:READ", "PRD_STYLE:READ", "SYS_BATCH:READ", "INV_STOCK:READ"], ROOM);
+  for (const path of ["/", "/stats/sales", "/stats/products", "/stats/members", "/stats/simulator", "/batches", "/products/price-changes", "/ai/docs", "/ai/meeting"]) {
+    await page.goto(ADMIN + path);
+    await expect(page.locator('a[href="/ai/meeting"]').first(), "도우미 목록을 읽음 (좁은 화면에서는 메뉴가 접혀 있다)").toBeAttached();
+    await expect(page.getByRole("button", { name: "AI 도우미" }), path).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /확정 전$/ }), path).toHaveCount(0);
+    await noOverflow(page);
+  }
+  expect(broken).toEqual([]);
+});

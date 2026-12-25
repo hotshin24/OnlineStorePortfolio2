@@ -98,7 +98,7 @@ test("읽는 중에 말하기를 누르면 읽기가 먼저 멈추고, 소리를
   expect(await win(page, (w) => w.both)).toBe(0);
   await press(page, "그만 듣기");
   expect(await win(page, (w) => w.micOn())).toBe(false);
-  await press(page, "결과 듣기");
+  await press(page, "전체 듣기");
   await press(page, "읽기 멈춤");
   await expect(box(page)).not.toHaveAttribute("data-voice", "reading");
   const n = await win(page, (w) => w.spoken.length);
