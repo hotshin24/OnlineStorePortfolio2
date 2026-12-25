@@ -230,6 +230,13 @@
                    AND NOT EXISTS (SELECT 1 FROM SCM_DISPOSAL_WORK_LINE l WHERE l.DISPOSAL_WORK_ID = w.DISPOSAL_WORK_ID)
                    AND NOT EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER l WHERE l.DISPOSAL_WORK_ID = w.DISPOSAL_WORK_ID)
             </when>
+            <!-- 구매 입고: 예정의 받은 수량 = 입고 줄 합계 = 원장 합계 -->
+            <when test="rule == 'SUPPLY_PURCHASE_QTY'">
+                SELECT CONCAT('INV_INBOUND_PLAN:', p.INBOUND_PLAN_ID) AS K FROM INV_INBOUND_PLAN p
+                 WHERE p.SUPPLY_STOCK_ID IS NOT NULL
+                   AND (p.RECEIVED_QTY &lt;&gt; (SELECT COALESCE(SUM(l.RECEIVED_QTY), 0) FROM SCM_RECEIPT_LINE l WHERE l.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID)
+                        OR p.RECEIVED_QTY &lt;&gt; (SELECT COALESCE(SUM(g.NORMAL_DELTA_QTY), 0) FROM INV_SUPPLY_LEDGER g WHERE g.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID AND g.SUPPLY_STOCK_ID = p.SUPPLY_STOCK_ID))
+            </when>
             <!-- 되돌린 행은 원래 행과 같은 현재고·사유이고 수량이 반대 -->
             <when test="rule == 'SUPPLY_REVERSAL'">
                 SELECT CONCAT('INV_SUPPLY_LEDGER:', r.SUPPLY_LEDGER_ID) AS K FROM INV_SUPPLY_LEDGER r LEFT JOIN INV_SUPPLY_LEDGER l ON l.SUPPLY_LEDGER_ID = r.REVERSED_SUPPLY_LEDGER_ID
@@ -238,6 +245,62 @@
             </when>
         </choose>
     </sql>
+    <!-- ================= 구매 입고 (재고 IC-49 C, IC-498 A) ================= -->
+    <select id="itemInUse" resultType="boolean">SELECT EXISTS (SELECT 1 FROM SCM_SUPPLY_ITEM WHERE SUPPLY_ITEM_ID = #{itemId} AND USE_YN = 'Y')</select>
+    <select id="sameOpenPurchase" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM INV_INBOUND_PLAN WHERE SUPPLY_STOCK_ID = #{supplyStockId} AND INBOUND_PLAN_STATUS_CD = 'PLANNED' AND PLANNED_QTY = #{qty} AND PLANNED_DT = #{plannedDt})
+    </select>
+    <select id="maxPurchaseRound" resultType="int">SELECT COALESCE(MAX(INBOUND_ROUND_SN), 0) FROM INV_INBOUND_PLAN WHERE SUPPLY_STOCK_ID = #{supplyStockId}</select>
+    <insert id="insertPurchase" useGeneratedKeys="true" keyProperty="inboundPlanId">
+        INSERT INTO INV_INBOUND_PLAN (INBOUND_PLAN_TYPE_CD, SUPPLY_STOCK_ID, INBOUND_ROUND_SN, INBOUND_PLAN_STATUS_CD, PLANNED_DT, INITIAL_PLANNED_DT, PLANNED_QTY, INITIAL_PLANNED_QTY, ROW_VER,
+                                      CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('PRODUCTION', #{supplyStockId}, #{inboundRoundSn}, 'PLANNED', #{plannedDt}, #{plannedDt}, #{plannedQty}, #{plannedQty}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <select id="lockPurchase" resultType="com.shop.supply.domain.SupplyPurchaseRow">
+        SELECT INBOUND_PLAN_ID, SUPPLY_STOCK_ID, INBOUND_ROUND_SN, INBOUND_PLAN_STATUS_CD, INBOUND_PLAN_CLOSE_REASON_CD, PLANNED_DT, INITIAL_PLANNED_DT, DELAY_REASON_CD, LAST_PLANNED_DT_CHANGED_AT,
+               PLANNED_QTY, RECEIVED_QTY, FIRST_RECEIVED_AT, LAST_RECEIVED_AT, CLOSED_AT, UNRECEIVED_CANCELED_QTY, ROW_VER
+          FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = #{planId} AND SUPPLY_STOCK_ID IS NOT NULL FOR UPDATE
+    </select>
+    <update id="updatePurchase">
+        UPDATE INV_INBOUND_PLAN
+           SET INBOUND_PLAN_STATUS_CD = #{inboundPlanStatusCd}, INBOUND_PLAN_CLOSE_REASON_CD = #{inboundPlanCloseReasonCd}, PLANNED_DT = #{plannedDt}, DELAY_REASON_CD = #{delayReasonCd},
+               LAST_PLANNED_DT_CHANGED_AT = #{lastPlannedDtChangedAt}, PLANNED_QTY = #{plannedQty}, RECEIVED_QTY = #{receivedQty}, FIRST_RECEIVED_AT = #{firstReceivedAt},
+               LAST_RECEIVED_AT = #{lastReceivedAt}, CLOSED_AT = #{closedAt}, UNRECEIVED_CANCELED_QTY = #{unreceivedCanceledQty},
+               ROLLED_OVER_QTY = CASE WHEN #{closedAt} IS NULL THEN NULL ELSE 0 END, TRANSFER_LOST_QTY = CASE WHEN #{closedAt} IS NULL THEN NULL ELSE 0 END, QTY_SETTLED_AT = #{closedAt},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE INBOUND_PLAN_ID = #{inboundPlanId}
+    </update>
+    <insert id="insertReceiptLine">
+        INSERT INTO SCM_RECEIPT_LINE (RECEIPT_ID, RECEIPT_LINE_SN, RECEIPT_LINE_HANDLING_CD, SUPPLY_ITEM_ID, INBOUND_PLAN_ID, PLANNED_QTY, COUNTED_QTY, RECEIVED_QTY, REVERSED_RECEIPT_LINE_ID,
+                                      CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{receiptId}, #{receiptLineSn}, 'RECEIVE', #{supplyItemId}, #{inboundPlanId}, #{plannedQty}, #{receivedQty}, #{receivedQty}, #{reversedReceiptLineId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <select id="findPurchases" resultType="java.util.LinkedHashMap">
+        SELECT p.INBOUND_PLAN_ID, p.SUPPLY_STOCK_ID, s.WAREHOUSE_ID, w.WAREHOUSE_NM, i.SUPPLY_ITEM_ID, i.SUPPLY_ITEM_CD, i.SUPPLY_ITEM_NM, i.STOCK_UNIT_CD, p.INBOUND_ROUND_SN, p.INBOUND_PLAN_STATUS_CD AS STATUS_CD,
+               p.INBOUND_PLAN_CLOSE_REASON_CD AS CLOSE_REASON_CD, p.PLANNED_DT, p.INITIAL_PLANNED_DT, p.DELAY_REASON_CD, p.PLANNED_QTY, p.RECEIVED_QTY, p.UNRECEIVED_CANCELED_QTY, p.LAST_RECEIVED_AT, p.CLOSED_AT,
+               p.ROW_VER, p.CREATED_BY AS PLANNED_BY, p.CREATED_AT AS PLANNED_AT
+          FROM INV_INBOUND_PLAN p JOIN INV_SUPPLY_STOCK s ON s.SUPPLY_STOCK_ID = p.SUPPLY_STOCK_ID JOIN SCM_SUPPLY_ITEM i ON i.SUPPLY_ITEM_ID = s.SUPPLY_ITEM_ID JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = s.WAREHOUSE_ID
+         WHERE p.SUPPLY_STOCK_ID IS NOT NULL
+        <if test="planId != null">AND p.INBOUND_PLAN_ID = #{planId}</if>
+        <if test="openOnly">AND p.INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')</if>
+        <if test="warehouses != null">AND s.WAREHOUSE_ID IN <foreach collection="warehouses" item="w" open="(" separator="," close=")">#{w}</foreach></if>
+         ORDER BY p.PLANNED_DT DESC, p.INBOUND_PLAN_ID DESC LIMIT 300
+    </select>
+    <select id="findPurchaseReceipts" resultType="java.util.LinkedHashMap">
+        SELECT r.RECEIPT_ID, r.RECEIPT_NO, r.ARRIVED_AT, r.INCOMING_WAYBILL_NO, r.ORIGINAL_RECEIPT_ID, l.RECEIVED_QTY, (l.RECEIVED_QTY &gt; 0 AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = l.RECEIPT_LINE_ID)) AS CORRECTABLE, r.CREATED_BY AS RECEIVED_BY, r.CREATED_AT AS RECORDED_AT
+          FROM SCM_RECEIPT_LINE l JOIN SCM_RECEIPT r ON r.RECEIPT_ID = l.RECEIPT_ID WHERE l.INBOUND_PLAN_ID = #{planId} ORDER BY r.RECEIPT_ID, l.RECEIPT_LINE_SN
+    </select>
+    <select id="findLiveReceipt" resultType="com.shop.supply.mapper.SupplyMapper$LiveReceipt">
+        SELECT l.RECEIPT_LINE_ID, l.RECEIVED_QTY, g.SUPPLY_LEDGER_ID, r.ORIGINAL_RECEIPT_ID, r.ARRIVED_AT
+          FROM SCM_RECEIPT_LINE l JOIN SCM_RECEIPT r ON r.RECEIPT_ID = l.RECEIPT_ID
+          JOIN INV_SUPPLY_LEDGER g ON g.RECEIPT_ID = l.RECEIPT_ID AND g.INBOUND_PLAN_ID = l.INBOUND_PLAN_ID AND g.REVERSED_SUPPLY_LEDGER_ID IS NULL
+         WHERE l.INBOUND_PLAN_ID = #{planId} AND l.RECEIPT_ID = #{receiptId} AND l.RECEIVED_QTY &gt; 0
+           AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = l.RECEIPT_LINE_ID)
+    </select>
+    <select id="findWarehouseOfPurchase" resultType="long">
+        SELECT s.WAREHOUSE_ID FROM INV_INBOUND_PLAN p JOIN INV_SUPPLY_STOCK s ON s.SUPPLY_STOCK_ID = p.SUPPLY_STOCK_ID WHERE p.INBOUND_PLAN_ID = #{planId}
+    </select>
+
     <select id="countCheck" resultType="long">SELECT COUNT(*) FROM (<include refid="rule"/>) x</select>
     <select id="check" resultType="string">SELECT K FROM (<include refid="rule"/>) x ORDER BY K LIMIT #{limit}</select>
 </mapper>

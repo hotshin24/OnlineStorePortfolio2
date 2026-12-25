@@ -26,7 +26,7 @@ public class SupplyCheckRules implements SourcingCheckRules {
     private LocalDateTime overdueBefore() { return LocalDateTime.now(clock).minusHours(policy.transferArrivalDueHours()); }
 
     @Override
-    public List<String> rules() { return List.of("SUPPLY_LEDGER_SUM", "SUPPLY_USE_TYPE", "SUPPLY_REVERSAL", "SUPPLY_TRANSFER_QTY", "SUPPLY_TRANSFER_PAIR", "SUPPLY_DISPOSAL_LEDGER", "SUPPLY_TRANSFER_OVERDUE"); }
+    public List<String> rules() { return List.of("SUPPLY_LEDGER_SUM", "SUPPLY_USE_TYPE", "SUPPLY_REVERSAL", "SUPPLY_TRANSFER_QTY", "SUPPLY_TRANSFER_PAIR", "SUPPLY_DISPOSAL_LEDGER", "SUPPLY_PURCHASE_QTY", "SUPPLY_TRANSFER_OVERDUE"); }
 
     @Override
     public long count(String rule) { return mapper.countCheck(rule, overdueBefore()); }
