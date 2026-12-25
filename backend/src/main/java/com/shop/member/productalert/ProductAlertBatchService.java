@@ -1,0 +1,238 @@
+package com.shop.member.productalert;
+
+import com.shop.batch.BatchJob;
+import com.shop.batch.BatchRunRow;
+import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchRunner.Outcome;
+import com.shop.common.persistence.IdRow;
+import com.shop.common.web.SalesChannel;
+import com.shop.inventory.InventoryPolicy;
+import com.shop.inventory.service.StockQueryService;
+import com.shop.inventory.service.StockQueryService.Increase;
+import com.shop.member.MemberPolicy;
+import com.shop.member.domain.AccountRows.MemberState;
+import com.shop.member.mapper.MemberAccountMapper;
+import com.shop.member.productalert.ProductAlertMapper.Row;
+import com.shop.member.service.MemberLockSupport;
+import com.shop.notification.domain.NotificationSendRow;
+import com.shop.notification.domain.NotificationType;
+import com.shop.notification.domain.Recipient;
+import com.shop.notification.service.NotificationBusinessApplier;
+import com.shop.notification.service.NotificationService;
+import com.shop.product.domain.ColorItem;
+import com.shop.product.domain.ProductDetail;
+import com.shop.product.service.ProductQueryService;
+import com.shop.product.service.StyleLifecycleService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 재입고·발매 알림 보내기와 정리 (작업 88·89, 회원 C-402 A, 구현 IM-1505).
+ * <p>재입고: 판매 가능 수량이 기준(3) 이상인 사이즈를, 신청한 뒤 정상 수량이 늘어난 원장마다 (늘어난 수량 × 배수)까지 신청한 순서로 보낸다.
+ * 신청 1건 = 트랜잭션 1개이고, 대기 행을 잡아 알림 행을 만들며 "발송 요청"으로 바꾸므로 두 번 보내지 않는다.
+ * 새 알림 종류라 {@code shop.member.product-alert.send-enabled}를 켜기 전에는 한 건도 보내지 않는다. 이미 보낸 것의 결과 반영은 켜짐과 상관없다.</p>
+ */
+@Service
+public class ProductAlertBatchService implements NotificationBusinessApplier, com.shop.member.service.MemberWithdrawalListener {
+
+    public static final String SEND_JOB = "MBR_PRODUCT_NOTIFICATION_SEND", PURGE_JOB = "MBR_PRODUCT_NOTIFICATION_PURGE";
+    private static final Logger log = LoggerFactory.getLogger(ProductAlertBatchService.class);
+    private static final DateTimeFormatter KEY_AT = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSSSSS");
+    private static final int CHUNK = 100;
+
+    private final BatchRunner runner;
+    private final ProductAlertMapper mapper;
+    private final MemberLockSupport locks;
+    private final MemberAccountMapper members;
+    private final MemberPolicy policy;
+    private final InventoryPolicy stockPolicy;
+    private final StockQueryService stock;
+    private final ProductQueryService products;
+    private final NotificationService notifications;
+    private final Clock clock;
+    private final TransactionTemplate tx;
+    private final TransactionTemplate newTx;
+    private final boolean sendEnabled;
+
+    public ProductAlertBatchService(BatchRunner runner, ProductAlertMapper mapper, MemberLockSupport locks, MemberAccountMapper members, MemberPolicy policy,
+                                    InventoryPolicy stockPolicy, StockQueryService stock, ProductQueryService products, NotificationService notifications, Clock clock,
+                                    PlatformTransactionManager tm, @Value("${shop.member.product-alert.send-enabled:false}") boolean sendEnabled) {
+        this.runner = runner;
+        this.mapper = mapper;
+        this.locks = locks;
+        this.members = members;
+        this.policy = policy;
+        this.stockPolicy = stockPolicy;
+        this.stock = stock;
+        this.products = products;
+        this.notifications = notifications;
+        this.clock = clock;
+        this.tx = new TransactionTemplate(tm);
+        this.newTx = new TransactionTemplate(tm);
+        this.newTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.sendEnabled = sendEnabled;
+    }
+
+    // ---------------------------------------------------------------- 보내기
+
+    @Scheduled(fixedDelayString = "${shop.batch.schedule.mbr-product-notification-send:PT5M}", initialDelayString = "${shop.batch.schedule.mbr-product-notification-send:PT5M}")
+    @BatchJob(SEND_JOB)
+    public BatchRunRow send() {
+        return runner.run(SEND_JOB, ctx -> {
+            ctx.each(mapper.findFailedSends(ctx.pageSize()), r -> "ALERT:" + r.productNotificationRequestId, r -> tx.execute(s -> {
+                r.statusChangedAt = ctx.now();
+                r.deleteDueAt = ctx.now().plusDays(policy.restockSentRetentionDays());
+                if (mapper.markFailed(r) != 1) return Outcome.SKIPPED;
+                ctx.count("failed");
+                return Outcome.SUCCESS;
+            }));
+            if (!sendEnabled) {
+                ctx.count("sendDisabled");
+                return;
+            }
+            long after = 0;
+            for (List<Long> skus; !(skus = mapper.findWaitingSkus(after, ctx.pageSize())).isEmpty(); after = skus.getLast())
+                ctx.each(skus, id -> "SKU:" + id, id -> count(ctx, "restock", sendRestock(id)));
+            after = 0;
+            for (List<Long> colors; !(colors = mapper.findWaitingLaunchColors(after, ctx.pageSize())).isEmpty(); after = colors.getLast())
+                ctx.each(colors, id -> "COLOR:" + id, id -> count(ctx, "launch", sendLaunch(id)));
+        });
+    }
+
+    private static Outcome count(BatchRunner.BatchContext ctx, String name, int n) {
+        for (int i = 0; i < n; i++) ctx.count(name);
+        return n > 0 ? Outcome.SUCCESS : Outcome.SKIPPED;
+    }
+
+    /** @return 이번에 알림을 만든 수 */
+    int sendRestock(long skuId) {
+        if (stock.availability(List.of(skuId)).get(skuId).orderableQty() < stockPolicy.restockNotifyMinQty()) return 0;
+        Long colorId = products.styleColorIdOf(skuId);
+        ColorItem c = colorId == null ? null : visibleSomewhere(colorId);
+        ProductDetail.Sku k = c == null ? null : c.skus.stream().filter(x -> x.skuId == skuId).findFirst().orElse(null);
+        if (k == null || !k.purchasable) return 0;
+        LocalDateTime first = mapper.firstWaitingAt(skuId);
+        if (first == null) return 0;
+        int sent = 0;
+        for (Increase in : stock.normalIncreases(skuId, first)) {
+            int left = (int) Math.min(CHUNK * 100L, (long) in.qty() * policy.restockSendMultiplier() - mapper.countByLedger(in.stockLedgerId()));
+            while (left > 0) {
+                List<Long> ids = mapper.findWaitingBySku(skuId, in.createdAt(), Math.min(left, CHUNK));
+                int n = 0;
+                for (long id : ids) if (sendOne(id, in.stockLedgerId(), Map.of("상품명", c.styleNm, "옵션명", c.colorDisplayNm + " " + k.sizeCd))) n++;
+                sent += n;
+                left -= n;
+                if (n == 0 || ids.size() < CHUNK) break;
+            }
+        }
+        return sent;
+    }
+
+    int sendLaunch(long styleColorId) {
+        ColorItem c = visibleSomewhere(styleColorId);
+        if (c == null || !"ON_SALE".equals(c.saleState)) return 0;
+        int sent = 0;
+        long after = 0;
+        for (List<Long> ids; !(ids = mapper.findWaitingByColor(styleColorId, after, CHUNK)).isEmpty(); after = ids.getLast())
+            for (long id : ids) if (sendOne(id, null, Map.of("상품명", c.styleNm, "컬러명", c.colorDisplayNm))) sent++;
+        return sent;
+    }
+
+    /** 신청 하나. 회원 행 → 신청 행 순서로 잠가 취소, 다시 신청, 탈퇴 확정과 줄을 선다 */
+    boolean sendOne(long id, Long ledgerId, Map<String, String> vars) {
+        return Boolean.TRUE.equals(tx.execute(s -> {
+            Row r = mapper.find(id);
+            if (r == null) return false;
+            locks.lockShared(r.memberId);
+            MemberState m = members.findMember(r.memberId);
+            if (m == null || !"ACTIVE".equals(m.memberStatusCd) || mapper.lockWaiting(id, r.requestedAt) == null) return false;
+            NotificationType type = ProductAlertService.typeOf(r.notificationRequestTypeCd);
+            r.notificationSendId = notifications.request(type, Recipient.member(r.memberId), type.name() + ":" + id + ":" + KEY_AT.format(r.requestedAt),
+                    ProductAlertService.REF, id, vars);
+            r.sourceStockLedgerId = ledgerId;
+            r.statusChangedAt = now();
+            r.deleteDueAt = r.statusChangedAt.plusDays(policy.restockSentRetentionDays());
+            if (mapper.markSendRequested(r) != 1) throw new IllegalStateException("상품 알림 신청을 발송 요청으로 바꾸지 못함: " + id);
+            return true;
+        }));
+    }
+
+    /** 채널 가운데 하나라도 보이는 곳이 있으면 그 모습 */
+    private ColorItem visibleSomewhere(long styleColorId) {
+        for (SalesChannel ch : SalesChannel.values()) {
+            ColorItem c = products.colorItems(ch, List.of(styleColorId)).get(styleColorId);
+            if (c != null && c.visible) return c;
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- 결과 반영 (알림 NT-19 A)
+
+    @Override
+    public boolean supports(String typeCd) { return NotificationType.MBR_RESTOCK.name().equals(typeCd) || NotificationType.MBR_LAUNCH.name().equals(typeCd); }
+
+    @Override
+    public void apply(NotificationSendRow row, LocalDateTime at) {
+        Row r = new Row();
+        r.productNotificationRequestId = row.businessRefId;
+        r.notificationSendId = notifications.firstAttemptId(row.sendKeyVal);   // 대체 채널로 간 행도 처음 요청 번호로 찾는다
+        r.statusChangedAt = now();
+        r.notificationSentAt = at;
+        r.deleteDueAt = at.plusDays(policy.restockSentRetentionDays());
+        mapper.markSent(r);   // 0행이면 취소했거나 다시 신청한 뒤에 온 옛 결과
+    }
+
+    // ---------------------------------------------------------------- 지우기
+
+    /** 탈퇴 확정: 찜과 신청을 바로 지운다 (28-4, C-402 A) */
+    @Override
+    public void onWithdrawn(long memberId, LocalDateTime at) { mapper.forget(memberId); }
+
+    @Scheduled(cron = "${shop.batch.schedule.mbr-product-notification-purge:0 15 4 * * *}", zone = "Asia/Seoul")
+    @BatchJob(PURGE_JOB)
+    public BatchRunRow purge() {
+        return runner.run(PURGE_JOB, ctx -> ctx.each(List.of("LAUNCH_DUE", "DISCONTINUED", "DUE"), x -> x, step -> {
+            int n = switch (step) {
+                case "LAUNCH_DUE" -> tx.execute(s -> mapper.refreshLaunchDue(policy.restockSentRetentionDays(), new IdRow(0)));
+                case "DISCONTINUED" -> tx.execute(s -> mapper.deleteDiscontinued(null, null, null) + mapper.deleteDiscontinuedWishes(null, null));
+                default -> {
+                    int sum = 0;
+                    for (Integer d; (d = tx.execute(s -> mapper.deleteDue(ctx.now(), 1000))) > 0; ) sum += d;
+                    yield sum;
+                }
+            };
+            ctx.note("steps", Map.of("step", step, "rows", n));
+            return Outcome.SUCCESS;
+        }));
+    }
+
+    /** 단종은 바로 지운다 (상품 42 세부 B). 단종이 커밋된 뒤 따로 지우고, 실패하면 매일 정리가 다시 지운다 */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onDiscontinued(StyleLifecycleService.Discontinued e) {
+        try {
+            newTx.executeWithoutResult(s -> {
+                mapper.deleteDiscontinued(e.styleId(), e.styleColorId(), e.skuId());
+                if (e.skuId() == null) mapper.deleteDiscontinuedWishes(e.styleId(), e.styleColorId());
+            });
+        } catch (RuntimeException x) {
+            log.warn("단종한 상품의 찜과 알림 신청을 지우지 못함. 매일 정리가 다시 지운다: {}", e, x);
+        }
+    }
+
+    private LocalDateTime now() { return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS); }
+}

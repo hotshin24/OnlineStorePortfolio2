@@ -383,6 +383,15 @@ public enum ErrorCode {
     RECEIPT_STATE_CONFLICT(HttpStatus.CONFLICT),           // 지금 작업 상태에서 할 수 없음
     RECEIPT_ALREADY_OPEN(HttpStatus.CONFLICT),             // 같은 입고 예정에 끝나지 않은 입고가 있음. receiptNo에 그 번호
     RECEIPT_QTY_EXCEEDED(HttpStatus.CONFLICT),             // 예정보다 많이 받거나 받은 것보다 많이 검수함
+    PRODUCT_ALERT_NOT_SOLD_OUT(HttpStatus.CONFLICT),       // 재입고 알림: 지금 살 수 있거나 아직 팔지 않는 사이즈 (3차)
+    PRODUCT_ALERT_ALREADY_ON_SALE(HttpStatus.CONFLICT),    // 발매 알림: 이미 판매를 시작한 컬러 (3차)
+    PRODUCT_ALERT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),     // 재입고 신청이 회원당 한도에 닿음. limit 칸에 한도 (3차)
+    // 회원 제재 (2차 회원, C-314 A, C-315 A)
+    SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND),              // 회원이나 제재가 없음
+    SANCTION_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 제재 입력값이 틀림
+    SANCTION_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없음
+    SANCTION_SELF_APPROVAL(HttpStatus.CONFLICT),           // 요청한 관리자는 승인할 수 없음
+    MEMBER_RESTRICTED(HttpStatus.FORBIDDEN),               // 이용이 제한된 회원의 요청
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

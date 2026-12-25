@@ -1,8 +1,12 @@
 package com.shop.member.sanction;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -30,6 +34,15 @@ public final class SanctionRules {
         }
     }
 
+    /**
+     * 같은 회원·같은 기능의 제한을 세는 기간과, 승인 없이 걸 수 있는 합계 (C-316 A). 값은 승인됐고 정책값의 이름만 NS-121 답을 기다린다.
+     * 이름이 정해지면 {@code MEMBER_POLICY}에서 읽게 바꾼다.
+     */
+    public static final int SUM_PERIOD_DAYS = 90, SUM_LIMIT_DAYS = 30;
+
+    /** 막은 기간 하나. 시작은 포함하고 끝은 포함하지 않는다. @param end null이면 무기한 */
+    public record Span(LocalDateTime start, LocalDateTime end) {}
+
     private SanctionRules() {}
 
     /** 지금 막힌 기능. 자격 테이블의 Y/N 캐시와 회원 상태(전체 정지)는 이 결과로 다시 계산한다. 겹친 제재 하나를 풀어도 남은 것이 있으면 그대로 막힌다 */
@@ -39,9 +52,33 @@ public final class SanctionRules {
         return out;
     }
 
-    /** 전체 정지와 무기한 제한은 다른 관리자의 승인이 필요하다. 장기 제한과 반복 연장은 C-316 답 대기라 넣지 않았다 */
+    /** 전체 정지와 무기한 제한은 다른 관리자의 승인이 필요하다. 긴 제한과 되풀이는 {@link #exceedsSum}이 따로 본다 */
     public static boolean needsApproval(Type type, LocalDateTime end) {
         return type == Type.ACCOUNT_SUSPENSION || end == null;
+    }
+
+    /**
+     * 이번 제한을 더하면 승인 없이 걸 수 있는 합계를 넘는가 (C-316 A). 행의 수가 아니라 막은 시간을 센다. 겹친 시간은 한 번만 센다.
+     * 세는 창은 이번 제한이 시작하기 {@value #SUM_PERIOD_DAYS}일 전부터다. 이미 걸려 앞으로 막을 시간도 더해, 나누어 예약하는 것도 잡는다.
+     * 딱 {@value #SUM_LIMIT_DAYS}일은 넘지 않은 것이다.
+     *
+     * @param others 같은 회원·같은 기능에 적용한 다른 제한이 실제로 막은(막을) 기간. 일찍 푼 것은 푼 때까지. 자동 제한은 빼고 준다
+     */
+    public static boolean exceedsSum(Collection<Span> others, Span next) {
+        LocalDateTime from = next.start().minusDays(SUM_PERIOD_DAYS);
+        List<Span> all = new ArrayList<>(others);
+        all.add(next);
+        all.sort(Comparator.comparing(Span::start));
+        Duration sum = Duration.ZERO;
+        LocalDateTime at = from;   // 여기까지는 이미 셌다
+        for (Span s : all) {
+            if (s.end() == null) return true;
+            LocalDateTime start = s.start().isAfter(at) ? s.start() : at;
+            if (!s.end().isAfter(start)) continue;
+            sum = sum.plus(Duration.between(start, s.end()));
+            at = s.end();
+        }
+        return sum.compareTo(Duration.ofDays(SUM_LIMIT_DAYS)) > 0;
     }
 
     /**

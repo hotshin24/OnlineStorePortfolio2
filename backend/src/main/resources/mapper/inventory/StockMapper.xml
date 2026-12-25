@@ -15,6 +15,24 @@
          GROUP BY SKU_ID
     </select>
 
+    <resultMap id="increase" type="com.shop.inventory.service.StockQueryService$Increase">
+        <constructor>
+            <arg column="STOCK_LEDGER_ID" javaType="_long"/>
+            <arg column="NORMAL_DELTA_QTY" javaType="_int"/>
+            <arg column="CREATED_AT" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <!-- 재입고 알림의 근거: 신청한 뒤 정상 수량이 늘어난 원장 (상품 R-5 B) -->
+    <select id="findNormalIncreases" resultMap="increase">
+        SELECT l.STOCK_LEDGER_ID, l.NORMAL_DELTA_QTY, l.CREATED_AT
+          FROM INV_STOCK st
+          JOIN INV_STOCK_LEDGER l ON l.STOCK_ID = st.STOCK_ID
+         WHERE st.SKU_ID = #{skuId} AND l.NORMAL_DELTA_QTY &gt; 0 AND l.CREATED_AT &gt; #{after} AND l.REVERSED_STOCK_LEDGER_ID IS NULL
+           AND NOT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER r WHERE r.REVERSED_STOCK_LEDGER_ID = l.STOCK_LEDGER_ID)
+         ORDER BY l.CREATED_AT, l.STOCK_LEDGER_ID
+    </select>
+
     <select id="findCandidateStockIds" resultType="long">
         SELECT st.STOCK_ID
           FROM INV_STOCK st
