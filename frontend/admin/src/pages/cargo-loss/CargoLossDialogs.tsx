@@ -3,9 +3,11 @@ import { MemoField, PdfField, SelectField } from "../../components/ui/DialogPart
 import { FormDialog } from "../../components/ui/FormDialog";
 import { InfoList } from "../../components/ui/InfoList";
 import { label, LOSS_CLAIM_TYPE, LOSS_EVIDENCE_KIND } from "../../config/codes";
-import { addClaimEvidence, claimStep, useClaimAction, type ClaimDetail } from "../../lib/cargoLoss";
+import { addClaimEvidence, allReceived, claimStep, useClaimAction, type ClaimDetail } from "../../lib/cargoLoss";
 import { date, daysAgo, isAmount, money, num, won } from "../../lib/format";
+import { ReceivedNote } from "./CargoLossParts";
 import form from "../../components/ui/Form.module.css";
+import table from "../../components/ui/Table.module.css";
 
 // 운송 손실 청구 처리 창 (4차, 30번, IM-1607 A, 태그 트리 관리자화면_4차확장/06)
 type Base = { c: ClaimDetail; onClose: () => void; onDone: (text: string) => void };
@@ -19,18 +21,25 @@ const TEXT: Record<Simple, { title: string; ok: string; lead: string; why?: stri
   cancel: { title: "청구 취소", ok: "청구 취소", lead: "아직 청구하기 전이라 취소할 수 있습니다. 되돌릴 수 없고, 다시 청구하려면 새로 작성합니다.", why: "취소하는 까닭 (필수)", done: "청구를 취소했습니다." },
 };
 
-export function StepDialog({ c, step, onClose, onDone }: Base & { step: Simple }) {
+export function StepDialog({ c, step, name, onClose, onDone }: Base & { step: Simple; name: (cargoShipmentItemId: number) => string }) {
   const t = TEXT[step];
   const [why, setWhy] = useState("");
   const a = useClaimAction(() => claimStep(c.cargoLossClaimNo, step, { rowVer: c.rowVer, ...(t.why ? { reason: why.trim() } : {}) }), () => onDone(t.done));
   return (
     <FormDialog id="claim-step" title={t.title} okText={t.ok} ok={!t.why || !!why.trim()} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => a.mutate(undefined)}>
-      {step === "approve" && (
+      {step === "approve" && (<>
         <InfoList rows={[
           ["유형", label(LOSS_CLAIM_TYPE, c.lossClaimTypeCd)], ["상대", c.counterpartyVendorNm], ["청구액", `${money(c.claimForeignAmt, c.currencyCd)}${c.currencyCd === "KRW" ? "" : ` (약 ${won(c.claimKrwAmt)})`}`],
           ["잃은 수량", `${num(c.items.reduce((n, i) => n + i.lostQty, 0))}개`], ["청구 기한", `${date(c.claimDueDt)}, ${c.claimDueBasisCn}`], ["증빙", `${c.evidences.length}건`], ["요청한 사람", c.requestedByAdminNm ?? "-"],
         ]} />
-      )}
+        <ReceivedNote items={c.items} />
+        <div className={table.wrap} tabIndex={0} role="region" aria-label="청구할 상품">
+          <table className={table.table}>
+            <thead><tr><th scope="col">상품</th><th scope="col" className={table.num}>실음</th><th scope="col" className={table.num}>받음</th><th scope="col" className={table.num}>잃음</th></tr></thead>
+            <tbody>{c.items.map((i) => <tr key={i.cargoShipmentItemId}><th scope="row">{name(i.cargoShipmentItemId)}{allReceived(i) && <> <span className={table.badgeStrong}>모두 받음</span></>}</th><td className={table.num}>{num(i.shippedQty)}</td><td className={table.num}>{num(i.planReceivedQty)}</td><td className={table.num}>{num(i.lostQty)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </>)}
       <p className={form.small}>{t.lead}</p>
       {t.why && <MemoField label={t.why} value={why} onChange={setWhy} maxLength={167} />}
     </FormDialog>
@@ -60,16 +69,16 @@ export function SubmitDialog({ c, onClose, onDone }: Base) {
 
 export function DecisionDialog({ c, onClose, onDone }: Base) {
   const [amt, setAmt] = useState(c.acceptedForeignAmt == null ? "" : String(c.acceptedForeignAmt)), [dt, setDt] = useState(daysAgo(0)), [why, setWhy] = useState(c.decisionReasonCn ?? ""), [no, setNo] = useState(c.counterpartyClaimNo ?? "");
-  const valid = isAmount(amt, c.currencyCd), less = valid && Number(amt) < c.claimForeignAmt, over = valid && Number(amt) > c.claimForeignAmt;
+  const valid = isAmount(amt, c.currencyCd), less = valid && Number(amt) < c.claimForeignAmt, over = valid && Number(amt) > c.claimForeignAmt, answered = c.evidences.some((e) => e.kind === "DECISION");
   const a = useClaimAction(() => claimStep(c.cargoLossClaimNo, "decision", { rowVer: c.rowVer, acceptedForeignAmt: Number(amt), decidedDt: dt, reason: why.trim() || null, counterpartyClaimNo: no.trim() || null }), () => onDone("상대의 답을 적었습니다."));
   return (
-    <FormDialog id="claim-decision" title="답 적기" okText="저장" ok={valid && !over && !!dt && (!less || !!why.trim())} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => a.mutate(undefined)}>
+    <FormDialog id="claim-decision" title="답 적기" okText="저장" ok={valid && !!dt && (!(less || over) || !!why.trim()) && (!over || answered)} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => a.mutate(undefined)}>
       <p className={form.small}>청구액은 {money(c.claimForeignAmt, c.currencyCd)}입니다. 거절했으면 0을 적습니다. 돈을 받기 전까지 다시 적을 수 있고, 앞의 답은 이력에 남습니다.</p>
-      <label className={form.field}><span>인정한 금액 ({c.currencyCd})</span><input className={form.control} inputMode="decimal" maxLength={15} value={amt} onChange={(e) => setAmt(e.target.value)} aria-invalid={over || undefined} /></label>
-      {over && <p className={form.alert} role="alert">청구한 금액보다 많습니다. 답을 다시 확인하세요.</p>}
+      <label className={form.field}><span>인정한 금액 ({c.currencyCd})</span><input className={form.control} inputMode="decimal" maxLength={15} value={amt} onChange={(e) => setAmt(e.target.value)} aria-invalid={(over && !answered) || undefined} /></label>
+      {over && <p className={form.alert} role="alert">청구한 금액보다 많습니다. 금액의 자릿수를 확인하세요. {answered ? "맞다면 까닭을 적어야 저장할 수 있습니다." : "맞다면 이 창을 닫고 상대의 답을 증빙(종류: 상대의 답)으로 먼저 올리세요. 그다음 까닭과 함께 저장할 수 있습니다."}</p>}
       <DateField label="답을 받은 날" value={dt} min={date(c.submittedDt)} onChange={setDt} />
       <NoField value={no} onChange={setNo} />
-      <MemoField label={less ? "덜 인정한 까닭 (필수)" : "까닭"} value={why} onChange={setWhy} maxLength={334} />
+      <MemoField label={less ? "덜 인정한 까닭 (필수)" : over ? "더 인정한 까닭 (필수)" : "까닭"} value={why} onChange={setWhy} maxLength={334} />
     </FormDialog>
   );
 }

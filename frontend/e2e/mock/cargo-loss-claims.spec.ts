@@ -10,8 +10,8 @@ const row = (over = {}) => ({
   claimForeignAmt: 37.5, claimExchangeRateVal: 1390, claimKrwAmt: 52125, acceptedForeignAmt: null, receivedForeignAmt: 0, receivedKrwAmt: 0, claimDueDt: day(3), claimDueBasisCn: "약관 12조", submittedDt: null, counterpartyClaimNo: null, decidedDt: null, decisionReasonCn: null,
   requestedByAdminNm: null, requestedAt: null, approvedByAdminNm: null, approvedAt: null, closedAt: null, closeReasonCn: null, responsibleAdminUserId: 12, responsibleAdminNm: "최유나", rowVer: 2, createdAt: "2026-12-20T10:00:00", ...over,
 });
-const one = (over = {}, actions = {}) => ({ ...row(), items: [{ cargoShipmentItemId: 51, lostQty: 3, claimForeignAmt: 37.5 }], evidences: [{ sn: 1, kind: "LOSS_REPORT", uploadedAt: "2026-12-20T10:10:00" }], otherClaims: [], requestedByMe: false, ...over, actions });
-const SHIP = { cargoShipmentId: 5, billOfLadingNo: "DEMO-BL-01", items: [
+const one = (over = {}, actions = {}) => ({ ...row(), items: [{ cargoShipmentItemId: 51, lostQty: 3, claimForeignAmt: 37.5, shippedQty: 60, planReceivedQty: 57 }], evidences: [{ sn: 1, kind: "LOSS_REPORT", uploadedAt: "2026-12-20T10:10:00" }], otherClaims: [], requestedByMe: false, ...over, actions });
+const SHIP = { cargoShipmentId: 5, billOfLadingNo: "DEMO-BL-01", departedAt: `${day(-20)}T09:00:00`, items: [
   { cargoShipmentItemId: 51, purchaseOrderNo: "PO2612-0001", styleNm: "울 코트", colorNm: "블랙", sizeCd: "M", skuNo: "SKU-51", shippedQty: 60 }, { cargoShipmentItemId: 52, purchaseOrderNo: "PO2612-0001", styleNm: "울 코트", colorNm: "블랙", sizeCd: "L", skuNo: "SKU-52", shippedQty: 40 }] };
 
 async function open(page: Page, perms: string[], detail: Record<string, unknown> = one()) {
@@ -69,6 +69,8 @@ test("작성: 유형에 맞는 상대만 고르고, 실은 수량을 넘으면 �
   await expect(page.getByRole("option", { name: "시연 화물보험" })).toBeVisible();
   await expect(page.getByRole("option", { name: "시연 포워더" })).toHaveCount(0);
   await page.getByRole("option", { name: "시연 화물보험" }).click();
+  await page.getByLabel("손실을 확인한 날").fill(day(-21));
+  await expect(page.getByText(`배가 떠난 날(${day(-20)})부터`)).toBeVisible();
   await page.getByLabel("손실을 확인한 날").fill(day(-5));
   await page.getByLabel("청구 기한").fill(day(-6));
   await expect(page.getByText("청구 기한은 손실을 확인한 날부터여야 합니다.")).toBeVisible();
@@ -106,6 +108,8 @@ test("요청한 사람에게는 승인 단추가 없고 까닭을 알린다. 다
   await expect(d).toContainText("USD 37.50 (약 52,125원)");
   await expect(d).toContainText("약관 12조");
   await expect(d).toContainText("상대에게 아무것도 보내지 않습니다.");
+  await expect(d.getByRole("row").nth(1)).toContainText(/울 코트 블랙 \/ M\s*60\s*57\s*3/);
+  await expect(d.getByText("모두 받음")).toHaveCount(0);
   await clean(page);
   await d.getByRole("button", { name: "승인", exact: true }).click();
   await expect(page.getByRole("status").first()).toContainText("승인했습니다.");
@@ -129,7 +133,7 @@ test("고치기: 선적과 유형은 그대로이고, 본 판 번호를 함께 �
   expect(s.sent[0]).toMatchObject({ step: "change", body: { rowVer: 2, form: { cargoShipmentId: 5, items: [{ cargoShipmentItemId: 51, lostQty: 4, claimForeignAmt: 37.5 }] } } });
 });
 
-test("답 적기: 덜 인정하면 까닭이 필수이고, 청구액보다 많으면 막는다. 입금은 정산을 연 뒤라고 알린다", async ({ page }) => {
+test("답 적기: 덜 인정하면 까닭이 필수이고, 더 인정했으면 상대의 답 증빙이 먼저다. 입금은 정산을 연 뒤라고 알린다", async ({ page }) => {
   const sent = { lossClaimStatusCd: "SUBMITTED", submittedDt: day(-2), approvedAt: "2026-12-22T09:00:00", approvedByAdminNm: "박서준", requestedAt: "2026-12-21T09:00:00", requestedByAdminNm: "최유나" };
   const s = await open(page, WRITER, one(sent, { decide: true, addEvidence: true }));
   await go(page);
@@ -169,4 +173,38 @@ test("권한이 없으면 화면도 메뉴도 없고, 조회만 있으면 작성
   await expect(page.getByRole("link", { name: "청구 작성" })).toHaveCount(0);
   await page.goto(`${ADMIN}/cargo-loss-claims/new`);
   await expect(page.getByRole("heading", { name: "권한이 없습니다" })).toBeVisible();
+});
+
+test("모두 받은 상품이면 상세와 승인 창이 눈에 띄게 알린다", async ({ page }) => {
+  await open(page, APPROVER, one({ requestedAt: "2026-12-21T09:00:00", requestedByAdminNm: "최유나", items: [{ cargoShipmentItemId: 51, lostQty: 3, claimForeignAmt: 37.5, shippedQty: 60, planReceivedQty: 60 }] }, { approve: true, reject: true }));
+  await go(page);
+  await expect(page.getByText("모두 받은 상품입니다.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "잃은 상품" }).getByText("모두 받음")).toBeVisible();
+  await page.getByRole("button", { name: "승인", exact: true }).click();
+  const d = dialog(page, "청구 승인");
+  await expect(d.getByText("모두 받은 상품입니다.")).toBeVisible();
+  await expect(d.getByRole("button", { name: "승인", exact: true })).toBeEnabled();   // 막지는 않는다
+  await clean(page);
+});
+
+test("청구액보다 많이 인정받았으면 상대의 답 증빙과 까닭이 모두 있어야 저장된다", async ({ page }) => {
+  const sent = { lossClaimStatusCd: "SUBMITTED", submittedDt: day(-2), requestedAt: "2026-12-21T09:00:00", approvedAt: "2026-12-22T09:00:00" };
+  const s = await open(page, WRITER, one(sent, { decide: true, addEvidence: true }));
+  await go(page);
+  await page.getByRole("button", { name: "답 적기" }).click();
+  const d = dialog(page, "답 적기"), save = d.getByRole("button", { name: "저장" });
+  await d.getByLabel("인정한 금액 (USD)").fill("40");
+  await d.getByLabel("더 인정한 까닭 (필수)").fill("운임도 함께 보상");
+  await expect(d.getByRole("alert")).toContainText("증빙(종류: 상대의 답)으로 먼저 올리세요.");
+  await expect(save).toBeDisabled();
+  s.detail = one({ ...sent, evidences: [{ sn: 1, kind: "DECISION", uploadedAt: "2026-12-24T10:00:00" }] }, { decide: true });
+  await page.reload();
+  await page.getByRole("button", { name: "답 적기" }).click();
+  await d.getByLabel("인정한 금액 (USD)").fill("40");
+  await expect(save).toBeDisabled();
+  await d.getByLabel("더 인정한 까닭 (필수)").fill("운임도 함께 보상");
+  await clean(page);
+  await save.click();
+  await expect(page.getByRole("status").first()).toContainText("상대의 답을 적었습니다.");
+  expect(s.sent[0]).toMatchObject({ step: "decision", body: { acceptedForeignAmt: 40, reason: "운임도 함께 보상" } });
 });

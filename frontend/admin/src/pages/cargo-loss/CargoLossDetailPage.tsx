@@ -6,11 +6,11 @@ import { Loading } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
 import { label, LOSS_CLAIM_STATUS, LOSS_CLAIM_TYPE, LOSS_EVIDENCE_KIND } from "../../config/codes";
 import { isApiError } from "../../lib/api";
-import { downloadClaimEvidence, fetchClaim, fetchShipment, type ClaimAction } from "../../lib/cargoLoss";
+import { allReceived, downloadClaimEvidence, fetchClaim, fetchShipment, type ClaimAction } from "../../lib/cargoLoss";
 import { errorText } from "../../lib/errors";
 import { date, dateTime, money, num, won } from "../../lib/format";
 import { DecisionDialog, EvidenceDialog, StepDialog, SubmitDialog, type Simple } from "./CargoLossDialogs";
-import { ClaimState, DueNote } from "./CargoLossParts";
+import { ClaimState, DueNote, ReceivedNote } from "./CargoLossParts";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -72,10 +72,11 @@ export function CargoLossDetailPage() {
       </SectionCard>
       <SectionCard title="잃은 상품">
         {ship.error && <p className={form.alert} role="alert">상품 이름을 읽지 못했습니다. {errorText(ship.error)}</p>}
+        <ReceivedNote items={c.items} />
         <div className={table.wrap} tabIndex={0} role="region" aria-label="잃은 상품">
           <table className={table.table}>
-            <thead><tr><th scope="col">상품</th><th scope="col">SKU</th><th scope="col">발주 번호</th><th scope="col" className={table.num}>실은 수량</th><th scope="col" className={table.num}>잃은 수량</th><th scope="col" className={table.num}>청구액</th></tr></thead>
-            <tbody>{c.items.map((i) => { const p = product(i.cargoShipmentItemId); return <tr key={i.cargoShipmentItemId}><th scope="row">{p ? `${p.styleNm} ${p.colorNm} / ${p.sizeCd}` : ship.isLoading ? "읽는 중…" : `선적 상품 #${i.cargoShipmentItemId}`}</th><td className={table.nowrap}>{p?.skuNo ?? "-"}</td><td className={table.nowrap}>{p?.purchaseOrderNo ?? "-"}</td><td className={table.num}>{p ? num(p.shippedQty) : "-"}</td><td className={table.num}>{num(i.lostQty)}</td><td className={table.num}>{money(i.claimForeignAmt, cur)}</td></tr>; })}</tbody>
+            <thead><tr><th scope="col">상품</th><th scope="col">SKU</th><th scope="col">발주 번호</th><th scope="col" className={table.num}>실은 수량</th><th scope="col" className={table.num}>받은 수량</th><th scope="col" className={table.num}>잃은 수량</th><th scope="col" className={table.num}>청구액</th></tr></thead>
+            <tbody>{c.items.map((i) => { const p = product(i.cargoShipmentItemId); return <tr key={i.cargoShipmentItemId}><th scope="row">{p ? `${p.styleNm} ${p.colorNm} / ${p.sizeCd}` : ship.isLoading ? "읽는 중…" : `선적 상품 #${i.cargoShipmentItemId}`}</th><td className={table.nowrap}>{p?.skuNo ?? "-"}</td><td className={table.nowrap}>{p?.purchaseOrderNo ?? "-"}</td><td className={table.num}>{num(i.shippedQty ?? p?.shippedQty)}</td><td className={table.num}>{num(i.planReceivedQty)}{allReceived(i) && <> <span className={table.badgeStrong}>모두 받음</span></>}</td><td className={table.num}>{num(i.lostQty)}</td><td className={table.num}>{money(i.claimForeignAmt, cur)}</td></tr>; })}</tbody>
           </table>
         </div>
       </SectionCard>
@@ -108,7 +109,7 @@ export function CargoLossDetailPage() {
       <SectionCard title="결재">
         <InfoList rows={[["승인 요청", c.requestedAt ? `${c.requestedByAdminNm}, ${dateTime(c.requestedAt)}` : "-"], ["승인", c.approvedAt ? `${c.approvedByAdminNm}, ${dateTime(c.approvedAt)}` : "-"]]} />
       </SectionCard>
-      {open === "submit" ? <SubmitDialog {...close} /> : open === "decide" ? <DecisionDialog {...close} /> : open === "addEvidence" ? <EvidenceDialog {...close} /> : open && <StepDialog key={open} step={open} {...close} />}
+      {open === "submit" ? <SubmitDialog {...close} /> : open === "decide" ? <DecisionDialog {...close} /> : open === "addEvidence" ? <EvidenceDialog {...close} /> : open && <StepDialog key={open} step={open} name={(id) => { const p = product(id); return p ? `${p.styleNm} ${p.colorNm} / ${p.sizeCd}` : `선적 상품 #${id}`; }} {...close} />}
     </>
   );
 }

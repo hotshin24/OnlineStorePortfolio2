@@ -14,8 +14,11 @@ export type ClaimRow = {
 export type ClaimPage = { page: number; size: number; totalCnt: number; items: ClaimRow[] };
 export type LossItem = { cargoShipmentItemId: number; lostQty: number; claimForeignAmt: number };
 export type ClaimAction = "change" | "addEvidence" | "request" | "withdraw" | "reject" | "approve" | "submit" | "decide" | "cancel";
+/** 막지 않고 견주어 보일 뿐이다: 받은 뒤에 파손을 알게 되는 일이 있다. planReceivedQty는 한 입고 예정을 여러 배로 나눠 실었으면 그 배들의 합이다 */
+export type ClaimItem = LossItem & { shippedQty?: Opt<number>; planReceivedQty?: Opt<number> };
+export const allReceived = (i: ClaimItem) => i.shippedQty != null && i.planReceivedQty != null && i.planReceivedQty >= i.shippedQty;
 export type ClaimDetail = ClaimRow & {
-  items: LossItem[]; evidences: { sn: number; kind: string; uploadedAt: string }[];
+  items: ClaimItem[]; evidences: { sn: number; kind: string; uploadedAt: string }[];
   otherClaims: Pick<ClaimRow, "cargoLossClaimNo" | "lossClaimTypeCd" | "lossClaimStatusCd" | "currencyCd" | "claimForeignAmt" | "acceptedForeignAmt" | "receivedForeignAmt" | "receivedKrwAmt">[];
   requestedByMe: boolean; actions: Partial<Record<ClaimAction, boolean>>;
 };
@@ -24,7 +27,7 @@ export type ClaimForm = {
 };
 export type ClaimOptions = { counterparties: { externalVendorId: number; vendorNm: string; vendorTypeCd: string }[]; admins: { adminUserId: number; adminNm: string }[] };
 export type ShippedItem = { cargoShipmentItemId: number; purchaseOrderNo: string; styleNm: string; colorNm: string; sizeCd: string; skuNo: string; shippedQty: number };
-export type Shipment = { cargoShipmentId: number; billOfLadingNo: string; items: ShippedItem[] };
+export type Shipment = { cargoShipmentId: number; billOfLadingNo: string; departedAt?: Opt<string>; items: ShippedItem[] };
 
 export const CLAIM_KEYS = ["status", "type", "dueWithinDays", "page", "size"] as const;
 /** 청구 상대의 업체 유형: 서버도 같은 짝만 받는다 */

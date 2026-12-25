@@ -45,8 +45,10 @@ function Editor({ old }: { old?: ClaimDetail }) {
   const used = (ship.data?.items ?? []).filter((i) => lines[i.cargoShipmentItemId]?.qty || lines[i.cargoShipmentItemId]?.amt).map((i) => ({ i, ...lines[i.cargoShipmentItemId] }));
   const lineOk = (x: (typeof used)[number]) => INT.test(x.qty) && Number(x.qty) <= x.i.shippedQty && isAmount(x.amt, v.cur) && Number(x.amt) > 0;
   const sum = used.every(lineOk) ? used.reduce((n, x) => n + Math.round(Number(x.amt) * 100), 0) / 100 : null;
+  // 서버와 같은 규칙: 손실은 배가 떠난 날부터 오늘까지에 확인한다
+  const left = ship.data?.departedAt ? date(ship.data.departedAt) : "", lostBad = !!v.lost && (v.lost > daysAgo(0) || (!!left && v.lost < left));
   const dueBad = !!v.due && !!v.lost && v.due < v.lost;
-  const ok = shipId !== null && Object.values(v).every((x) => x.trim()) && !dueBad && used.length > 0 && sum !== null;
+  const ok = shipId !== null && Object.values(v).every((x) => x.trim()) && !dueBad && !lostBad && used.length > 0 && sum !== null;
   const save = useClaimAction((f: ClaimForm) => (old ? changeClaim(old.cargoLossClaimNo, old.rowVer, f) : createClaim(f)), (r: ClaimDetail) => navigate(`/cargo-loss-claims/${r.cargoLossClaimNo}`, { replace: true, state: { notice: old ? "내용을 고쳤습니다." : "청구를 작성했습니다. 증빙을 올리고 승인을 요청하세요." } }));
   const same = isApiError(save.error) ? (save.error.body as { cargoLossClaimNo?: string } | undefined)?.cargoLossClaimNo : undefined;
   const line = (id: number, k: "qty" | "amt", x: string) => setLines((o) => ({ ...o, [id]: { ...(o[id] ?? { qty: "", amt: "" }), [k]: x } }));
@@ -88,7 +90,8 @@ function Editor({ old }: { old?: ClaimDetail }) {
             <SelectField label="유형" value={v.type} onChange={set("type")} list={LOSS_CLAIM_TYPE} empty="고르세요" disabled={!!old} />
             <SelectField label="청구할 상대" value={v.vendor} onChange={set("vendor")} list={vendors} empty={v.type ? "고르세요" : "유형을 먼저 고르세요"} disabled={!v.type} />
             {v.type && opt.data && vendors.length === 0 && <p className={form.alert}>이 유형의 업체가 등록되어 있지 않습니다. 외부 업체에서 먼저 등록하세요.</p>}
-            <label className={form.field}><span>손실을 확인한 날</span><input type="date" className={form.control} max={daysAgo(0)} value={v.lost} onChange={(e) => set("lost")(e.target.value)} /></label>
+            <label className={form.field}><span>손실을 확인한 날</span><input type="date" className={form.control} min={left || undefined} max={daysAgo(0)} value={v.lost} onChange={(e) => set("lost")(e.target.value)} aria-invalid={lostBad || undefined} /></label>
+            {lostBad && <p className={form.alert} role="alert">손실을 확인한 날은 {left ? `배가 떠난 날(${left})부터 오늘까지여야 합니다.` : "오늘까지여야 합니다."}</p>}
             <label className={form.field}><span>청구 기한</span><input type="date" className={form.control} min={v.lost || undefined} value={v.due} onChange={(e) => set("due")(e.target.value)} aria-invalid={dueBad || undefined} /></label>
             {dueBad && <p className={form.alert} role="alert">청구 기한은 손실을 확인한 날부터여야 합니다.</p>}
             <MemoField label="기한의 근거 (필수, 약관 조항이나 계약)" value={v.basis} onChange={set("basis")} maxLength={167} />
