@@ -36,7 +36,7 @@ export type Call = { status: string; failureCd: string | null; startedAt: string
 export type Used = { modelCallCnt: number; toolCallCnt: number; inputTokens: number; outputTokens: number; costUsd: number };
 /** 자료를 읽었는지. 서버가 저장된 도구 호출로 정한 값을 그대로 받는다 (HX-32). 회의실의 카드와 같은 값이고 화면이 따로 판정하지 않는다 */
 export type RunReading = { state: string; writing: string; reasons: string[] };
-const READING: CodeList = [["NOT_READ", "조회하지 않음"], ["FAILED", "조회 실패"], ["EMPTY", "조회 완료 · 0건 (없거나 볼 수 없음)"], ["PARTIAL", "일부만 조회함"], ["COMPLETE", "조회 완료"]];
+const READING: CodeList = [["NOT_READ", "조회하지 않음"], ["FAILED", "조회 실패"], ["EMPTY", "조회 완료 · 0건"], ["PARTIAL", "일부만 조회함"], ["COMPLETE", "조회 완료"]];
 /** 조회와 답의 글은 다른 상태라, 조회를 마쳤어도 글이 없으면 그렇다고 적는다. 도는 중이거나 자식에서 모으는 총괄이거나 도구가 없는 가상 고객이면 null */
 export const readingText = (r: RunNode) => {
   if (!r.reading || r.budgetCd === "TEST") return null;
