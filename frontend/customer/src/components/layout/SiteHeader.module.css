@@ -68,6 +68,10 @@
   color: var(--c-text-strong);
 }
 
+.studio {
+  color: var(--c-text-strong);
+}
+
 .brandRow {
   position: relative;
   display: flex;
@@ -143,6 +147,11 @@
 /* PC: 햄버거 대신 대분류 줄 + 메가 메뉴 */
 @media (min-width: 1024px) {
   .menuToggle {
+    display: none;
+  }
+
+  /* PC에서는 분류 줄의 끝에 있다 (MegaMenu) */
+  .utilityRight .studio {
     display: none;
   }
 

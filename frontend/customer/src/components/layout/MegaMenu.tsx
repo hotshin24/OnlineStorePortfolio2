@@ -3,8 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { AI_STUDIO_ON } from "@/config/aiStudio";
 import { mediaSrc, navTiles } from "@/config/site";
 import { categoryHref, type CategoryNode } from "@/lib/category";
+import { AiStudioLink } from "./AiStudioLink";
 import { useShell } from "./ShellProvider";
 import styles from "./MegaMenu.module.css";
 
@@ -123,6 +125,11 @@ export function MegaMenu({ tree }: { tree: CategoryNode[] }) {
             </li>
           );
         })}
+        {AI_STUDIO_ON && (
+          <li className={`${styles.navItem} ${styles.studio}`}>
+            <AiStudioLink className={styles.trigger} onClick={close} />
+          </li>
+        )}
       </ul>
     </nav>
   );

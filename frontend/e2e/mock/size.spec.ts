@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
+import { openStudio } from "../lib/ui";
 
 // Find my size (사용자 승인 2026-12-25 13:03, 치수-한계 B). 응답 모양은 7번의 SizeCheckService.Result와 fit-notes. 치수는 모두 지어낸 값이다
 const shot = (page: Page, name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}_${page.viewportSize()!.width}.png` }) : undefined);
@@ -30,7 +31,7 @@ async function open(page: Page, opt: { signedIn?: boolean; agents?: string[]; me
   });
   await page.goto(`${CUSTOMER}/products/MOCK001`);
   await page.getByRole("button", { name: "Find my size" }).click();
-  const d = page.getByRole("dialog", { name: "Shopping assistant" });
+  const d = page.getByRole("dialog", { name: "AI Studio" });
   await expect(d.getByRole("heading", { name: "Compare measurements" })).toBeVisible();
   return { d, checks, notes, others, log };
 }
@@ -154,11 +155,11 @@ test("접근성과 가로 넘침", async ({ page }) => {
 
 test("다른 도우미에서 치수로 보여 보내지 않은 글은 다시 보내기 없이 Find my size로 안내한다", async ({ page }) => {
   await memberSession(page);
-  await page.route("**/api/members/ai/agents", (r) => json(r, []));
+  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "PRODUCT_FINDER" }]));
   const log = await fakeAi(page, "members", [], async (_, r) => (await json(r, { code: "AI_MEASUREMENT_NOT_SENT" }, 400), true));
   await page.goto(CUSTOMER);
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "Shopping assistant" });
+  await openStudio(page);
+  const d = page.getByRole("dialog", { name: "AI Studio" });
   await d.getByLabel("Your question").fill("A coat for a 101 cm chest");
   await d.getByRole("button", { name: "Send", exact: true }).click();
   await expect(d.getByRole("alert")).toContainText("we didn't send it to AI");

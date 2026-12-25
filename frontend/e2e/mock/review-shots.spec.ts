@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, adminSession, CUSTOMER, fakeAi, json, memberSession, ok, running } from "./lib";
+import { openStudio } from "../lib/ui";
 
 // AI 서비스 16개 검토 자료의 화면 사진 (docs/AI서비스검토/화면자료_6번.md). 시험이 아니다: 답, 상품, 숫자가 모두 지어낸 예시다.
 // 실행: REVIEW_SHOTS=<폴더> npx playwright test -c playwright.mock.config.ts review-shots --project chromium-pc
@@ -19,8 +20,8 @@ test.describe("검토 자료 사진", () => {
   test.beforeEach(async ({ page }) => {
     await page.route("**/media/**", (r) => { const i = Number(/(\d)\.webp/.exec(r.request().url())?.[1] ?? 1) - 1; return PHOTOS[i] ? r.fulfill({ contentType: "image/webp", body: readFileSync(PHOTOS[i]) }) : r.fulfill({ status: 404 }); });
   });
-  const ask = (page: Page) => page.getByRole("button", { name: "Ask", exact: true }).click();
-  const drawer = (page: Page) => page.getByRole("dialog", { name: "Shopping assistant" });
+  const ask = (page: Page) => openStudio(page);
+  const drawer = (page: Page) => page.getByRole("dialog", { name: "AI Studio" });
 
   test("01 상품 찾기", async ({ page }) => {
     await memberSession(page);

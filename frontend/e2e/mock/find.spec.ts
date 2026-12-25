@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
+import { openStudio } from "../lib/ui";
 
 // 상품 찾기 화면 (사용자 승인 2026-12-24 "A, B, B"와 조건 1~4). 응답 모양은 실제 서버(main eef1fb3c)에서 받은 것과 같다.
 const card = (n: number, extra = {}) => ({
@@ -24,8 +25,8 @@ async function open(page: Page, replies: ((sent: Record<string, unknown>) => Rep
     await json(r, reply.body, reply.status);
   });
   await page.goto(CUSTOMER);
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "Shopping assistant" });
+  await openStudio(page);
+  const d = page.getByRole("dialog", { name: "AI Studio" });
   await d.getByRole("button", { name: /A warm wool coat/ }).click();
   const art = d.getByRole("article", { name: "AI answer" });
   await expect(art.getByRole("link", { name: "Coat 1" })).toBeVisible();
