@@ -1508,7 +1508,9 @@ class CustomerCancelReturnTest {
     @Test
     @DisplayName("반품 신청 중인 상품은 자동 구매 확정하지 않는다: 신청하지 않은 주문은 확정하고, 고객이 철회하면 다음 배치에서 확정한다 (STB-59)")
     void autoConfirmWaitsForClaim() {
-        Paid p = deliveredTwo(), other = deliveredTwo();
+        Paid p = deliveredTwo();
+        clock.set(NOW);
+        Paid other = deliveredTwo();
         clock.set(LocalDateTime.of(2026, 12, 13, 9, 0));
         String no = requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND");
         clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
