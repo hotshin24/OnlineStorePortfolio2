@@ -43,7 +43,7 @@
 
 .cards h3 {
   margin: 0;
-  font-size: var(--fs21);
+  font-size: var(--fs24);
 }
 
 .rate {
@@ -59,10 +59,9 @@
 
 .cards dl {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
-  gap: var(--sp10);
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
-  font-size: var(--fs20);
+  font-size: var(--fs18);
 }
 
 .cards dt {
@@ -70,12 +69,20 @@
 }
 
 .cards dd {
-  margin: 0;
+  margin: 0 0 var(--sp15);
+  font-size: var(--fs24);
   font-weight: 700;
 }
 
-.cards dl small {
+.cards dt small {
+  margin-left: var(--sp10);
+}
+
+.cards dd small {
   display: block;
+}
+
+.cards dl small {
   font-size: var(--fs15);
   font-weight: 400;
   color: var(--c-text-sub);

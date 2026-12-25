@@ -49,14 +49,18 @@ export const TEXT = {
   // 모델이 자료의 줄을 빠뜨려도 비어 보인다 (STB-158). "없다"고 단정하지 않는다
   none: "교차 분석에서 확인된 상품이 없습니다.",
   noneNote: "답에 나온 품번끼리만 비교한 결과입니다. 답에서 빠진 상품이 있을 수 있으며, 문제가 없다는 뜻은 아닙니다.",
-  discount: "요청 할인율", rank: (period: string) => `${period.replace(/간$/, "")} 판매 금액 순위`, stock: "주문 가능 재고",
+  discount: "요청 할인율", rank: (period: string) => `${period.replace(/간$/, "")} 판매 금액 순위`, stock: "주문 가능 재고", stockOf: (option: string) => `${option} 주문 가능 재고`,
   discountSub: "결재 대기", /** 조회한 기간을 늘 함께: 질문의 기간과 다르면 위의 질문과 나란히 보여 알 수 있다 */
-  rankSub: (qty: string, unit: string, asked: string) => `${qty}${unit} 판매 · 조회 기간 ${asked}`, stockSub: (what: string) => `안전 재고 제외 · ${what}`,
+  rankSub: (qty: string, unit: string, asked: string) => `${qty}${unit} 판매 · 조회 기간 ${asked}`, stockSub: (total: string | null, more: boolean) => ["안전 재고 제외", more && "다른 옵션도 적음", total && `모든 옵션 ${total}`].filter(Boolean).join(" · "),
   /** unit: 상품의 대분류로 정한 세는 말 (장, 켤레, 개) */
   basis: (unit: string) => `기준: 판매 금액 10위 이내, 사이즈별 주문 가능 재고 5${unit} 이하`,
   /** 값이 있는 문장만 쓴다. 순위, 할인율, 수량, 기간은 이 실행이 조회한 값이다 */
   rankAndDiscount: (period: string, rank: string, rt: string) => `${period} 판매 금액 ${rank}위인 상품에 ${rt}% 할인 요청이 접수되었습니다.`,
-  stockNow: (qty: string, unit: string) => `현재 주문 가능 재고는 ${qty}${unit}입니다.`,
+  onlyDiscount: (rt: string) => `이 상품에 ${rt}% 할인 요청이 접수되었습니다.`,
+  /** 재고는 그 옵션 하나의 것이다. 상품 전체로 읽히지 않게 옵션을 문장에 넣는다 */
+  stockNow: (option: string, qty: string, unit: string) => `${option}의 주문 가능 재고는 ${qty}${unit}입니다.`,
+  /** 2차의 물음에 답하는 고정 문장. AI가 승인이나 반려를 권하지 않는다 */
+  answerLine: (compared: boolean) => `승인할지는 관리자가 정합니다. 판단에 필요한 사실${compared ? "과 대안" : ""}을 다시 확인했습니다.`,
   authority: "최종 승인 권한은 관리자에게 있습니다.",
   links: { stock: "재고 상세", price: "가격 요청 상세", simulate: "할인 시뮬레이션" },
   others: "다른 교차 분석",
@@ -71,7 +75,7 @@ export const TEXT = {
   follow: "이어서 물어보세요", followNote: "앞 회차의 맥락을 함께 보내고, 필요한 자료는 지금 다시 조회합니다.", send: "보내기",
   subject: "이 회의의 상품", noSubject: "상품을 정하지 않음", choose: "어느 상품에 대한 질문인지 골라 주세요", detach: "떼기",
   compare: "대안 비교", compareNote: "서버가 계산한 값이며 실제 매출이 아닙니다. 할인하면 얼마나 더 팔릴지는 자료가 없어 넣지 않았습니다.",
-  asRequested: "요청대로", inLimit: "한도 안에서", noDiscount: "할인하지 않고 요청을 다시 검토",
+  asRequested: "요청대로", inLimit: "한도 안에서", noDiscount: "할인하지 않고 다시 검토",
   price: "새 판매가", limit: "할인 한도", sellOut: "예상 판매 금액", sellOutNote: "주문 가능 재고가 모두 팔린다고 가정",
   decide: "가격 결재에서 결정하기", request: "요청의 지금 상태",
   /** 없는 것과 볼 수 없는 것을 다르게 말하지 않는다 */

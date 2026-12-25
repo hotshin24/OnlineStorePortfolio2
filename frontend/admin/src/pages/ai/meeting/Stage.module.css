@@ -658,6 +658,17 @@
   color: var(--c-text-sub);
 }
 
+/* 사람의 물음에 답하는 한 줄 */
+.answer {
+  margin: 0;
+  padding: var(--sp15) var(--sp20);
+  font-size: var(--fs24);
+  font-weight: 700;
+  word-break: keep-all;
+  background: var(--c-surface);
+  border-left: 6px solid var(--c-hero-from);
+}
+
 .absent {
   margin: 0;
   font-size: var(--fs18);

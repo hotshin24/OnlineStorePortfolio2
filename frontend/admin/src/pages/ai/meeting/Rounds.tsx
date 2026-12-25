@@ -1,7 +1,7 @@
 import type { FormEvent, ReactNode } from "react";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { isDone, type AiTurn } from "../../../lib/aiRun";
-import { childrenOf, readLabel, readMeeting, readOf, readTime } from "../../../lib/meeting";
+import { childrenOf, optionOf, readLabel, readMeeting, readOf, readTime } from "../../../lib/meeting";
 import { VOICE_STATE, type MeetingVoice } from "../../../lib/meetingVoice";
 import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
@@ -38,7 +38,7 @@ export function Past({ turn, no, children }: { turn: AiTurn; no: number; childre
         <div className={styles.kept}>
           {first.discount && <p><b>{first.discount}%</b>{TEXT.discount}</p>}
           {first.rank && <p><b>{first.rank.rank}위</b>{TEXT.rank(first.rank.period)}</p>}
-          {first.stock && <p><b>{first.stock.qty}{card.unit}</b>{TEXT.stock}</p>}
+          {first.stock && <p><b>{first.stock.qty}{card.unit}</b>{TEXT.stockOf(optionOf(first.stock.what))}</p>}
           <p className={styles.keptSay}>{card.name && <strong>{card.name}</strong>} {conclusion(first, card.unit)}</p>
         </div>
       ) : <p className={form.small}>{turn.error ? "이 회차의 기록을 읽지 못했습니다." : !isDone(run) ? "기록을 읽는 중입니다." : run?.status === "FAILED" ? "이 회차는 끝까지 조사하지 못했습니다." : run?.status === "CANCELED" ? "취소한 회차입니다." : TEXT.none}</p>}
