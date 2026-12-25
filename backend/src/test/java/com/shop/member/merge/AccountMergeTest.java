@@ -255,9 +255,12 @@ class AccountMergeTest {
     void evidence() {
         long before = files(), id = ask();
         assertThat(files()).isEqualTo(before + 1);
-        assertThatThrownBy(() -> merges.openEvidence(id, m -> { throw new IllegalStateException("기록 실패"); })).hasMessage("기록 실패");
+        assertThatThrownBy(() -> merges.openEvidence(id, APPROVER, true, m -> { throw new IllegalStateException("기록 실패"); })).hasMessage("기록 실패");
         List<Long> logged = new java.util.ArrayList<>();
-        AccountMergeService.Evidence e = merges.openEvidence(id, logged::add);
+        fails(ErrorCode.ADMIN_PERMISSION_DENIED, null, () -> merges.openEvidence(id, 21, false, logged::add));
+        assertThat(logged).isEmpty();
+        assertThat(merges.openEvidence(id, ASKER, false, m -> {}).bytes()).as("올린 본인").isEqualTo(PAPER);
+        AccountMergeService.Evidence e = merges.openEvidence(id, APPROVER, true, logged::add);
         assertThat(logged).containsExactly(s);
         assertThat(e.bytes()).isEqualTo(PAPER);
         assertThat(e.contentType()).isEqualTo("application/pdf");
@@ -267,7 +270,7 @@ class AccountMergeTest {
         merges.approve(id, APPROVER, seen, e.hash());
         assertThat(files()).isEqualTo(before);
         assertThat(paper(id)).containsEntry("EVIDENCE_FILE_URL", null).doesNotContainEntry("EVIDENCE_FILE_DELETED_AT", null).doesNotContainEntry("EVIDENCE_FILE_HASH", null);
-        fails(ErrorCode.MERGE_NOT_ALLOWED, "EVIDENCE_CLOSED", () -> merges.openEvidence(id, logged::add));
+        fails(ErrorCode.MERGE_NOT_ALLOWED, "EVIDENCE_CLOSED", () -> merges.openEvidence(id, APPROVER, true, logged::add));
     }
 
     @Test

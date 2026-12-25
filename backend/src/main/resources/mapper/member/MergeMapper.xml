@@ -17,6 +17,15 @@
         VALUES (#{sourceMemberId}, #{targetMemberId}, #{mergeRequestKeyVal}, 'REQUESTED', 'ADMIN', #{accountVerificationMethodCd},
                #{identityVerifiedAt}, #{sourceAccountVerifiedAt}, #{evidenceTypeCd}, #{evidenceFileUrl}, #{evidenceFileHash}, #{mergeReasonCd}, #{mergeReasonCn}, #{requestedAt}, #{requestedByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+    <select id="findHistViews" resultType="com.shop.member.merge.MergeMapper$HistView">
+        SELECT h.ACCOUNT_MERGE_HIST_ID, s.MEMBER_NO AS SOURCE_MEMBER_NO, t.MEMBER_NO AS TARGET_MEMBER_NO, h.MERGE_STATUS_CD, h.ACCOUNT_VERIFICATION_METHOD_CD, h.IDENTITY_VERIFIED_AT,
+               h.SOURCE_ACCOUNT_VERIFIED_AT, h.EVIDENCE_TYPE_CD, h.EVIDENCE_FILE_DELETED_AT, h.MERGE_REASON_CD, h.MERGE_REASON_CN, h.REQUESTED_AT, h.REQUESTED_BY_ADMIN_USER_ID,
+               ra.ADMIN_NM AS REQUESTED_BY_ADMIN_NM, h.APPROVED_BY_ADMIN_USER_ID, aa.ADMIN_NM AS APPROVED_BY_ADMIN_NM, h.MERGED_AT, h.FAILURE_REASON_CD, h.EXTERNAL_CLEANUP_STATUS_CD
+          FROM MBR_ACCOUNT_MERGE_HIST h JOIN MBR_MEMBER s ON s.MEMBER_ID = h.SOURCE_MEMBER_ID JOIN MBR_MEMBER t ON t.MEMBER_ID = h.TARGET_MEMBER_ID
+          LEFT JOIN SYS_ADMIN_USER ra ON ra.ADMIN_USER_ID = h.REQUESTED_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER aa ON aa.ADMIN_USER_ID = h.APPROVED_BY_ADMIN_USER_ID
+        <where><if test="id != null">h.ACCOUNT_MERGE_HIST_ID = #{id}</if><if test="status != null">h.MERGE_STATUS_CD = #{status}</if></where>
+         ORDER BY h.ACCOUNT_MERGE_HIST_ID DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
     <select id="findHist" resultType="com.shop.member.merge.MergeMapper$Hist">SELECT <include refid="histCols"/> FROM MBR_ACCOUNT_MERGE_HIST WHERE ACCOUNT_MERGE_HIST_ID = #{id}</select>
     <select id="findHistByKey" resultType="com.shop.member.merge.MergeMapper$Hist">SELECT <include refid="histCols"/> FROM MBR_ACCOUNT_MERGE_HIST WHERE MERGE_REQUEST_KEY_VAL = #{key}</select>
     <select id="lockHist" resultType="com.shop.member.merge.MergeMapper$Hist">SELECT <include refid="histCols"/> FROM MBR_ACCOUNT_MERGE_HIST WHERE ACCOUNT_MERGE_HIST_ID = #{id} FOR UPDATE</select>

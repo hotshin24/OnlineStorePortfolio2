@@ -49,6 +49,29 @@ public interface MergeMapper {
         public long rowVer;
     }
 
+    /** 화면에 보이는 신청 한 건. 고객의 이름과 연락처, 서류의 자리와 해시는 없다 */
+    class HistView {
+        public long accountMergeHistId;
+        public String sourceMemberNo;
+        public String targetMemberNo;
+        public String mergeStatusCd;
+        public String accountVerificationMethodCd;
+        public LocalDateTime identityVerifiedAt;
+        public LocalDateTime sourceAccountVerifiedAt;
+        public String evidenceTypeCd;
+        public LocalDateTime evidenceFileDeletedAt;
+        public String mergeReasonCd;
+        public String mergeReasonCn;
+        public LocalDateTime requestedAt;
+        public long requestedByAdminUserId;
+        public String requestedByAdminNm;
+        public Long approvedByAdminUserId;
+        public String approvedByAdminNm;
+        public LocalDateTime mergedAt;
+        public String failureReasonCd;
+        public String externalCleanupStatusCd;
+    }
+
     class Coupon {
         public long memberCouponId;
         public long discountPolicyId;
@@ -78,6 +101,7 @@ public interface MergeMapper {
     }
 
     void insertHist(Hist h);
+    List<HistView> findHistViews(@Param("id") Long id, @Param("status") String status, @Param("limit") int limit, @Param("offset") long offset);
     Hist findHist(@Param("id") long id);
     Hist findHistByKey(@Param("key") String key);
     Hist lockHist(@Param("id") long id);

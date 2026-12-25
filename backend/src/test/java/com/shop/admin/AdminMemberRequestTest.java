@@ -193,6 +193,57 @@ class AdminMemberRequestTest {
 
     // ------------------------------------------------------------------ 도우미
 
+    @Test
+    @DisplayName("계정 병합: 상담원이 신청하고 최고 관리자가 서류를 연 뒤 승인한다. 상담원은 승인할 수 없고 남의 신청 서류도 못 연다. 최고 관리자도 자기 신청은 승인하지 못한다. 연 것과 못 연 것이 접속 기록에 남는다")
+    void accountMerge() throws Exception {
+        Login cs = login("md.kim", 7), root = login("admin.root", 1);
+        Member a = join(), b = join(), c = join(), d = join();
+        mvc.perform(login("wh.ich", 21).with(get("/api/admin/account-merges"))).andExpect(status().isForbidden());
+
+        int byRoot = askMerge(root, c, d);
+        mvc.perform(cs.with(get("/api/admin/account-merges/" + byRoot + "/evidence"))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ACCESS_REASON_REQUIRED"));
+        mvc.perform(cs.with(get("/api/admin/account-merges/" + byRoot + "/evidence")).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isForbidden());
+        assertThat(access(7)).contains("FAILURE", "NO_PERMISSION");
+        mvc.perform(cs.with(post("/api/admin/account-merges/" + byRoot + "/cancel")).content("{\"reason\": \"남의 신청\"}")).andExpect(status().isForbidden());
+        mvc.perform(root.with(post("/api/admin/account-merges/" + byRoot + "/approve")).content(approval(root, byRoot))).andExpect(status().isConflict()).andExpect(jsonPath("$.reason").value("SAME_ADMIN"));
+        mvc.perform(root.with(post("/api/admin/account-merges/" + byRoot + "/cancel")).content("{\"reason\": \"잘못 신청\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.mergeStatusCd").value("CANCELED"));
+
+        int id = askMerge(cs, a, b);
+        String detail = mvc.perform(cs.with(get("/api/admin/account-merges/" + id))).andExpect(status().isOk()).andExpect(jsonPath("$.canOpenEvidence").value(true)).andExpect(jsonPath("$.canApprove").value(false))
+                .andExpect(jsonPath("$.merge.sourceMemberNo").value(a.no())).andReturn().getResponse().getContentAsString();
+        assertThat(detail).doesNotContain("evidenceFileUrl", "evidenceFileHash", "한소율", a.email());
+        String body = approval(root, id);
+        assertThat(access(1)).contains("SUCCESS", "accountMerge=" + id, String.valueOf(a.id()));
+        mvc.perform(cs.with(post("/api/admin/account-merges/" + id + "/approve")).content(body)).andExpect(status().isForbidden());
+        mvc.perform(root.with(post("/api/admin/account-merges/" + id + "/approve")).content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.mergeStatusCd").value("COMPLETED"));
+        mvc.perform(root.with(get("/api/admin/account-merges/" + id + "/evidence")).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isConflict());
+        mvc.perform(root.with(get("/api/admin/account-merges?status=COMPLETED"))).andExpect(status().isOk()).andExpect(jsonPath("$[0].accountMergeHistId").value(id));
+        me(a.access()).andExpect(status().isUnauthorized());
+    }
+
+    private int askMerge(Login l, Member source, Member target) throws Exception {
+        String at = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul")).minusMinutes(1).withNano(0).toString();
+        var json = new org.springframework.mock.web.MockMultipartFile("merge", "", "application/json", ("{\"sourceMemberNo\": \"" + source.no() + "\", \"targetMemberNo\": \"" + target.no()
+                + "\", \"verificationMethodCd\": \"CUSTOMER_SERVICE_DOCUMENT\", \"identityVerifiedAt\": \"" + at + "\", \"sourceVerifiedAt\": \"" + at
+                + "\", \"reasonCd\": \"DUPLICATE_SIGNUP\", \"reason\": \"같은 사람\", \"evidenceTypeCd\": \"BASIC_CERTIFICATE\", \"residentNoMasked\": true}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var paper = new org.springframework.mock.web.MockMultipartFile("evidence", "a.pdf", "application/pdf", "%PDF-1.4 fake paper for tests".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        MvcResult r = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/admin/account-merges").file(json).file(paper)
+                .cookie(l.session(), l.csrf()).header("X-CSRF-Token", l.csrf().getValue()).header("Idempotency-Key", UUID.randomUUID().toString())).andReturn();
+        assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
+        return JsonPath.read(r.getResponse().getContentAsString(), "$.accountMergeHistId");
+    }
+
+    private String approval(Login l, int id) throws Exception {
+        String seen = JsonPath.read(mvc.perform(l.with(get("/api/admin/account-merges/" + id))).andReturn().getResponse().getContentAsString(), "$.preview.fingerprint");
+        var paper = mvc.perform(l.with(get("/api/admin/account-merges/" + id + "/evidence")).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(paper.getHeader("Cache-Control")).contains("no-store");
+        return "{\"fingerprint\": \"" + seen + "\", \"evidenceHash\": \"" + paper.getHeader("X-Evidence-Hash") + "\"}";
+    }
+
+    private String access(long adminId) {
+        return jdbc.queryForList("SELECT * FROM SYS_PII_ACCESS_LOG WHERE ADMIN_USER_ID = ? ORDER BY PII_ACCESS_LOG_ID DESC LIMIT 1", adminId).toString();
+    }
+
     private org.springframework.test.web.servlet.ResultActions me(String access) throws Exception {
         return mvc.perform(get("/api/members/me").header("Authorization", "Bearer " + access));
     }

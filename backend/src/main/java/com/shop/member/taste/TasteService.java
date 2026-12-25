@@ -84,7 +84,7 @@ public class TasteService implements MemberWithdrawalListener, MemberMergeListen
     /** 상품 찾기와 스타일리스트가 부르는 하나뿐인 창구. 꺼져 있으면 점수 표를 읽지 않는다. 같은 대상이 둘이면 높은 것 하나만 준다 */
     public Taste forRanking(long memberId) {
         State st = mapper.findState(memberId);
-        if (st == null || st.personalizationEnabledAt == null) return view(st, List.of());
+        if (st == null || st.personalizationEnabledAt == null || !mapper.isActive(memberId)) return view(st, List.of());   // 탈퇴를 신청하고 기다리는 동안에도 쓰지 않는다
         Set<List<Object>> seen = new java.util.HashSet<>();
         return view(st, mapper.findItems(memberId).stream().filter(i -> seen.add(java.util.Arrays.asList(i.categoryId, i.targetCd))).toList());   // 점수 높은 순이라 처음 것이 높은 것
     }

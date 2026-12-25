@@ -61,6 +61,7 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AccountMergeService.class);
 
     static final String TABLE = "MBR_ACCOUNT_MERGE_HIST";
+    public static final int MAX_EVIDENCE_BYTES = MergeEvidenceStore.MAX_BYTES;
 
     /**
      * @param identityVerifiedAt 남는 계정의 본인인증을 마친 때
@@ -181,12 +182,14 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     // ---------------------------------------------------------------- 서류
 
     /**
-     * 승인을 기다리는 동안에만 열 수 있다.
+     * 승인을 기다리는 동안에만, 신청한 관리자와 승인 권한자만 열 수 있다 (AD-64 A).
+     * @param approver  이 관리자에게 승인 권한이 있는가
      * @param accessLog 연 기록을 남기는 일. 없어지는 회원 번호를 받는다. 기록하지 못하면 예외를 던져야 하고, 그러면 서류를 내주지 않는다
      */
-    public Evidence openEvidence(long id, java.util.function.LongConsumer accessLog) {
+    public Evidence openEvidence(long id, long adminId, boolean approver, java.util.function.LongConsumer accessLog) {
         MergeMapper.Hist h = mapper.findHist(id);
         if (h == null) throw notFound();
+        if (!approver && !Objects.equals(h.requestedByAdminUserId, adminId)) throw new BusinessException(ErrorCode.ADMIN_PERMISSION_DENIED, "신청한 관리자나 승인 권한자만 서류를 볼 수 있습니다.");
         if (!h.mergeStatusCd.equals("REQUESTED") || h.evidenceFileUrl == null) throw conflict("서류는 승인을 기다리는 동안에만 볼 수 있습니다.", "EVIDENCE_CLOSED");
         accessLog.accept(h.sourceMemberId);
         MergeEvidenceStore.Document d = sameFile(h);
@@ -227,6 +230,15 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     public void deleteLeftEvidence() {
         mapper.findEvidenceLeft(500).forEach(this::tryDeleteEvidence);
         evidences.oldNames().forEach(this::deleteIfUnused);
+    }
+
+    public List<MergeMapper.HistView> list(String status, int page) {
+        if (page < 1 || status != null && !Set.of("REQUESTED", "COMPLETED", "FAILED", "CANCELED").contains(status)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "조회 조건을 확인해 주세요.");
+        return mapper.findHistViews(null, status, 50, (page - 1) * 50L);
+    }
+
+    public MergeMapper.HistView view(long id) {
+        return mapper.findHistViews(id, null, 1, 0).stream().findFirst().orElseThrow(AccountMergeService::notFound);
     }
 
     /** 옮길 것과 지금 막힌 까닭. 잠그지 않는다 */

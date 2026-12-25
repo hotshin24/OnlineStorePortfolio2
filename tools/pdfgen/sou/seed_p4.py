@@ -133,3 +133,10 @@ o = ['-- V159__scm_settlement_seed.sql: 정산의 계정 28개와 회사 계좌 
  '-- 1 최고 관리자 전부 / 142 재무 담당: 조회, 등록, 자료 내려받기 / 143 재무 승인자: 조회, 승인, 자료 내려받기, 지급명세서', 'INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
  + ',\n'.join(row(r, i) for r, ii in ((1, [p[0] for p in PM]), (142, has('READ', 'WRITE', 'EXPORT')), (143, has('READ', 'APPROVE', 'EXPORT', 'DOWNLOAD'))) for i in ii) + ';', '']
 open(os.path.join(sys.argv[1], 'V159__scm_settlement_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142, V151, V152, V155, V159')
+# ---- V164: 해외 운송 손실 청구의 상태 이력 대상 (WC-453 A)
+VER = 'V164'; h = 'SCM_CARGO_LOSS_CLAIM'
+o = ['-- V164__scm_cargo_loss_claim_seed.sql: 해외 운송 손실 청구의 상태 이력 대상 1개, 선적·원가 메뉴의 승인 권한 1개', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.', '-- 근거: WC-453 A (2026-12-25 12:46 승인), WC-456 A (2026-12-25 14:08 승인). 번호 105922는 10번과 2번이 정함.', '', 'SET NAMES utf8mb4;', '',
+ CC + row(S['codes'][h], S['gid'], 'STATUS_HIST_TARGET', h, V[h][1], V[h][2], V[h][3], 540, 'N', None, None, None, None, None) + ';', '',
+ '-- 추정 운임, 손실 청구, 덜 받고 끝내기의 승인. 만든 사람은 승인하지 못한다(DB CHECK와 서버)', 'INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + row(172, 'SCM_IMPORT_COST', 'APPROVE', '선적·원가', 330, 'Y', 'N') + ';',
+ '-- 1 최고 관리자: 승인(조회는 V138) / 143 재무 승인자: 조회와 승인', 'INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + ',\n'.join(row(r, i) for r, i in ((1, 172), (143, 153), (143, 172))) + ';', '']
+open(os.path.join(sys.argv[1], 'V164__scm_cargo_loss_claim_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V164')

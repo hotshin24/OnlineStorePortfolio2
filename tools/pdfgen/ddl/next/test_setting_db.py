@@ -1,4 +1,4 @@
-"""회원 개인 설정 V106~V108을 실제 MySQL에서 확인한다 (Docker나 GitHub, 약 3분). 17번 세션
+"""회원 개인 설정 V270~V272을 실제 MySQL에서 확인한다 (Docker나 GitHub, 약 3분). 17번 세션
 회원 50만 명이 이미 있는 DB에 얹는 시간, 두 번 실행해도 안전한지, 휴면은 넣고 탈퇴 확정은 빼는지, 저장 결제수단을 지우면 칸만 비는지.
 사용: python3 tools/pdfgen/ddl/next/test_setting_db.py"""
 import os, subprocess, sys, time
@@ -17,7 +17,7 @@ try:
     cs = one("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY ORDINAL_POSITION) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'MBR_MEMBER' AND EXTRA NOT LIKE '%VIRTUAL%' AND EXTRA NOT LIKE '%STORED%';").split(',')
     o = dict(MEMBER_ID='1000000 + n', MEMBER_NO="CONCAT('M9', LPAD(n, 9, '0'))", ANALYTICS_IDENTIFIER_VAL='UUID()', CI_HASH="UNHEX(SHA2(CONCAT('t', n), 256))")
     e = m.run(f"SET SESSION cte_max_recursion_depth = {BIG + 1}; INSERT INTO MBR_MEMBER ({', '.join(cs)}) WITH RECURSIVE k (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < {BIG}) SELECT {', '.join(o.get(c, 'b.' + c) for c in cs)} FROM k JOIN MBR_MEMBER b ON b.MEMBER_ID = 1;")[1]; say(f'회원 {BIG:,}명 준비', not e, e)
-    e = m.run("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'DORMANT' WHERE MEMBER_ID = 1000001;")[1]; print('  휴면으로 바꾸기', e or '됨', flush=True)
+    e = m.run("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'DORMANT', DORMANT_CONVERTED_AT = NOW(6), DORMANT_RELEASED_AT = NULL, DORMANT_NOTICE_PROCESSED_AT = NOW(6) - INTERVAL 30 DAY, LAST_ACTIVITY_AT = NOW(6) - INTERVAL 1 YEAR WHERE MEMBER_ID = 1000001;")[1]; print('  휴면으로 바꾸기', e or '됨', flush=True)
     before = one("SELECT CONCAT(COUNT(*), '/', SUM(MEMBER_STATUS_CD = 'WITHDRAWN')) FROM MBR_MEMBER;"); al, wd = map(int, before.split('/'))
     for f in (f for f in fs if 106 <= no(f) <= 108):
         t = time.time(); e = load(f); say(f'{os.path.basename(f)}: {time.time() - t:.1f}초, 오류 0', not e, e)
@@ -27,6 +27,6 @@ try:
     m.run(f"UPDATE {S} SET RESTOCK_NOTIFICATION_YN = 'N' WHERE MEMBER_ID = 1; DELETE FROM {S} WHERE MEMBER_ID = 1000002;")
     t = time.time(); e = load(next(f for f in fs if no(f) == 108)); g = one(f"SELECT CONCAT(COUNT(*), '/', (SELECT RESTOCK_NOTIFICATION_YN FROM {S} WHERE MEMBER_ID = 1)) FROM {S};"); say(f'두 번 실행({time.time() - t:.1f}초): 빠진 행만 채우고 회원이 바꾼 값은 그대로', not e and g == f'{al - wd}/N', (e, g))
     e = m.run(f"UPDATE {S} SET LAST_SAVED_PAYMENT_METHOD_ID = 1 WHERE MEMBER_ID = 1; DELETE FROM MBR_SAVED_PAYMENT_METHOD WHERE SAVED_PAYMENT_METHOD_ID = 1;")[1]; g = one(f"SELECT CONCAT(COUNT(*), '/', SUM(LAST_SAVED_PAYMENT_METHOD_ID IS NULL)) FROM {S} WHERE MEMBER_ID = 1;"); say('저장 결제수단을 지우면 칸만 비고 행은 남음', not e and g == '1/1', (e, g))
-    er = [(os.path.basename(f), e) for f in fs if no(f) > 108 for e in load(f)[:2]]; say('뒤 V 파일 오류 0', not er, er)
+    er = [(os.path.basename(f), e) for f in fs if 108 < no(f) < 130 for e in load(f)[:2]]; say('뒤 3차 V 파일 오류 0 (V130은 발주 번호가 든 예시 행에 멈추게 되어 있어 뺌)', not er, er)
 finally: subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
 print('실패', fail); sys.exit(1 if fail else 0)

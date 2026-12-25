@@ -4,7 +4,7 @@ import com.shop.common.persistence.Audited;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-/** 회원 개인 설정 (C-326 A, V106). 회원마다 한 행. 지금은 정보성 알림의 수신 여부만 읽고 쓴다 */
+/** 회원 개인 설정 (C-326 A, V270). 회원마다 한 행. 지금은 정보성 알림의 수신 여부만 읽고 쓴다 */
 @Mapper
 public interface MemberSettingMapper {
 
