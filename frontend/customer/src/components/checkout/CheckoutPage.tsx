@@ -4,9 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { components } from "@/api/schema";
 import { mediaSrc } from "@/config/site";
-import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
 import { createOrder, getMe, NO_COUPONS, pickedIds, quote as fetchQuote, rememberPlaced, startPayment, type Address, type CouponPicks, type OrderLine, type Quote } from "@/lib/order";
@@ -14,7 +12,9 @@ import type { OrderCoupon } from "@/lib/coupons";
 import { COUPONS_ENABLED } from "@/config/coupons";
 import { completeHref, LOCK_RETRY_TEXT, PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
 import { DELIVERY_PLACES as PLACE } from "@/lib/orderStatus";
-import { useBagLines } from "@/components/layout/bag";
+import { useBagState } from "@/components/layout/bag";
+import { BagWaiting } from "@/components/layout/BagNotes";
+import { useBagSkus } from "@/components/layout/useBagSkus";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
@@ -27,7 +27,6 @@ import { MinusRow } from "./MinusRow";
 import styles from "./Checkout.module.css";
 import { Loading } from "@/components/ui/Loading";
 
-type BagSku = components["schemas"]["BagSku"];
 
 // 고객 07 체크아웃 (시안 checkout.html, 설계 주문서 화면, 구현 IM-490~IM-494).
 // 시안처럼 1/2 배송지 → Continue → 2/2 결제 수단·동의 → Pay now, 오른쪽에 My bag 요약.
@@ -61,8 +60,9 @@ export function CheckoutPage() {
   const router = useRouter();
   const session = useSession();
   const { openAuth } = useShell();
-  const bag = useBagLines();
-  const [loadedSkus, setSkus] = useState<Record<number, BagSku> | null>(null);
+  const { lines: bag, status: bagStatus } = useBagState();
+  const read = useBagSkus(bag);
+  const skus = read.loaded || bag.length === 0 ? read.skus : null; // 빈 장바구니는 읽을 것이 없다
   const [q, setQ] = useState<Quote | null>(null);
   // 쿠폰: 고른 것, 고를 수 있는 것, 결제를 끝내지 않은 주문이 잡고 있는 것
   const [picks, setPicks] = useState<CouponPicks>(NO_COUPONS);
@@ -99,20 +99,6 @@ export function CheckoutPage() {
       openAuth("login", "/checkout");
     }
   }, [session.status, openAuth]);
-
-  const idKey = bag.map((l) => l.skuId).join(",");
-  const skus = useMemo(() => (idKey ? loadedSkus : {}), [idKey, loadedSkus]); // 빈 장바구니는 읽을 것이 없다
-  useEffect(() => {
-    if (!idKey) return;
-    let alive = true;
-    fetch(`/api/products/skus?ids=${idKey}`, { headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) } })
-      .then((r) => (r.ok ? r.json() : []))
-      .catch(() => [])
-      .then((rows: BagSku[]) => alive && setSkus(Object.fromEntries(rows.map((r) => [r.skuId!, r]))));
-    return () => {
-      alive = false;
-    };
-  }, [idKey]);
 
   // 구매할 수 있는 줄만 주문한다 (OC-369 A)
   const lines: OrderLine[] = useMemo(
@@ -208,6 +194,7 @@ export function CheckoutPage() {
         </button>
       </div>
     );
+  if (bagStatus !== "ready") return <BagWaiting />;
   if (skus && lines.length === 0)
     return (
       <div className={styles.state}>

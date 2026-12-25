@@ -7,16 +7,16 @@ import { CUSTOMER, json, memberSession } from "./lib";
 test.skip(process.env.MOCK_POINTS !== "view", "MOCK_POINTS=view일 때만");
 
 type Money = { points: object | null; storeCredit: object | null };
-const none = { points: { availableAmt: 0, scheduledAmt: 0, expiringAmt: 0, expiringDt: null as string | null, hasHistory: false }, storeCredit: { balanceAmt: 0, hasHistory: false } };
-const some = { points: { availableAmt: 12340, scheduledAmt: 1190, expiringAmt: 2000, expiringDt: "2027-01-31", hasHistory: true }, storeCredit: { balanceAmt: 35000, hasHistory: true } };
-const e = { ledgerId: 1, typeCd: "ACCRUAL", reasonCd: "PURCHASE" as string | null, amt: 1190, statusCd: "CONFIRMED" as string | null, occurredAt: "2026-12-20T10:00:00", expiresDt: "2027-12-31" as string | null, orderNo: "20261220-AB12CD" as string | null, description: null as string | null };
+const none = { points: { balanceAmt: 0, scheduledAmt: 0, expiringAmt: 0, firstExpiresDt: null as string | null, hasHistory: false }, storeCredit: { balanceAmt: 0, hasHistory: false } };
+const some = { points: { balanceAmt: 12340, scheduledAmt: 1190, expiringAmt: 2000, firstExpiresDt: "2027-01-31", hasHistory: true }, storeCredit: { balanceAmt: 35000, hasHistory: true } };
+const e = { pointLedgerId: 1, transactionTypeCd: "ACCRUAL", accrualReasonCd: "PURCHASE" as string | null, amt: 1190, statusCd: "CONFIRMED" as string | null, createdAt: "2026-12-20T10:00:00", expiresDt: "2027-12-31" as string | null, orderNo: "20261220-AB12CD" as string | null, description: "구매 적립" };
 const points = [
-  { ...e, ledgerId: 9, statusCd: "SCHEDULED", expiresDt: null },
-  { ...e, ledgerId: 8, typeCd: "USE", reasonCd: null, amt: -5000, expiresDt: null },
-  { ...e, ledgerId: 7, reasonCd: "CLAIM_COMPENSATION", amt: 3000, orderNo: null, description: "Sorry for the delay" },
-  { ...e, ledgerId: 6, typeCd: "EXPIRATION", reasonCd: null, amt: -700, orderNo: null, expiresDt: null },
-  { ...e, ledgerId: 5, statusCd: "CANCELED" },
-  { ...e, ledgerId: 4, typeCd: "SOMETHING_NEW", reasonCd: null, orderNo: null },
+  { ...e, pointLedgerId: 9, statusCd: "SCHEDULED", expiresDt: null },
+  { ...e, pointLedgerId: 8, transactionTypeCd: "USE", accrualReasonCd: null, amt: -5000, expiresDt: null },
+  { ...e, pointLedgerId: 7, accrualReasonCd: "CLAIM_COMPENSATION", amt: 3000, orderNo: null },
+  { ...e, pointLedgerId: 6, transactionTypeCd: "EXPIRATION", accrualReasonCd: null, amt: -700, orderNo: null, expiresDt: null },
+  { ...e, pointLedgerId: 5, statusCd: "CANCELED" },
+  { ...e, pointLedgerId: 4, transactionTypeCd: "SOMETHING_NEW", accrualReasonCd: null, orderNo: null },
 ];
 const credit = [
   { depositLedgerId: 3, transactionTypeCd: "PAYOUT", creditReasonCd: null, amt: -10000, description: "계좌로 출금", orderNo: null, createdAt: "2026-12-20T10:00:00" },
@@ -54,14 +54,14 @@ test("잔액과 내역: 부호, 예정, 취소, 끝나는 날, 모르는 유형"
   const p = panel(page, "Points");
   await expect(p).toContainText("Available₩12,340");
   await expect(p).toContainText("On the way₩1,190");
-  await expect(p).toContainText("₩2,000 by Jan 31, 2027");
+  await expect(p).toContainText("₩2,000 within 30 days, from Jan 31, 2027");
   const row = p.getByRole("listitem");
   await expect(row).toHaveCount(6);
   await expect(row.nth(0)).toContainText("Earned from an order+₩1,190");
   await expect(row.nth(0)).toContainText("On the way");
   await expect(row.nth(0).getByRole("link", { name: "Order 20261220-AB12CD" })).toHaveAttribute("href", "/account/orders/20261220-AB12CD");
   await expect(row.nth(1)).toContainText("Used−₩5,000");
-  await expect(row.nth(2)).toContainText("From MONOWAVE+₩3,000Sorry for the delay");
+  await expect(row.nth(2)).toContainText("From MONOWAVE+₩3,000");
   await expect(row.nth(2)).toContainText("Expires Dec 31, 2027");
   await expect(row.nth(3)).toContainText("Expired−₩700");
   await expect(row.nth(4).locator("s")).toHaveText("+₩1,190");
@@ -83,7 +83,7 @@ test("거르기: 늦게 온 앞 조건의 답을 보이지 않는다", async ({ 
   const asked: string[] = [];
   await open(page, "/account/points", {
     history: async (u, r) => {
-      const g = u.searchParams.get("group")!;
+      const g = u.searchParams.get("group") ?? "ALL";
       asked.push(g);
       if (g === "USED") await new Promise((ok) => setTimeout(ok, 1500));
       await json(r, { items: g === "ALL" ? points : g === "USED" ? [points[1]] : [], nextCursor: null }).catch(() => {});

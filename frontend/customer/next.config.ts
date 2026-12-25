@@ -20,6 +20,7 @@ const nextConfig = (phase: string): NextConfig => ({
       NEXT_PUBLIC_COUPONS: process.env.NEXT_PUBLIC_COUPONS || "off", // 고객 쿠폰함 (IM-1358 A)
       NEXT_PUBLIC_TRACKING: process.env.NEXT_PUBLIC_TRACKING || "off", // 배송 추적과 택배 회수 (IM-1356 A)
       NEXT_PUBLIC_POINTS: process.env.NEXT_PUBLIC_POINTS || "off", // 적립금과 예치금: off, view, on (IM-1365 A)
+      NEXT_PUBLIC_MEMBER_CART: process.env.NEXT_PUBLIC_MEMBER_CART || "off", // 회원 서버 장바구니 (장바구니-화면 A)
     },
   }),
   // 화면 테스트(frontend/e2e)는 다른 폴더에 빌드한다: 같은 앱 폴더의 개발 서버(.next)와 겹치지 않게 (구현 IM-840 A)

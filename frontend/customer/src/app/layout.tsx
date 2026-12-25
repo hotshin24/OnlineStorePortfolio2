@@ -6,6 +6,7 @@ import { AuthPopup } from "@/components/auth/AuthPopup";
 import { AttributionCapture } from "@/components/layout/AttributionCapture";
 import { AiDrawer } from "@/components/ai/AiDrawer";
 import { BagDrawer } from "@/components/layout/BagDrawer";
+import { MemberBagSync } from "@/components/layout/memberBag";
 import { ShellProvider } from "@/components/layout/ShellProvider";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             Skip to content
           </a>
           <SiteHeader />
+          <MemberBagSync />
           <BagDrawer />
           <Suspense>
             <AiDrawer />

@@ -79,16 +79,16 @@ function BalanceBox({ of }: { of: "points" | "credit" }) {
   return (
     <dl className={styles.balance}>
       <dt>Available</dt>
-      <dd className={styles.main}>{formatPrice(points?.availableAmt ?? credit?.balanceAmt ?? 0)}</dd>
+      <dd className={styles.main}>{formatPrice(points?.balanceAmt ?? credit?.balanceAmt ?? 0)}</dd>
       {points && (
         <>
           <dt>On the way</dt>
           <dd>{formatPrice(points.scheduledAmt)}</dd>
-          {points.expiringAmt > 0 && points.expiringDt && (
+          {points.expiringAmt > 0 && points.firstExpiresDt && (
             <>
               <dt>Expiring soon</dt>
               <dd>
-                {formatPrice(points.expiringAmt)} by {day(points.expiringDt)}
+                {formatPrice(points.expiringAmt)} within 30 days, from {day(points.firstExpiresDt)}
               </dd>
             </>
           )}
@@ -128,10 +128,9 @@ function Row({ e, text }: { e: Entry; text: string }) {
       <p className={styles.amt}>
         {canceled ? <s>{signed(e.amt)}</s> : signed(e.amt)}
       </p>
-      {e.description && <p className={styles.sub}>{e.description}</p>}
       <p className={styles.sub}>
         {day(e.occurredAt)}
-        {canceled ? " · Canceled" : e.statusCd === "SCHEDULED" ? " · On the way" : e.expiresDt && e.amt > 0 ? ` · Expires ${day(e.expiresDt)}` : ""}
+        {canceled ? " · Canceled" : e.statusCd === "SCHEDULED" ? (e.amt > 0 ? " · On the way" : " · Waiting for payment") : e.expiresDt && e.amt > 0 ? ` · Expires ${day(e.expiresDt)}` : ""}
         {e.orderNo && (
           <>
             {" · "}

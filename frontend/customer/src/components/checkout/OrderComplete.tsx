@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
 import { getOrder, getPayment, takePlaced, type OrderView } from "@/lib/order";
-import { removeFromBag } from "@/components/layout/bag";
+import { takeOrdered } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
@@ -43,7 +43,7 @@ export function OrderComplete() {
     getOrder(orderNo)
       .then((o) => {
         setOrder(o);
-        if (isPaid(o)) takePlaced(orderNo).forEach(removeFromBag); // 결제가 확정된 주문만 장바구니에서 뺀다 (OC-367 A)
+        if (isPaid(o)) takeOrdered(takePlaced(orderNo)); // 결제가 확정된 주문만 장바구니에서 뺀다 (OC-367 A)
       })
       .catch(() => setFailed(true));
   }, [session.status, orderNo, openAuth]);
@@ -54,7 +54,7 @@ export function OrderComplete() {
     if (st !== "APPROVED" && st !== "FAILED" && st !== "EXPIRED") return false;
     const o = await getOrder(orderNo).catch(() => null);
     if (!o) return false;
-    if (isPaid(o)) takePlaced(orderNo).forEach(removeFromBag);
+    if (isPaid(o)) takeOrdered(takePlaced(orderNo));
     setOrder(o);
     setPayStatus(st);
     return true;

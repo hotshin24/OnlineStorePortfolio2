@@ -9,7 +9,7 @@ import type {
   DetailMedia,
   ProductDetailData,
 } from "@/lib/product";
-import { addToBag, BAG_MAX_LINES, BAG_MAX_QTY } from "@/components/layout/bag";
+import { addToBag, BAG_MAX_QTY } from "@/components/layout/bag";
 import { useShell } from "@/components/layout/ShellProvider";
 import { Gallery } from "./Gallery";
 import { ProductInfo } from "./ProductInfo";
@@ -133,13 +133,11 @@ export function ProductView({
     return true;
   }
 
-  function add() {
+  async function add() {
     if (!ready()) return;
-    if (addToBag(sku!.skuId!, qty) === "full") {
-      setMessage(`Your bag can hold up to ${BAG_MAX_LINES} items.`);
-      return;
-    }
-    setMessage("");
+    const problem = await addToBag(sku!.skuId!, qty);
+    setMessage(problem);
+    if (problem) return;
     setBagOpen(true);
   }
 
