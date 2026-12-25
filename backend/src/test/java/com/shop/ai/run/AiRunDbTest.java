@@ -680,12 +680,12 @@ class AiRunDbTest {
         reads(SALES, "매출 정리");
         reads(DAILY, "검증 정리");
         readsPrice();
-        model.thenText(MEETING, plan(OPS, "HR", SALES, OPS, DAILY, PRICE)).thenText(MEETING, said("모두 정리했습니다. 할인 요청도 함께 보세요."));
+        model.thenText(MEETING, plan(OPS, "HR", SALES, OPS, DAILY, PRICE)).thenText(MEETING, said("모두 정리했습니다. 할인 요청은 통과시켜도 되겠습니다. 배송 사고 승인 요청을 확인하세요."));
         int before = model.requests().size();
         Map<String, Object> r = meetAfterBlank("key-mt-1", 60);
         assertThat(r).containsEntry("status", "SUCCEEDED").containsEntry("missingParts", List.of());
         assertThat(children()).isEqualTo("1:" + OPS + ":SUCCEEDED 2:" + SALES + ":SUCCEEDED 3:" + DAILY + ":SUCCEEDED 4:" + PRICE + ":SUCCEEDED");
-        assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).as("총괄이 가격 결재를 말한 문장은 빼고, 그 부분은 서버의 문장으로만 보인다").startsWith("모두 정리했습니다.\n").endsWith("의 답은 부분별 정리에 그대로 있습니다.").doesNotContain("할인 요청");
+        assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).as("총괄이 가격 결재를 말한 문장은 빼고, 그 부분은 서버의 문장으로만 보인다").startsWith("모두 정리했습니다. 배송 사고 승인 요청을 확인하세요.\n").contains("의 답은 부분별 정리에 그대로 있습니다.").endsWith("총괄의 문장 1개를 뺐습니다. 부분별 정리를 보세요.").doesNotContain("할인 요청");
         assertThat(model.requests().getLast().messages().toString()).as("총괄은 가격 결재의 글을 받지 않는다").contains("writtenByServer").doesNotContain("PCR-", HUMAN);
         assertThat(((List<?>) ((Map<?, ?>) r.get("answer")).get("tables")).getFirst().toString()).contains("운영 도우미: ");
         // 갈린 판단과 기준은 서버가 만든다. 견주지 못한 것이 있으면 "갈등 없음"으로 두지 않고 밝힌다 (AI-222)
