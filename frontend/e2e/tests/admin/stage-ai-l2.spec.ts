@@ -1,5 +1,5 @@
-import { expect, test } from "../../lib/adminFixtures";
-import { ADMIN } from "../../lib/env";
+import { expect, mdAdmin, test } from "../../lib/adminFixtures";
+import { ADMIN, ADMIN_STATE } from "../../lib/env";
 import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
 import { restore, scripts, STAGE, Stage } from "../../lib/stage";
@@ -18,14 +18,15 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   test.beforeAll(() => startAgents("PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "OPERATIONS_MEETING"));
   test.afterEach(restore);
 
-  for (const [i, q] of ["이 요청에서 확인할 점", "내가 결재할 요청이 있나요"].entries())
+  for (const [i, q] of ["결재 전에 확인할 점을 알려 주세요.", "내가 결재할 요청이 있나요?"].entries())
     test(`무대 가격 결재 ${i + 1}: ${q}`, async ({ page }) => {
-      if (i === 0) scripts(price(2500));   // 두 번째는 대본 없이: 가짜 모델이 스스로 부르는 도구만으로 무엇이 보이는지
+      if (i === 0) scripts(price(2500));   
       const s = new Stage(page, `가격결재${i + 1}`), no = pending();
       await page.goto(`${ADMIN}/products/price-changes/${no}`);
       const box = page.locator("section", { has: page.getByRole("heading", { name: /^AI 검토/ }) }).last();
-      const ask = box.getByRole("list", { name: "예시 질문" }).getByRole("button", { name: new RegExp(q) });
-      await expect(ask).toBeVisible();
+      await expect(box.getByRole("button", { name: "결재 전에 확인할 점을 알려 주세요." })).toBeVisible();
+      if (i === 1) { await box.getByLabel("질문").fill(q); scripts({ agent: "PRICE_REVIEW", contains: "", delayMs: 2500, tools: [{ name: "price_requests", args: { waitingForMe: "Y" } }], reply: { picks: [{ item: "REQUEST_LIST", styleNo: null, ref: "r2" }], tables: [{ ref: "r2", columns: ["requestNo", "styleNo", "maxDiscountRt", "approvalStatus"], rows: [0] }], links: [] } }); }
+      const ask = box.getByRole("button", { name: i ? "보내기" : q });
       s.start();
       s.note(`AI 칸의 처음 자리 y=${Math.round((await box.boundingBox())!.y)}`);
       await s.shot("0_처음");
@@ -111,6 +112,65 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       s.save();
       await ops.close();
     });
+
+  /** 시연 자료: 최근 7일 판매 금액 10위 안이면서 재고가 적은 사이즈가 있는 상품에 한도를 넘는 할인 요청을 하나 만든다 */
+  const material = async () => {
+    const from = day(7), to = day(1), low = Number(sql("SELECT ATTR1_VAL FROM SYS_CODE WHERE CODE_CD = 'LOW_REMAINING_DISPLAY_QTY'")[0]?.[0] ?? 5);
+    const rows = sql(`SELECT t.STYLE_ID, t.STYLE_NO, t.LIST_PRICE_AMT, t.AMT, t.QTY, (SELECT COUNT(*) FROM (SELECT k.STYLE_ID, SUM(v.GENERAL_ORDERABLE_QTY) q FROM PRD_SKU k JOIN INV_STOCK v ON v.SKU_ID = k.SKU_ID GROUP BY k.SKU_ID, k.STYLE_ID HAVING q <= ${low}) x WHERE x.STYLE_ID = t.STYLE_ID)
+      FROM (SELECT s.STYLE_ID, s.STYLE_NO, s.LIST_PRICE_AMT, SUM(d.ORDER_AMT) AMT, SUM(d.ORDER_QTY) QTY FROM PRD_SKU_SALES_DAILY_STAT d JOIN PRD_STYLE s ON s.STYLE_ID = d.STYLE_ID
+            WHERE d.SALES_DT BETWEEN '${from}' AND '${to}' GROUP BY s.STYLE_ID, s.STYLE_NO, s.LIST_PRICE_AMT ORDER BY AMT DESC LIMIT 10) t ORDER BY t.AMT DESC`);
+    console.log(`FACT|최근 7일 판매 10위 (품번, 금액, 수량, 재고 ${low}장 이하 사이즈 수)|${rows.map((r) => `${r[1]} ${r[3]} ${r[4]} ${r[5]}`).join(" / ")}`);
+    const pick = rows.find((r) => Number(r[5]) > 0) ?? rows[0];
+    const md = await mdAdmin();
+    const r = await md.call<{ requestNo: string; approvalRequired: boolean }>("POST", "/api/admin/price-change-requests", { title: "연말 특가 60% (시연용 데모 자료)", desc: null, endChanges: [],
+      lines: [{ priceRowTypeCd: "SALE_PRICE", styleId: Number(pick[0]), styleColorId: null, skuId: null, amount: Math.round((Number(pick[2]) * 0.4) / 1000) * 1000, applyStartAt: `${day(-10)}T00:00:00`, applyEndAt: `${day(-17)}T00:00:00`, priceChangeReasonCd: "MARKDOWN" }],
+      overlapChoices: { [pick[0]]: "WITHDRAW_EXISTING" } });
+    await md.close();
+    console.log(`FACT|시연 자료|${pick[1]} 요청 ${r.requestNo} 결재 필요 ${r.approvalRequired}`);
+    return { styleNo: pick[1], requestNo: r.requestNo };
+  };
+
+  test("무대 회의실 3: 판단이 갈린 상품 (시연 자료를 만들고, 브라우저 150% 크기)", async ({ browser, admin }) => {
+    void admin;
+    const { styleNo } = await material();
+    const from = day(7), to = day(1), all = ["PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER"];
+    const rank = sql(`SELECT s.STYLE_NO FROM PRD_SKU_SALES_DAILY_STAT d JOIN PRD_STYLE s ON s.STYLE_ID = d.STYLE_ID WHERE d.SALES_DT BETWEEN '${from}' AND '${to}' GROUP BY s.STYLE_NO ORDER BY SUM(d.ORDER_AMT) DESC LIMIT 10`).map((r) => r[0]);
+    scripts({ agent: "OPERATIONS_MEETING", contains: "[부분별 답]", delayMs: 2500, tools: [], reply: { order: all, conflicts: [] } },
+      { agent: "OPERATIONS_MEETING", contains: "", delayMs: 1500, tools: [], reply: { parts: all.map((agent) => ({ agent, question: `${styleNo} 상품을 살펴 주세요.` })) } },
+      { agent: "PRICE_REVIEW", delayMs: 4000, tools: [{ name: "price_requests", args: { approval: "PENDING" } }], reply: { picks: [{ item: "REQUEST_LIST", styleNo: null, ref: "r2" }], tables: [{ ref: "r2", columns: ["requestNo", "styleNo", "maxDiscountRt", "approvalStatus"], rows: [0, 1] }], links: [] } },
+      { agent: "SALES_ANALYST", delayMs: 3000, tools: [{ name: "product_stat", args: { from, to, limit: 10 } }], reply: answer("최근 7일 상품 판매 순위입니다. 값은 표에 있습니다.", { tables: [{ ref: "r2", title: "", columns: ["rank", "styleNo", "soldQty", "salesAmt"], rows: rank.map((_, i) => i) }] }) },
+      { agent: "OPERATIONS_ASSISTANT", delayMs: 2000, tools: [{ name: "stock_search", args: { styleNo } }], reply: answer("이 상품의 재고입니다. 값은 표에 있습니다.", { tables: [{ ref: "r2", title: "", columns: ["warehouse", "color", "size", "orderableQty"], rows: [0, 1, 2] }] }) },
+      { agent: "DAILY_CHECK_EXPLAINER", delayMs: 1500, tools: [{ name: "batch_runs" }], reply: answer("밤사이 돈 매일 검증의 결과를 모았습니다.") });
+    // 1920×1080 화면에서 브라우저를 150%로 키운 것과 같다
+    const cx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
+    const page = await cx.newPage(), s = new Stage(page, "회의실3"), main = page.getByRole("main");
+    await page.goto(`${ADMIN}/ai/meeting`);
+    const again = page.getByRole("button", { name: "새 회의" });
+    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
+    await main.getByRole("textbox").first().fill(`${styleNo} 가격 요청을 결재하기 전에, 요청 내용과 이 상품의 재고, 최근 7일 판매 순위를 함께 정리해 주세요.`);
+    await s.shot("0_질문");
+    const posted = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/admin/ai/runs"));
+    s.start();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    const run = (await (await posted).json()) as { runNo: string };
+    const report = page.locator("section", { has: page.getByRole("heading", { name: /^종합 보고서/ }) }).last();
+    await s.watch(async () => (await main.getByRole("status").allInnerTexts()).join(" / "), async () => (await report.count()) > 0 || (await main.getByRole("alert").count()) > 0);
+    await s.shot("8_끝난직후");
+    await s.shot("9_전체", page, true);
+    s.note(`보고서 글: ${(await main.innerText()).replace(/\s+/g, " ")}`);
+    const split = page.getByRole("heading", { name: /판단이 갈린 상품/ });
+    if (await split.count()) { await split.evaluate((e) => e.scrollIntoView({ block: "start" })); await s.shot("9_갈린판단"); }
+    const cards = main.getByText("답과 근거");
+    if (await cards.count()) { await cards.first().click(); await s.shot("9_카드펼침"); s.note(`첫 카드를 펼친 글: ${(await main.innerText()).replace(/\s+/g, " ").slice(0, 900)}`); }
+    await page.goto(`${ADMIN}/ops-center/ai/${run.runNo}`);
+    const lane = page.getByRole("heading", { name: "호출 순서" });
+    await lane.waitFor();
+    await lane.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await page.waitForTimeout(1500);
+    await s.shot("관제_나무_150");
+    s.save();
+    await cx.close();
+  });
 
   // HX-8: 운영 도우미가 하지 않은 일을 했다고 적으면 회의실의 모음에도 나오는가. 고침은 7번(27일). 여기서는 나오는지만 적는다
   test("회의실 HX-8: 운영 도우미의 하지 않은 일", async ({ page }) => {

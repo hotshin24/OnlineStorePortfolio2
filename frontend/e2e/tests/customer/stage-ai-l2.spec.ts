@@ -32,6 +32,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       await expect(d.getByRole("button", { name: "Send and find" })).toBeVisible();
       s.note("사진을 고르고 자르기가 보임");
       await s.shot("1_자르기");
+      await d.getByRole("button", { name: "Resize area" }).press("ArrowUp");   // 상자를 한 번 움직여야 동의를 고를 수 있다
       await d.getByRole("checkbox", { name: /I agree to send/ }).check();
       await s.shot("2_동의");
       s.start();
@@ -45,8 +46,9 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       s.save();
     });
 
-  for (const [i, [gender, use, budget]] of ([["Men", "Weekend", "800,000"], ["Women", "Work", "3,000,000"]] as const).entries())
+  for (const [i, [gender, use, budget]] of ([["Men", "Everyday", "3,000,000"], ["Women", "Work", "3,000,000"]] as const).entries())
     test(`무대 스타일리스트 ${i + 1}: ${gender} ${use} ${budget}`, async ({ page }) => {
+      scripts({ agent: "STYLIST", contains: "An outfit", delayMs: 2500, tools: [{ name: "outfit_sets", args: { gender: i ? "FEMALE" : "MALE", parts: "TOP,BOTTOM,SHOES", maxTotal: 3000000 } }], reply: { text: "These pieces go well together.", outfitSet: "S1" } });
       const s = new Stage(page, `스타일리스트${i + 1}`), d = await open(page);
       await d.getByRole("tab", { name: "Style me" }).click();
       s.note(`고를 수 있는 것: ${flat(await d.innerText()).slice(0, 700)}`);
