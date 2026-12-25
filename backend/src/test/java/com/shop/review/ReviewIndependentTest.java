@@ -199,14 +199,27 @@ class ReviewIndependentTest {
 
     @Test
     @DisplayName("[23] 수를 센 뒤 반영했다고 적기 전에 취소가 끼어들어도, 다음 반영 뒤의 수는 실제로 눌린 수와 같다")
-    void cancelBetweenCountAndMark() {
-        long id = write(buy(1));
-        helpful.react(BASE + 2, id, true, SalesChannel.PC);
-        helpful.react(BASE + 3, id, true, SalesChannel.PC);
-        Hook.after("recountHelpful", () -> elsewhere(() -> helpful.react(BASE + 3, id, false, SalesChannel.PC)));
-        applyHelpful();
-        applyHelpful();
-        assertThat(helpfulCnt(id)).as("누른 회원은 한 명").isEqualTo(1);
+    void cancelBetweenCountAndMark() throws Exception {
+        int n = 10;
+        for (String at : List.of("markHelpfulApplied", "recountHelpful")) for (boolean appliedBefore : new boolean[]{false, true}) {
+            long id = write(buy(n));
+            long stays = BASE + n + 1, leaves = BASE + n + 2;
+            n += 3;
+            helpful.react(leaves, id, true, SalesChannel.PC);
+            if (appliedBefore) applyHelpful();   // 이미 반영한 누름은 잠기지 않아 취소가 가운데에서 끝난다
+            helpful.react(stays, id, true, SalesChannel.PC);
+            try (ExecutorService one = Executors.newSingleThreadExecutor()) {
+                java.util.concurrent.atomic.AtomicReference<Future<?>> cancel = new java.util.concurrent.atomic.AtomicReference<>();
+                Hook.after(at, () -> {
+                    cancel.set(one.submit(() -> { helpful.react(leaves, id, false, SalesChannel.PC); }));
+                    try { cancel.get().get(1, TimeUnit.SECONDS); } catch (TimeoutException e) { /* 잠금을 기다리는 중: 반영이 끝나면 이어진다 */ } catch (Exception e) { throw new IllegalStateException(e); }
+                });
+                applyHelpful();
+                cancel.get().get(20, TimeUnit.SECONDS);
+            }
+            applyHelpful();
+            assertThat(helpfulCnt(id)).as(at + " 뒤에 취소, 앞서 반영 " + appliedBefore).isEqualTo(1);
+        }
     }
 
     @Test
