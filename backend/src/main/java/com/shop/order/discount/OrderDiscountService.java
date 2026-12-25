@@ -79,7 +79,7 @@ public class OrderDiscountService {
         Map<Long, PromotionRows.Policy> policies = new HashMap<>();
         if (!chosen.isEmpty()) {
             List<PromotionRows.Coupon> found = promotions.findCouponsByIds(new TreeSet<>(chosen));
-            for (long id : new TreeSet<>(found.stream().map(c -> c.discountPolicyId).toList())) policies.put(id, lock ? promotions.lockPolicyShared(id) : promotions.findPolicy(id));
+            for (long id : new TreeSet<>(found.stream().map(c -> c.discountPolicyId).toList())) policies.put(id, lock ? promotions.lockPolicyShared(id) : promotions.findPolicy(id, now));
             (lock && !found.isEmpty() ? promotions.lockCouponsByIds(new TreeSet<>(chosen)) : found).forEach(c -> coupons.put(c.memberCouponId, c));
         }
 
