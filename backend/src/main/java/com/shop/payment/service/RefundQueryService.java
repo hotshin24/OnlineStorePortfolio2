@@ -17,6 +17,11 @@ public class RefundQueryService {
         this.mapper = mapper;
     }
 
+    /** 승인됐는지 모르는 결제가 있는 주문인가 */
+    public boolean hasUnconfirmedPayment(long orderId) {
+        return mapper.countUnknownPayments(orderId) > 0;
+    }
+
     public List<RefundView> ofOrder(long orderId, LocalDate today) {
         return mapper.findOrderRefunds(orderId, today);
     }

@@ -199,7 +199,15 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
             </li>
             <li>
               <h2>3. Payment</h2>
-              <p>{order.orderStatusCd === "PAYMENT_PENDING" || order.orderStatusCd === "PAYMENT_EXPIRED" ? "Not paid" : "Paid"}</p>
+              <p>
+                {order.paymentUnconfirmed
+                  ? order.orderStatusCd === "PAYMENT_EXPIRED"
+                    ? "We're still confirming your payment. This order has closed, so if the payment went through we'll refund it in full."
+                    : "We're confirming your payment. Please don't pay again."
+                  : order.orderStatusCd === "PAYMENT_PENDING" || order.orderStatusCd === "PAYMENT_EXPIRED"
+                    ? "Not paid"
+                    : "Paid"}
+              </p>
             </li>
           </ol>
           <dl className={styles.totals}>
