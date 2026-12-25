@@ -7,7 +7,7 @@ q = '\n'.join(open(f, encoding='utf-8').read() for f in glob.glob(R + '/db/migra
 seed = {'.'.join(x) for x in re.findall(r"(?m)^\(\d+, \d+, '([A-Z_]+_POLICY)', '([A-Z0-9_]+)',", q)}
 proc = {'.'.join(x) for x in re.findall(r"CALL SYS_POLICY_(?:TEXT|INT)\('([A-Z_]+)', '([A-Z0-9_]+)'", q)}
 app = {'.'.join(x) for x in re.findall(r'\("([A-Z_]+)", "([A-Z0-9_]+)"', rd('backend/src/main/java/com/shop/common/code/PolicyKey.java'))}
-later = {'.'.join(l.split('\t')[:2]) for l in rd('tools/pdfgen/util/policy_keys_later.tsv').splitlines() if l.strip() and l[0] != '#'}
+later = {'.'.join(l.split('\t')[:2]) for n in ('later', 'next') for l in rd(f'tools/pdfgen/util/policy_keys_{n}.tsv').splitlines() if l.strip() and l[0] != '#'}
 P = lambda s: {k for k in s if k.split('.')[0].endswith('_POLICY')}
 app, proc = P(app), P(proc); read = app | proc; bad = 0
 for n, s in (('아무도 읽지 않는 키', seed - read - later), ('읽지만 시드에 없는 키', read - seed), ('나중 목록에 있지만 시드에 없는 키', later - seed), ('이미 읽는데 나중 목록에 남은 키', later & read)):
