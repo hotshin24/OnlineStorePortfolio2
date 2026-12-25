@@ -74,9 +74,9 @@ E['PG 모자란 금액 2027-02-08'] = 110000 + sum(rf)
 owe = sum(ship) + cvat + late; post(Y, '택배사 지급 2-10 (1월 청구서와 12월 누락분)', ('OTHER_PAYABLE', owe), ('BANK_DEPOSIT', -owe))
 # 부가세 자료 1월: 증빙 발급일
 ev = {'카드전표': [card[1], card[2], card[3], -110000, card[4], card[5], -card[5], card[6], -back6], '증빙 없음(예치금 사용분)': [50000]}
-E['부가세 자료 1월'] = {k: dict(부가세=sum(map(vat, v)), 공급가액=sum(a - vat(a) for a in v)) for k, v in ev.items()} | {'국내 매입': dict(부가세=bvat, 공급가액=buy), '경비 매입(택배, PG)': dict(부가세=cvat + FJ['수수료부가세'], 공급가액=sum(ship) + FJ['수수료'])}
+E['부가세 자료 1월'] = {k: dict(부가세=sum(map(vat, v)), 공급가액=sum(a - vat(a) for a in v)) for k, v in ev.items()} | {'국내 매입': dict(부가세=bvat, 공급가액=buy), '경비 매입(택배, PG)': dict(부가세=cvat + ALL['수수료부가세'], 공급가액=sum(ship) + ALL['수수료'])   # 세금계산서의 작성 일자의 달. 비용을 넣는 달과 상관없음}
 book = m['부가세'] + fee_line['vat']; filed = sum(E['부가세 자료 1월'][k]['부가세'] for k in ev)
-E['부가세 차이'] = dict(회계=book, 신고자료=filed, 차이=filed - book, 까닭='주문 4는 1월에 카드로 냈지만 2월에 배송 완료(10,000원). 주문 1을 카드와 예치금으로 나눠 버린 끝수(−1원)'); assert abs(filed - book - vat(card[4])) <= 2   # 카드와 예치금을 나눠 버린 끝수
+E['부가세 차이'] = dict(회계=book, 신고자료=filed, 차이=filed - book, 까닭='주문 4는 1월에 카드로 냈지만 2월에 배송 완료(10,000원)' + ('. 주문 1을 카드와 예치금으로 나눠 버린 끝수(−1원)' if filed - book != vat(card[4]) else '')); assert abs(filed - book - vat(card[4])) <= 2   # 카드와 예치금을 나눠 버린 끝수
 # 달의 잔액: 앞 달 월말 = 다음 달 월초, 원천과 대조
 bal = defaultdict(int, {'DEPOSIT_LIABILITY': -50000, 'INVENTORY': 420000, 'BANK_DEPOSIT': 10000000}); E['전기'] = {}; E['월말 잔액'] = {}
 for ym, rows in J.items():
