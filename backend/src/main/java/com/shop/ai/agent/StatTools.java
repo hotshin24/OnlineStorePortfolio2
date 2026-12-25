@@ -216,14 +216,14 @@ public class StatTools {
     private AiTool products() {
         return ToolKit.tool("product_stat", "상품 판매 순위. 판매 금액(할인 전)이 큰 순. compare=Y면 줄마다 앞 기간 금액과 차이를, movers에 크게 달라진 것 셋을 준다",
                 period(Param.code("groupBy", "무엇으로 묶을지. 없으면 상품", false, Set.of("STYLE", "CATEGORY", "BRAND")), ToolKit.yes("compare", "앞 기간과 비교하려면 Y"), ToolKit.limit()),
-                "SYS_STAT_PRODUCT", Scope.NONE, false, Set.of("rank", "name", "styleNo", "soldQty", "salesAmt", "canceledQty", "canceledAmt", "previousSalesAmt", "salesAmtDiff", "salesAmtDiffRt", "movers"), ToolKit.MAX_ROWS, c -> {
+                "SYS_STAT_PRODUCT", Scope.NONE, false, Set.of("rank", "name", "styleNo", "soldQty", "returnedQty", "netQty", "salesAmt", "canceledQty", "canceledAmt", "previousSalesAmt", "salesAmtDiff", "salesAmtDiffRt", "movers"), ToolKit.MAX_ROWS, c -> {
             Period p = asked(c, Math.min(MAX_DAYS, props.maxProductDays()));
             String g = Objects.requireNonNullElse(c.code("groupBy"), "STYLE");
             int all = props.productLimitMax();
             List<Map<String, Object>> raw = asked(() -> stats.products(p.from(), p.to(), g, all));
             boolean whole = raw.size() < all;   // 다 읽었을 때만 합계를 말할 수 있다
             Map<String, Object> cond = conditions(p, "groupBy", Map.of("STYLE", "상품", "CATEGORY", "소분류", "BRAND", "브랜드").get(g),
-                    "note", today(p, "수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다." + (whole ? "" : " 상품이 많아 전체 합계는 구하지 않았다.")));
+                    "note", today(p, "판매 수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다. netQty만 취소와 반품을 뺀 수량이다. 취소와 반품은 처리된 날에 들어간다." + (whole ? "" : " 상품이 많아 전체 합계는 구하지 않았다.")));
             Map<Object, Long> before = null, now = null;
             List<Map<String, Object>> movers = null;
             if ("Y".equals(c.code("compare"))) {
@@ -245,7 +245,8 @@ public class StatTools {
             Map<Object, Long> prev = before, cur = now;
             List<Map<String, Object>> rows = raw.stream().limit(c.number("limit", 10)).map(r -> {
                 long amt = num(r.get("orderAmt"));
-                Map<String, Object> m = row("rank", r.get("rank"), "name", r.get("keyNm"), "soldQty", r.get("orderQty"), "salesAmt", amt, "canceledQty", r.get("canceledQty"), "canceledAmt", r.get("canceledAmt"));
+                Map<String, Object> m = row("rank", r.get("rank"), "name", r.get("keyNm"), "soldQty", r.get("orderQty"), "salesAmt", amt, "canceledQty", r.get("canceledQty"), "canceledAmt", r.get("canceledAmt"),
+                        "returnedQty", num(r.get("returnedQty")), "netQty", num(r.get("orderQty")) - num(r.get("canceledQty")) - num(r.get("returnedQty")));
                 if (g.equals("STYLE")) m.put("styleNo", r.get("keyCd"));
                 if (prev != null) {
                     Long b = amount(prev, r.get("keyId")), a = amount(cur, r.get("keyId"));
@@ -254,7 +255,8 @@ public class StatTools {
                 }
                 return m;
             }).toList();
-            Map<String, Object> sum = whole ? row("soldQty", add(raw, "orderQty"), "salesAmt", add(raw, "orderAmt"), "canceledQty", add(raw, "canceledQty"), "canceledAmt", add(raw, "canceledAmt")) : row();
+            Map<String, Object> sum = whole ? row("soldQty", add(raw, "orderQty"), "salesAmt", add(raw, "orderAmt"), "canceledQty", add(raw, "canceledQty"), "canceledAmt", add(raw, "canceledAmt"),
+                    "returnedQty", add(raw, "returnedQty"), "netQty", add(raw, "orderQty") - add(raw, "canceledQty") - add(raw, "returnedQty")) : row();
             if (movers != null) sum.put("movers", movers);
             return new Found(rows, raw.size(), sum, cond);
         });
