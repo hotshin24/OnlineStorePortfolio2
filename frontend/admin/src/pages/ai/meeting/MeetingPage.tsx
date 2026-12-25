@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { AiAnswerView } from "../../../components/ai/AiAnswerView";
+import { AiAnswerView, Execution } from "../../../components/ai/AiAnswerView";
 import { Loading } from "../../../components/ui/Loading";
 import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
@@ -127,6 +127,7 @@ function Report({ run }: { run: AiRun }) {
     <SectionCard title="종합 보고서">
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {missing.join(", ")}. 이 부분에 문제가 없다는 뜻이 아닙니다.</p>}
+        {answer.execution && <Execution e={answer.execution} />}
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI가 고른 차례 · 글은 서버가 옮김"}</span> {answer.text}</p>
         {parts.length > 0 && (
           <section>

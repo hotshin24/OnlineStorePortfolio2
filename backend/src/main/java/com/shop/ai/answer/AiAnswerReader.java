@@ -46,7 +46,7 @@ import java.util.regex.Pattern;
  */
 public class AiAnswerReader {
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
+    static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices", "actions", "imageFeatures", "outfitSet");
     private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"), "actions", Set.of("type", "styleNo"));
     /** 한 답에 할 수 있는 화면 동작 */
@@ -132,7 +132,7 @@ public class AiAnswerReader {
             // 찾은 답이면 마지막 조건으로 찾은 것만, 4개까지: 앞의 넓은 검색에서 고른 상품은 조건에 맞지 않을 수 있다 (AI-107 B)
             Hit hit = found == null ? null : SearchAnswer.hit(found, no);
             if (found != null && (hit == null || products.size() == ProductSearch.SHOWN)) continue;
-            products.add(new Product(no, rules.photo() ? PhotoWords.reason(features, hit == null ? null : hit.colorCd(), found) : reason(no, why, evidence) && !(rules.voice() && VoiceClaims.claims(why)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
+            products.add(new Product(no, rules.photo() ? PhotoWords.reason(features, hit == null ? null : hit.colorCd(), found) : reason(no, why, evidence) && !(rules.voice() ? VoiceClaims.claims(why) : over(why, evidence, rules)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
         }
         boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
         if (unclear) products.clear();
@@ -144,7 +144,7 @@ public class AiAnswerReader {
         OutfitTurn outfits = last(evidence, OutfitTurn.class);
         List<Item> chosen = outfits == null ? null : outfits.sets().get(a.path("outfitSet").asString(""));
         Choices choices = outfits != null && chosen == null && outfits.offer() != null ? outfits.offer() : found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : rules.photo() ? PhotoWords.plain(asked(a.path("choices"), ok, found, search)) : asked(a.path("choices"), ok, found, search);
-        if (choices != null && rules.voice() && VoiceClaims.claims(choices.question())) choices = null;
+        if (choices != null && (rules.voice() ? VoiceClaims.claims(choices.question()) : over(choices.question(), evidence, rules))) choices = null;
         BagPick pick = rules.voice() ? picked(evidence) : null;
         List<Action> actions = rules.voice() ? actions(a.path("actions"), ok, found, pick) : null;
         if (actions == null && rules.voice()) {
@@ -175,19 +175,20 @@ public class AiAnswerReader {
             missing.add("Outfit");
             text = "We couldn't put that outfit together. Please try again.";
         }
+        boolean claimed = !rules.voice() && !text.isEmpty() && over(text, evidence, rules);
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게 (AI-100 A)
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
-        else if (!noFacts && !ok.text(text) || !noFacts && !rules.voice() && over(text, evidence, rules) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {   // 음성은 위에서 서버의 문장으로 바꿨다
+        else if (!noFacts && !ok.text(text) || !noFacts && claimed || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {   // 음성은 위에서 서버의 문장으로 바꿨다
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
-        return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null);
+        return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null, claimed && !rules.forAdmin() ? new AiAnswer.Execution(Executions.NOT_EXECUTED, "Nothing has been added, ordered or changed.", List.of(), List.of()) : null);
     }
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
     private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
-        return Overreach.in(text) || rules.forAdmin() && (Overreach.acted(text) || Overreach.judged(text)
+        return Overreach.in(text) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Overreach.judged(text)
                 || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
     }
 
@@ -363,7 +364,13 @@ public class AiAnswerReader {
     public static Map<String, List<Map<String, Object>>> usedRows(String raw, Map<String, Outcome> evidence) {
         Map<String, List<Map<String, Object>>> out = new java.util.LinkedHashMap<>();
         int left = 50;
-        for (JsonNode t : JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).path("tables")) {
+        JsonNode a;
+        try {
+            a = JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
+        } catch (JacksonException e) {
+            return out;   // 읽을 수 없는 답 대신 서버가 무엇을 조회하지 못했는지만 적은 것
+        }
+        for (JsonNode t : a.path("tables")) {
             Outcome o = evidence.get(t.path("ref").asString());
             if (o == null) continue;
             for (JsonNode r : t.path("rows")) {
@@ -375,7 +382,7 @@ public class AiAnswerReader {
             }
         }
         // 고른 항목의 문장은 그 자료의 줄로 쓴 것이다 (AI-141 B)
-        for (JsonNode p : JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).path("picks")) {
+        for (JsonNode p : a.path("picks")) {
             String ref = p.path("ref").asString(null), no = p.path("styleNo").asString(null);
             Outcome o = ref == null ? null : evidence.get(ref);
             if (o == null || !o.ok()) continue;
@@ -434,7 +441,7 @@ public class AiAnswerReader {
         }
         ok.numbers.add(BigDecimal.valueOf(rows.size()));   // "2건"처럼 고른 줄 수
         String title = t.path("title").asString("").strip();
-        return new Table(ok.text(title) ? title : "", cols.stream().map(c -> rules.labels().getOrDefault(c, c)).toList(), rows, paths.stream().allMatch(java.util.Objects::isNull) ? null : paths);
+        return new Table(ok.text(title) && !Completion.unsupported(title, evidence.values(), rules.labels()) ? title : "", cols.stream().map(c -> rules.labels().getOrDefault(c, c)).toList(), rows, paths.stream().allMatch(java.util.Objects::isNull) ? null : paths);
     }
 
     private static String screen(String code) {

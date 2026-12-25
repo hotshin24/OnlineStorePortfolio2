@@ -14,16 +14,32 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
                        @JsonInclude(JsonInclude.Include.NON_NULL) List<Action> actions, @JsonInclude(JsonInclude.Include.NON_NULL) BagPick.Pending pending,
                        @JsonInclude(JsonInclude.Include.NON_NULL) ImageFeatures imageFeatures,
                        @JsonInclude(JsonInclude.Include.NON_NULL) com.shop.ai.outfit.OutfitState outfit, @JsonInclude(JsonInclude.Include.NON_NULL) Meeting meeting,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) List<AiPhrases.Pick> picks) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) List<AiPhrases.Pick> picks, @JsonInclude(JsonInclude.Include.NON_NULL) Execution execution) {
 
-    public AiAnswer withOutfit(com.shop.ai.outfit.OutfitState o) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, o, meeting, picks); }
+    /**
+     * 이 답이 업무를 바꾸었는지, 무엇을 조회하지 못했는지 (STB-156). 모두 서버가 도구 호출과 조회한 줄에서 만든다: 모델의 글을 옮기지 않는다.
+     * 지금의 도우미는 읽기만 하므로 바꾼 자료는 언제나 없다. COMPLETED는 조회한 기록에 이미 끝나 있던 남의 일을 말한다.
+     *
+     * @param state   NOT_EXECUTED 조회만 함, FAILED 하나도 조회하지 못함, PARTIAL 일부를 조회하지 못함, AWAITING_APPROVAL 사람의 결정이 남음, COMPLETED 조회한 기록이 모두 끝난 일
+     * @param missed  조회하지 못한 자료와 까닭
+     * @param records 답이 고른 줄 가운데 결정을 기다리거나 끝난 것
+     */
+    public record Execution(String state, String text, List<String> missed, List<Done> records) {}
+
+    /** @param state AWAITING_APPROVAL 또는 COMPLETED @param what 번호 @param status 자료에 적힌 상태 @param path 그 기록의 화면, 볼 수 없으면 null */
+    public record Done(String state, String what, String status, @JsonInclude(JsonInclude.Include.NON_NULL) String path) {}
+
+    public AiAnswer withExecution(Execution e) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, picks, e); }
+
+
+    public AiAnswer withOutfit(com.shop.ai.outfit.OutfitState o) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, o, meeting, picks, execution); }
 
     /** 모델이 고른 항목 (AI-141 B). text는 그 항목으로 서버가 쓴 문장이고, 고른 것은 맞게 골랐는지 재려고 함께 둔다 */
-    public AiAnswer withPicks(List<AiPhrases.Pick> p) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, p); }
+    public AiAnswer withPicks(List<AiPhrases.Pick> p) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, actions, pending, imageFeatures, outfit, meeting, p, execution); }
 
     /** 운영 회의실의 보고서 */
     public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts, Search search, Choices choices, Meeting meeting) {
-        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, null, null, null, null, meeting, null);
+        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, null, null, null, null, meeting, null, null);
     }
 
     public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts, Search search, Choices choices) {

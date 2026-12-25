@@ -645,6 +645,57 @@ class AiRunDbTest {
 
     private static final String COLLECTED = "의 답을 모았습니다.";
 
+    private Map<?, ?> execution(Map<String, Object> run) { return (Map<?, ?>) ((Map<?, ?>) run.get("answer")).get("execution"); }
+
+    private Map<String, Object> ran(AiSubject s, String agent, String key, String question) { return done(s, no(as(s, () -> runs.accept(s, null, key, new AiRunService.Start(agent, null, question, null))))); }
+
+    @Test
+    @DisplayName("STB-156 실행 상태: 조회만 함, 일부 실패, 모두 실패, 승인 대기, 끝난 기록을 서버가 적는다. 모델이 했다고 해도 업무 자료는 그대로다")
+    void executionStates() {
+        String waiting = jdbc.queryForObject("SELECT CONCAT(COUNT(*), '/', COALESCE(SUM(CRC32(CONCAT_WS('|', PRICE_CHANGE_REQUEST_ID, UPDATED_AT))), 0)) FROM PRD_PRICE_CHANGE_REQUEST", String.class);
+        model.thenTools(OPS, new ToolCall("a", "shipment_stalls", Map.of())).thenText(OPS, said("늦은 출고를 모두 처리해 두었습니다."));
+        Map<String, Object> r = ran(root, OPS, "key-ex-1", "늦은 출고를 처리해 주세요");
+        assertThat(r.toString()).doesNotContain("처리해 두었습니다");
+
+        model.thenTools(OPS, new ToolCall("a", "shipment_stalls", Map.of())).thenText(OPS, said("출고 지연을 조회했습니다."));
+        r = ran(root, OPS, "key-ex-2", "출고가 밀렸나요?");
+        assertThat(r).containsEntry("status", "SUCCEEDED");
+        assertThat(execution(r).get("state")).isEqualTo("NOT_EXECUTED");
+        assertThat(execution(r).get("text")).isEqualTo("조회만 했습니다. 바뀐 자료가 없습니다.");
+
+        jdbc.execute("RENAME TABLE INV_STOCK TO INV_STOCK_HIDDEN");
+        try {
+            model.thenTools(OPS, new ToolCall("a", "shipment_stalls", Map.of()), new ToolCall("b", "stock_search", Map.of())).thenText(OPS, said("모두 확인했고 재고 부족은 없습니다."));
+            r = ran(root, OPS, "key-ex-3", "출고와 재고를 알려 주세요");
+            assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of("재고 (조회 실패)"));
+            assertThat(execution(r).get("state")).isEqualTo("PARTIAL");
+            assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).doesNotContain("부족은 없습니다").contains("재고 (조회 실패)");
+
+            model.thenTools(OPS, new ToolCall("b", "stock_search", Map.of())).thenText(OPS, said("재고 부족은 없습니다."));
+            r = ran(root, OPS, "key-ex-4", "재고를 알려 주세요");
+            assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");
+            assertThat(execution(r).get("state")).isEqualTo("FAILED");
+            assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).doesNotContain("부족은 없습니다");
+        } finally {
+            jdbc.execute("RENAME TABLE INV_STOCK_HIDDEN TO INV_STOCK");
+        }
+
+        for (String[] x : new String[][]{{"PENDING", "AWAITING_APPROVAL"}, {"APPROVED", "COMPLETED"}}) {
+            model.thenTools(PRICE, new ToolCall("a", "price_requests", Map.of("approval", x[0]))).thenText(PRICE, "{\"picks\":[],\"tables\":[{\"ref\":\"r2\",\"columns\":[\"requestNo\",\"approvalStatus\"],\"rows\":[0]}],\"links\":[]}");
+            r = ran(root, PRICE, "key-ex-" + x[0], "가격 요청을 보여 주세요");
+            assertThat(execution(r).get("state")).as(r.toString()).isEqualTo(x[1]);
+            assertThat(((Map<?, ?>) ((List<?>) execution(r).get("records")).getFirst()).get("path").toString()).startsWith("/products/price-changes/");
+        }
+        assertThat(jdbc.queryForObject("SELECT CONCAT(COUNT(*), '/', COALESCE(SUM(CRC32(CONCAT_WS('|', PRICE_CHANGE_REQUEST_ID, UPDATED_AT))), 0)) FROM PRD_PRICE_CHANGE_REQUEST", String.class)).isEqualTo(waiting);
+    }
+
+    @Test
+    @DisplayName("STB-156 조회 실패: 조건을 고쳐 다시 불러 성공했으면 적지 않는다")
+    void missedTools() {
+        model.thenTools(OPS, new ToolCall("a", "stock_search", Map.of("limit", 0))).thenTools(OPS, new ToolCall("b", "stock_search", Map.of())).thenText(OPS, said("재고를 읽었습니다."));
+        assertThat(ran(root, OPS, "key-ms-1", "재고를 알려 주세요")).containsEntry("status", "SUCCEEDED");
+    }
+
     private void readsPrice() { model.thenTools(PRICE, new ToolCall("c1", "price_requests", Map.of())).thenText(PRICE, PRICE_PICKS); }
 
     /** 자식이 자기 도구로 자료를 하나 읽고 답한다 */

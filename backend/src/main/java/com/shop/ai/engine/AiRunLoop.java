@@ -52,8 +52,16 @@ public class AiRunLoop {
 
     public enum Failure { MODEL_ERROR, MODEL_REFUSED, ANSWER_CUT, SPEND_LIMIT, TOKEN_LIMIT, COST_LIMIT, TIMEOUT, SERVER_STOPPED, CALL_LIMIT, SUBJECT_REVOKED, BAD_REPLY, INTERNAL }
 
-    /** answer = 검사하기 전의 모델 답, evidence = 자료 번호(r2) → 이번 실행의 도구 결과. 둘 다 성공일 때만 있다 */
-    public record Result(End end, Failure failure, String answer, Map<String, Outcome> evidence) {
+    /** 조회하지 못한 도구와 까닭. partly = 같은 도구의 다른 조회는 성공했다 */
+    public record Missed(String tool, AiToolGate.Denial denial, boolean partly) {}
+
+    /**
+     * answer = 검사하기 전의 모델 답, evidence = 자료 번호(r2) → 이번 실행의 도구 결과. 둘 다 성공일 때만 있다.
+     * missed = 끝내 조회하지 못한 것. 모델이 말하지 않아도 서버가 화면에 밝힌다 (STB-156 HX-9)
+     */
+    public record Result(End end, Failure failure, String answer, Map<String, Outcome> evidence, List<Missed> missed) {
+        public Result(End end, Failure failure, String answer, Map<String, Outcome> evidence) { this(end, failure, answer, evidence, List.of()); }
+
         public Result(End end, Failure failure, String answer) { this(end, failure, answer, Map.of()); }
 
         static Result failed(Failure f) { return new Result(End.FAILED, f, null); }
@@ -122,6 +130,7 @@ public class AiRunLoop {
         alias.hide(talk.earlier());   // 앞에서 송장번호라고 적은 값을 먼저 알려 둔다. 그 질문은 모델에 주는 앞선 대화에서 이미 빠졌을 수 있다
         List<Message> messages = new ArrayList<>(List.of(Message.user(alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(question))), image)));
         Map<String, Outcome> evidence = new LinkedHashMap<>();
+        List<Asked> asks = new ArrayList<>();
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
         try {
             while (true) {
@@ -196,7 +205,7 @@ public class AiRunLoop {
                 if (reply.calls().isEmpty()) {
                     if (reply.text() == null || reply.text().isBlank()) return Result.failed(Failure.BAD_REPLY);
                     if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
-                    return gate.stillAlive(subject) ? new Result(End.SUCCEEDED, null, alias.restore(reply.text()), evidence) : Result.failed(Failure.SUBJECT_REVOKED);
+                    return gate.stillAlive(subject) ? new Result(End.SUCCEEDED, null, alias.restore(reply.text()), evidence, missed(asks)) : Result.failed(Failure.SUBJECT_REVOKED);
                 }
                 if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
                 if (reply.calls().stream().map(AiModelClient.ToolCall::id).distinct().count() < reply.calls().size()) return Result.failed(Failure.BAD_REPLY);   // 결과를 어느 요청에 돌려줄지 모른다
@@ -219,6 +228,7 @@ public class AiRunLoop {
                     String sent = alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i), agent.units())))));   // 관리자가 적은 글(요청 제목 등)에 든 번호 (IM-1030)
                     recorder.toolEnded(firstToolSeq + i, o, sent.length());
                     if (o.ok()) evidence.put("r" + (firstToolSeq + i), o);
+                    asks.add(new Asked(o.tool(), c.args() == null ? Map.of() : c.args(), o.denial()));
                     revoked |= o.denial() != null && o.denial().fatal;
                     results.add(new ToolResult(c.id(), !o.ok(), sent));
                 }
@@ -241,6 +251,22 @@ public class AiRunLoop {
             log.error("AI 실행 내부 오류 {} {} {}", agent.code(), e.getClass().getName(), at);
             return Result.failed(Failure.INTERNAL);
         }
+    }
+
+    private record Asked(String tool, Map<String, Object> args, AiToolGate.Denial denial) {}
+
+    /**
+     * 끝내 조회하지 못한 것. 같은 도구를 같은 조건으로 다시 불러 성공했으면 뺀다. 조건을 잘못 적어 거절된 것은 고쳐 불러 성공했으면 뺀다.
+     * 없는 도구를 부른 것은 조회할 자료가 없는 것이라 세지 않는다.
+     */
+    private static List<Missed> missed(List<Asked> asks) {
+        Map<String, Missed> out = new LinkedHashMap<>();
+        for (Asked a : asks) {
+            if (a.denial() == null || a.denial() == AiToolGate.Denial.TOOL) continue;
+            boolean same = asks.stream().anyMatch(b -> b.denial() == null && b.tool().equals(a.tool()) && b.args().equals(a.args())), any = asks.stream().anyMatch(b -> b.denial() == null && b.tool().equals(a.tool()));
+            if (!same && !(any && a.denial() == AiToolGate.Denial.ARGUMENT)) out.putIfAbsent(a.tool(), new Missed(a.tool(), a.denial(), any));
+        }
+        return List.copyOf(out.values());
     }
 
     /**

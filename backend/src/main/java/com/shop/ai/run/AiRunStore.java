@@ -211,7 +211,8 @@ class AiRunStore {
     /** 글을 쓰지 않는 도우미는 고른 항목만 읽고 문장은 서버가 쓴다 (AI-141 B) */
     private static AiAnswer read(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
         com.shop.ai.answer.AiPhrases p = AiCatalog.phrases(def.code());
-        return p == null ? AiAnswerReader.read(result.answer(), given, result.evidence(), rules) : AiAnswerReader.readPicks(result.answer(), result.evidence(), rules, p);
+        AiAnswer a = p == null ? AiAnswerReader.read(result.answer(), given, result.evidence(), rules) : AiAnswerReader.readPicks(result.answer(), result.evidence(), rules, p);
+        return com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, p != null);
     }
 
     private static String cut(String s, int max) { return s == null || s.length() <= max ? s : s.substring(0, max); }
@@ -228,7 +229,10 @@ class AiRunStore {
                 if (answer == null) {
                     end = End.FAILED;
                     failure = Failure.BAD_REPLY;
-                } else answer = keep.apply(answer);
+                } else {
+                    answer = keep.apply(answer);
+                    if (!result.missed().isEmpty()) end = End.PARTIALLY_SUCCEEDED;   // 조회하지 못한 것이 있는데 성공이라고 하지 않는다 (HX-9)
+                }
             }
             if (close(runId, subject, end, failure, answer)) saveEvidence(runId, result);
             return null;
@@ -311,7 +315,7 @@ class AiRunStore {
     AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result) {
         AiAnswer a = result.end() != End.SUCCEEDED ? null
                 : read(def, given, result, new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true));
-        boolean saved = endChild(runId, a != null ? End.SUCCEEDED : result.end() == End.CANCELED ? End.CANCELED : End.FAILED, a != null || result.end() == End.CANCELED ? null : result.end() == End.SUCCEEDED ? Failure.BAD_REPLY : result.failure(), a, () -> { if (a != null) saveEvidence(runId, result); });
+        boolean saved = endChild(runId, a != null ? result.missed().isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED : result.end() == End.CANCELED ? End.CANCELED : End.FAILED, a != null || result.end() == End.CANCELED ? null : result.end() == End.SUCCEEDED ? Failure.BAD_REPLY : result.failure(), a, () -> { if (a != null) saveEvidence(runId, result); });
         return saved ? a : null;
     }
 
