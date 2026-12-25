@@ -37,7 +37,8 @@ public class PromotionBatchService {
             "BUDGET_LEDGER_SUM",        // 예산 예약·사용 누계 = 원장 합계 (사용은 이월분을 더함)
             "BUDGET_RESERVED_ORDER",    // 결제 대기가 아닌 주문의 예산 예약이 풀리지 않음
             "APPROVAL_SELF",            // 등록자나 요청자가 직접 결재
-            "APPROVAL_LAST_ROUND");     // 정책의 결재 상태 = 마지막 회차
+            "APPROVAL_LAST_ROUND",      // 정책의 결재 상태 = 마지막 회차
+            "BUNDLE_SHAPE");            // 함께 구매에만 묶음이 있고, 묶음은 둘 이상이며, 묶음마다 상품이 있음
 
     private final BatchRunner runner;
     private final DailyChecks checks;
