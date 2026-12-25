@@ -620,7 +620,8 @@ CODES = {
                            ('MASTER_PHYSICAL_DELETE', '마스터 물리 삭제', 'Master Physical Delete', '논리 삭제 1년 뒤 물리 삭제 (선행 4)')),
  'VERIFICATION_PURPOSE_CD': vals(('EMAIL_CHANGE', '이메일 변경', 'Email Change', '새 주소로 보냄, 대기값 필수 (회원 C-8)'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '입금자명 숫자 (회원 43-2 C)'),
                                  ('GIFT_RECIPIENT', '선물 받는 사람 확인', 'Gift Recipient', '받는 사람 휴대폰 (주문 OC-111 A)'), ('ADMIN_LOGIN', '관리자 로그인', 'Administrator Login', '2차 인증 (관리자 AD-16)'),
-                                 ('GUEST_ORDER_PASSWORD_RESET', '비회원 주문 조회 비밀번호 재설정', 'Guest Order Password Reset', '주문 휴대폰 (선행 14)')),
+                                 ('GUEST_ORDER_PASSWORD_RESET', '비회원 주문 조회 비밀번호 재설정', 'Guest Order Password Reset', '주문 휴대폰 (선행 14)'),
+                                 ('EMPLOYEE_COMPANY_EMAIL', '임직원 회사 이메일 확인', 'Employee Company Email', '회사 이메일로 보냄. 받을 수 있다는 뜻일 뿐 실제 재직을 다 확인한 것은 아니다 (회원 C-332 A)')),
  'VERIFICATION_CHANNEL_CD': vals(('SMS', '문자', 'SMS', ''), ('EMAIL', '이메일', 'Email', ''), ('ONE_WON_TRANSFER_MEMO', '1원 입금 적요', 'One-Won Transfer Memo', '환불 계좌 1원 인증만 (CK)')),
  'VERIFICATION_TARGET_TYPE_CD': vals(('MEMBER', '회원', 'Member', '이메일 변경, 1원 인증'), ('ADMIN', '관리자', 'Administrator', '관리자 로그인'), ('ORDER', '주문', 'Order', '선물 받는 사람, 비회원 조회')),
  'INVALIDATION_REASON_CD': vals(('RESENT', '다시 보냄', 'Resent', '새 번호를 보내 앞 번호 무효'), ('ATTEMPT_EXCEEDED', '시도 초과', 'Attempt Exceeded', '틀린 횟수가 한도에 닿음'),
@@ -850,8 +851,10 @@ _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_AC
        ('GUEST_ORDER_PASSWORD_RESET', '비회원 조회 비밀번호 재설정', 'Guest Order Password Reset', '2차')]
 # 구현 설정값을 [예]로 (2026-12-13 CM-40 A): 목적 → (유효 시간 분, 설명 끝 문장). 시도 한도는 두 목적 모두 5회
 _VEX = {'ADMIN_LOGIN': ('3', '. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'), 'EMAIL_CHANGE': ('10', '. 값은 구현 IM-245 A 설정값 [예] (CM-40 A)')}
-POLICY = ([(f'VERIFICATION_VALID_PERIOD_{c}' if c in _VEX else f'VERIFICATION_EXPIRY_{c}', f'{k} 인증번호 유효 시간' if c in _VEX else f'인증번호 유효 시간 ({k})', f'Verification Expiry ({e})', _VEX.get(c, ('', ''))[0], c in _VEX, 'MINUTE', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A', '발급 일시 + 이 값 = 만료 일시' + _VEX.get(c, ('', ''))[1], ph) for c, k, e, ph in _VP]
-          + [(f'VERIFICATION_ATTEMPT_LIMIT_{c}', f'{k} 인증번호 확인 시도 한도' if c in _VEX else f'인증 시도 한도 ({k})', f'Verification Attempt Limit ({e})', '5' if c in _VEX else '', c in _VEX, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A, SY-17 A', '발급 때 행에 복사' + _VEX.get(c, ('', ''))[1], ph) for c, k, e, ph in _VP]
+# 2차 목적 3개의 유효 시간 (CM-58 A). 다시 받으면 앞 번호는 무효이고, 틀린 횟수는 다시 받아도 이어서 센다 (12-25 조건)
+_VE2 = {'REFUND_ACCOUNT_ONE_WON': '10', 'GIFT_RECIPIENT': '5', 'GUEST_ORDER_PASSWORD_RESET': '5'}
+POLICY = ([(f'VERIFICATION_VALID_PERIOD_{c}', f'{k} 인증번호 유효 시간' if c in _VEX else f'인증번호 유효 시간 ({k})', f'Verification Expiry ({e})', _VEX.get(c, (_VE2.get(c, ''), ''))[0], c in _VEX, 'MINUTE', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A' + ('' if c in _VEX else ', CM-58 A'), '발급 일시 + 이 값 = 만료 일시' + _VEX.get(c, ('', ''))[1], ph) for c, k, e, ph in _VP]
+          + [(f'VERIFICATION_ATTEMPT_LIMIT_{c}', f'{k} 인증번호 확인 시도 한도' if c in _VEX else f'인증 시도 한도 ({k})', f'Verification Attempt Limit ({e})', '5', c in _VEX, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A, SY-17 A' + ('' if c in _VEX else ', CM-58 A'), '발급 때 행에 복사' + _VEX.get(c, ('', '. 다시 받아도 틀린 횟수를 0으로 되돌리지 않는다'))[1], ph) for c, k, e, ph in _VP]
           + [('VERIFICATION_RESEND_MIN_INTERVAL', '인증번호 다시 보내기 최소 간격', 'Verification Resend Min Interval', '60', True, 'SECOND', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '같은 수신처 해시의 마지막 행 생성 일시부터. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)', '1차'),
              ('VERIFICATION_DAILY_SEND_LIMIT', '수신처별 하루 인증번호 발송 한도', 'Verification Daily Send Limit', '20', True, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '최근 24시간 행 수. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)', '1차'),
              ('VERIFICATION_CODE_RETENTION_PERIOD', '인증번호 보관 기간', 'Verification Row Retention', '7', False, 'DAY', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-19 A, SY-77 A', '사용·무효·만료 뒤', '1차'),
@@ -866,6 +869,10 @@ POLICY = ([(f'VERIFICATION_VALID_PERIOD_{c}' if c in _VEX else f'VERIFICATION_EX
              ('PII_ACCESS_REVIEW_WORK_END_TIME', '접속 기록 점검 업무 종료 시각', 'PII Access Review Work End Time', '20:00', False, 'TIME_OF_DAY', 'TIME', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-70 A', '이 시각 뒤 조회를 업무 시간 밖으로 표시', '1차'),
              ('PII_ACCESS_REVIEW_BULK_DOWNLOAD_SUBJECT_COUNT', '다량 다운로드 기준 정보주체 수', 'Bulk Download Subject Count Threshold', '1000', False, 'PIECE', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-71 A', '대상 정보주체 수가 이 값 이상인 다운로드를 따로 표시(명)', '1차'),
              ('PII_ACCESS_REVIEW_AUTHENTICATION_FAILURE_COUNT', '연속 인증 실패 표시 기준 횟수', 'Consecutive Login Failure Review Threshold', '3', False, 'COUNT', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-72 A', '점검 대상 선정 기준이며 실패 누계가 아니다. 같은 아이디의 로그인·2차 인증 실패가 최종 로그인 성공 없이 이 횟수 이상 이어진 구간을 점검 화면에 표시한다. 잠금 기준보다 낮게 둔다 (SY-72 A, 구현 IM-528 A)', '1차')])
+# 임직원 회사 이메일 확인 (회원 C-332 A, 2026-12-25): 이메일 변경과 같은 10분, 5번. 번호는 늦은 블록 12의 105904~105906 (sys/cmm.py)
+POLICY += [('VERIFICATION_VALID_PERIOD_EMPLOYEE_COMPANY_EMAIL', '인증번호 유효 시간 (임직원 회사 이메일 확인)', 'Verification Expiry (Employee Company Email)', '10', False, 'MINUTE', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A, 회원 C-332 A', '발급 일시 + 이 값 = 만료 일시', '2차'),
+           ('VERIFICATION_ATTEMPT_LIMIT_EMPLOYEE_COMPANY_EMAIL', '인증 시도 한도 (임직원 회사 이메일 확인)', 'Verification Attempt Limit (Employee Company Email)', '5', False, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A, SY-17 A, 회원 C-332 A', '발급 때 행에 복사. 다시 받아도 틀린 횟수를 0으로 되돌리지 않는다', '2차')]
+LATE_FIXED = {('VERIFICATION_PURPOSE', 'EMPLOYEE_COMPANY_EMAIL'): 105904, ('SYSTEM_POLICY', 'VERIFICATION_VALID_PERIOD_EMPLOYEE_COMPANY_EMAIL'): 105905, ('SYSTEM_POLICY', 'VERIFICATION_ATTEMPT_LIMIT_EMPLOYEE_COMPANY_EMAIL'): 105906}
 # CM-51 A (2026-12-13): 구현 설정값 [예](CM-40 A) 6개를 지금 값으로 확정한다
 POLICY = [(r[:4] + (False,) + r[5:9] + (r[9].replace(' 설정값 [예] (CM-40 A)', ' 설정값 (CM-40 A, CM-51 A로 확정)'),) + r[10:]) if ' 설정값 [예] (CM-40 A)' in r[9] else r for r in POLICY]
 import os as _pro, sys as _prs; _prs.path.insert(0, _pro.path.join(_pro.path.dirname(_pro.path.abspath(__file__)), '..', 'util')); import policy_range as _PR  # 허용 범위 (공통코드 CM-56 A, 구현 IM-571 B)
@@ -930,6 +937,7 @@ CODE_PHASE.update({k: '2차' for k in [('VENDOR_TYPE_CD', c) for c in ('PRODUCTI
                    + [('RETIRED_KEY_TYPE_CD', c) for c in ('PURCHASE_ORDER_NO', 'SUPPLIER_PAYMENT_NO')]
                    + [('TARGET_TABLE_NM', t) for t in _SOU_ST] + [('SUBJECT_TYPE_CD', 'SUPPLIER')]})  # SY-66 A, SY-67 A
 CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
+CODE_PHASE[('VERIFICATION_PURPOSE_CD', 'EMPLOYEE_COMPANY_EMAIL')] = '2차'  # 회원 C-332 A
 
 # 3단계 운영 기반 (2026-12-15, 차수 계획 차수-8 A: 값 차수는 기능 차수): 위 줄들은 결정 때 "2차"로 적었다. 차수 계획표(util/phase_plan.py)에 맞춰 3차(마케팅·고객 응대)·4차(공급망·정산) 값을 바꾼다.
 import os as _os2, sys as _sys2; _sys2.path.insert(0, _os2.path.join(_os2.path.dirname(_os2.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP2
