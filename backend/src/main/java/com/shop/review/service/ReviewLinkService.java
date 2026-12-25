@@ -21,6 +21,7 @@ import static com.shop.review.service.ReviewStateService.*;
 
 /** 1차의 처리가 상품평에 미치는 일. 상품평이 없으면 아무것도 잠그지 않고 지나간다 */
 @Service
+@org.springframework.core.annotation.Order(10)
 public class ReviewLinkService implements OrderItemChangeListener, MemberWithdrawalListener {
 
     private final ReviewMapper mapper;

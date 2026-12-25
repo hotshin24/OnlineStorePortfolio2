@@ -257,6 +257,34 @@ class ReviewFlowTest {
         assertThat(monitor.dailyCheck().batchRunStatusCd).isEqualTo("SUCCEEDED");
     }
 
+    @Test
+    @DisplayName("임시조치: 법률 검토 전이라 저절로 다시 보이거나 지우지 않는다. 기한이 지난 뒤 한 달 동안 상품평 작업을 매일 모두 돌려도 상품평·제한·사진 행과 파일이 그대로다 (PM-432 C)")
+    void overdueTempMeasureChangesNothing() {
+        Item i = buy(1);
+        long id = submits.write(i.memberId, i.orderNo, i.orderItemNo, input(5, GOOD), List.of(photo(60, 40)));
+        admin.startRights(id, null, ver(id), NOW.minusHours(1), "상호를 지워 달라는 이메일", HIDER);
+        LocalDateTime end = jdbc.queryForObject("SELECT TEMP_MEASURE_END_AT FROM PRM_REVIEW_MODERATION WHERE REVIEW_MODERATION_ID = ?", LocalDateTime.class, active(id, null));
+        String file = jdbc.queryForObject("SELECT FILE_URL FROM PRM_REVIEW_MEDIA WHERE REVIEW_ID = ?", String.class, id);
+        List<Object> before = rowsOf(id);
+        for (int day = -1; day <= 30; day++) {
+            clock.set(end.toLocalDate().plusDays(day).atTime(9, 15));
+            monitor.tempMeasures();
+            retention.purge();
+            helpful.apply();
+            monitor.dailyCheck();
+        }
+        assertThat(rowsOf(id)).isEqualTo(before);
+        assertThat(statusOf(id)).isEqualTo("HIDDEN");
+        assertThat(storage.read(file)).isNotEmpty();
+    }
+
+    private List<Object> rowsOf(long id) {
+        List<Object> out = new ArrayList<>();
+        for (String t : List.of("PRM_REVIEW", "PRM_REVIEW_MODERATION", "PRM_REVIEW_MEDIA")) out.add(jdbc.queryForList("SELECT * FROM " + t + " WHERE REVIEW_ID = ?", id).stream()
+                .map(r -> r.entrySet().stream().map(e -> e.getKey() + "=" + (e.getValue() instanceof byte[] b ? HexFormat.of().formatHex(b) : e.getValue())).toList()).toList());
+        return out;
+    }
+
     @BeforeEach
     void rows() {
         clock.set(NOW);
@@ -334,7 +362,7 @@ class ReviewFlowTest {
 
     private static MultipartFile photo(int w, int h) {
         try {
-            return new MockMultipartFile("photos", "a.jpg", "image/jpeg", PhotoSanitizerTest.bytes(new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB), "jpeg"));
+            return new MockMultipartFile("photos", "a.jpg", "image/jpeg", com.shop.common.photo.PhotoSanitizerTest.bytes(new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB), "jpeg"));
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }

@@ -1,6 +1,6 @@
-package com.shop.review.photo;
+package com.shop.common.photo;
 
-import com.shop.review.photo.PhotoException.Reason;
+import com.shop.common.photo.PhotoException.Reason;
 import org.springframework.stereotype.Component;
 
 import javax.imageio.*;
@@ -22,7 +22,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 고객 사진 검사와 다시 저장 (PM-412 A, PM-418 A, PM-423). 새 그림으로 다시 그려 촬영 위치, 기기 이름, 뒤에 붙은 숨은 내용이 함께 사라진다.
+ * 고객이 올리는 사진의 검사와 다시 저장. 상품평과 고객센터가 함께 쓴다 (PM-412 A, PM-418 A, PM-423). 새 그림으로 다시 그려 촬영 위치, 기기 이름, 뒤에 붙은 숨은 내용이 함께 사라진다.
  * <ol>
  *   <li>첫 바이트로 JPEG와 PNG만 받는다. 파일 이름과 브라우저가 말한 형식은 보지 않는다.</li>
  *   <li>그림을 풀기 전에 머리 부분의 가로·세로만 읽어 픽셀 수, 한 변의 길이, 비율을 본다. 작은 파일이 아주 큰 그림으로 풀리는 것을 막는다.</li>
