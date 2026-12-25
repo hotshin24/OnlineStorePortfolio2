@@ -415,7 +415,7 @@ class CouponIndependentTest {
         }
         consistent();
         java.util.Map<String, Integer> m = new java.util.TreeMap<>();
-        metrics().forEach(x -> m.merge(x, 1, Integer::sum));
+        metrics().stream().filter(java.util.Objects::nonNull).forEach(x -> m.merge(x, 1, Integer::sum));
         System.out.println("[23] 쿠폰 " + all.size() + "장, 실적 " + m + ", 끝 상태 " + all.stream().collect(java.util.stream.Collectors.groupingBy(c -> c.st, java.util.TreeMap::new, java.util.stream.Collectors.counting())));
         assertThat(m.get("ISSUED_COUPON_CNT")).isEqualTo(all.size());
         assertThat((long) m.getOrDefault("USED_COUPON_CNT", 0)).isEqualTo(used);
@@ -450,7 +450,15 @@ class CouponIndependentTest {
             w.add(() -> outcome(() -> run(() -> orders.restore(base + 5, List.of(b), "ORDER_CANCELED", START))));
             boolean stop = round % 3 != 0;
             if (stop) w.add(() -> outcome(() -> as(7, () -> policies.stop(7, no, 0, "OTHER", null, true, null))));
-            List<String> r = together(w);   // BusinessException이 아닌 오류(교착 등)면 여기서 실패한다
+            List<String> r;
+            try {
+                r = together(w);
+            } catch (Exception e) {
+                String dump = String.valueOf(jdbc.queryForList("SHOW ENGINE INNODB STATUS").getFirst().get("Status"));
+                int at = dump.indexOf("LATEST DETECTED DEADLOCK");
+                throw new AssertionError("교착 " + round + "\n" + (at < 0 ? "기록 없음" : dump.substring(at, Math.min(dump.length(), at + 14_000)).replaceAll("(?m)^ \\d+: len .*\\R", "")), e);
+            }
+            // BusinessException이 아닌 오류(교착 등)면 여기서 실패한다
             assertThat(r.subList(3, 5)).as(r.toString()).satisfies(x -> assertThat(x.stream().filter("OK"::equals).count()).isLessThanOrEqualTo(1));
             consistent();
             if (stop) assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_MEMBER_COUPON c JOIN PRM_DISCOUNT_POLICY p ON p.DISCOUNT_POLICY_ID = c.DISCOUNT_POLICY_ID WHERE p.DISCOUNT_POLICY_NO = ?"
@@ -464,6 +472,8 @@ class CouponIndependentTest {
     void budgetStorm() throws Exception {
         long p1 = create(code("BSTORM1").budget(100_000).build()).policy().discountPolicyId, p2 = create(code("BSTORM2").budget(70_000).build()).policy().discountPolicyId;
         List<Callable<String>> work = new ArrayList<>();
+        java.util.concurrent.locks.ReentrantLock[] orderLock = new java.util.concurrent.locks.ReentrantLock[60];   // 주문 행 잠금 자리
+        java.util.Arrays.setAll(orderLock, x -> new java.util.concurrent.locks.ReentrantLock());
         for (int k = 0; k < 8; k++) {
             int lane = k;
             work.add(() -> {
@@ -471,6 +481,9 @@ class CouponIndependentTest {
                 for (int n = 0; n < 45; n++) {
                     long order = 720_000 + r.nextInt(60);
                     long amt1 = 3_000 + order % 7 * 1_000, amt2 = 2_000 + order % 5 * 1_000;   // 주문마다 금액은 하나
+                    var held = orderLock[(int) (order - 720_000)];
+                    held.lock();
+                    try {
                     switch (r.nextInt(5)) {
                         case 0, 1 -> tx.execute(s -> { budget.reserve(p1, order, amt1, null, START); return budget.reserve(p2, order, amt2, null, START); });
                         case 2 -> run(() -> budget.settle(order, 1, START));
@@ -478,9 +491,14 @@ class CouponIndependentTest {
                         default -> tx.execute(s -> {
                             budget.lockForOrder(order);
                             int q = 1 + r.nextInt(2);
-                            budget.restore(p1, order, order * 10, q, 1_000, "ORDER_RETURNED", START);
-                            return budget.restore(p2, order, order * 10, q, 500, "ORDER_RETURNED", START);
+                            for (long p : new long[]{p1, p2})   // 거절된 할인은 주문에 적히지 않으므로 환원도 없다
+                                if (jdbc.queryForObject("SELECT COUNT(*) FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE DISCOUNT_POLICY_ID = ? AND ORDER_ID = ? AND BUDGET_EVENT_TYPE_CD = 'RESERVED'", Integer.class, p, order) > 0)
+                                    budget.restore(p, order, order * 10, q, p == p1 ? 1_000 : 500, "ORDER_RETURNED", START);
+                            return true;
                         });
+                    }
+                    } finally {
+                        held.unlock();
                     }
                 }
                 return "OK";
@@ -505,6 +523,52 @@ class CouponIndependentTest {
             }
         }
         System.out.println("[23] 예산 원장 " + jdbc.queryForList("SELECT BUDGET_EVENT_TYPE_CD t, COUNT(*) n FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE DISCOUNT_POLICY_ID IN (?, ?) GROUP BY 1", p1, p2));
+    }
+
+    /** 주문 연결(16번 OrderCoupons.paid, ended)이 부르는 순서 그대로: 쿠폰 → 예산. 두 손님이 같은 행사 쿠폰으로 결제한다 */
+    private void twoOrders(String c, boolean pay) throws Exception {
+        clock.set(NOW);
+        long p = create(code(c).budget(1_000_000).build()).policy().discountPolicyId;
+        clock.set(START);
+        long[] member = {1, 3}, coupon = new long[2], order = {730_001, 730_002};
+        for (int k = 0; k < 2; k++) {
+            int i = k;
+            coupon[k] = enter(member[k], c);
+            run(() -> orders.reserve(member[i], order[i], List.of(coupon[i]), START));
+            ok(() -> budget.reserve(p, order[i], 5_000, coupon[i], START));
+            if (!pay) { run(() -> orders.use(order[i], START)); run(() -> budget.settle(order[i], 1, START)); }
+        }
+        java.util.concurrent.CyclicBarrier both = new java.util.concurrent.CyclicBarrier(2);
+        List<Callable<String>> work = new ArrayList<>();
+        for (int k = 0; k < 2; k++) {
+            int i = k;
+            work.add(() -> {
+                try {
+                    return tx.execute(s -> {
+                        if (pay) orders.use(order[i], START); else orders.restore(order[i], List.of(coupon[i]), "ORDER_RETURNED", START);
+                        try { both.await(5, TimeUnit.SECONDS); } catch (Exception e) { /* 한쪽이 앞에서 기다리면 그대로 이어 간다 */ }
+                        if (pay) budget.settle(order[i], 1, START); else budget.restore(p, order[i], order[i] * 10, 1, 5_000, "ORDER_RETURNED", START);
+                        return "OK";
+                    });
+                } catch (org.springframework.dao.DeadlockLoserDataAccessException e) {
+                    return "교착";
+                }
+            });
+        }
+        assertThat(together(work)).containsOnly("OK");
+        assertThat(sums(p)).startsWith(pay ? "0/10000/" : "0/0/");
+    }
+
+    @Test
+    @DisplayName("[23] 예산이 있는 행사의 쿠폰으로 두 손님이 동시에 결제해도 교착이 없다 (쿠폰 사용 → 예산 확정)")
+    void paidTogether() throws Exception {
+        twoOrders("PAYPAIR", true);
+    }
+
+    @Test
+    @DisplayName("[23] 예산이 있는 행사의 쿠폰을 쓴 두 주문을 동시에 반품해도 교착이 없다 (쿠폰 복원 → 예산 환원)")
+    void returnedTogether() throws Exception {
+        twoOrders("BACKPAIR", false);
     }
 
     // ---- 도우미 (20번의 것과 같다)
