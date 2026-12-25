@@ -584,15 +584,46 @@ class ReviewFlowTest {
         writtenPolicy(500, null);
         write(a);
         write(b);
-        String no = "'C20261206-900000'";
-        clone("CLM_CLAIM", "CLAIM_ID = 1", Map.of("CLAIM_ID", "" + b.orderItemId, "CLAIM_NO", no, "REQUEST_GROUP_NO", no, "ORDER_ID", "" + b.orderItemId, "MEMBER_ID", "" + b.memberId, "FAULT_PARTY_CD", "'SELLER'"));
-        clone("CLM_CLAIM_ITEM", "CLAIM_ID = 1 ORDER BY CLAIM_ITEM_ID LIMIT 1", Map.of("CLAIM_ITEM_ID", "" + b.orderItemId, "CLAIM_ID", "" + b.orderItemId, "ORDER_ITEM_ID", "" + b.orderItemId, "CUSTOMER_REASON_CD", "'DEFECTIVE'",
-                "CONFIRMED_REASON_CD", "'DEFECTIVE'"));
+        claimed(b, "C20261206-900000", "DEFECTIVE");
         returned(a, 0);
         returned(b, 0);
         returned(a, 0);
         assertThat(points.balance(a.memberId)).isZero();
         assertThat(points.balance(b.memberId)).isEqualTo(500);
+    }
+
+    /** 불량으로 신청한 반품. confirmed: 검수가 정한 최종 사유 */
+    private void claimed(Item i, String claimNo, String confirmed) {
+        String no = "'" + claimNo + "'";
+        clone("CLM_CLAIM", "CLAIM_ID = 1", Map.of("CLAIM_ID", "" + i.orderItemId, "CLAIM_NO", no, "REQUEST_GROUP_NO", no, "ORDER_ID", "" + i.orderItemId, "MEMBER_ID", "" + i.memberId, "FAULT_PARTY_CD", "'SELLER'"));
+        clone("CLM_CLAIM_ITEM", "CLAIM_ID = 1 ORDER BY CLAIM_ITEM_ID LIMIT 1", Map.of("CLAIM_ITEM_ID", "" + i.orderItemId, "CLAIM_ID", "" + i.orderItemId, "ORDER_ITEM_ID", "" + i.orderItemId, "CUSTOMER_REASON_CD", "'DEFECTIVE'",
+                "CONFIRMED_REASON_CD", "'" + confirmed + "'"));
+    }
+
+    @Test
+    @DisplayName("적립: 구매 확정 전에 회사 잘못으로 모두 반품하면 그때 한 번 확정한다. 신청이 아니라 검수가 정한 사유를 보고, 뒤에 고객 사정으로 바뀌면 한 번만 거둔다 (PM-201 A, D23-62)")
+    void rewardReturnBeforeConfirm() {
+        Item a = buy(1), b = buy(2);
+        writtenPolicy(500, null);
+        waitForConfirm(a);
+        waitForConfirm(b);
+        long kept = write(a), taken = write(b);
+        claimed(a, "C20261206-900000", "DEFECTIVE");
+        claimed(b, "C20261206-900001", "SIMPLE_CHANGE_OF_MIND");
+        for (int again = 0; again < 2; again++) {
+            returned(a, 0);
+            returned(b, 0);
+            assertThat(points.balance(a.memberId)).isEqualTo(500);
+            assertThat(points.balance(b.memberId)).isZero();
+        }
+        assertThat(rewardsOf(kept)).containsExactly("REVIEW_WRITTEN 500 0 GRANTED");
+        assertThat(rewardsOf(taken)).containsExactly("REVIEW_WRITTEN 500 500 REVOKED");
+        jdbc.update("UPDATE CLM_CLAIM_ITEM SET CONFIRMED_REASON_CD = 'SIMPLE_CHANGE_OF_MIND' WHERE CLAIM_ITEM_ID = ?", a.orderItemId);
+        returned(a, 0);
+        returned(a, 0);
+        assertThat(points.balance(a.memberId)).isZero();
+        assertThat(rewardsOf(kept)).containsExactly("REVIEW_WRITTEN 500 500 REVOKED");
+        assertThat(violations(NOW)).isEmpty();
     }
 
     @Test
