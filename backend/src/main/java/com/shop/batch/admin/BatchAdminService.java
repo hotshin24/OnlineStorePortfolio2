@@ -1,9 +1,11 @@
 package com.shop.batch.admin;
 
+import com.shop.common.persistence.DbErrors;
 import com.shop.batch.BatchJobs;
 import com.shop.batch.BatchLaunch;
 import com.shop.batch.BatchMapper;
 import com.shop.batch.BatchMonitorService;
+import com.shop.batch.BatchPolicy;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.admin.BatchViews.Accepted;
 import com.shop.batch.admin.BatchViews.JobView;
@@ -23,6 +25,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -52,6 +55,7 @@ public class BatchAdminService {
             Map.entry("MBR_PII_PURGE", "MBR_PII_PURGE_RUN"),
             Map.entry("SYS_ADMIN_RETENTION_PURGE", "SYS_ADMIN_RETENTION_PURGE_RUN"),
             Map.entry("SYS_ADMIN_RETIRED_PII_PURGE", "SYS_ADMIN_RETIRED_PII_PURGE_RUN"),
+            Map.entry("SYS_AI_RETENTION_PURGE", "SYS_AI_RETENTION_PURGE_RUN"),
             Map.entry("SYS_NOTIFICATION_PURGE", "SYS_NOTIFICATION_PURGE_RUN"),
             Map.entry("SYS_RETENTION_PURGE", "SYS_RETENTION_PURGE_RUN"),
             Map.entry("SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_AGGREGATE_RUN"),
@@ -85,14 +89,16 @@ public class BatchAdminService {
     private final BatchJobs jobs;
     private final ThreadPoolTaskExecutor executor;
     private final Clock clock;
+    private final BatchPolicy policy;
 
     public BatchAdminService(BatchAdminMapper mapper, BatchMapper batch, BatchJobs jobs,
-                             @Qualifier("batchManualExecutor") ThreadPoolTaskExecutor executor, Clock clock) {
+                             @Qualifier("batchManualExecutor") ThreadPoolTaskExecutor executor, Clock clock, BatchPolicy policy) {
         this.mapper = mapper;
         this.batch = batch;
         this.jobs = jobs;
         this.executor = executor;
         this.clock = clock;
+        this.policy = policy;
     }
 
     // ---------------------------------------------------------------- 조회
@@ -106,6 +112,18 @@ public class BatchAdminService {
             j.lastRun = last.get(j.batchJobId);
         }
         return list;
+    }
+
+    /** 돌아야 할 때가 지났는데 시작하지 않았는가. 배치 감시의 빠진 실행과 같은 기준이다: 마지막 시작(그 뒤 다시 켰으면 켠 때) + 기대 간격 + 여유. 시작한 적이 없으면 말할 수 없어 거짓이다 (구현 IM-1093) */
+    public boolean overdue(JobView j) { return overdue(j, policy.monitor().missedRunMargin(), LocalDateTime.now(clock)); }
+
+    /** 검증 전용 줄에서 차례로 도는 작업. 하나가 도는 동안 나머지는 기다린다 (STB-56) */
+    public java.util.Set<String> checkLine() { return jobs.checkCodes(); }
+
+    static boolean overdue(JobView j, java.time.Duration margin, LocalDateTime now) {
+        if (j.lastRun == null || j.expectedIntervalMinuteCnt == null || !"Y".equals(j.useYn)) return false;
+        LocalDateTime base = j.useStatusChangedAt != null && j.useStatusChangedAt.isAfter(j.lastRun.startedAt) ? j.useStatusChangedAt : j.lastRun.startedAt;
+        return base.plusMinutes(j.expectedIntervalMinuteCnt).plus("Y".equals(j.piiPurgeYn) ? java.time.Duration.ZERO : margin).isBefore(now);
     }
 
     /** 운영 칸 담당 관리자 고를 값: 사용 중 관리자 (구현 IM-719 A) */
@@ -124,6 +142,15 @@ public class BatchAdminService {
 
     /** 실행 이력. 기간은 시작 일시 기준, 기본 최근 7일·최대 92일, 쪽 번호 1부터 (IM-436 A) */
     public RunPage runs(String jobCd, String status, LocalDate from, LocalDate to, Integer page, Integer size) {
+        return runs(jobCd, status, from, to, page, size, null, null, null);
+    }
+
+    /** 실행 이력에 resultJobs 작업의 결과 요약을 함께 준다. onlyThose면 그 작업들의 실행만. statuses가 null이면 상태를 거르지 않는다 (구현 IM-1092) */
+    public RunPage runsWithResult(String jobCd, Collection<String> statuses, LocalDate from, LocalDate to, Integer page, Integer size, Collection<String> resultJobs, boolean onlyThose) {
+        return runs(jobCd, null, from, to, page, size, resultJobs, onlyThose ? resultJobs : null, statuses);
+    }
+
+    private RunPage runs(String jobCd, String status, LocalDate from, LocalDate to, Integer page, Integer size, Collection<String> resultJobs, Collection<String> onlyJobs, Collection<String> statuses) {
         LocalDate today = today();
         LocalDate t = to == null ? today : to;
         LocalDate f = from == null ? t.minusDays(DEFAULT_DAYS - 1) : from;
@@ -134,7 +161,8 @@ public class BatchAdminService {
         if (p < 1 || s < 1 || s > PAGE_MAX)
             throw new BusinessException(ErrorCode.BATCH_QUERY_INVALID, "쪽 번호는 1부터, 쪽 크기는 1~" + PAGE_MAX + "입니다.");
         LocalDateTime fromAt = f.atStartOfDay(), toAt = t.plusDays(1).atStartOfDay();
-        return new RunPage(p, s, mapper.countRuns(jobCd, status, fromAt, toAt), mapper.findRuns(jobCd, status, fromAt, toAt, (p - 1) * s, s));
+        return new RunPage(p, s, mapper.countRuns(jobCd, status, fromAt, toAt, onlyJobs, statuses),
+                mapper.findRuns(jobCd, status, fromAt, toAt, (p - 1) * s, s, resultJobs, onlyJobs, statuses));
     }
 
     public RunView run(long runId) {
@@ -269,7 +297,7 @@ public class BatchAdminService {
                 BatchRunner.withLaunch(launch, () -> jobs.run(j.jobCd));
             }
         } catch (RuntimeException e) {
-            log.error("배치 {} {} 실행 오류", j.jobCd, launch.triggerCd(), e);
+            log.error("배치 {} {} 실행 오류", j.jobCd, launch.triggerCd(), DbErrors.forLog(e));
         }
     }
 
