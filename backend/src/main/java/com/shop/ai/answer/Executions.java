@@ -63,12 +63,18 @@ public final class Executions {
         if (ok.stream().anyMatch(o -> com.shop.ai.tool.AiSeen.count(o) > 0)) return a;
         if (!ok.isEmpty()) {   // 조회는 끝났고 0건: 정상이지만 말할 수 있는 것은 없다는 것뿐이다
             boolean partly = a.execution() != null && !a.execution().missed().isEmpty();
-            return new AiAnswer("조회한 조건에 해당하는 자료가 없습니다 (0건)." + (partly ? " 확인하지 못한 자료: " + String.join(", ", a.execution().missed()) + ". " + NOT_FINE : ""), List.of(), a.links(), List.of(), List.of(), List.of(), a.sources(), a.missingParts()).withExecution(a.execution());
+            return new AiAnswer(none(ok) + (partly ? " 확인하지 못한 자료: " + String.join(", ", a.execution().missed()) + ". " + NOT_FINE : ""), List.of(), a.links(), List.of(), List.of(), List.of(), a.sources(), a.missingParts()).withExecution(a.execution());
         }
         List<String> missed = a.execution() == null ? List.of() : a.execution().missed();
         String why = missed.isEmpty() ? "자료를 조회하지 않고 답했습니다" : String.join(", ", missed);
         return new AiAnswer("이 부분은 확인하지 못했습니다: " + why + ". " + NOT_FINE, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), missed.isEmpty() ? List.of("조회한 자료 없음") : missed)
                 .withExecution(new Execution(FAILED, "자료를 조회하지 못했습니다. 바뀐 자료가 없습니다.", missed, List.of()));
+    }
+
+    private static String none(List<Outcome> read) {
+        boolean waiting = read.stream().allMatch(o -> o.tool().equals("price_requests") && o.args() != null && "PENDING".equals(o.args().get("approval")) && o.args().get("styleNo") == null);
+        if (!waiting) return "조회한 조건에 해당하는 자료가 없습니다 (0건).";
+        return (read.stream().allMatch(o -> o.brands() == null || o.brands().all()) ? "" : "담당 브랜드에 ") + "결재를 기다리는 할인 요청이 없습니다.";
     }
 
     /** 부분의 실행 상태를 모은 회의실의 상태 */
