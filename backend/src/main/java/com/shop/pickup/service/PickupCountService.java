@@ -149,15 +149,17 @@ public class PickupCountService {
         return l.lossPickupWaybillAccidentId != null || l.damagePickupWaybillAccidentId != null ? "배송 사고에 이어진 상품입니다." : null;
     }
 
-    /** 부족한 수량을 원인별로 나눈다. 합이 부족 수량과 같아야 한다 (DC-247 A) */
+    /** 부족한 수량을 원인별로 나눈다. 합이 부족 수량과 같아야 한다 (DC-247 A) @param basis 판단 근거. 통째로 분실된 박스의 철회한 상품이면 꼭 적는다 */
     @Transactional
-    public PickupResult resolve(long waybillId, long itemId, int courierLostQty, int notPackedQty, int otherBoxQty, long rowVersion, long adminId) {
+    public PickupResult resolve(long waybillId, long itemId, int courierLostQty, int notPackedQty, int otherBoxQty, String basis, long rowVersion, long adminId) {
         LocalDateTime now = now();
         Locked k = locks.byWaybill(waybillId, true);
         Waybill w = k.waybill(waybillId);
         Line l = line(k, waybillId, itemId);
         PickupRequestService.version(l.rowVer, rowVersion, itemId);
         stop(resolveBlocked(k, w, l));
+        boolean withdrawn = k.withdrawn(itemId);
+        if (withdrawn) PickupRequestService.reason(basis);
         if (courierLostQty < 0 || notPackedQty < 0 || otherBoxQty < 0 || courierLostQty > l.bookedQty || notPackedQty > l.bookedQty || otherBoxQty > l.bookedQty
                 || courierLostQty + notPackedQty + otherBoxQty != l.shortageQty()) throw PickupRequestService.invalid("원인별 수량의 합이 부족한 " + l.shortageQty() + "개와 같아야 합니다.");
         l.courierLostQty = courierLostQty;
@@ -166,13 +168,15 @@ public class PickupCountService {
         l.differenceResolvedAt = now;
         l.differenceResolvedByAdminUserId = adminId;
         sync.write(l);
-        sync.apply(k, now, Cause.admin(null, waybillId));
+        if (withdrawn) closeCheck(k, k.request(k.item(itemId).pickupRequestId), now);
+        sync.apply(k, now, Cause.admin(basis == null || basis.isBlank() ? null : basis.strip(), waybillId));
         return PickupResult.of(k, w.pickupId);
     }
 
     static String resolveBlocked(Locked k, Waybill w, Line l) {
         if (l.countedQty == null) return "아직 세지 않은 상품입니다.";
         if (l.shortageQty() == 0) return "부족한 수량이 없습니다.";
+        if (k.withdrawn(l.pickupRequestItemId)) return l.differenceResolvedAt != null ? "이미 정했습니다." : null;
         if (k.closed(l.pickupRequestItemId)) return "끝난 회수입니다.";
         return l.lossPickupWaybillAccidentId != null ? "배송 사고에 이어진 상품입니다." : null;
     }
@@ -190,10 +194,12 @@ public class PickupCountService {
             l.countMethodCd = "BOX_LOST";
             l.countedAt = now;
             l.countedByAdminUserId = adminId;
-            if (k.withdrawn(l.pickupRequestItemId)) l.notPackedQty = l.bookedQty;   // 철회한 상품은 넣지 않은 것으로 본다 [제안, 사용자 답 대기]. 답이 다르면 이 줄만 바꾼다
-            else l.courierLostQty = l.bookedQty;
-            l.differenceResolvedAt = now;
-            l.differenceResolvedByAdminUserId = adminId;
+            // 철회한 상품이 이 박스에 들어 있었는지는 알 수 없다. 예외 처리함에 올리고 사람이 증거를 보고 고른다 (DC-271 A에 이은 답, 2026-12-25 08:26)
+            if (!k.withdrawn(l.pickupRequestItemId)) {
+                l.courierLostQty = l.bookedQty;
+                l.differenceResolvedAt = now;
+                l.differenceResolvedByAdminUserId = adminId;
+            }
             sync.write(l);
         }
         sync.write(w);
@@ -222,13 +228,16 @@ public class PickupCountService {
         i.excessHandledByAdminUserId = adminId;
         i.dirty = true;
         Request r = k.request(requestId);
-        if (r.pickupRequestStatusCd.equals("CANCELED") && r.pickupManualCheckReasonCd != null && r.manualCheckResolvedAt == null
-                && k.itemsOf(requestId).stream().noneMatch(PickupSync::excessOpen)) {
-            r.manualCheckResolvedAt = now;
-            r.dirty = true;
-        }
+        if (r.pickupRequestStatusCd.equals("CANCELED")) closeCheck(k, r, now);
         sync.apply(k, now, Cause.NONE);
         return PickupResult.of(k, k.request(requestId).currentPickupId);
+    }
+
+    /** 철회한 상품에 남은 일이 없으면 예외를 닫는다 */
+    private static void closeCheck(Locked k, Request r, LocalDateTime now) {
+        if (r.pickupManualCheckReasonCd == null || r.manualCheckResolvedAt != null || PickupSync.withdrawnOpen(k, r)) return;
+        r.manualCheckResolvedAt = now;
+        r.dirty = true;
     }
 
     static String excessBlocked(Locked k, Item i) {
