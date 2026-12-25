@@ -87,7 +87,7 @@ public interface PgSettlementMapper {
 
     class ExternalFile extends Audited {
         public long externalFileId;
-        public Long externalVendorId;
+        public Long externalVendorId, uploadedByAdminUserId;
         public String externalFileTypeCd, externalFileStatusCd, fileNm, collectionRouteCd, vendorNm;
         @com.fasterxml.jackson.annotation.JsonIgnore public String fileUrl;
         @com.fasterxml.jackson.annotation.JsonIgnore public byte[] fileHash;

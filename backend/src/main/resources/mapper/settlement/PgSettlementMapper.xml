@@ -29,9 +29,9 @@
 
     <insert id="insertFile" useGeneratedKeys="true" keyProperty="externalFileId">
         INSERT INTO SCM_SETTLEMENT_EXTERNAL_FILE (EXTERNAL_FILE_TYPE_CD, EXTERNAL_VENDOR_ID, PERIOD_START_DT, PERIOD_END_DT, FILE_SN, EXTERNAL_FILE_STATUS_CD, FILE_NM, FILE_HASH, FILE_URL,
-               LINE_CNT, TOTAL_AMT, COLLECTION_ROUTE_CD, RECEIVED_AT, LOADED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+               LINE_CNT, TOTAL_AMT, COLLECTION_ROUTE_CD, UPLOADED_BY_ADMIN_USER_ID, RECEIVED_AT, LOADED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{externalFileTypeCd}, #{externalVendorId}, #{periodStartDt}, #{periodEndDt}, #{fileSn}, #{externalFileStatusCd}, #{fileNm}, #{fileHash}, #{fileUrl},
-               #{lineCnt}, #{totalAmt}, #{collectionRouteCd}, #{receivedAt}, #{loadedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+               #{lineCnt}, #{totalAmt}, #{collectionRouteCd}, #{uploadedByAdminUserId}, #{receivedAt}, #{loadedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="updateFileStatus">

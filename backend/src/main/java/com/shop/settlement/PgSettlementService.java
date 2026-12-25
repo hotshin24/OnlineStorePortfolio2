@@ -180,7 +180,7 @@ public class PgSettlementService {
         if (end.isAfter(LocalDate.now(clock))) throw invalid("아직 오지 않은 날의 자료는 올릴 수 없습니다.");
         List<PgTransaction> rows = parse(body, start, end);
         byte[] hash = sha256(body);
-        long id = tx.execute(s -> save(vendorId, start, end, name(fileName), body, hash, rows));
+        long id = tx.execute(s -> save(adminId, vendorId, start, end, fileName(fileName), body, hash, rows));
         try {
             reconcile(id, adminId);
         } catch (RuntimeException e) {
@@ -189,7 +189,7 @@ public class PgSettlementService {
         return id;
     }
 
-    private long save(long vendorId, LocalDate start, LocalDate end, String fileName, byte[] body, byte[] hash, List<PgTransaction> rows) {
+    private long save(long adminId, long vendorId, LocalDate start, LocalDate end, String fileName, byte[] body, byte[] hash, List<PgTransaction> rows) {
         if (mapper.findPgVendorCd(vendorId) == null) throw invalid("사용 중인 PG 업체가 아닙니다.");
         names.lock(List.of("SETTLEMENT_PG_FILE:" + vendorId));
         ExternalFile before = mapper.findFileByHash(hash);
@@ -222,6 +222,7 @@ public class PgSettlementService {
         f.lineCnt = rows.size();
         f.totalAmt = rows.stream().mapToLong(r -> r.payoutAmt).sum();
         f.collectionRouteCd = "ADMIN_UPLOAD";
+        f.uploadedByAdminUserId = adminId;
         f.receivedAt = f.loadedAt = now;
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
@@ -442,12 +443,12 @@ public class PgSettlementService {
         return Long.parseLong(n);
     }
 
-    private static String name(String n) {
+    static String fileName(String n) {
         String s = n == null || n.isBlank() ? "pg.xlsx" : n.strip().replaceAll("[\\p{Cntrl}/\\\\]", "_");
         return s.length() <= 255 ? s : s.substring(s.length() - 255);
     }
 
-    private static byte[] sha256(byte[] b) {
+    static byte[] sha256(byte[] b) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(b);
         } catch (NoSuchAlgorithmException e) {
