@@ -189,6 +189,26 @@ class PointLedgerServiceTest {
     }
 
     @Test
+    @DisplayName("사진 삭제 때 환불에서 뺀 금액은 새 적립금이 생긴 뒤 상품평을 지워도 다시 거두지 않는다")
+    void clawbackAfterRefundDeduction() {
+        long a = grant("PHOTO", "OTHER", 500, TODAY.plusDays(1));
+        run(() -> { points.reserveUse(m, ORDER, 400); points.confirmUse(ORDER); });
+        lapse(a);
+        assertThat(claw(a, "PHOTO", 200)).isEqualTo(new Clawback(null, 0, 100));
+
+        long b = grant("NEW", "OTHER", 500, NEXT_YEAR);
+        assertThat(points.previewClawbackTo(a, 500, 100, 0)).isEqualTo(new Clawback(null, 300, 0));
+        assertThat(left(b)).isEqualTo(500);
+        Clawback result = tx(() -> points.clawbackTo(a, "DELETED", 500, 100, null, null));
+        assertThat(result.takenAmt()).isEqualTo(300);
+        assertThat(result.shortageAmt()).isZero();
+        assertThat(tx(() -> points.clawbackTo(a, "DELETED", 500, 100, null, null))).isEqualTo(result);
+        assertThat(points.previewClawbackTo(a, 500, 100, 0)).isEqualTo(new Clawback(null, 0, 0));
+        assertThat(left(b)).isEqualTo(200);
+        assertThat(points.lapsed(b)).isZero();
+    }
+
+    @Test
     @DisplayName("PYC-256 B의 표 7줄: 받음, 씀, 사라짐, 남음마다 거두는 금액. 소멸 작업 전과 뒤가 같고 미리 본 것과 같으며, 사라진 금액은 모자란 금액이 아니다")
     void clawbackTable() {
         //            받음    씀   사라짐  합계   거둠

@@ -48,7 +48,6 @@ public interface PointLedgerMapper {
 
     long sumSpendable(@Param("memberId") long memberId, @Param("today") LocalDate today);
 
-    /** 그 적립에서 이미 거둔 금액 (양수). exceptKey의 행은 뺀다 */
     /** 이 적립과 여기서 나온 건(기한을 늘려 다시 준 것, 계정 합치기로 옮긴 것)에서 쓰지 못하고 사라진 금액. 소멸 작업이 아직 돌지 않았어도 기한이 지났으면 센다 */
     long sumLapsed(@Param("accrualId") long accrualId, @Param("today") LocalDate today);
 
