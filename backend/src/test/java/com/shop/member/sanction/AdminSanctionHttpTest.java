@@ -70,6 +70,7 @@ class AdminSanctionHttpTest {
 
     @AfterEach
     void restore() {
+        jdbc.update("UPDATE SYS_VERIFICATION_CODE SET CREATED_AT = CREATED_AT - INTERVAL 2 MINUTE");   // 뒤 시험이 같은 관리자로 바로 로그인할 수 있게
         jdbc.update("DELETE h FROM SYS_STATUS_HIST h JOIN MBR_SANCTION s ON s.SANCTION_ID = h.TARGET_ROW_ID WHERE h.TARGET_TABLE_NM = 'MBR_SANCTION' AND s.MEMBER_ID = ?", MEMBER);
         jdbc.update("DELETE FROM MBR_SANCTION WHERE MEMBER_ID = ?", MEMBER);
         jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE' WHERE MEMBER_ID = ?", MEMBER);

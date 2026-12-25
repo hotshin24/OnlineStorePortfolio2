@@ -88,6 +88,7 @@ class WishlistAndAlertTest {
 
     @AfterEach
     void restore() {
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD IN ('MBR_PRODUCT_NOTIFICATION_SEND', 'MBR_PRODUCT_NOTIFICATION_PURGE')");
         jdbc.update("DELETE FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE PRODUCT_NOTIFICATION_REQUEST_ID > ?", maxAlert);
         jdbc.update("DELETE FROM MBR_WISHLIST_ITEM WHERE WISHLIST_ITEM_ID > ?", maxWish);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? ORDER BY NOTIFICATION_SEND_ID DESC", maxSend);
@@ -308,6 +309,25 @@ class WishlistAndAlertTest {
     }
 
     @Test
+    @DisplayName("앞 신청자가 정지 중이면 건너뛰고 다음 사람에게 보낸다. 정지가 풀리면 다음 입고 때 받는다 (23번이 찾음)")
+    void suspendedDoesNotBlock() throws Exception {
+        List<Member> ms = new ArrayList<>();
+        List<Long> ids = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            ms.add(join());
+            ids.add(request(ms.get(i)));
+        }
+        for (int i = 0; i < 5; i++) jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'SUSPENDED' WHERE MEMBER_ID = ?", ms.get(i).id());
+        arrive(1, 4);
+        assertThat(batch.sendRestock(SKU)).isEqualTo(2);
+        assertThat(ids).extracting(this::status).containsExactly("WAITING", "WAITING", "WAITING", "WAITING", "WAITING", "SEND_REQUESTED", "SEND_REQUESTED");
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE' WHERE MEMBER_ID = ?", ms.get(0).id());
+        arrive(1, 4);
+        batch.sendRestock(SKU);
+        assertThat(status(ids.get(0))).isEqualTo("SEND_REQUESTED");
+    }
+
+    @Test
     @DisplayName("발송을 켜지 않으면 한 건도 보내지 않는다")
     void disabled() throws Exception {
         long id = request(join());
@@ -448,7 +468,7 @@ class WishlistAndAlertTest {
         wishes.add(m.id(), SalesChannel.PC, COLOR, new WishlistService.Input("PRODUCT_LIST", null, null));
         arrive(5, 5);
         batch.sendRestock(SKU);
-        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_REQUESTED_AT = ?, WITHDRAWAL_SCHEDULED_AT = ?, WITHDRAWAL_REASON_CD = 'LOW_USAGE' WHERE MEMBER_ID = ?",
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_REQUESTED_AT = ?, WITHDRAWAL_SCHEDULED_AT = ?, WITHDRAWAL_TYPE_CD = 'SELF', WITHDRAWAL_REASON_CD = 'LOW_USAGE' WHERE MEMBER_ID = ?",
                 now().minusDays(8), now().minusMinutes(1), m.id());
         call(put(WISH + "/4"), m, "{\"source\":\"PRODUCT_LIST\"}", 403);
         call(post(ALERTS), m, restock(8, "PRODUCT_DETAIL"), 403);
