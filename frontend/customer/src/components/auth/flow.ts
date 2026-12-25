@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { MouseEvent } from "react";
+import { afterSignIn } from "@/lib/paying";
 import { useShell } from "@/components/layout/ShellProvider";
 
 // 로그인·가입이 끝난 뒤와 서로 오갈 때의 동작 (구현 IM-467 A).
@@ -18,8 +19,9 @@ export function useAuthFlow(modal: boolean, next: string | null) {
     finish() {
       if (modal) {
         closeAuth();
-        if (next) router.push(next);
-      } else router.push(next ?? "/");
+        const to = afterSignIn(next);
+        if (to) router.push(to);
+      } else router.push(afterSignIn(next) ?? "/");
     },
     /** 로그인 ↔ 가입 링크: 팝업이면 같은 자리에서 바꾸고, 쪽이면 주소로 이동 */
     switchProps(mode: "login" | "join") {

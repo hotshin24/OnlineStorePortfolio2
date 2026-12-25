@@ -7,7 +7,7 @@ import { mediaSrc } from "@/config/site";
 import type { ApiError } from "@/lib/auth";
 import { lookupOrder, type OrderLookup } from "@/lib/order";
 import { ITEM_STATUS, ORDER_STATUS, ymd } from "@/lib/orderStatus";
-import { useSession } from "@/components/layout/session";
+import { useMemberSeq, useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import { Field } from "@/components/ui/Field";
 import account from "@/components/account/Account.module.css";
@@ -34,7 +34,12 @@ function check(v: Values): Errors {
   return e;
 }
 
+/** 조회하던 사람과 다른 사람이 로그인하면 주문번호·우편번호·이메일과 결과를 지운다 (STB-118) */
 export function TrackOrder() {
+  return <Track key={useMemberSeq()} />;
+}
+
+function Track() {
   const [values, setValues] = useState<Values>({ orderNo: "", postalCode: "", email: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [failed, setFailed] = useState<string | null>(null);

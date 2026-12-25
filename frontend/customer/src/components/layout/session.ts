@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { clearAiStorage } from "@/lib/aiRun";
 import { channelFromUserAgent } from "@/lib/channel";
+import { keepPayingFor } from "@/lib/paying";
+import { clearBag } from "./bag";
 
 // 회원 로그인 상태 (구현 IM-382 A): 앱을 열 때 재발급 API를 한 번 불러 성공하면 로그인.
 // 리프레시 토큰은 HttpOnly 쿠키(IM-25 A)라 화면이 읽지 못하고, 액세스 토큰은 메모리에만 둔다.
@@ -22,9 +24,84 @@ let state: Session = UNKNOWN;
 let started = false;
 const listeners = new Set<() => void>();
 
+// 회원이 바뀌는 것을 아는 한 곳 (STB-118). epoch가 커지면 MemberBoundary가 화면을 새로 그린다.
+// 같은 회원의 로그인이 저절로 풀렸다 다시 로그인한 것은 바뀐 것이 아니다 (STB-97).
+let epoch = 0;
+let member: string | undefined;
+
 function set(next: Session) {
+  const was = member;
+  if (next.status === "signedIn") {
+    member = next.owner;
+    keepPayingFor(next.owner);
+  } else if (next.status === "signedOut" && !next.expired) member = undefined;
+  if (was !== undefined && member !== was) {
+    epoch += 1;
+    clearAiStorage();
+    clearPlaced();
+  }
   state = next;
   listeners.forEach((l) => l());
+}
+
+/** 결제를 마친 주문의 SKU (lib/order.ts의 monowave.placed.*) */
+function clearPlaced(): void {
+  try {
+    Object.keys(sessionStorage).filter((k) => k.startsWith("monowave.placed.")).forEach((k) => sessionStorage.removeItem(k));
+  } catch {
+    // 저장소를 못 쓰는 브라우저
+  }
+}
+
+// 다른 탭에서 로그인·로그아웃한 것을 아는 표시: 그때마다 바뀌는 무작위 값. 회원 정보는 들어 있지 않다
+const MARK = "monowave.session";
+/** 장바구니를 담은 회원의 번호 (주문 OC-368 A) */
+const BAG_BY = "monowave.bag.by";
+let mark: string | null = null;
+
+const stored = (k: string): string | null => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+function store(k: string, v: string | null): void {
+  try {
+    if (v === null) localStorage.removeItem(k);
+    else localStorage.setItem(k, v);
+  } catch {
+    // 저장소를 못 쓰는 브라우저: 다른 탭의 일은 다음 요청 때 안다
+  }
+}
+function newMark(): void {
+  mark = `${Date.now()}.${Math.random().toString(36).slice(2)}`;
+  store(MARK, mark);
+}
+
+/** 지금 화면을 가리고 로그인 상태를 서버에 다시 묻는다. same: 로그인이 바뀐 흔적은 없음 */
+function resync(same: boolean): void {
+  set(same && member !== undefined ? { status: "unknown", expired: true, owner: member } : { status: "unknown" });
+  void refresh(true);
+}
+function checkMark(): void {
+  const now = stored(MARK);
+  if (now === mark) return;
+  mark = now;
+  resync(false);
+}
+function watch(): void {
+  mark = stored(MARK);
+  window.addEventListener("storage", (e) => (e.key === MARK || e.key === null) && checkMark());
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && checkMark());
+  // 브라우저가 보관한 화면을 다시 보일 때는 언제나 로그인 상태를 다시 확인한다
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    const now = stored(MARK);
+    const same = now === mark;
+    mark = now;
+    resync(same);
+  });
 }
 
 async function refresh(retry: boolean): Promise<void> {
@@ -38,11 +115,13 @@ async function refresh(retry: boolean): Promise<void> {
     if (res.ok) {
       const body = await res.json();
       if (state !== before) return;   // 기다리는 사이 로그인하거나 로그아웃했으면 그쪽이 맞다
+      const owner = memberOf(body.accessToken) ?? undefined;
+      if (owner && !stored(BAG_BY)) store(BAG_BY, owner);
       set({
         status: "signedIn",
         accessToken: body.accessToken,
         identityReverificationRequired: body.identityReverificationRequired,
-        owner: memberOf(body.accessToken) ?? undefined,
+        owner,
       });
       return;
     }
@@ -58,7 +137,7 @@ async function refresh(retry: boolean): Promise<void> {
     // 백엔드가 꺼져 있으면 로그인하지 않은 것으로 본다. 이미 로그인한 화면은 그대로 둔다
     if (before.status === "signedIn") return;
   }
-  if (state === before) set(before.status === "signedIn" ? { status: "signedOut", expired: true, owner: before.owner } : { status: "signedOut" });
+  if (state === before) set(before.status === "signedIn" || before.expired ? { status: "signedOut", expired: true, owner: before.owner } : { status: "signedOut" });
 }
 
 let renewing: Promise<void> | null = null;
@@ -97,23 +176,55 @@ export async function withToken(request: (token: string | null) => Promise<Respo
   return request(next);
 }
 
+function start(): boolean {
+  if (started) return false;
+  started = true;
+  watch();
+  return true;
+}
+
+function subscribe(l: () => void): () => void {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+/** 같은 회원의 새 토큰으로 바꿔 쓴다 (비밀번호 변경). 화면과 다른 탭은 그대로 둔다 */
+export function renewed(accessToken: string): void {
+  if (state.status === "signedIn") set({ ...state, accessToken });
+}
+
+/** 기다리는 사이 회원이 바뀌었는지 견줄 때: 바뀌었으면 앞 회원의 결과로 화면을 옮기지 않는다 */
+export const memberEpoch = (): number => epoch;
+export const currentMember = (): string | undefined => member;
+
+/** 회원이 바뀔 때마다 1씩 커지는 수. MemberBoundary만 쓴다 */
+export function useMemberEpoch(): number {
+  return useSyncExternalStore(subscribe, () => epoch, () => 0);
+}
+
 /** 로그인 상태. 처음 쓰는 컴포넌트가 재발급을 한 번 시작한다 */
 export function useSession(): Session {
   useEffect(() => {
-    if (!started) {
-      started = true;
-      void refresh(true);
-    }
+    if (start()) void refresh(true);
   }, []);
   return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
+    subscribe,
     () => state,
     // 서버 그림과 하이드레이션은 언제나 "모름"으로 맞춘다. 헤더가 재발급을 먼저 끝내도 쪽 하이드레이션이 어긋나지 않는다
     () => UNKNOWN,
   );
+}
+
+/**
+ * 로그인한 사람이 바뀔 때마다 1씩 커지는 수. 로그인하지 않고도 쓰는 쪽(주문 조회)의 key로 써서 앞 사람이 적은 것을 다음 사람에게 보이지 않는다 (STB-118).
+ * 쪽을 열며 로그인 상태를 처음 아는 것과, 같은 회원이 다시 로그인한 것은 바뀐 것으로 보지 않는다.
+ */
+export function useMemberSeq(): number {
+  const { status, owner } = useSession();
+  const [k, setK] = useState<{ n: number; seen: boolean; owner?: string }>({ n: 0, seen: false });
+  if (status === "signedIn" && (!k.seen || owner !== k.owner)) setK({ n: k.seen ? k.n + 1 : k.n, seen: true, owner });
+  else if (status === "signedOut" && !k.seen) setK({ ...k, seen: true });
+  return k.n;
 }
 
 /** 로그인·가입 뒤 (구현 IM-462 A): 받은 액세스 토큰으로 로그인 상태를 바꾼다 */
@@ -121,14 +232,21 @@ export function signedIn(
   accessToken: string,
   identityReverificationRequired: boolean,
 ): void {
-  started = true;
+  start();
   clearAiStorage();   // 앞에 누가 썼든 새로 로그인하면 도우미는 빈 화면에서 시작한다
-  set({ status: "signedIn", accessToken, identityReverificationRequired, owner: memberOf(accessToken) ?? undefined });
+  const owner = memberOf(accessToken) ?? undefined;
+  const by = stored(BAG_BY);
+  if (by && by !== owner) clearBag();
+  store(BAG_BY, owner ?? null);
+  newMark();
+  set({ status: "signedIn", accessToken, identityReverificationRequired, owner });
 }
 
 /** 로그아웃 (구현 IM-466 A) */
 export function signedOut(): void {
-  started = true;
+  start();
+  store(BAG_BY, null);
+  newMark();
   set({ status: "signedOut" });
 }
 
