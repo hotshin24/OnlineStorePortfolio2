@@ -32,9 +32,11 @@ if __name__ == '__main__':
     data, warn = SEED.TD.build()
     if warn: sys.exit('테스트 데이터 경고: ' + '; '.join(warn[:5]))
     skip = seeded(data)
+    # 서버가 아직 없는 창고 선반 작업의 예시 행은 넣지 않는다. 앞의 시험이 쓰는 출고를 가리켜 10년 삭제 시험이 그 주문을 건너뛴다. 적재와 거절은 verify_next.py가 본다. 선반 서버를 만들 때 이 줄을 지운다
+    shelf = {'SCM_ZONE', 'SCM_SET_WORK_STANDARD', 'SCM_SET_WORK', 'SCM_PICKING', 'SCM_PICKING_LINE', 'SCM_PACK_VERIFICATION', 'SCM_RELOCATION', 'SCM_RELOCATION_LINE', 'SCM_STOCKTAKE', 'SCM_STOCKTAKE_LINE', 'SCM_LOCATION_STOCK', 'SCM_STOCK_MOVEMENT'}
     out, n, dropped = ['SET NAMES utf8mb4;', 'SET FOREIGN_KEY_CHECKS = 0;'], 0, set()
     for _, t, d in data:
-        if t['t'] not in have: continue  # 1차 DDL 밖 테이블
+        if t['t'] not in have or t['t'] in shelf: continue  # 1차 DDL 밖 테이블
         tt = dict(t, cols=[c for c in t['cols'] if c[0] in have[t['t']]])
         dropped |= {f"{t['t']}.{c[0]}" for c in t['cols'] if c[0] not in have[t['t']] and not SEED.TD._gen(c)}
         for i, (row, _) in enumerate(d):

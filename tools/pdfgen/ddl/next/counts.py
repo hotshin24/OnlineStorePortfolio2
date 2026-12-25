@@ -10,6 +10,9 @@ n = {}; sql = {f: open(f, encoding='utf-8').read() for f in fs}
 for q in sql.values():
     for t, b in re.findall(r'^INSERT INTO (\w+) [^;]*?VALUES\s*(.*?);[ \t]*\n', q, re.S | re.M): n[t] = n.get(t, 0) + max(1, len(re.findall(r'(?m)^\(', b)))
 allq = '\n'.join(sql.values())
+# 메뉴의 권한을 통째로 주는 INSERT … SELECT (V313): 그 메뉴의 권한 행 수만큼
+for menu in re.findall(r"INSERT INTO SYS_ADMIN_ROLE_PERMISSION [^;]*?SELECT \d+, ADMIN_PERMISSION_ID[^;]*?FROM SYS_ADMIN_PERMISSION WHERE MENU_CD = '(\w+)';", allq):
+    n['SYS_ADMIN_ROLE_PERMISSION'] += len(re.findall(rf"\(\d+, '{menu}', '", allq))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'pdfgen', 'ddl')); import gen_next as N
 want = [(r'(assertThat\(fks\)\.isEqualTo\()\d+', len(N.state(os.path.join(ROOT, 'db', 'migration'))[1])),
         (r'(applied\(\)\)\.hasSize\()\d+', len(fs)), (r'(assertThat\(tables\)\.isEqualTo\()\d+', len(re.findall(r'(?m)^CREATE TABLE ', allq))),
