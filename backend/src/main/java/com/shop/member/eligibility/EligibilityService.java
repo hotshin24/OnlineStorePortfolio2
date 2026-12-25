@@ -19,7 +19,14 @@ public class EligibilityService implements MemberWithdrawalListener, MemberMerge
 
     private final EligibilityMapper mapper;
 
-    public EligibilityService(EligibilityMapper mapper) { this.mapper = mapper; }
+    private final EmployeeMapper employees;
+    private final com.shop.member.mapper.ConsentMapper consents;
+
+    public EligibilityService(EligibilityMapper mapper, EmployeeMapper employees, com.shop.member.mapper.ConsentMapper consents) {
+        this.mapper = mapper;
+        this.employees = employees;
+        this.consents = consents;
+    }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void create(long memberId) { mapper.insertDefault(memberId, new Audited() {}); }
@@ -48,7 +55,14 @@ public class EligibilityService implements MemberWithdrawalListener, MemberMerge
         mapper.reset(s, new Audited() {});
         LocalDate today = now.toLocalDate();
         boolean employee = "Y".equals(a.employeeYn) && !"Y".equals(b.employeeYn);
-        if (employee) mapper.giveEmployee(t, a, new Audited() {});
+        if (employee) {   // 본인 사용·재판매 제한 동의도 그때의 판 그대로 따라간다 (C-336 조건부 A)
+            mapper.giveEmployee(t, a, new Audited() {});
+            String ver = employees.findAgreedTermsVer(s);
+            if (ver != null) {
+                consents.findCurrent(t).stream().filter(r -> EmployeeService.CONSENT.equals(r.getConsentItemCd())).forEach(r -> consents.retire(r.getConsentId(), new Audited() {}));
+                consents.insert(new com.shop.member.domain.ConsentRow().setMemberId(t).setConsentItemCd(EmployeeService.CONSENT).setAgreedYn("Y").setTermsVer(ver).setConsentChangedAt(now).setConsentPathCd("MERGE"));
+            }
+        }
         boolean qualified = rank(a, today) > rank(b, today);
         if (qualified) mapper.giveQualification(t, a, new Audited() {});
         mapper.addPurchases(t, a, new Audited() {});

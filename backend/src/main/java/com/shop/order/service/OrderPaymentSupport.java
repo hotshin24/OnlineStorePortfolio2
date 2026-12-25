@@ -135,20 +135,25 @@ public class OrderPaymentSupport {
         return mapper.findOverduePaymentOrderIds(now, afterId, limit);
     }
 
+    /** 관리자가 결제 전 주문을 닫음 (사유 ADMIN_ACTION, C-335 조건부 A) */
+    public void expireByAdmin(OrderPaymentState o, LocalDateTime now) {
+        expire(o, "ADMIN_ACTION", null, null, null, now);
+    }
+
     private void expire(OrderPaymentState o, String reasonCd, Long paymentId, String triggerCd, Long batchRunId, LocalDateTime now) {
-        boolean timeout = "PAYMENT_TIMEOUT".equals(reasonCd);
+        boolean failed = "PAYMENT_FAILED".equals(reasonCd);
         changeOrder(o, "PAYMENT_EXPIRED", null, now);
         List<ReleaseLine> release = new ArrayList<>();
         for (OrderItemState it : mapper.lockItemDetails(o.orderId)) {
             if (!"PAYMENT_PENDING".equals(it.orderItemStatusCd)) continue;
             changeItem(it, "PAYMENT_EXPIRED", null);
-            long histId = hist(it, "PAYMENT_EXPIRED", reasonCd, timeout ? null : paymentId, triggerCd, batchRunId, now);
+            long histId = hist(it, "PAYMENT_EXPIRED", reasonCd, failed ? paymentId : null, triggerCd, batchRunId, now);
             release.add(new ReleaseLine(it.orderItemId, null, "ORD_HIST:" + histId + ":"));
         }
         points.lockMember(o.memberId);
         points.expired(o.orderId);   // 잡아 둔 적립금을 원래 적립 건에 되돌린다
-        coupons.expired(o.orderId, o.memberId, !timeout, now);   // 예약한 쿠폰을 돌려준다. 재고보다 먼저
-        stock.release(release, timeout ? ReleaseReason.PAYMENT_EXPIRED : ReleaseReason.PAYMENT_FAILED);
+        coupons.expired(o.orderId, o.memberId, failed, now);   // 예약한 쿠폰을 돌려준다. 재고보다 먼저
+        stock.release(release, failed ? ReleaseReason.PAYMENT_FAILED : ReleaseReason.PAYMENT_EXPIRED);
         records.retainExpired(o.orderId, now);   // 만료일 + 30일 (주문 3-5 A, 구현 IM-457 A)
     }
 

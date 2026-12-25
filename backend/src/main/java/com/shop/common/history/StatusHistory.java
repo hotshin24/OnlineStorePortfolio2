@@ -16,6 +16,7 @@ public class StatusHistory {
     static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU", "MBR_MEMBER", "PRD_SEASON",   // 시즌 운영 상태 (PC-240 A, 구현 IM-481 A)
             "INV_MONTHLY_CLOSING",   // 재고 월 마감 (IC-256 A, V217)
             "PRM_CAMPAIGN",   // 캠페인 상태 (PM-170 A, V67)
+            "MBR_MEMBER_ELIGIBILITY", "MBR_EMPLOYEE_ELIGIBILITY_TERMINATION",   // 임직원 자격과 그 종료 (C-351 A)
             "MBR_ACCOUNT_MERGE_HIST", "MBR_PROFILE_IMAGE",   // 계정 병합, 프로필 이미지 검수 (2차)
             "DLV_WAYBILL_ACCIDENT", "DLV_PICKUP_WAYBILL_ACCIDENT", "PRM_REVIEW", "CLM_INQUIRY", "PRM_EXHIBITION", "PRM_NOTICE", "MBR_SANCTION",   // 배송 사고 (2차, SY-64 A), 상품평·1:1 문의·기획전·공지 (3차, SY-57 A), 제재 해제 요청 (C-325 A)
             "SCM_SUPPLIER", "SCM_PURCHASE_ORDER", "SCM_RECEIPT", "SCM_RECEIPT_INSPECTION",   // 협력사, 발주, 입고, 검수 (4차)

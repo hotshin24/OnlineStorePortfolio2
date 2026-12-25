@@ -60,6 +60,8 @@ public class PaymentService {
     private final ShipmentRequestService shipmentRequests;
     private final RefundRequestService refunds;
     private final com.shop.order.service.ResaleCheckService resale;
+    private final com.shop.member.eligibility.EmployeeOrderGuard employees;
+    private final com.shop.order.service.OrderHoldService holds;
     private final NotificationService notifications;
     private final com.shop.product.service.ProductOrderService products;
     private final PaymentFailureGuard guard;
@@ -73,12 +75,14 @@ public class PaymentService {
     public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, RefundRequestService refunds,
                           List<PgClient> pgClients, PaymentPolicy props, PlatformTransactionManager tm, Clock clock, NotificationService notifications,
                           com.shop.product.service.ProductOrderService products,
-                          com.shop.order.service.ResaleCheckService resale, PaymentFailureGuard guard, com.shop.delivery.service.DeliveryAreas areas,
+                          com.shop.order.service.ResaleCheckService resale, com.shop.member.eligibility.EmployeeOrderGuard employees, com.shop.order.service.OrderHoldService holds, PaymentFailureGuard guard, com.shop.delivery.service.DeliveryAreas areas,
                           com.shop.member.sanction.SanctionGuard sanctions) {
         this.sanctions = sanctions;
         this.areas = areas;
         this.guard = guard;
         this.resale = resale;
+        this.employees = employees;
+        this.holds = holds;
         this.notifications = notifications;
         this.products = products;
         this.mapper = mapper;
@@ -118,6 +122,7 @@ public class PaymentService {
             sanctions.require(memberId, com.shop.member.sanction.SanctionRules.Type.PAYMENT);   // 결제 제한 (2차 제재). 이미 시작한 결제의 승인은 막지 않는다
             if (!"PAYMENT_PENDING".equals(o.orderStatusCd))
                 throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE, "결제할 수 없는 주문입니다. (" + o.orderStatusCd + ")");
+            employees.requirePayable(o.orderId);   // 거짓 인증이나 강제 취소로 끝난 임직원의 할인 주문 (C-335 조건부 A)
             // 기한은 주문 일시 + 고른 수단의 기한 (구현 IM-963 A). 거부하면 주문의 기한은 그대로라 기한이 더 긴 다른 수단은 고를 수 있다
             LocalDateTime due = orders.paymentDueAt(o, req.paymentMethodCd());
             if (!now.isBefore(due))
@@ -438,6 +443,7 @@ public class PaymentService {
         if ("PAYMENT_PENDING".equals(o.orderStatusCd)) {
             orders.markPaid(o, p.paymentId, now);
             shipmentRequests.createForPaidOrder(o.orderId, now);   // 결제 완료와 같은 트랜잭션에서 출고 요청 (IM-63 A, 주문 1-5 A)
+            if (employees.affected(o.orderId)) holds.holdForEmployeeReview(o.orderId, "결제 결과를 기다리는 동안 임직원 자격이 끝남. 고객에게 알리고 정해 주세요");
             resale.holdIfSuspected(o.orderId);   // 재판매 의심이면 주문과 방금 만든 출고 요청을 함께 보류 (주문 8-3 A, 구현 IM-851 B)
         } else {   // 승인 요청 중인 주문은 만료하지 않으므로 오지 않는 경로. 오면 운영자가 확인
             manual(pr, "STATUS_MISMATCH", "승인됐으나 주문 상태 " + o.orderStatusCd);

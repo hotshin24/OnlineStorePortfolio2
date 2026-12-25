@@ -92,12 +92,18 @@ public class OrderHoldService {
      * 처리 기록의 요청자는 SYSTEM, 접수 경로는 INTERNAL. 해제는 관리자가 보통 보류처럼 한다.
      */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
-    void holdByResaleCheck(long orderId, String memo) {
+    void holdByResaleCheck(long orderId, String memo) { holdBySystem(orderId, "RESALE_SUSPECTED", memo); }
+
+    /** 거짓 인증이나 강제 취소로 임직원 자격이 끝난 회원의 출고 전 주문 (C-335 조건부 A, NS-132 A). 이미 보류 중이면 그 보류를 둔다 */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void holdForEmployeeReview(long orderId, String memo) { holdBySystem(orderId, "EMPLOYEE_ELIGIBILITY_REVIEW", memo); }
+
+    private void holdBySystem(long orderId, String reasonCd, String memo) {
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
         if (o.holdActive) return;
-        if (mapper.holdOrder(o.orderId, o.rowVer, "RESALE_SUSPECTED", new Audited() {}) == 0)
+        if (mapper.holdOrder(o.orderId, o.rowVer, reasonCd, new Audited() {}) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문이 다른 처리에서 바뀌었습니다.");
-        records.hold(o.orderId, "RESALE_SUSPECTED", memo, "SYSTEM", "INTERNAL", now());
+        records.hold(o.orderId, reasonCd, memo, "SYSTEM", "INTERNAL", now());
         warehouse.holdForOrder(o.orderId);
     }
 

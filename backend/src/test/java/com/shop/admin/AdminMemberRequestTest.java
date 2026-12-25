@@ -221,6 +221,21 @@ class AdminMemberRequestTest {
         me(a.access()).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    @DisplayName("임직원 자격 끝내기의 권한: 물류는 목록도 못 본다. 상담원은 올리기만 하고 퇴사 처리와 결정은 못 한다. 최고 관리자도 임직원이 아닌 회원은 끝낼 수 없다")
+    void employeeTerminationPermissions() throws Exception {
+        Login cs = login("md.kim", 7), root = login("admin.root", 1);
+        String no = join().no(), base = "/api/admin/members/" + no + "/employee";
+        mvc.perform(login("wh.ich", 21).with(get("/api/admin/employee-terminations"))).andExpect(status().isForbidden());
+        mvc.perform(cs.with(get("/api/admin/employee-terminations?status=REVIEWING"))).andExpect(status().isOk()).andExpect(jsonPath("$.totalCount").isNumber());
+        mvc.perform(cs.with(post(base + "/resign")).content("{\"reason\": \"퇴사\"}")).andExpect(status().isForbidden());
+        mvc.perform(cs.with(post("/api/admin/employee-terminations/1/decision")).content("{\"accept\": true, \"rowVersion\": 0}")).andExpect(status().isForbidden());
+        String review = "{\"reasonCd\": \"FALSE_VERIFICATION\", \"reason\": \"신고\", \"evidence\": \"신고 기록\"}";
+        mvc.perform(cs.with(post(base + "/review")).content(review)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EMPLOYEE_STATE_CONFLICT"));
+        mvc.perform(root.with(post(base + "/resign")).content("{\"reason\": \"퇴사\"}")).andExpect(status().isConflict());
+        mvc.perform(root.with(post("/api/admin/employee-terminations/999999/decision")).content("{\"accept\": true, \"rowVersion\": 0}")).andExpect(status().isNotFound());
+    }
+
     private int askMerge(Login l, Member source, Member target) throws Exception {
         String at = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul")).minusMinutes(1).withNano(0).toString();
         var json = new org.springframework.mock.web.MockMultipartFile("merge", "", "application/json", ("{\"sourceMemberNo\": \"" + source.no() + "\", \"targetMemberNo\": \"" + target.no()

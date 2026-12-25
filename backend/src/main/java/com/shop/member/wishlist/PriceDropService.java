@@ -170,7 +170,7 @@ public class PriceDropService implements NotificationBusinessApplier, AdEmailRef
 
     private boolean wanted(Row w) { return "Y".equals(w.priceDropNotificationYn) && active(w.memberId) && settings.priceDrop(w.memberId) && emailAgreed(w.memberId); }
     private boolean active(long memberId) { return "ACTIVE".equals(members.findMember(memberId).memberStatusCd); }
-    private boolean emailAgreed(long memberId) { return consents.findCurrent(memberId).stream().anyMatch(c -> "ADVERTISING_EMAIL".equals(c.getConsentItemCd()) && "Y".equals(c.getAgreedYn())); }
+    boolean emailAgreed(long memberId) { return consents.findCurrent(memberId).stream().anyMatch(c -> "ADVERTISING_EMAIL".equals(c.getConsentItemCd()) && "Y".equals(c.getAgreedYn())); }
 
     /** 어느 채널에서든 보이고, 살 수 있는 사이즈가 하나라도 있을 때만 */
     private ColorItem buyable(long styleColorId) {

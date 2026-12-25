@@ -82,13 +82,37 @@ public class PaymentBatchService {
         LocalDateTime now = ctx.now();
         OrderPaymentState o = orders.lockById(orderId);
         if (!"PAYMENT_PENDING".equals(o.orderStatusCd) || now.isBefore(o.paymentDueAt)) return Outcome.SKIPPED;   // 다른 경로가 먼저 처리
-        List<PaymentRow> ps = mapper.lockOrderPayments(orderId);
-        boolean waiting = ps.stream().anyMatch(p -> "ORDER".equals(p.paymentPurposeCd)
-                && ("UNKNOWN".equals(p.paymentStatusCd) || ("AUTHENTICATED".equals(p.paymentStatusCd) && p.approvalRequestedAt != null)));
-        if (waiting) {   // 결과 불명·승인 요청 중 결제가 있는 주문은 만료하지 않는다 (3-7 A, PYC-102 B)
+        if (!closePayments(orderId, now)) {   // 결과 불명·승인 요청 중 결제가 있는 주문은 만료하지 않는다 (3-7 A, PYC-102 B)
             ctx.count("skipped_waiting_result");
             return Outcome.SKIPPED;
         }
+        orders.expireByBatch(o, ctx.runId(), now);
+        ctx.count("expired_orders");
+        return Outcome.SUCCESS;
+    }
+
+    public enum Unpaid { CLOSED, WAITING_RESULT, NOT_UNPAID }
+
+    /** 여러 주문을 함께 고칠 때 번호 순으로 먼저 잡는다 */
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockOrder(long orderId) { orders.lockById(orderId); }
+
+    /** 관리자의 결정으로 결제 전 주문을 닫는다 (C-335 조건부 A). 결제 결과를 아직 모르면 그대로 둔다 */
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Unpaid closeUnpaid(long orderId, LocalDateTime now) {
+        OrderPaymentState o = orders.lockById(orderId);
+        if (!"PAYMENT_PENDING".equals(o.orderStatusCd)) return Unpaid.NOT_UNPAID;
+        if (!closePayments(orderId, now)) return Unpaid.WAITING_RESULT;
+        orders.expireByAdmin(o, now);
+        return Unpaid.CLOSED;
+    }
+
+    /** 주문을 잠근 뒤 끝나지 않은 결제를 만료한다. 결과를 기다리는 결제가 있으면 아무것도 바꾸지 않고 거짓 */
+    private boolean closePayments(long orderId, LocalDateTime now) {
+        List<PaymentRow> ps = mapper.lockOrderPayments(orderId);
+        boolean waiting = ps.stream().anyMatch(p -> "ORDER".equals(p.paymentPurposeCd)
+                && ("UNKNOWN".equals(p.paymentStatusCd) || ("AUTHENTICATED".equals(p.paymentStatusCd) && p.approvalRequestedAt != null)));
+        if (waiting) return false;
         for (PaymentRow p : ps) {
             if (!Set.of("READY", "AUTHENTICATED").contains(p.paymentStatusCd)) continue;
             p.expectStatus = p.paymentStatusCd;
@@ -96,9 +120,7 @@ public class PaymentBatchService {
             PaymentService.expireRow(p, "ORDER_EXPIRED", now);
             if (payments.write(p) == 0) throw new IllegalStateException("결제 " + p.paymentNo + " 상태가 바뀜");
         }
-        orders.expireByBatch(o, ctx.runId(), now);
-        ctx.count("expired_orders");
-        return Outcome.SUCCESS;
+        return true;
     }
 
     // ================================================================ 결과 불명 승인 조회

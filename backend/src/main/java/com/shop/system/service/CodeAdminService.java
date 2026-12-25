@@ -162,6 +162,7 @@ public class CodeAdminService {
         v.codeGroupCd = g.codeGroupCd;
         v.codeCd = cd;
         v.codeNm = text(body, "codeNm", null, 50, true);
+        requireEmailDomain(groupCd, v.codeNm);
         v.codeEnglishNm = text(body, "codeEnglishNm", null, 100, true);
         v.codeDesc = text(body, "codeDesc", null, 500, false);
         v.sortSn = sort(body, nextSort(groupCd));
@@ -175,6 +176,12 @@ public class CodeAdminService {
         }
         reloadAfterCommit();
         return v.codeId;
+    }
+
+    /** 회사 이메일 주소 목록은 이름 칸이 곧 인정하는 주소다. 틀린 주소나 누구나 만드는 이메일을 넣으면 모두가 임직원 할인을 받는다 (C-332 A) */
+    private static void requireEmailDomain(String groupCd, String name) {
+        if (com.shop.member.eligibility.EmployeeEmailDomains.GROUP.equals(groupCd) && !com.shop.member.eligibility.EmployeeEmailDomains.registrable(name))
+            throw new BusinessException(ErrorCode.CODE_INPUT_INVALID, "이름 칸에 회사 이메일의 @ 뒤 주소를 소문자로 적어 주세요. 누구나 만들 수 있는 이메일 주소는 넣을 수 없습니다.");
     }
 
     /** 값 수정. 바뀐 칸 이름 목록을 돌려준다 */
@@ -191,6 +198,7 @@ public class CodeAdminService {
         Map<String, Object[]> ch = new LinkedHashMap<>();
         String nm = text(body, "codeNm", v.codeNm, 50, true), en = text(body, "codeEnglishNm", v.codeEnglishNm, 100, true);
         String desc = text(body, "codeDesc", v.codeDesc, 500, false), use = yn(body, "useYn", v.useYn);
+        if (!nm.equals(v.codeNm)) requireEmailDomain(g.codeGroupCd, nm);
         int sortSn = sort(body, v.sortSn);
         String[] before = v.attrs(), after = attrs(g, body, before);
         diff(ch, "CODE_NM", v.codeNm, nm);

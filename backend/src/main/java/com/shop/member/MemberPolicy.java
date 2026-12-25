@@ -72,6 +72,11 @@ public class MemberPolicy {
     /** 찜 가격 인하 알림을 실제로 만드는가 (C-406 조건부 A). Flyway로만 켠다 */
     public boolean wishPriceDropSend() { return "Y".equals(p.text(PolicyKey.MEMBER_WISH_PRICE_DROP_SEND_YN)); }
     public Duration unsubscribeLinkValidity() { return p.duration(PolicyKey.MEMBER_UNSUBSCRIBE_LINK_VALID_PERIOD); }
+    /** 임직원의 한 해 할인 한도. 그해 한도 행을 만들 때 복사한다 (C-331 조건부 A) */
+    public int employeeAnnualDiscountLimit() { return p.number(PolicyKey.MEMBER_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_AMT); }
+    public int employeeReverificationAlertDays() { return p.number(PolicyKey.MEMBER_EMPLOYEE_REVERIFICATION_ALERT_DAYS); }
+    public Duration employeeEmailCodeValidity() { return p.duration(PolicyKey.SYS_VERIFICATION_EXPIRY_EMPLOYEE_EMAIL); }
+    public int employeeEmailAttemptLimit() { return p.number(PolicyKey.SYS_VERIFICATION_ATTEMPT_LIMIT_EMPLOYEE_EMAIL); }
     public String preferenceRuleVer() { return p.text(PolicyKey.MEMBER_PREFERENCE_RULE_VER); }
 
     /** 영문·숫자·특수문자 중 최소 종류 수 (PASSWORD_MIN_CHAR_TYPES, C-294 A) */

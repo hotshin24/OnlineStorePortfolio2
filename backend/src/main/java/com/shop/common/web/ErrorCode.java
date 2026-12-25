@@ -430,6 +430,16 @@ public enum ErrorCode {
     MERGE_NOT_ALLOWED(HttpStatus.CONFLICT),                // 지금은 합칠 수 없음. reason 칸에 까닭 (C-317 A, C-327 A, C-337 B)
     MERGE_EVIDENCE_INVALID(HttpStatus.BAD_REQUEST),        // 병합 증빙의 종류, 크기, 가리지 않은 주민등록번호 (C-338 A)
     MERGE_PREVIEW_CHANGED(HttpStatus.CONFLICT),            // 미리 본 것과 지금이 다름. 다시 보고 승인 (C-327 A, C-337 B)
+    EMPLOYEE_NOT_OPEN(HttpStatus.CONFLICT),                // 임직원 인증을 아직 열지 않음: 본인 사용 동의 글이 없음 (C-336 조건부 A)
+    EMPLOYEE_EMAIL_NOT_ALLOWED(HttpStatus.BAD_REQUEST),    // 회사 이메일 목록에 없는 주소 (C-332 A)
+    EMPLOYEE_EMAIL_IN_USE(HttpStatus.CONFLICT),            // 다른 계정이 쓴 회사 이메일
+    EMPLOYEE_TERMS_REQUIRED(HttpStatus.CONFLICT),          // 동의하지 않았거나 글이 바뀜
+    EMPLOYEE_CODE_INVALID(HttpStatus.BAD_REQUEST),
+    EMPLOYEE_CODE_EXPIRED(HttpStatus.BAD_REQUEST),
+    EMPLOYEE_VERIFICATION_BLOCKED(HttpStatus.CONFLICT),    // 자격을 확인하는 중이거나 거짓 인증·강제 취소로 끝난 회원 (C-351 A)
+    EMPLOYEE_STATE_CONFLICT(HttpStatus.CONFLICT),          // 임직원이 아니거나 이미 정한 기록
+    EMPLOYEE_SELF_DECISION(HttpStatus.CONFLICT),           // 올린 관리자가 정하려 함
+    EMPLOYEE_TERMINATION_NOT_FOUND(HttpStatus.NOT_FOUND),
     WISHLIST_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND),         // 찜하지 않은 상품의 가격 알림 (C-406 A)
     PRICE_ALERT_NOT_AVAILABLE(HttpStatus.CONFLICT),        // 찜할 때의 값을 몰라 가격 알림을 켤 수 없음
     MARKETING_CONSENT_REQUIRED(HttpStatus.CONFLICT),       // 이메일 광고 수신 동의가 먼저 필요함

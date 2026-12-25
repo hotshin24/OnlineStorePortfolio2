@@ -55,8 +55,9 @@ public class WishlistService {
     /**
      * totalCount는 첫 쪽만.
      * @param priceAlertSending 가격 인하 알림을 실제로 보내는가. 거짓이면 켜 둘 수만 있고 아직 보내지 않는다
+     * @param emailMarketingAgreed 지금 이메일 광고에 동의했는가. 거짓이면 켜 둔 알림도 쉰다
      */
-    public record Page(List<Item> items, String nextCursor, Integer totalCount, boolean priceAlertSending) {}
+    public record Page(List<Item> items, String nextCursor, Integer totalCount, boolean priceAlertSending, boolean emailMarketingAgreed) {}
 
     private final WishlistMapper mapper;
     private final MemberLockSupport locks;
@@ -135,7 +136,7 @@ public class WishlistService {
         if (more) rows = rows.subList(0, n);
         Map<Long, ColorItem> items = products.colorItems(channel, rows.stream().map(r -> r.styleColorId).toList());
         return new Page(rows.stream().map(r -> item(r, items.get(r.styleColorId))).toList(),
-                more ? new TimeCursor(rows.getLast().wishlistedAt, rows.getLast().wishlistItemId).encode() : null, c == null ? mapper.count(memberId) : null, priceDrops.sending());
+                more ? new TimeCursor(rows.getLast().wishlistedAt, rows.getLast().wishlistItemId).encode() : null, c == null ? mapper.count(memberId) : null, priceDrops.sending(), priceDrops.emailAgreed(memberId));
     }
 
     private Page droppedPage(long memberId, SalesChannel channel, TimeCursor c, int n) {
@@ -145,7 +146,7 @@ public class WishlistService {
         List<Item> rest = c == null ? items : items.stream().filter(i -> i.wishlistedAt().isBefore(c.at()) || i.wishlistedAt().equals(c.at()) && i.wishlistItemId() < c.id()).toList();
         boolean more = rest.size() > n;
         List<Item> page = more ? rest.subList(0, n) : rest;
-        return new Page(page, more ? new TimeCursor(page.getLast().wishlistedAt(), page.getLast().wishlistItemId()).encode() : null, c == null ? items.size() : null, priceDrops.sending());
+        return new Page(page, more ? new TimeCursor(page.getLast().wishlistedAt(), page.getLast().wishlistItemId()).encode() : null, c == null ? items.size() : null, priceDrops.sending(), priceDrops.emailAgreed(memberId));
     }
 
     private static Item item(Row r, ColorItem c) {
