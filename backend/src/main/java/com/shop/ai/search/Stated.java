@@ -68,7 +68,7 @@ public final class Stated {
     private static final Pattern AMOUNT = Pattern.compile("(?<![a-z0-9.,])" + NUM);
     private static final Pattern MONEY = Pattern.compile("₩|원|won|krw|[0-9]\\s*(?:k|m|million|thousand)$");
     private static final Pattern NOT_PRICE = Pattern.compile("shipping|delivery|coupon|voucher|points?\\b|refund|deposit|\\boff\\b|배송|쿠폰|적립|포인트|환불|할인 ?(?:받|권)");
-    private static final Pattern ANY_PRICE = Pattern.compile("상관 ?없|무관|상관 ?안|(?:doesn't|does not|don't|do not) (?:matter|care|mind)|no (?:limit|budget)|any price|whatever|money is no object");
+    private static final Pattern ANY_PRICE = Pattern.compile("상관 ?없|무관|상관 ?안|(?:doesn't|does not|don't|do not) (?:matter|care|mind(?! (?:paying|spending|going) (?:up to|as much as|under|around|about|at most)))|no (?:limit|budget)|any price|whatever|money is no object");
     private static final Pattern RANGE = Pattern.compile("(?:between |from )?(" + NUM + ")\\s*(?:to|and|-|–|~|부터|에서)\\s*(" + NUM + ")");
     private static final Pattern BELOW_BEFORE = Pattern.compile("\\b(?:under|below|less than|cheaper than|lower than)\\s*(?:about |around )?$"), CAP_BEFORE = Pattern.compile("(?:\\b(?:up to|within|at most|max(?:imum)?(?: of)?|limit(?: of| is)?|budget(?: is| of|:|'s)?(?: about| around)?|(?:stretch|go|up|bump|raise|increase|push|bring|move|extend)\\b(?: \\w+){0,3}? (?:up |as high as )?to|as high as)|(?:예산|budget|버젯)(?:은|는|이|을)?(?: 약| 한| 최대| 총)?|최대|맥스|맥시멈)\\s*$");
     private static final Pattern CAP_AFTER = Pattern.compile("^\\s*(?:으로|로|정도)?\\s*(?:이하|까지|이내|안쪽|안으로|안에서|내에서|한도|예산|맥스)|^\\s*budget\\b|^\\s*(?:or (?:less|under|below)|max\\b|maximum|at most|tops\\b)"), BELOW_AFTER = Pattern.compile("^\\s*(?:미만|아래|밑|언더|under\\b(?!\\s*₩?[0-9]))");
@@ -451,12 +451,15 @@ public final class Stated {
 
     // ---- 읽기 전에 지우는 것
 
+    private static final Pattern ONLY_KO = Pattern.compile("(\\S+?)(?:이|가)?\\s*(?:아니면|아니고(?:서는|선)|말고는|말곤|외에는|외엔|이외에는|빼고는|빼곤|밖에)\\s*(?:다 |절대 |전부 |아무것도 |잘 |거의 )?(?:안 ?(?:입|사|신|쓰|써|봐|볼|살|돼|되|어울|맞)|못 ?(?:입|신|쓰|써)|싫|필요 ?없|관심 ?없|눈에 ?안)\\S*");
     private static final Pattern PRICED_OUT = Pattern.compile("(₩?\\s*[0-9][0-9,.]*\\s*(?:만|천)?\\s*원?)\\s*(?:짜리|대)\\s*(?:(?:상품|제품|옷|거|것|건)(?:은|는|을|를|들은)?|은|는|을|를)?\\s*(?:다 |전부 |모두 |좀 )?(?:말고|빼|제외|싫|별로|필요 ?없|안 ?(?:볼|봐|사|살))\\S*|\\b(?:no|skip|exclude|remove|hide|leave out|(?:don't|do not) (?:show|give|want)(?: me)?)(?: the| any)? (₩?[0-9][0-9,.]*\\s*k?\\s*(?:won|krw|원)?) (?:items?|ones?|products?|pieces?|clothes|stuff|things?)\\b");
 
     private static final Pattern OVER_NOT = Pattern.compile("\\b(?:(?:don't|do not|never|no need to) (?:show|give|send|include|want|need|list)(?: me)?|no|nothing|none|exclude|skip|hide|leave out|without|remove)((?: (?!up |to )[a-z'-]+){0,3}?) (?:that (?:is|are|cost|costs) |costing |priced )?(?:over|above|more than|higher than|exceeding)\\s+(?=₩?\\s*[0-9])");
 
     private static String normal(String t) {
         t = t.replaceAll("\\b(mr|mrs|ms|dr|prof)\\.\\s*", "$1 ").replaceAll("\\s+", " ").replaceAll("\\s*,(?![0-9])\\s*", ", ").strip();
+        t = ONLY_KO.matcher(t).replaceAll("$1 , ");   // "울 아니면 안 입어요": 싫다는 말이 아니라 꼭 그것이라는 말이다
+        t = t.replaceAll("\\b(?:\\w+n't|do not|will not|never|cannot) (?:ever |really )?(?:wear|want|buy|like|need|take|consider|do) (?:anything|any \\w+|a thing) (?:but|except|other than|besides)\\b", "only").replaceAll("\\bwhy (?:not|don't (?:you|we|i))\\b", " , ").replaceAll("\\b\\w+n't mind (?=(?:paying|spending|going))", " ");
         t = IDIOM.matcher(t).replaceAll(" , ").replaceAll("\\b(?:anything|everything|any) but\\b", "except");
         t = t.replaceAll("([0-9]+)\\s*(?:~|-|–)\\s*([0-9]+)\\s*만", "$1만 ~ $2만").replaceAll("([0-9]+)\\s*(?:~|-|–)\\s*([0-9]+)\\s*(k)\\b", "$1k ~ $2k");
         t = Amounts.spelledOut(t).replaceAll("(?<=[0-9])\\s*(?:won|krw)(?![a-z])", "원").replaceAll("(?<=[0-9])\\s+(?=원)", "");
