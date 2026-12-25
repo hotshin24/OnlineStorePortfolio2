@@ -94,6 +94,7 @@ class MergeConcurrencyJudgeTest {
     @Autowired MemberWithdrawalBatchService withdrawals;
     @Autowired OrderShipmentSupport shipments;
     @Autowired TransactionTemplate tx;
+    @Autowired com.shop.common.crypto.FieldCipher cipher;
 
     long s, t, policy;
 
@@ -117,6 +118,8 @@ class MergeConcurrencyJudgeTest {
         d.put("MEMBER_ID", id);
         d.put("DEFAULT_DELIVERY_ADDRESS_ID", null);
         d.put("NICKNAME_NM", null);
+        d.put("EMAIL_ENC", cipher.encrypt("judge" + id + "@example.com"));   // 탈퇴 확정이 읽어 따로 보관한다
+        d.put("MOBILE_PHONE_NUMBER_ENC", cipher.encrypt("01077770000"));
         RowCopy.copy(jdbc, SEQ, "MBR_MEMBER_DETAIL", "MEMBER_ID = 1", d);
         jdbc.update("INSERT INTO MBR_MEMBER_ELIGIBILITY (MEMBER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'test')", id);
         jdbc.update("INSERT INTO MBR_MEMBER_SETTING (MEMBER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'test')", id);
