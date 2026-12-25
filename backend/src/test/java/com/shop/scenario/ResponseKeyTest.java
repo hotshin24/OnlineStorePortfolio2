@@ -72,6 +72,8 @@ class ResponseKeyTest {
     @BeforeAll
     void login() throws Exception {
         jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = 1", passwords.encode(PW), cipher.encrypt(PHONE));
+        // 시험 자료의 암호문은 표시용 글자라 회원 상세가 풀지 못한다. 읽는 회원만 진짜 암호문으로
+        jdbc.update("UPDATE MBR_MEMBER_DETAIL SET EMAIL_ENC = ?, MOBILE_PHONE_NUMBER_ENC = ? WHERE MEMBER_ID = 1", cipher.encrypt("key@example.com"), cipher.encrypt("01000000000"));
         MockHttpServletResponse r = mvc.perform(post("/api/admin/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"loginId\": \"admin.root\", \"password\": \"" + PW + "\"}")).andReturn().getResponse();
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         session = r.getCookie("SHOP_ADMIN_SESSION");
@@ -146,7 +148,7 @@ class ResponseKeyTest {
                         "/api/admin/payments/20261110-K7Q2MA002", "MASKED_TRANSFER_ACCOUNT_NO", "220-***-456789", "MASKED_MOBILE_PHONE_NO", "010-****-4321"),
                 c("결제의 다음 조회와 만료", "UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = '" + at + "', EXPIRED_AT = '2026-12-05 09:30:00' WHERE PAYMENT_ID = 5", "/api/admin/payments/20261120-B5N7WE001", "NEXT_INQUIRY_AT", at2, "EXPIRED_AT", "2026-12-05T09:30"),
                 c("환불 요청의 근거 클레임", "UPDATE PAY_REFUND_REQUEST SET SOURCE_CLAIM_ID = 1, PAYMENT_REFUND_REASON_CD = NULL WHERE REFUND_REQUEST_ID = 1", "/api/admin/refund-requests/1", "SOURCE_CLAIM_ID", "1"),
-                c("웹훅의 마지막 실패", "UPDATE PAY_PG_WEBHOOK_INBOX SET WEBHOOK_PROCESSING_STATUS_CD = 'NEEDS_REVIEW', WEBHOOK_PROCESSING_REASON_CD = 'TARGET_MISMATCH', REVIEW_REQUIRED_AT = '2026-12-05 09:00:00', LAST_FAILURE_STAGE_CD = 'INQUIRY', LAST_FAILURE_CODE_VAL = 'KEYTEST_TIMEOUT', NEXT_RETRY_AT = NULL WHERE PG_WEBHOOK_INBOX_ID = 4",
+                c("웹훅의 마지막 실패", "UPDATE PAY_PG_WEBHOOK_INBOX SET WEBHOOK_PROCESSING_STATUS_CD = 'NEEDS_REVIEW', WEBHOOK_PROCESSING_REASON_CD = 'TARGET_MISMATCH', REVIEW_REQUIRED_AT = '2026-12-05 09:00:00', LAST_FAILURE_STAGE_CD = 'INQUIRY', LAST_FAILURE_CODE_VAL = 'KEYTEST_TIMEOUT', NEXT_RETRY_AT = NULL, REVIEW_RESOLVED_AT = NULL, REVIEW_RESOLVED_BY_ADMIN_USER_ID = NULL WHERE PG_WEBHOOK_INBOX_ID = 4",
                         "/api/admin/pg-webhooks/reviews", "LAST_FAILURE_STAGE_CD", "INQUIRY", "LAST_FAILURE_CODE_VAL", "KEYTEST_TIMEOUT"),
                 c("처리를 마친 웹훅 검토", "UPDATE PAY_PG_WEBHOOK_INBOX SET REVIEW_REQUIRED_AT = '2026-12-05 09:00:00', REVIEW_RESOLVED_AT = '2026-12-05 09:30:00', REVIEW_RESOLVED_BY_ADMIN_USER_ID = 1 WHERE PG_WEBHOOK_INBOX_ID = 1", "/api/admin/pg-webhooks/reviews?includeResolved=true",
                         "REVIEW_RESOLVED_AT", "2026-12-05T09:30", "REVIEW_RESOLVER_ADMIN_NM", ""),
