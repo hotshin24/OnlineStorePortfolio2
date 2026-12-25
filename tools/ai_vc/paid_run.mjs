@@ -7,7 +7,7 @@
 // 유료는 vc/PAID_OK에 "묶음1 claude-haiku-5-5 0.0416" 한 줄(1번이 씀), 서버의 하루 한도가 승인 금액 이하, 실제로 답한 모델이 같을 때만 이어진다
 import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { randomUUID } from "node:crypto";
 const H = import.meta.dirname, D = process.env.VC_DATA || path.join(os.homedir(), "OnlineStorePortfolio2-data/2026-12-24_ai_scenarios/vc");
-export const BATCH = { 1: { agent: "PRODUCT_FINDER", model: "claude-haiku-5-5", cap: 0.0416, per: 0.0052, ids: ["1-1", "1-3", "1-17", "1-12", "1-14", "1-13", "1-21", "1-5"] } };
+export const BATCH = { 1: { agent: "PRODUCT_FINDER", model: "claude-haiku-5-5", cap: 0.0416, per: 0.0064, ids: ["1-1", "1-3", "1-17", "1-12", "1-14", "1-13", "1-21", "1-5"] } };
 const EPS = 1e-9;
 /** 기록만 보고 다음에 할 일을 정한다. log: [{id, state: SENT|DONE, ...}]. 돌려주는 것: {stop, why} 또는 {next} */
 export function decide(b, log, paid) {
@@ -73,8 +73,8 @@ async function test() {
   let r = await run(() => ({})); eq(r.n, 8, "모두 통과면 8개"); eq(r.s.why, "모두 보냄", "끝");
   r = await run(() => ({}), { confirmed: false }); eq(r.n, 1, "확인 전에는 하나만"); r.log.push({ state: "CONFIRMED" }); eq(decide(b, r.log, true).next, "1-3", "확인 뒤 둘째부터");
   for (const [w, f, n] of [["틀리면 바로", (i) => i === 3 ? { verdict: "FAIL", why: ["값"] } : {}, 3], ["오류 두 번 이어짐", (i) => i >= 4 ? { verdict: "ERROR" } : {}, 5], ["오류가 떨어져 있으면 계속", (i) => i % 2 ? { verdict: "ERROR" } : {}, 8], ["사람이 읽을 것은 계속", () => ({ verdict: "READ" }), 8],
-    ["모델 이름이 다름", (i) => i === 2 ? { model: "claude-sonnet-5-6" } : {}, 2], ["문이 닫힘", (i) => i === 2 ? { gate: "개인정보 모양: 이메일" } : {}, 2], ["가짜 모델이 답함", () => ({ vendor: "FAKE" }), 1], ["한 건 최대를 넘음", () => ({ cost: 0.0053 }), 1], ["비용을 모르면 최대로 셈", () => ({ cost: null }), 8]]) eq((await run(f)).n, n, w);
-  const small = { ...b, cap: 0.012 }, log = [{ state: "CONFIRMED" }]; let n = 0; await go(small, true, () => log, (x) => log.push(x), async () => { n++; return { ...ok, cost: null }; }); eq(n, 2, "승인 금액에 닿으면 멈춤");
+    ["모델 이름이 다름", (i) => i === 2 ? { model: "claude-sonnet-5-6" } : {}, 2], ["문이 닫힘", (i) => i === 2 ? { gate: "개인정보 모양: 이메일" } : {}, 2], ["가짜 모델이 답함", () => ({ vendor: "FAKE" }), 1], ["한 건 최대를 넘음", () => ({ cost: 0.0065 }), 1], ["비용을 모르면 최대로 세어 여섯에서 멈춤 (6 × 0.0064 = 0.0384)", () => ({ cost: null }), 6]]) eq((await run(f)).n, n, w);
+  const small = { ...b, cap: 0.013 }, log = [{ state: "CONFIRMED" }]; let n = 0; await go(small, true, () => log, (x) => log.push(x), async () => { n++; return { ...ok, cost: null }; }); eq(n, 2, "승인 금액에 닿으면 멈춤");
   r = await run((i) => { if (i === 2) throw new Error("끊김"); return {}; }); eq(r.n, 2, "끊김"); eq(decide(b, r.log, true).stop, true, "결과를 모르는 질문이 있으면 다시 보내지 않음");
   r = await run(() => ({ vendor: "FAKE" }), { paid: false }); eq(r.n, 8, "가짜 방식은 가짜 모델로 끝까지"); r = await run(() => ({}), { paid: false }); eq(r.n, 1, "가짜 방식에서 진짜 모델이 답하면 멈춤");
   console.log("유료 실행기 자체 시험 통과");
