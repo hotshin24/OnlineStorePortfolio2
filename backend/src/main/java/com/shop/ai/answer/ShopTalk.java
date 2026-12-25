@@ -21,7 +21,7 @@ final class ShopTalk {
 
     private ShopTalk() {}
 
-    private static final Set<String> PLAIN = Set.copyOf(Arrays.asList(("a an the this that these those it its they them their there here i we you your our us me my one ones another other others both each all any some none neither either every more most less least few fewer first second third last next "
+    private static final Set<String> PLAIN = Set.copyOf(Arrays.asList(("nothing ca wo unfortunately afraid pay payment buy purchase myself yourself a an the this that these those it its they them their there here i we you your our us me my one ones another other others both each all any some none neither either every more most less least few fewer first second third last next "
             + "and or but so if then than as at by for from in into of off on onto over to up down out under above below between with without within about around across along near per via while when where which who what how why because since until before after also too only just even still yet not no nor never don don't doesn didn isn aren wasn weren can can't cannot couldn could would should will won may might must do does did done be is are was were been being am have has had having "
             + "s t d ll ve re m let lets let's want wants need needs like likes prefer prefers looking look looks looked find finds found search searched searching see seen show shows showed shown check checked choose chose chosen pick picked picks select selected compare compared comparing narrow narrowed filter filtered sort sorted leave left kept keep keeps match matches matched matching closest close near fit fits suggest suggests recommend recommends tell ask help try change widen adjust add view open visit go goes went come comes came get gets take takes give gives start starts work works wear wears wearing worn pair pairs paired style styled layer finish finishes together set sets outfit outfits look option options choice choices item items product products piece pieces style styles result results list details detail page below price prices priced cost costs budget range won cheaper cheapest lower lowest higher highest expensive less total "
             + "size sizes color colors colour colours material materials category categories stock available unavailable sold currently now right today well good great nice easy simple sorry please thanks thank yes sure ok okay hello hi happy however instead maybe perhaps possible same different similar various available new also back full details information info condition conditions request question answer sale discount shipping orders order bag cart time way lot bit little much very really quite rather enough made make makes included include includes including comes called named based closes closed fastens features front side sides checkout place placing cancel return returns delivery delivered longer shorter long short bigger smaller starting everything anything something men women men's women's unisex person someone gift work dinner weekend trip day everyday season winter spring summer fall autumn occasion").split(" ")));
@@ -56,7 +56,8 @@ final class ShopTalk {
         if (SUPER.matcher(s).find() && !data.toLowerCase(Locale.ROOT).contains(first(SUPER, s))) return false;
         if (NONE.matcher(s).find() && found != null && !found.hits().isEmpty() && found.exact() && found.relaxed().isEmpty()) return false;
         if (NONE.matcher(s).find() && found == null || MANY.matcher(s).find() && (found == null || found.total() < 3)) return false;
-        if (known != null) for (String w : words(s)) if (!PLAIN.contains(w) && !known.contains(stem(w))) return false;
+        boolean not = CardFacts.negative(s) || s.strip().endsWith("?");   // 없는 색을 없다고 하는 말의 색은 자료에 없는 것이 당연하다
+        if (known != null) for (String w : words(s)) if (!PLAIN.contains(w) && !known.contains(stem(w)) && !(not && CardFacts.color(w))) return false;
         return true;
     }
 
@@ -77,7 +78,7 @@ final class ShopTalk {
 
     private static List<String> words(String s) { return WORD.matcher(s.replaceAll("(?<=[a-z])(?=[A-Z])", " ")).results().map(m -> m.group().toLowerCase(Locale.ROOT).replace('’', '\'')).map(w -> w.replaceAll("(?:'s|'ve|'ll|'re|'d|'m|n't)$", "")).filter(w -> !w.isEmpty()).toList(); }
 
-    private static String stem(String w) {
+    static String stem(String w) {
         String x = w.length() > 4 ? w.replaceAll("(?:ies)$", "y").replaceAll("(?:ing|ed|es|s|ly|er)$", "") : w.length() == 4 ? w.replaceAll("s$", "") : w;
         return x.length() > 3 && x.endsWith("e") ? x.substring(0, x.length() - 1) : x;
     }

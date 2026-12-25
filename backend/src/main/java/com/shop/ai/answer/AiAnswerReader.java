@@ -246,7 +246,7 @@ public class AiAnswerReader {
             }
             if (echoed != null) text = kept.isEmpty() ? Executions.ONLY_READ : String.join("\n", kept);
         }
-        Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
+        Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : found != null && !rules.forAdmin() && text.equals(ShopTalk.result(found)) ? new Completion.Shown(text, false) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
         boolean claimed = shown.removed(), advised = rules.general() && !ok.text(text);   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
         text = shown.text();
         if (claimed && text.isEmpty()) {
@@ -281,7 +281,7 @@ public class AiAnswerReader {
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
     private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
-        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text, evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || KOREAN_NAME.matcher(text).results().anyMatch(m -> evidence.values().stream().noneMatch(o -> (o.rows() + " " + o.summary()).contains(m.group()))) || contradicts(text, evidence.values()) || otherRow(text, evidence.values()) || Overreach.judged(text)
+        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text.replaceAll("(?i)\\bthe only (?=\\w+ made of )", "the "), evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || KOREAN_NAME.matcher(text).results().anyMatch(m -> evidence.values().stream().noneMatch(o -> (o.rows() + " " + o.summary()).contains(m.group()))) || contradicts(text, evidence.values()) || otherRow(text, evidence.values()) || Overreach.judged(text)
                 || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
     }
 
