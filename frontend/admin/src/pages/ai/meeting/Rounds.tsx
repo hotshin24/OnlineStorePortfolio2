@@ -6,6 +6,7 @@ import { VOICE_STATE, type MeetingVoice } from "../../../lib/meetingVoice";
 import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
 import { colors, conclusion, Icon, pickMetrics } from "./Stage";
+import { PastOps } from "./PastOps";
 import { useStyleCard } from "./styleCard";
 import styles from "./Stage.module.css";
 
@@ -43,6 +44,7 @@ export function Past({ turn, no, children }: { turn: AiTurn; no: number; childre
       ) : <p className={form.small}>{turn.error ? "이 회차의 기록을 읽지 못했습니다." : !isDone(run) ? "기록을 읽는 중입니다." : run?.status === "FAILED" ? "이 회차는 끝까지 조사하지 못했습니다." : run?.status === "CANCELED" ? "취소한 회차입니다." : TEXT.none}</p>}
       <p className={form.small}>{read && `${TEXT.readAt(read.slice(11, 19))}. `}{read && TEXT.earlier}</p>
       {children && <details><summary>{TEXT.round(no)} 보고서</summary>{children}</details>}
+      {turn.runNo && isDone(run) && <PastOps runNo={turn.runNo} no={no} labels={new Map(l.flatMap((c) => { const x = readLabel(c, readOf(c, found), true); return x ? [[c.agentCd, x] as const] : []; }))} />}
     </div>
   );
 }
