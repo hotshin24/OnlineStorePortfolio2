@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AI_ENABLED } from "@/lib/ai";
+import { AI_ENABLED, useAssistantClosed } from "@/lib/ai";
 import { useShell } from "./ShellProvider";
 import { useSession } from "./session";
 import { useBagCount } from "./bag";
@@ -41,11 +41,12 @@ export function BagButton() {
   );
 }
 
-/** 쇼핑 도우미 (IM-1001 A). 백엔드가 연결된 빌드에서만 보임 */
+/** 쇼핑 도우미 (IM-1001 A). 백엔드가 연결된 빌드에서만 보이고, 서버가 도우미를 하나도 열지 않았으면 숨긴다 */
 export function AskButton() {
   const { openAi } = useShell();
+  const closed = useAssistantClosed();
   // Safari는 마우스로 누른 단추에 초점을 주지 않아, 서랍을 닫을 때 돌아올 자리를 먼저 잡는다
-  if (!AI_ENABLED) return null;
+  if (!AI_ENABLED || closed) return null;
   return (
     <button type="button" className={styles.utilityButton} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("find"))}>
       Ask

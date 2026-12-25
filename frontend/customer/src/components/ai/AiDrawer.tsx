@@ -7,7 +7,7 @@ import { useShell } from "@/components/layout/ShellProvider";
 import drawer from "@/components/layout/BagDrawer.module.css";
 import form from "@/components/ui/Form.module.css";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
-import { AGENT, AI_ENABLED, useAgents, VOICE_ENABLED, type AiTab } from "@/lib/ai";
+import { AGENT, AI_ENABLED, useAgents, useAssistantClosed, VOICE_ENABLED, type AiTab } from "@/lib/ai";
 import { FindPanel } from "./FindPanel";
 import { SizePanel } from "./SizePanel";
 import { StylistPanel } from "./StylistPanel";
@@ -30,6 +30,9 @@ export function AiDrawer() {
   const shownAt = useRef(path);
   const open = !!ai;
   const agents = useAgents();
+  const closed = useAssistantClosed();
+  // 서버가 도우미를 모두 닫았으면 AI를 쓰지 않는 치수 비교만 남긴다. 이미 보고 있는 탭은 지우지 않는다
+  const tabs = TABS.filter((t) => (closed ? t.id === "size" || t.id === ai?.tab : t.id !== "style" || agents.includes(AGENT.style)));
 
   useEffect(() => {
     const d = ref.current;
@@ -67,7 +70,7 @@ export function AiDrawer() {
         )}
         {ai && status === "signedIn" && (
           <>
-            <Tabs label="Assistant" idPrefix="ai" tabs={TABS.filter((t) => t.id !== "style" || agents.includes(AGENT.style))} value={ai.tab} onChange={(id) => openAi(id as AiTab, ai.styleNo, ai.styleNm)} />
+            <Tabs label="Assistant" idPrefix="ai" tabs={tabs} value={ai.tab} onChange={(id) => openAi(id as AiTab, ai.styleNo, ai.styleNm)} />
             <TabPanel idPrefix="ai" id={ai.tab} active>
               {ai.tab === "voice" ? (
                 <VoiceStart />

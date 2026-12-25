@@ -22,10 +22,10 @@ export const AGENT: Record<AiTab, string> = { find: "PRODUCT_FINDER", size: "SIZ
 export const PHOTO_AGENT = "IMAGE_PRODUCT_FINDER";
 
 let asked: { token: string; list: Promise<string[]> } | undefined;
-/** 서버가 지금 이 회원에게 열어 둔 도우미. 목록에 없으면 단추와 탭을 그리지 않는다. 사진 검색은 실제 업체로 보내는 스위치가 꺼져 있으면 서버가 목록에서 뺀다 */
-export function useAgents(): string[] {
+/** 서버의 도우미 목록. 아직 모르면 null */
+function useAgentList(): string[] | null {
   const { status } = useSession();
-  const [list, setList] = useState<string[]>([]);
+  const [list, setList] = useState<string[] | null>(null);
   useEffect(() => {
     const token = accessToken();
     if (!AI_ENABLED || status !== "signedIn" || !token) return;
@@ -40,8 +40,15 @@ export function useAgents(): string[] {
       alive = false;
     };
   }, [status]);
-  return status === "signedIn" ? list : [];
+  return status === "signedIn" ? list : null;
 }
+
+const NONE: string[] = [];
+/** 서버가 지금 이 회원에게 열어 둔 도우미. 목록에 없으면 단추와 탭을 그리지 않는다. 사진 검색은 실제 업체로 보내는 스위치가 꺼져 있으면 서버가 목록에서 뺀다 */
+export const useAgents = () => useAgentList() ?? NONE;
+
+/** 서버가 도우미를 하나도 열지 않았다고 답함. 빌드의 값이 켜져 있어도 단추를 숨긴다. 로그인 전이거나 목록을 읽지 못했으면 알 수 없으므로 false */
+export const useAssistantClosed = () => useAgentList()?.length === 0;
 
 /** 글에 몸 치수가 있는 것 같아 서버가 AI에 보내지 않음 (치수-글 A) */
 export const MEASUREMENT_BLOCKED = "AI_MEASUREMENT_NOT_SENT";
@@ -73,10 +80,15 @@ const FAILURE: Record<string, string> = {
   BAD_REPLY: "We couldn't prepare an answer. Please try again.",
   TIMEOUT: "That took too long. Please try again.",
   MODEL_REFUSED: "I can't help with that request.",
+  MODEL_ERROR: "The assistant isn't available right now.",
   SPEND_LIMIT: "The assistant isn't available right now.",
   SUBJECT_REVOKED: "Please sign in again.",
 };
 export const failureText = (code?: string) => FAILURE[code ?? ""] ?? "Something went wrong. Please try again.";
+
+/** 도우미가 답하지 못한 실패. 도우미 없이 상품을 볼 길을 함께 준다. 고객이 고쳐 물을 수 있는 실패(글, 로그인, 한 번에 하나씩)에는 붙이지 않는다 */
+export const needsWayOut = (t: AiTurn) =>
+  t.error ? t.error.status === undefined || t.error.status === 429 || t.error.status >= 500 : !!t.stalled || ["MODEL_ERROR", "TIMEOUT", "SPEND_LIMIT", "QUEUE_TIMEOUT", "BAD_REPLY", "INTERNAL"].includes(t.run?.failure?.code ?? "");
 
 export const canRetry = (t: AiTurn) =>
   !photoSpent(t) &&

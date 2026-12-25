@@ -154,7 +154,7 @@ test("접근성과 가로 넘침", async ({ page }) => {
 
 test("다른 도우미에서 치수로 보여 보내지 않은 글은 다시 보내기 없이 Find my size로 안내한다", async ({ page }) => {
   await memberSession(page);
-  await page.route("**/api/members/ai/agents", (r) => json(r, []));
+  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "PRODUCT_FINDER" }]));   // 목록이 비면 Ask가 없다
   const log = await fakeAi(page, "members", [], async (_, r) => (await json(r, { code: "AI_MEASUREMENT_NOT_SENT" }, 400), true));
   await page.goto(CUSTOMER);
   await page.getByRole("button", { name: "Ask", exact: true }).click();
@@ -171,7 +171,7 @@ test("다른 도우미에서 치수로 보여 보내지 않은 글은 다시 보
 for (const [code, text, notice] of [["AI_MEASUREMENT_NOT_SENT", "A coat for a 101 cm chest", "body measurement"], ["AI_NAME_NOT_SENT", "I'm Hong Gildong, find me a coat", "leave names out"]])
   test(`보내지 않은 글은 브라우저에 남지 않고, 서랍을 다시 열어도 또 보내지 않는다: ${code}`, async ({ page }) => {
     await memberSession(page);
-    await page.route("**/api/members/ai/agents", (r) => json(r, []));
+    await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "PRODUCT_FINDER" }]));   // 목록이 비면 Ask가 없다
     const log = await fakeAi(page, "members", [], async (_, r) => (await json(r, { code }, 400), true));
     await page.goto(CUSTOMER);
     const ask = page.getByRole("button", { name: "Ask", exact: true }), d = page.getByRole("dialog", { name: "Shopping assistant" });

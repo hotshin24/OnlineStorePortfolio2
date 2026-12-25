@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useShell } from "@/components/layout/ShellProvider";
 import { ProductCard } from "@/components/product/ProductCard";
 import form from "@/components/ui/Form.module.css";
-import { AGENT, aiApi, canRetry, failureText, MEASUREMENT_BLOCKED, sendErrorText } from "@/lib/ai";
+import { AGENT, aiApi, canRetry, failureText, MEASUREMENT_BLOCKED, needsWayOut, sendErrorText } from "@/lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
 import type { ProductCardData } from "@/lib/product";
 import { readFound } from "@/lib/productSearch";
@@ -127,16 +128,26 @@ function GoToSize({ styleNo, label }: { styleNo?: string; label: string }) {
 export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, found }: {
   turn: AiTurn; busy: boolean; numbered?: boolean; onRetry: () => void; onCancel: () => void; found?: (answer: AiAnswer<ProductCardData>, partial: boolean) => ReactNode;
 }) {
+  const { closeAi } = useShell();
   const say = (en: string, ko: string) => (numbered ? ko : en);
   const fail = (text: string, action = say("Try again", "다시 시도")) => (
-    <p className={form.alert} role="alert">
-      {text}{" "}
-      {canRetry(t) && (
-        <button type="button" className={styles.link} disabled={busy} onClick={onRetry}>
-          {action}
-        </button>
+    <>
+      <p className={form.alert} role="alert">
+        {text}{" "}
+        {canRetry(t) && (
+          <button type="button" className={styles.link} disabled={busy} onClick={onRetry}>
+            {action}
+          </button>
+        )}
+      </p>
+      {needsWayOut(t) && (
+        <p className={styles.state}>
+          <Link href="/category" className={styles.link} onClick={closeAi}>
+            {say("Browse all products", "전체 상품 보기")}
+          </Link>
+        </p>
       )}
-    </p>
+    </>
   );
   // 치수가 든 것 같은 글은 서버가 AI에 보내지 않는다 (치수-글 A). 고객이 고쳐 쓰거나 치수 칸으로 간다
   if (t.error?.code === MEASUREMENT_BLOCKED)
@@ -158,6 +169,7 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
   }
   const looked = r?.progress?.toolCallCnt ?? 0;
   return (
+    <>
     <div className={styles.state} role="status">
       <span>
         {numbered ? progressKo(r, t.canceling) : t.canceling ? "Canceling…" : !r ? "Sending…" : r.status === "ACCEPTED" ? "Waiting for your turn…" : looked ? "Checking products…" : "Working on your question…"}
@@ -168,6 +180,8 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
         </button>
       )}
     </div>
+    {!numbered && t.runNo && !t.canceling && <p className={styles.state}>You can close this and keep shopping. Your answer will be here when you come back.</p>}
+    </>
   );
 }
 

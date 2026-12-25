@@ -28,6 +28,7 @@ const FAILURE: Record<string, string> = {
   QUEUE_TIMEOUT: "지금 이용이 많아요. 잠시 뒤에 다시 해 주세요.",
   TIMEOUT: "너무 오래 걸려 멈췄어요. 다시 해 주세요.",
   MODEL_REFUSED: "도와드릴 수 없는 요청이에요.",
+  MODEL_ERROR: "지금은 도우미를 쓸 수 없어요.",
   SPEND_LIMIT: "지금은 도우미를 쓸 수 없어요.",
   SUBJECT_REVOKED: "다시 로그인해 주세요.",
 };
