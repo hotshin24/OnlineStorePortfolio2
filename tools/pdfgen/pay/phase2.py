@@ -45,7 +45,7 @@ def _ledger(tn, unit, kind, accrual, accrual_txt, admin, minus, plus, ded, extra
     _mod(tn, n, 'PYC-229 A, PYC-230 A', add, check=ck, idx=[_ix(tn, 'LEDGER_KEY_VAL', 'LEDGER_KEY_VAL', uk=True), _ix(tn, 'MEMBER_ID', 'MEMBER_ID, CREATED_AT', '(FK, 내역 조회, 최근 30일 관리자 지급 합계)')] + extra_ix)
 X = 'PAY_POINT_LEDGER'
 _ledger(X, '적립금', 'POINT', ('ACCRUAL', 'RESTORE_REISSUE', 'MOVE_IN'), 'ACCRUAL, RESTORE_REISSUE, MOVE_IN 행만 종류가 있다. 그 가운데 확정된 행이면 남은 금액과 유효기한 NOT NULL. 다른 유형은 셋 다 NULL (유효기한은 확정될 때 정해진다)', "POINT_TRANSACTION_TYPE_CD = 'ADJUSTMENT' OR COALESCE(POINT_ACCRUAL_REASON_CD, '') IN ('ADMIN_GRANT', 'ERROR_CORRECTION')",
-        ('USE', 'EXPIRATION', 'ACCRUAL_CANCEL', 'ACCRUAL_CLAWBACK', 'MOVE_OUT'), ('ACCRUAL', 'USE_CANCEL', 'RESTORE_REISSUE', 'MOVE_IN'), ('USE', 'EXPIRATION', 'ACCRUAL_CLAWBACK', 'MOVE_OUT', 'ADJUSTMENT'),
+        ('USE', 'EXPIRATION', 'ACCRUAL_CANCEL', 'ACCRUAL_CLAWBACK', 'MOVE_OUT', 'WITHDRAWAL_FORFEITURE'), ('ACCRUAL', 'USE_CANCEL', 'RESTORE_REISSUE', 'MOVE_IN'), ('USE', 'EXPIRATION', 'ACCRUAL_CLAWBACK', 'MOVE_OUT', 'ADJUSTMENT', 'WITHDRAWAL_FORFEITURE'),
         ["({IN}) = (POINT_KIND_CD IS NOT NULL) AND (({IN}) OR (REMAINING_AMT IS NULL AND EXPIRES_DT IS NULL)) AND (NOT ({IN}) OR POINT_LEDGER_STATUS_CD <> 'CONFIRMED' OR (REMAINING_AMT IS NOT NULL AND EXPIRES_DT IS NOT NULL))",
          _ck(X, 'CLAIM_COMPENSATION', '적립 사유가 CLAIM_COMPENSATION이면 `CLAIM_ID` NOT NULL (사유가 NULL이면 통과, PYC-199 A)', "COALESCE(POINT_ACCRUAL_REASON_CD, '') <> 'CLAIM_COMPENSATION' OR CLAIM_ID IS NOT NULL"),
          _ck(X, 'PROMOTION_ID', '적립 사유 EVENT ⇔ `PROMOTION_ID` NOT NULL (PYC-203 A)', "(COALESCE(POINT_ACCRUAL_REASON_CD, '') = 'EVENT') = (PROMOTION_ID IS NOT NULL)"),
@@ -242,8 +242,8 @@ if P2_NAMES == 'B':
 if P2_NAMES:
     assert P2_NAMES in ('A', 'B'), P2_NAMES
     import re as _re
-    # 제약 이름은 CK_{테이블}_{칸} 모양이라 밑줄 뒤도 바꾼다. 긴 이름부터. 회원 탈퇴 자동 출금(MEMBER_WITHDRAWAL_AUTO)의 WITHDRAWAL은 탈퇴라 그대로 둔다
-    _rx = _re.compile(r'(?<![A-Z])(?<!MEMBER_)(' + '|'.join(sorted(_REN, key=len, reverse=True)) + r')(?![A-Z0-9])(?!:\{회원 ID\}:\{탈퇴)')
+    # 제약 이름은 CK_{테이블}_{칸} 모양이라 밑줄 뒤도 바꾼다. 긴 이름부터. 회원 탈퇴 자동 출금(MEMBER_WITHDRAWAL_AUTO)과 탈퇴 소멸(WITHDRAWAL_FORFEITURE)의 WITHDRAWAL은 탈퇴라 그대로 둔다
+    _rx = _re.compile(r'(?<![A-Z])(?<!MEMBER_)(' + '|'.join(sorted(_REN, key=len, reverse=True)) + r')(?![A-Z0-9])(?!_FORFEITURE)(?!:\{회원 ID\}:\{탈퇴)')
     def _rn(x):
         if isinstance(x, str): return _rx.sub(lambda m: _REN[m[1]], x)
         if isinstance(x, (list, tuple)): return type(x)(_rn(y) for y in x)

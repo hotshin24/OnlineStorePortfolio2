@@ -1163,7 +1163,7 @@ CODES = {
    ('RETURN_DELIVERY_FEE','반품 배송비','Return Shipping Fee','클레임 CL-19 A, 2차 (PYC-202 A)'),('FREEBIE_NOT_RETURNED','사은품 미반환','Free Gift Not Returned','클레임 CL-20 A, 2차 (PYC-202 A)'),('MULTIPLE','여러 사유','Multiple Reasons','내역은 클레임 정산 상세 `CLM_CLAIM_SETTLEMENT`, 2차 (PYC-202 A)')),
  'POINT_TRANSACTION_TYPE_CD': vals(('ACCRUAL','적립','Accrual','+'),('USE','사용','Use','−'),('USE_CANCEL','사용 취소 (원래 건 복원)','Use Cancel','+ (12-3 A)'),('EXPIRATION','소멸','Expiration','−'),
    ('ACCRUAL_CANCEL','적립 취소 (예정 취소)','Accrual Cancel','−'),('ACCRUAL_CLAWBACK','확정 적립 회수','Accrual Clawback','− (12-3 A). 리뷰 적립 회수는 그 적립 건 남은 금액 → 다른 적립 건(유효기한 이른 순)에서 빼고, 행 금액은 실제 뺀 금액. 부족분은 컬럼 없이 계산·관리자 알림 (PYC-210 A)'),('RESTORE_REISSUE','유예 기한 복원','Restore Reissue','+ (12-3 A)'),
-   ('MOVE_IN','이동 받음','Move In','계정 통합 (회원 29-2 A)'),('MOVE_OUT','이동 보냄','Move Out',''),('ADJUSTMENT','운영자 조정','Adjustment','')),
+   ('MOVE_IN','이동 받음','Move In','계정 통합 (회원 29-2 A)'),('MOVE_OUT','이동 보냄','Move Out',''),('ADJUSTMENT','운영자 조정','Adjustment',''),('WITHDRAWAL_FORFEITURE','탈퇴 소멸','Withdrawal Forfeiture','− 탈퇴가 확정되는 트랜잭션에서 남은 적립금을 없앤다. 유효기간이 지난 소멸과 섞지 않는다 (PYC-244 B)')),
  'POINT_LEDGER_STATUS_CD': vals(('SCHEDULED','예정','Scheduled','결제 완료 때 (주문 6-8 A)'),('CONFIRMED','확정','Confirmed',''),('CANCELED','취소','Canceled','')),
  'POINT_KIND_CD': vals(('PURCHASE','구매 적립','Purchase-Earned','자기적립마일리지 (주문 OC-26 A)'),('OTHER','기타 적립','Other','이벤트 등')),
  'POINT_ACCRUAL_REASON_CD': vals(('PURCHASE','구매','Purchase',''),('EVENT','이벤트','Event','프로모션 이벤트 적립 정책(계기 구매 확정·리뷰 작성·포토 리뷰 작성·가입)으로 준 적립. 근거 정책 `PROMOTION_ID` 필수. 리뷰 적립도 이 값이고 옛 값 `REVIEW`는 뺐다(번호 빈 자리, PYC-209 A)'),('ADMIN_GRANT','운영자 지급','Admin Grant',''),('RESTORE','유예 복원','Restore','12-3 A'),('MEMBER_MERGE','계정 통합','Member Merge',''),
