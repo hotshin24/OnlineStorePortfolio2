@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { READY } from "../../config/ready";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { can, useMe } from "../../lib/session";
@@ -599,7 +600,7 @@ export function StyleDetailPage() {
       <MediaPanel options={o} styleId={Number(s.STYLE_ID)} colors={data.colors} media={data.media} canWrite={write && s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED"} canApprove={approver}
         me={me?.adminUserId} onDone={(text) => setNotice(text)} />
 
-      <RelationPanel key={id} styleId={Number(s.STYLE_ID)} styleNo={String(s.STYLE_NO)} canWrite={write} />
+      {READY.relations && <RelationPanel key={id} styleId={Number(s.STYLE_ID)} styleNo={String(s.STYLE_NO)} canWrite={write} />}
 
       <section className={styles.block} aria-labelledby="sec-hist">
         <h2 id="sec-hist">변경 이력</h2>

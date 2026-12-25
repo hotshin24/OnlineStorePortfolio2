@@ -1,4 +1,5 @@
 import { LinkTabs } from "../../components/ui/LinkTabs";
+import { READY } from "../../config/ready";
 import { useInquiryCounts } from "../../lib/inquiries";
 import { can, useMe } from "../../lib/session";
 
@@ -8,7 +9,7 @@ export function InquiryTabs() {
   const counts = useInquiryCounts();
   return (
     <LinkTabs label="고객센터 화면" tabs={[
-      ...(can(me, "CLM_INQUIRY") ? [{ to: "/inquiries", text: "문의", count: counts?.overdue }, { to: "/inquiry-satisfaction", text: "상담 만족도" }] : []),
+      ...(can(me, "CLM_INQUIRY") ? [{ to: "/inquiries", text: "문의", count: counts?.overdue }, ...(READY.satisfaction ? [{ to: "/inquiry-satisfaction", text: "상담 만족도" }] : [])] : []),
       ...(can(me, "CLM_PRODUCT_QNA") ? [{ to: "/product-questions", text: "상품 Q&A" }] : []),
       ...(can(me, "CLM_FAQ") ? [{ to: "/faqs", text: "자주 묻는 질문" }] : []),
     ]} />

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { READY } from "../../config/ready";
 import { LinkTabs } from "../../components/ui/LinkTabs";
 import { fetchPickupCounts } from "../../lib/pickups";
 
@@ -12,7 +13,7 @@ export function ShipmentTabs() {
       tabs={[
         { to: "/shipments", text: "출고" },
         { to: "/pickups", text: "회수", count: data && (data.COUNT_WAITING ?? 0) + (data.MANUAL_OPEN ?? 0) },
-        { to: "/lost-claims", text: "오지 않은 상품 심사" },
+        ...(READY.lostClaims ? [{ to: "/lost-claims", text: "오지 않은 상품 심사" }] : []),
       ]}
     />
   );
