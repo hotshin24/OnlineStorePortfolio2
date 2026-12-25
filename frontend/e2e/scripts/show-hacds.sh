@@ -28,7 +28,7 @@ case "${1:-}" in
     export GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx512m" JAVA_TOOL_OPTIONS="-Xmx768m"
     nice -n 10 bash "$DIR/l2.sh" up || exit 1
     unset JAVA_TOOL_OPTIONS
-    export BACKEND_URL=http://127.0.0.1:8199
+    export BACKEND_URL="http://[::1]:8199"   # 다른 세션의 가짜 서버가 127.0.0.1:8199를 따로 잡아도 우리 서버로 간다
     (cd "$E/../admin" && nice -n 10 npx vite build --outDir dist-show --emptyOutDir && note dist-show/index.html && exec npx vite preview --outDir dist-show --port 5199 --strictPort --host 127.0.0.1) >"$E/.logs/admin.log" 2>&1 & echo $! >"$E/.logs/admin.pid"
     for _ in $(seq 1 150); do curl -s -o /dev/null http://127.0.0.1:5199 && break; sleep 2; done
     CI= L2_FILES=hacds-voice-l2 bash "$DIR/l2.sh" test HACDSREADY -c show.config.ts --project=admin-chromium --reporter=line || exit 1
