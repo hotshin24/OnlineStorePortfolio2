@@ -18,7 +18,6 @@ _p2(X, 21, 'C-404 B', [
    _ts2('FIRST_PURCHASED_AT', '첫 구매 확정 일시', 'First Purchased At', '계산에 넣은 것 가운데 처음. "Based on 3 purchases since Jun 2026".'), _ts2('LAST_PURCHASED_AT', '마지막 구매 확정 일시', 'Last Purchased At', '계산에 넣은 것 가운데 마지막.')]),
  ('직접 고름', [_ts2('SELECTED_AT', '직접 고른 일시', 'Selected At', '직접 고른 행만. 개인화를 끄거나 처음부터 다시 해도 이 행은 남는다.')])],
  [_ck2(X, 'TARGET', '분류면 분류 번호만, 컬러 계열이면 코드만', "(PREFERENCE_DIMENSION_CD = 'CATEGORY') = (CATEGORY_ID IS NOT NULL) AND (CATEGORY_ID IS NULL) = (TARGET_CD IS NOT NULL)"),
-  _ck2(X, 'SCORE_RANGE', '점수는 0 이상 100 이하', 'PREFERENCE_SCORE_VAL BETWEEN 0 AND 100'),
   _ck2(X, 'SOURCE', '직접 고른 행은 고른 일시만 있고 근거가 없음. 계산한 행은 규칙 버전, 계산 일시, 시작 일시, 첫·마지막 구매가 모두 있고 주문이 1건 이상',
        "(CASE PREFERENCE_SOURCE_CD WHEN 'EXPLICIT' THEN SELECTED_AT IS NOT NULL AND SCORE_RULE_VER IS NULL AND LAST_CALCULATED_AT IS NULL AND CALCULATION_BASE_FROM_AT IS NULL AND PURCHASE_ORDER_CNT = 0 AND RETURN_EXCLUDED_ORDER_CNT = 0 AND FIRST_PURCHASED_AT IS NULL AND LAST_PURCHASED_AT IS NULL "
        "ELSE SELECTED_AT IS NULL AND SCORE_RULE_VER IS NOT NULL AND LAST_CALCULATED_AT IS NOT NULL AND CALCULATION_BASE_FROM_AT IS NOT NULL AND PURCHASE_ORDER_CNT >= 1 AND FIRST_PURCHASED_AT IS NOT NULL AND LAST_PURCHASED_AT IS NOT NULL END) IS TRUE"),

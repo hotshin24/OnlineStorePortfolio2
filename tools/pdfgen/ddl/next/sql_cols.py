@@ -126,8 +126,6 @@ ROWS = {
     ('MBR_MEMBER_SETTING', 'ix', 'e8ed26936a'): [('IX', 'IX_MBR_MEMBER_SETTING_LAST_SAVED_PAYMENT_METHOD_ID', 'LAST_SAVED_PAYMENT_METHOD_ID')],
     # 분류면 분류 번호만, 컬러 계열이면 코드만
     ('MBR_PREFERENCE', 'ck', 'ab4633f18f'): [('CK', 'CK_MBR_PREFERENCE_TARGET', "(PREFERENCE_DIMENSION_CD = 'CATEGORY') = (CATEGORY_ID IS NOT NULL) AND (CATEGORY_ID IS NULL) = (TARGET_CD IS NOT NULL)")],
-    # 점수는 0 이상 100 이하
-    ('MBR_PREFERENCE', 'ck', 'b49d609092'): [('CK', 'CK_MBR_PREFERENCE_SCORE_RANGE', 'PREFERENCE_SCORE_VAL BETWEEN 0 AND 100')],
     # 직접 고른 행은 고른 일시만 있고 근거가 없음. 계산한 행은 규칙 버전, 계산 일시, 시작 일시, 첫·마지막 구매가 모두 있고 주문이 1건 이상
     ('MBR_PREFERENCE', 'ck', 'eb3186e61a'): [('CK',
   'CK_MBR_PREFERENCE_SOURCE',

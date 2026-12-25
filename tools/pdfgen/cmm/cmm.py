@@ -216,8 +216,8 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('PREFERENCE_PERIOD','취향 계산 기간','Preference Period','구매 확정이 이 기간 안인 주문만 센다. 바꾸면 규칙 버전을 올리고 다음 밤에 모두 다시 계산한다 (C-404 B) [제안]',['365','일']),
      ('PREFERENCE_HALF_LIFE','취향 반감 기간','Preference Half Life','이만큼 지난 주문은 절반으로 센다 (C-404 B) [제안]',['180','일']),
      ('PREFERENCE_HALF_SCORE_ORDER_COUNT','50점이 되는 주문 수','Preference Half Score Order Count','방금 산 주문이 이만큼이면 50점. 주문이 늘수록 100에 가까워진다 (C-404 B) [제안]',['2','회']),
-     ('PREFERENCE_SELECTED_SCORE','직접 고른 관심의 점수','Preference Selected Score','있던 행은 다음에 저장할 때 바뀐다 (38-2, C-404 B)',['80','점']),
-     ('PREFERENCE_RULE_VER','취향 점수 규칙 버전','Preference Rule Version','위의 기간·반감·주문 수를 저장하면 서버가 1 올린다. 화면에 보인다 (C-404 B)',['1','버전']),
+     ('PREFERENCE_SELECTED_SCORE','직접 고른 관심의 점수','Preference Selected Score','있던 행은 다음에 저장할 때 바뀐다 (38-2, C-404 B)',['80','']),
+     ('PREFERENCE_RULE_VER','취향 점수 규칙 버전','Preference Rule Version','위의 기간·반감·주문 수를 저장하면 서버가 1 올린다. 화면에 보인다 (C-404 B)',['1','']),
      ('RESTOCK_REQUEST_MAX_COUNT','회원당 재입고 알림 신청 최대 개수','Max Restock Requests per Member','애플리케이션이 등록 때 검사 (R-4 B)',['50','개']),
      ('RESTOCK_SEND_MULTIPLIER','재입고 알림 발송 배수','Restock Notification Send Multiplier','입고 수량 × 배수까지 신청 순서대로 발송 (R-5 B)',['5','배']),
      ('ANALYTICS_DATA_DELETION_MAX_ATTEMPT','외부 분석 데이터 삭제 요청 최대 시도 횟수','External Analytics Data Deletion Max Attempts','넘기면 최종 실패로 두고 운영자 수동 처리 (C-135 A, 소셜 토큰 폐기 C-54와 같은 3회). 값은 가정 [확인 필요]',['3','회']),
@@ -432,7 +432,7 @@ LAST_G, LAST_C = g - 1, c - 1
 RETIRED_POLICY = ['PAYMENT_FAILURE_WINDOW', 'PAYMENT_FAILURE_LIMIT', 'PAYMENT_RESTRICTION_PERIOD']
 RETIRED_POLICY_IDS = {k: CODEID.pop(('MEMBER_POLICY', k)) for k in RETIRED_POLICY}
 # 2026-12-07 C-276 A: ATTR2 단위를 `POLICY_UNIT` 코드로, ATTR3 형식(`ATTR_VALUE_TYPE`), ATTR4·ATTR5 범위(정한 것이 없으면 비움). CHECK에 같은 숫자가 든 정책값은 화면 수정 N (CM-19 A)
-_UNIT = {'개월': 'MONTH', '일 전': 'DAY', '일': 'DAY', '회': 'COUNT', '개': 'PIECE', '시간': 'HOUR', '분': 'MINUTE', '초': 'SECOND', '%': 'PERCENT', '배': 'MULTIPLE'}  # '배'는 공통 CM-35 A (2026-12-07)
+_UNIT = {'': '', '개월': 'MONTH', '일 전': 'DAY', '일': 'DAY', '회': 'COUNT', '개': 'PIECE', '시간': 'HOUR', '분': 'MINUTE', '초': 'SECOND', '%': 'PERCENT', '배': 'MULTIPLE'}  # '배'는 공통 CM-35 A (2026-12-07)
 EDIT_N = {'DORMANT_ADVANCE_NOTICE'}  # `MBR_MEMBER` 휴면 CHECK에 30일 (C-148 B)
 import policy_range as _PR  # 허용 범위·화면 수정 금지 (공통코드 CM-56 A, 구현 IM-571 B). util 경로는 첫 줄에서 더함
 RETIRED_PREFERENCE = {('PREFERENCE_DIMENSION', k): CODEID.pop(('PREFERENCE_DIMENSION', k)) for k in ('STYLE_MOOD', 'FIT', 'PRICE_RANGE')}   # C-404 B: 재료가 없거나 형편을 짐작하게 되는 갈래. 번호는 비워 둔다
@@ -447,7 +447,8 @@ for _i, _x in enumerate(G):
         if u.startswith('회 ['): note = ' ' + u[1:].strip(); u = '회'
         if k == 'REFRESH_TOKEN_REUSE_GRACE_PERIOD': note += ' 단위 `SECOND` (공통 CM-30 A, C-276 A).'
         unit = _UNIT.get(u)
-        if unit is None: unit = ''; note += f' 단위 "{u}"에 맞는 `POLICY_UNIT` 값이 없다 [확인 필요: 공통코드 단위 추가] (C-276 A).'
+        if u == '': unit = ''   # 단위가 없는 값 (점수, 버전)
+        elif unit is None: unit = ''; note += f' 단위 "{u}"에 맞는 `POLICY_UNIT` 값이 없다 [확인 필요: 공통코드 단위 추가] (C-276 A).'
         if k in EDIT_N: note += ' 관리자 화면 수정 불가 `ADMIN_VALUE_EDIT_YN = N` (업무 CHECK에 같은 값, 공통 CM-19 A, C-276 A).'
         ty = 'DECIMAL' if unit == 'PERCENT' else 'INTEGER'
         if k not in EDIT_N: note += _PR.note('MEMBER_POLICY', k, known=True)
