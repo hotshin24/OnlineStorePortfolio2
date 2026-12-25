@@ -418,6 +418,8 @@ class ReviewIndependentTest {
                     jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", Long.class, i.orderItemId);
                     jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ? FOR UPDATE", Long.class, i.orderItemId);
                     jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", i.orderItemId);
+                    jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'SHIPPED', DELIVERED_AT = NULL, PURCHASE_CONFIRMED_AT = NULL, PURCHASE_CONFIRMATION_METHOD_CD = NULL,"
+                            + " FINAL_STATUS_REACHED_AT = NULL WHERE ORDER_ITEM_ID = ?", i.orderItemId);
                     links.onOrderItemsChanged(List.of(i.orderItemId), NOW);
                 });
                 return "ok";
@@ -433,6 +435,14 @@ class ReviewIndependentTest {
         }
         System.out.println("[23] 쓰기∥취소에서 나온 차례: " + kinds);
         assertThat(violations(NOW)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("[23] 구매 확정 뒤에 한 벌도 못 받은 것으로 확정된 상품에는 새로 쓸 수 없다 (이미 쓴 글은 숨겨지므로 같은 기준)")
+    void writeAfterFullShortage() {
+        Item i = buy(1);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", i.orderItemId);   // 받은 수량 0, 주문 상품은 구매 확정 그대로
+        assertThatThrownBy(() -> write(i)).isInstanceOf(BusinessException.class);
     }
 
     @Test
