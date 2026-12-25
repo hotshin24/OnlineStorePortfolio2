@@ -53,7 +53,7 @@ public class AdminInquiryLegalController {
     @PiiQuery(type = "UNMASK")
     public ContactView unmask(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, HttpServletRequest req) {
         ContactView c = requests.contact(id);
-        access.success(req, p.adminUserId(), p.adminSessionId(), "UNMASK", MENU, Subject.member(queries.detail(id).memberId()), "inquiry=" + id + ", groups=applicant", null);
+        access.success(req, p.adminUserId(), p.adminSessionId(), "UNMASK", MENU, Subject.inquiry(null, id), "inquiry=" + id + ", groups=applicant", null);
         return c;
     }
 
@@ -89,7 +89,7 @@ public class AdminInquiryLegalController {
     private Map<String, Object> done(AdminPrincipal p, HttpServletRequest req, long id, String work, Map<String, Object> more) {
         workLog.done(p, req, MENU, TABLE, id, work, more);
         InquiryQueryService.Detail d = queries.detail(id);
-        access.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", MENU, Subject.member(d.memberId()), "inquiry=" + id, null);
+        access.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", MENU, Subject.inquiry(d.memberId(), id), "inquiry=" + id, null);
         return d.body();
     }
 

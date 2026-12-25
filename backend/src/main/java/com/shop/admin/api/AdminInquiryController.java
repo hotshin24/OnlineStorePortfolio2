@@ -82,7 +82,7 @@ public class AdminInquiryController {
     @PiiQuery(type = "VIEW")
     public Map<String, Object> detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, HttpServletRequest req) {
         Detail d = queries.detail(id);
-        access.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", MENU, Subject.member(d.memberId()), "inquiry=" + id, null);
+        access.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", MENU, Subject.inquiry(d.memberId(), id), "inquiry=" + id, null);
         String write = auth.permissions(p.adminUserId()).contains(MENU + ":WRITE") ? null : "NO_PERMISSION";
         String open = InquiryQueryService.ended(d) ? "STATE" : null;
         d.body().put("actions", List.of(ActionView.of("ASSIGN", write, open), ActionView.of("ANSWER", write, open), ActionView.of("ASK_BACK", write, open), ActionView.of("MEMO", write),
@@ -103,7 +103,7 @@ public class AdminInquiryController {
     public ResponseEntity<byte[]> photo(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @PathVariable long attachmentId, HttpServletRequest req) {
         Attachment a = queries.file(id, attachmentId);
         byte[] image = queries.read(a);
-        access.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", MENU, Subject.member(queries.detail(id).memberId()), "inquiry=" + id + ", attachment=" + attachmentId, null);
+        access.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", MENU, Subject.inquiry(queries.detail(id).memberId(), id), "inquiry=" + id + ", attachment=" + attachmentId, null);
         return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).cacheControl(CacheControl.noStore()).header("X-Content-Type-Options", "nosniff").header("Content-Disposition", "inline").body(image);
     }
 

@@ -4,6 +4,8 @@ import com.shop.common.actor.ActorContext;
 import com.shop.common.code.CodeCache;
 import com.shop.common.code.CodeRows;
 import com.shop.common.crypto.FieldCipher;
+import com.shop.common.crypto.Hasher;
+import com.shop.common.crypto.Normalize;
 import com.shop.common.persistence.RowVersionConflictException;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
@@ -18,6 +20,10 @@ import com.shop.inquiry.service.GuestCodeService.Checked;
 import com.shop.inquiry.service.GuestCodeService.Outcome;
 import com.shop.inquiry.service.GuestInquiryService.CodeUsed;
 import com.shop.inquiry.service.GuestInquiryService.Contact;
+import com.shop.inquiry.service.GuestTickets.Ticket;
+import com.shop.member.domain.ExternalIdentityLogRow;
+import com.shop.member.service.IdentityTicket;
+import com.shop.member.service.IdentityVerificationService;
 import com.shop.member.service.MemberLockSupport;
 import com.shop.notification.domain.NotificationSendRow;
 import com.shop.notification.domain.NotificationType;
@@ -62,10 +68,14 @@ public class LegalRequestService implements NotificationBusinessApplier {
     private final MemberLockSupport memberLocks;
     private final NotificationService notifications;
     private final FieldCipher cipher;
+    private final IdentityVerificationService identities;
+    private final Hasher hasher;
+    private final GuestAttempts attempts;
     private final TransactionTemplate tx;
 
     public LegalRequestService(GuestInquiryMapper legals, InquiryMapper mapper, InquiryService inquiries, GuestInquiryService guests, GuestCodeService codes, InquiryPolicy policy, CodeCache cache,
-                               MemberLockSupport memberLocks, NotificationService notifications, FieldCipher cipher, PlatformTransactionManager tm) {
+                               MemberLockSupport memberLocks, NotificationService notifications, FieldCipher cipher, IdentityVerificationService identities, Hasher hasher, GuestAttempts attempts,
+                               PlatformTransactionManager tm) {
         this.legals = legals;
         this.mapper = mapper;
         this.inquiries = inquiries;
@@ -76,6 +86,9 @@ public class LegalRequestService implements NotificationBusinessApplier {
         this.memberLocks = memberLocks;
         this.notifications = notifications;
         this.cipher = cipher;
+        this.identities = identities;
+        this.hasher = hasher;
+        this.attempts = attempts;
         this.tx = new TransactionTemplate(tm);
     }
 
@@ -166,6 +179,35 @@ public class LegalRequestService implements NotificationBusinessApplier {
     /** 요청 범위 칸은 짧다. 전체 글은 문의의 첫 메시지에 있다 */
     private static String cut(String s) {
         return s.codePointCount(0, s.length()) <= SCOPE_MAX ? s : s.substring(0, s.offsetByCodePoints(0, SCOPE_MAX - 1)) + "…";
+    }
+
+    // ---------------------------------------------------------------- 비회원의 본인 확인
+
+    /**
+     * 비회원이 자기 요구의 본인인증을 마쳤다. 이름과 휴대폰이 신청인과 같을 때만 확인한 것으로 하고, 그 요구 하나에만 쓴다.
+     * 받은 생년월일과 CI는 저장하지 않는다. 대리인은 본인인증을 해도 대리권이 확인된 것이 아니라 여기서 받지 않는다.
+     */
+    public void verifyIdentity(Ticket opened, IdentityTicket identity) {
+        String purpose = IdentityVerificationService.PRIVACY_REQUEST;
+        ExternalIdentityLogRow row = identities.usable(identity, purpose, null);
+        if (!attempts.acquire("identity:" + opened.inquiryId(), GuestAttempts.RECOVERY_MAX, GuestAttempts.DAY)) throw new BusinessException(ErrorCode.CODE_DAILY_LIMIT, "오늘은 더 확인할 수 없습니다.");
+        String phone = Normalize.phone(identity.result().mobilePhone()), name = Normalize.name(identity.result().name());
+        boolean same = Boolean.TRUE.equals(ActorContext.callAs(GuestCodeService.GUEST, () -> tx.execute(s -> {
+            Inquiry q = lockInquiry(opened.inquiryId());
+            Applicant a = legals.lockApplicant(q.inquiryId);
+            LegalRequest r = legals.lockLegal(q.inquiryId);
+            if (r == null || !r.privacy() || a == null) throw InquiryService.invalid("개인정보에 관한 요청이 아닙니다.");
+            if (a.representative()) throw InquiryService.invalid("대리인의 요청은 고객센터에서 대리권을 확인합니다.");
+            if (r.settled() || q.ended()) throw new BusinessException(ErrorCode.INQUIRY_STATE_CONFLICT, "이미 결과를 정한 요청입니다.");
+            identities.consume(row, purpose, null);   // 맞지 않아도 이 인증은 다시 쓰지 못한다
+            if (phone == null || name == null || !name.equals(Normalize.name(a.applicantNm)) || legals.findForLookup(q.inquiryNo, hasher.hmacAllVersions(phone)) == null) return false;
+            r.identityVerificationMethodCd = "IDENTITY_VERIFICATION";
+            r.identityVerifiedAt = inquiries.now();
+            save(r);
+            mapper.bumpVersion(q.inquiryId);
+            return true;
+        })));
+        if (!same) throw new BusinessException(ErrorCode.RECOVERY_MISMATCH, "확인한 정보가 문의와 맞지 않습니다.");
     }
 
     // ---------------------------------------------------------------- 처리

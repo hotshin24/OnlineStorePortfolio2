@@ -110,7 +110,7 @@ class GuestInquiryTest {
     void clean() {
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE RECIPIENT_TYPE_CD = 'GUEST_INQUIRER' OR NOTIFICATION_TYPE_CD LIKE 'CLM\\_%'");
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_PURPOSE_CD LIKE 'GUEST_INQUIRY%'");
-        jdbc.update("DELETE FROM MBR_EXTERNAL_IDENTITY_LOG WHERE VERIFICATION_PURPOSE_CD = 'GUEST_INQUIRY_RECOVERY'");
+        jdbc.update("DELETE FROM MBR_EXTERNAL_IDENTITY_LOG WHERE VERIFICATION_PURPOSE_CD IN ('GUEST_INQUIRY_RECOVERY', 'PRIVACY_REQUEST')");
         List<Long> mine = jdbc.queryForList("SELECT INQUIRY_ID FROM CLM_INQUIRY WHERE INQUIRY_NO >= 'Q20261228'", Long.class);
         for (long id : mine) {
             for (String t : List.of("CLM_INQUIRY_LEGAL_REQUEST", "CLM_INQUIRY_APPLICANT", "CLM_INQUIRY_MESSAGE")) jdbc.update("DELETE FROM " + t + " WHERE INQUIRY_ID = ?", id);
@@ -390,6 +390,40 @@ class GuestInquiryTest {
     }
 
     @Test
+    @DisplayName("비회원 본인의 요구: 따로 받은 본인인증의 이름과 휴대폰이 같아야 들어줄 수 있다. 문의를 연 인증과 다른 요구에는 쓰지 못한다")
+    void guestIdentity() {
+        String phone = "01077770018";
+        Received r = request(null, phone, "VIEW", "SELF", null);
+        long id = id(r.inquiryNo());
+        assertThat(rights(id)).containsEntry("identityRequired", true);
+        GuestTickets.Ticket mine = codes.opened(codes.recover(identity(NAME, phone), r.inquiryNo(), ip()).cookie());
+        refused(ErrorCode.IDENTITY_VERIFICATION_INVALID, () -> legals.verifyIdentity(mine, identity(NAME, phone)));
+        refused(ErrorCode.IDENTITY_VERIFICATION_INVALID, () -> legals.verifyIdentity(mine, null));
+        refused(ErrorCode.RECOVERY_MISMATCH, () -> legals.verifyIdentity(mine, identity(NAME, "01099998888", "PRIVACY_REQUEST")));
+        refused(ErrorCode.RECOVERY_MISMATCH, () -> legals.verifyIdentity(mine, identity("다른이름", phone, "PRIVACY_REQUEST")));
+        refused(ErrorCode.LEGAL_IDENTITY_REQUIRED, () -> legals.decide(id, 0, "ACCEPTED", null, null, ROOT));
+        IdentityTicket checked = identity(NAME, phone, "PRIVACY_REQUEST");
+        legals.verifyIdentity(mine, checked);
+        assertThat(rights(id)).containsEntry("identityRequired", false);
+        assertThat(jdbc.queryForMap("SELECT IDENTITY_VERIFICATION_METHOD_CD, IDENTITY_VERIFIED_BY_ADMIN_USER_ID FROM CLM_INQUIRY_LEGAL_REQUEST WHERE INQUIRY_ID = ?", id))
+                .containsEntry("IDENTITY_VERIFICATION_METHOD_CD", "IDENTITY_VERIFICATION").containsEntry("IDENTITY_VERIFIED_BY_ADMIN_USER_ID", null);
+
+        tick();
+        Received again = request(null, phone, "DELETION", "SELF", null);
+        GuestTickets.Ticket second = codes.opened(codes.recover(identity(NAME, phone), again.inquiryNo(), ip()).cookie());
+        refused(ErrorCode.IDENTITY_VERIFICATION_INVALID, () -> legals.verifyIdentity(second, checked));
+        refused(ErrorCode.LEGAL_IDENTITY_REQUIRED, () -> legals.decide(id(again.inquiryNo()), 0, "ACCEPTED", null, null, ROOT));
+        legals.decide(id, 1, "ACCEPTED", null, null, ROOT);
+        refused(ErrorCode.INQUIRY_STATE_CONFLICT, () -> legals.verifyIdentity(mine, identity(NAME, phone, "PRIVACY_REQUEST")));
+
+        String other = "01077770019";
+        Received agent = request(null, other, "VIEW", "DELEGATE", "김민준");
+        GuestTickets.Ticket theirs = codes.opened(codes.recover(identity(NAME, other), agent.inquiryNo(), ip()).cookie());
+        refused(ErrorCode.INQUIRY_INPUT_INVALID, () -> legals.verifyIdentity(theirs, identity(NAME, other, "PRIVACY_REQUEST")));
+        refused(ErrorCode.LEGAL_IDENTITY_REQUIRED, () -> legals.decide(id(agent.inquiryNo()), 0, "ACCEPTED", null, null, ROOT));
+    }
+
+    @Test
     @DisplayName("대리인은 대리권을 확인한 뒤에만 들어준다. 14: 두 관리자가 동시에 결과를 정하면 하나만 남는다")
     void representative() throws Exception {
         String phone = "01077770015";
@@ -529,8 +563,10 @@ class GuestInquiryTest {
         assertThat(locked(no)).isTrue();
     }
 
-    private IdentityTicket identity(String name, String phone) {
-        String t = identities.start("MOBILE_PHONE", IdentityVerificationService.GUEST_INQUIRY_RECOVERY, null, "10.9.9.9");
+    private IdentityTicket identity(String name, String phone) { return identity(name, phone, IdentityVerificationService.GUEST_INQUIRY_RECOVERY); }
+
+    private IdentityTicket identity(String name, String phone, String purpose) {
+        String t = identities.start("MOBILE_PHONE", purpose, null, "10.9.9.9");
         identityVendor.prepare(t, new IdentityResult(true, null, name, LocalDate.of(1995, 3, 2), "FEMALE", false, phone, "SKT", "GQ-CI-" + name + phone));
         return identities.complete(t);
     }

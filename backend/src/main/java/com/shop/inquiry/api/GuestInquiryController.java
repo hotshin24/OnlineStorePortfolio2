@@ -48,15 +48,17 @@ public class GuestInquiryController {
                                String agreementVersion) {}
 
     private final GuestCodeService codes;
+    private final LegalRequestService legals;
     private final GuestInquiryService guests;
     private final InquiryService inquiries;
     private final InquiryQueryService queries;
     private final JoinTicketCodec identities;
     private final boolean secure;
 
-    public GuestInquiryController(GuestCodeService codes, GuestInquiryService guests, InquiryService inquiries, InquiryQueryService queries, JoinTicketCodec identities,
+    public GuestInquiryController(GuestCodeService codes, LegalRequestService legals, GuestInquiryService guests, InquiryService inquiries, InquiryQueryService queries, JoinTicketCodec identities,
                                   @Value("${shop.member.cookie-secure:true}") boolean secure) {
         this.codes = codes;
+        this.legals = legals;
         this.guests = guests;
         this.inquiries = inquiries;
         this.queries = queries;
@@ -134,6 +136,16 @@ public class GuestInquiryController {
         Ticket t = codes.opened(cookie);
         inquiries.withdrawAsGuest(t.inquiryId(), t.inquiryNo());
         return view(t, HttpStatus.OK);
+    }
+
+    /** 개인정보 요구의 본인 확인: 연 문의에 본인인증(목적 PRIVACY_REQUEST)의 결과를 붙인다 */
+    @PostMapping("/current/identity")
+    public ResponseEntity<Map<String, Object>> identity(@CookieValue(value = ACCESS_COOKIE, required = false) String cookie,
+                                                        @CookieValue(value = IdentityVerificationController.GUEST_COOKIE, required = false) String identity) {
+        Ticket t = codes.opened(cookie);
+        legals.verifyIdentity(t, identity == null ? null : identities.decodeIdentity(identity));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, cookie(IdentityVerificationController.GUEST_COOKIE, IdentityVerificationController.GUEST_PATH, "", Duration.ZERO)).body(queries.guestOne(t.inquiryId()));
     }
 
     @GetMapping("/current/attachments/{attachmentId}")
