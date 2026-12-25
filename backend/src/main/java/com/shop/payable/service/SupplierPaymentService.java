@@ -16,6 +16,7 @@ import com.shop.sourcing.mapper.SourcingMapper;
 import com.shop.sourcing.service.SourcingFiles;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -87,9 +88,18 @@ public class SupplierPaymentService {
 
     // ---------------------------------------------------------------- 작성
 
+    /** 저장하지 않는 미리 계산. paymentNo를 주면 그 지급을 고칠 때의 금액이다: 고치기와 똑같이 담긴 것을 풀고 다시 담아 계산한 뒤, 트랜잭션을 되돌려 아무것도 남기지 않는다 */
     @Transactional
-    public Quote quote(PaymentForm f) {
+    public Quote quote(PaymentForm f, String paymentNo) {
         supplier(f);
+        if (paymentNo != null) {
+            long id = id(paymentNo);
+            ledger.release(ledger.lockOfPayment(id, ids(f)));
+            SupplierPaymentRow p = rows.lockSupplierPayments(List.of(id)).getFirst();
+            if (!"DRAFT".equals(p.supplierPaymentStatusCd)) throw conflict("작성 중인 지급만 고칠 수 있습니다.", p.supplierPaymentStatusCd);
+            if (!p.supplierVendorId.equals(f.supplierVendorId())) throw invalid("협력사는 바꿀 수 없습니다. 이 지급을 취소하고 새로 작성하세요.");
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        }
         List<PurchaseLedgerRow> ls = ledger.lockForPayment(f.supplierVendorId(), ids(f));
         BigDecimal supply = total(ls), vat = suggestedVat(supply);
         PaymentDue due = due(f.supplierVendorId(), ls);

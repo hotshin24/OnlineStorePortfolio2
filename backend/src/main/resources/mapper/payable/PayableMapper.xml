@@ -185,6 +185,8 @@
          WHERE h.TARGET_TABLE_NM = 'SCM_SUPPLIER_PAYMENT' AND h.TARGET_ROW_ID = #{paymentId} ORDER BY h.STATUS_HIST_ID DESC
     </select>
 
+    <select id="findAdminNm" resultType="string">SELECT ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId}</select>
+
     <select id="findOpenPaymentNos" resultType="string">
         SELECT SUPPLIER_PAYMENT_NO FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_VENDOR_ID = #{supplierId} AND SUPPLIER_PAYMENT_STATUS_CD NOT IN ('PAID', 'RECONCILED', 'CANCELED') ORDER BY SUPPLIER_PAYMENT_ID
     </select>

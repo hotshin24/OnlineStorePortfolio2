@@ -79,4 +79,6 @@ public interface PayableMapper {
      * @param dueBy 법정 기한이 이 날 이전인, 아직 나가지 않은 것
      */
     record PaymentFilter(String no, Long supplierId, String status, LocalDate from, LocalDate to, Long approver, LocalDate dueBy) {}
+
+    String findAdminNm(@Param("adminUserId") long adminUserId);
 }

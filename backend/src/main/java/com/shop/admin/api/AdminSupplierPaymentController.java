@@ -112,11 +112,11 @@ public class AdminSupplierPaymentController {
         return view(p, paymentNo);
     }
 
-    /** 저장하지 않는 미리 계산. 공급가액, 제안 세액, 법정 기한 */
+    /** 저장하지 않는 미리 계산. 공급가액, 제안 세액, 법정 기한. paymentNo: 고치는 중인 지급 (그 지급에 담긴 대금은 담기지 않은 것으로 센다) */
     @PostMapping("/supplier-payments/quote")
     @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "WRITE")
-    public Quote quote(@RequestBody PaymentForm b) {
-        return payments.quote(b);
+    public Quote quote(@RequestBody PaymentForm b, @RequestParam(required = false) String paymentNo) {
+        return payments.quote(b, paymentNo);
     }
 
     @PostMapping("/supplier-payments")
