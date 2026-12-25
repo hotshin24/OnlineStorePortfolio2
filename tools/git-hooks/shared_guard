@@ -1,0 +1,8 @@
+#!/bin/sh
+# 공용 작업 폴더에서는 1번만 git을 바꾼다 (12-25, 사용자 지시). 다른 작업 트리에서는 아무 일도 하지 않는다.
+# 1번이 일부러 할 때만: SHARED_FOLDER_OK=1 git …
+top=$(git rev-parse --show-toplevel 2>/dev/null)
+[ "$top" = "/Volumes/Extreme SSD/fastcampus/OnlineStorePortfolio2" ] || exit 0
+[ "$SHARED_FOLDER_OK" = 1 ] && exit 0
+echo "막음: 여기는 공용 작업 폴더입니다($(basename "$0")). 자기 작업 트리에서 하세요. 지금 폴더: $(pwd)" >&2
+exit 1

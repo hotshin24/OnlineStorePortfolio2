@@ -24,3 +24,9 @@
 | `admin_15_user_list`, `admin_15_user_detail`, `admin_15_roles` | 계정 목록, 계정 상세, 역할·권한 표 |
 | `admin_16_access`, `admin_16_review`, `admin_16_action`, `admin_16_change` | 접속 기록, 점검 요약, 작업 로그, 데이터 변경 로그 |
 | `admin_02_list`, `admin_02_detail`, `admin_04_list`, `admin_05_list`, `admin_12_detail` | 주문 목록·상세, 출고 목록, 재고 목록, 회원 상세 (20일에 바뀐 배경색 전) |
+
+## 찍은 것과 찍지 않은 것 (12-25 13:20, 시연 사이트 `bc245980e`)
+
+- 넣은 것: 이 폴더의 `.jpg` 20장. 조회만 했고 저장한 것은 없다. 조회한 기록(개인정보 접속 기록)은 남았다.
+- 찍지 않은 것: `new_ai_ask`, `new_ai_panel`, `new_ai_usage`(이 판은 AI가 꺼져 있음), `new_pii_breach`(사고 자료가 없음), `new_ops_storage`(저장 공간 수집이 꺼져 있어 빈 화면).
+- 화면이 또 바뀌면 이 사진들도 다시 찍는다.

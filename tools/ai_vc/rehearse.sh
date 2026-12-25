@@ -13,7 +13,7 @@ bash db.sh up "$C" > "$N/up_r.log" 2>&1 || { echo "준비 실패: $(tail -1 "$N/
 sleep 60; bash db.sh stop; for i in $(seq 1 20); do lsof -nP -t -iTCP:8289 -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 1; done
 bash db.sh start rehearsal > "$N/한도.log" 2>&1; want 한도 "하루 비용 한도 넷 = .0.0416" || exit 1
 node paid_run.mjs run 1 --rehearsal > "$N/문_없이.log" 2>&1; want 문_없이 "문\(paid_gate.mjs\)이 맞지 않음"
-gate_on ok && { run 쓰기_전; want 쓰기_전 "아직 쓰기 시작하지 않음"; node paid_run.mjs use 1 --rehearsal > "$N/쓰기_시작.log" 2>&1; want 쓰기_시작 "claude-haiku-5-5 사용 중"; run 첫_질문; want 첫_질문 "첫 질문 뒤 멈춤"; run 확인_전_다시; want 확인_전_다시 "첫 질문 뒤 멈춤"; yes_; sleep 90; run 여덟_질문; want 여덟_질문 "모두 보냄"; }; mv "$R" "$VC/out/rehearsal_ok.jsonl" 2>/dev/null
+gate_on ok && { run 쓰기_전; want 쓰기_전 "아직 쓰기 시작하지 않음"; node paid_run.mjs use 1 --rehearsal > "$N/쓰기_시작.log" 2>&1; want 쓰기_시작 "claude-haiku-5-5 사용 중"; node paid_run.mjs refuse 1 --rehearsal > "$N/치수_거절.log" 2>&1; want 치수_거절 "거절, 업체로 0번"; run 첫_질문; want 첫_질문 "첫 질문 뒤 멈춤"; run 확인_전_다시; want 확인_전_다시 "첫 질문 뒤 멈춤"; yes_; sleep 90; run 여덟_질문; want 여덟_질문 "모두 보냄"; }; mv "$R" "$VC/out/rehearsal_ok.jsonl" 2>/dev/null
 gate_on junk && { run 틀린_형식_1; yes_; run 틀린_형식; want 틀린_형식 "오류가 두 번 이어짐|틀림:"; }; mv "$R" "$VC/out/rehearsal_junk.jsonl" 2>/dev/null
 gate_on model && { run 다른_모델; want 다른_모델 "답한 모델이 다름"; }; mv "$R" "$VC/out/rehearsal_model.jsonl" 2>/dev/null
 gate_on dear && { run 비싼_답; want 비싼_답 "한 건의 최대|문이 닫힘"; }; mv "$R" "$VC/out/rehearsal_dear.jsonl" 2>/dev/null
