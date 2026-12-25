@@ -7,8 +7,10 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.supply.mapper.SupplyMapper;
 import com.shop.supply.service.PackagingDeductService;
+import com.shop.supply.service.SupplyDisposalService;
 import com.shop.supply.service.SupplyItemService;
 import com.shop.supply.service.SupplyStockService;
+import com.shop.supply.service.SupplyTransferService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,18 +38,27 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import(TestcontainersConfiguration.class)
 class SupplyStockTest {
 
-    static final long ICH = 1;
+    static final long ICH = 1, BSN = 2;
     @Autowired JdbcTemplate jdbc;
     @Autowired SupplyItemService items;
     @Autowired SupplyStockService stocks;
+    @Autowired SupplyTransferService transfers;
     @Autowired PackagingDeductService deduct;
     @Autowired SupplyMapper mapper;
+    @Autowired com.shop.supply.service.SupplyCheckRules rules;
 
     long maxItem, maxStock, maxLedger, maxException, maxLog, maxRun, maxSend;
 
+    @Autowired com.shop.supply.service.SupplyDisposalService disposals;
+    private long maxWork;
+    private java.util.List<java.util.Map<String, Object>> shelves;
+
     @BeforeEach
     void setUp() {
+        shelves = jdbc.queryForList("SELECT WAREHOUSE_ID, LOCATION_STOCK_STARTED_AT FROM SCM_WAREHOUSE");
+        jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NULL");   // 테스트 데이터는 두 창고가 선반 재고를 켠 뒤의 모습이다. 켠 창고의 이동은 막혀 있다
         maxItem = max("SUPPLY_ITEM_ID", "SCM_SUPPLY_ITEM");
+        maxWork = max("DISPOSAL_WORK_ID", "SCM_DISPOSAL_WORK");
         maxStock = max("SUPPLY_STOCK_ID", "INV_SUPPLY_STOCK");
         maxLedger = max("SUPPLY_LEDGER_ID", "INV_SUPPLY_LEDGER");
         maxException = max("STOCK_EXCEPTION_ID", "INV_STOCK_EXCEPTION");
@@ -58,8 +69,11 @@ class SupplyStockTest {
 
     @AfterEach
     void restore() {
+        for (var w : shelves) jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = ? WHERE WAREHOUSE_ID = ?", w.get("LOCATION_STOCK_STARTED_AT"), w.get("WAREHOUSE_ID"));
         jdbc.update("DELETE FROM INV_SUPPLY_LEDGER WHERE SUPPLY_LEDGER_ID > ? ORDER BY SUPPLY_LEDGER_ID DESC", maxLedger);
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxException);
+        jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_DISPOSAL_WORK' AND TARGET_ROW_ID > ?", maxWork);
+        jdbc.update("DELETE FROM SCM_DISPOSAL_WORK WHERE DISPOSAL_WORK_ID > ?", maxWork);
         jdbc.update("DELETE FROM INV_SUPPLY_STOCK WHERE SUPPLY_STOCK_ID > ?", maxStock);
         jdbc.update("DELETE FROM SCM_SUPPLY_ITEM WHERE SUPPLY_ITEM_ID > ?", maxItem);
         jdbc.update("DELETE FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", maxLog);
@@ -132,6 +146,40 @@ class SupplyStockTest {
     }
 
     @Test
+    @DisplayName("폐기: 요청과 승인은 다른 사람, 폐기 확인서 PDF 필수, 재고보다 많이는 안 됨. 처분 작업·원장·현재고가 함께 바뀌고, 둘이 같은 장부로 폐기하면 하나만, 선반 재고를 켠 창고는 막음")
+    void disposal() throws Exception {
+        long s = stock(started("LABEL", null), 40);
+        byte[] pdf = "%PDF-1.4 test".getBytes();
+        code(() -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 10, "젖음", null), pdf), ErrorCode.STOCK_APPROVAL_REQUIRED);
+        code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 10, "젖음", 1L), pdf)), ErrorCode.STOCK_SELF_APPROVAL);
+        code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 10, "젖음", 21L), "사진".getBytes())), ErrorCode.INVALID_REQUEST);
+        code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 41, "젖음", 21L), pdf)), ErrorCode.SUPPLY_STATE_CONFLICT);
+        assertThat(qty(s)).isEqualTo(40);
+        var d = as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 10, "물에 젖어 못 씀", 21L), pdf));
+        assertThat(d.leftQty()).isEqualTo(30);
+        assertThat(qty(s)).isEqualTo(30);
+        assertThat(jdbc.queryForMap("SELECT w.DISPOSAL_TYPE_CD, w.DISPOSAL_STATUS_CD, w.REQUESTED_BY_ADMIN_USER_ID AS R, w.APPROVED_BY_ADMIN_USER_ID AS A, l.NORMAL_DELTA_QTY AS Q FROM SCM_DISPOSAL_WORK w"
+                + " JOIN INV_SUPPLY_LEDGER l ON l.DISPOSAL_WORK_ID = w.DISPOSAL_WORK_ID WHERE w.DISPOSAL_NO = ?", d.disposalNo()))
+                .containsEntry("DISPOSAL_TYPE_CD", "DISPOSAL").containsEntry("DISPOSAL_STATUS_CD", "COMPLETED").containsEntry("R", 21L).containsEntry("A", 1L).containsEntry("Q", -10);
+        CountDownLatch go = new CountDownLatch(1);
+        try (ExecutorService ex = Executors.newFixedThreadPool(2)) {
+            List<Future<String>> f = List.of(1, 22).stream().map(a -> ex.submit(() -> {
+                go.await();
+                try {
+                    as(a, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(30, 20, "함께", 21L), pdf));
+                    return "OK";
+                } catch (BusinessException e) { return e.code().name(); }
+            })).toList();
+            go.countDown();
+            assertThat(List.of(f.get(0).get(), f.get(1).get())).containsExactlyInAnyOrder("OK", "SUPPLY_STATE_CONFLICT");
+        }
+        assertThat(qty(s)).isEqualTo(10);
+        jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NOW(6)");
+        code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(10, 1, "선반", 21L), pdf)), ErrorCode.SUPPLY_STATE_CONFLICT);
+        assertChecks();
+    }
+
+    @Test
     @DisplayName("동시성: 같은 장부를 보고 두 사람이 실사하면 하나만 이긴다. 원장 합계 = 현재고")
     void concurrentCount() throws Exception {
         long s = stock(started("TAPE", null), 20);
@@ -152,9 +200,132 @@ class SupplyStockTest {
         assertChecks();
     }
 
+    // ---------------------------------------------------------------- 창고 이동 (재고 IC-603 A)
+
+    @Test
+    @DisplayName("창고 이동: 100개를 보내 60 → 35를 받고 5를 분실로 정리. 같은 요청은 한 번, 보낸 수보다 많이는 못 받고, 이동 중에는 두 창고의 월 이동 합이 −이동 중 수량")
+    void transfer() {
+        long s = stock(started("TAPE", null), 150);
+        code(() -> transfers.send(new SupplyTransferService.Send(s, BSN, 151, 150, null)), ErrorCode.SUPPLY_STATE_CONFLICT);
+        code(() -> transfers.send(new SupplyTransferService.Send(s, ICH, 1, 150, null)), ErrorCode.SUPPLY_INPUT_INVALID);
+        var t = send(s, 100, 150);
+        String no = no(t);
+        assertThat(no).matches("TF\\d{6}-\\d{4}");
+        code(() -> transfers.send(new SupplyTransferService.Send(s, BSN, 100, 150, null)), ErrorCode.SUPPLY_STATE_CONFLICT);   // 같은 화면에서 두 번 누름
+        long b = ((Number) t.get("toSupplyStockId")).longValue();
+        String k = key();
+        assertThat(as(22, () -> transfers.receive(no, 60, k, null)).replayed()).isFalse();
+        assertThat(as(22, () -> transfers.receive(no, 60, k, null)).replayed()).isTrue();
+        code(() -> transfers.receive(no, 59, k, null), ErrorCode.SUPPLY_STATE_CONFLICT);
+        assertThat(net(no)).isEqualTo(-40);
+        code(() -> transfers.receive(no, 41, key(), null), ErrorCode.SUPPLY_STATE_CONFLICT);
+        code(() -> transfers.cancel(no, "취소"), ErrorCode.SUPPLY_STATE_CONFLICT);   // 받은 줄이 있음
+        as(22, () -> transfers.receive(no, 35, key(), "둘째 날"));
+        code(() -> transfers.settleLoss(no, 4, "못 찾음", null, key()), ErrorCode.SUPPLY_STATE_CONFLICT);
+        var d = as(22, () -> transfers.settleLoss(no, 5, "못 찾음", null, key()));
+        assertThat(d).containsEntry("statusCd", "DONE");
+        assertThat(((Number) d.get("lostQty")).intValue()).isEqualTo(5);
+        assertThat(((Number) d.get("inTransitQty")).intValue()).isZero();
+        assertThat(qty(s)).isEqualTo(50);
+        assertThat(qty(b)).isEqualTo(95);
+        assertThat(net(no)).isZero();
+        code(() -> transfers.receive(no, 1, key(), null), ErrorCode.SUPPLY_STATE_CONFLICT);
+        assertChecks();
+    }
+
+    @Test
+    @DisplayName("창고 이동: 도착 정정은 보낸 수까지만, 기준을 넘는 분실은 승인이 있어야, 취소는 받은 줄이 없을 때 정정 한 줄로, 선반 재고를 켠 창고는 막음")
+    void transferCorrection() {
+        long s = stock(started("LABEL", null), 100);
+        String no = no(send(s, 40, 100));
+        long l = line(as(22, () -> transfers.receive(no, 30, key(), null)).transfer());
+        code(() -> transfers.correct(no, l, 41, "다시 셈"), ErrorCode.SUPPLY_STATE_CONFLICT);
+        long again = line(as(22, () -> transfers.correct(no, l, 20, "다시 셈")));
+        code(() -> transfers.correct(no, l, 25, "또"), ErrorCode.SUPPLY_STATE_CONFLICT);
+        assertThat(net(no)).isEqualTo(-20);
+        as(22, () -> transfers.correct(no, again, 25, "한 번 더"));
+        code(() -> transfers.settleLoss(no, 15, "못 찾음", null, key()), ErrorCode.STOCK_APPROVAL_REQUIRED);
+        as(21, () -> transfers.settleLoss(no, 15, "못 찾음", 22L, key()));
+        assertThat(net(no)).isZero();
+
+        String c = no(send(s, 10, 60));
+        assertThat(as(21, () -> transfers.cancel(c, "잘못 보냄"))).containsEntry("statusCd", "CANCELED");
+        assertThat(qty(s)).isEqualTo(60);
+        code(() -> transfers.receive(c, 1, key(), null), ErrorCode.SUPPLY_STATE_CONFLICT);
+        code(() -> transfers.cancel(c, "또"), ErrorCode.SUPPLY_STATE_CONFLICT);
+
+        String late = no(send(s, 5, 60));
+        assertThat(rules.sample("SUPPLY_TRANSFER_OVERDUE", 100)).doesNotContain("SUPPLY_TRANSFER:" + late);
+        jdbc.update("UPDATE INV_SUPPLY_LEDGER SET BUSINESS_DT = DATE_SUB(BUSINESS_DT, INTERVAL 3 DAY), CREATED_AT = DATE_SUB(CREATED_AT, INTERVAL 3 DAY) WHERE STOCK_TRANSFER_NO = ?", late);
+        assertThat(rules.sample("SUPPLY_TRANSFER_OVERDUE", 100)).contains("SUPPLY_TRANSFER:" + late).doesNotContain("SUPPLY_TRANSFER:" + no, "SUPPLY_TRANSFER:" + c);
+        try {
+            jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NOW(6) WHERE WAREHOUSE_ID = ?", BSN);
+            code(() -> transfers.receive(late, 5, key(), null), ErrorCode.SUPPLY_STATE_CONFLICT);
+        } finally {
+            jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NULL WHERE WAREHOUSE_ID = ?", BSN);
+        }
+        as(22, () -> transfers.receive(late, 5, key(), null));
+        assertChecks();
+    }
+
+    @Test
+    @DisplayName("창고 이동 동시성: 남은 40을 두 사람이 30씩 받으면 하나만, 취소와 받음은 하나만, 양방향 이동 여러 건은 교착 없이 모두 끝나고 합계 그대로")
+    void concurrentTransfer() throws Exception {
+        long s = stock(started("CUSHIONING", null), 200);
+        var t = send(s, 40, 200);
+        String no = no(t);
+        long b = ((Number) t.get("toSupplyStockId")).longValue();
+        assertThat(all(() -> transfers.receive(no, 30, key(), null), () -> transfers.receive(no, 30, key(), null))).containsExactlyInAnyOrder("OK", "SUPPLY_STATE_CONFLICT");
+        assertThat(qty(b)).isEqualTo(30);
+        String same = key();
+        assertThat(all(() -> transfers.receive(no, 10, same, null), () -> transfers.receive(no, 10, same, null))).containsExactly("OK", "OK");
+        assertThat(qty(b)).isEqualTo(40);
+
+        String c = no(send(s, 10, 160));
+        assertThat(all(() -> transfers.cancel(c, "취소"), () -> transfers.receive(c, 10, key(), null))).containsExactlyInAnyOrder("OK", "SUPPLY_STATE_CONFLICT");
+        assertThat(qty(s) + qty(b)).isEqualTo(200);
+
+        for (int i = 0; i < 10; i++) {
+            int a = qty(s), z = qty(b);
+            String back = no(as(21, () -> transfers.send(new SupplyTransferService.Send(b, ICH, 1, z, null))));
+            assertThat(all(() -> transfers.receive(back, 1, key(), null), () -> transfers.send(new SupplyTransferService.Send(s, BSN, 1, a, null)))).as("서로 반대 방향 " + i)
+                    .allMatch(x -> x.equals("OK") || x.equals("SUPPLY_STATE_CONFLICT")).contains("OK");
+        }
+        assertChecks();
+    }
+
+    private java.util.Map<String, Object> send(long s, int qty, int seen) { return as(21, () -> transfers.send(new SupplyTransferService.Send(s, BSN, qty, seen, "보냄"))); }
+
+    private static String no(java.util.Map<String, Object> t) { return (String) t.get("stockTransferNo"); }
+
+    private static String key() { return java.util.UUID.randomUUID().toString(); }
+
+    /** 고칠 수 있는 마지막 도착 줄 */
+    @SuppressWarnings("unchecked")
+    private static long line(java.util.Map<String, Object> t) {
+        return ((List<java.util.Map<String, Object>>) t.get("lines")).stream().filter(x -> "Y".equals(x.get("correctableYn"))).mapToLong(x -> ((Number) x.get("supplyLedgerId")).longValue()).max().orElseThrow();
+    }
+
+    /** 모든 창고의 이동 순증감 합 = −이동 중 수량 (월말 기록이 이 합을 쓴다) */
+    private int net(String no) {
+        return jdbc.queryForObject("SELECT CAST(SUM(NORMAL_DELTA_QTY) AS SIGNED) FROM INV_SUPPLY_LEDGER WHERE STOCK_TRANSFER_NO = ? AND SUPPLY_LEDGER_REASON_CD IN ('TRANSFER_OUT', 'TRANSFER_IN')", Integer.class, no);
+    }
+
+    private List<String> all(Callable<?> x, Callable<?> y) throws Exception {
+        CountDownLatch go = new CountDownLatch(1);
+        try (ExecutorService ex = Executors.newFixedThreadPool(2)) {
+            List<Future<String>> f = List.<Callable<?>>of(x, y).stream().map(c -> ex.submit(() -> {
+                go.await();
+                try { as(21, c); return "OK"; } catch (BusinessException e) { return e.code().name(); }
+            })).toList();
+            go.countDown();
+            return List.of(f.get(0).get(), f.get(1).get());
+        }
+    }
+
     private void assertChecks() {
-        for (String r : List.of("SUPPLY_LEDGER_SUM", "SUPPLY_USE_TYPE", "SUPPLY_REVERSAL"))
-            assertThat(mapper.check(r, 10)).as("매일 검증 " + r).noneMatch(k -> k.startsWith("INV_SUPPLY_STOCK:") && Long.parseLong(k.split(":")[1]) > maxStock || k.startsWith("INV_SUPPLY_LEDGER:") && Long.parseLong(k.split(":")[1]) > maxLedger);
+        for (String r : List.of("SUPPLY_LEDGER_SUM", "SUPPLY_USE_TYPE", "SUPPLY_REVERSAL", "SUPPLY_TRANSFER_QTY", "SUPPLY_TRANSFER_PAIR"))
+            assertThat(rules.sample(r, 10)).as("매일 검증 " + r).noneMatch(k -> k.startsWith("SUPPLY_TRANSFER:") || k.startsWith("INV_SUPPLY_STOCK:") && Long.parseLong(k.split(":")[1]) > maxStock || k.startsWith("INV_SUPPLY_LEDGER:") && Long.parseLong(k.split(":")[1]) > maxLedger);
     }
 
     private long box(String size) { return as(21, () -> items.register(new SupplyItemService.NewItem("시험 박스 " + size, "BOX", "PIECE", 10, size, null))); }

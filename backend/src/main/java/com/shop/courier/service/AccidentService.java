@@ -35,7 +35,7 @@ import java.util.Set;
 /**
  * 배송 사고: 등록, 상품 잇기, 택배사 통지, 접수 확인, 배상 청구, 서류 제출과 보완, 청구 없이 끝내기 (배송 DC-207~DC-218, DC-237 A~DC-243 A).
  * 출고와 회수가 같은 규칙을 쓴다. 잠금은 운송장 → 운송장 상품 → 그 박스의 사고(번호 순)다.
- * 배상 결정, 이의, 받은 금액은 누가 확정하는지(AD-57)가 정해지면 더한다.
+ * 돈은 {@link CompensationService}가 맡는다.
  */
 @Service
 public class AccidentService {
@@ -315,14 +315,15 @@ public class AccidentService {
 
     long limit(Locked k) { return limit(k.box(), k.all(), k.row().accidentId); }
 
-    Locked locked(AccidentKind kind, long id, long rowVersion) {
+    /** @param rowVersion 화면이 본 행 버전. 부르는 쪽이 따로 보면 null */
+    Locked locked(AccidentKind kind, long id, Long rowVersion) {
         Long waybillId = mapper.findWaybillId(kind, id);
         if (waybillId == null) throw notFound();
         Box box = mapper.lockBox(kind, waybillId);
         List<BoxLine> lines = mapper.findLines(kind, waybillId);
         List<AccidentRow> all = mapper.lockByBox(kind, waybillId);
         AccidentRow a = all.stream().filter(x -> x.accidentId == id).findFirst().orElseThrow(AccidentService::notFound);
-        if (a.rowVer != rowVersion) throw new RowVersionConflictException(kind.getTable(), id);
+        if (rowVersion != null && a.rowVer != rowVersion) throw new RowVersionConflictException(kind.getTable(), id);
         // 연착은 등록할 때 도착일을 모를 수 있다. 그 뒤 도착했으면 이때 기한을 채운다
         if (delayUnfilled(a, box)) deadlines(a, Type.DELAY, box.deliveredAt.toLocalDate());
         return new Locked(kind, box, lines, all, a, now());

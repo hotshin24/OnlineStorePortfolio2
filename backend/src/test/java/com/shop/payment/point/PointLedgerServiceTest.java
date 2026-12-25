@@ -256,6 +256,38 @@ class PointLedgerServiceTest {
     }
 
     @Test
+    @DisplayName("탈퇴 소멸: 남은 금액을 다른 유형으로 없애고 예정은 취소한다. 여러 번 함께 불러도 한 행이고 원장의 합이 0이다. 결제를 기다리는 사용이 있으면 409 (PYC-244 B)")
+    void forfeit() throws Exception {
+        grant("F1", "PURCHASE", 700, NEXT_YEAR);
+        long old = grant("F2", "OTHER", 300, NEXT_YEAR);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE POINT_LEDGER_ID = ?", TODAY.minusDays(1), old);
+        long plan = tx(() -> points.schedule(purchase("F3", 90)));
+        run(() -> points.reserveUse(m, ORDER, 200));
+        code(() -> points.forfeit(m), ErrorCode.POINT_IN_USE);
+        run(() -> points.releaseUse(ORDER));
+        assertThat(together(4, i -> points.forfeit(m))).containsExactlyInAnyOrder(700L, 0L, 0L, 0L);
+        assertThat(jdbc.queryForList("SELECT POINT_AMT FROM PAY_POINT_LEDGER WHERE MEMBER_ID = ? AND POINT_TRANSACTION_TYPE_CD = 'WITHDRAWAL_FORFEITURE'", Long.class, m)).containsExactly(-700L);
+        assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = ? AND POINT_LEDGER_STATUS_CD = 'CONFIRMED'", Long.class, m)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(REMAINING_AMT), 0) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = ?", Long.class, m)).isZero();
+        assertThat(tx(() -> points.statusOf(plan))).isEqualTo("CANCELED");
+    }
+
+    @Test
+    @DisplayName("탈퇴 소멸은 손해를 물어 준 보상을 남긴다. 기한을 늘려 다시 준 보상과 계정 합치기로 옮긴 보상도 보상이다 (적립금소멸-1 A)")
+    void forfeitKeepsCompensation() {
+        long comp = grant("K1", "OTHER", 300, NEXT_YEAR);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1 WHERE POINT_LEDGER_ID = ?", comp);
+        run(() -> { points.reserveUse(m, ORDER, 100); points.confirmUse(ORDER); });
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE POINT_LEDGER_ID = ?", TODAY.plusDays(5), comp);
+        assertThat(tx(() -> points.restoreUse(m, ORDER, 81, null, 0, 100))).as("기한이 가까워 새 적립으로").isEqualTo(new Restored(0, 100));
+        grant("K2", "PURCHASE", 700, NEXT_YEAR);
+        assertThat(tx(() -> points.move(m, other)).confirmedAmt()).isEqualTo(1_000);
+        assertThat(tx(() -> points.forfeit(other))).isEqualTo(700L);
+        assertThat(points.balance(other)).as("보상 200원과 다시 준 100원").isEqualTo(300);
+        assertThat(tx(() -> points.forfeit(other))).isZero();
+    }
+
+    @Test
     @DisplayName("소멸 배치: 기한이 지난 회원만 처리하고, 같은 날 두 번째는 건너뛴다")
     void expireBatch() {
         long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);

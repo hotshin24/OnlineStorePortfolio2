@@ -186,6 +186,13 @@ public class SupplyStockService {
         s.warehouseLocationId = locationId;
     }
 
+    /** 잠그지 않고 창고와 품목만 읽는다 (둘은 바뀌지 않는다) */
+    SupplyStockRow find(long id) {
+        SupplyStockRow s = mapper.findStock(id);
+        if (s == null) throw SupplyItemService.notFound(id);
+        return s;
+    }
+
     private SupplyStockRow lock(long id) {
         SupplyStockRow s = mapper.lockStock(id);
         if (s == null) throw SupplyItemService.notFound(id);
@@ -199,7 +206,7 @@ public class SupplyStockService {
         return dt;
     }
 
-    private static String note(String s) {
+    static String note(String s) {
         String n = s == null ? "" : s.strip();
         if (n.isEmpty() || n.length() > 167) throw invalid("사유는 1~167자입니다.");
         return n;
