@@ -11,13 +11,13 @@ const ai = {
   respondedAt: T("20:00:10"), enabled: true, engine: { running: 2, runningMax: 8, modelCalls: 0, modelCallsMax: 8, dbAccesses: 1, dbAccessesMax: 2 },
   runs: { readAt: T("20:00:08"), stale: false, value: { active: [run({}), run({ runNo: "ZZZZZZZZ-9", agentCd: "SALES_ANALYST", status: "ACCEPTED", startedAt: null }), run({ runNo: "BBBBBBBB-2", parentRunNo: "AAAAAAAA-1", childSn: 1, agentCd: "DAILY_CHECK_EXPLAINER", expectedUsd: 0 })],
     ended: [run({ runNo: "CCCCCCCC-3", status: "FAILED", failureCd: "TIMEOUT", endedAt: T("20:00:04"), actualUsd: 0 })] } },
-  today: { readAt: T("20:00:03"), stale: false, value: { statuses: [{ test: false, status: "SUCCEEDED", failureCd: null, cnt: 3 }, { test: true, status: "SUCCEEDED", failureCd: null, cnt: 4 }, { test: false, status: "FAILED", failureCd: "TIMEOUT", cnt: 1 }, { test: false, status: "PARTIALLY_SUCCEEDED", failureCd: null, cnt: 2 }], calls: { modelCallCnt: 7, retryCnt: 1, failedCallCnt: 1, inputTokens: 900, outputTokens: 0, maxPermitWaitMs: null }, limitUsd: 1, settledUsd: 0.2, reservedUsd: 0.02, remainingUsd: 0.78 } },
+  today: { readAt: T("20:00:03"), stale: false, value: { notJoined: [{ failureCd: "NOT_PERMITTED", cnt: 2 }, { failureCd: "NOT_AVAILABLE", cnt: 1 }], statuses: [{ test: false, status: "SUCCEEDED", failureCd: null, cnt: 3 }, { test: true, status: "SUCCEEDED", failureCd: null, cnt: 4 }, { test: false, status: "FAILED", failureCd: "TIMEOUT", cnt: 1 }, { test: false, status: "PARTIALLY_SUCCEEDED", failureCd: null, cnt: 2 }], calls: { modelCallCnt: 7, retryCnt: 1, failedCallCnt: 1, inputTokens: 900, outputTokens: 0, maxPermitWaitMs: null }, limitUsd: 1, settledUsd: 0.2, reservedUsd: 0.02, remainingUsd: 0.78 } },
 };
 const model = (o: object) => ({ kind: "MODEL", sn: 1, turn: 1, attempt: 1, status: "SUCCEEDED", stopCd: "TOOL_USE", failureCd: null, vendorResult: null, waitMs: 300, startedAt: T("20:00:01"), endedAt: T("20:00:03"), durationMs: 2000, inputTokens: 100, outputTokens: 20, usageVerified: true, costUsd: 0.001, ...o });
 const tool = { kind: "TOOL", sn: 2, askedBySn: 1, toolCd: "orders_count", menuCd: "ORD_ORDER", status: "REJECTED", rejectionCd: "PERMISSION", failureCd: null, resultCnt: null, truncated: false, startedAt: T("20:00:03"), endedAt: "2026-12-24T20:00:03.040000", durationMs: 40 };
 const used = { modelCallCnt: 1, toolCallCnt: 1, inputTokens: 100, outputTokens: 20, costUsd: 0.001 };
 const node = (o: object) => ({ ...run({ status: "SUCCEEDED", endedAt: T("20:00:06"), actualUsd: 0.003 }), queueMs: 1000, durationMs: 5000, calls: [model({}), tool], times: { permitWaitMs: 300, modelMs: 1700, toolMs: 40, openCallCnt: 0 }, usage: used, ...o });
-const tree = { readAt: T("20:00:09"), stale: false, value: { run: node({}), children: [node({ runNo: "BBBBBBBB-2", parentRunNo: "AAAAAAAA-1", childSn: 1, agentCd: "SALES_ANALYST", usage: { ...used, toolCallCnt: 0, costUsd: 0.002 }, calls: [model({ usageVerified: false, costUsd: 0.002 })] })], total: { modelCallCnt: 2, toolCallCnt: 1, inputTokens: 200, outputTokens: 40, costUsd: 0.003 } } };
+const tree = { readAt: T("20:00:09"), stale: false, value: { run: node({}), children: [node({ runNo: "BBBBBBBB-2", parentRunNo: "AAAAAAAA-1", childSn: 1, agentCd: "SALES_ANALYST", usage: { ...used, toolCallCnt: 0, costUsd: 0.002 }, calls: [model({ usageVerified: false, costUsd: 0.002 })] }), node({ runNo: "DDDDDDDD-4", parentRunNo: "AAAAAAAA-1", childSn: 2, agentCd: "DAILY_CHECK_EXPLAINER", status: "FAILED", failureCd: "NOT_PERMITTED", startedAt: null, queueMs: null, durationMs: null, calls: [], usage: { modelCallCnt: 0, toolCallCnt: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 } })], total: { modelCallCnt: 2, toolCallCnt: 1, inputTokens: 200, outputTokens: 40, costUsd: 0.003 } } };
 const api = (o = {}) => ({ requests: 0, clientErrors: 0, serverErrors: 0, p50: null, p95: null, p99: null, ...o });
 const point = (i: number, busy: boolean) => ({ at: T(`20:${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`), seconds: 5, processCpuPct: 3.2, systemCpuPct: null, heapUsedMb: 300, gcCount: 0, gcMs: 0, threads: 50, dbActive: 0, dbIdle: 10, dbWaiting: 0, ai: { dbAccesses: 0 },
   api: { CUSTOMER: busy ? api({ requests: 50, p50: 12, p95: 90, p99: 1200 }) : api(), ADMIN: api(), WEBHOOK: api(), AI: api(), OPS: api() } });
@@ -73,6 +73,7 @@ test("AI: 자식은 부모 바로 아래, 물은 때와 읽은 때가 따로, �
   await expect(today.getByRole("listitem").filter({ hasText: "가장 오래 기다린 허가" })).toContainText("호출 없음");
   await expect(page.getByRole("row", { name: /CCCCCCCC/ })).toContainText("시간 초과");
   await expect(today.getByRole("listitem").filter({ hasText: "일부 성공" })).toContainText("2");
+  await expect(today.getByRole("listitem").filter({ hasText: "회의에 참여하지 못한 도우미" })).toContainText(/3.*권한 없음 2, 쓸 수 있는 설정 없음 1/);
   await expect(today.getByRole("listitem").first()).toContainText("3");
   await expect(page.getByText("가상 고객 시험 4명: 성공 4")).toBeVisible();
 });
@@ -105,6 +106,8 @@ test("실행 한 건: 시간 넷이 따로, 합계는 한 번씩, 부모와 자�
   await expect(cost).toContainText("$0.0030");
   await expect(cost).toContainText("추정 포함");
   await expect(page.getByText("부모만: 모델 1번, $0.0010")).toBeVisible();
+  await expect(page.locator("summary").filter({ hasText: "자식 2" })).toContainText("참여하지 못함 (권한 없음)");
+  await expect(page.locator("main")).not.toContainText("NOT_PERMITTED");
   await expect(page.getByRole("row", { name: /orders_count/ })).toContainText("거절: 권한 없음");
   await expect(page.locator("summary")).toHaveCount(2);
   await page.locator("summary").nth(1).click();
