@@ -533,6 +533,27 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("고객 도우미는 첫 호출의 연결이 끊겨도 한 번 다시 불러 도구까지 쓰고 답한다. 실제 지시문과 도구 설명의 크기로 확인 (AI-85 B, STB-96)")
+    void customerRetryAfterDisconnect() {
+        AiSubject me = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
+        for (String agent : List.of("PRODUCT_FINDER", "SIZE_HELPER")) {
+            model.thenError(agent, com.shop.ai.model.AiModelException.Kind.CONNECTION);
+            // 사용량은 보낸 글의 3분의 1을 토큰으로 본다 (영어는 4글자쯤이 토큰 하나)
+            model.then(agent, q -> new com.shop.ai.model.AiModelClient.Reply("", List.of(agent.equals("PRODUCT_FINDER") ? new com.shop.ai.model.AiModelClient.ToolCall("t1", "find_products", Map.of("maxPrice", 100_000_000))
+                    : new com.shop.ai.model.AiModelClient.ToolCall("t1", "closest_size", Map.of("styleNo", "MW26FWCT001", "part", "가슴단면", "cm", 61.7))), com.shop.ai.model.AiModelClient.Stop.TOOL_USE, usage(q), "f", "f"));
+            model.then(agent, q -> new com.shop.ai.model.AiModelClient.Reply("{\"text\":\"Here you go\"}", List.of(), com.shop.ai.model.AiModelClient.Stop.END, usage(q), "f", "f"));
+            AiRunService.Accepted a = as(me, () -> runs.accept(me, com.shop.common.web.SalesChannel.PC, "key-retry-" + agent, new AiRunService.Start(agent, null, "Anything close to what I own?", null)));
+            Map<String, Object> r = done(me, no(a));
+            assertThat(r).as(agent + " " + r).containsEntry("status", "SUCCEEDED");
+            assertThat(model.requests().stream().filter(q -> q.agent().equals(agent)).count()).as(agent).isEqualTo(3);
+        }
+    }
+
+    private static com.shop.ai.model.AiModelClient.Usage usage(com.shop.ai.model.AiModelClient.Request q) {
+        return new com.shop.ai.model.AiModelClient.Usage(q.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length / 3, 200, 0, 0);
+    }
+
+    @Test
     @DisplayName("#1 상품 찾기: 회원이 묻고, 지금 상품이 있는 분류만 모델에 가고, 찾은 상품은 지금의 카드(가격·사이즈)로 나온다. 볼 때 숨긴 상품은 빠지고 관리자는 쓸 수 없다")
     @SuppressWarnings("unchecked")
     void productFinder(@Autowired com.shop.product.service.ProductQueryService products) {

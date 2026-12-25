@@ -47,7 +47,10 @@ class AiCatalogTest {
         assertThat(all.values()).allSatisfy(d -> {
             assertThat(AiCatalog.TOOL_NAMES.keySet()).containsAll(d.tools().stream().map(t -> t.name()).toList());
             if (d.forAdmin()) assertThat(d.startPermissions()).isNotEmpty();
-            else assertThat(d.tools()).allSatisfy(t -> assertThat(t.menu()).isNull());
+            else {
+                assertThat(d.tools()).allSatisfy(t -> assertThat(t.menu()).isNull());
+                assertThat(d.caps().outputTokens()).as("끊긴 호출의 몫이 묶여도 한 번 더 부를 답 몫 (AI-85 B)").isEqualTo(2L * d.caps().requestOutputTokens());
+            }
         });
         assertThat(all.get("PRODUCT_DRAFT").startPermissions()).containsExactly("PRD_STYLE:WRITE");
         assertThat(all.get("OPERATIONS_ASSISTANT").tools()).extracting(t -> t.name()).contains("sales_stat").hasSize(7);
