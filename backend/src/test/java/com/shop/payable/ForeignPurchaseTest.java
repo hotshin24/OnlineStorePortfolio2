@@ -299,7 +299,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
     /** 확정한 발주를 실은 배: 선적 번호, 상품 줄 번호, 물건의 원화 */
     private long[] shipped(long sp, String incoterms, int qty) {
         if (jdbc.queryForObject("SELECT COUNT(*) FROM SCM_EXCHANGE_RATE WHERE CURRENCY_CD = 'USD' AND APPLY_START_DT = '2026-12-04' AND EXCHANGE_RATE_TYPE_CD = 'BASE_RATE'", Integer.class) == 0) rate("USD", LocalDate.of(2026, 12, 4), "1400");
-        if (jdbc.queryForObject("SELECT COUNT(*) FROM SCM_EXCHANGE_RATE WHERE CURRENCY_CD = 'USD' AND EXCHANGE_RATE_TYPE_CD = 'CUSTOMS_RATE'", Integer.class) == 0) {
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM SCM_EXCHANGE_RATE WHERE CURRENCY_CD = 'USD' AND EXCHANGE_RATE_TYPE_CD = 'CUSTOMS_RATE' AND APPLY_START_DT = '2026-12-06'", Integer.class) == 0) {
             long cr = as(CLERK, () -> rates.register("USD", "CUSTOMS_RATE", NOW.toLocalDate(), null, NOW.toLocalDate(), new BigDecimal("1390")));
             as(OTHER, () -> { rates.verify(OTHER, cr); return null; });
         }
