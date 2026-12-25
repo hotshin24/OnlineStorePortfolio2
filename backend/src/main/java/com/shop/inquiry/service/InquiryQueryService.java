@@ -73,6 +73,15 @@ public class InquiryQueryService {
         return mapper.findOwnSummary(memberId);
     }
 
+    public record Version(int version, String status) {}
+
+    /** 열어 둔 화면이 몇 초마다 묻는 가벼운 확인. 새 글, 상태, 숨긴 글이 있으면 version이 바뀐다. 읽은 것으로 적지 않는다 */
+    @Transactional(readOnly = true)
+    public Version version(long memberId, String inquiryNo) {
+        Inquiry q = inquiries.own(memberId, inquiryNo);
+        return new Version(q.rowVer, q.inquiryStatusCd);
+    }
+
     /** 여는 순간 답변을 읽은 것으로 적는다 */
     @Transactional
     public Map<String, Object> mineOne(long memberId, String inquiryNo) {

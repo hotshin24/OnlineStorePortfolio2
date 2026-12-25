@@ -11,6 +11,7 @@
 |---|---|---|
 | `GET /options` | 고를 유형과 한도 | `{groups:[{code,name,englishName}], types:[{code,name,englishName,group}], titleMax, bodyMax, photoMax, photoMaxBytes, requestMaxBytes, reopenDays}` |
 | `GET /summary` | 수 | `{waiting, open, unread}` 답변을 기다리는 수, 끝나지 않은 수, 읽지 않은 답변이 있는 문의 수. 탈퇴 화면은 `waiting` |
+| `GET /{inquiryNo}/version` | 새 답 확인 (12-25 더함) | `{version, status}`. 문의 화면이 **보이는 동안만** 5초마다 부르고, `version`이 앞과 다르면 `GET /{inquiryNo}`를 다시 읽는다. 끝난 문의, 가려진 탭, 401·404에서는 멈춘다. 오류가 이어지면 30초로 늦춘다. "실시간 상담"이라고 적지 않는다 (CL-226 A) |
 | `GET ?cursor=` | 내 문의, 최신순 20개 | `{items:[{inquiryNo,type,title,status,receivedAt,answeredAt,lastMessageAt,unread}], nextCursor}` |
 | `POST` (multipart) | 접수. 머리글 `X-Sales-Channel` | 201, 아래 "한 건" |
 | `GET /{inquiryNo}` | 한 건. 여는 순간 답변을 읽은 것으로 적는다 | 한 건 |
@@ -54,7 +55,7 @@
 | `ORDER_NOT_FOUND`, `PRODUCT_NOT_FOUND` | 404 | 고른 주문·주문 상품·반품이 없거나 남의 것, 상품이 없음 |
 | `INQUIRY_CLOSED` | 409 | 끝났거나 이어 묻기 기간이 지남 |
 | `INQUIRY_STATE_CONFLICT` | 409 | 답변 뒤 철회 등 |
-| `INQUIRY_RESTRICTED` | 403 | 문의 쓰기 제재 |
+| `INQUIRY_RESTRICTED` | 403 | 문의가 제한된 회원의 상품 문의와 기타 문의. 자기 주문을 고른 배송·주문·교환/반품·A/S 문의와 `ACCOUNT`는 받는다 (CL-223 A) |
 | `INQUIRY_NOT_OPEN` | 503 | 기준값이 아직 없음 |
 
 ## 2. 상품 Q&A

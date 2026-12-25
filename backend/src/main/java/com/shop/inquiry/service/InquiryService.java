@@ -8,6 +8,8 @@ import com.shop.common.web.SalesChannel;
 import com.shop.inquiry.InquiryPolicy;
 import com.shop.inquiry.domain.InquiryRows.*;
 import com.shop.inquiry.mapper.InquiryMapper;
+import com.shop.member.sanction.SanctionGuard;
+import com.shop.member.sanction.SanctionRules;
 import com.shop.member.service.MemberLockSupport;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -57,17 +59,19 @@ public class InquiryService {
     private final InquiryPolicy policy;
     private final InquiryFiles files;
     private final MemberLockSupport memberLocks;
+    private final SanctionGuard sanctions;
     private final StatusHistory history;
     private final BusinessCalendar calendar;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public InquiryService(InquiryMapper mapper, InquiryPolicy policy, InquiryFiles files, MemberLockSupport memberLocks, StatusHistory history, BusinessCalendar calendar,
+    public InquiryService(InquiryMapper mapper, InquiryPolicy policy, InquiryFiles files, MemberLockSupport memberLocks, SanctionGuard sanctions, StatusHistory history, BusinessCalendar calendar,
                           PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.policy = policy;
         this.files = files;
         this.memberLocks = memberLocks;
+        this.sanctions = sanctions;
         this.history = history;
         this.calendar = calendar;
         this.tx = new TransactionTemplate(tm);
@@ -81,7 +85,7 @@ public class InquiryService {
         if (type == null || !type.open()) throw invalid("문의 유형을 골라 주세요.");
         String title = text(in.title(), TITLE_MAX, "제목"), body = text(in.body(), BODY_MAX, "내용");
         if (AFTER_SERVICE.equals(type.code()) && in.orderItemNo() == null && in.styleNo() == null) throw invalid("A/S는 상품을 골라 주세요.");
-        requireWritable(memberId);
+        requireWritable(memberId, type, in.orderNo() != null);   // 남의 주문이면 저장할 때 걸린다
         try {
             return create(memberId, in, type, title, body, photos, channel);
         } catch (Resent e) {
@@ -97,7 +101,7 @@ public class InquiryService {
             q.inquiryTypeCd = type.code();
             target(q, memberId, in, type.code());
             mapper.lockMember(memberId);   // 같은 회원의 접수를 한 줄로 세운다: 답이 끊겨 다시 보낸 요청이 두 건이 되지 않게
-            requireWritable(memberId);
+            requireWritable(memberId, type, q.orderId != null);
             if (in.parentInquiryNo() != null) q.parentInquiryId = own(memberId, in.parentInquiryNo()).inquiryId;
             for (Inquiry old : mapper.findRecent(memberId, type.code(), now.minusMinutes(RESEND_MINUTES)))
                 if (title.equals(old.inquiryTitleNm) && sameTarget(old, q) && sameMessage(old.inquiryId, true, body, saved)) throw new Resent(old.inquiryNo);
@@ -197,8 +201,9 @@ public class InquiryService {
     /** 답변 뒤 이어 묻기 기간 안이면 같은 문의에 쓰고 처리 중으로 돌아간다. 끝난 문의에는 새 문의를 쓰게 한다 (CL-57 A) */
     public void reply(long memberId, String inquiryNo, String rawBody, List<MultipartFile> photos) {
         String body = text(rawBody, BODY_MAX, "내용");
-        requireOpen(own(memberId, inquiryNo));
-        requireWritable(memberId);
+        Inquiry seen = own(memberId, inquiryNo);
+        requireOpen(seen);
+        requireWritable(memberId, policy.type(seen.inquiryTypeCd), seen.orderId != null);
         try {
             append(memberId, inquiryNo, body, photos);
         } catch (Resent e) {
@@ -210,7 +215,7 @@ public class InquiryService {
         withFiles(photos, saved -> {
             LocalDateTime now = now();
             Inquiry q = lock(memberId, inquiryNo);
-            requireWritable(memberId);
+            requireWritable(memberId, policy.type(q.inquiryTypeCd), q.orderId != null);
             requireOpen(q);
             if (!q.lastMessageAt.isBefore(now.minusMinutes(RESEND_MINUTES)) && sameMessage(q.inquiryId, false, body, saved)) throw new Resent(q.inquiryNo);
             boolean answered = "ANSWERED".equals(q.inquiryStatusCd) || "WAITING_CUSTOMER".equals(q.inquiryStatusCd);
@@ -259,9 +264,29 @@ public class InquiryService {
             throw new BusinessException(ErrorCode.INQUIRY_CLOSED, "이어서 물을 수 있는 기간이 지났습니다. 새 문의로 물어봐 주세요.", Map.of("inquiryNo", q.inquiryNo));
     }
 
-    void requireWritable(long memberId) {
+    void requireActive(long memberId) {
         if (!"ACTIVE".equals(mapper.findMemberStatus(memberId))) throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "문의할 수 없는 회원 상태입니다.");
-        if (mapper.countActiveSanction(memberId, now()) > 0) throw new BusinessException(ErrorCode.INQUIRY_RESTRICTED, "문의 쓰기가 제한된 계정입니다. 고객센터로 전화나 이메일을 주세요.");
+    }
+
+    /**
+     * 문의가 제한된 회원도 산 주문의 배송·취소·환불·반품·A/S, 회원 정보(제한에 대한 이의와 탈퇴), 개인정보와 권리침해는 언제나 묻는다 (CL-223 A).
+     * 상품 문의와 그 밖의 문의만 막는다.
+     * @param ownOrder 자기 주문을 골랐는가
+     */
+    static boolean alwaysOpen(InquiryPolicy.Type type, boolean ownOrder) {
+        return "ACCOUNT".equals(type.code()) || "PRIVACY_RIGHTS".equals(type.groupCd())
+                || ownOrder && (Set.of("DELIVERY", "ORDER_PAYMENT", "CLAIM").contains(type.groupCd()) || AFTER_SERVICE.equals(type.code()));
+    }
+
+    private void requireWritable(long memberId, InquiryPolicy.Type type, boolean ownOrder) {
+        requireActive(memberId);
+        if ((type == null || !alwaysOpen(type, ownOrder)) && sanctions.restricted(memberId, SanctionRules.Type.INQUIRY))
+            throw new BusinessException(ErrorCode.INQUIRY_RESTRICTED, "문의 쓰기가 제한된 계정입니다. 산 주문을 고른 문의와 회원 정보 문의는 할 수 있습니다.");
+    }
+
+    /** 상품 Q&A는 언제나 제한 대상이다 */
+    void requireWritable(long memberId) {
+        requireWritable(memberId, null, false);
     }
 
     private void message(long inquiryId, String body, List<Attachment> saved, LocalDateTime now) {

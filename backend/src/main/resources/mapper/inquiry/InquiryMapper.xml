@@ -9,12 +9,6 @@
 
     <select id="findMemberStatus" resultType="string">SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId}</select>
 
-    <select id="countActiveSanction" resultType="int">
-        SELECT COUNT(*) FROM MBR_SANCTION
-         WHERE MEMBER_ID = #{memberId} AND RESTRICTION_TYPE_CD IN ('INQUIRY', 'ACCOUNT_SUSPENSION') AND SANCTION_STATUS_CD = 'ACTIVE'
-           AND SANCTION_START_AT &lt;= #{now} AND (SANCTION_END_AT IS NULL OR SANCTION_END_AT > #{now})
-    </select>
-
     <select id="lockMember" resultType="long">SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR UPDATE</select>
     <select id="findRecent" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">
         SELECT <include refid="columns"/> FROM CLM_INQUIRY q

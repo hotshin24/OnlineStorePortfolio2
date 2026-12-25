@@ -278,6 +278,21 @@ class ReviewFlowTest {
         assertThat(storage.read(file)).isNotEmpty();
     }
 
+    @Test
+    @DisplayName("상품평 제한: 쓰기와 고치기를 막고 지우기와 이의제기는 막지 않는다. 기간이 지나면 다시 쓴다")
+    void sanctioned() {
+        Item a = buy(1), b = buy(1 + 1);
+        long id = write(a);
+        for (long m : List.of(a.memberId, b.memberId))
+            jdbc.update("INSERT INTO MBR_SANCTION (MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT,"
+                    + " REQUESTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'REVIEW', 'ADMIN', 'REVIEWTEST', 'ACTIVE', ?, ?, ?, 1, 'ADMIN', '1')", m, NOW, NOW, NOW.plusDays(7));
+        assertThatThrownBy(() -> write(b)).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.MEMBER_RESTRICTED));
+        assertThatThrownBy(() -> submits.edit(a.memberId, id, ver(id), input(1, GOOD), List.of(), List.of())).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.MEMBER_RESTRICTED));
+        submits.delete(a.memberId, id);
+        clock.set(NOW.plusDays(7));
+        write(b);
+    }
+
     private List<Object> rowsOf(long id) {
         List<Object> out = new ArrayList<>();
         for (String t : List.of("PRM_REVIEW", "PRM_REVIEW_MODERATION", "PRM_REVIEW_MEDIA")) out.add(jdbc.queryForList("SELECT * FROM " + t + " WHERE REVIEW_ID = ?", id).stream()
@@ -318,6 +333,7 @@ class ReviewFlowTest {
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID IN (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'PRM_REVIEW%')");
         jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'N' WHERE CODE_CD = 'REVIEW_HELPFUL_GUARD_YN'");
         codes.reload();
+        jdbc.update("DELETE FROM MBR_SANCTION WHERE MEMBER_ID > ?", BASE);
         jdbc.update("DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID > ?", BASE);
         jdbc.update("DELETE FROM MBR_MEMBER WHERE MEMBER_ID > ?", BASE);
     }
