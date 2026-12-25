@@ -509,9 +509,9 @@ class DeliveryCompletionTest {
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
         clock.set(LocalDateTime.of(2026, 12, 14, 9, 0));
         asWorker(() -> completion.revertDelivered(w, "다른 운송장 번호를 보고 잘못 입력"));
-        clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+        clock.set(LocalDateTime.of(2026, 12, 15, 0, 30));   // 자정~02:00에 넣으면 48시간 뒤의 02:00 배치에는 아직 확정하지 않는다
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));   // 배송 완료 일시가 처음과 같아도
-        assertThat(item(s.orderItemId()).get("AUTO_PURCHASE_CONFIRM_DUE_DT")).as("다시 넣은 12-15 02:00 + 48시간 = 12-17, 그 다음 날").hasToString("2026-12-18");
+        assertThat(item(s.orderItemId()).get("AUTO_PURCHASE_CONFIRM_DUE_DT")).as("다시 넣은 12-15 00:30 + 48시간 = 12-17, 그 다음 날").hasToString("2026-12-18");
 
         clock.set(LocalDateTime.of(2026, 12, 16, 2, 0));   // 처음 넣은 때(12-07)로 세면 확정되는 날
         confirm.autoConfirm();
