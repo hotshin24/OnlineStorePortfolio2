@@ -251,6 +251,16 @@ class Judge(unittest.TestCase):
         s.assertEqual((5, 6, 1.0, 50), (r['samples'], r['dbActiveMax'], r['appCores'], r['machineCpuPct']))
 
 
+class AdminLogin(unittest.TestCase):
+    def test_waits_only_for_the_resend_limit(s):
+        soon, bad, ok = (429, dict(code='VERIFICATION_TOO_SOON')), (423, dict(code='ADMIN_LOCKED')), (200, {}); seen = []
+        def go(answers):
+            seen.clear(); a = iter(answers)
+            with unittest.mock.patch.object(shop.Client, '__init__', lambda self: setattr(self, 'cookies', {})), unittest.mock.patch.object(shop.Client, 'call', lambda self, m, p, b=None, **h: (seen.append(p), next(a) if p.endswith('/login') else (200, dict(code='1')))[1]), unittest.mock.patch.object(shop.time, 'sleep', lambda n: None): shop.Admin()
+        go([soon, soon, ok]); s.assertEqual(3, sum(p.endswith('/login') for p in seen))
+        with s.assertRaises(RuntimeError): go([bad])
+
+
 class Beside(unittest.TestCase):
     """사용자의 시연 사이트를 켜 둔 채 재므로, 결과에 그 조건이 남아야 한다"""
     def test_condition_is_kept_with_the_result(s):

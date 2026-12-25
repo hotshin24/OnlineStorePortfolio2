@@ -62,7 +62,12 @@ def login(email): return Client(Client().must('POST', '/api/members/login', dict
 
 class Admin(Client):
     def __init__(s, login_id='admin.root'):
-        super().__init__(); s.must('POST', '/api/admin/auth/login', dict(loginId=login_id, password='Admin1234!'))
+        super().__init__(); end = time.monotonic() + 75
+        while True:      # 인증번호는 60초에 한 번만 보낸다(제품의 제한). 준비가 막 로그인했으면 그만큼 기다린다. 다른 오류는 바로 멈춘다
+            st, d = s.call('POST', '/api/admin/auth/login', dict(loginId=login_id, password='Admin1234!'))
+            if st == 200: break
+            if (d or {}).get('code') != 'VERIFICATION_TOO_SOON' or time.monotonic() > end: raise RuntimeError(f'관리자 로그인 → {st} {d}')
+            time.sleep(3)
         for _ in range(40):
             time.sleep(.3); code = s.call('GET', '/api/admin/auth/mfa/demo-code')[1].get('code')
             if code: break
