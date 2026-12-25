@@ -17,7 +17,7 @@ def columns():
     import re
     d = {}
     for f in T.VN.vfiles():
-        if T.N.vno(f) != 157: continue
+        if T.N.vno(f) not in (157, 162): continue
         for t, body in re.findall(r'CREATE TABLE (\w+) \((.*?)\n\)', open(f, encoding='utf8').read(), re.S):
             d[t] = [m[1] for l in body.split('\n') if (m := re.match(r'  ([A-Z][A-Z0-9_]+) (?!KEY)', l)) and m[1] not in ('CONSTRAINT', 'PRIMARY', 'UNIQUE', 'KEY') and ' GENERATED ' not in l]
     return d
@@ -83,6 +83,27 @@ CASES = [
  ('개인 제휴처인데 소득세를 떼지 않음', X(AP, 'INCOME_TAX_AMT = 0, LOCAL_INCOME_TAX_AMT = 0, NET_PAYOUT_AMT = 30000', 'AFFILIATE_PAYOUT_ID = 3'), '막힘'),
  ('제휴 지급을 요청한 사람이 승인', X(AP, 'APPROVED_BY_ADMIN_USER_ID = 9', 'AFFILIATE_PAYOUT_ID = 4'), '막힘'),
  ('제휴 지급의 앞 달 이월을 빠뜨림', X(AP, 'CARRIED_IN_AMT = 0, PAYABLE_AMT = 40000, NET_PAYOUT_AMT = 39010', 'AFFILIATE_PAYOUT_ID = 3'), '규칙'),
+]
+
+LC = 'SCM_CARGO_LOSS_CLAIM'
+ITEM = lambda **k: "LOSS_ITEM_JSON = JSON_ARRAY(JSON_OBJECT(" + ', '.join(f"'{a}', {b}" for a, b in {**dict(cargoShipmentItemId=1, lostQty=20, claimForeignAmt=1240, adjustmentLedgerId=2), **k}.items()) + "))"
+NEW = lambda **k: copy(LC, 'CARGO_LOSS_CLAIM_ID', 1, CARGO_LOSS_CLAIM_NO="'LC2612-0009'", **k)
+FRESH = dict(ACCEPTED_FOREIGN_AMT='NULL', DECIDED_DT='NULL', DECISION_REASON_CN='NULL', RECEIVED_FOREIGN_AMT=0, RECEIVED_KRW_AMT=0, LOSS_CLAIM_STATUS_CD="'SUBMITTED'")
+CASES += [
+ # 해외 운송 손실 청구 (V162, WC-453 A)
+ ('손실 청구: 증빙 목록이 비었는데 청구함 (하나 이상이어야 함)', X(LC, 'EVIDENCE_JSON = JSON_ARRAY()', '1=1'), '막힘'),
+ ('손실 청구: 실은 30개보다 많은 40개를 잃었다고 청구', X(LC, ITEM(lostQty=40), '1=1'), '규칙'),
+ ('손실 청구: 잃은 수량이 0', X(LC, ITEM(lostQty=0), '1=1'), '규칙'),
+ ('손실 청구: 없는 손실 줄을 가리킴', X(LC, ITEM(adjustmentLedgerId=9999), '1=1'), '규칙'),
+ ('손실 청구: 손실이 아닌 10월 택배비 조정을 가리킴', X(LC, ITEM(adjustmentLedgerId=1), '1=1'), '규칙'),
+ ('손실 청구: 같은 손실로 보험금을 두 번 청구', NEW(**FRESH), '규칙'),
+ ('손실 청구: 첫 청구를 취소하고 다시 청구', X(AL, 'SOURCE_ROW_ID = NULL, SOURCE_TABLE_NM = NULL', '1=0') + NEW(**{**FRESH, 'LOSS_CLAIM_STATUS_CD': "'CANCELED'", 'CLOSED_AT': "'2026-12-01 10:00:00'", 'CLOSE_REASON_CN': "'잘못 냄'"}), 'OK'),
+ ('손실 청구: 회수 줄이 다른 손실에서 뺌', X(AL, 'ORIGINAL_ADJUSTMENT_LEDGER_ID = 1', 'ADJUSTMENT_LEDGER_ID = 3'), '규칙'),
+ ('손실 청구: 받은 원화가 원장보다 1만 원 많음', X(LC, 'RECEIVED_KRW_AMT = 850000', '1=1'), '규칙'),
+ ('손실 청구: 받은 600달러의 원화가 환율로 셈한 값의 열 배', X(LC, 'RECEIVED_KRW_AMT = 8400000', '1=1') + X(AL, 'ADJUSTMENT_AMT = -8400000', 'ADJUSTMENT_LEDGER_ID = 3'), '규칙'),
+ ('손실 청구: 작성한 사람이 승인', X(LC, 'APPROVED_BY_ADMIN_USER_ID = 9', '1=1'), '막힘'),
+ ('손실 청구: 승인보다 먼저 청구함', X(LC, "SUBMITTED_DT = '2026-11-28'", '1=1'), '규칙'),
+ ('손실 청구: 다른 선적의 상품을 청구', X(LC, ITEM(cargoShipmentItemId=9999), '1=1'), '규칙'),
 ]
 
 if __name__ == '__main__':
