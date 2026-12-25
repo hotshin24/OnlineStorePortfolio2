@@ -582,11 +582,11 @@ class ShipmentTrackingTest {
     }
 
     @Test
-    @DisplayName("추적 멈춤: 쉬는 날을 빼고 72시간이 지난 배송 중 박스만, 도서산간은 하루 더. 배송이 끝난 박스는 뺀다. 다시 움직이면 저절로 닫히고, 사람이 닫은 뒤에는 그때부터 다시 센다")
+    @DisplayName("추적 멈춤: 쉬는 날을 빼고 72시간이 지난 배송 중 박스만, 도서산간은 우편번호 행의 추가 일수(제주 1일)만큼 더. 배송이 끝난 박스는 뺀다. 다시 움직이면 저절로 닫히고, 사람이 닫은 뒤에는 그때부터 다시 센다")
     void stalled() {
         Shipped s = shipped(2, 1, 1), far = shipped(1, 1);
         long a = s.waybillIds().get(0), done = s.waybillIds().get(1), island = far.waybillIds().getFirst();
-        jdbc.update("UPDATE DLV_SHIPMENT SET REMOTE_AREA_CD = 'JEJU' WHERE SHIPMENT_ID = ?", far.shipmentId());
+        jdbc.update("UPDATE DLV_SHIPMENT SET REMOTE_AREA_CD = 'JEJU', REMOTE_AREA_POSTCODE_ID = 1 WHERE SHIPMENT_ID = ?", far.shipmentId());
         for (long w : List.of(a, done, island)) event(w, PICKED, dec(7, 9));   // 월요일 9시
         event(done, DONE, dec(7, 15));
         clock.set(dec(7, 18));

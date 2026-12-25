@@ -38,7 +38,7 @@
     <!-- 마지막으로 움직인 시각: 새 기록, 창고 출발, 사람이 앞 예외를 확인한 시각 가운데 가장 늦은 것 -->
     <select id="findQuietShipments" resultType="com.shop.courier.mapper.TrackingMonitorMapper$Quiet">
         SELECT * FROM (
-            SELECT w.SHIPMENT_WAYBILL_ID AS ID, IF(s.REMOTE_AREA_CD = 'NONE', 0, 1) AS EXTRA_DAYS, w.ROW_VER,
+            SELECT w.SHIPMENT_WAYBILL_ID AS ID, COALESCE((SELECT a.DELIVERY_ADDITIONAL_DAY_CNT FROM DLV_REMOTE_AREA_POSTCODE a WHERE a.REMOTE_AREA_POSTCODE_ID = s.REMOTE_AREA_POSTCODE_ID), 0) AS EXTRA_DAYS, w.ROW_VER,
                    GREATEST(s.SHIPPED_AT, COALESCE(w.MANUAL_CHECK_RESOLVED_AT, s.SHIPPED_AT),
                             COALESCE((SELECT MAX(e.EVENT_OCCURRED_AT) FROM DLV_SHIPMENT_TRACKING_EVENT e
                                        WHERE e.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID AND e.EVENT_SOURCE_CD = 'COURIER' AND e.INVALIDATED_AT IS NULL), s.SHIPPED_AT)) AS LAST_AT
