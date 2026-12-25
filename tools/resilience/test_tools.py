@@ -126,7 +126,7 @@ class Names(unittest.TestCase):
         """도구에 적은 표·칸·코드 이름이 마이그레이션이나 백엔드에 있는지. DB를 켜기 전에 오타를 잡는다"""
         root = os.path.dirname(os.path.dirname(HERE)); known = set(); word = re.compile(r'[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+')
         for f in glob.glob(root + '/db/migration/*.sql') + glob.glob(root + '/backend/src/main/java/**/*.java', recursive=True): known |= set(word.findall(open(f, encoding='utf-8').read()))
-        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'CANCEL_MANY', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CHAOS_WHERE', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN', 'RESTART_TOOL', 'METRICS_COST', 'CHAOS_SIDE', 'INQUIRY_EVERY', 'CHAOS_RECORD', 'AI_TOOL_CALL_ID', 'AI_MODEL_CALL_ID'}
+        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'CANCEL_MANY', 'MODEL_DOWN', 'MODEL_STAGE', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CHAOS_WHERE', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN', 'RESTART_TOOL', 'METRICS_COST', 'CHAOS_SIDE', 'INQUIRY_EVERY', 'CHAOS_RECORD', 'AI_TOOL_CALL_ID', 'AI_MODEL_CALL_ID'}
         for f in ('checks.py', 'shop.py', 'scenarios.py', 'ai_rules.sql'): s.assertEqual(set(), set(word.findall(open(HERE + '/' + f, encoding='utf-8').read())) - known - ours, f)
 
 

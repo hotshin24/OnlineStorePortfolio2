@@ -97,5 +97,5 @@ case "${1:-}" in
   kill) halt server com.shop.resilience.ChaosServer -KILL ;;
   down) down ;;
   status) for x in server:ChaosServer proxy:db_proxy.py model:fake_model.py pg:fake_pg.py; do echo "${x%%:*}: $(mine "${x%%:*}" "${x##*:}")"; done; docker ps -a --filter name=shop-chaos --format '{{.Names}} {{.Status}}' ;;
-  *) die "사용: chaos.sh round <분> <할 일> <run|demo> <시나리오…> | up | run <RACE|DUPLICATE|MODEL_DOWN|MODEL_ERRORS|RESTART|PG_SILENT|DB_CUT|AI_FLOOD|OPS_BURDEN|RESTART_TOOL|METRICS_COST|CANCEL_MANY> | start | stop | kill | save | restore | down | status | demo <RACE|RESTART> | model <normal|slow|silent>" ;;
+  *) die "사용: chaos.sh round <분> <할 일> <run|demo> <시나리오…> | up | run <RACE|DUPLICATE|MODEL_DOWN|MODEL_STAGE|MODEL_ERRORS|RESTART|PG_SILENT|DB_CUT|AI_FLOOD|OPS_BURDEN|RESTART_TOOL|METRICS_COST|CANCEL_MANY> | start | stop | kill | save | restore | down | status | demo <RACE|DUPLICATE|MODEL_STAGE|RESTART> | model <normal|slow|silent>" ;;
 esac

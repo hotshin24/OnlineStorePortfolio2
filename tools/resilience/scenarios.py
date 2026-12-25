@@ -225,6 +225,25 @@ def model_down(w, n=480, warm=40):
     return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'칸마다 주문 {n}건(8명, 앞에 몸풀기 {warm}건), 정상-지연-정상-무응답-정상. {v["validRounds"]}회 유효' + (', 발표용 확정 아님' if v['validRounds'] < 2 else ''), raw)
 
 
+def model_stage(w):
+    """발표의 차례 그대로 한 줄로: 정상 답 → 모델을 멈춤 → 그 사이 주문과 결제 → 60초 뒤 스스로 닫힘 → 되살려 다시 답. 3회. 시간을 앞당기지 않는다.
+    MODEL_DOWN과 달리 속도를 견주지 않고, 멈춘 뒤에 되살렸을 때 다시 답하는지까지 이어서 본다"""
+    buy, ai = logins(w, 0, 1)[0], logins(w, BUYERS, BUYERS + 1)[0]; ss = skus(5, 5 * ROUNDS); rounds = []; raw = []; assert len(ss) == 5 * ROUNDS, '재고가 있는 SKU가 모자람'
+    def once(name, conf, meanwhile=None):
+        ai_on(w, **conf); last = one('SELECT COALESCE(MAX(AI_RUN_ID),0) FROM SYS_AI_RUN'); code = ask(ai)[0]; time.sleep(1); os_ = meanwhile() if meanwhile else []; still = one(OPEN_AI)      # 주문이 모두 끝난 때 AI가 아직 열려 있었나
+        until(lambda: one(OPEN_AI) == 0, 200, 'AI 실행 닫힘'); r = sql(f"SELECT AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), TIMESTAMPDIFF(MICROSECOND,STARTED_AT,ENDED_AT)/1000000 FROM SYS_AI_RUN WHERE AI_RUN_ID>{last}")
+        assert len(r) == 1, f'이 물음의 AI 실행이 {len(r)}건'; return dict(step=name, accepted=code == 202, status=r[0][0], reason=r[0][1], sec=round(float(r[0][2]), 1), openWhenOrdersDone=still, orders=[int(o.ok) for o in os_]), os_
+    once('warm', {})      # 처음 부르는 코드의 몫을 뺀다
+    for i in range(ROUNDS):
+        b = checks.base(); a, _ = once('normal', {}); d, os_ = once('silent', dict(fault=dict(hang=1)), lambda: [Order(buy, x).run() for x in ss[i * 5:i * 5 + 5]]); c, _ = once('again', {})
+        rounds.append(dict(steps=[a, d, c], bad=checks.bad(checks.run(b, w + '/pg.db')))); raw += [dict(round=i, **o.row()) for o in os_]; print(rounds[-1], flush=True)
+    st = lambda k: [r['steps'][k] for r in rounds]; down = st(1)
+    v = dict(answeredBefore=sum(x['status'] == 'SUCCEEDED' for x in st(0)), orders=sum(len(x['orders']) for x in down), ordersOk=sum(sum(x['orders']) for x in down), aiOpenWhenOrdersDone=min(x['openWhenOrdersDone'] for x in down),
+             aiClosedSecMin=min(x['sec'] for x in down), aiClosedSecMax=max(x['sec'] for x in down), aiTimedOut=sum(x['status'] != 'SUCCEEDED' for x in down), answeredAfter=sum(x['status'] == 'SUCCEEDED' for x in st(2)), brokenRules=max(len(r['bad']) for r in rounds))
+    ok = v['answeredBefore'] == v['answeredAfter'] == v['aiTimedOut'] == ROUNDS and v['ordersOk'] == v['orders'] and v['aiOpenWhenOrdersDone'] == 1 and 55 <= v['aiClosedSecMin'] and v['aiClosedSecMax'] <= 70 and v['brokenRules'] == 0
+    return save(w, 'MODEL_STAGE', rounds, v, ok, '가짜 모델', '정상 답, 멈춤, 그 사이 주문 5건, 60초 뒤 닫힘, 되살려 다시 답을 이어서. 가짜 결제사', raw)
+
+
 def lock_ms(): return int(sql("SHOW GLOBAL STATUS LIKE 'Innodb_row_lock_time'")[0][1])
 
 
@@ -495,6 +514,6 @@ def cancel_many(w, n=100):
     return save(w, 'CANCEL_MANY', rounds, v, ok, '없음', f'취소 {n}건 동시, 결제사가 바로 답할 때와 답하지 않을 때 한 번씩', raw)
 
 
-ALL = dict(prepare=prepare, RACE=race, DUPLICATE=duplicate, MODEL_DOWN=model_down, MODEL_ERRORS=model_errors, RESTART=restart, PG_SILENT=pg_silent, DB_CUT=db_cut, AI_FLOOD=ai_flood, OPS_BURDEN=ops_burden, RESTART_TOOL=restart_tool, METRICS_COST=metrics_cost, CANCEL_MANY=cancel_many)
+ALL = dict(prepare=prepare, RACE=race, DUPLICATE=duplicate, MODEL_DOWN=model_down, MODEL_STAGE=model_stage, MODEL_ERRORS=model_errors, RESTART=restart, PG_SILENT=pg_silent, DB_CUT=db_cut, AI_FLOOD=ai_flood, OPS_BURDEN=ops_burden, RESTART_TOOL=restart_tool, METRICS_COST=metrics_cost, CANCEL_MANY=cancel_many)
 if __name__ == '__main__' and sys.argv[1] == 'note': LAST.update(why=sys.argv[4]); record(sys.argv[2], sys.argv[3], 0, 1); sys.exit()      # 시나리오가 시작되기 전에 멈춘 회
 if __name__ == '__main__': c = main(sys.argv[1], sys.argv[2]); sys.stdout.flush(); os._exit(c)      # 중단된 때 남은 요청 스레드를 기다리지 않는다
