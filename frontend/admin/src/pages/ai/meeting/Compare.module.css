@@ -259,7 +259,9 @@
 
   /* 이름과 값을 위아래로 세 칸: 세 장이 그래프 옆에 다 들어온다 */
   .cards dl {
-    grid-template: auto auto / auto-flow auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    grid-template-columns: 96px 172px minmax(0, 1fr);
+    grid-auto-flow: column;
   }
 
   .cards dt {
@@ -271,7 +273,7 @@
   }
 
   .cards dd small {
-    display: inline;
+    display: inline-block;
     margin-left: 6px;
     font-size: var(--fs14);
   }

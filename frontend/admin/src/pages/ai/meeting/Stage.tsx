@@ -89,7 +89,8 @@ export function Insight({ m, card, others, told, answer, fake }: { m: Metrics; /
       <p className={styles.goods}>{card.img && !broken && <img src={card.img} alt="" onError={() => setBroken(true)} />}<strong id="insight-h">{card.name ? <>{card.name} <small>{m.styleNo}</small></> : m.styleNo}</strong></p>
       <p className={styles.say} role="status" data-long={(told?.length ?? 0) > 95 || undefined}>{(told ?? conclusion(m, card.unit)).split(/(?<=\.) (?=\S)/).map((x, i) => <span key={i} data-say>{i > 0 && " "}{x}</span>)}</p>
       {/* 이어 물은 회차의 고정 문장도 결정은 사람이 한다는 말이라 둘을 함께 쓰지 않는다 */}
-      <p className={styles.authority}><b data-say>{answer ? TEXT.answerLine : TEXT.authority}</b></p>
+      {/* 서버의 결론이 이미 "결정해 주세요"로 끝나면 같은 말을 되풀이하지 않는다 */}
+      {!told?.includes("결정해 주세요") && <p className={styles.authority}><b data-say>{answer ? TEXT.answerLine : TEXT.authority}</b></p>}
       <div className={styles.foot}>
         {can(me, "INV_STOCK") && <Link to={`/stocks?styleNo=${m.styleNo}`}>{TEXT.links.stock}</Link>}
         {can(me, "PRD_PRICE_CHANGE") && <Link to={`/products/price-changes?styleNo=${m.styleNo}`}>{TEXT.links.price}</Link>}
