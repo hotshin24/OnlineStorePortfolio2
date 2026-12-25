@@ -6,6 +6,11 @@ import com.shop.member.service.ConsentService;
 import com.shop.member.service.ConsentService.Change;
 import com.shop.member.service.MemberWithdrawalListener;
 import com.shop.member.tag.MemberTagJob;
+import com.shop.common.web.BusinessException;
+import com.shop.member.tag.TagAdminService;
+import com.shop.member.tag.TagAdminService.AssignInput;
+import com.shop.member.tag.TagAdminService.Input;
+import com.shop.member.tag.TagAdminService.StopInput;
 import com.shop.member.tag.TagRule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +23,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -42,6 +50,7 @@ class MemberTagTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ConsentService consents;
     @Autowired MemberTagJob job;
+    @Autowired TagAdminService admin;
     @Autowired ObjectProvider<MemberWithdrawalListener> withdrawals;
     @Autowired PlatformTransactionManager tm;
 
@@ -226,7 +235,82 @@ class MemberTagTest {
         }
     }
 
+    // ---------------------------------------------------------------- 관리자
+
+    @Test
+    @DisplayName("구매 관심은 조건이 있어야 만들고 손으로 붙이지 못한다. 조건을 고치면 버전이 오르고 앞의 조건이 변경 기록에 남는다")
+    void purchaseInterestOnlyByRule() {
+        String cd = "T" + System.nanoTime();
+        code(() -> admin.create(new Input(cd, "니트 관심", "PURCHASE_INTEREST", "니트를 자주 산 회원", null, null, null, null), 7), "INVALID_REQUEST");
+        code(() -> admin.create(new Input(cd, "니트 관심", "PURCHASE_INTEREST", "니트를 자주 산 회원", json("{\"days\":366,\"orderCnt\":1}"), null, null, null), 7), "INVALID_REQUEST");
+        code(() -> admin.create(new Input(cd, "니트 관심", "PURCHASE_INTEREST", "니트를 자주 산 회원", json("{\"days\":30,\"orderCnt\":1,\"amount\":1}"), null, null, null), 7), "INVALID_REQUEST");
+        code(() -> admin.create(new Input(cd, "니트 관심", "PURCHASE_INTEREST", "니트를 자주 산 회원", json("{\"days\":30,\"orderCnt\":1,\"categoryPath\":\"NOWHERE\"}"), null, null, null), 7), "INVALID_REQUEST");
+        long id = admin.create(new Input(cd, "니트 관심", "PURCHASE_INTEREST", "니트를 자주 산 회원", json("{\"days\":30,\"orderCnt\":1}"), null, 7L, null), 7);
+        code(() -> admin.create(new Input(cd, "또", "SERVICE", "같은 코드", null, null, null, null), 7), "MEMBER_TAG_CODE_DUPLICATE");
+        code(() -> admin.assign(memberNo(), new AssignInput(id, "붙여 봄"), 7), "MEMBER_TAG_NOT_ASSIGNABLE");
+
+        admin.update(id, new Input(null, "니트 관심", null, "니트를 자주 산 회원", json("{\"orderCnt\":1,\"days\":30}"), 90, 7L, 0L), 7);
+        assertThat(admin.tag(id).assignmentRuleVer).as("이름의 차례만 바뀐 것은 같은 조건").isEqualTo(1);
+        admin.update(id, new Input(null, "니트 관심", null, "니트를 자주 산 회원", json("{\"days\":60,\"orderCnt\":2}"), 90, 7L, 1L), 7);
+        assertThat(admin.tag(id).assignmentRuleVer).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT BEFORE_VALUE_JSON FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'MBR_TAG' AND TARGET_ROW_ID = ?", String.class, id)).contains("30");
+        code(() -> admin.update(id, new Input(null, "늦은 저장", null, "앞의 화면", json("{\"days\":60,\"orderCnt\":2}"), null, null, 1L), 7), "MASTER_CHANGED");
+        code(() -> admin.update(id, new Input(null, "니트 관심", "CAMPAIGN", "유형 바꾸기", json("{\"days\":60,\"orderCnt\":2}"), 90, null, 2L), 7), "INVALID_REQUEST");
+    }
+
+    @Test
+    @DisplayName("손으로 붙이기와 떼기: 사유와 관리자가 남고, 두 번 붙지 않고, 멈춘 태그와 조건 태그는 거절한다")
+    void manualAssign() {
+        code(() -> admin.assign(memberNo(), new AssignInput(2L, " "), 7), "INVALID_REQUEST");
+        long id = admin.assign(memberNo(), new AssignInput(2L, "수선 문의를 이어서 받기로 함"), 7);
+        code(() -> admin.assign(memberNo(), new AssignInput(2L, "한 번 더"), 7), "MEMBER_TAG_ALREADY_ASSIGNED");
+        admin.release(memberNo(), id, 7);
+        code(() -> admin.release(memberNo(), id, 7), "MASTER_CHANGED");
+        assertThat(admin.assignments(memberNo())).singleElement().satisfies(a -> {
+            assertThat(a.tagReleaseReasonCd).isEqualTo("ADMIN");
+            assertThat(a.assignmentReasonCn).isEqualTo("수선 문의를 이어서 받기로 함");
+            assertThat(a.releasedByAdminUserNm).isNotBlank();
+        });
+        admin.stop(2, new StopInput("쓰지 않음", admin.tag(2).rowVer), 7);
+        try {
+            code(() -> admin.assign(memberNo(), new AssignInput(2L, "멈춘 태그"), 7), "MEMBER_TAG_NOT_ASSIGNABLE");
+        } finally {
+            admin.resume(2, admin.tag(2).rowVer, 7);
+        }
+        agree(true);
+        ok(job.apply());
+        long rule = jdbc.queryForObject("SELECT MEMBER_TAG_ID FROM MBR_MEMBER_TAG WHERE TAG_ID = 1", Long.class);
+        code(() -> admin.release(memberNo(), rule, 7), "MEMBER_TAG_NOT_ASSIGNABLE");
+    }
+
+    @Test
+    @DisplayName("두 관리자가 함께 붙이면 하나만 붙고, 다른 하나는 이미 붙어 있다고 듣는다")
+    void assignTogether() {
+        List<CompletableFuture<String>> two = List.of(attempt(), attempt());
+        assertThat(two.stream().map(CompletableFuture::join)).containsExactlyInAnyOrder("ok", "MEMBER_TAG_ALREADY_ASSIGNED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_MEMBER_TAG WHERE TAG_ID = 2", Integer.class)).isEqualTo(1);
+    }
+
+    private CompletableFuture<String> attempt() {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                admin.assign(memberNo(), new AssignInput(2L, "함께 누름"), 7);
+                return "ok";
+            } catch (BusinessException e) {
+                return e.code().name();
+            }
+        });
+    }
+
     // ---------------------------------------------------------------- 도우미
+
+    private String memberNo() { return jdbc.queryForObject("SELECT MEMBER_NO FROM MBR_MEMBER WHERE MEMBER_ID = 1", String.class); }
+
+    private static JsonNode json(String s) { return JsonMapper.builder().build().readTree(s); }
+
+    private static void code(org.assertj.core.api.ThrowableAssert.ThrowingCallable c, String code) {
+        assertThatThrownBy(c).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code().name()).isEqualTo(code));
+    }
 
     private void agree(boolean yes) { consents.change(1, List.of(new Change(ITEM, yes, null)), "PC", null); }
 
