@@ -78,7 +78,7 @@ export function HomeSectionEditor({ s, no, count, onChange, onMove, onRemove, on
           ))}</ol>
           {s.items.length === 0 && <p className={styles.muted}>칸이 없습니다. 칸이 있어야 고객에게 보입니다.</p>}
           {full && <p className={form.small}>한 구역의 칸은 {ITEM_MAX}개까지입니다.</p>}
-          {!full && banner && <button type="button" className={styles.toolSmall} aria-label={`${name}에 배너 칸 더하기`} onClick={() => items((o) => [...o, newItem("PRODUCT")])}>배너 칸 더하기</button>}
+          {!full && banner && <div><button type="button" className={styles.toolSmall} aria-label={`${name}에 배너 칸 더하기`} onClick={() => items((o) => [...o, newItem("PRODUCT")])}>배너 칸 더하기</button></div>}
           {!full && s.type === "PRODUCT_LIST" && <StyleSearch kind="home-pages" label={`${name}에 넣을 상품`} anyColor taken={(h, c) => s.items.some((i) => i.styleId === h.styleId && i.styleColorId === (c?.styleColorId ?? null))}
             onPick={(h, c) => items((o) => [...o, { ...newItem("PRODUCT"), styleId: h.styleId, styleColorId: c?.styleColorId ?? null, name: [h.styleName, h.styleNo, c?.colorName].filter(Boolean).join(" · ") }])} />}
           {!full && s.type === "EXHIBITION_LIST" && <RefSearch type="EXHIBITION" text={`${name}에 넣을 기획전`} taken={(id) => s.items.some((i) => i.refId === id)} onPick={(refId, n) => items((o) => [...o, { ...newItem("EXHIBITION"), refId, name: n }])} />}
