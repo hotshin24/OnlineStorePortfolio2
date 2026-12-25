@@ -12,6 +12,9 @@ UNITS = [
   'tables': [('dlv', x) for x in ('DLV_COURIER_RATE', 'DLV_REMOTE_AREA_POSTCODE', 'DLV_PICKUP_REQUEST', 'DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP', 'DLV_PICKUP_WAYBILL', 'DLV_PICKUP_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ITEM',
                                   'DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_STATUS_HIST', 'DLV_SHIPMENT_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT', 'DLV_COURIER_INTERFACE_LOG')]},
  {'file': 'V51__code_dlv_phase2.sql', 'merged': True, 'basis': '배송 DC-237 A~DC-266 A (2026-12-24 승인), 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # V57(사고의 정책값·대상 값, 회수 목표 일수)은 dlv/sysvals_p2.py가 만드는 기준 행 파일이라 여기에 적지 않는다
+ {'file': 'V58__dlv_pickup_target_comment.sql', 'basis': '배송 DC-272 A (2026-12-25 승인, docs/db/2차구현/질문_회수목표일_DC-272.md)',
+  'changes': [('DLV_PICKUP_REQUEST', 'INTERNAL_PICKUP_TARGET_DT')]},
     # 15번: 마케팅·전시 12개와 회원 2개. V60(등급 쿠폰 칸 비우기)과 V67(기준 행)은 손으로 쓰는 파일이라 여기에 적지 않는다
     {'file': 'V61__prm_policy.sql', 'basis': 'PM-154 A, PM-159 A~PM-161 A, PM-163, PM-164 A, PM-168 A~PM-170 A',
      'tables': [('prm', 'PRM_CAMPAIGN'), ('prm', 'PRM_DISCOUNT_POLICY'), ('prm', 'PRM_DISCOUNT_POLICY_RULE')]},
@@ -28,6 +31,10 @@ UNITS = [
  {'file': 'V90__prm_review.sql', 'basis': '리뷰 PM-407 A, PM-409 A, PM-410 A, PM-412 A, PM-416 A, PM-425 A, PM-427 A, PM-430 A (사용자 승인 2026-12-25 07:30), PM-415 A (07:35), AD-56 A, PM-422 A, PM-424 A',
   'tables': [('rvw', x) for x in ('PRM_REVIEW', 'PRM_REVIEW_WRITER_SNAPSHOT', 'PRM_REVIEW_MODERATION', 'PRM_REVIEW_MEDIA', 'PRM_REVIEW_REPORT', 'PRM_REVIEW_HELPFUL')]},
  {'file': 'V91__code_prm_review.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 고객센터에서 먼저 여는 5개. V97(기준 행)과 V98(미결제 주문 삭제)은 손으로 쓰는 파일이라 여기에 적지 않는다
+ {'file': 'V95__clm_inquiry.sql', 'basis': '고객센터 CL-209 A(조건부), CL-201 A, CL-211 A, CL-215 A, 고객-임시 A(조건부) (사용자 승인 2026-12-25 08:26)',
+  'tables': [('cs', x) for x in ('CLM_INQUIRY', 'CLM_INQUIRY_MESSAGE', 'CLM_INQUIRY_ATTACHMENT', 'CLM_PRODUCT_QNA', 'CLM_FAQ')]},
+ {'file': 'V96__code_clm_inquiry.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

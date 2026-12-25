@@ -946,7 +946,7 @@ table(t='DLV_PICKUP_REQUEST', ko='회수 요청 (고객에게서 창고로 가�
   ('PICKUP_COMPLETED_AT','회수 완료 일시 (마지막 박스 창고 도착)','Pickup Completed At (Last Box Arrived)',TS,'Y','','',
    '마지막 회수 운송장의 `DELIVERED_AT`(반환받은 날, DC-21 A). 상태가 회수 완료이면 NOT NULL, 그 밖에는 NULL (CK) (DC-58 A). 반품 환급 기한(전자상거래법 18조 2항)의 기산점이다.'),
   ('INTERNAL_PICKUP_TARGET_DT','내부 목표 회수 접수 일자','Internal Pickup Booking Target Date','DATE','N','','',
-   '요청일 + 원인별 N영업일(`PICKUP_REASON_CD` `ATTR1` 정책값). 만들 때 계산해 저장하고 고치지 않는다 (DC-54 A와 같은 방식). 넘기면 예외 수동 처리(내부 목표 초과).'),
+   '요청일 + 원인별 N영업일(`PICKUP_REASON_CD` `ATTR1` 정책값). 만들 때 계산해 저장하고 고치지 않는다 (DC-54 A와 같은 방식). 넘기면 예외 수동 처리(내부 목표 초과). 처음 값은 반품·교환·수선 모두 1영업일이다. 회사 안의 목표라 고객 약속이나 법정 기한으로 쓰지 않는다 (DC-272 A).'),
  ]),
  ('도착 창고', [
   fk('WAREHOUSE_ID','도착 창고 식별 번호','Destination Warehouse Identifier','SCM_WAREHOUSE','N','',
@@ -1412,9 +1412,9 @@ CODES = {
    ('NON_ORDER','비주문 출고','Non-Order Shipment','협찬·임직원 샘플·보상품. 주문 없이 실물(SKU·비판매 품목)만 지정 (DC-40 A). 내부 목표 영업일 수 `ATTR1` = 3, 등록할 때 날짜를 직접 고르면 그 날짜 (DC-235 B)'),
    ('FREEBIE_FOLLOW_UP','사은품 후속 발송','Free Gift Follow-up Shipment','창고 피킹 때 모자라 결품 처리한 주문 사은품을 나중에 따로 보냄. 대상은 주문 사은품, 원인 운송장 없음, 요청 키 `FREEBIE:{주문 ID}:{순번}`. 2차 (DC-227 A, 창고 WC-167 A)')),
  'PICKUP_REASON_CD': vals(
-   ('RETURN_PICKUP','반품 회수','Return Pickup','출고 요청 원인에서 옮김 (DC-91 A)'),
-   ('EXCHANGE_PICKUP','교환 회수','Exchange Pickup','교환 재발송 출고 요청이 기다릴 수 있음 (DC-34 A, DC-92 A)'),
-   ('REPAIR_PICKUP','수선 회수','Repair Pickup','클레임 유형 "수선"을 따라감 (DC-39 B)')),
+   ('RETURN_PICKUP','반품 회수','Return Pickup','출고 요청 원인에서 옮김 (DC-91 A). 내부 목표 영업일 수 `ATTR1` = 1. 회사 안에서 밀린 일을 찾는 목표의 처음 값이고 고객 약속이나 법정 기한이 아니다 (DC-272 A)'),
+   ('EXCHANGE_PICKUP','교환 회수','Exchange Pickup','교환 재발송 출고 요청이 기다릴 수 있음 (DC-34 A, DC-92 A). 내부 목표 영업일 수 `ATTR1` = 1. 회사 안에서 밀린 일을 찾는 목표의 처음 값이고 고객 약속이나 법정 기한이 아니다 (DC-272 A)'),
+   ('REPAIR_PICKUP','수선 회수','Repair Pickup','클레임 유형 "수선"을 따라감 (DC-39 B). 내부 목표 영업일 수 `ATTR1` = 1. 회사 안에서 밀린 일을 찾는 목표의 처음 값이고 고객 약속이나 법정 기한이 아니다 (DC-272 A)')),
  'SHIPMENT_REQUEST_STATUS_CD': vals(
    ('WAITING_AVAILABLE_DATE','출고 가능일 대기','Waiting for Available Date','예약 상품. 약정 공급일까지'),
    ('WAITING_PICKUP_ARRIVAL','회수 도착 대기','Waiting for Pickup Arrival','교환 재발송. 선행 회수 요청(`DLV_PICKUP_REQUEST`)이 회수 완료가 될 때까지 (DC-34 A, DC-92 A). 회수 상태와 헷갈리지 않게 `WAITING_PICKUP`에서 이름을 바꿈 (DC-58 A)'),
