@@ -70,6 +70,7 @@ class AiPicksTest {
         AiAnswer wrongKind = read("{\"picks\":[{\"item\":\"STATE\",\"styleNo\":\"MW26FWKN103\",\"ref\":\"r2\"}]}");
         assertThat(wrongKind.text()).isEqualTo(AiPhrases.CANNOT);
         assertThat(wrongKind.missingParts()).as("항목과 자료의 종류가 다름").containsExactly("지금 상태");
+        assertThat(read("{\"picks\":[{\"item\":\"STATE\",\"ref\":\"r2\"},{\"item\":\"HUMAN\"}]}").text()).isEqualTo("결정은 사람이 합니다.\n답하지 못한 것: 지금 상태");
     }
 
     @Test
