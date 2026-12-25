@@ -49,6 +49,8 @@ public interface RefundMapper {
 
     OutOfStockBasis findItemRefundBasis(@Param("orderItemId") long orderItemId);
 
+    java.util.List<com.shop.payment.service.RefundRequestService.RefundState> findRefundStates(@Param("keyLike") String keyLike, @Param("id") Long id);
+
     long sumPaymentRefunds(@Param("paymentId") long paymentId);
 
     List<RefundView> findOrderRefunds(@Param("orderId") long orderId, @Param("today") java.time.LocalDate today);

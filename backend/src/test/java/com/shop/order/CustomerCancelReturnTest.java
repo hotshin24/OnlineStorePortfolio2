@@ -86,6 +86,7 @@ class CustomerCancelReturnTest {
         }
     }
 
+    @Autowired com.shop.order.service.ReturnRefundBreakdown breakdown;
     @Autowired JdbcTemplate jdbc;
     @Autowired NotificationSender ntfSender;
     @Autowired FieldCipher ntfCipher;
@@ -282,7 +283,14 @@ class CustomerCancelReturnTest {
 
     private ReturnResult giveBack(Paid p, int qty, int normal, int defective, LocalDateTime receivedAt, LocalDate arrivedDt) {
         long ver = l(item(p.orderItemId()).get("ROW_VER"));
-        return asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(qty, normal, defective, "PHONE", receivedAt, arrivedDt, "단순 변심", ver)));
+        ReturnResult r = asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(qty, normal, defective, "PHONE", receivedAt, arrivedDt, "단순 변심", ver)));
+        // 저장한 글을 읽지 않고 다시 계산한 값이 처리할 때의 값과 같다 (STB-53)
+        assertThat(breakdown.ofOrder(p.orderId())).filteredOn(x -> x.orderItemId() == p.orderItemId() && x.seq() == r.seq()).singleElement().satisfies(x -> {
+            assertThat(x).extracting("qty", "waivedDeliveryFeeDeductedAmt", "deliveryFeeRefundedAmt", "refundAmt", "consistent")
+                    .containsExactly(qty, r.waivedDeliveryFeeDeductedAmt(), r.deliveryFeeRefundedAmt(), r.refundAmt() == null ? 0L : r.refundAmt(), true);
+            assertThat(x.productRefundAmt() - x.waivedDeliveryFeeDeductedAmt() + x.deliveryFeeRefundedAmt()).isEqualTo(x.refundAmt());
+        });
+        return r;
     }
 
     private static String key() {
@@ -873,6 +881,66 @@ class CustomerCancelReturnTest {
         LocalDateTime late = LocalDateTime.of(2027, 3, 8, 0, 0);
         clock.set(late);
         code(() -> proxyReturn(p, 1, "DEFECTIVE", late), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);
+    }
+
+    @Test
+    @DisplayName("반품 확인 미리 보기 (IM-980): 저장할 때와 금액이 같고 아무것도 바꾸지 않는다. 화면에서 본 금액과 다르면 거절하고 재고·환불·주문 상품이 그대로다")
+    void previewMatchesConfirm() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+        LocalDate day = LocalDate.of(2026, 12, 7);
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId()), pay = itemPaymentAmt(p.orderItemId());
+        Map<String, Object> before = item(p.orderItemId());
+        long ver = l(before.get("ROW_VER"));
+        var v = asWorker(() -> returns.preview(p.orderItemId(), new ReturnRequest(1, 1, 0, "PHONE", at, day, null, ver)));
+        assertThat(v.productRefundAmt()).isEqualTo(pay / 2);
+        assertThat(v.waivedDeliveryFeeDeductedAmt()).isEqualTo(fee);
+        assertThat(v.refundAmt()).isEqualTo(pay / 2 - fee);
+        assertThat(v.remainAfterQty()).isEqualTo(1);
+        assertThat(v.refundableLeftAmt()).isEqualTo(v.paidAmt() - v.refundAmt());
+        code(() -> asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", at, day, null, ver, v.refundAmt() + 1))), ErrorCode.REFUND_AMOUNT_CHANGED);
+        assertThat(item(p.orderItemId())).isEqualTo(before);
+        assertThat(refunds(p.orderId())).isEmpty();
+        assertThat(asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", at, day, null, ver, v.refundAmt()))).refundAmt()).isEqualTo(v.refundAmt());
+    }
+
+    @Test
+    @DisplayName("뺀 배송비 검증 (STB-53): 두 번 나눈 반품은 처음 회차에만 뺀 것으로 나오고 위반이 없다. 환불액이 달라지거나 배송비를 두 번 빼면 잡는다")
+    void returnRefundBreakdown() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+        LocalDate day = LocalDate.of(2026, 12, 7);
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId());
+        long r1 = giveBack(p, 1, 1, 0, at, day).refundRequestId(), r2 = giveBack(p, 1, 1, 0, at, day).refundRequestId();
+        assertThat(breakdown.ofOrder(p.orderId())).extracting("seq", "waivedDeliveryFeeDeductedAmt", "consistent")
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(1, fee, true), org.assertj.core.groups.Tuple.tuple(2, 0L, true));
+        assertThat(breakdown.violations()).doesNotContain("PAY_REFUND_REQUEST:" + r1, "PAY_REFUND_REQUEST:" + r2);
+        String set = "UPDATE PAY_REFUND_REQUEST SET REFUND_TOTAL_AMT = REFUND_TOTAL_AMT - ?, PAYMENT_REFUND_AMT = PAYMENT_REFUND_AMT - ?, PAYMENT_REFUND_COMPLETED_AMT = PAYMENT_REFUND_COMPLETED_AMT - ? WHERE REFUND_REQUEST_ID = ?";
+        jdbc.update(set, 1, 1, 1, r1);
+        assertThat(breakdown.violations()).as("뺀 금액이 배송비와 다름").contains("PAY_REFUND_REQUEST:" + r1).doesNotContain("PAY_REFUND_REQUEST:" + r2);
+        jdbc.update(set, -1, -1, -1, r1);
+        jdbc.update(set, fee, fee, fee, r2);
+        assertThat(breakdown.violations()).as("배송비를 두 번 뺌").contains("PAY_REFUND_REQUEST:" + r1, "PAY_REFUND_REQUEST:" + r2);
+    }
+
+    @Test
+    @DisplayName("한 벌은 반품하고 한 벌은 못 받음 (IM-979): 반품 완료로 끝나고, 앞 반품에서 뺀 면제 배송비는 되돌아가지 않는다")
+    void returnThenMissingRefund(@Autowired com.shop.delivery.service.WaybillShortageService shortages) {
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId()), pay = itemPaymentAmt(p.orderItemId());
+        ReturnResult r1 = giveBack(p, 1, 1, 0, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7));
+        assertThat(r1.waivedDeliveryFeeDeductedAmt()).isEqualTo(fee);
+        Map<String, Object> wi = jdbc.queryForMap("SELECT wi.SHIPMENT_WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_WAYBILL_ITEM wi"
+                + " JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID WHERE ri.ORDER_ITEM_ID = ?", p.orderItemId());
+        long w = l(wi.get("SHIPMENT_WAYBILL_ID")), it = l(wi.get("SHIPMENT_REQUEST_ITEM_ID"));
+        asWorker(() -> shortages.confirm(w, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(it, 1, "WAREHOUSE_OMISSION", 0, null)), "고객 전화"));
+        long sku = jdbc.queryForObject("SELECT SKU_ID FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, p.orderItemId());
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = RESERVED_QTY + ALLOCATED_QTY, SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL THEN COALESCE(SOLD_OUT_AT, '2026-12-06 12:00:00') END WHERE SKU_ID = ?", sku);
+        var q = asWorker(() -> shortages.quoteMissingRefund(w, it, 1));
+        var r2 = asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(it, 1, q.rowVer(), q.refundAmt(), "재고 없음", null), r -> {}));
+        assertThat(r2.orderItemStatusCd()).isEqualTo("RETURNED");
+        assertThat(r1.refundAmt() + r2.refundAmt()).isEqualTo(pay - fee);
+        assertThat(r2.deliveryFeeAmt()).isZero();
     }
 
     @Test

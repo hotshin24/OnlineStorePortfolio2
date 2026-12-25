@@ -11,4 +11,3 @@ ORDER	CANCEL_QTY_MATCH	주문 상품의 취소 수량이 결품과 고객 취소
 DELIVERY	SHIPPED_LEDGER_MATCH	출고한 수량이 재고 원장의 출고 수량과 같음
 ORDER	ORDER_AMT_SUM	주문 결제 금액이 상품별 금액의 합에 배송비를 더한 값과 같음
 DELIVERY	STATUS_LAST_HIST	출고와 운송장의 지금 상태가 마지막 이력과 같음
-PAYMENT	WAIVED_FEE_REFUND	청약철회 반품에서 덜 돌려준 금액이 0이거나 그 주문에서 한 번 뺀 면제 배송비와 같음
