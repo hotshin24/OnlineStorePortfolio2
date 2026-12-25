@@ -24,7 +24,7 @@ const FAULTS: [string, string, string[]][] = [
   ["F8", "마지막 재고 1개에 50명", ["RACE"]],
   ["F9", "AI 요청이 몰릴 때의 주문", ["AI_FLOOD"]],
 ];
-const OTHERS: Record<string, string> = { DEADLOCK: "교착을 고치기 전과 후", OPS_BURDEN: "관제 화면의 부담", METRICS_COST: "지표 코드의 부담", OPS_AI: "AI 관제의 값과 권한", INTEGRITY: "무결성 관제의 값과 권한" };
+const OTHERS: Record<string, string> = { DEADLOCK: "교착을 고치기 전과 후", CANCEL_MANY: "주문 취소 100건이 함께 올 때", OPS_BURDEN: "관제 화면의 부담", METRICS_COST: "지표 코드의 부담", OPS_AI: "AI 관제의 값과 권한", INTEGRITY: "무결성 관제의 값과 권한" };
 
 /** 시험마다 보일 핵심 값. 칸이 없으면 "-"이고 0으로 바꾸지 않는다 */
 const FACTS: Record<string, [string, string][]> = {
@@ -37,6 +37,7 @@ const FACTS: Record<string, [string, string][]> = {
   DUPLICATE: [["함께 보낸 요청", "together"], ["주문", "orders"], ["결제", "payments"], ["AI 실행", "aiRuns"]],
   RACE: [["산 사람", "sold"], ["품절", "soldOut"], ["재고 음수", "stockNegative"]],
   AI_FLOOD: [["주문 성공", "orderSuccessPct%"], ["느린 5%의 시간, 정상의", "p95Ratio배"]],
+  CANCEL_MANY: [["취소", "cancels"], ["취소 실패", "cancelFailed"], ["다른 고객의 실패", "othersFailed"], ["돌려주지 못한 연결", "leakedConnections"]],
   DEADLOCK: [["교착, 앞", "deadlocksBefore"], ["뒤", "deadlocksAfter"]],
 };
 function facts(r: TestResult): string {
@@ -107,7 +108,7 @@ function Body({ d }: { d: NonNullable<Awaited<ReturnType<typeof fetchOpsTests>>>
               )))}</tbody>
           </table>
         </div>
-        <p className={form.small}>미검증은 이 시험을 아직 마치지 않았다는 뜻입니다. 결함이 없다는 뜻이 아닙니다. 고치기 전의 실패는 다시 재어 통과할 때까지 실패로 보입니다.</p>
+        <p className={form.small}>미검증은 이 시험을 아직 마치지 않았다는 뜻입니다. 결함이 없다는 뜻이 아닙니다. 고치기 전의 실패는 다시 재어 통과할 때까지 실패로 보입니다. 통과는 적힌 기준 커밋에서 확인했다는 뜻이고, 그 커밋이 이 서버에 들어 있다는 뜻은 아닙니다.</p>
       </section>
       <section className={page.block} aria-labelledby="test-other">
         <h2 id="test-other">그 밖의 시험</h2>
