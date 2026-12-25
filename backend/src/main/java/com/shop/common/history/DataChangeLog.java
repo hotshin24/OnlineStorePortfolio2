@@ -34,6 +34,16 @@ public class DataChangeLog {
             Map.entry("MBR_MEMBER_DETAIL.NICKNAME_NM", "VALUE"),
             // 현재고 대표 로케이션 (재고 IC-357 C), 창고 7칸 (시스템 SY-69 A), 구현 IM-619 A
             Map.entry("INV_STOCK.WAREHOUSE_LOCATION_ID", "VALUE"),
+            // 협력사 거래 조건 (SY-67 A)
+            Map.entry("SCM_SUPPLIER.PRODUCTION_COUNTRY_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.TRADE_CURRENCY_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.PAYMENT_TERM_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.PAYMENT_DAY_CNT", "VALUE"),
+            Map.entry("SCM_SUPPLIER.PREPAYMENT_RT", "VALUE"),
+            Map.entry("SCM_SUPPLIER.INCOTERMS_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.DEFAULT_PRODUCTION_METHOD_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.TAX_INVOICE_DAY_AGREED_YN", "VALUE"),
+            Map.entry("SCM_SUPPLIER.TAX_INVOICE_AGREED_DAY_NO", "VALUE"),
             Map.entry("SCM_WAREHOUSE.USE_YN", "VALUE"),
             Map.entry("SCM_WAREHOUSE.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
             Map.entry("SCM_WAREHOUSE.WAYBILL_DISPLAY_NM", "VALUE"),
