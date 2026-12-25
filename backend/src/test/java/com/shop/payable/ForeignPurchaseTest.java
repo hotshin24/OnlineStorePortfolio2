@@ -124,6 +124,47 @@ class ForeignPurchaseTest extends PayableTestSupport {
     }
 
     @Test
+    @DisplayName("꼭 와야 할 비용 (WC-454): FOB 60벌은 검수가 끝나도 임시다. 운임만 와도, 통관만 끝나도 임시이고 관세 청구까지 오면 확정된다. 운임을 취소했으면 온 것이 아니다")
+    void waitsForCharges() {
+        long sp = overseas("FOB");
+        long[] s = shipped(sp, "FOB", 60);
+        inspect(receive(last, 60), last, 60);
+        assertThat(costs()).as("운임이 0원으로 확정되면 안 된다").containsExactly("PROVISIONAL 60 1050000 17500.0000");
+        long wrong = charge(s[0], "SEA_FREIGHT", 90_000);
+        long v = jdbc.queryForObject("SELECT ROW_VER FROM SCM_LANDED_COST_CHARGE WHERE LANDED_COST_CHARGE_ID = ?", Long.class, wrong);
+        as(CLERK, () -> { charges.cancel(wrong, v, "다른 배의 청구"); return null; });
+        clear(s, 104_250);
+        charge(s[0], "CUSTOMS_DUTY", 104_250);
+        assertThat(costs()).as("운임을 취소했으므로 아직 임시").containsExactly("PROVISIONAL 60 1050000 17500.0000");
+        charge(s[0], "SEA_FREIGHT", 60_000);
+        assertThat(costs()).containsExactly("CONFIRMED 60 1214250 20237.5000");   // 1,050,000 + 104,250 + 60,000
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_LANDED_COST_CHARGE WHERE CARGO_SHIPMENT_ID = ? AND CHARGE_STATUS_CD = 'ALLOCATED'", Integer.class, s[0])).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("CIF는 운임이 물건값에 들어 있다: 통관 전에는 임시이고, 신고필증의 관세가 0원이면 통관을 끝내는 순간 확정된다")
+    void cifWithoutDuty() {
+        long[] s = shipped(overseas("CIF"), "CIF", 60);
+        inspect(receive(last, 60), last, 60);
+        assertThat(costs()).containsExactly("PROVISIONAL 60 1050000 17500.0000");
+        clear(s, 0);
+        assertThat(costs()).containsExactly("CONFIRMED 60 1050000 17500.0000");
+    }
+
+    @Test
+    @DisplayName("마지막 검수와 마지막 청구가 동시에 와도 한 번만 확정되고, 어느 쪽도 확정하지 않는 일이 없다")
+    void lastInspectionAndLastCharge() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            long[] s = shipped(overseas("FOB"), "FOB", 60);
+            clear(s, 0);
+            String no = last, rc = receive(no, 60);
+            assertThat(both(CLERK, () -> { inspect(rc, no, 60); return "검수"; }, CLERK, () -> charge(s[0], "SEA_FREIGHT", 60_000))).noneMatch(x -> x instanceof ErrorCode);
+            assertThat(costs().getLast()).isEqualTo("CONFIRMED 60 1110000 18500.0000");
+            assertThat(jdbc.queryForObject("SELECT CHARGE_STATUS_CD FROM SCM_LANDED_COST_CHARGE WHERE CARGO_SHIPMENT_ID = ?", String.class, s[0])).isEqualTo("ALLOCATED");
+        }
+    }
+
+    @Test
     @DisplayName("외화 지급 (WC-439 A): 계약이 선적 기준이면 도착 전에도 750달러를 치른다. 인보이스에는 세액이 없고, 완료에는 은행에서 나간 실제 원화가 있어야 하며, 돌아오면 비운다")
     void payOnShipment() {
         long sp = overseas("FOB");
@@ -198,6 +239,32 @@ class ForeignPurchaseTest extends PayableTestSupport {
     private static VendorReturnService.ReturnForm cut(long delivery, String amt) { return new VendorReturnService.ReturnForm(delivery, "DEDUCT_ONLY", "SUPPLIER", "얼룩", 0, new BigDecimal(amt), null); }
 
     private long rv(String no) { return jdbc.queryForObject("SELECT ROW_VER FROM SCM_VENDOR_RETURN WHERE VENDOR_RETURN_NO = ?", Long.class, no); }
+
+    private String last;
+
+    /** 확정한 발주를 실은 배: 선적 번호, 상품 줄 번호, 물건의 원화 */
+    private long[] shipped(long sp, String incoterms, int qty) {
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM SCM_EXCHANGE_RATE WHERE CURRENCY_CD = 'USD' AND APPLY_START_DT = '2026-12-04' AND EXCHANGE_RATE_TYPE_CD = 'BASE_RATE'", Integer.class) == 0) rate("USD", LocalDate.of(2026, 12, 4), "1400");
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM SCM_EXCHANGE_RATE WHERE CURRENCY_CD = 'USD' AND EXCHANGE_RATE_TYPE_CD = 'CUSTOMS_RATE'", Integer.class) == 0) {
+            long cr = as(CLERK, () -> rates.register("USD", "CUSTOMS_RATE", NOW.toLocalDate(), null, NOW.toLocalDate(), new BigDecimal("1390")));
+            as(OTHER, () -> { rates.verify(OTHER, cr); return null; });
+        }
+        last = order(sp, incoterms);
+        var f = bl(plan(last), qty);
+        long ship = as(CLERK, () -> cargo.register(f));
+        return new long[] {ship, jdbc.queryForObject("SELECT CARGO_SHIPMENT_ITEM_ID FROM SCM_CARGO_SHIPMENT_ITEM WHERE CARGO_SHIPMENT_ID = ?", Long.class, ship), f.forwarderVendorId()};
+    }
+
+    private void clear(long[] s, long duty) {
+        as(CLERK, () -> { cargo.declare(s[0], seen(s[0]), new CargoShipmentService.CustomsForm("12345-26-" + s[1], NOW.toLocalDate(), broker(), dec(1_042_500), dec(duty), dec(114_675), List.of(
+                new CargoShipmentService.CustomsItem(s[1], "6202.40-0000", dec(duty == 0 ? 0 : 10), "세번 확인", dec(1_042_500), dec(0), dec(0), dec(0), dec(0), dec(duty), dec(114_675))))); return null; });
+        as(CLERK, () -> { cargo.clear(s[0], seen(s[0]), NOW.toLocalDate(), null); return null; });
+    }
+
+    private long charge(long ship, String type, long won) {
+        long vendor = jdbc.queryForObject("SELECT " + ("CUSTOMS_DUTY".equals(type) ? "CUSTOMS_BROKER_VENDOR_ID" : "FORWARDER_VENDOR_ID") + " FROM SCM_CARGO_SHIPMENT WHERE CARGO_SHIPMENT_ID = ?", Long.class, ship);
+        return as(CLERK, () -> charges.register(new LandedCostChargeService.Form(vendor, type, ship, null, "KRW", dec(won), null, "INV-" + System.nanoTime(), null, NOW.toLocalDate(), null)));
+    }
 
     private long broker() {
         jdbc.update("INSERT INTO SYS_EXTERNAL_VENDOR (VENDOR_CD, VENDOR_NM, VENDOR_TYPE_CD, USE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, '관세사', 'CUSTOMS_BROKER', 'Y', 'SYSTEM', 'test')", "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());

@@ -22,4 +22,12 @@ public interface LandedCostMapper {
     List<Map<String, Object>> findLiveCosts(@Param("shipmentId") Long shipmentId, @Param("orderId") Long orderId);
 
     boolean existsCanceledInCost(@Param("shipmentId") Long shipmentId, @Param("orderId") Long orderId);
+
+    /** 꼭 와야 하는데 오지 않은 것: FREIGHT, CLEARANCE, CUSTOMS_DUTY. 비어 있으면 확정할 수 있다 */
+    List<String> findMissing(@Param("shipmentItemId") long shipmentItemId);
+
+    /** 확정하지 않은 원가: RECEIPT_COST_ID, INBOUND_PLAN_ID, ROOT_ID */
+    List<Map<String, Object>> findProvisional(@Param("shipmentId") Long shipmentId, @Param("orderId") Long orderId);
+
+    List<Map<String, Object>> findShipmentValueParts(@Param("shipmentId") long shipmentId);
 }

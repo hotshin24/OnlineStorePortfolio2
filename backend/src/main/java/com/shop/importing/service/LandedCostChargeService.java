@@ -102,6 +102,8 @@ public class LandedCostChargeService {
         Map<String, Object> ref = ref(id);
         if (ref.get("CARGO_SHIPMENT_ID") != null) mapper.lockCargoShipment(((Number) ref.get("CARGO_SHIPMENT_ID")).longValue());
         else orders.lockOrders(List.of(((Number) ref.get("PURCHASE_ORDER_ID")).longValue()));
+        // 원가 → 청구 순서. 검수가 원가를 쥐고 청구를 기다리는 것과 엇갈리지 않게 (28번)
+        mapper.lockReceiptCosts(ref.get("CARGO_SHIPMENT_ID") == null ? null : ((Number) ref.get("CARGO_SHIPMENT_ID")).longValue(), ref.get("PURCHASE_ORDER_ID") == null ? null : ((Number) ref.get("PURCHASE_ORDER_ID")).longValue());
         LandedCostChargeRow c = mapper.lockLandedCostCharge(id);
         if (c.rowVer != rowVer) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "다른 사람이 먼저 고쳤습니다. 다시 열어 주세요.");
         if ("ALLOCATED".equals(c.chargeStatusCd)) throw conflict("이미 원가에 나눈 청구입니다. 정산의 손실·조정으로 바로잡아 주세요.");

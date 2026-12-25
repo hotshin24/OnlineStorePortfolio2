@@ -37,12 +37,15 @@ public class ShipmentPurchaseHandler implements CargoOutcomeHandler {
         }
     }
 
-    /** 통관은 나눌 비율을 정할 뿐이고, 나누는 것은 입고 원가를 확정할 때다 */
+    /** 통관이 끝나면 관세를 알게 된다. 검수가 먼저 끝나 기다리던 원가가 있으면 확정한다 */
     @Override
-    public void cleared(long cargoShipmentId, LocalDateTime now) {}
+    public void cleared(long cargoShipmentId, LocalDateTime now) { costs.costsArrived(cargoShipmentId, null, now); }
 
     @Override
-    public void chargesChanged(Long cargoShipmentId, Long purchaseOrderId, LocalDateTime now) { costs.requireChargesUnused(cargoShipmentId, purchaseOrderId); }
+    public void chargesChanged(Long cargoShipmentId, Long purchaseOrderId, LocalDateTime now) {
+        costs.requireChargesUnused(cargoShipmentId, purchaseOrderId);
+        costs.costsArrived(cargoShipmentId, purchaseOrderId, now);
+    }
 
     /** 대체 납품은 값을 이미 치른 물건이고, DDP는 입고 때 확정한다 */
     private static boolean atDeparture(Line l) { return !l.replacement() && Set.of("FOB", "CIF").contains(l.incotermsCd()); }

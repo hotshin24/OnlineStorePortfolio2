@@ -36,7 +36,7 @@ import java.util.TreeMap;
 @Transactional(propagation = Propagation.MANDATORY)
 public class LandedCostAllocator {
 
-    static final String AMT = "금액", CHARGES = "청구";
+    static final String AMT = "금액", CHARGES = "청구", ESTIMATE = "추정", APPROVED_BY = "승인관리자";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final LandedCostMapper mapper;
@@ -53,6 +53,7 @@ public class LandedCostAllocator {
     /** 확정하려는 원가 행의 부대비 칸을 채운다 (저장은 부른 쪽이). 다시 확정하는 행이면 새로 센다 */
     void fill(ReceiptCostRow c) {
         ObjectNode out = JSON.createObjectNode();
+        JsonNode old = c.landedCostJson == null ? null : JSON.readTree(c.landedCostJson);
         BigDecimal sum = BigDecimal.ZERO;
         for (Map.Entry<String, List<LandedCostChargeRow>> g : groups(c).entrySet()) {
             List<LandedCostChargeRow> cs = g.getValue();
@@ -77,6 +78,8 @@ public class LandedCostAllocator {
             n.put(AMT, share);
             ArrayNode ids = n.putArray(CHARGES);
             cs.forEach(x -> ids.add(x.landedCostChargeId));
+            JsonNode est = old == null || old.get(g.getKey()) == null ? null : old.get(g.getKey()).get(ESTIMATE);
+            if (est != null && est.get(APPROVED_BY) != null) n.set(ESTIMATE, est);   // 금액은 청구로 바뀌고, 앞서 승인한 추정의 기록은 남는다
             sum = sum.add(share);
         }
         c.landedCostJson = out.isEmpty() ? null : JSON.writeValueAsString(out);
@@ -128,6 +131,7 @@ public class LandedCostAllocator {
     private static BigDecimal amountOf(Object json, String type, List<LandedCostChargeRow> cs) {
         JsonNode n = json == null ? null : JSON.readTree(json.toString()).get(type);
         if (n == null) return null;
+        if (n.get(CHARGES) == null) return null;   // 청구 없이 추정만 있음
         for (JsonNode id : n.get(CHARGES)) if (cs.stream().anyMatch(x -> x.landedCostChargeId == id.asLong())) return new BigDecimal(n.get(AMT).asString());
         return null;
     }
