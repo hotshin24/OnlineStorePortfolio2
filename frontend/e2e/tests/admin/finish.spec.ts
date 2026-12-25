@@ -154,7 +154,10 @@ test("개인정보 유출 대응: 의심 → 확정 → 확정 통지 → 늦은
     await (await target()).getByRole("textbox", { name: /^추가로 확인된 내용/ }).fill("시험: 주소도 확인됨");
     await ok(page, "통지 대상 올리기", "올리기");
     await send();
-    await expect(dues.getByRole("row", { name: /추가 통지/ })).toContainText("✓ 함");
+    await expect(dues.getByRole("row", { name: /추가 통지/ }), "보낸 뒤에는 할 일에서 빠짐").toHaveCount(0);
+    const sent = page.getByRole("group", { name: "보낸 통지" });
+    await expect(sent.getByRole("row", { name: /확정 통지/ })).toHaveCount(1);
+    await expect(sent.getByRole("row", { name: /추가 통지/ })).toHaveCount(1);
     if (process.env.SHOT_BREACH) await page.screenshot({ path: process.env.SHOT_BREACH, fullPage: true });
 
     await page.getByRole("button", { name: "단계 기록" }).click();
