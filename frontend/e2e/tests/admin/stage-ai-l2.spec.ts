@@ -154,14 +154,19 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await s.watch(async () => (await main.getByRole("status").allInnerTexts()).join(" / "), async () => (await report.count()) > 0 || (await main.getByRole("alert").count()) > 0);
     await s.shot("8_끝난직후");
     // 종합 카드의 값과 결론을 DB와 견준다: 요청 할인율, 최근 7일 판매 금액 순위, 재고가 가장 적은 사이즈
-    const card = page.getByRole("region", { name: styleNo, exact: true });
+    const card = page.getByRole("region", { name: new RegExp(`${styleNo}$`) });
     await expect(card).toBeVisible();
     const rate = Number(sql(`SELECT MAX(r.MAX_REQUESTED_DISCOUNT_RT) FROM PRD_PRICE_CHANGE_REQUEST r JOIN PRD_PRICE_HIST h ON h.PRICE_CHANGE_REQUEST_ID = r.PRICE_CHANGE_REQUEST_ID JOIN PRD_STYLE s ON s.STYLE_ID = h.STYLE_ID WHERE s.STYLE_NO = '${styleNo}' AND r.PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING' AND r.REVOKED_AT IS NULL`)[0][0]);
     const left = sql(`SELECT MIN(q) FROM (SELECT SUM(v.GENERAL_ORDERABLE_QTY) q FROM INV_STOCK v JOIN PRD_SKU k ON k.SKU_ID = v.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = '${styleNo}' GROUP BY k.SKU_ID) t`)[0][0];
     const place = rank.indexOf(styleNo) + 1;
+    const [nm, top] = sql(`SELECT s.STYLE_NM, SUBSTRING_INDEX(c.CATEGORY_PATH_KEY_VAL, '/', 1) FROM PRD_STYLE s JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID WHERE s.STYLE_NO = '${styleNo}'`)[0];
     s.note(`할인 요청을 올린 뒤의 판매가 ${sql(`SELECT CURRENT_SALE_PRICE_AMT FROM PRD_STYLE WHERE STYLE_NO = '${styleNo}'`)[0][0]}`);   // 승인 전이라 그대로여야 한다
     s.note(`DB의 값: 할인율 ${rate}, 순위 ${place}, 가장 적은 사이즈 ${left}`);
-    await expect(card.getByRole("status")).toHaveText(`최근 7일간 판매 금액 ${place}위인 상품에 ${rate}% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 ${left}장입니다.`);
+    await expect(card.getByRole("status")).toHaveText(`최근 7일간 판매 금액 ${place}위인 상품에 ${rate}% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 ${left}${{ BAG: "개", ACC: "개", SHOES: "켤레" }[top] ?? "장"}입니다.`);
+    // 상품명과 사진은 이 품번의 것 (회의실-2 A)
+    await expect(page.locator("#insight-h")).toHaveText(`${nm} ${styleNo}`);
+    const src = (await card.locator("img").getAttribute("src")) ?? "";
+    expect(sql(`SELECT s.STYLE_NO FROM PRD_STYLE_MEDIA m JOIN PRD_STYLE s ON s.STYLE_ID = m.STYLE_ID WHERE m.MEDIA_URL = '${src.replace(/^\/media\//, "")}'`)[0]?.[0], src).toBe(styleNo);
     await page.waitForTimeout(1200);
     await s.shot("8a_종합");
     await s.media("meeting_cross");
