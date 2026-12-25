@@ -12,10 +12,11 @@ KEYS = {
  'PAYMENT_POLICY': ['ADDITIONAL_PAYMENT_TIMEOUT', 'PAYOUT_TRANSFER_RETRY_MAX', 'RECON_UNRESOLVED_ALERT_DAYS'],
  'DELIVERY_POLICY': ['WAYBILL_LOCK_WAIT_SECONDS'], 'STOCK_POLICY': ['STALE_HOLD_DAYS', 'INBOUND_MOVE_CONSENT_DUE'],
  'MEMBER_POLICY': ['RETURN_ABUSE_RATE', 'UNSUBSCRIBE_LINK_VALID_PERIOD'],
- 'SYSTEM_POLICY': [f'VERIFICATION_{a}_{b}' for a in ('VALID_PERIOD', 'ATTEMPT_LIMIT') for b in ('REFUND_ACCOUNT_ONE_WON', 'GIFT_RECIPIENT', 'GUEST_ORDER_PASSWORD_RESET')],
+ 'SYSTEM_POLICY': [f'VERIFICATION_{a}_{b}' for a in ('VALID_PERIOD', 'ATTEMPT_LIMIT') for b in ('REFUND_ACCOUNT_ONE_WON', 'GIFT_RECIPIENT')],   # 비회원 조회 비밀번호 재설정의 두 값은 이름이 52·53자라 CODE_CD VARCHAR(50)에 들어가지 않는다. 이름은 NS-128 답 대기
 }
 CLAIM = {'CLAIM_APPROVAL_DUE_BUSINESS_DAYS': ('1', '5'), 'CLAIM_PAYMENT_WAIT_LIMIT_DAYS': ('1', '7')}   # 허용 범위 (CM-58 A)
 def run(ver, gc, keys):
+    for k in keys: assert len(k) <= 50, (k, len(k))
     for k in keys: assert f"'{gc}', '{k}'" not in OLD, (gc, k, '이미 앞 V 파일에 있음')
     return subprocess.run([sys.executable, os.path.join(D, 'next', 'policy_check.py'), '--sql', ver, gc, *keys], capture_output=True, text=True, check=True).stdout.strip()
 parts = [f'-- {gc} {len(k)}개\n{run("V220", gc, k)}' for gc, k in KEYS.items()]
