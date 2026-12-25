@@ -577,7 +577,7 @@ POLICY = [
  ('MISREPRESENTATION_AWARE_DAYS', '표시·광고와 다름 안 날 기준 기간', 'Misrepresentation Aware Days', '30', 'DAY', '17조 3항, CL-36 A', '그 사실을 안 날부터'),
  ('WARRANTY_PERIOD', '의류 품질보증 기간', 'Apparel Warranty Period', '12', 'MONTH', '소비자분쟁해결기준, 주문 OC-64 A', '보증 환급·무상 수선 판정'),
  ('CLAIM_APPROVAL_DUE_BUSINESS_DAYS', '관리자 승인 처리 기한 (영업일)', 'Claim Approval Due Business Days', '', 'DAY', 'CL-11 A', '영업일 수. [미정]'),
- ('CLAIM_PICKUP_LIMIT_DAYS', '회수 기한', 'Claim Pickup Limit Days', '', 'DAY', 'CL-9 A, CL-25 A', '승인 뒤 이 일수 안에 집화되지 않으면 자동 철회. 질문 예시 14일. [미정]'),
+ ('CLAIM_PICKUP_LIMIT_DAYS', '회수 기한', 'Claim Pickup Limit Days', '14', 'DAY', 'CL-9 A, CL-25 A, CL-216 A', '승인 뒤 이 일수(달력 날짜) 안에 집화되지 않으면 끝냄. 고객 책임이 확인된 것만 자동 철회하고 나머지는 관리자 확인 (CL-216 A)'),
  ('CLAIM_PAYMENT_WAIT_LIMIT_DAYS', '추가 결제 대기 기한', 'Claim Payment Wait Limit Days', '', 'DAY', 'CL-16 A (반영 해석)', '교환 배송비·수선비·부족분 추가 결제를 기다리는 일수. 지나면 자동 철회. [미정]'),
  ('REFUND_DEADLINE_BUSINESS_DAYS', '환급 기한 (영업일)', 'Refund Deadline Business Days', '3', 'DAY', '전자상거래법 18조 2항, CL-23 A', '반환받은 날부터 영업일 수'),
  ('DELAY_COMPENSATION_RATE', '지연배상금 연 이율', 'Delay Compensation Annual Rate', '15', 'PERCENT', '전자상거래법 시행령 21조의3, CL-23 A', '연 15%. 지연 대상 금액 × 이율 × 일수 ÷ 365'),
