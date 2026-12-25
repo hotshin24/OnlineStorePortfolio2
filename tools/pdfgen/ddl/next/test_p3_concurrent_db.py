@@ -53,6 +53,25 @@ try:
     r = both(TAKE.format(w=W), ask(ids[1])); say('보내는 중에 들어온 신청은 잃지 않고 대기로 남음', st() == f'{ids[0]}SEND_REQUESTED,{ids[1]}WAITING' and not r[0][1] and not r[1][1], (st(), r))
     r = both(TAKE.format(w=W), f"DELETE FROM {N} WHERE MEMBER_ID = {ids[1]} AND SKU_ID = 3 AND REQUEST_STATUS_CD = 'WAITING'; SELECT ROW_COUNT(); "); say('보내기로 잡힌 뒤의 취소는 0행(대기인 것만 취소)', r[1][0].strip() == '0' and f'{ids[1]}SEND_REQUESTED' in st(), (st(), r))
     r = both(ask(ids[2]) + W, ask(ids[2])); say('같은 신청을 두 번 누르면 하나만 남음', st().count(f'{ids[2]}WAITING') == 1 and '1062' in str(r[1][1]), (st(), r))
+    print('— 취소와 발송 결과 (26번의 잠금 순서: 회원 → 발송 → 신청)')
+    m.run('SET GLOBAL group_concat_max_len = 100000;', db=None)
+    cs = one("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY ORDINAL_POSITION) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'SYS_NOTIFICATION_SEND' AND EXTRA NOT LIKE '%VIRTUAL%' AND EXTRA NOT LIKE '%STORED%';").split(',')
+    src = one("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID IS NOT NULL AND SEND_ATTEMPT_SN = 1 ORDER BY 1 LIMIT 1;")
+    def send(i, x, **o): o = dict(NOTIFICATION_SEND_ID=i, MEMBER_ID=x, SEND_KEY_VAL=f"'t-{i}'", VENDOR_REQUEST_KEY_VAL=f"'t-{i}'", **o); return f"INSERT INTO SYS_NOTIFICATION_SEND ({', '.join(cs)}) SELECT {', '.join(str(o.get(c, c)) for c in cs)} FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = {src}; "
+    MEM = f"SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = {ids[0]} FOR UPDATE; "; SND = lambda i: f"SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = {i} FOR UPDATE; "
+    DEL = f"DELETE FROM {N} WHERE MEMBER_ID = {ids[0]} AND SKU_ID = 3; "
+    def ready(i): do(f'준비 {i}', f"DELETE FROM {N} WHERE MEMBER_ID = {ids[0]}; " + send(i, ids[0]) + ask(ids[0]) + f"UPDATE {N} SET REQUEST_STATUS_CD = 'SEND_REQUESTED', SOURCE_STOCK_LEDGER_ID = 1, NOTIFICATION_SEND_ID = {i} WHERE MEMBER_ID = {ids[0]} AND SKU_ID = 3;")
+    DONE = lambda i: f"UPDATE {N} SET REQUEST_STATUS_CD = 'SENT', NOTIFICATION_SENT_AT = NOW(6) WHERE NOTIFICATION_SEND_ID = {i} AND REQUEST_STATUS_CD = 'SEND_REQUESTED'; "
+    ready(97001); r = both(MEM + W + SND(97001) + DEL, SND(97001) + W + DONE(97001)); say('취소 ∥ 보냄 반영: 교착 없음', not r[0][1] and not r[1][1], r)
+    ready(97002); r = both(SND(97002) + W + DONE(97002), MEM + SND(97002) + DEL); say('보냄 반영 ∥ 취소: 교착 없음', not r[0][1] and not r[1][1], r)
+    ready(97003); r = both(MEM + W + SND(97003) + DEL, SND(97003) + send(97103, ids[0]))
+    print('  관찰: 실패해서 대체 발송 행을 만드는 반영 ∥ 취소 →', '교착 1213이 남' if '1213' in str(r) else f"{[e for _o, e in r]}", flush=True)
+    ready(97004); r = both(MEM + W + SND(97004) + DEL, f"SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = {ids[0]} FOR SHARE; " + SND(97004) + send(97104, ids[0])); say('반영이 회원 행을 먼저 공유로 잠그면 교착 없음', not r[0][1] and not r[1][1], r)
+    print('— 단종과 찜')
+    stop = f"UPDATE PRD_STYLE_COLOR SET UPDATED_AT = NOW(6) WHERE STYLE_COLOR_ID = {c}; "; drop = f"DELETE w FROM MBR_WISHLIST_ITEM w JOIN PRD_STYLE_COLOR k ON k.STYLE_COLOR_ID = w.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = k.STYLE_ID WHERE k.STYLE_COLOR_ID = {c}; "
+    share = "SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = 1 FOR SHARE; "; m.run(f'DELETE FROM MBR_WISHLIST_ITEM WHERE STYLE_COLOR_ID = {c};')
+    r = both(stop + W + drop, share + wish); print('  관찰: 단종 처리 ∥ 새 찜 →', '교착 1213이 남' if '1213' in str(r) else f'교착 없음, 남은 찜 {cnt()}개', flush=True)
+    m.run(f'DELETE FROM MBR_WISHLIST_ITEM WHERE STYLE_COLOR_ID = {c};'); r = both(share + wish + W, stop + drop); print('  관찰: 새 찜 ∥ 단종 처리 →', '교착 1213이 남' if '1213' in str(r) else f'교착 없음, 남은 찜 {cnt()}개', flush=True)
     print('— 기획전')
     do('시험용 기획전', "INSERT INTO PRM_EXHIBITION (EXHIBITION_ID, EXHIBITION_NO, EXHIBITION_TYPE_CD, EXHIBITION_NM, CUSTOMER_DISPLAY_NM, DISPLAY_START_AT, DISPLAY_STATUS_CD, STATUS_CHANGED_AT, WRITTEN_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (950, 'EXH2612-0950', 'SALE', '시험', '시험', NOW(6), 'PUBLISHED', NOW(6), 7, 3, NOW(6), 'ADMIN', '7');")
     HIDE = "UPDATE PRM_EXHIBITION SET DISPLAY_STATUS_CD = 'EMERGENCY_HIDDEN', REVOCATION_REASON_CN = '가격 오류', APPROVED_BY_ADMIN_USER_ID = NULL, APPROVED_AT = NULL, STATUS_CHANGED_AT = NOW(6), ROW_VER = ROW_VER + 1 WHERE EXHIBITION_ID = 950 AND DISPLAY_STATUS_CD = 'PUBLISHED'; SELECT ROW_COUNT(); "
