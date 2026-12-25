@@ -194,8 +194,8 @@ POLICY_GROUPS = [
  ('ORDER_POLICY', '주문 정책 기준값', 'Order Policy Threshold', 'ORD', [
   _p('CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '90', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
   _p('CART_GUEST_RETENTION', '비회원 장바구니 보관 기간', 'Guest Cart Retention', '30', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
-  _p('CART_MEMBER_MAX_ROWS', '회원 장바구니 행 수 상한', 'Member Cart Max Rows', '', 'COUNT', ['ORD_CART'], '2-5 A', '애플리케이션이 담을 때 검사'),
-  _p('CART_GUEST_MAX_ROWS', '비회원 키당 장바구니 행 수 상한', 'Guest Cart Max Rows', '', 'COUNT', ['ORD_CART'], 'OC-40 A', '회원과 따로'),
+  _p('CART_MEMBER_MAX_ROWS', '회원 장바구니 행 수 상한', 'Member Cart Max Rows', '50', 'COUNT', ['ORD_CART'], '2-5 A, OC-369 A', '애플리케이션이 담을 때 검사'),
+  _p('CART_GUEST_MAX_ROWS', '비회원 키당 장바구니 행 수 상한', 'Guest Cart Max Rows', '50', 'COUNT', ['ORD_CART'], 'OC-40 A, OC-369 A', '회원과 따로'),
  ] + [_p(f'PAYMENT_DUE_{c}', {'MOBILE_PHONE': '휴대폰 결제 기한'}.get(c, f'{k} 결제 기한'), f'Payment Due ({e})', '1440' if c == 'VIRTUAL_ACCOUNT' else '30', 'MINUTE', ['ORD_ORDER'], '3-4 A, CM-27 A, CM-41 A',
          '주문 일시 + 이 값 = 결제 만료 일시' + ('. PG 입금 기한을 넘지 않는다. 가상계좌는 2차' if c == 'VIRTUAL_ACCOUNT' else '. 1차 결제 수단은 카드·간편결제(구현 IM-55 A)')) for c, k, e in _PM] + [
   _p('PAYMENT_DUE_DEFAULT', '통합 결제창 공통 결제 기한', 'Unified Checkout Default Payment Due', '30', 'MINUTE', ['ORD_ORDER'], 'OC-241 A', '수단을 정하지 않고 연 통합 결제창 주문. 값은 구현 IM-49 A 설정값 [예] (CM-34 A)', ex=True),

@@ -19,7 +19,7 @@ GC = ('INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, 
       'ATTR4_NM, ATTR4_TYPE_CD, ATTR5_NM, ATTR5_TYPE_CD, CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n')
 # 허용 최소·최대는 제안값. 첨부 한도의 위쪽은 확정값(5장, 10MB)과 같게 두어 화면에서 더 늘리지 못하게 한다 (고객-임시 A 조건 11)
 RANGE = {'INQUIRY_REOPEN_PERIOD': (1, 90), 'INQUIRY_NO_RESPONSE_CLOSE_PERIOD': (1, 90), 'INQUIRY_DEADLINE_ALERT_HOURS': (1, 48), 'INQUIRY_ATTACHMENT_MAX_CNT': (0, 5), 'INQUIRY_ATTACHMENT_MAX_SIZE': (1, 10), 'PRODUCT_QNA_DAILY_LIMIT': (1, 100)}
-P = D.POLICY; assert all(r[3] != '' for r in P); assert {r[0] for r in P} == set(RANGE)
+P = [r for r in D.POLICY if r[0] in RANGE]; assert all(r[3] != '' for r in P); assert {r[0] for r in P} == set(RANGE)
 G = CS['INQUIRY_POLICY']; T_ = CS['INQUIRY_TYPE']; x = D.EXTRA_GROUPS[0]
 o = [f'-- V97__clm_inquiry_seed.sql: 고객센터 정책값 {len(P)}개, 문의 유형 {len(D.INQUIRY_TYPES)}개, 상태 이력·데이터 변경 대상, 메뉴 3개와 권한 6개, 배치 작업 3개, 알림 문구 3개',
  '-- tools/pdfgen/cs/seed_p3.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',

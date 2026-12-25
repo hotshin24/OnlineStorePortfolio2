@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 sys.path.insert(0, HERE)
 import gen as G, model as M
 
-RANGE = {'2': (50, 89), '3': (90, 129), '4': (130, 169)}
+RANGE = [('2', 50, 89), ('3', 90, 129), ('4', 130, 169), ('3', 180, 199)]   # V180~199는 3차에 더 준 자리 (2026-12-25)
 # 1차 때부터 있던 표시 (제약이 아니라 설명)
 KNOWN = {('SYS_STATUS_HIST', 'TARGET_TABLE_NM'), ('SYS_DATA_CHANGE_LOG', 'CHANGED_COLUMN_JSON'), ('SYS_ADMIN_ACTION_LOG', 'ACTION_TYPE_CD')}
 FK_RE = re.compile(r'ALTER TABLE (\w+) ADD CONSTRAINT (\w+) FOREIGN KEY \(([^)]*)\) REFERENCES (\w+) \(([^)]*)\)')
@@ -242,8 +242,8 @@ def build(g, units, folder):
     phase = {n: '1' for n in g.p1}
     made = {}
     for u in units:
-        no = vno(u['file']); ph = next((p for p, (a, b) in RANGE.items() if a <= no <= b), None)
-        if ph is None: bad.append(f"{u['file']}: 번호가 2~4차 범위(V50~V169) 밖")
+        no = vno(u['file']); ph = next((p for p, a, b in RANGE if a <= no <= b), None)
+        if ph is None: bad.append(f"{u['file']}: 번호가 2~4차 범위(V50~V169, V180~V199) 밖")
         if not str(u.get('basis', '')).strip(): bad.append(f"{u['file']}: 승인한 결정 번호(basis)가 없음")
         if u.get('merged'): continue
         now, fks = state(folder, upto=no, skip=set(names))
@@ -274,7 +274,8 @@ def build(g, units, folder):
         for n, (c, cols, p, pc) in g.wfk.items():
             if n in fks or c not in here or p not in here: continue
             if c in g.p1 and p in g.p1: continue   # 1차끼리의 FK 차이는 아래에서 알린다
-            fk.append(f'ALTER TABLE {c} ADD CONSTRAINT {n} FOREIGN KEY ({cols}) REFERENCES {p} ({pc});\n')
+            od = next((x['on_delete'][n] for x in units if n in x.get('on_delete', {})), None)   # 기본은 막음(RESTRICT). 다르게 하는 것만 plan.py에 적는다
+            fk.append(f'ALTER TABLE {c} ADD CONSTRAINT {n} FOREIGN KEY ({cols}) REFERENCES {p} ({pc})' + (f' ON DELETE {od}' if od else '') + ';\n')
             if c not in new_here and p in new_here: pre.append((c, cols, p))   # 이미 있는 표의 칸이 이제 막 만드는 빈 표를 가리킨다
         head = (f"-- {u['file']}: {ph}차 테이블 {len(u.get('tables', []))}개" + (f", 앞 테이블 {len({x[0] for x in u.get('changes', [])})}개 고침" if u.get('changes') else '')
                 + f"\n-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.\n-- 근거: {u.get('basis', '')}\n\nSET NAMES utf8mb4;\n\n")
