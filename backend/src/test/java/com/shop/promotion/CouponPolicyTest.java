@@ -136,9 +136,8 @@ class CouponPolicyTest {
 
     @AfterEach
     void clean() {
-        jdbc.update("UPDATE SYS_BATCH_JOB SET CURRENT_BATCH_RUN_ID = NULL WHERE CREATED_BY = 'COUPONTEST'");
-        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID IN (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE CREATED_BY = 'COUPONTEST')");
-        jdbc.update("DELETE FROM SYS_BATCH_JOB WHERE CREATED_BY = 'COUPONTEST'");
+        jdbc.update("UPDATE SYS_BATCH_JOB SET CURRENT_BATCH_RUN_ID = NULL WHERE JOB_CD IN ('PRM_COUPON_EXPIRE', 'PRM_DAILY_CHECK')");
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID IN (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD IN ('PRM_COUPON_EXPIRE', 'PRM_DAILY_CHECK'))");
         jdbc.update("DELETE FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID > ?", maxCoupon);
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_BUDGET_LEDGER SET SOURCE_BUDGET_LEDGER_ID = NULL WHERE DISCOUNT_POLICY_ID > ?", maxPolicy);
         jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_TARGET WHERE DISCOUNT_POLICY_ID > ? AND TARGET_TYPE_CD <> 'BUNDLE_GROUP'", maxPolicy);
@@ -641,13 +640,6 @@ class CouponPolicyTest {
 
     // ---------------------------------------------------------------- 만료 배치와 매일 검증
 
-    /** 작업 행의 시드가 아직 없으면 시험이 넣고 지운다 */
-    private void job(String cd) {
-        jdbc.update("INSERT INTO SYS_BATCH_JOB (JOB_CD, JOB_NM, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, "
-                + "EXPECTED_INTERVAL_MINUTE_CNT, CREATED_BY_TYPE_CD, CREATED_BY) SELECT ?, '쿠폰 시험', 'PRM', 'APPLICATION', 30, 10, '시험', 1440, 'SYSTEM', 'COUPONTEST' FROM DUAL "
-                + "WHERE NOT EXISTS (SELECT 1 FROM SYS_BATCH_JOB WHERE JOB_CD = ?)", cd, cd);
-    }
-
     @Test
     @DisplayName("만료 배치: 만료가 지난 사용 가능한 쿠폰만 만료되고 이력에 실행 번호가 남는다. 예약 중이면 그대로, 주문이 끝나 풀릴 때 만료된다")
     void expireBatch() {
@@ -657,7 +649,6 @@ class CouponPolicyTest {
         run(() -> orders.reserve(2, 900, List.of(held), START));
         LocalDateTime at = START.plusHours(1);
         jdbc.update("UPDATE PRM_MEMBER_COUPON SET EXPIRES_AT = ? WHERE MEMBER_COUPON_ID IN (?, ?)", at, done, held);
-        job("PRM_COUPON_EXPIRE");
         clock.set(at);
         var run = batches.expire();
         assertThat(run.batchRunStatusCd).isEqualTo("SUCCEEDED");
@@ -723,7 +714,6 @@ class CouponPolicyTest {
         long round = jdbc.queryForObject("SELECT MAX(DISCOUNT_POLICY_APPROVAL_HIST_ID) FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST", Long.class);
         broken("APPROVAL_SELF", "PRM_DISCOUNT_POLICY_APPROVAL_HIST:" + round, now, "UPDATE PRM_DISCOUNT_POLICY SET REGISTERED_BY_ADMIN_USER_ID = 7 WHERE DISCOUNT_POLICY_NO = '" + no + "'");
 
-        job("PRM_DAILY_CHECK");
         assertThat(batches.dailyCheck().batchRunStatusCd).isEqualTo("SUCCEEDED");   // 위반이 있어도 실행은 성공이고 결과 요약에 남는다
     }
 
