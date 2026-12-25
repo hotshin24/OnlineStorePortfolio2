@@ -29,6 +29,7 @@ import com.shop.warehouse.service.ReceiptService;
 import com.shop.warehouse.service.ReceiptService.Corrected;
 import com.shop.warehouse.service.ReceiptService.Counted;
 import com.shop.warehouse.service.ReceiptService.Extra;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,11 +37,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -61,12 +69,17 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * 발주에서 팔 수 있는 재고까지 (4차 핵심 11개 표, 확정_핵심11표.md 6장, 핵심한줄 8장). 번호는 그 시험 목록이다.
  * 스타일 1(고시 제조국 KR)의 SKU 1·2를 이천(창고 1)으로 받는다. 관리자 7이 쓰고 1이 결재한다. 모두 커밋되므로 끝나면 이번 행을 지우고 현재고를 되돌린다.
  */
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, NotificationInsertHook.class, PurchaseToStockTest.FixedClock.class})
 class PurchaseToStockTest {
@@ -97,6 +110,16 @@ class PurchaseToStockTest {
     @Autowired OrderCreateService sales;
     @Autowired com.shop.sourcing.mapper.SourcingCheckMapper checks;
 
+    @Autowired MockMvc mvc;
+    @Autowired PasswordEncoder passwords;
+    @Autowired com.shop.common.crypto.FieldCipher cipher;
+    @Autowired com.shop.notification.vendor.FakeNotificationVendorClient sms;
+
+    static final String PW = "Shop!Pass2026";
+    static final tools.jackson.databind.json.JsonMapper JSON = tools.jackson.databind.json.JsonMapper.builder().build();
+
+    long maxSession, maxCode, maxSend, maxAccess, maxAction, maxRole;
+    List<Map<String, Object>> savedAdmins;
     long maxVendor, maxOrder, maxPlan, maxLedger, maxReceipt, maxLot, maxHist, maxChangeLog, maxSale;
     List<Map<String, Object>> savedStocks;
     String styleNo;
@@ -112,12 +135,28 @@ class PurchaseToStockTest {
         maxHist = max("STATUS_HIST_ID", "SYS_STATUS_HIST");
         maxChangeLog = max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG");
         maxSale = max("ORDER_ID", "ORD_ORDER");
+        maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
+        maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
+        maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
+        maxAccess = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
+        maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
+        maxRole = max("ADMIN_USER_ROLE_ID", "SYS_ADMIN_USER_ROLE");
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER");
         savedStocks = jdbc.queryForList("SELECT * FROM INV_STOCK");
         styleNo = jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = 1", String.class);
     }
 
     @AfterEach
     void restore() {
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", maxSend);
+        jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
+        jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxAccess);
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
+        jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
+        jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ROLE_ID > ?", maxRole);
+        for (Map<String, Object> a : savedAdmins)
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ?, LAST_LOGIN_AT = ?, UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?",
+                    a.get("PASSWORD_HASH"), a.get("MOBILE_PHONE_NUMBER_ENC"), a.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), a.get("LAST_LOGIN_AT"), a.get("UPDATED_BY_TYPE_CD"), a.get("UPDATED_BY"), a.get("UPDATED_AT"), a.get("ADMIN_USER_ID"));
         jdbc.update("DELETE FROM SCM_DELIVERY_RECEIPT WHERE RECEIPT_ID > ?", maxReceipt);
         jdbc.update("DELETE FROM SCM_RECEIPT_INSPECTION_LINE WHERE REVERSED_RECEIPT_INSPECTION_LINE_ID IS NOT NULL AND RECEIPT_INSPECTION_ID IN (SELECT RECEIPT_INSPECTION_ID FROM SCM_RECEIPT_INSPECTION WHERE RECEIPT_ID > ?)", maxReceipt);
         jdbc.update("DELETE FROM SCM_RECEIPT_INSPECTION_LINE WHERE RECEIPT_INSPECTION_ID IN (SELECT RECEIPT_INSPECTION_ID FROM SCM_RECEIPT_INSPECTION WHERE RECEIPT_ID > ?)", maxReceipt);
@@ -439,6 +478,121 @@ class PurchaseToStockTest {
         assertThat(suppliers.detail(sp).get("contacts").toString()).contains("*").doesNotContain("01012345678");
         assertThat(suppliers.contacts(sp).getFirst().phone()).isEqualTo("01012345678");
     }
+
+    // ---------------------------------------------------------------- HTTP: 권한, 담당 범위, 기록
+
+    @Test
+    @DisplayName("HTTP: 생산 담당이 쓰고 결재자가 확정하고 물류가 받는다. 권한 없음·담당 브랜드 밖·담당 창고 밖은 403, 연락처를 열면 접속 기록 1행, 파일은 권한이 있어야 열린다")
+    void http() throws Exception {
+        String hash = passwords.encode(PW);
+        for (long id : new long[]{7, 9, 12, 21, 22})
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), id);
+        for (long[] r : new long[][]{{7, 140}, {9, 141}, {12, 140}})
+            jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ADMIN_ROLE_ID, VALID_FROM_AT, GRANTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (?, ?, '2026-10-01', 1, 'ADMIN', '1', '2026-10-01')", r[0], r[1]);
+        Login writer = login("md.kim", 7), approver = login("qa.park", 9), other = login("md.choi", 12), ich = login("wh.ich", 21), bsn = login("wh.bsn", 22);
+
+        // 협력사: 결재자는 등록하지 못한다. 상세의 연락처는 가린 값이고, 원문은 사유를 적어야 열린다
+        String cd = "H" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
+        String sup = "{\"vendor\": {\"vendorCd\": \"" + cd + "\", \"vendorNm\": \"한빛어패럴\"}, \"terms\": {\"sewing\": true, \"productionCountryCd\": \"KR\", \"paymentTermCd\": \"RECEIPT_BASED\", \"paymentDayCnt\": 30,"
+                + " \"defaultProductionMethodCd\": \"FOB\", \"companySizeCd\": \"SME\"}, \"contacts\": [{\"name\": \"한빛담당\", \"phone\": \"01012345678\"}]}";
+        ok(approver.with(post("/api/admin/suppliers")), sup, 403);
+        Map<?, ?> s = ok(writer.with(post("/api/admin/suppliers")), sup, 201);
+        long sp = ((Number) s.get("externalVendorId")).longValue();
+        assertThat(s.toString()).doesNotContain("01012345678");
+        ok(writer.with(post("/api/admin/suppliers/" + sp + "/contacts/unmask")), null, 400);
+        assertThat(raw(writer.with(post("/api/admin/suppliers/" + sp + "/contacts/unmask")).header("X-Access-Reason", "SYSTEM_OPERATION"), null, 200).getContentAsString(StandardCharsets.UTF_8)).contains("01012345678");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ? AND SUBJECT_TYPE_CD = 'SUPPLIER' AND SUBJECT_REF_VAL = ? AND ACCESS_RESULT_CD = 'SUCCESS'", Integer.class, maxAccess, String.valueOf(sp))).isEqualTo(1);
+        ok(writer.with(post("/api/admin/suppliers/" + sp + "/trade-status")), "{\"rowVer\": " + s.get("rowVer") + ", \"tradeStatusCd\": \"ACTIVE\", \"reason\": \"검토 마침\"}", 200);
+        assertThat(((Map<?, ?>) ok(writer.with(get("/api/admin/suppliers?q=" + cd)), null, 200)).get("totalCnt")).isEqualTo(1);
+
+        // 발주: 담당 브랜드 밖이면 403
+        String form = JSON.writeValueAsString(form(sp, 10, 5, 38000));
+        assertThat(ok(other.with(post("/api/admin/purchase-orders")), form, 403).get("code")).isEqualTo("ADMIN_SCOPE_DENIED");
+        ok(approver.with(post("/api/admin/purchase-orders")), form, 403);
+        Map<?, ?> o = ok(writer.with(post("/api/admin/purchase-orders")), form, 201);
+        String no = (String) o.get("purchaseOrderNo"), at = "/api/admin/purchase-orders/" + no;
+        assertThat(((Map<?, ?>) o.get("actions")).get("submit")).as("파일이 없어 올릴 수 없다").isNotNull();
+        assertThat(((Map<?, ?>) o.get("actions")).containsKey("confirm")).isFalse();
+        ok(other.with(get(at)), null, 403);
+        ok(writer.with(multipart(at + "/document").file(new MockMultipartFile("file", "a.pdf", "application/pdf", "<html>".getBytes()))), null, 400);
+        o = ok(writer.with(multipart(at + "/document").file(new MockMultipartFile("file", "a.pdf", "application/pdf", PDF))), null, 200);
+        ok(writer.with(post(at + "/submit")), "{\"rowVer\": " + o.get("rowVer") + "}", 200);
+        ok(writer.with(post(at + "/confirm")), "{\"rowVer\": 0}", 403);
+        Map<?, ?> q = ok(approver.with(get("/api/admin/purchase-orders?waitingForMe=true&orderNo=" + no)), null, 200);
+        assertThat(q.get("totalCnt")).isEqualTo(1);
+        o = ok(approver.with(get(at)), null, 200);
+        assertThat(((Map<?, ?>) o.get("actions")).containsKey("confirm")).isTrue();
+        assertThat(((Map<?, ?>) o.get("actions")).get("confirm")).isNull();
+        o = ok(approver.with(post(at + "/confirm")), "{\"rowVer\": " + o.get("rowVer") + "}", 200);
+        assertThat(o.get("purchaseOrderStatusCd")).isEqualTo("CONFIRMED");
+        assertThat(raw(approver.with(get(at + "/documents/1/file")), null, 200).getContentAsByteArray()).isEqualTo(PDF);
+        ok(ich.with(get(at + "/documents/1/file")), null, 403);
+
+        // 입고: 부산 담당은 이천 입고를 못 한다
+        String reg = "{\"warehouseId\": 1, \"inboundPlanIds\": [" + plan(no, M) + "]}";
+        ok(writer.with(post("/api/admin/receipts")), reg, 403);
+        assertThat(ok(bsn.with(post("/api/admin/receipts")), reg, 403).get("code")).isEqualTo("ADMIN_SCOPE_DENIED");
+        assertThat(raw(ich.with(get("/api/admin/receipts/expected?orderNo=" + no)), null, 200).getContentAsString(StandardCharsets.UTF_8)).contains("\"remainingQty\":10");
+        Map<?, ?> r = ok(ich.with(post("/api/admin/receipts")), reg, 201);
+        String rc = (String) r.get("receiptNo"), rat = "/api/admin/receipts/" + rc;
+        assertThat(ok(ich.with(post("/api/admin/receipts")), reg, 409).get("receiptNo")).isEqualTo(rc);
+        ok(bsn.with(get(rat)), null, 403);
+        r = ok(ich.with(post(rat + "/arrive")), "{\"rowVer\": " + r.get("rowVer") + ", \"arrivedAt\": \"2026-12-06T09:00:00\", \"arrivedBoxCnt\": 1}", 200);
+        r = ok(ich.with(put(rat + "/count")), "{\"rowVer\": " + r.get("rowVer") + ", \"lines\": [{\"receiptLineId\": " + line(rc, M) + ", \"countedQty\": 10}]}", 200);
+        assertThat(r.get("certificateRequired")).isEqualTo(true);
+        ok(ich.with(multipart(rat + "/complete?rowVer=" + r.get("rowVer"))), null, 400);
+        String done = rat + "/complete?rowVer=" + r.get("rowVer") + "&certificateIssuedAt=2026-12-06T10:00:00";
+        r = ok(ich.with(multipart(done).file(new MockMultipartFile("certificate", "c.pdf", "application/pdf", PDF))), null, 200);
+        assertThat(r.get("applied")).isEqualTo(true);
+        assertThat(ok(ich.with(multipart(done).file(new MockMultipartFile("certificate", "c.pdf", "application/pdf", PDF))), null, 200).get("applied")).isEqualTo(false);
+        assertThat(raw(ich.with(get(rat + "/certificate")), null, 200).getContentAsByteArray()).isEqualTo(PDF);
+        for (String stage : List.of("OPEN", "INSPECTION", "ALL")) assertThat(ok(ich.with(get("/api/admin/receipts?receiptNo=" + rc + "&stage=" + stage)), null, 200).get("totalCnt")).as(stage).isEqualTo(1);
+        for (String stage : List.of("COMPLETED", "WAITING", "CANCELED")) assertThat(ok(ich.with(get("/api/admin/receipts?receiptNo=" + rc + "&stage=" + stage)), null, 200).get("totalCnt")).as(stage).isEqualTo(0);
+        assertThat(ok(bsn.with(get("/api/admin/receipts?stage=ALL&receiptNo=" + rc)), null, 200).get("totalCnt")).isEqualTo(0);
+
+        // 검수
+        Map<?, ?> i = ok(ich.with(post(rat + "/inspections")), "{}", 201);
+        String iat = "/api/admin/receipt-inspections/" + i.get("inspectionNo");
+        i = ok(ich.with(put(iat)), "{\"rowVer\": " + i.get("rowVer") + ", \"lines\": [{\"inboundPlanId\": " + plan(no, M) + ", \"manufacturedYm\": \"202611\", \"normalQty\": 9, \"defectiveQty\": 1, \"defectReasons\": {\"STAIN\": 1}}]}", 200);
+        assertThat(((Map<?, ?>) i.get("actions")).get("complete")).as("사진이 없다").isNotNull();
+        Object lineId = ((Map<?, ?>) ((List<?>) i.get("lines")).getFirst()).get("receiptInspectionLineId");
+        i = ok(ich.with(multipart(iat + "/lines/" + lineId + "/photos").file(new MockMultipartFile("file", "a.jpg", "image/jpeg", JPG))), null, 200);
+        assertThat(raw(ich.with(get(iat + "/lines/" + lineId + "/photos/1")), null, 200).getContentAsByteArray()).isEqualTo(JPG);
+        ok(bsn.with(get(iat + "/lines/" + lineId + "/photos/1")), null, 403);
+        i = ok(ich.with(post(iat + "/complete")), "{\"rowVer\": " + i.get("rowVer") + "}", 200);
+        assertThat(i.get("applied")).isEqualTo(true);
+        r = ok(ich.with(get(rat)), null, 200);
+        assertThat(r.get("noticeDueAt").toString()).startsWith("2026-12-16T09:00");
+        assertThat(((Map<?, ?>) r.get("actions")).containsKey("notifyResult")).isTrue();
+        ok(ich.with(multipart(rat + "/inspection-notice?notifiedAt=2026-12-06T12:00:00").file(new MockMultipartFile("file", "n.pdf", "application/pdf", PDF))), null, 200);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM LIKE 'SCM%'", Integer.class, maxAction)).as("성공한 작업마다 1행").isEqualTo(13);
+    }
+
+    record Login(Cookie session, Cookie csrf) {
+        <T extends AbstractMockHttpServletRequestBuilder<T>> T with(T b) { return b.cookie(session, csrf).header("X-CSRF-Token", csrf.getValue()); }
+    }
+
+    private Login login(String loginId, long adminId) throws Exception {
+        MockHttpServletResponse r = mvc.perform(post("/api/admin/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"loginId\": \"" + loginId + "\", \"password\": \"" + PW + "\"}")).andReturn().getResponse();
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+        Login l = new Login(r.getCookie("SHOP_ADMIN_SESSION"), r.getCookie("SHOP_ADMIN_CSRF"));
+        raw(l.with(post("/api/admin/auth/mfa")), "{\"code\": \"" + sms.lastCode(phone(adminId)) + "\"}", 204);
+        return l;
+    }
+
+    private MockHttpServletResponse raw(AbstractMockHttpServletRequestBuilder<?> b, String body, int status) throws Exception {
+        if (body != null) b.contentType(MediaType.APPLICATION_JSON).content(body);
+        MockHttpServletResponse r = mvc.perform(b).andReturn().getResponse();
+        assertThat(r.getStatus()).as(r.getContentAsString(StandardCharsets.UTF_8)).isEqualTo(status);
+        return r;
+    }
+
+    private Map<?, ?> ok(AbstractMockHttpServletRequestBuilder<?> b, String body, int status) throws Exception {
+        String s = raw(b, body, status).getContentAsString(StandardCharsets.UTF_8);
+        return s.isEmpty() ? Map.of() : JSON.readValue(s, Map.class);
+    }
+
+    private static String phone(long adminId) { return "0109999" + String.format("%04d", adminId); }
 
     // ---------------------------------------------------------------- 도우미
 
