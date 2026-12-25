@@ -66,4 +66,8 @@
         UPDATE PRM_DISCOUNT_POLICY SET CAMPAIGN_ID = #{campaignId}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE DISCOUNT_POLICY_ID = #{discountPolicyId} AND ROW_VER = #{rowVer}
     </update>
+
+    <select id="findAdminOptions" resultType="com.shop.promotion.mapper.CampaignMapper$AdminOption">
+        SELECT ADMIN_USER_ID, ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY ADMIN_NM, ADMIN_USER_ID
+    </select>
 </mapper>

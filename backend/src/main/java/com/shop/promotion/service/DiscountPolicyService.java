@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -100,8 +101,13 @@ public class DiscountPolicyService {
     /** @param availableCouponCnt 지금 중지하며 회수하면 회수될 쿠폰 수 */
     public record Detail(Policy policy, List<Target> targets, List<Approval> approvals, int availableCouponCnt) {}
 
-    /** @param actions 권한이 있는 행위마다 null(지금 할 수 있음) 또는 막힌 까닭 */
-    public record AdminDetail(Policy policy, List<Target> targets, List<Approval> approvals, int availableCouponCnt, Map<String, String> actions) {}
+    /** 결재를 기다리는 요청이 담은 대상. 지금 대상(targets)과 견주도록 코드와 이름을 붙인다 (22번 화면의 "승인하면" 표) */
+    public record PendingTarget(String targetTypeCd, String inclusionTypeCd, long targetId, String targetCode, String targetNm, String exclusionReasonCd,
+                                Integer bundleGroupNo, String bundleGroupNm, Integer bundleMinQty) {}
+
+    /** @param pendingTargets 대기 중인 결재가 없으면 빈 목록. @param actions 권한이 있는 행위마다 null(지금 할 수 있음) 또는 막힌 까닭 */
+    public record AdminDetail(Policy policy, List<Target> targets, List<Approval> approvals, int availableCouponCnt, List<PendingTarget> pendingTargets,
+                              Map<String, String> actions) {}
 
     public AdminDetail withActions(Detail d, long adminId, List<String> permissions) {
         LocalDateTime now = now();
@@ -121,7 +127,20 @@ public class DiscountPolicyService {
             m.put("approve", decideBlocked(p, pending, adminId, "APPROVED", involved, now));
             m.put("reject", decideBlocked(p, pending, adminId, "REJECTED", involved, now));
         }
-        return new AdminDetail(p, d.targets(), d.approvals(), d.availableCouponCnt(), m);
+        return new AdminDetail(p, d.targets(), d.approvals(), d.availableCouponCnt(), pendingTargets(pending), m);
+    }
+
+    private List<PendingTarget> pendingTargets(Approval pending) {
+        if (pending == null || pending.targetJson == null) return List.of();
+        List<TargetInput> in = List.of(JSON.readValue(pending.targetJson, TargetInput[].class));
+        List<TargetInput> named = in.stream().filter(t -> !GROUP.equals(t.targetTypeCd())).toList();   // 묶음 줄은 이름이 요청 안에 있다
+        Map<String, PromotionMapper.TargetName> names = new HashMap<>();
+        if (!named.isEmpty()) for (PromotionMapper.TargetName n : mapper.findTargetNames(named)) names.put(n.targetTypeCd() + ":" + n.targetId(), n);
+        return in.stream().map(t -> {
+            PromotionMapper.TargetName n = names.get(t.targetTypeCd() + ":" + t.targetId());
+            return new PendingTarget(t.targetTypeCd(), t.inclusionTypeCd(), t.targetId(), n == null ? null : n.targetCode(), n == null ? null : n.targetNm(),
+                    t.exclusionReasonCd(), t.bundleGroupNo(), t.bundleGroupNm(), t.bundleMinQty());
+        }).toList();
     }
 
     private static String updateBlocked(Policy p, LocalDateTime now) {

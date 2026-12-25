@@ -635,6 +635,7 @@ class CouponPolicyTest {
     @Test
     @DisplayName("캠페인: 묶은 할인의 비용을 세 갈래로 더하고, 상한 없는 할인이 있으면 예산 안이라고 하지 않는다. 멈춘 할인은 쓴 금액만")
     void campaignCosts() {
+        assertThat(campaigns.adminOptions()).extracting(a -> a.adminUserId()).contains(7L).doesNotContain(14L);   // 14는 퇴사한 관리자
         String c = as(7, () -> campaigns.create(7, campaign("연말", 10_000_000L, "26dec", null), null)).campaign().campaignNo;
         assertThat(c).isEqualTo("CMP26120001");
         String budget = as(1, () -> policies.create(1, plain("INSTANT_DISCOUNT", 3_000_000L, null, new TargetInput("STYLE", "INCLUDE", 1, null)), null)).policy().discountPolicyNo;
@@ -792,6 +793,13 @@ class CouponPolicyTest {
         assertThat(asked.policy().policyEndAt + "/" + asked.policy().maxIssueQty + "/" + asked.policy().budgetAmt + "/" + asked.policy().displayStatusCd + "/" + asked.policy().rowVer)
                 .isEqualTo(END + "/10/5000000/RUNNING/0");
         assertThat(asked.targets()).isEmpty();
+        // 승인하는 사람이 알아보도록 요청에 든 대상의 코드와 이름을 준다. 결재가 끝나면 비운다
+        var wanted = policies.withActions(asked, 7, List.of("PRM_DISCOUNT_POLICY:APPROVE")).pendingTargets();
+        assertThat(wanted).singleElement().satisfies(t -> {
+            assertThat(t.targetTypeCd() + "/" + t.inclusionTypeCd() + "/" + t.targetId() + "/" + t.exclusionReasonCd()).isEqualTo("STYLE/EXCLUDE/2/LOW_MARGIN");
+            assertThat(t.targetCode()).isEqualTo(jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = 2", String.class));
+            assertThat(t.targetNm()).isEqualTo(jdbc.queryForObject("SELECT STYLE_NM FROM PRD_STYLE WHERE STYLE_ID = 2", String.class));
+        });
         enter(3, "EXT1");   // 원래 조건으로 계속 발급된다
         assertThat(policies.list(new com.shop.promotion.mapper.PromotionMapper.PolicySearch(null, "PENDING", null, null, null, null), 1, 100).items()).extracting(p -> p.discountPolicyNo).contains(no);
         assertThat(checks.check("APPROVAL_LAST_ROUND", START.plusHours(1), 1000)).doesNotContain("PRM_DISCOUNT_POLICY:" + id);
@@ -807,6 +815,7 @@ class CouponPolicyTest {
         Detail done = as(7, () -> policies.approve(7, no, 0, null, null));
         assertThat(done.policy().policyEndAt + "/" + done.policy().maxIssueQty + "/" + done.policy().budgetAmt + "/" + done.policy().approvalStatusCd + "/" + done.policy().rowVer)
                 .isEqualTo(END.plusDays(5) + "/30/20000000/APPROVED/1");
+        assertThat(policies.withActions(done, 7, List.of("PRM_DISCOUNT_POLICY:APPROVE")).pendingTargets()).isEmpty();
         assertThat(done.targets()).hasSize(1);
         assertThat(checks.check("APPROVAL_LAST_ROUND", START.plusHours(1), 1000)).doesNotContain("PRM_DISCOUNT_POLICY:" + id);
 

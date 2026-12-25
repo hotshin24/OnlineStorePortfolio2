@@ -178,6 +178,22 @@
          ORDER BY t.DISCOUNT_POLICY_TARGET_ID
     </select>
 
+    <!-- 아직 저장되지 않은 대상의 코드와 이름. 묶음 줄(BUNDLE_GROUP)은 넣지 않는다 -->
+    <select id="findTargetNames" resultType="com.shop.promotion.mapper.PromotionMapper$TargetName">
+        SELECT q.TARGET_TYPE_CD, q.TARGET_ID,
+               COALESCE(g.GRADE_CD, st.STYLE_NO, CONCAT(cst.STYLE_NO, '/', col.COLOR_CD), ca.CATEGORY_PATH_KEY_VAL, br.BRAND_CD, se.SEASON_CD) TARGET_CODE,
+               COALESCE(g.GRADE_NM, st.STYLE_NM, CONCAT(cst.STYLE_NM, ' ', sc.COLOR_DISPLAY_NM), ca.CATEGORY_NM, br.BRAND_NM, se.SEASON_NM) TARGET_NM
+          FROM (<foreach collection="targets" item="t" separator=" UNION ">SELECT CAST(#{t.targetTypeCd} AS CHAR(30)) TARGET_TYPE_CD, CAST(#{t.targetId} AS SIGNED) TARGET_ID</foreach>) q
+          LEFT JOIN MBR_GRADE g ON q.TARGET_TYPE_CD = 'MEMBER_GRADE' AND g.GRADE_ID = q.TARGET_ID
+          LEFT JOIN PRD_STYLE st ON q.TARGET_TYPE_CD = 'STYLE' AND st.STYLE_ID = q.TARGET_ID
+          LEFT JOIN PRD_STYLE_COLOR sc ON q.TARGET_TYPE_CD = 'STYLE_COLOR' AND sc.STYLE_COLOR_ID = q.TARGET_ID
+          LEFT JOIN PRD_STYLE cst ON cst.STYLE_ID = sc.STYLE_ID
+          LEFT JOIN PRD_COLOR col ON col.COLOR_ID = sc.COLOR_ID
+          LEFT JOIN PRD_CATEGORY ca ON q.TARGET_TYPE_CD = 'CATEGORY' AND ca.CATEGORY_ID = q.TARGET_ID
+          LEFT JOIN PRD_BRAND br ON q.TARGET_TYPE_CD = 'BRAND' AND br.BRAND_ID = q.TARGET_ID
+          LEFT JOIN PRD_SEASON se ON q.TARGET_TYPE_CD = 'SEASON' AND se.SEASON_ID = q.TARGET_ID
+    </select>
+
     <select id="findLastRound" resultType="int">
         SELECT COALESCE(MAX(APPROVAL_ROUND_SN), 0) FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST WHERE DISCOUNT_POLICY_ID = #{policyId}
     </select>
