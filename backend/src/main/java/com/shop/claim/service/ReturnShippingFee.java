@@ -26,6 +26,7 @@ import java.util.Map;
  *   <li>택배로 회수한 반품만이다. 고객이 직접 부친 상품은 고객이 이미 냈고, 택배사가 잃어버린 상품의 환불에서는 빼지 않는다.</li>
  *   <li>판매자 잘못이면 받지 않는다. 단순 변심이나 사이즈 사유면 신청할 때 등급의 월 무료 횟수를 먼저 쓴다.</li>
  *   <li>한 회수에 한 번: 고객이 부담할 클레임 가운데 번호가 가장 작은 살아 있는 것이 낸다. 이미 낸 클레임이 있으면 나머지는 면제다.</li>
+ *   <li>같은 회수의 다른 클레임이 무료 횟수로 이미 끝냈거나, 낼 차례였는데 환불액이 없어 못 냈으면 나머지는 면제다. 그래야 확인하는 순서와 상관없이 고객이 내는 돈과 쓰는 횟수가 같다.</li>
  *   <li>환불이 한 번이라도 끝난 클레임의 면제는 다시 매기지 않는다. 환불액보다 배송비가 크면 같은 클레임의 다음 환불에서 나머지를 뺀다.</li>
  * </ul>
  * 호출자가 주문을 잠근 뒤 부른다. 여기서는 함께 묶인 클레임을 번호 순으로 잠근다.
@@ -79,6 +80,9 @@ public class ReturnShippingFee {
             for (Claim o : all) {
                 if (o.claimId == c.claimId) continue;
                 if (o.customerShippingFeeAmt + o.remoteAreaShippingFeeAmt > 0) return waived(c, "SAME_PICKUP_CHARGED");
+                // 먼저 확인한 쪽이 이 회수의 배송비를 맡았다: 무료 횟수를 썼거나, 환불액이 없어 못 냈다
+                if (o.approvedQty > 0 && !o.sellerFault && "COURIER_PICKUP".equals(o.pickupMethodCd) && (o.shippingFeeWaiverReasonCd == null || "GRADE_FREE_COUNT".equals(o.shippingFeeWaiverReasonCd)))
+                    return waived(c, "SAME_PICKUP_CHARGED");
                 if (o.claimId < c.claimId && o.claimStatusCd.equals("APPROVED") && o.approvedQty == 0 && !o.sellerFault && "COURIER_PICKUP".equals(o.pickupMethodCd)) return waived(c, "SAME_PICKUP_CHARGED");
             }
             Share free = freeReason && c.memberId != null ? free(c) : null;
