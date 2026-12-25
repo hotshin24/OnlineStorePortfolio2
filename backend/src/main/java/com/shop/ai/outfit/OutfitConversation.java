@@ -9,6 +9,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 /** 코디 대화의 상태를 열고 이어 간다. 상태는 마지막 답에 저장한 것만 쓰고 화면이 보낸 토큰은 받지 않는다 */
@@ -26,7 +27,7 @@ public class OutfitConversation implements AiConversationState {
     @Override
     public OutfitState open(Opening o) {
         if (o.stateToken() != null) throw new Refused("토큰을 쓰지 않는다");
-        OutfitState s = saved(o.lastAnswer());
+        OutfitState s = saved(o.lastAnswer()).notApplied(List.of());
         if (o.choice() == null) return s;
         String kind = o.choice().path("kind").asString(""), op = o.choice().path("op").asString(""), value = o.choice().path("value").asString("");
         try {
@@ -71,5 +72,6 @@ public class OutfitConversation implements AiConversationState {
         OutfitState s = saved(Outfits.JSON.valueToTree(answer));
         boolean current = answer.remove("outfit") instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("current"));
         if (current && !s.now().isEmpty()) answer.put("outfit", outfits.view(s));
+        if (!s.notApplied().isEmpty()) answer.put("notApplied", s.notApplied());   // 코디가 없는 답(성별을 묻거나 예산을 넘음)에도 보인다
     }
 }

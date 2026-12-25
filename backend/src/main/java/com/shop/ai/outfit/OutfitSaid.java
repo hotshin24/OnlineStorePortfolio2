@@ -3,6 +3,7 @@ package com.shop.ai.outfit;
 import com.shop.ai.outfit.OutfitState.Want;
 import com.shop.ai.search.Amounts;
 import com.shop.ai.search.Said;
+import com.shop.ai.search.SearchState;
 import com.shop.ai.search.SearchState.Kind;
 import com.shop.ai.search.Stated;
 
@@ -10,10 +11,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * 코디에서 고객이 또렷이 말한 총액과, 부위마다 말한 색, 소재, 사이즈 (STB-160). 값은 찾기와 같은 Stated가 읽고, 여기서는 어느 부위의 말인지만 정한다.
@@ -132,6 +135,23 @@ final class OutfitSaid {
         }
         return false;
     }
+
+    /**
+     * 말했지만 코디에 적용하지 못한 것의 이름 (STB-161). 상품 찾기와 같은 이름을 쓴다.
+     * 자리에 맞추기는 스타일리스트가 하는 일이고, 싫다고 한 색과 소재는 이미 뺐으므로 적지 않는다. 고객이 가진 옷을 꾸민 말도 적지 않는다
+     */
+    List<String> unmet(List<String> parts) {
+        List<String> out = new ArrayList<>();
+        if (onePiece(parts)) out.add("Price per item");
+        if (!stated.values(Kind.MIN_PRICE).isEmpty()) out.add("Lowest price");
+        if (!stated.values(Kind.ON_SALE).isEmpty()) out.add("On sale");
+        new Said(OWNED.matcher(text).replaceAll(" "), List::of).stated().notes(SearchState.EMPTY, Map.of()).stream()
+                .filter(n -> !n.equals("Occasion") && !n.startsWith("Not ") && Stream.of(Kind.COLOR, Kind.MATERIAL).noneMatch(k -> k.accepts(n.toUpperCase(Locale.ROOT)))).forEach(out::add);
+        return out.stream().distinct().toList();
+    }
+
+    /** "my striped shirt", "제 줄무늬 셔츠" */
+    private static final Pattern OWNED = Pattern.compile("\\b(?:my|his|her) (?:[a-z-]+ ){0,3}?(?:" + String.join("|", WORDS.values()) + ")\\b|(?<![가-힣])(?:제|내|제가 가진|갖고 있는) (?:[가-힣]+ ){0,3}?(?:" + String.join("|", WORDS.values()) + ")");
 
     /** 부위마다 말한 색, 소재, 사이즈. must가 거짓이면 어느 부위의 말인지 모르는 것 */
     List<Want> wants(List<String> parts) {

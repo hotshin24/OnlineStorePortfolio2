@@ -79,9 +79,12 @@ public class OutfitTools {
         if (c.args().get("maxTotal") != null && c.args().get("totalBelow") != null) throw new BadArgument("maxTotal과 totalBelow");
         Memo memo = c.talk().run() != null && c.talk().run().get() instanceof Memo m ? m : new Memo(c.talk().state() instanceof OutfitState x ? x : OutfitState.EMPTY, List.of(), Map.of(), 0);
         List<String> notApplied = new ArrayList<>(), keep = new ArrayList<>(list(c, "keep"));
+        OutfitSaid told = new OutfitSaid(new Said(c.talk().said(), () -> products.categories(SalesChannel.PC)));
+        List<String> unmet;
         OutfitState s;
         try {
-            s = change(c, memo.state, new OutfitSaid(new Said(c.talk().said(), () -> products.categories(SalesChannel.PC))), notApplied);
+            s = change(c, memo.state, told, notApplied);
+            unmet = told.unmet(s.parts());
             if (c.code("startWithThis") != null && c.talk().screen().styleNo() != null) {
                 var d = products.detail(SalesChannel.PC, c.talk().screen().styleNo());
                 String part = OutfitState.partOf(d.categoryPathKeyVal);
@@ -94,8 +97,9 @@ public class OutfitTools {
             throw new BadArgument(e.getMessage());
         }
         Map<String, Object> summary = new LinkedHashMap<>();
+        if (!unmet.isEmpty()) notApplied.add("cannot filter by: " + String.join(", ", unmet));
         if (!notApplied.isEmpty()) summary.put("notApplied", notApplied);
-        if (s.gender() == null) return none(c, memo.failed(s), summary, "ASK_GENDER", new Choices("Is this for men or women?", List.of(new Button(1, "SET", "GENDER", "MALE", "Men", null), new Button(2, "SET", "GENDER", "FEMALE", "Women", null)), ""));
+        if (s.gender() == null) return none(c, memo.failed(s), unmet, summary, "ASK_GENDER", new Choices("Is this for men or women?", List.of(new Button(1, "SET", "GENDER", "MALE", "Men", null), new Button(2, "SET", "GENDER", "FEMALE", "Women", null)), ""));
 
         List<List<Piece>> parts = new ArrayList<>();
         Map<String, Map<String, Hit>> hits = new LinkedHashMap<>();
@@ -116,7 +120,7 @@ public class OutfitTools {
                     s = s.wants(s.wants().stream().filter(w -> !w.part().equals(part) || w.must()).toList());
                 }
             }
-            if (found.isEmpty() && kept == null) return empty(c, memo.failed(s), summary, part);
+            if (found.isEmpty() && kept == null) return empty(c, memo.failed(s), unmet, summary, part);
             Map<String, Hit> byNo = new LinkedHashMap<>();
             found.forEach(h -> byNo.put(h.styleNo(), h));
             hits.put(part, byNo);
@@ -135,8 +139,8 @@ public class OutfitTools {
         OutfitBuilder.Sets made = OutfitBuilder.build(parts, s.budget(), SETS + given.size());
         List<Outfit> fresh = made.outfits().stream().filter(o -> !given.contains(o.pieces().stream().map(Piece::styleNo).toList())).limit(SETS).toList();
         if (made.cheapest() != null) summary.put("cheapestTotal", made.cheapest());
-        if (made.outfits().isEmpty()) return overBudget(c, memo.failed(s), summary, made.cheapest());
-        if (fresh.isEmpty()) return none(c, new Memo(s, keep, before, memo.count), summary, "NO_MORE_SETS", null);
+        if (made.outfits().isEmpty()) return overBudget(c, memo.failed(s), unmet, summary, made.cheapest());
+        if (fresh.isEmpty()) return none(c, new Memo(s, keep, before, memo.count), unmet, summary, "NO_MORE_SETS", null);
 
         Map<String, List<Item>> all = new LinkedHashMap<>(before);
         int count = memo.count;
@@ -157,7 +161,7 @@ public class OutfitTools {
         }
         summary.put("sets", lines);
         remember(c, new Memo(s, keep, all, count));
-        return new Rows(List.copyOf(rows.values()), rows.size(), summary, row("parts", String.join(",", s.parts())), new OutfitTurn(s, all, null));
+        return new Rows(List.copyOf(rows.values()), rows.size(), summary, row("parts", String.join(",", s.parts())), new OutfitTurn(s.notApplied(unmet), all, null));
     }
 
     /** 모델이 준 것보다 고객이 또렷이 말한 총액, 성별, 부위의 색·소재·사이즈가 먼저다. 모델이 빠뜨리거나 바꿔도 지킨다 (STB-160) */
@@ -245,22 +249,27 @@ public class OutfitTools {
         return s;
     }
 
-    /** 이 부위에서 살 수 있는 상품. 싫다고 한 소재는 빼고, 싫다고 한 색은 다른 색으로만 고른다 */
-    private List<Hit> find(OutfitState s, String part, boolean softToo) {
-        List<Hit> all = outfits.candidates(s, part, softToo);
-        for (String m : com.shop.ai.search.Materials.names().split("\\|")) if (s.refuses(part, Kind.MATERIAL, m)) {
-            Set<String> with = new HashSet<>(outfits.candidates(s.wants(plus(s.wants(), new Want(part, Kind.MATERIAL, m, true), Kind.MATERIAL)), part, softToo).stream().map(Hit::styleNo).toList());
-            all = all.stream().filter(h -> !with.contains(h.styleNo())).toList();
+    /** 이 부위에서 살 수 있는 상품. 싫다고 한 소재는 빼고, 싫다고 한 색은 다른 색으로만 고른다. 상품은 한 번만 읽는다 (STB-162) */
+    List<Hit> find(OutfitState s, String part, boolean softToo) {
+        List<OutfitState> asks = new ArrayList<>(List.of(s));
+        for (String m : com.shop.ai.search.Materials.names().split("\\|")) if (s.refuses(part, Kind.MATERIAL, m)) asks.add(s.wants(plus(s.wants(), new Want(part, Kind.MATERIAL, m, true), Kind.MATERIAL)));
+        int materials = asks.size();
+        if (COLORS.stream().anyMatch(v -> s.refuses(part, Kind.COLOR, v)) && s.wants().stream().noneMatch(w -> w.part().equals(part) && w.kind() == Kind.COLOR && (w.must() || softToo))) {
+            List<String> rest = COLORS.stream().filter(v -> !s.refuses(part, Kind.COLOR, v)).toList();
+            for (int i = 0; i < rest.size(); i += SearchState.MAX_VALUES) {
+                List<Want> wants = new ArrayList<>(s.wants().stream().filter(w -> !(w.part().equals(part) && w.kind() == Kind.COLOR)).toList());
+                rest.subList(i, Math.min(rest.size(), i + SearchState.MAX_VALUES)).forEach(v -> wants.add(new Want(part, Kind.COLOR, v, true)));
+                asks.add(s.wants(wants));
+            }
         }
-        if (COLORS.stream().noneMatch(v -> s.refuses(part, Kind.COLOR, v)) || s.wants().stream().anyMatch(w -> w.part().equals(part) && w.kind() == Kind.COLOR && (w.must() || softToo))) return all;
-        List<String> rest = COLORS.stream().filter(v -> !s.refuses(part, Kind.COLOR, v)).toList();
+        List<List<Hit>> found = outfits.candidates(asks, part, softToo);
+        Set<String> with = new HashSet<>();
+        found.subList(1, materials).forEach(l -> l.forEach(h -> with.add(h.styleNo())));
+        List<Hit> all = found.getFirst().stream().filter(h -> !with.contains(h.styleNo())).toList();
+        if (asks.size() == materials) return all;
         Set<String> kept = new HashSet<>(all.stream().map(Hit::styleNo).toList());
         Map<String, Hit> out = new LinkedHashMap<>();
-        for (int i = 0; i < rest.size(); i += SearchState.MAX_VALUES) {
-            List<Want> wants = new ArrayList<>(s.wants().stream().filter(w -> !(w.part().equals(part) && w.kind() == Kind.COLOR)).toList());
-            rest.subList(i, Math.min(rest.size(), i + SearchState.MAX_VALUES)).forEach(v -> wants.add(new Want(part, Kind.COLOR, v, true)));
-            outfits.candidates(s.wants(wants), part, softToo).stream().filter(h -> kept.contains(h.styleNo())).forEach(h -> out.merge(h.styleNo(), h, (a, b) -> b.price().compareTo(a.price()) < 0 ? b : a));
-        }
+        found.subList(materials, found.size()).forEach(l -> l.stream().filter(h -> kept.contains(h.styleNo())).forEach(h -> out.merge(h.styleNo(), h, (a, b) -> b.price().compareTo(a.price()) < 0 ? b : a)));
         return out.values().stream().sorted(java.util.Comparator.comparing(Hit::price)).toList();
     }
 
@@ -273,7 +282,7 @@ public class OutfitTools {
     private static final List<String> COLORS = List.of("BLACK", "WHITE", "GRAY", "BEIGE", "BROWN", "NAVY", "BLUE", "GREEN", "KHAKI", "RED", "PINK", "PURPLE", "YELLOW", "ORANGE", "MULTI");
 
     /** 한 부위에 살 상품이 없다. 모자와 스카프는 공용이라 성별을 가리면 없을 수 있다: 넣지 않고 단추로 묻는다 */
-    private Rows empty(Call c, Memo m, Map<String, Object> summary, String part) {
+    private Rows empty(Call c, Memo m, List<String> unmet, Map<String, Object> summary, String part) {
         OutfitState s = m.state;
         List<Button> out = new ArrayList<>();
         if (!s.anyGender().contains(part)) {
@@ -281,14 +290,14 @@ public class OutfitTools {
             if (n > 0) out.add(new Button(1, "SET", "ANY_GENDER", part, "Any gender (" + n + ")", n));
         }
         without(s, List.of(part), out);
-        return none(c, m, summary, "NOTHING_FOR_" + part, out.isEmpty() ? null : new Choices("There is nothing to buy for " + name(part) + " right now. What would you like to do?", out, ""));
+        return none(c, m, unmet, summary, "NOTHING_FOR_" + part, out.isEmpty() ? null : new Choices("There is nothing to buy for " + name(part) + " right now. What would you like to do?", out, ""));
     }
 
-    private Rows overBudget(Call c, Memo m, Map<String, Object> summary, long cheapest) {
+    private Rows overBudget(Call c, Memo m, List<String> unmet, Map<String, Object> summary, long cheapest) {
         List<Button> out = new ArrayList<>();
         if (cheapest <= WON) out.add(new Button(1, "SET", "MAX_PRICE", String.valueOf(cheapest), "Up to ₩" + NumberFormat.getIntegerInstance(Locale.US).format(cheapest), null));
         without(m.state, m.state.parts().reversed(), out);
-        return none(c, m, summary, "OVER_BUDGET", new Choices("The lowest total for these pieces is ₩" + NumberFormat.getIntegerInstance(Locale.US).format(cheapest) + ". What would you like to change?", out.subList(0, Math.min(4, out.size())), ""));
+        return none(c, m, unmet, summary, "OVER_BUDGET", new Choices("The lowest total for these pieces is ₩" + NumberFormat.getIntegerInstance(Locale.US).format(cheapest) + ". What would you like to change?", out.subList(0, Math.min(4, out.size())), ""));
     }
 
     private static void without(OutfitState s, List<String> parts, List<Button> out) {
@@ -308,10 +317,10 @@ public class OutfitTools {
         };
     }
 
-    private static Rows none(Call c, Memo m, Map<String, Object> summary, String problem, Choices offer) {
+    private static Rows none(Call c, Memo m, List<String> unmet, Map<String, Object> summary, String problem, Choices offer) {
         remember(c, m);
         summary.put("problem", problem);
-        return new Rows(List.of(), 0, summary, row("parts", String.join(",", m.state.parts())), new OutfitTurn(m.state, m.sets, offer));
+        return new Rows(List.of(), 0, summary, row("parts", String.join(",", m.state.parts())), new OutfitTurn(m.state.notApplied(unmet), m.sets, offer));
     }
 
     private static void remember(Call c, Memo m) { if (c.talk().run() != null) c.talk().run().set(m); }

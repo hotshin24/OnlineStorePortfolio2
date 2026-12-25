@@ -41,6 +41,39 @@ class OutfitSaidTest {
         assertThat(got).as(said).isEqualTo(java.util.Arrays.stream(expected.split(" ")).sorted().collect(Collectors.joining(" ")));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("STB-161: 말했지만 적용하지 못한 것의 이름. 자리, 싫다고 한 색, 가진 옷을 꾸민 말은 적지 않는다")
+    @CsvSource(delimiter = '|', value = {"하나당 15만 원 이하로 코디해 주세요|Price per item", "an outfit, each under 150,000 won|Price per item", "세일만 보여 주세요. 남자 코디요|On sale", "a men's outfit, only items on sale|On sale", "a coat for at least 300,000 won|Lowest price",
+            "하나당 15만 원 이하, 세일 상품으로만|Price per item,On sale", "a slim men's outfit|Fit", "줄무늬 셔츠랑 바지|Pattern", "an outfit that goes with my striped shirt|''", "제 줄무늬 셔츠랑 어울리는 코디|''",
+            "An outfit, for women, for a work day, up to ₩500,000 in total.|''", "An outfit with this item, for men, for everyday wear.|''", "An outfit, for men, for a trip.|''", "결혼식 하객 코디 추천해 주세요|''", "no black, please. an outfit|''", "검정은 빼고 코디해 주세요|''", "I don't like wool. a men's outfit|''",
+            "a men's outfit for work, up to 300,000 won|''", "남자 상의와 하의, 총 30만 원 이하로|''", "a black coat and white shoes|''", "is this on sale?|''"})
+    void unmet(String said, String expected) {
+        assertThat(String.join(",", read(said).unmet(PARTS))).as(said).isEqualTo(expected);
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("STB-161: 묶음이 있든 없든 답에 싣고, 다음 말로는 이어지지 않는다. 저장한 옛 답에는 없어도 읽는다")
+    void unmetInTheAnswer() {
+        assertThat(turn(NOW, "each under 150,000 won").state().notApplied()).containsExactly("Price per item");
+        OutfitTurn ask = turn(OutfitState.EMPTY, "a slim outfit, items on sale", "parts", "TOP,BOTTOM");
+        assertThat(ask.offer().question()).contains("men or women");
+        assertThat(ask.state().notApplied()).containsExactly("On sale", "Fit");
+        assertThat(turn(NOW, "show me others", "more", "Y").state().notApplied()).isEmpty();
+
+        OutfitConversation talk = new OutfitConversation(null);
+        var stored = Outfits.JSON.valueToTree(java.util.Map.of("outfit", ask.state().carried()));
+        java.util.Map<String, Object> shown = new java.util.LinkedHashMap<>(java.util.Map.of("text", "t", "outfit", Outfits.JSON.convertValue(ask.state().carried(), java.util.Map.class)));
+        talk.present(null, "C", "R", null, shown);
+        assertThat(shown).containsEntry("notApplied", List.of("On sale", "Fit")).doesNotContainKey("outfit");
+        assertThat(talk.open(new com.shop.ai.run.AiConversationState.Opening(null, "C", "R", stored, null, null, null)).notApplied()).isEmpty();
+
+        var old = (tools.jackson.databind.node.ObjectNode) Outfits.JSON.valueToTree(NOW);
+        old.remove("notApplied");
+        java.util.Map<String, Object> before = new java.util.LinkedHashMap<>(java.util.Map.of("text", "t", "outfit", Outfits.JSON.convertValue(old, java.util.Map.class)));
+        talk.present(null, "C", "R", null, before);
+        assertThat(before).containsOnlyKeys("text");
+    }
+
     /** 앞의 상태에서 이번 말로 도구를 부른 뒤의 상태 */
     private static OutfitTurn turn(OutfitState now, String said, Object... kv) {
         java.util.Map<String, Object> args = new java.util.LinkedHashMap<>();

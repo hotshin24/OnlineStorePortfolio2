@@ -33,9 +33,12 @@ public class Outfits {
     }
 
     /** 그 부위에서 지금 살 수 있는 상품 모두, 싼 것부터. 상의와 하의를 함께 파는 세트는 뺀다: 한 부위로 뽑으면 옷이 겹친다 (AI-127) */
-    List<Hit> candidates(OutfitState s, String part, boolean softToo) {
+    List<Hit> candidates(OutfitState s, String part, boolean softToo) { return candidates(List.of(s), part, softToo).getFirst(); }
+
+    /** 바라는 것(wants)만 다른 여러 상태를 상품을 한 번만 읽고 찾는다 (STB-162) */
+    List<List<Hit>> candidates(List<OutfitState> states, String part, boolean softToo) {
         java.util.Set<String> sets = products.setStyleNos();
-        return search.search(s.search(part, softToo), false, false, Integer.MAX_VALUE).hits().stream().filter(h -> !sets.contains(h.styleNo())).toList();
+        return search.each(states.stream().map(s -> s.search(part, softToo)).toList()).stream().map(hits -> hits.stream().filter(h -> !sets.contains(h.styleNo())).toList()).toList();
     }
 
     static List<Piece> pieces(List<Hit> hits) { return hits.stream().map(h -> new Piece(h.styleNo(), h.price().longValueExact())).toList(); }

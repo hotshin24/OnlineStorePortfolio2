@@ -113,6 +113,18 @@ public class ProductSearch {
                 withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), options(read, used, all.isEmpty(), remove, change), categories(), List.of(), withoutPrice(read, used), List.of());
     }
 
+    /**
+     * 분류, 성별, 뺀 상품이 같은 여러 조건을 상품을 한 번만 읽고 찾는다 (STB-162). 지금 살 수 있는 것 모두이고 선호 조건도 풀지 않는다
+     *
+     * @return 준 차례대로
+     */
+    public List<List<Hit>> each(List<SearchState> asked) {
+        SearchState first = asked.getFirst();
+        for (SearchState s : asked) if (!s.values(Kind.CATEGORY).equals(first.values(Kind.CATEGORY)) || !s.values(Kind.GENDER).equals(first.values(Kind.GENDER)) || !s.excluded().equals(first.excluded())) throw new IllegalArgumentException("읽을 상품이 다른 조건");
+        Read read = read(first);
+        return asked.stream().map(s -> match(read, s, true)).toList();
+    }
+
     private static Integer withoutPrice(Read read, SearchState s) {
         SearchState free = s.remove(Kind.MAX_PRICE, null).remove(Kind.PRICE_BELOW, null).remove(Kind.MIN_PRICE, null);
         return read.cut || free.conditions().size() == s.conditions().size() ? null : (Integer) match(read, free, true).size();
