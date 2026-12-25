@@ -472,6 +472,15 @@ public class AiRunService {
         return b.toString();
     }
 
+    /** 회의실의 다음 회차에 넘기는 것: 앞 회차가 찾은 품번과 조회한 값뿐이다. 글은 넘기지 않는다 (회의글-1 A) */
+    static String confirmed(JsonNode answer) {
+        Map<String, java.util.LinkedHashSet<String>> facts = new LinkedHashMap<>();
+        for (JsonNode c : answer.path("meeting").path("conflicts")) for (JsonNode s : c.path("sides"))
+            facts.computeIfAbsent(c.path("styleNo").asString(""), k -> new java.util.LinkedHashSet<>()).add(s.path("fact").asString("") + (s.path("stock").isObject() ? ", 모든 옵션을 더한 재고 " + s.path("stock").path("totalQty").asLong() : ""));
+        String all = facts.isEmpty() ? "갈린 판단으로 나온 상품 없음" : facts.entrySet().stream().map(e -> e.getKey() + ": " + String.join("; ", e.getValue())).collect(java.util.stream.Collectors.joining(" | "));
+        return all.length() > PREVIOUS_ANSWER ? all.substring(0, PREVIOUS_ANSWER) : all;
+    }
+
     private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def) {
         if (def.noFreeText()) return "[상품 " + c.targetNo() + "]\n" + turn.asked().forModel();   // 언제 누가 물어도 같은 글
         StringBuilder b = new StringBuilder();
@@ -479,6 +488,10 @@ public class AiRunService {
         java.util.Collections.reverse(old);
         for (Run r : old) {
             JsonNode answer = AiRunStore.JSON.readTree(cipher.decryptToString(r.answerEnc));
+            if (def.meeting()) {
+                b.append("[앞선 질문] ").append(AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel()).append("\n[앞선 회차에서 조회한 값. 그때의 값이라 지금 값은 다시 조회해야 한다] ").append(confirmed(answer)).append('\n');
+                continue;
+            }
             String a = answer.path("text").asString("");
             b.append("[앞선 질문] ").append(AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel()).append("\n[앞선 답] ").append(a.length() > PREVIOUS_ANSWER ? a.substring(0, PREVIOUS_ANSWER) : a).append('\n');
             // "두 번째 거"를 알아듣게 보여 준 차례대로
@@ -553,7 +566,20 @@ public class AiRunService {
                 m.put("answer", a);
             }
         }
-        if (def.meeting() && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) m.put("children", children((AiSubject.Admin) subject, r.aiRunId));
+        if (def.meeting() && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
+            List<Map<String, Object>> l = children((AiSubject.Admin) subject, r.aiRunId);
+            for (Map<String, Object> c : l) if (r.startedAt != null && c.get("startedAt") instanceof LocalDateTime s) c.put("startedMs", java.time.Duration.between(r.startedAt, s).toMillis());
+            m.put("children", l);
+            // 총괄이 이번에 부르지 않은 도우미: 실패도 권한 없음도 아니다
+            java.util.Set<Object> called = l.stream().map(c -> c.get("agentCd")).collect(java.util.stream.Collectors.toSet());
+            if (!l.isEmpty()) m.put("absent", AiMeeting.MEMBERS.stream().filter(c -> !called.contains(c) && engine.definitions().get(c) != null).map(c -> Map.of("agentCd", c, "name", engine.definitions().get(c).name())).toList());
+            if (r.startedAt != null && r.endedAt != null) {
+                long all = java.time.Duration.between(r.startedAt, r.endedAt).toMillis();
+                m.put("elapsedMs", all);
+                // 부분이 전체보다 길거나 밖에 있으면 어느 하나가 틀린 값이다: 보이지 않는다
+                for (Map<String, Object> c : l) if (c.get("elapsedMs") instanceof Long part && (!(c.get("startedMs") instanceof Long from) || from < 0 || from + part > all)) c.put("elapsedMs", null);
+            }
+        }
         if (r.failureReasonCd != null) {
             m.put("failure", failure(r.failureReasonCd, r.startedAt != null, def.forAdmin()));
             if (def.meeting() && "INTERNAL".equals(r.failureReasonCd) && mapper.findChildViews(r.aiRunId).stream().allMatch(c -> AiMeeting.Skip.is(c.failureReasonCd)))
@@ -572,6 +598,8 @@ public class AiRunService {
         boolean usage = mine.contains("SYS_AI:READ");
         List<Map<String, Object>> out = new ArrayList<>();
         AiAnswerAccess.Viewer viewer = access.viewer(me);
+        Map<Long, List<AiReading.Call>> calls = mapper.findChildCalls(parentId).stream().collect(java.util.stream.Collectors.groupingBy(t -> t.aiRunId, java.util.stream.Collectors.mapping(
+                t -> new AiReading.Call(t.callSn, t.toolCd, t.toolCallStatusCd, t.rejectionReasonCd, t.failureReasonCd, t.resultCnt, t.appliedScopeJson), java.util.stream.Collectors.toList())));
         for (Run c : mapper.findChildViews(parentId)) {
             AiDefinition d = engine.definitions().get(c.aiAgentCd);
             if (d != null && AiMeeting.Skip.is(c.failureReasonCd)) {   // 시작하지 못한 부분: 그때의 까닭만
@@ -583,6 +611,7 @@ public class AiRunService {
                 continue;
             }
             Map<String, Object> m = child(d.code(), d.name(), c.aiRunStatusCd);
+            m.put("reading", AiReading.of(c.aiRunStatusCd, calls.getOrDefault(c.aiRunId, List.of())));
             m.put("question", c.questionEnc == null ? null : cipher.decryptToString(c.questionEnc));
             if (c.answerEnc != null) {
                 AiAnswer a = AiRunStore.JSON.readValue(cipher.decryptToString(c.answerEnc), AiAnswer.class);
@@ -593,6 +622,7 @@ public class AiRunService {
                 m.put("fake", "FAKE".equals(c.modelVendorCd));
             }
             if ("FAILED".equals(c.aiRunStatusCd)) m.put("failure", message(c.failureReasonCd, true));
+            m.put("startedAt", c.startedAt);
             if (c.endedAt != null) m.put("elapsedMs", java.time.Duration.between(c.startedAt, c.endedAt).toMillis());
             if (usage) {
                 m.put("inputTokens", c.inputTokens);

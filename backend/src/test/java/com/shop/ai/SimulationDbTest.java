@@ -137,6 +137,8 @@ class SimulationDbTest {
         assertThat(s.breakEvenRt()).isEqualByComparingTo("25");
         assertThat(v.sizes()).extracting(SimulationService.SizeRow::soldQty).anyMatch(q -> q > 0);
         // 가격 결재의 사실도 같은 표를 읽는다. 권한이 없는 값은 0이 아니라 비어 있다
+        assertThat(List.of(simulation.factsVisible(1), simulation.factsVisible(7))).containsOnly(true);
+        for (long id : List.of(1L, 7L, 21L)) { SimulationService.Facts x = simulation.facts(id, COAT); assertThat(simulation.factsVisible(id)).as("관리자 " + id).isEqualTo(x.soldQty() != null || x.orderableQty() != null); }
         SimulationService.Facts f = simulation.facts(1, COAT), md = simulation.facts(7, COAT), none = simulation.facts(21, COAT);
         assertThat(f.from()).isEqualTo(LocalDate.of(2026, 11, 6));
         assertThat(f.soldQty()).isEqualTo(v.actual().soldQty()).isEqualTo(md.soldQty());

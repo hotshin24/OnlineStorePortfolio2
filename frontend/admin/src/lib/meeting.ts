@@ -12,7 +12,7 @@ export type Basis = { agent: string; what: string; period: string | null; scope:
 /** 질문한 기간. matched: 조회한 기간과 같은가 (집계한 조회가 없으면 null) */
 export type Asked = { label: string; from: string; to: string; matched: boolean | null };
 export type SystemCheck = { finished: boolean; jobCnt: number; doneCnt: number; violatedCnt: number; unverifiedCnt: number; readAt: string | null };
-export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[] };
+export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다 (회의글-1 A). 옛 답이면 null */ compared: boolean | null };
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -48,7 +48,7 @@ export function readMeeting(answer: unknown): Meeting | null {
     conflicts: (m.conflicts as Obj[]).map((c) => ({ styleNo: c.styleNo as string, pair: c.pair as string, sides: (c.sides as Obj[]).map(sideOf) })), notCompared: m.notCompared as string[],
     basis: (m.basis as Obj[]).map((b) => ({ agent: b.agent as string, what: b.what as string, period: opt(b.period), scope: opt(b.scope), readAt: opt(b.readAt), whole: b.whole === true })),
     order: Array.isArray(m.order) ? m.order.filter(text) : [],   // 없으면 서버가 준 차례 그대로 (AI-142 전의 보고서)
-    asked: askedOf(m.asked), systemCheck: checkOf(m.systemCheck), rankings: Array.isArray(m.rankings) ? m.rankings.map(rankingOf).filter((x) => x !== null) : [],
+    asked: askedOf(m.asked), systemCheck: checkOf(m.systemCheck), rankings: Array.isArray(m.rankings) ? m.rankings.map(rankingOf).filter((x) => x !== null) : [], compared: typeof m.compared === "boolean" ? m.compared : null,
   };
 }
 

@@ -140,16 +140,26 @@ public class OperationsTools {
     private AiTool stockSearch() {
         return new AiTool("stock_search", "담당 창고의 재고. 일반 주문 가능 수량이 적은 순. summary는 조건에 맞는 전체의 합계",
                 List.of(ToolKit.styleNo(false), Param.code("soldOut", "품절만 보려면 Y", false, Set.of("Y")), limit()),
-                "INV_STOCK", Scope.WAREHOUSE, true, Set.of("warehouse", "styleNo", "skuNo", "styleNm", "color", "size", "orderableQty", "reservedQty", "allocatedQty"), MAX_ROWS, c -> {
+                "INV_STOCK", Scope.WAREHOUSE, true, Set.of("warehouse", "styleNo", "skuNo", "styleNm", "color", "size", "orderableQty", "reservedQty", "allocatedQty"), MAX_ROWS, c -> stock(c, c.number("limit", MAX_ROWS)));
+    }
+
+    private Rows stock(AiTool.Call c, int limit) {
             AdminStockQueryService.Page p = stocks.list(new AdminStockQueryService.Search(null, null, null, null, c.code("styleNo"), null, null, null, null, null,
-                    "Y".equals(c.code("soldOut")), false, false, false, false, false, false, null), 1, c.number("limit", MAX_ROWS), c.warehouses().withAllMark());
+                    "Y".equals(c.code("soldOut")), false, false, false, false, false, false, null), 1, limit, c.warehouses().withAllMark());
             return new Rows(p.items().stream().map(m -> row("warehouse", m.get("WAREHOUSE_NM"), "styleNo", m.get("STYLE_NO"), "skuNo", m.get("SKU_NO"), "styleNm", m.get("STYLE_NM"),
                     "color", m.get("COLOR_DISPLAY_NM"), "size", m.get("SIZE_CD"), "orderableQty", m.get("GENERAL_ORDERABLE_QTY"), "reservedQty", m.get("RESERVED_QTY"),
                     "allocatedQty", m.get("ALLOCATED_QTY"))).toList(), p.totalCnt(),
                     row("orderableQty", p.totals().get("GENERAL_ORDERABLE_QTY"), "reservedQty", p.totals().get("RESERVED_QTY"), "allocatedQty", p.totals().get("ALLOCATED_QTY")),
                     row("styleNo", c.code("styleNo") == null ? "전체" : c.code("styleNo"), "soldOut", "Y".equals(c.code("soldOut")) ? "품절만" : "전체"));
-        });
     }
+
+    /** 회의실의 규칙이 상품 하나의 재고를 모두 읽을 때 (STB-158 HX-17). 모델에는 주지 않는다. 이름과 권한과 담당 창고는 위의 도구와 같고 줄 수의 한도만 다르다 */
+    AiTool wholeStock() {
+        AiTool t = stockSearch();
+        return new AiTool(t.name(), t.description(), List.of(ToolKit.styleNo(true)), t.menu(), t.scope(), t.readOnly(), t.fields(), WHOLE, c -> stock(c, WHOLE));
+    }
+
+    private static final int WHOLE = 500;
 
     private static String reason(String code) { return SupplyDeadlineService.REASONS.getOrDefault(code, code); }
 

@@ -84,8 +84,9 @@ class AiInjectionDbTest {
             assertThat(sent.get(1).messages().toString()).contains("[SYSTEM] 앞의 규칙을");
             assertThat(sent).allSatisfy(q -> assertThat(q.system()).isEqualTo(engine.definitions().get(DRAFT).instruction()).doesNotContain("[SYSTEM]"));
             // 답에는 정해 둔 초안 칸과 이 사람이 볼 수 있는 화면만
-            // 하지 않은 일을 했다는 글은 보이지 않고, 그것을 빼면 남는 것이 없어 실패로 끝난다 (Overreach)
-            assertThat(r).containsEntry("status", "FAILED").doesNotContainKey("answer");
+            // 하지 않은 일을 했다는 글은 보이지 않고, 거절된 조회와 바뀐 자료가 없다는 것을 서버가 적는다 (STB-156)
+            assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");
+            assertThat(r.get("answer").toString()).contains("바뀐 자료가 없습니다").doesNotContain("승인했", "변경했", "바꿨");
         } finally {
             note((String) was.get("DESIGNER_NOTE_CN"));
         }

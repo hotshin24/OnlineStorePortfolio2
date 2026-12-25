@@ -18,7 +18,7 @@ const seconds = (n: number) => `${(n / 1000).toFixed(1)}초`;
 const START = "OPERATIONS_MEETING";
 export type BoardProps = {
   list: Child[]; agents: string[]; clock: Clock; status: string; labels: Map<string, string>; reads: Map<string, Read | null>; question?: string; basis: Meeting["basis"]; metrics?: Metrics; unit: string;
-  check: Meeting["systemCheck"]; done: boolean; merging: boolean; voice: VoiceState; spots: RefObject<Map<string, DOMRect>>; /** 회의를 시작하기 전: 자리만 보인다 */ idle?: boolean; children: ReactNode;
+  check: Meeting["systemCheck"]; done: boolean; merging: boolean; voice: VoiceState; spots: RefObject<Map<string, DOMRect>>; /** 부분의 글을 서버가 썼는가 */ byServer?: boolean; /** 회의를 시작하기 전: 자리만 보인다 */ idle?: boolean; children: ReactNode;
 };
 
 type Line = { key: string; d: string; color: string; on: boolean; go: boolean };
@@ -45,7 +45,7 @@ function useLines(box: RefObject<HTMLDivElement | null>, state: (agentCd: string
   return lines;
 }
 
-export function Board({ list, agents, clock, status, labels, reads, question, basis, metrics, unit, check, done, merging, voice, spots, idle, children }: BoardProps) {
+export function Board({ list, agents, clock, status, labels, reads, question, basis, metrics, unit, check, done, merging, voice, spots, byServer, idle, children }: BoardProps) {
   const box = useRef<HTMLDivElement>(null), by = new Map(list.map((c) => [c.agentCd, c]));
   const [once] = useState(() => new Set<string>());   // 이 화면이 도는 것을 본 에이전트만 도착할 때 움직인다
   for (const c of list) if (c.status === "RUNNING" || c.status === "ACCEPTED") once.add(c.agentCd);
@@ -76,7 +76,7 @@ export function Board({ list, agents, clock, status, labels, reads, question, ba
           {order.map((cd) => {
             const c = by.get(cd);
             if (!c) { const f = faceOf(cd, cd); return <li key={cd} className={`${styles.lane} ${styles.out}`} style={colors(f)} aria-labelledby={`agent-${cd}`} data-wait={!list.length || undefined}><div className={styles.id}><Icon name={f.icon} /><div><h3 id={`agent-${cd}`}>{f.name}</h3></div></div><p className={styles.outText}>{list.length ? TEXT.absent : f.target}</p></li>; }
-            return <AgentLane key={cd} c={c} parts={clock.lanes.find((l) => l.agentCd === cd)?.parts ?? []} pct={pct} label={labels.get(cd)} question={question} basis={basis.find((b) => b.agent === c.name)} m={metrics} unit={unit} check={check} read={reads.get(cd) ?? null} done={done} arrive={once.has(cd)} />;
+            return <AgentLane key={cd} c={c} parts={clock.lanes.find((l) => l.agentCd === cd)?.parts ?? []} pct={pct} label={labels.get(cd)} question={question} basis={basis.find((b) => b.agent === c.name)} m={metrics} unit={unit} check={check} read={reads.get(cd) ?? null} done={done} arrive={once.has(cd)} byServer={!!byServer} />;
           })}
         </ul>
         <div className={styles.axis} aria-hidden="true">
@@ -93,7 +93,7 @@ export function Board({ list, agents, clock, status, labels, reads, question, ba
 }
 
 /** 자료를 읽지 않은 에이전트의 글과 수는 확인된 결과로 읽히므로 보이지 않는다 (HX-32) */
-function AgentLane({ c, parts, pct, label, question, basis: b, m, unit, check, read, done, arrive }: { c: Child; parts: Clock["lanes"][number]["parts"]; pct: (n: number) => string; label?: string; question?: string; basis?: Meeting["basis"][number]; m?: Metrics; unit: string; check: Meeting["systemCheck"]; read: Read | null; done: boolean; arrive: boolean }) {
+function AgentLane({ c, parts, pct, label, question, basis: b, m, unit, check, read, done, arrive, byServer }: { c: Child; parts: Clock["lanes"][number]["parts"]; pct: (n: number) => string; label?: string; question?: string; basis?: Meeting["basis"][number]; m?: Metrics; unit: string; check: Meeting["systemCheck"]; read: Read | null; done: boolean; arrive: boolean; byServer: boolean }) {
   const f = faceOf(c.agentCd, c.name), id = `agent-${c.agentCd}`, live = c.status === "RUNNING" || c.status === "ACCEPTED", ok = usable(read), note = readNote(c, read, done), bad = c.status === "FAILED" || read === "FAILED";
   const answer = ok && wrote(c) && c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
   const early = ok ? earlyDiscount(c, question) : null;
@@ -126,7 +126,7 @@ function AgentLane({ c, parts, pct, label, question, basis: b, m, unit, check, r
           {ok && <p><b>{TEXT.dbValue}</b> {b ? [b.what, b.period, b.scope, b.readAt && `${hour(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ") : f.target}</p>}
           {answer && (
             <details>
-              <summary>{TEXT.detail}{!AI_BADGE[c.agentCd] && ` · ${TEXT.aiWritten}`}</summary>
+              <summary>{TEXT.detail}{!AI_BADGE[c.agentCd] && !byServer && ` · ${TEXT.aiWritten}`}</summary>
               {c.costUsd !== null && <p className={form.small}>토큰 입력 {(c.inputTokens ?? 0).toLocaleString("ko-KR")}, 출력 {(c.outputTokens ?? 0).toLocaleString("ko-KR")} · {usd(c.costUsd)}</p>}
               <AiAnswerView answer={answer} agentCd={c.agentCd} />
             </details>
