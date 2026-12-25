@@ -51,7 +51,7 @@ const WHO: Partial<Record<MeetingVoice["state"], string>> = { listening: "회의
  * 묻는 칸 하나로 처음과 이어 묻기를 모두 한다. 말과 글을 언제든 바꿔 쓴다 (HACDS-1 A, HACDS-2 A). 상태와 규칙은 lib/meetingVoice.ts(13번)에 있다.
  * 앞 회차에서 견준 상품이 하나면 그 상품을, 둘 이상이면 사람이 고른 것을 함께 보낸다.
  */
-export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onRead, children }: {
+export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onRead, chosen, children }: { /** 되묻는 목록에서 요청을 골랐는가 */ chosen?: boolean;
   v: MeetingVoice; again: boolean; busy: boolean; styleNos: string[]; styleNo: string | null; onStyle: (no: string | null) => void; onSend: () => void; onRead?: () => void; children?: ReactNode;
 }) {
   const card = useStyleCard(styleNo ?? undefined, undefined), send = (e: FormEvent) => { e.preventDefault(); onSend(); };
@@ -65,7 +65,7 @@ export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onR
         {can ? <button type="button" className={styles.mic} disabled={busy || v.state === "checking"} onClick={v.press} aria-pressed={v.state === "listening"}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg>{talk}</button> : <span />}
         <div className={styles.talk}>
           <p className={styles.who2} role="status">
-            {VOICE_STATE[v.state] ? <><b>{VOICE_STATE[v.state]}</b> {v.state === "confirm" ? "이렇게 들었습니다. 고친 뒤 보낼 수 있습니다" : v.state !== "listening" && v.state !== "reading" && WHO[v.state]}</> : v.state === "idle" && <>{again ? TEXT.follow : "안건을 말하거나 적어 주세요"}</>}
+            {VOICE_STATE[v.state] ? <><b>{VOICE_STATE[v.state]}</b> {v.state === "confirm" ? (chosen ? "고른 요청으로 아래 질문을 보냅니다" : "이렇게 들었습니다. 고친 뒤 보낼 수 있습니다") : v.state !== "listening" && v.state !== "reading" && WHO[v.state]}</> : v.state === "idle" && <>{again ? TEXT.follow : "안건을 말하거나 적어 주세요"}</>}
             {v.state === "listening" && <><i className={styles.wave} data-on={v.sound || undefined} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</i><span>{v.interim || (v.sound ? "말소리가 들어옵니다" : "말씀하세요")}</span></>}
             {v.state === "reading" && v.saying && <span>{v.saying}</span>}
             {v.state === "unsupported" && <small>이 브라우저는 이 컴퓨터 안에서 말을 글자로 바꾸지 못합니다. 글로 물어 주세요.</small>}

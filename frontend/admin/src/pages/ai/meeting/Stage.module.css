@@ -752,3 +752,14 @@
   flex-wrap: wrap;
   gap: var(--sp05) var(--sp15);
 }
+
+@container room (min-width: 1140px) and (max-width: 1659px) {
+  .insight .say[data-long] {
+    font-size: var(--fs17);
+  }
+
+  .goods img {
+    width: 48px;
+    height: 48px;
+  }
+}

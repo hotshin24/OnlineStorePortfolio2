@@ -448,7 +448,6 @@
   }
 
   .chart {
-    align-content: center;
     padding: var(--sp10) var(--sp20);
   }
 
@@ -490,5 +489,11 @@
   .pace {
     gap: var(--sp15) var(--sp20);
     padding-top: var(--sp15);
+  }
+}
+
+@container room (min-width: 1660px) {
+  .chart {
+    align-content: center;
   }
 }
