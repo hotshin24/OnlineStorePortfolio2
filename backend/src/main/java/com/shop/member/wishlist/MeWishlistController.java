@@ -17,13 +17,18 @@ public class MeWishlistController {
 
     private final WishlistService service;
 
-    public MeWishlistController(WishlistService service) { this.service = service; }
+    private final PriceDropService priceDrops;
+
+    public MeWishlistController(WishlistService service, PriceDropService priceDrops) {
+        this.service = service;
+        this.priceDrops = priceDrops;
+    }
 
     /** 찜 목록, 찜한 때가 새 것부터 */
     @GetMapping
     public WishlistService.Page list(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @AuthenticationPrincipal Jwt jwt,
-                                     @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int size) {
-        return service.list(id(jwt), channel, cursor, size);
+                                     @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "false") boolean dropped) {
+        return service.list(id(jwt), channel, cursor, size, dropped);
     }
 
     /** 찜한 컬러 번호만 (카드의 표시용) */
@@ -41,6 +46,19 @@ public class MeWishlistController {
     @DeleteMapping("/{styleColorId}")
     public ResponseEntity<Void> remove(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @AuthenticationPrincipal Jwt jwt, @PathVariable long styleColorId) {
         service.remove(id(jwt), styleColorId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 가격이 내리면 이메일로 받기. 이메일 광고 동의가 없으면 409, 찜하지 않았으면 404 */
+    @PutMapping("/{styleColorId}/price-alert")
+    public ResponseEntity<Void> priceAlertOn(@AuthenticationPrincipal Jwt jwt, @PathVariable long styleColorId) {
+        priceDrops.turnOn(id(jwt), styleColorId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{styleColorId}/price-alert")
+    public ResponseEntity<Void> priceAlertOff(@AuthenticationPrincipal Jwt jwt, @PathVariable long styleColorId) {
+        priceDrops.turnOff(id(jwt), styleColorId);
         return ResponseEntity.noContent().build();
     }
 

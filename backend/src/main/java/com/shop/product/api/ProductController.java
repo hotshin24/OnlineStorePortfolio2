@@ -60,6 +60,12 @@ public class ProductController {
         return relations.related(channel, styleNo);
     }
 
+    /** 화면이 정한 상품의 카드 (최근 본 상품). items=품번:컬러 코드,… 최대 30개 */
+    @GetMapping("/cards")
+    public java.util.List<com.shop.product.domain.FeaturedCard> cards(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestParam String items) {
+        return service.featuredCards(channel, items);
+    }
+
     /** 게시 중인 기능성 표시의 시험성적서 PDF */
     @GetMapping("/{styleNo}/claims/{claimId}/report")
     public org.springframework.http.ResponseEntity<byte[]> report(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo, @PathVariable long claimId) {

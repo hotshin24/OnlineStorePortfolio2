@@ -121,6 +121,11 @@ UNITS = [
     {'file': 'V203__mbr_ord_phase2.sql', 'merged': True, 'basis': 'C-318 A, C-320 A~C-322 A, C-327 A, C-328 조건부 A, NS-125 A, OC-390 A, OC-393 A (2026-12-25 승인)',
      'tables': [('cols', x) for x in ('MBR_ACCOUNT_MERGE_HIST', 'MBR_PROFILE_IMAGE', 'MBR_LEGAL_GUARDIAN_CONSENT', 'MBR_MEMBER_ELIGIBILITY')] + [('ord', 'ORD_GUEST_ORDER_DETAIL'), ('ord', 'ORD_ORDER_SUPPLEMENT')]},
     {'file': 'V204__code_mbr_ord_phase2.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    # V200~V204는 2번과 26번에 넘긴 뒤라 못박는다. V212, V215는 손으로 쓴 파일이라 여기에 적지 않는다
+    {'file': 'V211__mbr_merge_evidence.sql', 'merged': True, 'basis': 'C-338 A (2026-12-25 13:03 승인), 확정설계_회원.md 3장', 'changes': [('MBR_ACCOUNT_MERGE_HIST', '*')]},
+    {'file': 'V213__pay_withdrawal_forfeiture.sql', 'merged': True, 'basis': 'PYC-244 B (2026-12-25 13:03 승인), 확정설계_결제.md 끝', 'changes': [('PAY_POINT_LEDGER', '*')]},
+    {'file': 'V214__code_merge_forfeiture.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V215__pay_point_damage_return_fee.sql', 'merged': True, 'basis': 'NS-129 A (2026-12-25 14:08 승인), PYC-247 A (13:51 승인)', 'changes': [('PAY_POINT_LEDGER', '*')]},
  # 8번: 알림 종류 하나(NS-126 A). 값과 문구는 V222(common/sysvals_p2.py). 뒤에 알림 종류를 더하는 파일도 모든 값을 담아야 한다
     {'file': 'V218__comment_sales_stat.sql', 'merged': True, 'basis': 'STB-111 (V42)의 설명 (2번)', 'changes': [('PRD_SKU_SALES_DAILY_STAT', '*')]},
  {'file': 'V221__clm_reason_changed_type.sql', 'merged': True, 'basis': 'NS-126 A (2026-12-25 12:08 승인, docs/db/2차구현/남은답_2차_2026-12-25.md)',
@@ -131,6 +136,11 @@ UNITS = [
  # 8번: 임직원. 인증 목적 하나를 더하고, 합친 계정이 한도를 넘은 채 주문할 수 있게 1차 주문 표의 검사 하나를 뺀다. 값은 V226(common/sysvals_p2.py)
  {'file': 'V225__employee_email_and_limit.sql', 'merged': True, 'basis': '회원 C-332 A, 주문 OC-394 A (2026-12-25 12:13 승인, docs/db/2차구현/질문_임직원할인.md)',
   'changes': [('SYS_VERIFICATION_CODE', 'CK_SYS_VERIFICATION_CODE_VERIFICATION_PURPOSE_CD'), ('ORD_MEMBER_ORDER_DETAIL', '*')]},
+    {'file': 'V231__code_pay_point_damage_return_fee.sql', 'merged': True, 'basis': 'NS-129 A, PYC-247 A, 공통코드 CM-9 A·CM-13 A (V215의 값)', 'codes': True},
+    {'file': 'V232__sys_evidence_retention_extension.sql', 'merged': True, 'basis': 'C-343 A (2026-12-25 14:18 승인), 확정설계_회원.md 끝', 'tables': [('sys', 'SYS_EVIDENCE_RETENTION_EXTENSION')]},
+    {'file': 'V234__pay_card_deposit_refund.sql', 'merged': True, 'basis': 'PYC-253 A (2026-12-25 14:18 승인), 확정설계_결제.md 끝', 'changes': [('PAY_PAYMENT_REFUND_DETAIL', '*'), ('PAY_PAYMENT_REFUND_DETAIL', 'FK_PAY_PAYMENT_REFUND_DETAIL_TRANSFER_REQUESTED_BY_ADMIN_USER_ID'), ('PAY_PAYMENT_REFUND_DETAIL', 'FK_PAY_PAYMENT_REFUND_DETAIL_TRANSFER_APPROVED_BY_ADMIN_USER_ID'),
+        ('PAY_PAYMENT_REFUND_DETAIL', 'FK_PAY_PAYMENT_REFUND_DETAIL_REJECTED_PAYMENT_REFUND_ID'), ('PAY_DEPOSIT_LEDGER', '*'), ('PAY_REFUND_REQUEST', '*'), ('PAY_PAYMENT_REFUND', '*')]},
+    {'file': 'V235__code_evidence_card_refund.sql', 'merged': True, 'basis': 'C-343 A, PYC-253 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 17번: 회원 개인 설정. 원본은 cols/setting.py. V272(기존 회원마다 1행)은 손으로 쓰는 파일이라 여기에 적지 않는다
     {'file': 'V270__mbr_member_setting.sql', 'basis': '회원 C-326 A (사용자 승인 2026-12-25 11:01)', 'tables': [('cols', 'MBR_MEMBER_SETTING')],
      'on_delete': {'FK_MBR_MEMBER_SETTING_LAST_SAVED_PAYMENT_METHOD_ID': 'SET NULL'}},
@@ -184,6 +194,15 @@ UNITS = [
  {'file': 'V304__code_mbr_tag_search_log.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 찜 가격 인하 알림의 칸 3개. V308(기준 행)은 여기에 적지 않는다. 발송 스위치는 N
  {'file': 'V307__mbr_wishlist_price_drop.sql', 'basis': '회원 C-406 조건부 A (사용자 승인 2026-12-25 11:57)', 'changes': [('MBR_WISHLIST_ITEM', '*')]},
+ # 15번: 임직원 자격 종료
+ {'file': 'V330__mbr_employee_eligibility_termination.sql', 'basis': '회원 C-351 A, NS-132 A (사용자 승인 2026-12-25 15:13), 확정설계_회원.md 끝', 'tables': [('cols', 'MBR_EMPLOYEE_ELIGIBILITY_TERMINATION')],
+  'changes': [('MBR_CONSENT', '*'), ('CLM_POLICY_DOCUMENT', '*'), ('ORD_ORDER', '*')]},
+ {'file': 'V331__code_employee_eligibility_termination.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 8번: 분실 의심 반품의 먼저 환불. 값과 문구는 V334 (common/sysvals_p2.py)
+ {'file': 'V333__clm_loss_refund.sql', 'merged': True, 'basis': '클레임 CL-234 A (2026-12-25 15:31 승인, docs/db/2차구현/질문_분실환불과_택배사배상_CL-234.md)',
+  'changes': [('CLM_CLAIM_STATUS_HIST', 'STATUS_CHANGE_REASON_CD'), ('CLM_CLAIM_STATUS_HIST', 'CK_CLM_CLAIM_STATUS_HIST_STATUS_CHANGE_REASON_CD'), ('CLM_CLAIM_ITEM', 'CONFIRMED_COURIER_LOST_QTY'),
+              ('CLM_CLAIM_ITEM', 'INSPECTED_BY_ADMIN_USER_ID'), ('CLM_CLAIM_ITEM', 'CK_CLM_CLAIM_ITEM_INSPECT_INBOUND_PAIR'),
+              ('SYS_NOTIFICATION_TEMPLATE', 'CK_SYS_NOTIFICATION_TEMPLATE_NOTIFICATION_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_NOTIFICATION_TYPE_CD')]},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

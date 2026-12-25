@@ -34,6 +34,9 @@ public final class TemplateRules {
         VARIABLES.put(NotificationType.DLV_DELAYED, Set.of("주문번호", "출고기한"));   // 알림 NT-70 A
         VARIABLES.put(NotificationType.PAY_ABNORMAL_APPROVAL_CANCELED, Set.of("주문번호", "결제금액"));
         VARIABLES.put(NotificationType.PAY_REFUND_COMPLETED, Set.of("주문번호", "환불금액", "환불수단"));
+        VARIABLES.put(NotificationType.CLM_PICKUP_EXPIRY_NOTICE, Set.of("주문번호", "상품명", "회수기한"));
+        VARIABLES.put(NotificationType.CLM_REJECTED, Set.of("주문번호", "상품명", "거절수량", "거절사유"));
+        VARIABLES.put(NotificationType.CLM_WITHDRAWN, Set.of("주문번호", "상품명", "철회사유"));
         VARIABLES.put(NotificationType.CLM_REASON_CHANGED, Set.of("주문번호", "신청사유", "확정사유", "판단근거", "환불금액", "차감내역"));
         VARIABLES.put(NotificationType.DLV_ACCIDENT_DEADLINE_ALERT, Set.of("기준일자", "사고건수", "사유요약"));   // 알림 NT-49 A
         VARIABLES.put(NotificationType.PAY_MONITOR_ALERT, Set.of("감시항목", "건수", "기준", "확인시각"));
@@ -49,6 +52,7 @@ public final class TemplateRules {
         VARIABLES.put(NotificationType.SYS_VERIFICATION_CODE, Set.of("인증번호"));
         VARIABLES.put(NotificationType.MBR_PASSWORD_RESET_LINK, Set.of("링크", "만료시각"));
         VARIABLES.put(NotificationType.MBR_RESTOCK, Set.of("상품명", "옵션명"));
+        VARIABLES.put(NotificationType.MBR_WISH_PRICE_DROP, Set.of("상품명", "컬러명", "찜가격", "현재가격", "확인시각", "수신거부링크"));
         VARIABLES.put(NotificationType.MBR_LAUNCH, Set.of("상품명", "컬러명"));
         VARIABLES.put(NotificationType.MBR_AD_CONSENT_RESULT, Set.of("처리일자", "처리내용"));   // 알림 NT-63 A (동의행ID·의사표시일시는 업무 반영·감시용, 본문에 쓰지 않음)
     }

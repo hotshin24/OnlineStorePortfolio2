@@ -13,6 +13,8 @@ public class OrderItemRow extends Audited {
     public int orderQty;
     public long productAmt;
     public long itemPaymentAmt;
+    /** 보통 고객에게 파는 값: 상품 금액에서 누구나 받는 즉시 할인을 뺀 것. 임직원 할인이 있는 상품만 (OC-28 A) */
+    public Long employeePurchaseMarketPriceAmt;
     public long listPriceAmt;
     public long salePriceAmt;
     public long skuExtraPriceAmt;

@@ -22,6 +22,7 @@ public class OrderView {
 
     public long productTotalAmt;
     public long gradeDiscountAmt;
+    public long employeeDiscountAmt;
     public long promotionDiscountAmt;
     public long couponDiscountAmt;
     /** 쓴 적립금 */
@@ -100,6 +101,7 @@ public class OrderView {
         public long unitPriceAmt;
         public long productAmt;
         public long itemGradeDiscountAmt;
+        public long itemEmployeeDiscountAmt;
         public long itemPromotionDiscountAmt;
         public String promotionNm;
         public long itemProductCouponDiscountAmt;

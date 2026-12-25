@@ -37,6 +37,7 @@ public interface OrderDiscountMapper {
         public long minPurchaseAmt;
         public LocalDateTime policyEndAt;
         public String gradeDiscountStackableYn;
+        public String employeeDiscountStackableYn;
         /** 예산이 있는가. 남은 예산은 findBudgets로 따로 읽는다 */
         public boolean budgeted;
         public String firstPurchaseOnlyYn;
@@ -91,7 +92,7 @@ public interface OrderDiscountMapper {
     List<BudgetLeft> findBudgets(@Param("policyIds") Collection<Long> policyIds, @Param("lock") boolean lock);
     List<AppliedDiscount> findApplied(@Param("orderId") long orderId);
     List<StyleKeys> findStyleKeys(@Param("styleIds") Collection<Long> styleIds);
-    List<PolicyRow> findOpenPolicies(@Param("now") LocalDateTime now);
+    List<PolicyRow> findOpenPolicies(@Param("now") LocalDateTime now, @Param("notEmployee") boolean notEmployee);
     List<TargetRow> findTargets(@Param("policyIds") Collection<Long> policyIds, @Param("now") LocalDateTime now);
     MemberFacts findMemberFacts(@Param("memberId") long memberId, @Param("now") LocalDateTime now);
     /** 지금 쓸 수 있는 기간의 쿠폰. 먼저 끝나는 것부터 */

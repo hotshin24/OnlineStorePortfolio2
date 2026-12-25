@@ -40,8 +40,10 @@ public class RefundRequestService {
     private final BusinessCalendar calendar;
     private final com.shop.payment.point.PointLedgerService points;
     private final com.shop.payment.point.PurchasePoints earn;
+    private final com.shop.order.discount.EmployeeLimits employees;
 
-    public RefundRequestService(RefundMapper mapper, RefundProcessor processor, BusinessCalendar calendar, com.shop.payment.point.PointLedgerService points, com.shop.payment.point.PurchasePoints earn) {
+    public RefundRequestService(RefundMapper mapper, RefundProcessor processor, BusinessCalendar calendar, com.shop.payment.point.PointLedgerService points, com.shop.payment.point.PurchasePoints earn, com.shop.order.discount.EmployeeLimits employees) {
+        this.employees = employees;
         this.points = points;
         this.earn = earn;
         this.calendar = calendar;
@@ -95,6 +97,7 @@ public class RefundRequestService {
         if (in.orderAllCanceled()) amount += Math.max(0, b.netDeliveryFeeAmt);
         PointShare back = pointShare(b.orderItemId, in.qty(), true);
         if (amount <= 0 && back.total() == 0) {
+            employees.ended(b.orderItemId, in.qty());
             earn.ended(b.orderItemId, in.qty(), key, null);
             return null;
         }
@@ -105,6 +108,7 @@ public class RefundRequestService {
         r.sourceShipmentRequestItemId = in.shipmentRequestItemId();
         r.outOfStockProcessKeyVal = in.shortageKey();
         insert(r, pay, Math.max(0, amount), back, pay.approvedAt.toLocalDate(), now);
+        employees.ended(b.orderItemId, in.qty());
         earn.ended(b.orderItemId, in.qty(), key, r.refundRequestId);
         return r;
     }
@@ -165,6 +169,7 @@ public class RefundRequestService {
      */
     public RefundRequestRow createMissing(long orderItemId, long shipmentRequestItemId, String processKey, MissingQuote quote, LocalDateTime now) {
         if (quote.refundAmt() <= 0 && quote.points().total() == 0) {
+            employees.ended(orderItemId, quote.qty());
             earn.ended(orderItemId, quote.qty(), processKey, null);
             return null;
         }
@@ -177,6 +182,7 @@ public class RefundRequestService {
         r.sourceShipmentRequestItemId = shipmentRequestItemId;
         r.outOfStockProcessKeyVal = processKey;
         insert(r, pay, quote.refundAmt(), quote.points(), pay.approvedAt.toLocalDate(), now);
+        employees.ended(orderItemId, quote.qty());
         earn.ended(orderItemId, quote.qty(), processKey, r.refundRequestId);   // 고객이 받지 못한 상품이라 거두지 못한 금액은 환불에서 빼지 않는다
         return r;
     }
@@ -242,15 +248,16 @@ public class RefundRequestService {
 
     static final String LOST_KEY = "WITHDRAW_LOST:";
 
-    /** 회수 중 택배사가 잃어버린 수량의 환불 (클레임 CL-219 A). 신청 상품마다 한 번이고 셈은 보통 반품과 같다(seq 0으로 계산). 기산일은 분실을 확정한 날(회사의 처리 기준, [확인 필요: 법무]) */
-    public RefundRequestRow createLostWithdrawal(long orderItemId, long claimItemId, WithdrawalQuote quote, LocalDateTime now) {
-        return withdrawal(LOST_KEY + claimItemId, orderItemId, quote, now.toLocalDate(), now);
+    /** 회수 중 택배사가 잃어버린 수량의 환불 (클레임 CL-219 A). 신청 상품마다 택배사가 인정한 것 한 번, 심사로 받아들인 것 한 번(reviewed, CL-220 A)이고 셈은 보통 반품과 같다(seq 0으로 계산). 기산일은 분실을 확정한 날(회사의 처리 기준, [확인 필요: 법무]) */
+    public RefundRequestRow createLostWithdrawal(long orderItemId, long claimItemId, boolean reviewed, WithdrawalQuote quote, LocalDateTime now) {
+        return withdrawal(LOST_KEY + claimItemId + (reviewed ? ":REVIEW" : ""), orderItemId, quote, now.toLocalDate(), now);
     }
 
     private RefundRequestRow withdrawal(String key, long orderItemId, WithdrawalQuote quote, LocalDate arrivedDt, LocalDateTime now) {
         RefundRequestRow same = mapper.findRefundByKey(key);
         if (same != null) return same;
         if (quote.refundAmt() <= 0 && quote.points().total() == 0) {
+            employees.ended(orderItemId, quote.qty());
             earn.ended(orderItemId, quote.qty(), key, null);
             return null;
         }
@@ -260,6 +267,7 @@ public class RefundRequestService {
         r.refundRequestKeyVal = key;
         r.paymentRefundReasonCd = "CUSTOMER_WITHDRAWAL_REFUND";
         insert(r, mapper.findApprovedOrderPayment(b.orderId), quote.refundAmt(), quote.points(), arrivedDt, now);
+        employees.ended(orderItemId, quote.qty());
         earn.ended(orderItemId, quote.qty(), key, r.refundRequestId);
         return r;
     }

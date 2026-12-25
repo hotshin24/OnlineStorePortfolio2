@@ -27,6 +27,7 @@ try:
     m.run(f"UPDATE {S} SET RESTOCK_NOTIFICATION_YN = 'N' WHERE MEMBER_ID = 1; DELETE FROM {S} WHERE MEMBER_ID = 1000002;")
     t = time.time(); e = load(next(f for f in fs if no(f) == 272)); g = one(f"SELECT CONCAT(COUNT(*), '/', (SELECT RESTOCK_NOTIFICATION_YN FROM {S} WHERE MEMBER_ID = 1)) FROM {S};"); say(f'두 번 실행({time.time() - t:.1f}초): 빠진 행만 채우고 회원이 바꾼 값은 그대로', not e and g == f'{al - wd}/N', (e, g))
     e = m.run(f"UPDATE {S} SET LAST_SAVED_PAYMENT_METHOD_ID = 1 WHERE MEMBER_ID = 1; DELETE FROM MBR_SAVED_PAYMENT_METHOD WHERE SAVED_PAYMENT_METHOD_ID = 1;")[1]; g = one(f"SELECT CONCAT(COUNT(*), '/', SUM(LAST_SAVED_PAYMENT_METHOD_ID IS NULL)) FROM {S} WHERE MEMBER_ID = 1;"); say('저장 결제수단을 지우면 칸만 비고 행은 남음', not e and g == '1/1', (e, g))
+    m.run('DELETE FROM PRM_DISPLAY_EXCEPTION WHERE DISPLAY_CATEGORY_ID IS NOT NULL; SET FOREIGN_KEY_CHECKS = 0; DELETE FROM SCM_PURCHASE_ORDER_LINE WHERE FABRIC_ID IS NOT NULL; SET FOREIGN_KEY_CHECKS = 1;')   # 뒤 파일이 만드는 메뉴와 원단을 가리키는 예시 행. 그때는 있을 수 없는 행이라 있으면 V290과 V296이 멈춘다
     er = [(os.path.basename(f), e) for f in fs if no(f) > 272 for e in load(f)[:2]]; say('뒤 V 파일 오류 0', not er, er)
 finally: subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
 print('실패', fail); sys.exit(1 if fail else 0)

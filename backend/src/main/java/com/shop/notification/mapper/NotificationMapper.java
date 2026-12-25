@@ -13,6 +13,11 @@ import java.util.List;
 public interface NotificationMapper {
 
     Long findFirstAttemptId(@Param("sendKey") String sendKey);
+    java.util.List<com.shop.notification.domain.NotificationSendRow> findStates(@Param("sendKey") String sendKey);
+
+    boolean isAdAgreed(@Param("memberId") long memberId, @Param("item") String item);
+
+    int countLive(@Param("prefix") String prefix);
 
     int countFirstAttempts(@Param("prefix") String prefix);
 

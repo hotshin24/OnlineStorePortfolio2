@@ -86,13 +86,18 @@ CODES.update({'LIMIT_STATUS_CD': [('AVAILABLE', '사용 가능', 'Available', ''
 # ================================================================ 회원 4개 (C-318 A, C-320 A, C-321 A, C-322 A, C-327 A, C-328 조건부 A, 이름·값 NS-125 A)
 _n2 = lambda p, ko, en, desc='': (p, ko, en, 'INT', 'N', '0', 'CK (>= 0)', desc)
 X = 'MBR_ACCOUNT_MERGE_HIST'
-_p2(X, 35, 'C-318 A, C-327 A, NS-125 A', [
+_p2(X, 40, 'C-318 A, C-338 A, C-327 A, NS-125 A', [
  ('식별·상태', ['ACCOUNT_MERGE_HIST_ID', {'n': 'SOURCE_MEMBER_ID', 'cons': 'FK → `MBR_MEMBER`, 함수 UK'}, {'n': 'TARGET_MEMBER_ID', 'cons': 'FK → `MBR_MEMBER`, CK (테이블 수준)'},
    _tx2('MERGE_REQUEST_KEY_VAL', '병합 요청 중복 방지 키', 'Merge Request Idempotency Key', 64, '화면이 한 번 만들어 보내는 값. 두 번 눌러도 병합은 한 번이다.', 'N', 'UK'),
    _cd2('MERGE_STATUS_CD', '병합 상태 코드', 'Merge Status Code', '신청, 처리 중, 완료, 실패, 취소. 바뀐 때는 범용 상태 이력에도 남긴다.', n=20, ck='CK (값 목록), CK (테이블 수준)', d="'REQUESTED'")]),
  ('확인·요청·승인', [_cd2('MERGE_REQUEST_PATH_CD', '병합 신청 경로 코드', 'Merge Request Path Code', '회원, 관리자. 관리자 경로는 요청한 사람과 승인한 사람이 달라야 한다. 병합의 완료는 관리자 경로만 된다 (C-337 B).', n=20, ck='CK (값 목록), CK (테이블 수준)'),
    _cd2('ACCOUNT_VERIFICATION_METHOD_CD', '흡수 계정 확인 방법 코드', 'Source Account Verification Method Code', '없어지는 계정이 신청자의 것임을 확인한 방법. 이름과 연락처가 같다는 것만으로는 병합하지 않는다.'),
    _ts2('IDENTITY_VERIFIED_AT', '본인인증 완료 일시', 'Identity Verified At', '확인한 때만 적는다. 이름과 CI는 여기에 적지 않는다.', 'N'),
+   _ts2('SOURCE_ACCOUNT_VERIFIED_AT', '없어지는 계정 확인 일시', 'Source Account Verified At', '두 계정을 모두 확인했는지 본다. 바로 앞 칸은 남는 계정의 본인인증이다. 완료면 필수 (CK, C-338 A).', ck='CK (테이블 수준)'),
+   _cd2('EVIDENCE_TYPE_CD', '증빙 종류 코드', 'Evidence Type Code', '무엇을 보고 두 계정이 같은 사람의 것이라 했는지. 주민등록번호 뒷자리를 가리지 않은 서류는 받지 않는다 (C-338 A).', 'Y', ck='CK (값 목록), CK (테이블 수준)'),
+   _tx2('EVIDENCE_FILE_URL', '증빙 파일 경로', 'Evidence File URL', 500, '비공개 저장소의 무작위 파일 이름. 파일은 암호화해 둔다. 지우면 비운다 (CK).', ck='CK (테이블 수준)'),
+   ('EVIDENCE_FILE_HASH', '증빙 파일 해시', 'Evidence File Hash', 'BINARY(32)', 'Y', '', 'CK (테이블 수준)', '암호화하기 전 내용의 SHA-256. 요청 때 본 파일과 승인 때 본 파일이 같은지 본다. 파일을 지워도 남긴다.'),
+   _ts2('EVIDENCE_FILE_DELETED_AT', '증빙 파일 삭제 일시', 'Evidence File Deleted At', '기한 안에 지웠는지 본다.', ck='CK (테이블 수준)'),
    _cd2('MERGE_REASON_CD', '병합 사유 코드', 'Merge Reason Code', '중복 가입, 회원 이관, 기타.'), {'n': 'MERGE_REASON_DESC', 'p': 'MERGE_REASON_CN', 'ko': '병합 상세 사유', 'en': 'Merge Reason Content', 'cons': 'CK (테이블 수준)', 'desc': '관리자 경로이면 완료하기 전에 적는다 (CK).'},
    _ts2('REQUESTED_AT', '병합 신청 일시', 'Requested At', null='N'), _ad2('REQUESTED_BY_ADMIN_USER_ID', '요청 관리자 식별 번호', 'Requested By Administrator Identifier', ck='CK (테이블 수준)'),
    _ad2('APPROVED_BY_ADMIN_USER_ID', '승인 관리자 식별 번호', 'Approved By Administrator Identifier', '되돌릴 수 없는 처리라 다른 관리자가 확인한다.', 'CK (테이블 수준)')]),
@@ -106,6 +111,8 @@ _p2(X, 35, 'C-318 A, C-327 A, NS-125 A', [
   _ck2(X, 'REQUEST_PATH', '관리자 경로 ⇔ 요청 관리자. 회원 경로면 승인 관리자 없음', "(MERGE_REQUEST_PATH_CD = 'ADMIN') = (REQUESTED_BY_ADMIN_USER_ID IS NOT NULL) AND (MERGE_REQUEST_PATH_CD <> 'MEMBER' OR APPROVED_BY_ADMIN_USER_ID IS NULL)"),
   _ck2(X, 'APPROVAL', '승인 관리자는 요청 관리자와 다름. 완료했으면 관리자 경로이고, 승인 관리자와 상세 사유가 있고, 확인 방법이 로그인만은 아님 (C-337 B)', "(APPROVED_BY_ADMIN_USER_ID IS NULL OR (REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND APPROVED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID)) AND (MERGE_STATUS_CD <> 'COMPLETED' OR (MERGE_REQUEST_PATH_CD = 'ADMIN' AND ACCOUNT_VERIFICATION_METHOD_CD <> 'LOGIN' AND "
    "APPROVED_BY_ADMIN_USER_ID IS NOT NULL AND MERGE_REASON_CN IS NOT NULL))"),
+  _ck2(X, 'EVIDENCE', '증빙 종류와 해시는 함께 있거나 함께 비어 있음. 해시가 있으면 파일 경로와 삭제 일시 가운데 정확히 하나가 있음 (C-338 A)', "(EVIDENCE_TYPE_CD IS NULL) = (EVIDENCE_FILE_HASH IS NULL) AND (EVIDENCE_FILE_URL IS NOT NULL) + (EVIDENCE_FILE_DELETED_AT IS NOT NULL) = (EVIDENCE_FILE_HASH IS NOT NULL)"),
+  _ck2(X, 'COMPLETED_EVIDENCE', '완료면 증빙 해시와 없어지는 계정 확인 일시가 있음 (C-338 A)', "MERGE_STATUS_CD <> 'COMPLETED' OR (EVIDENCE_FILE_HASH IS NOT NULL AND SOURCE_ACCOUNT_VERIFIED_AT IS NOT NULL)"),
   _ck2(X, 'MERGED_AT', '완료 ⇔ 완료 일시', "(MERGE_STATUS_CD = 'COMPLETED') = (MERGED_AT IS NOT NULL)"),
   _ck2(X, 'FAILURE_REASON', '실패 ⇔ 실패 사유', "(MERGE_STATUS_CD = 'FAILED') = (FAILURE_REASON_CD IS NOT NULL)"),
   _ck2(X, 'EXTERNAL_CLEANUP', '외부 정리 완료 ⇔ 그 일시', "(EXTERNAL_CLEANUP_STATUS_CD = 'COMPLETED') = (EXTERNAL_CLEANUP_COMPLETED_AT IS NOT NULL)")],
@@ -214,6 +221,7 @@ _NEW2 = {
  'MERGE_REASON_CD': ('ACCOUNT_MERGE_REASON', '계정 병합 사유', 'Account Merge Reason', 'MBR_ACCOUNT_MERGE_HIST', [('DUPLICATE_SIGNUP', '중복 가입', 'Duplicate Signup'), ('MEMBER_TRANSFER', '회원 이관', 'Member Transfer'), ('OTHER', '기타', 'Other')]),
  'FAILURE_REASON_CD': ('ACCOUNT_MERGE_FAILURE_REASON', '계정 병합 실패 사유', 'Account Merge Failure Reason', 'MBR_ACCOUNT_MERGE_HIST', [('PAYMENT_IN_PROGRESS', '결제 진행 중', 'Payment In Progress'), ('SANCTION_REVIEW_PENDING', '제재 승인 대기', 'Sanction Review Pending'),
     ('DEPOSIT_PAYOUT_PENDING', '출금 진행 중', 'Deposit Payout Pending'), ('ACCOUNT_SUSPENDED', '전체 정지', 'Account Suspended'), ('OWNERSHIP_NOT_VERIFIED', '소유 미확인', 'Ownership Not Verified'), ('OTHER', '기타', 'Other')]),
+ 'EVIDENCE_TYPE_CD': ('ACCOUNT_MERGE_EVIDENCE_TYPE', '계정 병합 증빙 종류', 'Account Merge Evidence Type', 'MBR_ACCOUNT_MERGE_HIST', [('RESIDENT_REGISTRATION_ABSTRACT', '주민등록표 초본', 'Resident Registration Abstract'), ('BASIC_CERTIFICATE', '기본증명서', 'Basic Certificate'), ('OTHER', '기타', 'Other')]),
  'EXTERNAL_CLEANUP_STATUS_CD': ('EXTERNAL_CLEANUP_STATUS', '외부 정리 상태', 'External Cleanup Status', 'MBR_ACCOUNT_MERGE_HIST', [('NOT_REQUIRED', '대상 없음', 'Not Required'), ('IN_PROGRESS', '진행 중', 'In Progress'), ('COMPLETED', '완료', 'Completed')]),
  'IMAGE_SOURCE_CD': ('PROFILE_IMAGE_SOURCE', '프로필 이미지 출처', 'Profile Image Source', 'MBR_PROFILE_IMAGE', [('UPLOAD', '직접 올림', 'Upload'), ('SOCIAL', '소셜', 'Social')]),
  'FILE_SCAN_RESULT_CD': ('PROFILE_IMAGE_SCAN_RESULT', '프로필 이미지 파일 검사 결과', 'Profile Image Scan Result', 'MBR_PROFILE_IMAGE', [('PENDING', '대기', 'Pending'), ('PASSED', '통과', 'Passed'), ('BLOCKED', '악성', 'Blocked'), ('FAILED', '검사 실패', 'Failed')]),

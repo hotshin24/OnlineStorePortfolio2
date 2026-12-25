@@ -14,7 +14,7 @@ def counts():
 try:
     fs = sorted(VN.vfiles(), key=no); er = [(os.path.basename(f), e) for f in fs if no(f) < START for e in load(f)[:2]]; say(f'V{START - 1}까지 오류 0', not er, er)
     sql, n, _w, _m, _l = VN.rows_sql(TS.migration_columns(VN.MIG)); e = m.run(sql, force=True)[1]; print(f'  먼저 넣은 자료: {n}문 가운데 {len(e)}문은 뒤 파일의 칸이나 값이라 아직 못 넣음', flush=True)
-    m.run('DELETE FROM PRM_DISPLAY_EXCEPTION WHERE DISPLAY_CATEGORY_ID IS NOT NULL;')   # V290 전에는 메뉴 번호가 든 행이 있을 수 없다. 있으면 V290이 멈춘다 (예시 자료는 마지막 판의 모양)
+    m.run('DELETE FROM PRM_DISPLAY_EXCEPTION WHERE DISPLAY_CATEGORY_ID IS NOT NULL; SET FOREIGN_KEY_CHECKS = 0; DELETE FROM SCM_PURCHASE_ORDER_LINE WHERE FABRIC_ID IS NOT NULL; SET FOREIGN_KEY_CHECKS = 1;')   # V290 전에는 메뉴 번호가, V296 전에는 원단 번호가 든 행이 있을 수 없다. 있으면 V290이 멈춘다 (예시 자료는 마지막 판의 모양)
     BIG = 1_000_000   # 접속 기록은 가장 빨리 느는 표라 값 규칙을 바꾸는 시간을 잰다
     e = m.run(f"SET SESSION cte_max_recursion_depth = {BIG + 1}; INSERT INTO SYS_PII_ACCESS_LOG (ACCESSED_AT, ADMIN_USER_ID, ACCESS_IP, ACCESS_TYPE_CD, SCREEN_FUNCTION_CD, ACCESS_REASON_CD, SUBJECT_TYPE_CD, SUBJECT_REF_VAL, RESULT_CD, CREATED_BY_TYPE_CD, CREATED_BY) "
               f"WITH RECURSIVE k (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < {BIG}) SELECT TIMESTAMP '2026-12-01 00:00:00' + INTERVAL n SECOND, 7, '10.0.0.1', 'VIEW', 'MBR_MEMBER', 'CUSTOMER_INQUIRY', 'MEMBER', n % 1000 + 1, 'SUCCESS', 'ADMIN', '7' FROM k;")[1]; say(f'접속 기록 {BIG:,}행 준비', not e, e)

@@ -72,6 +72,24 @@
                  GROUP BY o.ORDER_ID, o.GRADE_DISCOUNT_AMT
                 HAVING o.GRADE_DISCOUNT_AMT &lt;&gt; SUM(d.ITEM_GRADE_DISCOUNT_AMT)
             </when>
+            <!-- 주문 임직원 할인 = 주문 상품 임직원 할인 합 (OC-156 A) -->
+            <when test="rule == 'EMPLOYEE_DISCOUNT_SUM'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                  JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                 GROUP BY o.ORDER_ID, o.EMPLOYEE_DISCOUNT_AMT
+                HAVING o.EMPLOYEE_DISCOUNT_AMT &lt;&gt; SUM(d.ITEM_EMPLOYEE_DISCOUNT_AMT)
+            </when>
+            <!-- 임직원 한도의 예약·사용 = 그 한도로 산 주문 상품의 합. 끝난 수량의 몫은 돌려준 것이다 (회원 C-313 A) -->
+            <when test="rule == 'EMPLOYEE_LIMIT_BALANCE'">
+                SELECT CONCAT('MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT:', l.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID) AS K FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT l
+                  LEFT JOIN (SELECT d.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID,
+                                    SUM(IF(o.ORDER_STATUS_CD = 'PAYMENT_PENDING', d.ITEM_EMPLOYEE_DISCOUNT_AMT, 0)) AS RESERVED,
+                                    SUM(IF(o.ORDER_STATUS_CD IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED'), 0,
+                                           d.ITEM_EMPLOYEE_DISCOUNT_AMT - FLOOR(d.ITEM_EMPLOYEE_DISCOUNT_AMT * (d.CANCELED_QTY + d.RETURNED_QTY) / d.ORDER_QTY))) AS USED
+                               FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+                              WHERE d.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID IS NOT NULL GROUP BY d.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID) x ON x.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = l.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID
+                 WHERE l.RESERVED_DISCOUNT_AMT &lt;&gt; COALESCE(x.RESERVED, 0) OR l.USED_DISCOUNT_AMT &lt;&gt; COALESCE(x.USED, 0)
+            </when>
             <!-- 주문 상품 결제 분담액 = 상품 금액 − (할인 + 구매 적립금 + 기타 적립금 + 예치금) (6-1 A, OC-157 A, OC-231 A) -->
             <when test="rule == 'ITEM_PAYMENT_AMT'">
                 SELECT CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID

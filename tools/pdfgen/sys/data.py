@@ -523,7 +523,7 @@ CODES = {
   ('PRD_SKU', '상품 SKU', 'Product SKU', 'SKU 판매 상태, 신규 예약 중지·재개 (상품 PC-140 A). 보관: 원래 행과 같이. 마스터를 지우지 않으므로 이력도 지우지 않는다. 승인 전 삭제된 스타일(과 그 컬러·SKU)의 이력만 삭제 + 1년 뒤 일 배치가 지운다 (SY-74 A)'),
   ('PRD_STYLE_DISPLAY_CONTENT_HIST', '상품 표시 내용 이력', 'Product Display Content History', '표시 내용 검수 상태 (상품 PC-201 A). 표시 내용 이력이 승인 근거로 스타일 대상 행을 FK로 가리킴 (SY-3 A). 보관: 원래 행과 같이, 표시 내용 이력 삭제 배치(최소 보존 일시 경과)가 같은 트랜잭션에서 표시 내용 이력 행 → 그 행 대상 상태 이력 순으로 지운다. 스타일 대상 승인 행은 SY-74 A로 지우지 않아 FK 오류가 없다 (SY-75 A)'),
   ('INV_INBOUND_PLAN', '입고 예정', 'Inbound Plan', '입고 차수 신규 예약 중지 (재고 IC-442 A). 보관: 원래 행과 같이, 입고 예정 삭제 배치(종료 + 5년, 가리키는 행 없을 때)가 같은 트랜잭션에서 함께 지운다 (SY-76 A)'),
-  ('MBR_MEMBER_ELIGIBILITY', '회원 자격·실적', 'Member Eligibility', '특수 자격 승인 상태 `QUALIFICATION_APPROVAL_STATUS_CD`. 2차'),
+  ('MBR_MEMBER_ELIGIBILITY', '회원 자격·실적', 'Member Eligibility', '특수 자격 승인 상태 `QUALIFICATION_APPROVAL_STATUS_CD`, 임직원 자격 `EMPLOYEE_YN` (C-351 A). 2차'),
   ('INV_FREEBIE_STOCK', '사은품 현재고', 'Freebie Stock', '증정 운영 상태 (재고 IC-382~IC-395). 2차'),
   ('INV_MONTHLY_CLOSING', '재고 월 마감', 'Monthly Stock Closing', '월 마감 상태와 정정. 10년 보존 (재고 IC-256 A). 2차'),
   ('PRM_CAMPAIGN', '캠페인', 'Campaign', '캠페인 상태 `CAMPAIGN_STATUS_CD` (프로모션 PM-170 A). 보관: 원래 행과 같이. 2차'),
@@ -557,7 +557,8 @@ CODES = {
   ('SCM_DISPOSAL_WORK', '창고 처분 작업', 'Disposal Work', '처분 상태, 승인 대기·반려 포함 (창고 WC-140 B). 보관은 정산 장부 기간. 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_SET_WORK', '창고 세트 작업', 'Set Breakdown and Assembly Work', '세트 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('MBR_ACCOUNT_MERGE_HIST', '회원 계정 병합 이력', 'Member Account Merge History', '병합 상태 `MERGE_STATUS_CD` (회원 C-318 A). 보관: 원래 행과 같이. 2차'),
-  ('MBR_PROFILE_IMAGE', '회원 프로필 이미지', 'Member Profile Image', '심사 상태 `INSPECTION_STATUS_CD` (회원 C-320 A). 보관: 원래 행과 같이. 2차')),
+  ('MBR_PROFILE_IMAGE', '회원 프로필 이미지', 'Member Profile Image', '심사 상태 `INSPECTION_STATUS_CD` (회원 C-320 A). 보관: 원래 행과 같이. 2차'),
+  ('MBR_EMPLOYEE_ELIGIBILITY_TERMINATION', '임직원 자격 종료', 'Employee Eligibility Termination', '종료 상태 `TERMINATION_STATUS_CD` (회원 C-351 A). 보관: 원래 행과 같이. 2차')),
  'CHANGE_CHANNEL_CD': vals(('SCREEN', '화면', 'Screen', '고객·관리자 화면 저장. 누가 바꿨는지는 행위자 유형'), ('BATCH', '배치', 'Batch', '배치가 지정 항목을 바꾼 경우 (캐시는 기록하지 않음, 26-2)'),
                            ('API', 'API', 'API', '외부 연동·웹훅이 바꾼 경우')),
  'ACTION_TYPE_CD': vals(('CREATE', '등록', 'Create', ''), ('UPDATE', '수정', 'Update', '내용 수정. 상태 코드만 바꾸거나 상태와 내용을 함께 바꾸면 `STATUS_CHANGE` (SY-37 B)'),
@@ -873,9 +874,10 @@ _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_AC
 # 구현 설정값을 [예]로 (2026-12-13 CM-40 A): 목적 → (유효 시간 분, 설명 끝 문장). 시도 한도는 두 목적 모두 5회
 _VEX = {'ADMIN_LOGIN': ('3', '. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'), 'EMAIL_CHANGE': ('10', '. 값은 구현 IM-245 A 설정값 [예] (CM-40 A)')}
 # 2차 목적 3개의 유효 시간 (CM-58 A). 다시 받으면 앞 번호는 무효이고, 틀린 횟수는 다시 받아도 이어서 센다 (12-25 조건)
+_PK = {'GUEST_ORDER_PASSWORD_RESET': 'GUEST_ORDER_PASSWORD'}   # NS-128 A: 공통코드 50자를 넘어 정책값 이름에서만 끝의 RESET을 뺀다. 인증 목적 값은 그대로
 _VE2 = {'REFUND_ACCOUNT_ONE_WON': '10', 'GIFT_RECIPIENT': '5', 'GUEST_ORDER_PASSWORD_RESET': '5'}
-POLICY = ([(f'VERIFICATION_VALID_PERIOD_{c}', f'{k} 인증번호 유효 시간' if c in _VEX else f'인증번호 유효 시간 ({k})', f'Verification Expiry ({e})', _VEX.get(c, (_VE2.get(c, ''), ''))[0], c in _VEX, 'MINUTE', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A' + ('' if c in _VEX else ', CM-58 A'), '발급 일시 + 이 값 = 만료 일시' + _VEX.get(c, ('', ''))[1], ph) for c, k, e, ph in _VP]
-          + [(f'VERIFICATION_ATTEMPT_LIMIT_{c}', f'{k} 인증번호 확인 시도 한도' if c in _VEX else f'인증 시도 한도 ({k})', f'Verification Attempt Limit ({e})', '5', c in _VEX, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A, SY-17 A' + ('' if c in _VEX else ', CM-58 A'), '발급 때 행에 복사' + _VEX.get(c, ('', '. 다시 받아도 틀린 횟수를 0으로 되돌리지 않는다'))[1], ph) for c, k, e, ph in _VP]
+POLICY = ([(f'VERIFICATION_VALID_PERIOD_{_PK.get(c, c)}', f'{k} 인증번호 유효 시간' if c in _VEX else f'인증번호 유효 시간 ({k})', f'Verification Expiry ({e})', _VEX.get(c, (_VE2.get(c, ''), ''))[0], c in _VEX, 'MINUTE', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A' + ('' if c in _VEX else ', CM-58 A'), '발급 일시 + 이 값 = 만료 일시' + _VEX.get(c, ('', ''))[1], ph) for c, k, e, ph in _VP]
+          + [(f'VERIFICATION_ATTEMPT_LIMIT_{_PK.get(c, c)}', f'{k} 인증번호 확인 시도 한도' if c in _VEX else f'인증 시도 한도 ({k})', f'Verification Attempt Limit ({e})', '5', c in _VEX, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A, SY-17 A' + ('' if c in _VEX else ', CM-58 A'), '발급 때 행에 복사' + _VEX.get(c, ('', '. 다시 받아도 틀린 횟수를 0으로 되돌리지 않는다'))[1], ph) for c, k, e, ph in _VP]
           + [('VERIFICATION_RESEND_MIN_INTERVAL', '인증번호 다시 보내기 최소 간격', 'Verification Resend Min Interval', '60', True, 'SECOND', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '같은 수신처 해시의 마지막 행 생성 일시부터. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)', '1차'),
              ('VERIFICATION_DAILY_SEND_LIMIT', '수신처별 하루 인증번호 발송 한도', 'Verification Daily Send Limit', '20', True, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '최근 24시간 행 수. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)', '1차'),
              ('VERIFICATION_CODE_RETENTION_PERIOD', '인증번호 보관 기간', 'Verification Row Retention', '7', False, 'DAY', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-19 A, SY-77 A', '사용·무효·만료 뒤', '1차'),
@@ -934,6 +936,7 @@ LATE_VALS13 = [('STATUS_HIST_TARGET', 'PRM_CAMPAIGN'), ('RETIRED_KEY_TYPE', 'CAM
 LATE_VALS14 = [('STATUS_HIST_TARGET', 'SCM_VENDOR_RETURN'), ('STATUS_HIST_TARGET', 'SCM_SUPPLIER_BANK_ACCOUNT'), ('EXTERNAL_VENDOR_TYPE', 'CARGO_INSURER'), ('STATUS_HIST_TARGET', 'SCM_CARGO_LOSS_CLAIM')]  # 2026-12-25 WC-411 A, WC-428 C: 늦은 블록 12 (105901~105940)
 LATE_VALS15 = [('STATUS_HIST_TARGET', 'PAY_RECONCILIATION_MISMATCH'), ('STATUS_HIST_TARGET', 'PAY_DEPOSIT_PAYOUT_REQUEST'), ('STATUS_HIST_TARGET', 'MBR_SANCTION')]  # 2026-12-25 결제 2차 확정 (PYC-234 A, PYC-237 A): 늦은 블록 11에서 데이터 변경 대상 DCT_LATE13 뒤(105236~)
 LATE_VALS16 = [('STATUS_HIST_TARGET', 'MBR_ACCOUNT_MERGE_HIST'), ('STATUS_HIST_TARGET', 'MBR_PROFILE_IMAGE')]  # 2026-12-25 회원 2차 확정 (C-318 A, C-320 A): 2번이 나눈 106401~106600의 끝 106581~106600
+LATE_VALS17 = {('STATUS_HIST_TARGET', 'MBR_EMPLOYEE_ELIGIBILITY_TERMINATION'): 106674}  # 회원 C-351 A (2026-12-25), 번호는 2번이 줌
 LATE_VALS12 = [('ADMIN_ACTION_TYPE', 'DATA_EXPORT')]  # 2026-12-15 구현 IM-509 A 넘김: 늦은 블록 9에서 데이터 변경 대상 DCT_LATE10 뒤(104698)
 
 # 차수 (SY-25 A, SY-27 A)
@@ -943,7 +946,7 @@ PHASE_COL = {}
 CODE_PHASE = {('TARGET_TABLE_NM', t): '2차' for t in ('MBR_MEMBER_ELIGIBILITY', 'INV_FREEBIE_STOCK', 'INV_MONTHLY_CLOSING')}
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'CLAIM_NO'): '2차', ('VENDOR_TYPE_CD', 'REPAIR_SHOP'): '2차'})  # SY-50 A, SY-51 A
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'PROMOTION_NO'): '2차'})  # SY-52 A
-CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for _g, t in LATE_VALS16})
+CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for _g, t in list(LATE_VALS16) + list(LATE_VALS17)})
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'CAMPAIGN_NO'): '2차', ('RETIRED_KEY_TYPE_CD', 'COUPON_PACK_NO'): '2차', ('TARGET_TABLE_NM', 'PRM_CAMPAIGN'): '2차', ('TARGET_TABLE_NM', 'MBR_SANCTION'): '2차', ('TARGET_TABLE_NM', 'PAY_RECONCILIATION_MISMATCH'): '2차', ('TARGET_TABLE_NM', 'PAY_DEPOSIT_PAYOUT_REQUEST'): '2차'})  # PM-170 A, PM-181 A
 CODE_PHASE.update({k: '2차' for k in [('RETIRED_KEY_TYPE_CD', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
                    + [('TARGET_TABLE_NM', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
@@ -986,3 +989,4 @@ CODE_PHASE.update({('TARGET_TABLE_NM', t): '4차' for t in ('SCM_VENDOR_RETURN',
 # 검색어 기록 (검색-임시 A, 2026-12-25)
 exec(compile(open(_os2.path.join(_os2.path.dirname(_os2.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))
 GROUP_NAME['SORT_METHOD_CD'] = 'SEARCH_SORT_METHOD'
+exec(compile(open(_os2.path.join(_os2.path.dirname(_os2.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'sys/phase2.py', 'exec'))  # 2차: 증빙 보관 연장 (C-343 A)

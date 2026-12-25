@@ -6,7 +6,7 @@
 # 컬럼 없는 그룹: 데이터 변경 대상 DATA_CHANGE_TARGET과 기록 방식 DATA_CHANGE_RECORD_MODE(SY-6 A), 시스템 정책 SYSTEM_POLICY(CM-15 A 형식).
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import LATE_FIXED, T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, REUSE, GROUP_NAME, DATA_CHANGE_TARGET, DATA_CHANGE_RECORD_MODE, LATE_VALS, RETIRED_VALS, DCT_LATE, LATE_VALS2, DCT_LATE3, LATE_VALS3, DCT_LATE4, LATE_VALS5, DCT_LATE5, DCT_LATE13, LATE_VALS6, DCT_LATE6, LATE_VALS7, LATE_VALS8, LATE_VALS9, LATE_VALS10, LATE_VALS11, LATE_VALS12, LATE_VALS13, LATE_VALS14, LATE_VALS15, DCT_LATE7, DCT_LATE8, DCT_LATE9, DCT_LATE10, DCT_LATE11, DCT_LATE12, DCT_LATE14, LATE_VALS16
+from data import LATE_VALS17, LATE_FIXED, T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, REUSE, GROUP_NAME, DATA_CHANGE_TARGET, DATA_CHANGE_RECORD_MODE, LATE_VALS, RETIRED_VALS, DCT_LATE, LATE_VALS2, DCT_LATE3, LATE_VALS3, DCT_LATE4, LATE_VALS5, DCT_LATE5, DCT_LATE13, LATE_VALS6, DCT_LATE6, LATE_VALS7, LATE_VALS8, LATE_VALS9, LATE_VALS10, LATE_VALS11, LATE_VALS12, LATE_VALS13, LATE_VALS14, LATE_VALS15, DCT_LATE7, DCT_LATE8, DCT_LATE9, DCT_LATE10, DCT_LATE11, DCT_LATE12, DCT_LATE14, LATE_VALS16
 OUT = sys.argv[1]
 J = [json.load(open(p, encoding='utf-8')) for p in sys.argv[2:11]]
 MBR = J[0]
@@ -72,12 +72,17 @@ SYS_LAST_C = 102680
 g, c = SYS_FIRST_G, SYS_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
+SYS_P2_NEW = {'EXTENSION_REASON': (2256, 106661)}  # 회원 C-343 A (2026-12-25, 번호는 2번이 줌). 앞 그룹의 번호를 밀지 않게 따로 받는다
 for x in G:
+    if x[0] in SYS_P2_NEW:
+        GID[x[0]] = SYS_P2_NEW[x[0]][0]
+        for _n, v in enumerate(x[7]): CODEID[(x[0], v[0])] = SYS_P2_NEW[x[0]][1] + _n
+        continue
     if x[0] == 'SEARCH_SORT_METHOD':   # 검색-임시 A (2026-12-25): 9번의 3차 새 블록
         GID[x[0]] = 2175; CODEID.update({(x[0], v[0]): 106088 + k for k, v in enumerate(x[7])}); assert len(x[7]) == 2; continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[0], v[0]) in LATE_FIXED or (x[0], v[0]) in LATE_VALS or (x[0], v[0]) in LATE_VALS2 or (x[0], v[0]) in LATE_VALS3 or (x[0], v[0]) in LATE_VALS5 or (x[0], v[0]) in LATE_VALS6 or (x[0], v[0]) in LATE_VALS7 or (x[0], v[0]) in LATE_VALS8 or (x[0], v[0]) in LATE_VALS9 or (x[0], v[0]) in LATE_VALS10 or (x[0], v[0]) in LATE_VALS11 or (x[0], v[0]) in LATE_VALS12 + LATE_VALS13 + LATE_VALS14 + LATE_VALS15 + LATE_VALS16: continue
+        if (x[0], v[0]) in LATE_VALS17 or (x[0], v[0]) in LATE_FIXED or (x[0], v[0]) in LATE_VALS or (x[0], v[0]) in LATE_VALS2 or (x[0], v[0]) in LATE_VALS3 or (x[0], v[0]) in LATE_VALS5 or (x[0], v[0]) in LATE_VALS6 or (x[0], v[0]) in LATE_VALS7 or (x[0], v[0]) in LATE_VALS8 or (x[0], v[0]) in LATE_VALS9 or (x[0], v[0]) in LATE_VALS10 or (x[0], v[0]) in LATE_VALS11 or (x[0], v[0]) in LATE_VALS12 + LATE_VALS13 + LATE_VALS14 + LATE_VALS15 + LATE_VALS16: continue
         CODEID[(x[0], v[0])] = c; c += 1
     c += len(RETIRED_VALS.get(x[0], []))  # 뺀 값의 번호는 다시 쓰지 않는다 (SY-39 B)
 GID['DATA_CHANGE_TARGET'] = g; g += 1
@@ -216,6 +221,9 @@ assert not any(106581 <= x <= 106600 for x in _other), '다른 도메인 번호�
 for _i, k in enumerate(LATE_VALS16):
     assert k not in CODEID, k
     CODEID[k] = 106581 + _i
+for k, _i in LATE_VALS17.items():
+    assert k not in CODEID and _i not in _other, k
+    CODEID[k] = _i
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= SYS_LAST_C)

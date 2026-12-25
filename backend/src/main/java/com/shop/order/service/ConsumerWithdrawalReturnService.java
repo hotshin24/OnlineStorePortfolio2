@@ -236,7 +236,7 @@ public class ConsumerWithdrawalReturnService {
 
     /**
      * 회수하다 택배사가 잃어버린 수량을 환불한다 (클레임 CL-219 A). 회수를 끝냈을 때, 도착한 상품을 확인했을 때, 택배사가 배상을 인정했을 때 같은 트랜잭션에서 부른다.
-     * 신청 상품마다 한 번이고, 다음이 모두 맞을 때만 한다. 하나라도 아니면 아무것도 하지 않고 다음에 불릴 때 다시 본다.
+     * 신청 상품마다 한 번이고(심사에서 거절한 뒤 택배사가 인정해도 부른다), 다음이 모두 맞을 때만 한다. 하나라도 아니면 아무것도 하지 않고 다음에 불릴 때 다시 본다.
      * <ul>
      *   <li>회수가 끝났다. 끝나기 전에는 잃어버린 줄 안 상품이 다른 상자에서 나올 수 있다.</li>
      *   <li>창고에 온 수량의 반품 확인이 끝났다. 신청 상품의 검수 수량은 한꺼번에 정해지기 때문이다.</li>
@@ -247,7 +247,7 @@ public class ConsumerWithdrawalReturnService {
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void settleLosses(long orderItemId) {
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
-        for (var loss : claims.lossesToSettle(orderItemId)) refundLoss(orderItemId, loss.claimItemId, loss.confirmedLostQty, null, now);
+        for (var loss : claims.lossesToSettle(orderItemId)) refundLoss(orderItemId, loss.claimItemId, loss.confirmedLostQty, false, null, now);
     }
 
     /** 철회한 반품의 상품이 분실된 박스에 들어 있었다고 담당자가 정했을 때 (DC-271 A에 이은 답). 앞 신청은 철회로 끝났으므로 대리 신청을 새로 만들어 환불한다 */
@@ -258,10 +258,14 @@ public class ConsumerWithdrawalReturnService {
         long orderId = ((Number) mapper.findWithdrawalTarget(orderItemId).get("ORDER_ID")).longValue();
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
         long proxy = claims.requestForLoss(orderId, o.memberId, orderItemId, qty, now);
-        refundLoss(orderItemId, proxy, qty, basis, now);
+        refundLoss(orderItemId, proxy, qty, false, basis, now);
     }
 
-    private void refundLoss(long orderItemId, long claimItemId, int qty, String basis, LocalDateTime now) {
+    /** 택배사가 부인했지만 심사에서 받아들인 분실의 환불 (CL-220 A). 주문과 신청을 잠근 뒤 부른다 */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void refundReviewedLoss(long orderItemId, long claimItemId, int qty, LocalDateTime now) { refundLoss(orderItemId, claimItemId, qty, true, null, now); }
+
+    private void refundLoss(long orderItemId, long claimItemId, int qty, boolean reviewed, String basis, LocalDateTime now) {
         long orderId = ((Number) mapper.findWithdrawalTarget(orderItemId).get("ORDER_ID")).longValue();
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
         List<OrderShipmentItem> items = mapper.lockShipmentItems(orderId);
@@ -269,9 +273,10 @@ public class ConsumerWithdrawalReturnService {
         if (!Set.of("DELIVERED", "PURCHASE_CONFIRMED").contains(it.orderItemStatusCd) || qty > it.orderQty - it.canceledQty - it.returnedQty)
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "분실한 " + qty + "개를 환불할 수 없는 주문 상품입니다. 이미 반품되었는지 확인해 주세요.");
         WithdrawalQuote q = quote(o, items, it, 0, qty, claims.sellerFault(claimItemId) ? qty : 0, 0);
-        apply(o, items, it, qty, q, "회수 중 택배사 분실 환불 (수량 " + qty + ")", basis == null ? "" : " 판단 근거: " + basis.strip(), now);
+        apply(o, items, it, qty, q, (reviewed ? "오지 않은 반품 상품을 심사에서 받아들여 환불 (수량 " : "회수 중 택배사 분실 환불 (수량 ") + qty + ")", basis == null ? "" : " 판단 근거: " + basis.strip(), now);
         summary.resummarize(o, items);
-        refunds.createLostWithdrawal(orderItemId, claimItemId, q, now);
+        refunds.createLostWithdrawal(orderItemId, claimItemId, reviewed, q, now);
+        shipments.itemsChanged(List.of(orderItemId), now);
         claims.recordLoss(claimItemId, qty, now);   // 환불 금액이 앞 회차를 이 표에서도 읽으므로 환불 뒤에 적는다
         shipments.itemsChanged(List.of(orderItemId), now);   // 클레임에 적은 뒤에: 상품평 적립이 회사 잘못의 반품인지를 클레임에서 읽는다 (D23-61)
     }

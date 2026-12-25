@@ -4,12 +4,19 @@ import org.springframework.http.HttpStatus;
 
 /** API 오류 응답의 code 값과 HTTP 상태. */
 public enum ErrorCode {
+    TASTE_NOT_OPEN(HttpStatus.CONFLICT),                   // 개인화를 켤 때 보일 글이 아직 없음 (3차, C-407 A)
+    TASTE_TERMS_CHANGED(HttpStatus.CONFLICT),              // 화면이 보여 준 글이 지금 것과 다름 (3차, C-407 A)
+    STOCK_MONTH_CLOSED(HttpStatus.CONFLICT),               // 마감한 달의 날짜로 재고 원장을 넣으려 함 (2차, IC-250 A)
+    STOCK_CLOSING_NOT_ALLOWED(HttpStatus.CONFLICT),        // 월 마감 상태를 바꿀 수 없음. problems 칸에 까닭 (2차, 8-2 C)
     POINT_USE_DISABLED(HttpStatus.CONFLICT),        // 적립금 쓰기가 꺼져 있음 (shop.order.point-use-enabled)
     POINT_USE_LIMIT(HttpStatus.BAD_REQUEST),        // 상품 금액보다 많이 쓰려 함. maxPointAmt
     POINT_NOT_ENOUGH(HttpStatus.CONFLICT),          // 쓸 수 있는 적립금이 모자람. availableAmt (2차 적립금)
     POINT_IN_USE(HttpStatus.CONFLICT),              // 결제가 끝나지 않은 주문이 적립금을 쓰고 있어 계정을 합칠 수 없음
     POINT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),  // 같은 요청 번호로 다른 금액
     POINT_APPROVAL_REQUIRED(HttpStatus.CONFLICT),   // 관리자 지급에 다른 관리자의 승인이 필요함 (PYC-230 A)
+    DEPOSIT_NOT_ENOUGH(HttpStatus.CONFLICT),        // 쓸 수 있는 예치금이 모자람. availableAmt (2차 예치금)
+    DEPOSIT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT), // 같은 요청 번호로 다른 금액
+    DEPOSIT_APPROVAL_REQUIRED(HttpStatus.CONFLICT), // 예치금 조정은 언제나 다른 관리자의 승인이 필요함 (AD-60 수정 A)
 
     ROW_VERSION_CONFLICT(HttpStatus.CONFLICT),          // 행 버전 충돌
     LOCK_CONFLICT_RETRY(HttpStatus.CONFLICT),           // 교착·잠금 대기 초과가 다시 시도 뒤에도 남음. 같은 요청(요청 키)으로 다시 보내면 안전 (구현 IM-974 A)
@@ -246,6 +253,13 @@ public enum ErrorCode {
     MEMBER_GRADE_CHANGED(HttpStatus.CONFLICT),             // 화면에서 본 뒤 등급이 먼저 바뀜, 수동 등급이 아님 (IM-675 A)
     ADMIN_EXPORT_TOO_LARGE(HttpStatus.BAD_REQUEST),        // 결제·환불·출고 엑셀이 10,000행을 넘음 (IM-650 A)
     ADMIN_QUERY_INVALID(HttpStatus.BAD_REQUEST),           // 검색 조건·기간·쪽 번호가 틀리거나 기간 상한(설정값 shop.admin.query.*)을 넘음 (IM-317 A·IM-318 A)
+    EXHIBITION_AUDIENCE_ONLY(HttpStatus.FORBIDDEN),        // 대상 회원 전용 기획전
+    EXHIBITION_TAG_DISCOUNT(HttpStatus.CONFLICT),          // 태그로 여는 기획전에 할인 정책 (태그로 가격을 다르게 하지 않는다)
+    CONSENT_TERMS_CHANGED(HttpStatus.CONFLICT),            // 화면이 보여 준 동의 글과 지금의 글이 다름
+    MEMBER_TAG_NOT_FOUND(HttpStatus.NOT_FOUND),            // 회원 태그 (C-401 A)
+    MEMBER_TAG_CODE_DUPLICATE(HttpStatus.CONFLICT),
+    MEMBER_TAG_ALREADY_ASSIGNED(HttpStatus.CONFLICT),
+    MEMBER_TAG_NOT_ASSIGNABLE(HttpStatus.CONFLICT),        // 조건으로만 붙는 태그, 멈춘 태그, 정상이 아닌 회원
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없는 회원번호 (IM-319 A)
     ACCESS_LOG_FAILED(HttpStatus.INTERNAL_SERVER_ERROR),  // 개인정보 접속 기록을 남기지 못해 조회를 실패로 돌림 (IM-320 A)
     // 배치 운영 (IM-429 A~IM-436 A, 배치 BT-57 A)
@@ -352,6 +366,7 @@ public enum ErrorCode {
     PICKUP_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 회수 수량·박스 구성·일시·까닭이 틀림
     PICKUP_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 회수 상태에서 할 수 없음
     PICKUP_BOXES_REQUIRED(HttpStatus.CONFLICT),            // 택배사 답에 박스 구성이 없어 박스마다 담은 상품을 다시 받아야 함
+    PICKUP_DISABLED(HttpStatus.CONFLICT),                  // 새 회수 요청이 꺼져 있음 (shop.pickup.create-enabled)
     PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 정책값이 없어 아직 할 수 없는 처리
     RETURN_REASON_FIXED(HttpStatus.CONFLICT),              // 이미 그 사유로 일부를 환불한 신청 상품의 확정 사유를 바꾸려 함 (대기-53)
     RETURN_LOST_REFUNDED(HttpStatus.CONFLICT),             // 분실로 이미 환불한 수량이 있는 상품의 반품 확인. 속성 lostRefundedQty를 확인 표시로 다시 보내면 저장 (D23-40)
@@ -426,6 +441,17 @@ public enum ErrorCode {
     RECEIPT_QTY_EXCEEDED(HttpStatus.CONFLICT),             // 예정보다 많이 받거나 받은 것보다 많이 검수함
     PRODUCT_ALERT_NOT_SOLD_OUT(HttpStatus.CONFLICT),       // 재입고 알림: 지금 살 수 있거나 아직 팔지 않는 사이즈 (3차)
     PRODUCT_ALERT_ALREADY_ON_SALE(HttpStatus.CONFLICT),    // 발매 알림: 이미 판매를 시작한 컬러 (3차)
+    MERGE_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 병합 신청이 없음 (2차)
+    MERGE_NOT_ALLOWED(HttpStatus.CONFLICT),                // 지금은 합칠 수 없음. reason 칸에 까닭 (C-317 A, C-327 A, C-337 B)
+    MERGE_EVIDENCE_INVALID(HttpStatus.BAD_REQUEST),        // 병합 증빙의 종류, 크기, 가리지 않은 주민등록번호 (C-338 A)
+    MERGE_PREVIEW_CHANGED(HttpStatus.CONFLICT),            // 미리 본 것과 지금이 다름. 다시 보고 승인 (C-327 A, C-337 B)
+    WISHLIST_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND),         // 찜하지 않은 상품의 가격 알림 (C-406 A)
+    PRICE_ALERT_NOT_AVAILABLE(HttpStatus.CONFLICT),        // 찜할 때의 값을 몰라 가격 알림을 켤 수 없음
+    MARKETING_CONSENT_REQUIRED(HttpStatus.CONFLICT),       // 이메일 광고 수신 동의가 먼저 필요함
+    UNSUBSCRIBE_LINK_INVALID(HttpStatus.BAD_REQUEST),      // 수신거부 링크가 끝났거나 맞지 않음 (C-268 A)
+    CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND),             // 장바구니에 없거나 남의 줄 (2차)
+    CART_FULL(HttpStatus.CONFLICT),                        // 장바구니 줄 수가 한도에 닿음. limit 칸에 한도 (2차)
+    CART_QTY_EXCEEDED(HttpStatus.CONFLICT),                // 한 상품의 수량이 한도를 넘음. limit 칸에 한도 (2차)
     PRODUCT_ALERT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),     // 재입고 신청이 회원당 한도에 닿음. limit 칸에 한도 (3차)
     // 회원 제재 (2차 회원, C-314 A, C-315 A)
     SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND),              // 회원이나 제재가 없음

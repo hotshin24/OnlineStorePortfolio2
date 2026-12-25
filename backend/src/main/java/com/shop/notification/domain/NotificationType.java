@@ -25,6 +25,9 @@ public enum NotificationType {
     PAY_ABNORMAL_APPROVAL_CANCELED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),
     PAY_REFUND_COMPLETED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),   // 알림 NT-60 A, 구현 IM-407 A
     CLM_REASON_CHANGED(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 관리자가 반품 사유를 바꿔 확정함 (클레임 대기-53 A, NS-126 A)
+    CLM_PICKUP_EXPIRY_NOTICE(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 회수 기한 3일 전 (CL-216 A, DC-279 A)
+    CLM_REJECTED(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 오지 않은 상품의 반품을 거절함. 까닭과 이의를 내는 방법 (CL-220 A)
+    CLM_WITHDRAWN(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 회수 기한이 지나 신청이 끝남 (CL-216 A)
     PAY_REFUND_ACCOUNT_REQUEST(false, List.of("ALIMTALK", "LMS", "EMAIL"), 3, null, false, false),
     ORD_RESALE_HOLD_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림 NT-69, 구현 IM-853 C
     ORD_SUPPLY_DEADLINE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림 NT-64 A, 구현 IM-603 A
@@ -42,6 +45,7 @@ public enum NotificationType {
     MBR_AD_CONSENT_RESULT(false, List.of("ALIMTALK", "LMS", "EMAIL"), 4, 60, true, true),
     // 상품 알림 (3차, 회원 C-402 A). 앱 푸시가 없어 알림톡만, 대체 문자 템플릿도 아직 없다. 보내기는 shop.member.product-alert.send-enabled로 켠다
     MBR_RESTOCK(false, List.of("ALIMTALK"), 6, null, true, false),
+    MBR_WISH_PRICE_DROP(true, List.of("EMAIL"), 7, null, true, false),   // 찜 가격 인하 (C-406 조건부 A). 광고. 스위치가 N이면 만들지 않는다
     MBR_LAUNCH(false, List.of("ALIMTALK"), 6, null, true, false),
     SYS_PII_BREACH_NOTICE(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, false, true);
 

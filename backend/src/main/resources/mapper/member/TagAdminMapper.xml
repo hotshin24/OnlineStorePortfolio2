@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.member.tag.TagAdminMapper">
+    <sql id="tag">t.TAG_ID, t.TAG_CD, t.TAG_NM, t.TAG_TYPE_CD, t.TAG_DESC, t.TAG_ASSIGNMENT_METHOD_CD, t.ASSIGNMENT_RULE_JSON, t.ASSIGNMENT_RULE_VER, t.DEFAULT_VALID_DAY_CNT, t.RESPONSIBLE_ADMIN_USER_ID, t.USE_YN, t.STOP_REASON_CN, t.ROW_VER</sql>
+
+    <select id="findTags" resultType="com.shop.member.tag.TagAdminMapper$TagRow">
+        SELECT <include refid="tag"/>, a.ADMIN_NM AS RESPONSIBLE_ADMIN_USER_NM,
+               (SELECT COUNT(*) FROM MBR_MEMBER_TAG mt WHERE mt.TAG_ID = t.TAG_ID AND mt.RELEASED_AT IS NULL) AS OPEN_MEMBER_CNT
+          FROM MBR_TAG t LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = t.RESPONSIBLE_ADMIN_USER_ID
+         WHERE t.DELETED_AT IS NULL <if test="tagId != null">AND t.TAG_ID = #{tagId}</if>
+         ORDER BY t.USE_YN DESC, t.TAG_ID
+    </select>
+    <select id="lockTag" resultType="com.shop.member.tag.TagAdminMapper$TagRow">SELECT <include refid="tag"/> FROM MBR_TAG t WHERE t.TAG_ID = #{tagId} AND t.DELETED_AT IS NULL FOR UPDATE</select>
+    <select id="lockTagShared" resultType="com.shop.member.tag.TagAdminMapper$TagRow">SELECT <include refid="tag"/> FROM MBR_TAG t WHERE t.TAG_ID = #{tagId} AND t.DELETED_AT IS NULL FOR SHARE</select>
+    <insert id="insertTag" useGeneratedKeys="true" keyProperty="tagId">
+        INSERT INTO MBR_TAG (TAG_CD, TAG_NM, TAG_TYPE_CD, TAG_DESC, TAG_ASSIGNMENT_METHOD_CD, ASSIGNMENT_RULE_JSON, ASSIGNMENT_RULE_VER, DEFAULT_VALID_DAY_CNT, RESPONSIBLE_ADMIN_USER_ID, USE_YN,
+                             CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{tagCd}, #{tagNm}, #{tagTypeCd}, #{tagDesc}, #{tagAssignmentMethodCd}, #{assignmentRuleJson}, #{assignmentRuleVer}, #{defaultValidDayCnt}, #{responsibleAdminUserId}, 'Y',
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <!-- 코드, 유형, 방식은 바꾸지 않는다: 응대 태그를 행사 태그로 바꿔 기획전에 쓰는 길을 막는다 -->
+    <update id="updateTag">
+        UPDATE MBR_TAG SET TAG_NM = #{tagNm}, TAG_DESC = #{tagDesc}, ASSIGNMENT_RULE_JSON = #{assignmentRuleJson}, ASSIGNMENT_RULE_VER = #{assignmentRuleVer}, DEFAULT_VALID_DAY_CNT = #{defaultValidDayCnt},
+               RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId}, USE_YN = #{useYn}, STOP_REASON_CN = #{stopReasonCn}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE TAG_ID = #{tagId} AND ROW_VER = #{rowVer}
+    </update>
+    <select id="isActiveAdmin" resultType="boolean">SELECT COUNT(*) &gt; 0 FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD = 'ACTIVE'</select>
+    <select id="categoryExists" resultType="boolean">SELECT COUNT(*) &gt; 0 FROM PRD_CATEGORY WHERE CATEGORY_PATH_KEY_VAL = #{path} AND DELETED_AT IS NULL</select>
+    <select id="brandExists" resultType="boolean">SELECT COUNT(*) &gt; 0 FROM PRD_BRAND WHERE BRAND_CD = #{cd} AND DELETED_AT IS NULL</select>
+    <select id="seasonExists" resultType="boolean">SELECT COUNT(*) &gt; 0 FROM PRD_SEASON WHERE SEASON_CD = #{cd} AND DELETED_AT IS NULL</select>
+
+    <select id="findMemberId" resultType="long">SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = #{memberNo}</select>
+    <select id="isActiveMember" resultType="boolean">SELECT COUNT(*) &gt; 0 FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} AND MEMBER_STATUS_CD = 'ACTIVE'</select>
+    <select id="findAssignments" resultType="com.shop.member.tag.TagAdminMapper$AssignmentRow">
+        SELECT mt.MEMBER_TAG_ID, mt.TAG_ID, t.TAG_CD, t.TAG_NM, t.TAG_TYPE_CD, mt.TAG_ASSIGNMENT_METHOD_CD, mt.ASSIGNED_AT, a.ADMIN_NM AS ASSIGNED_BY_ADMIN_USER_NM, mt.ASSIGNMENT_REASON_CN,
+               mt.ASSIGNMENT_RULE_VER, mt.ASSIGNMENT_BASIS_JSON, mt.VALID_UNTIL_AT, mt.RELEASED_AT, mt.TAG_RELEASE_REASON_CD, r.ADMIN_NM AS RELEASED_BY_ADMIN_USER_NM
+          FROM MBR_MEMBER_TAG mt JOIN MBR_TAG t ON t.TAG_ID = mt.TAG_ID LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = mt.ASSIGNED_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER r ON r.ADMIN_USER_ID = mt.RELEASED_BY_ADMIN_USER_ID
+         WHERE mt.MEMBER_ID = #{memberId} ORDER BY mt.RELEASED_AT IS NOT NULL, mt.MEMBER_TAG_ID DESC LIMIT 200
+    </select>
+    <select id="hasOpen" resultType="boolean">SELECT COUNT(*) &gt; 0 FROM MBR_MEMBER_TAG WHERE MEMBER_ID = #{memberId} AND TAG_ID = #{tagId} AND RELEASED_AT IS NULL</select>
+    <insert id="insertManual" useGeneratedKeys="true" keyProperty="memberTagId">
+        INSERT INTO MBR_MEMBER_TAG (MEMBER_ID, TAG_ID, TAG_ASSIGNMENT_METHOD_CD, ASSIGNED_AT, ASSIGNED_BY_ADMIN_USER_ID, ASSIGNMENT_REASON_CN, VALID_UNTIL_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{tagId}, 'MANUAL', #{assignedAt}, #{adminUserId}, #{assignmentReasonCn}, #{validUntilAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <select id="lockAssignment" resultType="com.shop.member.tag.TagAdminMapper$AssignmentRow">
+        SELECT MEMBER_TAG_ID, TAG_ID, TAG_ASSIGNMENT_METHOD_CD, RELEASED_AT FROM MBR_MEMBER_TAG WHERE MEMBER_TAG_ID = #{memberTagId} AND MEMBER_ID = #{memberId} FOR UPDATE
+    </select>
+    <update id="releaseByAdmin">
+        UPDATE MBR_MEMBER_TAG SET RELEASED_AT = #{at}, TAG_RELEASE_REASON_CD = 'ADMIN', RELEASED_BY_ADMIN_USER_ID = #{adminUserId},
+               UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
+         WHERE MEMBER_TAG_ID = #{id} AND RELEASED_AT IS NULL
+    </update>
+</mapper>
