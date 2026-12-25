@@ -33,7 +33,7 @@ class PurgeJobsTest {
             "DLV_SHIPMENT_WAYBILL", "DLV_SHIPMENT_WAYBILL_ITEM", "DLV_SHIPMENT_STATUS_HIST", "INV_STOCK_COMMITMENT", "INV_STOCK_COMMITMENT_EVENT", "INV_STOCK_LEDGER", "INV_STOCK_EXCEPTION",
             "INV_RECONCILIATION_RUN", "INV_INBOUND_PLAN", "SYS_STATUS_HIST", "SYS_NOTIFICATION_SEND",
             "PAY_PAYMENT_SUPPLEMENT", "PAY_CASH_RECEIPT", "MBR_MEMBER", "MBR_CONSENT", "MBR_DEVICE_SESSION", "SYS_PII_ARCHIVE", "SYS_VERIFICATION_CODE",
-            "SYS_RETIRED_KEY", "SYS_BATCH_RUN", "SYS_BATCH_JOB", "CLM_CLAIM");
+            "SYS_RETIRED_KEY", "SYS_BATCH_RUN", "SYS_BATCH_JOB", "CLM_CLAIM", "SCM_RECEIPT_LINE", "SCM_STOCK_LOT", "PRM_DISCOUNT_POLICY_DAILY_STAT");
 
     @Autowired JdbcTemplate jdbc;
 
@@ -148,6 +148,7 @@ class PurgeJobsTest {
     @Test
     @DisplayName("재고 확보: 그 주문의 할인 실적이 확정되지 않았으면 5년이 지나도 남기고, 확정되면 지움 (PM-189 A)")
     void commitmentsWaitForDiscountStat() {
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_DAILY_STAT SET RECALCULATION_CLOSED_AT = NULL");   // 앞선 시험이 마감했을 수 있다
         // 확보 1은 회원 쿠폰 8801(할인 정책 101)을 쓴 주문 상품 1의 것이다. 그 주문의 날에 확정되지 않은 실적이 있다
         jdbc.update("UPDATE INV_STOCK_COMMITMENT SET COMMITTED_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE STOCK_COMMITMENT_ID = 1");
         assertThat(run("INV_COMMITMENT_PURGE")).contains("\"deletedCommitments\": 0").contains("\"keptOpen\": 0").contains("\"keptUnsettledDiscount\": 1");
@@ -177,6 +178,8 @@ class PurgeJobsTest {
 
         // 이월로 이어진 두 차수를 가리키는 다른 행을 떼고 5년 전에 닫는다
         for (long id : new long[]{from, src}) {
+            jdbc.update("UPDATE SCM_RECEIPT_LINE SET INBOUND_PLAN_ID = 8 WHERE INBOUND_PLAN_ID = ?", id);   // 창고 입고 줄과 로트 (4차)
+            jdbc.update("UPDATE SCM_STOCK_LOT SET INBOUND_PLAN_ID = 8 WHERE INBOUND_PLAN_ID = ?", id);
             jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = ? ORDER BY STOCK_LEDGER_ID DESC", id);
             assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE INBOUND_PLAN_ID = ? OR INITIAL_INBOUND_PLAN_ID = ?", id, id)).isZero();
         }
@@ -198,6 +201,16 @@ class PurgeJobsTest {
         jdbc.update("UPDATE INV_INBOUND_PLAN SET CLOSED_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE INBOUND_PLAN_ID = ?", src);
         assertThat(run("INV_RETENTION_PURGE")).contains("\"deletedInboundPlans\": 1").contains("\"deletedStatusHists\": 1");
         assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'INV_INBOUND_PLAN' AND TARGET_ROW_ID = ?", src)).isZero();
+    }
+
+    @Test
+    @DisplayName("재고 보관 정리: 창고 입고 줄과 로트가 가리키는 입고 예정은 5년이 지나도 남기고, 작업은 실패하지 않는다 (V170)")
+    void inventoryRetentionKeepsReferencedPlans() {
+        long plan = jdbc.queryForObject("SELECT MIN(INBOUND_PLAN_ID) FROM SCM_RECEIPT_LINE WHERE INBOUND_PLAN_ID IN (SELECT ROLLED.INBOUND_PLAN_ID FROM INV_INBOUND_PLAN ROLLED WHERE ROLLED_TO_INBOUND_PLAN_ID IS NOT NULL)", Long.class);
+        jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = ? ORDER BY STOCK_LEDGER_ID DESC", plan);
+        jdbc.update("UPDATE INV_INBOUND_PLAN SET CLOSED_AT = CURDATE() - INTERVAL 6 YEAR WHERE INBOUND_PLAN_ID = ?", plan);
+        assertThat(run("INV_RETENTION_PURGE")).contains("\"deletedInboundPlans\": 0").contains("\"keptInboundPlans\": 1");
+        assertThat(count("SELECT COUNT(*) FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = " + plan)).isEqualTo(1);
     }
 
     private long reconRun(String dt, String key) {
