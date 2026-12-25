@@ -40,9 +40,11 @@ public class RefundRequestService {
 
     private final BusinessCalendar calendar;
     private final com.shop.payment.point.PointLedgerService points;
+    private final com.shop.payment.point.PurchasePoints earn;
 
-    public RefundRequestService(RefundMapper mapper, RefundProcessor processor, BusinessCalendar calendar, com.shop.payment.point.PointLedgerService points) {
+    public RefundRequestService(RefundMapper mapper, RefundProcessor processor, BusinessCalendar calendar, com.shop.payment.point.PointLedgerService points, com.shop.payment.point.PurchasePoints earn) {
         this.points = points;
+        this.earn = earn;
         this.calendar = calendar;
         this.mapper = mapper;
         this.processor = processor;
@@ -93,14 +95,19 @@ public class RefundRequestService {
         long amount = in.itemFullyCanceled() ? remaining : Math.min(remaining, Math.floorDiv(b.itemPaymentAmt * in.qty(), (long) b.orderQty));
         if (in.orderAllCanceled()) amount += Math.max(0, b.netDeliveryFeeAmt);
         PointShare back = pointShare(b.orderItemId, in.qty(), true);
-        if (amount <= 0 && back.total() == 0) return null;
+        if (amount <= 0 && back.total() == 0) {
+            earn.ended(b.orderItemId, in.qty(), key, null);
+            return null;
+        }
         RefundRequestRow r = new RefundRequestRow();
         r.orderId = b.orderId;
         r.refundRequestKeyVal = key;
         r.paymentRefundReasonCd = "OUT_OF_STOCK_REFUND";
         r.sourceShipmentRequestItemId = in.shipmentRequestItemId();
         r.outOfStockProcessKeyVal = in.shortageKey();
-        return insert(r, pay, Math.max(0, amount), back, pay.approvedAt.toLocalDate(), now);
+        insert(r, pay, Math.max(0, amount), back, pay.approvedAt.toLocalDate(), now);
+        earn.ended(b.orderItemId, in.qty(), key, r.refundRequestId);
+        return r;
     }
 
     /** 환불 요청 하나의 진행. holdReasonCd는 보류일 때만. refundAmt는 결제 수단으로 돌려주는 금액이고 적립금은 pointRestoreAmt */
@@ -125,7 +132,7 @@ public class RefundRequestService {
     public RefundState state(long refundRequestId) { return mapper.findRefundStates(null, refundRequestId).stream().findFirst().orElse(null); }
 
     /** 받지 못한 수량의 환불 계산 (구현 IM-979). refundAmt = 상품 몫 + 배송비, 배송비는 주문이 모두 취소될 때만 (IM-86 A와 같음). points = 함께 되돌리는 적립금 */
-    public record MissingQuote(long refundAmt, long deliveryFeeAmt, PointShare points) {}
+    public record MissingQuote(long refundAmt, long deliveryFeeAmt, PointShare points, int qty) {}
 
     /**
      * @param finished         이번 수량으로 주문 상품이 모두 끝남 (취소 + 반품 = 주문 수량)
@@ -143,7 +150,7 @@ public class RefundRequestService {
         long left = pay.approvedAmt - mapper.sumPaymentRefunds(pay.paymentId);
         if (item + fee > left)
             throw new BusinessException(ErrorCode.PAYMENT_BALANCE_SHORT, "환불할 금액 " + (item + fee) + "원이 이 결제에서 더 돌려줄 수 있는 " + left + "원을 넘습니다.");
-        return new MissingQuote(item + fee, fee, pointShare(orderItemId, qty, false));
+        return new MissingQuote(item + fee, fee, pointShare(orderItemId, qty, false), qty);
     }
 
     /** 앞 반품에서 뺀 면제 배송비. 마지막 회차의 끝수 보정으로 되돌아가지 않게 남은 금액에서 뺀다 (IM-460 A) */
@@ -158,7 +165,10 @@ public class RefundRequestService {
      * 기산일 = 결제 완료일(전자상거래법 15조 2항, 결품과 같음). 금액이 0이면 null.
      */
     public RefundRequestRow createMissing(long orderItemId, long shipmentRequestItemId, String processKey, MissingQuote quote, LocalDateTime now) {
-        if (quote.refundAmt() <= 0 && quote.points().total() == 0) return null;
+        if (quote.refundAmt() <= 0 && quote.points().total() == 0) {
+            earn.ended(orderItemId, quote.qty(), processKey, null);
+            return null;
+        }
         OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);
         CancelBalance pay = mapper.findApprovedOrderPayment(b.orderId);
         RefundRequestRow r = new RefundRequestRow();
@@ -167,7 +177,9 @@ public class RefundRequestService {
         r.paymentRefundReasonCd = "OUT_OF_STOCK_REFUND";
         r.sourceShipmentRequestItemId = shipmentRequestItemId;
         r.outOfStockProcessKeyVal = processKey;
-        return insert(r, pay, quote.refundAmt(), quote.points(), pay.approvedAt.toLocalDate(), now);
+        insert(r, pay, quote.refundAmt(), quote.points(), pay.approvedAt.toLocalDate(), now);
+        earn.ended(orderItemId, quote.qty(), processKey, r.refundRequestId);   // 고객이 받지 못한 상품이라 거두지 못한 금액은 환불에서 빼지 않는다
+        return r;
     }
 
     /**
@@ -180,6 +192,7 @@ public class RefundRequestService {
         String key = "CANCEL:" + orderId + ":" + pay.paymentId;
         RefundRequestRow same = mapper.findRefundByKey(key);
         if (same != null) return same;
+        earn.canceled(orderId, key);
         long amount = pay.approvedAmt - mapper.sumPaymentRefunds(pay.paymentId);
         if (amount <= 0 && back.total() == 0) return null;
         RefundRequestRow r = new RefundRequestRow();
@@ -191,14 +204,15 @@ public class RefundRequestService {
 
     /** 반품 환불 계산. refundAmt = 상품 몫 − 뺀 면제 배송비 + 돌려주는 처음 배송비. 뒤의 둘은 이 결제의 승인 금액과 이미 걸린 환불 합계 */
     public record WithdrawalQuote(long productRefundAmt, long waivedDeliveryFeeDeductedAmt, long deliveryFeeRefundedAmt, long refundAmt, long paidAmt, long alreadyRefundedAmt,
-                                  /* 고객이 부담하는 반품 배송비 (CL-217 A) */ long returnShippingFeeDeductedAmt, /* 함께 되돌리는 적립금. 차감은 결제 금액에서만 한다 */ PointShare points) {}
+                                  /* 고객이 부담하는 반품 배송비 (CL-217 A) */ long returnShippingFeeDeductedAmt, /* 함께 되돌리는 적립금. 차감은 결제 금액에서만 한다 */ PointShare points,
+                                  /* 이미 써 버려 거두지 못한 구매 적립. 환불에서 뺀 금액 */ long pointShortageDeductedAmt, int qty) {}
 
     /**
      * 고객 철회 반품 환불 (주문 OC-371 A, 구현 IM-392 A). 금액 = 상품 결제 분담액 × 반품 수량 ÷ 주문 수량(버림), 이번 반품으로 주문 상품이 모두 끝나면
      * (취소 + 반품 = 주문 수량) 분담액 − 그 상품의 앞 환불(결품·반품) 합계. 처음 낸 배송비는 돌려주지 않는다(단순 변심 [확인 필요: 법무]). 주문 전체가 판매자 잘못이면 돌려준다.
      * 저장하기 전과 저장할 때 같은 계산을 쓴다 (IM-980). seq = 이번 반품의 순번.
      */
-    public WithdrawalQuote quoteWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee, long returnShippingFeeAmt) {
+    public WithdrawalQuote quoteWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee, long returnShippingFeeAmt, boolean deductPointShortage) {
         OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);
         if (b == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
         CancelBalance pay = mapper.findApprovedOrderPayment(b.orderId);
@@ -210,14 +224,20 @@ public class RefundRequestService {
         long deducted = Math.min(Math.max(waivedDeliveryFeeAmt, 0), amount);
         // 주문 전체를 판매자 잘못으로 돌려받은 마지막 반품에만 처음 낸 배송비를 더한다 (결정 대기 34번 A). 이 뒤로는 환불할 상품이 없다
         long fee = refundDeliveryFee ? Math.max(0, b.netDeliveryFeeAmt) : 0;
-        long refunded = mapper.sumPaymentRefunds(pay.paymentId), returnFee = Math.min(Math.max(returnShippingFeeAmt, 0), amount - deducted), total = amount - deducted - returnFee + fee;
+        long refunded = mapper.sumPaymentRefunds(pay.paymentId), returnFee = Math.min(Math.max(returnShippingFeeAmt, 0), amount - deducted);
+        PointShare back = pointShare(orderItemId, qty, false);
+        long shortage = deductPointShortage ? Math.min(earn.shortage(orderItemId, qty, false, back.total()), amount - deducted - returnFee) : 0, total = amount - deducted - returnFee - shortage + fee;
         if (total > pay.approvedAmt - refunded)
             throw new BusinessException(ErrorCode.PAYMENT_BALANCE_SHORT, "환불할 금액 " + total + "원이 이 결제에서 더 돌려줄 수 있는 " + (pay.approvedAmt - refunded) + "원을 넘습니다.");
-        return new WithdrawalQuote(amount, deducted, fee, total, pay.approvedAmt, refunded, returnFee, pointShare(orderItemId, qty, false));
+        return new WithdrawalQuote(amount, deducted, fee, total, pay.approvedAmt, refunded, returnFee, back, shortage, qty);
     }
 
     /** 키 WITHDRAW:{주문 상품 ID}:{순번}, 기산일 = 관리자가 넣은 창고 도착 일자(재화를 반환받은 날, 결제 PYC-219 B). 금액이 0이면 null */
     public RefundRequestRow createWithdrawal(long orderItemId, int seq, WithdrawalQuote quote, LocalDate arrivedDt, LocalDateTime now) {
+        // 화면이 본 뒤 회원이 적립금을 쓰거나 받았으면 환불 금액이 달라진다. 여기서는 회원이 잠겨 있어 더 바뀌지 않는다
+        long most = quote.productRefundAmt() - quote.waivedDeliveryFeeDeductedAmt() - quote.returnShippingFeeDeductedAmt();
+        if (Math.min(earn.shortage(orderItemId, quote.qty(), true, quote.points().total()), most) != quote.pointShortageDeductedAmt())
+            throw new BusinessException(ErrorCode.REFUND_AMOUNT_CHANGED, "그사이 고객의 적립금이 바뀌어 환불할 금액이 달라졌습니다. 다시 확인하세요.");
         return withdrawal("WITHDRAW:" + orderItemId + ":" + seq, orderItemId, quote, arrivedDt, now);
     }
 
@@ -231,13 +251,18 @@ public class RefundRequestService {
     private RefundRequestRow withdrawal(String key, long orderItemId, WithdrawalQuote quote, LocalDate arrivedDt, LocalDateTime now) {
         RefundRequestRow same = mapper.findRefundByKey(key);
         if (same != null) return same;
-        if (quote.refundAmt() <= 0 && quote.points().total() == 0) return null;
+        if (quote.refundAmt() <= 0 && quote.points().total() == 0) {
+            earn.ended(orderItemId, quote.qty(), key, null);
+            return null;
+        }
         OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);
         RefundRequestRow r = new RefundRequestRow();
         r.orderId = b.orderId;
         r.refundRequestKeyVal = key;
         r.paymentRefundReasonCd = "CUSTOMER_WITHDRAWAL_REFUND";
-        return insert(r, mapper.findApprovedOrderPayment(b.orderId), quote.refundAmt(), quote.points(), arrivedDt, now);
+        insert(r, mapper.findApprovedOrderPayment(b.orderId), quote.refundAmt(), quote.points(), arrivedDt, now);
+        earn.ended(orderItemId, quote.qty(), key, r.refundRequestId);
+        return r;
     }
 
     /** 이상 승인·승인 금액 불일치 자동 전액 취소 (IM-92 A). 호출자가 결제 행을 승인으로 쓴 같은 트랜잭션 */

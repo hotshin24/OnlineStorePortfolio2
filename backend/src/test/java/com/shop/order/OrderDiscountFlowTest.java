@@ -55,7 +55,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 주문·결제·취소·반품에 연결한 할인 (PM-192 A, OC-391 A). 사용자가 정한 시험: 적용 순서, 원 단위 계산, 부분 반품, 전체 취소, 쿠폰 복원, 할인 총액 일치, 동시 주문.
  * 회원 1 PLATINUM(등급 할인 2%, 무료배송), 회원 3 SILVER(할인 없음). SKU 1 코트 359,000원, 4 니트 109,000원, 7 파자마 상의 39,000원.
  */
-@SpringBootTest(properties = "shop.order.point-use-enabled=true")
+@SpringBootTest(properties = {"shop.order.point-use-enabled=true", "shop.order.point-earn-enabled=true"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, OrderDiscountFlowTest.Clocks.class})
 class OrderDiscountFlowTest {
@@ -145,7 +145,7 @@ class OrderDiscountFlowTest {
     @AfterEach
     void restore() {
         clock.set(NOW);
-        jdbc.update("DELETE FROM PAY_POINT_LEDGER WHERE MEMBER_ID > ? ORDER BY POINT_LEDGER_ID DESC", maxMemberId);
+        jdbc.update("DELETE FROM PAY_POINT_LEDGER WHERE MEMBER_ID > ? OR ORDER_ID > ? ORDER BY POINT_LEDGER_ID DESC", maxMemberId, maxOrderId);
         jdbc.update("DELETE FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID > ?", maxCoupon);
         jdbc.update("UPDATE PRM_MEMBER_COUPON SET COUPON_STATUS_CD = 'AVAILABLE', RESERVED_ORDER_ID = NULL, RESERVED_AT = NULL, USED_ORDER_ID = NULL, USED_AT = NULL WHERE MEMBER_COUPON_ID > ?", maxCoupon);
         jdbc.update("UPDATE PRD_STYLE_COLOR SET PREORDER_YN = ?, PREORDER_SUSPENDED_AT = ?, PREORDER_SUSPENSION_REASON_CD = ? WHERE STYLE_COLOR_ID = 3",
@@ -904,6 +904,115 @@ class OrderDiscountFlowTest {
         Map<String, Object> r = jdbc.queryForMap("SELECT * FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", id);
         assertThat(r.get("REFUND_REQUEST_STATUS_CD") + " " + r.get("TARGET_PAYMENT_ID") + " " + r.get("REFUND_TOTAL_AMT")).isEqualTo("COMPLETED null 39000");
         assertThat(points.balance(m)).isEqualTo(39_000);
+        pointChecks();
+    }
+
+    // ---------------------------------------------------------------- 구매 적립
+
+    @Autowired com.shop.order.service.ReturnRefundBreakdown breakdown;
+
+    private Map<String, Object> earn(long itemId) {
+        return jdbc.queryForMap("SELECT POINT_LEDGER_STATUS_CD, POINT_AMT FROM PAY_POINT_LEDGER WHERE ORDER_ITEM_ID = ? AND POINT_TRANSACTION_TYPE_CD = 'ACCRUAL' AND POINT_LEDGER_STATUS_CD <> 'CANCELED'", itemId);
+    }
+
+    private long itemOf(long orderId) { return jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Long.class, orderId); }
+
+    /** 결제한 주문을 보내고 배송 완료로 한다. @param shortage 보내기 전에 결품 처리할 수량 */
+    private void deliver(long orderId, int qty, int shortage) {
+        NotificationTestSupport.issueContract(ntfSender, jdbc, ntfCipher, orderId);
+        long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, orderId);
+        long reqItem = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
+        assertThat(asWorker(() -> work.release(req)).done()).isTrue();
+        if (shortage > 0) asWorker(() -> work.reportPickShortage(reqItem, shortage, "NT" + key().substring(0, 8).toUpperCase()));
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(req)));
+        IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(reqItem, qty - shortage)), "MEDIUM"));
+        asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w.waybillId(), LocalDateTime.of(2026, 12, 7, 10, 0), "문 앞 배달"));
+    }
+
+    private void confirmPurchase(long member, long orderId) {
+        String itemNo = jdbc.queryForObject("SELECT ORDER_ITEM_NO FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", String.class, orderId);
+        ActorContext.callAs(Actor.member(member), () -> { confirm.confirmByCustomer(member, no(orderId), itemNo); return null; });
+    }
+
+    private ReturnRequest one(long itemId) {
+        return new ReturnRequest(1, 1, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7), "단순 변심", l(item(itemId).get("ROW_VER")));
+    }
+
+    @Test
+    @DisplayName("구매 적립: 결제하면 예정, 결품이 나면 남은 수량으로 줄고, 구매 확정하면 쓸 수 있다. 확정 뒤 하나씩 반품하면 그만큼 거두고 합이 1원까지 같다")
+    void earnConfirmReturn() {
+        long m = rich(0, 0);
+        long id = order(m, List.of(line(4, 4, null)), null, null, 436_000), it = itemOf(id);
+        pay(m, id);
+        long all = l(item(it).get("EXPECTED_POINT_EARN_AMT"));
+        assertThat(all).isPositive();
+        assertThat(earn(it)).containsEntry("POINT_LEDGER_STATUS_CD", "SCHEDULED").extractingByKey("POINT_AMT").satisfies(a -> assertThat(l(a)).isEqualTo(all));
+        deliver(id, 4, 1);
+        assertThat(l(earn(it).get("POINT_AMT"))).isEqualTo(all * 3 / 4);
+        assertThat(points.balance(m)).isZero();
+        confirmPurchase(m, id);
+        assertThat(earn(it)).containsEntry("POINT_LEDGER_STATUS_CD", "CONFIRMED");
+        assertThat(points.balance(m)).isEqualTo(all * 3 / 4);
+        for (int left = 2; left >= 0; left--) {
+            asWorker(() -> returns.confirm(it, 1L, one(it)));
+            assertThat(points.balance(m)).as("남은 " + left).isEqualTo(all * left / 4);
+            pointChecks();
+        }
+        assertThat(checks.countCheck("ORDER_POINT_EARN")).isZero();
+        assertThat(refunded(id)).isEqualTo(436_000 - 3_000);
+        assertThat(breakdown.violations()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("구매 적립: 이미 쓴 적립은 도착한 반품의 환불에서 빼고, 미리 보기와 저장과 매일 검증이 같다. 미리 본 뒤 잔액이 바뀌면 다시 확인하게 한다")
+    void earnShortageDeducted() {
+        long m = rich(0, 0);
+        long id = order(m, List.of(line(4, 2, null)), null, null, 218_000), it = itemOf(id);
+        pay(m, id);
+        deliver(id, 2, 0);
+        confirmPurchase(m, id);
+        long got = points.balance(m), half = l(item(it).get("EXPECTED_POINT_EARN_AMT")) - l(item(it).get("EXPECTED_POINT_EARN_AMT")) / 2;
+        assertThat(got).isPositive();
+        assertThat(asWorker(() -> returns.preview(it, one(it))).pointShortageDeductedAmt()).isZero();
+        long other = pointOrder(m, List.of(line(4, 1, null)), got, 109_000 - got);   // 받은 적립을 모두 쓴다
+        assertThat(points.balance(m)).isZero();
+        var seen = asWorker(() -> returns.preview(it, one(it)));
+        assertThat(seen.pointShortageDeductedAmt()).isEqualTo(half);
+        assertThat(seen.refundAmt()).isEqualTo(109_000 - half);
+        ReturnResult done = asWorker(() -> returns.confirm(it, 1L, one(it)));
+        assertThat(done.refundAmt()).isEqualTo(109_000 - half);
+        assertThat(done.pointShortageDeductedAmt()).isEqualTo(half);
+        assertThat(breakdown.violations()).isEmpty();
+        // 마지막 회차의 끝수 셈이 앞에서 뺀 적립을 되돌려주지 않는다
+        ReturnResult last = asWorker(() -> returns.confirm(it, 1L, one(it)));
+        assertThat(refunded(id)).isEqualTo(218_000 - 3_000 - got);
+        assertThat(last.waivedDeliveryFeeDeductedAmt()).isEqualTo(3_000);
+        assertThat(breakdown.violations()).isEmpty();
+        pay(m, other);
+        pointChecks();
+        assertThat(points.balance(m)).isZero();
+    }
+
+    @Test
+    @DisplayName("구매 적립: 전체 취소하면 예정이 사라지고, 구매 확정과 다른 주문의 결제가 겹쳐도 교착이 없다")
+    void earnCancelAndRace() throws Exception {
+        long m = rich(0, 0);
+        long c = order(m, List.of(line(4, 1, null)), null, null, 109_000);
+        pay(m, c);
+        cancelOrder(m, c);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_POINT_LEDGER WHERE ORDER_ID = ? AND POINT_LEDGER_STATUS_CD <> 'CANCELED'", Integer.class, c)).isZero();
+        long id = order(m, List.of(line(4, 1, null)), null, null, 109_000), next = order(m, List.of(line(7, 2, null)), null, null, 78_000);
+        pay(m, id);
+        deliver(id, 1, 0);
+        clock.set(NOW.plusMinutes(5));   // 다음 주문의 결제 기한 안으로
+        long retries = com.shop.common.persistence.LockConflictRetry.retryCount();
+        assertThat(together(List.of(() -> { confirmPurchase(m, id); return "OK"; }, () -> { pay(m, next); return "OK"; }, () -> { confirmPurchase(m, id); return "OK"; }))).containsOnly("OK");
+        assertThat(com.shop.common.persistence.LockConflictRetry.retryCount()).isEqualTo(retries);
+        assertThat(points.balance(m)).isEqualTo(l(item(itemOf(id)).get("EXPECTED_POINT_EARN_AMT")));
+        assertThat(checks.countCheck("ORDER_POINT_EARN")).isZero();
         pointChecks();
     }
 }

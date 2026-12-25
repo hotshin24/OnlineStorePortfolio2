@@ -37,14 +37,16 @@ public class OrderPaymentSupport {
 
     private final BusinessCalendar calendar;
     private final com.shop.order.discount.OrderPoints points;
+    private final com.shop.payment.point.PurchasePoints earn;
     private final com.shop.order.OrderPolicy policy;
 
     private final com.shop.order.discount.OrderCoupons coupons;
 
     public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records, BusinessCalendar calendar,
                                com.shop.order.OrderPolicy policy,
-            com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points) {
+            com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points, com.shop.payment.point.PurchasePoints earn) {
         this.points = points;
+        this.earn = earn;
         this.coupons = coupons;
         this.policy = policy;
         this.calendar = calendar;
@@ -106,6 +108,7 @@ public class OrderPaymentSupport {
         // 적립금 원장이 회원을 배타로 잡으므로 여기서부터 배타다. 공유로 잡은 뒤 올리면 같은 회원의 두 결제가 서로를 기다린다
         points.lockMember(o.memberId);
         points.paid(o.orderId);   // 잡아 둔 적립금 → 사용
+        earn.paid(o.orderId);     // 구매 적립 예정
         coupons.paid(o.orderId, o.memberId, paymentId, now);   // 예약한 쿠폰 → 사용
         stock.allocate(ids);
         notices.requestPaidNotices(o.orderId, o.orderNo, o.memberId, o.representativeProductNm, o.paymentAmt);   // 청약 수신 확인·계약 서면 교부 (IM-230 A)
