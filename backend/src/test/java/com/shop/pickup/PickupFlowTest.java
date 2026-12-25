@@ -562,6 +562,68 @@ class PickupFlowTest {
         feesExplained(a, b);
     }
 
+    @Autowired com.shop.claim.mapper.ReturnShippingFeeMapper feeMapper;
+
+    /** @param seller 불량으로 확정하면 참 */
+    private void inspectAs(Made m, boolean seller) {
+        long item = l(orderItem(m).get("ORDER_ITEM_ID")), ver = num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", item);
+        admin(() -> returns.confirm(item, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(1, seller ? 0 : 1, seller ? 1 : 0, "PHONE", LocalDateTime.of(2026, 12, 7, 12, 0),
+                java.time.LocalDate.of(2026, 12, 11), null, ver, null, null, false, null, seller ? new ReturnRequestService.Decision("DEFECTIVE", "소매가 뜯어져 있음", "검수 사진 2장") : null)));
+    }
+
+    private long returnFeePaid(Made m) { return paid(m) - refunds(m).stream().mapToLong(x -> x).sum(); }
+
+    private List<com.shop.claim.mapper.ReturnShippingFeeMapper.CompanyBorne> borne(Made m) {
+        long p = num("SELECT MAX(w.PICKUP_ID) FROM DLV_PICKUP_WAYBILL w JOIN DLV_PICKUP_WAYBILL_ITEM wi ON wi.PICKUP_WAYBILL_ID = w.PICKUP_WAYBILL_ID WHERE wi.PICKUP_REQUEST_ITEM_ID = ?", m.itemId());
+        return feeMapper.findCompanyBorne(LocalDateTime.of(2026, 1, 1, 0, 0), LocalDateTime.of(2027, 1, 1, 0, 0)).stream().filter(x -> x.pickupId == p).toList();
+    }
+
+    @Test
+    @DisplayName("한 박스의 두 반품: 누구 잘못이든, 어느 쪽을 먼저 확인하든 고객이 내는 배송비는 많아야 한 번이고, 아무도 내지 않은 상자는 회사 부담으로 셀 수 있다 (CL-233 A)")
+    void onePickupFeeByFaultAndOrder() {
+        freeReturns(0);
+        for (boolean aSeller : List.of(false, true)) for (boolean bSeller : List.of(false, true)) for (boolean aFirst : List.of(true, false)) {
+            String at = "첫째 " + (aSeller ? "판매자" : "고객") + ", 둘째 " + (bSeller ? "판매자" : "고객") + (aFirst ? ", 첫째부터" : ", 둘째부터");
+            Made a = made(1), b = made(1);
+            sameGroup(a, b);
+            String no = admin(() -> bookings.book(List.of(a.requestId(), b.requestId()), List.of(new Box("LARGE", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 1)))))).trackingNos().get(0);
+            arrived(no);
+            long box = boxId(no);
+            admin(() -> counts.count(box, "BARCODE_SCAN", List.of(new CountLine(a.itemId(), 1, 0), new CountLine(b.itemId(), 1, 0)), ver(box(box)), ADMIN));
+            inspectAs(aFirst ? a : b, aFirst ? aSeller : bSeller);
+            inspectAs(aFirst ? b : a, aFirst ? bSeller : aSeller);
+            boolean company = aSeller && !bSeller && !aFirst;   // 둘째를 면제한 뒤 첫째가 판매자 잘못이 됐다
+            assertThat(returnFeePaid(a)).as(at).isEqualTo(aSeller ? 0 : 3000);
+            assertThat(returnFeePaid(b)).as(at).isEqualTo(aSeller && !bSeller && aFirst ? 3000 : 0);
+            if (company) assertThat(borne(a)).as(at).singleElement().satisfies(x -> { assertThat(x.claimNo).isEqualTo(b.claimNo()); assertThat(x.payerClaimNo).isEqualTo(a.claimNo()); assertThat(x.feeAmt).isEqualTo(3000); assertThat(x.reasonCd).isEqualTo("SELLER_FAULT"); });
+            else assertThat(borne(a)).as(at).isEmpty();
+            feesExplained(a, b);
+        }
+    }
+
+    @Test
+    @DisplayName("한 번에 회수한 두 상자 가운데 첫째 반품이 분실되면 어느 쪽이 먼저 끝나든 고객은 배송비를 내지 않고, 회사 부담으로 셀 수 있다 (CL-233 A)")
+    void onePickupFeeWhenFirstLost() {
+        freeReturns(0);
+        for (boolean lostFirst : List.of(true, false)) {
+            Made a = made(1), b = made(1);
+            sameGroup(a, b);
+            List<String> nos = admin(() -> bookings.book(List.of(a.requestId(), b.requestId()), List.of(new Box("LARGE", List.of(new BoxLine(a.itemId(), 1))), new Box("LARGE", List.of(new BoxLine(b.itemId(), 1)))))).trackingNos();
+            arrived(nos.get(1));
+            count(b, nos.get(1), 1);
+            if (!lostFirst) inspectAs(b, false);
+            lose(nos.get(0));
+            long box = boxId(nos.get(0));
+            admin(() -> counts.confirmLoss(box, ver(box(box)), ADMIN));
+            if (lostFirst) inspectAs(b, false);
+            String at = lostFirst ? "분실 먼저" : "도착한 것 먼저";
+            assertThat(returnFeePaid(a)).as(at).isZero();
+            assertThat(returnFeePaid(b)).as(at).isZero();
+            assertThat(borne(a)).as(at).singleElement().satisfies(x -> { assertThat(x.claimNo).isEqualTo(b.claimNo()); assertThat(x.reasonCd).isEqualTo("COURIER_LOSS"); });
+            assertThat(dailyChecks.check("RETURN_FEE_PER_PICKUP", 100)).as(at).isEmpty();
+        }
+    }
+
     @Test
     @DisplayName("한 박스로 온 두 반품에서 월 무료 횟수는 한 번만 쓰고, 어느 쪽을 먼저 확인해도 둘 다 배송비를 내지 않는다 (23번이 찾음)")
     void onePickupOneFreeCount() {
