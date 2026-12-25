@@ -69,6 +69,7 @@ public class BatchAdminService {
             Map.entry("INV_COMMITMENT_PURGE", "INV_COMMITMENT_PURGE_RUN"),
             Map.entry("INV_RETENTION_PURGE", "INV_RETENTION_PURGE_RUN"),   // 배치 BT-76 A
             Map.entry("MBR_RETENTION_PURGE", "MBR_RETENTION_PURGE_RUN"),   // 회원 C-305 C, 배치 BT-78 A
+            Map.entry("PRM_BUDGET_AGGREGATE", "PRM_BUDGET_AGGREGATE_RUN"),   // 할인 실적 PM-175 A, V212
             Map.entry("PRM_REVIEW_AGGREGATE", "PRM_REVIEW_AGGREGATE_RUN"),   // 리뷰 PM-131 A, V94
             Map.entry("BATCH_RUN_PURGE", "BATCH_RUN_PURGE_RUN"),
             Map.entry("ORD_TEN_YEAR_PURGE", "ORD_TEN_YEAR_PURGE_RUN"));

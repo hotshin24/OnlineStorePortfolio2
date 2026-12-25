@@ -79,7 +79,7 @@ POS = {
     'PAY_CHARGEBACK': (1420, 420, SW, SH),
     # 적립금·예치금
     'PAY_POINT_LEDGER': (300, 1060, SW, SH),
-    'PAY_DEPOSIT_LEDGER': (300, 1260, SW, SH), 'PAY_DEPOSIT_WITHDRAWAL_REQUEST': (300, 1440, SW, SH),
+    'PAY_DEPOSIT_LEDGER': (300, 1260, SW, SH), 'PAY_DEPOSIT_WITHDRAWAL_REQUEST': (300, 1440, SW, SH), 'PAY_DEPOSIT_PAYOUT_REQUEST': (860, 1520, SW, SH),
     # 연동·대사·감시
     'PAY_PG_INCIDENT': (1980, 720, SW, SH), 'PAY_RECONCILIATION_MISMATCH': (1980, 880, SW, SH), 'PAY_RECONCILIATION_RUN': (1980, 1040, SW, SH),
     'PAY_PG_API_LOG': (1420, 880, SW, SH), 'PAY_PG_WEBHOOK_INBOX': (1420, 1040, SW, SH), 'PAY_PG_METRIC_5MIN': (1420, 1200, SW, SH),
@@ -88,6 +88,9 @@ POS = {
 }
 # 꺾는 선: (자식, 부모) → (꺾는 점, 나가고 들어가는 위치). 자기 참조(원장, 현금영수증, 세금계산서)는 오른쪽 고리로 그린다.
 ROUTE = {
+    ('PAY_DEPOSIT_LEDGER', 'PAY_DEPOSIT_PAYOUT_REQUEST'): ([(1020, 1303)], 'exitX=1;exitY=0.75;entryX=0.5;entryY=0;', (-0.2, -10)),
+    ('PAY_DEPOSIT_PAYOUT_REQUEST', 'MBR_MEMBER'): ([(940, 1602), (-200, 1602)], 'exitX=0.25;exitY=1;entryX=0.1875;entryY=1;', (-0.3, -10)),
+    ('PAY_DEPOSIT_PAYOUT_REQUEST', 'SYS_ADMIN_USER'): ([(2732, 1549)], 'exitX=1;exitY=0.5;entryX=0.6;entryY=1;', (-0.5, -10)),
     ('PAY_POINT_LEDGER', 'PAY_POINT_LEDGER'): ([(396, 1025), (524, 1025)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),
     ('PAY_DEPOSIT_LEDGER', 'PAY_DEPOSIT_LEDGER'): ([(396, 1225), (524, 1225)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),
     ('PAY_PAYMENT_REFUND', 'CLM_CLAIM'): ([(1202, 870)], 'exitX=0.95;exitY=1;entryX=1;entryY=0.85;'),

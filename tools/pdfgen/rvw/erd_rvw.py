@@ -56,9 +56,14 @@ SW, SH = 300, 58
 POS = {
     'ORD_ORDER_ITEM': (0, 0, SW, SH), 'PRD_STYLE': (380, 0, SW, SH), 'PRD_SKU': (760, 0, SW, SH), 'MBR_GRADE': (1140, 0, SW, SH),
     'CLM_INQUIRY': (-440, 220, SW, SH), 'PRM_REVIEW': (380, 220, SW, SH), 'MBR_MEMBER': (1140, 220, SW, SH),
-    'PRM_REVIEW_MEDIA': (0, 440, SW, SH), 'PRM_REVIEW_REPORT': (380, 440, SW, SH), 'PRM_REVIEW_HELPFUL': (760, 440, SW, SH),
+    'PRM_REVIEW_MEDIA': (0, 440, SW, SH), 'PRM_REVIEW_REPORT': (380, 440, SW, SH), 'PRM_REVIEW_HELPFUL': (760, 440, SW, SH), 'PRM_REVIEW_MODERATION': (380, 660, SW, SH), 'PRM_REVIEW_WRITER_SNAPSHOT': (1140, 440, SW, SH),
 }
-ROUTE = {}
+ROUTE = {
+    ('PRM_REVIEW_MODERATION', 'PRM_REVIEW'): ([(720, 689), (720, 265)], 'exitX=1;exitY=0.5;entryX=1;entryY=0.78;'),
+    ('PRM_REVIEW_REPORT', 'PRM_REVIEW_MODERATION'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
+    ('PRM_REVIEW_WRITER_SNAPSHOT', 'PRM_REVIEW'): ([(1200, 400), (640, 400)], 'exitX=0.2;exitY=0;entryX=0.87;entryY=1;', (0.2, 0)),
+    ('PRM_REVIEW_WRITER_SNAPSHOT', 'MBR_GRADE'): ([(1500, 469), (1500, 29)], 'exitX=1;exitY=0.5;entryX=1;entryY=0.5;'),
+}
 def pts(ch, p):
     r = ROUTE.get((ch, p))
     if not r: return '', '', ''

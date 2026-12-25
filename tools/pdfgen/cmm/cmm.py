@@ -328,8 +328,10 @@ LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCR
 LATE_FINAL12 = [('PROFILE_IMAGE_INSPECTION_STATUS', 'BLOCKED'), ('SAVED_PAYMENT_METHOD_STATUS', 'UNAVAILABLE'), ('CONSENT_ITEM', 'PAYMENT_METHOD_STORAGE')]
 from data import _NEW2 as _N2   # 2026-12-25 회원 4개 (C-318 A, C-320 A~C-322 A, NS-125 A)
 for _c, (_g, _k, _e, _t, _v) in _N2.items(): add(_g, _k, _e, f'`{_t}.{_c}`', 'Y', [], from_codes(_c), '컬럼 검토 ' + {'MBR_ACCOUNT_MERGE_HIST': 'C-318 A', 'MBR_PROFILE_IMAGE': 'C-320 A', 'MBR_SAVED_PAYMENT_METHOD': 'C-319 A'}.get(_t, 'C-321 A') + ', NS-125 A')
-LATE_GROUPS12 = [x[0] for x in _N2.values()]
-LATE = LATE + LATE_FINAL12 + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7 + LATE_FINAL8
+LATE_GROUPS13 = ['ACCOUNT_MERGE_EVIDENCE_TYPE']   # 2026-12-25 C-338 A: 이미 나간 번호를 지키려고 맨 뒤에서 받는다
+LATE_FINAL13 = []   # 병합 증빙 보관 일수는 기간이 정해진 뒤 여기에 더한다 (C-342 답 대기)
+LATE_GROUPS12 = [x[0] for x in _N2.values() if x[0] not in LATE_GROUPS13]
+LATE = LATE + LATE_FINAL13 + LATE_FINAL12 + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7 + LATE_FINAL8
 CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT', 'STYLE_MOOD', 'PAYMENT_METHOD', 'ACTOR_TYPE'}  # PAYMENT_METHOD: 결제와 함께 씀 (C-225 B)
 CMM_SHARED |= {'MOBILE_CARRIER', 'DELIVERY_PLACE', 'ENTRANCE_ACCESS_METHOD'}  # 2026-12-07 C-275 A: 결제·주문·배송이 함께 씀 (공통 CM-3 B). 번호는 그대로
 # ATTR 칸 형식 (2026-12-07 C-275 A, 공통 CM-8 A): 그룹마다 칸 순서대로 `ATTR_VALUE_TYPE` 값, 코드 형식이면 'CODE:참조 그룹'
@@ -343,7 +345,7 @@ def attr_fmt(gc, i):
 # 사이즈·핏·무드는 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 SYS이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
 import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 1)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
-order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS9 + LATE_GROUPS10 + LATE_GROUPS11 + LATE_GROUPS12]
+order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS9 + LATE_GROUPS10 + LATE_GROUPS11 + LATE_GROUPS12 + LATE_GROUPS13]
 for k, x in enumerate(order):
     if k == len([y for y in G if y[0] in CMM_OWNED]):
         g = nxt_block(g - 1, 1001); c = nxt_block(c - 1, 100001)
@@ -488,6 +490,11 @@ for gc12 in LATE_GROUPS12:
     GID[x[0]] = _g12; _g12 += 1; CID[x[0]] = _c12
     for v in x[6]: CODEID[(x[0], v[0])] = _c12; _c12 += 1
 for key in LATE_FINAL12: CODEID[key] = _c12; _c12 += 1
+for gc13 in LATE_GROUPS13:
+    x = next(y for y in G if y[0] == gc13)
+    GID[x[0]] = _g12; _g12 += 1; CID[x[0]] = _c12
+    for v in x[6]: CODEID[(x[0], v[0])] = _c12; _c12 += 1
+for key in LATE_FINAL13: CODEID[key] = _c12; _c12 += 1
 assert _g12 - 1 <= 2250 and _c12 - 1 <= 106600, '회원 2차 뒤 묶음 블록을 넘음'
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 body += '<h2 class="g t">2. 회원 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'

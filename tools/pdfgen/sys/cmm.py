@@ -72,7 +72,12 @@ SYS_LAST_C = 102680
 g, c = SYS_FIRST_G, SYS_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
+SYS_P2_NEW = {'EXTENSION_REASON': (2256, 106661)}  # 회원 C-343 A (2026-12-25, 번호는 2번이 줌). 앞 그룹의 번호를 밀지 않게 따로 받는다
 for x in G:
+    if x[0] in SYS_P2_NEW:
+        GID[x[0]] = SYS_P2_NEW[x[0]][0]
+        for _n, v in enumerate(x[7]): CODEID[(x[0], v[0])] = SYS_P2_NEW[x[0]][1] + _n
+        continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
         if (x[0], v[0]) in LATE_FIXED or (x[0], v[0]) in LATE_VALS or (x[0], v[0]) in LATE_VALS2 or (x[0], v[0]) in LATE_VALS3 or (x[0], v[0]) in LATE_VALS5 or (x[0], v[0]) in LATE_VALS6 or (x[0], v[0]) in LATE_VALS7 or (x[0], v[0]) in LATE_VALS8 or (x[0], v[0]) in LATE_VALS9 or (x[0], v[0]) in LATE_VALS10 or (x[0], v[0]) in LATE_VALS11 or (x[0], v[0]) in LATE_VALS12 + LATE_VALS13 + LATE_VALS14 + LATE_VALS15 + LATE_VALS16: continue
