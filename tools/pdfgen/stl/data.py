@@ -465,7 +465,7 @@ table(t='BANK_TRANSACTION', ko='회사 계좌 거래 내역', en='Settlement Ban
  ('대사', [
   cd('MATCH_STATUS_CD', '맞춤 상태 코드', 'Match Status Code', n=20, ck='CK (값 목록), CK (테이블 수준)', desc='외부 자료 행과 같은 그룹.', d="'UNMATCHED'"),
   cd('BANK_MATCH_TARGET_CD', '맞춘 대상 구분 코드', 'Bank Match Target Code', 'Y', ck='CK (값 목록), CK (테이블 수준)', desc='맞춤이면 필수 (CHECK).'),
-  ('MATCHED_TABLE_NM', '맞춘 테이블 물리명', 'Matched Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '값 참조 (WC-36 A). 예: `PAY_DEPOSIT_WITHDRAWAL_REQUEST`, `SCM_SUPPLIER_PAYMENT`(협력사 대금, WC-70 A), 택배사 배상 입금이면 `DLV_WAYBILL_ACCIDENT` 또는 `DLV_PICKUP_WAYBILL_ACCIDENT` (WC-66 A). 업체 대금처럼 우리 행이 없으면 NULL.'),
+  ('MATCHED_TABLE_NM', '맞춘 테이블 물리명', 'Matched Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '값 참조 (WC-36 A). 예: `PAY_DEPOSIT_PAYOUT_REQUEST`, `SCM_SUPPLIER_PAYMENT`(협력사 대금, WC-70 A), 택배사 배상 입금이면 `DLV_WAYBILL_ACCIDENT` 또는 `DLV_PICKUP_WAYBILL_ACCIDENT` (WC-66 A). 업체 대금처럼 우리 행이 없으면 NULL.'),
   ref('MATCHED_ROW_ID', '맞춘 행 식별 번호', 'Matched Row Identifier', extra='CK (테이블 수준)', desc='은행이 여러 이체를 한 줄로 합쳐 적는지는 [확인 필요: 은행 계약].'),
   ts('MATCHED_AT', '맞춘 일시', 'Matched At', ''),
  ]),

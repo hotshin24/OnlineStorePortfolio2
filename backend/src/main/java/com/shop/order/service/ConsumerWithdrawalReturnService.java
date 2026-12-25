@@ -67,13 +67,15 @@ public class ConsumerWithdrawalReturnService {
     private final Clock clock;
     private final ReturnRequestService claims;
     private final com.shop.member.service.MemberLockSupport memberLocks;
+    private final OrderShipmentSupport shipments;
 
     private final com.shop.order.discount.OrderCoupons coupons;
 
     public ConsumerWithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockConsumerWithdrawalReturnService stock,
                                    RefundRequestService refunds, Clock clock, ReturnRequestService claims,
-                                   com.shop.member.service.MemberLockSupport memberLocks,
-            com.shop.order.discount.OrderCoupons coupons) {
+                                    com.shop.member.service.MemberLockSupport memberLocks, OrderShipmentSupport shipments,
+                                    com.shop.order.discount.OrderCoupons coupons) {
+        this.shipments = shipments;
         this.coupons = coupons;
         this.memberLocks = memberLocks;
         this.claims = claims;
@@ -136,6 +138,7 @@ public class ConsumerWithdrawalReturnService {
         // 환불
         boolean feeBack = allSeller && allReturnedBySellerFault(items, claims.sellerFaultReturned(orderId));
         RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, in.qty(), done.finished(), done.waived(), feeBack, in.arrivedDt(), now);
+        shipments.itemsChanged(List.of(orderItemId), now);
         long deducted = r == null ? 0 : r.waivedDeliveryFeeDeductedAmt;
         settleLosses(orderItemId);   // 택배사가 잃어버린 수량이 이 확인을 기다리고 있었으면 이어서 환불한다 (CL-219 A)
         OrderShipmentItem last = mapper.lockShipmentItems(orderId).stream().filter(x -> x.orderItemId == orderItemId).findFirst().orElseThrow();
@@ -182,6 +185,7 @@ public class ConsumerWithdrawalReturnService {
         summary.resummarize(o, items);
         refunds.createLostWithdrawal(orderItemId, claimItemId, qty, done.finished(), done.waived(),
                 seller && allReturnedBySellerFault(items, claims.sellerFaultReturned(orderId) + qty), now);
+        shipments.itemsChanged(List.of(orderItemId), now);
         claims.recordLoss(claimItemId, qty, now);   // 환불 금액이 앞 회차를 이 표에서도 읽으므로 환불 뒤에 적는다
     }
 

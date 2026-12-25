@@ -172,7 +172,7 @@ class DailyCheckMonitorTest {
                 "UPDATE PAY_PAYMENT_PROCESSING SET PAYMENT_WINDOW_TYPE_CD = 'BILLING', MID_PURPOSE_CD = 'BILLING', SAVED_PAYMENT_METHOD_ID = 1 WHERE PAYMENT_ID = 6"));
         CASES.put("EASY_PAY_IDENTITY", List.of("UPDATE PAY_PAYMENT_METHOD_DETAIL SET PAYMENT_AUTHENTICATION_PROVIDER_CD = 'ISSUER' WHERE PAYMENT_ID = 4"));
         CASES.put("CANCEL_REASON_BASIS", List.of("UPDATE PAY_PAYMENT_REFUND SET REFUND_EXECUTION_REASON_CD = 'LATE_DEPOSIT_REFUND' WHERE PAYMENT_REFUND_ID = 3"));
-        CASES.put("TRANSFER_METHOD", List.of("UPDATE PAY_PAYMENT_REFUND_DETAIL SET TRANSFER_REFERENCE_NO = 'TRF-T-1', TRANSFER_STARTED_AT = '2026-12-01 10:00:00' WHERE PAYMENT_REFUND_ID = 1"));
+        CASES.put("TRANSFER_METHOD", List.of("UPDATE PAY_PAYMENT_REFUND_DETAIL SET TRANSFER_REFERENCE_NO = 'RT2612-1', TRANSFER_STARTED_AT = '2026-12-01 10:00:00' WHERE PAYMENT_REFUND_ID = 1"));
         CASES.put("REFUND_ACCOUNT", List.of("UPDATE PAY_PAYMENT_REFUND SET REFUND_METHOD_CD = 'DEPOSIT_CREDIT' WHERE PAYMENT_REFUND_ID = 1"));
         CASES.put("TRANSFER_HOLDER_MATCHED", List.of("UPDATE PAY_PAYMENT_REFUND SET REFUND_METHOD_CD = 'BANK_TRANSFER' WHERE PAYMENT_REFUND_ID = 1",
                 "UPDATE PAY_PAYMENT_REFUND_DETAIL SET REFUND_BANK_CD = '004', REFUND_ACCOUNT_NUMBER_ENC = X'01', REFUND_ACCOUNT_HOLDER_NM = '홍길동', ACCOUNT_HOLDER_VERIFICATION_RESULT_CD = 'MISMATCHED' WHERE PAYMENT_REFUND_ID = 1"));
@@ -262,7 +262,7 @@ class DailyCheckMonitorTest {
         Map<String, Object> pp = jdbc.queryForMap("SELECT PG_APPROVAL_TRANSACTION_NO, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID = 2");
         Map<String, Object> cd = jdbc.queryForMap("SELECT UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PAY_PAYMENT_REFUND_DETAIL WHERE PAYMENT_REFUND_ID = 1");
         jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET PG_APPROVAL_TRANSACTION_NO = NULL WHERE PAYMENT_ID = 2");
-        jdbc.update("UPDATE PAY_PAYMENT_REFUND_DETAIL SET TRANSFER_REFERENCE_NO = 'TRF-T-1', TRANSFER_STARTED_AT = '2026-12-01 10:00:00' WHERE PAYMENT_REFUND_ID = 1");
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND_DETAIL SET TRANSFER_REFERENCE_NO = 'RT2612-1', TRANSFER_STARTED_AT = '2026-12-01 10:00:00' WHERE PAYMENT_REFUND_ID = 1");
         jdbc.update("UPDATE PAY_PAYMENT_REFUND SET REFUND_EXECUTION_REASON_CD = 'LATE_DEPOSIT_REFUND' WHERE PAYMENT_REFUND_ID = 3");
         try {
             BatchRunRow r = payBatch.dailyCheck();
@@ -368,7 +368,8 @@ class DailyCheckMonitorTest {
     @DisplayName("실행기: 진행을 적을 때 잠금 만료도 늘어, 한도를 넘겨 도는 멀쩡한 실행을 다음 실행이 넘겨받지 못한다 (BT-3 A, BT-8 A, STB-83)")
     void progressExtendsLock() {
         String jobCd = "PAY_MONITOR";
-        int limit = lockMinutes(jobCd);
+        int limit = stallMinutes(jobCd);
+        assertThat(limit * 3 - 1).as("세 번째 대상이면 시작한 때의 잠금은 지났다").isGreaterThan(lockMinutes(jobCd));
         List<Integer> done = new ArrayList<>();
         BatchRunRow r = runner.run(jobCd, ctx -> ctx.each(List.of(1, 2, 3), String::valueOf, i -> {
             clock.set(LocalDateTime.now(clock).plusMinutes(limit).minusSeconds(5));
@@ -379,6 +380,40 @@ class DailyCheckMonitorTest {
         assertThat(done).containsExactly(1, 2, 3);
         assertThat(r.batchRunStatusCd).isEqualTo("SUCCEEDED");
         assertThat(jdbc.queryForMap("SELECT CURRENT_BATCH_RUN_ID R, LOCK_EXPIRES_AT L FROM SYS_BATCH_JOB WHERE JOB_CD = ?", jobCd)).containsEntry("R", null).containsEntry("L", null);
+    }
+
+    private int stallMinutes(String jobCd) {
+        return jdbc.queryForObject("SELECT NO_PROGRESS_LIMIT_MINUTE_CNT FROM SYS_BATCH_JOB WHERE JOB_CD = ?", Integer.class, jobCd);
+    }
+
+    @Test
+    @DisplayName("실행기: 진행을 적은 뒤의 잠금은 지금 + 진행 없음 한도다. 한도 안에는 다음 실행이 넘겨받지 못하고, 1초라도 넘으면 실행 한도 전이어도 넘겨받는다 (STB-90)")
+    void lockAfterProgressIsStallLimit() {
+        String jobCd = "PAY_MONITOR";
+        int stall = stallMinutes(jobCd);
+        jdbc.update("UPDATE SYS_BATCH_JOB SET EXECUTION_LIMIT_MINUTE_CNT = 60 WHERE JOB_CD = ?", jobCd);   // 실행 한도로 늘렸다면 1시간 뒤까지 막힌다
+        List<String> done = new ArrayList<>();
+        try {
+            BatchRunRow old = runner.run(jobCd, ctx -> {
+                LocalDateTime start = LocalDateTime.now(clock);
+                assertThat(expires(jobCd)).as("시작할 때는 실행 한도").isEqualTo(start.plusMinutes(60));
+                clock.set(start.plusSeconds(30));
+                ctx.progress();
+                assertThat(expires(jobCd)).as("진행을 적은 뒤").isEqualTo(start.plusSeconds(30).plusMinutes(stall));
+                clock.set(start.plusSeconds(30).plusMinutes(stall));
+                assertThat(runner.run(jobCd, c -> done.add("한도 안"))).isNull();
+                clock.set(start.plusSeconds(31).plusMinutes(stall));
+                assertThat(runner.run(jobCd, c -> done.add("한도 밖")).batchRunStatusCd).isEqualTo("SUCCEEDED");
+            });
+            assertThat(done).containsExactly("한도 밖");
+            assertThat(status(old.batchRunId)).as("넘겨받을 때 앞 실행을 중단으로 적는다").isEqualTo("ABORTED");
+        } finally {
+            jdbc.update("UPDATE SYS_BATCH_JOB SET EXECUTION_LIMIT_MINUTE_CNT = 5 WHERE JOB_CD = ?", jobCd);
+        }
+    }
+
+    private LocalDateTime expires(String jobCd) {
+        return jdbc.queryForObject("SELECT LOCK_EXPIRES_AT FROM SYS_BATCH_JOB WHERE JOB_CD = ?", LocalDateTime.class, jobCd);
     }
 
     @Test

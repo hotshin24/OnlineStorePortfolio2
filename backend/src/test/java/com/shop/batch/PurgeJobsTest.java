@@ -146,6 +146,18 @@ class PurgeJobsTest {
     }
 
     @Test
+    @DisplayName("재고 확보: 그 주문의 할인 실적이 확정되지 않았으면 5년이 지나도 남기고, 확정되면 지움 (PM-189 A)")
+    void commitmentsWaitForDiscountStat() {
+        // 확보 1은 회원 쿠폰 8801(할인 정책 101)을 쓴 주문 상품 1의 것이다. 그 주문의 날에 확정되지 않은 실적이 있다
+        jdbc.update("UPDATE INV_STOCK_COMMITMENT SET COMMITTED_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE STOCK_COMMITMENT_ID = 1");
+        assertThat(run("INV_COMMITMENT_PURGE")).contains("\"deletedCommitments\": 0").contains("\"keptOpen\": 0").contains("\"keptUnsettledDiscount\": 1");
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = 1")).isEqualTo(1);
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_DAILY_STAT SET RECALCULATION_CLOSED_AT = NOW(6)");
+        assertThat(run("INV_COMMITMENT_PURGE")).contains("\"deletedCommitments\": 1").contains("\"keptUnsettledDiscount\": 0");
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = 1")).isZero();
+    }
+
+    @Test
     @DisplayName("재고 보관 정리 (BT-76 A): 재고 예외 1년·대사 실행 5년·입고 예정 5년이 지난 날만, 가리키는 행이 있으면 남기고, 예외 → 실행, 이월한 차수 → 받은 차수 순, 상태 이력도 함께")
     void inventoryRetention() {
         // 다른 행이 가리키지 않는 새 행으로: 대사 실행 3개, 그 실행을 가리키는 예외 2개, 이월로 이어진 입고 예정 2개와 기한 하루 전 1개
@@ -230,6 +242,16 @@ class PurgeJobsTest {
         jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_PURGED_AT = " + (purged ? "NOW(6)" : "NULL") + " WHERE ORDER_ID = ?", orderId);
     }
 
+    /** 할인 실적을 모두 확정하고 끝나지 않은 결제 일을 끝낸다. 실제로는 실적 마감 작업과 담당자가 한다 */
+    private void settleDiscountAndPayment() {
+        jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE WHERE PROCESS_STATUS_CD <> 'APPLIED'");
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_DAILY_STAT SET RECALCULATION_CLOSED_AT = NOW(6)");
+        jdbc.update("UPDATE PAY_CHARGEBACK SET CHARGEBACK_RESULT_CD = 'REJECTED', RESULT_AT = NOW(6)");
+        jdbc.update("UPDATE PAY_RECONCILIATION_MISMATCH SET MISMATCH_RESOLUTION_STATUS_CD = 'AUTO_RESOLVED', MISMATCH_RESOLUTION_METHOD_CD = 'DATE_BOUNDARY_AUTO', RESOLVED_AT = NOW(6)"
+                + " WHERE MISMATCH_RESOLUTION_STATUS_CD IN ('UNRESOLVED', 'IN_PROGRESS')");
+        jdbc.update("DELETE FROM PRM_REVIEW_MEDIA");   // 상품평 사진은 파일과 함께 먼저 지운다 (V93의 단계)
+    }
+
     private int orderRows(long orderId) {
         return count("SELECT (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID = ?) + (SELECT COUNT(*) FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?)"
                 + " + (SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = ?) + (SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?)"
@@ -259,6 +281,9 @@ class PurgeJobsTest {
         age(1, "CURDATE() - INTERVAL 11 YEAR", false);   // 개인정보 파기 전
         age(2, "CURDATE() - INTERVAL 11 YEAR", true);    // 알림 5·7·8이 가리킴
         jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET MANUAL_CHECK_RESOLVED_AT = NOW(6) WHERE SHIPMENT_WAYBILL_ID = 2");   // 주문 2 운송장의 열린 예외를 끝내야 알림 때문에 남는지 볼 수 있다 (STB-93)
+        // 발급 결과를 모르는 현금영수증이 있으면 남긴다 (PYC-232 A). 결과가 정해지면 지운다
+        assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 0").contains("\"skippedReferencedOrders\": 2");
+        jdbc.update("UPDATE PAY_CASH_RECEIPT SET CASH_RECEIPT_PROCESS_STATUS_CD = 'FAILED' WHERE PAYMENT_ID = ? AND CASH_RECEIPT_PROCESS_STATUS_CD = 'REQUESTED'", pay);
         int before = orderRows(1) + orderRows(2);
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 1")
                 .contains("\"skippedReferencedOrders\": 1").contains("\"skippedPersonalInfoNotPurged\": 1");
@@ -346,6 +371,13 @@ class PurgeJobsTest {
         jdbc.update("INSERT INTO CLM_CLAIM_STATUS_HIST (CLAIM_ID, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD, OCCURRED_AT, CLAIM_ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY)"
                 + " VALUES (?, NULL, 'REQUESTED', 'REQUESTED', NOW(6), 99, 'SYSTEM', 'TEST')", claim);
         age(1, "CURDATE() - INTERVAL 11 YEAR", true);
+        // 회수 중인 반품(예시 신청 3)이 있으면 10년이 지나도 남긴다 (STB-93). 끝나면 지운다
+        assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 0").contains("\"skippedUnfinishedOrders\": 1");
+        jdbc.update("UPDATE CLM_CLAIM SET CLAIM_STATUS_CD = 'COMPLETED', COMPLETED_AT = NOW(6) WHERE ORDER_ID = 1 AND CLAIM_STATUS_CD = 'COLLECTING'");
+        // 할인 실적이 확정되지 않았거나 차지백의 결론이 나지 않았으면 기한이 지나도 남긴다 (PM-189 A, PYC-233 A)
+        assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 0");
+        assertThat(orderRows(1)).isPositive();
+        settleDiscountAndPayment();
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 0");
         assertThat(orderRows(1)).isZero();
         // 반품 신청(클레임)도 함께 지우고 번호는 재사용 금지로 남긴다 (클레임 CL-40 A·CL-107 A, 배치 BT-41 A)
@@ -363,8 +395,8 @@ class PurgeJobsTest {
 
     private long receipt(long paymentId, String action, Long original, Long previous) {
         jdbc.update("INSERT INTO PAY_CASH_RECEIPT (PAYMENT_ID, ORIGINAL_CASH_RECEIPT_ID, PREVIOUS_CASH_RECEIPT_ID, CASH_RECEIPT_ACTION_CD, CASH_RECEIPT_ISSUE_TYPE_CD,"
-                + " CASH_RECEIPT_PROCESS_STATUS_CD, CASH_RECEIPT_ISSUE_ROUTE_CD, PG_CD, TOTAL_AMT, TAXABLE_SUPPLY_AMT, VAT_AMT, CREATED_BY_TYPE_CD, CREATED_BY)"
-                + " VALUES (?, ?, ?, ?, 'SELF_ISSUED', 'REQUESTED', 'PG_AGENT', 'TOSS_PAYMENTS', 11000, 10000, 1000, 'SYSTEM', 'TEST')", paymentId, original, previous, action);
+                + " CASH_RECEIPT_PROCESS_STATUS_CD, CASH_RECEIPT_ISSUE_ROUTE_CD, PG_CD, TOTAL_AMT, TAXABLE_SUPPLY_AMT, VAT_AMT, CREATED_BY_TYPE_CD, CREATED_BY, ISSUE_REQUEST_NO)"
+                + " VALUES (?, ?, ?, ?, 'SELF_ISSUED', 'REQUESTED', 'PG_AGENT', 'TOSS_PAYMENTS', 11000, 10000, 1000, 'SYSTEM', 'TEST', CONCAT('CR2612-', UPPER(LEFT(REPLACE(UUID(), '-', ''), 12))))", paymentId, original, previous, action);
         return jdbc.queryForObject("SELECT MAX(CASH_RECEIPT_ID) FROM PAY_CASH_RECEIPT", Long.class);
     }
 
@@ -653,7 +685,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("T8 오류로 중단 뒤 재실행: 묶음 중간 주문에서 오류(재사용 금지 값 중복)면 FAILED, 앞 주문은 커밋돼 남지 않고, 원인을 치운 뒤 재실행하면 나머지")
+    @DisplayName("T8 주문 하나의 오류: 묶음 중간 주문에서 오류(재사용 금지 값 중복)면 그 주문만 남고 나머지는 지워지며 PARTIALLY_FAILED, 원인을 치운 뒤 재실행하면 남은 1건 (CL-215 A)")
     void failMidBatchThenRerun() {
         List<Long> ids = orders("19990113", 20, true, -1);
         String tenth = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, ids.get(9));
@@ -661,12 +693,12 @@ class PurgeJobsTest {
                 + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('ORDER_NO', ?, 'ORD_ORDER', 0, 'PAYMENT_EXPIRED_DELETE', NOW(6), 'SYSTEM', 'TEST')", tenth);
         Map<String, Object> r1 = call("ORD_EXPIRED_ORDER_PURGE");
         System.out.println("[파기 T8] " + r1.get("BATCH_RUN_STATUS_CD") + " " + r1.get("ERROR_SUMMARY_CN") + " " + r1.get("RESULT_SUMMARY_JSON"));
-        assertThat(r1.get("BATCH_RUN_STATUS_CD")).isEqualTo("FAILED");
-        assertThat(alive(ids)).isEqualTo(11);
-        assertThat(summary(r1)).containsEntry("deletedOrders", 9);
+        assertThat(r1.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+        assertThat(alive(ids)).isEqualTo(1);
+        assertThat(summary(r1)).containsEntry("deletedOrders", 19).containsEntry("errorOrders", 1);
         jdbc.update("DELETE FROM SYS_RETIRED_KEY WHERE CREATED_BY = 'TEST'");
         jdbc.execute("CALL ORD_EXPIRED_ORDER_PURGE_RUN('RERUN', 7, CURDATE(), " + r1.get("BATCH_RUN_ID") + ")");
-        assertThat(summary(lastRun("ORD_EXPIRED_ORDER_PURGE"))).containsEntry("deletedOrders", 11);
+        assertThat(summary(lastRun("ORD_EXPIRED_ORDER_PURGE"))).containsEntry("deletedOrders", 1);
         assertThat(alive(ids)).isZero();
     }
 

@@ -40,6 +40,11 @@ public interface SystemDailyCheckMapper {
     /** 집계 작업이 한 번이라도 성공했는가 (아직 돈 적 없는 DB는 대조하지 않음) */
     boolean hasSucceeded(@Param("jobCd") String jobCd);
 
+    /** 두 집계 작업이 모두 성공한 마지막 기준 일자. 하나라도 성공한 적이 없으면 null */
+    LocalDate findAggregatedUntil(@Param("salesJob") String salesJob, @Param("productJob") String productJob);
+
+    List<String> findProductSumDiffs(@Param("to") LocalDate to, @Param("max") int max);
+
     int findReaggregateDays();
 
     void calcSales(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("until") LocalDateTime until);

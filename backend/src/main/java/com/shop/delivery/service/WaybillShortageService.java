@@ -230,6 +230,7 @@ public class WaybillShortageService {
             w.manualCheckResolvedAt = null;
             if (mapper.updateWaybillDelivery(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
         }
+        orders.itemsChanged(outcomes.stream().map(ItemOutcome::orderItemId).toList(), now);
         return new ConfirmResult(lineResults, outcomes, flag);
     }
 
