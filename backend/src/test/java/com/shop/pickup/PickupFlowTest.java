@@ -341,19 +341,18 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("이벤트가 뒤바뀌고 두 번 와도 결과가 같다: 집화 없는 도착은 확인으로 남고, 늦은 집화가 오면 저절로 도착이 된다")
+    @DisplayName("이벤트가 뒤바뀌고 두 번 와도 결과가 같다: 집화 소식 없는 도착은 도착으로 받고 집화 일시는 비워 두며, 늦게 온 집화는 시각만 채운다 (DC-269 A)")
     void outOfOrderEvents() {
         Made m = made(1);
         String no = book(m, 1).trackingNos().get(0);
         clock.set(LocalDateTime.of(2026, 12, 11, 12, 0));
         event(no, "ARRIVE", LocalDateTime.of(2026, 12, 11, 10, 0));
         track(no);
-        assertThat(box(boxId(no))).containsEntry("PICKUP_WAYBILL_STATUS_CD", "INVOICE_ISSUED").containsEntry("PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD", "OTHER");
+        assertThat(box(boxId(no))).containsEntry("PICKUP_WAYBILL_STATUS_CD", "DELIVERED").containsEntry("PICKED_UP_AT", null).containsEntry("PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD", null);
         event(no, "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
         track(no);
         assertThat(box(boxId(no))).containsEntry("PICKUP_WAYBILL_STATUS_CD", "DELIVERED").containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 11, 10, 0));
-        assertThat(box(boxId(no)).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_PICKUP_TRACKING_EVENT WHERE PICKUP_WAYBILL_ID = ? AND EVENT_SOURCE_CD = 'SYSTEM'", Integer.class, boxId(no))).isEqualTo(1);
+        assertThat(box(boxId(no))).containsEntry("PICKED_UP_AT", LocalDateTime.of(2026, 12, 9, 14, 0));
         assertThat(jdbc.queryForObject("SELECT DUPLICATE_RECEIVED_CNT FROM DLV_PICKUP_TRACKING_EVENT WHERE PICKUP_WAYBILL_ID = ? AND COURIER_EVENT_CD = 'ARRIVE'", Integer.class, boxId(no))).isEqualTo(1);
         long before = ver(request(m));
         track(no);
@@ -361,7 +360,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("모르는 택배사 코드는 저장하고 확인으로 올린다. 회수 실패는 사유를 남기고, 다시 접수는 정해질 때까지 막는다 (DC-267)")
+    @DisplayName("모르는 택배사 코드는 저장하고 확인으로 올린다. 회수 실패는 사유를 남기고, 같은 기사가 다시 가서 가져오면 이어진다")
     void failureAndUnknownCode() {
         Made m = made(1);
         Booking b = book(m, 1);
@@ -373,13 +372,35 @@ class PickupFlowTest {
         assertThat(box(boxId(no))).containsEntry("PICKUP_WAYBILL_STATUS_CD", "PICKUP_FAILED").containsEntry("PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD", "COURIER_CODE_UNMAPPED");
         assertThat(pickup(b.pickupId())).containsEntry("PICKUP_FAILURE_REASON_CD", "CUSTOMER_ABSENT");
         assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_FAILED").containsEntry("LAST_PICKUP_FAILURE_REASON_CD", "CUSTOMER_ABSENT");
-        fails(ErrorCode.PICKUP_NOT_DECIDED, () -> bookings.book(List.of(m.requestId()), List.of(new Box("SMALL", List.of(new BoxLine(m.itemId(), 1))))));
         // 기사가 다음 날 다시 가서 가져왔다
         clock.set(LocalDateTime.of(2026, 12, 10, 20, 0));
         event(no, "PICKUP", LocalDateTime.of(2026, 12, 10, 18, 0));
         track(no);
         assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_BOOKED");
         assertThat(item(m)).containsEntry("BOOKED_QTY", 1).containsEntry("PICKED_UP_QTY", 1);
+    }
+
+    @Test
+    @DisplayName("회수 실패 뒤 다시 접수는 두 번까지. 세 번째도 실패하면 확인으로 올리고, 까닭을 적어야 더 접수한다. 회수지를 바꾼 재접수는 세지 않는다 (DC-267 A)")
+    void retryLimit() {
+        Made m = made(1);
+        for (int n = 0; n < 3; n++) {
+            String no = book(m, 1).trackingNos().get(0);
+            assertThat(request(m)).containsEntry("PICKUP_RETRY_CNT", n);
+            LocalDateTime at = LocalDateTime.of(2026, 12, 9 + n, 18, 0);
+            clock.set(at.plusHours(2));
+            event(no, "PICKUP_FAIL", at);
+            track(no);
+            assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_FAILED").containsEntry("PICKUP_MANUAL_CHECK_REASON_CD", n < 2 ? null : "PICKUP_RETRY_LIMIT_EXCEEDED");
+        }
+        List<Box> one = List.of(new Box("SMALL", List.of(new BoxLine(m.itemId(), 1))));
+        fails(ErrorCode.PICKUP_RETRY_LIMIT, () -> bookings.book(List.of(m.requestId()), one));
+        Booking b = admin(() -> bookings.book(List.of(m.requestId()), one, "고객이 토요일에 꼭 집에 있겠다고 함"));
+        assertThat(request(m)).containsEntry("PICKUP_RETRY_CNT", 3);
+        assertThat(request(m).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
+        admin(() -> bookings.cancelBooking(b.pickupId(), "주소를 바꿈"));
+        admin(() -> bookings.book(List.of(m.requestId()), one));
+        assertThat(request(m)).containsEntry("PICKUP_RETRY_CNT", 3);
     }
 
     @Test
@@ -716,6 +737,7 @@ class PickupFlowTest {
     void withdrawnButLostIsRefunded() {
         Made a = made(1), b = made(1);
         String no = withdrawOne(a, b);
+        ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, a.orderNo(), a.claimNo()));   // 회수만 취소된 신청은 아직 끝나지 않았다
         lose(no);
         long box = boxId(no);
         admin(() -> counts.confirmLoss(box, ver(box(box)), ADMIN));
@@ -892,7 +914,6 @@ class PickupFlowTest {
         }
     }
 
-    @Autowired com.shop.courier.service.AccidentService accidents;
     @Autowired com.shop.courier.service.AccidentQueryService accidentQueries;
 
     @Test
@@ -920,7 +941,7 @@ class PickupFlowTest {
         LocalDateTime now = clock.at.get().atZone(KST).toLocalDateTime();
         var n = admin(() -> accidents.notifyCourier(kind, r.accidentId(), now, l.rowVersion()));
         var a = admin(() -> accidents.accepted(kind, r.accidentId(), "CJ-P-1", now, n.rowVersion()));
-        assertThat(admin(() -> accidents.claim(kind, r.accidentId(), 50_000, now, null, a.rowVersion())).statusCd()).isEqualTo("COMPENSATION_CLAIMED");
+        assertThat(admin(() -> money.claim(kind, r.accidentId(), 50_000, now, null, null, a.rowVersion())).statusCd()).isEqualTo("COMPENSATION_CLAIMED");
     }
 
     @Autowired com.shop.pickup.service.PickupFreightService freight;

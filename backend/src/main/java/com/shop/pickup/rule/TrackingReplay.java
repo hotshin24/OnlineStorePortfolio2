@@ -16,8 +16,7 @@ import java.util.TreeMap;
  *   <li>넣지 않을 것(부르는 쪽이 거름): 무효 처리된 이벤트, 대응 상태를 모르는 이벤트, 출처가 시스템인 재판정 행.</li>
  *   <li>관리자 정정은 여기서 다루지 않는다.</li>
  *   <li>집화 이벤트 없이 분실이 오면 택배사가 박스를 받았는지부터 알 수 없어 확인으로 올린다.</li>
- *   <li>집화 이벤트 없이 이동 중이나 도착이 오면 상태를 바꾸지 않고 확인으로 올린다. DB가 집화 일시 없는 이동 중·도착을 거절하고
- *       (수기 도착만 예외), 어떻게 받을지는 정해지지 않았다 (DC-269 답 대기). 집화 이벤트가 늦게 오면 그때 저절로 풀린다.</li>
+ *   <li>집화 이벤트 없이 이동 중이나 도착이 오면 상태만 바꾸고 집화 일시는 비워 둔다. 시각을 지어내지 않는다. 집화 이벤트가 늦게 오면 그때 채운다 (DC-269 A).</li>
  * </ul>
  */
 public final class TrackingReplay {
@@ -64,7 +63,8 @@ public final class TrackingReplay {
             boolean pickupAfterEnd = s.isFinal() && pickedUpAt == null && has(unique.values(), PickupWaybillState.PICKED_UP);
             return new Outcome(current, differs || pickupAfterEnd, pickedUpAt);
         }
-        if (pickedUpAt == null && (s == PickupWaybillState.IN_TRANSIT || s == PickupWaybillState.ARRIVED || s == PickupWaybillState.LOST)) return new Outcome(current, true, null);
+        // 분실만 왔고 가져갔다는 소식이 하나도 없다: 택배사가 박스를 받았는지부터 확인한다
+        if (s == PickupWaybillState.LOST && !has(unique.values(), PickupWaybillState.PICKED_UP) && !has(unique.values(), PickupWaybillState.IN_TRANSIT)) return new Outcome(current, true, null);
         return new Outcome(s, false, pickedUpAt);
     }
 

@@ -335,7 +335,8 @@ public enum ErrorCode {
     PICKUP_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 회수 수량·박스 구성·일시·까닭이 틀림
     PICKUP_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 회수 상태에서 할 수 없음
     PICKUP_BOXES_REQUIRED(HttpStatus.CONFLICT),            // 택배사 답에 박스 구성이 없어 박스마다 담은 상품을 다시 받아야 함
-    PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 아직 열리지 않은 처리: 실패 뒤 재접수(DC-267, 정책값 대기)
+    PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 정책값이 없어 아직 할 수 없는 처리
+    PICKUP_RETRY_LIMIT(HttpStatus.CONFLICT),               // 회수 실패 뒤 다시 접수하는 횟수를 넘음. 까닭을 적으면 접수 (DC-267 A)
     PICKUP_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT),        // 회수할 수 없거나 확인되지 않은 지역 (DC-253 B)
     ACCIDENT_NOT_FOUND(HttpStatus.NOT_FOUND),              // 배송 사고나 그 운송장이 없음 (2차 배송)
     ACCIDENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 사고 입력값이 틀림
