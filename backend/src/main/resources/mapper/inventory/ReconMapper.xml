@@ -180,6 +180,11 @@
         SELECT <include refid="excCols"/> WHERE e.STOCK_EXCEPTION_ID = #{id}
     </select>
 
+    <select id="sumPickShortage" resultType="int">
+        SELECT COALESCE(SUM(NORMAL_DELTA_QTY), 0) FROM INV_STOCK_LEDGER
+         WHERE STOCK_EXCEPTION_ID = #{stockExceptionId} AND STOCK_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT' AND ADJUSTMENT_DETAIL_REASON_CD = 'PICK_SHORTAGE'
+    </select>
+
     <update id="closeException">
         UPDATE INV_STOCK_EXCEPTION
            SET STOCK_EXCEPTION_STATUS_CD = #{statusCd}, PROCESSED_BY_ADMIN_USER_ID = #{processedByAdminUserId}, PROCESSED_AT = #{now},
