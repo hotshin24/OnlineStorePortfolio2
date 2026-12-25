@@ -149,6 +149,7 @@ export const privacySections: InfoSection[] = [
           ],
         },
       },
+      "When you search for a delivery address, the search window comes from Kakao Corp. in Korea. Your browser connects to Kakao directly, so Kakao receives your IP address and what you type in that window, under its own privacy policy. We receive only the address you choose. The window opens only when you select the address field.",
       "These companies will only use your information to the extent necessary to perform their functions, and always subject to appropriate security and contractual safeguards. When we change a company, we publish a new version of this policy.",
       "We may disclose aggregate information about visitors to the Site, customers and sales in order to describe our services to prospective partners and other reputable third parties and for other lawful purposes, but these statistics will include no personally identifiable information.",
       "In the event that our business is re-organised or sold to a third party, any personal information we hold about you may be transferred to that third party. We will tell you in advance, and you may ask us to delete your information if you do not want it to be transferred.",
@@ -281,6 +282,7 @@ export const privacySections: InfoSection[] = [
       { label: "Category 3: How you found us", text: "If you arrive from another website or an advertising campaign, the name of that website or campaign is kept in your browser: up to 90 days for your first visit, and until you close the tab for the current visit. It is sent to us only if you create an account, and the first-visit record is then removed from your browser." },
       { label: "Category 4: Analytics", text: "We do not use these." },
       "We do not use targeting or advertising cookies, and we do not use social media cookies that follow you to other websites.",
+      "Kakao's address search window sets its own cookies when you open it. We do not set, read or control them.",
     ],
   },
   {
