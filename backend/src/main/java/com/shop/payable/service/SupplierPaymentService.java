@@ -29,6 +29,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -306,7 +307,7 @@ public class SupplierPaymentService {
 
     private static Collection<Long> ids(PaymentForm f) {
         List<Long> ids = f.purchaseLedgerIds();
-        if (ids == null || ids.isEmpty() || ids.size() > 500 || ids.contains(null)) throw invalid("지급할 대금을 1~500건 골라 주세요.");
+        if (ids == null || ids.isEmpty() || ids.size() > 500 || ids.stream().anyMatch(Objects::isNull)) throw invalid("지급할 대금을 1~500건 골라 주세요.");
         return ids;
     }
 

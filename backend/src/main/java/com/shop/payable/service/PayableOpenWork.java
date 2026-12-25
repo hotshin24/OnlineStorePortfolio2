@@ -1,6 +1,7 @@
 package com.shop.payable.service;
 
 import com.shop.payable.mapper.PayableMapper;
+import com.shop.payable.mapper.VendorReturnMapper;
 import com.shop.sourcing.service.SupplierOpenWork;
 import org.springframework.stereotype.Component;
 
@@ -12,9 +13,11 @@ import java.util.List;
 public class PayableOpenWork implements SupplierOpenWork {
 
     private final PayableMapper mapper;
+    private final VendorReturnMapper returns;
 
-    public PayableOpenWork(PayableMapper mapper) {
+    public PayableOpenWork(PayableMapper mapper, VendorReturnMapper returns) {
         this.mapper = mapper;
+        this.returns = returns;
     }
 
     @Override
@@ -23,6 +26,7 @@ public class PayableOpenWork implements SupplierOpenWork {
         long unpaid = mapper.countUnpaidLedgers(supplierVendorId);
         if (unpaid > 0) out.add(new Item("UNPAID_LEDGER", unpaid + "건"));
         for (String no : mapper.findOpenPaymentNos(supplierVendorId)) out.add(new Item("SUPPLIER_PAYMENT", no));
+        for (String no : returns.findOpenNos(supplierVendorId)) out.add(new Item("VENDOR_RETURN", no));
         return out;
     }
 }

@@ -4,6 +4,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.CamelRows;
 import com.shop.common.web.ErrorCode;
 import com.shop.payable.domain.PurchaseLedgerRow;
+import com.shop.payable.domain.VendorReturnRow;
 import com.shop.payable.mapper.PayableMapper;
 import com.shop.payable.mapper.PayableRowMapper;
 import com.shop.warehouse.service.ReceiptOutcomeHandler.Line;
@@ -60,6 +61,31 @@ public class PurchaseLedgerService {
             throw new BusinessException(ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT, "이 물건에 걸린 업체 반품이 있어 정정할 수 없습니다. 먼저 취소하세요: " + String.join(", ", returns));
         Long id = mapper.findConfirmIdOfLine(receiptLineId);
         if (id != null) reverse(rows.lockPurchaseLedgers(List.of(id)).getFirst(), now);
+    }
+
+    static String deductKey(long vendorReturnId, int sn) { return "DEDUCT:RETURN:" + vendorReturnId + ":" + sn; }
+
+    /** 협력사와 합의한 차감. 원장에는 음수로 넣는다. 키가 하나뿐이라 같은 반품을 두 번 깎지 않는다 */
+    void deduct(VendorReturnRow v, long inboundPlanId, int sn, BigDecimal amt, LocalDateTime noticeIssuedAt, String conditionKey, String noticeFile, LocalDateTime now) {
+        PurchaseLedgerRow r = new PurchaseLedgerRow();
+        r.ledgerKeyVal = deductKey(v.vendorReturnId, sn);
+        r.purchaseLedgerEventCd = "DEDUCTION";
+        r.supplierVendorId = v.supplierVendorId;
+        r.purchaseOrderLineId = v.purchaseOrderLineId;
+        r.inboundPlanId = inboundPlanId;
+        r.ledgerQty = BigDecimal.valueOf(-v.returnQty);
+        r.currencyCd = v.currencyCd;
+        r.krwAmt = amt.negate();
+        r.foreignAmt = r.krwAmt;
+        r.occurredAt = now;
+        r.deductionReasonCd = "DEFECT";
+        r.vendorReturnId = v.vendorReturnId;
+        r.supplierAgreedAt = v.supplierAgreedAt;
+        r.subcontractActAppliedYn = v.subcontractActAppliedYn;
+        r.deductionNoticeIssuedAt = noticeIssuedAt;
+        r.deductionConditionKeyVal = conditionKey;
+        r.deductionNoticeFileUrl = noticeFile;
+        rows.insertPurchaseLedger(r);
     }
 
     /** 금액과 수량을 다시 계산하지 않고 그대로 뒤집는다. 원래 행이 이미 지급에 담겼어도 그 지급은 건드리지 않고, 뒤집은 행이 다음 지급에 담긴다 */
