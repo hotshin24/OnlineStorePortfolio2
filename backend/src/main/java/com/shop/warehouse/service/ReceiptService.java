@@ -331,6 +331,9 @@ public class ReceiptService {
                 rights.put(p.inboundPlanId, right);
             }
         }
+        // 예정의 합계만 보면 안 된다: 같은 예정을 나눠 받았을 때 이 입고에서 이미 검수한 수량보다 적어질 수 있다
+        for (Map.Entry<Long, Integer> e : remaining(id).entrySet())
+            if (e.getValue() < 0 && plans.containsKey(e.getKey())) throw conflict("이 입고에서 이미 검수한 수량보다 적게 고칠 수 없습니다. 검수를 먼저 정정해 주세요: " + plans.get(e.getKey()).get("SKU_NO"));
         statusHistory.record("SCM_RECEIPT", n.receiptId, "WORK_STATUS_CD", null, "COMPLETED", why, now);
         requireShipped(want.keySet());
         for (PurchaseOrderRow o : pos) orders.refreshReceived(o, now);
