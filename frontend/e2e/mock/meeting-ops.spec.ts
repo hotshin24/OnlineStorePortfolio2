@@ -67,6 +67,27 @@ test("두 회차의 막대가 회차마다 자기 시간축으로 따로 나오�
   }
 });
 
+test("실패한 조회와 거절된 조회는 모양과 글이 성공과 다르다 (HX-36)", async ({ page }) => {
+  await adminSession(page, ["SYS_AI:READ"], [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["아침 회의"] }], 200, true);
+  const t = structuredClone(TREES.R1) as { value: { children: { status: string; calls: Record<string, unknown>[] }[] } };
+  t.value.children[0].calls[1].status = "FAILED";
+  Object.assign(t.value.children[1].calls[1], { status: "REJECTED", rejectionCd: "PERMISSION" });
+  Object.assign(t.value.children[2].calls[2], { status: "FAILED", failureCd: "TIMEOUT" });
+  await page.route("**/api/admin/ops/ai/runs/*", (r) => json(r, t));
+  await fakeAi(page, "admin", [answer(Object.keys(NAMES))]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await send(page, "할인 요청을 확인해 주세요.");
+  await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
+  const ops = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
+  await expect(ops.getByText("실패 40ms", { exact: true })).toBeVisible();
+  await expect(ops.getByText("거절 (권한 없음) 40ms", { exact: true })).toBeVisible();
+  await expect(ops.getByText("✕", { exact: true })).toHaveCount(4);   // 막대 셋과 범례
+  const tools = (await bars(ops)).filter(([ms]) => ms === 40);
+  expect(tools.filter((x) => x[3] === "none"), "하지 못한 조회는 세로줄이 없는 빈 막대").toHaveLength(2);
+  expect(tools.filter((x) => x[3] !== "none")).toHaveLength(2);
+  if (DIR) await ops.screenshot({ path: `${DIR}/관제1_실패_${page.viewportSize()!.width}.png` });
+});
+
 test("관제 권한이 없으면 앞 회차에도 실행 내역이 없다", async ({ page }) => {
   await adminSession(page, [], [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["아침 회의"] }]);
   await fakeAi(page, "admin", [answer(["PRICE_REVIEW"])]);

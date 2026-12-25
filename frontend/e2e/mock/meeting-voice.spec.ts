@@ -3,13 +3,13 @@ import { howToRead } from "../../admin/src/lib/readAloud";
 import { ADMIN, adminSession, fakeAi, ok, running } from "./lib";
 
 // 회의를 말로 하는 흐름 (HACDS-1 A, HACDS-2 A). 음성 인식, 읽어 주기, AI가 모두 가짜다: 화면의 규칙만 본다. 실제 마이크와 실제 인식률은 보지 않았다.
-type Win = Window & { say: (t: string, final?: boolean) => void; fail: (e: string) => void; micOn: () => boolean; local: boolean[]; spoken: string[]; both: number; hold: boolean };
+type Win = Window & { asked?: number; say: (t: string, final?: boolean) => void; fail: (e: string) => void; micOn: () => boolean; local: boolean[]; spoken: string[]; both: number; hold: boolean };
 async function voice(page: Page, mode: "ready" | "none" = "ready") {
   await page.addInitScript((mode) => {
     const w = window as unknown as Win;
     type Live = { onresult?: (e: unknown) => void; onend?: () => void; onerror?: (e: unknown) => void; processLocally: boolean };
     let live: Live | null = null, talking = false;
-    class Rec { static available = async () => "available"; static install = async () => true; processLocally = false; start() { live = this as unknown as Live; w.local.push(this.processLocally); if (talking) w.both++; } abort() { live = null; } }
+    class Rec { static available = async () => { w.asked = (w.asked ?? 0) + 1; return "available"; }; static install = async () => true; processLocally = false; start() { live = this as unknown as Live; w.local.push(this.processLocally); if (talking) w.both++; } abort() { live = null; } }
     Object.defineProperty(Rec.prototype, "processLocally", { value: false, writable: true });
     for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(w, k, { configurable: true, value: mode === "ready" ? Rec : undefined });
     Object.assign(w, { local: [], spoken: [], both: 0, hold: false, micOn: () => !!live });
@@ -29,7 +29,10 @@ const report = (...styles: string[]) => ({
 });
 const box = (page: Page) => page.getByRole("region", { name: "말이나 글로 묻기" });
 const question = (page: Page) => box(page).getByRole("textbox");
-const press = (page: Page, name: string) => box(page).getByRole("button", { name: name === "보내기" ? /^(회의 시작|보내기)$/ : name, exact: true }).click();
+async function press(page: Page, name: string) {
+  await box(page).getByRole("button", { name: name === "보내기" ? /^(회의 시작|보내기)$/ : name, exact: true }).click();
+  if (/말하기$/.test(name)) await expect(box(page)).toHaveAttribute("data-voice", "listening");   // 처음 누르면 브라우저에 먼저 묻는다
+}
 async function room(page: Page, steps = [ok(report("MW26FWSB103"), EXTRA)], mode?: "ready" | "none") {
   await voice(page, mode);
   await adminSession(page, ["INV_STOCK:READ"], [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["오늘 아침 회의를 준비해 주세요."] }]);
@@ -148,4 +151,28 @@ test("찾은 상품이 둘이면 사람이 고른 것만 함께 보낸다. 승�
   await expect.poll(() => log.starts.length).toBe(3);
   expect(log.starts[2].body).toMatchObject({ context: { targetNo: "MW26FWKN103" } });
   expect([...new Set(writes)]).toEqual(["/api/admin/ai/runs"]);
+});
+
+test("쪽을 열기만 하면 브라우저에 음성을 묻지 않고, 말하기를 처음 누를 때 한 번만 묻는다", async ({ page }) => {
+  await room(page);
+  await expect(box(page)).toHaveAttribute("data-voice", "idle");
+  await page.waitForTimeout(500);
+  expect(await win(page, (w) => w.asked ?? 0)).toBe(0);
+  await press(page, "누르고 말하기");
+  await expect(box(page)).toHaveAttribute("data-voice", "listening");
+  await press(page, "그만 듣기");
+  await press(page, "누르고 말하기");
+  await expect(box(page)).toHaveAttribute("data-voice", "listening");
+  expect(await win(page, (w) => w.asked)).toBe(1);
+});
+
+test("가짜 음성을 심지 않은 진짜 브라우저에서도 회의실이 열린다 (Chromium 161은 여는 때 물으면 탭이 죽음)", async ({ page }) => {
+  await adminSession(page, ["INV_STOCK:READ"], [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["오늘 아침 회의를 준비해 주세요."] }]);
+  let crashed = false;
+  page.on("crash", () => { crashed = true; });
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await expect(box(page)).toBeVisible();
+  await page.waitForTimeout(2_000);
+  expect(crashed).toBe(false);
+  await expect(question(page)).toBeEditable();
 });
