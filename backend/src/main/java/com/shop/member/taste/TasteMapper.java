@@ -15,6 +15,7 @@ public interface TasteMapper {
     class State {
         public LocalDateTime personalizationEnabledAt;
         public LocalDateTime preferenceResetAt;
+        public long memberId;   // 읽는 칸이 모두 비면 MyBatis가 행이 없는 것처럼 null을 준다
     }
 
     class Item {
