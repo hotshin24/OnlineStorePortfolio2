@@ -400,4 +400,15 @@ class StorageTest {
         assertThat(StorageHistory.growth(days(100, 110), LocalDate.of(2026, 12, 4))).isEqualTo(new StorageHistory.Growth(null, null, null));
         assertThat(StorageHistory.growth(List.of(), d)).isEqualTo(new StorageHistory.Growth(null, null, null));
     }
+
+    @Test
+    @DisplayName("세션 폴더: 잰 때가 따로 있고, 하루를 넘기면 크기를 비우고 때만 남긴다. 못 잰 세션은 0이 아니라 null, 이름이 섞이면 깨짐")
+    void sessions() {
+        String s = FILE.replaceFirst("\\{\"version\":1,", "{\"version\":1,\"sessions\":{\"measuredAt\":\"2026-12-24T18:05:00+09:00\",\"items\":[{\"session\":4,\"bytes\":2100},{\"session\":13,\"bytes\":null}]},");
+        assertThat(parse(FILE).sessions()).isNull();
+        assertThat(parse(s).sessions()).isEqualTo(new StorageOutside.Sessions(LocalDateTime.of(2026, 12, 24, 18, 5), List.of(new StorageOutside.SessionSize(4, 2100L), new StorageOutside.SessionSize(13, null))));
+        assertThat(parse(s.replace("2026-12-24T18:05", "2026-12-24T01:59")).sessions()).isEqualTo(new StorageOutside.Sessions(LocalDateTime.of(2026, 12, 24, 1, 59), null));
+        assertThat(parse(s.replace("2026-12-25T01:30", "2026-12-24T22:59")).sessions()).isEqualTo(new StorageOutside.Sessions(LocalDateTime.of(2026, 12, 24, 18, 5), null));
+        for (String bad : List.of(s.replace("\"session\":4", "\"session\":\"s4-p2\""), s.replace("\"session\":4", "\"session\":0"), s.replace("2100", "-1"))) assertThat(parse(bad).state()).as(bad).isEqualTo(State.BROKEN);
+    }
 }

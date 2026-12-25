@@ -37,6 +37,8 @@ public class StorageOutside {
     private static final int VERSION = 1, MAX_ITEMS = 1000;   // 날마다 복사해도 몇 해치. 파일 크기 한도가 먼저 막는다
     /** 수집은 1시간마다. 세 번을 거르면 멈춘 것으로 본다 */
     static final Duration OLD = Duration.ofHours(3);
+    /** 세션 폴더는 8시간마다 잰다. 세 번을 거르면 모름 */
+    static final Duration SESSIONS_OLD = Duration.ofHours(24);
 
     /** OFF 파일을 정하지 않음, MISSING 파일이 없음, BROKEN 읽을 수 없거나 모르는 모양, OUTDATED 오래됨, DISCONNECTED 홈서버에 닿지 못함(가져오기는 돌고 있음), OK */
     public enum State { OFF, MISSING, BROKEN, OUTDATED, DISCONNECTED, OK }
@@ -73,16 +75,22 @@ public class StorageOutside {
      */
     public record VirtualDisk(String code, String disk, boolean available, Long fileBytes, Long usedBytes) {}
 
+    /** 세션 작업 폴더의 크기. 매시가 아니라 8시간에 한 번 재므로 잰 때가 따로 있다 @param items null이면 모름(재지 않았거나 하루를 넘김) */
+    public record Sessions(LocalDateTime measuredAt, List<SessionSize> items) {}
+
+    /** @param bytes 재지 못했으면 null. 복제한 파일을 겹쳐 세므로 합계는 실제보다 클 수 있다 */
+    public record SessionSize(int session, Long bytes) {}
+
     /** 홈서버 연결. @param failure 정한 코드만. 오류 글과 주소는 받지 않는다 */
     public record Connection(LocalDateTime triedAt, boolean ok, String failure, LocalDateTime failedSince, LocalDateTime lastOkAt) {}
 
     /** 값은 collectedAt의 것이다. disks, docker, files, places가 null이면 모르는 것이고 비었다는 뜻이 아니다 @param connection 홈서버만 */
     public record View(State state, LocalDateTime collectedAt, List<Disk> disks, List<Docker> docker, List<Files> files, List<Place> places, List<Copy> copies, List<Health> health,
-                       List<VirtualDisk> virtualDisks, Connection connection) {
-        static View none(State s) { return new View(s, null, null, null, null, null, null, null, null, null); }
+                       List<VirtualDisk> virtualDisks, Connection connection, Sessions sessions) {
+        static View none(State s) { return new View(s, null, null, null, null, null, null, null, null, null, null); }
 
         /** 지금 값이라고 할 수 없을 때: 값은 비우고 마지막으로 잰 때와 연결 상태만 남긴다 */
-        View unknown(State s) { return new View(s, collectedAt, null, null, null, null, null, health, null, connection); }
+        View unknown(State s) { return new View(s, collectedAt, null, null, null, null, null, health, null, connection, sessions == null ? null : new Sessions(sessions.measuredAt(), null)); }
     }
 
     private final Path file, homeFile;
@@ -142,7 +150,7 @@ public class StorageOutside {
                         code(r, "result", "PASSED|FAILED|NOT_VERIFIED|UNREADABLE"), time(r, "testedAt"), r.path("ledgerMismatchRows").isIntegralNumber() ? r.path("ledgerMismatchRows").asLong() : null);
             }) : null;
             List<VirtualDisk> virtual = list(n, "virtualDisks", v -> new VirtualDisk(code(v, "code", home ? "DOCKER|WSL_UBUNTU|WSL_SWAP" : "DOCKER"), code(v, "disk", diskCode), bool(v, "available"), maybe(v, "fileBytes"), maybe(v, "usedBytes")));
-            View v = new View(State.OK, at, disks, docker, files, places, copies, list(n, "health", h -> new Health(code(h, "kind", "DISK|DOCKER|FILES|PLACE"), name(h, "name"), time(h, "lastOkAt"), time(h, "failedSince"))), virtual, link);
+            View v = new View(State.OK, at, disks, docker, files, places, copies, list(n, "health", h -> new Health(code(h, "kind", "DISK|DOCKER|FILES|PLACE"), name(h, "name"), time(h, "lastOkAt"), time(h, "failedSince"))), virtual, link, home ? null : sessions(n.path("sessions"), now));
             // 가져오기 자체가 멈춘 것(triedAt이 오래됨)과 홈서버에 닿지 못한 것을 나눈다
             if (link != null && link.triedAt().plus(OLD).isBefore(now)) return v.unknown(State.OUTDATED);
             if (link != null && !link.ok()) return v.unknown(State.DISCONNECTED);
@@ -160,6 +168,17 @@ public class StorageOutside {
         List<T> out = new ArrayList<>();
         for (JsonNode x : a) out.add(f.apply(x));
         return out;
+    }
+
+    private static Sessions sessions(JsonNode n, LocalDateTime now) {
+        if (n.isMissingNode() || n.isNull()) return null;
+        LocalDateTime at = must(time(n, "measuredAt"));
+        List<SessionSize> l = must(list(n, "items", x -> {
+            long no = size(x, "session");
+            if (no < 1 || no > 999) throw new IllegalArgumentException("session");
+            return new SessionSize((int) no, maybe(x, "bytes"));
+        }));
+        return new Sessions(at, at.plus(SESSIONS_OLD).isBefore(now) ? null : l);
     }
 
     private static Connection connection(JsonNode n) {
