@@ -201,14 +201,14 @@ class SupplyStockTest {
         var p = as(21, () -> purchases.plan(s, new SupplyPurchaseService.Plan(100, day)));
         long id = ((Number) p.get("inboundPlanId")).longValue();
         code(() -> as(21, () -> purchases.plan(s, new SupplyPurchaseService.Plan(100, day))), ErrorCode.SUPPLY_STATE_CONFLICT);
-        code(() -> purchases.plan(s, new SupplyPurchaseService.Plan(5, day.minusDays(10))), ErrorCode.INVALID_REQUEST);
+        code(() -> purchases.plan(s, new SupplyPurchaseService.Plan(5, day.minusDays(10))), ErrorCode.SUPPLY_INPUT_INVALID);
         assertThat(get(id, 0, 60)).containsEntry("statusCd", "PARTIALLY_RECEIVED").containsEntry("receivedQty", 60);
         assertThat(qty(s)).isEqualTo(70);
         code(() -> get(id, 0, 60), ErrorCode.SUPPLY_STATE_CONFLICT);    // 같은 요청이 두 번
         code(() -> get(id, 60, 41), ErrorCode.SUPPLY_STATE_CONFLICT);   // 예정보다 많음
         long ver = version(id);
-        code(() -> as(21, () -> purchases.change(id, new SupplyPurchaseService.Change(ver, 60, day, null))), ErrorCode.INVALID_REQUEST);
-        code(() -> as(21, () -> purchases.change(id, new SupplyPurchaseService.Change(ver, 120, day.plusDays(1), null))), ErrorCode.INVALID_REQUEST);
+        code(() -> as(21, () -> purchases.change(id, new SupplyPurchaseService.Change(ver, 60, day, null))), ErrorCode.SUPPLY_INPUT_INVALID);
+        code(() -> as(21, () -> purchases.change(id, new SupplyPurchaseService.Change(ver, 120, day.plusDays(1), null))), ErrorCode.SUPPLY_INPUT_INVALID);
         as(21, () -> purchases.change(id, new SupplyPurchaseService.Change(ver, 120, day.plusDays(1), "PRODUCTION_DELAY")));
         code(() -> as(21, () -> purchases.stop(id, ver, "옛 화면")), ErrorCode.ROW_VERSION_CONFLICT);
         assertThat(get(id, 60, 60)).containsEntry("statusCd", "COMPLETED").containsEntry("closeReasonCd", "FULL_RECEIPT");
