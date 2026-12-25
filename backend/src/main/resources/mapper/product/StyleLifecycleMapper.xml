@@ -82,6 +82,7 @@
     <!-- 다른 업무 행: 가격 이력·표시 내용 이력·쓴 적이 있는 재고 현재고(SKU 등록 때 생긴 수량 0 행은 함께 지움, 구현 IM-620 A)·주문 상품·출고 요청 상품·판매 일 집계·이 스타일을 원래 스타일로 가리키는 스타일·이 스타일 SKU를 구성품으로 쓰는 다른 세트 -->
     <select id="countBlockingRefs" resultType="map">
         SELECT (SELECT COUNT(*) FROM PRD_PRICE_HIST WHERE STYLE_ID = #{styleId}) AS PRICE_HIST,
+               (SELECT COUNT(*) FROM PRD_DISCOUNT_LIMIT_CHANGE_REQUEST WHERE STYLE_ID = #{styleId}) AS DISCOUNT_LIMIT_CHANGE,
                (SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = #{styleId}) AS DISPLAY_CONTENT_HIST,
                (SELECT COUNT(*) FROM INV_STOCK st JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
                  WHERE c.STYLE_ID = #{styleId}

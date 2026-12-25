@@ -12,8 +12,8 @@ import java.util.Map;
 @Mapper
 public interface DiscountLimitMapper {
 
-    record AppliedChange(long discountLimitChangeRequestId, String limitChangeDirectionCd, int beforeEffectiveLimitRt, int specialDiscountBasisLimitRt,
-                         Long requestedByAdminUserId, Long decidedByAdminUserId) {}
+    record AppliedChange(long discountLimitChangeRequestId, String limitChangeDirectionCd, Integer beforeDiscountLimitRt, LocalDateTime beforeLimitApplyEndAt, int companyDefaultLimitRt,
+                         int specialDiscountBasisLimitRt, Long requestedByAdminUserId, Long decidedByAdminUserId) {}
 
     /** 적용된 변경, 새 것부터 */
     List<AppliedChange> findApplied(@Param("styleId") long styleId);

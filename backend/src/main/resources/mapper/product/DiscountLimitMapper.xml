@@ -3,8 +3,9 @@
 <!-- 상품별 할인 한도와 변경 요청 (STB-123, V46) -->
 <mapper namespace="com.shop.product.mapper.DiscountLimitMapper">
 
+    <!-- 칸의 차례가 AppliedChange의 차례와 같아야 한다 -->
     <select id="findApplied" resultType="com.shop.product.mapper.DiscountLimitMapper$AppliedChange">
-        SELECT DISCOUNT_LIMIT_CHANGE_REQUEST_ID, LIMIT_CHANGE_DIRECTION_CD, BEFORE_EFFECTIVE_LIMIT_RT, SPECIAL_DISCOUNT_BASIS_LIMIT_RT,
+        SELECT DISCOUNT_LIMIT_CHANGE_REQUEST_ID, LIMIT_CHANGE_DIRECTION_CD, BEFORE_DISCOUNT_LIMIT_RT, BEFORE_LIMIT_APPLY_END_AT, COMPANY_DEFAULT_LIMIT_RT, SPECIAL_DISCOUNT_BASIS_LIMIT_RT,
                REQUESTED_BY_ADMIN_USER_ID, DECIDED_BY_ADMIN_USER_ID
           FROM PRD_DISCOUNT_LIMIT_CHANGE_REQUEST
          WHERE STYLE_ID = #{styleId} AND LIMIT_CHANGE_STATUS_CD = 'APPLIED'

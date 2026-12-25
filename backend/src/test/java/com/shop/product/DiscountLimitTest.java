@@ -363,6 +363,110 @@ class DiscountLimitTest {
     }
 
     @Test
+    @DisplayName("줄이기를 끼워도 당사자는 남는다: 끝나는 때를 정해 회사 기본으로 커지게 한 두 사람은, 그 뒤 승인 없이 조금 줄여도 끝난 뒤의 특별 할인을 서로 승인할 수 없다")
+    void reduceKeepsParties() {
+        Changed c = ask(A, 3, 30, D10, 30, null);   // 지금은 30%지만 D10 뒤 회사 기본 40%
+        assertThat(c.directionCd()).isEqualTo("EXPAND");
+        as(B, () -> limits.approve(B, c.id(), null));
+        assertThat(ask(A, 3, 29, D10, 30, D10).directionCd()).isEqualTo("REDUCE");
+        assertThat(ask(B, 3, 28, D10, 29, D10).directionCd()).isEqualTo("REDUCE");
+        clock.set(D10);
+        Created x = create(B, "38%", sale(3, null, 42_780, D12, D12.plusDays(2)));
+        assertThat(x.approvalStatusCd()).isEqualTo("PENDING");
+        assertError(() -> as(A, () -> prices.approve(A, x.requestNo(), null)), ErrorCode.PRICE_LIMIT_PARTY_APPROVAL);
+        as(D, () -> prices.approve(D, x.requestNo(), null));
+        clock.set(D12.plusMinutes(1));
+        batch.applyPrices();
+        assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).isEqualTo(42_780);
+    }
+
+    @Test
+    @DisplayName("지금 할인보다 작은 예약도 낮춘 한도를 넘으면 막힌다: 컬러 45%에 이어지는 컬러 40%, 스타일 전체 45% 중에 시작하는 컬러 40%")
+    void smallerReservationBlocked() {
+        raise(3, 50, A, B);
+        Created deep = create(C, "컬러 45%", sale(3, 4L, 37_950, D8, D10)), next = create(C, "컬러 40%", sale(3, 4L, 41_400, D10, D12));
+        for (Created c : List.of(deep, next)) as(D, () -> prices.approve(D, c.requestNo(), null));
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        ask(B, 3, 30, null, 50, null);
+        clock.set(D10.plusMinutes(1));
+        batch.applyPrices();
+        assertThat(hist(next.priceHistIds().getFirst())).containsEntry("APPLIED_AT", null).containsEntry("PRICE_REVOCATION_REASON_CD", "DISCOUNT_BASIS_AUTO_REVOKED");
+        assertThat(l(jdbc.queryForMap("SELECT * FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = 4").get("CURRENT_SALE_PRICE_AMT"))).isEqualTo(69_000);
+
+        raise(3, 50, A, B);
+        Created all = create(C, "전체 45%", sale(3, null, 37_950, D12, D12.plusDays(4))), color = create(C, "그 안의 컬러 40%", sale(3, 4L, 41_400, D12.plusDays(1), D12.plusDays(9)));
+        for (Created c : List.of(all, color)) as(D, () -> prices.approve(D, c.requestNo(), null));
+        clock.set(D12.plusMinutes(1));
+        batch.applyPrices();
+        ask(B, 3, 30, null, 50, null);
+        clock.set(D12.plusDays(1).plusMinutes(1));
+        batch.applyPrices();
+        assertThat(hist(color.priceHistIds().getFirst()).get("APPLIED_AT")).isNull();
+        assertThat(hist(all.priceHistIds().getFirst()).get("ENDED_AT")).as("진행 중은 이어짐").isNull();
+    }
+
+    @Test
+    @DisplayName("승인받은 정가 인상도 적용할 때 앞날의 한도까지 본다: 한도가 먼저 끝나 회사 기본을 넘게 되면 막힌다")
+    void listRaiseLooksAhead() {
+        raise(3, 50, A, B);
+        Created sale = create(C, "40% 계속", sale(3, null, 41_400, D8, null));
+        as(D, () -> prices.approve(D, sale.requestNo(), null));
+        Created list = create(C, "정가 인상", new Line("LIST_PRICE", 3L, null, null, won(75_000), D10, null, "PRICE_INCREASE"));   // 44.8%
+        assertThat(list.approvalStatusCd()).isEqualTo("PENDING");
+        as(D, () -> prices.approve(D, list.requestNo(), null));
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        assertThat(ask(B, 3, 50, D12, 50, null).directionCd()).isEqualTo("REDUCE");
+        clock.set(D10.plusMinutes(1));
+        batch.applyPrices();
+        assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).isEqualTo(41_400);
+        assertThat(l(style(3).get("LIST_PRICE_AMT"))).isEqualTo(69_000);
+        assertThat((String) hist(list.priceHistIds().getFirst()).get("PRICE_REVOCATION_REASON_CN")).contains("40%");
+    }
+
+    @Test
+    @DisplayName("한도 기간과 할인 기간: 걸치면 두 한도를 모두 지켜야 하고, 승인받은 뒤 한도의 끝을 당기면 적용할 때 막힌다")
+    void periodsCross() {
+        Changed c = ask(A, 3, 50, D10, 30, null);
+        as(B, () -> limits.approve(B, c.id(), null));
+        assertThat(create(C, "35% 걸침", sale(3, 4L, 44_850, D8, D12)).approvalStatusCd()).as("50%와 40% 모두 안쪽").isEqualTo("PENDING");
+        assertError(() -> create(C, "45% 끝나는 순간 시작", sale(3, null, 37_950, D10, D12)), ErrorCode.PRICE_DISCOUNT_LIMIT_EXCEEDED);
+        Created ok = create(C, "45% 끝까지", sale(3, null, 37_950, D8, D10));
+        as(D, () -> prices.approve(D, ok.requestNo(), null));
+        assertThat(ask(B, 3, 50, D8.plusDays(1), 50, D10).directionCd()).isEqualTo("REDUCE");
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        assertThat(hist(ok.priceHistIds().getFirst()).get("APPLIED_AT")).isNull();
+        assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).isEqualTo(69_000);
+    }
+
+    @Test
+    @DisplayName("회사 기본으로 돌아가기: 저절로 돌아가도, 요청해 되돌려도 원래 한도 30%를 넘는 35%는 특별 할인이고, 앞뒤로 올린 사람이 모두 당사자다")
+    void backToCompany() {
+        Changed c = ask(A, 3, 50, D8, 30, null);
+        as(B, () -> limits.approve(B, c.id(), null));
+        clock.set(D8);
+        assertThat(limits.state(3).effectiveRt() + "/" + limits.state(3).basisRt()).isEqualTo("40/30");
+        Created x = create(C, "35%", sale(3, null, 44_850, D10, D12));
+        for (long by : new long[]{A, B}) assertError(() -> as(by, () -> prices.approve(by, x.requestNo(), null)), ErrorCode.PRICE_LIMIT_PARTY_APPROVAL);
+        assertThat(ask(B, 3, null, null, 50, D8).directionCd()).as("이미 회사 기본이라 커지지 않음").isEqualTo("REDUCE");
+        assertThat(limits.state(3).basisRt()).isEqualTo(30);
+        Changed again = ask(C, 3, 45, null, null, null);
+        as(D, () -> limits.approve(D, again.id(), null));
+        for (long by : new long[]{A, B, D}) assertError(() -> as(by, () -> prices.approve(by, x.requestNo(), null)), ErrorCode.PRICE_LIMIT_PARTY_APPROVAL);
+
+        ask(B, 3, 30, null, 45, null);
+        Changed company = ask(A, 3, null, null, 30, null);
+        assertThat(company.directionCd()).isEqualTo("EXPAND");
+        as(B, () -> limits.approve(B, company.id(), null));
+        assertThat(limits.state(3).effectiveRt() + "/" + limits.state(3).basisRt()).isEqualTo("40/30");
+        assertError(() -> as(A, () -> prices.approve(A, x.requestNo(), null)), ErrorCode.PRICE_LIMIT_PARTY_APPROVAL);
+        as(D, () -> prices.approve(D, x.requestNo(), null));
+        assertThat(approval(x.requestNo())).isEqualTo("APPROVED");
+    }
+
+    @Test
     @DisplayName("동시성 ① 같은 늘림을 두 사람이 승인하고 한 사람이 낮추고 요청자가 철회: 하나씩 처리되고 교착이 없으며 한도는 마지막 적용 값과 같다")
     void limitTogether() throws Exception {
         for (int i = 0; i < 5; i++) {

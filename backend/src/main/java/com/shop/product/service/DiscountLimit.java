@@ -29,9 +29,16 @@ record DiscountLimit(Integer styleRt, LocalDateTime endAt, int companyRt, Intege
                 parties.add(c.requestedByAdminUserId());
                 parties.add(c.decidedByAdminUserId());
             }
-            if (c.beforeEffectiveLimitRt() <= basis) break;   // 이 변경 앞에서는 기준을 넘지 않았다
+            if (highestBefore(c, companyRt) <= basis) break;   // 이 변경 앞의 한도는 뒤에도 기준을 넘을 일이 없었다
         }
         return new DiscountLimit(st.discountLimitRt, st.discountLimitApplyEndAt, companyRt, basis, List.copyOf(parties));
+    }
+
+    /** 변경 앞의 한도가 그대로 이어졌다면 가질 수 있던 가장 큰 값. 끝나는 때가 있으면 그 뒤의 회사 기본도 본다 */
+    private static int highestBefore(AppliedChange c, int companyRt) {
+        int company = Math.max(c.companyDefaultLimitRt(), companyRt);
+        if (c.beforeDiscountLimitRt() == null) return company;
+        return c.beforeLimitApplyEndAt() == null ? c.beforeDiscountLimitRt() : Math.max(c.beforeDiscountLimitRt(), company);
     }
 
     DiscountLimit with(Integer rt, LocalDateTime end) { return new DiscountLimit(rt, end, companyRt, basisRt, parties); }

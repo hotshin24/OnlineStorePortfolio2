@@ -197,8 +197,8 @@ public class PriceBatchService {
             PriceRow same = r.styleColorId == null ? curStyle : current(rows, x -> x.isSale() && Objects.equals(x.styleColorId, r.styleColorId));
             PriceRow ending = same != null ? same : curStyle;
             BigDecimal curSale = ending != null ? ending.salePriceAmt : list;
-            // 이 행이 끝내는 지금 판매가 행보다 할인율이 작거나 같으면(복귀 행 등) 철회하지 않는다 (PC-285 A)
-            if (r.salePriceAmt.compareTo(curSale) < 0 && (blocked = exceeds(r, r.salePriceAmt, list)) != null) {
+            // 원래 가격으로 돌아가는 행은 지금보다 할인이 작거나 같으면 막지 않는다 (PC-285 A). 새 할인은 지금 할인보다 작아도 한도와 견준다 (STB-123)
+            if ((!"RESTORE".equals(r.priceChangeReasonCd) || r.salePriceAmt.compareTo(curSale) < 0) && (blocked = exceeds(r, r.salePriceAmt, list)) != null) {
                 withdraw(r, AUTO_WITHDRAWN, "DISCOUNT_LIMIT", blocked);
                 return;
             }
@@ -231,10 +231,9 @@ public class PriceBatchService {
          */
         String exceeds(PriceRow r, BigDecimal sale, BigDecimal list) {
             DiscountLimit.Judged j = new DiscountLimit.Judged(null, false);
-            if (r.isSale()) {
-                PriceTimeline tl = new PriceTimeline(rows, colorIds, st.listPriceAmt, now, limit.endAt());
-                j = limit.judge(tl.pairsOver(r, now, r.applyEndAt));
-            }
+            PriceTimeline tl = new PriceTimeline(rows, colorIds, st.listPriceAmt, now, limit.endAt());
+            if (r.isSale()) j = limit.judge(tl.pairsOver(r, now, r.applyEndAt));
+            else if (r.isList()) j = limit.judge(listPairs(tl, r));
             if (overLimit(sale, list, limit.at(now)) || j.over() != null)
                 return "할인율이 지금 한도 " + (j.over() == null ? limit.at(now) : limit.at(j.over().at())) + "%를 넘어 적용하지 않았습니다. 할인 한도를 먼저 올린 뒤 다시 요청하세요.";
             boolean approved = "APPROVED".equals(r.approvalStatusCd);
@@ -251,6 +250,18 @@ public class PriceBatchService {
                     && sale.multiply(bl.listPriceAmt).compareTo(bs.salePriceAmt.multiply(list)) < 0)
                 return "할인율이 승인받은 것보다 커져 적용하지 않았습니다. 다시 요청해 승인을 받으세요.";
             return null;
+        }
+
+        /** 새 정가가 쓰이는 동안 보이는 판매가와의 쌍. 아직 적용되지 않은 새 할인은 자기가 적용될 때 따로 본다 */
+        private List<PriceTimeline.Pair> listPairs(PriceTimeline tl, PriceRow r) {
+            List<PriceTimeline.Pair> out = new ArrayList<>();
+            for (LocalDateTime t : tl.points(now, null)) {
+                PriceRow l = tl.list(t);
+                if (l != null && l != r && PriceTimeline.eff(l).isAfter(now)) break;   // 다음 정가가 이어받음
+                for (PriceRow s : tl.displayed(t))
+                    if (s.appliedAt != null || "RESTORE".equals(s.priceChangeReasonCd)) out.add(new PriceTimeline.Pair(s, r, r.listPriceAmt, t));
+            }
+            return out;
         }
 
         void apply(PriceRow r, PriceRow previous) {
