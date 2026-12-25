@@ -22,6 +22,11 @@ public interface MergeMapper {
         public String mergeStatusCd;
         public String accountVerificationMethodCd;
         public LocalDateTime identityVerifiedAt;
+        public LocalDateTime sourceAccountVerifiedAt;
+        public String evidenceTypeCd;
+        public String evidenceFileUrl;
+        public byte[] evidenceFileHash;
+        public LocalDateTime evidenceFileDeletedAt;
         public String mergeReasonCd;
         public String mergeReasonCn;
         public LocalDateTime requestedAt;
@@ -80,6 +85,10 @@ public interface MergeMapper {
     int countOpenHists(@Param("ids") List<Long> memberIds);
     Long findTargetOf(@Param("memberId") long memberId);
     List<Long> findSourcesOf(@Param("memberId") long memberId);
+    /** 처리가 끝났는데 서류 파일이 남은 병합 */
+    List<Long> findEvidenceLeft(@Param("limit") int limit);
+    int countEvidenceFile(@Param("name") String name);
+    List<Long> findOpenHistIds(@Param("memberId") long memberId);
     List<Long> findCleanupPending(@Param("limit") int limit);
 
     /** 두 회원의 주문을 번호 순으로 잠근다 */

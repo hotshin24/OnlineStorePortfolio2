@@ -45,6 +45,14 @@ class AccountMergeTest {
     static final long ASKER = 7, APPROVER = 1;
     static final AtomicLong SEQ = new AtomicLong(System.nanoTime() % 1_000_000 * 1000);
 
+    /** 가짜 서류. 실제 서류나 번호는 시험에 쓰지 않는다 */
+    static final byte[] PAPER = "%PDF-1.4 fake paper for tests".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+    @org.junit.jupiter.api.io.TempDir static java.nio.file.Path papers;
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void evidenceRoot(org.springframework.test.context.DynamicPropertyRegistry r) { r.add("shop.member.merge.evidence-root", papers::toString); }
+
     @Autowired JdbcTemplate jdbc;
     @Autowired AccountMergeService merges;
     @Autowired MergeView view;
@@ -131,12 +139,25 @@ class AccountMergeTest {
     }
 
     private long ask() {
-        return merges.request(new Request(s, t, "test-" + SEQ.incrementAndGet(), "CUSTOMER_SERVICE_DOCUMENT", LocalDateTime.now(clock).minusMinutes(5), "DUPLICATE_SIGNUP", "같은 사람의 두 계정"), ASKER);
+        return merges.request(new Request(s, t, "test-" + SEQ.incrementAndGet(), "CUSTOMER_SERVICE_DOCUMENT", LocalDateTime.now(clock).minusMinutes(5), LocalDateTime.now(clock).minusMinutes(5), "DUPLICATE_SIGNUP", "같은 사람의 두 계정", "BASIC_CERTIFICATE", PAPER, true), ASKER);
+    }
+
+    /** 서류를 열어 본 관리자가 아는 값 */
+    private String opened(long id) { return jdbc.queryForObject("SELECT LOWER(HEX(EVIDENCE_FILE_HASH)) FROM MBR_ACCOUNT_MERGE_HIST WHERE ACCOUNT_MERGE_HIST_ID = ?", String.class, id); }
+    private static long files() {
+        try (java.util.stream.Stream<java.nio.file.Path> f = java.nio.file.Files.list(papers)) {
+            return f.count();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+    private Map<String, Object> paper(long id) {
+        return jdbc.queryForMap("SELECT EVIDENCE_FILE_URL, EVIDENCE_FILE_DELETED_AT, EVIDENCE_FILE_HASH FROM MBR_ACCOUNT_MERGE_HIST WHERE ACCOUNT_MERGE_HIST_ID = ?", id);
     }
 
     private MergeMapper.Hist merge() {
         long id = ask();
-        return merges.approve(id, APPROVER, merges.preview(id).fingerprint());
+        return merges.approve(id, APPROVER, merges.preview(id).fingerprint(), opened(id));
     }
 
     private int count(String table, long memberId) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE MEMBER_ID = ?", Integer.class, memberId); }
@@ -168,7 +189,7 @@ class AccountMergeTest {
         Preview p = merges.preview(id);
         assertThat(p.blockedReason()).isNull();
         assertThat(((Number) p.counts().get("orders")).intValue()).isEqualTo(1);
-        MergeMapper.Hist h = merges.approve(id, APPROVER, p.fingerprint());
+        MergeMapper.Hist h = merges.approve(id, APPROVER, p.fingerprint(), opened(id));
 
         assertThat(h.mergeStatusCd).isEqualTo("COMPLETED");
         assertThat(h.movedOrderCnt).isEqualTo(1);
@@ -194,7 +215,7 @@ class AccountMergeTest {
         assertThat(view.survivorOf(s)).isEqualTo(t);
         assertThat(view.absorbedBy(t)).containsExactly(s);
 
-        assertThat(merges.approve(id, APPROVER, "다른 값").accountMergeHistId).as("두 번째 승인은 아무것도 하지 않음").isEqualTo(id);
+        assertThat(merges.approve(id, APPROVER, "다른 값", opened(id)).accountMergeHistId).as("두 번째 승인은 아무것도 하지 않음").isEqualTo(id);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_DEPOSIT_LEDGER WHERE MEMBER_ID = ?", Integer.class, t)).isEqualTo(1);
     }
 
@@ -206,7 +227,7 @@ class AccountMergeTest {
         Map<String, Object> before = jdbc.queryForMap("SELECT SANCTION_START_AT, SANCTION_END_AT FROM MBR_SANCTION WHERE SANCTION_ID = ?", a);
         long id = ask();
         assertThat(merges.preview(id).sanctions()).as("남는 제한을 미리 보인다").hasSize(3);
-        merges.approve(id, APPROVER, merges.preview(id).fingerprint());
+        merges.approve(id, APPROVER, merges.preview(id).fingerprint(), opened(id));
         assertThat(jdbc.queryForList("SELECT SANCTION_ID FROM MBR_SANCTION WHERE MEMBER_ID = ? AND SANCTION_STATUS_CD = 'ACTIVE' ORDER BY SANCTION_ID", Long.class, t)).containsExactly(a, b, forever);
         assertThat(jdbc.queryForMap("SELECT SANCTION_START_AT, SANCTION_END_AT FROM MBR_SANCTION WHERE SANCTION_ID = ?", a)).isEqualTo(before);
         assertThat(jdbc.queryForMap("SELECT ORDER_RESTRICTED_YN, REVIEW_RESTRICTED_YN, PAYMENT_RESTRICTED_YN FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = ?", t))
@@ -228,7 +249,7 @@ class AccountMergeTest {
 
         long id = ask();
         jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'SUSPENDED' WHERE MEMBER_ID = ?", s);
-        fails(ErrorCode.MERGE_NOT_ALLOWED, "ACCOUNT_SUSPENDED", () -> merges.approve(id, APPROVER, "x"));
+        fails(ErrorCode.MERGE_NOT_ALLOWED, "ACCOUNT_SUSPENDED", () -> merges.approve(id, APPROVER, "x", opened(id)));
         jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE' WHERE MEMBER_ID = ?", s);
         assertThat(count("ORD_ORDER", s)).isEqualTo(1);
         assertThat(merge().mergeStatusCd).as("까닭이 사라지면 새로 신청해 합칠 수 있다").isEqualTo("COMPLETED");
@@ -237,7 +258,7 @@ class AccountMergeTest {
     private void refused(String reason) {
         long id = ask();
         assertThat(merges.preview(id).blockedReason()).isEqualTo(reason);
-        fails(ErrorCode.MERGE_NOT_ALLOWED, reason, () -> merges.approve(id, APPROVER, merges.preview(id).fingerprint()));
+        fails(ErrorCode.MERGE_NOT_ALLOWED, reason, () -> merges.approve(id, APPROVER, merges.preview(id).fingerprint(), opened(id)));
         assertThat(jdbc.queryForObject("SELECT CONCAT(MERGE_STATUS_CD, ':', FAILURE_REASON_CD) FROM MBR_ACCOUNT_MERGE_HIST WHERE ACCOUNT_MERGE_HIST_ID = ?", String.class, id)).isEqualTo("FAILED:" + reason);
         assertThat(status(s)).isEqualTo("ACTIVE");
     }
@@ -245,17 +266,72 @@ class AccountMergeTest {
     @Test
     @DisplayName("승인: 요청한 사람은 승인할 수 없고, 미리 본 뒤 제한이나 쿠폰이 바뀌면 409. 로그인만으로는 신청할 수 없고 같은 키는 같은 신청이다")
     void approval() {
-        fails(ErrorCode.INVALID_REQUEST, null, () -> merges.request(new Request(s, t, "test-login-1", "LOGIN", LocalDateTime.now(clock).minusMinutes(1), "DUPLICATE_SIGNUP", "로그인만"), ASKER));
-        Request in = new Request(s, t, "test-" + SEQ.incrementAndGet(), "CUSTOMER_SERVICE_DOCUMENT", LocalDateTime.now(clock).minusMinutes(5), "DUPLICATE_SIGNUP", "같은 사람");
+        fails(ErrorCode.INVALID_REQUEST, null, () -> merges.request(new Request(s, t, "test-login-1", "LOGIN", LocalDateTime.now(clock).minusMinutes(1), LocalDateTime.now(clock).minusMinutes(1), "DUPLICATE_SIGNUP", "로그인만", "BASIC_CERTIFICATE", PAPER, true), ASKER));
+        Request in = new Request(s, t, "test-" + SEQ.incrementAndGet(), "CUSTOMER_SERVICE_DOCUMENT", LocalDateTime.now(clock).minusMinutes(5), LocalDateTime.now(clock).minusMinutes(5), "DUPLICATE_SIGNUP", "같은 사람", "BASIC_CERTIFICATE", PAPER, true);
         long id = merges.request(in, ASKER);
         assertThat(merges.request(in, ASKER)).isEqualTo(id);
         fails(ErrorCode.MERGE_NOT_ALLOWED, null, this::ask);
         String seen = merges.preview(id).fingerprint();
-        fails(ErrorCode.MERGE_NOT_ALLOWED, "SAME_ADMIN", () -> merges.approve(id, ASKER, seen));
+        fails(ErrorCode.MERGE_NOT_ALLOWED, "SAME_ADMIN", () -> merges.approve(id, ASKER, seen, opened(id)));
         sanction(s, "INQUIRY", "ACTIVE", LocalDateTime.of(2027, 6, 1, 0, 0));
-        fails(ErrorCode.MERGE_PREVIEW_CHANGED, null, () -> merges.approve(id, APPROVER, seen));
+        fails(ErrorCode.MERGE_PREVIEW_CHANGED, null, () -> merges.approve(id, APPROVER, seen, opened(id)));
         assertThat(status(s)).isEqualTo("ACTIVE");
-        assertThat(merges.approve(id, APPROVER, merges.preview(id).fingerprint()).mergeStatusCd).isEqualTo("COMPLETED");
+        assertThat(merges.approve(id, APPROVER, merges.preview(id).fingerprint(), opened(id)).mergeStatusCd).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    @DisplayName("서류: 열기 전에 기록이 남고, 기록하지 못하면 내주지 않는다. 열어 보지 않은 관리자는 승인하지 못한다. 처리가 끝나면 파일이 사라지고 지운 때만 남는다")
+    void evidence() {
+        long before = files(), id = ask();
+        assertThat(files()).isEqualTo(before + 1);
+        assertThatThrownBy(() -> merges.openEvidence(id, m -> { throw new IllegalStateException("기록 실패"); })).hasMessage("기록 실패");
+        List<Long> logged = new java.util.ArrayList<>();
+        AccountMergeService.Evidence e = merges.openEvidence(id, logged::add);
+        assertThat(logged).containsExactly(s);
+        assertThat(e.bytes()).isEqualTo(PAPER);
+        assertThat(e.contentType()).isEqualTo("application/pdf");
+        String seen = merges.preview(id).fingerprint();
+        fails(ErrorCode.MERGE_NOT_ALLOWED, "EVIDENCE_NOT_SEEN", () -> merges.approve(id, APPROVER, seen, null));
+        assertThat(files()).as("승인되지 않았으니 서류는 그대로").isEqualTo(before + 1);
+        merges.approve(id, APPROVER, seen, e.hash());
+        assertThat(files()).isEqualTo(before);
+        assertThat(paper(id)).containsEntry("EVIDENCE_FILE_URL", null).doesNotContainEntry("EVIDENCE_FILE_DELETED_AT", null).doesNotContainEntry("EVIDENCE_FILE_HASH", null);
+        fails(ErrorCode.MERGE_NOT_ALLOWED, "EVIDENCE_CLOSED", () -> merges.openEvidence(id, logged::add));
+    }
+
+    @Test
+    @DisplayName("서류 지우기: 취소, 거절된 신청, 같은 키로 다시 온 신청의 파일이 남지 않는다. 서류가 사라졌으면 승인하지 못하고, 지우다 실패한 것과 주인 없는 파일은 정리가 지운다")
+    void evidenceLeftovers() throws Exception {
+        long before = files();
+        long id = ask();
+        fails(ErrorCode.MERGE_NOT_ALLOWED, null, this::ask);
+        assertThat(files()).as("거절된 신청의 파일").isEqualTo(before + 1);
+        merges.cancel(id, ASKER);
+        assertThat(files()).isEqualTo(before);
+
+        long lost = ask();
+        java.nio.file.Files.delete(papers.resolve((String) paper(lost).get("EVIDENCE_FILE_URL")));
+        String seen = merges.preview(lost).fingerprint();
+        fails(ErrorCode.MERGE_NOT_ALLOWED, "EVIDENCE_MISSING", () -> merges.approve(lost, APPROVER, seen, opened(lost)));
+        merges.cancel(lost, ASKER);
+
+        long stuck = ask();   // 취소는 적혔는데 파일을 지우기 전에 서버가 꺼진 경우
+        jdbc.update("UPDATE MBR_ACCOUNT_MERGE_HIST SET MERGE_STATUS_CD = 'CANCELED' WHERE ACCOUNT_MERGE_HIST_ID = ?", stuck);
+        java.nio.file.Path orphan = java.nio.file.Files.write(papers.resolve(java.util.UUID.randomUUID() + ".enc"), new byte[] {1});
+        java.nio.file.Path fresh = java.nio.file.Files.write(papers.resolve(java.util.UUID.randomUUID() + ".enc"), new byte[] {1});
+        java.nio.file.Files.setLastModifiedTime(orphan, java.nio.file.attribute.FileTime.from(java.time.Instant.now().minusSeconds(7200)));
+        merges.deleteLeftEvidence();
+        assertThat(paper(stuck)).containsEntry("EVIDENCE_FILE_URL", null);
+        assertThat(orphan).doesNotExist();
+        assertThat(fresh).as("방금 올린 파일은 신청을 적는 중일 수 있어 두고 본다").exists();
+        java.nio.file.Files.delete(fresh);
+        assertThat(files()).isEqualTo(before);
+
+        long left = ask();
+        tx.executeWithoutResult(x -> merges.onWithdrawn(s, LocalDateTime.now(clock)));
+        merges.deleteLeftEvidence();
+        assertThat(paper(left)).as("회원이 탈퇴한 신청").containsEntry("EVIDENCE_FILE_URL", null);
+        assertThat(files()).isEqualTo(before);
     }
 
     @Test
@@ -299,7 +375,7 @@ class AccountMergeTest {
         for (long admin : new long[] {APPROVER, 15}) all.add(CompletableFuture.supplyAsync(() -> {
             try {
                 go.await();
-                return merges.approve(id, admin, seen).mergeStatusCd;
+                return merges.approve(id, admin, seen, opened(id)).mergeStatusCd;
             } catch (InterruptedException e) {
                 throw new IllegalStateException(e);
             }
@@ -330,7 +406,7 @@ class AccountMergeTest {
         assertThat(inserted.await(10, TimeUnit.SECONDS)).isTrue();
         CompletableFuture<Object> merging = CompletableFuture.supplyAsync(() -> {
             try {
-                return merges.approve(id, APPROVER, seen).mergeStatusCd;
+                return merges.approve(id, APPROVER, seen, opened(id)).mergeStatusCd;
             } catch (BusinessException e) {
                 return e.code();
             }
@@ -341,7 +417,7 @@ class AccountMergeTest {
         assertThat(merging.join()).isIn(ErrorCode.MERGE_NOT_ALLOWED, ErrorCode.MERGE_PREVIEW_CHANGED);
         assertThat(status(s)).isEqualTo("ACTIVE");
         assertThat(count("ORD_ORDER", s)).isEqualTo(1);
-        merges.approve(id, APPROVER, merges.preview(id).fingerprint());
+        merges.approve(id, APPROVER, merges.preview(id).fingerprint(), opened(id));
         assertThat(count("ORD_ORDER", s)).isZero();
         assertThat(count("ORD_ORDER", t)).isEqualTo(1);
     }

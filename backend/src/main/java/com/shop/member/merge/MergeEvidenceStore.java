@@ -17,7 +17,13 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -89,6 +95,20 @@ public class MergeEvidenceStore {
             Files.deleteIfExists(file(name));
         } catch (IOException e) {
             throw new UncheckedIOException("증빙 파일을 지우지 못함", e);
+        }
+    }
+
+    /** 저장한 지 한 시간이 지난 파일 이름. 신청을 적기 전에 서버가 꺼져 주인이 없어진 파일을 찾는다 */
+    public List<String> oldNames() {
+        if (!Files.isDirectory(root)) return List.of();
+        FileTime before = FileTime.from(Instant.now().minus(Duration.ofHours(1)));
+        try (Stream<Path> files = Files.list(root)) {
+            List<String> out = new ArrayList<>();
+            for (Path f : (Iterable<Path>) files::iterator)
+                if (NAME.matcher(f.getFileName().toString()).matches() && Files.getLastModifiedTime(f).compareTo(before) < 0) out.add(f.getFileName().toString());
+            return out;
+        } catch (IOException e) {
+            throw new UncheckedIOException("증빙 폴더를 읽지 못함", e);
         }
     }
 

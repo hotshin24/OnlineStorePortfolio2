@@ -52,18 +52,26 @@ import java.util.stream.Stream;
 
 /**
  * 계정 병합의 안쪽 처리 (회원 C-318 A, C-327 A, C-337 B). 관리자가 요청하고 다른 관리자가 미리 본 내용을 확인해 승인하면 한 트랜잭션에서 옮긴다.
- * <p><b>아직 부르는 화면과 API가 없다.</b> 받을 증빙과 보관 기간(C-338)이 정해진 뒤에 연다.</p>
+ * <p><b>아직 부르는 화면과 API가 없다.</b> 서류는 신청 때 받아 암호화해 두고, 승인할 관리자가 열어 본 뒤에만 승인할 수 있다. 처리가 끝나면 바로 지운다 (C-338 A, C-342 A).</p>
  * 잠금: 두 회원의 주문(번호 순) → 두 회원(번호 순) → 병합 이력 → 제재, 원장, 쿠폰 등. 어느 하나라도 옮기지 못하거나 병합 전후의 합계가 다르면 모두 되돌린다.
  */
 @Service
-public class AccountMergeService implements com.shop.member.social.SocialRevokeFollowUp {
+public class AccountMergeService implements com.shop.member.social.SocialRevokeFollowUp, com.shop.member.service.MemberWithdrawalListener {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AccountMergeService.class);
 
     static final String TABLE = "MBR_ACCOUNT_MERGE_HIST";
 
-    /** @param identityVerifiedAt 두 계정의 본인 확인을 마친 때. 확인 방법과 증빙의 저장은 C-338 뒤 */
-    public record Request(long sourceMemberId, long targetMemberId, String key, String verificationMethodCd, LocalDateTime identityVerifiedAt, String reasonCd, String reason) {}
+    /**
+     * @param identityVerifiedAt 남는 계정의 본인인증을 마친 때
+     * @param sourceVerifiedAt   없어지는 계정을 확인한 때
+     * @param masked             올리는 관리자가 주민등록번호 뒷자리가 가려진 것을 확인했다
+     */
+    public record Request(long sourceMemberId, long targetMemberId, String key, String verificationMethodCd, LocalDateTime identityVerifiedAt, LocalDateTime sourceVerifiedAt,
+                          String reasonCd, String reason, String evidenceTypeCd, byte[] evidence, boolean masked) {}
+
+    /** @param hash 승인할 때 그대로 돌려줄 값. 서류를 열어 보지 않으면 알 수 없다 */
+    public record Evidence(String typeCd, String contentType, byte[] bytes, String hash) {}
 
     /**
      * 옮길 것 미리 보기. 이름과 연락처는 없다.
@@ -74,6 +82,7 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     public record Preview(Map<String, Object> counts, List<Map<String, Object>> sanctions, String blockedReason, String fingerprint) {}
 
     private final MergeMapper mapper;
+    private final MergeEvidenceStore evidences;
     private final MemberAccountMapper members;
     private final MemberGradeMapper grades;
     private final ConsentMapper consents;
@@ -87,10 +96,11 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     private final Clock clock;
     private final TransactionTemplate tx;
 
-    public AccountMergeService(MergeMapper mapper, MemberAccountMapper members, MemberGradeMapper grades, ConsentMapper consents, MemberSettingMapper settings, SanctionService sanctions,
+    public AccountMergeService(MergeMapper mapper, MergeEvidenceStore evidences, MemberAccountMapper members, MemberGradeMapper grades, ConsentMapper consents, MemberSettingMapper settings, SanctionService sanctions,
                                SocialLoginService social, AiMemberSupport ai, StatusHistory history, ObjectProvider<MemberMergeListener> listeners, ObjectMapper json, Clock clock,
                                PlatformTransactionManager tm) {
         this.mapper = mapper;
+        this.evidences = evidences;
         this.members = members;
         this.grades = grades;
         this.consents = consents;
@@ -109,10 +119,20 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
 
     /** 같은 키면 처음 신청을 돌려준다. 두 회원 가운데 하나라도 처리 중인 병합이 있으면 409 */
     public long request(Request in, long adminId) {
-        if (in == null || in.sourceMemberId() == in.targetMemberId() || in.key() == null || !in.key().matches("[A-Za-z0-9_-]{8,64}") || in.identityVerifiedAt() == null
+        if (in == null || in.sourceMemberId() == in.targetMemberId() || in.key() == null || !in.key().matches("[A-Za-z0-9_-]{8,64}") || in.identityVerifiedAt() == null || in.sourceVerifiedAt() == null
+                || !Set.of("RESIDENT_REGISTRATION_ABSTRACT", "BASIC_CERTIFICATE", "OTHER").contains(String.valueOf(in.evidenceTypeCd()))
                 || !Set.of("CUSTOMER_SERVICE_DOCUMENT", "MEMBER_TRANSFER").contains(String.valueOf(in.verificationMethodCd()))   // 로그인만으로는 합치지 않는다 (C-337 B)
                 || !Set.of("DUPLICATE_SIGNUP", "MEMBER_TRANSFER", "OTHER").contains(String.valueOf(in.reasonCd()))
                 || in.reason() == null || in.reason().isBlank() || in.reason().length() > 167) throw new BusinessException(ErrorCode.INVALID_REQUEST, "병합 신청 내용을 확인해 주세요.");
+        MergeEvidenceStore.Saved file = evidences.save(in.evidence(), in.masked());
+        try {
+            return write(in, adminId, file);
+        } finally {
+            deleteIfUnused(file.name());   // 거절됐거나 같은 키로 다시 온 신청의 파일
+        }
+    }
+
+    private long write(Request in, long adminId, MergeEvidenceStore.Saved file) {
         return LockConflictRetry.run("계정 병합 신청", () -> tx.execute(s -> ActorContext.callAs(Actor.admin(adminId), () -> {
             lockMembers(in.sourceMemberId(), in.targetMemberId());
             MergeMapper.Hist old = mapper.findHistByKey(in.key());
@@ -123,13 +143,17 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
             requireActive(in.sourceMemberId(), in.targetMemberId());
             if (mapper.countOpenHists(List.of(in.sourceMemberId(), in.targetMemberId())) > 0) throw conflict("이미 신청한 병합이 있습니다.", null);
             LocalDateTime now = now();
-            if (in.identityVerifiedAt().isAfter(now)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "본인 확인 시각을 확인해 주세요.");
+            if (in.identityVerifiedAt().isAfter(now) || in.sourceVerifiedAt().isAfter(now)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "본인 확인 시각을 확인해 주세요.");
             MergeMapper.Hist h = new MergeMapper.Hist();
             h.sourceMemberId = in.sourceMemberId();
             h.targetMemberId = in.targetMemberId();
             h.mergeRequestKeyVal = in.key();
             h.accountVerificationMethodCd = in.verificationMethodCd();
             h.identityVerifiedAt = in.identityVerifiedAt();
+            h.sourceAccountVerifiedAt = in.sourceVerifiedAt();
+            h.evidenceTypeCd = in.evidenceTypeCd();
+            h.evidenceFileUrl = file.name();
+            h.evidenceFileHash = file.sha256();
             h.mergeReasonCd = in.reasonCd();
             h.mergeReasonCn = in.reason();
             h.requestedAt = now;
@@ -145,6 +169,64 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
             MergeMapper.Hist h = requested(id);
             change(h, "CANCELED", "병합 신청 취소", now());
         }));
+        tryDeleteEvidence(id);
+    }
+
+    /** 회원이 탈퇴하면 기다리던 신청을 취소한다. 파일은 다음 정리가 지운다 */
+    @Override
+    public void onWithdrawn(long memberId, LocalDateTime now) {
+        mapper.findOpenHistIds(memberId).forEach(id -> change(requested(id), "CANCELED", "회원 탈퇴로 병합 신청 취소", now));
+    }
+
+    // ---------------------------------------------------------------- 서류
+
+    /**
+     * 승인을 기다리는 동안에만 열 수 있다.
+     * @param accessLog 연 기록을 남기는 일. 없어지는 회원 번호를 받는다. 기록하지 못하면 예외를 던져야 하고, 그러면 서류를 내주지 않는다
+     */
+    public Evidence openEvidence(long id, java.util.function.LongConsumer accessLog) {
+        MergeMapper.Hist h = mapper.findHist(id);
+        if (h == null) throw notFound();
+        if (!h.mergeStatusCd.equals("REQUESTED") || h.evidenceFileUrl == null) throw conflict("서류는 승인을 기다리는 동안에만 볼 수 있습니다.", "EVIDENCE_CLOSED");
+        accessLog.accept(h.sourceMemberId);
+        MergeEvidenceStore.Document d = sameFile(h);
+        return new Evidence(h.evidenceTypeCd, d.type().contentType, d.bytes(), HexFormat.of().formatHex(d.sha256()));
+    }
+
+    private MergeEvidenceStore.Document sameFile(MergeMapper.Hist h) {
+        MergeEvidenceStore.Document d = h.evidenceFileUrl == null ? null : evidences.read(h.evidenceFileUrl).orElse(null);
+        if (d == null || !MessageDigest.isEqual(d.sha256(), h.evidenceFileHash)) throw conflict("서류를 찾을 수 없거나 신청 때와 다릅니다. 신청을 취소하고 다시 받아 주세요.", "EVIDENCE_MISSING");
+        return d;
+    }
+
+    /** 끝난 병합의 서류를 지운다. 파일을 먼저 지우고 나서 적으므로, 적힌 것은 정말 지운 것이다 (C-342 A) */
+    private void tryDeleteEvidence(long id) {
+        try {
+            tx.executeWithoutResult(st -> ActorContext.runAs(new Actor(com.shop.common.actor.ActorType.SYSTEM, "ACCOUNT_MERGE"), () -> {
+                MergeMapper.Hist h = mapper.lockHist(id);
+                if (h == null || h.mergeStatusCd.equals("REQUESTED") || h.evidenceFileUrl == null) return;
+                evidences.delete(h.evidenceFileUrl);
+                h.evidenceFileUrl = null;
+                h.evidenceFileDeletedAt = now();
+                RowVersions.requireUpdated(mapper.updateHist(h), TABLE, id);
+            }));
+        } catch (RuntimeException e) {
+            log.warn("병합 {}의 서류를 지우지 못함. 다음 정리가 다시 지운다: {}", id, e.getClass().getSimpleName());
+        }
+    }
+
+    private void deleteIfUnused(String name) {
+        try {
+            if (mapper.countEvidenceFile(name) == 0) evidences.delete(name);
+        } catch (RuntimeException e) {
+            log.warn("쓰지 않은 병합 서류를 지우지 못함. 다음 정리가 다시 지운다: {}", e.getClass().getSimpleName());
+        }
+    }
+
+    /** 끝난 병합에 남은 서류와 주인 없는 파일을 지운다 */
+    public void deleteLeftEvidence() {
+        mapper.findEvidenceLeft(500).forEach(this::tryDeleteEvidence);
+        evidences.oldNames().forEach(this::deleteIfUnused);
     }
 
     /** 옮길 것과 지금 막힌 까닭. 잠그지 않는다 */
@@ -184,14 +266,15 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
 
     /**
      * 다른 관리자가 승인하면 바로 옮긴다. 두 번 불러도 처음 결과 그대로다.
+     * 승인하는 관리자도 서류를 열어 보아야 한다: {@link #openEvidence}가 준 값이 다르면 409.
      * 결제, 제재, 출금 때문에 못 옮기면 이력에 실패를 남기고 409. 미리 본 것과 다르면 아무것도 바꾸지 않고 409.
      */
-    public MergeMapper.Hist approve(long id, long adminId, String fingerprint) {
+    public MergeMapper.Hist approve(long id, long adminId, String fingerprint, String evidenceHash) {
         MergeMapper.Hist h = mapper.findHist(id);
         if (h == null) throw notFound();
         if (h.mergeStatusCd.equals("COMPLETED")) return h;
         try {
-            LockConflictRetry.run("계정 병합", () -> tx.executeWithoutResult(s -> ActorContext.runAs(Actor.admin(adminId), () -> merge(h.sourceMemberId, h.targetMemberId, id, adminId, fingerprint))));
+            LockConflictRetry.run("계정 병합", () -> tx.executeWithoutResult(s -> ActorContext.runAs(Actor.admin(adminId), () -> merge(h.sourceMemberId, h.targetMemberId, id, adminId, fingerprint, evidenceHash))));
         } catch (MergeBlockedException e) {
             tx.executeWithoutResult(s -> ActorContext.runAs(Actor.admin(adminId), () -> {
                 MergeMapper.Hist f = mapper.lockHist(id);
@@ -199,19 +282,22 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
                 f.failureReasonCd = e.reason.name();
                 change(f, "FAILED", e.reason.message, now());
             }));
+            tryDeleteEvidence(id);
             throw conflict(e.reason.message, e.reason.name());
         }
         tryCleanup(id);
+        tryDeleteEvidence(id);
         return mapper.findHist(id);
     }
 
-    private void merge(long s, long t, long id, long adminId, String fingerprint) {
+    private void merge(long s, long t, long id, long adminId, String fingerprint, String evidenceHash) {
         List<Long> locked = mapper.lockOrders(s, t);
         lockMembers(s, t);
         MergeMapper.Hist h = mapper.lockHist(id);
         if (h.mergeStatusCd.equals("COMPLETED")) return;   // 같은 승인이 두 번 들어옴
         if (!h.mergeStatusCd.equals("REQUESTED")) throw conflict("승인을 기다리는 병합이 아닙니다.", null);
         if (Objects.equals(h.requestedByAdminUserId, adminId)) throw conflict("요청한 관리자가 아닌 다른 관리자가 승인해야 합니다.", "SAME_ADMIN");
+        if (!HexFormat.of().formatHex(sameFile(h).sha256()).equals(evidenceHash)) throw conflict("서류를 열어 확인한 뒤 승인해 주세요.", "EVIDENCE_NOT_SEEN");
         requireActive(s, t);
         if (!mapper.findOrderIds(s, t).equals(locked)) throw conflict("처리하는 사이에 새 주문이 들어왔습니다. 다시 해 주세요.", "NEW_ORDER");
         requireSettled(s, t);
@@ -292,7 +378,10 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     }
 
     @Override
-    public void afterRevokes() { mapper.findCleanupPending(500).forEach(this::tryCleanup); }
+    public void afterRevokes() {
+        mapper.findCleanupPending(500).forEach(this::tryCleanup);
+        deleteLeftEvidence();   // 서류 파기 작업(MBR_MERGE_EVIDENCE_PURGE)의 행이 생기면 그 작업으로 옮긴다
+    }
 
     // ---------------------------------------------------------------- 확인
 
