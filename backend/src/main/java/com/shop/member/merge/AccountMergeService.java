@@ -46,6 +46,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -107,6 +108,8 @@ public class AccountMergeService {
     /** 같은 키면 처음 신청을 돌려준다. 두 회원 가운데 하나라도 처리 중인 병합이 있으면 409 */
     public long request(Request in, long adminId) {
         if (in == null || in.sourceMemberId() == in.targetMemberId() || in.key() == null || !in.key().matches("[A-Za-z0-9_-]{8,64}") || in.identityVerifiedAt() == null
+                || !Set.of("CUSTOMER_SERVICE_DOCUMENT", "MEMBER_TRANSFER").contains(String.valueOf(in.verificationMethodCd()))   // 로그인만으로는 합치지 않는다 (C-337 B)
+                || !Set.of("DUPLICATE_SIGNUP", "MEMBER_TRANSFER", "OTHER").contains(String.valueOf(in.reasonCd()))
                 || in.reason() == null || in.reason().isBlank() || in.reason().length() > 167) throw new BusinessException(ErrorCode.INVALID_REQUEST, "병합 신청 내용을 확인해 주세요.");
         return LockConflictRetry.run("계정 병합 신청", () -> tx.execute(s -> ActorContext.callAs(Actor.admin(adminId), () -> {
             lockMembers(in.sourceMemberId(), in.targetMemberId());

@@ -1,0 +1,369 @@
+package com.shop.member.merge;
+
+import com.shop.TestcontainersConfiguration;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.member.merge.AccountMergeService.Preview;
+import com.shop.member.merge.AccountMergeService.Request;
+import com.shop.member.sanction.SanctionService;
+import com.shop.payment.point.PointLedgerService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** 계정 병합의 안쪽 처리 (C-318 A, C-327 A, C-337 B). 시험마다 회원 둘을 새로 만들고 지우지 않으므로 끝나면 DB를 버린다 */
+@SpringBootTest
+@ActiveProfiles("testdata")
+@Import(TestcontainersConfiguration.class)
+@DirtiesContext
+class AccountMergeTest {
+
+    static final long ASKER = 7, APPROVER = 1;
+    static final AtomicLong SEQ = new AtomicLong(System.nanoTime() % 1_000_000 * 1000);
+
+    @Autowired JdbcTemplate jdbc;
+    @Autowired AccountMergeService merges;
+    @Autowired MergeView view;
+    @Autowired SanctionService sanctions;
+    @Autowired PointLedgerService points;
+    @Autowired TransactionTemplate tx;
+    @Autowired Clock clock;
+
+    /** s = 없어지는 회원, t = 남는 회원 */
+    long s, t;
+
+    @BeforeEach
+    void members() {
+        s = member();
+        t = member();
+    }
+
+    // ---------------------------------------------------------------- 준비
+
+    /** 테스트 데이터의 행을 본떠 새 행을 만든다. 유일해야 하는 글자는 뒤쪽을 새로 짓는다 */
+    private long copy(String table, String where, Map<String, Object> change) {
+        Map<String, Object> row = new LinkedHashMap<>(jdbc.queryForList("SELECT * FROM " + table + " WHERE " + where + " LIMIT 1").getFirst());
+        List<Map<String, Object>> cols = jdbc.queryForList("SELECT COLUMN_NAME AS C, EXTRA AS E, DATA_TYPE AS D FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", table);
+        Set<String> unique = Set.copyOf(jdbc.queryForList("SELECT DISTINCT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND NON_UNIQUE = 0"
+                + " AND COLUMN_NAME IS NOT NULL AND INDEX_NAME <> 'PRIMARY'", String.class, table));
+        List<String> names = new ArrayList<>();
+        List<Object> vals = new ArrayList<>();
+        for (Map<String, Object> c : cols) {
+            String n = (String) c.get("C"), extra = String.valueOf(c.get("E")), type = String.valueOf(c.get("D"));
+            if (extra.contains("auto_increment") || extra.contains("GENERATED") && !extra.contains("DEFAULT_GENERATED")) continue;
+            Object v = change.containsKey(n) ? change.get(n) : row.get(n);
+            if (!change.containsKey(n) && v != null && unique.contains(n)) {
+                long k = SEQ.incrementAndGet();
+                if (v instanceof byte[] b) {
+                    byte[] x = b.clone();
+                    for (int i = 0; i < 8; i++) x[i] = (byte) (k >> (8 * i));
+                    v = x;
+                } else if (type.contains("char") && !n.endsWith("_CD")) {
+                    String o = v.toString(), d = String.format("%06d", k % 1_000_000);
+                    v = o.length() < 6 ? o : o.substring(0, o.length() - 6) + d;
+                }
+            }
+            names.add(n);
+            vals.add(v);
+        }
+        jdbc.update("INSERT INTO " + table + " (" + String.join(", ", names) + ") VALUES (" + names.stream().map(x -> "?").collect(Collectors.joining(", ")) + ")", vals.toArray());
+        String pk = jdbc.queryForObject("SELECT MIN(COLUMN_NAME) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_KEY = 'PRI'", String.class, table);
+        return change.get(pk) instanceof Long l ? l : jdbc.queryForObject("SELECT MAX(" + pk + ") FROM " + table, Long.class);
+    }
+
+    private long member() {
+        long id = copy("MBR_MEMBER", "MEMBER_ID = 1", Map.of());
+        copy("MBR_MEMBER_DETAIL", "MEMBER_ID = 1", with("MEMBER_ID", id, "DEFAULT_DELIVERY_ADDRESS_ID", null));
+        jdbc.update("INSERT INTO MBR_MEMBER_ELIGIBILITY (MEMBER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'test')", id);
+        jdbc.update("INSERT INTO MBR_MEMBER_SETTING (MEMBER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'test')", id);
+        return id;
+    }
+
+    private long order(long memberId) {
+        long id = copy("ORD_ORDER", "MEMBER_ID IS NOT NULL AND ORDER_STATUS_CD NOT IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED') ORDER BY ORDER_ID", with("MEMBER_ID", memberId));
+        copy("PAY_PAYMENT", "PAYMENT_STATUS_CD = 'APPROVED' AND PAYMENT_PURPOSE_CD = 'ORDER' ORDER BY PAYMENT_ID", with("MEMBER_ID", memberId, "ORDER_ID", id));
+        return id;
+    }
+
+    private long coupon(long memberId, long policyId) {
+        return copy("PRM_MEMBER_COUPON", "MEMBER_COUPON_ID = 8802", with("MEMBER_ID", memberId, "DISCOUNT_POLICY_ID", policyId));
+    }
+
+    private long sanction(long memberId, String type, String status, LocalDateTime end) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        jdbc.update("INSERT INTO MBR_SANCTION (MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT,"
+                + " REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, 'ADMIN', 'REVIEW_ABUSE', ?, ?, ?, ?, ?, ?, ?, 'ADMIN', '7')",
+                memberId, type, status, now, now.minusDays(1), end, ASKER, status.equals("ACTIVE") ? APPROVER : null, status.equals("ACTIVE") ? now : null);
+        return jdbc.queryForObject("SELECT MAX(SANCTION_ID) FROM MBR_SANCTION", Long.class);
+    }
+
+    private static Map<String, Object> with(Object... kv) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) m.put((String) kv[i], kv[i + 1]);
+        return m;
+    }
+
+    private long ask() {
+        return merges.request(new Request(s, t, "test-" + SEQ.incrementAndGet(), "CUSTOMER_SERVICE_DOCUMENT", LocalDateTime.now(clock).minusMinutes(5), "DUPLICATE_SIGNUP", "같은 사람의 두 계정"), ASKER);
+    }
+
+    private MergeMapper.Hist merge() {
+        long id = ask();
+        return merges.approve(id, APPROVER, merges.preview(id).fingerprint());
+    }
+
+    private int count(String table, long memberId) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE MEMBER_ID = ?", Integer.class, memberId); }
+    private String status(long memberId) { return jdbc.queryForObject("SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = ?", String.class, memberId); }
+    private static void fails(ErrorCode code, String reason, org.assertj.core.api.ThrowableAssert.ThrowingCallable r) {
+        assertThatThrownBy(r).isInstanceOfSatisfying(BusinessException.class, e -> {
+            assertThat(e.code()).as(e.getMessage()).isEqualTo(code);
+            if (reason != null) assertThat(e.properties()).containsEntry("reason", reason);
+        });
+    }
+
+    // ---------------------------------------------------------------- 시험
+
+    @Test
+    @DisplayName("옮기기: 주문, 결제, 예치금, 적립금, 쿠폰, 목록이 남는 회원에게 가고 합계가 같다. 없어진 회원은 개인정보가 비고 같은 승인을 다시 불러도 처음 결과 그대로다")
+    void moves() {
+        long o = order(s);
+        order(t);
+        copy("PAY_DEPOSIT_LEDGER", "DEPOSIT_LEDGER_ID = 1", with("MEMBER_ID", s));
+        copy("PAY_POINT_LEDGER", "POINT_LEDGER_ID = 1", with("MEMBER_ID", s));
+        copy("PAY_POINT_LEDGER", "POINT_LEDGER_ID = 7", with("MEMBER_ID", s));
+        long c = coupon(s, 102);
+        copy("MBR_DELIVERY_ADDRESS", "MEMBER_ID IS NOT NULL", with("MEMBER_ID", s));
+        jdbc.update("INSERT INTO ORD_CART (MEMBER_ID, SKU_ID, ITEM_QTY, ADDED_SALE_PRICE_AMT, ADDED_DISPLAY_PRICE_AMT, LAST_CART_ACTIVITY_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (?, 1, 60, 1000, 1000, NOW(6), 'SYSTEM', 'test'), (?, 1, 60, 1000, 1000, NOW(6), 'SYSTEM', 'test'), (?, 2, 1, 1000, 1000, NOW(6), 'SYSTEM', 'test')", s, t, s);
+        jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET TOTAL_PURCHASE_CONFIRMED_AMT = 300, FIRST_PURCHASE_DT = '2026-01-02', LAST_PURCHASE_DT = '2026-03-04' WHERE MEMBER_ID = ?", s);
+
+        long id = ask();
+        Preview p = merges.preview(id);
+        assertThat(p.blockedReason()).isNull();
+        assertThat(((Number) p.counts().get("orders")).intValue()).isEqualTo(1);
+        MergeMapper.Hist h = merges.approve(id, APPROVER, p.fingerprint());
+
+        assertThat(h.mergeStatusCd).isEqualTo("COMPLETED");
+        assertThat(h.movedOrderCnt).isEqualTo(1);
+        assertThat(h.movedDepositAmt).isEqualTo(7000);
+        assertThat(h.movedPointAmt).isEqualTo(5000);
+        assertThat(h.movedCouponCnt).isEqualTo(1);
+        assertThat(points.balance(t)).isEqualTo(5000);
+        assertThat(jdbc.queryForObject("SELECT MEMBER_ID FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, o)).isEqualTo(t);
+        assertThat(count("ORD_ORDER", t)).isEqualTo(2);
+        assertThat(count("PAY_PAYMENT", t)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT SUM(REMAINING_AMT) FROM PAY_DEPOSIT_LEDGER WHERE MEMBER_ID = ?", BigDecimal.class, t)).isEqualByComparingTo("7000");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = ? AND POINT_LEDGER_STATUS_CD = 'SCHEDULED'", Integer.class, t)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT MEMBER_ID FROM PRM_MEMBER_COUPON WHERE MEMBER_COUPON_ID = ?", Long.class, c)).isEqualTo(t);
+        assertThat(jdbc.queryForObject("SELECT BEFORE_MEMBER_ID FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID = ? AND COUPON_EVENT_TYPE_CD = 'MEMBER_MERGED'", Long.class, c)).isEqualTo(s);
+        assertThat(jdbc.queryForList("SELECT ITEM_QTY FROM ORD_CART WHERE MEMBER_ID = ? ORDER BY SKU_ID", Integer.class, t)).as("같은 상품은 더하되 99개까지").containsExactly(99, 1);
+        assertThat(count("MBR_DELIVERY_ADDRESS", t)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT TOTAL_PURCHASE_CONFIRMED_AMT FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = ?", BigDecimal.class, t)).isEqualByComparingTo("300");
+
+        assertThat(jdbc.queryForMap("SELECT MEMBER_STATUS_CD, CI_HASH, MEMBER_NM, BIRTH_DT FROM MBR_MEMBER WHERE MEMBER_ID = ?", s))
+                .containsEntry("MEMBER_STATUS_CD", "MERGED").containsEntry("CI_HASH", null).containsEntry("MEMBER_NM", null).containsEntry("BIRTH_DT", null);
+        for (String table : List.of("MBR_MEMBER_DETAIL", "MBR_MEMBER_SETTING", "MBR_DEVICE_SESSION", "MBR_LOGIN_ACCOUNT", "ORD_CART")) assertThat(count(table, s)).as(table).isZero();
+        assertThat(status(t)).isEqualTo("ACTIVE");
+        assertThat(view.survivorOf(s)).isEqualTo(t);
+        assertThat(view.absorbedBy(t)).containsExactly(s);
+
+        assertThat(merges.approve(id, APPROVER, "다른 값").accountMergeHistId).as("두 번째 승인은 아무것도 하지 않음").isEqualTo(id);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_DEPOSIT_LEDGER WHERE MEMBER_ID = ?", Integer.class, t)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("제재: 합쳐도 풀리거나 짧아지지 않는다. 없어지는 계정의 제한이 기간 그대로 남는 계정을 막는다")
+    void sanctionsSurvive() {
+        LocalDateTime end = LocalDateTime.of(2027, 6, 1, 0, 0), longer = end.plusMonths(3);
+        long a = sanction(s, "ORDER", "ACTIVE", longer), b = sanction(t, "ORDER", "ACTIVE", end), forever = sanction(s, "REVIEW", "ACTIVE", null);
+        Map<String, Object> before = jdbc.queryForMap("SELECT SANCTION_START_AT, SANCTION_END_AT FROM MBR_SANCTION WHERE SANCTION_ID = ?", a);
+        long id = ask();
+        assertThat(merges.preview(id).sanctions()).as("남는 제한을 미리 보인다").hasSize(3);
+        merges.approve(id, APPROVER, merges.preview(id).fingerprint());
+        assertThat(jdbc.queryForList("SELECT SANCTION_ID FROM MBR_SANCTION WHERE MEMBER_ID = ? AND SANCTION_STATUS_CD = 'ACTIVE' ORDER BY SANCTION_ID", Long.class, t)).containsExactly(a, b, forever);
+        assertThat(jdbc.queryForMap("SELECT SANCTION_START_AT, SANCTION_END_AT FROM MBR_SANCTION WHERE SANCTION_ID = ?", a)).isEqualTo(before);
+        assertThat(jdbc.queryForMap("SELECT ORDER_RESTRICTED_YN, REVIEW_RESTRICTED_YN, PAYMENT_RESTRICTED_YN FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = ?", t))
+                .containsEntry("ORDER_RESTRICTED_YN", "Y").containsEntry("REVIEW_RESTRICTED_YN", "Y").containsEntry("PAYMENT_RESTRICTED_YN", "N");
+    }
+
+    @Test
+    @DisplayName("보류: 끝나지 않은 결제, 출금, 제재 심사, 전체 정지가 있으면 실패로 남기고 아무것도 옮기지 않는다")
+    void blocked() {
+        long o = order(s);
+        jdbc.update("UPDATE ORD_ORDER SET ORDER_STATUS_CD = 'PAYMENT_PENDING' WHERE ORDER_ID = ?", o);
+        refused("PAYMENT_IN_PROGRESS");
+        jdbc.update("UPDATE ORD_ORDER SET ORDER_STATUS_CD = 'PAID' WHERE ORDER_ID = ?", o);
+
+        long k = sanction(t, "ORDER", "PENDING", LocalDateTime.of(2027, 6, 1, 0, 0));
+        refused("SANCTION_REVIEW_PENDING");
+        jdbc.update("DELETE FROM MBR_SANCTION WHERE SANCTION_ID = ?", k);
+
+        long id = ask();
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'SUSPENDED' WHERE MEMBER_ID = ?", s);
+        fails(ErrorCode.MERGE_NOT_ALLOWED, "ACCOUNT_SUSPENDED", () -> merges.approve(id, APPROVER, "x"));
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE' WHERE MEMBER_ID = ?", s);
+        assertThat(count("ORD_ORDER", s)).isEqualTo(1);
+        assertThat(merge().mergeStatusCd).as("까닭이 사라지면 새로 신청해 합칠 수 있다").isEqualTo("COMPLETED");
+    }
+
+    private void refused(String reason) {
+        long id = ask();
+        assertThat(merges.preview(id).blockedReason()).isEqualTo(reason);
+        fails(ErrorCode.MERGE_NOT_ALLOWED, reason, () -> merges.approve(id, APPROVER, merges.preview(id).fingerprint()));
+        assertThat(jdbc.queryForObject("SELECT CONCAT(MERGE_STATUS_CD, ':', FAILURE_REASON_CD) FROM MBR_ACCOUNT_MERGE_HIST WHERE ACCOUNT_MERGE_HIST_ID = ?", String.class, id)).isEqualTo("FAILED:" + reason);
+        assertThat(status(s)).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    @DisplayName("승인: 요청한 사람은 승인할 수 없고, 미리 본 뒤 제한이나 쿠폰이 바뀌면 409. 로그인만으로는 신청할 수 없고 같은 키는 같은 신청이다")
+    void approval() {
+        fails(ErrorCode.INVALID_REQUEST, null, () -> merges.request(new Request(s, t, "test-login-1", "LOGIN", LocalDateTime.now(clock).minusMinutes(1), "DUPLICATE_SIGNUP", "로그인만"), ASKER));
+        Request in = new Request(s, t, "test-" + SEQ.incrementAndGet(), "CUSTOMER_SERVICE_DOCUMENT", LocalDateTime.now(clock).minusMinutes(5), "DUPLICATE_SIGNUP", "같은 사람");
+        long id = merges.request(in, ASKER);
+        assertThat(merges.request(in, ASKER)).isEqualTo(id);
+        fails(ErrorCode.MERGE_NOT_ALLOWED, null, this::ask);
+        String seen = merges.preview(id).fingerprint();
+        fails(ErrorCode.MERGE_NOT_ALLOWED, "SAME_ADMIN", () -> merges.approve(id, ASKER, seen));
+        sanction(s, "INQUIRY", "ACTIVE", LocalDateTime.of(2027, 6, 1, 0, 0));
+        fails(ErrorCode.MERGE_PREVIEW_CHANGED, null, () -> merges.approve(id, APPROVER, seen));
+        assertThat(status(s)).isEqualTo("ACTIVE");
+        assertThat(merges.approve(id, APPROVER, merges.preview(id).fingerprint()).mergeStatusCd).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    @DisplayName("쿠폰 1인 한도: 두 계정이 받은 수가 한도를 넘으면 없어지는 계정의 쓰지 않은 쿠폰부터 회수한다")
+    void couponLimit() {
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET PER_MEMBER_ISSUE_LIMIT_QTY = 2, PER_MEMBER_LIMIT_PERIOD_CD = 'ALL' WHERE DISCOUNT_POLICY_ID = 102");
+        long s1 = coupon(s, 102), s2 = coupon(s, 102), t1 = coupon(t, 102);
+        MergeMapper.Hist h = merge();
+        assertThat(h.revokedCouponCnt).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT COUPON_STATUS_CD FROM PRM_MEMBER_COUPON WHERE MEMBER_COUPON_ID IN (?, ?, ?) ORDER BY MEMBER_COUPON_ID", String.class, s1, s2, t1))
+                .containsExactly("AVAILABLE", "REVOKED", "AVAILABLE");
+        assertThat(jdbc.queryForObject("SELECT REVOCATION_REASON_CD FROM PRM_MEMBER_COUPON WHERE MEMBER_COUPON_ID = ?", String.class, s2)).isEqualTo("MERGE_LIMIT");
+    }
+
+    @Test
+    @DisplayName("임직원: 같은 해에 쓴 금액을 더해 한도를 새로 얻지 못한다. 자격은 남는 계정에 없을 때만 옮긴다")
+    void employee() {
+        for (long m : new long[] {s, t})
+            jdbc.update("INSERT INTO MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT (MEMBER_ID, DISCOUNT_YEAR_VAL, LIMIT_STATUS_CD, STATUS_CHANGED_AT, BASE_DISCOUNT_LIMIT_AMT, ANNUAL_DISCOUNT_LIMIT_AMT, USED_DISCOUNT_AMT,"
+                    + " LIMIT_GRANTED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 2026, 'AVAILABLE', NOW(6), 1000000, 1000000, 700000, NOW(6), 'SYSTEM', 'test')", m);
+        byte[] hash = new byte[32];
+        java.util.concurrent.ThreadLocalRandom.current().nextBytes(hash);
+        jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_YN = 'Y', EMPLOYEE_VERIFIED_AT = NOW(6), EMPLOYEE_REVERIFICATION_DUE_DT = '2027-12-01', EMPLOYEE_COMPANY_EMAIL_HASH = ? WHERE MEMBER_ID = ?", hash, s);
+        MergeMapper.Hist h = merge();
+        assertThat(h.mergedEmployeeDiscountAmt).isEqualTo(700000);
+        assertThat(jdbc.queryForMap("SELECT USED_DISCOUNT_AMT, MERGED_USED_DISCOUNT_AMT, LIMIT_STATUS_CD FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT WHERE MEMBER_ID = ?", t))
+                .containsEntry("USED_DISCOUNT_AMT", new BigDecimal(700000)).containsEntry("MERGED_USED_DISCOUNT_AMT", new BigDecimal(700000)).containsEntry("LIMIT_STATUS_CD", "AVAILABLE");
+        assertThat(jdbc.queryForObject("SELECT EMPLOYEE_COMPANY_EMAIL_HASH FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = ?", byte[].class, t)).isEqualTo(hash);
+        assertThat(jdbc.queryForObject("SELECT EMPLOYEE_YN FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = ?", String.class, s)).isEqualTo("N");
+    }
+
+    @Test
+    @DisplayName("동시성: 두 관리자가 함께 승인해도 한 번만 옮긴다")
+    void approvedTwice() {
+        copy("PAY_DEPOSIT_LEDGER", "DEPOSIT_LEDGER_ID = 1", with("MEMBER_ID", s));
+        order(s);
+        long id = ask();
+        String seen = merges.preview(id).fingerprint();
+        CountDownLatch go = new CountDownLatch(1);
+        List<CompletableFuture<String>> all = new ArrayList<>();
+        for (long admin : new long[] {APPROVER, 15}) all.add(CompletableFuture.supplyAsync(() -> {
+            try {
+                go.await();
+                return merges.approve(id, admin, seen).mergeStatusCd;
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }));
+        go.countDown();
+        assertThat(all.stream().map(CompletableFuture::join)).containsExactly("COMPLETED", "COMPLETED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_DEPOSIT_LEDGER WHERE MEMBER_ID = ? AND DEPOSIT_TRANSACTION_TYPE_CD = 'MOVE_IN'", Integer.class, t)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ROW_ID = ? AND AFTER_STATUS_CD = 'MERGED'", Integer.class, s)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("동시성: 병합이 도는 사이에 없어지는 계정으로 주문이 들어오면 병합이 물러난다. 주문이 옛 회원에게 남는 일이 없다")
+    void orderDuringMerge() throws Exception {
+        long id = ask();
+        String seen = merges.preview(id).fingerprint();
+        CountDownLatch inserted = new CountDownLatch(1), finish = new CountDownLatch(1);
+        // 주문 생성처럼 회원 행을 먼저 잠그고 주문을 넣는다
+        CompletableFuture<Void> ordering = CompletableFuture.runAsync(() -> tx.executeWithoutResult(x -> {
+            jdbc.queryForObject("SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = ? FOR UPDATE", Long.class, s);
+            order(s);
+            inserted.countDown();
+            try {
+                finish.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }));
+        assertThat(inserted.await(10, TimeUnit.SECONDS)).isTrue();
+        CompletableFuture<Object> merging = CompletableFuture.supplyAsync(() -> {
+            try {
+                return merges.approve(id, APPROVER, seen).mergeStatusCd;
+            } catch (BusinessException e) {
+                return e.code();
+            }
+        });
+        Thread.sleep(500);
+        finish.countDown();
+        ordering.join();
+        assertThat(merging.join()).isIn(ErrorCode.MERGE_NOT_ALLOWED, ErrorCode.MERGE_PREVIEW_CHANGED);
+        assertThat(status(s)).isEqualTo("ACTIVE");
+        assertThat(count("ORD_ORDER", s)).isEqualTo(1);
+        merges.approve(id, APPROVER, merges.preview(id).fingerprint());
+        assertThat(count("ORD_ORDER", s)).isZero();
+        assertThat(count("ORD_ORDER", t)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("이어진 병합: 가를 나에, 나를 다에 합치면 가의 적립금 일도 다에게 간다")
+    void chained() {
+        merge();
+        long first = s, middle = t;
+        s = middle;
+        t = member();
+        merge();
+        assertThat(view.survivorOf(first)).isEqualTo(t);
+        assertThat(view.absorbedBy(t)).containsExactlyInAnyOrder(middle, first);
+    }
+
+    @Test
+    @DisplayName("탈퇴와 제재가 자격 행을 고친다: 제재가 끝나면 제한 칸도 풀린다")
+    void restrictionCache() {
+        long id = sanction(s, "ORDER", "ACTIVE", LocalDateTime.now(clock).plusHours(1));
+        sanctions.sync(s);
+        assertThat(jdbc.queryForObject("SELECT ORDER_RESTRICTED_YN FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = ?", String.class, s)).isEqualTo("Y");
+        jdbc.update("UPDATE MBR_SANCTION SET SANCTION_END_AT = SANCTION_START_AT + INTERVAL 1 MINUTE WHERE SANCTION_ID = ?", id);
+        assertThat(sanctions.membersToSync(0, 1000)).contains(s);
+        sanctions.sync(s);
+        assertThat(jdbc.queryForMap("SELECT ORDER_RESTRICTED_YN, NEXT_RESTRICTION_CHANGE_AT FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = ?", s))
+                .containsEntry("ORDER_RESTRICTED_YN", "N").containsEntry("NEXT_RESTRICTION_CHANGE_AT", null);
+    }
+}

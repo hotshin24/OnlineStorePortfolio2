@@ -97,6 +97,7 @@ public interface MergeMapper {
     List<Map<String, Object>> sanctions(@Param("s") long s, @Param("t") long t);
     /** 두 회원을 합친 수와 금액. 병합 전과 뒤가 같아야 한다 */
     Map<String, Object> totals(@Param("s") long s, @Param("t") long t);
+    Map<String, Object> pointTotals(@Param("s") long s, @Param("t") long t);
     /** 병합한 뒤 흡수된 회원에게 남으면 안 되는 행의 수 */
     int countLeftovers(@Param("s") long s);
 
