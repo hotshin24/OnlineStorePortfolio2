@@ -159,6 +159,9 @@ public class AiRunService {
 
     private static boolean personal(String text) { return com.shop.ai.engine.AiBodyText.measured(text) || com.shop.ai.engine.AiBodyText.named(text); }
 
+    /** 저장한 질문에서 사람이 본 글만 본다. 단추에 딸린 실행 번호는 무작위라 숫자가 치수로 읽힐 수 있다 (100번에 두 번쯤 앞 답을 버리던 까닭) */
+    static boolean askedPersonal(String saved) { return personal(AiAsked.read(saved).text()); }
+
     /** 지금 쓸 수 있는 도우미: 사용 중인 설정이 있고, 도구를 하나라도 쓸 권한이 있는 것 */
     public List<Agent> agents(AiSubject subject) {
         return engine.definitions().values().stream().filter(d -> allowed(subject, d) && !closed(subject, d) && !photoLocked(d, props.photoExternalEnabled()) && versions.usable(d) != null).map(d -> new Agent(d.code(), d.name(), d.examples())).toList();
@@ -309,7 +312,7 @@ public class AiRunService {
             if (conv == null) throw new BusinessException(ErrorCode.AI_NOT_FOUND, "이어 물을 수 없는 대화입니다. 새로 질문해 주세요.");
             AiAnswerAccess.Viewer viewer = access.viewer(subject);
             before = mapper.findPreviousTurns(conv.aiConversationId, PREVIOUS_TURNS).stream().filter(p -> viewer.canSee(p.aiRunId, def.code()))   // 지금 볼 수 없는 옛 답을 모델에 다시 주지 않는다
-                    .filter(p -> !(subject instanceof AiSubject.Member) || !personal(cipher.decryptToString(p.questionEnc))).toList();   // 거절하기 전에 받아 둔 치수도 다시 보내지 않는다
+                    .filter(p -> !(subject instanceof AiSubject.Member) || !askedPersonal(cipher.decryptToString(p.questionEnc))).toList();   // 거절하기 전에 받아 둔 치수도 다시 보내지 않는다
             conv.startedAt = now;
             conv.expiresAt = now.plus(CONVERSATION);
             mapper.addQuestion(conv);

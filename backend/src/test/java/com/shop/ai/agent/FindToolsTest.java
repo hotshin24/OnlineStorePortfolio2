@@ -371,7 +371,7 @@ class FindToolsTest {
         assertThat(answer(all, wide)).satisfies(x -> { assertThat(x.products()).hasSize(4); assertThat(x.search().totalCount()).isEqualTo(6); assertThat(x.search().remainingCount()).isEqualTo(2); });
         assertThat(answer("{\"text\":\"These are cashmere coats.\",\"products\":[{\"styleNo\":\"MW26FWCT101\",\"why\":\"\"}]}", wide).text()).as("자료에 없는 소재를 말한 글은 뺀다").doesNotContain("cashmere");
         assertThat(answer("{\"text\":\"169만 원짜리 울 코트입니다.\"}", wide)).as("만 단위도 같은 금액").isNotNull();
-        assertThat(answer("{\"text\":\"170만 원입니다.\"}", wide)).isNull();
+        assertThat(answer("{\"text\":\"170만 원입니다.\"}", wide)).as("틀린 금액은 빠지고 그 자리는 서버가 찾은 결과로 쓴 문장이다 (STB-156)").satisfies(x -> assertThat(x == null ? "" : x.text()).doesNotContain("170"));
     }
 
     @Test

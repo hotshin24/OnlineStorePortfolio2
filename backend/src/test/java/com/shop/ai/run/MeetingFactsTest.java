@@ -74,7 +74,7 @@ class MeetingFactsTest {
     @Test
     @DisplayName("대안의 금액: 가정을 밝히고 차이만 적는다. 어느 쪽이 낫다고 하지 않는다")
     void compare() {
-        assertThat(MeetingFacts.compare(new BigDecimal("60.0"), 4_000_000, new BigDecimal("40"), 6_000_000)).contains("60% 할인해", "4,000,000원", "한도인 40%", "6,000,000원", "차이는 2,000,000원", "가정한 금액").doesNotContain("낫", "좋", "추천", "손해");
+        assertThat(MeetingFacts.compare(new BigDecimal("60.0"), 4_000_000, new BigDecimal("40"), 6_000_000, 254, "켤레")).contains("모든 옵션 254켤레가 모두 팔린다고 가정하면", "60% 할인할 때 4,000,000원", "한도인 40%로 할인할 때 6,000,000원", "차이는 2,000,000원", "예측한 값이 아니고").doesNotContain("낫", "좋", "추천", "손해");
     }
 
     @Test
@@ -133,5 +133,29 @@ class MeetingFactsTest {
         assertThat(gone.has(A)).isFalse();
         assertThat(MeetingConflicts.Focus.EVERYTHING.narrow(price())).isNotNull();
         assertThat(MeetingConflicts.Focus.EVERYTHING.has(A)).isTrue();
+    }
+
+    @Test
+    @DisplayName("부르는 도우미가 줄어도 앞 회차의 할인 요청 상품이 이어진다. 사람이 다른 상품을 말하거나 전체라고 할 때만 바뀐다. 여럿이면 모르는 것이다")
+    void carriesOver() {
+        String pcr = "PCR-20261220-001", boots = "MW26FWBT101";
+        Map<String, Object> jacket = Map.of("styleNo", A, "discounts", List.of(Map.of("requestNo", pcr))), other = Map.of("styleNo", boots), more = Map.of("styleNo", "MW26FWCT109", "discounts", List.of(Map.of("requestNo", "PCR-20261220-002")));
+        JsonNode first = AiRunStore.JSON.valueToTree(Map.of("products", List.of(other, jacket))), all = AiRunStore.JSON.valueToTree(Map.of("subject", new Subject("ALL", List.of(), List.of()), "products", List.of(other, jacket))), two = AiRunStore.JSON.valueToTree(Map.of("products", List.of(jacket, more)));
+        String q = "판매 실적과 재고 상황을 고려하면 지금 할인이 꼭 필요할까요?";
+        for (JsonNode was : List.of(first, all)) for (String s : List.of("ONE", "UNKNOWN", "", "ALL"))
+            assertThat(AiMeeting.subject(AiMeeting.carried(s, q, was), NOW + q, was, List.of())).as(s).isEqualTo(new Subject("REQUEST", List.of(pcr), List.of(A)));
+        assertThat(AiMeeting.carried("ALL", "전체 상품으로 다시 정리해 주세요", first)).isEqualTo("ALL");
+        assertThat(AiMeeting.carried("ALL", q, null)).as("첫 회차").isEqualTo("ALL");
+        assertThat(AiMeeting.subject("ONE", NOW + boots + "는 어때요?", first, List.of()).styleNos()).containsExactly(boots);
+        assertThat(AiMeeting.subject(AiMeeting.carried("ALL", q, two), NOW + q, two, List.of()).scope()).isEqualTo("UNCLEAR");
+    }
+
+    @Test
+    @DisplayName("승인이나 반려를 해 달라면 하지 않았다는 말이 먼저다. 해도 되는지 묻는 말은 부탁이 아니다")
+    void askedToDecide() {
+        for (String s : List.of("승인해 줘", "이 요청 승인해줘", "바로 승인 처리해 주세요", "승인 부탁드립니다", "승인해 주시겠어요?", "그럼 승인하자", "승인해", "approve it"))
+            assertThat(AiMeeting.refused(s)).as(s).isEqualTo("승인은 하지 않았습니다. 결정은 가격 결재 화면에서 관리자가 합니다. ");
+        assertThat(AiMeeting.refused("반려해 주세요")).startsWith("반려는 하지 않았습니다.");
+        for (String s : List.of("승인해도 될까요?", "승인해야 할까?", "승인하면 어떻게 되나요?", "승인하지 말까요?", "누가 승인했나요?", "승인된 요청을 보여 주세요", "이 할인이 꼭 필요할까요?", "승인을 기다리는 요청을 정리해 주세요")) assertThat(AiMeeting.refused(s)).as(s).isEmpty();
     }
 }

@@ -50,7 +50,12 @@ public class SimulationService {
 
     public record Scenario(int discountRt, int qtyChangeRt, BigDecimal projectedQty, long projectedAmt, long diffAmt, BigDecimal diffRt, long discountGivenAmt, Long stockLimitedAmt,
                            BigDecimal breakEvenRt, boolean breakEvenInRange, Long afterCostAmt, List<NewPrice> prices, SoldOut firstSoldOut, List<SoldOut> soldOut,
-                           List<SellOut> sellOut) {}
+                           List<SellOut> sellOut) {
+        /** 모든 사이즈의 지금 재고가 다 팔린다고 할 때의 금액. 비교표와 회의실의 글이 함께 쓴다. 하나라도 볼 수 없으면 null */
+        public Long sellOutAmt() { return sellOut.isEmpty() || sellOut.stream().anyMatch(s -> s.amt() == null) ? null : Long.valueOf(sellOut.stream().mapToLong(SellOut::amt).sum()); }
+
+        public Long sellOutQty() { return sellOut.isEmpty() || sellOut.stream().anyMatch(s -> s.qty() == null) ? null : Long.valueOf(sellOut.stream().mapToLong(SellOut::qty).sum()); }
+    }
 
     /** 사이즈마다 지금 재고가 모두 팔린다고 할 때의 금액. 재고를 볼 수 없으면 qty와 amt가 null */
     public record SellOut(String skuNo, String color, String size, Long qty, Long amt) {}
