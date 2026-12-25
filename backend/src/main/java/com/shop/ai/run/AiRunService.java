@@ -223,13 +223,9 @@ public class AiRunService {
         if (req.image() != null) {
             if (!def.image()) throw invalid("사진을 받지 않는 도우미입니다.");
             if (!Boolean.TRUE.equals(req.imageSendConfirmed())) throw invalid("Please confirm that this photo can be sent to our AI provider.");
-            try {
-                image = AiImage.of(req.image());
-            } catch (IllegalArgumentException e) {
-                throw invalid("We couldn't read that photo. Please use a JPEG or PNG under 5 MB.");
-            }
+            image = photo(subject, key, req.image());
         }
-        AiImage photo = image;
+        AiImage sent = image;
         boolean mine;
         try {
             mine = line.tryLock(2, TimeUnit.SECONDS);
@@ -239,7 +235,7 @@ public class AiRunService {
         }
         if (!mine) throw limited("지금 이용이 많습니다. 잠시 뒤 다시 시도해 주세요.");
         try {
-            Accepted a = tx.execute(s -> insert(subject, channel, key, req, question, c, def, photo));
+            Accepted a = tx.execute(s -> insert(subject, channel, key, req, question, c, def, sent));
             if (a.created()) log.info("AI 실행 접수 {}", a.run().get("runNo"));   // 질문, 회원 번호, 도구 인자는 적지 않는다
             return a;
         } catch (AiRejectedException e) {
@@ -248,6 +244,30 @@ public class AiRunService {
         } finally {
             line.unlock();
         }
+    }
+
+    /** 지금 사진을 풀고 있는 회원과 관리자 */
+    private final java.util.Set<String> reading = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** 사진을 푸는 일은 비싸고 함께 할 수 있는 수가 적다. 어차피 거절할 요청은 풀기 전에 돌려보내고, 한 사람은 한 번에 하나만 푼다. 같은 확인을 접수 트랜잭션이 다시 한다 */
+    private AiImage photo(AiSubject subject, String key, String raw) {
+        Long memberId = memberId(subject), adminId = adminId(subject);
+        String who = memberId + "/" + adminId;
+        if (!reading.add(who)) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.");
+        try {
+            if (mapper.findByRequestKey(memberId, adminId, key) == null) requireRoom(subject, memberId, adminId, LocalDateTime.now(clock).toLocalDate().atStartOfDay());
+            return AiImage.of(raw);
+        } catch (IllegalArgumentException e) {
+            throw invalid("We couldn't read that photo. Please use a JPEG or PNG under 5 MB.");
+        } finally {
+            reading.remove(who);
+        }
+    }
+
+    private void requireRoom(AiSubject subject, Long memberId, Long adminId, LocalDateTime today) {
+        if (mapper.countActive(memberId, adminId) > 0) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.");
+        if (mapper.countAcceptedSince(memberId, adminId, today) >= limit(subject instanceof AiSubject.Member ? PolicyKey.AI_MEMBER_DAILY_RUN_LIMIT : PolicyKey.AI_ADMIN_DAILY_RUN_LIMIT).intValue())
+            throw limited("오늘 쓸 수 있는 횟수를 모두 썼습니다.");
     }
 
     private Accepted insert(AiSubject subject, SalesChannel channel, String key, Start req, String question, Context c, AiDefinition def, AiImage photo) {
@@ -271,9 +291,7 @@ public class AiRunService {
             throw unavailable();
         }
         spendCheckedAt = now;
-        if (mapper.countActive(memberId, adminId) > 0) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.");
-        if (mapper.countAcceptedSince(memberId, adminId, today) >= limit(subject instanceof AiSubject.Member ? PolicyKey.AI_MEMBER_DAILY_RUN_LIMIT : PolicyKey.AI_ADMIN_DAILY_RUN_LIMIT).intValue())
-            throw limited("오늘 쓸 수 있는 횟수를 모두 썼습니다.");
+        requireRoom(subject, memberId, adminId, today);
         BigDecimal cost = def.customers() ? BigDecimal.ZERO : def.caps().cost();   // 시험의 부모는 묶음 기록만 한다. 돈은 고객마다 예약한다
         reserve(def.budgetType(), cost, today);
 

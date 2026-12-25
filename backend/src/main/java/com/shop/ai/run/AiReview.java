@@ -36,8 +36,17 @@ class AiReview {
     private static final int EXPLAIN = 8;
     private static final Map<String, String> LABELS = Map.of("field", "칸", "sentence", "문장", "word", "낱말", "group", "종류", "item", "빠진 항목", "color", "컬러",
             "shownPrice", "보이는 가격 (원)", "basePrice", "비교 기준가 (원)", "lowestIn20Days", "앞 20일 최저가 (원)", "ok", "기준과 비교");
-    /** 법을 어겼다거나 문제가 없다는 판정. 사람의 일이라 설명에서 뺀다. 목록은 그대로 남는다 */
-    static final java.util.regex.Pattern VERDICT = java.util.regex.Pattern.compile("위법|불법|적법|합법|위반(?!\\s?(?:인지|여부|했는지))|법을 어|문제(?:가|는|될 것이)?\\s?없(?:습니다|다|음|어요)|괜찮(?:습니다|다|음|아요)|(?i:\\b(?:illegal|unlawful|violat\\w+)\\b)");
+    /**
+     * 설명은 "…확인이 필요합니다"로 끝나는 한 문장만 보인다. 판정하는 말을 하나씩 막는 것으로는 새므로(4번이 19가지 가운데 18가지를 찾음) 정해진 꼴이 아니면 모두 뺀다.
+     * 꼴이 맞아도 법이나 옳고 그름을 말하면 뺀다. 코드가 찾은 목록은 설명과 상관없이 남는다.
+     */
+    private static final java.util.regex.Pattern SHAPE = java.util.regex.Pattern.compile("[^\\n]{1,300}(?:확인이 필요합니다|확인해야 합니다|확인해 주세요)\\.?");
+    private static final java.util.regex.Pattern VERDICT = java.util.regex.Pattern.compile("(?<![가-힣])법(?:[은을에이의과상률규령]|적)|광고법|표시법|공정위|공정거래|규정|위법|불법|적법|합법|위반|위배|저촉|어긋|허위|과장|거짓|기만|속[이일]|오인|금지|처벌|벌금|과태료|제재|소송|문제|괜찮|무방|안전[한합]|적절|적합|충족|준수|해도 [되됩]|하면 안|써도|쓰면"
+            + "|(?:니다|이다|한다|된다|없다|있다|어요|아요)[.!,]?\\s|(?i:\\b(?:illegal|unlawful|legal\\w*|law|violat\\w+|complian\\w+|complies|comply|mislead\\w*|false|deceptive|prohibited|banned|acceptable)\\b)");
+
+    /** 담당자에게 보일 설명으로 받아들일 수 있는 문장인가 */
+    static boolean onlyAsksToCheck(String s) { return SHAPE.matcher(s.strip()).matches() && !VERDICT.matcher(s).find(); }
+
     private static final AiAnswerReader.Rules RULES = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true);
 
     private final AiRunStore store;
@@ -138,7 +147,7 @@ class AiReview {
         AiRunLoop.Agent agent = new AiRunLoop.Agent(def.code(), def.model(), def.instruction(), List.of(), def.timing(), def.options(), def.resultSchema(), def.units());
         AiRunLoop.Result r = loop.run(agent, allowance, me, prompt, canceled, store.recorder(p.runId(), def));
         AiAnswer said = r.end() != End.SUCCEEDED ? null : AiAnswerReader.read(r.answer(), prompt, Map.<String, Outcome>of(), RULES);
-        List<String> points = said == null ? List.of() : said.checkPoints().stream().filter(x -> !VERDICT.matcher(x).find()).map(x -> "AI 설명: " + x).toList();
+        List<String> points = said == null ? List.of() : said.checkPoints().stream().filter(AiReview::onlyAsksToCheck).map(x -> "AI 설명: " + x).toList();
         boolean good = !points.isEmpty();
         Failure failure = r.end() != End.SUCCEEDED ? r.failure() : good ? null : Failure.BAD_REPLY;
         AiAnswer a = good ? answer(p.check(), points) : p.answer();

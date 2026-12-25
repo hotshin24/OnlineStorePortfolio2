@@ -118,7 +118,7 @@ public class AiAnswerReader {
             DraftField f = rules.draftFields().get(d.path("field").asString());
             String v = d.path("value").asString().strip();
             if (f != null && !v.isEmpty() && v.length() <= f.maxLength() && ok.text(v)) {
-                List<String> check = facts.toCheck(v);
+                List<String> check = facts.toCheck(d.path("field").asString(), v);
                 drafts.add(new Draft(d.path("field").asString(), f.label(), v, check.isEmpty() ? null : check));
             }
         }
@@ -133,7 +133,7 @@ public class AiAnswerReader {
             // 찾은 답이면 마지막 조건으로 찾은 것만, 4개까지: 앞의 넓은 검색에서 고른 상품은 조건에 맞지 않을 수 있다 (AI-107 B)
             Hit hit = found == null ? null : SearchAnswer.hit(found, no);
             if (found != null && (hit == null || products.size() == ProductSearch.SHOWN)) continue;
-            products.add(new Product(no, reason(no, why, evidence) && !(rules.photo() && PhotoWords.forbidden(why)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
+            products.add(new Product(no, reason(no, why, evidence) && !(rules.photo() && PhotoWords.forbiddenReason(why)) && !(rules.voice() && VoiceClaims.claims(why)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
         }
         ImageFeatures features = rules.photoSent() ? PhotoWords.features(a.path("imageFeatures")) : null;
         boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
@@ -146,7 +146,7 @@ public class AiAnswerReader {
         OutfitTurn outfits = last(evidence, OutfitTurn.class);
         List<Item> chosen = outfits == null ? null : outfits.sets().get(a.path("outfitSet").asString(""));
         Choices choices = outfits != null && chosen == null && outfits.offer() != null ? outfits.offer() : found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : asked(a.path("choices"), ok, found, search);
-        if (choices != null && rules.photo() && PhotoWords.forbidden(choices.question())) choices = null;
+        if (choices != null && (rules.photo() && PhotoWords.forbidden(choices.question()) || rules.voice() && VoiceClaims.claims(choices.question()))) choices = null;
         BagPick pick = rules.voice() ? picked(evidence) : null;
         List<Action> actions = rules.voice() ? actions(a.path("actions"), ok, found, pick) : null;
         if (actions == null && rules.voice()) {
@@ -160,7 +160,9 @@ public class AiAnswerReader {
             search = null;
             choices = null;
         }
+        else if (rules.photoSent()) text = products.isEmpty() ? PhotoWords.NONE : PhotoWords.SIMILAR;   // 사진에 대한 말은 언제나 서버의 문장이다. 모델의 말은 상품마다의 까닭만 남는다
         else if (rules.photo() && PhotoWords.forbidden(text)) text = products.isEmpty() ? "Please try another photo, or crop closer to one item." : PhotoWords.SIMILAR;
+        if (rules.voice() && !text.isEmpty()) text = VoiceClaims.honest(text, actions.stream().map(Action::type).toList());
         if (chosen != null) {
             products.clear();   // 코디가 곧 상품이다
             if (!onlyAbout(chosen, text, given, evidence)) text = "Here is an outfit picked from what we have in stock.";
@@ -171,8 +173,6 @@ public class AiAnswerReader {
         }
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게 (AI-100 A)
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
-        else if (rules.voice() && VoiceClaims.bought(text)) text = "주문과 결제는 화면에서 직접 눌러 주세요.";
-        else if (rules.voice() && VoiceClaims.adding(text) && actions.stream().noneMatch(x -> x.type().equals("ADD_TO_BAG"))) text = "아직 담지 않았어요. 담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
         else if (!noFacts && !ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));

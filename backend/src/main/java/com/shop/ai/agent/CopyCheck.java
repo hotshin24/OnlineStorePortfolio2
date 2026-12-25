@@ -19,10 +19,10 @@ public final class CopyCheck {
     /** 확인할 낱말 [초안]. 앞에 있는 것이 먼저 보인다 */
     private static final Map<String, Pattern> GROUPS = new LinkedHashMap<>();
     static {
-        GROUPS.put("효능", Pattern.compile("\\b(?:health(?:y|ier)?|medical|therapeutic|antibacterial|anti-bacterial|antimicrobial|hypoallergenic)\\b|항균|치료|의료|건강", F));
-        GROUPS.put("기능", Pattern.compile("\\b(?:100% )?(?:waterproof|water-resistant|windproof|fireproof|uv protection)\\b|방수|방풍|발수|자외선 차단", F));
+        GROUPS.put("효능", Pattern.compile("\\b(?:health(?:y|ier)?|medical|therapeutic|anti[- ]?bacterial|anti[- ]?microbial|anti[- ]?odou?r|hypo[- ]?allergenic)\\b|항균|치료|의료|건강", F));
+        GROUPS.put("기능", Pattern.compile("\\b(?:100% )?(?:(?:water|wind|fire|stain)[- ]?proof|(?:water|wind|fire|flame|stain|wrinkle|crease|odou?r|uv)[- ]?(?:resistant|repellent|retardant|free|blocking|protecti(?:ve|on))|breathab(?:le|ility)|moisture[- ]?wicking|quick[- ]?dry(?:ing)?|insulat(?:ed|ing|ion)|upf ?[0-9]*)\\b|방수|방풍|발수|방염|투습|통기성|보온성|구김 ?방지|자외선 차단", F));
         GROUPS.put("보증", Pattern.compile("\\b(?:guaranteed?|100% safe|lifetime warranty|for life|never fades?)\\b|완벽|보장|평생", F));
-        GROUPS.put("최상급", Pattern.compile("\\b(?:the best|best-selling|world'?s first|the only|no\\. ?1|number one)\\b|최고|유일|최초|1위", F));
+        GROUPS.put("최상급", Pattern.compile("\\b(?:the best|best[- ]?sell(?:ing|ers?)|world'?s first|the only|no\\. ?1|number one)\\b|최고|유일|최초|1위", F));
         GROUPS.put("비교", Pattern.compile("\\b(?:than other brands|better than|unlike other)\\b|타사 대비|다른 브랜드보다", F));
         GROUPS.put("환경", Pattern.compile("\\b(?:eco(?:-friendly)?|sustainabl[ey]|organic|carbon neutral|recycled)\\b|친환경|유기농|재활용", F));
     }
