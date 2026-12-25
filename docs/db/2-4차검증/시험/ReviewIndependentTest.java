@@ -362,6 +362,24 @@ class ReviewIndependentTest {
         assertThat(violations(NOW)).isEmpty();
     }
 
+    @Test
+    @DisplayName("[23] 허위가 잦은 회원의 옛 신고가 적힌 수에 남아 있어도 실제 네 명이면 숨기지 않고, 다섯 명째에 숨긴다")
+    void staleCountDoesNotHide() {
+        long target = write(buy(1));
+        for (int m : new int[]{2, 3, 4, 5}) report(m, target, null);   // 이때 2번은 아직 허위가 잦은 회원이 아니다
+        for (int n = 10; n <= 12; n++) {
+            long id = write(buy(n));
+            report(2, id, null);
+            admin.dismissReports(id, ver(id), "BODY", null, pending(id), pending(id), "고의로 거짓 신고함", HIDER);
+        }
+        report(6, target, null);   // 적힌 수 4 + 1 = 5이지만 2번을 빼면 네 명
+        assertThat(statusOf(target)).isEqualTo("PUBLISHED");
+        assertThat(violations(NOW)).isEmpty();
+        report(7, target, null);
+        assertThat(statusOf(target)).isEqualTo("HIDDEN");
+        assertThat(violations(NOW)).isEmpty();
+    }
+
     // ---- 목록
 
     @Test

@@ -454,7 +454,7 @@ class CouponIndependentTest {
             try {
                 r = together(w);
             } catch (Exception e) {
-                String dump = String.valueOf(jdbc.queryForList("SHOW ENGINE INNODB STATUS").getFirst().get("Status"));
+                String dump = innodb();
                 int at = dump.indexOf("LATEST DETECTED DEADLOCK");
                 throw new AssertionError("교착 " + round + "\n" + (at < 0 ? "기록 없음" : dump.substring(at, Math.min(dump.length(), at + 14_000)).replaceAll("(?m)^ \\d+: len .*\\R", "")), e);
             }
@@ -569,6 +569,15 @@ class CouponIndependentTest {
     @DisplayName("[23] 예산이 있는 행사의 쿠폰을 쓴 두 주문을 동시에 반품해도 교착이 없다 (쿠폰 복원 → 예산 환원)")
     void returnedTogether() throws Exception {
         twoOrders("BACKPAIR", false);
+    }
+
+    /** 교착 기록은 관리 계정만 읽는다. Testcontainers의 root 비밀번호는 시험 계정과 같다 */
+    private String innodb() throws Exception {
+        String url = jdbc.execute((java.sql.Connection c) -> c.getMetaData().getURL());
+        try (var c = java.sql.DriverManager.getConnection(url, "root", "test"); var r = c.createStatement().executeQuery("SHOW ENGINE INNODB STATUS")) {
+            r.next();
+            return r.getString("Status");
+        }
     }
 
     // ---- 도우미 (20번의 것과 같다)
