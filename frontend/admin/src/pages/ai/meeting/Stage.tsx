@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { AiAnswerView } from "../../../components/ai/AiAnswerView";
 import { KpiGrid } from "../../../components/ui/KpiGrid";
 import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT, type AgentFace } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
+import { isApiError } from "../../../lib/api";
 import { isDone, readAnswer, type AiRun } from "../../../lib/aiRun";
 import { checksRead, childrenOf, earlyDiscount, isEnded, isSkipped, metricsOf, rankRead, type Child, type Meeting, type Metrics } from "../../../lib/meeting";
 import { canOps, clock, fetchOpsRun, ms, type Reading, type RunTree } from "../../../lib/opsCenter";
@@ -41,7 +42,9 @@ export function useClock(run: AiRun | undefined, runNo: string | undefined): Clo
   const { data: me } = useMe(), allowed = canOps(me), done = isDone(run), kids = childrenOf(run) ?? [];
   const q = useQuery({
     queryKey: ["ops", "run", runNo], queryFn: () => fetchOpsRun(runNo!), enabled: allowed && !!runNo,
-    refetchInterval: (s) => { const v = s.state.data?.value; return s.state.error || (v && [v.run, ...v.children].every((r) => r.endedAt)) ? false : 1000; },
+    refetchInterval: (s) => { const v = s.state.data?.value; if ((isApiError(s.state.error) && [401, 403, 404].includes(s.state.error.status)) || (v && [v.run, ...v.children].every((r) => r.endedAt))) return false;
+      return s.state.error ? 3000 : 1000;   // 연결이 잠깐 끊겨도 다시 묻는다. 그만두면 끝난 회의의 막대가 도는 채로 멈춘다
+    },
   });
   const [now, setNow] = useState(() => Date.now());
   const [seen, setSeen] = useState<{ runNo?: string; at: number; kids?: number }>({ at: 0 });
@@ -53,7 +56,8 @@ export function useClock(run: AiRun | undefined, runNo: string | undefined): Clo
     return () => clearInterval(t);
   }, [runNo, done]);
 
-  const v = q.data?.value;
+  // 회의는 끝났는데 관제에 닿지 않으면, 도는 채로 남은 옛 기록 대신 회의실의 답에 든 시각을 쓴다
+  const v = done && q.error && !q.data?.value?.run.endedAt ? undefined : q.data?.value;
   if (v) {
     const at = Date.parse(v.run.startedAt ?? v.run.acceptedAt), over = !!v.run.endedAt;
     const read = Date.parse(q.data?.readAt ?? v.run.acceptedAt) + (over ? 0 : Math.max(0, now - q.dataUpdatedAt));
@@ -198,6 +202,8 @@ export function Insight({ m, others, spots, move, fake }: { m: Metrics; others: 
 }
 
 /** 이 실행의 관제를 회의실 안에서 펼친다. 관제의 부품과 조회를 그대로 쓰므로 같은 실행 번호의 같은 기록이다 */
+const LANE_NAMES: ComponentProps<typeof RunLanes>["names"] = { run: (r) => faceOf(r.agentCd, r.agentCd).name, call: (c) => (c.kind === "MODEL" ? TEXT.call.model(c.turn) : TEXT.call.tool(c.toolCd)) };
+
 export function OpsInline({ clock: k, runNo }: { clock: Clock; runNo: string }) {
   const v = k.ops?.value;
   return (
@@ -213,7 +219,7 @@ export function OpsInline({ clock: k, runNo }: { clock: Clock; runNo: string }) 
             { key: "model", label: "모델 호출", value: v.total.modelCallCnt, unit: "번" }, { key: "tool", label: "도구 호출", value: v.total.toolCallCnt, unit: "번" },
             { key: "token", label: "토큰 (입력 + 출력)", value: v.total.inputTokens + v.total.outputTokens }, { key: "cost", label: "비용", value: v.total.costUsd, format: usd },
           ]} />
-          <RunLanes tree={v} readAt={k.ops?.readAt ?? v.run.acceptedAt} />
+          <div className={styles.lanes}><RunLanes tree={v} readAt={k.ops?.readAt ?? v.run.acceptedAt} names={LANE_NAMES} /></div>
         </>
       )}
     </section>

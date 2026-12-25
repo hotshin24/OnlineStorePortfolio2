@@ -82,6 +82,37 @@ test("고른 부분만, 이번에 동의했을 때만 보낸다. 고른 부분�
   expect(await page.evaluate(() => { const b = document.querySelector("dialog[open]")!; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
 });
 
+// 960×540은 1920×1080을 200%로 확대한 것과 같은 너비다
+for (const [w, h] of [[1366, 768], [1920, 1080], [960, 540]] as const)
+  test(`사진 검색은 ${w}×${h}에서 넘치지 않고, 상자와 동의와 보내기를 키보드로 한다`, async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium-pc", "너비를 직접 정한다");
+    await page.setViewportSize({ width: w, height: h });
+    const { d } = await open(page);
+    const wide = () => page.evaluate(() => { const b = document.querySelector("dialog[open]")!; return Math.max(b.scrollWidth - b.clientWidth, document.documentElement.scrollWidth - innerWidth); });
+    await pick(page);
+    await d.getByRole("button", { name: "Resize area" }).focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(d.getByRole("img", { name: "This is what will be sent" })).toBeVisible();
+    const tabTo = async (name: string) => {
+      for (let i = 0; i < 40; i++) {
+        if (await page.evaluate((n) => { const e = document.activeElement as HTMLInputElement | null; return `${e?.textContent ?? ""}${[...(e?.labels ?? [])].map((x) => x.textContent).join("")}`.includes(n); }, name)) return;
+        await page.keyboard.press("Tab");
+      }
+      throw new Error(`Tab으로 닿지 않음: ${name}`);
+    };
+    await tabTo("Add a detail");
+    await page.keyboard.type("under ₩1,000,000");
+    await tabTo("I agree to send");
+    await page.keyboard.press("Space");
+    expect(await wide()).toBeLessThanOrEqual(0);
+    await shot(page, `photo_size_${w}_before`);
+    await tabTo("Send and find");
+    await page.keyboard.press("Enter");
+    await expect(d.getByRole("article", { name: "AI answer" }).getByRole("link", { name: "Navy Knit" })).toBeVisible();
+    expect(await wide()).toBeLessThanOrEqual(0);
+    await shot(page, `photo_size_${w}_answer`);
+  });
+
 test("더 보기는 사진 도우미의 것으로 부르고, 이어 묻는 말에는 사진을 다시 보내지 않는다. 새로고침하면 사진이 없다", async ({ page }) => {
   const { d, log } = await open(page);
   const sent: unknown[] = [];

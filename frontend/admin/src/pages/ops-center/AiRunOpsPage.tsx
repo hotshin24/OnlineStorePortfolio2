@@ -92,8 +92,11 @@ export function AiRunOpsPage() {
   );
 }
 
+type LaneNames = { run: (r: RunNode) => string; call: (c: Call) => string };
+const OPS_NAMES: LaneNames = { run: (r) => `${r.childSn ? `자식 ${r.childSn} · ` : ""}${label(AI_AGENT, r.agentCd)}`, call: callName };
+
 /** 부모와 자식이 같은 시각 축에서 무엇을 불렀는지. 운영 회의실에서도 같은 것을 펼친다 */
-export function RunLanes({ tree, readAt }: { tree: RunTree; readAt: string }) {
+export function RunLanes({ tree, readAt, names }: { tree: RunTree; readAt: string; names?: LaneNames }) {
   const { run, children } = tree, all = [run, ...children], from = run.startedAt ?? run.acceptedAt;
   const span = Math.max(1, ...all.flatMap((r) => [gap(from, r.endedAt ?? readAt), ...r.calls.map((c) => gap(from, c.endedAt ?? readAt))]));
   return (
@@ -101,22 +104,22 @@ export function RunLanes({ tree, readAt }: { tree: RunTree; readAt: string }) {
       <ul className={styles.legend}>
         <li><i className={styles.model} />모델</li><li><i className={styles.tool} />도구</li><li><i className={styles.wait} />허가 대기</li><li>가로 전체 {ms(span)}</li>
       </ul>
-      <div aria-hidden="true">{all.map((r) => <Lane key={r.runNo} r={r} root={r === run} from={from} span={span} readAt={readAt} />)}</div>
+      <div aria-hidden="true">{all.map((r) => <Lane key={r.runNo} r={r} root={r === run} from={from} span={span} readAt={readAt} names={names ?? OPS_NAMES} />)}</div>
     </>
   );
 }
 
-function Lane({ r, root, from, span, readAt }: { r: RunNode; root: boolean; from: string; span: number; readAt: string }) {
+function Lane({ r, root, from, span, readAt, names }: { r: RunNode; root: boolean; from: string; span: number; readAt: string; names: LaneNames }) {
   const pct = (n: number) => `${Math.max(0, Math.min(100, (n / span) * 100))}%`;
   return (
     <div className={`${styles.lane} ${root ? "" : styles.child}`}>
-      <p className={styles.laneHead}>{root ? "" : `자식 ${r.childSn} · `}{label(AI_AGENT, r.agentCd)} · {absent(r) ?? (r.durationMs === null ? (r.startedAt ? "도는 중" : "시작 안 함") : ms(r.durationMs))}</p>
+      <p className={styles.laneHead}>{names.run(r)} · {absent(r) ?? (r.durationMs === null ? (r.startedAt ? "도는 중" : "시작 안 함") : ms(r.durationMs))}</p>
       <ul className={styles.bars}>
         {r.calls.map((c) => {
           const at = gap(from, c.startedAt), len = gap(c.startedAt, c.endedAt ?? readAt), wait = c.kind === "MODEL" ? Math.min(c.waitMs, len) : 0;
           return (
             <li key={`${c.kind}${c.sn}`}>
-              <span className={styles.barName}>{callName(c)}</span>
+              <span className={styles.barName}>{names.call(c)}</span>
               <span className={styles.track}>
                 {wait > 0 && <span className={`${styles.bar} ${styles.wait}`} style={{ left: pct(at), width: pct(wait) }} />}
                 <span className={`${styles.bar} ${c.kind === "MODEL" ? styles.model : styles.tool} ${c.endedAt ? "" : styles.open}`} style={{ left: pct(at + wait), width: pct(len - wait) }} />
