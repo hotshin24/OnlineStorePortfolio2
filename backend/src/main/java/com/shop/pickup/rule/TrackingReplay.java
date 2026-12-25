@@ -42,6 +42,7 @@ public final class TrackingReplay {
 
         PickupWaybillState s = PickupWaybillState.ISSUED;
         LocalDateTime pickedUpAt = null;
+        boolean taken = false;
         for (List<Event> same : byTime.values()) {
             boolean sequenced = same.stream().allMatch(e -> e.sequenceNo() != null);
             if (!sequenced && !s.isFinal() && has(same, PickupWaybillState.ARRIVED) && has(same, PickupWaybillState.LOST))
@@ -53,6 +54,7 @@ public final class TrackingReplay {
                 // 도착보다 늦은 집화는 넣지 않는다 (도착 일시 ≥ 집화 일시)
                 if (e.state() == PickupWaybillState.PICKED_UP && pickedUpAt == null && !s.isFinal()) pickedUpAt = e.occurredAt();
                 if (s.canMoveTo(e.state())) s = e.state();
+                taken |= s == PickupWaybillState.PICKED_UP || s == PickupWaybillState.IN_TRANSIT;
             }
         }
         if (current.isFinal()) {
@@ -61,10 +63,12 @@ public final class TrackingReplay {
             boolean differs = current == PickupWaybillState.CANCELED ? s != PickupWaybillState.ISSUED : s.isFinal() && s != current;
             // 상태는 같아도 도착이나 분실이 집화보다 이르다고 나오면 시각이 모순이다
             boolean pickupAfterEnd = s.isFinal() && pickedUpAt == null && has(unique.values(), PickupWaybillState.PICKED_UP);
-            return new Outcome(current, differs || pickupAfterEnd, pickedUpAt);
+            // 가져갔다는 소식보다 이른 분실이 뒤늦게 왔다
+            boolean lostBeforeTaken = s == PickupWaybillState.LOST && !taken;
+            return new Outcome(current, differs || pickupAfterEnd || lostBeforeTaken, pickedUpAt);
         }
-        // 분실만 왔고 가져갔다는 소식이 하나도 없다: 택배사가 박스를 받았는지부터 확인한다
-        if (s == PickupWaybillState.LOST && !has(unique.values(), PickupWaybillState.PICKED_UP) && !has(unique.values(), PickupWaybillState.IN_TRANSIT)) return new Outcome(current, true, null);
+        // 분실보다 앞서 가져갔거나 옮기고 있다는 소식이 없다: 택배사가 박스를 받았는지부터 확인한다
+        if (s == PickupWaybillState.LOST && !taken) return new Outcome(current, true, null);
         return new Outcome(s, false, pickedUpAt);
     }
 

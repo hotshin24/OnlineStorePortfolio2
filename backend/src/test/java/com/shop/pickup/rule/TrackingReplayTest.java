@@ -103,8 +103,8 @@ class TrackingReplayTest {
             for (Event e : arriving) {
                 stored.add(e);
                 Outcome o = TrackingReplay.decide(s, stored);
-                if (o.state() != s && (o.state() == PICKED_UP || o.state() == IN_TRANSIT || o.state() == ARRIVED))
-                    assertThat(o.pickedUpAt()).isNotNull();   // 이 상태로 바꾸는 UPDATE를 DB가 받는 조건
+                if (o.state() != s && o.state() == PICKED_UP)
+                    assertThat(o.pickedUpAt()).isNotNull();   // 이동 중과 도착은 집화 시각을 몰라도 된다 (DC-269 A)
                 s = o.state();
                 flagged |= o.needsManualCheck();
             }
