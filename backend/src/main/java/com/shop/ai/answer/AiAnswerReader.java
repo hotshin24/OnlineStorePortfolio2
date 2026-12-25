@@ -109,12 +109,18 @@ public class AiAnswerReader {
         for (JsonNode c : a.path("checkPoints")) if (ok.text(c.asString())) points.add(c.asString().strip());
         if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
         List<Draft> drafts = new ArrayList<>();
+        DraftFacts facts = a.path("drafts").isEmpty() ? null : DraftFacts.of(evidence.values());
         for (JsonNode d : a.path("drafts")) {
             DraftField f = rules.draftFields().get(d.path("field").asString());
             String v = d.path("value").asString().strip();
-            if (f != null && !v.isEmpty() && v.length() <= f.maxLength() && ok.text(v)) drafts.add(new Draft(d.path("field").asString(), f.label(), v));
+            if (f != null && !v.isEmpty() && v.length() <= f.maxLength() && ok.text(v)) {
+                List<String> check = facts.toCheck(v);
+                drafts.add(new Draft(d.path("field").asString(), f.label(), v, check.isEmpty() ? null : check));
+            }
         }
         if (drafts.size() < a.path("drafts").size()) missing.add(rules.say("초안 일부", "Some drafts"));
+        boolean noFacts = facts != null && facts.notReady != null && !drafts.isEmpty();
+        if (noFacts) drafts.clear();   // 쓸 사실이 없으면 지어낼 위험이 가장 크다 (상품등록-4)
         List<Product> products = new ArrayList<>();
         Result found = found(evidence);
         for (JsonNode p : a.path("products")) {
@@ -144,6 +150,7 @@ public class AiAnswerReader {
             actions = List.of();
             text = "그 일은 말로 할 수 없어요. 화면에서 직접 눌러 주세요.";   // 하지 않은 일을 했다고 읽지 않게
         }
+        if (noFacts) text = facts.notReady;
         if (unclear) {   // 다시 찍어 달라는 말 아래에 조건 줄과 단추를 두지 않는다
             text = PhotoWords.UNCLEAR;
             search = null;
@@ -162,7 +169,7 @@ public class AiAnswerReader {
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
         else if (rules.voice() && VoiceClaims.bought(text)) text = "주문과 결제는 화면에서 직접 눌러 주세요.";
         else if (rules.voice() && VoiceClaims.adding(text) && actions.stream().noneMatch(x -> x.type().equals("ADD_TO_BAG"))) text = "아직 담지 않았어요. 담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
-        else if (!ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
+        else if (!noFacts && !ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");

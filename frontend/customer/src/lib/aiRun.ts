@@ -8,7 +8,7 @@ export type AiContext = { screenCd: string; targetNo?: string };
 export type AiLink = { label: string; path: string };
 export type AiSource = { label: string; path?: string; readAt?: string };
 export type AiTable = { title?: string; columns: string[]; rows: string[][] };
-export type AiDraft = { field: string; label: string; value: string };
+export type AiDraft = { field: string; label: string; value: string; toCheck?: string[] | null };
 /** 답 블록. text 말고는 모두 선택이고, 표·초안·상품 칸의 자세한 모양은 3번과 확정 전 [초안] */
 export type AiAnswer<P = unknown> = {
   text: string; tables: AiTable[]; links: AiLink[]; checkPoints: string[]; drafts: AiDraft[]; products: P[]; sources: AiSource[]; fake: boolean;

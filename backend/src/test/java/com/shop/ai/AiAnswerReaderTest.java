@@ -42,6 +42,33 @@ class AiAnswerReaderTest {
         assertThat(a.missingParts()).isEmpty();
     }
 
+    private static AiAnswer draft(Object notice, String value) {
+        Map<String, Object> row = new java.util.HashMap<>(Map.of("styleNo", "MW26FWCT101", "styleNm", "Belted Coat", "designerNote", "A waterproof cashmere dream", "missing", List.of("고시 항목 소재")));
+        row.put("notice", notice);
+        Outcome o = new Outcome("style_info", null, Map.of(), null, null, null, java.time.LocalDateTime.of(2026, 12, 27, 10, 0), List.of(row), Map.of(), Map.of(), 1, false);
+        return AiAnswerReader.read("{\"text\":\"초안입니다.\",\"drafts\":[{\"field\":\"META_DESC\",\"value\":\"" + value + "\"}]}", "", Map.of("r1", o), RULES);
+    }
+
+    @Test
+    @DisplayName("초안에 등록되지 않은 소재, 나라, 기능의 말이 있으면 지우지 않고 확인할 말을 붙인다. 앞서 적어 둔 문구는 근거가 아니다")
+    void draftFacts() {
+        Map<String, Object> notice = Map.of("제품 소재", "100% Wool", "제조국", "이탈리아");
+        assertThat(draft(notice, "Wool made in Italy").drafts().getFirst().toCheck()).isNull();
+        assertThat(draft(notice, "Cashmere blend").drafts().getFirst().toCheck()).containsExactly("cashmere");
+        assertThat(draft(notice, "Waterproof, Spain").drafts().getFirst().toCheck()).containsExactly("waterproof", "Spain");
+        assertThat(draft(Map.of("제품 소재", "Recycled polyester"), "Recycled polyester").drafts().getFirst().toCheck()).as("고시에 적힌 말").isNull();
+    }
+
+    @Test
+    @DisplayName("고시의 소재가 비어 있으면 초안을 보이지 않고 채울 항목부터 알린다")
+    void noFactsNoDraft() {
+        for (Object notice : new Object[]{null, Map.of("제조국", "이탈리아"), Map.of("제품 소재", " ")}) {
+            AiAnswer a = draft(notice, "A calm coat");
+            assertThat(a.drafts()).isEmpty();
+            assertThat(a.text()).contains("소재가 비어", "고시 항목 소재");
+        }
+    }
+
     @Test
     @DisplayName("없는 자료 번호·줄·칸을 가리킨 표는 뺀다. 남는 것이 없으면 형식 오류")
     void madeUpReferences() {
@@ -76,9 +103,10 @@ class AiAnswerReaderTest {
     @Test
     @DisplayName("초안은 허용한 칸과 길이만, 상품은 이번에 찾은 품번만 남는다")
     void draftsAndProducts() {
-        AiAnswer a = read("""
+        Outcome style = new Outcome("style_info", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("styleNo", "MW26FWCT101", "notice", Map.of("제품 소재", "Wool"))), Map.of(), Map.of(), 1, false);
+        AiAnswer a = AiAnswerReader.read("""
                 {"text":"초안입니다","drafts":[{"field":"META_DESC","value":"Warm wool coat"},{"field":"META_DESC","value":"This one is far too long to fit"},{"field":"PRICE","value":"x"}],
-                 "products":[{"styleNo":"MW26FWCT101","why":"3 colours"},{"styleNo":"MW26FWCT999","why":"x"}]}""");
+                 "products":[{"styleNo":"MW26FWCT101","why":"3 colours"},{"styleNo":"MW26FWCT999","why":"x"}]}""", "", Map.of("r2", R2, "r3", style), RULES);
         assertThat(a.drafts()).extracting(d -> d.label() + "=" + d.value()).containsExactly("메타 설명=Warm wool coat");
         assertThat(a.products()).extracting(p -> p.styleNo()).containsExactly("MW26FWCT101");
         assertThat(a.missingParts()).containsExactly("초안 일부");

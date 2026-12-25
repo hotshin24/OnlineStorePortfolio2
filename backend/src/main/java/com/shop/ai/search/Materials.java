@@ -53,6 +53,12 @@ public final class Materials {
         return KOREAN_WORD.matcher(text).replaceAll(" ").replaceAll("다운|구스", " ");
     }
 
+    /** 글이 말했지만 이 자료에 없는 소재 */
+    public static java.util.List<String> unsupported(String text, String source) {
+        java.util.Set<String> known = claims(source);
+        return claims(text).stream().filter(c -> !known.contains(c)).map(c -> c.toLowerCase(java.util.Locale.ROOT)).sorted().toList();
+    }
+
     /** 글이 말한 소재가 모두 이 자료에 있는가 */
     public static boolean supported(String text, String source) { return claims(source).containsAll(claims(text)); }
 
