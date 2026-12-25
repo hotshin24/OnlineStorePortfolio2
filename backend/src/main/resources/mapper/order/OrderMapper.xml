@@ -20,7 +20,7 @@
 
     <insert id="insertOrder" useGeneratedKeys="true" keyProperty="orderId">
         INSERT INTO ORD_ORDER (ORDER_NO, ORDER_REQUEST_KEY_VAL, ORDER_REQUEST_CONTENT_HASH, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT,
-                               MEMBER_ID, GUEST_ORDER_YN, SALES_CHANNEL_CD, ORDER_ENTRY_PATH_CD, OS_CD,
+                               MEMBER_ID, GUEST_ORDER_YN, MINOR_ORDER_YN, SALES_CHANNEL_CD, ORDER_ENTRY_PATH_CD, OS_CD,
                                PAYMENT_AMT, PRODUCT_TOTAL_AMT, GRADE_DISCOUNT_AMT, PROMOTION_DISCOUNT_AMT, COUPON_DISCOUNT_AMT, DELIVERY_FEE_MEMBER_COUPON_ID,
                                BASE_DELIVERY_FEE_AMT, REMOTE_AREA_DELIVERY_FEE_AMT,
                                DELIVERY_FEE_DISCOUNT_AMT, DELIVERY_FEE_DISCOUNT_REASON_CD, FREE_DELIVERY_THRESHOLD_AMT, RETURN_DELIVERY_FEE_AMT,
@@ -28,13 +28,34 @@
                                REPRESENTATIVE_PRODUCT_NM, ORDER_ITEM_CNT, REPRESENTATIVE_IMAGE_URL,
                                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderNo}, #{orderRequestKeyVal}, #{orderRequestContentHash}, #{orderStatusCd}, #{orderedAt}, #{paymentDueAt},
-                #{memberId}, #{guestOrderYn}, #{salesChannelCd}, #{orderEntryPathCd}, #{osCd},
+                #{memberId}, #{guestOrderYn}, #{minorOrderYn}, #{salesChannelCd}, #{orderEntryPathCd}, #{osCd},
                 #{paymentAmt}, #{productTotalAmt}, #{gradeDiscountAmt}, #{promotionDiscountAmt}, #{couponDiscountAmt}, #{deliveryFeeMemberCouponId}, #{baseDeliveryFeeAmt}, #{remoteAreaDeliveryFeeAmt},
                 #{deliveryFeeDiscountAmt}, #{deliveryFeeDiscountReasonCd}, #{freeDeliveryThresholdAmt}, #{returnDeliveryFeeAmt},
                 #{pgTaxableAmt}, #{pgVatAmt}, #{pgTaxExemptAmt},
                 #{representativeProductNm}, #{orderItemCnt}, #{representativeImageUrl},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+
+    <!-- 미성년 주문의 근거 (9-3 A, 9-5 B, OC-120 A, OC-122 A) -->
+    <insert id="insertMinorSupplement">
+        INSERT INTO ORD_ORDER_SUPPLEMENT (ORDER_ID, ADULTHOOD_DT, LEGAL_GUARDIAN_CONSENT_ID, GUARDIAN_MONTHLY_LIMIT_AMT, MONTH_USED_BEFORE_ORDER_AMT,
+                                          MINOR_CANCELLATION_RIGHT_NOTIFIED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderId}, #{adulthoodDt}, #{legalGuardianConsentId}, #{guardianMonthlyLimitAmt}, #{monthUsedBeforeOrderAmt}, #{notifiedAt},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 그 달 주문의 결제 금액 합계: 결제 대기 포함, 만료 제외, 돌려준 돈과 돌려주는 중인 돈을 뺌 (9-4 A, OC-122 A). 회원 행을 잠근 뒤에 읽는다 -->
+    <select id="sumMonthPayments" resultType="long">
+        SELECT COALESCE(SUM(o.PAYMENT_AMT - COALESCE((SELECT SUM(p.PG_CANCELED_AMT + p.REFUND_PENDING_AMT + p.OUTSIDE_PG_REFUNDED_AMT) FROM PAY_PAYMENT p
+                                                       WHERE p.ORDER_ID = o.ORDER_ID AND p.PAYMENT_PURPOSE_CD = 'ORDER' AND p.ABNORMAL_APPROVAL_YN = 'N'), 0)), 0)
+          FROM ORD_ORDER o
+         WHERE o.MEMBER_ID = #{memberId} AND o.ORDERED_AT &gt;= #{from} AND o.ORDERED_AT &lt; #{to} AND o.ORDER_STATUS_CD &lt;&gt; 'PAYMENT_EXPIRED'
+    </select>
+
+    <!-- 결제하지 않은 주문 (법정대리인 동의 철회, C-321 A). 잠그지 않고 읽고 하나씩 잠가 다시 본다 -->
+    <select id="findPaymentPendingOrderIds" resultType="long">
+        SELECT ORDER_ID FROM ORD_ORDER WHERE MEMBER_ID = #{memberId} AND ORDER_STATUS_CD = 'PAYMENT_PENDING' ORDER BY ORDER_ID
+    </select>
 
     <insert id="insertOrderDetail">
         INSERT INTO ORD_ORDER_DETAIL (ORDER_ID, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, RECIPIENT_MOBILE_PHONE_NUMBER_HASH,
@@ -162,7 +183,7 @@
     <!-- ================= 결제 (IM-58 A): 결제 모듈이 주문 행 → 결제 행 순으로 잠그고 같은 트랜잭션에서 주문을 바꾼다 ================= -->
 
     <select id="lockForPaymentByNo" resultType="com.shop.order.domain.OrderPaymentState">
-        SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
+        SELECT ORDER_ID, ORDER_NO, MEMBER_ID, MINOR_ORDER_YN, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
                REPRESENTATIVE_PRODUCT_NM, ROW_VER
           FROM ORD_ORDER WHERE ORDER_NO = #{orderNo} FOR UPDATE
     </select>
@@ -176,7 +197,7 @@
     </select>
 
     <select id="lockForPaymentById" resultType="com.shop.order.domain.OrderPaymentState">
-        SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
+        SELECT ORDER_ID, ORDER_NO, MEMBER_ID, MINOR_ORDER_YN, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
                REPRESENTATIVE_PRODUCT_NM, ROW_VER
           FROM ORD_ORDER WHERE ORDER_ID = #{orderId} FOR UPDATE
     </select>

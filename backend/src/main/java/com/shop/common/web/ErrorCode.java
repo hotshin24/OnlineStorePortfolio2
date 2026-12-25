@@ -75,7 +75,12 @@ public enum ErrorCode {
     PREORDER_NOT_SUPPORTED(HttpStatus.CONFLICT),           // 예약 판매 상품은 아직 받지 않음 (IM-46 A)
     PURCHASE_LIMIT_EXCEEDED(HttpStatus.CONFLICT),          // 1회·1일·1인 누적 구매 한도 초과 (8-1 A, OC-333 A)
     PURCHASE_NOT_ALLOWED(HttpStatus.FORBIDDEN),            // 구매 대상(임직원 전용, 최소 등급) 밖 (상품 결정 30 B)
-    MINOR_ORDER_NOT_ALLOWED(HttpStatus.FORBIDDEN),         // 만 19세 미만 회원 주문은 1차에서 받지 않음 (1차-7 A)
+    MINOR_ORDER_NOT_ALLOWED(HttpStatus.FORBIDDEN),         // 만 19세 미만 회원인데 유효한 법정대리인 동의가 없음 (C-84)
+    GUARDIAN_MONTHLY_LIMIT_EXCEEDED(HttpStatus.CONFLICT), // 법정대리인이 정한 월 구매 한도를 넘음 (C-95)
+    MINOR_NOTICE_REQUIRED(HttpStatus.BAD_REQUEST),        // 미성년 주문인데 취소권 고지를 확인하지 않음 (C-83)
+    GUARDIAN_NOT_ELIGIBLE(HttpStatus.CONFLICT),           // 대리인이 만 19세 미만이거나 회원 본인 (C-94)
+    GUARDIAN_MISMATCH(HttpStatus.CONFLICT),               // 동의한 대리인과 다른 사람
+    GUARDIAN_CONSENT_NOT_FOUND(HttpStatus.CONFLICT),      // 거둘 동의가 없음
     ORDER_LOOKUP_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS), // 로그인 없는 주문 조회를 여러 번 틀림 (구현 IM-954 A)
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 없는 주문번호이거나 다른 회원의 주문
 

@@ -37,7 +37,7 @@ public class IdentityVerificationController {
     }
 
     public record StartRequest(@Pattern(regexp = "MOBILE_PHONE|SIMPLE_AUTHENTICATION") String method,
-                               @Pattern(regexp = "JOIN|FIND_EMAIL|RESET_PASSWORD|UNLOCK_LOGIN|UPDATE_IDENTITY_INFO") String purpose) {}
+                               @Pattern(regexp = "JOIN|FIND_EMAIL|RESET_PASSWORD|UNLOCK_LOGIN|UPDATE_IDENTITY_INFO|LEGAL_GUARDIAN_CONSENT") String purpose) {}
 
     public record StartResponse(String transactionNo) {}
 
@@ -45,7 +45,7 @@ public class IdentityVerificationController {
     @PostMapping
     public StartResponse start(@Valid @RequestBody StartRequest body, HttpServletRequest req, @AuthenticationPrincipal Jwt jwt) {
         String purpose = body.purpose() == null ? IdentityVerificationService.JOIN : body.purpose();
-        Long memberId = IdentityVerificationService.UPDATE_IDENTITY_INFO.equals(purpose) && jwt != null ? Long.valueOf(jwt.getSubject()) : null;
+        Long memberId = IdentityVerificationService.MEMBER_PURPOSES.contains(purpose) && jwt != null ? Long.valueOf(jwt.getSubject()) : null;
         return new StartResponse(service.start(body.method() == null ? "MOBILE_PHONE" : body.method(), purpose, memberId, req.getRemoteAddr()));
     }
 

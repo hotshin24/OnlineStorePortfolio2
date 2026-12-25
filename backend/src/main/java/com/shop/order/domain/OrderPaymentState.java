@@ -9,6 +9,7 @@ public class OrderPaymentState extends Audited {
     public long orderId;
     public String orderNo;
     public Long memberId;
+    public String minorOrderYn;
     public String orderStatusCd;
     public LocalDateTime orderedAt;
     public LocalDateTime paymentDueAt;

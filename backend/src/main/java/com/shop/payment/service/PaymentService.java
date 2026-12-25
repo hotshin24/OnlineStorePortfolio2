@@ -118,6 +118,8 @@ public class PaymentService {
             LocalDateTime due = orders.paymentDueAt(o, req.paymentMethodCd());
             if (!now.isBefore(due))
                 throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE, "결제 기한이 지난 주문입니다.");
+            if (orders.guardianConsentEnded(o, now))
+                throw new BusinessException(ErrorCode.MINOR_ORDER_NOT_ALLOWED, "법정대리인의 동의가 끝나 결제할 수 없는 주문입니다.");
             orders.requireDeliverable(o.orderId, areas);   // 막기 전에 만든 결제 대기 주문도 여기서 멈춘다 (구현 IM-993)
             products.requirePayable(orders.lines(o.orderId), o.orderedAt, now);   // 주문 뒤 바뀐 판매 조건, 한도, 사본 (구현 IM-268 A, STB-69)
 
@@ -244,6 +246,15 @@ public class PaymentService {
             write(p);
             mapper.updateProcessing(pr);
             if ("PAYMENT_PENDING".equals(o.orderStatusCd)) orders.expire(o, "PAYMENT_TIMEOUT", null, now);
+            return Step.DONE;
+        }
+        // 법정대리인 동의 (C-321 A): 동의를 거둔 뒤면 PG를 부르지 않고 주문을 만료시킨다. 여기서 동의를 보고 승인 요청 일시를 커밋했으면,
+        // 그 뒤의 철회는 이 주문을 남기고 결과를 기다린다
+        if (orders.guardianConsentEnded(o, now)) {
+            expireRow(p, "ORDER_EXPIRED", now);
+            write(p);
+            mapper.updateProcessing(pr);
+            orders.expireForGuardian(o, now);
             return Step.DONE;
         }
         // 이미 결제된 주문 (PYC-26 A)

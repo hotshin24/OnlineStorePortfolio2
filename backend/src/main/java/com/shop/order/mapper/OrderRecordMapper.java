@@ -51,4 +51,7 @@ public interface OrderRecordMapper {
 
     int setShipmentRetention(@Param("shipmentId") long shipmentId, @Param("baseDt") LocalDate baseDt, @Param("endDt") LocalDate endDt,
                              @Param("row") Audited row);
+
+    /** 미성년 주문이면 min(성년 도달일 + 3년, 주문일 + 10년), 아니면 null */
+    java.time.LocalDate findMinorRetentionEnd(@Param("orderId") long orderId);
 }

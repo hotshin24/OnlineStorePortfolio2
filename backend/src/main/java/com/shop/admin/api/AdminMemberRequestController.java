@@ -54,14 +54,19 @@ public class AdminMemberRequestController {
 
     public record AdRefusalRequest(Verification verification, List<String> items) {}
 
+    public record GuardianRevocationRequest(Verification verification) {}
+
     public record TestAccountRequest(Boolean testAccount, String reason) {}
 
     private final MemberAccountService accounts;
     private final ConsentService consents;
     private final ActionLogWriter actionLog;
+    private final com.shop.member.service.GuardianConsentService guardians;
     private final Clock clock;
 
-    public AdminMemberRequestController(MemberAccountService accounts, ConsentService consents, ActionLogWriter actionLog, Clock clock) {
+    public AdminMemberRequestController(MemberAccountService accounts, ConsentService consents, ActionLogWriter actionLog, Clock clock,
+                                        com.shop.member.service.GuardianConsentService guardians) {
+        this.guardians = guardians;
         this.accounts = accounts;
         this.consents = consents;
         this.actionLog = actionLog;
@@ -112,6 +117,20 @@ public class AdminMemberRequestController {
             log(p, req, "PROXY_REQUEST", MENU, ref, id);
         }
         return Map.of("changedItems", changed);
+    }
+
+    /** 법정대리인이 전화로 구매 동의를 거둠: 처리한 관리자를 동의 행에 남긴다. 결제하지 않은 주문은 만료된다 (C-321 A) */
+    @PostMapping("/{memberNo}/guardian-consent/revoke")
+    @AdminPermission(menu = MENU, action = "WRITE")
+    public com.shop.member.service.GuardianConsentService.Revoked revokeGuardianConsent(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req,
+                                                                                       @PathVariable String memberNo, @RequestBody GuardianRevocationRequest b) {
+        Map<String, Object> ref = ref("법정대리인 동의 대신 거두기", b.verification());
+        long id = accounts.idOf(memberNo);
+        var r = ActorContext.callAs(Actor.admin(p.adminUserId()), () -> guardians.revokeByAdmin(p.adminUserId(), id));
+        ref.put("만료된 주문", r.expiredOrderCnt());
+        ref.put("결제 결과를 기다리는 주문", r.waitingResultOrderCnt());
+        log(p, req, "PROXY_REQUEST", MENU, ref, id);
+        return r;
     }
 
     /** 테스트 계정 지정·해제 (C-23): 가입·매출 통계에서 빠진다. 지난 주문은 주문할 때 값 그대로 */

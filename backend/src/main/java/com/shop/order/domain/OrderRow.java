@@ -15,6 +15,7 @@ public class OrderRow extends Audited {
     public LocalDateTime paymentDueAt;
     public Long memberId;
     public String guestOrderYn = "N";
+    public String minorOrderYn = "N";
     public String salesChannelCd;
     public String orderEntryPathCd;
     public String osCd;

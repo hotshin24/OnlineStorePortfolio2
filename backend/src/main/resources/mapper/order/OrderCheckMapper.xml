@@ -130,6 +130,16 @@
             </when>
             <!-- 상태 이력 여러 행 규칙 (7-4 B): 직전 행의 다음 상태 = 이번 행의 이전 상태. 부분 취소는 상태가 그대로라 이력 행을 만들지 않아(OC-168 A)
                  수량 누계는 이력 합과 맞지 않는다. 정정 되돌림·근거 운송장 소속·결품 키·판정 수량·자동 확정 기준·미수령 재확정 근거 대조는 다음 검증 범위 -->
+            <!-- 미성년 주문: 부가 정보에 근거 동의가 있고, 그 동의가 주문한 회원의 것이며 주문 전에 받은 것이고, 사용액 + 결제 금액 ≤ 한도, 고지가 결제보다 먼저 (OC-120 A, OC-131 A, 9-5 B) -->
+            <when test="rule == 'MINOR_ORDER'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                  LEFT JOIN ORD_ORDER_SUPPLEMENT s ON s.ORDER_ID = o.ORDER_ID
+                  LEFT JOIN MBR_LEGAL_GUARDIAN_CONSENT c ON c.LEGAL_GUARDIAN_CONSENT_ID = s.LEGAL_GUARDIAN_CONSENT_ID
+                 WHERE (o.MINOR_ORDER_YN = 'Y') &lt;&gt; (s.LEGAL_GUARDIAN_CONSENT_ID IS NOT NULL)
+                    OR (o.MINOR_ORDER_YN = 'Y' AND NOT COALESCE(c.MEMBER_ID = o.MEMBER_ID AND c.CONSENTED_AT &lt;= o.ORDERED_AT AND s.ADULTHOOD_DT &gt; DATE(o.ORDERED_AT)
+                        AND (s.GUARDIAN_MONTHLY_LIMIT_AMT IS NULL OR s.MONTH_USED_BEFORE_ORDER_AMT + o.PAYMENT_AMT &lt;= s.GUARDIAN_MONTHLY_LIMIT_AMT)
+                        AND (o.PAYMENT_COMPLETED_AT IS NULL OR s.MINOR_CANCELLATION_RIGHT_NOTIFIED_AT &lt;= o.PAYMENT_COMPLETED_AT), FALSE))
+            </when>
             <when test="rule == 'STATUS_HIST_CHAIN'">
                 SELECT CONCAT('ORD_ORDER_ITEM_STATUS_HIST:', x.ORDER_ITEM_STATUS_HIST_ID) AS K FROM (
                     SELECT h.ORDER_ITEM_STATUS_HIST_ID, h.BEFORE_STATUS_CD,

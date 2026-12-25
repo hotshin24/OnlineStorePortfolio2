@@ -138,12 +138,18 @@ public class OrderCreateService {
                 throw new BusinessException(ErrorCode.ORDER_AMOUNT_CHANGED, "주문 금액이 바뀌었습니다. 다시 확인한 뒤 주문하세요.",
                         Map.of("paymentAmt", a.paymentAmt));
 
+            // ⑤-2 만 19세 미만: 취소권 고지 확인과 법정대리인이 정한 월 한도. 회원 행을 잠근 뒤라 같은 회원의 동시 주문이 한도를 함께 넘지 못한다 (9-4 A)
+            if (m.minor() && !Boolean.TRUE.equals(req.minorNoticeConfirmed()))
+                throw new BusinessException(ErrorCode.MINOR_NOTICE_REQUIRED, "법정대리인이 동의하지 않은 계약은 본인 또는 법정대리인이 취소할 수 있다는 안내를 확인해야 합니다.");
+            long monthUsed = checkGuardianLimit(m, a.paymentAmt, now);
+
             // ⑥ 행 INSERT
             OrderRow order = orderRow(m, channel, requestKey, contentHash, req, skus, a, now);
             insertWithOrderNo(order, now);
             coupons.reserve(memberId, order.orderId, sel.all(), discount.used(), now);   // 회원 → 주문 → 쿠폰 → 재고. 주문 상품이 쿠폰을 FK로 가리키기 전에
             mapper.insertOrderDetail(detailRow(order.orderId, req, requestIp, now));
             mapper.insertMemberOrderDetail(memberDetailRow(order.orderId, m, a));
+            if (m.minor()) mapper.insertMinorSupplement(minorRow(order.orderId, m, monthUsed, now));
             List<StockCommitmentService.ReserveLine> reserve = new ArrayList<>();
             int sn = 0;
             for (ItemAmounts ia : a.items) {
@@ -200,7 +206,10 @@ public class OrderCreateService {
                         long deliveryFeeDiscountAmt, String deliveryFeeDiscountReasonCd, long deliveryFeeAmt, long paymentAmt,
                         @com.fasterxml.jackson.annotation.JsonProperty("expectedPointAmt") long expectedPointEarnAmt, Long freeDeliveryThresholdAmt, String appliedTermsVer,
                         long promotionDiscountAmt, long couponDiscountAmt,
-                        Map<Long, com.shop.order.discount.DiscountResolver.Unused> unusedCoupons) {}
+                        Map<Long, com.shop.order.discount.DiscountResolver.Unused> unusedCoupons, MinorQuote minor) {}
+
+    /** 만 19세 미만 회원에게만. 화면은 취소권 안내를 보이고 minorNoticeConfirmed를 받는다. @param monthlyLimitAmt 비었으면 한도 없음 */
+    public record MinorQuote(LocalDate adulthoodDt, Long monthlyLimitAmt, long monthUsedAmt) {}
 
     public record QuoteLine(long skuId, int qty, long unitPriceAmt, long productAmt, long gradeDiscountAmt, long itemPaymentAmt,
                             long promotionDiscountAmt, String promotionNm, long productCouponDiscountAmt, long cartCouponDiscountAmt) {}
@@ -226,12 +235,14 @@ public class OrderCreateService {
         OrderDiscountService.Prepared discount = discounts.prepare(m, skus, selection(req.items(), req.cartMemberCouponId(), req.deliveryFeeMemberCouponId()), now, false);
         Amounts a = computeAmounts(m, skus, qtyBySku, discount);
         requireMinPayment(a.paymentAmt);
+        long monthUsed = checkGuardianLimit(m, a.paymentAmt, now);
         List<QuoteLine> lines = a.items.stream()
                 .map(i -> new QuoteLine(i.sku().skuId, i.qty(), i.unitPriceAmt(), i.productAmt(), i.gradeDiscountAmt(), i.itemPaymentAmt(),
                         i.promotionDiscountAmt(), discount.name(i.discountPolicyId()), i.productCouponAmt(), i.cartCouponAmt())).toList();
         return new Quote(lines, a.productTotalAmt, a.gradeDiscountAmt, a.baseDeliveryFeeAmt, a.deliveryFeeDiscountAmt,
                 a.deliveryFeeDiscountReasonCd, a.baseDeliveryFeeAmt - a.deliveryFeeDiscountAmt, a.paymentAmt, a.expectedPointTotal,
-                a.freeDeliveryThresholdAmt, members.termsOfServiceVersion(), a.promotionDiscountAmt, a.couponDiscountAmt, discount.unused());
+                a.freeDeliveryThresholdAmt, members.termsOfServiceVersion(), a.promotionDiscountAmt, a.couponDiscountAmt, discount.unused(),
+                m.minor() ? new MinorQuote(m.adulthoodDt, m.guardianMonthlyLimitAmt, monthUsed) : null);
     }
 
     /** 최소 결제 금액 (주문 3-8 C, CM-43 A, 구현 IM-854 B): 주문 생성과 금액 미리 보기에서 같은 오류로 거절 */
@@ -240,6 +251,28 @@ public class OrderCreateService {
         if (paymentAmt < min)
             throw new BusinessException(ErrorCode.ORDER_AMOUNT_BELOW_MIN, String.format("결제 금액이 %,d원보다 작아 주문할 수 없습니다.", min),
                     Map.of("paymentAmt", paymentAmt, "minPaymentAmt", min));
+    }
+
+    /** 법정대리인 월 구매 한도 (C-95, 주문 9-4 A). 한국 시간 기준 주문 일시의 달. @return 이 주문 전 그 달 사용액 (성년이면 0) */
+    private long checkGuardianLimit(OrderMemberSnapshot m, long paymentAmt, LocalDateTime now) {
+        if (!m.minor()) return 0;
+        LocalDateTime from = now.toLocalDate().withDayOfMonth(1).atStartOfDay();
+        long used = Math.max(0, mapper.sumMonthPayments(m.memberId, from, from.plusMonths(1)));
+        if (m.guardianMonthlyLimitAmt != null && used + paymentAmt > m.guardianMonthlyLimitAmt)
+            throw new BusinessException(ErrorCode.GUARDIAN_MONTHLY_LIMIT_EXCEEDED, "법정대리인이 정한 월 구매 한도를 넘습니다.",
+                    Map.of("monthlyLimitAmt", m.guardianMonthlyLimitAmt, "monthUsedAmt", used, "paymentAmt", paymentAmt));
+        return used;
+    }
+
+    private static com.shop.order.domain.MinorSupplementRow minorRow(long orderId, OrderMemberSnapshot m, long monthUsed, LocalDateTime now) {
+        var r = new com.shop.order.domain.MinorSupplementRow();
+        r.orderId = orderId;
+        r.adulthoodDt = m.adulthoodDt;
+        r.legalGuardianConsentId = m.guardianConsentId;
+        r.guardianMonthlyLimitAmt = m.guardianMonthlyLimitAmt;
+        r.monthUsedBeforeOrderAmt = monthUsed;
+        r.notifiedAt = now;
+        return r;
     }
 
     // ---------------------------------------------------------------- 구매 대상·한도
@@ -404,6 +437,7 @@ public class OrderCreateService {
         o.orderedAt = now;
         o.paymentDueAt = now.plus(props.paymentDueDefault());
         o.memberId = m.memberId;
+        o.minorOrderYn = m.minor() ? "Y" : "N";
         o.salesChannelCd = channel.name();
         o.orderEntryPathCd = req.orderEntryPath();
         o.osCd = req.osCd();

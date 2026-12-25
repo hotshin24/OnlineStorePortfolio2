@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 법정대리인 구매 동의 (C-84~C-96, C-321 A) -->
+<mapper namespace="com.shop.member.mapper.GuardianConsentMapper">
+
+    <sql id="cols">
+        LEGAL_GUARDIAN_CONSENT_ID, MEMBER_ID, PREVIOUS_LEGAL_GUARDIAN_CONSENT_ID, LEGAL_GUARDIAN_RELATION_CD, LEGAL_GUARDIAN_NM, LEGAL_GUARDIAN_CI_HASH,
+        IDENTITY_TRANSACTION_NO, IDENTITY_VERIFIED_AT, MONTHLY_PURCHASE_LIMIT_AMT, TERMS_VER, CONSENTED_AT, CONSENT_ENDED_AT, CONSENT_END_REASON_CD,
+        CONSENT_END_REQUEST_PATH_CD, CONSENT_ENDED_BY_ADMIN_USER_ID, REQUEST_IP
+    </sql>
+
+    <select id="lockMember" resultType="com.shop.member.mapper.GuardianConsentMapper$Minor">
+        SELECT MEMBER_ID, MEMBER_STATUS_CD, BIRTH_DT, CI_HASH FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR UPDATE
+    </select>
+
+    <select id="findBirthDt" resultType="java.time.LocalDate">
+        SELECT BIRTH_DT FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <!-- 유효한 동의는 회원마다 하나 (함수 UK) -->
+    <select id="findActive" resultType="com.shop.member.domain.GuardianConsentRow">
+        SELECT <include refid="cols"/> FROM MBR_LEGAL_GUARDIAN_CONSENT WHERE MEMBER_ID = #{memberId} AND CONSENT_ENDED_AT IS NULL
+    </select>
+
+    <select id="findLatest" resultType="com.shop.member.domain.GuardianConsentRow">
+        SELECT <include refid="cols"/> FROM MBR_LEGAL_GUARDIAN_CONSENT WHERE MEMBER_ID = #{memberId} ORDER BY LEGAL_GUARDIAN_CONSENT_ID DESC LIMIT 1
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="legalGuardianConsentId">
+        INSERT INTO MBR_LEGAL_GUARDIAN_CONSENT (MEMBER_ID, PREVIOUS_LEGAL_GUARDIAN_CONSENT_ID, LEGAL_GUARDIAN_RELATION_CD, LEGAL_GUARDIAN_NM, LEGAL_GUARDIAN_CI_HASH,
+               IDENTITY_TRANSACTION_NO, IDENTITY_VERIFIED_AT, MONTHLY_PURCHASE_LIMIT_AMT, TERMS_VER, CONSENTED_AT, REQUEST_IP, PII_RETENTION_REASON_CD,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{previousLegalGuardianConsentId}, #{legalGuardianRelationCd}, #{legalGuardianNm}, #{legalGuardianCiHash},
+               #{identityTransactionNo}, #{identityVerifiedAt}, #{monthlyPurchaseLimitAmt}, #{termsVer}, #{consentedAt}, #{requestIp}, 'LEGAL_GUARDIAN_CONSENT',
+               #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="end">
+        UPDATE MBR_LEGAL_GUARDIAN_CONSENT
+           SET CONSENT_ENDED_AT = #{consentEndedAt}, CONSENT_END_REASON_CD = #{consentEndReasonCd}, CONSENT_END_REQUEST_PATH_CD = #{consentEndRequestPathCd},
+               CONSENT_ENDED_BY_ADMIN_USER_ID = #{consentEndedByAdminUserId}, PII_RETENTION_BASE_DT = #{piiRetentionBaseDt}, PII_RETENTION_END_DT = #{piiRetentionEndDt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE LEGAL_GUARDIAN_CONSENT_ID = #{legalGuardianConsentId} AND CONSENT_ENDED_AT IS NULL
+    </update>
+
+    <update id="clearPersonal">
+        UPDATE MBR_LEGAL_GUARDIAN_CONSENT
+           SET LEGAL_GUARDIAN_NM = NULL, REQUEST_IP = NULL,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE MEMBER_ID = #{memberId} AND (LEGAL_GUARDIAN_NM IS NOT NULL OR REQUEST_IP IS NOT NULL)
+    </update>
+
+    <select id="findAdultMembers" resultType="long">
+        SELECT DISTINCT c.MEMBER_ID
+          FROM MBR_LEGAL_GUARDIAN_CONSENT c
+          JOIN MBR_MEMBER m ON m.MEMBER_ID = c.MEMBER_ID
+         WHERE c.MEMBER_ID &gt; #{afterId} AND (c.CONSENT_ENDED_AT IS NULL OR c.LEGAL_GUARDIAN_NM IS NOT NULL OR c.REQUEST_IP IS NOT NULL)
+           AND TIMESTAMPDIFF(YEAR, m.BIRTH_DT, #{today}) &gt;= 19
+         ORDER BY c.MEMBER_ID LIMIT #{limit}
+    </select>
+</mapper>

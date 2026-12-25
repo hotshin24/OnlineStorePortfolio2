@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.Period;
 import java.security.MessageDigest;
 
 /**
@@ -22,14 +21,13 @@ import java.security.MessageDigest;
 @Transactional(propagation = Propagation.MANDATORY)
 public class MemberOrderSupport {
 
-    /** 1차는 미성년 주문을 주문 생성 전에 막는다 (1차-7 A, 정책명세 제52조의 만 19세) */
-    static final int ADULT_AGE = 19;
-
     private final MemberMapper mapper;
     private final com.shop.member.MemberPolicy props;
     private final Hasher hasher;
+    private final GuardianConsentService guardians;
 
-    public MemberOrderSupport(MemberMapper mapper, com.shop.member.MemberPolicy props, Hasher hasher) {
+    public MemberOrderSupport(MemberMapper mapper, com.shop.member.MemberPolicy props, Hasher hasher, GuardianConsentService guardians) {
+        this.guardians = guardians;
         this.hasher = hasher;
         this.mapper = mapper;
         this.props = props;
@@ -49,14 +47,25 @@ public class MemberOrderSupport {
         return hasher.hmacAllVersions(Normalize.email(email)).stream().anyMatch(h -> MessageDigest.isEqual(h, d.getEmailHash()));
     }
 
-    /** 회원 행을 잠그고 주문 가능한지 본다: 정상 회원만, 만 19세 미만은 거부. */
+    /** 회원 행을 잠그고 주문 가능한지 본다: 정상 회원만, 만 19세 미만은 유효한 법정대리인 동의가 있을 때만 (C-84). 동의와 철회도 같은 회원 행을 잠근다 */
     public OrderMemberSnapshot lockForOrder(long memberId, LocalDate today) {
         OrderMemberSnapshot m = mapper.lockForOrder(memberId);
         if (m == null || !"ACTIVE".equals(m.memberStatusCd))
             throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "주문할 수 없는 회원 상태입니다.");
-        if (m.birthDt == null || Period.between(m.birthDt, today).getYears() < ADULT_AGE)
-            throw new BusinessException(ErrorCode.MINOR_ORDER_NOT_ALLOWED, "만 19세 미만 회원은 주문할 수 없습니다.");
+        if (m.birthDt == null) throw new BusinessException(ErrorCode.MINOR_ORDER_NOT_ALLOWED, "생년월일을 확인할 수 없어 주문할 수 없습니다.");
+        if (GuardianConsentService.minor(m.birthDt, today)) {
+            var c = guardians.active(memberId);
+            if (c == null) throw new BusinessException(ErrorCode.MINOR_ORDER_NOT_ALLOWED, "만 19세 미만 회원은 법정대리인의 동의가 있어야 주문할 수 있습니다.");
+            m.guardianConsentId = c.legalGuardianConsentId;
+            m.guardianMonthlyLimitAmt = c.monthlyPurchaseLimitAmt;
+            m.adulthoodDt = GuardianConsentService.adulthood(m.birthDt);
+        }
         return m;
+    }
+
+    /** 결제 승인 직전: 만 19세 이상이 됐거나 유효한 동의가 있는가 (C-321 A) */
+    public boolean guardianAllows(long memberId, LocalDate today) {
+        return guardians.purchasable(memberId, today);
     }
 
     /** 등급 코드의 오늘 적용 버전 서열. 없으면 null */

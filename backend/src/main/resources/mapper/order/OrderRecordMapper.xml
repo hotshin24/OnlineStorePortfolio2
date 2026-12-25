@@ -113,4 +113,10 @@
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE SHIPMENT_ID = #{shipmentId} AND PII_PURGED_AT IS NULL
     </update>
+
+    <select id="findMinorRetentionEnd" resultType="java.time.LocalDate">
+        SELECT LEAST(s.ADULTHOOD_DT + INTERVAL 3 YEAR, DATE(o.ORDERED_AT) + INTERVAL 10 YEAR)
+          FROM ORD_ORDER_SUPPLEMENT s JOIN ORD_ORDER o ON o.ORDER_ID = s.ORDER_ID
+         WHERE s.ORDER_ID = #{orderId} AND s.ADULTHOOD_DT IS NOT NULL
+    </select>
 </mapper>

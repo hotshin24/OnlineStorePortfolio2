@@ -24,4 +24,11 @@ public class OrderMemberSnapshot {
     public String freeDeliveryYn;
     public Integer monthlyFreeReturnExchangeLimitCnt;
     public String earlyAccessYn;
+
+    /** 만 19세 미만 회원의 근거 동의 (C-90). 성년 회원이면 모두 비움 */
+    public Long guardianConsentId;
+    public Long guardianMonthlyLimitAmt;
+    public LocalDate adulthoodDt;
+
+    public boolean minor() { return guardianConsentId != null; }
 }

@@ -115,10 +115,12 @@ public class OrderRecords {
         mapper.insertRecord(r);
     }
 
-    /** 끝 상태가 된 주문의 보유 칸 (IM-457 A) */
+    /** 끝 상태가 된 주문의 보유 칸 (IM-457 A). 미성년 주문은 취소권 기간(성년이 된 날 + 3년, 길어도 주문일 + 10년)이 더 길면 그날까지 (10-2 A, 민법 146조) */
     void retainClosed(long orderId, LocalDateTime now) {
         LocalDate base = now.toLocalDate();
-        retain(orderId, null, base, base.plusYears(TRANSACTION_RETENTION_YEARS));
+        LocalDate end = base.plusYears(TRANSACTION_RETENTION_YEARS);
+        LocalDate minorEnd = mapper.findMinorRetentionEnd(orderId);
+        retain(orderId, null, base, minorEnd != null && minorEnd.isAfter(end) ? minorEnd : end);
     }
 
     /** 결제 만료 주문의 보유 칸: 사유 EXPIRED_ORDER, 만료일 + 정책값 EXPIRED_ORDER_RETENTION(30일) (주문 3-5 A, 공통코드 CM-42 A, 구현 IM-568 A) */

@@ -17,6 +17,7 @@ import java.util.List;
  *
  * @param orderEntryPath  CART, BUY_NOW (주문 진입 경로)
  * @param osCd            기기 운영체제 (IOS, ANDROID, WINDOWS, MACOS, OTHER), 모르면 비움
+ * @param minorNoticeConfirmed 만 19세 미만 회원에게 "법정대리인이 동의하지 않은 계약은 취소할 수 있다"를 보여 주고 확인받음 (C-83). 미성년 주문이면 필수
  * @param appliedTermsVer 결제 전 확인 화면에 보여 준 이용약관 버전 (OC-120 A)
  */
 public record OrderCreateRequest(
@@ -30,7 +31,15 @@ public record OrderCreateRequest(
         Boolean saveAddress,
         Boolean makeDefaultAddress,
         Long cartMemberCouponId,
-        Long deliveryFeeMemberCouponId) {
+        Long deliveryFeeMemberCouponId,
+        Boolean minorNoticeConfirmed) {
+
+    /** 만 19세 이상 회원의 주문 */
+    public OrderCreateRequest(String orderEntryPath, String osCd, List<Line> items, Long expectedPaymentAmt, Address address, String appliedTermsVer,
+                              Long deliveryAddressId, Boolean saveAddress, Boolean makeDefaultAddress, Long cartMemberCouponId, Long deliveryFeeMemberCouponId) {
+        this(orderEntryPath, osCd, items, expectedPaymentAmt, address, appliedTermsVer, deliveryAddressId, saveAddress, makeDefaultAddress,
+                cartMemberCouponId, deliveryFeeMemberCouponId, null);
+    }
 
     /** 쿠폰을 고르지 않은 주문 */
     public OrderCreateRequest(String orderEntryPath, String osCd, List<Line> items, Long expectedPaymentAmt, Address address, String appliedTermsVer,

@@ -38,12 +38,14 @@ public class OrderPaymentSupport {
     private final BusinessCalendar calendar;
     private final com.shop.member.service.MemberLockSupport memberLocks;
     private final com.shop.order.OrderPolicy policy;
+    private final com.shop.member.service.MemberOrderSupport members;
 
     private final com.shop.order.discount.OrderCoupons coupons;
 
     public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records, BusinessCalendar calendar,
                                com.shop.member.service.MemberLockSupport memberLocks, com.shop.order.OrderPolicy policy,
-            com.shop.order.discount.OrderCoupons coupons) {
+            com.shop.order.discount.OrderCoupons coupons, com.shop.member.service.MemberOrderSupport members) {
+        this.members = members;
         this.coupons = coupons;
         this.policy = policy;
         this.memberLocks = memberLocks;
@@ -121,6 +123,21 @@ public class OrderPaymentSupport {
         expire(o, "PAYMENT_TIMEOUT", null, "EXPIRY_BATCH", batchRunId, now);
     }
 
+    /** 만 19세 미만 회원의 주문인데 그사이 법정대리인 동의가 끝났는가 (C-321 A). 성년이 됐거나 새 동의가 있으면 괜찮다. PG를 부르기 직전, 주문을 잠근 채 읽는다 */
+    public boolean guardianConsentEnded(OrderPaymentState o, LocalDateTime now) {
+        return "Y".equals(o.minorOrderYn) && !members.guardianAllows(o.memberId, now.toLocalDate());
+    }
+
+    /** 법정대리인이 동의를 거둬 결제하지 않은 주문을 만료시킨다 */
+    public void expireForGuardian(OrderPaymentState o, LocalDateTime now) {
+        expire(o, "OTHER", null, null, null, now);
+    }
+
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
+    public List<Long> findPaymentPendingOrderIds(long memberId) {
+        return mapper.findPaymentPendingOrderIds(memberId);
+    }
+
     /** 결제 기한이 지난 결제 대기 주문 ID (주문 ID 순, afterId 다음부터). 잠그지 않고 읽고, 처리할 때 주문 행을 잠가 다시 확인한다 */
     @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     public List<Long> findOverdueOrderIds(LocalDateTime now, long afterId, int limit) {
@@ -128,7 +145,7 @@ public class OrderPaymentSupport {
     }
 
     private void expire(OrderPaymentState o, String reasonCd, Long paymentId, String triggerCd, Long batchRunId, LocalDateTime now) {
-        boolean timeout = "PAYMENT_TIMEOUT".equals(reasonCd);
+        boolean timeout = !"PAYMENT_FAILED".equals(reasonCd);   // 기한 경과와 동의 철회는 결제 만료, 시도 상한은 결제 실패
         changeOrder(o, "PAYMENT_EXPIRED", null, now);
         List<ReleaseLine> release = new ArrayList<>();
         for (OrderItemState it : mapper.lockItemDetails(o.orderId)) {
@@ -179,6 +196,7 @@ public class OrderPaymentSupport {
         h.beforeStatusCd = it.orderItemStatusCd;
         h.afterStatusCd = newStatus;
         h.statusChangeReasonCd = reasonCd;
+        if ("OTHER".equals(reasonCd)) h.statusChangeReasonCn = "법정대리인이 구매 동의를 거둠";
         h.statusChangedAt = now;
         h.paymentId = paymentId;
         h.paymentExpiryTriggerCd = triggerCd;

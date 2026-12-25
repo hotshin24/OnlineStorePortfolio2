@@ -61,6 +61,7 @@ public class MemberWithdrawalBatchService {
     private final com.shop.ai.run.AiMemberSupport ai;
     private final com.shop.member.mapper.ConsentMapper consents;
     private final org.springframework.beans.factory.ObjectProvider<MemberWithdrawalListener> listeners;
+    private final GuardianConsentService guardians;
 
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, MemberGradeMapper grades, StatusHistory history,
                                         NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
@@ -68,7 +69,9 @@ public class MemberWithdrawalBatchService {
                                         FieldCipher cipher, com.shop.member.social.SocialLoginService social,
                                         com.shop.member.mapper.DeliveryAddressMapper addresses, com.shop.ai.run.AiMemberSupport ai,
                                         com.shop.member.mapper.ConsentMapper consents,
-                                        org.springframework.beans.factory.ObjectProvider<MemberWithdrawalListener> listeners) {
+                                        org.springframework.beans.factory.ObjectProvider<MemberWithdrawalListener> listeners,
+                                        GuardianConsentService guardians) {
+        this.guardians = guardians;
         this.listeners = listeners;
         this.consents = consents;
         this.ai = ai;
@@ -131,6 +134,19 @@ public class MemberWithdrawalBatchService {
                 after = ids.getLast();
                 if (ids.size() < ctx.pageSize()) break;
             }
+            // 만 19세가 된 회원의 법정대리인 동의를 끝내고 대리인 이름과 요청 IP를 지운다 (C-88, C-89)
+            after = 0;
+            while (true) {
+                List<Long> ids = guardians.adultMembers(ctx.now().toLocalDate(), after, ctx.pageSize());
+                if (ids.isEmpty()) break;
+                ctx.each(ids, id -> "GUARDIAN_MEMBER:" + id, id -> {
+                    guardians.endOnAdulthood(id, ctx.now());
+                    ctx.count("adulthoodConsentMembers");
+                    return Outcome.SUCCESS;
+                });
+                after = ids.getLast();
+                if (ids.size() < ctx.pageSize()) break;
+            }
             // 회원 매일 검증: 탈퇴 회원에게 상세 행이 없음 (C-190 A, 구현 IM-249 A)
             checks.run(ctx, JOB, "회원 매일 검증", CHECK_RULES, mapper::countCheck, mapper::check, null);
         });
@@ -145,6 +161,7 @@ public class MemberWithdrawalBatchService {
         if (accounts.pendingTransactions(memberId) > 0) return Result.DEFERRED;
         java.util.Map<String, Object> contact = mapper.findContact(memberId);   // 아래 UPDATE가 이름을 지우기 전에 읽는다
         boolean transferred = mapper.countAnalyticsTransferConsent(memberId) > 0;
+        guardians.endOnWithdrawal(memberId, now);   // 생년월일이 지워지기 전에 보관 기한을 계산한다 (C-89, C-96)
         Write w = Write.of(memberId, now);
         w.rejoinRestrictionEndDt = now.toLocalDate().plusMonths(props.rejoinBenefitRestrictionMonths());
         w.analyticsStatusCd = transferred ? "PENDING" : "NOT_TRANSFERRED";

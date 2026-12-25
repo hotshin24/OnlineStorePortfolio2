@@ -30,8 +30,11 @@ public class IdentityVerificationService {
     public static final String RESET_PASSWORD = "RESET_PASSWORD";
     public static final String UNLOCK_LOGIN = "UNLOCK_LOGIN";
     public static final String UPDATE_IDENTITY_INFO = "UPDATE_IDENTITY_INFO";
-    /** 이번에 여는 목적 (휴면 해제·소셜 복구·결제 PIN·법정대리인·비회원은 2차) */
-    public static final Set<String> PURPOSES = Set.of(JOIN, FIND_EMAIL, RESET_PASSWORD, UNLOCK_LOGIN, UPDATE_IDENTITY_INFO);
+    public static final String LEGAL_GUARDIAN_CONSENT = "LEGAL_GUARDIAN_CONSENT";
+    /** 지금 여는 목적 (휴면 해제·소셜 복구·결제 PIN·비회원은 아직) */
+    public static final Set<String> PURPOSES = Set.of(JOIN, FIND_EMAIL, RESET_PASSWORD, UNLOCK_LOGIN, UPDATE_IDENTITY_INFO, LEGAL_GUARDIAN_CONSENT);
+    /** 로그인한 회원만 시작하는 목적. 요청 때 회원 ID를 행에 채우고 그 회원에게만 쓴다 (C-107, C-182) */
+    public static final Set<String> MEMBER_PURPOSES = Set.of(UPDATE_IDENTITY_INFO, LEGAL_GUARDIAN_CONSENT);
 
     private final IdentityVerificationClient client;
     private final IdentityVerificationLogMapper logs;
@@ -55,10 +58,10 @@ public class IdentityVerificationService {
     @Transactional
     public String start(String methodCd, String purposeCd, Long memberId, String requestIp) {
         if (!PURPOSES.contains(purposeCd)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "없는 본인인증 목적입니다: " + purposeCd);
-        if (UPDATE_IDENTITY_INFO.equals(purposeCd) != (memberId != null))
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "본인 정보 변경 인증은 로그인한 회원만 시작합니다.");
+        if (MEMBER_PURPOSES.contains(purposeCd) != (memberId != null))
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "이 본인인증은 로그인한 회원만 시작합니다.");
         String txn = client.start(methodCd);
-        if (memberId != null) client.startedForMember(txn, memberId);
+        if (UPDATE_IDENTITY_INFO.equals(purposeCd)) client.startedForMember(txn, memberId);   // 대리인 인증은 회원 본인이 아니다
         LocalDateTime now = now();
         logs.insertRequested(new ExternalIdentityLogRow().setOccurredAt(now).setMemberId(memberId).setRequestIp(requestIp)
                 .setVerificationPurposeCd(purposeCd).setVerificationMethodCd(methodCd).setExternalVendorId(vendors.id(props.identityVendorCd()))

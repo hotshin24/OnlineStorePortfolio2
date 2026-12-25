@@ -33,6 +33,12 @@ public interface OrderMapper {
 
     int insertMemberOrderDetail(MemberOrderDetailRow row);
 
+    int insertMinorSupplement(com.shop.order.domain.MinorSupplementRow row);
+
+    long sumMonthPayments(@Param("memberId") long memberId, @Param("from") java.time.LocalDateTime from, @Param("to") java.time.LocalDateTime to);
+
+    java.util.List<Long> findPaymentPendingOrderIds(@Param("memberId") long memberId);
+
     int insertOrderItem(OrderItemRow row);
 
     int insertOrderItemDetail(OrderItemDetailRow row);
