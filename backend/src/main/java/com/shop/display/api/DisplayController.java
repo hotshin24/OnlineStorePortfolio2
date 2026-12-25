@@ -13,8 +13,27 @@ public class DisplayController {
 
     private final DisplayQueryService queries;
 
-    public DisplayController(DisplayQueryService queries) {
+    private final StoryQueryService stories;
+
+    public DisplayController(DisplayQueryService queries, StoryQueryService stories) {
         this.queries = queries;
+        this.stories = stories;
+    }
+
+    @GetMapping("/api/stories")
+    public StoryQueryService.StoryPage stories(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestParam(required = false) String type, @RequestParam(required = false) String cursor,
+                                               @RequestParam(required = false) Integer size) {
+        return stories.list(channel, type, cursor, size);
+    }
+
+    @GetMapping("/api/stories/{contentNo}")
+    public StoryQueryService.StoryDetail story(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String contentNo) {
+        return stories.story(channel, contentNo);
+    }
+
+    @GetMapping("/api/products/{styleNo}/stories")
+    public List<StoryQueryService.StoryLink> storiesOfProduct(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo) {
+        return stories.ofProduct(channel, styleNo);
     }
 
     @GetMapping("/api/exhibitions")

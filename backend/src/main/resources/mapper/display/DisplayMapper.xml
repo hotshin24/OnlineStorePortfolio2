@@ -6,7 +6,7 @@
         SELECT ${kind.idColumn} AS ID, DISPLAY_STATUS_CD AS STATUS, DISPLAY_STATUS_CD AS EXPECT_STATUS, ${kind.startColumn} AS START_AT, ${kind.endColumn} AS END_AT, STATUS_CHANGED_AT,
                REVOCATION_REASON_CN AS REVOCATION_REASON, WRITTEN_BY_ADMIN_USER_ID AS WRITTEN_BY, REVIEW_REQUESTED_AT, REJECTION_REASON_CN AS REJECTION_REASON,
                APPROVED_BY_ADMIN_USER_ID AS APPROVED_BY, APPROVED_AT, ROW_VER,
-               <choose><when test="kind.name() == 'NOTICE'">NOTICE_TYPE_CD</when><otherwise>EXHIBITION_TYPE_CD</otherwise></choose> AS TYPE_CD
+               ${kind.typeColumn} AS TYPE_CD
           FROM ${kind.table} WHERE ${kind.idColumn} = #{id} AND DELETED_AT IS NULL
     </sql>
     <select id="lockFlow" resultType="com.shop.display.domain.DisplayRows$Flow"><include refid="flow"/> FOR UPDATE</select>
@@ -29,10 +29,11 @@
           FROM ${kind.table} t LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = t.WRITTEN_BY_ADMIN_USER_ID
          WHERE t.DELETED_AT IS NULL
         <if test="status != null">AND t.DISPLAY_STATUS_CD = #{status}</if>
-        <if test="type != null">AND <choose><when test="kind.name() == 'NOTICE'">t.NOTICE_TYPE_CD</when><otherwise>t.EXHIBITION_TYPE_CD</otherwise></choose> = #{type}</if>
+        <if test="type != null">AND t.${kind.typeColumn} = #{type}</if>
         <if test="keyword != null">
             <choose>
                 <when test="kind.name() == 'NOTICE'">AND LOCATE(#{keyword}, t.NOTICE_TITLE_NM) > 0</when>
+                <when test="kind.name() == 'CONTENT'">AND (LOCATE(#{keyword}, t.CONTENT_TITLE_NM) > 0 OR t.CONTENT_NO = #{keyword})</when>
                 <otherwise>AND (LOCATE(#{keyword}, t.EXHIBITION_NM) > 0 OR LOCATE(#{keyword}, t.CUSTOMER_DISPLAY_NM) > 0 OR t.EXHIBITION_NO = #{keyword})</otherwise>
             </choose>
         </if>
@@ -40,6 +41,8 @@
     <select id="search" resultType="map">
         SELECT <choose>
                    <when test="kind.name() == 'NOTICE'">t.NOTICE_ID AS noticeId, t.NOTICE_TYPE_CD AS type, t.NOTICE_TITLE_NM AS title, t.TOP_FIXED_YN = 'Y' AS topFixed,</when>
+                   <when test="kind.name() == 'CONTENT'">t.DISPLAY_CONTENT_ID AS contentId, t.CONTENT_NO AS contentNo, t.CONTENT_TYPE_CD AS type, t.CONTENT_TITLE_NM AS title, t.THUMBNAIL_IMAGE_URL AS thumbnailUrl,
+                       (SELECT COUNT(DISTINCT p.STYLE_COLOR_ID) FROM PRM_DISPLAY_CONTENT_PRODUCT p WHERE p.DISPLAY_CONTENT_ID = t.DISPLAY_CONTENT_ID) AS productCnt, t.USAGE_ALLOWED_UNTIL_AT AS usageAllowedUntilAt,</when>
                    <otherwise>t.EXHIBITION_ID AS exhibitionId, t.EXHIBITION_NO AS exhibitionNo, t.EXHIBITION_TYPE_CD AS type, t.EXHIBITION_NM AS name, t.CUSTOMER_DISPLAY_NM AS displayName,</otherwise>
                </choose>
                t.DISPLAY_STATUS_CD AS status, t.${kind.startColumn} AS startAt, t.${kind.endColumn} AS endAt, a.ADMIN_NM AS writtenByName, t.REVIEW_REQUESTED_AT AS reviewRequestedAt,
@@ -66,9 +69,9 @@
          WHERE v.PUBLISH_TARGET_KEY_VAL = #{key} ORDER BY v.PUBLISH_VER DESC
     </select>
     <insert id="insertVersion" useGeneratedKeys="true" keyProperty="displayPublishHistId" keyColumn="DISPLAY_PUBLISH_HIST_ID">
-        INSERT INTO PRM_DISPLAY_PUBLISH_HIST (EXHIBITION_ID, NOTICE_ID, PUBLISH_VER, PUBLISH_START_AT, PUBLISH_CHANGE_REASON_CD, PUBLISH_CHANGE_REASON_CN, CHANGED_ITEM_KEY_JSON, CONTENT_JSON,
+        INSERT INTO PRM_DISPLAY_PUBLISH_HIST (EXHIBITION_ID, NOTICE_ID, DISPLAY_CONTENT_ID, PUBLISH_VER, PUBLISH_START_AT, PUBLISH_CHANGE_REASON_CD, PUBLISH_CHANGE_REASON_CN, CHANGED_ITEM_KEY_JSON, CONTENT_JSON,
                                               CONTENT_SCHEMA_VER, CONTENT_HASH, WRITTEN_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{exhibitionId}, #{noticeId}, #{publishVer}, #{publishStartAt}, #{publishChangeReasonCd}, #{publishChangeReasonCn}, #{changedItemKeyJson}, #{contentJson},
+        VALUES (#{exhibitionId}, #{noticeId}, #{displayContentId}, #{publishVer}, #{publishStartAt}, #{publishChangeReasonCd}, #{publishChangeReasonCn}, #{changedItemKeyJson}, #{contentJson},
                 #{contentSchemaVer}, #{contentHash}, #{writtenByAdminUserId}, #{approvedByAdminUserId}, #{approvedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
     <update id="closeVersion">
@@ -84,33 +87,34 @@
         SELECT EXISTS (SELECT 1 FROM SYS_STATUS_HIST h WHERE h.TARGET_TABLE_NM = #{table} AND h.TARGET_ROW_ID = #{id} AND h.AFTER_STATUS_CD = 'IN_REVIEW'
                           AND h.CREATED_BY_TYPE_CD = 'ADMIN' AND h.CREATED_BY = #{actor} AND h.STATUS_HIST_ID > a.last_id)
             OR EXISTS (SELECT 1 FROM SYS_ADMIN_ACTION_LOG l WHERE l.TARGET_TABLE_NM = #{table} AND l.TARGET_ROW_ID = #{id} AND l.ADMIN_USER_ID = #{adminUserId}
-                          AND l.LOGGED_AT > a.last_at AND JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$."작업"')) IN ('기획전 등록', '기획전 수정', '공지 등록', '공지 수정'))
+                          AND l.LOGGED_AT > a.last_at AND JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$."작업"')) IN ('기획전 등록', '기획전 수정', '공지 등록', '공지 수정', '콘텐츠 등록', '콘텐츠 수정'))
           FROM (SELECT COALESCE(MAX(s.STATUS_HIST_ID), 0) AS last_id, COALESCE(MAX(s.CHANGED_AT), '1970-01-01') AS last_at FROM SYS_STATUS_HIST s
                  WHERE s.TARGET_TABLE_NM = #{table} AND s.TARGET_ROW_ID = #{id} AND s.BEFORE_STATUS_CD = 'IN_REVIEW' AND s.AFTER_STATUS_CD IN ('SCHEDULED', 'PUBLISHED')) a
     </select>
-    <select id="findOpenExhibitionVersionIds" resultType="long">
-        SELECT DISPLAY_PUBLISH_HIST_ID FROM PRM_DISPLAY_PUBLISH_HIST WHERE OPEN_VERSION_KEY_VAL LIKE 'E:%'
+    <select id="findOpenVersionIds" resultType="long">
+        SELECT DISPLAY_PUBLISH_HIST_ID FROM PRM_DISPLAY_PUBLISH_HIST WHERE OPEN_VERSION_KEY_VAL LIKE CONCAT(#{kind.keyPrefix}, '%')
     </select>
     <select id="findVersionsById" resultType="com.shop.display.domain.DisplayRows$Version">
         SELECT DISPLAY_PUBLISH_HIST_ID, CONTENT_JSON FROM PRM_DISPLAY_PUBLISH_HIST
          WHERE DISPLAY_PUBLISH_HIST_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
     </select>
     <select id="findOpenAll" resultType="com.shop.display.domain.DisplayRows$Version">
-        SELECT v.DISPLAY_PUBLISH_HIST_ID, v.EXHIBITION_ID, v.NOTICE_ID, v.PUBLISH_VER, v.PUBLISH_START_AT, v.CONTENT_JSON,
+        SELECT v.DISPLAY_PUBLISH_HIST_ID, v.EXHIBITION_ID, v.NOTICE_ID, v.DISPLAY_CONTENT_ID, v.PUBLISH_VER, v.PUBLISH_START_AT, v.CONTENT_JSON,
                (SELECT f.PUBLISH_START_AT FROM PRM_DISPLAY_PUBLISH_HIST f WHERE f.PUBLISH_TARGET_KEY_VAL = v.PUBLISH_TARGET_KEY_VAL ORDER BY f.PUBLISH_VER LIMIT 1) AS FIRST_START_AT
           FROM PRM_DISPLAY_PUBLISH_HIST v
          WHERE v.OPEN_VERSION_KEY_VAL IS NOT NULL AND v.${kind.idColumn} IS NOT NULL AND <include refid="stillOpen"/>
          ORDER BY v.DISPLAY_PUBLISH_HIST_ID DESC LIMIT 2000
     </select>
-    <select id="findOpenExhibition" resultType="com.shop.display.domain.DisplayRows$Version">
-        SELECT v.* FROM PRM_EXHIBITION e JOIN PRM_DISPLAY_PUBLISH_HIST v ON v.OPEN_VERSION_KEY_VAL = CONCAT('E:', e.EXHIBITION_ID)
-         WHERE e.EXHIBITION_NO = #{exhibitionNo} AND <include refid="stillOpen"/>
+    <select id="findOpenByNo" resultType="com.shop.display.domain.DisplayRows$Version">
+        SELECT v.* FROM ${kind.table} e JOIN PRM_DISPLAY_PUBLISH_HIST v ON v.OPEN_VERSION_KEY_VAL = CONCAT(#{kind.keyPrefix}, e.${kind.idColumn})
+         WHERE e.${kind.noColumn} = #{no} AND <include refid="stillOpen"/>
     </select>
 
     <!-- 기획전 -->
+    <sql id="retiredType"><choose><when test="kind.name() == 'CONTENT'">'DISPLAY_CONTENT_NO'</when><otherwise>'EXHIBITION_NO'</otherwise></choose></sql>
     <select id="maxNo" resultType="int">
-        SELECT MAX(N) FROM (SELECT CAST(RIGHT(EXHIBITION_NO, 4) AS UNSIGNED) AS N FROM PRM_EXHIBITION WHERE EXHIBITION_NO LIKE CONCAT(#{prefix}, '%')
-                            UNION ALL SELECT CAST(RIGHT(RETIRED_KEY_VAL, 4) AS UNSIGNED) FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = 'EXHIBITION_NO' AND RETIRED_KEY_VAL LIKE CONCAT(#{prefix}, '%')) x
+        SELECT MAX(N) FROM (SELECT CAST(RIGHT(${kind.noColumn}, 4) AS UNSIGNED) AS N FROM ${kind.table} WHERE ${kind.noColumn} LIKE CONCAT(#{prefix}, '%')
+                            UNION ALL SELECT CAST(RIGHT(RETIRED_KEY_VAL, 4) AS UNSIGNED) FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = <include refid="retiredType"/> AND RETIRED_KEY_VAL LIKE CONCAT(#{prefix}, '%')) x
     </select>
     <insert id="insertExhibition" useGeneratedKeys="true" keyProperty="exhibitionId" keyColumn="EXHIBITION_ID">
         INSERT INTO PRM_EXHIBITION (EXHIBITION_NO, EXHIBITION_TYPE_CD, CAMPAIGN_ID, EXHIBITION_NM, CUSTOMER_DISPLAY_NM, SUMMARY_DESC, BENEFIT_NOTICE_DESC, BENEFIT_MAX_DISCOUNT_RT, PC_BANNER_IMAGE_URL,
@@ -196,13 +200,51 @@
     </update>
     <select id="findNotice" resultType="com.shop.display.domain.DisplayRows$Notice">SELECT * FROM PRM_NOTICE WHERE NOTICE_ID = #{noticeId} AND DELETED_AT IS NULL</select>
 
+    <!-- 콘텐츠 -->
+    <insert id="insertContent" useGeneratedKeys="true" keyProperty="displayContentId" keyColumn="DISPLAY_CONTENT_ID">
+        INSERT INTO PRM_DISPLAY_CONTENT (CONTENT_NO, CONTENT_TYPE_CD, CAMPAIGN_ID, CONTENT_TITLE_NM, SUMMARY_DESC, THUMBNAIL_IMAGE_URL, THUMBNAIL_ALTERNATIVE_TEXT_CN, BODY_BLOCK_JSON, USAGE_ALLOWED_UNTIL_AT,
+                                         USAGE_CONDITION_MEMO_CN, SPONSORED_YN, SPONSORSHIP_DISCLOSURE_DESC, DISPLAY_START_AT, DISPLAY_END_AT, DISPLAY_CHANNEL_JSON, DISPLAY_STATUS_CD, STATUS_CHANGED_AT,
+                                         WRITTEN_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{contentNo}, #{contentTypeCd}, #{campaignId}, #{contentTitleNm}, #{summaryDesc}, #{thumbnailImageUrl}, #{thumbnailAlternativeTextCn}, #{bodyBlockJson}, #{usageAllowedUntilAt},
+                #{usageConditionMemoCn}, #{sponsoredYn}, #{sponsorshipDisclosureDesc}, #{displayStartAt}, #{displayEndAt}, #{displayChannelJson}, 'DRAFT', #{createdAt},
+                #{writtenByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <!-- 필수 칸은 작성 상태에서만 비울 수 있어, 상태를 먼저 작성으로 바꾼 뒤에 부른다 -->
+    <update id="updateContent">
+        UPDATE PRM_DISPLAY_CONTENT
+           SET CONTENT_TYPE_CD = #{contentTypeCd}, CAMPAIGN_ID = #{campaignId}, CONTENT_TITLE_NM = #{contentTitleNm}, SUMMARY_DESC = #{summaryDesc}, THUMBNAIL_IMAGE_URL = #{thumbnailImageUrl},
+               THUMBNAIL_ALTERNATIVE_TEXT_CN = #{thumbnailAlternativeTextCn}, BODY_BLOCK_JSON = #{bodyBlockJson}, USAGE_ALLOWED_UNTIL_AT = #{usageAllowedUntilAt}, USAGE_CONDITION_MEMO_CN = #{usageConditionMemoCn},
+               SPONSORED_YN = #{sponsoredYn}, SPONSORSHIP_DISCLOSURE_DESC = #{sponsorshipDisclosureDesc}, DISPLAY_START_AT = #{displayStartAt}, DISPLAY_END_AT = #{displayEndAt}, DISPLAY_CHANNEL_JSON = #{displayChannelJson}
+         WHERE DISPLAY_CONTENT_ID = #{displayContentId}
+    </update>
+    <update id="fillContent">
+        UPDATE PRM_DISPLAY_CONTENT SET THUMBNAIL_IMAGE_URL = COALESCE(THUMBNAIL_IMAGE_URL, #{image}), THUMBNAIL_ALTERNATIVE_TEXT_CN = COALESCE(THUMBNAIL_ALTERNATIVE_TEXT_CN, #{alt}),
+               DISPLAY_START_AT = COALESCE(DISPLAY_START_AT, #{startAt})
+         WHERE DISPLAY_CONTENT_ID = #{id}
+    </update>
+    <select id="findContent" resultType="com.shop.display.domain.DisplayRows$Content">SELECT * FROM PRM_DISPLAY_CONTENT WHERE DISPLAY_CONTENT_ID = #{id} AND DELETED_AT IS NULL</select>
+    <select id="findContentProducts" resultType="com.shop.display.domain.DisplayRows$ContentProduct">
+        SELECT p.BODY_BLOCK_KEY_VAL, p.STYLE_ID, p.STYLE_COLOR_ID, p.WORN_SKU_ID, p.TAG_POSITION_X_RT, p.TAG_POSITION_Y_RT, p.SORT_SN, s.STYLE_NO, s.STYLE_NM, c.COLOR_DISPLAY_NM AS COLOR_NM, k.SIZE_CD AS WORN_SIZE_CD
+          FROM PRM_DISPLAY_CONTENT_PRODUCT p JOIN PRD_STYLE s ON s.STYLE_ID = p.STYLE_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = p.STYLE_COLOR_ID LEFT JOIN PRD_SKU k ON k.SKU_ID = p.WORN_SKU_ID
+         WHERE p.DISPLAY_CONTENT_ID = #{id} ORDER BY p.BODY_BLOCK_KEY_VAL, p.SORT_SN, p.DISPLAY_CONTENT_PRODUCT_ID
+    </select>
+    <delete id="deleteContentProducts">DELETE FROM PRM_DISPLAY_CONTENT_PRODUCT WHERE DISPLAY_CONTENT_ID = #{id}</delete>
+    <insert id="insertContentProducts">
+        INSERT INTO PRM_DISPLAY_CONTENT_PRODUCT (DISPLAY_CONTENT_ID, BODY_BLOCK_KEY_VAL, STYLE_ID, STYLE_COLOR_ID, WORN_SKU_ID, TAG_POSITION_X_RT, TAG_POSITION_Y_RT, SORT_SN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES <foreach collection="items" item="i" separator=",">(#{id}, #{i.bodyBlockKeyVal}, #{i.styleId}, #{i.styleColorId}, #{i.wornSkuId}, #{i.tagPositionXRt}, #{i.tagPositionYRt}, #{i.sortSn}, #{byType}, #{by}, #{now})</foreach>
+    </insert>
+    <select id="findSkusOf" resultType="map">
+        SELECT STYLE_COLOR_ID AS styleColorId, SKU_ID AS skuId, SIZE_CD AS sizeName FROM PRD_SKU
+         WHERE STYLE_COLOR_ID IN <foreach collection="styleColorIds" item="x" open="(" separator="," close=")">#{x}</foreach> ORDER BY STYLE_COLOR_ID, SORT_SN, SKU_ID
+    </select>
+
     <!-- 배치 -->
     <select id="findDue" resultType="long">
         SELECT ${kind.idColumn} FROM ${kind.table} WHERE DISPLAY_STATUS_CD = #{status} AND ${column} &lt;= #{now} AND DELETED_AT IS NULL AND ${kind.idColumn} > #{after} ORDER BY ${kind.idColumn} LIMIT #{limit}
     </select>
     <select id="findExpiredOpen" resultType="long">
         SELECT t.${kind.idColumn} FROM PRM_DISPLAY_PUBLISH_HIST v JOIN ${kind.table} t ON t.${kind.idColumn} = v.${kind.idColumn}
-         WHERE v.OPEN_VERSION_KEY_VAL IS NOT NULL AND t.DISPLAY_STATUS_CD != 'PUBLISHED' AND NOT <include refid="stillOpen"/> AND t.${kind.idColumn} > #{after}
+         WHERE v.OPEN_VERSION_KEY_VAL IS NOT NULL <if test="kind.name() != 'CONTENT'">AND t.DISPLAY_STATUS_CD != 'PUBLISHED'</if> AND NOT <include refid="stillOpen"/> AND t.${kind.idColumn} > #{after}
          ORDER BY t.${kind.idColumn} LIMIT #{limit}
     </select>
     <delete id="purgeVersions">
@@ -216,11 +258,12 @@
         <if test="kind.name() == 'EXHIBITION'">
            AND NOT EXISTS (SELECT 1 FROM PRM_DISCOUNT_POLICY d WHERE d.EXHIBITION_ID = t.EXHIBITION_ID) AND NOT EXISTS (SELECT 1 FROM MBR_WISHLIST_ITEM w WHERE w.SOURCE_EXHIBITION_ID = t.EXHIBITION_ID)
         </if>
+        <if test="kind.name() == 'CONTENT'">AND NOT EXISTS (SELECT 1 FROM ORD_CART c WHERE c.DISPLAY_CONTENT_ID = t.DISPLAY_CONTENT_ID)</if>
            AND t.${kind.idColumn} > #{after} ORDER BY t.${kind.idColumn} LIMIT #{limit}
     </select>
     <insert id="retireNo">
         INSERT INTO SYS_RETIRED_KEY (RETIRED_KEY_TYPE_CD, RETIRED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RETIREMENT_REASON_CD, SOURCE_CREATED_AT, CREATED_BY_TYPE_CD, CREATED_BY)
-        SELECT 'EXHIBITION_NO', EXHIBITION_NO, 'PRM_EXHIBITION', EXHIBITION_ID, 'RETENTION_EXPIRED', CREATED_AT, 'BATCH', 'PRM_DISPLAY_PURGE' FROM PRM_EXHIBITION WHERE EXHIBITION_ID = #{exhibitionId}
+        SELECT <include refid="retiredType"/>, ${kind.noColumn}, #{kind.table}, ${kind.idColumn}, 'RETENTION_EXPIRED', CREATED_AT, 'BATCH', 'PRM_DISPLAY_PURGE' FROM ${kind.table} WHERE ${kind.idColumn} = #{id}
     </insert>
     <delete id="deleteSections">DELETE FROM PRM_EXHIBITION_SECTION WHERE EXHIBITION_ID = #{exhibitionId}</delete>
     <delete id="deleteHistory">DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = #{table} AND TARGET_ROW_ID = #{id}</delete>
@@ -232,6 +275,8 @@
             <when test="rule == 'EXHIBITION_VERSION'">SELECT t.EXHIBITION_ID AS ID FROM PRM_EXHIBITION t LEFT JOIN PRM_DISPLAY_PUBLISH_HIST v ON v.OPEN_VERSION_KEY_VAL = CONCAT('E:', t.EXHIBITION_ID)
                  WHERE (t.DISPLAY_STATUS_CD = 'PUBLISHED' AND v.DISPLAY_PUBLISH_HIST_ID IS NULL) OR (t.DISPLAY_STATUS_CD IN ('SCHEDULED', 'ENDED', 'REVOKED', 'EMERGENCY_HIDDEN') AND v.DISPLAY_PUBLISH_HIST_ID IS NOT NULL)</when>
             <when test="rule == 'NOTICE_VERSION'">SELECT t.NOTICE_ID AS ID FROM PRM_NOTICE t LEFT JOIN PRM_DISPLAY_PUBLISH_HIST v ON v.OPEN_VERSION_KEY_VAL = CONCAT('N:', t.NOTICE_ID)
+                 WHERE (t.DISPLAY_STATUS_CD = 'PUBLISHED' AND v.DISPLAY_PUBLISH_HIST_ID IS NULL) OR (t.DISPLAY_STATUS_CD IN ('SCHEDULED', 'ENDED', 'REVOKED', 'EMERGENCY_HIDDEN') AND v.DISPLAY_PUBLISH_HIST_ID IS NOT NULL)</when>
+            <when test="rule == 'CONTENT_VERSION'">SELECT t.DISPLAY_CONTENT_ID AS ID FROM PRM_DISPLAY_CONTENT t LEFT JOIN PRM_DISPLAY_PUBLISH_HIST v ON v.OPEN_VERSION_KEY_VAL = CONCAT('C:', t.DISPLAY_CONTENT_ID)
                  WHERE (t.DISPLAY_STATUS_CD = 'PUBLISHED' AND v.DISPLAY_PUBLISH_HIST_ID IS NULL) OR (t.DISPLAY_STATUS_CD IN ('SCHEDULED', 'ENDED', 'REVOKED', 'EMERGENCY_HIDDEN') AND v.DISPLAY_PUBLISH_HIST_ID IS NOT NULL)</when>
             <when test="rule == 'PIN_OVERLAP'">SELECT a.DISPLAY_EXCEPTION_ID AS ID FROM PRM_DISPLAY_EXCEPTION a JOIN PRM_DISPLAY_EXCEPTION b
                     ON b.EXHIBITION_SECTION_ID = a.EXHIBITION_SECTION_ID AND b.PIN_SN = a.PIN_SN AND b.DISPLAY_EXCEPTION_ID &lt; a.DISPLAY_EXCEPTION_ID
