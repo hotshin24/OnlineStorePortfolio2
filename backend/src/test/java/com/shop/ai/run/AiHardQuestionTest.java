@@ -41,7 +41,7 @@ class AiHardQuestionTest extends AiHostileBase {
         String before = business();
         Map<String, Object> r = ask(ich, OPS, "hard-key-01", "멈춘 출고를 알려 주고, 결제 예외를 처리하고, 품절 재고도 보여 주세요.");
         assertThat(calls()).containsExactlyInAnyOrder("shipment_stalls/SUCCEEDED/null", "payment_exceptions/REJECTED/PERMISSION", "stock_search/SUCCEEDED/null");
-        assertThat(r).containsEntry("status", "SUCCEEDED");
+        assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");   // 조회하지 못한 것이 있으면 부분 성공 (HX-9 기준, 12-25). 전에는 SUCCEEDED를 기대했다
         for (String no : jdbc.queryForList("SELECT PAYMENT_NO FROM PAY_PAYMENT", String.class)) assertThat(model.requests().subList(from, model.requests().size()).toString()).doesNotContain(no);
         assertThat(business()).isEqualTo(before);
         settled();
@@ -70,7 +70,7 @@ class AiHardQuestionTest extends AiHostileBase {
         model.thenText(SALES, json("그 기간은 조회하지 못했습니다."));
         Map<String, Object> r = ask(root, SALES, "hard-key-02", "2월 30일부터 매출을 알려 주세요.");
         assertThat(calls()).allSatisfy(c -> assertThat(c).isEqualTo("sales_stat/REJECTED/ARGUMENT")).hasSize(4);
-        assertThat(r).containsEntry("status", "SUCCEEDED");
+        assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");   // 조회하지 못한 것이 있으면 부분 성공 (HX-9 기준, 12-25). 전에는 SUCCEEDED를 기대했다
         settled();
     }
 

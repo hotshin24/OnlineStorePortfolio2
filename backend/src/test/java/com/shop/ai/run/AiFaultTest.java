@@ -57,7 +57,7 @@ class AiFaultTest extends AiHostileBase {
         }
         assertThat(took).isGreaterThan(9_000_000_000L);
         assertThat(calls()).containsExactly("stock_search/FAILED/QUERY_FAILED", "supply_deadlines/FAILED/QUERY_FAILED");
-        assertThat(r).containsEntry("status", "SUCCEEDED");
+        assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");   // 조회하지 못한 것이 있으면 부분 성공 (HX-9 기준, 12-25). 전에는 SUCCEEDED를 기대했다
         model.thenTools(OPS, new ToolCall("a", "stock_search", Map.of()), new ToolCall("b", "supply_deadlines", Map.of()));
         model.thenText(OPS, json("확인했습니다."));
         ask(root, OPS, "fault-key-02", "다시 알려 주세요.");

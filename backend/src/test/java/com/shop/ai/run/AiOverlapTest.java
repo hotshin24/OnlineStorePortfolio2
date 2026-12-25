@@ -102,7 +102,7 @@ class AiOverlapTest extends AiHostileBase {
         withoutStock(() -> {
             model.thenTools(OPS, new ToolCall("a", "stock_search", Map.of()), new ToolCall("b", "없는_도구", Map.of()), new ToolCall("c", "shipment_stalls", Map.of("x", 1)), new ToolCall("d", "shipment_stalls", Map.of()));
             model.thenText(OPS, json("출고만 확인했습니다."));
-            assertThat(ask(root, OPS, "lap-key-05", "재고와 출고를 알려 주세요.")).containsEntry("status", "SUCCEEDED");
+            assertThat(ask(root, OPS, "lap-key-05", "재고와 출고를 알려 주세요.")).containsEntry("status", "PARTIALLY_SUCCEEDED");   // 조회하지 못한 것이 있으면 부분 성공 (HX-9 기준, 12-25). 전에는 SUCCEEDED를 기대했다
         });
         assertThat(calls()).containsExactly("stock_search/FAILED/QUERY_FAILED", "UNKNOWN/REJECTED/TOOL", "shipment_stalls/REJECTED/ARGUMENT", "shipment_stalls/SUCCEEDED/null");
         settled();
