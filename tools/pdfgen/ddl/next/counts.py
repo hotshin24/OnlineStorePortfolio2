@@ -20,4 +20,16 @@ for p, v in want:
     if int(m[0][1]) != v: bad += 1; print('다름', p[:60], m[0][1], '→', v)
     if fix: s = re.sub(p, lambda k: k[1] + str(v), s)
 if fix: open(T, 'w', encoding='utf-8').write(s)
-print('파일', len(fs), '다른 것', bad); sys.exit(0 if fix or not bad else 1)
+# 앱 배치의 수: 코드의 @BatchJob("…")를 세어 BatchAdminTest의 숫자 두 곳을 맞춘다
+B = os.path.join(ROOT, 'backend/src/test/java/com/shop/batch/admin/BatchAdminTest.java'); jobs = 0
+for d, _, names in os.walk(os.path.join(ROOT, 'backend/src/main/java')):
+    for x in names:
+        if x.endswith('.java') and not x.startswith('._'): jobs += len(re.findall(r'(?m)^(?! *(?:\*|//)).*@BatchJob\(', open(os.path.join(d, x), encoding='utf-8').read()))
+s = open(B, encoding='utf-8').read()
+if fix: s = re.sub(r'<<<<<<< [^\n]*\n(.*?)=======\n.*?>>>>>>> [^\n]*\n', r'\1', s, flags=re.S)
+for p in (r'(jobs\.codes\(\)\)\.hasSize\()(\d+)', r'(앱 배치 )(\d+)'):
+    m = re.search(p, s); assert m, p
+    if int(m[2]) != jobs: bad += 1; print('다름 앱 배치', m[2], '→', jobs)
+    if fix: s = re.sub(p, lambda k: k[1] + str(jobs), s, count=1)
+if fix: open(B, 'w', encoding='utf-8').write(s)
+print('파일', len(fs), '앱 배치', jobs, '다른 것', bad); sys.exit(0 if fix or not bad else 1)
