@@ -1535,6 +1535,82 @@ class CustomerCancelReturnTest {
         asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(p.requestItemId(), 1, q.rowVer(), q.refundAmt(), "문의 전화", null), x -> {}));
     }
 
+    // ---------------------------------------------------------------- 재발송과 면제 배송비 (배송비-4 A)
+
+    private long waybillOf(long requestItemId) { return jdbc.queryForObject("SELECT SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, requestItemId); }
+
+    private void missing(com.shop.delivery.service.WaybillShortageService shortages, long requestItemId, int qty, String cause) {
+        asWorker(() -> shortages.confirm(waybillOf(requestItemId), List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(requestItemId, qty, cause, 0, null)), "고객 전화"));
+    }
+
+    /** 못 받은 수량을 고객 요청으로 환불 */
+    private void refundMissing(com.shop.delivery.service.WaybillShortageService shortages, long requestItemId, int qty) {
+        var q = asWorker(() -> shortages.quoteMissingRefund(waybillOf(requestItemId), requestItemId, qty));
+        var asked = new com.shop.delivery.service.WaybillShortageService.CustomerRequest("PHONE", LocalDateTime.of(2026, 12, 7, 11, 0), "더 기다리지 않음");
+        asWorker(() -> shortages.refundMissing(waybillOf(requestItemId), new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(requestItemId, qty, q.rowVer(), q.refundAmt(), "문의 전화", asked), x -> {}));
+    }
+
+    @Test
+    @DisplayName("재발송과 면제 배송비 (배송비-4 A): 두 벌을 못 받아 재발송한다. 받은 것이 확인되면 변심 반품은 보통대로 배송비를 빼고, 재발송이 품절로 끝나 환불하거나, 한 벌만 받거나, 재발송 없이 환불하면 빼지 않는다. 변심이 확정 전, 재발송 중, 끝난 뒤 언제 와도 마지막 합계가 같다")
+    void waivedFeeAndReship(@Autowired com.shop.delivery.service.WaybillShortageService shortages) {
+        for (String outcome : List.of("모두 받음", "재발송 품절", "한 벌만 받음", "재발송 없이 환불"))
+            for (String when : List.of("확정 전", "재발송 중", "끝난 뒤")) {
+                String c = outcome + ", 변심은 " + when;
+                roomForManyOrders();
+                List<Paid> o = waivedOrder(line(1, 1), line(2, 2));
+                Paid a = o.get(0), b = o.get(1);
+                clock.set(NOW);
+                assertThat(asWorker(() -> work.release(a.requestId())).done()).isTrue();
+                ShipmentRow s = asWorker(() -> work.createShipment(List.of(a.requestId())));
+                long w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(a.requestItemId(), 1), new PackLine(b.requestItemId(), 2)), "MEDIUM")).waybillId();
+                asWorker(() -> { work.verifyPack(w, "BARCODE_SCAN"); return null; });
+                assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+                clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+                asWorker(() -> completion.markDelivered(w, LocalDateTime.of(2026, 12, 7, 10, 0), "택배사 조회 화면 문 앞 배달"));
+                long pa = itemPaymentAmt(a.orderItemId()), pb = itemPaymentAmt(b.orderItemId());
+
+                if (when.equals("확정 전")) assertThat(changeOfMind(a).waivedDeliveryFeeDeductedAmt()).as(c).isEqualTo(3000);
+                missing(shortages, b.requestItemId(), 2, "WAREHOUSE_OMISSION");
+                boolean reships = !outcome.equals("재발송 없이 환불");
+                var rs = reships ? asWorker(() -> shortages.requestMissingReship(w, List.of(new com.shop.delivery.service.WaybillShortageService.ReshipInput(b.requestItemId(), 2)))) : null;
+                if (when.equals("재발송 중")) assertThat(changeOfMind(a).waivedDeliveryFeeDeductedAmt()).as(c + ": 아직 판매자 잘못으로 끝나지 않음").isEqualTo(3000);
+                if (!when.equals("끝난 뒤")) {
+                    assertThat(refunded(a)).as(c).isEqualTo(pa - 3000);
+                    explained(a);
+                }
+
+                long back = 0;   // 못 받아 돌려주는 상품 값
+                if (!reships) { refundMissing(shortages, b.requestItemId(), 2); back = pb; }
+                else {
+                    long item = rs.shipmentRequestItemIds().getFirst(), req = rs.shipmentRequestId();
+                    if (outcome.equals("재발송 품절")) {
+                        assertThat(asWorker(() -> work.reportPickShortage(item, 2, notice())).done()).isTrue();
+                        assertThat(refunded(a)).as(c + ": 재발송이 닫힌 것만으로는 돌려주지 않음").isEqualTo(when.equals("끝난 뒤") ? 0 : pa - 3000);
+                        refundMissing(shortages, b.requestItemId(), 2);
+                        back = pb;
+                    } else {
+                        clock.set(LocalDateTime.of(2026, 12, 8, 9, 0));
+                        assertThat(asWorker(() -> work.release(req)).done()).isTrue();
+                        ShipmentRow rsh = asWorker(() -> work.createShipment(List.of(req)));
+                        long rw = asWorker(() -> work.issueWaybill(rsh.shipmentId, List.of(new PackLine(item, 2)), "SMALL")).waybillId();
+                        asWorker(() -> { work.verifyPack(rw, "BARCODE_SCAN"); return null; });
+                        assertThat(asWorker(() -> work.dispatch(rsh.shipmentId)).done()).isTrue();
+                        clock.set(LocalDateTime.of(2026, 12, 9, 12, 0));
+                        asWorker(() -> completion.markDelivered(rw, LocalDateTime.of(2026, 12, 9, 10, 0), "택배사 조회 화면 문 앞 배달"));
+                        if (outcome.equals("한 벌만 받음")) {
+                            missing(shortages, item, 1, "COURIER_PARTIAL_LOSS");
+                            refundMissing(shortages, item, 1);
+                            back = Math.floorDiv(pb, 2L);
+                        }
+                    }
+                }
+                long fee = back == 0 ? 3000 : 0;
+                if (when.equals("끝난 뒤")) assertThat(changeOfMind(a).waivedDeliveryFeeDeductedAmt()).as(c).isEqualTo(fee);
+                assertThat(refunded(a)).as(c).isEqualTo(pa + back - fee);
+                explained(a);
+            }
+    }
+
     @Test
     @DisplayName("관리자가 대신 접수한 판매자 잘못 반품은 배송 완료 뒤 3개월까지, 단순 변심과 고객 화면은 7일 그대로 (결정 대기 35번 A)")
     void sellerFaultWithinThreeMonths() {
