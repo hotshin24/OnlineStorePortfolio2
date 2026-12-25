@@ -114,7 +114,7 @@ public class CouponIssueService {
         List<Granted> out = new ArrayList<>();
         for (String no : new LinkedHashSet<>(memberNos)) out.add(grantOne(adminId, policyId, requestKey, no, reason.strip()));
         long issued = out.stream().filter(g -> "ISSUED".equals(g.resultCd())).count();
-        actions.writeWithReason(adminId, "CREATE", DiscountPolicyService.MENU, ip,
+        actions.writeWithReason(adminId, "CREATE", DiscountPolicyService.COUPON_MENU, ip,
                 "{\"policyNo\":\"" + policyNo + "\",\"requestKey\":\"" + requestKey + "\",\"requested\":" + out.size() + ",\"issued\":" + issued + "}", reason.strip(), now());
         return out;
     }

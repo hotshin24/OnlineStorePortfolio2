@@ -196,6 +196,8 @@ class CouponPolicyTest {
         assertThat(mine).containsEntry("revokeRequest", null).doesNotContainEntry("update", null);
         assertThat(policies.withActions(policies.detail(no), 7, all).actions()).containsEntry("approve", null);
         assertThat(policies.withActions(policies.detail(no), 7, List.of("PRM_DISCOUNT_POLICY:READ")).actions()).isEmpty();
+        assertThat(policies.withActions(policies.detail(no), 7, List.of("PRM_DISCOUNT_POLICY:WRITE")).actions()).containsKey("stop").doesNotContainKeys("grant", "stopAndRevoke");   // AD-61 A
+        assertThat(policies.withActions(policies.detail(no), 1, List.of("PRM_DISCOUNT_POLICY:WRITE", "PRM_MEMBER_COUPON:WRITE", "PRM_MEMBER_COUPON:APPROVE")).actions()).containsKeys("grant", "stopAndRevoke");
         assertThatThrownBy(() -> as(7, () -> policies.approve(7, no, 9, null, null))).isInstanceOf(RowVersionConflictException.class);
 
         clock.set(START.plusMinutes(1));   // 승인 전에는 시작 시각이 지나도 쓸 수 없다
@@ -549,6 +551,78 @@ class CouponPolicyTest {
         enter(3, "FIRSTA", 1);
         enter(3, "FIRSTB");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE MEMBER_ID = 3 AND COUPON_STATUS_CD = 'AVAILABLE' AND MEMBER_COUPON_ID > ?", Integer.class, maxCoupon)).isEqualTo(3);
+    }
+
+    // ---------------------------------------------------------------- 권한 (AD-61 A)
+
+    @Autowired com.shop.notification.vendor.FakeNotificationVendorClient sms;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder passwords;
+    @Autowired com.shop.common.crypto.FieldCipher cipher;
+
+    @Test
+    @DisplayName("HTTP 권한: MD는 지급까지, 회수와 이미 준 쿠폰까지 거두는 중지는 최고 관리자만. 창고 담당은 조회도 403. 거절된 요청은 아무것도 바꾸지 않고 된 작업만 회원 쿠폰 메뉴로 기록된다")
+    void couponPermissions() throws Exception {
+        String cols = "ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
+        var admins = jdbc.queryForList("SELECT " + cols + " FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7, 21)");
+        java.util.Map<String, String> logs = java.util.Map.of("SYS_PII_ACCESS_LOG", "PII_ACCESS_LOG_ID", "SYS_ADMIN_SESSION", "ADMIN_SESSION_ID", "SYS_VERIFICATION_CODE", "VERIFICATION_CODE_ID",
+                "SYS_NOTIFICATION_SEND", "NOTIFICATION_SEND_ID");
+        java.util.Map<String, Long> max = new java.util.HashMap<>();
+        logs.forEach((tb, id) -> max.put(tb, jdbc.queryForObject("SELECT COALESCE(MAX(" + id + "), 0) FROM " + tb, Long.class)));
+        try {
+            for (long id : new long[]{1, 7, 21})
+                jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
+                        passwords.encode("Coupon-Test-1!"), cipher.encrypt(phone(id)), id);
+            String no = create(code("PERM").build()).policy().discountPolicyNo;
+            clock.set(START);
+            var kim = login("md.kim", 7);
+            var root = login("admin.root", 1);
+            var wh = login("wh.ich", 21);
+            String grants = "/api/admin/discount-policies/" + no + "/grants", stop = "/api/admin/discount-policies/" + no + "/stop";
+            String body = "{\"requestKey\": \"" + UUID.randomUUID() + "\", \"memberNos\": [\"" + memberNo(3) + "\"], \"reason\": \"시험\"}";
+            send(wh, "/api/admin/discount-policies/" + no + "/grants", body, 403);
+            mvc.perform(wh.apply(get("/api/admin/member-coupons").param("policyNo", no)).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isForbidden());
+            assertThat(count("PRM_MEMBER_COUPON")).isZero();
+            send(kim, grants, body, 200);
+            mvc.perform(kim.apply(get("/api/admin/member-coupons").param("policyNo", no)).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isOk()).andExpect(jsonPath("$.totalCnt").value(1));
+            long id = jdbc.queryForObject("SELECT MAX(MEMBER_COUPON_ID) FROM PRM_MEMBER_COUPON", Long.class);
+            String revoke = "/api/admin/member-coupons/" + id + "/revoke", why = "{\"rowVer\": 0, \"reason\": \"잘못 줌\"}";
+            send(kim, revoke, why, 403);
+            send(kim, stop, "{\"rowVer\": 0, \"reasonCd\": \"OTHER\", \"revokeIssued\": true}", 403);
+            assertThat(state(id)).isEqualTo("AVAILABLE0");
+            assertThat(policies.detail(no).policy().useYn).isEqualTo("Y");
+            send(root, revoke, why, 204);
+            assertThat(state(id)).isEqualTo("REVOKED1");
+            send(kim, stop, "{\"rowVer\": 0, \"reasonCd\": \"OTHER\", \"revokeIssued\": false}", 200);   // 거두지 않는 중지는 할인 정책 쓰기로 된다
+            assertThat(jdbc.queryForList("SELECT CONCAT(ADMIN_USER_ID, ' ', ACTION_TYPE_CD, ' ', SCREEN_FUNCTION_CD) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID",
+                    String.class, maxLog)).endsWith("7 CREATE PRM_MEMBER_COUPON", "1 STATUS_CHANGE PRM_MEMBER_COUPON", "7 STATUS_CHANGE PRM_DISCOUNT_POLICY").noneMatch(l -> l.startsWith("21 "));
+        } finally {
+            clock.set(NOW);
+            for (var r : admins) jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ?, LAST_LOGIN_AT = ?,"
+                    + " LAST_AUTHENTICATION_FAILED_AT = ?, UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?", r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"),
+                    r.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), r.get("LAST_LOGIN_AT"), r.get("LAST_AUTHENTICATION_FAILED_AT"), r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"),
+                    r.get("ADMIN_USER_ID"));
+            for (String tb : List.of("SYS_PII_ACCESS_LOG", "SYS_NOTIFICATION_SEND", "SYS_VERIFICATION_CODE", "SYS_ADMIN_SESSION")) jdbc.update("DELETE FROM " + tb + " WHERE " + logs.get(tb) + " > ?", max.get(tb));
+        }
+    }
+
+    private void send(java.util.function.UnaryOperator<org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder> who, String url, String body, int expected) throws Exception {
+        var r = mvc.perform(who.apply(post(url)).contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse();
+        assertThat(r.getStatus()).as(url + " " + r.getContentAsString()).isEqualTo(expected);
+        if (expected == 403) assertThat(r.getContentAsString()).contains("ADMIN_PERMISSION_DENIED");
+    }
+
+    private static String phone(long id) { return String.format("0109000%04d", id); }
+
+    private java.util.function.UnaryOperator<org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder> login(String loginId, long adminId) throws Exception {
+        var r = mvc.perform(post("/api/admin/auth/login").contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{\"loginId\": \"" + loginId + "\", \"password\": \"Coupon-Test-1!\"}")).andReturn().getResponse();
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+        var session = r.getCookie("SHOP_ADMIN_SESSION");
+        var csrf = r.getCookie("SHOP_ADMIN_CSRF");
+        java.util.function.UnaryOperator<org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder> with = b -> b.cookie(session, csrf).header("X-CSRF-Token", csrf.getValue());
+        mvc.perform(with.apply(post("/api/admin/auth/mfa")).contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{\"code\": \"" + sms.lastCode(phone(adminId)) + "\"}"))
+                .andExpect(status().isNoContent());
+        return with;
     }
 
     // ---------------------------------------------------------------- 캠페인

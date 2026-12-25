@@ -41,7 +41,8 @@ import java.util.Set;
 @Service
 public class DiscountPolicyService {
 
-    static final String MENU = "PRM_DISCOUNT_POLICY";
+    /** 회원 쿠폰의 지급(WRITE)과 회수(APPROVE)는 할인 정책과 권한이 다르다 (AD-61 A) */
+    static final String MENU = "PRM_DISCOUNT_POLICY", COUPON_MENU = "PRM_MEMBER_COUPON";
     static final Set<String> COUPON_TYPES = Set.of("PRODUCT_COUPON", "CART_COUPON", "DELIVERY_FEE_COUPON");
     private static final Set<String> STOP_REASONS = Set.of("PLANNED_END", "INPUT_ERROR", "OTHER");
     private static final Set<String> REJECTION_REASONS = Set.of("DISCOUNT_TOO_HIGH", "COST_TOO_HIGH", "TARGET_INAPPROPRIATE", "INSUFFICIENT_BASIS", "OTHER");
@@ -113,8 +114,9 @@ public class DiscountPolicyService {
             m.put("change", changeBlocked(p, pending, now));
             m.put("revokeRequest", decideBlocked(p, pending, adminId, "REVOKED", involved, now));
             m.put("stop", stopBlocked(p));
-            m.put("grant", CouponIssueService.isOpen(p, now) ? null : "지금 발급할 수 있는 정책이 아닙니다.");
+            if (permissions.contains(COUPON_MENU + ":APPROVE")) m.put("stopAndRevoke", COUPON_TYPES.contains(p.discountPolicyTypeCd) ? stopBlocked(p) : "쿠폰이 아닌 할인에는 회수할 쿠폰이 없습니다.");
         }
+        if (permissions.contains(COUPON_MENU + ":WRITE")) m.put("grant", CouponIssueService.isOpen(p, now) ? null : "지금 발급할 수 있는 정책이 아닙니다.");
         if (permissions.contains(MENU + ":APPROVE")) {
             m.put("approve", decideBlocked(p, pending, adminId, "APPROVED", involved, now));
             m.put("reject", decideBlocked(p, pending, adminId, "REJECTED", involved, now));
