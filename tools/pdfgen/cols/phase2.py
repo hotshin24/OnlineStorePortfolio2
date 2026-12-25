@@ -192,7 +192,7 @@ _p2(X, 34, 'C-319 A, C-329 A', [
  ('결제수단', [{'n': 'PAYMENT_METHOD_CD', 'cons': 'CK (테이블 수준)', 'desc': '저장할 수 있는 카드와 간편결제만 받는다 (C-329 A). 공통코드는 `PAYMENT_METHOD` 그룹.'}, 'CARD_COMPANY_CD', _cd2('CARD_TYPE_CD', '저장 카드 종류 코드', 'Saved Card Type Code', '신용, 체크, 모름. 체크카드는 할부를 막는다.', 'Y', 20), {'n': 'MASKED_CARD_NO', 'cons': 'CK (테이블 수준)', 'desc': 'PG가 가려서 준 번호 그대로. `*`가 없으면 저장되지 않는다 (CK).'}, 'PAYMENT_METHOD_ALIAS_NM',
    ('CONSENT_ID', '저장 동의 식별 번호', 'Storage Consent Identifier', ID, 'Y', '', 'FK → `MBR_CONSENT`', '카드를 저장할 때 받은 동의 `PAYMENT_METHOD_STORAGE`의 행. 언제 어떤 약관에 동의했는지의 근거.')]),
  ('사용·실패', [_ts2('LAST_USED_AT', '마지막 사용 일시', 'Last Used At'), _n2('CONSECUTIVE_FAILURE_CNT', '연속 실패 횟수', 'Consecutive Failure Count', '성공하면 0. 잔액 부족처럼 일시적인 실패는 횟수와 사유만 남기고 카드는 계속 쓸 수 있다.'), _ts2('LAST_FAILED_AT', '마지막 실패 일시', 'Last Failed At', ck='CK (테이블 수준)'),
-   _cd2('LAST_FAILURE_REASON_CD', '마지막 실패 사유 코드', 'Last Failure Reason Code', '결제의 실패 사유 그룹 `PAYMENT_FAILURE_REASON` 값.', 'Y', ck='CK (테이블 수준)')]),
+   _cd2('LAST_FAILURE_REASON_CD', '마지막 실패 사유 코드', 'Last Failure Reason Code', '결제의 실패 사유 그룹 `PAYMENT_FAILURE_REASON` 값.', 'Y', 40, ck='CK (테이블 수준)')]),
  ('빌링키 삭제 재시도', [_ts2('DELETION_REQUESTED_AT', '삭제 요청 일시', 'Deletion Requested At', ck='CK (테이블 수준)'), _cd2('DELETION_REASON_CD', '삭제 사유 코드', 'Deletion Reason Code', '회원 요청, 탈퇴, 계정 병합, 카드 해지.', 'Y', ck='CK (값 목록), CK (테이블 수준)'),
    'BILLING_KEY_DELETION_RETRY_CNT', 'LAST_BILLING_KEY_DELETION_ATTEMPTED_AT', _ts2('NEXT_DELETION_RETRY_AT', '다음 해지 시도 예정 일시', 'Next Deletion Retry At', '배치가 고를 행.', ck='IX'), ('ROW_VER', '행 버전', 'Row Version', 'BIGINT', 'N', '0', 'CK (>= 0)', '결제와 삭제가 겹치는 것을 막는다.')])],
  [_ck2(X, 'PAYMENT_METHOD_CD', '저장할 수 있는 결제 수단은 카드와 간편결제 (C-329 A)', "PAYMENT_METHOD_CD IN ('CARD', 'EASY_PAY')"),

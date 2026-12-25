@@ -1075,7 +1075,7 @@ R['ORD_ORDER_ITEM_STATUS_HIST'] += [
 R['ORD_ORDER_ITEM_STATUS_HIST'].sort(key=lambda r: (r['ORDER_ITEM_ID'], r['AFTER_ORDER_ITEM_ROW_VER']))
 _ah = [i for i, r in enumerate(R['ORD_ORDER_ITEM_STATUS_HIST'], 1) if r['ORDER_ITEM_ID'] == 9 and r['AFTER_STATUS_CD'] == 'DELIVERED']
 R['ORD_ORDER_ITEM_STATUS_HIST'][-1]['AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID'] = _ah[0]  # 자동 확정 기준 = 바로 앞 배송 완료 행 (OC-302 A)
-R['ORD_ORDER_FREEBIE'] = [dict(ORDER_ID=1, FREEBIE_ITEM_ID=901, FREEBIE_QTY=1, PROMOTION_ID=301,
+R['ORD_ORDER_FREEBIE'] = [dict(ORDER_ID=1, FREEBIE_ITEM_ID=901, FREEBIE_QTY=1, FREEBIE_UNIT_VALUE_AMT=15000, PROMOTION_ID=301,
                               FREEBIE_STOCK_ID=1, FREEBIE_RESERVATION_STATUS_CD='SHIPPED', FREEBIE_RESERVATION_CHANGED_AT='2026-11-11 17:20:00')]  # 사은품 현재고 1 출고 (주문 OC-362 A·OC-363 A, 재고 원장 출고 시각)
 # 주문 1:1 테이블 (2026-12-01 OC-130 B, OC-136 A, OC-139 A, OC-228 C): 위 주문 행에 적은 값을 주문 상세·회원 주문 상세·비회원 주문 상세·주문 부가 정보 행으로 옮긴다.
 # 유입 정보(OC-136 A)와 사은품(OC-139 A)은 먼저 주문 행에 합친 뒤 나눈다. 회원·비회원 상세는 GUEST_ORDER_YN으로 한쪽만 만든다 (OC-229 A)
