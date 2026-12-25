@@ -1,4 +1,5 @@
 # 장애 시험을 GitHub에서 (14번, 2026-12-25). 이 가지에 올릴 때만 돈다. main에는 넣지 않는다.
+# 25일 10시 47분~59분에 RESTART, PG_SILENT, DB_CUT을 돌려 통과했다(실행 51703395405). 다시 돌리려면 matrix에 이름을 적는다.
 # 자료가 맞는지와 만료 시각만 보는 시험이다. 응답 시간을 견주는 시험(MODEL_DOWN, AI_FLOOD, 관제 부담)은 맥북에서만 한다.
 # 비밀 값, 유료 AI, 실제 결제 없음. 모델과 결제사는 우리가 만든 가짜 서버다.
 name: chaos
@@ -14,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["RESTART", "PG_SILENT", "DB_CUT"]
+        what: ["MODEL_ERRORS"]
     env:
       TZ: Asia/Seoul
       CHAOS_WHERE: "GitHub 리눅스 한 대"
