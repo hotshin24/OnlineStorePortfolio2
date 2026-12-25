@@ -726,6 +726,21 @@ class AiRunDbTest {
 
     private static Map<?, ?> meetingOf(Map<String, Object> r) { return AiRunStore.JSON.convertValue(((Map<?, ?>) r.get("answer")).get("meeting"), Map.class); }
 
+    @Test
+    @DisplayName("대안의 금액: 총괄이 할인 계산을 실제로 부를 수 있고, 정가로 파는 상품이면 할인율이 클수록 재고가 모두 팔린 금액이 작다")
+    void sellOutAmount() {
+        com.shop.ai.tool.AiToolGate.Outcome ten = as(root, () -> engine.gate().call(root, engine.reads(), "simulate_product", Map.of("styleNo", "MW26FWCT001", "discountRt", 10, "qtyChangeRt", 0))),
+                forty = as(root, () -> engine.gate().call(root, engine.reads(), "simulate_product", Map.of("styleNo", "MW26FWCT001", "discountRt", 40, "qtyChangeRt", 0)));
+        assertThat(ten.ok()).as(String.valueOf(ten)).isTrue();
+        assertThat(ten.summary().get("listPrice")).isInstanceOf(Number.class);
+        Map<String, Object> a = ten.rows().getFirst(), b = forty.rows().getFirst();
+        assertThat(((Number) a.get("stockLimitedAmt")).longValue()).isGreaterThan(((Number) b.get("stockLimitedAmt")).longValue());
+        long list = ((Number) ten.summary().get("listPrice")).longValue();
+        boolean full = ((List<?>) a.get("newPrices")).stream().allMatch(x -> ((Number) ((Map<?, ?>) x).get("currentPrice")).longValue() == list);
+        assertThat(MeetingFacts.sellOut(ten)).as("정가로 팔지 않는 색이 있으면 말하지 않는다").isEqualTo(full ? (Long) ((Number) a.get("stockLimitedAmt")).longValue() : null);
+        assertThat(as(root, () -> engine.gate().call(root, engine.reads(), "price_requests", Map.of("approval", "PENDING", "limit", 20))).ok()).isTrue();
+    }
+
     private static String scoped(String scope, String... agents) { return plan(agents).replaceFirst("\\{", "{\"scope\":\"" + scope + "\","); }
 
     @Test

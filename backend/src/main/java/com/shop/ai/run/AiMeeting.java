@@ -300,9 +300,7 @@ class AiMeeting {
     private Long sellOut(AiSubject.Admin me, Numbered own, String styleNo, java.math.BigDecimal rate, long until, BooleanSupplier canceled) throws InterruptedException {
         if (rate.stripTrailingZeros().scale() > 0) return null;
         com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "simulate_product", Map.of("styleNo", styleNo, "discountRt", rate.intValue(), "qtyChangeRt", 0), until, canceled);
-        if (o == null || o.rows().isEmpty() || !(o.summary().get("listPrice") instanceof Number list) || !(o.rows().getFirst().get("stockLimitedAmt") instanceof Number amt) || !(o.rows().getFirst().get("newPrices") instanceof List<?> l) || l.isEmpty()) return null;
-        for (Object x : l) if (!(x instanceof Map<?, ?> m) || !(m.get("currentPrice") instanceof Number now) || now.longValue() != list.longValue()) return null;
-        return amt.longValue();
+        return o == null ? null : MeetingFacts.sellOut(o);
     }
 
     private com.shop.ai.tool.AiToolGate.Outcome read(AiSubject.Admin me, Numbered own, String tool, Map<String, Object> args, long until, BooleanSupplier canceled) throws InterruptedException {
