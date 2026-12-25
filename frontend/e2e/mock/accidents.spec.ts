@@ -299,9 +299,10 @@ test("회수 사고: 분실을 인정받으면 고객 환불까지 이어진다�
   expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations.map((v) => v.id)).toEqual([]);
 });
 
+const waiting = { approvalRequestId: 12, typeCd: "REDUCED_SETTLEMENT", agreedAmt: 50000, requestedByNm: "김물류", requestedAt: "2026-12-25T13:00:00", stale: false };
 test("기다리는 승인 요청이 있으면 저장하기 전에 무효가 된다고 알리고, 막지는 않는다", async ({ page }) => {
   let stale = false;
-  await setup(page, WRITE, () => ({ ...decided, approvals: { pending: { requestId: 12, stale } } }));
+  await setup(page, WRITE, () => ({ ...decided, approvals: { claimMaxAmt: 68000, claim: false, close: false, pending: { ...waiting, stale } } }));
   await open(page);
   const note = dialog(page).getByText("저장하면 기다리는 승인 요청이 무효가 됩니다.");
   for (const n of ["담당·일정 고치기", "받은 금액", "결정 고치기", "끝내기"]) {
@@ -315,6 +316,145 @@ test("기다리는 승인 요청이 있으면 저장하기 전에 무효가 된�
   await btn(page, "받은 금액").click();
   await expect(dialog(page).getByText("지금까지 받은 합계를 적습니다.")).toBeVisible();
   await expect(note, "이미 무효인 요청").toHaveCount(0);
+});
+
+
+// ---- 승인 요청과 승인 대기 목록 (사고승인-1 B, DC-281 A, 사고승인화면-1 A). 자기 승인·동시 승인·무효는 백엔드(16번)의 실제 MySQL 시험이 본다
+const need = { claimMaxAmt: 80000, claim: false, close: true, pending: null };
+const pdf = (name = "합의서.pdf", size = 2048) => ({ name, mimeType: "application/pdf", buffer: Buffer.concat([Buffer.from("%PDF-"), Buffer.alloc(size)]) });
+const reqRow = { ACCIDENT_APPROVAL_REQUEST_ID: 12, KIND: "shipment", ACCIDENT_ID: 5, TRACKING_NO: "600000000041", WAREHOUSE_ID: 1, ACCIDENT_TYPE_CD: "DAMAGE", ACCIDENT_STATUS_CD: "COMPENSATION_DECIDED", APPROVAL_TYPE_CD: "REDUCED_SETTLEMENT", APPROVAL_STATUS_CD: "PENDING",
+  MAX_CLAIM_AMT: 80000, CURRENT_CLAIM_AMT: 80000, AGREED_AMT: 50000, REDUCED_AMT: 30000, ACCIDENT_CLOSE_REASON_CD: "SETTLEMENT_CONFIRMED", REQUEST_REASON_CN: "포장이 약했다는 점을 인정함", REQUESTED_BY_ADMIN_USER_ID: 7, REQUESTED_BY_ADMIN_NM: "김물류", REQUESTED_AT: "2026-12-24T09:00:00", ROW_VER: 0, STALE_YN: "N" };
+const APPROVER = [...WRITE, "DLV_SHIPMENT:APPROVE"], CAN = { APPROVE: null, REJECT: null, WITHDRAW: "요청한 사람만 거둘 수 있습니다." };
+async function approvals(page: Page, perms: string[], row = () => reqRow as Record<string, unknown>, actions: Record<string, string | null> = CAN, reply?: () => [unknown, number]) {
+  const s = await setup(page, perms), posts: { path: string; body: unknown }[] = [], asked: URL[] = [];
+  await page.route(/\/api\/admin\/accident-approvals/, async (r) => {
+    const q = r.request(), u = new URL(q.url()), tail = u.pathname.replace("/api/admin/accident-approvals", "");
+    if (q.method() === "POST") {
+      posts.push({ path: tail, body: q.postDataJSON() });
+      const [b, st] = reply?.() ?? [{ approvalRequestId: 12, statusCd: "APPROVED", reason: null, rowVersion: 1 }, 200];
+      return json(r, b, st);
+    }
+    if (tail === "/pending-count") return json(r, { pendingCnt: 1 });
+    if (tail.includes("/evidence/")) return r.fulfill({ status: 200, contentType: "application/pdf", headers: { "Content-Disposition": 'attachment; filename="approval-12-1.pdf"' }, body: "%PDF-" });
+    if (tail === "") { asked.push(u); return json(r, { page: 1, size: 50, totalCnt: 1, items: [row()] }); }
+    return json(r, { request: row(), evidence: [{ n: 1, type: "PDF", size: 245760 }], actions });
+  });
+  return { ...s, posts, asked };
+}
+const openRequest = (page: Page) => page.goto(`${ADMIN}/delivery-accidents/approvals?id=12`);
+
+test("승인 요청: 덜 받고 끝내면 사유와 증빙을 붙여 요청만 보내고, 사고가 끝났다고 하지 않는다", async ({ page }) => {
+  let body = "";
+  await setup(page, WRITE, () => ({ ...decided, accident: { ...decided.accident, compensationReceivedAmt: 50000 }, closeReasons: ["REJECTION_ACCEPTED"], approvals: need }));
+  await page.route("**/approval-requests", (r) => { body = r.request().postDataBuffer()!.toString("utf8"); return json(r, { approvalRequestId: 12, statusCd: "PENDING", reason: null, rowVersion: 0 }, 201); });
+  await open(page);
+  await btn(page, "끝내기").click();
+  const d = dialog(page), ok = d.getByRole("button", { name: "승인 요청", exact: true });
+  await expect(d.getByText("청구한 80,000원보다 적은 50,000원만 받고 끝내려면 다른 관리자의 승인이 필요합니다.")).toBeVisible();
+  await expect(d).toContainText("30,000원");   // 줄어드는 금액
+  await choose(page, "끝내는 까닭 (필수)", "거절을 받아들임");
+  await d.getByRole("textbox", { name: /요청 사유/ }).fill("포장이 약했다는 점을 인정함");
+  await expect(ok, "증빙이 없으면 보내지 않음").toBeDisabled();
+  await d.getByLabel("증빙 파일").setInputFiles([pdf(), pdf("큰파일.pdf", 11 * 1024 * 1024)]);
+  await expect(d.getByText("10MB보다 큰 파일이 있습니다: 큰파일.pdf")).toBeVisible();
+  await expect(ok).toBeDisabled();
+  await d.getByRole("button", { name: "큰파일.pdf 빼기" }).click();
+  await ok.click();
+  await expect(page.getByRole("status").filter({ hasText: "승인을 요청했습니다." })).toContainText("지금은 사고의 금액과 상태가 그대로입니다.");
+  await expect(page.getByRole("link", { name: "사고 승인에서 보기" })).toHaveAttribute("href", "/delivery-accidents/approvals?id=12");
+  await expect(page.getByText("사고를 끝냈습니다.")).toHaveCount(0);
+  const j = JSON.parse(body.match(/\{.*\}/)![0]);
+  expect(j).toMatchObject({ typeCd: "REDUCED_SETTLEMENT", amount: 50000, closeReasonCd: "REJECTION_ACCEPTED", reason: "포장이 약했다는 점을 인정함", rowVersion: 3 });
+  expect(j.requestKey).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test("청구액 고치기: 가장 크게 청구한 금액보다 낮을 때만 승인을 요청하고, 아니면 바로 저장한다", async ({ page }) => {
+  const { sent } = await setup(page, WRITE, () => ({ ...claimed, actions: { ...claimed.actions, CHANGE_CLAIM: null }, approvals: { ...need, close: false } }));
+  await open(page);
+  await btn(page, "청구액 고치기").click();
+  const amount = dialog(page).getByRole("textbox", { name: "새 청구액 (필수, 원)" });
+  await amount.fill("79,999");
+  await expect(dialog(page).getByRole("button", { name: "승인 요청", exact: true })).toBeDisabled();
+  await expect(dialog(page).getByText("청구한 80,000원보다 낮추려면 다른 관리자의 승인이 필요합니다.")).toBeVisible();
+  await amount.fill("80,000");
+  await dialog(page).getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByText("청구액을 80,000원으로 고쳤습니다.")).toBeVisible();
+  expect(sent).toEqual([{ method: "PUT", path: "/shipment/5/claim", body: { amount: 80000, rowVersion: 3 } }]);
+});
+
+test("승인 목록: 배송 화면의 탭이고 기다리는 것부터 묻는다. 고르면 옆에 상세가 열린다", async ({ page }) => {
+  const { asked } = await approvals(page, APPROVER);
+  await page.goto(`${ADMIN}/delivery-accidents/approvals`);
+  const tabs = page.getByRole("navigation", { name: "배송 화면" });
+  await expect(tabs.getByRole("link", { name: /사고 승인/ })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "배송 사고" })).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "승인 요청 표" }).getByRole("row", { name: /#12/ })).toContainText("30,000원");
+  expect(asked[0].searchParams.get("statusCd")).toBe("PENDING");
+  await page.getByRole("link", { name: "#12", exact: true }).click();
+  const box = page.getByRole("region", { name: "요청 상세" });
+  await expect(box).toContainText("포장이 약했다는 점을 인정함");
+  await expect(box).toContainText("승인액을 모두 받음");   // 끝내는 까닭까지 보고 승인한다 (DC-282 A)
+  const down = page.waitForEvent("download");
+  await box.getByRole("button", { name: "증빙 1 받기" }).click();
+  expect((await down).suggestedFilename()).toBe("approval-12-1.pdf");
+});
+
+test("승인: 결정은 한 번만 보내고 행 버전을 함께 보낸다. 반려는 까닭이 있어야 한다", async ({ page }) => {
+  let row: Record<string, unknown> = reqRow;
+  const { posts } = await approvals(page, APPROVER, () => row, CAN, () => { row = { ...reqRow, APPROVAL_STATUS_CD: "APPROVED", DECIDED_BY_ADMIN_NM: "정하윤", DECIDED_AT: "2026-12-25T13:30:00" }; return [{ approvalRequestId: 12, statusCd: "APPROVED", reason: null, rowVersion: 1 }, 200]; });
+  await openRequest(page);
+  await btn(page, "반려").click();
+  await expect(dialog(page).getByRole("button", { name: "반려", exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await btn(page, "승인").click();
+  await expect(dialog(page).getByText("승인한 뒤에는 되돌릴 수 없습니다.")).toBeVisible();
+  await dialog(page).getByRole("button", { name: "승인하고 저장" }).dblclick();
+  await expect(page.getByText("승인했습니다. 사고에 저장됐습니다.")).toBeVisible();
+  expect(posts).toEqual([{ path: "/12/approve", body: { reason: null, rowVersion: 0 } }]);
+  await expect(btn(page, "승인")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "요청 상세" })).toContainText("정하윤");
+});
+
+test("승인: 사고가 바뀐 요청은 미리 알리고, 무효가 되면 승인했다고 하지 않는다", async ({ page }) => {
+  await approvals(page, APPROVER, () => ({ ...reqRow, STALE_YN: "Y" }), CAN, () => [{ approvalRequestId: 12, statusCd: "INVALIDATED", reason: "요청한 뒤 사고가 바뀌었습니다.", rowVersion: 1 }, 200]);
+  await openRequest(page);
+  await expect(page.getByText("승인하면 무효가 되고 다시 요청해야 합니다.")).toBeVisible();
+  await btn(page, "승인").click();
+  await dialog(page).getByRole("button", { name: "승인하고 저장" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "요청이 무효가 되었습니다." })).toBeVisible();
+  await expect(page.getByText("사고에 저장됐습니다.")).toHaveCount(0);
+});
+
+test("승인: 내가 요청한 것은 승인할 수 없고 거두기만 한다. 다른 사람이 먼저 결정했으면 쓴 글을 남긴다", async ({ page }) => {
+  const why = "내가 요청한 것은 승인하거나 반려할 수 없습니다.";
+  const { posts } = await approvals(page, APPROVER, undefined, { APPROVE: why, REJECT: why, WITHDRAW: null }, () => [{ code: "CONFLICT", detail: "이미 결정한 요청입니다." }, 409]);
+  await openRequest(page);
+  await expect(btn(page, "승인")).toBeDisabled();
+  await expect(btn(page, "승인")).toHaveAccessibleDescription(new RegExp(why));
+  await btn(page, "요청 철회").click();
+  await dialog(page).getByRole("textbox").fill("금액을 다시 봄");
+  await dialog(page).getByRole("button", { name: "철회", exact: true }).click();
+  await expect(dialog(page).getByRole("alert")).toContainText("이미 결정한 요청입니다.");
+  await expect(dialog(page).getByRole("textbox")).toHaveValue("금액을 다시 봄");
+  expect(posts).toHaveLength(1);
+});
+
+test("승인: 승인 권한이 없으면 증빙을 열 단추가 없고 까닭을 보인다", async ({ page }) => {
+  await approvals(page, WRITE, undefined, { APPROVE: "승인 권한이 없습니다.", REJECT: "승인 권한이 없습니다.", WITHDRAW: "요청한 사람만 거둘 수 있습니다." });
+  await openRequest(page);
+  await expect(page.getByText("증빙은 승인 권한이 있는 관리자와 요청한 관리자만 볼 수 있습니다.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /증빙 1/ })).toHaveCount(0);
+  await expect(btn(page, "승인")).toBeDisabled();
+});
+
+test("승인 화면: 접근성과 좁은 화면", async ({ page }) => {
+  await approvals(page, APPROVER);
+  await openRequest(page);
+  await expect(btn(page, "승인")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
+  await btn(page, "승인").click();
+  expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
 });
 
 for (const [name, path] of [["목록", "/delivery-accidents"], ["상세", "/delivery-accidents/shipment/5"]] as const)

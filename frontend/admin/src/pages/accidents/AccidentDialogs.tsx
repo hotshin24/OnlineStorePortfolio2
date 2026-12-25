@@ -2,10 +2,11 @@ import { useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MemoField, SelectField } from "../../components/ui/DialogParts";
 import { FormDialog } from "../../components/ui/FormDialog";
+import { InfoList } from "../../components/ui/InfoList";
 import { ACCIDENT_CLOSE_REASON, ACCIDENT_DECISION, ACCIDENT_METHOD, ACCIDENT_TYPE } from "../../config/codes";
 import {
-  acceptAccident, accidentItemName, at, changeAccidentType, claimAccident, closeAccident, CONTENT_MAX, decideAccident, editAccident, fetchAccidentAdmins, isLinked, linkAccidentItems, objectAccident, receiveAccident, requestSupplement, stampAccident, useAccidentAction, wonOf,
-  type AccidentDetail, type AccidentKind,
+  acceptAccident, accidentItemName, APPROVAL_TEXT_MAX, askApproval, at, changeAccidentType, changeClaim, claimAccident, closeAccident, CONTENT_MAX, decideAccident, editAccident, EVIDENCE_BYTES, EVIDENCE_MAX, fetchAccidentAdmins, isLinked, linkAccidentItems, objectAccident, receiveAccident, requestSupplement, stampAccident, useAccidentAction, wonOf,
+  type AccidentDetail, type AccidentKind, type ApprovalAsk,
 } from "../../lib/accidents";
 import { errorText } from "../../lib/errors";
 import { num, won } from "../../lib/format";
@@ -14,7 +15,8 @@ import styles from "../../components/ui/Page.module.css";
 import own from "./Accidents.module.css";
 
 // 배송 사고 처리 창 (13번, 태그 트리 05 2-4). 행 버전은 늘 지금 읽은 상세의 것을 보낸다: 409 뒤 상세를 다시 읽으면 창과 쓴 글은 그대로 두고 새 버전으로 다시 보낼 수 있다.
-type Props = { kind: AccidentKind; detail: AccidentDetail; onClose: () => void; onDone: (text: string) => void };
+/** requestId를 주면 상세가 "사고 승인에서 보기" 링크를 함께 보인다 */
+type Props = { kind: AccidentKind; detail: AccidentDetail; onClose: () => void; onDone: (text: string, requestId?: number) => void };
 /** 사고의 처리 창. 사고를 고치면 기다리는 승인 요청이 무효가 되므로 저장하기 전에 알린다 (막지는 않음, 16번 계약) */
 function AccidentForm({ detail, children, ...dialogProps }: ComponentProps<typeof FormDialog> & { detail: AccidentDetail }) {
   const waiting = detail.approvals?.pending;
@@ -23,6 +25,88 @@ function AccidentForm({ detail, children, ...dialogProps }: ComponentProps<typeo
       {waiting && !waiting.stale && <p className={form.alert} role="note">저장하면 기다리는 승인 요청이 무효가 됩니다. 승인이 필요하면 다시 요청해야 합니다.</p>}
       {children}
     </FormDialog>
+  );
+}
+
+const ASKED = "승인을 요청했습니다. 승인되면 저장됩니다. 지금은 사고의 금액과 상태가 그대로입니다.";
+
+/** 승인 요청의 사유와 증빙. 중복 방지 키는 창을 열 때 한 번 만든다: 같은 창에서 다시 눌러도 요청이 둘이 되지 않는다 */
+function useAsk({ kind, detail, onDone }: Props, body: () => Omit<ApprovalAsk, "reason" | "requestKey" | "rowVersion">) {
+  const [key] = useState(() => crypto.randomUUID());
+  const [reason, setReason] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const m = useAccidentAction(() => askApproval(kind, detail.accident.accidentId, { ...body(), reason: reason.trim(), requestKey: key, rowVersion: detail.accident.rowVer }, files), (r) => onDone(ASKED, r.approvalRequestId));
+  const ok = reason.trim() !== "" && files.length > 0 && files.length <= EVIDENCE_MAX && files.every((f) => f.size <= EVIDENCE_BYTES);
+  return { m, ok, reason, setReason, files, setFiles };
+}
+function AskFields({ ask, lead, max, agreed }: { ask: ReturnType<typeof useAsk>; lead: string; max?: number; agreed: number | null }) {
+  const { files, setFiles } = ask, big = files.filter((f) => f.size > EVIDENCE_BYTES);
+  return (
+    <>
+      <p className={form.notice} role="note">{lead}</p>
+      {max !== undefined && agreed !== null && <InfoList rows={[["가장 크게 청구한 금액", won(max)], ["합의 금액", won(agreed)], ["줄어드는 금액", won(max - agreed)]]} />}
+      <MemoField label="요청 사유 (필수)" value={ask.reason} onChange={ask.setReason} maxLength={APPROVAL_TEXT_MAX} />
+      <fieldset className={own.items}>
+        <legend className={form.small}>증빙 (1~{EVIDENCE_MAX}개, 필수)</legend>
+        <input className={form.control} type="file" multiple accept=".pdf,.jpg,.jpeg,.png" aria-label="증빙 파일" onChange={(e) => {
+          const add = [...(e.target.files ?? [])];
+          setFiles((x) => [...x, ...add]);
+          e.target.value = "";   // 뺀 파일을 다시 고를 수 있게
+        }} />
+        {files.map((f, n) => (
+          <div key={n} className={styles.rowTools}>
+            <span>{f.name} · {num(Math.ceil(f.size / 1024))}KB</span>
+            <button type="button" className={styles.toolSmall} aria-label={`${f.name} 빼기`} onClick={() => setFiles((x) => x.filter((_, i) => i !== n))}>빼기</button>
+          </div>
+        ))}
+        {files.length > EVIDENCE_MAX && <p className={form.small} role="status">{EVIDENCE_MAX}개까지입니다. {files.length - EVIDENCE_MAX}개를 빼 주세요.</p>}
+        {big.length > 0 && <p className={form.small} role="status">10MB보다 큰 파일이 있습니다: {big.map((f) => f.name).join(", ")}</p>}
+        <p className={form.small}>PDF, JPEG, PNG. 하나에 10MB까지. 고객의 이름, 연락처, 주소가 보이지 않는 파일만 올리세요.</p>
+      </fieldset>
+    </>
+  );
+}
+const WonField = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
+  <label className={form.field}>
+    <span>{label}</span>
+    <input className={form.control} inputMode="numeric" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} />
+  </label>
+);
+
+/** 청구액 고치기. 가장 크게 청구한 금액보다 낮추면 승인을 요청한다 (조금씩 나눠 낮춰도 마찬가지, 서버가 다시 본다) */
+export function ChangeClaimDialog(props: Props) {
+  const { kind, detail, onClose, onDone } = props, a = detail.accident, now = a.compensationClaimAmt ?? 0, max = Math.max(now, detail.approvals?.claimMaxAmt ?? 0);
+  const [amount, setAmount] = useState("");
+  const v = wonOf(amount), low = v !== null && v < max;
+  const direct = useAccidentAction(() => changeClaim(kind, a.accidentId, { amount: v!, rowVersion: a.rowVer }), () => onDone(`청구액을 ${won(v)}으로 고쳤습니다.`));
+  const ask = useAsk(props, () => ({ typeCd: "CLAIM_AMOUNT_REDUCTION", amount: v! }));
+  const m = low ? ask.m : direct;
+  return (
+    <AccidentForm detail={detail} id="accident-change-claim" title="청구액 고치기" okText={low ? "승인 요청" : "저장"} ok={v !== null && v > 0 && v !== now && (!low || ask.ok)} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+      <p className={styles.lead}>지금 청구액 <b>{won(now)}</b> · 가장 크게 청구한 금액 <b>{won(max)}</b></p>
+      <WonField label="새 청구액 (필수, 원)" value={amount} onChange={setAmount} />
+      {low && v > 0 && <AskFields ask={ask} max={max} agreed={v} lead={`청구한 ${won(max)}보다 낮추려면 다른 관리자의 승인이 필요합니다.`} />}
+    </AccidentForm>
+  );
+}
+
+/** 끝난 사고에서 상품을 되찾았을 때. 승인해도 돈이 나가지 않고 돌려줄 금액만 정해진다 (DC-280 A) */
+export function RepaymentDialog(props: Props) {
+  const { detail, onClose } = props, got = detail.accident.compensationReceivedAmt ?? 0;
+  const [amount, setAmount] = useState("");
+  const [day, setDay] = useState("");
+  const [condition, setCondition] = useState("");
+  const v = wonOf(amount), over = v !== null && v > got;
+  const ask = useAsk(props, () => ({ typeCd: "COMPENSATION_REPAYMENT", amount: v!, recoveredDt: day, recoveredItemCondition: condition.trim() }));
+  return (
+    <AccidentForm detail={detail} id="accident-repayment" title="배상금 돌려주기 요청" okText="승인 요청" ok={v !== null && v > 0 && !over && day !== "" && condition.trim() !== "" && ask.ok} busy={ask.m.isPending} error={ask.m.error} onClose={onClose} onSubmit={() => ask.m.mutate(undefined)}>
+      <p className={styles.lead}>받은 배상금 <b>{won(got)}</b>. 이미 돌려주기로 한 금액이 있으면 그만큼 뺀 금액까지만 됩니다.</p>
+      <DateField label="상품을 되찾은 날 (필수)" value={day} onChange={setDay} />
+      <MemoField label="되찾은 상품의 상태 (필수)" value={condition} onChange={setCondition} maxLength={APPROVAL_TEXT_MAX} />
+      <WonField label="돌려줄 금액 (필수, 원)" value={amount} onChange={setAmount} />
+      {over && <p className={form.small} role="status">받은 배상금보다 많습니다.</p>}
+      <AskFields ask={ask} agreed={null} lead="다른 관리자의 승인이 필요합니다. 승인하면 돌려줄 금액이 정해지고, 돈을 보내는 일은 이 화면이 하지 않습니다." />
+    </AccidentForm>
   );
 }
 
@@ -142,22 +226,28 @@ export function AcceptDialog({ kind, detail, onClose, onDone }: Props) {
   );
 }
 
-export function ClaimDialog({ kind, detail, onClose, onDone }: Props) {
+/** 같은 박스에서 이미 배상을 받았으면 청구에도 승인이 든다. 그때는 승인한 때가 청구한 때가 되어 일시와 받을 방법을 묻지 않는다 */
+export function ClaimDialog(props: Props) {
+  const { kind, detail, onClose, onDone } = props, again = !!detail.approvals?.claim;
   const [amount, setAmount] = useState("");
   const [when, setWhen] = useState("");
   const [method, setMethod] = useState("");
   const v = wonOf(amount), limit = detail.remainingLimitAmt, over = v !== null && v > limit;
-  const m = useAccidentAction(() => claimAccident(kind, detail.accident.accidentId, { amount: v!, at: at(when), expectedMethodCd: method || null, rowVersion: detail.accident.rowVer }), () => onDone(`${won(v)}을 청구한 것으로 적었습니다.`));
+  const ask = useAsk(props, () => ({ typeCd: "DUPLICATE_CLAIM", amount: v! }));
+  const direct = useAccidentAction(() => claimAccident(kind, detail.accident.accidentId, { amount: v!, at: at(when), expectedMethodCd: method || null, rowVersion: detail.accident.rowVer }), () => onDone(`${won(v)}을 청구한 것으로 적었습니다.`));
+  const m = again ? ask.m : direct;
   return (
-    <AccidentForm detail={detail} id="accident-claim" title="배상 청구" okText="청구" ok={v !== null && v > 0 && !over && when !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <AccidentForm detail={detail} id="accident-claim" title="배상 청구" okText={again ? "승인 요청" : "청구"} ok={v !== null && v > 0 && !over && (again ? ask.ok : when !== "")} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>청구할 수 있는 금액 <b>{won(limit)}</b></p>
       <label className={form.field}>
         <span>청구액 (필수, 원)</span>
         <input className={form.control} inputMode="numeric" autoComplete="off" value={amount} aria-invalid={over || undefined} aria-describedby={over ? "accident-claim-over" : undefined} onChange={(e) => setAmount(e.target.value)} />
       </label>
       {over && <p id="accident-claim-over" className={form.small} role="status">청구할 수 있는 금액보다 많습니다.</p>}
-      <DateTimeField label="청구 일시 (필수)" value={when} onChange={setWhen} />
-      <SelectField label="받을 방법" value={method} onChange={setMethod} list={ACCIDENT_METHOD} empty="아직 모름" />
+      {again ? <AskFields ask={ask} agreed={null} lead="같은 박스에서 이미 배상을 받아, 다시 청구하려면 다른 관리자의 승인이 필요합니다. 승인한 때가 청구한 때로 적힙니다." /> : <>
+        <DateTimeField label="청구 일시 (필수)" value={when} onChange={setWhen} />
+        <SelectField label="받을 방법" value={method} onChange={setMethod} list={ACCIDENT_METHOD} empty="아직 모름" />
+      </>}
     </AccidentForm>
   );
 }
@@ -238,17 +328,22 @@ export function ReceiveDialog({ kind, detail, onClose, onDone }: Props) {
   );
 }
 
-export function CloseDialog({ kind, detail, onClose, onDone }: Props) {
+/** 청구한 금액보다 덜 받고 끝내면 승인을 요청한다. 합의 금액은 지금까지 받은 금액이다 */
+export function CloseDialog(props: Props) {
+  const { kind, detail, onClose, onDone } = props, need = !!detail.approvals?.close, got = detail.accident.compensationReceivedAmt ?? 0;
   const [reason, setReason] = useState("");
   const [memo, setMemo] = useState("");
   const list = ACCIDENT_CLOSE_REASON.filter(([v]) => detail.closeReasons.includes(v));
-  const ok = list.some(([v]) => v === reason) && memo.trim() !== "";
-  const m = useAccidentAction(() => closeAccident(kind, detail.accident.accidentId, { reasonCd: reason, reasonDesc: memo.trim(), rowVersion: detail.accident.rowVer }), () => onDone("사고를 끝냈습니다."));
+  const chosen = list.some(([v]) => v === reason);
+  const ask = useAsk(props, () => ({ typeCd: reason === "CLAIM_WITHDRAWN" && got === 0 ? "CLAIM_WITHDRAWAL" : "REDUCED_SETTLEMENT", amount: got, closeReasonCd: reason }));
+  const direct = useAccidentAction(() => closeAccident(kind, detail.accident.accidentId, { reasonCd: reason, reasonDesc: memo.trim(), rowVersion: detail.accident.rowVer }), () => onDone("사고를 끝냈습니다."));
+  const m = need ? ask.m : direct;
   return (
-    <AccidentForm detail={detail} id="accident-close" title="끝내기" okText="되돌릴 수 없게 끝내기" ok={ok} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
-      <p className={styles.lead}>끝내면 다시 열 수 없습니다.</p>
+    <AccidentForm detail={detail} id="accident-close" title="끝내기" okText={need ? "승인 요청" : "되돌릴 수 없게 끝내기"} ok={chosen && (need ? ask.ok : memo.trim() !== "")} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+      <p className={styles.lead}>{need ? "승인되면 사고가 끝나고 다시 열 수 없습니다." : "끝내면 다시 열 수 없습니다."}</p>
       <SelectField label="끝내는 까닭 (필수)" value={reason} onChange={setReason} list={list} empty="고르세요" />
-      <MemoField label="설명 (필수)" value={memo} onChange={setMemo} maxLength={REASON_MAX} />
+      {need ? <AskFields ask={ask} max={detail.approvals!.claimMaxAmt} agreed={got} lead={`청구한 ${won(detail.approvals!.claimMaxAmt)}보다 적은 ${won(got)}만 받고 끝내려면 다른 관리자의 승인이 필요합니다. 더 받은 돈이 있으면 "받은 금액"을 먼저 적으세요.`} />
+        : <MemoField label="설명 (필수)" value={memo} onChange={setMemo} maxLength={REASON_MAX} />}
     </AccidentForm>
   );
 }

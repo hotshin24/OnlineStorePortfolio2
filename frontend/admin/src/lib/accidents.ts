@@ -1,4 +1,4 @@
-import { adminCall } from "./api";
+import { adminCall, adminDownload } from "./api";
 import type { Row } from "./orders";
 import { useSafeAction } from "./useSafeAction";
 
@@ -25,8 +25,10 @@ export type AccidentLine = {
 /** 값이 null이면 지금 할 수 있고 글이면 막힌 까닭. 칸이 없으면 모르는 처리라 단추를 두지 않는다 */
 export type AccidentActions = Record<string, string | null>;
 export type AccidentDetail = { accident: Accident; box: AccidentBox; lines: AccidentLine[]; pastAccidents: Accident[]; history: Row[]; remainingLimitAmt: number; actions: AccidentActions; closeReasons: string[]; pickupRequestIds?: number[];
-  /** 기다리는 승인 요청 (DC-281 A). stale이면 이미 사고가 바뀌어 승인할 수 없는 요청이다 */
-  approvals?: { pending?: { requestId: number; stale: boolean } | null } };
+  approvals?: Approvals };
+/** 승인이 드는지와 기다리는 요청 (DC-281 A). claim이면 청구에, close면 끝내기에 승인이 든다. stale이면 이미 사고가 바뀌어 승인할 수 없는 요청이다 */
+export type Approvals = { claimMaxAmt: number; claim: boolean; close: boolean; pending?: PendingApproval | null };
+export type PendingApproval = { approvalRequestId: number; typeCd: string; agreedAmt: number; requestedByNm?: string | null; requestedAt: string; stale: boolean };
 export type AccidentBoxView = { box: AccidentBox; lines: AccidentLine[]; accidents: Accident[] };
 export type AccidentPage = { page: number; size: number; totalCnt: number; items: Row[] };
 export type Done = { accidentId: number; statusCd: string; rowVersion: number };
@@ -73,9 +75,39 @@ export const objectAccident = (kind: AccidentKind, id: number, b: { ground: stri
 export const receiveAccident = (kind: AccidentKind, id: number, b: { totalAmt: number; at: string; rowVersion: number }) => send(kind, `/${id}/received`, b, "PUT");
 export const closeAccident = (kind: AccidentKind, id: number, b: { reasonCd: string; reasonDesc: string; rowVersion: number }) => send(kind, `/${id}/close`, b);
 
+export const changeClaim = (kind: AccidentKind, id: number, b: { amount: number; rowVersion: number }) => send(kind, `/${id}/claim`, b, "PUT");
+
+// ---- 승인 요청 (DC-281 A). 요청만으로는 사고의 금액도 상태도 바뀌지 않는다
+export type ApprovalAsk = { typeCd: string; amount: number; closeReasonCd?: string; recoveredDt?: string; recoveredItemCondition?: string; reason: string; requestKey: string; rowVersion: number };
+/** reason은 무효이면 그 까닭 */
+export type ApprovalOutcome = { approvalRequestId: number; statusCd: string; reason?: string | null; rowVersion: number };
+export type ApprovalDetail = { request: Row; evidence: { n: number; type: string; size: number }[]; actions: Record<"APPROVE" | "REJECT" | "WITHDRAW", string | null> };
+export const APPROVAL_KEYS = ["statusCd", "typeCd", "kind", "requestedBy", "decidable", "page", "size"] as const;
+export const EVIDENCE_MAX = 5, EVIDENCE_BYTES = 10 * 1024 * 1024, APPROVAL_TEXT_MAX = 500;
+
+const approvalUrl = (tail = "") => `/api/admin/accident-approvals${tail}`;
+export function askApproval(kind: AccidentKind, id: number, b: ApprovalAsk, files: File[]): Promise<ApprovalOutcome> {
+  const f = new FormData();
+  f.append("request", new Blob([JSON.stringify(b)], { type: "application/json" }));
+  files.forEach((x) => f.append("files", x));
+  return adminCall(url(kind, `/${id}/approval-requests`), { method: "POST", body: f });
+}
+/** 상태 "전체"(ALL)는 화면의 값이라 빼고 보낸다 */
+export function fetchApprovals(q: URLSearchParams): Promise<AccidentPage> {
+  const p = new URLSearchParams(q);
+  if (p.get("statusCd") === "ALL") p.delete("statusCd");
+  return adminCall(approvalUrl(`?${p}`));
+}
+export const fetchApproval = (id: string): Promise<ApprovalDetail> => adminCall(approvalUrl(`/${encodeURIComponent(id)}`));
+export const fetchApprovalCount = (): Promise<{ pendingCnt: number }> => adminCall(approvalUrl("/pending-count"));
+export const downloadEvidence = (id: number, n: number) => adminDownload(approvalUrl(`/${id}/evidence/${n}`));
+export const decideApproval = (id: number, step: "approve" | "reject" | "withdraw", b: { reason: string | null; rowVersion: number }): Promise<ApprovalOutcome> =>
+  adminCall(approvalUrl(`/${id}/${step}`), { method: "POST", body: JSON.stringify(b) });
+export const approvalPath = (id: number | string) => `/delivery-accidents/approvals?id=${id}`;
+
 // 상품을 이으면 박스 줄의 행 버전도 바뀌어 출고·회수 상세를 함께 다시 읽는다
-const KEYS = ["accident", "accidents", "accidentBox", "shipment", "pickup"];
-export const useAccidentAction = <V,>(fn: (v: V) => Promise<Done>, onDone: (r: Done) => void) => useSafeAction(KEYS, fn, onDone);
+const KEYS = ["accident", "accidents", "accidentBox", "shipment", "pickup", "accidentApprovals", "accidentApproval", "accidentApprovalCount"];
+export const useAccidentAction = <V, R = Done>(fn: (v: V) => Promise<R>, onDone: (r: R) => void) => useSafeAction(KEYS, fn, onDone);
 
 export const accidentPath = (kind: AccidentKind, id: unknown) => `/delivery-accidents/${kind}/${id}`;
 
@@ -108,6 +140,9 @@ export function historyText(cn: unknown, wonText: (n: unknown) => string, dateTi
     default: return UNKNOWN_REASON;
   }
 }
+
+/** 승인을 적은 이력이면 그 요청의 번호 */
+export const historyRequest = (cn: unknown): string | null => (typeof cn === "string" && /"f":"ACCIDENT_(APPROVAL|REPAYMENT)\/2"/.test(cn) ? cn.match(/"req":(\d+)/)?.[1] ?? null : null);
 
 /** 서버가 센 남은 날을 글로 */
 export const daysLeftText = (n: unknown) => (typeof n !== "number" ? "" : n < 0 ? `${-n}일 지남` : n === 0 ? "오늘까지" : `${n}일 남음`);
