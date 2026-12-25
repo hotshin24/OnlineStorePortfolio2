@@ -336,4 +336,39 @@ class OutfitDbTest {
                 + cols.stream().map(c -> change.getOrDefault(c, "t." + c)).collect(Collectors.joining(", ")) + " FROM " + table + " t JOIN n WHERE " + where);
         assertThat(rows).as(table).isPositive();
     }
+
+    @Test
+    @DisplayName("빠르기: 고치기 전과 뒤를 같은 실행에서 번갈아 재고, 결과도 같은지 본다 (STB-162)")
+    void beforeAndAfter() {
+        var search = new com.shop.ai.search.ProductSearch(products);
+        var before = new com.shop.ai.outfit.OutfitToolsBefore(products, new com.shop.ai.outfit.OutfitsBefore(products, search)).sets();
+        var after = new com.shop.ai.outfit.OutfitTools(products, new com.shop.ai.outfit.Outfits(products, search)).sets();
+        int had = 5;
+        for (int size : new int[]{50, 200}) {
+            for (int i = 0; i < PARTS.size(); i++) grow(i, had, size - had);
+            had = size;
+            for (int parts : new int[]{2, 3}) for (String said : List.of("a men's outfit", "a men's outfit, no black", "a men's outfit, no black, no linen")) {
+                var call = new com.shop.ai.tool.AiTool.Call(null, Map.of("gender", "MALE", "parts", String.join(",", PARTS.subList(0, parts))), null, null, new com.shop.ai.tool.AiTool.Talk(said, null));
+                java.util.List<Long> was = new java.util.ArrayList<>(), now = new java.util.ArrayList<>();
+                int sets = 0;
+                for (int i = 0; i < 23; i++) {
+                    com.shop.ai.tool.AiTool.Rows a = null, b = null;
+                    for (int k = 0; k < 2; k++) {
+                        boolean old = (i + k) % 2 == 0;
+                        long t = System.nanoTime();
+                        var r = (old ? before : after).query().run(call);
+                        long ms = (System.nanoTime() - t) / 1_000_000;
+                        if (i >= 3) (old ? was : now).add(ms);
+                        if (old) a = r; else b = r;
+                    }
+                    assertThat(b.rows()).isEqualTo(a.rows());
+                    assertThat(b.summary()).isEqualTo(a.summary());
+                    sets = b.summary().get("sets") instanceof List<?> l ? l.size() : 0;
+                }
+                java.util.Collections.sort(was);
+                java.util.Collections.sort(now);
+                System.out.println("TIME 부위마다 " + size + "벌, 부위 " + parts + ", '" + said + "': 전 " + was.get(10) + "ms (최대 " + was.getLast() + "), 뒤 " + now.get(10) + "ms (최대 " + now.getLast() + "), 묶음 " + sets);
+            }
+        }
+    }
 }
