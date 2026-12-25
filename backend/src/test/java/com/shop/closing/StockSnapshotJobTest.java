@@ -59,7 +59,7 @@ class StockSnapshotJobTest {
     private void run(LocalDate base) { jdbc.update("CALL INV_SNAPSHOT_RUN('MANUAL', 1, ?, NULL)", base); }
     private Map<String, Object> lastRun() { return jdbc.queryForMap("SELECT r.* FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'INV_SNAPSHOT' ORDER BY r.BATCH_RUN_ID DESC LIMIT 1"); }
     private void forget() {   // 같은 기준 일자로 다시 돌리려고 앞 실행의 표시를 지운다
-        jdbc.update("UPDATE SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID SET r.BASE_DT = r.BASE_DT - INTERVAL 5 YEAR - INTERVAL r.BATCH_RUN_ID DAY WHERE j.JOB_CD = 'INV_SNAPSHOT'");
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = 'INV_SNAPSHOT')");
     }
     private int normal(long stock, LocalDate d) { return jdbc.queryForObject("SELECT NORMAL_QTY FROM INV_STOCK_SNAPSHOT WHERE STOCK_ID = ? AND SNAPSHOT_DT = ?", Integer.class, stock, d); }
     /** 다시 계산해도 값은 같다. 언제 다시 계산했는지(수정한 때와 사람)만 뺀다 */

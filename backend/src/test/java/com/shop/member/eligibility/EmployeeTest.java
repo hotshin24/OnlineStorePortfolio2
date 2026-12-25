@@ -385,7 +385,8 @@ class EmployeeTest {
         pg.prepareInquiry(key, r -> FakePgClient.cardApproval(new FakePgClient.Request(r.pgCd(), r.paymentKey(), r.orderId(), 351_820L), now.atZone(MovableClock.KST).toOffsetDateTime()));
         at(now.plusMinutes(3));
         paymentBatch.inquireUnknownApprovals();
-        assertThat(order(unknown)).containsEntry("ORDER_STATUS_CD", "PAID").containsEntry("HOLD_REASON_CD", "EMPLOYEE_ELIGIBILITY_REVIEW");
+        assertThat(order(unknown)).as("결제가 끝나면 출고 요청까지 만들어진다").containsEntry("ORDER_STATUS_CD", "SHIPMENT_REQUESTED").containsEntry("HOLD_YN", "Y").containsEntry("HOLD_REASON_CD", "EMPLOYEE_ELIGIBILITY_REVIEW");
+        assertThat(jdbc.queryForObject("SELECT MIN(ACTIVE_HOLD_CNT) FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Integer.class, unknown)).as("출고 요청도 함께 멈춘다").isEqualTo(1);
     }
 
     @Test
