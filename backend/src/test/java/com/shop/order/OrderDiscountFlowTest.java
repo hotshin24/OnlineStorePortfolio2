@@ -119,6 +119,7 @@ class OrderDiscountFlowTest {
     long maxLedgerId;
     long maxRunId;
     Map<String, Object> savedColor;
+    Map<String, Object> savedEmployee;
     List<Map<String, Object>> savedStock;
     List<Map<String, Object>> savedJobs;
 
@@ -133,6 +134,9 @@ class OrderDiscountFlowTest {
         maxExceptionId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_EXCEPTION_ID), 0) FROM INV_STOCK_EXCEPTION", Long.class);
         maxLedgerId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_LEDGER_ID), 0) FROM INV_STOCK_LEDGER", Long.class);
         maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
+        // 시험 자료의 회원 3은 임직원이다. 임직원 할인을 켠 시험이라 다른 할인의 금액이 달라지므로 이 시험 동안만 임직원이 아니게 한다. 임직원 할인은 새로 만든 회원으로 시험한다
+        savedEmployee = jdbc.queryForMap("SELECT EMPLOYEE_YN, EMPLOYEE_COMPANY_EMAIL_HASH FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = 3");
+        jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_YN = 'N', EMPLOYEE_COMPANY_EMAIL_HASH = NULL WHERE MEMBER_ID = 3");
         savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
         savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('MBR_WITHDRAWAL_BATCH', 'ORD_AUTO_PURCHASE_CONFIRM', 'PAY_REFUND_PROCESS', 'PAY_CANCEL_INQUIRY')");
@@ -145,6 +149,7 @@ class OrderDiscountFlowTest {
     @AfterEach
     void restore() {
         clock.set(NOW);
+        jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_YN = ?, EMPLOYEE_COMPANY_EMAIL_HASH = ? WHERE MEMBER_ID = 3", savedEmployee.get("EMPLOYEE_YN"), savedEmployee.get("EMPLOYEE_COMPANY_EMAIL_HASH"));
         jdbc.update("DELETE FROM PAY_POINT_LEDGER WHERE MEMBER_ID > ? OR ORDER_ID > ? ORDER BY POINT_LEDGER_ID DESC", maxMemberId, maxOrderId);
         jdbc.update("DELETE FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID > ?", maxCoupon);
         jdbc.update("UPDATE PRM_MEMBER_COUPON SET COUPON_STATUS_CD = 'AVAILABLE', RESERVED_ORDER_ID = NULL, RESERVED_AT = NULL, USED_ORDER_ID = NULL, USED_AT = NULL WHERE MEMBER_COUPON_ID > ?", maxCoupon);
@@ -428,6 +433,34 @@ class OrderDiscountFlowTest {
             assertThat(refunded(id)).isEqualTo(n == 1 ? 104_320 : 208_641);
             assertThat(state(cc)).isEqualTo(n == 1 ? "USED" : "AVAILABLE");
         }
+    }
+
+    @Autowired com.shop.delivery.service.WaybillShortageService shortages;
+
+    @Test
+    @DisplayName("보낸 두 벌을 모두 못 받아 한 벌씩 환불: 첫 벌에는 할인 예산만 절반 돌아오고, 둘째 벌에 쿠폰과 나머지 예산이 돌아온다. 환불 합계는 낸 금액과 같다")
+    void missingRefundReturnsCoupon() {
+        long p = policy(102, 5_000, null, 0, "Y");
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 15000 WHERE DISCOUNT_POLICY_ID = ?", p);
+        long cc = coupon(MEMBER, p);
+        List<OrderCreateRequest.Line> lines = List.of(line(4, 2, null));
+        long amount = quote(MEMBER, lines, cc, null).paymentAmt(), id = order(MEMBER, lines, cc, null, amount);
+        pay(MEMBER, id);
+        deliver(id, 2, 0);
+        Map<String, Object> box = jdbc.queryForMap("SELECT i.SHIPMENT_WAYBILL_ID, i.SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_WAYBILL_ITEM i JOIN DLV_SHIPMENT_REQUEST_ITEM q ON q.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID"
+                + " JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = q.SHIPMENT_REQUEST_ID WHERE r.ORDER_ID = ?", id);
+        long w = l(box.get("SHIPMENT_WAYBILL_ID")), it = l(box.get("SHIPMENT_REQUEST_ITEM_ID"));
+        asWorker(() -> shortages.confirm(w, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(it, 2, "COURIER_PARTIAL_LOSS", 0, null)), "고객 전화: 상자가 비어 있음"));
+        assertThat(state(cc)).isEqualTo("USED");
+        var asked = new com.shop.delivery.service.WaybillShortageService.CustomerRequest("PHONE", LocalDateTime.of(2026, 12, 7, 11, 0), "다시 받지 않고 환불");
+        for (int n = 1; n <= 2; n++) {
+            var q = asWorker(() -> shortages.quoteMissingRefund(w, it, 1));
+            asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(it, 1, q.rowVer(), q.refundAmt(), "문의 전화 12-07", asked), r -> {}));
+            assertThat(state(cc)).as(n + "벌째").isEqualTo(n == 1 ? "USED" : "AVAILABLE");
+            assertThat(money(p)).as(n + "벌째 예산").containsExactly(0L, n == 1 ? 2_500L : 0L);
+        }
+        assertThat(refunded(id)).isEqualTo(amount);
+        assertThat(checks.countCheck("COUPON_STATE")).isZero();
     }
 
     @Test
