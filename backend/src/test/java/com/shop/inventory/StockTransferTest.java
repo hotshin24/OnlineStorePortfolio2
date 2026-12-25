@@ -1022,7 +1022,7 @@ class StockTransferTest {
                         as(() -> transfers.correctArrival(id, ((Number) l.get("id")).longValue(), g1, d1, "다시 셈"));
                         good += g1 - g0; bad += d1 - d0; corrected++; log.add(200);
                     } catch (BusinessException e) {
-                        assertThat(e.code().name()).as(at + e.getMessage()).isIn("STOCK_NOT_ENOUGH", "TRANSFER_STATE_CONFLICT", "TRANSFER_QTY_EXCEEDED", "INVALID_REQUEST");
+                        assertThat(e.code().name()).as(at + e.getMessage()).isIn("STOCK_NOT_ENOUGH", "TRANSFER_STATE_CONFLICT", "TRANSFER_QTY_EXCEEDED", "TRANSFER_INPUT_INVALID");
                         refused++;
                     }
                 } else if (dice < 55 && lastKey != null) {
