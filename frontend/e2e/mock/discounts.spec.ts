@@ -334,6 +334,39 @@ test("캠페인: 상한 없는 할인이 있으면 예산 안이라고 하지 �
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
+test("쿠폰팩: 내가 넣은 구성은 확인할 수 없고, 쓰는 팩이 있으면 바꾼다는 확인을 받고 그 번호를 보낸다", async ({ page }) => {
+  await setup(page);
+  const pack = (no: string, o = {}) => ({ couponPackNo: no, couponPackTypeCd: "JOIN", managementNm: `가입 팩 ${no.at(-1)}`, customerDisplayNm: "Welcome", couponPackDesc: null, issueNotificationYn: "Y", responsibleAdminUserId: null, responsibleAdminNm: null, useYn: null, stopReasonCd: null, stopDetailDesc: null, stoppedAt: null, gradeCds: null, rowVer: 1, ...o });
+  const it = (id: number, o = {}) => ({ couponPackItemId: id, discountPolicyNo: NO, policyDisplayNm: `쿠폰 ${id}`, applyStartDt: "2026-12-26", applyEndDt: null, issueQty: 1, issueDelayDayCnt: 0, sortSn: id, registeredByAdminUserId: 9, registeredByAdminNm: "박서준", verifiedByAdminNm: null, verifiedAt: null, firstIssuedAt: null, stopReasonCd: null, stoppedAt: null, rowVer: 3, ...o });
+  const now = { pack: pack("CPK26120002"), items: [it(1, { registeredByAdminUserId: 1, registeredByAdminNm: "시험" }), it(2), it(3, { verifiedAt: "2026-12-25T10:00:00", verifiedByAdminNm: "김하늘", firstIssuedAt: "2026-12-25T11:00:00" })] };
+  const sent: Sent[] = [];
+  await page.route(/\/api\/admin\/coupon-packs/, async (r) => {
+    const q = r.request(), url = new URL(q.url()), path = url.pathname.replace("/api/admin/coupon-packs", "");
+    if (q.method() === "GET") return json(r, path ? now : url.searchParams.get("useYn") === "Y" ? [pack("CPK26120001", { useYn: "Y" })] : [now.pack]);
+    sent.push({ method: q.method(), path, body: q.postDataJSON() });
+    return json(r, now);
+  });
+  await page.goto(`${ADMIN}/coupon-packs`);
+  await btn(page, "가입 팩 2").click();
+  await expect(btn(page, "쿠폰 1 확인")).toHaveCount(0);
+  await expect(page.getByText(/다른 관리자가 확인해야 합니다/)).toBeVisible();
+  await expect(btn(page, "쿠폰 3 고치기")).toHaveCount(0);
+  await expect(btn(page, "쿠폰 3 종료일 앞당기기")).toBeVisible();
+  await btn(page, "쿠폰 2 확인").click();
+  await btn(page, "확인함").click();
+  await btn(page, "사용 시작").click();
+  const ok = dialog(page).getByRole("button", { name: "사용 시작" });
+  await expect(dialog(page).getByRole("checkbox", { name: /가입 팩 1/ })).toBeVisible();
+  await expect(ok).toBeDisabled();
+  await dialog(page).getByRole("checkbox").check();
+  await ok.click();
+  await expect(page.getByText("가입 팩 1을(를) 멈추고", { exact: false })).toBeVisible();
+  expect(sent).toEqual([{ method: "POST", path: "/CPK26120002/items/2/verify", body: { rowVer: 3 } }, { method: "POST", path: "/CPK26120002/start", body: { rowVer: 1, replacePackNo: "CPK26120001" } }]);
+  await page.evaluate(() => document.fonts.ready);
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
 test("중지: 준 쿠폰까지 거두려면 정책 번호를 따라 써야 한다", async ({ page }) => {
   const { sent } = await setup(page, ALL, () => running);
   await go(page, `/${NO}`);

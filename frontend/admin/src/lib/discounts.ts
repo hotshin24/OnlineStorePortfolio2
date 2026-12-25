@@ -198,3 +198,21 @@ export const saveCampaign = (c: Campaign | null, rowVer: number, f: CampaignForm
 export const setCampaignStatus = (no: string, rowVer: number, statusCd: string, reason: string) => send<CampaignDetail>("POST", `${CAMPAIGNS}/${no}/status`, { rowVer, statusCd, reason: reason.trim() || null });
 export const assignCampaign = (policyNo: string, rowVer: number, campaignNo: string | null) => send<void>("POST", `${CAMPAIGNS}/assign`, { policyNo, rowVer, campaignNo });
 export const useCampaignAction = <R,>(fn: () => Promise<R>, onDone: (r: R) => void) => useSafeAction<undefined, R>(["campaigns", "campaign", ...KEYS], fn, onDone);
+
+// ---- 쿠폰팩: 등급 월 쿠폰, 가입, 첫 구매 때 저절로 주는 쿠폰의 묶음 (서버 AdminCouponPackController 20번)
+
+export type CouponPack = { couponPackNo: string; couponPackTypeCd: string; managementNm: string; customerDisplayNm: string; couponPackDesc: string | null; issueNotificationYn: string; responsibleAdminUserId: number | null; responsibleAdminNm: string | null; useYn: string | null; stopReasonCd: string | null; stopDetailDesc: string | null; stoppedAt: string | null; gradeCds: string | null; rowVer: number };
+export type PackItem = {
+  couponPackItemId: number; discountPolicyNo: string; policyDisplayNm: string; applyStartDt: string; applyEndDt: string | null; issueQty: number; issueDelayDayCnt: number; sortSn: number; registeredByAdminUserId: number; registeredByAdminNm: string | null;
+  verifiedByAdminNm: string | null; verifiedAt: string | null; firstIssuedAt: string | null; stopReasonCd: string | null; stoppedAt: string | null; rowVer: number;
+};
+export type PackDetail = { pack: CouponPack; items: PackItem[] };
+export type PackInput = { typeCd: string; managementNm: string; customerDisplayNm: string; desc: string | null; issueNotification: boolean; responsibleAdminUserId: number | null };
+export type PackItemInput = { policyNo: string; applyStartDt: string; applyEndDt: string | null; issueQty: number; issueDelayDayCnt: number; sortSn: number };
+const PACKS = "/api/admin/coupon-packs";
+export const fetchPacks = (q: URLSearchParams): Promise<CouponPack[]> => adminCall(`${PACKS}?${q}`);
+export const fetchPack = (no: string): Promise<PackDetail> => adminCall(`${PACKS}/${encodeURIComponent(no)}`);
+export const savePack = (p: CouponPack | null, rowVer: number, b: PackInput) => (p ? send<PackDetail>("PUT", `${PACKS}/${p.couponPackNo}`, { rowVer, pack: b }) : send<PackDetail>("POST", PACKS, b));
+/** 팩과 구성의 나머지 처리: start, stop, delete, items, items/{id}/verify·shorten·stop */
+export const packCall = (no: string, path: string, body: object, method: "POST" | "PUT" = "POST") => send<PackDetail>(method, `${PACKS}/${no}/${path}`, body);
+export const usePackAction = <R,>(fn: () => Promise<R>, onDone: (r: R) => void) => useSafeAction<undefined, R>(["couponPacks", "couponPack"], fn, onDone);

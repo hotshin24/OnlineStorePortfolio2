@@ -68,6 +68,7 @@ import { FaqPage } from "./pages/inquiries/FaqPage";
 import { DiscountPolicyListPage } from "./pages/discounts/DiscountPolicyListPage";
 import { DiscountPolicyDetailPage } from "./pages/discounts/DiscountPolicyDetailPage";
 import { CampaignPage } from "./pages/discounts/CampaignPage";
+import { CouponPackPage } from "./pages/discounts/CouponPackPage";
 import { MemberCouponPage } from "./pages/discounts/MemberCouponPage";
 import { DiscountPolicyEditPage, DiscountPolicyNewPage } from "./pages/discounts/DiscountPolicyFormPage";
 import { ReviewListPage } from "./pages/reviews/ReviewListPage";
@@ -161,6 +162,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "discounts/:policyNo", element: <DiscountPolicyDetailPage /> },
     { path: "discounts/:policyNo/edit", element: <DiscountPolicyEditPage /> },
     { path: "campaigns", element: <CampaignPage /> },
+    { path: "coupon-packs", element: <CouponPackPage /> },
   ],
   PRM_MEMBER_COUPON: [{ path: "discounts/member-coupons", element: <MemberCouponPage /> }],
   PRM_EXHIBITION: [

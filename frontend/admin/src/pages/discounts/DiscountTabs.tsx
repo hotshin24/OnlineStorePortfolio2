@@ -11,6 +11,6 @@ export function DiscountTabs() {
   const policy = can(me, "PRM_DISCOUNT_POLICY");
   return <LinkTabs label="할인·쿠폰 화면" tabs={[
     ...(policy ? [{ to: "/discounts", text: "할인 정책" }] : []), ...(approver ? [{ to: "/discounts/approvals", text: "결재", count: waiting.data?.totalCnt }] : []),
-    ...(can(me, "PRM_MEMBER_COUPON") ? [{ to: "/discounts/member-coupons", text: "회원 쿠폰" }] : []), ...(policy ? [{ to: "/campaigns", text: "캠페인" }] : []),
+    ...(can(me, "PRM_MEMBER_COUPON") ? [{ to: "/discounts/member-coupons", text: "회원 쿠폰" }] : []), ...(policy ? [{ to: "/coupon-packs", text: "쿠폰팩" }, { to: "/campaigns", text: "캠페인" }] : []),
   ]} />;
 }
