@@ -137,3 +137,21 @@ test("공지: 반려하면 까닭이 보이고, 고쳐 승인하면 고객에게
   await shot(page, "공지-목록");
   await md.context().close();
 });
+
+test("공지를 두 사람이 함께 고치면 뒤에 저장한 사람은 확인해야 덮어쓴다", async ({ page, admin }) => {
+  const t = `둘이 고침 ${Math.random().toString(36).slice(2, 8)}`;
+  const input = { type: "GENERAL", title: t, body: "처음", topFixed: false, startAt: `${at(DAY)}:00` };
+  const n = await admin.call<{ noticeId: number; rowVersion: number }>("POST", "/api/admin/notices", input);
+  await page.goto(`/notices/${n.noticeId}/edit`);
+  await page.getByRole("textbox", { name: /^본문/ }).fill("화면에서 쓴 것");
+  await admin.call("PUT", `/api/admin/notices/${n.noticeId}`, { ...input, body: "다른 사람이 먼저 쓴 것", rowVersion: n.rowVersion });
+  await press(page, "저장");
+  await expect(page.getByText("다른 관리자가 먼저 고쳤습니다.", { exact: false })).toBeVisible();
+  const body = async () => (await admin.call<{ body: string }>("GET", `/api/admin/notices/${n.noticeId}`)).body;
+  expect(await body()).toBe("다른 사람이 먼저 쓴 것");
+  await expect(page.getByRole("textbox", { name: /^본문/ })).toHaveValue("화면에서 쓴 것");
+  await page.getByRole("button", { name: /^확인했고/ }).click();
+  await press(page, "저장");
+  await expect(page).toHaveURL(/\/notices\/\d+$/);
+  expect(await body()).toBe("화면에서 쓴 것");
+});
