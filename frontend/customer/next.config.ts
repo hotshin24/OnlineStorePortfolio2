@@ -12,7 +12,10 @@ const nextConfig = (phase: string): NextConfig => ({
   ...(phase === "phase-production-server" ? {} : {
     env: {
       CHECKED_SITE_URL: resolveSiteUrl(process.env, phase === PHASE_PRODUCTION_BUILD),
-      // 상품평 스위치 (21번): 값이 없어도 언제나 박는다. 빠지면 서버와 브라우저가 다르게 그린다 (STB-91)
+      // 값이 없을 때도 "off"를 박아 넣는다. 비워 두면 서버는 띄울 때의 값, 브라우저는 빌드할 때의 값으로 그려 화면이 어긋난다 (React 오류 418)
+      NEXT_PUBLIC_AI_ASSISTANT: process.env.NEXT_PUBLIC_AI_ASSISTANT || "off",
+      NEXT_PUBLIC_AI_VOICE: process.env.NEXT_PUBLIC_AI_VOICE || "off",
+      // 상품평 스위치 (21번): 위와 같은 까닭으로 언제나 박는다
       NEXT_PUBLIC_REVIEWS: process.env.NEXT_PUBLIC_REVIEWS || "off",
       NEXT_PUBLIC_COUPONS: process.env.NEXT_PUBLIC_COUPONS || "off", // 고객 쿠폰함 (IM-1358 A)
     },

@@ -186,7 +186,8 @@ POLICY_LATE = [('ORDER_POLICY', 'BASE_DELIVERY_FEE'), ('ORDER_POLICY', 'RETURN_D
                ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_SUPPLEMENT_ALERT_DAYS'), ('DELIVERY_POLICY', 'ACCIDENT_LIABILITY_ALERT_DAYS'),  # 이 3개는 2026-12-12 CM-39 A
                ('PAYMENT_POLICY', 'MONITOR_BACKLOG_MINUTES'), ('PAYMENT_POLICY', 'MONITOR_BACKLOG_COUNT'),  # 이 2개는 2026-12-13 결제 PYC-217 A
                ('PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_INTERVAL'),  # 2026-12-19 결제 PYC-226 A
-               ('PAYMENT_POLICY', 'PAYMENT_FAILURE_IP_LIMIT')]  # 2026-12-19 구현 IM-874 A
+               ('PAYMENT_POLICY', 'PAYMENT_FAILURE_IP_LIMIT'),  # 2026-12-19 구현 IM-874 A
+               ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_PERIOD'), ('DELIVERY_POLICY', 'COMPENSATION_DUE_PERIOD'), ('DELIVERY_POLICY', 'COURIER_LIABILITY_PERIOD')]  # 이 3개는 2026-12-24 배송 DC-242 A
 POLICY_GROUPS = [
  ('ORDER_POLICY', '주문 정책 기준값', 'Order Policy Threshold', 'ORD', [
   _p('CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '90', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
@@ -259,7 +260,7 @@ POLICY_GROUPS = [
  ('DELIVERY_POLICY', '배송 정책 기준값', 'Delivery Policy Threshold', 'DLV', [
   _p('SHIP_CUTOFF_TIME', '당일 출고 마감 시각', 'Same-Day Shipping Cutoff Time', '14:00', 'TIME_OF_DAY', ['DLV_SHIPMENT_REQUEST'], '세부 1-10, DC-49 A, WC-4 A, CM-46 A', '창고 행에 두지 않음 (WC-4 A). [확인 필요: 택배사 계약 집화 시각]'),
   _p('DECLARED_VALUE_THRESHOLD', '신고 가액 기준 금액', 'Declared Value Threshold', '500000', 'KRW', ['DLV_SHIPMENT_WAYBILL'], 'DC-10 B', '넘는 박스만 신고 가액'),
-  _p('PICKUP_RETRY_MAX', '회수 재접수 한도', 'Pickup Retry Max', '', 'COUNT', ['DLV_PICKUP_REQUEST'], 'DC-22 A, DC-93 A'),
+  _p('PICKUP_RETRY_MAX', '회수 재접수 한도', 'Pickup Retry Max', '2', 'COUNT', ['DLV_PICKUP_REQUEST'], 'DC-22 A, DC-93 A, DC-267 A', '회수 실패 뒤 다시 접수한 횟수만 센다. 처음 접수까지 3번. 응답을 못 받아 다시 보낸 것은 세지 않는다 (DC-267 A)'),
   _p('SHIP_DUE_APPROACHING_HOURS', '출고 기한 임박 시간', 'Ship Due Approaching Hours', '24', 'HOUR', ['DLV_SHIPMENT_REQUEST'], 'DC-25 A, CM-47 A', '출고 기한까지 이 시간 이하로 남은 미출고 출고 요청을 출고 기한 임박(예외 사유 SHIP_DUE_APPROACHING)으로 표시한다 (DC-25 A, CM-47 A)'),
   _p('TRACKING_STALLED_HOURS', '추적 멈춤 시간', 'Tracking Stalled Hours', '', 'HOUR', ['DLV_SHIPMENT_WAYBILL'], '세부 4-10', '배송 추적은 2차', ph='2차'),
   _p('DISPATCH_STALLED_HOURS', '출발 대기 정체 시간', 'Dispatch Stalled Hours', '24', 'HOUR', ['DLV_SHIPMENT'], 'DC-121 A, CM-48 A', '출발 대기 상태가 이 시간을 넘은 출고를 출발 대기 정체로 목록과 홈에 표시한다 (CM-48 A, 구현 IM-800 A)'),
@@ -269,6 +270,9 @@ POLICY_GROUPS = [
   _p('ACCIDENT_NOTICE_ALERT_DAYS', '배송 사고 통지 기한 알림 일수', 'Accident Notice Deadline Alert Days', '3', 'DAY', ['DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT'], 'DC-221 A, CM-39 A', '택배사 통지 기한이 이 일수 안이면 알림. 제안값 [예]', ex=True, ph='2차'),
   _p('ACCIDENT_SUPPLEMENT_ALERT_DAYS', '배송 사고 보완 기한 알림 일수', 'Accident Supplement Deadline Alert Days', '2', 'DAY', ['DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT'], 'DC-221 A, CM-39 A', '보완 제출 기한이 이 일수 안이면 알림. 제안값 [예]', ex=True, ph='2차'),
   _p('ACCIDENT_LIABILITY_ALERT_DAYS', '배송 사고 책임 소멸 알림 일수', 'Accident Liability Expiry Alert Days', '30', 'DAY', ['DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT'], 'DC-221 A, CM-39 A', '책임 소멸일이 이 일수 안이면 알림. 제안값 [예]', ex=True, ph='2차'),
+  _p('ACCIDENT_NOTICE_PERIOD', '배송 사고 통지 기간', 'Accident Notice Period', '14', 'DAY', ['DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT'], 'DC-242 A', '일부 멸실·훼손의 통지 기한 = 기산 일자 + 이 일수. 가정한 값이다. 택배 표준약관(2020-06-05)의 숫자를 참고했고 우리 계약으로 확인한 값이 아니다. 이미 등록한 사고의 날짜는 바뀌지 않는다', ph='2차'),
+  _p('COMPENSATION_DUE_PERIOD', '택배사 우선 배상 기간', 'Compensation Due Period', '30', 'DAY', ['DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT'], 'DC-242 A', '배상 기한 = 서류 제출일 + 이 일수. 가정한 값이다. 택배 표준약관(2020-06-05)의 숫자를 참고했고 우리 계약으로 확인한 값이 아니다. 이미 등록한 사고의 날짜는 바뀌지 않는다', ph='2차'),
+  _p('COURIER_LIABILITY_PERIOD', '택배사 책임 소멸 기간', 'Courier Liability Period', '12', 'MONTH', ['DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT'], 'DC-242 A', '책임 소멸 일자 = 기산 일자 + 이 개월 수. 가정한 값이다. 택배 표준약관(2020-06-05)의 숫자를 참고했고 우리 계약으로 확인한 값이 아니다. 이미 등록한 사고의 날짜는 바뀌지 않는다', ph='2차'),
  ]),
  ('STOCK_POLICY', '재고 정책 기준값', 'Stock Policy Threshold', 'INV', [
   _p('REORDER_LEAD_DAYS_SALE', '판매 상품 리오더 입고 기간', 'Reorder Inbound Window (Sale)', '30', 'DAY', ['INV_STOCK'], 'IC-20 B', '판매 상품 리오더 기준을 계산할 때 쓰는 입고 소요 기간 (IC-20 B, CM-51 A)', ex=True),
