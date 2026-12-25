@@ -1,4 +1,5 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { howToRead } from "../../../admin/src/lib/readAloud";
 import { expect, test } from "../../lib/adminFixtures";
 import { ADMIN, ADMIN_STATE } from "../../lib/env";
@@ -45,6 +46,23 @@ const fakeVoice = () => {
   });
 };
 
+/** 1차는 넷, "재고가 이렇게…"로 이어 물으면 가격과 재고 둘만 다시 부르는 가짜 총괄 */
+const twoRounds = (styleNo: string, lines: object[]) => [lines[0], { agent: "OPERATIONS_MEETING", contains: "재고가 이렇게", delayMs: 1500, tools: [], reply: { parts: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"].map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }, ...lines.slice(1)];
+
+// 사람이 실제 마이크로 해 볼 자료를 만든다 (scripts/show-hacds.sh). 시험이 아니다
+if ((process.env.AI_L2 ?? "").includes("HACDSREADY"))
+  test("실제 마이크로 해 볼 준비", async ({ admin }) => {
+    test.setTimeout(240_000);
+    for (const [job, t] of [["SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_MEMBER"], ["PRD_SALES_AGGREGATE", "PRD_SKU_SALES_DAILY_STAT"]] as const) {
+      if (sql(`SELECT COUNT(*) FROM ${t}`)[0][0] === "0") await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, {});
+      await expect.poll(() => sql(`SELECT COUNT(*) > 0 FROM ${t}`)[0][0], { timeout: 60_000 }).toBe("1");
+    }
+    await startAgents("PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "OPERATIONS_MEETING");
+    const { styleNo } = await material(), file = process.env.SHOP_AI_FAKE_SCRIPT!;
+    writeFileSync(file, JSON.stringify([...twoRounds(styleNo, crossScripts(styleNo).lines), ...JSON.parse(readFileSync(file, "utf8"))]));
+    writeFileSync(resolve(__dirname, "../../.logs/show-hacds.txt"), [`Chrome에서 ${ADMIN}/ai/meeting (로그인은 데모 최고 관리자)`, "1. 말하기: 가격 요청을 결재하기 전에, 재고와 판매 순위를 함께 정리해 주세요.", `2. 이어 말하기: ${AGAIN}`, `볼 상품: ${styleNo}. 모델은 가짜라 다른 것을 물어도 답의 상품과 자료는 같습니다`].join("\n") + "\n");
+  });
+
 if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
   test.describe.configure({ timeout: 300_000 });
   test.beforeAll(() => startAgents("PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "OPERATIONS_MEETING"));
@@ -54,7 +72,7 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     void admin;
     const { styleNo } = await material(), { rank, lines } = crossScripts(styleNo), place = rank.indexOf(styleNo) + 1;
     const FIRST = `판매 ${place}위 상품에 60% 할인 요청이 들어왔습니다. 확인할 것을 정리해 주세요.`;
-    scripts(lines[0], { agent: "OPERATIONS_MEETING", contains: "재고가 이렇게 적은데", delayMs: 1500, tools: [], reply: { parts: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"].map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }, ...lines.slice(1));
+    scripts(...twoRounds(styleNo, lines));
     const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
     await hideNames(cx);
     await cx.addInitScript(fakeVoice);
