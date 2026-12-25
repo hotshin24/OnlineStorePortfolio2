@@ -131,7 +131,7 @@ class AccidentAndBasisTest {
         fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> accidents.link(SHIPMENT, id, List.of(8L), 0));
         Result n = admin(() -> accidents.notifyCourier(SHIPMENT, id, NOW.minusHours(3), 0));
         Result c = admin(() -> accidents.accepted(SHIPMENT, id, " CJ-ACC-1 ", NOW.minusHours(2), n.rowVersion()));
-        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> money.claim(SHIPMENT, id, 10_000, NOW, null, null, c.rowVersion()));   // 상품을 잇지 않음
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> money.claim(SHIPMENT, id, 10_000, NOW, null, c.rowVersion()));   // 상품을 잇지 않음
         jdbc.update("""
                 UPDATE DLV_SHIPMENT_WAYBILL_ITEM SET CONFIRMED_SHORTAGE_QTY = 1, SHORTAGE_CAUSE_CD = 'COURIER_PARTIAL_LOSS', SHORTAGE_DAMAGE_CONFIRMED_AT = ?, SHORTAGE_DAMAGE_CONFIRMED_BY_ADMIN_USER_ID = 7,
                        SHORTAGE_DAMAGE_CONFIRMATION_BASIS_CN = '시험' WHERE SHIPMENT_WAYBILL_ID = 4 AND SHIPMENT_REQUEST_ITEM_ID = 8""", NOW);
@@ -139,8 +139,8 @@ class AccidentAndBasisTest {
         assertThat(jdbc.queryForObject("SELECT WAYBILL_ACCIDENT_ID FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = 4 AND SHIPMENT_REQUEST_ITEM_ID = 8", Long.class)).isEqualTo(id);
         long limit = queries.detail(SHIPMENT, id).remainingLimitAmt();
         assertThat(limit).isEqualTo(500_000);
-        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> money.claim(SHIPMENT, id, limit + 1, NOW, null, null, l.rowVersion()));
-        Result m = admin(() -> money.claim(SHIPMENT, id, 68_000, NOW.minusHours(1), "FREIGHT_OFFSET", null, l.rowVersion()));
+        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> money.claim(SHIPMENT, id, limit + 1, NOW, null, l.rowVersion()));
+        Result m = admin(() -> money.claim(SHIPMENT, id, 68_000, NOW.minusHours(1), "FREIGHT_OFFSET", l.rowVersion()));
         assertThatThrownBy(() -> admin(() -> accidents.proofSubmitted(SHIPMENT, id, NOW, l.rowVersion()))).isInstanceOf(RowVersionConflictException.class);
         Result p = admin(() -> accidents.proofSubmitted(SHIPMENT, id, NOW, m.rowVersion()));
         assertThat(row(SHIPMENT, id)).containsEntry("COMPENSATION_DUE_DT", java.sql.Date.valueOf("2027-01-05"));
@@ -167,7 +167,7 @@ class AccidentAndBasisTest {
         assertThat(d.remainingLimitAmt()).as("50만 원에서 승인 8만 원을 뺀다").isEqualTo(420_000);
         // 유형을 훼손으로 바꾸려 하면 열린 훼손 사고와 겹친다
         fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> accidents.changeType(SHIPMENT, r.accidentId(), "DAMAGE", null, 0));
-        Result c = admin(() -> money.close(SHIPMENT, r.accidentId(), "NO_LOSS", "다시 세어 보니 모두 있음", null, 0));
+        Result c = admin(() -> money.close(SHIPMENT, r.accidentId(), "NO_LOSS", "다시 세어 보니 모두 있음", 0));
         assertThat(row(SHIPMENT, r.accidentId())).containsEntry("ACCIDENT_STATUS_CD", "CLOSED").containsEntry("NEXT_FOLLOWUP_AT", null);
         fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> accidents.notifyCourier(SHIPMENT, r.accidentId(), NOW, c.rowVersion()));
         assertThat(queries.detail(SHIPMENT, r.accidentId()).closeReasons()).isEmpty();
