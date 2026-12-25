@@ -80,7 +80,7 @@ export function BreachDetailPage() {
             {approve && p && <button type="button" className={styles.tool} disabled={mine || !p.usable} onClick={() => setOpen("send")}>통지 보내기</button>}
           </div>
           {approve && mine && <p className={form.small}>대상을 올린 관리자는 보낼 수 없습니다. 다른 최고 관리자가 확인하고 보냅니다.</p>}
-          {d.awaitingResultCnt > 0 && d.leakStatus !== "SUSPECTED" && <p className={form.alert} role="note">의심 통지를 받고 결과를 아직 받지 못한 회원이 {num(d.awaitingResultCnt)}명입니다.</p>}
+          {d.awaitingResultCnt > 0 && d.leakStatus !== "SUSPECTED" && <p className={form.alert} role="note">의심 통지를 받고 결과를 아직 받지 못한 회원이 {num(d.awaitingResultCnt)}명입니다. 확정 대상에 잘못 올렸다가 뺀 회원에게는 유출 아님 통지도 가지 않으니, 홈페이지에 게시하거나 따로 연락하고 단계로 남기세요.</p>}
           {!!p?.unreachableCnt && <p className={form.small}>연락할 수 없는 회원이 있으면 홈페이지에 30일 이상 게시해야 합니다. 지금은 게시 화면이 없어 따로 올리고 단계로 남깁니다.</p>}
         </SectionCard>
       </div>
