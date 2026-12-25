@@ -256,7 +256,11 @@ class PickupAccessTest {
 
     record Call(String method, String path, String body, boolean write) {}
 
+    // 2차 인증은 60초 안에 다시 받을 수 없다(429). 앞 시험의 로그인 상태를 이어 쓴다
+    private static final java.util.Map<Long, Cookie[]> LOGGED_IN = new java.util.HashMap<>();
+
     private Cookie[] login(long id) throws Exception {
+        if (LOGGED_IN.containsKey(id)) return LOGGED_IN.get(id);
         String phone = "0105555" + String.format("%04d", id);
         jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", passwords.encode(PW), cipher.encrypt(phone), id);
         String loginId = jdbc.queryForObject("SELECT LOGIN_ID FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = ?", String.class, id);
@@ -265,6 +269,7 @@ class PickupAccessTest {
         Cookie[] c = {r.getCookie("SHOP_ADMIN_SESSION"), r.getCookie("SHOP_ADMIN_CSRF")};
         MockHttpServletResponse m = mvc.perform(with(c, "POST", "/api/admin/auth/mfa").contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + sms.lastCode(phone) + "\"}")).andReturn().getResponse();
         assertThat(m.getStatus()).as(m.getContentAsString()).isEqualTo(204);
+        LOGGED_IN.put(id, c);
         return c;
     }
 
