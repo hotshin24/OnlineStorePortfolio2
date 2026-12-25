@@ -480,6 +480,34 @@ class PickupFlowTest {
     }
 
     @Test
+    @DisplayName("매일 검증: 도착 1벌과 분실 1벌을 환불한 반품은 위반이 아니고, 도착도 분실도 아닌 수량까지 승인하거나 분실보다 많이 환불하면 위반이다")
+    void approvedOverArrivedCountsLoss() {
+        Made m = made(3);
+        List<String> nos = book(m, 2, 1).trackingNos();
+        lose(nos.get(1));
+        event(nos.get(0), "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+        event(nos.get(0), "ARRIVE", LocalDateTime.of(2026, 12, 11, 10, 0));
+        track(nos.get(0));
+        count(m, nos.get(0), 2);
+        long b = boxId(nos.get(1));
+        admin(() -> counts.confirmLoss(b, ver(box(b)), ADMIN));
+        inspect(m, 2);
+        assertThat(claimItem(m)).containsEntry("APPROVED_QTY", 3).containsEntry("CONFIRMED_COURIER_LOST_QTY", 1);
+        String key = "CLM_CLAIM_ITEM:" + claimItem(m).get("CLAIM_ITEM_ID");
+        assertThat(dailyChecks.check("RETURN_APPROVED_OVER_ARRIVED", 100)).doesNotContain(key);
+        long id = l(claimItem(m).get("CLAIM_ITEM_ID")), item = l(jdbc.queryForObject("SELECT PICKUP_REQUEST_ITEM_ID FROM DLV_PICKUP_REQUEST_ITEM WHERE CLAIM_ITEM_ID = ?", Long.class, id));
+        for (String broken : List.of("UPDATE CLM_CLAIM_ITEM SET REQUESTED_QTY = 4, INSPECTED_NORMAL_QTY = INSPECTED_NORMAL_QTY + 1, APPROVED_QTY = 4 WHERE CLAIM_ITEM_ID = " + id,
+                "UPDATE DLV_PICKUP_REQUEST_ITEM SET COURIER_LOST_QTY = 0 WHERE PICKUP_REQUEST_ITEM_ID = " + item))
+            new org.springframework.transaction.support.TransactionTemplate(tm).executeWithoutResult(t -> {
+                jdbc.update(broken);
+                assertThat(dailyChecks.check("RETURN_APPROVED_OVER_ARRIVED", 100)).as(broken).contains(key);
+                t.setRollbackOnly();
+            });
+    }
+
+    @Autowired com.shop.pickup.mapper.PickupCheckMapper dailyChecks;
+
+    @Test
     @DisplayName("분실 환불: 상자는 왔는데 한 벌이 모자라 분실로 나눠도 택배사가 인정하기 전에는 환불하지 않는다. 온 한 벌의 환불은 기다리지 않는다")
     void notAdmittedIsNotRefunded() {
         Made m = made(2);
