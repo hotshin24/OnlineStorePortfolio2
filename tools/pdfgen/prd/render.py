@@ -133,7 +133,7 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>2026-11-24 컬럼 검토(G-1, M-1~M-13)로 28개에서 16개로 줄였고, 법률 검토 L18 C로 기능성 표시 테이블을 더해 17개다. 혼용률·세탁 기호·실측·태그는 JSON 컬럼, 안전 인증·구매 수량 제한은 스타일 컬럼으로 합쳤고, 검수 결과는 <code>SYS_STATUS_HIST</code>, 검색 동의어는 검색 엔진, 비판매 품목은 재고·창고 도메인으로 옮겼으며, 품번 채번 테이블과 사이즈 추천 결과 테이블은 두지 않는다(품번 재사용은 <code>SYS_RETIRED_KEY</code>로 막음, PC-122 A). 그 뒤 상세 콘텐츠(PC-93 A), 세트 구성(PC-105 A), 가격 종료 변경(PC-120 A) 등을 더해 지금은 ' + str(len(T)) + '개다. 기록은 <code>상품_컬럼검토_결정.pdf</code>.</li>'
          '<li>파티션은 검색 색인 아웃박스 하나만 둔다 (월 단위 <code>RANGE COLUMNS</code>, Event Scheduler가 3개월 앞서 추가, <code>MAXVALUE</code> 안전 파티션, PC-116 A). MySQL 파티션 테이블은 FK를 걸 수 없어 표시 내용 이력(PC-114 B)과 일별 판매 집계(PC-115 B)는 파티션을 없애고 FK를 지킨다 (MY-7 A).</li>'
          '<li>관리 분류(상품 결정 4), 브랜드(20), 시즌(10), 컬러(21), 원단(24)은 스타일이 1:N으로 참조하는 내부 기준 정보라 테이블로 둔다 (컬러·시즌은 컬럼 검토 M-10 A, M-11 A로 유지).</li>'
-         '<li><code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>는 상품 결정 36-1에서 회원 도메인에 두기로 했다. 회원 테이블 이름 문서·컬럼정의서·ERD·정책명세에는 보완 지시가 있을 때 반영한다.</li>'
+         '<li><code>MBR_PRODUCT_NOTIFICATION_REQUEST</code>는 상품 결정 36-1에서 회원 도메인에 두기로 했다. 회원 테이블 이름 문서·컬럼정의서·ERD·정책명세에는 보완 지시가 있을 때 반영한다.</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹 안은 중요도 순. 그룹 순서는 스타일·상세 콘텐츠만 중요도 순(8-C A, PC-100 A)이고 나머지는 업무 흐름 순이다(각 테이블 확정 검토 때 재정렬). 그룹 구성은 제안. DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
 page = build_state.wrap(page, T)

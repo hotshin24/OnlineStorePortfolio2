@@ -71,3 +71,27 @@ for _c in ('UNIT_COST_AMT', 'COST_AMT'): _P4.edit(_ML, _c, null='N', add='현재
 _ML['check'].append("`COST_AMT = 0 OR (COST_AMT > 0) = (CHANGE_QTY > 0)` (금액과 수량의 부호가 같음)")
 _PL['check'].append("`FABRIC_ID IS NOT NULL OR MATERIAL_ID IS NOT NULL OR ORDER_UNIT_CONVERSION_QTY = ROUND(ORDER_UNIT_CONVERSION_QTY, 0)` (사은품·운영자재는 정수로 센다, WC-416 A)")
 _PL['desc'] += ' 받은 것이 있는 줄의 단가를 바꿀 때는 아직 시작하지 않은 발주 단위만 새 줄로 옮긴다. 원래 줄은 옮긴 만큼 취소 수량을 늘리고 옛 단가를 그대로 둔다 (누계 금액이 앞서 받은 물건에 새 단가를 매기지 않게).'
+# --- 27번이 V133·V136을 읽고 찾은 빈 곳 (2026-12-25)
+_SP['check'].append("`CURRENCY_CD = 'KRW' OR SUPPLIER_PAYMENT_STATUS_CD NOT IN ('PAID', 'RECONCILED') OR PAYMENT_KRW_AMT IS NOT NULL` (외화도 지급을 마치면 실제 나간 원화 필수, 환차손익의 근거)")
+_LC['check'].append("`(LATE_CHARGE_YN = 'N' OR CHARGE_STATUS_CD <> 'ALLOCATED') AND (LATE_CHARGE_YN = 'Y' OR SETTLEMENT_ADJUSTMENT_KEY_VAL IS NULL)` (늦은 청구는 확정한 원가에 다시 나누지 않고 정산 조정으로만 감, WC-414 A)")
+_CS['check'].append("`IMPORT_DECLARATION_NO IS NULL OR CUSTOMS_EXCHANGE_RATE_ID IS NOT NULL` (신고한 과세환율이 어느 고시인지 필수, WC-413 A)")
+_ER['idx'] += ['UK `UK_SCM_EXCHANGE_RATE_ID_CURRENCY_TYPE` (`EXCHANGE_RATE_ID`, `CURRENCY_CD`, `EXCHANGE_RATE_TYPE_CD`) (정정 행 복합 FK의 부모)',
+ 'FK `FK_SCM_EXCHANGE_RATE_CORRECTED_EXCHANGE_RATE_ID` (`CORRECTED_EXCHANGE_RATE_ID`, `CURRENCY_CD`, `EXCHANGE_RATE_TYPE_CD`) → `SCM_EXCHANGE_RATE` (`EXCHANGE_RATE_ID`, `CURRENCY_CD`, `EXCHANGE_RATE_TYPE_CD`) (복합 FK. 다른 통화나 다른 유형의 환율을 정정 대상으로 가리키지 못함, WC-413 A)']
+_ER['desc'] += (' 매일 검증: 다른 표에 복사한 환율이 고시 ÷ 고시 단위와 같고(100엔 920.5원이면 9.205), 통화가 같고, 과세환율은 과세환율 유형, 원가와 매입 원장은 매매기준율이며, 기준일이 적용 기간 안인지 본다. 서버는 화면이 보낸 환율을 쓰지 않고 이 행에서 계산해 복사한다.')
+# --- 환율 정정 FK는 세 칸짜리 하나와 유일 키 하나로 (27번 요청)
+_P4.edit(_ER, 'CORRECTED_EXCHANGE_RATE_ID', cons='복합 FK → `SCM_EXCHANGE_RATE` (통화, 유형과 함께), UK')
+_P4.swap(_ER, 'idx', 'UK `UK_SCM_EXCHANGE_RATE_CORRECTED_EXCHANGE_RATE_ID`', 'UK `UK_SCM_EXCHANGE_RATE_CORRECTED_EXCHANGE_RATE_ID` (`CORRECTED_EXCHANGE_RATE_ID`, `CURRENCY_CD`, `EXCHANGE_RATE_TYPE_CD`) (한 행은 한 번만 정정. 통화와 유형은 복합 FK가 원래 행과 같게 묶으므로 세 칸이어도 뜻이 같고, FK 인덱스를 겸함)')
+# --- 업체 반품: 하도급 감액 서면 (28번이 찾음). 원장은 창고가 내보낼 때 생기므로 승인할 때 적어 둘 자리가 있어야 한다 (WC-262 A, 하도급법 11조 3항 "미리 주어야 한다")
+_VR4 = _B4['SCM_VENDOR_RETURN']
+_VR4['cols'].append(('감액 서면', [
+  ('DEDUCTION_CONDITION_KEY_VAL', '근거 감액 조건 키', 'Deduction Condition Key', 'VARCHAR(30)', 'Y', '', 'CK (테이블 수준)', '발주서의 감액 조건 목록에 있는 키. 매입 원장 차감 행에 복사한다 (WC-262 A, 하도급법 11조 2항 1호).'),
+  ts('DEDUCTION_NOTICE_ISSUED_AT', '감액 서면 발급 일시', 'Deduction Notice Issued At', '차감 행이 생기는 때보다 앞서야 한다(서버 검사 + 매일 검증). 매입 원장 차감 행에 복사한다 (WC-262 A, 하도급법 11조 3항).', ck='CK (테이블 수준)'),
+  ('DEDUCTION_NOTICE_FILE_URL', '감액 서면 경로', 'Deduction Notice File Path', 'VARCHAR(500)', 'Y', '', 'CK (테이블 수준)', '사유와 기준, 물량, 금액, 방법, 정당성 (하도급법 시행령 7조의2).')]))
+_VR4['check'].append("`SUBCONTRACT_ACT_APPLIED_YN = 'N' OR DEDUCTION_AMT = 0 OR VENDOR_RETURN_STATUS_CD NOT IN ('APPROVED', 'CARRIED_OUT', 'COMPLETED') OR (DEDUCTION_CONDITION_KEY_VAL IS NOT NULL AND DEDUCTION_NOTICE_ISSUED_AT IS NOT NULL AND DEDUCTION_NOTICE_FILE_URL IS NOT NULL)` (하도급 차감은 서면 없이 승인하지 못함, WC-262 A)")
+_VR4['basis'] += ', WC-262 A'
+P4_COUNT2['SCM_VENDOR_RETURN'] = 35
+assert _P4.count(_VR4) == 35, _P4.count(_VR4)
+# --- 2026-12-25 11:18 답: 해석2 B(검수한 수량만 부분 지급), WC-434 A. 새 칸 없음, 설명만
+_LG['desc'] += ' 국내 매입은 입고 줄마다 받은 수량 전체를 확정하고, 일부만 검수해 먼저 지급하면 그 행을 뒤집고 검수한 수량과 남은 수량 두 행으로 나눈다(키 끝 `:{뒤집은 원장 ID}:1`, `:2`). 발생 일시와 환율은 원래 행 그대로다. 뒤집히지 않은 확정 행의 수량 합 = 받은 수량은 매일 검증이 본다 (2026-12-25 해석2 B). 원 미만은 음수도 0 쪽으로 버린다 (WC-434 A).'
+_P4.edit(_LG, 'LEDGER_KEY_VAL', desc='형식: `CONFIRM:{RECEIPT 또는 SHIPMENT 또는 MATERIAL}:{대상 ID}`, 부분 지급으로 나눈 행은 끝에 `:{뒤집은 원장 ID}:{1 또는 2}`, '
+    '`DEDUCT:{RETURN 또는 DELAY 또는 CHANGE}:{근거 ID}:{순번}`(깎을 금액을 바꿔 다시 넣으면 순번이 오른다), `OFFSET:{선급 지급 건 ID}:{발주 라인 ID}`, `PREPAYMENT_REFUND:…`, `CORRECTION:{원래 원장 ID}`. 서버와 같은 글이다 (2026-12-25).')

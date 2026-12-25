@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OpsHttpTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final List<String> PATHS = List.of("/api/admin/ops/system", "/api/admin/ops/ai", "/api/admin/ops/ai/runs/none", "/api/admin/ops/integrity", "/api/admin/ops/test-results");
+    private static final List<String> PATHS = List.of("/api/admin/ops/system", "/api/admin/ops/ai", "/api/admin/ops/ai/runs/none", "/api/admin/ops/integrity", "/api/admin/ops/test-results", "/api/admin/ops/storage");
     private static final String QUESTION = "관제에 나오면 안 되는 질문 글";
 
     @LocalServerPort int port;
@@ -43,6 +43,9 @@ class OpsHttpTest {
     @Autowired DataSource dataSource;
     @Autowired SystemMonitor monitor;
     @Autowired OpsReader reader;
+    @Autowired StorageService storage;
+    @Autowired StorageRecordService storageRecord;
+    @Autowired StorageAlert storageAlert;
 
     final HttpClient http = HttpClient.newHttpClient();
 
@@ -54,6 +57,8 @@ class OpsHttpTest {
         jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE CREATED_BY = 'ops-test'");
         jdbc.update("DELETE FROM SYS_ADMIN_ROLE_PERMISSION WHERE CREATED_BY = 'ops-test'");
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE EXECUTION_SERVER_NM = 'ops-test'");
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE j.JOB_CD = 'SYS_STORAGE_DAILY_RECORD'");
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE '%:STORAGE\\_%'");
     }
 
     private String login(long adminId) {
@@ -282,6 +287,96 @@ class OpsHttpTest {
         assertThat(v.at("/value/stockExceptions")).isNotEmpty();
         assertThat(v.toString()).doesNotContain("SECRET-ORDER-KEY").doesNotContain("rows");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_RUN", Long.class)).isEqualTo(runs);
+    }
+
+    @Test
+    @DisplayName("저장 용량: 켜지 않으면 값이 없다고 답하고, 읽으면 표와 합계가 실제 DB와 맞는다. 보관 목록의 표, 정책값, 작업이 모두 실제로 있고 화면을 열어도 새로 읽지 않는다")
+    void storage() throws Exception {
+        String root = login(1);
+        JsonNode off = get(root, "/api/admin/ops/storage");
+        assertThat(off.path("enabled").asBoolean(true)).as("기본은 꺼짐").isFalse();
+        assertThat(off.at("/database/readAt").isNull()).isTrue();
+        assertThat(off.path("database").has("total")).as("읽지 않았으면 0이 아니라 칸이 없음").isFalse();
+        assertThat(off.at("/outside/state").asString()).isEqualTo("OFF");
+
+        String run = "INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, TARGET_CNT, SUCCESS_CNT, EXECUTION_SERVER_NM, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " SELECT BATCH_JOB_ID, ?, NOW(6), NOW(6), NOW(6), 'SCHEDULED', ?, ?, 'ops-test', 'SYSTEM', 'ops-test' FROM SYS_BATCH_JOB WHERE JOB_CD = 'ORD_PII_PURGE'";
+        jdbc.update(run, "SUCCEEDED", 7, 7);
+        assertThat(storage.refresh()).isTrue();
+        JsonNode v = get(root, "/api/admin/ops/storage"), db = v.path("database");
+        List<String> names = jdbc.queryForList("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'", String.class);
+        List<String> shown = new ArrayList<>();
+        long data = 0, index = 0, domainTotal = 0, domainTables = 0;
+        for (JsonNode t : db.path("tables")) {
+            shown.add(t.path("name").asString());
+            data += t.path("dataBytes").asLong();
+            index += t.path("indexBytes").asLong();
+            assertThat(t.path("domain").asString()).as(t.path("name").asString()).isNotEqualTo(t.path("name").asString().startsWith("flyway") ? "" : "OTHER");
+        }
+        for (JsonNode d : db.path("domains")) {
+            domainTotal += d.path("totalBytes").asLong();
+            domainTables += d.path("tableCnt").asLong();
+        }
+        assertThat(shown).containsExactlyInAnyOrderElementsOf(names);
+        assertThat(data).isPositive();
+        assertThat(db.at("/total/totalBytes").asLong()).as("전체 = 표의 합 = 도메인의 합").isEqualTo(data + index).isEqualTo(domainTotal);
+        assertThat(db.at("/total/tableCnt").asLong()).isEqualTo(names.size()).isEqualTo(domainTables);
+
+        JsonNode mine = null;
+        for (JsonNode r : v.path("retention")) {
+            assertThat(names).contains(r.path("table").asString());
+            if (!r.path("jobCd").isNull()) assertThat(r.at("/job/jobNm").asString()).as(r.toString()).isNotBlank();
+            if ("ORD_PII_PURGE".equals(r.path("jobCd").asString())) mine = r;
+            if (r.path("periodText").asString().matches(".*(부터|함께)$|보통 알림")) assertThat(r.path("periodValue").asString("")).as("정책값이 있어야 하는 줄 " + r).isNotBlank();
+        }
+        assertThat(mine.at("/job/lastStatus").asString()).isEqualTo("SUCCEEDED");
+        assertThat(mine.at("/job/successCnt").asInt()).isEqualTo(7);
+        jdbc.update(run, "FAILED", 0, 0);
+        assertThat(get(root, "/api/admin/ops/storage").at("/database/readAt").asString()).as("화면을 열어도 새로 읽지 않음").isEqualTo(db.path("readAt").asString());
+        storage.refresh();
+        for (JsonNode r : get(root, "/api/admin/ops/storage").path("retention")) if ("ORD_PII_PURGE".equals(r.path("jobCd").asString())) assertThat(r.at("/job/lastStatus").asString()).isEqualTo("FAILED");
+    }
+
+    @Test
+    @DisplayName("저장 용량 하루 기록: 실행 결과 칸에 도메인·표 크기가 남고, 같은 날 두 번 돌지 않고, 화면의 기록과 같다. 수집을 켜지 않은 바깥은 건너뜀")
+    void storageRecord() throws Exception {
+        var run = storageRecord.record();
+        assertThat(run.batchRunStatusCd).as(run.errorSummaryCn).isEqualTo("SUCCEEDED");
+        assertThat(run.successCnt).isEqualTo(1);
+        assertThat(run.skipCnt).isEqualTo(1);
+        JsonNode saved = JSON.readTree(jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", String.class, run.batchRunId));
+        assertThat(saved.path("tables").size()).isEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'", Integer.class));
+        assertThat(saved.has("disks")).isFalse();
+        assertThat(saved.toString().length()).as("하루치 글자 수").isLessThan(20_000);
+        assertThat(storageRecord.record().batchRunStatusCd).isEqualTo("SKIPPED");
+        assertThat(storage.refresh()).isTrue();
+        JsonNode h = get(login(1), "/api/admin/ops/storage").path("history");
+        assertThat(h).hasSize(1);
+        long sum = 0;
+        for (JsonNode d : saved.path("domains")) sum += d.path("bytes").asLong();
+        assertThat(h.get(0).path("totalBytes").asLong()).isPositive().isEqualTo(sum);
+        assertThat(h.get(0).path("domains").has("ORDER")).isTrue();
+    }
+
+    @Test
+    @DisplayName("저장 공간 알림: 최고 관리자에게만, 같은 까닭과 단계는 하루 한 번. 주의가 위험이 되면 다시 보내고, 내려간 것은 다시 보내지 않는다")
+    void storageAlert() {
+        var warn = List.of(new StorageAlarm.Alarm(StorageAlarm.Kind.DISK_FREE, StorageAlarm.Level.WARN, "INTERNAL", 19.0));
+        var danger = List.of(new StorageAlarm.Alarm(StorageAlarm.Kind.DISK_FREE, StorageAlarm.Level.DANGER, "INTERNAL", 9.0));
+        var external = new StorageAlarm.Alarm(StorageAlarm.Kind.DISK_FREE, StorageAlarm.Level.WARN, "EXTERNAL", 15.0);
+        List<Long> supers = jdbc.queryForList("SELECT DISTINCT u.ADMIN_USER_ID FROM SYS_ADMIN_USER u JOIN SYS_ADMIN_USER_ROLE x USING (ADMIN_USER_ID) JOIN SYS_ADMIN_ROLE r USING (ADMIN_ROLE_ID) WHERE r.ROLE_CD = 'SUPER_ADMIN' AND u.ADMIN_USER_STATUS_CD = 'ACTIVE' AND x.REVOKED_AT IS NULL", Long.class);
+        assertThat(supers).isNotEmpty();
+        assertThat(storageAlert.send(List.of())).isZero();
+        assertThat(storageAlert.send(warn)).isEqualTo(supers.size());
+        assertThat(storageAlert.send(warn)).as("같은 날 같은 까닭").isZero();
+        assertThat(storageAlert.send(danger)).as("더 심해짐").isEqualTo(supers.size());
+        assertThat(storageAlert.send(danger)).isZero();
+        assertThat(storageAlert.send(warn)).as("내려간 것").isZero();
+        assertThat(storageAlert.send(List.of(danger.getFirst(), external))).as("내장이 이미 위험이어도 외장의 새 주의는 보냄").isEqualTo(supers.size());
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT ADMIN_USER_ID, NOTIFICATION_CHANNEL_CD, CAST(TEMPLATE_VARIABLE_JSON AS CHAR) AS V FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE '%:STORAGE\\_%'");
+        assertThat(rows).extracting(r -> ((Number) r.get("ADMIN_USER_ID")).longValue()).containsOnlyElementsOf(supers);
+        assertThat(rows).allSatisfy(r -> assertThat(r.get("NOTIFICATION_CHANNEL_CD")).isEqualTo("EMAIL"));
+        assertThat(rows.toString()).contains("위험: 내장 디스크 남은 공간 9.0%", "주의: 외장 디스크 남은 공간 15.0%");
     }
 
     @Test

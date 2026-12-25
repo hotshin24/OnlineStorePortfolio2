@@ -19,6 +19,8 @@ public class DeliveryStatusHistRow extends Audited {
     public String statusChangeReasonCn;
     /** 판정의 계기가 된 운송장 (DC-143 A) */
     public Long sourceShipmentWaybillId;
+    /** 원인 추적 이벤트. 있으면 위 운송장도 있다 (DC-143 A) */
+    public Long sourceTrackingEventId;
     /** 정정 행: 정정 대상 이력·정정 유형 (DC-144 A, CK_DLV_STATUS_HIST_CORRECTION) */
     public Long correctedStatusHistId;
     public String statusCorrectionTypeCd;

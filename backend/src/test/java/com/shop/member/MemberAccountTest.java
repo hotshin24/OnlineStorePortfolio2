@@ -118,12 +118,16 @@ class MemberAccountTest {
     private long signup(String ci, String email, boolean analyticsConsent) throws Exception {
         String consents = "[{\"item\":\"TERMS_OF_SERVICE\",\"agreed\":true,\"termsVer\":\"2026.12\"},"
                 + "{\"item\":\"PRIVACY_NOTICE\",\"agreed\":true,\"termsVer\":\"2026.12\"}"
-                + (analyticsConsent ? ",{\"item\":\"ANALYTICS_OVERSEAS_TRANSFER\",\"agreed\":true,\"termsVer\":\"2026.12\"}" : "") + "]";
+                + "]";
         MvcResult r = mvc.perform(post("/api/members/signup").header(CH, "PC").cookie(verify(ci)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\",\"password\":\"" + PW + "\",\"consents\":" + consents + "}")).andReturn();
         assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
         String no = JsonPath.read(r.getResponse().getContentAsString(), "$.memberNo");
-        return jdbc.queryForObject("SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = ?", Long.class, no);
+        long id = jdbc.queryForObject("SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = ?", Long.class, no);
+        // 해외 분석 동의는 이제 받지 않으므로(결정 48번 B) 전에 동의한 회원을 행으로 만든다
+        if (analyticsConsent) jdbc.update("INSERT INTO MBR_CONSENT (MEMBER_ID, CONSENT_ITEM_CD, CURRENT_YN, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (?, 'ANALYTICS_OVERSEAS_TRANSFER', 'Y', 'Y', '2026-12-01', NOW(6), 'JOIN', 'SYSTEM', 'test')", id);
+        return id;
     }
 
     private String login(String email, String password, String device) throws Exception {

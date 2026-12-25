@@ -12,7 +12,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * 회원 주문 생성 요청 (IM-44 B). 1차 범위는 등급 할인만이라 쿠폰·적립금·예치금 칸이 없다 (IM-45 A).
+ * 회원 주문 생성 요청 (IM-44 B). 쿠폰은 회원 쿠폰 번호로 고른다(상품마다 상품 쿠폰 한 장, 주문에 장바구니 쿠폰과 배송비 쿠폰 한 장씩, OC-153 A). 적립금·예치금 칸은 아직 없다.
  * expectedPaymentAmt는 화면에 보인 결제 금액이고, 서버 계산과 다르면 주문을 만들지 않는다 (IM-50 A).
  *
  * @param orderEntryPath  CART, BUY_NOW (주문 진입 경로)
@@ -28,14 +28,24 @@ public record OrderCreateRequest(
         @NotBlank @Size(max = 20) String appliedTermsVer,
         Long deliveryAddressId,
         Boolean saveAddress,
-        Boolean makeDefaultAddress) {
+        Boolean makeDefaultAddress,
+        Long cartMemberCouponId,
+        Long deliveryFeeMemberCouponId) {
+
+    /** 쿠폰을 고르지 않은 주문 */
+    public OrderCreateRequest(String orderEntryPath, String osCd, List<Line> items, Long expectedPaymentAmt, Address address, String appliedTermsVer,
+                              Long deliveryAddressId, Boolean saveAddress, Boolean makeDefaultAddress) {
+        this(orderEntryPath, osCd, items, expectedPaymentAmt, address, appliedTermsVer, deliveryAddressId, saveAddress, makeDefaultAddress, null, null);
+    }
 
     /** 주소록을 쓰지 않는 주문 (시험·데모·기존 호출) */
     public OrderCreateRequest(String orderEntryPath, String osCd, List<Line> items, Long expectedPaymentAmt, Address address, String appliedTermsVer) {
         this(orderEntryPath, osCd, items, expectedPaymentAmt, address, appliedTermsVer, null, null, null);
     }
 
-    public record Line(@NotNull Long skuId, @NotNull @Min(1) @Max(99) Integer qty) {
+    /** @param memberCouponId 이 상품에 쓸 상품 쿠폰 */
+    public record Line(@NotNull Long skuId, @NotNull @Min(1) @Max(99) Integer qty, Long memberCouponId) {
+        public Line(Long skuId, Integer qty) { this(skuId, qty, null); }
     }
 
     /**

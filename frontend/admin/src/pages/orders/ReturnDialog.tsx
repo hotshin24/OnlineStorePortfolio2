@@ -54,7 +54,8 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
       <Dialog title="반품 확인 완료" open onClose={onClose} actions={<button type="button" className={styles.ok} onClick={onClose}>닫기</button>}>
         <p className={styles.lead}>
           {result.seq}회차 반품을 확인했습니다 (누계 {result.returnedQty}개). 환불 {won(result.refundAmt ?? 0)}
-          {result.waivedDeliveryFeeDeductedAmt > 0 && ` (면제 배송비 ${won(result.waivedDeliveryFeeDeductedAmt)} 차감)`}을 요청했습니다.
+          {result.waivedDeliveryFeeDeductedAmt > 0 && ` (면제 배송비 ${won(result.waivedDeliveryFeeDeductedAmt)} 차감)`}
+          {result.deliveryFeeRefundedAmt > 0 && ` (처음 낸 배송비 ${won(result.deliveryFeeRefundedAmt)} 포함)`}을 요청했습니다.
         </p>
       </Dialog>
     );
@@ -87,7 +88,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
             <input type="datetime-local" required className={form.control} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
           </label>
         </div>
-        <p className={form.small}>접수 일시는 고객센터가 고객의 반품 신청을 받은 시각입니다. 배송 완료일부터 7일 안이어야 하며, 모르면 고객센터에 확인하세요.</p>
+        <p className={form.small}>접수 일시는 고객센터가 고객의 반품 신청을 받은 시각입니다. 배송 완료일부터 7일 안이어야 하며, 모르면 고객센터에 확인하세요. 불량·오배송·설명과 다른 상품이면 그 사유로 대신 접수한 뒤 확인합니다. 그때는 3개월까지 받고 배송비를 빼지 않습니다.</p>
         <label className={form.field}>
           <span>창고 도착 일자 (환불 기한을 세는 날)</span>
           <input type="date" className={form.control} value={arrivedDt} onChange={(e) => setArrivedDt(e.target.value)} />

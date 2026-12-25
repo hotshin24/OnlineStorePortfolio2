@@ -28,6 +28,7 @@ test("수신 동의: 이메일 광고를 켜고 저장하면 Agreed로 바뀜", 
   await page.goto("/account#preferences");
   const email = page.getByRole("checkbox", { name: /News, offers and new arrivals by email/ });
   await email.check();
+  await expect(page.getByText(/abroad/)).toHaveCount(0); // 해외 분석 동의는 동의한 적 없는 회원에게 보이지 않음 (대기-48 B)
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText(/Saved\./).first()).toBeVisible();
   await page.reload();

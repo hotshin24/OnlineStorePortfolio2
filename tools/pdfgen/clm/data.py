@@ -414,7 +414,7 @@ table(t='CLM_CLAIM_STATUS_HIST', ko='클레임 상태 이력', en='Claim Status 
   cd('BEFORE_STATUS_CD', '이전 클레임 상태 코드', 'Before Claim Status Code', 'Y', '첫 행(접수)은 NULL. 값 목록은 `CLAIM_STATUS_CD` 재사용, 값 목록 CK를 함께 고친다.', ck='CK (값 목록)'),
   cd('AFTER_STATUS_CD', '다음 클레임 상태 코드', 'After Claim Status Code', desc='상품 결과만 바뀐 행은 이전 상태와 같다. 값 목록은 `CLAIM_STATUS_CD` 재사용.'),
   cd('STATUS_CHANGE_REASON_CD', '클레임 상태 변경 사유 코드', 'Claim Status Change Reason Code',
-     desc='접수, 자동 승인, 관리자 승인, 회수 집화, 창고 도착, 검수 완료, 환불 요청, 재발송 요청, 수선 시작, 처리 완료, 고객 철회, 자동 철회, 전환 철회, 관리자 거절, 상품 결과 변경, 정정 (CL-10 A).'),
+     desc='접수, 자동 승인, 관리자 승인, 회수 집화, 창고 도착, 검수 완료, 환불 요청, 재발송 요청, 수선 시작, 처리 완료, 고객 철회, 자동 철회, 전환 철회, 관리자 거절, 상품 결과 변경, 정정, 분실 주장 심사 요청·승인·거절·이의 접수 (CL-10 A, CL-220 A).'),
   ('STATUS_CHANGE_DETAIL_DESC', '클레임 상태 변경 상세', 'Claim Status Change Detail Description', 'VARCHAR(334)', 'Y', '', 'CK (테이블 수준)', '정정 행이면 필수 (CK).'),
   ts('OCCURRED_AT', '업무 발생 일시', 'Business Occurred At', '회수 집화·창고 도착은 배송 이벤트 시각, 그 밖은 처리 시각.', null='N'),
   ('CLAIM_ROW_VER', '반영 직후 클레임 행 버전', 'Claim Row Version After Change', 'INT', 'N', '', 'CK (1 이상)', '이 변경을 반영한 직후 `CLM_CLAIM.ROW_VER` (CL-10 A). UK (`CLAIM_ID`, `CLAIM_ROW_VER`).'),
@@ -565,7 +565,11 @@ CODES = {
    ('PROCESS_COMPLETED', '처리 완료', 'Process Completed', '환불 완료·재발송 출고·보상 지급'), ('CUSTOMER_WITHDRAWN', '고객 철회', 'Customer Withdrawn', 'CL-9 A'),
    ('AUTO_WITHDRAWN', '자동 철회', 'Auto Withdrawn', '회수·추가 결제 기한 경과'), ('CONVERSION_WITHDRAWN', '전환 철회', 'Conversion Withdrawn', '교환 불가·수선 불가 (CL-17 A, CL-30 A)'),
    ('ADMIN_REJECTED', '관리자 거절', 'Admin Rejected', ''), ('ITEM_RESULT_CHANGED', '상품 결과 변경', 'Item Result Changed', '상품 ID 필수 (CK)'),
-   ('CORRECTION', '정정', 'Correction', '직전 행을 되돌림. 정정 대상·상세 필수 (CK)')),
+   ('CORRECTION', '정정', 'Correction', '직전 행을 되돌림. 정정 대상·상세 필수 (CK)'),
+   ('LOST_CLAIM_REVIEW_REQUESTED', '분실 주장 심사 요청', 'Lost Claim Review Requested', '택배사가 분실을 부인한 상품을 고객이 보냈다고 할 때 증거와 함께 심사를 요청. 2차부터 (CL-220 A)'),
+   ('LOST_CLAIM_APPROVED', '분실 주장 승인', 'Lost Claim Approved', '승인한 관리자는 요청한 사람이 아니다. 2차부터 (CL-220 A)'),
+   ('LOST_CLAIM_REJECTED', '분실 주장 거절', 'Lost Claim Rejected', '까닭과 이의를 내는 방법을 고객에게 알림. 2차부터 (CL-220 A)'),
+   ('LOST_CLAIM_OBJECTED', '분실 주장 이의 접수', 'Lost Claim Objected', '다시 심사할 때는 처음에 결정한 사람이 아닌 사람이 결정. 2차부터 (CL-220 A)')),
 }
 CONFIRMED_REASON_REUSE = 'CUSTOMER_REASON_CD'
 CODES['CONFIRMED_REASON_CD'] = CODES['CUSTOMER_REASON_CD']

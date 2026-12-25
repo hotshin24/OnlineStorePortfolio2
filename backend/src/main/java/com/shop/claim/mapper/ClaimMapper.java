@@ -26,7 +26,14 @@ public interface ClaimMapper {
     List<ClaimRows.Item> lockOpenItems(@Param("orderItemId") long orderItemId);
     int approveItem(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("at") LocalDateTime at,
                     @Param("ut") String ut, @Param("ub") String ub);
+    long findOrderItemId(@Param("claimItemId") long claimItemId);
+    long findClaimId(@Param("claimItemId") long claimItemId);
+    int recordLoss(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("adminId") long adminId, @Param("at") LocalDateTime at,
+                   @Param("ut") String ut, @Param("ub") String ub);
     int sumApproved(@Param("claimId") long claimId);
+
+    String findCustomerReason(@Param("claimItemId") long claimItemId);
+    int sumSellerFaultReturned(long orderId);
     Map<String, Object> findOrder(@Param("orderNo") String orderNo);
     int countPendingItems(@Param("claimId") long claimId);
     ClaimRows.Claim lockClaimById(@Param("claimId") long claimId);

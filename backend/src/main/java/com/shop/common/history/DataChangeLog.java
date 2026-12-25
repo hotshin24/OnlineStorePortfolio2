@@ -32,6 +32,19 @@ public class DataChangeLog {
     /** DATA_CHANGE_TARGET 중 지금 쓰는 (테이블, 컬럼) → 기록 방식 (sys/data.py DCT_0001~, C-257 B) */
     static final Map<String, String> TARGETS = Map.ofEntries(
             Map.entry("MBR_MEMBER_DETAIL.NICKNAME_NM", "VALUE"),
+            // 배송 사고 12칸 (2차, SY-65 A·차수-16 A)
+            Map.entry("DLV_WAYBILL_ACCIDENT.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_DECIDED_AT", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_DECISION_CD", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_APPROVED_AMT", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.SUPPLEMENT_REQUESTED_AT", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_RECEIVED_AMT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_DECIDED_AT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_DECISION_CD", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_APPROVED_AMT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.SUPPLEMENT_REQUESTED_AT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_RECEIVED_AMT", "VALUE"),
             // 현재고 대표 로케이션 (재고 IC-357 C), 창고 7칸 (시스템 SY-69 A), 구현 IM-619 A
             Map.entry("INV_STOCK.WAREHOUSE_LOCATION_ID", "VALUE"),
             // 협력사 거래 조건 (SY-67 A)

@@ -43,6 +43,10 @@ type Open =
 
 /** 피킹 결품을 받는 요청 상태. 1차는 주문 출고 요청만 (IM-81 A, 재발송 줄은 서버가 409) */
 const PICKABLE = ["READY", "WAREHOUSE_WORKING", "PARTIALLY_SHIPPED"];
+/** 배송 완료를 넣을 수 있는 박스. 추적으로 집화·이동까지 반영된 박스도 받는다 (서버 WaybillStep.isOnTheWay와 같음). 반송·분실·취소는 받지 않는다 */
+const ON_THE_WAY = ["WAYBILL_ISSUED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERY_FAILED"];
+/** 떠난 출고: 배송 완료 입력, 출고 확정 무효(남은 박스만, DC-119 A), 출고 일시 정정을 받는 상태 */
+const DEPARTED = ["SHIPPED", "IN_TRANSIT", "PARTIALLY_DELIVERED"];
 
 /** 반품할 수 있는 남은 수량: 주문 − 취소 − 이미 반품 (주문 상품 기준, 분할 출고여도 주문 상품 전체, IM-728 A) */
 const returnLeft = (i: Row) => Number(i.ORDER_QTY ?? 0) - Number(i.ORDER_CANCELED_QTY ?? 0) - Number(i.ORDER_RETURNED_QTY ?? 0);
@@ -374,7 +378,7 @@ export function ShipmentDetailPage() {
                 {num(s.VALID_WAYBILL_CNT)}개 (배송 완료 {num(s.DELIVERED_WAYBILL_CNT)}) · {String(s.RECIPIENT_NM ?? "")} {String(s.ROAD_ADDR ?? "")}
                 {s.CANCEL_REQUESTED_AT && s.SHIPMENT_STATUS_CD === "AWAITING_DISPATCH" && <span className={table.badgeStrong}>취소 요청 중</span>}
               </p>
-              {canWrite && ["SHIPPED", "PARTIALLY_DELIVERED"].includes(String(s.SHIPMENT_STATUS_CD)) && (
+              {canWrite && DEPARTED.includes(String(s.SHIPMENT_STATUS_CD)) && (
                 <div className={styles.buttons}>
                   <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "void", shipment: s })}>출고 확정 무효</button>
                   {Number(s.DELIVERED_WAYBILL_CNT ?? 0) === 0 && (
@@ -469,7 +473,7 @@ export function ShipmentDetailPage() {
                                     송장 재발번
                                   </button>
                                 )}
-                                {shipped && w.SHIPMENT_WAYBILL_STATUS_CD === "WAYBILL_ISSUED" && (s.SHIPMENT_STATUS_CD === "SHIPPED" || s.SHIPMENT_STATUS_CD === "PARTIALLY_DELIVERED") && (
+                                {shipped && ON_THE_WAY.includes(String(w.SHIPMENT_WAYBILL_STATUS_CD)) && DEPARTED.includes(String(s.SHIPMENT_STATUS_CD)) && (
                                   <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "deliver", waybill: w, shippedAt: s.SHIPPED_AT })}>
                                     배송 완료 입력
                                   </button>

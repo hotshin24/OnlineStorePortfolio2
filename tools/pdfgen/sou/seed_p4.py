@@ -77,4 +77,14 @@ o = ['-- V142__scm_sourcing_check_seed.sql: 발주·입고 매일 검증 작업 
  CC + row(G['codes'][P[0]], G['gid'], 'SOURCING_POLICY', P[0], P[1], P[2], f'{P[6]} ({P[5]}). 지우는 기간이라 화면에서 고치지 않는다.', 120, 'N', P[3], P[4], 'INTEGER', '1', '60') + ';', '',
  'INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
  + row(100, JB[0], JB[1], f'{JB[1]} ({JB[-1]})', JB[2], JB[3], 'Y', JB[6], JB[7], JB[4], JB[5], JB[8], JB[9], 'N') + ';', '']
-open(os.path.join(sys.argv[1], 'V142__scm_sourcing_check_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142')
+open(os.path.join(sys.argv[1], 'V142__scm_sourcing_check_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); 
+VER = 'V151'; K = dct(('SCM_VENDOR_RETURN',)); assert len(K) == 3
+o = ['-- V151__scm_vendor_return_deduction_notice_seed.sql: 업체 반품 감액 서면 3칸의 데이터 변경 대상', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: 사용자 승인 2026-12-25 11:01 "감액 서면 증빙의 접근권한, 변경 이력, 보존 정책을 포함하라". 보존은 업체 반품 행과 같이(WC-257 A, WC-264 A).', '', 'SET NAMES utf8mb4;', '',
+ CC + ',\n'.join(row(T['codes'][f'DCT_{n:04d}'], T['gid'], 'DATA_CHANGE_TARGET', f'DCT_{n:04d}', x[2], x[3], x[5], n * 10, 'N', x[0], x[1], x[4], '4차', None) for n, x in K) + ';', '']
+open(os.path.join(sys.argv[1], 'V151__scm_vendor_return_deduction_notice_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); 
+VER = 'V152'; K = dct(('SCM_LANDED_COST_CHARGE',)); assert len(K) == 2
+o = ['-- V152__scm_landed_cost_charge_history_seed.sql: 부대비 청구의 증빙 번호와 줄 번호를 데이터 변경 대상에 더함', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: 사용자 승인 2026-12-25 11:18 부대비줄번호 A, 조건 "중복 방지 및 변경 이력을 검증하라". 중복은 V136의 유일 키가 막는다.', '', 'SET NAMES utf8mb4;', '',
+ CC + ',\n'.join(row(T['codes'][f'DCT_{n:04d}'], T['gid'], 'DATA_CHANGE_TARGET', f'DCT_{n:04d}', x[2], x[3], x[5], n * 10, 'N', x[0], x[1], x[4], '4차', None) for n, x in K) + ';', '']
+open(os.path.join(sys.argv[1], 'V152__scm_landed_cost_charge_history_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142, V151, V152')
