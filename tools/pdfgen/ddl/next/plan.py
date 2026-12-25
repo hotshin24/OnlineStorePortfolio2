@@ -44,6 +44,9 @@ UNITS = [
  {'file': 'V102__prm_exhibition_notice.sql', 'basis': '전시 PM-406 A(조건부) (사용자 승인 2026-12-25 08:26)',
   'tables': [('dsp', x) for x in ('PRM_EXHIBITION', 'PRM_EXHIBITION_SECTION', 'PRM_DISPLAY_EXCEPTION', 'PRM_NOTICE', 'PRM_DISPLAY_PUBLISH_HIST')]},
  {'file': 'V103__code_prm_exhibition_notice.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 리뷰 적립. 번호는 2번이 준 V112~V119에서 씀. 부모(할인 정책 V61, 적립금 원장 V69는 값 참조)가 먼저 있어야 한다
+ {'file': 'V112__prm_review_reward.sql', 'basis': '리뷰 PM-408 A (사용자 승인 2026-12-25 11:26)', 'tables': [('rvw', 'PRM_REVIEW_REWARD')]},
+ {'file': 'V113__code_prm_review_reward.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}
