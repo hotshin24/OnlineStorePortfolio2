@@ -27,7 +27,7 @@ async function open(page: Page, perms: string[], o: { ship?: object; rates?: obj
     if (url === "/cargo-shipments/options") return json(r, { plans: o.plans ?? [plan(), plan({ inboundPlanId: 22, skuNo: "SKU-VN-L", currencyCd: "VND", purchaseOrderNo: "PO2612-0002" })], vendors: VENDORS });
     if (url === "/cargo-shipments") return json(r, { page: 1, size: 50, totalCnt: 1, items: [one] });
     if (url === "/exchange-rates") { const items = o.rates ?? [rate()]; return json(r, { page: 1, size: 50, totalCnt: items.length, items }); }
-    if (url === "/landed-cost-charges") return json(r, [charge({ cargoShipmentId: null, purchaseOrderNo: "PO2612-0001" }), charge({ landedCostChargeId: 52, evidenceNo: "INV-2", chargeStatusCd: "ALLOCATED", lateChargeYn: "Y" })]);
+    if (url === "/landed-cost-charges/search") return json(r, { page: 1, size: 50, totalCnt: 2, items: [charge({ cargoShipmentId: null, purchaseOrderNo: "PO2612-0001" }), charge({ landedCostChargeId: 52, evidenceNo: "INV-2", chargeStatusCd: "ALLOCATED", lateChargeYn: "Y" })] });
     return json(r, one);
   });
   return s;
@@ -137,11 +137,13 @@ test("출항 정정: 바꾼 줄만 보내고 까닭이 필요하다", async ({ p
 
 test("부대비 청구: 외화는 소수 둘째 자리까지, 같은 청구서면 까닭이 보이고, 원가에 나눈 것은 취소할 수 없다", async ({ page }) => {
   const s = await open(page, WRITE);
-  await page.goto(`${ADMIN}/landed-cost-charges?orderNo=PO2612-0001`);
+  await page.goto(`${ADMIN}/landed-cost-charges`);
   await expect(page.getByText("원가 확정 뒤에 옴")).toBeVisible();
   await expect(page.getByRole("button", { name: "청구서 INV-2 취소" })).toHaveCount(0);
   await clean(page);
-  await page.getByRole("button", { name: "청구 등록" }).click();
+  await page.getByRole("button", { name: "발주에 청구 등록" }).click();
+  await page.getByLabel("발주 번호").fill("PO2612-0001");
+  await page.getByRole("button", { name: "다음" }).click();
   const d = page.getByRole("dialog"), ok = d.getByRole("button", { name: "등록" });
   await pick(page, "청구한 업체", "한빛 포워딩");
   await pick(page, "비용 종류", "국내 운임");

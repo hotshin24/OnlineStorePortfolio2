@@ -1065,6 +1065,15 @@ export const SUPPLY_LEDGER_REASON: CodeList = [
 ];
 export const SUPPLY_PURCHASE_STATUS: CodeList = [["PLANNED", "오는 중"], ["PARTIALLY_RECEIVED", "일부 받음"], ["COMPLETED", "끝남"], ["CANCELED", "취소"]];
 export const SUPPLY_TRANSFER_STATUS: CodeList = [["IN_TRANSIT", "이동 중"], ["DONE", "끝남"], ["CANCELED", "취소"]];
+// 생산 계획과 진행 (4차, 30번, IM-1593 A)
+export const PRODUCTION_PLAN_STATUS: CodeList = [["DRAFT", "작성"], ["APPROVED", "승인"], ["ORDERED", "발주함"], ["CLOSED", "끝남"], ["CANCELED", "취소"]];
+export const COST_METHOD: CodeList = [["FOB", "완사입"], ["CMT", "임가공"], ["ODM", "ODM"]];
+export const PRODUCTION_STEP: CodeList = [["FABRIC_INBOUND", "원단 입고"], ["CUTTING", "재단"], ["SEWING", "봉제"], ["FINISHING", "마무리"], ["FINAL_INSPECTION", "최종 검품"], ["EX_FACTORY", "공장 출고"], ["SHIPPING", "선적"]];
+export const PRODUCTION_DELAY: CodeList = [["FABRIC_DELAY", "원단 입고 지연"], ["PRODUCTION_DELAY", "생산 지연"], ["QUALITY_REWORK", "품질 재작업"], ["SHIPPING_DELAY", "선적 지연"], ["CUSTOMS_DELAY", "통관 지연"], ["COMPANY_CAUSE", "우리 쪽 까닭"], ["OTHER", "기타"]];
+export const CONFIRM_CHANNEL: CodeList = [["PHONE", "전화"], ["EMAIL", "이메일"], ["MESSENGER", "메신저"], ["VISIT", "방문"]];
+export const FACTORY_INSPECTION_KIND: CodeList = [["INLINE", "중간 검품"], ["FINAL", "최종 검품"]];
+export const FACTORY_JUDGMENT: CodeList = [["PASSED", "합격"], ["FAILED", "불합격"], ["CONDITIONAL", "조건부 합격"]];
+export const SWATCH_STATUS: CodeList = [["STORED", "보관"], ["LENT", "빌려줌"], ["DISPOSED", "폐기"]];
 // 해외 조달 (4차, 30번, IM-1594 A·IM-1595 A)
 export const CARGO_STAGE: CodeList = [["SHIPPED", "운송 중"], ["ARRIVED", "도착"], ["DECLARED", "통관 중"], ["CLEARED", "통관 완료"]];
 export const TRANSPORT_MODE: CodeList = [["SEA", "해상"], ["AIR", "항공"], ["EXPRESS", "특송"]];

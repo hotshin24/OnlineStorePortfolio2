@@ -22,7 +22,7 @@ export type Shippable = { inboundPlanId: number; plannedDt: string; plannedQty: 
 export type ImportVendor = { externalVendorId: number; vendorNm: string; vendorTypeCd: string };
 export type Rate = {
   exchangeRateId: number; currencyCd: string; exchangeRateTypeCd: string; applyStartDt: string; applyEndDt: string; rateNoticeDt: string; exchangeRateVal: number; rateUnitQty: number; rateSourceCd: string; correctedExchangeRateId?: Opt<number>; correctionReasonCn?: Opt<string>;
-  stateCd: string; createdAt: string; createdByNm?: Opt<string>; /** 있으면 내가 넣은 것의 확인 단추를 끈다. 없으면 서버가 막는다 */ createdByAdminUserId?: Opt<number>; verifiedByNm?: Opt<string>; verifiedAt?: Opt<string>;
+  stateCd: string; createdAt: string; createdByNm?: Opt<string>; /** 내가 넣은 것이면 확인 단추를 끈다. 서버도 막는다 */ createdByAdminUserId?: Opt<number>; verifiedByNm?: Opt<string>; verifiedAt?: Opt<string>;
 };
 type Page<T> = { page: number; size: number; totalCnt: number; items: T[] };
 export type Transport = { billOfLadingNo: string; forwarderVendorId: number; transportModeCd: string; loadingPortNm: string; dischargePortNm: string; departedAt: string; expectedArrivalAt: Opt<string>; containerCnt: Opt<number>; boxCnt: Opt<number> };
@@ -42,7 +42,8 @@ export const createShipment = (b: Transport & { items: { inboundPlanId: number; 
 /** 선적의 처리는 모두 화면에서 본 updatedAt을 함께 보낸다 */
 export const shipmentStep = (s: Shipment, step: "" | "/correct" | "/arrive" | "/customs" | "/clear", b: Record<string, unknown>) => send<ShipmentDetail>(`${S}/${s.cargoShipmentId}${step}`, { updatedAt: s.updatedAt ?? null, ...b }, step === "" || step === "/customs" ? "PUT" : "POST");
 
-export const fetchOrderCharges = (orderNo: string): Promise<Charge[]> => adminCall(`${C}?${new URLSearchParams({ orderNo })}`);
+export const CHARGE_KEYS = ["vendorId", "typeCd", "statusCd", "lateOnly", "from", "to", "page", "size"] as const;
+export const searchCharges = (q: URLSearchParams): Promise<Page<Charge>> => adminCall(`${C}/search?${q}`);
 export const createCharge = (b: ChargeForm) => send<{ landedCostChargeId: number }>(C, b);
 export const cancelCharge = (c: Charge, reason: string) => send<void>(`${C}/${c.landedCostChargeId}/cancel`, { rowVer: c.rowVer, reason });
 

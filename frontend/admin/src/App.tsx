@@ -75,7 +75,13 @@ import { CargoShipmentListPage } from "./pages/importing/CargoShipmentListPage";
 import { CargoShipmentNewPage } from "./pages/importing/CargoShipmentNewPage";
 import { CustomsPage } from "./pages/importing/CustomsPage";
 import { ExchangeRatePage } from "./pages/importing/ExchangeRatePage";
-import { OrderChargePage } from "./pages/importing/OrderChargePage";
+import { ChargePage } from "./pages/importing/ChargePage";
+import { ColorSwatchPage } from "./pages/production/ColorSwatchPage";
+import { PlanDetailPage } from "./pages/production/PlanDetailPage";
+import { PlanListPage } from "./pages/production/PlanListPage";
+import { ProductionProgressPage } from "./pages/production/ProductionProgressPage";
+import { SeasonPlanPage } from "./pages/production/SeasonPlanPage";
+import { TargetCostPage } from "./pages/production/TargetCostPage";
 import { SupplyItemPage } from "./pages/supplies/SupplyItemPage";
 import { SupplyStockDetailPage } from "./pages/supplies/SupplyStockDetailPage";
 import { SupplyStockListPage } from "./pages/supplies/SupplyStockListPage";
@@ -234,7 +240,15 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "suppliers/new", element: <SupplierNewPage /> },
     { path: "suppliers/:vendorId", element: <SupplierDetailPage /> },
   ],
+  SCM_PRODUCTION_QUALITY: [   // 생산 진행 (4차, IM-1593 A)
+    { path: "production-progress", element: <ProductionProgressPage /> },
+    { path: "color-swatches", element: <ColorSwatchPage /> },
+  ],
   SCM_PURCHASE_ORDER: [
+    { path: "production-plans", element: <PlanListPage /> },   // 생산 계획 (4차, IM-1593 A)
+    { path: "production-plans/:planId", element: <PlanDetailPage /> },
+    { path: "season-plans", element: <SeasonPlanPage /> },
+    { path: "target-costs", element: <TargetCostPage /> },
     { path: "purchase-orders", element: <PurchaseOrderListPage /> },
     { path: "purchase-orders/new", element: <PurchaseOrderNewPage /> },
     { path: "purchase-orders/:orderNo", element: <PurchaseOrderDetailPage /> },
@@ -268,7 +282,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "cargo-shipments/new", element: <CargoShipmentNewPage /> },
     { path: "cargo-shipments/:shipmentId", element: <CargoShipmentDetailPage /> },
     { path: "cargo-shipments/:shipmentId/customs", element: <CustomsPage /> },
-    { path: "landed-cost-charges", element: <OrderChargePage /> },
+    { path: "landed-cost-charges", element: <ChargePage /> },
     { path: "exchange-rates", element: <ExchangeRatePage /> },
     { path: "receipt-costs", element: <ReceiptCostListPage /> },
     { path: "cargo-loss-claims", element: <CargoLossListPage /> },

@@ -13,6 +13,7 @@ import { errorText } from "../../lib/errors";
 import { date, dateTime, num, won } from "../../lib/format";
 import { downloadOrderDocument, fetchPurchaseOrder, lineName, type Actions, type OrderChange, type OrderDocument } from "../../lib/purchaseOrders";
 import { can, useMe } from "../../lib/session";
+import { ProductionTracking } from "../production/ProductionTracking";
 import { ChangeDiff } from "./ChangeDiff";
 import { linkageText } from "./OrderTermsFields";
 import { ChangeRequestDialog, ChangeStepDialog, ChangeTermsDialog, DocumentFileDialog, OrderStepDialog, SignDialog, type ChangeStep, type OrderStep } from "./PurchaseOrderDialogs";
@@ -166,6 +167,7 @@ export function PurchaseOrderDetailPage() {
           </table>
         </div>
       </SectionCard>
+      {can(me, "SCM_PRODUCTION_QUALITY") && !["DRAFT", "APPROVAL_PENDING", "CANCELED"].includes(o.purchaseOrderStatusCd) && <ProductionTracking orderNo={o.purchaseOrderNo} />}
       <SectionCard title="상태 이력">
         <div className={table.wrap} tabIndex={0} role="region" aria-label="발주 상태 이력">
           <table className={table.table}>
