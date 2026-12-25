@@ -85,6 +85,7 @@ export function AiConversation({ agentCd, label, placeholder, examples = [], con
                     active={active}
                     agentCd={agentCd === AGENT.find ? undefined : agentCd}
                     tile={lead?.(t)}
+                    asked={t.question}
                     onToken={(value) => (token.current = { turn: t.key, value })}
                     onAsk={(o) => c.ask(o.label, context, { ...follow(), choice: { runNo: t.run!.runNo, optionNo: o.optionNo } })}
                   />
