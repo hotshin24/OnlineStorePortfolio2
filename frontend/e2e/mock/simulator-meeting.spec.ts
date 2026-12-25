@@ -42,7 +42,7 @@ test("시뮬레이터: 실제와 가정으로 계산한 값을 나눠 보이고,
 });
 
 const part = (agentCd: string, name: string, status: string, x: object = {}) => ({ agentCd, name, status, question: "", failure: null, elapsedMs: null, inputTokens: null, outputTokens: null, costUsd: null, text: null, tables: null, checkPoints: null, sources: null, ...x });
-const done = (question: string, text: string) => ({ question, text, tables: [], checkPoints: [], sources: [], elapsedMs: 8200, inputTokens: 9120, outputTokens: 640, costUsd: 0.0124, fake: true });
+const done = (question: string, text: string) => ({ question, text, tables: [], checkPoints: [], sources: [{ label: "자료", readAt: "2026-12-25T10:00:00" }], elapsedMs: 8200, inputTokens: 9120, outputTokens: 640, costUsd: 0.0124, fake: true });
 const CHILDREN = [
   part("OPERATIONS_ASSISTANT", "운영 도우미", "SUCCEEDED", done("급한 출고와 재고를 알려 주세요.", "기한이 지난 주문 상품이 3건입니다.")),
   part("PRICE_REVIEW", "가격 결재 도우미", "SUCCEEDED", done("결재할 요청을 알려 주세요.", "결재 대기 요청이 1건입니다.")),
@@ -124,7 +124,8 @@ const cross = (no: string, rt: string, rank: number | null, stock: string | null
   const r = rank && { agent: "매출 분석", fact: `판매 순위 ${rank}위, 7장` }, q = stock && { agent: "운영 도우미", fact: `재고 ${stock}` };
   return { ...REPORT, meeting: { ...REPORT.meeting, notCompared: [], order: [],
     conflicts: [q && { styleNo: no, pair: "할인 요청이 있는데 재고가 적음", sides: [d, q] }, r && { styleNo: no, pair: "할인 요청이 있는데 이미 잘 팔림", sides: [d, r] }].filter(Boolean),
-    basis: [{ agent: "매출 분석", what: "상품 통계", period, scope: null, readAt: "2026-12-25T10:00:00", whole: true }] } };
+    basis: [{ agent: "매출 분석", what: "상품 통계", period, scope: null, readAt: "2026-12-25T10:00:00", whole: true },
+      ...["가격 결재 도우미", "운영 도우미", "매일 검증 해설"].map((agent) => ({ agent, what: "자료", period: null, scope: null, readAt: "2026-12-25T10:00:00", whole: true }))] } };
 };
 const FOUR = [["PRICE_REVIEW", "가격 결재 도우미"], ["SALES_ANALYST", "매출 분석"], ["OPERATIONS_ASSISTANT", "운영 도우미"], ["DAILY_CHECK_EXPLAINER", "매일 검증 해설"]];
 for (const [name, args, want] of [
@@ -174,6 +175,36 @@ for (const [name, tables, want, not] of [
     const card = page.getByRole("listitem", { name: "시스템 검증 에이전트" });
     await expect(card).toContainText(want);
     expect(await card.innerText()).not.toContain(not);
+  });
+
+// HX-32: 도구를 부르지 않았거나 조회가 모두 실패한 에이전트도 상태는 성공으로 온다. 근거가 없으면 확인된 결과처럼 보이지 않는다
+for (const [name, missingParts] of [["서버가 빠진 부분에 적음", ["매출 분석 (조회한 자료 없음)"]], ["서버가 적지 않음", []]] as [string, string[]][])
+  test(`회의실: 자료를 읽지 않은 에이전트는 확인하지 못함으로 보인다: ${name}`, async ({ page }) => {
+    await adminSession(page, [], ROOM);
+    const all = FOUR.map(([cd, nm]) => part(cd, nm, "SUCCEEDED", cd === "SALES_ANALYST" ? { ...done("", "순조롭게 잘 팔립니다. 37장입니다."), sources: [], tables: [{ title: "순위", columns: ["품번", "순위", "판매 수량"], rows: [["MW26FWSB103", "1", "37"]] }] } : done("", "조회했습니다.")));
+    const r = cross("MW26FWSB103", "60", null, "Black / M 3장", "-"), meeting = { ...r.meeting, basis: r.meeting.basis.filter((b) => b.agent !== "매출 분석") };
+    await fakeAi(page, "admin", [{ status: "RUNNING", children: all.map((c, i) => (i < 2 ? c : part(c.agentCd, c.name, "RUNNING"))) }, { ...ok({ ...r, text: "답을 모았습니다.", meeting }, { children: all, missingParts }), status: "PARTIALLY_SUCCEEDED" }]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    const card = page.getByRole("listitem", { name: "매출 분석 에이전트" });
+    await expect(page.getByText("4개 중 1개 완료 · 조회 확인 중 1개"), "도는 중에는 아직 모른다").toBeVisible();
+    await expect(card).toContainText("조회 확인 중");
+    await expect(card).not.toContainText(/완료|DB 조회값|37/);
+    await shot(page, `회의실_읽지않음_도는중_${missingParts.length}`);
+    await expect(page.getByRole("heading", { name: "종합 보고서" })).toBeVisible();
+    await expect(page.getByText("4개 중 3개 완료 · 확인하지 못함 1개")).toBeVisible();
+    await expect(card).toContainText("확인하지 못함 · 8.2초");
+    await expect(card).toContainText("조회한 자료를 확인하지 못해 답을 보이지 않습니다. 해당 항목은 정상으로 판정되지 않았습니다.");
+    await expect(card).not.toContainText(/완료|DB 조회값|분석 내용 및 근거|37/);
+    await expect(page.getByText(/순조롭게|37장/)).toHaveCount(0);
+    await expect(page.locator("[aria-labelledby=agents-h]")).toContainText("8.2초 확인하지 못함");
+    await expect(page.getByRole("note").filter({ hasText: "확인하지 못한 부분" })).toContainText("매출 분석 (조회한 자료 없음)");
+    await expect(page.getByText("에이전트별 답변 3개")).toBeVisible();
+    await expect(page.getByRole("listitem", { name: "가격 심사 에이전트" }), "읽은 에이전트는 그대로").toContainText(/분석 완료 · 8.2초.*DB 조회값/s);
+    await noOverflow(page);
+    await page.waitForTimeout(1200);
+    await shot(page, `회의실_읽지않음_${missingParts.length}`);
   });
 
 test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실행의 내역이 펼쳐진다", async ({ page }) => {
