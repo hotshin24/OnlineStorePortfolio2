@@ -294,7 +294,7 @@ class PickupScenarioTest extends PickupShop {
 
         String at = day(75, 12, 0).toString(), url = "/accidents/pickup";
         clock.set(day(75, 13, 0));
-        JsonNode a = admin(WAREHOUSE, "POST", url, Map.of("waybillId", boxId, "type", "PARTIAL_LOSS", "detection", "RETURN_INSPECTION", "detectedAt", at), 201);
+        JsonNode a = admin(WAREHOUSE, "POST", url, Map.of("waybillId", boxId, "type", "PARTIAL_LOSS", "detection", "RETURN_INSPECTION", "detectedAt", at, "pastChecked", false), 201);
         url += "/" + a.get("accidentId").asLong();
         a = admin(WAREHOUSE, "POST", url + "/items", Map.of("requestItemIds", List.of(item), "rowVersion", a.get("rowVersion").asLong()), 200);
         a = admin(WAREHOUSE, "POST", url + "/notification", Map.of("at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
