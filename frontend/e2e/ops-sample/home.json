@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "connection": {
+  "triedAt": "2026-12-25T12:03:15+09:00",
+  "ok": true,
+  "failure": null,
+  "failedSince": null,
+  "lastOkAt": "2026-12-25T12:03:15+09:00"
+ },
+ "collectedAt": "2026-12-25T12:03:14+09:00",
+ "disks": [
+  {
+   "code": "HOME_C",
+   "freeBytes": 40000000000,
+   "totalBytes": 200000000000,
+   "available": true
+  },
+  {
+   "code": "HOME_D",
+   "freeBytes": 830000000000,
+   "totalBytes": 1000000000000,
+   "available": true
+  }
+ ],
+ "virtualDisks": [
+  {
+   "code": "DOCKER",
+   "disk": "HOME_C",
+   "fileBytes": 5000000000,
+   "available": true
+  },
+  {
+   "code": "WSL_UBUNTU",
+   "disk": "HOME_C",
+   "fileBytes": 5000000000,
+   "available": true
+  },
+  {
+   "code": "WSL_SWAP",
+   "disk": "HOME_C",
+   "fileBytes": 5000000000,
+   "available": true
+  }
+ ],
+ "docker": [
+  {
+   "type": "IMAGES",
+   "count": 5,
+   "bytes": 1000000000,
+   "reclaimableBytes": 0
+  },
+  {
+   "type": "CONTAINERS",
+   "count": 2,
+   "bytes": 1000000000,
+   "reclaimableBytes": 0
+  },
+  {
+   "type": "VOLUMES",
+   "count": 1,
+   "bytes": 1000000000,
+   "reclaimableBytes": 0
+  },
+  {
+   "type": "BUILD_CACHE",
+   "count": 16,
+   "bytes": 1000000000,
+   "reclaimableBytes": 0
+  }
+ ],
+ "files": null,
+ "backup": null
+}

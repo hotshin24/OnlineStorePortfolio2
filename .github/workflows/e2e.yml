@@ -63,8 +63,22 @@ jobs:
         env:
           CI: "true"
           ARGS: ${{ inputs.args }}
+          SHOP_OPS_STORAGE_ENABLED: "true"
+          SHOP_OPS_BACKUP_DBS: shop-mysql
+          SHOP_OPS_STORAGE_FILE: ${{ github.workspace }}/frontend/e2e/ops-sample/mac.json
+          SHOP_OPS_STORAGE_HOME_FILE: ${{ github.workspace }}/frontend/e2e/ops-sample/home.json
+          SHOP_OPS_RESULTS_DIR: ${{ github.workspace }}/docs/아키텍처고도화
+          SHOT: ${{ github.workspace }}/frontend/e2e/test-results/real-storage.png
         # 환경 변수로 받아 낱말로만 나눈다. 셸 명령으로 풀지 않는다 (비면 전체)
         run: |
+          python3 - <<'PY'
+          import json, os, datetime as d
+          n = d.datetime.now(d.timezone(d.timedelta(hours=9))).isoformat(timespec="seconds")
+          for k in ("SHOP_OPS_STORAGE_FILE", "SHOP_OPS_STORAGE_HOME_FILE"):
+              j = json.load(open(os.environ[k])); j["collectedAt"] = n
+              if "connection" in j: j["connection"].update(triedAt=n, lastOkAt=n)
+              json.dump(j, open(os.environ[k], "w"), ensure_ascii=False)
+          PY
           read -ra A <<< "$ARGS"
           bash frontend/e2e/scripts/run.sh "${A[@]}"
 

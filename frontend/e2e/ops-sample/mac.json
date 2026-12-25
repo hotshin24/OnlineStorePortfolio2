@@ -1,0 +1,165 @@
+{
+ "version": 1,
+ "collectedAt": "2026-12-25T11:59:52+09:00",
+ "disks": [
+  {
+   "code": "INTERNAL",
+   "available": true,
+   "totalBytes": 494332366848,
+   "freeBytes": 132704542720
+  },
+  {
+   "code": "EXTERNAL",
+   "available": true,
+   "totalBytes": 1000164294656,
+   "freeBytes": 413285744640
+  }
+ ],
+ "docker": [
+  {
+   "type": "IMAGES",
+   "count": 4,
+   "bytes": 16330000000,
+   "reclaimableBytes": 17870000
+  },
+  {
+   "type": "CONTAINERS",
+   "count": 8,
+   "bytes": 1183000000,
+   "reclaimableBytes": 1183000000
+  },
+  {
+   "type": "VOLUMES",
+   "count": 24,
+   "bytes": 41740000000,
+   "reclaimableBytes": 2887000000
+  },
+  {
+   "type": "BUILD_CACHE",
+   "count": 0,
+   "bytes": 0,
+   "reclaimableBytes": 0
+  }
+ ],
+ "files": [
+  {
+   "db": "shop-mysql",
+   "available": true,
+   "tables": 55574528,
+   "binlog": 14278704,
+   "redo": 104857600,
+   "undo": 33554432,
+   "temp": 13402112,
+   "system": 72952908
+  }
+ ],
+ "backup": {
+  "version": 1,
+  "places": [
+   {
+    "name": "db_archive",
+    "available": true,
+    "unfinishedCnt": 0
+   },
+   {
+    "name": "시연DB",
+    "available": true,
+    "unfinishedCnt": 0
+   }
+  ],
+  "copies": [
+   {
+    "name": "perf5-work_2026-12-24",
+    "db": "perf5-work",
+    "place": "db_archive",
+    "kind": "VOLUME_COPY",
+    "copiedAt": "2026-12-24T22:50:22+09:00",
+    "bytes": 30425936384,
+    "checksumSaved": true,
+    "restore": {
+     "result": "PASSED",
+     "testedAt": "2026-12-24T23:08:08+09:00",
+     "tableCnt": 95,
+     "rowCnt": 63198795,
+     "foreignKeyCnt": 229,
+     "startErrorCnt": 0,
+     "unreadableTableCnt": 0,
+     "orphanForeignKeyCnt": 0,
+     "ledgerMismatchRows": 200,
+     "seconds": 223
+    }
+   },
+   {
+    "name": "shop-scale_2026-12-24",
+    "db": "shop-scale",
+    "place": "db_archive",
+    "kind": "VOLUME_COPY",
+    "copiedAt": "2026-12-24T23:09:06+09:00",
+    "bytes": 44256529408,
+    "checksumSaved": true,
+    "restore": {
+     "result": "PASSED",
+     "testedAt": "2026-12-24T23:26:22+09:00",
+     "tableCnt": 93,
+     "rowCnt": 62731891,
+     "foreignKeyCnt": 229,
+     "startErrorCnt": 0,
+     "unreadableTableCnt": 0,
+     "orphanForeignKeyCnt": 0,
+     "ledgerMismatchRows": 0,
+     "seconds": 71
+    }
+   },
+   {
+    "name": "shop-mysql_20261225_0101",
+    "db": "shop-mysql",
+    "place": "시연DB",
+    "kind": "DUMP",
+    "copiedAt": "2026-12-25T01:01:52+09:00",
+    "bytes": 949901,
+    "checksumSaved": false,
+    "restore": {
+     "result": "NOT_VERIFIED"
+    }
+   }
+  ]
+ },
+ "health": [
+  {
+   "kind": "DISK",
+   "name": "INTERNAL",
+   "lastOkAt": "2026-12-25T11:59:52+09:00",
+   "failedSince": null
+  },
+  {
+   "kind": "DISK",
+   "name": "EXTERNAL",
+   "lastOkAt": "2026-12-25T11:59:52+09:00",
+   "failedSince": null
+  },
+  {
+   "kind": "DOCKER",
+   "name": "DOCKER",
+   "lastOkAt": "2026-12-25T11:59:52+09:00",
+   "failedSince": null
+  },
+  {
+   "kind": "FILES",
+   "name": "shop-mysql",
+   "lastOkAt": "2026-12-25T11:59:52+09:00",
+   "failedSince": null
+  },
+  {
+   "kind": "PLACE",
+   "name": "db_archive",
+   "lastOkAt": "2026-12-25T11:59:52+09:00",
+   "failedSince": null
+  },
+  {
+   "kind": "PLACE",
+   "name": "시연DB",
+   "lastOkAt": "2026-12-25T11:59:52+09:00",
+   "failedSince": null
+  }
+ ]
+}
