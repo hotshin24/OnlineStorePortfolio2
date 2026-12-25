@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DirtiesContext
 class StockSnapshotJobTest {
 
-    static final long A = 1, B = 2;
+    static final long A = 17, B = 18;   // 원장이 없는 수량 0 행
 
     @Autowired JdbcTemplate jdbc;
     @Autowired TransactionTemplate tx;
@@ -41,10 +41,10 @@ class StockSnapshotJobTest {
         today = jdbc.queryForObject("SELECT CURDATE()", LocalDate.class);
         jdbc.update("DELETE FROM INV_STOCK_SNAPSHOT");
         jdbc.update("DELETE FROM INV_MONTHLY_CLOSING");
-        for (long s : new long[] {A, B}) {
-            jdbc.update("UPDATE INV_STOCK_LEDGER SET STOCK_ID = 3 WHERE STOCK_ID = ? AND REVERSED_STOCK_LEDGER_ID IS NULL AND REPOSTED_FROM_STOCK_LEDGER_ID IS NULL", s);
-        }
-        jdbc.update("UPDATE INV_STOCK SET STOCK_QUANTITY_CHANGED_AT = '2026-01-01' WHERE STOCK_ID NOT IN (1, 2)");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE STOCK_ID IN (17, 18) AND LEDGER_KEY_VAL NOT LIKE '%:T%'", Integer.class)).as("테스트 데이터의 두 재고에는 원장이 없어야 한다").isZero();
+        jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_ID IN (17, 18)");
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 0 WHERE STOCK_ID IN (17, 18)");
+        jdbc.update("UPDATE INV_STOCK SET STOCK_QUANTITY_CHANGED_AT = '2026-01-01' WHERE STOCK_ID NOT IN (17, 18)");
     }
 
     /** 원장과 현재고를 함께 */
@@ -72,7 +72,7 @@ class StockSnapshotJobTest {
         run(today);
         assertThat(lastRun()).containsEntry("BATCH_RUN_STATUS_CD", "SUCCEEDED");
         assertThat(normal(A, y)).isEqualTo(before);
-        assertThat(jdbc.queryForObject("SELECT MONTH_TO_DATE_INBOUND_QTY FROM INV_STOCK_SNAPSHOT WHERE STOCK_ID = 1 AND SNAPSHOT_DT = ?", Integer.class, y)).isEqualTo(10);
+        assertThat(jdbc.queryForObject("SELECT MONTH_TO_DATE_INBOUND_QTY FROM INV_STOCK_SNAPSHOT WHERE STOCK_ID = 17 AND SNAPSHOT_DT = ?", Integer.class, y)).isEqualTo(10);
         int rows = jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_SNAPSHOT", Integer.class);
         if (y.getDayOfMonth() != y.lengthOfMonth()) assertThat(rows).isLessThan(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK", Integer.class));
         var first = jdbc.queryForList("SELECT * FROM INV_STOCK_SNAPSHOT ORDER BY STOCK_ID, SNAPSHOT_DT");
@@ -111,12 +111,12 @@ class StockSnapshotJobTest {
         move(A, d2, "OPENING_STOCK", 3);
         run(today);
         assertThat(normal(A, d2)).isEqualTo(a + 3);
-        assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_STOCK_SNAPSHOT WHERE STOCK_ID = 1 AND SNAPSHOT_DT = ?", Integer.class, d2)).isEqualTo(77);
+        assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_STOCK_SNAPSHOT WHERE STOCK_ID = 17 AND SNAPSHOT_DT = ?", Integer.class, d2)).isEqualTo(77);
 
         move(B, today, "OPENING_STOCK", b + 10);
         jdbc.update("INSERT INTO INV_STOCK_LEDGER (STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, SHIPMENT_ID, SHIPMENT_REQUEST_ID, CREATED_BY_TYPE_CD, CREATED_BY)"
-                + " SELECT 2, 'SALES_SHIPMENT', CONCAT('SALES_SHIPMENT:T', UUID()), ?, ?, SHIPMENT_ID, SHIPMENT_REQUEST_ID, 'SYSTEM', 'TEST' FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_REASON_CD = 'SALES_SHIPMENT' LIMIT 1", d2, -(b + 1));
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY - ? WHERE STOCK_ID = 2", b + 1);
+                + " SELECT 18, 'SALES_SHIPMENT', CONCAT('SALES_SHIPMENT:T', UUID()), ?, ?, SHIPMENT_ID, SHIPMENT_REQUEST_ID, 'SYSTEM', 'TEST' FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_REASON_CD = 'SALES_SHIPMENT' LIMIT 1", d2, -(b + 1));
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY - ? WHERE STOCK_ID = 18", b + 1);
         forget();
         run(today);
         assertThat(lastRun()).containsEntry("BATCH_RUN_STATUS_CD", "PARTIALLY_FAILED");
@@ -159,7 +159,7 @@ class StockSnapshotJobTest {
                     return call.execute();
                 }
             });
-            CompletableFuture<Integer> sale = CompletableFuture.supplyAsync(() -> jdbc.update("UPDATE INV_STOCK SET UPDATED_AT = NOW(6) WHERE STOCK_ID IN (1, 2, 3)"));
+            CompletableFuture<Integer> sale = CompletableFuture.supplyAsync(() -> jdbc.update("UPDATE INV_STOCK SET UPDATED_AT = NOW(6) WHERE STOCK_ID IN (17, 18, 3)"));
             assertThat(sale).succeedsWithin(5, TimeUnit.SECONDS);
         });
     }

@@ -72,6 +72,7 @@ class PointLedgerServiceTest {
 
     @Autowired PointLedgerService points;
     @Autowired PointExpireBatchService batch;
+    @Autowired PointExpiryNoticeBatchService notices;
     @Autowired MePointController view;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager tm;
@@ -252,6 +253,90 @@ class PointLedgerServiceTest {
             assertThat(r).filteredOn(x -> x == ErrorCode.POINT_NOT_ENOUGH).hasSize(2);
             assertThat(r).filteredOn(x -> x instanceof Long).containsExactlyInAnyOrder(500L, 0L);
             assertThat(points.balance(m)).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("탈퇴 소멸: 남은 금액을 다른 유형으로 없애고 예정은 취소한다. 여러 번 함께 불러도 한 행이고 원장의 합이 0이다. 결제를 기다리는 사용이 있으면 409 (PYC-244 B)")
+    void forfeit() throws Exception {
+        grant("F1", "PURCHASE", 700, NEXT_YEAR);
+        long old = grant("F2", "OTHER", 300, NEXT_YEAR);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE POINT_LEDGER_ID = ?", TODAY.minusDays(1), old);
+        long plan = tx(() -> points.schedule(purchase("F3", 90)));
+        run(() -> points.reserveUse(m, ORDER, 200));
+        code(() -> points.forfeit(m), ErrorCode.POINT_IN_USE);
+        run(() -> points.releaseUse(ORDER));
+        assertThat(together(4, i -> points.forfeit(m))).containsExactlyInAnyOrder(700L, 0L, 0L, 0L);
+        assertThat(jdbc.queryForList("SELECT POINT_AMT FROM PAY_POINT_LEDGER WHERE MEMBER_ID = ? AND POINT_TRANSACTION_TYPE_CD = 'WITHDRAWAL_FORFEITURE'", Long.class, m)).containsExactly(-700L);
+        assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = ? AND POINT_LEDGER_STATUS_CD = 'CONFIRMED'", Long.class, m)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(REMAINING_AMT), 0) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = ?", Long.class, m)).isZero();
+        assertThat(tx(() -> points.statusOf(plan))).isEqualTo("CANCELED");
+    }
+
+    @Test
+    @DisplayName("탈퇴 소멸은 손해를 물어 준 보상을 남긴다. 기한을 늘려 다시 준 보상과 계정 합치기로 옮긴 보상도 보상이다 (적립금소멸-1 A)")
+    void forfeitKeepsCompensation() {
+        long comp = grant("K1", "OTHER", 300, NEXT_YEAR);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1, ADJUSTMENT_REASON_CN = NULL, REQUESTED_BY_ADMIN_USER_ID = NULL, APPROVED_BY_ADMIN_USER_ID = NULL WHERE POINT_LEDGER_ID = ?", comp);
+        run(() -> { points.reserveUse(m, ORDER, 100); points.confirmUse(ORDER); });
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE POINT_LEDGER_ID = ?", TODAY.plusDays(5), comp);
+        assertThat(tx(() -> points.restoreUse(m, ORDER, 81, null, 0, 100))).as("기한이 가까워 새 적립으로").isEqualTo(new Restored(0, 100));
+        grant("K2", "PURCHASE", 700, NEXT_YEAR);
+        assertThat(tx(() -> points.move(m, other)).confirmedAmt()).isEqualTo(1_000);
+        assertThat(tx(() -> points.forfeit(other))).isEqualTo(700L);
+        assertThat(points.balance(other)).as("보상 200원과 다시 준 100원").isEqualTo(300);
+        assertThat(tx(() -> points.forfeit(other))).isZero();
+    }
+
+    @Test
+    @DisplayName("반품 배송비 (PYC-247 A): 구매 20,000원과 행사 18,000원을 되돌리며 2,000원을 빼면 행사에서 먼저 빠진다. 미리 본 금액과 같고, 두 번 와도 한 번이며, 되돌린 적립금 밖의 것은 건드리지 않는다")
+    void returnFee() {
+        long event = grant("R1", "OTHER", 18_000, TODAY.plusDays(90)), buy = grant("R2", "PURCHASE", 20_000, NEXT_YEAR), mine = grant("R3", "PURCHASE", 5_000, TODAY.plusYears(2));
+        run(() -> { points.reserveUse(m, ORDER, 38_000); points.confirmUse(ORDER); });
+        assertThat(points.previewReturnFee(m, ORDER, 20_000, 18_000, 2_000)).isEqualTo(2_000);
+        var r = tx(() -> points.restoreUse(m, ORDER, 81, null, 20_000, 18_000, 2_000));
+        assertThat(r).isEqualTo(new PointLedgerService.RestoredWithFee(38_000, 0, 2_000));
+        assertThat(tx(() -> points.restoreUse(m, ORDER, 81, null, 20_000, 18_000, 2_000))).isEqualTo(r);
+        assertThat(List.of(left(event), left(buy), left(mine))).containsExactly(16_000L, 20_000L, 5_000L);
+        assertThat(jdbc.queryForObject("SELECT POINT_AMT FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = 'RETURN_FEE:81'", Long.class)).isEqualTo(-2_000);
+    }
+
+    @Test
+    @DisplayName("반품 배송비는 손해 배상에서 빼지 않는다. 손해 배상의 값이 생기기 전에 준 고객 보상도 빼지 않고, 뒤에 준 것에서는 뺀다. 모자라면 뺄 수 있는 만큼만")
+    void returnFeeKeepsDamage() {
+        long damage = grant("D1", "OTHER", 1_000, TODAY.plusDays(90)), old = grant("D2", "OTHER", 1_000, TODAY.plusDays(91)), good = grant("D3", "OTHER", 1_000, TODAY.plusDays(5));
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'DAMAGE_COMPENSATION', CLAIM_ID = 1, ADJUSTMENT_REASON_CN = NULL, REQUESTED_BY_ADMIN_USER_ID = NULL, APPROVED_BY_ADMIN_USER_ID = NULL WHERE POINT_LEDGER_ID = ?", damage);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1, ADJUSTMENT_REASON_CN = NULL, REQUESTED_BY_ADMIN_USER_ID = NULL, APPROVED_BY_ADMIN_USER_ID = NULL, CREATED_AT = '2026-01-01' WHERE POINT_LEDGER_ID = ?", old);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1, ADJUSTMENT_REASON_CN = NULL, REQUESTED_BY_ADMIN_USER_ID = NULL, APPROVED_BY_ADMIN_USER_ID = NULL, CREATED_AT = '2030-01-01' WHERE POINT_LEDGER_ID = ?", good);
+        run(() -> { points.reserveUse(m, ORDER, 3_000); points.confirmUse(ORDER); });
+        assertThat(points.previewReturnFee(m, ORDER, 0, 3_000, 2_500)).isEqualTo(1_000);
+        assertThat(tx(() -> points.restoreUse(m, ORDER, 81, null, 0, 3_000, 2_500))).as("기한이 가까운 건은 새로 주고 거기서 뺀다").isEqualTo(new PointLedgerService.RestoredWithFee(2_000, 1_000, 1_000));
+        assertThat(List.of(left(damage), left(old), left(good))).containsExactly(1_000L, 1_000L, 0L);
+        assertThat(points.balance(m)).isEqualTo(2_000);
+    }
+
+    @Test
+    @DisplayName("소멸 예정 안내 (PYC-250 B): 30일 전과 7일 전에 날짜마다 한 건, 같은 날 두 번 돌아도 한 번. 그사이 쓴 만큼 줄고 다 썼으면 보내지 않는다. 10일 남은 것에 30일 전 안내를 보내지 않는다")
+    void expiryNotice() {
+        long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class), sent = jdbc.queryForObject("SELECT COALESCE(MAX(NOTIFICATION_SEND_ID), 0) FROM SYS_NOTIFICATION_SEND", Long.class);
+        try {
+            long week = grant("N1", "OTHER", 1_200, TODAY.plusDays(7)), month = grant("N2", "OTHER", 300, TODAY.plusDays(30));
+            grant("N3", "OTHER", 50, TODAY.plusDays(30));
+            grant("N4", "OTHER", 900, TODAY.plusDays(10));
+            run(() -> points.reserveUse(m, ORDER, 200));   // 7일 남은 것부터 쓴다
+            notices.notice();
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", run);
+            notices.notice();
+            assertThat(jdbc.queryForList("SELECT CONCAT(SEND_KEY_VAL, ' ', JSON_UNQUOTE(JSON_EXTRACT(TEMPLATE_VARIABLE_JSON, '$.\"소멸금액\"'))) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? AND MEMBER_ID = ? ORDER BY SEND_KEY_VAL", String.class, sent, m))
+                    .containsExactlyInAnyOrder("PAY_POINT_EXPIRY_NOTICE:" + m + ":" + TODAY.plusDays(7) + ":7 1,000", "PAY_POINT_EXPIRY_NOTICE:" + m + ":" + TODAY.plusDays(30) + ":30 350");
+            // 알릴 것으로 뽑힌 뒤 다 썼으면 보내지 않는다
+            jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", sent);
+            run(() -> points.reserveUse(m, ORDER + 1, points.balance(m)));
+            assertThat(tx(() -> notices.request(new PointLedgerMapper.Expiring(m, TODAY.plusDays(7)), 7))).isEqualTo(com.shop.batch.BatchRunner.Outcome.SKIPPED);
+            assertThat(week).isLessThan(month);
+        } finally {
+            jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", sent);
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", run);
         }
     }
 

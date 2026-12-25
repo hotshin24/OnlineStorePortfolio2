@@ -398,6 +398,20 @@ TYPES = [
  # 2026-12-25 본인인증을 못 하는 비회원의 요구로 더함 (고객센터 CL-229 A, 3차). 번호 106087
  ('CLM_PRIVACY_REQUEST_RECEIVED', '개인정보 요구 접수 확인 (본인이 아니면 알림)', 'Privacy Request Received Notice', '3차', 'N', (_S, _E), '', 2, None, '주문이나 문의에 적힌 연락처의 주인. 요구에 새로 적은 연락처로는 보내지 않는다', 'CLM_INQUIRY', '',
   '`CLM_PRIVACY_REQUEST_RECEIVED:{문의 ID}:{채널}`', '고객센터 CL-229 A (본인인증을 못 한 요구만. 문자와 이메일에 모두 보내고 대체 발송이 아니다. 무엇을 요구했는지와 개인정보는 적지 않는다)'),
+ # 2026-12-25 NS-127 A: 임직원 자격과 계정 합치기 안내 4종
+ ('MBR_EMPLOYEE_REVERIFICATION_DUE', '임직원 재인증 안내', 'Employee Reverification Due Notice', '2차', 'N', (_AT, _L), '', 4, None, '회원', '', '',
+  '`MBR_EMPLOYEE_REVERIFICATION_DUE:{회원 ID}:{재인증 기한}`', '회원 C-334 A, NS-127 A (기한 14일 전 1번)'),
+ ('MBR_EMPLOYEE_ELIGIBILITY_ENDED', '임직원 자격 종료 안내', 'Employee Eligibility Ended Notice', '2차', 'N', (_AT, _L), '', 4, None, '회원', '', '',
+  '`MBR_EMPLOYEE_ELIGIBILITY_ENDED:{회원 ID}:{종료 일자}`', '회원 C-334 A, NS-127 A'),
+ ('MBR_ACCOUNT_MERGE_REQUESTED', '계정 합치기 신청 안내', 'Account Merge Requested Notice', '2차', 'N', (_AT, _L), '', 4, None, '두 계정의 회원', '', '',
+  '`MBR_ACCOUNT_MERGE_REQUESTED:{병합 이력 ID}:{회원 ID}`', '회원 C-337 B, NS-127 A (본인이 신청하지 않았으면 알릴 수 있게)'),
+ ('MBR_ACCOUNT_MERGE_COMPLETED', '계정 합치기 결과 안내', 'Account Merge Completed Notice', '2차', 'N', (_AT, _L), '', 4, None, '두 계정의 회원', '', '',
+  '`MBR_ACCOUNT_MERGE_COMPLETED:{병합 이력 ID}:{회원 ID}`', '회원 C-337 B, NS-127 A (없어진 계정의 연락처는 지우기 전에 발송 행에 담는다)'),
+ # 2026-12-25 NS-129 A
+ ('CLM_PICKUP_EXPIRY_NOTICE', '회수 기한 안내', 'Pickup Expiry Notice', '2차', 'N', (_AT, _L), '', 3, None, '신청 회원', 'CLM_CLAIM', '',
+  '`CLM_PICKUP_EXPIRY_NOTICE:{클레임 ID}`', '클레임 CL-216 A, NS-129 A (기한 3일 전 1번. 도착 기록이 없으면 자동으로 끝내지 않음)'),
+ ('PAY_POINT_EXPIRY_NOTICE', '적립금 소멸 예정 안내', 'Point Expiry Notice', '2차', 'N', (_AT, _L), '', 4, None, '회원', '', '',
+  '`PAY_POINT_EXPIRY_NOTICE:{회원 ID}:{소멸 일자}:{며칠 전}`', '결제 PYC-250 B, NS-129 A (30일 전과 7일 전. 상품이나 할인을 권하는 말을 넣지 않음)'),
 ]
 # 2026-12-06 법률 검토로 끝에 더한 알림 종류 (CODE_ID 늦은 값, ntf/cmm.py가 정책 그룹 값 뒤에 번호를 매김)
 LATE_TYPES = ['MBR_AD_CONSENT_RECONFIRM', 'MBR_PRIVACY_USAGE_NOTICE', 'SYS_PII_BREACH_NOTICE']
@@ -416,6 +430,7 @@ LATE_TYPES6 = ['SCM_DELAY_ALERT', 'SCM_PAYMENT_DUE_ALERT', 'SCM_LEADTIME_ALERT']
 LATE_TYPES7 = ['SCM_WAREHOUSE_DELAY_ALERT', 'SCM_PACKAGING_SHORTAGE_ALERT', 'SCM_LOT_SHIPMENT_STOP_ALERT', 'SCM_UNIDENTIFIED_GOODS_ALERT', 'SCM_UNIDENTIFIED_LONG_KEEP_ALERT', 'PAY_POINT_CLAWBACK_SHORTAGE', 'MBR_PASSWORD_RESET_LINK', 'PAY_REFUND_COMPLETED', 'ORD_SUPPLY_DEADLINE_ALERT', 'DLV_DISPATCH_VOIDED']  # DLV_DISPATCH_VOIDED: NT-65 A 104650. ORD_SUPPLY_DEADLINE_ALERT: NT-64 A 104649. PAY_POINT_CLAWBACK_SHORTAGE: NT-54 B 104646. MBR_PASSWORD_RESET_LINK: NT-57 A 104647. PAY_REFUND_COMPLETED: NT-60 A 104648. 2026-12-13 창고 본 설계 넘김 받기 (NT-51 A), 늦은 블록 3이 1자리뿐이라 새 블록 104641~104660
 LATE_REF_TYPES7 = ['DLV_SHIPMENT_REQUEST']  # 2026-12-19 배송 DC-232 B·NT-68: 배송 지연 안내의 반영 대상(출고 요청). 번호는 같은 블록 104651
 LATE_REF_TYPES9 = ['MBR_PRODUCT_NOTIFICATION_REQUEST']  # 2026-12-25 회원 C-402 A: 재입고·발매 신청을 합친 테이블. 옛 두 이름은 값만 남고 쓰지 않는다. 번호 105902 (시스템 그룹에 더하는 값의 자리, 2번이 나눔)
+LATE_TYPES10 = ['MBR_EMPLOYEE_REVERIFICATION_DUE', 'MBR_EMPLOYEE_ELIGIBILITY_ENDED', 'MBR_ACCOUNT_MERGE_REQUESTED', 'MBR_ACCOUNT_MERGE_COMPLETED', 'CLM_PICKUP_EXPIRY_NOTICE', 'PAY_POINT_EXPIRY_NOTICE']  # 2026-12-25 NS-127 A, NS-129 A. 번호 106641~106646 (2번이 나눔)
 LATE_TYPES9 = ['CLM_REASON_CHANGED']  # 2026-12-25 NS-126 A. 번호 105903 (시스템 그룹에 뒤 차수가 더하는 값의 자리)
 LATE_TYPES8 = ['ORD_RESALE_HOLD_ALERT']  # 2026-12-19 재판매 의심 자동 보류 구현 (NT-69). 번호는 같은 블록 104652 (LATE_REF_TYPES7 뒤)
 # 보관 개월 근거 (NT-32 A~NT-34 A): 숫자 = 법정 보관 기간(전자상거래법 시행령 6조 1항 2·3호), 'INT' = 의무 이행 증빙용 내부 기준 60개월, 'PURGE' = 선물 받는 사람 정보 파기 때까지, None = 정책값 기본

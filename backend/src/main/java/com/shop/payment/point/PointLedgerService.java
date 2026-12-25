@@ -16,6 +16,9 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
@@ -50,6 +53,9 @@ public class PointLedgerService {
     public record AdminGrant(long memberId, String key, long amt, LocalDate expiresDt, String reason, String desc, long requestedByAdminUserId, Long approvedByAdminUserId, Long originalPointLedgerId) {}
 
     /** 차감 내역 한 줄 */
+    /** 반품 배송비까지 뺀 결과. feeTakenAmt는 되돌린 적립금에서 실제로 뺀 배송비 */
+    public record RestoredWithFee(long originalAmt, long reissuedAmt, long feeTakenAmt) {}
+
     record Deduction(long accrualLedgerId, long deductedAmt, long restoredAmt) {}
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -256,40 +262,43 @@ public class PointLedgerService {
      * 원래 기한이 지났거나 유예 일수 안에 끝나는 건은 유예 기한을 준 새 적립으로 준다. 쓴 금액보다 많이 되돌릴 수 없다. 환불 요청 하나에 한 번
      */
     public Restored restoreUse(long memberId, long orderId, long refundRequestId, Long claimId, long purchaseAmt, long otherAmt) {
-        if (purchaseAmt < 0 || otherAmt < 0) throw new IllegalArgumentException("되돌릴 금액은 0 이상");
+        RestoredWithFee r = restoreUse(memberId, orderId, refundRequestId, claimId, purchaseAmt, otherAmt, 0);
+        return new Restored(r.originalAmt(), r.reissuedAmt());
+    }
+
+    /**
+     * 되돌린 다음 바로 그 적립금에서 반품 배송비를 뺀다 (PYC-247 A). 원장에는 되돌림과 배송비가 따로 두 줄로 남는다.
+     * 빼는 차례는 그 밖의 적립금(기한이 이른 것부터) → 구매 적립금이고, 손해 배상으로 준 것에서는 빼지 않는다. 모자라면 뺄 수 있는 만큼만 뺀다.
+     */
+    public RestoredWithFee restoreUse(long memberId, long orderId, long refundRequestId, Long claimId, long purchaseAmt, long otherAmt, long feeAmt) {
+        if (purchaseAmt < 0 || otherAmt < 0 || feeAmt < 0) throw new IllegalArgumentException("되돌릴 금액은 0 이상");
         long owner = lockOwner(memberId);
         PointLedgerRow use = mapper.findByKey(useKey(orderId));
-        if (purchaseAmt + otherAmt == 0) return new Restored(0, 0);
+        if (purchaseAmt + otherAmt == 0) return new RestoredWithFee(0, 0, 0);
         if (use == null || !"CONFIRMED".equals(use.pointLedgerStatusCd)) throw new IllegalStateException("확정된 적립금 사용이 없음: 주문 " + orderId);
-        String key = "USE_CANCEL:" + refundRequestId + ":" + use.pointLedgerId;
+        String key = "USE_CANCEL:" + refundRequestId + ":" + use.pointLedgerId, feeKey = "RETURN_FEE:" + refundRequestId;
         PointLedgerRow done = mapper.findByKey(key);
         List<PointLedgerRow> again = mapper.findReissuedOfRefund(refundRequestId);
-        if (done != null || !again.isEmpty()) return new Restored(done == null ? 0 : done.pointAmt, again.stream().mapToLong(x -> x.pointAmt).sum());
+        if (done != null || !again.isEmpty()) {
+            PointLedgerRow fee = mapper.findByKey(feeKey);
+            return new RestoredWithFee(done == null ? 0 : done.pointAmt, again.stream().mapToLong(x -> x.pointAmt).sum(), fee == null ? 0 : -fee.pointAmt);
+        }
 
-        LocalDate grace = today().plusDays(policy.number(PolicyKey.POINT_RESTORE_GRACE_DAYS));
-        long[] left = {purchaseAmt, otherAmt};
+        List<Back> backs = backs(use, owner, orderId, purchaseAmt, otherAmt);
+        Map<Long, Long> toOriginal = new HashMap<>();
+        Map<Back, PointLedgerRow> now = new HashMap<>();
         long back = 0, renewed = 0;
-        List<Deduction> after = new ArrayList<>();
-        for (Deduction d : deductions(use)) {
-            PointLedgerRow lot = mapper.find(d.accrualLedgerId());
-            int k = "PURCHASE".equals(lot.pointKindCd) ? 0 : 1;
-            long amt = Math.min(left[k], d.deductedAmt() - d.restoredAmt() - mapper.sumReissued(orderId, lot.pointLedgerId));
-            if (amt <= 0) {
-                after.add(d);
-                continue;
-            }
-            left[k] -= amt;
-            if (lot.memberId == owner && !lot.expiresDt.isBefore(grace)) {
-                giveBack(lot, amt);
-                back += amt;
-                after.add(new Deduction(d.accrualLedgerId(), d.deductedAmt(), d.restoredAmt() + amt));
+        for (Back b : backs) {
+            if (b.reissue()) {
+                now.put(b, reissue(owner, "REISSUE:" + refundRequestId + ":" + b.lot().pointLedgerId, b.lot(), b.amt(), orderId, refundRequestId, claimId));
+                renewed += b.amt();
             } else {
-                reissue(owner, "REISSUE:" + refundRequestId + ":" + lot.pointLedgerId, lot, amt, orderId, refundRequestId, claimId);
-                renewed += amt;
-                after.add(d);
+                giveBack(b.lot(), b.amt());
+                now.put(b, b.lot());
+                toOriginal.put(b.lot().pointLedgerId, b.amt());
+                back += b.amt();
             }
         }
-        if (left[0] + left[1] > 0) throw new IllegalStateException("쓴 적립금보다 많이 되돌리려 함: 주문 " + orderId + ", 남은 " + left[0] + ", " + left[1]);
         if (back > 0) {
             PointLedgerRow r = row(owner, key, "USE_CANCEL", "CONFIRMED", back);
             r.originalPointLedgerId = use.pointLedgerId;
@@ -298,10 +307,72 @@ public class PointLedgerService {
             r.refundRequestId = refundRequestId;
             r.claimId = claimId;
             insert(r);
-            use.pointDeductionJson = JSON.writeValueAsString(after);
+            use.pointDeductionJson = JSON.writeValueAsString(deductions(use).stream()
+                    .map(d -> new Deduction(d.accrualLedgerId(), d.deductedAmt(), d.restoredAmt() + toOriginal.getOrDefault(d.accrualLedgerId(), 0L))).toList());
             update(use);
         }
-        return new Restored(back, renewed);
+
+        Map<Back, Long> fees = fees(backs, feeAmt);
+        long taken = fees.values().stream().mapToLong(x -> x).sum();
+        if (taken > 0) {
+            List<Deduction> from = new ArrayList<>();
+            fees.forEach((b, x) -> {
+                PointLedgerRow lot = now.get(b);
+                lot.remainingAmt -= x;
+                update(lot);
+                from.add(new Deduction(lot.pointLedgerId, x, 0));
+            });
+            PointLedgerRow r = row(owner, feeKey, "RETURN_SHIPPING_FEE_DEDUCTION", "CONFIRMED", -taken);
+            r.transactionDesc = "반품 배송비";
+            r.orderId = orderId;
+            r.refundRequestId = refundRequestId;
+            r.claimId = claimId;
+            r.pointDeductionJson = JSON.writeValueAsString(from);
+            insert(r);
+        }
+        return new RestoredWithFee(back, renewed, taken);
+    }
+
+    /** 저장하기 전에 보는 금액: 되돌린 적립금에서 뺄 수 있는 배송비. restoreUse와 같은 계산이다. 읽기만 한다 */
+    @Transactional(readOnly = true, propagation = org.springframework.transaction.annotation.Propagation.SUPPORTS)
+    public long previewReturnFee(long memberId, long orderId, long purchaseAmt, long otherAmt, long feeAmt) {
+        PointLedgerRow use = mapper.findByKey(useKey(orderId));
+        if (use == null || !"CONFIRMED".equals(use.pointLedgerStatusCd) || purchaseAmt + otherAmt == 0) return 0;
+        return fees(backs(use, survivorOf(memberId), orderId, purchaseAmt, otherAmt), feeAmt).values().stream().mapToLong(x -> x).sum();
+    }
+
+    /** 되돌릴 적립 건 하나. reissue면 기한을 늘려 새로 준다 */
+    private record Back(PointLedgerRow lot, long amt, boolean reissue) {}
+
+    private List<Back> backs(PointLedgerRow use, long owner, long orderId, long purchaseAmt, long otherAmt) {
+        LocalDate grace = today().plusDays(policy.number(PolicyKey.POINT_RESTORE_GRACE_DAYS));
+        long[] left = {purchaseAmt, otherAmt};
+        List<Back> out = new ArrayList<>();
+        for (Deduction d : deductions(use)) {
+            PointLedgerRow lot = mapper.find(d.accrualLedgerId());
+            int k = "PURCHASE".equals(lot.pointKindCd) ? 0 : 1;
+            long amt = Math.min(left[k], d.deductedAmt() - d.restoredAmt() - mapper.sumReissued(orderId, lot.pointLedgerId));
+            if (amt <= 0) continue;
+            left[k] -= amt;
+            out.add(new Back(lot, amt, lot.memberId != owner || lot.expiresDt.isBefore(grace)));
+        }
+        if (left[0] + left[1] > 0) throw new IllegalStateException("쓴 적립금보다 많이 되돌리려 함: 주문 " + orderId + ", 남은 " + left[0] + ", " + left[1]);
+        return out;
+    }
+
+    /** 되돌리는 건마다 뺄 배송비. 되돌린 금액을 넘지 않으므로 고객이 따로 갖고 있던 적립금은 건드리지 않는다 */
+    private Map<Back, Long> fees(List<Back> backs, long feeAmt) {
+        Map<Back, Long> out = new LinkedHashMap<>();
+        long left = feeAmt;
+        if (left == 0) return out;
+        for (Back b : backs.stream().sorted(Comparator.comparing((Back b) -> "PURCHASE".equals(b.lot().pointKindCd)).thenComparing(b -> b.lot().expiresDt).thenComparing(b -> b.lot().pointLedgerId)).toList()) {
+            if (left == 0) break;
+            if (feeProtected(b.lot())) continue;
+            long x = Math.min(left, b.amt());
+            out.put(b, x);
+            left -= x;
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------- 거두기, 소멸, 옮기기
@@ -366,7 +437,8 @@ public class PointLedgerService {
         if (scheduled.stream().anyMatch(s -> "USE".equals(s.pointTransactionTypeCd))) throw new BusinessException(ErrorCode.POINT_IN_USE, "결제가 끝나지 않은 주문이 적립금을 쓰고 있습니다.");
         for (PointLedgerRow s : scheduled) cancelScheduled(s.pointLedgerId);
         expire(memberId);
-        List<PointLedgerRow> lots = mapper.findSpendable(memberId, today());
+        // 손해를 물어 준 보상은 없애지 않는다 (적립금소멸-1 A). 나머지 유형의 구분은 8번이 설계 중이라 여기 한 곳에서만 가른다
+        List<PointLedgerRow> lots = mapper.findSpendable(memberId, today()).stream().filter(l -> !compensation(l)).toList();
         long all = lots.stream().mapToLong(l -> l.remainingAmt).sum();
         if (all == 0) return 0;
         PointLedgerRow r = row(memberId, key, "WITHDRAWAL_FORFEITURE", "CONFIRMED", -all);
@@ -465,7 +537,27 @@ public class PointLedgerService {
         update(lot);
     }
 
-    private void reissue(long memberId, String key, PointLedgerRow lot, long amt, Long orderId, Long refundRequestId, Long claimId) {
+    /** 손해를 물어 준 적립인지. 기한을 늘려 다시 준 건은 사유가 RESTORE로, 계정 합치기로 옮긴 건은 MEMBER_MERGE로 바뀌므로 처음 건까지 따라간다 */
+    private boolean compensation(PointLedgerRow lot) { return List.of("CLAIM_COMPENSATION", "DAMAGE_COMPENSATION").contains(String.valueOf(first(lot).pointAccrualReasonCd)); }
+
+    /** 배송비를 빼지 않을 건: 손해 배상, 그리고 손해 배상의 값이 생기기 전에 준 고객 보상(어느 쪽인지 알 수 없음, 8번) */
+    private boolean feeProtected(PointLedgerRow lot) {
+        PointLedgerRow f = first(lot);
+        return "DAMAGE_COMPENSATION".equals(f.pointAccrualReasonCd) || "CLAIM_COMPENSATION".equals(f.pointAccrualReasonCd) && mapper.givenBeforeDamageReason(f.pointLedgerId);
+    }
+
+    /** 다시 주거나 옮긴 건이면 처음 준 건 */
+    private PointLedgerRow first(PointLedgerRow lot) {
+        PointLedgerRow l = lot;
+        for (Long from = source(l); from != null; from = source(l)) l = mapper.find(from);
+        return l;
+    }
+
+    private static Long source(PointLedgerRow l) {
+        return l.restoredFromPointLedgerId != null ? l.restoredFromPointLedgerId : "MOVE_IN".equals(l.pointTransactionTypeCd) ? l.originalPointLedgerId : null;
+    }
+
+    private PointLedgerRow reissue(long memberId, String key, PointLedgerRow lot, long amt, Long orderId, Long refundRequestId, Long claimId) {
         LocalDate grace = today().plusDays(policy.number(PolicyKey.POINT_RESTORE_GRACE_DAYS));
         PointLedgerRow r = row(memberId, key, "RESTORE_REISSUE", "CONFIRMED", amt);
         r.pointKindCd = lot.pointKindCd;
@@ -478,6 +570,7 @@ public class PointLedgerService {
         r.refundRequestId = refundRequestId;
         r.claimId = claimId;
         insert(r);
+        return r;
     }
 
     private Used used(PointLedgerRow r) {

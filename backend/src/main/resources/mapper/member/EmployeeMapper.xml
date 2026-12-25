@@ -50,8 +50,9 @@
     </update>
     <select id="isReviewing" resultType="boolean">SELECT EXISTS (SELECT 1 FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION WHERE MEMBER_ID = #{memberId} AND TERMINATION_STATUS_CD = 'REVIEWING')</select>
     <select id="wasRevoked" resultType="boolean">
-        SELECT EXISTS (SELECT 1 FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION t WHERE t.<include refid="revoked"/>
-                          AND (t.MEMBER_ID = #{memberId} OR t.MEMBER_ID IN (SELECT h.SOURCE_MEMBER_ID FROM MBR_ACCOUNT_MERGE_HIST h WHERE h.TARGET_MEMBER_ID = #{memberId} AND h.MERGE_STATUS_CD = 'COMPLETED')))
+        WITH RECURSIVE mine (MEMBER_ID) AS (   /* 이 계정에 합쳐진 계정을 끝까지 */
+            SELECT CAST(#{memberId} AS SIGNED) UNION SELECT h.SOURCE_MEMBER_ID FROM MBR_ACCOUNT_MERGE_HIST h JOIN mine ON h.TARGET_MEMBER_ID = mine.MEMBER_ID WHERE h.MERGE_STATUS_CD = 'COMPLETED')
+        SELECT EXISTS (SELECT 1 FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION t JOIN mine ON mine.MEMBER_ID = t.MEMBER_ID WHERE t.<include refid="revoked"/>)
     </select>
     <!-- 만료 작업이 아직 돌지 않았어도 기한이 지났으면 자격이 없다 -->
     <select id="isUsable" resultType="boolean">
