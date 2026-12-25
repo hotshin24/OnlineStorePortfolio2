@@ -134,7 +134,7 @@ public class GuardianConsentService {
             throw new BusinessException(ErrorCode.GUARDIAN_NOT_ELIGIBLE, "회원 본인은 법정대리인이 될 수 없습니다.");
         GuardianConsentRow old = mapper.findActive(memberId);
         if (old != null && !MessageDigest.isEqual(old.legalGuardianCiHash, idv.getCiHash()))
-            throw new BusinessException(ErrorCode.GUARDIAN_MISMATCH, "지금 동의한 법정대리인만 바꿀 수 있습니다. 대리인이 바뀌었으면 먼저 지금 동의를 거두세요.");
+            throw new BusinessException(ErrorCode.GUARDIAN_MISMATCH, "지금 동의한 법정대리인만 바꿀 수 있습니다. 동의한 분이 인증할 수 없으면 고객센터로 문의하세요.");
         identity.consume(idv, IdentityVerificationService.LEGAL_GUARDIAN_CONSENT, memberId);
         if (old != null) end(old, m.birthDt, "REPLACED", "IDENTITY_VERIFICATION", null, now);
         GuardianConsentRow c = new GuardianConsentRow();
@@ -162,7 +162,7 @@ public class GuardianConsentService {
             if (c == null) throw noConsent();
             ExternalIdentityLogRow idv = identity.usable(ticket, IdentityVerificationService.LEGAL_GUARDIAN_CONSENT, memberId);
             if (!MessageDigest.isEqual(c.legalGuardianCiHash, idv.getCiHash()))
-                throw new BusinessException(ErrorCode.GUARDIAN_MISMATCH, "동의한 법정대리인이 아닙니다. 고객센터로 문의하세요.");
+                throw new BusinessException(ErrorCode.GUARDIAN_MISMATCH, "동의한 법정대리인이 아닙니다. 동의한 분이 인증할 수 없으면 고객센터로 문의하세요.");
             identity.consume(idv, IdentityVerificationService.LEGAL_GUARDIAN_CONSENT, memberId);
             end(c, m.birthDt, "REVOKED", "IDENTITY_VERIFICATION", null, now);
         });

@@ -82,10 +82,13 @@ class GuardianConsentTest {
 
     long maxOrderId, maxConsentId, maxSendId, maxLogId;
     List<Map<String, Object>> savedStock;
+    int waitingBefore;   // 테스트 자료에 원래 있던, 결제 결과를 기다리는 이 회원의 주문
 
     @BeforeEach
     void save() {
         maxOrderId = max("ORD_ORDER", "ORDER_ID");
+        waitingBefore = jdbc.queryForObject("SELECT COUNT(DISTINCT o.ORDER_ID) FROM ORD_ORDER o JOIN PAY_PAYMENT p USING (ORDER_ID) WHERE o.MEMBER_ID = ? AND o.ORDER_STATUS_CD = 'PAYMENT_PENDING'"
+                + " AND (p.PAYMENT_STATUS_CD = 'UNKNOWN' OR p.PAYMENT_STATUS_CD = 'AUTHENTICATED' AND p.APPROVAL_REQUESTED_AT IS NOT NULL)", Integer.class, MINOR);
         maxConsentId = max("MBR_LEGAL_GUARDIAN_CONSENT", "LEGAL_GUARDIAN_CONSENT_ID");
         maxSendId = max("SYS_NOTIFICATION_SEND", "NOTIFICATION_SEND_ID");
         maxLogId = max("MBR_EXTERNAL_IDENTITY_LOG", "EXTERNAL_IDENTITY_LOG_ID");
@@ -228,8 +231,8 @@ class GuardianConsentTest {
         assertThat(code(() -> guardians.consent(MINOR, verify(MOTHER), "MOTHER", 9_000_000L, true, null))).as("다른 어른이 한도를 덮어쓰지 못함").isEqualTo(ErrorCode.GUARDIAN_MISMATCH);
 
         List<Object> r = together(() -> order(amt, true), () -> order(amt, true));
-        assertThat(r).filteredOn(x -> x instanceof String).hasSize(1);
-        assertThat(r).filteredOn(x -> x instanceof BusinessException e && e.code() == ErrorCode.GUARDIAN_MONTHLY_LIMIT_EXCEEDED).hasSize(1);
+        assertThat(r.stream().map(x -> x instanceof String ? "주문" : x instanceof BusinessException e ? e.code().name() : String.valueOf(x)).toList())
+                .as("두 주문의 결과").containsExactlyInAnyOrder("주문", "GUARDIAN_MONTHLY_LIMIT_EXCEEDED");
         assertThat(code(this::amount)).isEqualTo(ErrorCode.GUARDIAN_MONTHLY_LIMIT_EXCEEDED);
     }
 
@@ -245,7 +248,7 @@ class GuardianConsentTest {
         assertThat(reserved()).isEqualTo(before + 1);
         assertThat(code(() -> guardians.revoke(MINOR, verify(MOTHER)))).isEqualTo(ErrorCode.GUARDIAN_MISMATCH);
 
-        assertThat(guardians.revoke(MINOR, verify(FATHER))).isEqualTo(new GuardianConsentService.Revoked(1, 0));
+        assertThat(guardians.revoke(MINOR, verify(FATHER))).isEqualTo(new GuardianConsentService.Revoked(1, waitingBefore));
         assertThat(orderStatus(no)).isEqualTo("PAYMENT_EXPIRED");
         assertThat(payStatus(p)).isEqualTo("EXPIRED:ORDER_EXPIRED");
         assertThat(reserved()).isEqualTo(before);
@@ -289,7 +292,7 @@ class GuardianConsentTest {
         try {
             Future<?> f = ex.submit(() -> payments.confirm(MINOR, p, new PaymentConfirmRequest(pk, amt)));
             assertThat(inPg.await(30, TimeUnit.SECONDS)).isTrue();
-            assertThat(guardians.revoke(MINOR, verify(FATHER))).isEqualTo(new GuardianConsentService.Revoked(0, 1));
+            assertThat(guardians.revoke(MINOR, verify(FATHER))).isEqualTo(new GuardianConsentService.Revoked(0, waitingBefore + 1));
             assertThat(orderStatus(no)).isEqualTo("PAYMENT_PENDING");
             revoked.countDown();
             get(f);
@@ -311,7 +314,7 @@ class GuardianConsentTest {
         pg.prepare(pk, r -> { throw new PgUnknownResultException("timeout"); });
         payments.confirm(MINOR, p, new PaymentConfirmRequest(pk, amt));
         assertThat(payStatus(p)).startsWith("UNKNOWN");
-        assertThat(guardians.revoke(MINOR, verify(FATHER))).isEqualTo(new GuardianConsentService.Revoked(0, 1));
+        assertThat(guardians.revoke(MINOR, verify(FATHER))).isEqualTo(new GuardianConsentService.Revoked(0, waitingBefore + 1));
         assertThat(orderStatus(no)).isEqualTo("PAYMENT_PENDING");
         assertThat(payStatus(p)).startsWith("UNKNOWN");
         assertThat(code(() -> order(amt, true))).isEqualTo(ErrorCode.MINOR_ORDER_NOT_ALLOWED);
