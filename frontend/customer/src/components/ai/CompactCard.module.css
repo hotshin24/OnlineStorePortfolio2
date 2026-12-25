@@ -138,7 +138,7 @@
 }
 
 /* 조건 충족: 서버가 DB의 값으로 거른 것과 카드의 판매가를 견준 것 */
-.checks {
+.card .checks {
   display: grid;
   gap: var(--sp05);
   margin: 0;

@@ -16,6 +16,7 @@
 
 .lead {
   margin: 0;
+  font-size: var(--fs17);
   white-space: pre-line;
 }
 
@@ -33,6 +34,11 @@
 .parts > li {
   padding: var(--sp15);
   border: 1px solid var(--c-line);
+}
+
+/* 에이전트 이름과 표지가 좁은 화면에서 줄을 바꾸게 */
+.parts > li > span:first-child {
+  white-space: normal;
 }
 
 .report h3 {
