@@ -32,8 +32,8 @@ T.append(dict(t='CLM_RETURN_AMOUNT_DETAIL', ko='반품 금액 상세', en='Retur
    _won('REMOTE_AREA_FEE_DEDUCTION_AMT', '고객 부담 도서산간 추가 배송비', 'Remote Area Fee Deduction Amount', ''),
    _won('POINT_SHORTAGE_DEDUCTION_AMT', '거두지 못한 적립금', 'Point Shortage Deduction Amount', '거둬야 할 구매 적립을 이미 써서 환불에서 뺀 금액 (WC-468 A). 상품 매출 감소와 따로 적는다'),
    _won('ORIGINAL_DELIVERY_FEE_REFUND_AMT', '돌려준 처음 배송비', 'Original Delivery Fee Refund Amount', '주문 전체가 판매자 잘못일 때 마지막 반품에 더한 금액'),
-   _won('PAYMENT_REFUND_AMT', '실제 환불액', 'Payment Refund Amount', '결제 수단으로 돌려줄 금액. 환불 요청의 금액과 같다. 0원이면 환불 요청이 없을 수 있다'),
-   ('REFUND_REQUEST_ID', '환불 요청 식별 번호', 'Refund Request Identifier', 'BIGINT', 'Y', '', 'FK → `PAY_REFUND_REQUEST`, CK (테이블 수준)', '환불한 날은 이 요청의 완료 일시에서 읽는다. 돌려줄 돈도 적립금도 없으면 NULL'),
+   _won('PAYMENT_REFUND_AMT', '실제 환불액', 'Payment Refund Amount', '결제 수단으로 돌려줄 금액. 처음 줄은 환불 요청의 금액과 같다. 0원이면 환불 요청이 없을 수 있다'),
+   ('REFUND_REQUEST_ID', '환불 요청 식별 번호', 'Refund Request Identifier', 'BIGINT', 'Y', '', 'FK → `PAY_REFUND_REQUEST`, CK (테이블 수준)', '환불한 날은 이 요청의 완료 일시에서 읽는다. 처음 줄은 돌려줄 돈도 적립금도 없으면 NULL. 정정 줄은 앞 줄과 같은 값'),
   ]),
   ('날짜·판단', [
    ('ARRIVED_DT', '상품 도착 일자', 'Arrived Date', 'DATE', 'Y', '', 'CK (테이블 수준)', '창고에 도착한 날. 분실이면 NULL'),
@@ -50,10 +50,10 @@ T.append(dict(t='CLM_RETURN_AMOUNT_DETAIL', ko='반품 금액 상세', en='Retur
   '`GROSS_SALES_AMT - COUPON_DISCOUNT_AMT - OTHER_DISCOUNT_AMT - POINT_RESTORE_AMT - DEPOSIT_RESTORE_AMT - ROUNDING_DIFF_AMT = ITEM_REFUND_AMT` (판매 금액에서 상품 환불액까지, WC-466 A)',
   '`ITEM_REFUND_AMT - WAIVED_DELIVERY_FEE_DEDUCTION_AMT - RETURN_DELIVERY_FEE_DEDUCTION_AMT - REMOTE_AREA_FEE_DEDUCTION_AMT - POINT_SHORTAGE_DEDUCTION_AMT + ORIGINAL_DELIVERY_FEE_REFUND_AMT = PAYMENT_REFUND_AMT` (상품 환불액에서 실제 환불액까지, WC-466 A)',
   '`WAIVED_DELIVERY_FEE_DEDUCTION_AMT + RETURN_DELIVERY_FEE_DEDUCTION_AMT + REMOTE_AREA_FEE_DEDUCTION_AMT + POINT_SHORTAGE_DEDUCTION_AMT <= ITEM_REFUND_AMT` (뺀 금액은 상품 환불액을 넘지 않음)',
-  '`ROUNDING_DIFF_AMT BETWEEN -10 AND 10` (끝수는 몇 원뿐. 넘으면 셈이 틀린 것)',
+  '`ROUNDING_DIFF_AMT BETWEEN -1000 AND 10` (마지막 회차는 앞에서 버린 것을 한꺼번에 풀어 회차 수만큼 음수가 된다. 정확한 폭은 주문 수량을 아는 서버와 매일 확인이 본다)',
   "`(RETURN_PROCESS_TYPE_CD = 'ARRIVAL') = (ARRIVED_DT IS NOT NULL) AND (RETURN_PROCESS_TYPE_CD = 'ARRIVAL') = (RETURN_SN >= 1)` (도착만 도착 일자와 순번이 있음)",
   "`CONFIRMED_BY_ADMIN_USER_ID IS NOT NULL OR (RETURN_PROCESS_TYPE_CD = 'COURIER_LOST' AND CREATED_BY_TYPE_CD = 'BATCH')` (사람이 확인하지 않은 것은 배치가 처리한 분실뿐)",
-  '`(PAYMENT_REFUND_AMT = 0 AND POINT_RESTORE_AMT = 0 AND DEPOSIT_RESTORE_AMT = 0) = (REFUND_REQUEST_ID IS NULL)` (돌려줄 것이 하나라도 있으면 환불 요청 필수)',
+  '`CORRECTION_SN > 0 OR (PAYMENT_REFUND_AMT = 0 AND POINT_RESTORE_AMT = 0 AND DEPOSIT_RESTORE_AMT = 0) = (REFUND_REQUEST_ID IS NULL)` (처음 줄은 돌려줄 것이 하나라도 있으면 환불 요청 필수. 정정 줄은 기록만 고치므로 앞 줄의 환불 요청을 그대로 옮긴다)',
   '`(CORRECTION_SN = 0) = (PREVIOUS_RETURN_AMOUNT_DETAIL_ID IS NULL) AND (CORRECTION_SN = 0) = (CORRECTION_REASON_CN IS NULL)` (정정 줄은 앞 줄과 사유 필수)'],
  idx=[
   'UK `UK_CLM_RETURN_AMOUNT_DETAIL_KEY_CORRECTION` (`RETURN_PROCESS_KEY_VAL`, `CORRECTION_SN`) (되풀이와 동시 요청 방지)',
