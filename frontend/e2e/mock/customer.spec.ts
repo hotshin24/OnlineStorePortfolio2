@@ -354,3 +354,14 @@ test("물건이 오지 않아 닫힌 반품: 코드 대신 까닭과 다시 할 
   await expect(s).toContainText("If you've already sent it, or would like to request a return again, please contact Customer Service.");
   await expect(s).not.toContainText(/reject/i);
 });
+
+test("실측표: 고른 컬러에 따로 있으면 그 컬러의 값, 없으면 스타일의 값 (STB-106)", async ({ page }) => {
+  await page.goto(`${CUSTOMER}/products/MOCK006?color=NV`);
+  await page.getByRole("link", { name: "Size guide" }).click();
+  const t = page.getByRole("table", { name: /Garment measurements/ });
+  await expect(t.getByRole("row", { name: /^XL/ })).toContainText("66");
+  await expect(t).toContainText("Navy");
+  await page.getByRole("button", { name: "Cream" }).click();
+  await expect(t.getByRole("row", { name: /^XL/ })).toContainText("68");
+  await expect(t).not.toContainText("Navy");
+});
