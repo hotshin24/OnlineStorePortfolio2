@@ -7,12 +7,12 @@ export type VoiceLang = "ko-KR" | "en-US";
 export type VoiceSupport = "ready" | "download" | "unsupported";
 /** no-speech: 소리가 들어오지 않음(다른 입력 장치가 골라진 때가 많다). not-understood: 말소리는 들었지만 글이 되지 않음 */
 export type VoiceError = "denied" | "no-speech" | "not-understood" | "no-mic" | "failed";
-export type VoiceHandlers = { onInterim: (text: string) => void; onFinal: (text: string) => void; onError: (e: VoiceError) => void; onEnd: () => void; onSpeech?: () => void };
+export type VoiceHandlers = { onInterim: (text: string) => void; onFinal: (text: string) => void; onError: (e: VoiceError) => void; onEnd: () => void; onSpeech?: () => void; onQuiet?: () => void };
 
 type Recognition = {
   lang: string; continuous: boolean; interimResults: boolean; maxAlternatives: number; processLocally: boolean;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null; onspeechstart: (() => void) | null; onnomatch: (() => void) | null;
+  onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null; onspeechstart: (() => void) | null; onspeechend: (() => void) | null; onnomatch: (() => void) | null;
   start: () => void; abort: () => void;
 };
 type RecognitionClass = {
@@ -81,6 +81,9 @@ export function listen(lang: VoiceLang, on: VoiceHandlers): () => void {
   r.onspeechstart = () => {
     if (live) on.onSpeech?.();
   };
+  r.onspeechend = () => {
+    if (live) on.onQuiet?.();
+  };
   r.onnomatch = () => {
     if (live) on.onError("not-understood");
   };
@@ -112,8 +115,8 @@ export async function micName(): Promise<string | null> {
 /** 이 컴퓨터 안의 목소리 */
 export const localVoices = (lang: VoiceLang) => (globalThis.speechSynthesis?.getVoices() ?? []).filter((v) => v.localService && v.lang.replace("_", "-").startsWith(lang.slice(0, 2)));
 
-/** 컴퓨터 안의 목소리로만 읽는다. 맞는 목소리가 없으면 false (화면의 글은 그대로 있음). 읽는 동안 마이크를 켜지 않는 것은 부르는 쪽 몫. prefer: 먼저 고를 목소리 이름 (없으면 첫째) */
-export function speak(text: string, lang: VoiceLang, onEnd: () => void, prefer: string[] = []): boolean {
+/** 컴퓨터 안의 목소리로만 읽는다. 맞는 목소리가 없으면 false (화면의 글은 그대로 있음). 읽는 동안 마이크를 켜지 않는 것은 부르는 쪽 몫. prefer: 먼저 고를 목소리 이름 (없으면 첫째). tone: 높낮이와 빠르기 */
+export function speak(text: string, lang: VoiceLang, onEnd: () => void, prefer: string[] = [], tone?: { pitch: number; rate: number }): boolean {
   const s = globalThis.speechSynthesis, all = localVoices(lang);
   const voice = prefer.map((n) => all.find((v) => v.name.includes(n))).find(Boolean) ?? all[0];
   if (!voice || !text.trim()) return false;
@@ -121,6 +124,7 @@ export function speak(text: string, lang: VoiceLang, onEnd: () => void, prefer: 
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice;
   u.lang = voice.lang;
+  if (tone) Object.assign(u, tone);
   u.onend = u.onerror = onEnd;
   s.speak(u);
   return true;
