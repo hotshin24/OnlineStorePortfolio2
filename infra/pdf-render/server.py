@@ -5,6 +5,7 @@ POST /render  본문 = PDF
   422  본문에 까닭 한 낱말: ENCRYPTED, TOO_MANY_PAGES, BROKEN, TOO_COMPLEX
   413  너무 큼   503  이미 다른 PDF를 바꾸는 중
 """
+import os
 import re
 import resource
 import struct
@@ -34,17 +35,31 @@ def limits():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
 
-def run(args, pdf, until):
+def run(args, pdf, until, fds=()):
     left = until - time.monotonic()
     if left <= 0:
         raise Refused("TOO_COMPLEX")
     try:
-        p = subprocess.run(args, input=pdf, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=left, preexec_fn=limits, env={"PATH": "/usr/bin", "LC_ALL": "C.UTF-8"})
+        p = subprocess.run(args, input=pdf, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=left, preexec_fn=limits, pass_fds=fds, env={"PATH": "/usr/bin", "LC_ALL": "C.UTF-8"})
     except subprocess.TimeoutExpired:
         raise Refused("TOO_COMPLEX")
     if p.returncode < 0:      # 시간이나 메모리 한도로 멈춤
         raise Refused("TOO_COMPLEX")
     return p
+
+
+def real_pages(pdf, until):
+    """쪽 나무를 끝까지 따라가 센 수. pdfinfo는 문서에 적힌 수를 믿어서, 적게 적으면 뒤쪽이 소리 없이 빠진다"""
+    fd = os.memfd_create("pdf")      # qpdf는 앞뒤로 읽을 수 있는 파일이 필요하다. 이름 없는 메모리라 디스크에 남지 않는다
+    try:
+        with os.fdopen(os.dup(fd), "wb") as f:
+            f.write(pdf)
+        p = run(["qpdf", "--show-pages", "/proc/self/fd/%d" % fd], b"", until, (fd,))
+        if p.returncode not in (0, 3):   # 3은 고쳐 읽은 것
+            raise Refused("BROKEN")
+        return len(re.findall(rb"^page \d+:", p.stdout, re.M))
+    finally:
+        os.close(fd)
 
 
 def render(pdf):
@@ -58,6 +73,8 @@ def render(pdf):
         raise Refused("BROKEN")
     if pages > MAX_PAGES:
         raise Refused("TOO_MANY_PAGES")
+    if real_pages(pdf, until) != pages:
+        raise Refused("BROKEN")
     out = []
     for n in range(1, pages + 1):
         p = run(["pdftoppm", "-f", str(n), "-l", str(n), "-singlefile", "-jpeg", "-scale-to", str(LONG_SIDE), "-"], pdf, until)

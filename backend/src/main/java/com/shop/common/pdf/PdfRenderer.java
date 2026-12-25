@@ -1,12 +1,12 @@
 package com.shop.common.pdf;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -14,6 +14,10 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * PDF를 쪽 그림으로 바꾸는 격리 컨테이너를 부른다 (CL-225 B, infra/pdf-render). 이 서버는 PDF를 열지 않는다.
@@ -40,7 +44,16 @@ public class PdfRenderer {
     private final URI uri;
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
 
+    private final Duration limit;
+
+    @Autowired
     public PdfRenderer(@Value("${shop.inquiry.pdf-renderer-url:}") String url) {
+        this(url, Duration.ofSeconds(55));
+    }
+
+    /** @param limit 보내기 시작한 때부터 답의 본문을 다 받을 때까지 */
+    public PdfRenderer(String url, Duration limit) {
+        this.limit = limit;
         this.uri = url.isBlank() ? null : URI.create(url.strip()).resolve("/render");
     }
 
@@ -54,14 +67,13 @@ public class PdfRenderer {
 
     /** 쪽 순서대로 JPEG. 한 쪽이라도 바꾸지 못하면 전체를 거절한다: 빠진 쪽을 모르고 상담하지 않게 */
     public List<byte[]> render(byte[] pdf) throws PdfException {
+        // HttpRequest.timeout은 답의 머리가 올 때까지만 잰다. 본문까지 한 번에 재려고 받는 일 전체를 기다리고, 넘으면 끊는다 (D23-48)
+        CompletableFuture<HttpResponse<byte[]>> call = http.sendAsync(HttpRequest.newBuilder(uri).POST(HttpRequest.BodyPublishers.ofByteArray(pdf)).build(),
+                HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), MAX_RESPONSE));
         try {
-            HttpResponse<InputStream> r = http.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(55)).POST(HttpRequest.BodyPublishers.ofByteArray(pdf)).build(),
-                    HttpResponse.BodyHandlers.ofInputStream());
-            byte[] body;
-            try (InputStream in = r.body()) {
-                body = in.readNBytes(MAX_RESPONSE + 1);
-            }
-            if (r.statusCode() == 200 && body.length <= MAX_RESPONSE) return pages(body);
+            HttpResponse<byte[]> r = call.get(limit.toMillis(), TimeUnit.MILLISECONDS);
+            byte[] body = r.body();
+            if (r.statusCode() == 200) return pages(body);
             if (r.statusCode() == 503) throw new PdfException(Reason.BUSY);
             if (r.statusCode() != 422) throw new PdfException(Reason.BROKEN);
             throw new PdfException(switch (new String(body, 0, Math.min(body.length, 32), java.nio.charset.StandardCharsets.US_ASCII)) {
@@ -70,9 +82,11 @@ public class PdfRenderer {
                 case "TOO_COMPLEX" -> Reason.TOO_COMPLEX;
                 default -> Reason.BROKEN;
             });
-        } catch (IOException e) {   // 컨테이너가 꺼졌거나 답이 없다: 고객의 파일 탓으로 돌리지 않는다
+        } catch (ExecutionException | TimeoutException | IOException e) {   // 컨테이너가 꺼졌거나 답이 없다: 고객의 파일 탓으로 돌리지 않는다
+            call.cancel(true);
             throw new PdfException(Reason.BUSY);
         } catch (InterruptedException e) {
+            call.cancel(true);
             Thread.currentThread().interrupt();
             throw new PdfException(Reason.BUSY);
         }

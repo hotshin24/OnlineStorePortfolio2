@@ -136,6 +136,8 @@ class InquiryPdfTest {
         String key = "<" + "28".repeat(32) + ">";
         refused("PDF_ENCRYPTED", file("a.pdf", pdf(1, 300, "", "/Encrypt << /Filter /Standard /V 1 /R 2 /O " + key + " /U " + key + " /P -4 >> /ID [<00> <00>]")));
         refused("PDF_BROKEN", file("a.pdf", "%PDF-1.4\n아무 글".getBytes(StandardCharsets.UTF_8)));
+        for (String lie : List.of("1", "3"))   // 두 쪽인데 다르게 적음 (D23-49)
+            refused("PDF_BROKEN", file("a.pdf", new String(pdf(2, 300, "", ""), StandardCharsets.ISO_8859_1).replace("/Count 2", "/Count " + lie).getBytes(StandardCharsets.ISO_8859_1)));
         refused("TYPE", file("a.pdf", "그냥 글".getBytes(StandardCharsets.UTF_8)));
         assertThat(files.save(List.of(file("huge.pdf", pdf(1, 14_000, "", ""))))).hasSize(1);
         assertThat(files.save(List.of(file("20.pdf", pdf(20, 300, "", ""))))).hasSize(20);
@@ -180,6 +182,28 @@ class InquiryPdfTest {
             assertThat(box.execInContainer("sh", "-c", "echo x > " + dir + "/x").getExitCode()).as(dir).isNotZero();
         assertThat(box.execInContainer("id", "-u").getStdout().strip()).isEqualTo("65534");
         assertThat(box.execInContainer("sh", "-c", "grep CapEff /proc/self/status").getStdout()).contains("0000000000000000");
+    }
+
+    @Test
+    @DisplayName("답의 머리만 오고 본문이 멈추거나, 받기로 한 것보다 큰 답이 오면 정한 시간 안에 끝난다 (D23-48)")
+    void stalled() throws Exception {
+        for (String head : List.of("Content-Length: 1000\r\n\r\nabc", "Content-Length: 2000000000\r\n\r\n")) {
+            try (var server = new java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress())) {
+                Thread.ofVirtual().start(() -> {
+                    try {
+                        var s = server.accept();
+                        s.getOutputStream().write(("HTTP/1.1 200 OK\r\n" + head).getBytes(StandardCharsets.US_ASCII));
+                        s.getOutputStream().flush();
+                        Thread.sleep(20_000);
+                    } catch (Exception ignored) {
+                    }
+                });
+                PdfRenderer r = new PdfRenderer("http://127.0.0.1:" + server.getLocalPort(), java.time.Duration.ofSeconds(2));
+                long t = System.nanoTime();
+                assertThatThrownBy(() -> r.render(pdf(1, 300, "", ""))).isInstanceOfSatisfying(PdfRenderer.PdfException.class, e -> assertThat(e.reason).isEqualTo(PdfRenderer.Reason.BUSY));
+                assertThat((System.nanoTime() - t) / 1_000_000).isLessThan(5_000);
+            }
+        }
     }
 
     @Test
