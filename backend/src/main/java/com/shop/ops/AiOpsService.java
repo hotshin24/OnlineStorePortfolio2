@@ -27,6 +27,8 @@ import java.util.Map;
 @Service
 public class AiOpsService {
 
+    /** 한 대화에서 보일 회차 */
+    private static final int TURN_MAX = 20;
     static final int ACTIVE_MAX = 100, ENDED_MAX = 20;
     private static final Duration NOW_KEEP = Duration.ofSeconds(2), TODAY_KEEP = Duration.ofSeconds(10);
 
@@ -123,7 +125,9 @@ public class AiOpsService {
             tree.forEach(x -> x.put("usage", usage((List<Map<String, Object>>) x.get("calls"))));
             Map<String, Object> total = usage(calls.values().stream().flatMap(List::stream).toList());   // 부모와 자식의 호출을 한 번씩
             clean(tree);
-            return Map.of("run", tree.getFirst(), "children", tree.subList(1, tree.size()), "total", total);
+            List<Map<String, Object>> turns = mapper.findTurns(runNo, TURN_MAX);
+            turns.forEach(t -> { t.put("durationMs", between(t.get("startedAt"), t.get("endedAt"))); flag(t, "fake"); });
+            return Map.of("run", tree.getFirst(), "children", tree.subList(1, tree.size()), "total", total, "turns", turns);
         });
         if (r.value() != null && r.value().isEmpty()) throw notFound();
         return r;
