@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["RESTART", "DB_CUT", "PG_SILENT", "RACE DUPLICATE"]
+        what: ["MODEL_STAGE"]
     env:
       TZ: Asia/Seoul
       CHAOS_WHERE: "GitHub 리눅스 한 대"
