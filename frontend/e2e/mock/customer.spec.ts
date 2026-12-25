@@ -404,6 +404,16 @@ test("품절 줄이 있는 장바구니도 글자를 읽을 수 있다 (웹접�
   await page.route("**/api/products/skus?*", (r) => json(r, [11, 12].map((skuId) => ({ skuId, styleNo: "MOCK001", styleNm: `Mock Wool Coat ${skuId}`, colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, soldOut: skuId === 12, purchasable: skuId === 11 }))));
   await page.goto(`${CUSTOMER}/bag`);
   await expect(page.getByRole("button", { name: "Remove unavailable items" })).toBeVisible();
+  // 색으로만 알리지 않는다: 상품명과 옵션은 그대로 읽히고, 값 자리에는 "Unavailable"이 글로 나온다
+  const row = (n: number) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name: `Remove Mock Wool Coat ${n}` }) });
+  await expect(row(12)).toContainText("Mock Wool Coat 12");
+  await expect(row(12)).toContainText("Black");
+  await expect(row(12).getByText("Unavailable", { exact: true })).toBeVisible();
+  await expect(row(12)).not.toContainText("₩");
+  await expect(row(11)).toContainText("₩199,000");
+  await expect(row(11)).not.toContainText("Unavailable");
+  for (const t of ["Mock Wool Coat 12", "Black", "Unavailable"])
+    expect(await row(12).getByText(t, { exact: true }).evaluate((e) => { let o = 1; for (let n: Element | null = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; }), `${t} 흐림`).toBe(1);
   const axe = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
 });
