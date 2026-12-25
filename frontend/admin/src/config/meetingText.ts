@@ -57,7 +57,7 @@ export const TEXT = {
   authority: "최종 승인 권한은 관리자에게 있습니다.",
   links: { stock: "재고 상세", price: "가격 요청 상세", simulate: "할인 시뮬레이션" },
   others: "다른 교차 분석",
-  ops: "AI 관제에서 실행 내역 보기", opsClose: "실행 내역 접기", opsTitle: "AI 관제 · 이 실행의 내역", opsOpen: "관제센터에서 열기",
+  ops: "AI 관제에서 실행 내역 보기", opsClose: "실행 내역 접기", opsTitle: "AI 관제 · 이 실행의 내역", fakeOps: "가짜 모델 · 토큰과 비용은 시험용 값", opsOpen: "관제센터에서 열기",
   call: { model: (turn: number) => `AI 모델 ${turn}번째 호출`, tool: (cd: string) => `조회: ${TOOL_NAME[cd] ?? cd}` },
   wide: "넓게 보기", narrow: "메뉴 보기",
 } as const;

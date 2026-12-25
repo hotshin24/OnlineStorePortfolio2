@@ -209,7 +209,7 @@ export function OpsInline({ clock: k, runNo }: { clock: Clock; runNo: string }) 
   return (
     <section className={styles.ops} id="ops-inline" aria-labelledby="ops-h">
       <div className={styles.opsHead}>
-        <h2 id="ops-h">{TEXT.opsTitle} <span>실행 {runNo.slice(0, 8)}</span></h2>
+        <h2 id="ops-h">{TEXT.opsTitle} <span>실행 {runNo.slice(0, 8)}{v?.run.fake && ` · ${TEXT.fakeOps}`}</span></h2>
         <Link className={form.textLink} to={`/ops-center/ai/${encodeURIComponent(runNo)}`}>{TEXT.opsOpen}</Link>
       </div>
       {!v ? <p className={page.muted}>실행 기록을 읽고 있습니다.</p> : (
