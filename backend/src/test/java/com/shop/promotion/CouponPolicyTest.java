@@ -579,13 +579,13 @@ class CouponPolicyTest {
         assertError(() -> as(7, () -> campaigns.changeStatus(7, c, 0, "CANCELED", " ", null)), ErrorCode.CAMPAIGN_INVALID);
         as(7, () -> campaigns.changeStatus(7, c, 0, "CONFIRMED", null, null));
         String p = create(code("CAMP3").build()).policy().discountPolicyNo;
+        String q = create(code("CAMP4").build()).policy().discountPolicyNo;
         assign(p, 0, c);
         clock.set(START.plusMinutes(1));
         assertError(() -> as(7, () -> campaigns.changeStatus(7, c, 1, "CANCELED", "접음", null)), ErrorCode.CAMPAIGN_STATE);   // 진행 중인 할인이 있음
         as(7, () -> campaigns.changeStatus(7, c, 1, "CLOSED", null, null));
         var closed = as(7, () -> campaigns.update(7, c, 2, campaign("이름 바꿈", 1L, null, "목표를 넘김"), null)).campaign();
         assertThat(closed.campaignNm + closed.resultSummaryDesc + closed.utmCampaignVal).isEqualTo("봄목표를 넘김27ss");
-        String q = create(code("CAMP4").build()).policy().discountPolicyNo;
         assertError(() -> assign(q, 0, c), ErrorCode.CAMPAIGN_STATE);
         assertThat(jdbc.queryForList("SELECT CONCAT(BEFORE_STATUS_CD, '>', AFTER_STATUS_CD) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRM_CAMPAIGN' AND TARGET_ROW_ID = ? ORDER BY STATUS_HIST_ID",
                 String.class, closed.campaignId)).containsExactly("PLANNING>CONFIRMED", "CONFIRMED>CLOSED");
