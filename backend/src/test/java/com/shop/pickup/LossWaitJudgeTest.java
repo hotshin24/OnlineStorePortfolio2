@@ -272,18 +272,19 @@ class LossWaitJudgeTest {
     }
 
     @Test
-    @DisplayName("[판정] 두 벌을 분실로 인정했는데 한 벌은 처음부터 받지 못한 것으로 밝혀져 환불했다: 합이 낸 금액을 넘지 않는다")
+    @DisplayName("[판정] 신청한 두 벌이 모두 분실로 인정돼 기다리는 동안은 미수령으로 또 환불하지 못한다. 미수령을 바로잡으면 두 벌을 한 번에 환불하고 합이 낸 금액과 같다")
     void neverReceivedAndLost() {
         Made m = made(2);
         Claimed a = emptyBox(m, 2);
         oneNeverArrived(m);
         decide(a, "APPROVED_FULL", 50_000);
-        refundMissing(m);
-        long paid = num("SELECT i.ITEM_PAYMENT_AMT FROM ORD_ORDER_ITEM i JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
-        System.out.println("JUDGE neverReceivedAndLost paid=" + paid + " refunds=" + refunds(m) + " item=" + orderItem(m).get("ORDER_ITEM_STATUS_CD") + "/" + orderItem(m).get("RETURNED_QTY")
-                + " claim=" + claim(m).get("CLAIM_STATUS_CD") + "/" + claimItem(m).get("ITEM_RESULT_CD") + "/" + claimItem(m).get("APPROVED_QTY"));
-        assertThat(refunded(m)).isLessThanOrEqualTo(paid);
-        assertThat(l(orderItem(m).get("CANCELED_QTY")) + l(orderItem(m).get("RETURNED_QTY"))).isLessThanOrEqualTo(2);
+        assertThat(refunds(m)).isEmpty();
+        assertThatThrownBy(() -> refundMissing(m)).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code().name()).isEqualTo("MISSING_REFUND_NOT_ALLOWED"));
+        assertThat(refunds(m)).isEmpty();
+        Sent s = sent(m);
+        admin(() -> shortages.confirm(s.waybillId(), List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(s.requestItemId(), 0, "NO_SHORTAGE", 0, null)), "고객이 다시 확인함"));
+        assertThat(refunds(m)).hasSize(1);
+        everyPieceRefunded(m, 2, 0);
     }
 
     @Autowired com.shop.order.service.ReturnRefundBreakdown breakdown;
