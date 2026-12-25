@@ -120,7 +120,15 @@
   object-fit: cover;
 }
 
+.phrase {
+  display: block;
+}
+
+.relTools {
+  min-width: 340px;
+}
+
 .pick[aria-pressed="true"] {
-  border-color: var(--c-text);
-  font-weight: 500;
+  color: var(--c-bg);
+  background: var(--c-text);
 }

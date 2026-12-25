@@ -45,22 +45,19 @@ export function RelationPanel({ styleId, styleNo, canWrite }: { styleId: number;
           </div>
           <div className={table.wrap} tabIndex={0} role="region" aria-label="어울리는 상품 표">
             <table className={table.table} aria-label="어울리는 상품">
-              <thead><tr><th>상품</th><th>관계</th><th>기준 컬러</th><th>고객에게 보일 문구</th><th>보이는 기간</th><th>지금 고객에게</th><th>고른 사람</th>{canWrite && <th>처리</th>}</tr></thead>
+              <thead><tr><th>상품과 문구</th><th>관계 / 기준 컬러</th><th>보이는 기간</th><th>지금 고객에게 / 고른 사람</th>{canWrite && <th>처리</th>}</tr></thead>
               <tbody>
-                {shown.length === 0 && <tr><td colSpan={canWrite ? 8 : 7} className={table.empty}>고른 상품이 없습니다.</td></tr>}
+                {shown.length === 0 && <tr><td colSpan={canWrite ? 5 : 4} className={table.empty}>고른 상품이 없습니다.</td></tr>}
                 {shown.map((r) => {
                   const n = shown.filter((x) => !x.fromOther).indexOf(r), end = shown.filter((x) => !x.fromOther).length - 1;
                   return (
                     <tr key={`${r.relationId}-${r.fromOther}`}>
-                      <td><span className={own.related}>{r.imageUrl && <img src={mediaSrc(r.imageUrl)} alt="" />}<span><Link to={`/products/styles/${r.styleId}`}>{r.styleName}</Link><span className={styles.muted}> {r.styleNo} · {r.colorName ?? "모든 컬러"}</span></span></span></td>
-                      <td className={table.nowrap}>{label(RELATION_TYPE, r.type)}{r.fromOther && <div className={styles.muted}>상대 상품에서 고름</div>}</td>
-                      <td className={table.nowrap}>{r.baseColorName ?? "모든 컬러"}</td>
-                      <td>{r.title ?? "-"}</td>
+                      <td><span className={own.related}>{r.imageUrl && <img src={mediaSrc(r.imageUrl)} alt="" />}<span><Link to={`/products/styles/${r.styleId}`}>{r.styleName}</Link><span className={styles.muted}> {r.styleNo} · {r.colorName ?? "모든 컬러"}</span>{r.title && <span className={own.phrase}>“{r.title}”</span>}</span></span></td>
+                      <td className={table.nowrap}>{label(RELATION_TYPE, r.type)}<div className={styles.muted}>{r.baseColorName ?? "모든 컬러"}</div>{r.fromOther && <div className={styles.muted}>상대 상품에서 고름</div>}</td>
                       <td>{r.startAt || r.endAt ? `${r.startAt ? dateTime(r.startAt) : "처음부터"} ~ ${r.endAt ? dateTime(r.endAt) : "계속"}` : "언제나"}</td>
-                      <td><span className={r.status === "VISIBLE" ? table.badge : table.badgeStrong}>{label(RELATION_STATUS, r.status)}</span></td>
-                      <td>{r.pickedByName ?? "-"}</td>
+                      <td><span className={r.status === "VISIBLE" ? table.badge : table.badgeStrong}>{label(RELATION_STATUS, r.status)}</span><div className={styles.muted}>{r.pickedByName ?? "-"}</div></td>
                       {canWrite && (
-                        <td><div className={styles.rowTools}>
+                        <td><div className={`${styles.rowTools} ${own.relTools}`}>
                           {tool(r, "MOVE", "위로", () => move(r, -1), n <= 0)}{tool(r, "MOVE", "아래로", () => move(r, 1), n === end)}
                           {tool(r, "EDIT", "고치기", () => setOpen({ k: "form", row: r }))}
                           {tool(r, "HIDE", "숨기기", () => act.mutate({ method: "PUT", tail: `/${r.relationId}/on`, body: { rowVersion: r.rowVersion, on: false }, done: "숨겼습니다." }))}
