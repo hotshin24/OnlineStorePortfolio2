@@ -6042,6 +6042,8 @@ export interface components {
             refundAmt?: number;
             /** Format: int64 */
             waivedDeliveryFeeDeductedAmt?: number;
+            /** Format: int64 */
+            deliveryFeeRefundedAmt?: number;
         };
         StartBody: {
             expectStatusCd: string;

@@ -173,8 +173,8 @@ export function cancelNonOrder(requestId: number, reasonDesc: string): Promise<v
   return adminCall(`/api/admin/shipment-requests/${requestId}/non-order-cancel`, { method: "POST", body: JSON.stringify({ reasonDesc }) });
 }
 
-export function sendDelayNotice(requestId: number): Promise<{ noticeSeq: number }> {
-  return adminCall(`/api/admin/shipment-requests/${requestId}/delay-notice`, { method: "POST" });
+export function sendDelayNotice(requestId: number, seenCnt: number): Promise<{ noticeSeq: number }> {
+  return adminCall(`/api/admin/shipment-requests/${requestId}/delay-notice?seenCnt=${seenCnt}`, { method: "POST" });
 }
 
 // 예외 처리 완료와 찾은 상품 되돌리기 (백엔드 IM-894 A·IM-896 A, 화면은 설계대로 출고 상세의 단추)
