@@ -315,8 +315,8 @@ class DiscountLimitTest {
         Map<String, Object> h = hist(later.priceHistIds().getFirst());
         assertThat(h).containsEntry("APPLIED_AT", null).containsEntry("PRICE_REVOCATION_REASON_CD", "DISCOUNT_BASIS_AUTO_REVOKED");
         assertThat((String) h.get("PRICE_REVOCATION_REASON_CN")).contains("30%").contains("다시 요청");
-        assertThat(jdbc.queryForList("SELECT * FROM ORD_ORDER_ITEM ORDER BY ORDER_ITEM_ID")).isEqualTo(orders);
-        assertThat(jdbc.queryForList("SELECT * FROM ORD_ORDER ORDER BY ORDER_ID")).isEqualTo(money);
+        assertThat(jdbc.queryForList("SELECT * FROM ORD_ORDER_ITEM ORDER BY ORDER_ITEM_ID")).usingRecursiveComparison().isEqualTo(orders);
+        assertThat(jdbc.queryForList("SELECT * FROM ORD_ORDER ORDER BY ORDER_ID")).usingRecursiveComparison().isEqualTo(money);
     }
 
     @Test
@@ -379,14 +379,31 @@ class DiscountLimitTest {
     }
 
     @Test
-    @DisplayName("동시성 ② 한도 낮추기와 가격 반영, 특별 할인 승인이 함께: 먼저 낮춰졌으면 45%는 적용되지 않고, 교착이 없다")
+    @DisplayName("동시성 ② 한도 낮추기와 특별 할인 승인: 먼저 낮춰졌으면 승인은 409, 먼저 승인됐어도 적용하는 때에 막힌다. 교착이 없다")
+    void reduceVersusApprove() throws Exception {
+        raise(3, 50, A, B);
+        Created c = create(C, "45%", sale(3, null, 37_950, D8, D10));
+        List<Object> out = parallel(List.of(() -> ask(B, 3, 30, null, 50, null), () -> as(D, () -> prices.approve(D, c.requestNo(), null))));
+        assertThat(out.getFirst()).isNotInstanceOf(ErrorCode.class);
+        assertThat(out.stream().filter(o -> o instanceof ErrorCode).toList()).allMatch(o -> o == ErrorCode.PRICE_DISCOUNT_LIMIT_EXCEEDED);
+        assertThat(style(3).get("DISCOUNT_LIMIT_RT")).isEqualTo(30);
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).isEqualTo(69_000);
+    }
+
+    @Test
+    @DisplayName("동시성 ③ 승인받은 특별 할인의 적용과 한도 낮추기: 먼저 적용됐으면 이어지고, 먼저 낮춰졌으면 막힌다. 교착이 없다")
     void reduceVersusApply() throws Exception {
         raise(3, 50, A, B);
         Created c = create(C, "45%", sale(3, null, 37_950, D8, D10));
+        as(D, () -> prices.approve(D, c.requestNo(), null));
         clock.set(D8.plusMinutes(1));
-        List<Object> out = parallel(List.of(() -> ask(B, 3, 30, null, 50, null), () -> as(D, () -> prices.approve(D, c.requestNo(), null)), () -> { batch.applyPrices(); return "BATCH"; }));
-        assertThat(out.stream().filter(o -> o instanceof ErrorCode).toList()).allMatch(o -> o == ErrorCode.PRICE_DISCOUNT_LIMIT_EXCEEDED);
-        boolean applied = hist(c.priceHistIds().getFirst()).get("APPLIED_AT") != null;
+        List<Object> out = parallel(List.of(() -> ask(B, 3, 30, null, 50, null), () -> { batch.applyPrices(); return "BATCH"; }));
+        assertThat(out).noneMatch(o -> o instanceof ErrorCode);
+        Map<String, Object> h = hist(c.priceHistIds().getFirst());
+        boolean applied = h.get("APPLIED_AT") != null;
+        assertThat(h.get("REVOKED_AT") == null).isEqualTo(applied);
         batch.applyPrices();
         assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).isEqualTo(applied ? 37_950 : 69_000);
     }
