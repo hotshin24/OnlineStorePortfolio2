@@ -95,7 +95,6 @@ public interface SupplyMapper {
 
     boolean existsReversal(@Param("ledgerId") long ledgerId);
 
-    boolean existsReceived(@Param("transferNo") String transferNo);
 
     int sumReceived(@Param("transferNo") String transferNo);
 
