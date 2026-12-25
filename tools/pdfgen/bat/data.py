@@ -389,6 +389,9 @@ JOBS = [
  # 2026-12-25 상품평 서버를 쓰며 찾은 작업 2개 (3차, V92의 83·84). 끝에 둔다
  ('PRM_REVIEW_HELPFUL_APPLY', '도움돼요 수 반영 (새로 누르거나 취소한 것을 모아서 셈)', 'PRM', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '리뷰 PM-409 A. 조작 방지 규칙 3개는 REVIEW_HELPFUL_GUARD_YN이 Y일 때만 거른다 (PM-435 A)'),
  ('PRM_REVIEW_TEMP_MEASURE_MONITOR', '권리침해 임시조치 기한 알림 (7일 전, 3일 전부터 매일, 1일 전 최고 관리자 이관, 지난 것은 매일)', 'PRM', _M, '매일 09:15', 1440, 10, 5, 'Y', 0, None, None, '리뷰 PM-143 A, PM-432 보류의 경보. 공개하거나 지우지 않는다'),
+ # 상품 알림 (2026-12-25 회원 C-402 A, 3차): 기존 작업 ID를 지키려고 끝에 둔다
+ ('MBR_PRODUCT_NOTIFICATION_SEND', '재입고·발매 알림 보내기 (신청 순, 입고 수량 × 배수까지)', 'MBR', _M, '5분마다', 5, 10, 5, 'N', 0, None, None, '상품 R-5 B, 회원 C-249 A, C-402 A'),
+ ('MBR_PRODUCT_NOTIFICATION_PURGE', '상품 알림 신청 정리 (보낸 뒤 30일, 보내지 않은 신청의 기한)', 'MBR', _M, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, '상품 R-1 B, R-3 B, 회원 C-249 A, C-402 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['SYS_AI_RETENTION_PURGE', 'PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'ORD_EXPIRED_ORDER_PURGE', 'ORD_PII_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'DLV_NON_ORDER_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A
@@ -411,6 +414,7 @@ JOB_PHASE.update({c: '2차' for c in ('INV_SNAPSHOT', 'PAY_RECON', 'PAY_METRIC',
 # 위 줄들은 결정 때 모두 "2차"로 적었다. 클레임·프로모션 쿠폰·결제 이체·배송 사고 작업은 2차 그대로. 미확인 물품 감시는 창고 입고(4차)를 읽어 4차.
 JOB_PHASE.update({c: '3차' for c in ('PRM_REVIEW_HELPFUL_APPLY', 'PRM_REVIEW_TEMP_MEASURE_MONITOR')})
 JOB_PHASE.update({c: '3차' for c in JOB_PHASE if c.startswith(('PRM_DISPLAY_', 'PRM_REVIEW_', 'CLM_INQUIRY_'))})
+JOB_PHASE.update({c: '3차' for c in ('MBR_PRODUCT_NOTIFICATION_SEND', 'MBR_PRODUCT_NOTIFICATION_PURGE')})
 JOB_PHASE.update({c: '4차' for c in JOB_PHASE if c.startswith('SCM_')})
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
 assert len(JOBS_P1) == 51, len(JOBS_P1)  # 2026-12-24 AI 기록 보관 정리 +1, 2026-12-20 IM-929 A로 +1, BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1, BT-79로 +1
