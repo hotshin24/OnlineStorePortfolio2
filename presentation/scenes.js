@@ -121,9 +121,9 @@
     lies: {
       steps: 2,
       html: (s, deck) => `
-        <h2 class="big">${t(s.headline)}</h2><i class="wall"></i>
+        <h2 class="big">${t(s.headline)}</h2><div class="lines" style="--n:${s.stopped.filter(known).length}"><i class="wall"></i>
         <div class="row stop"><ul>${lis(s.stopped)}</ul><p>${t(s.stoppedLabel)}</p></div>
-        <div class="row pass"><ul>${lis(s.passed)}</ul><p>${t(s.passedLabel)}</p></div>
+        ${s.passed.some(known) ? `<div class="row pass"><ul>${lis(s.passed)}</ul><p>${t(s.passedLabel)}</p></div>` : ""}</div>
         <p class="today">${t(s.today)}</p>${tags(s, deck)}`,
     },
 

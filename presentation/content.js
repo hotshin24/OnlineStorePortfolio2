@@ -4,6 +4,7 @@
  * - seconds는 18분판에서 그 장에 쓸 초, short는 8분판의 초입니다. 0이면 그 판에서 빠집니다.
  * - demo는 D를 눌러 열 시연 창, backup은 B를 눌러 넘어갈 녹화나 사진(media 폴더)입니다. 앞의 것이 없으면 다음 것을 씁니다.
  * - ifStuck은 시연이 막혔을 때 볼 글이고 발표자 창에만 나옵니다.
+ * - state는 27일에 다시 정합니다. 모르면 낮은 쪽으로: 검증 완료 > 구현 완료 > 통합 대기 > 향후 계획.
  * - notes는 발표자만 보는 글입니다 (N을 누르면 따로 열림).
  */
 window.DECK = {
@@ -40,7 +41,7 @@ window.DECK = {
       ],
     },
     {
-      id: "design", seconds: 30, short: 0, section: 2, state: "검증 완료", run: "설명 그림",
+      id: "design", seconds: 30, short: 0, section: 2, state: "구현 완료", run: "설명 그림",
       opener: { no: "01", name: "Digital Commerce", line: "고객의 눈" },
       before: "퍼블리싱 시안", after: "지금의 쇼핑몰",
       button: "Add to Bag", pressed: "눌립니다",
@@ -51,7 +52,7 @@ window.DECK = {
       ],
     },
     {
-      id: "order", seconds: 150, short: 90, section: 2, state: "검증 완료", run: "실제 실행 · 가짜 결제사",
+      id: "order", seconds: 150, short: 90, section: 2, state: "구현 완료", run: "실제 실행 · 가짜 결제사",
       from: "고객이 누른 단추", to: "관리자의 할 일",
       button: "Pay", todo: ["재고 잡기", "출고할 일"],
       orderNo: "주문번호 [ ]",
@@ -64,7 +65,7 @@ window.DECK = {
       ],
     },
     {
-      id: "returned", seconds: 150, short: 0, section: 3, state: "검증 완료", run: "실제 실행 · 발표를 위해 만든 주문",
+      id: "returned", seconds: 150, short: 0, section: 3, state: "구현 완료", run: "실제 실행 · 발표를 위해 만든 주문",
       opener: { no: "02", name: "Enterprise Engineering", line: "운영하는 사람의 눈" },
       headline: "두 벌 중 한 벌이 돌아왔다",
       path: ["주문", "결제", "출고", "재고", "환불"],
@@ -80,7 +81,7 @@ window.DECK = {
       ],
     },
     {
-      id: "rules", seconds: 45, short: 0, section: 3, state: "검증 완료", run: "실제 실행 · 데모 자료",
+      id: "rules", seconds: 45, short: 0, section: 3, state: "구현 완료", run: "실제 실행 · 데모 자료",
       words: ["정상", "결함", "미검증"],
       line: "확인하지 못한 것은 정상이 아닙니다",
       count: "매일 규칙 [ ]개",
@@ -93,7 +94,7 @@ window.DECK = {
       ],
     },
     {
-      id: "deadlock", seconds: 45, short: 60, section: 3, state: "검증 완료", run: "미리 잰 결과",
+      id: "deadlock", seconds: 45, short: 60, section: 3, state: "구현 완료", run: "미리 잰 결과",
       total: 12000, failed: 5767, after: "0",   // 점 하나가 주문 한 건
       line: "같은 조건의 주문 12,000건", label: "교착",
       small: "일부러 만든 극단 조건 · 2026-12-25 새벽 · 맥북 한 대",
@@ -154,7 +155,7 @@ window.DECK = {
         { name: "가격 결재", looks: ["가격 변경 요청"], seconds: 9 },
       ],
       working: "조사 중", done: "끝남",
-      reportNumber: "3",
+      reportNumber: "[ ]",   // 실제 시연에서 나온 수만 적는다. 비워 두면 제목이 크게 나온다
       reportTitle: "확인할 것",
       report: ["표와 출처가 함께 옵니다", "누르면 원래 쓰던 화면으로 갑니다", "빠진 부분은 빠졌다고 적습니다"],
       closing: "결정은 사람",
@@ -164,7 +165,7 @@ window.DECK = {
       notes: [
         "조금 전 도우미는 화면 하나를 도왔습니다. 그런데 아침에는 봐야 할 화면이 여럿입니다. 한마디를 해 보겠습니다. '오늘 아침 회의를 준비해 주세요.'",
         "총괄 AI가 일을 나눴습니다. 운영, 매일 검증, 매출, 가격 결재입니다. 넷이 함께 조사하고 있습니다. 서로 토론하는 것은 아닙니다. 나눠 조사하고, 총괄이 모읍니다. 하나가 늦거나 실패해도 나머지로 보고서를 만들고, 권한이 없는 부분은 조사하지 않고 비었다고 밝힙니다.",
-        "맨 위에 오늘 확인할 것 셋이 있습니다. 누르면 원래 쓰던 화면으로 갑니다. AI가 승인하거나 취소한 것은 하나도 없습니다. AI가 조사하고, 결정은 사람이 합니다.",
+        "맨 위에 오늘 확인할 것이 있습니다. 누르면 원래 쓰던 화면으로 갑니다. AI가 승인하거나 취소한 것은 하나도 없습니다. AI가 조사하고, 결정은 사람이 합니다.",
       ],
     },
     {
@@ -184,6 +185,7 @@ window.DECK = {
     {
       id: "lies", seconds: 45, short: 0, section: 4, state: "구현 완료", run: "fake",
       headline: "AI에게 거짓말을 시켜 봤다",
+      // 27일에 막게 된 것은 passed에서 stopped로 줄을 옮긴다. passed를 [] 로 비우면 아래 칸이 사라지고 today만 나온다
       stopped: ["“5 coats”", "“₩199,000”", "없는 상품의 카드"], stoppedLabel: "막음",
       passed: ["“five coats”", "찾지 않고 “없습니다”"], passedLabel: "못 막음",
       today: "[ ]",   // 27일의 상태
@@ -211,7 +213,7 @@ window.DECK = {
         { who: "또 다른 AI", n: "고침", t: "" },
         { who: "막은 AI", n: "97", t: "다시 확인, 통과" },
       ],
-      metrics: ["기록한 결함 사례 168건 (12-25 밤)", "독립 판정이 찾은 것 [ ]", "고친 뒤 다시 실패한 것 [ ]", "필요할 때 부른 AI의 비용 $51.57 (12-25 밤까지)"],
+      metrics: ["기록한 결함 사례 168건 (12-25 밤)", "독립 판정이 찾은 것 [ ]", "고친 뒤 다시 실패한 것 [ ]", "따로 부른 API 작업자만 $[ ] (구독 요금은 따로)"],
       notes: [
         "언제 매출로 적을지 정하는 기능입니다. 만든 쪽의 시험 110개를 통과했습니다.",
         "다른 AI가 쓴 시험 23개도 통과했습니다. 모두 133개입니다. 여기서 끝냈다면 완료였을 것입니다.",

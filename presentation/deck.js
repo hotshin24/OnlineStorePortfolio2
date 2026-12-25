@@ -24,6 +24,9 @@
     root.classList.add("print");
     scenes.forEach((s) => { for (let k = 0; k < steps(s); k++) stage.append(make(s, k)); });
     if (!arg.has("noqa")) asks.forEach((s) => stage.append(make(s, 0)));
+    // 움직임이 덜 끝난 순간이 찍히지 않게 모두 끝낸다
+    const settle = () => document.getAnimations().forEach((a) => a.finish());
+    settle(); addEventListener("load", settle); addEventListener("beforeprint", settle);
     return;
   }
 

@@ -245,8 +245,9 @@ ol, ul { list-style: none; }
 
 /* 12. 막은 말, 지나간 말 */
 .lies .big { position: absolute; left: 60px; top: 90px; }
-.wall { position: absolute; left: 1330px; top: 300px; height: 380px; width: 40px; background: #000; }
-.lies .row { position: absolute; left: 0; right: 0; } .stop { top: 300px; } .pass { top: 720px; }
+.count b:empty + span { font-size: 190px; line-height: 1.1; margin: 90px 0 0; letter-spacing: -.055em; }
+.wall { position: absolute; left: 1330px; top: 300px; height: calc(var(--n) * 126px + 2px); width: 40px; background: #000; }
+.lies .row { position: absolute; left: 0; right: 0; } .stop { top: 300px; } .pass { top: calc(342px + var(--n) * 126px); }
 .row ul { position: absolute; left: 60px; } .row li { width: max-content; font-size: 84px; font-weight: 700; line-height: 126px; letter-spacing: -.03em; }
 .row p { position: absolute; left: 1430px; top: 110px; font-size: 130px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
 .stop li { transform: translateX(-1500px); animation: hit .7s cubic-bezier(.5, 0, 1, .6) calc(.2s + var(--i) * .25s) both; } @keyframes hit { from { transform: translateX(-1500px); } to { transform: translateX(calc(1250px - 100%)); } }
@@ -254,7 +255,7 @@ ol, ul { list-style: none; }
 .pass p { color: var(--rd01); top: 60px; left: 60px; }
 .pass ul { left: auto; right: 60px; } .pass li { margin-left: auto; }
 .lies.s1 .pass li { animation: slide 1.4s var(--ease) calc(var(--i) * .3s) both; } @keyframes slide { from { transform: translateX(-1200px); } }
-.today { position: absolute; left: 60px; bottom: 30px; font-size: 40px; font-weight: 700; }
+.today { position: absolute; right: 60px; top: 130px; font-size: 48px; font-weight: 800; }
 
 /* 13. 만드는 AI와 확인하는 AI */
 .makers, .journey { background: var(--be01); }
