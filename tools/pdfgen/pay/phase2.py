@@ -38,7 +38,7 @@ def _ledger(tn, unit, kind, accrual, accrual_txt, admin, minus, plus, ded, extra
            ('REQUESTED_BY_ADMIN_USER_ID', fk('APPROVED_BY_ADMIN_USER_ID', '조정 승인 관리자 ID', 'Adjustment Approving Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'IX', '요청자와 달라야 한다. 승인이 필요한지는 같은 회원에게 최근 30일 동안 승인 없이 준 금액과 이번 금액의 합계로 서버가 회원 행을 잠근 뒤 정한다. 준 관리자가 달라도, 합쳐진 계정에서 준 것도 합계에 넣는다 (PYC-230 A).'))]
     ck = [_ck(tn, 'ACCRUAL_ROW', accrual_txt, extra_ck[0].replace('{IN}', f'{a} IN {q(accrual)}')),
           _ck(tn, 'REMAINING_RANGE', f'`REMAINING_AMT`는 0 이상 `{m}` 이하 (NULL이면 통과)', f'REMAINING_AMT BETWEEN 0 AND {m}'),
-          _ck(tn, 'SIGN', f'유형별 부호: {", ".join(plus)}은 > 0, {", ".join(minus)}, ADJUSTMENT는 < 0 (조정은 빼는 데만 쓴다, 확정 설계 2장)', f"CASE WHEN {a} IN {q(plus)} THEN {m} > 0 ELSE {m} < 0 END"),
+          _ck(tn, 'SIGN', f'유형별 부호: {", ".join(plus)}은 > 0, {", ".join(minus)}, ADJUSTMENT는 < 0 (조정은 빼는 데만 쓴다, 확정 설계 2장)', f"(CASE WHEN {a} IN {q(plus)} THEN {m} > 0 ELSE {m} < 0 END) IS TRUE"),
           _ck(tn, 'DEDUCTION', f'`{js}` IS NOT NULL ⇔ 유형이 {", ".join(ded)}', f'({a} IN {q(ded)}) = ({js} IS NOT NULL)'),
           _ck(tn, 'ADJUSTMENT_BASIS', '관리자 지급이나 조정 ⇔ 조정 사유와 요청 관리자 NOT NULL (PYC-230 A)', f'({admin}) = (ADJUSTMENT_REASON_CN IS NOT NULL) AND ({admin}) = (REQUESTED_BY_ADMIN_USER_ID IS NOT NULL)'),
           _ck(tn, 'APPROVER', '승인 관리자가 있으면 요청 관리자와 다름. 요청 관리자가 없으면 승인 관리자도 없음 (PYC-230 A)', 'APPROVED_BY_ADMIN_USER_ID IS NULL OR (REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND APPROVED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID)')] + extra_ck[1:]
@@ -76,7 +76,7 @@ _mod(X, 35, 'PYC-231 A, WC-432 A',
   ('FAILED_AT', _c('CANCELED_AT', '출금 취소 일시', 'Withdrawal Canceled At', 'DATETIME(6)', '예치금을 되돌린 때. 이체 중에는 취소할 수 없다. 은행에 이미 보냈을 수 있기 때문이다 (PYC-231 A).'))],
  check=[_ck(X, 'STATUS_AT', '상태 COMPLETED이면 `COMPLETED_AT` NOT NULL이고, `COMPLETED_AT`이 있으면 상태는 COMPLETED 또는 FAILED(은행이 돌려보냄, 처음 보낸 때를 지우지 않음, PYC-237 A). FAILED ⇔ `FAILED_AT`, CANCELED ⇔ `CANCELED_AT` NOT NULL (PYC-231 A)', "(WITHDRAWAL_STATUS_CD <> 'COMPLETED' OR COMPLETED_AT IS NOT NULL) AND (COMPLETED_AT IS NULL OR WITHDRAWAL_STATUS_CD IN ('COMPLETED', 'FAILED')) AND (WITHDRAWAL_STATUS_CD = 'FAILED') = (FAILED_AT IS NOT NULL) AND (WITHDRAWAL_STATUS_CD = 'CANCELED') = (CANCELED_AT IS NOT NULL)"),
   _ck(X, 'TRANSFER', '상태가 TRANSFERRING, COMPLETED이면 `TRANSFER_REFERENCE_NO`와 `TRANSFER_STARTED_AT` NOT NULL. REQUESTED, CANCELED이면 둘 다 NULL (번호를 먼저 저장한 뒤 은행을 부른다, PYC-213 A, 확정 설계 4장)',
-      "CASE WHEN WITHDRAWAL_STATUS_CD IN ('TRANSFERRING', 'COMPLETED') THEN TRANSFER_REFERENCE_NO IS NOT NULL AND TRANSFER_STARTED_AT IS NOT NULL WHEN WITHDRAWAL_STATUS_CD IN ('REQUESTED', 'CANCELED') THEN TRANSFER_REFERENCE_NO IS NULL AND TRANSFER_STARTED_AT IS NULL ELSE TRUE END"),
+      "(CASE WHEN WITHDRAWAL_STATUS_CD IN ('TRANSFERRING', 'COMPLETED') THEN TRANSFER_REFERENCE_NO IS NOT NULL AND TRANSFER_STARTED_AT IS NOT NULL WHEN WITHDRAWAL_STATUS_CD IN ('REQUESTED', 'CANCELED') THEN TRANSFER_REFERENCE_NO IS NULL AND TRANSFER_STARTED_AT IS NULL ELSE TRUE END) IS TRUE"),
   _ck(X, 'TRANSFER_REFERENCE_NO', '이체 번호는 DW + 연월 4자리 + - + 출금 요청 ID (NULL이면 통과). 환불 송금의 RT와 겹치지 않는다 (WC-432 A)', "REGEXP_LIKE(TRANSFER_REFERENCE_NO, '^DW[0-9]{4}-[0-9]+$', 'c')"),
   _ck(X, 'MANUAL_CHECK', '처리 필요 Y ⇔ 사유 NOT NULL, 완료 일시 ⇔ 처리 관리자, 완료 일시가 있으면 처리 필요 Y, 미처리 예외면 상태 TRANSFERRING이고 `NEXT_INQUIRY_AT` NULL (PYC-215 A)',
       "(MANUAL_CHECK_REQUIRED_YN = 'Y') = (WITHDRAWAL_MANUAL_CHECK_REASON_CD IS NOT NULL) AND (MANUAL_CHECK_RESOLVED_AT IS NULL) = (MANUAL_CHECK_RESOLVER_ADMIN_USER_ID IS NULL) AND (MANUAL_CHECK_RESOLVED_AT IS NULL OR MANUAL_CHECK_REQUIRED_YN = 'Y') AND (MANUAL_CHECK_REQUIRED_YN = 'N' OR MANUAL_CHECK_RESOLVED_AT IS NOT NULL OR (WITHDRAWAL_STATUS_CD = 'TRANSFERRING' AND NEXT_INQUIRY_AT IS NULL))"),
@@ -162,6 +162,8 @@ _mod(X, 32, 'PYC-234 A', [('MEMO_CN', _ROW)],
 
 # ---------------------------------------------------------------- 10. PG 성능 5분 집계 22 (PYC-235 A, 조건: 분류 불명도 따로)
 X = 'PAY_PG_METRIC_5MIN'
+for _, _cs in _BY2[X]['cols']:   # 기본 키는 네 칸이다. 원본에는 집계 시작 일시에만 적혀 있어, 같은 시각의 다른 결제 수단이 들어가지 않았다 (2026-12-25 MySQL 시험에서 찾음)
+    _cs[:] = [c[:6] + (('PK, ' + c[6]).rstrip(', '),) + c[7:] if c[0] in ('PG_CD', 'PAYMENT_METHOD_SCOPE_CD', 'PG_API_TYPE_CD') else c for c in _cs]
 def _n(p, ko, en, desc): return (p, ko, en, 'INT', 'N', '0', 'CK (>= 0)', desc)
 _mod(X, 22, 'PYC-235 A',
  [('SUCCESS_CNT', _n('CUSTOMER_DECLINED_CNT', '고객 사유 거절 수', 'Customer Declined Count', '한도 초과, 잔액 부족처럼 PG 잘못이 아닌 거절. 장애 판단에서 뺀다 (PYC-235 A).')),
