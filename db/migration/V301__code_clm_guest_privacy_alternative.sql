@@ -1,4 +1,4 @@
--- V301__code_clm_guest_privacy_alternative.sql: 공통코드 그룹 0개, 값 4개, 사용 칸 0개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
+-- V301__code_clm_guest_privacy_alternative.sql: 공통코드 그룹 0개, 값 5개, 사용 칸 0개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 위와 같음, 공통코드 CM-9 A·CM-13 A
 
@@ -7,6 +7,10 @@ SET NAMES utf8mb4;
 -- VERIFICATION_PURPOSE 인증번호 목적 (있던 그룹에 더함)
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (106086, 1592, 'VERIFICATION_PURPOSE', 'PRIVACY_RESULT_VIEW', '개인정보 요구 결과 보기', 'Privacy Result View', '메일로만 보낸다. 다시 보기의 번호로는 열리지 않는다 (고객센터 CL-231 A)', 90, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V301');
+
+-- VERIFICATION_INVALIDATION_REASON 인증번호 무효 사유 (있던 그룹에 더함)
+INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(106105, 1595, 'VERIFICATION_INVALIDATION_REASON', 'SECURITY_REVOKED', '보안 폐기', 'Security Revoked', '보안 사고로 관리자가 그 발급 한 건을 폐기. 까닭은 관리자 작업 로그 (고객센터 CL-232 B, 3차)', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V301');
 
 -- NOTIFICATION_TYPE 알림 종류 (있던 그룹에 더함)
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES

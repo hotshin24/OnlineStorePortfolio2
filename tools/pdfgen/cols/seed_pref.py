@@ -2,8 +2,8 @@
 사용: python3 tools/pdfgen/cols/seed_pref.py db/migration/V295__mbr_preference_seed.sql"""
 import importlib.util, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE); V = 'FLYWAY:V295'
-# 허용 최소·최대는 제안값. 규칙 버전은 서버가 올리므로 관리자 화면에서 고치지 않는다
-RANGE = {'PREFERENCE_PERIOD': (30, 730), 'PREFERENCE_HALF_LIFE': (30, 730), 'PREFERENCE_HALF_SCORE_ORDER_COUNT': (1, 20), 'PREFERENCE_SELECTED_SCORE': (0, 100)}
+# 허용 최소·최대는 제안값. 계산 기간은 동의 글이 '지난 12개월의 주문'이라 365일보다 늘리지 못한다 (12번). 규칙 버전은 서버가 올리므로 관리자 화면에서 고치지 않는다
+RANGE = {'PREFERENCE_PERIOD': (30, 365), 'PREFERENCE_HALF_LIFE': (30, 730), 'PREFERENCE_HALF_SCORE_ORDER_COUNT': (1, 20), 'PREFERENCE_SELECTED_SCORE': (0, 100)}
 sql = subprocess.run([sys.executable, os.path.join(R, 'ddl', 'next', 'policy_check.py'), '--sql', 'V295', 'MEMBER_POLICY', *RANGE, 'PREFERENCE_RULE_VER'], check=True, capture_output=True, text=True).stdout.strip()
 ls = sql.replace(' ().', '').split('\n')
 for i, x in enumerate(ls):

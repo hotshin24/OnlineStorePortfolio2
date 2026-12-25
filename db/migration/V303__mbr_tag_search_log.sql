@@ -37,12 +37,12 @@ CREATE TABLE MBR_TAG (
   CONSTRAINT CK_MBR_TAG_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_MBR_TAG_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
   CONSTRAINT CK_MBR_TAG_DELETED_BY_TYPE_CD CHECK (DELETED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
-  CONSTRAINT CK_MBR_TAG_ASSIGNMENT_RULE CHECK ((TAG_ASSIGNMENT_METHOD_CD = 'RULE') = (ASSIGNMENT_RULE_JSON IS NOT NULL) AND (TAG_ASSIGNMENT_METHOD_CD = 'RULE') = (ASSIGNMENT_RULE_VER >= 1) AND (TAG_ASSIGNMENT_METHOD_CD = 'MANUAL' OR TAG_TYPE_CD = 'PURCHASE_INTEREST')),
+  CONSTRAINT CK_MBR_TAG_ASSIGNMENT_RULE CHECK ((TAG_ASSIGNMENT_METHOD_CD = 'RULE') = (ASSIGNMENT_RULE_JSON IS NOT NULL) AND (TAG_ASSIGNMENT_METHOD_CD = 'RULE') = (ASSIGNMENT_RULE_VER >= 1) AND (TAG_ASSIGNMENT_METHOD_CD = 'RULE') = (TAG_TYPE_CD = 'PURCHASE_INTEREST')),
   CONSTRAINT CK_MBR_TAG_CAMPAIGN_VALID CHECK (TAG_TYPE_CD <> 'CAMPAIGN' OR DEFAULT_VALID_DAY_CNT IS NOT NULL),
   CONSTRAINT CK_MBR_TAG_STOP_REASON CHECK ((USE_YN = 'N') = (STOP_REASON_CN IS NOT NULL)),
   UNIQUE KEY UK_MBR_TAG_TAG_CD (TAG_CD),
   KEY IX_MBR_TAG_RESPONSIBLE_ADMIN_USER_ID (RESPONSIBLE_ADMIN_USER_ID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 마케팅 분류 태그 마스터 | Member Marketing Classification Tag Master | 회원을 나누는 태그의 이름과 붙이는 기준 (C-401 A). 손으로 붙이거나, 정한 조건으로 매일 붙인다. 기획전을 보일 회원과 쿠폰 대상을 고르는 데 쓰고 가격을 다르게 하는 데는 쓰지 않는다. 불리한 대우를 하려고 나누지 않는다. 예: 아우터 관심, 최근 365일 아우터 주문 3건, 조건 버전 2.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 마케팅 분류 태그 마스터 | Member Marketing Classification Tag Master | 회원을 나누는 태그의 이름과 붙이는 기준 (C-401 A). 구매로 붙는 태그는 개인화를 켠 회원에게만 붙고, 거두면 바로 떨어진다 (C-408 A). 손으로 붙이거나, 정한 조건으로 매일 붙인다. 기획전을 보일 회원을 고르는 데 쓰고 가격을 다르게 하는 데는 쓰지 않는다. 불리한 대우를 하려고 나누지 않는다. 예: 아우터 관심, 최근 365일 아우터 주문 3건, 조건 버전 2.';
 
 CREATE TABLE MBR_MEMBER_TAG (
   MEMBER_TAG_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '회원 태그 부여 고유 식별 번호 | Member Tag Assignment Unique Identifier | 떼었다가 다시 붙이면 새 행이다.',
@@ -93,7 +93,7 @@ CREATE TABLE PRM_DISPLAY_TARGET (
   INCLUSION_TYPE_CD VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '포함 구분 코드 | Inclusion Type Code | 넣기, 빼기. 빼기가 이긴다.',
   AUDIENCE_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '노출 대상 구분 코드 | Audience Type Code | 회원 등급, 비회원, 회원 전체, 신규 회원, 임직원, 회원 태그.',
   GRADE_ID BIGINT NULL COMMENT '회원 등급 기준 버전 식별 번호 | Member Grade Version Identifier | 등급일 때만 (CK). 등급 기준이 새 버전으로 바뀌면 같은 등급의 새 버전 줄이 있는지 매일 검증이 본다.',
-  TAG_ID BIGINT NULL COMMENT '회원 태그 식별 번호 | Member Tag Identifier | 태그일 때만 (CK). 응대 태그는 고를 수 없다 (앱 검사). 사용을 멈춘 태그와 떼거나 기한이 지난 태그는 맞지 않은 것으로 본다.',
+  TAG_ID BIGINT NULL COMMENT '회원 태그 식별 번호 | Member Tag Identifier | 태그일 때만 (CK). 응대 태그는 고를 수 없다 (앱 검사). 손으로 붙인 태그라도 개인화를 켜지 않은 회원은 맞지 않은 것으로 본다 (C-408 A 조건). 사용을 멈춘 태그와 떼거나 기한이 지난 태그는 맞지 않은 것으로 본다.',
   NEW_MEMBER_DAY_CNT INT NULL COMMENT '신규 회원 기준 일수 | New Member Day Count | 이 행사만 기준을 다르게 할 때. 신규 회원일 때만 (CK). NULL이면 정책값 DISPLAY_POLICY.NEW_MEMBER_DAYS를 그때그때 읽는다.',
   AUDIENCE_KEY_VAL VARCHAR(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin GENERATED ALWAYS AS (CONCAT(AUDIENCE_TYPE_CD, ':', COALESCE(GRADE_ID, TAG_ID, NEW_MEMBER_DAY_CNT, 0))) STORED NOT NULL COMMENT '대상 키 (생성) | Audience Key Value | CONCAT(AUDIENCE_TYPE_CD, '':'', COALESCE(GRADE_ID, TAG_ID, NEW_MEMBER_DAY_CNT, 0)). 같은 대상을 넣으면서 빼지 못하게 UK (부모 키, 대상 키).',
   APPLY_START_AT DATETIME(6) NULL COMMENT '대상 적용 시작 일시 | Apply Start At | 예: 등급 회원이 하루 먼저 보고, 다음 날부터 모두. NULL이면 바로.',

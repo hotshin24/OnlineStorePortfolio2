@@ -532,6 +532,7 @@ CODES = {
   ('PAY_DEPOSIT_PAYOUT_REQUEST', '예치금 출금 요청', 'Deposit Payout Request', '출금 상태 `PAYOUT_STATUS_CD` (결제 PYC-231 A, 완료 뒤 되돌아온 이력 PYC-237 A). 보관: 원래 행과 같이. 2차'),
   ('PRM_EXHIBITION', '기획전', 'Exhibition', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A). 보관: 원래 행과 같이, 기획전을 물리 삭제하는 트랜잭션이 이력도 지움 (SY-57 A). 3차'),
   ('PRM_DISPLAY_CONTENT', '전시 콘텐츠', 'Display Content', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A). 보관: 원래 행과 같이 (SY-57 A). 3차'),
+  ('PRD_STYLE_FUNCTIONAL_CLAIM', '기능성 표시', 'Functional Claim', '상태 `FUNCTIONAL_CLAIM_STATUS_CD` (상품 PC-401 A). 보관: 원래 행과 같이. 3차'),
   ('PRM_DISPLAY_PAGE', '메인 편성 판', 'Display Page', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-199 A). 보관: 원래 행과 같이. 3차'),
   ('PRM_NOTICE', '공지', 'Notice', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A, PM-75 A). 보관: 원래 행과 같이 (SY-57 A). 3차'),
   ('PRM_REVIEW', '리뷰', 'Review', '리뷰 상태 `REVIEW_STATUS_CD` (리뷰 PM-121 A). 보관: 원래 행과 같이, 주문 10년 삭제의 리뷰 단계가 함께 지움 (SY-57 A). 3차'),
@@ -631,7 +632,8 @@ CODES = {
  'VERIFICATION_CHANNEL_CD': vals(('SMS', '문자', 'SMS', ''), ('EMAIL', '이메일', 'Email', ''), ('ONE_WON_TRANSFER_MEMO', '1원 입금 적요', 'One-Won Transfer Memo', '환불 계좌 1원 인증만 (CK)')),
  'VERIFICATION_TARGET_TYPE_CD': vals(('MEMBER', '회원', 'Member', '이메일 변경, 1원 인증'), ('ADMIN', '관리자', 'Administrator', '관리자 로그인'), ('ORDER', '주문', 'Order', '선물 받는 사람, 비회원 조회'), ('INQUIRY', '문의', 'Inquiry', '비회원 문의 다시 보기 (고객센터 CL-221 A)'), ('CONTACT', '연락처', 'Contact', '대상 행이 아직 없음. 비회원 문의 접수 (고객센터 CL-221 A)')),
  'INVALIDATION_REASON_CD': vals(('RESENT', '다시 보냄', 'Resent', '새 번호를 보내 앞 번호 무효'), ('ATTEMPT_EXCEEDED', '시도 초과', 'Attempt Exceeded', '틀린 횟수가 한도에 닿음'),
-                           ('EXPIRED', '만료', 'Expired', '정리 배치가 표시 (만료 확인은 만료 일시로 하므로 표시 전에도 쓸 수 없음)'), ('CANCELED', '취소', 'Canceled', '사용자가 변경을 그만둠')),
+                           ('EXPIRED', '만료', 'Expired', '정리 배치가 표시 (만료 확인은 만료 일시로 하므로 표시 전에도 쓸 수 없음)'), ('CANCELED', '취소', 'Canceled', '사용자가 변경을 그만둠'),
+                           ('SECURITY_REVOKED', '보안 폐기', 'Security Revoked', '보안 사고로 관리자가 그 발급 한 건을 폐기. 까닭은 관리자 작업 로그 (고객센터 CL-232 B, 3차)')),
  'VENDOR_TYPE_CD': vals(('PG', '전자지급결제대행', 'Payment Gateway', ''), ('EASY_PAY', '간편결제', 'Easy Pay', ''), ('IDENTITY_VERIFICATION', '본인인증', 'Identity Verification', ''),
                         ('COURIER', '택배', 'Courier', ''), ('NOTIFICATION', '알림 발송', 'Notification', '알림톡·문자·이메일·앱 푸시 (선행 13)'),
                         ('AD_PLATFORM', '광고 플랫폼', 'Advertising Platform', '회원 38-10'), ('TAX_DOCUMENT_AGENCY', '현금영수증·세금계산서 대행', 'Tax Document Agency', ''),
@@ -959,8 +961,8 @@ CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
 CODE_PHASE[('VERIFICATION_PURPOSE_CD', 'EMPLOYEE_COMPANY_EMAIL')] = '2차'  # 회원 C-332 A
 CODES['SUBJECT_TYPE_CD'] = CODES['SUBJECT_TYPE_CD'] + [('INQUIRY_APPLICANT', '문의 신청인', 'Inquiry Applicant', '참조 값 = 문의 ID. 비회원이나 대리인의 문의와 개인정보 요구를 열거나 가림을 풀 때 (고객센터 CL-221 A, 고객센터-제안 A 2026-12-25 13:13)', len(CODES['SUBJECT_TYPE_CD']) + 1)]
 # 비회원 문의 (2026-12-25 고객센터 CL-221 A): 번호는 9번의 3차 새 블록에서. 유효 시간은 고객센터 정책 그룹 `INQUIRY_POLICY`에 둔다
-_LF3 = {('VERIFICATION_PURPOSE', 'GUEST_INQUIRY_CREATE'): 106022, ('VERIFICATION_PURPOSE', 'GUEST_INQUIRY_LOOKUP'): 106023, ('VERIFICATION_PURPOSE', 'PRIVACY_RESULT_VIEW'): 106086, ('VERIFICATION_TARGET_TYPE', 'INQUIRY'): 106024, ('VERIFICATION_TARGET_TYPE', 'CONTACT'): 106025, ('PII_SUBJECT_TYPE', 'INQUIRY_APPLICANT'): 106027, ('STATUS_HIST_TARGET', 'PRM_DISPLAY_PAGE'): 106050}
-CODE_PHASE.update({({'PII_SUBJECT_TYPE': 'SUBJECT_TYPE_CD', 'STATUS_HIST_TARGET': 'TARGET_TABLE_NM'}.get(g, g + '_CD'), c): '3차' for g, c in _LF3}); LATE_FIXED = LATE_FIXED | _LF3
+_LF3 = {('VERIFICATION_PURPOSE', 'GUEST_INQUIRY_CREATE'): 106022, ('VERIFICATION_PURPOSE', 'GUEST_INQUIRY_LOOKUP'): 106023, ('VERIFICATION_PURPOSE', 'PRIVACY_RESULT_VIEW'): 106086, ('VERIFICATION_INVALIDATION_REASON', 'SECURITY_REVOKED'): 106105, ('VERIFICATION_TARGET_TYPE', 'INQUIRY'): 106024, ('VERIFICATION_TARGET_TYPE', 'CONTACT'): 106025, ('PII_SUBJECT_TYPE', 'INQUIRY_APPLICANT'): 106027, ('STATUS_HIST_TARGET', 'PRM_DISPLAY_PAGE'): 106050, ('STATUS_HIST_TARGET', 'PRD_STYLE_FUNCTIONAL_CLAIM'): 106077}
+CODE_PHASE.update({({'PII_SUBJECT_TYPE': 'SUBJECT_TYPE_CD', 'STATUS_HIST_TARGET': 'TARGET_TABLE_NM', 'VERIFICATION_INVALIDATION_REASON': 'INVALIDATION_REASON_CD'}.get(g, g + '_CD'), c): '3차' for g, c in _LF3}); LATE_FIXED = LATE_FIXED | _LF3
 
 # 3단계 운영 기반 (2026-12-15, 차수 계획 차수-8 A: 값 차수는 기능 차수): 위 줄들은 결정 때 "2차"로 적었다. 차수 계획표(util/phase_plan.py)에 맞춰 3차(마케팅·고객 응대)·4차(공급망·정산) 값을 바꾼다.
 import os as _os2, sys as _sys2; _sys2.path.insert(0, _os2.path.join(_os2.path.dirname(_os2.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP2
