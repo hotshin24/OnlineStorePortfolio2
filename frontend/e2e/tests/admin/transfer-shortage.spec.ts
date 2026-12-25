@@ -1,4 +1,5 @@
-import type { Admin } from "../../lib/admin";
+import { randomUUID } from "node:crypto";
+import { orderSkuCandidates, type Admin } from "../../lib/admin";
 import { dialog, expect, test } from "../../lib/adminFixtures";
 import { ADMIN, MD_STATE } from "../../lib/env";
 import { placeOrder } from "../../lib/member";
@@ -6,9 +7,16 @@ import { placeOrder } from "../../lib/member";
 // STB-109 (대기-58 B, 이동불량 B, IM-1598 A)를 실제 서버로: 부산 재고로 잡힌 주문 → 이동 → 한 장이 불량으로 도착(최고 관리자) → 주문은 취소되지 않음 →
 // 도착을 적은 사람은 확정하지 못함 → 다른 담당자(김하늘, 시험 DB 안에서 고객 응대 역할)가 확정 → 모자란 한 장만 취소·환불 → 접수 종료.
 const MD_ID = 7;
-type Stock = { STOCK_ID: number; SKU_ID: number; SKU_NO: string; AVAILABLE_QTY: number; SKU_SALE_STATUS_CD: string; STYLE_COMPOSITION_TYPE_CD: string };
+type Stock = { STOCK_ID: number; SKU_ID: number; SKU_NO: string; AVAILABLE_QTY: number; };
 const stocks = async (a: Admin, w: number) => (await a.call<{ items: Stock[] }>("GET", `/api/admin/stocks?warehouseId=${w}&size=500`)).items;
 const kst = (days: number) => new Date(Date.now() + 9 * 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+
+/** 이동을 등록하고 모두 출발시킨다 */
+async function move(a: Admin, skuId: number, from: number, to: number, qty: number): Promise<number> {
+  const m = await a.call<{ inboundPlanId: number }>("POST", "/api/admin/stock-transfers", { skuId, fromWarehouseId: from, toWarehouseId: to, plannedQty: qty, plannedDt: kst(1) });
+  await a.call("POST", `/api/admin/stock-transfers/${m.inboundPlanId}/dispatch`, { shippedQty: qty });
+  return m.inboundPlanId;
+}
 
 test("모자라게 도착해도 주문은 남고, 다른 담당자가 확정해야 취소된다", async ({ page, admin, shop, browser }) => {
   test.setTimeout(180_000);
@@ -16,22 +24,20 @@ test("모자라게 도착해도 주문은 남고, 다른 담당자가 확정해�
   await admin.call("POST", `/api/admin/admin-users/${MD_ID}/roles`, { adminRoleId: Number(role?.ADMIN_ROLE_ID ?? role?.adminRoleId), validFromAt: null, validToAt: null, reasonCd: "TEMPORARY_DUTY", reasonCn: "화면 시험" })
     .catch((e: Error) => { if (!e.message.includes(": 409 ")) throw e; });
 
-  // 이천에는 모자라고 부산에는 넉넉한 SKU를 사면 부산에서 잡힌다
+  // 이천의 팔 수 있는 재고를 모두 부산으로 보내면, 그 뒤 주문은 부산에서 잡힌다
   const icheon = new Map((await stocks(admin, 1)).map((s) => [s.SKU_ID, s]));
-  let sku: Stock | null = null, qty = 0, orderNo = "";
-  for (const b of await stocks(admin, 2)) {
-    const here = icheon.get(b.SKU_ID), need = Math.max(Number(here?.AVAILABLE_QTY ?? 0), 0) + 1;
-    if (!here || b.STYLE_COMPOSITION_TYPE_CD !== "SINGLE" || b.SKU_SALE_STATUS_CD !== "ON_SALE" || need > 8) continue;
-    qty = Math.max(need, 2);
-    if (b.AVAILABLE_QTY < qty) continue;
-    try { orderNo = await placeOrder(shop.customer, shop.member, b.SKU_ID, true, qty); sku = here; break; } catch { /* 한도나 노출 때문에 못 사면 다음 */ }
+  const qty = 2;
+  let sku: Stock | null = null, orderNo = "";
+  for (const id of (await orderSkuCandidates(admin)).slice(0, 6)) {
+    const s = icheon.get(id)!, n = Number(s.AVAILABLE_QTY);
+    const out = await move(admin, id, 1, 2, n);
+    await admin.call("POST", `/api/admin/stock-transfers/${out}/arrivals`, { goodQty: n, defectiveQty: 0 }, { "Idempotency-Key": randomUUID() });
+    try { orderNo = await placeOrder(shop.customer, shop.member, id, true, qty); sku = s; break; } catch { /* 고객 화면에 안 보이는 상품이면 다음 */ }
   }
-  if (!sku) throw new Error("부산에만 넉넉한 SKU 없음");
+  if (!sku) throw new Error("부산에서 잡히는 주문을 만들지 못함");
+  const planId = await move(admin, sku.SKU_ID, 2, 1, qty);
 
-  const m = await admin.call<{ inboundPlanId: number }>("POST", "/api/admin/stock-transfers", { skuId: sku.SKU_ID, fromWarehouseId: 2, toWarehouseId: 1, plannedQty: qty, plannedDt: kst(1) });
-  await admin.call("POST", `/api/admin/stock-transfers/${m.inboundPlanId}/dispatch`, { shippedQty: qty });
-
-  await page.goto(`/stock-transfers/${m.inboundPlanId}`);
+  await page.goto(`/stock-transfers/${planId}`);
   await page.getByRole("button", { name: "도착 검수" }).click();
   const a = dialog(page, "도착 검수");
   await a.getByLabel("양품").fill(String(qty - 1));
@@ -78,7 +84,7 @@ test("모자라게 도착해도 주문은 남고, 다른 담당자가 확정해�
   const o = (await r.json()) as { items: { canceledQty: number }[]; refunds: unknown[] };
   expect([o.items[0].canceledQty, o.refunds.length]).toEqual([1, 1]);
 
-  await page.goto(`/stock-transfers/${m.inboundPlanId}`);
+  await page.goto(`/stock-transfers/${planId}`);
   const close = page.getByRole("button", { name: "접수 종료" });
   if (await close.isVisible()) {
     await close.click();
