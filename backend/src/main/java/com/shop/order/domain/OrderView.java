@@ -60,6 +60,11 @@ public class OrderView {
         public String trackingUrl;
         @JsonIgnore
         public String shipmentWaybillStatusCd;
+        public String receiptMethodCd;
+        public String failureReasonCd;
+        public java.time.LocalDate redeliveryDt;
+        /** 볼 수 있는 추적 기록이 있는지. 1차 주문이거나 보관 기간(12개월)이 지났으면 false */
+        public boolean hasHistory;
 
         /** 고객 API 기존 키·값 유지 (명명 반영 전 운송장 상태 값) */
         @JsonProperty("waybillStatusCd")

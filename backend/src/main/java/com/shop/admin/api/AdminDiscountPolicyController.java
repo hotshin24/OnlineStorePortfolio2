@@ -124,11 +124,13 @@ public class AdminDiscountPolicyController {
     @PostMapping("/{policyNo}/stop")
     @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "WRITE")
     public Stopped stop(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String policyNo, @Valid @RequestBody StopRequest body, HttpServletRequest req) {
+        // 이미 준 쿠폰까지 거두는 중지는 회수 권한도 있어야 한다 (AD-61 A)
+        if (body.revokeIssued()) authz.requirePermission(p.adminUserId(), "PRM_MEMBER_COUPON", "APPROVE");
         return service.stop(p.adminUserId(), policyNo, body.rowVer(), body.reasonCd(), body.detail(), body.revokeIssued(), req.getRemoteAddr());
     }
 
     @PostMapping("/{policyNo}/grants")
-    @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "WRITE")
+    @AdminPermission(menu = "PRM_MEMBER_COUPON", action = "WRITE")
     public List<Granted> grant(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String policyNo, @Valid @RequestBody GrantRequest body, HttpServletRequest req) {
         return issue.grant(p.adminUserId(), policyNo, body.requestKey(), body.memberNos(), body.reason(), req.getRemoteAddr());
     }
