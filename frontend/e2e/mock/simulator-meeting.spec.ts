@@ -620,6 +620,20 @@ for (const cut of [1, 3, 4])
     await noOverflow(page);
   });
 
+test("회의실: 상품이 둘이고 갈린 판단이 없으면 상품마다 서버의 결론과 고르는 단추를 보인다 (HX-43)", async ({ page }) => {
+  await adminSession(page, [], ROOM);
+  const kids = [FOUR[0], FOUR[1]].map(([cd, nm]) => ({ ...part(cd, nm, "SUCCEEDED", done("", "조회했습니다.")), reading: { state: "COMPLETE", writing: "DONE", reasons: [] } }));
+  const products = [{ styleNo: "MW26FWSB103", conclusion: "주문 가능 재고는 38개입니다." }, { styleNo: "MW26FWJK103", conclusion: "주문 가능 재고는 254장입니다." }];
+  await fakeAi(page, "admin", [ok({ ...REPORT, meeting: { ...EMPTY, compared: true, products } }, { children: kids, missingParts: [] })]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  const box = page.getByRole("region", { name: "상품 2개를 확인했습니다" });
+  for (const x of products) await expect(box.getByRole("listitem").filter({ hasText: x.styleNo })).toContainText(x.conclusion);
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await noOverflow(page);
+});
+
 test("회의실: 끝난 에이전트의 값은 종합을 기다리지 않고 바로 지표가 된다. 옵션이 셋만 와도 전체 재고는 서버의 합계다", async ({ page }) => {
   await adminSession(page, [], ROOM);
   const facts = [{ styleNo: SB, styleNm: "Loafer Bag", unit: "개", stock: { options: [{ color: "Brown", size: "L", qty: 3 }, { color: "Navy", size: "S", qty: 20 }, { color: "Khaki", size: "S", qty: 38 }], totalQty: 254, optionCnt: 10, readAt: "2026-12-26T10:00:00" } }];

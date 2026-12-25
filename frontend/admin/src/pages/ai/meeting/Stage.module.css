@@ -782,3 +782,28 @@
     white-space: nowrap;
   }
 }
+
+/* 상품이 여럿인 결론 (HX-43) */
+.incomplete.many {
+  padding: var(--sp20) var(--sp25);
+  font-size: var(--fs17);
+  border: 2px solid var(--c-series-1);
+}
+
+.many h2 {
+  font-size: var(--fs24);
+}
+
+.many ul {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.many b {
+  display: block;
+  font-size: var(--fs15);
+  color: var(--c-text-sub);
+}
