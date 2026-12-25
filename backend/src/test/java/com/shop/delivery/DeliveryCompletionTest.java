@@ -119,6 +119,18 @@ class DeliveryCompletionTest {
 
     @AfterEach
     void restore() {
+        try {
+            // 이 시험이 만든 모든 주문 상품: 끝 상태면 도달 일시가 그 상태가 된 이력의 시각이고, 아니면 비어 있다 (STB-130)
+            assertThat(jdbc.queryForList("SELECT CONCAT(d.ORDER_ITEM_ID, ' ', d.ORDER_ITEM_STATUS_CD, ' ', COALESCE(d.FINAL_STATUS_REACHED_AT, '-'), ' ', COALESCE(x.AT, '-')) FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID"
+                    + " LEFT JOIN (SELECT ORDER_ITEM_ID, AFTER_STATUS_CD, MAX(STATUS_CHANGED_AT) AS AT FROM ORD_ORDER_ITEM_STATUS_HIST WHERE AFTER_STATUS_CD IN ('PURCHASE_CONFIRMED', 'CANCELED', 'RETURNED')"
+                    + "   AND NOT (BEFORE_STATUS_CD <=> AFTER_STATUS_CD) GROUP BY ORDER_ITEM_ID, AFTER_STATUS_CD) x ON x.ORDER_ITEM_ID = d.ORDER_ITEM_ID AND x.AFTER_STATUS_CD = d.ORDER_ITEM_STATUS_CD"
+                    + " WHERE i.ORDER_ID > ? AND NOT (d.FINAL_STATUS_REACHED_AT <=> x.AT)", String.class, maxOrderId)).isEmpty();
+        } finally {
+            cleanRows();
+        }
+    }
+
+    private void cleanRows() {
         clock.set(NOW);
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
