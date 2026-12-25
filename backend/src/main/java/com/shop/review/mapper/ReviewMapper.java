@@ -73,6 +73,10 @@ public interface ReviewMapper {
     int processReport(Report r);
     /** 그 제한에 이어진 인정된 신고가 있는가. adminUserId를 주면 그 관리자가 인정한 것만 (PM-433 A) */
     boolean acceptedReport(@Param("reviewModerationId") long reviewModerationId, @Param("adminUserId") Long adminUserId);
+    Long findActiveReplyModeration(@Param("reviewId") long reviewId);
+    int countReplyReporters(@Param("reviewId") long reviewId, @Param("writtenAt") LocalDateTime writtenAt, @Param("joinedBefore") LocalDateTime joinedBefore,
+                            @Param("falseSince") LocalDateTime falseSince, @Param("falseLimit") int falseLimit);
+    Long findReplyEditor(@Param("reviewId") long reviewId, @Param("since") LocalDateTime since);
     /** 자동 숨김에 세는 회원 수. editCnt는 글 신고일 때 지금 판 */
     int countReporters(@Param("reviewId") long reviewId, @Param("target") String target, @Param("reviewMediaId") Long reviewMediaId, @Param("editCnt") int editCnt,
                        @Param("falseSince") LocalDateTime falseSince, @Param("falseLimit") int falseLimit);

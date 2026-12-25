@@ -59,6 +59,8 @@ public final class ReviewRows {
         public Long reviewModerationId;
         public long reviewId;
         public Long reviewMediaId;
+        /** REVIEW, MEDIA, SELLER_REPLY. 답글의 제한은 상품평의 상태와 별점에 영향이 없다 */
+        public String moderationTargetCd;
         public int moderationSn;
         public String moderationTriggerCd;
         public String hiddenReasonCd;
@@ -91,6 +93,9 @@ public final class ReviewRows {
         public String reportDetailCn;
         public String reportTargetCd;
         public Long reviewMediaId;
+        /** 답글 신고만: 신고한 때 보던 답글의 마지막 수정 때와 그 답글을 쓰거나 마지막으로 고친 관리자 */
+        public LocalDateTime reportedReplyWrittenAt;
+        public Long reportedReplyWriterAdminUserId;
         public String salesChannelCd;
         public String reportResultCd;
         public Long reviewModerationId;
@@ -160,6 +165,7 @@ public final class ReviewRows {
 
     /** 내 상품평 한 건 */
     public static class Mine {
+        public boolean replyUnderReview;
         public String sellerReplyCn;
         public LocalDateTime sellerRepliedAt;
         public LocalDateTime sellerReplyUpdatedAt;
@@ -227,6 +233,7 @@ public final class ReviewRows {
     }
 
     public static class Reaction {
+        public boolean replyReportedByMe;
         public long reviewId;
         public boolean mine;
         public boolean reportedByMe;

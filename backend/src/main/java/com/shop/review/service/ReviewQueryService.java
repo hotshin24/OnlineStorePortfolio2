@@ -50,7 +50,7 @@ public class ReviewQueryService {
     public record MyReview(long reviewId, int rowVersion, String orderNo, String orderItemNo, String styleNo, String productName, String colorName, String sizeName,
                            String imageUrl, boolean sizeFeedbackRequired, List<String> detailRatingItems, int rating, String sizeFeedback,
                            Map<String, String> detailRatings, String body, List<MyPhoto> photos, String status, String hiddenReason, ObjectionView objection,
-                           ReplyView sellerReply, boolean editable, LocalDateTime editableUntil, LocalDateTime createdAt, LocalDateTime editedAt,
+                           ReplyView sellerReply, boolean replyUnderReview, boolean editable, LocalDateTime editableUntil, LocalDateTime createdAt, LocalDateTime editedAt,
                            Limits limits) {}
     public record MyPage(List<MyReview> items, String nextCursor, Integer totalCount) {}
 
@@ -60,7 +60,7 @@ public class ReviewQueryService {
                                String compensationText, Boolean previousGeneration, LocalDateTime createdAt) {}
     public record ListPage(List<ListedReview> items, String nextCursor, Integer totalCount) {}
     public record SummaryView(int reviewCount, BigDecimal averageRating, int sizeSmall, int sizeTrueToSize, int sizeLarge, LocalDateTime updatedAt) {}
-    public record ReactionView(long reviewId, boolean mine, boolean reportedByMe, boolean helpfulByMe) {}
+    public record ReactionView(long reviewId, boolean mine, boolean reportedByMe, boolean replyReportedByMe, boolean helpfulByMe) {}
 
     private final ReviewMapper mapper;
     private final ReviewPolicy policy;
@@ -118,7 +118,7 @@ public class ReviewQueryService {
     public List<ReactionView> reactions(long memberId, List<Long> reviewIds) {
         if (reviewIds.isEmpty()) return List.of();
         if (reviewIds.size() > LIST_MAX) throw new BusinessException(ErrorCode.INVALID_REQUEST, "한 번에 " + LIST_MAX + "개까지입니다.");
-        return mapper.findReactions(memberId, reviewIds).stream().map(r -> new ReactionView(r.reviewId, r.mine, r.reportedByMe, r.helpfulByMe)).toList();
+        return mapper.findReactions(memberId, reviewIds).stream().map(r -> new ReactionView(r.reviewId, r.mine, r.reportedByMe, r.replyReportedByMe, r.helpfulByMe)).toList();
     }
 
     // ----------------------------------------------------------------
@@ -160,7 +160,7 @@ public class ReviewQueryService {
                 ? new ObjectionView(objectionOpen(m.hiddenReasonCd, m.hiddenAt, m.objectionAt), m.objectionAt, m.objectionResultCd, m.objectionResultCn) : null;
         return new MyReview(m.reviewId, m.rowVer, m.orderNo, m.orderItemNo, m.styleNo, m.styleNm, m.colorDisplayNm, m.sizeDisplayNm, m.productImageUrl,
                 !"FREE_SIZE".equals(m.sizeSystemCd), details.items(m.largeCategoryCd), m.ratingVal, m.sizeFeedbackCd, details.read(m.detailRatingJson),
-                m.reviewBodyCn, photos.stream().map(this::view).toList(), m.reviewStatusCd, m.hiddenReasonCd, objection, ReplyView.of(m.sellerReplyCn, m.sellerRepliedAt, m.sellerReplyUpdatedAt), editable, until, m.createdAt, m.lastEditedAt, limits());
+                m.reviewBodyCn, photos.stream().map(this::view).toList(), m.reviewStatusCd, m.hiddenReasonCd, objection, ReplyView.of(m.sellerReplyCn, m.sellerRepliedAt, m.sellerReplyUpdatedAt), m.replyUnderReview, editable, until, m.createdAt, m.lastEditedAt, limits());
     }
 
     private ListedReview view(Listed l, List<Media> photos) {

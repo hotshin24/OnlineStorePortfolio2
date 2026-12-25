@@ -357,6 +357,52 @@ class ReviewFlowTest {
         assertThat(jdbc.queryForObject("SELECT REVIEW_STATUS_CD FROM PRM_REVIEW WHERE REVIEW_ID = ?", String.class, id)).isEqualTo("PUBLISHED");
     }
 
+    private Object replyText(long id) {
+        return queries.list(SalesChannel.PC, styleNo, Sort.NEW, null, null, false, null, 10).items().stream().filter(x -> x.reviewId() == id).findFirst().orElseThrow().sellerReply();
+    }
+
+    @Test
+    @DisplayName("답글 임시 숨김: 서로 다른 회원 5명이 신고하면 답글만 가린다. 새 회원은 세지 않고, 상품평과 별점은 그대로다. 기각하거나 고치면 다시 보이고, 바뀐 답글은 다시 신고할 수 있다 (답글-숨김 조건부 B)")
+    void replyHidden() {
+        Item a = buy(1);
+        for (int n = 2; n <= 7; n++) buy(n);
+        long id = write(a);
+        byAdmin(HIDER, () -> replies.write(id, ver(id), "처음 답글", null, null, HIDER));
+        jdbc.update("UPDATE MBR_MEMBER SET JOINED_AT = ? WHERE MEMBER_ID = ?", NOW.minusDays(6), BASE + 2);
+        for (int n = 2; n <= 6; n++) reportReply(n, id);
+        assertThat(replyText(id)).as("가입 7일 미만은 받되 세지 않는다").isNotNull();
+        assertThat(list(adminQueries.detail(id, ROOT, List.of()).body(), "reports")).extracting(x -> x.get("notCountedReason")).containsExactlyInAnyOrder("NEW_MEMBER", null, null, null, null);
+
+        reportReply(7, id);
+        assertThat(replyText(id)).isNull();
+        assertThat(jdbc.queryForMap("SELECT REVIEW_STATUS_CD, OPEN_REPORT_CNT, CURRENT_REVIEW_MODERATION_ID FROM PRM_REVIEW WHERE REVIEW_ID = ?", id).values().toString()).isEqualTo("[PUBLISHED, 0, null]");
+        assertThat(jdbc.queryForMap("SELECT MODERATION_TARGET_CD, MODERATION_STATUS_CD, REPORT_CNT FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = ?", id).values().toString()).isEqualTo("[SELLER_REPLY, ACTIVE, 5]");
+        assertThat(queries.mineOne(a.memberId, id)).satisfies(m -> { assertThat(m.replyUnderReview()).isTrue(); assertThat(m.sellerReply()).isNull(); assertThat(m.status()).isEqualTo("PUBLISHED"); });
+        assertThat(queries.reactions(BASE + 7, List.of(id)).getFirst()).satisfies(r -> { assertThat(r.replyReportedByMe()).isTrue(); assertThat(r.reportedByMe()).isFalse(); });
+        assertThat(((Map<?, ?>) adminQueries.detail(id, ROOT, List.of()).body().get("sellerReply")).get("hiddenAt")).isEqualTo(NOW);
+        refused(ErrorCode.REVIEW_NOT_FOUND, () -> reportReply(1, id));
+        refused(ErrorCode.REVIEW_REPLY_SAME_ADMIN, () -> byAdmin(HIDER, () -> replies.dismiss(id, ver(id), replyReports(id), null, "문제없음", HIDER)));
+
+        List<Long> all = replyReports(id);
+        byAdmin(APPROVER, () -> replies.dismiss(id, ver(id), all.subList(0, 3), null, "문제없음", APPROVER));
+        assertThat(replyText(id)).as("남은 신고를 모두 볼 때까지 가린다").isNull();
+        byAdmin(APPROVER, () -> replies.dismiss(id, ver(id), all.subList(3, 6), null, "문제없음", APPROVER));
+        assertThat(replyText(id)).isNotNull();
+
+        clock.set(NOW.plusHours(1));
+        byAdmin(HIDER, () -> replies.write(id, ver(id), "고친 답글", "설명 보탬", null, HIDER));
+        for (int n = 3; n <= 7; n++) reportReply(n, id);   // 앞 답글을 신고한 회원도 바뀐 답글은 다시 신고한다
+        assertThat(replyText(id)).isNull();
+        clock.set(NOW.plusHours(2));
+        byAdmin(APPROVER, () -> replies.write(id, ver(id), "다시 고친 답글", "부적절한 표현", replyReports(id), APPROVER));
+        assertThat(replyText(id)).isNotNull();
+        assertThat(jdbc.queryForList("SELECT MODERATION_STATUS_CD FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = ?", String.class, id)).containsOnly("REPUBLISHED");
+
+        for (int n = 3; n <= 7; n++) reportReply(n, id);
+        submits.delete(a.memberId, id);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = ? AND MODERATION_STATUS_CD = 'ACTIVE'", Integer.class, id)).isZero();
+    }
+
     private List<Object> rowsOf(long id) {
         List<Object> out = new ArrayList<>();
         for (String t : List.of("PRM_REVIEW", "PRM_REVIEW_MODERATION", "PRM_REVIEW_MEDIA")) out.add(jdbc.queryForList("SELECT * FROM " + t + " WHERE REVIEW_ID = ?", id).stream()
