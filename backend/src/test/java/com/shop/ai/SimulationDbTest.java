@@ -185,6 +185,7 @@ class SimulationDbTest {
             assertThat(v.actual().orderableQty()).isNull();
             assertThat(v.scenarios().getFirst().stockLimitedAmt()).isNull();
             assertThat(v.scenarios().getFirst().firstSoldOut()).isNull();
+            assertThat(v.scenarios().getFirst().sellOut()).isNotEmpty().allSatisfy(x -> assertThat(List.of(x.qty() == null, x.amt() == null)).containsOnly(true));
             assertThat(v.sizes()).extracting(SimulationService.SizeRow::orderableQty).containsOnlyNulls();
             assertThat(String.join(" ", v.notes())).contains("재고와 소진일은 보이지 않습니다");
             assertThat(v.scenarios().getFirst().projectedAmt()).isEqualTo(all.scenarios().getFirst().projectedAmt());

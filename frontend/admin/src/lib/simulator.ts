@@ -6,6 +6,8 @@ export type NewPrice = { color: string; currentAmt: number; newAmt: number; from
 export type Scenario = {
   discountRt: number; qtyChangeRt: number; projectedQty: number; projectedAmt: number; diffAmt: number; diffRt: number | null; discountGivenAmt: number; stockLimitedAmt: number | null;
   breakEvenRt: number; breakEvenInRange: boolean; afterCostAmt: number | null; prices: NewPrice[]; firstSoldOut: SoldOut | null; soldOut: SoldOut[];
+  /** 사이즈마다 지금 재고가 모두 팔린다고 할 때의 금액 (서버의 셈). 수요의 예측이 아니다 */
+  sellOut?: { skuNo: string; color: string; size: string; qty: number | null; amt: number | null }[];
 };
 export type Simulation = {
   styleNo: string | null; styleNm: string | null; from: string; to: string; days: number; readAt: string; costRt: number | null;

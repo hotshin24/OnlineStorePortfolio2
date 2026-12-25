@@ -113,6 +113,15 @@ class SalesSimulationTest {
     }
 
     @Test
+    @DisplayName("지금 재고가 모두 팔린다고 할 때의 금액: 판매가 없던 사이즈도 넣고, 주문량의 가정과 상관없다. 재고를 볼 수 없으면 비운다 (HACDS)")
+    void sellOut() {
+        for (int change : new int[]{-90, 0, 500})
+            assertThat(run(60, change, null, 28, sku(1, 9, 1_350_000, 0, 3), sku(2, 0, 1_350_000, 10_000, 2), sku(3, 1, null, 0, 5)).results().getFirst().sellOut())
+                    .containsExactly(new SalesSimulation.SellOut(1, 3L, 1_620_000L), new SalesSimulation.SellOut(2, 2L, 1_100_000L));
+        assertThat(SalesSimulation.product(List.of(new Sku(1, 1, 100_000L, 0, null)), 28, List.of(new Assumption(0, 0)), null).results().getFirst().sellOut()).containsExactly(new SalesSimulation.SellOut(1, null, null));
+    }
+
+    @Test
     @DisplayName("할인율 0~90%, 주문량 변화 -90~500% 밖은 받지 않는다")
     void range() {
         for (int[] a : new int[][]{{-1, 0}, {91, 0}, {0, -91}, {0, 501}}) assertThatThrownBy(() -> new Assumption(a[0], a[1])).isInstanceOf(IllegalArgumentException.class);
