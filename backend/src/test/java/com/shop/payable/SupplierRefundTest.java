@@ -1,0 +1,133 @@
+package com.shop.payable;
+
+import com.shop.common.web.ErrorCode;
+import com.shop.payable.service.SupplierPaymentService.Evidence;
+import com.shop.payable.service.SupplierPaymentService.PaymentForm;
+import com.shop.payable.service.SupplierRefundService;
+import com.shop.payable.service.SupplierRefundService.RefundForm;
+import com.shop.payable.service.VendorReturnService.ReturnForm;
+import com.shop.warehouse.service.ReceiptInspectionService.Corrected;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 다 치른 뒤 불량이 나와 협력사가 돌려준 돈과 서로 지움 (WC-446 A, WC-452 A). 100장 3,800,000원을 치른 뒤 불량 3장, 114,000원을 깎기로 함 */
+class SupplierRefundTest extends PayableTestSupport {
+
+    @Autowired SupplierRefundService refunds;
+
+    @Test
+    @DisplayName("두 번에 나눠 돌려받고 서로 지움으로 닫는다: 원래 지급과 차감은 그대로, 보낸 돈은 0원, 승인하면 바로 끝나고 계좌와 이체 번호가 없다")
+    void refundTwiceAndNet() {
+        long sp = overpaid();
+        assertThat(refundable(sp)).isEqualTo(114_000);
+        long a = as(CLERK, () -> refunds.record(form(sp, 50_000, 55_000, "TX-1"), PDF));
+        assertThat(refundable(sp)).isEqualTo(64_000);
+        code(CLERK, () -> payments.create(net(sp, ledgers(sp))), ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);   // 아직 합이 0이 아님
+        as(CLERK, () -> refunds.record(form(sp, 64_000, 70_400, "TX-2"), PDF));
+        assertThat(refundable(sp)).isZero();
+        code(CLERK, () -> payments.create(form(sp, 1, ledgers(sp))), ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);   // 보내는 지급으로는 만들 수 없음
+
+        String p = as(CLERK, () -> payments.create(net(sp, ledgers(sp))));
+        code(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("TAX_INVOICE", tax(), NOW.toLocalDate(), dec(10_000), null)); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 돌려받은 세액은 11,400원
+        as(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("TAX_INVOICE", tax(), NOW.toLocalDate(), dec(11_400), null)); return null; });
+        as(CLERK, () -> { payments.request(CLERK, p, ver(p), null); return null; });
+        code(CLERK, () -> { payments.approve(CLERK, p, ver(p)); return null; }, ErrorCode.SUPPLIER_PAYMENT_SELF_APPROVAL);
+        as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); return null; });
+        Map<String, Object> d = detail(p, BOSS);
+        assertThat(d).containsEntry("supplierPaymentStatusCd", "PAID").containsEntry("supplierPaymentTypeCd", "NETTING");
+        assertThat(List.of(num(d, "paymentKrwAmt"), num(d, "vatAmt"))).containsExactly(0L, 11_400L);
+        assertThat(d.get("maskedAccountNo")).isNull();
+        assertThat(((Map<?, ?>) d.get("actions")).containsKey("fail")).isFalse();
+        code(BOSS, () -> { payments.fail(BOSS, p, ver(p), "돌아옴", true); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);
+        code(CLERK, () -> { refunds.reverse(a); return null; }, ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 닫힌 줄은 뒤집지 못함
+        assertThat(ledgers(sp)).as("남은 줄 없음").isEmpty();
+        Map<String, Object> s = queries.settlement(sp, null).getFirst();
+        assertThat(List.of(num(s, "netAmt"), num(s, "paidAmt"), num(s, "unpaidAmt"))).containsExactly(3_686_000L, 3_686_000L, 0L);
+        assertThat(refunds.bankProof(a)).isEqualTo(PDF);
+    }
+
+    @Test
+    @DisplayName("같은 입금은 두 번 적히지 않고, 돌려받을 돈보다 많이 적지 못한다. 잘못 적으면 뒤집고 같은 입금을 바르게 다시 적는다. 회사 계좌가 다르면 같은 거래번호도 다른 입금이다")
+    void duplicateAndTooMuch() {
+        long sp = overpaid();
+        assertThat(code(CLERK, () -> refunds.record(form(sp, 114_001, 114_001, "TX-9"), PDF), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT).properties()).containsKey("refundableAmt");
+        long a = as(CLERK, () -> refunds.record(form(sp, 40_000, 44_000, "tx-1"), PDF));
+        code(CLERK, () -> refunds.record(form(sp, 40_000, 44_000, "TX-1"), PDF), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        code(CLERK, () -> refunds.record(form(sp, 74_001, 74_001, "TX-2"), PDF), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        as(CLERK, () -> { refunds.reverse(a); return null; });
+        code(CLERK, () -> { refunds.reverse(a); return null; }, ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        assertThat(refundable(sp)).isEqualTo(114_000);
+        as(CLERK, () -> refunds.record(form(sp, 60_000, 66_000, "TX-1"), PDF));
+        code(CLERK, () -> refunds.record(form(sp, 1, 1, "TX-1"), PDF), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        as(CLERK, () -> refunds.record(new RefundForm(sp, "KRW", dec(54_000), dec(59_400), NOW.minusHours(1), "REFUND", "TX-1", "1234"), PDF));
+        for (RefundForm f : List.of(form(sp, 0, 0, "X"), form(sp, 10, 9, "X"), form(sp, 10, 12, "X"), form(sp, 10, 10, "한글"), new RefundForm(sp, "USD", dec(1), dec(1), NOW, "OPERATING", "X", "1234"),
+                new RefundForm(sp, "KRW", dec(1), dec(1), NOW.plusMinutes(1), "OPERATING", "X", "1234"), new RefundForm(sp, "KRW", dec(1), dec(1), NOW, "NOWHERE", "X", "1234"), new RefundForm(sp, "KRW", dec(1), dec(1), NOW, "OPERATING", "X", "110-1234")))
+            code(CLERK, () -> refunds.record(f, PDF), ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);
+    }
+
+    @Test
+    @DisplayName("동시에: 다른 입금 두 건이 합쳐서 돌려받을 돈을 넘으면 하나만, 같은 입금 두 건도 하나만 적힌다")
+    void concurrent() throws Exception {
+        long sp = overpaid();
+        List<Object> r = both(CLERK, () -> refunds.record(form(sp, 60_000, 60_000, "A"), PDF), OTHER, () -> refunds.record(form(sp, 60_000, 60_000, "B"), PDF));
+        assertThat(r).containsOnlyOnce(ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        r = both(CLERK, () -> refunds.record(form(sp, 20_000, 20_000, "C"), PDF), OTHER, () -> refunds.record(form(sp, 20_000, 20_000, "C"), PDF));
+        assertThat(r).containsOnlyOnce(ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        assertThat(refundable(sp)).isEqualTo(34_000);
+    }
+
+    @Test
+    @DisplayName("보관한 은행 증빙이 받을 때의 지문과 다르면 열지 않는다. PDF가 아니면 받지 않고 원장에도 남지 않는다")
+    void evidence() {
+        long sp = overpaid();
+        int n = ledgers(sp).size();
+        code(CLERK, () -> refunds.record(form(sp, 10_000, 10_000, "E"), "hello".getBytes()), ErrorCode.INVALID_REQUEST);
+        assertThat(ledgers(sp)).hasSize(n);
+        long a = as(CLERK, () -> refunds.record(form(sp, 10_000, 10_000, "E"), PDF));
+        jdbc.update("UPDATE SCM_PURCHASE_LEDGER SET BANK_EVIDENCE_JSON = JSON_SET(BANK_EVIDENCE_JSON, '$.sha256', ?) WHERE PURCHASE_LEDGER_ID = ?", "00".repeat(32), a);
+        code(CLERK, () -> refunds.bankProof(a), ErrorCode.PAYABLE_EVIDENCE_TAMPERED);
+    }
+
+    // ---------------------------------------------------------------- 도우미
+
+    /** 100장을 모두 정상으로 보고 다 치른 뒤, 불량 3장을 놓친 것을 정정하고 114,000원을 깎기로 합의한 협력사 */
+    private long overpaid() {
+        long sp = supplier("LARGE");
+        String no = confirmed(sp), rc = receive(no, 100);
+        inspect(rc, no, 100);
+        String p = as(CLERK, () -> payments.create(form(sp, 3_800_000, ledgers(sp))));
+        confirm(p, 3_800_000);
+        as(CLERK, () -> { payments.request(CLERK, p, ver(p), null); return null; });
+        as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); return null; });
+        as(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; });
+        as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF, null); return null; });
+        Map<String, Object> il = jdbc.queryForMap("SELECT i.INSPECTION_NO, l.RECEIPT_INSPECTION_LINE_ID FROM SCM_RECEIPT_INSPECTION i JOIN SCM_RECEIPT_INSPECTION_LINE l ON l.RECEIPT_INSPECTION_ID = i.RECEIPT_INSPECTION_ID JOIN SCM_RECEIPT r ON r.RECEIPT_ID = i.RECEIPT_ID WHERE r.RECEIPT_NO = ?", rc);
+        String fixed = as(CLERK, () -> inspections.correct((String) il.get("INSPECTION_NO"), "불량 3장을 놓침", List.of(new Corrected(((Number) il.get("RECEIPT_INSPECTION_LINE_ID")).longValue(), 97, 3, Map.of("STAIN", 3)))));
+        long line = jdbc.queryForObject("SELECT MAX(l.RECEIPT_INSPECTION_LINE_ID) FROM SCM_RECEIPT_INSPECTION_LINE l JOIN SCM_RECEIPT_INSPECTION i ON i.RECEIPT_INSPECTION_ID = l.RECEIPT_INSPECTION_ID WHERE i.INSPECTION_NO = ? AND l.DEFECTIVE_QTY > 0", Long.class, fixed);
+        as(CLERK, () -> inspections.addPhoto(CLERK, fixed, line, "STAIN", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3}));
+        as(CLERK, () -> { inspections.notifyResult(rc, NOW, PDF); return null; });
+        long d = jdbc.queryForObject("SELECT d.DELIVERY_RECEIPT_ID FROM SCM_DELIVERY_RECEIPT d JOIN SCM_RECEIPT r ON r.RECEIPT_ID = d.RECEIPT_ID WHERE r.RECEIPT_NO = ?", Long.class, rc);
+        String v = as(CLERK, () -> returns.create(CLERK, new ReturnForm(d, "DEDUCT_ONLY", "SUPPLIER", "얼룩", 0, dec(114_000), null)));
+        as(CLERK, () -> { returns.agree(v, rv(v), NOW.minusHours(1)); return null; });
+        as(BOSS, () -> { returns.approve(BOSS, v, rv(v), null); return null; });
+        return sp;
+    }
+
+    private static RefundForm form(long sp, long amt, long received, String tx) { return new RefundForm(sp, "KRW", dec(amt), dec(received), NOW.minusHours(1), "OPERATING", tx, "1234"); }
+
+    private static PaymentForm net(long sp, List<Long> ids) { return new PaymentForm(sp, "NETTING", LocalDate.of(2027, 1, 5), ids, BigDecimal.ZERO); }
+
+    private long refundable(long sp) {
+        return ((List<?>) queries.payable(sp).get("amounts")).stream().map(x -> ((BigDecimal) ((Map<?, ?>) x).get("refundableAmt")).longValue()).findFirst().orElse(0L);
+    }
+
+    private long rv(String no) { return jdbc.queryForObject("SELECT ROW_VER FROM SCM_VENDOR_RETURN WHERE VENDOR_RETURN_NO = ?", Long.class, no); }
+}
