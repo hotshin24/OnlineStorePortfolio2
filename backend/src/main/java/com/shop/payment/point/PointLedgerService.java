@@ -378,25 +378,32 @@ public class PointLedgerService {
     // ---------------------------------------------------------------- 거두기, 소멸, 옮기기
 
     /**
-     * 확정된 적립을 거둔다 (12-3 A, PYC-210 A). 그 적립 건에서 먼저, 모자라면 기한이 이른 다른 건에서. 처음 준 금액을 넘겨 거두지 않는다.
-     * 모자란 금액은 돌려주기만 한다. 잔액은 음수가 되지 않는다. 환불에서 빼거나 알리는 일은 부르는 쪽이 같은 트랜잭션에서 한다.
+     * 확정된 적립을 거둔다 (12-3 A, PYC-210 A, PYC-256 B). 지급 건마다 셈한다: 이번에 거둘 금액 = 지금까지 거둬야 할 합계 − 쓰지 못하고 사라진 금액 − 이미 거둔 금액 − 환불에서 뺀 금액.
+     * 그 지급 건에서 나온 것(다시 준 건, 계정 합치기로 옮긴 건도)에서 먼저, 모자라면 다른 적립금에서 기한이 이른 것부터 뺀다. 처음 준 금액을 넘겨 거두지 않는다.
+     * 모자란 금액은 돌려주기만 하고, 사라진 금액은 모자란 금액이 아니다. 잔액은 음수가 되지 않는다. 환불에서 빼거나 알리는 일은 부르는 쪽이 같은 트랜잭션에서 한다.
      *
-     * @param cause               거두는 원인. 예: CLAIM_ITEM:{클레임 상품}:{승인 수량 누계}, RESTRICT:{노출 제한}
-     * @param deductedFromRefundAmt 이 적립에서 거두지 못해 이미 환불에서 뺀 금액의 합
+     * @param cause                 거두는 원인. 예: CLAIM_ITEM:{클레임 상품}:{승인 수량 누계}, RESTRICT:{노출 제한}. 같은 원인으로 다시 오면 처음 결과를 돌려주고 더 거두지 않는다
+     * @param dueTotalAmt           <b>지금까지의 합계</b>: 처음 준 금액 − 지금 받을 몫. 이번에 늘어난 금액이 아니다
+     * @param deductedFromRefundAmt 이 지급 건에서 거두지 못해 이미 환불에서 뺀 금액의 합계. 빠뜨리면 고객에게 두 번 받는다
      */
-    public Clawback clawback(long pointLedgerId, String cause, long amt, long deductedFromRefundAmt, Long claimId, Long refundRequestId) {
-        if (amt < 0 || deductedFromRefundAmt < 0) throw new IllegalArgumentException("거둘 금액은 0 이상");
+    public Clawback clawbackTo(long pointLedgerId, String cause, long dueTotalAmt, long deductedFromRefundAmt, Long claimId, Long refundRequestId) {
+        if (dueTotalAmt < 0 || deductedFromRefundAmt < 0) throw new IllegalArgumentException("거둘 금액은 0 이상");
         PointLedgerRow at = mapper.find(pointLedgerId);
         if (at == null) throw new IllegalStateException("적립 행이 없음: " + pointLedgerId);
-        long owner = lockOwner(at.memberId);
+        long owner = lockOwner(at.memberId);   // 사용, 소멸, 회수가 모두 이 줄을 선다. 아래의 셈은 잠근 뒤에 다시 읽은 원장으로 한다
         PointLedgerRow a = mapper.find(pointLedgerId);
         if (!"ACCRUAL".equals(a.pointTransactionTypeCd) || !"CONFIRMED".equals(a.pointLedgerStatusCd)) throw new IllegalStateException("확정된 적립만 거둔다. 예정은 취소한다: " + pointLedgerId);
         String key = "CLAWBACK:" + pointLedgerId + ":" + cause;
-        long want = Math.max(0, Math.min(amt, a.pointAmt - mapper.sumClawedBack(pointLedgerId, key) - deductedFromRefundAmt));
         PointLedgerRow done = mapper.findByKey(key);
-        if (done != null) return new Clawback(done.pointLedgerId, -done.pointAmt, Math.max(0, want + done.pointAmt));
-        List<PointLedgerRow> lots = new ArrayList<>(mapper.findSpendable(owner, today()));
-        lots.sort((x, y) -> Boolean.compare(y.pointLedgerId == pointLedgerId, x.pointLedgerId == pointLedgerId));   // 그 적립 건을 맨 앞에. 나머지 순서는 그대로
+        if (done != null) {
+            long asked = collectable(a, dueTotalAmt, deductedFromRefundAmt, done.pointLedgerId);
+            return new Clawback(done.pointLedgerId, -done.pointAmt, Math.max(0, asked + done.pointAmt));
+        }
+        long want = collectable(a, dueTotalAmt, deductedFromRefundAmt, Long.MAX_VALUE);
+        List<PointLedgerRow> lots = new ArrayList<>(mapper.findSpendable(owner, today())), own = new ArrayList<>();
+        for (PointLedgerRow l : lots) if (first(l).pointLedgerId == pointLedgerId) own.add(l);
+        lots.removeAll(own);
+        lots.addAll(0, own);   // 나머지 순서(기한이 이른 것부터)는 그대로
         List<Deduction> ds = want == 0 ? List.of() : take(lots, want);
         long got = ds.stream().mapToLong(Deduction::deductedAmt).sum();
         if (got == 0) return new Clawback(null, 0, want);
@@ -409,6 +416,28 @@ public class PointLedgerService {
         r.claimId = claimId;
         r.refundRequestId = refundRequestId;
         return new Clawback(insert(r), got, want - got);
+    }
+
+    /**
+     * 저장하기 전에 보는 회수: 거둘 금액(takenAmt)과 모자랄 금액(shortageAmt). clawbackTo와 같은 셈이고 읽기만 한다. 아직 하지 않은 새 원인을 물을 때 쓴다.
+     *
+     * @param restoringAmt 같은 처리에서 먼저 되돌릴 적립금. 거둘 수 있는 잔액으로 본다
+     */
+    @Transactional(readOnly = true, propagation = Propagation.SUPPORTS)
+    public Clawback previewClawbackTo(long pointLedgerId, long dueTotalAmt, long deductedFromRefundAmt, long restoringAmt) {
+        PointLedgerRow a = mapper.find(pointLedgerId);
+        if (a == null || !"ACCRUAL".equals(a.pointTransactionTypeCd) || !"CONFIRMED".equals(a.pointLedgerStatusCd)) return new Clawback(null, 0, 0);
+        long want = collectable(a, dueTotalAmt, deductedFromRefundAmt, Long.MAX_VALUE), got = Math.min(want, mapper.sumSpendable(survivorOf(a.memberId), today()) + restoringAmt);
+        return new Clawback(null, got, want - got);
+    }
+
+    /** 이 지급 건에서 쓰지 못하고 사라진 금액. 다시 준 건과 옮긴 건의 소멸까지 이어 센다. 매일 검증이 "거둬야 할 합계 − 사라진 금액 − 거둔 금액"을 볼 때 쓴다 */
+    @Transactional(readOnly = true, propagation = Propagation.SUPPORTS)
+    public long lapsed(long pointLedgerId) { return mapper.sumLapsed(pointLedgerId, today()); }
+
+    /** beforeId: 이 원장 행보다 먼저 거둔 것만 뺀다. 같은 요청이 다시 왔을 때 그때의 셈을 하려고 */
+    private long collectable(PointLedgerRow a, long dueTotalAmt, long deductedFromRefundAmt, long beforeId) {
+        return Math.max(0, Math.min(dueTotalAmt, a.pointAmt) - mapper.sumLapsed(a.pointLedgerId, today()) - mapper.sumClawedBack(a.pointLedgerId, beforeId) - deductedFromRefundAmt);
     }
 
     /** 유효기한이 지난 적립 건의 남은 금액을 없앤다. 회원 한 명이 트랜잭션 하나. 없앤 금액을 돌려준다 */

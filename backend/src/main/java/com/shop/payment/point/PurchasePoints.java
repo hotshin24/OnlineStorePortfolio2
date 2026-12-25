@@ -74,7 +74,8 @@ public class PurchasePoints {
     public long shortage(long orderItemId, int qty, boolean counted, long restoring) {
         Earn e = mapper.findByItems(List.of(orderItemId)).getFirst();
         if (!"CONFIRMED".equals(e.ledgerStatusCd)) return 0;
-        return Math.max(0, part(e, qty, counted) - points.balance(e.memberId) - restoring);
+        return points.previewClawbackTo(e.ledgerId, e.due(counted ? e.endedQty : e.endedQty + qty),
+                mapper.sumDeducted(orderItemId), restoring).shortageAmt();
     }
 
     /** 취소·반품으로 수량이 끝났다. 수량이 이미 더해진 뒤에 부른다. @param cause 환불 요청 키처럼 이번 일을 가리키는 값. 같은 값으로 다시 오면 한 번만 거둔다 @return 거두지 못한 금액 */
@@ -86,7 +87,9 @@ public class PurchasePoints {
             points.replaceScheduled(e.ledgerId, "ACCRUAL:PURCHASE:" + orderItemId + ":LEFT:" + (e.orderQty - e.endedQty), e.keep(e.endedQty));
             return 0;
         }
-        return points.clawback(e.ledgerId, cause, part(e, qty, true), 0, null, refundRequestId).shortageAmt();
+        // 이번 환불의 차감 이력은 호출자가 회수 직후 같은 트랜잭션에 남긴다.
+        return points.clawbackTo(e.ledgerId, cause, e.due(e.endedQty),
+                mapper.sumDeducted(orderItemId), null, refundRequestId).shortageAmt();
     }
 
     /** 주문 전체 취소. 구매 확정 전에만 있는 일이라 예정만 취소한다 */
@@ -96,10 +99,5 @@ public class PurchasePoints {
             points.lockMembers(Collections.singletonList(e.memberId));
             points.cancelScheduled(e.ledgerId);
         }
-    }
-
-    private static long part(Earn e, int qty, boolean counted) {
-        int before = counted ? e.endedQty - qty : e.endedQty;
-        return e.keep(before) - e.keep(before + qty);
     }
 }
