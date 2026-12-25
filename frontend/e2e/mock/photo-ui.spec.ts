@@ -9,6 +9,8 @@ const shot = (page: Page, name: string) => (process.env.SHOTS ? page.screenshot(
 const card = { styleId: 1, styleNo: "MOCKKN001", styleNm: "Navy Knit", salePriceAmt: 200000, soldOut: false, colorCd: "NV", why: "A navy knit.",
   colors: [{ styleColorId: 1, colorCd: "NV", colorDisplayNm: "Navy", salePriceAmt: 200000, sizes: [{ skuId: 11, sizeCd: "M", salePriceAmt: 200000, purchasable: true, soldOut: false }] }] };
 const search = { conditions: [{ kind: "COLOR", value: "NAVY", must: true, label: "Navy" }], relaxed: [], sort: "MATCH", totalCount: 5, remainingCount: 4, exact: true, stateToken: "T0" };
+// 출처는 서버가 줄 때만 보인다 (사진조건-1 A). 모르는 값은 적지 않는다
+const from = (source: string | undefined) => [{ kind: "CATEGORY", value: "TOP/KNIT", must: true, label: "Knit", source: "PHOTO" }, { kind: "COLOR", value: "BEIGE", must: true, label: "Beige", source: "MESSAGE" }, { kind: "PRICE_BELOW", value: "600000", must: true, label: "Under ₩600,000", source }];
 const found = ok({ text: "Here are similar items.", fake: true, products: [card], search, imageFeatures: { type: "KNIT", color: "NAVY", fit: "REGULAR", pattern: "SOLID" } });
 
 async function open(page: Page, steps = [found], onStart?: Parameters<typeof fakeAi>[3]) {
@@ -147,3 +149,17 @@ test("사진 전체를 고르면 보낼 수 없고, 다시 줄이면 보낼 수 
   await d.getByRole("button", { name: "Send and find" }).click();
   await expect.poll(() => log.starts.length).toBe(1);
 });
+
+for (const [source, price] of [["MESSAGE", "Price: Under ₩600,000 (from your message)"], [undefined, "Price: Under ₩600,000"], ["MODEL", "Price: Under ₩600,000"]] as const)
+  test(`적용한 조건마다 값과 서버가 준 출처를 보인다: ${source ?? "없음"}`, async ({ page }) => {
+    const { d } = await open(page, [ok({ ...(found.answer as object), search: { ...search, conditions: from(source) } })]);
+    await pick(page);
+    await d.getByRole("button", { name: "Resize area" }).press("ArrowUp");
+    await d.getByRole("checkbox").check();
+    await d.getByRole("button", { name: "Send and find" }).click();
+    const l = d.getByRole("list", { name: "What we looked for" }).getByRole("listitem");
+    await expect(l.nth(0)).toContainText("Type: Knit (from your photo)");
+    await expect(l.nth(1)).toContainText("Color: Beige (from your message)");
+    await expect(l.nth(2).locator("span").first()).toHaveText(price);
+    await expect(d.getByRole("note").filter({ hasText: "not in the filters" }), "글로 말한 색이 사진과 다른 것은 알리지 않는다").toHaveCount(0);
+  });

@@ -5,7 +5,7 @@ import form from "@/components/ui/Form.module.css";
 import { aiApi } from "@/lib/ai";
 import type { AiAnswer } from "@/lib/aiRun";
 import { formatPrice } from "@/lib/format";
-import { appendNew, checksOf, compareProducts, notFiltered, isBudget, MAX_COMPARE, readFound, SEARCH_SORTS, searchProducts, type ChoiceOption, type CompareTable, type Condition, type Found, type SearchAction } from "@/lib/productSearch";
+import { appendNew, checksOf, compareProducts, notFiltered, isBudget, MAX_COMPARE, readFound, SEARCH_SORTS, sourced, searchProducts, type ChoiceOption, type CompareTable, type Condition, type Found, type SearchAction } from "@/lib/productSearch";
 import type { ProductCardData } from "@/lib/product";
 import { AnswerNotes, AnswerTables } from "./AnswerParts";
 import { Choices } from "./Choices";
@@ -117,6 +117,7 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
               <ConditionChip
                 key={`${c.kind}:${c.value}`}
                 condition={c}
+                named={side}
                 off={off}
                 onRemove={() => run({ action: "REMOVE", kind: c.kind, value: c.value }, "remove")}
                 onBudget={(v) => run({ action: "SET", kind: "MAX_PRICE", value: v }, "budget")}
@@ -304,7 +305,7 @@ function CompareRow({ label, cells }: { label: string; cells: string[] }) {
 }
 
 /** 조건 하나. 예산은 눌러서 숫자로 고친다 */
-function ConditionChip({ condition: c, off, onRemove, onBudget }: { condition: Condition; off: boolean; onRemove: () => void; onBudget: (won: string) => void }) {
+function ConditionChip({ condition: c, named, off, onRemove, onBudget }: { condition: Condition; /** 사진 검색: 무엇의 조건이고 어디서 왔는지 */ named: boolean; off: boolean; onRemove: () => void; onBudget: (won: string) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const won = (draft ?? "").replace(/[,\s₩]/g, "");
@@ -341,7 +342,7 @@ function ConditionChip({ condition: c, off, onRemove, onBudget }: { condition: C
   return (
     <li className={styles.condition}>
       <span>
-        {c.label}
+        {named ? sourced(c) : c.label}
         {!c.must && " (nice to have)"}
       </span>
       {isBudget(c.kind) && (
