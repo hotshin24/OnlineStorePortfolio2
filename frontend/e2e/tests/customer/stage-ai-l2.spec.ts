@@ -62,6 +62,9 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       const checks = await art.getByRole("list", { name: "Checked against our product data" }).allInnerTexts();
       s.note(`조건 충족 ${flat(checks.join(" / "))}`);
       expect(checks).toHaveLength(3);
+      await expect(art.getByText(`You asked: “Find items like this.${more ? ` ${more}` : ""}”`)).toBeVisible();
+      await expect(art.getByRole("heading", { name: /^Applied filters/ })).toBeVisible();
+      s.note(`적용한 조건 ${flat((await art.getByRole("list", { name: "What we looked for" }).allInnerTexts()).join())}`);
       if (more) {
         for (const c of checks) { expect(c).toContain("600,000"); expect(c).not.toContain("not matched"); }
         // 올리기부터 결과까지 세 번 이어서
