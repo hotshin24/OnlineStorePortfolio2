@@ -24,7 +24,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     @Test
     @DisplayName("세 사람이 다르다: 등록한 사람은 확인하지 못하고, 등록하거나 확인한 사람은 승인하지 못한다. 확인 없이 승인되지 않고, 확인 전에는 가린 번호도 보이지 않는다")
     void threePeople() {
-        long sp = supplier("SMALL");
+        long sp = supplier("SME");
         long a = as(CLERK, () -> accounts.register(CLERK, accountForm(sp, null, "KRW", B)));
         assertThat(as(BUYER, () -> accounts.detail(a)).get("maskedAccountNo")).isNull();
         code(CLERK, () -> accounts.verify(CLERK, a, aver(a), heard(B), null), ErrorCode.SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL);
@@ -40,7 +40,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     @Test
     @DisplayName("A-11: 정해 둔 번호와 정확히 같지 않으면 000으로 시작해도 등록되지 않는다. 사유에 번호를 적어도 거절한다")
     void onlySynthetic() {
-        long sp = supplier("SMALL");
+        long sp = supplier("SME");
         for (String no : List.of("00000000101235", "0000000010123", "11012345678901")) code(CLERK, () -> accounts.register(CLERK, accountForm(sp, null, "KRW", no)), ErrorCode.SUPPLIER_BANK_ACCOUNT_INPUT_INVALID);
         var f = accountForm(sp, null, "KRW", B);
         code(CLERK, () -> accounts.register(CLERK, new com.shop.payable.service.SupplierBankAccountService.AccountForm(sp, null, "KRW", "002", null, B, "시험 예금주", "까닭", f.changeRequestedAt(), "새 번호 1101234567")), ErrorCode.SUPPLIER_BANK_ACCOUNT_INPUT_INVALID);
@@ -49,7 +49,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     @Test
     @DisplayName("저장된 담당자는 계좌 변경 요청 30일 전부터 그대로일 때만 쓸 수 있다")
     void contactHold() {
-        long sp = supplier("SMALL");
+        long sp = supplier("SME");
         long a = as(CLERK, () -> accounts.register(CLERK, accountForm(sp, null, "KRW", B)));
         VerifyForm f = new VerifyForm(B, "PHONE", "SUPPLIER_CONTACT", 0, null, null, "담당자와 통화함");
         jdbc.update("UPDATE SCM_SUPPLIER SET CREATED_AT = ?, UPDATED_AT = ? WHERE EXTERNAL_VENDOR_ID = ?", NOW.minusDays(90), NOW.minusDays(30), sp);
@@ -62,7 +62,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     @Test
     @DisplayName("A-6: 틀린 번호를 동시에 10번 넣어도 5번에서 반려되고 실패 기록은 5행이다")
     void fiveMismatches() throws Exception {
-        long sp = supplier("SMALL");
+        long sp = supplier("SME");
         long a = as(CLERK, () -> accounts.register(CLERK, accountForm(sp, null, "KRW", B)));
         long v = aver(a);
         ExecutorService ex = Executors.newFixedThreadPool(10);
@@ -88,7 +88,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     @Test
     @DisplayName("A-2, A-3: 같은 계좌의 새 버전을 둘이 함께 등록하면 하나만, 같은 버전을 둘이 함께 승인하면 한 번만. 앞 버전의 끝과 새 버전의 시작은 같은 시각이다")
     void newVersion() throws Exception {
-        long sp = supplier("SMALL"), first = accounts.list(sp, "APPROVED").stream().map(m -> num(m, "supplierBankAccountId")).findFirst().orElseThrow();
+        long sp = supplier("SME"), first = accounts.list(sp, "APPROVED").stream().map(m -> num(m, "supplierBankAccountId")).findFirst().orElseThrow();
         jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET APPLY_START_AT = ? WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", NOW.minusDays(3), first);
         List<Object> r = both(CLERK, () -> accounts.register(CLERK, accountForm(sp, 1, "KRW", B)), OTHER, () -> accounts.register(OTHER, accountForm(sp, 1, "KRW", B)));
         assertThat(r).containsOnlyOnce(ErrorCode.SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT);
@@ -104,7 +104,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     @Test
     @DisplayName("A-5: 요청한 뒤 계좌를 멈추면 승인과 송금 시작이 409이고 지급의 계좌는 그대로다. 돌려보내 새 계좌로 다시 요청하고 승인을 다시 받아야 나간다")
     void accountChangedAfterRequest() {
-        long sp = supplier("SMALL");
+        long sp = supplier("SME");
         long a = num(accounts.list(sp, "APPROVED").getFirst(), "supplierBankAccountId");
         String p = ready(sp);
         as(CLERK, () -> { payments.request(CLERK, p, ver(p), a); return null; });
@@ -118,7 +118,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
         as(CLERK, () -> { payments.request(CLERK, p, ver(p), b); return null; });
         code(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);   // 승인부터 다시
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); payments.startTransfer(BOSS, p, ver(p)); return null; });
-        long other = supplier("SMALL"), theirs = num(accounts.list(other, "APPROVED").getFirst(), "supplierBankAccountId");
+        long other = supplier("SME"), theirs = num(accounts.list(other, "APPROVED").getFirst(), "supplierBankAccountId");
         String q = ready(sp);
         code(CLERK, () -> { payments.request(CLERK, q, ver(q), theirs); return null; }, ErrorCode.SUPPLIER_BANK_ACCOUNT_INPUT_INVALID);
     }
@@ -127,7 +127,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     @DisplayName("A-4: 계좌를 멈추기와 지급 요청이 함께 오면 먼저 온 쪽이 이긴다. 요청됐다면 그 순간 승인된 계좌이고, 멈춘 뒤에는 송금이 막힌다")
     void suspendWhileRequesting() throws Exception {
         for (int i = 0; i < 4; i++) {
-            long sp = supplier("SMALL");
+            long sp = supplier("SME");
             long a = num(accounts.list(sp, "APPROVED").getFirst(), "supplierBankAccountId"), av = aver(a);
             String p = ready(sp);
             long pv = ver(p);
@@ -141,7 +141,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     @Test
     @DisplayName("A-7: 다른 협력사의 암호문과 해시를 DB에서 옮겨 넣으면 지급에 쓰이지 않는다")
     void copiedCiphertext() {
-        long s1 = supplier("SMALL"), s2 = supplier("SMALL");
+        long s1 = supplier("SME"), s2 = supplier("SME");
         long a = num(accounts.list(s1, "APPROVED").getFirst(), "supplierBankAccountId"), b = num(accounts.list(s2, "APPROVED").getFirst(), "supplierBankAccountId");
         String p = ready(s1);
         jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT x JOIN SCM_SUPPLIER_BANK_ACCOUNT y ON y.SUPPLIER_BANK_ACCOUNT_ID = ? SET x.ACCOUNT_NUMBER_ENC = y.ACCOUNT_NUMBER_ENC, x.ACCOUNT_NUMBER_HASH = y.ACCOUNT_NUMBER_HASH WHERE x.SUPPLIER_BANK_ACCOUNT_ID = ?", b, a);
@@ -152,7 +152,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     @Test
     @DisplayName("A-8: 끝난 계좌라도 나갈 지급이 남아 있으면 파기하지 않는다. 지급을 취소하면 번호, 해시, 이름, 연락처를 비우고 다시 하면 아무 일도 없다")
     void purge() {
-        long sp = supplier("SMALL");
+        long sp = supplier("SME");
         long a = num(accounts.list(sp, "APPROVED").getFirst(), "supplierBankAccountId");
         String p = ready(sp);
         as(CLERK, () -> { payments.request(CLERK, p, ver(p), a); return null; });

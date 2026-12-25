@@ -303,8 +303,9 @@ class PurchaseToStockTest {
     void notOpened() {
         long sp = supplier("SME");
         OrderForm f = form(sp, 10, 10, 1000);
-        for (OrderForm x : List.of(with(f, "MATERIAL", null, null, null, null), with(f, null, null, null, dec(10), null), with(f, null, null, null, null, 5L)))
+        for (OrderForm x : List.of(with(f, "MATERIAL", null, null, null, null), with(f, null, null, null, dec(10), null)))
             code(() -> orders.create(WRITER, x), ErrorCode.PURCHASE_ORDER_NOT_OPENED);
+        code(() -> orders.create(WRITER, with(f, null, null, null, null, 5L)), ErrorCode.PRODUCTION_PLAN_INPUT_INVALID);   // 생산 계획은 28번이 열었다. 없는 계획은 거절
         for (OrderForm x : List.of(with(f, null, "USD", null, null, null), with(f, null, null, "FOB", null, null))) code(() -> orders.create(WRITER, x), ErrorCode.PURCHASE_ORDER_INPUT_INVALID);
         code(() -> orders.create(WRITER, new OrderForm(sp, styleNo, "CMT", "KR", null, f.dueDt(), ICH, null, null, f.lines(), f.terms(), null, null, null, null, null)), ErrorCode.PURCHASE_ORDER_NOT_OPENED);
         code(() -> orders.create(WRITER, lines(f, new LineForm(M, null, new BigDecimal("100.5"), dec(1000)))), ErrorCode.PURCHASE_ORDER_INPUT_INVALID);
