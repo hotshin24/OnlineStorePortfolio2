@@ -54,6 +54,8 @@ export const getOptions = (): Promise<Options> => call(`${ME}/options`);
 export const getInquirySummary = (): Promise<{ waiting: number }> => call(`${ME}/summary`);
 export const getInquiries = (c: string | null): Promise<Page<InquiryRow>> => call(ME + cur(c));
 export const getInquiry = (no: string): Promise<Inquiry> => call(`${ME}/${enc(no)}`);
+/** 새 답이 있는지만 묻는다. 읽은 것으로 적지 않는다 */
+export const getInquiryVersion = (no: string): Promise<{ version: string | number; status: string }> => call(`${ME}/${enc(no)}/version`);
 export const withdrawInquiry = (no: string): Promise<Inquiry> => call(`${ME}/${enc(no)}/withdraw`, { method: "POST" });
 export const postInquiry = (i: NewInquiry, photos: Blob[]): Promise<Inquiry> => call(ME, { method: "POST", body: parts("inquiry", i, photos) });
 export const postReply = (no: string, body: string, photos: Blob[]): Promise<Inquiry> => call(`${ME}/${enc(no)}/messages`, { method: "POST", body: parts("message", { body }, photos) });
@@ -98,7 +100,7 @@ export function inquiryErrorText(e: InquiryError): string {
     case "INQUIRY_STATE_CONFLICT":
       return "We've already replied, so this can't be withdrawn.";
     case "INQUIRY_RESTRICTED":
-      return "You can't send questions online at the moment. Please call or email us.";
+      return "You can't send this kind of question at the moment. You can still ask about your orders or your account details.";
     case "INQUIRY_INPUT_INVALID":
       return "Please check what you entered.";
     case "QUESTION_ANSWERED":

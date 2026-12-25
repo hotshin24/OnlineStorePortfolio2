@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { INQUIRY_EVENT, INQUIRY_STATUS, TOPIC } from "@/config/inquiry";
 import { day } from "@/lib/day";
-import { getInquiry, getInquiryPhoto, getOptions, inquiryErrorText, postReply, withdrawInquiry, type Inquiry, type InquiryError, type Message, type Options } from "@/lib/inquiries";
+import { getInquiry, getInquiryPhoto, getInquiryVersion, getOptions, inquiryErrorText, postReply, withdrawInquiry, type Inquiry, type InquiryError, type Message, type Options } from "@/lib/inquiries";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Loading } from "@/components/ui/Loading";
 import form from "@/components/ui/Form.module.css";
@@ -38,6 +38,47 @@ export function InquiryDetail({ no, sent }: { no: string; sent: boolean }) {
       on = false;
     };
   }, [no, tries]);
+
+  // 보이는 동안 5초마다 새 답을 확인한다 (CL-226 A). 상담원과 실시간으로 이어진 것이 아니므로 그렇게 말하지 않는다
+  const live = !!q && q.status !== "CLOSED" && q.status !== "WITHDRAWN";
+  const shown = useRef(q);
+  useEffect(() => {
+    shown.current = q;
+  }, [q]);
+  useEffect(() => {
+    if (!live) return;
+    let on = true, seen: string | number | null = null, wait = 5_000, timer: ReturnType<typeof setTimeout> | undefined;
+    const agents = (v: Inquiry | null) => v?.messages.filter((m) => m.writer === "AGENT").length ?? 0;
+    async function ask() {
+      clearTimeout(timer);
+      if (!on || document.hidden) return; // 다시 보이면 visibilitychange가 잇는다
+      try {
+        const now = await getInquiryVersion(no);
+        const before = shown.current;
+        if (on && (seen === null ? now.status !== before?.status : now.version !== seen)) {
+          const v = await getInquiry(no);
+          if (!on) return;
+          setQ(v);
+          if (agents(v) > agents(before)) setMessage("There's a new reply.");
+        }
+        seen = now.version;
+        wait = 5_000;
+      } catch (e) {
+        const s = (e as InquiryError).status;
+        if (s === 401 || s === 404) return;
+        wait = 30_000;
+      }
+      if (on) timer = setTimeout(ask, wait);
+    }
+    const back = () => void ask();
+    void ask();
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      on = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [no, live]);
 
   const back = (
     <Link href={LIST} className={account.back}>

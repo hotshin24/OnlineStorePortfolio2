@@ -65,7 +65,7 @@ test("[가짜 응답] 카드에서 찜하면 상세와 다른 탭도 찜한 상�
 
   await row(page, "Blue Knit").getByRole("heading").getByRole("link").click();
   await expect(page).toHaveURL(/MOCK002/);
-  const detail = page.getByRole("region", { name: "Purchase options" }).getByRole("button", { name: /to wishlist$/ });
+  const detail = page.getByRole("region", { name: "Purchase options" }).getByRole("button", { name: /^Saved? to wishlist/ });
   await expect(detail).toHaveAttribute("aria-pressed", "true");
   await detail.click();
   await expect(detail).toHaveAttribute("aria-pressed", "false");

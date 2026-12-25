@@ -178,7 +178,7 @@ test("[가짜 응답] 실패해도 쓴 글이 남는다: 끊김은 확인하라�
   await expect(alert.getByRole("link")).toHaveAttribute("target", "_blank");
   expect(sent).toHaveLength(1);
   await go.click();
-  await expect(alert).toContainText("Please call or email us. Contact Us");
+  await expect(alert).toContainText("You can still ask about your orders or your account details. Contact Us");
   await go.click();
   await expect(alert).toContainText("We can't take questions right now.");
   await expect(page.getByLabel("Title (required)")).toHaveValue("Keep me");
@@ -289,6 +289,32 @@ test("[가짜 응답] 남의 문의나 없는 번호, 탈퇴 유예 중", async 
   r1 = errors.leaving;
   await page.reload();
   await expect(page.getByText("Your account is scheduled for deletion.")).toBeVisible();
+});
+
+test("[가짜 응답] 새 답이 오면 새로 고치지 않아도 보이고, 쓰던 글은 남고, 끝나면 그만 묻는다", async ({ page }) => {
+  let version = 1, asked = 0, now: unknown = inquiries.askedBack;
+  await page.clock.install();
+  await detail(page, {}, {
+    "/api/members/me/inquiries/*/version": (r) => (asked++, json(r, { version, status: (now as { status: string }).status })),
+    [`/api/members/me/inquiries/${inquiries.received.inquiryNo}`]: (r) => json(r, now),
+  });
+  const box = page.getByRole("textbox", { name: "Your reply" });
+  await box.fill("Half written");
+  await expect.poll(() => asked).toBe(1);
+  const agent = inquiries.askedBack.messages.find((m) => m.writer === "AGENT")!;
+  now = { ...inquiries.askedBack, messages: [...inquiries.askedBack.messages, { ...agent, messageId: 77, body: "We found your coat." }] };
+  version = 2;
+  await page.clock.runFor(5_100);
+  await expect(page.getByText("We found your coat.")).toBeVisible();
+  await expect(page.getByText("There's a new reply.")).toBeVisible();
+  await expect(box).toHaveValue("Half written");
+  now = inquiries.autoClosed;
+  version = 3;
+  await page.clock.runFor(5_100);
+  await expect(page.getByText("This inquiry was closed automatically.")).toBeVisible();
+  const last = asked;
+  await page.clock.runFor(20_000);
+  expect(asked).toBe(last);
 });
 
 async function product(page: Page, on: Record<string, (r: Route) => unknown> = {}, signedIn = true) {
