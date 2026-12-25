@@ -150,6 +150,8 @@ class SettlementClosingTest {
     @DisplayName("막는 것: 재고 월 마감 전, 차변과 대변이 다름. 남은 차이는 까닭을 적어야 하고 건수가 남음. 까닭 없이는 그대로 가마감")
     void blocks() throws Exception {
         preClose(SEP);
+        // 가마감이 만든 전기 자료 대신 아래에서 1원 차이를 만들 한 쌍만 둔다.
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_JOURNAL_SUMMARY WHERE SETTLEMENT_CLOSING_ID = ?", id(SEP));
         for (String side : List.of("DEBIT", "CREDIT")) journal(SEP, side, "1000");
         inventoryClosed = false;
         refused(() -> close(SEP), "재고 월 마감을 먼저");

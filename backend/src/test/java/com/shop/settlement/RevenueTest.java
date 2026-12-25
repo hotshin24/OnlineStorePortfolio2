@@ -64,8 +64,8 @@ class RevenueTest {
         jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_BALANCE ORDER BY BALANCE_YM DESC");
         jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_CLOSING");
         open("202611");
-        // 주문 1의 기존 환불 요청 1과 신청 상품 1은 상품 2의 전액 반품이다.
-        detail(2, 1, 1, 109000, 0, "2026-11-20 16:00:00");
+        // 상품 2의 전액 반품은 시연 자료에 있는 실제 상세 한 줄을 그대로 읽는다.
+        assertThat(one("SELECT COUNT(*) FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID = 2 AND REFUND_REQUEST_ID = 1")).isOne();
     }
 
     long detail(long item, long claimItem, long request, long gross, long waived, String at) {
