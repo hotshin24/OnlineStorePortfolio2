@@ -43,7 +43,13 @@ public class LostClaimService {
 
     public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items) {}
     /** @param actions REQUEST, DECIDE, OBJECT마다 지금 할 수 없는 까닭. 할 수 있으면 null */
-    public record Detail(Case item, int missingQty, List<Step> steps, Map<String, String> actions) {}
+    public record Detail(Case item, int missingQty, List<Step> steps, Map<String, String> actions, Review review) {}
+    /**
+     * 심사의 기간. 이의를 받아 다시 심사하면 가장 최근의 것이다
+     *
+     * @param targetDt 회사 안의 심사 목표일 @param days 심사를 요청한 날부터 결정한 날(아직이면 오늘)까지의 날수. 요청하지 않았으면 null
+     */
+    public record Review(java.time.LocalDate targetDt, LocalDateTime requestedAt, LocalDateTime decidedAt, Long days) {}
     public record Result(long claimItemId, String stepCd, String itemResultCd, long claimRowVersion) {}
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -90,7 +96,7 @@ public class LostClaimService {
         actions.put("REQUEST", requestBlocked(c, steps));
         actions.put("DECIDE", decideBlocked(c, steps, adminId));
         actions.put("OBJECT", objectBlocked(c, steps));
-        return new Detail(c, missing(c), steps, actions);
+        return new Detail(c, missing(c), steps, actions, review(c, steps));
     }
 
     /** @param accept 고객의 말을 받아들이자는 의견이면 true. 결정은 다른 관리자가 한다 */
@@ -118,19 +124,27 @@ public class LostClaimService {
         return result(claimItemId, APPROVED);
     }
 
-    /** 오지 않은 수량만 거절한다. 까닭은 그대로 고객에게 간다 */
+    /**
+     * 오지 않은 수량만 거절한다.
+     *
+     * @param internalOpinion 내부 심사 의견. 관리자 상세에만 보이고 고객에게 가지 않는다 @param customerReason 고객에게 그대로 가는 까닭
+     */
     @Transactional
-    public Result reject(long claimItemId, String reason, long rowVersion) {
+    public Result reject(long claimItemId, String internalOpinion, String customerReason, long rowVersion) {
         Case c = decidable(claimItemId, rowVersion);
         int qty = missing(c);
-        String why = text(reason, "거절한 까닭", 200);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("qty", qty);
+        body.put("why", text(internalOpinion, "내부 심사 의견", 120));
+        String told = text(customerReason, "고객에게 알릴 까닭", 140);
+        body.put("customerReason", told);
         LocalDateTime now = now();
         boolean again = !"PENDING".equals(c.itemResultCd);   // 이의를 다시 심사해 또 거절하면 수량은 그대로다
-        step(c, REJECTED, Map.of("qty", qty, "why", why), c.approvedQty, again ? c.rejectedQty : c.rejectedQty + qty, now);
+        step(c, REJECTED, body, c.approvedQty, again ? c.rejectedQty : c.rejectedQty + qty, now);
         if (!again) returns.recordLoss(claimItemId, 0, now);
         if (c.memberId != null)
             notifications.request(NotificationType.CLM_REJECTED, Recipient.member(c.memberId), NotificationType.CLM_REJECTED.name() + ":" + claimItemId + ":" + mapper.steps(claimItemId).stream().filter(s -> s.reasonCd.equals(REJECTED)).count(),
-                    "CLM_CLAIM", c.claimId, Map.of("주문번호", c.orderNo, "상품명", c.itemNm, "거절수량", Integer.toString(qty), "거절사유", why));
+                    "CLM_CLAIM", c.claimId, Map.of("주문번호", c.orderNo, "상품명", c.itemNm, "거절수량", Integer.toString(qty), "거절사유", told));
         return result(claimItemId, REJECTED);
     }
 
@@ -174,6 +188,17 @@ public class LostClaimService {
         if ("WITHDRAWN".equals(c.claimStatusCd)) return "철회한 반품입니다.";
         if ("PENDING".equals(c.itemResultCd) && c.approvedQty < c.arrivedQty) return "도착한 상품의 반품 확인을 먼저 해 주세요.";
         return missing(c) > 0 ? null : "오지 않은 상품이 없습니다.";
+    }
+
+    private Review review(Case c, List<Step> steps) {
+        LocalDateTime base = c.pickupEndedAt, asked = null, decided = null;
+        for (Step s : steps) switch (s.reasonCd) {
+            case OBJECTED -> { base = s.occurredAt; asked = decided = null; }
+            case REQUESTED -> { asked = s.occurredAt; decided = null; }
+            default -> decided = s.occurredAt;
+        }
+        return new Review(base == null ? null : base.toLocalDate().plusDays(targetDays), asked, decided,
+                asked == null ? null : ChronoUnit.DAYS.between(asked.toLocalDate(), (decided == null ? now() : decided).toLocalDate()));
     }
 
     private static String last(List<Step> steps) { return steps.isEmpty() ? null : steps.get(steps.size() - 1).reasonCd; }
