@@ -690,6 +690,19 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("STB-156 HX-32 회의실: 자료를 하나도 조회하지 않은 부분의 글은 실리지 않고 확인하지 못했다고 적는다")
+    void meetingPartWithoutData() {
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(SALES, DAILY)).thenText(MEETING, order(DAILY, SALES));
+        model.thenText(SALES, said("매출은 아무 이상 없이 순조롭습니다."));
+        reads(DAILY, "검증 정리");
+        Map<String, Object> r = meetAfterBlank("key-mt-32", 60);
+        assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");
+        assertThat(r.toString()).doesNotContain("순조롭습니다").contains("매출 분석 (조회한 자료 없음)");
+        assertThat(children()).contains(SALES + ":PARTIALLY_SUCCEEDED", DAILY + ":SUCCEEDED");
+        assertThat(parts(root, r)).filteredOn(p -> p.get("agentCd").equals(SALES)).singleElement().satisfies(p -> assertThat(p.get("text").toString()).contains("확인하지 못했습니다", "자료를 조회하지 않고"));
+    }
+
+    @Test
     @DisplayName("STB-156 조회 실패: 조건을 고쳐 다시 불러 성공했으면 적지 않는다")
     void missedTools() {
         model.thenTools(OPS, new ToolCall("a", "stock_search", Map.of("limit", 0))).thenTools(OPS, new ToolCall("b", "stock_search", Map.of())).thenText(OPS, said("재고를 읽었습니다."));

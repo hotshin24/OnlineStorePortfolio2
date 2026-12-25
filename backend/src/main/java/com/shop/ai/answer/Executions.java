@@ -50,6 +50,15 @@ public final class Executions {
         return a.withExecution(new Execution(state, text, names, records));
     }
 
+    /** 회의실의 부분: 조회한 자료가 하나도 없으면 그 글은 근거가 없다. 다른 부분의 답과 나란히 실리지 않게 확인하지 못한 것으로 바꾼다 (HX-32) */
+    public static AiAnswer part(AiAnswer a, Map<String, Outcome> evidence) {
+        if (a == null || evidence.values().stream().anyMatch(Outcome::ok)) return a;
+        List<String> missed = a.execution() == null ? List.of() : a.execution().missed();
+        String why = missed.isEmpty() ? "자료를 조회하지 않고 답했습니다" : String.join(", ", missed);
+        return new AiAnswer("이 부분은 확인하지 못했습니다: " + why + ". " + NOT_FINE, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), missed.isEmpty() ? List.of("조회한 자료 없음") : missed)
+                .withExecution(new Execution(FAILED, "자료를 조회하지 못했습니다. 바뀐 자료가 없습니다.", missed, List.of()));
+    }
+
     /** 부분의 실행 상태를 모은 회의실의 상태 */
     public static Execution merge(List<Execution> parts, List<String> missing) {
         List<Execution> all = parts.stream().filter(java.util.Objects::nonNull).toList();
