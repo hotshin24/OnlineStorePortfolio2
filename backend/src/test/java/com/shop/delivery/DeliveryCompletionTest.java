@@ -477,12 +477,13 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("늦게 안 배송 완료: 12-07에 도착한 것을 12-17 02:01에 넣으면 48시간이 1분 모자란 12-19 02:00에는 그대로, 12-20 02:00에 확정한다. 같은 완료를 다시 넣어도 늘지 않는다 (DC-277 B)")
+    @DisplayName("늦게 안 배송 완료: 12-07에 도착한 것을 12-17 02:01에 넣으면 48시간이 1분 모자란 12-19 02:00에는 그대로, 12-20 02:00에 확정한다. 저장한 예정일도 12-20이라 고객 화면에 지난 날이 나오지 않고 매일 검증도 걸리지 않는다. 같은 완료를 다시 넣어도 늘지 않는다 (DC-277 B, STB-126)")
     void autoConfirmWaitsAfterLateNotice() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
         clock.set(LocalDateTime.of(2026, 12, 17, 2, 1));
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        assertThat(item(s.orderItemId()).get("AUTO_PURCHASE_CONFIRM_DUE_DT")).as("도착 + 8일은 12-15지만 12-17에 알았다").hasToString("2026-12-20");
         int n = itemHist(s.orderItemId()).size();
         clock.set(LocalDateTime.of(2026, 12, 18, 9, 0));
         assertThatThrownBy(() -> deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0))).isInstanceOf(BusinessException.class);
@@ -491,7 +492,6 @@ class DeliveryCompletionTest {
         clock.set(LocalDateTime.of(2026, 12, 19, 2, 0));
         BatchRunRow early = confirm.autoConfirm();
         assertThat(early.batchRunStatusCd).isEqualTo("SUCCEEDED");
-        assertThat(early.resultSummaryJson).contains("waiting_after_late_notice");
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
         assertThat(itemHist(s.orderItemId())).hasSize(n);
 
@@ -511,6 +511,7 @@ class DeliveryCompletionTest {
         asWorker(() -> completion.revertDelivered(w, "다른 운송장 번호를 보고 잘못 입력"));
         clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));   // 배송 완료 일시가 처음과 같아도
+        assertThat(item(s.orderItemId()).get("AUTO_PURCHASE_CONFIRM_DUE_DT")).as("다시 넣은 12-15 02:00 + 48시간").hasToString("2026-12-17");
 
         clock.set(LocalDateTime.of(2026, 12, 16, 2, 0));   // 처음 넣은 때(12-07)로 세면 확정되는 날
         confirm.autoConfirm();
