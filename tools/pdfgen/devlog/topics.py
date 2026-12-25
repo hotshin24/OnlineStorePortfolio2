@@ -65,6 +65,7 @@ Multi-Agent System|만드는 중|2|36|{J}ai/run/AiRunService.java
 Tool Calling|만드는 중|3|07 26|{J}ai/agent/FindTools.java
 Agent Orchestration|만드는 중|1|36|{J}ai/engine/AiRunLoop.java
 Harness|만드는 중|1|04 36|tools/ai_vc
+On-demand Agent (API 임시 작업자)|개발에만|3|48 27|docs/개발기록/API크레딧_활용계획_2026-12-25.md
 Prompt Engineering|만드는 중|1|07|{J}ai/agent
 Structured Output|만드는 중|3|36|{J}ai/answer/AiAnswerReader.java
 Embedding|만드는 중|3|42|docs/AI서비스검토/검색고도화_임베딩과벡터_비교_13번.md
