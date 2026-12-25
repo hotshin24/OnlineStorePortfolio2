@@ -55,6 +55,8 @@ public class PurchaseOrderService {
                             String paymentTermCd, Integer paymentDayCnt, List<LineForm> lines, TermsForm terms,
                             String purchaseOrderTypeCd, String currencyCd, String incotermsCd, BigDecimal prepaymentRt, Long productionPlanId) {}
 
+    /** 쓴 사람이 거둔 것과 결재자가 돌려보낸 것은 상태 변화가 같아 이 문구로 가른다 */
+    static final String WITHDRAWN = "쓴 사람이 결재를 거둠";
     static final JsonMapper JSON = JsonMapper.builder().build();
     static final BigDecimal MAX_QTY = new BigDecimal(1_000_000);
     private static final DateTimeFormatter YYMM = DateTimeFormatter.ofPattern("yyMM");
@@ -153,7 +155,7 @@ public class PurchaseOrderService {
         PurchaseOrderRow o = lock(orderNo, rowVer);
         requireStatus(o, "APPROVAL_PENDING");
         requireWriter(o, adminUserId);
-        transition(o, "DRAFT", "쓴 사람이 결재를 거둠", now());
+        transition(o, "DRAFT", WITHDRAWN, now());
     }
 
     @Transactional
