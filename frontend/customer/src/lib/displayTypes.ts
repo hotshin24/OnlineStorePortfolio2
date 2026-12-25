@@ -16,7 +16,9 @@ export type HomeBanner = { title?: string; text?: string; pcImageUrl: string; mo
 export type HomeSection = (Head & { kind: "BANNER"; layout: string; banners: HomeBanner[] }) | (Head & { kind: "PRODUCTS" | "NEW_IN"; products: FeaturedCard[] }) | (Head & { kind: "EXHIBITIONS"; exhibitions: Exhibition[] }) | (Head & { kind: "TEXT" });
 export type Home = { version: number | null; metaTitle?: string; metaDescription?: string; shareImageUrl?: string; sections: HomeSection[] };
 /** 컬러마다 담당자가 고른 어울리는 상품. 순서는 담당자가 정한 그대로, 품절은 서버가 맨 뒤로 */
-export type Pairing = { styleColorId: number; items: FeaturedCard[] };
+/** 담당자가 고른 연관 상품 (18번 01_API계약.md 5장). 열쇠는 보고 있는 컬러의 코드. title이 없으면 유형의 기본 말 */
+export type Relation = { type: string; title?: string | null; colorCd?: string | null; product: ProductCardData };
+export type Relations = Record<string, Relation[]>;
 /** disclosure: 경제적 대가를 받은 글의 표시 문구. 담당자가 쓴 그대로 */
 export type Story = { contentNo: string; type: string; title: string; summary: string | null; imageUrl: string | null; disclosure: string | null; postedAt: string };
 export type StoryPage = DisplayPage<Story> & { types: string[] };

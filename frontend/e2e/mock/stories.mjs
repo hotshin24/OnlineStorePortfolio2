@@ -20,10 +20,10 @@ export const storyDetails = {
 };
 const of = (type) => ({ ...stories, items: stories.items.filter((s) => s.type === type), nextCursor: null });
 /** 어울리는 상품: MOCK002의 파랑에 둘(품절은 맨 뒤), 빨강에는 없음 */
-export const pairings = [{ styleColorId: 2, items: [coat, bag] }];
+export const related = (blue, red) => ({ [blue]: [{ type: "COORDINATION", title: null, colorCd: "CM", product: coat }, { type: "COORDINATION", title: null, colorCd: null, product: bag }, { type: "SUCCESSOR", title: null, colorCd: null, product: bag }, { type: "SETUP_PAIR", title: "Matching trousers", colorCd: null, product: coat }, { type: "NEW_KIND", title: null, colorCd: null, product: bag }], [red]: [] });
 export const cards = { coat, bag };
 export const storyRoutes = [
-  [/^\/api\/products\/MOCK002\/pairings/, pairings],
+  [/^\/api\/products\/MOCK002\/related/, related("BL", "RD")],
   [/^\/api\/stories\?.*cursor=c2/, { ...stories, items: [mag, { ...mag, contentNo: "CNT2612-0004", title: "Fourth story" }], nextCursor: null }],
   [/^\/api\/stories\?.*type=LOOK$/, of("LOOK")], [/^\/api\/stories\?.*type=MAGAZINE$/, { ...of("MAGAZINE"), items: [] }],
   [/^\/api\/stories\?/, stories],

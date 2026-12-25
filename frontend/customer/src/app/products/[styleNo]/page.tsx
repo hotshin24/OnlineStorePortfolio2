@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Suspense } from "react";
-import { getPairings, getProductExhibitions, getProductStories } from "@/lib/display";
+import { getRelations, getProductExhibitions, getProductStories } from "@/lib/display";
 import { RECENT_ENABLED } from "@/config/recent";
 import { Pairings } from "@/components/detail/Pairings";
 import { RecentRail } from "@/components/product/RecentlyViewed";
@@ -85,7 +85,7 @@ async function Detail({ params, searchParams }: Props) {
 
   const product = await getProductDetail(channel, decodeURIComponent(styleNo));
   if (!product) notFound();
-  const [exhibitions, stories, pairings] = await Promise.all([EXHIBITIONS_ENABLED ? getProductExhibitions(channel, product.styleNo!) : [], STORIES_ENABLED ? getProductStories(channel, product.styleNo!) : [], PAIRINGS_ENABLED ? getPairings(channel, product.styleNo!) : []]);
+  const [exhibitions, stories, relations] = await Promise.all([EXHIBITIONS_ENABLED ? getProductExhibitions(channel, product.styleNo!) : [], STORIES_ENABLED ? getProductStories(channel, product.styleNo!) : [], PAIRINGS_ENABLED ? getRelations(channel, product.styleNo!) : {}]);
   // 경로 표시는 카테고리 트리의 영문 이름 (상세 API의 분류 이름은 한글)
   const trail = categoryTrail(
     await getCategories(channel),
@@ -113,7 +113,7 @@ async function Detail({ params, searchParams }: Props) {
         {INQUIRY_ENABLED && <ProductQuestions key={`q-${product.styleNo}`} styleNo={product.styleNo!} colors={product.colors ?? []} />}
       </div>
 
-      {pairings.length > 0 && <Pairings pairings={pairings} colors={(product.colors ?? []).map(({ styleColorId, colorCd, colorDisplayNm }) => ({ styleColorId, colorCd, colorDisplayNm }))} first={color ?? null} />}
+      {Object.keys(relations).length > 0 && <Pairings relations={relations} colors={(product.colors ?? []).map(({ colorCd, colorDisplayNm }) => ({ colorCd, colorDisplayNm }))} first={color ?? null} />}
       {/* 추천 줄은 화면 폭 전체 베이지 띠 (시안 .detailPageContainer > div:nth-of-type(4) background --be02) */}
       <Suspense fallback={null}>
         <Related
