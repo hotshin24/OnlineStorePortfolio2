@@ -314,6 +314,8 @@ public class AdminWarehouseController {
         Long warehouseId = warehouses.ofShipment(shipmentId);
         authz.requireWarehouses(p.adminUserId(), one(warehouseId));
         if (body.expectedRefundAmt() == null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "확인한 환불 금액(expectedRefundAmt)이 필요합니다. 환불 예정액을 먼저 확인하세요.");
+        if ((body.memo() == null || body.memo().isBlank()) && returns.requestedQty(id) == 0)
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "고객의 반품 신청이 없으면 접수한 근거(문의 번호, 까닭)를 적어야 합니다.");
         ReturnResult r = returns.confirm(id, warehouseId, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(),
                 body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion(), body.expectedRefundAmt()));
         log(p, req, "ORD_ORDER_ITEM", id, "반품 도착 확인", Map.of("수량", body.qty(), "정상", body.normalQty(), "불량", body.defectiveQty(),
