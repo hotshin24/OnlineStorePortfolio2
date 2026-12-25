@@ -32,7 +32,7 @@ public class RefundRequestService {
 
     /** 결품 반영 결과로 만드는 환불 (IM-81 A). eventCnt = 이번 결품을 더한 뒤 출고 요청 상품의 결품 처리 횟수 */
     public record OutOfStockRefund(long shipmentRequestItemId, int eventCnt, String shortageKey, int qty,
-                                   boolean itemFullyCanceled, boolean orderAllCanceled) {}
+                                   boolean itemFullyCanceled, boolean refundDeliveryFee) {}
 
     private final RefundMapper mapper;
     private final RefundProcessor processor;
@@ -56,7 +56,8 @@ public class RefundRequestService {
         if (pay == null) throw new BusinessException(ErrorCode.PAYMENT_NOT_FOUND, "주문 " + b.orderId + "의 승인된 결제가 없습니다.");
         long remaining = b.itemPaymentAmt - mapper.sumItemOutOfStockRefunds(b.orderItemId, null);
         long amount = in.itemFullyCanceled() ? remaining : Math.min(remaining, Math.floorDiv(b.itemPaymentAmt * in.qty(), (long) b.orderQty));
-        if (in.orderAllCanceled()) amount += Math.max(0, b.netDeliveryFeeAmt);
+        // 배송비를 더해도 이 결제에서 더 돌려줄 수 있는 금액을 넘지 않게 한다: 이미 돌려준 배송비가 다시 나가지 않는다 (STB-141)
+        if (in.refundDeliveryFee()) amount += Math.max(0, Math.min(b.netDeliveryFeeAmt, pay.approvedAmt - mapper.sumPaymentRefunds(pay.paymentId) - amount));
         if (amount <= 0) return null;
         RefundRequestRow r = new RefundRequestRow();
         r.orderId = b.orderId;
@@ -88,14 +89,14 @@ public class RefundRequestService {
     @Transactional(readOnly = true)
     public RefundState state(long refundRequestId) { return mapper.findRefundStates(null, refundRequestId).stream().findFirst().orElse(null); }
 
-    /** 받지 못한 수량의 환불 계산 (구현 IM-979). refundAmt = 상품 몫 + 배송비, 배송비는 주문이 모두 취소될 때만 (IM-86 A와 같음) */
+    /** 받지 못한 수량의 환불 계산 (구현 IM-979). refundAmt = 상품 몫 + 배송비, 배송비는 주문이 모두 판매자 쪽 까닭으로 끝날 때만 (배송비-1 A) */
     public record MissingQuote(long refundAmt, long deliveryFeeAmt) {}
 
     /**
      * @param finished         이번 수량으로 주문 상품이 모두 끝남 (취소 + 반품 = 주문 수량)
-     * @param orderAllCanceled 이번 수량으로 주문 상품이 모두 취소됨
+     * @param refundDeliveryFee 처음 낸 배송비도 돌려줌 (DeliveryFeeRefundRule)
      */
-    public MissingQuote quoteMissing(long orderItemId, int qty, boolean finished, boolean orderAllCanceled) {
+    public MissingQuote quoteMissing(long orderItemId, int qty, boolean finished, boolean refundDeliveryFee) {
         OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);
         if (b == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
         CancelBalance pay = mapper.findApprovedOrderPayment(b.orderId);
@@ -103,7 +104,7 @@ public class RefundRequestService {
         long remaining = b.itemPaymentAmt - mapper.sumItemOutOfStockRefunds(orderItemId, null);
         if (finished) remaining -= withheld(b, 0);
         long item = Math.max(0, finished ? remaining : Math.min(remaining, Math.floorDiv(b.itemPaymentAmt * qty, (long) b.orderQty)));
-        long fee = orderAllCanceled ? Math.max(0, b.netDeliveryFeeAmt) : 0;
+        long fee = refundDeliveryFee ? Math.max(0, b.netDeliveryFeeAmt) : 0;
         long left = pay.approvedAmt - mapper.sumPaymentRefunds(pay.paymentId);
         if (item + fee > left)
             throw new BusinessException(ErrorCode.PAYMENT_BALANCE_SHORT, "환불할 금액 " + (item + fee) + "원이 이 결제에서 더 돌려줄 수 있는 " + left + "원을 넘습니다.");

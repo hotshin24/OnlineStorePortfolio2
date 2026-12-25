@@ -338,7 +338,7 @@ public class WarehouseWorkService {
         }
         closeIfFinished(r, itemId, key, now);
         // ⑤ 결품 환불 요청
-        RefundRequestRow refund = refunds.createOutOfStock(new OutOfStockRefund(itemId, eventCnt, key, qty, applied.itemCanceled(), applied.orderAllCanceled()), now);
+        RefundRequestRow refund = refunds.createOutOfStock(new OutOfStockRefund(itemId, eventCnt, key, qty, applied.itemCanceled(), applied.deliveryFeeRefundable()), now);
         return new ShortageResult(true, null, key, r.shipmentRequestStatusCd, refund == null ? null : refund.refundRequestId);
     }
 

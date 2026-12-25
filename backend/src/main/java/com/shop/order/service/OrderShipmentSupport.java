@@ -41,9 +41,11 @@ public class OrderShipmentSupport {
     private final com.shop.member.service.MemberLockSupport memberLocks;
 
     private final com.shop.order.OrderPolicy policy;
+    private final DeliveryFeeRefundRule feeRule;
 
     public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices, OrderRecords records,
-                                com.shop.member.service.MemberLockSupport memberLocks, com.shop.order.OrderPolicy policy) {
+                                com.shop.member.service.MemberLockSupport memberLocks, com.shop.order.OrderPolicy policy, DeliveryFeeRefundRule feeRule) {
+        this.feeRule = feeRule;
         this.policy = policy;
         this.memberLocks = memberLocks;
         this.records = records;
@@ -126,8 +128,8 @@ public class OrderShipmentSupport {
         summary.resummarize(o, items);
     }
 
-    /** 결품 반영 결과. itemCanceled = 이번 결품으로 주문 상품 전량 취소, orderAllCanceled = 주문 상품이 모두 취소됨 */
-    public record ShortageApplied(boolean itemCanceled, boolean orderAllCanceled) {}
+    /** 결품 반영 결과. itemCanceled = 이번 결품으로 주문 상품 전량 취소, deliveryFeeRefundable = 이번 결품으로 주문이 모두 끝나 처음 낸 배송비를 돌려줌 (DeliveryFeeRefundRule) */
+    public record ShortageApplied(boolean itemCanceled, boolean deliveryFeeRefundable) {}
 
     /** 결품 (IM-81 A, 8-4 A). 호출자가 주문 행·주문 상품 상세를 잠근 뒤 부른다 */
     public ShortageApplied applyShortage(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, int qty,
@@ -166,7 +168,7 @@ public class OrderShipmentSupport {
         }
         summary.resummarize(o, items);
         notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);   // 공급 곤란 통지 (OC-324 A, IM-225 A)
-        return new ShortageApplied(all, items.stream().allMatch(i -> "CANCELED".equals(i.orderItemStatusCd)));
+        return new ShortageApplied(all, feeRule.refundable(o.orderId, items));
     }
 
     /** 주문 당시의 상품명, 컬러, 사이즈 */

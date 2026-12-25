@@ -79,10 +79,12 @@ public class ConsumerWithdrawalReturnService {
     private final Clock clock;
     private final ReturnRequestService claims;
     private final com.shop.member.service.MemberLockSupport memberLocks;
+    private final DeliveryFeeRefundRule feeRule;
 
     public ConsumerWithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockConsumerWithdrawalReturnService stock,
                                    RefundRequestService refunds, Clock clock, ReturnRequestService claims,
-                                   com.shop.member.service.MemberLockSupport memberLocks) {
+                                   com.shop.member.service.MemberLockSupport memberLocks, DeliveryFeeRefundRule feeRule) {
+        this.feeRule = feeRule;
         this.memberLocks = memberLocks;
         this.claims = claims;
         this.mapper = mapper;
@@ -164,8 +166,7 @@ public class ConsumerWithdrawalReturnService {
         long waived = waivedFee(orderId, items, orderItemId, in.qty(), sellerQty);
         int seq = stock.nextSeq(orderItemId);
         // 남은 상품이 없고 돌려받은 것이 모두 판매자 잘못이면 처음 낸 배송비도 돌려준다 (결정 대기 34번 A)
-        boolean feeBack = allSeller && finished && items.stream().allMatch(i -> i == it || i.orderQty == i.canceledQty + i.returnedQty)
-                && claims.sellerFaultReturned(orderId) == items.stream().mapToInt(i -> i.returnedQty).sum();
+        boolean feeBack = feeRule.refundable(orderId, items, orderItemId, 0, in.qty(), sellerQty);
         return new Plan(orderId, skuId, shipmentId, o, items, it, left, seq, allSeller, refunds.quoteWithdrawal(orderItemId, seq, in.qty(), finished, waived, feeBack));
     }
 

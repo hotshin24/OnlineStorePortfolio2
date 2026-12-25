@@ -995,7 +995,15 @@ class CustomerCancelReturnTest {
     private static String notice() { return "N" + key().replace("-", "").substring(0, 12).toUpperCase(); }
 
     private long refunded(Mixed m) {
-        return jdbc.queryForObject("SELECT COALESCE(SUM(REFUND_TOTAL_AMT), 0) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Long.class, m.a().orderId());
+        return refunded(m.a());
+    }
+
+    /** 그 주문의 환불 합계. 낸 돈을 넘지 않는지 부를 때마다 본다 */
+    private long refunded(Paid p) {
+        long sum = jdbc.queryForObject("SELECT COALESCE(SUM(REFUND_TOTAL_AMT), 0) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Long.class, p.orderId());
+        assertThat(sum).as("환불 합계는 낸 돈을 넘지 않는다").isLessThanOrEqualTo(p.amount());
+        assertThat(jdbc.queryForObject("SELECT PG_CANCELED_AMT + REFUND_PENDING_AMT <= APPROVED_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Boolean.class, p.paymentId())).isTrue();
+        return sum;
     }
 
     /** M을 그 사유로 반품하고 L은 결품. 차례만 바꿔 두 번 한 환불 합계 */
@@ -1050,7 +1058,7 @@ class CustomerCancelReturnTest {
         String n = notice();
         assertThat(shortB(again, n).done()).isTrue();
         long once = refunded(again);
-        assertThat(shortB(again, n)).extracting("done", "blockedReasonCd").containsExactly(false, "ALREADY_PROCESSED");
+        assertThatThrownBy(() -> shortB(again, n)).as("출고 요청이 이미 끝나 거절").isInstanceOf(BusinessException.class);
         assertThat(refunded(again)).as("같은 통지를 다시 보냄").isEqualTo(once);
 
         Mixed race = mixed(true);
@@ -1071,6 +1079,133 @@ class CustomerCancelReturnTest {
         }
         assertThat(refunded(race)).as("반품과 결품이 동시에").isEqualTo(race.a().amount());
         assertThat(once).as("반품 뒤 결품").isEqualTo(again.a().amount());
+    }
+
+    @Test
+    @DisplayName("부분 결품 (STB-141): 3벌 중 1벌이 결품이고 2벌이 불량 반품이면 어느 때 결품이든 낸 돈을 모두, 1벌만 반품하거나 변심이 섞이면 배송비 없이 돌려준다")
+    void partialShortageThenReturns() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+        LocalDate day = LocalDate.of(2026, 12, 7);
+        for (boolean shortFirst : new boolean[]{true, false}) {
+            Paid p = threeWithOneShort(shortFirst);
+            long fee = p.amount() - itemPaymentAmt(p.orderItemId());
+            assertThat(fee).isPositive();
+            requestReturn(p, 1, "DEFECTIVE");
+            giveBack(p, 1, 0, 1, at, day);
+            assertThat(refunded(p)).as("한 벌이 남아 있으면 배송비는 아직").isLessThan(p.amount() - fee);
+            requestReturn(p, 1, "WRONG_DELIVERY");
+            assertThat(giveBack(p, 1, 1, 0, at, day).deliveryFeeRefundedAmt()).isEqualTo(fee);
+            assertThat(refunded(p)).as("결품이 먼저 " + shortFirst).isEqualTo(p.amount());
+        }
+        Paid q = threeWithOneShort(true);
+        long fee = q.amount() - itemPaymentAmt(q.orderItemId());
+        requestReturn(q, 1, "SIMPLE_CHANGE_OF_MIND");
+        giveBack(q, 1, 1, 0, at, day);
+        requestReturn(q, 1, "DEFECTIVE");
+        assertThat(giveBack(q, 1, 0, 1, at, day).deliveryFeeRefundedAmt()).isZero();
+        assertThat(refunded(q)).isEqualTo(q.amount() - fee);
+    }
+
+    /** 배송비를 낸 3벌 주문에서 1벌 결품, 2벌은 12-07 10:00 배송 완료. shortFirst = 출고 전에 결품, 아니면 2벌이 나간 뒤 */
+    private Paid threeWithOneShort(boolean shortFirst) {
+        clock.set(NOW);
+        chargeDeliveryFee = true;
+        Paid p;
+        try { p = paid(MEMBER, 3, "201동 " + key().substring(0, 8)); } finally { chargeDeliveryFee = false; }
+        if (shortFirst) assertThat(asWorker(() -> work.reportPickShortage(p.requestItemId(), 1, notice())).done()).isTrue();
+        long w = ship(p, 2, NOW);
+        if (!shortFirst) assertThat(asWorker(() -> work.reportPickShortage(p.requestItemId(), 1, notice())).done()).isTrue();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w, LocalDateTime.of(2026, 12, 7, 10, 0), "택배사 조회 화면 문 앞 배달"));
+        assertThat(item(p.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED").containsEntry("CANCELED_QTY", 1);
+        return p;
+    }
+
+    @Test
+    @DisplayName("창고 이동 검수 부족과 못 받은 수량의 환불도 같은 판단 (STB-141): 불량 반품과 섞이면 어느 차례든 배송비까지, 변심 반품과 섞이면 배송비 없이")
+    void otherSellerFaultPathsSameRule(@Autowired com.shop.delivery.service.TransferDeliverySupport transfers, @Autowired com.shop.delivery.service.WaybillShortageService shortages) {
+        var tx = new org.springframework.transaction.support.TransactionTemplate(txm);
+        for (String reason : List.of("DEFECTIVE", "SIMPLE_CHANGE_OF_MIND")) {
+            for (boolean returnFirst : new boolean[]{true, false}) {
+                Mixed m = mixed(true);
+                long expected = m.a().amount() - ("DEFECTIVE".equals(reason) ? 0 : m.fee());
+                long b = jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, m.bItem());
+                Runnable inspection = () -> asWorker(() -> { tx.executeWithoutResult(s -> transfers.inspectionShortage(b, 1, "INSPECT_SHORT:900:", LocalDateTime.now(clock))); return null; });
+                if (!returnFirst) inspection.run();
+                deliverA(m);
+                returnA(m, reason);
+                if (returnFirst) inspection.run();
+                assertThat(refunded(m)).as("검수 부족, " + reason + ", 반품 먼저 " + returnFirst).isEqualTo(expected);
+
+                Mixed n = mixed(true);
+                expected = n.a().amount() - ("DEFECTIVE".equals(reason) ? 0 : n.fee());
+                long w = shipBoth(n);
+                Runnable missing = () -> {
+                    var q = asWorker(() -> shortages.quoteMissingRefund(w, n.bItem(), 1));
+                    asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(n.bItem(), 1, q.rowVer(), q.refundAmt(), "문의 전화", null), x -> {}));
+                };
+                asWorker(() -> shortages.confirm(w, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(n.bItem(), 1, "COURIER_PARTIAL_LOSS", 0, null)), "고객 전화"));
+                if (!returnFirst) missing.run();
+                returnA(n, reason);
+                if (returnFirst) missing.run();
+                assertThat(refunded(n)).as("못 받음, " + reason + ", 반품 먼저 " + returnFirst).isEqualTo(expected);
+            }
+        }
+    }
+
+    /** 두 상품을 한 박스로 보내 12-07 10:00 배송 완료 */
+    private long shipBoth(Mixed m) {
+        clock.set(NOW);
+        assertThat(asWorker(() -> work.release(m.a().requestId())).done()).isTrue();
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(m.a().requestId())));
+        long w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(m.a().requestItemId(), 1), new PackLine(m.bItem(), 1)), "MEDIUM")).waybillId();
+        asWorker(() -> { work.verifyPack(w, "BARCODE_SCAN"); return null; });
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w, LocalDateTime.of(2026, 12, 7, 10, 0), "택배사 조회 화면 문 앞 배달"));
+        return w;
+    }
+
+    @Test
+    @DisplayName("배송비까지 돌려준 주문 (STB-141): 그 뒤의 반품 확인, 새 결품 통지는 거절되고 환불 합계와 결제사 취소가 늘지 않는다")
+    void nothingAfterFeeRefunded() {
+        for (boolean returnFirst : new boolean[]{true, false}) {
+            Mixed m = mixed(true);
+            if (!returnFirst) shortB(m, notice());
+            deliverA(m);
+            returnA(m, "DEFECTIVE");
+            if (returnFirst) shortB(m, notice());
+            assertThat(refunded(m)).isEqualTo(m.a().amount());
+            int requests = refunds(m.a().orderId()).size();
+            assertThatThrownBy(() -> shortB(m, notice())).isInstanceOf(BusinessException.class);
+            assertThatThrownBy(() -> giveBack(m.a(), 1, 0, 1, LocalDateTime.of(2026, 12, 7, 11, 30), LocalDate.of(2026, 12, 7))).isInstanceOf(BusinessException.class);
+            assertThat(refunds(m.a().orderId())).hasSize(requests);
+            assertThat(jdbc.queryForMap("SELECT PG_CANCELED_AMT, REFUNDABLE_AMT, REFUND_PENDING_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", m.a().paymentId()))
+                    .satisfies(x -> assertThat(List.of(l(x.get("PG_CANCELED_AMT")), l(x.get("REFUNDABLE_AMT")), l(x.get("REFUND_PENDING_AMT")))).containsExactly(m.a().amount(), 0L, 0L));
+        }
+    }
+
+    @Test
+    @DisplayName("결제사 취소가 한 번 실패한 뒤 다시 보냄 (STB-141): 배송비가 든 마지막 환불은 같은 취소번호로 한 번만 끝나고 합계는 낸 돈과 같다")
+    void feeRefundRetriedOnce(@Autowired com.shop.payment.pg.FakePgClient pg, @Autowired com.shop.payment.service.RefundProcessor processor) {
+        Mixed m = mixed(true);
+        deliverA(m);
+        returnA(m, "DEFECTIVE");
+        String cno = jdbc.queryForObject("SELECT PAYMENT_NO FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", String.class, m.a().paymentId()) + "-C002";
+        pg.prepareCancel(cno, r -> {
+            if (r.call() == 1) throw new com.shop.payment.pg.PgDeclinedException("PROVIDER_ERROR", "잠시 뒤 다시 시도");
+            return com.shop.payment.pg.FakePgClient.doneCancel(r, java.time.OffsetDateTime.now());
+        });
+        assertThat(shortB(m, notice()).done()).isTrue();
+        assertThat(refunded(m)).isEqualTo(m.a().amount());
+        assertThat(jdbc.queryForObject("SELECT PAYMENT_REFUND_PROCESS_STATUS_CD FROM PAY_PAYMENT_REFUND WHERE CANCEL_NO = ?", String.class, cno)).isEqualTo("FAILED");
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND SET NEXT_RETRY_AT = ? WHERE CANCEL_NO = ?", LocalDateTime.now(clock).minusSeconds(1), cno);
+        long id = jdbc.queryForObject("SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND WHERE CANCEL_NO = ?", Long.class, cno);
+        assertThat(processor.retryCancel(id)).isEqualTo(com.shop.payment.service.RefundProcessor.Result.COMPLETED);
+        processor.retryCancel(id);
+        assertThat(pg.cancelCalls(cno)).isEqualTo(2);
+        assertThat(refunded(m)).isEqualTo(m.a().amount());
+        assertThat(jdbc.queryForObject("SELECT PG_CANCELED_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Long.class, m.a().paymentId())).isEqualTo(m.a().amount());
     }
 
     @Test

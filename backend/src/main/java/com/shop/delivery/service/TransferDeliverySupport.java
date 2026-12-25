@@ -140,7 +140,7 @@ public class TransferDeliverySupport implements TransferOutcomeHandler {
             releaseIfSecured(r, now);
         }
         // ④ 결품 환불 요청 (키 = 결품 처리 키, PYC-156 A)
-        refunds.createOutOfStock(new OutOfStockRefund(it.shipmentRequestItemId, eventCnt, key, qty, applied.itemCanceled(), applied.orderAllCanceled()), now);
+        refunds.createOutOfStock(new OutOfStockRefund(it.shipmentRequestItemId, eventCnt, key, qty, applied.itemCanceled(), applied.deliveryFeeRefundable()), now);
     }
 
     /** 재고 입고 대기 요청의 남은 출고 줄에 입고 대기 확보가 없으면 출고 대기로 (DC-170 A) */
