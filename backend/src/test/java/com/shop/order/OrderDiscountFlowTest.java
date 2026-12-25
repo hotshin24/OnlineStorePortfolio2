@@ -1254,6 +1254,33 @@ class OrderDiscountFlowTest {
         paymentChecks();
     }
 
+    @Autowired com.shop.stat.mapper.StatMapper stats;
+
+    private Map<String, Long> todaySales() {
+        Map<String, Long> sum = new java.util.HashMap<>();
+        for (Map<String, Object> r : stats.calcSales(NOW.toLocalDate(), NOW.toLocalDate(), NOW.toLocalDate().plusDays(1).atStartOfDay()))
+            for (String c : List.of("PRODUCT_SALES_AMT", "PROMOTION_DISCOUNT_AMT", "PAYMENT_METHOD_DISCOUNT_AMT", "PAID_AMT", "GRADE_DISCOUNT_AMT", "COUPON_DISCOUNT_AMT", "DELIVERY_FEE_AMT")) sum.merge(c, l(r.get(c)), Long::sum);
+        return sum;
+    }
+
+    @Test
+    @DisplayName("매출 통계: 즉시 할인과 결제 수단 할인을 함께 받은 주문은 두 할인을 따로 한 번씩 세고, 판매가에서 할인을 모두 뺀 값이 결제 금액과 같다")
+    void paymentMethodInSalesStatistics() {
+        policy(104, 5_000, null, 0, "Y", 2);
+        payPolicy(10_000, null, 0, "Y", SHINHAN);
+        Map<String, Long> before = todaySales();
+        Quote q = quoteBy(3, List.of(line(4, 1, null)), null, SHINHAN);
+        assertThat(q.paymentMethodDiscountAmt()).isEqualTo(10_000);
+        long id = orderBy(3, List.of(line(4, 1, null)), null, SHINHAN, q.paymentAmt());
+        pay(3, id);
+        Map<String, Long> after = todaySales();
+        after.replaceAll((c, v) -> v - before.getOrDefault(c, 0L));
+        assertThat(after.get("PROMOTION_DISCOUNT_AMT")).isEqualTo(5_000);
+        assertThat(after.get("PAYMENT_METHOD_DISCOUNT_AMT")).isEqualTo(10_000);
+        assertThat(after.get("PAID_AMT")).isEqualTo(l(row(id).get("PAYMENT_AMT")));
+        assertThat(after.get("PRODUCT_SALES_AMT") - after.get("GRADE_DISCOUNT_AMT") - after.get("COUPON_DISCOUNT_AMT") - 15_000 + after.get("DELIVERY_FEE_AMT")).isEqualTo(after.get("PAID_AMT"));
+    }
+
     @Test
     @DisplayName("승인 전에 다른 카드인 것을 알면 PG에 승인을 요청하지 않고, 그 주문은 맞는 카드로 다시 낼 수 있다")
     void wrongCardBeforeApproval() {
