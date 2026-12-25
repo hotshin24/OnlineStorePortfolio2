@@ -57,9 +57,10 @@ public class ProductSearch {
      * @param categories 지금 상품이 있는 분류: 경로 → 이름
      * @param notApplied 고객이 말했지만 적용하지 못한 조건의 이름
      * @param withoutPrice 가격 조건만 뺐을 때의 수. 가격 조건이 없거나 다 읽지 못했으면 null
+     * @param removed 고객이 빼 달라고 해서 이번에 뺀 조건 (조건철회-1 A)
      */
-    public record Result(SearchState state, List<Condition> relaxed, int total, int remaining, List<Hit> hits, boolean exact, int soldOut, List<Hit> soldOutHits, List<Option> options, Map<String, String> categories, List<String> notApplied, Integer withoutPrice) {
-        public Result telling(List<String> notes) { return new Result(state, relaxed, total, remaining, hits, exact, soldOut, soldOutHits, options, categories, List.copyOf(notes), withoutPrice); }
+    public record Result(SearchState state, List<Condition> relaxed, int total, int remaining, List<Hit> hits, boolean exact, int soldOut, List<Hit> soldOutHits, List<Option> options, Map<String, String> categories, List<String> notApplied, Integer withoutPrice, List<Condition> removed) {
+        public Result telling(List<String> notes, List<Condition> gone) { return new Result(state, relaxed, total, remaining, hits, exact, soldOut, soldOutHits, options, categories, List.copyOf(notes), withoutPrice, List.copyOf(gone)); }
 
         /** 이 상품들을 보인 뒤에 남는 수 */
         public int remainingAfter(java.util.Collection<String> showing) {
@@ -109,7 +110,7 @@ public class ProductSearch {
         if (more) rows.removeIf(Hit::seen);
         else if (used.sort() == Sort.MATCH) rows.sort(Comparator.comparing(Hit::seen).thenComparing(Hit::liningOnly));   // 정렬을 골랐으면 그 차례를 지킨다
         return new Result(used, List.copyOf(relaxed), all.size(), remaining, List.copyOf(rows.subList(0, Math.min(limit, rows.size()))), !read.cut, sold.size(),
-                withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), options(read, used, all.isEmpty(), remove, change), categories(), List.of(), withoutPrice(read, used));
+                withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), options(read, used, all.isEmpty(), remove, change), categories(), List.of(), withoutPrice(read, used), List.of());
     }
 
     private static Integer withoutPrice(Read read, SearchState s) {

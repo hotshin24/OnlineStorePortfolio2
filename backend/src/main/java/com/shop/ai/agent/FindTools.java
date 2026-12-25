@@ -85,7 +85,7 @@ class FindTools {
     AiTool find() {
         return new AiTool("find_products", "Search products that can be bought now. Give only what the shopper just added or changed; earlier filters stay on. Lists use commas and mean any of them. "
                 + "\"under X\" is priceBelow, \"up to X\" is maxPrice. The rows are the first candidates, not all matches: totalCount is the number of matches. "
-                + "Filters are required unless named in prefer; only preferred ones are dropped when nothing matches, and \"relaxed\" names them. You cannot drop a required filter: name it in askToRemove and the shopper gets a button. \"notApplied\" lists changes that were not made because the shopper did not say them; the shopper gets a button for those too. \"cannotFilterBy\" names what the shopper asked for that this search cannot check; do not claim it",
+                + "Filters are required unless named in prefer; only preferred ones are dropped when nothing matches, and \"relaxed\" names them. \"removedByShopper\" names filters the server dropped because the shopper asked. You cannot drop a required filter yourself: name it in askToRemove and the shopper gets a button. \"notApplied\" lists changes that were not made because the shopper did not say them; the shopper gets a button for those too. \"cannotFilterBy\" names what the shopper asked for that this search cannot check; do not claim it",
                 List.of(Param.no("categories", "1-3 keys from [Categories], e.g. ACC/HAT,ACC/SCARF", false, some("[A-Z_]{2,30}(?:/[A-Z_]{2,30}){0,2}", 3)),
                         Param.code("gender", "MALE for men, FEMALE for women. Omit if not asked", false, Set.of("MALE", "FEMALE")).notKept(),
                         Param.number("minPrice", "At least, in won", false, 0, WON).notKept(), Param.number("maxPrice", "At most, in won (this price included)", false, 0, WON).notKept(), Param.number("priceBelow", "Less than, in won (this price not included)", false, 1, WON).notKept(),
@@ -127,12 +127,20 @@ class FindTools {
         SearchState s = c.talk().state() instanceof SearchState x ? x : SearchState.EMPTY;
         for (Change x : earlier(c)) s = s.set(x.kind, x.values, x.must, Source.MESSAGE);
         Stated stated = said.stated();
+        List<Condition> gone = new ArrayList<>();
+        for (Kind k : READ) {   // 고객이 또렷이 빼 달라고 한 조건만 바로 뺀다. 모델의 인자로는 빼지 않는다 (조건철회-1 A)
+            List<String> out = stated.removed(k, s.values(k));
+            for (String v : out) {
+                s.conditions().stream().filter(x -> x.kind() == k && x.value().equals(v)).forEach(gone::add);
+                s = s.remove(k, v);
+            }
+        }
         List<Change> accepted = new ArrayList<>();
         List<Condition> asked = new ArrayList<>();
         List<String> notApplied = new ArrayList<>(), dropped = new ArrayList<>();
         try {
             for (Change x : kept(wanted(c, soft), stated, s, !said.prefers())) {
-                boolean required = s.required(x.kind), told = x.read && !required || told(said, x, s) && !(x.kind.alwaysMust() && stated.denied(x.kind, x.values.getFirst()));
+                boolean required = s.required(x.kind), told = x.read && !required || stated.replaces(x.kind, s.values(x.kind), x.values) || told(said, x, s) && !(x.kind.alwaysMust() && stated.denied(x.kind, x.values.getFirst()));
                 if (required && x.values.size() == s.values(x.kind).size() && s.values(x.kind).containsAll(x.values)) continue;   // 이미 그 조건이다
                 boolean must = required || x.must && told;
                 SearchState next = s.set(x.kind, x.values, must, told ? Source.MESSAGE : Source.SUGGESTED);
@@ -152,7 +160,8 @@ class FindTools {
             }
             for (Kind k : READ) {   // 뜻이 갈리는 말은 넣지 않고 묻는다
                 SearchState now = s;
-                if (stated.unclear(k).isEmpty() || now.has(k) || k == Kind.MAX_PRICE && (now.has(Kind.PRICE_BELOW) || now.has(Kind.MIN_PRICE)) || asked.stream().anyMatch(a -> a.kind() == k)) continue;
+                List<String> prices = Stream.of(Kind.MIN_PRICE, Kind.MAX_PRICE, Kind.PRICE_BELOW).flatMap(p -> now.values(p).stream()).toList();
+                if (stated.unclear(k).isEmpty() || (k == Kind.MAX_PRICE ? prices.containsAll(stated.unclear(k)) : now.has(k)) || asked.stream().anyMatch(a -> a.kind() == k)) continue;
                 stated.unclear(k).forEach(v -> asked.add(new Condition(k, v, true)));
             }
         } catch (IllegalArgumentException e) {
@@ -169,8 +178,10 @@ class FindTools {
 
         SearchState state = s;
         List<Kind> remove = list(c, "askToRemove").stream().map(Kind::valueOf).map(k -> k == Kind.MAX_PRICE && !state.has(k) ? Kind.PRICE_BELOW : k).toList();
+        remove = new ArrayList<>(remove);
+        for (Kind k : READ) if (state.has(k) && !remove.contains(k) && asked.stream().noneMatch(a -> a.kind() == k) && stated.takesBack(k, state.values(k))) remove.add(k);   // 거두는 말을 모델이 알아듣지 못해도 말없이 남기지 않는다 (AI-104 B: 누르는 것이 동의다)
         Result r = search.search(s, c.code("more") != null, c.code("soldOut") != null && said.soldOut(), ProductSearch.CANDIDATES, remove, asked);
-        r = r.telling(stated.notes(r.state(), r.categories()));
+        r = r.telling(stated.notes(r.state(), r.categories()), gone);
         List<Map<String, Object>> rows = Stream.concat(r.hits().stream().map(h -> line(h, h.liningOnly() ? "the material is only in the lining" : h.seen() ? "already shown" : null)),
                 r.soldOutHits().stream().limit(SOLD_OUT).map(h -> line(h, "sold out"))).toList();
         Map<String, Object> summary = row("totalCount", r.total(), "remainingCount", r.remaining(), "candidateCount", r.hits().size(), "soldOutCount", r.soldOut());
@@ -181,6 +192,7 @@ class FindTools {
         Map<String, Object> used = new LinkedHashMap<>();
         r.state().conditions().forEach(x -> used.merge(x.kind().name() + (x.must() ? "" : " (preferred)"), x.value(), (a, b) -> a + "," + b));
         used.put("sort", r.state().sort().name());
+        if (!gone.isEmpty()) used.put("removedByShopper", String.join(", ", gone.stream().map(x -> x.kind() + "=" + x.value()).toList()));
         if (!r.notApplied().isEmpty()) used.put("cannotFilterBy", String.join(", ", r.notApplied()));
         return new Rows(rows, r.total() + r.soldOutHits().size(), summary, used, new SearchAnswer.Turn(r));
     }
@@ -194,6 +206,8 @@ class FindTools {
         for (Change x : given) {
             List<String> told = stated.values(x.kind);
             boolean price = x.kind.alwaysMust() || x.kind == Kind.MIN_PRICE;
+            if (price && stated.denied(x.kind, x.values.getFirst())) continue;   // "30만 원짜리 말고"의 30만 원
+            if (!stated.removed(x.kind, x.values).isEmpty()) continue;   // 빼 달라고 한 것을 모델이 다시 넣었다
             if (!price && !s.required(x.kind) && x.values.stream().anyMatch(v -> stated.denied(x.kind, v))) continue;
             if (x.kind.alwaysMust()) {
                 String cap = !stated.values(Kind.MAX_PRICE).isEmpty() ? stated.values(Kind.MAX_PRICE).getFirst() : !stated.values(Kind.PRICE_BELOW).isEmpty() ? stated.values(Kind.PRICE_BELOW).getFirst() : null;

@@ -217,6 +217,39 @@ class FindToolsTest {
     }
 
     @Test
+    @DisplayName("조건철회-1 A: 또렷이 빼 달라고 한 조건만 바로 빼고 무엇을 뺐는지 답에 적는다. 모델이 알아듣지 못해도 된다")
+    void removes() {
+        SearchState s = SearchState.EMPTY.set(Kind.MAX_PRICE, List.of("250000"), true).set(Kind.COLOR, List.of("BLACK"), true).set(Kind.SIZE, List.of("M"), true);
+        for (Object[] t : new Object[][]{{"가격은 상관없어요", "MAX_PRICE"}, {"price doesn't matter anymore", "MAX_PRICE"}, {"forget the budget", "MAX_PRICE"}, {"예산 조건 빼고 다시 찾아 주세요", "MAX_PRICE"}, {"사이즈 조건은 빼 주세요", "SIZE"}, {"size doesn't matter", "SIZE"}, {"can you remove the size filter?", "SIZE"}, {"사이즈 필터 좀 빼 줄래요?", "SIZE"}, {"색은 아무거나 괜찮아요", "COLOR"}, {"any color is fine", "COLOR"}, {"검정 아니어도 돼요", "COLOR"}, {"it doesn't have to be black", "COLOR"}})
+            for (Rows r : List.of(run(s, (String) t[0]), run(s, (String) t[0], "sort", "NEW"), run(s, (String) t[0], "colors", "BLACK", "maxPrice", 250_000, "sizes", "M"))) {
+                SearchAnswer.Search a = answer("{\"text\":\"Ok.\"}", r).search();
+                assertThat(a.removed()).as((String) t[0]).extracting(x -> x.kind().name()).containsExactly((String) t[1]);
+                assertThat(a.conditions()).as((String) t[0]).extracting(x -> x.kind().name()).containsExactlyInAnyOrderElementsOf(java.util.stream.Stream.of("MAX_PRICE", "COLOR", "SIZE").filter(k -> !k.equals(t[1])).toList());
+            }
+        assertThat(answer("{\"text\":\"Ok.\"}", run(s, "가격이랑 상관없이... 사이즈는 상관없고 색도 상관없어요")).search().removed()).extracting(x -> x.kind().name()).contains("SIZE", "COLOR");
+        SearchState two = SearchState.EMPTY.set(Kind.COLOR, List.of("BLACK", "NAVY"), true);
+        assertThat(run(two, "검정 아니어도 돼요").conditions()).as("그 값만").containsEntry("COLOR", "NAVY");
+    }
+
+    @Test
+    @DisplayName("조건철회-1 A: 남의 말, 부정문, 물음, 모델의 인자만으로는 빼지 않는다. 뜻이 갈리면 묻고, 새 값을 함께 말하면 그 값으로 바꾼다")
+    void keeps() {
+        SearchState s = SearchState.EMPTY.set(Kind.MAX_PRICE, List.of("250000"), true).set(Kind.COLOR, List.of("BLACK"), true).set(Kind.SIZE, List.of("M"), true);
+        for (String said : List.of("친구가 가격은 상관없대", "my friend says price doesn't matter", "가격 조건을 빼면 몇 개야?", "how many are there if I drop the budget?", "가격 조건은 빼지 마세요", "don't remove the size filter", "사이즈 빼고는 마음에 들어요", "조건 하나 빼 줘", "검정은 빼 주세요", "show me nicer ones", "남편은 사이즈 상관없다고 했어요")) {
+            Rows r = run(s, said, "askToRemove", "COLOR,SIZE,MAX_PRICE");
+            assertThat(r.conditions()).as(said).containsEntry("COLOR", "BLACK").containsEntry("MAX_PRICE", "250000").containsEntry("SIZE", "M").doesNotContainKey("removedByShopper");
+        }
+        for (String said : List.of("가격 조건을 빼면 몇 개야?", "how many are there if I drop the budget?")) assertThat(answer("{\"text\":\"Ok.\"}", run(s, said)).choices().options()).as(said).extracting(SearchAnswer.Button::label).containsExactly("Any price");
+        assertThat(answer("{\"text\":\"Ok.\"}", run(s, "검정은 빼 주세요")).choices().options()).extracting(SearchAnswer.Button::label).containsExactly("Any color");
+        assertThat(answer("{\"text\":\"Ok.\"}", run(s, "조건 하나 빼 줘")).choices().options()).hasSize(3);
+        for (String said : List.of("친구가 가격은 상관없대", "가격 조건은 빼지 마세요", "show me more")) assertThat(answer("{\"text\":\"Ok.\"}", run(s, said)).choices()).as(said).isNull();
+        for (String said : List.of("검정 빼고 네이비로 보여주세요", "forget black, make it navy", "색은 상관없... 아니 네이비로")) assertThat(run(s, said).conditions()).as(said).containsEntry("COLOR", "NAVY");
+        assertThat(run(s, "forget the budget, up to 5,000,000 won now").conditions()).containsEntry("MAX_PRICE", "5000000");
+        assertThat(answer("{\"text\":\"Ok.\"}", run(s, "300,000 won is fine now")).choices().options()).as("예산을 올리는 말인지 확실하지 않으면 묻는다").extracting(SearchAnswer.Button::label).containsExactly("Up to ₩300,000");
+        assertThat(run(SearchState.EMPTY, "코트요, 30만 원짜리 말고", "maxPrice", 300_000).conditions()).doesNotContainKey("MAX_PRICE");
+    }
+
+    @Test
     @DisplayName("사진조건-1 A: 조건의 출처는 서버가 정한다. 글이 사진보다 먼저고, 글에 없는 종류와 색만 사진에서 온다")
     void sources() {
         java.util.function.Function<SearchState, Map<Kind, SearchState.Source>> of = s -> s.conditions().stream().collect(java.util.stream.Collectors.toMap(SearchState.Condition::kind, SearchState.Condition::source, (a, b) -> a));
@@ -296,10 +329,10 @@ class FindToolsTest {
     }
 
     @Test
-    @DisplayName("필수 조건을 빼 달라고 하면 풀지 않고 건수와 단추로 묻는다. 모델의 질문은 우리 값인 단추가 둘 이상일 때만")
+    @DisplayName("필수 조건을 뺄지 뜻이 갈리면 풀지 않고 건수와 단추로 묻는다. 모델의 질문은 우리 값인 단추가 둘 이상일 때만")
     void askToRemove() {
         SearchState s = SearchState.EMPTY.set(Kind.COLOR, List.of("BLACK"), true);
-        Rows r = run(s, "any color is fine", "askToRemove", "COLOR");
+        Rows r = run(s, "what if I drop the color?", "askToRemove", "COLOR");   // 또렷이 빼 달라는 말은 removes()가 본다 (조건철회-1 A)
         assertThat(r.conditions()).containsEntry("COLOR", "BLACK");
         assertThat(answer("{\"text\":\"Sure.\"}", r).choices().options()).singleElement().satisfies(b -> { assertThat(b.op()).isEqualTo("REMOVE"); assertThat(b.count()).isEqualTo(6); });
         Rows wide = run(SearchState.EMPTY, "");
