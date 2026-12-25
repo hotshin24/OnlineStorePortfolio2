@@ -36,7 +36,7 @@ class SanctionIndependentTest {
     static class Moving extends Clock {
         volatile Instant at;
         void set(LocalDateTime t) { at = t.atZone(ZoneId.of("Asia/Seoul")).toInstant(); }
-        LocalDateTime now() { return LocalDateTime.ofInstant(at, ZoneId.of("Asia/Seoul")); }
+        LocalDateTime now() { return LocalDateTime.ofInstant(instant(), ZoneId.of("Asia/Seoul")); }
         @Override public ZoneId getZone() { return ZoneId.of("Asia/Seoul"); }
         @Override public Clock withZone(ZoneId z) { return this; }
         volatile boolean ticking;
@@ -218,6 +218,7 @@ class SanctionIndependentTest {
     void storm() throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(6);
         clock.ticking = true;
+        List<String> wrong = new ArrayList<>();
         try {
             for (int round = 0; round < 12; round++) {
                 clean();
@@ -252,6 +253,10 @@ class SanctionIndependentTest {
                 }
                 for (Future<?> f : fs) f.get(60, TimeUnit.SECONDS);
                 assertThat(bad).as(round + "번째").isEmpty();
+                // 정리 작업을 한 번 더 돌리기 전에 본다. 기간은 모두 하루 이상이라 이 사이에 시작하거나 끝나는 제재는 없다
+                LocalDateTime end = clock.now();
+                boolean should = mapper.findByMember(M).stream().anyMatch(s -> s.restrictionTypeCd.equals("ACCOUNT_SUSPENSION") && s.rule().effectiveAt(end));
+                if (!status().equals(should ? "SUSPENDED" : "ACTIVE")) wrong.add(round + "번째: 유효한 전체 정지 " + should + ", 회원 상태 " + status());
                 service.sync(M);
                 boolean suspended = false;
                 for (SanctionRow s : mapper.findByMember(M)) {
@@ -264,6 +269,29 @@ class SanctionIndependentTest {
                 assertThat(status()).isEqualTo(suspended ? "SUSPENDED" : "ACTIVE");
                 for (String rule : SanctionChecks.RULES) assertThat(checks.sample(rule, 5)).as(round + " " + rule).isEmpty();
             }
+            assertThat(wrong).as("정지와 회원 상태가 어긋난 회차").isEmpty();
         } finally { clock.ticking = false; pool.shutdownNow(); }
+    }
+
+    @Autowired org.springframework.transaction.PlatformTransactionManager s23Tx;
+
+    @Test
+    @DisplayName("[23] 정리 작업이 회원 행을 기다리는 사이에 전체 정지가 승인되면, 기다리던 정리 작업이 그 정지를 풀지 않는다")
+    void syncWaitingWhileSuspended() throws Exception {
+        clean();
+        long id = ask(ADMINS[0], "ACCOUNT_SUSPENSION", null, clock.now().plusDays(5), null).sanctionId();
+        ExecutorService one = Executors.newSingleThreadExecutor();
+        clock.ticking = true;
+        try {
+            Future<Integer> f = new org.springframework.transaction.support.TransactionTemplate(s23Tx).execute(t -> {
+                jdbc.queryForObject("SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = ? FOR UPDATE", String.class, M);
+                Future<Integer> g = one.submit(() -> service.sync(M));      // 시각을 읽고 회원 행을 기다린다
+                try { Thread.sleep(1500); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                as(ADMINS[1], () -> service.approve(id, mapper.findByMember(M).getFirst().rowVer, ADMINS[1]));
+                return g;
+            });
+            f.get(30, TimeUnit.SECONDS);
+            assertThat(status()).isEqualTo("SUSPENDED");
+        } finally { clock.ticking = false; one.shutdownNow(); }
     }
 }
