@@ -28,10 +28,10 @@ public final class SearchAnswer {
      * @param notApplied     고객이 말했지만 적용하지 못한 조건의 이름 (STB-159). 앞서 저장한 답에는 없어 null이면 빈 목록
      * @param withoutPriceCount 가격 조건만 뺐을 때의 totalCount. 가격 조건이 없거나 exact가 false면 null
      * @param removed 고객이 빼 달라고 해서 이번에 뺀 조건 (조건철회-1 A). 지금 적용 중인 것은 conditions
-     * @param waived  앞의 말까지 고객이 빼 달라고 한 종류. 화면에는 쓰지 않는다
+     * @param waived  앞의 말까지 고객이 빼 달라고 한 종류와 싫다고 한 값. 화면에는 쓰지 않는다
      */
     public record Search(List<Cond> conditions, List<Cond> relaxed, List<String> shown, List<String> last, List<String> excluded, SearchState.Sort sort,
-                         Integer totalCount, Integer remainingCount, Integer candidateCount, Boolean exact, Integer soldOutCount, List<String> notApplied, Integer withoutPriceCount, List<Cond> removed, List<Kind> waived) {
+                         Integer totalCount, Integer remainingCount, Integer candidateCount, Boolean exact, Integer soldOutCount, List<String> notApplied, Integer withoutPriceCount, List<Cond> removed, List<String> waived) {
         public Search {
             if (notApplied == null) notApplied = List.of();
             if (removed == null) removed = List.of();

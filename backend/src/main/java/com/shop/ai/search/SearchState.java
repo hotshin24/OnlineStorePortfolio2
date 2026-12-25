@@ -19,9 +19,9 @@ import java.util.regex.Pattern;
  * @param shown      이 대화에서 보인 품번
  * @param last       방금 보인 품번, 화면의 차례대로 ("두 번째 거")
  * @param excluded   고객이 싫다고 한 품번
- * @param waived     고객이 빼 달라고 한 종류 (조건철회-1 A). 고객이 다시 말하기 전에는 모델의 짐작으로 되살리지 않는다
+ * @param waived     고객이 빼 달라고 한 종류("COLOR")와 싫다고 한 값("COLOR=BLACK") (조건철회-1 A). 고객이 다시 말하기 전에는 모델의 짐작으로 되살리지 않는다
  */
-public record SearchState(List<Condition> conditions, List<String> shown, List<String> last, List<String> excluded, Sort sort, List<Kind> waived) {
+public record SearchState(List<Condition> conditions, List<String> shown, List<String> last, List<String> excluded, Sort sort, List<String> waived) {
 
     public SearchState(List<Condition> conditions, List<String> shown, List<String> last, List<String> excluded, Sort sort) { this(conditions, shown, last, excluded, sort, List.of()); }
 
@@ -107,7 +107,7 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
         next.removeIf(c -> c.kind == kind || kind.alwaysMust() && c.kind.alwaysMust());
         if (kind == Kind.CATEGORY && has(Kind.CATEGORY) && !tops(values(Kind.CATEGORY)).containsAll(tops(values))) next.removeIf(c -> c.kind == Kind.SIZE);
         new LinkedHashSet<>(values).forEach(v -> next.add(new Condition(kind, v, must, source)));
-        List<Kind> waived = source == Source.SUGGESTED ? this.waived : this.waived.stream().filter(k -> k != kind && !(kind.price() && k.price())).toList();
+        List<String> waived = source == Source.SUGGESTED ? this.waived : this.waived.stream().filter(w -> !w.equals(kind.name()) && !(kind.price() && w.contains("PRICE")) && !(w.startsWith(kind + "=") && values.contains(w.substring(w.indexOf('=') + 1)))).toList();
         SearchState s = new SearchState(next, shown, last, excluded, sort, waived);
         BigDecimal min = s.price(Kind.MIN_PRICE), max = s.price(Kind.MAX_PRICE) != null ? s.price(Kind.MAX_PRICE) : s.price(Kind.PRICE_BELOW);
         if (min != null && max != null && min.compareTo(max) > 0) {   // 새로 말한 쪽을 남긴다
@@ -133,12 +133,21 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
 
     /** 고객이 이 종류를 빼 달라고 했다 */
     public SearchState waive(Kind kind) {
-        List<Kind> all = new ArrayList<>(waived);
-        all.add(kind);
+        return waive(kind.name());
+    }
+
+    /** 고객이 이 값을 싫다고 했다 */
+    public SearchState refuse(Kind kind, String value) { return waive(kind + "=" + value); }
+
+    private SearchState waive(String what) {
+        List<String> all = new ArrayList<>(waived);
+        all.add(what);
         return new SearchState(conditions, shown, last, excluded, sort, all);
     }
 
-    public boolean waived(Kind kind) { return waived.contains(kind) || kind.price() && waived.stream().anyMatch(Kind::price); }
+    public boolean waived(Kind kind) { return waived.contains(kind.name()) || kind.price() && waived.stream().anyMatch(w -> w.contains("PRICE") && !w.contains("=")); }
+
+    public boolean refused(Kind kind, String value) { return waived.contains(kind + "=" + value); }
 
     public SearchState show(Collection<String> styleNos) {
         List<String> all = new ArrayList<>(shown);

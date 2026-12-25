@@ -136,6 +136,7 @@ class FindTools {
             }
             if (!out.isEmpty() && !s.has(k)) s = s.waive(k);
         }
+        for (Kind k : READ) for (String v : stated.refused(k)) s = s.refuse(k, v);
         List<Change> accepted = new ArrayList<>();
         List<Condition> asked = new ArrayList<>();
         List<String> notApplied = new ArrayList<>(), dropped = new ArrayList<>();
@@ -208,13 +209,17 @@ class FindTools {
     /** 모델이 준 조건을 고객의 글과 맞춘다: 빠뜨린 것은 넣고, 말한 것과 다른 값은 말한 것으로 바꾸고, 싫다고 한 값은 버린다 */
     private static List<Change> kept(List<Change> given, Stated stated, SearchState s, boolean must) {
         List<Change> out = new ArrayList<>();
-        for (Change x : given) {
+        for (Change g : given) {
+            List<String> ok = g.values.stream().filter(v -> s.required(g.kind) || !s.refused(g.kind, v) || stated.told(g.kind, List.of(v)) && !stated.denied(g.kind, v)).toList();   // 싫다고 한 값을 모델이 다시 넣었다
+            if (ok.isEmpty()) continue;
+            Change x = ok.size() == g.values.size() ? g : new Change(g.kind, ok, g.must);
+            if (x.kind == Kind.GENDER && stated.unclear(Kind.GENDER).size() > 1) continue;   // 남녀를 함께 말했다. 한쪽으로 좁히지 않고 묻는다
             List<String> told = stated.values(x.kind);
             boolean price = x.kind.alwaysMust() || x.kind == Kind.MIN_PRICE;
             if (price && stated.denied(x.kind, x.values.getFirst())) continue;   // "30만 원짜리 말고"의 30만 원
             if (s.waived(x.kind) && !stated.told(x.kind, x.values)) continue;   // 앞에서 빼 달라고 한 종류를 모델이 다시 넣었다
             if (!stated.removed(x.kind, x.values).isEmpty()) continue;   // 빼 달라고 한 것을 모델이 다시 넣었다
-            if (!price && !s.required(x.kind) && x.values.stream().anyMatch(v -> stated.denied(x.kind, v))) continue;
+            if (!price && !s.required(x.kind) && x.values.stream().anyMatch(v -> stated.denied(x.kind, v) || stated.doubted(x.kind, v))) continue;
             if (x.kind.alwaysMust()) {
                 String cap = !stated.values(Kind.MAX_PRICE).isEmpty() ? stated.values(Kind.MAX_PRICE).getFirst() : !stated.values(Kind.PRICE_BELOW).isEmpty() ? stated.values(Kind.PRICE_BELOW).getFirst() : null;
                 if (cap != null && (!cap.equals(x.values.getFirst()) || stated.values(x.kind).isEmpty())) continue;   // "미만"을 "이하"로 넣은 것도 고객의 말로 바꾼다
