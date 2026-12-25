@@ -541,6 +541,7 @@ CODES = {
   ('SCM_PURCHASE_ORDER', '발주', 'Purchase Order', '발주 상태 (생산·소싱 WC-216 A). 보관: 원래 행과 같이 (SY-67 A). 4차'),
   ('SCM_SUPPLIER_PAYMENT', '협력사 지급 건', 'Supplier Payment', '지급 상태 (생산·소싱 WC-241 A). 보관: 원래 행과 같이 (SY-67 A). 4차'),
   ('SCM_COLOR_SWATCH', '기준 견본', 'Color Reference Swatch', '견본 상태 (생산·소싱 WC-249 A). 보관: 원래 행과 같이 (SY-67 A). 4차'),
+  ('SCM_VENDOR_RETURN', '업체 반품', 'Vendor Return', '업체 반품 상태 (생산·소싱 WC-411 A). 보관: 원래 행과 같이 (SY-67 A와 같은 기준). 4차'),
   ('SCM_RECEIPT', '창고 입고 작업', 'Warehouse Receipt', '입고 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_RECEIPT_INSPECTION', '창고 입고 검수 작업', 'Receipt Inspection', '검수 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_RELOCATION', '창고 선반 이동 작업', 'Relocation Work', '선반 이동 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
@@ -678,8 +679,8 @@ DCT_LATE = [
 # 프로모션 할인 정책의 시작 뒤 바꿀 수 있는 항목 6개 (2026-12-06 SY-53 A, 프로모션 PM-37 A·PM-47 A, 2차): 번호는 늦은 블록 3(103161~, SY-54 A)
 DCT_LATE3 = [
  ('PRM_DISCOUNT_POLICY', 'POLICY_END_AT', '할인 정책 · 정책 종료 일시', 'Discount Policy · Policy End At', 'VALUE', '프로모션 PM-37 A, SY-53 A'),
- ('PRM_DISCOUNT_POLICY', 'MAX_ISSUE_QTY', '할인 정책 · 최대 발급 수량', 'Discount Policy · Max Issue Quantity', 'VALUE', '프로모션 PM-34 A·PM-37 A, SY-53 A'),
- ('PRM_DISCOUNT_POLICY', 'BUDGET_AMT', '할인 정책 · 예산 금액', 'Discount Policy · Budget Amount', 'VALUE', '프로모션 PM-36 B·PM-37 A, SY-53 A'),
+ ('PRM_DISCOUNT_POLICY_RULE', 'MAX_ISSUE_QTY', '할인 정책 · 최대 발급 수량', 'Discount Policy · Max Issue Quantity', 'VALUE', '프로모션 PM-34 A·PM-37 A, SY-53 A, 칸이 적용 규칙으로 옮겨짐 PM-154 A·PM-160 A'),
+ ('PRM_DISCOUNT_POLICY_RULE', 'BUDGET_AMT', '할인 정책 · 예산 금액', 'Discount Policy · Budget Amount', 'VALUE', '프로모션 PM-36 B·PM-37 A, SY-53 A, 칸이 적용 규칙으로 옮겨짐 PM-154 A·PM-160 A'),
  ('PRM_DISCOUNT_POLICY', 'USE_YN', '할인 정책 · 사용 여부', 'Discount Policy · Use Flag', 'VALUE', '프로모션 PM-37 A·PM-39 A, SY-53 A'),
  ('PRM_DISCOUNT_POLICY', 'CUSTOMER_DISPLAY_NM', '할인 정책 · 고객 표시 이름', 'Discount Policy · Customer Display Name', 'VALUE', '프로모션 PM-47 A, SY-53 A'),
  ('PRM_DISCOUNT_POLICY', 'NOTICE_DESC', '할인 정책 · 유의 사항', 'Discount Policy · Notice', 'VALUE', '프로모션 PM-47 A, SY-53 A'),
@@ -831,7 +832,12 @@ DCT_LATE12 = [
  ('SYS_CODE_GROUP', 'CODE_GROUP_DESC', '공통코드 그룹 · 설명', 'Common Code Group · Description', 'VALUE', '공통 CM-20 A, SY-78 A'),
  ('SYS_CODE_GROUP', 'USE_YN', '공통코드 그룹 · 사용 여부', 'Common Code Group · In-Use Flag', 'VALUE', '공통 CM-20 A, SY-78 A'),
 ]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10 + DCT_LATE11 + DCT_LATE12
+# 임직원 연간 할인 한도의 수동 조정 2개 (2026-12-25, 확정설계_회원.md 1-15 "조정 4칸과 데이터 변경 로그", C-312 A). 번호는 늦은 블록 11의 LATE_VALS13 뒤 105234~
+DCT_LATE13 = [
+ ('MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT', 'ADJUSTED_LIMIT_AMT', '임직원 할인 한도 · 조정 금액', 'Employee Discount Limit · Adjusted Amount', 'VALUE', '회원 C-312 A'),
+ ('MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT', 'LIMIT_ADJUST_REASON_CD', '임직원 할인 한도 · 조정 사유', 'Employee Discount Limit · Adjustment Reason', 'VALUE', '회원 C-312 A'),
+]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10 + DCT_LATE11 + DCT_LATE12 + DCT_LATE13
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),
@@ -892,6 +898,7 @@ LATE_VALS10 = ([('EXTERNAL_VENDOR_TYPE', c) for c in ('PRODUCTION_SUPPLIER', 'FO
 _WMS_ST = ('SCM_RECEIPT', 'SCM_RECEIPT_INSPECTION', 'SCM_RELOCATION', 'SCM_STOCKTAKE', 'SCM_DISPOSAL_WORK', 'SCM_SET_WORK')
 LATE_VALS11 = [('STATUS_HIST_TARGET', t) for t in _WMS_ST]
 LATE_VALS13 = [('STATUS_HIST_TARGET', 'PRM_CAMPAIGN'), ('RETIRED_KEY_TYPE', 'CAMPAIGN_NO'), ('RETIRED_KEY_TYPE', 'COUPON_PACK_NO')]  # 2026-12-25 마케팅·전시 2차 확정 (PM-170 A, PM-181 A): 105231~105240
+LATE_VALS14 = [('STATUS_HIST_TARGET', 'SCM_VENDOR_RETURN')]  # 2026-12-25 WC-411 A: 늦은 블록 12 (105901~105940)
 LATE_VALS12 = [('ADMIN_ACTION_TYPE', 'DATA_EXPORT')]  # 2026-12-15 구현 IM-509 A 넘김: 늦은 블록 9에서 데이터 변경 대상 DCT_LATE10 뒤(104698)
 
 # 차수 (SY-25 A, SY-27 A)
@@ -934,3 +941,4 @@ CONFIRM = [
  ('보유 사유 값 [닫힘]', '2026-12-13 닫음 (확인 목록 1차 잔여 정리, 상품 PC-350 경위): 회원 그룹 `PII_RETENTION_REASON` 재사용으로 정함(SY-13 A). 원래 내용: 분리 보관 행의 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(1007, 주문·결제 값 포함)을 그대로 쓰고 정의서에는 참조 행 한 줄만 두었다. 휴면 행은 회원 원래 보유 사유를 따른다.', '`SYS_PII_ARCHIVE`'),
  ('테이블 이름', '13개 테이블 이름은 모두 후보다. `SYS_STATUS_HIST`·`SYS_RETIRED_KEY`·`SYS_PII_ARCHIVE`는 공통 결정에서 쓴 이름이다.', '전체'),
 ]
+CODE_PHASE.update({('TARGET_TABLE_NM', 'SCM_VENDOR_RETURN'): '4차'})  # WC-411 A

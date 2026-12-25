@@ -1,4 +1,4 @@
--- V131__code_scm_core.sql: 공통코드 그룹 24개, 값 95개, 사용 칸 53개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
+-- V131__code_scm_core.sql: 공통코드 그룹 24개, 값 96개, 사용 칸 53개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 위와 같음, 공통코드 CM-9 A·CM-13 A
 
@@ -130,7 +130,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (104144, 1855, 'PURCHASE_ORDER_STATUS', 'APPROVAL_PENDING', '결재 대기', 'Approval Pending', NULL, 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V131'),
 (104145, 1855, 'PURCHASE_ORDER_STATUS', 'CONFIRMED', '발주 확정', 'Confirmed', '발주서 발급, 입고 예정 생성', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V131'),
 (104146, 1855, 'PURCHASE_ORDER_STATUS', 'RECEIVED', '입고 완료', 'Received', '모든 라인 입고 + 취소 = 발주', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V131'),
-(104147, 1855, 'PURCHASE_ORDER_STATUS', 'CANCELED', '취소', 'Canceled', '확정 뒤면 사유 필수', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V131');
+(104289, 1855, 'PURCHASE_ORDER_STATUS', 'CANCELING', '취소 정산 중', 'Canceling', '취소를 받아 새 생산과 납품을 멈춤. 선급금이 반환되거나 승인된 상계로 0이 되면 취소로 끝남', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V131'),
+(104147, 1855, 'PURCHASE_ORDER_STATUS', 'CANCELED', '취소', 'Canceled', '확정 뒤면 사유 필수', 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V131');
 
 -- PRODUCTION_METHOD 기본 생산 방식
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
