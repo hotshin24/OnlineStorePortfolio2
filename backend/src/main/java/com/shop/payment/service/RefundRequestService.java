@@ -74,6 +74,18 @@ public class RefundRequestService {
     @Transactional(readOnly = true)
     public java.util.List<RefundState> missingRefunds(long waybillId) { return mapper.findRefundStates("MISSING\\_REFUND:" + waybillId + ":%", null); }
 
+    /** 요청 키로 확인한 처리 상태. stateCd: NONE 저장된 것이 없음 / NO_REFUND 저장됐고 돌려줄 금액이 0원 / 그 밖은 RefundState와 같음 */
+    public record RefundStatus(String stateCd, boolean saved, Long refundRequestId, Long refundAmt, String holdReasonCd) {}
+
+    /** saved = 환불 요청 행이 없을 때 원천(수량, 원장)으로 본 저장 여부 */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public RefundStatus status(String requestKey, boolean saved) {
+        RefundRequestRow r = mapper.findRefundByKey(requestKey);
+        if (r == null) return new RefundStatus(saved ? "NO_REFUND" : "NONE", saved, null, null, null);
+        RefundState s = state(r.refundRequestId);
+        return new RefundStatus(s.stateCd(), true, s.refundRequestId(), s.refundAmt(), s.holdReasonCd());
+    }
+
     @Transactional(readOnly = true)
     public RefundState state(long refundRequestId) { return mapper.findRefundStates(null, refundRequestId).stream().findFirst().orElse(null); }
 

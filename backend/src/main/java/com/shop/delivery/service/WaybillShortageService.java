@@ -71,13 +71,18 @@ public class WaybillShortageService {
                                LocalDate internalShipTargetDt, List<Long> shipmentRequestItemIds) {}
 
     /** 받지 못한 수량의 환불. expectedRefundAmt = 화면에서 확인한 환불 예정액 */
-    public record MissingRefundInput(long shipmentRequestItemId, int qty, long rowVer, long expectedRefundAmt, String evidenceDesc, CustomerRequest customerRequest) {}
+    public record MissingRefundInput(long shipmentRequestItemId, int qty, long rowVer, long expectedRefundAmt, String evidenceDesc, CustomerRequest customerRequest, String requestKey) {
+        public MissingRefundInput(long shipmentRequestItemId, int qty, long rowVer, long expectedRefundAmt, String evidenceDesc, CustomerRequest customerRequest) {
+            this(shipmentRequestItemId, qty, rowVer, expectedRefundAmt, evidenceDesc, customerRequest, null);
+        }
+    }
 
     /** 고객이 재발송 대신 환불을 요청한 근거: 접수 경로(PHONE, EMAIL), 접수 일시, 까닭 */
     public record CustomerRequest(String receiptChannelCd, LocalDateTime receivedAt, String reasonDesc) {}
 
     /** maxQty = 보낼 재고가 없어 바로 환불할 수 있는 수량, customerMaxQty = 고객이 환불을 요청했을 때의 최대, reshippableQty = 재고가 있어 재발송할 수 있는 수량. qty가 0이면 한도만 읽은 것 */
-    public record MissingRefundQuote(String itemNm, String colorNm, String sizeNm, int qty, int maxQty, int customerMaxQty, int reshippableQty, long refundAmt, long deliveryFeeAmt, long rowVer) {}
+    public record MissingRefundQuote(String itemNm, String colorNm, String sizeNm, int qty, int maxQty, int customerMaxQty, int reshippableQty, long refundAmt, long deliveryFeeAmt, long rowVer,
+                                     String requestKey) {}
 
     public record MissingRefundResult(long orderItemId, String orderItemStatusCd, int canceledQty, Long refundRequestId, long refundAmt, long deliveryFeeAmt) {}
 
@@ -387,7 +392,9 @@ public class WaybillShortageService {
         OrderShipmentOrder o = p.k().orders().get(l.orderId);
         List<OrderShipmentItem> items = p.k().items().get(l.orderId);
         // 키의 끝은 이 줄에서 환불한 수량의 누계라 같은 줄을 나눠 환불해도 겹치지 않는다
-        String key = "MISSING_REFUND:" + waybillId + ":" + l.shipmentRequestItemId + ":" + (l.canceledInsteadOfReshipmentQty + in.qty());
+        String key = missingKey(waybillId, l, in.qty());
+        if (in.requestKey() != null && !in.requestKey().equals(key))
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "확인한 뒤 이 상품이 다른 처리에서 바뀌었습니다. 다시 확인하세요.");
         orders.cancelMissing(o, items, l.orderItemId, in.qty(), l.shipmentRequestId, l.shipmentRequestItemId, key, in.qty() <= q.maxQty(), now);
         if (mapper.addCanceledInsteadOfReshipment(new ItemQtyChange(waybillId, l.shipmentRequestItemId, in.qty(), l.rowVer)) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "이 상품의 수량이 다른 처리에서 바뀌었습니다.");
@@ -423,12 +430,28 @@ public class WaybillShortageService {
         String item = (String) nm.get("STYLE_NM"), color = (String) nm.get("COLOR_DISPLAY_NM"), size = (String) nm.get("SIZE_NM");
         if (qty > max)
             throw new BusinessException(ErrorCode.MISSING_REFUND_NOT_ALLOWED, "환불할 수 있는 수량은 " + max + "입니다.", Map.of("maxQty", free, "customerMaxQty", max, "reshippableQty", stock));
-        if (qty == 0) return new MissingPlan(k, l, it, new MissingRefundQuote(item, color, size, 0, free, max, stock, 0, 0, l.rowVer));
+        if (qty == 0) return new MissingPlan(k, l, it, new MissingRefundQuote(item, color, size, 0, free, max, stock, 0, 0, l.rowVer, null));
         boolean canceled = it.canceledQty + qty == it.orderQty;
         boolean finished = it.canceledQty + it.returnedQty + qty == it.orderQty;
         boolean all = canceled && items.stream().allMatch(i -> i == it || "CANCELED".equals(i.orderItemStatusCd));
         MissingQuote m = refunds.quoteMissing(it.orderItemId, qty, finished, all);
-        return new MissingPlan(k, l, it, new MissingRefundQuote(item, color, size, qty, free, max, stock, m.refundAmt(), m.deliveryFeeAmt(), l.rowVer));
+        return new MissingPlan(k, l, it, new MissingRefundQuote(item, color, size, qty, free, max, stock, m.refundAmt(), m.deliveryFeeAmt(), l.rowVer, missingKey(waybillId, l, qty)));
+    }
+
+    private static String missingKey(long waybillId, WaybillShortageLine l, int qty) {
+        return "MISSING_REFUND:" + waybillId + ":" + l.shipmentRequestItemId + ":" + (l.canceledInsteadOfReshipmentQty + qty);
+    }
+
+    /**
+     * 저장의 답을 받지 못했을 때 요청 키로 확인한다 (환불 화면 조건 5). 저장이 가장 먼저 잡는 주문 행을 같이 잠가, 저장이 도는 중이면 끝난 다음의 답을 준다.
+     * 서버에 아직 닿지 않은 저장까지는 알 수 없다. 그때 다시 저장해도 행 버전이 두 번을 막는다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public RefundRequestService.RefundStatus missingRefundStatus(long waybillId, long shipmentRequestItemId, int cumulativeQty) {
+        new TreeSet<>(mapper.findWaybillOrderLines(waybillId).stream().map(l -> l.orderId).toList()).forEach(orders::lockOrder);
+        // 돌려줄 금액이 0원이면 환불 요청이 없다. 이 줄의 마지막 환불이 이 키인지 누계로 본다
+        boolean last = mapper.lockWaybillShortageLines(waybillId).stream().anyMatch(l -> l.shipmentRequestItemId == shipmentRequestItemId && l.canceledInsteadOfReshipmentQty == cumulativeQty);
+        return refunds.status("MISSING_REFUND:" + waybillId + ":" + shipmentRequestItemId + ":" + cumulativeQty, last);
     }
 
     /** 이 박스에서 못 받은 수량으로 만든 환불과 지금의 진행 (IM-979). stateCd: REQUESTED 요청 / PROCESSING 처리 중 / SUCCEEDED 성공 / FAILED 실패 / UNKNOWN 결과 미확인 / ON_HOLD 확인 필요 */

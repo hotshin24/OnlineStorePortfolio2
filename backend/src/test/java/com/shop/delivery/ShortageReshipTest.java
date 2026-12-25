@@ -660,6 +660,49 @@ class ShortageReshipTest {
     }
 
     @Test
+    @DisplayName("저장의 답이 끊김 (환불 화면 조건 5): 미리 받은 요청 키로 처리 상태를 확인한다. 저장 전에는 없음, 저장이 도는 동안 물으면 끝난 다음의 답, 저장이 되돌려지면 없음, 같은 키로 다시 저장하면 거절")
+    void refundStatusByRequestKey() throws Exception {
+        Shipped s = deliveredTwo();
+        long w = s.waybillIds().getFirst(), it = s.requestItemId();
+        confirmLine(w, it, 2, "WAREHOUSE_OMISSION", 0, null);
+        leaveStock(0);
+        assertThat(quote(w, it, null).requestKey()).isNull();
+        var q = quote(w, it, 1);
+        assertThat(q.requestKey()).isEqualTo("MISSING_REFUND:" + w + ":" + it + ":1");
+        java.util.function.IntFunction<com.shop.payment.service.RefundRequestService.RefundStatus> status = cum -> asWorker(() -> shortages.missingRefundStatus(w, it, cum));
+        assertThat(status.apply(1)).extracting("stateCd", "saved", "refundRequestId").containsExactly("NONE", false, null);
+        java.util.function.BiFunction<String, java.util.function.Consumer<WaybillShortageService.MissingRefundResult>, WaybillShortageService.MissingRefundResult> save = (key, audit) ->
+                asWorker(() -> shortages.refundMissing(w, new WaybillShortageService.MissingRefundInput(it, 1, q.rowVer(), q.refundAmt(), "문의 전화 12-07", null, key), audit));
+        code(() -> save.apply("MISSING_REFUND:" + w + ":" + it + ":2", r -> {}), ErrorCode.ROW_VERSION_CONFLICT);
+
+        for (boolean fail : new boolean[] {true, false}) {
+            CountDownLatch saving = new CountDownLatch(1), finish = new CountDownLatch(1);
+            ExecutorService ex = Executors.newFixedThreadPool(2);
+            try {
+                Future<?> saved = ex.submit(() -> save.apply(q.requestKey(), r -> {
+                    saving.countDown();
+                    try { finish.await(60, TimeUnit.SECONDS); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                    if (fail) throw new IllegalStateException("저장 실패");
+                }));
+                assertThat(saving.await(60, TimeUnit.SECONDS)).isTrue();
+                var asked = ex.submit(() -> status.apply(1));
+                assertThatThrownBy(() -> asked.get(1, TimeUnit.SECONDS)).as("도는 중에는 없다고 답하지 않는다").isInstanceOf(java.util.concurrent.TimeoutException.class);
+                finish.countDown();
+                assertThat(asked.get(60, TimeUnit.SECONDS)).extracting("saved").isEqualTo(!fail);
+                if (fail) assertThatThrownBy(() -> saved.get(60, TimeUnit.SECONDS)).hasRootCauseMessage("저장 실패");
+                else saved.get(60, TimeUnit.SECONDS);
+            } finally {
+                finish.countDown();
+                ex.shutdownNow();
+            }
+        }
+        assertThat(status.apply(1)).extracting("stateCd", "saved", "refundAmt").containsExactly("SUCCEEDED", true, q.refundAmt());
+        assertThat(status.apply(2).saved()).isFalse();
+        code(() -> save.apply(q.requestKey(), r -> {}), ErrorCode.ROW_VERSION_CONFLICT);
+        assertThat(refunds(s.orderId())).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("재고가 있어도 고객이 환불을 요청했으면 근거를 적고 환불한다 (IM-979). 근거가 틀리거나 처리 기록을 남기지 못하면 아무것도 바뀌지 않고, 재발송이 진행 중인 수량은 환불되지 않는다")
     void refundMissingOnCustomerRequest() {
         Shipped s = deliveredTwo();

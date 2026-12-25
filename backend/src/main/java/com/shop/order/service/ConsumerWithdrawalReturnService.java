@@ -50,16 +50,20 @@ public class ConsumerWithdrawalReturnService {
     private static final DateTimeFormatter MD_HM = DateTimeFormatter.ofPattern("MM-dd HH:mm");
 
     public record ReturnRequest(int qty, int normalQty, int defectiveQty, String receiptChannelCd, LocalDateTime receivedAt,
-                                LocalDate arrivedDt, String memo, long rowVersion, Long expectedRefundAmt) {
+                                LocalDate arrivedDt, String memo, long rowVersion, Long expectedRefundAmt, String requestKey) {
         public ReturnRequest(int qty, int normalQty, int defectiveQty, String receiptChannelCd, LocalDateTime receivedAt, LocalDate arrivedDt, String memo, long rowVersion) {
-            this(qty, normalQty, defectiveQty, receiptChannelCd, receivedAt, arrivedDt, memo, rowVersion, null);
+            this(qty, normalQty, defectiveQty, receiptChannelCd, receivedAt, arrivedDt, memo, rowVersion, null, null);
+        }
+
+        public ReturnRequest(int qty, int normalQty, int defectiveQty, String receiptChannelCd, LocalDateTime receivedAt, LocalDate arrivedDt, String memo, long rowVersion, Long expectedRefundAmt) {
+            this(qty, normalQty, defectiveQty, receiptChannelCd, receivedAt, arrivedDt, memo, rowVersion, expectedRefundAmt, null);
         }
     }
 
     /** 저장하기 전에 보여 줄 값 (IM-980). refundableLeftAmt = 이번 환불 뒤 이 결제에서 더 돌려줄 수 있는 금액 */
     public record ReturnPreview(String itemNm, String colorNm, String sizeNm, int orderQty, int canceledQty, int previousReturnedQty, int qty, int normalQty, int defectiveQty, int remainAfterQty, long productRefundAmt, long waivedDeliveryFeeDeductedAmt,
                                 long deliveryFeeRefundedAmt, long refundAmt, long paidAmt, long alreadyRefundedAmt, long refundableLeftAmt,
-                                boolean sellerFault, long rowVersion) {}
+                                boolean sellerFault, long rowVersion, String requestKey) {}
 
     private record Plan(long orderId, long skuId, long shipmentId, OrderShipmentOrder order, List<OrderShipmentItem> items, OrderShipmentItem item,
                         int left, int seq, boolean allSeller, WithdrawalQuote quote) {}
@@ -109,7 +113,18 @@ public class ConsumerWithdrawalReturnService {
         WithdrawalQuote q = p.quote();
         Map<String, Object> nm = mapper.findItemNames(orderItemId);
         return new ReturnPreview((String) nm.get("STYLE_NM"), (String) nm.get("COLOR_DISPLAY_NM"), (String) nm.get("SIZE_NM"), p.item().orderQty, p.item().canceledQty, p.item().returnedQty, in.qty(), in.normalQty(), in.defectiveQty(), p.left() - in.qty(), q.productRefundAmt(), q.waivedDeliveryFeeDeductedAmt(),
-                q.deliveryFeeRefundedAmt(), q.refundAmt(), q.paidAmt(), q.alreadyRefundedAmt(), q.paidAmt() - q.alreadyRefundedAmt() - q.refundAmt(), p.allSeller(), p.item().rowVer);
+                q.deliveryFeeRefundedAmt(), q.refundAmt(), q.paidAmt(), q.alreadyRefundedAmt(), q.paidAmt() - q.alreadyRefundedAmt() - q.refundAmt(), p.allSeller(), p.item().rowVer, withdrawKey(orderItemId, p.seq()));
+    }
+
+    private static String withdrawKey(long orderItemId, int seq) { return "WITHDRAW:" + orderItemId + ":" + seq; }
+
+    /** 저장의 답을 받지 못했을 때 요청 키로 확인한다 (환불 화면 조건 5). 저장이 먼저 잡는 주문 행을 잠가, 저장이 도는 중이면 끝난 다음의 답을 준다 */
+    @Transactional
+    public RefundRequestService.RefundStatus withdrawalRefundStatus(long orderItemId, int seq) {
+        Map<String, Object> t = mapper.findWithdrawalTarget(orderItemId);
+        if (t == null) return new RefundRequestService.RefundStatus("NONE", false, null, null, null);
+        mapper.lockForShipment(((Number) t.get("ORDER_ID")).longValue());
+        return refunds.status(withdrawKey(orderItemId, seq), stock.nextSeq(orderItemId) > seq);
     }
 
     /** 고객이 신청했고 아직 도착하지 않은 수량 */
@@ -164,6 +179,8 @@ public class ConsumerWithdrawalReturnService {
         int seq = p.seq();
         WithdrawalQuote q = p.quote();
         long waived = q.waivedDeliveryFeeDeductedAmt();
+        if (in.requestKey() != null && !in.requestKey().equals(withdrawKey(orderItemId, p.seq())))
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "확인한 뒤 이 상품이 다른 처리에서 바뀌었습니다. 다시 확인하세요.");
         if (in.expectedRefundAmt() != null && in.expectedRefundAmt() != q.refundAmt())
             throw new BusinessException(ErrorCode.REFUND_AMOUNT_CHANGED, "환불할 금액이 " + q.refundAmt() + "원으로 바뀌었습니다. 확인하고 다시 저장하세요.", Map.of("refundAmt", q.refundAmt()));
         boolean finished = in.qty() == p.left();
