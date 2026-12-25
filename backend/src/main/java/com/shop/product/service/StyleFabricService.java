@@ -172,7 +172,7 @@ public class StyleFabricService {
     /**
      * 기다리는 줄을 확인한다. 앞의 줄은 같은 때에 물러난다.
      *
-     * @return 원단이 달라져 근거를 다시 봐야 하는 완제품 시험의 기능성 표시 번호. 저절로 내리지 않는다
+     * @return 원단이 달라져 내린 기능성 표시 번호. 다시 보이려면 새로 적어 승인받는다
      */
     @Transactional
     public List<Long> verify(long styleId, VerifyInput in, long adminUserId) {
@@ -196,9 +196,9 @@ public class StyleFabricService {
             r.verifiedAt = l.at;
             RowVersions.requireUpdated(mapper.updateStyleFabric(r), TABLE, r.styleFabricId);
         }
-        after(styleId, l, waiting.getFirst().registeredByAdminUserId, adminUserId, "상품의 원단 확인");
+        List<Long> stopped = after(styleId, l, !old.isEmpty() && !same(old, waiting), waiting.getFirst().registeredByAdminUserId, adminUserId, "상품의 원단 확인");
         log(adminUserId, styleId, "상품의 원단 확인", Map.of("자리", slot.key(), "확인한 줄", waiting.stream().map(r -> r.styleFabricId).toList(), "물러난 줄", old.stream().map(r -> r.styleFabricId).toList()));
-        return claims.finishedPosted(styleId);
+        return stopped;
     }
 
     /** 이제 쓰지 않는 자리를 끝낸다. 겉감은 새 줄로만 바꾼다. 적은 사람이 아닌 관리자가 한다 */
@@ -212,7 +212,7 @@ public class StyleFabricService {
         seen(now, in.seen(), styleId);
         if (now.stream().anyMatch(r -> r.registeredByAdminUserId == adminUserId)) throw new BusinessException(ErrorCode.STYLE_SELF_APPROVAL, "적은 사람은 끝낼 수 없습니다.");
         retire(now, l);
-        after(styleId, l, adminUserId, adminUserId, "상품의 원단 끝내기");
+        after(styleId, l, true, adminUserId, adminUserId, "상품의 원단 끝내기");
         log(adminUserId, styleId, "상품의 원단 끝내기", Map.of("자리", slot.key(), "물러난 줄", now.stream().map(r -> r.styleFabricId).toList()));
     }
 
@@ -225,10 +225,20 @@ public class StyleFabricService {
         }
     }
 
-    /** 이제 쓰지 않는 원단을 시험한 기능성 표시를 내리고, 상품의 표시 이력을 새로 만든다 */
-    private void after(long styleId, DisplayPublisher.Locked l, long author, long approver, String why) {
-        claims.stopUnusedFabrics(styleId, l, approver);
+    /** 원단과 버전이 그대로면 바뀐 것이 아니다 (부위 이름이나 표시할 값만 고친 것) */
+    private static boolean same(List<StyleFabric> a, List<StyleFabric> b) {
+        return key(a).equals(key(b));
+    }
+
+    private static Set<String> key(List<StyleFabric> rows) {
+        return rows.stream().map(r -> r.fabricId + "/" + r.fabricCompositionVer).collect(Collectors.toSet());
+    }
+
+    /** 근거가 사라진 기능성 표시를 내리고, 상품의 표시 이력을 새로 만든다 */
+    private List<Long> after(long styleId, DisplayPublisher.Locked l, boolean changed, long author, long approver, String why) {
+        List<Long> stopped = claims.stopByStyleFabricChange(styleId, l, changed, approver);
         versioner.refresh(l, new DisplayVersioner.Meta("SOURCE_VALUE_CHANGED", why, author, approver, null));
+        return stopped;
     }
 
     private Map<Long, Fabric> share(Collection<Long> ids) {
