@@ -21,14 +21,14 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * 서버를 운영과 같은 제한된 앱 계정으로 돌리는 시험 (STB-117). 테이블은 root가 만들고, 서버의 연결은 db/callback이 권한을 준 계정만 쓴다.
+ * 서버를 운영과 같은 제한된 앱 계정으로 돌리는 시험 (STB-117). 테이블은 컨테이너의 기본 계정(소유 계정 몫)이 만들고, 서버의 연결은 db/callback이 권한을 준 계정만 쓴다.
  * 시험이 자료를 준비하고 지우는 JdbcTemplate만 문장마다 역할을 켰다 끈다. 같은 연결과 트랜잭션을 쓰므로 원래 시험과 순서가 달라지지 않는다.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Import(AppAccount.Config.class)
 @TestPropertySource(properties = {
-        "spring.flyway.user=root", "spring.flyway.password=test", "spring.flyway.placeholders.appUser=" + AppAccount.USER,
+        "spring.flyway.placeholders.appUser=" + AppAccount.USER,
         "spring.flyway.locations=classpath:db/migration,classpath:db/testdata,classpath:db/callback"})
 public @interface AppAccount {
 
@@ -45,7 +45,9 @@ public @interface AppAccount {
                 public Object postProcessBeforeInitialization(Object bean, String name) {
                     if (bean instanceof HikariDataSource pool) {
                         root(mysql.getObject(), "CREATE USER IF NOT EXISTS '" + USER + "'@'%' IDENTIFIED BY '" + PASSWORD + "'; CREATE ROLE IF NOT EXISTS shop_test_owner;"
-                                + " GRANT ALL PRIVILEGES ON shop.* TO shop_test_owner; GRANT shop_test_owner TO '" + USER + "'@'%';");
+                                + " GRANT ALL PRIVILEGES ON shop.* TO shop_test_owner; GRANT shop_test_owner TO '" + USER + "'@'%';"
+                                // 컨테이너의 기본 계정이 소유 계정 몫을 한다. 권한은 db/init/01-accounts.sh와 같게
+                                + " GRANT ALL PRIVILEGES ON shop.* TO '" + mysql.getObject().getUsername() + "'@'%' WITH GRANT OPTION;");
                         pool.setUsername(USER);
                         pool.setPassword(PASSWORD);
                     }
