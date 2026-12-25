@@ -4,7 +4,7 @@ X = 'MBR_TAG'
 _p2(X, 19, 'C-401 A (사용자 승인 2026-12-25 11:33)', [
  ('식별', ['TAG_ID', 'TAG_CD', 'TAG_NM', _cd2('TAG_TYPE_CD', '태그 유형 코드', 'Tag Type Code', '구매 관심, 응대, 행사 참여. 응대 태그는 상담과 배송에서만 보고 기획전과 쿠폰의 대상으로 쓰지 못한다. 건강, 종교, 형편, 가족처럼 민감한 것을 나누는 유형은 두지 않는다 (C-401 조건).'), {'n': 'TAG_DESC', 'null': 'N', 'desc': '무엇에 쓰는 태그이고 누구에게 붙이는지. 회원이 물으면 그대로 답할 수 있게 적는다.'}]),
  ('부여 기준', [_cd2('TAG_ASSIGNMENT_METHOD_CD', '태그 부여 방식 코드', 'Tag Assignment Method Code', '손으로, 조건으로. 하나의 태그에 섞지 않는다. 그래서 작업이 사람이 붙인 것을 떼는 일이 없다.', d="'MANUAL'"),
-   ('ASSIGNMENT_RULE_JSON', '자동 부여 조건', 'Assignment Rule JSON', 'JSON', 'Y', '', '', '`{"days":365,"categoryPath":"OUTER","orderCnt":3}`. 쓸 수 있는 재료는 구매 확정한 주문의 분류, 브랜드, 시즌, 기간, 주문 수뿐이다(앱 검사). 쓴 금액, 사이즈, 성별, 나이, 주소, 상담 내용, 반품 횟수는 재료로 쓰지 못한다.'),
+   ('ASSIGNMENT_RULE_JSON', '자동 부여 조건', 'Assignment Rule JSON', 'JSON', 'Y', '', '', '`{"days":365,"categoryPath":"OUTER","orderCnt":3}`. 쓸 수 있는 재료는 구매 확정한 주문의 분류, 브랜드, 시즌, 기간(`MEMBER_TAG_RULE_MAX_PERIOD`까지), 주문 수뿐이다(앱 검사). 쓴 금액, 사이즈, 성별, 나이, 주소, 상담 내용, 반품 횟수는 재료로 쓰지 못한다.'),
    ('ASSIGNMENT_RULE_VER', '부여 조건 버전', 'Assignment Rule Version', 'INT', 'N', '0', 'CK (>= 0)', '조건을 고칠 때마다 1 오른다. 회원 태그 행이 붙을 때의 값을 적는다. 앞의 조건과 고친 관리자는 데이터 변경 로그에 남는다.'),
    ('DEFAULT_VALID_DAY_CNT', '기본 유효 일수', 'Default Valid Day Count', 'INT', 'Y', '', 'CK (>= 1)', '붙은 뒤 며칠 두는지. NULL이면 기한 없음. 행사 태그는 필수 (CK).')]),
  ('운영', [_ad2('RESPONSIBLE_ADMIN_USER_ID', '담당 관리자 식별 번호', 'Responsible Administrator Identifier', '기준이 이상할 때 물어볼 사람.'), 'USE_YN', _tx2('STOP_REASON_CN', '사용 중지 사유', 'Stop Reason Content', 167, '사용 N이면 필수 (CK). 멈추면 새로 붙지 않고, 기획전과 쿠폰의 대상 판단에서도 바로 빠진다.'), _RV2])],
