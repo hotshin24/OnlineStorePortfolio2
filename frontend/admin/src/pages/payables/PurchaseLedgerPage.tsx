@@ -31,8 +31,8 @@ export function PurchaseLedgerPage() {
     <>
       <h1 className={styles.title}>협력사 대금</h1>
       <PayableTabs />
-      <section aria-labelledby="payable-suppliers">
-        <h2 id="payable-suppliers">협력사별 갚을 돈</h2>
+      <section>
+        <h2>협력사별 갚을 돈</h2>
         <div className={table.wrap} tabIndex={0} role="region" aria-label="협력사별 갚을 돈">
           <table className={table.table}>
             <thead><tr><th scope="col">협력사</th><th scope="col" className={table.num}>담을 수 있는 금액</th><th scope="col" className={table.num}>아직 못 담는 금액</th><th scope="col">가장 가까운 법정 기한</th><th scope="col">지급</th></tr></thead>
@@ -60,8 +60,8 @@ export function PurchaseLedgerPage() {
       </form>
       {!supplierId ? <p>협력사를 고르면 대금과 발주 줄마다의 수량이 나옵니다.</p> : (
         <>
-          <section aria-labelledby="ledger-rows">
-            <h2 id="ledger-rows">아직 지급에 담지 않은 대금</h2>
+          <section>
+            <h2>아직 지급에 담지 않은 대금</h2>
             <div className={table.wrap} tabIndex={0} role="region" aria-label="대금 원장">
               <table className={table.table}>
                 <thead><tr><th scope="col">발생 일시</th><th scope="col">발주 번호</th><th scope="col">상품</th><th scope="col">사건</th><th scope="col" className={table.num}>수량</th><th scope="col" className={table.num}>금액</th><th scope="col">근거</th><th scope="col">담을 수 있나</th></tr></thead>
@@ -77,8 +77,8 @@ export function PurchaseLedgerPage() {
             </div>
             <p className={form.small}>원장의 행은 고치거나 지우지 않습니다. 틀린 것은 정정 행이 더해집니다.</p>
           </section>
-          <section aria-labelledby="ledger-lines">
-            <h2 id="ledger-lines">발주 줄마다</h2>
+          <section>
+            <h2>발주 줄마다</h2>
             <div className={table.wrap} tabIndex={0} role="region" aria-label="발주 줄마다의 수량과 금액">
               <table className={table.table}>
                 <thead>

@@ -41,8 +41,8 @@ export function ReceiptCostListPage() {
         </div>
       </form>
       {orderNo && (
-        <section aria-labelledby="cost-summary">
-          <h2 id="cost-summary">{orderNo}의 컬러·사이즈별 평균 원가</h2>
+        <section>
+          <h2>{orderNo}의 컬러·사이즈별 평균 원가</h2>
           {sum.error && <p className={form.alert} role="alert">{errorText(sum.error)}</p>}
           <div className={table.wrap} tabIndex={0} role="region" aria-label="평균 원가">
             <table className={table.table}>
