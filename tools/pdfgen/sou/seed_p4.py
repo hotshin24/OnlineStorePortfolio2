@@ -90,15 +90,14 @@ o = ['-- V152__scm_landed_cost_charge_history_seed.sql: 부대비 청구의 증�
 open(os.path.join(sys.argv[1], 'V152__scm_landed_cost_charge_history_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o))
 VER = 'V155'; PP = {p[0]: p for p in D.POLICY}
 pol = lambda k, n, e, ty, lo, hi: row(G['codes'][k], G['gid'], 'SOURCING_POLICY', k, PP[k][1], PP[k][2], f'{PP[k][6]} ({PP[k][5]}).', n, e, PP[k][3], PP[k][4], ty, lo, hi)
-o = ['-- V155__scm_supplier_bank_account_seed.sql: 협력사 지급 계좌의 상태 이력 대상 1개, 데이터 변경 대상 1개(협력사 연락처가 바뀐 때), 정책값 4개(바뀐 연락처 유예, 하도급 판정의 회사 전제 3개)', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
- '-- 근거: WC-428 C, 연락처유예 A (2026-12-25 11:29 승인), WC-438 A·NS-123 A (11:10 승인). 회사 전제 3개는 발주의 하도급 적용 판정(19번)이 읽는다.', '', 'SET NAMES utf8mb4;', '',
+o = ['-- V155__scm_supplier_bank_account_seed.sql: 협력사 지급 계좌의 상태 이력 대상 1개, 데이터 변경 대상 1개(협력사 연락처가 바뀐 때), 정책값 1개(바뀐 연락처 유예)', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: WC-428 C, 연락처유예 A (2026-12-25 11:29 승인). 하도급 판정의 회사 전제 3개는 19번의 V160이 서버와 함께 넣는다.', '', 'SET NAMES utf8mb4;', '',
  '-- STATUS_HIST_TARGET 상태 이력 대상', CC + row(S['codes']['SCM_SUPPLIER_BANK_ACCOUNT'], S['gid'], 'STATUS_HIST_TARGET', 'SCM_SUPPLIER_BANK_ACCOUNT', *V['SCM_SUPPLIER_BANK_ACCOUNT'][1:4], 490 + 10, 'N', None, None, None, None, None) + ';', '',
  '-- DATA_CHANGE_TARGET 연락처가 언제 바뀌었는지. 값은 남기지 않는다', CC + ',\n'.join(row(T['codes'][f'DCT_{n:04d}'], T['gid'], 'DATA_CHANGE_TARGET', f'DCT_{n:04d}', x[2], x[3], x[5], n * 10, 'N', x[0], x[1], x[4], '4차', None) for n, x in dct(('SCM_SUPPLIER',)) if x[1] == 'CONTACT_JSON_ENC') + ';', '',
- '-- SOURCING_POLICY 정책값. 유예 일수는 승인한 30일보다 줄일 수 없다', CC + ',\n'.join((pol('SUPPLIER_CONTACT_HOLD_DAYS', 130, 'Y', 'INTEGER', '30', '365'), pol('COMPANY_ANNUAL_REVENUE_AMT', 140, 'Y', 'INTEGER', '0', '100000000000000'),
-  pol('COMPANY_BUSINESS_GROUP_YN', 150, 'Y', 'YN', None, None), pol('COMPANY_PREMISE_CONFIRMED_DT', 160, 'Y', 'DATE', None, None))) + ';', '']
+ '-- SOURCING_POLICY 정책값. 유예 일수는 승인한 30일보다 줄일 수 없다', CC + pol('SUPPLIER_CONTACT_HOLD_DAYS', 130, 'Y', 'INTEGER', '30', '365') + ';', '']
 open(os.path.join(sys.argv[1], 'V155__scm_supplier_bank_account_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o))
-# ---- V161: 정산
-VER = 'V161'; ST = ids('code_ids_stl.json'); L = load('stl')
+# ---- V159: 정산
+VER = 'V159'; ST = ids('code_ids_stl.json'); L = load('stl')
 GC = 'INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, ATTR1_NM, ATTR1_TYPE_CD, ATTR2_NM, ATTR2_TYPE_CD, ATTR2_REF_GROUP_CD, ATTR3_NM, ATTR3_TYPE_CD, ATTR3_REF_GROUP_CD, ATTR4_NM, ATTR4_TYPE_CD, ATTR5_NM, ATTR5_TYPE_CD, CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
 clean = lambda x: re.sub(r' ?\[(?:예|제안)\]', '', x)
 AT = {'SETTLEMENT_ACCOUNT': ('회계 시스템 계정 번호', 'TEXT', '보통 차대 구분', 'TEXT', None, None, None, None, None, None, None, None), 'COMPANY_BANK_ACCOUNT': ('은행 코드', 'TEXT', '마스킹 계좌번호', 'TEXT', None, '용도', 'TEXT', None, None, None, None, None)}
@@ -109,17 +108,22 @@ for gc, ko, en, basis, desc, vs in L.EXTRA_GROUPS:
     side = lambda d: next((z for z in ('차변', '대변') if d.startswith(z)), None)
     vr += [row(x['codes'][v[0]], x['gid'], gc, v[0], v[1], v[2], clean(v[3]), v[4] * 10, 'Y', None, side(v[3]) if gc == 'SETTLEMENT_ACCOUNT' else None, v[3] if gc == 'COMPANY_BANK_ACCOUNT' else None, None, None) for v in vs]
 RG = {'WITHHOLDING_INCOME_TAX_RT': ('DECIMAL', '0', '100'), 'LOCAL_INCOME_TAX_RT': ('DECIMAL', '0', '100'), 'LEDGER_RETENTION_PERIOD': ('INTEGER', '120', '240'), 'RECONCILIATION_RETENTION_PERIOD': ('INTEGER', '60', '240')}
+import importlib; _pr = importlib.util.spec_from_file_location('prange', os.path.join(R, 'util', 'policy_range.py')); _pm = importlib.util.module_from_spec(_pr); _pr.loader.exec_module(_pm)
+for (gc_, k_), (lo_, hi_) in _pm.RANGE.items():
+    if gc_ in ('SETTLEMENT_POLICY', 'SOURCING_POLICY'): RG[k_] = ('DECIMAL' if k_.endswith('_RT') else 'INTEGER', lo_, hi_)
+SP = [PP[k_] for k_ in ('STANDARD_FREIGHT_COST_RT', 'STANDARD_CUSTOMS_DUTY_RT', 'LEADTIME_DIFF_ALERT_DAYS')]
 OP = [r for r in L.POLICY if r[3]]; NO = [r[0] for r in L.POLICY if not r[3]]
 vr += [row(g['codes'][r[0]], g['gid'], 'SETTLEMENT_POLICY', r[0], r[1], r[2], f'{clean(r[6])} ({r[5]}).' + (' 지우는 기간이라 화면에서 고치지 않는다.' if 'RETENTION' in r[0] else ''), n * 10, 'N' if 'RETENTION' in r[0] else 'Y', r[3], r[4], *RG.get(r[0], ('YN', None, None))) for n, r in enumerate(OP, 1)]
+vr += [row(G['codes'][r[0]], G['gid'], 'SOURCING_POLICY', r[0], r[1], r[2], f'{clean(r[6])} ({r[5]}).', 300 + n * 10, 'Y', r[3], r[4], *RG[r[0]], ) for n, r in enumerate(SP, 1)]
 SH = ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING'); K = dct(('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_PG_FEE_CONTRACT')); assert len(K) == 8
 AV = json.load(open(next(os.path.join(d, 'code_ids_stl.json') for d, _s, fs in os.walk(W) if 'code_ids_stl.json' in fs), encoding='utf-8'))['added_values']
 PR = 1007  # 회원 그룹 PII_RETENTION_REASON (V19)
 MN = (('SCM_SETTLEMENT_RECONCILIATION', '정산 대사', 340), ('SCM_SETTLEMENT_AFFILIATE', '제휴 지급', 350), ('SCM_SETTLEMENT_ADJUSTMENT', '손실·조정', 360), ('SCM_SETTLEMENT_CLOSING', '월 마감·보고', 370))
 PM = [(155 + 4 * i + j, m, a_, n, s_, 'N') for i, (m, n, s_) in enumerate(MN) for j, a_ in enumerate(('READ', 'WRITE', 'APPROVE', 'EXPORT'))] + [(171, 'SCM_SETTLEMENT_AFFILIATE', 'DOWNLOAD', '제휴 지급', 350, 'Y')]
 has = lambda *a_: [p[0] for p in PM if p[2] in a_]
-o = ['-- V161__scm_settlement_seed.sql: 정산의 계정 28개와 회사 계좌 2개, 정책값 %d개, 보유 사유 2개, 상태 이력 대상 3개, 데이터 변경 대상 8개, 메뉴 4개의 권한 17개' % len(OP), '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
- '-- 근거: AD-32 A·AD-33 A(메뉴와 역할), SY-62 A(이력), WC-22 A·WC-36 A·WC-59 A(계정, 회사 계좌), WC-56 A(보유 사유).',
- '-- 넣지 않은 것: 값이 아직 정해지지 않은 정책값 %s, 정산 배치 작업 행(서버 코드와 함께 넣어야 배치 시험이 통과한다).' % ', '.join(NO), '', 'SET NAMES utf8mb4;', '',
+o = ['-- V159__scm_settlement_seed.sql: 정산의 계정 28개와 회사 계좌 2개, 정책값 %d개와 생산·소싱 정책값 3개, 보유 사유 2개, 상태 이력 대상 3개, 데이터 변경 대상 8개, 메뉴 4개의 권한 17개' % len(OP), '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: AD-32 A·AD-33 A(메뉴와 역할), SY-62 A(이력), WC-22 A·WC-36 A·WC-59 A(계정, 회사 계좌), WC-56 A(보유 사유), 기준값-4차 조건부 A(2026-12-25 12:27).',
+ '-- 넣지 않은 것: 값이 아직 정해지지 않은 정책값 %s, 하도급 지연 이자율(공식 고시 확인 전), 정산 배치 작업 행(서버 코드와 함께 넣어야 배치 시험이 통과한다).' % (', '.join(NO) or '없음'), '', 'SET NAMES utf8mb4;', '',
  '-- 그룹 3개. 계정과 회사 계좌는 관리자가 값을 더하는 그룹이라 DB의 값 검사가 없다', GC + ',\n'.join(gr) + ';', '', CC + ',\n'.join(vr) + ';', '',
  'INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + ',\n'.join(row(ST[gc]['gid'], 'SCM_SETTLEMENT_' + t, c, 'N') for gc, t, c in (('SETTLEMENT_ACCOUNT', 'FREIGHT_COST_ALLOCATION', 'ACCOUNT_CD'), ('SETTLEMENT_ACCOUNT', 'ADJUSTMENT_LEDGER', 'ACCOUNT_CD'), ('SETTLEMENT_ACCOUNT', 'JOURNAL_SUMMARY', 'ACCOUNT_CD'), ('COMPANY_BANK_ACCOUNT', 'BANK_TRANSACTION', 'COMPANY_ACCOUNT_CD'))) + ';', '',
  '-- PII_RETENTION_REASON 보유 사유', CC + ',\n'.join(row(AV['PII_RETENTION_REASON_CD:' + v[0]], PR, 'PII_RETENTION_REASON', v[0], v[1], v[2], clean(v[3]), 700 + 10 * n, 'N', None, None, None, None, None) for n, v in enumerate(L.PII_NEW, 1)) + ';', '',
@@ -128,4 +132,4 @@ o = ['-- V161__scm_settlement_seed.sql: 정산의 계정 28개와 회사 계좌 
  '-- 메뉴와 권한. 지급명세서 내려받기(DOWNLOAD)는 주민등록번호가 들어 인터넷망 차단 대상', 'INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + ',\n'.join(row(i, m, a_, n, s_, 'Y', z) for i, m, a_, n, s_, z in PM) + ';',
  '-- 1 최고 관리자 전부 / 142 재무 담당: 조회, 등록, 자료 내려받기 / 143 재무 승인자: 조회, 승인, 자료 내려받기, 지급명세서', 'INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
  + ',\n'.join(row(r, i) for r, ii in ((1, [p[0] for p in PM]), (142, has('READ', 'WRITE', 'EXPORT')), (143, has('READ', 'APPROVE', 'EXPORT', 'DOWNLOAD'))) for i in ii) + ';', '']
-open(os.path.join(sys.argv[1], 'V161__scm_settlement_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142, V151, V152, V155, V161')
+open(os.path.join(sys.argv[1], 'V159__scm_settlement_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142, V151, V152, V155, V159')

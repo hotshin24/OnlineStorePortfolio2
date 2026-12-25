@@ -1,6 +1,6 @@
--- V156__scm_supply_transfer_inspection_decision.sql: 4차 테이블 0개, 앞 테이블 7개 고침
+-- V156__scm_supply_transfer_inspection_decision.sql: 4차 테이블 0개, 앞 테이블 8개 고침
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
--- 근거: IC-603 A, WC-439 A, WC-440 A (2026-12-25 11:54 승인), WC-446 A (12:08), WC-402 A, WC-405 A (11:20)
+-- 근거: IC-603 A, WC-439 A, WC-440 A (2026-12-25 11:54 승인), WC-446 A (12:08), WC-452 A (12:34), WC-402 A, WC-405 A (11:20)
 
 SET NAMES utf8mb4;
 
@@ -50,9 +50,11 @@ ALTER TABLE SCM_PURCHASE_LEDGER
   DROP CHECK CK_SCM_PURCHASE_LEDGER_PURCHASE_LEDGER_EVENT_CD,
   DROP CHECK CK_SCM_PURCHASE_LEDGER_KRW_ROUNDING,
   MODIFY COLUMN LEDGER_KEY_VAL VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '원장 중복 방지 키 | Ledger Idempotency Key | 형식: CONFIRM:{RECEIPT 또는 SHIPMENT 또는 MATERIAL}:{대상 ID}, 부분 지급으로 나눈 행은 끝에 :{뒤집은 원장 ID}:{1 또는 2}, DEDUCT:{RETURN 또는 DELAY 또는 CHANGE}:{근거 ID}:{순번}(깎을 금액을 바꿔 다시 넣으면 순번이 오른다), OFFSET:{선급 지급 건 ID}:{발주 라인 ID}, PREPAYMENT_REFUND:…, CORRECTION:{원래 원장 ID}. 서버와 같은 글이다 (2026-12-25). 협력사 반환은 SUPPLIER_REFUND:{받은 회사 계좌}:{은행 거래번호}라 같은 입금을 두 번 적지 못한다 (WC-446 A).',
+  ADD COLUMN BANK_EVIDENCE_JSON JSON NULL COMMENT '은행 입금 증빙 | Bank Evidence JSON | 협력사 반환과 선급 반환에 필수. 키: fileRef(비공개 저장소의 파일 번호, 공개 주소 아님), sha256(파일 지문), receivedAmt(실제 입금액, 부가세 포함), receivedAt(입금 시각), companyAccountCd(받은 회사 계좌 코드), counterpartLast4(보낸 계좌의 뒤 네 자리만). 원장 행처럼 고치지 않는다. 파일이 틀렸으면 행을 뒤집고 새로 넣는다. 파일은 받을 때 종류, 크기, 지문을 확인하고, 재무 권한이 있는 관리자만 열며, 열 때마다 지문을 다시 비교하고 관리자 작업 로그에 남긴다 (WC-452 A).' AFTER ORIGINAL_PURCHASE_LEDGER_ID,
   ADD CONSTRAINT CK_SCM_PURCHASE_LEDGER_PURCHASE_LEDGER_EVENT_CD CHECK (PURCHASE_LEDGER_EVENT_CD IN ('CONFIRM', 'DEDUCTION', 'PREPAYMENT_OFFSET', 'CORRECTION', 'PREPAYMENT_REFUND', 'SUPPLIER_REFUND')),
   ADD CONSTRAINT CK_SCM_PURCHASE_LEDGER_KRW_ROUNDING CHECK (EXCHANGE_RATE_VAL IS NULL OR PURCHASE_LEDGER_EVENT_CD IN ('PREPAYMENT_REFUND', 'SUPPLIER_REFUND', 'CORRECTION') OR ABS(KRW_AMT - FOREIGN_AMT * EXCHANGE_RATE_VAL) <= 1),
   ADD CONSTRAINT CK_SCM_PURCHASE_LEDGER_SUPPLIER_REFUND CHECK (PURCHASE_LEDGER_EVENT_CD <> 'SUPPLIER_REFUND' OR (FOREIGN_AMT > 0 AND LEDGER_QTY = 0 AND RECEIPT_LINE_ID IS NULL AND CARGO_SHIPMENT_ITEM_ID IS NULL AND MATERIAL_LEDGER_ID IS NULL)),
+  ADD CONSTRAINT CK_SCM_PURCHASE_LEDGER_BANK_EVIDENCE CHECK ((PURCHASE_LEDGER_EVENT_CD IN ('SUPPLIER_REFUND', 'PREPAYMENT_REFUND')) = (BANK_EVIDENCE_JSON IS NOT NULL) AND (BANK_EVIDENCE_JSON IS NULL OR (JSON_EXTRACT(BANK_EVIDENCE_JSON, '$.fileRef') IS NOT NULL AND JSON_EXTRACT(BANK_EVIDENCE_JSON, '$.sha256') IS NOT NULL AND JSON_EXTRACT(BANK_EVIDENCE_JSON, '$.receivedAmt') IS NOT NULL AND JSON_EXTRACT(BANK_EVIDENCE_JSON, '$.receivedAt') IS NOT NULL AND JSON_EXTRACT(BANK_EVIDENCE_JSON, '$.companyAccountCd') IS NOT NULL))),
   COMMENT='매입 확정 원장 | Purchase Ledger | 협력사에 갚을 돈의 증감 1건 = 1행: 매입 확정, 차감, 선급 상계, 정정(반대 행) (WC-240 A, WC-242 A, WC-243 A). 확정 시점은 인도 조건으로 정한다(FOB·CIF = 출항, DDP·국내 = 입고). 지급 건이 정해지면 그 FK를 채운다 (WC-241 A). 차감 행은 근거(업체 반품, 납기 확인, 발주 변경) 하나와 협력사 합의, 하도급 적용이면 위탁 때 적은 감액 조건 키와 감액 서면(사전 발급)이 필수다 (하도급법 11조, WC-262 A). 예: 사이공가먼트 10-08 출항 확정 USD 3,720, 선급 상계 −USD 1,116 → 잔금 USD 2,604. 정정은 원래 행의 금액과 수량을 그대로 뒤집은 행이고, 바른 값은 새 확정·차감 행으로 다시 넣는다. 원래 행이 지급 건에 담기지 않았을 때는 둘을 같은 지급에 담고, 이미 지급했으면 다음 지급에 담는다. 지급 건 번호는 비어 있을 때만 채우는 조건부 UPDATE라 한 행이 두 지급에 들어가지 않는다 (WC-407 A, WC-436 조건부 A). 선급 반환 키는 PREPAYMENT_REFUND:{선급 지급 건 ID}:{회사 계좌}:{입금 은행 거래번호}라 같은 입금을 두 번 넣지 못한다. 여러 번에 나눠 돌려받으면 행이 여러 개다. 원화 금액은 실제 들어온 원화이고, 보낼 때의 환율과의 차이는 정산 손실·조정 원장의 환차손익이다. 선급 잔액 = 보낸 선급 − 상계 − 반환이고 0보다 작아질 수 없다(선급 지급 건을 잠그고 앱 검사 + 매일 검증, WC-429 수정 A). 국내 매입은 입고 줄마다 받은 수량 전체를 확정하고, 일부만 검수해 먼저 지급하면 그 행을 뒤집고 검수한 수량과 남은 수량 두 행으로 나눈다(키 끝 :{뒤집은 원장 ID}:1, :2). 발생 일시와 환율은 원래 행 그대로다. 뒤집히지 않은 확정 행의 수량 합 = 받은 수량은 매일 검증이 본다 (2026-12-25 해석2 B). 원 미만은 음수도 0 쪽으로 버린다 (WC-434 A). 협력사 반환(WC-446 A): 은행 입금 증빙이 있을 때만 넣고, 원래 지급 건과 차감 행은 고치지 않는다. 나눠 돌려주면 입금마다 한 행이다. 협력사 행을 잠그고 "반환 합 ≤ 닫지 않은 음수의 합"을 확인한다. 금액은 부가세를 뺀 값이고, 돌려받은 세액은 이 행들을 닫는 서로 지움 지급 건의 세액 칸에 수정세금계산서 번호와 함께 적는다. 은행에 들어온 돈 = 반환 금액 + 세액은 정산 대사가 본다 [확인 필요: 세무].';
 
 ALTER TABLE SCM_RECEIPT
@@ -62,6 +64,10 @@ ALTER TABLE SCM_RECEIPT
 ALTER TABLE SCM_DISPOSAL_WORK
   DROP KEY IX_SCM_DISPOSAL_WORK_ORIGINAL_DISPOSAL_WORK_ID,
   ADD UNIQUE KEY UK_SCM_DISPOSAL_WORK_ORIGINAL_DISPOSAL_WORK_ID (ORIGINAL_DISPOSAL_WORK_ID);
+
+ALTER TABLE SCM_RECEIPT_COST
+  MODIFY COLUMN LANDED_COST_JSON JSON NULL COMMENT '부대비 유형별 배분액 | Landed Cost Allocation by Type | 유형별 원화 금액과 근거 청구 ID (WC-237 A). 예: {"SEA_FREIGHT":{"금액":138000,"청구":[51]}}.',
+  COMMENT='입고 원가 (확정 매입 단가) | Receipt Cost | 재고 입고 예정(판매 상품·사은품·운영자재) 1건 또는 자재 원장 입고 행 1건에 1행: 상품 대가(외화·환율·원화) + 임가공 사급 자재 사용 원가 + 부대비 배분 = 확정 원화 단가 (WC-236 A, WC-239 A). 정산 품목 월 원가(월 총평균)가 재고 입고 원장 → 입고 예정 → 이 행으로 단가를 읽는다 (재고 6-5 A, 정산 WC-45 A·WC-60 A). 청구가 오지 않은 부대비가 있으면 임시로 두고 확정하지 않는다. 표준 비율은 시뮬레이션 전용이라 여기에 쓰지 않는다(기준값-4차 A, WC-238 A 변경). 임시인 채로 달을 닫는 방법은 WC-454로 여쭙는다. 마감 뒤에 온 청구는 정산 조정 원장으로 넘긴다. 예: 코트 2차 60장 — 상품 대가 USD 62 × 1,380.00 = 85,560원, 운임 2,300원, 관세 11,100원 → 98,960원. 입고를 완료할 때 임시로 만들고, 그 입고 줄의 검수를 모두 마친 트랜잭션이 확정한다. 확정한 행은 고치지 않는다 (WC-407 A).';
 
 -- FK (자식과 부모가 이 파일에서 모두 갖춰진 것)
 ALTER TABLE INV_SUPPLY_LEDGER ADD CONSTRAINT FK_INV_SUPPLY_LEDGER_COUNTERPART_SUPPLY_STOCK_ID FOREIGN KEY (COUNTERPART_SUPPLY_STOCK_ID) REFERENCES INV_SUPPLY_STOCK (SUPPLY_STOCK_ID);
