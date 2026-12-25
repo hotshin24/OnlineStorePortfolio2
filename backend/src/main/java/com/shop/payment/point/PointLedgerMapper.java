@@ -29,6 +29,12 @@ public interface PointLedgerMapper {
     /** 기한이 지났는데 남은 금액이 있는 적립 건. 번호 순 */
     List<PointLedgerRow> findExpired(@Param("memberId") long memberId, @Param("today") LocalDate today);
 
+    /** 확정도 취소도 되지 않은 행: 예정 적립과 결제를 기다리는 사용 */
+    List<PointLedgerRow> findScheduled(@Param("memberId") long memberId);
+
+    /** 계정 병합에서 예정 적립의 회원만 바꾼다 */
+    int changeMember(PointLedgerRow row);
+
     /** 소멸시킬 것이 있는 회원 */
     List<Long> findMembersToExpire(@Param("today") LocalDate today, @Param("afterMemberId") long afterMemberId, @Param("limit") int limit);
 

@@ -210,25 +210,28 @@ class PointLedgerServiceTest {
     void move() {
         grant("M1", "PURCHASE", 1_000, NEXT_YEAR);
         grant("M2", "OTHER", 400, TODAY.plusDays(3));
-        assertThat(tx(() -> points.move(m, other))).isEqualTo(1_400);
-        assertThat(tx(() -> points.move(m, other))).isEqualTo(1_400);
+        assertThat(tx(() -> points.move(m, other)).confirmedAmt()).isEqualTo(1_400);
+        assertThat(tx(() -> points.move(m, other)).confirmedAmt()).isEqualTo(1_400);
         assertThat(List.of(points.balance(m), points.balance(other))).containsExactly(0L, 1_400L);
         var u = tx(() -> points.reserveUse(other, ORDER, 600));
         assertThat(List.of(u.purchaseAmt(), u.otherAmt())).containsExactly(200L, 400L);
     }
 
     @Test
-    @DisplayName("합친 뒤에 옛 계정의 예정 적립을 확정하거나 잡아 둔 사용을 풀면 돈은 남는 회원에게 간다. 환불, 회수, 관리자 지급 한도도 남는 회원을 따라간다")
+    @DisplayName("결제를 기다리는 사용이 있으면 합칠 수 없다. 예정 적립은 회원만 바뀌어 확정하면 남는 회원의 돈이 된다. 옛 주문의 환불, 회수, 관리자 지급 한도도 남는 회원을 따라간다")
     void afterMerge() {
         long lot = grant("O", "OTHER", 40_000, NEXT_YEAR), plan = tx(() -> points.schedule(purchase("P9", 900)));
         tx(() -> points.grantByAdmin(admin("LIMIT", 45_000, 7, null)));
         run(() -> { points.reserveUse(m, ORDER, 1_000); points.reserveUse(m, ORDER + 1, 2_000); points.confirmUse(ORDER + 1); });
         long before = points.balance(m) + points.balance(other);
-        assertThat(tx(() -> points.move(m, other))).isEqualTo(82_000);
-        MERGED.put(m, other);
-        assertThat(points.balance(m) + points.balance(other)).isEqualTo(before);
-        assertThat(tx(() -> points.confirm(plan, NEXT_YEAR))).isTrue();
+        code(() -> points.move(m, other), ErrorCode.POINT_IN_USE);
         run(() -> points.releaseUse(ORDER));
+        long held = points.balance(m) + points.balance(other);
+        assertThat(held).isEqualTo(before + 1_000);
+        assertThat(tx(() -> points.move(m, other))).isEqualTo(new PointLedgerService.Moved(83_000, 1, 900));
+        MERGED.put(m, other);
+        assertThat(points.balance(m) + points.balance(other)).isEqualTo(held);
+        assertThat(tx(() -> points.confirm(plan, NEXT_YEAR))).isTrue();
         assertThat(tx(() -> points.restoreUse(other, ORDER + 1, 91, null, 0, 2_000))).isEqualTo(new Restored(0, 2_000));
         assertThat(List.of(points.balance(m), points.balance(other))).containsExactly(0L, 85_900L);
         assertThat(jdbc.queryForObject("SELECT EXPIRES_DT FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = ?", LocalDate.class, "REISSUE:91:" + lot)).as("원래 기한이 더 길면 그대로").isEqualTo(NEXT_YEAR);
