@@ -174,7 +174,11 @@ async function expired(page: Page, renewal: (r: Route) => Promise<void>) {
   await page.route("**/api/products/skus?*", (r) => json(r, [{ skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true }]));
   await page.route("**/api/members/token/refresh", (r) => (++n.refresh === 1 ? json(r, { accessToken: old, identityReverificationRequired: false }) : renewal(r)));
   const guard = (r: Route, body: unknown) => (r.request().headers().authorization === `Bearer ${old}` ? json(r, { code: "UNAUTHORIZED" }, 401) : json(r, body));
-  await page.route("**/api/members/me/addresses", (r) => guard(r, { maxCount: 20, items: [] }));
+  // 주소와 견적 가운데 어느 것이 먼저 끝날지는 정해져 있지 않다. 두 요청이 모두 옛 토큰으로 나간 뒤에 답한다
+  await page.route("**/api/members/me/addresses", async (r) => {
+    for (let i = 0; i < 100 && !n.quote.length; i++) await new Promise((ok) => setTimeout(ok, 50));
+    return guard(r, { maxCount: 20, items: [] });
+  });
   await page.route("**/api/members/orders/quote", (r) => (n.quote.push(r.request().headers().authorization), guard(r, { paymentAmt: 199000, appliedTermsVer: "2026-12-01", items: [] })));
   await page.goto(`${CUSTOMER}/checkout`);
   await expect.poll(() => n.refresh).toBeGreaterThan(1);
