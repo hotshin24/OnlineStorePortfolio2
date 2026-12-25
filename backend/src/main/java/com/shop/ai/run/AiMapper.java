@@ -143,6 +143,8 @@ public interface AiMapper {
     String findPolicyValue(@org.apache.ibatis.annotations.Param("group") String group, @org.apache.ibatis.annotations.Param("code") String code);
 
     /** 부모가 도는 중이 아니거나 취소를 눌렀으면 0행 */
+    int insertSkipped(Run r);
+
     int insertChild(Run r);
 
     int endChild(Run r);

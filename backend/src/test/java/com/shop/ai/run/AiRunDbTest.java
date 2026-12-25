@@ -606,7 +606,7 @@ class AiRunDbTest {
 
     private String children() {
         return String.join(" ", jdbc.queryForList("SELECT CONCAT(r.CHILD_SN, ':', v.AI_AGENT_CD, ':', r.AI_RUN_STATUS_CD, IFNULL(CONCAT(':', r.FAILURE_REASON_CD), '')) FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v USING (AI_AGENT_VERSION_ID)"
-                + " WHERE r.PARENT_AI_RUN_ID IS NOT NULL ORDER BY r.CHILD_SN", String.class));
+                + " WHERE r.PARENT_AI_RUN_ID IS NOT NULL ORDER BY r.CHILD_SN, r.AI_RUN_ID", String.class));
     }
 
     @Test
@@ -645,11 +645,11 @@ class AiRunDbTest {
 
     /** 회의실 정의가 등록되기 전이라 조회 결과의 children 자리를 직접 읽는다 */
     private List<Map<String, Object>> parts(AiSubject who, Map<String, Object> run) {
-        return runs.children((AiSubject.Admin) who, jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, run.get("runNo")), (List<?>) run.get("missingParts"));
+        return runs.children((AiSubject.Admin) who, jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, run.get("runNo")));
     }
 
     @Test
-    @DisplayName("#15 회의실: 볼 수 없는 부분은 실행 행도 모델 호출도 없이 '권한 없음'. 총괄이 지어낸 숫자는 자식에서도 보고서에서도 통과하지 못하고, 모으지 못해도 부분별 답이 나온다")
+    @DisplayName("#15 회의실: 볼 수 없는 부분은 모델을 부르지 않고 까닭만 자식 행에 '권한 없음'. 총괄이 지어낸 숫자는 자식에서도 보고서에서도 통과하지 못하고, 모으지 못해도 부분별 답이 나온다")
     void meetingPermission() {
         AiSubject md = login(3);
         assertThat(engine.store().permitted((AiSubject.Admin) md, "SYS_BATCH:READ")).isFalse();
@@ -662,7 +662,9 @@ class AiRunDbTest {
         assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");
         assertThat(r.get("missingParts").toString()).contains("매일 검증 해설 (권한 없음)");
         assertThat(r.get("answer").toString()).doesNotContain("777").doesNotContain("888").doesNotContain("검증 정리");
-        assertThat(children()).doesNotContain(DAILY);
+        // 까닭은 자식 행에: 성공도 실패한 실행도 아니고, 시작 일시와 질문과 모델 호출이 없다 (AI-226 B)
+        assertThat(children()).isEqualTo("1:" + DAILY + ":FAILED:NOT_PERMITTED 2:" + SALES + ":FAILED:BAD_REPLY 3:" + PRICE + ":SUCCEEDED");
+        assertThat(count("SYS_AI_RUN r WHERE FAILURE_REASON_CD = 'NOT_PERMITTED' AND STARTED_AT IS NULL AND ENDED_AT = ACCEPTED_AT AND QUESTION_ENC IS NULL AND NOT EXISTS (SELECT 1 FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = r.AI_RUN_ID)")).isEqualTo(1);
         assertThat(parts(md, r)).filteredOn(p -> p.get("agentCd").equals(DAILY)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_PERMITTED"));
         assertThat(model.requests().stream().skip(before).map(com.shop.ai.model.AiModelClient.Request::agent)).doesNotContain(DAILY);
     }
@@ -704,7 +706,20 @@ class AiRunDbTest {
         Map<String, Object> r = meetAfterBlank(md, "key-mn-1", 60, () -> false);
         assertThat(r).containsEntry("status", "FAILED").doesNotContainKey("answer");
         assertThat(((Map<?, ?>) r.get("failure")).get("code")).isEqualTo("INTERNAL");
-        assertThat(children()).isEmpty();
+        assertThat(children()).isEqualTo("1:" + DAILY + ":FAILED:NOT_PERMITTED");
+        assertThat(parts(md, r)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_PERMITTED").containsEntry("elapsedMs", null));
+
+        // 사용 중인 설정이 없는 도우미. 최고 관리자가 보아도 그때의 까닭이 나오고, 매일 검증은 이 행을 잘못으로 보지 않는다
+        jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET AGENT_VERSION_STATUS_CD = 'REGISTERED', USE_STARTED_AT = NULL, USE_STARTED_BY_ADMIN_USER_ID = NULL WHERE AI_AGENT_CD = ? AND AGENT_VERSION_STATUS_CD = 'IN_USE'", DAILY);
+        try {
+            model.clear();
+            model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(DAILY));
+            r = meetAfterBlank(root, "key-mn-0", 60, () -> false);
+            assertThat(children()).isEqualTo("1:" + DAILY + ":FAILED:NOT_PERMITTED 1:" + DAILY + ":FAILED:NOT_AVAILABLE");
+            assertThat(parts(root, r)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_AVAILABLE"));
+        } finally {
+            as(root, () -> { versions.start(1, "127.0.0.1", jdbc.queryForObject("SELECT MAX(AI_AGENT_VERSION_ID) FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD = ?", Long.class, DAILY), engine.definitions()); return null; });
+        }
 
         model.clear();
         model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(DAILY, SALES)).then(SALES, q -> new com.shop.ai.model.AiModelClient.Reply("{\"te", List.of(), com.shop.ai.model.AiModelClient.Stop.LENGTH, FakeAiModelClient.USAGE, "f", "f"));

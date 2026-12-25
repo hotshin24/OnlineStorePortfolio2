@@ -85,6 +85,11 @@ public class AiVersionService {
         return v != null && Arrays.equals(v.contentHash, d.contentHash()) ? v.aiAgentVersionId : null;
     }
 
+    /** 지금 코드와 내용이 같은 등록된 버전. 사용을 시작하지 않았어도 준다. 앱이 켜질 때 등록하므로 늘 있다 */
+    long registered(AiDefinition d) {
+        return mapper.findVersions(null).stream().filter(v -> v.aiAgentCd.equals(d.code()) && Arrays.equals(v.contentHash, d.contentHash())).findFirst().orElseThrow().aiAgentVersionId;
+    }
+
     public List<Version> list(long adminUserId) {
         requireSuper(adminUserId);
         return mapper.findVersions(null);
