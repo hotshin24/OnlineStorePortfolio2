@@ -14,8 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -87,6 +90,30 @@ class ConfirmDueMigrationTest {
     }
 
     @Test
+    @DisplayName("늦게 안 배송 완료 (DC-277 B): 안 때부터 48시간이 지난 다음 날까지 미룬다. 제때 알았으면 그대로, 기준을 모르는 예외는 31일과 견주어 늦은 날")
+    void lateNotice() {
+        Map<String, Object> h = jdbc.queryForMap("SELECT ORDER_ITEM_STATUS_HIST_ID AS ID, ORDER_ITEM_ID AS ITEM FROM ORD_ORDER_ITEM_STATUS_HIST h WHERE AFTER_STATUS_CD = 'DELIVERED'"
+                + " AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST c WHERE c.ORDER_ITEM_ID = h.ORDER_ITEM_ID AND c.STATUS_CORRECTION_TYPE_CD = 'ADMIN_ENTRY_ERROR')"
+                + " AND 1 = (SELECT COUNT(*) FROM ORD_ORDER_ITEM_STATUS_HIST c WHERE c.ORDER_ITEM_ID = h.ORDER_ITEM_ID AND c.AFTER_STATUS_CD = 'DELIVERED') ORDER BY 1 LIMIT 1");
+        long item = ((Number) h.get("ITEM")).longValue(), hist = ((Number) h.get("ID")).longValue();
+        for (String t : List.of("PRE_V47", "PRE_V47_SRC"))
+            jdbc.update("UPDATE " + t + " SET ORDER_ITEM_STATUS_CD = 'DELIVERED', DELIVERED_AT = (SELECT STATUS_CHANGED_AT FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_STATUS_HIST_ID = ?) WHERE ORDER_ITEM_ID = ?", hist, item);
+        LocalDate arrived = jdbc.queryForObject("SELECT DATE(STATUS_CHANGED_AT) FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_STATUS_HIST_ID = ?", LocalDate.class, hist);
+        known(hist, arrived.plusDays(1).atTime(10, 0));
+        assertThat(backfill(item)).as("다음 날 알았음").isEqualTo(arrived.plusDays(8) + " POLICY_AT_DELIVERY");
+        known(hist, arrived.plusDays(15).atTime(10, 0));
+        assertThat(backfill(item)).as("15일 뒤 10시에 알았음: 12-10 도착이면 12-28").isEqualTo(arrived.plusDays(18) + " POLICY_AT_DELIVERY");
+        policy("7", "2026-01-01 00:00:00", "2026-12-05 09:00:00");
+        assertThat(backfill(item)).as("기준을 모르면 31일이 더 늦다").isEqualTo(arrived.plusDays(31) + " MAX_PERIOD_EXCEPTION");
+        known(hist, arrived.plusDays(40).atTime(10, 0));
+        assertThat(backfill(item)).as("40일 뒤에 알았으면 예외여도 더 늦은 날").isEqualTo(arrived.plusDays(43) + " MAX_PERIOD_EXCEPTION");
+    }
+
+    private void known(long hist, LocalDateTime at) {
+        jdbc.update("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET CREATED_AT = ? WHERE ORDER_ITEM_STATUS_HIST_ID = ?", at, hist);
+    }
+
+    @Test
     @DisplayName("DB가 막는다: 예정일 없는 배송 완료, 근거 없는 예정일, 이른 예정일, 31일보다 이른 예외, 예정일보다 이른 자동 확정")
     void checks() {
         blocked("BASIS", DELIVER, DELIVERED, null, null, ITEM);
@@ -121,8 +148,12 @@ class ConfirmDueMigrationTest {
                 + " VALUES (?, 'SYS_CODE', ?, '[\"ATTR1_VAL\"]', JSON_OBJECT('ATTR1_VAL', ?), JSON_OBJECT('ATTR1_VAL', ?), 'SCREEN', 'ADMIN', '1')", at, code, before, after);
     }
 
-    /** V47의 SET 3개와 UPDATE 2개를 임시 복사본에서 실행하고 상품 3의 "예정일 근거"를 돌려준다 */
+    /** V47의 SET 3개와 UPDATE 3개를 임시 복사본에서 실행하고 그 상품의 "예정일 근거"를 돌려준다 */
     private String backfill() {
+        return backfill(ITEM);
+    }
+
+    private String backfill(long item) {
         jdbc.update("UPDATE PRE_V47 SET AUTO_PURCHASE_CONFIRM_DUE_DT = NULL, AUTO_PURCHASE_CONFIRM_BASIS_CD = NULL");
         List<String> sql;
         try {
@@ -132,8 +163,8 @@ class ConfirmDueMigrationTest {
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
-        assertThat(sql).hasSize(5);
+        assertThat(sql).hasSize(6);
         sql.forEach(jdbc::execute);
-        return jdbc.queryForObject("SELECT CONCAT(AUTO_PURCHASE_CONFIRM_DUE_DT, ' ', AUTO_PURCHASE_CONFIRM_BASIS_CD) FROM PRE_V47 WHERE ORDER_ITEM_ID = ?", String.class, ITEM);
+        return jdbc.queryForObject("SELECT CONCAT(AUTO_PURCHASE_CONFIRM_DUE_DT, ' ', AUTO_PURCHASE_CONFIRM_BASIS_CD) FROM PRE_V47 WHERE ORDER_ITEM_ID = ?", String.class, item);
     }
 }
