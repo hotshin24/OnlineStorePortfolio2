@@ -107,7 +107,7 @@ function Products({ name, b, put }: { name: string; b: BlockForm; put: (x: Parti
                       <td><SelectField label={`${who} 착용 사이즈`} value={p.wornSkuId} onChange={(v) => set(n, { wornSkuId: v, wornSizeName: list.find(([c]) => c === v)?.[1] ?? null })} list={list} empty="적지 않음" /></td>
                       <td><input className={`${form.control} ${own.short}`} aria-label={`${who} 왼쪽 %`} value={p.x} inputMode="decimal" maxLength={6} onChange={(e) => set(n, { x: e.target.value })} /></td>
                       <td><input className={`${form.control} ${own.short}`} aria-label={`${who} 위 %`} value={p.y} inputMode="decimal" maxLength={6} onChange={(e) => set(n, { y: e.target.value })} /></td>
-                      <td><button type="button" className={styles.toolSmall} aria-pressed={n === active} aria-label={`${who} 자리 찍기`} onClick={() => setActive(n)}>{n === active ? "찍는 중" : "찍기"}</button></td>
+                      <td><button type="button" className={styles.toolSmall} aria-pressed={n === active} aria-label={`${who} ${n === active ? "찍는 중" : "찍기"}`} onClick={() => setActive(n)}>{n === active ? "찍는 중" : "찍기"}</button></td>
                     </>
                   )}
                   <td><div className={own.moves}>

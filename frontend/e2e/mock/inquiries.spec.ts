@@ -26,13 +26,13 @@ async function setup(page: Page, perms = ALL, now: () => object = () => detail, 
   const sent: Sent[] = [], reads: string[] = [];
   await adminSession(page, perms);
   await page.addInitScript(() => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "CUSTOMER_INQUIRY", desc: "" })));
-  await page.route(/\/api\/admin\/(inquiries|product-questions|faqs)/, async (r) => {
+  await page.route(/\/api\/admin\/(inquiries|inquiry-satisfaction|product-questions|faqs)/, async (r) => {
     const q = r.request(), url = new URL(q.url()), path = url.pathname.replace("/api/admin", ""), free = /counts|assignees|faqs|satisfaction/.test(path) || path === "/product-questions";
     if (!free && !(await q.headerValue("x-access-reason"))) return json(r, { code: "ACCESS_REASON_REQUIRED", detail: "사유 없음" }, 400);
     if (q.method() === "GET") {
       reads.push(path + url.search);
       if (path === "/inquiries/counts") return json(r, { unassigned: 3, mine: 5, overdue: 1, open: 12 });
-      if (path === "/inquiries/satisfaction") return json(r, [{ month: "2026-12", closedCnt: 40, ratedCnt: 3, responsePercent: 7.5, averageScore: 4.3, smallSample: true }, { month: "2026-11", closedCnt: 0, ratedCnt: 0, responsePercent: null, averageScore: null, smallSample: true }]);
+      if (path === "/inquiry-satisfaction") return json(r, [{ month: "2026-12", closedCnt: 40, ratedCnt: 3, responsePercent: 7.5, averageScore: 4.3, smallSample: true }, { month: "2026-11", closedCnt: 0, ratedCnt: 0, responsePercent: null, averageScore: null, smallSample: true }]);
       if (path === "/inquiries/assignees") return json(r, [{ adminUserId: 1, name: "시험" }, { adminUserId: 9, name: "장고객" }]);
       if (path.includes("/attachments/")) return r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
       return json(r, path === "/inquiries" ? { page: 1, size: 50, totalCnt: 1, items: [row] } : path === "/product-questions" ? { page: 1, size: 50, totalCnt: 1, items: [question] } : path === "/faqs" ? faqs() : path.startsWith("/product") ? (now() === detail ? qDetail : now()) : now());
@@ -268,7 +268,7 @@ for (const [name, path, open] of [
     await setup(page);
     await go(page, path);
     if (open) await btn(page, open).click();
-    await expect(page.getByText(path === "/inquiries" ? row.title : path.startsWith("/inquiries/") ? "확인하겠습니다." : path.startsWith("/faqs") ? "저장하면 고객 화면에 바로 보입니다." : "이 답변은 모든 고객에게 보입니다.")).toBeVisible();
+    await expect(page.getByText(path === "/inquiries" ? row.title : path.startsWith("/inquiries/") ? "확인하겠습니다." : path === "/inquiry-satisfaction" ? "4.3점" : path.startsWith("/faqs") ? "저장하면 고객 화면에 바로 보입니다." : "이 답변은 모든 고객에게 보입니다.")).toBeVisible();
     await page.evaluate(() => document.fonts.ready);   // 글꼴이 실린 뒤에 잰다. 공용 머리줄이 390px을 꽉 채워 대신 쓰는 글꼴이면 2px 넘친다 (6번에 알림)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);

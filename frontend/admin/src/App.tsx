@@ -67,6 +67,7 @@ import { ProductQuestionPage } from "./pages/inquiries/ProductQuestionPage";
 import { FaqPage } from "./pages/inquiries/FaqPage";
 import { DiscountPolicyListPage } from "./pages/discounts/DiscountPolicyListPage";
 import { DiscountPolicyDetailPage } from "./pages/discounts/DiscountPolicyDetailPage";
+import { CampaignPage } from "./pages/discounts/CampaignPage";
 import { MemberCouponPage } from "./pages/discounts/MemberCouponPage";
 import { DiscountPolicyEditPage, DiscountPolicyNewPage } from "./pages/discounts/DiscountPolicyFormPage";
 import { ReviewListPage } from "./pages/reviews/ReviewListPage";
@@ -156,11 +157,12 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   PRM_DISCOUNT_POLICY: [
     { path: "discounts", element: <DiscountPolicyListPage key="all" mode="all" /> },
     { path: "discounts/approvals", element: <DiscountPolicyListPage key="approvals" mode="approvals" /> },
-    { path: "discounts/member-coupons", element: <MemberCouponPage /> },
     { path: "discounts/new", element: <DiscountPolicyNewPage /> },
     { path: "discounts/:policyNo", element: <DiscountPolicyDetailPage /> },
     { path: "discounts/:policyNo/edit", element: <DiscountPolicyEditPage /> },
+    { path: "campaigns", element: <CampaignPage /> },
   ],
+  PRM_MEMBER_COUPON: [{ path: "discounts/member-coupons", element: <MemberCouponPage /> }],
   PRM_EXHIBITION: [
     { path: "exhibitions", element: <ExhibitionListPage /> },
     { path: "exhibitions/new", element: <ExhibitionNewPage /> },

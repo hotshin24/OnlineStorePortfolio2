@@ -2,7 +2,7 @@ import { reasonHeaders, type AccessReason } from "./accessReason";
 import { adminCall } from "./api";
 import { toServerTime } from "./prices";
 import { num, won } from "./format";
-import { DISCOUNT_COST_BASIS, DISCOUNT_TARGET_TYPE, label } from "../config/codes";
+import { DISCOUNT_COST_BASIS, DISCOUNT_INCLUSION, DISCOUNT_TARGET_TYPE, label } from "../config/codes";
 import { useSafeAction } from "./useSafeAction";
 
 // 관리자 할인·쿠폰 API (22번, 서버 com.shop.admin.api.AdminDiscountPolicyController, 20번). 첫 범위는 쿠폰 3종 (IM-1407 A).
@@ -25,8 +25,10 @@ export type Approval = {
   discountPolicyApprovalHistId: number; approvalRoundSn: number; approvalRequestTypeCd: string; approvalStatusCd: string; approvalTriggerCd: string;
   requestedByAdminUserId: number; requestedByAdminNm: string | null; requestedAt: string; requestReasonDesc: string; discountCostBasisCd: string; maxDiscountCostAmt: number | null;
   decidedByAdminUserId: number | null; decidedByAdminNm: string | null; decidedAt: string | null; rejectionReasonCd: string | null; decisionCommentDesc: string | null;
+  /** 요청한 조건의 사본. 시작 뒤 변경은 승인할 때 이 조건으로 바뀐다 */
+  policyEndAt?: string; budgetAmt?: number | null; targetJson?: string; ruleJson?: string;
 };
-export type PolicyAction = "update" | "change" | "revokeRequest" | "stop" | "grant" | "approve" | "reject";
+export type PolicyAction = "update" | "change" | "revokeRequest" | "stop" | "stopAndRevoke" | "grant" | "approve" | "reject";
 export type PolicyDetail = { policy: Policy; targets: PolicyTarget[]; approvals: Approval[]; availableCouponCnt: number; actions: Partial<Record<PolicyAction, string | null>> };
 export type PolicyPage = { page: number; size: number; totalCnt: number; items: Policy[] };
 export type Checked = { approvalRequired: boolean; approvalTriggerCd: string | null; costBasisCd: string; maxDiscountCostAmt: number | null };
@@ -49,7 +51,7 @@ export const checkPolicy = (p: PolicyInput) => send<Checked>("POST", `${BASE}/ch
 export const createPolicy = (p: PolicyInput) => send<PolicyDetail>("POST", BASE, p);
 export const updatePolicy = (no: string, rowVer: number, policy: PolicyInput) => send<PolicyDetail>("PUT", at(no), { rowVer, policy });
 /** 시작한 할인 고치기. 바꾸지 않은 칸도 지금 값을 보내고, 대상을 건드리지 않았으면 null */
-export type RunningInput = Pick<PolicyInput, "managementNm" | "customerDisplayNm" | "noticeDesc" | "endAt" | "maxIssueQty" | "budgetAmt"> & { targets: TargetInput[] | null };
+export type RunningInput = Pick<PolicyInput, "managementNm" | "customerDisplayNm" | "noticeDesc" | "endAt" | "maxIssueQty" | "budgetAmt"> & { targets: TargetInput[] | null; requestReason: string | null };
 export const changePolicy = (no: string, rowVer: number, policy: RunningInput) => send<PolicyDetail>("POST", at(no, "/change"), { rowVer, policy });
 export const approvePolicy = (no: string, rowVer: number, comment: string) => send<PolicyDetail>("POST", at(no, "/approve"), { rowVer, comment: comment.trim() || null });
 export const rejectPolicy = (no: string, rowVer: number, reasonCd: string, comment: string) => send<PolicyDetail>("POST", at(no, "/reject"), { rowVer, reasonCd, comment: comment.trim() });
@@ -130,12 +132,28 @@ export function inputOf(f: PolicyForm, requestReason = ""): PolicyInput {
     targets: f.targets.map(({ targetTypeCd, inclusionTypeCd, targetId: id, exclusionReasonCd }) => ({ targetTypeCd, inclusionTypeCd, targetId: id, exclusionReasonCd })), requestReason: requestReason.trim() || null,
   };
 }
-export function runningInputOf(f: PolicyForm, withTargets: boolean): RunningInput {
+export function runningInputOf(f: PolicyForm, withTargets: boolean, requestReason: string): RunningInput {
   const { managementNm, customerDisplayNm, noticeDesc, endAt, maxIssueQty, budgetAmt, targets } = inputOf(f);
-  return { managementNm, customerDisplayNm, noticeDesc, endAt, maxIssueQty, budgetAmt, targets: withTargets ? targets : null };
+  return { managementNm, customerDisplayNm, noticeDesc, endAt, maxIssueQty, budgetAmt, targets: withTargets ? targets : null, requestReason: requestReason.trim() || null };
 }
 /** 두 때의 값이 다른 칸의 이름 (남이 먼저 고쳤을 때 알림) */
 export const changedLabels = (a: PolicyForm, b: PolicyForm) => (Object.keys(FORM_LABEL) as (keyof PolicyForm)[]).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => FORM_LABEL[k]);
+/** 시작한 할인의 변경 요청: 지금 값과 승인하면 바뀔 값. 정책은 승인할 때까지 그대로라, 요청한 조건은 결재 이력에서 읽는다 (PM-198 A) */
+export function requestedChanges(d: PolicyDetail, a: Approval): [string, string, string][] {
+  if (a.approvalRequestTypeCd !== "CHANGE_AFTER_START" || !a.ruleJson || !a.targetJson || !a.policyEndAt) return [];
+  const p = d.policy, max = (JSON.parse(a.ruleJson) as { maxIssueQty?: string | null }).maxIssueQty, wanted = JSON.parse(a.targetJson) as TargetInput[];
+  const day = (v: string) => v.replace("T", " ").slice(0, 16), key = (t: TargetInput) => `${t.targetTypeCd}:${t.inclusionTypeCd}:${t.targetId}`;
+  const now = new Map(d.targets.map((t) => [key({ ...t, targetId: targetId(t) }), targetName(t)])), next = new Set(wanted.map(key));
+  const out: [string, string, string][] = [];
+  const add = (name: string, a0: string, b0: string) => { if (a0 !== b0) out.push([name, a0, b0]); };
+  add("발급 종료", day(p.policyEndAt), day(a.policyEndAt));
+  add("예산", p.budgetAmt === null ? "정하지 않음" : won(p.budgetAmt), a.budgetAmt == null ? "정하지 않음" : won(a.budgetAmt));
+  add("총 발급 수", p.maxIssueQty === null ? "한도 없음" : `${num(p.maxIssueQty)}장`, max == null || max === "null" ? "한도 없음" : `${num(Number(max))}장`);
+  const inc = (t: TargetInput) => label(DISCOUNT_INCLUSION, t.inclusionTypeCd);
+  for (const t of wanted) if (!now.has(key(t))) out.push([`대상 더함`, "-", `${inc(t)} ${label(DISCOUNT_TARGET_TYPE, t.targetTypeCd)} ${t.targetId}번`]);
+  for (const [k, name] of now) if (!next.has(k)) out.push(["대상 뺌", name, "-"]);
+  return out;
+}
 const INT = /^[\d,]+$/;
 /** 확인을 부르기 전에 빈 칸과 숫자 모양만 본다. 규칙은 서버가 본다 */
 export function blanks(f: PolicyForm): string[] {
@@ -150,3 +168,32 @@ export function blanks(f: PolicyForm): string[] {
   ].filter((x): x is string => x !== null);
 }
 export const issuedText = (p: Policy) => `${num(p.issuedQty)} / ${p.maxIssueQty === null ? "한도 없음" : num(p.maxIssueQty)}`;
+
+// ---- 캠페인: 여러 할인을 묶어 계획과 비용을 견준다 (PM-170 A, 서버 AdminCampaignController 20번). 예산을 넘어도 저장을 막지 않는다
+
+export type Campaign = {
+  campaignId: number; campaignNo: string; campaignNm: string; campaignTypeCd: string; campaignStatusCd: string; statusChangedAt: string; campaignStartAt: string; campaignEndAt: string; discountBudgetAmt: number | null; advertisingBudgetAmt: number | null; targetSalesAmt: number | null; targetNewMemberCnt: number | null;
+  campaignGoalDesc: string | null; targetCustomerDesc: string | null; utmCampaignVal: string | null; responsibleAdminUserId: number | null; responsibleAdminNm: string | null; resultSummaryDesc: string | null; cancelReasonDesc: string | null; rowVer: number;
+};
+export type CampaignPolicy = { discountPolicyId: number; discountPolicyNo: string; managementNm: string; discountPolicyTypeCd: string; displayStatusCd: string; costBasisCd: string; costAmt: number | null; rowVer: number };
+export type CampaignDetail = { campaign: Campaign; policies: CampaignPolicy[]; compared: { budgetSumAmt: number; computedSumAmt: number; stoppedUsedSumAmt: number; totalAmt: number; uncappedCnt: number; uncappedNms: string[]; verdictCd: string } };
+export type CampaignForm = Record<"name" | "typeCd" | "startAt" | "endAt" | "discountBudgetAmt" | "advertisingBudgetAmt" | "targetSalesAmt" | "targetNewMemberCnt" | "goal" | "targetCustomer" | "utmCampaign" | "resultSummary", string>;
+export const EMPTY_CAMPAIGN: CampaignForm = { name: "", typeCd: "", startAt: "", endAt: "", discountBudgetAmt: "", advertisingBudgetAmt: "", targetSalesAmt: "", targetNewMemberCnt: "", goal: "", targetCustomer: "", utmCampaign: "", resultSummary: "" };
+export const campaignForm = (c: Campaign): CampaignForm => ({
+  name: c.campaignNm, typeCd: c.campaignTypeCd, startAt: time(c.campaignStartAt), endAt: time(c.campaignEndAt), discountBudgetAmt: str(c.discountBudgetAmt), advertisingBudgetAmt: str(c.advertisingBudgetAmt), targetSalesAmt: str(c.targetSalesAmt), targetNewMemberCnt: str(c.targetNewMemberCnt),
+  goal: str(c.campaignGoalDesc), targetCustomer: str(c.targetCustomerDesc), utmCampaign: str(c.utmCampaignVal), resultSummary: str(c.resultSummaryDesc),
+});
+/** 담당자를 고를 목록이 서버에 없어, 지금 담당을 그대로 보낸다 */
+const campaignInput = (f: CampaignForm, responsibleAdminUserId: number | null) => ({
+  name: f.name.trim(), typeCd: f.typeCd, startAt: toServerTime(f.startAt), endAt: toServerTime(f.endAt), discountBudgetAmt: n(f.discountBudgetAmt), advertisingBudgetAmt: n(f.advertisingBudgetAmt), targetSalesAmt: n(f.targetSalesAmt), targetNewMemberCnt: n(f.targetNewMemberCnt),
+  goal: f.goal.trim() || null, targetCustomer: f.targetCustomer.trim() || null, utmCampaign: f.utmCampaign.trim() || null, responsibleAdminUserId, resultSummary: f.resultSummary.trim() || null,
+});
+export const campaignReady = (f: CampaignForm) => f.name.trim() !== "" && f.typeCd !== "" && f.startAt !== "" && f.endAt !== "" && [f.discountBudgetAmt, f.advertisingBudgetAmt, f.targetSalesAmt, f.targetNewMemberCnt].every((v) => v.trim() === "" || INT.test(v.trim()));
+const CAMPAIGNS = "/api/admin/campaigns";
+export const fetchCampaignList = (q: URLSearchParams): Promise<Campaign[]> => adminCall(`${CAMPAIGNS}?${q}`);
+export const fetchCampaign = (no: string): Promise<CampaignDetail> => adminCall(`${CAMPAIGNS}/${encodeURIComponent(no)}`);
+export const saveCampaign = (c: Campaign | null, rowVer: number, f: CampaignForm) =>
+  c ? send<CampaignDetail>("PUT", `${CAMPAIGNS}/${c.campaignNo}`, { rowVer, campaign: campaignInput(f, c.responsibleAdminUserId) }) : send<CampaignDetail>("POST", CAMPAIGNS, campaignInput(f, null));
+export const setCampaignStatus = (no: string, rowVer: number, statusCd: string, reason: string) => send<CampaignDetail>("POST", `${CAMPAIGNS}/${no}/status`, { rowVer, statusCd, reason: reason.trim() || null });
+export const assignCampaign = (policyNo: string, rowVer: number, campaignNo: string | null) => send<void>("POST", `${CAMPAIGNS}/assign`, { policyNo, rowVer, campaignNo });
+export const useCampaignAction = <R,>(fn: () => Promise<R>, onDone: (r: R) => void) => useSafeAction<undefined, R>(["campaigns", "campaign", ...KEYS], fn, onDone);

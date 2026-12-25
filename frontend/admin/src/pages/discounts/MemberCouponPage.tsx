@@ -93,7 +93,7 @@ export function MemberCouponPage() {
                     <td className={table.nowrap}>
                       <div className={own.acts}>
                       <button type="button" className={styles.toolSmall} aria-label={`쿠폰 ${c.memberCouponId} 이력`} onClick={() => setOpen({ k: "history", c })}>이력</button>
-                      {can(me, "PRM_DISCOUNT_POLICY", "WRITE") && c.couponStatusCd === "AVAILABLE" && <button type="button" className={styles.toolSmall} aria-label={`쿠폰 ${c.memberCouponId} 거두기`} onClick={() => setOpen({ k: "revoke", c })}>거두기</button>}
+                      {can(me, "PRM_MEMBER_COUPON", "APPROVE") && c.couponStatusCd === "AVAILABLE" && <button type="button" className={styles.toolSmall} aria-label={`쿠폰 ${c.memberCouponId} 거두기`} onClick={() => setOpen({ k: "revoke", c })}>거두기</button>}
                       </div>
                     </td>
                   </tr>

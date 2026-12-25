@@ -44,7 +44,7 @@ export const useInquiryCounts = () => {
   const { data: me } = useMe();
   return useQuery({ queryKey: ["inquiryCounts"], queryFn: fetchInquiryCounts, enabled: can(me, "CLM_INQUIRY"), staleTime: 30_000 }).data;
 };
-export const fetchSatisfaction = (months: string): Promise<SatisfactionMonth[]> => adminCall(`${BASE}/satisfaction?months=${months}`);
+export const fetchSatisfaction = (months: string): Promise<SatisfactionMonth[]> => adminCall(`/api/admin/inquiry-satisfaction?months=${months}`);
 export const fetchAssignees = (): Promise<{ adminUserId: number; name: string }[]> => adminCall(`${BASE}/assignees`);
 export const fetchInquiry = (id: string, reason: AccessReason): Promise<InquiryDetail> => adminCall(`${BASE}/${encodeURIComponent(id)}`, { headers: reasonHeaders(reason) });
 export const fetchInquiryPhoto = (id: number, attachmentId: number, reason: AccessReason) => fetchPrivateImage(`${BASE}/${id}/attachments/${attachmentId}`, reason);

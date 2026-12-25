@@ -12,7 +12,8 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "PRD_STYLE", name: "상품 등록·심사", path: "/products/styles", screen: "관리자_상품_화면.pdf" },
       { code: "PRD_PRICE_CHANGE", name: "가격 변경 요청·결재", path: "/products/price-changes", screen: "관리자_가격_화면.pdf" },
       { code: "PRD_MASTER", name: "브랜드·시즌·컬러·관리 분류", path: "/products/masters", screen: "관리자_상품마스터_화면.pdf" },
-      { code: "PRM_DISCOUNT_POLICY", name: "할인·쿠폰", path: "/discounts", screen: "관리자_프로모션_화면.pdf" },   // 22번 (AD-59 A, IM-1405 A)
+      { code: "PRM_DISCOUNT_POLICY", name: "할인·쿠폰", path: "/discounts", screen: "관리자_프로모션_화면.pdf", also: ["/campaigns"] },   // 22번 (AD-59 A, IM-1405 A)
+      { code: "PRM_MEMBER_COUPON", name: "회원 쿠폰", path: "/discounts/member-coupons", screen: "관리자_프로모션_화면.pdf", tabOf: "PRM_DISCOUNT_POLICY" },   // 22번 (AD-61 A)
       { code: "PRM_EXHIBITION", name: "기획전", path: "/exhibitions", screen: "관리자_전시_화면.pdf" },   // 22번 (PM-406 A, IM-1413 A)
       { code: "PRM_DISPLAY_CONTENT", name: "매거진·룩북", path: "/contents", screen: "관리자_전시_화면.pdf" },   // 22번 (PM-404 B, IM-1418 A)
       { code: "PRM_REVIEW", name: "상품평", path: "/reviews", screen: "관리자_리뷰_화면.pdf" },   // 22번 (AD-56 A, IM-1400 A)
@@ -24,7 +25,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "MBR_MEMBER", name: "회원 관리", path: "/members", screen: "관리자_회원_화면.pdf" },
       { code: "ORD_ORDER", name: "주문 목록·상세", path: "/orders", screen: "관리자_주문_화면.pdf" },
       { code: "PAY_PAYMENT", name: "결제·환불·예외 처리", path: "/payments", screen: "관리자_결제_화면.pdf", also: ["/refund-requests", "/payment-exceptions", "/payment-webhooks"] },
-      { code: "CLM_INQUIRY", name: "고객센터", path: "/inquiries", screen: "관리자_고객센터_화면.pdf", also: ["/product-questions", "/faqs"] },   // 22번 (IM-1411 A)
+      { code: "CLM_INQUIRY", name: "고객센터", path: "/inquiries", screen: "관리자_고객센터_화면.pdf", also: ["/product-questions", "/faqs", "/inquiry-satisfaction"] },   // 22번 (IM-1411 A)
       { code: "CLM_PRODUCT_QNA", name: "상품 Q&A", path: "/product-questions", screen: "관리자_고객센터_화면.pdf", tabOf: "CLM_INQUIRY" },
       { code: "CLM_FAQ", name: "자주 묻는 질문", path: "/faqs", screen: "관리자_고객센터_화면.pdf", tabOf: "CLM_INQUIRY" },
       { code: "PAY_PG_SETTING", name: "PG 라우팅·카드사 계약", path: "/pg-settings", screen: "관리자_결제_화면.pdf" },   // 관리자 25 (AD-54 A, IM-886 A)
@@ -107,6 +108,6 @@ export function shownItems(items: MenuItem[], allow: (code: string) => boolean):
 export function menuActive(m: MenuItem, pathname: string): boolean {
   const on = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
   // 다른 메뉴의 경로가 이 메뉴 경로 아래에 있으면(/stocks 아래 /stocks/grade-standards) 그쪽만 켠다
-  if (MENUS.some((o) => o.code !== m.code && o.path.startsWith(`${m.path}/`) && on(o.path))) return false;
+  if (MENUS.some((o) => o.code !== m.code && o.tabOf !== m.code && o.path.startsWith(`${m.path}/`) && on(o.path))) return false;
   return [m.path, ...(m.also ?? [])].some(on);
 }

@@ -27,7 +27,7 @@ const base = {
 };
 type Sent = { path: string; body: Record<string, unknown> };
 
-async function setup(page: Page, perms = ALL, detail: () => object = () => base, answer: (path: string) => object = () => base) {
+async function setup(page: Page, perms = ALL, detail: () => object = () => base, answer: (path: string, n: number) => object = () => base) {
   const sent: Sent[] = [], reads: { url: URL; reason?: string }[] = [];
   shown = [];
   await adminSession(page, perms);
@@ -41,7 +41,8 @@ async function setup(page: Page, perms = ALL, detail: () => object = () => base,
     if (q.method() !== "GET") {
       if (q.headers()["x-access-reason"] !== "CUSTOMER_INQUIRY") return json(r, { code: "ACCESS_REASON_REQUIRED", detail: "열람 사유가 없습니다." }, 400);
       sent.push({ path, body: q.postDataJSON() });
-      return json(r, answer(path));
+      const a = answer(path, sent.length) as { conflict?: boolean };
+      return a.conflict ? json(r, { code: "REVIEW_STATE_CONFLICT", detail: "그사이 신고가 더 왔거나 처리되었습니다. 다시 불러와 주세요." }, 409) : json(r, a);
     }
     if (/\/media\//.test(path)) shown.push(`admin${path}`);
     if (/\/media\//.test(path) && !q.headers()["x-access-reason"]) return json(r, { code: "ACCESS_REASON_REQUIRED" }, 400);
@@ -121,7 +122,11 @@ test("상세: 열람 사유를 보내고, 고객의 글은 글로만 그리고, 
 
 test("답글: 본 신고와 판만 보내고, 창을 연 뒤 신고가 더 오면 확인하기 전에는 보내지 않는다", async ({ page }) => {
   let d: object = base;
-  const { sent } = await setup(page, ALL, () => d);
+  const { sent } = await setup(page, ALL, () => d, (_p, n) => {
+    if (n !== 2) return base;
+    d = { ...base, reports: [...base.reports, report(6, { target: "SELLER_REPLY" })] };
+    return { conflict: true };
+  });
   await open(page);
   await btn(page, "답글 고치기").click();
   const w = dialog(page), ok = w.getByRole("button", { name: "고친 답글 저장" });
@@ -135,8 +140,7 @@ test("답글: 본 신고와 판만 보내고, 창을 연 뒤 신고가 더 오�
   expect(sent).toEqual([{ path: "/7201/reply", body: { content: "색을 더 정확히 적었습니다.", reason: "신고를 보고 고침", seenReportIds: [5], rowVersion: 4 } }]);
   await btn(page, "답글 내리기").click();
   await w.getByRole("textbox", { name: "까닭 (필수)" }).fill("다시 씀");
-  d = { ...base, reports: [...base.reports, report(6, { target: "SELLER_REPLY" })] };
-  await page.evaluate(() => { window.dispatchEvent(new Event("online")); document.dispatchEvent(new Event("visibilitychange")); });
+  await w.getByRole("button", { name: "답글 내리기" }).click();
   await expect(w.getByText(/바뀐 것이 있습니다/)).toBeVisible();
   await expect(w.getByRole("button", { name: "답글 내리기" })).toBeDisabled();
   await w.getByRole("button", { name: "확인했습니다" }).click();

@@ -8,5 +8,9 @@ export function DiscountTabs() {
   const { data: me } = useMe();
   const approver = can(me, "PRM_DISCOUNT_POLICY", "APPROVE");
   const waiting = useQuery({ queryKey: ["discountPolicies", "waiting"], queryFn: () => fetchPolicies(new URLSearchParams({ approvalStatus: "PENDING", size: "1" })), enabled: approver, staleTime: 60_000 });
-  return <LinkTabs label="할인·쿠폰 화면" tabs={[{ to: "/discounts", text: "할인 정책" }, ...(approver ? [{ to: "/discounts/approvals", text: "결재", count: waiting.data?.totalCnt }] : []), { to: "/discounts/member-coupons", text: "회원 쿠폰" }]} />;
+  const policy = can(me, "PRM_DISCOUNT_POLICY");
+  return <LinkTabs label="할인·쿠폰 화면" tabs={[
+    ...(policy ? [{ to: "/discounts", text: "할인 정책" }] : []), ...(approver ? [{ to: "/discounts/approvals", text: "결재", count: waiting.data?.totalCnt }] : []),
+    ...(can(me, "PRM_MEMBER_COUPON") ? [{ to: "/discounts/member-coupons", text: "회원 쿠폰" }] : []), ...(policy ? [{ to: "/campaigns", text: "캠페인" }] : []),
+  ]} />;
 }

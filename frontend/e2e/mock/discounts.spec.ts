@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, adminSession, json } from "./lib";
 
 // 관리자 할인·쿠폰 화면 (22번). 가짜 응답이라 여기서 통과해도 실제 연동이 된 것이 아니다. 결재 판정·한도·본인 결재 금지는 서버(20번) 시험의 몫이다.
-const M = "PRM_DISCOUNT_POLICY", READ = [`${M}:READ`], WRITE = [...READ, `${M}:WRITE`, "PRD_STYLE:READ"], APPROVE = [...READ, `${M}:APPROVE`], ALL = [...WRITE, `${M}:APPROVE`];
+const M = "PRM_DISCOUNT_POLICY", READ = [`${M}:READ`], WRITE = [...READ, `${M}:WRITE`, "PRD_STYLE:READ"], APPROVE = [...READ, `${M}:APPROVE`], ALL = [...WRITE, `${M}:APPROVE`, ...["READ", "WRITE", "APPROVE"].map((a) => `PRM_MEMBER_COUPON:${a}`)];
 const NO = "PRM26120007";
 const policy = {
   discountPolicyNo: NO, discountPolicyTypeCd: "PRODUCT_COUPON", managementNm: "26FW 니트 10% 쿠폰", customerDisplayNm: "Knit 10% off", noticeDesc: null, benefitMethodCd: "RATE", discountAmt: null, discountRt: 10, maxDiscountAmt: 20000, minPurchaseAmt: 50000,
@@ -15,8 +15,8 @@ const approval = (n: number, o = {}) => ({ discountPolicyApprovalHistId: n, appr
   discountCostBasisCd: "NO_ISSUE_LIMIT", maxDiscountCostAmt: null, decidedByAdminUserId: null, decidedByAdminNm: null, decidedAt: null, rejectionReasonCd: null, decisionCommentDesc: null, ...o });
 const target = { discountPolicyTargetId: 1, targetTypeCd: "CATEGORY", inclusionTypeCd: "INCLUDE", styleId: null, styleColorId: null, categoryId: 21, brandId: null, seasonId: null, gradeId: null, exclusionReasonCd: null, gradeCd: null, targetCode: "TOP/KNIT", targetNm: "Knitwear" };
 const base = { policy, targets: [target], approvals: [approval(2), approval(1, { requestedAt: "2026-12-24T09:30:00", approvalStatusCd: "REJECTED", decidedByAdminUserId: 9, decidedByAdminNm: "박서준", decidedAt: "2026-12-24T11:00:00", rejectionReasonCd: "COST_TOO_HIGH", decisionCommentDesc: "총 발급 수를 정해 주세요" })], availableCouponCnt: 1284,
-  actions: { update: "결재 대기 중인 정책은 고칠 수 없습니다.", revokeRequest: null, stop: null, grant: null, approve: null, reject: null } as Record<string, string | null> };
-const running = { ...base, policy: { ...policy, approvalStatusCd: "APPROVED", displayStatusCd: "RUNNING" }, approvals: [approval(1, { approvalStatusCd: "APPROVED", decidedByAdminUserId: 9, decidedByAdminNm: "박서준", decidedAt: "2026-12-25T11:00:00" })], actions: { ...base.actions, update: null } };
+  actions: { update: "결재 대기 중인 정책은 고칠 수 없습니다.", revokeRequest: null, stop: null, stopAndRevoke: null, grant: null, approve: null, reject: null } as Record<string, string | null> };
+const running = { ...base, policy: { ...policy, approvalStatusCd: "APPROVED", displayStatusCd: "RUNNING" }, approvals: [approval(1, { approvalStatusCd: "APPROVED", decidedByAdminUserId: 9, decidedByAdminNm: "박서준", decidedAt: "2026-12-25T11:00:00" })], actions: { ...base.actions, update: null } as Record<string, string | null> };
 const options = { brands: [{ BRAND_ID: 1, BRAND_NM: "MONOWAVE" }], seasons: [{ SEASON_ID: 4, SEASON_NM: "26FW" }], categories: [{ CATEGORY_ID: 21, CATEGORY_NM: "Knitwear", CATEGORY_PATH_KEY_VAL: "TOP/KNIT" }], colors: [], mds: [], columns: {}, codes: {} };
 
 const coupon = (id: number, o = {}) => ({ memberCouponId: id, memberNo: "M0000000001", discountPolicyNo: NO, discountPolicyTypeCd: "PRODUCT_COUPON", customerDisplayNm: "Knit 10% off", couponStatusCd: "AVAILABLE", issueRouteCd: "CODE_ENTRY", issuedAt: "2026-12-25T10:00:00", usageStartAt: "2026-12-25T10:00:00", expiresAt: "2027-01-01T10:00:00", orderNo: null, rowVer: 4, ...o });
@@ -259,8 +259,79 @@ test("시작한 할인 고치기: 적은 칸만 있고, 남이 먼저 고쳤으�
   await ok.click();
   await expect(page.getByText("고쳤습니다. 고객에게 바로 적용됩니다.")).toBeVisible();
   expect(sent.map((s) => [s.path, s.body.rowVer])).toEqual([[`/${NO}/change`, 4], [`/${NO}/change`, 5], [`/${NO}/change`, 5]]);
-  expect(sent[0].body.policy).toEqual({ managementNm: policy.managementNm, customerDisplayNm: "Knit 10% off", noticeDesc: null, endAt: expect.stringContaining("2026-12-31T23:59"), maxIssueQty: 2000, budgetAmt: null, targets: null });
+  expect(sent[0].body.policy).toEqual({ managementNm: policy.managementNm, customerDisplayNm: "Knit 10% off", noticeDesc: null, endAt: expect.stringContaining("2026-12-31T23:59"), maxIssueQty: 2000, budgetAmt: null, targets: null, requestReason: null });
   expect((sent[2].body.policy as { targets: unknown[] }).targets).toEqual([]);
+});
+
+test("시작한 할인의 결재: 지금 조건과 승인하면 바뀔 조건을 함께 보이고, 요청하면 승인 전까지 그대로라고 알린다", async ({ page }) => {
+  const started = { ...running, policy: { ...running.policy, maxIssueQty: 1000 }, actions: { ...running.actions, change: null } };
+  const asked = { ...started, actions: { ...base.actions, change: "결재를 기다리는 변경이 있습니다." }, approvals: [approval(2, { approvalRequestTypeCd: "CHANGE_AFTER_START", policyEndAt: "2027-01-10T00:00:00", budgetAmt: null, targetJson: JSON.stringify([{ targetTypeCd: "STYLE", inclusionTypeCd: "INCLUDE", targetId: 1016, exclusionReasonCd: null }]), ruleJson: JSON.stringify({ maxIssueQty: "3000" }) })] };
+  let now: object = started;
+  const { sent } = await setup(page, ALL, () => now, (s) => { if (s.path.endsWith("/change")) now = asked; return undefined; });
+  await go(page, `/${NO}`);
+  await btn(page, "고치기").click();
+  await box(page, /^총 발급 수/).fill("3000");
+  await box(page, /^결재 요청 사유/).fill("연말 재고");
+  await dialog(page).getByRole("button", { name: "고치기", exact: true }).click();
+  await expect(page.getByText(/승인될 때까지 할인은 지금 조건 그대로/)).toBeVisible();
+  expect((sent[0].body.policy as { requestReason: string }).requestReason).toBe("연말 재고");
+  await btn(page, "승인").click();
+  const t = dialog(page).getByRole("region", { name: "승인하면 바뀌는 것" });
+  await expect(t.getByRole("row", { name: /총 발급 수/ })).toContainText("1,000장3,000장");
+  await expect(t.getByRole("row", { name: /발급 종료/ })).toContainText("2027-01-10");
+  await expect(t.getByRole("row", { name: /대상 더함/ })).toContainText("1016번");
+  await expect(t.getByRole("row", { name: /대상 뺌/ })).toContainText("Knitwear");
+});
+
+test("권한: 회원 쿠폰 권한이 없으면 거두며 중지하는 칸과 탭이 없고, 그 권한만 있으면 할인 정책은 열리지 않는다", async ({ page }) => {
+  const { stopAndRevoke: _s, grant: _g, ...actions } = running.actions;
+  await setup(page, WRITE, () => ({ ...running, actions }));
+  await go(page, `/${NO}`);
+  await expect(btn(page, "쿠폰 지급")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "회원 쿠폰" })).toHaveCount(0);
+  await btn(page, "사용 중지").click();
+  await expect(page.getByRole("checkbox", { name: "이미 준 쿠폰도 거두기" })).toHaveCount(0);
+  await setup(page, ["PRM_MEMBER_COUPON:READ"]);
+  await page.goto(`${ADMIN}/discounts/member-coupons`);
+  await expect(page.getByRole("navigation", { name: "할인·쿠폰 화면" }).getByRole("link")).toHaveText(["회원 쿠폰"]);
+  await page.goto(`${ADMIN}/discounts`);
+  await expect(page.getByText("403")).toBeVisible();
+});
+
+const camp = { campaignId: 1, campaignNo: "CMP26120001", campaignNm: "연말 니트", campaignTypeCd: "SEASON_SALE", campaignStatusCd: "CONFIRMED", statusChangedAt: "2026-12-20T10:00:00", campaignStartAt: "2026-12-20T00:00:00", campaignEndAt: "2027-01-05T00:00:00", discountBudgetAmt: 270000000, advertisingBudgetAmt: null, targetSalesAmt: null, targetNewMemberCnt: null, campaignGoalDesc: null, targetCustomerDesc: null, utmCampaignVal: null, responsibleAdminUserId: 3, responsibleAdminNm: "김하늘", resultSummaryDesc: null, cancelReasonDesc: null, rowVer: 2 };
+const campDetail = (verdictCd: string, o = {}) => ({ campaign: { ...camp, ...o }, policies: [{ discountPolicyId: 7, discountPolicyNo: NO, managementNm: "26FW 니트 10% 쿠폰", discountPolicyTypeCd: "PRODUCT_COUPON", displayStatusCd: "RUNNING", costBasisCd: "UNCAPPED", costAmt: null, rowVer: 4 }], compared: { budgetSumAmt: 270000000, computedSumAmt: 0, stoppedUsedSumAmt: 0, totalAmt: 270000000, uncappedCnt: 1, uncappedNms: ["26FW 니트 10% 쿠폰"], verdictCd } });
+test("캠페인: 상한 없는 할인이 있으면 예산 안이라고 하지 않고, 남이 먼저 고쳤으면 확인을 받고, 담당은 그대로 보낸다", async ({ page }) => {
+  await setup(page);
+  let now: object = campDetail("UNKNOWN");
+  const sent: Sent[] = [];
+  await page.route(/\/api\/admin\/campaigns/, async (r) => {
+    const q = r.request(), path = new URL(q.url()).pathname.replace("/api/admin/campaigns", "");
+    if (q.method() === "GET") return json(r, path === "" ? [camp] : now);
+    sent.push({ method: q.method(), path, body: q.postDataJSON() });
+    if (sent.length === 1) { now = campDetail("UNKNOWN", { rowVer: 3, discountBudgetAmt: 300000000 }); return json(r, { code: "ROW_VERSION_CONFLICT", detail: "x" }, 409); }
+    if (path === "/assign") return r.fulfill({ status: 204 });
+    return json(r, now);
+  });
+  await page.goto(`${ADMIN}/campaigns`);
+  await btn(page, "연말 니트").click();
+  await expect(page.getByText(/상한 없는 할인 1개/)).toBeVisible();
+  await expect(page.getByText("넘는지 알 수 없습니다", { exact: false })).toBeVisible();
+  await expect(page.getByText("예산 안입니다")).toHaveCount(0);
+  await btn(page, "고치기").click();
+  await page.getByRole("textbox", { name: "목표", exact: true }).fill("니트 매출");
+  await btn(page, "저장").click();
+  await expect(page.getByText("달라진 칸: 할인 예산.", { exact: false })).toBeVisible();
+  await expect(btn(page, "저장")).toBeDisabled();
+  await btn(page, "확인했고, 내가 쓴 값으로 저장하겠습니다").click();
+  await btn(page, "저장").click();
+  await expect(page.getByText("고쳤습니다.")).toBeVisible();
+  expect(sent.map((s) => s.body.rowVer)).toEqual([2, 3]);
+  expect(sent[1].body.campaign).toMatchObject({ responsibleAdminUserId: 3, goal: "니트 매출", discountBudgetAmt: 270000000 });
+  await btn(page, "26FW 니트 10% 쿠폰 빼기").click();
+  await dialog(page).getByRole("button", { name: "빼기", exact: true }).click();
+  await expect.poll(() => sent.at(-1)).toEqual({ method: "POST", path: "/assign", body: { policyNo: NO, rowVer: 4, campaignNo: null } });
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test("중지: 준 쿠폰까지 거두려면 정책 번호를 따라 써야 한다", async ({ page }) => {

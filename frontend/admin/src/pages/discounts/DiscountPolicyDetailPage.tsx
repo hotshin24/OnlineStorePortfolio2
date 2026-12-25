@@ -9,10 +9,11 @@ import {
   DISCOUNT_TARGET_TYPE, DISCOUNT_TYPE, label,
 } from "../../config/codes";
 import { isApiError } from "../../lib/api";
-import { benefitText, costText, fetchPolicy, issuedText, targetName, usageText, who, type PolicyAction } from "../../lib/discounts";
+import { benefitText, costText, fetchPolicy, issuedText, requestedChanges, targetName, usageText, who, type PolicyAction } from "../../lib/discounts";
 import { errorText } from "../../lib/errors";
 import { dateTime, num, won } from "../../lib/format";
-import { ChangeDialog, DecideDialog, GrantDialog, RevokeRequestDialog, StopDialog } from "./DiscountDialogs";
+import { ChangeDialog, ChangeTable, DecideDialog, GrantDialog, RevokeRequestDialog, StopDialog } from "./DiscountDialogs";
+import { can, useMe } from "../../lib/session";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -24,6 +25,7 @@ export function DiscountPolicyDetailPage() {
   const passed = (useLocation().state as { notice?: string } | null)?.notice ?? "";
   const [open, setOpen] = useState<PolicyAction | null>(null);
   const [notice, setNotice] = useState(passed);
+  const { data: me } = useMe();
   const { data: d, error } = useQuery({ queryKey: ["discountPolicy", policyNo], queryFn: () => fetchPolicy(policyNo) });
 
   const back = <Link to="/discounts" className={styles.back}>← 할인 정책 목록</Link>;
@@ -41,7 +43,7 @@ export function DiscountPolicyDetailPage() {
   // 시작한 뒤에는 고칠 수 있는 칸이 적은 창으로 (서버가 둘 중 하나만 허락한다)
   const running = d.actions.change === null;
   const stopText = p.useYn === "Y" ? "사용 중지" : "남은 쿠폰 거두기";
-  const canStop = p.useYn === "Y" || (p.issuedCouponRevokedYn === "Y" && d.availableCouponCnt > 0);
+  const canStop = p.useYn === "Y" || ("stopAndRevoke" in d.actions && p.issuedCouponRevokedYn === "Y" && d.availableCouponCnt > 0);
 
   return (
     <>
@@ -60,6 +62,7 @@ export function DiscountPolicyDetailPage() {
                   ["요청", `${label(DISCOUNT_APPROVAL_TYPE, pending.approvalRequestTypeCd)} · ${who(pending.requestedByAdminUserId, pending.requestedByAdminNm)} · ${dateTime(pending.requestedAt)}`], ["요청 사유", pending.requestReasonDesc],
                   ["결재가 필요한 까닭", label(DISCOUNT_APPROVAL_TRIGGER, pending.approvalTriggerCd)], ["최대 할인 비용", costText(pending.maxDiscountCostAmt, pending.discountCostBasisCd)],
                 ]} />
+                {pending.approvalRequestTypeCd === "CHANGE_AFTER_START" && <div className={styles.gapTop}><ChangeTable rows={requestedChanges(d, pending)} /></div>}
               </>
             ) : <p className={styles.muted}>기다리는 결재가 없습니다.</p>}
             {past.length > 0 && (
@@ -90,7 +93,7 @@ export function DiscountPolicyDetailPage() {
             ["정책 번호", p.discountPolicyNo], ["종류", label(DISCOUNT_TYPE, p.discountPolicyTypeCd)], ["혜택", benefitText(p)], ["최소 구매 금액", p.minPurchaseAmt ? won(p.minPurchaseAmt) : "없음"],
             ["함께 쓰기", `등급 할인 ${p.gradeDiscountStackableYn === "Y" ? "됨" : "안 됨"} · 임직원 할인 ${p.employeeDiscountStackableYn === "Y" ? "됨" : "안 됨"}`],
             ["발급 기간", `${dateTime(p.policyStartAt)} ~ ${dateTime(p.policyEndAt)}`], ["사용 기간", usageText(p)], ["발급 방법", `${label(COUPON_ISSUE_METHOD, p.defaultIssueMethodCd)}${p.publicCouponCd ? ` · 코드 ${p.publicCouponCd}` : ""}`],
-            ["발급 / 한도", issuedText(p)], ["1인 한도", p.perMemberIssueLimitQty ? `${label(COUPON_LIMIT_PERIOD, p.perMemberLimitPeriodCd)} ${num(p.perMemberIssueLimitQty)}장` : "없음"], ["고객이 지금 가진 쿠폰", <>{num(d.availableCouponCnt)}장 · <Link to={`/discounts/member-coupons?policyNo=${p.discountPolicyNo}`}>회원 쿠폰 보기</Link></>],
+            ["발급 / 한도", issuedText(p)], ["1인 한도", p.perMemberIssueLimitQty ? `${label(COUPON_LIMIT_PERIOD, p.perMemberLimitPeriodCd)} ${num(p.perMemberIssueLimitQty)}장` : "없음"], ["고객이 지금 가진 쿠폰", <>{num(d.availableCouponCnt)}장 · {can(me, "PRM_MEMBER_COUPON") && <Link to={`/discounts/member-coupons?policyNo=${p.discountPolicyNo}`}>회원 쿠폰 보기</Link>}</>],
             ["예산", p.budgetAmt === null ? "정하지 않음" : won(p.budgetAmt)],
           ]} />
         </SectionCard>

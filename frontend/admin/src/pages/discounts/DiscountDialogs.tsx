@@ -5,7 +5,7 @@ import { FormDialog } from "../../components/ui/FormDialog";
 import { InfoList } from "../../components/ui/InfoList";
 import { COUPON_GRANT_RESULT, COUPON_LIMIT_PERIOD, DISCOUNT_APPROVAL_TRIGGER, DISCOUNT_INCLUSION, DISCOUNT_REJECTION_REASON, DISCOUNT_STOP_REASON, label } from "../../config/codes";
 import { isApiError } from "../../lib/api";
-import { approvePolicy, benefitText, changedLabels, changePolicy, costText, formOf, grantCoupon, rejectPolicy, revokeRequest, runningInputOf, stopPolicy, targetName, useDiscountAction, type Approval, type Granted, type PolicyDetail, type PolicyForm } from "../../lib/discounts";
+import { approvePolicy, benefitText, changedLabels, changePolicy, costText, formOf, grantCoupon, rejectPolicy, requestedChanges, revokeRequest, runningInputOf, stopPolicy, targetName, useDiscountAction, type Approval, type Granted, type PolicyDetail, type PolicyForm } from "../../lib/discounts";
 import { num, shortDateTime, won } from "../../lib/format";
 import { TargetEditor } from "./TargetEditor";
 import form from "../../components/ui/Form.module.css";
@@ -32,16 +32,31 @@ function StaleNotice({ s, okText }: { s: ReturnType<typeof useSeen>; okText: str
   );
 }
 
+/** 시작 뒤 변경의 결재: 위의 조건은 지금 것이고, 승인하면 이 표대로 바뀐다 */
+export const ChangeTable = ({ rows }: { rows: [string, string, string][] }) => (
+  <div className={table.wrap} tabIndex={0} role="region" aria-label="승인하면 바뀌는 것">
+    <table className={table.table}>
+      <thead><tr><th>칸</th><th>지금</th><th>승인하면</th></tr></thead>
+      <tbody>
+        {rows.length === 0 && <tr><td colSpan={3} className={table.empty}>달라지는 조건을 읽지 못했습니다. 요청한 관리자에게 확인하세요.</td></tr>}
+        {rows.map(([k, a, b], i) => <tr key={i}><td className={table.nowrap}>{k}</td><td>{a}</td><td><b>{b}</b></td></tr>)}
+      </tbody>
+    </table>
+  </div>
+);
+
 /** 승인·반려. 반려는 사유와 설명이 모두 필수 (PM-187 B) */
 export function DecideDialog({ d, pending, reject, onClose, onDone }: Props & { pending: Approval; reject: boolean }) {
   const p = d.policy;
   const seen = useSeen(d);
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
+  const after = pending.approvalRequestTypeCd === "CHANGE_AFTER_START";
   const m = useDiscountAction(
     () => (reject ? rejectPolicy(p.discountPolicyNo, seen.rowVer, reason, comment) : approvePolicy(p.discountPolicyNo, seen.rowVer, comment)),
-    () => onDone(reject ? "반려했습니다." : "승인했습니다. 발급 시작 일시에 시작합니다."),
+    () => onDone(reject ? (after ? "반려했습니다. 할인은 지금 조건 그대로입니다." : "반려했습니다.") : after ? "승인했습니다. 바꾼 조건이 바로 적용됩니다." : "승인했습니다. 발급 시작 일시에 시작합니다."),
   );
+  const changes = requestedChanges(d, pending);
   return (
     <FormDialog id="discount-decide" title={reject ? "결재 반려" : "결재 승인"} okText={reject ? "반려" : "승인"} ok={!seen.stale && (!reject || (reason !== "" && comment.trim() !== ""))} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <InfoList rows={[
@@ -50,6 +65,7 @@ export function DecideDialog({ d, pending, reject, onClose, onDone }: Props & { 
         ["총 발급 수", p.maxIssueQty === null ? "한도 없음" : `${num(p.maxIssueQty)}장`], ["1인 한도", p.perMemberIssueLimitQty ? `${label(COUPON_LIMIT_PERIOD, p.perMemberLimitPeriodCd)} ${num(p.perMemberIssueLimitQty)}장` : "없음"],
         ["결재 까닭", label(DISCOUNT_APPROVAL_TRIGGER, pending.approvalTriggerCd)], ["최대 할인 비용", costText(pending.maxDiscountCostAmt, pending.discountCostBasisCd)],
       ]} />
+      {after && <ChangeTable rows={changes} />}
       <StaleNotice s={seen} okText="확인했습니다" />
       {reject && <SelectField label="반려 사유 (필수)" value={reason} onChange={setReason} list={DISCOUNT_REJECTION_REASON} empty="고르세요" />}
       <MemoField label={reject ? "설명 (필수)" : "의견"} value={comment} onChange={setComment} maxLength={MAX} />
@@ -74,6 +90,7 @@ export function StopDialog({ d, onClose, onDone }: Props) {
   const [detail, setDetail] = useState(p.stopDetailDesc ?? "");
   const [revoke, setRevoke] = useState(resume);
   const [typed, setTyped] = useState("");
+  const canRevoke = d.actions.stopAndRevoke === null;   // 준 쿠폰을 거두는 것은 회원 쿠폰 결재 권한이 따로 있어야 한다 (AD-61 A)
   const m = useDiscountAction(
     () => stopPolicy(p.discountPolicyNo, { rowVer: p.rowVer, reasonCd: reason, detail: detail.trim() || null, revokeIssued: revoke }),
     (r) => onDone(revoke ? `중지했습니다. 쿠폰 ${num(r.revokedCnt)}장을 거뒀습니다.` : "중지했습니다. 이미 준 쿠폰은 기한까지 쓸 수 있습니다."),
@@ -86,7 +103,7 @@ export function StopDialog({ d, onClose, onDone }: Props) {
         <>
           <SelectField label="까닭 (필수)" value={reason} onChange={setReason} list={DISCOUNT_STOP_REASON} empty="고르세요" />
           <MemoField label={reason === "OTHER" ? "설명 (필수)" : "설명"} value={detail} onChange={setDetail} maxLength={MAX} />
-          <label className={form.check}><input type="checkbox" checked={revoke} onChange={(e) => setRevoke(e.target.checked)} />이미 준 쿠폰도 거두기</label>
+          {canRevoke && <label className={form.check}><input type="checkbox" checked={revoke} onChange={(e) => setRevoke(e.target.checked)} />이미 준 쿠폰도 거두기</label>}
         </>
       )}
       {revoke && (
@@ -103,7 +120,7 @@ export function StopDialog({ d, onClose, onDone }: Props) {
 }
 
 /**
- * 시작한 할인 고치기 (PM-37 A, PM-169 A). 할인 내용과 회원 조건은 칸이 없다. 결재가 필요한 변경은 서버가 거절한다.
+ * 시작한 할인 고치기 (PM-37 A, PM-169 A). 할인 내용과 회원 조건은 칸이 없다. 결재가 필요한 변경은 서버가 요청만 남기고 정책은 그대로 둔다 (PM-198 A).
  * 모든 칸을 함께 보내므로, 여는 사이 남이 고쳤으면 달라진 칸을 보이고 확인을 받은 뒤에만 보낸다.
  */
 export function ChangeDialog({ d, onClose, onDone }: Props) {
@@ -111,7 +128,8 @@ export function ChangeDialog({ d, onClose, onDone }: Props) {
   const seen = useSeen(d);
   const [f, setF] = useState<PolicyForm>(() => formOf(d));
   const [withTargets, setWithTargets] = useState(false);
-  const m = useDiscountAction(() => changePolicy(p.discountPolicyNo, seen.rowVer, runningInputOf(f, withTargets)), () => onDone("고쳤습니다. 고객에게 바로 적용됩니다."));
+  const [why, setWhy] = useState("");
+  const m = useDiscountAction(() => changePolicy(p.discountPolicyNo, seen.rowVer, runningInputOf(f, withTargets, why)), (r) => onDone(r.approvals.some((a) => a.approvalStatusCd === "PENDING") ? "결재를 요청했습니다. 승인될 때까지 할인은 지금 조건 그대로입니다." : "고쳤습니다. 고객에게 바로 적용됩니다."));
   const set = (k: keyof PolicyForm) => (v: string) => setF({ ...f, [k]: v });
   const line = (k: "managementNm" | "customerDisplayNm" | "maxIssueQty" | "budgetAmt", text: string, maxLength: number) => (
     <label className={form.field}><span>{text}</span><input className={form.control} value={f[k]} maxLength={maxLength} onChange={(e) => set(k)(e.target.value)} autoComplete="off" inputMode={k === "maxIssueQty" || k === "budgetAmt" ? "numeric" : undefined} /></label>
@@ -120,7 +138,7 @@ export function ChangeDialog({ d, onClose, onDone }: Props) {
   const ok = !seen.stale && f.managementNm.trim() !== "" && f.customerDisplayNm.trim() !== "" && f.endAt !== "" && (p.maxIssueQty === null || whole(f.maxIssueQty)) && (p.budgetAmt === null || whole(f.budgetAmt));
   return (
     <FormDialog id="discount-change" title="시작한 할인 고치기" okText="고치기" ok={ok} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
-      <p className={styles.lead}>할인 내용과 회원 조건은 바꿀 수 없습니다. 결재가 필요한 변경이면 저장되지 않습니다.</p>
+      <p className={styles.lead}>할인 내용과 회원 조건은 바꿀 수 없습니다. 할인을 넓히는 변경은 바로 적용되지 않고 결재를 요청합니다. 그때는 이름과 유의 사항을 함께 바꿀 수 없으니 따로 저장하세요.</p>
       <StaleNotice s={seen} okText="확인했고, 내가 쓴 값으로 저장하겠습니다" />
       {line("managementNm", "관리 이름 (필수)", 100)}
       {line("customerDisplayNm", "고객 표시 이름 (필수)", 50)}
@@ -130,6 +148,7 @@ export function ChangeDialog({ d, onClose, onDone }: Props) {
       {p.budgetAmt !== null && line("budgetAmt", "예산 (필수)", 20)}
       <label className={form.check}><input type="checkbox" checked={withTargets} onChange={(e) => { setWithTargets(e.target.checked); if (!e.target.checked) setF({ ...f, targets: formOf(d).targets }); }} />대상 상품도 고치기</label>
       {withTargets && <TargetEditor value={f.targets} onChange={(targets) => setF({ ...f, targets })} />}
+      <MemoField label="결재 요청 사유 (결재가 필요한 변경이면 필수)" value={why} onChange={setWhy} maxLength={MAX} />
     </FormDialog>
   );
 }
