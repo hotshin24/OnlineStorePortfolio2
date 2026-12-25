@@ -106,17 +106,18 @@ public class DiscountPolicyService {
         LocalDateTime now = now();
         Policy p = d.policy();
         Approval pending = d.approvals().stream().filter(a -> "PENDING".equals(a.approvalStatusCd)).findFirst().orElse(null);
+        Set<Long> involved = pending == null ? Set.of() : mapper.findInvolvedAdmins(p.discountPolicyId);
         Map<String, String> m = new LinkedHashMap<>();
         if (permissions.contains(MENU + ":WRITE")) {
             m.put("update", updateBlocked(p, now));
             m.put("change", changeBlocked(p, now));
-            m.put("revokeRequest", decideBlocked(p, pending, adminId, "REVOKED", now));
+            m.put("revokeRequest", decideBlocked(p, pending, adminId, "REVOKED", involved, now));
             m.put("stop", stopBlocked(p));
             m.put("grant", CouponIssueService.isOpen(p, now) ? null : "지금 발급할 수 있는 정책이 아닙니다.");
         }
         if (permissions.contains(MENU + ":APPROVE")) {
-            m.put("approve", decideBlocked(p, pending, adminId, "APPROVED", now));
-            m.put("reject", decideBlocked(p, pending, adminId, "REJECTED", now));
+            m.put("approve", decideBlocked(p, pending, adminId, "APPROVED", involved, now));
+            m.put("reject", decideBlocked(p, pending, adminId, "REJECTED", involved, now));
         }
         return new AdminDetail(p, d.targets(), d.approvals(), d.availableCouponCnt(), m);
     }
@@ -127,13 +128,18 @@ public class DiscountPolicyService {
         return !now.isBefore(p.policyStartAt) || p.issuedQty > 0 ? "시작했거나 이미 발급한 정책은 고칠 수 없습니다." : null;
     }
 
-    private static String decideBlocked(Policy p, Approval a, long adminId, String status, LocalDateTime now) {
+    /**
+     * @param involved 마지막 승인 뒤(승인받은 적이 없으면 처음부터) 결재를 요청했거나 할인을 넓힌 관리자. 작은 수정을 여러 번 나눠 키웠어도 모두 든다.
+     *                 자기가 넓힌 조건을 자기가 승인하는 길을 막는다 (AD-62 A)
+     */
+    private static String decideBlocked(Policy p, Approval a, long adminId, String status, Set<Long> involved, LocalDateTime now) {
         if (a == null) return "결재 대기 중인 요청이 없습니다.";
         boolean mine = a.requestedByAdminUserId == adminId;
         if ("REVOKED".equals(status) != mine) return mine ? "자신이 요청한 결재는 스스로 결정할 수 없습니다." : "요청한 관리자만 회수할 수 있습니다.";
         if ("REVOKED".equals(status)) return null;
         // 요청자가 아니어도 정책을 등록한 관리자면 결정하지 못한다 (AD-59 A). 다른 담당자를 시켜 다시 요청하는 우회를 막는다
         if (p.registeredByAdminUserId == adminId) return "자신이 등록한 정책은 스스로 결정할 수 없습니다.";
+        if (involved.contains(adminId)) return "마지막 승인 뒤에 이 할인을 넓히거나 결재를 요청한 관리자는 스스로 결정할 수 없습니다.";
         if (a.requestedPolicyRowVer != p.rowVer) return "결재를 요청한 뒤 정책이 바뀌었습니다. 회수하고 다시 요청하세요.";
         return "REJECTED".equals(status) || now.isBefore(p.policyEndAt) ? null : "기간이 끝난 정책은 승인할 수 없습니다.";
     }
@@ -224,7 +230,7 @@ public class DiscountPolicyService {
         }
         if (ask) request(p, j, adminId, in, approvedBefore ? "CHANGE_BEFORE_START" : "INITIAL_START", now, old.rowVer + 1);
         recordChanges(old, p, now);
-        log(adminId, "UPDATE", p, ip, now);
+        logUpdate(adminId, p, enlarged(snapshot(old, inputs(oldTargets)), p, in.targets()), ip, now);
         return detail(policyNo);
     }
 
@@ -275,7 +281,7 @@ public class DiscountPolicyService {
         }
         insertTargets(p, added, now);
         recordChanges(old, p, now);
-        log(adminId, "UPDATE", p, ip, now);
+        logUpdate(adminId, p, enlarged(snapshot(old, before), p, after), ip, now);
         return detail(policyNo);
     }
 
@@ -309,7 +315,7 @@ public class DiscountPolicyService {
         LocalDateTime now = now();
         Policy p = lock(policyNo, seenRowVer);
         Approval a = mapper.lockPendingApproval(p.discountPolicyId);
-        allow(decideBlocked(p, a, adminId, status, now));
+        allow(decideBlocked(p, a, adminId, status, mapper.findInvolvedAdmins(p.discountPolicyId), now));
         a.approvalStatusCd = status;
         a.decidedByAdminUserId = adminId;
         a.decidedAt = now;
@@ -399,8 +405,22 @@ public class DiscountPolicyService {
         return new Judged(trigger != null, trigger, basis, cost.isPresent() ? cost.getAsLong() : null, rateLimit, costLimit);
     }
 
-    private void request(Policy p, Judged j, long adminId, PolicyInput in, String typeCd, LocalDateTime now, long rowVer) {
+    /** 결재 이력에 남기거나 앞뒤를 견줄 때 쓰는 조건 사본 */
+    private static Approval snapshot(Policy p, List<TargetInput> targets) {
         Approval a = new Approval();
+        a.discountRt = p.discountRt;
+        a.discountAmt = p.discountAmt;
+        a.maxDiscountAmt = p.maxDiscountAmt;
+        a.budgetAmt = p.budgetAmt;
+        a.policyStartAt = p.policyStartAt;
+        a.policyEndAt = p.policyEndAt;
+        a.targetJson = JSON.writeValueAsString(targets == null ? List.of() : targets);
+        a.ruleJson = JSON.writeValueAsString(rule(p));
+        return a;
+    }
+
+    private void request(Policy p, Judged j, long adminId, PolicyInput in, String typeCd, LocalDateTime now, long rowVer) {
+        Approval a = snapshot(p, in.targets());
         a.discountPolicyId = p.discountPolicyId;
         a.approvalRoundSn = mapper.findLastRound(p.discountPolicyId) + 1;
         a.approvalRequestTypeCd = typeCd;
@@ -409,14 +429,6 @@ public class DiscountPolicyService {
         a.requestedAt = now;
         a.requestReasonDesc = text(in.requestReason(), 334, "결재 요청 사유");
         a.requestedPolicyRowVer = rowVer;
-        a.discountRt = p.discountRt;
-        a.discountAmt = p.discountAmt;
-        a.maxDiscountAmt = p.maxDiscountAmt;
-        a.budgetAmt = p.budgetAmt;
-        a.policyStartAt = p.policyStartAt;
-        a.policyEndAt = p.policyEndAt;
-        a.targetJson = JSON.writeValueAsString(in.targets() == null ? List.of() : in.targets());
-        a.ruleJson = JSON.writeValueAsString(rule(p));
         a.approvalLimitDiscountRt = j.rateLimit;
         a.approvalLimitBudgetAmt = j.costLimit;
         a.discountCostBasisCd = j.basis;
@@ -668,6 +680,14 @@ public class DiscountPolicyService {
 
     private void log(long adminId, String action, Policy p, String ip, LocalDateTime now) {
         actions.write(adminId, action, MENU, ip, null, now, "PRM_DISCOUNT_POLICY", p.discountPolicyId);
+    }
+
+    /**
+     * 수정 기록. 바로 앞 조건보다 넓혔으면 표시를 남기고, 승인할 때 그 관리자를 막는다 (AD-62 A).
+     * 작업 로그는 따로 커밋되므로 저장이 되돌려지면 표시만 남을 수 있다. 그때는 더 막는 쪽이라 놓치는 일은 없다
+     */
+    private void logUpdate(long adminId, Policy p, boolean enlarged, String ip, LocalDateTime now) {
+        actions.write(adminId, "UPDATE", MENU, ip, enlarged ? "{\"enlarged\":true}" : null, now, "PRM_DISCOUNT_POLICY", p.discountPolicyId);
     }
 
     private static void requireReason(Judged j, String reason) {

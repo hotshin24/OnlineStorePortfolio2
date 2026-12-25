@@ -25,6 +25,8 @@ public interface PromotionMapper {
     // 할인 정책
     int findMaxPolicySerial(@Param("prefix") String prefix);
     void insertPolicy(Policy p);
+    /** 마지막 승인 뒤(없으면 처음부터) 결재를 요청했거나 할인을 넓힌 관리자 (AD-62 A) */
+    java.util.Set<Long> findInvolvedAdmins(@Param("policyId") long policyId);
     void insertRule(Policy p);
     int updatePolicy(Policy p);
     int updateRule(Policy p);
