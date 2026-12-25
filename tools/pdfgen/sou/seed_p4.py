@@ -134,6 +134,13 @@ o = ['-- V159__scm_settlement_seed.sql: 정산의 계정 28개와 회사 계좌 
  '-- 1 최고 관리자 전부 / 142 재무 담당: 조회, 등록, 자료 내려받기 / 143 재무 승인자: 조회, 승인, 자료 내려받기, 지급명세서', 'INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
  + ',\n'.join(row(r, i) for r, ii in ((1, [p[0] for p in PM]), (142, has('READ', 'WRITE', 'EXPORT')), (143, has('READ', 'APPROVE', 'EXPORT', 'DOWNLOAD'))) for i in ii) + ';', '']
 open(os.path.join(sys.argv[1], 'V159__scm_settlement_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142, V151, V152, V155, V159')
+# ---- V161: 협력사 지급 계좌 파기 작업 (28번의 서버 코드와 같은 묶음)
+VER = 'V161'; B = load('bat'); J2 = [j for j in B.JOBS if j[0] == 'SCM_SOURCING_RETENTION_PURGE'][0]; assert 'SCM_SOURCING_RETENTION_PURGE' in B.PII_PURGE_JOBS
+o = ['-- V161__scm_sourcing_purge_job.sql: 협력사 지급 계좌를 파기하는 매일 작업의 행', '-- tools/pdfgen/sou/seed_p4.py가 만든다. 손으로 고치지 않는다.',
+ '-- 이 작업의 서버 코드(28번)와 함께 합친다. 코드 없이 행만 있거나 행 없이 코드만 있으면 배치 시험이 실패한다.', '-- 근거: WC-428 C(계좌를 끝내고 나갈 지급이 없어진 뒤 12개월, 반려는 30일), WC-255 A, BT-52 A. 작업 번호 101은 2번이 줌.', '', 'SET NAMES utf8mb4;', '',
+ 'INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+ + row(101, J2[0], J2[1], f'{J2[1]} ({J2[-1]})', J2[2], J2[3], 'Y', J2[6], J2[7], J2[4], J2[5], J2[8], J2[9], 'Y') + ';', '']
+open(os.path.join(sys.argv[1], 'V161__scm_sourcing_purge_job.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V161')
 # ---- V164: 해외 운송 손실 청구의 상태 이력 대상 (WC-453 A)
 VER = 'V164'; h = 'SCM_CARGO_LOSS_CLAIM'
 o = ['-- V164__scm_cargo_loss_claim_seed.sql: 해외 운송 손실 청구의 상태 이력 대상 1개, 선적·원가 메뉴의 승인 권한 1개', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.', '-- 근거: WC-453 A (2026-12-25 12:46 승인), WC-456 A (2026-12-25 14:08 승인). 번호 105922는 10번과 2번이 정함.', '', 'SET NAMES utf8mb4;', '',
