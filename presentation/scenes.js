@@ -67,7 +67,7 @@
 
     silent: {
       steps: 3,
-      html: (s, deck) => `${big(s)}<p class="unk">${t(s.unknown)}</p><p class="again">${t(s.ask)}</p><p class="sure">${t(s.sure)}</p><ul class="zero">${lis(s.facts)}</ul><p class="foot">${t(s.small)}</p>${tags(s, deck)}`,
+      html: (s, deck) => `${big(s)}<div class="wire"><b>${t(s.shop)}</b><i></i><i></i><b>${t(s.pg)}</b></div><p class="unk">${t(s.unknown)}</p><p class="again">${t(s.ask)}</p><p class="sure">${t(s.sure)}</p><ul class="zero">${lis(s.facts)}</ul><p class="foot">${t(s.small)}</p>${tags(s, deck)}`,
     },
 
     down: {
@@ -75,7 +75,7 @@
       html: (s, deck) => {
         const r = run("down");
         return `${big(s)}
-        <div class="stuck" style="--wait:${r ? r.aiSeconds : 0}s;--to:${r ? Math.round(r.aiSeconds) : 0}"><b>${t(s.ai)}</b><i></i><p class="w1">${t(s.waiting)}</p><p class="w2">${t(s.closed)}</p>${r ? `<p class="secs"></p>` : ""}</div>${r && r.recovered ? `<p class="back">${t(s.back)}</p>` : ""}
+        <div class="stuck" style="--wait:${r ? r.aiSeconds : 0}s;--to:${r ? Math.round(r.aiSeconds) : 0}"><b>${t(s.ai)}</b><i></i><p class="w1">${t(s.waiting)}</p><p class="w2">${t(s.closed)}</p>${r ? `<p class="secs"></p>` : ""}</div>${r && r.recovered ? `<p class="revived">${t(s.back)}</p>` : ""}
         <div class="flow"><p>${t(s.orders)}</p><ol>${r ? r.orders.map((ok, i) => `<li class="${ok ? "ok" : "no"}" style="--at:${((i + 1) / r.perSec).toFixed(2)}s"></li>`).join("") : ""}</ol>${r ? `<b>${r.orders.filter(Boolean).length} / ${r.orders.length}</b>` : ""}</div>
         <p class="foot">${t(s.small)}</p>${ran(s, deck, r)}`;
       },
@@ -178,7 +178,9 @@
     inside: {
       steps: 2,
       html: (s, deck) => `
-        <ul class="nums">${s.numbers.filter((x) => known(x.n)).map((x) => `<li><b>${t(x.n)}</b><span>${t(x.t)}</span></li>`).join("")}<li class="unknown"><b>${t(s.unknown)}</b><span>${t(s.unknownLabel)}</span></li></ul>
+        <ol class="tiles">${[...Array(s.total).keys()].map((i) => `<li class="${i < s.made ? "on" : ""}" style="--i:${i}"></li>`).join("")}</ol>
+        <p class="tn tn0"><b>${s.made}</b><span>${t(s.madeLabel)}</span></p><p class="tn tn1"><b>${s.total}</b><span>${t(s.totalLabel)}</span></p>
+        <div class="gap"><b>${t(s.unknown)}</b><span>${t(s.unknownLabel)}</span></div>
         <p class="rule"><span>${t(s.ai)}</span><b>${t(s.human)}</b></p>${tags(s, deck)}${opener(s, "net")}`,
     },
 
@@ -201,8 +203,13 @@
 
     trace: {
       steps: 2,
-      html: (s, deck) => `<div class="screen"><img alt="" src="media/${esc(s.shot)}"></div>${big(s)}
-        <p class="cap"><span>${t(s.capLabel)}</span><b>${t(s.cap)}</b></p>${tags(s, deck)}`,
+      html: (s, deck) => {
+        const sum = s.lanes.reduce((a, l) => a + l.took, 0), side = Math.max(...s.lanes.map((l) => l.took)), w = (a) => `left:${(a[0] / s.whole) * 100}%;width:${((a[1] - a[0]) / s.whole) * 100}%`;
+        return `${big(s)}<ul class="kpis">${lis(s.kpis, (k) => `<b>${t(k.n)}<small>${t(k.u)}</small></b><span>${t(k.t)}</span>`)}</ul>
+        <div class="gantt"><ol><li class="g0"><h3>${t(s.lead.name)}</h3><div>${s.lead.at.map((a) => `<i style="${w(a)}"></i>`).join("")}</div></li>${s.lanes.map((l, i) => `<li class="g${i + 1}" style="--i:${i}"><h3>${t(l.name)}</h3><div><i style="${w(l.at)}"><b>${l.took.toFixed(1)}초</b></i></div></li>`).join("")}</ol></div>
+        <div class="versus"><p><span>${t(s.sumLabel)}</span><u>${s.lanes.map((l, i) => `<i class="v${i + 1}" style="width:${(l.took / sum) * 100}%"></i>`).join("")}</u><b>${sum.toFixed(1)}초</b></p><p><span>${t(s.sideLabel)}</span><u><i class="v0" style="width:${(side / sum) * 100}%"></i></u><b>${side.toFixed(1)}초</b></p></div>
+        <p class="cap"><span>${t(s.capLabel)}</span><b>${t(s.cap)}</b></p>${tags(s, deck)}`;
+      },
     },
 
     lies: {

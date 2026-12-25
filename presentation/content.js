@@ -190,7 +190,7 @@ window.DECK = {
     },
     {
       id: "silent", section: 3, state: "구현 완료", pro: "결제사 무응답 시험 3회", run: "미리 잰 결과 · 가짜 결제사",
-      headline: "결제사가 대답하지 않을 때", unknown: "결과 불명", ask: "성공도 실패도 아닙니다", sure: "다시 확인해 맞춥니다",
+      headline: "결제사가 대답하지 않을 때", shop: "쇼핑몰", pg: "결제사", unknown: "결과 불명", ask: "성공도 실패도 아닙니다", sure: "다시 확인해 맞춥니다",
       facts: ["이중 결제 0", "미확정 결제 0"], small: "2026-12-25 11:18 · GitHub 리눅스 한 대 · 세 번",
       notes: [
         "결제를 요청했는데 결제사가 대답하지 않습니다. 성공일까요, 실패일까요?",
@@ -229,7 +229,7 @@ window.DECK = {
     {
       id: "inside", section: 4, state: "구현 완료", run: "none",
       opener: { no: "03", name: "AI Engineering", line: "쇼핑몰에서 일하는 AI" },
-      numbers: [{ n: "16", t: "설계" }, { n: "15", t: "서버 구현" }],
+      total: 16, made: 15, totalLabel: "설계", madeLabel: "서버 구현",
       unknown: "미검증", unknownLabel: "실제 LLM 품질",
       ai: "분석은 AI", human: "결정은 사람",
       notes: [
@@ -316,7 +316,7 @@ window.DECK = {
       listening: "듣는 중", busy: "다시 조사", rest: "이번 회차에 참여하지 않음",
       found: [{ n: `${STAGE.rate}%`, t: "요청 할인율" }, { n: `${STAGE.rank}위`, t: "최근 7일 판매 금액 순위" }, { n: `${STAGE.left}${STAGE.unit}`, t: "주문 가능 재고", o: STAGE.option, all: STAGE.total && `전체 ${STAGE.total}${STAGE.unit}` }],
       planHead: "대안 비교", priceLabel: "새 판매가", sumLabel: "예상 판매 금액", sumNote: "주문 가능 재고가 모두 팔린다고 가정",
-      plans: [plan3(STAGE.rate, "요청대로"), plan3(STAGE.limit, "한도 안에서"), { ...plan3(0, "할인하지 않고 다시 검토"), over: "할인 없음" }],
+      plans: [plan3(STAGE.rate, "요청대로"), plan3(STAGE.limit, "한도까지"), { ...plan3(0, "할인하지 않음"), over: "할인 없음" }],
       small: `할인율은 모두 정가 대비 · ${[STAGE.option, "주문 가능 재고"].filter(Boolean).join(" ")} ${STAGE.left}${STAGE.unit} 기준의 계산값`,
       closing: "최종 승인은 관리자",
       demo: ["aiAdmin"], thenGo: "trace",
@@ -331,8 +331,12 @@ window.DECK = {
       ],
     },
     {
-      id: "trace", section: 4, state: "구현 완료", pro: "실행 [ ]", run: "가짜 모델 · 시험 화면 (12-26)",
-      shot: "trace.png",   // 실제 관제 화면. 시간 막대가 있는 곳만 크게
+      id: "trace", section: 4, state: "구현 완료", pro: "실행 d9ea2856", run: "가짜 모델 · 12-26 시험 실행의 값",
+      // 시험 실행 하나(d9ea2856)의 관제 화면에서 읽은 시각(초). [시작, 끝]. 27일에 시연할 실행의 값으로 바꾼다. 가짜 모델이라 길이는 정해 둔 것
+      whole: 13.8, lead: { name: "AI 회의 진행자", at: [[0, 1.9], [10.9, 13.8]] },
+      lanes: [{ name: "가격 심사", at: [2, 10.8], took: 8.9 }, { name: "매출 분석", at: [2, 8.8], took: 6.9 }, { name: "재고·운영", at: [2, 6.8], took: 4.9 }, { name: "시스템 검증", at: [2, 5.9], took: 3.9 }],
+      kpis: [{ n: "13.8", u: "초", t: "전체 실행" }, { n: "10", u: "번", t: "모델 호출" }, { n: "4", u: "번", t: "DB 조회" }, { n: "$0.0015", u: "", t: "이번 비용 (시험용 값)" }],
+      sumLabel: "순차 실행", sideLabel: "병렬 실행",
       cap: "$0.019", capLabel: "실행당 상한 (계산값)",
       demo: ["aiControl"],
       backup: [{ file: "trace.mp4", label: "녹화 · [ ]" }, { file: "trace.png", label: "저장한 화면" }],
@@ -340,7 +344,7 @@ window.DECK = {
       headline: "에이전트별 실행 시간과 비용",
       notes: [
         "방금 그 실행입니다.",
-        "막대가 겹친 구간이 병렬로 실행된 시간입니다. 조회한 데이터와 호출 수, 비용까지 추적합니다. 실행마다 비용 상한이 있습니다. / (가짜 모델이면) 가짜 모델이라 실제 비용은 없습니다. 화면의 금액은 계산값입니다. (회의실과 같은 실행인지 번호 앞 8자리로 확인)",
+        "막대가 겹친 구간이 병렬로 실행된 시간입니다. 차례로 하면 24.6초인데 함께 해서 8.9초입니다. 조회한 데이터와 호출 수, 비용까지 추적합니다. 실행마다 비용 상한이 있습니다. / (가짜 모델이면) 가짜 모델이라 실제 비용은 없습니다. 화면의 금액은 계산값입니다. (회의실과 같은 실행인지 번호 앞 8자리로 확인)",
       ],
     },
     {
