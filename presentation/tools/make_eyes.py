@@ -1,23 +1,34 @@
 """오프닝 그림: 옷 사진 한 장을 네 가지 눈으로 바꾼다.
-쓰는 법: python3 make_eyes.py <사진> <나갈 폴더> <저장소 루트>   (Pillow, numpy가 있어야 함)
+쓰는 법: python3 make_eyes.py <사진> <나갈 폴더> <저장소 루트> [왼,위,오른 (0~1)]   (Pillow, numpy가 있어야 함)
+자를 자리를 주지 않으면 가운데를 16:9로 자른다.
 나오는 것: eye_photo, eye_data(테이블 이름으로 짠 옷), eye_net(점과 선), eye_diff(고친 줄). 사진에서 나온 그림이라 저장소에 올리지 않는다.
 """
 import glob, random, re, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
-src, out, root = sys.argv[1:4]
+args = sys.argv[1:]
+src, out, root = args[:3]
 W, H = 1920, 1080
-CROP = (0.13, 0.26, 0.87, 0.999)   # 옷이 화면을 채우게. 얼굴은 뺀다
 im = Image.open(src).convert('RGB')
 w, h = im.size
-x0, x1 = CROP[0] * w, CROP[2] * w
+if len(args) > 3:   # 옷이 화면을 채우게 자를 자리
+    a, b, c = map(float, args[3].split(','))
+    x0, y0, x1 = a * w, b * h, c * w
+else:
+    cw_ = min(w, h * W / H)
+    x0, x1 = (w - cw_) / 2, (w + cw_) / 2
+    y0 = (h - cw_ * H / W) / 2
 ch = (x1 - x0) * H / W
-y0 = CROP[1] * h
 photo = im.crop((int(x0), int(y0), int(x1), int(min(h, y0 + ch)))).resize((W, H), Image.LANCZOS).filter(ImageFilter.UnsharpMask(3, 90, 2))
 photo.save(f'{out}/eye_photo.jpg', quality=90)
 rgb = np.asarray(photo.filter(ImageFilter.GaussianBlur(3)), dtype=float)
 lum = rgb @ [0.3, 0.59, 0.11] / 255
+lo, hi = np.percentile(lum, (2, 98))
+if hi < .72:   # 옷감만 있는 사진은 밝기의 차이가 작아 늘린다
+    k_ = np.clip((lum - lo) / (hi - lo), 0, 1) * .85
+    rgb = np.clip(rgb * (k_ / np.maximum(lum, .02))[..., None], 0, 255)
+    lum = k_
 random.seed(7)
 
 # 02 시스템의 눈: DB의 테이블 이름을 이어 쓴 글자로 옷을 짠다
@@ -75,7 +86,7 @@ for r in range(H // rh + 1):
     while x < W:
         n = random.randint(16, 74)
         L = lum[Y, x:min(W, x + n)].mean()
-        if L < .62:
+        if L < .62 and min(W, x + n) - 5 > x:
             t = 1 - L / .62
             base = {'=': (37, 37, 37), '+': (0, 112, 84), '-': (205, 0, 0)}[kind]
             mix = .30 + .70 * t

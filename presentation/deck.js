@@ -12,6 +12,9 @@
   };
   const show = (el, step) => { for (let k = 0; k < 9; k++) el.classList.toggle(`s${k}`, k <= step); el.dataset.step = step; };
 
+  // 배포용(?share): 사용 권한을 확인하지 못한 옷 사진과 거기서 뽑은 그림을 우리 원단 이미지에서 뽑은 것으로 바꾼다
+  if (new URLSearchParams(location.search).has("share")) document.documentElement.classList.add("share");
+
   // PDF: index.html?print 를 열어 인쇄하면 장마다 단계별로 한 쪽씩 나온다
   if (new URLSearchParams(location.search).has("print")) {
     document.documentElement.classList.add("print");
@@ -55,11 +58,21 @@
     talk.document.onkeydown = keys;
     tell();
   };
+  // 녹화: 장의 video에 파일 이름이 있으면 V로 틀고 다시 V로 닫는다. 실행 표지는 녹화 위에도 보인다
+  const video = () => {
+    const on = el.querySelector("video"), file = deck.scenes[at].video;
+    if (on) return on.remove();
+    if (!file) return;
+    const v = document.createElement("video");
+    Object.assign(v, { src: `media/${file}`, muted: true, controls: false, onended: () => v.remove(), onerror: () => v.remove() });
+    el.insertBefore(v, el.querySelector(".tags"));
+    v.play();
+  };
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
   function keys(e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const f = { ArrowRight: next, " ": next, PageDown: next, Enter: next, ArrowLeft: back, PageUp: back, Home: () => { at = -1; go(0, 0); }, End: () => { at = -1; go(deck.scenes.length - 1, steps(deck.scenes.length - 1) - 1); },
-      f: full, F: full, n: speaker, N: speaker, t: () => { clock.hidden = !clock.hidden; }, r: () => { started = Date.now(); tick(); } }[e.key] || (/^[1-6]$/.test(e.key) ? () => section(+e.key) : null);
+      f: full, F: full, n: speaker, N: speaker, v: video, V: video, t: () => { clock.hidden = !clock.hidden; }, r: () => { started = Date.now(); tick(); } }[e.key] || (/^[1-6]$/.test(e.key) ? () => section(+e.key) : null);
     if (f) { e.preventDefault(); f(); }
   }
   document.addEventListener("keydown", keys);

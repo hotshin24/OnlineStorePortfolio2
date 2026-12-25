@@ -9,6 +9,21 @@
     return `<p class="tags">${[s.state, run].filter(known).map((x) => `<span>${esc(x)}</span>`).join("")}</p>`;
   };
 
+  const opener = (s, eye) => `<div class="opener op-${eye}"><b>${t(s.opener.no)}</b><h2>${t(s.opener.name)}</h2><p>${t(s.opener.line)}</p></div>`;
+  const lis = (a, f = (x) => esc(x)) => a.filter((x) => typeof x !== "string" || known(x)).map((x, i) => `<li style="--i:${i}">${f(x, i)}</li>`).join("");
+  /** 점 하나가 한 건. 망가진 점의 자리는 늘 같다 */
+  const dots = (total, bad) => {
+    const cols = 160, rows = Math.ceil(total / cols), c = [document.createElement("canvas"), document.createElement("canvas")];
+    const order = [...Array(total).keys()];
+    let seed = 7;
+    for (let i = total - 1; i > 0; i--) { seed = (seed * 48271) % 2147483647; const j = seed % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+    c.forEach((e) => { e.width = cols * 12; e.height = rows * 12; });
+    const g = c.map((e) => e.getContext("2d"));
+    g[0].fillStyle = "#6f655c"; g[1].fillStyle = "#ff4a3d";
+    order.forEach((n, i) => g.slice(0, i < bad ? 2 : 1).forEach((x) => x.fillRect((n % cols) * 12 + 2, Math.floor(n / cols) * 12 + 2, 8, 8)));
+    return c.map((e, i) => `<img class="dots dots-${i}" alt="" src="${e.toDataURL()}">`).join("");
+  };
+
   window.SCENES = {
     opening: {
       steps: 2,
@@ -34,6 +49,102 @@
           <ul>${s.report.filter(known).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
           <p class="closing">${t(s.closing)}</p></section>
         ${tags(s, deck)}`,
+    },
+    design: {
+      steps: 2,
+      html: (s, deck) => `
+        ${["before", "after"].map((k) => `<div class="shop shop-${k}"><h2>${t(s[k])}</h2><div class="page"><i class="ph"></i><div class="info"><i></i><i></i><i></i><span class="btn">${t(s.button)}</span></div></div></div>`).join("")}
+        <p class="pressed">${t(s.pressed)}</p><p class="foot">${t(s.small)}</p>${tags(s, deck)}${opener(s, "photo")}`,
+    },
+
+    order: {
+      steps: 2,
+      html: (s, deck) => `
+        <div class="side left"><h2>${t(s.from)}</h2><span class="btn">${t(s.button)}</span></div>
+        <div class="side right"><h2>${t(s.to)}</h2><ul>${lis(s.todo)}</ul><p class="no">${t(s.orderNo)}</p></div>
+        ${tags(s, deck)}`,
+    },
+
+    returned: {
+      steps: 3,
+      html: (s, deck) => `
+        <h2 class="big">${t(s.headline)}</h2>
+        <div class="pair"><i></i><i class="back"></i></div>
+        <ol class="path">${lis(s.path)}</ol><p class="pathline">${t(s.pathLine)}</p>
+        <ul class="values">${lis(s.values)}</ul>${tags(s, deck)}${opener(s, "data")}`,
+    },
+
+    rules: {
+      steps: 2,
+      html: (s, deck) => `<ol class="words">${lis(s.words)}</ol><p class="line">${t(s.line)}</p><p class="count">${t(s.count)}</p>${tags(s, deck)}`,
+    },
+
+    deadlock: {
+      steps: 2,
+      html: (s, deck) => `${dots(s.total, s.failed)}
+        <div class="board"><p>${t(s.line)}</p><h2><span>${t(s.label)}</span><b class="was">${s.failed.toLocaleString("en")}</b><b class="now">${t(s.after)}</b></h2><p class="fix">${t(s.fix)}</p></div>
+        <p class="foot">${t(s.small)}</p>${tags(s, deck)}`,
+    },
+
+    inside: {
+      steps: 2,
+      html: (s, deck) => `
+        <ul class="nums">${s.numbers.filter((x) => known(x.n)).map((x) => `<li><b>${t(x.n)}</b><span>${t(x.t)}</span></li>`).join("")}<li class="unknown"><b>${t(s.unknown)}</b><span>${t(s.unknownLabel)}</span></li></ul>
+        <p class="rule"><span>${t(s.ai)}</span><b>${t(s.human)}</b></p>${tags(s, deck)}${opener(s, "net")}`,
+    },
+
+    photo: {
+      steps: 2,
+      html: (s, deck) => `
+        <div class="shot"><h2>${t(s.from)}</h2></div>
+        <div class="read"><ul>${lis(s.reads)}</ul></div>
+        <div class="found"><h2>${t(s.to)}</h2><ul>${[0, 1, 2].map((i) => `<li style="--i:${i}"><i></i>${s.card.filter(known).map((c) => `<p><span>${esc(c)}</span><b>${t(s.db)}</b></p>`).join("")}</li>`).join("")}</ul></div>
+        <p class="foot">${t(s.small)}</p>${tags(s, deck)}`,
+    },
+
+    price: {
+      steps: 2,
+      html: (s, deck) => `
+        <p class="what">${t(s.what)}</p><p class="ask60">${Number(s.ask)}<small>%</small></p>
+        <div class="gauge" style="--ask:${Number(s.ask)}%;--limit:${Number(s.limit)}%"><i></i><b><span>${t(s.limitLabel)} ${Number(s.limit)}%</span></b></div>
+        <ol class="hands">${lis(s.rows, (r) => `<b>${t(r.who)}</b><span>${t(r.does)}</span>`)}</ol>${tags(s, deck)}`,
+    },
+
+    trace: {
+      steps: 2,
+      html: (s, deck) => `
+        <div class="tree"><p class="root">${t(s.root)}</p><ul>${lis(s.leaves)}</ul></div>
+        <ul class="keeps">${lis(s.keeps)}</ul><p class="facts">${s.facts.filter(known).map(esc).join(" · ")}</p>
+        <p class="cap"><span>${t(s.capLabel)}</span><b>${t(s.cap)}</b></p>${tags(s, deck)}`,
+    },
+
+    lies: {
+      steps: 2,
+      html: (s, deck) => `
+        <h2 class="big">${t(s.headline)}</h2><i class="wall"></i>
+        <div class="row stop"><ul>${lis(s.stopped)}</ul><p>${t(s.stoppedLabel)}</p></div>
+        <div class="row pass"><ul>${lis(s.passed)}</ul><p>${t(s.passedLabel)}</p></div>
+        <p class="today">${t(s.today)}</p>${tags(s, deck)}`,
+    },
+
+    makers: {
+      steps: 2,
+      html: (s, deck) => `<ol class="roles">${lis(s.roles, (x) => `<span>${esc(x)}</span>`)}</ol><p class="person">${t(s.person)}</p><p class="line">${t(s.line)}</p>${tags(s, deck)}${opener(s, "diff")}`,
+    },
+
+    journey: {
+      steps: 5,
+      html: (s, deck) => `
+        <ol class="stops">${s.stops.map((x, i) => `<li class="n${i}${x.bad ? " bad" : ""}"><i></i><span>${t(x.who)}</span><b>${t(x.n)}</b><p>${t(x.t)}</p></li>`).join("")}</ol>
+        <ul class="metrics">${lis(s.metrics)}</ul>${tags(s, deck)}`,
+    },
+
+    closing: {
+      steps: 2,
+      html: (s, deck) => `
+        <div class="eyes">${["photo", "data", "net", "diff"].map((k, i) => `<div class="eye eye-${k}" style="--i:${i}"></div>`).join("")}</div>
+        <ol class="next">${lis(s.next, (x) => `<span>${esc(x)}</span>`)}</ol>
+        <p class="last">${t(s.last)}</p>${tags(s, deck)}`,
     },
   };
 })();
