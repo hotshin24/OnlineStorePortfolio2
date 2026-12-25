@@ -23,6 +23,9 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** 볼 권한이 없는 것과 0건을 섞지 않는다 (HX-32) */
@@ -33,6 +36,7 @@ class StyleFactToolsTest {
     private final StyleAdminService styles = mock(StyleAdminService.class, RETURNS_DEEP_STUBS);
 
     private Rows run(Facts facts) {
+        when(simulation.factsVisible(7)).thenReturn(true);
         when(styles.list(anyLong(), any(), anyInt(), anyInt()).items()).thenReturn(List.of(Map.of("STYLE_NO", NO, "STYLE_ID", 1L)));
         when(simulation.facts(7, NO)).thenReturn(facts);
         return new StyleFactTools(simulation, styles).facts().query().run(new Call(new AiSubject.Admin(7, 1), Map.of("styleNo", NO), null, null, new Talk("", null)));
@@ -43,10 +47,11 @@ class StyleFactToolsTest {
     }
 
     @Test
-    @DisplayName("재고와 판매를 둘 다 볼 수 없으면 0건이 아니라 권한 거절이다. 권한은 있지만 일부 창고만 맡아도 같다")
+    @DisplayName("재고와 판매를 둘 다 볼 수 없으면 0건이 아니라 권한 거절이다. 상품을 찾아보기 전에 정해, 있는 품번과 없는 품번의 답이 같다")
     void neither() {
-        assertThatThrownBy(() -> run(facts(null, null, false))).isInstanceOf(AiTool.NotPermitted.class);
-        assertThatThrownBy(() -> run(facts(null, null, true))).isInstanceOf(AiTool.NotPermitted.class);
+        for (String no : List.of(NO, "MW26FWZZ999")) assertThatThrownBy(() -> new StyleFactTools(simulation, styles).facts().query().run(new Call(new AiSubject.Admin(7, 1), Map.of("styleNo", no), null, null, new Talk("", null)))).as(no).isInstanceOf(AiTool.NotPermitted.class);
+        verifyNoInteractions(styles);
+        verify(simulation, never()).facts(anyLong(), any());
     }
 
     @Test
