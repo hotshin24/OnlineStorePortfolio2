@@ -52,6 +52,8 @@ export type StockException = {
   inboundPlanId: number | null;
   warehouseId: number | null;
   stockExceptionStatusCd: string;
+  /** 피킹 결품을 등록할 때 이미 뺀 수량. 없으면 0 (STB-121) */
+  pickShortageQty?: number;
   detectedAt: string;
   firstReconciliationRunId: number | null;
   lastReconciliationRunId: number | null;
@@ -129,7 +131,7 @@ export function correctCommitment(
   return adminCall(`/api/admin/stock-exceptions/${id}/commitment-correction`, { method: "POST", body: JSON.stringify(input) });
 }
 
-export function closeException(id: number, kind: "no-adjustment" | "resolve", handlingCn: string, rowVer: number): Promise<StockException> {
+export function closeException(id: number, kind: "no-adjustment" | "resolve" | "pick-shortage-close", handlingCn: string, rowVer: number): Promise<StockException> {
   return adminCall(`/api/admin/stock-exceptions/${id}/${kind}`, { method: "POST", body: JSON.stringify({ handlingCn, rowVer }) });
 }
 

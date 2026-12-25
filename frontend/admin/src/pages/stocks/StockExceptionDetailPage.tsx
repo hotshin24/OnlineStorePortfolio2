@@ -6,18 +6,18 @@ import { errorText } from "../../lib/errors";
 import { closeKind, fetchStockException, signed } from "../../lib/stocks";
 import { date, dateTime, num } from "../../lib/format";
 import { label, RECON_BUCKET, STOCK_EXCEPTION_STATUS, STOCK_EXCEPTION_TYPE } from "../../config/codes";
-import { CloseDialog, CorrectionDialog, StocktakeDialog } from "./StockDialogs";
+import { CloseDialog, CorrectionDialog, PickShortageCloseDialog, StocktakeDialog } from "./StockDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import { Loading } from "../../components/ui/Loading";
 
 // 관리자 05 재고 예외 상세 (설계 관리자_재고_화면.pdf ⑱~㉑, 구현 IM-581 B·IM-584 A·IM-586 A).
-// 유형마다 할 수 있는 처리만 보인다: 현장 발견 = 실사 조정·조정 없음, 대사 ②③ = 관리자 정정 해제·조정 없음, 대사 ⑥ = 조정 없음, 감시 신호 = 처리 완료.
+// 유형마다 할 수 있는 처리만 보인다: 현장 발견 = 실사 조정·조정 없음(결품으로 재고를 뺀 예외는 조정 없음 대신 못 찾음 닫기, STB-121 IM-1601 A), 대사 ②③ = 관리자 정정 해제·조정 없음, 대사 ⑥ = 조정 없음, 감시 신호 = 처리 완료.
 export function StockExceptionDetailPage() {
   const { id = "" } = useParams();
   const { data: me } = useMe();
-  const [open, setOpen] = useState<"adjust" | "correct" | "close" | null>(null);
+  const [open, setOpen] = useState<"adjust" | "correct" | "close" | "missing" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const { data: e, error } = useQuery({ queryKey: ["stockException", id], queryFn: () => fetchStockException(id) });
   const back = (
@@ -47,6 +47,7 @@ export function StockExceptionDetailPage() {
   const field = type === "FIELD_DISCOVERY";
   const correctable = type === "INTERNAL_RECONCILIATION_COMMITMENT" || type === "INTERNAL_RECONCILIATION_INBOUND_PLAN";
   const kind = closeKind(type);
+  const missing = e.pickShortageQty ?? 0;
   const done = (text: string) => {
     setNotice(text);
     setOpen(null);
@@ -122,6 +123,12 @@ export function StockExceptionDetailPage() {
                 </dd>
               </>
             )}
+            {missing > 0 && (
+              <>
+                <dt>피킹 결품</dt>
+                <dd>{num(missing)}장. 결품을 등록할 때 재고에서 이미 뺐습니다.</dd>
+              </>
+            )}
             <dt>처리</dt>
             <dd>{e.processedAt ? `${dateTime(e.processedAt)} · 관리자 ${e.processedByAdminUserId}` : "아직"}</dd>
           </dl>
@@ -143,16 +150,24 @@ export function StockExceptionDetailPage() {
                 관리자 정정 해제
               </button>
             )}
-            <button type="button" className={styles.cancel} onClick={() => setOpen("close")}>
-              {kind === "resolve" ? "처리 완료" : "조정 없음"}
-            </button>
+            {missing > 0 ? (
+              <button type="button" className={styles.ok} onClick={() => setOpen("missing")}>
+                못 찾음, 닫기
+              </button>
+            ) : (
+              <button type="button" className={styles.cancel} onClick={() => setOpen("close")}>
+                {kind === "resolve" ? "처리 완료" : "조정 없음"}
+              </button>
+            )}
           </div>
         )}
+        {checking && write && missing > 0 && <p className={form.small}>찾았으면 실사 조정으로 찾은 수량을 늘리고, 끝내 없으면 못 찾음으로 닫습니다.</p>}
         {checking && !write && <p className={form.small}>처리는 재고 조정 권한이 있는 관리자가 합니다.</p>}
       </section>
 
       {open === "adjust" && <StocktakeDialog exception={e} onClose={() => setOpen(null)} onDone={done} />}
       {open === "correct" && <CorrectionDialog exception={e} onClose={() => setOpen(null)} onDone={done} />}
+      {open === "missing" && <PickShortageCloseDialog exception={e} onClose={() => setOpen(null)} onDone={done} />}
       {open === "close" && <CloseDialog exception={e} kind={kind} onClose={() => setOpen(null)} onDone={done} />}
     </>
   );

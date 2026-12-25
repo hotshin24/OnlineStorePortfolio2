@@ -6,7 +6,7 @@ import { SectionCard, SplitView } from "../../components/ui/SectionCard";
 import { can, useMe } from "../../lib/session";
 import { errorText } from "../../lib/errors";
 import { fetchCodeGroup, fetchCodeGroups, groupLocked, type CodeValue } from "../../lib/opsSettings";
-import { ATTR_VALUE_TYPE, label, OWNER_DOMAIN, POLICY_UNIT } from "../../config/codes";
+import { ATTR_VALUE_TYPE, label, OWNER_DOMAIN, POLICY_EDIT_LOCK, POLICY_UNIT } from "../../config/codes";
 import { GroupDialog, PolicyDialog, ValueDialog } from "./CodeDialogs";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -116,8 +116,8 @@ export function CodePage() {
                             <td>{v.codeCd}<br /><span className={styles.muted}>{v.codeNm}</span></td>
                             <td className={table.nowrap}><b>{v.attr1Val ?? "(미정)"}</b> {label(POLICY_UNIT, v.attr2Val)}</td>
                             <td className={table.nowrap}>{v.attr4Val || v.attr5Val ? `${v.attr4Val ?? ""} ~ ${v.attr5Val ?? ""}` : "-"}</td>
-                            <td className={table.nowrap}>
-                              {v.adminValueEditYn === "N" ? <span className={table.badge} title="삭제에 쓰는 보관 기간 등 (IM-571 B)">Flyway만</span>
+                            <td>
+                              {v.adminValueEditYn === "N" ? <span className={form.small}>{label(POLICY_EDIT_LOCK, v.editLockReasonCd) || "화면에서 바꿀 수 없음. 배포로만"}</span>
                                 : write && <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "policy", v })}>수정</button>}
                             </td>
                           </tr>
