@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { adminCall } from "../../lib/api";
 import { SIGNED_IN } from "../../lib/queryClient";
 import { can, serverDown, useMe } from "../../lib/session";
-import { DASHBOARDS, MENU_GROUPS, menuActive, RETURNS_PAGE } from "../../config/menu";
+import { DASHBOARDS, MENU_GROUPS, menuActive, SHARED_PAGES } from "../../config/menu";
 import styles from "./AdminShell.module.css";
 import { Loading } from "../ui/Loading";
 import { StatePage } from "../ui/StatePage";
@@ -57,15 +57,17 @@ export function AdminShell() {
   }
 
   // 반품 (관리자 35 IM-958 A): 주문 목록 바로 아래, 주문 조회가 없는 물류 담당은 그룹 맨 아래
-  const showReturns = RETURNS_PAGE.anyOf.some((m) => can(me, m));
-  const returnsLink = (
-    <li>
-      <Link to={RETURNS_PAGE.path} className={location.pathname === RETURNS_PAGE.path ? styles.active : undefined}
-        aria-current={location.pathname === RETURNS_PAGE.path ? "page" : undefined} onClick={() => setMenuOpen(false)}>
-        {RETURNS_PAGE.label}
-      </Link>
-    </li>
-  );
+  const shared = SHARED_PAGES.filter((p) => p.anyOf.some((m) => can(me, m)));
+  const sharedLink = (p: (typeof SHARED_PAGES)[number]) => {
+    const on = location.pathname === p.path || location.pathname.startsWith(`${p.path}/`);
+    return (
+      <li key={p.path}>
+        <Link to={p.path} className={on ? styles.active : undefined} aria-current={on ? "page" : undefined} onClick={() => setMenuOpen(false)}>
+          {p.label}
+        </Link>
+      </li>
+    );
+  };
 
   // AI 쪽: 메뉴 하나(SYS_AI)에 화면이 셋이고, 설계 문서는 도우미 목록에 있을 때만 보여 MENUS에 넣지 않는다
   const aiPages: { path: string; label: string; also?: string }[] = [
@@ -79,7 +81,7 @@ export function AdminShell() {
     ...g,
     dashboards: (DASHBOARDS[g.name] ?? []).filter((d) => d.anyOf.some((m) => can(me, m))),
     items: g.items.filter((m) => can(me, m.code)),
-  })).filter((g) => (g.name === "운영" && aiPages.length > 0) || g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns));
+  })).filter((g) => (g.name === "운영" && aiPages.length > 0) || g.items.length > 0 || g.dashboards.length > 0 || shared.some((p) => p.group === g.name));
 
   return (
     <div className={`${styles.shell} ${aiOpen ? styles.withAi : ""}`}>
@@ -142,10 +144,10 @@ export function AdminShell() {
                         {m.name}
                       </Link>
                     </li>
-                    {m.code === RETURNS_PAGE.after && showReturns && returnsLink}
+                    {shared.filter((p) => p.after === m.code).map(sharedLink)}
                     </Fragment>
                   ))}
-                  {g.name === RETURNS_PAGE.group && showReturns && !g.items.some((m) => m.code === RETURNS_PAGE.after) && returnsLink}
+                  {shared.filter((p) => p.group === g.name && !g.items.some((m) => m.code === p.after)).map(sharedLink)}
                 </ul>
               )}
             </section>

@@ -1,29 +1,15 @@
 import { useState } from "react";
-import { MemoField } from "../../components/ui/DialogParts";
+import { DateTimeField as DateTime, MemoField, PdfField as Pdf } from "../../components/ui/DialogParts";
 import { FormDialog } from "../../components/ui/FormDialog";
 import { InfoList } from "../../components/ui/InfoList";
-import { dateTime, num } from "../../lib/format";
+import { dateTime, nowLocal, num } from "../../lib/format";
 import { arriveReceipt, cancelInspection, cancelReceipt, completeReceipt, correctReceipt, decideLine, notifyInspection, useReceiptAction, type InspectionDetail, type ReceiptDetail, type ReceiptLine } from "../../lib/receipts";
 import form from "../../components/ui/Form.module.css";
 import table from "../../components/ui/Table.module.css";
 
 // 입고 처리 창 (4차, 30번, 태그 트리 관리자화면/06 4-11)
 type Base = { r: ReceiptDetail; onClose: () => void; onDone: (text: string) => void };
-const nowLocal = (length = 16) => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, length);
 const REASON_MAX = 167;
-const DateTime = ({ label, value, onChange, seconds }: { label: string; value: string; onChange: (v: string) => void; seconds?: boolean }) => (
-  <label className={form.field}>
-    <span>{label}</span>
-    <input type="datetime-local" className={form.control} step={seconds ? 1 : undefined} max={nowLocal(seconds ? 19 : 16)} value={value} onChange={(e) => onChange(e.target.value)} />
-  </label>
-);
-const Pdf = ({ label, onChange }: { label: string; onChange: (f: File | null) => void }) => (
-  <label className={form.field}>
-    <span>{label}</span>
-    <input type="file" className={form.control} accept=".pdf,application/pdf" onChange={(e) => onChange(e.target.files?.[0] ?? null)} />
-  </label>
-);
-
 export function ArriveDialog({ r, onClose, onDone }: Base) {
   const [at, setAt] = useState(nowLocal());
   const [box, setBox] = useState("");

@@ -44,3 +44,6 @@ export function phone(s: unknown): string {
   if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
   return s;
 }
+
+/** datetime-local 칸에 넣는 지금 (한국 시각). 16은 분까지, 19는 초까지 */
+export const nowLocal = (length = 16) => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, length);

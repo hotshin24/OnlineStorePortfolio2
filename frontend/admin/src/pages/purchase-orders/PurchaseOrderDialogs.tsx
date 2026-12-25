@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { MemoField, SelectField } from "../../components/ui/DialogParts";
+import { MemoField, PdfField, SelectField } from "../../components/ui/DialogParts";
 import { FormDialog } from "../../components/ui/FormDialog";
 import { InfoList } from "../../components/ui/InfoList";
 import { CHANGE_REQUEST_SIDE, DUE_DELAY_REASON, label, ORDER_TERM_MISSING, PURCHASE_ORDER_CHANGE_REASON } from "../../config/codes";
 import { isApiError } from "../../lib/api";
-import { date, num, won } from "../../lib/format";
+import { date, nowLocal, num, won } from "../../lib/format";
 import {
   agreeChange, approveChange, CHANGE_FIELDS, createChange, editChange, lineName, orderStep, rejectChange, signDocument, uploadChangeDocument, uploadOrderDocument, useOrderAction,
   type ChangeForm, type OrderChange, type OrderDetail, type OrderDocument,
@@ -16,8 +16,6 @@ import table from "../../components/ui/Table.module.css";
 // 발주 처리 창 (4차, 30번, 태그 트리 관리자화면/06 4-11)
 type Base = { onClose: () => void; onDone: (text: string) => void };
 
-/** datetime-local의 지금 값 (한국 시각) */
-const nowLocal = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 16);
 const toLocal = (s?: string | null) => (s ? s.slice(0, 16) : "");
 const toServer = (s: string) => (s ? `${s}:00` : null);
 
@@ -52,10 +50,7 @@ export function DocumentFileDialog({ o, change, onClose, onDone }: Base & { o: O
   return (
     <FormDialog id="order-file" title={change ? `변경 ${change.changeSn}의 발주서 올리기` : "발주서 파일 올리기"} okText="올리기" ok={!!file} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => file && a.mutate(file)}>
       <p className={form.small}>아직 발급하지 않은 판에만 올릴 수 있습니다. 다시 올리면 앞의 파일을 대신합니다.</p>
-      <label className={form.field}>
-        <span>발주서 PDF</span>
-        <input type="file" className={form.control} accept=".pdf,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-      </label>
+      <PdfField label="발주서 PDF" onChange={setFile} />
     </FormDialog>
   );
 }

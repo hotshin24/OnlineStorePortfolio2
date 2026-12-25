@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { can, useMe } from "../lib/session";
 import { fetchSummary, type Card } from "../lib/stats";
 import { num, won } from "../lib/format";
-import { MENU_GROUPS, RETURNS_PAGE } from "../config/menu";
+import { MENU_GROUPS, SHARED_PAGES } from "../config/menu";
 import styles from "./Pages.module.css";
 import tabs from "../components/ui/LinkTabs.module.css";
 import { HomeTab } from "./home/HomeTab";
@@ -57,20 +57,20 @@ export function HomePage() {
       {!menu && <HomeTab me={me} statCards={(can(me, "SYS_STAT_SALES") || can(me, "SYS_STAT_MEMBER")) ? <StatCards /> : null} />}
       {menu && MENU_GROUPS.map((g) => {
         const items = g.items.filter((m) => can(me, m.code));
-        const returns = g.name === RETURNS_PAGE.group && RETURNS_PAGE.anyOf.some((m) => can(me, m));
-        if (items.length === 0 && !returns) return null;
+        const shared = SHARED_PAGES.filter((p) => p.group === g.name && p.anyOf.some((m) => can(me, m)));
+        if (items.length === 0 && shared.length === 0) return null;
         return (
           <section key={g.name}>
             <h2 className={styles.groupTitle}>{g.name}</h2>
             <ul className={styles.cards}>
-              {returns && (
-                <li>
-                  <Link to={RETURNS_PAGE.path}>
-                    <small>{RETURNS_PAGE.anyOf.join(" · ")}</small>
-                    {RETURNS_PAGE.label}
+              {shared.map((p) => (
+                <li key={p.path}>
+                  <Link to={p.path}>
+                    <small>{p.anyOf.join(" · ")}</small>
+                    {p.label}
                   </Link>
                 </li>
-              )}
+              ))}
               {items.map((m) => (
                 <li key={m.code}>
                   <Link to={m.path}>

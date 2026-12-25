@@ -66,6 +66,15 @@ import { PurchaseOrderDetailPage } from "./pages/purchase-orders/PurchaseOrderDe
 import { PurchaseOrderEditPage, PurchaseOrderNewPage } from "./pages/purchase-orders/PurchaseOrderFormPage";
 import { PurchaseOrderListPage } from "./pages/purchase-orders/PurchaseOrderListPage";
 import { InspectionPage } from "./pages/receipts/InspectionPage";
+import { PurchaseLedgerPage } from "./pages/payables/PurchaseLedgerPage";
+import { SupplierPaymentDetailPage } from "./pages/payables/SupplierPaymentDetailPage";
+import { SupplierPaymentEditPage, SupplierPaymentNewPage } from "./pages/payables/SupplierPaymentFormPage";
+import { SupplierPaymentListPage } from "./pages/payables/SupplierPaymentListPage";
+import { ReceiptCostListPage } from "./pages/receipt-costs/ReceiptCostListPage";
+import { VendorReturnCarryOutListPage, VendorReturnCarryOutPage } from "./pages/vendor-returns/VendorReturnCarryOutPages";
+import { VendorReturnDetailPage } from "./pages/vendor-returns/VendorReturnDetailPage";
+import { VendorReturnListPage } from "./pages/vendor-returns/VendorReturnListPage";
+import { VendorReturnNewPage } from "./pages/vendor-returns/VendorReturnNewPage";
 import { ReceiptDetailPage } from "./pages/receipts/ReceiptDetailPage";
 import { ReceiptListPage } from "./pages/receipts/ReceiptListPage";
 import { ReceiptNewPage } from "./pages/receipts/ReceiptNewPage";
@@ -207,12 +216,25 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "purchase-orders/:orderNo", element: <PurchaseOrderDetailPage /> },
     { path: "purchase-orders/:orderNo/edit", element: <PurchaseOrderEditPage /> },
     { path: "purchase-order-changes", element: <PurchaseOrderChangePage /> },
+    { path: "vendor-returns", element: <VendorReturnListPage /> },
+    { path: "vendor-returns/new", element: <VendorReturnNewPage /> },
+    { path: "vendor-returns/:returnNo", element: <VendorReturnDetailPage /> },
   ],
+  SCM_SUPPLIER_PAYMENT: [
+    { path: "supplier-payments", element: <SupplierPaymentListPage /> },
+    { path: "supplier-payments/new", element: <SupplierPaymentNewPage /> },
+    { path: "supplier-payments/:paymentNo", element: <SupplierPaymentDetailPage /> },
+    { path: "supplier-payments/:paymentNo/edit", element: <SupplierPaymentEditPage /> },
+    { path: "purchase-ledger", element: <PurchaseLedgerPage /> },
+  ],
+  SCM_IMPORT_COST: [{ path: "receipt-costs", element: <ReceiptCostListPage /> }],
   SCM_WAREHOUSE_WORK: [
     { path: "receipts", element: <ReceiptListPage /> },
     { path: "receipts/new", element: <ReceiptNewPage /> },
     { path: "receipts/:receiptNo", element: <ReceiptDetailPage /> },
     { path: "receipt-inspections/:inspectionNo", element: <InspectionPage /> },
+    { path: "vendor-return-carry-outs", element: <VendorReturnCarryOutListPage /> },
+    { path: "vendor-return-carry-outs/:returnNo", element: <VendorReturnCarryOutPage /> },
   ],
   // 관리자 05 재고: 재고·예외·대사 실행, 관리자 06: 창고 이동·세트 풀기·되묶기 (IM-587 A). 탭은 목록에만 (IM-582 A)
   INV_STOCK: [

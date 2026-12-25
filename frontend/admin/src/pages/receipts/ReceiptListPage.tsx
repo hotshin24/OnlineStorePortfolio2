@@ -10,6 +10,7 @@ import { date, dateTime, num } from "../../lib/format";
 import { fetchExpected, fetchReceipts, RECEIPT_KEYS } from "../../lib/receipts";
 import { can, useMe } from "../../lib/session";
 import { useSearchForm } from "../../lib/useSearchForm";
+import { ReceiptTabs } from "../vendor-returns/VendorReturnCarryOutPages";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -41,6 +42,7 @@ export function ReceiptListPage() {
   return (
     <>
       <h1 className={styles.title}>입고·검수</h1>
+      <ReceiptTabs />
       <SectionCard title="도착 예정" tools={writable && <Link className={form.textLink} to="/receipts/new">입고 시작</Link>}>
         {expected.error && <p className={form.alert} role="alert">{errorText(expected.error)}</p>}
         <div className={table.wrap} tabIndex={0} role="region" aria-label="도착 예정">

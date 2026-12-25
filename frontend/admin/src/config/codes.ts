@@ -1036,3 +1036,19 @@ export const ORDER_TERM_MISSING: CodeList = [
 ];
 /** 입고 작업의 상태 */
 export const RECEIPT_WORK_STATUS: CodeList = [["WAITING", "대기"], ["IN_PROGRESS", "진행 중"], ["COMPLETED", "완료"], ["CANCELED", "취소"]];
+
+/** 4차 협력사 대금·업체 반품·입고 원가 (30번, V134 공통코드와 같은 이름) */
+export const SUPPLIER_PAYMENT_STATUS: CodeList = [
+  ["DRAFT", "작성"], ["SUPPLIER_CONFIRMED", "협력사 확인"], ["REQUESTED", "지급 요청"], ["APPROVED", "승인"], ["SENDING", "송금 중"], ["RESULT_UNKNOWN", "결과 불명"], ["FAILED", "송금 실패"],
+  ["PAID", "지급 완료 (사람이 확인함)"], ["RECONCILED", "은행과 맞춤"], ["CANCELED", "취소"],
+];
+/** 선급과 지연 이자는 아직 열지 않아 작성 화면의 선택지에서 뺀다 */
+export const SUPPLIER_PAYMENT_TYPE: CodeList = [["MONTHLY", "월 정산"], ["BALANCE", "잔금"], ["PREPAYMENT", "선급"], ["LATE_INTEREST", "지연 이자"]];
+export const SUPPLIER_PAYMENT_DUE_BASE: CodeList = [["RECEIPT_DATE", "받은 날"], ["TAX_INVOICE_DATE", "약정한 세금계산서 발행일"]];
+export const SUPPLIER_EVIDENCE_TYPE: CodeList = [["TAX_INVOICE", "전자 세금계산서"], ["INVOICE_EXEMPT", "계산서 (면세)"]];
+export const PURCHASE_LEDGER_EVENT: CodeList = [["CONFIRM", "매입 확정"], ["DEDUCTION", "차감"], ["CORRECTION", "정정"], ["PREPAYMENT_OFFSET", "선급 상계"], ["PREPAYMENT_REFUND", "선급 반환"]];
+export const PURCHASE_DEDUCTION_REASON: CodeList = [["DEFECT", "불량 차감"], ["DELAY_PENALTY", "납기 지연 배상"], ["AGREED_REDUCTION", "합의 감액"], ["OTHER", "기타"]];
+export const VENDOR_RETURN_STATUS: CodeList = [["DRAFT", "작성"], ["APPROVED", "승인"], ["CARRIED_OUT", "반출됨"], ["COMPLETED", "완료"], ["CANCELED", "취소"]];
+export const VENDOR_RETURN_TYPE: CodeList = [["RETURN_DEDUCT", "반품 후 차감"], ["RETURN_REPLACE", "반품 후 대체 납품"], ["DEDUCT_ONLY", "반품 없이 차감"]];
+export const VENDOR_RETURN_FAULT: CodeList = [["SUPPLIER", "협력사"], ["COMPANY_MATERIAL_DEFECT", "회사가 준 원재료 불량"], ["COMPANY_MATERIAL_DELAY", "회사의 원재료 공급 지연"], ["OTHER", "기타"]];
+export const RECEIPT_COST_STATUS: CodeList = [["PROVISIONAL", "임시"], ["CONFIRMED", "확정"]];
