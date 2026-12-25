@@ -58,14 +58,15 @@ class SearchDemoTest {
             if (line.startsWith("#") || line.isBlank()) continue;
             String[] f = line.split("\t", -1);
             var page = search.search(SalesChannel.PC, f[1], null, Sort.RELEVANCE, null, 10, "10.8.0." + ++no);
-            List<String> got = page.items().stream().map(c -> c.styleNo()).toList();
+            List<String> got = page.items().stream().map(c -> c.styleNo).toList();
             Set<String> right = Set.of(f[2].split(",")), bad = Set.of(f[4].split(","));
             List<String> leaked = got.stream().filter(bad::contains).toList();
             long hits = got.stream().filter(right::contains).count();
-            boolean ok = f[0].equals("마") ? got.isEmpty() : !got.isEmpty() && leaked.isEmpty() && must(f[3], got, right, hits);
+            boolean none = f[2].isEmpty();   // 팔지 않는 것, 또는 데모에 맞는 상품이 없는 것: 비어 있어야 맞다
+            boolean ok = none ? got.isEmpty() : !got.isEmpty() && leaked.isEmpty() && must(f[3], got, right, hits);
             asked++;
             if (ok) passed++;
-            if (f[0].equals("마") ? !got.isEmpty() : !leaked.isEmpty()) wrong.add(f[1] + " " + (f[0].equals("마") ? got : leaked));
+            if (none ? !got.isEmpty() : !leaked.isEmpty()) wrong.add(f[1] + " " + (none ? got : leaked));
             report.add("%s %s %s 맞음 %d/%d 권함 %s 뺀 말 %s".formatted(ok ? "통과" : "실패", f[0], f[1], hits, got.size(), page.suggestion(), page.ignored()));
         }
         System.out.println("검색 데모 시험: " + passed + "/" + asked + "\n" + String.join("\n", report));
