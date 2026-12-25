@@ -88,6 +88,9 @@ public class SizeCheckService {
             BigDecimal more = (body && AROUND.contains(part) ? c.cm().add(c.cm()) : c.cm()).subtract(own).setScale(1, RoundingMode.HALF_UP);
             return new Row(c.size(), c.piece(), c.cm(), body ? more : null, body ? null : more, more.signum() > 0 ? Compared.LARGER : more.signum() < 0 ? Compared.SMALLER : Compared.SAME, inStock(d, c.size()));
         }).toList());
+        // DB의 JSON은 키의 차례를 지키지 않는다. 상품 상세의 사이즈 차례로 (실측표에만 있는 사이즈는 뒤에)
+        List<String> order = d.colors.stream().flatMap(c -> c.skus.stream()).map(s -> s.sizeCd).distinct().toList();
+        rows.sort(Comparator.comparingInt((Row x) -> order.contains(x.size()) ? order.indexOf(x.size()) : order.size()).thenComparing(Row::piece, Comparator.nullsFirst(Comparator.naturalOrder())));
         if (!body) rows.sort(Comparator.comparing(x -> x.differenceCm().abs()));
         return new Result(d.styleNo, part, english(part), on, null, rows);
     }

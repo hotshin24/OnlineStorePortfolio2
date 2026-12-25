@@ -479,7 +479,7 @@ class AiBusinessToolTest {
         all.addAll(new StyleTools(styles, codes).all());
         all.addAll(new AdReviewChecks(styles, products, prices, codes, CLOCK).all());
         all.addAll(new SizeTools(products, codes).all());
-        assertThat(all).hasSize(15).extracting(AiTool::name).doesNotHaveDuplicates();
+        assertThat(all).hasSize(14).extracting(AiTool::name).doesNotHaveDuplicates();
         for (AiTool t : all) {
             java.util.Set<String> own = t.fields();
             assertThat(AgentTexts.labels().keySet()).as(t.name()).containsAll(own);

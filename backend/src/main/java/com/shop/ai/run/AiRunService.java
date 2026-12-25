@@ -204,8 +204,8 @@ public class AiRunService {
                 : "이메일, 비밀번호나 인증번호, 주소는 AI에 보낼 수 없습니다. 이메일로는 관리자 회원 목록에서 찾고, AI에게는 주문번호나 회원번호로 물어 주세요.");
         // 몸 치수와 이름: 가려서 보내지 않고 글 전체를 거절한다. 저장하기 전이라 남지 않는다 (치수-글 A)
         if (subject instanceof AiSubject.Member && !def.noFreeText()) {
-            if (com.shop.ai.engine.AiBodyText.measured(question)) throw invalid("Please don't share body measurements here. Open a product and use Find my size to compare your measurements.");
-            if (com.shop.ai.engine.AiBodyText.named(question)) throw invalid("Please don't share names here. Tell me what you're looking for instead.");
+            if (com.shop.ai.engine.AiBodyText.measured(question)) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body measurements here. Open a product and use Find my size to compare your measurements.");
+            if (com.shop.ai.engine.AiBodyText.named(question)) throw new BusinessException(ErrorCode.AI_NAME_NOT_SENT, "Please don't share names here. Tell me what you're looking for instead.");
         }
         AiImage image = null;
         if (req.image() != null) {

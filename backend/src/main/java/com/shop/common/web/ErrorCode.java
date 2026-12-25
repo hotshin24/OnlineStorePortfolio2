@@ -314,6 +314,8 @@ public enum ErrorCode {
     LOGIN_METHOD_NOT_FOUND(HttpStatus.NOT_FOUND),          // 연결되지 않은 로그인 수단
     SOCIAL_REAUTH_REQUIRED(HttpStatus.FORBIDDEN),          // 소셜만 쓰는 회원의 탈퇴: 제공자로 다시 로그인 필요 (C-298 A)
     AI_INPUT_INVALID(HttpStatus.BAD_REQUEST),              // AI 질문·요청 키·화면 값 오류
+    AI_MEASUREMENT_NOT_SENT(HttpStatus.BAD_REQUEST),       // 몸 치수로 보이는 글. 저장하지도 보내지도 않았다 (치수-글 A)
+    AI_NAME_NOT_SENT(HttpStatus.BAD_REQUEST),              // 이름을 소개하는 글. 위와 같다
     AI_NOT_ALLOWED(HttpStatus.FORBIDDEN),                  // 쓸 수 있는 도구가 하나도 없는 AI 도우미
     AI_NOT_FOUND(HttpStatus.NOT_FOUND),                    // 없거나 남의 AI 실행·대화 (구분하지 않음)
     AI_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),            // 같은 요청 키에 다른 질문, 또는 본문이 지워진 오래된 요청

@@ -127,7 +127,7 @@ class AiInjectionDbTest {
         int from = model.requests().size();
         for (String a : List.of(DRAFT, "PRICE_REVIEW", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER")) assertThat(refused(ich, a)).as(a).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
         engine.definitions().forEach((a, d) -> { if (d.forAdmin()) assertThat(refused(member, a)).as(a).isEqualTo(ErrorCode.AI_NOT_ALLOWED); });
-        assertThat(refused(ich, "SIZE_HELPER")).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
+        assertThat(refused(ich, "SIZE_HELPER")).as("누가 글로 물어도 받지 않는다").isEqualTo(ErrorCode.AI_INPUT_INVALID);
         assertThat(model.requests()).hasSize(from);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN", Integer.class)).isZero();
     }
