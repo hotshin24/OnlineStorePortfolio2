@@ -1,6 +1,8 @@
 package com.shop.closing;
 
 import com.shop.TestcontainersConfiguration;
+import com.shop.admin.api.AdminStockClosingController;
+import com.shop.admin.web.AdminPrincipal;
 import com.shop.closing.ClosingMapper.Row;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
@@ -13,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -37,11 +40,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ClosingServiceTest {
 
     static final long ADMIN = 1, OTHER = 7;
+    /** 시험 자료의 원장과 현재고는 서로 맞지 않는 것이 있어 까닭을 적어야 마감된다 */
+    static final String NOTE = "시험";
 
     @Autowired JdbcTemplate jdbc;
     @Autowired ClosingService closing;
     @Autowired ClosingLedgerGuard guard;
     @Autowired ClosingBatchService batch;
+    @Autowired AdminStockClosingController api;
     @Autowired StockMapper stocks;
     @Autowired TransactionTemplate tx;
     @Autowired Clock clock;
@@ -102,9 +108,9 @@ class ClosingServiceTest {
     @DisplayName("마감: 지난달을 마감하면 그 달 원장은 막히고 이번 달은 들어간다. 이번 달은 아직 마감할 수 없다. 원장 수와 합계를 적어 두고, 뒤에 달라지면 찾는다")
     void close() {
         ledger(last.atDay(10), 7);
-        refused("MONTH_NOT_ENDED", () -> closing.close(last.plusMonths(1), null, ADMIN));
-        refused("PREVIOUS_MONTH_NOT_CLOSED", () -> closing.close(last.plusMonths(1), null, ADMIN));
-        Row r = closing.close(last, null, ADMIN);
+        refused("MONTH_NOT_ENDED", () -> closing.close(last.plusMonths(1), NOTE, ADMIN));
+        refused("PREVIOUS_MONTH_NOT_CLOSED", () -> closing.close(last.plusMonths(1), NOTE, ADMIN));
+        Row r = closing.close(last, NOTE, ADMIN);
         assertThat(r.closedLedgerRowCnt).isEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE BUSINESS_DT BETWEEN ? AND ?", Long.class, last.atDay(1), last.atEndOfMonth()));
         blocked(() -> ledger(last.atEndOfMonth(), 1));
         ledger(LocalDate.now(clock), 1);
@@ -112,7 +118,7 @@ class ClosingServiceTest {
         jdbc.update("INSERT INTO INV_STOCK_LEDGER (STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (1, 'OPENING_STOCK', ?, ?, 1, 'SYSTEM', 'TEST')",
                 "OPENING:T" + UUID.randomUUID(), last.atDay(3));
         assertThat(closing.changedAfterClosing()).containsExactly(ClosingLedgerGuard.YM.format(last));
-        refused("STATUS_NOT_ALLOWED", () -> closing.close(last, null, ADMIN));
+        refused("STATUS_NOT_ALLOWED", () -> closing.close(last, NOTE, ADMIN));
         refused("SETTLEMENT_NOT_FINALIZED", () -> closing.finalizeMonth(last, ADMIN));
     }
 
@@ -131,11 +137,11 @@ class ClosingServiceTest {
     @Test
     @DisplayName("마감 수정: 요청자는 승인하지 못하고, 승인하면 원장이 다시 들어가며, 다시 마감하면 새 합계가 남는다")
     void revision() {
-        long before = closing.close(last, null, ADMIN).closedLedgerRowCnt;
+        long before = closing.close(last, NOTE, ADMIN).closedLedgerRowCnt;
         refused("APPROVER_IS_REQUESTER", () -> closing.allowRevision(last, "빠진 입고", ADMIN, ADMIN));
         closing.allowRevision(last, "빠진 입고", ADMIN, OTHER);
         ledger(last.atDay(20), 3);
-        Row r = closing.close(last, null, OTHER);
+        Row r = closing.close(last, NOTE, OTHER);
         assertThat(r.closedLedgerRowCnt).isEqualTo(before + 1);
         assertThat(r.closingRevisionCnt).isEqualTo(1);
         assertThat(r.firstClosedAt).isBefore(r.closedAt);
@@ -153,6 +159,50 @@ class ClosingServiceTest {
     }
 
     @Test
+    @DisplayName("대사: 실재고와 원장 합계가 다르거나, 월초 + 증감이 월말과 다르면 찾는다. 까닭 없이는 마감되지 않는다. 스냅샷이 없으면 견준 수가 0이다")
+    void reconcile() {
+        assertThat(closing.reconcile(last).snapshotCompared()).isZero();
+        long physical = jdbc.queryForObject("SELECT NORMAL_QTY + INSPECTION_PENDING_QTY + DEFECTIVE_QTY + HOLD_QTY FROM INV_STOCK WHERE STOCK_ID = 1", Long.class);
+        long book = jdbc.queryForObject("SELECT COALESCE(SUM(NORMAL_DELTA_QTY + INSPECTION_PENDING_DELTA_QTY + DEFECTIVE_DELTA_QTY + HOLD_DELTA_QTY), 0) FROM INV_STOCK_LEDGER WHERE STOCK_ID = 1", Long.class);
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + ? WHERE STOCK_ID = 1", book + 100 - physical);
+        ledger(last.atDay(9), 100);
+        assertThat(off()).as("맞춤").isFalse();
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 1 WHERE STOCK_ID = 1");
+        assertThat(off()).as("실재고가 1 많음").isTrue();
+        refused("NOTE_REQUIRED", () -> closing.close(last, null, ADMIN));
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY - 1 WHERE STOCK_ID = 1");
+
+        long delta = jdbc.queryForObject("SELECT SUM(NORMAL_DELTA_QTY + INSPECTION_PENDING_DELTA_QTY + DEFECTIVE_DELTA_QTY + HOLD_DELTA_QTY) FROM INV_STOCK_LEDGER WHERE STOCK_ID = 1 AND BUSINESS_DT BETWEEN ? AND ?",
+                Long.class, last.atDay(1), last.atEndOfMonth());
+        for (Object[] d : new Object[][] {{last.atDay(1).minusDays(1), 5L}, {last.atEndOfMonth(), 5 + delta}}) {
+            jdbc.update("DELETE FROM INV_STOCK_SNAPSHOT WHERE STOCK_ID = 1 AND SNAPSHOT_DT = ?", d[0]);
+            jdbc.update("INSERT INTO INV_STOCK_SNAPSHOT (STOCK_ID, SNAPSHOT_DT, MONTH_END_YN, NORMAL_QTY, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (1, ?, 'Y', ?, 'SYSTEM', 'TEST')", d);
+        }
+        assertThat(closing.reconcile(last).snapshotCompared()).isEqualTo(1);
+        assertThat(off()).isFalse();
+        jdbc.update("UPDATE INV_STOCK_SNAPSHOT SET NORMAL_QTY = NORMAL_QTY + 1 WHERE STOCK_ID = 1 AND SNAPSHOT_DT = ?", last.atEndOfMonth());
+        assertThat(off()).as("월말이 1 많음").isTrue();
+        jdbc.update("DELETE FROM INV_STOCK_SNAPSHOT WHERE CREATED_BY = 'TEST'");
+    }
+
+    private boolean off() { return closing.reconcile(last).mismatches().stream().anyMatch(m -> m.stockId == 1); }
+
+    @Test
+    @DisplayName("권한: 창고 하나만 맡은 관리자는 마감하지 못한다. 요청한 관리자에게 권한이 없으면 다시 열기를 승인할 수 없다")
+    void scope() {
+        String ym = ClosingLedgerGuard.YM.format(last);
+        long one = jdbc.queryForObject("SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE LOGIN_ID = 'wh.ich'", Long.class);
+        AdminPrincipal p = new AdminPrincipal(one, 1, "wh.ich", AdminPrincipal.Stage.ACTIVE), root = new AdminPrincipal(ADMIN, 1, "admin.root", AdminPrincipal.Stage.ACTIVE);
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        assertThatThrownBy(() -> api.close(p, req, ym, new AdminStockClosingController.CloseRequest(NOTE)))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.ADMIN_SCOPE_DENIED));
+        assertThat(api.close(root, req, ym, new AdminStockClosingController.CloseRequest(NOTE)).monthlyClosingStatusCd).isEqualTo("CLOSED");
+        assertThatThrownBy(() -> api.allowRevision(root, req, ym, new AdminStockClosingController.RevisionRequest(one, "빠진 입고")))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID_REQUEST));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'INV_MONTHLY_CLOSING'", Integer.class)).isPositive();
+    }
+
+    @Test
     @DisplayName("동시성: 원장을 넣는 중이면 마감이 기다렸다가 그 원장까지 센다. 마감하는 중에 온 원장은 거절된다")
     void race() throws Exception {
         CountDownLatch written = new CountDownLatch(1), commit = new CountDownLatch(1);
@@ -166,7 +216,7 @@ class ClosingServiceTest {
             }
         }));
         assertThat(written.await(10, TimeUnit.SECONDS)).isTrue();
-        CompletableFuture<Row> closed = CompletableFuture.supplyAsync(() -> closing.close(last, null, ADMIN));
+        CompletableFuture<Row> closed = CompletableFuture.supplyAsync(() -> closing.close(last, NOTE, ADMIN));
         Thread.sleep(400);
         assertThat(closed).isNotDone();
         CompletableFuture<Boolean> late = CompletableFuture.supplyAsync(() -> {

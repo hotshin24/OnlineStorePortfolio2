@@ -11,7 +11,9 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -37,12 +39,15 @@ public class ClosingService {
     private final StatusHistory history;
     private final Clock clock;
     private final boolean enabled;
+    private final TransactionTemplate tx;
 
-    public ClosingService(ClosingMapper mapper, StatusHistory history, Clock clock, @Value("${shop.inventory.closing.enabled:false}") boolean enabled) {
+    public ClosingService(ClosingMapper mapper, StatusHistory history, Clock clock, PlatformTransactionManager tm,
+                          @Value("${shop.inventory.closing.enabled:false}") boolean enabled) {
         this.mapper = mapper;
         this.history = history;
         this.clock = clock;
         this.enabled = enabled;
+        this.tx = new TransactionTemplate(tm);
     }
 
     /**
@@ -65,6 +70,18 @@ public class ClosingService {
     @Transactional(readOnly = true)
     public List<Row> months() { return mapper.findAll(); }
 
+    /**
+     * 마감 앞의 대사: 실재고와 원장 합계, 월초·월말 스냅샷과 그 사이 증감 (AD-63 A 조건).
+     * @param snapshotCompared 월초와 월말을 견준 현재고 수. 0이면 그 비교는 하지 못한 것이다
+     * @param mismatches       맞지 않는 현재고. 100개까지
+     */
+    public record Reconciliation(int snapshotCompared, List<ClosingMapper.Mismatch> mismatches) {}
+
+    public Reconciliation reconcile(YearMonth ym) {
+        LocalDate start = ym.atDay(1).minusDays(1), end = ym.atEndOfMonth();
+        return new Reconciliation(mapper.countSnapshotPairs(start, end), mapper.findMismatches(start, ym.atDay(1), end, 100));
+    }
+
     /** 가마감: 늦게 확정되는 사유만 더 받는다 (IC-264 A) */
     @Transactional
     public Row preClose(YearMonth ym, long adminId) {
@@ -86,12 +103,18 @@ public class ClosingService {
 
     /**
      * 마감과 다시 마감. 그 달 원장의 행 수와 합계를 적어 두어 뒤에 바뀌면 찾는다 (IC-253 A).
-     * 확인 중인 재고 예외가 있어도 마감할 수 있지만 메모가 필요하다 (IC-254 A).
+     * 확인 중인 재고 예외나 맞지 않는 대사가 있어도 마감할 수 있지만 메모가 필요하다 (IC-254 A). 대사는 원장 전체를 읽으므로 잠그기 전에 한다.
      */
-    @Transactional
     public Row close(YearMonth ym, String note, long adminId) {
         String memo = note == null || note.isBlank() ? null : note.strip();
         if (memo != null && memo.length() > 334) throw new BusinessException(ErrorCode.INVALID_REQUEST, "마감 메모는 334자까지 적을 수 있습니다.");
+        int off = reconcile(ym).mismatches().size();
+        if (off > 0 && memo == null) throw new BusinessException(ErrorCode.STOCK_CLOSING_NOT_ALLOWED, "수량이 맞지 않는 재고가 있습니다. 그대로 마감하는 까닭을 적어 주세요.",
+                Map.of("problems", List.of("NOTE_REQUIRED"), "mismatchCnt", off));
+        return tx.execute(s -> closeLocked(ym, memo, adminId));
+    }
+
+    private Row closeLocked(YearMonth ym, String memo, long adminId) {
         return change(ym, adminId, memo == null ? "마감" : memo, all -> ClosingRules.close(all, ym, today()), (r, now) -> {
             int open = mapper.countOpenExceptions(ym.plusMonths(1).atDay(1).atStartOfDay());
             if (open > 0 && memo == null) throw new BusinessException(ErrorCode.STOCK_CLOSING_NOT_ALLOWED, "확인 중인 재고 예외가 " + open + "건 있습니다. 그대로 마감하는 까닭을 적어 주세요.",

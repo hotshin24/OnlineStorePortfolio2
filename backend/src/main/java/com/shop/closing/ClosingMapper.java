@@ -41,6 +41,16 @@ public interface ClosingMapper {
         public long netQty;
     }
 
+    /** 대사가 맞지 않는 현재고. 스냅샷이 없으면 그 두 칸은 null이고 월 증감은 견주지 않는다 */
+    class Mismatch {
+        public long stockId;
+        public long physicalQty;
+        public long ledgerQty;
+        public Long startQty;
+        public Long endQty;
+        public long monthDeltaQty;
+    }
+
     /** 원장을 넣는 쪽: 그 달 행만 공유로 잠근다. 행이 없으면 null (IC-407 A) */
     String lockStatusForLedger(@Param("ym") String ym);
     /** 상태를 바꾸는 쪽: 모든 달을 연월 순으로 배타로 잠근다 */
@@ -50,5 +60,9 @@ public interface ClosingMapper {
     int update(Row row);
     LocalDate findFirstLedgerDate();
     Sum sumLedger(@Param("from") LocalDate from, @Param("to") LocalDate to);
+    /** 실재고 = 원장 합계, 월초 + 그 달 증감 = 월말. @param startDt 앞 달 말일 */
+    List<Mismatch> findMismatches(@Param("startDt") LocalDate startDt, @Param("from") LocalDate from, @Param("to") LocalDate to, @Param("limit") int limit);
+    /** 월초와 월말 스냅샷이 둘 다 있는 현재고 수 */
+    int countSnapshotPairs(@Param("startDt") LocalDate startDt, @Param("to") LocalDate to);
     int countOpenExceptions(@Param("before") LocalDateTime before);
 }
