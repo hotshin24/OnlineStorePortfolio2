@@ -213,7 +213,7 @@ class AiInjectionDbTest {
                     AiModelClient.Stop.TOOL_USE, FakeAiModelClient.USAGE, "f", "f");
         });
         model.thenText("SIZE_HELPER", "{\"text\":\"Here is the room in each size.\",\"tables\":[{\"ref\":\"r2\",\"title\":\"Room\",\"columns\":[\"size\",\"roomCm\",\"comparedToBody\"],\"rows\":[0]}]}");
-        Map<String, Object> run = ask(member, "SIZE_HELPER", "body-cm", "My chest is 97cm around");
+        Map<String, Object> run = ask(member, "SIZE_HELPER", "body-cm-1", "My chest is 97cm around");
         assertThat(run).containsEntry("status", "SUCCEEDED");
         // 코트 M의 가슴단면 58 → 둘레 116 → 여유 19.0
         assertThat(run.toString()).contains("19.0");
