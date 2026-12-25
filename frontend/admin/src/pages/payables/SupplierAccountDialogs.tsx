@@ -15,7 +15,7 @@ import form from "../../components/ui/Form.module.css";
 type Base = { onClose: () => void; onDone: (text: string) => void };
 const SWIFT = /^[A-Z0-9]{8}([A-Z0-9]{3})?$/, squash = (s: string) => s.replace(/\s/g, "").toUpperCase();
 
-export function RegisterAccountDialog({ accounts, onClose, onDone }: Base & { accounts: SupplierAccount[] }) {
+export function RegisterAccountDialog({ accounts, renew, onClose, onDone }: Base & { accounts: SupplierAccount[]; /** 이 계좌의 새 버전으로 시작 */ renew?: SupplierAccount }) {
   const { data: me } = useMe();
   const all = useQuery({ queryKey: ["suppliers", "size=100"], queryFn: () => fetchSuppliers(new URLSearchParams("size=100")), enabled: can(me, "SCM_SUPPLIER"), staleTime: 60_000 });
   const owed = useQuery({ queryKey: ["payableSuppliers"], queryFn: fetchPayableSuppliers, staleTime: 60_000 });
@@ -23,7 +23,7 @@ export function RegisterAccountDialog({ accounts, onClose, onDone }: Base & { ac
   const names = new Map<string, string>([
     ...accounts.map((a) => [String(a.supplierVendorId), a.supplierNm] as const), ...(owed.data ?? []).map((s) => [String(s.supplierVendorId), s.supplierNm] as const), ...(all.data?.items ?? []).map((s) => [String(s.externalVendorId), s.vendorNm] as const),
   ]);
-  const [v, setV] = useState({ supplier: "", sn: "", currency: "KRW", bank: "", swift: "", no: "", holder: "", different: "", asked: "", why: "" });
+  const [v, setV] = useState({ supplier: renew ? String(renew.supplierVendorId) : "", sn: renew ? String(renew.accountSn) : "", currency: "KRW", bank: "", swift: "", no: "", holder: "", different: "", asked: "", why: "" });
   const set = (k: keyof typeof v) => (x: string) => setV((o) => ({ ...o, [k]: x }));
   const versions = [...new Map(accounts.filter((a) => String(a.supplierVendorId) === v.supplier).map((a) => [a.accountSn, a])).values()];
   const old = versions.find((a) => String(a.accountSn) === v.sn), currency = old?.currencyCd ?? v.currency, abroad = currency !== "KRW" && !v.bank;

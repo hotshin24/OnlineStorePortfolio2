@@ -39,6 +39,7 @@ export type PaymentHist = { changedAt: string; beforeStatusCd?: Opt<string>; aft
 export type PaymentDetail = PaymentRow & PaymentAccount & {
   evidenceTypeCd?: Opt<string>; evidenceNo?: Opt<string>; evidenceIssuedDt?: Opt<string>; vatBasisCn?: Opt<string>; transferReferenceNo?: Opt<string>; transferStartedByMe: boolean; transferAttempt?: Opt<TransferAttempt[]>;
   ledgers: LedgerRow[]; deemedQty: number; correctedLedgerCnt: number; statusHistory: PaymentHist[]; actions: Actions;
+  /** 승인한 계좌나 지급 내용이 그 뒤에 바뀌어 지급이 막힘 (WC-457 A) */ accountProofFailed?: boolean;
 };
 export type Quote = {
   supplyAmt: number; suggestedVatAmt: number; paymentAmt: number; subcontractActApplied: boolean; dueBaseTypeCd?: Opt<string>; dueBaseDt?: Opt<string>; legalDueDt?: Opt<string>; purchasedAmt: number; deductedAmt: number;
