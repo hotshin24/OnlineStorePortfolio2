@@ -25,8 +25,10 @@ public class DisplayVersioner {
 
     private final ProductDisplayMapper mapper;
     private final ProductPolicy props;
+    private final MaterialDisplay materials;
 
-    public DisplayVersioner(ProductDisplayMapper mapper, ProductPolicy props) {
+    public DisplayVersioner(ProductDisplayMapper mapper, ProductPolicy props, MaterialDisplay materials) {
+        this.materials = materials;
         this.mapper = mapper;
         this.props = props;
     }
@@ -52,6 +54,7 @@ public class DisplayVersioner {
         DisplaySource.Style s = mapper.lockStyle(styleId);   // 이미 잠근 행: 바뀐 원천을 다시 읽는다
         if (s.firstDisplayedAt == null) return new Result(0, 0, 0);
         List<DisplaySource.Color> colors = mapper.lockColors(styleId);
+        materials.fill(s, colors, at);
         List<DisplaySource.Sku> skus = mapper.findSkus(styleId);
         List<DisplaySource.Media> media = mapper.findVisibleMedia(styleId, at);
         List<DisplaySource.Sku> visibleSkus = DisplayContents.shownSkus(skus, colors.stream().filter(c -> c.firstDisplayedAt != null).map(c -> c.styleColorId).collect(java.util.stream.Collectors.toSet()));
