@@ -211,6 +211,7 @@ REL = {
   'MOVE_IN': ['금액 > 0 · 남은 금액 {REMAINING_AMT} · 만료일 {EXPIRES_DT} 필수'],
   'MOVE_OUT': ['금액 < 0 · 차감 내역 {POINT_DEDUCTION_JSON} 필수'],
   'WITHDRAWAL_FORFEITURE': ['금액 < 0 · 차감 내역 {POINT_DEDUCTION_JSON} 필수'],
+  'RETURN_SHIPPING_FEE_DEDUCTION': ['금액 < 0 · 차감 내역 {POINT_DEDUCTION_JSON}과 {REFUND_REQUEST_ID} 필수'],
  },
  ('PAY_POINT_LEDGER', 'POINT_LEDGER_STATUS_CD'): {
   'CONFIRMED': ['확정 일시 {CONFIRMED_AT}'],
