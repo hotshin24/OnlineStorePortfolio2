@@ -228,6 +228,7 @@ public class OrderShipmentSupport {
             mapper.insertStatusHist(h);
             it.orderItemStatusCd = c.afterStatusCd;
         }
+        coupons.ended(o.orderId, o.memberId, items, it.returnedQty > 0, now);   // 결품과 같다: 쿠폰이 걸린 상품이 모두 끝났으면 쿠폰을, 끝난 수량만큼 할인 예산을 돌려놓는다. 회원은 부르는 쪽이 이미 잠갔다
         summary.resummarize(o, items);
         if (supplyDifficulty) notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);
     }
