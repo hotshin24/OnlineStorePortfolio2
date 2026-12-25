@@ -283,7 +283,7 @@ window.DECK = {
       ],
     },
     {
-      id: "trace", section: 4, state: "구현 완료", pro: "실행 [ ]", run: "가짜 모델 · 시험 화면 (12-25)",
+      id: "trace", section: 4, state: "구현 완료", pro: "실행 [ ]", run: "가짜 모델 · 시험 화면 (12-26)",
       shot: "trace.png",   // 실제 관제 화면. 시간 막대가 있는 곳만 크게
       cap: "$0.019", capLabel: "실행당 상한 (계산값)",
       demo: ["aiControl"],

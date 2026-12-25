@@ -241,7 +241,7 @@ ol, ul { list-style: none; }
 .hands li:last-child { background: #000; color: var(--hot); height: 318px; }
 
 /* 11. 실제 관제 화면 */
-.screen { position: absolute; inset: 0; overflow: hidden; background: #f3f4f7; } .screen img { position: absolute; width: 2208px; left: -420px; top: 132px; } .trace .big { position: absolute; left: 0; right: 0; top: 0; height: 132px; padding-left: 60px; font-size: 88px; line-height: 118px; background: var(--hot); }
+.screen { position: absolute; inset: 0; overflow: hidden; background: #fff; } .screen img { position: absolute; width: 2000px; left: -50px; top: -172px; } .trace .big { position: absolute; left: 0; right: 0; top: 0; height: 132px; padding-left: 60px; font-size: 88px; line-height: 118px; background: var(--hot); }
 .cap { position: absolute; left: 1300px; right: 0; bottom: 0; height: 330px; padding: 26px 0 0 40px; background: #000; color: var(--hot); clip-path: inset(100% 0 0); transition: clip-path .7s var(--ease); } .trace.s1 .cap { clip-path: inset(0); }
 .cap span { font-size: 52px; font-weight: 700; } .cap b { display: block; font: 400 180px/1.15 "Old Standard TT", serif; letter-spacing: -.05em; }
 
