@@ -203,7 +203,7 @@
     },
 
     judged: {
-      steps: 4,
+      steps: window.DECK.scenes.find((s) => s.id === "judged").notes.length,
       html: (s, deck) => {
         const x = (at) => { const [h, m] = at.split(":").map(Number); return 60 + ((h * 60 + m - 1360) / 56) * 1260; };   // 22:40 ~ 23:36
         const a = x(s.split.at), b = x(s.fixed.at);
@@ -214,7 +214,9 @@
         <div class="nx"><h3>${t(s.fixer)}</h3><svg viewBox="0 0 1400 280"><path class="t0" d="M60 140H${a}"/><path class="t1" d="M${a} 140C${a + 50} 140 ${a + 20} 76 ${a + 80} 76H${b}"/><path class="t2" d="M${a} 140C${a + 50} 140 ${a + 20} 204 ${a + 80} 204H1400"/><path class="t3" d="M${b} 76H1400"/></svg>
           <p class="ns" style="right:${1400 - a + 14}px"><b>${t(s.split.at)}</b> ${t(s.split.t)}</p><p class="nt nt1" style="right:${1400 - b - 12}px"><b>${t(s.fixed.at)}</b> ${t(s.fixed.t)}</p><p class="nt nt2">${t(s.tracks[1])}</p></div>
         <div class="np"><h3>${t(s.person)}</h3><p style="right:${1400 - x(s.rule.at) - 200}px"><b>${t(s.rule.at)}</b> ${t(s.rule.t)}</p></div>
-        <ol class="gates">${s.gates.map((g, i) => `<li class="g-${g.state}" style="--i:${i}"><div class="open">${t(s.gateNames[g.state])}</div><div class="leaf l"></div><div class="leaf r"></div><h4>${t(g.name)}</h4><p>${t(s.hidden)} ${g.n}</p><span>${t(s.gateNames[g.state])}</span></li>`).join("")}</ol>${tags(s, deck)}`;
+        <div class="nr"><div class="own"><i>${t(s.own.at)}</i><b>${s.own.n}</b><p>${t(s.own.t)} <small>${t(s.own.set)}</small></p></div>
+          <div class="ver"><i>${t(s.verdict.at)} <u>${t(s.verdict.gap)}</u></i><div>${[...Array(s.verdict.of).keys()].map((n) => `<s class="${(n * 137) % s.verdict.of < s.verdict.bad ? "x" : ""}"></s>`).join("")}</div><h4>${t(s.verdict.t)}</h4><p><small>${t(s.verdict.set)}</small>통과 ${s.verdict.ok} · <em>실패 ${s.verdict.bad}</em></p><p class="same">${t(s.verdict.same)}</p></div></div>
+        <ol class="gates">${s.gates.map((g, i) => `<li class="g-${g.state}" style="--i:${i}"><div class="open">${t(s.gateNames[g.state])}</div><div class="leaf l"></div><div class="leaf r"></div><h4>${t(g.name)}</h4><p>${t(s.hidden)} ${g.n}</p>${i ? `<span>${t(s.gateNames[g.state])}</span>` : `<span class="was">${t(s.gateNames.running)}</span><span class="no-pass">${t(s.gateNames.fail)}</span>`}</li>`).join("")}</ol>${tags(s, deck)}`;
       },
     },
     journey: {

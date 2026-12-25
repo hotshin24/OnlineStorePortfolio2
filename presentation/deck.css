@@ -416,14 +416,14 @@ ol, ul { list-style: none; }
 .judged .nf b, .judged .nx b, .judged .np b { font: 700 44px/1 "Old Standard TT", serif; }
 .judged .nf p { font-size: 60px; font-weight: 800; letter-spacing: -.04em; margin: 8px 0 2px; } .judged .nf em { font-style: normal; font-size: 40px; font-weight: 700; color: #ff8a80; }
 .judged .nf0, .judged.s1 .nf1 { opacity: 1; }
-.judged:not(.s2) .nj { width: 1920px; height: 820px; } .judged .nj { transition: width .7s var(--ease), height .7s var(--ease); } .judged .nf p, .judged .nf em, .judged .nf b { transition: font-size .5s var(--ease); }
+.judged:not(.s2) .nj { width: 1920px; height: 828px; } .judged .nj { transition: width .7s var(--ease), height .7s var(--ease); } .judged .nf p, .judged .nf em, .judged .nf b { transition: font-size .5s var(--ease); }
 .judged:not(.s2) .nf { left: 60px !important; padding-left: 40px; border-left-width: 16px; } .judged:not(.s2) .nf b { font-size: 90px; } .judged:not(.s2) .nf p { font-size: 150px; line-height: 1.25; } .judged:not(.s2) .nf em { font-size: 76px; }
 .judged:not(.s1) .nf0 { bottom: 160px; } .judged:not(.s1) .nf0 p { font-size: 172px !important; }
 .judged.s1:not(.s2) .nf0 { bottom: 480px; opacity: .55; } .judged.s1:not(.s2) .nf0 b { font-size: 50px; } .judged.s1:not(.s2) .nf0 p { font-size: 66px; } .judged.s1:not(.s2) .nf0 em { font-size: 42px; } .judged.s1:not(.s2) .nf1 { bottom: 60px; }
 .judged.s2 .nf { bottom: 40px; } .judged.s2 .nf p { font-size: 34px; } .judged.s2 .nf em { font-size: 28px; } .judged.s2 .nf1 { left: 520px !important; }
 .judged .nh { position: absolute; right: 24px; top: 18px; width: 408px; opacity: 0; transition: opacity .4s .3s; } .judged.s2 .nh { opacity: 1; }
-.judged .nh p { font-size: 36px; font-weight: 700; margin-bottom: 10px; } .judged .nh div { display: grid; grid-template-columns: repeat(17, 1fr); gap: 4px; }
-.judged .nh i { height: 17px; background: repeating-linear-gradient(135deg, #8d837a 0 3px, #3a342f 3px 7px); }
+.judged .nh p { font-size: 36px; font-weight: 700; margin-bottom: 10px; } .judged .nh div { display: grid; grid-template-columns: repeat(19, 1fr); gap: 4px; }
+.judged .nh i { height: 12px; background: #6f655c; }
 .judged .nw { position: absolute; left: 0; top: 560px; width: 1400px; height: 60px; padding: 6px 24px 0 0; text-align: right; font-size: 34px; font-weight: 800; color: #fff; background: var(--rd01); transform: scaleX(0); transform-origin: 100% 0; transition: transform .6s var(--ease) .5s; } .judged.s2 .nw { transform: none; }
 .judged .nx { position: absolute; left: 0; top: 620px; width: 1400px; height: 280px; opacity: 0; transition: opacity .4s .3s; } .judged.s2 .nx { opacity: 1; }
 .judged .nx svg { position: absolute; inset: 0; width: 1400px; height: 280px; fill: none; stroke: #000; stroke-width: 14; } .judged .t2, .judged .t3 { stroke-dasharray: 6 18; stroke-width: 8; } .judged .t1, .judged .t3, .judged .nt1 { opacity: 0; transition: opacity .4s; } .judged.s3 .t1, .judged.s3 .t3, .judged.s3 .nt1 { opacity: 1; }
@@ -436,5 +436,11 @@ ol, ul { list-style: none; }
 .judged .gates span { position: absolute; left: 32px; bottom: 28px; padding: 6px 20px 9px; font-size: 40px; font-weight: 800; }
 .judged .g-ready span { border: 3px dashed #c9beb0; color: #c9beb0; } .judged .g-running span { background: var(--hot); color: #000; }
 .judged .open { position: absolute; right: 32px; bottom: 18px; font-size: 88px; font-weight: 900; } .judged .g-done { background: #0b7a3b !important; } .judged .g-ready .open, .judged .g-running .open { display: none; }
-.judged .g-pass span, .judged .g-done span { opacity: 1; background: var(--hot); color: #000; transition: opacity .3s .8s; } .judged.s3 .g-pass span, .judged.s3 .g-done span { opacity: 0; }
-.judged.s3 .g-pass .leaf.l, .judged.s3 .g-done .leaf.l { transform: translateX(-100%); } .judged.s3 .g-pass .leaf.r, .judged.s3 .g-done .leaf.r { transform: translateX(100%); }
+.judged .g-pass span, .judged .g-done span { opacity: 1; background: var(--hot); color: #000; transition: opacity .3s .8s; } .judged.s5 .g-pass span, .judged.s5 .g-done span { opacity: 0; }
+.judged.s5 .g-pass .leaf.l, .judged.s5 .g-done .leaf.l { transform: translateX(-100%); } .judged.s5 .g-pass .leaf.r, .judged.s5 .g-done .leaf.r { transform: translateX(100%); }
+.judged .gates .no-pass { background: #ff4a3d; color: #000; opacity: 0; transition: opacity .3s 1.6s; } .judged.s4 .gates .no-pass { opacity: 1; } .judged.s4 .gates .was { opacity: 0; transition: opacity .3s 1.6s; } .judged.s5 .g-pass .no-pass, .judged.s5 .g-done .no-pass { opacity: 0 !important; transition: opacity .2s; }
+.judged .nr { position: absolute; left: 0; top: 160px; width: 1400px; height: 828px; display: grid; grid-template-columns: 1fr 1fr; pointer-events: none; opacity: 0; transition: opacity .3s; } .judged.s4 .nr { opacity: 1; }
+.judged .nr > div { position: relative; padding: 32px 40px 0 60px; } .judged .own { background: var(--hot); } .judged .own p { bottom: 24px; } .judged .ver { background: #171412; color: #fff; clip-path: inset(0 0 0 100%); transition: clip-path .6s var(--ease) .7s; } .judged.s4 .ver { clip-path: inset(0); } .judged .nr .ver { padding-left: 48px; }
+.judged .nr i, .judged .nr b { font: 700 50px/1 "Old Standard TT", serif; } .judged .nr u { font: 800 40px/1 "Noto Sans KR", sans-serif; text-decoration: none; margin-left: 14px; } .judged .nr p { position: absolute; bottom: 44px; font-size: 64px; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; } .judged .nr small { display: block; font-size: 34px; letter-spacing: 0; } .judged .ver p { bottom: 24px; }
+.judged .nr b { position: absolute; bottom: 150px; left: 50px; font-size: 384px; line-height: .8; letter-spacing: -.05em; } .judged .ver h4 { position: absolute; left: 40px; bottom: 300px; font-size: 218px; line-height: 1; font-weight: 900; letter-spacing: -.06em; color: #ff4a3d; } .judged .nr .ver p { bottom: 122px; left: 48px; font-size: 60px; } .judged .ver em { font-style: normal; color: #ff8a80; } .judged .nr .ver .same { bottom: 30px; font-size: 32px; font-weight: 500; letter-spacing: -.02em; color: #c9beb0; }
+.judged .ver div { position: absolute; right: 40px; top: 32px; display: grid; grid-template-columns: repeat(19, 11px); gap: 3px; } .judged .ver s { width: 11px; height: 11px; background: #6f655c; } .judged .ver .x { background: #ff4a3d; }
