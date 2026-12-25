@@ -106,6 +106,9 @@ public class StocktakeService {
         StockExceptionView ex = mapper.lockException(exceptionId);
         if (!"CHECKING".equals(ex.stockExceptionStatusCd))
             throw new BusinessException(ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT, "재고 예외 " + exceptionId + "이 이미 처리됐습니다.");
+        if (total < 0 && recon.sumPickShortage(exceptionId) < 0)   // 결품 때 이미 뺀 재고를 또 빼지 않는다 (STB-121)
+            throw new BusinessException(ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT, "피킹 결품으로 이미 재고를 뺀 예외라 여기서 더 줄일 수 없습니다."
+                    + " 못 찾았으면 피킹 결품 조정 완료로 닫고, 다른 상품의 분실이나 파손이면 현장 발견을 새로 등록해 주세요.");
         if (s.normalQty != r.expectedNormalQty() || s.defectiveQty != r.expectedDefectiveQty())
             throw new BusinessException(ErrorCode.STOCK_ADJUST_QTY_CHANGED, "지금 정상 " + s.normalQty + "·불량 " + s.defectiveQty + "입니다. 다시 보고 넣어 주세요.");
         if (s.defectiveQty + r.defectiveDelta() < 0 || s.normalQty + r.normalDelta() < 0)

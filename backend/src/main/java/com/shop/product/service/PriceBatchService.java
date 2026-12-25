@@ -8,6 +8,8 @@ import com.shop.product.domain.PendingApproval;
 import com.shop.product.domain.PriceAudit;
 import com.shop.product.domain.PriceRow;
 import com.shop.product.domain.StylePriceLock;
+import com.shop.product.ProductPolicy;
+import com.shop.product.mapper.DiscountLimitMapper;
 import com.shop.product.mapper.PriceBatchMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,8 +61,12 @@ public class PriceBatchService {
     private final BatchRunner runner;
     private final PriceBatchMapper mapper;
     private final TransactionTemplate tx;
+    private final DiscountLimitMapper limits;
+    private final ProductPolicy policy;
 
-    public PriceBatchService(BatchRunner runner, PriceBatchMapper mapper, PlatformTransactionManager tm) {
+    public PriceBatchService(BatchRunner runner, PriceBatchMapper mapper, PlatformTransactionManager tm, DiscountLimitMapper limits, ProductPolicy policy) {
+        this.limits = limits;
+        this.policy = policy;
         this.runner = runner;
         this.mapper = mapper;
         this.tx = new TransactionTemplate(tm);
@@ -105,6 +111,9 @@ public class PriceBatchService {
         });
     }
 
+    /** 잠근 스타일의 한도. 가격 요청·승인도 같은 값을 쓴다 */
+    DiscountLimit limitOf(StylePriceLock st) { return DiscountLimit.of(st, policy.maxDiscountRateDefault(), limits.findApplied(st.styleId)); }
+
     Outcome applyStyle(long styleId, LocalDateTime now, Notes notes) {
         // 잠금 순서 SKU → 스타일 → 가격 행: 주문 상품 INSERT가 FK로 SKU → 스타일 → 가격 이력 순으로 공유 잠금을 건다 (IM-146 A 동시성 시험에서 찾음)
         mapper.lockStyleSkus(styleId);
@@ -140,12 +149,16 @@ public class PriceBatchService {
         final LocalDateTime now;
         final Notes notes;
         final PriceAudit audit = new PriceAudit();
+        final DiscountLimit limit;
+        final List<Long> colorIds;
 
         Work(StylePriceLock st, List<PriceRow> rows, LocalDateTime now, Notes notes) {
             this.st = st;
             this.rows = rows;
             this.now = now;
             this.notes = notes;
+            this.limit = limitOf(st);
+            this.colorIds = mapper.findStyleColorIds(st.styleId);
             rows.forEach(r -> byId.put(r.priceHistId, r));
         }
 
@@ -154,6 +167,7 @@ public class PriceBatchService {
                 apply(r, current(rows, x -> x.isExtra() && Objects.equals(x.skuId, r.skuId)));
                 return;
             }
+            String blocked;
             PriceRow curList = current(rows, PriceRow::isList);
             BigDecimal oldList = curList != null ? curList.listPriceAmt : st.listPriceAmt;
             if (r.isList()) {
@@ -166,8 +180,8 @@ public class PriceBatchService {
                     return;
                 }
                 // 정가를 올려 할인율이 커지면 한도·결재 근거로 판정 (PC-268 A, PC-276 A)
-                if (minSale != null && oldList != null && list.compareTo(oldList) > 0 && exceeds(r, minSale, list)) {
-                    withdraw(r, AUTO_WITHDRAWN, "DISCOUNT_LIMIT");
+                if (minSale != null && oldList != null && list.compareTo(oldList) > 0 && (blocked = exceeds(r, minSale, list)) != null) {
+                    withdraw(r, AUTO_WITHDRAWN, "DISCOUNT_LIMIT", blocked);
                     return;
                 }
                 apply(r, curList);
@@ -183,9 +197,9 @@ public class PriceBatchService {
             PriceRow same = r.styleColorId == null ? curStyle : current(rows, x -> x.isSale() && Objects.equals(x.styleColorId, r.styleColorId));
             PriceRow ending = same != null ? same : curStyle;
             BigDecimal curSale = ending != null ? ending.salePriceAmt : list;
-            // 이 행이 끝내는 지금 판매가 행보다 할인율이 작거나 같으면(복귀 행 등) 철회하지 않는다 (PC-285 A)
-            if (r.salePriceAmt.compareTo(curSale) < 0 && exceeds(r, r.salePriceAmt, list)) {
-                withdraw(r, AUTO_WITHDRAWN, "DISCOUNT_LIMIT");
+            // 원래 가격으로 돌아가는 행은 지금보다 할인이 작거나 같으면 막지 않는다 (PC-285 A). 새 할인은 지금 할인보다 작아도 한도와 견준다 (STB-123)
+            if ((!"RESTORE".equals(r.priceChangeReasonCd) || r.salePriceAmt.compareTo(curSale) < 0) && (blocked = exceeds(r, r.salePriceAmt, list)) != null) {
+                withdraw(r, AUTO_WITHDRAWN, "DISCOUNT_LIMIT", blocked);
                 return;
             }
             apply(r, same);
@@ -211,23 +225,43 @@ public class PriceBatchService {
         }
 
         /**
-         * 할인율 판정. 결재받은 스타일은 결재 근거의 판매가 행·근거 정가 행 금액과 나눗셈 없이 비교해 커졌거나,
-         * 한도 초과가 아니던 스타일이 한도를 넘으면 막는다 (PC-275 A, PC-280 A). 결재 없던 스타일은 한도만 본다.
+         * 할인율 판정 (STB-123, 할인한도-5 수정 B·6 A). 막을 까닭을 돌려주고, 적용해도 되면 null이다.
+         * 한도를 넘으면 승인받은 예약이라도 막는다. 한도 안이어도 기준을 넘는 특별 할인은 승인이 있어야 하고, 그 승인자가 한도를 올린 사람이면 안 된다.
+         * 결재받은 스타일은 결재 근거의 금액보다 할인율이 커졌으면 막는다 (PC-275 A, PC-280 A, 나눗셈 없이 비교).
          */
-        boolean exceeds(PriceRow r, BigDecimal sale, BigDecimal list) {
-            JsonNode e = "APPROVED".equals(r.approvalStatusCd) ? basis(r.approvalBasisJson, r.styleId) : null;
-            if (e != null) {
-                PriceRow bs = byId.get(e.path("판매가 행 ID").asLong());
-                PriceRow bl = byId.get(e.path("근거 정가 행 ID").asLong());
-                if (bs != null && bl != null && bs.salePriceAmt != null && bl.listPriceAmt != null) {
-                    boolean grew = sale.multiply(bl.listPriceAmt).compareTo(bs.salePriceAmt.multiply(list)) < 0;
-                    int limit = e.path("적용 한도").asInt();
-                    boolean wasOver = "Y".equals(e.path("한도 초과").asString());
-                    return grew || (!wasOver && overLimit(sale, list, limit));
-                }
+        String exceeds(PriceRow r, BigDecimal sale, BigDecimal list) {
+            DiscountLimit.Judged j = new DiscountLimit.Judged(null, false);
+            PriceTimeline tl = new PriceTimeline(rows, colorIds, st.listPriceAmt, now, limit.endAt());
+            if (r.isSale()) j = limit.judge(tl.pairsOver(r, now, r.applyEndAt));
+            else if (r.isList()) j = limit.judge(listPairs(tl, r));
+            if (overLimit(sale, list, limit.at(now)) || j.over() != null)
+                return "할인율이 지금 한도 " + (j.over() == null ? limit.at(now) : limit.at(j.over().at())) + "%를 넘어 적용하지 않았습니다. 할인 한도를 먼저 올린 뒤 다시 요청하세요.";
+            boolean approved = "APPROVED".equals(r.approvalStatusCd);
+            if (j.special() || overLimit(sale, list, limit.basisAt(now))) {
+                if (!approved) return "기준 한도 " + limit.basisAt(now) + "%를 넘는 특별 할인인데 승인이 없어 적용하지 않았습니다. 다시 요청해 승인을 받으세요.";
+                if (limit.parties().contains(r.approvalDecidedByAdminUserId))
+                    return "이 할인을 승인한 관리자가 할인 한도를 올린 당사자라 적용하지 않았습니다. 다시 요청해 다른 관리자의 승인을 받으세요.";
             }
-            Integer limit = st.discountLimitRt != null ? st.discountLimitRt : r.requestDefaultDiscountLimitRt;
-            return limit != null && overLimit(sale, list, limit);
+            JsonNode e = approved ? basis(r.approvalBasisJson, r.styleId) : null;
+            if (e == null) return null;
+            PriceRow bs = byId.get(e.path("판매가 행 ID").asLong());
+            PriceRow bl = byId.get(e.path("근거 정가 행 ID").asLong());
+            if (bs != null && bl != null && bs.salePriceAmt != null && bl.listPriceAmt != null
+                    && sale.multiply(bl.listPriceAmt).compareTo(bs.salePriceAmt.multiply(list)) < 0)
+                return "할인율이 승인받은 것보다 커져 적용하지 않았습니다. 다시 요청해 승인을 받으세요.";
+            return null;
+        }
+
+        /** 새 정가가 쓰이는 동안 보이는 판매가와의 쌍. 아직 적용되지 않은 새 할인은 자기가 적용될 때 따로 본다 */
+        private List<PriceTimeline.Pair> listPairs(PriceTimeline tl, PriceRow r) {
+            List<PriceTimeline.Pair> out = new ArrayList<>();
+            for (LocalDateTime t : tl.points(now, null)) {
+                PriceRow l = tl.list(t);
+                if (l != null && l != r && PriceTimeline.eff(l).isAfter(now)) break;   // 다음 정가가 이어받음
+                for (PriceRow s : tl.displayed(t))
+                    if (s.appliedAt != null || "RESTORE".equals(s.priceChangeReasonCd)) out.add(new PriceTimeline.Pair(s, r, r.listPriceAmt, t));
+            }
+            return out;
         }
 
         void apply(PriceRow r, PriceRow previous) {
@@ -243,8 +277,11 @@ public class PriceBatchService {
         }
 
         /** 자동 철회. 스타일 전체 특가면 그 특가의 반영 전 복귀 행(같은 저장 + 다른 요청의 연장 복귀 행)도 같은 사유로 (PC-291 A, PC-293 A) */
-        void withdraw(PriceRow r, String reason, String why) {
-            withdrawOnly(r, reason);
+        void withdraw(PriceRow r, String reason, String why) { withdraw(r, reason, why, null); }
+
+        /** cn: 담당자가 볼 까닭과 다음에 할 일. 철회 상세 사유에 남는다 */
+        void withdraw(PriceRow r, String reason, String why, String cn) {
+            withdrawOnly(r, reason, cn);
             notes.alerts.add(alert(r.styleId, r.priceHistId, reason + ":" + why, st.responsibleMdAdminUserId));
             log.warn("가격 자동 철회: 스타일 {} 가격 이력 {} {} ({})", r.styleId, r.priceHistId, reason, why);
             if (r.isSale() && r.styleColorId == null && !"RESTORE".equals(r.priceChangeReasonCd)) {
@@ -252,14 +289,14 @@ public class PriceBatchService {
                         && (Objects.equals(x.extendedSalePriceHistId, r.priceHistId)
                         || (Objects.equals(x.priceChangeRequestId, r.priceChangeRequestId) && x.extendedSalePriceHistId == null
                             && r.applyEndAt != null && r.applyEndAt.equals(x.applyStartAt))))) {
-                    withdrawOnly(x, reason);
+                    withdrawOnly(x, reason, cn);
                     notes.alerts.add(alert(x.styleId, x.priceHistId, reason + ":RESTORE_OF_" + r.priceHistId, st.responsibleMdAdminUserId));
                 }
             }
         }
 
-        void withdrawOnly(PriceRow r, String reason) {
-            if (mapper.withdrawRow(r.priceHistId, reason, now, audit) != 1) throw new IllegalStateException("가격 이력 " + r.priceHistId + " 철회 실패");
+        void withdrawOnly(PriceRow r, String reason, String cn) {
+            if (mapper.withdrawRow(r.priceHistId, reason, cn, now, audit) != 1) throw new IllegalStateException("가격 이력 " + r.priceHistId + " 철회 실패");
             r.revokedAt = now;
             r.priceRevocationReasonCd = reason;
             notes.count("withdrawn_rows");
@@ -407,13 +444,13 @@ public class PriceBatchService {
         if (mapper.expireRequest(requestId, now, audit) != 1) return Outcome.SKIPPED;
         List<Long> own = mapper.findWaitingRowIds(requestId);
         for (long id : own) {
-            if (mapper.withdrawRow(id, APPROVAL_EXPIRED, now, audit) != 1) throw new IllegalStateException("가격 이력 " + id + " 철회 실패");
+            if (mapper.withdrawRow(id, APPROVAL_EXPIRED, null, now, audit) != 1) throw new IllegalStateException("가격 이력 " + id + " 철회 실패");
             notes.count("withdrawn_rows");
         }
         // 이 요청의 특가를 연장한 다른 요청의 반영 전 복귀 행도 같은 사유로 (PC-293 A)
         if (!own.isEmpty())
             for (long id : mapper.findExtensionRestoreIds(own)) {
-                if (mapper.withdrawRow(id, APPROVAL_EXPIRED, now, audit) != 1) throw new IllegalStateException("가격 이력 " + id + " 철회 실패");
+                if (mapper.withdrawRow(id, APPROVAL_EXPIRED, null, now, audit) != 1) throw new IllegalStateException("가격 이력 " + id + " 철회 실패");
                 notes.count("withdrawn_extension_restores");
             }
         int ends = mapper.withdrawEndChanges(requestId, now, audit);

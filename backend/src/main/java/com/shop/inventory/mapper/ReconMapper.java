@@ -55,5 +55,8 @@ public interface ReconMapper {
 
     int closeException(ReconExceptionWrite w);
 
+    /** 이 예외를 가리키는 피킹 결품 원장의 정상 수량 증감 합 (정정 포함, 없으면 0) */
+    int sumPickShortage(long stockExceptionId);
+
     List<ReconRunRow> listRuns(@Param("typeCd") String typeCd, @Param("from") LocalDate from, @Param("to") LocalDate to);
 }

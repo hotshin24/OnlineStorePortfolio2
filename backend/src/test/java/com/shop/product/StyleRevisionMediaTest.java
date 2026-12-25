@@ -351,6 +351,50 @@ class StyleRevisionMediaTest {
         assertThat(open(id, null, "MEDIA_GALLERY")).isNotNull();
     }
 
+    @Autowired com.shop.product.service.StyleLifecycleService lifecycle;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
+
+    @Test
+    @DisplayName("동시성 ③ 단종이 커밋하기 전에 들어온 사진 통과는 단종의 잠금을 기다렸다가 끝나고, 진행 중 기록은 0행이며 새 기록이 생기지 않음 (STB-122)")
+    void mediaWaitingForDiscontinue() throws Exception {
+        long id = publishedStyle();
+        StyleMediaService.Result up = as(MD, () -> media.upload(MD, id, mediaInput(null, "DETAIL", null), "d.png", "image/png", png(2, 2)));
+        clock.set(BASE.plusDays(1));
+        String count = "SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?";
+        int rows = jdbc.queryForObject(count, Integer.class, id);
+        assertThat(rows).isPositive();
+        java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean mediaDone = new java.util.concurrent.atomic.AtomicBoolean(), waited = new java.util.concurrent.atomic.AtomicBoolean();
+        List<String> out = run2(() -> outcome(() -> new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(s -> {
+                    as(APPROVER, () -> lifecycle.changeStyle(id, com.shop.product.service.StyleLifecycleService.Action.DISCONTINUE, "SEASON_END", null));
+                    closed.countDown();   // 기록은 닫았고 아직 커밋하지 않았다: 잠금을 쥔 채 사진 통과를 기다리게 한다
+                    pause(2000);
+                    waited.set(!mediaDone.get());
+                })),
+                () -> outcome(() -> {
+                    try {
+                        assertThat(closed.await(20, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                    } catch (InterruptedException e) {
+                        throw new IllegalStateException(e);
+                    }
+                    as(PLANNER, () -> media.approve(PLANNER, List.of(up.styleMediaId())));
+                    mediaDone.set(true);
+                }));
+        assertThat(out).containsOnly("OK");
+        assertThat(waited).as("사진 통과가 단종의 잠금을 기다렸다").isTrue();
+        assertThat(mediaDone).isTrue();
+        assertThat(jdbc.queryForObject(count + " AND DISPLAY_END_AT IS NULL", Integer.class, id)).isZero();
+        assertThat(jdbc.queryForObject(count, Integer.class, id)).isEqualTo(rows);
+    }
+
+    private static void pause(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     @Test
     @DisplayName("동시성 ② 같은 컬러 컬러칩 교체본 2개 동시 통과: 통과한 컬러칩은 1개")
     void concurrentSwatch() throws Exception {

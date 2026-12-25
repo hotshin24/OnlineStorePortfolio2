@@ -275,7 +275,7 @@ def policies(G):
     def row(gc, i, cd, ko, en, val, unit, ty, mn, mx, desc, basis, uses, ph):
         a, b = PR.rng(gc, cd)
         return dict(id=i, cd=cd, ko=clean(ko), en=clean(en), val=clean(val) if val != '[미정]' else '', unit=unit or '', type=ty, min=a or mn or '', max=b or mx or '', desc=clean(desc), basis=clean(basis), uses=uses, phase=ph,
-                    edit=PR.edit_yn(gc, cd), seed=ph == '1차' and val not in ('', '[미정]'))
+                    edit=PR.edit_yn(gc, cd), scope=PR.apply_scope(gc, cd), seed=ph == '1차' and val not in ('', '[미정]'))
     c = G['cmm']; x = next(x for x in c['G'] if x[0] == 'MEMBER_POLICY')
     assert {v[0] for v in x[6]} == MBR_P1 | set(MBR_PH), {v[0] for v in x[6]} ^ (MBR_P1 | set(MBR_PH))
     out.append(dict(gid=c['GID']['MEMBER_POLICY'], gc='MEMBER_POLICY', ko=x[1], en=x[2], own='MBR', vals=[row('MEMBER_POLICY', c['CODEID'][('MEMBER_POLICY', v[0])], v[0], v[1], v[2], *v[4], v[3], '', [], '1차' if v[0] in MBR_P1 else MBR_PH[v[0]]) for v in x[6]]))
@@ -378,7 +378,7 @@ def policies_ai():
     sp = u.spec_from_file_location('aidb_policy', os.path.join(R, 'aidb', 'data.py')); m = u.module_from_spec(sp); sp.loader.exec_module(m); out = []
     for k, ko, en, val, unit, ty, basis, desc in m.POLICY:
         a, b = PR.rng('AI_POLICY', k)
-        out.append(dict(id=m.CODEID[('AI_POLICY', k)], cd=k, ko=ko, en=en, val=val, unit=unit, type=ty, min=str(a), max=str(b), desc=desc + '.', basis=basis, uses=['SYS_AI_RUN'], phase='1차', edit=PR.edit_yn('AI_POLICY', k), seed=True))
+        out.append(dict(id=m.CODEID[('AI_POLICY', k)], cd=k, ko=ko, en=en, val=val, unit=unit, type=ty, min=str(a), max=str(b), desc=desc + '.', basis=basis, uses=['SYS_AI_RUN'], phase='1차', scope=PR.apply_scope('AI_POLICY', k), edit=PR.edit_yn('AI_POLICY', k), seed=True))
     return dict(gid=m.GID['AI_POLICY'], gc='AI_POLICY', ko='AI 정책 기준값', en='AI Policy Threshold', own='SYS', vals=out)
 def ai_collect(groups):
     """(새 그룹, 다른 그룹에 더하는 값, 사용 컬럼). groups는 collect()의 그룹 목록"""

@@ -209,6 +209,34 @@ public class RefundRequestService {
         return insert(r, pay, approvedAmt, approvedDt, now);
     }
 
+    /** PG의 답으로 확인한, 우리가 보내지 않은 취소 */
+    public record PgCanceled(String transactionKey, long amount, LocalDateTime canceledAt, long cardDiscountAmt, long easyPayDiscountAmt, String receiptUrl) {}
+
+    /**
+     * PG에서 이미 끝난 전액 취소를 적는다 (사유 PG_CONSOLE_CANCEL, PYC-242). 호출자가 결제 행을 승인으로 쓴 같은 트랜잭션이고, PG에 아무것도 보내지 않는다.
+     * 요청 일시와 이행 일시는 PG가 취소한 시각이다. 키 PG_CONSOLE:{결제 ID}
+     */
+    public RefundRequestRow importPgCancels(long orderId, long paymentId, long approvedAmt, LocalDate approvedDt, java.util.List<PgCanceled> cancels, LocalDateTime now) {
+        String key = "PG_CONSOLE:" + paymentId;
+        RefundRequestRow same = mapper.findRefundByKey(key);
+        if (same != null) return same;
+        RefundRequestRow r = new RefundRequestRow();
+        r.orderId = orderId;
+        r.refundRequestKeyVal = key;
+        r.paymentRefundReasonCd = "PG_CONSOLE_CANCEL";
+        r.targetPaymentId = paymentId;
+        r.refundTotalAmt = approvedAmt;
+        r.paymentRefundAmt = approvedAmt;
+        r.refundRequestStatusCd = "PROCESSING";
+        r.refundRequestStatusChangedAt = now;
+        r.requestedAt = now;
+        r.refundBaseDt = approvedDt;
+        r.refundDueDt = calendar.plusBusinessDays(approvedDt, 3);
+        mapper.insertRefund(r);
+        processor.importCompleted(r, cancels, now);
+        return r;
+    }
+
     private RefundRequestRow insert(RefundRequestRow r, CancelBalance pay, long amount, LocalDate baseDt, LocalDateTime now) {
         r.targetPaymentId = pay.paymentId;
         r.refundTotalAmt = amount;

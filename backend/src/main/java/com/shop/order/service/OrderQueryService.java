@@ -63,6 +63,8 @@ public class OrderQueryService {
         v.items = mapper.findOrderItems(v.orderId);
         v.refunds = refunds.ofOrder(v.orderId, LocalDate.now(clock));
         v.paymentUnconfirmed = refunds.hasUnconfirmedPayment(v.orderId);
+        v.paymentRetryBlocked = refunds.retryBlocked(v.orderId);
+        v.paymentCanceledNoCharge = refunds.canceledWithoutCharge(v.orderId);
         v.waybills = waybills(v.orderId, v.items);
         // 취소 가능 (IM-512 A): 취소 서비스(OrderCancelService)와 같은 조건을 잠그지 않고 읽는다
         List<OrderView.Item> open = v.items.stream().filter(i -> !"CANCELED".equals(i.orderItemStatusCd)).toList();

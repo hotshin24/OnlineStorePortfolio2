@@ -87,7 +87,7 @@ public class PriceChangeService {
     }
 
     public record StyleBasis(long styleId, BigDecimal maxDiscountRt, Long salePriceHistId, Long listPriceHistId, int limitRt,
-                             String limitSource, boolean overLimit) {}
+                             String limitSource, boolean overLimit, int basisLimitRt) {}
 
     /** 종료 변경 결과. 컬러는 종료 변경 행 ID, 스타일 전체 연장은 새 복귀 행 ID (IM-160 A) */
     public record EndChangeResult(Long priceApplyEndChangeId, long priceHistId, String applyEndChangeTypeCd, String statusCd, String failureReasonCd,
@@ -229,7 +229,7 @@ public class PriceChangeService {
                     replace.put(o[0].priceHistId, o[0]);
                     for (PriceRow r : restoresOf(lk.rows, o[0])) replace.put(r.priceHistId, r);
                 }
-            PriceTimeline before = new PriceTimeline(lk.rows.stream().filter(r -> !replace.containsKey(r.priceHistId)).toList(), lk.colorIds, lk.st.listPriceAmt, now);
+            PriceTimeline before = new PriceTimeline(lk.rows.stream().filter(r -> !replace.containsKey(r.priceHistId)).toList(), lk.colorIds, lk.st.listPriceAmt, now, lk.lim.endAt());
             int round = mapper.maxMarkdownRound(s);
             Map<Line, Long> newIds = new LinkedHashMap<>();
             for (Line l : mine) {
@@ -306,7 +306,7 @@ public class PriceChangeService {
                     Pair pair = before.pairOver(p.target(), p.before(), p.after());
                     if (pair == null || pair.list() == null)
                         throw invalid("연장 구간의 정가 행이 없어 할인 한도를 판정할 수 없습니다: 가격 이력 " + p.target().priceHistId);
-                    StyleBasis b = basis(lk.st, pair, req.requestDefaultDiscountLimitRt);
+                    StyleBasis b = basis(lk, pair, lk.lim.judge(before.pairsOver(p.target(), p.before(), p.after())).special());
                     e.discountBasisListPriceHistId = pair.list().priceHistId;
                     e.discountBasisAt = pair.at();
                     e.extendedMaxDiscountRt = b.maxDiscountRt().setScale(0, RoundingMode.CEILING).intValue();
@@ -322,6 +322,7 @@ public class PriceChangeService {
 
         // ⑤ 다시 읽어 판매가 ≤ 정가와 할인율 판정 (종료 변경 연장 행·스타일 전체 연장 구간 포함, PC-189 A, PC-281 A)
         int rowCnt = 0, overCnt = 0;
+        List<Map<String, Object>> blocked = new ArrayList<>();   // 한도를 넘는 스타일 (할인한도-6 A)
         Pair overall = null;
         List<StyleBasis> bases = new ArrayList<>();
         List<Map<String, Object>> basisJson = new ArrayList<>();
@@ -335,27 +336,32 @@ public class PriceChangeService {
             List<PriceRow> own = asPending(rows, req.priceChangeRequestId);
             List<PriceApplyEndChangeRow> ends = colorEnds.getOrDefault(s, List.of());
             rowCnt += own.size() + ends.size();
-            PriceTimeline tl = new PriceTimeline(rows, lk.colorIds, lk.st.listPriceAmt, now);
+            PriceTimeline tl = new PriceTimeline(rows, lk.colorIds, lk.st.listPriceAmt, now, lk.lim.endAt());
             for (PriceRow b : tl.saleAboveList())
                 if (!beforeIds.contains(b.priceHistId))
                     throw invalid("판매가가 정가보다 높아집니다: 스타일 " + s + " 판매가 행 " + b.priceHistId + " " + b.salePriceAmt + "원 (PC-5 A, PC-268 A)");
             boolean over = false;
+            List<Pair> judged = requestPairs(tl, rows, own);
             for (PriceApplyEndChangeRow e : ends) {
                 if (e.extendedMaxDiscountRt == null) continue;   // 연장 행만 한도 검사 (PC-189 A)
+                judged.addAll(tl.pairsOver(byId(rows, e.priceHistId), e.beforeApplyEndAt, e.afterApplyEndAt));
                 over |= "Y".equals(e.overLimitYn);
                 Pair ep = tl.pairOver(byId(rows, e.priceHistId), e.beforeApplyEndAt, e.afterApplyEndAt);
                 if (ep != null && (overall == null || ep.deeper(overall))) overall = ep;
             }
             Pair p = requestPair(tl, rows, own);
             if (p != null) {
-                StyleBasis sb = basis(lk.st, p, req.requestDefaultDiscountLimitRt);
+                StyleBasis sb = basis(lk, p, lk.lim.judge(requestPairs(tl, rows, own)).special());
                 bases.add(sb);
                 basisJson.add(basisElement(sb));
                 over |= sb.overLimit();
                 if (overall == null || p.deeper(overall)) overall = p;
             }
+            DiscountLimit.Judged j = lk.lim.judge(judged);
+            if (j.over() != null) blocked.add(overLimit(lk, j.over()));
             if (over) overCnt++;
         }
+        requireWithinLimit(blocked);
         req.requestedAt = now;
         req.targetStyleCnt = styleIds.size();
         req.targetPriceRowCnt = rowCnt;
@@ -518,15 +524,15 @@ public class PriceChangeService {
                     PriceRow x = ov.getFirst();
                     cn = "가격 이력 " + x.priceHistId + " " + x.salePriceAmt + "원 " + x.applyStartAt + "~" + (x.applyEndAt == null ? "" : x.applyEndAt) + " 예약과 겹침";
                 } else {
-                    PriceTimeline tl = new PriceTimeline(rows, lk.colorIds, lk.st.listPriceAmt, now);
+                    PriceTimeline tl = new PriceTimeline(rows, lk.colorIds, lk.st.listPriceAmt, now, lk.lim.endAt());
+                    DiscountLimit.Judged j = lk.lim.judge(tl.pairsOver(t, e.beforeApplyEndAt, e.afterApplyEndAt));
                     Pair cur = tl.pairOver(t, e.beforeApplyEndAt, e.afterApplyEndAt);
                     PriceRow bl = find(rows, e.discountBasisListPriceHistId);
-                    int limit = lk.st.discountLimitRt != null ? lk.st.discountLimitRt : e.appliedDiscountLimitRt;
                     boolean grew = cur != null && bl != null && cur.deeper(new Pair(t, bl, bl.listPriceAmt, e.discountBasisAt));
-                    boolean newlyOver = cur != null && "N".equals(e.overLimitYn) && PriceBatchService.overLimit(t.salePriceAmt, cur.listAmt(), limit);
+                    boolean newlyOver = j.over() != null || "N".equals(e.overLimitYn) && j.special();
                     if (grew || newlyOver || tl.saleAboveListOver(t, e.beforeApplyEndAt, e.afterApplyEndAt)) {
                         fail = "DISCOUNT_BASIS_CHANGED";
-                        cn = "연장 구간 할인율 " + (cur == null ? "-" : exact(cur)) + "%, 요청 때 " + e.extendedMaxDiscountRt + "%, 한도 " + limit + "%";
+                        cn = "연장 구간 할인율 " + (cur == null ? "-" : exact(cur)) + "%, 요청 때 " + e.extendedMaxDiscountRt + "%, 한도 " + lk.lim.at(j.over() == null ? e.beforeApplyEndAt : j.over().at()) + "%";
                     }
                 }
             }
@@ -591,12 +597,34 @@ public class PriceChangeService {
         if (!ext.isEmpty())
             throw new BusinessException(ErrorCode.PRICE_EXTENSION_TARGET_CHANGED,
                     "연장할 특가가 끝났거나 기존 복귀 행이 반영·철회돼 승인할 수 없습니다 (PC-277 A, PC-283 A).", Map.of("extensions", ext));
+        // 한도와 승인자 (할인한도-5 수정 B·6 A): 요청 뒤 한도가 바뀌었을 수 있어 지금 한도로 다시 본다. 옛 규칙으로 기다리던 요청도 여기서 막힌다
+        List<Map<String, Object>> blocked = new ArrayList<>();
+        List<Long> partyOf = new ArrayList<>();
+        List<PriceApplyEndChangeRow> pendingEnds = mapper.lockPendingEndChanges(req.priceChangeRequestId);
+        for (Locked lk : locked.values()) {
+            PriceTimeline tl = new PriceTimeline(lk.rows, lk.colorIds, lk.st.listPriceAmt, now, lk.lim.endAt());
+            List<Pair> pairs = requestPairs(tl, lk.rows, lk.rows.stream().filter(r -> Objects.equals(r.priceChangeRequestId, req.priceChangeRequestId)).toList());
+            boolean wasSpecial = basis.containsKey(lk.st.styleId) && "Y".equals(basis.get(lk.st.styleId).path("한도 초과").asString());
+            for (PriceApplyEndChangeRow e : pendingEnds) {
+                PriceRow t = find(lk.rows, e.priceHistId);
+                if (t == null || !e.extend()) continue;
+                pairs.addAll(tl.pairsOver(t, e.beforeApplyEndAt, e.afterApplyEndAt));
+                wasSpecial |= "Y".equals(e.overLimitYn);
+            }
+            DiscountLimit.Judged j = lk.lim.judge(pairs);
+            if (j.over() != null) blocked.add(overLimit(lk, j.over()));
+            if ((j.special() || wasSpecial) && lk.lim.parties().contains(adminId)) partyOf.add(lk.st.styleId);
+        }
+        requireWithinLimit(blocked);
+        if (!partyOf.isEmpty())
+            throw new BusinessException(ErrorCode.PRICE_LIMIT_PARTY_APPROVAL, "할인 한도를 올려 달라고 요청했거나 승인한 관리자는 그 한도로 나가는 특별 할인을 승인할 수 없습니다. 다른 관리자가 승인해야 합니다.",
+                    Map.of("styleIds", partyOf));
         for (Locked lk : locked.values()) {
             List<PriceRow> own = asPending(lk.rows, req.priceChangeRequestId);
-            PriceTimeline tl = new PriceTimeline(lk.rows, lk.colorIds, lk.st.listPriceAmt, now);
+            PriceTimeline tl = new PriceTimeline(lk.rows, lk.colorIds, lk.st.listPriceAmt, now, lk.lim.endAt());
             Pair cur = requestPair(tl, lk.rows, own);
             if (cur == null) continue;
-            StyleBasis nb = basis(lk.st, cur, req.requestDefaultDiscountLimitRt);
+            StyleBasis nb = basis(lk, cur, lk.lim.judge(requestPairs(tl, lk.rows, own)).special());
             JsonNode e = basis.get(lk.st.styleId);
             boolean grew = false, newlyOver;
             BigDecimal was = null;
@@ -804,13 +832,13 @@ public class PriceChangeService {
     // ================================================================ 도우미
 
     /** 잠근 스타일과 그 가격 행 */
-    record Locked(StylePriceLock st, List<PriceRow> rows, List<Long> colorIds, List<Long> skuIds) {}
+    record Locked(StylePriceLock st, List<PriceRow> rows, List<Long> colorIds, List<Long> skuIds, DiscountLimit lim) {}
 
     private Locked lock(long styleId) {
         locks.lockStyleSkus(styleId);
         StylePriceLock st = locks.lockStyle(styleId);
         if (st == null) throw invalid("스타일이 없습니다: " + styleId);
-        return new Locked(st, locks.lockStyleRows(styleId), locks.findStyleColorIds(styleId), locks.findSkuIds(styleId));
+        return new Locked(st, locks.lockStyleRows(styleId), locks.findStyleColorIds(styleId), locks.findSkuIds(styleId), batch.limitOf(st));
     }
 
     /** 요청이 건드리는 스타일을 ID 순으로 잠근다 (반영·기한 경과 배치와 같은 순서: SKU → 스타일 → 가격 행, 그다음 요청 행) */
@@ -933,11 +961,39 @@ public class PriceChangeService {
         batch.writeCaches(st, locks.lockStyleRows(st.styleId), now);
     }
 
-    private StyleBasis basis(StylePriceLock st, Pair p, Integer requestDefault) {
-        int limit = st.discountLimitRt != null ? st.discountLimitRt : requestDefault != null ? requestDefault : props.maxDiscountRateDefault();
-        String source = st.discountLimitRt != null ? "STYLE_OVERRIDE" : "COMPANY_DEFAULT";
-        boolean over = PriceBatchService.overLimit(p.sale().salePriceAmt, p.listAmt(), limit);
-        return new StyleBasis(st.styleId, exact(p), p.sale().priceHistId, p.list() == null ? null : p.list().priceHistId, limit, source, over);
+    /** special: 기준 한도를 넘어 결재가 필요한 특별 할인 (할인한도-5 수정 B). 응답과 결재 근거에서는 전부터 있던 이름 "한도 초과"로 남긴다 */
+    private static StyleBasis basis(Locked lk, Pair p, boolean special) {
+        DiscountLimit l = lk.lim;
+        return new StyleBasis(lk.st.styleId, exact(p), p.sale().priceHistId, p.list() == null ? null : p.list().priceHistId, l.at(p.at()),
+                l.styleOwn(p.at()) ? "STYLE_OVERRIDE" : "COMPANY_DEFAULT", special, l.basisAt(p.at()));
+    }
+
+    /** 한도로 판정할 쌍: 요청 행이 만드는 쌍과 스타일 전체 연장 구간. 복귀 행은 이미 나가던 가격으로 돌아가는 것이라 뺀다 */
+    private static List<Pair> requestPairs(PriceTimeline tl, List<PriceRow> rows, List<PriceRow> own) {
+        List<Pair> out = tl.pairs(own.stream().filter(r -> !"RESTORE".equals(r.priceChangeReasonCd)).toList());
+        for (PriceRow r : own) {
+            if (!r.waiting() || r.extendedSalePriceHistId == null) continue;
+            PriceRow t = find(rows, r.extendedSalePriceHistId), old = find(rows, r.replacedRestorePriceHistId);
+            if (t != null && old != null && r.applyStartAt.isAfter(old.applyStartAt)) out.addAll(tl.pairsOver(t, old.applyStartAt, r.applyStartAt));
+        }
+        return out;
+    }
+
+    private Map<String, Object> overLimit(Locked lk, Pair p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("styleId", lk.st.styleId);
+        m.put("styleNo", mapper.findStyleNo(lk.st.styleId));
+        m.put("discountRt", exact(p));
+        m.put("limitRt", lk.lim.at(p.at()));
+        m.put("at", p.at());
+        return m;
+    }
+
+    /** 한도를 넘는 할인은 누구도 요청하거나 승인할 수 없다 (할인한도-6 A) */
+    private static void requireWithinLimit(List<Map<String, Object>> blocked) {
+        if (!blocked.isEmpty())
+            throw new BusinessException(ErrorCode.PRICE_DISCOUNT_LIMIT_EXCEEDED, blocked.stream().map(b -> b.get("styleNo") + ": 할인율 " + b.get("discountRt") + "%, 한도 " + b.get("limitRt") + "%")
+                    .collect(java.util.stream.Collectors.joining(", ", "할인 한도를 넘습니다. 한도를 먼저 올리세요. ", "")), Map.of("styles", blocked));
     }
 
     /** 결재 근거 원소: 기존 테스트 데이터와 같은 한글 키 (PC-275 A) */
@@ -949,6 +1005,7 @@ public class PriceChangeService {
         e.put("근거 정가 행 ID", b.listPriceHistId());
         e.put("적용 한도", b.limitRt());
         e.put("한도 출처", b.limitSource());
+        e.put("기준 한도", b.basisLimitRt());
         e.put("한도 초과", b.overLimit() ? "Y" : "N");
         return e;
     }

@@ -112,8 +112,8 @@ public interface OrderMapper {
 
     java.time.LocalDateTime findDeliveryKnownAt(@Param("orderItemId") long orderItemId, @Param("deliveredAt") java.time.LocalDateTime deliveredAt);
 
-    /** 자동 구매 확정 대상 주문: 배송 완료이고 배송 완료 일시 &lt; cutoff 인 주문 상품이 있는 주문 (주문 ID 순) */
-    List<Long> findAutoConfirmOrderIds(@Param("cutoff") LocalDateTime cutoff, @Param("afterId") long afterId, @Param("limit") int limit);
+    /** 자동 구매 확정 대상 주문: 배송 완료이고 확정에 쓰는 날(confirmDue)이 오늘이거나 지난 주문 상품이 있는 주문 (주문 ID 순) */
+    List<Long> findAutoConfirmOrderIds(@Param("today") java.time.LocalDate today, @Param("afterId") long afterId, @Param("limit") int limit);
     List<Long> findItemsWithOpenClaim(@Param("orderId") long orderId);
 
     Long findMemberOrderId(@Param("memberId") long memberId, @Param("orderNo") String orderNo);
@@ -138,6 +138,9 @@ public interface OrderMapper {
 
     int releaseOrderHold(@Param("orderId") long orderId, @Param("rowVer") long rowVer, @Param("reasonCd") String reasonCd,
                          @Param("adminId") long adminId, @Param("row") com.shop.common.persistence.Audited row);
+
+    /** 푼 보류의 날수만큼 배송 완료 상품의 자동 구매 확정 예정일을 미룬다. 미룬 상품 수 (OC-400 A) */
+    int extendConfirmDueByHold(@Param("orderId") long orderId, @Param("row") com.shop.common.persistence.Audited row);
 
     int touchOrder(@Param("orderId") long orderId, @Param("rowVer") long rowVer, @Param("row") com.shop.common.persistence.Audited row);
 

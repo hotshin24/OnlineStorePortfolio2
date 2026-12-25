@@ -137,7 +137,19 @@
     </select>
 
     <select id="countUnknownPayments" resultType="int">
+        SELECT COUNT(*) FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pp ON pp.PAYMENT_ID = p.PAYMENT_ID
+         WHERE p.ORDER_ID = #{orderId} AND p.PAYMENT_STATUS_CD = 'UNKNOWN' AND NOT (pp.PG_RESULT_CODE_RAW_VAL &lt;=&gt; 'CANCELED_NO_BALANCE')
+    </select>
+
+    <select id="countResultUnknown" resultType="int">
         SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = #{orderId} AND PAYMENT_STATUS_CD = 'UNKNOWN'
+    </select>
+
+    <!-- PG가 "취소됨, 남은 금액 0원"이라고 답한 결제가 있고 받아들인 승인이 없는 주문 (PYC-242) -->
+    <select id="countCanceledNoCharge" resultType="int">
+        SELECT COUNT(*) FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pp ON pp.PAYMENT_ID = p.PAYMENT_ID
+         WHERE p.ORDER_ID = #{orderId} AND pp.PG_RESULT_CODE_RAW_VAL = 'CANCELED_NO_BALANCE'
+           AND NOT EXISTS (SELECT 1 FROM PAY_PAYMENT x WHERE x.ORDER_ID = p.ORDER_ID AND x.PAYMENT_STATUS_CD = 'APPROVED' AND x.ABNORMAL_APPROVAL_YN = 'N')
     </select>
 
     <select id="findOrderRefunds" resultType="com.shop.payment.domain.RefundView">

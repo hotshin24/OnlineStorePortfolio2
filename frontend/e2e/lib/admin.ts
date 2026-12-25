@@ -54,7 +54,7 @@ export class Admin {
     const g = await this.call<{ values: { codeId: number; codeCd: string; rowVer: number; attr1Val: string | null }[] }>("GET", `/api/admin/codes/groups/${groupCd}`);
     const v = g.values.find((x) => x.codeCd === codeCd);
     if (!v) throw new Error(`정책 키 없음 ${groupCd}.${codeCd}`);
-    if (v.attr1Val !== value) await this.call("PUT", `/api/admin/codes/policies/${v.codeId}`, { value, rowVer: v.rowVer });
+    if (v.attr1Val !== value) await this.call("PUT", `/api/admin/codes/policies/${v.codeId}`, { value, rowVer: v.rowVer, reason: "자동 시험 준비" });
   }
 
   /** 배치 작업 수동 실행 (실행 중이면 잠깐 기다렸다 다시) */

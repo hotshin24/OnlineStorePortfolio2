@@ -147,7 +147,7 @@
                i.SKU_NO, i.ORDER_QTY, i.UNIT_PRICE_AMT, i.PRODUCT_AMT, d.ITEM_GRADE_DISCOUNT_AMT, i.ITEM_PAYMENT_AMT,
                d.EXPECTED_POINT_EARN_AMT, i.PRODUCT_IMAGE_URL, i.CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN, d.CANCELED_QTY,
                CASE WHEN d.CANCELED_QTY &gt; 0 THEN d.SUPPLY_DIFFICULTY_REASON_CD END AS CANCEL_REASON_CD,
-               d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT, d.PURCHASE_CONFIRMATION_METHOD_CD
+               d.DELIVERED_AT, CASE WHEN d.ORDER_ITEM_STATUS_CD = 'DELIVERED' AND NOT EXISTS (SELECT 1 FROM ORD_ORDER o WHERE o.ORDER_ID = i.ORDER_ID AND o.HELD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL) THEN d.AUTO_PURCHASE_CONFIRM_DUE_DT END AS AUTO_PURCHASE_CONFIRM_DUE_DT, d.PURCHASE_CONFIRMED_AT, d.PURCHASE_CONFIRMATION_METHOD_CD
           FROM ORD_ORDER_ITEM i
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
          WHERE i.ORDER_ID = #{orderId}
@@ -239,7 +239,8 @@
 
     <select id="lockShipmentItems" resultType="com.shop.order.domain.OrderShipmentItem">
         SELECT d.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.SKU_ID, d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY, d.CANCELED_QTY, d.RETURNED_QTY, d.ROW_VER,
-               d.DELIVERY_SERVICE_TYPE_CD, d.GUARANTEED_ARRIVAL_DT, d.CURRENT_PROMISED_SUPPLY_DT, d.FIRST_SHIPPED_AT, d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT
+               d.DELIVERY_SERVICE_TYPE_CD, d.GUARANTEED_ARRIVAL_DT, d.CURRENT_PROMISED_SUPPLY_DT, d.FIRST_SHIPPED_AT, d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT,
+               d.AUTO_PURCHASE_CONFIRM_DUE_DT, d.AUTO_PURCHASE_CONFIRM_BASIS_CD
           FROM ORD_ORDER_ITEM i
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
          WHERE i.ORDER_ID = #{orderId}
@@ -266,12 +267,19 @@
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
     </update>
 
+    <!-- 끝 상태(구매 확정, 취소 완료, 반품 완료)가 된 시각 (주문 10-9 B, STB-130). 보관 기간을 세는 칸이다. 끝 상태가 되는 UPDATE는 모두 이것을 쓴다.
+         구매 확정 뒤 전량 반품되면 반품 시각으로 늦춰지고, 상태가 그대로인 부분 반품은 있던 값을 지킨다 -->
+    <sql id="finalStatusReachedAt">
+               FINAL_STATUS_REACHED_AT = CASE WHEN #{afterStatusCd} NOT IN ('PURCHASE_CONFIRMED', 'CANCELED', 'RETURNED') THEN NULL
+                                              WHEN #{afterStatusCd} = #{beforeStatusCd} THEN FINAL_STATUS_REACHED_AT ELSE #{updatedAt} END,</sql>
+
     <!-- 결품: 취소 수량 증가와 공급 곤란 사유를 같은 UPDATE로 (CK_ORD_ORDER_ITEM_DETAIL_STATUS_QTY는 문마다 검사, 8-4 A, IM-88 A).
          통지 일시는 알림 발송 결과가 채운다 (OC-324 A) -->
     <update id="addItemShortage">
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET CANCELED_QTY = CANCELED_QTY + #{qty},
                ORDER_ITEM_STATUS_CD = #{afterStatusCd},
+               <include refid="finalStatusReachedAt"/>
                SUPPLY_DIFFICULTY_REASON_CD = COALESCE(#{supplyDifficultyReasonCd}, SUPPLY_DIFFICULTY_REASON_CD),
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
@@ -283,6 +291,7 @@
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET CANCELED_QTY = CANCELED_QTY + #{qty},
                ORDER_ITEM_STATUS_CD = #{afterStatusCd},
+               <include refid="finalStatusReachedAt"/>
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
@@ -293,6 +302,7 @@
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET RETURNED_QTY = RETURNED_QTY + #{qty},
                ORDER_ITEM_STATUS_CD = #{afterStatusCd},
+               <include refid="finalStatusReachedAt"/>
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
@@ -328,7 +338,10 @@
     <update id="updateItemDelivery">
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET ORDER_ITEM_STATUS_CD = #{afterStatusCd},
+               <include refid="finalStatusReachedAt"/>
                DELIVERED_AT = #{deliveredAt},
+               AUTO_PURCHASE_CONFIRM_DUE_DT = #{autoPurchaseConfirmDueDt},
+               AUTO_PURCHASE_CONFIRM_BASIS_CD = #{autoPurchaseConfirmBasisCd},
                PURCHASE_CONFIRMED_AT = #{purchaseConfirmedAt},
                PURCHASE_CONFIRMATION_METHOD_CD = #{purchaseConfirmationMethodCd},
                ROW_VER = ROW_VER + 1,
@@ -356,7 +369,8 @@
         SELECT DISTINCT i.ORDER_ID
           FROM ORD_ORDER_ITEM_DETAIL d
           JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID
-         WHERE d.ORDER_ITEM_STATUS_CD = 'DELIVERED' AND d.DELIVERED_AT &lt; #{cutoff} AND i.ORDER_ID &gt; #{afterId}
+         WHERE d.ORDER_ITEM_STATUS_CD = 'DELIVERED' AND d.AUTO_PURCHASE_CONFIRM_DUE_DT &lt;= #{today} AND i.ORDER_ID &gt; #{afterId}
+           AND NOT EXISTS (SELECT 1 FROM ORD_ORDER o WHERE o.ORDER_ID = i.ORDER_ID AND o.HELD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL)
            AND NOT EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
                             WHERE ci.ORDER_ITEM_ID = d.ORDER_ITEM_ID AND c.CLAIM_STATUS_CD NOT IN ('COMPLETED', 'WITHDRAWN', 'REJECTED'))
          ORDER BY i.ORDER_ID
@@ -392,6 +406,20 @@
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE ORDER_ID = #{orderId} AND ROW_VER = #{rowVer} AND (HELD_AT IS NULL OR HOLD_RELEASED_AT IS NOT NULL)
+    </update>
+
+    <!-- 보류됐던 날수만큼 자동 구매 확정 예정일을 미룬다 (OC-400 A). 해제 UPDATE가 1행일 때 같은 트랜잭션에서 한 번만 부르므로 같은 보류를 두 번 더하지 않는다.
+         날수 = 푼 날짜 − (건 날짜와 배송 완료 날짜 가운데 늦은 날짜). 배송 완료 상태인 상품만. 청약철회 기한은 바꾸지 않는다 -->
+    <update id="extendConfirmDueByHold">
+        UPDATE ORD_ORDER o
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+           SET d.AUTO_PURCHASE_CONFIRM_DUE_DT = d.AUTO_PURCHASE_CONFIRM_DUE_DT + INTERVAL DATEDIFF(o.HOLD_RELEASED_AT, GREATEST(o.HELD_AT, d.DELIVERED_AT)) DAY,
+               d.AUTO_PURCHASE_CONFIRM_BASIS_CD = CASE WHEN d.AUTO_PURCHASE_CONFIRM_BASIS_CD = 'MAX_PERIOD_EXCEPTION' THEN 'MAX_PERIOD_EXCEPTION' ELSE 'HOLD_EXTENDED' END,   <!-- 기준을 몰라 31일로 채운 상품은 보류돼도 끝까지 따로 셀 수 있게 (OC-397 A의 조건). 보류 자체는 주문 처리 기록에 남는다 -->
+               d.ROW_VER = d.ROW_VER + 1,
+               d.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, d.UPDATED_BY = #{row.updatedBy}, d.UPDATED_AT = #{row.updatedAt}
+         WHERE o.ORDER_ID = #{orderId} AND o.HOLD_RELEASED_AT IS NOT NULL AND d.ORDER_ITEM_STATUS_CD = 'DELIVERED'
+           AND DATEDIFF(o.HOLD_RELEASED_AT, GREATEST(o.HELD_AT, d.DELIVERED_AT)) &gt; 0
     </update>
 
     <!-- 관리자 주문 보류 해제 (OC-124 C, 구현 IM-409 A): 사유·보류 일시는 그대로 두고 해제 세 값 -->

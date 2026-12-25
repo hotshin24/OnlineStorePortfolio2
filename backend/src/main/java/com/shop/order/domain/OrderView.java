@@ -50,6 +50,10 @@ public class OrderView {
     public boolean cancelable;
     /** 결제 결과를 아직 모름. 주문이 끝났어도 "결제하지 않음"이라고 말하지 않는다 (재고풀기 A) */
     public boolean paymentUnconfirmed;
+    /** 결제사에서 결제가 취소됐고 남은 청구가 0원으로 확인됨. 처음부터 결제되지 않은 것과 나눠 보인다 (PYC-242) */
+    public boolean paymentCanceledNoCharge;
+    /** 결과 불명 결제가 있어 다시 결제할 수 없음. 화면은 결제 단추를 숨긴다 */
+    public boolean paymentRetryBlocked;
 
     /** 창고를 떠난 운송장 (구현 IM-511 A). 택배사 이름·조회 주소는 설정값, 도착 예정일은 DC-231 A */
     public List<Waybill> waybills = new ArrayList<>();
@@ -101,6 +105,8 @@ public class OrderView {
         public String consumerWithdrawalRestrictionNoticeCn;
         /** 배송 완료 일시(청약철회 기산점)·구매 확정 일시와 방식 (IM-112 A) */
         public java.time.LocalDateTime deliveredAt;
+        /** 이날 새벽에 자동으로 구매 확정된다. 배송 완료 상태일 때만 뜻이 있고, 모르면 NULL (OC-396 A) */
+        public java.time.LocalDate autoPurchaseConfirmDueDt;
         public java.time.LocalDateTime purchaseConfirmedAt;
         public String purchaseConfirmationMethodCd;
     }

@@ -1063,6 +1063,8 @@ export interface components {
             items?: components["schemas"]["Item"][];
             cancelable?: boolean;
             paymentUnconfirmed?: boolean;
+            paymentCanceledNoCharge?: boolean;
+            paymentRetryBlocked?: boolean;
             waybills?: components["schemas"]["Waybill"][];
             refunds?: components["schemas"]["RefundView"][];
         };

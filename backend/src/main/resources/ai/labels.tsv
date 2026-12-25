@@ -86,13 +86,13 @@ maxDiscountRt	최대 할인율	%
 requestedAt	요청 시각	
 approvalRequired	결재 필요	
 limitRt	할인 한도	%
-overLimitStyleCnt	한도 초과 상품	개
+overLimitStyleCnt	기준 한도를 넘는 특별 할인 상품	개
 currentPrice	지금 가격	원
 newPrice	바뀔 가격	원
 startAt	시작	
 endAt	끝	
 discountRt	할인율	%
-overLimit	한도 초과	
+overLimit	기준 한도를 넘는 특별 할인	
 returnPrice	돌아올 가격	원
 returnAt	돌아오는 때	
 updatedAt	마지막 수정	
