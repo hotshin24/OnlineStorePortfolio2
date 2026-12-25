@@ -997,6 +997,53 @@ class OrderDiscountFlowTest {
     }
 
     @Test
+    @DisplayName("같은 부분 반품을 동시에 확인하고 다시 보내도 한 번만 차감하고 마지막 환불에서는 남은 몫만 거둔다")
+    void concurrentPurchaseRefund() throws Exception {
+        long m = rich(0, 0);
+        long id = order(m, List.of(line(4, 2, null)), null, null, 218_000), it = itemOf(id);
+        pay(m, id);
+        deliver(id, 2, 0);
+        confirmPurchase(m, id);
+        long got = points.balance(m), first = got - got / 2;
+        assertThat(got).isPositive();
+        pointOrder(m, List.of(line(4, 1, null)), got, 109_000 - got);
+        ReturnRequest request = one(it);
+        Callable<String> submit = () -> {
+            ReturnResult r = asWorker(() -> returns.confirm(it, 1L, request));
+            assertThat(r.pointShortageDeductedAmt()).isEqualTo(first);
+            return "OK";
+        };
+        assertThat(together(List.of(submit, submit))).containsExactlyInAnyOrder("OK", "ROW_VERSION_CONFLICT");
+        assertThat(together(List.of(submit))).containsExactly("ROW_VERSION_CONFLICT");
+        assertThat(refunded(id)).isEqualTo(109_000 - first);
+        // 새로 받은 금액에서는 이미 환불에서 차감한 첫 회차 몫을 거두지 않는다.
+        tx.execute(x -> points.grantByAdmin(new com.shop.payment.point.PointLedgerService.AdminGrant(
+                m, "T:" + key(), got, LocalDate.of(2027, 12, 31), "시험", "시험 적립", 7, 1L, null)));
+        assertThat(asWorker(() -> returns.preview(it, one(it))).pointShortageDeductedAmt()).isZero();
+        assertThat(asWorker(() -> returns.confirm(it, 1L, one(it))).pointShortageDeductedAmt()).isZero();
+        assertThat(points.balance(m)).isEqualTo(first);
+        assertThat(refunded(id)).isEqualTo(218_000 - 3_000 - first);
+        assertThat(breakdown.violations()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("구매 적립이 모두 소멸하면 전량 반품해도 다른 적립과 환불에서 빼지 않는다")
+    void expiredPurchaseRefund() {
+        long m = rich(0, 500);
+        long id = order(m, List.of(line(4, 1, null)), null, null, 109_000), it = itemOf(id);
+        pay(m, id);
+        deliver(id, 1, 0);
+        confirmPurchase(m, id);
+        assertThat(points.balance(m)).isGreaterThan(500);
+        assertThat(jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE ORDER_ITEM_ID = ? AND POINT_TRANSACTION_TYPE_CD = 'ACCRUAL'",
+                LocalDate.of(2026, 12, 6), it)).isOne();
+        assertThat(asWorker(() -> returns.preview(it, one(it))).pointShortageDeductedAmt()).isZero();
+        assertThat(asWorker(() -> returns.confirm(it, 1L, one(it))).pointShortageDeductedAmt()).isZero();
+        assertThat(points.balance(m)).isEqualTo(500);
+        assertThat(refunded(id)).isEqualTo(109_000 - 3_000);
+    }
+
+    @Test
     @DisplayName("구매 적립: 전체 취소하면 예정이 사라지고, 구매 확정과 다른 주문의 결제가 겹쳐도 교착이 없다")
     void earnCancelAndRace() throws Exception {
         long m = rich(0, 0);
