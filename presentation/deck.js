@@ -32,7 +32,7 @@
     return;
   }
 
-  let at = 0, step = 0, ask = null, started = +sessionStorage.getItem("started") || 0, entered = 0, talk = null, typed = null, el;
+  let at = 0, step = 0, ask = null, started = +sessionStorage.getItem("started") || 0, entered = 0, talk = null, typed = null, from = null, el;   // from: 시연 창을 열며 앞서간 장. B를 누르면 그 장의 녹화부터 보인다
   const spent = scenes.map(() => 0);
   const now = () => ask || scenes[at];
   const read = () => {
@@ -54,6 +54,7 @@
   const next = () => {
     if (closeOver() || ask) return ask ? esc() : undefined;
     if (!started) begin();
+    from = null;
     if (step + 1 < steps(scenes[at])) go(at, step + 1); else if (at + 1 < scenes.length) go(at + 1, 0);
   };
   const back = () => { if (closeOver()) return; if (ask) return esc(); if (step > 0) go(at, step - 1); else if (at > 0) go(at - 1, steps(scenes[at - 1]) - 1); };
@@ -67,17 +68,17 @@
     if (!url) return backup();
     window.open(url, `demo-${name}`);
     const to = scenes.findIndex((s) => s.id === now().thenGo);
-    if (to > at) go(to, 0);
+    if (to > at) { from = [at, step]; go(to, 0); }
   };
   // 대신할 것: 녹화가 없으면 사진으로, 둘 다 없으면 그 장의 그림을 그대로 둔다. 무엇인지 늘 글자로 보인다
-  const backup = (from = 0) => {
+  const backup = (nth = 0) => {
     if (closeOver()) return;
-    const b = (now().backup || [])[from];
+    const b = (now().backup || [])[nth];
     if (!b) return;
     const o = document.createElement("div"), m = document.createElement(/\.(mp4|webm|mov)$/.test(b.file) ? "video" : "img"), p = document.createElement("p");
     o.className = "over"; o.hidden = true;
     p.textContent = b.label.split(" · ").filter((x) => !/\[\s*\]/.test(x)).join(" · ");
-    m.onerror = () => { o.remove(); backup(from + 1); };
+    m.onerror = () => { o.remove(); backup(nth + 1); };
     m.onloadeddata = m.onload = () => { o.hidden = false; };
     m.muted = true; m.src = `media/${b.file}`;
     o.append(m, p); el.append(o);
@@ -98,7 +99,7 @@
     put("w", (total === pick * 60 ? "" : `★ 차례표의 합이 ${mmss(total)} (바라는 것 ${pick}:00)  ·  `) + (ask ? `${ask.id === "extra" ? "추가 시연" : "예상 질문"} ${ask.no}` : `${deck.sections[s.section - 1]}  ·  ${at + 1}/${scenes.length}장 ${step + 1}/${steps(s)}  ·  이 장은 ${mmss(due(at))} ~ ${mmss(due(at) + secs(s))}, 지금 ${mmss(gone())}`));
     put("n", ask ? `${ask.a ? `${ask.a}. ` : ""}${notes[0] || ""}` : `${step === 0 && s.bridge && s.bridge[pick] ? `${s.bridge[pick]} / ` : ""}${notes[step] || ""}`);
     put("x", !ask && notes[step + 1] ? `다음: ${notes[step + 1]}` : "");
-    put("d", [s.demo && `D 시연 창: ${s.demo.map((d, i) => `${i ? "⇧" : ""}D ${d}${local.urls[d] ? "" : " (주소 없음)"}`).join(", ")}`, s.ifStuck && `막히면: ${s.ifStuck}`].filter(Boolean).join("\n"));
+    put("d", [s.demo && `D 시연 창: ${s.demo.map((d, i) => `${i ? "⇧" : ""}D ${d}${local.urls[d] ? "" : " (주소 없음)"}`).join(", ")}`, s.ifStuck && `막히면: ${s.ifStuck}`, from && `B: 앞 장(${scenes[from[0]].id})의 녹화부터. 닫고 → 를 누르면 이 장으로`].filter(Boolean).join("\n"));
   };
   const popup = (name, html, title) => {
     const w = window.open("", name, "width=960,height=760");
@@ -126,13 +127,14 @@
 
   function keys(e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    // 한글 입력 상태에서도 되게 글자가 아니라 자판의 자리로 읽는다 (B가 "ㅠ"로 들어온다)
+    const k = /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : /^(Digit|Numpad)\d$/.test(e.code) ? e.code.slice(-1) : e.code === "Period" ? "." : e.code === "NumpadEnter" ? "Enter" : e.key.length === 1 ? e.key.toLowerCase() : e.key;
     let f;
     if (typed) {   // Q나 E 다음의 번호
       if (/^\d$/.test(k)) { typed.n += k; f = () => {}; } else { const { list, n } = typed; typed = null; f = k === "Enter" ? () => jump(list, +n) : () => {}; }
     } else f = { ArrowRight: next, " ": next, PageDown: next, Enter: next, ArrowLeft: back, PageUp: back, Escape: esc,
       Home: () => go(0, 0), End: () => go(scenes.length - 1, steps(scenes[scenes.length - 1]) - 1),
-      f: full, n: speaker, b: () => backup(), d: () => demo(e.shiftKey ? 1 : 0), l: log, q: () => { typed = { list: asks, n: "" }; }, e: () => { typed = { list: extras, n: "" }; }, ".": () => root.classList.toggle("black"),
+      f: full, n: speaker, b: () => { if (from) { const [i, n] = from; from = null; go(i, n); } backup(); }, d: () => demo(e.shiftKey ? 1 : 0), l: log, q: () => { typed = { list: asks, n: "" }; }, e: () => { typed = { list: extras, n: "" }; }, ".": () => root.classList.toggle("black"),
       t: () => { clock.hidden = !clock.hidden; }, r: () => { begin(); spent.fill(0); tick(); } }[k] || (/^[1-6]$/.test(k) ? () => section(+k) : null);
     if (f) { e.preventDefault(); f(); }
   }

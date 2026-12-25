@@ -35,7 +35,7 @@ if (process.argv[2] === "out") {
 
 <!-- 아래는 presentation/content.js에서 자동으로 뽑은 것. 여기를 고쳐도 화면은 바뀌지 않음 (node presentation/tools/review.js) -->
 
-${pages.map(({ s, no, row, items }) => { const on = kinds.filter(([, i]) => row[i] > 0).map(([k, i]) => `${k}분판 ${Math.floor(row[i] / 60)}:${String(row[i] % 60).padStart(2, "0")}`); const g = {}; items.forEach((x) => { (g[x.group] = g[x.group] || []).push(x); }); const run = deck.runs[s.run] || s.run; return `## ${no}. ${s.headline || s.q || (s.opener && s.opener.name) || (items[0] && items[0].text) || s.id}\n\n테마: ${deck.sections[s.section - 1]}\n드는 판: ${on.length ? on.join(" · ") : "지금은 어느 판에도 들지 않음"}${s.state || run ? `\n표지(바꾸지 않음): ${[s.state, run].filter(Boolean).join(", ")}` : ""}\n\n${Object.entries(g).map(([k, a]) => `**${label[k]}**\n${lines(a)}`).join("\n\n")}`; }).join("\n\n")}
+${pages.map(({ s, no, row, items }) => { const on = kinds.filter(([, i]) => row[i] > 0).map(([k, i]) => `${k}분판 ${Math.floor(row[i] / 60)}:${String(row[i] % 60).padStart(2, "0")}`); const g = {}; items.forEach((x) => { (g[x.group] = g[x.group] || []).push(x); }); const run = deck.runs[s.run] || s.run; return `## ${no}. ${s.headline || s.q || (s.opener && s.opener.name) || (src.match(new RegExp(`\\["${s.id}",[^\\]]*\\],?\\s*// *(.*)`)) || [])[1] || s.id}\n\n테마: ${deck.sections[s.section - 1]}\n드는 판: ${on.length ? on.join(" · ") : "지금은 어느 판에도 들지 않음"}${s.state || run ? `\n표지(바꾸지 않음): ${[s.state, run].filter(Boolean).join(", ")}` : ""}\n\n${Object.entries(g).map(([k, a]) => `**${label[k]}**\n${lines(a)}`).join("\n\n")}`; }).join("\n\n")}
 
 ## 여러 장에 함께 쓰는 글
 
@@ -61,8 +61,9 @@ ${tail}
   let code = src, done = 0; const no = [];
   for (const line of fs.readFileSync(process.argv[3], "utf8").split("\n")) {
     const c = line.split("|").map((x) => x.trim().replace(/^(\*\*|`)|(\*\*|`)$/g, "")); if (c.length < 5 || !/^[a-z가-힣]+(\.[가-힣]+)?\.\d+$/.test(c[1])) continue;
-    const old = by.get(c[1]), to = c[3], lit = JSON.stringify(old), n = old ? code.split(lit).length - 1 : 0;
-    const why = !old ? "번호가 없음" : old !== c[2] ? "앞의 글이 지금과 다름" : nums(old) !== nums(to) ? "숫자가 달라짐" : blanks(old) !== blanks(to) ? "빈칸이 달라짐" : n === 0 ? "무대의 수(STAGE)가 든 글이라 손으로 옮겨야 함" : n > 1 ? `같은 글이 ${n}곳` : "";
+    // 뽑은 뒤에 글이 늘어 번호가 밀렸으면, 앞의 글이 똑같은 줄을 찾아 옮긴다
+    const flat = (t) => t.replace(/\s+/g, " ").trim(), hit = list.filter((x) => flat(x.text) === flat(c[2])), old = by.has(c[1]) && flat(by.get(c[1])) === flat(c[2]) ? by.get(c[1]) : hit.length === 1 ? hit[0].text : by.get(c[1]), to = c[3], lit = JSON.stringify(old || ""), n = old ? code.split(lit).length - 1 : 0;
+    const why = !old ? "번호가 없음" : flat(old) !== flat(c[2]) ? "앞의 글이 지금과 다름" : nums(old) !== nums(to) ? "숫자가 달라짐" : blanks(old) !== blanks(to) ? "빈칸이 달라짐" : n === 0 ? "무대의 수(STAGE)가 든 글이라 손으로 옮겨야 함" : n > 1 ? `같은 글이 ${n}곳` : "";
     if (why) { no.push(`${c[1]}: ${why}`); continue; }
     code = code.replace(lit, () => JSON.stringify(to)); done++;
   }
