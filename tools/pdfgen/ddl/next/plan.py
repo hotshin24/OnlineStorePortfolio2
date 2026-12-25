@@ -46,7 +46,7 @@ UNITS = [
     # 해외 조달과 생산 관리 11개. 원본은 10번의 sou/phase4c.py
     {'file': 'V136__scm_production_import.sql', 'basis': 'WC-409 A, WC-413 A, WC-414 A, WC-415 A, WC-427 A, WC-429 수정 A (2026-12-25 09:47 승인)',
      'tables': [('sou', x) for x in ('SCM_EXCHANGE_RATE', 'SCM_SEASON_PLAN', 'SCM_STYLE_TARGET_COST', 'SCM_PRODUCTION_PLAN', 'SCM_CARGO_SHIPMENT', 'SCM_CARGO_SHIPMENT_ITEM', 'SCM_LANDED_COST_CHARGE', 'SCM_DELIVERY_CONFIRMATION', 'SCM_FACTORY_INSPECTION', 'SCM_PRODUCTION_SCHEDULE', 'SCM_COLOR_SWATCH')],
-     'changes': [('SCM_PURCHASE_ORDER', '*'), ('SCM_PURCHASE_ORDER_LINE', '*')]},  # 발주 단위·환산 수량·혼용률 버전 (WC-416 A, WC-430 A)
+     'changes': [(x, '*') for x in ('SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_RECEIPT_COST', 'SCM_SUPPLIER_PAYMENT', 'SCM_PURCHASE_LEDGER')]},  # 발주 단위·환산 수량·혼용률 버전 (WC-416 A, WC-430 A)
     {'file': 'V137__code_scm_production_import.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 부자재 마스터와 운영자재. 원본은 10번의 sou/phase4d.py, wms/phase4c.py, inv/phase4.py. 창고 이동(IC-603)은 답 대기라 없음. 자재 명세·단가·원장·현재고·로트 판정은 3차 원단 표 뒤
     {'file': 'V139__scm_supply.sql', 'basis': 'WC-415 A, WC-416 A, WC-427 A, IC-601 A, IC-602 A (2026-12-25 09:47 승인)',

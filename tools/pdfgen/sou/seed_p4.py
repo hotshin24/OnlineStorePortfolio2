@@ -10,6 +10,7 @@ W = tempfile.mkdtemp(); C.generators(W)
 def ids(n):
     for d, _s, fs in os.walk(W):
         if n in fs: return json.load(open(os.path.join(d, n), encoding='utf-8'))['groups']
+JB = next(j for j in load('bat').JOBS if j[0] == 'SCM_SOURCING_DAILY_CHECK')
 SO, SY = ids('code_ids_sou.json'), ids('code_ids_sys.json'); D, Y = load('sou'), load('sys')
 q = lambda x: 'NULL' if x in (None, '') else str(x) if isinstance(x, int) else "'" + str(x).replace("'", "''").replace('`', '') + "'"
 VER = 'V132'
@@ -64,4 +65,16 @@ o = ['-- V138__scm_production_import_seed.sql: 해외 조달·생산 관리 11�
  + ',\n'.join(row(i, m, a, n, s, 'Y', 'N') for i, m, a, n, s in ((151, 'SCM_PRODUCTION_QUALITY', 'READ', '납기·검품·견본·로트', 320), (152, 'SCM_PRODUCTION_QUALITY', 'WRITE', '납기·검품·견본·로트', 320), (153, 'SCM_IMPORT_COST', 'READ', '선적·원가', 330), (154, 'SCM_IMPORT_COST', 'WRITE', '선적·원가', 330))) + ';',
  '-- 1 최고 관리자 전부 / 140 생산 담당 조회·등록 / 142 재무 담당 선적·원가 조회', 'INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
  + ',\n'.join(row(r, i) for r, ii in ((1, (151, 152, 153, 154)), (140, (151, 152, 153, 154)), (142, (153,))) for i in ii) + ';', '']
-open(os.path.join(sys.argv[1], 'V138__scm_production_import_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138')
+open(os.path.join(sys.argv[1], 'V138__scm_production_import_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o))
+VER = 'V141'; K = dct(('SCM_SUPPLY_ITEM',)); assert len(K) == 2
+o = ['-- V141__scm_supply_seed.sql: 운영자재 품목의 데이터 변경 대상 2개', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: 창고 WC-123 A, WC-126 A. 부자재 등록은 발주 메뉴, 운영자재는 재고 메뉴의 권한을 쓴다(새 권한 없음).', '', 'SET NAMES utf8mb4;', '',
+ CC + ',\n'.join(row(T['codes'][f'DCT_{n:04d}'], T['gid'], 'DATA_CHANGE_TARGET', f'DCT_{n:04d}', x[2], x[3], x[5], n * 10, 'N', x[0], x[1], x[4], '4차', None) for n, x in K) + ';', '']
+open(os.path.join(sys.argv[1], 'V141__scm_supply_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o))
+VER = 'V142'; P = {p[0]: p for p in D.POLICY}['SUPPLIER_CONTACT_RETENTION']
+o = ['-- V142__scm_sourcing_check_seed.sql: 발주·입고 매일 검증 작업 행과 협력사 연락처 보관 기간', '-- tools/pdfgen/sou/seed_p4.py가 만든다. 손으로 고치지 않는다.',
+ '-- 이 작업의 서버 코드(19번)와 함께 합친다. 코드 없이 행만 있거나 행 없이 코드만 있으면 배치 시험이 실패한다.', '-- 근거: WC-256 A(매일 검증), WC-257 A(연락처 보관 12개월).', '', 'SET NAMES utf8mb4;', '',
+ CC + row(G['codes'][P[0]], G['gid'], 'SOURCING_POLICY', P[0], P[1], P[2], f'{P[6]} ({P[5]}). 지우는 기간이라 화면에서 고치지 않는다.', 120, 'N', P[3], P[4], 'INTEGER', '1', '60') + ';', '',
+ 'INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+ + row(100, JB[0], JB[1], f'{JB[1]} ({JB[-1]})', JB[2], JB[3], 'Y', JB[6], JB[7], JB[4], JB[5], JB[8], JB[9], 'N') + ';', '']
+open(os.path.join(sys.argv[1], 'V142__scm_sourcing_check_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142')

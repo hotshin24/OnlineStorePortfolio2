@@ -262,6 +262,7 @@ COL = {('SCM_DISPOSAL_WORK', 'DISPOSAL_NO', 'CK (형식)'): [('AUTO', '형식은
  ('SCM_RECEIPT', 'RECEIPT_NO', 'CK (형식)'): [('AUTO', '형식은 테이블 수준 CHECK가 본다')],
  ('SCM_RECEIPT_INSPECTION', 'INSPECTION_NO', 'CK (형식)'): [('AUTO', '형식은 테이블 수준 CHECK가 본다')],
  ('SCM_RECEIPT_LINE', 'UNIDENTIFIED_INBOUND_NO', 'CK (형식)'): [('AUTO', '형식은 테이블 수준 CHECK가 본다')],
- ('SCM_STOCK_LOT', 'STOCK_LOT_NO', 'CK (형식)'): [('AUTO', '형식은 테이블 수준 CHECK가 본다')]}
+ ('SCM_STOCK_LOT', 'STOCK_LOT_NO', 'CK (형식)'): [('AUTO', '형식은 테이블 수준 CHECK가 본다')],
+ ('SCM_SUPPLY_ITEM', 'SUPPLY_ITEM_CD', 'CK (형식)'): [('CK', 'CK_SCM_SUPPLY_ITEM_SUPPLY_ITEM_CD', "REGEXP_LIKE(SUPPLY_ITEM_CD, '^SP[0-9]{4}$')")]}
 GEN = {}
 TABLE = {}
