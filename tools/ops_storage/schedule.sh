@@ -11,7 +11,7 @@ OPS="$HOME/OnlineStorePortfolio2-data/ops"; BIN="$OPS/collector"; OUT="$OPS/stor
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"; DOMAIN="gui/$(id -u)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PY="${OPS_PYTHON:-$(command -v python3)}"; DOCKER_DIR="$(dirname "$(command -v docker || echo /usr/local/bin/docker)")"
-ARGS=(--db shop-mysql "/Volumes/Extreme SSD/fastcampus/db_archive" "/Volumes/Extreme SSD/fastcampus/기록보존/시연DB")
+ARGS=(--db shop-mysql --sessions "$HOME/OnlineStorePortfolio2-data" "/Volumes/Extreme SSD/fastcampus/db_archive" "/Volumes/Extreme SSD/fastcampus/기록보존/시연DB")
 
 plist() {
   echo '<?xml version="1.0" encoding="UTF-8"?>'
@@ -27,7 +27,7 @@ case "${1:-}" in
   show) plist ;;
   install)
     mkdir -p "$BIN/ops_storage" "$BIN/db_archive" "$(dirname "$PLIST")"
-    cp "$HERE/collect.py" "$BIN/ops_storage/"; cp "$HERE/../db_archive/status.py" "$BIN/db_archive/"
+    cp "$HERE/collect.py" "$HERE/sessions.py" "$BIN/ops_storage/"; cp "$HERE/../db_archive/status.py" "$BIN/db_archive/"
     plist > "$PLIST"; plutil -lint "$PLIST"
     launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
     launchctl bootstrap "$DOMAIN" "$PLIST"
@@ -48,7 +48,7 @@ P
     [ -s "$LOG" ] && { echo "오류 기록:"; tail -5 "$LOG"; } || true ;;
   remove)
     launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || echo "등록되어 있지 않았음"
-    rm -f "$PLIST" "$BIN/ops_storage/collect.py" "$BIN/db_archive/status.py"; rmdir "$BIN/ops_storage" "$BIN/db_archive" "$BIN" 2>/dev/null || true
+    rm -f "$PLIST" "$BIN/ops_storage/collect.py" "$BIN/ops_storage/sessions.py" "$BIN/db_archive/status.py"; rmdir "$BIN/ops_storage" "$BIN/db_archive" "$BIN" 2>/dev/null || true
     launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 && echo "아직 남아 있음" || echo "등록을 풀었음" ;;
   *) echo "사용: schedule.sh show | install | check | remove"; exit 2 ;;
 esac

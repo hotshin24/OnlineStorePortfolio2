@@ -25,10 +25,17 @@ public final class StorageAlarm {
      * 모든 기준은 "이 값과 같거나 더 나쁘면" 경보다. freePct 10이면 남은 공간이 정확히 10%여도 경보
      * @param dangerFreeBytes 디스크 코드마다 남은 양의 절대 기준. 비율은 디스크 크기에 따라 뜻이 달라져서 함께 둔다. 없는 디스크는 비율만 본다
      */
-    public record Limits(Double warnFreePct, Double dangerFreePct, Integer warnDays, Integer dangerDays, Duration backupAge, Map<String, Long> dangerFreeBytes) {
+    public record Limits(Double warnFreePct, Double dangerFreePct, Integer warnDays, Integer dangerDays, Duration backupAge, Map<String, Long> dangerFreeBytes, Map<String, Long> warnFreeBytes, Map<String, Long> testStopBytes, Map<String, Long> goalFreeBytes) {
+        public Limits(Double warnFreePct, Double dangerFreePct, Integer warnDays, Integer dangerDays, Duration backupAge, Map<String, Long> dangerFreeBytes) {
+            this(warnFreePct, dangerFreePct, warnDays, dangerDays, backupAge, dangerFreeBytes, Map.of(), Map.of(), Map.of());
+        }
         public static final Limits UNDECIDED = new Limits(null, null, null, null, null, Map.of());
         /** 사용자 답 2026-12-25 07:09 (용량-3 A, "비율 경보와 기존 절대 여유 공간 기준을 함께 유지"). 내장 20GiB는 새 빌드와 시험을 멈추던 기준(mem_ok.sh, df -g)과 같은 단위다. 외장은 정하지 않았다 */
-        public static final Limits DECIDED = new Limits(20.0, 10.0, 30, 7, Duration.ofDays(7), Map.of("INTERNAL", 20 * GIB));
+        public static final Limits DECIDED = new Limits(20.0, 10.0, 30, 7, Duration.ofDays(7), Map.of("INTERNAL", 20 * GIB),
+                // 홈서버 C: 25번이 용량 정리 때 정한 경보(25GB 주의, 20GB 신규 시험 금지, 1024 단위). 새 시험을 막는 것은 mem_ok.sh와 25번의 스크립트이고 관제는 알리기만 한다
+                Map.of("HOME_C", 25 * GIB), Map.of("INTERNAL", 20 * GIB, "HOME_C", 20 * GIB),
+                // 목표: 사용자 지시 2026-12-25 (맥북 100GB, C 40~50GB, D 150GB). 경보가 아니다. 화면의 단위(1,000배)로 본다
+                Map.of("INTERNAL", 100_000_000_000L, "HOME_C", 40_000_000_000L, "HOME_D", 150_000_000_000L));
     }
 
     /** 심한 차례 */
@@ -89,9 +96,36 @@ public final class StorageAlarm {
         List<Alarm> out = new ArrayList<>();
         double pct = Math.floor(freeBytes * 1000.0 / totalBytes) / 10;   // 화면에 보이는 값으로 판정한다. 10.04%를 10.0%로 보이면서 정상이라고 하지 않게
         add(out, Kind.DISK_FREE, code, pct, l.warnFreePct(), l.dangerFreePct());
-        Long least = l.dangerFreeBytes().get(code);
+        Long least = l.dangerFreeBytes().get(code), few = l.warnFreeBytes().get(code);
         if (least != null && freeBytes <= least) out.add(new Alarm(Kind.DISK_FREE_BYTES, Level.DANGER, code, freeBytes.doubleValue()));
+        else if (few != null && freeBytes <= few) out.add(new Alarm(Kind.DISK_FREE_BYTES, Level.WARN, code, freeBytes.doubleValue()));
         if (f != null && f.guess() == Guess.DAYS) add(out, Kind.DISK_DAYS, code, f.days().doubleValue(), l.warnDays() == null ? null : l.warnDays().doubleValue(), l.dangerDays() == null ? null : l.dangerDays().doubleValue());
+        return out;
+    }
+
+    /** 새 시험을 시작해도 되나. UNKNOWN은 남은 양을 모르는 것이고 해도 된다는 뜻이 아니다. NONE은 기준을 정하지 않은 디스크 */
+    public enum TestGate { STOP, CLEAR, UNKNOWN, NONE }
+
+    public static TestGate testGate(String code, Long freeBytes, Limits l) {
+        Long stop = l.testStopBytes().get(code);
+        return stop == null ? TestGate.NONE : freeBytes == null ? TestGate.UNKNOWN : freeBytes <= stop ? TestGate.STOP : TestGate.CLEAR;
+    }
+
+    /**
+     * 홈서버. 잠깐 끊긴 것은 화면에만 보이고, 값이 오래돼 판정할 수 없게 됐을 때 알린다. 맥북의 값과 따로 봐서 하나가 멈춰도 다른 쪽의 경보가 가려지지 않는다.
+     * 중앙 저장소를 아직 만들지 않았으면(backup이 null) 백업을 판정하지 않는다. 있어야 할 DB의 백업은 맥북 쪽에서 본다
+     */
+    public static List<Alarm> home(StorageOutside.View v, Map<String, Forecast> forecasts, LocalDateTime now, Limits l) {
+        StorageOutside.State s = v.state();
+        if (s == StorageOutside.State.OFF) return List.of();
+        if (s != StorageOutside.State.OK) {
+            boolean brief = s == StorageOutside.State.DISCONNECTED && v.collectedAt() != null && !v.collectedAt().plus(StorageOutside.OLD).isBefore(now);
+            return brief ? List.of() : List.of(new Alarm(Kind.COLLECT_STOPPED, Level.UNKNOWN, "HOME", v.collectedAt() == null ? null : (double) ChronoUnit.DAYS.between(v.collectedAt(), now)));
+        }
+        List<Alarm> out = new ArrayList<>();
+        if (v.disks() == null) out.add(new Alarm(Kind.DISK_UNREADABLE, Level.UNKNOWN, "HOME", null));
+        else v.disks().forEach(d -> out.addAll(disk(d.code(), d.totalBytes(), d.freeBytes(), forecasts.get(d.code()), l)));
+        if (v.places() != null) backup(v.places(), v.copies(), List.of(), now, l).forEach(a -> out.add(a.target() == null ? new Alarm(a.kind(), a.level(), "HOME_D", a.value()) : a));
         return out;
     }
 

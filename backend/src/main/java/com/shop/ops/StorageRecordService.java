@@ -32,7 +32,8 @@ public class StorageRecordService {
     @Scheduled(cron = "${shop.batch.schedule.sys-storage-daily-record:0 40 6 * * *}", zone = "Asia/Seoul")
     @BatchJob(JOB)
     public BatchRunRow record() {
-        return runner.run(JOB, ctx -> ctx.each(List.of("DATABASE", "OUTSIDE"), k -> k, k -> "DATABASE".equals(k) ? database(ctx) : outside(ctx)));
+        return runner.run(JOB, ctx -> ctx.each(outside.homeOn() ? List.of("DATABASE", "OUTSIDE", "HOME") : List.of("DATABASE", "OUTSIDE"), k -> k,
+                k -> "DATABASE".equals(k) ? database(ctx) : outside(ctx, "HOME".equals(k) ? outside.readHome() : outside.read())));
     }
 
     private BatchRunner.Outcome database(BatchRunner.BatchContext ctx) {
@@ -44,8 +45,7 @@ public class StorageRecordService {
     }
 
     /** 수집을 켜지 않았으면 건너뛰고, 멈췄거나 깨졌으면 옛 값을 오늘 것으로 적지 않고 실패로 남긴다 */
-    private BatchRunner.Outcome outside(BatchRunner.BatchContext ctx) {
-        StorageOutside.View v = outside.read();
+    private static BatchRunner.Outcome outside(BatchRunner.BatchContext ctx, StorageOutside.View v) {
         if (v.state() == StorageOutside.State.OFF) return BatchRunner.Outcome.SKIPPED;
         if (v.state() != StorageOutside.State.OK) return BatchRunner.Outcome.failed("COLLECT_" + v.state());
         if (v.disks() != null) for (StorageOutside.Disk d : v.disks()) if (d.available()) ctx.note("disks", item("code", d.code(), "usedBytes", d.totalBytes() - d.freeBytes(), "totalBytes", d.totalBytes()));
