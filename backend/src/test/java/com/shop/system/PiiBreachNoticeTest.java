@@ -283,12 +283,22 @@ class PiiBreachNoticeTest {
         send(no, request(no, "CONFIRMED", null, M1));
         NoticeRequest silent = new NoticeRequest("NOT_LEAKED", null, null, false, "자료에 없음", false);
         conflict(() -> breaches.request(3, no, silent, IP), "받지 않은 2명");
+        request(no, "CONFIRMED", null, M2);   // 올렸으나 아직 보내지 않음
+        Requested early = request(no, "NOT_LEAKED", "자료에 없음");   // 모두 보냈다고 잘못 밝혀도 올라간 2번은 서버가 뺀다
+        assertThat(jdbc.queryForObject("SELECT CAST(JSON_EXTRACT(REFERENCE_JSON, '$.targetMemberIds') AS CHAR) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID = ?", String.class, early.adminActionLogId())).isEqualTo("[3]");
         send(no, request(no, "CONFIRMED", null, M2));   // 나눠 보낸 두 번째
         conflict(() -> breaches.request(3, no, silent, IP), "받지 않은 1명");
         Requested r = request(no, "NOT_LEAKED", "자료에 없음");
         assertThat(jdbc.queryForObject("SELECT JSON_EXTRACT(REFERENCE_JSON, '$.allConfirmedSent') FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID = ?", String.class, r.adminActionLogId())).isEqualTo("true");
         send(no, r);
         assertThat(sentTo("SYS_PII_BREACH_NOT_LEAKED:" + no + ":")).containsExactly(3L);
+
+        String all = register("SUSPECTED", FULL, now().minusHours(1));
+        send(all, request(all, "SUSPECTED", null, M1, M2));
+        breaches.changeStatus(3, all, "CONFIRMED", "확인", IP);
+        send(all, request(all, "CONFIRMED", null, M1));
+        request(all, "CONFIRMED", null, M2);
+        conflict(() -> request(all, "NOT_LEAKED", "자료에 없음"), "확정 통지를 먼저");
     }
 
     @Test

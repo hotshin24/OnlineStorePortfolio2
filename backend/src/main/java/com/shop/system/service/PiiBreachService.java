@@ -329,7 +329,10 @@ public class PiiBreachService {
         TreeSet<Long> ids = new TreeSet<>();
         List<String> unknown = new ArrayList<>();
         if (kind == NoticeKind.ADDITIONAL) ids.addAll(s.notified(NoticeKind.CONFIRMED));
-        else if (kind == NoticeKind.NOT_LEAKED) ids.addAll(awaiting(s));
+        else if (kind == NoticeKind.NOT_LEAKED) {
+            ids.addAll(awaiting(s));
+            ids.removeAll(s.confirmedListed);   // 확정 대상으로 올렸으나 아직 보내지 않은 사람에게 "유출되지 않았습니다"가 가지 않게
+        }
         else {
             uploaded(in.excel(), ids, unknown);
             if (in.downloadAccessLogIds() != null)
@@ -342,6 +345,7 @@ public class PiiBreachService {
         }
         int before = ids.size();
         if (kind != NoticeKind.ADDITIONAL) ids.removeAll(s.notified(kind));
+        if (ids.isEmpty() && kind == NoticeKind.NOT_LEAKED) throw conflict("남은 회원이 모두 확정 통지 대상으로 올라가 있습니다. 확정 통지를 먼저 보내 주세요.");
         if (ids.isEmpty()) throw invalid(before > 0 ? "올린 사람 모두에게 이 통지를 이미 보냈습니다. 실패한 사람은 홈페이지 게시로 알려야 합니다." : "통지 대상이 없습니다. 회원번호 엑셀이나 다운로드 기록을 골라 주세요.");
         if (ids.size() > TARGET_MAX) throw invalid("통지 대상은 " + TARGET_MAX + "명까지입니다.");
         Map<String, Object> ref = ref(incidentNo, "NOTICE_REQUESTED");
@@ -423,6 +427,8 @@ public class PiiBreachService {
         final Map<String, String> content = new LinkedHashMap<>();
         final List<Round> rounds = new ArrayList<>();
         Request pending;
+        /** 확정 통지 대상으로 한 번이라도 올라간 회원 (보내지 않았어도) */
+        final Set<Long> confirmedListed = new HashSet<>();
 
         Set<Long> notified(NoticeKind k) {
             Set<Long> out = new HashSet<>();
@@ -472,6 +478,7 @@ public class PiiBreachService {
                     r.kind = kindIn(ref);
                     r.targets = new TreeSet<>();
                     for (JsonNode m : ref.get("targetMemberIds")) r.targets.add(m.asLong());
+                    if (r.kind == NoticeKind.CONFIRMED) s.confirmedListed.addAll(r.targets);
                     r.requestedBy = by;
                     r.extra = r.kind == NoticeKind.ADDITIONAL ? text(ref, Item.ADDITIONAL.key) : text(ref, Item.RESULT.key);
                     r.unreachable = ref.hasNonNull("unreachableCnt") ? ref.get("unreachableCnt").asInt() : 0;
