@@ -1,4 +1,4 @@
--- V145__code_scm_shelf.sql: 공통코드 그룹 12개, 값 59개, 사용 칸 47개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
+-- V145__code_scm_shelf.sql: 공통코드 그룹 12개, 값 61개, 사용 칸 47개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 위와 같음, 공통코드 CM-9 A·CM-13 A
 
@@ -50,7 +50,9 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (104421, 1903, 'STOCK_MOVEMENT_REASON', 'SET_BREAKDOWN', '세트 풀기', 'Set Breakdown', NULL, 110, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V145'),
 (104422, 1903, 'STOCK_MOVEMENT_REASON', 'SET_ASSEMBLY', '세트 되묶기', 'Set Assembly', NULL, 120, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V145'),
 (104423, 1903, 'STOCK_MOVEMENT_REASON', 'PACKAGING_USE', '포장재 사용', 'Packaging Use', '하루 일괄 차감. 근거 작업 없음 (WC-166 B)', 130, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V145'),
-(104512, 1903, 'STOCK_MOVEMENT_REASON', 'REPAIR_MATERIAL_USE', '수선 사용', 'Repair Material Use', '선반 → 밖. 근거는 수선 클레임 상품 (WC-401 A)', 140, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V145');
+(104512, 1903, 'STOCK_MOVEMENT_REASON', 'REPAIR_MATERIAL_USE', '수선 사용', 'Repair Material Use', '선반 → 밖. 근거는 수선 클레임 상품 (WC-401 A)', 140, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V145'),
+(104513, 1903, 'STOCK_MOVEMENT_REASON', 'SUPPLY_TRANSFER_OUT', '운영자재 이동 보냄', 'Supply Transfer Out', '선반 → 밖. 근거는 재고 이동 번호 (WC-448 A)', 150, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V145'),
+(104514, 1903, 'STOCK_MOVEMENT_REASON', 'SUPPLY_TRANSFER_IN', '운영자재 이동 받음', 'Supply Transfer In', '밖 → 입고장. 근거는 재고 이동 번호 (WC-448 A)', 160, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V145');
 
 -- PICKING_TYPE 피킹 종류
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
