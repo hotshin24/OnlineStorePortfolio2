@@ -13,7 +13,7 @@ import java.util.Map;
 public interface QuestionMapper {
     int countSince(@Param("memberId") long memberId, @Param("from") LocalDateTime from);
     Long lockMember(@Param("memberId") long memberId);
-    Long findSku(@Param("styleId") long styleId, @Param("skuNo") String skuNo);
+    Long findSku(@Param("styleId") long styleId, @Param("skuId") long skuId);
     boolean purchased(@Param("memberId") long memberId, @Param("styleId") long styleId);
     int insert(QuestionRow r);
     QuestionRow find(@Param("productQnaId") long productQnaId);

@@ -21,7 +21,7 @@ public class QuestionService {
     private static final Set<String> TYPES = Set.of("SIZE", "MATERIAL", "CARE", "DELIVERY", "RESTOCK", "OTHER"), HIDE = Set.of("ABUSIVE", "ADVERTISEMENT", "PERSONAL_INFO_EXPOSED", "OTHER");
     private static final int BODY_MAX = 1000, PAGE = 10;
 
-    public record Input(String type, String body, boolean secret, String skuNo, Integer rowVersion) {}
+    public record Input(String type, String body, boolean secret, Long skuId, Integer rowVersion) {}
     public record Page(List<Map<String, Object>> items, String nextCursor, Integer totalCount) {}
     public record AdminPage(List<Map<String, Object>> items, int totalCnt, int page, int size) {}
 
@@ -50,7 +50,7 @@ public class QuestionService {
             throw new BusinessException(ErrorCode.QUESTION_DAILY_LIMIT, "하루에 " + policy.questionDailyLimit() + "건까지 쓸 수 있습니다.");
         QuestionRow q = new QuestionRow();
         q.styleId = styleId;
-        if (in.skuNo() != null && (q.skuId = mapper.findSku(styleId, in.skuNo())) == null) throw InquiryService.invalid("이 상품의 사이즈가 아닙니다.");
+        if (in.skuId() != null && (q.skuId = mapper.findSku(styleId, in.skuId())) == null) throw InquiryService.invalid("이 상품의 사이즈가 아닙니다.");
         q.memberId = memberId;
         put(q, in);
         q.purchasedYn = mapper.purchased(memberId, styleId) ? "Y" : "N";

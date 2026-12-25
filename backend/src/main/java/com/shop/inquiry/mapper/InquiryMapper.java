@@ -15,6 +15,11 @@ public interface InquiryMapper {
     // ---- 접수
     String findMemberStatus(@Param("memberId") long memberId);
     int countActiveSanction(@Param("memberId") long memberId, @Param("now") LocalDateTime now);
+    Long lockMember(@Param("memberId") long memberId);
+    /** 방금 보낸 것과 같은 문의의 번호 */
+    String findSame(@Param("memberId") long memberId, @Param("typeCd") String typeCd, @Param("title") String title, @Param("body") String body, @Param("since") LocalDateTime since);
+    /** 마지막 글이 방금 보낸 같은 글인가 */
+    boolean repeated(@Param("inquiryId") long inquiryId, @Param("body") String body, @Param("since") LocalDateTime since);
     Long lockOrderShared(@Param("memberId") long memberId, @Param("orderNo") String orderNo);
     /** 고른 주문 상품. 주문 상품 번호가 없으면 orderItemId가 비어 있다 */
     OrderTarget findOrderItem(@Param("orderId") long orderId, @Param("orderItemNo") String orderItemNo);

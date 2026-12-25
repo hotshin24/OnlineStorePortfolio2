@@ -32,6 +32,8 @@ import java.util.*;
 public class InquiryService {
 
     static final String TABLE = "CLM_INQUIRY";
+    /** 구현 상수: 같은 내용을 이 시간 안에 다시 보내면 새로 만들지 않고 처음 것을 돌려준다 */
+    private static final int RESEND_MINUTES = 10;
     static final int TITLE_MAX = 67, BODY_MAX = 5000;   // 본문 길이는 구현 상수
     private static final String SHORTAGE_TYPE = "DELIVERY_SHORTAGE_DAMAGE", AFTER_SERVICE = "AFTER_SERVICE";
     private static final Set<String> REPORT_KINDS = Set.of("SHORTAGE", "DAMAGE");
@@ -41,6 +43,15 @@ public class InquiryService {
     /** 미수령·훼손 신고 한 줄 */
     public record Report(String orderItemNo, String kind, Integer qty) {}
     public record Input(String type, String title, String body, String orderNo, String orderItemNo, String claimNo, String styleNo, List<Report> deliveryReport, String parentInquiryNo) {}
+
+    /** 다시 보낸 요청. 새로 저장한 사진을 되돌리려고 예외로 끝낸다 */
+    private static class Resent extends RuntimeException {
+        final String inquiryNo;
+        Resent(String inquiryNo) {
+            super(null, null, false, false);
+            this.inquiryNo = inquiryNo;
+        }
+    }
 
     private final InquiryMapper mapper;
     private final InquiryPolicy policy;
@@ -71,14 +82,24 @@ public class InquiryService {
         String title = text(in.title(), TITLE_MAX, "제목"), body = text(in.body(), BODY_MAX, "내용");
         if (AFTER_SERVICE.equals(type.code()) && in.orderItemNo() == null && in.styleNo() == null) throw invalid("A/S는 상품을 골라 주세요.");
         requireWritable(memberId);
+        try {
+            return create(memberId, in, type, title, body, photos, channel);
+        } catch (Resent e) {
+            return e.inquiryNo;
+        }
+    }
+
+    private String create(long memberId, Input in, InquiryPolicy.Type type, String title, String body, List<MultipartFile> photos, SalesChannel channel) {
         return withFiles(photos, saved -> {
             LocalDateTime now = now();
             Inquiry q = new Inquiry();
             q.inquiryKindCd = AFTER_SERVICE.equals(type.code()) ? AFTER_SERVICE : "GENERAL";
             q.inquiryTypeCd = type.code();
             target(q, memberId, in, type.code());
-            memberLocks.lockShared(memberId);
+            mapper.lockMember(memberId);   // 같은 회원의 접수를 한 줄로 세운다: 답이 끊겨 다시 보낸 요청이 두 건이 되지 않게
             requireWritable(memberId);
+            String same = mapper.findSame(memberId, type.code(), title, body, now.minusMinutes(RESEND_MINUTES));
+            if (same != null) throw new Resent(same);
             if (in.parentInquiryNo() != null) q.parentInquiryId = own(memberId, in.parentInquiryNo()).inquiryId;
             q.memberId = memberId;
             q.requestChannelCd = "CUSTOMER_SCREEN";
@@ -117,10 +138,11 @@ public class InquiryService {
         if (in.deliveryReport() == null || in.deliveryReport().isEmpty() || in.deliveryReport().size() > 50) throw invalid("받지 못했거나 훼손된 상품과 수량을 적어 주세요.");
         List<Map<String, Object>> lines = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        Map<String, Integer> sums = new HashMap<>();   // 한 상품의 미수령과 훼손을 더해 주문 수량까지
         for (Report r : in.deliveryReport()) {
             if (r.kind() == null || !REPORT_KINDS.contains(r.kind()) || r.qty() == null || r.orderItemNo() == null || !seen.add(r.orderItemNo() + ":" + r.kind())) throw invalid("신고 내용을 확인해 주세요.");
             OrderTarget t = item(q.orderId, r.orderItemNo());
-            if (r.qty() < 1 || r.qty() > t.orderQty) throw invalid("신고 수량이 주문 수량과 맞지 않습니다.");
+            if (r.qty() < 1 || r.qty() > t.orderQty || sums.merge(r.orderItemNo(), r.qty(), Integer::sum) > t.orderQty) throw invalid("신고 수량이 주문 수량과 맞지 않습니다.");
             lines.add(Map.of("orderItemId", t.orderItemId, "kind", r.kind(), "qty", r.qty()));
         }
         q.deliveryReportJson = JSON.writeValueAsString(lines);
@@ -152,11 +174,20 @@ public class InquiryService {
         String body = text(rawBody, BODY_MAX, "내용");
         requireOpen(own(memberId, inquiryNo));
         requireWritable(memberId);
+        try {
+            append(memberId, inquiryNo, body, photos);
+        } catch (Resent e) {
+            // 앞선 요청이 이미 저장됐다
+        }
+    }
+
+    private void append(long memberId, String inquiryNo, String body, List<MultipartFile> photos) {
         withFiles(photos, saved -> {
             LocalDateTime now = now();
             Inquiry q = lock(memberId, inquiryNo);
             requireWritable(memberId);
             requireOpen(q);
+            if (mapper.repeated(q.inquiryId, body, now.minusMinutes(RESEND_MINUTES))) throw new Resent(q.inquiryNo);
             boolean answered = "ANSWERED".equals(q.inquiryStatusCd) || "WAITING_CUSTOMER".equals(q.inquiryStatusCd);
             message(q.inquiryId, body, saved, now);
             q.lastMessageAt = now;

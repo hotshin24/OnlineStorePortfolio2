@@ -25,12 +25,15 @@
 ```
 - `type`은 `options`의 것만. `orderItemNo`, `claimNo`, `deliveryReport`는 `orderNo`가 있어야 한다. 주문 없이 상품만 고르면 `styleNo`.
 - `DELIVERY_SHORTAGE_DAMAGE`는 `orderNo`와 `deliveryReport`(kind: `SHORTAGE` 받지 못함, `DAMAGE` 훼손)가 꼭 있어야 한다. `AFTER_SERVICE`는 상품(`orderItemNo` 또는 `styleNo`)이 꼭 있어야 한다.
+- 한 상품의 미수령과 훼손 수량을 더해 주문 수량까지다.
+- **다시 보내기:** 답이 끊겨 같은 유형·제목·내용을 10분 안에 다시 보내면 새로 만들지 않고 처음 문의를 201로 돌려준다(사진은 처음 것). 이어 묻기도 마지막 글과 같은 내용이면 하나만 남는다. 화면은 그대로 다시 보내도 된다.
 - `parentInquiryNo`는 끝난 문의에서 "새 문의로 이어서"를 눌렀을 때 그 번호.
 - 이어 묻기는 `message` 칸 `{"body":"..."}`와 `photos`.
 
 한 건: `{inquiryNo, type, title, status, closeReason, receivedAt, answeredAt, closedAt, orderNo, orderItemNo, claimNo, styleNo, productName, parentInquiryNo, canReply, replyUntil, canWithdraw, messages:[…]}`
 - `messages`: `{messageId, writer, body, event, eventDetail, correctedMessageId, sentAt, photos:[{attachmentId,name,size,deleted}]}`. 오래된 것부터.
 - `writer`: `CUSTOMER`, `AGENT`, `SYSTEM`. 시스템 글은 `body`가 비고 `event`로 문구를 고른다: `AUTO_CLOSED`, `STATUS_CHANGED`(`eventDetail.status`), `SENSITIVE_FILE_DELETED`, `UNPAID_ORDER_DELETED`(결제하지 않은 주문이 30일 뒤 지워짐).
+- 코드에 있는 `CLAIM_RECEIVED`와 `PROXY_PROCESSED`는 지금 서버가 남기지 않는다. 모르는 `event`는 그리지 않는다.
 - `correctedMessageId`가 있으면 앞의 그 답변을 바로잡은 글이다.
 - 답변 목표 시각과 상담원 이름, 내부 메모, 숨긴 글은 고객에게 주지 않는다.
 
@@ -59,7 +62,7 @@
 | 요청 | 인증 | 응답 |
 |---|---|---|
 | `GET /api/products/{styleNo}/questions?type=&cursor=` (머리글 `X-Sales-Channel`) | 없음 | `{items:[{questionId,type,secret,question,answer,answeredAt,nickname,purchased,createdAt}], nextCursor, totalCount}` 10개씩. `totalCount`는 첫 쪽만 |
-| `POST /api/members/products/{styleNo}/questions` (`X-Sales-Channel`) | 회원 | 201 `{questionId}`. 본문 `{type, body, secret, skuNo}` |
+| `POST /api/members/products/{styleNo}/questions` (`X-Sales-Channel`) | 회원 | 201 `{questionId}`. 본문 `{type, body, secret, skuId}`(`skuId`는 고르지 않아도 됨) |
 | `GET /api/members/me/questions?cursor=` | 회원 | `{items:[{questionId,styleNo,productName,type,secret,question,answer,answeredAt,hiddenReason,rowVersion,createdAt}], nextCursor}` |
 | `PUT /api/members/me/questions/{questionId}` | 회원 | 204. 본문 `{type, body, secret, rowVersion}`. 답변 전만 |
 | `DELETE /api/members/me/questions/{questionId}` | 회원 | 204. 두 번 눌러도 같다 |

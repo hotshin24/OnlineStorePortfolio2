@@ -15,6 +15,18 @@
            AND SANCTION_START_AT &lt;= #{now} AND (SANCTION_END_AT IS NULL OR SANCTION_END_AT > #{now})
     </select>
 
+    <select id="lockMember" resultType="long">SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR UPDATE</select>
+    <select id="findSame" resultType="string">
+        SELECT q.INQUIRY_NO FROM CLM_INQUIRY q
+         WHERE q.MEMBER_ID = #{memberId} AND q.RECEIVED_AT >= #{since} AND q.INQUIRY_TYPE_CD = #{typeCd} AND q.INQUIRY_STATUS_CD != 'WITHDRAWN'
+           AND BINARY q.INQUIRY_TITLE_NM = BINARY #{title}
+           AND (SELECT BINARY m.MESSAGE_BODY_CN = BINARY #{body} FROM CLM_INQUIRY_MESSAGE m WHERE m.INQUIRY_ID = q.INQUIRY_ID ORDER BY m.INQUIRY_MESSAGE_ID LIMIT 1)
+         ORDER BY q.INQUIRY_ID DESC LIMIT 1
+    </select>
+    <select id="repeated" resultType="boolean">
+        SELECT COALESCE((SELECT m.WRITER_TYPE_CD = 'CUSTOMER' AND m.SENT_AT >= #{since} AND BINARY m.MESSAGE_BODY_CN = BINARY #{body} FROM CLM_INQUIRY_MESSAGE m
+                          WHERE m.INQUIRY_ID = #{inquiryId} AND m.CUSTOMER_VISIBLE_YN = 'Y' ORDER BY m.INQUIRY_MESSAGE_ID DESC LIMIT 1), FALSE)
+    </select>
     <select id="lockOrderShared" resultType="long">SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = #{orderNo} AND MEMBER_ID = #{memberId} FOR SHARE</select>
 
     <select id="findOrderItem" resultType="com.shop.inquiry.domain.InquiryRows$OrderTarget">

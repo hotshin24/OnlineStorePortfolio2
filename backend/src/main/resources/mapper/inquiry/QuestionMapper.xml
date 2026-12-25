@@ -6,7 +6,7 @@
     <!-- 하루 한도를 셀 때 같은 회원의 질문을 한 줄로 세운다 -->
     <select id="lockMember" resultType="long">SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR UPDATE</select>
     <select id="findSku" resultType="long">
-        SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = #{styleId} AND k.SKU_NO = #{skuNo}
+        SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = #{styleId} AND k.SKU_ID = #{skuId}
     </select>
     <select id="purchased" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
