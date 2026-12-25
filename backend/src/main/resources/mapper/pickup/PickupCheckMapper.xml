@@ -5,6 +5,14 @@
 
     <sql id="limit">(SELECT CAST(c.ATTR1_VAL AS SIGNED) FROM SYS_CODE c WHERE c.CODE_GROUP_CD = 'DELIVERY_POLICY' AND c.CODE_CD = 'DECLARED_VALUE_THRESHOLD')</sql>
 
+    <sql id="accidents">
+        SELECT 'DLV_WAYBILL_ACCIDENT' AS T, WAYBILL_ACCIDENT_ID AS ID, ACCIDENT_STATUS_CD AS STATUS, COMPENSATION_CLAIM_AMT AS CLAIM, COALESCE(COMPENSATION_RECEIVED_AMT, 0) AS RECEIVED,
+               COMPENSATION_DECISION_CD AS DECISION, COMPENSATION_APPROVED_AMT AS APPROVED FROM DLV_WAYBILL_ACCIDENT
+        UNION ALL
+        SELECT 'DLV_PICKUP_WAYBILL_ACCIDENT', PICKUP_WAYBILL_ACCIDENT_ID, ACCIDENT_STATUS_CD, COMPENSATION_CLAIM_AMT, COALESCE(COMPENSATION_RECEIVED_AMT, 0),
+               COMPENSATION_DECISION_CD, COMPENSATION_APPROVED_AMT FROM DLV_PICKUP_WAYBILL_ACCIDENT
+    </sql>
+
     <sql id="rule">
         <choose>
             <!-- 회수 요청 상품의 수량 = 살아 있는 박스 줄의 합 (DC-154 A). 끝난 회수에 뒤늦게 움직여 예외로 올린 박스가 있는 상품은 일부러 다시 세지 않으므로 뺀다 -->
@@ -73,6 +81,27 @@
                 UNION ALL
                 SELECT CONCAT('DLV_PICKUP_WAYBILL:', w.PICKUP_WAYBILL_ID) FROM DLV_PICKUP_WAYBILL_ACCIDENT x JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = x.PICKUP_WAYBILL_ID
                  GROUP BY w.PICKUP_WAYBILL_ID, w.DECLARED_VALUE_AMT HAVING SUM(COALESCE(x.COMPENSATION_RECEIVED_AMT, 0)) &gt; COALESCE(w.DECLARED_VALUE_AMT, <include refid="limit"/>)
+            </when>
+            <!-- 사고의 결정 = 마지막으로 적은 결정 이력. 고친 결정도 이력이 근거다 (확정설계_배송.md 2-14). 이 형식의 이력이 없는 사고는 보지 않는다 -->
+            <when test="rule == 'ACCIDENT_DECISION_HIST'">
+                SELECT CONCAT(a.T, ':', a.ID) AS K FROM (<include refid="accidents"/>) a
+                  JOIN SYS_STATUS_HIST h ON h.STATUS_HIST_ID = (SELECT MAX(x.STATUS_HIST_ID) FROM SYS_STATUS_HIST x WHERE x.TARGET_TABLE_NM = a.T AND x.TARGET_ROW_ID = a.ID
+                                                                  AND x.STATUS_CHANGE_REASON_CD IN ('COURIER_DECIDED', 'DECISION_CORRECTED') AND JSON_VALID(x.STATUS_CHANGE_REASON_CN))
+                 WHERE NOT (CASE WHEN JSON_VALID(h.STATUS_CHANGE_REASON_CN) THEN JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_REASON_CN, '$.code')) END &lt;=&gt; a.DECISION)
+                    OR NOT (CASE WHEN JSON_VALID(h.STATUS_CHANGE_REASON_CN) THEN CAST(JSON_EXTRACT(h.STATUS_CHANGE_REASON_CN, '$.approved') AS SIGNED) END &lt;=&gt; a.APPROVED)
+            </when>
+            <!-- 청구했던 금액보다 덜 받고 끝낸 사고에 그 금액의 승인 이력이 없음, 요청한 사람과 승인한 사람이 같음 (AD-57 B) -->
+            <when test="rule == 'ACCIDENT_REDUCTION_UNAPPROVED'">
+                SELECT CONCAT(a.T, ':', a.ID) AS K FROM (<include refid="accidents"/>) a
+                 WHERE a.STATUS = 'CLOSED' AND a.CLAIM IS NOT NULL
+                   AND a.RECEIVED &lt; GREATEST(a.CLAIM, COALESCE((SELECT MAX(CASE WHEN JSON_VALID(c.STATUS_CHANGE_REASON_CN) THEN CAST(JSON_EXTRACT(c.STATUS_CHANGE_REASON_CN, '$.amount') AS SIGNED) END)
+                                                                   FROM SYS_STATUS_HIST c WHERE c.TARGET_TABLE_NM = a.T AND c.TARGET_ROW_ID = a.ID AND c.STATUS_CHANGE_REASON_CD = 'COMPENSATION_CLAIMED'), 0))
+                   AND NOT EXISTS (SELECT 1 FROM SYS_STATUS_HIST h WHERE h.TARGET_TABLE_NM = a.T AND h.TARGET_ROW_ID = a.ID AND h.STATUS_CHANGE_REASON_CD = 'REDUCTION_APPROVED'
+                                      AND CASE WHEN JSON_VALID(h.STATUS_CHANGE_REASON_CN) THEN CAST(JSON_EXTRACT(h.STATUS_CHANGE_REASON_CN, '$.accepted') AS SIGNED) END = a.RECEIVED)
+                UNION
+                SELECT CONCAT(h.TARGET_TABLE_NM, ':', h.TARGET_ROW_ID) FROM SYS_STATUS_HIST h
+                 WHERE h.TARGET_TABLE_NM IN ('DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT') AND h.STATUS_CHANGE_REASON_CD IN ('REDUCTION_APPROVED', 'DUPLICATE_CLAIM_APPROVED')
+                   AND CASE WHEN JSON_VALID(h.STATUS_CHANGE_REASON_CN) THEN CAST(JSON_EXTRACT(h.STATUS_CHANGE_REASON_CN, '$.requestedBy') AS SIGNED) = CAST(JSON_EXTRACT(h.STATUS_CHANGE_REASON_CN, '$.approvedBy') AS SIGNED) END
             </when>
             <!-- 같은 조건에서 기간(운임은 무게도)이 겹치는 운임표·도서산간 행. 저장할 때 막는 조건과 같다 (DC-252 A, DC-253 B). 입력 정정으로 바뀐 운임은 뺀다 -->
             <when test="rule == 'COURIER_BASIS_OVERLAP'">
