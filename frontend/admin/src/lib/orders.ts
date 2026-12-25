@@ -107,7 +107,11 @@ export function changeAddress(orderNo: string, b: Requester & { address: Address
 /** 반품 확인을 받는 주문 상품 상태 (OC-372 A) */
 export const RETURNABLE = ["DELIVERED", "PURCHASE_CONFIRMED"];
 
-export type ReturnInput = { qty: number; normalQty: number; defectiveQty: number; receiptChannelCd: string; receivedAt: string; arrivedDt: string; memo: string; rowVersion: number };
+export type ReturnInput = { qty: number; normalQty: number; defectiveQty: number; receiptChannelCd: string; receivedAt: string; arrivedDt: string; memo: string; rowVersion: number;
+  /** 검수한 사람이 확정한 사유 (IM-1425 A). 고객 사유와 다르거나 신청 없이 판매자 잘못이면 까닭과 증빙이 필수 */
+  confirmedReasonCd: string; reasonChangeDesc: string | null; inspectionEvidenceDesc: string | null;
+  /** 택배로 회수한 상품이면 false, 고객이 직접 부쳤으면 true. 회수가 없는 상품이면 보내지 않는다 */
+  sentByCustomer?: boolean };
 
 export type ReturnResult = { orderItemStatusCd: string; returnedQty: number; seq: number; refundRequestId: number | null; refundAmt: number | null; waivedDeliveryFeeDeductedAmt: number; deliveryFeeRefundedAmt: number };
 
@@ -119,6 +123,8 @@ export type ReturnPreview = {
   paidAmt: number; alreadyRefundedAmt: number; refundableLeftAmt: number;
   /** 저장하면 만들어질 환불 요청 키. 저장할 때 함께 보내고, 답을 놓치면 이 키로 처리 상태를 읽는다 */
   requestKey: string;
+  /** 2차 서버: 사유와 회수에 따라 달라지는 금액 (IM-1425 A) */
+  sellerFault?: boolean; lostRefundedQty?: number; refundAmtByRequestedReason?: number; returnShippingFeeDeductedAmt?: number; pointRestoreAmt?: number; pointShortageDeductedAmt?: number;
 };
 
 export function previewReturn(orderItemId: number, b: ReturnInput): Promise<ReturnPreview> {
@@ -126,7 +132,7 @@ export function previewReturn(orderItemId: number, b: ReturnInput): Promise<Retu
 }
 
 /** expectedRefundAmt: 화면에서 본 금액. 서버가 다시 셈한 값과 다르면 409 REFUND_AMOUNT_CHANGED */
-export function confirmReturn(orderItemId: number, b: ReturnInput & { expectedRefundAmt: number; requestKey: string }): Promise<ReturnResult> {
+export function confirmReturn(orderItemId: number, b: ReturnInput & { expectedRefundAmt: number; requestKey: string; lostRefundedQty?: number }): Promise<ReturnResult> {
   return adminCall(`/api/admin/order-items/${orderItemId}/withdrawal-returns`, { method: "POST", body: JSON.stringify(b) });
 }
 

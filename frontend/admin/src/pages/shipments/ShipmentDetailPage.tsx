@@ -22,6 +22,7 @@ import { MissingRefundDialog } from "./MissingRefundDialog";
 import { ReturnDialog } from "../orders/ReturnDialog";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
+import { pickupOf } from "../../lib/returns";
 import styles from "../../components/ui/Page.module.css";
 import { Loading } from "../../components/ui/Loading";
 
@@ -565,6 +566,7 @@ export function ShipmentDetailPage() {
             rowVersion: Number(returning.ORDER_ITEM_ROW_VERSION_NO), deliveredAt: returning.ORDER_DELIVERED_AT,
             // 고객이 신청한 반품이면 접수 일시를 신청 일시로 미리 채움 (클레임 CL-115 A)
             requestedAt: returning.RETURN_REQUESTED_AT ? String(returning.RETURN_REQUESTED_AT) : null,
+            reasonCd: returning.RETURN_REASON_CD ? String(returning.RETURN_REASON_CD) : null, pickup: pickupOf(returning),
           }}
           onClose={close}
         />

@@ -1,4 +1,4 @@
-import { saveReturn } from "../../lib/returnDialog";
+import { keepReason, saveReturn } from "../../lib/returnDialog";
 import { dialog, expect, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 02 주문 (IM-552~IM-557, AD-50·AD-51): 목록·상세·보류·배송지 변경·가림 해제·서면 다시 보내기·고객 청약철회 반품 확인, 공급 기한 목록.
@@ -89,6 +89,7 @@ test("고객 청약철회 반품 확인: 배송 완료 상품을 반품, 환불 
   await expect(d.getByLabel(/^반품 수량/)).toHaveValue("");   // 미리 채우지 않음
   await d.getByLabel(/^반품 수량/).fill("1");
   await d.getByLabel(/^그중 정상/).fill("1");
+  await keepReason(d);
   await d.getByLabel(/^근거/).fill("화면 시험 문의 1");
   await d.getByRole("button", { name: "다음" }).click();
   await saveReturn(d);

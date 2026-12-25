@@ -986,6 +986,8 @@ export const RETURN_REASON: CodeList = [
   ["COLOR_DESIGN_DIFFERENT", "색상이 생각과 다름"],
   ["OTHER", "기타"],
 ];
+/** 판매자 잘못인 사유. 고객에게 반품 배송비를 받지 않는다 (서버 ReturnRequestService.SELLER_REASONS) */
+export const SELLER_RETURN_REASONS = ["DEFECTIVE", "WRONG_DELIVERY", "MISREPRESENTATION"];
 export const CLAIM_STATUS: CodeList = [
   ["APPROVED", "진행 중 (도착 대기)"],
   ["COMPLETED", "완료"],

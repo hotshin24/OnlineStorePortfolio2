@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ADMIN, adminSession, json } from "./lib";
-import { saveReturn } from "../lib/returnDialog";
+import { keepReason, saveReturn } from "../lib/returnDialog";
 
 // 저장 전 환불 확인 (STB-42 A)과 못 받은 수량 환불 (대기-28 A, STB-102), 승인 조건 ①~⑧ (12-25). 금액은 서버가 준 값만 보이고, 본 값을 그대로 보낸다
 
@@ -15,9 +15,9 @@ const saved = { orderItemStatusCd: "DELIVERED", returnedQty: 1, seq: 1, refundRe
 async function status(page: Page, ...cds: string[]) {
   await page.route("**/api/admin/shipments/refund-status/*", (r) => json(r, { refundRequestId: 1, holdReasonCd: null, stateCd: cds.length > 1 ? cds.shift() : cds[0], refundAmt: 1 }));
 }
-async function openReturn(page: Page): Promise<Locator> {
+async function openReturn(page: Page, more: object = {}): Promise<Locator> {
   await adminSession(page, ["DLV_SHIPMENT:READ", "DLV_SHIPMENT:WRITE"], []);
-  await page.route(/\/api\/admin\/returns(\?|$)/, (r) => json(r, { page: 1, size: 50, totalCnt: 1, baseDt: "2026-12-25", lateDays: 7, summary: { waitingCnt: 1, lateCnt: 0, monthCompletedCnt: 0 }, items: [row] }));
+  await page.route(/\/api\/admin\/returns(\?|$)/, (r) => json(r, { page: 1, size: 50, totalCnt: 1, baseDt: "2026-12-25", lateDays: 7, summary: { waitingCnt: 1, lateCnt: 0, monthCompletedCnt: 0 }, items: [{ ...row, ...more }] }));
   await page.goto(`${ADMIN}/returns`);
   await page.getByRole("button", { name: /^반품 확인/ }).click();
   return page.getByRole("dialog", { name: "고객 청약철회 반품 확인" });
@@ -25,6 +25,7 @@ async function openReturn(page: Page): Promise<Locator> {
 async function count(d: Locator, qty: string, normal = qty) {
   await d.getByLabel(/^반품 수량/).fill(qty);
   await d.getByLabel(/^그중 정상/).fill(normal);
+  await keepReason(d);
   await d.getByRole("button", { name: "다음" }).click();
 }
 
@@ -65,7 +66,83 @@ test("반품 확인: 수량을 미리 채우지 않고, 넣은 수량과 서버�
   await expect(done, "끝난 것을 확인하기 전에는 끝났다고 하지 않음").not.toContainText("끝났습니다");
   await expect(done.getByRole("alert")).toContainText("결과 미확인");
   await expect(done).toContainText("환불이 끝났습니다", { timeout: 10_000 });
-  expect(saves).toMatchObject([{ qty: 1, normalQty: 1, defectiveQty: 0, rowVersion: 4, expectedRefundAmt: 106000 }]);
+  expect(saves).toMatchObject([{ qty: 1, normalQty: 1, defectiveQty: 0, rowVersion: 4, expectedRefundAmt: 106000, confirmedReasonCd: "SIMPLE_CHANGE_OF_MIND", reasonChangeDesc: null }]);
+});
+
+const pick = async (page: Page, d: Locator, name: RegExp) => { await d.getByRole("combobox", { name: "확정한 사유" }).click(); await page.getByRole("option", { name }).click(); };
+
+test("검수한 사유: 처음에는 고르지 않은 채이고, 다른 사유로 확정하면 까닭과 증빙이 필요하며 달라지는 금액을 저장 전에 보인다 (IM-1425 A)", async ({ page }) => {
+  const saves: Record<string, unknown>[] = [];
+  await page.route("**/withdrawal-returns/preview", (r) => json(r, { ...quote(r.request().postDataJSON(), 109000), waivedDeliveryFeeDeductedAmt: 0, refundAmtByRequestedReason: 106000, returnShippingFeeDeductedAmt: 0 }));
+  await page.route("**/withdrawal-returns", (r) => (saves.push(r.request().postDataJSON()), json(r, saved)));
+  await status(page, "SUCCEEDED");
+  const d = await openReturn(page);
+  const next = d.getByRole("button", { name: "다음" });
+  await d.getByLabel(/^반품 수량/).fill("1");
+  await d.getByLabel(/^그중 정상/).fill("0");
+  await expect(d).toContainText("고객이 신청한 사유: 단순 변심 (고객 부담)");
+  for (const r of await d.getByRole("radio").all()) await expect(r).not.toBeChecked();
+  await expect(next).toBeDisabled();
+  await d.getByRole("radio", { name: "다른 사유로 확정" }).check();
+  await pick(page, d, /^오배송 \(판매자 부담\)/);
+  await expect(next).toBeDisabled();
+  await d.getByRole("textbox", { name: "바꾼 까닭 (필수)" }).fill("M을 주문했는데 S가 옴");
+  await expect(next).toBeDisabled();
+  await d.getByRole("textbox", { name: /^검수에서 확인한 증빙/ }).fill("라벨 S");
+  await next.click();
+  await expect(d).toContainText("신청한 사유 그대로면 106,000원, 확정한 사유로는 109,000원입니다.");
+  await expect(d.locator("dt", { hasText: "검수해서 확정한 사유" }).locator("xpath=following-sibling::dd[1]")).toHaveText("오배송 (판매자 부담)");
+  expect(await saveReturn(d)).toBe("109,000원");
+  await expect.poll(() => saves).toMatchObject([{ confirmedReasonCd: "WRONG_DELIVERY", reasonChangeDesc: "M을 주문했는데 S가 옴", inspectionEvidenceDesc: "라벨 S", expectedRefundAmt: 109000 }]);
+  expect(saves[0]).not.toHaveProperty("sentByCustomer");
+});
+
+test("택배로 회수한 상품: 어떻게 왔는지 골라야 하고, 세지 않은 수량은 확인하지 못하며, 배송비를 뺀 금액을 보인다", async ({ page }) => {
+  const saves: Record<string, unknown>[] = [];
+  await page.route("**/withdrawal-returns/preview", (r) => json(r, { ...quote(r.request().postDataJSON(), 106000), waivedDeliveryFeeDeductedAmt: 0, returnShippingFeeDeductedAmt: 3000, refundAmtByRequestedReason: 106000, pointRestoreAmt: 500 }));
+  await page.route("**/withdrawal-returns", (r) => (saves.push(r.request().postDataJSON()), json(r, saved)));
+  await status(page, "SUCCEEDED");
+  const d = await openReturn(page, { pickup: true, pickupConfirmableQty: 1, pickupOpenQty: 2 });
+  const next = d.getByRole("button", { name: "다음" });
+  await d.getByLabel(/^반품 수량/).fill("2");
+  await d.getByLabel(/^그중 정상/).fill("1");
+  await keepReason(d);
+  await expect(next).toBeDisabled();
+  await d.getByRole("radio", { name: /^택배로 회수/ }).check();
+  await expect(d).toContainText("창고에서 센 1개까지만 확인할 수 있습니다.");
+  await expect(next).toBeDisabled();
+  await d.getByLabel(/^반품 수량/).fill("1");
+  await next.click();
+  await expect(d.locator("dt", { hasText: /^반품 배송비$/ }).locator("xpath=following-sibling::dd[1]")).toHaveText("−3,000원");
+  await expect(d).not.toContainText("신청한 사유 그대로면");
+  await expect(d).toContainText("돌려주는 적립금");
+  await saveReturn(d);
+  await expect.poll(() => saves).toMatchObject([{ sentByCustomer: false, confirmedReasonCd: "SIMPLE_CHANGE_OF_MIND" }]);
+});
+
+test("분실로 이미 환불한 수량이 있으면 다른 상품임을 확인해야 저장되고, 그사이 수가 바뀌면 확인이 풀린다 (D23-40)", async ({ page }) => {
+  const saves: { lostRefundedQty?: number }[] = [];
+  let lost = 1;
+  await page.route("**/withdrawal-returns/preview", (r) => json(r, { ...quote(r.request().postDataJSON()), lostRefundedQty: lost }));
+  await page.route("**/withdrawal-returns", (r) => {
+    const b = r.request().postDataJSON();
+    saves.push(b);
+    if (b.lostRefundedQty === 1) { lost = 2; return json(r, { code: "RETURN_LOST_REFUNDED", detail: "회수 중 분실로 2개를 이미 환불한 상품입니다.", lostRefundedQty: 2 }, 409); }
+    return json(r, saved);
+  });
+  await status(page, "SUCCEEDED");
+  const d = await openReturn(page);
+  await count(d, "1");
+  const save = d.getByRole("button", { name: /환불하고 저장/ });
+  await expect(save).toBeDisabled();
+  await d.getByRole("checkbox", { name: /1개와 다른 상품/ }).check();
+  await save.click();
+  await d.getByRole("button", { name: "다음" }).click();
+  await expect(d.getByRole("checkbox", { name: /2개와 다른 상품/ })).not.toBeChecked();
+  await expect(save).toBeDisabled();
+  await d.getByRole("checkbox").check();
+  await save.click();
+  await expect.poll(() => saves.map((b) => b.lostRefundedQty)).toEqual([1, 2]);
 });
 
 test("반품 확인: 그 사이 금액이 바뀌면 앞의 확인을 버리고 처음부터 다시 확인한다", async ({ page }) => {

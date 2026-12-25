@@ -16,7 +16,7 @@ import { errorText } from "../../lib/errors";
 import { AddressDialog, HoldDialog, ReleaseDialog, ResendDialog, UnmaskDialog } from "./OrderDialogs";
 import { ReturnDialog } from "./ReturnDialog";
 import { NotArrivedDialog, ProxyReturnDialog, ReturnRequestsSection } from "./ReturnRequests";
-import { fetchClaims, openClaimFor, type Claim } from "../../lib/returns";
+import { fetchClaims, openClaimFor, type Claim, pickupOf } from "../../lib/returns";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -541,6 +541,7 @@ export function OrderDetailPage() {
             remain: Number(returning.ORDER_QTY) - Number(returning.CANCELED_QTY ?? 0) - Number(returning.RETURNED_QTY ?? 0),
             rowVersion: Number(returning.ROW_VER), deliveredAt: returning.DELIVERED_AT,
             requestedAt: openClaimFor(claims.data, Number(returning.ORDER_ITEM_ID)).requestedAt,
+            reasonCd: openClaimFor(claims.data, Number(returning.ORDER_ITEM_ID)).reasonCd, pickup: pickupOf(returning),
           }}
           onClose={close}
         />

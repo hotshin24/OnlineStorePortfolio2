@@ -31,16 +31,16 @@ export function recordNotArrived(orderNo: string, claimNo: string, b: { cause: s
 }
 
 /** 진행 중 신청이 그 주문 상품에 남긴 수량과 가장 이른 신청 일시 (반품 확인 창의 접수 일시 미리 채우기) */
-export function openClaimFor(claims: Claim[] | undefined, orderItemId: number): { qty: number; requestedAt: string | null } {
-  let qty = 0, at: string | null = null;
+export function openClaimFor(claims: Claim[] | undefined, orderItemId: number): { qty: number; requestedAt: string | null; reasonCd: string | null } {
+  let qty = 0, at: string | null = null, reasonCd: string | null = null;
   for (const c of claims ?? [])
     if (c.claimStatusCd === "APPROVED")
       for (const i of c.items)
         if (i.orderItemId === orderItemId && i.requestedQty > i.approvedQty) {
           qty += i.requestedQty - i.approvedQty;
-          if (at === null || c.requestedAt < at) at = c.requestedAt;
+          if (at === null || c.requestedAt < at) [at, reasonCd] = [c.requestedAt, i.reasonCd];
         }
-  return { qty, requestedAt: at };
+  return { qty, requestedAt: at, reasonCd };
 }
 
 // 관리자 반품 목록 (관리자 35, 구현 IM-958 A): 신청 상품 1개 = 1행, 개인정보 없음(열람 사유·접속 기록 없음)
@@ -50,6 +50,8 @@ export type ReturnRow = {
   requestedAt: string; closedAt: string | null; applicantTypeCd: string; faultPartyCd: string; reasonCd: string;
   requestedQty: number; receivedQty: number; statusCd: "WAITING" | "COMPLETED" | "WITHDRAWN" | "NOT_ARRIVED";
   remainQty: number; rowVersion: number; deliveredAt: string | null; warehouseId: number | null;
+  /** 택배로 회수하는 상품인지 (2차 서버) */
+  pickup?: boolean; pickupConfirmableQty?: number; pickupOpenQty?: number;
 };
 export type ReturnPage = {
   page: number; size: number; totalCnt: number; baseDt: string; lateDays: number;
@@ -62,3 +64,6 @@ export function fetchReturns(q: URLSearchParams): Promise<ReturnPage> {
   if (p.get("status") === "ALL") p.delete("status");
   return adminCall(`/api/admin/returns?${p}`);
 }
+
+/** 주문 상세와 출고 상세의 상품 줄에서 회수 정보 */
+export const pickupOf = (r: Record<string, unknown>) => (r.RETURN_PICKUP_YN === "Y" ? { confirmable: Number(r.RETURN_PICKUP_CONFIRMABLE_QTY ?? 0), open: Number(r.RETURN_PICKUP_OPEN_QTY ?? 0) } : null);

@@ -186,7 +186,8 @@ export function ReturnListPage() {
           target={{
             orderItemId: target.orderItemId, name: `${target.styleNm} ${target.colorNm}/${target.sizeNm}`, remain: target.remainQty,
             appliedQty: target.requestedQty - target.receivedQty, rowVersion: target.rowVersion,
-            deliveredAt: target.deliveredAt, requestedAt: target.requestedAt,
+            deliveredAt: target.deliveredAt, requestedAt: target.requestedAt, reasonCd: target.reasonCd,
+            pickup: target.pickup ? { confirmable: target.pickupConfirmableQty ?? 0, open: target.pickupOpenQty ?? 0 } : null,
           }}
           onClose={() => setTarget(null)}
         />

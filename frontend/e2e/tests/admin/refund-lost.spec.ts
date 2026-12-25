@@ -1,3 +1,4 @@
+import { keepReason } from "../../lib/returnDialog";
 import { choose, dialog, expect, test } from "../../lib/adminFixtures";
 import type { Admin } from "../../lib/admin";
 import type { Locator, Page, Route } from "@playwright/test";
@@ -32,6 +33,7 @@ async function openReturn(page: Page, no: string): Promise<Locator> {
 async function next(d: Locator) {
   await d.getByLabel(/^반품 수량/).fill("1");
   await d.getByLabel(/^그중 정상/).fill("1");
+  await keepReason(d);
   await d.getByLabel(/^근거/).fill("화면 시험 문의 1");
   await d.getByRole("button", { name: "다음" }).click();
 }

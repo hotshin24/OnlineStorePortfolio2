@@ -56,7 +56,7 @@ test("반품 신청: 고르지 않으면 안내, 신청 → 취소 → 다시 �
   const url = `/api/admin/order-items/${d.items[0].ORDER_ITEM_ID}/withdrawal-returns`;
   const body = {
     qty: 1, normalQty: 1, defectiveQty: 0, receiptChannelCd: "EMAIL", receivedAt: d.items[0].RETURN_REQUESTED_AT, arrivedDt: today,
-    memo: "화면 테스트", rowVersion: d.items[0].ORDER_ITEM_ROW_VERSION_NO,
+    memo: "화면 테스트", rowVersion: d.items[0].ORDER_ITEM_ROW_VERSION_NO, confirmedReasonCd: "SIZE_TOO_SMALL",
   };
   const { refundAmt } = await admin.call<{ refundAmt: number }>("POST", `${url}/preview`, body); // 환불 예정액을 확인하고 저장
   await admin.call("POST", url, { ...body, expectedRefundAmt: refundAmt });
