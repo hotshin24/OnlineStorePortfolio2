@@ -8,8 +8,7 @@ test("진단: 앞 쪽을 다 읽기 전에 옮김", async ({ page }) => {
     const raf = await Promise.race([new Promise((f) => requestAnimationFrame(() => f(true))), new Promise((f) => setTimeout(() => f(false), 1500))]);
     return { w, raf, frames: (window as unknown as { frames_: number }).frames_, rt: (window as unknown as { $RT?: number }).$RT, queued: (window as unknown as { $RB?: unknown[] }).$RB?.length, now: performance.now(), visible: document.visibilityState, focus: document.hasFocus(), ready: document.readyState, hidden: document.querySelectorAll('div[hidden][id^="S:"]').length, booted: "next" in window, pending: [...document.querySelectorAll("link[rel=stylesheet]")].filter((l) => !(l as HTMLLinkElement).sheet).map((l) => (l as HTMLLinkElement).href) };
   }, what);
-  // 브라우저가 화면을 그리는지(requestAnimationFrame)를 쪽이 열리는 순간부터 센다. React는 도착한 조각을 그 신호에 맞춰 끼운다
-  await page.addInitScript(() => { const w = window as unknown as { frames_: number }; w.frames_ = 0; const f = () => { w.frames_++; requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  // 앞 실행(51734628761)에서 requestAnimationFrame을 계속 부르면 280번 가운데 한 번도 멈추지 않았다. 여기서는 부르지 않고, 멈춘 뒤에만 잰다
   for (const [i, path] of ["/", "/category", "/products/MOCK001", "/bag", "/terms", "/", "/category"].entries()) {
     await page.goto(CUSTOMER + path);
     const ok = await page.getByRole("region", { name: "Important notice" }).waitFor({ timeout: 5000 }).then(() => true, () => false);

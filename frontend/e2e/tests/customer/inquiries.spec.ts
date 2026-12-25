@@ -71,3 +71,30 @@ test("상품 질문: 비밀글은 다른 사람에게 내용이 보이지 않고
   await page.goto("/account/inquiries?tab=products");
   await expect(page.getByText(text)).toBeVisible();
 });
+
+test("FAQ: 담당자가 쓴 글이 묶음과 함께 보이고, 펼침과 도움됨이 한 번씩 세어지고, 사용을 끄면 사라진다", async ({ page }) => {
+  const admin = await Admin.open();
+  const question = `How long is delivery? ${Date.now()}`;
+  const { faqId } = await admin.call<{ faqId: number }>("POST", "/api/admin/faqs", { group: "DELIVERY", question, answer: "<b>Two</b> days.", use: true, sort: 1, top: false, rowVersion: null });
+  type F = Record<string, unknown> & { faqId: number; rowVersion: number; viewCount: number; helpfulCount: number };
+  const row = async () => (await admin.call<F[]>("GET", "/api/admin/faqs")).find((f) => f.faqId === faqId)!;
+  const item = page.locator("details", { hasText: question });
+  await expect(async () => {
+    await page.goto("/faq");
+    await expect(item).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 60_000 }); // 고객 앱이 초 단위로 저장해 둔다
+  await expect(page.getByRole("navigation", { name: "FAQ topics" }).getByRole("link", { name: "Delivery" })).toBeVisible();
+  for (let i = 0; i < 3; i++) await item.locator("summary").click();
+  await expect(item.getByText("<b>Two</b> days.")).toBeVisible(); // 태그는 글자 그대로
+  await item.getByRole("button", { name: "Yes" }).click();
+  await expect(item.getByText("Thanks for your feedback.")).toBeVisible();
+  const r = await row();
+  expect([r.viewCount, r.helpfulCount]).toEqual([1, 1]);
+  await admin.call("PUT", `/api/admin/faqs/${faqId}`, { group: "DELIVERY", question, answer: "<b>Two</b> days.", use: false, sort: 1, top: false, rowVersion: r.rowVersion });
+  await expect(async () => {
+    await page.goto("/faq");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(item).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 60_000 });
+  await admin.close();
+});
