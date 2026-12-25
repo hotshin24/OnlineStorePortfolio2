@@ -107,7 +107,7 @@ test("회의실: 도우미 목록에 없으면 메뉴도 쪽도 열리지 않고
   await page.getByRole("button", { name: "아침 회의" }).click();
   await page.getByRole("button", { name: "회의 시작" }).click();
   await expect(page.getByText("교차 분석 결과를 읽지 못했습니다.")).toBeVisible();
-  await expect(page.getByText("겹치는 상품이 없습니다")).toHaveCount(0);
+  await expect(page.getByText("확인된 상품이 없습니다")).toHaveCount(0);
 });
 
 // 결론의 값은 그 실행이 조회한 것이다: 재고, 순위, 할인율, 기간이 바뀐 자료면 문장도 바뀐다 (재고문구-1 A)

@@ -31,8 +31,9 @@ export const TEXT = {
   rule: "교차 분석 · 업무 규칙",
   ruleLong: "업무 규칙 기반 교차 분석",
   incomplete: "종합 분석 미완료",
-  none: "교차 분석에서 겹치는 상품이 없습니다.",
-  noneNote: "비교한 항목에서 겹치는 품번이 없다는 뜻이며, 문제가 없다는 뜻은 아닙니다.",
+  // 모델이 자료의 줄을 빠뜨려도 비어 보인다 (STB-158). "없다"고 단정하지 않는다
+  none: "교차 분석에서 확인된 상품이 없습니다.",
+  noneNote: "답에 나온 품번끼리만 비교한 결과입니다. 답에서 빠진 상품이 있을 수 있으며, 문제가 없다는 뜻은 아닙니다.",
   discount: "요청 할인율", rank: (period: string) => `${period} 판매 금액 순위`.trim(), stock: "주문 가능 재고",
   discountSub: "결재 대기", rankSub: (qty: string) => `${qty}장 판매`, stockSub: (what: string) => `안전 재고 제외 · ${what}`,
   basis: "기준: 판매 금액 10위 이내, 사이즈별 주문 가능 재고 5장 이하",
