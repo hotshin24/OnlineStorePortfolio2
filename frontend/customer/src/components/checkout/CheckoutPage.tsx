@@ -9,6 +9,8 @@ import { mediaSrc } from "@/config/site";
 import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
+import { paying } from "@/lib/paying";
+import { PayingNotice } from "@/components/payment/PayingNotice";
 import { AREA_UNVERIFIED, ISLAND_NOTE } from "@/config/delivery";
 import { createOrder, getMe, quote as fetchQuote, rememberPlaced, startPayment, type Address, type OrderLine, type Quote } from "@/lib/order";
 import { completeHref, LOCK_RETRY_TEXT, PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
@@ -54,13 +56,7 @@ const errorText = (e: unknown) => ERROR_TEXT[(e as ApiError).code ?? ""] ?? "Som
 /** 주문 요청 키: 같은 내용으로 다시 누르면 같은 키 → 같은 주문 (IM-51 A) */
 const newKey = () => crypto.randomUUID();
 
-/** 로그인이 저절로 풀린 뒤 다른 회원이 로그인하면, 앞 사람이 적던 배송지를 보이지 않게 처음부터 다시 그린다 (STB-97) */
 export function CheckoutPage() {
-  const { owner } = useSession();
-  return <Checkout key={owner ?? ""} />;
-}
-
-function Checkout() {
   const router = useRouter();
   const session = useSession();
   const { openAuth } = useShell();
@@ -185,6 +181,7 @@ function Checkout() {
   }
 
   if (session.status === "unknown") return <Loading />;
+  if (session.status === "signedOut" && paying()) return <PayingNotice next="/checkout" />;
   if (session.status === "signedOut")
     return (
       <div className={styles.state}>

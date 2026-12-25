@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { afterSignIn } from "@/lib/paying";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { deviceIdentifier, safeNext, type ApiError } from "@/lib/auth";
@@ -44,7 +45,7 @@ export function SocialCallback() {
         const next = r.next ? safeNext(r.next) : null;
         if (r.result === "SIGNED_IN" && r.accessToken) {
           signedIn(r.accessToken, r.identityReverificationRequired);
-          router.replace(r.identityReverificationRequired ? "/account" : (next ?? "/"));
+          router.replace(r.identityReverificationRequired ? "/account" : (afterSignIn(next) ?? "/"));
         } else if (r.result === "SIGNUP_REQUIRED") {
           router.replace(`/join?social=1${next ? `&next=${encodeURIComponent(next)}` : ""}`);
         } else if (r.result === "LINKED") {
