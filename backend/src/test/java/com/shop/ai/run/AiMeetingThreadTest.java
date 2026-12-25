@@ -116,6 +116,19 @@ class AiMeetingThreadTest extends AiHostileBase {
         assertThat(about(r)).as("고른 뒤의 이어 묻기 " + meeting(r)).containsExactly(COAT_NO);
     }
 
+    @ParameterizedTest(name = "3차 범위 {0}")
+    @DisplayName("2차에서 되물었는데 고르지 않고 다시 물으면, 총괄이 범위를 무엇으로 골라도 한 상품을 골라 답하지 않는다")
+    @ValueSource(strings = {"ONE", "ALL", "UNKNOWN"})
+    void askedButNotChosen(String scope) {
+        pending(ONE, COAT);
+        AiSubject me = login(1);
+        Map<String, Object> r = turn(me, "skip-1-" + scope, "ALL", "기다리는 할인 요청을 전부 정리해 주세요.", null, PRICE, OPS);
+        r = turn(me, "skip-2-" + scope, "ONE", SECOND, r.get("conversationNo"), SALES, OPS);
+        assertThat(meeting(r).get("ask")).as("2차 " + meeting(r)).isNotNull();
+        r = turn(me, "skip-3-" + scope, scope, THIRD, r.get("conversationNo"), PRICE);
+        assertThat(meeting(r).get("ask")).as("3차 " + meeting(r)).isNotNull();
+    }
+
     @Test
     @DisplayName("사람이 다른 상품을 말하면 바뀌고, 그다음의 이어 묻기는 처음 상품이 아니라 바꾼 상품이다")
     void switched() {
