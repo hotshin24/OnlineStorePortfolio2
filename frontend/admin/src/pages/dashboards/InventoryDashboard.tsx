@@ -27,6 +27,7 @@ export function InventoryDashboard() {
           ["CUTOFF_MISSED", `당일 출고 마감 넘김${cutoff ? ` (${cutoff.time})` : ""}`, "/shipments?cutoffMissed=true"],
           ["DUE_SOON", `출고 기한 임박${soon === undefined ? "" : ` (${n(soon)}시간)`}`, "/shipments?dueSoon=true"],
           ["DISPATCH_STALLED", `출발 대기 정체 (${n(hours?.dispatch)}시간)`, "/shipments?dispatchStalled=true"],
+          ["MISSING_OPEN", "못 받은 수량 처리 대기", "/shipments?missingOpen=true"],
           ["CANCEL_STALLED", `취소 확인 지연 (${n(hours?.cancel)}시간)`, "/shipments?cancelStalled=true"],
           ["EXCEPTION_CHECKING", "확인 중 재고 예외", "/stock-exceptions?status=CHECKING"],
           ["TRANSFER_PLANNED", "출발 전 창고 이동", "/stock-transfers?status=PLANNED"],

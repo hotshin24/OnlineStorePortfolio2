@@ -1,15 +1,16 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
 import { errorText, seenErrorText } from "../../lib/errors";
+import { useRefresh } from "./useRefresh";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import type { Row } from "../../lib/orders";
 import {
   cancelNonOrder, cancelWarehouseWork, confirmDispatchCancel, confirmShortage, createShipment, dispatchShipment, fetchShipment, fetchShipments, issueWaybill, markDelivered,
   reissueWaybill, releaseRequest, reportPickShortage, requestDispatchCancel, requestMissingReship, revertDelivered, unmaskShipment, verifyPack,
-  sendDelayNotice, withdrawDispatchCancel, itemName, toPack, resolveShipmentCheck, resolveWaybillCheck, returnFoundItem, foundLeft, voidDispatch, correctShippedAt, type VoidResult, type CancelResult, type ShipmentUnmasked, type WorkResult,
+  sendDelayNotice, withdrawDispatchCancel, itemName, toPack, resolveShipmentCheck, resolveWaybillCheck, returnFoundItem, foundLeft, shortageLeft, voidDispatch, correctShippedAt, type VoidResult, type CancelResult, type ShipmentUnmasked, type WorkResult,
 } from "../../lib/shipments";
 import {
   ACCESS_REASON, BOX_SIZE, DAMAGE_CAUSE, label, PACK_VERIFICATION_METHOD, SHIPMENT_CANCEL_REASON, SHIPMENT_MANUAL_CHECK_REASON, SHIPMENT_REQUEST_STATUS,
@@ -24,13 +25,6 @@ import { Select } from "../../components/ui/Select";
 // 관리자 04 출고 작업·배송 처리 창 (IM-576 A·IM-577 A·IM-580 A). 관리자 03 처리 창(IM-574 A)과 같은 모양:
 // 첫 줄 요약 + API가 요구하는 근거·사유 칸, 성공·실패 모두 출고 상세·목록을 다시 읽는다. 막힌 처리(done = false)는 사유를 보이고 닫지 않는다.
 const FORM = "shipment-dialog-form";
-
-function useRefresh() {
-  const qc = useQueryClient();
-  return () => {
-    for (const k of ["shipment", "shipments", "order", "orders", "payments", "refunds", "paymentExceptions"]) qc.invalidateQueries({ queryKey: [k] });
-  };
-}
 
 function Blocked({ r }: { r: WorkResult | null }) {
   if (!r || r.done) return null;
@@ -442,7 +436,7 @@ export function ShortageDialog({ waybill, lines, items, onClose }: { waybill: Ro
 /** ⑪ 출고 누락 재발송 (IM-133 A~IM-136 A): 확정 미수령 − 이미 재발송한 수량까지, 새 출고 요청(출고 센터에서 바로 할당) */
 export function ReshipDialog({ waybill, lines, items, onClose }: { waybill: Row; lines: Row[]; items: Row[]; onClose: () => void }) {
   const refresh = useRefresh();
-  const avail = (l: Row) => Math.max(0, Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHORTAGE_RESHIPMENT_REQUEST_QTY ?? 0));
+  const avail = shortageLeft;
   const open = lines.filter((l) => avail(l) > 0);
   const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries(open.map((l) => [Number(l.SHIPMENT_REQUEST_ITEM_ID), String(avail(l))])));
   const body = open.map((l) => ({ shipmentRequestItemId: Number(l.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0), rowVer: Number(l.ROW_VER) })).filter((x) => x.qty > 0);

@@ -126,6 +126,9 @@ export const PAYMENT_DISPLAY_STATUS: CodeList = [
   ["PAID", "결제 완료"],
 ];
 
+/** 환불 진행 (환불화면 승인 조건 ⑦): 서버가 환불 요청과 PG 취소 상태를 합쳐 하나로 준다 */
+export const REFUND_STATE: CodeList = [["REQUESTED", "요청"], ["PROCESSING", "처리 중"], ["SUCCEEDED", "완료"], ["FAILED", "실패"], ["UNKNOWN", "결과 미확인"], ["ON_HOLD", "확인 필요"]];
+
 /** REFUND_REQUEST_STATUS_CD */
 export const REFUND_REQUEST_STATUS: CodeList = [
   ["REQUESTED", "요청"],
@@ -997,8 +1000,15 @@ export const CLAIM_APPLICANT: CodeList = [
 export const RETURN_STATUS: CodeList = [["WAITING", "도착 대기"], ["COMPLETED", "완료"], ["WITHDRAWN", "철회"]];
 export const RETURN_FAULT: CodeList = [["CUSTOMER", "고객 부담"], ["SELLER", "판매자 부담"]];
 
-/** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석). 목록에 없는 코드는 코드 그대로 보인다 */
+/** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석). 목록에 없는 코드의 이름은 countryName */
 export const COUNTRY: CodeList = [
   ["KR", "대한민국"], ["CN", "중국"], ["VN", "베트남"], ["IT", "이탈리아"], ["PT", "포르투갈"], ["IN", "인도"],
   ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"],
 ];
+
+/** 나라 이름: 목록에 없는 나라도 코드 대신 이름으로 (STB-107). ISO가 나라에 주지 않는 코드(ZZ, XA 등)와 코드가 아닌 값은 그대로 */
+const REGION = new Intl.DisplayNames(["ko"], { type: "region", fallback: "none" });
+export function countryName(c: string): string {
+  const own = COUNTRY.find(([k]) => k === c)?.[1];
+  return own ?? (/^(?!AA|ZZ|Q[M-Z]|X[A-JL-Z])[A-Z]{2}$/.test(c) ? REGION.of(c) ?? c : c);
+}

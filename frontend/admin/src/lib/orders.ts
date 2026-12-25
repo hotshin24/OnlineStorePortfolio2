@@ -111,7 +111,20 @@ export type ReturnInput = { qty: number; normalQty: number; defectiveQty: number
 
 export type ReturnResult = { orderItemStatusCd: string; returnedQty: number; seq: number; refundRequestId: number | null; refundAmt: number | null; waivedDeliveryFeeDeductedAmt: number; deliveryFeeRefundedAmt: number };
 
-export function confirmReturn(orderItemId: number, b: ReturnInput): Promise<ReturnResult> {
+/** 저장 전에 보일 수량과 환불 예정액 (STB-42 A). 서버가 셈하고 아무것도 저장하지 않는다 */
+export type ReturnPreview = {
+  itemNm: string; colorNm: string; sizeNm: string; orderQty: number; canceledQty: number; previousReturnedQty: number;
+  qty: number; normalQty: number; defectiveQty: number; remainAfterQty: number;
+  productRefundAmt: number; waivedDeliveryFeeDeductedAmt: number; deliveryFeeRefundedAmt: number; refundAmt: number;
+  paidAmt: number; alreadyRefundedAmt: number; refundableLeftAmt: number;
+};
+
+export function previewReturn(orderItemId: number, b: ReturnInput): Promise<ReturnPreview> {
+  return adminCall(`/api/admin/order-items/${orderItemId}/withdrawal-returns/preview`, { method: "POST", body: JSON.stringify(b) });
+}
+
+/** expectedRefundAmt: 화면에서 본 금액. 서버가 다시 셈한 값과 다르면 409 REFUND_AMOUNT_CHANGED */
+export function confirmReturn(orderItemId: number, b: ReturnInput & { expectedRefundAmt: number }): Promise<ReturnResult> {
   return adminCall(`/api/admin/order-items/${orderItemId}/withdrawal-returns`, { method: "POST", body: JSON.stringify(b) });
 }
 

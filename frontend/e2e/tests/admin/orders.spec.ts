@@ -1,3 +1,4 @@
+import { saveReturn } from "../../lib/returnDialog";
 import { dialog, expect, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 02 주문 (IM-552~IM-557, AD-50·AD-51): 목록·상세·보류·배송지 변경·가림 해제·서면 다시 보내기·고객 청약철회 반품 확인, 공급 기한 목록.
@@ -85,9 +86,14 @@ test("고객 청약철회 반품 확인: 배송 완료 상품을 반품, 환불 
   await page.getByRole("region", { name: "주문 상품" }).getByRole("button", { name: "반품 확인" }).click();
   const d = dialog(page, "고객 청약철회 반품 확인");
   await d.getByLabel("고객센터 접수 일시").fill(new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 16));
-  await d.getByRole("button", { name: "반품 확인" }).click();
-  await expect(dialog(page, "반품 확인 완료")).toBeVisible();
-  await dialog(page, "반품 확인 완료").getByRole("button", { name: "닫기" }).last().click();
+  await expect(d.getByLabel(/^반품 수량/)).toHaveValue("");   // 미리 채우지 않음
+  await d.getByLabel(/^반품 수량/).fill("1");
+  await d.getByLabel(/^그중 정상/).fill("1");
+  await d.getByLabel(/^근거/).fill("화면 시험 문의 1");
+  await d.getByRole("button", { name: "다음" }).click();
+  await saveReturn(d);
+  await expect(dialog(page, "반품 확인 저장됨")).toBeVisible();
+  await dialog(page, "반품 확인 저장됨").getByRole("button", { name: "닫기" }).last().click();
   await expect(page.getByRole("region", { name: "결제·환불" })).toContainText(/고객 취소·청약철회|청약철회/);
 });
 
