@@ -267,6 +267,7 @@ class StyleLifecycleTest {
 
     @Test
     @DisplayName("컬러만 단종 (단종컬러-1 B): 상세에 판매 종료로 남고 표시 기록도 이어지지만, 상세·장바구니에서 살 수 없고 새 주문과 결제가 막히며, 이미 산 주문의 컬러는 그대로")
+    @org.springframework.transaction.annotation.Transactional
     void discontinuedColorStaysButCannotBeBought() {
         String coat = "MW26FWCT001";   // 컬러 1 = SKU 1, 2. 주문 1·4·5가 이 컬러를 샀고 주문 4는 결제를 기다린다
         assertThat(coatColor(coat).saleState).isEqualTo("ON_SALE");
