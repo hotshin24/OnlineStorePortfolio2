@@ -1354,7 +1354,7 @@ table(t='PRD_SKU_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily
  ('수량·금액', [
   ('ORDER_QTY','주문 수량','Order Quantity','INT','N','0','CK (>= 0)','그날 결제 완료된 주문의 주문 상품 수량 합계 (PC-335 A).'),
   ('ORDER_AMT','주문 금액 (원화)','Order Amount (KRW)',AMT,'N','0','CK (>= 0)','상품 판매가 × 수량의 합계(할인 전, 배송비 제외). 통계 `PRODUCT_SALES_AMT`와 같은 정의다. 예: 니트 1장 판매가 129,000원에 등급 할인 3,870원·쿠폰 10,000원이 붙어도 129,000원 (PC-336 A).'),
-  ('CANCELED_QTY','취소 수량','Cancel Quantity','INT','N','0','CK (>= 0)','그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).'),
+  ('CANCELED_QTY','취소 수량','Cancel Quantity','INT','N','0','CK (>= 0)','그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소, 고객의 출고 전 취소, 못 받은 수량의 환불). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).'),
   ('CANCELED_AMT','취소 금액 (원화)','Cancel Amount (KRW)',AMT,'N','0','CK (>= 0)','취소 수량 × 판매가 (할인 전, PC-336 A).'),
   ('RETURNED_QTY','반품 수량','Return Quantity','INT','N','0','CK (>= 0)','그날 반품 완료된 수량 합계 (2차 클레임, PC-337 A).'),
   ('RETURNED_AMT','반품 금액 (원화)','Return Amount (KRW)',AMT,'N','0','CK (>= 0)','반품 수량 × 판매가 (할인 전, PC-336 A, 2차).'),

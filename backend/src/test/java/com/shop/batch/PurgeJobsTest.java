@@ -217,8 +217,13 @@ class PurgeJobsTest {
         long expired = reconRun("CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 DAY", "A"), edgeRun = reconRun("CURDATE() - INTERVAL 5 YEAR", "B"),
                 heldRun = reconRun("CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 DAY", "C");
         long ex = exception(expired, "CURDATE() - INTERVAL 1 YEAR - INTERVAL 1 SECOND"), exEdge = exception(heldRun, "CURDATE() - INTERVAL 1 YEAR");
-        long src = jdbc.queryForObject("SELECT MIN(ROLLED_TO_INBOUND_PLAN_ID) FROM INV_INBOUND_PLAN", Long.class);
-        long from = jdbc.queryForObject("SELECT INBOUND_PLAN_ID FROM INV_INBOUND_PLAN WHERE ROLLED_TO_INBOUND_PLAN_ID = ?", Long.class, src);
+        long src0 = jdbc.queryForObject("SELECT MIN(ROLLED_TO_INBOUND_PLAN_ID) FROM INV_INBOUND_PLAN", Long.class);
+        long from0 = jdbc.queryForObject("SELECT INBOUND_PLAN_ID FROM INV_INBOUND_PLAN WHERE ROLLED_TO_INBOUND_PLAN_ID = ?", Long.class, src0);
+        // 테스트 데이터의 차수는 4차의 여러 표(입고 줄, 로트, 원가, 선적, 매입 원장)가 가리킨다. 아무도 가리키지 않는 복제본으로 본다
+        clone("INV_INBOUND_PLAN", "INBOUND_PLAN_ID", src0, "(SELECT 1 AS k)", Map.of("INBOUND_ROUND_SN", "90"));
+        long src = max("INV_INBOUND_PLAN", "INBOUND_PLAN_ID");
+        clone("INV_INBOUND_PLAN", "INBOUND_PLAN_ID", from0, "(SELECT 1 AS k)", Map.of("INBOUND_ROUND_SN", "91", "ROLLED_TO_INBOUND_PLAN_ID", "" + src));
+        long from = max("INV_INBOUND_PLAN", "INBOUND_PLAN_ID");
         String close = "UPDATE INV_INBOUND_PLAN SET INBOUND_PLAN_STATUS_CD = 'CANCELED', INBOUND_PLAN_CLOSE_REASON_CD = 'PLAN_REVOKED', CLOSED_AT = %s WHERE INBOUND_PLAN_ID = ?";
 
         // 원장이 가리키는 예외·입고 예정은 기한이 지나도 남는다 (1차에는 원장을 지우지 않음, IC-548 A)
@@ -228,13 +233,7 @@ class PurgeJobsTest {
         int keptEx = count("SELECT COUNT(*) FROM INV_STOCK_EXCEPTION e WHERE STOCK_EXCEPTION_STATUS_CD <> 'CHECKING' AND EXISTS (SELECT 1 FROM INV_STOCK_LEDGER l WHERE l.STOCK_EXCEPTION_ID = e.STOCK_EXCEPTION_ID)");
         assertThat(ledgerEx).isPositive();
 
-        // 이월로 이어진 두 차수를 가리키는 다른 행을 떼고 5년 전에 닫는다
-        for (long id : new long[]{from, src}) {
-            jdbc.update("UPDATE SCM_RECEIPT_LINE SET INBOUND_PLAN_ID = 8 WHERE INBOUND_PLAN_ID = ?", id);   // 창고 입고 줄과 로트 (4차)
-            jdbc.update("UPDATE SCM_STOCK_LOT SET INBOUND_PLAN_ID = 8 WHERE INBOUND_PLAN_ID = ?", id);
-            jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = ? ORDER BY STOCK_LEDGER_ID DESC", id);
-            assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE INBOUND_PLAN_ID = ? OR INITIAL_INBOUND_PLAN_ID = ?", id, id)).isZero();
-        }
+        // 이월로 이어진 두 차수를 5년 전에 닫는다
         jdbc.update("UPDATE INV_INBOUND_PLAN SET QTY_SETTLED_AT = CURDATE() WHERE INBOUND_PLAN_ID = ?", from);
         jdbc.update("UPDATE INV_INBOUND_PLAN SET CLOSED_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE INBOUND_PLAN_ID = ?", from);
         jdbc.update(String.format(close, "CURDATE() - INTERVAL 5 YEAR"), src);

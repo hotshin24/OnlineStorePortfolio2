@@ -202,6 +202,76 @@ class AiBusinessToolTest {
     }
 
     @Test
+    @DisplayName("매출: 채널마다의 합을 더하면 전체와 같다. 가장 높은 날이 둘이면 앞선 날, 팔린 것이 없으면 가장 높은 날도 없다. 채널을 고르면 채널 표를 주지 않는다")
+    void salesChannelsAndBestDay() {
+        when(stats.sales(day("2026-12-03"), day("2026-12-05"), null)).thenReturn(full("2026-12-03", 3, sale("2026-12-03", "PC", 50_000, 1, 0), sale("2026-12-04", "PC", 60_000, 2, 0),
+                sale("2026-12-04", "APP", 40_000, 1, 0), sale("2026-12-05", "APP", 100_000, 3, 0)));
+        Rows r = run(stat(500), "sales_stat", "from", day("2026-12-03"));
+        assertThat(r.summary()).containsEntry("netSales", 250_000L).containsEntry("bestDate", "2026-12-04").containsEntry("bestNetSales", 100_000L);
+        @SuppressWarnings("unchecked") List<Map<String, Object>> channels = (List<Map<String, Object>>) r.summary().get("channels");
+        assertThat(channels).extracting(c -> c.get("netSales")).containsExactlyInAnyOrder(110_000L, 140_000L);
+        assertThat(channels.stream().mapToLong(c -> (Long) c.get("orderCnt")).sum()).isEqualTo(r.summary().get("orderCnt"));
+        // 환불만 있던 기간: 음수인 날을 가장 높은 날로 말하지 않는다
+        when(stats.sales(day("2026-12-03"), day("2026-12-05"), "APP")).thenReturn(List.of(sale("2026-12-03", "APP", -30_000, 0, 30_000)));
+        Rows app = run(stat(500), "sales_stat", "from", day("2026-12-03"), "channel", "APP");
+        assertThat(app.summary()).containsEntry("netSales", -30_000L).doesNotContainKeys("bestDate", "bestNetSales", "channels");
+        assertThat(cond(app).get("note").toString()).contains("집계된 자료가 없는 날이 있다");
+    }
+
+    @Test
+    @DisplayName("비교: 앞 기간의 순매출이 0보다 작으면 차이만 주고 비율은 비운다")
+    void compareWithNegativeBase() {
+        when(stats.sales(day("2026-12-05"), day("2026-12-05"), null)).thenReturn(List.of(sale("2026-12-05", "PC", 100_000, 1, 0)));
+        when(stats.sales(day("2026-12-04"), day("2026-12-04"), null)).thenReturn(List.of(sale("2026-12-04", "PC", -20_000, 0, 20_000)));
+        assertThat(run(stat(500), "sales_stat", "from", day("2026-12-05"), "compare", "Y").summary()).containsEntry("previousNetSales", -20_000L).containsEntry("netSalesDiff", 120_000L)
+                .containsEntry("netSalesDiffRt", null).containsEntry("orderCntDiffRt", null).containsEntry("canceledDiff", -20_000L);
+    }
+
+    @Test
+    @DisplayName("상품 비교: 앞 기간 목록을 다 읽지 못했으면 목록에 없는 상품을 0원이라고 하지 않는다. 묶음 기준을 바꾸면 품번이 없다")
+    void productsPreviousCut() {
+        List<Map<String, Object>> now = List.of(row("rank", 1, "keyId", 1L, "keyCd", "OUTER", "keyNm", "코트", "orderQty", 1L, "orderAmt", 5000L, "canceledQty", 0L, "canceledAmt", 0L),
+                row("rank", 2, "keyId", 2L, "keyCd", "KNIT", "keyNm", "니트", "orderQty", 1L, "orderAmt", 3000L, "canceledQty", 0L, "canceledAmt", 0L));
+        when(stats.products(day("2026-12-05"), day("2026-12-05"), "CATEGORY", 3)).thenReturn(now);
+        when(stats.products(day("2026-12-04"), day("2026-12-04"), "CATEGORY", 3)).thenReturn(List.of(row("keyId", 1L, "orderAmt", 4000L), row("keyId", 8L, "orderAmt", 900L), row("keyId", 9L, "orderAmt", 800L)));
+        when(stats.sales(day("2026-12-05"), day("2026-12-05"), null)).thenReturn(full("2026-12-05", 1));
+        when(stats.sales(day("2026-12-04"), day("2026-12-04"), null)).thenReturn(full("2026-12-04", 1));
+        Rows r = run(stat(3), "product_stat", "from", day("2026-12-05"), "groupBy", "CATEGORY", "compare", "Y");
+        assertThat(cond(r)).containsEntry("groupBy", "소분류");
+        assertThat(r.rows()).noneMatch(m -> m.containsKey("styleNo"));
+        assertThat(r.rows().get(0)).containsEntry("previousSalesAmt", 4000L).containsEntry("salesAmtDiff", 1000L).containsEntry("salesAmtDiffRt", new BigDecimal("25.0"));
+        assertThat(r.rows().get(1)).containsEntry("previousSalesAmt", null).containsEntry("salesAmtDiff", null).containsEntry("salesAmtDiffRt", null);
+    }
+
+    @Test
+    @DisplayName("가입: 날짜마다 채널을 더하고, 집계가 빠진 날이 있으면 알린다")
+    void members() {
+        when(stats.members(day("2026-12-03"), day("2026-12-05"), null)).thenReturn(List.of(Map.of("statDt", day("2026-12-03"), "joinCnt", 2L, "withdrawalConfirmedCnt", 0L),
+                Map.of("statDt", day("2026-12-03"), "joinCnt", 3L, "withdrawalConfirmedCnt", 1L), Map.of("statDt", day("2026-12-05"), "joinCnt", 4L, "withdrawalConfirmedCnt", 0L)));
+        Rows r = run(stat(500), "member_stat", "from", day("2026-12-03"));
+        assertThat(r.rows()).containsExactly(row("date", "2026-12-03", "joinCnt", 5L, "withdrawnCnt", 1L), row("date", "2026-12-05", "joinCnt", 4L, "withdrawnCnt", 0L));
+        assertThat(r.summary()).containsEntry("joinCnt", 9L).containsEntry("withdrawnCnt", 1L);
+        assertThat(cond(r).get("note").toString()).contains("집계된 자료가 없는 날이 있다").doesNotContain("오늘");
+        assertThat(cond(run(stat(500), "member_stat", "from", day("2026-12-06"))).get("note").toString()).contains("마지막 날은 오늘");
+    }
+
+    @Test
+    @DisplayName("유입 경로: 줄을 줄여도 합계와 전체 개수는 모두 센 값이고, 이름에 든 이메일은 가린다. 기본은 가입 직전의 출처")
+    void attribution() {
+        when(stats.attribution(day("2026-11-29"), day("2026-12-05"), "JOIN", "SOURCE")).thenReturn(List.of(row("sourceNm", "kakao", "joinCnt", 6L, "joinRt", new BigDecimal("60.0")),
+                row("sourceNm", "someone@example.com", "joinCnt", 3L, "joinRt", new BigDecimal("30.0")), row("sourceNm", "(direct)", "joinCnt", 1L, "joinRt", new BigDecimal("10.0"))));
+        Rows r = run(stat(500), "attribution_stat", "limit", 2);
+        assertThat(r.rows()).extracting(m -> m.get("group")).containsExactly("kakao", "#");
+        assertThat(r.totalCnt()).isEqualTo(3);
+        assertThat(r.summary()).containsEntry("joinCnt", 10L);
+        assertThat(cond(r)).containsEntry("basis", "가입 직전");
+        when(stats.attribution(day("2026-11-29"), day("2026-12-05"), "FIRST_VISIT", "SOURCE_MEDIUM")).thenReturn(List.of(row("sourceNm", "naver", "mediumNm", "cpc", "joinCnt", 1L, "joinRt", new BigDecimal("100.0"))));
+        Rows f = run(stat(500), "attribution_stat", "basis", "FIRST_VISIT", "groupBy", "SOURCE_MEDIUM");
+        assertThat(f.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("group", "naver / cpc"));
+        assertThat(cond(f)).containsEntry("basis", "첫 방문");
+    }
+
+    @Test
     @DisplayName("가격 요청: 담당하지 않는 브랜드가 하나라도 있으면 없는 번호와 똑같이 0건이다")
     void priceRequestScope() {
         List<AiTool> t = new PriceTools(prices, styles, codes, CLOCK).all();

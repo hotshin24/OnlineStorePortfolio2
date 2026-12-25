@@ -16,5 +16,18 @@ public interface PickupReturnMapper {
         public int arrivedQty;
     }
 
+    class Loss {
+        public long claimItemId;
+        public int approvedQty;
+        /** 센 수량 */
+        public int arrivedQty;
+        /** 분실로 나눈 수량과, 그 가운데 택배사가 인정한 수량 */
+        public int lostQty;
+        public int confirmedLostQty;
+    }
+
+    /** 회수가 끝난 신청 상품의 분실 */
+    List<Loss> findLosses(@Param("claimItemIds") Collection<Long> claimItemIds);
+
     List<Arrived> findArrived(@Param("claimItemIds") Collection<Long> claimItemIds);
 }

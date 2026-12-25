@@ -353,7 +353,7 @@ JOBS = [
  ('SCM_PAYMENT_DUE_MONITOR', '협력사 지급 기한 감시 (법정 지급 기한 정책값 `PAYMENT_DUE_ALERT_DAYS` 전부터 매일)', 'SCM', _M, '매일 08:10', 1440, 10, 5, 'Y', 0, None, None, '생산·소싱 WC-255 A, WC-263 A, 알림 NT-50 A, BT-52 A'),
  ('SCM_LEADTIME_MONITOR', '리드타임 감시 (약정·실제 리드타임과 재고 등급 표준 조달 일수 차이)', 'SCM', _M, '매주 월 07:00', 10080, 30, 10, 'Y', 0, None, None, '생산·소싱 WC-229 A, WC-255 A, 재고 IC-461 A·IC-532 A, 알림 NT-50 A, BT-52 A'),
  ('SCM_SOURCING_DAILY_CHECK', '생산·소싱 매일 검증 (발주 라인 수량, 발주 제조국, 서면 발급, 협력사 업체 유형 등)', 'SCM', _M, '매일 06:10', 1440, 60, 10, 'Y', 0, None, None, '생산·소싱 WC-224 A, WC-235 A, WC-255 A, WC-259 A, 상품 PC-341 A, 시스템 SY-66 A, BT-52 A'),
- ('SCM_SOURCING_RETENTION_PURGE', '생산·소싱 보관 정리 (협력사 담당자 연락처 파기, 보관 기한 지난 서면·원장)', 'SCM', _D, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, '생산·소싱 WC-255 A, WC-257 A, 회원 C-290 A, BT-52 A'),
+ ('SCM_SOURCING_RETENTION_PURGE', '생산·소싱 보관 정리 (협력사 담당자 연락처와 지급 계좌 파기, 보관 기한 지난 서면·원장)', 'SCM', _M, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, '생산·소싱 WC-255 A, WC-257 A, WC-428 C, 회원 C-290 A, BT-52 A'),
  # 창고 2차 작업 7개 (BT-53 A, 2026-12-13): 기존 작업 ID를 지키려고 끝에 둔다. 시각은 질문 표의 제안값
  ('SCM_REPLENISHMENT_CREATE', '보충 지시 생성 (피킹 칸 수량이 기준 비율 아래, 끝나지 않은 보충이 있으면 만들지 않음)', 'SCM', _M, '한 시간마다 정각', 60, 10, 5, 'N', 0, None, None, '창고 WC-169 A, WC-191 A, BT-53 A'),
  ('SCM_CYCLE_COUNT_CREATE', '순환 실사 작업 생성 (등급별 주기, 하루 칸 수 한도)', 'SCM', _M, '매일 05:30', 1440, 30, 10, 'Y', 0, None, None, '창고 WC-175 A, WC-191 A, BT-53 A'),
