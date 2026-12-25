@@ -178,8 +178,8 @@
     </sql>
 
     <select id="findPayment" resultType="map">
-        <include refid="paymentCols"/>, p.PAYMENT_MEANS_CD, p.EVIDENCE_TYPE_CD, p.EVIDENCE_NO, p.EVIDENCE_ISSUED_DT, p.VAT_BASIS_CN, p.TRANSFER_REFERENCE_NO, p.TRANSFER_ATTEMPT_JSON
-        <include refid="paymentFrom"/> WHERE p.SUPPLIER_PAYMENT_ID = #{paymentId}
+        <include refid="paymentCols"/>, p.SUPPLIER_BANK_ACCOUNT_ID, ba.ACCOUNT_SN, ba.ACCOUNT_VER, ba.BANK_CD, ba.BANK_IDENTIFIER_CD, ba.MASKED_ACCOUNT_NO, ba.ACCOUNT_HOLDER_NM, ba.SUPPLIER_BANK_ACCOUNT_STATUS_CD, p.PAYMENT_MEANS_CD, p.EVIDENCE_TYPE_CD, p.EVIDENCE_NO, p.EVIDENCE_ISSUED_DT, p.VAT_BASIS_CN, p.TRANSFER_REFERENCE_NO, p.TRANSFER_ATTEMPT_JSON
+        <include refid="paymentFrom"/> LEFT JOIN SCM_SUPPLIER_BANK_ACCOUNT ba ON ba.SUPPLIER_BANK_ACCOUNT_ID = p.SUPPLIER_BANK_ACCOUNT_ID WHERE p.SUPPLIER_PAYMENT_ID = #{paymentId}
     </select>
 
     <sql id="paymentWhere">

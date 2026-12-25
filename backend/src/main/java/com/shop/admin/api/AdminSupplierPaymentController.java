@@ -46,6 +46,8 @@ public class AdminSupplierPaymentController {
 
     public record Ver(long rowVer) {}
 
+    public record Request(long rowVer, Long supplierBankAccountId) {}
+
     public record Split(int qty) {}
 
     public record VerReason(long rowVer, String reason) {}
@@ -149,8 +151,8 @@ public class AdminSupplierPaymentController {
 
     @PostMapping("/supplier-payments/{paymentNo}/request")
     @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "WRITE")
-    public Map<String, Object> request(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String paymentNo, @RequestBody Ver b) {
-        payments.request(p.adminUserId(), paymentNo, b.rowVer());
+    public Map<String, Object> request(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String paymentNo, @RequestBody Request b) {
+        payments.request(p.adminUserId(), paymentNo, b.rowVer(), b.supplierBankAccountId());
         return done(p, req, "STATUS_CHANGE", paymentNo, "지급 요청");
     }
 

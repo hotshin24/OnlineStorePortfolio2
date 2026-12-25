@@ -359,6 +359,11 @@ public enum ErrorCode {
     VENDOR_RETURN_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 업체 반품 값이 틀림
     VENDOR_RETURN_STATE_CONFLICT(HttpStatus.CONFLICT),     // 지금 상태에서 할 수 없거나 남은 수량·금액을 넘음
     VENDOR_RETURN_SELF_APPROVAL(HttpStatus.CONFLICT),      // 작성한 사람은 승인할 수 없음 (WC-411 A)
+    SUPPLIER_BANK_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND), // 협력사 지급 계좌가 없음 (4차, WC-428 C)
+    SUPPLIER_BANK_ACCOUNT_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 계좌 값이 틀림. 정해 둔 시연용 번호가 아님
+    SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT(HttpStatus.CONFLICT), // 지금 계좌 상태에서 할 수 없음. 지급에 적힌 계좌가 승인 상태가 아님
+    SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL(HttpStatus.CONFLICT), // 등록, 확인, 승인은 서로 다른 세 사람
+    SUPPLIER_BANK_ACCOUNT_NUMBER_MISMATCH(HttpStatus.CONFLICT), // 불러 준 번호가 등록한 번호와 다름. triesLeft에 남은 횟수
     SUPPLIER_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),      // 협력사 지급 건이 없음 (4차 대금)
     SUPPLIER_PAYMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),// 지급 값이 틀림
     SUPPLIER_PAYMENT_STATE_CONFLICT(HttpStatus.CONFLICT),  // 지금 지급 상태에서 할 수 없음

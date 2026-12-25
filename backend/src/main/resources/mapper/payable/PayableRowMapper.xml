@@ -97,12 +97,12 @@
     </select>
 
     <insert id="insertSupplierPayment" useGeneratedKeys="true" keyProperty="supplierPaymentId">
-        INSERT INTO SCM_SUPPLIER_PAYMENT (SUPPLIER_PAYMENT_NO, SUPPLIER_VENDOR_ID, SUPPLIER_PAYMENT_TYPE_CD, SUPPLIER_PAYMENT_STATUS_CD, CURRENCY_CD, PAYMENT_FOREIGN_AMT, PAYMENT_KRW_AMT,
+        INSERT INTO SCM_SUPPLIER_PAYMENT (SUPPLIER_PAYMENT_NO, SUPPLIER_VENDOR_ID, SUPPLIER_BANK_ACCOUNT_ID, SUPPLIER_PAYMENT_TYPE_CD, SUPPLIER_PAYMENT_STATUS_CD, CURRENCY_CD, PAYMENT_FOREIGN_AMT, PAYMENT_KRW_AMT,
             LEDGER_TOTAL_KRW_AMT, SUBCONTRACT_ACT_APPLIED_YN, DUE_BASE_TYPE_CD, DUE_BASE_DT, LEGAL_DUE_DT, AGREED_PAYMENT_DT, PAYMENT_MEANS_CD,
             REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, PAID_AT, PAID_BY_ADMIN_USER_ID, TRANSFER_REFERENCE_NO,
             TRANSFER_ATTEMPT_JSON, EVIDENCE_TYPE_CD, EVIDENCE_NO, EVIDENCE_ISSUED_DT, SUPPLY_AMT, VAT_AMT, VAT_BASIS_CN, CREATED_BY_TYPE_CD, CREATED_BY,
             CREATED_AT)
-        VALUES (#{supplierPaymentNo}, #{supplierVendorId}, #{supplierPaymentTypeCd}, #{supplierPaymentStatusCd}, #{currencyCd}, #{paymentForeignAmt}, #{paymentKrwAmt},
+        VALUES (#{supplierPaymentNo}, #{supplierVendorId}, #{supplierBankAccountId}, #{supplierPaymentTypeCd}, #{supplierPaymentStatusCd}, #{currencyCd}, #{paymentForeignAmt}, #{paymentKrwAmt},
             #{ledgerTotalKrwAmt}, #{subcontractActAppliedYn}, #{dueBaseTypeCd}, #{dueBaseDt}, #{legalDueDt}, #{agreedPaymentDt}, #{paymentMeansCd},
             #{requestedByAdminUserId}, #{requestedAt}, #{approvedByAdminUserId}, #{approvedAt}, #{paidAt}, #{paidByAdminUserId}, #{transferReferenceNo},
             #{transferAttemptJson}, #{evidenceTypeCd}, #{evidenceNo}, #{evidenceIssuedDt}, #{supplyAmt}, #{vatAmt}, #{vatBasisCn}, #{createdByTypeCd},
@@ -111,7 +111,7 @@
 
     <update id="updateSupplierPayment">
         UPDATE SCM_SUPPLIER_PAYMENT
-           SET SUPPLIER_PAYMENT_NO = #{supplierPaymentNo}, SUPPLIER_VENDOR_ID = #{supplierVendorId}, SUPPLIER_PAYMENT_TYPE_CD = #{supplierPaymentTypeCd},
+           SET SUPPLIER_PAYMENT_NO = #{supplierPaymentNo}, SUPPLIER_VENDOR_ID = #{supplierVendorId}, SUPPLIER_BANK_ACCOUNT_ID = #{supplierBankAccountId}, SUPPLIER_PAYMENT_TYPE_CD = #{supplierPaymentTypeCd},
                SUPPLIER_PAYMENT_STATUS_CD = #{supplierPaymentStatusCd}, CURRENCY_CD = #{currencyCd}, PAYMENT_FOREIGN_AMT = #{paymentForeignAmt},
                PAYMENT_KRW_AMT = #{paymentKrwAmt}, LEDGER_TOTAL_KRW_AMT = #{ledgerTotalKrwAmt}, SUBCONTRACT_ACT_APPLIED_YN = #{subcontractActAppliedYn},
                DUE_BASE_TYPE_CD = #{dueBaseTypeCd}, DUE_BASE_DT = #{dueBaseDt}, LEGAL_DUE_DT = #{legalDueDt}, AGREED_PAYMENT_DT = #{agreedPaymentDt},
@@ -124,7 +124,7 @@
     </update>
 
     <select id="lockSupplierPayments" resultType="com.shop.payable.domain.SupplierPaymentRow">
-        SELECT SUPPLIER_PAYMENT_ID, SUPPLIER_PAYMENT_NO, SUPPLIER_VENDOR_ID, SUPPLIER_PAYMENT_TYPE_CD, SUPPLIER_PAYMENT_STATUS_CD, CURRENCY_CD, PAYMENT_FOREIGN_AMT,
+        SELECT SUPPLIER_PAYMENT_ID, SUPPLIER_PAYMENT_NO, SUPPLIER_VENDOR_ID, SUPPLIER_BANK_ACCOUNT_ID, SUPPLIER_PAYMENT_TYPE_CD, SUPPLIER_PAYMENT_STATUS_CD, CURRENCY_CD, PAYMENT_FOREIGN_AMT,
                PAYMENT_KRW_AMT, LEDGER_TOTAL_KRW_AMT, SUBCONTRACT_ACT_APPLIED_YN, DUE_BASE_TYPE_CD, DUE_BASE_DT, LEGAL_DUE_DT, AGREED_PAYMENT_DT, PAYMENT_MEANS_CD,
                REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, PAID_AT, PAID_BY_ADMIN_USER_ID, TRANSFER_REFERENCE_NO,
                TRANSFER_ATTEMPT_JSON, EVIDENCE_TYPE_CD, EVIDENCE_NO, EVIDENCE_ISSUED_DT, SUPPLY_AMT, VAT_AMT, VAT_BASIS_CN, ROW_VER

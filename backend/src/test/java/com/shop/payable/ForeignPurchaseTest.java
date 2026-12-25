@@ -131,7 +131,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
         assertThat(List.of(q.currencyCd(), q.paymentAmt().stripTrailingZeros().toPlainString(), q.suggestedVatAmt().toPlainString(), q.ledgerTotalKrwAmt().toPlainString())).containsExactly("USD", "750", "0", "1050000");
         String p = as(CLERK, () -> payments.create(usd(sp, "750", ledgers(sp))));
         code(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("INVOICE_EXEMPT", "INV-1", NOW.toLocalDate(), BigDecimal.ZERO, null)); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);
-        as(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("FOREIGN_INVOICE", "HCM/2026-1", NOW.toLocalDate(), null, null)); payments.request(CLERK, p, ver(p)); return null; });
+        as(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("FOREIGN_INVOICE", "HCM/2026-1", NOW.toLocalDate(), null, null)); payments.request(CLERK, p, ver(p), null); return null; });
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); payments.startTransfer(BOSS, p, ver(p)); return null; });
         code(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF, null); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 실제로 나간 원화가 없음
         as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF, dec(1_053_750)); return null; });
@@ -179,6 +179,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
         long id = as(BUYER, () -> suppliers.create(BUYER, null, new NewVendor(cd, "호찌민의류 " + cd, null, null, null, null), new Terms(true, false, false, true, "VN", "SHIPMENT_BASED", 30, "FOB", null, null, "OVERSEAS",
                 LocalDate.of(2026, 11, 1), null, 60, 50, 100, "USD", incoterms, null), null));
         as(BUYER, () -> { suppliers.changeTradeStatus(id, sver(id), "ACTIVE", "검토를 마침", null); return null; });
+        account(id, null, "USD", "DEMOUSD00010001");
         return id;
     }
 

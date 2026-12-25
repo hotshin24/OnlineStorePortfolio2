@@ -73,10 +73,11 @@ public class SupplierPaymentService {
     private final NamedLock names;
     private final PolicyValues policy;
     private final SourcingFiles files;
+    private final SupplierBankAccountService accounts;
     private final Clock clock;
 
     public SupplierPaymentService(PayableMapper mapper, PayableRowMapper rows, PurchaseLedgerService ledger, SourcingMapper suppliers, StatusHistory statusHistory, NamedLock names,
-                                  PolicyValues policy, SourcingFiles files, Clock clock) {
+                                  PolicyValues policy, SourcingFiles files, SupplierBankAccountService accounts, Clock clock) {
         this.mapper = mapper;
         this.rows = rows;
         this.ledger = ledger;
@@ -85,6 +86,7 @@ public class SupplierPaymentService {
         this.names = names;
         this.policy = policy;
         this.files = files;
+        this.accounts = accounts;
         this.clock = clock;
     }
 
@@ -220,14 +222,18 @@ public class SupplierPaymentService {
         move(p, "DRAFT", text(reason, "되돌리는 까닭", 167), now());
     }
 
+    /** 그때 승인된 계좌를 함께 적는다. 계좌가 뒤에 바뀌어도 이 지급의 계좌는 저절로 바뀌지 않는다. supplierBankAccountId가 비었으면 그 통화의 승인된 계좌가 하나일 때만 그것 */
     @Transactional
-    public void request(long adminUserId, String paymentNo, long rowVer) {
+    public void request(long adminUserId, String paymentNo, long rowVer, Long supplierBankAccountId) {
         long id = id(paymentNo);
+        Map<String, Object> at = mapper.findPayment(id);
+        long account = accounts.use(((Number) at.get("SUPPLIER_VENDOR_ID")).longValue(), (String) at.get("CURRENCY_CD"), supplierBankAccountId);
         List<PurchaseLedgerRow> ls = ledger.lockOfPayment(id);
         SupplierPaymentRow p = lock(id, rowVer, "SUPPLIER_CONFIRMED");
         if (total(ls).compareTo("KRW".equals(p.currencyCd) ? p.ledgerTotalKrwAmt : p.paymentForeignAmt) != 0) throw new IllegalStateException("담은 대금의 합계가 다름: " + paymentNo);
         ledger.requirePayable(ls.stream().map(r -> r.purchaseLedgerId).toList());   // 담은 뒤 검수를 정정해 다시 남을 수 있다
         LocalDateTime now = now();
+        p.supplierBankAccountId = account;
         p.requestedByAdminUserId = adminUserId;
         p.requestedAt = now;
         move(p, "REQUESTED", "지급 요청" + deemed(ls), now);
@@ -236,8 +242,10 @@ public class SupplierPaymentService {
     @Transactional
     public void approve(long adminUserId, String paymentNo, long rowVer) {
         long id = id(paymentNo);
+        long account = accountOf(id);
         List<PurchaseLedgerRow> ls = ledger.lockOfPayment(id);
         SupplierPaymentRow p = lock(id, rowVer, "REQUESTED");
+        requireAccount(p, account);
         requireOther(p, adminUserId);
         ledger.requirePayable(ls.stream().map(r -> r.purchaseLedgerId).toList());   // 담은 뒤 검수를 정정해 수량이 줄었을 수 있다
         LocalDateTime now = now();
@@ -270,8 +278,10 @@ public class SupplierPaymentService {
     @Transactional
     public void startTransfer(long adminUserId, String paymentNo, long rowVer) {
         long id = id(paymentNo);
+        long account = accountOf(id);
         List<PurchaseLedgerRow> ls = ledger.lockOfPayment(id);
         SupplierPaymentRow p = lock(id, rowVer, "APPROVED");
+        requireAccount(p, account);
         requireOther(p, adminUserId);
         ledger.requirePayable(ls.stream().map(r -> r.purchaseLedgerId).toList());   // 담은 뒤 검수를 정정해 수량이 줄었을 수 있다
         Set<String> used = new HashSet<>();   // 성공한 뒤 은행이 돌려보내면 한 이체 번호에 기록이 둘이라, 기록 수가 아니라 번호 수로 센다
@@ -407,11 +417,23 @@ public class SupplierPaymentService {
         return p.transferAttemptJson == null ? JSON.createArrayNode() : (ArrayNode) JSON.readTree(p.transferAttemptJson);
     }
 
+    /** 적힌 계좌가 아직 승인 상태인지 보고 잡는다. 아니면 409 */
+    private long accountOf(long id) {
+        Map<String, Object> at = mapper.findPayment(id);
+        if (at.get("SUPPLIER_BANK_ACCOUNT_ID") == null) return 0;   // 요청 전이거나 돌려보낸 지급. 아래 상태 검사가 거절한다
+        return accounts.use(((Number) at.get("SUPPLIER_VENDOR_ID")).longValue(), (String) at.get("CURRENCY_CD"), ((Number) at.get("SUPPLIER_BANK_ACCOUNT_ID")).longValue());
+    }
+
+    private static void requireAccount(SupplierPaymentRow p, long account) {
+        if (p.supplierBankAccountId == null || p.supplierBankAccountId != account) throw conflict("지급의 계좌가 그사이 바뀌었습니다. 다시 열어 주세요.", p.supplierPaymentStatusCd);
+    }
+
     private static void clearApproval(SupplierPaymentRow p) {
         p.requestedByAdminUserId = null;
         p.requestedAt = null;
         p.approvedByAdminUserId = null;
         p.approvedAt = null;
+        p.supplierBankAccountId = null;   // 다시 요청할 때 그때 승인된 계좌를 적는다
     }
 
     private static void requireOther(SupplierPaymentRow p, long adminUserId) {

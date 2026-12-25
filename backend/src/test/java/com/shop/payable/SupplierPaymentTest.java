@@ -97,7 +97,7 @@ class SupplierPaymentTest extends PayableTestSupport {
         assertThat(d.get("correctedLedgerCnt")).isEqualTo(1L);
         assertThat(unpaid(sp)).containsExactly(-760_000L, 950_000L);
         confirm(p2, 760_000);
-        as(CLERK, () -> { payments.request(CLERK, p2, ver(p2)); return null; });
+        as(CLERK, () -> { payments.request(CLERK, p2, ver(p2), null); return null; });
         code(CLERK, () -> payments.create(form(sp, 190_000, unpaidIds(sp))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 5장이 검수 전
         assertThat(state(p)).isEqualTo("DRAFT");
     }
@@ -109,11 +109,11 @@ class SupplierPaymentTest extends PayableTestSupport {
     void transferAndResend() {
         long sp = supplier("LARGE");
         String p = ready(sp);
-        code(CLERK, () -> { payments.request(CLERK, p, ver(p)); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);   // 협력사 확인과 세액이 먼저
+        code(CLERK, () -> { payments.request(CLERK, p, ver(p), null); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);   // 협력사 확인과 세액이 먼저
         code(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("TAX_INVOICE", tax(), NOW.toLocalDate(), null, null)); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);
         code(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("TAX_INVOICE", tax(), NOW.toLocalDate(), dec(1), null)); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 10%와 다른데 까닭 없음
         confirm(p, 3_800_000);
-        as(CLERK, () -> { payments.request(CLERK, p, ver(p)); return null; });
+        as(CLERK, () -> { payments.request(CLERK, p, ver(p), null); return null; });
         code(CLERK, () -> { payments.approve(CLERK, p, ver(p)); return null; }, ErrorCode.SUPPLIER_PAYMENT_SELF_APPROVAL);
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); return null; });
         code(CLERK, () -> { payments.startTransfer(CLERK, p, ver(p)); return null; }, ErrorCode.SUPPLIER_PAYMENT_SELF_APPROVAL);
@@ -135,7 +135,7 @@ class SupplierPaymentTest extends PayableTestSupport {
         as(BOSS, () -> { payments.fail(BOSS, p, ver(p), "계좌번호 오류로 돌아옴", true); return null; });
         assertThat(unpaid(sp)).as("실패해도 대금은 이 지급에 담겨 있다").isEmpty();
         code(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);
-        as(CLERK, () -> { payments.retryFromConfirmed(p, ver(p)); payments.request(CLERK, p, ver(p)); return null; });
+        as(CLERK, () -> { payments.retryFromConfirmed(p, ver(p)); payments.request(CLERK, p, ver(p), null); return null; });
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); payments.startTransfer(BOSS, p, ver(p)); return null; });
         Map<String, Object> d = detail(p, BOSS);
         assertThat(d).containsEntry("transferReferenceNo", p + "-2");
@@ -159,7 +159,7 @@ class SupplierPaymentTest extends PayableTestSupport {
         String t = tax();
         as(CLERK, () -> { payments.confirmBySupplier(p1, ver(p1), new Evidence("TAX_INVOICE", t, NOW.toLocalDate(), dec(152_000), null)); return null; });
         code(CLERK, () -> { payments.confirmBySupplier(p2, ver(p2), new Evidence("TAX_INVOICE", t, NOW.toLocalDate(), dec(228_000), null)); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);
-        as(CLERK, () -> { payments.request(CLERK, p1, ver(p1)); return null; });
+        as(CLERK, () -> { payments.request(CLERK, p1, ver(p1), null); return null; });
         as(BOSS, () -> { payments.sendBack(BOSS, p1, ver(p1), "약정일을 다시 보세요"); return null; });
         assertThat(detail(p1, CLERK).get("requestedByAdminUserId")).isNull();
         assertThat(detail(p1, CLERK).get("statusHistory").toString()).contains("약정일을 다시 보세요");
@@ -262,7 +262,7 @@ class SupplierPaymentTest extends PayableTestSupport {
         List<String> made = jdbc.queryForList("SELECT SUPPLIER_PAYMENT_NO FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_VENDOR_ID = ?", String.class, sp2);
         for (String p : made) {
             confirm(p, 2_280_000);
-            code(CLERK, () -> { payments.request(CLERK, p, ver(p)); return null; }, ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+            code(CLERK, () -> { payments.request(CLERK, p, ver(p), null); return null; }, ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
         }
         if (made.isEmpty()) code(CLERK, () -> payments.create(form(sp2, 2_280_000, ledgers(sp2))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
     }

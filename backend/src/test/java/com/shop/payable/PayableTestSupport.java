@@ -7,6 +7,8 @@ import com.shop.common.actor.ActorContext;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.payable.service.PayableQueryService;
+import com.shop.payable.service.SupplierBankAccountService.AccountForm;
+import com.shop.payable.service.SupplierBankAccountService.VerifyForm;
 import com.shop.payable.service.SupplierPaymentService;
 import com.shop.payable.service.VendorReturnService;
 import com.shop.payable.service.SupplierPaymentService.Evidence;
@@ -86,9 +88,10 @@ abstract class PayableTestSupport {
     @Autowired SupplierPaymentService payments;
     @Autowired PayableQueryService queries;
     @Autowired VendorReturnService returns;
+    @Autowired com.shop.payable.service.SupplierBankAccountService accounts;
     @Autowired tools.jackson.databind.json.JsonMapper json;
 
-    static final String[][] KEYS = {{"PURCHASE_LEDGER_ID", "SCM_PURCHASE_LEDGER"}, {"SUPPLIER_PAYMENT_ID", "SCM_SUPPLIER_PAYMENT"}, {"DISPOSAL_WORK_LINE_ID", "SCM_DISPOSAL_WORK_LINE"}, {"DISPOSAL_WORK_ID", "SCM_DISPOSAL_WORK"}, {"VENDOR_RETURN_ID", "SCM_VENDOR_RETURN"}, {"RECEIPT_COST_ID", "SCM_RECEIPT_COST"},
+    static final String[][] KEYS = {{"PURCHASE_LEDGER_ID", "SCM_PURCHASE_LEDGER"}, {"SUPPLIER_PAYMENT_ID", "SCM_SUPPLIER_PAYMENT"}, {"SUPPLIER_BANK_ACCOUNT_ID", "SCM_SUPPLIER_BANK_ACCOUNT"}, {"DISPOSAL_WORK_LINE_ID", "SCM_DISPOSAL_WORK_LINE"}, {"DISPOSAL_WORK_ID", "SCM_DISPOSAL_WORK"}, {"VENDOR_RETURN_ID", "SCM_VENDOR_RETURN"}, {"RECEIPT_COST_ID", "SCM_RECEIPT_COST"},
             {"LANDED_COST_CHARGE_ID", "SCM_LANDED_COST_CHARGE"},
             {"CARGO_SHIPMENT_ITEM_ID", "SCM_CARGO_SHIPMENT_ITEM"}, {"CARGO_SHIPMENT_ID", "SCM_CARGO_SHIPMENT"}, {"EXCHANGE_RATE_ID", "SCM_EXCHANGE_RATE"},
             {"DELIVERY_RECEIPT_ID", "SCM_DELIVERY_RECEIPT"}, {"RECEIPT_INSPECTION_LINE_ID", "SCM_RECEIPT_INSPECTION_LINE"}, {"RECEIPT_INSPECTION_ID", "SCM_RECEIPT_INSPECTION"},
@@ -127,8 +130,25 @@ abstract class PayableTestSupport {
         long id = as(BUYER, () -> suppliers.create(BUYER, null, new NewVendor(cd, "한빛어패럴 " + cd, null, null, null, null), new Terms(true, false, false, true, "KR", "RECEIPT_BASED", 30, "FOB", "한빛나", null, size,
                 LocalDate.of(2026, 11, 1), null, 30, 50, 100, null, null, null), List.of(new Contact("한빛담당", "영업", "01012345678", "a@example.com"))));
         as(BUYER, () -> { suppliers.changeTradeStatus(id, sver(id), "ACTIVE", "검토를 마침", null); return null; });
+        account(id, null, "KRW", "00000000101234");
         return id;
     }
+
+    /** 등록, 확인, 승인을 세 사람이 마친 계좌 */
+    long account(long sp, Integer sn, String currency, String no) {
+        long a = as(CLERK, () -> accounts.register(CLERK, accountForm(sp, sn, currency, no)));
+        as(BUYER, () -> accounts.verify(BUYER, a, aver(a), heard(no), null));
+        as(BOSS, () -> { accounts.approve(BOSS, a, aver(a)); return null; });
+        return a;
+    }
+
+    static AccountForm accountForm(long sp, Integer sn, String currency, String no) {
+        return new AccountForm(sp, sn, currency, "KRW".equals(currency) ? "002" : null, "KRW".equals(currency) ? null : "DEMOVNVX", no, "시험 예금주", "법인 이름이 상호와 다름", NOW.minusDays(1), "거래 은행을 바꿨다는 메일");
+    }
+
+    static VerifyForm heard(String no) { return new VerifyForm(no, "PHONE", "CONTRACT", null, "02-1234-5678", NOW.minusDays(60), "재무 팀장과 통화함"); }
+
+    long aver(long id) { return jdbc.queryForObject("SELECT ROW_VER FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", Long.class, id); }
 
     /** 100장, 한 장 38,000원 */
     String confirmed(long sp) {
@@ -173,7 +193,7 @@ abstract class PayableTestSupport {
     String approved(long sp) {
         String p = ready(sp);
         confirm(p, 3_800_000);
-        as(CLERK, () -> { payments.request(CLERK, p, ver(p)); return null; });
+        as(CLERK, () -> { payments.request(CLERK, p, ver(p), null); return null; });
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); return null; });
         return p;
     }
