@@ -322,6 +322,9 @@ public enum ErrorCode {
     COUPON_SOLD_OUT(HttpStatus.CONFLICT),                  // 총 발급 한도 소진 (PM-34 A) 또는 예산 소진
     COUPON_MEMBER_NOT_ELIGIBLE(HttpStatus.CONFLICT),       // 회원 조건에 맞지 않음. 어떤 조건인지 알리지 않음 (PM-19 A)
     BUDGET_EVENT_CONFLICT(HttpStatus.CONFLICT),            // 같은 예산 사건인데 금액이나 원천이 다름 (PM-163)
+    CAMPAIGN_NOT_FOUND(HttpStatus.NOT_FOUND),
+    CAMPAIGN_INVALID(HttpStatus.BAD_REQUEST),              // 캠페인 입력이 틀림
+    CAMPAIGN_STATE(HttpStatus.CONFLICT),                   // 지금 캠페인 상태에서 할 수 없는 처리
     COUPON_PACK_NOT_FOUND(HttpStatus.NOT_FOUND),
     COUPON_PACK_INVALID(HttpStatus.BAD_REQUEST),           // 쿠폰팩과 구성의 입력이 틀림
     COUPON_PACK_STATE(HttpStatus.CONFLICT),                // 지금 상태에서 할 수 없는 처리
