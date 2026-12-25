@@ -236,8 +236,7 @@ public class CargoLossClaimService {
         LocalDate until = dueWithinDays == null ? null : now().toLocalDate().plusDays(dueWithinDays);
         return Map.of("page", page, "size", size, "totalCnt", mapper.count(null, status, type, shipmentId, until), "items", mapper.find(null, status, type, shipmentId, until, size, (long) (page - 1) * size).stream().map(m -> {
             Map<String, Object> o = CamelRows.one(m);
-            o.remove("lossItemJson");
-            o.remove("evidenceJson");
+            o.keySet().removeAll(Set.of("lossItem", "evidence", "evidenceJson"));   // CamelRows가 _JSON 칸은 풀어서 Json을 뺀 이름으로 준다. 파일 경로는 내보내지 않는다
             o.remove("requestedByAdminUserId");
             return o;
         }).toList());
@@ -252,9 +251,10 @@ public class CargoLossClaimService {
         Object by = o.remove("requestedByAdminUserId");
         boolean draft = "DRAFT".equals(st), requested = by != null, approved = o.get("approvedAt") != null, mine = by != null && ((Number) by).longValue() == me;
         List<Map<String, Object>> items = new java.util.ArrayList<>(), ev = new java.util.ArrayList<>();
-        for (JsonNode n : JSON.readTree(o.remove("lossItemJson").toString()))
+        for (JsonNode n : (JsonNode) o.remove("lossItem"))
             items.add(Map.of("cargoShipmentItemId", n.get("cargoShipmentItemId").asLong(), "lostQty", n.get("lostQty").asInt(), "claimForeignAmt", new BigDecimal(n.get("claimForeignAmt").asString())));
-        Object e = o.remove("evidenceJson");
+        Object e = o.remove("evidence");
+        o.remove("evidenceJson");   // 증빙이 아직 없을 때
         int sn = 0;
         for (JsonNode n : evidence(e == null ? null : e.toString())) {
             Map<String, Object> x = new LinkedHashMap<>();

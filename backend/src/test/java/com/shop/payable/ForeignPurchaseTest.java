@@ -332,7 +332,9 @@ class ForeignPurchaseTest extends PayableTestSupport {
         assertThat(jdbc.queryForList("SELECT COALESCE(STATUS_CHANGE_REASON_CN, '-') FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_CARGO_LOSS_CLAIM' AND TARGET_ROW_ID = (SELECT CARGO_LOSS_CLAIM_ID FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_NO = ?) ORDER BY STATUS_HIST_ID", String.class, no))
                 .as("앞의 답과 누가 무엇을 했는지가 남는다").containsExactly("-", "승인 요청 (관리자 21)", "반려 (관리자 22): 금액을 다시 보세요", "승인 요청 (관리자 21)", "승인 (관리자 22)", "-", "-", "앞의 답 30 (2026-12-06)");
         Map<String, Object> d = claims.detail(no, OTHER, true, true);
-        assertThat(d).containsEntry("requestedByMe", false).doesNotContainKeys("lossItemJson", "evidenceJson", "requestedByAdminUserId");
+        assertThat(d).containsEntry("requestedByMe", false).doesNotContainKeys("lossItem", "lossItemJson", "evidence", "evidenceJson", "requestedByAdminUserId");
+        assertThat((List<?>) d.get("items")).hasSize(1);
+        assertThat(List.of(d.toString(), claims.list(null, null, s[0], null, 1, 50).toString())).as("파일이 놓인 자리는 나가지 않는다").noneMatch(x -> x.contains("fileRef") || x.contains("sha256") || x.contains(".pdf"));
         assertThat((List<?>) d.get("otherClaims")).hasSize(1);
         assertThat(claims.evidenceFile(no, 1)).isEqualTo(PDF);
         assertThat(((List<?>) claims.list("DRAFT", null, s[0], 60, 1, 50).get("items"))).hasSize(1);
