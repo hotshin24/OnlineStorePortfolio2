@@ -40,7 +40,7 @@ class AccountProofIndependentTest extends PayableTestSupport {
         long sp = supplier("SME"), a = theirs(sp);
         long other = supplier("SME");
         Map<String, Object> to = Map.of("SUPPLIER_VENDOR_ID", other, "BANK_CD", "088", "CURRENCY_CD", "USD", "ACCOUNT_NUMBER_ENC", cipher.encrypt(sp + ":1:1|" + B), "ACCOUNT_NUMBER_HASH", hasher.hmac(hasher.currentVersion(), B),
-                "MASKED_ACCOUNT_NO", "**********2345", "SUPPLIER_BANK_ACCOUNT_STATUS_CD", "SUSPENDED");
+                "MASKED_ACCOUNT_NO", "**********2345", "SUPPLIER_BANK_ACCOUNT_STATUS_CD", "SUSPENDED", "APPROVED_AT", NOW.plusSeconds(1));
         Set<String> missed = sweep(ACC, "SUPPLIER_BANK_ACCOUNT_ID", a, to, () -> daily.sample("ACCOUNT_PROOF", 1000).contains(ACC + ":" + a));
         // 돈이 가는 곳과 무관한 기록 칸만 남을 수 있다
         missed.removeAll(Set.of("SUPPLIER_BANK_ACCOUNT_STATUS_CD", "ACCOUNT_HOLDER_DIFFERENCE_REASON_CN", "APPLY_START_AT", "APPLY_END_AT", "CHANGE_REQUESTED_AT", "CHANGE_REASON_CN", "REGISTERED_BY_ADMIN_USER_ID", "VERIFICATION_METHOD_CD",
@@ -59,9 +59,10 @@ class AccountProofIndependentTest extends PayableTestSupport {
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); return null; });
         Map<String, Object> to = Map.of("SUPPLIER_VENDOR_ID", other, "SUPPLIER_BANK_ACCOUNT_ID", second, "SUPPLIER_PAYMENT_NO", "SP2612-9998", "CURRENCY_CD", "USD", "TRANSFER_REFERENCE_NO", p + "-7", "SUPPLIER_PAYMENT_STATUS_CD", "REQUESTED");
         Set<String> money = Set.of("SUPPLIER_VENDOR_ID", "SUPPLIER_BANK_ACCOUNT_ID", "SUPPLIER_PAYMENT_NO", "SUPPLIER_PAYMENT_STATUS_CD", "CURRENCY_CD", "PAYMENT_FOREIGN_AMT", "PAYMENT_KRW_AMT", "REQUESTED_BY_ADMIN_USER_ID", "REQUESTED_AT", "APPROVED_BY_ADMIN_USER_ID", "APPROVED_AT", "TRANSFER_REFERENCE_NO");
+        long id = pid(p);   // 지급 번호를 바꾸는 동안에도 찾게
         for (String st : List.of("APPROVED", "SENDING")) {
             if ("SENDING".equals(st)) as(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; });
-            Set<String> missed = sweep(PAY, "SUPPLIER_PAYMENT_ID", pid(p), to, () -> daily.sample("PAYMENT_PROOF", 1000).contains(PAY + ":" + pid(p)));
+            Set<String> missed = sweep(PAY, "SUPPLIER_PAYMENT_ID", id, to, () -> daily.sample("PAYMENT_PROOF", 1000).contains(PAY + ":" + id));
             missed.retainAll(money);
             assertThat(missed).as(st + "에서 바뀌어도 모르는 칸").isEmpty();
         }
