@@ -92,7 +92,7 @@ class PickupEndingsTest {
         arrive(1);
         counts.count(1, "BARCODE_SCAN", List.of(new PickupCountService.CountLine(1, 1, 0), new PickupCountService.CountLine(2, 1, 0)), waybills.get(1L).rowVer, 7);
         System.out.println("세고 난 뒤: 반품1 " + status(1) + ", 반품2 " + status(2));
-        counts.resolve(1, 2, 0, 1, 0, line(1, 2).rowVer, 7);
+        counts.resolve(1, 2, 0, 1, 0, null, line(1, 2).rowVer, 7);
         assertThat(status(1)).isEqualTo("PICKUP_COMPLETED");
         assertThat(status(2)).isEqualTo("PICKUP_COMPLETED");
         assertThat(items.get(2L).notArrivedQty).isEqualTo(1);
