@@ -15,6 +15,8 @@ import { Gallery } from "./Gallery";
 import { ProductInfo } from "./ProductInfo";
 import { parseStory, ProductStory, storyMediaIds } from "./ProductStory";
 import { AI_ENABLED } from "@/lib/ai";
+import { REVIEWS_ENABLED } from "@/config/reviews";
+import { RatingLine } from "@/components/review/ProductReviews";
 import form from "@/components/ui/Form.module.css";
 import { PartOfSets, SetIncludes } from "./SetLinks";
 import styles from "./ProductView.module.css";
@@ -157,6 +159,7 @@ export function ProductView({
           <h1 id="product-title" className={styles.name}>
             {product.styleNm}
           </h1>
+          {REVIEWS_ENABLED && <RatingLine styleNo={product.styleNo!} />}
           <p className={styles.styleNo}>{product.styleNo}</p>
 
           {/* 가격 (④): 줄 그은 값은 컬러 비교 기준가(이전 20일 최저가), 할인율은 그 대비 (PC-320 A) */}

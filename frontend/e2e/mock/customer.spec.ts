@@ -162,3 +162,46 @@ test("배송할 수 없는 지역: Continue에서 알리고 결제 단계로 가
   await expect(page.getByRole("button", { name: /^Pay now/ })).toBeVisible();
   expect(orders).toBe(0);
 });
+
+// 액세스 토큰은 15분이면 만료된다: 새로 받아 한 번만 다시 보낸다 (withToken)
+const tok = (sub: string, n: number) => `h.${Buffer.from(JSON.stringify({ sub, n })).toString("base64url")}.s`;
+async function expired(page: Page, renewal: (r: Route) => Promise<void>) {
+  await memberSession(page);
+  const n = { refresh: 0, quote: [] as string[] };
+  const old = tok("1", 1);
+  await page.addInitScript(() => localStorage.setItem("monowave.bag", JSON.stringify([{ skuId: 11, qty: 1, addedAt: Date.now() }])));
+  await page.route("**/api/products/skus?*", (r) => json(r, [{ skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true }]));
+  await page.route("**/api/members/token/refresh", (r) => (++n.refresh === 1 ? json(r, { accessToken: old, identityReverificationRequired: false }) : renewal(r)));
+  const guard = (r: Route, body: unknown) => (r.request().headers().authorization === `Bearer ${old}` ? json(r, { code: "UNAUTHORIZED" }, 401) : json(r, body));
+  await page.route("**/api/members/me/addresses", (r) => guard(r, { maxCount: 20, items: [] }));
+  await page.route("**/api/members/orders/quote", (r) => (n.quote.push(r.request().headers().authorization), guard(r, { paymentAmt: 199000, appliedTermsVer: "2026-12-01", items: [] })));
+  await page.goto(`${CUSTOMER}/checkout`);
+  await expect.poll(() => n.refresh).toBeGreaterThan(1);
+  await page.waitForTimeout(700);
+  return { n, old };
+}
+
+test("토큰이 만료되면 새로 받아 한 번만 다시 보내고, 여러 요청이 함께 만료되어도 한 번만 받는다", async ({ page }) => {
+  const { n, old } = await expired(page, (r) => json(r, { accessToken: tok("1", 2), identityReverificationRequired: false }));
+  expect(n.refresh).toBe(2);
+  expect(n.quote).toEqual([`Bearer ${old}`, `Bearer ${tok("1", 2)}`]);
+});
+
+test("다른 탭에서 다른 회원으로 로그인했으면 그 회원의 이름으로 다시 보내지 않는다", async ({ page }) => {
+  const { n, old } = await expired(page, (r) => json(r, { accessToken: tok("2", 1), identityReverificationRequired: false }));
+  expect(n.quote).toEqual([`Bearer ${old}`]);
+});
+
+test("새로 받지 못하면(로그인이 풀림) 다시 보내지 않고 로그인 창을 연다", async ({ page }) => {
+  const { n, old } = await expired(page, (r) => json(r, { code: "REFRESH_TOKEN_INVALID" }, 401));
+  expect(n.quote).toEqual([`Bearer ${old}`]);
+  await expect(page.getByRole("dialog", { name: "Sign In" })).toBeVisible();
+});
+
+test("다른 탭과 재발급이 겹치면(409) 잠깐 뒤 다시 받아 한 번만 다시 보낸다", async ({ page }) => {
+  let n409 = 0;
+  const { n, old } = await expired(page, (r) => (n409++ === 0 ? json(r, { code: "REFRESH_RETRY" }, 409) : json(r, { accessToken: tok("1", 3), identityReverificationRequired: false })));
+  await expect.poll(() => n.quote.length, { timeout: 5000 }).toBe(2);
+  expect(n.refresh).toBe(3);
+  expect(n.quote).toEqual([`Bearer ${old}`, `Bearer ${tok("1", 3)}`]);
+});

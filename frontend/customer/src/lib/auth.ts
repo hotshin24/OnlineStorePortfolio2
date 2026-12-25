@@ -2,6 +2,7 @@
 
 import { attributionBody, clearFirstVisit } from "@/lib/attribution";
 import { channelFromUserAgent } from "@/lib/channel";
+import { once } from "@/lib/once";
 
 // 회원 인증 API 호출 (고객 06, 구현 IM-462~IM-466). 리프레시 토큰은 HttpOnly 쿠키라 화면이 다루지 않는다 (IM-25 A).
 // call은 로그인 없이 부르는 회원 API(계정 찾기 lib/recovery.ts 등)도 함께 쓴다.
@@ -12,7 +13,11 @@ function channel() {
   return channelFromUserAgent(navigator.userAgent);
 }
 
-export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+export function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return once(path, init, () => send<T>(path, init));
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
     credentials: "same-origin",

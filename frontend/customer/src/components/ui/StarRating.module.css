@@ -1,0 +1,30 @@
+/* 별: 채움 --c-accent, 빈 별은 #333 테두리 (색만으로 구분하지 않음) */
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.star {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.large .star {
+  width: 24px;
+  height: 24px;
+}
+
+.outline {
+  fill: none;
+  stroke: var(--c-text);
+  stroke-width: 1.2;
+}
+
+/* 덜 찬 별은 StarRating이 clip-path로 오른쪽을 잘라 낸다 (별 모양의 너비 기준) */
+.fill {
+  fill: var(--c-accent);
+  stroke: var(--c-accent);
+  stroke-width: 1.2;
+}

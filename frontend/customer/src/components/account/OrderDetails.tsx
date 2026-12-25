@@ -10,6 +10,7 @@ import { cancelOrder, confirmPurchase, getOrder, type OrderView } from "@/lib/or
 import { DELIVERY_PLACES, ITEM_STATUS, ORDER_STATUS, REFUND_STATUS, ymd, ymdHm } from "@/lib/orderStatus";
 import { PayNowDialog, type PayTarget } from "@/components/payment/PayNowDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { OrderItemReview, useOrderReviews } from "@/components/review/OrderItemReview";
 import { OrderReturns } from "./OrderReturns";
 import type { ReturnsView } from "@/lib/returns";
 import form from "@/components/ui/Form.module.css";
@@ -32,6 +33,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
   const [returns, setReturns] = useState<ReturnsView | null>(null);
   const onReturns = useCallback((v: ReturnsView) => setReturns(v), []);
 
+  const reviews = useOrderReviews(orderNo);
   const [now] = useState(() => Date.now());
 
   const load = useCallback(
@@ -155,6 +157,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
                     </button>
                   </dd>
                 )}
+                <OrderItemReview page={reviews} orderNo={orderNo} orderItemNo={i.orderItemNo!} name={i.styleNm ?? ""} />
               </dl>
             </li>
           ))}

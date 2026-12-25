@@ -1,0 +1,49 @@
+.srOnly {
+  composes: srOnly from "./Form.module.css";
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp10);
+}
+
+.chip {
+  position: relative;
+  cursor: pointer;
+}
+
+.chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chip span {
+  display: block;
+  min-width: 44px;
+  padding: 0 var(--sp15);
+  font-size: var(--fs14);
+  line-height: 42px;
+  text-align: center;
+  border: 1px solid var(--c-text);
+}
+
+.chip input:checked + span {
+  color: var(--c-bg);
+  background: var(--c-text);
+}
+
+.chip input:focus-visible + span {
+  outline: 2px solid var(--c-text-strong);
+  outline-offset: 2px;
+}
+
+.error {
+  composes: error from "./Field.module.css";
+}
