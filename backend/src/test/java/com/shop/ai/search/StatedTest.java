@@ -28,7 +28,7 @@ class StatedTest {
     }
 
     /** 시드의 이름 그대로 */
-    private static final List<CategoryNode> TREE = List.of(
+    static final List<CategoryNode> TREE = List.of(
             node("OUTER", "Outer", "아우터", node("OUTER/COAT", "Coat", "코트", node("OUTER/COAT/TRENCH", "Trench Coat", "트렌치")), node("OUTER/JACKET", "Jacket", "재킷"), node("OUTER/JUMPER", "Jumper", "점퍼")),
             node("TOP", "Top", "상의", node("TOP/TSHIRT", "T-Shirt", "티셔츠"), node("TOP/SHIRT", "Shirt", "셔츠"), node("TOP/KNIT", "Knit", "니트")),
             node("BOTTOM", "Bottom", "하의", node("BOTTOM/PANTS", "Pants", "바지"), node("BOTTOM/DENIM", "Denim", "데님"), node("BOTTOM/SKIRT", "Skirt", "스커트")),
