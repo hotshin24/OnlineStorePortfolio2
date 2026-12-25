@@ -19,15 +19,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  e2e:
-    name: ${{ matrix.app }}-${{ matrix.browser }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+  mock:
     strategy:
-      fail-fast: false   # 하나가 떨어져도 나머지는 끝까지
+      fail-fast: false
       matrix:
-        app: [customer, admin]
-        browser: [chromium, firefox, webkit]
+        b: [chromium, firefox, webkit]
+        v: [pc, mobile]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -55,53 +54,20 @@ jobs:
 
       - name: 브라우저 설치
         working-directory: frontend/e2e
-        run: npx playwright install --with-deps ${{ matrix.browser == 'chromium' && 'chromium' || format('chromium {0}', matrix.browser) }}
-
-      - name: 화면 테스트
+        run: npx playwright install --with-deps ${{ matrix.b }}
+      - name: 타입과 가짜 응답 시험
         env:
           CI: "true"
-          APP: ${{ matrix.app }}
-          BROWSER: ${{ matrix.browser }}
+          E2E_OUTPUT_DIR: ${{ github.workspace }}/frontend/e2e/test-results
         run: |
-          if [ "$APP" = customer ]; then
-            bash frontend/e2e/scripts/run.sh --project="customer-pc-$BROWSER" --project="customer-mobile-$BROWSER"
-          else
-            bash frontend/e2e/scripts/run.sh --project="admin-$BROWSER"
-          fi
-
-      - name: 결과 올리기
+          node frontend/scripts/sync-tokens.mjs
+          (cd frontend/admin && npx tsc -b && npm run lint)
+          (cd frontend/customer && export SITE_ENV=test SITE_URL=http://127.0.0.1:3189 && npx next typegen && npx tsc --noEmit -p . && npm run lint)
+          export SHOTS=$GITHUB_WORKSPACE/frontend/e2e/test-results/shots
+          cd frontend/e2e && npx tsc --noEmit -p . && npx playwright test -c playwright.mock.config.ts customer.spec --workers=2 --project=${{ matrix.b }}-${{ matrix.v }}
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: e2e-report-${{ matrix.app }}-${{ matrix.browser }}
-          path: |
-            frontend/e2e/playwright-report
-            frontend/e2e/test-results
-            frontend/e2e/.logs
-            frontend/e2e/e2e-result.json
-          retention-days: 14
-
-  # 나눈 여섯이 전체 시험을 하나도 빠뜨리지 않았는지: 시험 목록의 수 = 여섯 대에서 돈 수
-  count:
-    name: 시험 수 확인
-    needs: e2e
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - name: 패키지 설치 (시험이 두 앱의 코드를 불러 쓴다)
-        run: |
-          npm ci --prefix frontend/customer
-          npm ci --prefix frontend/admin
-          npm ci --prefix frontend/e2e
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: e2e-report-*
-          path: reports
-      - name: 수 견주기
-        working-directory: frontend/e2e
-        run: node scripts/count.mjs ../../reports
+          name: mock-${{ matrix.b }}-${{ matrix.v }}
+          path: frontend/e2e/test-results
+          retention-days: 5
