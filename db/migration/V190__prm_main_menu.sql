@@ -1,4 +1,4 @@
--- V187__prm_main_menu.sql: 3차 테이블 5개
+-- V190__prm_main_menu.sql: 3차 테이블 5개
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 전시 PM-199 A, PM-401 A (사용자 승인 2026-12-25 11:33)
 
@@ -57,7 +57,7 @@ CREATE TABLE PRM_DISPLAY_CATEGORY (
   KEY IX_PRM_DISPLAY_CATEGORY_PARENT_PATH_SORT (PARENT_PATH_KEY_VAL, SORT_SN),
   KEY IX_PRM_DISPLAY_CATEGORY_SUCCESSOR_DISPLAY_CATEGORY_ID (SUCCESSOR_DISPLAY_CATEGORY_ID),
   KEY IX_PRM_DISPLAY_CATEGORY_RESPONSIBLE_ADMIN_USER_ID (RESPONSIBLE_ADMIN_USER_ID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='전시 카테고리 | Display Category | 고객 메뉴 (예: 아우터 > 코트). 상품을 관리하는 분류와 따로 둔다 (PM-401 A). 상품은 여기에 저장하지 않고 편입 규칙과 예외로 목록을 열 때 고른다. 부모 번호 없이 경로로 트리를 이룬다 (PM-50 A). 처음에는 관리 분류와 같은 모양으로 채워(V189) 지금 메뉴가 그대로 보인다.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='전시 카테고리 | Display Category | 고객 메뉴 (예: 아우터 > 코트). 상품을 관리하는 분류와 따로 둔다 (PM-401 A). 상품은 여기에 저장하지 않고 편입 규칙과 예외로 목록을 열 때 고른다. 부모 번호 없이 경로로 트리를 이룬다 (PM-50 A). 처음에는 관리 분류와 같은 모양으로 채워(V192) 지금 메뉴가 그대로 보인다.';
 
 CREATE TABLE PRM_DISPLAY_RULE (
   DISPLAY_RULE_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '편입 규칙 고유 식별 번호 | Display Rule Unique Identifier',
