@@ -20,7 +20,7 @@ def main():
             _, clean = audit(d); before = {x['id'] for x in clean['findings']}
             v = open(d + '/db/migration/V10__pay.sql', encoding='utf-8').read(); plant(d, 'db/migration/V10__pay.sql', '  PAYMENT_NO VARCHAR(18)', '  PAYMENT_NO VARCHAR(17)')      # DB의 칸만 짧아짐
             k = 'backend/src/main/java/com/shop/common/code/PolicyKey.java'; plant(d, k, 'PAYMENT_POLICY", "INQUIRY_MAX"', 'PAYMENT_POLICY", "INQUIRY_MAXX"') if 'PAYMENT_POLICY", "INQUIRY_MAX"' in open(d + '/' + k, encoding='utf-8').read() else sys.exit('PolicyKey의 모양이 바뀜: 심을 곳을 고칠 것')
-src = open(d + '/tools/pdfgen/pay/data.py', encoding='utf-8').read(); m = re.search(r"'(VARCHAR\((\d+)\))'", src); plant(d, 'tools/pdfgen/pay/data.py', m.group(0), f"'VARCHAR2({m.group(2)})'")      # MySQL에 없는 타입
+            src = open(d + '/tools/pdfgen/pay/data.py', encoding='utf-8').read(); m = re.search(r"'(VARCHAR\((\d+)\))'", src); plant(d, 'tools/pdfgen/pay/data.py', m.group(0), f"'VARCHAR2({m.group(2)})'")      # MySQL에 없는 타입
             commit('심은 결함'); code, bad = audit(d); new = [x for x in bad['findings'] if x['id'] not in before and x['result'] == 'MISMATCH']
             got = {c: [x for x in new if x['check'] == c] for c in ('documents', 'policies', 'mysql')}
             assert code == 1 and all(got.values()), {c: len(v) for c, v in got.items()}
