@@ -69,6 +69,30 @@ class AccountProofIndependentTest extends PayableTestSupport {
     }
 
     @Test
+    @DisplayName("DB 규칙에 맞게 여러 칸을 함께 바꾼다: 금액 전부를 열 배로, 받는 협력사와 계좌를 함께. 송금 전이면 막고, 송금 중이면 매일 확인이 찾는다")
+    void consistentForgery() {
+        long sp = supplier("SME"), other = supplier("SME"), mine = theirs(sp), yours = theirs(other);
+        String p = approved(sp);
+        long id = pid(p);
+        Map<String, Object> was = jdbc.queryForMap("SELECT LEDGER_TOTAL_KRW_AMT, SUPPLY_AMT, VAT_AMT, PAYMENT_FOREIGN_AMT, PAYMENT_KRW_AMT, SUPPLIER_VENDOR_ID, SUPPLIER_BANK_ACCOUNT_ID FROM " + PAY + " WHERE SUPPLIER_PAYMENT_ID = ?", id);
+        assertThat(((Number) was.get("SUPPLIER_BANK_ACCOUNT_ID")).longValue()).isEqualTo(mine);
+        Map<String, String> forge = Map.of(
+                "금액 열 배", "LEDGER_TOTAL_KRW_AMT = LEDGER_TOTAL_KRW_AMT * 10, SUPPLY_AMT = SUPPLY_AMT * 10, VAT_AMT = VAT_AMT * 10, PAYMENT_FOREIGN_AMT = PAYMENT_FOREIGN_AMT * 10, PAYMENT_KRW_AMT = PAYMENT_KRW_AMT * 10",
+                "협력사와 계좌", "SUPPLIER_VENDOR_ID = " + other + ", SUPPLIER_BANK_ACCOUNT_ID = " + yours);
+        String back = "UPDATE " + PAY + " SET " + String.join(" = ?, ", was.keySet()) + " = ? WHERE SUPPLIER_PAYMENT_ID = " + id;
+        for (String st : List.of("APPROVED", "SENDING")) {
+            if ("SENDING".equals(st)) as(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; });
+            assertThat(daily.sample("PAYMENT_PROOF", 1000)).as(st + " 바꾸기 전").doesNotContain(PAY + ":" + id);
+            forge.forEach((what, set) -> {
+                assertThat(jdbc.update("UPDATE " + PAY + " SET " + set + " WHERE SUPPLIER_PAYMENT_ID = ?", id)).isEqualTo(1);
+                assertThat(daily.sample("PAYMENT_PROOF", 1000)).as(st + " " + what).contains(PAY + ":" + id);
+                if ("APPROVED".equals(st)) blocked(p, what);
+                jdbc.update(back, was.values().toArray());
+            });
+        }
+    }
+
+    @Test
     @DisplayName("화면에 보이는 끝 네 자리만 바꾼다: 사람은 이 값을 보고 은행에서 계좌를 고르므로 송금을 시작하지 못해야 한다")
     void maskedNumberOnly() {
         long sp = supplier("SME"), a = theirs(sp);
