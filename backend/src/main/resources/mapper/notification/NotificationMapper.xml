@@ -84,10 +84,6 @@
         SELECT <include refid="sendCols"/> FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = #{id}
     </select>
 
-    <select id="lockMemberShared" resultType="long">
-        SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR SHARE
-    </select>
-
     <select id="lockSend" resultType="com.shop.notification.domain.NotificationSendRow">
         SELECT <include refid="sendCols"/> FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = #{id} FOR UPDATE
     </select>

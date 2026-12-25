@@ -5,6 +5,7 @@ import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
+import com.shop.member.service.MemberLockSupport;
 import com.shop.notification.NotificationPolicy;
 import com.shop.notification.domain.NotificationSendRow;
 import com.shop.notification.domain.NotificationTemplateRow;
@@ -69,10 +70,12 @@ public class NotificationSender {
     private final TransactionTemplate nested;
 
     private final ExternalVendors vendors;
+    private final MemberLockSupport members;
 
     public NotificationSender(NotificationMapper mapper, NotificationVendorClient vendor, NotificationPolicy props, FieldCipher cipher,
                               Hasher hasher, ObjectProvider<NotificationBusinessApplier> appliers, Clock clock, PlatformTransactionManager tm,
-                              ExternalVendors vendors) {
+                              ExternalVendors vendors, MemberLockSupport members) {
+        this.members = members;
         this.vendors = vendors;
         this.mapper = mapper;
         this.vendor = vendor;
@@ -253,12 +256,12 @@ public class NotificationSender {
 
     /**
      * 발송 행을 잠그기 전에: 회원에게 다음 채널의 행을 새로 넣거나(회원 FK 확인이 회원 행을 공유 잠금) 회원에 딸린 행에 반영할 때만 회원 행을 먼저 잠근다.
-     * 탈퇴 확정은 회원 행을 잡은 뒤 발송 행을 고치므로, 거꾸로 잡으면 교착이 난다 (STB-51).
+     * 탈퇴 확정은 회원 행을 잡은 뒤 발송 행을 고치므로, 거꾸로 잡으면 교착이 난다 (STB-51, STB-112).
      */
     private void lockMemberFor(NotificationSendRow r, boolean failed) {
         if (r.memberId == null) return;
         NotificationBusinessApplier a = failed ? null : applier(r);
-        if (failed || a != null && a.locksMemberFirst()) mapper.lockMemberShared(r.memberId);
+        if (failed || a != null && a.locksMemberFirst()) members.lockShared(r.memberId);
     }
 
     private NotificationSendRow lockClaimed(Claim c) {
