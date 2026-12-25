@@ -95,7 +95,7 @@ test("권한이 없으면 메뉴도 쪽도 열리지 않고 조회도 보내지 
 test("AI 칸에는 저장·승인·실행 단추가 없고, 묻고 답해도 AI 접수 말고는 아무것도 보내지 않는다", async ({ page }) => {
   await adminSession(page, ["SYS_BATCH:READ", "SYS_BATCH:WRITE"], [{ agentCd: "OPERATIONS_ASSISTANT", agentNm: "운영 도우미" }, { agentCd: "DAILY_CHECK_EXPLAINER", agentNm: "해설" }]);
   await page.route("**/api/admin/batch-runs/77", (r) => json(r, { batchRunId: 77, jobCd: "INV_RECON", batchRunStatusCd: "FAILED", executionTriggerCd: "SCHEDULED", attemptSn: 1, targetCnt: 1, successCnt: 0, failureCnt: 1, skipCnt: 0, reruns: [] }));
-  await fakeAi(page, "admin", [ok({ text: "재실행을 승인하고 실행했습니다.", drafts: [{ field: "SUMMARY_DESC", label: "요약", value: "x" }] })]);   // 답이 했다고 우겨도
+  await fakeAi(page, "admin", [ok({ text: "재실행을 승인하고 실행했습니다.", drafts: [{ field: "summaryDesc", label: "요약", value: "x" }] })]);   // 답이 했다고 우겨도
   const writes: string[] = [];
   page.on("request", (r) => { if (r.method() !== "GET") writes.push(new URL(r.url()).pathname); });
   await page.goto(`${ADMIN}/batches/runs/77`);
