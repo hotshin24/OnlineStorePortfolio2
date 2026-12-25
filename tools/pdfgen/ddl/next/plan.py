@@ -28,6 +28,11 @@ UNITS = [
     {'file': 'V65__prm_sys_values.sql', 'basis': 'PM-170 A, PM-181 A (재사용 금지 번호 유형 2개)',
      'changes': [('SYS_RETIRED_KEY', 'CK_SYS_RETIRED_KEY_RETIRED_KEY_TYPE_CD')]},
     {'file': 'V66__code_prm_mbr_phase2.sql', 'basis': 'PM-154 A~PM-186 A, C-312 A~C-315 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V69__pay_ledger.sql', 'basis': 'PYC-229 A~PYC-231 A, PYC-237 A, PYC-240 A, WC-432 A, NS-119 B', 'tables': [('pay', x) for x in ('PAY_DEPOSIT_PAYOUT_REQUEST', 'PAY_POINT_LEDGER', 'PAY_DEPOSIT_LEDGER')]},
+    {'file': 'V70__pay_issue.sql', 'basis': 'PYC-232 A(현금영수증 칸 1개), PYC-236 A(1차 표 두 곳의 검사)', 'tables': [('pay', 'PAY_TAX_INVOICE')], 'changes': [('PAY_CASH_RECEIPT', 'ISSUE_REQUEST_NO'), ('PAY_CASH_RECEIPT', 'UK_PAY_CASH_RECEIPT_ISSUE_REQUEST_NO'), ('PAY_CASH_RECEIPT', 'CK_PAY_CASH_RECEIPT_CASH_RECEIPT_PROCESS_STATUS_CD'), ('PAY_PAYMENT_REFUND_DETAIL', 'CK_PAY_PAYMENT_REFUND_DETAIL_TRANSFER_REFERENCE_NO')]},
+    {'file': 'V71__pay_dispute_reconcile.sql', 'basis': 'PYC-233 A, PYC-234 A, WC-424 A', 'tables': [('pay', x) for x in ('PAY_CHARGEBACK', 'PAY_RECONCILIATION_RUN', 'PAY_RECONCILIATION_MISMATCH', 'PAY_PG_INCIDENT')]},
+    {'file': 'V72__pay_pg_log.sql', 'basis': 'PYC-235 A', 'tables': [('pay', 'PAY_PG_API_LOG'), ('pay', 'PAY_PG_METRIC_5MIN')]},
+    {'file': 'V74__code_pay_phase2.sql', 'basis': 'PYC-229 A~PYC-240 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}
