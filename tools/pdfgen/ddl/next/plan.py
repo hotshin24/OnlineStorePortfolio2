@@ -135,7 +135,11 @@ UNITS = [
  {'file': 'V316__scm_settlement_closing_reopening.sql', 'basis': 'WC-460 A (2026-12-25 15:31 승인, docs/db/4차재설계/확정_다시열기와결제구분.md 1장)', 'tables': [('stl', 'SCM_SETTLEMENT_CLOSING_REOPENING')], 'changes': [('SCM_SETTLEMENT_MONTHLY_CLOSING', '*')],
   'fill': {'SCM_SETTLEMENT_MONTHLY_CLOSING': "UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET CLOSING_VERSION_NO = 1 WHERE SETTLEMENT_CLOSING_STATUS_CD <> 'OPEN'"}},
  {'file': 'V317__scm_settlement_pre_opening_return.sql', 'basis': 'WC-461 A (2026-12-25 15:31 승인, 같은 문서 2장), 부가세 끝수와 원래 연월의 설명은 WC-459 B', 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*')]},   # 은행 거래는 설명만
- {'file': 'V319__code_scm_settlement_closing_reopening.sql', 'basis': 'WC-460 A, WC-461 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V318__pay_pg_environment.sql', 'basis': 'WC-462 A (2026-12-25 15:31 승인, docs/db/4차재설계/확정_다시열기와결제구분.md 3장). 20번의 서버와 같은 판에만 넣는다', 'changes': [('PAY_PAYMENT_PROCESSING', '*')],
+  'stop': [("SELECT 1 FROM PAY_PAYMENT_PROCESSING WHERE PG_RECEIPT_URL <> '' AND PG_RECEIPT_URL NOT LIKE 'https://fake-pg.local/%'", 'Some payments have receipt addresses that need checking before they can be classified')],
+  'fill': {'PAY_PAYMENT_PROCESSING': "UPDATE PAY_PAYMENT_PROCESSING SET PG_ENVIRONMENT_CD = 'FAKE'"}},
+ {'file': 'V319__code_scm_settlement_closing_reopening.sql', 'basis': 'WC-460 A, WC-461 A, 공통코드 CM-9 A·CM-13 A', 'codes': True, 'later': ['PAY_PAYMENT_PROCESSING']},
+ {'file': 'V320__code_pay_pg_environment.sql', 'basis': 'WC-462 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

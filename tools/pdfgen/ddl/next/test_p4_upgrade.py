@@ -456,6 +456,21 @@ def version(m, db, fs):
     _o, e = m.run(read(f), db=db); v = m.run('SELECT GROUP_CONCAT(CLOSING_VERSION_NO ORDER BY CLOSING_YM) FROM SCM_SETTLEMENT_MONTHLY_CLOSING;', db=db)[0].strip()
     if e or v != '1,0': return bad(f'V316이 이미 있던 달의 버전을 채우지 못함: {e[:1]} {v}')
     print('라. V316: 이미 있던 달의 버전은 가마감 1, 미마감 0')
+    # V318: 모르는 영수증 주소가 한 줄이라도 있으면 아무것도 고치지 않고 멈추고, 없으면 모두 FAKE (WC-462 A)
+    f = next((x for x in fs if N.vno(x) == 318), None)
+    if not f: return
+    e = load(m, db, [x for x in fs if N.vno(x) == 317]); have = columns([x for x in fs if N.vno(x) < 318])
+    if e: return bad('V317이 들어가지 않음: ' + e)
+    _o, e = m.run('DELETE FROM SCM_SETTLEMENT_MONTHLY_CLOSING;' + VN.rows_sql(have)[0], db=db, force=True)
+    if e: return bad(f'V317 DB에 테스트 행을 넣지 못함: {e[0]}')
+    cnt = lambda w: int(m.run(f'SELECT COUNT(*) FROM PAY_PAYMENT_PROCESSING WHERE {w};', db=db)[0]); real = cnt("PG_RECEIPT_URL LIKE 'https://dashboard%'")
+    _o, e = m.run(read(f), db=db); there = m.run("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'PG_ENVIRONMENT_CD';", db=db)[0].strip()
+    if not real or not e or 'need checking' not in e[0] or there != '0': return bad(f'V318이 모르는 주소 {real}줄 앞에서 멈추지 않음: {e[:1]} 칸 {there}')
+    print(f'   V318: 모르는 영수증 주소가 {real}줄 있어 칸도 만들지 않고 멈춤')
+    m.run("UPDATE PAY_PAYMENT_PROCESSING SET PG_RECEIPT_URL = 'https://fake-pg.local/receipt/t' WHERE PG_RECEIPT_URL IS NOT NULL;", db=db)
+    keep = m.run('SELECT PAYMENT_ID, UPDATED_AT, UPDATED_BY, PG_MID_VAL FROM PAY_PAYMENT_PROCESSING ORDER BY 1;', db=db)[0]; _o, e = m.run(read(f), db=db)
+    if e or cnt("PG_ENVIRONMENT_CD <> 'FAKE'") or not cnt('PG_RECEIPT_URL IS NULL') or m.run('SELECT PAYMENT_ID, UPDATED_AT, UPDATED_BY, PG_MID_VAL FROM PAY_PAYMENT_PROCESSING ORDER BY 1;', db=db)[0] != keep: return bad(f'V318이 지난 결제를 채우지 못함: {e[:1]}')
+    print('   V318: 가짜 주소와 주소가 없는 결제는 모두 FAKE, 다른 값은 그대로')
 
 
 def race(m, db):
