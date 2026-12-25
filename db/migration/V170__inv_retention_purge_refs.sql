@@ -1,4 +1,4 @@
--- V152__inv_retention_purge_refs.sql: 재고 보관 정리가 뒤에 생긴 표가 가리키는 재고 예외와 입고 예정을 남긴다
+-- V170__inv_retention_purge_refs.sql: 재고 보관 정리가 뒤에 생긴 표가 가리키는 재고 예외와 입고 예정을 남긴다
 -- tools/pdfgen/ddl/next/inv_retention.py가 앞 프로시저와 외래 키 목록에서 만든다. 손으로 고치지 않는다.
 -- 근거: BT-76 A(가리키는 행이 있으면 남긴다). 조건이 빠지면 5년 지난 입고 예정을 지우다 외래 키에 걸려 작업 전체가 실패한다
 

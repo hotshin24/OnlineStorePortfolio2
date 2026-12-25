@@ -17,8 +17,10 @@ def refs():
                 if parent in TARGET: out[parent].add((child, cols.split(',')[0].strip()))
     return out
 
-def latest():
+def latest(skip=None):
+    """가장 뒤 번호의 프로시저가 바탕이다. 만들 파일 자신은 건너뛴다"""
     for f in reversed(FILES):
+        if os.path.basename(f) == skip: continue
         m = re.search(r'CREATE PROCEDURE ' + PROC + r'\(.*?\nEND\$\$', open(f, encoding='utf-8').read(), flags=re.S)
         if m: return os.path.basename(f), m[0]
 
@@ -31,7 +33,7 @@ def missing(body):
     return out
 
 def main():
-    name, body = latest(); miss = missing(body)
+    name, body = latest(None if sys.argv[1] == '--check' else os.path.basename(sys.argv[1])); miss = missing(body)
     if sys.argv[1] == '--check':
         for m in miss: print('빠진 조건:', *m)
         print(f'{name}: 가리키는 칸 {sum(len(v) for v in refs().values())}개, 빠진 조건 {len(miss)}개'); sys.exit(1 if miss else 0)
