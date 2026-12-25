@@ -232,6 +232,8 @@ shop:
       root: ${SHOP_MEDIA_ROOT:./build/media}
       max-image-bytes: 20971520         # 20MB
       max-video-bytes: 209715200        # 200MB
+  inquiry:
+    pdf-renderer-url: ${SHOP_INQUIRY_PDF_RENDERER_URL:}   # PDF를 그림으로 바꾸는 격리 컨테이너 (CL-225 B, infra/pdf-render). 비우면 PDF를 받지 않는다
   member:
     cookie-secure: ${SHOP_MEMBER_COOKIE_SECURE:true}   # 회원 리프레시·본인인증 쿠키 Secure (IM-25 A, 화면 테스트만 false)
     identity-vendor-cd: DEMO_MOBILE_AUTH   # 본인인증 업체 코드 (시드 업체 21, 구현 IM-549 A)

@@ -3,6 +3,7 @@
 # 2026-12-03 DB 전환(MySQL 8.4 LTS) 상품 적용 PC-110~PC-116: 한글 컬럼 29개 ÷ 3, 관리 분류·가격 이력 함수 UK, 표시 내용 이력·판매 집계 파티션 없앰(FK 유지), 아웃박스 복합 PK·Event Scheduler.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다.
+import os
 ID = 'BIGINT'
 YN = 'CHAR(1)'
 TS = 'DATETIME(6)'
@@ -1696,4 +1697,7 @@ _COL4 = {(t, c) for (t, c), d in PHASE_COL_BASIS.items() if d in ('PC-313 A', 'P
 for _k in _COL3: PHASE_COL[_k] = '1차 생성 (3차 사용)'
 for _k in _COL4: PHASE_COL[_k] = '1차 생성 (4차 사용)'
 assert len(_COL3) == 18 and len(_COL4) == 13, (len(_COL3), len(_COL4))
-
+# 3차에서 여는 테이블(외부 게시 건, 연관 상품)의 확정 설계 (2026-12-25)
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))
+# 원단과 기능성 표시 (PC-401 A, 2026-12-25)
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3f.py'), encoding='utf-8').read(), 'phase3f.py', 'exec'))

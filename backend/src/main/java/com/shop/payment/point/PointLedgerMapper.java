@@ -38,6 +38,14 @@ public interface PointLedgerMapper {
     /** 소멸시킬 것이 있는 회원 */
     List<Long> findMembersToExpire(@Param("today") LocalDate today, @Param("afterMemberId") long afterMemberId, @Param("limit") int limit);
 
+    /** 곧 사라질 적립금이 있는 정상 회원과 날짜 */
+    record Expiring(Long memberId, LocalDate expiresDt) {}
+
+    List<Expiring> findExpiring(@Param("from") LocalDate from, @Param("until") LocalDate until, @Param("afterMemberId") long afterMemberId, @Param("limit") int limit);
+
+    /** 그날까지만 쓸 수 있는 남은 금액. 회원이 정상이 아니면 0 */
+    long sumExpiringOn(@Param("memberId") long memberId, @Param("expiresDt") LocalDate expiresDt);
+
     long sumSpendable(@Param("memberId") long memberId, @Param("today") LocalDate today);
 
     /** 그 적립에서 이미 거둔 금액 (양수). exceptKey의 행은 뺀다 */
@@ -47,6 +55,9 @@ public interface PointLedgerMapper {
     long sumReissued(@Param("orderId") long orderId, @Param("accrualId") long accrualId);
 
     List<PointLedgerRow> findReissuedOfRefund(@Param("refundRequestId") long refundRequestId);
+
+    /** 손해 배상이라는 사유(V215)가 생기기 전에 준 건인지. 언제 생겼는지 모르면 참 */
+    boolean givenBeforeDamageReason(@Param("id") long id);
 
     /** 최근에 승인 없이 관리자가 준 금액. 합쳐진 옛 계정의 것도 넣는다 */
     long sumGrantedWithoutApproval(@Param("memberId") long memberId, @Param("since") LocalDateTime since);

@@ -65,11 +65,15 @@ public class SignupService {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
+    private final com.shop.member.setting.MemberSettingService settings;
+
     public SignupService(MemberMapper members, com.shop.member.mapper.MemberGradeMapper grades, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
                          FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberPolicy props,
                          com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, JoinAttributions attributions,
-                         com.shop.member.social.SocialAccounts socials, com.shop.member.mapper.MemberAccountMapper memberLocks, Clock clock) {
+                         com.shop.member.social.SocialAccounts socials, com.shop.member.mapper.MemberAccountMapper memberLocks, Clock clock,
+                         com.shop.member.setting.MemberSettingService settings) {
         this.memberLocks = memberLocks;
+        this.settings = settings;
         this.members = members;
         this.grades = grades;
         this.accounts = accounts;
@@ -204,6 +208,7 @@ public class SignupService {
                     .setHashKeyVer(ver).setBirthMonthDayVal(ticket.birthDate().format(DateTimeFormatter.ofPattern("MMdd")))
                     .setGenderCd(ticket.genderCd()).setForeignerYn(ticket.foreigner() ? "Y" : "N")
                     .setNicknameNm(blankToNull(cmd.nickname())).setLastIdentityVerifiedAt(idv.getVerificationCompletedAt()));
+            settings.create(memberId);   // 개인 설정 1행 (C-326 A)
             com.shop.member.domain.JoinAttributionRow ja = new com.shop.member.domain.JoinAttributionRow();
             ja.memberId = memberId;
             ja.joinChannelCd = cmd.salesChannelCd();

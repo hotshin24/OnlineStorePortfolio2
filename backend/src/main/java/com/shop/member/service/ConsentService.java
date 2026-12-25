@@ -30,6 +30,8 @@ import java.util.*;
 @Service
 public class ConsentService {
 
+    private static final String BODY = "BODY_INFORMATION";
+
     public record ConsentView(String item, boolean agreed, LocalDateTime changedAt) {}
 
     /** 바꿀 항목 하나와 화면에서 본 의사 표시 일시 (없으면 확인하지 않음) */
@@ -40,8 +42,10 @@ public class ConsentService {
     private final AdConsentNotices notices;
     private final MemberPolicy props;
     private final Clock clock;
+    private final List<BodyConsentListener> bodyListeners;
 
-    public ConsentService(ConsentMapper consents, MemberAccountMapper members, AdConsentNotices notices, MemberPolicy props, Clock clock) {
+    public ConsentService(ConsentMapper consents, MemberAccountMapper members, AdConsentNotices notices, MemberPolicy props, Clock clock, List<BodyConsentListener> bodyListeners) {
+        this.bodyListeners = bodyListeners;
         this.consents = consents;
         this.members = members;
         this.notices = notices;
@@ -58,6 +62,19 @@ public class ConsentService {
     public List<ConsentView> change(long memberId, List<Change> changes, String salesChannelCd, String requestIp) {
         apply(memberId, changes, "MY_PAGE", salesChannelCd, requestIp);
         return views(current(memberId));
+    }
+
+    /** 지금 유효한 체형 정보 동의 행. 없으면 null */
+    @Transactional(readOnly = true)
+    public Long bodyConsentId(long memberId) {
+        ConsentRow r = current(memberId).get(BODY);
+        return r != null && "Y".equals(r.getAgreedYn()) ? r.getConsentId() : null;
+    }
+
+    /** 키나 평소 사이즈를 적는 화면에서 받은 동의. 회원 행을 배타로 잠그므로 부르는 쪽은 회원을 먼저 공유로 잠그지 않는다 */
+    @Transactional
+    public void agreeBody(long memberId, String salesChannelCd, String requestIp) {
+        apply(memberId, List.of(new Change(BODY, true, null)), "REGISTRATION", salesChannelCd, requestIp);
     }
 
     /**
@@ -111,6 +128,7 @@ public class ConsentService {
                     .setLastNoticeSentAt(old != null && ConsentItems.NOTICE_CARRIED.contains(item) ? old.getLastNoticeSentAt() : null);
             consents.insert(row);
             changed.add(new AdConsentNotices.Changed(row, before));
+            if (BODY.equals(item) && !agreed) for (BodyConsentListener l : bodyListeners) l.onBodyConsentRevoked(memberId, now);
         }
         notices.request(memberId, changed);
         return changed.stream().map(c -> c.row().getConsentItemCd()).toList();

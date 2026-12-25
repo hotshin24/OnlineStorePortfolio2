@@ -136,6 +136,9 @@ public class NotificationSender {
         NotificationSendRow r = mapper.findSend(c.id());
         if (!"SENDING".equals(r.notificationSendStatusCd) || !c.lockExpiresAt().equals(r.lockExpiresAt)) return false;
         if (c.exhausted()) return finishUnknown(c);
+        NotificationBusinessApplier business = applier(r);
+        NotificationBusinessApplier.Hold hold = business == null ? null : business.beforeSend(r);
+        if (hold != null) return hold(c, hold, business);
         String recipient = recipientOf(r);
         if (recipient == null)   // 수신처가 없거나 비어 있으면 이 채널은 실패로 끝내고 다음 채널로 (구현 IM-225 반영 해석)
             return finishFailure(c, "RECIPIENT_INVALID", null, "수신처 없음", true);
@@ -209,6 +212,31 @@ public class NotificationSender {
             write(cur, now);
             return true;
         }));
+    }
+
+    /** 업무 조건 때문에 지금 보내지 않음: 그때까지 대기로 돌리거나, 조건이 사라졌으면 발송 안 함으로 끝낸다. 재시도 횟수는 세지 않는다 */
+    private boolean hold(Claim c, NotificationBusinessApplier.Hold hold, NotificationBusinessApplier business) {
+        tx.executeWithoutResult(s -> {
+            NotificationSendRow cur = lockClaimed(c);
+            if (cur == null) return;
+            LocalDateTime now = now();
+            cur.previousStatusCd = "SENDING";
+            cur.statusChangedAt = now;
+            cur.lockExpiresAt = null;
+            cur.lockOwnerInstanceNm = null;
+            if (hold.until() != null) {
+                cur.notificationSendStatusCd = "PENDING";
+                cur.scheduledSendAt = hold.until();
+            } else {
+                cur.notificationSendStatusCd = "SUPPRESSED";
+                cur.suppressReasonCd = "BUSINESS_CONDITION_GONE";
+                cur.resultConfirmedAt = now;
+                cur.retainUntilAt = retainUntil(cur);
+            }
+            write(cur, now);
+            if (hold.until() == null) business.onSuppressed(cur);
+        });
+        return false;
     }
 
     /** 업체를 부르기 전에 난 오류: 보낸 것이 없으므로 업체 오류와 같게 재시도하고, 한도 뒤 다음 채널로 (STB-71) */

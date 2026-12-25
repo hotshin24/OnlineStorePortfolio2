@@ -391,13 +391,17 @@
          WHERE DISCOUNT_POLICY_ID = #{policyId} AND ORDER_ID = #{orderId} AND BUDGET_EVENT_TYPE_CD = 'RESTORED'
     </select>
 
+    <select id="sumAccrualReversed" resultType="long">
+        SELECT COALESCE(-SUM(USED_DELTA_AMT), 0) FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE SOURCE_BUDGET_LEDGER_ID = #{sourceId} AND BUDGET_EVENT_TYPE_CD = 'ACCRUAL_REVERSED'
+    </select>
+
     <insert id="insertBudgetLedger" useGeneratedKeys="true" keyProperty="discountPolicyBudgetLedgerId">
         INSERT INTO PRM_DISCOUNT_POLICY_BUDGET_LEDGER (DISCOUNT_POLICY_ID, BUDGET_EVENT_TYPE_CD, BUDGET_EVENT_KEY_VAL, BUDGET_EVENT_REASON_CD, REQUESTED_AMT,
                RESERVED_DELTA_AMT, USED_DELTA_AMT, RESERVED_AFTER_AMT, USED_AFTER_AMT, BUDGET_AMT, SOURCE_BUDGET_LEDGER_ID, ORDER_ID, ORDER_ITEM_ID, PAYMENT_ID,
-               MEMBER_COUPON_ID, OCCURRED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+               MEMBER_COUPON_ID, POINT_LEDGER_ID, OCCURRED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{discountPolicyId}, #{budgetEventTypeCd}, #{budgetEventKeyVal}, #{budgetEventReasonCd}, #{requestedAmt},
                #{reservedDeltaAmt}, #{usedDeltaAmt}, #{reservedAfterAmt}, #{usedAfterAmt}, #{budgetAmt}, #{sourceBudgetLedgerId}, #{orderId}, #{orderItemId}, #{paymentId},
-               #{memberCouponId}, #{occurredAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+               #{memberCouponId}, #{pointLedgerId}, #{occurredAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <!-- 회원이 부른 트랜잭션이어도 행위자는 SYSTEM으로 남긴다 (실적 기록에 회원 번호를 두지 않음, 10-4) -->

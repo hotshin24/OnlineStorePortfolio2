@@ -70,14 +70,34 @@ class WishlistAndAlertTest {
     @Autowired FieldCipher cipher;
     @Autowired CodeCache codes;
     @Autowired Clock clock;
+    @Autowired com.shop.member.setting.MemberSettingService settings;
 
     record Member(long id, String access) {}
 
     long maxSend, maxLedger, maxAlert, maxWish;
     Map<String, Object> stock, color;
 
+    /** 보내는 시간대를 보는 시계만 바꾼다 (한국 시간) */
+    private void hour(String kst) {
+        ReflectionTestUtils.setField(batch, "hours", Clock.fixed(java.time.Instant.parse("2026-12-25T" + kst + "+09:00"), java.time.ZoneOffset.UTC));
+    }
+
+    private Map<String, Object> send(long sendId) { return jdbc.queryForMap("SELECT * FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = ?", sendId); }
+
+    /** 발송기가 그 신청의 알림을 잡아 보내게 한다 */
+    private void deliver(Member m, long sendId) throws Exception {
+        String key = (String) send(sendId).get("SEND_KEY_VAL");
+        jdbc.update("UPDATE SYS_NOTIFICATION_SEND SET SCHEDULED_SEND_AT = ? WHERE NOTIFICATION_SEND_ID = ? AND NOTIFICATION_SEND_STATUS_CD = 'PENDING'", now().minusSeconds(1), sendId);
+        NotificationTestSupport.withRealContact(jdbc, cipher, m.id(), () -> {
+            for (NotificationSender.Claim c : sender.claim(10, key)) if (c.id() == sendId) sender.send(c);
+        });
+    }
+
+    private long sendIdOf(long alertId) { return (Long) row(alertId).get("NOTIFICATION_SEND_ID"); }
+
     @BeforeEach
     void save() {
+        hour("12:00:00");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         maxLedger = max("STOCK_LEDGER_ID", "INV_STOCK_LEDGER");
         maxAlert = max("PRODUCT_NOTIFICATION_REQUEST_ID", "MBR_PRODUCT_NOTIFICATION_REQUEST");
@@ -88,6 +108,7 @@ class WishlistAndAlertTest {
 
     @AfterEach
     void restore() {
+        ReflectionTestUtils.setField(batch, "hours", clock);
         jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD IN ('MBR_PRODUCT_NOTIFICATION_SEND', 'MBR_PRODUCT_NOTIFICATION_PURGE')");
         jdbc.update("DELETE FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE PRODUCT_NOTIFICATION_REQUEST_ID > ?", maxAlert);
         jdbc.update("DELETE FROM MBR_WISHLIST_ITEM WHERE WISHLIST_ITEM_ID > ?", maxWish);
@@ -197,6 +218,17 @@ class WishlistAndAlertTest {
         assertThat(WishlistAndAlertTest.<String>read(p2, "$.items[0].source")).isEqualTo("PRODUCT_DETAIL");
         assertThat(WishlistAndAlertTest.<List<Integer>>read(call(get(WISH + "/keys"), m, null, 200), "$.styleColorIds")).containsExactly(4, 5);
         assertThat(WishlistAndAlertTest.<List<Integer>>read(call(get(WISH + "/keys"), other, null, 200), "$.styleColorIds")).isEmpty();
+
+        // 찜했을 때의 값과 내린 금액. 내린 것만 보기
+        assertThat(WishlistAndAlertTest.<Object>read(p2, "$.items[0].droppedAmt")).isNull();
+        assertThat(WishlistAndAlertTest.<Integer>read(call(get(WISH + "?dropped=true"), m, null, 200), "$.totalCount")).isZero();
+        jdbc.update("UPDATE MBR_WISHLIST_ITEM SET WISHLISTED_SALE_PRICE_AMT = WISHLISTED_SALE_PRICE_AMT + 7000 WHERE MEMBER_ID = ? AND STYLE_COLOR_ID = 5", m.id());
+        MvcResult cheaper = call(get(WISH + "?dropped=true&size=1"), m, null, 200);
+        assertThat(WishlistAndAlertTest.<Integer>read(cheaper, "$.totalCount")).isEqualTo(1);
+        assertThat(WishlistAndAlertTest.<Integer>read(cheaper, "$.items[0].styleColorId")).isEqualTo(5);
+        assertThat(WishlistAndAlertTest.<Integer>read(cheaper, "$.items[0].droppedAmt")).isEqualTo(7000);
+        assertThat(WishlistAndAlertTest.<Integer>read(cheaper, "$.items[0].savedPriceAmt") - WishlistAndAlertTest.<Integer>read(cheaper, "$.items[0].salePriceAmt")).isEqualTo(7000);
+        assertThat(WishlistAndAlertTest.<Object>read(cheaper, "$.nextCursor")).isNull();
 
         call(delete(WISH + "/5"), other, null, 204);
         assertThat(wishes.keys(m.id())).containsExactly(4L, 5L);
@@ -344,6 +376,181 @@ class WishlistAndAlertTest {
     }
 
     @Test
+    @DisplayName("시간대: 21시부터는 만들지 않고 08시에 보낸다. 20시 59분에 만들어 21시에 보내려던 알림은 아침까지 미룬다 (알림시간 A)")
+    void hours() throws Exception {
+        Member m = join();
+        long id = request(m);
+        arrive(5, 5);
+        hour("21:00:00");
+        batch.send();
+        assertThat(status(id)).isEqualTo("WAITING");
+        hour("20:59:59");
+        batch.send();
+        assertThat(status(id)).isEqualTo("SEND_REQUESTED");
+        hour("21:00:00");
+        long send = sendIdOf(id);
+        LocalDateTime before = now();
+        deliver(m, send);
+        assertThat(send(send)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "PENDING").containsEntry("RETRY_CNT", 0);
+        assertThat((LocalDateTime) send(send).get("SCHEDULED_SEND_AT")).isBetween(before.plusHours(11).minusSeconds(1), now().plusHours(11));
+        assertThat(status(id)).isEqualTo("SEND_REQUESTED");
+        hour("08:00:00");
+        deliver(m, send);
+        assertThat(send(send)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "ACCEPTED");
+    }
+
+    @Test
+    @DisplayName("보내기 직전: 밤사이 다시 품절이면 보내지 않고 대기로 돌아가, 다음 입고 때 새 알림을 받는다")
+    void soldOutBeforeMorning() throws Exception {
+        Member m = join();
+        long id = request(m);
+        arrive(5, 5);
+        batch.sendRestock(SKU);
+        long first = sendIdOf(id);
+        LocalDateTime askedAt = (LocalDateTime) row(id).get("REQUESTED_AT");
+        soldOut();
+        deliver(m, first);
+        assertThat(send(first)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "SUPPRESSED").containsEntry("SUPPRESS_REASON_CD", "BUSINESS_CONDITION_GONE").containsEntry("VENDOR_ACCEPTED_AT", null);
+        assertThat(row(id)).containsEntry("REQUEST_STATUS_CD", "WAITING").containsEntry("NOTIFICATION_SEND_ID", null).containsEntry("SOURCE_STOCK_LEDGER_ID", null)
+                .containsEntry("REQUESTED_AT", askedAt);
+        arrive(5, 5);
+        assertThat(batch.sendRestock(SKU)).isEqualTo(1);
+        long second = sendIdOf(id);
+        assertThat(second).isNotEqualTo(first);
+        deliver(m, second);
+        assertThat(send(second)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "ACCEPTED");
+    }
+
+    @Test
+    @DisplayName("보내기 직전: 밤사이 취소했거나 정지됐거나 발송을 껐으면 업체를 부르지 않는다")
+    void canceledBeforeMorning() throws Exception {
+        Member a = join(), b = join(), c = join();
+        long ia = request(a), ib = request(b), ic = request(c);
+        arrive(5, 5);
+        batch.sendRestock(SKU);
+        long sa = sendIdOf(ia), sb = sendIdOf(ib), sc = sendIdOf(ic);
+        alerts.cancel(a.id(), ia);
+        deliver(a, sa);
+        assertThat(send(sa)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "CANCELED");
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'SUSPENDED' WHERE MEMBER_ID = ?", b.id());
+        deliver(b, sb);
+        assertThat(send(sb)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "SUPPRESSED");
+        assertThat(status(ib)).isEqualTo("WAITING");
+        ReflectionTestUtils.setField(batch, "sendEnabled", false);
+        try {
+            deliver(c, sc);
+        } finally {
+            ReflectionTestUtils.setField(batch, "sendEnabled", true);
+        }
+        assertThat(send(sc)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "SUPPRESSED").containsEntry("VENDOR_ACCEPTED_AT", null);
+    }
+
+    @Test
+    @DisplayName("수신 설정: 가입할 때 행이 생기고, 끄면 건너뛰어 다음 사람이 받는다. 이미 만든 알림도 보내기 직전에 멈추고, 신청은 남는다 (C-250 A)")
+    void notificationSetting() throws Exception {
+        Member a = join(), b = join();
+        long ia = request(a), ib = request(b);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_MEMBER_SETTING WHERE MEMBER_ID IN (?, ?)", Integer.class, a.id(), b.id())).isEqualTo(2);
+        call(put("/api/members/me/notification-settings"), a, "{\"restock\":false,\"launch\":true,\"rowVersion\":0}", 200);
+        arrive(5, 5);
+        batch.sendRestock(SKU);
+        assertThat(status(ia)).isEqualTo("WAITING");
+        assertThat(status(ib)).isEqualTo("SEND_REQUESTED");
+        long send = sendIdOf(ib);
+        call(put("/api/members/me/notification-settings"), b, "{\"restock\":false,\"launch\":true,\"rowVersion\":0}", 200);
+        deliver(b, send);
+        assertThat(send(send)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "SUPPRESSED").containsEntry("VENDOR_ACCEPTED_AT", null);
+        assertThat(status(ib)).isEqualTo("WAITING");
+        call(put("/api/members/me/notification-settings"), b, "{\"restock\":true,\"launch\":true,\"rowVersion\":1}", 200);
+        call(put("/api/members/me/notification-settings"), a, "{\"restock\":true,\"launch\":true,\"rowVersion\":1}", 200);
+        batch.sendRestock(SKU);
+        assertThat(status(ia)).as("꺼 둔 동안의 입고는 다시 켜도 보내지 않는다 (IM-1578 A)").isEqualTo("WAITING");
+        assertThat(status(ib)).isEqualTo("WAITING");
+        arrive(5, 5);
+        batch.sendRestock(SKU);
+        assertThat(status(ia)).as("켠 뒤의 새 입고부터").isEqualTo("SEND_REQUESTED");
+        assertThat(status(ib)).isEqualTo("SEND_REQUESTED");
+        batch.sendRestock(SKU);
+        assertThat(sends(ia)).as("두 번 보내지 않는다").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("재고는 그대로인데 화면에서 잠깐 내려가 돌아온 신청은 다시 보일 때 받는다. 그보다 앞선 입고로는 보내지 않는다 (23번이 찾음 D23-54)")
+    void hiddenForAWhile() throws Exception {
+        Member a = join();
+        long id = request(a);
+        long ledger = arrive(5, 5);
+        batch.sendRestock(SKU);
+        long color = ((Number) row(id).get("STYLE_COLOR_ID")).longValue();
+        String shown = jdbc.queryForObject("SELECT DISPLAY_YN FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = ?", String.class, color);
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'N' WHERE STYLE_COLOR_ID = ?", color);
+        try {
+            deliver(a, sendIdOf(id));
+            assertThat(status(id)).isEqualTo("WAITING");
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = ? WHERE STYLE_COLOR_ID = ?", shown, color);
+        }
+        batch.sendRestock(SKU);
+        assertThat(status(id)).isEqualTo("SEND_REQUESTED");
+        assertThat(((Number) row(id).get("SOURCE_STOCK_LEDGER_ID")).longValue()).isEqualTo(ledger);
+    }
+
+    @Test
+    @DisplayName("발매 수신을 껐다 켬: 꺼 둔 동안 판매를 시작한 컬러는 보내지 않고, 켠 뒤에 시작하는 컬러는 보낸다. 재입고 설정과 섞이지 않는다 (IM-1578 A)")
+    void launchPaused() throws Exception {
+        Member paused = join(), resumed = join();
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET SALE_START_AT = ? WHERE STYLE_COLOR_ID = ?", now().plusDays(3), LAUNCH_COLOR);
+        long p = alerts.request(paused.id(), SalesChannel.PC, new Input("LAUNCH", null, LAUNCH_COLOR, "PRODUCT_DETAIL")).alert().alertId();
+        long r = alerts.request(resumed.id(), SalesChannel.PC, new Input("LAUNCH", null, LAUNCH_COLOR, "PRODUCT_DETAIL")).alert().alertId();
+        for (Member m : List.of(paused, resumed)) call(put("/api/members/me/notification-settings"), m, "{\"restock\":true,\"launch\":false,\"rowVersion\":0}", 200);
+        call(put("/api/members/me/notification-settings"), resumed, "{\"restock\":true,\"launch\":true,\"rowVersion\":1}", 200);   // 판매 시작 전에 다시 켬
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET SALE_START_AT = ? WHERE STYLE_COLOR_ID = ?", now().minusSeconds(1), LAUNCH_COLOR);
+        assertThat(batch.sendLaunch(LAUNCH_COLOR)).isEqualTo(1);
+        assertThat(status(r)).isEqualTo("SEND_REQUESTED");
+        assertThat(status(p)).isEqualTo("WAITING");
+        call(put("/api/members/me/notification-settings"), paused, "{\"restock\":true,\"launch\":true,\"rowVersion\":1}", 200);   // 시작한 뒤에 다시 켬
+        assertThat(batch.sendLaunch(LAUNCH_COLOR)).isZero();
+        assertThat(status(p)).as("신청은 남는다").isEqualTo("WAITING");
+    }
+
+    @Test
+    @DisplayName("동시성: 수신을 끄는 것과 보내기가 겹쳐도 끈 뒤에는 업체를 부르지 않고, 알림은 많아야 하나")
+    void offWhileSending() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            Member a = join();
+            soldOut();
+            long id = request(a);
+            arrive(5, 5);
+            together(2, k -> () -> k == 0 ? (Object) batch.sendRestock(SKU)
+                    : settings.change(a.id(), new com.shop.member.setting.MemberSettingService.Notifications(false, true, 0L)));
+            assertThat(sends(id)).isLessThanOrEqualTo(1);
+            if (status(id).equals("SEND_REQUESTED")) {
+                long send = sendIdOf(id);
+                deliver(a, send);
+                assertThat(send(send)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "SUPPRESSED").containsEntry("VENDOR_ACCEPTED_AT", null);
+            }
+            assertThat(status(id)).as("신청은 남는다").isEqualTo("WAITING");
+            alerts.cancel(a.id(), id);
+        }
+    }
+
+    @Test
+    @DisplayName("발송기가 잡은 뒤에 취소해도 업체를 부르지 않는다")
+    void canceledAfterClaim() throws Exception {
+        Member m = join();
+        long id = request(m);
+        arrive(5, 5);
+        batch.sendRestock(SKU);
+        long send = sendIdOf(id);
+        List<NotificationSender.Claim> claims = sender.claim(10, (String) send(send).get("SEND_KEY_VAL"));
+        assertThat(claims).hasSize(1);
+        alerts.cancel(m.id(), id);
+        sender.send(claims.getFirst());
+        assertThat(send(send)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "SUPPRESSED").containsEntry("VENDOR_ACCEPTED_AT", null);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE PRODUCT_NOTIFICATION_REQUEST_ID = ?", Integer.class, id)).isZero();
+    }
+
+    @Test
     @DisplayName("동시성: 보내기 4개가 함께 돌아도 신청마다 알림은 하나")
     void sendTogether() throws Exception {
         List<Long> ids = new ArrayList<>();
@@ -467,6 +674,7 @@ class WishlistAndAlertTest {
         long id = request(m);
         wishes.add(m.id(), SalesChannel.PC, COLOR, new WishlistService.Input("PRODUCT_LIST", null, null));
         arrive(5, 5);
+        jdbc.update("INSERT INTO ORD_CART (MEMBER_ID, SKU_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, 'SYSTEM', 'TEST')", m.id(), SKU);
         batch.sendRestock(SKU);
         jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_REQUESTED_AT = ?, WITHDRAWAL_SCHEDULED_AT = ?, WITHDRAWAL_TYPE_CD = 'SELF', WITHDRAWAL_REASON_CD = 'LOW_USAGE' WHERE MEMBER_ID = ?",
                 now().minusDays(8), now().minusMinutes(1), m.id());
@@ -475,6 +683,8 @@ class WishlistAndAlertTest {
         withdrawals.confirmWithdrawals();
         assertThat(jdbc.queryForObject("SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = ?", String.class, m.id())).isEqualTo("WITHDRAWN");
         assertThat(jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = ?) + (SELECT COUNT(*) FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE MEMBER_ID = ?)",
+                Integer.class, m.id(), m.id())).isZero();
+        assertThat(jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM ORD_CART WHERE MEMBER_ID = ?) + (SELECT COUNT(*) FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = ?)",
                 Integer.class, m.id(), m.id())).isZero();
         assertThat(jdbc.queryForObject("SELECT NOTIFICATION_SEND_STATUS_CD FROM SYS_NOTIFICATION_SEND WHERE BUSINESS_REF_ID = ? AND NOTIFICATION_SEND_ID > ? AND NOTIFICATION_TYPE_CD = 'MBR_RESTOCK'",
                 String.class, id, maxSend)).isEqualTo("CANCELED");

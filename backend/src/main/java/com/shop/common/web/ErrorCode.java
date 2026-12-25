@@ -373,6 +373,10 @@ public enum ErrorCode {
     // 상품평 (3차, PM-101 A~PM-147 A)
     EXHIBITION_NOT_FOUND(HttpStatus.NOT_FOUND),            // 없음, 끝남, 숨김, 다른 채널을 가리지 않음
     NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND),
+    STORY_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 코디·룩북·매거진: 승인 전, 예약 전, 끝남, 숨김을 가리지 않음
+    HOME_PAGE_NOT_FOUND(HttpStatus.NOT_FOUND),
+    MENU_NOT_FOUND(HttpStatus.NOT_FOUND),
+    DISPLAY_INCOMPLETE(HttpStatus.BAD_REQUEST),            // 검수를 요청하기에 모자란 칸이 있음, missing
     DISPLAY_INPUT_INVALID(HttpStatus.BAD_REQUEST),         // 기획전·공지의 저장
     DISPLAY_IMAGE_INVALID(HttpStatus.BAD_REQUEST),
     DISPLAY_STATE_CONFLICT(HttpStatus.CONFLICT),
@@ -426,6 +430,9 @@ public enum ErrorCode {
     RECEIPT_QTY_EXCEEDED(HttpStatus.CONFLICT),             // 예정보다 많이 받거나 받은 것보다 많이 검수함
     PRODUCT_ALERT_NOT_SOLD_OUT(HttpStatus.CONFLICT),       // 재입고 알림: 지금 살 수 있거나 아직 팔지 않는 사이즈 (3차)
     PRODUCT_ALERT_ALREADY_ON_SALE(HttpStatus.CONFLICT),    // 발매 알림: 이미 판매를 시작한 컬러 (3차)
+    CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND),             // 장바구니에 없거나 남의 줄 (2차)
+    CART_FULL(HttpStatus.CONFLICT),                        // 장바구니 줄 수가 한도에 닿음. limit 칸에 한도 (2차)
+    CART_QTY_EXCEEDED(HttpStatus.CONFLICT),                // 한 상품의 수량이 한도를 넘음. limit 칸에 한도 (2차)
     PRODUCT_ALERT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),     // 재입고 신청이 회원당 한도에 닿음. limit 칸에 한도 (3차)
     // 회원 제재 (2차 회원, C-314 A, C-315 A)
     SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND),              // 회원이나 제재가 없음
@@ -471,6 +478,11 @@ public enum ErrorCode {
     LANDED_COST_CHARGE_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 부대비 청구 입력이 틀림
     LANDED_COST_CHARGE_STATE_CONFLICT(HttpStatus.CONFLICT), // 이미 나눴거나 취소한 청구
     LANDED_COST_CHARGE_DUPLICATE(HttpStatus.CONFLICT),     // 같은 업체·종류·증빙을 두 번 넣음
+    DICTIONARY_NOT_FOUND(HttpStatus.NOT_FOUND),            // 검색 사전, 금칙어 (IM-1421 A)
+    DICTIONARY_DUPLICATE(HttpStatus.CONFLICT),             // 같은 말이 쓰이거나 승인을 기다림. id
+    BANNED_WORD_FOUND(HttpStatus.BAD_REQUEST),             // 상품평·답글·상품 Q&A에 쓸 수 없는 말. words
+    MEDIA_USAGE_NOT_FOUND(HttpStatus.NOT_FOUND),           // 사진을 쇼핑몰 밖에 쓴 기록 (PC-405 A)
+    MEDIA_USAGE_NOT_ALLOWED(HttpStatus.CONFLICT),          // 계약이나 동의가 끝난 사진
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;
