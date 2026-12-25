@@ -222,6 +222,11 @@ def diff(pa, pb, mode):
             info.append('다음 번호만 다른 표(판정에 넣지 않음): ' + ', '.join('%s %s→%s' % (t, x[t], y.get(t)) for t in n[:8]))
     if a['note']['server']['server'][:4] != b['note']['server']['server'][:4]:
         info.append('서버 설정이 다름(판정에 넣지 않음): %s / %s' % (a['note']['server']['server'], b['note']['server']['server']))
+    grants = [s for s in info if s.startswith('권한 ')]
+    if len(grants) > 12:   # 되살린 DB에는 표마다의 권한이 없어 모두 새로 생긴다. 로그 표와 재고 원장만 보여 주고 나머지는 수만
+        logs = ('INV_STOCK_LEDGER', 'SYS_PII_ACCESS_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_DATA_CHANGE_LOG')
+        show = [g for g in grants if any(' ' + t in g for t in logs)]
+        info = [s for s in info if s not in grants] + show + ['권한 그 밖에 %d개' % (len(grants) - len(show))]
     for s in info:
         print('  참고 ' + s)
     for s in bad:
