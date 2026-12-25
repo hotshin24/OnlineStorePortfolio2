@@ -395,6 +395,9 @@ TYPES = [
  # 2026-12-25 NS-126 A: 관리자가 확정한 반품 사유가 신청한 사유와 다를 때 (대기-53 A의 고객 통지 이력)
  ('CLM_REASON_CHANGED', '반품 사유 변경 안내', 'Return Reason Changed Notice', '2차', 'N', (_AT, _L), '', 4, None, '신청자 (회원·비회원 주문자·선물 받는 사람)', 'CLM_CLAIM', '',
   '`CLM_REASON_CHANGED:{클레임 상품 ID}:{상태 이력 ID}`', '클레임 대기-53 A, NS-126 A (이의가 있어도 환불 기한을 늦추지 않음)'),
+ # 2026-12-25 본인인증을 못 하는 비회원의 요구로 더함 (고객센터 CL-229 A, 3차). 번호 106087
+ ('CLM_PRIVACY_REQUEST_RECEIVED', '개인정보 요구 접수 확인 (본인이 아니면 알림)', 'Privacy Request Received Notice', '3차', 'N', (_S, _E), '', 2, None, '주문이나 문의에 적힌 연락처의 주인. 요구에 새로 적은 연락처로는 보내지 않는다', 'CLM_INQUIRY', '',
+  '`CLM_PRIVACY_REQUEST_RECEIVED:{문의 ID}:{채널}`', '고객센터 CL-229 A (본인인증을 못 한 요구만. 문자와 이메일에 모두 보내고 대체 발송이 아니다. 무엇을 요구했는지와 개인정보는 적지 않는다)'),
 ]
 # 2026-12-06 법률 검토로 끝에 더한 알림 종류 (CODE_ID 늦은 값, ntf/cmm.py가 정책 그룹 값 뒤에 번호를 매김)
 LATE_TYPES = ['MBR_AD_CONSENT_RECONFIRM', 'MBR_PRIVACY_USAGE_NOTICE', 'SYS_PII_BREACH_NOTICE']
@@ -423,7 +426,7 @@ def retain_label(v):
     return f'{v}개월 (전자상거래법 시행령 6조)'
 assert len({x[0] for x in TYPES}) == len(TYPES)
 # 채널을 대체 순서가 아니라 "보낼 수 있는 채널"로 읽는 종류: 인증번호 행의 전달 채널 하나로만 보내고 대체하지 않는다 (시스템 SY-47 A, SY-49 A)
-NO_FALLBACK = {'SYS_VERIFICATION_CODE': '인증번호 행의 전달 채널 하나', 'CLM_RIGHTS_ACTION_NOTICE': '신청인이 고른 결과 통지 수단 하나 (고객센터 CL-89 A, NT-46 A)', 'MBR_PASSWORD_RESET_LINK': '이메일 하나 (NT-57 A)'}
+NO_FALLBACK = {'CLM_PRIVACY_REQUEST_RECEIVED': '적힌 연락처 모두에 하나씩 (고객센터 CL-229 A)', 'SYS_VERIFICATION_CODE': '인증번호 행의 전달 채널 하나', 'CLM_RIGHTS_ACTION_NOTICE': '신청인이 고른 결과 통지 수단 하나 (고객센터 CL-89 A, NT-46 A)', 'MBR_PASSWORD_RESET_LINK': '이메일 하나 (NT-57 A)'}
 def channel_label(x, names=None):
     ch = [names[c] if names else c for c in x[5]]
     return (', '.join(ch) + f' (대체 없음, {NO_FALLBACK[x[0]]})') if x[0] in NO_FALLBACK else ' → '.join(ch)

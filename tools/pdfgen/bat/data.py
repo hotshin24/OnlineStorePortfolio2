@@ -395,6 +395,8 @@ JOBS = [
  ('MBR_PRODUCT_NOTIFICATION_SEND', '재입고·발매 알림 보내기 (신청 순, 입고 수량 × 배수까지)', 'MBR', _M, '5분마다', 5, 10, 5, 'N', 0, None, None, '상품 R-5 B, 회원 C-249 A, C-402 A'),
  ('MBR_PRODUCT_NOTIFICATION_PURGE', '상품 알림 신청 정리 (보낸 뒤 30일, 보내지 않은 신청의 기한)', 'MBR', _M, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, '상품 R-1 B, R-3 B, 회원 C-249 A, C-402 A'),
  ('MBR_PREFERENCE_CALCULATE', '회원 취향 점수 다시 계산 (개인화를 켠 회원, 구매 이력에서 처음부터)', 'MBR', _M, '매일 03:20', 1440, 60, 10, 'Y', 0, None, None, '회원 C-404 B, IM-1572 A'),
+ ('MBR_TAG_APPLY', '회원 태그 붙이기와 떼기 (조건 맞음, 벗어남, 기한, 뗀 뒤 보관 기간)', 'MBR', _M, '매일 03:40', 1440, 60, 10, 'Y', 0, None, None, '회원 C-401 A'),
+ ('PRD_FUNCTIONAL_CLAIM_EXPIRE', '기한이 지난 성적서의 기능성 표시 내림, 끝나기 전 알림', 'PRD', _M, '매일 00:15', 1440, 30, 10, 'Y', 0, None, None, '상품 PC-401 A'),
  ('ORD_CART_PURGE', '오래된 장바구니 정리', 'ORD', _D, '매일 04:05', 1440, 30, 10, 'Y', 0, None, None, '주문 2-4 A, OC-123, OC-251 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
@@ -419,7 +421,7 @@ JOB_PHASE['ORD_CART_PURGE'] = '2차'  # 2026-12-25: 장바구니 (V275, 17번)
 # 위 줄들은 결정 때 모두 "2차"로 적었다. 클레임·프로모션 쿠폰·결제 이체·배송 사고 작업은 2차 그대로. 미확인 물품 감시는 창고 입고(4차)를 읽어 4차.
 JOB_PHASE.update({c: '3차' for c in ('PRM_REVIEW_HELPFUL_APPLY', 'PRM_REVIEW_TEMP_MEASURE_MONITOR')})
 JOB_PHASE.update({c: '3차' for c in JOB_PHASE if c.startswith(('PRM_DISPLAY_', 'PRM_REVIEW_', 'CLM_INQUIRY_'))})
-JOB_PHASE.update({c: '3차' for c in ('MBR_PRODUCT_NOTIFICATION_SEND', 'MBR_PRODUCT_NOTIFICATION_PURGE', 'MBR_PREFERENCE_CALCULATE')})
+JOB_PHASE.update({c: '3차' for c in ('MBR_PRODUCT_NOTIFICATION_SEND', 'MBR_PRODUCT_NOTIFICATION_PURGE', 'MBR_PREFERENCE_CALCULATE', 'MBR_TAG_APPLY', 'PRD_FUNCTIONAL_CLAIM_EXPIRE')})
 JOB_PHASE.update({c: '4차' for c in JOB_PHASE if c.startswith('SCM_')})
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
 assert len(JOBS_P1) == 52, len(JOBS_P1)  # 2026-12-25 저장 용량 하루 기록 +1, 2026-12-24 AI 기록 보관 정리 +1, 2026-12-20 IM-929 A로 +1, BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1, BT-79로 +1
