@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
 import { MemoField, SelectField } from "../../components/ui/DialogParts";
 import { FormDialog } from "../../components/ui/FormDialog";
-import { INQUIRY_CLOSE_REASON } from "../../config/codes";
+import { INQUIRY_ABUSE_REASON, INQUIRY_CLOSE_REASON } from "../../config/codes";
 import type { AccessReason } from "../../lib/accessReason";
 import { errorText } from "../../lib/errors";
 import { dateTime } from "../../lib/format";
@@ -87,6 +87,37 @@ export function DeleteFileDialog(p: Props & { id: number; no: number }) {
     <FormDialog id="inquiry-delete-file" title={`사진 ${p.no} 지우기`} okText="되돌릴 수 없게 지우기" ok={sure} busy={m.isPending} error={m.error} onClose={p.onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>신분증처럼 받지 않는 서류만 지웁니다. 지웠다는 안내가 고객에게 보입니다.</p>
       <label className={form.check}><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />파일을 되돌릴 수 없다는 것을 확인했습니다</label>
+    </FormDialog>
+  );
+}
+
+/** 악성 표시: 고객이 쓴 글 하나를 고른다. 만족도는 이 창에 보이지 않는다 (낮은 만족도로 표시하지 않게) */
+export function AbuseMarkDialog(p: Props) {
+  const list = p.d.messages.filter((m) => m.writer === "CUSTOMER" && !m.hiddenAt);
+  const [message, setMessage] = useState<number | null>(null);
+  const [why, setWhy] = useState("");
+  const [detail, setDetail] = useState("");
+  const m = useCall(p, "abuse", { messageId: message, reason: why, detail: detail.trim() || null });
+  return (
+    <FormDialog id="inquiry-abuse" title="악성 표시" okText="표시" ok={message !== null && why !== "" && (why !== "OTHER" || detail.trim() !== "")} busy={m.isPending} error={m.error} onClose={p.onClose} onSubmit={() => m.mutate(undefined)}>
+      <fieldset className={form.fieldset}>
+        <legend className={form.legend}>어느 글 때문인가요</legend>
+        <div className={styles.checkList}>{list.map((x) => <label key={x.messageId} className={form.check}><input type="radio" name="abuse-message" checked={message === x.messageId} onChange={() => setMessage(x.messageId)} />{dateTime(x.sentAt)} · {(x.body ?? "사진만 보냄").slice(0, 60)}</label>)}</div>
+      </fieldset>
+      <SelectField label="까닭 (필수)" value={why} onChange={setWhy} empty="고르세요" list={INQUIRY_ABUSE_REASON} />
+      <MemoField label={why === "OTHER" ? "자세한 글 (필수)" : "자세한 글"} value={detail} onChange={setDetail} maxLength={167} />
+      <p className={form.small}>이 문의에만 남는 표시입니다. 고객에게 보이지 않고, 회원의 이용을 막지 않습니다. 불만을 말한 것은 까닭이 되지 않습니다.</p>
+    </FormDialog>
+  );
+}
+
+export function AbuseUnmarkDialog(p: Props) {
+  const [why, setWhy] = useState("");
+  const m = useCall(p, "abuse/remove", { reason: why.trim() });
+  return (
+    <FormDialog id="inquiry-abuse-remove" title="악성 표시 거두기" okText="거두기" ok={why.trim() !== ""} busy={m.isPending} error={m.error} onClose={p.onClose} onSubmit={() => m.mutate(undefined)}>
+      <MemoField label="까닭 (필수)" value={why} onChange={setWhy} maxLength={167} />
+      <p className={form.small}>표시했던 것과 거둔 것이 모두 기록에 남습니다.</p>
     </FormDialog>
   );
 }

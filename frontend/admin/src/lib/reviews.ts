@@ -5,7 +5,7 @@ import { fetchPrivateImage } from "./privateImage";
 import { useSafeAction } from "./useSafeAction";
 
 // 관리자 상품평 API (22번, 예시 docs/db/2-4차구현/18번_상품평/04_관리자_응답예시.md, 18번).
-// 신고 수·할 수 있는 처리·아직 숨김인 까닭은 서버 값만 쓴다. 판매자 답글·영상·적립금은 꺼 둔 기능이라 자리도 두지 않는다(12-25 07:35 승인).
+// 신고 수·할 수 있는 처리·아직 숨김인 까닭은 서버 값만 쓴다. 영상·적립금은 꺼 둔 기능이라 자리도 두지 않는다(12-25 07:35 승인). 판매자 답글은 PM-431 A(12-25 11:57)로 열었다.
 // 상세와 처리, 사진 한 장까지 모두 열람 사유 머리글이 필요하다. 가린 사진도 주소가 아니라 요청으로 읽는다.
 
 export type ReviewRow = {
@@ -36,8 +36,11 @@ export type RightsRequest = {
   applicantNotifiedAt: string | null; writerNotifiedAt: string | null;
 };
 export type Helpful = { count: number; excludedCount: number; filterEnabled: boolean; excluded: { memberNo: string; at: string; reason: string; restorable: boolean; restoredAt: string | null }[] };
-export type ReviewAction = { action: "HIDE" | "REPUBLISH" | "DELETE" | "REPORT_PROCESS" | "OBJECTION_JUDGE" | "PHOTO_HIDE" | "RIGHTS_START" | "RIGHTS_JUDGE" | "PRESERVED_VIEW"; allowed: boolean; reason: string | null; message: string | null };
+export type ReviewAction = { action: "HIDE" | "REPUBLISH" | "DELETE" | "REPORT_PROCESS" | "OBJECTION_JUDGE" | "PHOTO_HIDE" | "RIGHTS_START" | "RIGHTS_JUDGE" | "PRESERVED_VIEW" | "REPLY_WRITE" | "REPLY_REMOVE" | "REPLY_REPORT_DISMISS"; allowed: boolean; reason: string | null; message: string | null };
+/** hiddenAt: 신고가 쌓여 임시로 숨긴 때 (답글-숨김 조건부 B, 12-25 12:20). 이 칸은 화면의 제안이고 서버에 아직 없다 */
+export type SellerReply = { text: string; writerName: string | null; repliedAt: string; editedAt: string | null; hiddenAt?: string | null };
 export type ReviewDetail = {
+  sellerReply: SellerReply | null; replyHistory: { at: string; adminName: string | null; beforeText?: string | null; afterText?: string | null; reason: string | null }[];
   reviewId: number; rowVersion: number; status: string;
   product: { styleId: number; styleNo: string; productName: string; colorName: string; sizeName: string | null };
   order: { orderNo: string; orderItemNo: string; deliveredAt: string | null; remainingQty: number } | null;
@@ -61,7 +64,7 @@ export const publicPhotoSrc = (reviewId: number, mediaId: number) => `/api/revie
 /** 가린 사진 한 장. 볼 때마다 접속 기록이 남는다 */
 export const fetchPhoto = (reviewId: number, mediaId: number, reason: AccessReason) => fetchPrivateImage(`${BASE}/${reviewId}/media/${mediaId}`, reason);
 /** 상품평 처리: 모두 상세와 같은 모양을 돌려준다. 그래서 화면이 고른 열람 사유도 함께 보낸다 */
-export const reviewCall = (id: number, path: string, body: Record<string, unknown>, reason: AccessReason) => adminCall<ReviewDetail>(`${BASE}/${id}/${path}`, { method: "POST", headers: reasonHeaders(reason), body: JSON.stringify(body) });
+export const reviewCall = (id: number, path: string, body: Record<string, unknown>, reason: AccessReason, method: "POST" | "PUT" = "POST") => adminCall<ReviewDetail>(`${BASE}/${id}/${path}`, { method, headers: reasonHeaders(reason), body: JSON.stringify(body) });
 
 /** 사진을 보이는 방법. open: 게시 중이라 바로, ask: 가렸거나 고객이 뺀 것이라 [보기]를 눌러야(PM-434 A, PM-436 A), none: 볼 수 없음 */
 export function photoView(d: ReviewDetail, p: ReviewPhoto): "open" | "ask" | "none" {
@@ -80,7 +83,9 @@ export function resultText(done: string, r: ReviewDetail): string {
   if (r.status !== "HIDDEN" || r.remainingHoldReasons.length === 0) return done;
   return `${done} 다른 사유가 남아 있어 아직 숨김입니다: ${r.remainingHoldReasons.map((x) => (x === "OBJECTION_PENDING" ? "이의 심사" : label(REVIEW_HIDDEN_REASON, x))).join(", ")}`;
 }
-/** 처리 전 신고를 대상(글, 사진마다, 답글)으로 묶음. 답글은 처리 방법이 정해지지 않아 뺌 */
+/** 답글에 온 처리 전 신고. 상품평의 신고와 섞지 않는다 */
+export const replyReports = (d: ReviewDetail) => d.reports.filter((r) => r.target === "SELLER_REPLY" && r.result === "PENDING");
+/** 처리 전 신고를 대상(글, 사진마다, 답글)으로 묶음. 답글의 신고는 답글 구역에서 따로 처리한다 */
 export function pendingTargets(d: ReviewDetail): (Target & { key: string; reports: ReviewReport[] })[] {
   const m = new Map<string, Target & { key: string; reports: ReviewReport[] }>();
   for (const r of d.reports) {
@@ -92,6 +97,6 @@ export function pendingTargets(d: ReviewDetail): (Target & { key: string; report
   return [...m.values()];
 }
 
-export const targetName = (t: Target, d: ReviewDetail) => (t.target === "BODY" ? "글" : `사진 ${d.photos.findIndex((p) => p.mediaId === t.mediaId) + 1 || `#${t.mediaId}`}`);
+export const targetName = (t: Target, d: ReviewDetail) => (t.target === "BODY" ? "글" : t.target === "SELLER_REPLY" ? "답글" : `사진 ${d.photos.findIndex((p) => p.mediaId === t.mediaId) + 1 || `#${t.mediaId}`}`);
 
 export const rightsTarget = (x: RightsRequest, d: ReviewDetail) => (x.mediaId === null ? "상품평 전체" : `사진 ${d.photos.findIndex((p) => p.mediaId === x.mediaId) + 1}`);

@@ -12,9 +12,10 @@ import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { date, dateTime, num } from "../../lib/format";
-import { fetchReview, photoView, reviewCall, rightsTarget, targetName, useReviewAction, type ReviewAction, type ReviewPhoto, type ReviewReport } from "../../lib/reviews";
+import { fetchReview, photoView, replyReports, reviewCall, rightsTarget, targetName, useReviewAction, type ReviewAction, type ReviewPhoto, type ReviewReport } from "../../lib/reviews";
 import { can, useMe } from "../../lib/session";
 import { HelpfulDialog, HideDialog, ObjectionDialog, PhotoDialog, ReportDialog, RepublishDialog, RightsJudgeDialog, RightsNotifiedDialog, RightsStartDialog } from "./ReviewDialogs";
+import { ReplyDialog, ReplyDismissDialog, ReplyRemoveDialog } from "./ReplyDialogs";
 import { ReviewPhotoImage } from "./ReviewPhotoImage";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -22,7 +23,7 @@ import table from "../../components/ui/Table.module.css";
 import own from "./Reviews.module.css";
 
 // 상품평 상세 (22번, 태그 트리 01 3-5). 단추와 막힌 까닭은 서버의 actions대로. 권한이 없는 처리는 단추를 보이지 않는다(저장할 때 서버가 다시 검사).
-type Open = { k: "hide" | "delete" | "republish" | "report" | "rights" | "judge" } | { k: "notified"; id: number } | { k: "helpful"; memberNo: string | null } | { k: "objection"; id: number } | { k: "photo"; id: number } | { k: "view"; id: number } | null;
+type Open = { k: "hide" | "delete" | "republish" | "report" | "rights" | "judge" | "reply" | "replyRemove" | "replyDismiss" } | { k: "notified"; id: number } | { k: "helpful"; memberNo: string | null } | { k: "objection"; id: number } | { k: "photo"; id: number } | { k: "view"; id: number } | null;
 
 export function ReviewDetailPage() {
   const { reviewId = "" } = useParams();
@@ -80,7 +81,8 @@ export function ReviewDetailPage() {
   const mod = open?.k === "objection" ? d.moderations.find((x) => x.moderationId === open.id) : undefined;
   const photo = open?.k === "photo" ? d.photos.find((x) => x.mediaId === open.id) : undefined;
 
-  const reports = d.reports.filter((r) => r.target !== "SELLER_REPLY");   // 판매자 답글은 아직 열지 않음
+  const reports = d.reports.filter((r) => r.target !== "SELLER_REPLY");   // 답글의 신고는 답글 구역에만
+  const replyAll = d.reports.filter((r) => r.target === "SELLER_REPLY"), replyReported = replyReports(d);
   const [current, before] = [reports.filter((r) => !r.beforeLastEdit), reports.filter((r) => r.beforeLastEdit)];
   const reportTable = (list: ReviewReport[], name: string) => (
     <div className={table.wrap} tabIndex={0} role="region" aria-label={name}>
@@ -161,12 +163,38 @@ export function ReviewDetailPage() {
           )}
         </SectionCard>
 
+        <div id="reply">
+          <SectionCard title="판매자 답글" tools={<>{button("REPLY_WRITE", d.sellerReply ? "답글 고치기" : "답글 쓰기", () => setOpen({ k: "reply" }))}{d.sellerReply && button("REPLY_REMOVE", "답글 내리기", () => setOpen({ k: "replyRemove" }))}{replyReported.length > 0 && button("REPLY_REPORT_DISMISS", d.sellerReply?.hiddenAt ? "신고 기각하고 다시 보이기" : "답글 신고 기각", () => setOpen({ k: "replyDismiss" }))}</>}>
+            {why([["REPLY_WRITE", d.sellerReply ? "답글 고치기" : "답글 쓰기"], ...(d.sellerReply ? [["REPLY_REMOVE", "답글 내리기"] as [ReviewAction["action"], string]] : []), ...(replyReported.length > 0 ? [["REPLY_REPORT_DISMISS", "답글 신고 기각"] as [ReviewAction["action"], string]] : [])])}
+            {d.sellerReply?.hiddenAt && <p className={form.alert}>임시로 숨김 · 심사 대기. 신고가 쌓여 {dateTime(d.sellerReply.hiddenAt)}부터 고객에게 보이지 않습니다. 고객의 상품평은 그대로 보입니다.</p>}
+            {replyReported.length > 0 && <p className={form.notice}>답글에 처리할 신고 {num(replyReported.length)}건이 있습니다. 답글을 고치거나 내리면 신고를 인정한 것이고, 답글에 문제가 없으면 기각합니다. 고객의 상품평에는 영향이 없습니다.</p>}
+            {!d.sellerReply ? <p className={styles.muted}>답글이 없습니다.</p> : (
+              <>
+                <p className={own.text}>{d.sellerReply.text}</p>
+                <InfoList rows={[["쓴 사람", `${d.sellerReply.writerName ?? "-"} · ${dateTime(d.sellerReply.repliedAt)}`], ...(d.sellerReply.editedAt ? [["마지막으로 고친 때", dateTime(d.sellerReply.editedAt)] as [string, ReactNode]] : [])]} />
+              </>
+            )}
+            {replyAll.length > 0 && reportTable(replyAll, "답글에 온 신고")}
+            {d.replyHistory.length > 0 && (
+              <details className={styles.gapTop}>
+                <summary className={form.small}>답글을 쓰고 고친 이력 {d.replyHistory.length}건</summary>
+                <div className={table.wrap} tabIndex={0} role="region" aria-label="답글을 쓰고 고친 이력">
+                  <table className={table.table}>
+                    <thead><tr><th>때</th><th>누가</th><th>한 일</th><th>앞의 글</th><th>까닭</th></tr></thead>
+                    <tbody>{d.replyHistory.map((h, n) => <tr key={n}><td className={table.nowrap}>{dateTime(h.at)}</td><td className={table.nowrap}>{h.adminName ?? "-"}</td><td className={table.nowrap}>{!h.beforeText ? "씀" : h.afterText ? "고침" : "내림"}</td><td>{h.beforeText ? <p className={own.text}>{h.beforeText}</p> : "-"}</td><td>{h.reason ?? "-"}</td></tr>)}</tbody>
+                  </table>
+                </div>
+              </details>
+            )}
+          </SectionCard>
+        </div>
+
         <div id="reports">
           <SectionCard title="신고" tools={button("REPORT_PROCESS", "신고 처리", () => setOpen({ k: "report" }))}>
             {why([["REPORT_PROCESS", "신고 처리"]])}
             {d.priorityReview && <p className={form.notice}>글을 고친 뒤에도 신고가 이어졌습니다. 먼저 심사하세요.</p>}
             {reports.length > 0 && <p className={form.small}>자동 숨김에 센 회원 {num(d.countedMembers)}명</p>}
-            {d.reports.length === 0 && <p className={styles.muted}>신고가 없습니다.</p>}
+            {reports.length === 0 && <p className={styles.muted}>신고가 없습니다.</p>}
             {current.length > 0 && reportTable(current, "지금 글과 사진의 신고")}
             {before.length > 0 && (
               <details className={styles.gapTop}>
@@ -268,6 +296,9 @@ export function ReviewDetailPage() {
       {(open?.k === "hide" || open?.k === "delete") && <HideDialog d={d} reason={reason!} kind={open.k} onClose={close} onDone={done} />}
       {photo && <HideDialog d={d} reason={reason!} kind="photo" photo={photo} onClose={close} onDone={done} />}
       {open?.k === "republish" && <RepublishDialog d={d} reason={reason!} onClose={close} onDone={done} />}
+      {open?.k === "reply" && <ReplyDialog d={d} reason={reason!} onClose={close} onDone={done} />}
+      {open?.k === "replyRemove" && <ReplyRemoveDialog d={d} reason={reason!} onClose={close} onDone={done} />}
+      {open?.k === "replyDismiss" && <ReplyDismissDialog d={d} reason={reason!} onClose={close} onDone={done} />}
       {open?.k === "report" && <ReportDialog d={d} reason={reason!} onClose={close} onDone={done} />}
       {mod && <ObjectionDialog d={d} reason={reason!} mod={mod} onClose={close} onDone={done} />}
       {open?.k === "rights" && <RightsStartDialog d={d} reason={reason!} onClose={close} onDone={done} />}

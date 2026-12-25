@@ -7,7 +7,7 @@ import { ADMIN, adminSession, json } from "./lib";
 const ALL = ["CLM_INQUIRY", "CLM_PRODUCT_QNA", "CLM_FAQ"].flatMap((m) => [`${m}:READ`, `${m}:WRITE`]).concat("MBR_MEMBER:READ", "ORD_ORDER:READ");
 const READ = ALL.filter((x) => x.endsWith(":READ"));
 const acts = (names: string[], over: Record<string, string> = {}) => names.map((action) => ({ action, allowed: !over[action], reason: over[action] ?? null, message: over[action] === "STATE" ? "지금 상태에서는 할 수 없습니다." : over[action] ? "이 처리를 할 권한이 없습니다." : null }));
-const NAMES = ["ASSIGN", "ANSWER", "ASK_BACK", "MEMO", "CLOSE", "AUTO_CLOSE_HOLD", "HIDE_MESSAGE", "DELETE_FILE"];
+const NAMES = ["ASSIGN", "ANSWER", "ASK_BACK", "MEMO", "CLOSE", "AUTO_CLOSE_HOLD", "HIDE_MESSAGE", "DELETE_FILE", "ABUSE_MARK", "ABUSE_UNMARK"];
 const msg = (messageId: number, writer: string, body: string | null, o = {}) => ({ messageId, writer, body, event: null, eventDetail: null, correctedMessageId: null, sentAt: "2026-12-25T09:00:00", photos: [], memo: false, adminName: writer === "AGENT" ? "장고객" : null, customerReadAt: null, hiddenAt: null, hiddenReason: null, hideable: writer !== "SYSTEM", ...o });
 const row = { inquiryId: 7, inquiryNo: "Q20261225-ABC234", kind: "GENERAL", type: "DELIVERY_SHORTAGE_DAMAGE", title: "소매가 뜯어져 왔어요", status: "IN_PROGRESS", receivedAt: "2026-12-25T09:00:00", dueAt: "2026-12-28T18:00:00", lastMessageAt: "2026-12-25T09:00:00", lastMessageWriter: "CUSTOMER", memberNo: "M0000000001", orderNo: "20261209-EC9BUU", assignedAdminName: null, autoCloseHeld: false, overdue: true };
 const detail = {
@@ -27,11 +27,12 @@ async function setup(page: Page, perms = ALL, now: () => object = () => detail, 
   await adminSession(page, perms);
   await page.addInitScript(() => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "CUSTOMER_INQUIRY", desc: "" })));
   await page.route(/\/api\/admin\/(inquiries|product-questions|faqs)/, async (r) => {
-    const q = r.request(), url = new URL(q.url()), path = url.pathname.replace("/api/admin", ""), free = /counts|assignees|faqs/.test(path) || path === "/product-questions";
+    const q = r.request(), url = new URL(q.url()), path = url.pathname.replace("/api/admin", ""), free = /counts|assignees|faqs|satisfaction/.test(path) || path === "/product-questions";
     if (!free && !(await q.headerValue("x-access-reason"))) return json(r, { code: "ACCESS_REASON_REQUIRED", detail: "사유 없음" }, 400);
     if (q.method() === "GET") {
       reads.push(path + url.search);
       if (path === "/inquiries/counts") return json(r, { unassigned: 3, mine: 5, overdue: 1, open: 12 });
+      if (path === "/inquiries/satisfaction") return json(r, [{ month: "2026-12", closedCnt: 40, ratedCnt: 3, responsePercent: 7.5, averageScore: 4.3, smallSample: true }, { month: "2026-11", closedCnt: 0, ratedCnt: 0, responsePercent: null, averageScore: null, smallSample: true }]);
       if (path === "/inquiries/assignees") return json(r, [{ adminUserId: 1, name: "시험" }, { adminUserId: 9, name: "장고객" }]);
       if (path.includes("/attachments/")) return r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
       return json(r, path === "/inquiries" ? { page: 1, size: 50, totalCnt: 1, items: [row] } : path === "/product-questions" ? { page: 1, size: 50, totalCnt: 1, items: [question] } : path === "/faqs" ? faqs() : path.startsWith("/product") ? (now() === detail ? qDetail : now()) : now());
@@ -66,6 +67,33 @@ test("목록: 처음에는 답할 문의만, 보기와 번호 찾기가 서버 �
   await page.getByRole("textbox", { name: "주문번호" }).fill("20261209-EC9BUU");
   await btn(page, "검색").click();
   await expect.poll(() => reads.filter((x) => x.startsWith("/inquiries?")).map((x) => x.split("?")[1])).toEqual(["openOnly=true", "openOnly=true&unassigned=true", "orderNo=20261209-EC9BUU&unassigned=true"]);
+});
+
+test("악성 표시: 고객의 글 하나와 까닭을 고르고, 창에 만족도를 보이지 않는다", async ({ page }) => {
+  let d: object = { ...detail, status: "CLOSED", satisfaction: { score: 1, comment: "답이 늦었어요 <b>", submittedAt: "2026-12-25T11:00:00", until: null } };
+  const { sent } = await setup(page, ALL, () => d, () => { d = { ...detail, abuse: { messageId: 1, reason: "INSULT", detail: null, markedByName: "시험", markedAt: "2026-12-25T12:00:00" } }; return undefined; });
+  await go(page, "/inquiries/7");
+  await expect(page.getByText("1점 (5점 가운데)")).toBeVisible();
+  await expect(page.getByText("답이 늦었어요 <b>")).toBeVisible();
+  await btn(page, "악성 표시").click();
+  await expect(dialog(page)).not.toContainText("만족도");
+  await expect(dialog(page).getByRole("radio")).toHaveCount(1);
+  await dialog(page).getByRole("radio").check();
+  await pick(page, "까닭 (필수)", "욕설·비방");
+  await dialog(page).getByRole("button", { name: "표시", exact: true }).click();
+  await expect(btn(page, "악성 표시 거두기")).toBeVisible();
+  expect(sent).toEqual([{ method: "POST", path: "/inquiries/7/abuse", body: { messageId: 1, reason: "INSULT", detail: null, rowVersion: 3 } }]);
+});
+
+test("상담 만족도: 달마다 평균, 평가 건수, 응답률을 서버의 값으로, 표본이 적으면 따로 알린다", async ({ page }) => {
+  await setup(page);
+  await go(page, "/inquiry-satisfaction");
+  const r = page.getByRole("row", { name: /2026-12/ });
+  await expect(r).toContainText("4.3점");
+  await expect(r).toContainText("평가가 적어");
+  await expect(r).toContainText("7.5%");
+  await expect(page.getByRole("row", { name: /2026-11/ })).toContainText("평가 없음");
+  await expect(page.getByText(/장고객|상담원별/)).toHaveCount(0);
 });
 
 test("권한: 자주 묻는 질문만 볼 수 있으면 메뉴는 그 탭으로 열리고, 문의는 주소로도 열리지 않는다", async ({ page }) => {
@@ -234,7 +262,7 @@ test("자주 묻는 질문: 새로 쓰고, 고칠 때 남이 먼저 고쳤으면
 });
 
 for (const [name, path, open] of [
-  ["문의 목록", "/inquiries", null], ["문의 상세", "/inquiries/7", null], ["문의 끝내기 창", "/inquiries/7", "문의 끝내기"], ["상품 Q&A", "/product-questions?id=21", null], ["자주 묻는 질문", "/faqs?id=31", null],
+  ["문의 목록", "/inquiries", null], ["문의 상세", "/inquiries/7", null], ["문의 끝내기 창", "/inquiries/7", "문의 끝내기"], ["상품 Q&A", "/product-questions?id=21", null], ["자주 묻는 질문", "/faqs?id=31", null], ["상담 만족도", "/inquiry-satisfaction", null], ["악성 표시 창", "/inquiries/7", "악성 표시"],
 ] as const) {
   test(`접근성과 폭: ${name}에 위반이 없고 쪽이 옆으로 넘치지 않는다`, async ({ page }, info) => {
     await setup(page);

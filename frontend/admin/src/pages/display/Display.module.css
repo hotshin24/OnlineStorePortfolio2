@@ -152,10 +152,15 @@
 }
 
 .place {
-  display: block;
-  width: 100%;
+  position: relative;
   max-width: 420px;
-  padding: 0;
+}
+
+/* 사진 전체를 덮는 단추. 누른 곳이 점의 자리가 된다 */
+.place button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   background: none;
   border: 1px solid var(--c-line);
   cursor: crosshair;

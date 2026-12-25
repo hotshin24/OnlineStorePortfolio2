@@ -33,7 +33,7 @@ export function ReviewListPage({ mode }: { mode: Mode }) {
   const no = (r: ReviewRow, hash = "") => <Link to={`/reviews/${r.reviewId}${hash}`}>{r.reviewId}</Link>;
   const product = (r: ReviewRow) => <>{r.productName}<div className={styles.muted}>{r.styleNo} · {r.colorName}{r.sizeName && ` / ${r.sizeName}`}</div></>;
   const state = (r: ReviewRow) => <><span className={table.badge}>{label(REVIEW_STATUS, r.status)}</span>{r.hiddenReason && <div className={styles.muted}>{label(REVIEW_HIDDEN_REASON, r.hiddenReason)}</div>}</>;
-  const reporters = (r: ReviewRow) => [["글", r.openReports.body], ["사진", r.openReports.media]].filter(([, n]) => Number(n) > 0).map(([t, n]) => `${t} ${n}명`).join(" · ");
+  const reporters = (r: ReviewRow) => [["글", r.openReports.body], ["사진", r.openReports.media], ["답글", r.openReports.sellerReply]].filter(([, n]) => Number(n) > 0).map(([t, n]) => `${t} ${n}명`).join(" · ");
   const heads: Record<Mode, string[]> = {
     all: ["작성 일시", "번호", "상품", "별점", "본문", "사진", "신고한 회원", "상태"],
     reports: ["가장 오래된 신고", "번호", "상품", "본문", "신고한 회원", "상태"],
@@ -55,7 +55,7 @@ export function ReviewListPage({ mode }: { mode: Mode }) {
     ) : mode === "reports" ? (
       <>
         <td className={table.nowrap}>{shortDateTime(r.openReports.oldestAt)}</td>
-        <td className={table.nowrap}>{no(r, "#reports")}</td>
+        <td className={table.nowrap}>{no(r, r.openReports.sellerReply > 0 && r.openReports.body + r.openReports.media === 0 ? "#reply" : "#reports")}</td>
         <td>{product(r)}</td>
         <td>{r.bodyPreview ?? "-"}</td>
         <td className={table.nowrap}>{reporters(r)}</td>

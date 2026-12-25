@@ -5,7 +5,7 @@ import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
 import { InfoList } from "../../components/ui/InfoList";
 import { Loading } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
-import { INQUIRY_CLOSE_REASON, INQUIRY_KIND, INQUIRY_STATUS, INQUIRY_TYPE, INQUIRY_WRITER, label, REQUEST_CHANNEL, SALES_CHANNEL } from "../../config/codes";
+import { INQUIRY_ABUSE_REASON, INQUIRY_CLOSE_REASON, INQUIRY_KIND, INQUIRY_STATUS, INQUIRY_TYPE, INQUIRY_WRITER, label, REQUEST_CHANNEL, SALES_CHANNEL } from "../../config/codes";
 import { actionOf } from "../../lib/actionView";
 import { reasonReady, useAccessReason, type AccessReason } from "../../lib/accessReason";
 import { isApiError } from "../../lib/api";
@@ -13,7 +13,7 @@ import { errorText } from "../../lib/errors";
 import { dateTime, num } from "../../lib/format";
 import { eventText, fetchInquiry, inquiryCall, useDetailAction, type InquiryDetail, type InquiryMessage } from "../../lib/inquiries";
 import { can, useMe } from "../../lib/session";
-import { AssignDialog, CloseDialog, DeleteFileDialog, HideMessageDialog, HoldDialog, PhotoDialog } from "./InquiryDialogs";
+import { AbuseMarkDialog, AbuseUnmarkDialog, AssignDialog, CloseDialog, DeleteFileDialog, HideMessageDialog, HoldDialog, PhotoDialog } from "./InquiryDialogs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -21,7 +21,7 @@ import own from "./Inquiries.module.css";
 
 // 1:1 문의 상세 (22번, 태그 트리 09 2-3, IM-1412 A: 답변 칸은 글 아래에 늘 둔다). 고객 글은 글자 그대로 보인다(HTML로 그리지 않음).
 const LISTS = ["inquiries", "inquiryCounts"];
-type Open = { k: "assign" | "close" | "hold" } | { k: "hide"; id: number } | { k: "photo" | "delete"; id: number; no: number } | null;
+type Open = { k: "assign" | "close" | "hold" | "abuse" | "abuseRemove" } | { k: "hide"; id: number } | { k: "photo" | "delete"; id: number; no: number } | null;
 
 export function InquiryDetailPage() {
   const { id = "" } = useParams();
@@ -33,7 +33,7 @@ export function InquiryDetailPage() {
     <>
       <Link to="/inquiries" className={styles.back}>← 문의 목록</Link>
       <div className={`${styles.head} ${styles.pageHead}`}>
-        <h1 className={styles.title}>{d ? <>{d.title} <span className={table.badge}>{label(INQUIRY_STATUS, d.status)}</span></> : "문의"}</h1>
+        <h1 className={styles.title}>{d ? <>{d.title} <span className={table.badge}>{label(INQUIRY_STATUS, d.status)}</span>{d.abuse && <> <span className={table.badgeStrong}>악성 표시</span></>}</> : "문의"}</h1>
         <AccessReasonBar />
       </div>
     </>
@@ -57,7 +57,7 @@ function Body({ d, queryKey, reason }: { d: InquiryDetail; queryKey: unknown[]; 
     setOpen(null);
   };
   const act = (n: string) => actionOf(d.actions, n);
-  const button = (n: string, text: ReactNode, k: "assign" | "close" | "hold") => act(n).shown && <button type="button" className={styles.toolSmall} disabled={!act(n).allowed} onClick={() => setOpen({ k })}>{text}</button>;
+  const button = (n: string, text: ReactNode, k: "assign" | "close" | "hold" | "abuse" | "abuseRemove") => act(n).shown && <button type="button" className={styles.toolSmall} disabled={!act(n).allowed} onClick={() => setOpen({ k })}>{text}</button>;
   const blocked = ["ASSIGN", "CLOSE", "AUTO_CLOSE_HOLD"].map((n) => act(n)).find((a) => a.shown && !a.allowed);
   const photos = d.messages.flatMap((m) => m.photos);
   const dialog = { d, queryKey, reason, onClose: () => setOpen(null) };
@@ -81,13 +81,15 @@ function Body({ d, queryKey, reason }: { d: InquiryDetail; queryKey: unknown[]; 
         </div>
         <div className={own.side}>
           <SectionCard title="처리" tools={<>{button("ASSIGN", d.assignedAdminUserId ? "담당 바꾸기" : "담당 정하기", "assign")}{button("CLOSE", "문의 끝내기", "close")}
-            {!d.autoCloseHoldReason ? button("AUTO_CLOSE_HOLD", "자동 종료 보류", "hold") : act("AUTO_CLOSE_HOLD").shown && <button type="button" className={styles.toolSmall} disabled={!act("AUTO_CLOSE_HOLD").allowed || release.isPending} onClick={() => release.mutate(undefined)}>보류 풀기</button>}</>}>
+            {!d.autoCloseHoldReason ? button("AUTO_CLOSE_HOLD", "자동 종료 보류", "hold") : act("AUTO_CLOSE_HOLD").shown && <button type="button" className={styles.toolSmall} disabled={!act("AUTO_CLOSE_HOLD").allowed || release.isPending} onClick={() => release.mutate(undefined)}>보류 풀기</button>}
+            {d.abuse ? button("ABUSE_UNMARK", "악성 표시 거두기", "abuseRemove") : button("ABUSE_MARK", "악성 표시", "abuse")}</>}>
             {blocked && <p className={form.small}>{blocked.why}</p>}
             <InfoList rows={[
               ["문의 번호", d.inquiryNo], ["유형", `${label(INQUIRY_TYPE, d.type)}${d.kind === "GENERAL" ? "" : ` · ${label(INQUIRY_KIND, d.kind)}`}`], ["접수", dateTime(d.receivedAt)], ["답변 목표", dateTime(d.dueAt)], ["첫 답변", d.firstRespondedAt ? dateTime(d.firstRespondedAt) : "아직 없음"],
               ["담당", d.assignedAdminName ? `${d.assignedAdminName}${d.assignedAt ? ` (${dateTime(d.assignedAt)})` : ""}` : "없음"],
               ...(d.closedAt ? [["끝난 때", `${dateTime(d.closedAt)}${d.closeReason ? ` · ${label(INQUIRY_CLOSE_REASON, d.closeReason)}` : ""}`] as [string, string]] : []),
               ...(d.autoCloseHoldReason ? [["자동 종료", `보류: ${d.autoCloseHoldReason}`] as [string, string]] : []),
+              ...(d.abuse ? [["악성 표시", <>{label(INQUIRY_ABUSE_REASON, d.abuse.reason)}{d.abuse.detail && ` · ${d.abuse.detail}`}<div className={styles.muted}><a href={`#message-${d.abuse.messageId}`}>그 글 보기</a> · {d.abuse.markedByName ?? "-"} · {dateTime(d.abuse.markedAt)}</div></>] as [string, ReactNode]] : []),
             ]} />
           </SectionCard>
           <SectionCard title="고객과 주문">
@@ -104,6 +106,12 @@ function Body({ d, queryKey, reason }: { d: InquiryDetail; queryKey: unknown[]; 
               </div>
             )}
           </SectionCard>
+          {d.satisfaction && (
+            <SectionCard title="상담 만족도">
+              {d.satisfaction.score != null ? <InfoList rows={[["점수", `${d.satisfaction.score}점 (5점 가운데)`], ["의견", d.satisfaction.comment ? <span className={own.text}>{d.satisfaction.comment}</span> : "없음"], ["남긴 때", dateTime(d.satisfaction.submittedAt)]]} />
+                : <p className={styles.muted}>{d.satisfaction.until ? `아직 남기지 않았습니다. ${dateTime(d.satisfaction.until)}까지 남길 수 있습니다.` : "남기지 않았습니다."}</p>}
+            </SectionCard>
+          )}
           <SectionCard title="이 회원의 다른 문의">
             {d.otherInquiries.length === 0 ? <p className={styles.muted}>없습니다.</p> : (
               <ul className={own.others}>{d.otherInquiries.map((x) => <li key={x.inquiryId}><Link to={`/inquiries/${x.inquiryId}`}>{x.title}</Link><span className={styles.muted}>{dateTime(x.receivedAt)} · {label(INQUIRY_STATUS, x.status)}</span></li>)}</ul>
@@ -118,6 +126,8 @@ function Body({ d, queryKey, reason }: { d: InquiryDetail; queryKey: unknown[]; 
       {open?.k === "assign" && <AssignDialog {...dialog} onDone={done("담당을 정했습니다.")} />}
       {open?.k === "close" && <CloseDialog {...dialog} onDone={done("문의를 끝냈습니다.")} />}
       {open?.k === "hold" && <HoldDialog {...dialog} onDone={done("자동 종료를 보류했습니다.")} />}
+      {open?.k === "abuse" && <AbuseMarkDialog {...dialog} onDone={done("악성 표시를 남겼습니다. 고객에게는 보이지 않습니다.")} />}
+      {open?.k === "abuseRemove" && <AbuseUnmarkDialog {...dialog} onDone={done("악성 표시를 거두었습니다.")} />}
       {open?.k === "hide" && <HideMessageDialog {...dialog} m={d.messages.find((x) => x.messageId === open.id)!} onDone={done("고객 화면에서 숨겼습니다.")} />}
       {open?.k === "photo" && <PhotoDialog {...dialog} id={open.id} no={open.no} />}
       {open?.k === "delete" && <DeleteFileDialog {...dialog} id={open.id} no={open.no} onDone={done("파일을 지웠습니다.")} />}

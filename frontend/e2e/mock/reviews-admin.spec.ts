@@ -11,7 +11,7 @@ const row = { reviewId: 7201, rowVersion: 4, styleId: 1016, styleNo: "MW26FWOP10
 let shown: string[] = [];   // 그림을 부른 사진
 const photo = (mediaId: number, o = {}) => ({ mediaId, width: 1500, height: 2000, status: "PUBLISHED", inspection: "PASSED", hiddenReason: null, hiddenAt: null, hiddenByAdminName: null, openReportMembers: 0, showBlockedReason: null, preserved: null, ...o });
 const report = (reportId: number, o = {}) => ({ reportId, target: "BODY", mediaId: null, reason: "UNRELATED", detail: null, reporterMemberNo: `M${reportId}`, reportedAt: "2026-12-25T21:03:11", beforeLastEdit: false, result: "PENDING", comment: null, falseReport: false, processedAt: null, processedByAdminName: null, moderationId: null, notCountedReason: null, ...o });
-const NAMES = ["HIDE", "REPUBLISH", "DELETE", "REPORT_PROCESS", "OBJECTION_JUDGE", "PHOTO_HIDE", "RIGHTS_START", "RIGHTS_JUDGE", "PRESERVED_VIEW"];
+const NAMES = ["HIDE", "REPUBLISH", "DELETE", "REPORT_PROCESS", "OBJECTION_JUDGE", "PHOTO_HIDE", "RIGHTS_START", "RIGHTS_JUDGE", "PRESERVED_VIEW", "REPLY_WRITE", "REPLY_REMOVE", "REPLY_REPORT_DISMISS"];
 const actions = (blocked: Record<string, [string, string]> = {}) => NAMES.map((action) => ({ action, allowed: !blocked[action], reason: blocked[action]?.[0] ?? null, message: blocked[action]?.[1] ?? null }));
 const base = {
   reviewId: 7201, rowVersion: 4, status: "HIDDEN", product: { styleId: 1016, styleNo: "MW26FWOP101", productName: "Pleated Midi Dress", colorName: "Black", sizeName: "M" },
@@ -22,7 +22,7 @@ const base = {
   moderations: [{ moderationId: 311, rowVersion: 1, sequence: 1, mediaId: null, trigger: "REPORT_ACCUMULATED", reason: "REPORT_ACCUMULATED", detail: null, hiddenAt: "2026-12-26T10:12:30", hiddenByAdminName: null, reportMembersWhenHidden: 5, tempMeasureEndAt: null,
     objection: { at: "2026-12-26T11:40:00", content: "받은 색을 그대로 적었습니다.", result: null, resultReason: null, processedAt: null, processedByAdminName: null }, state: "ACTIVE", closedAt: null }],
   reports: [report(1), report(2), report(3, { target: "MEDIA", mediaId: 9101 }), report(4, { beforeLastEdit: true, result: "DISMISSED", falseReport: true }), report(5, { target: "SELLER_REPLY" })],
-  sellerReply: { content: "답글이 보이면 안 됩니다", repliedAt: "2026-12-21T10:00:00" }, replyHistory: [],
+  sellerReply: { text: "사진을 다시 찍었습니다.\n<b>감사합니다</b>", writerName: "장고객", repliedAt: "2026-12-21T10:00:00", editedAt: null }, replyHistory: [{ at: "2026-12-21T10:00:00", adminName: "장고객", afterText: "사진을 다시 찍었습니다.", reason: null }],
   history: [{ at: "2026-12-26T10:12:30", from: "PUBLISHED", to: "HIDDEN", actorType: "SYSTEM", adminName: null, reason: "REPORT_ACCUMULATED" }], remainingHoldReasons: ["REPORT_ACCUMULATED"], actions: actions(),
 };
 type Sent = { path: string; body: Record<string, unknown> };
@@ -64,8 +64,7 @@ test("목록: 열람 사유 없이 읽고, 신고는 회원 수로 적고, 품�
   const { reads } = await setup(page);
   await page.goto(`${ADMIN}/reviews`);
   const tr = page.getByRole("row", { name: /7201/ });
-  await expect(tr).toContainText("글 5명 · 사진 1명");
-  await expect(tr).not.toContainText("답글");
+  await expect(tr).toContainText("글 5명 · 사진 1명 · 답글 3명");
   await expect(page.getByRole("combobox", { name: "숨김 사유" })).toBeDisabled();
   await btn(page, "2").click();
   await expect(btn(page, "2")).toHaveAttribute("aria-current", "page");
@@ -99,16 +98,17 @@ test("권한: 메뉴 권한이 없으면 막히고, 조회만 있으면 처리 �
   await setup(page, READ, () => ({ ...base, actions: actions(Object.fromEntries(NAMES.map((n) => [n, ["NO_PERMISSION", "권한이 없습니다."]]))) }));
   await open(page);
   await expect(page.getByText("색이 달라요.")).toBeVisible();
-  for (const n of ["숨기기", "다시 게시", "관리자 삭제", "신고 처리", "이의 처리", "사진 1 숨기기", "사진 1 보기", "사진 2 보기", "권리침해로 가리기"]) await expect(btn(page, n)).toHaveCount(0);
+  for (const n of ["숨기기", "다시 게시", "관리자 삭제", "신고 처리", "이의 처리", "사진 1 숨기기", "사진 1 보기", "사진 2 보기", "권리침해로 가리기", "답글 고치기", "답글 내리기", "답글 신고 기각"]) await expect(btn(page, n)).toHaveCount(0);
 });
 
-test("상세: 열람 사유를 보내고, 고객의 글은 글로만 그리고, 꺼 둔 답글은 보이지 않는다", async ({ page }) => {
+test("상세: 열람 사유를 보내고, 고객의 글은 글로만 그리고, 답글의 신고는 상품평의 신고와 섞지 않는다", async ({ page }) => {
   const { reads } = await setup(page, ALL, () => ({ ...base, status: "PUBLISHED", actions: actions({ REPUBLISH: ["OBJECTION_PENDING", "먼저 이의를 판단하세요."] }) }));
   await open(page);
   await expect(page.getByText("<script>window.hacked=1</script>")).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { hacked?: number }).hacked)).toBeUndefined();
   expect(reads.find((x) => x.url.pathname.endsWith("/7201"))?.reason).toBe("CUSTOMER_INQUIRY");
-  await expect(page.getByText("답글")).toHaveCount(0);
+  await expect(page.getByText("<b>감사합니다</b>")).toBeVisible();
+  await expect(page.getByRole("region", { name: "답글에 온 신고" }).locator("tbody tr")).toHaveCount(1);
   await expect(btn(page, "다시 게시")).toBeDisabled();
   await expect(btn(page, "다시 게시")).toHaveAccessibleDescription(/먼저 이의를 판단하세요/);
   await expect(page.getByText("차단됨")).toBeVisible();
@@ -117,6 +117,49 @@ test("상세: 열람 사유를 보내고, 고객의 글은 글로만 그리고, 
   await expect(page.getByRole("region", { name: "지금 글과 사진의 신고" }).locator("tbody tr")).toHaveCount(3);
   await page.getByText("글을 고치기 전의 신고 1건").click();
   await expect(page.getByRole("region", { name: "글을 고치기 전의 신고" })).toContainText("거짓 신고");
+});
+
+test("답글: 본 신고와 판만 보내고, 창을 연 뒤 신고가 더 오면 확인하기 전에는 보내지 않는다", async ({ page }) => {
+  let d: object = base;
+  const { sent } = await setup(page, ALL, () => d);
+  await open(page);
+  await btn(page, "답글 고치기").click();
+  const w = dialog(page), ok = w.getByRole("button", { name: "고친 답글 저장" });
+  await expect(ok).toBeDisabled();
+  await w.getByRole("textbox", { name: "답글 (필수)" }).fill("색을 더 정확히 적었습니다.");
+  await expect(ok).toBeDisabled();
+  await w.getByRole("textbox", { name: "고치는 까닭 (필수)" }).fill("신고를 보고 고침");
+  await expect(w.getByText(/신고 1건을 인정한 것으로/)).toBeVisible();
+  await ok.dblclick();
+  await expect(w).toHaveCount(0);
+  expect(sent).toEqual([{ path: "/7201/reply", body: { content: "색을 더 정확히 적었습니다.", reason: "신고를 보고 고침", seenReportIds: [5], rowVersion: 4 } }]);
+  await btn(page, "답글 내리기").click();
+  await w.getByRole("textbox", { name: "까닭 (필수)" }).fill("다시 씀");
+  d = { ...base, reports: [...base.reports, report(6, { target: "SELLER_REPLY" })] };
+  await page.evaluate(() => { window.dispatchEvent(new Event("online")); document.dispatchEvent(new Event("visibilitychange")); });
+  await expect(w.getByText(/바뀐 것이 있습니다/)).toBeVisible();
+  await expect(w.getByRole("button", { name: "답글 내리기" })).toBeDisabled();
+  await w.getByRole("button", { name: "확인했습니다" }).click();
+  await w.getByRole("button", { name: "답글 내리기" }).click();
+  await expect.poll(() => sent.at(-1)).toEqual({ path: "/7201/reply/remove", body: { reason: "다시 씀", seenReportIds: [5, 6], rowVersion: 4 } });
+});
+
+test("답글: 임시로 숨긴 것은 기각하면 다시 보이고, 쓴 사람은 처리할 수 없다", async ({ page }) => {
+  const hidden = { ...base, sellerReply: { ...base.sellerReply, hiddenAt: "2026-12-25T12:00:00" } };
+  const { sent } = await setup(page, ALL, () => hidden);
+  await open(page);
+  await expect(page.getByText(/임시로 숨김 · 심사 대기/)).toBeVisible();
+  await btn(page, "신고 기각하고 다시 보이기").click();
+  const w = dialog(page);
+  await w.getByRole("checkbox").check();
+  await w.getByRole("textbox", { name: "까닭 (필수)" }).fill("문제 없음");
+  await w.getByRole("button", { name: "기각", exact: true }).click();
+  await expect(page.getByText("신고를 기각했습니다. 답글이 다시 보입니다.")).toBeVisible();
+  expect(sent[0]).toEqual({ path: "/7201/reply/reports/dismiss", body: { seenReportIds: [5], falseReportIds: [5], comment: "문제 없음", rowVersion: 4 } });
+  await setup(page, ALL, () => ({ ...hidden, actions: actions({ REPLY_REPORT_DISMISS: ["REPLY_SAME_ADMIN", "직접 쓰거나 고친 답글의 신고는 다른 관리자가 처리합니다."] }) }));
+  await page.reload();
+  await expect(btn(page, "신고 기각하고 다시 보이기")).toBeDisabled();
+  await expect(page.getByText(/다른 관리자가 처리합니다/)).toBeVisible();
 });
 
 test("신고 처리: 고른 대상의 본 신고만 보내고, 아직 숨김이면 남은 까닭을 모두 적는다", async ({ page }) => {

@@ -60,6 +60,7 @@ import { ExhibitionListPage } from "./pages/display/ExhibitionListPage";
 import { ExhibitionDetailPage } from "./pages/display/ExhibitionDetailPage";
 import { ExhibitionEditPage, ExhibitionNewPage } from "./pages/display/ExhibitionFormPage";
 import { NoticeDetailPage, NoticeEditPage, NoticeListPage, NoticeNewPage } from "./pages/display/NoticePages";
+import { SatisfactionPage } from "./pages/inquiries/SatisfactionPage";
 import { InquiryListPage } from "./pages/inquiries/InquiryListPage";
 import { InquiryDetailPage } from "./pages/inquiries/InquiryDetailPage";
 import { ProductQuestionPage } from "./pages/inquiries/ProductQuestionPage";
@@ -181,6 +182,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   CLM_INQUIRY: [
     { path: "inquiries", element: <InquiryListPage /> },
     { path: "inquiries/:id", element: <InquiryDetailPage /> },
+    { path: "inquiry-satisfaction", element: <SatisfactionPage /> },
   ],
   CLM_PRODUCT_QNA: [{ path: "product-questions", element: <ProductQuestionPage /> }],
   CLM_FAQ: [{ path: "faqs", element: <FaqPage /> }],

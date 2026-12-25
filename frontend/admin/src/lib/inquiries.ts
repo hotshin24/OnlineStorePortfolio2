@@ -14,7 +14,7 @@ import { useSafeAction } from "./useSafeAction";
 type Maybe<T> = T | null | undefined;
 export type InquiryRow = {
   inquiryId: number; inquiryNo: string; kind: string; type: string; title: string; status: string; receivedAt: string; dueAt: Maybe<string>; lastMessageAt: string; lastMessageWriter: string;
-  memberNo: Maybe<string>; orderNo: Maybe<string>; assignedAdminName: Maybe<string>; autoCloseHeld: boolean; overdue: boolean;
+  memberNo: Maybe<string>; orderNo: Maybe<string>; assignedAdminName: Maybe<string>; autoCloseHeld: boolean; overdue: boolean; abuse?: boolean;
 };
 export type InquiryPhoto = { attachmentId: number; name: Maybe<string>; size: number; deleted: boolean };
 export type InquiryMessage = {
@@ -28,7 +28,12 @@ export type InquiryDetail = {
   autoCloseHoldReason: Maybe<string>; deliveryReport: Maybe<{ orderItemNo?: string; productName?: string; sizeName?: string; kind: string; qty: number }[]>; messages: InquiryMessage[];
   history: { beforeStatus: Maybe<string>; afterStatus: string; at: string; byType: string }[]; otherInquiries: { inquiryId: number; inquiryNo: string; type: string; title: string; status: string; receivedAt: string }[];
   actions: ActionView[];
+  /** 아래 둘은 화면의 제안이고 서버에 아직 없다 (CL-224 A, 관리자화면/13). until: 남길 수 있는 마지막 날, 지났으면 없음 */
+  satisfaction?: Maybe<{ score: Maybe<number>; comment: Maybe<string>; submittedAt: Maybe<string>; until: Maybe<string> }>;
+  abuse?: Maybe<{ messageId: number; reason: string; detail: Maybe<string>; markedByName: Maybe<string>; markedAt: string }>;
 };
+/** 달마다의 만족도 (IM-1419 B). 평균과 응답률, 표본이 적은지는 서버가 정한다 */
+export type SatisfactionMonth = { month: string; closedCnt: number; ratedCnt: number; responsePercent: Maybe<number>; averageScore: Maybe<number>; smallSample: boolean };
 export type InquiryCounts = { unassigned: number; mine: number; overdue: number; open: number };
 export type Paged<T> = { page: number; size: number; totalCnt: number; items: T[] };
 
@@ -39,6 +44,7 @@ export const useInquiryCounts = () => {
   const { data: me } = useMe();
   return useQuery({ queryKey: ["inquiryCounts"], queryFn: fetchInquiryCounts, enabled: can(me, "CLM_INQUIRY"), staleTime: 30_000 }).data;
 };
+export const fetchSatisfaction = (months: string): Promise<SatisfactionMonth[]> => adminCall(`${BASE}/satisfaction?months=${months}`);
 export const fetchAssignees = (): Promise<{ adminUserId: number; name: string }[]> => adminCall(`${BASE}/assignees`);
 export const fetchInquiry = (id: string, reason: AccessReason): Promise<InquiryDetail> => adminCall(`${BASE}/${encodeURIComponent(id)}`, { headers: reasonHeaders(reason) });
 export const fetchInquiryPhoto = (id: number, attachmentId: number, reason: AccessReason) => fetchPrivateImage(`${BASE}/${id}/attachments/${attachmentId}`, reason);

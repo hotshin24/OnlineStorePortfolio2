@@ -94,7 +94,7 @@ export function InquiryListPage() {
                 {data?.items.map((r) => (
                   <tr key={r.inquiryId}>
                     <td className={table.nowrap}>{r.overdue && <span className={table.badgeStrong}>지남</span>}{r.dueAt ? shortDateTime(r.dueAt) : "-"}</td>
-                    <td className={table.nowrap}><Link to={`/inquiries/${r.inquiryId}`}>{r.inquiryNo}</Link></td>
+                    <td className={table.nowrap}><Link to={`/inquiries/${r.inquiryId}`}>{r.inquiryNo}</Link>{r.abuse && <> <span className={table.badge}>악성 표시</span></>}</td>
                     <td className={table.nowrap}>{label(INQUIRY_TYPE, r.type)}</td>
                     <td className={own.title}>{r.title}</td>
                     <td className={table.nowrap}><span className={table.badge}>{label(INQUIRY_STATUS, r.status)}</span>{r.autoCloseHeld && <span className={table.badge}>자동 종료 보류</span>}</td>

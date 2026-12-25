@@ -81,7 +81,10 @@ function Products({ name, b, put }: { name: string; b: BlockForm; put: (x: Parti
     <div className={styles.gapTop}>
       {photo && b.image && (
         <>
-          <button type="button" className={own.place} aria-label={now ? `${name}: 눌러서 ${active + 1}번 상품의 자리를 정함` : `${name}: 먼저 상품을 넣으세요`} onClick={place}><Photo b={b} active={active} /></button>
+          <div className={own.place}>
+            <Photo b={b} active={active} />
+            <button type="button" aria-label={now ? `${name}: 눌러서 ${active + 1}번 상품의 자리를 정함` : `${name}: 먼저 상품을 넣으세요`} onClick={place} />
+          </div>
           <p className={form.small}>{now ? `사진을 누르면 ${active + 1}번(${now.styleName} ${now.colorName})의 점을 놓습니다. 숫자로도 고칠 수 있습니다.` : "상품을 넣은 뒤 사진을 눌러 자리를 정합니다."}</p>
           <button type="button" className={styles.toolSmall} onClick={() => put({ image: "", products: b.products.map((p) => ({ ...p, x: "", y: "" })) })}>사진 바꾸기 (점의 자리도 지움)</button>
         </>

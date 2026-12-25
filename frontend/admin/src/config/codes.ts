@@ -1036,7 +1036,7 @@ export const REVIEW_HIDDEN_REASON: CodeList = [
 ];
 /** 관리자가 고르는 숨김 사유 6개. 나머지는 그 처리가 스스로 붙인다 */
 export const REVIEW_HIDE_CHOICE: CodeList = REVIEW_HIDDEN_REASON.filter(([c]) => ["ABUSIVE", "PERSONAL_INFO_EXPOSED", "ADVERTISEMENT", "UNRELATED", "COPYRIGHT_PORTRAIT", "OTHER"].includes(c));
-export const REVIEW_REPORT_TARGET: CodeList = [["BODY", "글"], ["MEDIA", "사진"]];
+export const REVIEW_REPORT_TARGET: CodeList = [["BODY", "글"], ["MEDIA", "사진"], ["SELLER_REPLY", "답글"]];
 export const REVIEW_REPORT_RESULT: CodeList = [["PENDING", "대기"], ["ACCEPTED", "인정"], ["DISMISSED", "기각"]];
 export const REVIEW_OBJECTION_RESULT: CodeList = [["ACCEPTED", "인정 (다시 게시)"], ["REJECTED", "기각 (숨김 유지)"]];
 export const REVIEW_SIZE_FEEDBACK: CodeList = [["SMALL", "작아요"], ["TRUE_TO_SIZE", "정사이즈"], ["LARGE", "커요"]];
@@ -1084,6 +1084,8 @@ export const COUPON_EVENT_REASON: CodeList = [
 // 고객센터 (22번, 서버 18번 V96·V97)
 export const INQUIRY_STATUS: CodeList = [["RECEIVED", "접수"], ["IN_PROGRESS", "처리 중"], ["WAITING_CUSTOMER", "고객 답변 대기"], ["ANSWERED", "답변 완료"], ["CLOSED", "종료"], ["WITHDRAWN", "철회"]];
 export const INQUIRY_CLOSE_REASON: CodeList = [["AGENT_CLOSED", "상담원 종료"], ["DUPLICATE_SPAM", "중복·스팸"], ["ANSWER_PERIOD_PASSED", "답변 뒤 기간 지남"], ["NO_CUSTOMER_RESPONSE", "고객 무응답"], ["MEMBER_WITHDRAWN", "회원 탈퇴"]];
+/** 악성 표시의 까닭 (CL-224 A. 서버의 값이 정해지면 맞춤). 불만이나 낮은 만족도는 까닭이 아니다 */
+export const INQUIRY_ABUSE_REASON: CodeList = [["INSULT", "욕설·비방"], ["THREAT", "협박"], ["SEXUAL", "성적인 말"], ["REPEATED", "같은 글 되풀이"], ["OTHER", "기타"]];
 export const INQUIRY_KIND: CodeList = [["GENERAL", "일반"], ["RIGHTS_INFRINGEMENT", "권리침해 요청"], ["AFTER_SERVICE", "A/S 접수"], ["PRIVACY_REQUEST", "개인정보 요구"]];
 export const INQUIRY_TYPE: CodeList = [
   ["DELIVERY_STATUS", "배송 조회·지연"], ["DELIVERY_ADDRESS_CHANGE", "배송지 변경"], ["DELIVERY_SHORTAGE_DAMAGE", "미수령·훼손 신고"], ["ORDER_CHANGE", "주문 변경·취소"], ["PAYMENT_REFUND", "결제·환불"], ["RETURN", "반품"], ["EXCHANGE", "교환"],
