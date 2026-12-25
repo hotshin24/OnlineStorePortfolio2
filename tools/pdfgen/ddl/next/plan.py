@@ -54,6 +54,10 @@ UNITS = [
     # 17번: V95~V104가 합쳐진 뒤 시험에서 저장되는 것을 확인한 빈 곳 (GitHub 51703910982)
     {'file': 'V105__clm_inquiry_rules.sql', 'basis': '고객센터 CL-211 A(답변 뒤 7일), CL-48 A(상품 Q&A의 대상). 칸은 그대로',
      'changes': [('CLM_INQUIRY', '*'), ('CLM_PRODUCT_QNA', '*')]},
+    # 17번: 회원 개인 설정. 원본은 cols/setting.py. V108(기존 회원마다 1행)은 손으로 쓰는 파일이라 여기에 적지 않는다
+    {'file': 'V106__mbr_member_setting.sql', 'basis': '회원 C-326 A (사용자 승인 2026-12-25 11:01)', 'tables': [('cols', 'MBR_MEMBER_SETTING')],
+     'on_delete': {'FK_MBR_MEMBER_SETTING_LAST_SAVED_PAYMENT_METHOD_ID': 'SET NULL'}},
+    {'file': 'V107__code_mbr_member_setting.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 17번: 4차 핵심 11개 (협력사 → 발주 → 입고·검수 → 로트). 설계 원본은 10번의 sou/phase4.py, wms/phase4.py. 사용자 승인 2026-12-25 08:18
     {'file': 'V130__scm_core.sql', 'basis': 'WC-435 A, WC-406 A, WC-415 A, WC-427 A + 대기-50 조건부 A (2026-12-25 승인)',
      'tables': [('sou', x) for x in ('SCM_SUPPLIER', 'SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_PURCHASE_ORDER_DOCUMENT')]
