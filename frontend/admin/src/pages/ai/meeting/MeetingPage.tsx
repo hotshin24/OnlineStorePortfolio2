@@ -175,17 +175,18 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
   }, [live, ok]);
   if (l === null) return <p className={form.alert} role="alert">에이전트의 상태를 읽지 못했습니다.</p>;
   const started = l.filter((c) => !isSkipped(c)), over = started.filter(isEnded), ended = over.length, merging = !done && started.length > 0 && ended === started.length;
-  const good = (c: Child) => complete(c, reads.get(c.agentCd) ?? null);
+  const good = (c: Child) => complete(c, reads.get(c.agentCd) ?? null), found1 = over.filter((c) => usable(reads.get(c.agentCd) ?? null));
+  const chief = !started.length && ok ? "답변 완료" : TEXT.chiefDone(run?.status === "CANCELED", ok ? found1.length : 0, started.length, over.every(good));
   const status = started.length ? TEXT.progress(started.length, over.filter(good).length, over.filter((c) => !good(c)).map((c) => labels.get(c.agentCd) ?? TEXT.status[c.status]), l.length - started.length, merging) : done ? "" : TEXT.assigning;
   const read = readTime(found), came = (cd: string) => l.some((c) => c.agentCd === cd && usable(reads.get(cd) ?? null));
   return (
     <div className={stage.stage} ref={top}>
       <div className={stage.nowHead}>
         {asked}
-        <p className={stage.phase} role="status">{!done && <i aria-hidden="true" />}{done ? (ended ? TEXT.phaseDone(again, over.filter(good).length) : "") : TEXT.phase(again, started.length, merging)}{done && read && <small>{TEXT.readAt(read.slice(11, 19))}</small>}</p>
+        <p className={stage.phase} role="status">{!done && <i aria-hidden="true" />}{done ? (ended ? TEXT.phaseDone(again, found1.length, started.length) : "") : TEXT.phase(again, started.length, merging)}{done && read && <small>{TEXT.readAt(read.slice(11, 19))}</small>}</p>
         <p className={stage.timer} title={runNo && `실행 ${runNo.slice(0, 8)}`}>전체 <b>{(clock.elapsed / 1000).toFixed(1)}초</b></p>
       </div>
-      <Board list={l} agents={AGENTS} clock={clock} status={status} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
+      <Board list={l} agents={AGENTS} clock={clock} status={status} ended={chief} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
         {ok && first ? <Insight m={first} told={found!.compareText ?? found!.conclusions.get(first.styleNo)} card={card} others={others} answer={again && done && over.every(good)} fake={readAnswer(run!.answer)?.fake === true} />
           : ok && l.length > 0 ? <section className={stage.incomplete}>{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
             : <div className={stage.pending} data-merging={merging || undefined}><h2>종합 결과</h2>{ok && !l.length && readAnswer(run!.answer)?.text && <p data-say>{readAnswer(run!.answer)!.text}</p>}{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{ok && !l.length ? "이번에는 에이전트를 부르지 않았습니다." : done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}

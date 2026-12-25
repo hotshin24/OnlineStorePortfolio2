@@ -64,7 +64,7 @@ export function useClock(run: AiRun | undefined, runNo: string | undefined): Clo
     for (const c of v.children) if (c.startedAt) lanes.push({ agentCd: c.agentCd, face: faceOf(c.agentCd, c.agentCd), parts: [part(c.startedAt, c.endedAt, "", c.status === "FAILED")] });
     return { lanes, elapsed: (over ? Date.parse(v.run.endedAt!) : read) - at, ops: q.data, allowed };
   }
-  const begin = seen.at, total = run?.startedAt && run.finishedAt ? Date.parse(run.finishedAt) - Date.parse(run.startedAt) : Math.max(0, now - begin);
+  const begin = seen.at, total = run?.startedAt && run.finishedAt ? Date.parse(run.finishedAt) - Date.parse(run.startedAt) : runNo && begin ? Math.max(0, now - begin) : 0;
   const from = Math.max(0, (seen.kids ?? now) - begin);
   const at = (c: { startedMs: number | null }) => c.startedMs ?? from;   // 서버가 준 시작 시각이 있으면 그것
   const lanes = kids.filter((c) => !isSkipped(c)).map((c): Lane => ({
