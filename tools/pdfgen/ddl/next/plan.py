@@ -184,6 +184,11 @@ UNITS = [
  {'file': 'V304__code_mbr_tag_search_log.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 찜 가격 인하 알림의 칸 3개. V308(기준 행)은 여기에 적지 않는다. 발송 스위치는 N
  {'file': 'V307__mbr_wishlist_price_drop.sql', 'basis': '회원 C-406 조건부 A (사용자 승인 2026-12-25 11:57)', 'changes': [('MBR_WISHLIST_ITEM', '*')]},
+    # 17번: 선반 창고 12개. 원본은 10번의 wms/phase4d.py. 선반 이동 기록은 WC-448의 답으로 칸이 늘 수 있어 파일을 나눔. 입고·처분 작업의 새 유일 키 3개는 27번의 V156
+    {'file': 'V310__scm_shelf.sql', 'basis': 'WC-401 A~WC-405 A, WC-442 A, WC-427 A (사용자 승인 2026-12-25 11:20, 11:54, 09:57)',
+     'tables': [('wms', x) for x in ('SCM_ZONE', 'SCM_SET_WORK_STANDARD', 'SCM_PICKING', 'SCM_PICKING_LINE', 'SCM_RELOCATION', 'SCM_RELOCATION_LINE', 'SCM_STOCKTAKE', 'SCM_STOCKTAKE_LINE', 'SCM_SET_WORK', 'SCM_LOCATION_STOCK', 'SCM_PACK_VERIFICATION')]},
+    {'file': 'V311__scm_stock_movement.sql', 'basis': 'WC-401 A, WC-427 A (위와 같음)', 'tables': [('wms', 'SCM_STOCK_MOVEMENT')]},
+    {'file': 'V312__code_scm_shelf.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

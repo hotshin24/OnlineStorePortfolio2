@@ -1,10 +1,10 @@
-"""자료가 든 DB에 뒤 V 파일을 얹는다 (GitHub, 약 2분). 17번 세션. START 앞까지 만들고 시험 자료를 넣은 다음 START부터 END까지 넣는다.
+"""자료가 든 DB에 뒤 V 파일을 얹는다 (GitHub, 약 2분). 17번 세션. START 앞까지 만들고 시험 자료를 넣은 다음 START부터 끝까지 넣는다.
 START 앞의 표에 넣을 수 없는 행(새 칸, 새 표, 새 값)은 뒤에 다시 넣는다. 얹은 뒤 행이 줄지 않았는지, 자료를 마저 넣을 수 있는지, 얹기 전 백업으로 되돌아가는지 본다.
 사용: python3 tools/pdfgen/ddl/next/test_upgrade_db.py"""
 import os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 import testdata_sql as TS, verify as V, verify_next as VN
-START, END, SKIP = int(os.environ.get('UP_START', 270)), 309, (); fail = 0
+START, END, SKIP = int(os.environ.get('UP_START', 270)), int(os.environ.get('UP_END', 999)), (); fail = 0
 def say(n, ok, more=''):
     global fail; fail += not ok; print('○' if ok else '×', n, '' if ok else f'→ {str(more)[:900]}', flush=True)
 no = lambda f: int(os.path.basename(f)[1:].split('__')[0]); m = V.start(); load = lambda f: m.run(open(f, encoding='utf-8').read())[1]
