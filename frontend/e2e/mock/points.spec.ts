@@ -144,5 +144,6 @@ test("화면 사진", async ({ page }, info) => {
   test.skip(!dir);
   await open(page, "/account/points");
   await expect(panel(page, "Points").getByRole("listitem")).toHaveCount(6);
+  await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: `${dir}/10_points_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
 });

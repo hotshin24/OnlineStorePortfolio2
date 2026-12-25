@@ -185,8 +185,10 @@ test("화면 사진", async ({ page }, info) => {
   await pick(page, "Lambswool Crewneck", /Knitwear 10%/);
   await pick(page, "Shipping coupon", /Free delivery/);
   await expect(pay(page)).toHaveText("Pay now · ₩180,000");
+  await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: `${dir}/7_checkout_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
   await pick(page, "Bag coupon", /for you/);
   await expect(slot(page, "Bag coupon").getByRole("alert")).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: `${dir}/8_checkout_unused_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
 });

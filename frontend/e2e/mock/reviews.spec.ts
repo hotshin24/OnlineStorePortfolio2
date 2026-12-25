@@ -528,7 +528,10 @@ test.describe("판매자 답글과 키·평소 사이즈", () => {
 test("화면 사진", async ({ page }, info) => {
   const dir = process.env.SHOTS;
   test.skip(!dir);
-  const snap = (n: string) => page.screenshot({ path: `${dir}/${n}_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
+  const snap = async (n: string) => {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.screenshot({ path: `${dir}/${n}_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
+  };
   await mine(page, Object.values(d.myReviews).map((r, i) => ({ ...r, reviewId: 100 + i })), null);
   await open(page);
   await page.route("**/api/members/me/review-reactions?**", (r) => json(r, d.reactions));

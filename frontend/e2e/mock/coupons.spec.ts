@@ -151,6 +151,7 @@ test("화면 사진", async ({ page }, info) => {
   test.skip(!dir);
   await open(page, { code: (r) => json(r, { coupon: c, issued: false, ownedCnt: 1, canReceiveMore: true }) });
   await expect(item(page, "Ends today")).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: `${dir}/5_coupons_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
   await page.getByLabel("Coupon code").fill("WELCOME26");
   await page.getByRole("button", { name: "Add coupon" }).click();

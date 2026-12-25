@@ -101,8 +101,12 @@ function open(owner: string): void {
   void load(owner);
 }
 
+let reading: string | null = null; // 읽기를 기다리는 회원. 쪽을 열 때 두 번 읽지 않는다
 function load(owner: string): Promise<void> {
+  if (reading === owner) return Promise.resolve();
+  reading = owner;
   return inTurn(async () => {
+    reading = null;
     if (!mine(owner)) return;
     let error = "";
     const local = readBag().map(({ skuId, qty }) => ({ skuId, qty }));

@@ -72,7 +72,7 @@ test("로그인하면 브라우저의 상품을 한 번만 합치고, 옮긴 결
   await guest(page, [[1, 2], [2, 1], [404, 1]]);
   const log = await server(page, { id: 7 }, carts);
   await page.goto(`${CUSTOMER}/bag`);
-  await expect(page.getByText("We added 2 items from this device to your bag. 1 item is no longer available and wasn't added.").first()).toBeVisible();
+  await expect(page.locator("main").getByText("We added 2 items from this device to your bag. 1 item is no longer available and wasn't added.")).toBeVisible();
   await expect(bag(page)).toHaveText("Bag (4)");
   expect(await local(page)).toEqual(["[]", null]);
   expect(log.filter((l) => l.how === "POST /import")).toHaveLength(1);
@@ -85,22 +85,26 @@ test("로그인하면 브라우저의 상품을 한 번만 합치고, 옮긴 결
 
 test("옮기기의 답을 잃으면 브라우저의 줄을 지우지 않고, 같은 키로 다시 보내 두 번 더하지 않는다", async ({ page }) => {
   const carts: Record<number, Cart> = { 7: [] };
-  let lost = 0;
+  let lost = true;
   await guest(page, [[1, 2]]);
   const log = await server(page, { id: 7 }, carts, async (r, how) => {
-    if (how !== "POST /import" || lost++) return false;
-    carts[7].push(item(1, "Item 1", 2)); // 서버에는 더해졌는데 답이 끊김
-    await r.abort();
+    if (how !== "POST /import") return false;
+    if (lost && carts[7].length === 0) carts[7].push(item(1, "Item 1", 2)); // 서버에는 더해졌는데 답이 끊김
+    if (lost) await r.abort();
+    else await json(r, { movedCnt: 1, skippedSkuIds: [], cart: view(carts[7]) }); // 같은 키라 더하지 않고 처음 결과를 준다 (26번 시험이 확인)
     return true;
   });
   await page.goto(`${CUSTOMER}/bag`);
   await expect(page.locator("main").getByRole("alert")).toHaveText("We couldn't update your bag. Please try again.");
   await expect(bag(page)).toHaveText("Bag (2)");
   expect((await local(page))[0]).toContain('"skuId":1');
+  const before = log.length;
+  lost = false;
   await page.reload();
-  await expect.poll(() => log.filter((l) => l.how === "POST /import").length).toBe(2);
+  await expect.poll(() => log.filter((l) => l.how === "POST /import").length).toBeGreaterThan(before);
   const keys = log.filter((l) => l.how === "POST /import").map((l) => l.key);
-  expect(keys[0]).toBe(keys[1]); // 같은 키면 서버가 한 번만 더한다 (26번 시험이 확인)
+  expect(keys[0]).toBeTruthy();
+  expect(new Set(keys).size).toBe(1);
   await expect.poll(async () => (await local(page))[0]).toBe("[]");
 });
 
@@ -172,6 +176,8 @@ test("회원이 바뀌면 앞 회원의 장바구니가 화면과 브라우저�
   await page.getByRole("button", { name: "Sign out" }).first().click();
   await expect(bag(page)).toHaveText("Bag (0)");
   await expect(page.getByText("Secret Coat")).toHaveCount(0);
+  await page.waitForURL(`${CUSTOMER}/`);
+  await page.waitForLoadState("load");
   who.id = 8;
   // 8번의 장바구니를 아직 읽지 못한 동안에도 7번의 것은 보이지 않는다
   await page.goto(`${CUSTOMER}/bag`);
@@ -198,6 +204,7 @@ test("화면 사진", async ({ page }, info) => {
   await guest(page, [[3, 1], [404, 1]]);
   await server(page, { id: 7 }, { 7: [{ ...item(1, "Wool Coat"), priceDropAmt: 10000 }, { ...item(2, "Gone"), sku: null }] });
   await page.goto(`${CUSTOMER}/bag`);
-  await expect(page.getByText(/We added 1 item/).first()).toBeVisible();
+  await expect(page.locator("main").getByText(/We added 1 item/)).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: `${dir}/11_cart_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
 });

@@ -171,5 +171,6 @@ test("화면 사진", async ({ page }, info) => {
   await parcel(page, "Parcel 1 of 2").getByText("Tracking history").click();
   await expect(parcel(page, "Parcel 1 of 2").locator("time")).toHaveCount(3);
   await expect(panel(page)).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: `${dir}/9_tracking_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
 });
