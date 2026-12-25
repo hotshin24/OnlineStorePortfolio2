@@ -3490,3 +3490,10 @@
 15:48	WC-468	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 15:48	WC-468	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 15:58	검색재정렬-1	A	AI		"승인, 검증 전"으로 구분	main 아님	화면	tools/pdfgen/screen/ai_review	화면/AI서비스/AI서비스16개_화면_검토자료.pdf	12번
+16:06	WC-469	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/stl_content.py	정책명세/공급정산_정책명세.pdf	10번
+16:06	WC-469	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/stl	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
+16:06	WC-469	A	4차		"4차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+16:06	WC-469	A	4차		"4차에서"로 구분	main 아님	공통코드	tools/pdfgen/ddl/codes.py, 도메인의 cmm.py (값 목록이 바뀔 때만)	테이블_컬럼/11_공통/공통코드_SYS_CODE_공급정산.pdf	2번
+16:06	WC-469	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_settlement.html	화면/관리자/관리자_정산_화면.pdf	30번
+16:06	WC-469	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+16:06	WC-469	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
