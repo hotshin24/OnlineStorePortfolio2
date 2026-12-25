@@ -56,7 +56,8 @@
         SELECT ACCOUNT_MERGE_HIST_ID FROM MBR_ACCOUNT_MERGE_HIST WHERE EXTERNAL_CLEANUP_STATUS_CD = 'IN_PROGRESS' ORDER BY ACCOUNT_MERGE_HIST_ID LIMIT #{limit}
     </select>
 
-    <select id="lockOrders" resultType="long">SELECT ORDER_ID FROM ORD_ORDER WHERE MEMBER_ID IN (#{s}, #{t}) ORDER BY ORDER_ID FOR UPDATE</select>
+    <!-- 회원으로 찾으며 잠그면 정렬하기 전에 회원 색인 차례로 잠겨 번호 순이 아니다. 찾은 번호를 PK 차례로 잠근다 (STB-152) -->
+    <select id="lockOrders" resultType="long">SELECT ORDER_ID FROM ORD_ORDER FORCE INDEX (PRIMARY) WHERE ORDER_ID IN <foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach> ORDER BY ORDER_ID FOR UPDATE</select>
     <select id="findOrderIds" resultType="long">SELECT ORDER_ID FROM ORD_ORDER WHERE MEMBER_ID IN (#{s}, #{t}) ORDER BY ORDER_ID</select>
 
     <!-- 결제 결과를 기다리거나 끝나지 않은 환불. 가상계좌 입금 대기도 지금은 보류한다 (12:34 11번) -->

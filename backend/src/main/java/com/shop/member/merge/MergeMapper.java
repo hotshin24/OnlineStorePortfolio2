@@ -115,8 +115,8 @@ public interface MergeMapper {
     List<Long> findOpenHistIds(@Param("memberId") long memberId);
     List<Long> findCleanupPending(@Param("limit") int limit);
 
-    /** 두 회원의 주문을 번호 순으로 잠근다 */
-    List<Long> lockOrders(@Param("s") long s, @Param("t") long t);
+    /** 주문을 번호 순으로 잠근다 */
+    List<Long> lockOrders(@Param("ids") java.util.Collection<Long> ids);
     List<Long> findOrderIds(@Param("s") long s, @Param("t") long t);
 
     int countOpenPayments(@Param("s") long s, @Param("t") long t);

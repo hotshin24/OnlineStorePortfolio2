@@ -343,8 +343,18 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
         return mapper.findHist(id);
     }
 
+    /** 두 회원의 주문을 번호 순으로 잠근다. 합포장 출고도 번호 순으로 잠그므로 차례가 다르면 교착이 된다 (STB-152). 잠그는 동안 들어온 주문은 이어서 잠근다 */
+    private List<Long> lockOrders(long s, long t) {
+        java.util.TreeSet<Long> locked = new java.util.TreeSet<>();
+        while (true) {
+            List<Long> more = mapper.findOrderIds(s, t).stream().filter(x -> !locked.contains(x)).toList();
+            if (more.isEmpty()) return List.copyOf(locked);
+            locked.addAll(mapper.lockOrders(more));
+        }
+    }
+
     private void merge(long s, long t, long id, long adminId, String fingerprint, String evidenceHash) {
-        List<Long> locked = mapper.lockOrders(s, t);
+        List<Long> locked = lockOrders(s, t);
         lockMembers(s, t);
         MergeMapper.Hist h = mapper.lockHist(id);
         if (h.mergeStatusCd.equals("COMPLETED")) return;   // 같은 승인이 두 번 들어옴
