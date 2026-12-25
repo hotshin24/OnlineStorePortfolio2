@@ -105,7 +105,7 @@ public class AdminWarehouseController {
 
     /** 받지 못한 수량의 환불 (구현 IM-979): 줄 하나, 수량, 화면에서 본 운송장 상품 행 버전과 환불 예정액 */
     public record MissingRefundRequest(@NotNull Long shipmentRequestItemId, @Min(1) int qty, @NotNull Long rowVer, @NotNull @Min(0) Long expectedRefundAmt,
-                                       @NotBlank String evidenceDesc, @Valid MissingRefundCustomerRequest customerRequest) {}
+                                       @NotBlank String evidenceDesc, @Valid MissingRefundCustomerRequest customerRequest, String requestKey) {}
 
     /** 재고가 있는데도 고객이 환불을 요청했을 때의 접수 근거 */
     public record MissingRefundCustomerRequest(@NotBlank String receiptChannelCd, @NotNull LocalDateTime receivedAt, @NotBlank String reasonDesc) {}
@@ -115,7 +115,7 @@ public class AdminWarehouseController {
 
     /** 고객 철회 반품 확인 (OC-371 A, IM-390 A, 결제 PYC-219 B 창고 도착 일자) */
     public record WithdrawalReturnBody(@Min(1) int qty, @Min(0) int normalQty, @Min(0) int defectiveQty, @NotBlank String receiptChannelCd,
-                                       @NotNull LocalDateTime receivedAt, @NotNull LocalDate arrivedDt, String memo, @NotNull Long rowVersion, @Min(0) Long expectedRefundAmt) {}
+                                       @NotNull LocalDateTime receivedAt, @NotNull LocalDate arrivedDt, String memo, @NotNull Long rowVersion, @Min(0) Long expectedRefundAmt, String requestKey) {}
 
     @PostMapping("/shipment-requests/{id}/release")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
@@ -242,7 +242,7 @@ public class AdminWarehouseController {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
         MissingRefundCustomerRequest cr = body.customerRequest();
         return shortages.refundMissing(id, new WaybillShortageService.MissingRefundInput(body.shipmentRequestItemId(), body.qty(), body.rowVer(), body.expectedRefundAmt(), body.evidenceDesc(),
-                cr == null ? null : new WaybillShortageService.CustomerRequest(cr.receiptChannelCd(), cr.receivedAt(), cr.reasonDesc())), r -> {
+                cr == null ? null : new WaybillShortageService.CustomerRequest(cr.receiptChannelCd(), cr.receivedAt(), cr.reasonDesc()), body.requestKey()), r -> {
             Map<String, Object> ref = new LinkedHashMap<>();
             ref.put("작업", "못 받은 수량 환불");
             ref.put("운송장ID", id);
@@ -259,6 +259,24 @@ public class AdminWarehouseController {
             actionLog.writeWithReasonTogether(p.adminUserId(), "STATUS_CHANGE", "DLV_SHIPMENT", req.getRemoteAddr(), JSON.writeValueAsString(ref), body.evidenceDesc().strip(), LocalDateTime.now(clock));
         });
     }
+
+    /** 저장의 답이 끊겼을 때 미리 받은 요청 키로 처리 상태를 확인한다. 저장이 도는 중이면 끝날 때까지 기다린 답이다 */
+    @GetMapping("/shipments/refund-status")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public com.shop.payment.service.RefundRequestService.RefundStatus refundStatusByKey(@AuthenticationPrincipal AdminPrincipal p, @RequestParam String requestKey) {
+        java.util.regex.Matcher m = REFUND_KEY.matcher(requestKey);
+        if (!m.matches()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "환불 요청 키의 모양이 아닙니다.");
+        boolean missing = m.group("wb") != null;
+        Long shipmentId = missing ? null : returns.shipmentOf(Long.parseLong(m.group("item")));
+        Long warehouseId = missing ? warehouses.ofWaybill(Long.parseLong(m.group("wb"))) : shipmentId == null ? null : warehouses.ofShipment(shipmentId);
+        if (warehouseId == null) throw new BusinessException(ErrorCode.NOT_FOUND, "이 화면에서 볼 수 있는 환불이 없습니다.");
+        authz.requireWarehouses(p.adminUserId(), one(warehouseId));
+        return missing ? shortages.missingRefundStatus(Long.parseLong(m.group("wb")), Long.parseLong(m.group("line")), Integer.parseInt(m.group("cum")))
+                : returns.withdrawalRefundStatus(Long.parseLong(m.group("item")), Integer.parseInt(m.group("seq")));
+    }
+
+    private static final java.util.regex.Pattern REFUND_KEY = java.util.regex.Pattern.compile(
+            "MISSING_REFUND:(?<wb>[1-9][0-9]{0,17}):(?<line>[1-9][0-9]{0,17}):(?<cum>[1-9][0-9]{0,5})|WITHDRAW:(?<item>[1-9][0-9]{0,17}):(?<seq>[1-9][0-9]{0,5})");
 
     /** 못 받은 수량이나 반품으로 만든 환불 하나의 진행. 물류 담당은 결제 메뉴를 볼 수 없어 여기에서 읽는다 */
     @GetMapping("/shipments/refund-status/{refundRequestId}")
@@ -317,7 +335,7 @@ public class AdminWarehouseController {
         if ((body.memo() == null || body.memo().isBlank()) && returns.requestedQty(id) == 0)
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "고객의 반품 신청이 없으면 접수한 근거(문의 번호, 까닭)를 적어야 합니다.");
         ReturnResult r = returns.confirm(id, warehouseId, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(),
-                body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion(), body.expectedRefundAmt()));
+                body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion(), body.expectedRefundAmt(), body.requestKey()));
         log(p, req, "ORD_ORDER_ITEM", id, "반품 도착 확인", Map.of("수량", body.qty(), "정상", body.normalQty(), "불량", body.defectiveQty(),
                 "환불액", r.refundAmt() == null ? 0 : r.refundAmt(), "뺀면제배송비", r.waivedDeliveryFeeDeductedAmt(), "환불배송비", r.deliveryFeeRefundedAmt()));
         return r;
