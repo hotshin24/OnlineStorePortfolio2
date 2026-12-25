@@ -112,6 +112,8 @@ public class OrderHoldService {
         String holdReasonCd = records.activeHoldReasonCd(o.orderId);
         if (mapper.releaseOrderHold(o.orderId, o.rowVer, reasonCd, adminId, new Audited() {}) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문이 다른 처리에서 바뀌었습니다.");
+        mapper.lockShipmentItems(o.orderId);   // 주문 → 주문 상품 상세 순서로 잠근 뒤 미룬다
+        mapper.extendConfirmDueByHold(o.orderId, new Audited() {});
         records.release(o.orderId, holdReasonCd, reasonCd, memo, rq.requesterTypeCd(), rq.requestChannelCd(), now());
         return new Done(o.orderId, warehouse.releaseOrderHold(o.orderId, reasonCd), List.of());
     }

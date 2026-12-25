@@ -573,6 +573,17 @@ class DeliveryCompletionTest {
         deliver(w, LocalDateTime.of(2026, 12, 10, 9, 0));
         assertThat(due(s)).isEqualTo("2027-01-07");
         assertThat(item(s.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "POLICY_AT_DELIVERY");
+        // 보류로 미룬 날이 남으면 근거도 남고, 새로 센 날이 더 늦으면 정책으로 바뀐다 (OC-400 A)
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_BASIS_CD = 'HOLD_EXTENDED' WHERE ORDER_ITEM_ID = ?", s.orderItemId());
+        asWorker(() -> completion.revertDelivered(w, "날짜 잘못"));
+        deliver(w, LocalDateTime.of(2026, 12, 9, 9, 0));
+        assertThat(due(s)).isEqualTo("2027-01-07");
+        assertThat(item(s.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "HOLD_EXTENDED");
+        asWorker(() -> completion.revertDelivered(w, "날짜 잘못"));
+        clock.set(LocalDateTime.of(2027, 1, 5, 12, 0));
+        deliver(w, LocalDateTime.of(2027, 1, 5, 9, 0));
+        assertThat(due(s)).isEqualTo("2027-01-13");
+        assertThat(item(s.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "POLICY_AT_DELIVERY");
     }
 
     @Test

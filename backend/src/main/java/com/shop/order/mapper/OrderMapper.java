@@ -129,6 +129,9 @@ public interface OrderMapper {
     int releaseOrderHold(@Param("orderId") long orderId, @Param("rowVer") long rowVer, @Param("reasonCd") String reasonCd,
                          @Param("adminId") long adminId, @Param("row") com.shop.common.persistence.Audited row);
 
+    /** 푼 보류의 날수만큼 배송 완료 상품의 자동 구매 확정 예정일을 미룬다. 미룬 상품 수 (OC-400 A) */
+    int extendConfirmDueByHold(@Param("orderId") long orderId, @Param("row") com.shop.common.persistence.Audited row);
+
     int touchOrder(@Param("orderId") long orderId, @Param("rowVer") long rowVer, @Param("row") com.shop.common.persistence.Audited row);
 
     OrderDetailRow findDeliveryAddress(@Param("orderId") long orderId);
