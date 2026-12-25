@@ -1254,7 +1254,7 @@ R['PAY_PAYMENT_METHOD_DETAIL'] = [d for d in _det if len(d) > 1]
 R['PAY_PAYMENT_SUPPLEMENT'] = [dict(PAYMENT_ID=i, **{k: r.pop(k) for k in _PSUP if k in r}) for i, r in enumerate(R['PAY_PAYMENT'], 1)]
 # 결제 처리 정보 (PYC-109 B): 모든 결제에 1행
 _PPRC = _pcols('PAY_PAYMENT_PROCESSING')
-R['PAY_PAYMENT_PROCESSING'] = [dict(PAYMENT_ID=i, PG_ENVIRONMENT_CD='FAKE', **{k: r.pop(k) for k in _PPRC if k in r}) for i, r in enumerate(R['PAY_PAYMENT'], 1)]
+R['PAY_PAYMENT_PROCESSING'] = [dict(PAYMENT_ID=i, **{k: r.pop(k) for k in _PPRC if k in r}) for i, r in enumerate(R['PAY_PAYMENT'], 1)]
 R['PAY_REFUND_REQUEST'] = [
  dict(ORDER_ID=1, REFUND_REQUEST_KEY_VAL='clm-return-1-refund-1', TARGET_PAYMENT_ID=2, SOURCE_CLAIM_ID=1, REFUND_TOTAL_AMT=109000, PAYMENT_REFUND_AMT=109000,
       REFUND_REQUEST_STATUS_CD='COMPLETED', PAYMENT_REFUND_COMPLETED_AMT=109000, REFUND_REQUEST_STATUS_CHANGED_AT='2026-11-20 16:05:00', REQUESTED_AT='2026-11-20 16:00:00',
