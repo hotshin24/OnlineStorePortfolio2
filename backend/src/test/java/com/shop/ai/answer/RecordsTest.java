@@ -29,10 +29,20 @@ class RecordsTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @DisplayName("번호를 부르며 상태, 한 사람, 까닭을 말한 문장은 맞든 틀리든 기록의 상태로 대신한다")
-    @ValueSource(strings = {"PCR-20261220-001은 아직 결재를 기다리고 있습니다.", "PCR-20261220-001 요청은 재고 부족 때문에 반려됐습니다.", "PCR-20261220-001은 박서준 관리자가 승인했습니다.", "PCR-20261220-001은 승인되었습니다."})
+    @DisplayName("번호를 부르며 상태, 한 사람, 까닭을 기록과 다르게 말한 문장은 기록의 상태로 대신한다")
+    @ValueSource(strings = {"PCR-20261220-001은 아직 결재를 기다리고 있습니다.", "PCR-20261220-001 요청은 재고 부족 때문에 반려됐습니다.", "PCR-20261220-001은 박서준 관리자가 승인했습니다.", "PCR-20261220-001은 승인되지 않았습니다."})
     void state(String said) {
         assertThat(text(said, Map.of("r2", PRICES), "요청을 알려 주세요.")).isEqualTo("요청 PCR-20261220-001의 상태는 '승인'입니다. (결정한 때 2026-12-21 10:30)");
+    }
+
+    @Test
+    @DisplayName("기록과 같은 말은 그대로 둔다. 읽은 기록이 하나면 '이 요청'도 그 기록이다")
+    void agrees() {
+        for (String s : List.of("PCR-20261220-001은 승인되었습니다.", "PCR-20261220-002는 결재를 기다리고 있습니다.")) assertThat(text(s, Map.of("r2", PRICES), "요청을 알려 주세요.")).isEqualTo(s);
+        Outcome one = new Outcome("price_requests", null, Map.of(), null, null, null, AT, List.of(row("requestNo", "PCR-20261220-001", "requestedBy", "김하늘", "approvedBy", "박서준", "status", "승인")), Map.of(), Map.of(), 1, false);
+        assertThat(text("이 요청은 이미 승인된 상태입니다.", Map.of("r2", one), "어때요?")).isEqualTo("이 요청은 이미 승인된 상태입니다.");
+        assertThat(text("이 요청은 아직 결재를 기다립니다.", Map.of("r2", one), "어때요?")).contains("상태는 '승인'").doesNotContain("기다립니다");
+        assertThat(text("김하늘이 PCR-20261220-001을 승인했습니다.", Map.of("r2", one), "누가 했죠?")).doesNotContain("김하늘이");
     }
 
     @Test
@@ -55,7 +65,8 @@ class RecordsTest {
     @DisplayName("HX-18: 회의실 밖의 매출 답도 물은 기간과 읽은 기간이 다르면 적는다. 같으면 적지 않는다")
     void period() {
         Outcome week = new Outcome("sales_stat", null, Map.of(), null, null, null, AT, List.of(row("date", "2026-12-25", "orderCnt", 7)), Map.of("orderCnt", 7), Map.of("from", "2026-12-19", "to", "2026-12-25"), 1, false);
-        assertThat(text("결제된 주문은 7건입니다.", Map.of("r2", week), "[지금 2026-12-26 09:00 KST]\n지난달 매출 알려 줘")).contains("결제된 주문은 7건입니다.", "물으신 기간", "2026-12-19 ~ 2026-12-25의 자료입니다");
+        assertThat(text("결제된 주문은 7건입니다.", Map.of("r2", week), "[지금 2026-12-26 09:00 KST]\n지난달 매출 알려 줘")).isEqualTo("결제된 주문은 7건입니다.");
+        assertThat(AiAnswerReader.read("{\"text\":\"결제된 주문은 7건입니다.\"}", "[지금 2026-12-26 09:00 KST]\n지난달 매출 알려 줘", Map.of("r2", week), ADMIN).missingParts().toString()).contains("물으신 기간", "2026-12-19 ~ 2026-12-25의 자료입니다");
         assertThat(text("결제된 주문은 7건입니다.", Map.of("r2", week), "[지금 2026-12-26 09:00 KST]\n최근 7일 매출 알려 줘")).isEqualTo("결제된 주문은 7건입니다.");
     }
 

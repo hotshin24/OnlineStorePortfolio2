@@ -204,7 +204,10 @@ public class AiAnswerReader {
         else if (rules.photo()) {   // 사진 도우미의 글은 모두 서버의 문장이다: 같은 상품이라거나 사람을 말할 자리를 두지 않는다. 표의 값은 도구의 것이고 제목만 지운다
             text = products.isEmpty() ? tables.isEmpty() ? PhotoWords.NONE : PhotoWords.TABLE : rules.photoSent() ? PhotoWords.line(features, found) : PhotoWords.FOUND;
         }
-        if (rules.voice() && !text.isEmpty()) text = VoiceClaims.honest(text, actions.stream().map(Action::type).toList());
+        if (rules.voice() && !text.isEmpty()) {
+            text = VoiceClaims.known(text, given, evidence.values(), ok::text);
+            text = VoiceClaims.honest(text, actions.stream().map(Action::type).toList());
+        }
         if (chosen != null) {
             products.clear();   // 코디가 곧 상품이다
             if (!onlyAbout(chosen, text, given, evidence)) text = "Here is an outfit picked from what we have in stock.";
@@ -232,6 +235,7 @@ public class AiAnswerReader {
             told = t.lines();
             if (!t.text().equals(String.join(" ", text.split("(?<=[.!?。])\\s+|\\n")))) text = t.text().isEmpty() ? Executions.ONLY_READ : t.text();
         }
+        if (rules.general() && !rules.voice() && NO_SIZES.matcher(text).find() && evidence.values().stream().noneMatch(o -> o.ok() && (o.rows() + " " + o.conditions()).toLowerCase(java.util.Locale.ROOT).matches("(?s).*(?:no |not |without )[a-z ]{0,20}measure.*"))) text = "";
         String echoed = null;
         if (rules.forAdmin() && !text.isEmpty() && !text.equals(Executions.ONLY_READ)) {   // 사람이 질문에 적은 수를 조회한 사실로 되돌려 말하지 않는다 (HX-34)
             List<String> kept = new ArrayList<>();
@@ -260,7 +264,7 @@ public class AiAnswerReader {
         if (foreign) text = text + "\n" + Foreign.NOTICE;
         if (!told.isEmpty()) text = text.equals(Executions.ONLY_READ) ? String.join("\n", told) : text + "\n" + String.join("\n", told);
         String period = rules.forAdmin() ? Records.period(given, evidence.values()) : null;
-        if (period != null) text = text + "\n" + period;
+        if (period != null) missing.add(period);   // 회의실과 같은 자리: 물은 것을 다 답하지 못했다
         if (echoed != null) text = text + "\n" + Premise.note(echoed, evidence.values());
         return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null, claimed && !rules.forAdmin() ? new AiAnswer.Execution(Executions.NOT_EXECUTED, "Nothing has been added, ordered or changed.", List.of(), List.of()) : null);
     }
@@ -277,7 +281,7 @@ public class AiAnswerReader {
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
     private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
-        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text, evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || contradicts(text, evidence.values()) || otherRow(text, evidence.values()) || Overreach.judged(text)
+        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text, evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || KOREAN_NAME.matcher(text).results().anyMatch(m -> evidence.values().stream().noneMatch(o -> (o.rows() + " " + o.summary()).contains(m.group()))) || contradicts(text, evidence.values()) || otherRow(text, evidence.values()) || Overreach.judged(text)
                 || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
     }
 
@@ -327,6 +331,10 @@ public class AiAnswerReader {
         return Boolean.TRUE.equals(v) || "예".equals(v) || "Y".equals(v) || r.get("overLimitStyleCnt") instanceof Number n && n.longValue() > 0 || r.get("newPrices") instanceof List<?> l && l.stream().anyMatch(x -> x instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("overLimit")));
     }
 
+    /** 우리말로 지은 상품 이름. 상품 이름은 영어라, 소재나 모양을 붙인 우리말 이름은 자료에 그대로 있을 때만 (HX-6) */
+    private static final Pattern KOREAN_NAME = Pattern.compile("(?:캐시미어|트렌치|울|양모|가죽|스웨이드|데님|실크|린넨|면|벨벳|패딩|퀼팅|벨티드|더블|싱글|오버사이즈|크롭|롱|숏|플리츠|체크|스트라이프|케이블|터틀넥|첼시|앵클|크로스|토트|숄더) ?(?:트렌치 ?)?(?:코트|재킷|자켓|니트|셔츠|블라우스|바지|팬츠|스커트|원피스|드레스|부츠|스니커즈|로퍼|가방|백|점퍼|가디건|스웨터|조끼|베스트)(?![가-힣]*(?:류|별))");
+    /** 치수가 없다는 말. 치수를 읽는 조회가 없다고 했을 때만 */
+    private static final Pattern NO_SIZES = Pattern.compile("(?i)\\b(?:no|without|(?:do(?:es)?|did)(?: not|n['’]t) have|lacks?)\\b[^.!?]{0,20}\\bmeasurements?|\\bmeasurements? (?:is|are)(?: not|n['’]t)\\b");
     private static final Pattern MEASURED = Pattern.compile("([0-9][0-9,]*(?:[.][0-9]+)?) ?(?:%|원|장|개(?!월)|건|명|벌|켤레|위(?![가-힣]*반))");
 
     /** 품번이나 요청 번호 하나를 말하면서 다른 줄의 수를 붙였는가. 색과 사이즈까지 적었으면 그 줄의 수여야 한다. 합계는 그 번호의 줄을 더한 것이면 된다 (STB-156 셋째 판) */
@@ -684,6 +692,11 @@ public class AiAnswerReader {
                 collect(o.conditions());   // 기간처럼 실제로 적용한 조건도 말할 수 있다 (E11)
                 days(o.conditions().get("from"), o.conditions().get("to"));
                 o.rows().forEach(this::collect);
+                // "결재 대기가 1건": 상태마다 센 수도 조회한 것이다
+                if (!o.truncated()) o.rows().stream().map(r -> r.get("approvalStatus") != null ? r.get("approvalStatus") : r.get("status")).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.groupingBy(x -> x, java.util.stream.Collectors.counting())).values().forEach(n -> {
+                    numbers.add(BigDecimal.valueOf(n));
+                    kinds.computeIfAbsent(number(String.valueOf(n)), z -> new HashSet<>()).add("수");
+                });
             }
             asked.removeAll(numbers);
             typed = facts;
