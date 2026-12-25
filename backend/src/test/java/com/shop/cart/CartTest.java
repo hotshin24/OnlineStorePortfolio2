@@ -69,7 +69,7 @@ class CartTest {
     void save() {
         jdbc.update("DELETE FROM ORD_CART WHERE MEMBER_ID = ?", MEMBER);
         maxAlert = jdbc.queryForObject("SELECT COALESCE(MAX(PRODUCT_NOTIFICATION_REQUEST_ID), 0) FROM MBR_PRODUCT_NOTIFICATION_REQUEST", Long.class);
-        order = jdbc.queryForMap("SELECT ORDER_ENTRY_PATH_CD, ORDERED_AT, MEMBER_ID FROM ORD_ORDER WHERE ORDER_ID = ?", ORDER);
+        order = jdbc.queryForMap("SELECT ORDER_ENTRY_PATH_CD, MEMBER_ID FROM ORD_ORDER WHERE ORDER_ID = ?", ORDER);
         List<Long> ok = jdbc.queryForList("SELECT SKU_ID FROM PRD_SKU ORDER BY SKU_ID", Long.class).stream().filter(this::buyable).toList();
         assertThat(ok).as("살 수 있는 테스트 SKU").hasSizeGreaterThanOrEqualTo(2);
         a = ok.get(0);
@@ -91,7 +91,7 @@ class CartTest {
     void restore() {
         jdbc.update("DELETE FROM ORD_CART WHERE MEMBER_ID = ?", MEMBER);
         jdbc.update("DELETE FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE PRODUCT_NOTIFICATION_REQUEST_ID > ?", maxAlert);
-        jdbc.update("UPDATE ORD_ORDER SET ORDER_ENTRY_PATH_CD = ?, ORDERED_AT = ? WHERE ORDER_ID = ?", order.get("ORDER_ENTRY_PATH_CD"), order.get("ORDERED_AT"), ORDER);
+        jdbc.update("UPDATE ORD_ORDER SET ORDER_ENTRY_PATH_CD = ? WHERE ORDER_ID = ?", order.get("ORDER_ENTRY_PATH_CD"), ORDER);
         jdbc.update("UPDATE MBR_MEMBER_SETTING SET RESTOCK_NOTIFICATION_YN = 'Y', LAUNCH_NOTIFICATION_YN = 'Y' WHERE MEMBER_ID = ?", MEMBER);
     }
 
@@ -231,8 +231,8 @@ class CartTest {
         assertThat(((Number) order.get("MEMBER_ID")).longValue()).isEqualTo(MEMBER);
         long bought = jdbc.queryForObject("SELECT MIN(SKU_ID) FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Long.class, ORDER);
         long other = jdbc.queryForObject("SELECT MIN(SKU_ID) FROM PRD_SKU WHERE SKU_ID NOT IN (SELECT SKU_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?)", Long.class, ORDER);
-        LocalDateTime at = LocalDateTime.now(clock).withNano(0);
-        jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = ?, ORDER_ENTRY_PATH_CD = 'BUY_NOW' WHERE ORDER_ID = ?", at, ORDER);
+        LocalDateTime at = jdbc.queryForObject("SELECT ORDERED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", LocalDateTime.class, ORDER);
+        jdbc.update("UPDATE ORD_ORDER SET ORDER_ENTRY_PATH_CD = 'BUY_NOW' WHERE ORDER_ID = ?", ORDER);
         row(bought, 1, at.minusMinutes(5));
         row(other, 1, at.minusMinutes(5));
         ordered();
@@ -280,14 +280,13 @@ class CartTest {
     @Test
     @DisplayName("동시성: 결제 완료의 지우기와 다시 담기가 겹쳐도 다시 담은 줄은 남는다")
     void paidWhileAdding() throws Exception {
-        jdbc.update("UPDATE ORD_ORDER_ITEM SET SKU_ID = SKU_ID WHERE ORDER_ID = ?", ORDER);
         long bought = jdbc.queryForObject("SELECT MIN(SKU_ID) FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Long.class, ORDER);
         org.junit.jupiter.api.Assumptions.assumeTrue(buyable(bought), "주문한 SKU를 지금도 살 수 있어야 함");
+        LocalDateTime at = jdbc.queryForObject("SELECT ORDERED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", LocalDateTime.class, ORDER);
+        jdbc.update("UPDATE ORD_ORDER SET ORDER_ENTRY_PATH_CD = 'CART' WHERE ORDER_ID = ?", ORDER);
         for (int round = 0; round < 15; round++) {
             jdbc.update("DELETE FROM ORD_CART WHERE MEMBER_ID = ?", MEMBER);
-            LocalDateTime at = LocalDateTime.now(clock).minusSeconds(1);
             row(bought, 1, at.minusMinutes(1));
-            jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = ?, ORDER_ENTRY_PATH_CD = 'CART' WHERE ORDER_ID = ?", at, ORDER);
             together(2, i -> () -> {
                 if (i == 0) ordered();
                 else carts.add(MEMBER, PC, new Add(bought, 1, null, null));
