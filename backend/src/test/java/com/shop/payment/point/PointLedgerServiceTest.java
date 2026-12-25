@@ -71,6 +71,7 @@ class PointLedgerServiceTest {
     }
 
     @Autowired PointLedgerService points;
+    @Autowired PointExpireBatchService batch;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager tm;
     long max, m, other;
@@ -206,6 +207,24 @@ class PointLedgerServiceTest {
     }
 
     @Test
+    @DisplayName("소멸 배치: 기한이 지난 회원만 처리하고, 같은 날 두 번째는 건너뛴다")
+    void expireBatch() {
+        long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
+        try {
+            long a = grant("B1", "OTHER", 700, NEXT_YEAR);
+            grant("B2", "OTHER", 200, NEXT_YEAR);
+            jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE POINT_LEDGER_ID = ?", TODAY.minusDays(1), a);
+            batch.expire();
+            batch.expire();
+            assertThat(jdbc.queryForList("SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ? ORDER BY BATCH_RUN_ID", String.class, run)).first().isEqualTo("SUCCEEDED");
+            assertThat(points.balance(m)).isEqualTo(200);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = ?", Integer.class, "EXPIRE:" + a)).isEqualTo(1);
+        } finally {
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", run);
+        }
+    }
+
+    @Test
     @DisplayName("계정 합치기: 종류와 기한 그대로 옮기고 두 번 해도 한 번이다. 옛 계정은 0원이 된다")
     void move() {
         grant("M1", "PURCHASE", 1_000, NEXT_YEAR);
@@ -238,6 +257,12 @@ class PointLedgerServiceTest {
         assertThat(tx(() -> points.clawback(plan, "CLAIM_ITEM:1:1", 900, 0, null, null)).takenAmt()).isEqualTo(900);
         code(() -> points.grantByAdmin(new AdminGrant(other, "T:LIMIT2", 5_001, NEXT_YEAR, "보상", "보상", 9, null, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
         assertThat(points.balance(other)).isEqualTo(85_000);
+        // 옛 회원 번호로 온 적립도 남는 회원의 것이다. 합치기 전에 처리한 요청을 다시 불러도 한 번이다 (23번)
+        assertThat(tx(() -> points.schedule(purchase("P9", 900)))).isEqualTo(plan);
+        assertThat(grant("O", "OTHER", 40_000, NEXT_YEAR)).isEqualTo(lot);
+        grant("AFTER", "OTHER", 300, NEXT_YEAR);
+        code(() -> points.grantByAdmin(admin("LIMIT3", 5_001, 7, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
+        assertThat(List.of(points.balance(m), points.balance(other))).containsExactly(0L, 85_300L);
     }
 
     @Test
