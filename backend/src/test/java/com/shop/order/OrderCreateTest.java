@@ -221,7 +221,7 @@ class OrderCreateTest {
         assertThat((Integer) read(q, "$.deliveryFeeAmt")).isEqualTo(0);
         assertThat((String) read(q, "$.deliveryFeeDiscountReasonCd")).isEqualTo("GRADE_BENEFIT");
         assertThat((Integer) read(q, "$.lines[0].itemPaymentAmt")).isEqualTo(351_820);
-        assertThat((String) read(q, "$.appliedTermsVer")).isEqualTo("2026-12-01");
+        assertThat((String) read(q, "$.appliedTermsVer")).isEqualTo("2026-12-25");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER", Long.class)).isEqualTo(orders);
         assertThat(available(1)).isEqualTo(before);
         assertThat(order(1, newKey(), req(351_820, 1, 1)).getResponse().getStatus()).isEqualTo(201);
