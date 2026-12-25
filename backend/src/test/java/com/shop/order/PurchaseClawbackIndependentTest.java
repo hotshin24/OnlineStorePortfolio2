@@ -590,7 +590,7 @@ class PurchaseClawbackIndependentTest {
         asWorker(() -> shortages.confirm(wb, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(ri, 1, "WAREHOUSE_OMISSION", 0, null)), "고객 전화"));
         var q = asWorker(() -> shortages.quoteMissingRefund(wb, ri, 1));
         assertThat(q.refundAmt()).as("받지 못한 1벌은 그대로 환불").isEqualTo(109_000);
-        asWorker(() -> shortages.refundMissing(wb, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(ri, 1, q.rowVer(), q.refundAmt(), "문의 전화 12-07", null), r -> {}));
+        asWorker(() -> shortages.refundMissing(wb, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(ri, 1, q.rowVer(), q.refundAmt(), "문의 전화 12-07", new com.shop.delivery.service.WaybillShortageService.CustomerRequest("PHONE", LocalDateTime.of(2026, 12, 7, 11, 30), "다시 받지 않고 환불을 원함")), r -> {}));
         ReturnResult r = asWorker(() -> returns.confirm(it, 1L, one(it)));
         long second = (all - all / 3) - (all - all * 2 / 3);
         System.out.println("[23] 못 받은 1벌 뒤 반품 1벌: 적립 " + all + ", 환불에서 뺀 것 " + r.pointShortageDeductedAmt() + ", 그 1벌의 몫 " + second);
