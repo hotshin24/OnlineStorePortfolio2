@@ -15,7 +15,7 @@ import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
 // 업체 반품 작성 (4차, 30번, 태그 트리 관리자화면_4차확장/01 4-6). 저장해도 재고와 대금은 그대로다.
-const INT = /^[1-9]\d{0,8}$/, WON = /^[1-9]\d{0,13}$/;
+const INT = /^[1-9]\d{0,8}$/;
 
 export function VendorReturnNewPage() {
   const navigate = useNavigate();
