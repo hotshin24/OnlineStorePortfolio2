@@ -32,5 +32,5 @@ X = 'MBR_MEMBER_SETTING'
 SETTING_REMOVED_C407 = [c for c in _BY2[X]['cols'] if c[0] == 'PERSONALIZATION_REJECTED_YN']; assert len(SETTING_REMOVED_C407) == 1
 _i = _BY2[X]['cols'].index(SETTING_REMOVED_C407[0])
 _BY2[X]['cols'][_i:_i + 1] = [
- _ts2('PERSONALIZATION_ENABLED_AT', '개인화를 켠 일시', 'Personalization Enabled At', 'NULL이면 꺼짐이고 처음 값이다 (IM-1572 A). 켠 회원만 구매로 점수를 계산한다. 끄면 NULL로 바꾸고 같은 트랜잭션에서 계산한 점수를 지운다. 쓰기 시작: 취향 점수를 열 때.'),
- _ts2('PREFERENCE_RESET_AT', '취향 점수 초기화 일시', 'Preference Reset At', '"처음부터 다시"를 누른 때. 이보다 앞선 구매는 다시 켜도 계산에 넣지 않는다. 쓰기 시작: 취향 점수를 열 때.')]
+ _ts2('PERSONALIZATION_ENABLED_AT', '개인화를 켠 일시', 'Personalization Enabled At', 'NULL이면 꺼짐이고 처음 값이다 (IM-1572 A). 켜고 거둔 이력은 동의 기록 `MBR_CONSENT`(항목 `PURCHASE_PERSONALIZATION`)에 한 번에 한 줄씩 남고, 이 칸은 같은 트랜잭션에서 맞추는 지금 값이다 (C-407 A 조건). 켠 회원만 구매로 점수를 계산한다. 끄면 NULL로 바꾸고 같은 트랜잭션에서 계산한 점수를 지운다. 쓰기 시작: 취향 점수를 열 때.'),
+ _ts2('PREFERENCE_RESET_AT', '취향 점수 초기화 일시', 'Preference Reset At', '"처음부터 다시"를 누른 마지막 때. 누를 때마다의 이력은 데이터 변경 로그에 남는다 (C-407 A 조건). 이보다 앞선 구매는 다시 켜도 계산에 넣지 않는다. 쓰기 시작: 취향 점수를 열 때.')]
