@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -39,6 +40,7 @@ class StockSnapshotJobTest {
     @BeforeEach
     void clean() {
         today = jdbc.queryForObject("SELECT CURDATE()", LocalDate.class);
+        forget();
         jdbc.update("DELETE FROM INV_STOCK_SNAPSHOT");
         jdbc.update("DELETE FROM INV_MONTHLY_CLOSING");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE STOCK_ID IN (17, 18) AND LEDGER_KEY_VAL NOT LIKE '%:T%'", Integer.class)).as("테스트 데이터의 두 재고에는 원장이 없어야 한다").isZero();
@@ -60,6 +62,12 @@ class StockSnapshotJobTest {
         jdbc.update("UPDATE SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID SET r.BASE_DT = r.BASE_DT - INTERVAL 5 YEAR - INTERVAL r.BATCH_RUN_ID DAY WHERE j.JOB_CD = 'INV_SNAPSHOT'");
     }
     private int normal(long stock, LocalDate d) { return jdbc.queryForObject("SELECT NORMAL_QTY FROM INV_STOCK_SNAPSHOT WHERE STOCK_ID = ? AND SNAPSHOT_DT = ?", Integer.class, stock, d); }
+    /** 다시 계산해도 값은 같다. 언제 다시 계산했는지(수정한 때와 사람)만 뺀다 */
+    private List<Map<String, Object>> rows() {
+        List<Map<String, Object>> l = jdbc.queryForList("SELECT * FROM INV_STOCK_SNAPSHOT ORDER BY STOCK_ID, SNAPSHOT_DT");
+        l.forEach(r -> r.keySet().removeAll(List.of("UPDATED_AT", "UPDATED_BY", "UPDATED_BY_TYPE_CD")));
+        return l;
+    }
     private int now(long stock) { return jdbc.queryForObject("SELECT NORMAL_QTY FROM INV_STOCK WHERE STOCK_ID = ?", Integer.class, stock); }
 
     @Test
@@ -75,12 +83,12 @@ class StockSnapshotJobTest {
         assertThat(jdbc.queryForObject("SELECT MONTH_TO_DATE_INBOUND_QTY FROM INV_STOCK_SNAPSHOT WHERE STOCK_ID = 17 AND SNAPSHOT_DT = ?", Integer.class, y)).isEqualTo(10);
         int rows = jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_SNAPSHOT", Integer.class);
         if (y.getDayOfMonth() != y.lengthOfMonth()) assertThat(rows).isLessThan(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK", Integer.class));
-        var first = jdbc.queryForList("SELECT * FROM INV_STOCK_SNAPSHOT ORDER BY STOCK_ID, SNAPSHOT_DT");
+        var first = rows();
         forget();
         run(today);
-        assertThat(jdbc.queryForList("SELECT * FROM INV_STOCK_SNAPSHOT ORDER BY STOCK_ID, SNAPSHOT_DT")).isEqualTo(first);
+        assertThat(rows()).isEqualTo(first);
         run(today);
-        assertThat(jdbc.queryForList("SELECT * FROM INV_STOCK_SNAPSHOT ORDER BY STOCK_ID, SNAPSHOT_DT")).as("같은 기준 일자로 두 번").isEqualTo(first);
+        assertThat(rows()).as("같은 기준 일자로 두 번").isEqualTo(first);
     }
 
     @Test

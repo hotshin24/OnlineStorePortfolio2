@@ -100,6 +100,13 @@ class EmployeeTest {
 
     // ---------------------------------------------------------------- 준비
 
+    /** 하루 한 번 작업이라 앞 시험의 실행을 지우고 돌린다. 건너뛰면 아무것도 확인하지 못하므로 끝까지 돌았는지 본다 */
+    private com.shop.batch.BatchRunRow expire() {
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = 'MBR_EMPLOYEE_EXPIRY')");
+        com.shop.batch.BatchRunRow run = employees.expire();
+        assertThat(run.batchRunStatusCd).isEqualTo("SUCCEEDED");
+        return run;
+    }
     private void at(LocalDateTime t) { now = t; clock.set(t); }
     private static <T> T asAdmin(java.util.function.Supplier<T> w) { return ActorContext.callAs(Actor.admin(A), w); }
     private long member() { return RowCopy.copy(jdbc, SEQ, "MBR_MEMBER", "MEMBER_ID = 1", Map.of()); }
@@ -244,18 +251,18 @@ class EmployeeTest {
         employee(m);
         jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_REVERIFICATION_DUE_DT = '2026-12-20' WHERE MEMBER_ID = ?", m);
         at(LocalDateTime.of(2026, 12, 5, 0, 15));
-        employees.expire();
+        expire();
         assertThat(sends(m, "MBR_EMPLOYEE_REVERIFICATION_DUE")).isZero();
         at(LocalDateTime.of(2026, 12, 7, 0, 15));
-        employees.expire();
+        expire();
         at(LocalDateTime.of(2026, 12, 8, 0, 15));
-        employees.expire();
+        expire();
         assertThat(sends(m, "MBR_EMPLOYEE_REVERIFICATION_DUE")).isEqualTo(1);
         at(LocalDateTime.of(2026, 12, 20, 23, 59));
         assertThat(usable(m)).isTrue();
         at(LocalDateTime.of(2026, 12, 21, 0, 1));
         assertThat(usable(m)).isFalse();
-        employees.expire();
+        expire();
         assertThat(row("SELECT TERMINATION_REASON_CD, TERMINATION_STATUS_CD, REQUESTED_BY_ADMIN_USER_ID FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION WHERE MEMBER_ID = ?", m))
                 .containsEntry("TERMINATION_REASON_CD", "EXPIRED").containsEntry("TERMINATION_STATUS_CD", "TERMINATED").containsEntry("REQUESTED_BY_ADMIN_USER_ID", null);
         assertThat(limit(m)).isEqualTo("ELIGIBILITY_ENDED");
@@ -294,7 +301,7 @@ class EmployeeTest {
                     jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_REVERIFICATION_DUE_DT = '2026-12-07' WHERE MEMBER_ID = ?", m);
                     at(LocalDateTime.of(2026, 12, 8, 1, 0));
                     jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = 'MBR_EMPLOYEE_EXPIRY')");
-                    employees.expire();
+                    expire();
                 }
                 case "RESIGNED" -> asAdmin(() -> employees.resign(no(m), "퇴사", A));
                 default -> {
@@ -338,7 +345,7 @@ class EmployeeTest {
 
         long second = review(m, "FALSE_VERIFICATION");
         jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_REVERIFICATION_DUE_DT = '2026-12-01' WHERE MEMBER_ID = ?", m);
-        employees.expire();
+        expire();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION WHERE MEMBER_ID = ? AND TERMINATION_REASON_CD = 'EXPIRED'", Integer.class, m)).isZero();
         assertThat(decide(second, true, B).terminatedAt).isNotNull();
         assertThat(history("MBR_EMPLOYEE_ELIGIBILITY_TERMINATION", second)).containsExactly("->REVIEWING", "REVIEWING>TERMINATED");
@@ -375,7 +382,7 @@ class EmployeeTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID IN (?, ?)", Integer.class, paid, shipped)).as("돈은 움직이지 않음").isZero();
         fails("ORDER_NOT_PAYABLE", () -> startPayment(unknown));
 
-        pg.prepareInquiry(key, r -> FakePgClient.cardApproval(r, now.atZone(MovableClock.KST).toOffsetDateTime()));
+        pg.prepareInquiry(key, r -> FakePgClient.cardApproval(new FakePgClient.Request(r.pgCd(), r.paymentKey(), r.orderId(), 351_820L), now.atZone(MovableClock.KST).toOffsetDateTime()));
         at(now.plusMinutes(3));
         paymentBatch.inquireUnknownApprovals();
         assertThat(order(unknown)).containsEntry("ORDER_STATUS_CD", "PAID").containsEntry("HOLD_REASON_CD", "EMPLOYEE_ELIGIBILITY_REVIEW");
