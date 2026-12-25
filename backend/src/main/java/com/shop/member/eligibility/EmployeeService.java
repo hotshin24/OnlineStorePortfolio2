@@ -17,7 +17,7 @@ import com.shop.common.web.ErrorCode;
 import com.shop.member.MemberPolicy;
 import com.shop.member.domain.AccountRows.EmailCode;
 import com.shop.member.domain.ConsentRow;
-import com.shop.member.domain.MemberState;
+import com.shop.member.domain.AccountRows.MemberState;
 import com.shop.member.eligibility.EmployeeMapper.Limit;
 import com.shop.member.eligibility.EmployeeMapper.Termination;
 import com.shop.member.mapper.ConsentMapper;
@@ -310,7 +310,7 @@ public class EmployeeService {
             EligibilityMapper.Row r = eligibility.find(memberId);
             if (m == null || !"ACTIVE".equals(m.memberStatusCd) || r == null || !"Y".equals(r.employeeYn)) return false;
             String key = NotificationType.MBR_EMPLOYEE_REVERIFICATION_DUE.name() + ":" + memberId + ":" + r.employeeReverificationDueDt;
-            if (notifications.isRequested(key)) return false;
+            if (notifications.requested(key)) return false;
             notifications.request(NotificationType.MBR_EMPLOYEE_REVERIFICATION_DUE, Recipient.member(memberId), key, null, null, Map.of("재인증기한", r.employeeReverificationDueDt.toString()));
             return true;
         }));

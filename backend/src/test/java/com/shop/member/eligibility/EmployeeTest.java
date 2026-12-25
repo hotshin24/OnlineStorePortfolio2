@@ -129,7 +129,7 @@ class EmployeeTest {
     /** 회원 1의 코트 한 벌. 등급 할인을 임직원 할인으로 바꿔 적는다(할인 계산은 이 시험의 대상이 아니다) */
     private long discountedOrder() {
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null, "101동 1001호", "DOOR", null, null, null, null);
-        String orderNo = orders.create(1, SalesChannel.APP, UUID.randomUUID().toString(), "127.0.0.1", new OrderCreateRequest("BUY_NOW", "IOS", List.of(new OrderCreateRequest.Line(1L, 1)), 351_820, ad, "TERMS-2026-11")).orderNo();
+        String orderNo = orders.create(1, SalesChannel.APP, UUID.randomUUID().toString(), "127.0.0.1", new OrderCreateRequest("BUY_NOW", "IOS", List.of(new OrderCreateRequest.Line(1L, 1)), 351_820L, ad, "TERMS-2026-11")).orderNo();
         long id = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
         long limit = jdbc.queryForObject("SELECT EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT WHERE MEMBER_ID = 1 AND DISCOUNT_YEAR_VAL = 2026", Long.class);
         assertThat(jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID SET d.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = ?, d.ITEM_EMPLOYEE_DISCOUNT_AMT = d.ITEM_GRADE_DISCOUNT_AMT, d.ITEM_GRADE_DISCOUNT_AMT = 0"
