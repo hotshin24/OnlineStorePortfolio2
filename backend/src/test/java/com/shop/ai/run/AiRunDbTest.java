@@ -619,7 +619,7 @@ class AiRunDbTest {
         assertThat(catchThrowableOfType(BusinessException.class, () -> as(root, () -> runs.accept(root, null, "key-pf-2", new AiRunService.Start("PRODUCT_FINDER", null, "x", null)))).code()).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
     }
 
-    private static final String REVIEW = "AD_LABEL_REVIEW", COAT = "MW26FWCT001", ONE_POINT = "{\"text\":\"설명\",\"checkPoints\":[\"A:EVIDENCE\"]}";
+    private static final String REVIEW = "AD_LABEL_REVIEW", COAT = "MW26FWCT001", ONE_POINT = "{\"looks\":[{\"line\":\"A\",\"kind\":\"EVIDENCE\",\"basis\":null},{\"line\":\"A\",\"kind\":\"FILL\"},{\"line\":\"A\",\"kind\":\"PRICE\"}]}";
 
     private AiRunService.Accepted review(AiSubject s, String key, String styleNo) {
         return as(s, () -> runs.accept(s, null, key, new AiRunService.Start(REVIEW, null, "점검해 주세요", new AiRunService.Context("STYLE_DETAIL", styleNo))));

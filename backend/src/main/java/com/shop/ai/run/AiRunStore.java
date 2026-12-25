@@ -208,6 +208,12 @@ class AiRunStore {
         c.cacheWriteTokenCnt = u.cacheWrite();
     }
 
+    /** 글을 쓰지 않는 도우미는 고른 항목만 읽고 문장은 서버가 쓴다 (AI-141 B) */
+    private static AiAnswer read(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
+        com.shop.ai.answer.AiPhrases p = AiCatalog.phrases(def.code());
+        return p == null ? AiAnswerReader.read(result.answer(), given, result.evidence(), rules) : AiAnswerReader.readPicks(result.answer(), result.evidence(), rules, p);
+    }
+
     private static String cut(String s, int max) { return s == null || s.length() <= max ? s : s.substring(0, max); }
 
     /** 끝 상태로 바꾸고 비용을 확정한다. 이미 닫힌 실행이면 늦게 온 결과를 버린다 */
@@ -218,7 +224,7 @@ class AiRunStore {
             AiAnswer answer = null;
             if (end == End.SUCCEEDED) {
                 Collection<String> menus = subject instanceof AiSubject.Admin a ? authz.permissions(a.adminUserId()) : List.of();
-                answer = AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin(), def.noFreeText(), def.voice(), def.image(), photoSent));
+                answer = read(def, given, result, new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin(), def.noFreeText(), def.voice(), def.image(), photoSent));
                 if (answer == null) {
                     end = End.FAILED;
                     failure = Failure.BAD_REPLY;
@@ -304,7 +310,7 @@ class AiRunStore {
     /** 자식의 답을 검사해 답과 근거를 저장한다. 쓸 수 없는 답이면 null이고 자식은 실패로 남는다 */
     AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result) {
         AiAnswer a = result.end() != End.SUCCEEDED ? null
-                : AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true));
+                : read(def, given, result, new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true));
         boolean saved = endChild(runId, a != null ? End.SUCCEEDED : result.end() == End.CANCELED ? End.CANCELED : End.FAILED, a != null || result.end() == End.CANCELED ? null : result.end() == End.SUCCEEDED ? Failure.BAD_REPLY : result.failure(), a, () -> { if (a != null) saveEvidence(runId, result); });
         return saved ? a : null;
     }
