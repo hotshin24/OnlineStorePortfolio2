@@ -94,13 +94,14 @@ ol, ul { list-style: none; }
 .meeting.s2 .helpers h2 { background: none; }
 .meeting.s2 .helpers ul, .meeting.s2 .state { opacity: 0; transition: opacity .2s; }
 .sheet { position: absolute; inset: 360px 0 0; background: #fff; border-top: 3px solid #000; transform: translateY(125%); transition: transform .9s var(--ease) .25s; }
-.meeting.s2 .sheet { transform: none; }
+.meeting.s2 .sheet { transform: none; background: linear-gradient(100deg, #1b2f63, #0f1c3f); color: #fff; }
 .meet li { position: absolute; left: calc(var(--c) * 1920px / var(--called, 4)); top: 0; width: 480px; height: 330px; padding: 26px 0 0 36px; } .meet li:first-child { padding-left: 60px; }
-.meet b { display: block; font: 400 220px/.95 "Old Standard TT", serif; letter-spacing: -.05em; white-space: nowrap; } .meet small { font: 800 120px/1 "Noto Sans KR", sans-serif; letter-spacing: -.05em; } .meet span { font-size: 48px; font-weight: 800; letter-spacing: -.03em; }
-.met b { font-weight: 800; } .met span { position: absolute; left: 1100px; right: 60px; top: 42px; font-size: 42px; font-weight: 700; letter-spacing: -.03em; line-height: 1.36; }
+.meet b { display: block; font: 400 220px/.95 "Old Standard TT", serif; letter-spacing: -.05em; white-space: nowrap; } .meet small { font: 800 120px/1 "Noto Sans KR", sans-serif; letter-spacing: -.05em; } .meet span { white-space: nowrap; font-size: 37px; font-weight: 800; letter-spacing: -.03em; }
+.met b { font-weight: 800; } .met span { position: absolute; left: 1010px; right: 40px; top: 22px; font-size: 38px; font-weight: 700; letter-spacing: -.03em; line-height: 1.36; }
 /* 세 줄이 내려와 한 상품에서 만난다 */
-.meet li::after { content: ""; position: absolute; left: 60px; top: 312px; width: 14px; height: 78px; background: #000; transform: scaleY(0); transform-origin: 0 0; transition: transform .5s calc(1.2s + var(--i) * .25s); } .meeting.s2 .meet li::after { transform: none; }
-.met { position: absolute; left: 0; right: 0; top: 388px; height: 200px; padding-left: 52px; background: #000; color: var(--hot); font-size: 150px; font-weight: 800; letter-spacing: -.05em; line-height: 184px; clip-path: inset(0 100% 0 0); transition: clip-path .9s var(--ease) 2.1s; } .meeting.s2 .met { clip-path: inset(0); }
+.meet li:nth-child(1) b { color: #7fb4ff; } .meet li:nth-child(2) b { color: #ffa06b; } .meet li:nth-child(3) b { color: #45dcb9; }
+.meet li::after { content: ""; position: absolute; left: 60px; top: 312px; width: 14px; height: 78px; background: #fff; transform: scaleY(0); transform-origin: 0 0; transition: transform .5s calc(1.2s + var(--i) * .25s); } .meeting.s2 .meet li::after { transform: none; }
+.met { position: absolute; left: 0; right: 0; top: 388px; height: 200px; padding-left: 52px; background: #fff; color: #111d38; font-size: 150px; font-weight: 800; letter-spacing: -.05em; line-height: 184px; clip-path: inset(0 100% 0 0); transition: clip-path .9s var(--ease) 2.1s; } .meeting.s2 .met { clip-path: inset(0); }
 .how { position: absolute; left: 60px; bottom: 22px; width: 960px; font-size: 28px; line-height: 1.4; }
 .sheet .closing { position: absolute; right: 0; bottom: 0; width: 860px; padding: 0 60px 26px 0; text-align: right; font-size: 104px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
 .meeting .tags { left: auto; right: 60px; top: 30px; bottom: auto; }

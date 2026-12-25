@@ -8,7 +8,7 @@ const file = path.join(__dirname, "../content.js"), src = fs.readFileSync(file, 
 const load = (code) => { const box = { window: {} }; vm.runInNewContext(code, box); return box.window.DECK; };
 const deck = load(src);
 // 화면에 글로 나오지 않거나, 바꾸면 안 되는 칸
-const skip = new Set(["id", "look", "section", "state", "run", "live", "shot", "demo", "backup", "n", "at", "seconds", "called", "total", "failed", "ask", "limit", "no", "cap"]);
+const skip = new Set(["id", "look", "section", "state", "run", "live", "shot", "demo", "backup", "n", "at", "seconds", "called", "after", "total", "failed", "ask", "limit", "no", "cap"]);
 const texts = (o, at = []) => (typeof o === "string" ? (o && !/^\[\s*\]$/.test(o) && /[가-힣A-Za-z]/.test(o) ? [{ at, text: o }] : []) : o && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => (skip.has(k) && !(k === "ask" && typeof v === "string") ? [] : texts(v, [...at, k]))) : []);
 const kinds = [["30", 1], ["18", 2], ["8", 3]];
 const list = [];   // { no, text, group }
@@ -47,7 +47,7 @@ ${tail}
   for (const line of fs.readFileSync(process.argv[3], "utf8").split("\n")) {
     const c = line.split("|").map((x) => x.trim().replace(/^(\*\*|`)|(\*\*|`)$/g, "")); if (c.length < 5 || !/^[a-z가-힣]+(\.[가-힣]+)?\.\d+$/.test(c[1])) continue;
     const old = by.get(c[1]), to = c[3], lit = JSON.stringify(old), n = old ? code.split(lit).length - 1 : 0;
-    const why = !old ? "번호가 없음" : old !== c[2] ? "앞의 글이 지금과 다름" : nums(old) !== nums(to) ? "숫자가 달라짐" : blanks(old) !== blanks(to) ? "빈칸이 달라짐" : n !== 1 ? `같은 글이 ${n}곳` : "";
+    const why = !old ? "번호가 없음" : old !== c[2] ? "앞의 글이 지금과 다름" : nums(old) !== nums(to) ? "숫자가 달라짐" : blanks(old) !== blanks(to) ? "빈칸이 달라짐" : n === 0 ? "무대의 수(STAGE)가 든 글이라 손으로 옮겨야 함" : n > 1 ? `같은 글이 ${n}곳` : "";
     if (why) { no.push(`${c[1]}: ${why}`); continue; }
     code = code.replace(lit, () => JSON.stringify(to)); done++;
   }
