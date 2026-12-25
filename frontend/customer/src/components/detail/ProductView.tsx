@@ -269,6 +269,12 @@ export function ProductView({
             {sku && !sku.purchasable && (
               <p className={styles.left}>This size is currently unavailable</p>
             )}
+            {/* 고른 사이즈의 안내 (PC-148 A, 사이즈안내-1 A): 적힌 그대로. 한글이면 한국어로 읽게 */}
+            <div aria-live="polite">
+              {sku?.sizeNoticeCn && (
+                <p className={styles.note} lang={/[가-힣]/.test(sku.sizeNoticeCn) ? "ko" : undefined}>{sku.sizeNoticeCn}</p>
+              )}
+            </div>
           </div>
 
           {preorder && (
