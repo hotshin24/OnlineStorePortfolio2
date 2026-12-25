@@ -33,8 +33,8 @@ export function enterCode(code: string, ownedCnt: number): Promise<CodeResult> {
   return memberCall("/api/members/me/coupons/code", { method: "POST", body: JSON.stringify({ code, ownedCnt }) });
 }
 
-/** 이 주문에 쓸 수 있는 내 쿠폰: 미리 보기 응답의 availableCoupons. skuIds는 상품 쿠폰을 쓸 수 있는 주문 상품 (16번과 맞추는 중) */
-export type OrderCoupon = Pick<Coupon, "memberCouponId" | "kind" | "name" | "benefit" | "expiresAt"> & { skuIds: number[] };
+/** 이 주문에 쓸 수 있는 내 쿠폰: 미리 보기 응답의 availableCoupons. skuIds는 이 쿠폰이 걸리는 상품. 최소 구매 금액이 모자란 쿠폰도 온다 (16번 OrderDiscountService.AvailableCoupon) */
+export type OrderCoupon = Pick<Coupon, "memberCouponId" | "kind" | "name" | "benefit" | "minPurchaseAmt" | "expiresAt"> & { skuIds: number[] };
 
 /** 고른 쿠폰을 쓰지 못한 까닭 (16번 DiscountResolver.Unused) */
 export const COUPON_UNUSED: Record<string, string> = {

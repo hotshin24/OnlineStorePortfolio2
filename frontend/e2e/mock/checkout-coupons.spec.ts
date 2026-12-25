@@ -2,14 +2,14 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { CUSTOMER, json, memberSession } from "./lib";
 
-// 주문서의 쿠폰 고르기 (21번, IM-1363 A). 가짜 응답이라 통과해도 실제 연동이 된 것이 아니다. 모양은 16번의 API계약_주문할인.md, availableCoupons는 맞추는 중.
+// 주문서의 쿠폰 고르기 (21번, IM-1363 A). 가짜 응답이라 통과해도 실제 연동이 된 것이 아니다. 모양은 16번의 API계약_주문할인.md, availableCoupons는 s16-loss-refund ebd957c04.
 test.skip(process.env.MOCK_COUPONS !== "on", "MOCK_COUPONS=on일 때만 (쿠폰을 켜서 빌드)");
 
 type Body = { items: { skuId: number; memberCouponId?: number }[]; cartMemberCouponId?: number; deliveryFeeMemberCouponId?: number };
 const far = "2099-12-31T23:59:59";
-const KNIT = { memberCouponId: 1, kind: "PRODUCT_COUPON", name: "Knitwear 10%", benefit: { method: "RATE", value: 10, maxAmt: 20000 }, expiresAt: far, skuIds: [11, 12] };
-const BAG = { memberCouponId: 2, kind: "CART_COUPON", name: "₩5,000 for you", benefit: { method: "FIXED_AMOUNT", value: 5000, maxAmt: null }, expiresAt: far, skuIds: [] };
-const SHIP = { memberCouponId: 3, kind: "DELIVERY_FEE_COUPON", name: "Free delivery", benefit: { method: "FREE_SHIPPING", value: null, maxAmt: null }, expiresAt: far, skuIds: [] };
+const KNIT = { memberCouponId: 1, kind: "PRODUCT_COUPON", name: "Knitwear 10%", benefit: { method: "RATE", value: 10, maxAmt: 20000 }, minPurchaseAmt: 50000, expiresAt: far, skuIds: [11, 12] };
+const BAG = { memberCouponId: 2, kind: "CART_COUPON", name: "₩5,000 for you", benefit: { method: "FIXED_AMOUNT", value: 5000, maxAmt: null }, minPurchaseAmt: 0, expiresAt: far, skuIds: [] };
+const SHIP = { memberCouponId: 3, kind: "DELIVERY_FEE_COUPON", name: "Free delivery", benefit: { method: "FREE_SHIPPING", value: null, maxAmt: null }, minPurchaseAmt: 0, expiresAt: far, skuIds: [] };
 
 /** 서버의 셈을 흉내 낸 답: 두 상품 100,000원씩, 배송비 3,000원, 첫 상품에 즉시 할인 10,000원 */
 function answer(b: Body, coupons: unknown[], unused: Record<string, string>) {
@@ -63,7 +63,7 @@ const agree = async (page: Page) => { for (const c of await page.getByRole("chec
 
 test("처음에는 고르지 않은 채이고, 고를 때마다 서버가 셈한 금액을 보인다", async ({ page }) => {
   const { quotes, orders } = await open(page);
-  await expect(page.getByText("You have 3 coupons you can use.")).toBeVisible();
+  await expect(page.getByText("You have 3 coupons for this order.")).toBeVisible();
   await expect(pay(page)).toHaveText("Pay now · ₩193,000");
   expect(JSON.stringify(quotes)).not.toContain("emberCouponId");   // 고르기 전의 요청은 1차와 같다
   await expect(bag(page)).toContainText("Winter Sale −₩10,000");
@@ -72,7 +72,7 @@ test("처음에는 고르지 않은 채이고, 고를 때마다 서버가 셈한
 
   await pick(page, "Lambswool Crewneck", /Knitwear 10%/);
   await expect(pay(page)).toHaveText("Pay now · ₩183,000");
-  await expect(slot(page, "Lambswool Crewneck")).toContainText("10% off, up to ₩20,000 · Use by Dec 31, 2099");
+  await expect(slot(page, "Lambswool Crewneck")).toContainText("10% off, up to ₩20,000 · On orders over ₩50,000 · Use by Dec 31, 2099");
   await expect(bag(page)).toContainText("Coupons−₩10,000");
   await pick(page, "Bag coupon", /for you/);
   await pick(page, "Shipping coupon", /Free delivery/);

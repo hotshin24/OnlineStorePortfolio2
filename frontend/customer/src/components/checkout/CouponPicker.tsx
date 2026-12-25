@@ -47,13 +47,14 @@ export function CouponPicker({ coupons, lines, picks, onChange, unused, freeAlre
         <ListboxSelect
           size="form"
           label={label}
-          options={[{ value: "", label: "No coupon" }, ...options.map((c) => ({ value: String(c.memberCouponId), label: `${c.name} · ${benefitText(c.benefit)}` }))]}
+          options={[{ value: "", label: "No coupon" }, ...options.map((c) => ({ value: String(c.memberCouponId), label: `${c.name} · ${benefitText(c.benefit)}${c.minPurchaseAmt > 0 ? ` · Min ${formatPrice(c.minPurchaseAmt)}` : ""}` }))]}
           value={value == null ? "" : String(value)}
           onChange={(v) => set(v ? Number(v) : null)}
         />
         {chosen && !why && (
           <p className={styles.sub}>
-            {benefitText(chosen.benefit)} · Use by {day(chosen.expiresAt)}
+            {benefitText(chosen.benefit)}
+            {chosen.minPurchaseAmt > 0 && ` · On orders over ${formatPrice(chosen.minPurchaseAmt)}`} · Use by {day(chosen.expiresAt)}
           </p>
         )}
         {why && (
@@ -87,7 +88,7 @@ export function CouponPicker({ coupons, lines, picks, onChange, unused, freeAlre
           </Link>
         </p>
       ) : (
-        <p className={styles.sub}>{coupons.length === 1 ? "You have 1 coupon you can use." : `You have ${coupons.length} coupons you can use.`}</p>
+        <p className={styles.sub}>{coupons.length === 1 ? "You have 1 coupon for this order." : `You have ${coupons.length} coupons for this order.`}</p>
       )}
       {items.map((l) => (
         <div key={l.skuId}>{slot(l.name, l.coupons, picks.items[l.skuId] ?? null, (id) => pickItem(l.skuId, id))}</div>
