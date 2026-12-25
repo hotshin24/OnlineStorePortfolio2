@@ -5,6 +5,8 @@ import com.shop.common.code.PolicyValues;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.CamelRows;
 import com.shop.common.web.ErrorCode;
+import com.shop.importing.service.CargoOutcomeHandler;
+import com.shop.importing.service.ExchangeRateService;
 import com.shop.payable.domain.PurchaseLedgerRow;
 import com.shop.payable.domain.VendorReturnRow;
 import com.shop.payable.mapper.PayableMapper;
@@ -22,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -35,31 +38,57 @@ public class PurchaseLedgerService {
     private final PayableMapper mapper;
     private final PayableRowMapper rows;
     private final PolicyValues policy;
+    private final ExchangeRateService rates;
     private final Clock clock;
 
-    public PurchaseLedgerService(PayableMapper mapper, PayableRowMapper rows, PolicyValues policy, Clock clock) {
+    public PurchaseLedgerService(PayableMapper mapper, PayableRowMapper rows, PolicyValues policy, ExchangeRateService rates, Clock clock) {
         this.mapper = mapper;
         this.rows = rows;
         this.policy = policy;
+        this.rates = rates;
         this.clock = clock;
     }
 
-    /** 매입 확정. 원장 키가 하나뿐이라 같은 입고 줄이 두 번 들어가지 않는다 */
+    /** 입고 때의 매입 확정: 국내 납품과 관세 지급 인도(DDP). FOB·CIF는 출항 때 이미 확정됐다. 원장 키가 하나뿐이라 같은 입고 줄이 두 번 들어가지 않는다 */
     public void confirm(Line l, LocalDateTime arrivedAt) {
-        PurchaseLedgerRow r = new PurchaseLedgerRow();
-        r.ledgerKeyVal = "CONFIRM:RECEIPT:" + l.receiptLineId();
-        r.purchaseLedgerEventCd = "CONFIRM";
-        r.supplierVendorId = l.supplierVendorId();
-        r.purchaseOrderLineId = l.purchaseOrderLineId();
-        r.inboundPlanId = l.inboundPlanId();
+        if (Set.of("FOB", "CIF").contains(l.incotermsCd())) return;
+        PurchaseLedgerRow r = confirmed("CONFIRM:RECEIPT:" + l.receiptLineId(), l.supplierVendorId(), l.purchaseOrderLineId(), l.inboundPlanId(), l.subcontractActApplied(), l.currencyCd(), l.unitPriceAmt(), l.receivedQty(), arrivedAt);
         r.receiptLineId = l.receiptLineId();
-        r.ledgerQty = BigDecimal.valueOf(l.receivedQty());
-        r.currencyCd = "KRW";
-        r.krwAmt = l.unitPriceAmt().multiply(r.ledgerQty).setScale(0, RoundingMode.HALF_UP);
-        r.foreignAmt = r.krwAmt;
-        r.occurredAt = arrivedAt;
-        r.subcontractActAppliedYn = l.subcontractActApplied() ? "Y" : "N";
         rows.insertPurchaseLedger(r);
+    }
+
+    /** 출항 때의 매입 확정 (FOB·CIF, WC-240 A). 환율은 출항한 날의 매매기준율이다 */
+    void confirmShipped(CargoOutcomeHandler.Line l, LocalDateTime departedAt) { shipped(l, departedAt, "CONFIRM:SHIPMENT:" + l.cargoShipmentItemId()); }
+
+    /** 출항 일시나 실은 수량을 고침: 앞의 확정을 그대로 뒤집고 맞는 값으로 다시 확정한다 */
+    void correctShipped(CargoOutcomeHandler.Line l, LocalDateTime departedAt, LocalDateTime now) {
+        List<Long> ids = mapper.findLiveConfirmIdsOfShipmentItem(l.cargoShipmentItemId());
+        if (ids.isEmpty()) throw new IllegalStateException("매입 확정이 없는 선적 상품을 고침: " + l.cargoShipmentItemId());
+        for (PurchaseLedgerRow r : rows.lockPurchaseLedgers(ids)) reverse(r, now);
+        shipped(l, departedAt, "CONFIRM:SHIPMENT:" + l.cargoShipmentItemId() + ":" + ids.getLast());
+    }
+
+    private void shipped(CargoOutcomeHandler.Line l, LocalDateTime departedAt, String key) {
+        PurchaseLedgerRow r = confirmed(key, l.supplierVendorId(), l.purchaseOrderLineId(), l.inboundPlanId(), false, l.currencyCd(), l.unitPriceAmt(), l.shippedQty(), departedAt);   // 하도급법은 국내 거래에만 적용된다
+        r.cargoShipmentItemId = l.cargoShipmentItemId();
+        rows.insertPurchaseLedger(r);
+    }
+
+    private PurchaseLedgerRow confirmed(String key, long supplierId, long orderLineId, long planId, boolean subcontract, String currency, BigDecimal unitPrice, int qty, LocalDateTime at) {
+        PurchaseLedgerRow r = new PurchaseLedgerRow();
+        r.ledgerKeyVal = key;
+        r.purchaseLedgerEventCd = "CONFIRM";
+        r.supplierVendorId = supplierId;
+        r.purchaseOrderLineId = orderLineId;
+        r.inboundPlanId = planId;
+        r.ledgerQty = BigDecimal.valueOf(qty);
+        r.currencyCd = currency;
+        r.foreignAmt = ExchangeRateService.amount(currency, unitPrice, r.ledgerQty);
+        r.exchangeRateVal = "KRW".equals(currency) ? null : rates.base(currency, at.toLocalDate()).perUnit();
+        r.krwAmt = r.exchangeRateVal == null ? r.foreignAmt : ExchangeRateService.krw(r.foreignAmt, r.exchangeRateVal);
+        r.occurredAt = at;
+        r.subcontractActAppliedYn = subcontract ? "Y" : "N";
+        return r;
     }
 
     /** 입고 정정으로 되돌려진 줄의 확정을 뒤집는다. 대체 납품처럼 확정이 없던 줄이면 할 일이 없다 */
@@ -106,6 +135,8 @@ public class PurchaseLedgerService {
         r.purchaseOrderLineId = o.purchaseOrderLineId;
         r.inboundPlanId = o.inboundPlanId;
         r.receiptLineId = o.receiptLineId;
+        r.cargoShipmentItemId = o.cargoShipmentItemId;
+        r.exchangeRateVal = o.exchangeRateVal;
         r.ledgerQty = o.ledgerQty.negate();
         r.currencyCd = o.currencyCd;
         r.foreignAmt = o.foreignAmt.negate();

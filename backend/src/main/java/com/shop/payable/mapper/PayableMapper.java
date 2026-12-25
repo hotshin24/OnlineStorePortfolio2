@@ -16,6 +16,8 @@ public interface PayableMapper {
     // 매입 원장
     List<Long> findLiveConfirmIdsOfLine(@Param("receiptLineId") long receiptLineId);
 
+    List<Long> findLiveConfirmIdsOfShipmentItem(@Param("shipmentItemId") long shipmentItemId);
+
     /** 이 입고 줄의 물건에 걸린, 취소하지 않은 업체 반품 번호 */
     List<String> findLiveReturnsOfLine(@Param("receiptLineId") long receiptLineId);
 

@@ -1,5 +1,6 @@
 package com.shop.landedcost.service;
 
+import com.shop.importing.service.ExchangeRateService;
 import com.shop.landedcost.domain.ReceiptCostRow;
 import com.shop.landedcost.mapper.ReceiptCostMapper;
 import com.shop.landedcost.mapper.ReceiptCostRowMapper;
@@ -10,9 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 입고 원가 (WC-407 A). 도착 1번의 줄마다 1행이고, 검수가 모두 끝나면 임시에서 확정으로 바뀐다. 부가세는 원가에 넣지 않는다.
@@ -24,28 +27,53 @@ public class ReceiptCostService {
 
     private final ReceiptCostMapper mapper;
     private final ReceiptCostRowMapper rows;
+    private final ExchangeRateService rates;
 
-    public ReceiptCostService(ReceiptCostMapper mapper, ReceiptCostRowMapper rows) {
+    public ReceiptCostService(ReceiptCostMapper mapper, ReceiptCostRowMapper rows, ExchangeRateService rates) {
+        this.rates = rates;
         this.mapper = mapper;
         this.rows = rows;
     }
 
-    /** 임시 원가. 대체 납품도 원래 단가로 만든다 (값은 다시 치르지 않아도 물건의 원가는 있다) */
-    public void open(Line l) {
+    /** 임시 원가. 대체 납품도 원래 단가로 만든다 (값은 다시 치르지 않아도 물건의 원가는 있다). 환율 기준일은 FOB·CIF면 출항일, 아니면 도착일 (WC-236 A) */
+    public void open(Line l, LocalDateTime arrivedAt) {
         ReceiptCostRow c = new ReceiptCostRow();
         c.inboundPlanId = l.inboundPlanId();
         c.receiptLineId = l.receiptLineId();
         c.purchaseOrderLineId = l.purchaseOrderLineId();
         c.costStatusCd = "PROVISIONAL";
         c.receiptQty = BigDecimal.valueOf(l.receivedQty());
-        c.currencyCd = "KRW";
-        c.goodsKrwAmt = l.unitPriceAmt().multiply(c.receiptQty).setScale(0, RoundingMode.HALF_UP);
-        c.goodsForeignAmt = c.goodsKrwAmt;
+        c.currencyCd = l.currencyCd();
+        c.goodsForeignAmt = ExchangeRateService.amount(l.currencyCd(), l.unitPriceAmt(), c.receiptQty);
         c.providedMaterialCostAmt = BigDecimal.ZERO;
         c.landedCostAmt = BigDecimal.ZERO;
-        c.totalCostAmt = c.goodsKrwAmt;
-        c.confirmedUnitCostAmt = unitCost(c.totalCostAmt, c.receiptQty);
+        LocalDate base = arrivedAt.toLocalDate();
+        if (Set.of("FOB", "CIF").contains(l.incotermsCd())) {
+            Map<String, Object> s = mapper.findShipmentOf(l.inboundPlanId());
+            if (s == null) throw new IllegalStateException("선적 없이 받은 해외 인도 물건: " + l.inboundPlanId());
+            c.cargoShipmentItemId = ((Number) s.get("CARGO_SHIPMENT_ITEM_ID")).longValue();
+            base = ((LocalDateTime) s.get("DEPARTED_AT")).toLocalDate();
+        }
+        price(c, base);
         rows.insertReceiptCost(c);
+    }
+
+    /** 출항일을 고친 선적의 원가 가운데 아직 확정하지 않은 것을 새 환율로 다시 센다. 확정한 원가는 고치지 않는다 (WC-407 A) */
+    public void shipmentCorrected(long shipmentItemId, LocalDate departedDt) {
+        List<Long> ids = mapper.findProvisionalIdsOfShipmentItem(shipmentItemId);
+        if (!ids.isEmpty()) for (ReceiptCostRow c : rows.lockReceiptCosts(ids)) if ("PROVISIONAL".equals(c.costStatusCd)) {
+            price(c, departedDt);
+            rows.updateReceiptCost(c);
+        }
+    }
+
+    private void price(ReceiptCostRow c, LocalDate base) {
+        boolean krw = "KRW".equals(c.currencyCd);
+        c.goodsExchangeRateVal = krw ? null : rates.base(c.currencyCd, base).perUnit();
+        c.goodsRateBaseDt = krw ? null : base;
+        c.goodsKrwAmt = krw ? c.goodsForeignAmt : ExchangeRateService.krw(c.goodsForeignAmt, c.goodsExchangeRateVal);
+        c.totalCostAmt = c.goodsKrwAmt.add(c.providedMaterialCostAmt).add(c.landedCostAmt);
+        c.confirmedUnitCostAmt = unitCost(c.totalCostAmt, c.receiptQty);
     }
 
     /** 되돌려진 줄: 금액과 수량은 그대로 두고 확정으로 닫는다. 합계를 낼 때 되돌린 줄을 따라가 뺀다 (확정_다음한줄6표.md 4장) */

@@ -134,11 +134,11 @@
     </select>
 
     <insert id="insertPurchaseLedger" useGeneratedKeys="true" keyProperty="purchaseLedgerId">
-        INSERT INTO SCM_PURCHASE_LEDGER (LEDGER_KEY_VAL, PURCHASE_LEDGER_EVENT_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, INBOUND_PLAN_ID, RECEIPT_LINE_ID, LEDGER_QTY, CURRENCY_CD,
-            FOREIGN_AMT, KRW_AMT, OCCURRED_AT, DEDUCTION_REASON_CD, VENDOR_RETURN_ID, DEDUCTION_CONDITION_KEY_VAL, SUBCONTRACT_ACT_APPLIED_YN, SUPPLIER_AGREED_AT,
+        INSERT INTO SCM_PURCHASE_LEDGER (LEDGER_KEY_VAL, PURCHASE_LEDGER_EVENT_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, INBOUND_PLAN_ID, RECEIPT_LINE_ID, CARGO_SHIPMENT_ITEM_ID, LEDGER_QTY, CURRENCY_CD,
+            FOREIGN_AMT, EXCHANGE_RATE_VAL, KRW_AMT, OCCURRED_AT, DEDUCTION_REASON_CD, VENDOR_RETURN_ID, DEDUCTION_CONDITION_KEY_VAL, SUBCONTRACT_ACT_APPLIED_YN, SUPPLIER_AGREED_AT,
             DEDUCTION_NOTICE_ISSUED_AT, DEDUCTION_NOTICE_FILE_URL, SUPPLIER_PAYMENT_ID, ORIGINAL_PURCHASE_LEDGER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{ledgerKeyVal}, #{purchaseLedgerEventCd}, #{supplierVendorId}, #{purchaseOrderLineId}, #{inboundPlanId}, #{receiptLineId}, #{ledgerQty},
-            #{currencyCd}, #{foreignAmt}, #{krwAmt}, #{occurredAt}, #{deductionReasonCd}, #{vendorReturnId}, #{deductionConditionKeyVal},
+        VALUES (#{ledgerKeyVal}, #{purchaseLedgerEventCd}, #{supplierVendorId}, #{purchaseOrderLineId}, #{inboundPlanId}, #{receiptLineId}, #{cargoShipmentItemId}, #{ledgerQty},
+            #{currencyCd}, #{foreignAmt}, #{exchangeRateVal}, #{krwAmt}, #{occurredAt}, #{deductionReasonCd}, #{vendorReturnId}, #{deductionConditionKeyVal},
             #{subcontractActAppliedYn}, #{supplierAgreedAt}, #{deductionNoticeIssuedAt}, #{deductionNoticeFileUrl}, #{supplierPaymentId},
             #{originalPurchaseLedgerId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
@@ -146,8 +146,8 @@
     <update id="updatePurchaseLedger">
         UPDATE SCM_PURCHASE_LEDGER
            SET LEDGER_KEY_VAL = #{ledgerKeyVal}, PURCHASE_LEDGER_EVENT_CD = #{purchaseLedgerEventCd}, SUPPLIER_VENDOR_ID = #{supplierVendorId},
-               PURCHASE_ORDER_LINE_ID = #{purchaseOrderLineId}, INBOUND_PLAN_ID = #{inboundPlanId}, RECEIPT_LINE_ID = #{receiptLineId}, LEDGER_QTY = #{ledgerQty},
-               CURRENCY_CD = #{currencyCd}, FOREIGN_AMT = #{foreignAmt}, KRW_AMT = #{krwAmt}, OCCURRED_AT = #{occurredAt}, DEDUCTION_REASON_CD = #{deductionReasonCd},
+               PURCHASE_ORDER_LINE_ID = #{purchaseOrderLineId}, INBOUND_PLAN_ID = #{inboundPlanId}, RECEIPT_LINE_ID = #{receiptLineId}, CARGO_SHIPMENT_ITEM_ID = #{cargoShipmentItemId}, LEDGER_QTY = #{ledgerQty},
+               CURRENCY_CD = #{currencyCd}, FOREIGN_AMT = #{foreignAmt}, EXCHANGE_RATE_VAL = #{exchangeRateVal}, KRW_AMT = #{krwAmt}, OCCURRED_AT = #{occurredAt}, DEDUCTION_REASON_CD = #{deductionReasonCd},
                VENDOR_RETURN_ID = #{vendorReturnId}, DEDUCTION_CONDITION_KEY_VAL = #{deductionConditionKeyVal},
                SUBCONTRACT_ACT_APPLIED_YN = #{subcontractActAppliedYn}, SUPPLIER_AGREED_AT = #{supplierAgreedAt},
                DEDUCTION_NOTICE_ISSUED_AT = #{deductionNoticeIssuedAt}, DEDUCTION_NOTICE_FILE_URL = #{deductionNoticeFileUrl},
@@ -157,8 +157,8 @@
     </update>
 
     <select id="lockPurchaseLedgers" resultType="com.shop.payable.domain.PurchaseLedgerRow">
-        SELECT PURCHASE_LEDGER_ID, LEDGER_KEY_VAL, PURCHASE_LEDGER_EVENT_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, INBOUND_PLAN_ID, RECEIPT_LINE_ID, LEDGER_QTY,
-               CURRENCY_CD, FOREIGN_AMT, KRW_AMT, OCCURRED_AT, DEDUCTION_REASON_CD, VENDOR_RETURN_ID, DEDUCTION_CONDITION_KEY_VAL, SUBCONTRACT_ACT_APPLIED_YN,
+        SELECT PURCHASE_LEDGER_ID, LEDGER_KEY_VAL, PURCHASE_LEDGER_EVENT_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, INBOUND_PLAN_ID, RECEIPT_LINE_ID, CARGO_SHIPMENT_ITEM_ID, LEDGER_QTY,
+               CURRENCY_CD, FOREIGN_AMT, EXCHANGE_RATE_VAL, KRW_AMT, OCCURRED_AT, DEDUCTION_REASON_CD, VENDOR_RETURN_ID, DEDUCTION_CONDITION_KEY_VAL, SUBCONTRACT_ACT_APPLIED_YN,
                SUPPLIER_AGREED_AT, DEDUCTION_NOTICE_ISSUED_AT, DEDUCTION_NOTICE_FILE_URL, SUPPLIER_PAYMENT_ID, ORIGINAL_PURCHASE_LEDGER_ID
           FROM SCM_PURCHASE_LEDGER
          WHERE PURCHASE_LEDGER_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>

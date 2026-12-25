@@ -1,0 +1,108 @@
+package com.shop.payable;
+
+import com.shop.common.web.ErrorCode;
+import com.shop.importing.service.CargoShipmentService;
+import com.shop.importing.service.CargoShipmentService.Item;
+import com.shop.importing.service.CargoShipmentService.QtyFix;
+import com.shop.importing.service.ExchangeRateService;
+import com.shop.production.service.ProductionPlanService;
+import com.shop.production.service.ProductionPlanService.PlanForm;
+import com.shop.sourcing.service.PurchaseOrderService.LineForm;
+import com.shop.sourcing.service.PurchaseOrderService.OrderForm;
+import com.shop.sourcing.service.PurchaseOrderService.TermsForm;
+import com.shop.sourcing.service.SupplierService.NewVendor;
+import com.shop.sourcing.service.SupplierService.Terms;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 외화 발주의 매입 확정과 입고 원가 (4차 해외 조달, WC-407 A, WC-413 A, WC-240 A). 12.5달러, 12-04 1,400원, 12-03 1,385원 */
+class ForeignPurchaseTest extends PayableTestSupport {
+
+    @Autowired ExchangeRateService rates;
+    @Autowired CargoShipmentService cargo;
+    @Autowired ProductionPlanService plans;
+
+    @Test
+    @DisplayName("FOB: 출항 때 그날 환율로 한 번만 매입이 확정되고 입고 때는 원가만 생긴다. 출항일과 수량을 고치면 앞 확정을 그대로 뒤집고 다시 적는다. 고시를 고쳐도 확정한 값은 그대로다")
+    void fob() {
+        long sp = overseas("FOB"), rate = rate("USD", LocalDate.of(2026, 12, 4), "1400");
+        rate("USD", LocalDate.of(2026, 12, 3), "1385");
+        String no = order(sp, "FOB");
+        long plan = plan(no);
+        long ship = as(CLERK, () -> cargo.register(bl(plan, 60)));
+        assertThat(ledger(sp)).containsExactly("CONFIRM 60 750.0000 1400.000000 1050000");
+        long item = jdbc.queryForObject("SELECT CARGO_SHIPMENT_ITEM_ID FROM SCM_CARGO_SHIPMENT_ITEM WHERE CARGO_SHIPMENT_ID = ?", Long.class, ship);
+        as(CLERK, () -> { cargo.correct(ship, seen(ship), LocalDateTime.of(2026, 12, 3, 9, 0), List.of(new QtyFix(item, 50)), "B/L과 다르게 적음"); return null; });
+        assertThat(ledger(sp)).containsExactly("CONFIRM 60 750.0000 1400.000000 1050000", "CORRECTION -60 -750.0000 1400.000000 -1050000", "CONFIRM 50 625.0000 1385.000000 865625");
+        String rc = receive(no, 50);
+        assertThat(ledger(sp)).as("입고 때 또 확정하지 않는다").hasSize(3);
+        assertThat(costs()).containsExactly("PROVISIONAL 50 865625 17312.5000");
+        long fixed = as(CLERK, () -> rates.correct(rate, new BigDecimal("1410"), LocalDate.of(2026, 12, 4), "고시를 잘못 봄"));
+        as(OTHER, () -> { rates.verify(OTHER, fixed); return null; });
+        assertThat(ledger(sp).getLast()).isEqualTo("CONFIRM 50 625.0000 1385.000000 865625");
+        code(CLERK, () -> payments.create(form(sp, 865_625, ledgers(sp))), ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 외화 지급은 아직 열지 않음
+        assertThat(rc).isNotNull();
+    }
+
+    @Test
+    @DisplayName("DDP: 출항 때는 확정하지 않고 입고한 날의 환율로 확정한다. 입고를 정정하면 외화와 원화를 처음 값 그대로 뒤집는다")
+    void ddp() {
+        long sp = overseas("DDP");
+        rate("USD", LocalDate.of(2026, 12, 4), "1400");
+        String no = order(sp, "DDP"), rc = receive(no, 60);
+        assertThat(ledger(sp)).containsExactly("CONFIRM 60 750.0000 1400.000000 1050000");
+        as(CLERK, () -> receipts.correct(rc, "잘못 셈", List.of(new com.shop.warehouse.service.ReceiptService.Corrected(plan(no), 58))));
+        assertThat(ledger(sp)).containsExactly("CONFIRM 60 750.0000 1400.000000 1050000", "CORRECTION -60 -750.0000 1400.000000 -1050000", "CONFIRM 58 725.0000 1400.000000 1015000");
+        assertThat(costs()).containsExactly("CONFIRMED 60 1050000 17500.0000", "PROVISIONAL 58 1015000 17500.0000");
+    }
+
+    // ---------------------------------------------------------------- 도우미
+
+    private long overseas(String incoterms) {
+        String cd = "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
+        long id = as(BUYER, () -> suppliers.create(BUYER, null, new NewVendor(cd, "호찌민의류 " + cd, null, null, null, null), new Terms(true, false, false, true, "VN", "SHIPMENT_BASED", 30, "FOB", null, null, "OVERSEAS",
+                LocalDate.of(2026, 11, 1), null, 60, 50, 100, "USD", incoterms, null), null));
+        as(BUYER, () -> { suppliers.changeTradeStatus(id, sver(id), "ACTIVE", "검토를 마침", null); return null; });
+        return id;
+    }
+
+    private String order(long sp, String incoterms) {
+        long plan = as(BUYER, () -> plans.create(BUYER, styleNo, new PlanForm(100, LocalDate.of(2027, 3, 1), null, "해외 생산")));
+        long v = jdbc.queryForObject("SELECT ROW_VER FROM SCM_PRODUCTION_PLAN WHERE PRODUCTION_PLAN_ID = ?", Long.class, plan);
+        as(BOSS, () -> { plans.approve(BOSS, plan, v); return null; });
+        String no = as(BUYER, () -> orders.create(BUYER, new OrderForm(sp, styleNo, "FOB", "KR", null, LocalDate.of(2026, 12, 20), ICH, null, null, List.of(new LineForm(M, null, dec(100), new BigDecimal("12.5"))),
+                new TermsForm(null, null, null, null, null, null, "EMAIL", "SEAL"), null, null, incoterms, null, plan)));
+        as(BUYER, () -> { orders.putFile(BUYER, no, PDF); return null; });
+        as(BUYER, () -> { orders.submit(BUYER, no, over(no)); return null; });
+        as(BOSS, () -> { orders.confirm(BOSS, no, over(no)); return null; });
+        assertThat(jdbc.queryForObject("SELECT PRODUCTION_PLAN_STATUS_CD FROM SCM_PRODUCTION_PLAN WHERE PRODUCTION_PLAN_ID = ?", String.class, plan)).isEqualTo("ORDERED");
+        return no;
+    }
+
+    private CargoShipmentService.Form bl(long plan, int qty) {
+        jdbc.update("INSERT INTO SYS_EXTERNAL_VENDOR (VENDOR_CD, VENDOR_NM, VENDOR_TYPE_CD, USE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, '포워더', 'FORWARDER', 'Y', 'SYSTEM', 'test')", "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
+        long forwarder = jdbc.queryForObject("SELECT MAX(EXTERNAL_VENDOR_ID) FROM SYS_EXTERNAL_VENDOR", Long.class);
+        return new CargoShipmentService.Form("HCM" + System.nanoTime() % 1_000_000, forwarder, "SEA", "Ho Chi Minh", "Busan", NOW.minusHours(2), null, 1, 10, List.of(new Item(plan, qty)));
+    }
+
+    private long rate(String currency, LocalDate dt, String v) {
+        long id = as(CLERK, () -> rates.register(currency, "BASE_RATE", dt, null, dt, new BigDecimal(v)));
+        as(OTHER, () -> { rates.verify(OTHER, id); return null; });
+        return id;
+    }
+
+    private LocalDateTime seen(long id) { return jdbc.queryForObject("SELECT UPDATED_AT FROM SCM_CARGO_SHIPMENT WHERE CARGO_SHIPMENT_ID = ?", LocalDateTime.class, id); }
+
+    private List<String> ledger(long sp) {
+        return jdbc.queryForList("SELECT CONCAT(PURCHASE_LEDGER_EVENT_CD, ' ', CAST(LEDGER_QTY AS SIGNED), ' ', FOREIGN_AMT, ' ', EXCHANGE_RATE_VAL, ' ', KRW_AMT) FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ? ORDER BY PURCHASE_LEDGER_ID", String.class, sp);
+    }
+}
