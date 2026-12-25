@@ -44,11 +44,12 @@ def _ledger(tn, unit, kind, accrual, accrual_txt, admin, minus, plus, ded, extra
           _ck(tn, 'APPROVER', '승인 관리자가 있으면 요청 관리자와 다름. 요청 관리자가 없으면 승인 관리자도 없음 (PYC-230 A)', 'APPROVED_BY_ADMIN_USER_ID IS NULL OR (REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND APPROVED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID)')] + extra_ck[1:]
     _mod(tn, n, 'PYC-229 A, PYC-230 A', add, check=ck, idx=[_ix(tn, 'LEDGER_KEY_VAL', 'LEDGER_KEY_VAL', uk=True), _ix(tn, 'MEMBER_ID', 'MEMBER_ID, CREATED_AT', '(FK, 내역 조회, 최근 30일 관리자 지급 합계)')] + extra_ix)
 X = 'PAY_POINT_LEDGER'
-_ledger(X, '적립금', 'POINT', ('ACCRUAL', 'RESTORE_REISSUE', 'MOVE_IN'), 'ACCRUAL, RESTORE_REISSUE, MOVE_IN 행만 종류가 있다. 그 가운데 확정된 행이면 남은 금액과 유효기한 NOT NULL. 다른 유형은 셋 다 NULL (유효기한은 확정될 때 정해진다)', "POINT_TRANSACTION_TYPE_CD = 'ADJUSTMENT' OR COALESCE(POINT_ACCRUAL_REASON_CD, '') = 'ADMIN_GRANT'",
+_ledger(X, '적립금', 'POINT', ('ACCRUAL', 'RESTORE_REISSUE', 'MOVE_IN'), 'ACCRUAL, RESTORE_REISSUE, MOVE_IN 행만 종류가 있다. 그 가운데 확정된 행이면 남은 금액과 유효기한 NOT NULL. 다른 유형은 셋 다 NULL (유효기한은 확정될 때 정해진다)', "POINT_TRANSACTION_TYPE_CD = 'ADJUSTMENT' OR COALESCE(POINT_ACCRUAL_REASON_CD, '') IN ('ADMIN_GRANT', 'ERROR_CORRECTION')",
         ('USE', 'EXPIRATION', 'ACCRUAL_CANCEL', 'ACCRUAL_CLAWBACK', 'MOVE_OUT'), ('ACCRUAL', 'USE_CANCEL', 'RESTORE_REISSUE', 'MOVE_IN'), ('USE', 'EXPIRATION', 'ACCRUAL_CLAWBACK', 'MOVE_OUT', 'ADJUSTMENT'),
         ["({IN}) = (POINT_KIND_CD IS NOT NULL) AND (({IN}) OR (REMAINING_AMT IS NULL AND EXPIRES_DT IS NULL)) AND (NOT ({IN}) OR POINT_LEDGER_STATUS_CD <> 'CONFIRMED' OR (REMAINING_AMT IS NOT NULL AND EXPIRES_DT IS NOT NULL))",
          _ck(X, 'CLAIM_COMPENSATION', '적립 사유가 CLAIM_COMPENSATION이면 `CLAIM_ID` NOT NULL (사유가 NULL이면 통과, PYC-199 A)', "COALESCE(POINT_ACCRUAL_REASON_CD, '') <> 'CLAIM_COMPENSATION' OR CLAIM_ID IS NOT NULL"),
          _ck(X, 'PROMOTION_ID', '적립 사유 EVENT ⇔ `PROMOTION_ID` NOT NULL (PYC-203 A)', "(COALESCE(POINT_ACCRUAL_REASON_CD, '') = 'EVENT') = (PROMOTION_ID IS NOT NULL)"),
+         _ck(X, 'ERROR_CORRECTION', '적립 사유 ERROR_CORRECTION이면 원래 거래(`ORIGINAL_POINT_LEDGER_ID`) NOT NULL (PYC-240 A)', "COALESCE(POINT_ACCRUAL_REASON_CD, '') <> 'ERROR_CORRECTION' OR ORIGINAL_POINT_LEDGER_ID IS NOT NULL"),
          _ck(X, 'STATUS_AT', '상태가 CANCELED ⇔ `CANCELED_AT` NOT NULL. 예정 상태는 ACCRUAL, USE 행만 (사용은 주문 생성 때 예약)', "(POINT_LEDGER_STATUS_CD = 'CANCELED') = (CANCELED_AT IS NOT NULL) AND (POINT_LEDGER_STATUS_CD <> 'SCHEDULED' OR POINT_TRANSACTION_TYPE_CD IN ('ACCRUAL', 'USE'))"),
          _app('한 적립에서 거둔 합계 + 환불에서 뺀 부족분은 준 금액을 넘지 않는다. 회원 행을 배타로 잠근 뒤 읽는다'), _app('같은 키인데 사람이 보낸 금액이 다르면 오류로 알리고, 서버가 계산하는 적립은 앞 결과를 돌려준다', 'APP')],
         [_ix(X, 'MEMBER_ID_EXPIRES_DT', "MEMBER_ID, (CASE WHEN POINT_LEDGER_STATUS_CD = 'CONFIRMED' AND REMAINING_AMT > 0 THEN EXPIRES_DT END)", '(함수 인덱스: 확정이고 남은 금액 > 0인 적립 행만, 차감·소멸·잔액 계산, 12-1 A, 12-5 C)'),
@@ -56,10 +57,11 @@ _ledger(X, '적립금', 'POINT', ('ACCRUAL', 'RESTORE_REISSUE', 'MOVE_IN'), 'ACC
          _ix(X, 'DEDUCTION_ACCRUAL', "(CAST(POINT_DEDUCTION_JSON->'$[*].accrualLedgerId' AS UNSIGNED ARRAY))", '(다중값 인덱스: 이 적립 건을 차감한 행 찾기, PYC-94 C)'),
          _ix(X, 'RESTORED_FROM_POINT_LEDGER_ID', 'RESTORED_FROM_POINT_LEDGER_ID', '(FK, PYC-165 B)'), _ix(X, 'ORIGINAL_POINT_LEDGER_ID', 'ORIGINAL_POINT_LEDGER_ID', '(FK, 회수 합계, PYC-165 B)')], 30)
 X = 'PAY_DEPOSIT_LEDGER'
-_ledger(X, '예치금', 'DEPOSIT', ('CREDIT', 'MOVE_IN'), 'CREDIT, MOVE_IN 행만 남은 금액, 재원, 입금 사유가 NOT NULL. 나머지는 NULL', "DEPOSIT_TRANSACTION_TYPE_CD = 'ADJUSTMENT' OR COALESCE(DEPOSIT_CREDIT_REASON_CD, '') = 'ADMIN_ADJUSTMENT'",
+_ledger(X, '예치금', 'DEPOSIT', ('CREDIT', 'MOVE_IN'), 'CREDIT, MOVE_IN 행만 남은 금액, 재원, 입금 사유가 NOT NULL. 나머지는 NULL', "DEPOSIT_TRANSACTION_TYPE_CD = 'ADJUSTMENT' OR COALESCE(DEPOSIT_CREDIT_REASON_CD, '') IN ('ADMIN_ADJUSTMENT', 'ERROR_CORRECTION')",
         ('USE', 'WITHDRAWAL', 'OVER_REFUND_RECOVERY', 'MOVE_OUT'), ('CREDIT', 'USE_CANCEL', 'WITHDRAWAL_CANCEL', 'MOVE_IN'), ('USE', 'WITHDRAWAL', 'OVER_REFUND_RECOVERY', 'MOVE_OUT', 'ADJUSTMENT'),
         ['({IN}) = (REMAINING_AMT IS NOT NULL) AND ({IN}) = (DEPOSIT_SOURCE_TYPE_CD IS NOT NULL) AND ({IN}) = (DEPOSIT_CREDIT_REASON_CD IS NOT NULL)',
          _ck(X, 'CLAIM_CREDIT', '입금 사유가 DELAY_COMPENSATION, CLAIM_COMPENSATION이면 `CLAIM_ID` NOT NULL (사유가 NULL이면 통과, PYC-199 A)', "COALESCE(DEPOSIT_CREDIT_REASON_CD, '') NOT IN ('DELAY_COMPENSATION', 'CLAIM_COMPENSATION') OR CLAIM_ID IS NOT NULL"),
+         _ck(X, 'ERROR_CORRECTION', '입금 사유 ERROR_CORRECTION이면 원래 거래(`ORIGINAL_DEPOSIT_LEDGER_ID`) NOT NULL (PYC-240 A)', "COALESCE(DEPOSIT_CREDIT_REASON_CD, '') <> 'ERROR_CORRECTION' OR ORIGINAL_DEPOSIT_LEDGER_ID IS NOT NULL"),
          _ck(X, 'WITHDRAWAL_REQUEST', '유형이 WITHDRAWAL, WITHDRAWAL_CANCEL ⇔ `DEPOSIT_WITHDRAWAL_REQUEST_ID` NOT NULL', "(DEPOSIT_TRANSACTION_TYPE_CD IN ('WITHDRAWAL', 'WITHDRAWAL_CANCEL')) = (DEPOSIT_WITHDRAWAL_REQUEST_ID IS NOT NULL)"),
          _app('출금 신청은 회원 행을 배타로 잠그고 남은 금액 안에서만 받으며, 같은 트랜잭션에서 출금 행을 넣어 잔액을 미리 뺀다 (PYC-231 A)')],
         [_ix(X, 'MEMBER_ID_SOURCE', '(CASE WHEN REMAINING_AMT > 0 THEN MEMBER_ID END), DEPOSIT_SOURCE_TYPE_CD', '(함수 인덱스: 남은 금액 > 0인 입금 행만, 12-5 C)'),
@@ -72,7 +74,7 @@ X = 'PAY_DEPOSIT_WITHDRAWAL_REQUEST'
 _mod(X, 35, 'PYC-231 A, WC-432 A',
  [('WITHDRAWAL_REQUEST_TYPE_CD', _c('REQUEST_KEY_VAL', '출금 요청 중복 방지 키', 'Withdrawal Request Idempotency Key', 'VARCHAR(100)', '고객 신청은 `CUSTOMER:{회원 ID}:{화면이 만든 키}`, 탈퇴 자동 출금은 `WITHDRAWAL:{회원 ID}:{탈퇴 신청 일시}`. 같은 키로 다시 오면 새로 만들지 않고 앞 요청을 돌려준다 (PYC-231 A).', 'N', '', 'UK')),
   ('FAILED_AT', _c('CANCELED_AT', '출금 취소 일시', 'Withdrawal Canceled At', 'DATETIME(6)', '예치금을 되돌린 때. 이체 중에는 취소할 수 없다. 은행에 이미 보냈을 수 있기 때문이다 (PYC-231 A).'))],
- check=[_ck(X, 'STATUS_AT', '상태 COMPLETED ⇔ `COMPLETED_AT`, FAILED ⇔ `FAILED_AT`, CANCELED ⇔ `CANCELED_AT` NOT NULL (PYC-231 A)', "(WITHDRAWAL_STATUS_CD = 'COMPLETED') = (COMPLETED_AT IS NOT NULL) AND (WITHDRAWAL_STATUS_CD = 'FAILED') = (FAILED_AT IS NOT NULL) AND (WITHDRAWAL_STATUS_CD = 'CANCELED') = (CANCELED_AT IS NOT NULL)"),
+ check=[_ck(X, 'STATUS_AT', '상태 COMPLETED이면 `COMPLETED_AT` NOT NULL이고, `COMPLETED_AT`이 있으면 상태는 COMPLETED 또는 FAILED(은행이 돌려보냄, 처음 보낸 때를 지우지 않음, PYC-237 A). FAILED ⇔ `FAILED_AT`, CANCELED ⇔ `CANCELED_AT` NOT NULL (PYC-231 A)', "(WITHDRAWAL_STATUS_CD <> 'COMPLETED' OR COMPLETED_AT IS NOT NULL) AND (COMPLETED_AT IS NULL OR WITHDRAWAL_STATUS_CD IN ('COMPLETED', 'FAILED')) AND (WITHDRAWAL_STATUS_CD = 'FAILED') = (FAILED_AT IS NOT NULL) AND (WITHDRAWAL_STATUS_CD = 'CANCELED') = (CANCELED_AT IS NOT NULL)"),
   _ck(X, 'TRANSFER', '상태가 TRANSFERRING, COMPLETED이면 `TRANSFER_REFERENCE_NO`와 `TRANSFER_STARTED_AT` NOT NULL. REQUESTED, CANCELED이면 둘 다 NULL (번호를 먼저 저장한 뒤 은행을 부른다, PYC-213 A, 확정 설계 4장)',
       "CASE WHEN WITHDRAWAL_STATUS_CD IN ('TRANSFERRING', 'COMPLETED') THEN TRANSFER_REFERENCE_NO IS NOT NULL AND TRANSFER_STARTED_AT IS NOT NULL WHEN WITHDRAWAL_STATUS_CD IN ('REQUESTED', 'CANCELED') THEN TRANSFER_REFERENCE_NO IS NULL AND TRANSFER_STARTED_AT IS NULL ELSE TRUE END"),
   _ck(X, 'TRANSFER_REFERENCE_NO', '이체 번호는 DW + 연월 4자리 + - + 출금 요청 ID (NULL이면 통과). 환불 송금의 RT와 겹치지 않는다 (WC-432 A)', "REGEXP_LIKE(TRANSFER_REFERENCE_NO, '^DW[0-9]{4}-[0-9]+$', 'c')"),
@@ -173,6 +175,11 @@ _mod(X, 22, 'PYC-235 A',
   _ck(X, 'RESPONDED_CNT_LIMIT', '응답을 받은 호출 수 <= 호출 수', 'RESPONDED_CNT <= CALL_CNT'), _ck(X, 'ELAPSED', '응답 수가 0 ⇔ 가장 긴 시간 NULL. 가장 긴 시간 <= 합계', '(RESPONDED_CNT = 0) = (MAX_ELAPSED_MILLISECOND_CNT IS NULL) AND (MAX_ELAPSED_MILLISECOND_CNT IS NULL OR MAX_ELAPSED_MILLISECOND_CNT <= TOTAL_ELAPSED_MILLISECOND_CNT)')])
 P2_COUNT['PAY_PAYMENT_SUPPLEMENT'] = 38
 
+# ---------------------------------------------------------------- 1차 환불 상세: 이체 번호의 앞 글자 (PYC-236 A, WC-432 A)
+X = 'PAY_PAYMENT_REFUND_DETAIL'
+_mod(X, sum(len(cs) for _, cs in _BY2[X]['cols']) + 6 + (4 if _BY2[X]['pii'] else 0), 'PYC-236 A', keep=True,
+ check=[_ck(X, 'TRANSFER_REFERENCE_NO', '이체 번호는 RT + 연월 4자리 + - + 결제 환불 ID (NULL이면 통과). 예치금 출금의 DW와 겹치지 않는다 (PYC-236 A, WC-432 A)', "REGEXP_LIKE(TRANSFER_REFERENCE_NO, '^RT[0-9]{4}-[0-9]+$', 'c')")])
+
 # 칸의 제약 글을 도구가 읽는 말로. 규칙은 위의 테이블 수준 CHECK에 있다
 _CONS = {'CK (유형별 부호)': 'CK (테이블 수준)', 'CK (0 ~ POINT_AMT)': 'CK (테이블 수준)', 'CK (0 ~ DEPOSIT_AMT)': 'CK (테이블 수준)', 'CK (차감 행만 NOT NULL)': 'CK (테이블 수준)', 'CK (부호: 당초 > 0)': 'CK (테이블 수준)',
          'CK (`PAYMENT_METHOD_CD` 값 목록)': 'CK (값 목록)', 'CK (`EASY_PAY_PROVIDER_CD` 값 목록)': 'CK (값 목록)', 'CK (일부일 때만 NOT NULL)': 'CK (테이블 수준)', 'CK (자동 감지면 NOT NULL)': 'CK (테이블 수준)', 'CK (<= CALL_CNT)': 'CK (>= 0)'}
@@ -182,6 +189,9 @@ for t in T:
 
 # ---------------------------------------------------------------- 코드 값
 def _addv(col, v, ko, en, desc): CODES[col] = list(CODES[col]) + [(v, ko, en, desc, len(CODES[col]) + 1)]
+_addv('CASH_RECEIPT_PROCESS_STATUS_CD', 'UNKNOWN', '결과 불명', 'Unknown', '업체의 응답을 받지 못해 발급됐는지 모름. 발급 요청 번호로 조회하고, 확인하기 전에는 다시 보내지 않는다 (PYC-236 A)')
+_addv('POINT_ACCRUAL_REASON_CD', 'ERROR_CORRECTION', '오류 정정', 'Error Correction', '덜 준 적립금을 채움. 원래 거래를 가리키고, 관리자 지급과 같은 승인 규칙을 따른다 (PYC-240 A)')
+_addv('DEPOSIT_CREDIT_REASON_CD', 'ERROR_CORRECTION', '오류 정정', 'Error Correction', '덜 준 예치금을 채움. 원래 거래를 가리키고, 언제나 다른 관리자의 승인을 받는다 (PYC-240 A, AD-60)')
 _addv('TAX_INVOICE_STATUS_CD', 'UNKNOWN', '결과 불명', 'Unknown', '업체의 응답을 받지 못해 발급됐는지 모름. 발급 요청 번호로 조회한다 (PYC-232 A)')
 _addv('MISMATCH_RESOLUTION_METHOD_CD', 'DIFFERENCE_ACCEPTED', '차이 인정', 'Difference Accepted', '원인을 알고 그대로 두기로 함. 담당자의 메모가 필수 (WC-424 A)')
 CODES['RESPONSE_DECISION_CD'] = [('CONTEST', '소명', 'Contest', '소명 자료를 낸다 (PYC-233 A)', 1), ('CONCEDE', '받아들임', 'Concede', '소명하지 않고 받아들인다 (PYC-233 A)', 2)]
@@ -189,7 +199,7 @@ _addv('MISMATCH_RESOLUTION_STATUS_CD', 'IN_PROGRESS', '처리 중', 'In Progress
 
 # ---------------------------------------------------------------- 이름 (NS-119 답 대기)
 # 답이 A면 'A', B면 'B'로 바꾸고 V 파일을 만든다. 답 전에는 시험할 때만 환경 변수 P2_PAY_NAMES로 준다. 두 안 모두 구조와 CHECK는 같다.
-P2_NAMES = os.environ.get('P2_PAY_NAMES', '')
+P2_NAMES = 'B'  # NS-119의 답
 _REN = {'PAYMENT_CANCEL_ID': 'PAYMENT_REFUND_ID', 'PG_RESULT_CD': 'PG_RESULT_CODE_RAW_VAL', 'VENDOR_RESULT_CD': 'VENDOR_RESULT_CODE_RAW_VAL', 'MANUAL_CHECK_RESOLVER_ADMIN_USER_ID': 'MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID',
         'HANDLER_ADMIN_USER_ID': 'RESPONSIBLE_ADMIN_USER_ID', 'RESOLVER_ADMIN_USER_ID': 'RESOLVED_BY_ADMIN_USER_ID', 'PROMOTION_ID': 'DISCOUNT_POLICY_ID'}
 if P2_NAMES == 'B':
@@ -204,7 +214,7 @@ if P2_NAMES:
         if isinstance(x, str): return _rx.sub(lambda m: _REN[m[1]], x)
         if isinstance(x, (list, tuple)): return type(x)(_rn(y) for y in x)
         return x
-    _names = set(P2_COUNT) - {'PAY_PAYMENT_SUPPLEMENT', 'PAY_CASH_RECEIPT'}
+    _names = set(P2_COUNT) - {'PAY_PAYMENT_SUPPLEMENT', 'PAY_CASH_RECEIPT', 'PAY_PAYMENT_REFUND_DETAIL'}
     for t in T:
         if t['t'] in _names:
             for k in list(t): t[k] = _rn(t[k])
