@@ -501,8 +501,7 @@ CODES = {
    ('SELLER_FAULT', '판매자 귀책', 'Seller Fault', '확정 귀책 판매자 (CL-28 A)'),
    ('CARRIER_FAULT', '택배사 귀책', 'Carrier Fault', '확정 귀책 택배사'),
    ('GRADE_FREE_COUNT', '등급 월 무료 횟수', 'Grade Monthly Free Count', '월 무료 교환·반품 사용 (CL-34 A)'),
-   ('GRADE_FREE_SHIPPING', '등급 무료배송', 'Grade Free Shipping', '주문 당시 등급 무료배송 회원의 재청구 기본 배송비 면제 (주문 OC-267 A)'),
-   ('SAME_PICKUP_CHARGED', '같은 회수에서 이미 부과', 'Already Charged in Same Pickup', '한 박스로 보낸 다른 클레임에서 배송비를 받음. 2차부터 (배송 DC-261 A, CL-217 A)')),
+   ('GRADE_FREE_SHIPPING', '등급 무료배송', 'Grade Free Shipping', '주문 당시 등급 무료배송 회원의 재청구 기본 배송비 면제 (주문 OC-267 A)')),
  'REPAIR_CHARGE_TYPE_CD': vals(
    ('FREE', '무상', 'Free of Charge', '품질보증 기간 안 하자 (소비자분쟁해결기준 별표 3)'),
    ('PAID', '유상', 'Paid', '고객 부주의 등. 수선비 추가 결제 뒤 수선 (CL-30 A)')),

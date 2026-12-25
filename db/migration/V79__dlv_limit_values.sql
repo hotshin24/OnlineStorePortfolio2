@@ -1,6 +1,6 @@
--- V79__dlv_limit_values.sql: 회수 재접수 한도, 회수 기한, 배송비 면제 사유 값 1개, 출고 승인 권한 1개
+-- V79__dlv_limit_values.sql: 회수 재접수 한도, 회수 기한, 출고 승인 권한 1개
 -- tools/pdfgen/dlv/sysvals_p2b.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
--- 근거: 배송 DC-267 A, 클레임 CL-216 A·CL-217 A, 관리자 AD-57 B (2026-12-25 승인)
+-- 근거: 배송 DC-267 A, 클레임 CL-216 A, 관리자 AD-57 B (2026-12-25 승인)
 
 SET NAMES utf8mb4;
 
@@ -13,10 +13,6 @@ INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GR
 (1680, 'CLAIM_POLICY', '클레임 정책 기준값', 'Claim Policy Threshold', 'CLM', '정책값', 'TEXT', '단위', 'CODE', 'POLICY_UNIT', '값 형식', 'CODE', 'ATTR_VALUE_TYPE', '허용 최소', 'TEXT', '허용 최대', 'TEXT', '배치·애플리케이션 판단 기준값 (CM-15 A~CM-17 A)', 'SYSTEM', 'FLYWAY:V79');
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102939, 1680, 'CLAIM_POLICY', 'CLAIM_PICKUP_LIMIT_DAYS', '회수 기한', 'Claim Pickup Limit Days', '승인 뒤 이 일수(달력 날짜) 안에 집화되지 않으면 끝냄. 고객 책임이 확인된 것만 자동 철회하고 나머지는 관리자 확인 (CL-216 A) (CL-9 A, CL-25 A, CL-216 A)', 60, 'Y', '14', 'DAY', 'INTEGER', '7', '30', 'SYSTEM', 'FLYWAY:V79');
-
--- CLAIM_SHIPPING_FEE_WAIVER_REASON 한 박스로 보낸 다른 클레임에서 배송비를 받음
-INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102946, 1668, 'CLAIM_SHIPPING_FEE_WAIVER_REASON', 'SAME_PICKUP_CHARGED', '같은 회수에서 이미 부과', 'Already Charged in Same Pickup', '한 박스로 보낸 다른 클레임에서 배송비를 받음. 2차부터 (배송 DC-261 A, CL-217 A)', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V79');
 
 -- 배상 감액과 중복 청구의 승인 (최고 관리자만)
 INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES

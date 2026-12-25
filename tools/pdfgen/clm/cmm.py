@@ -76,17 +76,13 @@ CLM_LAST_G, CLM_LAST_C = 1680, 102980
 g, c = CLM_FIRST_G, CLM_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
-LATE_CODES = [('CLAIM_SHIPPING_FEE_WAIVER_REASON', 'SAME_PICKUP_CHARGED')]  # 나중에 더한 값: 정책값 뒤 번호를 받아 앞 번호를 지킨다 (CL-217 A)
 for x in G:
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[0], v[0]) in LATE_CODES: continue
         CODEID[(x[0], v[0])] = c; c += 1
 PGID = g; g += 1
 for r in POLICY:
     CODEID[('CLAIM_POLICY', r[0])] = c; c += 1
-for k in LATE_CODES:
-    CODEID[k] = c; c += 1
 assert c - 1 <= CLM_LAST_C, f'클레임 코드 값이 블록 값 자리({CLM_LAST_C})를 넘음'
 assert g - 1 <= CLM_LAST_G, f'클레임 그룹 블록({CLM_FIRST_G}~{CLM_LAST_G})을 넘음'
 LG, LC = g - 1, c - 1
