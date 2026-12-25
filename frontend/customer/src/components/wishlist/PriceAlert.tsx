@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { savedErrorText, setPriceAlert } from "@/lib/wishlist";
@@ -12,7 +13,7 @@ import styles from "./Wishlist.module.css";
 // sending이 거짓이면 신청만 남고 아직 보내지 않는다. 그 사실을 창과 켠 뒤의 글에 모두 적는다.
 const LATER = "We aren't sending these emails yet. Your request is saved for when we start.";
 
-export function PriceAlert({ styleColorId, name, on: first, sending, onMessage }: { styleColorId: number; name: string; on: boolean; sending: boolean; onMessage: (m: string) => void }) {
+export function PriceAlert({ styleColorId, name, on: first, sending, paused, onMessage }: { styleColorId: number; name: string; on: boolean; sending: boolean; paused: boolean; onMessage: (m: string) => void }) {
   const router = useRouter();
   const [on, setOn] = useState(first);
   const [open, setOpen] = useState(false);
@@ -55,7 +56,14 @@ export function PriceAlert({ styleColorId, name, on: first, sending, onMessage }
           {on ? "Price drop alert is on · Turn off" : "Email me if the price drops"}
           <span className={form.srOnly}>, {name}</span>
         </button>
-        {on && !sending && <span>{LATER}</span>}
+        {/* 수신거부하면 켬은 남고 메일만 가지 않는다 (IM-1579 A). 오지 않는 까닭을 적는다 */}
+        {on && paused ? (
+          <span>
+            Paused, because marketing emails are off. Turn them on in <Link href="/account#preferences">Communication Preferences</Link>.
+          </span>
+        ) : (
+          on && !sending && <span>{LATER}</span>
+        )}
       </p>
       <ConfirmDialog
         open={open}

@@ -162,7 +162,7 @@ function Card({ w, onRemoved }: { w: Wish; onRemoved: () => void }) {
           Saved at {formatPrice(w.savedPriceAmt)} on {day(w.savedAt)}
         </p>
       )}
-      {PRICE_DROP_ENABLED && !ended && !launch && w.priceAlert != null && <PriceAlert styleColorId={w.styleColorId} name={name} on={w.priceAlert} sending={!!w.priceAlertSending} onMessage={setMessage} />}
+      {PRICE_DROP_ENABLED && !ended && !launch && w.priceAlert != null && <PriceAlert styleColorId={w.styleColorId} name={name} on={w.priceAlert} sending={!!w.priceAlertSending} paused={!!w.priceAlertPaused} onMessage={setMessage} />}
       {ended ? (
         <p className={styles.ended}>No longer on sale</p>
       ) : launch ? (

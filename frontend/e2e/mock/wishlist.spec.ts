@@ -308,6 +308,16 @@ test("[가짜 응답] 찜한 상품의 가격 인하 알림: 처음은 꺼짐, �
   expect(sent).toEqual([`PUT ${id}`, `PUT ${id}`, `PUT ${id}`, `DELETE ${id}`]);
 });
 
+test("[가짜 응답] 광고 이메일을 거부하면 켜 둔 가격 알림은 남고, 쉬는 까닭을 알린다", async ({ page }) => {
+  await member(page, { list: (r) => json(r, { items: [{ ...wishes.discounted, priceAlert: true }], nextCursor: null, totalCount: 1, priceAlertSending: true, emailMarketingAgreed: false }) });
+  await page.goto(`${CUSTOMER}/account/wishlist`);
+  const skirt = row(page, "Pleated Skirt");
+  await expect(skirt.getByRole("button", { name: /^Price drop alert is on/ })).toBeVisible();
+  await expect(skirt).toContainText("Paused, because marketing emails are off.");
+  await expect(skirt.getByRole("link", { name: "Communication Preferences" })).toHaveAttribute("href", "/account#preferences");
+  await clean(page);
+});
+
 test("[가짜 응답] 알림을 종류마다 쉰다: 신청은 남고, 다시 켤 때 지난 알림은 오지 않는다고 알린다", async ({ page }) => {
   let bad: Reply | undefined;
   const log = await member(page, { fail: () => bad });

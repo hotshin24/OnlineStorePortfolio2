@@ -35,14 +35,16 @@ export type Wish = {
   priceAlert?: boolean | null;
   /** 그 이메일을 지금 실제로 보내는지. 서버는 쪽마다 한 번 준다 */
   priceAlertSending?: boolean;
+  /** 이메일 광고 동의를 거두어 켜 둔 알림이 가지 않는지 */
+  priceAlertPaused?: boolean;
   sizes: WishSize[];
 };
-export type WishPage = { items: Wish[]; nextCursor: string | null; totalCount?: number | null; /** 가격 인하 이메일을 지금 실제로 보내는지 (WISH_PRICE_DROP_SEND_YN) */ priceAlertSending?: boolean };
+export type WishPage = { items: Wish[]; nextCursor: string | null; totalCount?: number | null; /** 가격 인하 이메일을 지금 실제로 보내는지 (WISH_PRICE_DROP_SEND_YN) */ priceAlertSending?: boolean; /** 지금 이메일 광고에 동의한 상태인지. 거두어도 상품마다의 켬은 남는다 */ emailMarketingAgreed?: boolean };
 
 const ME = "/api/members/me/wishlist";
 export const getWishlist = (c: string | null, dropped = false): Promise<WishPage> => {
   const q = new URLSearchParams({ ...(dropped ? { dropped: "true" } : {}), ...(c ? { cursor: c } : {}) }).toString();
-  return call<WishPage>(ME + (q ? `?${q}` : "")).then((p) => ({ ...p, items: p.items.map((w) => ({ ...w, priceAlertSending: !!p.priceAlertSending })) }));
+  return call<WishPage>(ME + (q ? `?${q}` : "")).then((p) => ({ ...p, items: p.items.map((w) => ({ ...w, priceAlertSending: !!p.priceAlertSending, priceAlertPaused: p.emailMarketingAgreed === false })) }));
 };
 
 /** 켜기와 끄기. 광고 이메일에 동의하지 않았으면 409 MARKETING_CONSENT_REQUIRED */
