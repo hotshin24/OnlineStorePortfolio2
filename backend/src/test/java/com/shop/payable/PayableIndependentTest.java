@@ -214,7 +214,7 @@ class PayableIndependentTest extends PayableTestSupport {
                 int d = r == null ? 9 : r.nextInt(10);
                 if (d < 2 && s.equals("SENDING")) as(BOSS, () -> { payments.markUnknown(BOSS, p, ver(p), "응답 없음"); return null; });
                 else if (d < 4) { as(BOSS, () -> { payments.fail(BOSS, p, ver(p), "나가지 않음", true); return null; }); count("송금 실패"); }
-                else { as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF); return null; }); count("지급 완료"); }
+                else { as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF, null); return null; }); count("지급 완료"); }
             }
             case "PAID" -> { if (r != null && r.nextInt(8) == 0) { as(BOSS, () -> { payments.fail(BOSS, p, ver(p), "은행이 돌려보냄", true); return null; }); count("돌아온 송금"); } }
             case "FAILED" -> as(CLERK, () -> { payments.retryFromConfirmed(p, ver(p)); return null; });
