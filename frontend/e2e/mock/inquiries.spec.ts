@@ -207,6 +207,7 @@ test("자주 묻는 질문: 새로 쓰고, 고칠 때 남이 먼저 고쳤으면
   const { sent } = await setup(page, ALL, () => detail, (s, n) => {
     if (n === 1) return { status: 201, body: { faqId: 32 } };
     if (n === 2) return (list = [{ ...faq, rowVersion: 3, answer: "출고 뒤 1~2일입니다." }]), conflict;
+    if (s.method === "PUT") list = [{ ...faq, rowVersion: 4, answer: "출고 뒤 2일입니다.", use: s.body.use as boolean }];
     return { status: 204 };
   }, () => list);
   await go(page, "/faqs");
@@ -221,14 +222,15 @@ test("자주 묻는 질문: 새로 쓰고, 고칠 때 남이 먼저 고쳤으면
   await btn(page, "저장").click();
   await expect(page.getByText("출고 뒤 1~2일입니다.")).toBeVisible();
   await btn(page, "확인했고, 내가 쓴 값으로 저장하겠습니다").click();
+  await page.getByRole("checkbox", { name: "고객에게 보임" }).uncheck();
   await btn(page, "저장").click();
-  await expect(page.getByRole("status")).toContainText("저장했습니다.");
-  await btn(page, faq.question).click();
+  await expect(page.getByRole("status")).toContainText("고객에게는 보이지 않습니다.");
+  await expect(page.getByText("다른 관리자가 먼저 고쳤습니다.")).toHaveCount(0);   // 내가 저장한 것이고, 고른 질문은 그대로다
   await btn(page, "삭제").click();
   await dialog(page).getByRole("button", { name: "삭제", exact: true }).click();
   await expect(page.getByText("질문을 지웠습니다.")).toBeVisible();
   expect(sent[0].body).toEqual({ group: "CLAIM", question: "반품은 어떻게 하나요?", answer: "주문 상세에서 신청합니다.", use: true, sort: 0, top: false, rowVersion: null });
-  expect(sent.slice(1).map((s) => [s.method, s.path, s.body.rowVersion])).toEqual([["PUT", "/faqs/31", 2], ["PUT", "/faqs/31", 3], ["DELETE", "/faqs/31?rowVersion=3", undefined]]);
+  expect(sent.slice(1).map((s) => [s.method, s.path, s.body.rowVersion])).toEqual([["PUT", "/faqs/31", 2], ["PUT", "/faqs/31", 3], ["DELETE", "/faqs/31?rowVersion=4", undefined]]);
 });
 
 for (const [name, path, open] of [

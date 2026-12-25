@@ -1,4 +1,4 @@
-import { expect, test, dialog, mdAdmin } from "../../lib/adminFixtures";
+import { expect, test, choose, dialog, mdAdmin } from "../../lib/adminFixtures";
 import { H } from "../../lib/member";
 import type { Page } from "@playwright/test";
 
@@ -45,8 +45,8 @@ test("문의 한 건의 길: 답변과 되묻기는 고객에게, 내부 메모�
   await shot(page, "문의-상세");
   await press(page, "문의 끝내기");
   const d = dialog(page, /문의 끝내기/);
-  if (await d.getByRole("textbox").count()) await d.getByRole("textbox").first().fill("해결됨");
-  await d.getByRole("button", { name: /끝내기/ }).click();
+  await choose(d.getByRole("combobox"), { index: 1 });
+  await d.getByRole("button", { name: "끝내기", exact: true }).click();
   await expect(d).toHaveCount(0);
   await expect.poll(mine).toContain("CLOSED");
 

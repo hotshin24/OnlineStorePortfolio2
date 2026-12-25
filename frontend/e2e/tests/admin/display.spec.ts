@@ -13,13 +13,13 @@ const press = (page: Page, name: string) => page.getByRole("button", { name, exa
 
 /** 기획전·공지의 쓰기 권한은 최고 관리자뿐이라, 시험용 역할로 MD에게 한 시간 준다. 거두면 MD의 세션이 끊겨 다른 시험을 깨므로 기간으로 끝낸다 */
 async function letMdWrite(admin: Admin) {
-  const ids = (await admin.call<{ permissionId: number; menuCd: string; actionCd: string }[]>("GET", "/api/admin/admin-permissions")).filter((p) => ["PRM_EXHIBITION", "PRM_NOTICE"].includes(p.menuCd) && p.actionCd !== "APPROVE").map((p) => p.permissionId);
+  const ids = (await admin.call<{ adminPermissionId: number; menuCd: string; permissionActionCd: string }[]>("GET", "/api/admin/admin-permissions")).filter((p) => ["PRM_EXHIBITION", "PRM_NOTICE"].includes(p.menuCd) && p.permissionActionCd !== "APPROVE").map((p) => p.adminPermissionId);
   expect(ids).toHaveLength(4);
   const reasonCd = "TEMPORARY_DUTY", cd = `E2E_${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
   const { adminRoleId } = await admin.call<{ adminRoleId: number }>("POST", "/api/admin/admin-roles", { roleCd: cd, roleNm: cd, reasonCd });
   await admin.call("PUT", `/api/admin/admin-roles/${adminRoleId}/permissions`, { permissionIds: ids, reasonCd });
-  const { items } = await admin.call<{ items: { adminUserId: number }[] }>("GET", "/api/admin/admin-users?keyword=md.kim");
-  await admin.call("POST", `/api/admin/admin-users/${items[0].adminUserId}/roles`, { adminRoleId, validToAt: `${at(3600_000)}:00`, reasonCd });
+  const [md] = await admin.call<{ adminUserId: number }[]>("GET", "/api/admin/admin-users?q=md.kim");
+  await admin.call("POST", `/api/admin/admin-users/${md.adminUserId}/roles`, { adminRoleId, validToAt: `${at(3600_000)}:00`, reasonCd });
 }
 /** 고객이 보는 것: 상세를 주소로 바로 연 상태 코드와, 목록 글자에 이름이 있는지 */
 const seen = async (c: APIRequestContext, kind: string, key: string, name: string) => {

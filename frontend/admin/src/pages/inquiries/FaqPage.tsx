@@ -79,9 +79,16 @@ function FaqForm({ faq, write, onDone }: { faq: Faq | null; write: boolean; onDo
   const [v, setV] = useState(() => ({ ...valueOf(faq), sort: String(faq?.sort ?? 0) }));
   const [removing, setRemoving] = useState(false);
   const input = { ...v, group: v.group, question: v.question.trim(), answer: v.answer.trim(), sort: Number(v.sort) };
-  const stale = faq !== null && seen !== null && faq.rowVersion !== seen.rowVersion;
-  const m = useSafeAction<undefined, { faqId: number } | undefined>(["faqs"], () => saveFaq(faq?.faqId ?? null, { ...input, rowVersion: seen?.rowVersion ?? null }), (r) => onDone("저장했습니다. 고객 화면에 바로 보입니다.", r ? String(r.faqId) : ""));
-  const ok = write && !stale && input.group !== "" && input.question !== "" && input.answer !== "" && /^\d{1,4}$/.test(v.sort.trim());
+  // 내가 저장해 하나 오른 버전은 남이 고친 것이 아니다. 새 값을 읽기 전에는 다시 저장하지 않는다
+  const [saved, setSaved] = useState<number | null>(null);
+  const mine = faq !== null && saved !== null && faq.rowVersion === saved + 1, waiting = faq !== null && saved === faq.rowVersion;
+  const base = mine ? faq : seen;
+  const stale = faq !== null && base !== null && faq.rowVersion !== base.rowVersion;
+  const m = useSafeAction<undefined, { faqId: number } | undefined>(["faqs"], () => saveFaq(faq?.faqId ?? null, { ...input, rowVersion: base?.rowVersion ?? null }), (r) => {
+    if (base) { setSeen(base); setSaved(base.rowVersion); }
+    onDone(v.use ? "저장했습니다. 고객 화면에 바로 보입니다." : "저장했습니다. 고객에게는 보이지 않습니다.", String(r?.faqId ?? faq?.faqId ?? ""));   // 고치기의 답은 비어 있다(204)
+  });
+  const ok = write && !stale && !waiting && input.group !== "" && input.question !== "" && input.answer !== "" && /^\d{1,4}$/.test(v.sort.trim());
   return (
     <SectionCard title={faq ? "질문 고치기" : "새 질문"} tools={faq && write && <button type="button" className={styles.toolSmall} onClick={() => setRemoving(true)}>삭제</button>}>
       <form className={own.form} aria-label="자주 묻는 질문" onSubmit={(e) => { e.preventDefault(); if (ok) m.mutate(undefined); }}>
