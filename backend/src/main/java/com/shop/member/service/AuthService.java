@@ -30,6 +30,7 @@ import java.util.UUID;
 
 /**
  * 이메일 로그인·토큰 재발급·로그아웃 (7-1~7-3, 8-1, 8-2, 30-3, C-111, C-205, IM-7 A).
+ * 잠금 순서: 언제나 회원 행을 먼저 배타 잠금한 뒤 로그인 계정·토큰 행을 잡는다. 비밀번호 변경·탈퇴·주문과 같은 순서라 교착이 나지 않는다 (STB-49).
  * 실패 횟수·잠금·재사용 감지 폐기는 오류를 돌려줘도 남아야 하므로 BusinessException에서 되돌리지 않는다.
  */
 @Service
@@ -68,6 +69,7 @@ public class AuthService {
     @Transactional(noRollbackFor = BusinessException.class)
     public AuthTokens login(String email, String password, String salesChannelCd, String deviceIdentifier, String ip) {
         Long memberId = members.findIdByEmailHashes(hasher.hmacAllVersions(Normalize.email(email)));
+        if (memberId != null) accountMapper.lockMember(memberId);
         LoginAccountRow acc = memberId == null ? null : accounts.findEmailAccountForUpdate(memberId);
         if (acc == null) {
             passwords.matches(password, dummyHash);
@@ -95,7 +97,7 @@ public class AuthService {
 
     /**
      * 로그인 수단 확인이 끝난 회원의 세션 시작 (이메일 로그인, 소셜 로그인 구현 IM-925 A 공통): 상태 확인 → 최근 로그인 → 기기 행 → 새 토큰 계열.
-     * 호출자 트랜잭션 안에서, 행위자는 그 회원으로 연 상태여야 한다.
+     * 호출자는 로그인 계정 행보다 회원 행을 먼저 잠가 둔다. 호출자 트랜잭션 안에서, 행위자는 그 회원으로 연 상태여야 한다.
      */
     public AuthTokens startSession(long memberId, String salesChannelCd, String deviceIdentifier, String ip, LocalDateTime now) {
         requireLoginAllowed(memberId);
@@ -124,7 +126,8 @@ public class AuthService {
      */
     @Transactional(noRollbackFor = BusinessException.class)
     public AuthTokens refresh(String refreshToken, String ip) {
-        DeviceSessionRow t = findToken(refreshToken);
+        accountMapper.lockMember(findToken(refreshToken).getMemberId());
+        DeviceSessionRow t = findToken(refreshToken);   // 잠그기를 기다리는 동안 비밀번호 변경·탈퇴가 폐기했을 수 있어 다시 읽는다
         LocalDateTime now = now();
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(t.getMemberId()))) {
             if (t.getRefreshTokenRevokedAt() != null || !t.getRefreshTokenExpiresAt().isAfter(now)) throw tokenInvalid();

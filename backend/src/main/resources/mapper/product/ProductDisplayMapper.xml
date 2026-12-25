@@ -325,4 +325,15 @@
     <select id="countCheck" resultType="long">
         SELECT COUNT(*) FROM (<include refid="rule"/>) x
     </select>
+
+    <!-- 채널을 하나라도 여는 상품이면 고객이 볼 수 있다. 공개 조건은 ProductMapper의 visibleStyle, visibleColor와 같다 -->
+    <select id="findKoreanSizeNotices" resultType="map">
+        SELECT s.STYLE_NO styleNo, c.COLOR_DISPLAY_NM color, k.SIZE_CD size, k.SIZE_NOTICE_CN notice
+          FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         WHERE k.DISPLAY_YN = 'Y' AND REGEXP_LIKE(k.SIZE_NOTICE_CN, '[가-힣ㄱ-ㅎㅏ-ㅣ]')
+           AND s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE') AND s.FIRST_DISPLAYED_AT IS NOT NULL
+           AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) &lt;= #{now} AND 'Y' IN (s.PC_EXPOSURE_YN, s.MOBILE_WEB_EXPOSURE_YN, s.APP_EXPOSURE_YN)
+           AND <include refid="com.shop.product.mapper.ProductMapper.visibleColor"/>
+         ORDER BY s.STYLE_NO, c.STYLE_COLOR_ID, k.SKU_ID LIMIT #{size}
+    </select>
 </mapper>
