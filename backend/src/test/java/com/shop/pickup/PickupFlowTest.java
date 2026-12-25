@@ -261,8 +261,8 @@ class PickupFlowTest {
         assertThat(box(boxId(no))).containsEntry("PICKUP_WAYBILL_STATUS_CD", "PICKED_UP").containsEntry("EXPECTED_DELIVERY_DT", java.sql.Date.valueOf("2026-12-11"));
         assertThat(pickup(b.pickupId())).containsEntry("PICKUP_STATUS_CD", "IN_TRANSIT");
         assertThat(item(m)).containsEntry("PICKED_UP_QTY", 3);
-        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> bookings.cancelBooking(b.pickupId(), "주소 변경"));
-        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> requests.cancel(m.requestId(), "고객 철회", ver(request(m))));
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> bookings.cancelBooking(b.pickupId(), "ADDRESS_CHANGED", "주소 변경"));
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> requests.cancel(m.requestId(), "OTHER", "고객 철회", ver(request(m))));
 
         arrived(no);
         assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "ARRIVAL_CHECKING").containsEntry("FIRST_BOX_ARRIVED_AT", LocalDateTime.of(2026, 12, 11, 10, 0));
@@ -301,7 +301,7 @@ class PickupFlowTest {
         assertThat(b.resultPending()).isTrue();
         assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_READY");
         fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> bookings.book(List.of(m.requestId()), List.of(new Box("SMALL", List.of(new BoxLine(m.itemId(), 1))))));
-        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> requests.cancel(m.requestId(), "철회", ver(request(m))));
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> requests.cancel(m.requestId(), "OTHER", "철회", ver(request(m))));
         fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> bookings.notBooked(b.pickupId(), "없다고 들음"));   // 조회해 보니 접수돼 있다
         Booking again = admin(() -> bookings.checkResult(b.pickupId(), null));
         assertThat(again.resultPending()).isFalse();
@@ -398,7 +398,7 @@ class PickupFlowTest {
         Booking b = admin(() -> bookings.book(List.of(m.requestId()), one, "고객이 토요일에 꼭 집에 있겠다고 함"));
         assertThat(request(m)).containsEntry("PICKUP_RETRY_CNT", 3);
         assertThat(request(m).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
-        admin(() -> bookings.cancelBooking(b.pickupId(), "주소를 바꿈"));
+        admin(() -> bookings.cancelBooking(b.pickupId(), "ADDRESS_CHANGED", "주소를 바꿈"));
         admin(() -> bookings.book(List.of(m.requestId()), one));
         assertThat(request(m)).containsEntry("PICKUP_RETRY_CNT", 3);
     }
@@ -581,7 +581,7 @@ class PickupFlowTest {
         Sender s = new Sender("김주문", "010-9999-8888", "06236", "서울특별시 강남구 테헤란로 200", null, null, "202동 303호", "SECURITY_OFFICE", null);
         Booking b = book(m, 1);
         fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> requests.changeSender(m.requestId(), s, ver(request(m))));
-        admin(() -> bookings.cancelBooking(b.pickupId(), "회수지 변경"));
+        admin(() -> bookings.cancelBooking(b.pickupId(), "ADDRESS_CHANGED", "회수지 변경"));
         assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_READY");
         assertThat(courier.isCanceled(b.trackingNos().get(0))).isTrue();
         admin(() -> requests.changeSender(m.requestId(), s, ver(request(m))));
@@ -618,9 +618,9 @@ class PickupFlowTest {
         Booking b = book(m, 2);
         courier.prepare("CANCEL:" + b.trackingNos().get(0), Trouble.REJECT);
         long v = ver(request(m));
-        fails(ErrorCode.CARRIER_ERROR, () -> requests.cancel(m.requestId(), "고객이 직접 보내기로", v));
+        fails(ErrorCode.CARRIER_ERROR, () -> requests.cancel(m.requestId(), "OTHER", "고객이 직접 보내기로", v));
         assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_BOOKED").containsEntry("ROW_VER", v);
-        admin(() -> requests.cancel(m.requestId(), "고객이 직접 보내기로", v));
+        admin(() -> requests.cancel(m.requestId(), "OTHER", "고객이 직접 보내기로", v));
         assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "CANCELED").containsEntry("PICKUP_REQUEST_CANCEL_REASON_CD", "OTHER");
         assertThat(item(m)).containsEntry("CANCELED_QTY", 2).containsEntry("BOOKED_QTY", 0).containsEntry("PICKUP_REQUEST_ITEM_STATUS_CD", "CANCELED");
         assertThat(pickup(b.pickupId())).containsEntry("PICKUP_STATUS_CD", "CANCELED");
@@ -633,6 +633,31 @@ class PickupFlowTest {
     }
 
     @Test
+    @DisplayName("회수 취소의 까닭: 고객이 직접 보내면 회수 방법만 직접 발송으로 바뀌고 반품 신청은 남는다. 그 밖이면 방법은 그대로, 철회된 반품이면 고른 까닭과 상관없이 철회로 남는다 (DC-273 B)")
+    void cancelReasons() {
+        String claim = "SELECT c.CLAIM_STATUS_CD, c.PICKUP_METHOD_CD FROM CLM_CLAIM c JOIN DLV_PICKUP_REQUEST r ON r.CLAIM_ID = c.CLAIM_ID WHERE r.PICKUP_REQUEST_ID = ?";
+        Made m = made(2);
+        Booking b = book(m, 2);
+        assertThat(jdbc.queryForMap(claim, m.requestId())).containsEntry("CLAIM_STATUS_CD", "APPROVED").containsEntry("PICKUP_METHOD_CD", "COURIER_PICKUP");
+        fails(ErrorCode.PICKUP_INPUT_INVALID, () -> requests.cancel(m.requestId(), "OTHER", " ", ver(request(m))));
+        fails(ErrorCode.PICKUP_INPUT_INVALID, () -> requests.cancel(m.requestId(), "CLAIM_WITHDRAWN", "철회", ver(request(m))));
+        fails(ErrorCode.PICKUP_INPUT_INVALID, () -> bookings.cancelBooking(b.pickupId(), "CUSTOMER_SEND", "직접 보냄"));
+        admin(() -> requests.cancel(m.requestId(), "CUSTOMER_SEND", "가까운 편의점에서 보내기로 함", ver(request(m))));
+        assertThat(jdbc.queryForMap(claim, m.requestId())).containsEntry("CLAIM_STATUS_CD", "APPROVED").containsEntry("PICKUP_METHOD_CD", "CUSTOMER_SEND");
+        assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "CANCELED").containsEntry("PICKUP_REQUEST_CANCEL_REASON_CD", "CUSTOMER_SEND");
+        assertThat(pickup(b.pickupId())).containsEntry("PICKUP_CANCEL_REASON_CD", "CUSTOMER_SEND");
+        assertThat(item(m)).containsEntry("LAST_CANCEL_REASON_CD", "CUSTOMER_SEND");
+
+        Made o = made(1);
+        Booking ob = book(o, 1);
+        admin(() -> bookings.cancelBooking(ob.pickupId(), "OTHER", "창고 휴무"));
+        assertThat(pickup(ob.pickupId())).containsEntry("PICKUP_CANCEL_REASON_CD", "OTHER");
+        admin(() -> requests.cancel(o.requestId(), "OTHER", "고객과 다시 정하기로 함", ver(request(o))));
+        assertThat(request(o)).containsEntry("PICKUP_REQUEST_CANCEL_REASON_CD", "OTHER");
+        assertThat(jdbc.queryForMap(claim, o.requestId())).containsEntry("PICKUP_METHOD_CD", "COURIER_PICKUP");
+    }
+
+    @Test
     @DisplayName("같이 신청한 두 반품을 한 박스로 접수한다. 묶음이 다르면 거절, 접수 취소와 완료는 둘 다 함께 간다")
     void mergedVisit() {
         Made a = made(1), b = made(2);
@@ -640,7 +665,7 @@ class PickupFlowTest {
         fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> bookings.book(List.of(a.requestId(), b.requestId()), one));
         sameGroup(a, b);
         Booking first = admin(() -> bookings.book(List.of(b.requestId(), a.requestId()), one));
-        admin(() -> bookings.cancelBooking(first.pickupId(), "방문일 변경"));
+        admin(() -> bookings.cancelBooking(first.pickupId(), "ADDRESS_CHANGED", "방문일 변경"));
         assertThat(request(a)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_READY");
         assertThat(request(b)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_READY");
         Booking second = admin(() -> bookings.book(List.of(a.requestId(), b.requestId()), one));
@@ -658,7 +683,7 @@ class PickupFlowTest {
     private String withdrawOne(Made a, Made b) {
         sameGroup(a, b);
         String no = admin(() -> bookings.book(List.of(a.requestId(), b.requestId()), List.of(new Box("LARGE", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 1)))))).trackingNos().get(0);
-        admin(() -> requests.cancel(a.requestId(), "하나만 철회", ver(request(a))));
+        admin(() -> requests.cancel(a.requestId(), "OTHER", "하나만 철회", ver(request(a))));
         assertThat(request(a)).containsEntry("PICKUP_REQUEST_STATUS_CD", "CANCELED");
         assertThat(item(a)).containsEntry("CANCELED_QTY", 1).containsEntry("BOOKED_QTY", 0).containsEntry("PICKUP_REQUEST_ITEM_STATUS_CD", "CANCELED");
         assertThat(request(b)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_BOOKED");
@@ -705,7 +730,7 @@ class PickupFlowTest {
         clock.set(DAY8);
         Made c = made(1), d = made(1);
         String both = withdrawOne(c, d);
-        admin(() -> requests.cancel(d.requestId(), "나머지도 철회", ver(request(d))));
+        admin(() -> requests.cancel(d.requestId(), "OTHER", "나머지도 철회", ver(request(d))));
         assertThat(box(boxId(both))).containsEntry("PICKUP_WAYBILL_STATUS_CD", "INVOICE_CANCELED");
         assertThat(request(d)).containsEntry("PICKUP_REQUEST_STATUS_CD", "CANCELED");
     }
@@ -846,7 +871,7 @@ class PickupFlowTest {
             clock.set(LocalDateTime.of(2026, 12, 9, 15, 0));
             event(no, "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
             long v = ver(request(m)), b = boxId(no);
-            List<String> r = together(List.of(() -> requests.cancel(m.requestId(), "철회", v), () -> tracking.refresh(b)));
+            List<String> r = together(List.of(() -> requests.cancel(m.requestId(), "OTHER", "철회", v), () -> tracking.refresh(b)));
             assertThat(r.get(1)).isEqualTo("OK");
             Object state = request(m).get("PICKUP_REQUEST_STATUS_CD");
             if (r.get(0).equals("OK")) {
