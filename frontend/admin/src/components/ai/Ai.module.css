@@ -151,3 +151,14 @@
   font-size: var(--fs17);
   font-weight: 500;
 }
+
+/* 긴 예시 질문은 좁은 화면에서 줄을 바꾼다 */
+.examples button {
+  height: auto;
+  min-height: 36px;
+  padding-top: var(--sp05);
+  padding-bottom: var(--sp05);
+  line-height: 1.5;
+  white-space: normal;
+  text-align: left;
+}

@@ -115,6 +115,22 @@ class BatchToolsTest {
     }
 
     @Test
+    @DisplayName("판정은 서버가 낸다 (AI-213): 위반 확인, 미검증, 정상을 구분하고 도는 중이나 건너뜀, 검사하지 않는 작업은 판정하지 않는다. 할 일은 사람이 적어 둔 글이다")
+    void verdict() {
+        String clean = "{" + checks(INVENTORY) + ", \"recons\": [{\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_COMMITMENT\", \"compared\": 5, \"differences\": 0}, {\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_INBOUND_PLAN\","
+                + " \"compared\": 2, \"differences\": 0}, {\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_TRANSFER\", \"compared\": 2, \"differences\": 0}]}";
+        assertThat(run("INV_RECON", "SUCCEEDED", clean).summary()).containsEntry("verdict", "정상");
+        Rows bad = run("INV_RECON", "SUCCEEDED", "{" + checks(INVENTORY) + ", " + RECONS + "}");
+        assertThat(bad.summary()).containsEntry("verdict", "위반 확인");
+        assertThat(bad.rows()).allSatisfy(x -> assertThat(x.get("todo").toString()).isEqualTo(AiCatalog.guides().get(x.get("ruleCd").toString()).todo()).isNotBlank());
+        assertThat(run("INV_RECON", "SUCCEEDED", "{" + checks(INVENTORY) + "}").summary()).containsEntry("verdict", "위반은 찾지 못했으나 미검증 있음");
+        assertThat(run("ORD_DAILY_CHECK", "FAILED", "{\"checks\": [{\"rule\": \"REMOTE_AREA_FEE\", \"status\": \"FAILED\", \"violations\": 2}]}").summary()).containsEntry("verdict", "위반 확인, 미검증도 있음");
+        assertThat(run("SOME_JOB", "SUCCEEDED", "{\"checks\": [{\"rule\": \"X\", \"status\": \"UNVERIFIED\"}]}").summary()).containsEntry("verdict", "위반은 찾지 못했으나 미검증 있음");
+        for (String s : List.of("RUNNING", "SKIPPED")) assertThat(run("INV_RECON", s, clean).summary()).as(s).containsEntry("verdict", null);
+        assertThat(run("ORD_AUTO_PURCHASE_CONFIRM", "SUCCEEDED", null).summary()).containsEntry("verdict", null);
+    }
+
+    @Test
     @DisplayName("실패하거나 건너뛴 대사는 차이 0건이 아니라 비교하지 못한 것으로 알린다")
     void reconciliationNotCompared() {
         Rows r = run("INV_RECON", "PARTIALLY_FAILED", "{" + checks(INVENTORY) + ", \"recons\": [{\"type\": \"INTERNAL_RECONCILIATION_COMMITMENT\", \"runId\": 10, \"failed\": \"OTHER\"},"

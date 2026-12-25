@@ -7,7 +7,7 @@ export type AiStatus = "ACCEPTED" | "RUNNING" | "SUCCEEDED" | "PARTIALLY_SUCCEED
 export type AiContext = { screenCd: string; targetNo?: string };
 export type AiLink = { label: string; path: string };
 export type AiSource = { label: string; path?: string; readAt?: string };
-export type AiTable = { title?: string; columns: string[]; rows: string[][] };
+export type AiTable = { title?: string; columns: string[]; rows: string[][]; rowPaths?: (string | undefined)[] };
 export type AiDraft = { field: string; label: string; value: string };
 /** 답 블록. text 말고는 모두 선택이고, 표·초안·상품 칸의 자세한 모양은 3번과 확정 전 [초안] */
 export type AiAnswer<P = unknown> = {
@@ -79,7 +79,8 @@ export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
     if (!Array.isArray(t.columns) || !t.columns.every((c) => str(c)) || !Array.isArray(t.rows)) return null;
     const n = t.columns.length;
     if (!t.rows.every((r) => Array.isArray(r) && r.length === n && r.every(cell))) return null;
-    tables.push({ title: str(t.title), columns: t.columns.map(String), rows: (t.rows as unknown[][]).map((r) => r.map((c, i) => (c === null || c === undefined ? "-" : numberText(String(c), String((t.columns as unknown[])[i]))))) });
+    tables.push({ title: str(t.title), columns: t.columns.map(String), rows: (t.rows as unknown[][]).map((r) => r.map((c, i) => (c === null || c === undefined ? "-" : numberText(String(c), String((t.columns as unknown[])[i]))))),
+      rowPaths: Array.isArray(t.rowPaths) && t.rowPaths.length === t.rows.length ? t.rowPaths.map(safePath) : undefined });
   }
   const out: AiAnswer<P> = {
     text: str(a.text) ?? "",

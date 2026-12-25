@@ -69,6 +69,7 @@ export function AdminShell() {
 
   // AI 쪽: 메뉴 하나(SYS_AI)에 화면이 셋이고, 설계 문서는 도우미 목록에 있을 때만 보여 MENUS에 넣지 않는다
   const aiPages: { path: string; label: string; also?: string }[] = [
+    ...(agents.some((a) => a.agentCd === AGENT.MEETING) ? [{ path: "/ai/meeting", label: "운영 회의실" }] : []),
     ...(agents.some((a) => a.agentCd === AGENT.DESIGN_DOC) ? [{ path: "/ai/docs", label: "설계 문서 도우미" }] : []),
     ...(can(me, AI_MENU) ? [{ path: "/ai/usage", label: "AI 사용량·시험", also: "/ai/test-runs" }] : []),
     ...(canOps(me) ? [{ path: "/ops-center/ai", label: "관제센터", also: "/ops-center" }] : []),

@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { aiApi, canRetry, examplesOf, failureText, sendErrorText, type AiAgent } from "../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiContext, type AiTurn } from "../../lib/aiRun";
 import { AiAnswerView, type DraftTarget } from "./AiAnswerView";
@@ -9,12 +9,21 @@ import styles from "./Ai.module.css";
 const MAX_QUESTION = 1000;
 
 /** 대화 하나 (패널·업무 카드·설계 문서 쪽이 함께 씀). 도우미나 대상이 바뀌면 key로 새로 만든다 */
-export function AiConversation({ agent, context, examples, drafts }: {
+export function AiConversation({ agent, context, examples, drafts, ask }: {
   agent: AiAgent; context?: AiContext; examples?: string[]; drafts?: DraftTarget;
+  /** 사람이 누른 단추가 정한 첫 질문. 앞 대화가 없을 때 한 번만 묻는다 */
+  ask?: string;
 }) {
   const c = useAiConversation(aiApi, agent.agentCd, `${agent.agentCd}.${context?.screenCd ?? ""}.${context?.targetNo ?? ""}`);
   const [text, setText] = useState("");
   const samples = examples ?? examplesOf(agent);
+
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!ask || asked.current || c.turns.length > 0) return;
+    asked.current = true;
+    c.ask(ask, context);
+  });
 
   function submit() {
     if (!text.trim() || c.busy) return;

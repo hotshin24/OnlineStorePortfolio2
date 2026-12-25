@@ -1,0 +1,113 @@
+import { expect, test, type Page } from "@playwright/test";
+import { ADMIN, adminSession, fakeAi, json, ok } from "./lib";
+
+// 할인 시뮬레이터와 운영 회의실의 화면 (시뮬레이터-화면 A, 회의실-화면 A). 숫자와 답은 모두 지어낸 예시다.
+// 사진: SHOTS=<폴더> MOCK_ONLY=admin npx playwright test -c playwright.mock.config.ts simulator-meeting --project chromium-pc --project chromium-mobile
+const DIR = process.env.SHOTS;
+const shot = async (page: Page, name: string) => { if (DIR) await page.screenshot({ path: `${DIR}/${name}_${page.viewportSize()!.width}.png`, fullPage: true }); };
+const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+const scenario = (discountRt: number, qtyChangeRt: number, projectedQty: number, newAmt: number, breakEvenRt: number, overLimit: boolean, dt: string) => ({
+  discountRt, qtyChangeRt, projectedQty, projectedAmt: projectedQty * newAmt, diffAmt: projectedQty * newAmt - 7_960_000, diffRt: Math.round((projectedQty * newAmt - 7_960_000) / 7960) / 10, discountGivenAmt: projectedQty * (199_000 - newAmt),
+  stockLimitedAmt: 38 * newAmt, breakEvenRt, breakEvenInRange: true, afterCostAmt: null, prices: [{ color: "Navy", currentAmt: 199_000, newAmt, fromListPriceRt: discountRt, overLimit, registrable: true }],
+  firstSoldOut: { skuNo: "K1", color: "Navy", size: "M", days: 9, soldOutDt: dt }, soldOut: [{ skuNo: "K1", color: "Navy", size: "M", days: 9, soldOutDt: dt }, { skuNo: "K2", color: "Navy", size: "L", days: 30, soldOutDt: "2027-01-23" }],
+});
+const SIM = {
+  styleNo: "MW26FWJK104", styleNm: "Wide Sleeve Blazer", from: "2026-11-27", to: "2026-12-24", days: 28, readAt: "2026-12-25T10:00:00", costRt: null,
+  actual: { soldQty: 40, productSalesAmt: 7_960_000, netSalesAmt: null, listPriceAmt: 199_000, discountLimitRt: 25, orderableQty: 38, missingDays: 0 },
+  base: { amt: 7_960_000, priceChangeAmt: 0, droppedQty: 0, afterCostAmt: null },
+  scenarios: [scenario(20, 30, 52, 159_200, 25, false, "2027-01-03"), scenario(30, 50, 60, 139_300, 42.9, true, "2027-01-01")],
+  sizes: [{ skuNo: "K1", color: "Navy", size: "M", soldQty: 28, orderableQty: 12 }, { skuNo: "K2", color: "Navy", size: "L", soldQty: 12, orderableQty: 26 }],
+  notes: ["주문 가능 재고는 지금 값이고, 앞으로 들어올 재고는 넣지 않았습니다."],
+};
+
+test("시뮬레이터: 실제와 가정으로 계산한 값을 나눠 보이고, 조건을 바꾸면 옛 결과임을 밝힌다", async ({ page }) => {
+  await adminSession(page, ["SYS_STAT_PRODUCT:READ", "SYS_STAT_SALES:READ"], [{ agentCd: "BUSINESS_SIMULATOR", agentNm: "할인 시뮬레이터" }]);
+  await page.route("**/api/admin/stats/products/MW26FWJK104/simulation?**", (r) => json(r, SIM));
+  await page.goto(`${ADMIN}/stats/simulator?target=STYLE&styleNo=MW26FWJK104&from=2026-11-27&to=2026-12-24&s=20:30,30:50`);
+  await expect(page.getByRole("heading", { name: /실제\s*실제 자료/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /안마다 계산한 값\s*가정으로 계산/ })).toBeVisible();
+  const t = page.getByRole("table", { name: "안마다 계산한 값", exact: true });
+  await expect(t).toContainText("8,278,400");
+  await expect(t).toContainText("한도 25% 초과 · 결재 필요");
+  await expect(page.getByText("예측이 아니며 가격과 재고는 바뀌지 않습니다.")).toBeVisible();
+  await shot(page, "시뮬레이터");
+  await noOverflow(page);
+  await page.getByLabel("할인율 (지금 판매가에서, %)").first().fill("25");
+  await expect(page.getByText("조건이 바뀌었습니다. 다시 계산하세요.")).toBeVisible();
+});
+
+const part = (agentCd: string, name: string, status: string, x: object = {}) => ({ agentCd, name, status, question: "", failure: null, elapsedMs: null, inputTokens: null, outputTokens: null, costUsd: null, text: null, tables: null, checkPoints: null, sources: null, ...x });
+const done = (question: string, text: string) => ({ question, text, tables: [], checkPoints: [], sources: [], elapsedMs: 8200, inputTokens: 9120, outputTokens: 640, costUsd: 0.0124 });
+const CHILDREN = [
+  part("OPERATIONS_ASSISTANT", "운영 도우미", "SUCCEEDED", done("급한 출고와 재고를 알려 주세요.", "기한이 지난 주문 상품이 3건입니다.")),
+  part("PRICE_REVIEW", "가격 결재 도우미", "SUCCEEDED", done("결재할 요청을 알려 주세요.", "결재 대기 요청이 1건입니다.")),
+  part("DAILY_CHECK_EXPLAINER", "매일 검증 해설", "FAILED", { question: "밤사이 검증 결과를 알려 주세요.", failure: "시간이 초과되었습니다.", elapsedMs: 120000 }),
+  part("SALES_ANALYST", "매출 분석", "NOT_PERMITTED"),
+];
+const MEETING = {
+  children: CHILDREN, missingParts: ["매일 검증 해설 (실패)", "매출 분석 (권한 없음)"],
+};
+const REPORT = {
+  text: "매일 검증과 매출은 확인하지 못했습니다.\n운영 도우미의 자료로는 기한이 지난 주문 상품이 3건입니다. 가격 결재 도우미의 자료로는 결재 대기 요청이 1건입니다.", tables: [], drafts: [], products: [], fake: true,
+  checkPoints: ["기한이 지난 주문 상품 3건", "MW26FWKN103의 입고 예정"], links: [{ label: "공급 기한", path: "/orders/supply-deadlines" }], sources: [{ label: "가격 변경 요청 목록", readAt: "2026-12-25T10:00:00" }],
+  meeting: {
+    conflicts: [{ styleNo: "MW26FWKN103", pair: "할인 요청과 적은 재고", sides: [{ agent: "가격 결재 도우미", fact: "할인 요청 PCR-20261225-001 (결재 대기, 최대 60%)" }, { agent: "운영 도우미", fact: "Navy / M 재고 2장" }] }],
+    notCompared: ["상품 판매 순위가 답에 없어 잘 팔리는 상품과는 견주지 못했습니다."],
+    basis: [{ agent: "운영 도우미", what: "재고 조회", period: null, scope: "모든 창고", readAt: "2026-12-25T10:00:00", whole: true }, { agent: "가격 결재 도우미", what: "가격 변경 요청 목록", period: null, scope: "담당 브랜드", readAt: "2026-12-25T10:00:02", whole: false }],
+  },
+};
+const ROOM = [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["오늘 아침 회의를 준비해 주세요.", "지난주 매출을 정리해 주세요."] }];
+
+test("회의실: 도우미마다 성공·실패·권한 없음을 구분하고, 확인하지 못한 부분과 갈린 판단을 보고서에 남긴다", async ({ page }) => {
+  await adminSession(page, ["INV_STOCK:READ", "PRD_PRICE_CHANGE:READ"], ROOM);
+  const log = await fakeAi(page, "admin", [{ status: "RUNNING", children: [part("OPERATIONS_ASSISTANT", "운영 도우미", "RUNNING"), part("SALES_ANALYST", "매출 분석", "NOT_PERMITTED")] }, { ...ok(REPORT, MEETING), status: "PARTIALLY_SUCCEEDED" }]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await shot(page, "회의실_시작");
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  expect(log.starts).toHaveLength(0);   // 고르기만 하고 시작은 사람이 누른다
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByText("1개 가운데 0개 끝남 · 참여하지 않음 1개")).toBeVisible();
+  await shot(page, "회의실_조회중");
+  await expect(page.getByRole("heading", { name: "종합 보고서" })).toBeVisible();
+  await expect(page.getByText("3개 가운데 3개 끝남 · 참여하지 않음 1개")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /매일 검증 해설\s*실패/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /매출 분석\s*권한 없음/ })).toBeVisible();
+  await expect(page.getByRole("note").filter({ hasText: "확인하지 못한 부분" })).toContainText("매출 분석 (권한 없음)");
+  await expect(page.getByRole("heading", { name: "MW26FWKN103 · 할인 요청과 적은 재고" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "재고 보기" })).toHaveAttribute("href", "/stocks?styleNo=MW26FWKN103");
+  await expect(page.getByRole("link", { name: "시뮬레이터에서 계산" })).toHaveCount(0);   // 상품 통계 권한이 없음
+  await page.getByText("기준 (근거 2개)").click();
+  await expect(page.getByText("담당 범위가 달라 숫자를 직접 견줄 수 없습니다.")).toBeVisible();
+  await noOverflow(page);
+  await shot(page, "회의실_보고서");
+});
+
+test("회의실: 도우미 목록에 없으면 메뉴도 쪽도 열리지 않고, 갈린 판단을 읽지 못하면 없다고 하지 않는다", async ({ page }) => {
+  await adminSession(page, []);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await expect(page.getByRole("button", { name: "회의 시작" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "운영 회의실" })).toHaveCount(0);
+  await adminSession(page, [], ROOM);
+  await fakeAi(page, "admin", [ok({ ...REPORT, meeting: { conflicts: [{ styleNo: "X" }], notCompared: [], basis: [] } }, MEETING)]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByText("갈린 판단을 읽지 못했습니다.")).toBeVisible();
+  await expect(page.getByText("갈린 판단을 찾지 못했습니다")).toHaveCount(0);
+});
+
+test("홈의 [오늘 급한 일 정리]: 누를 때만 묻고, 표의 줄마다 상세 화면으로 간다", async ({ page }) => {
+  await adminSession(page, ["ORD_ORDER:READ"]);
+  await page.route("**/api/admin/home/todo", (r) => json(r, { baseDt: "2026-12-25", counts: { PAYMENT_PENDING: 3 }, roleNms: [] }));
+  const log = await fakeAi(page, "admin", [ok({ text: "기한이 지난 주문 상품이 1건입니다.", tables: [{ title: "", columns: ["주문번호"], rows: [["20261209-AB12CD"]], rowPaths: ["/orders/20261209-AB12CD"] }] })]);
+  await page.goto(ADMIN);
+  const b = page.getByRole("button", { name: "오늘 급한 일 정리 (AI)" });
+  await expect(b).toBeVisible();
+  expect(log.starts).toHaveLength(0);
+  await b.click();
+  await expect(page.getByRole("link", { name: "20261209-AB12CD 상세 보기" })).toHaveAttribute("href", "/orders/20261209-AB12CD");
+  expect(log.starts).toHaveLength(1);
+  await noOverflow(page);
+  await shot(page, "홈_급한일");
+});

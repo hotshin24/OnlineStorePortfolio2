@@ -86,7 +86,7 @@ class AiHttpTest {
             assertThat(call(root, get(u + "?from=2026-12-07&to=2026-12-01")).status()).as(u).isEqualTo(400);
         }
         JsonNode agents = call(root, get("/api/admin/ai/agents")).body();
-        assertThat(agents).hasSize(6);
+        assertThat(agents).hasSize(8);
         assertThat(agents.get(0).path("examples").size()).isPositive();
         assertThat(call(ich, get("/api/admin/ai/agents")).body()).as("물류도 출고·재고 도구를 쓸 수 있다").isNotEmpty();
 

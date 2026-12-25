@@ -1,0 +1,62 @@
+/* 할인 시뮬레이터 (시뮬레이터-화면 A): 배치만. 글자·색·표는 공용 */
+.scenarios {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp15);
+  margin: 0 0 var(--sp15);
+  padding: 0;
+  list-style: none;
+}
+
+.scenario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp10) var(--sp15);
+}
+
+.scenario > b {
+  flex: 1 1 100%;
+  font-weight: 500;
+}
+
+.scenario > label {
+  flex: 1 1 120px;
+}
+
+@media (min-width: 1280px) {
+  .scenarios {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp25);
+}
+
+.stale {
+  opacity: 0.55;
+}
+
+.head {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp10);
+}
+
+.notes {
+  margin: var(--sp10) 0 0;
+  padding-left: var(--sp20);
+}
+
+/* 좁은 화면: 항목 이름의 줄을 바꿔 안의 값이 함께 보이게 */
+@media (max-width: 767px) {
+  .result .item {
+    width: 90px;
+    min-width: 90px;
+    white-space: normal;
+  }
+}

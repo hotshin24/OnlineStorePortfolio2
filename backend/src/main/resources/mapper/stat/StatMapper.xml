@@ -91,6 +91,14 @@
         </choose>
     </sql>
 
+    <select id="confirmedProductDates" resultType="java.time.LocalDate">
+        SELECT d.SALES_DT
+          FROM (SELECT SALES_DT, SUM(PRODUCT_SALES_AMT) AS AMT FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN #{from} AND #{to} GROUP BY SALES_DT) d
+          LEFT JOIN (SELECT SALES_DT, SUM(ORDER_AMT) AS AMT FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT BETWEEN #{from} AND #{to} GROUP BY SALES_DT) p ON p.SALES_DT = d.SALES_DT
+         WHERE d.AMT = COALESCE(p.AMT, 0)
+         ORDER BY d.SALES_DT
+    </select>
+
     <select id="attribution" resultType="map">
         SELECT x.SOURCE_NM,
                <if test="groupBy == 'SOURCE_MEDIUM'">x.MEDIUM_NM,</if>

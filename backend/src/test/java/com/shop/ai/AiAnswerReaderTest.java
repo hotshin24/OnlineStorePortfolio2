@@ -107,4 +107,17 @@ class AiAnswerReaderTest {
         assertThat(r.apply("screen").sources()).extracting(s -> s.label()).containsExactly("공급 기한");
         assertThat(r.apply("list").tables()).isEmpty();
     }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("줄마다 상세 화면 (AI-123): 서버가 번호로 주소를 만든다. 그 메뉴를 볼 수 없거나, 번호의 모양이 다르거나, 재고 대사의 실행 번호면 주소가 없다")
+    void rowPaths() {
+        var rows = java.util.List.<Map<String, Object>>of(com.shop.ai.tool.AiTool.row("orderNo", "20261209-AB12CD", "runId", 7L), com.shop.ai.tool.AiTool.row("orderNo", "../admin", "runId", 8L));
+        java.util.function.BiFunction<String, java.util.List<String>, java.util.List<String>> paths = (tool, menus) -> AiAnswerReader.read("{\"text\":\"확인하세요.\",\"tables\":[{\"ref\":\"r1\",\"title\":\"\",\"columns\":[\"orderNo\"],\"rows\":[0,1]}]}", "",
+                Map.of("r1", new com.shop.ai.tool.AiToolGate.Outcome(tool, null, Map.of(), null, null, null, java.time.LocalDateTime.of(2026, 12, 9, 10, 0), rows, Map.of(), Map.of(), 2, false)),
+                new AiAnswerReader.Rules(menus, Map.of(), Map.of(), Map.of(), true)).tables().getFirst().rowPaths();
+        org.assertj.core.api.Assertions.assertThat(paths.apply("supply_deadlines", java.util.List.of("ORD_ORDER:READ"))).containsExactly("/orders/20261209-AB12CD", null);
+        org.assertj.core.api.Assertions.assertThat(paths.apply("batch_runs", java.util.List.of("SYS_BATCH:READ"))).containsExactly("/batches/runs/7", "/batches/runs/8");
+        org.assertj.core.api.Assertions.assertThat(paths.apply("recon_runs", java.util.List.of("SYS_BATCH:READ", "INV_STOCK:READ"))).isNull();
+        org.assertj.core.api.Assertions.assertThat(paths.apply("supply_deadlines", java.util.List.of("ORD_ORDER:WRITE"))).isNull();
+    }
 }

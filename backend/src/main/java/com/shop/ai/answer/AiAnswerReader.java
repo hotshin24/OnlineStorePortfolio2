@@ -84,7 +84,7 @@ public class AiAnswerReader {
         List<Table> tables = new ArrayList<>();
         Set<String> used = new HashSet<>();
         for (JsonNode t : a.path("tables")) {
-            Table x = table(t, evidence, rules.labels(), ok);
+            Table x = table(t, evidence, rules, ok);
             if (x == null) continue;
             tables.add(x);
             used.add(t.path("ref").asString());
@@ -193,7 +193,7 @@ public class AiAnswerReader {
     }
 
     /** 자료 번호, 칸, 줄 번호가 하나라도 이번 실행의 것이 아니면 표를 통째로 뺀다 */
-    private static Table table(JsonNode t, Map<String, Outcome> evidence, Map<String, String> labels, Allowed ok) {
+    private static Table table(JsonNode t, Map<String, Outcome> evidence, Rules rules, Allowed ok) {
         Outcome o = evidence.get(t.path("ref").asString());
         if (o == null || !o.ok() || t.path("columns").isEmpty() || t.path("rows").isEmpty()) return null;
         List<String> cols = new ArrayList<>();
@@ -203,14 +203,16 @@ public class AiAnswerReader {
             cols.add(c.asString());
         }
         List<List<String>> rows = new ArrayList<>();
+        List<String> paths = new ArrayList<>();
         for (JsonNode n : t.path("rows")) {
             if (!n.isInt() || n.asInt() < 0 || n.asInt() >= o.rows().size()) return null;
             Map<String, Object> r = o.rows().get(n.asInt());
             rows.add(cols.stream().map(c -> r.get(c) == null ? "-" : c.equals("screen") ? screen(r.get(c).toString()) : r.get(c).toString()).toList());
+            paths.add(rules.forAdmin() ? AiScreen.rowPath(o.tool(), r, rules.menus()) : null);
         }
         ok.numbers.add(BigDecimal.valueOf(rows.size()));   // "2건"처럼 고른 줄 수
         String title = t.path("title").asString("").strip();
-        return new Table(ok.text(title) ? title : "", cols.stream().map(c -> labels.getOrDefault(c, c)).toList(), rows);
+        return new Table(ok.text(title) ? title : "", cols.stream().map(c -> rules.labels().getOrDefault(c, c)).toList(), rows, paths.stream().allMatch(java.util.Objects::isNull) ? null : paths);
     }
 
     private static String screen(String code) {

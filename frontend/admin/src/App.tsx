@@ -42,6 +42,8 @@ import { StorageOpsPage } from "./pages/ops-center/StorageOpsPage";
 import { SystemOpsPage } from "./pages/ops-center/SystemOpsPage";
 import { TestOpsPage } from "./pages/ops-center/TestOpsPage";
 import { DesignDocPage } from "./pages/ai/DesignDocPage";
+import { MeetingPage } from "./pages/ai/meeting/MeetingPage";
+import { SimulatorPage } from "./pages/ai/simulator/SimulatorPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
 import { OrderListPage } from "./pages/orders/OrderListPage";
 import { OrderDetailPage } from "./pages/orders/OrderDetailPage";
@@ -236,6 +238,9 @@ const router = createBrowserRouter([
           { path: "ops-center/integrity", element: <OpsOnly><IntegrityOpsPage /></OpsOnly> },
           { path: "ops-center/storage", element: <OpsOnly><StorageOpsPage /></OpsOnly> },
           { path: "ops-center/tests", element: <OpsOnly><TestOpsPage /></OpsOnly> },
+          // 할인 시뮬레이터: 매출이나 상품 통계 가운데 하나만 볼 수 있어도 연다. MD는 상품 통계만 있다 (시뮬레이터-화면 A)
+          { path: "stats/simulator", element: <RequireMenu menu={["SYS_STAT_SALES", "SYS_STAT_PRODUCT"]}><SimulatorPage /></RequireMenu> },
+          { path: "ai/meeting", element: <MeetingPage /> },   // 도우미 목록에 회의실이 있을 때만 (회의실-화면 A)
           { path: "ai/docs", element: <DesignDocPage /> },   // 메뉴 권한이 아니라 서버의 도우미 목록으로 판단 (IM-1004 A)
           { path: "*", element: <NotFound /> },
         ],

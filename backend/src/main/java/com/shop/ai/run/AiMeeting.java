@@ -69,8 +69,11 @@ class AiMeeting {
     private final AiRunExecutor executor;
     private final Map<String, AiDefinition> definitions;
     private final AiVersionService versions;
+    /** 이 수량 이하면 재고가 적다고 본다. 고객 화면의 "남은 수량"과 같은 정책값 */
+    private final java.util.function.IntSupplier lowStock;
 
-    AiMeeting(AiRunStore store, AiRunLoop loop, AiRunExecutor executor, Map<String, AiDefinition> definitions, AiVersionService versions) {
+    AiMeeting(AiRunStore store, AiRunLoop loop, AiRunExecutor executor, Map<String, AiDefinition> definitions, AiVersionService versions, java.util.function.IntSupplier lowStock) {
+        this.lowStock = lowStock;
         this.store = store;
         this.loop = loop;
         this.executor = executor;
@@ -80,7 +83,9 @@ class AiMeeting {
 
     private record Task(AiDefinition def, String question) {}
 
-    private record Part(Task task, long runId, AiAnswer answer, Failure failure, boolean read) {
+    private record Part(Task task, long runId, AiAnswer answer, Failure failure, boolean read, List<MeetingConflicts.Seen> seen, List<AiAnswer.Basis> basis) {
+        Part(Task task, long runId, AiAnswer answer, Failure failure, boolean read) { this(task, runId, answer, failure, read, List.of(), List.of()); }
+
         /** 결과를 냈는가 */
         boolean produced() { return answer != null && read; }
     }
@@ -165,14 +170,16 @@ class AiMeeting {
         if (good.isEmpty()) return new Outcome(End.FAILED, most(parts), null);
 
         // 3. 모으기
-        String given = REPORT + prompt + "\n[부분별 답]\n" + AiRunStore.JSON.writeValueAsString(Map.of("parts", good.stream().map(AiMeeting::told).toList(), "missing", missing));
+        List<MeetingConflicts.Seen> seen = good.stream().flatMap(p -> p.seen().stream()).toList();
+        AiAnswer.Meeting found = new AiAnswer.Meeting(MeetingConflicts.find(seen, lowStock.getAsInt()), MeetingConflicts.notCompared(seen), good.stream().flatMap(p -> p.basis().stream()).distinct().toList());
+        String given = REPORT + prompt + "\n[부분별 답]\n" + AiRunStore.JSON.writeValueAsString(Map.of("parts", good.stream().map(AiMeeting::told).toList(), "missing", missing, "conflicts", found.conflicts(), "notCompared", found.notCompared(), "basis", found.basis()));
         AiRunLoop.Result r = loop.run(chief(def, def.resultSchema()), allowance, me, given, canceled, own);
         if (r.end() == End.CANCELED || r.failure() == Failure.SUBJECT_REVOKED || r.failure() == Failure.SERVER_STOPPED) return new Outcome(r.end(), r.failure(), null);
         AiAnswer report = r.end() != End.SUCCEEDED ? null
                 : AiAnswerReader.read(r.answer(), given, Map.of(), new AiAnswerReader.Rules(store.menus(me), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true));
         if (report == null) missing.add("종합 보고");
         else missing.addAll(report.missingParts());
-        return new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, whole(report, good, missing));
+        return new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, whole(report, good, missing, found));
     }
 
     private static AiRunLoop.Agent chief(AiDefinition def, Map<String, Object> schema) {
@@ -184,7 +191,17 @@ class AiMeeting {
         AiRunLoop.Result r = loop.run(d.agent(), share, me, prompt + "\n[맡은 부분] " + p.task().question() + "\n맡은 부분만 답한다. 자료는 한 번에 모두 조회한다.", canceled, store.recorder(p.runId(), d));
         // 총괄이 쓴 질문의 숫자는 근거가 아니다. 원래 질문과 도구 결과에 있는 숫자만 통과한다
         AiAnswer a = store.finishChild(p.runId(), d, me, prompt, r);
-        return new Part(p.task(), p.runId(), a, a != null ? null : r.end() == End.SUCCEEDED ? Failure.BAD_REPLY : r.failure(), !r.evidence().isEmpty());
+        List<MeetingConflicts.Seen> seen = new ArrayList<>();
+        if (a != null) AiAnswerReader.usedRows(r.answer(), r.evidence()).forEach((ref, rows) -> seen.add(MeetingConflicts.seen(d.name(), r.evidence().get(ref), rows.stream().map(x -> (Integer) x.get("row")).distinct().toList())));
+        return new Part(p.task(), p.runId(), a, a != null ? null : r.end() == End.SUCCEEDED ? Failure.BAD_REPLY : r.failure(), !r.evidence().isEmpty(), seen,
+                r.evidence().values().stream().filter(com.shop.ai.tool.AiToolGate.Outcome::ok).map(o -> basis(d.name(), o)).toList());
+    }
+
+    /** 부분마다 무엇을 기준으로 읽었는지. 기간이나 담당 범위가 다른 숫자를 나란히 견주지 않게 보인다 */
+    private static AiAnswer.Basis basis(String agent, com.shop.ai.tool.AiToolGate.Outcome o) {
+        Object from = o.conditions().get("from"), to = o.conditions().get("to");
+        String scope = o.warehouses() != null ? o.warehouses().all() ? "모든 창고" : "담당 창고" : o.brands() != null ? o.brands().all() ? "모든 브랜드" : "담당 브랜드" : null;
+        return new AiAnswer.Basis(agent, AiCatalog.TOOL_NAMES.getOrDefault(o.tool(), o.tool()), from == null || to == null ? null : from + " ~ " + to, scope, o.asOf() == null ? null : o.asOf().toString(), !o.truncated());
     }
 
     /** 가장 많은 실패 사유, 같은 수면 앞 순번의 것. 자료 없이 답만 한 자식은 쓸 답을 만들지 못한 것으로 센다 */
@@ -226,12 +243,12 @@ class AiMeeting {
     private static AiAnswer text(String t, List<String> missing) { return new AiAnswer(t, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.copyOf(missing)); }
 
     /** 총괄이 모으지 못했으면 부분별 답을 이어 붙인다 */
-    private static AiAnswer whole(AiAnswer report, List<Part> parts, List<String> missing) {
+    private static AiAnswer whole(AiAnswer report, List<Part> parts, List<String> missing, AiAnswer.Meeting found) {
         String text = report != null ? report.text() : String.join("\n\n", parts.stream().map(p -> "[" + p.task().def().name() + "]\n" + p.answer().text()).toList());
-        List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows()))).toList();
+        List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows(), t.rowPaths()))).toList();
         List<String> points = report != null ? report.checkPoints() : parts.stream().flatMap(p -> p.answer().checkPoints().stream()).toList();
         return new AiAnswer(text, tables, Stream.concat(report == null ? Stream.of() : report.links().stream(), parts.stream().flatMap(p -> p.answer().links().stream())).distinct().toList(), points, List.of(), List.of(),
-                parts.stream().flatMap(p -> p.answer().sources().stream()).filter(Objects::nonNull).distinct().toList(), missing.stream().distinct().toList());
+                parts.stream().flatMap(p -> p.answer().sources().stream()).filter(Objects::nonNull).distinct().toList(), missing.stream().distinct().toList(), null, null, found);
     }
 
     /** 총괄은 한 실행 행에 두 번(나누기, 모으기) 적는다. 순번이 이어지게 뒤의 것을 민다 */

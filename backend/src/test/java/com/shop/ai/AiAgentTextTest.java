@@ -20,11 +20,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 지시문, 말뜻, 설계 문서 찾기, 문구 검사. DB와 모델을 쓰지 않는다 */
 class AiAgentTextTest {
 
-    private static final List<String> AGENTS = List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "PRODUCT_FINDER", "SIZE_HELPER",
-            "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "VIRTUAL_CUSTOMER");
+    private static final List<String> AGENTS = List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "BUSINESS_SIMULATOR", "PRODUCT_FINDER", "SIZE_HELPER",
+            "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "OPERATIONS_MEETING", "VIRTUAL_CUSTOMER");
 
     @Test
-    @DisplayName("에이전트 10개의 지시문이 있고, 부를 때마다 같고, 날짜가 들어 있지 않다")
+    @DisplayName("에이전트 12개의 지시문이 있고, 부를 때마다 같고, 날짜가 들어 있지 않다")
     void systemTexts() {
         for (String a : AGENTS) assertThat(AgentTexts.system(a)).hasSizeGreaterThan(300).isEqualTo(AgentTexts.system(a)).doesNotContainPattern("20[0-9]{2}-[0-9]{2}");
         assertThat(AgentTexts.system("PRICE_REVIEW")).contains("너는 조회만 한다").contains("승인하라거나 반려하라고 권하지 않는다");

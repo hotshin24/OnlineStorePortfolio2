@@ -35,7 +35,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     name: "통계",
     items: [
       { code: "SYS_STAT_SALES", name: "매출 통계", path: "/stats/sales", screen: "관리자_통계_화면.pdf" },
-      { code: "SYS_STAT_PRODUCT", name: "상품 판매 통계", path: "/stats/products", screen: "관리자_통계_화면.pdf" },
+      { code: "SYS_STAT_PRODUCT", name: "상품 판매 통계", path: "/stats/products", screen: "관리자_통계_화면.pdf", also: ["/stats/simulator"] },
       { code: "SYS_STAT_MEMBER", name: "회원 통계", path: "/stats/members", screen: "관리자_통계_화면.pdf" },
     ],
   },
