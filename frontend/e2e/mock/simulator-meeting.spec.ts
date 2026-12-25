@@ -694,7 +694,7 @@ test("회의실만 열려 있으면 다른 화면에 빈 도우미 단추나 카
   await adminSession(page, ["SYS_STAT_PRODUCT:READ", "SYS_STAT_SALES:READ", "SYS_STAT_MEMBER:READ", "PRD_PRICE_CHANGE:READ", "PRD_STYLE:READ", "SYS_BATCH:READ", "INV_STOCK:READ"], ROOM);
   for (const path of ["/", "/stats/sales", "/stats/products", "/stats/members", "/stats/simulator", "/batches", "/products/price-changes", "/ai/docs", "/ai/meeting"]) {
     await page.goto(ADMIN + path);
-    await expect(page.getByRole("link", { name: "운영 회의실" }).first()).toBeAttached();
+    await expect(page.locator('a[href="/ai/meeting"]').first(), "도우미 목록을 읽음 (좁은 화면에서는 메뉴가 접혀 있다)").toBeAttached();
     await expect(page.getByRole("button", { name: "AI 도우미" }), path).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /확정 전$/ }), path).toHaveCount(0);
     await noOverflow(page);
