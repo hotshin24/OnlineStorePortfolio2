@@ -29,7 +29,7 @@ export type Approval = {
   policyEndAt?: string; budgetAmt?: number | null; targetJson?: string; ruleJson?: string;
 };
 export type PolicyAction = "update" | "change" | "revokeRequest" | "stop" | "stopAndRevoke" | "grant" | "approve" | "reject";
-export type PolicyDetail = { policy: Policy; targets: PolicyTarget[]; approvals: Approval[]; availableCouponCnt: number; actions: Partial<Record<PolicyAction, string | null>> };
+export type PolicyDetail = { policy: Policy; targets: PolicyTarget[]; approvals: Approval[]; availableCouponCnt: number; pendingTargets?: (TargetInput & { targetCode: string | null; targetNm: string | null; bundleGroupNm?: string | null })[]; actions: Partial<Record<PolicyAction, string | null>> };
 export type PolicyPage = { page: number; size: number; totalCnt: number; items: Policy[] };
 export type Checked = { approvalRequired: boolean; approvalTriggerCd: string | null; costBasisCd: string; maxDiscountCostAmt: number | null };
 export type Granted = { memberNo: string; resultCd: string; memberCouponId: number | null };
@@ -150,7 +150,8 @@ export function requestedChanges(d: PolicyDetail, a: Approval): [string, string,
   add("예산", p.budgetAmt === null ? "정하지 않음" : won(p.budgetAmt), a.budgetAmt == null ? "정하지 않음" : won(a.budgetAmt));
   add("총 발급 수", p.maxIssueQty === null ? "한도 없음" : `${num(p.maxIssueQty)}장`, max == null || max === "null" ? "한도 없음" : `${num(Number(max))}장`);
   const inc = (t: TargetInput) => label(DISCOUNT_INCLUSION, t.inclusionTypeCd);
-  for (const t of wanted) if (!now.has(key(t))) out.push([`대상 더함`, "-", `${inc(t)} ${label(DISCOUNT_TARGET_TYPE, t.targetTypeCd)} ${t.targetId}번`]);
+  const named = (t: TargetInput) => { const x = d.pendingTargets?.find((o) => o.targetTypeCd === t.targetTypeCd && o.targetId === t.targetId); return [x?.targetCode, x?.targetNm ?? x?.bundleGroupNm].filter(Boolean).join(" ") || `${label(DISCOUNT_TARGET_TYPE, t.targetTypeCd)} ${t.targetId}번`; };
+  for (const t of wanted) if (!now.has(key(t))) out.push([`대상 더함`, "-", `${inc(t)} ${named(t)}`]);
   for (const [k, name] of now) if (!next.has(k)) out.push(["대상 뺌", name, "-"]);
   return out;
 }
@@ -177,23 +178,23 @@ export type Campaign = {
 };
 export type CampaignPolicy = { discountPolicyId: number; discountPolicyNo: string; managementNm: string; discountPolicyTypeCd: string; displayStatusCd: string; costBasisCd: string; costAmt: number | null; rowVer: number };
 export type CampaignDetail = { campaign: Campaign; policies: CampaignPolicy[]; compared: { budgetSumAmt: number; computedSumAmt: number; stoppedUsedSumAmt: number; totalAmt: number; uncappedCnt: number; uncappedNms: string[]; verdictCd: string } };
-export type CampaignForm = Record<"name" | "typeCd" | "startAt" | "endAt" | "discountBudgetAmt" | "advertisingBudgetAmt" | "targetSalesAmt" | "targetNewMemberCnt" | "goal" | "targetCustomer" | "utmCampaign" | "resultSummary", string>;
-export const EMPTY_CAMPAIGN: CampaignForm = { name: "", typeCd: "", startAt: "", endAt: "", discountBudgetAmt: "", advertisingBudgetAmt: "", targetSalesAmt: "", targetNewMemberCnt: "", goal: "", targetCustomer: "", utmCampaign: "", resultSummary: "" };
+export type CampaignForm = Record<"name" | "typeCd" | "startAt" | "endAt" | "discountBudgetAmt" | "advertisingBudgetAmt" | "targetSalesAmt" | "targetNewMemberCnt" | "goal" | "targetCustomer" | "utmCampaign" | "responsible" | "resultSummary", string>;
+export const EMPTY_CAMPAIGN: CampaignForm = { name: "", typeCd: "", startAt: "", endAt: "", discountBudgetAmt: "", advertisingBudgetAmt: "", targetSalesAmt: "", targetNewMemberCnt: "", goal: "", targetCustomer: "", utmCampaign: "", responsible: "", resultSummary: "" };
 export const campaignForm = (c: Campaign): CampaignForm => ({
   name: c.campaignNm, typeCd: c.campaignTypeCd, startAt: time(c.campaignStartAt), endAt: time(c.campaignEndAt), discountBudgetAmt: str(c.discountBudgetAmt), advertisingBudgetAmt: str(c.advertisingBudgetAmt), targetSalesAmt: str(c.targetSalesAmt), targetNewMemberCnt: str(c.targetNewMemberCnt),
-  goal: str(c.campaignGoalDesc), targetCustomer: str(c.targetCustomerDesc), utmCampaign: str(c.utmCampaignVal), resultSummary: str(c.resultSummaryDesc),
+  goal: str(c.campaignGoalDesc), targetCustomer: str(c.targetCustomerDesc), utmCampaign: str(c.utmCampaignVal), responsible: str(c.responsibleAdminUserId), resultSummary: str(c.resultSummaryDesc),
 });
-/** 담당자를 고를 목록이 서버에 없어, 지금 담당을 그대로 보낸다 */
-const campaignInput = (f: CampaignForm, responsibleAdminUserId: number | null) => ({
+const campaignInput = (f: CampaignForm) => ({
   name: f.name.trim(), typeCd: f.typeCd, startAt: toServerTime(f.startAt), endAt: toServerTime(f.endAt), discountBudgetAmt: n(f.discountBudgetAmt), advertisingBudgetAmt: n(f.advertisingBudgetAmt), targetSalesAmt: n(f.targetSalesAmt), targetNewMemberCnt: n(f.targetNewMemberCnt),
-  goal: f.goal.trim() || null, targetCustomer: f.targetCustomer.trim() || null, utmCampaign: f.utmCampaign.trim() || null, responsibleAdminUserId, resultSummary: f.resultSummary.trim() || null,
+  goal: f.goal.trim() || null, targetCustomer: f.targetCustomer.trim() || null, utmCampaign: f.utmCampaign.trim() || null, responsibleAdminUserId: f.responsible ? Number(f.responsible) : null, resultSummary: f.resultSummary.trim() || null,
 });
 export const campaignReady = (f: CampaignForm) => f.name.trim() !== "" && f.typeCd !== "" && f.startAt !== "" && f.endAt !== "" && [f.discountBudgetAmt, f.advertisingBudgetAmt, f.targetSalesAmt, f.targetNewMemberCnt].every((v) => v.trim() === "" || INT.test(v.trim()));
 const CAMPAIGNS = "/api/admin/campaigns";
 export const fetchCampaignList = (q: URLSearchParams): Promise<Campaign[]> => adminCall(`${CAMPAIGNS}?${q}`);
 export const fetchCampaign = (no: string): Promise<CampaignDetail> => adminCall(`${CAMPAIGNS}/${encodeURIComponent(no)}`);
+export const fetchCampaignAdmins = async () => (await adminCall<{ admins: { adminUserId: number; adminNm: string }[] }>(`${CAMPAIGNS}/options`)).admins;
 export const saveCampaign = (c: Campaign | null, rowVer: number, f: CampaignForm) =>
-  c ? send<CampaignDetail>("PUT", `${CAMPAIGNS}/${c.campaignNo}`, { rowVer, campaign: campaignInput(f, c.responsibleAdminUserId) }) : send<CampaignDetail>("POST", CAMPAIGNS, campaignInput(f, null));
+  c ? send<CampaignDetail>("PUT", `${CAMPAIGNS}/${c.campaignNo}`, { rowVer, campaign: campaignInput(f) }) : send<CampaignDetail>("POST", CAMPAIGNS, campaignInput(f));
 export const setCampaignStatus = (no: string, rowVer: number, statusCd: string, reason: string) => send<CampaignDetail>("POST", `${CAMPAIGNS}/${no}/status`, { rowVer, statusCd, reason: reason.trim() || null });
 export const assignCampaign = (policyNo: string, rowVer: number, campaignNo: string | null) => send<void>("POST", `${CAMPAIGNS}/assign`, { policyNo, rowVer, campaignNo });
 export const useCampaignAction = <R,>(fn: () => Promise<R>, onDone: (r: R) => void) => useSafeAction<undefined, R>(["campaigns", "campaign", ...KEYS], fn, onDone);

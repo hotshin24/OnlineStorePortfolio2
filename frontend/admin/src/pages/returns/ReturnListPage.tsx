@@ -156,7 +156,7 @@ export function ReturnListPage() {
                       <b>{num(r.receivedQty)}</b> / {num(r.requestedQty)}
                     </td>
                     <td className={table.nowrap}>{label(RETURN_REASON, r.reasonCd)}</td>
-                    <td className={table.nowrap}>{label(RETURN_FAULT, r.faultPartyCd)}</td>
+                    <td className={table.nowrap}>{label(RETURN_FAULT, r.faultPartyCd)}{r.faultDecided === false && r.statusCd === "WAITING" && <div className={styles.muted}>확정 전</div>}</td>
                     <td className={table.nowrap}>{label(CLAIM_APPLICANT, r.applicantTypeCd)}</td>
                     <td className={table.nowrap}>
                       <span className={table.badge}>{label(RETURN_STATUS, r.statusCd)}</span>

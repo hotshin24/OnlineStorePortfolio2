@@ -115,7 +115,7 @@ export function PickupDetailPage() {
     return (
       <article key={bid} id={`box-${bid}`} tabIndex={-1} className={`${own.box} ${wanted === String(bid) ? own.target : ""}`} aria-label={`박스 ${b.TRACKING_NO}`}>
         <h3 className={own.boxTitle}>{String(b.TRACKING_NO)} <span className={table.badge}>{label(PICKUP_WAYBILL_STATUS, b.PICKUP_WAYBILL_STATUS_CD)}</span></h3>
-        <InfoList rows={[["집화", dateTime(b.PICKED_UP_AT)], ["도착 예정일", date(b.EXPECTED_DELIVERY_DT)], ["창고 도착", dateTime(b.DELIVERED_AT)], ["규격", label(BOX_SIZE, b.BOX_SIZE_CD)],
+        <InfoList rows={[["집화", b.PICKED_UP_AT ? dateTime(b.PICKED_UP_AT) : b.DELIVERED_AT || ["IN_TRANSIT", "DELIVERED"].includes(String(b.PICKUP_WAYBILL_STATUS_CD)) ? "집화 시각 모름" : "-"], ["도착 예정일", date(b.EXPECTED_DELIVERY_DT)], ["창고 도착", dateTime(b.DELIVERED_AT)], ["규격", label(BOX_SIZE, b.BOX_SIZE_CD)],
           ...(b.MANUAL_DELIVERY_BASIS_CN ? [["도착 근거", `${b.MANUAL_DELIVERY_BASIS_CN} (${b.MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_NM ?? "담당자"} 입력)`] as [string, ReactNode]] : [])]} />
         {write && (
           <ActionButtons id={`box-${bid}`} actions={b.actions} busy={track.isPending} list={[

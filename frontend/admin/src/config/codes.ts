@@ -995,7 +995,7 @@ export const CLAIM_APPLICANT: CodeList = [
 ];
 /** 반품 목록의 상품 상태·반송비 (관리자 35 IM-958 A, 클레임 귀책 CLAIM_FAULT_PARTY) */
 export const RETURN_STATUS: CodeList = [["WAITING", "도착 대기"], ["COMPLETED", "완료"], ["WITHDRAWN", "철회"]];
-export const RETURN_FAULT: CodeList = [["CUSTOMER", "고객 부담"], ["SELLER", "판매자 부담"]];
+export const RETURN_FAULT: CodeList = [["CUSTOMER", "고객 부담"], ["SELLER", "판매자 부담"], ["UNDECIDED", "확정 전"]];
 
 // ---------------------------------------------------------------- 회수 (22번, 배송 확정 설계 DC-237~DC-268, 값은 V51 공통코드와 같음)
 export const PICKUP_REQUEST_STATUS: CodeList = [
@@ -1014,7 +1014,9 @@ export const PICKUP_WAYBILL_STATUS: CodeList = [
 export const PICKUP_FAILURE_REASON: CodeList = [
   ["CUSTOMER_ABSENT", "고객 부재"], ["ITEM_NOT_READY", "상품 미준비"], ["ADDRESS_ERROR", "주소 오류"], ["CUSTOMER_REFUSED", "고객 거부"], ["COURIER_MISSED", "택배사 미방문"], ["OTHER", "기타"],
 ];
-export const PICKUP_CANCEL_REASON: CodeList = [["CLAIM_WITHDRAWN", "고객 철회"], ["ADDRESS_CHANGED", "회수지 변경"], ["SPLIT_TO_NEW_RETURN", "새 반품으로 분리"], ["NOT_BOOKED_AT_COURIER", "택배사에 접수되지 않음"]];
+export const PICKUP_CANCEL_REASON: CodeList = [["CLAIM_WITHDRAWN", "고객 철회"], ["ADDRESS_CHANGED", "회수지 변경"], ["SPLIT_TO_NEW_RETURN", "새 반품으로 분리"], ["NOT_BOOKED_AT_COURIER", "택배사에 접수되지 않음"], ["CUSTOMER_SEND", "고객이 직접 보냄"], ["OTHER", "기타"]];
+/** 취소 창에서 고를 까닭 (DC-273 B, 16번) */
+export const PICKUP_CANCEL_CHOICE: Record<"cancel" | "cancelBooking", CodeList> = { cancel: [["CUSTOMER_SEND", "고객이 직접 보내기로 함"], ["OTHER", "기타"]], cancelBooking: [["ADDRESS_CHANGED", "회수지 변경"], ["OTHER", "기타"]] };
 export const PICKUP_MANUAL_CHECK_REASON: CodeList = [["PICKUP_RETRY_LIMIT_EXCEEDED", "재접수 한도 초과"], ["INTERNAL_TARGET_EXCEEDED", "내부 목표 초과"], ["COURIER_INTERFACE_FAILED", "택배사 연동 실패"], ["OTHER", "기타"]];
 export const PICKUP_CHANGE_REASON: CodeList = [
   ["PICKUP_REQUEST_CREATED", "요청 생성"], ["PICKUP_BOOKED", "택배 접수"], ["VISIT_FAILED", "방문 실패"], ["PICKUP_REBOOKED", "재접수"], ["PICKUP_DEPARTED", "회수 출발"], ["WAREHOUSE_ARRIVED", "창고 도착"],

@@ -51,13 +51,13 @@ export const confirmLoss = (box: number, rowVersion: number) => send(`${BOX}/${b
 export const refreshTracking = (box: number) => send(`${BOX}/${box}/tracking-refresh`);
 export const handleExcess = (item: number, b: { handlingCd: string; rowVersion: number }) => send(`/api/admin/pickup-request-items/${item}/excess-handling`, b);
 export const changeSender = (id: number, b: SenderInput) => send(`${REQ}/${id}/sender`, b, "PUT");
-export const cancelPickupRequest = (id: number, b: { reasonDesc: string; rowVersion: number }) => send(`${REQ}/${id}/cancel`, b);
-export const bookPickup = (id: number, boxes: BoxInput[]) => send<BookResult>(BOOK, { pickupRequestIds: [id], boxes });
+export const cancelPickupRequest = (id: number, b: { reasonCd: string; reasonDesc: string; rowVersion: number }) => send(`${REQ}/${id}/cancel`, b);
+export const bookPickup = (id: number, boxes: BoxInput[], overLimitReason?: string) => send<BookResult>(BOOK, { pickupRequestIds: [id], boxes, ...(overLimitReason && { overLimitReason }) });
 export const resendBooking = (pickup: number, boxes: BoxInput[]) => send<BookResult>(`${BOOK}/${pickup}/resend`, { boxes });
 /** 택배사의 답에 박스 구성이 없으면 409이고, 그때만 담았던 박스를 함께 보낸다 */
 export const checkBooking = (pickup: number, boxes?: BoxInput[]) => send<BookResult>(`${BOOK}/${pickup}/result-check`, boxes && { boxes });
 export const closeNotBooked = (pickup: number, reasonDesc: string) => send(`${BOOK}/${pickup}/not-booked`, { reasonDesc });
-export const cancelBooking = (pickup: number, reasonDesc: string) => send(`${BOOK}/${pickup}/cancel`, { reasonDesc });
+export const cancelBooking = (pickup: number, reasonCd: string, reasonDesc: string) => send(`${BOOK}/${pickup}/cancel`, { reasonCd, reasonDesc });
 
 const KEYS = ["pickup", "pickups", "pickupCounts", "returns", "shipment", "order"];
 export const usePickupAction = <V, R = unknown>(fn: (v: V) => Promise<R>, onDone: (r: R) => void) => useSafeAction(KEYS, fn, onDone);

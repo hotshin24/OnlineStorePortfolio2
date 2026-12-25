@@ -7,7 +7,7 @@ import { InfoList } from "../../components/ui/InfoList";
 import { Loading, LoadingRow } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
 import { CAMPAIGN_COST_BASIS, CAMPAIGN_STATUS, CAMPAIGN_TYPE, DISCOUNT_STATUS, label } from "../../config/codes";
-import { assignCampaign, campaignForm, campaignReady, EMPTY_CAMPAIGN, fetchCampaign, fetchCampaignList, fetchPolicy, saveCampaign, setCampaignStatus, useCampaignAction, type Campaign, type CampaignDetail, type CampaignForm, type CampaignPolicy } from "../../lib/discounts";
+import { assignCampaign, campaignForm, campaignReady, EMPTY_CAMPAIGN, fetchCampaign, fetchCampaignAdmins, fetchCampaignList, fetchPolicy, saveCampaign, setCampaignStatus, useCampaignAction, type Campaign, type CampaignDetail, type CampaignForm, type CampaignPolicy } from "../../lib/discounts";
 import { errorText } from "../../lib/errors";
 import { dateTime, num, shortDateTime, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
@@ -118,12 +118,15 @@ function Detail({ d, write, onOpen }: { d: CampaignDetail; write: boolean; onOpe
   );
 }
 
-const FIELD_NAME: Record<keyof CampaignForm, string> = { name: "이름", typeCd: "유형", startAt: "시작", endAt: "종료", discountBudgetAmt: "할인 예산", advertisingBudgetAmt: "광고비 예산", targetSalesAmt: "목표 매출", targetNewMemberCnt: "목표 신규 가입", goal: "목표", targetCustomer: "대상 고객", utmCampaign: "광고 주소의 캠페인 값", resultSummary: "결과 요약" };
+const FIELD_NAME: Record<keyof CampaignForm, string> = { name: "이름", typeCd: "유형", startAt: "시작", endAt: "종료", discountBudgetAmt: "할인 예산", advertisingBudgetAmt: "광고비 예산", targetSalesAmt: "목표 매출", targetNewMemberCnt: "목표 신규 가입", goal: "목표", targetCustomer: "대상 고객", utmCampaign: "광고 주소의 캠페인 값", responsible: "담당", resultSummary: "결과 요약" };
 
 /** 등록과 고치기. 끝난 캠페인은 결과 요약만 고친다(계획을 고치면 견줄 기준이 바뀜) */
 function CampaignDialog({ c, onClose, onDone }: { c?: Campaign; onClose: () => void; onDone: (r: CampaignDetail) => void }) {
   const [seen, setSeen] = useState(c);
   const [f, setF] = useState<CampaignForm>(() => (c ? campaignForm(c) : EMPTY_CAMPAIGN));
+  const admins = useQuery({ queryKey: ["campaignAdmins"], queryFn: fetchCampaignAdmins, staleTime: 60_000 });
+  const people = (admins.data ?? []).map((a): [string, string] => [String(a.adminUserId), a.adminNm]);
+  if (f.responsible && !people.some(([id]) => id === f.responsible)) people.unshift([f.responsible, c?.responsibleAdminNm ?? "지금 담당"]);
   const m = useCampaignAction(() => saveCampaign(c ?? null, seen?.rowVer ?? 0, f), onDone);
   const stale = !!c && c.rowVer !== seen?.rowVer;
   const before = seen && campaignForm(seen), latest = c && campaignForm(c);
@@ -145,6 +148,7 @@ function CampaignDialog({ c, onClose, onDone }: { c?: Campaign; onClose: () => v
         <>
           {input("name", "이름 (필수, 고객에게 보이지 않음)", { maxLength: 100 })}
           <SelectField label="유형 (필수)" value={f.typeCd} onChange={set("typeCd")} list={CAMPAIGN_TYPE} empty="고르세요" />
+          <SelectField label="담당" value={f.responsible} onChange={set("responsible")} list={people} empty="정하지 않음" />
           <div className={styles.pair}>{input("startAt", "시작 (필수)", { type: "datetime-local" })}{input("endAt", "종료 (필수)", { type: "datetime-local" })}</div>
           <div className={styles.pair}>{input("discountBudgetAmt", "할인 예산", { number: true, maxLength: 20 })}{input("advertisingBudgetAmt", "광고비 예산", { number: true, maxLength: 20 })}</div>
           <div className={styles.pair}>{input("targetSalesAmt", "목표 매출", { number: true, maxLength: 20 })}{input("targetNewMemberCnt", "목표 신규 가입 (명)", { number: true, maxLength: 10 })}</div>

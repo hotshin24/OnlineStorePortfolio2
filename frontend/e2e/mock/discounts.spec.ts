@@ -265,7 +265,7 @@ test("시작한 할인 고치기: 적은 칸만 있고, 남이 먼저 고쳤으�
 
 test("시작한 할인의 결재: 지금 조건과 승인하면 바뀔 조건을 함께 보이고, 요청하면 승인 전까지 그대로라고 알린다", async ({ page }) => {
   const started = { ...running, policy: { ...running.policy, maxIssueQty: 1000 }, actions: { ...running.actions, change: null } };
-  const asked = { ...started, actions: { ...base.actions, change: "결재를 기다리는 변경이 있습니다." }, approvals: [approval(2, { approvalRequestTypeCd: "CHANGE_AFTER_START", policyEndAt: "2027-01-10T00:00:00", budgetAmt: null, targetJson: JSON.stringify([{ targetTypeCd: "STYLE", inclusionTypeCd: "INCLUDE", targetId: 1016, exclusionReasonCd: null }]), ruleJson: JSON.stringify({ maxIssueQty: "3000" }) })] };
+  const asked = { ...started, pendingTargets: [{ targetTypeCd: "STYLE", inclusionTypeCd: "INCLUDE", targetId: 1016, exclusionReasonCd: null, targetCode: "MW26FWKN101", targetNm: "Cable Knit" }], actions: { ...base.actions, change: "결재를 기다리는 변경이 있습니다." }, approvals: [approval(2, { approvalRequestTypeCd: "CHANGE_AFTER_START", policyEndAt: "2027-01-10T00:00:00", budgetAmt: null, targetJson: JSON.stringify([{ targetTypeCd: "STYLE", inclusionTypeCd: "INCLUDE", targetId: 1016, exclusionReasonCd: null }]), ruleJson: JSON.stringify({ maxIssueQty: "3000" }) })] };
   let now: object = started;
   const { sent } = await setup(page, ALL, () => now, (s) => { if (s.path.endsWith("/change")) now = asked; return undefined; });
   await go(page, `/${NO}`);
@@ -279,7 +279,7 @@ test("시작한 할인의 결재: 지금 조건과 승인하면 바뀔 조건을
   const t = dialog(page).getByRole("region", { name: "승인하면 바뀌는 것" });
   await expect(t.getByRole("row", { name: /총 발급 수/ })).toContainText("1,000장3,000장");
   await expect(t.getByRole("row", { name: /발급 종료/ })).toContainText("2027-01-10");
-  await expect(t.getByRole("row", { name: /대상 더함/ })).toContainText("1016번");
+  await expect(t.getByRole("row", { name: /대상 더함/ })).toContainText("MW26FWKN101 Cable Knit");
   await expect(t.getByRole("row", { name: /대상 뺌/ })).toContainText("Knitwear");
 });
 
@@ -306,7 +306,7 @@ test("캠페인: 상한 없는 할인이 있으면 예산 안이라고 하지 �
   const sent: Sent[] = [];
   await page.route(/\/api\/admin\/campaigns/, async (r) => {
     const q = r.request(), path = new URL(q.url()).pathname.replace("/api/admin/campaigns", "");
-    if (q.method() === "GET") return json(r, path === "" ? [camp] : now);
+    if (q.method() === "GET") return json(r, path === "" ? [camp] : path === "/options" ? { admins: [{ adminUserId: 3, adminNm: "김하늘" }] } : now);
     sent.push({ method: q.method(), path, body: q.postDataJSON() });
     if (sent.length === 1) { now = campDetail("UNKNOWN", { rowVer: 3, discountBudgetAmt: 300000000 }); return json(r, { code: "ROW_VERSION_CONFLICT", detail: "x" }, 409); }
     if (path === "/assign") return r.fulfill({ status: 204 });
@@ -397,7 +397,7 @@ test("지급: 답이 오기 전이나 답을 못 받은 뒤에는 Esc와 취소�
 const reason = (page: Page) => pick(page, "열람 사유 (개인정보 접속 기록용)", "고객 문의 응대");
 
 test("회원 쿠폰: 열람 사유를 고른 뒤에만 읽고, 발급부터 복원까지 이력으로 보인다", async ({ page }) => {
-  const { reads } = await setup(page, READ);
+  const { reads } = await setup(page, [...READ, "PRM_MEMBER_COUPON:READ"]);
   await go(page, `/member-coupons?policyNo=${NO}`);
   await expect(page.getByText("열람 사유를 고르면 목록이 보입니다.")).toBeVisible();
   expect(reads.filter((u) => u.pathname.includes("member-coupons"))).toHaveLength(0);
@@ -414,7 +414,7 @@ test("회원 쿠폰: 열람 사유를 고른 뒤에만 읽고, 발급부터 복�
 });
 
 test("회원 쿠폰 거두기: 쓴 쿠폰에는 단추가 없고, 까닭이 필수이고, 그사이 쓰였으면 창에 까닭이 남는다", async ({ page }) => {
-  const { sent } = await setup(page, WRITE, undefined, (_, n) => (n === 1 ? { status: 409, body: { code: "COUPON_NOT_REVOCABLE", detail: "사용 가능한 쿠폰만 회수할 수 있습니다." } } : undefined));
+  const { sent } = await setup(page, ALL, undefined, (_, n) => (n === 1 ? { status: 409, body: { code: "COUPON_NOT_REVOCABLE", detail: "사용 가능한 쿠폰만 회수할 수 있습니다." } } : undefined));
   await go(page, "/member-coupons");
   await reason(page);
   await expect(btn(page, "쿠폰 8802 거두기")).toHaveCount(0);
