@@ -100,7 +100,8 @@ public class SourcingQueryService {
         d.put("receipts", CamelRows.all(mapper.findReceipts(id)));
         d.put("statusHistory", hist);
         d.put("overdue", "CONFIRMED".equals(status) && LocalDate.parse(row.get("DUE_DT").toString()).isBefore(today()));
-        if ("DRAFT".equals(status) && !hist.isEmpty() && "APPROVAL_PENDING".equals(hist.getFirst().get("beforeStatusCd"))) d.put("returnedReasonCn", hist.getFirst().get("reasonCn"));
+        if ("DRAFT".equals(status) && !hist.isEmpty() && "APPROVAL_PENDING".equals(hist.getFirst().get("beforeStatusCd"))
+                && !PurchaseOrderService.WITHDRAWN.equals(hist.getFirst().get("reasonCn"))) d.put("returnedReasonCn", hist.getFirst().get("reasonCn"));
 
         boolean writer = ((Number) row.get("WRITTEN_BY_ADMIN_USER_ID")).longValue() == me, received = lines.stream().anyMatch(l -> new java.math.BigDecimal(l.get("receivedQty").toString()).signum() > 0);
         String notWriter = writer ? null : "발주를 쓴 사람만 할 수 있습니다.";
