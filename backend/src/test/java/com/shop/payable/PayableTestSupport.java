@@ -147,6 +147,10 @@ abstract class PayableTestSupport {
     void inspect(String rc, String no, int normal, int defective) {
         String in = as(CLERK, () -> inspections.register(rc, null, null));
         as(CLERK, () -> { inspections.save(in, iver(in), List.of(new Checked(plan(no), "202611", normal, defective, defective == 0 ? null : Map.of("STAIN", defective), 0, 0))); return null; });
+        if (defective > 0) {
+            long line = jdbc.queryForObject("SELECT il.RECEIPT_INSPECTION_LINE_ID FROM SCM_RECEIPT_INSPECTION_LINE il JOIN SCM_RECEIPT_INSPECTION i ON i.RECEIPT_INSPECTION_ID = il.RECEIPT_INSPECTION_ID WHERE i.INSPECTION_NO = ?", Long.class, in);
+            as(CLERK, () -> inspections.addPhoto(CLERK, in, line, "STAIN", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3}));
+        }
         as(CLERK, () -> inspections.complete(in, iver(in)));
     }
 
