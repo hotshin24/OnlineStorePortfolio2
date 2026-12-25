@@ -59,9 +59,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("testdata")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, AiNoModelDbTest.Config.class})
 @ExtendWith(OutputCaptureExtension.class)
 class AiNoModelDbTest {
+
+    /** 테스트 데이터의 로그인 기기가 살아 있는 때 */
+    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
+    static class Config {
+        @org.springframework.context.annotation.Bean @org.springframework.context.annotation.Primary
+        Clock fixedClock() { return Clock.fixed(java.time.OffsetDateTime.parse("2026-12-06T12:00:00+09:00").toInstant(), java.time.ZoneId.of("Asia/Seoul")); }
+    }
 
     static final String KEY = "sk-stub-ZZKEYMARKZZ", FINDER = "PRODUCT_FINDER", MARK = "zebraquestionmark";
     static final HttpServer VENDOR;
@@ -218,6 +225,7 @@ class AiNoModelDbTest {
             codes.reload();
             ErrorCode c = catchThrowableOfType(BusinessException.class, this::ask).code();
             System.out.println("NOMODEL 하루 횟수 0 | " + c + " | 목록 " + as(me, () -> runs.agents(me)) + " | 업체가 받은 요청 " + BODIES.size());
+            assertThat(c).isEqualTo(ErrorCode.AI_LIMITED);
             assertThat(BODIES).isEmpty();
         } finally {
             jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL=? WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD='MEMBER_DAILY_RUN_LIMIT'", old);
@@ -230,9 +238,9 @@ class AiNoModelDbTest {
     void boot(CapturedOutput out) {
         for (String[] x : new String[][]{{"ANTHROPIC", "true", ""}, {"ANTHROPIC", "false", KEY}, {"OFF", "false", ""}}) {
             Throwable e = catchThrowable(() -> {
-                try (ConfigurableApplicationContext c = new SpringApplicationBuilder(ShopApplication.class).web(WebApplicationType.NONE).run(
+                try (ConfigurableApplicationContext c = new SpringApplicationBuilder(ShopApplication.class).web(WebApplicationType.SERVLET).run(
                         "--spring.datasource.url=" + jdbc.execute((java.sql.Connection k) -> k.getMetaData().getURL()), "--spring.datasource.username=" + user(), "--spring.datasource.password=" + password(), "--spring.flyway.enabled=false",
-                        "--shop.batch.scheduling.enabled=false", "--shop.ai.model.mode=" + x[0], "--shop.ai.model.paid-enabled=" + x[1], "--shop.ai.model.api-key=" + x[2], "--shop.ai.customer-open=true")) {
+                        "--server.port=0", "--shop.batch.scheduling.enabled=false", "--shop.ai.model.mode=" + x[0], "--shop.ai.model.paid-enabled=" + x[1], "--shop.ai.model.api-key=" + x[2], "--shop.ai.customer-open=true")) {
                     AiRunService s = c.getBean(AiRunService.class);
                     ErrorCode code = catchThrowableOfType(BusinessException.class, () -> as(me, () -> s.accept(me, SalesChannel.PC, "k-off-1", new AiRunService.Start(FINDER, null, "coat", null)))).code();
                     System.out.println("NOMODEL 켜기 " + x[0] + " | 뜸 | 도우미 " + as(me, () -> s.agents(me)) + " | 접수 " + code);
