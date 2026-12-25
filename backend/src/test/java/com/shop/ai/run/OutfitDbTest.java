@@ -319,4 +319,27 @@ class OutfitDbTest {
                 + cols.stream().map(c -> change.getOrDefault(c, "t." + c)).collect(Collectors.joining(", ")) + " FROM " + table + " t JOIN n WHERE " + where);
         assertThat(rows).as(table).isPositive();
     }
+
+    @Test
+    @DisplayName("빠르기: 싫은 색이 있을 때 코디 도구 한 번 (STB-160)")
+    void dislikeTime() {
+        var tool = new com.shop.ai.outfit.OutfitTools(products, new com.shop.ai.outfit.Outfits(products, new com.shop.ai.search.ProductSearch(products))).sets();
+        int had = 5;
+        for (int size : new int[]{50, 200}) {
+            for (int i = 0; i < PARTS.size(); i++) grow(i, had, size - had);
+            had = size;
+            for (int parts : new int[]{2, 3}) for (String said : List.of("a men's outfit", "a men's outfit, no black", "a men's outfit, no black, no linen")) {
+                java.util.List<Long> ms = new java.util.ArrayList<>();
+                int sets = 0;
+                for (int i = 0; i < 23; i++) {
+                    long t = System.nanoTime();
+                    var r = tool.query().run(new com.shop.ai.tool.AiTool.Call(null, Map.of("gender", "MALE", "parts", String.join(",", PARTS.subList(0, parts))), null, null, new com.shop.ai.tool.AiTool.Talk(said, null)));
+                    if (i >= 3) ms.add((System.nanoTime() - t) / 1_000_000);
+                    sets = r.summary().get("sets") instanceof List<?> l ? l.size() : 0;
+                }
+                java.util.Collections.sort(ms);
+                System.out.println("TIME 부위마다 " + size + "벌, 부위 " + parts + ", '" + said + "': 가운데 " + ms.get(10) + "ms, 가장 느린 것 " + ms.getLast() + "ms, 묶음 " + sets);
+            }
+        }
+    }
 }
