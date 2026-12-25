@@ -465,8 +465,9 @@ public class ReturnRequestService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordLoss(long claimItemId, int lostQty, LocalDateTime now) {
         Actor a = ActorContext.current();
-        if (mapper.recordLoss(claimItemId, lostQty, Long.parseLong(a.id()), now, a.type().name(), a.id()) == 0
-                && (lostQty == 0 || mapper.recordLossAfterRejection(claimItemId, lostQty, Long.parseLong(a.id()), now, a.type().name(), a.id()) == 0))
+        Long admin = "ADMIN".equals(a.type().name()) ? Long.valueOf(a.id()) : null;   // 저절로 한 환불은 심사한 사람이 없다 (CL-234 A)
+        if (mapper.recordLoss(claimItemId, lostQty, admin, now, a.type().name(), a.id()) == 0
+                && (lostQty == 0 || mapper.recordLossAfterRejection(claimItemId, lostQty, admin, now, a.type().name(), a.id()) == 0))
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
         completeIfDone(mapper.findClaimId(claimItemId), now);
     }

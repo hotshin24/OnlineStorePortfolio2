@@ -34,6 +34,13 @@ public interface LostClaimMapper {
         public LocalDateTime pickupEndedAt;
         public int arrivedQty;
         public long warehouseId;
+        /** 택배사가 가져간 뒤 오지 않은 것으로 보는 수량과 그 근거 (CL-234 A) */
+        public int lostQty;
+        public int openCnt;
+        public LocalDateTime knownAt;
+        public int unrecordedCnt;
+        public int correctedCnt;
+        public int splitCnt;
     }
 
     class Step {
@@ -43,6 +50,13 @@ public interface LostClaimMapper {
         public long adminUserId;
         public String adminNm;
     }
+
+    /** 먼저 환불하거나 보류할지 볼 신청 상품 */
+    List<Long> findLossCandidates();
+
+    long lossAmount(@Param("claimId") long claimId);
+
+    int countPriorLosses(@Param("claimId") long claimId, @Param("since") LocalDateTime since);
 
     Case find(@Param("claimItemId") long claimItemId);
 

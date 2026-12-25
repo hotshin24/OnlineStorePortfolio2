@@ -67,6 +67,14 @@ public class AdminLostClaimController {
         return log(p, req, "심사 요청", service.request(claimItemId, b.basis(), b.evidence(), b.opinion().equals("ACCEPT"), b.rowVersion()));
     }
 
+    /** 회사가 저절로 먼저 환불하지 않게 멈추고 심사로 보낸다 (CL-234 A) */
+    @PostMapping("/{claimItemId}/hold")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public Result hold(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long claimItemId, @Valid @RequestBody DecideRequest b) {
+        scope(p, claimItemId);
+        return log(p, req, "보류", service.hold(claimItemId, b.reason(), b.rowVersion()));
+    }
+
     @PostMapping("/{claimItemId}/approve")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "APPROVE")
     public Result approve(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long claimItemId, @Valid @RequestBody DecideRequest b) {

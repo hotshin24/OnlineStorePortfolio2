@@ -26,6 +26,8 @@ public enum NotificationType {
     PAY_REFUND_COMPLETED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),   // 알림 NT-60 A, 구현 IM-407 A
     CLM_REASON_CHANGED(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 관리자가 반품 사유를 바꿔 확정함 (클레임 대기-53 A, NS-126 A)
     CLM_PICKUP_EXPIRY_NOTICE(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 회수 기한 3일 전 (CL-216 A, DC-279 A)
+    CLM_LOSS_CHECKING(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 오지 않은 반품 상품을 확인하고 있음 (CL-234 A)
+    CLM_DEADLINE_ALERT(false, List.of("EMAIL"), 3, null, false, false),   // 클레임 기한 알림 (NT-40 A). 지금은 오지 않은 상품의 심사 목표일을 넘긴 것만 (CL-234 A)
     CLM_REJECTED(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 오지 않은 상품의 반품을 거절함. 까닭과 이의를 내는 방법 (CL-220 A)
     CLM_WITHDRAWN(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 회수 기한이 지나 신청이 끝남 (CL-216 A)
     PAY_REFUND_ACCOUNT_REQUEST(false, List.of("ALIMTALK", "LMS", "EMAIL"), 3, null, false, false),

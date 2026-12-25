@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
@@ -38,10 +39,11 @@ import java.util.Map;
 @Service
 public class LostClaimService {
 
-    static final String REQUESTED = "LOST_CLAIM_REVIEW_REQUESTED", APPROVED = "LOST_CLAIM_APPROVED", REJECTED = "LOST_CLAIM_REJECTED", OBJECTED = "LOST_CLAIM_OBJECTED";
+    static final String REQUESTED = "LOST_CLAIM_REVIEW_REQUESTED", APPROVED = "LOST_CLAIM_APPROVED", REJECTED = "LOST_CLAIM_REJECTED", OBJECTED = "LOST_CLAIM_OBJECTED",
+            HELD = "LOST_REFUND_HELD", AUTO = "LOST_AUTO_REFUNDED";
 
     public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items) {}
-    /** @param actions REQUEST, DECIDE, OBJECT마다 지금 할 수 없는 까닭. 할 수 있으면 null */
+    /** @param actions REQUEST, DECIDE, OBJECT, HOLD마다 지금 할 수 없는 까닭. 할 수 있으면 null */
     public record Detail(Case item, int missingQty, List<Step> steps, Map<String, String> actions, Review review) {}
     /**
      * 심사의 기간. 이의를 받아 다시 심사하면 가장 최근의 것이다
@@ -75,7 +77,7 @@ public class LostClaimService {
         this.policy = policy;
     }
 
-    /** @param stage START, REVIEW, REJECTED, APPROVED. 비우면 모두 @param scopes 담당 창고. 전체 담당이면 null */
+    /** @param stage START, REVIEW, REJECTED, APPROVED, AUTO_REFUNDED. 비우면 모두 @param scopes 담당 창고. 전체 담당이면 null */
     @Transactional(readOnly = true)
     public Page list(String stage, Integer page, Integer size, List<Long> scopes) {
         int p = page == null ? 1 : Math.max(1, page), n = size == null ? 50 : Math.min(100, Math.max(1, size));
@@ -95,6 +97,7 @@ public class LostClaimService {
         actions.put("REQUEST", requestBlocked(c, steps));
         actions.put("DECIDE", decideBlocked(c, steps, adminId));
         actions.put("OBJECT", objectBlocked(c, steps));
+        actions.put("HOLD", holdBlocked(c, steps));
         return new Detail(c, missing(c), steps, actions, review(c, steps));
     }
 
@@ -155,10 +158,70 @@ public class LostClaimService {
         return step(c, OBJECTED, Map.of("why", text(content, "고객이 말한 내용", 200)), c.approvedQty, c.rejectedQty, now());
     }
 
+    // ---------------------------------------------------------------- 회사가 먼저 하는 환불과 보류 (CL-234 A)
+
+    /** 주문과 신청을 잠그고 지금 값을 읽는다. 저절로 하는 처리가 부른다 */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Case lockForAuto(long claimItemId) {
+        Case c = lockLatest(claimItemId);
+        return mapper.steps(claimItemId).isEmpty() ? c : null;   // 그사이 사람이 심사를 시작했거나 보류했다
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void autoRefund(Case c, LocalDate dueDt) {
+        int qty = missing(c);
+        LocalDateTime now = now();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("qty", qty);
+        body.put("knownAt", c.knownAt.toString());
+        body.put("dueDt", dueDt.toString());
+        body.put("why", "택배사가 가져간 기록이 있고 보류할 까닭이 없음");
+        refunds.refundSuspectedLoss(c.orderItemId, c.claimItemId, qty, now);
+        c = found(c.claimItemId);
+        step(c, AUTO, body, c.approvedQty, c.rejectedQty, now);
+    }
+
+    /** 담당자가 까닭을 적고 저절로 환불하지 않게 멈춘다 */
+    @Transactional
+    public Result hold(long claimItemId, String reason, long rowVersion) {
+        Case c = lock(claimItemId, rowVersion);
+        stop(holdBlocked(c, mapper.steps(claimItemId)));
+        return hold(c, List.of("ADMIN_HOLD"), text(reason, "보류하는 까닭", 120));
+    }
+
+    /** 보류하고 심사로 보낸다. 고객에게 확인 중이라는 것과 예정일을 알린다 @param codes 보류한 까닭의 코드 */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRED)
+    public Result hold(Case c, List<String> codes, String why) {
+        int qty = missing(c);
+        LocalDateTime now = now();
+        LocalDate target = now.toLocalDate().plusDays(targetDays());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("qty", qty);
+        body.put("holds", codes);
+        body.put("why", why);
+        body.put("targetDt", target.toString());
+        Result r = step(c, HELD, body, c.approvedQty, c.rejectedQty, now);
+        if (c.memberId != null)
+            notifications.request(NotificationType.CLM_LOSS_CHECKING, Recipient.member(c.memberId), NotificationType.CLM_LOSS_CHECKING.name() + ":" + c.claimItemId, "CLM_CLAIM", c.claimId,
+                    Map.of("주문번호", c.orderNo, "상품명", c.itemNm, "확인수량", Integer.toString(qty), "예정일", target.toString()));
+        return r;
+    }
+
+    /** 심사 목표일을 넘기고 끝나지 않은 상품. 오래된 것부터 */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> overdue(LocalDate today) {
+        return mapper.list(null, null, targetDays(), today, 1000, 0).stream().filter(r -> "Y".equals(r.get("OVERDUE_YN"))).toList();
+    }
+
+    static String holdBlocked(Case c, List<Step> steps) {
+        if (!steps.isEmpty()) return "이미 심사하고 있거나 끝난 상품입니다.";
+        return "PENDING".equals(c.itemResultCd) && c.requestedQty > c.approvedQty && !"WITHDRAWN".equals(c.claimStatusCd) ? null : "오지 않은 상품이 없습니다.";
+    }
+
     // ---------------------------------------------------------------- 규칙
 
     /** 오지 않았고 아직 환불하지 않은 수량 */
-    static int missing(Case c) {
+    public static int missing(Case c) {
         if ("PENDING".equals(c.itemResultCd)) return c.approvedQty >= c.arrivedQty ? c.requestedQty - c.approvedQty : 0;
         return c.notArrivedQty;
     }
@@ -167,6 +230,7 @@ public class LostClaimService {
         String last = last(steps);
         if (REQUESTED.equals(last)) return "이미 심사를 기다리고 있습니다.";
         if (APPROVED.equals(last)) return "이미 받아들인 상품입니다.";
+        if (AUTO.equals(last)) return "회사가 먼저 환불한 상품입니다.";
         if (REJECTED.equals(last)) return "거절로 끝났습니다. 고객이 이의를 냈으면 먼저 적어 주세요.";
         return missingBlocked(c);
     }
@@ -183,16 +247,17 @@ public class LostClaimService {
     }
 
     private static String missingBlocked(Case c) {
-        if (!"PICKUP_COMPLETED".equals(c.pickupRequestStatusCd)) return "회수가 끝난 뒤에 심사합니다.";
+        // 회수가 끝나지 않았어도 남은 박스가 모두 분실로 알려졌거나 기록이 멈췄으면 심사할 수 있다 (CL-234 A)
+        if (!"PICKUP_COMPLETED".equals(c.pickupRequestStatusCd) && (c.openCnt > 0 || c.lostQty == 0 || c.lostQty != missing(c))) return "아직 올 수 있는 박스가 있습니다. 회수가 끝난 뒤에 심사합니다.";
         if ("WITHDRAWN".equals(c.claimStatusCd)) return "철회한 반품입니다.";
         if ("PENDING".equals(c.itemResultCd) && c.approvedQty < c.arrivedQty) return "도착한 상품의 반품 확인을 먼저 해 주세요.";
         return missing(c) > 0 ? null : "오지 않은 상품이 없습니다.";
     }
 
     private Review review(Case c, List<Step> steps) {
-        LocalDateTime base = c.pickupEndedAt, asked = null, decided = null;
+        LocalDateTime base = "PICKUP_COMPLETED".equals(c.pickupRequestStatusCd) ? c.pickupEndedAt : c.knownAt, asked = null, decided = null;
         for (Step s : steps) switch (s.reasonCd) {
-            case OBJECTED -> { base = s.occurredAt; asked = decided = null; }
+            case OBJECTED, HELD -> { base = s.occurredAt; asked = decided = null; }
             case REQUESTED -> { asked = s.occurredAt; decided = null; }
             default -> decided = s.occurredAt;
         }
@@ -213,13 +278,17 @@ public class LostClaimService {
     }
 
     private Case lock(long claimItemId, long rowVersion) {
+        Case c = lockLatest(claimItemId);
+        if (c.claimRowVer != rowVersion) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다. 새로 고친 뒤 다시 해 주세요.");
+        return c;
+    }
+
+    private Case lockLatest(long claimItemId) {
         Case c = found(claimItemId);
         orders.lockForShipment(c.orderId);
         claims.lockTargets(c.orderId);
         claims.lockClaimById(c.claimId);
-        c = found(claimItemId);
-        if (c.claimRowVer != rowVersion) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다. 새로 고친 뒤 다시 해 주세요.");
-        return c;
+        return found(claimItemId);
     }
 
     private Result step(Case c, String reasonCd, Map<String, Object> body, int approvedQty, int rejectedQty, LocalDateTime now) {

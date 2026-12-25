@@ -31,10 +31,10 @@ public interface ClaimMapper {
                     @Param("ut") String ut, @Param("ub") String ub);
     long findOrderItemId(@Param("claimItemId") long claimItemId);
     long findClaimId(@Param("claimItemId") long claimItemId);
-    int recordLoss(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("adminId") long adminId, @Param("at") LocalDateTime at,
+    int recordLoss(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("adminId") Long adminId, @Param("at") LocalDateTime at,
                    @Param("ut") String ut, @Param("ub") String ub);
     /** 오지 않아 거절했던 수량을 분실로 고침 (이의 심사에서 승인, CL-220 A) */
-    int recordLossAfterRejection(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("adminId") long adminId, @Param("at") LocalDateTime at,
+    int recordLossAfterRejection(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("adminId") Long adminId, @Param("at") LocalDateTime at,
                                  @Param("ut") String ut, @Param("ub") String ub);
     int sumApproved(@Param("claimId") long claimId);
 

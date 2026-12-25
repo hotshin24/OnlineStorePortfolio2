@@ -128,8 +128,11 @@
 
     <!-- 창고에 온 수량의 정상·불량은 재고 원장에만 있다. 같은 주문 상품의 불량 가운데 다른 신청 상품에 적지 않은 만큼을 이 신청 상품의 불량으로 적는다. 합계는 늘 원장과 같다 -->
     <update id="recordLoss">
+        <!-- 저절로 환불하면(CL-234 A) 심사한 사람이 없다. 온 수량이 있으면 그것을 확인한 사람을 적고, 하나도 오지 않았으면 비운다 -->
         UPDATE CLM_CLAIM_ITEM ci
           JOIN (SELECT x.CLAIM_ITEM_ID, x.APPROVED_QTY AS ARRIVED,
+                       (SELECT CAST(l.CREATED_BY AS SIGNED) FROM INV_STOCK_LEDGER l WHERE l.STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND l.CREATED_BY_TYPE_CD = 'ADMIN'
+                           AND l.LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', x.ORDER_ITEM_ID, ':%') ORDER BY l.STOCK_LEDGER_ID DESC LIMIT 1) AS ARRIVAL_ADMIN_ID,
                        LEAST(x.APPROVED_QTY, GREATEST(0,
                          COALESCE((SELECT SUM(l.DEFECTIVE_DELTA_QTY) FROM INV_STOCK_LEDGER l WHERE l.STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND l.REVERSED_STOCK_LEDGER_ID IS NULL
                                      AND l.LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', x.ORDER_ITEM_ID, ':%')), 0)
@@ -138,7 +141,7 @@
            SET ci.INSPECTED_NORMAL_QTY = t.ARRIVED - t.DEFECT, ci.INSPECTED_SELLER_DEFECT_QTY = t.DEFECT, ci.CONFIRMED_COURIER_LOST_QTY = #{qty},
                ci.INSPECTED_NOT_ARRIVED_QTY = ci.REQUESTED_QTY - t.ARRIVED - #{qty}, ci.REJECTED_QTY = ci.REQUESTED_QTY - t.ARRIVED - #{qty}, ci.APPROVED_QTY = t.ARRIVED + #{qty},
                ci.ITEM_RESULT_CD = CASE WHEN ci.REQUESTED_QTY = t.ARRIVED + #{qty} THEN 'APPROVED' WHEN t.ARRIVED + #{qty} = 0 THEN 'REJECTED' ELSE 'PARTIALLY_APPROVED' END, ci.CONFIRMED_REASON_CD = COALESCE(ci.CONFIRMED_REASON_CD, ci.CUSTOMER_REASON_CD),
-               ci.INSPECTED_AT = #{at}, ci.INSPECTED_BY_ADMIN_USER_ID = #{adminId}, ci.UPDATED_BY_TYPE_CD = #{ut}, ci.UPDATED_BY = #{ub}, ci.UPDATED_AT = #{at}
+               ci.INSPECTED_AT = #{at}, ci.INSPECTED_BY_ADMIN_USER_ID = <choose><when test="adminId != null">#{adminId}</when><otherwise>IF(t.ARRIVED &gt; 0, t.ARRIVAL_ADMIN_ID, NULL)</otherwise></choose>, ci.UPDATED_BY_TYPE_CD = #{ut}, ci.UPDATED_BY = #{ub}, ci.UPDATED_AT = #{at}
          WHERE ci.CLAIM_ITEM_ID = #{claimItemId} AND ci.INSPECTED_AT IS NULL AND ci.ITEM_RESULT_CD = 'PENDING' AND ci.APPROVED_QTY + #{qty} &lt;= ci.REQUESTED_QTY
     </update>
 
