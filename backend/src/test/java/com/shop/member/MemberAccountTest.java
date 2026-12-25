@@ -496,7 +496,7 @@ class MemberAccountTest {
         long id = accepted(m, new TransactionTemplate(tm).execute(s -> notifications.request(NotificationType.DLV_DELIVERED, Recipient.member(m.id()),
                 "DLV_DELIVERED:race" + m.id(), "DLV_SHIPMENT_WAYBILL", 900_000 + m.id(), Map.of("주문번호", "20261207-RACE01", "배송완료일", "2026-12-07"))));
         vendor.prepareResultFailure(phoneOf(m), "ALIMTALK", "CHANNEL_UNAVAILABLE");
-        com.shop.MapperPause.Race r = com.shop.MapperPause.race("insertSend", () -> sender.inquire(id), () -> confirmLater());
+        com.shop.MapperPause.Race r = com.shop.MapperPause.race("insertSend", () -> sender.inquire(id), () -> confirmLater(30));
         assertBothDone(m, r);
         assertThat(jdbc.queryForList("SELECT NOTIFICATION_SEND_STATUS_CD FROM SYS_NOTIFICATION_SEND WHERE FALLBACK_OF_NOTIFICATION_SEND_ID = ?", String.class, id))
                 .containsExactly("CANCELED");
@@ -510,7 +510,7 @@ class MemberAccountTest {
         Member m = new Member(memberId, email, ci, login(email, PW, "dev-a"));
         long id = accepted(m, jdbc.queryForObject("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID = ? AND NOTIFICATION_TYPE_CD = 'MBR_AD_CONSENT_RESULT'",
                 Long.class, memberId));
-        assertBothDone(m, com.shop.MapperPause.race("markResultNotified", () -> sender.inquire(id), () -> confirmLater()));
+        assertBothDone(m, com.shop.MapperPause.race("markResultNotified", () -> sender.inquire(id), () -> confirmLater(31)));
         assertThat(jdbc.queryForMap("SELECT NOTIFICATION_SEND_STATUS_CD, BUSINESS_APPLIED_AT IS NOT NULL AS APPLIED FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = ?", id))
                 .containsEntry("NOTIFICATION_SEND_STATUS_CD", "DELIVERED").containsEntry("APPLIED", 1L);
     }
@@ -528,8 +528,9 @@ class MemberAccountTest {
         return cipher.decryptToString(jdbc.queryForObject("SELECT MOBILE_PHONE_NUMBER_ENC FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = ?", byte[].class, m.id())).replaceAll("[^0-9]", "");
     }
 
-    private Object confirmLater() {
-        clock.local.set(Duration.ofDays(7).plusMinutes(1));
+    /** 확정 작업은 하루에 한 번만 돌아서 시험마다 다른 날을 준다 */
+    private Object confirmLater(int days) {
+        clock.local.set(Duration.ofDays(days));
         try {
             return batch.confirmWithdrawals();
         } finally {
