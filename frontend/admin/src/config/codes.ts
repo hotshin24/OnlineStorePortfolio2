@@ -1074,6 +1074,11 @@ export const VAT_LINE_KIND: CodeList = [["SALES", "일반 매출"], ["EMPLOYEE_D
 export const RECONCILIATION_KIND: CodeList = [["PG_FEE", "PG 정산·수수료"], ["PG_DEPOSIT", "PG 입금"], ["ESCROW_PAYOUT", "결제대금예치 지급"], ["BANK_WITHDRAWAL", "회사 계좌 출금"], ["COURIER_BILL", "택배 청구"], ["NOTIFICATION_BILL", "알림 청구"], ["EASY_PAY_PROMOTION", "외부 적립 청구"], ["STATISTICS", "통계 순매출"]];
 export const DIFFERENCE_TYPE: CodeList = [["AMOUNT_MISMATCH", "금액 다름"], ["FEE_MISMATCH", "수수료 다름"], ["FEE_CONTRACT_MISSING", "수수료 계약 없음"], ["BOX_SIZE_MISMATCH", "박스 규격 다름"], ["COUNT_MISMATCH", "건수 다름"], ["ONLY_COUNTERPART", "상대에만 있음"], ["ONLY_OURS", "우리에만 있음"], ["COMPENSATION_MISMATCH", "배상 상계 다름"], ["ESCROW_OVERDUE", "예치 지급 지연"], ["UNIDENTIFIED_WITHDRAWAL", "주인 없는 출금"], ["STAT_NOT_DELIVERED", "통계: 배송 완료 전"], ["STAT_PRIOR_PAYMENT", "통계: 지난 달 결제분"], ["STAT_POINT_USED", "통계: 적립금 사용"], ["STAT_RETURN_TIMING", "통계: 반품 반영일"], ["STAT_OTHER", "통계: 기타"], ["STAT_UNEXPLAINED", "통계: 설명 안 되는 차이"], ["DUPLICATE_BILLED", "두 번 청구됨"], ["PAYEE_ACCOUNT_MISMATCH", "받은 계좌가 다름"]];
 export const DIFFERENCE_STATUS: CodeList = [["OPEN", "미처리"], ["IN_PROGRESS", "처리 중"], ["RESOLVED", "해결"], ["EXPLAINED", "설명됨"]];
+export const ADJUSTMENT_STATUS: CodeList = [["REQUESTED", "승인 대기"], ["APPROVED", "승인"], ["REJECTED", "반려"], ["WITHDRAWN", "거둠"]];
+export const ADJUSTMENT_TYPE: CodeList = [
+  ["CLOSED_MONTH_ADJUSTMENT", "마감 뒤 조정 (지난달 누락)"], ["REFUND_OVERPAYMENT_LOSS", "과다 환불 손실"], ["INVENTORY_VALUATION", "재고 평가 차이"], ["OTHER", "기타"], ["CHARGEBACK_LOSS", "차지백 손실"], ["LOSS_RECOVERY", "손실 회수"],
+  ["COURIER_COMPENSATION", "택배사 배상"], ["AFFILIATE_CARRYOVER_LOSS", "제휴 이월 손실"], ["LATE_LANDED_COST", "늦은 부대비"], ["FOREIGN_EXCHANGE_DIFFERENCE", "환차손익"], ["BULK_SALE", "창고 일괄 매각"], ["TRANSIT_LOSS", "운송 중 손실"],
+];
 export const DIFFERENCE_RESOLUTION: CodeList = [["OUR_RECORD_FIXED", "우리 기록을 고침"], ["COUNTERPART_CORRECTED", "상대가 고침"], ["LOSS_POSTED", "손실로 처리"], ["ACCEPTED", "차이를 인정"], ["NEXT_PERIOD_MATCHED", "다음 기간에 맞음"]];
 export const COST_BASIS_STATUS: CodeList = [["CONFIRMED", "확인됨"], ["ESTIMATED", "추정 승인"], ["UNKNOWN", "미확인"]];
 export const TAXATION: CodeList = [["TAXABLE", "과세"], ["TAX_EXEMPT", "면세"]];

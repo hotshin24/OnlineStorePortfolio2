@@ -68,6 +68,7 @@ import { PurchaseOrderListPage } from "./pages/purchase-orders/PurchaseOrderList
 import { InspectionPage } from "./pages/receipts/InspectionPage";
 import { PurchaseLedgerPage } from "./pages/payables/PurchaseLedgerPage";
 import { SupplierAccountListPage } from "./pages/payables/SupplierAccountListPage";
+import { AdjustmentPage } from "./pages/settlement/AdjustmentPage";
 import { BankPage } from "./pages/settlement/BankPage";
 import { ClosingDetailPage } from "./pages/settlement/ClosingDetailPage";
 import { ClosingListPage } from "./pages/settlement/ClosingListPage";
@@ -250,6 +251,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "settlement-files", element: <FilePage /> },
     { path: "bank-transactions", element: <BankPage /> },
   ],
+  SCM_SETTLEMENT_ADJUSTMENT: [{ path: "settlement-adjustments", element: <AdjustmentPage /> }],
   SCM_IMPORT_COST: [
     { path: "receipt-costs", element: <ReceiptCostListPage /> },
     { path: "cargo-loss-claims", element: <CargoLossListPage /> },

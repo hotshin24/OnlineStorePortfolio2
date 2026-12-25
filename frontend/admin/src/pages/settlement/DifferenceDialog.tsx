@@ -30,7 +30,7 @@ function Body({ d, onOpen, onClose, onDone }: { d: DifferenceDetail; onOpen: (id
   const [seen, setSeen] = useState(d);   // 사람이 보고 확인한 값. 뒤에서 새로 읽힌 금액으로 말없이 처리되지 않게 한다
   const id = d.reconciliationDifferenceId;
   const assign = useSafeAction(KEYS, () => assignDifference(id, d.rowVer), () => {});
-  const m = useSafeAction(KEYS, () => resolveDifference(id, { differenceResolutionCd: how, handlingMemoCn: memo.trim(), rowVer: seen.rowVer }), () => onDone(how === "LOSS_POSTED" ? "손실·조정 요청을 올렸습니다. 재무 승인자가 승인하면 해결됩니다." : "차이를 처리했습니다."));
+  const m = useSafeAction(KEYS, () => resolveDifference(id, { differenceResolutionCd: how, handlingMemoCn: memo.trim(), rowVer: seen.rowVer }), () => onDone("차이를 처리했습니다."));
   const moved = seen.differenceAmt !== d.differenceAmt || seen.ourAmt !== d.ourAmt || seen.counterpartAmt !== d.counterpartAmt;
   if (!moved && seen.rowVer !== d.rowVer) setSeen(d);   // 금액은 그대로고 담당만 바뀐 것
   const editable = "resolve" in d.actions && d.actions.resolve === null, blocked = [...new Set([d.actions.assign, d.actions.resolve].filter((x): x is string => !!x))];
@@ -57,8 +57,9 @@ function Body({ d, onOpen, onClose, onDone }: { d: DifferenceDetail; onOpen: (id
         {blocked.map((b) => <p key={b} className={form.small}>{b}</p>)}
         {editable && (
           <>
+            {!d.resolutionCds.includes("LOSS_POSTED") && can(me, "SCM_SETTLEMENT_ADJUSTMENT", "WRITE") && <p className={form.small}>손실로 처리하려면 먼저 요청하고 다른 사람의 승인을 받아야 합니다. <Link className={form.textLink} to={`/settlement-adjustments?differenceId=${id}`}>이 차이로 조정 요청하기</Link></p>}
             <SelectField label="어떻게 처리했나" value={how} onChange={setHow} empty="고르세요" list={DIFFERENCE_RESOLUTION.filter(([c]) => d.resolutionCds.includes(c))} />
-            {how === "LOSS_POSTED" && <p className={form.notice}>손실·조정 요청으로 이어집니다. 다른 사람인 재무 승인자가 승인해야 이 차이가 해결됩니다.</p>}
+            {how === "LOSS_POSTED" && <p className={form.notice}>승인된 손실·조정이 이 차이의 근거로 남습니다.</p>}
             <MemoField label="처리 내용 (필수)" value={memo} onChange={setMemo} maxLength={300} />
           </>
         )}

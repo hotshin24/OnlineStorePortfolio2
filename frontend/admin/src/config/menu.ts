@@ -42,10 +42,11 @@ export const MENU_GROUPS: MenuGroup[] = [
     ],
   },
   {
-    name: "정산",   // 4차 (30번, IM-1602~1606 A). 손실·조정과 제휴 지급은 화면이 생길 때 더한다
+    name: "정산",   // 4차 (30번, IM-1602~1606 A). 제휴 지급은 화면이 생길 때 더한다
     items: [
       { code: "SCM_SETTLEMENT_CLOSING", name: "월 마감", path: "/settlement-closings", screen: "관리자_정산_화면.pdf" },
       { code: "SCM_SETTLEMENT_RECONCILIATION", name: "대사", path: "/settlement-differences", screen: "관리자_정산_화면.pdf", also: ["/settlement-runs", "/settlement-files", "/bank-transactions"] },
+      { code: "SCM_SETTLEMENT_ADJUSTMENT", name: "손실·조정", path: "/settlement-adjustments", screen: "관리자_정산_화면.pdf" },
     ],
   },
   {
