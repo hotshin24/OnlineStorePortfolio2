@@ -191,7 +191,7 @@ for (const [name, missingParts] of [["서버가 빠진 부분에 적음", ["매�
     await expect(page.getByRole("heading", { name: "종합 보고서" })).toBeVisible();
     await expect(page.getByText("4개 중 3개 완료 · 확인하지 못함 1개")).toBeVisible();
     await expect(card).toContainText("확인하지 못함 · 8.2초");
-    await expect(card).toContainText("조회한 자료를 확인하지 못해 답을 보이지 않습니다. 해당 항목은 정상으로 판정되지 않았습니다.");
+    await expect(card).toContainText("자료를 조회하지 않았거나 조회에 실패해 답을 보이지 않습니다. 해당 항목은 정상으로 판정되지 않았습니다.");
     await expect(card).not.toContainText(/완료|DB 조회값|분석 내용 및 근거|37/);
     await expect(page.getByText(/순조롭게|37장/)).toHaveCount(0);
     await expect(page.locator("[aria-labelledby=agents-h]")).toContainText("8.2초 확인하지 못함");
@@ -202,6 +202,26 @@ for (const [name, missingParts] of [["서버가 빠진 부분에 적음", ["매�
     await page.waitForTimeout(1200);
     await shot(page, `회의실_읽지않음_${missingParts.length}`);
   });
+
+test("회의실: 0건을 조회한 에이전트는 실패가 아니고, 보고서 없이 끝나 알 수 없으면 실패라고 하지 않는다", async ({ page }) => {
+  await adminSession(page, [], ROOM);
+  // 0건이면 답에 쓴 줄이 없어 조회 시각이 없다. 근거(basis)는 있다
+  const all = FOUR.map(([cd, nm]) => part(cd, nm, "SUCCEEDED", cd === "SALES_ANALYST" ? { ...done("", "그 기간의 판매가 없습니다."), sources: [] } : done("", "조회했습니다.")));
+  const go = async () => { await page.goto(`${ADMIN}/ai/meeting`); await page.getByRole("button", { name: "아침 회의" }).click(); await page.getByRole("button", { name: "회의 시작" }).click(); };
+  const card = page.getByRole("listitem", { name: "매출 분석 에이전트" });
+  await fakeAi(page, "admin", [{ ...ok(cross("MW26FWSB103", "60", null, "Black / M 3장", "2026-12-18 ~ 2026-12-24"), { children: all }), status: "SUCCEEDED" }]);
+  await go();
+  await expect(card).toContainText(/분석 완료.*DB 조회값/s);
+  await expect(page.getByText(/확인하지 못함|알 수 없음/)).toHaveCount(0);
+  await expect(page.getByText("에이전트별 답변 4개")).toBeVisible();
+  await page.evaluate(() => sessionStorage.clear());
+  await fakeAi(page, "admin", [{ status: "FAILED", failure: { code: "TIMEOUT", message: "시간이 초과되었습니다." }, children: all }]);
+  await go();
+  await expect(card).toContainText("조회 여부 알 수 없음");
+  await expect(card).toContainText("조회에 실패했다는 뜻은 아닙니다.");
+  await expect(card).not.toContainText(/확인하지 못함|완료/);
+  await expect(page.getByText("4개 중 3개 완료 · 조회 여부 알 수 없음 1개")).toBeVisible();
+});
 
 test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실행의 내역이 펼쳐진다", async ({ page }) => {
   await adminSession(page, ["INV_STOCK:READ", "SYS_AI:READ"], ROOM, 200, true);
