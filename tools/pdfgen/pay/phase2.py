@@ -30,13 +30,13 @@ _ROW = ('ROW_VER', '행 버전', 'Row Version', 'BIGINT', 'N', '0', 'CK (>= 0)',
 _REQ = lambda ko: _c('ISSUE_REQUEST_NO', '발급 요청 번호', 'Issue Request Number', 'VARCHAR(50)', f'업체를 부르기 전에 우리가 매겨 먼저 커밋하는 번호. {ko}의 결과를 모르면 이 번호로 조회하고, 업체에 없다고 확인됐을 때만 같은 번호로 다시 보낸다. 업체가 번호 조회를 지원하지 않으면 다시 보내지 않고 담당자가 확인한다 (PYC-232 A).', 'N', '', 'UK')
 
 # ---------------------------------------------------------------- 1. 적립금 원장 30 (PYC-229 A, PYC-230 A)
-def _ledger(tn, unit, kind, accrual, admin, minus, plus, ded, extra_ck, extra_ix, n):
+def _ledger(tn, unit, kind, accrual, accrual_txt, admin, minus, plus, ded, extra_ck, extra_ix, n):
     a = f'{kind}_TRANSACTION_TYPE_CD'; m = f'{kind}_AMT'; js = f'{kind}_DEDUCTION_JSON'; q = lambda v: '(' + ', '.join(f"'{x}'" for x in v) + ')'
     add = [('MEMBER_ID', _c('LEDGER_KEY_VAL', '원장 중복 방지 키', 'Ledger Idempotency Key', 'VARCHAR(100)', f'같은 원인의 {unit} 행은 한 번만 들어간다. 원인으로 만든다(키 형식은 결제 설계의 원장 키 표). 재시도 때 새 번호를 붙이지 않는다 (PYC-229 A).', 'N', '', 'UK')),
            ('TRANSACTION_DESC', _c('ADJUSTMENT_REASON_CN', '관리자 조정 사유', 'Administrator Adjustment Reason', 'VARCHAR(167)', '관리자가 주거나 뺀 까닭 (PYC-230 A).')),
            ('ADJUSTMENT_REASON_CN', fk('REQUESTED_BY_ADMIN_USER_ID', '조정 요청 관리자 ID', 'Adjustment Requesting Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'IX', '관리자 지급·조정이면 필수.')),
            ('REQUESTED_BY_ADMIN_USER_ID', fk('APPROVED_BY_ADMIN_USER_ID', '조정 승인 관리자 ID', 'Adjustment Approving Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'IX', '요청자와 달라야 한다. 승인이 필요한지는 같은 회원에게 최근 30일 동안 승인 없이 준 금액과 이번 금액의 합계로 서버가 회원 행을 잠근 뒤 정한다. 준 관리자가 달라도, 합쳐진 계정에서 준 것도 합계에 넣는다 (PYC-230 A).'))]
-    ck = [_ck(tn, 'ACCRUAL_ROW', f'{", ".join(accrual)} 행만 남은 금액과 그 종류 칸이 NOT NULL. 나머지는 NULL', extra_ck[0].replace('{IN}', f'{a} IN {q(accrual)}')),
+    ck = [_ck(tn, 'ACCRUAL_ROW', accrual_txt, extra_ck[0].replace('{IN}', f'{a} IN {q(accrual)}')),
           _ck(tn, 'REMAINING_RANGE', f'`REMAINING_AMT`는 0 이상 `{m}` 이하 (NULL이면 통과)', f'REMAINING_AMT BETWEEN 0 AND {m}'),
           _ck(tn, 'SIGN', f'유형별 부호: {", ".join(plus)}은 > 0, {", ".join(minus)}, ADJUSTMENT는 < 0 (조정은 빼는 데만 쓴다, 확정 설계 2장)', f"CASE WHEN {a} IN {q(plus)} THEN {m} > 0 ELSE {m} < 0 END"),
           _ck(tn, 'DEDUCTION', f'`{js}` IS NOT NULL ⇔ 유형이 {", ".join(ded)}', f'({a} IN {q(ded)}) = ({js} IS NOT NULL)'),
@@ -44,9 +44,9 @@ def _ledger(tn, unit, kind, accrual, admin, minus, plus, ded, extra_ck, extra_ix
           _ck(tn, 'APPROVER', '승인 관리자가 있으면 요청 관리자와 다름. 요청 관리자가 없으면 승인 관리자도 없음 (PYC-230 A)', 'APPROVED_BY_ADMIN_USER_ID IS NULL OR (REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND APPROVED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID)')] + extra_ck[1:]
     _mod(tn, n, 'PYC-229 A, PYC-230 A', add, check=ck, idx=[_ix(tn, 'LEDGER_KEY_VAL', 'LEDGER_KEY_VAL', uk=True), _ix(tn, 'MEMBER_ID', 'MEMBER_ID, CREATED_AT', '(FK, 내역 조회, 최근 30일 관리자 지급 합계)')] + extra_ix)
 X = 'PAY_POINT_LEDGER'
-_ledger(X, '적립금', 'POINT', ('ACCRUAL', 'RESTORE_REISSUE', 'MOVE_IN'), "POINT_TRANSACTION_TYPE_CD = 'ADJUSTMENT' OR COALESCE(POINT_ACCRUAL_REASON_CD, '') = 'ADMIN_GRANT'",
+_ledger(X, '적립금', 'POINT', ('ACCRUAL', 'RESTORE_REISSUE', 'MOVE_IN'), 'ACCRUAL, RESTORE_REISSUE, MOVE_IN 행만 종류가 있다. 그 가운데 확정된 행이면 남은 금액과 유효기한 NOT NULL. 다른 유형은 셋 다 NULL (유효기한은 확정될 때 정해진다)', "POINT_TRANSACTION_TYPE_CD = 'ADJUSTMENT' OR COALESCE(POINT_ACCRUAL_REASON_CD, '') = 'ADMIN_GRANT'",
         ('USE', 'EXPIRATION', 'ACCRUAL_CANCEL', 'ACCRUAL_CLAWBACK', 'MOVE_OUT'), ('ACCRUAL', 'USE_CANCEL', 'RESTORE_REISSUE', 'MOVE_IN'), ('USE', 'EXPIRATION', 'ACCRUAL_CLAWBACK', 'MOVE_OUT', 'ADJUSTMENT'),
-        ['({IN}) = (REMAINING_AMT IS NOT NULL) AND ({IN}) = (EXPIRES_DT IS NOT NULL) AND ({IN}) = (POINT_KIND_CD IS NOT NULL)',
+        ["({IN}) = (POINT_KIND_CD IS NOT NULL) AND (({IN}) OR (REMAINING_AMT IS NULL AND EXPIRES_DT IS NULL)) AND (NOT ({IN}) OR POINT_LEDGER_STATUS_CD <> 'CONFIRMED' OR (REMAINING_AMT IS NOT NULL AND EXPIRES_DT IS NOT NULL))",
          _ck(X, 'CLAIM_COMPENSATION', '적립 사유가 CLAIM_COMPENSATION이면 `CLAIM_ID` NOT NULL (사유가 NULL이면 통과, PYC-199 A)', "COALESCE(POINT_ACCRUAL_REASON_CD, '') <> 'CLAIM_COMPENSATION' OR CLAIM_ID IS NOT NULL"),
          _ck(X, 'PROMOTION_ID', '적립 사유 EVENT ⇔ `PROMOTION_ID` NOT NULL (PYC-203 A)', "(COALESCE(POINT_ACCRUAL_REASON_CD, '') = 'EVENT') = (PROMOTION_ID IS NOT NULL)"),
          _ck(X, 'STATUS_AT', '상태가 CANCELED ⇔ `CANCELED_AT` NOT NULL. 예정 상태는 ACCRUAL, USE 행만 (사용은 주문 생성 때 예약)', "(POINT_LEDGER_STATUS_CD = 'CANCELED') = (CANCELED_AT IS NOT NULL) AND (POINT_LEDGER_STATUS_CD <> 'SCHEDULED' OR POINT_TRANSACTION_TYPE_CD IN ('ACCRUAL', 'USE'))"),
@@ -56,7 +56,7 @@ _ledger(X, '적립금', 'POINT', ('ACCRUAL', 'RESTORE_REISSUE', 'MOVE_IN'), "POI
          _ix(X, 'DEDUCTION_ACCRUAL', "(CAST(POINT_DEDUCTION_JSON->'$[*].accrualLedgerId' AS UNSIGNED ARRAY))", '(다중값 인덱스: 이 적립 건을 차감한 행 찾기, PYC-94 C)'),
          _ix(X, 'RESTORED_FROM_POINT_LEDGER_ID', 'RESTORED_FROM_POINT_LEDGER_ID', '(FK, PYC-165 B)'), _ix(X, 'ORIGINAL_POINT_LEDGER_ID', 'ORIGINAL_POINT_LEDGER_ID', '(FK, 회수 합계, PYC-165 B)')], 30)
 X = 'PAY_DEPOSIT_LEDGER'
-_ledger(X, '예치금', 'DEPOSIT', ('CREDIT', 'MOVE_IN'), "DEPOSIT_TRANSACTION_TYPE_CD = 'ADJUSTMENT' OR COALESCE(DEPOSIT_CREDIT_REASON_CD, '') = 'ADMIN_ADJUSTMENT'",
+_ledger(X, '예치금', 'DEPOSIT', ('CREDIT', 'MOVE_IN'), 'CREDIT, MOVE_IN 행만 남은 금액, 재원, 입금 사유가 NOT NULL. 나머지는 NULL', "DEPOSIT_TRANSACTION_TYPE_CD = 'ADJUSTMENT' OR COALESCE(DEPOSIT_CREDIT_REASON_CD, '') = 'ADMIN_ADJUSTMENT'",
         ('USE', 'WITHDRAWAL', 'OVER_REFUND_RECOVERY', 'MOVE_OUT'), ('CREDIT', 'USE_CANCEL', 'WITHDRAWAL_CANCEL', 'MOVE_IN'), ('USE', 'WITHDRAWAL', 'OVER_REFUND_RECOVERY', 'MOVE_OUT', 'ADJUSTMENT'),
         ['({IN}) = (REMAINING_AMT IS NOT NULL) AND ({IN}) = (DEPOSIT_SOURCE_TYPE_CD IS NOT NULL) AND ({IN}) = (DEPOSIT_CREDIT_REASON_CD IS NOT NULL)',
          _ck(X, 'CLAIM_CREDIT', '입금 사유가 DELAY_COMPENSATION, CLAIM_COMPENSATION이면 `CLAIM_ID` NOT NULL (사유가 NULL이면 통과, PYC-199 A)', "COALESCE(DEPOSIT_CREDIT_REASON_CD, '') NOT IN ('DELAY_COMPENSATION', 'CLAIM_COMPENSATION') OR CLAIM_ID IS NOT NULL"),
