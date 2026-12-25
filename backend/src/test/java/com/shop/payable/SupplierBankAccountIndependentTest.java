@@ -235,11 +235,11 @@ class SupplierBankAccountIndependentTest extends PayableTestSupport {
         assertThat(where("00000000404568")).as("틀리게 넣은 번호").isEmpty();
         assertThat(out.getAll()).doesNotContain(no).doesNotContain("00000000404568");
         older(a);
-        as(BOSS, () -> { accounts.end(a, aver(a), "거래를 마침"); return null; });
+        as(BOSS, () -> { accounts.end(a, aver(a), "거래를 마침. 또치 부장과 통화"); return null; });
         jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET PII_RETENTION_END_DT = ? WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", NOW.toLocalDate(), a);
         assertThat(as(BOSS, () -> accounts.purge(a))).isTrue();
         Map<String, Set<String>> left = new TreeMap<>();
-        for (String who : List.of("예금주둘리", "고길동", "마이콜", "도우너")) if (!where(who).isEmpty()) left.put(who, where(who));
+        for (String who : List.of("예금주둘리", "고길동", "마이콜", "도우너", "또치")) if (!where(who).isEmpty()) left.put(who, where(who));
         assertThat(left).as("파기한 뒤 남은 이름").isEmpty();
     }
 
@@ -251,5 +251,7 @@ class SupplierBankAccountIndependentTest extends PayableTestSupport {
         for (String t : List.of("새 번호 0000-0000-2023-45", "전화 010-1234-5678로 확인", "번호는 00000 00020 2345", "새 번호 ００００００００２０２３４５"))
             if ("OK".equals(tried(CLERK, () -> accounts.register(CLERK, new AccountForm(sp, null, "KRW", "002", null, NOS.get(1), "시험 예금주", "까닭", NOW.minusDays(1), t))))) passed.add(t);
         assertThat(passed).isEmpty();
+        // 날짜와 짧은 숫자는 적을 수 있어야 한다
+        for (String t : List.of("2026-12-01에 메일로 받음", "3층 재무팀, 12월 5일 14시 30분 통화")) assertThat(tried(CLERK, () -> accounts.register(CLERK, new AccountForm(sp, null, "KRW", "002", null, NOS.get(1), "시험 예금주", "까닭", NOW.minusDays(1), t)))).as(t).isEqualTo("OK");
     }
 }
