@@ -1,6 +1,6 @@
--- V162__scm_cargo_loss_claim.sql: 4차 테이블 1개, 앞 테이블 3개 고침
+-- V162__scm_cargo_loss_claim.sql: 4차 테이블 1개, 앞 테이블 4개 고침
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
--- 근거: WC-449 B, WC-453 A, WC-454 조건부 A (2026-12-25 12:27, 12:46 승인)
+-- 근거: WC-455 A(외화 회수금 2칸, 회수 수수료), WC-449 B, WC-453 A, WC-454 조건부 A (2026-12-25 12:27, 12:46 승인)
 
 SET NAMES utf8mb4;
 
@@ -17,8 +17,8 @@ CREATE TABLE SCM_CARGO_LOSS_CLAIM (
   CLAIM_EXCHANGE_RATE_VAL DECIMAL(18,6) NULL COMMENT '청구일 환율 | Claim Exchange Rate Value | 원화면 NULL',
   CLAIM_KRW_AMT DECIMAL(15,0) NOT NULL COMMENT '청구액 (원화) | Claim Amount in Korean Won',
   ACCEPTED_FOREIGN_AMT DECIMAL(18,4) NULL COMMENT '상대가 인정한 금액 (청구 통화) | Accepted Amount in Claim Currency | 답이 오기 전에는 NULL. 거절이면 0',
-  RECEIVED_FOREIGN_AMT DECIMAL(18,4) NOT NULL DEFAULT 0 COMMENT '실제 받은 금액 합계 (청구 통화) | Received Amount in Claim Currency | 입금마다의 외화를 더한 값. 원장에 외화 칸이 없어 어디에 남길지 답을 기다린다(WC-455). 답 전에는 외화 청구의 입금을 받지 않는다',
-  RECEIVED_KRW_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '실제 받은 금액 합계 (원화) | Received Amount in Korean Won | 들어온 날의 실제 원화 합계. 손으로 적지 않고, 손실·조정 원장에 줄을 넣는 트랜잭션이 이 청구의 회수 줄을 다시 세어 적는다. 매일 검증이 다시 견준다',
+  RECEIVED_FOREIGN_AMT DECIMAL(18,4) NOT NULL DEFAULT 0 COMMENT '실제 받은 금액 합계 (청구 통화) | Received Amount in Claim Currency | 이 청구를 가리키는 손실·조정 원장 회수 줄의 외화 합(FOREIGN_AMT, 부호를 뒤집음). 원화 청구면 원화 합과 같다. 손으로 적지 않고 원장에 줄을 넣는 트랜잭션이 다시 세어 적으며 매일 검증이 견준다 (WC-455 A)',
+  RECEIVED_KRW_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '실제 받은 금액 합계 (원화) | Received Amount in Korean Won | 들어온 날의 실제 원화 합계이고 은행 수수료를 빼기 전이다. 통장에 찍힌 금액 = 회수 합 − 수수료 합(RECOVERY_FEE 줄). 손으로 적지 않고, 손실·조정 원장에 줄을 넣는 트랜잭션이 이 청구의 회수 줄을 다시 세어 적는다. 매일 검증이 다시 견준다',
   LOSS_CLAIM_STATUS_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'DRAFT' COMMENT '손실 청구 상태 코드 | Loss Claim Status Code | 작성 → 청구함 → 답 받음 → 일부 받음 → 다 받음. 더 받음, 덜 받고 종결, 취소도 있다',
   CLAIM_DUE_DT DATE NOT NULL COMMENT '청구 기한 | Claim Due Date | 이날까지 내야 한다. 다가오면 알림',
   CLAIM_DUE_BASIS_CN VARCHAR(167) NOT NULL COMMENT '기한의 근거 | Claim Due Basis Content | 보험 약관 조항, 운송 계약, 관세 법령. 기간 자체는 [확인 필요: 계약과 법무]',
@@ -94,6 +94,14 @@ ALTER TABLE SCM_SETTLEMENT_BANK_TRANSACTION
 ALTER TABLE SCM_RECEIPT_COST
   MODIFY COLUMN LANDED_COST_JSON JSON NULL COMMENT '부대비 유형별 배분액 | Landed Cost Allocation by Type | 유형별 원화 금액과 근거 청구 ID (WC-237 A). 예: {"SEA_FREIGHT":{"금액":138000,"청구":[51]}}. 청구서가 아직 없으면 그 유형 아래 추정에 금액과 근거를 적는다: 문서 종류(견적서 또는 계약), 문서 번호, 파일 번호, 지문, 넣은 관리자, 승인 관리자, 승인 일시. 승인 관리자는 넣은 관리자와 달라야 하고(서버 + 매일 검증) 승인 전에는 계산에 넣지 않는다 (WC-454 조건부 A). 승인 전 금액은 추정 안의 제안금액에만 두고, 승인하면 그 유형의 금액에 넣는다.',
   COMMENT='입고 원가 (확정 매입 단가) | Receipt Cost | 재고 입고 예정(판매 상품·사은품·운영자재) 1건 또는 자재 원장 입고 행 1건에 1행: 상품 대가(외화·환율·원화) + 임가공 사급 자재 사용 원가 + 부대비 배분 = 확정 원화 단가 (WC-236 A, WC-239 A). 정산 품목 월 원가(월 총평균)가 재고 입고 원장 → 입고 예정 → 이 행으로 단가를 읽는다 (재고 6-5 A, 정산 WC-45 A·WC-60 A). 청구가 오지 않은 부대비가 있으면 임시로 두고 확정하지 않는다. 표준 비율은 시뮬레이션 전용이라 여기에 쓰지 않는다(기준값-4차 A, WC-238 A 변경). 견적서나 계약의 금액을 다른 관리자가 승인했으면 임시 원가에 쓸 수 있고, 추정이 남은 달은 가마감까지만 된다. 근거 없는 비율이나 0원으로는 채우지 않는다. 가마감한 뒤 청구서가 오면 이미 쓴 추정은 고치지 않고 차액을 손실·조정 원장 LANDED_COST:{부대비 청구 ID}에 적은 뒤 확정한다 (WC-454 조건부 A, 확정 마감 허용 여부는 [확인 필요: 회계]). 마감 뒤에 온 청구는 정산 조정 원장으로 넘긴다. 예: 코트 2차 60장 — 상품 대가 USD 62 × 1,380.00 = 85,560원, 운임 2,300원, 관세 11,100원 → 98,960원. 입고를 완료할 때 임시로 만든다. 그 입고 줄의 검수를 모두 마치고 꼭 와야 할 비용도 모두 왔을 때, 둘 가운데 늦은 쪽의 트랜잭션이 확정한다. 꼭 와야 할 비용: 본선 인도(FOB)는 해상이나 항공 운임과 관세, 운임·보험료 포함 인도(CIF)는 관세, 관세 지급 인도와 국내 납품은 없음. 관세는 통관 완료 뒤 신고필증의 관세가 0원이면 온 것으로 본다. 추정은 온 것으로 치지 않아 임시로 남는다 (WC-454 조건부 A). 확정한 행은 고치지 않는다 (WC-407 A).';
+
+ALTER TABLE SCM_SETTLEMENT_ADJUSTMENT_LEDGER
+  DROP CHECK CK_SCM_SETTLEMENT_ADJUSTMENT_LEDGER_ADJUSTMENT_TYPE_CD,
+  ADD COLUMN CURRENCY_CD CHAR(3) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '회수 통화 코드 | Recovery Currency Code | 손실 회수금이나 그 수수료가 외화였을 때만. 원화로 생긴 줄은 비운다 (WC-455 A).' AFTER APPROVED_AT,
+  ADD COLUMN FOREIGN_AMT DECIMAL(18,4) NULL COMMENT '회수 외화 금액 | Recovery Foreign Amount | 조정 금액과 같은 부호. 환율은 두 금액에서 계산하고(조정 금액 ÷ 이 값) 적용 시점은 발생 일시(입금 일시)다. 예: 600달러가 840,000원이면 −600, −840,000, 환율 1,400 (WC-455 A).' AFTER CURRENCY_CD,
+  ADD CONSTRAINT CK_SCM_SETTLEMENT_ADJUSTMENT_LEDGER_ADJUSTMENT_TYPE_CD CHECK (ADJUSTMENT_TYPE_CD IN ('CHARGEBACK_LOSS', 'REFUND_OVERPAYMENT_LOSS', 'LOSS_RECOVERY', 'COURIER_COMPENSATION', 'AFFILIATE_CARRYOVER_LOSS', 'INVENTORY_VALUATION', 'CLOSED_MONTH_ADJUSTMENT', 'OTHER', 'LATE_LANDED_COST', 'FOREIGN_EXCHANGE_DIFFERENCE', 'BULK_SALE', 'TRANSIT_LOSS', 'RECOVERY_FEE')),
+  ADD CONSTRAINT CK_SCM_SETTLEMENT_ADJUSTMENT_LEDGER_CURRENCY CHECK ((CURRENCY_CD IS NULL) = (FOREIGN_AMT IS NULL) AND (CURRENCY_CD IS NULL OR (CURRENCY_CD <> 'KRW' AND ADJUSTMENT_TYPE_CD IN ('LOSS_RECOVERY', 'RECOVERY_FEE') AND FOREIGN_AMT <> 0 AND (FOREIGN_AMT < 0) = (ADJUSTMENT_AMT < 0)))),
+  ADD CONSTRAINT CK_SCM_SETTLEMENT_ADJUSTMENT_LEDGER_RECOVERY_FEE CHECK (ADJUSTMENT_TYPE_CD <> 'RECOVERY_FEE' OR (SOURCE_TABLE_NM IS NOT NULL AND SOURCE_TABLE_NM = 'SCM_CARGO_LOSS_CLAIM' AND (ADJUSTMENT_AMT > 0) = (CORRECTION_YN = 'N')));
 
 -- FK (자식과 부모가 이 파일에서 모두 갖춰진 것)
 ALTER TABLE SCM_CARGO_LOSS_CLAIM ADD CONSTRAINT FK_SCM_CARGO_LOSS_CLAIM_CARGO_SHIPMENT_ID FOREIGN KEY (CARGO_SHIPMENT_ID) REFERENCES SCM_CARGO_SHIPMENT (CARGO_SHIPMENT_ID);

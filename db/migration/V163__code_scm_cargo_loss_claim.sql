@@ -1,4 +1,4 @@
--- V163__code_scm_cargo_loss_claim.sql: 공통코드 그룹 2개, 값 13개, 사용 칸 5개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
+-- V163__code_scm_cargo_loss_claim.sql: 공통코드 그룹 2개, 값 14개, 사용 칸 5개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 위와 같음, 공통코드 CM-9 A·CM-13 A
 
@@ -11,6 +11,10 @@ INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GR
 -- EXTERNAL_VENDOR_TYPE 외부 업체 유형 (있던 그룹에 더함)
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (105921, 1597, 'EXTERNAL_VENDOR_TYPE', 'CARGO_INSURER', '화물 보험사', 'Cargo Insurer', '해외 운송 보험 (생산·소싱 WC-453 A, 4차)', 190, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V163');
+
+-- ADJUSTMENT_TYPE 조정 유형 (있던 그룹에 더함)
+INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(104004, 1784, 'ADJUSTMENT_TYPE', 'RECOVERY_FEE', '회수 수수료', 'Recovery Fee', '손실 회수금이 들어올 때 은행이 뗀 돈, 양수. 키 RECOVERY_FEE:{청구 번호}:{회사 계좌}:{은행 거래번호}. 통장에 찍힌 금액 = 회수 합 − 수수료 합. 계정은 [확인 필요: 회계] (WC-455 A 조건)', 130, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V163');
 
 -- BANK_MATCH_TARGET 맞춘 대상 구분 (있던 그룹에 더함)
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
