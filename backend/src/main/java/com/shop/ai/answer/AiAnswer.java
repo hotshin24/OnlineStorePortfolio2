@@ -21,7 +21,10 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
         this(text, tables, links, checkPoints, drafts, products, sources, missingParts, null, null, null);
     }
 
-    public record Table(String title, List<String> columns, List<List<String>> rows) {}
+    /** @param rowPaths 줄마다 그 건의 상세 화면 주소 (AI-123). 서버가 번호로 만든다. 열 화면이 없는 줄은 null이고, 하나도 없으면 칸을 두지 않는다 */
+    public record Table(String title, List<String> columns, List<List<String>> rows, @JsonInclude(JsonInclude.Include.NON_NULL) List<String> rowPaths) {
+        public Table(String title, List<String> columns, List<List<String>> rows) { this(title, columns, rows, null); }
+    }
 
     public record Link(String label, String path) {}
 

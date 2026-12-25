@@ -19,6 +19,7 @@ export const AGENT = {
   SIMULATOR: "BUSINESS_SIMULATOR",        // #14
   PRICE: "PRICE_REVIEW",                  // #13
   AD_REVIEW: "AD_LABEL_REVIEW",           // #16
+  MEETING: "OPERATIONS_MEETING",          // #15. 전용 쪽 /ai/meeting에서만 쓴다
   DESIGN_DOC: "DESIGN_DOC",               // #21
 } as const;
 
@@ -32,16 +33,22 @@ const EXAMPLES: Record<string, string[]> = {
 export type AiAgent = { agentCd: string; agentNm: string; examples?: string[] };
 
 /** 내가 쓸 수 있는 도우미. 백엔드가 아직 없거나(404) 권한이 없으면 빈 목록이라 AI 단추·카드가 나오지 않는다 */
-export function useAgents(): AiAgent[] {
-  const { data } = useQuery({
+export const useAgents = (): AiAgent[] => useAgentsQuery().data ?? [];
+
+export function useAgentsQuery() {
+  return useQuery({
     queryKey: ["aiAgents"], staleTime: 60_000, retry: false,
     queryFn: async () => {
       const v = await adminCall<unknown>("/api/admin/ai/agents");
       return (Array.isArray(v) ? v : []).filter((a): a is AiAgent => typeof a?.agentCd === "string" && typeof a?.agentNm === "string");
     },
   });
-  return data ?? [];
 }
+
+/** 보던 화면에 맞는 도우미를 먼저 고른다 (AI-121). 짝이 없으면 목록의 첫 도우미 */
+const AGENT_OF: [string, string][] = [["/batches", AGENT.DAILY_CHECK], ["/stock-recon-runs", AGENT.DAILY_CHECK], ["/stats/simulator", AGENT.SIMULATOR], ["/stats", AGENT.SALES], ["/dashboards/stats", AGENT.SALES], ["/products/price-changes", AGENT.PRICE],
+  ["/products/styles", AGENT.PRODUCT_DRAFT], ["/ai/docs", AGENT.DESIGN_DOC]];
+export const agentFor = (path: string, agents: AiAgent[]) => agents.find((a) => a.agentCd === AGENT_OF.find(([p]) => path.startsWith(p))?.[1]) ?? agents[0];
 
 export const examplesOf = (a: AiAgent) => (a.examples?.length ? a.examples : (EXAMPLES[a.agentCd] ?? []));
 

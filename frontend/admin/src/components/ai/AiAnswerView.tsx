@@ -18,10 +18,10 @@ export function AiAnswerView({ answer, missing, drafts }: { answer: AiAnswer; mi
         <div key={i} className={table.wrap}>
           <table className={table.table} aria-label={t.title ? undefined : `답의 표 ${i + 1}`}>
             {t.title && <caption>{t.title}</caption>}
-            <thead><tr>{t.columns.map((c, j) => <th key={j}>{c}</th>)}</tr></thead>
+            <thead><tr>{t.columns.map((c, j) => <th key={j}>{c}</th>)}{t.rowPaths && <th scope="col">화면</th>}</tr></thead>
             <tbody>
-              {t.rows.length === 0 && <tr><td colSpan={t.columns.length} className={table.empty}>결과가 없습니다.</td></tr>}
-              {t.rows.map((r, j) => <tr key={j}>{r.map((c, k) => { const v = cellText(c, "예", "아니오"); return <td key={k} className={keepTogether(v) ? table.nowrap : undefined}>{v}</td>; })}</tr>)}
+              {t.rows.length === 0 && <tr><td colSpan={t.columns.length + (t.rowPaths ? 1 : 0)} className={table.empty}>결과가 없습니다.</td></tr>}
+              {t.rows.map((r, j) => <tr key={j}>{r.map((c, k) => { const v = cellText(c, "예", "아니오"); return <td key={k} className={keepTogether(v) ? table.nowrap : undefined}>{v}</td>; })}{t.rowPaths && <td className={table.nowrap}>{t.rowPaths[j] ? <Link to={t.rowPaths[j]} aria-label={`${r[0]} 상세 보기`}>상세</Link> : "-"}</td>}</tr>)}
             </tbody>
           </table>
         </div>

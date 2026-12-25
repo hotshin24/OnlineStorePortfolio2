@@ -244,7 +244,7 @@ class AiMeeting {
     /** 총괄이 모으지 못했으면 부분별 답을 이어 붙인다 */
     private static AiAnswer whole(AiAnswer report, List<Part> parts, List<String> missing, AiAnswer.Meeting found) {
         String text = report != null ? report.text() : String.join("\n\n", parts.stream().map(p -> "[" + p.task().def().name() + "]\n" + p.answer().text()).toList());
-        List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows()))).toList();
+        List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows(), t.rowPaths()))).toList();
         List<String> points = report != null ? report.checkPoints() : parts.stream().flatMap(p -> p.answer().checkPoints().stream()).toList();
         return new AiAnswer(text, tables, Stream.concat(report == null ? Stream.of() : report.links().stream(), parts.stream().flatMap(p -> p.answer().links().stream())).distinct().toList(), points, List.of(), List.of(),
                 parts.stream().flatMap(p -> p.answer().sources().stream()).filter(Objects::nonNull).distinct().toList(), missing.stream().distinct().toList(), null, null, found);
