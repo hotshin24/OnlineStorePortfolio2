@@ -185,12 +185,18 @@ public class PurchaseOrderChangeService {
         for (PurchaseOrderLineRow l : lines) bySn.put(l.purchaseOrderLineSn, l);
         Map<Long, ProductionPlanRow> plans = new TreeMap<>();
         for (ProductionPlanRow p : inbound.lockPlansOfLines(lines.stream().map(l -> l.purchaseOrderLineId).toList())) plans.put(p.purchaseOrderLineId, p);
+        List<PurchaseOrderLineRow> added = new ArrayList<>();
         for (JsonNode n : after.path("lines")) {
             PurchaseOrderLineRow l = bySn.get(n.get("lineSn").asInt());
             BigDecimal effective = l.orderQty.subtract(l.canceledQty);
             if (n.has("orderQty")) l.orderQty = n.get("orderQty").decimalValue();
             if (n.has("canceledQty")) l.canceledQty = n.get("canceledQty").decimalValue();
-            PurchaseOrderService.price(l, n.has("unitPriceAmt") ? n.get("unitPriceAmt").decimalValue() : l.unitPriceAmt);
+            BigDecimal price = n.has("unitPriceAmt") ? n.get("unitPriceAmt").decimalValue() : l.unitPriceAmt;
+            if (n.has("unitPriceAmt") && l.receivedQty.signum() > 0) {
+                split(o, lines, added, l, price);   // 받은 물건은 옛 단가를 지킨다
+                price = l.unitPriceAmt;
+            }
+            PurchaseOrderService.price(l, price);
             rows.updatePurchaseOrderLine(l);
             BigDecimal next = l.orderQty.subtract(l.canceledQty);
             if (next.compareTo(effective) != 0) inbound.changeQty(plans.get(l.purchaseOrderLineId), next.intValueExact(), l.canceledQty.signum() > 0, now);
@@ -199,6 +205,11 @@ public class PurchaseOrderChangeService {
             o.dueDt = LocalDate.parse(after.get("dueDt").asString());
             String delay = after.has("delayReasonCd") ? after.get("delayReasonCd").asString() : null;
             for (ProductionPlanRow p : plans.values()) inbound.changeDate(p, o.dueDt, delay, now);
+        }
+        if (!added.isEmpty()) {
+            for (PurchaseOrderLineRow x : added)   // 같은 사이즈가 두 줄일 수 있어 하나씩 만든다
+                inbound.createPlans(List.of(new ProductionInboundService.NewPlan(x.purchaseOrderLineId, x.skuId, x.orderQty.intValueExact())), o.deliveryWarehouseId, o.dueDt, o.writtenByAdminUserId, now);
+            lines.addAll(added);
         }
         BigDecimal total = lines.stream().map(l -> l.lineAmt).reduce(BigDecimal.ZERO, BigDecimal::add);
         o.plannedTotalAmt = total;
@@ -211,6 +222,26 @@ public class PurchaseOrderChangeService {
             rows.updatePurchaseOrder(o);
             o.rowVer++;
         }
+    }
+
+    /** 일부를 받은 줄의 단가를 바꾸면 아직 받지 않은 수량만 새 단가의 새 줄로 옮기고, 원래 줄은 그만큼 취소 수량을 늘린다 (확정_원단과운영자재.md, 받은 물건에 새 단가가 매겨지지 않게) */
+    private void split(PurchaseOrderRow o, List<PurchaseOrderLineRow> lines, List<PurchaseOrderLineRow> added, PurchaseOrderLineRow l, BigDecimal price) {
+        if (mapper.countOpenReceipts(o.purchaseOrderId) > 0) throw conflict("끝나지 않은 입고 작업이나 정하지 않은 처리 대기 물건이 있습니다. 먼저 끝내 주세요.");
+        BigDecimal rest = l.orderQty.subtract(l.canceledQty).subtract(l.receivedQty);
+        if (rest.signum() <= 0) throw conflict(l.purchaseOrderLineSn + "번 줄은 이미 다 받아 단가를 바꿀 수 없습니다.");
+        PurchaseOrderLineRow x = new PurchaseOrderLineRow();
+        x.purchaseOrderId = o.purchaseOrderId;
+        x.purchaseOrderLineSn = lines.stream().mapToInt(y -> y.purchaseOrderLineSn).max().orElse(0) + added.size() + 1;
+        x.skuId = l.skuId;
+        x.supplierItemNo = l.supplierItemNo;
+        x.stockUnitCd = l.stockUnitCd;
+        x.orderQty = rest;
+        x.canceledQty = BigDecimal.ZERO;
+        x.receivedQty = BigDecimal.ZERO;
+        PurchaseOrderService.price(x, price);
+        rows.insertPurchaseOrderLine(x);
+        added.add(x);
+        l.canceledQty = l.canceledQty.add(rest);
     }
 
     private void fill(PurchaseOrderChangeRow c, PurchaseOrderRow o, ChangeForm f) {
@@ -265,8 +296,10 @@ public class PurchaseOrderChangeService {
             if (canceled.compareTo(l.canceledQty) != 0) n.put("canceledQty", canceled.longValueExact());
             if (price.compareTo(l.unitPriceAmt) != 0) n.put("unitPriceAmt", whole(price));
             if (n.size() == 1) continue;
+            BigDecimal net = order.subtract(canceled), keep = price.compareTo(l.unitPriceAmt) == 0 ? BigDecimal.ZERO : l.receivedQty;   // 받은 몫은 옛 단가
+            if (keep.signum() > 0 && net.compareTo(keep) == 0) throw conflict(l.purchaseOrderLineSn + "번 줄은 이미 다 받아 단가를 바꿀 수 없습니다.");
             out.add(n);
-            delta = delta.add(price.multiply(order.subtract(canceled))).subtract(l.lineAmt);
+            delta = delta.add(price.multiply(net.subtract(keep))).add(l.unitPriceAmt.multiply(keep)).subtract(l.lineAmt);
         }
         if (!asked.isEmpty()) throw invalid("발주에 없는 줄입니다: " + asked.keySet());
         if (!out.isEmpty()) after.putArray("lines").addAll(out);

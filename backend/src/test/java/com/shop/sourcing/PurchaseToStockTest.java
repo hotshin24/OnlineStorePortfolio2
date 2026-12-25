@@ -377,6 +377,28 @@ class PurchaseToStockTest {
     }
 
     @Test
+    @DisplayName("일부를 받은 뒤 단가를 올리면 남은 수량만 새 단가의 새 줄로 옮겨진다. 받은 40장은 옛 단가 그대로이고 남은 60장은 새 줄로 받는다")
+    void priceChangeAfterPartialReceipt() {
+        long sp = supplier("LARGE");
+        String no = confirmed(sp, 100, 80);
+        receive(no, Map.of(M, 40));
+        change(no, new ChangeForm("PRICE_CHANGE", "원단값 인상", "SUPPLIER", NOW, null, null, List.of(new LineChange(1, null, null, dec(40000)))));
+        List<Map<String, Object>> ls = jdbc.queryForList("SELECT l.PURCHASE_ORDER_LINE_SN AS SN, l.SKU_ID, l.ORDER_QTY - l.CANCELED_QTY AS Q, l.RECEIVED_QTY, l.UNIT_PRICE_AMT, l.LINE_AMT, (SELECT MAX(p.INBOUND_PLAN_ID) FROM INV_INBOUND_PLAN p WHERE p.PURCHASE_ORDER_LINE_ID = l.PURCHASE_ORDER_LINE_ID) AS PLAN_ID"
+                + " FROM SCM_PURCHASE_ORDER_LINE l JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID WHERE o.PURCHASE_ORDER_NO = ? AND l.SKU_ID = 1 ORDER BY SN", no);
+        assertThat(ls).hasSize(2);
+        assertThat(List.of(n(ls.get(0), "Q"), n(ls.get(0), "UNIT_PRICE_AMT"), n(ls.get(0), "LINE_AMT"))).containsExactly(40L, 38000L, 1520000L);
+        assertThat(List.of(n(ls.get(1), "SN"), n(ls.get(1), "Q"), n(ls.get(1), "UNIT_PRICE_AMT"), n(ls.get(1), "LINE_AMT"))).containsExactly(3L, 60L, 40000L, 2400000L);
+        assertThat(jdbc.queryForObject("SELECT AMOUNT_CHANGE_AMT FROM SCM_PURCHASE_ORDER_CHANGE WHERE PURCHASE_ORDER_ID > ?", BigDecimal.class, maxOrder)).isEqualByComparingTo("120000");
+        String rc = as(() -> receipts.register(ICH, List.of(n(ls.get(1), "PLAN_ID")), null, null, null));
+        as(() -> { receipts.arrive(rc, ver(rc), NOW.minusHours(1), null, null); return null; });
+        count(rc, Map.of(M, 60));
+        as(() -> receipts.complete(rc, ver(rc), null, null));
+        assertThat(status(no)).isEqualTo("CONFIRMED");
+        code(() -> changes.register(WRITER, no, new ChangeForm("PRICE_CHANGE", "또 인상", "SUPPLIER", NOW, null, null, List.of(new LineChange(3, null, null, dec(41000))))), ErrorCode.PURCHASE_ORDER_STATE_CONFLICT);
+        assertConsistent(no);
+    }
+
+    @Test
     @DisplayName("7: 받은 100장을 두 검수가 60장씩 동시에 완료하면 하나는 막힌다")
     void concurrentInspections() throws Exception {
         long sp = supplier("LARGE");
