@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { AiAnswerView } from "../../../components/ai/AiAnswerView";
 import { KpiGrid } from "../../../components/ui/KpiGrid";
@@ -11,9 +11,9 @@ import { isDone, readAnswer, type AiRun } from "../../../lib/aiRun";
 import { checksRead, childrenOf, earlyDiscount, isEnded, isSkipped, metricsOf, rankRead, readLabel, readNote, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type Read } from "../../../lib/meeting";
 import { canOps, clock, fetchOpsRun, ms, type Reading, type RunTree } from "../../../lib/opsCenter";
 import { can, useMe } from "../../../lib/session";
-import { RunLanes } from "../../ops-center/AiRunOpsPage";
 import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
+import { OpsLanes } from "./OpsLanes";
 import type { StyleCard } from "./styleCard";
 import styles from "./Stage.module.css";
 
@@ -207,9 +207,7 @@ export function Insight({ m, card, others, spots, move, fake }: { m: Metrics; ca
   );
 }
 
-/** 이 실행의 관제를 회의실 안에서 펼친다. 관제의 부품과 조회를 그대로 쓰므로 같은 실행 번호의 같은 기록이다 */
-const laneNames = (labels: Map<string, string>): ComponentProps<typeof RunLanes>["names"] => ({ run: (r) => [faceOf(r.agentCd, r.agentCd).name, labels.get(r.agentCd)].filter(Boolean).join(" · "), call: (c) => (c.kind === "MODEL" ? TEXT.call.model(c.turn) : TEXT.call.tool(c.toolCd)) });
-
+/** 이 실행의 관제를 회의실 안에서 펼친다. 관제의 조회를 그대로 쓰므로 같은 실행 번호의 같은 기록이다 */
 export function OpsInline({ clock: k, runNo, labels }: { clock: Clock; runNo: string; labels: Map<string, string> }) {
   const v = k.ops?.value;
   return (
@@ -225,7 +223,7 @@ export function OpsInline({ clock: k, runNo, labels }: { clock: Clock; runNo: st
             { key: "model", label: "모델 호출", value: v.total.modelCallCnt, unit: "번" }, { key: "tool", label: "도구 호출", value: v.total.toolCallCnt, unit: "번" },
             { key: "token", label: "토큰 (입력 + 출력)", value: v.total.inputTokens + v.total.outputTokens }, { key: "cost", label: "비용", value: v.total.costUsd, format: usd },
           ]} />
-          <div className={styles.lanes}><RunLanes tree={v} readAt={k.ops?.readAt ?? v.run.acceptedAt} names={laneNames(labels)} /></div>
+          <OpsLanes tree={v} readAt={k.ops?.readAt ?? v.run.acceptedAt} labels={labels} icon={(cd) => <Icon name={faceOf(cd, "").icon} />} />
         </>
       )}
     </section>

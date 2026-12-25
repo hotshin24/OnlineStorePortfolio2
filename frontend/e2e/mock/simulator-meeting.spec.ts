@@ -338,6 +338,11 @@ test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실�
   await expect(ops.getByRole("link", { name: "관제센터에서 열기" })).toHaveAttribute("href", "/ops-center/ai/R1");
   await expect(page).toHaveURL(/\/ai\/meeting$/);
   await expect(page.getByRole("region", { name: "MW26FWSB103" })).toBeVisible();
+  // 관제-1 A: 함께 돈 구간과 눈금, 막대의 길이는 실제 시간의 비율 그대로 (짧은 조회도 길게 그리지 않는다)
+  await expect(ops).toContainText("동시에 조사한 구간 · 최대 4개");
+  await expect(ops.getByText("10초", { exact: true })).toHaveCount(1);
+  const bars = await ops.locator("[data-ms]").evaluateAll((l) => l.map((e) => [Number((e as HTMLElement).dataset.ms), e.getBoundingClientRect().width / e.parentElement!.getBoundingClientRect().width]));
+  for (const [ms, w] of bars) expect(Math.abs(w - ms / 13_000), `${ms}ms`).toBeLessThan(0.012);
   await shot(page, "회의실_관제펼침");
   await noOverflow(page);
 });
