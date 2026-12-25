@@ -64,7 +64,7 @@ class ItemCostServiceTest {
 
     /** 있는 줄을 본떠 몇 칸만 바꾼 줄을 넣는다 */
     void copy(String table, String where, Map<String, String> change) {
-        List<String> cols = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND EXTRA NOT LIKE '%GENERATED%' AND EXTRA NOT LIKE '%auto_increment%'", String.class, table)
+        List<String> cols = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND EXTRA NOT LIKE '% GENERATED' AND EXTRA NOT LIKE '%auto_increment%'", String.class, table)
                 .stream().toList();
         jdbc.update("INSERT INTO " + table + " (" + String.join(", ", cols) + ") SELECT " + String.join(", ", cols.stream().map(c -> change.getOrDefault(c, c)).toList()) + " FROM " + table + " WHERE " + where);
     }
@@ -84,7 +84,8 @@ class ItemCostServiceTest {
 
     void lose(Object waybillId) {
         jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET SHIPMENT_WAYBILL_STATUS_CD = 'LOST', STATUS_EVENT_OCCURRED_AT = '2026-12-05', DELIVERED_AT = NULL, MANUAL_DELIVERY_INPUT_AT = NULL,"
-                + " MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID = NULL, MANUAL_DELIVERY_BASIS_CN = NULL WHERE SHIPMENT_WAYBILL_ID = ?", waybillId);
+                + " MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID = NULL, MANUAL_DELIVERY_BASIS_CN = NULL, DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL = NULL, DELIVERY_EVIDENCE_LOCATION_NM = NULL,"
+                + " DELIVERY_HANDOVER_METHOD_CD = NULL, DELIVERY_EVIDENCE_PROOF_REF_VAL = NULL WHERE SHIPMENT_WAYBILL_ID = ?", waybillId);
     }
 
     long sale(String key, String ym, long skuId, int qty, Long original) {
@@ -206,7 +207,7 @@ class ItemCostServiceTest {
     void refundedNextMonth() {
         Map<String, Object> w = moving();
         long line = one("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE ORDER_ITEM_ID = ? ORDER BY 1 LIMIT 1", w.get("I"));
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET CANCELED_QTY = CANCELED_QTY + 1 WHERE ORDER_ITEM_ID = ?", w.get("I"));
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET CANCELED_QTY = LEAST(CANCELED_QTY + 1, ORDER_QTY - RETURNED_QTY) WHERE ORDER_ITEM_ID = ?", w.get("I"));
         jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL_ITEM SET CANCELED_INSTEAD_OF_RESHIPMENT_QTY = 1 WHERE SHIPMENT_WAYBILL_ID = ? AND SHIPMENT_REQUEST_ITEM_ID = ?", w.get("W"), line);
         copy("PAY_REFUND_REQUEST", "REFUND_REQUEST_ID = 4", Map.of("REFUND_REQUEST_KEY_VAL", "'MISSING_REFUND:" + w.get("W") + ":" + line + ":1'", "CREATED_AT", "'2027-01-03'"));
         onlyJanuary(w, 1, 1);
