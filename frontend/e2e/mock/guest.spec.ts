@@ -158,6 +158,29 @@ test("[가짜 응답] 다시 보기의 권한이 끝나면 쓰던 답을 지키�
   await expect(page.getByText("Your reply was sent.")).toBeVisible();
 });
 
+test("[가짜 응답] 잠겨도 주인은 본인인증으로 바로 연다", async ({ page }) => {
+  const log = await guest(page, { fail: (p, n) => (p.endsWith("/access") ? [423, { code: "CODE_LOCKED" }] : p.endsWith("/recovery") && n === 1 ? [400, { code: "RECOVERY_MISMATCH" }] : undefined) });
+  await page.route("**/api/members/identity-verifications", (r) => json(r, { transactionNo: "T1" }));
+  await page.route("**/api/members/identity-verifications/**", (r) => r.fulfill({ status: 204 }));
+  await page.goto(`${CUSTOMER}/inquiry/check`);
+  await page.getByLabel("Inquiry number (required)").fill(NO);
+  await page.getByLabel("Mobile number (required)").fill("01090005678");
+  await page.getByRole("button", { name: "Send a code" }).click();
+  await expect(page.getByRole("button", { name: "Verify your identity" })).toHaveCount(0); // 잠긴 때만 보인다
+  await code(page, "Show my inquiry");
+  await expect(alert(page, "Too many tries.")).toBeVisible();
+  await clean(page);
+  const verify = async () => {
+    await page.getByRole("button", { name: "Verify your identity" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Complete verification" }).click();
+  };
+  await verify();
+  await expect(alert(page, "The details don't match.")).toBeVisible();
+  await verify();
+  await expect(page.getByRole("list", { name: "Messages" })).toBeVisible();
+  expect(JSON.parse(log.filter((l) => l.path.endsWith("/recovery"))[0].body)).toEqual({ inquiryNo: NO });
+});
+
 const pick = (page: Page, name: string) => page.getByRole("radio", { name, exact: true }).check();
 
 test("[가짜 응답] 권리 요청(비회원): 여섯 가지, 대리인이면 이름, 답할 날짜는 서버의 것", async ({ page }) => {

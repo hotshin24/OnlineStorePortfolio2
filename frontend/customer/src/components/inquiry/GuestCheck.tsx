@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { closeGuestInquiry, guestDesk, inquiryErrorText, openGuestInquiry, sendCode, type Code, type InquiryError } from "@/lib/inquiries";
+import { IdentityDialog } from "@/components/auth/IdentityDialog";
+import { closeGuestInquiry, guestDesk, inquiryErrorText, openGuestInquiry, recoverGuestInquiry, sendCode, type Code, type InquiryError } from "@/lib/inquiries";
 import { CodeForm } from "@/components/ui/CodeForm";
 import { Field } from "@/components/ui/Field";
 import form from "@/components/ui/Form.module.css";
@@ -23,6 +24,7 @@ export function GuestCheck() {
   const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<InquiryError | null>(null);
+  const [verifying, setVerifying] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const inquiryNo = no.trim().toUpperCase();
   const onLost = useCallback(() => setLost(true), []);
@@ -63,6 +65,24 @@ export function GuestCheck() {
     setMobile("");
   };
 
+  const opened = () => (setCode(null), setLost(false), setOpen(true));
+  // 남이 일부러 잠가도 주인은 기다리지 않는다: 잠겼거나 그날 문자를 다 쓴 때만 본인인증으로 연다
+  const recovery = ["CODE_LOCKED", "CODE_DAILY_LIMIT", "RECOVERY_MISMATCH"].includes(error?.code ?? "") && (
+    <div className={styles.tip}>
+      <p>If this is your inquiry, you can open it now by verifying your identity. The name and mobile number must match the ones you gave us.</p>
+      <button type="button" className={account.btnLine} disabled={busy} onClick={() => setVerifying(true)}>
+        Verify your identity
+      </button>
+    </div>
+  );
+  const dialog = verifying && (
+    <IdentityDialog
+      method="MOBILE_PHONE"
+      purpose="GUEST_INQUIRY_RECOVERY"
+      onClose={() => setVerifying(false)}
+      onVerified={() => (setVerifying(false), void run(async () => (await recoverGuestInquiry(inquiryNo), opened())))}
+    />
+  );
   const codeForm = code && (
     <CodeForm
       key={code.codeId}
@@ -71,7 +91,7 @@ export function GuestCheck() {
       label="Show my inquiry"
       busy={busy}
       error={error && inquiryErrorText(error)}
-      onSubmit={(answer) => run(async () => (await openGuestInquiry({ inquiryNo, codeId: code.codeId, code: answer }), setCode(null), setLost(false), setOpen(true)))}
+      onSubmit={(answer) => run(async () => (await openGuestInquiry({ inquiryNo, codeId: code.codeId, code: answer }), opened()))}
       onResend={ask}
     />
   );
@@ -91,6 +111,13 @@ export function GuestCheck() {
                 Send a code
               </button>
             )}
+            {!codeForm && error && (
+              <p className={form.alert} role="alert">
+                {inquiryErrorText(error)}
+              </p>
+            )}
+            {recovery}
+            {dialog}
           </div>
         )}
         <InquiryDetail no={inquiryNo} sent={false} desk={guestDesk} onLost={onLost} />
@@ -100,6 +127,8 @@ export function GuestCheck() {
     return (
       <>
         {codeForm}
+        {recovery}
+        {dialog}
         <button type="button" className={form.textLink} onClick={() => (setCode(null), setError(null))}>
           Change the number
         </button>
@@ -121,6 +150,8 @@ export function GuestCheck() {
       <button type="submit" className={account.btnDarkFull} disabled={busy} aria-busy={busy}>
         {busy ? "Sending a code…" : "Send a code"}
       </button>
+      {recovery}
+      {dialog}
     </form>
   );
 }

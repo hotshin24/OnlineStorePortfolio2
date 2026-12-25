@@ -33,7 +33,7 @@ function useCards(seen: Seen[] | null) {
   }, [key, tries]);
   const has = new Set(seen?.map((s) => s.styleNo));
   // 하나를 지운 뒤 다시 읽는 동안에도 나머지는 그대로 보인다. 다른 사람의 목록이면 품번이 겹치지 않는 한 보이지 않는다
-  const cards = !seen ? null : seen.length === 0 ? [] : got === null ? null : got.cards === "failed" ? "failed" : got.cards.filter((c) => has.has(c.styleNo!));
+  const cards: FeaturedCard[] | "failed" | null = !seen ? null : seen.length === 0 ? [] : got === null ? null : got.cards === "failed" ? "failed" : got.cards.filter((c) => has.has(c.styleNo!));
   return { cards, retry: () => setTries(tries + 1) };
 }
 

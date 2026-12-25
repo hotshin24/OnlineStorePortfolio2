@@ -84,6 +84,8 @@ export const getGuestOptions = (): Promise<Options & { agreementVersion: string 
 export type Contact = { name: string; mobile: string; agreementVersion: string };
 export const postGuestInquiry = (v: Pick<NewInquiry, "type" | "title" | "body"> & Contact & Proof, photos: Blob[]): Promise<{ inquiryNo: string }> => call(GUEST, { method: "POST", body: parts("inquiry", v, photos), open: true });
 export const openGuestInquiry = (v: Proof & { inquiryNo: string }): Promise<void> => call(`${GUEST}/access`, { method: "POST", body: JSON.stringify(v), open: true });
+/** 잠겼을 때 주인이 여는 길 (CL-227 수정 A): 본인인증의 이름과 휴대폰이 신청인과 같으면 연다 */
+export const recoverGuestInquiry = (inquiryNo: string): Promise<void> => call(`${GUEST}/access/recovery`, { method: "POST", body: JSON.stringify({ inquiryNo }), open: true });
 export const closeGuestInquiry = (): Promise<void> => call(`${GUEST}/access`, { method: "DELETE", open: true });
 export type RightsRequest = { request: string; requester: "SELF" | "LEGAL_REPRESENTATIVE" | "DELEGATE"; subjectName?: string; pageUrl?: string; body: string };
 export const postRights = (v: RightsRequest & Partial<Contact & Proof>, guest: boolean): Promise<{ inquiryNo: string; receivedAt: string; dueDate: string }> => call("/api/privacy-requests", { method: "POST", body: JSON.stringify(v), open: guest });
@@ -121,6 +123,8 @@ export function inquiryErrorText(e: InquiryError): string {
       return "This code has expired. Send a new one.";
     case "CODE_LOCKED":
       return "Too many tries. Please try again later, or call us.";
+    case "RECOVERY_MISMATCH":
+      return "The details don't match. Check the inquiry number, or call us.";
     case "CODE_DAILY_LIMIT":
       return "You've reached today's limit. Please try again tomorrow, or call us.";
     case "INQUIRY_NOT_FOUND":
