@@ -44,6 +44,18 @@ test("목록: 처음에는 끝나지 않은 발주만 묻고, 발주서가 없�
   await expect(page).toHaveURL(/overdue=true/);
 });
 
+test("작성: 상품이 고시한 제조국은 화면 목록에 없는 나라여도 고를 수 있다", async ({ page }) => {
+  await open(page, "/purchase-orders/new");
+  await page.route("**/api/admin/purchase-orders/styles/*", (r) => json(r, { styleNo: "MW26FWKN101", styleNm: "울 니트", manufacturingCountry: ["GB", "MX"], skus: [] }));
+  const f = page.getByRole("form", { name: "발주" });
+  await f.getByLabel("품번", { exact: true }).fill("MW26FWKN101");
+  await f.getByRole("button", { name: "상품 찾기" }).click();
+  await expect(f.getByText("고시한 제조국: 영국, MX")).toBeVisible();
+  await pick(page, f, "제조국", "MX");
+  await pick(page, f, "제조국", "영국");
+  await expect(f.getByRole("combobox", { name: "제조국" })).toContainText("영국");
+});
+
 test("작성: 적은 사이즈만 보내고, 꺼 둔 값은 보내지 않으며, 저장 뒤에 막히면 발주를 두 번 만들지 않는다", async ({ page }) => {
   let made = 0, body: Record<string, unknown> = {};
   await open(page, "/purchase-orders/new");

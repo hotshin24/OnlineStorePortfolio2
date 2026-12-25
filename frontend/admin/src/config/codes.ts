@@ -1000,8 +1000,11 @@ export const RETURN_FAULT: CodeList = [["CUSTOMER", "고객 부담"], ["SELLER",
 /** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석). 목록에 없는 코드는 코드 그대로 보인다 */
 export const COUNTRY: CodeList = [
   ["KR", "대한민국"], ["CN", "중국"], ["VN", "베트남"], ["IT", "이탈리아"], ["PT", "포르투갈"], ["IN", "인도"],
-  ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"],
+  ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"], ["GB", "영국"], ["ES", "스페인"],
 ];
+/** 목록에 없는 코드가 이미 쓰이고 있으면 (상품 고시, 저장된 값) 그 코드도 고를 수 있게 뒤에 붙인다 */
+export const countriesWith = (used: readonly (string | null | undefined)[]): CodeList =>
+  [...COUNTRY, ...[...new Set(used)].filter((c): c is string => !!c && !COUNTRY.some(([k]) => k === c)).map((c): readonly [string, string] => [c, c])];
 
 /** 4차 협력사·발주 (30번, 설계 원본 sou/data.py CODES) */
 export const SUPPLIER_TRADE_STATUS: CodeList = [["REVIEWING", "신규 검토"], ["ACTIVE", "거래 중"], ["NEW_ORDER_HOLD", "신규 발주 보류"], ["TERMINATED", "거래 종료"]];
