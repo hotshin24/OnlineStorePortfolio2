@@ -668,4 +668,89 @@ class WishlistAndAlertTest {
                 String.class, id, maxSend)).isEqualTo("CANCELED");
         assertThat(batch.sendOne(id, null, Map.of())).isFalse();
     }
+    // ---------------------------------------------------------------- 23번 독립 시험 (합치지 않는 가지)
+
+    private void set(Member m, boolean restock, boolean launch) {
+        long v = settings.notifications(m.id()).rowVersion();
+        settings.change(m.id(), new com.shop.member.setting.MemberSettingService.Notifications(restock, launch, v));
+    }
+
+    @Test
+    @DisplayName("[23] 다시 켠 앞 신청자의 차례는 그대로다: 남은 자리가 하나뿐이면 먼저 신청한 사람이 받는다. 발매만 껐다 켜면 재입고는 멈추지 않는다")
+    void orderKept() throws Exception {
+        Member a = join(), b = join(), c = join();
+        long ia = request(a), ib = request(b), ic = request(c);
+        set(a, false, true); set(a, true, true);
+        set(b, true, false); set(b, true, true);
+        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '1' WHERE CODE_GROUP_CD = 'MEMBER_POLICY' AND CODE_CD = 'RESTOCK_SEND_MULTIPLIER'");
+        codes.reload();
+        try {
+            arrive(1, 5);
+            assertThat(batch.sendRestock(SKU)).isEqualTo(1);
+            assertThat(List.of(status(ia), status(ib), status(ic))).containsExactly("SEND_REQUESTED", "WAITING", "WAITING");
+        } finally {
+            jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '5' WHERE CODE_GROUP_CD = 'MEMBER_POLICY' AND CODE_CD = 'RESTOCK_SEND_MULTIPLIER'");
+            codes.reload();
+        }
+    }
+
+    @Test
+    @DisplayName("[23] 켜 둔 동안 들어온 재고는, 보내는 작업이 돌기 전에 잠깐 껐다 켜도 알림을 받는다")
+    void arrivedWhileOn() throws Exception {
+        Member a = join();
+        long id = request(a);
+        arrive(5, 5);
+        set(a, false, true);
+        set(a, true, true);
+        int n = batch.sendRestock(SKU);
+        System.out.println("[23] 켜 둔 동안의 입고 뒤 껐다 켬: 보낸 수 " + n);
+        assertThat(n).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("[23] 보내기 직전에 상품이 잠깐 가려져 대기로 돌아간 재입고 신청은, 다시 보이면 새 입고가 없어도 받는다 (발매와 같게)")
+    void hiddenForAWhile() throws Exception {
+        Member a = join();
+        long id = request(a);
+        arrive(5, 5);
+        batch.sendRestock(SKU);
+        long first = sendIdOf(id);
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'N' WHERE STYLE_COLOR_ID = ?", COLOR);
+        try {
+            deliver(a, first);
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'Y' WHERE STYLE_COLOR_ID = ?", COLOR);
+        }
+        assertThat(status(id)).isEqualTo("WAITING");
+        int n = batch.sendRestock(SKU);
+        System.out.println("[23] 잠깐 가려진 재입고: 다시 보인 뒤 보낸 수 " + n);
+        assertThat(n).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("[23] 껐다 켜기를 되풀이하며 입고와 보내기가 겹쳐도, 한 입고에 한 사람이 많아야 한 통이고 꺼진 채로 업체를 부르지 않는다. 탈퇴하면 신청이 남지 않는다")
+    void toggleRaces() throws Exception {
+        Map<String, Integer> seen = new java.util.TreeMap<>();
+        for (int i = 0; i < 12; i++) {
+            Member a = join();
+            long id = request(a);
+            boolean endsOn = i % 2 == 0;
+            together(3, k -> () -> {
+                if (k == 0) { set(a, false, true); if (endsOn) set(a, true, true); return 0; }
+                if (k == 1) { arrive(5, 5); return 0; }
+                int n = 0;
+                for (int x = 0; x < 3; x++) n += batch.sendRestock(SKU);
+                return n;
+            });
+            batch.sendRestock(SKU);
+            assertThat(sends(id)).isLessThanOrEqualTo(1);
+            if ("SEND_REQUESTED".equals(status(id))) deliver(a, sendIdOf(id));
+            long called = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE BUSINESS_REF_ID = ? AND BUSINESS_REF_TYPE_CD = 'MBR_PRODUCT_NOTIFICATION_REQUEST' AND VENDOR_ACCEPTED_AT IS NOT NULL AND NOTIFICATION_SEND_ID > ?", Long.class, id, maxSend);
+            if (!endsOn) assertThat(called).as("꺼진 채").isZero();
+            seen.merge((endsOn ? "켠 채 " : "끈 채 ") + status(id) + " 업체 " + called, 1, Integer::sum);
+            if ("WAITING".equals(status(id)) && endsOn) { arrive(5, 5); assertThat(batch.sendRestock(SKU)).as("켠 뒤의 새 입고").isEqualTo(1); }
+            jdbc.update("DELETE FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE PRODUCT_NOTIFICATION_REQUEST_ID = ?", id);
+        }
+        System.out.println("[23] 껐다 켜기 겹침 " + seen);
+    }
 }
