@@ -1,0 +1,191 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>관리자 대시보드 고도화 0단계</title><style>@page{size:A4 landscape}body{font:9pt/1.5 AppleGothic,sans-serif;color:#222;margin:0}h1,h2{font-weight:400;color:#1f4e79;margin:0 0 6px}h1{font-size:16pt}h2{font-size:12pt}.q h2+ul{margin:0}section{break-before:page}pre{font:6.7pt/1.42 Monaco,monospace;background:#f7f8fa;border:1px solid #d5d9df;padding:8px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:12px}td,th{border:1px solid #c9ced6;padding:4px 6px;text-align:left;vertical-align:top}th{background:#edf0f4}img{display:block;height:150mm;margin:4px auto 0;border:1px solid #ccc}p{margin:0}li{margin:3px 0}</style><h1>관리자 대시보드 고도화 0단계: 화면 그림과 태그 트리</h1><p>2026-12-25 · 29번 · <b>승인 전 초안</b> · 코드는 쓰지 않음 · 그림의 값은 모두 예시 · 크게 보기: stats_mock.png</p><img src="stats_mock.png"><section class="q"><h2>사용자가 정할 것 4개</h2><table><tr><th style="width:5%">번호</th><th style="width:19%">무엇을 정하나</th><th style="width:17%">A</th><th style="width:17%">B</th><th>추천과 예시</th></tr><tr><td>1</td><td>통계 대시보드에서 고르는 기간</td><td>1주 · 4주 · 13주</td><td>7일 · 30일 · 90일</td><td><b>추천 A.</b> 견주는 날의 요일이 늘 같습니다. B는 30일 전과 견주므로 12-19(토)를 11-19(목)과 견주게 됩니다. 주말 매출이 다르면 늘지 않은 것이 는 것처럼 보입니다.</td></tr><tr><td>2</td><td>가장 큰 색 카드에 넣을 숫자</td><td>고른 기간의 순매출. 오늘은 옆 카드</td><td>오늘의 순매출. 기간은 옆 카드</td><td><b>추천 A.</b> 오늘 값은 아침마다 0에 가까워 가장 큰 숫자로는 오해를 부릅니다. 예: 아침 9시에 B는 "3,100만원", A는 "310.1억원, 앞 4주보다 12.3% 많음".</td></tr><tr><td>3</td><td>시즌 실적을 어떤 금액으로 셀지</td><td>할인 전 판매 금액 − 취소·반품</td><td>실제 받은 금액(할인 뒤) − 환불</td><td><b>추천 A.</b> 날마다 저장된 집계표로 바로 셀 수 있습니다. 다만 할인만큼 실적이 크게 나옵니다. 예: 20만원 코트를 등급 할인 1만원 받아 팔면 A는 20만원, B는 19만원. B는 목표의 뜻에 더 가깝지만 주문 상품을 모두 다시 더해야 해 느릴 수 있고, 배송비와 주문 할인을 상품에 나누는 규칙도 필요합니다. A로 하면 카드에 "할인 전 금액"이라고 적습니다.</td></tr><tr><td>4</td><td>지금 화면에 있는 나머지(12주, 12개월, 결제 수단, 순위 2개)</td><td>맨 아래 "더 보기"에 접어 둠</td><td>지금처럼 모두 펼침</td><td><b>추천 A.</b> 없어지는 값은 없고 첫 화면이 짧아집니다.</td></tr></table><h2>그리면서 찾은 것</h2><ul><li>지금 화면의 "주간 취소·반품 TOP 5 (비율)"은 "주문 수량 10개 이상"이라고 적혀 있지만 서버는 <b>5개 이상</b>으로 뽑습니다(AdminDashboardService의 RATE_MIN_QTY = 5). 글이 틀렸습니다.</li><li>지금 화면의 분류 순위는 "순매출"이라고 적혀 있지만 값은 <b>할인 전 금액 − 취소·반품</b>입니다. 큰 숫자의 순매출(결제 − 환불)과 다른 식이라 이름을 바꿉니다.</li><li>순매출의 단계 그림은 할인 넷으로 1원까지 맞습니다. 근거는 주문 표의 CHECK(CK_ORD_ORDER_PAYMENT_AMT)와 매출 집계 프로시저(V15)입니다. 결제 수단 할인은 그 CHECK에 없고, 정의서에 따르면 지금은 늘 0입니다. 0이 아니게 되면 그림을 그리지 않고 알립니다. 식만 확인했고 실제 자료로 더해 보지는 않았습니다.</li><li>시즌 목표 칸은 지금 역할로는 <b>최고 관리자만</b> 봅니다. 시즌을 맡는 MD는 매출 통계 권한이 없어 이 대시보드를 열지 못합니다. MD에게 보이려면 상품 대시보드에도 같은 칸을 두면 됩니다(다음 단계).</li><li>재고의 "출발 대기"는 API에 전체 건수가 없습니다. 24시간 넘게 멈춘 건수만 있어 단계는 둘로 그렸습니다.</li><li>재고의 "품절 임박"은 눌러도 갈 목록이 없습니다. 재고 목록에 그 조건이 없습니다. "눌러서 업무로"를 이 칸까지 하려면 목록 API에 조건 하나가 더 필요합니다.</li><li>AI 실행 상세에는 호출마다의 시간 막대가 이미 있습니다(계획서에는 없다고 적힘). 새로 만들지 않고 도우미마다 한 줄로 모으고 눈금을 더합니다.</li><li>"품절 임박 (1~5)"은 안전 재고를 뺀 수량, "판매 가능 0"은 빼지 않은 수량으로 셉니다. 지금 그대로 두고 표의 설명에 적습니다.</li></ul></section><section><h2>0. 세 화면이 함께 쓰는 것</h2><pre>[지금 있는 것을 그대로]  DashboardFrame · Section · KpiGrid · TodoGrid · RankTable · LineChart · Loading · AiRunBadge · SortHead · Table.module.css · LinkTabs(.tabButton) · Button · Form.alert/notice · Page
+[새 공용]  components/ui/  (SVG나 HTML을 직접, 바깥 라이브러리 없음. 글자는 글자 토큰, 색은 --c-series-n)
+
+HeroCard.tsx + .module.css                 화면마다 하나만
+  section.hero[aria-labelledby={id}]
+   ├ h2#{id}.name                          이름과 기간 (--fs13)
+   ├ p.value &gt; b                           대표 숫자 (--fs52)
+   ├ p.delta &gt; span.mark[aria-hidden] ▲|▼ + span.srOnly &quot;늘어남|줄어듦|거의 같음&quot; + 견준 말
+   └ dl.sub &gt; div×(0~3) &gt; dt + dd
+AreaChart.tsx                              LineChart의 틀(눈금, 화살표 키, 읽어 주는 칸)을 함께 씀. 두 벌로 만들지 않고 눈금·키 부분을 떼어 둘이 씀
+  figure.chart &gt; figcaption.caption + ul.legend[aria-label=&quot;범례&quot;]
+   └ svg[role=img][tabIndex=0][aria-label=&quot;{제목}. 왼쪽·오른쪽 화살표로 값을 봅니다.&quot;]
+      ├ g.grid (line + text.yTick)×5 · text.tick×n
+      ├ polyline.prev (--c-series-other)   앞 기간
+      ├ path.fill (--c-series-1, 위 26% → 0%) + polyline.line
+      ├ g.open                             아직 끝나지 않은 오늘: line.dash + circle.hollow + text &quot;16:20까지 7.1억&quot; &quot;진행 중&quot;   선으로 잇지 않음
+      └ rect.hit×n
+     div.tip[aria-live=polite]             날짜, 이 기간, 앞 기간, 차이. 오늘은 &quot;진행 중&quot; (앞 기간과 견주지 않음)
+LineChart.tsx (고침)                       openLast?: string   마지막 점을 &quot;진행 중&quot;으로: 이어 주는 선은 점선, 점은 속이 빈 원, tip에 &quot;진행 중&quot;. 안 주면 지금과 같음
+StepBars.tsx                               순매출이 되기까지 (가로 워터폴)
+  ol.steps[aria-label] &gt; li×n &gt; span.name + span.track[aria-hidden] &gt; i.total|minus|plus + b.num &quot;−4.2억&quot;
+  부호와 글자가 늘 있어 색만으로 읽지 않음
+Treemap.tsx                                div.map[role=group][aria-label] &gt; div.group×n &gt; strong + a.leaf[href][aria-label=&quot;코트 78억원, 앞 기간보다 14.2% 늘어남&quot;]
+  줄어든 칸은 옅은 바탕 + ▼. 390px에서는 그림 대신 표를 엶. 음수나 0인 분류는 그림에서 빼고 &quot;그림에 없는 분류 n개&quot;를 적음
+StackBar.tsx                               한 줄 누적 막대. div.bar[role=img][aria-label=&quot;이름 값 몫, …&quot;] &gt; span.part×n (사이 2px, 좁으면 안쪽 글자를 뺌) + ul.legend
+Ring.tsx                                   svg[role=img][aria-label=&quot;하루 한도 5달러 가운데 쓴 비용 1.2달러, 예약 0.3달러&quot;] &gt; circle.track + circle.used + circle.held(빗금) + text 가운데
+Spark.tsx                                  svg[aria-hidden=true] 96×28. 숫자는 옆에 늘 있음
+ChartTable.tsx                             details.table &gt; summary &quot;표로 보기&quot; + div.wrap[tabIndex=0][role=group] &gt; table   그림마다 하나. 지금의 표가 모두 여기로 들어가므로 없어지는 값이 없음
+PeriodButtons.tsx                          div.periods[role=group][aria-label=&quot;기간&quot;] &gt; button[aria-pressed]×3. 고른 기간은 주소 ?weeks=1|4|13
+
+[새 토큰]  frontend/tokens.css
+  --c-hero-from #14305c (흰 글자 대비 13.1) · --c-hero-to #1d63b8 (5.95)   --c-series-1에서 끝내면 4.13이라 작은 흰 글자가 기준 4.5에 못 미침
+  --c-series-1-soft #dbe7f6 · --c-good #00805f · --c-warn #a64b00 (▲▼ 기호) · --fs52 52px
+[움직임]   처음 한 번 0.3초(막대가 자람). prefers-reduced-motion이면 없음. 다시 읽을 때는 움직이지 않음
+[상태]     읽는 중 Loading · 다시 읽는 중 aria-busy, 앞 그림 유지 · 오류 p.alert[role=alert] + 다시 시도 · 권한 없는 구역은 서버가 빼므로 그리지 않음 · 자료 0은 &quot;이 기간에 결제가 없습니다.&quot;
+[폭]       390px 한 칸 · 768px 두 칸 · 1280px부터 아래 배치. 1920px은 본문 최대 폭 1600px</pre></section><section><h2>1. 통계 대시보드 /dashboards/stats</h2><pre>파일   pages/dashboards/StatsDashboard.tsx (다시 씀) · lib/dashboards.ts · lib/stats.ts(fetchSales, fetchProducts, sum, byDate 그대로) · 새 lib/salesSteps.ts · Dashboards.module.css(배치만)
+권한   SYS_STAT_SALES READ (지금과 같음). 분류 그림과 순위는 SYS_STAT_PRODUCT READ일 때만
+API    A, B, C는 지금 있는 것. D만 새 조회
+  A  GET /api/admin/dashboards/stats                                   today, trend(weekly, monthly, byMethod), ranks
+  B  GET /api/admin/stats/sales?from=앞 기간 첫날&amp;to=어제              날짜 × 채널 줄. 한 번에 두 기간(최대 182일, 상한 366일)
+  C  GET /api/admin/stats/products?groupBy=CATEGORY&amp;limit=500 ×2       이 기간, 앞 기간(최대 91일, 상한 92일)
+  D  GET /api/admin/stats/season-targets                               새 조회 하나 (1-1). 표와 권한은 그대로
+  A가 실패하면 쪽 전체 오류, B, C, D가 실패하면 그 구역만 오류
+
+main (AdminShell)
+ ├ div.head
+ │   ├ h1.title &quot;통계 대시보드&quot;
+ │   ├ span.updated &quot;기준 2026-12-25 16:20 · 테스트 계정 제외&quot;      (A.baseAt)
+ │   └ div.headTools &gt; PeriodButtons [1주][4주][13주] + button &quot;새로 고침&quot;      (A, B, C, D를 함께 다시 읽음)
+ └ div.body[aria-busy]
+    ├ div.heroRow                                                        1280px부터 420px + 1fr + 1fr
+    │   ├ HeroCard#st-hero                                               (B)
+    │   │    이름 &quot;최근 4주 순매출 (11-27 ~ 12-24, 오늘은 넣지 않음)&quot; · 값 shortWon(Σ netSalesAmt) + &quot;원&quot; (title에 1원까지)
+    │   │    견줌 &quot;12.3% · 앞 4주보다 33.9억원 많음&quot;   앞 기간이 0이면 &quot;앞 4주에는 매출이 없습니다&quot;
+    │   │    dl 결제 금액 paidAmt · 취소·환불 refundTotalAmt · 결제 완료 주문 paidOrderCnt
+    │   ├ Section#st-today &quot;오늘&quot; + span.pill &quot;진행 중 · 16:20까지&quot;      (A.today)
+    │   │    b.big won(netSalesAmt) + small ▲|▼ deltaAmt · &quot;어제 16:20까지는 {yesterdaySameTimeAmt}&quot;
+    │   │    dl.kv 결제 금액 paidAmt → /stats/sales · 환불 refundAmt · 결제 주문 paidCnt → /orders?paidFrom=오늘&amp;paidTo=오늘&amp;excludeTest=true
+    │   │          취소·반품 cancelReturnQty개 · 출고 shippedCnt · 배송 완료 deliveredCnt      (그림에는 넷, 화면에는 지금처럼 여섯)
+    │   └ Section#st-season &quot;시즌 목표와 실적&quot; + small &quot;할인 전 금액 − 취소·반품&quot;      (D)
+    │        Ring 달성률 = netAmt ÷ targetNetSalesAmt, 가운데 &quot;75.7%&quot;와 시즌 약어. 100%를 넘으면 고리는 가득, 글자는 그대로 &quot;104.2%&quot;
+    │          눈금 하나 = 시즌 기간이 지난 만큼(periodPct). 달성을 예측하지 않고, 빠르다·늦다고 판정하지 않음
+    │        dl 실적 · 목표 · 시즌 기간      고리는 운영 중인 시즌 가운데 시작이 가장 늦은 것
+    │        table 나머지 시즌 · 목표 · 실적 · 달성 → /products/masters/seasons?id=      목표가 비면 &quot;목표 없음&quot;, 0이면 달성 &quot;-&quot;
+    │        권한이 없으면 칸을 빼고 앞의 둘이 넓어짐
+    ├ section.card[aria-label=&quot;앞 4주와 달라진 것&quot;]                       (B)
+    │        ul.changes &gt; li×3 &gt; span 이름 + b 값 + small 견줌 + Spark
+    │         주문당 결제 금액 = Σ paidAmt ÷ Σ paidOrderCnt
+    │         환불 비율        = Σ refundTotalAmt ÷ Σ paidAmt   차이는 %p, 늘면 --c-warn
+    │         결제 완료 주문   = Σ paidOrderCnt
+    │        &quot;이상&quot;이라고 판정하지 않음 (기준값이 정해져 있지 않음)
+    ├ div.wideRow                                                        1280px부터 688px + 1fr
+    │   ├ Section#st-days &quot;날짜별 순매출&quot; + small &quot;앞 4주의 같은 요일과 견줌&quot; + Link &quot;매출 통계 ›&quot;
+    │   │    AreaChart(이 기간 B, 앞 기간 B, open = A.today.netSalesAmt)
+    │   │    ChartTable 날짜 · 이 기간 · 앞 기간 · 차이        날짜를 누르면 /stats/sales?from=그날&amp;to=그날
+    │   └ Section#st-steps &quot;순매출이 되기까지&quot;                           (B, lib/salesSteps.ts)
+    │        StepBars 상품 판매가 → 등급 → 쿠폰 → 프로모션 → 임직원 할인 → 배송비 → 결제 금액 → 취소·환불 → 순매출
+    │        값이 0인 할인은 막대에서 빼고 아래에 이름을 적음
+    │        계산 확인: productSalesAmt − 등급 − 쿠폰 − 프로모션 − 임직원 + deliveryFeeAmt = paidAmt,  paidAmt − refundTotalAmt = netSalesAmt
+    │          1원이라도 다르면 그림을 그리지 않고 p.notice[role=note] &quot;금액이 맞지 않아 그림을 보이지 않습니다.&quot; + 표
+    │        p.note &quot;취소·환불은 환불이 끝난 날로 셉니다. 이 기간의 주문이 아닌 환불도 들어 있습니다.&quot;
+    ├ div.wideRow
+    │   ├ Section#st-cat &quot;관리 분류별 판매&quot; + small &quot;할인 전 금액 − 취소·반품. 위의 순매출과 다른 값&quot; + Link &quot;상품 판매 통계 ›&quot;     (C, 권한 있을 때)
+    │   │    Treemap  묶음 = keyCd 경로의 첫 칸(대분류), 칸 = keyNm, 크기 = netAmt, 견줌 = 앞 기간 netAmt   → /stats/products?groupBy=CATEGORY&amp;from&amp;to
+    │   │    ChartTable 분류 · 이 기간 · 앞 기간 · 차이 · 몫
+    │   └ Section#st-channel &quot;판매 채널&quot; + small &quot;순매출의 몫&quot;            (B)
+    │        StackBar 이 기간 · StackBar 앞 기간 · table 채널 · 이 기간 · 앞 기간 · 차이      채널 → /stats/sales?channel=…
+    ├ div.two                                                            (A.ranks, 권한 있을 때)
+    │   ├ Section#st-top &quot;오늘 많이 팔린 상품&quot; RankTable 5개 + &quot;더 보기 ›&quot;
+    │   └ Section#st-cr &quot;취소·반품 비율이 높은 상품&quot; + small &quot;{weekFrom} ~ {weekTo} · 주문 5개 이상&quot; RankTable
+    └ details.card &quot;더 보기&quot;                                             지금 화면에 있던 나머지. 접어 둠
+         최근 12주 · 최근 12개월 LineChart(openLast &quot;이번 주&quot; / &quot;이번 달&quot;) + 표 · 이번 달 결제 수단 DonutChart + 표
+         주간 취소·반품 수량 TOP 5 · 지난달 분류 TOP 5</pre></section><section><h2>1-1. 새 조회: 시즌 목표와 실적 (읽기 전용, 하나)</h2><pre>GET /api/admin/stats/season-targets        조건 없음
+권한   SYS_STAT_PRODUCT READ 그리고 PRD_MASTER READ (목표는 지금 시즌 화면에서만 보이므로 그 권한도 함께). 하나라도 없으면 403. 화면은 부르지 않고 칸을 뺌
+       지금 역할로는 통계 대시보드에서 이 칸을 보는 사람이 최고 관리자뿐임. MD와 가격 결재는 두 권한이 있으나 매출 통계 권한이 없어 대시보드를 열지 못함
+자리   StatController → StatService.seasonTargets() → StatMapper.xml. 새 표, 새 칸, 새 권한 없음. 쓰는 일 없음
+대상   PRD_SEASON 가운데 운영 중(OPERATING), 마감 검토 중(CLOSING), 기획 중(PLANNING). 시작일이 늦은 것부터 4개
+
+응답   { &quot;baseDt&quot;: &quot;2026-12-24&quot;,
+         &quot;seasons&quot;: [ { &quot;seasonId&quot;: 1, &quot;seasonCd&quot;: &quot;26FW&quot;, &quot;seasonNm&quot;: &quot;2026 가을겨울&quot;, &quot;seasonStatusCd&quot;: &quot;OPERATING&quot;,
+                        &quot;startDt&quot;: &quot;2026-08-01&quot;, &quot;endDt&quot;: &quot;2027-01-31&quot;, &quot;periodPct&quot;: 79.3,      지난 날 ÷ 전체 날, 0~100
+                        &quot;targetNetSalesAmt&quot;: 230000000000 | null,
+                        &quot;orderAmt&quot;: 정수, &quot;canceledAmt&quot;: 정수, &quot;returnedAmt&quot;: 정수, &quot;netAmt&quot;: 정수 } ] }
+         달성률은 서버가 주지 않고 화면이 나눔 (목표 없음과 0을 화면이 구분)
+
+SQL    SELECT se.SEASON_ID, …, COALESCE(SUM(x.ORDER_AMT), 0), COALESCE(SUM(x.CANCELED_AMT), 0), COALESCE(SUM(x.RETURNED_AMT), 0)
+         FROM PRD_SEASON se
+         LEFT JOIN PRD_STYLE st ON st.SEASON_ID = se.SEASON_ID
+         LEFT JOIN PRD_SKU_SALES_DAILY_STAT x ON x.STYLE_ID = st.STYLE_ID AND x.SALES_DT &lt;= :baseDt
+        WHERE se.SEASON_ID IN (대상 4개) GROUP BY se.SEASON_ID
+       인덱스  IX_PRD_SKU_SALES_DAILY_STAT_STYLE_ID_SALES_DT를 탈 것으로 봄. 실행 계획과 속도는 재지 않았음: 대용량 DB에서 5번이 잰 뒤 넣음
+뜻     그 시즌의 상품이 지금까지 팔린 전부. 고른 기간(1주·4주·13주)을 따르지 않음. 시즌이 끝난 뒤에 팔린 것도 그 시즌의 실적
+       오늘은 넣지 않음 (baseDt = 집계가 끝난 마지막 날). 테스트 계정 제외는 집계표가 이미 함
+시험   목표 없음 · 목표 0 · 팔린 것이 없는 시즌 · 취소가 판매보다 많은 시즌 · 권한 하나만 있을 때 403 · 시즌 합계 = 상품 통계의 같은 상품 합계</pre></section><section><h2>2-1. AI 관제 /ops-center/ai</h2><pre>파일   pages/ops-center/AiOpsPage.tsx · OpsCenter.module.css · lib/opsCenter.ts(그대로)
+권한   최고 관리자만 (OpsOnly, 서버도 확인). 지금과 같음
+API    GET /api/admin/ops/ai   2초마다. 멈춤 단추, 권한이 없으면 묻지 않음. 지금과 같음
+
+main &gt; OpsFrame (h1 &quot;관제센터&quot; + LinkTabs 5개)
+ ├ RefreshLine                                                           그대로 (물은 때와 잰 때, 멈춤, 끊김 role=status)
+ ├ p.notice[role=note]  enabled=false일 때 &quot;AI 모델이 꺼져 있습니다.&quot;
+ ├ div.heroRow
+ │   ├ HeroCard#ai-hero &quot;지금 도는 실행&quot;  engine.running / runningMax
+ │   │    dl 기다리는 실행(status=ACCEPTED 수) · 모델 호출 modelCalls/modelCallsMax · AI의 DB 조회 dbAccesses/dbAccessesMax
+ │   │    읽지 못한 값은 &quot;읽지 못함&quot;. 0으로 적지 않음
+ │   ├ Section#ai-budget &quot;오늘 쓴 비용&quot;                                   (today.value, 없으면 Unread)
+ │   │    Ring 쓴 비용 settledUsd + 예약 reservedUsd(빗금) / 하루 한도 limitUsd   한도가 0이면 고리 대신 &quot;한도가 정해지지 않았습니다&quot;
+ │   │    dl 쓴 비용 · 예약 · 남은 한도 remainingUsd + Link &quot;기간별 사용량·비용 ›&quot; /ai/usage
+ │   └ Section#ai-result &quot;오늘 끝난 실행&quot;
+ │        StackBar 성공 · 일부 성공 · 실패 · 취소 (test=false)            실패는 빗금 바탕과 글자를 함께
+ │        dl 모델 호출(다시 부름, 실패) · 입력 토큰 · 출력 토큰 · 가장 오래 기다린 허가
+ │        p.note &quot;성공은 끝까지 돌았다는 뜻이고 답이 맞다는 뜻은 아닙니다.&quot; · 회의에 참여하지 못한 도우미 · 가상 고객 시험은 따로 적음 (지금 글 그대로)
+ ├ Section#ai-active &quot;실행 중과 대기&quot;                                     (runs.active)
+ │    ul.runs[aria-label=&quot;실행 중과 대기&quot;] &gt; li (자식은 부모 아래로 들여 씀)
+ │      Link 실행 번호 앞 8자 · 도우미 · AiRunBadge(가짜 모델 표시 포함) · span.track &gt; i (접수부터 지금까지 ÷ 접수부터 만료까지) · b &quot;12.4초&quot; · 예약 비용
+ │      만료가 없으면 막대 없이 시간만. 만료가 지나면 &quot;만료 지남&quot; 표지. 진행률이 아니라 &quot;만료까지 쓴 시간&quot;이라고 범례에 적음
+ │    비면 &quot;지금 도는 실행이 없습니다.&quot;
+ ├ div.two
+ │   ├ Section#ai-recent &quot;방금 끝난 실행&quot; + small &quot;최근 하루, 20건까지&quot;    (runs.ended)
+ │   │    ol.durations &gt; li &gt; Link + 도우미 + AiRunBadge + span.track &gt; i 걸린 시간(startedAt~endedAt, 가장 긴 것이 100%) + b &quot;8.2초&quot; + 비용
+ │   │    시작하지 못한 실행은 막대 없이 &quot;시작 안 함&quot;
+ │   └ Section#ai-why &quot;오늘 실패한 까닭&quot; RankTable (그대로)
+ └ 그림 넷의 값은 모두 글자로도 있으므로 ChartTable은 두지 않음. 읽어 주기는 RefreshLine 한 곳만 (2초마다 다시 읽어 주지 않게)</pre></section><section><h2>2-2. AI 실행 상세 /ops-center/ai/:runNo</h2><pre>파일   pages/ops-center/AiRunOpsPage.tsx (Lane을 고침)
+API    GET /api/admin/ops/ai/runs/{runNo}   도는 동안만 2초마다. 그대로
+지금   호출마다 한 줄인 시간 막대가 이미 있다(aria-hidden). 부모와 자식 넷이 함께 돈 모습은 긴 목록을 내려야 보인다
+
+main
+ ├ Link.back &quot;← AI 관제&quot; · div.head &gt; h1 도우미 이름 + AiRunBadge · p.sub 실행 번호, 부모·자식
+ ├ RefreshLine | p.muted &quot;끝난 실행이라 다시 묻지 않습니다.&quot;
+ ├ div.heroRow
+ │   ├ HeroCard#run-hero &quot;전체 실행 시간&quot; ms(durationMs)   dl 시작 전 대기 queueMs · 모델 modelMs · 도구 toolMs
+ │   ├ Section#run-cost &quot;쓴 양&quot;  KpiGrid 비용(추정 포함 표시) · 모델 호출 · 도구 호출 · 입력 토큰 · 출력 토큰      (total)
+ │   └ Section#run-share &quot;시간을 쓴 곳&quot;  StackBar 모델 · 도구 · 허가 대기
+ │        p.note &quot;호출이 함께 돌 수 있어 셋의 합은 전체 시간과 같지 않습니다.&quot;
+ ├ Section#run-lanes &quot;함께 돈 시간&quot;
+ │   ├ ul.legend 모델(--c-series-1) · 도구(--c-series-3) · 허가 대기(빗금) · 부르는 중(옅게)
+ │   ├ div.axis[aria-hidden] 0초 · 2초 · 4초 …                          새로: 눈금과 세로 줄
+ │   └ ol.lanes &gt; li.lane[aria-label=&quot;자식 2 매출 분석, 1.2초에 시작, 5.4초 동안, 호출 6번&quot;]      도우미마다 한 줄 (부모, 자식 1~4)
+ │        div.laneName + div.track &gt; i.span(실행 전체, 옅은 바탕) &gt; i.model|tool|wait|open×n[title]
+ │        참여하지 못한 도우미는 막대 없이 &quot;참여하지 못함 (권한 없음)&quot;
+ │        겹친 호출은 줄 안에서 두 층까지, 넘으면 &quot;+n&quot;
+ ├ details×n  도우미마다 호출 표 (지금의 Calls 그대로. 첫째만 열림)
+ └ Section#run-info &quot;설정&quot; (그대로) · p.small &quot;질문과 답의 글, 도구에 넘긴 값, 이용자는 이 화면에 나오지 않습니다.&quot;
+404 StatePage · 403 Forbidden · 읽지 못함 p.alert   모두 그대로</pre></section><section><h2>3. 재고·물류 대시보드 /dashboards/inventory</h2><pre>파일   pages/dashboards/InventoryDashboard.tsx
+권한   INV_STOCK READ 또는 DLV_SHIPMENT READ. 구역마다 서버가 뺌. 담당 창고만. 지금과 같음
+API    GET /api/admin/dashboards/inventory   하나. 그대로
+
+DashboardFrame &quot;재고·물류 대시보드&quot;
+ ├ div.heroRow
+ │   ├ HeroCard#inv-hero                                                 권한에 따라 하나만
+ │   │    재고 권한: &quot;지금 판매 가능&quot; Σ available개   dl 정상 Σ normal · 품절 SKU Σ soldOut · 품절 임박 Σ low
+ │   │    출고 권한만: &quot;작업 지시 전 출고 요청&quot; SHIPMENT_READY건   dl 창고 작업 중 · 기한 임박 · 마감 넘김
+ │   │    견줌은 없음 (API에 어제 재고가 없음). 꾸며 넣지 않음
+ │   └ Section#inv-stage &quot;출고, 지금 머문 곳&quot;                             (todo, 퍼널이라고 부르지 않음)
+ │        ol.stages &gt; li×2 &gt; a[href] 작업 지시 전 SHIPMENT_READY · 창고 작업 중 SHIPMENT_WAREHOUSE_WORKING   막대는 둘 중 큰 것이 100%
+ │        ul.alerts &gt; li &gt; a[href=그 조건의 출고 목록]  0보다 크면 &quot;!&quot; 기호와 굵은 글씨, 0이면 흐리게 · 마감 넘김 CUTOFF_MISSED(마감 전이면 &quot;마감 전&quot;, 쉬는 날이면 &quot;출고 쉬는 날&quot;) · 기한 임박 DUE_SOON · 출발 대기 24시간 넘음 DISPATCH_STALLED
+ ├ div.wideRow
+ │   ├ Section#inv-stock &quot;창고별 재고&quot; + Link &quot;재고 목록 ›&quot;               (stocks)
+ │   │    눌러서 업무로: 막대는 그 창고의 재고 목록, 아래 칸은 그 조건의 목록
+ │   │    li×창고 &gt; Link 창고 이름 + StackBar 판매 가능 · 예약 · 할당 (합 = 정상) + b 정상 수량
+ │   │    ul.chips 불량 → &amp;defective=true · 보류 → &amp;hold=true · 품절 SKU → &amp;soldOut=true · 판매 가능 0 → &amp;availableZero=true · 품절 임박(재고 목록에 이 조건이 없어 숫자만)
+ │   │    불량과 보류는 정상 밖의 수량이라 막대에 넣지 않음
+ │   │    ChartTable 지금 표(열 10개, 합계 줄) 그대로      담당 창고가 없으면 &quot;담당 창고가 없습니다.&quot;
+ │   └ Section#inv-trend &quot;최근 14일 출고와 배송 완료&quot;                     (trend)
+ │        LineChart 두 줄, openLast=&quot;16:20까지&quot;   ← 오늘이 0으로 떨어져 보이는 결함
+ │        ChartTable 14일 모두 (지금은 7일만 표에 있음)
+ ├ Section#inv-todo &quot;처리할 일&quot;  TodoGrid                                위 단계에 나온 넷도 그대로 두어 11칸을 지킴. 0은 흐리게
+ └ Section#inv-recon &quot;최근 대사 실행&quot;  표 (그대로)</pre></section><section><h2>4. 만드는 순서와 시험</h2><pre>1  LineChart openLast → 오늘을 마지막 점으로 그리는 화면 모두: 홈, 주문, 회원, 메시지, 보안, 재고, 애널리틱스, 매출 통계, 회원 통계. 세 화면보다 먼저
+2  토큰 6개 → 새 공용 10개 → 통계 → AI 관제 → 실행 상세 → 재고·물류
+시험   lib/salesSteps.ts: 맞는 줄, 1원 다른 줄, 결제 수단 할인이 있는 줄, 0원 할인, 환불이 결제보다 많은 날
+       화면끼리: 통계 대시보드의 4주 순매출 = 매출 통계의 같은 기간 합계 · 오늘 순매출 = 홈의 오늘 순매출 (같은 시각의 가짜 응답)
+       Playwright 기존 dashboards.spec, stats.spec 고침 + axe + 390 · 1280 · 1920px + 화살표 키 + 움직임 줄이기</pre></section></html>
