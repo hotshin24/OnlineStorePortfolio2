@@ -124,10 +124,11 @@ lost(){
  q(){ root -e "SET time_zone = '+09:00'; $2" > "$OUT/$1.tsv" || { echo "$1 을 뽑지 못함"; exit 1; }; }
  q 1_회원 "SELECT MEMBER_NO, JOINED_AT, MEMBER_STATUS_CD FROM MBR_MEMBER WHERE CREATED_AT > '$T' ORDER BY MEMBER_ID"
  q 2_주문 "SELECT o.ORDER_NO, o.ORDERED_AT, o.ORDER_STATUS_CD, o.PAYMENT_AMT, m.MEMBER_NO FROM ORD_ORDER o LEFT JOIN MBR_MEMBER m USING (MEMBER_ID) WHERE o.CREATED_AT > '$T' ORDER BY o.ORDER_ID"
- q 3_결제 "SELECT p.PAYMENT_NO, o.ORDER_NO, p.PAYMENT_STATUS_CD, COALESCE(p.APPROVED_AMT, 0), COALESCE(p.PG_CD, ''), COALESCE(p.PG_TRANSACTION_NO, '') FROM PAY_PAYMENT p JOIN ORD_ORDER o USING (ORDER_ID) WHERE p.CREATED_AT > '$T' OR p.APPROVED_AT > '$T' ORDER BY p.PAYMENT_ID"
- q 4_환불 "SELECT r.REFUND_REQUEST_KEY_VAL, o.ORDER_NO, r.REFUND_REQUEST_STATUS_CD, r.PAYMENT_REFUND_AMT, r.PAYMENT_REFUND_COMPLETED_AMT FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o USING (ORDER_ID) WHERE r.CREATED_AT > '$T' OR r.COMPLETED_AT > '$T' ORDER BY r.REFUND_REQUEST_ID"
+ # 넷째 칸은 결제사에 아직 남은 금액 = 승인 - 이미 취소한 것. 다 돌려준 결제를 또 돌려주지 않게
+ q 3_결제 "SELECT p.PAYMENT_NO, o.ORDER_NO, p.PAYMENT_STATUS_CD, COALESCE(p.APPROVED_AMT, 0) - p.PG_CANCELED_AMT - p.OUTSIDE_PG_REFUNDED_AMT, COALESCE(p.PG_CD, ''), COALESCE(p.PG_TRANSACTION_NO, ''), COALESCE(p.APPROVED_AMT, 0), p.PG_CANCELED_AMT + p.OUTSIDE_PG_REFUNDED_AMT, p.REFUND_PENDING_AMT FROM PAY_PAYMENT p JOIN ORD_ORDER o USING (ORDER_ID) WHERE p.CREATED_AT > '$T' OR p.APPROVED_AT > '$T' ORDER BY p.PAYMENT_ID"
+ q 4_환불 "SELECT r.REFUND_REQUEST_KEY_VAL, o.ORDER_NO, r.REFUND_REQUEST_STATUS_CD, r.PAYMENT_REFUND_AMT, r.PAYMENT_REFUND_COMPLETED_AMT, IF(o.CREATED_AT <= '$T', '옛 주문', '새 주문') FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o USING (ORDER_ID) WHERE r.CREATED_AT > '$T' OR r.UPDATED_AT > '$T' ORDER BY r.REFUND_REQUEST_ID"
  q 5_상태가_바뀐_옛_주문 "SELECT ORDER_NO, ORDER_STATUS_CD, UPDATED_AT FROM ORD_ORDER WHERE CREATED_AT <= '$T' AND UPDATED_AT > '$T' ORDER BY ORDER_ID"
- q 6_창고를_떠난_출고 "SELECT SHIPMENT_NO, SHIPMENT_STATUS_CD, SHIPPED_AT, DELIVERED_AT FROM DLV_SHIPMENT WHERE SHIPPED_AT > '$T' OR DELIVERED_AT > '$T' ORDER BY SHIPMENT_ID"
+ q 6_창고를_떠난_출고 "SELECT DISTINCT s.SHIPMENT_NO, s.SHIPMENT_STATUS_CD, s.SHIPPED_AT, s.DELIVERED_AT, COALESCE(o.ORDER_NO, ''), IF(o.CREATED_AT <= '$T', '옛 주문', '') FROM DLV_SHIPMENT s LEFT JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_ID = s.SHIPMENT_ID LEFT JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID LEFT JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID LEFT JOIN DLV_SHIPMENT_REQUEST rq ON rq.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID LEFT JOIN ORD_ORDER o ON o.ORDER_ID = rq.ORDER_ID WHERE s.SHIPPED_AT > '$T' OR s.DELIVERED_AT > '$T' OR s.DISPATCH_VOIDED_AT > '$T' ORDER BY 1"
  # 되돌리면 고객의 뜻이 거꾸로 돌아가는 것: 탈퇴 신청과 확정, 동의와 철회
  q 7_탈퇴와_동의 "SELECT m.MEMBER_NO, '회원 상태', m.MEMBER_STATUS_CD, m.MEMBER_STATUS_CHANGED_AT FROM MBR_MEMBER m WHERE m.CREATED_AT <= '$T' AND m.MEMBER_STATUS_CHANGED_AT > '$T' UNION ALL SELECT m.MEMBER_NO, c.CONSENT_ITEM_CD, c.AGREED_YN, c.CONSENT_CHANGED_AT FROM MBR_CONSENT c JOIN MBR_MEMBER m USING (MEMBER_ID) WHERE m.CREATED_AT <= '$T' AND c.CREATED_AT > '$T' AND c.CURRENT_YN = 'Y'"
  q 8_이미_보낸_알림 "SELECT NOTIFICATION_TYPE_CD, COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE CREATED_AT > '$T' AND NOTIFICATION_SEND_STATUS_CD NOT IN ('PENDING', 'NOT_SENT', 'CANCELED') GROUP BY 1 ORDER BY 1"
@@ -135,7 +136,7 @@ lost(){
  root -e "SELECT CONCAT('SELECT ''', c.TABLE_NAME, ''', COALESCE(SUM(CREATED_AT > ''$T''), 0), COALESCE(SUM(CREATED_AT <= ''$T'' AND UPDATED_AT > ''$T''), 0) FROM ', c.TABLE_NAME, ';') FROM information_schema.COLUMNS c JOIN information_schema.TABLES t USING (TABLE_SCHEMA, TABLE_NAME) WHERE c.TABLE_SCHEMA = DATABASE() AND t.TABLE_TYPE = 'BASE TABLE' AND c.COLUMN_NAME = 'UPDATED_AT' ORDER BY 1" > "$OUT/표.sql" && root < "$OUT/표.sql" > "$OUT/표.txt" || { echo "모든 표를 세지 못함"; exit 1; }
  awk -F'\t' '$2 > 0 || $3 > 0' "$OUT/표.txt" > "$OUT/9_모든_표.tsv"
  { echo "백업이 끝난 때: $T"; echo "지금 DB를 뜬 때: $K"; (cd "$OUT" && for f in [1-9]_*.tsv; do echo "${f%.tsv}: $(wc -l < "$f" | tr -d ' ')줄"; done)
-   echo "승인된 결제 금액의 합: $(awk -F'\t' '$3 == "APPROVED" {s += $4} END {printf "%d", s}' "$OUT/3_결제.tsv")원"
+   echo "결제사에 남은 결제 금액의 합 (이미 돌려준 것은 뺌): $(awk -F'\t' '$3 == "APPROVED" {s += $4} END {printf "%d", s}' "$OUT/3_결제.tsv")원"
    # 백업할 때 적어 둔 수가 있으면, 늘어난 수와 목록의 줄 수가 같은지 견준다
    if [ -s "$B.counts" ]; then for x in 회원:MBR_MEMBER:1_회원 주문:ORD_ORDER:2_주문; do k=${x%%:*}; r=${x#*:}; t=${r%%:*}; f=${r#*:}
      d=$(( $(root -e "SELECT COUNT(*) FROM $t") - $(awk -F'\t' -v k="$k" '$1 == k {print $2}' "$B.counts") ))
@@ -157,7 +158,15 @@ compare(){
  need; [ -s "$OUT/approved" ] || { echo "승인한 목록이 없음"; exit 1; }
  one(){ local k rest; while IFS="$(printf '\t')" read -r k rest; do case "$k" in ''|*[!A-Za-z0-9:_-]*) echo "SELECT '$1', '이상한 값', 1;";; *) echo "SELECT '$1', '$k', COUNT(*) FROM $2 WHERE $3 = '$k';";; esac; done < "$OUT/$4.tsv"; }
  { one 회원 MBR_MEMBER MEMBER_NO 1_회원; one 주문 ORD_ORDER ORDER_NO 2_주문; one 결제 PAY_PAYMENT PAYMENT_NO 3_결제; one 환불 PAY_REFUND_REQUEST REFUND_REQUEST_KEY_VAL 4_환불; } | root > "$OUT/견줌.txt" || exit 1
+ # 결제창만 열어 둔 채 백업되고 그 뒤에 승인된 결제는 되살린 DB에 "결제 전"으로 남는다. 그래서 승인된 결제로 있는지를 따로 본다
+ one 승인 "PAY_PAYMENT" "PAYMENT_STATUS_CD = 'APPROVED' AND PAYMENT_NO" 3_결제 | root > "$OUT/승인견줌.txt" || exit 1
  awk -F'\t' '{a[$1]++; if ($3 == 0) m[$1]++; else h = h $1 " " $2 "\n"} END {for (k in a) printf "%s %d개 가운데 되살린 DB에 없는 것 %d개\n", k, a[k], m[k]; if (h) printf "되살린 DB에도 있는 것 (백업 전의 것이 그 뒤에 바뀌었거나 번호가 겹침):\n%s", h}' "$OUT/견줌.txt"
- awk -F'\t' 'NR == FNR {if ($1 == "결제" && $3 == 0) x[$2] = 1; next} $3 == "APPROVED" && ($1 in x) {print $1 "\t" $2 "\t" $4 "\t" $5 "\t" $6 "\t결제사에는 승인이 남고 쇼핑몰에는 없음\t[돌려줄지 주문을 다시 받을지 사용자가 정함]"}' "$OUT/견줌.txt" "$OUT/3_결제.tsv" > "$OUT/맞출_결제.tsv"
- echo "결제사에는 승인이 남고 쇼핑몰에는 없는 결제 $(wc -l < "$OUT/맞출_결제.tsv" | tr -d ' ')건: $OUT/맞출_결제.tsv"; echo "이 도구는 아무것도 넣거나 고치지 않음"; }
+ awk -F'\t' 'FILENAME == ARGV[1] {if ($3 == 0) x[$2] = 1; next} $3 == "APPROVED" && $4 > 0 && ($1 in x) {print $1 "\t" $2 "\t" $4 "\t" $5 "\t" $6 "\t결제사에는 이 금액이 남고 쇼핑몰에는 결제로 남아 있지 않음" ($9 > 0 ? " (환불하던 중이던 " $9 "원이 들어 있음. 결제사에서 먼저 확인)" : "") "\t[돌려줄지 주문을 다시 받을지 사용자가 정함]"}' "$OUT/승인견줌.txt" "$OUT/3_결제.tsv" > "$OUT/맞출_결제.tsv"
+ echo "결제사에는 돈이 남고 쇼핑몰에는 결제로 남아 있지 않은 것 $(wc -l < "$OUT/맞출_결제.tsv" | tr -d ' ')건: $OUT/맞출_결제.tsv"
+ # 백업 전의 주문인데 그 뒤에 환불했거나, 창고를 떠났거나, 상태가 바뀐 것. 되살린 DB에서는 그 전의 모습이라 그대로 열면 또 내보내거나 또 돌려준다
+ { awk -F'\t' '$6 == "옛 주문" {print $2 "\t환불 " $3 " " $5 "원을 이미 돌려줌"}' "$OUT/4_환불.tsv"; awk -F'\t' '$6 == "옛 주문" {print $5 "\t출고 " $1 " " $2}' "$OUT/6_창고를_떠난_출고.tsv"; awk -F'\t' '{print $1 "\t배포 뒤의 상태 " $2}' "$OUT/5_상태가_바뀐_옛_주문.tsv"; } | awk -F'\t' '{if (!($1 in a)) o[++n] = $1; a[$1] = a[$1] (a[$1] ? ", " : "") $2} END {for (i = 1; i <= n; i++) print o[i] "\t" a[o[i]]}' > "$OUT/옛주문.txt"
+ awk -F'\t' '$1 ~ /^[A-Za-z0-9-]+$/ {print "SELECT ORDER_NO, ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_NO = \047" $1 "\047;"}' "$OUT/옛주문.txt" | root > "$OUT/지금상태.txt" || exit 1
+ awk -F'\t' 'FILENAME == ARGV[1] {s[$1] = $2; next} {print $1 "\t되살린 DB의 상태 " ($1 in s ? s[$1] : "없음") "\t" $2 "\t[고객 화면을 열기 전에 보류를 걸고 하나씩 맞춤]"}' "$OUT/지금상태.txt" "$OUT/옛주문.txt" > "$OUT/열기전_막을_주문.tsv"
+ echo "고객 화면을 열기 전에 막을 옛 주문 $(wc -l < "$OUT/열기전_막을_주문.tsv" | tr -d ' ')건: $OUT/열기전_막을_주문.tsv"
+  echo "이 도구는 아무것도 넣거나 고치지 않음"; }
 c=${1:-}; shift || true; case "$c" in check|block|verify|release|notice|lost|approve|gate|compare) "$c" "$@";; *) sed -n '2,19p' "$0"; exit 2;; esac
