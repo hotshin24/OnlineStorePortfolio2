@@ -3,7 +3,7 @@
 usages-<커밋>.jsonl: 표의 칸마다 이름이 나오는 자리. how
   EXACT 별칭이나 표가 하나뿐이라 그 칸이 맞음 / MAYBE 같은 문장에 같은 이름의 칸을 가진 표가 여럿 / NAME 그 이름의 칸이 DB에 하나뿐이라 이름만 보고 이음(Java·화면·정책 글)
 locks-<커밋>.jsonl: 트랜잭션을 여는 메서드마다 처음 손대는 차례의 표. LOCK은 FOR UPDATE, SHARE는 FOR SHARE, WRITE는 UPDATE·DELETE, INSERT는 새 행.
-  step이 같으면 한 문장이 함께 잡은 것이라 차례를 모른다. 거꾸로인 짝(pairs)은 후보일 뿐이고, commonFirst는 두 쪽이 모두 먼저 FOR UPDATE로 잡는 표다(같은 행인지는 모른다)
+  step이 같으면 한 문장이 함께 잡은 것이라 차례를 모른다. 거꾸로인 짝(pairs)은 후보일 뿐이고, commonFirst는 두 쪽이 모두 먼저 FOR UPDATE로 잡는 표, commonFirstMaybe는 조건에 따라 먼저 잡는 표다(같은 행인지는 모른다)
 
 **둘 다 "여기 없으면 안전하다"는 뜻이 아니다.** 못 찾는 것은 BLIND에 적고 결과에 늘 함께 넣는다. 교착은 동시에 돌리는 시험으로만 확인한다."""
 import collections, glob, os, re, sys
@@ -140,19 +140,22 @@ def to_end(x, i, stops=';'):
 
 
 def arms(x):
-    """함께 일어나지 않는 갈래 [(번호, 팔, 처음, 끝)]: if와 else, 일찍 끝나는 if와 그 뒤, 삼항, switch의 case"""
+    """함께 일어나지 않는 갈래 [(번호, 팔, 처음, 끝)]: if와 else, 일찍 끝나는 if와 그 뒤, 삼항, switch의 case. 조건이 변수 하나면 그 이름이 번호라 여러 곳의 갈래가 이어진다"""
     out = []
+    def name(c, i): c = re.fullmatch(r'(!?)(\w+)', c.strip()); return (c.group(2), bool(c.group(1))) if c else (i, False)
     for m in re.finditer(r'\bif\s*\(', x):
-        a = args(x, m.end())[1]; b = to_end(x, a); e = re.match(r'\s*else\b', x[b:])
-        if e: out += [(m.start(), 0, a, b), (m.start(), 1, b + e.end(), to_end(x, b + e.end()))]
-        elif re.search(r'(?:^|[;{}\s])(?:return|throw|continue|break)\b[^;]*;[\s}]*$', x[a:b]): out += [(m.start(), 0, a, b), (m.start(), 1, b, to_end(x, b, ''))]
+        a = args(x, m.end())[1]; b = to_end(x, a); n, no = name(x[m.end():a - 1], m.start()); e = re.match(r'\s*else\b', x[b:])
+        if e: out += [(n, 0 + no, a, b), (n, 1 - no, b + e.end(), to_end(x, b + e.end()))]
+        elif re.search(r'(?:^|[;{}\s])(?:return|throw|continue|break)\b[^;]*;[\s}]*$', x[a:b]): out += [(n, 0 + no, a, b), (n, 1 - no, b, to_end(x, b, ''))]
+        elif n != m.start(): out.append((n, 0 + no, a, b))
     for m in re.finditer(r'\s\?\s', x):
         i, d, q = m.end(), 0, 0
         while i < len(x) and not (d == 0 and q == 0 and x[i] == ':'):
             c = x[i]; d += c in '([{'; d -= c in ')]}'; q += c == '?'; q -= c == ':' and d == 0
             if d < 0 or c == ';': break
             i += 1
-        if x[i:i + 1] == ':': out += [(m.start(), 0, m.end(), i), (m.start(), 1, i + 1, to_end(x, i + 1, ';,'))]
+        v = re.search(r'(?:^|[=(,;{}]|return|&&|\|\|)\s*(!?\w+)$', x[:m.start()]); n, no = name(v.group(1) if v and '&&' not in v.group() and '||' not in v.group() else '', m.start())
+        if x[i:i + 1] == ':': out += [(n, 0 + no, m.end(), i), (n, 1 - no, i + 1, to_end(x, i + 1, ';,'))]
     for m in re.finditer(r'\bswitch\s*\(', x):
         a = args(x, m.end())[1]; b = to_end(x, a); d, at = 0, []
         for k in re.finditer(r'[{}]|\b(?:case|default)\b', x[a:b]):
@@ -171,7 +174,7 @@ def orders(touches):
     for j, b in enumerate(ts):
         for i, a in enumerate(ts[:j]):
             if a['table'] == b['table'] or a['step'] == b['step'] or not together(a['arms'], b['arms']) or any(k['table'] == b['table'] and together(k['arms'], a['arms']) and together(k['arms'], b['arms']) for k in ts[:i]): continue
-            g = {k['table'] for k in ts[:i] if k['how'] == 'LOCK' and all(a['arms'].get(x) == y or b['arms'].get(x) == y for x, y in k['arms'].items())}; o = out.get((a['table'], b['table'])); out[a['table'], b['table']] = g if o is None else o & g
+            lk = [k for k in ts[:i] if k['how'] == 'LOCK' and together(k['arms'], a['arms']) and together(k['arms'], b['arms'])]; g = ({k['table'] for k in lk if all(a['arms'].get(x) == y or b['arms'].get(x) == y for x, y in k['arms'].items())}, {k['table'] for k in lk}); o = out.get((a['table'], b['table'])); out[a['table'], b['table']] = g if o is None else (o[0] & g[0], o[1] & g[1])
     return out
 
 
@@ -192,15 +195,15 @@ def locks(cols):
     def walk(c, m, path, out, depth=0, on={}):
         if depth > 14: lost['깊이'] += 1; return
         fork = m.setdefault('arms', arms(m['body']))
-        for k in sorted(re.finditer(r'(?:(?<![\w.)])(\w+)\s*\.\s*)?(?<![\w])(\w+)\s*\(', m['body']), key=lambda k: args(m['body'], k.end())[1]):      # f(g())는 g가 먼저 돈다
-            obj, name = k.groups(); t = c.fields.get(obj) if obj else c.name
-            if k.start(2) and not obj and m['body'][k.start(2) - 1] in '.:': continue
+        for k in sorted(re.finditer(r'(?:(?<![\w.)])(\w+)\s*\.\s*)?(?<![\w])(\w+)\s*\(|\b(\w+)::(\w+)', m['body']), key=lambda k: args(m['body'], k.end())[1] if k.group(2) else k.end()):      # f(g())는 g가 먼저 돈다
+            obj, name = (k.group(1), k.group(2)) if k.group(2) else (k.group(3), k.group(4)); g = 2 if k.group(2) else 4; obj = None if obj == 'this' else obj; t = c.fields.get(obj) if obj else c.name
+            if g == 2 and k.start(g) and not obj and m['body'][k.start(g) - 1] in '.:': continue
             if not t: continue
-            here = on | {(c.name, m['line'], n): arm for n, arm, i, j in fork if i <= k.start(2) < j}; line = 1 + c.src.count('\n', 0, m['start'] + k.start(2)); d = by.get(t)
+            here = on | {(c.name, m['line'], n): arm for n, arm, i, j in fork if i <= k.start(g) < j}; line = 1 + c.src.count('\n', 0, m['start'] + k.start(g)); d = by.get(t)
             if t.endswith('Mapper') and d: [out.append(dict(table=x, how=h, path=q.path, line=q.line, via=f'{c.path}:{line}', step=step[0], arms=here)) for x, h, q in touch(d.pkg + '.' + t, name)]; step[0] += 1; continue
             for e in ([d] if d and name in d.methods else one.get(t, [])):
                 if not e or name not in e.methods: continue
-                n = args(m['body'], k.end())[0]; pick = [y for y in e.methods[name] if y['n'] == n] or e.methods[name]
+                n = args(m['body'], k.end())[0] if g == 2 else -1; pick = [y for y in e.methods[name] if y['n'] == n] or e.methods[name]
                 for y in pick:
                     key = (e.name, name, y['line'])
                     if key in path: continue
@@ -227,7 +230,7 @@ def locks(cols):
     pairs = []
     for a, b in sorted(before):
         if a < b and (b, a) in before:
-            x, y = before[a, b], before[b, a]; pairs.append(dict(tables=[a, b], firstThen=sorted({e for e, _ in x})[:8], opposite=sorted({e for e, _ in y})[:8], counts=[len({e for e, _ in x}), len({e for e, _ in y})], commonFirst=sorted(set.intersection(*(g for _, g in x + y)))))
+            x, y = before[a, b], before[b, a]; pairs.append(dict(tables=[a, b], firstThen=sorted({e for e, _ in x})[:8], opposite=sorted({e for e, _ in y})[:8], counts=[len({e for e, _ in x}), len({e for e, _ in y})], commonFirst=sorted(set.intersection(*(g[0] for _, g in x + y))), commonFirstMaybe=sorted(set.intersection(*(g[1] for _, g in x + y)) - set.intersection(*(g[0] for _, g in x + y)))))
     return res, pairs, dict(lost)
 
 
