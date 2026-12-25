@@ -69,6 +69,8 @@ class PricePhrasesTest {
         assertThat(write("STATUS", null, request("approvalStatus", "승인", "decidedAt", "2026-12-08T11:00"))).isEqualTo("요청 PCR-20261209-001: 결재 상태는 \"승인\"입니다 (2026-12-08 11:00). 지금 결재할 것이 없습니다.");
         assertThat(write("STATUS", null, request("withdrawn", "예"))).contains("철회한 요청이라 결재할 것이 없습니다");
         assertThat(write("STATUS", null, request("approvalRequired", "아니오"))).contains("결재가 필요 없는");
+        for (Object[] end : new Object[][]{{"approvalStatus", "승인"}, {"approvalStatus", "반려"}, {"approvalStatus", "결재 기한 경과"}, {"withdrawn", "예"}})
+            assertThat(write("APPROVAL_BASIS", null, request(end))).startsWith("결재가 필요했던 요청입니다.").doesNotContain("결재가 필요한");
         Map<String, Object> old = row(), open = row();
         old.putAll(SALE); old.put("state", "철회"); open.putAll(SALE); open.put("endAt", null); open.put("returnPrice", null);
         Outcome o = out("price_request", List.of(old, open), summary(), Map.of(), 2);
@@ -119,6 +121,19 @@ class PricePhrasesTest {
         assertThat(P.checkPoints(Map.of("r1", request("checks", List.of())))).containsExactly("정해 둔 확인할 점에 걸린 것이 없습니다. 문제가 없다는 뜻은 아닙니다");
         assertThat(P.checkPoints(Map.of("r1", request(), "r2", request("requestNo", "PCR-20261209-002")))).containsExactlyInAnyOrder("PCR-20261209-001: 할인 한도를 넘는 상품 1개", "PCR-20261209-002: 할인 한도를 넘는 상품 1개");
         assertThat(P.checkPoints(Map.of("r1", out("price_request", List.of(SALE), summary(), Map.of(), 60)))).anyMatch(x -> x.contains("앞의 1줄만"));
+    }
+
+    @Test
+    @DisplayName("읽은 요청의 상태는 고르지 않아도 늘 나온다: 까닭만, 재고만, 결정만 골라도 끝난 요청임을 밝힌다. 요청을 읽지 않았으면 붙이지 않는다")
+    void statusAlways() {
+        Outcome facts = out("style_facts", List.of(), row("styleNo", A, "soldQty", 3, "orderableQty", 5, "unconfirmedDays", 0), row("styleNo", A, "from", "2026-11-09", "to", "2026-12-08"), 0);
+        AiAnswerReader.Rules rules = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true);
+        for (Object[] end : new Object[][]{{"approvalStatus", "반려"}, {"withdrawn", "예"}}) for (String pick : List.of("{\"item\":\"APPROVAL_BASIS\",\"ref\":\"r1\"}", "{\"item\":\"STOCK\",\"ref\":\"r2\"}", "{\"item\":\"HUMAN_DECIDES\"}"))
+            assertThat(AiAnswerReader.readPicks("{\"picks\":[" + pick + "]}", Map.of("r1", request(end), "r2", facts), rules, P).text()).as(pick).startsWith("요청 PCR-20261209-001: ").contains("결재할 것이 없습니다").endsWith(AiPhrases.HUMAN);
+        assertThat(AiAnswerReader.readPicks("{\"picks\":[{\"item\":\"STOCK\",\"ref\":\"r2\"}]}", Map.of("r2", facts), rules, P).text()).doesNotContain("요청");
+        AiAnswer two = AiAnswerReader.readPicks("{\"picks\":[{\"item\":\"STATUS\",\"ref\":\"r1\"}]}", Map.of("r1", request(), "r3", request("requestNo", "PCR-20261209-002", "approvalStatus", "반려")), rules, P);
+        assertThat(two.text()).as("요청이 둘이면 둘 다").contains("PCR-20261209-001: 결재를 기다리고", "PCR-20261209-002: 결재 상태는");
+        assertThat(two.text().split("PCR-20261209-001", -1)).as("같은 상태를 두 번 쓰지 않는다").hasSize(2);
     }
 
     @Test

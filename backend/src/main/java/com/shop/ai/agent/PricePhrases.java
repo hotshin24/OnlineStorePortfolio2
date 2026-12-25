@@ -51,6 +51,11 @@ final class PricePhrases implements AiPhrases {
         };
     }
 
+    /** 읽은 요청의 상태는 모델이 고르지 않아도 늘 보인다: 이미 끝난 요청을 아직 결재할 것으로 읽지 않게 */
+    @Override public List<Pick> along(List<Pick> picks, Map<String, Outcome> evidence) {
+        return evidence.entrySet().stream().filter(e -> request(e.getValue())).map(e -> new Pick("STATUS", null, e.getKey())).toList();
+    }
+
     /** 요청 하나를 읽었으면 서버의 규칙이 고른 점을 늘 보인다. 걸린 것이 없어도 문제가 없다는 뜻이 아님을 밝힌다 */
     @Override public List<String> checkPoints(Map<String, Outcome> evidence) {
         List<Outcome> read = evidence.values().stream().filter(PricePhrases::request).toList();
@@ -67,11 +72,14 @@ final class PricePhrases implements AiPhrases {
 
     // ---------------------------------------------------------------- 요청 하나
 
+    /** 지금 결재할 것이 남은 요청인지 */
+    private static boolean waiting(Map<String, Object> s) { return !yes(s, "withdrawn") && "결재 대기".equals(s.get("approvalStatus")); }
+
     private static String status(Map<String, Object> s) {
         String head = "요청 " + s.get("requestNo") + ": ";
         if (yes(s, "withdrawn")) return head + "철회한 요청이라 결재할 것이 없습니다.";
         if (!yes(s, "approvalRequired")) return head + "결재가 필요 없는 요청입니다.";
-        if ("결재 대기".equals(s.get("approvalStatus"))) return head + "결재를 기다리고 있습니다.";
+        if (waiting(s)) return head + "결재를 기다리고 있습니다.";
         return head + "결재 상태는 \"" + s.get("approvalStatus") + "\"입니다" + (s.get("decidedAt") == null ? "" : " (" + at(s.get("decidedAt")) + ")") + ". 지금 결재할 것이 없습니다.";
     }
 
@@ -98,7 +106,7 @@ final class PricePhrases implements AiPhrases {
     private static String basis(Pick p, Outcome o) {
         Map<String, Object> s = o.summary();
         List<String> l = new ArrayList<>();
-        l.add(yes(s, "approvalRequired") ? "결재가 필요한 요청입니다. 상품 " + s.get("styleCnt") + "개" + (s.get("maxDiscountRt") == null ? "" : ", 가장 큰 할인율 " + rate(s.get("maxDiscountRt")))
+        l.add(yes(s, "approvalRequired") ? (waiting(s) ? "결재가 필요한 요청입니다. 상품 " : "결재가 필요했던 요청입니다. 상품 ") + s.get("styleCnt") + "개" + (s.get("maxDiscountRt") == null ? "" : ", 가장 큰 할인율 " + rate(s.get("maxDiscountRt")))
                 + (num(s.get("overLimitStyleCnt")) > 0 ? ", 할인 한도를 넘는 상품 " + s.get("overLimitStyleCnt") + "개" : "") + "입니다." : "결재가 필요 없는 요청입니다.");
         List<String> each = rows(p, o).stream().filter(r -> r.get("styleLimitRt") != null).map(r -> r.get("styleNo") + ": 요청의 최대 할인율 " + rate(r.get("styleMaxDiscountRt")) + ", 한도 " + rate(r.get("styleLimitRt"))
                 + ("예".equals(r.get("overLimit")) ? "로 한도를 넘습니다." : "로 한도 안입니다.")).distinct().toList();
