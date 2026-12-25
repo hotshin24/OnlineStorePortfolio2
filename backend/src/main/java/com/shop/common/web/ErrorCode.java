@@ -77,6 +77,7 @@ public enum ErrorCode {
     PURCHASE_LIMIT_EXCEEDED(HttpStatus.CONFLICT),          // 1회·1일·1인 누적 구매 한도 초과 (8-1 A, OC-333 A)
     PURCHASE_NOT_ALLOWED(HttpStatus.FORBIDDEN),            // 구매 대상(임직원 전용, 최소 등급) 밖 (상품 결정 30 B)
     MINOR_ORDER_NOT_ALLOWED(HttpStatus.FORBIDDEN),         // 만 19세 미만 회원 주문은 1차에서 받지 않음 (1차-7 A)
+    SIZE_CHECK_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS), // 사이즈 비교를 짧은 때에 너무 많이 부름 (치수-한계 B)
     ORDER_LOOKUP_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS), // 로그인 없는 주문 조회를 여러 번 틀림 (구현 IM-954 A)
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 없는 주문번호이거나 다른 회원의 주문
 

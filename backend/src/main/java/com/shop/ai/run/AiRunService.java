@@ -156,6 +156,24 @@ public class AiRunService {
     }
 
     public Accepted accept(AiSubject subject, SalesChannel channel, String key, Start req) {
+        AiDefinition d = req.agentCd() == null ? null : engine.definitions().get(req.agentCd());
+        if (d != null && d.noFreeText()) throw invalid("This assistant doesn't take typed questions.");   // 저장하고 예약하기 전에
+        return accepted(subject, channel, key, req);
+    }
+
+    /**
+     * 정해 둔 물음 하나로 시작한다. 받는 것은 품번과 단추 이름뿐이고 둘 다 우리가 아는 값이어야 한다. 앞선 대화와 이어지지 않는다 (치수-한계 B).
+     * 거절할 때 받은 글을 되적지 않는다
+     */
+    public Accepted ask(AiSubject subject, SalesChannel channel, String key, String agentCd, String styleNo, String topic) {
+        AiDefinition d = engine.definitions().get(agentCd);
+        if (d == null) throw unavailable();
+        String question = d.topics().get(topic);
+        if (question == null || !styleNo.matches(STYLE_NO) || products.cards(channel, List.of(styleNo)).isEmpty()) throw invalid("Please choose one of the questions.");
+        return accepted(subject, channel, key, new Start(agentCd, null, question, new Context("PRODUCT_DETAIL", styleNo)));
+    }
+
+    private Accepted accepted(AiSubject subject, SalesChannel channel, String key, Start req) {
         if (key == null || !key.matches("[A-Za-z0-9_-]{8,64}")) throw invalid("요청 키(Idempotency-Key)는 영문, 숫자, -, _ 8~64자입니다.");
         String text = req.question() == null ? "" : req.question().strip();
         String question = text.isEmpty() && req.image() != null ? "(photo)" : text;   // 사진만 보낸 질문도 받는다
@@ -293,7 +311,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
@@ -406,7 +424,8 @@ public class AiRunService {
         return b.toString();
     }
 
-    private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn) {
+    private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def) {
+        if (def.noFreeText()) return "[상품 " + c.targetNo() + "]\n" + turn.asked().forModel();   // 언제 누가 물어도 같은 글
         StringBuilder b = new StringBuilder();
         List<Run> old = new ArrayList<>(before);
         java.util.Collections.reverse(old);

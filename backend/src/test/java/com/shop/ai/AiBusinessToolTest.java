@@ -302,7 +302,7 @@ class AiBusinessToolTest {
     @DisplayName("D21: 없거나 감춘 상품은 예외를 내는 상세 조회를 부르지 않고 0건이다")
     void hiddenProduct() {
         List<AiTool> t = new SizeTools(products, codes).all();
-        for (Rows r : List.of(run(t, "product_info", "styleNo", "MW26FWKN999"), run(t, "closest_size", "styleNo", "MW26FWKN999", "part", "CHEST_WIDTH", "cm", new BigDecimal("57.0"))))
+        for (Rows r : List.of(run(t, "product_info", "styleNo", "MW26FWKN999")))
             assertThat(r.rows()).isEmpty();
         org.mockito.Mockito.verify(products, org.mockito.Mockito.never()).detail(any(), any());
     }
@@ -433,13 +433,11 @@ class AiBusinessToolTest {
         when(products.cards(SalesChannel.PC, List.of("MW26FWKN103"))).thenReturn(List.of(new com.shop.product.domain.ProductCard()));
         when(products.detail(SalesChannel.PC, "MW26FWKN103")).thenReturn(d);
         List<AiTool> t = new SizeTools(products, codes).all();
-        Rows r = run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "TOTAL_LENGTH", "cm", new BigDecimal("66.0"));
-        assertThat(r.rows()).extracting(m -> m.get("size") + ":" + m.get("cm") + ":" + m.get("inStock")).containsExactly("M:64:false", "XL:68:true");
         assertThat(run(t, "product_info", "styleNo", "MW26FWKN103").rows().getFirst().get("measurements").toString()).contains("68").doesNotContain("66");
     }
 
     @Test
-    @DisplayName("사이즈: 가까운 순으로 3개, 품절 표시, 없는 부위면 있는 부위를 알려 주고, 몸무게는 어디에도 없다")
+    @DisplayName("상품 정보와 비교: 실측과 소재를 주고, 모델의 몸무게는 어디에도 없다")
     void sizes() {
         ProductDetail d = new ProductDetail();
         d.styleNo = "MW26FWKN103";
@@ -461,13 +459,6 @@ class AiBusinessToolTest {
         when(products.cards(SalesChannel.PC, List.of("MW26FWKN103"))).thenReturn(List.of(new com.shop.product.domain.ProductCard()));
         when(products.detail(SalesChannel.PC, "MW26FWKN103")).thenReturn(d);
         List<AiTool> t = new SizeTools(products, codes).all();
-        Rows r = run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "CHEST_WIDTH", "cm", new BigDecimal("57.0"));
-        assertUnits(r);
-        assertThat(r.rows()).extracting(m -> m.get("size")).containsExactly("M", "L", "S");
-        assertThat(r.rows()).extracting(m -> m.get("differenceCm")).containsExactly(new BigDecimal("-1.5"), new BigDecimal("2.0"), new BigDecimal("-5.0"));
-        assertThat(r.rows().get(1)).containsEntry("inStock", false);
-        assertThat(r.totalCnt()).isEqualTo(4);
-        assertThat(cond(run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "RISE", "cm", new BigDecimal("30.0"))).get("availableParts")).isEqualTo(List.of("CHEST_WIDTH"));
         assertUnits(run(t, "product_info", "styleNo", "MW26FWKN103"));
         assertThat(run(t, "product_info", "styleNo", "MW26FWKN103").toString()).contains("178").contains("Wool 100%").doesNotContain("77").doesNotContain("Weight");
 
@@ -495,7 +486,7 @@ class AiBusinessToolTest {
             assertThat(own).as(t.name()).noneMatch(f -> f.matches("(?i).*(memberNo|phone|address|email|adminNm|weight).*"));
             assertThat(t.maxRows()).isBetween(1, 92);
         }
-        assertThat(all).filteredOn(t -> t.menu() == null).extracting(AiTool::name).containsExactlyInAnyOrder("product_info", "closest_size", "compare_products");
+        assertThat(all).filteredOn(t -> t.menu() == null).extracting(AiTool::name).containsExactlyInAnyOrder("product_info", "compare_products");
         assertThat(all).filteredOn(t -> t.menu() != null && t.menu().startsWith("PRD_")).hasSize(8).allMatch(t -> t.scope() == AiTool.Scope.BRAND);
         assertThat(all).filteredOn(t -> !t.readOnly()).extracting(AiTool::name).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat");
     }
