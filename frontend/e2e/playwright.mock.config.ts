@@ -7,7 +7,7 @@ import { defineConfig, devices } from "@playwright/test";
 const MOCK = Number(process.env.MOCK_PORT ?? 8199), CUSTOMER = Number(process.env.MOCK_CUSTOMER_PORT ?? 3199), ADMIN = 5198;
 const out = process.env.E2E_OUTPUT_DIR ?? "/tmp/monowave-e2e-mock";
 // 꺼 둔 3차 고객 화면의 시험 파일을 이름으로 고르면 그 화면의 스위치를 켜서 빌드한다 (29번). GitHub의 손 실행은 환경 변수를 따로 줄 수 없다
-for (const [spec, flag] of [["inquiries", "MOCK_INQUIRY"], ["wishlist", "MOCK_WISHLIST"], ["display", "MOCK_DISPLAY"], ["stories", "MOCK_STORIES"], ["recent", "MOCK_RECENT"], ["taste", "MOCK_TASTE"], ["guest", "MOCK_GUEST"], ["search", "MOCK_SEARCH"], ["homepage", "MOCK_HOME"]]) if (process.argv.some((v) => v === spec)) process.env[flag] ??= "on";
+for (const [spec, flag] of [["inquiries", "MOCK_INQUIRY"], ["wishlist", "MOCK_WISHLIST"], ["unsubscribe", "MOCK_WISHLIST"], ["display", "MOCK_DISPLAY"], ["stories", "MOCK_STORIES"], ["recent", "MOCK_RECENT"], ["taste", "MOCK_TASTE"], ["guest", "MOCK_GUEST"], ["search", "MOCK_SEARCH"], ["homepage", "MOCK_HOME"]]) if (process.argv.some((v) => v === spec)) process.env[flag] ??= "on";
 if (process.env.CI) process.env.SHOTS ??= `${out}/shots`; // 화면 사진은 결과 묶음에 함께 올라간다
 
 export default defineConfig({

@@ -9,7 +9,7 @@ import { STORIES_ENABLED } from "./stories";
 export const siteUrl = process.env.CHECKED_SITE_URL ?? "http://localhost:3001";
 
 /** 개인 화면: 로그인·가입, 내 계정, 장바구니, 주문, 주문 조회. 하위 주소도 함께 */
-export const PRIVATE_PATHS = ["/account", "/bag", "/checkout", "/login", "/join", "/find-account", "/reset-password", "/auth", "/track-order", "/recent", "/inquiry", "/search"];
+export const PRIVATE_PATHS = ["/account", "/bag", "/checkout", "/login", "/join", "/find-account", "/reset-password", "/auth", "/track-order", "/recent", "/inquiry", "/search", "/unsubscribe"];
 
 /** 상품·분류 말고 색인할 고객 쪽 */
 export const PUBLIC_PAGES = ["/", "/category", "/shipping-returns", "/customer-service", "/terms", "/privacy", ...(INQUIRY_ENABLED ? ["/faq"] : []), ...(EXHIBITIONS_ENABLED ? ["/exhibition"] : []), ...(STORIES_ENABLED ? ["/stories"] : []), ...(NOTICES_ENABLED ? ["/notices"] : [])];
