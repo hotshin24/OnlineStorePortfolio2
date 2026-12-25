@@ -232,6 +232,31 @@ public class ProductionInboundService {
         addInspected(p, dN, dD, now);
     }
 
+    // ---------------------------------------------------------------- 업체 반품 반출
+
+    /**
+     * 창고가 불량을 협력사에 내보냄: 불량을 줄이고 원장 "업체 반품" 1행을 남긴다. 키가 하나뿐이라 같은 처분 작업을 두 번 반출하지 못한다.
+     * 부르기 전에 업체 반품과 처분 작업을 잠근다. 불량이 모자라면 409 STOCK_NOT_ENOUGH
+     *
+     * @return 재고 원장 키 (VENDOR_RETURN:{처분 작업}:{현재고})
+     */
+    public String carryOutToSupplier(long disposalWorkId, long skuId, long warehouseId, int qty, LocalDateTime now) {
+        if (qty < 1) throw new IllegalArgumentException("반출 수량은 1 이상");
+        Long stockId = rows.ensure(skuId, warehouseId);
+        if (stockId == null) throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "이 창고에 그 상품의 재고가 없습니다.");
+        stocks.lockStocks(List.of(stockId));
+        ReceiptLedgerRow l = new ReceiptLedgerRow();
+        l.stockId = stockId;
+        l.stockLedgerReasonCd = "VENDOR_RETURN";
+        l.ledgerKeyVal = "VENDOR_RETURN:" + disposalWorkId + ":" + stockId;
+        l.businessDt = now.toLocalDate();
+        l.disposalWorkId = disposalWorkId;
+        l.defectiveDeltaQty = -qty;
+        mapper.insertLedger(l);
+        stock(stockId, 0, 0, -qty, false, now);
+        return l.ledgerKeyVal;
+    }
+
     // ---------------------------------------------------------------- 도우미
 
     private void addInspected(ProductionPlanRow p, int normal, int defective, LocalDateTime now) {

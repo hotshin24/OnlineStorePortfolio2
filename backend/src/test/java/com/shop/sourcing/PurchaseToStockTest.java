@@ -97,9 +97,37 @@ class PurchaseToStockTest {
             ZoneId kst = ZoneId.of("Asia/Seoul");
             return Clock.fixed(NOW.atZone(kst).toInstant(), kst);
         }
+
+        @Bean
+        Outcomes outcomes() { return new Outcomes(); }
+    }
+
+    /** 매입 쪽이 받을 알림을 적어 두기만 하는 시험용 구현 */
+    static class Outcomes implements com.shop.warehouse.service.ReceiptOutcomeHandler, com.shop.sourcing.service.SupplierOpenWork {
+        final List<String> calls = java.util.Collections.synchronizedList(new ArrayList<>());
+        RuntimeException fail;
+        String open;
+
+        @Override
+        public void received(List<Line> lines, LocalDateTime arrivedAt, LocalDateTime now) {
+            for (Line l : lines) calls.add("받음 " + l.receivedQty() + " x " + l.unitPriceAmt().stripTrailingZeros().toPlainString() + (l.replacement() ? " 대체" : ""));
+            if (fail != null) throw fail;
+        }
+
+        @Override
+        public void corrected(long reversedReceiptLineId, Line line, String reason, LocalDateTime arrivedAt, LocalDateTime now) { calls.add("정정 " + (line == null ? 0 : line.receivedQty())); }
+
+        @Override
+        public void inspectionChanged(long rootReceiptId, Map<Long, Integer> remaining, LocalDateTime now) { calls.add("남음 " + remaining.values()); }
+
+        @Override
+        public List<Item> find(long supplierVendorId) { return open == null ? List.of() : List.of(new Item("SUPPLIER_PAYMENT", open)); }
     }
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired Outcomes outcomes;
+    @Autowired com.shop.inventory.service.ProductionInboundService inbound;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
     @Autowired SupplierService suppliers;
     @Autowired PurchaseOrderService orders;
     @Autowired PurchaseOrderChangeService changes;
@@ -148,6 +176,9 @@ class PurchaseToStockTest {
 
     @AfterEach
     void restore() {
+        outcomes.calls.clear();
+        outcomes.fail = null;
+        outcomes.open = null;
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", maxSend);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
         jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxAccess);
@@ -174,6 +205,7 @@ class PurchaseToStockTest {
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
         for (String t : List.of("ORD_ORDER_ITEM", "ORD_MEMBER_ORDER_DETAIL", "ORD_ORDER_DETAIL", "ORD_ORDER")) jdbc.update("DELETE FROM " + t + " WHERE ORDER_ID > ?", maxSale);
+        jdbc.update("DELETE FROM SCM_VENDOR_RETURN WHERE SUPPLIER_VENDOR_ID > ?", maxVendor);
         jdbc.update("DELETE FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID > ?", maxPlan);
         for (String t : List.of("SCM_PURCHASE_ORDER_DOCUMENT", "SCM_PURCHASE_ORDER_CHANGE", "SCM_PURCHASE_ORDER_LINE", "SCM_PURCHASE_ORDER")) jdbc.update("DELETE FROM " + t + " WHERE PURCHASE_ORDER_ID > ?", maxOrder);
         jdbc.update("DELETE FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID > ?", maxVendor);
@@ -399,6 +431,75 @@ class PurchaseToStockTest {
     }
 
     @Test
+    @DisplayName("매입 쪽 연결: 입고·검수·정정이 끝날 때마다 같은 트랜잭션에서 알린다. 받는 쪽이 실패하면 입고도 되돌려진다. 갚을 돈이 남으면 거래를 끝내지 못한다")
+    void outcomes() {
+        long sp = supplier("LARGE");
+        String no = confirmed(sp, 100, 80);
+        long pm = plan(no, M);
+        int[] m0 = stock(M);
+        String bad = as(() -> receipts.register(ICH, List.of(pm), null, null, null));
+        as(() -> { receipts.arrive(bad, ver(bad), NOW.minusHours(1), null, null); return null; });
+        count(bad, Map.of(M, 40));
+        outcomes.fail = new IllegalStateException("매입 원장 실패");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> as(() -> receipts.complete(bad, ver(bad), null, null))).hasMessageContaining("매입 원장 실패");
+        assertThat(stock(M)).containsExactly(m0);
+        outcomes.fail = null;
+        outcomes.calls.clear();
+        as(() -> receipts.complete(bad, ver(bad), null, null));
+        as(() -> receipts.correct(bad, "잘못 셈", List.of(new Corrected(pm, 38))));
+        String in = as(() -> inspections.register(bad, null, null));
+        as(() -> { inspections.save(in, iver(in), List.of(new Checked(pm, "202611", 38, 0, null, 0, 0))); return null; });
+        as(() -> inspections.complete(in, iver(in)));
+        assertThat(outcomes.calls).containsExactly("받음 40 x 38000", "정정 38", "남음 [38]", "남음 [0]");
+        assertConsistent(no);
+
+        long idle = supplier("LARGE");
+        outcomes.open = "SP2612-0001";
+        BusinessException e = code(() -> { suppliers.changeTradeStatus(idle, sver(idle), "TERMINATED", "거래 끝", NOW.toLocalDate()); return null; }, ErrorCode.SUPPLIER_STATE_CONFLICT);
+        assertThat(e.properties().toString()).contains("SP2612-0001");
+    }
+
+    @Test
+    @DisplayName("대체 납품: 업체 반품을 승인한 뒤에만 받고, 발주 수량과 상태는 그대로다. 불량을 내보내면 원장이 줄고 같은 처분은 두 번 안 된다")
+    void replacementAndCarryOut() {
+        long sp = supplier("LARGE");
+        String no = confirmed(sp, 100, 80);
+        receive(no, Map.of(M, 100));
+        receive(no, Map.of(L, 80));
+        assertThat(status(no)).isEqualTo("RECEIVED");
+        long pm = plan(no, M);
+        String rc = jdbc.queryForObject("SELECT r.RECEIPT_NO FROM SCM_RECEIPT r JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_ID = r.RECEIPT_ID WHERE l.INBOUND_PLAN_ID = ?", String.class, pm);
+        String in = as(() -> inspections.register(rc, null, null));
+        as(() -> { inspections.save(in, iver(in), List.of(new Checked(pm, "202611", 97, 3, Map.of("STAIN", 3), 0, 0))); return null; });
+        long il = jdbc.queryForObject("SELECT MAX(RECEIPT_INSPECTION_LINE_ID) FROM SCM_RECEIPT_INSPECTION_LINE", Long.class);
+        as(() -> inspections.addPhoto(21, in, il, null, JPG));
+        as(() -> inspections.complete(in, iver(in)));
+        long ol = jdbc.queryForObject("SELECT PURCHASE_ORDER_LINE_ID FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = ?", Long.class, pm);
+
+        long rep = as(() -> tx.execute(t -> inbound.createPlans(List.of(new com.shop.inventory.service.ProductionInboundService.NewPlan(ol, M, 3)), ICH, NOW.toLocalDate().plusDays(5), WRITER, NOW).getFirst()));
+        jdbc.update("INSERT INTO SCM_VENDOR_RETURN (VENDOR_RETURN_NO, VENDOR_RETURN_STATUS_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, VENDOR_RETURN_TYPE_CD, FAULT_CD, RETURN_REASON_CN, RETURN_QTY, CURRENCY_CD,"
+                + " REPLACEMENT_INBOUND_PLAN_ID, PROCESSED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('VR2612-9001', 'DRAFT', ?, ?, 'RETURN_REPLACE', 'SUPPLIER', '오염', 3, 'KRW', ?, ?, 'ADMIN', '3')", sp, ol, rep, WRITER);
+        code(() -> receipts.register(ICH, List.of(rep), null, null, null), ErrorCode.RECEIPT_STATE_CONFLICT);
+        jdbc.update("UPDATE SCM_VENDOR_RETURN SET VENDOR_RETURN_STATUS_CD = 'APPROVED', APPROVED_BY_ADMIN_USER_ID = ?, APPROVED_AT = ? WHERE VENDOR_RETURN_NO = 'VR2612-9001'", APPROVER, NOW);
+
+        int[] m0 = stock(M);
+        as(() -> tx.execute(t -> inbound.carryOutToSupplier(999_001, M, ICH, 3, NOW)));
+        assertThat(stock(M)).containsExactly(m0[0], m0[1] - 3, m0[2]);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> as(() -> tx.execute(t -> inbound.carryOutToSupplier(999_001, M, ICH, 1, NOW)))).isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+        code(() -> tx.execute(t -> inbound.carryOutToSupplier(999_002, M, ICH, 1_000_000, NOW)), ErrorCode.STOCK_NOT_ENOUGH);
+
+        outcomes.calls.clear();
+        String r2 = as(() -> receipts.register(ICH, List.of(rep), null, null, null));
+        as(() -> { receipts.arrive(r2, ver(r2), NOW.minusHours(1), null, null); return null; });
+        count(r2, Map.of(M, 3));
+        as(() -> receipts.complete(r2, ver(r2), null, null));
+        assertThat(outcomes.calls).containsExactly("받음 3 x 38000 대체");
+        assertThat(status(no)).isEqualTo("RECEIVED");
+        assertThat(jdbc.queryForObject("SELECT RECEIVED_QTY FROM SCM_PURCHASE_ORDER_LINE WHERE PURCHASE_ORDER_LINE_ID = ?", BigDecimal.class, ol)).isEqualByComparingTo("100");
+        for (String rule : com.shop.sourcing.service.SourcingDailyCheckService.RULES) assertThat(checks.check(rule, 10, NOW.minusDays(10))).as(rule).isEmpty();
+    }
+
+    @Test
     @DisplayName("7: 받은 100장을 두 검수가 60장씩 동시에 완료하면 하나는 막힌다")
     void concurrentInspections() throws Exception {
         long sp = supplier("LARGE");
@@ -523,7 +624,7 @@ class PurchaseToStockTest {
         assertThat(s.toString()).doesNotContain("01012345678");
         ok(writer.with(post("/api/admin/suppliers/" + sp + "/contacts/unmask")), null, 400);
         assertThat(raw(writer.with(post("/api/admin/suppliers/" + sp + "/contacts/unmask")).header("X-Access-Reason", "SYSTEM_OPERATION"), null, 200).getContentAsString(StandardCharsets.UTF_8)).contains("01012345678");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ? AND SUBJECT_TYPE_CD = 'SUPPLIER' AND SUBJECT_REF_VAL = ? AND ACCESS_RESULT_CD = 'SUCCESS'", Integer.class, maxAccess, String.valueOf(sp))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ? AND SUBJECT_TYPE_CD = 'SUPPLIER' AND SUBJECT_REF_VAL = ? AND RESULT_CD = 'SUCCESS'", Integer.class, maxAccess, String.valueOf(sp))).isEqualTo(1);
         ok(writer.with(post("/api/admin/suppliers/" + sp + "/trade-status")), "{\"rowVer\": " + s.get("rowVer") + ", \"tradeStatusCd\": \"ACTIVE\", \"reason\": \"검토 마침\"}", 200);
         assertThat(((Map<?, ?>) ok(writer.with(get("/api/admin/suppliers?q=" + cd)), null, 200)).get("totalCnt")).isEqualTo(1);
 

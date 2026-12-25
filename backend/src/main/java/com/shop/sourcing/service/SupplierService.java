@@ -64,9 +64,10 @@ public class SupplierService {
     private final DataChangeLog changeLog;
     private final FieldCipher cipher;
     private final Clock clock;
+    private final List<SupplierOpenWork> openWorks;
 
     public SupplierService(SourcingMapper mapper, SourcingRowMapper rows, SystemMasterService vendors, StatusHistory statusHistory, DataChangeLog changeLog,
-                           FieldCipher cipher, Clock clock) {
+                           FieldCipher cipher, Clock clock, List<SupplierOpenWork> openWorks) {
         this.mapper = mapper;
         this.rows = rows;
         this.vendors = vendors;
@@ -74,6 +75,7 @@ public class SupplierService {
         this.changeLog = changeLog;
         this.cipher = cipher;
         this.clock = clock;
+        this.openWorks = openWorks;
     }
 
     @Transactional
@@ -134,7 +136,8 @@ public class SupplierService {
         LocalDateTime now = now();
         if ("TERMINATED".equals(statusCd)) {
             if (tradeEndDt == null || tradeEndDt.isAfter(now.toLocalDate())) throw invalid("거래 종료 일자는 오늘이나 그 전이어야 합니다.");
-            List<Map<String, Object>> open = mapper.findOpenWork(id);
+            List<Map<String, Object>> open = new ArrayList<>(mapper.findOpenWork(id));
+            for (SupplierOpenWork w : openWorks) for (SupplierOpenWork.Item i : w.find(id)) open.add(Map.of("KIND_CD", i.kindCd(), "REF_NO", i.refNo()));
             if (!open.isEmpty()) {
                 Map<String, List<Object>> byKind = new LinkedHashMap<>();
                 for (Map<String, Object> o : open) byKind.computeIfAbsent((String) o.get("KIND_CD"), k -> new ArrayList<>()).add(o.get("REF_NO"));

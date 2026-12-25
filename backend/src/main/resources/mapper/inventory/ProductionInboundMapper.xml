@@ -24,7 +24,9 @@
 
     <select id="findPlanIdsOfLines" resultType="long">
         SELECT INBOUND_PLAN_ID FROM INV_INBOUND_PLAN
-         WHERE PURCHASE_ORDER_LINE_ID IN <foreach collection="lineIds" item="id" open="(" separator="," close=")">#{id}</foreach> ORDER BY INBOUND_PLAN_ID
+         WHERE PURCHASE_ORDER_LINE_ID IN <foreach collection="lineIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND NOT EXISTS (SELECT 1 FROM SCM_VENDOR_RETURN vr WHERE vr.REPLACEMENT_INBOUND_PLAN_ID = INV_INBOUND_PLAN.INBOUND_PLAN_ID)   <!-- 대체 납품은 발주 수량에 넣지 않는다 -->
+         ORDER BY INBOUND_PLAN_ID
     </select>
 
     <update id="updatePlan">
@@ -40,10 +42,10 @@
 
     <insert id="insertLedger" useGeneratedKeys="true" keyProperty="stockLedgerId">
         INSERT INTO INV_STOCK_LEDGER (STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, INSPECTION_PENDING_DELTA_QTY, DEFECTIVE_DELTA_QTY,
-                                      RECEIPT_ID, RECEIPT_INSPECTION_ID, INBOUND_PLAN_ID, REVERSED_STOCK_LEDGER_ID, REPOSTED_FROM_STOCK_LEDGER_ID, REASON_NOTE_CN,
+                                      RECEIPT_ID, RECEIPT_INSPECTION_ID, DISPOSAL_WORK_ID, INBOUND_PLAN_ID, REVERSED_STOCK_LEDGER_ID, REPOSTED_FROM_STOCK_LEDGER_ID, REASON_NOTE_CN,
                                       CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{stockId}, #{stockLedgerReasonCd}, #{ledgerKeyVal}, #{businessDt}, #{normalDeltaQty}, #{inspectionPendingDeltaQty}, #{defectiveDeltaQty},
-                #{receiptId}, #{receiptInspectionId}, #{inboundPlanId}, #{reversedStockLedgerId}, #{repostedFromStockLedgerId}, #{reasonNoteCn},
+                #{receiptId}, #{receiptInspectionId}, #{disposalWorkId}, #{inboundPlanId}, #{reversedStockLedgerId}, #{repostedFromStockLedgerId}, #{reasonNoteCn},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
