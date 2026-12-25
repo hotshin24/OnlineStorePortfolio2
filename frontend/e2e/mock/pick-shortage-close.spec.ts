@@ -87,6 +87,7 @@ test("정책값: 까닭 없이는 저장하지 못하고, 승인 기준 값은 �
     policy(1, "BASE_DELIVERY_FEE", { applyScopeCd: "NEW_TRANSACTION" }),
     policy(2, "STOCKTAKE_APPROVAL_QTY", { adminValueEditYn: "N", editLockReasonCd: "APPROVAL_CRITERION" }),
     policy(3, "ORDER_IP_RETENTION", { adminValueEditYn: "N", editLockReasonCd: "MIGRATION_ONLY" }),
+    policy(4, "AUTO_PURCHASE_CONFIRM_DAYS", { applyScopeCd: "NEW_TRANSACTION" }), policy(5, "UNKNOWN_SCOPE", { applyScopeCd: null }),
   ] };
   await page.route("**/api/admin/codes/groups?**", (r) => json(r, [group]));
   await page.route("**/api/admin/codes/groups/ORDER_POLICY", (r) => json(r, detail));
@@ -96,8 +97,14 @@ test("정책값: 까닭 없이는 저장하지 못하고, 승인 기준 값은 �
   const row = (k: string) => page.getByRole("row").filter({ hasText: k });
   await expect(row("STOCKTAKE_APPROVAL_QTY")).toContainText("승인 기준이라 화면에서 바꿀 수 없음");
   await expect(row("ORDER_IP_RETENTION")).toContainText("화면에서 바꿀 수 없음. 배포로만");
-  await expect(page.getByRole("button", { name: "수정" })).toHaveCount(1);
-  await page.getByRole("button", { name: "수정" }).click();
+  await expect(page.getByRole("button", { name: "수정" })).toHaveCount(3);
+  for (const [k, text] of [["AUTO_PURCHASE_CONFIRM_DAYS", "새로 배송 완료되는 상품부터 적용됩니다."], ["UNKNOWN_SCOPE", "언제부터 적용되는지 확인되지 않은 값입니다."]]) {
+    await row(k).getByRole("button", { name: "수정" }).click();
+    const x = page.getByRole("dialog", { name: `정책값 ${k}` });
+    await expect(x).toContainText(text);
+    await x.getByRole("button", { name: "취소" }).click();
+  }
+  await row("BASE_DELIVERY_FEE").getByRole("button", { name: "수정" }).click();
   const d = page.getByRole("dialog", { name: "정책값 BASE_DELIVERY_FEE" });
   await expect(d.getByText("새 거래부터 적용됩니다. 이미 있는 거래는 그대로입니다.")).toBeVisible();
   await d.getByLabel(/^새 값/).fill("3500");

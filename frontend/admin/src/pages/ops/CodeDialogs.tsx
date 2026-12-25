@@ -127,7 +127,7 @@ export function PolicyDialog({ v, onClose, onDone }: { v: CodeValue; onClose: ()
         </dl>
         <Text label={`새 값 (${label(POLICY_UNIT, v.attr2Val) || "단위 없음"})`} value={value} set={setValue} max={200} required />
         {problem && value.trim() !== "" && <p className={form.small} role="status">{problem}</p>}
-        {v.applyScopeCd && <p className={form.notice}>{label(POLICY_APPLY_SCOPE, v.applyScopeCd)}</p>}
+        <p className={form.notice}>{v.codeCd === "AUTO_PURCHASE_CONFIRM_DAYS" && v.applyScopeCd === "NEW_TRANSACTION" ? "새로 배송 완료되는 상품부터 적용됩니다. 이미 배송 완료된 상품의 확정 예정일은 그대로입니다." : v.applyScopeCd ? label(POLICY_APPLY_SCOPE, v.applyScopeCd) : "언제부터 적용되는지 확인되지 않은 값입니다. 바꾸기 전에 개발 담당에게 확인하세요."}</p>
         <MemoField label="바꾸는 까닭 (필수)" value={why} onChange={setWhy} maxLength={500} />
         <p className={form.small}>바꾸기 전후 값, 담당자, 까닭, 시각이 데이터 변경 로그에 남습니다. 앱은 1분 안에 새 값을 씁니다.</p>
         {m.isError && <p className={form.alert} role="alert">{errorText(m.error)}{range}</p>}
