@@ -124,7 +124,7 @@
 
     hacds: {
       steps: 4,
-      html: (s, deck) => `<ol class="layers">${s.rows.map((r, i) => `<li class="ly${i}"><b>${t(r.who)}</b><span>${t(r.does)}${known(r.also) ? `<small>${t(r.also)}</small>` : ""}</span>${i === 1 ? `<ul>${lis(s.agents, (x) => `<p>${esc(x)}</p>`)}</ul>` : ""}</li>`).join("")}</ol>
+      html: (s, deck) => `<ol class="layers">${s.rows.map((r, i) => `<li class="ly${i}"><span>${t(r.does)}${known(r.also) ? `<small>${t(r.also)}</small>` : ""}</span>${i === 1 ? `<ul>${lis(s.agents, (x) => `<p>${esc(x)}</p>`)}</ul>` : ""}</li>`).join("")}</ol>
         <p class="hname"><b>${t(s.name)}</b><span>${t(s.full)}<br>${t(s.ko)}</span></p>${tags(s, deck)}`,
     },
 

@@ -460,8 +460,8 @@ ol, ul { list-style: none; }
 .layers > li { position: absolute; left: 0; right: 0; padding: 0 60px; display: flex; align-items: center; justify-content: space-between; clip-path: inset(0 100% 0 0); transition: clip-path .8s var(--ease); }
 .ly0, .ly3 { background: #000; color: var(--hot); } .layers .ly0 { top: 0; height: 250px; clip-path: none; } .layers .ly1 { top: 250px; height: 340px; background: var(--hot) var(--eye-net) 0 -190px / 1920px 1080px; } .layers .ly2 { top: 590px; height: 210px; background: #fff; } .layers .ly3 { top: 800px; height: 280px; padding-bottom: 86px; }
 .hacds.s1 .ly1, .hacds.s2 .ly2, .hacds.s3 .ly3 { clip-path: inset(0); }
-.layers b { font-size: 164px; font-weight: 800; letter-spacing: -.055em; line-height: 1.1; } .layers > li > span { font-size: 104px; font-weight: 700; letter-spacing: -.045em; line-height: 1.15; text-align: right; } .layers small { display: block; font-size: 46px; font-weight: 700; letter-spacing: -.03em; }
-.layers .ly1 b, .layers .ly1 > span { position: relative; z-index: 1; padding: 0 24px 14px; margin: 0 -24px 60px; background: var(--hot); }
+.layers > li > span { font-size: 92px; font-weight: 800; letter-spacing: -.05em; line-height: 1.2; white-space: nowrap; } .layers small { display: block; font-size: 46px; font-weight: 700; letter-spacing: -.03em; }
+.layers .ly1 > span { position: relative; z-index: 1; padding: 0 24px 14px; margin: 0 -24px 60px; background: var(--hot); }
 .layers ul { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); } .layers ul li { padding: 0 0 16px 60px; display: flex; align-items: flex-end; border-left: 3px solid #000; } .layers ul li:first-child { border-left: 0; } .layers ul li + li { padding-left: 36px; }
 .layers ul p { margin-left: -12px; padding: 2px 12px 8px; font-size: 40px; font-weight: 800; letter-spacing: -.03em; background: var(--hot); }
 .hname { position: absolute; right: 60px; bottom: 24px; display: flex; gap: 24px; align-items: center; color: var(--hot); font-size: 28px; line-height: 1.35; opacity: 0; transition: opacity .4s .8s; } .hname b { font-size: 56px; font-weight: 700; } .hacds.s3 .hname { opacity: 1; }
