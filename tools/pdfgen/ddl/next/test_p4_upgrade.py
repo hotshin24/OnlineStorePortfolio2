@@ -206,6 +206,13 @@ BREAK += [('실은 수량보다 많이 잃었다고 청구', JS_('lostQty', 1000
 GOOD += [('같은 손실의 관세 환급을 관세사에게 따로 청구', AGAIN(LOSS_CLAIM_TYPE_CD="'DUTY_REFUND'", COUNTERPARTY_VENDOR_ID=94)),
  ('취소한 뒤 같은 손실을 다시 청구', AGAIN(LOSS_CLAIM_STATUS_CD="'CANCELED'", CLOSED_AT="'2026-12-09 10:00:00'", CLOSE_REASON_CN="'잘못 만듦'"))]
 RQ = ST + 'ADJUSTMENT_REQUEST'
+# 1,240달러를 모두 받았는데 환율이 1,390원에서 1,440원으로 오른 경우: 원화 62,000원이 손실보다 크지만 맞는 자료 (23번). 끝의 외화 +10은 더 받은 경우
+def FULL(f, k):
+    return (CL(f"ACCEPTED_FOREIGN_AMT = {f}, RECEIVED_FOREIGN_AMT = {f}, RECEIVED_KRW_AMT = {k}, LOSS_CLAIM_STATUS_CD = 'RECEIVED', CLOSED_AT = '2026-12-20 10:00:00'") + ' ' + X(ST + 'ADJUSTMENT_LEDGER', f'FOREIGN_AMT = -{f}, ADJUSTMENT_AMT = -{k}', 'ADJUSTMENT_LEDGER_ID = 3') + ' '
+      + X(RQ, f'FOREIGN_AMT = -{f}, ADJUSTMENT_AMT = -{k}', 'ADJUSTMENT_REQUEST_ID = 3') + ' ' + X(ST + 'BANK_TRANSACTION', f'TRANSACTION_AMT = {k} - 10000', 'BANK_TRANSACTION_ID = 4'))
+GOOD.append(('환율이 올라 받은 원화가 손실보다 큰 보험금', FULL(1240, 1785600)))
+BREAK += [('손실 1,240달러보다 10달러 더 회수', FULL(1250, 1800000), 'SETTLE_LOSS_OVER_RECOVERY'), ('승인한 뒤 요청의 사유를 바꿈', X(RQ, "REASON_CN = '바꾼 사유'", 'ADJUSTMENT_REQUEST_ID = 1'), 'ADJUST_REQUEST_SAME'),
+ ('요청의 판단 일시가 원장의 승인 일시와 다름', X(RQ, "DECIDED_AT = '2026-12-31 10:00:00'", 'ADJUSTMENT_REQUEST_ID = 1'), 'ADJUST_REQUEST_SAME')]
 BREAK += [('승인된 요청은 30만 원인데 원장은 다름', X(RQ, 'ADJUSTMENT_AMT = 290000', 'ADJUSTMENT_REQUEST_ID = 1'), 'ADJUST_REQUEST_SAME'), ('원장의 승인자와 요청의 판단자가 다름', X(RQ, 'DECIDED_BY_ADMIN_USER_ID = 1', 'ADJUSTMENT_REQUEST_ID = 1'), 'ADJUST_REQUEST_SAME'),
  ('요청 없이 승인된 원장 줄', FIX(-300000), 'ADJUST_REQUEST_REQUIRED'), ('제휴 지급 완료인데 이체 번호가 다름', X(ST + 'BANK_TRANSACTION', "TRANSFER_REFERENCE_NO = 'AF2610-0009'", 'BANK_TRANSACTION_ID = 5'), 'SETTLE_AFFILIATE_PAID'),
  ('제휴 지급 완료인데 맞춘 출금이 없음', 'DELETE FROM SCM_SETTLEMENT_BANK_TRANSACTION WHERE BANK_TRANSACTION_ID = 5;', 'SETTLE_AFFILIATE_PAID')]
