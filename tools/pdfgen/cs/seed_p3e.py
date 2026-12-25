@@ -1,5 +1,5 @@
-"""V262 본인인증을 못 하는 비회원의 개인정보 요구의 기준 행: 정책값 3개와 알림 문구. 값은 cs/phase3e.py에서 읽는다. 9번 세션
-사용: python3 tools/pdfgen/cs/seed_p3e.py db/migration/V262__clm_guest_privacy_alternative_seed.sql   (번호는 파일 이름에서 읽는다)"""
+"""V302 본인인증을 못 하는 비회원의 개인정보 요구의 기준 행: 정책값 3개와 알림 문구. 값은 cs/phase3e.py에서 읽는다. 9번 세션
+사용: python3 tools/pdfgen/cs/seed_p3e.py db/migration/V302__clm_guest_privacy_alternative_seed.sql   (번호는 파일 이름에서 읽는다)"""
 import importlib.util, json, os, re, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE); sys.path.insert(0, os.path.join(R, 'ddl'))
 import codes as C

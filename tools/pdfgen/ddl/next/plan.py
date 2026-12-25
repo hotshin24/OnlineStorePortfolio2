@@ -139,10 +139,10 @@ UNITS = [
     {'file': 'V276__prm_review_reward.sql', 'basis': '리뷰 PM-408 A (사용자 승인 2026-12-25 11:26)', 'tables': [('rvw', 'PRM_REVIEW_REWARD')]},
     {'file': 'V277__code_prm_review_reward.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 고객센터의 나머지 4개. V280(기준 행: 첫 약관·처리방침, 권한, 정책값)은 손으로 쓰는 파일이라 여기에 적지 않는다
- {'file': 'V278__clm_applicant_legal_document.sql', 'basis': '고객센터 CL-221 A, CL-222 A, CL-204 A, CL-206 A (사용자 승인 2026-12-25 11:33)',
+ {'file': 'V278__clm_applicant_legal_document.sql', 'merged': True, 'basis': '고객센터 CL-221 A, CL-222 A, CL-204 A, CL-206 A (사용자 승인 2026-12-25 11:33)',
   'tables': [('cs', x) for x in ('CLM_INQUIRY_APPLICANT', 'CLM_INQUIRY_LEGAL_REQUEST', 'CLM_ANSWER_TEMPLATE', 'CLM_POLICY_DOCUMENT')],
   'changes': [('CLM_INQUIRY', '*'), ('CLM_INQUIRY_MESSAGE', '*'), ('PRM_REVIEW_MODERATION', 'RIGHTS_REQUEST_INQUIRY_ID'), ('SYS_VERIFICATION_CODE', '*'), ('MBR_EXTERNAL_IDENTITY_LOG', '*'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT'), ('SYS_NOTIFICATION_SEND', 'RECIPIENT_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT_TYPE_CD')]},
- {'file': 'V279__code_clm_applicant_legal_document.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V279__code_clm_applicant_legal_document.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 매거진·룩북, 검색 사전, 상담 평가와 상품평의 새 칸. V283(기준 행)은 손으로 쓰는 파일이라 여기에 적지 않는다
  {'file': 'V281__prm_content_dictionary_evaluation.sql', 'basis': '전시 PM-404 B, PM-419 A, 검색-임시 A, 고객센터 CL-224 A, 리뷰 PM-417 B (사용자 승인 2026-12-25 11:33, 11:57), 답글-숨김 조건부 B (12:20)',
   'tables': [('dsp', 'PRM_DISPLAY_CONTENT'), ('dsp', 'PRM_DISPLAY_CONTENT_PRODUCT'), ('dsp', 'PRM_SEARCH_DICTIONARY'), ('cs', 'CLM_INQUIRY_EVALUATION')],
@@ -174,6 +174,9 @@ UNITS = [
  {'file': 'V300__clm_guest_privacy_alternative.sql', 'basis': '고객센터 CL-229 A, CL-231 A와 조건 (사용자 승인 2026-12-25). 법률과 보안 검증 전에는 켜지 않음', 'tables': [],
   'changes': [('CLM_INQUIRY_LEGAL_REQUEST', '*'), ('SYS_VERIFICATION_CODE', '*'), ('SYS_NOTIFICATION_SEND', '*'), ('SYS_NOTIFICATION_TEMPLATE', '*')]},
  {'file': 'V301__code_clm_guest_privacy_alternative.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 회원 태그와 노출 대상, 검색어 기록. V305(기준 행)는 여기에 적지 않는다
+ {'file': 'V303__mbr_tag_search_log.sql', 'basis': '회원 C-401 A, 검색-임시 A와 조건 (사용자 승인 2026-12-25 11:33)', 'tables': [('cols', 'MBR_TAG'), ('cols', 'MBR_MEMBER_TAG'), ('dsp', 'PRM_DISPLAY_TARGET'), ('sys', 'SYS_SEARCH_KEYWORD_LOG')]},
+ {'file': 'V304__code_mbr_tag_search_log.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

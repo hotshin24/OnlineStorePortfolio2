@@ -77,3 +77,4 @@ CODES['SECTION_TYPE_CD'] = vals(('BANNER', '배너', 'Banner', 'PC·모바일 �
 CODES['BANNER_LAYOUT_CD'] = vals(('HERO', '맨 위 큰 사진', 'Hero', ''), ('IMAGE_LEFT', '사진 왼쪽, 글 오른쪽', 'Image Left', ''), ('IMAGE_RIGHT', '글 왼쪽, 사진 오른쪽', 'Image Right', ''), ('TILE', '여러 칸', 'Tile', '분류 타일, 두 칸 컬렉션'))
 CODES['AUTO_TARGET_GENDER_CD'] = list(CODES['TARGET_GENDER_CD'])
 del CODES['AUTO_SORT_METHOD_CD']
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3t.py'), encoding='utf-8').read(), 'phase3t.py', 'exec'))

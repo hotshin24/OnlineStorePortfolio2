@@ -981,3 +981,6 @@ CONFIRM = [
  ('테이블 이름', '13개 테이블 이름은 모두 후보다. `SYS_STATUS_HIST`·`SYS_RETIRED_KEY`·`SYS_PII_ARCHIVE`는 공통 결정에서 쓴 이름이다.', '전체'),
 ]
 CODE_PHASE.update({('TARGET_TABLE_NM', t): '4차' for t in ('SCM_VENDOR_RETURN', 'SCM_SUPPLIER_BANK_ACCOUNT', 'SCM_CARGO_LOSS_CLAIM')}); CODE_PHASE[('VENDOR_TYPE_CD', 'CARGO_INSURER')] = '4차'  # WC-411 A, WC-428 C, WC-453 A
+# 검색어 기록 (검색-임시 A, 2026-12-25)
+exec(compile(open(_os2.path.join(_os2.path.dirname(_os2.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))
+GROUP_NAME['SORT_METHOD_CD'] = 'SEARCH_SORT_METHOD'
