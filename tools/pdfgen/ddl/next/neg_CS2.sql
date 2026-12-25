@@ -1,4 +1,4 @@
--- 고객센터 신청인·법정 요구·답변 문구·법정 문서(V114)의 위반 사례 (확정표 7장, 17번)
+-- 고객센터 신청인·법정 요구·답변 문구·법정 문서(V278)의 위반 사례 (확정표 7장, 17번)
 -- 1 회원 본인인데 이름이 있음 [CK_CLM_INQUIRY_APPLICANT_NAME]
 UPDATE CLM_INQUIRY_APPLICANT SET APPLICANT_NM = '이하늘' WHERE INQUIRY_ID = 7;
 -- 2 비회원인데 이름이 없음 [CK_CLM_INQUIRY_APPLICANT_NAME]

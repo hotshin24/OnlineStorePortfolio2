@@ -1,4 +1,4 @@
--- V109__ord_cart.sql: 3차 테이블 1개
+-- V273__ord_cart.sql: 3차 테이블 1개
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: OC-15 B~OC-56 B, OC-251 A, OC-343 A, OC-352 A, OC-389 A (2026-12-25 11:11 승인)
 
@@ -23,7 +23,7 @@ CREATE TABLE ORD_CART (
   LAST_CART_ACTIVITY_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '마지막으로 담거나 바꾼 일시 | Last Cart Activity At | 보관 기간 계산 기준. 이 일시부터 회원 90일, 비회원 30일(정책값 ORDER_POLICY.CART_MEMBER_RETENTION·ORDER_POLICY.CART_GUEST_RETENTION, OC-123)이 지나면 정리 배치가 지운다. 열어 보기만 한 것은 넣지 않는다 (2-4 A).',
   PRICE_DROP_NOTIFIED_AT DATETIME(6) NULL COMMENT '가격 인하 알림 발송 일시 | Price Drop Notified At | "담은 상품이 할인 중이에요" 알림을 보낸 시각. 광고성 정보 수신 동의(MBR_CONSENT, 정보통신망법 50조)가 있는 회원에게만 보낸다. 비회원 행은 보내지 않는다. 발송 기록 자체는 알림 도메인에 남는다 (OC-32 B).',
   PRICE_DROP_NOTIFIED_PRICE_AMT DECIMAL(15,0) NULL COMMENT '가격 인하 알림 기준 표시 가격 | Price Drop Notified Display Price | 알림을 보낼 때의 현재 표시 가격(즉시 할인 반영). 다음 알림은 현재 표시 가격이 이 값보다 낮을 때만 보낸다. 처음 알림은 ADDED_DISPLAY_PRICE_AMT보다 낮을 때 보낸다. 옵션을 바꾸거나 같은 SKU를 다시 담으면 두 컬럼을 NULL로 돌린다 (OC-32 B, OC-37 B, OC-41 B).',
-  RESTOCK_REQUESTED_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '재입고 알림 신청 여부 | Restock Notification Requested Flag | 품절 행의 "재입고 알림 신청" 버튼 표시용. 원본은 회원 도메인 MBR_RESTOCK_NOTIFICATION_REQUEST이고 이 값은 사본이다. 장바구니나 상품 상세에서 신청하면 같은 트랜잭션에서 Y, 신청 행이 지워지면(회원 취소, 단종, 휴면 전환, 탈퇴 확정, 발송 30일 뒤, 신청 90일 뒤) 같은 처리에서 그 회원·SKU 행을 N으로 돌린다. 옵션을 바꾸면 새 SKU로 다시 계산한다. 비회원 행은 N (신청은 회원만, 비회원이 누르면 로그인 안내, OC-49 B, OC-50 A).',
+  RESTOCK_REQUESTED_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '재입고 알림 신청 여부 | Restock Notification Requested Flag | 품절 행의 "재입고 알림 신청" 버튼 표시용. 원본은 회원 도메인 MBR_PRODUCT_NOTIFICATION_REQUEST이고 이 값은 사본이다. 장바구니나 상품 상세에서 신청하면 같은 트랜잭션에서 Y, 신청 행이 지워지면(회원 취소, 단종, 휴면 전환, 탈퇴 확정, 발송 30일 뒤, 신청 90일 뒤) 같은 처리에서 그 회원·SKU 행을 N으로 돌린다. 옵션을 바꾸면 새 SKU로 다시 계산한다. 비회원 행은 N (신청은 회원만, 비회원이 누르면 로그인 안내, OC-49 B, OC-50 A).',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
   CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별 값 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
   CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
@@ -59,4 +59,5 @@ CREATE TABLE ORD_CART (
 ALTER TABLE ORD_CART ADD CONSTRAINT FK_ORD_CART_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE ORD_CART ADD CONSTRAINT FK_ORD_CART_SKU_ID FOREIGN KEY (SKU_ID) REFERENCES PRD_SKU (SKU_ID);
 ALTER TABLE ORD_CART ADD CONSTRAINT FK_ORD_CART_EXHIBITION_ID FOREIGN KEY (EXHIBITION_ID) REFERENCES PRM_EXHIBITION (EXHIBITION_ID);
+ALTER TABLE ORD_CART ADD CONSTRAINT FK_ORD_CART_AFFILIATE_ID FOREIGN KEY (AFFILIATE_ID) REFERENCES SCM_SETTLEMENT_AFFILIATE (AFFILIATE_ID);
 ALTER TABLE ORD_CART ADD CONSTRAINT FK_ORD_CART_SELECTED_MEMBER_COUPON_ID FOREIGN KEY (SELECTED_MEMBER_COUPON_ID) REFERENCES PRM_MEMBER_COUPON (MEMBER_COUPON_ID);

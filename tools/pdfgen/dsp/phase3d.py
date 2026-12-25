@@ -52,7 +52,7 @@ _put3(IT, '구역 안의 배너·상품·기획전 한 칸 (PM-63 A). 여는 곳
 _fk3(IT, 'SECTION_TYPE', 'DISPLAY_SECTION_ID, SECTION_TYPE_CD', SC, 'DISPLAY_SECTION_ID, SECTION_TYPE_CD', '(부모와 같은 유형, PM-65 B)')
 _fk3(IT, 'STYLE_COLOR', 'STYLE_ID, STYLE_COLOR_ID', 'PRD_STYLE_COLOR', 'STYLE_ID, STYLE_COLOR_ID', '(같은 스타일의 컬러만)')
 _dep = lambda n: f"REGEXP_LIKE({n}, '^[a-z0-9-]{{2,20}}$', 'c')"
-_put3(DC, '고객 메뉴 (예: 아우터 > 코트). 상품을 관리하는 분류와 따로 둔다 (PM-401 A). 상품은 여기에 저장하지 않고 편입 규칙과 예외로 목록을 열 때 고른다. 부모 번호 없이 경로로 트리를 이룬다 (PM-50 A). 처음에는 관리 분류와 같은 모양으로 채워(V192) 지금 메뉴가 그대로 보인다.',
+_put3(DC, '고객 메뉴 (예: 아우터 > 코트). 상품을 관리하는 분류와 따로 둔다 (PM-401 A). 상품은 여기에 저장하지 않고 편입 규칙과 예외로 목록을 열 때 고른다. 부모 번호 없이 경로로 트리를 이룬다 (PM-50 A). 처음에는 관리 분류와 같은 모양으로 채워(V292) 지금 메뉴가 그대로 보인다.',
  f'상품 결정 5 C, PM-50 A, PM-51 C, PM-55 A, PM-80 A, PM-401 A ({_B6})', '사용 중지가 기본이다 (PM-55 A). 논리 삭제는 규칙·예외·편성이 가리키지 않을 때만. 경로는 지우기 전에 `SYS_RETIRED_KEY`로 옮긴다', '논리 삭제 뒤 1년 (선행 4)',
  [('경로', [_o('DISPLAY_CATEGORY_ID', DC), _o('DEPTH1_CD', DC, cons='', desc='영문 소문자·숫자·하이픈 2~20자. 고객 주소의 첫 칸. 예: `outer`.'), _o('DEPTH2_CD', DC, cons=''), _o('DEPTH3_CD', DC, cons=''), _o('DISPLAY_CATEGORY_PATH_KEY_VAL', DC, desc="`CONCAT_WS('/', DEPTH1_CD, DEPTH2_CD, DEPTH3_CD)` (MY-10 A). 고객 주소 `/category/{경로}`. 옛 주소의 대문자 경로는 소문자로 바꿔 이 메뉴로 넘긴다. 지운 경로는 다시 쓰지 않는다. 예: `outer/coat`."), _o('PARENT_PATH_KEY_VAL', DC, cons='생성 컬럼 (STORED)')]),
   ('표시', [_o('DISPLAY_CATEGORY_NM', DC, desc='관리자 화면에서 쓰는 이름. 예: 코트.'), _o('DISPLAY_CATEGORY_EN_NM', DC, null='N', desc='고객 메뉴에 보이는 이름. 고객 화면이 영문이라 필수. 예: Coats.'), _o('SORT_SN', DC), _o('DEFAULT_SORT_METHOD_CD', DC, dflt="'NEW'")]),

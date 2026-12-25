@@ -1,4 +1,4 @@
--- V106__mbr_member_setting.sql: 3차 테이블 1개
+-- V270__mbr_member_setting.sql: 3차 테이블 1개
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 회원 C-326 A (사용자 승인 2026-12-25 11:01)
 
@@ -26,7 +26,8 @@ CREATE TABLE MBR_MEMBER_SETTING (
   POINT_EXPIRATION_NOTIFICATION_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '적립금 소멸 예정 알림 수신 여부 | Point Expiration Notification Reception Flag | 적립금이 사라지기 전에 안내를 받을지. 쓰기 시작: 적립금 소멸 안내를 열 때.',
   GRADE_CHANGE_NOTIFICATION_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '등급 변경 알림 수신 여부 | Grade Change Notification Reception Flag | 등급이 바뀔 때 안내를 받을지. 쓰기 시작: 등급 월 배치를 열 때.',
   PRICE_DROP_NOTIFICATION_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '찜 상품 가격 인하 알림 수신 여부 | Wishlist Price Drop Notification Reception Flag | 찜한 상품의 가격이 내리면 받을지. 광고라서 이 값과 광고 수신 동의가 둘 다 Y일 때만 보낸다 (18-2). 쓰기 시작: 찜 가격 인하 알림을 열 때.',
-  PERSONALIZATION_REJECTED_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '개인화 거부 여부 | Personalization Rejected Flag | Y면 취향 추론과 개인화 정렬에서 뺀다 (38-10-2). 쓰기 시작: 개인화 추천을 열 때.',
+  PERSONALIZATION_ENABLED_AT DATETIME(6) NULL COMMENT '개인화를 켠 일시 | Personalization Enabled At | NULL이면 꺼짐이고 처음 값이다 (IM-1572 A). 켜고 거둔 이력은 동의 기록 MBR_CONSENT(항목 PURCHASE_PERSONALIZATION)에 한 번에 한 줄씩 남고, 이 칸은 같은 트랜잭션에서 맞추는 지금 값이다 (C-407 A 조건). 켠 회원만 구매로 점수를 계산한다. 끄면 NULL로 바꾸고 같은 트랜잭션에서 계산한 점수를 지운다. 쓰기 시작: 취향 점수를 열 때.',
+  PREFERENCE_RESET_AT DATETIME(6) NULL COMMENT '취향 점수 초기화 일시 | Preference Reset At | "처음부터 다시"를 누른 마지막 때. 누를 때마다의 이력은 데이터 변경 로그에 남는다 (C-407 A 조건). 이보다 앞선 구매는 다시 켜도 계산에 넣지 않는다. 쓰기 시작: 취향 점수를 열 때.',
   HEIGHT_CM_VAL INT NULL COMMENT '키 (센티미터, 정수) | Height in Centimeters | 사이즈 추천에 쓰는 키. 체형 동의가 있을 때만 넣고, 거두면 NULL (24-7 C). 쓰기 시작: 체형 저장 기능을 열 때.',
   WEIGHT_KG_VAL INT NULL COMMENT '몸무게 (킬로그램, 정수) | Weight in Kilograms | 사이즈 추천에 쓰는 몸무게. 체형 동의가 있을 때만 넣고, 거두면 NULL. 쓰기 시작: 체형 저장 기능을 열 때.',
   BODY_REVIEW_DISCLOSURE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'RANGE' COMMENT '상품평 체형 공개 범위 코드 | Review Body Information Disclosure Code | 상품평에 체형을 어떻게 보일지 (24-8 B). 체형이 없으면 쓰이지 않는다. 쓰기 시작: 상품평에 체형을 보일 때.',
@@ -54,7 +55,6 @@ CREATE TABLE MBR_MEMBER_SETTING (
   CONSTRAINT CK_MBR_MEMBER_SETTING_POINT_EXPIRATION_NOTIFICATION_YN CHECK (POINT_EXPIRATION_NOTIFICATION_YN IN ('Y', 'N')),
   CONSTRAINT CK_MBR_MEMBER_SETTING_GRADE_CHANGE_NOTIFICATION_YN CHECK (GRADE_CHANGE_NOTIFICATION_YN IN ('Y', 'N')),
   CONSTRAINT CK_MBR_MEMBER_SETTING_PRICE_DROP_NOTIFICATION_YN CHECK (PRICE_DROP_NOTIFICATION_YN IN ('Y', 'N')),
-  CONSTRAINT CK_MBR_MEMBER_SETTING_PERSONALIZATION_REJECTED_YN CHECK (PERSONALIZATION_REJECTED_YN IN ('Y', 'N')),
   CONSTRAINT CK_MBR_MEMBER_SETTING_HEIGHT_CM_VAL CHECK (HEIGHT_CM_VAL BETWEEN 100 AND 230),
   CONSTRAINT CK_MBR_MEMBER_SETTING_WEIGHT_KG_VAL CHECK (WEIGHT_KG_VAL BETWEEN 25 AND 250),
   CONSTRAINT CK_MBR_MEMBER_SETTING_BODY_REVIEW_DISCLOSURE_CD CHECK (BODY_REVIEW_DISCLOSURE_CD IN ('PUBLIC', 'RANGE', 'PRIVATE')),
@@ -72,5 +72,6 @@ CREATE TABLE MBR_MEMBER_SETTING (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 개인 설정 (회원과 1:1) | Member Personal Settings (1:1 with Member) | 회원 1명에 1행인 개인 설정. 결제 비밀번호와 결제 기본값, 환불 계좌, 알림 수신, 체형을 둔다 (C-168 C, C-326 A). 표는 한 번에 만들지만 기능을 열기 전의 칸은 NULL이나 정해진 기본값만 두고, 칸마다 쓰기 시작하는 때를 설명에 적었다. 카드번호와 인증정보 원문은 두지 않는다. 가입할 때 함께 만들고 탈퇴가 확정되면 지운다. 읽는 쪽은 행이 없으면 만들고 읽는다.';
 
 -- FK (자식과 부모가 이 파일에서 모두 갖춰진 것)
+ALTER TABLE PRM_REVIEW_MODERATION ADD CONSTRAINT FK_PRM_REVIEW_MODERATION_RIGHTS_REQUEST_INQUIRY_ID FOREIGN KEY (RIGHTS_REQUEST_INQUIRY_ID) REFERENCES CLM_INQUIRY (INQUIRY_ID);
 ALTER TABLE MBR_MEMBER_SETTING ADD CONSTRAINT FK_MBR_MEMBER_SETTING_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
 ALTER TABLE MBR_MEMBER_SETTING ADD CONSTRAINT FK_MBR_MEMBER_SETTING_LAST_SAVED_PAYMENT_METHOD_ID FOREIGN KEY (LAST_SAVED_PAYMENT_METHOD_ID) REFERENCES MBR_SAVED_PAYMENT_METHOD (SAVED_PAYMENT_METHOD_ID) ON DELETE SET NULL;

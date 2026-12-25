@@ -1,16 +1,16 @@
-"""V192 메인 편성과 전시 메뉴의 기준 행. 9번 세션
-사용: python3 tools/pdfgen/dsp/seed_p3d.py db/migration/V192__prm_main_menu_seed.sql"""
+"""V292 메인 편성과 전시 메뉴의 기준 행. 9번 세션
+사용: python3 tools/pdfgen/dsp/seed_p3d.py db/migration/V292__prm_main_menu_seed.sql"""
 import importlib.util, json, os, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE); sys.path.insert(0, os.path.join(R, 'ddl'))
 import codes as C
 W = tempfile.mkdtemp(); C.generators(W)
 S = next(json.load(open(os.path.join(d, 'code_ids_sys.json'), encoding='utf-8'))['groups'] for d, _s, fs in os.walk(W) if 'code_ids_sys.json' in fs)['STATUS_HIST_TARGET']
-V = 'FLYWAY:V192'; q = lambda x: 'NULL' if x is None else str(x) if isinstance(x, int) else "'" + x.replace("'", "''") + "'"
+V = 'FLYWAY:V292'; q = lambda x: 'NULL' if x is None else str(x) if isinstance(x, int) else "'" + x.replace("'", "''") + "'"
 row = lambda *a: '(' + ', '.join(map(q, a)) + ", 'SYSTEM', '" + V + "')"
 M1, M2 = ('PRM_DISPLAY_PAGE', '메인 화면', 305), ('PRM_DISPLAY_CATEGORY', '고객 메뉴', 306)
 PM = [(195 + i, m[0], a, m[1], m[2]) for i, (m, a) in enumerate([(M1, 'READ'), (M1, 'WRITE'), (M1, 'APPROVE'), (M2, 'READ'), (M2, 'WRITE')])]
 D = lambda c: f"LOWER(REPLACE({c}, '_', '-'))"
-o = ['-- V192__prm_main_menu_seed.sql: 상태 이력 대상 1개, 메뉴 2개와 권한 5개, 지금 관리 분류와 같은 모양의 고객 메뉴와 조건', '-- tools/pdfgen/dsp/seed_p3d.py가 만든다. 손으로 고치지 않는다.',
+o = ['-- V292__prm_main_menu_seed.sql: 상태 이력 대상 1개, 메뉴 2개와 권한 5개, 지금 관리 분류와 같은 모양의 고객 메뉴와 조건', '-- tools/pdfgen/dsp/seed_p3d.py가 만든다. 손으로 고치지 않는다.',
  '-- 근거: PM-199 A, PM-401 A (사용자 승인 2026-12-25 11:33). 공개·종료는 V104의 작업 PRM_DISPLAY_PUBLISH가 함께 한다. 메인 화면의 첫 판은 넣지 않는다: 판이 없으면 고객 앱의 설정값이 보인다', '', 'SET NAMES utf8mb4;', '',
  'INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
  + row(S['codes']['PRM_DISPLAY_PAGE'], S['gid'], 'STATUS_HIST_TARGET', 'PRM_DISPLAY_PAGE', '메인 편성 판', 'Display Page', '전시 상태 DISPLAY_STATUS_CD (전시 PM-199 A). 보관: 원래 행과 같이 지운다', 146, 'Y', None, None, None, None, None) + ';', '',

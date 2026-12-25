@@ -1,4 +1,4 @@
--- V116__clm_applicant_legal_document_seed.sql: 비회원 문의와 개인정보 요구의 정책값 6개, 신규 회원 기준 1개, 문의 유형 2개를 엶, 메뉴 2개와 권한 8개, 알림 문구 7개, 첫 약관과 처리방침
+-- V280__clm_applicant_legal_document_seed.sql: 비회원 문의와 개인정보 요구의 정책값 6개, 신규 회원 기준 1개, 문의 유형 2개를 엶, 메뉴 2개와 권한 8개, 알림 문구 7개, 첫 약관과 처리방침
 -- tools/pdfgen/cs/seed_p3b.py가 만든다. 손으로 고치지 않는다.
 -- 근거: CL-221 A, CL-222 A, CL-204 A, CL-206 A (사용자 승인 2026-12-25 11:33), 정책값 5개 (12:08).
 
@@ -6,62 +6,62 @@ SET NAMES utf8mb4;
 
 -- 정책값
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(103577, 1754, 'INQUIRY_POLICY', 'PRIVACY_REQUEST_LEGAL_DAYS', '개인정보 요구 법정 처리 기한', 'Privacy Request Legal Days', '접수한 날부터 세는 달력일 (개인정보 보호법 시행령 41조 5항 등). 고객의 답을 기다려도 멈추지 않는다 (CL-82 A, CL-222 A).', 70, 'Y', '10', 'DAY', 'INTEGER', '1', '10', 'SYSTEM', 'FLYWAY:V116'),
-(103605, 1754, 'INQUIRY_POLICY', 'GUEST_VERIFICATION_VALID_PERIOD', '비회원 인증번호 유효 시간', 'Guest Verification Valid Period', '보낼 때 만료 시각을 행에 적는다. 값을 바꿔도 이미 보낸 번호는 그대로 (CL-221 A, 사용자 승인 2026-12-25 12:08).', 80, 'Y', '3', 'MINUTE', 'INTEGER', '1', '10', 'SYSTEM', 'FLYWAY:V116'),
-(103606, 1754, 'INQUIRY_POLICY', 'GUEST_VERIFICATION_ATTEMPT_LIMIT', '비회원 인증 실패 한도', 'Guest Verification Attempt Limit', '인증번호를 틀릴 수 있는 횟수. 다시 받아도 이어서 센다 (CL-221 A, 사용자 승인 2026-12-25 12:08).', 90, 'Y', '5', 'COUNT', 'INTEGER', '3', '10', 'SYSTEM', 'FLYWAY:V116'),
-(103607, 1754, 'INQUIRY_POLICY', 'GUEST_LOOKUP_LOCK_PERIOD', '비회원 다시 보기 잠금 시간', 'Guest Lookup Lock Period', '한도만큼 틀리면 잠그고, 지나면 저절로 풀린다. 문의와 휴대폰 번호에 걸리고, 주인은 본인인증으로 바로 연다 (CL-227 수정 A) (CL-221 A, 사용자 승인 2026-12-25 12:08).', 100, 'Y', '30', 'MINUTE', 'INTEGER', '5', '1440', 'SYSTEM', 'FLYWAY:V116'),
-(103608, 1754, 'INQUIRY_POLICY', 'GUEST_ACCESS_VALID_PERIOD', '비회원 확인 뒤 볼 수 있는 시간', 'Guest Access Valid Period', '확인한 그 문의 하나만. 끝나는 때를 쿠키에 적어 값을 바꿔도 이미 연 화면은 그대로 (CL-221 A, 사용자 승인 2026-12-25 12:08).', 110, 'Y', '30', 'MINUTE', 'INTEGER', '5', '120', 'SYSTEM', 'FLYWAY:V116'),
-(103609, 1754, 'INQUIRY_POLICY', 'GUEST_INQUIRY_DAILY_LIMIT', '비회원 하루 문의 한도', 'Guest Inquiry Daily Limit', '휴대폰 번호 하나가 하루에 낼 수 있는 문의 (CL-221 A, 사용자 승인 2026-12-25 12:08).', 120, 'Y', '5', 'PIECE', 'INTEGER', '1', '50', 'SYSTEM', 'FLYWAY:V116'),
-(103282, 1715, 'DISPLAY_POLICY', 'NEW_MEMBER_DAYS', '신규 회원 노출 기준 일수', 'New Member Audience Days', '노출 대상 신규 회원 = 가입 뒤 이 일수 안. 값을 바꾸면 이미 가입한 회원에게도 새 기준으로 보인다 (PM-77 A, 사용자 승인 2026-12-25 12:08).', 20, 'Y', '30', 'DAY', 'INTEGER', '1', '365', 'SYSTEM', 'FLYWAY:V116');
+(103577, 1754, 'INQUIRY_POLICY', 'PRIVACY_REQUEST_LEGAL_DAYS', '개인정보 요구 법정 처리 기한', 'Privacy Request Legal Days', '접수한 날부터 세는 달력일 (개인정보 보호법 시행령 41조 5항 등). 고객의 답을 기다려도 멈추지 않는다 (CL-82 A, CL-222 A).', 70, 'Y', '10', 'DAY', 'INTEGER', '1', '10', 'SYSTEM', 'FLYWAY:V280'),
+(103605, 1754, 'INQUIRY_POLICY', 'GUEST_VERIFICATION_VALID_PERIOD', '비회원 인증번호 유효 시간', 'Guest Verification Valid Period', '보낼 때 만료 시각을 행에 적는다. 값을 바꿔도 이미 보낸 번호는 그대로 (CL-221 A, 사용자 승인 2026-12-25 12:08).', 80, 'Y', '3', 'MINUTE', 'INTEGER', '1', '10', 'SYSTEM', 'FLYWAY:V280'),
+(103606, 1754, 'INQUIRY_POLICY', 'GUEST_VERIFICATION_ATTEMPT_LIMIT', '비회원 인증 실패 한도', 'Guest Verification Attempt Limit', '인증번호를 틀릴 수 있는 횟수. 다시 받아도 이어서 센다 (CL-221 A, 사용자 승인 2026-12-25 12:08).', 90, 'Y', '5', 'COUNT', 'INTEGER', '3', '10', 'SYSTEM', 'FLYWAY:V280'),
+(103607, 1754, 'INQUIRY_POLICY', 'GUEST_LOOKUP_LOCK_PERIOD', '비회원 다시 보기 잠금 시간', 'Guest Lookup Lock Period', '한도만큼 틀리면 잠그고, 지나면 저절로 풀린다. 문의와 휴대폰 번호에 걸리고, 주인은 본인인증으로 바로 연다 (CL-227 수정 A) (CL-221 A, 사용자 승인 2026-12-25 12:08).', 100, 'Y', '30', 'MINUTE', 'INTEGER', '5', '1440', 'SYSTEM', 'FLYWAY:V280'),
+(103608, 1754, 'INQUIRY_POLICY', 'GUEST_ACCESS_VALID_PERIOD', '비회원 확인 뒤 볼 수 있는 시간', 'Guest Access Valid Period', '확인한 그 문의 하나만. 끝나는 때를 쿠키에 적어 값을 바꿔도 이미 연 화면은 그대로 (CL-221 A, 사용자 승인 2026-12-25 12:08).', 110, 'Y', '30', 'MINUTE', 'INTEGER', '5', '120', 'SYSTEM', 'FLYWAY:V280'),
+(103609, 1754, 'INQUIRY_POLICY', 'GUEST_INQUIRY_DAILY_LIMIT', '비회원 하루 문의 한도', 'Guest Inquiry Daily Limit', '휴대폰 번호 하나가 하루에 낼 수 있는 문의 (CL-221 A, 사용자 승인 2026-12-25 12:08).', 120, 'Y', '5', 'PIECE', 'INTEGER', '1', '50', 'SYSTEM', 'FLYWAY:V280'),
+(103282, 1715, 'DISPLAY_POLICY', 'NEW_MEMBER_DAYS', '신규 회원 노출 기준 일수', 'New Member Audience Days', '노출 대상 신규 회원 = 가입 뒤 이 일수 안. 값을 바꾸면 이미 가입한 회원에게도 새 기준으로 보인다 (PM-77 A, 사용자 승인 2026-12-25 12:08).', 20, 'Y', '30', 'DAY', 'INTEGER', '1', '365', 'SYSTEM', 'FLYWAY:V280');
 
 -- 개인정보 요구와 권리침해 요청을 고객 화면에 보인다 (CL-222 A)
-UPDATE SYS_CODE SET ATTR4_VAL = 'Y', CODE_DESC = '중분류. 법정 요구 행을 함께 만든다 (CL-222 A)', UPDATED_BY_TYPE_CD = 'SYSTEM', UPDATED_BY = 'FLYWAY:V116', UPDATED_AT = NOW(6) WHERE CODE_GROUP_CD = 'INQUIRY_TYPE' AND CODE_CD IN ('PRIVACY_REQUEST', 'RIGHTS_INFRINGEMENT');
-UPDATE SYS_CODE SET ATTR4_VAL = 'Y', UPDATED_BY_TYPE_CD = 'SYSTEM', UPDATED_BY = 'FLYWAY:V116', UPDATED_AT = NOW(6) WHERE CODE_GROUP_CD = 'INQUIRY_TYPE' AND CODE_CD = 'PRIVACY_RIGHTS';
+UPDATE SYS_CODE SET ATTR4_VAL = 'Y', CODE_DESC = '중분류. 법정 요구 행을 함께 만든다 (CL-222 A)', UPDATED_BY_TYPE_CD = 'SYSTEM', UPDATED_BY = 'FLYWAY:V280', UPDATED_AT = NOW(6) WHERE CODE_GROUP_CD = 'INQUIRY_TYPE' AND CODE_CD IN ('PRIVACY_REQUEST', 'RIGHTS_INFRINGEMENT');
+UPDATE SYS_CODE SET ATTR4_VAL = 'Y', UPDATED_BY_TYPE_CD = 'SYSTEM', UPDATED_BY = 'FLYWAY:V280', UPDATED_AT = NOW(6) WHERE CODE_GROUP_CD = 'INQUIRY_TYPE' AND CODE_CD = 'PRIVACY_RIGHTS';
 
 -- 메뉴와 권한. 문의 APPROVE = 법정 요구의 결과를 정함(상담원 혼자 전화로 승인하지 못하게 나눔, CL-222 A 조건). 문구와 약관의 APPROVE는 쓴 사람이 아닌 관리자
 INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(181, 'CLM_INQUIRY', 'APPROVE', '1:1 문의', 280, 'Y', 'N', 'SYSTEM', 'FLYWAY:V116'),
-(182, 'CLM_INQUIRY', 'PII_UNMASK', '1:1 문의', 280, 'Y', 'N', 'SYSTEM', 'FLYWAY:V116'),
-(183, 'CLM_ANSWER_TEMPLATE', 'READ', '답변 문구', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V116'),
-(184, 'CLM_ANSWER_TEMPLATE', 'WRITE', '답변 문구', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V116'),
-(185, 'CLM_ANSWER_TEMPLATE', 'APPROVE', '답변 문구', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V116'),
-(186, 'CLM_POLICY_DOCUMENT', 'READ', '약관·처리방침', 320, 'Y', 'N', 'SYSTEM', 'FLYWAY:V116'),
-(187, 'CLM_POLICY_DOCUMENT', 'WRITE', '약관·처리방침', 320, 'Y', 'N', 'SYSTEM', 'FLYWAY:V116'),
-(188, 'CLM_POLICY_DOCUMENT', 'APPROVE', '약관·처리방침', 320, 'Y', 'N', 'SYSTEM', 'FLYWAY:V116');
+(181, 'CLM_INQUIRY', 'APPROVE', '1:1 문의', 280, 'Y', 'N', 'SYSTEM', 'FLYWAY:V280'),
+(182, 'CLM_INQUIRY', 'PII_UNMASK', '1:1 문의', 280, 'Y', 'N', 'SYSTEM', 'FLYWAY:V280'),
+(183, 'CLM_ANSWER_TEMPLATE', 'READ', '답변 문구', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V280'),
+(184, 'CLM_ANSWER_TEMPLATE', 'WRITE', '답변 문구', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V280'),
+(185, 'CLM_ANSWER_TEMPLATE', 'APPROVE', '답변 문구', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V280'),
+(186, 'CLM_POLICY_DOCUMENT', 'READ', '약관·처리방침', 320, 'Y', 'N', 'SYSTEM', 'FLYWAY:V280'),
+(187, 'CLM_POLICY_DOCUMENT', 'WRITE', '약관·처리방침', 320, 'Y', 'N', 'SYSTEM', 'FLYWAY:V280'),
+(188, 'CLM_POLICY_DOCUMENT', 'APPROVE', '약관·처리방침', 320, 'Y', 'N', 'SYSTEM', 'FLYWAY:V280');
 -- 역할: 1 최고 관리자 / 7 고객 응대 / 8 개인정보 보호 담당
 INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(1, 181, 'SYSTEM', 'FLYWAY:V116'),
-(1, 182, 'SYSTEM', 'FLYWAY:V116'),
-(1, 183, 'SYSTEM', 'FLYWAY:V116'),
-(1, 184, 'SYSTEM', 'FLYWAY:V116'),
-(1, 185, 'SYSTEM', 'FLYWAY:V116'),
-(1, 186, 'SYSTEM', 'FLYWAY:V116'),
-(1, 187, 'SYSTEM', 'FLYWAY:V116'),
-(1, 188, 'SYSTEM', 'FLYWAY:V116'),
-(7, 182, 'SYSTEM', 'FLYWAY:V116'),
-(7, 183, 'SYSTEM', 'FLYWAY:V116'),
-(7, 184, 'SYSTEM', 'FLYWAY:V116'),
-(8, 113, 'SYSTEM', 'FLYWAY:V116'),
-(8, 114, 'SYSTEM', 'FLYWAY:V116'),
-(8, 181, 'SYSTEM', 'FLYWAY:V116'),
-(8, 182, 'SYSTEM', 'FLYWAY:V116'),
-(8, 186, 'SYSTEM', 'FLYWAY:V116'),
-(8, 187, 'SYSTEM', 'FLYWAY:V116');
+(1, 181, 'SYSTEM', 'FLYWAY:V280'),
+(1, 182, 'SYSTEM', 'FLYWAY:V280'),
+(1, 183, 'SYSTEM', 'FLYWAY:V280'),
+(1, 184, 'SYSTEM', 'FLYWAY:V280'),
+(1, 185, 'SYSTEM', 'FLYWAY:V280'),
+(1, 186, 'SYSTEM', 'FLYWAY:V280'),
+(1, 187, 'SYSTEM', 'FLYWAY:V280'),
+(1, 188, 'SYSTEM', 'FLYWAY:V280'),
+(7, 182, 'SYSTEM', 'FLYWAY:V280'),
+(7, 183, 'SYSTEM', 'FLYWAY:V280'),
+(7, 184, 'SYSTEM', 'FLYWAY:V280'),
+(8, 113, 'SYSTEM', 'FLYWAY:V280'),
+(8, 114, 'SYSTEM', 'FLYWAY:V280'),
+(8, 181, 'SYSTEM', 'FLYWAY:V280'),
+(8, 182, 'SYSTEM', 'FLYWAY:V280'),
+(8, 186, 'SYSTEM', 'FLYWAY:V280'),
+(8, 187, 'SYSTEM', 'FLYWAY:V280');
 
 -- 알림 문구. 답변의 내용은 넣지 않는다. 답변 문자는 비회원도 읽을 수 있게 버전 2로 바꾼다(버전 1은 끝냄). 실제 발송은 별도 승인 전까지 하지 않는다
-UPDATE SYS_NOTIFICATION_TEMPLATE SET USE_END_AT = '2026-12-25 12:00:00', UPDATED_BY_TYPE_CD = 'SYSTEM', UPDATED_BY = 'FLYWAY:V116', UPDATED_AT = NOW(6) WHERE NOTIFICATION_TYPE_CD = 'CLM_INQUIRY_ANSWERED' AND NOTIFICATION_CHANNEL_CD = 'LMS' AND TEMPLATE_VER = 1;
+UPDATE SYS_NOTIFICATION_TEMPLATE SET USE_END_AT = '2026-12-25 12:00:00', UPDATED_BY_TYPE_CD = 'SYSTEM', UPDATED_BY = 'FLYWAY:V280', UPDATED_AT = NOW(6) WHERE NOTIFICATION_TYPE_CD = 'CLM_INQUIRY_ANSWERED' AND NOTIFICATION_CHANNEL_CD = 'LMS' AND TEMPLATE_VER = 1;
 INSERT INTO SYS_NOTIFICATION_TEMPLATE (NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VER, TEMPLATE_APPROVAL_STATUS_CD, APPROVED_AT, USE_START_AT, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD, TITLE_CN, BODY_CN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(181, 'CLM_INQUIRY_ANSWERED', 'LMS', 2, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', 5, 'lms_inquiry_answered_v2', '[예시몰] 문의 답변 안내', '[예시몰] 문의하신 내용에 답변이 등록되었습니다. 문의 번호: #{문의번호}. 회원은 내 계정에서, 비회원은 비회원 문의 조회에서 문의 번호와 휴대폰 번호로 확인해 주세요.', 'SYSTEM', 'FLYWAY:V116'),
-(182, 'CLM_INQUIRY_ANSWERED', 'EMAIL', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', NULL, NULL, '[예시몰] 문의 답변 안내', '<p>[예시몰] 문의하신 내용에 답변이 등록되었습니다.</p><p>문의 번호: #{문의번호}.</p><p>회원은 내 계정에서, 비회원은 비회원 문의 조회에서 문의 번호와 휴대폰 번호로 확인해 주세요.</p>', 'SYSTEM', 'FLYWAY:V116'),
-(183, 'CLM_PRIVACY_REQUEST_RESULT', 'ALIMTALK', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', 5, 'privacy_result_v1', NULL, '[예시몰] 요청하신 개인정보 #{요구종류}의 처리 결과를 알려 드립니다. 문의 번호: #{문의번호}. 결과: #{처리결과}. #{사유}이의가 있으시면 같은 문의에서 이의를 제기하실 수 있습니다. 문의처: #{문의처}', 'SYSTEM', 'FLYWAY:V116'),
-(184, 'CLM_PRIVACY_REQUEST_RESULT', 'LMS', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', 5, 'lms_privacy_result_v1', '[예시몰] 개인정보 요구 처리 결과', '[예시몰] 요청하신 개인정보 #{요구종류}의 처리 결과를 알려 드립니다. 문의 번호: #{문의번호}. 결과: #{처리결과}. #{사유}이의가 있으시면 같은 문의에서 이의를 제기하실 수 있습니다. 문의처: #{문의처}', 'SYSTEM', 'FLYWAY:V116'),
-(185, 'CLM_PRIVACY_REQUEST_RESULT', 'EMAIL', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', NULL, NULL, '[예시몰] 개인정보 요구 처리 결과', '<p>[예시몰] 요청하신 개인정보 #{요구종류}의 처리 결과를 알려 드립니다.</p><p>문의 번호: #{문의번호}.</p><p>결과: #{처리결과}.</p><p>#{사유}이의가 있으시면 같은 문의에서 이의를 제기하실 수 있습니다.</p><p>문의처: #{문의처}</p>', 'SYSTEM', 'FLYWAY:V116'),
-(186, 'CLM_RIGHTS_ACTION_NOTICE', 'LMS', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', 5, 'lms_rights_action_v1', '[예시몰] 권리침해 요청 처리 결과', '[예시몰] 권리침해 요청의 처리 결과를 알려 드립니다. 문의 번호: #{문의번호}. 결과: #{처리결과}. #{사유}문의처: #{문의처}', 'SYSTEM', 'FLYWAY:V116'),
-(187, 'CLM_RIGHTS_ACTION_NOTICE', 'EMAIL', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', NULL, NULL, '[예시몰] 권리침해 요청 처리 결과', '<p>[예시몰] 권리침해 요청의 처리 결과를 알려 드립니다.</p><p>문의 번호: #{문의번호}.</p><p>결과: #{처리결과}.</p><p>#{사유}문의처: #{문의처}</p>', 'SYSTEM', 'FLYWAY:V116');
+(181, 'CLM_INQUIRY_ANSWERED', 'LMS', 2, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', 5, 'lms_inquiry_answered_v2', '[예시몰] 문의 답변 안내', '[예시몰] 문의하신 내용에 답변이 등록되었습니다. 문의 번호: #{문의번호}. 회원은 내 계정에서, 비회원은 비회원 문의 조회에서 문의 번호와 휴대폰 번호로 확인해 주세요.', 'SYSTEM', 'FLYWAY:V280'),
+(182, 'CLM_INQUIRY_ANSWERED', 'EMAIL', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', NULL, NULL, '[예시몰] 문의 답변 안내', '<p>[예시몰] 문의하신 내용에 답변이 등록되었습니다.</p><p>문의 번호: #{문의번호}.</p><p>회원은 내 계정에서, 비회원은 비회원 문의 조회에서 문의 번호와 휴대폰 번호로 확인해 주세요.</p>', 'SYSTEM', 'FLYWAY:V280'),
+(183, 'CLM_PRIVACY_REQUEST_RESULT', 'ALIMTALK', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', 5, 'privacy_result_v1', NULL, '[예시몰] 요청하신 개인정보 #{요구종류}의 처리 결과를 알려 드립니다. 문의 번호: #{문의번호}. 결과: #{처리결과}. #{사유}이의가 있으시면 같은 문의에서 이의를 제기하실 수 있습니다. 문의처: #{문의처}', 'SYSTEM', 'FLYWAY:V280'),
+(184, 'CLM_PRIVACY_REQUEST_RESULT', 'LMS', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', 5, 'lms_privacy_result_v1', '[예시몰] 개인정보 요구 처리 결과', '[예시몰] 요청하신 개인정보 #{요구종류}의 처리 결과를 알려 드립니다. 문의 번호: #{문의번호}. 결과: #{처리결과}. #{사유}이의가 있으시면 같은 문의에서 이의를 제기하실 수 있습니다. 문의처: #{문의처}', 'SYSTEM', 'FLYWAY:V280'),
+(185, 'CLM_PRIVACY_REQUEST_RESULT', 'EMAIL', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', NULL, NULL, '[예시몰] 개인정보 요구 처리 결과', '<p>[예시몰] 요청하신 개인정보 #{요구종류}의 처리 결과를 알려 드립니다.</p><p>문의 번호: #{문의번호}.</p><p>결과: #{처리결과}.</p><p>#{사유}이의가 있으시면 같은 문의에서 이의를 제기하실 수 있습니다.</p><p>문의처: #{문의처}</p>', 'SYSTEM', 'FLYWAY:V280'),
+(186, 'CLM_RIGHTS_ACTION_NOTICE', 'LMS', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', 5, 'lms_rights_action_v1', '[예시몰] 권리침해 요청 처리 결과', '[예시몰] 권리침해 요청의 처리 결과를 알려 드립니다. 문의 번호: #{문의번호}. 결과: #{처리결과}. #{사유}문의처: #{문의처}', 'SYSTEM', 'FLYWAY:V280'),
+(187, 'CLM_RIGHTS_ACTION_NOTICE', 'EMAIL', 1, 'APPROVED', '2026-12-25 12:00:00', '2026-12-25 12:00:00', NULL, NULL, '[예시몰] 권리침해 요청 처리 결과', '<p>[예시몰] 권리침해 요청의 처리 결과를 알려 드립니다.</p><p>문의 번호: #{문의번호}.</p><p>결과: #{처리결과}.</p><p>#{사유}문의처: #{문의처}</p>', 'SYSTEM', 'FLYWAY:V280');
 
 -- 첫 약관과 처리방침 (CL-206 A). 고객 앱의 정적 쪽에 있던 글을 옮긴 것이라 작성·검수 관리자가 없다. 공지 일수 0은 "공지가 필요 없었다"가 아니라 "기록이 없다"는 뜻으로 변경 요지에 적는다
 INSERT INTO CLM_POLICY_DOCUMENT (DOCUMENT_KIND_CD, DOCUMENT_VER, DOCUMENT_BODY_CN, DOCUMENT_BODY_HASH, CHANGE_SUMMARY_DESC, REVIEW_STATUS_CD, REVIEWED_AT, PUBLISHED_AT, REQUIRED_NOTICE_DAY_CNT, EFFECTIVE_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY)
-SELECT k, '2026-12-01', b, UNHEX(SHA2(b, 256)), '고객 앱에 있던 첫 버전을 옮김. 그때의 공지 기록은 없음', 'APPROVED', '2026-12-01', '2026-12-01', 0, '2026-12-01', 0, 'SYSTEM', 'FLYWAY:V116' FROM (
+SELECT k, '2026-12-01', b, UNHEX(SHA2(b, 256)), '고객 앱에 있던 첫 버전을 옮김. 그때의 공지 기록은 없음', 'APPROVED', '2026-12-01', '2026-12-01', 0, '2026-12-01', 0, 'SYSTEM', 'FLYWAY:V280' FROM (
   SELECT 'TERMS_OF_SERVICE' AS k, '<section><h2>Introduction</h2><p>These terms and conditions (together with the information on the “Customer Service” pages of the website and any other documents referred to in these terms and conditions) (Terms and Conditions) set out the legal terms that apply to your use of the MONOWAVE online store (Website or Site) and to any purchase you make on it.</p><p>Please read them carefully before you create an account or place an order.</p></section>
 <section><h2>Who we are</h2><p>The Site is operated by MONOWAVE Co., Ltd., whose registered office is at 123 Teheran-ro, Gangnam-gu, Seoul, Korea (MONOWAVE, we, us and our). Our business registration number and mail-order registration number are shown at the bottom of every page.</p><p>By using our Site, you confirm that you accept these terms of use and that you agree to comply with them.</p><p>If you do not agree to these terms, you must not use our Site.</p><p>You should print or save a copy of these terms and conditions for future reference.</p></section>
 <section><h2>There are other terms that may apply to you</h2><p>These Terms and Conditions refer to the following additional pages, which also apply to your use of our Site:</p><ul><li>Our <a href="/privacy">Privacy &amp; Cookies Policy</a>, which explains how we handle your personal data and how we use cookies.</li><li>Our <a href="/shipping-returns">Shipping &amp; Returns</a> page, which sets out delivery fees, cancellations and returns.</li></ul><p>If you purchase goods from our Site, the sections on orders, payment, delivery, cancellation and purchase confirmation below will also apply to the sale.</p></section>

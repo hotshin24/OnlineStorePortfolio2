@@ -1,4 +1,4 @@
--- V184__prd_media_usage.sql: 3차 테이블 1개
+-- V284__prd_media_usage.sql: 3차 테이블 1개
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 상품 PC-405 A (사용자 승인 2026-12-25 11:57), IM-1420 A와 조건 7 (13:03)
 

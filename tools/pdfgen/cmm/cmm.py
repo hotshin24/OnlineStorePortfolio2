@@ -138,8 +138,8 @@ add('BOTTOM_SIZE','하의 사이즈','Bottom Size','`MBR_MEMBER_SETTING.USUAL_BO
 add('WAIST_SIZE','허리 사이즈 (인치)','Waist Size (Inch)','`MBR_MEMBER_SETTING.USUAL_WAIST_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 WAIST_SIZE)','N',['인치 값','회원 선택 가능 여부','고객 표시 표기'],[(f'W{n}',f'{n}인치',f'{n} Inch','' if n<=40 else '상품 전용 (R-7 C)',[str(n),'Y' if n<=40 else 'N',str(n)]) for n in range(24,45)],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C, 컬럼 검토 C-252 A·C-278 C')
 add('SHOE_SIZE','신발 사이즈 (mm)','Shoe Size (Millimeter)','`MBR_MEMBER_SETTING.USUAL_SHOE_SIZE_CD`, 상품 `PRD_SKU.SIZE_CD` 등 (사이즈 체계 SHOE_SIZE)','N',['mm 값','회원 선택 가능 여부','고객 표시 표기'],[(f'S{n}',f'{n}mm',f'{n} mm','' if 220<=n<=300 else '상품 전용 (R-7 C)',[str(n),'Y' if 220<=n<=300 else 'N',str(n)]) for n in range(210,311,5)],'24-9-3, 상품 컬럼 검토 PC-14 A, R-7 C, 컬럼 검토 C-252 A·C-278 C')
 add('PREFERENCE_DIMENSION','취향 차원','Preference Dimension','`MBR_PREFERENCE.PREFERENCE_DIMENSION_CD`','Y',['대상 코드 그룹'],
-    [('CATEGORY','카테고리','Category','`CATEGORY_ID` 사용',['']),('STYLE_MOOD','스타일 무드','Style Mood','',['STYLE_MOOD']),('FIT','핏','Fit','',['FIT']),('PRICE_RANGE','가격대','Price Range','',['PRICE_RANGE'])],'38-1, 38-6')
-G[-1] = G[-1][:6] + ([(v[0], v[1], v[2], _withrel('PREFERENCE_DIMENSION_CD', v[0], v[3]), v[4]) for v in G[-1][6]],) + G[-1][7:]
+    [('CATEGORY','카테고리','Category','`CATEGORY_ID` 사용',['']),('STYLE_MOOD','스타일 무드','Style Mood','',['STYLE_MOOD']),('FIT','핏','Fit','',['FIT']),('PRICE_RANGE','가격대','Price Range','',['PRICE_RANGE']),('COLOR_FAMILY','컬러 계열','Color Family','`TARGET_CD` 사용',['COLOR_FAMILY'])],'C-404 B')
+G[-1] = G[-1][:6] + ([(v[0], v[1], v[2], _withrel('PREFERENCE_DIMENSION_CD', v[0], v[3]) if v[0] in ('CATEGORY', 'COLOR_FAMILY') else v[3], v[4]) for v in G[-1][6]],) + G[-1][7:]
 add('STYLE_MOOD','스타일 무드','Style Mood','`MBR_PREFERENCE.TARGET_CD` (차원 STYLE_MOOD), 상품 `PRD_STYLE_CONTENT.STYLE_MOOD_CD`·`SECONDARY_STYLE_MOOD_CD`, `PRD_BRAND.DEFAULT_STYLE_MOOD_CD` (CHECK)','N',[],
     [('MINIMAL','미니멀','Minimal','',[]),('CASUAL','캐주얼','Casual','',[]),('STREET','스트릿','Street','',[]),('OFFICE','오피스','Office','',[]),('CLASSIC','클래식','Classic','',[]),('SPORTY','스포티','Sporty','',[])],'38-1 예시 값 기반. 회원·상품 공용, 상품 컬럼 검토 PC-99 A로 6개 확정')
 add('FIT','핏','Fit','`MBR_PREFERENCE.TARGET_CD` (차원 FIT), 상품 `PRD_STYLE_CONTENT.FIT_CD` (CHECK)','Y',['부위'],
@@ -149,7 +149,7 @@ add('PRICE_RANGE','가격대','Price Range','`MBR_PREFERENCE.TARGET_CD` (차원 
     [('UNDER_50000','5만 원 미만','Under 50,000 KRW','',['0','49999']),('FROM_50000_TO_99999','5만~10만 원','50,000 to 99,999 KRW','',['50000','99999']),
      ('FROM_100000_TO_199999','10만~20만 원','100,000 to 199,999 KRW','',['100000','199999']),('OVER_200000','20만 원 이상','200,000 KRW and Over','',['200000',''])],'38-1')
 add('PREFERENCE_SOURCE','선호 출처','Preference Source','`MBR_PREFERENCE.PREFERENCE_SOURCE_CD`','Y',['고정 점수'],
-    [('EXPLICIT','고객 선택','Explicit','',['80']),('INFERRED','행동 추론','Inferred','',[''])],'38-2, 38-7')
+    [('EXPLICIT','직접 고름','Explicit','',['']),('INFERRED','구매로 계산','Inferred','',[''])],'38-2, 38-7, C-404 B')
 G[-1] = G[-1][:6] + ([(v[0], v[1], v[2], _withrel('PREFERENCE_SOURCE_CD', v[0], v[3]), v[4]) for v in G[-1][6]],) + G[-1][7:]
 add('PREFERENCE_BEHAVIOR_WEIGHT','선호 추론 행동 가중치','Preference Behavior Weight','선호 추론 로직 (컬럼 없음)','N',['가중치'],
     [('VIEW','조회','View','',['1']),('WISHLIST','위시 추가','Wishlist','',['3']),('CART','장바구니 담기','Cart','',['4']),('PURCHASE_CONFIRMED','구매 확정','Purchase Confirmed','',['10']),('RETURN','반품 (사이즈 외 사유)','Return','점수는 0 아래로 내려가지 않음 (38-4)',['-5'])],'38-3. 가중치는 결정 당시 예시 값')
@@ -213,6 +213,11 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('RECENTLY_VIEWED_DISPLAY_LIMIT','최근 본 상품 표시 개수','Recently Viewed Display Limit','',['50','개']),('RECENTLY_VIEWED_RETENTION','최근 본 상품 보관 기간','Recently Viewed Retention','',['30','일']),
      ('RESTOCK_SENT_RETENTION','재입고 알림 발송 뒤 보관 기간','Restock Notification Retention After Sending','발송한 신청 행을 지우기까지 (R-1 B)',['30','일']),
      ('RESTOCK_REQUEST_VALID_PERIOD','재입고 알림 신청 유효 기간','Restock Request Valid Period','발송하지 않은 신청을 지우기까지 (R-3 B)',['90','일']),
+     ('PREFERENCE_PERIOD','취향 계산 기간','Preference Period','구매 확정이 이 기간 안인 주문만 센다. 바꾸면 규칙 버전을 올리고 다음 밤에 모두 다시 계산한다 (C-404 B) [제안]',['365','일']),
+     ('PREFERENCE_HALF_LIFE','취향 반감 기간','Preference Half Life','이만큼 지난 주문은 절반으로 센다 (C-404 B) [제안]',['180','일']),
+     ('PREFERENCE_HALF_SCORE_ORDER_COUNT','50점이 되는 주문 수','Preference Half Score Order Count','방금 산 주문이 이만큼이면 50점. 주문이 늘수록 100에 가까워진다 (C-404 B) [제안]',['2','회']),
+     ('PREFERENCE_SELECTED_SCORE','직접 고른 관심의 점수','Preference Selected Score','있던 행은 다음에 저장할 때 바뀐다 (38-2, C-404 B)',['80','']),
+     ('PREFERENCE_RULE_VER','취향 점수 규칙 버전','Preference Rule Version','위의 기간·반감·주문 수를 저장하면 서버가 1 올린다. 화면에 보인다 (C-404 B)',['1','']),
      ('RESTOCK_REQUEST_MAX_COUNT','회원당 재입고 알림 신청 최대 개수','Max Restock Requests per Member','애플리케이션이 등록 때 검사 (R-4 B)',['50','개']),
      ('RESTOCK_SEND_MULTIPLIER','재입고 알림 발송 배수','Restock Notification Send Multiplier','입고 수량 × 배수까지 신청 순서대로 발송 (R-5 B)',['5','배']),
      ('ANALYTICS_DATA_DELETION_MAX_ATTEMPT','외부 분석 데이터 삭제 요청 최대 시도 횟수','External Analytics Data Deletion Max Attempts','넘기면 최종 실패로 두고 운영자 수동 처리 (C-135 A, 소셜 토큰 폐기 C-54와 같은 3회). 값은 가정 [확인 필요]',['3','회']),
@@ -325,7 +330,8 @@ LATE_GROUPS11 = ['PRODUCT_NOTIFICATION_REQUEST_TYPE', 'PRODUCT_NOTIFICATION_REQU
 ID_ORDER = {'MEMBER_WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 # 2026-12-06 컬럼 검토 C-268 A: 수신거부 링크 동의 경로와 링크 유효 기간 정책값. V7 뒤 자리는 다른 도메인 블록이라 클레임 블록(값 102980까지) 뒤 V8 블록
 LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD'), ('MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD'), ('MEMBER_POLICY', 'PASSWORD_MIN_LENGTH'), ('MEMBER_POLICY', 'PASSWORD_MIN_CHAR_TYPES'), ('MEMBER_POLICY', 'PASSWORD_RESET_LINK_VALID_PERIOD'), ('REFRESH_TOKEN_REVOCATION_REASON', 'PASSWORD_RESET')]  # 102983은 2026-12-07 C-277 A, 102984~102987은 2026-12-13 C-294~C-296 A
-LATE_FIXED = {('IDENTITY_VERIFICATION_PURPOSE', 'GUEST_INQUIRY_RECOVERY'): 106026, ('IDENTITY_VERIFICATION_PURPOSE', 'PRIVACY_REQUEST'): 106028}  # 2026-12-25 비회원 문의 잠금 복구 (고객센터 CL-227 수정 A). 번호는 9번의 3차 새 블록(106001~106400)에서
+LATE_FIXED = {('IDENTITY_VERIFICATION_PURPOSE', 'GUEST_INQUIRY_RECOVERY'): 106026, ('IDENTITY_VERIFICATION_PURPOSE', 'PRIVACY_REQUEST'): 106028, ('PREFERENCE_DIMENSION', 'COLOR_FAMILY'): 106051, ('CONSENT_ITEM', 'PURCHASE_PERSONALIZATION'): 106079,
+              ('MEMBER_POLICY', 'PREFERENCE_PERIOD'): 106052, ('MEMBER_POLICY', 'PREFERENCE_HALF_LIFE'): 106053, ('MEMBER_POLICY', 'PREFERENCE_HALF_SCORE_ORDER_COUNT'): 106054, ('MEMBER_POLICY', 'PREFERENCE_SELECTED_SCORE'): 106055, ('MEMBER_POLICY', 'PREFERENCE_RULE_VER'): 106056}  # 2026-12-25 비회원 문의 잠금 복구 (고객센터 CL-227 수정 A). 번호는 9번의 3차 새 블록(106001~106400)에서
 LATE_FINAL12 = [('PROFILE_IMAGE_INSPECTION_STATUS', 'BLOCKED'), ('SAVED_PAYMENT_METHOD_STATUS', 'UNAVAILABLE'), ('CONSENT_ITEM', 'PAYMENT_METHOD_STORAGE')]
 from data import _NEW2 as _N2   # 2026-12-25 회원 4개 (C-318 A, C-320 A~C-322 A, NS-125 A)
 for _c, (_g, _k, _e, _t, _v) in _N2.items(): add(_g, _k, _e, f'`{_t}.{_c}`', 'Y', [], from_codes(_c), '컬럼 검토 ' + {'MBR_ACCOUNT_MERGE_HIST': 'C-318 A', 'MBR_PROFILE_IMAGE': 'C-320 A', 'MBR_SAVED_PAYMENT_METHOD': 'C-319 A'}.get(_t, 'C-321 A') + ', NS-125 A')
@@ -430,10 +436,12 @@ LAST_G, LAST_C = g - 1, c - 1
 RETIRED_POLICY = ['PAYMENT_FAILURE_WINDOW', 'PAYMENT_FAILURE_LIMIT', 'PAYMENT_RESTRICTION_PERIOD']
 RETIRED_POLICY_IDS = {k: CODEID.pop(('MEMBER_POLICY', k)) for k in RETIRED_POLICY}
 # 2026-12-07 C-276 A: ATTR2 단위를 `POLICY_UNIT` 코드로, ATTR3 형식(`ATTR_VALUE_TYPE`), ATTR4·ATTR5 범위(정한 것이 없으면 비움). CHECK에 같은 숫자가 든 정책값은 화면 수정 N (CM-19 A)
-_UNIT = {'개월': 'MONTH', '일 전': 'DAY', '일': 'DAY', '회': 'COUNT', '개': 'PIECE', '시간': 'HOUR', '분': 'MINUTE', '초': 'SECOND', '%': 'PERCENT', '배': 'MULTIPLE'}  # '배'는 공통 CM-35 A (2026-12-07)
+_UNIT = {'': '', '개월': 'MONTH', '일 전': 'DAY', '일': 'DAY', '회': 'COUNT', '개': 'PIECE', '시간': 'HOUR', '분': 'MINUTE', '초': 'SECOND', '%': 'PERCENT', '배': 'MULTIPLE'}  # '배'는 공통 CM-35 A (2026-12-07)
 EDIT_N = {'DORMANT_ADVANCE_NOTICE'}  # `MBR_MEMBER` 휴면 CHECK에 30일 (C-148 B)
 import policy_range as _PR  # 허용 범위·화면 수정 금지 (공통코드 CM-56 A, 구현 IM-571 B). util 경로는 첫 줄에서 더함
+RETIRED_PREFERENCE = {('PREFERENCE_DIMENSION', k): CODEID.pop(('PREFERENCE_DIMENSION', k)) for k in ('STYLE_MOOD', 'FIT', 'PRICE_RANGE')}   # C-404 B: 재료가 없거나 형편을 짐작하게 되는 갈래. 번호는 비워 둔다
 for _i, _x in enumerate(G):
+    if _x[0] == 'PREFERENCE_DIMENSION': G[_i] = _x[:6] + ([v for v in _x[6] if (_x[0], v[0]) not in RETIRED_PREFERENCE],) + _x[7:]
     if _x[0] != 'MEMBER_POLICY': continue
     _vals = []
     for (k, ko, en, d, av) in _x[6]:
@@ -443,7 +451,8 @@ for _i, _x in enumerate(G):
         if u.startswith('회 ['): note = ' ' + u[1:].strip(); u = '회'
         if k == 'REFRESH_TOKEN_REUSE_GRACE_PERIOD': note += ' 단위 `SECOND` (공통 CM-30 A, C-276 A).'
         unit = _UNIT.get(u)
-        if unit is None: unit = ''; note += f' 단위 "{u}"에 맞는 `POLICY_UNIT` 값이 없다 [확인 필요: 공통코드 단위 추가] (C-276 A).'
+        if u == '': unit = ''   # 단위가 없는 값 (점수, 버전)
+        elif unit is None: unit = ''; note += f' 단위 "{u}"에 맞는 `POLICY_UNIT` 값이 없다 [확인 필요: 공통코드 단위 추가] (C-276 A).'
         if k in EDIT_N: note += ' 관리자 화면 수정 불가 `ADMIN_VALUE_EDIT_YN = N` (업무 CHECK에 같은 값, 공통 CM-19 A, C-276 A).'
         ty = 'DECIMAL' if unit == 'PERCENT' else 'INTEGER'
         if k not in EDIT_N: note += _PR.note('MEMBER_POLICY', k, known=True)

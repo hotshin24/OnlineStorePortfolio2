@@ -1,4 +1,4 @@
-"""고객센터(V114)와 매거진·검색 사전·상담 평가·답글 숨김(V181)에서 통과해야 하는 것과 동시에 오는 것을 실제 MySQL에서 본다 (GitHub, 약 2분). 17번 세션
+"""고객센터(V278)와 매거진·검색 사전·상담 평가·답글 숨김(V281)에서 통과해야 하는 것과 동시에 오는 것을 실제 MySQL에서 본다 (GitHub, 약 2분). 17번 세션
 거절되어야 하는 것은 neg_CS2.sql, neg_CNT.sql. 서버가 없어 이 표에 쓰는 문장만 서버의 차례(리뷰 → 노출 제한·신고)로 실행한다.
 사용: python3 tools/pdfgen/ddl/next/test_content_db.py"""
 import os, subprocess, sys, time
@@ -70,7 +70,7 @@ try:
     r = both(f"UPDATE {RR} SET REPORT_RESULT_CD = 'CANCELED', PROCESSED_AT = NOW(6) WHERE REVIEW_ID = 1 AND REPORT_RESULT_CD = 'PENDING'; SELECT ROW_COUNT(); ", f"UPDATE {RR} SET REPORT_RESULT_CD = 'DISMISSED', PROCESSED_AT = NOW(6), PROCESSED_BY_ADMIN_USER_ID = 9, PROCESS_COMMENT_CN = '문제 없음' WHERE REVIEW_ID = 1 AND REPORT_RESULT_CD = 'PENDING'; SELECT ROW_COUNT(); ")
     say('신고 취소와 담당자 처리가 함께 → 하나만', one(f'SELECT REPORT_RESULT_CD FROM {RR} WHERE REVIEW_ID = 1;') == 'CANCELED' and r[1][0].strip() == '0', r)
     print('— 메인과 메뉴'); DP, DC = 'PRM_DISPLAY_PAGE', 'PRM_DISPLAY_CATEGORY'
-    x = one(f"SELECT CONCAT((SELECT COUNT(*) FROM {DC} WHERE CREATED_BY = 'FLYWAY:V192'), '/', (SELECT COUNT(*) FROM PRM_DISPLAY_RULE WHERE CREATED_BY = 'FLYWAY:V192'), '/', (SELECT COUNT(*) FROM PRD_CATEGORY WHERE CREATED_BY = 'FLYWAY'));"); say('관리 분류 88개가 메뉴 88개와 조건 88개로', x == '88/88/88', x)
+    x = one(f"SELECT CONCAT((SELECT COUNT(*) FROM {DC} WHERE CREATED_BY = 'FLYWAY:V292'), '/', (SELECT COUNT(*) FROM PRM_DISPLAY_RULE WHERE CREATED_BY = 'FLYWAY:V292'), '/', (SELECT COUNT(*) FROM PRD_CATEGORY WHERE CREATED_BY = 'FLYWAY'));"); say('관리 분류 88개가 메뉴 88개와 조건 88개로', x == '88/88/88', x)
     np = lambda v, st, at: f"INSERT INTO {DP} (PAGE_TYPE_CD, PAGE_VER, PAGE_NM, CHANGE_REASON_CN, DISPLAY_START_AT, DISPLAY_STATUS_CD, STATUS_CHANGED_AT, WRITTEN_BY_ADMIN_USER_ID, REVOCATION_REASON_CN, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CREATED_BY_TYPE_CD, CREATED_BY) SELECT 'HOME', {v}, 'x', 'x', '{at}', '{st}', NOW(6), 7, IF('{st}' = 'REVOKED', 'x', NULL), IF('{st}' = 'SCHEDULED', 9, NULL), IF('{st}' = 'SCHEDULED', NOW(6), NULL), 'ADMIN', '7' FROM DUAL; "
     do('작성 중인 두 판이 같은 시각', np(11, 'DRAFT', '2027-02-01') + np(12, 'DRAFT', '2027-02-01')); do('철회한 판과 같은 시각의 새 판', np(13, 'REVOKED', '2027-03-01') + np(14, 'SCHEDULED', '2027-03-01')); do('끝이 없는 두 판이 다른 시각에 시작', np(15, 'SCHEDULED', '2027-04-01') + np(16, 'SCHEDULED', '2027-05-01'))
     ap = lambda v: f"UPDATE {DP} SET DISPLAY_STATUS_CD = 'SCHEDULED', APPROVED_BY_ADMIN_USER_ID = 9, APPROVED_AT = NOW(6) WHERE PAGE_TYPE_CD = 'HOME' AND PAGE_VER = {v}; "

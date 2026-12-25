@@ -1,4 +1,4 @@
--- 사진 외부 게시 건(V184)의 위반 사례 (상품연결 확정표 1장, 17번)
+-- 사진 외부 게시 건(V284)의 위반 사례 (상품연결 확정표 1장, 17번)
 -- 1 상품 사진과 상품평 사진을 둘 다 [CK_PRD_STYLE_MEDIA_USAGE_SOURCE]
 UPDATE PRD_STYLE_MEDIA_USAGE SET REVIEW_MEDIA_ID = 1 WHERE STYLE_MEDIA_USAGE_ID = 2;
 -- 2 사진을 가리키지 않음 [CK_PRD_STYLE_MEDIA_USAGE_SOURCE]

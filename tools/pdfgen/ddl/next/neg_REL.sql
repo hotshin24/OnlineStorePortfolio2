@@ -1,4 +1,4 @@
--- 연관 상품(V187)의 위반 사례 (상품연결 확정표 2장, 17번).
+-- 연관 상품(V287)의 위반 사례 (상품연결 확정표 2장, 17번).
 -- 1 자기 자신 [CK_PRD_STYLE_RELATION_NOT_SELF]
 UPDATE PRD_STYLE_RELATION SET RELATED_STYLE_ID = 1 WHERE STYLE_RELATION_ID = 1;
 -- 2 다른 스타일의 컬러 [FK_PRD_STYLE_RELATION_STYLE_COLOR]

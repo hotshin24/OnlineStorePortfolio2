@@ -1,4 +1,4 @@
--- V187__prd_style_relation.sql: 3차 테이블 1개
+-- V287__prd_style_relation.sql: 3차 테이블 1개
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 상품 PC-403 A (사용자 승인 2026-12-25 11:57), PC-406 A (19칸 예외)
 
