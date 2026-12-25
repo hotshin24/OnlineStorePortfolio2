@@ -35,6 +35,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -68,6 +69,8 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
     private final TransactionTemplate tx;
     private final TransactionTemplate newTx;
     private final boolean sendEnabled;
+    /** 보내는 시간대를 보는 시계. 시험에서 바꾼다 */
+    Clock hours;
 
     public ProductAlertBatchService(BatchRunner runner, ProductAlertMapper mapper, MemberLockSupport locks, MemberAccountMapper members, MemberPolicy policy,
                                     InventoryPolicy stockPolicy, StockQueryService stock, ProductQueryService products, NotificationService notifications, Clock clock,
@@ -86,6 +89,7 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
         this.newTx = new TransactionTemplate(tm);
         this.newTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.sendEnabled = sendEnabled;
+        this.hours = clock;
     }
 
     // ---------------------------------------------------------------- 보내기
@@ -103,6 +107,10 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
             }));
             if (!sendEnabled) {
                 ctx.count("sendDisabled");
+                return;
+            }
+            if (!AlertHours.open(hours)) {   // 밤에 들어온 것은 아침에, 그때의 재고로 보낸다
+                ctx.count("outOfHours");
                 return;
             }
             long after = 0;
@@ -162,7 +170,9 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
             MemberState m = members.findMember(r.memberId);
             if (m == null || !"ACTIVE".equals(m.memberStatusCd) || mapper.lockWaiting(id, r.requestedAt) == null) return false;
             NotificationType type = ProductAlertService.typeOf(r.notificationRequestTypeCd);
-            r.notificationSendId = notifications.request(type, Recipient.member(r.memberId), type.name() + ":" + id + ":" + KEY_AT.format(r.requestedAt),
+            String key = type.name() + ":" + id + ":" + KEY_AT.format(r.requestedAt);
+            int before = notifications.countRequests(key);   // 보내기 직전에 조건이 사라져 대기로 돌아온 신청은 키가 달라야 다시 보낸다
+            r.notificationSendId = notifications.request(type, Recipient.member(r.memberId), before == 0 ? key : key + ":" + before,
                     ProductAlertService.REF, id, vars);
             r.sourceStockLedgerId = ledgerId;
             r.statusChangedAt = now();
@@ -179,6 +189,37 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
             if (c != null && c.visible) return c;
         }
         return null;
+    }
+
+    // ---------------------------------------------------------------- 보내기 직전 (사용자 답 2026-12-25 11:33, 알림시간 A)
+
+    /**
+     * 시간대, 신청 취소, 회원 상태, 재고와 판매 상태를 다시 본다.
+     * 회원 수신 설정은 표(MBR_MEMBER_SETTING)가 생기면 여기에 더한다. 그 전에는 발송을 켜지 않는다.
+     */
+    @Override
+    public Hold beforeSend(NotificationSendRow row) {
+        Row r = row.businessRefId == null ? null : mapper.find(row.businessRefId);
+        if (!sendEnabled || r == null || !"SEND_REQUESTED".equals(r.requestStatusCd) || !r.notificationSendId.equals(notifications.firstAttemptId(row.sendKeyVal))) return new Hold(null);
+        Duration wait = AlertHours.untilOpen(hours);
+        if (!wait.isZero()) return new Hold(now().plus(wait));
+        MemberState m = members.findMember(r.memberId);
+        if (m == null || !"ACTIVE".equals(m.memberStatusCd)) return new Hold(null);
+        ColorItem c = visibleSomewhere(r.styleColorId);
+        if (c == null) return new Hold(null);
+        if (r.skuId == null) return "ON_SALE".equals(c.saleState) ? null : new Hold(null);
+        return c.skus.stream().anyMatch(k -> k.skuId.equals(r.skuId) && k.purchasable) ? null : new Hold(null);
+    }
+
+    /** 조건이 사라져 보내지 않은 신청은 다시 기다린다. 다음 입고나 판매 시작 때 받는다. 취소한 신청은 행이 없어 그대로다 */
+    @Override
+    public void onSuppressed(NotificationSendRow row) {
+        Row r = mapper.find(row.businessRefId);
+        if (r == null) return;
+        r.notificationSendId = notifications.firstAttemptId(row.sendKeyVal);
+        r.statusChangedAt = now();
+        r.deleteDueAt = r.skuId == null ? null : r.requestedAt.plusDays(policy.restockRequestValidDays());   // 발매는 매일 정리가 판매 시작으로 다시 채운다
+        mapper.backToWaiting(r);
     }
 
     // ---------------------------------------------------------------- 결과 반영 (알림 NT-19 A)

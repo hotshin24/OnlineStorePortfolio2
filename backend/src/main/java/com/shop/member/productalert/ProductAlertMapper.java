@@ -73,6 +73,9 @@ public interface ProductAlertMapper {
     /** 발송 번호가 같은 행만. 늦게 온 옛 결과는 0행 */
     int markSent(Row row);
 
+    /** 보내기 직전에 멈춘 신청을 대기로 되돌린다 */
+    int backToWaiting(Row row);
+
     /** 발송 행이 모두 실패로 끝난 신청 */
     List<Row> findFailedSends(@Param("limit") int limit);
 

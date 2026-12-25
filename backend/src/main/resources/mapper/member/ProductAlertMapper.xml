@@ -105,6 +105,13 @@
          WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{productNotificationRequestId} AND NOTIFICATION_SEND_ID = #{notificationSendId} AND REQUEST_STATUS_CD = 'SEND_REQUESTED'
     </update>
 
+    <update id="backToWaiting">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST
+           SET REQUEST_STATUS_CD = 'WAITING', STATUS_CHANGED_AT = #{statusChangedAt}, NOTIFICATION_SEND_ID = NULL, SOURCE_STOCK_LEDGER_ID = NULL,
+               DELETE_DUE_AT = #{deleteDueAt}, <include refid="by"/>
+         WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{productNotificationRequestId} AND NOTIFICATION_SEND_ID = #{notificationSendId} AND REQUEST_STATUS_CD = 'SEND_REQUESTED'
+    </update>
+
     <select id="findFailedSends" resultType="com.shop.member.productalert.ProductAlertMapper$Row">
         SELECT r.PRODUCT_NOTIFICATION_REQUEST_ID, r.NOTIFICATION_SEND_ID
           FROM MBR_PRODUCT_NOTIFICATION_REQUEST r
