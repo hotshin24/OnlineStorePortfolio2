@@ -32,6 +32,12 @@ the black filter can go|-COLOR
 switch off the wool filter|-MATERIAL
 정가 상품도 괜찮아요|-ON_SALE
 정가 제품도 상관없어요|-ON_SALE
+M 사이즈 조건은 빼 주세요|-SIZE
+M 사이즈 필터 빼 주세요|-SIZE
+미디엄 사이즈 조건은 빼 주세요|-SIZE
+사이즈 M 조건은 빼 주세요|-SIZE
+울 소재 조건은 빼 주세요|-MATERIAL
+25만 원 가격 조건은 빼 주세요|-MAX_PRICE
 # 바꾼다
 검정 말고 네이비로|>COLOR=NAVY
 change black to navy|>COLOR=NAVY
@@ -45,6 +51,7 @@ up to 400,000 won|>MAX_PRICE=400000
 예산을 50만 원으로 올릴게요|>MAX_PRICE=500000
 코트 말고 재킷이요|>CATEGORY=OUTER/JACKET
 # 묻는다
+네이비로 바꿔 주고 사이즈 조건은 빼 주세요|?COLOR -SIZE
 검정은 빼 주세요|?COLOR
 가격 조건을 빼면 몇 개야?|?MAX_PRICE
 how many are there if I drop the budget?|?MAX_PRICE

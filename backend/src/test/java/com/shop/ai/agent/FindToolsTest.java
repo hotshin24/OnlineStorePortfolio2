@@ -237,7 +237,7 @@ class FindToolsTest {
     @Test
     @DisplayName("STB-159: 빼 달라고 한 값의 금액과 지난 이야기의 세일은 모델이 넣어도 쓰지 않는다")
     void notAsked() {
-        for (String said : List.of("30만 원짜리 상품은 빼 주세요", "no 300,000 won items please")) for (String arg : List.of("maxPrice", "priceBelow", "minPrice"))
+        for (String said : List.of("30만 원짜리 상품은 빼 주세요", "no 300,000 won items please", "not the 300,000 won one", "I don't want the 300,000 won one", "anything but the ₩300,000 one", "other than the 300,000 won one, show me something", "not the 300,000 won coat", "except the one that costs 300,000 won")) for (String arg : List.of("maxPrice", "priceBelow", "minPrice"))
             assertThat(run(SearchState.EMPTY, said, arg, 300_000).conditions()).as(said + arg).doesNotContainKeys("MAX_PRICE", "PRICE_BELOW", "MIN_PRICE");
         assertThat(run(SearchState.EMPTY, "세일 때 산 니트는 있어요. 코트요", "onSale", "Y").conditions()).doesNotContainKeys("ON_SALE", "ON_SALE (preferred)");
     }
