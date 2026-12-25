@@ -223,7 +223,7 @@ class AiBusinessToolTest {
     @DisplayName("비교: 앞 기간의 순매출이 0보다 작으면 차이만 주고 비율은 비운다")
     void compareWithNegativeBase() {
         when(stats.sales(day("2026-12-05"), day("2026-12-05"), null)).thenReturn(List.of(sale("2026-12-05", "PC", 100_000, 1, 0)));
-        when(stats.sales(day("2026-12-04"), day("2026-12-04"), null)).thenReturn(List.of(sale("2026-12-04", "PC", -20_000, 0, 20_000)));
+        when(stats.sales(day("2026-11-28"), day("2026-11-28"), null)).thenReturn(List.of(sale("2026-11-28", "PC", -20_000, 0, 20_000)));
         assertThat(run(stat(500), "sales_stat", "from", day("2026-12-05"), "compare", "Y").summary()).containsEntry("previousNetSales", -20_000L).containsEntry("netSalesDiff", 120_000L)
                 .containsEntry("netSalesDiffRt", null).containsEntry("orderCntDiffRt", null).containsEntry("canceledDiff", -20_000L);
     }
@@ -234,9 +234,9 @@ class AiBusinessToolTest {
         List<Map<String, Object>> now = List.of(row("rank", 1, "keyId", 1L, "keyCd", "OUTER", "keyNm", "코트", "orderQty", 1L, "orderAmt", 5000L, "canceledQty", 0L, "canceledAmt", 0L),
                 row("rank", 2, "keyId", 2L, "keyCd", "KNIT", "keyNm", "니트", "orderQty", 1L, "orderAmt", 3000L, "canceledQty", 0L, "canceledAmt", 0L));
         when(stats.products(day("2026-12-05"), day("2026-12-05"), "CATEGORY", 3)).thenReturn(now);
-        when(stats.products(day("2026-12-04"), day("2026-12-04"), "CATEGORY", 3)).thenReturn(List.of(row("keyId", 1L, "orderAmt", 4000L), row("keyId", 8L, "orderAmt", 900L), row("keyId", 9L, "orderAmt", 800L)));
+        when(stats.products(day("2026-11-28"), day("2026-11-28"), "CATEGORY", 3)).thenReturn(List.of(row("keyId", 1L, "orderAmt", 4000L), row("keyId", 8L, "orderAmt", 900L), row("keyId", 9L, "orderAmt", 800L)));
         when(stats.sales(day("2026-12-05"), day("2026-12-05"), null)).thenReturn(full("2026-12-05", 1));
-        when(stats.sales(day("2026-12-04"), day("2026-12-04"), null)).thenReturn(full("2026-12-04", 1));
+        when(stats.sales(day("2026-11-28"), day("2026-11-28"), null)).thenReturn(full("2026-11-28", 1));
         Rows r = run(stat(3), "product_stat", "from", day("2026-12-05"), "groupBy", "CATEGORY", "compare", "Y");
         assertThat(cond(r)).containsEntry("groupBy", "소분류");
         assertThat(r.rows()).noneMatch(m -> m.containsKey("styleNo"));
