@@ -3,7 +3,7 @@ import type { Browser, BrowserContext, Page } from "@playwright/test";
 import { choose, dialog, expect, test } from "../lib/adminFixtures";
 import { ADMIN, ADMIN_STATE, CUSTOMER } from "../lib/env";
 import { fakePostcode } from "../lib/fixtures";
-import { buyableSku, newMember } from "../lib/member";
+import { buyableSku, newMember, placeOrder } from "../lib/member";
 import { saveReturn } from "../lib/returnDialog";
 import { seedBag } from "../lib/ui";
 
@@ -27,12 +27,14 @@ class Film {
   static async open(browser: Browser, name: string, o: { baseURL: string; admin?: boolean; phone?: boolean }) {
     const size = o.phone ? PHONE : PC;
     const cx = await browser.newContext({ baseURL: o.baseURL, viewport: size, locale: "ko-KR", timezoneId: "Asia/Seoul", storageState: o.admin ? ADMIN_STATE : undefined, recordVideo: { dir: `${OUT}/raw`, size } });
+    // 무대에서 읽히게 화면을 키운다. 숫자와 글은 그대로
+    if (!o.phone) await cx.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.zoom = "1.4"; }));
     // 관리자의 이름과 아이디, 이메일은 화면에서만 가린다
     await cx.addInitScript(() => {
       const swap = (n: Node) => {
         const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
         for (let x: Node | null = n.nodeType === 3 ? n : w.nextNode(); x; x = n.nodeType === 3 ? null : w.nextNode()) {
-          const t = x.nodeValue ?? "", r = t.replace(/admin\.root|md\.kim/g, "admin").replace(/김하늘|박서준|최고관리자/g, "관리자").replace(/[\w.+-]+@[\w.-]+\.\w+/g, "(가림)");
+          const t = x.nodeValue ?? "", r = t.replace(/admin\.root|md\.kim/g, "admin").replace(/김하늘|박서준|최고관리자|이정민/g, "관리자").replace(/[\w.+-]+@[\w.-]+\.\w+/g, "(가림)");
           if (r !== t) x.nodeValue = r;
         }
       };
@@ -98,9 +100,9 @@ test("privacy: 가려진 연락처, 이유, 기록", async ({ browser, shop }) =
   for (const c of await d.getByRole("checkbox").all()) await c.check();
   await beat(p); await tap(d.getByRole("button", { name: "가림 해제" }));
   await expect(box).toContainText("010-1234-5678"); f.mark("원래 값이 보임"); await beat(p, 3000);
-  await p.goto("/pii-access-logs"); const row = p.getByRole("table").first().getByRole("row").nth(1);
+  await p.goto("/pii-access-logs"); const row = p.getByRole("row", { name: /가림 해제/ }).first();
   await expect(row).toBeVisible(); f.mark("접속 기록의 맨 위"); await beat(p, 2500);
-  await tap(row.getByRole("button").or(row.getByRole("link")).first()).catch(() => row.click());
+  await tap(row);
   await expect(p.getByText("누가·어디서")).toBeVisible(); f.mark("누가, 언제, 왜"); await beat(p, 4500);
   await f.shot(""); await f.close();
 });
@@ -122,7 +124,13 @@ test("stats: 오늘의 매출에서 주문 한 건까지, 휴대폰", async ({ b
 });
 
 test("returned: 두 벌 사고 한 벌 반품", async ({ browser, shop, admin }) => {
-  const no = await shop.order(true, 2);
+  // "두 벌"이므로 옷으로: 대분류가 겉옷이나 상의이고 이천에 넉넉한 SKU
+  const wear = await admin.call<{ items: { SKU_ID: number; STYLE_NO: string; STYLE_COMPOSITION_TYPE_CD: string; SKU_SALE_STATUS_CD: string; AVAILABLE_QTY: number }[] }>("GET", "/api/admin/stocks?warehouseId=1&size=500");
+  let no = "";
+  for (const x of wear.items.filter((r) => /^MW26FW(CT|JK|KN)/.test(r.STYLE_NO) && r.STYLE_COMPOSITION_TYPE_CD === "SINGLE" && r.SKU_SALE_STATUS_CD === "ON_SALE" && r.AVAILABLE_QTY >= 5).slice(0, 12)) {
+    try { no = await placeOrder(shop.customer, shop.member, x.SKU_ID, true, 2); break; } catch (e) { console.log("FILM", x.STYLE_NO, String(e).slice(0, 120)); }
+  }
+  expect(no).not.toBe("");
   await admin.ship(no); await admin.deliver(no);
   await new Promise((r) => setTimeout(r, (61 - new Date().getSeconds()) * 1000));
   const o = await admin.call<Record<string, unknown>>("GET", `/api/admin/orders/${no}`, undefined, { "X-Access-Reason": "ORDER_DELIVERY" });
@@ -141,7 +149,7 @@ test("returned: 두 벌 사고 한 벌 반품", async ({ browser, shop, admin })
   await saved.getByRole("button", { name: "닫기" }).last().click();
   await expect(p.getByRole("region", { name: "결제·환불" })).toContainText(/청약철회/); await p.getByRole("region", { name: "결제·환불" }).scrollIntoViewIfNeeded(); f.mark("결제·환불"); await beat(p, 3000);
   const after = await stock(); f.mark(`재고 ${before?.NORMAL_QTY} → ${after?.NORMAL_QTY}, SKU ${skuNo}`);
-  if (after) { await p.goto(`/stocks/${after.STOCK_ID}`); await beat(p, 2500); const l = p.getByText(/수불 원장/).first(); if (await l.count()) await l.scrollIntoViewIfNeeded(); f.mark("재고 이력 한 줄"); await beat(p, 4000); }
+  if (after) { await p.goto(`/stocks/${after.STOCK_ID}`); const l = p.getByRole("cell", { name: /청약철회/ }).first(); await expect(l).toBeVisible(); await beat(p, 2500); await l.scrollIntoViewIfNeeded(); await l.evaluate((e) => { (e.closest("tr") as HTMLElement).style.outline = "5px solid #ffe95c"; }); f.mark("재고 이력 한 줄"); await beat(p, 4000); }
   await f.shot(""); await f.close();
   if (before && after) expect(after.NORMAL_QTY - before.NORMAL_QTY).toBe(1);
 });
