@@ -404,6 +404,13 @@ class ReviewFlowTest {
         for (int n = 3; n <= 7; n++) reportReply(n, id);
         submits.delete(a.memberId, id);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = ? AND MODERATION_STATUS_CD = 'ACTIVE'", Integer.class, id)).isZero();
+        List<Long> left = replyReports(id);   // 상품평을 지운 뒤에도, 답글을 비운 뒤에도 남은 신고를 닫을 수 있다
+        assertThat(left).hasSize(5);
+        byAdmin(ROOT, () -> replies.dismiss(id, ver(id), left.subList(0, 2), null, "지운 상품평", ROOT));
+        jdbc.update("UPDATE PRM_REVIEW SET REVIEW_BODY_CN = NULL, DETAIL_RATING_JSON = NULL, SELLER_REPLY_CN = NULL, SELLER_REPLIED_BY_ADMIN_USER_ID = NULL, SELLER_REPLIED_AT = NULL, SELLER_REPLY_UPDATED_AT = NULL, CONTENT_PURGED_AT = ? WHERE REVIEW_ID = ?", NOW.plusDays(31), id);
+        refused(ErrorCode.REVIEW_REPLY_SAME_ADMIN, () -> byAdmin(APPROVER, () -> replies.dismiss(id, ver(id), left.subList(2, 5), null, "지운 상품평", APPROVER)));
+        byAdmin(ROOT, () -> replies.dismiss(id, ver(id), left.subList(2, 5), null, "지운 상품평", ROOT));
+        assertThat(replyReports(id)).isEmpty();
     }
 
     // ---------------------------------------------------------------- 적립 (PM-408 A). 테스트 데이터에는 포토 2,000원 정책(107)만 있어 작성 500원을 더한다

@@ -84,10 +84,11 @@ public class ReviewReplyService {
         String text = text(comment, REASON_MAX, "의견");
         Set<Long> falseIds = falseReportIds == null ? Set.of() : Set.copyOf(falseReportIds);
         if (seenReportIds == null || seenReportIds.isEmpty() || !seenReportIds.containsAll(falseIds)) throw invalid("처리할 신고를 다시 골라 주세요.");
-        Review r = replied(lock(reviewId, rowVersion));
-        requireOther(r, adminUserId);
+        Review r = lockAny(reviewId, rowVersion);   // 상품평을 지웠거나 답글을 비운 뒤에도 남은 신고를 닫을 수 있다
         List<Report> pending = pending(reviewId).stream().filter(p -> seenReportIds.contains(p.reviewReportId)).toList();
         if (pending.size() != Set.copyOf(seenReportIds).size()) throw changed();
+        requireOther(r, adminUserId);
+        if (pending.stream().anyMatch(p -> Objects.equals(p.reportedReplyWriterAdminUserId, adminUserId))) throw sameAdmin();   // 답글을 비우면 상품평에는 쓴 사람이 남지 않는다
         LocalDateTime now = now();
         for (Report p : pending) process(p, "DISMISSED", text, falseIds.contains(p.reviewReportId), adminUserId, now);
         if (pending(reviewId).isEmpty()) states.closeReply(reviewId, "REPUBLISHED", now);
@@ -121,7 +122,11 @@ public class ReviewReplyService {
     }
 
     private void requireOther(Review r, long adminUserId) {
-        if (wrote(r, adminUserId)) throw new BusinessException(ErrorCode.REVIEW_REPLY_SAME_ADMIN, "직접 쓰거나 고친 답글의 신고는 다른 관리자가 처리합니다.");
+        if (wrote(r, adminUserId)) throw sameAdmin();
+    }
+
+    private static BusinessException sameAdmin() {
+        return new BusinessException(ErrorCode.REVIEW_REPLY_SAME_ADMIN, "직접 쓰거나 고친 답글의 신고는 다른 관리자가 처리합니다.");
     }
 
     private void save(Review r, String text, String reason, LocalDateTime now) {
@@ -132,10 +137,15 @@ public class ReviewReplyService {
     }
 
     private Review lock(long reviewId, int rowVersion) {
+        Review r = lockAny(reviewId, rowVersion);
+        if (!Set.of(ReviewRows.PUBLISHED, ReviewRows.HIDDEN).contains(r.reviewStatusCd)) throw state("이미 지운 상품평입니다.");
+        return r;
+    }
+
+    private Review lockAny(long reviewId, int rowVersion) {
         Review r = mapper.lock(reviewId);
         if (r == null) throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "상품평이 없습니다.");
         if (r.rowVer != rowVersion) throw new RowVersionConflictException("PRM_REVIEW", reviewId);
-        if (!Set.of(ReviewRows.PUBLISHED, ReviewRows.HIDDEN).contains(r.reviewStatusCd)) throw state("이미 지운 상품평입니다.");
         return r;
     }
 
