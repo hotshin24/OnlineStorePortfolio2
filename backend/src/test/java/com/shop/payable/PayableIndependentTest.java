@@ -11,6 +11,7 @@ import com.shop.warehouse.service.ReceiptService.Corrected;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.RepetitionInfo;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.ArrayList;
@@ -91,12 +92,12 @@ class PayableIndependentTest extends PayableTestSupport {
         } else if (dice < 56) {
             if (in.normal + in.defective == in.received && !in.notified) notified(in);
         } else if (dice < 64) {
-            int left = in.defective - in.decided - rets.stream().filter(x -> x.in == in && x.state.equals("DRAFT")).mapToInt(x -> x.qty).sum();
+            int left = in.defective - in.decided - rets.stream().filter(x -> x.in == in && x.state.equals("APPROVED")).mapToInt(x -> x.qty).sum();
             if (in.notified && left > 0) returned(in, 1 + r.nextInt(left));
         } else if (dice < 72) {
             Ret x = rets.stream().filter(y -> y.state.equals("APPROVED")).findFirst().orElse(null);
             if (x == null) return;
-            if (r.nextInt(3) == 0) { as(CLERK, () -> { returns.cancel(x.no, rv(x.no), "취소"); return null; }); x.state = "CANCELED"; x.in.decided -= x.qty; say("반품 취소"); }
+            if (r.nextInt(3) == 0) { as(CLERK, () -> { returns.cancel(x.no, rv(x.no), "취소"); return null; }); x.state = "CANCELED"; say("반품 취소"); }
             else carry(x);
         } else if (dice < 88) {
             pay(in, r, 1 + r.nextInt(Math.max(1, in.received)));
@@ -127,8 +128,7 @@ class PayableIndependentTest extends PayableTestSupport {
         x.no = as(CLERK, () -> returns.create(CLERK, new ReturnForm(d, "RETURN_DEDUCT", "SUPPLIER", "얼룩", q, dec(PRICE * q), null)));
         as(CLERK, () -> { returns.agree(x.no, rv(x.no), NOW.minusMinutes(10)); return null; });
         as(BOSS, () -> { returns.approve(BOSS, x.no, rv(x.no), sub ? new Notice(NOW.minusMinutes(5), "DEFECT", PDF) : null); return null; });
-        x.state = "APPROVED";
-        in.decided += q;
+        x.state = "APPROVED";   // 내보내 차감이 적힐 때까지는 정하지 않은 불량이다 (28번, 12-25)
         rets.add(x);
         say("반품 승인 " + q);
     }
@@ -138,6 +138,7 @@ class PayableIndependentTest extends PayableTestSupport {
                 + " WHERE r.RECEIPT_NO = ? AND il.DEFECTIVE_QTY > 0", Long.class, x.in.rc);
         as(OTHER, () -> returns.carryOut(OTHER, x.no, rv(x.no), List.of(new LotOut(lot, BAD_SPOT, x.qty)), PDF));
         x.state = "CARRIED_OUT";
+        x.in.decided += x.qty;
         deducted += PRICE * x.qty;
         say("반품 내보냄 " + x.qty);
     }
@@ -251,7 +252,7 @@ class PayableIndependentTest extends PayableTestSupport {
             int left = in.received - in.normal - in.defective;
             if (left > 0) check(in, left, 0);
             if (!in.notified) notified(in);
-            int bad = in.defective - in.decided;
+            int bad = in.defective - in.decided - rets.stream().filter(x -> x.in == in && x.state.equals("APPROVED")).mapToInt(x -> x.qty).sum();
             if (bad > 0) returned(in, bad);
         }
         for (Ret x : rets) if (x.state.equals("APPROVED")) carry(x);
@@ -274,17 +275,18 @@ class PayableIndependentTest extends PayableTestSupport {
     // ---------------------------------------------------------------- 겹치는 순간
 
     @RepeatedTest(4)
-    @DisplayName("[23] 반품을 내보내는 순간과 남은 대금을 담는 순간이 겹쳐도: 차감은 이번 지급이나 남은 줄 가운데 한 곳에만 있고, 합은 97장 값이다")
+    @DisplayName("[23] 반품을 내보내는 순간과 남은 대금을 담는 순간이 겹쳐도: 깎을 돈을 뺀 채 100장 값을 담지 못하고, 합은 97장 값이다")
     void carryOutMeetsPayment() throws Exception {
         sp = supplier("LARGE"); order = confirmed(sp);
         In in = new In(); in.received = 100; in.rc = receive(order, 100); ins.add(in);
         check(in, 97, 3); notified(in); returned(in, 3);
         Ret x = rets.getFirst();
-        long lot = jdbc.queryForObject("SELECT MAX(STOCK_LOT_ID) FROM SCM_RECEIPT_INSPECTION_LINE WHERE DEFECTIVE_QTY > 0", Long.class), v = rv(x.no);
-        List<Object> o = both(OTHER, () -> returns.carryOut(OTHER, x.no, v, List.of(new LotOut(lot, BAD_SPOT, 3)), PDF), CLERK, () -> payments.create(form(sp, 3_800_000, ledgers(sp).subList(0, 1))));
+        long lot = jdbc.queryForObject("SELECT MAX(STOCK_LOT_ID) FROM SCM_RECEIPT_INSPECTION_LINE WHERE DEFECTIVE_QTY > 0", Long.class), v = rv(x.no), whole = ledgers(sp).getFirst();
+        List<Object> o = both(OTHER, () -> returns.carryOut(OTHER, x.no, v, List.of(new LotOut(lot, BAD_SPOT, 3)), PDF), CLERK, () -> payments.create(form(sp, 3_800_000, List.of(whole))));
         assertThat(o.get(0)).asString().startsWith("DP");
         deducted = 3 * PRICE;
-        if (o.get(1) instanceof String p) pays.add(p); else assertThat(o.get(1)).isEqualTo(ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        // 내보내기 전이면 불량을 정하지 않아서, 뒤면 깎을 줄을 빼고 담아서 막힌다
+        assertThat(o.get(1)).isEqualTo(ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
         check();
         System.out.println("[23] 내보내기와 담기: " + o.get(1) + ", 담지 않은 줄 합계 " + sum("SUPPLIER_PAYMENT_ID IS NULL"));
     }
@@ -302,6 +304,33 @@ class PayableIndependentTest extends PayableTestSupport {
         check();
         System.out.println("[23] 나누기와 정정: " + o + " 받은 " + in.received);
     }
+
+    @Test
+    @DisplayName("[23] 매일 검증: 정하지 않은 불량까지 담긴 지급, 하루 늦춘 법정 기한과 기산일을 저장해 두면 찾고, 되돌리면 0건이다")
+    void rulesFindForcedRows() {
+        sub = true;
+        sp = supplier("SME"); order = confirmed(sp);
+        In in = new In(); in.received = 100; in.rc = receive(order, 100); ins.add(in);
+        check(in, 97, 3); notified(in); returned(in, 3);
+        Ret x = rets.getFirst();
+        carry(x);
+        String p = as(CLERK, () -> payments.create(form(sp, 97 * PRICE, ledgers(sp))));
+        confirm(p, 97 * PRICE);
+        as(CLERK, () -> { payments.request(CLERK, p, ver(p)); return null; });
+        assertThat(found()).isEmpty();
+        jdbc.update("UPDATE SCM_VENDOR_RETURN SET VENDOR_RETURN_STATUS_CD = 'APPROVED' WHERE VENDOR_RETURN_NO = ?", x.no);
+        assertThat(found()).as("불량 3장이 정하지 않은 것이 됨").contains("PAYABLE_OVER_INSPECTED");
+        jdbc.update("UPDATE SCM_VENDOR_RETURN SET VENDOR_RETURN_STATUS_CD = 'CARRIED_OUT' WHERE VENDOR_RETURN_NO = ?", x.no);
+        assertThat(found()).isEmpty();
+        jdbc.update("UPDATE SCM_SUPPLIER_PAYMENT SET LEGAL_DUE_DT = LEGAL_DUE_DT + INTERVAL 1 DAY WHERE SUPPLIER_PAYMENT_NO = ?", p);
+        assertThat(found()).as("기한만 하루 늦춤").contains("PAYABLE_LEGAL_DUE");
+        jdbc.update("UPDATE SCM_SUPPLIER_PAYMENT SET DUE_BASE_DT = DUE_BASE_DT + INTERVAL 1 DAY WHERE SUPPLIER_PAYMENT_NO = ?", p);
+        assertThat(found()).as("기산일까지 하루 늦춤").contains("PAYABLE_LEGAL_DUE");
+        jdbc.update("UPDATE SCM_SUPPLIER_PAYMENT SET LEGAL_DUE_DT = LEGAL_DUE_DT - INTERVAL 1 DAY, DUE_BASE_DT = DUE_BASE_DT - INTERVAL 1 DAY WHERE SUPPLIER_PAYMENT_NO = ?", p);
+        assertThat(found()).isEmpty();
+    }
+
+    private List<String> found() { return checkRules.rules().stream().filter(k -> !checkRules.sample(k, 5).isEmpty()).toList(); }
 
     // ---------------------------------------------------------------- 도우미
 
