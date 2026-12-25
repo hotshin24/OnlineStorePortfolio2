@@ -279,6 +279,7 @@ class CouponPolicyTest {
         jdbc.update("INSERT INTO MBR_SANCTION (MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT,"
                 + " REQUESTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (2, 'COUPON_POINT', 'ADMIN', 'COUPONTEST', 'ACTIVE', ?, ?, ?, 1, 'ADMIN', '1')", NOW, NOW, END);
         assertError(() -> enter(2, "ANYONE"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
+        assertThat(com.shop.member.sanction.SanctionGuard.CONNECTED).contains(com.shop.member.sanction.SanctionRules.Type.COUPON_POINT);   // 관리자가 걸 수 있는 제한
         jdbc.update("UPDATE MBR_MEMBER SET TEST_ACCOUNT_YN = 'Y' WHERE MEMBER_ID = 3");
         try {
             assertError(() -> enter(3, "ANYONE"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
