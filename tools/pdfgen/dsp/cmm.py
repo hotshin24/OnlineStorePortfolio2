@@ -82,7 +82,7 @@ for x in G:
         for v, k in (('BANNER', 0), ('PRODUCT_LIST', 1), ('EXHIBITION_LIST', 2), ('TEXT', 4), ('AUTO', 5)): CODEID[(x[0], v)] = c + k
         c += 6; continue
     for v in x[7]:
-        if (x[1], v[0]) in LATE_VALS + LATE_VALS3: continue
+        if (x[1], v[0]) in LATE_VALS + LATE_VALS3 + [('AUDIENCE_TYPE_CD', 'MEMBER_TAG')]: continue
         CODEID[(x[0], v[0])] = c; c += 1
 PGID = g; g += 1
 for r in POLICY:
@@ -106,6 +106,7 @@ GID['BLOCKED_KEYWORD_REASON'] = 2167   # 9번 몫 그룹 2161~2220, 값 106001~1
 for _k, _v in enumerate(('PROFANITY', 'SEXUAL', 'HATE', 'ILLEGAL_ADVERTISEMENT')): CODEID[('BLOCKED_KEYWORD_REASON', _v)] = 106034 + _k
 CODEID[('EDITORIAL_CONTENT_TYPE', 'LOOKBOOK')] = 106038
 GID['BANNER_LAYOUT'] = 2170   # PM-199 A
+CODEID[('DISPLAY_AUDIENCE_TYPE', 'MEMBER_TAG')] = 106102   # C-401 A
 for _k, _v in enumerate(('HERO', 'IMAGE_LEFT', 'IMAGE_RIGHT', 'TILE')): CODEID[('BANNER_LAYOUT', _v)] = 106046 + _k
 GID['SEARCH_DICTIONARY_STATUS'], GID['KEYWORD_MATCH_METHOD'] = 2168, 2169   # IM-1421 A
 for _k, _v in enumerate((('SEARCH_DICTIONARY_STATUS', 'REVIEW_REQUESTED'), ('SEARCH_DICTIONARY_STATUS', 'ACTIVE'), ('SEARCH_DICTIONARY_STATUS', 'REJECTED'), ('SEARCH_DICTIONARY_STATUS', 'ENDED'), ('KEYWORD_MATCH_METHOD', 'EXACT_WORD'), ('KEYWORD_MATCH_METHOD', 'CONTAINS'))): CODEID[_v] = 106039 + _k
