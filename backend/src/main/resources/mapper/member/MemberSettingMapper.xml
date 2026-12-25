@@ -8,7 +8,7 @@
     </insert>
 
     <select id="find" resultType="com.shop.member.setting.MemberSettingMapper$Row">
-        SELECT MEMBER_ID, RESTOCK_NOTIFICATION_YN, LAUNCH_NOTIFICATION_YN, ROW_VER FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = #{memberId}
+        SELECT MEMBER_ID, RESTOCK_NOTIFICATION_YN, LAUNCH_NOTIFICATION_YN, PRICE_DROP_NOTIFICATION_YN, ROW_VER FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = #{memberId}
     </select>
 
     <update id="updateNotifications">
@@ -16,6 +16,12 @@
            SET RESTOCK_NOTIFICATION_YN = #{restockNotificationYn}, LAUNCH_NOTIFICATION_YN = #{launchNotificationYn}, ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE MEMBER_ID = #{memberId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <!-- 행 버전은 그대로 둔다. 화면이 쓰는 다른 두 설정과 부딪치지 않는다 -->
+    <update id="turnOnPriceDrop">
+        UPDATE MBR_MEMBER_SETTING SET PRICE_DROP_NOTIFICATION_YN = 'Y', UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_ID = #{memberId} AND PRICE_DROP_NOTIFICATION_YN = 'N'
     </update>
 
     <delete id="delete">DELETE FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = #{memberId}</delete>

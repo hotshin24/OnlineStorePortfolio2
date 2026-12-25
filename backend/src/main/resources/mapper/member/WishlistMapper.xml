@@ -4,11 +4,35 @@
 <mapper namespace="com.shop.member.wishlist.WishlistMapper">
 
     <sql id="cols">WISHLIST_ITEM_ID, MEMBER_ID, STYLE_COLOR_ID, WISHLISTED_AT, WISHLIST_SOURCE_CD, WISHLIST_CHANNEL_CD, SOURCE_EXHIBITION_ID,
-        PREFERRED_SKU_ID, WISHLISTED_SALE_PRICE_AMT, WISHLISTED_PRICE_HIST_ID</sql>
+        PREFERRED_SKU_ID, WISHLISTED_SALE_PRICE_AMT, WISHLISTED_PRICE_HIST_ID, PRICE_DROP_NOTIFICATION_YN, PRICE_DROP_NOTIFIED_PRICE_AMT</sql>
+    <sql id="by">UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}</sql>
 
     <select id="find" resultType="com.shop.member.wishlist.WishlistMapper$Row">
         SELECT <include refid="cols"/> FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{memberId} AND STYLE_COLOR_ID = #{styleColorId}
     </select>
+
+    <!-- 가격 인하 알림 (C-406 조건부 A) -->
+    <select id="findById" resultType="com.shop.member.wishlist.WishlistMapper$Row">SELECT <include refid="cols"/> FROM MBR_WISHLIST_ITEM WHERE WISHLIST_ITEM_ID = #{id}</select>
+    <select id="lock" resultType="com.shop.member.wishlist.WishlistMapper$Row">
+        SELECT <include refid="cols"/> FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{memberId} AND STYLE_COLOR_ID = #{styleColorId} FOR UPDATE
+    </select>
+    <update id="setPriceAlert">UPDATE MBR_WISHLIST_ITEM SET PRICE_DROP_NOTIFICATION_YN = #{yn}, <include refid="by"/> WHERE WISHLIST_ITEM_ID = #{id} AND PRICE_DROP_NOTIFICATION_YN &lt;&gt; #{yn}</update>
+    <select id="alertIds" resultType="long">SELECT WISHLIST_ITEM_ID FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{memberId} AND PRICE_DROP_NOTIFICATION_YN = 'Y' ORDER BY WISHLIST_ITEM_ID</select>
+    <select id="findDropped" resultType="long">
+        SELECT w.WISHLIST_ITEM_ID FROM PRD_PRICE_HIST h
+          JOIN PRD_STYLE_COLOR c ON c.CURRENT_PRICE_HIST_ID = h.PRICE_HIST_ID
+          JOIN MBR_WISHLIST_ITEM w ON w.STYLE_COLOR_ID = c.STYLE_COLOR_ID
+         WHERE h.APPLIED_AT &gt;= #{since} AND w.PRICE_DROP_NOTIFICATION_YN = 'Y' AND w.WISHLIST_ITEM_ID &gt; #{after}
+           AND c.CURRENT_SALE_PRICE_AMT &lt; w.WISHLISTED_SALE_PRICE_AMT AND (w.PRICE_DROP_NOTIFIED_PRICE_AMT IS NULL OR c.CURRENT_SALE_PRICE_AMT &lt; w.PRICE_DROP_NOTIFIED_PRICE_AMT)
+         ORDER BY w.WISHLIST_ITEM_ID LIMIT #{limit}
+    </select>
+    <select id="lastFinishedStart" resultType="java.time.LocalDateTime">
+        SELECT MAX(r.STARTED_AT) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = #{job} AND r.BATCH_RUN_STATUS_CD = 'SUCCEEDED' AND r.BATCH_RUN_ID &lt; #{runId}
+    </select>
+    <update id="markPriceDropNotified">
+        UPDATE MBR_WISHLIST_ITEM SET PRICE_DROP_NOTIFIED_AT = #{at}, PRICE_DROP_NOTIFIED_PRICE_AMT = #{price}, <include refid="by"/>
+         WHERE WISHLIST_ITEM_ID = #{id} AND (PRICE_DROP_NOTIFIED_AT IS NULL OR PRICE_DROP_NOTIFIED_AT &lt; #{at})
+    </update>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="wishlistItemId" keyColumn="WISHLIST_ITEM_ID">
         INSERT INTO MBR_WISHLIST_ITEM (MEMBER_ID, STYLE_COLOR_ID, WISHLISTED_AT, WISHLIST_SOURCE_CD, WISHLIST_CHANNEL_CD, SOURCE_EXHIBITION_ID,

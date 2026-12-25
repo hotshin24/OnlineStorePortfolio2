@@ -178,7 +178,6 @@ public enum ErrorCode {
     PRICE_LIST_WITHDRAW_BLOCKED(HttpStatus.CONFLICT),      // 정가 행을 철회하면 판매가가 남은 정가보다 높아짐 (PC-287 A)
     PRICE_EXTENSION_TARGET_CHANGED(HttpStatus.CONFLICT),   // 스타일 전체 특가 연장 승인 때 특가·기존 복귀 행이 바뀜 (PC-277 A, PC-283 A, IM-158 A)
     STYLE_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 관리자 스타일·컬러·SKU가 없음 (IM-187 A)
-    STYLE_RELATION_DUPLICATE(HttpStatus.CONFLICT),         // 이미 이어 둔 연관 상품 (PC-406 A)
     STYLE_INPUT_INVALID(HttpStatus.BAD_REQUEST),           // 입력 값이 규칙에 맞지 않음 (사용 중지 브랜드·시즌·분류·컬러, 사이즈 체계, 바코드 등)
     STYLE_NO_ISSUE_CLOSED(HttpStatus.CONFLICT),            // 시즌 신규 품번 발급 마감이 지남 (PC-239 A, IM-181 A)
     STYLE_NO_EXHAUSTED(HttpStatus.CONFLICT),               // 같은 접두어 일련번호 999를 넘음 (IM-181 A)
@@ -431,6 +430,10 @@ public enum ErrorCode {
     MERGE_NOT_ALLOWED(HttpStatus.CONFLICT),                // 지금은 합칠 수 없음. reason 칸에 까닭 (C-317 A, C-327 A, C-337 B)
     MERGE_EVIDENCE_INVALID(HttpStatus.BAD_REQUEST),        // 병합 증빙의 종류, 크기, 가리지 않은 주민등록번호 (C-338 A)
     MERGE_PREVIEW_CHANGED(HttpStatus.CONFLICT),            // 미리 본 것과 지금이 다름. 다시 보고 승인 (C-327 A, C-337 B)
+    WISHLIST_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND),         // 찜하지 않은 상품의 가격 알림 (C-406 A)
+    PRICE_ALERT_NOT_AVAILABLE(HttpStatus.CONFLICT),        // 찜할 때의 값을 몰라 가격 알림을 켤 수 없음
+    MARKETING_CONSENT_REQUIRED(HttpStatus.CONFLICT),       // 이메일 광고 수신 동의가 먼저 필요함
+    UNSUBSCRIBE_LINK_INVALID(HttpStatus.BAD_REQUEST),      // 수신거부 링크가 끝났거나 맞지 않음 (C-268 A)
     CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND),             // 장바구니에 없거나 남의 줄 (2차)
     CART_FULL(HttpStatus.CONFLICT),                        // 장바구니 줄 수가 한도에 닿음. limit 칸에 한도 (2차)
     CART_QTY_EXCEEDED(HttpStatus.CONFLICT),                // 한 상품의 수량이 한도를 넘음. limit 칸에 한도 (2차)

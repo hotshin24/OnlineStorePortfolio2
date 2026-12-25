@@ -53,7 +53,6 @@ PRD_DAILY_CHECK	SKU_OWNERSHIP	가격이나 표시 내용 기록이 다른 상품
 PRD_DAILY_CHECK	DISPLAY_MISSING	고객에게 공개된 상품인데 지금 보이는 상품 고시 기록이 없거나, 출고 예정일을 알리기 시작한 시각이 없음	STYLES	상품 고시와 출고 예정일 확인
 PRD_DAILY_CHECK	EXTENSION_SHAPE	특가 기간을 바꾼 뒤 원래 가격으로 돌아가는 기록의 연결이 맞지 않음	PRICE_REQUESTS	특가 종료일과 돌아갈 가격 확인
 PRD_DAILY_CHECK	PARENT_STOPPED	사용 중인 하위 브랜드나 분류가 있는데 상위가 사용 중지됨	-	상품 마스터 화면에서 상위를 다시 사용하거나 하위를 중지
-PRD_DAILY_CHECK	SUCCESSOR_LOOP	후속 상품을 따라가면 처음 상품으로 되돌아옴	STYLES	상품의 연관 상품에서 잘못 이은 후속을 지움
 PRD_DAILY_CHECK	SET_INCOMPLETE	세트 상품의 구성품이 정한 개수만큼 등록되지 않음	STYLES	세트 구성 확인
 MBR_WITHDRAWAL_BATCH	WITHDRAWN_DETAIL_REMAINS	탈퇴한 회원의 상세 개인정보가 지워지지 않고 남아 있음	BATCHES	탈퇴 확정 작업이 실패했는지 확인. 먼저 처리
 SYS_DAILY_CHECK	CALENDAR_COVERAGE	앞으로 60일 안에 영업일 달력에 없는 날짜가 있음	-	영업일 달력에 날짜를 더하도록 개발 담당에게 요청

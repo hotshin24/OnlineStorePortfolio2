@@ -14,6 +14,10 @@ public interface NotificationMapper {
 
     Long findFirstAttemptId(@Param("sendKey") String sendKey);
 
+    boolean isAdAgreed(@Param("memberId") long memberId, @Param("item") String item);
+
+    int countLive(@Param("prefix") String prefix);
+
     int countFirstAttempts(@Param("prefix") String prefix);
 
     /** 요청한 행위자 유형별 시도 1 행 수 (구현 IM-601 A) */

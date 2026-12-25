@@ -69,6 +69,9 @@ public class MemberPolicy {
     public int preferenceHalfLifeDays() { return p.number(PolicyKey.MEMBER_PREFERENCE_HALF_LIFE); }
     public int preferenceHalfScoreOrders() { return p.number(PolicyKey.MEMBER_PREFERENCE_HALF_SCORE_ORDER_COUNT); }
     public int preferenceSelectedScore() { return p.number(PolicyKey.MEMBER_PREFERENCE_SELECTED_SCORE); }
+    /** 찜 가격 인하 알림을 실제로 만드는가 (C-406 조건부 A). Flyway로만 켠다 */
+    public boolean wishPriceDropSend() { return "Y".equals(p.text(PolicyKey.MEMBER_WISH_PRICE_DROP_SEND_YN)); }
+    public Duration unsubscribeLinkValidity() { return p.duration(PolicyKey.MEMBER_UNSUBSCRIBE_LINK_VALID_PERIOD); }
     public String preferenceRuleVer() { return p.text(PolicyKey.MEMBER_PREFERENCE_RULE_VER); }
 
     /** 영문·숫자·특수문자 중 최소 종류 수 (PASSWORD_MIN_CHAR_TYPES, C-294 A) */

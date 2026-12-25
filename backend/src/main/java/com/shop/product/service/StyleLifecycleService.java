@@ -65,13 +65,10 @@ public class StyleLifecycleService {
     /** 단종이 커밋된 뒤 찜과 알림 신청을 지우라고 알림 (상품 42 세부 B) */
     public record Discontinued(Long styleId, Long styleColorId, Long skuId) {}
 
-    private final com.shop.product.relation.RelationMapper relations;
-
-    public StyleLifecycleService(StyleLifecycleMapper mapper, com.shop.product.relation.RelationMapper relations, DisplayPublisher publisher, StatusHistory history, PriceChangeService prices,
+    public StyleLifecycleService(StyleLifecycleMapper mapper, DisplayPublisher publisher, StatusHistory history, PriceChangeService prices,
                                  MediaStorage storage, Clock clock, com.shop.inventory.service.StockRowService stockRows,
                                  org.springframework.context.ApplicationEventPublisher events) {
         this.events = events;
-        this.relations = relations;
         this.stockRows = stockRows;
         this.mapper = mapper;
         this.publisher = publisher;
@@ -240,7 +237,6 @@ public class StyleLifecycleService {
             throw new BusinessException(ErrorCode.STYLE_DELETE_BLOCKED, "다른 업무 행이 가리켜 지울 수 없습니다. 출시 전 취소를 쓰세요: " + String.join(", ", blocking),
                     Map.of("references", blocking));
         List<String> paths = mapper.findMediaPaths(styleId);
-        relations.deleteOfStyle(styleId);
         mapper.deleteSetComponentsOfStyle(styleId);
         stockRows.deleteUntouched(styleId);   // SKU 등록 때 생긴 수량 0 현재고 행 (구현 IM-620 A)
         mapper.deleteSkusOfStyle(styleId);

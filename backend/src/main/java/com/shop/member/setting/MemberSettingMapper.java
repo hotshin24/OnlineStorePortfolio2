@@ -12,6 +12,7 @@ public interface MemberSettingMapper {
         public long memberId;
         public String restockNotificationYn;
         public String launchNotificationYn;
+        public String priceDropNotificationYn;
         public long rowVer;
     }
 
@@ -21,6 +22,8 @@ public interface MemberSettingMapper {
     Row find(@Param("memberId") long memberId);
 
     int updateNotifications(Row row);
+
+    int turnOnPriceDrop(Row row);
 
     int delete(@Param("memberId") long memberId);
 }

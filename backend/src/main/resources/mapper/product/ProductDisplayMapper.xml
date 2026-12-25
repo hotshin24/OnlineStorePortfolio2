@@ -307,14 +307,6 @@
                 SELECT CONCAT('PRD_CATEGORY:', p.CATEGORY_ID) FROM PRD_CATEGORY p
                  WHERE p.USE_YN = 'N' AND EXISTS (SELECT 1 FROM PRD_CATEGORY c WHERE c.PARENT_CATEGORY_PATH_KEY_VAL = p.CATEGORY_PATH_KEY_VAL AND c.USE_YN = 'Y')
             </when>
-            <!-- 후속 상품이 돌고 돎 (PC-403 A). 관리자 저장이 막지만 다른 경로로 들어온 것을 찾는다 -->
-            <when test="rule == 'SUCCESSOR_LOOP'">
-                WITH RECURSIVE CHAIN (START_ID, STYLE_ID) AS (
-                    SELECT STYLE_ID, RELATED_STYLE_ID FROM PRD_STYLE_RELATION WHERE RELATION_TYPE_CD = 'SUCCESSOR'
-                    UNION
-                    SELECT h.START_ID, r.RELATED_STYLE_ID FROM CHAIN h JOIN PRD_STYLE_RELATION r ON r.STYLE_ID = h.STYLE_ID AND r.RELATION_TYPE_CD = 'SUCCESSOR'
-                ) SELECT CONCAT('PRD_STYLE:', START_ID) AS K FROM CHAIN WHERE START_ID = STYLE_ID
-            </when>
             <!-- ⑧ 구성이 덜 된 세트 SKU: 순번 1~구성품 수가 모두 있어야 함 (PC-121 A) -->
             <otherwise>
                 SELECT CONCAT('PRD_SKU:', sc.SET_SKU_ID) AS K FROM PRD_SET_COMPONENT sc

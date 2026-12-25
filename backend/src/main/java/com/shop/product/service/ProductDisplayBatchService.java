@@ -28,7 +28,7 @@ public class ProductDisplayBatchService {
     public static final String DISPLAY_JOB = "PRD_DISPLAY_START";
     public static final String CHECK_JOB = "PRD_DAILY_CHECK";
     public static final List<String> RULES = List.of("STYLE_ONE_TO_ONE", "SELF_REFERENCE", "PRICE_CACHE", "SKU_OWNERSHIP",
-            "DISPLAY_MISSING", "EXTENSION_SHAPE", "PARENT_STOPPED", "SUCCESSOR_LOOP", "SET_INCOMPLETE");
+            "DISPLAY_MISSING", "EXTENSION_SHAPE", "PARENT_STOPPED", "SET_INCOMPLETE");
 
     /** 결과 요약에 적는 권고 행 수 상한 */
     static final int KOREAN_NOTICE_ROWS = 200;

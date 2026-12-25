@@ -50,10 +50,13 @@ public class WishlistService {
      */
     public record Item(long wishlistItemId, long styleColorId, LocalDateTime wishlistedAt, String source, boolean available, String styleNo, String styleNm, String colorCd,
                        String colorDisplayNm, String thumbnailUrl, String hoverImageUrl, BigDecimal salePriceAmt, BigDecimal compareBasePriceAmt, Integer discountRt,
-                       String saleState, LocalDateTime saleStartAt, Boolean soldOut, Long preferredSkuId, List<Size> sizes, BigDecimal savedPriceAmt, BigDecimal droppedAmt) {}
+                       String saleState, LocalDateTime saleStartAt, Boolean soldOut, Long preferredSkuId, List<Size> sizes, BigDecimal savedPriceAmt, BigDecimal droppedAmt, Boolean priceAlert) {}
 
-    /** totalCount는 첫 쪽만 */
-    public record Page(List<Item> items, String nextCursor, Integer totalCount) {}
+    /**
+     * totalCount는 첫 쪽만.
+     * @param priceAlertSending 가격 인하 알림을 실제로 보내는가. 거짓이면 켜 둘 수만 있고 아직 보내지 않는다
+     */
+    public record Page(List<Item> items, String nextCursor, Integer totalCount, boolean priceAlertSending) {}
 
     private final WishlistMapper mapper;
     private final MemberLockSupport locks;
@@ -62,7 +65,10 @@ public class WishlistService {
     private final Clock clock;
     private final TransactionTemplate tx;
 
-    public WishlistService(WishlistMapper mapper, MemberLockSupport locks, MemberAccountMapper members, ProductQueryService products, Clock clock, PlatformTransactionManager tm) {
+    private final PriceDropService priceDrops;
+
+    public WishlistService(WishlistMapper mapper, MemberLockSupport locks, MemberAccountMapper members, ProductQueryService products, Clock clock, PlatformTransactionManager tm, PriceDropService priceDrops) {
+        this.priceDrops = priceDrops;
         this.mapper = mapper;
         this.locks = locks;
         this.members = members;
@@ -106,8 +112,16 @@ public class WishlistService {
         }));
     }
 
-    /** 없어도 성공 */
-    public void remove(long memberId, long styleColorId) { mapper.delete(memberId, styleColorId); }
+    /** 없어도 성공. 아직 보내지 않은 가격 알림도 거둔다 */
+    public void remove(long memberId, long styleColorId) {
+        LockConflictRetry.run("찜 지우기", () -> tx.executeWithoutResult(s -> ActorContext.runAs(Actor.member(memberId), () -> {
+            locks.lockShared(memberId);
+            Row w = mapper.lock(memberId, styleColorId);
+            if (w == null) return;
+            priceDrops.forget(w);
+            mapper.delete(memberId, styleColorId);
+        })));
+    }
 
     public List<Long> keys(long memberId) { return mapper.keys(memberId); }
 
@@ -121,7 +135,7 @@ public class WishlistService {
         if (more) rows = rows.subList(0, n);
         Map<Long, ColorItem> items = products.colorItems(channel, rows.stream().map(r -> r.styleColorId).toList());
         return new Page(rows.stream().map(r -> item(r, items.get(r.styleColorId))).toList(),
-                more ? new TimeCursor(rows.getLast().wishlistedAt, rows.getLast().wishlistItemId).encode() : null, c == null ? mapper.count(memberId) : null);
+                more ? new TimeCursor(rows.getLast().wishlistedAt, rows.getLast().wishlistItemId).encode() : null, c == null ? mapper.count(memberId) : null, priceDrops.sending());
     }
 
     private Page droppedPage(long memberId, SalesChannel channel, TimeCursor c, int n) {
@@ -131,17 +145,20 @@ public class WishlistService {
         List<Item> rest = c == null ? items : items.stream().filter(i -> i.wishlistedAt().isBefore(c.at()) || i.wishlistedAt().equals(c.at()) && i.wishlistItemId() < c.id()).toList();
         boolean more = rest.size() > n;
         List<Item> page = more ? rest.subList(0, n) : rest;
-        return new Page(page, more ? new TimeCursor(page.getLast().wishlistedAt(), page.getLast().wishlistItemId()).encode() : null, c == null ? items.size() : null);
+        return new Page(page, more ? new TimeCursor(page.getLast().wishlistedAt(), page.getLast().wishlistItemId()).encode() : null, c == null ? items.size() : null, priceDrops.sending());
     }
 
     private static Item item(Row r, ColorItem c) {
         if (!c.visible) return new Item(r.wishlistItemId, r.styleColorId, r.wishlistedAt, r.wishlistSourceCd, false, null, c.styleNm, null, c.colorDisplayNm,
-                null, null, null, null, null, null, null, null, null, List.of(), r.wishlistedSalePriceAmt, null);
+                null, null, null, null, null, null, null, null, null, List.of(), r.wishlistedSalePriceAmt, null, alert(r));
         BigDecimal drop = r.wishlistedSalePriceAmt == null || c.salePriceAmt == null ? null : r.wishlistedSalePriceAmt.subtract(c.salePriceAmt);
         return new Item(r.wishlistItemId, r.styleColorId, r.wishlistedAt, r.wishlistSourceCd, true, c.styleNo, c.styleNm, c.colorCd, c.colorDisplayNm, c.thumbnailUrl, c.hoverImageUrl,
                 c.salePriceAmt, c.comparisonBasePriceAmt, c.discountRt, c.saleState, c.saleStartAt, c.soldOut, r.preferredSkuId, c.skus.stream().map(WishlistService::size).toList(),
-                r.wishlistedSalePriceAmt, drop == null || drop.signum() <= 0 ? null : drop);
+                r.wishlistedSalePriceAmt, drop == null || drop.signum() <= 0 ? null : drop, alert(r));
     }
+
+    /** 찜할 때의 값을 모르면 켤 수 없어 null */
+    private static Boolean alert(Row r) { return r.wishlistedSalePriceAmt == null ? null : "Y".equals(r.priceDropNotificationYn); }
 
     private static Size size(ProductDetail.Sku k) { return new Size(k.skuId, k.sizeCd, k.salePriceAmt, k.saleState, k.soldOut, k.purchasable, k.remainingQty); }
 

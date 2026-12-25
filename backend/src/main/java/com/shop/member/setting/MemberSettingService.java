@@ -71,6 +71,20 @@ public class MemberSettingService implements MemberWithdrawalListener {
         return notifications(memberId);
     }
 
+    public boolean priceDrop(long memberId) {
+        Row r = mapper.find(memberId);
+        return r != null && "Y".equals(r.priceDropNotificationYn);
+    }
+
+    /** 상품에서 가격 알림을 켤 때 함께 켠다. 이미 켜져 있으면 그대로 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void turnOnPriceDrop(long memberId) {
+        create(memberId);
+        Row r = new Row();
+        r.memberId = memberId;
+        mapper.turnOnPriceDrop(r);
+    }
+
     @Override
     public void onWithdrawn(long memberId, LocalDateTime now) { mapper.delete(memberId); }
 }

@@ -111,6 +111,9 @@ public class NotificationService {
         return canceled > 0 ? Withdrawn.CANCELED : Withdrawn.NONE;
     }
 
+    /** 이 접두어로 시작하는 키의 알림이 살아 있는가: 기다리는 중, 보내는 중, 보냄 */
+    public boolean hasLive(String sendKeyPrefix) { return mapper.countLive(sendKeyPrefix) > 0; }
+
     /** 같은 접두어로 시작하는 발송 키의 시도 1 행 수 (공급 곤란 통지 차수, 계약 서면 다시 보내기 차수) */
     @Transactional(propagation = Propagation.MANDATORY)
     public int countRequests(String sendKeyPrefix) {

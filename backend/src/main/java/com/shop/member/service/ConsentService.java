@@ -41,7 +41,10 @@ public class ConsentService {
     private final MemberPolicy props;
     private final Clock clock;
 
-    public ConsentService(ConsentMapper consents, MemberAccountMapper members, AdConsentNotices notices, MemberPolicy props, Clock clock) {
+    private final org.springframework.beans.factory.ObjectProvider<AdEmailRefusalListener> refusals;
+
+    public ConsentService(ConsentMapper consents, MemberAccountMapper members, AdConsentNotices notices, MemberPolicy props, Clock clock, org.springframework.beans.factory.ObjectProvider<AdEmailRefusalListener> refusals) {
+        this.refusals = refusals;
         this.consents = consents;
         this.members = members;
         this.notices = notices;
@@ -70,6 +73,13 @@ public class ConsentService {
         if (items == null || items.isEmpty() || !ConsentItems.ADS.containsAll(items))
             throw new BusinessException(ErrorCode.CONSENT_ITEM_INVALID, "광고 수신 항목만 대신 거부할 수 있습니다.");
         return apply(memberId, items.stream().distinct().map(i -> new Change(i, false, null)).toList(), "ADMIN_PROXY", null, null);
+    }
+
+    /** 광고 메시지의 수신거부 링크로 로그인 없이 거부한다 (C-268 A) */
+    @Transactional
+    public List<String> refuseByLink(long memberId, List<String> items) {
+        if (!ConsentItems.ADS.containsAll(items)) throw new BusinessException(ErrorCode.CONSENT_ITEM_INVALID, "광고 수신 항목만 거부할 수 있습니다.");
+        return apply(memberId, items.stream().map(i -> new Change(i, false, null)).toList(), "UNSUBSCRIBE_LINK", null, null);
     }
 
     private List<String> apply(long memberId, List<Change> changes, String pathCd, String salesChannelCd, String requestIp) {
@@ -113,6 +123,7 @@ public class ConsentService {
             changed.add(new AdConsentNotices.Changed(row, before));
         }
         notices.request(memberId, changed);
+        if (changed.stream().anyMatch(c -> "ADVERTISING_EMAIL".equals(c.row().getConsentItemCd()) && "N".equals(c.row().getAgreedYn()))) refusals.forEach(l -> l.onAdEmailRefused(memberId));
         return changed.stream().map(c -> c.row().getConsentItemCd()).toList();
     }
 
