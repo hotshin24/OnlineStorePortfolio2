@@ -79,9 +79,12 @@ final class PricePhrases implements AiPhrases {
         String head = head(r);
         if ("종료 바꾸기".equals(r.get("type"))) return head + "특가가 끝나는 때를 " + (r.get("beforeEndAt") == null ? "정하지 않은 것" : at(r.get("beforeEndAt"))) + "에서 " + at(r.get("endAt")) + "로 바꿉니다" + state(r) + ".";
         String price = r.get("currentPrice") == null ? won(r.get("newPrice")) + "으로 정합니다. 지금 가격은 찾지 못했습니다" : won(r.get("currentPrice")) + "에서 " + won(r.get("newPrice")) + "으로 바뀝니다";
-        return head + r.get("type") + "가 " + price + state(r) + ". " + at(r.get("startAt")) + "부터 " + (r.get("endAt") == null ? "끝나는 때 없이" : at(r.get("endAt")) + "까지")
-                + (r.get("discountRt") == null ? "" : ", 정가 대비 " + rate(r.get("discountRt")) + " 할인") + "입니다.";
+        return head + r.get("type") + (last(r.get("type")) ? "이 " : "가 ") + price + state(r) + ". " + at(r.get("startAt")) + "부터" + (r.get("endAt") == null ? "이고 끝나는 때는 없습니다." : " " + at(r.get("endAt")) + "까지입니다.")
+                + (r.get("discountRt") == null ? "" : " 정가 대비 " + rate(r.get("discountRt")) + " 할인입니다.");
     }
+
+    /** 받침으로 끝나는 말인지 */
+    private static boolean last(Object word) { char c = word.toString().charAt(word.toString().length() - 1); return c >= '가' && c <= '힣' && (c - '가') % 28 != 0; }
 
     private static String back(Map<String, Object> r) {
         if (!"판매가".equals(r.get("type"))) return null;

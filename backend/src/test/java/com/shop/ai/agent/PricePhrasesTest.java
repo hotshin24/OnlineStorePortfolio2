@@ -49,7 +49,7 @@ class PricePhrasesTest {
     void oneRequest() {
         assertThat(write("STATUS", null, request())).isEqualTo("요청 PCR-20261209-001: 결재를 기다리고 있습니다.");
         assertThat(write("CHANGE", null, request())).isEqualTo("""
-                MW26FWKN103 상품 전체: 판매가가 320,000원에서 192,000원으로 바뀝니다. 2026-12-20 00:00부터 2026-12-27 00:00까지, 정가 대비 40% 할인입니다.
+                MW26FWKN103 상품 전체: 판매가가 320,000원에서 192,000원으로 바뀝니다. 2026-12-20 00:00부터 2026-12-27 00:00까지입니다. 정가 대비 40% 할인입니다.
                 MW26FWCT101 컬러 Black: 특가가 끝나는 때를 정하지 않은 것에서 2026-12-31 00:00로 바꿉니다.""");
         assertThat(write("CHANGE", B, request())).doesNotContain(A);
         assertThat(write("APPROVAL_BASIS", null, request())).isEqualTo("""
@@ -72,7 +72,7 @@ class PricePhrasesTest {
         Map<String, Object> old = row(), open = row();
         old.putAll(SALE); old.put("state", "철회"); open.putAll(SALE); open.put("endAt", null); open.put("returnPrice", null);
         Outcome o = out("price_request", List.of(old, open), summary(), Map.of(), 2);
-        assertThat(write("CHANGE", null, o)).contains("바뀝니다 (철회).").contains("끝나는 때 없이");
+        assertThat(write("CHANGE", null, o)).contains("바뀝니다 (철회).").contains("부터이고 끝나는 때는 없습니다.");
         assertThat(write("RETURN", null, o)).contains("돌아옵니다 (철회).").contains("저절로 돌아오지 않습니다");
         old.put("returnPrice", null);
         assertThat(write("RETURN", null, out("price_request", List.of(old), summary(), Map.of(), 1))).contains("돌아올 가격을 찾지 못했습니다");
