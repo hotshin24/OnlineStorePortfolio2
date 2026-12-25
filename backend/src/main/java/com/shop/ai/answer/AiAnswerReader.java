@@ -95,7 +95,7 @@ public class AiAnswerReader {
         for (JsonNode l : a.path("links")) for (AiScreen s : AiScreen.values())
             if (s.name().equals(l.asString()) && rules.menus().contains(s.menu + ":READ")) links.add(new Link(s.label, s.path));
         List<String> missing = new ArrayList<>(), points = new ArrayList<>();
-        for (JsonNode c : a.path("checkPoints")) if (ok.text(c.asString())) points.add(c.asString().strip());
+        for (JsonNode c : a.path("checkPoints")) if (ok.text(c.asString()) && !DoneClaims.in(c.asString())) points.add(c.asString().strip());
         if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
         List<Draft> drafts = new ArrayList<>();
         for (JsonNode d : a.path("drafts")) {
@@ -120,7 +120,7 @@ public class AiAnswerReader {
         String text = a.path("text").asString().strip();
         Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
         Choices choices = found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : asked(a.path("choices"), ok, found, search);
-        if (!ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
+        if (!ok.text(text) || DoneClaims.in(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
