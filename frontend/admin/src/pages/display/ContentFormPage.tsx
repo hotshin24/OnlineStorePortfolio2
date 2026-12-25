@@ -1,8 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Link, useBlocker, useLocation, useNavigate, useParams } from "react-router";
+import { useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MemoField, SelectField } from "../../components/ui/DialogParts";
-import { FormDialog } from "../../components/ui/FormDialog";
 import { Loading } from "../../components/ui/Loading";
 import { CONTENT_TYPE } from "../../config/codes";
 import { actionOf } from "../../lib/actionView";
@@ -12,7 +11,7 @@ import { errorText } from "../../lib/errors";
 import { useSafeAction } from "../../lib/useSafeAction";
 import { BlockEditor } from "./BlockEditor";
 import { ContentPreview } from "./ContentPreview";
-import { MovedNotice } from "./DisplayParts";
+import { LeaveGuard, MovedNotice } from "./DisplayParts";
 import { ImageField } from "./ImagePair";
 import { Channels } from "./SectionEditor";
 import form from "../../components/ui/Form.module.css";
@@ -59,14 +58,6 @@ function View({ start, saved }: { start: ContentForm; saved?: Content }) {
     if (close) navigate(`/contents/${r.contentId}`, { state: { notice: text, saved: true } });
     else if (!saved) navigate(`/contents/${r.contentId}/edit`, { replace: true, state: { notice: text, saved: true } });
   });
-  // 쓰던 글을 두고 떠날 때 한 번 묻는다. 저장한 뒤의 이동은 묻지 않는다
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname && !(nextLocation.state as { saved?: boolean } | null)?.saved);
-  useEffect(() => {
-    if (!dirty) return;
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
   if (!open) return <><Link to={back} className={styles.back}>← 매거진·룩북</Link><h1 className={styles.title}>고쳐 쓰기</h1><p className={form.notice}>지금 상태에서는 고칠 수 없거나 고칠 권한이 없습니다.</p></>;
 
   const changed = !!saved && saved.rowVersion !== ver;
@@ -141,11 +132,7 @@ function View({ start, saved }: { start: ContentForm; saved?: Content }) {
           </div>
         </section>
       </form>
-      {blocker.state === "blocked" && (
-        <FormDialog id="content-leave" title="저장하지 않고 나갈까요" okText="저장하지 않고 나가기" ok busy={false} error={null} onClose={() => blocker.reset()} onSubmit={() => blocker.proceed()}>
-          <p className={styles.lead}>저장하지 않은 내용은 사라집니다. 취소하고 임시저장할 수 있습니다.</p>
-        </FormDialog>
-      )}
+      <LeaveGuard dirty={dirty} />
     </>
   );
 }
