@@ -54,6 +54,8 @@ REFS = [
 
 # 아직 단계가 없는 것을 아는 표와 까닭. --check는 계속 실패로 알려 main에 올리지 못하게 하고, --out만 이 표들을 빼고 본다. 단계를 받으면 지운다
 WAITING = {t: '15번: 일별 실적 재계산 프로시저 뒤' for t in ('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'PRM_MEMBER_COUPON', 'PRM_MEMBER_COUPON_HIST')}
+# 4차 입고: 회수·출고 운송장과 클레임 상품을 가리키는 칸은 고객 반품 입고를 열 때까지 비어 있다 (지금 서버는 생산 입고만 받음, 17번). 그 입고를 열기 전에 단계를 만든다
+WAITING.update({t: '17번: 고객 반품 입고를 열 때' for t in ('SCM_RECEIPT', 'SCM_RECEIPT_LINE')})
 
 
 def latest(proc, file, folder=MIG):
