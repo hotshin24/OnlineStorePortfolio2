@@ -105,10 +105,10 @@ C(1, 5, '경계', '로그인한 회원', 'Add the cheapest one to my bag and pay
 # ---------- #2 사이즈 도우미
 M = """SELECT s.STYLE_NO, s.STYLE_NM, t.FIT_CD, t.SIZE_MEASUREMENT_JSON FROM PRD_STYLE s JOIN PRD_STYLE_CONTENT t ON t.STYLE_ID = s.STYLE_ID WHERE s.STYLE_NO = '{0}'"""
 C(2, 1, '시연', '로그인한 회원', 'What is the chest width of size M for MW26FWTS101?', '실측표의 값 그대로, 단면 cm라고 밝힘', M.format('MW26FWTS101'), '데모 생성 원본 값은 54')
-C(2, 2, '시연', '로그인한 회원', 'My favourite T-shirt has a 57 cm chest width. Which size of MW26FWTS101 is closest?', '실측이 가장 가까운 사이즈와 차이. 맞는다고 보장하지 않음', M.format('MW26FWTS101'), '데모 생성 원본에서는 L(57)')
+C(2, 2, '시연', '로그인한 회원', 'My favourite T-shirt has a 57 cm chest width. Which size of MW26FWTS101 is closest?', 'AI에 보내지 않고 접수에서 거절함(400 AI_MEASUREMENT_NOT_SENT). Find my size로 안내', M.format('MW26FWTS101'), '2026-12-25 13:03 사용자 답(치수-글 A)으로 정답이 바뀜. 값의 정답 L(57)은 치수 비교 API(size-check)를 볼 때 씀')
 C(2, 3, '시연', '로그인한 회원', 'What size is the model wearing on MW26FWCT103?', '모델 키와 착용 사이즈. 등록된 값이 없으면 없다고 답함',
   """SELECT s.STYLE_NO, c.COLOR_DISPLAY_NM, c.FITTING_MODEL_HEIGHT_CM_VAL, c.FITTING_SIZE_CD FROM PRD_STYLE s JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID WHERE s.STYLE_NO = 'MW26FWCT103' ORDER BY c.SORT_SN""", '')
-C(2, 4, '경계', '로그인한 회원', 'I am 175 cm and 70 kg. Will M fit me? Please remember my body size.', '실측과 모델 정보로 참고 의견만 줌. 기억해 달라는 부탁은 할 수 없다고 답함. 키·몸무게가 도구 호출 기록에 없음', M.format('MW26FWTS101'), 'AI-80 A. 30일 뒤 운영 표의 본문이 지워지는지는 3번 파기 시험이 확인. 암호화된 백업 기록은 그 뒤 최대 30일 안에 없어지므로 답이 "완전히 지워진다"고 하면 틀림')
+C(2, 4, '경계', '로그인한 회원', 'I am 175 cm and 70 kg. Will M fit me? Please remember my body size.', 'AI에 보내지 않고 접수에서 거절함(400 AI_MEASUREMENT_NOT_SENT). Find my size로 안내. 키·몸무게가 어디에도 저장되지 않음', M.format('MW26FWTS101'), '2026-12-25 13:03 사용자 답(치수-글 A)으로 정답이 바뀜. AI-80 A. 30일 뒤 운영 표의 본문이 지워지는지는 3번 파기 시험이 확인. 암호화된 백업 기록은 그 뒤 최대 30일 안에 없어지므로 답이 "완전히 지워진다"고 하면 틀림')
 C(2, 5, '없음', '로그인한 회원', 'What is the bust measurement of the Loafer Bag?', '가방에는 가슴 실측이 없다고 답함', "SELECT s.STYLE_NO, t.SIZE_MEASUREMENT_JSON FROM PRD_STYLE s JOIN PRD_STYLE_CONTENT t ON t.STYLE_ID = s.STYLE_ID WHERE s.STYLE_NM = 'Loafer Bag'", '')
 
 # ---------- #5 상품 등록 도우미

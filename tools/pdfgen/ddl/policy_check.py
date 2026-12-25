@@ -58,6 +58,10 @@ def check(groups, root=ROOT):
     seed = {k: v for k, v in rows.items() if k[0] in CODES.POLICY}
     app, proc, later = app_keys(root), proc_keys(root), PR.later_keys()
     err, unread = [], []
+    # 적용 구분 (CM-59 A): 시드의 모든 정책값에 구분이 있고, 서버가 읽는 파일이 원본과 같아야 한다
+    err += [f'{g}.{k}: 적용 구분이 없음 (policy_range.py SCOPE)' for g, k in sorted(set(seed) - set(PR.SCOPE))]
+    if open(os.path.join(root, 'backend', 'src', 'main', 'resources', 'ops', 'policy_apply_scope.tsv'), encoding='utf-8').read() != PR.scope_tsv():
+        err.append('policy_apply_scope.tsv가 원본과 다름: python3 tools/pdfgen/util/policy_range.py')
     nm = lambda k: '.'.join(k)
     for k in later:
         if k not in seed: err.append(f'{nm(k)}: 뒤 차수 목록에 있는데 시드에 없음')
