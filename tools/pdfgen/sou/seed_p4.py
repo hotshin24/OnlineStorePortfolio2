@@ -111,14 +111,14 @@ for gc, ko, en, basis, desc, vs in L.EXTRA_GROUPS:
 RG = {'WITHHOLDING_INCOME_TAX_RT': ('DECIMAL', '0', '100'), 'LOCAL_INCOME_TAX_RT': ('DECIMAL', '0', '100'), 'LEDGER_RETENTION_PERIOD': ('INTEGER', '120', '240'), 'RECONCILIATION_RETENTION_PERIOD': ('INTEGER', '60', '240')}
 OP = [r for r in L.POLICY if r[3]]; NO = [r[0] for r in L.POLICY if not r[3]]
 vr += [row(g['codes'][r[0]], g['gid'], 'SETTLEMENT_POLICY', r[0], r[1], r[2], f'{clean(r[6])} ({r[5]}).' + (' 지우는 기간이라 화면에서 고치지 않는다.' if 'RETENTION' in r[0] else ''), n * 10, 'N' if 'RETENTION' in r[0] else 'Y', r[3], r[4], *RG.get(r[0], ('YN', None, None))) for n, r in enumerate(OP, 1)]
-SH = ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING'); K = dct(('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_PG_FEE_CONTRACT', 'SCM_SUPPLIER')); K = [(n, x) for n, x in K if x[0] != 'SCM_SUPPLIER' or x[1] == 'CONTACT_JSON_ENC']; assert len(K) == 9
+SH = ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING'); K = dct(('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_PG_FEE_CONTRACT')); assert len(K) == 8
 AV = json.load(open(next(os.path.join(d, 'code_ids_stl.json') for d, _s, fs in os.walk(W) if 'code_ids_stl.json' in fs), encoding='utf-8'))['added_values']
 PR = 1007  # 회원 그룹 PII_RETENTION_REASON (V19)
 MN = (('SCM_SETTLEMENT_RECONCILIATION', '정산 대사', 340), ('SCM_SETTLEMENT_AFFILIATE', '제휴 지급', 350), ('SCM_SETTLEMENT_ADJUSTMENT', '손실·조정', 360), ('SCM_SETTLEMENT_CLOSING', '월 마감·보고', 370))
 PM = [(155 + 4 * i + j, m, a_, n, s_, 'N') for i, (m, n, s_) in enumerate(MN) for j, a_ in enumerate(('READ', 'WRITE', 'APPROVE', 'EXPORT'))] + [(171, 'SCM_SETTLEMENT_AFFILIATE', 'DOWNLOAD', '제휴 지급', 350, 'Y')]
 has = lambda *a_: [p[0] for p in PM if p[2] in a_]
-o = ['-- V161__scm_settlement_seed.sql: 정산의 계정 28개와 회사 계좌 2개, 정책값 %d개, 보유 사유 2개, 상태 이력 대상 3개, 데이터 변경 대상 9개(협력사 연락처 1개 포함), 메뉴 4개의 권한 17개' % len(OP), '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
- '-- 근거: AD-32 A·AD-33 A(메뉴와 역할), SY-62 A(이력), WC-22 A·WC-36 A·WC-59 A(계정, 회사 계좌), WC-56 A(보유 사유), 연락처유예 A(협력사 연락처가 바뀐 때).',
+o = ['-- V161__scm_settlement_seed.sql: 정산의 계정 28개와 회사 계좌 2개, 정책값 %d개, 보유 사유 2개, 상태 이력 대상 3개, 데이터 변경 대상 8개, 메뉴 4개의 권한 17개' % len(OP), '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: AD-32 A·AD-33 A(메뉴와 역할), SY-62 A(이력), WC-22 A·WC-36 A·WC-59 A(계정, 회사 계좌), WC-56 A(보유 사유).',
  '-- 넣지 않은 것: 값이 아직 정해지지 않은 정책값 %s, 정산 배치 작업 행(서버 코드와 함께 넣어야 배치 시험이 통과한다).' % ', '.join(NO), '', 'SET NAMES utf8mb4;', '',
  '-- 그룹 3개. 계정과 회사 계좌는 관리자가 값을 더하는 그룹이라 DB의 값 검사가 없다', GC + ',\n'.join(gr) + ';', '', CC + ',\n'.join(vr) + ';', '',
  'INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + ',\n'.join(row(ST[gc]['gid'], 'SCM_SETTLEMENT_' + t, c, 'N') for gc, t, c in (('SETTLEMENT_ACCOUNT', 'FREIGHT_COST_ALLOCATION', 'ACCOUNT_CD'), ('SETTLEMENT_ACCOUNT', 'ADJUSTMENT_LEDGER', 'ACCOUNT_CD'), ('SETTLEMENT_ACCOUNT', 'JOURNAL_SUMMARY', 'ACCOUNT_CD'), ('COMPANY_BANK_ACCOUNT', 'BANK_TRANSACTION', 'COMPANY_ACCOUNT_CD'))) + ';', '',
