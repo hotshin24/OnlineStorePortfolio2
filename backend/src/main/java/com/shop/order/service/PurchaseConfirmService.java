@@ -27,8 +27,8 @@ import java.util.List;
  * <ul>
  *   <li>자동 확정: 배송 완료 날짜 + 일수 + 1일 0시가 지난 주문 상품. 주문 1개 = 트랜잭션 1개 (IM-111 A). 이력에 기준 배송 완료 일시와
  *       기준 이력 행(바로 앞 배송 완료 행, OC-293 A·OC-302 A)과 배치 실행 ID. 시각 정정 처리 기록은 2차라 1차 기준은 늘 이력 행이다.</li>
- *   <li>배송 완료를 우리가 늦게 알았으면 알게 된 때부터 48시간을 더 기다린다 (배송 DC-277 B, STB-114). 알게 된 때 = 그 주문 상품이 배송 완료로 바뀐 마지막 이력 행의 기록 시각.
- *       같은 소식이 다시 와도 이력 행이 새로 생기지 않아 늘지 않고, 잘못 넣어 되돌렸다가 다시 넣으면 다시 넣은 때부터 센다.</li>
+ *   <li>배송 완료를 우리가 늦게 알았으면 알게 된 때부터 48시간을 더 기다린다 (배송 DC-277 B, STB-114). 알게 된 때 = 지금 배송 완료 일시가 적힌 배송 완료 이력 행 가운데 처음 행의 기록 시각.
+ *       같은 소식이 다시 오거나 미수령 정정으로 다시 기록돼도 늘지 않고, 잘못 넣어 되돌렸다가 다시 넣으면 다시 넣은 때부터 센다.</li>
  *   <li>끝나지 않은 클레임이 있으면 건너뛴다 (STB-59, OC-341 A).</li>
  * </ul>
  */
@@ -119,7 +119,9 @@ public class PurchaseConfirmService {
             OrderItemStatusHistRow basis = mapper.findLastItemHist(it.orderItemId);
             if (basis == null || !"DELIVERED".equals(basis.afterStatusCd))
                 throw new IllegalStateException("주문 상품 " + it.orderItemId + "의 마지막 이력이 배송 완료 행이 아닙니다.");
-            if (now.isBefore(basis.getCreatedAt().plus(NOTICE_GRACE))) {   // 늦게 안 배송 완료: 다음 실행에서 다시 본다
+            LocalDateTime knownAt = mapper.findDeliveryKnownAt(it.orderItemId, it.deliveredAt);
+            if (knownAt == null) throw new IllegalStateException("주문 상품 " + it.orderItemId + "의 배송 완료 일시가 이력과 다릅니다.");
+            if (now.isBefore(knownAt.plus(NOTICE_GRACE))) {   // 늦게 안 배송 완료: 다음 실행에서 다시 본다
                 ctx.count("waiting_after_late_notice");
                 continue;
             }
