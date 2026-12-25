@@ -152,6 +152,7 @@ function Message({ m, d, photoNo, onOpen, onFix }: { m: InquiryMessage; d: Inqui
       {m.correctedMessageId && <p className={form.small}><a href={`#message-${m.correctedMessageId}`}>앞의 답변</a>을 바로잡은 글</p>}
       {m.hiddenAt && <p className={form.small}>고객 화면에서 숨김 ({dateTime(m.hiddenAt)}): {m.hiddenReason}</p>}
       <p className={own.text}>{m.writer === "SYSTEM" ? eventText(m) : (m.body ?? "")}</p>
+      {(m.roughWords?.length ?? 0) > 0 && <p className={form.small}>거친 말로 표시된 낱말: {m.roughWords!.join(", ")}. 상담원에게만 보입니다. 뜻은 글 전체를 읽고 판단하세요.</p>}
       {m.photos.length > 0 && (
         <ul className={own.files}>
           {m.photos.map((p) => (

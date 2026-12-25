@@ -230,6 +230,20 @@ test("처리 창: 담당, 종료, 자동 종료 보류, 숨기기, 서류 지우
   ]);
 });
 
+test("금칙어: 문의는 걸린 말을 상담원에게 표시만 하고, 상품 Q&A의 답변은 막히면 쓴 글이 남는다", async ({ page }) => {
+  const why = "쓸 수 없는 말이 있습니다: 멍텅구리. 이 말을 빼고 다시 저장해 주세요.";
+  await setup(page, ALL, () => (page.url().includes("questions") ? qDetail : { ...detail, messages: [{ ...detail.messages[0], roughWords: ["멍텅구리"] }, ...detail.messages.slice(1).map((m) => ({ ...m, roughWords: [] }))] }), () => ({ body: { code: "BANNED_WORD_FOUND", detail: why, words: ["멍텅구리"] }, status: 400 }));
+  await go(page, "/inquiries/7");
+  await expect(page.getByText(/거친 말로 표시된 낱말: 멍텅구리/)).toHaveCount(1);
+  await expect(page.getByRole("form", { name: "답변 쓰기" })).toBeVisible();   // 표시만 하고 처리는 막지 않는다
+  await go(page, "/product-questions");
+  await btn(page, "M이면 어깨가 몇 cm인가요?").click();
+  await page.getByRole("textbox", { name: "답변" }).fill("멍텅구리 45cm");
+  await btn(page, "답변 저장").click();
+  await expect(page.getByText(why)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "답변" })).toHaveValue("멍텅구리 45cm");
+});
+
 test("상품 Q&A: 답변 전부터 오래된 순으로, 공개 글에 개인정보를 쓰지 말라고 알리고, 남이 먼저 답했으면 확인을 받는다", async ({ page }) => {
   let now: object = qDetail;
   const { sent, reads } = await setup(page, ALL, () => now, (s, n) => (n === 1 ? ((now = { ...qDetail, rowVersion: 2, answer: "44cm입니다.", answeredAt: "2026-12-25T11:00:00", answeredByName: "이상담" }), conflict) : { body: { ...qDetail, rowVersion: 3, answer: "45cm입니다." } }));
