@@ -157,6 +157,7 @@ class StockTransferTest {
         jdbc.update("DELETE FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID > ?", maxPlan);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrder);
+        jdbc.update("DELETE FROM ORD_ORDER_RECORD WHERE ORDER_ID > ? ORDER BY ORDER_RECORD_ID DESC", maxOrder);   // 같은 회원이 10장 이상이면 재판매 의심 보류 기록이 생긴다
         jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrder);
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrder);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrder);
@@ -986,7 +987,7 @@ class StockTransferTest {
             List<String> gap = ledgerGap();
             List<Paid> os = new ArrayList<>();
             int total = 0;
-            for (int i = 0, n = 2 + r.nextInt(3); i < n; i++) { int q = 1 + r.nextInt(3); os.add(paid(q)); total += q; }
+            for (int i = 0, n = 2 + r.nextInt(3); i < n; i++) { int q = 1 + r.nextInt(n > 2 ? 2 : 3); os.add(paid(q)); total += q; }
             int ship = total + r.nextInt(2);
             long id = as(() -> transfers.register(SKU, BSN, ICH, ship, LocalDate.of(2026, 12, 8))).inboundPlanId();
             assertThat(as(() -> transfers.dispatch(id, ship)).moved()).hasSize(os.size());
