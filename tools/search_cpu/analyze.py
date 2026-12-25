@@ -4,7 +4,7 @@ from metrics import one, mean
 here = pathlib.Path(__file__).parent
 J = lambda n: json.loads((here / n).read_text(encoding='utf-8'))
 tune, wish, none = J('tune.json'), J('wishes.json'), J('none.json')
-docs = {d['no']: d for d in J('docs.json') if d['st'] == 'ON_SALE'}
+docs = {d['no']: d for d in J('docs.json') if d['st'] != 'SUSPENDED'}   # READY 하나는 데모의 공개 배치가 판매 중으로 바꾸는 세트다
 runs = [json.load(open(p, encoding='utf-8')) for p in sys.argv[1:]]
 def fits(d, c):
     for k, v in c.items():
