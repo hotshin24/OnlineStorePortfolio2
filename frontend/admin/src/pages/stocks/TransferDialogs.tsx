@@ -2,12 +2,14 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
+import { Loading } from "../../components/ui/Loading";
 import { errorText } from "../../lib/errors";
 import { can, useMe } from "../../lib/session";
 import { useStockRefresh } from "../../lib/useStockRefresh";
 import { fetchStockOptions, fetchStocks } from "../../lib/stocks";
 import {
-  arriveTransfer, closeTransfer, correctArrival, countQty, dispatchTransfer, editTransfer, inScope, registerTransfer, settleTransferLoss,
+  arriveTransfer, closeTransfer, confirmShortage, correctArrival, countQty, dispatchTransfer, editTransfer, fetchShortagePreview, inScope, registerTransfer, settleTransferLoss,
+  type ShortageItem,
 } from "../../lib/stockMoves";
 import type { Row } from "../../lib/orders";
 import { date, daysAgo, num } from "../../lib/format";
@@ -15,6 +17,7 @@ import { DELAY_REASON, WAREHOUSE } from "../../config/codes";
 import { RequesterField } from "./RequesterField";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
+import table from "../../components/ui/Table.module.css";
 
 // 관리자 06 창고 이동 처리 창 (설계 관리자_재고_입고_화면.pdf 3쪽 ①~⑬, 구현 IM-587 A·IM-588 A). 성공·실패 모두 재고·이동을 다시 읽는다.
 // 화면의 검사는 미리 알려 주는 것이고 최종 판단은 서버(잠근 뒤 다시 확인).
@@ -190,14 +193,14 @@ export function ArrivalDialog({ transfer: t, onClose, onDone }: DoneProps) {
   const [bad, setBad] = useState("0");
   const g = parseQty(good || "0") ?? 0;
   const b = parseQty(bad || "0") ?? 0;
-  // 서버와 같은 어림: 이번 양품으로 다 못 채우고, 더 올 수량도 모자라면 확보를 푼다 (IC-471 A)
-  const short = held - g - (left - g - b);
+  // 어림: 불량 때문에 더 와도 채울 수 없는 수량. 더 올 물건으로 채울 수 있으면 서버가 취소하지 않고 검수 대기로 둔다 (STB-109)
+  const short = held - (left - b);
   const m = useMutation({
     mutationFn: () => arriveTransfer(Number(t.INBOUND_PLAN_ID), g, b, key),
     onSuccess: (r) => (
       refresh(),
       onDone(
-        `양품 ${num(g)}장, 불량 ${num(b)}장을 받았습니다.${r.converted.length > 0 ? ` 주문 확보 ${countQty(r.converted)}이 출고할 수 있게 됐습니다.` : ""}${r.shortages.length > 0 ? ` 양품이 모자라 주문 확보 ${countQty(r.shortages)}을 풀고 결품으로 처리했습니다.` : ""}`,
+        `양품 ${num(g)}장, 불량 ${num(b)}장을 받았습니다.${r.converted.length > 0 ? ` 주문 확보 ${countQty(r.converted)}이 출고할 수 있게 됐습니다.` : ""}${r.shortages.length > 0 ? ` 양품이 모자라 주문 확보 ${countQty(r.shortages)}을 풀고 결품으로 처리했습니다.` : ""}${r.transfer.inspectionPendingQty ? ` ${num(r.transfer.inspectionPendingQty)}장은 어느 주문에 쓸지 정해야 합니다. 나머지가 올 때까지 기다리거나 취소를 고르세요.` : ""}`,
       )
     ),
     onError: refresh,
@@ -215,23 +218,81 @@ export function ArrivalDialog({ transfer: t, onClose, onDone }: DoneProps) {
           <QtyField label="불량" value={bad} onChange={setBad} />
         </div>
         {!problem && short > 0 && (
-          <Problem text={`양품이 기다리는 주문보다 ${num(short)}장 적습니다. 반영하면 그만큼 주문이 결품으로 취소되고 환불이 시작됩니다.`} />
+          <Problem text={`불량을 빼면 나머지가 모두 와도 기다리는 주문보다 ${num(short)}장 모자랍니다. 채울 수 없는 만큼은 결품으로 취소되고 환불이 시작됩니다.`} />
         )}
+        {!problem && short <= 0 && g < held && g + b < left && <p className={form.notice}>기다리는 주문보다 적게 받아도 주문은 취소되지 않습니다. 나눌 수 없는 수량이 남으면 반영한 뒤 기다릴지 취소할지 고릅니다.</p>}
         <p className={form.small}>이번에 도착한 만큼만 넣으세요. 나머지는 다음에 나눠 받을 수 있습니다.</p>
       </form>
     </Dialog>
   );
 }
 
-/** 접수 종료·등록 취소 (⑬, IM-287 A). 출발 전이면 등록 취소 */
-export function CloseTransferDialog({ transfer: t, onClose, onDone }: DoneProps) {
+const orderNoOf = (list: Row[], x: ShortageItem) => String(list.find((c) => Number(c.STOCK_COMMITMENT_ID) === x.stockCommitmentId)?.ORDER_NO ?? `확보 #${x.stockCommitmentId}`);
+
+/** 취소될 주문과 채워질 주문 (STB-109). 서버가 지금 상태로 계산한 값만 보인다 */
+function ShortageList({ list, commitments, label }: { list: ShortageItem[]; commitments: Row[]; label: string }) {
+  if (list.length === 0) return null;
+  return (
+    <div className={table.wrap} tabIndex={0} role="region" aria-label={label}>
+      <table className={table.table}>
+        <thead><tr><th scope="col">{label}</th><th scope="col" className={table.num}>수량</th></tr></thead>
+        <tbody>{list.map((x) => <tr key={x.stockCommitmentId}><td className={table.nowrap}>{orderNoOf(commitments, x)}</td><td className={table.num}>{num(x.qty)}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** 부족분 취소 확정 (대기-58 B, STB-109): 나머지를 기다리면 창만 닫는다. 취소하면 되돌릴 수 없어 취소될 주문을 먼저 보인다 */
+export function ShortageDialog({ transfer: t, commitments, onClose, onDone }: DoneProps & { commitments: Row[] }) {
   const refresh = useStockRefresh();
+  const id = Number(t.INBOUND_PLAN_ID);
+  const [reason, setReason] = useState("");
+  const p = useQuery({ queryKey: ["stockTransfer", String(id), "shortage", false], queryFn: () => fetchShortagePreview(id, false), gcTime: 0 });
+  const m = useMutation({
+    mutationFn: (cancelQty: number) => confirmShortage(id, cancelQty, reason.trim()),
+    onSuccess: (r) => (refresh(), onDone(`${r.shortages.length > 0 ? `주문 ${countQty(r.shortages)}을 취소하고 환불을 시작했습니다.` : "취소된 주문은 없습니다."}${r.converted.length > 0 ? ` 주문 확보 ${countQty(r.converted)}이 출고할 수 있게 됐습니다.` : ""}`)),
+    onError: () => (refresh(), void p.refetch()),
+  });
+  const v = p.data;
+  return (
+    <Dialog title="부족한 주문 정하기" open onClose={onClose}
+      actions={<DialogActions formId={FORM} busy={m.isPending} ok={!!v && !p.isFetching && v.heldQty > 0 && reason.trim() !== ""} okText={v ? `${num(v.cancelQty)}장 취소 확정` : "취소 확정"} cancelText="나머지를 기다림" onCancel={onClose} />}>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), v && m.mutate(v.cancelQty))}>
+        <p className={styles.lead}>{name(t)} · 아직 오지 않은 수량 {num(t.IN_TRANSIT_QTY)}장</p>
+        <Problem text={m.error ? errorText(m.error) : p.error ? errorText(p.error) : null} />
+        {p.isLoading && <Loading />}
+        {v && (
+          <>
+            <dl className={table.dl}>
+              <dt>검수 대기로 둔 수량</dt>
+              <dd>{num(v.heldQty)}장</dd>
+              <dt>지금 정하면 취소될 수량</dt>
+              <dd>{num(v.cancelQty)}장</dd>
+            </dl>
+            <ShortageList label="취소될 주문" list={v.cancels} commitments={commitments} />
+            <ShortageList label="바로 출고할 주문" list={v.converts} commitments={commitments} />
+            <p className={form.notice}>나머지가 오면 취소하지 않고 채울 수 있습니다. 취소하면 되돌릴 수 없고 고객에게 환불됩니다.</p>
+          </>
+        )}
+        <MemoField label="취소하는 까닭 (필수)" value={reason} onChange={setReason} maxLength={334} />
+      </form>
+    </Dialog>
+  );
+}
+
+/** 접수 종료·등록 취소 (⑬, IM-287 A). 출발 전이면 등록 취소. 취소될 주문이 있으면 그 수량을 확인해야 닫힌다 (STB-109) */
+export function CloseTransferDialog({ transfer: t, commitments, onClose, onDone }: DoneProps & { commitments: Row[] }) {
+  const refresh = useStockRefresh();
+  const id = Number(t.INBOUND_PLAN_ID);
   const before = Number(t.TRANSFER_SHIPPED_QTY) === 0;
   const left = Number(t.IN_TRANSIT_QTY);
-  const held = Number(t.COMMITTED_QTY);
   const title = before ? "등록 취소" : "접수 종료";
+  // 출발 전에는 걸린 주문이 없고, 미리 보기는 도착 창고 담당만 부를 수 있다
+  const p = useQuery({ queryKey: ["stockTransfer", String(id), "shortage", true], queryFn: () => fetchShortagePreview(id, true), enabled: !before, gcTime: 0 });
+  const [agreed, setAgreed] = useState<number | null>(null);
+  const cancel = p.data?.cancelQty ?? 0;
   const m = useMutation({
-    mutationFn: () => closeTransfer(Number(t.INBOUND_PLAN_ID)),
+    mutationFn: () => closeTransfer(id, cancel),
     onSuccess: (r) => (
       refresh(),
       onDone(
@@ -240,17 +301,30 @@ export function CloseTransferDialog({ transfer: t, onClose, onDone }: DoneProps)
           : `접수를 닫았습니다.${left > 0 ? ` 도착하지 않은 ${num(left)}장은 분실 정리가 필요합니다.` : ""}${r.shortages.length > 0 ? ` 주문 확보 ${countQty(r.shortages)}을 풀고 결품으로 처리했습니다.` : ""}`,
       )
     ),
-    onError: refresh,
+    onError: () => (refresh(), void (before || p.refetch())),
   });
+  const ready = before || (!!p.data && !p.isFetching && (cancel === 0 || agreed === cancel));
   return (
-    <Dialog title={title} open onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok okText={title} onCancel={onClose} />}>
+    <Dialog title={title} open onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={ready} okText={title} onCancel={onClose} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={styles.lead}>
           {name(t)} · {before ? `예정 ${num(t.PLANNED_QTY)}장, 아직 출발하지 않음` : `출발 ${num(t.TRANSFER_SHIPPED_QTY)}장, 도착 ${num(t.RECEIVED_QTY)}장`}
         </p>
-        <Problem text={m.error ? errorText(m.error) : null} />
+        <Problem text={m.error ? errorText(m.error) : p.error ? errorText(p.error) : null} />
         {!before && left > 0 && <Problem text={`${num(left)}장이 아직 도착하지 않았습니다. 닫으면 더 받을 수 없고 분실 정리로 넘어갑니다.`} />}
-        {held > 0 && <Problem text={`기다리는 주문 확보 ${num(held)}장이 풀립니다. 그 주문은 결품으로 취소되고 환불이 시작됩니다.`} />}
+        {p.isLoading && <Loading />}
+        {p.data && (
+          <>
+            <ShortageList label="취소될 주문" list={p.data.cancels} commitments={commitments} />
+            <ShortageList label="바로 출고할 주문" list={p.data.converts} commitments={commitments} />
+          </>
+        )}
+        {cancel > 0 && (
+          <label className={form.check}>
+            <input type="checkbox" checked={agreed === cancel} onChange={(e) => setAgreed(e.target.checked ? cancel : null)} />
+            위 주문의 {num(cancel)}장이 결품으로 취소되고 환불되는 것을 확인했습니다.
+          </label>
+        )}
         <p className={form.small}>{before ? "재고는 바뀌지 않습니다. 취소한 이동은 되살릴 수 없고 새로 등록해야 합니다." : "모두 도착했으면 수량 정리까지 한 번에 끝납니다."}</p>
       </form>
     </Dialog>
@@ -293,12 +367,13 @@ export function LossDialog({ transfer: t, onClose, onDone }: DoneProps) {
 /** 도착 수량 정정 (재고 IC-474 A, 구현 IM-895 A): 잘못 넣은 도착 원장 1행을 올바른 양품·불량으로 되돌려 다시 씀. 수량 정리 전만 */
 export function ArrivalCorrectionDialog({ transfer: t, ledger: l, onClose, onDone }: DoneProps & { ledger: Row }) {
   const refresh = useStockRefresh();
-  const [good, setGood] = useState(String(l.NORMAL_DELTA_QTY ?? 0));
+  const wasGood = Number(l.NORMAL_DELTA_QTY ?? 0) + Number(l.INSPECTION_PENDING_DELTA_QTY ?? 0);   // 검수 대기로 둔 양품도 도착한 양품 (STB-109)
+  const [good, setGood] = useState(String(wasGood));
   const [bad, setBad] = useState(String(l.DEFECTIVE_DELTA_QTY ?? 0));
   const [reason, setReason] = useState("");
   const g = parseQty(good || "0") ?? 0;
   const b = parseQty(bad || "0") ?? 0;
-  const same = g === Number(l.NORMAL_DELTA_QTY ?? 0) && b === Number(l.DEFECTIVE_DELTA_QTY ?? 0);
+  const same = g === wasGood && b === Number(l.DEFECTIVE_DELTA_QTY ?? 0);
   const m = useMutation({
     mutationFn: () => correctArrival(Number(t.INBOUND_PLAN_ID), Number(l.STOCK_LEDGER_ID), g, b, reason.trim()),
     onSuccess: (r) => (refresh(), onDone(`도착 원장 #${String(l.STOCK_LEDGER_ID)}을 양품 ${num(g)}장, 불량 ${num(b)}장으로 정정했습니다 (정상 ${r.normalDelta >= 0 ? "+" : ""}${r.normalDelta}, 불량 ${r.defectiveDelta >= 0 ? "+" : ""}${r.defectiveDelta}).`)),
@@ -308,7 +383,7 @@ export function ArrivalCorrectionDialog({ transfer: t, ledger: l, onClose, onDon
     <Dialog title={`도착 원장 #${String(l.STOCK_LEDGER_ID)} 정정`} open onClose={onClose}
       actions={<DialogActions formId={FORM} busy={m.isPending} ok={!same && g + b >= 0 && reason.trim().length >= 1} okText="정정" onCancel={onClose} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
-        <p className={styles.lead}>{name(t)} · 지금 기록 양품 {num(l.NORMAL_DELTA_QTY)}장, 불량 {num(l.DEFECTIVE_DELTA_QTY)}장</p>
+        <p className={styles.lead}>{name(t)} · 지금 기록 양품 {num(wasGood)}장, 불량 {num(l.DEFECTIVE_DELTA_QTY)}장</p>
         <Problem text={m.error ? errorText(m.error) : same ? "바뀐 수량이 없습니다." : null} />
         <div className={styles.pair}>
           <QtyField label="올바른 양품" value={good} onChange={setGood} />

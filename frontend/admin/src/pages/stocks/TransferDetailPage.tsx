@@ -10,7 +10,7 @@ import { date, dateTime, num } from "../../lib/format";
 import {
   ADJUSTMENT_DETAIL_REASON, DELAY_REASON, INBOUND_CLOSE_REASON, INBOUND_PLAN_STATUS, label, STOCK_COMMITMENT_STATUS, STOCK_LEDGER_REASON, STOCK_RELEASE_REASON,
 } from "../../config/codes";
-import { ArrivalCorrectionDialog, ArrivalDialog, CloseTransferDialog, DispatchTransferDialog, EditDialog, LossDialog } from "./TransferDialogs";
+import { ArrivalCorrectionDialog, ArrivalDialog, CloseTransferDialog, DispatchTransferDialog, EditDialog, LossDialog, ShortageDialog } from "./TransferDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -18,7 +18,7 @@ import { Loading } from "../../components/ui/Loading";
 
 // 관리자 06 창고 이동 상세 (설계 관리자_재고_입고_화면.pdf 3쪽, 구현 IM-587 A·IM-589 A): 등록부터 분실 정리까지 단계 구역, 걸린 주문 확보, 원장.
 // 등록·수정·출발은 출발 창고 담당, 도착 검수·접수 종료·분실 정리는 도착 창고 담당 (IM-290 A). 담당이 아니면 단추 대신 누가 하는지 보인다.
-type Open = "edit" | "dispatch" | "arrive" | "close" | "loss" | null;
+type Open = "edit" | "dispatch" | "arrive" | "close" | "loss" | "shortage" | null;
 
 export function TransferDetailPage() {
   const { id = "" } = useParams();
@@ -50,12 +50,13 @@ export function TransferDetailPage() {
   const shipped = Number(t.TRANSFER_SHIPPED_QTY);
   const received = Number(t.RECEIVED_QTY);
   const closed = !!t.CLOSED_AT;
+  const undecided = closed ? 0 : Number(t.INSPECTION_PENDING_QTY ?? 0);   // 기다릴지 취소할지 정하지 않은 도착 수량 (STB-109)
   const lossPending = t.LOSS_PENDING_YN === "Y";
   const write = can(me, "INV_STOCK", "WRITE");
   const steps: { no: string; text: string; on: boolean; done: boolean; from: boolean; acts: [string, Open][]; note?: string }[] = [
     { no: "①", text: "등록", on: false, done: true, from: true, acts: !closed && shipped === 0 ? [["계획 수정", "edit"], ["등록 취소", "close"]] : [] },
     { no: "②", text: "출발", on: !closed && shipped === 0, done: shipped > 0, from: true, acts: !closed && shipped === 0 ? [["출발", "dispatch"]] : [] },
-    { no: "③", text: "도착 검수", on: !closed && shipped > received, done: shipped > 0 && (closed || received === shipped), from: false, acts: !closed && shipped > received ? [["도착 검수", "arrive"]] : [] },
+    { no: "③", text: "도착 검수", on: !closed && shipped > received, done: shipped > 0 && (closed || received === shipped), from: false, acts: [...(!closed && shipped > received ? [["도착 검수", "arrive"] as [string, Open]] : []), ...(undecided > 0 ? [["부족한 주문 정하기", "shortage"] as [string, Open]] : [])] },
     { no: "④", text: "접수 종료", on: !closed && shipped > 0, done: closed && shipped > 0, from: false, acts: !closed && shipped > 0 ? [["접수 종료", "close"]] : [] },
     {
       no: "⑤", text: "분실 정리", on: lossPending, done: Number(t.TRANSFER_LOST_QTY ?? 0) > 0, from: false, acts: lossPending ? [["분실 정리", "loss"]] : [],
@@ -74,6 +75,7 @@ export function TransferDetailPage() {
             {t.INBOUND_PLAN_STATUS_CD === "PLANNED" ? (shipped > 0 ? "이동 중" : "출발 전") : label(INBOUND_PLAN_STATUS, t.INBOUND_PLAN_STATUS_CD)}
           </span>
           {t.OVERDUE_YN === "Y" && <span className={table.badgeStrong}>기한 지남</span>}
+          {undecided > 0 && <span className={table.badgeStrong}>확인 필요 {num(undecided)}장</span>}
           {lossPending && <span className={table.badgeStrong}>분실 정리 대기</span>}
         </h1>
         <p className={styles.sub}>
@@ -86,6 +88,11 @@ export function TransferDetailPage() {
       {notice && (
         <p className={form.notice} role="status">
           {notice}
+        </p>
+      )}
+      {undecided > 0 && (
+        <p className={form.notice}>
+          도착한 {num(undecided)}장은 기다리는 주문을 채우기에 모자라 검수 대기로 두었습니다. 취소된 주문은 없습니다. 나머지가 올 때까지 기다리거나, 부족한 주문을 취소할 수 있습니다.
         </p>
       )}
       <div className={styles.grid}>
@@ -126,6 +133,7 @@ export function TransferDetailPage() {
             <dt>도착 검수</dt>
             <dd>
               양품 {num(t.INSPECTED_NORMAL_QTY)} · 불량 {num(t.INSPECTED_DEFECTIVE_QTY)}
+              {undecided > 0 && ` · 검수 대기 ${num(undecided)}`}
             </dd>
             <dt>예정 수량</dt>
             <dd>
@@ -211,6 +219,7 @@ export function TransferDetailPage() {
                 <th>창고</th>
                 <th>사유</th>
                 <th className={table.num}>정상</th>
+                <th className={table.num}>검수 대기</th>
                 <th className={table.num}>불량</th>
                 <th>메모</th>
                 <th>처리</th>
@@ -219,7 +228,7 @@ export function TransferDetailPage() {
             <tbody>
               {data.ledgers.length === 0 && (
                 <tr>
-                  <td colSpan={7} className={table.empty}>
+                  <td colSpan={8} className={table.empty}>
                     아직 재고가 움직이지 않았습니다.
                   </td>
                 </tr>
@@ -238,6 +247,7 @@ export function TransferDetailPage() {
                     )}
                   </td>
                   <td className={table.num}>{signed(l.NORMAL_DELTA_QTY)}</td>
+                  <td className={table.num}>{signed(l.INSPECTION_PENDING_DELTA_QTY)}</td>
                   <td className={table.num}>{signed(l.DEFECTIVE_DELTA_QTY)}</td>
                   <td>{l.REASON_NOTE_CN ?? "-"}</td>
                   <td>
@@ -259,7 +269,8 @@ export function TransferDetailPage() {
       {open === "edit" && <EditDialog {...props} />}
       {open === "dispatch" && <DispatchTransferDialog {...props} />}
       {open === "arrive" && <ArrivalDialog {...props} />}
-      {open === "close" && <CloseTransferDialog {...props} />}
+      {open === "close" && <CloseTransferDialog {...props} commitments={data.commitments} />}
+      {open === "shortage" && <ShortageDialog {...props} commitments={data.commitments} />}
       {open === "loss" && <LossDialog {...props} />}
       {fix && <ArrivalCorrectionDialog transfer={t} ledger={fix} onClose={() => setFix(null)} onDone={(text) => (setFix(null), setNotice(text))} />}
     </>

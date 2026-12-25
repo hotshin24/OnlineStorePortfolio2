@@ -7,7 +7,7 @@ import type { Row } from "./orders";
 export type MovePage = { page: number; size: number; totalCnt: number; items: Row[] };
 
 export const TRANSFER_KEYS = [
-  "status", "fromWarehouseId", "toWarehouseId", "plannedFrom", "plannedTo", "styleNo", "skuNo", "overdue", "lossPending", "page", "size",
+  "status", "fromWarehouseId", "toWarehouseId", "plannedFrom", "plannedTo", "styleNo", "skuNo", "overdue", "decisionPending", "lossPending", "page", "size",
 ] as const;
 
 export function fetchTransfers(p: URLSearchParams): Promise<MovePage> {
@@ -41,12 +41,25 @@ export function dispatchTransfer(id: number, shippedQty: number): Promise<{ move
   return post(`/api/admin/stock-transfers/${id}/dispatch`, { shippedQty });
 }
 
-export function arriveTransfer(id: number, goodQty: number, defectiveQty: number, key: string): Promise<{ converted: QtyItem[]; shortages: QtyItem[] }> {
+export function arriveTransfer(id: number, goodQty: number, defectiveQty: number, key: string): Promise<{ transfer: { inspectionPendingQty?: number }; converted: QtyItem[]; shortages: QtyItem[] }> {
   return post(`/api/admin/stock-transfers/${id}/arrivals`, { goodQty, defectiveQty }, key);
 }
 
-export function closeTransfer(id: number): Promise<{ shortages: QtyItem[] }> {
-  return post(`/api/admin/stock-transfers/${id}/close`);
+export type ShortageItem = QtyItem & { orderItemId: number; stockCommitmentId: number };
+export type ShortagePreview = { heldQty: number; cancelQty: number; cancels: ShortageItem[]; converts: ShortageItem[] };
+
+/** 취소를 확정하거나(closing=false) 접수를 닫으면(true) 취소될 주문. 저장하지 않는다 (STB-109) */
+export function fetchShortagePreview(id: number, closing: boolean): Promise<ShortagePreview> {
+  return adminCall(`/api/admin/stock-transfers/${id}/shortage-preview?closing=${closing}`);
+}
+
+/** 취소 확정. cancelQty는 화면에서 본 수량이고 지금과 다르면 409 */
+export function confirmShortage(id: number, cancelQty: number, reason: string): Promise<{ converted: QtyItem[]; shortages: QtyItem[] }> {
+  return post(`/api/admin/stock-transfers/${id}/shortage-confirmation`, { cancelQty, reason });
+}
+
+export function closeTransfer(id: number, cancelQty: number): Promise<{ converted: QtyItem[]; shortages: QtyItem[] }> {
+  return post(`/api/admin/stock-transfers/${id}/close`, cancelQty > 0 ? { cancelQty } : undefined);
 }
 
 export function settleTransferLoss(id: number, reasonCn: string, requestedByAdminUserId: number | null): Promise<{ stockExceptionId: number }> {

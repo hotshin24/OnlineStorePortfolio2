@@ -35,11 +35,11 @@ export function MemoField({ value, onChange, label = "메모", maxLength = 200 }
 }
 
 /** 창 아래 단추 줄: [취소] [처리]. 처리 단추는 formId의 form을 보냄 */
-export function DialogActions({ busy, ok, okText, onCancel, formId }: { busy: boolean; ok: boolean; okText: string; onCancel: () => void; formId: string }): ReactNode {
+export function DialogActions({ busy, ok, okText, cancelText = "취소", onCancel, formId }: { busy: boolean; ok: boolean; okText: string; cancelText?: string; onCancel: () => void; formId: string }): ReactNode {
   return (
     <>
       <button type="button" className={styles.cancel} onClick={onCancel}>
-        취소
+        {cancelText}
       </button>
       <button type="submit" form={formId} className={styles.ok} disabled={busy || !ok}>
         {busy ? "처리 중…" : okText}
