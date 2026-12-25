@@ -18,6 +18,7 @@ import { AI_ENABLED } from "@/lib/ai";
 import form from "@/components/ui/Form.module.css";
 import { PartOfSets, SetIncludes } from "./SetLinks";
 import styles from "./ProductView.module.css";
+import { measurementOf } from "@/lib/measurement";
 
 function materialOf(product: ProductDetailData): string | null {
   const read = (v: unknown): Record<string, unknown> | null => {
@@ -227,7 +228,7 @@ export function ProductView({
           >
             <div className={styles.sizeHead}>
               <span id={`${sizeGroup}-label`}>Size</span>
-              {product.sizeMeasurementJson != null && (
+              {measurementOf(product, color) != null && (
                 <a
                   className={styles.guide}
                   href="#size-fit"

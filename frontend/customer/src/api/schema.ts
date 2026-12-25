@@ -1314,6 +1314,7 @@ export interface components {
             compareBasePriceAmt?: number;
             /** Format: date-time */
             compareBaseFromAt?: string;
+            sizeMeasurementJson?: string;
         };
         DeliveryFee: {
             /** Format: int64 */
