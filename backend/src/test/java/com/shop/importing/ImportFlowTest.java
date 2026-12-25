@@ -81,6 +81,7 @@ class ImportFlowTest {
         }
 
         @Bean
+        @org.springframework.context.annotation.Primary   // 매입·생산 쪽 구현(28번)과 함께 떠도 이 시험은 이것을 듣는다
         Heard heard() { return new Heard(); }
     }
 
@@ -169,6 +170,9 @@ class ImportFlowTest {
     void restore() {
         heard.fail = null;
         heard.planApproved = true;
+        // 매입 쪽(28번)이 이어지면 생기는 행. 선적 상품과 입고 줄을 가리켜 먼저 지운다
+        jdbc.update("DELETE FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID > ? ORDER BY PURCHASE_LEDGER_ID DESC", maxVendor);
+        jdbc.update("DELETE FROM SCM_RECEIPT_COST WHERE RECEIPT_LINE_ID IN (SELECT RECEIPT_LINE_ID FROM SCM_RECEIPT_LINE WHERE RECEIPT_ID > ?) OR CARGO_SHIPMENT_ITEM_ID IN (SELECT CARGO_SHIPMENT_ITEM_ID FROM SCM_CARGO_SHIPMENT_ITEM WHERE CARGO_SHIPMENT_ID > ?)", maxReceipt, maxCargo);
         jdbc.update("DELETE FROM SCM_LANDED_COST_CHARGE WHERE BILLING_VENDOR_ID > ?", maxVendor);
         jdbc.update("DELETE FROM SCM_CARGO_SHIPMENT_ITEM WHERE CARGO_SHIPMENT_ID > ?", maxCargo);
         jdbc.update("DELETE FROM SCM_CARGO_SHIPMENT WHERE CARGO_SHIPMENT_ID > ?", maxCargo);
@@ -178,8 +182,8 @@ class ImportFlowTest {
         jdbc.update("DELETE FROM SCM_RECEIPT WHERE RECEIPT_ID > ? ORDER BY RECEIPT_ID DESC", maxReceipt);
         jdbc.update("DELETE FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID > ?", maxInbound);
         for (Map<String, Object> s : savedStocks)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, INSPECTION_PENDING_QTY = ?, DEFECTIVE_QTY = ?, SOLD_OUT_AT = ?, LAST_INBOUND_AT = ? WHERE STOCK_ID = ?", s.get("NORMAL_QTY"), s.get("INSPECTION_PENDING_QTY"),
-                    s.get("DEFECTIVE_QTY"), s.get("SOLD_OUT_AT"), s.get("LAST_INBOUND_AT"), s.get("STOCK_ID"));
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, INSPECTION_PENDING_QTY = ?, DEFECTIVE_QTY = ?, SOLD_OUT_AT = ?, LAST_PRODUCTION_INBOUND_AT = ? WHERE STOCK_ID = ?", s.get("NORMAL_QTY"), s.get("INSPECTION_PENDING_QTY"),
+                    s.get("DEFECTIVE_QTY"), s.get("SOLD_OUT_AT"), s.get("LAST_PRODUCTION_INBOUND_AT"), s.get("STOCK_ID"));
         jdbc.update("DELETE FROM SCM_PURCHASE_ORDER_DOCUMENT WHERE PURCHASE_ORDER_ID > ?", maxOrder);
         jdbc.update("DELETE FROM SCM_PURCHASE_ORDER_CHANGE WHERE PURCHASE_ORDER_ID > ?", maxOrder);
         jdbc.update("DELETE FROM SCM_PURCHASE_ORDER_LINE WHERE PURCHASE_ORDER_ID > ?", maxOrder);
