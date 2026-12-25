@@ -71,6 +71,20 @@ public class PointLedgerService {
         if (mapper.lockMember(memberId) == null) throw new IllegalStateException("회원 행이 없음: " + memberId);
     }
 
+    /**
+     * 여러 회원의 적립금 처리를 한꺼번에 줄 세운다. 회원 번호 순이고, 합쳐진 계정이면 지금 적립금을 가진 회원도 함께 잡는다.
+     * 결제 승인, 취소, 반품, 결품처럼 뒤에서 적립금을 바꿀 수 있는 처리는 재고를 잡기 전의 자리에서 MemberLockSupport의 공유 잠금 <b>대신</b> 이것을 부른다.
+     * 공유로 잡은 뒤 배타로 올리면 같은 회원의 두 처리가 서로의 공유 잠금을 기다려 교착이 난다. null(비회원)은 건너뛴다
+     */
+    public void lockMembers(Collection<Long> memberIds) {
+        TreeSet<Long> ids = new TreeSet<>();
+        for (Long m : memberIds) if (m != null) {
+            ids.add(m);
+            ids.add(survivorOf(m));
+        }
+        ids.forEach(this::lockMember);
+    }
+
     /** 지금 쓸 수 있는 금액. 화면 표시용이면 잠그지 않은 값이다 */
     @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     public long balance(long memberId) { return mapper.sumSpendable(memberId, today()); }

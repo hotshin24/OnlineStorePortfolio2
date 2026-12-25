@@ -215,6 +215,24 @@ class PointLedgerServiceTest {
     }
 
     @Test
+    @DisplayName("같은 회원의 두 주문을 동시에 취소해도 교착 없이 둘 다 되돌아온다. 재고보다 먼저 회원을 배타로 잡는 자리에서 부른다 (16번)")
+    void cancelTwoOrdersTogether() throws Exception {
+        grant("X", "OTHER", 10_000, NEXT_YEAR);
+        for (int k = 0; k < 10; k++) {
+            long a = ORDER + 10 + 2L * k;
+            for (long o : List.of(a, a + 1)) run(() -> { points.reserveUse(m, o, 700); points.confirmUse(m, o); });
+            java.util.concurrent.CyclicBarrier ready = new java.util.concurrent.CyclicBarrier(2);
+            List<Object> r = together(2, i -> {
+                ready.await();   // 두 트랜잭션이 모두 열린 뒤에
+                points.lockMembers(java.util.Arrays.asList(m, null));
+                return points.restoreUse(m, a + i, a + i, null, 0, 700);
+            });
+            assertThat(r).containsOnly(new Restored(700, 0));
+        }
+        assertThat(points.balance(m)).isEqualTo(10_000);
+    }
+
+    @Test
     @DisplayName("동시에 무작위로: 쓰기, 확정, 풀기, 환불, 회수, 적립이 뒤섞여도 교착이 없고 잔액은 음수가 되지 않으며 원장과 맞는다")
     void randomMix() throws Exception {
         List<Long> lots = new ArrayList<>();
