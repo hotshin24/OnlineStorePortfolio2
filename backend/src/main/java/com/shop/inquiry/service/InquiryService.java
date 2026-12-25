@@ -98,9 +98,9 @@ public class InquiryService {
             target(q, memberId, in, type.code());
             mapper.lockMember(memberId);   // 같은 회원의 접수를 한 줄로 세운다: 답이 끊겨 다시 보낸 요청이 두 건이 되지 않게
             requireWritable(memberId);
-            String same = mapper.findSame(memberId, type.code(), title, body, now.minusMinutes(RESEND_MINUTES));
-            if (same != null) throw new Resent(same);
             if (in.parentInquiryNo() != null) q.parentInquiryId = own(memberId, in.parentInquiryNo()).inquiryId;
+            for (Inquiry old : mapper.findRecent(memberId, type.code(), now.minusMinutes(RESEND_MINUTES)))
+                if (title.equals(old.inquiryTitleNm) && sameTarget(old, q) && sameMessage(old.inquiryId, true, body, saved)) throw new Resent(old.inquiryNo);
             q.memberId = memberId;
             q.requestChannelCd = "CUSTOMER_SCREEN";
             q.salesChannelCd = channel.name();
@@ -116,6 +116,31 @@ public class InquiryService {
             message(q.inquiryId, body, saved, now);
             return q.inquiryNo;
         });
+    }
+
+    private static boolean sameTarget(Inquiry a, Inquiry b) {
+        return Objects.equals(a.orderId, b.orderId) && Objects.equals(a.orderItemId, b.orderItemId) && Objects.equals(a.claimId, b.claimId) && Objects.equals(a.styleId, b.styleId)
+                && Objects.equals(a.parentInquiryId, b.parentInquiryId) && Objects.equals(tree(a.deliveryReportJson), tree(b.deliveryReportJson));
+    }
+
+    private static Object tree(String json) {
+        return json == null ? null : JSON.readValue(json, Object.class);
+    }
+
+    /**
+     * 첫 글(접수)이나 마지막 글(이어 묻기)이 방금 보낸 것과 같은가: 고객의 글이고, 내용이 같고, 사진의 수·이름·크기가 순서대로 같다.
+     * 같은 사진은 다시 만들어도 크기가 같으므로 이름이 모두 image.jpg여도 다른 사진을 가려낸다.
+     */
+    private boolean sameMessage(long inquiryId, boolean first, String body, List<Attachment> saved) {
+        List<Message> all = mapper.findMessages(inquiryId, true);
+        if (all.isEmpty()) return false;
+        Message m = first ? all.getFirst() : all.getLast();
+        if (!"CUSTOMER".equals(m.writerTypeCd) || !body.equals(m.messageBodyCn)) return false;
+        List<Attachment> old = mapper.findAttachments(inquiryId).stream().filter(a -> a.inquiryMessageId == m.inquiryMessageId.longValue()).toList();
+        if (old.size() != saved.size()) return false;
+        for (int i = 0; i < old.size(); i++)
+            if (old.get(i).fileSizeByteVal != saved.get(i).fileSizeByteVal || !Objects.equals(old.get(i).originalFileNm, saved.get(i).originalFileNm)) return false;
+        return true;
     }
 
     /** 고른 주문, 주문 상품, 클레임이 그 회원의 것인지. 남의 것이면 없는 것과 같이 답한다 */
@@ -187,7 +212,7 @@ public class InquiryService {
             Inquiry q = lock(memberId, inquiryNo);
             requireWritable(memberId);
             requireOpen(q);
-            if (mapper.repeated(q.inquiryId, body, now.minusMinutes(RESEND_MINUTES))) throw new Resent(q.inquiryNo);
+            if (!q.lastMessageAt.isBefore(now.minusMinutes(RESEND_MINUTES)) && sameMessage(q.inquiryId, false, body, saved)) throw new Resent(q.inquiryNo);
             boolean answered = "ANSWERED".equals(q.inquiryStatusCd) || "WAITING_CUSTOMER".equals(q.inquiryStatusCd);
             message(q.inquiryId, body, saved, now);
             q.lastMessageAt = now;

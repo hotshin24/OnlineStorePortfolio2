@@ -538,6 +538,15 @@ class InquiryFlowTest {
         for (int n = 0; n < 5; n++) replies.add(() -> { inquiries.reply(BASE + 1, no, "아직도요", List.of()); return "ok"; });
         assertThat(together(replies)).containsOnly("ok");
         assertThat(list(queries.mineOne(BASE + 1, no), "messages")).hasSize(2);
+        inquiries.reply(BASE + 1, no, "아직도요", List.of(photo(30, 30)));
+        inquiries.reply(BASE + 1, no, "아직도요", List.of(photo(90, 60)));
+        inquiries.reply(BASE + 1, no, "아직도요", List.of(photo(90, 60)));
+        assertThat(list(queries.mineOne(BASE + 1, no), "messages")).as("사진만 다른 글은 따로 남는다").hasSize(4);
+        Item a = buy(1);
+        String first = inquiries.open(BASE + 1, input("DELIVERY_STATUS", a), List.of(photo(30, 30)), SalesChannel.PC);
+        assertThat(first).as("주문만 다른 문의는 새 문의").isNotEqualTo(no);
+        assertThat(inquiries.open(BASE + 1, input("DELIVERY_STATUS", a), List.of(photo(30, 30)), SalesChannel.PC)).isEqualTo(first);
+        assertThat(inquiries.open(BASE + 1, input("DELIVERY_STATUS", a), List.of(photo(90, 60)), SalesChannel.PC)).as("사진만 다른 문의도 새 문의").isNotEqualTo(first);
         clock.set(NOW.plusMinutes(11));
         assertThat(inquiries.open(BASE + 1, input("DELIVERY_STATUS", null), List.of(), SalesChannel.PC)).as("10분 뒤는 새 문의").isNotEqualTo(no);
     }
