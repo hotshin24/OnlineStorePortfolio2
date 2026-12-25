@@ -14,9 +14,10 @@ def scan(mig):
             for c, v in re.findall(r"\b(\w+) IN \(('[^)]*)\)", m[3]): lists.setdefault((t, c), set()).update(re.findall(r"'([^']*)'", v))
         for t, body in re.findall(r'^INSERT INTO (SYS_CODE|SYS_CODE_GROUP_COLUMN) \([^;]*?VALUES\s*(.*?);[ \t]*\n', s, re.S | re.M):
             for r in re.findall(r'(?m)^\((.*)$', body):
-                q = re.findall(r"'((?:[^']|'')*)'", r)
-                if t == 'SYS_CODE': group.setdefault(q[0], set()).add(q[1])
-                else: use.add(tuple(q[:3]))
+                # 사용 컬럼 행은 그룹을 번호로 가리킨다: 값 (번호, 그룹 번호, '그룹', '값', …) / 사용 (그룹 번호, '테이블', '컬럼', …)
+                num = re.findall(r'^\s*(\d+)(?:,\s*(\d+))?', r)[0]; q = re.findall(r"'((?:[^']|'')*)'", r)
+                if t == 'SYS_CODE': group.setdefault(num[1], set()).add(q[1])
+                else: use.add((num[0], q[0], q[1]))
     return size, lists, group, use
 
 
@@ -29,7 +30,8 @@ def check(mig):
     for g, t, c in use:
         for v in group.get(g, ()):
             n += 1
-            if (t, c) in size and len(v) > size[t, c]: bad.append(f'{t}.{c}는 {size[t, c]}자인데 공통코드 {g}의 값 {v}는 {len(v)}자')
+            if (t, c) in size and len(v) > size[t, c]: bad.append(f'{t}.{c}는 {size[t, c]}자인데 공통코드 그룹 {g}의 값 {v}는 {len(v)}자')
+    assert len(use) > 700, '공통코드 사용 컬럼을 읽지 못함'
     return n, sorted(set(bad))
 
 
