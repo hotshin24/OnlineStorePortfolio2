@@ -1,6 +1,7 @@
 "use client";
 
 import { memberCall } from "@/lib/order";
+import type { Pickup } from "@/lib/tracking";
 
 // 1차 고객 반품 신청 API (클레임 CL-107~CL-116, 2026-12-20). 응답은 언제나 그 주문의 반품 화면 자료 전체.
 
@@ -32,6 +33,8 @@ export type ReturnClaim = {
   withdrawnAt: string | null;
   withdrawable: boolean;
   items: ReturnItem[];
+  /** 택배 회수가 있는 반품만 (2차). 고객이 직접 보내는 반품은 없다 */
+  pickup?: Pickup | null;
 };
 export type ReturnsView = { returnBy: string | null; candidates: ReturnCandidate[]; claims: ReturnClaim[] };
 export type ReturnLine = { orderItemNo: string; qty: number; reasonCd: string };

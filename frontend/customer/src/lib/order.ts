@@ -21,7 +21,10 @@ export type Quote = Omit<components["schemas"]["Quote"], "lines"> &
   };
 type RawView = components["schemas"]["OrderView"];
 export type OrderView = Omit<RawView, "items"> &
-  Discounts & { items?: (NonNullable<RawView["items"]>[number] & { itemPromotionDiscountAmt?: number; promotionNm?: string | null })[] };
+  Discounts & {
+    /** 구매를 확정하면 받을 적립금 (2차, 서버에 부탁함). 없으면 안내도 없다 */
+    expectedPointAmt?: number;
+    items?: (NonNullable<RawView["items"]>[number] & { itemPromotionDiscountAmt?: number; promotionNm?: string | null })[] };
 export type PaymentView = components["schemas"]["PaymentView"];
 export type OrderLine = { skuId: number; qty: number };
 /** 고객이 고른 쿠폰: 상품(SKU)마다 한 장, 장바구니 한 장, 배송비 한 장 (IM-1363 A) */

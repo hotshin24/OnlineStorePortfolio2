@@ -6,6 +6,9 @@ import { useCallback, useEffect, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import type { ApiError } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
+import { POINTS } from "@/config/points";
+import { TRACKING_ENABLED } from "@/config/tracking";
+import { ParcelCard } from "@/components/delivery/ParcelCard";
 import { MinusRow } from "@/components/checkout/MinusRow";
 import { cancelOrder, confirmPurchase, getOrder, type OrderView } from "@/lib/order";
 import { DELIVERY_PLACES, ITEM_STATUS, ORDER_STATUS, REFUND_STATUS, ymd, ymdHm } from "@/lib/orderStatus";
@@ -186,21 +189,31 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
             <li>
               <h2>2. Shipping method</h2>
               <p>{waybills[0]?.carrierNm ?? "Parcel delivery"} : {shipping === 0 ? (order.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(shipping)}</p>
-              {waybills.map((w) => (
-                <p key={w.trackingNo} className={styles.waybill}>
-                  Tracking number{" "}
-                  {w.trackingUrl ? (
-                    <a href={w.trackingUrl} target="_blank" rel="noopener noreferrer">
-                      {w.trackingNo}
-                    </a>
-                  ) : (
-                    w.trackingNo
-                  )}
-                  <br />
-                  {w.deliveredAt ? `Delivered ${ymd(w.deliveredAt)}` : w.expectedDeliveryDt ? `Expected by ${ymd(w.expectedDeliveryDt)}` : ""}
-                  {waybills.length > 1 && w.orderItemNos!.length > 0 && <> · {w.orderItemNos!.map((n) => itemName.get(n)).join(", ")}</>}
-                </p>
-              ))}
+              {TRACKING_ENABLED
+                ? waybills.map((w, i) => (
+                    <ParcelCard
+                      key={w.trackingNo}
+                      parcel={w}
+                      title={waybills.length > 1 ? `Parcel ${i + 1} of ${waybills.length}` : "Your parcel"}
+                      items={waybills.length > 1 ? w.orderItemNos?.map((n) => itemName.get(n)).join(", ") : undefined}
+                      historyOf={orderNo}
+                    />
+                  ))
+                : waybills.map((w) => (
+                    <p key={w.trackingNo} className={styles.waybill}>
+                      Tracking number{" "}
+                      {w.trackingUrl ? (
+                        <a href={w.trackingUrl} target="_blank" rel="noopener noreferrer">
+                          {w.trackingNo}
+                        </a>
+                      ) : (
+                        w.trackingNo
+                      )}
+                      <br />
+                      {w.deliveredAt ? `Delivered ${ymd(w.deliveredAt)}` : w.expectedDeliveryDt ? `Expected by ${ymd(w.expectedDeliveryDt)}` : ""}
+                      {waybills.length > 1 && w.orderItemNos!.length > 0 && <> · {w.orderItemNos!.map((n) => itemName.get(n)).join(", ")}</>}
+                    </p>
+                  ))}
             </li>
             <li>
               <h2>3. Payment</h2>
@@ -218,6 +231,11 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
             <dt className={styles.total}>Total</dt>
             <dd className={styles.total}>{formatPrice(order.paymentAmt)}</dd>
           </dl>
+          {POINTS !== "off" && !!order.expectedPointAmt && !["PAYMENT_EXPIRED", "ALL_CANCELED", "ALL_RETURNED", "CANCELED_RETURNED"].includes(order.orderStatusCd ?? "") && (
+            <p className={styles.waybill}>
+              {order.orderStatusCd === "COMPLETED" ? `You earned ${formatPrice(order.expectedPointAmt)} in points.` : `You'll earn ${formatPrice(order.expectedPointAmt)} in points when you confirm your purchase.`}
+            </p>
+          )}
         </div>
       </div>
 

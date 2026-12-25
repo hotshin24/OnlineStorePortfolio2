@@ -18,6 +18,8 @@ const nextConfig = (phase: string): NextConfig => ({
       // 상품평 스위치 (21번): 위와 같은 까닭으로 언제나 박는다
       NEXT_PUBLIC_REVIEWS: process.env.NEXT_PUBLIC_REVIEWS || "off",
       NEXT_PUBLIC_COUPONS: process.env.NEXT_PUBLIC_COUPONS || "off", // 고객 쿠폰함 (IM-1358 A)
+      NEXT_PUBLIC_TRACKING: process.env.NEXT_PUBLIC_TRACKING || "off", // 배송 추적과 택배 회수 (IM-1356 A)
+      NEXT_PUBLIC_POINTS: process.env.NEXT_PUBLIC_POINTS || "off", // 적립금과 예치금: off, view, on (IM-1365 A)
     },
   }),
   // 화면 테스트(frontend/e2e)는 다른 폴더에 빌드한다: 같은 앱 폴더의 개발 서버(.next)와 겹치지 않게 (구현 IM-840 A)
