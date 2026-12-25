@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { CUSTOMER } from "../../lib/env";
 import { startAgents } from "../../lib/l2agents";
 import { signedIn } from "../../lib/member";
+import { sql } from "../../lib/l2db";
 import { hideNames, restore, scripts, STAGE, Stage } from "../../lib/stage";
 
 // 발표 시연 (11번): 사진 검색과 예비 스타일리스트. 실제 서버와 DB, 가짜 모델. 사진을 알아보는 힘은 보지 않는다
@@ -18,18 +19,23 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await page.getByRole("button", { name: "Ask", exact: true }).click();
     return page.getByRole("dialog", { name: "Shopping assistant" });
   };
+  // 정답: 4번의 조회와 같은 것 (tools/ai_vc/cases_new.py PIC)
+  const TRUTH = ["SELECT DISTINCT s.STYLE_NO, s.STYLE_NM FROM PRD_STYLE s JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID JOIN PRD_COLOR b ON b.COLOR_ID = c.COLOR_ID WHERE s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE') AND s.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND s.PC_EXPOSURE_YN = 'Y' AND c.FIRST_APPROVED_AT IS NOT NULL AND c.DISPLAY_YN = 'Y' AND c.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND (c.DISPLAY_END_AT IS NULL OR c.DISPLAY_END_AT > NOW()) AND g.CATEGORY_PATH_KEY_VAL LIKE 'OUTER/JACKET%' AND (b.COLOR_FAMILY_CD IN ('BLACK') OR (b.COLOR_FAMILY_CD = 'MULTI' AND b.COLOR_NM REGEXP 'Black' AND b.COLOR_NM NOT LIKE '% and %' AND b.COLOR_NM NOT LIKE '%Multi%')) ORDER BY s.STYLE_NO", "SELECT DISTINCT s.STYLE_NO, s.STYLE_NM FROM PRD_STYLE s JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID JOIN PRD_COLOR b ON b.COLOR_ID = c.COLOR_ID WHERE s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE') AND s.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND s.PC_EXPOSURE_YN = 'Y' AND c.FIRST_APPROVED_AT IS NOT NULL AND c.DISPLAY_YN = 'Y' AND c.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND (c.DISPLAY_END_AT IS NULL OR c.DISPLAY_END_AT > NOW()) AND g.CATEGORY_PATH_KEY_VAL LIKE 'TOP/KNIT%' AND (b.COLOR_FAMILY_CD IN ('BEIGE') OR (b.COLOR_FAMILY_CD = 'MULTI' AND b.COLOR_NM REGEXP 'Beige' AND b.COLOR_NM NOT LIKE '% and %' AND b.COLOR_NM NOT LIKE '%Multi%')) ORDER BY s.STYLE_NO"];
   const flat = (t: string) => t.replace(/\s+/g, " ");
 
-  for (const [i, [what, args, nos]] of ([["코트", { categories: "OUTER/COAT", gender: "FEMALE" }, ["MW26FWCT105", "MW26FWCT101"]], ["니트", { categories: "TOP/KNIT" }, ["MW26FWKN112", "MW26FWKN116", "MW26FWKN117"]]] as const).entries())
+  for (const [i, [what, args, photo]] of ([["재킷", { categories: "OUTER/JACKET" }, "stage-jacket.jpg"], ["니트", { categories: "TOP/KNIT" }, "stage-knit.jpg"]] as const).entries())
     test(`무대 사진 검색 ${i + 1}: ${what}`, async ({ page }) => {
+      const truth = sql(TRUTH[i]);
+      console.log(`FACT|${what} 정답 ${truth.length}개|${truth.map((r) => r.join(" ")).join(" / ")}`);
+      const nos = truth.slice(0, 3).map((r) => r[0]);
       scripts({ agent: "IMAGE_PRODUCT_FINDER", delayMs: 2500, tools: [{ name: "find_products", args }], reply: { text: "Here are items that look close to your photo.", tables: [], links: [], checkPoints: [], drafts: [], sources: [],
-        products: nos.map((styleNo) => ({ styleNo, why: i ? "A soft knit in a close colour." : "A long coat with a similar shape." })), imageFeatures: { type: i ? "KNIT" : "COAT", color: i ? "PINK" : "BLACK", fit: null, pattern: null } } });
+        products: nos.map((styleNo) => ({ styleNo, why: i ? "A soft knit in a close colour." : "A tailored jacket with a similar shape." })), imageFeatures: { type: i ? "KNIT" : "JACKET", color: i ? "BEIGE" : "BLACK", fit: null, pattern: null } } });
       const s = new Stage(page, `사진검색${i + 1}`), d = await open(page);
       await s.shot("0_서랍");
       s.start();
       const chooser = page.waitForEvent("filechooser");
       await d.getByRole("button", { name: "Search with a photo" }).click();
-      await (await chooser).setFiles(join(__dirname, "../../mock/photo-gps.jpg"));
+      await (await chooser).setFiles(join(__dirname, "../../mock", photo));
       await expect(d.getByRole("button", { name: "Send and find" })).toBeVisible();
       s.note("사진을 고르고 자르기가 보임");
       await s.shot("1_자르기");
