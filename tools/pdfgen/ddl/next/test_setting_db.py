@@ -15,7 +15,7 @@ try:
     sql, n, _w, _m, _l = VN.rows_sql(TS.migration_columns(VN.MIG)); m.run(sql, force=True)   # 뒤 V 파일의 표는 아직 없어 그 행만 오류다
     m.run('SET GLOBAL group_concat_max_len = 100000;', db=None)
     cs = one("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY ORDINAL_POSITION) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'MBR_MEMBER' AND EXTRA NOT LIKE '%VIRTUAL%' AND EXTRA NOT LIKE '%STORED%';").split(',')
-    o = dict(MEMBER_ID='1000000 + n', MEMBER_NO="CONCAT('T', LPAD(n, 9, '0'))", ANALYTICS_IDENTIFIER_VAL='UUID()', CI_HASH="UNHEX(SHA2(CONCAT('t', n), 256))")
+    o = dict(MEMBER_ID='1000000 + n', MEMBER_NO="CONCAT('M9', LPAD(n, 9, '0'))", ANALYTICS_IDENTIFIER_VAL='UUID()', CI_HASH="UNHEX(SHA2(CONCAT('t', n), 256))")
     e = m.run(f"SET SESSION cte_max_recursion_depth = {BIG + 1}; INSERT INTO MBR_MEMBER ({', '.join(cs)}) WITH RECURSIVE k (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < {BIG}) SELECT {', '.join(o.get(c, 'b.' + c) for c in cs)} FROM k JOIN MBR_MEMBER b ON b.MEMBER_ID = 1;")[1]; say(f'회원 {BIG:,}명 준비', not e, e)
     e = m.run("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'DORMANT' WHERE MEMBER_ID = 1000001;")[1]; print('  휴면으로 바꾸기', e or '됨', flush=True)
     before = one("SELECT CONCAT(COUNT(*), '/', SUM(MEMBER_STATUS_CD = 'WITHDRAWN')) FROM MBR_MEMBER;"); al, wd = map(int, before.split('/'))
