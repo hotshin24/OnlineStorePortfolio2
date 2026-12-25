@@ -126,7 +126,7 @@ class BatchAdminTest {
     void listJobs() {
         List<JobView> list = service.jobs();
         assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE DELETED_AT IS NULL", Integer.class));
-        assertThat(jobs.codes()).hasSize(54);
+        assertThat(jobs.codes()).hasSize(55);   // 회원 태그 MBR_TAG_APPLY
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
         // 작업 행이 서버 코드보다 먼저 오면 여기서 이름을 적어 뺀다. 지금은 모든 작업에 코드가 있다 (구현 IM-600 A~IM-610 A)

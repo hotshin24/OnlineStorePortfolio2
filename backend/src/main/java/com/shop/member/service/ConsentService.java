@@ -9,6 +9,7 @@ import com.shop.member.domain.ConsentItems;
 import com.shop.member.domain.ConsentRow;
 import com.shop.member.mapper.ConsentMapper;
 import com.shop.member.mapper.MemberAccountMapper;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,13 +41,15 @@ public class ConsentService {
     private final AdConsentNotices notices;
     private final MemberPolicy props;
     private final Clock clock;
+    private final ObjectProvider<ConsentChangeListener> listeners;
 
-    public ConsentService(ConsentMapper consents, MemberAccountMapper members, AdConsentNotices notices, MemberPolicy props, Clock clock) {
+    public ConsentService(ConsentMapper consents, MemberAccountMapper members, AdConsentNotices notices, MemberPolicy props, Clock clock, ObjectProvider<ConsentChangeListener> listeners) {
         this.consents = consents;
         this.members = members;
         this.notices = notices;
         this.props = props;
         this.clock = clock;
+        this.listeners = listeners;
     }
 
     @Transactional(readOnly = true)
@@ -88,7 +91,7 @@ public class ConsentService {
             ConsentRow r = cur.get(c.item());
             if (c.seenChangedAt() != null && (r == null || !c.seenChangedAt().equals(r.getConsentChangedAt())))
                 throw new BusinessException(ErrorCode.CONSENT_CHANGED, "다른 곳에서 동의를 바꿨습니다. 화면을 다시 불러오세요.");
-            if (c.agreed() && ConsentItems.CLOSED.contains(c.item()) && (r == null || !"Y".equals(r.getAgreedYn())))
+            if (c.agreed() && closed(c.item()) && (r == null || !"Y".equals(r.getAgreedYn())))
                 throw new BusinessException(ErrorCode.CONSENT_ITEM_INVALID, "지금은 받지 않는 동의 항목입니다: " + c.item());
             want.put(c.item(), c.agreed() ? "Y" : "N");
         }
@@ -113,6 +116,7 @@ public class ConsentService {
             changed.add(new AdConsentNotices.Changed(row, before));
         }
         notices.request(memberId, changed);
+        changed.forEach(c -> listeners.orderedStream().forEach(l -> l.onConsentChanged(memberId, c.row().getConsentItemCd(), "Y".equals(c.row().getAgreedYn()), now)));
         return changed.stream().map(c -> c.row().getConsentItemCd()).toList();
     }
 
@@ -128,11 +132,16 @@ public class ConsentService {
         return m;
     }
 
-    private static List<ConsentView> views(Map<String, ConsentRow> cur) {
+    /** 지금 새로 받지 않는 항목. 이미 동의한 회원은 볼 수 있고 거둘 수 있다 */
+    private boolean closed(String item) {
+        return ConsentItems.CLOSED.contains(item) || ConsentItems.AFTER_JOIN.contains(item) && (props.termsVersions() == null || props.termsVersions().getOrDefault(item, "").isBlank());
+    }
+
+    private List<ConsentView> views(Map<String, ConsentRow> cur) {
         List<ConsentView> out = new ArrayList<>();
         for (String item : ConsentItems.EDITABLE) {
             ConsentRow r = cur.get(item);
-            if (ConsentItems.CLOSED.contains(item) && (r == null || !"Y".equals(r.getAgreedYn()))) continue;
+            if (closed(item) && (r == null || !"Y".equals(r.getAgreedYn()))) continue;
             out.add(new ConsentView(item, r != null && "Y".equals(r.getAgreedYn()), r == null ? null : r.getConsentChangedAt()));
         }
         return out;

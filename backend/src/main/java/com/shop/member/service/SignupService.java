@@ -222,7 +222,7 @@ public class SignupService {
             }
             java.util.List<AdConsentNotices.Changed> joined = new java.util.ArrayList<>();
             for (SignupCommand.ConsentItem c : cmd.consents()) {
-                if (com.shop.member.domain.ConsentItems.CLOSED.contains(c.itemCd())) continue;   // 옛 화면이 보내도 가입은 된다 (결정 48번 B)
+                if (com.shop.member.domain.ConsentItems.CLOSED.contains(c.itemCd()) || com.shop.member.domain.ConsentItems.AFTER_JOIN.contains(c.itemCd())) continue;   // 옛 화면이 보내도 가입은 된다 (결정 48번 B)
                 ConsentRow row = new ConsentRow().setMemberId(memberId).setConsentItemCd(c.itemCd()).setAgreedYn(c.agreed() ? "Y" : "N")
                         .setTermsVer(termsVer(c)).setConsentChangedAt(now).setConsentPathCd("JOIN")
                         .setSalesChannelCd(cmd.salesChannelCd()).setRequestIp(cmd.requestIp());
