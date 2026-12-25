@@ -110,7 +110,7 @@ public class AiAnswerReader {
         for (JsonNode l : a.path("links")) for (AiScreen s : AiScreen.values())
             if (s.name().equals(l.asString()) && rules.menus().contains(s.menu + ":READ")) links.add(new Link(s.label, s.path));
         List<String> missing = new ArrayList<>(), points = new ArrayList<>();
-        for (JsonNode c : a.path("checkPoints")) if (ok.text(c.asString())) points.add(c.asString().strip());
+        for (JsonNode c : a.path("checkPoints")) if (ok.text(c.asString()) && !over(c.asString(), evidence, rules)) points.add(c.asString().strip());
         if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
         List<Draft> drafts = new ArrayList<>();
         DraftFacts facts = a.path("drafts").isEmpty() ? null : DraftFacts.of(evidence.values());
@@ -173,12 +173,18 @@ public class AiAnswerReader {
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
         else if (rules.voice() && VoiceClaims.bought(text)) text = "주문과 결제는 화면에서 직접 눌러 주세요.";
         else if (rules.voice() && VoiceClaims.adding(text) && actions.stream().noneMatch(x -> x.type().equals("ADD_TO_BAG"))) text = "아직 담지 않았어요. 담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
-        else if (!noFacts && !ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
+        else if (!noFacts && !ok.text(text) || !noFacts && over(text, evidence, rules) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
-        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen));
+        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null);
+    }
+
+    /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
+    private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
+        return Overreach.in(text) || rules.forAdmin() && (Overreach.acted(text) || Overreach.judged(text)
+                || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
     }
 
     /** 마지막으로 성공한 상품 찾기. 도구를 여러 번 불렀으면 부른 차례로 뒤의 것 */
