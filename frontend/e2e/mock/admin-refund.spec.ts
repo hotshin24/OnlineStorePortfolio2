@@ -28,6 +28,19 @@ async function count(d: Locator, qty: string, normal = qty) {
   await d.getByRole("button", { name: "다음" }).click();
 }
 
+test("반품 확인: 돌려줄 금액이 0원인 저장도 답을 놓친 뒤 저장된 것으로 보이고, 금액이 다르다고 하지 않는다 (5번이 찾음)", async ({ page }) => {
+  await page.route("**/withdrawal-returns/preview", (r) => json(r, quote(r.request().postDataJSON(), 0)));
+  await page.route("**/withdrawal-returns", (r) => r.abort());
+  await byKey(page, { saved: true, stateCd: "NO_REFUND", refundRequestId: null, refundAmt: null });
+  const d = await openReturn(page);
+  await count(d, "1");
+  expect(await saveReturn(d)).toBe("0원");
+  await d.getByRole("button", { name: "저장됐는지 확인" }).click();
+  const done = page.getByRole("dialog", { name: "반품 확인 저장됨" });
+  await expect(done).toContainText("환불 요청은 만들지 않았습니다");
+  await expect(done.getByRole("alert")).toHaveCount(0);
+});
+
 test("반품 확인: 수량을 미리 채우지 않고, 넣은 수량과 서버의 금액을 다시 보인 뒤 단추의 금액 그대로 한 번만 저장한다", async ({ page }) => {
   const saves: Body[] = [];
   await page.route("**/withdrawal-returns/preview", (r) => json(r, quote(r.request().postDataJSON())));
@@ -87,7 +100,6 @@ async function byKey(page: Page, r1: Record<string, unknown>): Promise<string[]>
 /** 답을 놓친 뒤 서버의 처리 상태마다 보일 것 (사용자 지시 12-25 11:26) */
 const LOST: [string, Record<string, unknown>, string[]][] = [
   ["저장됨, 처리 중", { saved: true, stateCd: "PROCESSING", refundRequestId: 32, refundAmt: 99000 }, ["이미 저장돼 있습니다", "환불 99,000원 · 처리 중"]],
-  ["저장됨, 돌려줄 금액 0원", { saved: true, stateCd: "NO_REFUND", refundRequestId: null, refundAmt: 0 }, ["이미 저장돼 있습니다", "환불 요청은 만들지 않았습니다"]],
   ["다른 금액으로 저장됨", { saved: true, stateCd: "REQUESTED", refundRequestId: 33, refundAmt: 50000 }, ["확인한 금액(99,000원)과 다릅니다"]],
   ["저장 안 됨", { saved: false, stateCd: "NONE", refundRequestId: null, refundAmt: 0 }, ["저장되지 않았습니다"]],
 ];

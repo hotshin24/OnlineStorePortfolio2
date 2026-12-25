@@ -53,8 +53,8 @@ export function SavedRefund({ r, expected }: { r: RefundStatus; expected: number
   return (
     <>
       <p className={styles.lead}>이미 저장돼 있습니다. 다시 보내지 마세요.</p>
-      {r.refundAmt !== expected && <p className={form.alert} role="alert">저장된 금액이 확인한 금액({won(expected)})과 다릅니다. 다른 관리자가 먼저 저장했을 수 있으니 처리된 내용을 확인하세요.</p>}
-      <RefundProgress id={r.refundRequestId} amt={r.refundAmt} />
+      {(r.refundAmt ?? 0) !== expected && <p className={form.alert} role="alert">저장된 금액이 확인한 금액({won(expected)})과 다릅니다. 다른 관리자가 먼저 저장했을 수 있으니 처리된 내용을 확인하세요.</p>}
+      <RefundProgress id={r.refundRequestId} amt={r.refundAmt ?? 0} />
     </>
   );
 }
