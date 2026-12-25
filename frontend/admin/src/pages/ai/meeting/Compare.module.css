@@ -1,0 +1,116 @@
+/* HACDS 대안 비교. 셋을 같은 크기와 같은 색으로: 어느 하나를 권하는 모양을 쓰지 않는다 */
+.box {
+  padding: var(--sp25) var(--sp30);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  word-break: keep-all;
+}
+
+.box h2 {
+  margin: 0 0 var(--sp15);
+  font-size: var(--fs28);
+}
+
+.box h2 span {
+  margin-left: var(--sp10);
+  font-size: var(--fs18);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 1024px) {
+  .cards {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+  }
+}
+
+.cards li {
+  padding: var(--sp20);
+  border: 1px solid var(--c-line);
+  border-top: 6px solid var(--c-text);
+}
+
+.cards h3 {
+  margin: 0;
+  font-size: var(--fs21);
+}
+
+.rate {
+  margin: var(--sp05) 0 var(--sp15);
+  font-size: var(--fs-num);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.rate small {
+  font-size: 0.4em;
+}
+
+.cards dl {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: var(--sp10);
+  margin: 0;
+  font-size: var(--fs20);
+}
+
+.cards dt {
+  color: var(--c-text-sub);
+}
+
+.cards dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.cards dl small {
+  display: block;
+  font-size: var(--fs15);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.over dd b {
+  color: var(--c-error);
+}
+
+.note {
+  margin: var(--sp15) 0 0;
+  font-size: var(--fs16);
+  color: var(--c-text-sub);
+}
+
+.decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp25);
+  align-items: center;
+  margin-top: var(--sp20);
+  padding-top: var(--sp20);
+  font-size: var(--fs20);
+  border-top: 1px solid var(--c-line);
+}
+
+.decide p {
+  margin: 0;
+}
+
+.decide a {
+  padding: var(--sp15) var(--sp25);
+  font-size: var(--fs21);
+  font-weight: 700;
+  color: var(--c-on-hero);
+  text-decoration: none;
+  background: var(--c-hero-from);
+}

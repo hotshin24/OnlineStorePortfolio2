@@ -334,7 +334,7 @@ test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실�
   await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
   const ops = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
   await expect(ops).toContainText("실행 R1 · 가짜 모델 · 토큰과 비용은 시험용 값");
-  await expect(ops).toContainText("운영 총괄 에이전트 · 13.0초", { timeout: 30_000 });
+  await expect(ops).toContainText("AI 회의 진행자 · 13.0초", { timeout: 30_000 });
   await expect(ops).toContainText("모델 호출");
   for (const [, nm] of FOUR) await expect(ops).not.toContainText(`자식 1 · ${nm}`);
   await expect(ops).toContainText("가격 심사 에이전트 ·");
@@ -349,6 +349,102 @@ test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실�
   for (const [ms, w] of bars) expect(Math.abs(w - ms / 13_000), `${ms}ms`).toBeLessThan(0.012);
   await shot(page, "회의실_관제펼침");
   await noOverflow(page);
+});
+
+// HACDS-1 A: 한 회의에 1차와 2차가 이어진다. 2차가 도는 동안에도 1차가 남고, 품번을 함께 보내며, 대안의 값은 서버의 계산이다
+const SB = "MW26FWSB103", PCR = "/api/admin/price-change-requests/PCR-20261225-001";
+const sim = (rates: number[], over: object = {}) => ({ styleNo: SB, styleNm: "Loafer Bag", from: "2026-11-28", to: "2026-12-25", days: 28, readAt: "2026-12-26T10:00:00", costRt: null,
+  actual: { soldQty: 9, productSalesAmt: 1, netSalesAmt: null, listPriceAmt: 1_350_000, discountLimitRt: 50, orderableQty: 45, missingDays: null }, base: { amt: 1, priceChangeAmt: 0, droppedQty: 0, afterCostAmt: null }, sizes: [], notes: [],
+  scenarios: rates.map((r) => ({ discountRt: r, qtyChangeRt: 0, prices: [{ color: "Black", currentAmt: 1_350_000, newAmt: 13_500 * (100 - r), fromListPriceRt: r, overLimit: r > 50, registrable: true }], soldOut: [], firstSoldOut: null,
+    sellOut: [{ skuNo: "a", color: "Black", size: "FREE", qty: 3, amt: 3 * 13_500 * (100 - r) }, { skuNo: "b", color: "Red", size: "FREE", qty: 42, amt: 42 * 13_500 * (100 - r) }] })), ...over });
+async function hacds(page: Page, second: { status: string }[] = [], more: string[] = []) {
+  await adminSession(page, ["SYS_STAT_PRODUCT:READ", "PRD_PRICE_CHANGE:READ", ...more], ROOM);
+  let status = "PENDING";
+  await page.route(`**${PCR}`, (r) => json(r, { requestNo: "PCR-20261225-001", title: "연말", approvalStatusCd: status, revokedAt: null, approvalDecidedAt: status === "PENDING" ? null : "2026-12-26T10:05:00", requestedByAdminUserId: 9, rows: [], endChanges: [], approvalBasis: [] }));
+  await page.route(`**/api/admin/stats/products/${SB}/simulation?*`, (r) => json(r, sim(new URL(r.request().url()).searchParams.get("scenarios")!.split(",").map((x) => Number(x.split(":")[0])))));
+  const kids = (l: number[], st: string) => l.map((i) => part(FOUR[i][0], FOUR[i][1], st, st === "SUCCEEDED" ? done("", "조회했습니다.") : undefined));
+  const one = { ...ok(cross(SB, "60", 1, "Black / FREE 3장", "2026-12-18 ~ 2026-12-24"), { children: kids([0, 1, 2, 3], "SUCCEEDED") }), status: "SUCCEEDED" };
+  const r2 = cross(SB, "60", null, "Black / FREE 2장", "-"), two = { ...ok({ ...r2, meeting: { ...r2.meeting, basis: r2.meeting.basis.filter((b) => ["가격 결재 도우미", "운영 도우미"].includes(b.agent)).map((b) => ({ ...b, readAt: "2026-12-25T10:07:30" })) } }, { children: kids([0, 2], "SUCCEEDED") }), status: "SUCCEEDED" };
+  const steps = [{ status: "RUNNING", children: kids([0, 1, 2, 3], "RUNNING") }, one] as Parameters<typeof fakeAi>[2];
+  const log = await fakeAi(page, "admin", steps, async (n) => { if (n === 2) steps.splice(0, steps.length, ...(second.length ? second : [{ status: "RUNNING", children: [] }, { status: "RUNNING", children: kids([0, 2], "RUNNING") }, { status: "RUNNING", children: kids([0, 2], "RUNNING") }, two])); return false; });
+  await page.route("**/api/admin/ai/runs/R1", (r) => (log.starts.length < 2 ? r.fallback() : json(r, { runNo: "R1", conversationNo: "C1", question: `${SB} 60% 할인 요청을 확인해 주세요.`, ...one })));
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("textbox").fill(`${SB} 60% 할인 요청을 확인해 주세요.`);
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByRole("form", { name: "이어 묻기" })).toBeVisible();
+  return { log, decide: (s: string) => { status = s; } };
+}
+const AGAIN = "재고가 이렇게 적은데, 지금 할인을 승인할 필요가 있을까요?";
+
+test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하고, 대안을 견준 뒤 사람이 결정한다", async ({ page }) => {
+  const { log, decide } = await hacds(page);
+  const follow = page.getByRole("form", { name: "이어 묻기" }), r1 = page.getByRole("listitem", { name: "1차", exact: true }), r2 = page.getByRole("listitem", { name: "2차", exact: true });
+  await expect(page.getByText("AI 에이전트 4개가 조사했습니다")).toBeVisible();
+  await expect(page.getByRole("region", { name: /^대안 비교/ }), "대안은 이어 물은 뒤에").toHaveCount(0);
+  await expect(follow).toContainText(`이 회의의 상품: ${SB}`);
+  await page.waitForTimeout(1200);
+  await shot(page, "HACDS_1차끝");
+  await follow.getByRole("textbox").fill(AGAIN);
+  await follow.getByRole("button", { name: "보내기" }).click();
+  expect(log.starts[1].body).toMatchObject({ conversationNo: "C1", question: AGAIN, context: { screenCd: "STYLE_DETAIL", targetNo: SB } });
+  // 2차가 도는 동안에도 1차의 질문과 결론이 남는다
+  await expect(r2.getByText("AI 에이전트 2개가 다시 조사하고 있습니다")).toBeVisible();
+  await expect(r2).toContainText(AGAIN);
+  await expect(r2).toContainText("이번 회차에 참여하지 않음: 매출 분석 에이전트, 시스템 검증 에이전트");
+  await expect(r1).toContainText("60% 할인 요청을 확인해 주세요.");
+  await expect(r1).toContainText("현재 주문 가능 재고는 3개입니다.");
+  await expect(r1).toContainText("10:00:00에 조회. 이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.");
+  await shot(page, "HACDS_2차_도는중");
+  await expect(r2.getByText("AI 에이전트 2개가 다시 조사했습니다")).toBeVisible();
+  await expect(r2).toContainText("현재 주문 가능 재고는 2개입니다.");
+  await expect(r2.getByText("10:07:30에 조회")).toBeVisible();
+  await expect(r1, "1차의 값은 바뀌지 않는다").toContainText("현재 주문 가능 재고는 3개입니다.");
+  // 대안 셋: 서버의 값만. 2차의 재고(2개)와 계산의 재고(3개)가 다르면 한 사이즈의 금액을 고르지 않고 전체로 적는다
+  const box = page.getByRole("region", { name: /^대안 비교/ }), cards = box.getByRole("listitem");
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0)).toContainText("요청대로60%새 판매가540,000원할인 한도한도 50%를 10%p 초과");
+  await expect(cards.nth(1)).toContainText("한도 안에서50%새 판매가675,000원할인 한도한도 50% 이내");
+  await expect(cards.nth(2)).toContainText("할인하지 않고 요청을 다시 검토0%새 판매가1,350,000원");
+  await expect(cards.nth(0)).toContainText("24,300,000원모든 컬러와 사이즈 45개");
+  await expect(box).not.toContainText(/추천|권장|승인하세요|반려하세요|매출 예측/);
+  await expect(page.getByText(/토론|반론/)).toHaveCount(0);
+  await expect(box.getByText("요청의 지금 상태: 결재 대기")).toBeVisible();
+  await page.waitForTimeout(1200);
+  await noOverflow(page);
+  await shot(page, "HACDS_2차끝");
+  // 결정은 가격 결재 화면에서. 돌아오면 두 회차가 그대로이고 상태는 다시 읽는다
+  await box.getByRole("link", { name: "가격 결재에서 결정하기" }).click();
+  await expect(page).toHaveURL(/price-changes\/PCR-20261225-001$/);
+  decide("REJECTED");
+  await page.goBack();
+  await expect(page.getByText("요청의 지금 상태: 반려")).toBeVisible();
+  await expect(r1).toContainText("현재 주문 가능 재고는 3개입니다.");
+  await expect(r2).toContainText(AGAIN);
+});
+
+test("HACDS: 앞 회차를 이어 볼 수 없으면 알리고, 2차가 실패해도 1차가 남는다", async ({ page }) => {
+  await hacds(page, [{ status: "FAILED" }]);
+  await page.route("**/api/admin/ai/runs", async (r) => (r.request().postDataJSON().conversationNo ? json(r, { code: "AI_CONVERSATION_NOT_FOUND" }, 404) : r.fallback()));
+  const follow = page.getByRole("form", { name: "이어 묻기" });
+  await follow.getByRole("textbox").fill(AGAIN);
+  await follow.getByRole("button", { name: "보내기" }).click();
+  await expect(page.getByText("앞 회차를 이어 볼 수 없어 새 회의로 물었습니다.")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "1차", exact: true })).toContainText("현재 주문 가능 재고는 3개입니다.");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(follow, "다시 물을 수 있다").toBeVisible();
+});
+
+test("HACDS: 이미 할인 중이거나 볼 수 없는 상품은 정가 대비로 견주지 않는다", async ({ page }) => {
+  await hacds(page);
+  let mode = 0;
+  await page.route(`**/api/admin/stats/products/${SB}/simulation?*`, (r) => mode ? json(r, { code: "STYLE_NOT_FOUND", detail: "이 품번의 상품이 없습니다." }, 404) : json(r, sim([60, 0], { actual: { ...sim([0]).actual, listPriceAmt: 1_500_000, discountLimitRt: null } })));
+  const follow = page.getByRole("form", { name: "이어 묻기" });
+  await follow.getByRole("textbox").fill(AGAIN);
+  await follow.getByRole("button", { name: "보내기" }).click();
+  await expect(page.getByText("지금 이미 할인 중인 상품이라 정가 대비로 비교할 수 없습니다.")).toBeVisible();
+  mode = 1;
+  await page.reload();
+  await expect(page.getByRole("region", { name: /^대안 비교/ })).toContainText("요청한 정보를 찾지 못했습니다 (없거나 담당 범위 밖)");
 });
 
 // 1366: 흔한 노트북. 960×540: 1920×1080을 200%로 확대한 것과 같은 너비. 키보드만으로 시작부터 근거까지 간다

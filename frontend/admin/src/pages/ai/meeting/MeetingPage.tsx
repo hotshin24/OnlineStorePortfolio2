@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { AnswerTables } from "../../../components/ai/AiAnswerView";
 import { Loading } from "../../../components/ui/Loading";
 import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
-import { isDone, readAnswer, useAiConversation, type AiRun } from "../../../lib/aiRun";
+import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { childrenOf, complete, isEnded, isSkipped, missingWith, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting } from "../../../lib/meeting";
+import { childrenOf, complete, isEnded, isSkipped, missingWith, readTime, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting } from "../../../lib/meeting";
 import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { can, useMe } from "../../../lib/session";
@@ -15,11 +15,14 @@ import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
 import table from "../../../components/ui/Table.module.css";
 import { AgentCards, Insight, OpsInline, pickMetrics, Timeline, useClock } from "./Stage";
+import { Compare } from "./Compare";
+import { Asked, Follow, Past } from "./Rounds";
 import { useStyleCard } from "./styleCard";
 import stage from "./Stage.module.css";
 import styles from "./Meeting.module.css";
 
 // 운영 회의실 (켜기-회의 A, AI-226 B, 회의실-화면 A). 도우미 목록에 회의실이 있는 사람에게만 열린다. 읽기만 하고 처리 단추는 두지 않는다.
+const AGENTS = ["PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER"];
 const START: [string, number][] = [["아침 회의", 0], ["지난주 매출 회의", 1], ["가격 결재 전 회의", 2]];   // 서버의 예시 질문 차례
 
 export function MeetingPage() {
@@ -46,19 +49,11 @@ function Room({ agent }: { agent: AiAgent }) {
       <div className={stage.headLine} data-wide={wide ? "" : undefined}>
         <h1 className={page.title}>{TEXT.title}</h1>
         <button type="button" className={page.toolSmall} aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? TEXT.narrow : TEXT.wide}</button>
+        {turn && c.busy && turn.runNo && <button type="button" className={page.toolSmall} disabled={turn.canceling} onClick={c.cancel}>{turn.canceling ? "취소하는 중…" : "취소"}</button>}
+        {turn && <button type="button" className={page.search} disabled={c.busy} onClick={() => { setText(""); c.reset(); }}>{c.busy ? "정리하는 중…" : "새 회의"}</button>}
       </div>
       {!turn && <p className={form.small} role="note">{TEXT.note}</p>}
-      <form className={page.filters} aria-label="회의 시작" onSubmit={start}>
-        {turn ? (
-          <>
-            <p className={styles.lead}><b>이번 회의</b> {turn.question || "(질문을 불러오는 중)"}</p>
-            <div className={page.buttons}>
-              {c.busy && turn.runNo && <button type="button" className={page.toolSmall} disabled={turn.canceling} onClick={c.cancel}>{turn.canceling ? "취소하는 중…" : "취소"}</button>}
-              <button type="button" className={page.search} disabled={c.busy} onClick={() => { setText(""); c.reset(); }}>{c.busy ? "정리하는 중…" : "새 회의"}</button>
-            </div>
-          </>
-        ) : (
-          <>
+      {!turn && <form className={page.filters} aria-label="회의 시작" onSubmit={start}>
             <ul className={styles.starts} aria-label="회의 고르기">
               {START.filter(([, i]) => samples[i]).map(([name, i]) => <li key={name}><button type="button" className={page.toolSmall} onClick={() => setText(samples[i])}>{name}</button></li>)}
             </ul>
@@ -67,22 +62,45 @@ function Room({ agent }: { agent: AiAgent }) {
               <textarea className={form.control} rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} required />
             </label>
             <div className={page.buttons}><button type="submit" className={page.search} disabled={!text.trim()}>회의 시작</button></div>
-          </>
-        )}
-      </form>
+      </form>}
 
-      {turn?.error && <Fail text={sendErrorText(turn.error)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} />}
-      {turn?.stalled && <Fail text="보고서가 늦어지고 있습니다. 회의가 아직 끝나지 않았습니다." retry={() => c.retry(turn)} action="계속 확인" />}
-      {done && run!.status === "FAILED" && <Fail text={failureText(run!.failure)} retry={canRetry(turn!) ? () => c.retry(turn!) : undefined} action="다시 시작" />}
-      {done && run!.status === "CANCELED" && <p className={form.notice}>회의를 취소했습니다.</p>}
-      {turn && !turn.error && (
-        <div className={styles.body}>
-          <Stage key={turn.runNo ?? "wait"} run={run} runNo={turn.runNo} question={turn.question} done={done} />
-          {done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED") && <Report run={run!} />}
-        </div>
+      {turn && (
+        <ol className={stage.rounds} aria-label="회차">
+          {c.turns.map((t, i) => (
+            <li key={t.key} aria-label={TEXT.round(i + 1)}>
+              {i < c.turns.length - 1 ? <Past turn={t} no={i + 1}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now c={c} turn={t} no={i + 1} follow={!c.busy && (done || t.error) && <Follow key={turn.key} answers={c.turns.map((t) => t.run?.answer)} last={turn.context?.targetNo ?? undefined} onSend={(q, no) => c.ask(q, no ? { screenCd: "STYLE_DETAIL", targetNo: no } : undefined)} />} />}
+            </li>
+          ))}
+        </ol>
       )}
       <p className={form.small}>AI 답은 틀릴 수 있습니다. 업무 처리는 관련 화면에서 직접 하세요. 질문과 답은 30일 뒤 지워집니다.</p>
     </>
+  );
+}
+
+/** 지금 회차: 사람의 질문을 크게, 그 아래에 조사와 결론 */
+function Now({ c, turn, no, follow }: { c: ReturnType<typeof useAiConversation>; turn: AiTurn; no: number; follow: ReactNode }) {
+  const run = turn.run, done = isDone(run), box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (no > 1) box.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [no]);
+  return (
+    <div className={`${styles.body} ${stage.now}`} ref={box}>
+      <Asked no={no} question={turn.question} styleNo={turn.context?.targetNo} />
+      {no > 1 && turn.fresh && <p className={form.notice} role="note">{TEXT.fresh}</p>}
+      {turn.error && <Fail text={turn.error.status === 403 || turn.error.status === 404 ? TEXT.notFound : sendErrorText(turn.error)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} />}
+      {turn.stalled && <Fail text="보고서가 늦어지고 있습니다. 회의가 아직 끝나지 않았습니다." retry={() => c.retry(turn)} action="계속 확인" />}
+      {done && run!.status === "FAILED" && <Fail text={failureText(run!.failure)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} action="다시 시작" />}
+      {done && run!.status === "CANCELED" && <p className={form.notice}>회의를 취소했습니다.</p>}
+      {!turn.error && (
+        <>
+          <Stage key={turn.runNo ?? "wait"} run={run} runNo={turn.runNo} question={`${turn.question} ${turn.context?.targetNo ?? ""}`} done={done} again={no > 1} />
+          {follow}
+          {done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED") && <Report run={run!} />}
+        </>
+      )}
+      {turn.error && follow}
+    </div>
   );
 }
 
@@ -91,7 +109,7 @@ const Fail = ({ text, retry, action = "다시 시도" }: { text: string; retry?:
 );
 
 /** 도는 동안에는 시각 축과 에이전트, 끝나면 종합 카드가 맨 위에. 같은 자리에서 이 실행의 관제를 펼친다 */
-function Stage({ run, runNo, question, done }: { run?: AiRun; runNo?: string; question?: string; done: boolean }) {
+function Stage({ run, runNo, question, done, again }: { run?: AiRun; runNo?: string; question?: string; done: boolean; again: boolean }) {
   const clock = useClock(run, runNo), l = childrenOf(run), spots = useRef(new Map<string, DOMRect>()), top = useRef<HTMLDivElement>(null);
   const [ops, setOps] = useState(false), [live, setLive] = useState(false);
   if (run && !done && !live) setLive(true);   // 끝나는 것을 이 화면이 보았을 때만 모이는 움직임을 한다
@@ -107,14 +125,18 @@ function Stage({ run, runNo, question, done }: { run?: AiRun; runNo?: string; qu
   const good = (c: Child) => complete(c, reads.get(c.agentCd) ?? null);
   const step = done ? 3 : merging ? 2 : started.length ? 1 : 0;
   const status = started.length ? TEXT.progress(started.length, over.filter(good).length, over.filter((c) => !good(c)).map((c) => labels.get(c.agentCd) ?? TEXT.status[c.status]), l.length - started.length, merging) : done ? "" : TEXT.assigning;
+  const out = l.length > 0 && again ? AGENTS.filter((cd) => !l.some((c) => c.agentCd === cd)) : [], read = readTime(found);
   return (
     <div className={stage.stage} ref={top}>
+      <p className={stage.phase} role="status">{!done && <i aria-hidden="true" />}{done ? (ended ? TEXT.phaseDone(again, over.filter(good).length) : "") : TEXT.phase(again, started.length, merging)}{done && read && <small>{TEXT.readAt(read.slice(11, 19))}</small>}</p>
       <div className={stage.headLine}>
         <ol className={stage.steps} aria-label="진행 단계">{TEXT.steps.map((x, i) => <li key={x} aria-current={i === step ? "step" : undefined}>{x}</li>)}</ol>
         <p className={stage.timer}>경과 시간 <b>{(clock.elapsed / 1000).toFixed(1)}초</b>{runNo && <>실행 {runNo.slice(0, 8)}</>}</p>
       </div>
       {first && <Insight m={first} card={card} others={others} spots={spots} move={live} fake={readAnswer(run!.answer)?.fake === true} />}
+      {first && again && <Compare m={first} unit={card.unit} />}
       {ok && !first && l.length > 0 && <section className={stage.incomplete}>{found && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>}
+      {out.length > 0 && <p className={stage.absent}>{TEXT.absent}: {out.map((cd) => faceOf(cd, cd).name).join(", ")}</p>}
       {l.length > 0 && <AgentCards list={l} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} reads={reads} done={done} short={ok} spots={spots} />}
       {ops ? <OpsInline clock={clock} runNo={runNo!} labels={labels} /> : (clock.lanes.length > 0 || !done) && <Timeline clock={clock} status={status} labels={labels} />}
       {clock.allowed && runNo && <div className={page.buttons}><button type="button" className={page.toolSmall} aria-expanded={ops} onClick={() => setOps(!ops)}>{ops ? TEXT.opsClose : TEXT.ops}</button></div>}
@@ -131,7 +153,7 @@ function Report({ run }: { run: AiRun }) {
     <SectionCard title="종합 보고서">
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {missing.join(", ")}. {TEXT.notNormal}</p>}
-        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> {answer.text}</p>
+        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{answer.text}</span></p>
         {found?.asked?.matched === false && <p className={form.notice} role="note"><strong>조회 기간이 질문과 다릅니다</strong> 질문한 기간은 {found.asked.label} ({found.asked.from} ~ {found.asked.to})입니다. 아래 기준의 기간으로 읽으세요.</p>}
         {found?.systemCheck && <p className={form.small}><b>매일 검증</b> {systemCheckText(found.systemCheck).join(" · ")}{found.systemCheck.readAt && ` · ${shortDateTime(found.systemCheck.readAt)} 기준`}</p>}
         {found ? <Conflicts m={found} /> : all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}

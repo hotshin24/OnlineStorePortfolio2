@@ -27,8 +27,8 @@ const ICONS: Record<AgentFace["icon"], ReactNode> = {
   stock: <path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9" />,
   check: <><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>,
 };
-const Icon = ({ name }: { name: AgentFace["icon"] }) => <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{ICONS[name]}</svg>;
-const colors = (f: AgentFace) => ({ "--c": f.color, "--ink": f.ink }) as CSSProperties;
+export const Icon = ({ name }: { name: AgentFace["icon"] }) => <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{ICONS[name]}</svg>;
+export const colors = (f: AgentFace) => ({ "--c": f.color, "--ink": f.ink }) as CSSProperties;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const seconds = (n: number) => `${(n / 1000).toFixed(1)}초`;
 
@@ -160,6 +160,10 @@ function AgentCard({ c, question, basis: b, m, unit, check, read, done, short }:
   );
 }
 
+/** 값이 있는 문장만 쓴다. 앞 문장을 쓸 수 없으면 서버의 규칙이 찾은 이름을 그대로. 소리로 읽는 글도 이것이다 */
+export const conclusion = (m: Metrics, unit: string) =>
+  [m.discount && m.rank ? TEXT.rankAndDiscount(m.rank.period, m.rank.rank, m.discount) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(m.stock.qty, unit)].filter(Boolean).join(" ");
+
 /** 같은 품번의 값을 서버의 규칙이 모은 것. fake: 가짜 모델이면 표지를 함께 */
 export function Insight({ m, card, others, spots, move, fake }: { m: Metrics; card: StyleCard; others: Metrics[]; spots: RefObject<Map<string, DOMRect>>; move: boolean; fake: boolean }) {
   const { data: me } = useMe(), box = useRef<HTMLElement>(null), once = useRef(false), [broken, setBroken] = useState(false);
@@ -181,8 +185,7 @@ export function Insight({ m, card, others, spots, move, fake }: { m: Metrics; ca
     });
     e.querySelectorAll<HTMLElement>("[data-late]").forEach((n) => n.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 950 }));
   }, [move, spots]);
-  // 값이 있는 문장만 쓴다. 앞 문장을 쓸 수 없으면 서버의 규칙이 찾은 이름을 그대로
-  const say = [m.discount && m.rank ? TEXT.rankAndDiscount(m.rank.period, m.rank.rank, m.discount) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(m.stock.qty, card.unit)].filter(Boolean).join(" ");
+  const say = conclusion(m, card.unit);
   return (
     <section ref={box} className={styles.insight} aria-labelledby="insight-h">
       <p className={styles.top}>{card.img && !broken && <img src={card.img} alt="" onError={() => setBroken(true)} />}<strong id="insight-h">{card.name ? <>{card.name} <small>{m.styleNo}</small></> : m.styleNo}</strong><span>{TEXT.rule}</span>{fake && <span>가짜 모델 답 · 시험용</span>}</p>
@@ -194,13 +197,13 @@ export function Insight({ m, card, others, spots, move, fake }: { m: Metrics; ca
           </li>
         ))}
       </ul>
-      <p className={styles.say} data-late role="status">{say}</p>
+      <p className={styles.say} data-late data-say role="status">{say}</p>
       <div className={styles.foot} data-late>
         {can(me, "INV_STOCK") && <Link to={`/stocks?styleNo=${m.styleNo}`}>{TEXT.links.stock}</Link>}
         {can(me, "PRD_PRICE_CHANGE") && <Link to={`/products/price-changes?styleNo=${m.styleNo}`}>{TEXT.links.price}</Link>}
         {can(me, "SYS_STAT_PRODUCT") && <Link to={`/stats/simulator?target=STYLE&styleNo=${m.styleNo}`}>{TEXT.links.simulate}</Link>}
         <span>{TEXT.basis(card.unit)}</span>
-        <b>{TEXT.authority}</b>
+        <b data-say>{TEXT.authority}</b>
       </div>
       {others.length > 0 && <details className={styles.others}><summary>{TEXT.others} {others.length}개</summary><ul>{others.map((o) => <li key={o.styleNo}>{o.styleNo} · {o.pairs.join(" · ")}</li>)}</ul></details>}
     </section>
