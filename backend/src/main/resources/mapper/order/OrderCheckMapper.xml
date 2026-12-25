@@ -105,6 +105,29 @@
                 SELECT CONCAT('ORD_ORDER:', i.ORDER_ID) AS K FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
                  GROUP BY i.ORDER_ID HAVING COUNT(DISTINCT d.CART_MEMBER_COUPON_ID) &gt; 1
             </when>
+            <!-- 주문의 프로모션·쿠폰 할인 = 주문 상품 할인의 합 (OC-156 A, 6-10 A). 할인이 있는 주문만 본다 -->
+            <when test="rule == 'DISCOUNT_SUM'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                  JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                 WHERE o.PROMOTION_DISCOUNT_AMT &gt; 0 OR o.COUPON_DISCOUNT_AMT &gt; 0 OR d.ITEM_PROMOTION_DISCOUNT_AMT &gt; 0 OR d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT &gt; 0 OR d.ITEM_CART_COUPON_DISCOUNT_AMT &gt; 0
+                 GROUP BY o.ORDER_ID, o.PROMOTION_DISCOUNT_AMT, o.COUPON_DISCOUNT_AMT
+                HAVING o.PROMOTION_DISCOUNT_AMT &lt;&gt; SUM(d.ITEM_PROMOTION_DISCOUNT_AMT) OR o.COUPON_DISCOUNT_AMT &lt;&gt; SUM(d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT + d.ITEM_CART_COUPON_DISCOUNT_AMT)
+            </when>
+            <!-- 쿠폰 상태가 주문을 따라왔는가 (OC-10, PM-13 A): 결제 대기면 예약, 결제했고 쿠폰이 걸린 상품이 남았으면 사용. 끝난 주문이 쿠폰을 예약한 채 두지 않는다 -->
+            <when test="rule == 'COUPON_STATE'">
+                SELECT DISTINCT CONCAT('PRM_MEMBER_COUPON:', c.MEMBER_COUPON_ID) AS K
+                  FROM (SELECT i.ORDER_ID, d.PRODUCT_MEMBER_COUPON_ID AS ID, i.ORDER_QTY &gt; d.CANCELED_QTY + d.RETURNED_QTY AS LIVE
+                          FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID WHERE d.PRODUCT_MEMBER_COUPON_ID IS NOT NULL
+                        UNION ALL
+                        SELECT i.ORDER_ID, d.CART_MEMBER_COUPON_ID, i.ORDER_QTY &gt; d.CANCELED_QTY + d.RETURNED_QTY
+                          FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID WHERE d.CART_MEMBER_COUPON_ID IS NOT NULL
+                        UNION ALL
+                        SELECT o.ORDER_ID, o.DELIVERY_FEE_MEMBER_COUPON_ID, o.ORDER_STATUS_CD &lt;&gt; 'ALL_CANCELED' FROM ORD_ORDER o WHERE o.DELIVERY_FEE_MEMBER_COUPON_ID IS NOT NULL) u
+                  JOIN ORD_ORDER o ON o.ORDER_ID = u.ORDER_ID JOIN PRM_MEMBER_COUPON c ON c.MEMBER_COUPON_ID = u.ID
+                 WHERE (o.ORDER_STATUS_CD = 'PAYMENT_PENDING' AND NOT (c.COUPON_STATUS_CD = 'RESERVED' AND c.RESERVED_ORDER_ID = o.ORDER_ID))
+                    OR (o.ORDER_STATUS_CD &lt;&gt; 'PAYMENT_PENDING' AND c.COUPON_STATUS_CD = 'RESERVED' AND c.RESERVED_ORDER_ID = o.ORDER_ID)
+                    OR (o.ORDER_STATUS_CD NOT IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED') AND u.LIVE AND NOT (c.COUPON_STATUS_CD = 'USED' AND c.USED_ORDER_ID = o.ORDER_ID))
+            </when>
             <!-- 상태 이력 여러 행 규칙 (7-4 B): 직전 행의 다음 상태 = 이번 행의 이전 상태. 부분 취소는 상태가 그대로라 이력 행을 만들지 않아(OC-168 A)
                  수량 누계는 이력 합과 맞지 않는다. 정정 되돌림·근거 운송장 소속·결품 키·판정 수량·자동 확정 기준·미수령 재확정 근거 대조는 다음 검증 범위 -->
             <when test="rule == 'STATUS_HIST_CHAIN'">

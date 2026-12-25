@@ -322,7 +322,7 @@ public class WarehouseWorkService {
         int eventCnt = it.outOfStockEventCnt + 1;
         // ② 재고 확보 해제 + 현장 발견 예외. 일반 주문 확보는 주문 상품으로 찾는다 (IC-483 A ②)
         //    재고 행보다 회원 행을 먼저: 뒤의 공급 곤란 통지가 회원 행을 공유 잠금으로 확인한다 (구현 IM-971 A)
-        orders.lockMembersBeforeStock(List.of(o));
+        orders.lockDiscountsBeforeStock(List.of(o));
         commitments.release(List.of(new ReleaseLine(it.orderItemId, qty, key)), ReleaseReason.OUT_OF_STOCK);
         // ③ 주문 상품
         List<OrderShipmentItem> oItems = orders.lockItems(o.orderId);

@@ -66,10 +66,14 @@ public class ConsumerWithdrawalReturnService {
     private final com.shop.member.service.MemberLockSupport memberLocks;
     private final OrderShipmentSupport shipments;
 
+    private final com.shop.order.discount.OrderCoupons coupons;
+
     public ConsumerWithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockConsumerWithdrawalReturnService stock,
                                    RefundRequestService refunds, Clock clock, ReturnRequestService claims,
-                                   com.shop.member.service.MemberLockSupport memberLocks, OrderShipmentSupport shipments) {
+                                    com.shop.member.service.MemberLockSupport memberLocks, OrderShipmentSupport shipments,
+                                    com.shop.order.discount.OrderCoupons coupons) {
         this.shipments = shipments;
+        this.coupons = coupons;
         this.memberLocks = memberLocks;
         this.claims = claims;
         this.mapper = mapper;
@@ -145,6 +149,7 @@ public class ConsumerWithdrawalReturnService {
         }
         // 재고 뒤의 반품 신청 행(CLM_CLAIM)이 회원 FK로 회원 행을 공유 잠금하므로 회원 → 재고 순서로 먼저 잡는다 (구현 IM-971 A와 같은 규칙, STB-43)
         memberLocks.lockSharedBeforeStock(o.memberId);
+        coupons.ended(orderId, o.memberId, items, true, now);   // 쿠폰이 걸린 상품이 모두 끝났으면 쿠폰을 돌려준다 (PM-13 A)
         // 재고
         long ledgerId = stock.returnWithdrawal(orderItemId, seq, skuId, warehouseId, shipmentId, in.normalQty(), in.defectiveQty(), cut(note, 167), now);
         summary.resummarize(o, items);

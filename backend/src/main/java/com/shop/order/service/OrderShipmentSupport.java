@@ -40,10 +40,14 @@ public class OrderShipmentSupport {
     private final com.shop.member.service.MemberLockSupport memberLocks;
     private final org.springframework.beans.factory.ObjectProvider<OrderItemChangeListener> listeners;
 
+    private final com.shop.order.discount.OrderCoupons coupons;
+
     public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices, OrderRecords records,
                                 com.shop.member.service.MemberLockSupport memberLocks,
-                                org.springframework.beans.factory.ObjectProvider<OrderItemChangeListener> listeners) {
+                                org.springframework.beans.factory.ObjectProvider<OrderItemChangeListener> listeners,
+                                com.shop.order.discount.OrderCoupons coupons) {
         this.listeners = listeners;
+        this.coupons = coupons;
         this.memberLocks = memberLocks;
         this.records = records;
         this.mapper = mapper;
@@ -64,6 +68,12 @@ public class OrderShipmentSupport {
      */
     public void lockMembersBeforeStock(java.util.Collection<OrderShipmentOrder> orders) {
         memberLocks.lockSharedBeforeStock(orders.stream().map(o -> o.memberId).toList());
+    }
+
+    /** 결품이 재고 앞에서 부른다: 회원에 이어 되돌릴 쿠폰의 정책과 예산. 정책은 여러 주문이 함께 쓰므로 주문이 여럿이면 번호 순으로 한 번에 잠근다 */
+    public void lockDiscountsBeforeStock(java.util.Collection<OrderShipmentOrder> orders) {
+        lockMembersBeforeStock(orders);
+        coupons.lockBeforeStock(orders.stream().map(o -> o.orderId).toList());
     }
 
     public OrderShipmentOrder lockOrder(long orderId) {
@@ -163,6 +173,7 @@ public class OrderShipmentSupport {
             mapper.insertStatusHist(h);
             it.orderItemStatusCd = "CANCELED";
         }
+        coupons.ended(o.orderId, o.memberId, items, false, now);   // 쿠폰이 걸린 상품이 모두 취소됐으면 돌려준다. 회원 공유 잠금은 재고 앞에서 이미 잡았다
         summary.resummarize(o, items);
         notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);   // 공급 곤란 통지 (OC-324 A, IM-225 A)
         return new ShortageApplied(all, items.stream().allMatch(i -> "CANCELED".equals(i.orderItemStatusCd)));
