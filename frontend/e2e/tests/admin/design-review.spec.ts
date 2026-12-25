@@ -52,7 +52,7 @@ test("일곱 화면이 실제 결과 파일로 열리고, 기준 커밋과 환�
 });
 
 test.describe("최고 관리자가 아닌 관리자 (MD)", () => {
-  test.use({ storageState: MD_STATE });
+  test.use({ storageState: async ({}, use) => use(MD_STATE) });
   test("메뉴가 없고, 주소로 열어도 권한 없음이다", async ({ page }) => {
     await page.goto("/design-review");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
