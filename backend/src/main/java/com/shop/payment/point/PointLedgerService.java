@@ -466,11 +466,15 @@ public class PointLedgerService {
         update(lot);
     }
 
-    /** 손해를 물어 준 적립인지. 기한을 늘려 다시 준 건은 사유가 RESTORE로 바뀌므로 처음 건까지 따라간다 */
+    /** 손해를 물어 준 적립인지. 기한을 늘려 다시 준 건은 사유가 RESTORE로, 계정 합치기로 옮긴 건은 MEMBER_MERGE로 바뀌므로 처음 건까지 따라간다 */
     private boolean compensation(PointLedgerRow lot) {
         PointLedgerRow l = lot;
-        while (l.restoredFromPointLedgerId != null) l = mapper.find(l.restoredFromPointLedgerId);
+        for (Long from = source(l); from != null; from = source(l)) l = mapper.find(from);
         return "CLAIM_COMPENSATION".equals(l.pointAccrualReasonCd);
+    }
+
+    private static Long source(PointLedgerRow l) {
+        return l.restoredFromPointLedgerId != null ? l.restoredFromPointLedgerId : "MOVE_IN".equals(l.pointTransactionTypeCd) ? l.originalPointLedgerId : null;
     }
 
     private void reissue(long memberId, String key, PointLedgerRow lot, long amt, Long orderId, Long refundRequestId, Long claimId) {
