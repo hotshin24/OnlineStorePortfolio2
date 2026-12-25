@@ -417,6 +417,7 @@ class PickupScenarioTest extends PickupShop {
     @Order(11)
     @DisplayName("상자는 왔는데 2벌 중 1벌이 없고 택배사가 처음에 거절함: 거절만으로는 환불하지 않고 신청도 끝나지 않는다. 이의를 내 인정받은 뒤 온 1벌을 확인하면 36,000원씩 두 건이 한 번씩만 환불된다")
     void missingRefusedThenAccepted() {
+        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_CHANGED_AT = ? WHERE PASSWORD_CHANGED_AT IS NOT NULL", day(96, 9, 0));   // 앞의 흐름들로 석 달이 지나 관리자 비밀번호의 90일이 끝난다. 이 시험이 볼 것이 아니다
         Member m = join();
         Placed o = bought(m, 97, 3);
         Claim c = apply(m, o, day(100, 10, 0), 2);
