@@ -691,7 +691,7 @@ class ShortageReshipTest {
 
         // 재발송하려던 것이 품절로 닫히고(재고 확보 해제) 환불되면 한 번만 센다
         clock.set(NOW);
-        leaveStock(5);
+        leaveStock(20);
         Shipped t = deliveredTwo();
         long v = t.waybillIds().getFirst(), ti = t.requestItemId();
         confirmLine(v, ti, 1, "WAREHOUSE_OMISSION", 0, null);
