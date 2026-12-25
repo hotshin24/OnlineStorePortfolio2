@@ -377,14 +377,9 @@
 }
 
 /* 사람의 물음에 답하는 한 줄 */
-.insight .reply {
-  margin-top: var(--sp10);
-  font-size: var(--fs17);
-  font-weight: 700;
-}
-
 /* 회의실 전체: 누가 말하는 차례인지 바탕의 색으로도 보인다 */
 .room {
+  container: room / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sp10);
@@ -656,5 +651,84 @@
   .pending[data-merging],
   .phase i {
     animation: none;
+  }
+}
+
+/* 넓은 화면의 묻는 칸: 마이크와 두 줄. 그래프를 가리지 않게 얇게 */
+@media (min-width: 1200px) {
+  .askBox {
+    padding: 7px var(--sp15);
+  }
+
+  .askRow {
+    gap: var(--sp15);
+  }
+
+  .mic {
+    width: 82px;
+    height: 82px;
+    font-size: var(--fs12);
+  }
+
+  .mic svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .talk {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px var(--sp20);
+  }
+
+  .askBox form {
+    display: contents;
+  }
+
+  .talk > *,
+  .askBox form > * {
+    grid-column: 1 / -1;
+  }
+
+  .talk > .who2 {
+    grid-column: 1;
+    min-height: 32px;
+  }
+
+  .askBox form > .subject {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
+    margin: 0;
+  }
+
+  .askBox[data-voice="listening"] form > .subject,
+  .askBox[data-voice="reading"] form > .subject {
+    display: none;
+  }
+
+  .askBox[data-voice="listening"] .who2,
+  .askBox[data-voice="reading"] .who2 {
+    grid-column: 1 / -1;
+  }
+
+  .insight {
+    padding: var(--sp15) var(--sp20);
+  }
+
+  .insight .goods {
+    margin: var(--sp10) 0;
+  }
+
+  .goods img {
+    width: 60px;
+    height: 60px;
+  }
+
+  .insight .say {
+    line-height: 1.4;
+  }
+
+  .foot {
+    margin-top: var(--sp10);
   }
 }

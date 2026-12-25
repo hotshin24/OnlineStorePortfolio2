@@ -29,7 +29,7 @@
   margin: 0;
 }
 
-@media (min-width: 1200px) {
+@container room (min-width: 1140px) {
   .item[data-open] {
     grid-row: span 2;
     grid-column: span 3;
@@ -146,7 +146,7 @@
   list-style: none;
 }
 
-@media (min-width: 1200px) {
+@container room (min-width: 1140px) {
   .pair {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
@@ -234,4 +234,48 @@
   text-decoration: none;
   background: var(--c-ink-1);
   border-radius: var(--radius-small);
+}
+
+@container room (min-width: 1140px) {
+  .item[data-open] .box {
+    padding: var(--sp10) var(--sp20);
+  }
+
+  .item[data-open] .note {
+    margin: 0;
+  }
+
+  .pair .map {
+    margin: 0;
+  }
+
+  .pair .cards {
+    gap: var(--sp10);
+  }
+
+  .cards li {
+    padding: var(--sp10) var(--sp15);
+  }
+
+  /* 이름과 값을 위아래로 세 칸: 세 장이 그래프 옆에 다 들어온다 */
+  .cards dl {
+    grid-template: auto auto / auto-flow auto minmax(0, 1fr);
+  }
+
+  .cards dt {
+    grid-row: 1;
+  }
+
+  .cards dd {
+    grid-row: 2;
+  }
+
+  .item[data-open] .decide {
+    margin-top: var(--sp05);
+  }
+
+  .item[data-open] .decide a {
+    padding: 6px var(--sp20);
+    font-size: var(--fs17);
+  }
 }

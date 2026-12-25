@@ -6,7 +6,7 @@ import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { childrenOf, complete, metricsOf, followStyles, isEnded, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics } from "../../../lib/meeting";
+import { arrived, childrenOf, complete, metricsOf, followStyles, isEnded, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics } from "../../../lib/meeting";
 import { useMeetingVoice, type VoiceState } from "../../../lib/meetingVoice";
 import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT } from "../../../config/meetingText";
@@ -140,7 +140,8 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
   const [ops, setOps] = useState(false), [live, setLive] = useState(false);
   if (run && !done && !live) setLive(true);   // 끝나는 것을 이 화면이 보았을 때만 모이는 움직임을 한다
   const ok = done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED"), found = ok ? readMeeting(run!.answer) : null;
-  const { first, others } = pickMetrics(found, question);
+  const picked = pickMetrics(found, question), soon = done || !l ? null : arrived(l, question);
+  const first = picked.first ?? soon?.m, others = picked.others;   // 도는 동안에는 도착한 값만
   const card = useStyleCard(first?.styleNo ?? prior?.styleNo, first?.stock?.what ?? prior?.stock?.what);
   // 이번 회차에 가격 요청을 다시 견주지 않았어도, 같은 상품의 요청을 앞에서 찾았으면 대안을 볼 수 있다
   const pair = !ok ? undefined : first?.discount ? first : prior && (!first || first.styleNo === prior.styleNo) ? { ...prior, stock: first?.stock ?? prior.stock } : undefined;
@@ -161,12 +162,12 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
         <p className={stage.phase} role="status">{!done && <i aria-hidden="true" />}{done ? (ended ? TEXT.phaseDone(again, over.filter(good).length) : "") : TEXT.phase(again, started.length, merging)}{done && read && <small>{TEXT.readAt(read.slice(11, 19))}</small>}</p>
         <p className={stage.timer} title={runNo && `실행 ${runNo.slice(0, 8)}`}>전체 <b>{(clock.elapsed / 1000).toFixed(1)}초</b></p>
       </div>
-      <Board list={l} agents={AGENTS} clock={clock} status={status} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
-        {first ? <Insight m={first} card={card} others={others} answer={again && done && over.every(good)} fake={readAnswer(run!.answer)?.fake === true} />
+      <Board list={l} agents={AGENTS} clock={clock} status={status} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? soon?.check ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
+        {ok && first ? <Insight m={first} card={card} others={others} answer={again && done && over.every(good)} fake={readAnswer(run!.answer)?.fake === true} />
           : ok && l.length > 0 ? <section className={stage.incomplete}>{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
             : <div className={stage.pending} data-merging={merging || undefined}><h2>종합 결과</h2>{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}
       </Board>
-      <Kpis m={first} facts={facts} rankings={found?.rankings ?? []} check={found?.systemCheck && came("DAILY_CHECK_EXPLAINER") ? found.systemCheck : null} unit={card.unit} before={before && { round: before.round, m: before.list.find((x) => x.styleNo === first?.styleNo) }} spots={spots} move={live && ok}>
+      <Kpis m={first} facts={facts} rankings={found?.rankings ?? []} check={(came("DAILY_CHECK_EXPLAINER") && found?.systemCheck) || soon?.check || null} waiting={done ? [] : started.map((c) => c.agentCd)} unit={card.unit} before={before && { round: before.round, m: before.list.find((x) => x.styleNo === first?.styleNo) }} spots={spots} move={live}>
         {pair && <Compare key={pair.styleNo} m={pair} unit={card.unit} start={again && came("PRICE_REVIEW") && !came("SALES_ANALYST")} />}
       </Kpis>
       {ops && <OpsInline clock={clock} runNo={runNo!} labels={labels} />}
@@ -189,11 +190,12 @@ function Report({ run }: { run: AiRun }) {
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(answer.text)}</span></p>
         {answer.execution && <Execution e={answer.execution} />}
         {found?.asked?.matched === false && <p className={form.notice} role="note"><strong>조회 기간이 질문과 다릅니다</strong> 질문한 기간은 {found.asked.label} ({found.asked.from} ~ {found.asked.to})입니다. 아래 기준의 기간으로 읽으세요.</p>}
+        {!found && all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
         <details>
         <summary>상세 보고서</summary>
         <div className={styles.body}>
         {found?.systemCheck && <p className={form.small}><b>매일 검증</b> {systemCheckText(found.systemCheck).join(" · ")}{found.systemCheck.readAt && ` · ${shortDateTime(found.systemCheck.readAt)} 기준`}</p>}
-        {found ? <Conflicts m={found} name={name} unit={unit} /> : all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
+        {found && <Conflicts m={found} name={name} unit={unit} />}
         {answer.links.length > 0 && <section><h3>확인할 화면</h3><ul>{answer.links.map((l) => <li key={l.path + l.label}><Link className={form.textLink} to={l.path}>{l.label}</Link></li>)}</ul></section>}
         {parts.length > 0 && (
           <details>

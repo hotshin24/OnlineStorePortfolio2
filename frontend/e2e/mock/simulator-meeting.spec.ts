@@ -403,7 +403,7 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   for (const n of ["매출 분석 에이전트", "시스템 검증 에이전트"]) await expect(r2.getByRole("listitem", { name: n })).toContainText("이번 회차 미참여");
   await expect(r1).toContainText("60% 할인 요청을 확인해 주세요.");
   await expect(r1).toContainText("Black의 주문 가능 재고는 3개입니다.");
-  await expect(r1).toContainText("10:00:00에 조회. 이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.");
+  for (const x of ["10:00:00에 조회", "이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다."]) await expect(r1).toContainText(x);
   await shot(page, "HACDS_2차_도는중");
   await expect(r2.getByText("AI 에이전트 2개가 다시 조사했습니다")).toBeVisible();
   await expect(r2).toContainText("Black의 주문 가능 재고는 2개입니다.");

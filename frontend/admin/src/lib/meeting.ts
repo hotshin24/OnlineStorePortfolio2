@@ -151,6 +151,19 @@ export function metricsOf(l: Conflict[], basis: Basis[]): Metrics[] {
   return [...by.values()].sort((a, b) => b.pairs.length - a.pairs.length);
 }
 
+/**
+ * 아직 도는 회의에서, 끝난 에이전트가 가져온 값. 서버가 이름을 붙여 준 칸(children[].facts)만 읽고 글이나 표에서는 뽑지 않는다.
+ * 어느 상품의 값인지 분명할 때만 준다: 질문한 품번이 있거나, 지금까지 온 값의 상품이 하나이거나, 할인 요청이 있는 상품이 하나일 때.
+ */
+export function arrived(l: Child[], question: string | undefined): { m?: Metrics; check: SystemCheck | null } {
+  const rows = l.filter(isEnded).flatMap((c) => (Array.isArray(c.facts) ? c.facts : []).filter((f): f is Obj => obj(f) && text(f.styleNo) && text(f.fact)).map((f) => ({ no: f.styleNo as string, side: sideOf({ ...f, agent: c.name }), ranks: Array.isArray(f.ranks) ? f.ranks.filter(obj) : [] })));
+  const only = (x: string[]) => { const s = [...new Set(x)]; return s.length === 1 ? s[0] : undefined; }, asked = styleIn(question);
+  const no = asked ?? only(rows.filter((r) => r.side.discount).map((r) => r.no)) ?? only(rows.map((r) => r.no)), mine = rows.filter((r) => r.no === no);
+  const basis = mine.flatMap((r) => r.ranks.map((k): Basis => ({ agent: r.side.agent, what: "상품 통계", period: `${String(k.from)} ~ ${String(k.to)}`, scope: null, readAt: opt(k.readAt), whole: true })));
+  const m = mine.length ? metricsOf([{ styleNo: no!, pair: "", sides: mine.map((r) => r.side) }], basis)[0] : undefined;
+  return { m, check: checkOf(l.find((c) => isEnded(c) && c.systemCheck)?.systemCheck) };
+}
+
 const styleIn = (question: string | undefined) => /[A-Z]{2}\d{2}[A-Z]{4}\d{3}/.exec(question ?? "")?.[0];
 /** 그 답의 표에 질문한 품번의 줄이 있고 그 칸이 있으면 그 값 */
 function cell(c: Child, question: string | undefined, want: string): string | null {

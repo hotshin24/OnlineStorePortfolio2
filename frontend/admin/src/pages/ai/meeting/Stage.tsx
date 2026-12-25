@@ -88,8 +88,8 @@ export function Insight({ m, card, others, answer, fake }: { m: Metrics; card: S
       <p className={styles.top}><span>{TEXT.rule}</span>{fake && <span>가짜 모델 답 · 시험용</span>}</p>
       <p className={styles.goods}>{card.img && !broken && <img src={card.img} alt="" onError={() => setBroken(true)} />}<strong id="insight-h">{card.name ? <>{card.name} <small>{m.styleNo}</small></> : m.styleNo}</strong></p>
       <p className={styles.say} data-say role="status">{conclusion(m, card.unit)}</p>
-      {answer && <p className={styles.reply} data-say>{TEXT.answerLine}</p>}
-      <p className={styles.authority}><b data-say>{TEXT.authority}</b></p>
+      {/* 이어 물은 회차의 고정 문장도 결정은 사람이 한다는 말이라 둘을 함께 쓰지 않는다 */}
+      <p className={styles.authority}><b data-say>{answer ? TEXT.answerLine : TEXT.authority}</b></p>
       <div className={styles.foot}>
         {can(me, "INV_STOCK") && <Link to={`/stocks?styleNo=${m.styleNo}`}>{TEXT.links.stock}</Link>}
         {can(me, "PRD_PRICE_CHANGE") && <Link to={`/products/price-changes?styleNo=${m.styleNo}`}>{TEXT.links.price}</Link>}

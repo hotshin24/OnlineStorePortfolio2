@@ -34,7 +34,7 @@ export const TEXT = {
   assign: "업무 배정",
   merge: "종합",
   dbValue: "DB 조회값",
-  detail: "분석 내용 및 근거", basisOpen: "근거",
+  slot: "결과를 기다리는 중", detail: "분석 내용 및 근거", basisOpen: "근거",
   /** 에이전트가 쓴 글은 조회한 값과 어긋날 수 있어 접어 두고 표시한다 (STB-154). 가격 심사의 문장은 서버가 쓴다 */
   aiWritten: "AI 작성",
   answers: "에이전트별 답변",
