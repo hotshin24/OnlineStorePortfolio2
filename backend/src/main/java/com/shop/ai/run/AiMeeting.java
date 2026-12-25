@@ -160,7 +160,7 @@ class AiMeeting {
                 if (o.totalCnt() > 1) {
                     String q = "결재를 기다리는 할인 요청이 " + o.totalCnt() + "건 있습니다. 어느 요청을 볼까요?";
                     return new Outcome(End.SUCCEEDED, null, new AiAnswer(q, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null,
-                            new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, new AiAnswer.Ask("어느 요청을 볼까요?", o.totalCnt(), waiting), List.of())));
+                            new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, new AiAnswer.Ask("어느 요청을 볼까요?", o.totalCnt(), waiting), List.of(), null)));
                 }
                 subject = new AiAnswer.Subject(REQUEST, List.of(waiting.getFirst().requestNo()), List.of());
             }
@@ -221,8 +221,11 @@ class AiMeeting {
         Set<String> only = about == null || !about.scope().equals(REQUEST) ? null : new LinkedHashSet<>(about.styleNos());
         if (only != null) only.addAll(MeetingConflicts.stylesOf(seen, about.requestNos()));
         List<AiAnswer.Conflict> conflicts = MeetingConflicts.find(seen, lowStock.getAsInt(), named).stream().filter(c -> only == null || only.isEmpty() || only.contains(c.styleNo())).toList();
-        List<AiAnswer.ProductFacts> products = MeetingFacts.of(only != null && !only.isEmpty() ? only : conflicts.stream().map(AiAnswer.Conflict::styleNo).toList(), seen, lowStock.getAsInt(), named, previous, asked != null && Boolean.TRUE.equals(asked.matched()) ? asked.label() : null);
-        AiAnswer.Meeting found = new AiAnswer.Meeting(conflicts, List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen), MeetingConflicts.rankings(seen), about, null, products);
+        List<AiAnswer.ProductFacts> products = MeetingFacts.of(only != null && !only.isEmpty() ? only : conflicts.stream().map(AiAnswer.Conflict::styleNo).toList(), seen, lowStock.getAsInt(), named, previous, asked != null && Boolean.TRUE.equals(asked.matched()) ? asked.label() : null, good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet()));
+        // 이어진 회차가 가격을 다시 묻고 판매는 묻지 않았으면, 요청한 할인율과 한도의 금액을 견준 글을 서버가 쓴다
+        Set<String> called = good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet());
+        String compareText = previous == null || products.size() != 1 || !called.contains("PRICE_REVIEW") || called.contains("SALES_ANALYST") ? null : compare(me, own, products.getFirst(), end - forReport / 2, canceled);
+        AiAnswer.Meeting found = new AiAnswer.Meeting(conflicts, List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen), MeetingConflicts.rankings(seen), about, null, products, compareText);
         good.forEach(p -> p.answer().missingParts().forEach(m -> missing.add(p.task().def().name() + ": " + m)));
         Order order = Order.NONE;
         if (good.size() > 1 || found.conflicts().size() > 1) {
@@ -284,6 +287,22 @@ class AiMeeting {
         List<Map<String, Object>> done = last.values().stream().filter(r -> r.get("violatedCnt") != null && "성공".equals(r.get("status"))).toList();
         long violated = done.stream().mapToLong(r -> ((Number) r.get("violatedCnt")).longValue()).sum(), unverified = done.stream().filter(r -> r.get("unverifiedCnt") != null).mapToLong(r -> ((Number) r.get("unverifiedCnt")).longValue()).sum();
         return new AiAnswer.SystemCheck(done.size() == jobs.size() && unverified == 0, jobs.size(), done.size(), violated, unverified, o.asOf().toString());
+    }
+
+    private String compare(AiSubject.Admin me, Numbered own, AiAnswer.ProductFacts p, long until, BooleanSupplier canceled) throws InterruptedException {
+        AiAnswer.Discount d = p.discounts() == null || p.discounts().isEmpty() ? null : p.discounts().getFirst();
+        if (d == null || d.maxDiscountRt() == null || d.limitRt() == null || d.maxDiscountRt().compareTo(d.limitRt()) <= 0) return null;
+        Long asked = sellOut(me, own, p.styleNo(), d.maxDiscountRt(), until, canceled), limit = asked == null ? null : sellOut(me, own, p.styleNo(), d.limitRt(), until, canceled);
+        return limit == null ? null : MeetingFacts.compare(d.maxDiscountRt(), asked, d.limitRt(), limit);
+    }
+
+    /** 정가에서 이만큼 할인해 주문 가능 재고가 모두 팔린 금액. 지금 정가로 팔지 않거나, 정수가 아니거나, 볼 수 없으면 null */
+    private Long sellOut(AiSubject.Admin me, Numbered own, String styleNo, java.math.BigDecimal rate, long until, BooleanSupplier canceled) throws InterruptedException {
+        if (rate.stripTrailingZeros().scale() > 0) return null;
+        com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "simulate_product", Map.of("styleNo", styleNo, "discountRt", rate.intValue(), "qtyChangeRt", 0), until, canceled);
+        if (o == null || o.rows().isEmpty() || !(o.summary().get("listPrice") instanceof Number list) || !(o.rows().getFirst().get("stockLimitedAmt") instanceof Number amt) || !(o.rows().getFirst().get("newPrices") instanceof List<?> l) || l.isEmpty()) return null;
+        for (Object x : l) if (!(x instanceof Map<?, ?> m) || !(m.get("currentPrice") instanceof Number now) || now.longValue() != list.longValue()) return null;
+        return amt.longValue();
     }
 
     private com.shop.ai.tool.AiToolGate.Outcome read(AiSubject.Admin me, Numbered own, String tool, Map<String, Object> args, long until, BooleanSupplier canceled) throws InterruptedException {
@@ -415,11 +434,17 @@ class AiMeeting {
     static AiAnswer.Subject subject(String scope, String asking, JsonNode previous) {
         java.util.regex.Matcher m = ASKED_AT.matcher(asking);
         int from = 0;
-        while (m.find()) from = m.end();
+        String screen = "";
+        while (m.find()) {
+            from = m.end();
+            screen = m.group();   // 목록에서 고른 요청은 화면의 대상 번호로 온다
+        }
         String now = asking.substring(from);
         List<String> requests = REQUEST_NO.matcher(now).results().map(java.util.regex.MatchResult::group).distinct().toList(), styles = STYLE_NO.matcher(now).results().map(java.util.regex.MatchResult::group).distinct().toList();
         if (!requests.isEmpty() || !styles.isEmpty()) return new AiAnswer.Subject(REQUEST, requests, styles);
         if (scope.equals("ALL")) return new AiAnswer.Subject(ALL, List.of(), List.of());
+        List<String> chosen = REQUEST_NO.matcher(screen).results().map(java.util.regex.MatchResult::group).distinct().toList();
+        if (!chosen.isEmpty()) return new AiAnswer.Subject(REQUEST, chosen, List.of());
         JsonNode was = previous == null ? null : previous.path("subject");
         if (was != null && was.path("scope").isString()) return AiRunStore.JSON.treeToValue(was, AiAnswer.Subject.class);
         return new AiAnswer.Subject(UNCLEAR, List.of(), List.of());
@@ -459,7 +484,7 @@ class AiMeeting {
     private static AiAnswer report(List<Part> good, Order order, List<String> missing, AiAnswer.Meeting found) {
         List<Part> parts = arrange(good.stream().map(p -> p.task().def().code()).toList(), order.agents).stream().map(c -> good.stream().filter(p -> p.task().def().code().equals(c)).findFirst().orElseThrow()).toList();
         List<Integer> nos = java.util.stream.IntStream.range(0, found.conflicts().size()).boxed().toList();
-        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products());
+        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products(), found.compareText());
         String text = String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다. "
                 + (!Boolean.TRUE.equals(meeting.compared()) ? "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다." : meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다." : "판단이 갈린 상품이 " + meeting.conflicts().stream().map(AiAnswer.Conflict::styleNo).distinct().count() + "개 있습니다.")
                 + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.") + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;

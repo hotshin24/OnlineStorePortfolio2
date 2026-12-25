@@ -28,8 +28,8 @@ final class MeetingFacts {
 
     private MeetingFacts() {}
 
-    /** @param previous 앞 회차 답의 meeting, 없으면 null @param label 물은 기간의 이름("최근 7일"). 조회한 기간과 같을 때만 준다 */
-    static List<ProductFacts> of(Collection<String> styleNos, List<Seen> seen, int lowStock, Function<String, Goods> goods, JsonNode previous, String label) {
+    /** @param previous 앞 회차 답의 meeting, 없으면 null @param label 물은 기간의 이름("최근 7일"). 조회한 기간과 같을 때만 준다 @param called 이번에 답한 도우미. 부르지 않은 도우미의 몫은 서버가 견주려고 읽었어도 결론에 말하지 않는다 */
+    static List<ProductFacts> of(Collection<String> styleNos, List<Seen> seen, int lowStock, Function<String, Goods> goods, JsonNode previous, String label, java.util.Set<String> called) {
         List<ProductFacts> out = new ArrayList<>();
         for (String no : styleNos.stream().distinct().limit(PRODUCTS).toList()) {
             List<Discount> discounts = MeetingConflicts.discounts(seen, no);
@@ -37,9 +37,14 @@ final class MeetingFacts {
             Stock stock = MeetingConflicts.stock(seen, no);
             if (discounts.isEmpty() && ranks.isEmpty() && stock == null) continue;
             Goods g = goods.apply(no);
-            out.add(new ProductFacts(no, g.name(), g.unit(), discounts, ranks, stock, words(discounts, ranks, stock, before(previous, no), g.unit(), lowStock, label)));
+            out.add(new ProductFacts(no, g.name(), g.unit(), discounts, ranks, stock, words(called.contains("PRICE_REVIEW") ? discounts : List.of(), called.contains("SALES_ANALYST") ? ranks : List.of(), called.contains("OPERATIONS_ASSISTANT") ? stock : null, before(previous, no), g.unit(), lowStock, label)));
         }
         return out;
+    }
+
+    /** 두 할인율로 재고가 모두 팔린 금액을 견준 글. 어느 쪽이 낫다고 하지 않는다 */
+    static String compare(BigDecimal asked, long askedAmt, BigDecimal limit, long limitAmt) {
+        return "정가에서 " + rate(asked) + " 할인해 주문 가능 재고가 모두 팔리면 " + Ko.won(askedAmt) + ", 할인 한도인 " + rate(limit) + "로 모두 팔리면 " + Ko.won(limitAmt) + "입니다. 차이는 " + Ko.won(Math.abs(limitAmt - askedAmt)) + "입니다. 모두 팔린다고 가정한 금액이고, 더 할인했을 때 얼마나 더 팔릴지는 자료로 알 수 없습니다.";
     }
 
     private static ProductFacts before(JsonNode previous, String no) {

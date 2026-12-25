@@ -622,6 +622,7 @@ public class AiRunService {
                 m.put("tables", a.tables());
                 m.put("checkPoints", a.checkPoints());
                 m.put("sources", a.sources());
+                m.put("facts", a.meeting() == null || a.meeting().products() == null ? List.of() : a.meeting().products());
                 m.put("fake", "FAKE".equals(c.modelVendorCd));
             }
             if ("FAILED".equals(c.aiRunStatusCd)) m.put("failure", message(c.failureReasonCd, true));
@@ -643,7 +644,7 @@ public class AiRunService {
         m.put("name", name);
         m.put("status", status);
         for (String k : List.of("question", "text")) m.put(k, null);
-        for (String k : List.of("tables", "checkPoints", "sources")) m.put(k, List.of());
+        for (String k : List.of("tables", "checkPoints", "sources", "facts")) m.put(k, List.of());
         for (String k : List.of("failure", "elapsedMs", "inputTokens", "outputTokens", "costUsd")) m.put(k, null);
         return m;
     }
