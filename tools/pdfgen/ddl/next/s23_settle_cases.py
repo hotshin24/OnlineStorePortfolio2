@@ -103,7 +103,7 @@ CASES += [
  ('손실 청구: 받은 원화가 원장보다 1만 원 많음', X(LC, 'RECEIVED_KRW_AMT = 850000', '1=1'), '규칙'),
  ('손실 청구: 받은 600달러의 원화가 환율로 셈한 값의 열 배', X(LC, 'RECEIVED_KRW_AMT = 8400000', '1=1') + X(AL, 'ADJUSTMENT_AMT = -8400000', 'ADJUSTMENT_LEDGER_ID = 3'), '규칙'),
  ('손실 청구: 작성한 사람이 승인', X(LC, 'APPROVED_BY_ADMIN_USER_ID = 9', '1=1'), '막힘'),
- ('손실 청구: 승인보다 먼저 청구함', X(LC, "SUBMITTED_DT = '2026-11-28'", '1=1'), '규칙'),
+ ('손실 청구: 승인보다 먼저 청구함', X(LC, "SUBMITTED_DT = '2026-11-28'", '1=1'), '막힘'),
  ('손실 청구: 다른 선적의 상품을 청구', X(LC, ITEM(cargoShipmentItemId=9999), '1=1'), '규칙'),
  # 외화 회수금과 수수료 (WC-455 A)
  ('회수: 달러 청구의 회수 줄에 통화와 외화가 비었음', X(AL, 'CURRENCY_CD = NULL, FOREIGN_AMT = NULL', 'ADJUSTMENT_LEDGER_ID = 3') , '규칙'),

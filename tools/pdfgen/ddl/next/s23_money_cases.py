@@ -39,7 +39,7 @@ def main():
         if e: sys.exit(f'테스트 행을 넣지 못함: {e[0]}')
         chk = 'SET NAMES utf8mb4;\n' + T.read(T.SQL)
         def hits(b):
-            o, e = m.run('SET NAMES utf8mb4; START TRANSACTION;\n' + b + '\n' + chk + 'ROLLBACK;\n', db='p4money')
+            o, e = m.run('SET NAMES utf8mb4; START TRANSACTION;\n' + b + T.PROOF + '\n' + chk + 'ROLLBACK;\n', db='p4money')
             return [x.split('\t')[0] for x in o.splitlines() if x.split('\t')[-1] != '0'], e
         print('고치지 않은 자료:', hits(''))
         for i, (d, s, why) in enumerate(CASES, 1):
