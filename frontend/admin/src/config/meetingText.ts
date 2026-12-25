@@ -31,6 +31,7 @@ export const TEXT = {
   answers: "에이전트별 답변",
   answersNote: "AI가 작성한 글이 들어 있습니다. 수량과 금액은 DB 조회값과 표를 기준으로 확인하세요.",
   failed: "데이터 조회 실패",
+  rankRead: "판매 순위 조회 완료", periodLater: "조회 기간 확인 중",
   notNormal: "해당 항목은 정상으로 판정되지 않았습니다.",
   rule: "교차 분석 · 업무 규칙",
   ruleLong: "업무 규칙 기반 교차 분석",

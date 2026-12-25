@@ -7,7 +7,7 @@ import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT, type AgentFace } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { isDone, readAnswer, type AiRun } from "../../../lib/aiRun";
-import { childrenOf, earlyNumber, isEnded, isSkipped, metricsOf, type Child, type Meeting, type Metrics } from "../../../lib/meeting";
+import { childrenOf, earlyDiscount, isEnded, isSkipped, metricsOf, rankRead, type Child, type Meeting, type Metrics } from "../../../lib/meeting";
 import { canOps, clock, fetchOpsRun, ms, type Reading, type RunTree } from "../../../lib/opsCenter";
 import { can, useMe } from "../../../lib/session";
 import { RunLanes } from "../../ops-center/AiRunOpsPage";
@@ -86,7 +86,7 @@ export function Timeline({ clock: k, status }: { clock: Clock; status: string })
               {l.parts.map((p, i) => (
                 <span key={i}>
                   <span className={`${styles.bar} ${p.live ? styles.live : ""} ${p.bad ? styles.bad : ""}`} style={{ left: pct(p.from), width: pct(p.to - p.from) }} />
-                  {i === l.parts.length - 1 && <span className={styles.barText} style={{ left: pct(p.to) }}>{p.text || seconds(p.to - p.from)}{!p.text && !p.live && (p.bad ? ` ${TEXT.status.FAILED}` : " 완료")}</span>}
+                  {i === l.parts.length - 1 && <span className={styles.barText} style={{ "--to": pct(p.to) } as CSSProperties}>{p.text || seconds(p.to - p.from)}{!p.text && !p.live && (p.bad ? ` ${TEXT.status.FAILED}` : " 완료")}</span>}
                 </span>
               ))}
             </div>
@@ -116,9 +116,9 @@ export function AgentCards({ list, question, basis, metrics, short, spots }: { l
 function AgentCard({ c, question, basis: b, m, short }: { c: Child; question?: string; basis?: Meeting["basis"][number]; m?: Metrics; short: boolean }) {
   const f = faceOf(c.agentCd, c.name), id = `agent-${c.agentCd}`, live = c.status === "RUNNING" || c.status === "ACCEPTED", ok = c.status === "SUCCEEDED" || c.status === "PARTIALLY_SUCCEEDED";
   const answer = c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
-  const early = ok ? earlyNumber(c, question) : null;
+  const early = ok ? earlyDiscount(c, question) : null;
   // 종합된 값이 있으면 그것을, 아니면 끝난 순간 표에서 읽은 수
-  const line = !ok ? null : c.agentCd === "PRICE_REVIEW" && m?.discount ? `${TEXT.discount} ${m.discount}%` : c.agentCd === "SALES_ANALYST" && m?.rank ? `${TEXT.rank(m.rank.period)} ${m.rank.rank}위` : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? `${TEXT.stock} ${m.stock.qty}장` : early ? `${TEXT.discount} ${early.n}${early.unit}` : f.done;
+  const line = !ok ? null : c.agentCd === "PRICE_REVIEW" && m?.discount ? `${TEXT.discount} ${m.discount}%` : c.agentCd === "SALES_ANALYST" && m?.rank ? `${TEXT.rank(m.rank.period)} ${m.rank.rank}위` : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? `${TEXT.stock} ${m.stock.qty}장` : early ? `${TEXT.discount} ${early}%` : f.done;
   return (
     <li className={`${styles.card} ${live ? styles.cardLive : ""} ${c.status === "FAILED" ? styles.cardBad : ""} ${isSkipped(c) ? styles.cardSkip : ""}`} style={colors(f)} data-agent={c.agentCd} aria-labelledby={id}>
       <h3 id={id}><Icon name={f.icon} />{f.name}</h3>
@@ -127,8 +127,9 @@ function AgentCard({ c, question, basis: b, m, short }: { c: Child; question?: s
       {c.status === "FAILED" && <><p className={styles.plain}>{TEXT.failed}</p><p>{TEXT.notNormal}{c.failure && ` ${c.failure}`}</p></>}
       {isSkipped(c) && <p>{c.status === "NOT_PERMITTED" ? "이 자료를 볼 권한이 없어 분석하지 않았습니다." : "지금 사용할 수 없어 분석하지 않았습니다."} {TEXT.notNormal}</p>}
       {ok && (short ? <p className={styles.oneLine}>{line}</p>
-        : early ? <><p className={styles.num} data-num>{early.n}<small>{early.unit}</small></p><p className={styles.what}>{TEXT.discount}</p></>
-          : <p className={styles.plain} data-num>{f.done}</p>)}
+        : early ? <><p className={styles.num} data-num>{early}<small>%</small></p><p className={styles.what}>{TEXT.discount}</p></>
+          : rankRead(c, question) ? <><p className={styles.plain} data-num>{TEXT.rankRead}</p><p>{TEXT.periodLater}</p></>
+            : <p className={styles.plain} data-num>{f.done}</p>)}
       {ok && <p className={styles.from}><b>{TEXT.dbValue}</b> {b ? [b.what, b.period, b.scope, b.readAt && `${clock(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ") : f.target}</p>}
       {answer && (
         <details>

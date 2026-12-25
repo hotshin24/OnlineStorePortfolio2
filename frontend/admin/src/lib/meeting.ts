@@ -71,17 +71,21 @@ export function metricsOf(l: Conflict[], basis: Basis[]): Metrics[] {
   return [...by.values()].sort((a, b) => b.pairs.length - a.pairs.length);
 }
 
-/**
- * 에이전트 하나가 끝난 순간의 수: 그 답의 표에 질문한 품번의 줄이 있고 그 칸이 있을 때만. 없으면 null이고 모두 끝난 뒤에 채운다.
- * 판매 순위는 읽지 않는다: 이때의 답에는 조회한 기간이 없어, 언제의 순위인지 적을 수 없다 (HX-18).
- * 재고는 읽지 않는다: 표는 창고마다 한 줄이고 일부만 고른 것일 수 있어, 한 줄을 재고 전체로 보이면 틀린 수가 된다.
- */
-export function earlyNumber(c: Child, question: string | undefined): { n: string; unit: string } | null {
-  const no = /[A-Z]{2}\d{2}[A-Z]{4}\d{3}/.exec(question ?? "")?.[0], want = c.agentCd === "PRICE_REVIEW" ? "최대 할인율" : null;
-  if (!no || !want || !Array.isArray(c.answer.tables)) return null;
+const styleIn = (question: string | undefined) => /[A-Z]{2}\d{2}[A-Z]{4}\d{3}/.exec(question ?? "")?.[0];
+/** 그 답의 표에 질문한 품번의 줄이 있고 그 칸이 있으면 그 값 */
+function cell(c: Child, question: string | undefined, want: string): string | null {
+  const no = styleIn(question);
+  if (!no || !Array.isArray(c.answer.tables)) return null;
   for (const t of c.answer.tables) {
     const at = t.columns.indexOf(want), key = t.columns.indexOf("품번"), row = at < 0 || key < 0 ? undefined : t.rows.find((r) => String(r[key]) === no);
-    if (row && /^\d+(\.\d+)?$/.test(String(row[at]))) return { n: String(row[at]).replace(/\.0+$/, ""), unit: "%" };
+    if (row && /^\d+(\.\d+)?$/.test(String(row[at]))) return String(row[at]).replace(/\.0+$/, "");
   }
   return null;
 }
+/**
+ * 에이전트 하나가 끝난 순간의 할인율. 없으면 null이고 모두 끝난 뒤에 채운다.
+ * 재고는 읽지 않는다: 표는 창고마다 한 줄이고 일부만 고른 것일 수 있어, 한 줄을 재고 전체로 보이면 틀린 수가 된다.
+ */
+export const earlyDiscount = (c: Child, question: string | undefined) => (c.agentCd === "PRICE_REVIEW" ? cell(c, question, "최대 할인율") : null);
+/** 순위는 조회했으나 언제의 순위인지는 이때의 답에 없다. 수는 보이지 않고 조회한 것만 알린다 (HX-18) */
+export const rankRead = (c: Child, question: string | undefined) => c.agentCd === "SALES_ANALYST" && cell(c, question, "순위") !== null;
