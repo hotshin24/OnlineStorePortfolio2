@@ -320,11 +320,11 @@ JOBS = [
  # 구현에서 더한 환불 요청 처리 작업 (BT-45 A, 2026-12-07, 1차): 시드 45번. 근거 문구는 구현 시드(V12)와 같게 둔다
  ('PAY_REFUND_PROCESS', '환불 요청 처리', 'PAY', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '결제 1-3 A, 5-1 B, 구현 IM-89 A·IM-94 A'),
  # 전시·리뷰·고객센터 2차 작업 11개 (BT-46 A, 2026-12-10): 기존 작업 ID를 지키려고 끝에 둔다. 주기·한도는 제안값
- ('PRM_DISPLAY_PUBLISH', '전시 기간 도래 공개·종료 (기획전·콘텐츠·공지·섹션·아이템)', 'PRM', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '전시 PM-59 A, PM-91 A, BT-46 A'),
+ ('PRM_DISPLAY_PUBLISH', '전시 기간 도래 공개·종료 (기획전·공지)', 'PRM', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '전시 PM-59 A, PM-91 A, PM-406 A, BT-46 A'),
  ('PRM_DISPLAY_MAPPING', '전시 편입 아웃박스 처리 (편입 결과 캐시 다시 계산)', 'PRM', _M, '1분마다', 1, 10, 5, 'N', 0, None, None, '전시 PM-54 A, PM-94 A, 알림 NT-44 A, BT-46 A'),
  ('PRM_DISPLAY_USAGE_EXPIRE', '콘텐츠 사용 허용 종료·사전 알림', 'PRM', _M, '매일 08:30', 1440, 30, 10, 'Y', 0, None, None, '전시 PM-72 A, 알림 NT-44 A, BT-46 A'),
- ('PRM_DISPLAY_PURGE', '전시 보관 정리 (게시 이력 최소 보존 뒤, 끝난 기획전·콘텐츠 물리 삭제)', 'PRM', _M, '매일 04:50', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-86 A, PM-89 A, 시스템 SY-56 A·SY-57 A, BT-46 A'),
- ('PRM_DISPLAY_DAILY_CHECK', '전시 매일 검증 (공개 중 기획전 혜택 통계 재계산, 종료·철회 대상을 가리키는 아이템 노출 종료 대조)', 'PRM', _M, '매일 06:20', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-95 A, PM-96 A, BT-46 A'),
+ ('PRM_DISPLAY_PURGE', '전시 보관 정리 (게시 이력 최소 보존 뒤, 끝난 기획전·공지 물리 삭제)', 'PRM', _M, '매일 04:50', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-86 A, PM-89 A, 시스템 SY-56 A·SY-57 A, BT-46 A'),
+ ('PRM_DISPLAY_DAILY_CHECK', '전시 매일 검증 (공개 중 기획전 할인율 다시 계산, 상태와 진행 중 게시 버전 대조, 핀 겹침)', 'PRM', _M, '매일 06:20', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-81 A, PM-85 A, PM-95 A, PM-406 A, BT-46 A'),
  ('PRM_REVIEW_AGGREGATE', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개)', 'PRM', _D, '10분마다', 10, 5, 3, 'N', 0, None, None, '리뷰 PM-131 A·PM-132 A, BT-46 A'),
  ('PRM_REVIEW_PURGE', '리뷰 정리 (작성자 삭제 내용 비움, 사진 파일 삭제)', 'PRM', _M, '매일 03:50', 1440, 60, 10, 'Y', 0, None, None, '리뷰 PM-123 A, PM-139 A, PM-434 A, PM-436 A, BT-46 A·BT-47 A. 임시조치가 만료돼도 저절로 지우지 않는다 (PM-432 보류)'),
  ('PRM_REVIEW_DAILY_CHECK', '리뷰 매일 검증 (포토 여부·신고·도움돼요 수, 세대 묶음 키, SKU 소속)', 'PRM', _M, '매일 06:30', 1440, 60, 10, 'Y', 0, None, None, '리뷰 PM-118 A, PM-120 A, PM-132 A, BT-46 A'),
