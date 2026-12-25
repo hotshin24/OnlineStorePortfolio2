@@ -1687,6 +1687,72 @@ class CustomerCancelReturnTest {
         }
     }
 
+    /** 배송이 끝난 주문을 보류된 모습으로 만든다. 보류 화면은 출고 전 상품이 남은 주문만 받으므로 주문 칸만 채운다. 푸는 것은 실제 화면의 처리로 한다 */
+    private void heldSince(Paid p, String at) {
+        jdbc.update("UPDATE ORD_ORDER SET HELD_AT = ?, HOLD_REASON_CD = 'CUSTOMER_REQUEST', HOLD_RELEASED_AT = NULL, HOLD_RELEASE_REASON_CD = NULL, HOLD_RELEASED_BY_ADMIN_USER_ID = NULL WHERE ORDER_ID = ?", at, p.orderId());
+    }
+
+    private String dueAndBasis(Paid p) {
+        return jdbc.queryForObject("SELECT CONCAT(AUTO_PURCHASE_CONFIRM_DUE_DT, ' ', AUTO_PURCHASE_CONFIRM_BASIS_CD) FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", String.class, p.orderItemId());
+    }
+
+    @Test
+    @DisplayName("보류를 풀면 보류됐던 날수만큼 예정일이 미뤄진다: 두 번 보류하면 두 구간만 더하고, 같은 날 풀면 그대로, 보류 중에 도착했으면 도착한 날부터. 푼 다음 날 바로 확정되지 않고 반품 기한은 그대로 (OC-400 A)")
+    void holdExtendsDue() {
+        Paid p = deliveredTwo();   // 12-07 도착
+        assertThat(dueAndBasis(p)).isEqualTo("2026-12-15 POLICY_AT_DELIVERY");
+        heldSince(p, "2026-12-09 23:00:00");
+        clock.set(LocalDateTime.of(2026, 12, 9, 23, 30));
+        unhold(p, "REVIEW_CLEARED");
+        assertThat(dueAndBasis(p)).as("같은 날").isEqualTo("2026-12-15 POLICY_AT_DELIVERY");
+        heldSince(p, "2026-12-10 09:00:00");
+        clock.set(LocalDateTime.of(2026, 12, 12, 9, 0));
+        unhold(p, "REVIEW_CLEARED");
+        assertThat(dueAndBasis(p)).isEqualTo("2026-12-17 HOLD_EXTENDED");
+        code(() -> unhold(p, "REVIEW_CLEARED"), ErrorCode.ORDER_NOT_HELD);
+        assertThat(dueAndBasis(p)).as("두 번 눌러도 한 번").isEqualTo("2026-12-17 HOLD_EXTENDED");
+        heldSince(p, "2026-12-12 10:00:00");
+        clock.set(LocalDateTime.of(2026, 12, 22, 9, 0));
+        unhold(p, "REVIEW_CLEARED");
+        assertThat(dueAndBasis(p)).as("2일 + 10일").isEqualTo("2026-12-27 HOLD_EXTENDED");
+        clock.set(LocalDateTime.of(2026, 12, 23, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(p)).as("푼 다음 날 새벽").isEqualTo("DELIVERED");
+        code(() -> requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND"), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);   // 도착 12-07 + 7일이 지남
+        clock.set(LocalDateTime.of(2026, 12, 27, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(p)).isEqualTo("PURCHASE_CONFIRMED");
+
+        clock.set(NOW);
+        Paid q = deliveredTwo();
+        heldSince(q, "2026-12-03 09:00:00");   // 도착보다 먼저 걸린 보류
+        clock.set(LocalDateTime.of(2026, 12, 10, 9, 0));
+        unhold(q, "REVIEW_CLEARED");
+        assertThat(dueAndBasis(q)).as("12-07부터 3일").isEqualTo("2026-12-18 HOLD_EXTENDED");
+    }
+
+    @Test
+    @DisplayName("동시성: 두 관리자가 같은 보류를 동시에 풀어도 예정일은 한 번만 미뤄진다 (OC-400 A)")
+    void concurrentRelease() throws Exception {
+        Paid p = deliveredTwo();
+        heldSince(p, "2026-12-08 09:00:00");
+        clock.set(LocalDateTime.of(2026, 12, 13, 9, 0));
+        long ver = orderVer(p.orderId());
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<String>> f = java.util.stream.IntStream.range(0, 2).mapToObj(n -> ex.submit(() -> {
+                go.await();
+                try { asWorker(() -> holds.release(p.orderNo(), "REVIEW_CLEARED", null, null, ver, 21)); return "OK"; } catch (BusinessException e) { return e.code().name(); }
+            })).toList();
+            go.countDown();
+            assertThat(List.of(f.get(0).get(60, TimeUnit.SECONDS), f.get(1).get(60, TimeUnit.SECONDS))).containsExactlyInAnyOrder("OK", "ROW_VERSION_CONFLICT");
+        } finally {
+            ex.shutdown();
+        }
+        assertThat(dueAndBasis(p)).isEqualTo("2026-12-20 HOLD_EXTENDED");
+    }
+
     @Test
     @DisplayName("동시성: 배치가 대상을 고른 뒤 주문 보류가 저장돼도, 주문을 잠그고 다시 읽어 확정하지 않는다 (OC-399 A)")
     void autoConfirmVersusHold() throws Exception {

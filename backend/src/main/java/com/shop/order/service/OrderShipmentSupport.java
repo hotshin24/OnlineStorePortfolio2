@@ -331,17 +331,22 @@ public class OrderShipmentSupport {
         c.deliveredAt = deliveredAt;
         // 예정일은 배송 완료 때만 정한다. 되돌려도 비우지 않고, 다시 완료되면 늦은 날로 해 고객의 기간이 짧아지지 않게 한다 (OC-396 A)
         LocalDate due = it.autoPurchaseConfirmDueDt;
+        String basis = it.autoPurchaseConfirmBasisCd;
         if (deliveredAt != null) {
             LocalDate next = deliveredAt.toLocalDate().plusDays(policy.autoPurchaseConfirmDays() + 1L);
+            // 보류로 미룬 날이 더 늦어 그대로 남으면 근거도 남긴다. 예외였던 상품은 이제 그때의 정책을 아니 근거가 정책으로 바뀐다 (OC-398 A, OC-400 A)
+            if (due == null || !due.isAfter(next) || !"HOLD_EXTENDED".equals(basis)) basis = "POLICY_AT_DELIVERY";
             if (due == null || next.isAfter(due)) due = next;
         }
         c.autoPurchaseConfirmDueDt = due;
+        c.autoPurchaseConfirmBasisCd = basis;
         c.purchaseConfirmedAt = confirmedAt;
         c.purchaseConfirmationMethodCd = methodCd;
         if (mapper.updateItemDelivery(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + it.orderItemId + "이 다른 처리에서 바뀌었습니다.");
         it.rowVer++;
         it.autoPurchaseConfirmDueDt = due;
+        it.autoPurchaseConfirmBasisCd = basis;
     }
 
     private void change(OrderShipmentItem it, String newStatus, LocalDateTime requestedAt, LocalDateTime shippedAt) {

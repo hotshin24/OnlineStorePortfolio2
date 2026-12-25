@@ -95,6 +95,7 @@ class ConfirmDueMigrationTest {
         blocked("BASIS", DELIVER, DELIVERED, "2026-12-09", "SOMETHING_ELSE", ITEM);
         blocked("DUE", DELIVER, DELIVERED, "2026-12-08", "POLICY_AT_DELIVERY", ITEM);
         assertThat(jdbc.update(DELIVER, DELIVERED, "2027-01-01", "MAX_PERIOD_EXCEPTION", ITEM)).isEqualTo(1);
+        assertThat(jdbc.update(DELIVER, DELIVERED, "2026-12-26", "HOLD_EXTENDED", ITEM)).as("보류로 미룬 날 (OC-400 A)").isEqualTo(1);
         assertThat(jdbc.update(DELIVER, DELIVERED, "2026-12-12", "POLICY_AT_DELIVERY", ITEM)).isEqualTo(1);
         String confirm = "UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED', PURCHASE_CONFIRMATION_METHOD_CD = 'AUTO',"
                 + " PURCHASE_CONFIRMED_AT = ?, FINAL_STATUS_REACHED_AT = ? WHERE ORDER_ITEM_ID = ?";

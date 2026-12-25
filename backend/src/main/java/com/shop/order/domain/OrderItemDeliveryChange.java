@@ -18,6 +18,7 @@ public class OrderItemDeliveryChange extends Audited {
     public LocalDateTime deliveredAt;
     /** 자동 구매 확정 예정일. 배송 완료를 되돌리거나 확정할 때는 있던 값을 그대로 넘긴다 (OC-396 A) */
     public java.time.LocalDate autoPurchaseConfirmDueDt;
+    public String autoPurchaseConfirmBasisCd;
     public LocalDateTime purchaseConfirmedAt;
     public String purchaseConfirmationMethodCd;
 }

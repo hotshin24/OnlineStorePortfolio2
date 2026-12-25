@@ -141,6 +141,7 @@ public class PurchaseConfirmService {
         c.expectDeliveredAt = it.deliveredAt;
         c.deliveredAt = it.deliveredAt;
         c.autoPurchaseConfirmDueDt = it.autoPurchaseConfirmDueDt;
+        c.autoPurchaseConfirmBasisCd = it.autoPurchaseConfirmBasisCd;
         c.purchaseConfirmedAt = now;
         c.purchaseConfirmationMethodCd = methodCd;
         if (mapper.updateItemDelivery(c) == 0)

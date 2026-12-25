@@ -333,7 +333,7 @@
                <include refid="finalStatusReachedAt"/>
                DELIVERED_AT = #{deliveredAt},
                AUTO_PURCHASE_CONFIRM_DUE_DT = #{autoPurchaseConfirmDueDt},
-               AUTO_PURCHASE_CONFIRM_BASIS_CD = CASE WHEN #{afterStatusCd} = 'DELIVERED' THEN 'POLICY_AT_DELIVERY' ELSE AUTO_PURCHASE_CONFIRM_BASIS_CD END,
+               AUTO_PURCHASE_CONFIRM_BASIS_CD = #{autoPurchaseConfirmBasisCd},
                PURCHASE_CONFIRMED_AT = #{purchaseConfirmedAt},
                PURCHASE_CONFIRMATION_METHOD_CD = #{purchaseConfirmationMethodCd},
                ROW_VER = ROW_VER + 1,
@@ -389,6 +389,20 @@
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE ORDER_ID = #{orderId} AND ROW_VER = #{rowVer} AND (HELD_AT IS NULL OR HOLD_RELEASED_AT IS NOT NULL)
+    </update>
+
+    <!-- 보류됐던 날수만큼 자동 구매 확정 예정일을 미룬다 (OC-400 A). 해제 UPDATE가 1행일 때 같은 트랜잭션에서 한 번만 부르므로 같은 보류를 두 번 더하지 않는다.
+         날수 = 푼 날짜 − (건 날짜와 배송 완료 날짜 가운데 늦은 날짜). 배송 완료 상태인 상품만. 청약철회 기한은 바꾸지 않는다 -->
+    <update id="extendConfirmDueByHold">
+        UPDATE ORD_ORDER o
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+           SET d.AUTO_PURCHASE_CONFIRM_DUE_DT = d.AUTO_PURCHASE_CONFIRM_DUE_DT + INTERVAL DATEDIFF(o.HOLD_RELEASED_AT, GREATEST(o.HELD_AT, d.DELIVERED_AT)) DAY,
+               d.AUTO_PURCHASE_CONFIRM_BASIS_CD = 'HOLD_EXTENDED',
+               d.ROW_VER = d.ROW_VER + 1,
+               d.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, d.UPDATED_BY = #{row.updatedBy}, d.UPDATED_AT = #{row.updatedAt}
+         WHERE o.ORDER_ID = #{orderId} AND o.HOLD_RELEASED_AT IS NOT NULL AND d.ORDER_ITEM_STATUS_CD = 'DELIVERED'
+           AND DATEDIFF(o.HOLD_RELEASED_AT, GREATEST(o.HELD_AT, d.DELIVERED_AT)) &gt; 0
     </update>
 
     <!-- 관리자 주문 보류 해제 (OC-124 C, 구현 IM-409 A): 사유·보류 일시는 그대로 두고 해제 세 값 -->
