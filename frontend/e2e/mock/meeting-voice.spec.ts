@@ -166,7 +166,7 @@ test("쪽을 열기만 하면 브라우저에 음성을 묻지 않고, 말하기
   expect(await win(page, (w) => w.asked)).toBe(1);
 });
 
-test("가짜 음성을 심지 않은 진짜 브라우저에서도 회의실이 열린다 (Chromium 161은 여는 때 물으면 탭이 죽음)", async ({ page }) => {
+test("가짜 음성을 심지 않은 진짜 브라우저에서도 회의실이 열린다 (창 없는 시험용 브라우저는 여는 때 물으면 탭이 죽음)", async ({ page }) => {
   await adminSession(page, ["INV_STOCK:READ"], [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["오늘 아침 회의를 준비해 주세요."] }]);
   let crashed = false;
   page.on("crash", () => { crashed = true; });
