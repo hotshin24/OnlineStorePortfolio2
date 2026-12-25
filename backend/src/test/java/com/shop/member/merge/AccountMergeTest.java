@@ -208,31 +208,32 @@ class AccountMergeTest {
     }
 
     @Test
-    @DisplayName("보류: 끝나지 않은 결제, 출금, 제재 심사, 전체 정지가 있으면 실패로 남기고 아무것도 옮기지 않는다")
+    @DisplayName("보류: 끝나지 않은 결제나 제재 심사가 있으면 신청과 서류를 그대로 두고 아무것도 옮기지 않는다. 전체 정지는 실패로 남긴다")
     void blocked() {
-        long o = order(s);
+        long o = order(s), waiting = ask();
         Map<String, Object> paid = jdbc.queryForMap("SELECT ORDER_STATUS_CD, PAYMENT_COMPLETED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", o);
         jdbc.update("UPDATE ORD_ORDER SET ORDER_STATUS_CD = 'PAYMENT_PENDING', PAYMENT_COMPLETED_AT = NULL WHERE ORDER_ID = ?", o);
-        refused("PAYMENT_IN_PROGRESS");
+        waits(waiting, "PAYMENT_IN_PROGRESS");
         jdbc.update("UPDATE ORD_ORDER SET ORDER_STATUS_CD = ?, PAYMENT_COMPLETED_AT = ? WHERE ORDER_ID = ?", paid.get("ORDER_STATUS_CD"), paid.get("PAYMENT_COMPLETED_AT"), o);
 
         long k = sanction(t, "ORDER", "PENDING", LocalDateTime.of(2027, 6, 1, 0, 0));
-        refused("SANCTION_REVIEW_PENDING");
+        waits(waiting, "SANCTION_REVIEW_PENDING");
         jdbc.update("DELETE FROM MBR_SANCTION WHERE SANCTION_ID = ?", k);
 
-        long id = ask();
         jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'SUSPENDED' WHERE MEMBER_ID = ?", s);
-        fails(ErrorCode.MERGE_NOT_ALLOWED, "ACCOUNT_SUSPENDED", () -> merges.approve(id, APPROVER, "x", opened(id)));
+        fails(ErrorCode.MERGE_NOT_ALLOWED, "ACCOUNT_SUSPENDED", () -> merges.approve(waiting, APPROVER, "x", opened(waiting)));
+        assertThat(jdbc.queryForObject("SELECT CONCAT(MERGE_STATUS_CD, ':', FAILURE_REASON_CD) FROM MBR_ACCOUNT_MERGE_HIST WHERE ACCOUNT_MERGE_HIST_ID = ?", String.class, waiting)).isEqualTo("FAILED:ACCOUNT_SUSPENDED");
         jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE' WHERE MEMBER_ID = ?", s);
         assertThat(count("ORD_ORDER", s)).isEqualTo(1);
-        assertThat(merge().mergeStatusCd).as("까닭이 사라지면 새로 신청해 합칠 수 있다").isEqualTo("COMPLETED");
+        assertThat(merge().mergeStatusCd).as("정지가 풀리면 새로 신청해 합칠 수 있다").isEqualTo("COMPLETED");
     }
 
-    private void refused(String reason) {
-        long id = ask();
+    private void waits(long id, String reason) {
         assertThat(merges.preview(id).blockedReason()).isEqualTo(reason);
         fails(ErrorCode.MERGE_NOT_ALLOWED, reason, () -> merges.approve(id, APPROVER, merges.preview(id).fingerprint(), opened(id)));
-        assertThat(jdbc.queryForObject("SELECT CONCAT(MERGE_STATUS_CD, ':', FAILURE_REASON_CD) FROM MBR_ACCOUNT_MERGE_HIST WHERE ACCOUNT_MERGE_HIST_ID = ?", String.class, id)).isEqualTo("FAILED:" + reason);
+        assertThat(jdbc.queryForMap("SELECT MERGE_STATUS_CD, FAILURE_REASON_CD FROM MBR_ACCOUNT_MERGE_HIST WHERE ACCOUNT_MERGE_HIST_ID = ?", id))
+                .containsEntry("MERGE_STATUS_CD", "REQUESTED").containsEntry("FAILURE_REASON_CD", null);
+        assertThat(papers.resolve((String) paper(id).get("EVIDENCE_FILE_URL"))).exists();
         assertThat(status(s)).isEqualTo("ACTIVE");
     }
 
