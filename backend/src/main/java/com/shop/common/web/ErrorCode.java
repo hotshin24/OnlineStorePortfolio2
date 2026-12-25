@@ -316,6 +316,13 @@ public enum ErrorCode {
     AI_LIMITED(HttpStatus.TOO_MANY_REQUESTS),              // 동시 1건, 하루 횟수, 금액, 대기 수
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),        // 모델이 꺼짐, 사용 중인 설정이 없거나 코드와 다름, 업체 지출 한도
     // 상품평 (3차, PM-101 A~PM-147 A)
+    EXHIBITION_NOT_FOUND(HttpStatus.NOT_FOUND),            // 없음, 끝남, 숨김, 다른 채널을 가리지 않음
+    NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND),
+    DISPLAY_INPUT_INVALID(HttpStatus.BAD_REQUEST),         // 기획전·공지의 저장
+    DISPLAY_IMAGE_INVALID(HttpStatus.BAD_REQUEST),
+    DISPLAY_STATE_CONFLICT(HttpStatus.CONFLICT),
+    DISPLAY_SAME_ADMIN(HttpStatus.CONFLICT),               // 자기가 쓴 것을 승인 (PM-78 A)
+    DISPLAY_DISCOUNT_OVERSTATED(HttpStatus.CONFLICT),      // 할인율 문구가 실제보다 큼 (PM-95 A), actualMaxDiscountRt
     INQUIRY_NOT_OPEN(HttpStatus.SERVICE_UNAVAILABLE),      // 고객센터 기준값이 없음
     INQUIRY_NOT_FOUND(HttpStatus.NOT_FOUND),               // 없거나 남의 문의 (구분하지 않음)
     INQUIRY_INPUT_INVALID(HttpStatus.BAD_REQUEST),
