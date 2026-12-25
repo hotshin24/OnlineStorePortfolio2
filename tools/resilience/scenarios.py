@@ -437,7 +437,7 @@ def restart(w):
     ss = skus(20, 640); rounds = []; style = open(w + '/ad_style').read()
     for i in range(ROUNDS):
         buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + 6); md = Admin('md.kim'); ai_on(w); b = checks.base(); assert ask(ai[5])[0] == 202; until(lambda: one(OPEN_AI) == 0, 60, '먼저 끝난 실행')
-        ai_on(w, fault=dict(hang=1)); md.must('POST', '/api/admin/ai/runs', dict(agentCd='AD_LABEL_REVIEW', question='점검해 주세요', context=dict(screenCd='PRD_STYLE', targetNo=style)), Idempotency_Key=uuid.uuid4().hex); [ask(c) for c in ai[:4]]
+        ai_on(w, fault=dict(hang=1)); md.must('POST', '/api/admin/ai/runs', dict(agentCd='AD_LABEL_REVIEW', question='점검해 주세요', context=dict(screenCd='STYLE_DETAIL', targetNo=style)), Idempotency_Key=uuid.uuid4().hex); [ask(c) for c in ai[:4]]
         until(lambda: one(f"SELECT COUNT(*) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r ON r.AI_RUN_ID=m.AI_RUN_ID WHERE m.MODEL_CALL_STATUS_CD='REQUESTED' AND r.PARENT_AI_RUN_ID IS NOT NULL") >= 2, 20, '자식 둘 이상이 모델 호출 중')
         o = Order(logins(w, 10 + i, 11 + i)[0], ss[-1 - i]); assert o.quote() and o.create() and o.start(); tool(PG, '/_fault', dict(mode='silent_after')); t = threading.Thread(target=o.confirm); t.start(); until(lambda: o.pay_no in checks.ledger(w + '/pg.db'), 10, '결제사 승인')
         out = []; th = threading.Thread(target=lambda: out.extend(orders(buy, ss[:600], 600))); th.start(); time.sleep(1.5); k = kill_and_wait(w, b); th.join(); t.join()

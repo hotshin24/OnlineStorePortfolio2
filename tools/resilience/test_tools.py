@@ -273,6 +273,14 @@ class Pace(unittest.TestCase):
             with s.assertRaises(AssertionError): scenarios.stock_for(440)
 
 
+class Screen(unittest.TestCase):
+    def test_context_is_what_the_admin_screen_sends(s):
+        """서버는 화면이 보내는 값만 받는다. 화면 코드의 (도우미, 화면 이름) 짝과 같아야 한다 (25일에 옛 이름을 보내 거절됨)"""
+        ours = set(re.findall(r"screenCd='(\w+)'", open(HERE + '/scenarios.py', encoding='utf-8').read())); sent = set()
+        for f in glob.glob(HERE + '/../../frontend/admin/src/**/*.tsx', recursive=True): sent |= set(re.findall(r'screenCd: "(\w+)"', open(f, encoding='utf-8').read()))
+        s.assertTrue(ours); s.assertLessEqual(ours, sent)
+
+
 class Cut(unittest.TestCase):
     def test_only_orders_in_flight_count(s):
         O = lambda *codes: type('O', (), dict(steps=[('x', c, None, 1) for c in codes]))()
