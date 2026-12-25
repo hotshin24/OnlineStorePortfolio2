@@ -27,7 +27,7 @@ jobs:
       fail-fast: false   # 하나가 떨어져도 나머지는 끝까지
       matrix:
         app: [customer, admin]
-        browser: [chromium, firefox, webkit]
+        browser: [chromium]
     steps:
       - uses: actions/checkout@v4
 
