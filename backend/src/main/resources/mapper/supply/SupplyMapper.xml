@@ -67,6 +67,8 @@
           FROM INV_SUPPLY_STOCK s JOIN SCM_SUPPLY_ITEM i ON i.SUPPLY_ITEM_ID = s.SUPPLY_ITEM_ID WHERE s.SUPPLY_STOCK_ID = #{id} FOR UPDATE OF s
     </select>
 
+    <select id="findStock" resultType="com.shop.supply.domain.SupplyStockRow">SELECT SUPPLY_STOCK_ID, WAREHOUSE_ID, SUPPLY_ITEM_ID FROM INV_SUPPLY_STOCK WHERE SUPPLY_STOCK_ID = #{id}</select>
+
     <update id="updateSettings">
         UPDATE INV_SUPPLY_STOCK SET REORDER_POINT_QTY = #{reorderPointQty}, ORDER_LOT_QTY = #{orderLotQty}, WAREHOUSE_LOCATION_ID = #{warehouseLocationId}, ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
@@ -103,27 +105,74 @@
 
     <insert id="insertLedger" useGeneratedKeys="true" keyProperty="supplyLedgerId">
         INSERT INTO INV_SUPPLY_LEDGER (SUPPLY_STOCK_ID, SUPPLY_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, RECEIPT_ID, STOCK_EXCEPTION_ID, INBOUND_PLAN_ID, REVERSED_SUPPLY_LEDGER_ID,
-                                       ADJUSTMENT_DETAIL_REASON_CD, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVAL_THRESHOLD_QTY, REASON_NOTE_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                       ADJUSTMENT_DETAIL_REASON_CD, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVAL_THRESHOLD_QTY, REASON_NOTE_CN,
+                                       STOCK_TRANSFER_NO, COUNTERPART_SUPPLY_STOCK_ID, DISPOSAL_WORK_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{supplyStockId}, #{supplyLedgerReasonCd}, #{ledgerKeyVal}, #{businessDt}, #{normalDeltaQty}, #{receiptId}, #{stockExceptionId}, #{inboundPlanId}, #{reversedSupplyLedgerId},
-                #{adjustmentDetailReasonCd}, #{requestedByAdminUserId}, #{approvedByAdminUserId}, #{approvalThresholdQty}, #{reasonNoteCn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{adjustmentDetailReasonCd}, #{requestedByAdminUserId}, #{approvedByAdminUserId}, #{approvalThresholdQty}, #{reasonNoteCn},
+                #{stockTransferNo}, #{counterpartSupplyStockId}, #{disposalWorkId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <select id="existsLedger" resultType="boolean">SELECT EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER WHERE SUPPLY_STOCK_ID = #{supplyStockId})</select>
     <select id="existsKey" resultType="boolean">SELECT EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER WHERE LEDGER_KEY_VAL = #{key})</select>
 
     <select id="findLedger" resultType="com.shop.supply.domain.SupplyLedgerRow">
-        SELECT l.SUPPLY_LEDGER_ID, l.SUPPLY_STOCK_ID, l.SUPPLY_LEDGER_REASON_CD, l.LEDGER_KEY_VAL, l.BUSINESS_DT, l.NORMAL_DELTA_QTY, l.REVERSED_SUPPLY_LEDGER_ID,
+        SELECT l.SUPPLY_LEDGER_ID, l.SUPPLY_STOCK_ID, l.SUPPLY_LEDGER_REASON_CD, l.LEDGER_KEY_VAL, l.BUSINESS_DT, l.NORMAL_DELTA_QTY, l.REVERSED_SUPPLY_LEDGER_ID, l.STOCK_TRANSFER_NO,
                EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER r WHERE r.REVERSED_SUPPLY_LEDGER_ID = l.SUPPLY_LEDGER_ID) AS REVERSED
           FROM INV_SUPPLY_LEDGER l WHERE l.SUPPLY_LEDGER_ID = #{id}
     </select>
 
     <select id="findLedgers" resultType="java.util.LinkedHashMap">
         SELECT l.SUPPLY_LEDGER_ID, l.SUPPLY_LEDGER_REASON_CD, l.LEDGER_KEY_VAL, l.BUSINESS_DT, l.NORMAL_DELTA_QTY, l.ADJUSTMENT_DETAIL_REASON_CD, l.REASON_NOTE_CN, l.REVERSED_SUPPLY_LEDGER_ID,
-               l.REQUESTED_BY_ADMIN_USER_ID, l.APPROVED_BY_ADMIN_USER_ID, l.CREATED_BY_TYPE_CD, l.CREATED_BY, l.CREATED_AT,
+               l.STOCK_TRANSFER_NO, l.REQUESTED_BY_ADMIN_USER_ID, l.APPROVED_BY_ADMIN_USER_ID, l.CREATED_BY_TYPE_CD, l.CREATED_BY, l.CREATED_AT,
                CASE WHEN l.SUPPLY_LEDGER_REASON_CD IN ('OPENING_STOCK', 'PACKAGING_USE') AND l.REVERSED_SUPPLY_LEDGER_ID IS NULL
                      AND NOT EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER r WHERE r.REVERSED_SUPPLY_LEDGER_ID = l.SUPPLY_LEDGER_ID) THEN 'Y' ELSE 'N' END AS CORRECTABLE_YN
           FROM INV_SUPPLY_LEDGER l WHERE l.SUPPLY_STOCK_ID = #{supplyStockId} <if test="beforeId != null">AND l.SUPPLY_LEDGER_ID &lt; #{beforeId}</if>
          ORDER BY l.SUPPLY_LEDGER_ID DESC LIMIT #{limit}
+    </select>
+
+    <!-- 창고 이동 (재고 IC-603 A): 보낸 줄이 이동의 머리다. 받음, 분실 정리, 취소는 이 줄을 먼저 잠근다 -->
+    <select id="maxTransferNo" resultType="string">SELECT MAX(STOCK_TRANSFER_NO) FROM INV_SUPPLY_LEDGER WHERE STOCK_TRANSFER_NO LIKE CONCAT(#{prefix}, '%')</select>
+
+    <select id="lockTransferOut" resultType="com.shop.supply.domain.SupplyLedgerRow">
+        SELECT SUPPLY_LEDGER_ID, SUPPLY_STOCK_ID, SUPPLY_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, STOCK_TRANSFER_NO, COUNTERPART_SUPPLY_STOCK_ID
+          FROM INV_SUPPLY_LEDGER WHERE LEDGER_KEY_VAL = CONCAT('TRANSFER_OUT:', #{transferNo}) FOR UPDATE
+    </select>
+    <select id="existsReversal" resultType="boolean">SELECT EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER WHERE REVERSED_SUPPLY_LEDGER_ID = #{ledgerId})</select>
+    <select id="existsReceived" resultType="boolean">SELECT EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER WHERE STOCK_TRANSFER_NO = #{transferNo} AND SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN')</select>
+    <select id="sumReceived" resultType="int">SELECT COALESCE(SUM(NORMAL_DELTA_QTY), 0) FROM INV_SUPPLY_LEDGER WHERE STOCK_TRANSFER_NO = #{transferNo} AND SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN'</select>
+    <select id="findQtyByKey" resultType="int">SELECT NORMAL_DELTA_QTY FROM INV_SUPPLY_LEDGER WHERE LEDGER_KEY_VAL = #{key}</select>
+    <select id="usesShelf" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM INV_SUPPLY_STOCK s JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = s.WAREHOUSE_ID
+                        WHERE s.SUPPLY_STOCK_ID IN (#{a}, #{b}) AND w.LOCATION_STOCK_STARTED_AT IS NOT NULL)
+    </select>
+
+    <sql id="transferView">
+        SELECT t.*, CASE WHEN t.CANCELED_YN = 'Y' THEN 'CANCELED' WHEN t.IN_TRANSIT_QTY = 0 THEN 'DONE' ELSE 'IN_TRANSIT' END AS STATUS_CD
+          FROM (SELECT o.STOCK_TRANSFER_NO, o.SUPPLY_STOCK_ID AS FROM_SUPPLY_STOCK_ID, o.COUNTERPART_SUPPLY_STOCK_ID AS TO_SUPPLY_STOCK_ID, f.WAREHOUSE_ID AS FROM_WAREHOUSE_ID, fw.WAREHOUSE_NM AS FROM_WAREHOUSE_NM,
+                       c.WAREHOUSE_ID AS TO_WAREHOUSE_ID, cw.WAREHOUSE_NM AS TO_WAREHOUSE_NM, i.SUPPLY_ITEM_ID, i.SUPPLY_ITEM_CD, i.SUPPLY_ITEM_NM, i.STOCK_UNIT_CD, o.CREATED_AT AS SENT_AT, o.CREATED_BY AS SENT_BY,
+                       o.REASON_NOTE_CN, CAST(-o.NORMAL_DELTA_QTY AS SIGNED) AS SENT_QTY,
+                       IF(EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER r WHERE r.REVERSED_SUPPLY_LEDGER_ID = o.SUPPLY_LEDGER_ID), 'Y', 'N') AS CANCELED_YN,
+                       (SELECT CAST(COALESCE(SUM(x.NORMAL_DELTA_QTY), 0) AS SIGNED) FROM INV_SUPPLY_LEDGER x WHERE x.STOCK_TRANSFER_NO = o.STOCK_TRANSFER_NO AND x.SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN') AS RECEIVED_QTY,
+                       (SELECT CAST(-COALESCE(SUM(x.NORMAL_DELTA_QTY), 0) AS SIGNED) FROM INV_SUPPLY_LEDGER x WHERE x.STOCK_TRANSFER_NO = o.STOCK_TRANSFER_NO AND x.SUPPLY_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT') AS LOST_QTY,
+                       (SELECT CAST(-COALESCE(SUM(x.NORMAL_DELTA_QTY), 0) AS SIGNED) FROM INV_SUPPLY_LEDGER x WHERE x.STOCK_TRANSFER_NO = o.STOCK_TRANSFER_NO AND x.SUPPLY_LEDGER_REASON_CD IN ('TRANSFER_OUT', 'TRANSFER_IN')) AS IN_TRANSIT_QTY
+                  FROM INV_SUPPLY_LEDGER o JOIN INV_SUPPLY_STOCK f ON f.SUPPLY_STOCK_ID = o.SUPPLY_STOCK_ID JOIN SCM_WAREHOUSE fw ON fw.WAREHOUSE_ID = f.WAREHOUSE_ID
+                  JOIN INV_SUPPLY_STOCK c ON c.SUPPLY_STOCK_ID = o.COUNTERPART_SUPPLY_STOCK_ID JOIN SCM_WAREHOUSE cw ON cw.WAREHOUSE_ID = c.WAREHOUSE_ID
+                  JOIN SCM_SUPPLY_ITEM i ON i.SUPPLY_ITEM_ID = f.SUPPLY_ITEM_ID
+                 WHERE o.SUPPLY_LEDGER_REASON_CD = 'TRANSFER_OUT' AND o.REVERSED_SUPPLY_LEDGER_ID IS NULL
+    </sql>
+    <select id="findTransfers" resultType="java.util.LinkedHashMap">
+        <include refid="transferView"/>
+        <if test="warehouses != null">AND (f.WAREHOUSE_ID IN <foreach collection="warehouses" item="w" open="(" separator="," close=")">#{w}</foreach> OR c.WAREHOUSE_ID IN <foreach collection="warehouses" item="w" open="(" separator="," close=")">#{w}</foreach>)</if>) t
+        <if test="openOnly">WHERE t.IN_TRANSIT_QTY &gt; 0</if>
+         ORDER BY t.STOCK_TRANSFER_NO DESC LIMIT 200
+    </select>
+    <select id="findTransfer" resultType="java.util.LinkedHashMap"><include refid="transferView"/> AND o.STOCK_TRANSFER_NO = #{transferNo}) t</select>
+    <select id="findTransferLines" resultType="java.util.LinkedHashMap">
+        SELECT l.SUPPLY_LEDGER_ID, s.WAREHOUSE_ID, l.SUPPLY_LEDGER_REASON_CD, l.ADJUSTMENT_DETAIL_REASON_CD, l.BUSINESS_DT, l.NORMAL_DELTA_QTY, l.REASON_NOTE_CN, l.REVERSED_SUPPLY_LEDGER_ID,
+               l.REQUESTED_BY_ADMIN_USER_ID, l.APPROVED_BY_ADMIN_USER_ID, l.CREATED_BY, l.CREATED_AT,
+               CASE WHEN l.SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN' AND l.REVERSED_SUPPLY_LEDGER_ID IS NULL AND l.LEDGER_KEY_VAL NOT LIKE '%:LOSS'
+                     AND NOT EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER r WHERE r.REVERSED_SUPPLY_LEDGER_ID = l.SUPPLY_LEDGER_ID) THEN 'Y' ELSE 'N' END AS CORRECTABLE_YN
+          FROM INV_SUPPLY_LEDGER l JOIN INV_SUPPLY_STOCK s ON s.SUPPLY_STOCK_ID = l.SUPPLY_STOCK_ID WHERE l.STOCK_TRANSFER_NO = #{transferNo} ORDER BY l.SUPPLY_LEDGER_ID
     </select>
 
     <!-- 실사로 바로 끝난 현장 발견 예외 (재고 IC-48 A, 7-7 A) -->
@@ -154,6 +203,26 @@
                   JOIN SCM_SUPPLY_ITEM i ON i.SUPPLY_ITEM_ID = s.SUPPLY_ITEM_ID
                  WHERE (l.SUPPLY_LEDGER_REASON_CD = 'PACKAGING_USE') AND i.SUPPLY_ITEM_TYPE_CD IN ('BUTTON', 'THREAD', 'ZIPPER', 'OTHER_REPAIR_MATERIAL')
                     OR (l.SUPPLY_LEDGER_REASON_CD = 'REPAIR_MATERIAL_USE') AND i.SUPPLY_ITEM_TYPE_CD NOT IN ('BUTTON', 'THREAD', 'ZIPPER', 'OTHER_REPAIR_MATERIAL')
+            </when>
+            <!-- 창고 이동: 받은 합은 0 이상이고 보낸 수량을 넘지 않는다. 받은 줄은 보낸 줄의 상대 창고, 같은 품목 (재고 IC-603 A) -->
+            <when test="rule == 'SUPPLY_TRANSFER_QTY'">
+                SELECT CONCAT('SUPPLY_TRANSFER:', l.STOCK_TRANSFER_NO) AS K FROM INV_SUPPLY_LEDGER l
+                 WHERE l.SUPPLY_LEDGER_REASON_CD IN ('TRANSFER_OUT', 'TRANSFER_IN') GROUP BY l.STOCK_TRANSFER_NO
+                HAVING SUM(l.NORMAL_DELTA_QTY) &gt; 0 OR SUM(CASE WHEN l.SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN' THEN l.NORMAL_DELTA_QTY ELSE 0 END) &lt; 0
+                    OR SUM(l.LEDGER_KEY_VAL = CONCAT('TRANSFER_OUT:', l.STOCK_TRANSFER_NO)) &lt;&gt; 1
+            </when>
+            <when test="rule == 'SUPPLY_TRANSFER_PAIR'">
+                SELECT CONCAT('INV_SUPPLY_LEDGER:', l.SUPPLY_LEDGER_ID) AS K FROM INV_SUPPLY_LEDGER l JOIN INV_SUPPLY_STOCK a ON a.SUPPLY_STOCK_ID = l.SUPPLY_STOCK_ID
+                  JOIN INV_SUPPLY_STOCK b ON b.SUPPLY_STOCK_ID = l.COUNTERPART_SUPPLY_STOCK_ID
+                  LEFT JOIN INV_SUPPLY_LEDGER o ON o.LEDGER_KEY_VAL = CONCAT('TRANSFER_OUT:', l.STOCK_TRANSFER_NO)
+                 WHERE a.SUPPLY_ITEM_ID &lt;&gt; b.SUPPLY_ITEM_ID OR a.WAREHOUSE_ID = b.WAREHOUSE_ID OR o.SUPPLY_LEDGER_ID IS NULL
+                    OR (l.SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN' AND (l.SUPPLY_STOCK_ID &lt;&gt; o.COUNTERPART_SUPPLY_STOCK_ID OR l.COUNTERPART_SUPPLY_STOCK_ID &lt;&gt; o.SUPPLY_STOCK_ID))
+            </when>
+            <!-- 보낸 지 기준 시간(판매 상품과 같은 정책값)이 지났는데 아직 이동 중인 것. 어긋난 자료가 아니라 확인할 일이다 -->
+            <when test="rule == 'SUPPLY_TRANSFER_OVERDUE'">
+                SELECT CONCAT('SUPPLY_TRANSFER:', o.STOCK_TRANSFER_NO) AS K FROM INV_SUPPLY_LEDGER o
+                 WHERE o.SUPPLY_LEDGER_REASON_CD = 'TRANSFER_OUT' AND o.REVERSED_SUPPLY_LEDGER_ID IS NULL AND o.CREATED_AT &lt; #{overdueBefore}
+                   AND (SELECT SUM(x.NORMAL_DELTA_QTY) FROM INV_SUPPLY_LEDGER x WHERE x.STOCK_TRANSFER_NO = o.STOCK_TRANSFER_NO AND x.SUPPLY_LEDGER_REASON_CD IN ('TRANSFER_OUT', 'TRANSFER_IN')) &lt; 0
             </when>
             <!-- 되돌린 행은 원래 행과 같은 현재고·사유이고 수량이 반대 -->
             <when test="rule == 'SUPPLY_REVERSAL'">
