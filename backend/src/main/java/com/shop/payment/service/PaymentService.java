@@ -118,6 +118,8 @@ public class PaymentService {
             sanctions.require(memberId, com.shop.member.sanction.SanctionRules.Type.PAYMENT);   // 결제 제한 (2차 제재). 이미 시작한 결제의 승인은 막지 않는다
             if (!"PAYMENT_PENDING".equals(o.orderStatusCd))
                 throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE, "결제할 수 없는 주문입니다. (" + o.orderStatusCd + ")");
+            if (req.expectedPaymentAmt() != null && req.expectedPaymentAmt() != o.paymentAmt)
+                throw new BusinessException(ErrorCode.ORDER_AMOUNT_CHANGED, "화면에 보인 금액과 주문 금액이 다릅니다. 다시 확인하세요.", java.util.Map.of("paymentAmt", o.paymentAmt));
             // 기한은 주문 일시 + 고른 수단의 기한 (구현 IM-963 A). 거부하면 주문의 기한은 그대로라 기한이 더 긴 다른 수단은 고를 수 있다
             LocalDateTime due = orders.paymentDueAt(o, req.paymentMethodCd());
             if (!now.isBefore(due))

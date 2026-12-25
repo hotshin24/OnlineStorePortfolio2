@@ -19,8 +19,11 @@
 기간이 끝난 할인은 목록에 없다. 보는 사이 끝나면 주문이 `ORDER_AMOUNT_CHANGED`(409)와 새 `paymentAmt`로 거절된다. 수단을 바꾸면 같은 요청 키를 쓰지 못한다(새 키).
 
 ## 결제
+결제 시작 본문에 `expectedPaymentAmt`(화면에 보인 금액)를 꼭 보낸다. 서버는 이 값을 주문 금액과 견주기만 하고 결제 금액으로 쓰지 않는다.
+
 | 때 | 응답 |
 |---|---|
+| 화면에 보인 금액이 주문 금액과 다름 | 409 `ORDER_AMOUNT_CHANGED`, `paymentAmt`. 결제를 시작하지 않는다 |
 | 할인받은 주문을 다른 수단·간편결제사로 시작 | 409 `PAYMENT_METHOD_NOT_ALLOWED`, `paymentCondition` |
 | 앞 결제의 취소가 확인되지 않음 | 409 `PAYMENT_CANCEL_UNCONFIRMED`, `paymentNo`(취소하고 있는 결제) |
 | 승인 전에 다른 카드로 드러남 | 결제 `FAILED`, `paymentFailureReasonCd = PAYMENT_METHOD_MISMATCH`, `autoCancelStatusCd = null`. 돈이 나가지 않았다 |

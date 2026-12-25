@@ -1241,6 +1241,8 @@ class OrderDiscountFlowTest {
         assertThat(money(p)).containsExactly(5_450L, 0L);
         assertThat(orderQuery.detail(3, no(id)).paymentCondition).satisfies(c -> { assertThat(c.choice()).isEqualTo(SHINHAN); assertThat(c.discountAmt).isEqualTo(5_450); });
         code(() -> payments.start(3, no(id), SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("EASY_PAY", "KAKAO_PAY")), ErrorCode.PAYMENT_METHOD_NOT_ALLOWED);
+        code(() -> payments.start(3, no(id), SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null, 148_000L)), ErrorCode.ORDER_AMOUNT_CHANGED);   // 할인 전 금액을 보고 있던 화면
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = ?", Integer.class, id)).isZero();
         pay(3, id);
         assertThat(row(id).get("ORDER_STATUS_CD")).isEqualTo("PAID");
         assertThat(money(p)).containsExactly(0L, 5_450L);
