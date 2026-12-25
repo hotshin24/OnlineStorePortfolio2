@@ -131,8 +131,8 @@ class ProductDisplayTest {
 
     @AfterEach
     void restore() {
-        jdbc.update("UPDATE PRD_STYLE_DISPLAY_CONTENT_HIST SET REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID = NULL WHERE STYLE_DISPLAY_CONTENT_HIST_ID > ?", maxDch);
-        jdbc.update("DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID > ?", maxDch);
+        // 교체된 행이 새 행을 가리키므로 옛 행부터 지운다 (다음 버전 칸만 비우면 CHECK에 걸린다)
+        jdbc.update("DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID > ? ORDER BY STYLE_DISPLAY_CONTENT_HIST_ID", maxDch);
         jdbc.update("DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?", STYLE);
         reinsert(savedDch);
         saved.forEach((k, rows) -> {
