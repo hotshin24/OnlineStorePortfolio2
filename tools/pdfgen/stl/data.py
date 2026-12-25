@@ -682,7 +682,7 @@ table(t='MONTHLY_CLOSING', ko='월 정산 마감', en='Settlement Monthly Closin
  ('회계 전달·취소', [
   ts('HANDED_OVER_AT', '회계 전달 일시', 'Handed Over At', '전기 자료를 처음 회계에 넘긴 시각. 이 뒤에는 마감을 취소할 수 없다 (WC-48 A).', ck='CK (테이블 수준)'),
   fk('HAND_OVER_ADMIN_USER_ID', '회계 전달 관리자 식별 번호', 'Hand Over Administrator Identifier', 'SYS_ADMIN_USER', 'Y', extra='CK (테이블 수준)', desc=''),
-  cnt('CLOSE_CANCEL_CNT', '마감 취소 횟수', 'Close Cancel Count', '취소하면 미마감으로 돌아가고 마감 칸을 비운다. 이전 값은 범용 상태 이력에 남는다.'),
+  cnt('CLOSE_CANCEL_CNT', '마감 취소 횟수', 'Close Cancel Count', '취소하면 가마감으로 돌아가고 마감 칸을 비운다. 이전 값은 범용 상태 이력에 남는다.'),
   ('CLOSE_CANCEL_REASON_CN', '마지막 마감 취소 사유', 'Last Close Cancel Reason Content', 'VARCHAR(334)', 'Y', '', 'CK (테이블 수준)', '취소 횟수가 1 이상이면 필수 (CHECK).'),
  ]),
  ('결산 확정', [
