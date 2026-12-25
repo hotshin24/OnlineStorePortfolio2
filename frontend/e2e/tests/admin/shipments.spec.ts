@@ -123,6 +123,35 @@ test("피킹 결품: 작업 지시 뒤 결품 수량·통지 번호로 처리", 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("취소");
 });
 
+test("피킹 결품 뒤 다시 찾아도 없으면 닫고, 재고는 한 번만 줄어 있다 (STB-121)", async ({ page, shop, admin }) => {
+  test.setTimeout(240_000);
+  const no = await shop.order();
+  await admin.issueContract(no);
+  const req = await admin.requestIdOf(no);
+  await admin.call("POST", `/api/admin/shipment-requests/${req}/release`);
+  type Ex = { stockExceptionId: number; pickShortageQty: number; targetStockId: number; normalQty: number; stockExceptionStatusCd: string };
+  const list = async () => { const r = await admin.call<Ex[] | { items: Ex[] }>("GET", "/api/admin/stock-exceptions?status=CHECKING&size=100"); return Array.isArray(r) ? r : r.items; };
+  const seen = new Map((await list()).map((e) => [e.stockExceptionId, e.pickShortageQty]));
+  await page.goto(`/shipments/${req}`);
+  await page.getByRole("region", { name: "요청 상품" }).getByRole("button", { name: "피킹 결품" }).click();
+  const d = dialog(page, "피킹 결품");
+  await d.getByLabel("결품 수량").fill("1");
+  await d.getByLabel("결품 통지 번호 (영문·숫자 8~40자)").fill(`E2E${Date.now()}`);
+  await ok(page, "피킹 결품", "결품 처리");
+  await expect.poll(async () => (await list()).some((e) => e.pickShortageQty > (seen.get(e.stockExceptionId) ?? 0))).toBe(true);
+  const ex = (await list()).find((e) => e.pickShortageQty > (seen.get(e.stockExceptionId) ?? 0))!;
+  await page.goto(`/stock-exceptions/${ex.stockExceptionId}`);
+  await page.getByRole("button", { name: "못 찾음, 닫기" }).click();
+  const c = dialog(page, "못 찾은 결품 닫기");
+  await c.getByLabel(/^확인한 위치/).fill("A-01-02, 반품 대기 구역");
+  await c.getByLabel(/^어떻게 찾아봤고/).fill("두 번 찾아도 없음");
+  await ok(page, "못 찾은 결품 닫기", `결품 ${ex.pickShortageQty}장 닫기`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("조정 완료");
+  await expect(page.getByRole("region", { name: "처리 내용" })).toContainText("[위치 A-01-02, 반품 대기 구역]");
+  const after = await admin.call<Ex>("GET", `/api/admin/stock-exceptions/${ex.stockExceptionId}`);
+  expect(after.normalQty).toBe(ex.normalQty);   // 닫아도 재고는 더 줄지 않음
+});
+
 test("출발 전 되돌리기: 송장 재발번 → 취소 요청 → 철회 → 취소 요청 → 확정(창고 작업도 취소)", async ({ page, shop, admin }) => {
   test.setTimeout(240_000);
   const no = await shop.order();
