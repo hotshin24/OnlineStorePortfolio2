@@ -59,14 +59,14 @@ public class AdminNoticeController {
     @AdminPermission(menu = "PRM_NOTICE", action = "WRITE")
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> create(@AuthenticationPrincipal AdminPrincipal p, @RequestBody NoticeService.Input b, HttpServletRequest req) {
-        return done(p, req, service.create(b, p.adminUserId()), "공지 등록", Map.of());
+        return detail(p, service.create(b, p.adminUserId()));
     }
 
     @PutMapping("/{id}")
     @AdminPermission(menu = "PRM_NOTICE", action = "WRITE")
     public Map<String, Object> update(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody NoticeService.Input b, HttpServletRequest req) {
         service.update(id, b, p.adminUserId());
-        return done(p, req, id, "공지 수정", Map.of());
+        return detail(p, id);
     }
 
     @DeleteMapping("/{id}")

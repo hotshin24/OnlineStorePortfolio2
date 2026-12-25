@@ -1,6 +1,7 @@
 package com.shop.display.service;
 
 import com.shop.admin.web.ActionView;
+import com.shop.admin.web.AdminWorkLog;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.code.CodeCache;
@@ -39,12 +40,14 @@ class DisplayFlowService {
     private final DisplayMapper mapper;
     private final StatusHistory history;
     private final CodeCache codes;
+    private final AdminWorkLog workLog;
     private final Clock clock;
 
-    DisplayFlowService(DisplayMapper mapper, StatusHistory history, CodeCache codes, Clock clock) {
+    DisplayFlowService(DisplayMapper mapper, StatusHistory history, CodeCache codes, AdminWorkLog workLog, Clock clock) {
         this.mapper = mapper;
         this.history = history;
         this.codes = codes;
+        this.workLog = workLog;
         this.clock = clock;
     }
 
@@ -73,9 +76,17 @@ class DisplayFlowService {
         if (!Set.of("DRAFT", "PUBLISHED", "EMERGENCY_HIDDEN").contains(f.status)) throw state("지금 상태에서는 고칠 수 없습니다.");
     }
 
+    static final String CREATED = "등록", UPDATED = "수정";
+
+    /** 누가 썼는지는 승인을 막는 근거라 저장과 함께 커밋한다 */
+    void logWrite(Kind kind, long id, long adminUserId, String what) {
+        workLog.together(adminUserId, kind.table, kind.table, id, (kind == Kind.EXHIBITION ? "기획전 " : "공지 ") + what);
+    }
+
     /** 저장 뒤: 쓴 사람을 바꾸고, 공개 중이던 것은 검수를 기다린다. 고객은 앞 버전을 계속 본다 */
     void saved(Kind kind, Flow f, long adminUserId, LocalDateTime now) {
         f.writtenBy = adminUserId;
+        logWrite(kind, f.id, adminUserId, UPDATED);
         if ("PUBLISHED".equals(f.status)) {
             f.approvedBy = null;
             f.approvedAt = null;
