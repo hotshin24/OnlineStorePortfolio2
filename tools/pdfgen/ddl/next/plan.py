@@ -91,7 +91,7 @@ UNITS = [
  # 9번: 사진 외부 게시 건. V186(기준 행)은 여기에 적지 않는다
  {'file': 'V184__prd_media_usage.sql', 'basis': '상품 PC-405 A (사용자 승인 2026-12-25 11:57), IM-1420 A와 조건 7 (13:03)', 'tables': [('prd', 'PRD_STYLE_MEDIA_USAGE')]},
  {'file': 'V185__code_prd_media_usage.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
- # 9번: 연관 상품. 표는 PC-403 A로 승인받았으나 19칸 예외는 PC-406 A로 승인받았다 (17번이 앞 파일에서 떼어 냄)
+ # 9번: 연관 상품. 관리자가 고른 것만 저장한다. 19칸은 사용자의 예외 승인 (PC-406 A)
  {'file': 'V187__prd_style_relation.sql', 'basis': '상품 PC-403 A (사용자 승인 2026-12-25 11:57), PC-406 A (19칸 예외)', 'tables': [('prd', 'PRD_STYLE_RELATION')]},
  {'file': 'V188__code_prd_style_relation.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 메인 편성, 전시 메뉴. V192(기준 행)는 여기에 적지 않는다

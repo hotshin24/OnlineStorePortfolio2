@@ -2946,6 +2946,30 @@ R['PRM_DISPLAY_SECTION_ITEM'] = [
  dict(DISPLAY_SECTION_ITEM_ID=4, DISPLAY_SECTION_ID=2, SECTION_TYPE_CD='PRODUCT_LIST', STYLE_ID=2, SORT_SN=20, CREATED_AT='2026-11-25 16:30:00', **_A),
  dict(DISPLAY_SECTION_ITEM_ID=5, DISPLAY_SECTION_ID=4, SECTION_TYPE_CD='CONTENT_LIST', DISPLAY_CONTENT_ID=1, SORT_SN=10, CREATED_AT='2026-12-03 10:00:00', **_A),
 ]
+# 3차 새 판 (PM-199 A, PM-401 A): V192가 관리 분류와 같은 메뉴를 1번부터 만들므로 예시의 메뉴와 조건은 901번부터
+for _r in R['PRM_DISPLAY_CATEGORY']:
+    _r['DISPLAY_CATEGORY_ID'] += 900; _r['DISPLAY_CATEGORY_EN_NM'] = {'여성': 'Women', '아우터': 'Outerwear', '코트': 'Coats', '니트': 'Knitwear', '홈웨어': 'Homewear', '라운지웨어': 'Loungewear'}[_r['DISPLAY_CATEGORY_NM']]
+    if 'STOP_REASON_DETAIL_CN' in _r: _r['STOP_REASON_CN'] = _r.pop('STOP_REASON_DETAIL_CN'); _r['SUCCESSOR_DISPLAY_CATEGORY_ID'] += 900
+for _r in R['PRM_DISPLAY_RULE'] + R['PRM_DISPLAY_EXCEPTION'] + R['PRM_DISPLAY_MAPPING'] + R['PRM_DISPLAY_MAPPING_OUTBOX']:
+    if 'DISPLAY_RULE_ID' in _r: _r['DISPLAY_RULE_ID'] += 900; _r['REGISTERED_BY_ADMIN_USER_ID'] = 7
+    if _r.get('INCLUSION_TYPE_CD') == 'EXCLUDE' and 'DISPLAY_RULE_ID' in _r: _r['REGISTRATION_REASON_CN'] = '어반 라인은 이번 기획전에서 뺌'
+    if _r.get('DISPLAY_CATEGORY_ID'): _r['DISPLAY_CATEGORY_ID'] += 900; 'PARENT_KEY_VAL' in _r and _r.update(PARENT_KEY_VAL=f"C:{_r['DISPLAY_CATEGORY_ID']}")
+def _dp(i, ver, nm, st, start, key='HOME:0', typ='HOME', **kw):
+    ok = st in ('SCHEDULED', 'PUBLISHED', 'ENDED'); r = dict(DISPLAY_PAGE_ID=i, PAGE_TYPE_CD=typ, PAGE_KEY_VAL=key, PAGE_VER=ver, PAGE_NM=nm, DISPLAY_STATUS_CD=st, STATUS_CHANGED_AT='2026-11-25 18:00:00', DISPLAY_START_AT=start, WRITTEN_BY_ADMIN_USER_ID=7,
+        APPROVED_START_AT=start if st in ('SCHEDULED', 'PUBLISHED') else None, CHANGE_REASON_CN='시즌에 맞춰 바꿈', RESPONSIBLE_ADMIN_USER_ID=7, CREATED_AT='2026-11-25 16:00:00', **_A)
+    if ok: r.update(REVIEW_REQUESTED_AT='2026-11-25 17:00:00', APPROVED_BY_ADMIN_USER_ID=9, APPROVED_AT='2026-11-25 18:00:00')
+    r.update(kw); return r
+R['PRM_DISPLAY_PAGE'] = [
+ _dp(1, 1, '블랙프라이데이 메인', 'PUBLISHED', '2026-11-27 00:00:00'), _dp(2, 1, '여성 메인', 'PUBLISHED', '2026-11-27 00:00:00', 'CATEGORY_MAIN:901', 'CATEGORY_MAIN', DISPLAY_CATEGORY_ID=901),
+ _dp(3, 2, '연말 메인', 'SCHEDULED', '2026-12-26 00:00:00', PREVIOUS_DISPLAY_PAGE_ID=1), _dp(4, 3, '새해 메인 (검수 요청)', 'IN_REVIEW', '2027-01-01 00:00:00', REVIEW_REQUESTED_AT='2026-12-05 17:00:00'),
+ _dp(5, 4, '작성 중인 메인', 'DRAFT', None, CHANGE_REASON_CN=None)]
+_ds = lambda i, pg, typ, n, **kw: dict(DISPLAY_SECTION_ID=i, DISPLAY_PAGE_ID=pg, SECTION_TYPE_CD=typ, SORT_SN=n, CREATED_AT='2026-11-25 16:10:00', **_A, **kw)
+R['PRM_DISPLAY_SECTION'] = [_ds(1, 1, 'BANNER', 10, BANNER_LAYOUT_CD='HERO'), _ds(2, 1, 'PRODUCT_LIST', 20, SECTION_TITLE_NM="This week's picks"), _ds(3, 1, 'AUTO', 30, SECTION_TITLE_NM="Women's New In", AUTO_SOURCE_DISPLAY_CATEGORY_ID=901, AUTO_TARGET_GENDER_CD='FEMALE', AUTO_ITEM_LIMIT_CNT=8, MORE_LINK_URL='/category?gender=FEMALE'),
+ _ds(4, 1, 'TEXT', 40, SECTION_TEXT_CN='Free shipping over ₩50,000'), _ds(5, 1, 'EXHIBITION_LIST', 50)]
+_di = lambda i, sec, typ, **kw: dict(DISPLAY_SECTION_ITEM_ID=i, DISPLAY_SECTION_ID=sec, SECTION_TYPE_CD=typ, SORT_SN=i * 10, CREATED_AT='2026-11-25 16:30:00', **_A, **kw)
+_im = lambda n, alt: dict(PC_IMAGE_URL=f'/display/home/{n}_pc.jpg', MOBILE_IMAGE_URL=f'/display/home/{n}_mo.jpg', ALTERNATIVE_TEXT_CN=alt)
+R['PRM_DISPLAY_SECTION_ITEM'] = [_di(1, 1, 'BANNER', EXHIBITION_ID=501, **_im('bf', '블랙프라이데이 최대 40%'), DISPLAY_START_AT='2026-11-27 00:00:00', DISPLAY_END_AT='2026-12-01 23:59:59'), _di(2, 1, 'BANNER', LINK_DISPLAY_CATEGORY_ID=903, **_im('coat', '겨울 코트 모아보기')),
+ _di(3, 2, 'PRODUCT_LIST', STYLE_ID=1, STYLE_COLOR_ID=1), _di(4, 2, 'PRODUCT_LIST', STYLE_ID=2), _di(5, 5, 'EXHIBITION_LIST', EXHIBITION_ID=501), _di(6, 1, 'BANNER', LINK_URL='/category/outer?sort=NEW', **_im('outer', '새 아우터'))]
 R['PRM_DISPLAY_CONTENT'] = [
  dict(DISPLAY_CONTENT_ID=1, CONTENT_NO='CNT2612-0001', CONTENT_TYPE_CD='LOOK', CAMPAIGN_ID=1, CONTENT_TITLE_NM='출근룩 코디 5가지', SUMMARY_DESC='코트와 니트로 완성하는 겨울 출근룩',
       THUMBNAIL_IMAGE_URL='display/content/2026/12/1/thumb.jpg', THUMBNAIL_ALTERNATIVE_TEXT_CN='블랙 코트에 네이비 니트를 입은 출근룩',
