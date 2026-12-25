@@ -68,7 +68,7 @@ test("조건: 예산은 숫자로 고치고, 늘 마지막 토큰을 보내며, 
   const list = art.getByRole("list", { name: "What we looked for" }).getByRole("listitem");
   await expect(list).toHaveCount(3);
   await expect(list.nth(2)).toContainText("Wool (nice to have)");
-  await art.getByRole("button", { name: "Change Up to ₩2,000,000" }).click();
+  await art.getByRole("button", { name: "Edit Up to ₩2,000,000" }).click();
   const box = art.getByLabel("Highest price (₩)");
   await expect(box).toBeFocused();
   await box.fill("cheap");
@@ -193,7 +193,7 @@ test("담기·색: 서버가 고른 색으로 열리고, 품절 사이즈는 막
   await expect(first.getByText("Please select a size")).toBeVisible();
   await expect(first.getByRole("button", { name: "M", exact: true })).toBeFocused();
   await art.getByRole("button", { name: "Compare these" }).click();
-  await art.getByRole("button", { name: /^Change/ }).click();
+  await art.getByRole("button", { name: /^Edit/ }).click();
   expect(await d.evaluate((e) => Math.max(...[e, ...e.querySelectorAll("*")].filter((x) => getComputedStyle(x).overflowX !== "auto").map((x) => x.scrollWidth - e.clientWidth)))).toBeLessThanOrEqual(0);
   const axe = await new AxeBuilder({ page }).include("dialog[open]").analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);

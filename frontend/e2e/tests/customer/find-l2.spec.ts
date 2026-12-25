@@ -42,7 +42,7 @@ if (process.env.AI_L2?.includes("PRODUCT_FINDER"))
 
     // 조건 바꾸기: 분류를 빼고 예산을 숫자로 고친다. 남은 조건 전부와 건수가 맞다
     const budget = async (a: typeof art, won: number) => {
-      await a.getByRole("button", { name: /^Change (Up to|Under)/ }).click();
+      await a.getByRole("button", { name: /^Edit (Up to|Under)/ }).click();
       await a.getByLabel("Highest price (₩)").fill(won.toLocaleString("en-US"));
       await a.getByRole("button", { name: "Update" }).click();
       await expect(a.getByRole("button", { name: `Remove Up to ₩${won.toLocaleString("en-US")}` })).toBeVisible();
@@ -87,7 +87,7 @@ if (process.env.AI_L2?.includes("PRODUCT_FINDER"))
 
     // 비교: 고른 두 상품의 값이 DB와 같다
     await next.getByRole("button", { name: /^Remove Up to/ }).click();
-    await expect(next.getByRole("button", { name: /^Change/ })).toHaveCount(0);
+    await expect(next.getByRole("button", { name: /^Edit/ })).toHaveCount(0);
     await next.getByRole("button", { name: "Compare these" }).click();
     const cards = next.locator("ol > li");
     const picks = await cards.locator("h3 a").evaluateAll((l) => l.slice(0, 2).map((a) => new URL((a as HTMLAnchorElement).href)).map((u) => [u.pathname.split("/")[2], u.searchParams.get("color")!]));
