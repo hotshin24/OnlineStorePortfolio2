@@ -225,7 +225,7 @@
        602000
       ],
       [
-       "ADVANCE_RECEIVED*",
+       "ADVANCE_RECEIVED",
        -602000
       ]
      ]
@@ -238,7 +238,7 @@
        50000
       ],
       [
-       "ADVANCE_RECEIVED*",
+       "ADVANCE_RECEIVED",
        -50000
       ]
      ]
@@ -247,7 +247,7 @@
      "매출 인식과 반품",
      [
       [
-       "ADVANCE_RECEIVED*",
+       "ADVANCE_RECEIVED",
        542000
       ],
       [
@@ -328,7 +328,7 @@
        12400
       ],
       [
-       "PREPAID_FREIGHT*",
+       "PREPAID_EXPENSE",
        3100
       ],
       [
@@ -336,7 +336,7 @@
        1550
       ],
       [
-       "OTHER_PAYABLE*",
+       "OTHER_PAYABLE",
        -17050
       ]
      ]
@@ -379,7 +379,7 @@
        5000
       ],
       [
-       "OTHER_PAYABLE*",
+       "OTHER_PAYABLE",
        -5000
       ]
      ]
@@ -415,7 +415,7 @@
        3100
       ],
       [
-       "PREPAID_FREIGHT*",
+       "PREPAID_EXPENSE",
        -3100
       ]
      ]
@@ -424,7 +424,7 @@
      "환불",
      [
       [
-       "ADVANCE_RECEIVED*",
+       "ADVANCE_RECEIVED",
        110000
       ],
       [
@@ -462,10 +462,23 @@
        -107338
       ]
      ]
+    ],
+    [
+     "택배사 지급 2-10 (1월 청구서와 12월 누락분)",
+     [
+      [
+       "OTHER_PAYABLE",
+       22050
+      ],
+      [
+       "BANK_DEPOSIT",
+       -22050
+      ]
+     ]
     ]
    ],
-   "차변합": 553100,
-   "대변합": 553100
+   "차변합": 575150,
+   "대변합": 575150
   }
  },
  "월말 잔액": {
@@ -473,21 +486,21 @@
    "BANK_DEPOSIT": 8252594,
    "RECEIVABLE": 107338,
    "INVENTORY": 2300500,
-   "ADVANCE_RECEIVED*": -110000,
+   "ADVANCE_RECEIVED": -110000,
    "DEPOSIT_LIABILITY": 0,
-   "PREPAID_FREIGHT*": 3100,
+   "PREPAID_EXPENSE": 3100,
    "ACCOUNTS_PAYABLE": 0,
-   "OTHER_PAYABLE*": -22050
+   "OTHER_PAYABLE": -22050
   },
   "202702": {
-   "BANK_DEPOSIT": 8359932,
+   "BANK_DEPOSIT": 8337882,
    "RECEIVABLE": -107338,
    "INVENTORY": 2600500,
-   "ADVANCE_RECEIVED*": 0,
+   "ADVANCE_RECEIVED": 0,
    "DEPOSIT_LIABILITY": 0,
-   "PREPAID_FREIGHT*": 0,
+   "PREPAID_EXPENSE": 0,
    "ACCOUNTS_PAYABLE": -330000,
-   "OTHER_PAYABLE*": -22050
+   "OTHER_PAYABLE": 0
   }
  },
  "통계와의 차이": {

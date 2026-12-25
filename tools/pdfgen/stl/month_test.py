@@ -50,23 +50,24 @@ P1, P2 = pay(PG[:6]), pay(PG[6:]); ALL = pay(PG); E['PG 지급'] = {'2027-01-20'
 buy = IN['KN'][0] * IN['KN'][1]; bvat = buy // 10; ship = [CARRIER] * 5; done = 4 * CARRIER; un = CARRIER; cvat = sum(ship) // 10; late = 5000
 w = {k: O6[k]['price'] for k in O6}; al = {k: CARRIER * w[k] // sum(w.values()) for k in w}; al['KN'] += CARRIER - sum(al.values()); E['주문6 상자의 운임'] = al
 Y = '202701'
-post(Y, '카드 결제와 취소', ('RECEIVABLE', ALL['거래']), ('ADVANCE_RECEIVED*', -ALL['거래']))
-post(Y, '예치금 사용', ('DEPOSIT_LIABILITY', 50000), ('ADVANCE_RECEIVED*', -50000))
+post(Y, '카드 결제와 취소', ('RECEIVABLE', ALL['거래']), ('ADVANCE_RECEIVED', -ALL['거래']))
+post(Y, '예치금 사용', ('DEPOSIT_LIABILITY', 50000), ('ADVANCE_RECEIVED', -50000))
 m = E['월 매출 1월']
-post(Y, '매출 인식과 반품', ('ADVANCE_RECEIVED*', m['순매출'] + 3000), ('PRODUCT_SALES', -m['공급가액']), ('DELIVERY_FEE_SALES', -fee_line['supply']), ('VAT_PAYABLE', -(m['부가세'] + fee_line['vat'])))
+post(Y, '매출 인식과 반품', ('ADVANCE_RECEIVED', m['순매출'] + 3000), ('PRODUCT_SALES', -m['공급가액']), ('DELIVERY_FEE_SALES', -fee_line['supply']), ('VAT_PAYABLE', -(m['부가세'] + fee_line['vat'])))
 post(Y, '매출원가', ('COST_OF_GOODS_SOLD', m['원가']), ('INVENTORY', -m['원가'])); post(Y, '폐기', ('LOSS', C['KN']['폐기'][1]), ('INVENTORY', -C['KN']['폐기'][1]))
 post(Y, '매입 확정', ('INVENTORY', buy), ('VAT_RECEIVABLE', bvat), ('ACCOUNTS_PAYABLE', -buy - bvat)); post(Y, '협력사 지급', ('ACCOUNTS_PAYABLE', buy + bvat), ('BANK_DEPOSIT', -buy - bvat))
-post(Y, '택배 청구', ('FREIGHT_EXPENSE', done), ('PREPAID_FREIGHT*', un), ('VAT_RECEIVABLE', cvat), ('OTHER_PAYABLE*', -sum(ship) - cvat))
+post(Y, '택배 청구', ('FREIGHT_EXPENSE', done), ('PREPAID_EXPENSE', un), ('VAT_RECEIVABLE', cvat), ('OTHER_PAYABLE', -sum(ship) - cvat))
 post(Y, 'PG 수수료', ('PAYMENT_FEE', ALL['수수료']), ('VAT_RECEIVABLE', ALL['수수료부가세']), ('RECEIVABLE', -ALL['수수료'] - ALL['수수료부가세'])); post(Y, 'PG 입금', ('BANK_DEPOSIT', P1['입금']), ('RECEIVABLE', -P1['입금']))
-post(Y, '12월 택배비 누락 조정 (원래 달 202612)', ('FREIGHT_EXPENSE', late), ('OTHER_PAYABLE*', -late))
+post(Y, '12월 택배비 누락 조정 (원래 달 202612)', ('FREIGHT_EXPENSE', late), ('OTHER_PAYABLE', -late))
 # 2월: 니트 10장을 30,000원에 더 삼, 주문4 배송 완료, 1월에 마감된 주문3의 남은 1장을 불량으로 반품, 마이너스 정산
 Y = '202702'; q0, a0 = C['KN']['월말']; buy2 = 10 * 30000; avg2 = Decimal(a0 + buy2) / (q0 + 10); r4 = rev(ORD[4], 1); r3 = rev(ORD[3], -1); r4['cost'] = rd(avg2); rf = fee(-110000)
 assert all(r4[k] + r3[k] == 0 for k in r4 if k != 'cost') and r3['cost'] == -22250; cogs2 = r4['cost'] + r3['cost']; end2 = rd((q0 + 10) * avg2)
 E['매출 원장 2월'] = {'RECOGNIZE 주문4': r4, 'RETURN 주문3 1장 (원래 달 202701)': r3}
 E['품목 월 원가 2월 니트'] = dict(평균단가=str(avg2.quantize(Decimal('0.0001'))), 월초=[q0, a0], 입고=[10, buy2], 판매=[0, cogs2], 기타=[0, a0 + buy2 - cogs2 - end2], 월말=[q0 + 10, end2])
-post(Y, '매입 확정', ('INVENTORY', buy2), ('VAT_RECEIVABLE', buy2 // 10), ('ACCOUNTS_PAYABLE', -buy2 - buy2 // 10)); post(Y, '운임 인식', ('FREIGHT_EXPENSE', un), ('PREPAID_FREIGHT*', -un))
-post(Y, '환불', ('ADVANCE_RECEIVED*', 110000), ('RECEIVABLE', -110000)); post(Y, 'PG 수수료 취소', ('RECEIVABLE', -sum(rf)), ('PAYMENT_FEE', rf[0]), ('VAT_RECEIVABLE', rf[1])); post(Y, 'PG 입금', ('BANK_DEPOSIT', P2['입금']), ('RECEIVABLE', -P2['입금']))
+post(Y, '매입 확정', ('INVENTORY', buy2), ('VAT_RECEIVABLE', buy2 // 10), ('ACCOUNTS_PAYABLE', -buy2 - buy2 // 10)); post(Y, '운임 인식', ('FREIGHT_EXPENSE', un), ('PREPAID_EXPENSE', -un))
+post(Y, '환불', ('ADVANCE_RECEIVED', 110000), ('RECEIVABLE', -110000)); post(Y, 'PG 수수료 취소', ('RECEIVABLE', -sum(rf)), ('PAYMENT_FEE', rf[0]), ('VAT_RECEIVABLE', rf[1])); post(Y, 'PG 입금', ('BANK_DEPOSIT', P2['입금']), ('RECEIVABLE', -P2['입금']))
 E['PG 모자란 금액 2027-02-08'] = 110000 + sum(rf)
+owe = sum(ship) + cvat + late; post(Y, '택배사 지급 2-10 (1월 청구서와 12월 누락분)', ('OTHER_PAYABLE', owe), ('BANK_DEPOSIT', -owe))
 # 부가세 자료 1월: 증빙 발급일
 ev = {'카드전표': [card[1], card[2], card[3], -110000, card[4], card[5], -card[5], card[6], -back6], '증빙 없음(예치금 사용분)': [50000]}
 E['부가세 자료 1월'] = {k: dict(부가세=sum(map(vat, v)), 공급가액=sum(a - vat(a) for a in v)) for k, v in ev.items()} | {'국내 매입': dict(부가세=bvat, 공급가액=buy), '경비 매입(택배, PG)': dict(부가세=cvat + ALL['수수료부가세'], 공급가액=sum(ship) + ALL['수수료'])}
@@ -80,8 +81,8 @@ for ym, rows in J.items():
         for a, x in ls: d[a] += x; bal[a] += x
     D, K = sum(x for _, ls in rows for _, x in ls if x > 0), -sum(x for _, ls in rows for _, x in ls if x < 0); assert D == K
     E['전기'][ym] = dict(줄=[[n, [list(x) for x in ls if x[1]]] for n, ls in rows if any(x[1] for x in ls)], 차변합=D, 대변합=K)
-    E['월말 잔액'][ym] = {a: bal[a] for a in ('BANK_DEPOSIT', 'RECEIVABLE', 'INVENTORY', 'ADVANCE_RECEIVED*', 'DEPOSIT_LIABILITY', 'PREPAID_FREIGHT*', 'ACCOUNTS_PAYABLE', 'OTHER_PAYABLE*')}
-z = E['월말 잔액']; assert z['202701']['RECEIVABLE'] == P2['입금'] and z['202701']['ADVANCE_RECEIVED*'] == -card[4] and z['202701']['INVENTORY'] == sum(x['월말'][1] for x in C.values())
-assert z['202702']['RECEIVABLE'] == -E['PG 모자란 금액 2027-02-08'] and z['202702']['ADVANCE_RECEIVED*'] == 0 and z['202702']['PREPAID_FREIGHT*'] == 0 and z['202702']['INVENTORY'] == end2 + C['SO']['월말'][1]
+    E['월말 잔액'][ym] = {a: bal[a] for a in ('BANK_DEPOSIT', 'RECEIVABLE', 'INVENTORY', 'ADVANCE_RECEIVED', 'DEPOSIT_LIABILITY', 'PREPAID_EXPENSE', 'ACCOUNTS_PAYABLE', 'OTHER_PAYABLE')}
+z = E['월말 잔액']; assert z['202701']['RECEIVABLE'] == P2['입금'] and z['202701']['ADVANCE_RECEIVED'] == -card[4] and z['202701']['INVENTORY'] == sum(x['월말'][1] for x in C.values())
+assert z['202702']['RECEIVABLE'] == -E['PG 모자란 금액 2027-02-08'] and z['202702']['ADVANCE_RECEIVED'] == 0 and z['202702']['PREPAID_EXPENSE'] == 0 and z['202701']['OTHER_PAYABLE'] == -owe and z['202702']['OTHER_PAYABLE'] == 0 and z['202702']['INVENTORY'] == end2 + C['SO']['월말'][1]
 stat = 330000 - 33000 + 33000 + 110000 + card[4] + 99000; E['통계와의 차이'] = dict(통계=stat, 정산=m['순매출'], 차이=stat - m['순매출'], 까닭='주문 4 배송 완료 전', 설명_안됨=stat - m['순매출'] - 110000); assert E['통계와의 차이']['설명_안됨'] == 0
 json.dump(E, open(sys.argv[1], 'w', encoding='utf-8'), ensure_ascii=False, indent=1); print('맞음', E['월 매출 1월'], E['PG 지급'], z, E['부가세 차이'], E['PG 모자란 금액 2027-02-08'], {k: v['차변합'] for k, v in E['전기'].items()}, E['부가세 자료 1월'], E['품목 월 원가 1월'], E['품목 월 원가 2월 니트'], E['통계와의 차이'], E['주문6 상자의 운임'], ALL, sep='\n')
