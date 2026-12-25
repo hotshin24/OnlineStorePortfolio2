@@ -14,6 +14,7 @@ export const TODO_GROUPS: { name: string; items: { key: string; label: string; t
   { name: "주문", items: [
     { key: "PAYMENT_PENDING", label: "결제 대기", to: () => "/orders?status=PAYMENT_PENDING" },
     { key: "SUPPLY_OVERDUE", label: "공급 기한 지남", to: () => "/orders/supply-deadlines" },
+    { key: "TRANSFER_SHORTAGE", label: "부족 도착 확정", to: () => "/orders/transfer-shortages" },   // STB-109, IM-1598 A
     { key: "ORDER_SHIPPED", label: "배송 중", to: () => "/orders?status=SHIPPED" },
     { key: "RETURN_WAITING", label: "반품 도착 대기", to: () => "/returns" },   // 관리자 35 IM-958 A
   ] },
