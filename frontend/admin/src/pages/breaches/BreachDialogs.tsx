@@ -5,31 +5,118 @@ import { DialogActions, MemoField, SelectField } from "../../components/ui/Dialo
 import { errorText } from "../../lib/errors";
 import { daysAgo } from "../../lib/format";
 import { dt, fetchAccessLogs } from "../../lib/audit";
-import { downloadTargetTemplate, FREE_STEPS, INCIDENT_FIELDS, recordStep, registerBreach, requestNotice, sendNotice, type Incident } from "../../lib/breaches";
+import { assignResponsible, changeStatus, CONTENT_FIELDS, downloadTargetTemplate, fetchResponsibleAdmins, FREE_STEPS, LEAK_STATUS, NOTICE_KIND, recordStep, registerBreach, requestNotice, RIGHTS_EXAMPLE, sendNotice, updateContent, type BreachDetail, type Content, type LeakStatus, type NoticeKind, type Pending } from "../../lib/breaches";
+import { num } from "../../lib/format";
+import { useMe } from "../../lib/session";
 import { LoadingRow } from "../../components/ui/Loading";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
-// 유출 대응 처리 창 4개 (API IM-898 A·IM-899 A, 화면 IM-902 A·IM-903 B)
+// 유출 대응 처리 창 7개 (API IM-898 A·IM-899 A, 화면 IM-902 A·IM-903 B, STB-99 유출화면-1 A)
 const FORM = "breach-form";
 const today = () => daysAgo(0);
+/** 지금 시각을 datetime-local 값으로 (한국 시각) */
+const nowLocal = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 16);
+const EMPTY: Content = { leakedItems: "", leakedAtDesc: "", causeDesc: "", selfProtectionDesc: "", measuresDesc: "", remedyDesc: "", rightsDesc: "", contactDesc: "" };
+const filled = (c: Content) => Object.fromEntries(Object.entries(c).filter(([, v]) => v.trim() !== "")) as Partial<Content>;
+
+function ContentInputs({ v, onChange, rightsOptional }: { v: Content; onChange: (c: Content) => void; rightsOptional?: boolean }) {
+  return (
+    <>
+      <p className={form.small}>유출된 값 자체(이름, 전화번호 등)를 적지 마세요. 항목 이름만 적습니다. 모두 채워 통지가 알림톡 1,000자나 문자 2,000바이트를 넘으면 보낼 수 없습니다.</p>
+      {CONTENT_FIELDS.map(([k, n, max]) => {
+        const name = `${n} (${max}자${k === "rightsDesc" && rightsOptional ? ", 확정하기 전에는 비워도 됨" : ""})`;
+        return max <= 200
+          ? <label key={k} className={form.field}><span>{name}</span><input className={form.control} maxLength={max} value={v[k]} onChange={(e) => onChange({ ...v, [k]: e.target.value })} /></label>
+          : <MemoField key={k} label={name} value={v[k]} onChange={(x) => onChange({ ...v, [k]: x })} maxLength={max} />;
+      })}
+      <div className={styles.buttons}><button type="button" className={styles.toolSmall} onClick={() => onChange({ ...v, rightsDesc: RIGHTS_EXAMPLE })}>권리 안내 예시 넣기</button></div>
+    </>
+  );
+}
+
+function useResponsibles() {
+  const q = useQuery({ queryKey: ["breachResponsibles"], queryFn: fetchResponsibleAdmins });
+  return (q.data?.responsibleAdmins ?? []).map((a) => [String(a.adminUserId), a.adminNm] as [string, string]);
+}
 
 export function RegisterDialog({ onClose, onDone }: { onClose: () => void; onDone: (incidentNo: string) => void }) {
-  const [v, setV] = useState<Incident>({ detectedDt: today(), title: "", leakedItems: "", leakedAtDesc: "", causeDesc: "", measuresDesc: "", remedyDesc: "", contactDesc: "" });
-  const m = useMutation({ mutationFn: () => registerBreach(v), onSuccess: (r) => onDone(r.incidentNo) });
-  const ok = !!v.detectedDt && INCIDENT_FIELDS.every(([k]) => v[k].trim() !== "");
+  const { data: me } = useMe();
+  const admins = useResponsibles();
+  const [status, setStatus] = useState<LeakStatus | "">("");
+  const [detectedAt, setDetectedAt] = useState(nowLocal);
+  const [admin, setAdmin] = useState("");
+  const [title, setTitle] = useState("");
+  const [v, setV] = useState<Content>(EMPTY);
+  const mine = me && admins.some(([id]) => id === String(me.adminUserId)) ? String(me.adminUserId) : "";
+  const responsible = admin || mine;
+  const m = useMutation({
+    mutationFn: () => registerBreach({ detectedAt, leakStatus: status as LeakStatus, title, responsibleAdminUserId: responsible ? Number(responsible) : null, content: filled(v) }),
+    onSuccess: (r) => onDone(r.incidentNo),
+  });
+  const ok = !!status && !!detectedAt && !!title.trim() && CONTENT_FIELDS.every(([k]) => v[k].trim() !== "" || (k === "rightsDesc" && status === "SUSPECTED"));
   return (
     <Dialog title="유출 사고 등록" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={ok} okText="등록" onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
-        <p className={form.small}>이 내용이 회원에게 보내는 통지 본문이 됩니다(법 34조 1항 항목). 등록 뒤에는 고칠 수 없으니 확인하고 등록하세요.</p>
-        <label className={form.field}><span>인지 일자 (오늘이나 그 전)</span>
-          <input type="date" className={form.control} max={today()} value={v.detectedDt} onChange={(e) => setV({ ...v, detectedDt: e.target.value })} /></label>
-        {INCIDENT_FIELDS.map(([k, n, max]) => (
-          max <= 200
-            ? <label key={k} className={form.field}><span>{n} ({max}자)</span><input className={form.control} maxLength={max} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></label>
-            : <MemoField key={k} label={`${n} (${max}자)`} value={v[k]} onChange={(x) => setV({ ...v, [k]: x })} maxLength={max} />
-        ))}
+        <fieldset className={form.fieldset}>
+          <legend className={form.legend}>상태</legend>
+          {(["SUSPECTED", "CONFIRMED"] as const).map((k) => (
+            <label key={k} className={form.check}><input type="radio" name="leakStatus" checked={status === k} onChange={() => setStatus(k)} /><span>{LEAK_STATUS[k]} — {k === "SUSPECTED" ? "낯선 접속이 있었으나 아직 확인하지 못함" : "유출된 것을 확인함"}</span></label>
+          ))}
+        </fieldset>
+        <label className={form.field}><span>처음 안 때 (지금이나 그 전, 여기서부터 72시간을 셉니다)</span>
+          <input type="datetime-local" className={form.control} max={nowLocal()} value={detectedAt} onChange={(e) => setDetectedAt(e.target.value)} /></label>
+        <SelectField label="담당자" value={responsible} onChange={setAdmin} list={admins} empty="등록한 관리자" />
+        <label className={form.field}><span>사고 제목 (100자)</span><input className={form.control} maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        <ContentInputs v={v} onChange={setV} rightsOptional={status !== "CONFIRMED"} />
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+      </form>
+    </Dialog>
+  );
+}
+
+export function ContentDialog({ d, onClose, onDone }: { d: BreachDetail; onClose: () => void; onDone: (t: string) => void }) {
+  const [v, setV] = useState<Content>({ ...EMPTY, ...d.content });
+  const changed = Object.fromEntries(CONTENT_FIELDS.filter(([k]) => v[k].trim() !== "" && v[k].trim() !== (d.content[k] ?? "")).map(([k]) => [k, v[k]])) as Partial<Content>;
+  const emptied = CONTENT_FIELDS.some(([k]) => !!d.content[k] && v[k].trim() === "");
+  const m = useMutation({ mutationFn: () => updateContent(d.incidentNo, changed), onSuccess: () => onDone("통지 내용을 고쳤습니다. 대상을 올려 두었으면 다시 올려 주세요.") });
+  return (
+    <Dialog title="통지 내용 고치기" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={Object.keys(changed).length > 0 && !emptied} okText="고치기" onCancel={onClose} formId={FORM} />}>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+        <p>이미 보낸 통지는 바뀌지 않습니다. 다음에 보내는 통지부터 이 내용을 씁니다.</p>
+        <ContentInputs v={v} onChange={setV} rightsOptional={d.leakStatus === "SUSPECTED"} />
+        {emptied && <p className={form.alert} role="note">적혀 있던 항목은 비울 수 없습니다.</p>}
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+      </form>
+    </Dialog>
+  );
+}
+
+export function StatusDialog({ incidentNo, to, onClose, onDone }: { incidentNo: string; to: "CONFIRMED" | "NOT_LEAKED"; onClose: () => void; onDone: (t: string) => void }) {
+  const [memo, setMemo] = useState("");
+  const m = useMutation({ mutationFn: () => changeStatus(incidentNo, to, memo.trim()), onSuccess: () => onDone(`${LEAK_STATUS[to]}으로 바꿨습니다.`) });
+  const text = to === "CONFIRMED" ? "유출로 확정" : "유출 아님으로 확인";
+  return (
+    <Dialog title={text} open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={memo.trim() !== ""} okText={text} onCancel={onClose} formId={FORM} />}>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+        <p>{to === "CONFIRMED" ? "확정하면 확정 통지를 72시간 안에 보내야 합니다. 의심으로 되돌릴 수 없습니다." : "의심 통지를 받은 회원에게 유출 아님 통지를 바로 보내야 합니다. 의심으로 되돌릴 수 없습니다."}</p>
+        <MemoField label="판단 근거 (1~1000자)" value={memo} onChange={setMemo} maxLength={1000} />
+        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+      </form>
+    </Dialog>
+  );
+}
+
+export function AssignDialog({ d, onClose, onDone }: { d: BreachDetail; onClose: () => void; onDone: (t: string) => void }) {
+  const admins = useResponsibles();
+  const [id, setId] = useState("");
+  const m = useMutation({ mutationFn: () => assignResponsible(d.incidentNo, Number(id)), onSuccess: () => onDone("담당자를 바꿨습니다.") });
+  return (
+    <Dialog title="담당자 바꾸기" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={!!id} okText="바꾸기" onCancel={onClose} formId={FORM} />}>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+        <p>지금 담당자: {d.responsibleAdminNm ?? "-"}</p>
+        <SelectField label="새 담당자" value={id} onChange={setId} list={admins.filter(([x]) => x !== String(d.responsibleAdminUserId))} empty="고르세요" />
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
       </form>
     </Dialog>
@@ -37,22 +124,37 @@ export function RegisterDialog({ onClose, onDone }: { onClose: () => void; onDon
 }
 
 /** 통지 대상: 회원번호 엑셀과 다운로드 접속 기록(최근 3개월, 성공, 대상 회원 있음)을 골라 함께 (IM-903 B) */
-export function TargetDialog({ incidentNo, onClose, onDone }: { incidentNo: string; onClose: () => void; onDone: (t: string) => void }) {
+export function TargetDialog({ d, onClose, onDone }: { d: BreachDetail; onClose: () => void; onDone: (t: string) => void }) {
+  // 확정된 사고에서는 확정 통지를 먼저 고른다
+  const [kind, setKind] = useState<NoticeKind>(d.allowedKinds.includes("CONFIRMED") ? "CONFIRMED" : d.allowedKinds[0]);
+  const auto = kind === "ADDITIONAL" || kind === "NOT_LEAKED";
+  const [includeSuspected, setIncludeSuspected] = useState(false);
+  const [allConfirmedSent, setAllConfirmedSent] = useState(false);
+  const [noticeDesc, setNoticeDesc] = useState("");
+  const needAffirm = kind === "NOT_LEAKED" && d.leakStatus === "CONFIRMED";
+  const canInclude = kind === "CONFIRMED" && d.notices.some((n) => n.kind === "SUSPECTED");
   const [file, setFile] = useState<File | null>(null);
   const [ids, setIds] = useState<number[]>([]);
   const logs = useQuery({
+    enabled: !auto,
     queryKey: ["breachDownloadLogs"],
     queryFn: () => fetchAccessLogs(new URLSearchParams({ from: daysAgo(90), to: today(), accessTypeCd: "DOWNLOAD", resultCd: "SUCCESS", size: "100" })),
   });
   const rows = (logs.data?.page.items ?? []).filter((r) => Number(r.subjectCnt ?? 0) > 0);
   const tpl = useMutation({ mutationFn: downloadTargetTemplate });
   const m = useMutation({
-    mutationFn: () => requestNotice(incidentNo, file, ids),
-    onSuccess: (r) => onDone(`통지 대상 ${r.targetCnt.toLocaleString()}명을 올렸습니다.${r.unknownMemberNos.length ? ` 없는 회원번호 ${r.unknownMemberNos.length}개는 뺐습니다.` : ""} 다른 최고 관리자가 확인하고 보냅니다.`),
+    mutationFn: () => requestNotice(d.incidentNo, { kind, file: auto ? null : file, accessLogIds: auto ? [] : ids, includeSuspected: canInclude && includeSuspected, noticeDesc: auto ? noticeDesc : "", allConfirmedSent: needAffirm && allConfirmedSent }),
+    onSuccess: (r) => onDone(`${NOTICE_KIND[kind]} 대상 ${num(r.targetCnt)}명을 올렸습니다.${r.alreadyNotifiedCnt ? ` 이미 보낸 ${num(r.alreadyNotifiedCnt)}명은 뺐습니다.` : ""}${r.unreachableCnt ? ` 연락할 수 없는 회원이 ${num(r.unreachableCnt)}명 있습니다.` : ""}${r.unknownMemberNos.length ? ` 없는 회원번호 ${r.unknownMemberNos.length}개는 뺐습니다.` : ""} 다른 최고 관리자가 확인하고 보냅니다.`),
   });
   return (
-    <Dialog title="통지 대상 올리기" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={!!file || ids.length > 0} okText="올리기" onCancel={onClose} formId={FORM} />}>
+    <Dialog title="통지 대상 올리기" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={auto ? noticeDesc.trim() !== "" && (!needAffirm || allConfirmedSent) : !!file || ids.length > 0 || (canInclude && includeSuspected)} okText="올리기" onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+        <SelectField label="통지 종류" value={kind} onChange={(k) => setKind(k as NoticeKind)} list={d.allowedKinds.map((k) => [k, NOTICE_KIND[k]] as [string, string])} />
+        {kind === "ADDITIONAL" && <><p>확정 통지를 받은 회원 모두에게 보냅니다.</p><MemoField label="추가로 확인된 내용 (1~1000자)" value={noticeDesc} onChange={setNoticeDesc} maxLength={1000} /></>}
+        {kind === "NOT_LEAKED" && <><p>의심 통지를 받고 확정 통지를 받지 않은 회원에게 보냅니다. 지금 {num(d.awaitingResultCnt)}명이고, 확정 대상으로 올린 적이 있는 회원은 서버가 뺍니다.</p><MemoField label="유출이 아니라고 확인한 결과 (1~1000자)" value={noticeDesc} onChange={setNoticeDesc} maxLength={1000} /></>}
+        {needAffirm && <label className={form.check}><input type="checkbox" checked={allConfirmedSent} onChange={(e) => setAllConfirmedSent(e.target.checked)} /><span>유출된 회원에게 확정 통지를 모두 보냈습니다. 남은 회원의 개인정보는 유출되지 않았습니다.</span></label>}
+        {canInclude && <label className={form.check}><input type="checkbox" checked={includeSuspected} onChange={(e) => setIncludeSuspected(e.target.checked)} /><span>의심 통지를 받은 회원을 모두 넣기</span></label>}
+        {!auto && <>
         <p className={form.small}>회원번호 엑셀과 유출된 다운로드 기록을 합쳐 대상으로 씁니다(중복은 한 번). 다시 올리면 마지막에 올린 대상이 쓰입니다. 최대 100,000명.</p>
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>회원번호 엑셀 (선택)</legend>
@@ -85,18 +187,21 @@ export function TargetDialog({ incidentNo, onClose, onDone }: { incidentNo: stri
           </div>
           <p className={form.small}>이 목록을 여는 것도 개인정보 접속 기록 조회로 남습니다.</p>
         </fieldset>
+        </>}
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
       </form>
     </Dialog>
   );
 }
 
-export function SendDialog({ incidentNo, targetCnt, onClose, onDone }: { incidentNo: string; targetCnt: number; onClose: () => void; onDone: (t: string) => void }) {
-  const m = useMutation({ mutationFn: () => sendNotice(incidentNo, targetCnt), onSuccess: (r) => onDone(`${r.requestedCnt.toLocaleString()}명에게 유출 통지 발송을 요청했습니다. 결과는 알림 발송 메뉴에서 봅니다.`) });
+export function SendDialog({ d, pending, onClose, onDone, onStale }: { d: BreachDetail; pending: Pending; onClose: () => void; onDone: (t: string) => void; onStale: () => void }) {
+  const kind = NOTICE_KIND[pending.kind];
+  const m = useMutation({ mutationFn: () => sendNotice(d.incidentNo, pending), onSuccess: (r) => onDone(`${kind} ${num(r.requestedCnt)}명에게 발송을 요청했습니다. 결과는 아래 보낸 통지에 보입니다.`), onError: onStale });
   return (
-    <Dialog title="유출 통지 보내기" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok okText={`${targetCnt.toLocaleString()}명에게 보내기`} onCancel={onClose} formId={FORM} />}>
+    <Dialog title="통지 보내기" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok okText={`${num(pending.targetCnt)}명에게 보내기`} onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
-        <p>대상 {targetCnt.toLocaleString()}명에게 사고 내용 7항목으로 통지를 보냅니다. 보낸 뒤에는 되돌릴 수 없고, 이 사고에 대상을 더 올릴 수 없습니다.</p>
+        <p><b>{kind}</b>를 {num(pending.targetCnt)}명에게 보냅니다. 보낸 뒤에는 되돌릴 수 없습니다.</p>
+        {pending.kind === "NOT_LEAKED" && <p className={form.alert} role="note">이 회원들은 "유출되지 않았습니다"라는 말을 받습니다. 유출된 회원이 섞이지 않았는지 다시 확인해 주세요.</p>}
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
       </form>
     </Dialog>
@@ -111,7 +216,8 @@ export function StepDialog({ incidentNo, onClose, onDone }: { incidentNo: string
     <Dialog title="단계 기록" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={!!step && memo.trim() !== ""} okText="기록" onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <SelectField label="단계" value={step} onChange={setStep} list={FREE_STEPS} empty="고르세요" />
-        <MemoField label="내용 (1~1000자, 게시 주소·신고 기관·접수 번호 등)" value={memo} onChange={setMemo} maxLength={1000} />
+        {step === "CLOSED" && <p className={form.alert} role="note">종결하면 이 사고에는 더 기록하거나 보낼 수 없습니다.</p>}
+        <MemoField label="내용 (1~1000자, 게시 주소·신고 기관·접수 번호·늦은 까닭 등)" value={memo} onChange={setMemo} maxLength={1000} />
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
       </form>
     </Dialog>
