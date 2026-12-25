@@ -87,6 +87,24 @@ final class MeetingConflicts {
         return List.copyOf(l);
     }
 
+    static List<AiAnswer.Discount> discounts(List<Seen> seen, String no) { return requests(seen).getOrDefault(no, List.of()).stream().map(Request::value).toList(); }
+
+    static List<AiAnswer.Rank> rankOf(List<Seen> seen, String no) { return ranks(seen).getOrDefault(no, List.of()).stream().map(Rank::value).distinct().toList(); }
+
+    /** 이 요청에 든 상품 */
+    static List<String> stylesOf(List<Seen> seen, java.util.Collection<String> requestNos) { return requests(seen).entrySet().stream().filter(e -> e.getValue().stream().anyMatch(r -> requestNos.contains(r.no()))).map(Map.Entry::getKey).toList(); }
+
+    /** 다 읽은 재고의 마지막 조회: 적은 옵션 셋과 모든 옵션의 합계. 다 읽지 못했거나 읽지 못한 수량이 있으면 null */
+    static Stock stock(List<Seen> seen, String no) {
+        Seen last = of(seen, "stock_search").stream().filter(s -> s.complete() && s.rows().stream().anyMatch(r -> no.equals(r.get("styleNo")))).reduce((a, b) -> a.at() != null && b.at() != null && a.at().isAfter(b.at()) ? a : b).orElse(null);
+        if (last == null) return null;
+        List<Map<String, Object>> mine = last.rows().stream().filter(r -> no.equals(r.get("styleNo"))).toList();
+        if (mine.stream().anyMatch(r -> r.get("orderableQty") == null)) return null;
+        Map<Sku, Long> qty = new LinkedHashMap<>();
+        for (Map<String, Object> r : mine) qty.merge(new Sku(no, Objects.toString(r.get("color"), ""), Objects.toString(r.get("size"), "")), num(r.get("orderableQty")), Long::sum);
+        return new Stock(qty.entrySet().stream().sorted(Map.Entry.comparingByValue()).limit(3).map(e -> new Option(e.getKey().color(), e.getKey().size(), e.getValue())).toList(), qty.values().stream().mapToLong(Long::longValue).sum(), qty.size(), at(last));
+    }
+
     /** 조회한 기간마다의 상품 순위, 앞의 다섯 줄 */
     static List<AiAnswer.Ranking> rankings(List<Seen> seen) {
         return of(seen, "product_stat").stream().filter(s -> s.rows().stream().anyMatch(r -> r.get("styleNo") != null && r.get("rank") != null)).map(s -> new AiAnswer.Ranking(from(s), to(s), at(s), s.rows().stream().filter(r -> r.get("styleNo") != null && r.get("rank") != null)

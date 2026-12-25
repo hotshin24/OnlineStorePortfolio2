@@ -356,7 +356,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending())), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending())), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
@@ -471,6 +471,9 @@ public class AiRunService {
             b.append(AiAsked.read(cipher.decryptToString(r.questionEnc)).text()).append('\n').append(AiRunStore.JSON.readTree(cipher.decryptToString(r.answerEnc)).path("text").asString("")).append('\n');
         return b.toString();
     }
+
+    /** 지금도 볼 수 있는 앞 회차의 값. 없으면 null */
+    private JsonNode previousMeeting(List<Run> before) { return before.isEmpty() ? null : AiRunStore.JSON.readTree(cipher.decryptToString(before.getFirst().answerEnc)).path("meeting"); }
 
     /** 회의실의 다음 회차에 넘기는 것: 앞 회차가 찾은 품번과 조회한 값뿐이다. 글은 넘기지 않는다 (회의글-1 A) */
     static String confirmed(JsonNode answer) {
