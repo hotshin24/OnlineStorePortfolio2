@@ -230,7 +230,7 @@ _apply(X, 32, 'PM-157 A, PM-168 A, PM-169 A, PM-174 A', [
  ('식별', [('DISCOUNT_POLICY_APPROVAL_HIST_ID', '결재 이력 고유 식별 번호', 'Discount Policy Approval History Unique Identifier', ID, 'N', '', 'PK', ''), fk('DISCOUNT_POLICY_ID', '할인 정책 식별 번호', 'Discount Policy Identifier', P),
          qty('APPROVAL_ROUND_SN', '결재 회차', 'Approval Round Sequence', '정책 안에서 1부터.', df='', ck='CK (1 이상)')]),
  ('요청', [cd('APPROVAL_REQUEST_TYPE_CD', '결재 요청 유형 코드', 'Approval Request Type Code', desc='최초 시작, 시작 전 변경, 시작 뒤 변경.'), cd('APPROVAL_STATUS_CD', '결재 상태 코드', 'Approval Status Code', desc='대기, 승인, 반려, 요청 회수. 대기는 정책마다 하나 (함수 UK).'),
-         cd('APPROVAL_TRIGGER_CD', '결재 필요 사유 코드', 'Approval Trigger Code', desc='할인율 초과, 비용 초과, 비용 계산 불가, 할인율·비용 초과, 할인율 초과·비용 계산 불가.', ck='CK (값 목록), CK (테이블 수준)'),
+         cd('APPROVAL_TRIGGER_CD', '결재 필요 사유 코드', 'Approval Trigger Code', n=50, desc='할인율 초과, 비용 초과, 비용 계산 불가, 할인율·비용 초과, 할인율 초과·비용 계산 불가.', ck='CK (값 목록), CK (테이블 수준)'),
          fk('REQUESTED_BY_ADMIN_USER_ID', '요청 관리자 식별 번호', 'Requested By Administrator Identifier', 'SYS_ADMIN_USER'), ts('REQUESTED_AT', '요청 일시', 'Requested At', '', null='N'), _tx('REQUEST_REASON_DESC', '요청 사유', 'Request Reason Description', 334, '', 'N'),
          _rv('REQUESTED_POLICY_ROW_VER', '요청 당시 정책 행 버전', 'Requested Policy Row Version', '요청하면서 올린 뒤의 값. 정책이 이 값일 때만 결정할 수 있다.', d='')]),
  ('요청 내용', [('DISCOUNT_RT', '할인율' + _RQ, 'Discount Rate at Request', 'DECIMAL(4,1)', 'Y', '', '', ''), amt('DISCOUNT_AMT', '할인 금액' + _RQ, 'Discount Amount at Request', '', 'Y', '', ''), amt('MAX_DISCOUNT_AMT', '최대 할인 금액' + _RQ, 'Maximum Discount Amount at Request', '', 'Y', '', ''), amt('BUDGET_AMT', '예산 금액' + _RQ, 'Budget Amount at Request', '', 'Y', '', ''),
@@ -425,3 +425,11 @@ if P2_NEW_NAMES:
     for _t in T: _t.pop('cols0', None); _t.update(_rn(dict(_t)))
     P2_SQL = _rn(P2_SQL); CODES = _rn(CODES)
 for _t in T: _t.pop('cols0', None)
+
+# 코드 값이 칸보다 길면 저장할 때 1406으로 거절된다 (2026-12-25 결재 필요 사유 33자가 30자 칸에 있던 것을 23번이 찾음)
+for _t in T:
+    for _, _cs in _t['cols']:
+        for _c in _cs:
+            if _c[3].startswith('VARCHAR(') and _c[0] in CODES:
+                _long = [v[0] for v in CODES[_c[0]] if len(v[0]) > int(_c[3][8:-1])]
+                assert not _long, (_t['t'], _c[0], _c[3], _long)
