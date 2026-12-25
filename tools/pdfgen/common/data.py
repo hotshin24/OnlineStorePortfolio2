@@ -243,8 +243,6 @@ POLICY_GROUPS = [
   _p('POINT_RESTORE_GRACE_DAYS', '복원 적립금 유예 기한', 'Restored Point Grace Days', '30', 'DAY', ['PAY_POINT_LEDGER'], '12-3 A', '원본의 "기본 30일"', ex=True),
   _p('LEDGER_RETENTION', '적립금·예치금 원장 보관 기간', 'Point and Deposit Ledger Retention', '5', 'YEAR', ['PAY_POINT_LEDGER', 'PAY_DEPOSIT_LEDGER'], '12-4 A'),
   _p('PAYOUT_TRANSFER_RETRY_MAX', '예치금 출금 이체 재시도 횟수', 'Deposit Withdrawal Transfer Retry Max', '', 'COUNT', ['PAY_DEPOSIT_PAYOUT_REQUEST'], 'PYC-95 A'),
-  _p('ADMIN_GRANT_APPROVAL_LIMIT_AMT', '적립금 관리자 지급의 승인 기준 금액', 'Administrator Point Grant Approval Limit', '50000', 'KRW', ['PAY_POINT_LEDGER'], 'PYC-230 A', '이번 금액과 최근 기간 동안 승인 없이 준 금액의 합계가 이 값을 넘으면 다른 관리자의 승인. 예치금은 금액과 무관하게 언제나 승인(AD-60)'),
-  _p('ADMIN_GRANT_SUM_DAYS', '적립금 관리자 지급을 합하는 기간', 'Administrator Point Grant Sum Period', '30', 'DAY', ['PAY_POINT_LEDGER'], 'PYC-230 A', '회원으로 합한다. 합쳐진 계정에서 준 금액도 넣는다'),
   _p('PG_API_LOG_RETENTION', 'PG 호출 로그 보관 기간', 'PG API Log Retention', '12', 'MONTH', ['PAY_PG_API_LOG'], '11-2 A'),
   _p('WEBHOOK_INBOX_RETENTION_PERIOD', '웹훅 수신함 보관 기간', 'Webhook Inbox Retention', '12', 'MONTH', ['PAY_PG_WEBHOOK_INBOX'], '11-2 A, PYC-152 A', '처리가 끝난 행만'),
   _p('WEBHOOK_RETRY_MAX', '웹훅 처리 재시도 최대 횟수', 'Webhook Retry Max', '5', 'COUNT', ['PAY_PG_WEBHOOK_INBOX'], 'PYC-130 A', '처리에 실패한 웹훅 수신 행을 다시 처리하는 최대 횟수. 넘으면 운영 검토로 넘긴다 (구현 IM-77 A, CM-54 A)', ex=True),
@@ -259,6 +257,8 @@ POLICY_GROUPS = [
      '결과 불명 승인·취소, 웹훅 미처리, 환불 재시도 대기 행이 이 시간보다 오래되면 밀림으로 셈. 감시 작업 `PAY_MONITOR`(배치 BT-55 A)'),
   _p('MONITOR_BACKLOG_COUNT', '결제 감시 밀림 알림 건수', 'Payment Monitor Backlog Count', '5', 'COUNT', ['PAY_PAYMENT'], 'PYC-217 A',
      '항목마다 밀린 행이 이 수 이상이면 결제 담당 관리자에게 `PAY_MONITOR_ALERT`'),
+  _p('ADMIN_GRANT_APPROVAL_LIMIT_AMT', '적립금 관리자 지급의 승인 기준 금액', 'Administrator Point Grant Approval Limit', '50000', 'KRW', ['PAY_POINT_LEDGER'], 'PYC-230 A', '이번 금액과 최근 기간 동안 승인 없이 준 금액의 합계가 이 값을 넘으면 다른 관리자의 승인. 예치금은 금액과 무관하게 언제나 승인(AD-60)'),
+  _p('ADMIN_GRANT_SUM_DAYS', '적립금 관리자 지급을 합하는 기간', 'Administrator Point Grant Sum Period', '30', 'DAY', ['PAY_POINT_LEDGER'], 'PYC-230 A', '회원으로 합한다. 합쳐진 계정에서 준 금액도 넣는다'),
  ]),
  ('DELIVERY_POLICY', '배송 정책 기준값', 'Delivery Policy Threshold', 'DLV', [
   _p('SHIP_CUTOFF_TIME', '당일 출고 마감 시각', 'Same-Day Shipping Cutoff Time', '14:00', 'TIME_OF_DAY', ['DLV_SHIPMENT_REQUEST'], '세부 1-10, DC-49 A, WC-4 A, CM-46 A', '창고 행에 두지 않음 (WC-4 A). [확인 필요: 택배사 계약 집화 시각]'),
