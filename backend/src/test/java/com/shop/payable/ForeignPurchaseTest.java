@@ -6,6 +6,8 @@ import com.shop.importing.service.CargoShipmentService.Item;
 import com.shop.importing.service.CargoShipmentService.QtyFix;
 import com.shop.importing.service.ExchangeRateService;
 import com.shop.importing.service.LandedCostChargeService;
+import com.shop.payable.service.SupplierPaymentService.Evidence;
+import com.shop.payable.service.SupplierPaymentService.PaymentForm;
 import com.shop.production.service.ProductionPlanService;
 import com.shop.production.service.ProductionPlanService.PlanForm;
 import com.shop.sourcing.service.PurchaseOrderService.LineForm;
@@ -32,6 +34,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
     @Autowired CargoShipmentService cargo;
     @Autowired ProductionPlanService plans;
     @Autowired LandedCostChargeService charges;
+    @Autowired com.shop.payable.service.PurchaseLedgerService ledgerService;
 
     @Test
     @DisplayName("FOB: 출항 때 그날 환율로 한 번만 매입이 확정되고 입고 때는 원가만 생긴다. 출항일과 수량을 고치면 앞 확정을 그대로 뒤집고 다시 적는다. 고시를 고쳐도 확정한 값은 그대로다")
@@ -51,7 +54,6 @@ class ForeignPurchaseTest extends PayableTestSupport {
         long fixed = as(CLERK, () -> rates.correct(rate, new BigDecimal("1410"), LocalDate.of(2026, 12, 4), "고시를 잘못 봄"));
         as(OTHER, () -> { rates.verify(OTHER, fixed); return null; });
         assertThat(ledger(sp).getLast()).isEqualTo("CONFIRM 50 625.0000 1385.000000 865625");
-        code(CLERK, () -> payments.create(form(sp, 865_625, ledgers(sp))), ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 외화 지급은 아직 열지 않음
         assertThat(rc).isNotNull();
     }
 
@@ -118,7 +120,52 @@ class ForeignPurchaseTest extends PayableTestSupport {
         assertThat(jdbc.queryForObject("SELECT SUM(LANDED_COST_AMT) FROM SCM_RECEIPT_COST WHERE CARGO_SHIPMENT_ITEM_ID = ?", BigDecimal.class, item)).isEqualByComparingTo("100001");
     }
 
+    @Test
+    @DisplayName("외화 지급 (WC-439 A): 계약이 선적 기준이면 도착 전에도 750달러를 치른다. 인보이스에는 세액이 없고, 완료에는 은행에서 나간 실제 원화가 있어야 하며, 돌아오면 비운다")
+    void payOnShipment() {
+        long sp = overseas("FOB");
+        rate("USD", LocalDate.of(2026, 12, 4), "1400");
+        String no = order(sp, "FOB");
+        as(CLERK, () -> cargo.register(bl(plan(no), 60)));
+        var q = as(CLERK, () -> payments.quote(usd(sp, "0", ledgers(sp)), null));
+        assertThat(List.of(q.currencyCd(), q.paymentAmt().stripTrailingZeros().toPlainString(), q.suggestedVatAmt().toPlainString(), q.ledgerTotalKrwAmt().toPlainString())).containsExactly("USD", "750", "0", "1050000");
+        String p = as(CLERK, () -> payments.create(usd(sp, "750", ledgers(sp))));
+        code(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("INVOICE_EXEMPT", "INV-1", NOW.toLocalDate(), BigDecimal.ZERO, null)); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);
+        as(CLERK, () -> { payments.confirmBySupplier(p, ver(p), new Evidence("FOREIGN_INVOICE", "HCM/2026-1", NOW.toLocalDate(), null, null)); payments.request(CLERK, p, ver(p)); return null; });
+        as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); payments.startTransfer(BOSS, p, ver(p)); return null; });
+        code(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF, null); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 실제로 나간 원화가 없음
+        as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF, dec(1_053_750)); return null; });
+        assertThat(num(detail(p, BOSS), "paymentKrwAmt")).isEqualTo(1_053_750);
+        as(BOSS, () -> { payments.fail(BOSS, p, ver(p), "은행이 돌려보냄", true); return null; });
+        assertThat(detail(p, BOSS).get("paymentKrwAmt")).isNull();
+    }
+
+    @Test
+    @DisplayName("계약이 선적 기준이 아니면 출항만으로는 치르지 못하고 검수한 40장만 나눠 치른다. 나눈 두 줄의 외화와 원화 합은 처음과 같다. 원화 대금과 섞지 못한다")
+    void payAfterInspection() {
+        long sp = overseas("FOB");
+        rate("USD", LocalDate.of(2026, 12, 4), "1385.37");
+        String no = order(sp, "FOB");
+        jdbc.update("UPDATE SCM_PURCHASE_ORDER SET PAYMENT_TERM_CD = 'RECEIPT_BASED' WHERE PURCHASE_ORDER_NO = ?", no);
+        as(CLERK, () -> cargo.register(bl(plan(no), 60)));
+        long g = ledgers(sp).getFirst();
+        code(CLERK, () -> payments.create(usd(sp, "750", List.of(g))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        inspect(receive(no, 40), no, 40);
+        code(CLERK, () -> payments.create(usd(sp, "750", List.of(g))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        List<Long> part = as(CLERK, () -> ledgerService.split(g, 40));
+        String p = as(CLERK, () -> payments.create(usd(sp, "500", part)));
+        assertThat(num(detail(p, CLERK), "ledgerTotalKrwAmt")).isEqualTo(692_685);   // 500 x 1385.37
+        assertThat(jdbc.queryForObject("SELECT SUM(KRW_AMT) FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ?", BigDecimal.class, sp)).as("750 x 1385.37 = 1,039,027.5").isEqualByComparingTo("1039028");
+        long rest = jdbc.queryForObject("SELECT PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ? AND SUPPLIER_PAYMENT_ID IS NULL", Long.class, sp);
+        code(CLERK, () -> payments.create(usd(sp, "250", List.of(rest))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        inspect(receive(no, 20), no, 20);
+        as(CLERK, () -> payments.create(usd(sp, "250", List.of(rest))));
+        assertThat(((List<?>) queries.payable(sp).get("ledgers"))).isEmpty();
+    }
+
     // ---------------------------------------------------------------- 도우미
+
+    private PaymentForm usd(long sp, String amt, List<Long> ids) { return new PaymentForm(sp, "BALANCE", LocalDate.of(2027, 1, 5), ids, new BigDecimal(amt)); }
 
     private long broker() {
         jdbc.update("INSERT INTO SYS_EXTERNAL_VENDOR (VENDOR_CD, VENDOR_NM, VENDOR_TYPE_CD, USE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, '관세사', 'CUSTOMS_BROKER', 'Y', 'SYSTEM', 'test')", "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());

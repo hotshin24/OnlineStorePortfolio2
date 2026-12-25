@@ -57,7 +57,7 @@ public interface PayableMapper {
     Long findPaymentId(@Param("paymentNo") String paymentNo);
 
     /** 같은 세금계산서를 쓴, 취소하지 않은 다른 지급 */
-    String findPaymentNoOfEvidence(@Param("evidenceNo") String evidenceNo, @Param("exceptId") long exceptId);
+    String findPaymentNoOfEvidence(@Param("evidenceNo") String evidenceNo, @Param("exceptId") long exceptId, @Param("supplierId") Long supplierId);
 
     Map<String, Object> findPayment(@Param("paymentId") long paymentId);
 
@@ -83,4 +83,13 @@ public interface PayableMapper {
     record PaymentFilter(String no, Long supplierId, String status, LocalDate from, LocalDate to, Long approver, LocalDate dueBy) {}
 
     String findAdminNm(@Param("adminUserId") long adminUserId);
+
+    /** 선적으로 산 대금(FOB·CIF)의 선적 상품마다. findDeliveries와 같은 칸에 PAY_ON_SHIPMENT_YN */
+    List<Map<String, Object>> findShipmentDeliveries(@Param("ids") Collection<Long> ledgerIds);
+
+    default List<Map<String, Object>> deliveriesOf(Collection<Long> ledgerIds) {
+        List<Map<String, Object>> all = new java.util.ArrayList<>(findDeliveries(ledgerIds));
+        all.addAll(findShipmentDeliveries(ledgerIds));
+        return all;
+    }
 }

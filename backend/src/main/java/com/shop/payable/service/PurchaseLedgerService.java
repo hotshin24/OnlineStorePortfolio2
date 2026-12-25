@@ -156,31 +156,42 @@ public class PurchaseLedgerService {
     @Transactional
     public List<Long> split(long purchaseLedgerId, int qty) {
         List<PurchaseLedgerRow> found = rows.lockPurchaseLedgers(List.of(purchaseLedgerId));
-        if (found.isEmpty() || !"CONFIRM".equals(found.getFirst().purchaseLedgerEventCd) || found.getFirst().receiptLineId == null) throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "나눌 수 있는 대금이 아닙니다.");
+        if (found.isEmpty() || !"CONFIRM".equals(found.getFirst().purchaseLedgerEventCd) || (found.getFirst().receiptLineId == null) == (found.getFirst().cargoShipmentItemId == null)) throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "나눌 수 있는 대금이 아닙니다.");
         PurchaseLedgerRow o = found.getFirst();
         if (o.supplierPaymentId != null) throw blocked("이미 지급에 담긴 대금입니다.", List.of(o.purchaseLedgerId));
-        if (!mapper.findLiveConfirmIdsOfLine(o.receiptLineId).contains(o.purchaseLedgerId)) throw blocked("이미 나눴거나 정정된 대금입니다. 목록을 다시 열어 주세요.", List.of(o.purchaseLedgerId));
+        if (!(o.receiptLineId != null ? mapper.findLiveConfirmIdsOfLine(o.receiptLineId) : mapper.findLiveConfirmIdsOfShipmentItem(o.cargoShipmentItemId)).contains(o.purchaseLedgerId)) throw blocked("이미 나눴거나 정정된 대금입니다. 목록을 다시 열어 주세요.", List.of(o.purchaseLedgerId));
         BigDecimal part = BigDecimal.valueOf(qty), rest = o.ledgerQty.subtract(part);
-        if (!"KRW".equals(o.currencyCd)) throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "지금은 원화 대금만 나눌 수 있습니다.");   // 외화는 처음 금액의 누계로 나눠야 해서 외화 원장과 함께 연다
         if (qty < 1 || rest.signum() <= 0) throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "나눌 수량은 1장 이상이고 전체 " + o.ledgerQty.stripTrailingZeros().toPlainString() + "장보다 적어야 합니다.");
-        BigDecimal amt = o.krwAmt.multiply(part).divide(o.ledgerQty, 0, RoundingMode.HALF_UP);
-        long back = reverse(o, o.occurredAt), first = piece(o, 1, part, amt);
-        piece(o, 2, rest, o.krwAmt.subtract(amt));
+        BigDecimal amt = o.foreignAmt.multiply(part).divide(o.ledgerQty, ExchangeRateService.digits(o.currencyCd), RoundingMode.HALF_UP);
+        BigDecimal krw = o.exchangeRateVal == null ? amt : splitKrw(o.foreignAmt, o.krwAmt, o.exchangeRateVal, amt);
+        long back = reverse(o, o.occurredAt), first = piece(o, 1, part, amt, krw);
+        piece(o, 2, rest, o.foreignAmt.subtract(amt), o.krwAmt.subtract(krw));
         requirePayable(List.of(o.purchaseLedgerId, back, first));   // 담을 수 있는 수량보다 많이 나누면 모두 되돌린다
         return List.of(o.purchaseLedgerId, back, first);
     }
 
-    private long piece(PurchaseLedgerRow o, int sn, BigDecimal qty, BigDecimal amt) {
+    /**
+     * 나눈 앞쪽의 원화. 두 조각 모두 외화 x 환율과 1원 넘게 다르지 않게 원래 행의 끝수 차이를 반씩 나눈다. 나머지는 원래 원화에서 빼므로 합은 1원도 달라지지 않는다.
+     * 원래 행의 차이가 1원 안이면 몇 번을 더 나눠도 지켜진다
+     */
+    static BigDecimal splitKrw(BigDecimal foreign, BigDecimal krw, BigDecimal rate, BigDecimal part) {
+        BigDecimal off = krw.subtract(foreign.multiply(rate));
+        return part.multiply(rate).add(off.divide(BigDecimal.valueOf(2))).setScale(0, RoundingMode.HALF_UP);
+    }
+
+    private long piece(PurchaseLedgerRow o, int sn, BigDecimal qty, BigDecimal amt, BigDecimal krw) {
         PurchaseLedgerRow r = new PurchaseLedgerRow();
-        r.ledgerKeyVal = "CONFIRM:RECEIPT:" + o.receiptLineId + ":" + o.purchaseLedgerId + ":" + sn;
+        r.ledgerKeyVal = (o.receiptLineId != null ? "CONFIRM:RECEIPT:" + o.receiptLineId : "CONFIRM:SHIPMENT:" + o.cargoShipmentItemId) + ":" + o.purchaseLedgerId + ":" + sn;
         r.purchaseLedgerEventCd = "CONFIRM";
         r.supplierVendorId = o.supplierVendorId;
         r.purchaseOrderLineId = o.purchaseOrderLineId;
         r.inboundPlanId = o.inboundPlanId;
         r.receiptLineId = o.receiptLineId;
+        r.cargoShipmentItemId = o.cargoShipmentItemId;
+        r.exchangeRateVal = o.exchangeRateVal;
         r.ledgerQty = qty;
         r.currencyCd = o.currencyCd;
-        r.krwAmt = amt;
+        r.krwAmt = krw;
         r.foreignAmt = amt;
         r.occurredAt = o.occurredAt;
         r.subcontractActAppliedYn = o.subcontractActAppliedYn;
@@ -197,7 +208,7 @@ public class PurchaseLedgerService {
         List<PurchaseLedgerRow> locked = all.isEmpty() ? List.of() : rows.lockPurchaseLedgers(all).stream().filter(r -> ids.contains(r.purchaseLedgerId)).toList();
         if (locked.size() != ids.size() || locked.stream().anyMatch(r -> r.supplierVendorId != supplierVendorId))
             throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "이 협력사의 대금이 아닌 것이 있습니다.");
-        if (locked.stream().anyMatch(r -> !"KRW".equals(r.currencyCd))) throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "지금은 원화 대금만 지급할 수 있습니다.");
+        if (locked.stream().map(r -> r.currencyCd).distinct().count() > 1) throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "통화가 다른 대금은 지급을 따로 만들어 주세요.");
         List<Long> taken = locked.stream().filter(r -> r.supplierPaymentId != null).map(r -> r.purchaseLedgerId).toList();
         if (!taken.isEmpty()) throw blocked("다른 지급에 이미 담긴 대금이 있습니다.", taken);
         requirePayable(ids);
@@ -225,7 +236,7 @@ public class PurchaseLedgerService {
     private List<DeliveryQty> deliveries(Collection<Long> ledgerIds) {
         LocalDate today = LocalDate.now(clock);
         int days = policy.number(PolicyKey.SOURCING_INSPECTION_NOTICE_DUE_DAYS);
-        return mapper.findDeliveries(ledgerIds).stream().map(m -> DeliveryQty.of(m, today, days)).toList();
+        return mapper.deliveriesOf(ledgerIds).stream().map(m -> DeliveryQty.of(m, today, days)).toList();
     }
 
     void attach(Collection<PurchaseLedgerRow> ledgers, long supplierPaymentId) {

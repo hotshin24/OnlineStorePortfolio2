@@ -54,12 +54,12 @@ public class SupplierPaymentService {
 
     public record Evidence(String evidenceTypeCd, String evidenceNo, LocalDate evidenceIssuedDt, BigDecimal vatAmt, String vatBasisCn) {}
 
-    /** 저장하지 않는 미리 계산 */
+    /** 저장하지 않는 미리 계산. 금액은 currencyCd의 통화이고, 외화면 세액이 없고 ledgerTotalKrwAmt가 매입 때의 원화 합계다 */
     public record Quote(BigDecimal supplyAmt, BigDecimal suggestedVatAmt, BigDecimal paymentAmt, boolean subcontractActApplied, String dueBaseTypeCd, LocalDate dueBaseDt, LocalDate legalDueDt,
-                        BigDecimal purchasedAmt, BigDecimal deductedAmt, long deemedQty, List<Item> items, Object receivingAccount) {}
+                        BigDecimal purchasedAmt, BigDecimal deductedAmt, long deemedQty, List<Item> items, Object receivingAccount, String currencyCd, BigDecimal ledgerTotalKrwAmt) {}
 
     /** 지급에 들어가는 줄 하나: 매입 확정, 되돌린 것, 합의한 차감 */
-    public record Item(long purchaseLedgerId, String eventCd, BigDecimal qty, BigDecimal krwAmt, Long vendorReturnId) {}
+    public record Item(long purchaseLedgerId, String eventCd, BigDecimal qty, BigDecimal krwAmt, Long vendorReturnId, BigDecimal foreignAmt) {}
 
     private static final String TABLE = "SCM_SUPPLIER_PAYMENT", STATUS = "SUPPLIER_PAYMENT_STATUS_CD";
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -103,12 +103,12 @@ public class SupplierPaymentService {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
         }
         List<PurchaseLedgerRow> ls = ledger.lockForPayment(f.supplierVendorId(), ids(f));
-        BigDecimal supply = total(ls), vat = suggestedVat(supply);
+        BigDecimal supply = total(ls), vat = won(ls) ? suggestedVat(supply) : BigDecimal.ZERO;
         PaymentDue due = due(f.supplierVendorId(), ls);
         return new Quote(supply, vat, supply.add(vat), due != null, due == null ? null : due.baseTypeCd(), due == null ? null : due.baseDt(), due == null ? null : due.legalDueDt(),
-                ls.stream().filter(r -> !"DEDUCTION".equals(r.purchaseLedgerEventCd)).map(r -> r.krwAmt).reduce(BigDecimal.ZERO, BigDecimal::add),
-                ls.stream().filter(r -> "DEDUCTION".equals(r.purchaseLedgerEventCd)).map(r -> r.krwAmt).reduce(BigDecimal.ZERO, BigDecimal::add), ledger.deemedQty(ids(f)),
-                ls.stream().map(r -> new Item(r.purchaseLedgerId, r.purchaseLedgerEventCd, r.ledgerQty, r.krwAmt, r.vendorReturnId)).toList(), null);   // 수취 계좌는 계좌 표가 생기면 가린 값으로
+                ls.stream().filter(r -> !"DEDUCTION".equals(r.purchaseLedgerEventCd)).map(r -> r.foreignAmt).reduce(BigDecimal.ZERO, BigDecimal::add),
+                ls.stream().filter(r -> "DEDUCTION".equals(r.purchaseLedgerEventCd)).map(r -> r.foreignAmt).reduce(BigDecimal.ZERO, BigDecimal::add), ledger.deemedQty(ids(f)),
+                ls.stream().map(r -> new Item(r.purchaseLedgerId, r.purchaseLedgerEventCd, r.ledgerQty, r.krwAmt, r.vendorReturnId, r.foreignAmt)).toList(), null, ls.getFirst().currencyCd, krwTotal(ls));   // 수취 계좌는 계좌 표가 생기면 가린 값으로
     }
 
     @Transactional
@@ -119,8 +119,6 @@ public class SupplierPaymentService {
         SupplierPaymentRow p = new SupplierPaymentRow();
         p.supplierVendorId = f.supplierVendorId();
         p.supplierPaymentStatusCd = "DRAFT";
-        p.currencyCd = "KRW";
-        p.paymentMeansCd = "BANK_TRANSFER";
         fill(p, f, ls);
         String prefix = "SP" + now.format(DateTimeFormatter.ofPattern("yyMM")) + "-";
         names.lock(List.of("SUPPLIER_PAYMENT_NO:" + prefix));
@@ -155,8 +153,10 @@ public class SupplierPaymentService {
         if (due != null && f.agreedPaymentDt().isAfter(due.legalDueDt())) throw invalid("약정 지급일은 법정 기한 " + due.legalDueDt() + "보다 늦을 수 없습니다.");
         p.supplierPaymentTypeCd = f.supplierPaymentTypeCd();
         p.agreedPaymentDt = f.agreedPaymentDt();
-        p.ledgerTotalKrwAmt = supply;
-        p.paymentForeignAmt = supply;   // 세금계산서를 넣으면 세액까지 더한 금액으로 바뀐다
+        p.currencyCd = ls.getFirst().currencyCd;
+        p.paymentMeansCd = won(ls) ? "BANK_TRANSFER" : "TELEGRAPHIC_TRANSFER";
+        p.ledgerTotalKrwAmt = krwTotal(ls);
+        p.paymentForeignAmt = supply;   // 원화면 세금계산서를 넣으면 세액까지 더한 금액으로 바뀐다
         p.paymentKrwAmt = null;
         p.subcontractActAppliedYn = due == null ? "N" : "Y";
         p.dueBaseTypeCd = due == null ? null : due.baseTypeCd();
@@ -169,31 +169,38 @@ public class SupplierPaymentService {
     /** 협력사가 금액에 동의했고 세금계산서를 받았다. 이미 확인한 지급이면 세금계산서만 고친다 */
     @Transactional
     public void confirmBySupplier(String paymentNo, long rowVer, Evidence e) {
-        if (e == null || e.evidenceTypeCd() == null || !Set.of("TAX_INVOICE", "INVOICE_EXEMPT").contains(e.evidenceTypeCd())) throw invalid("증빙은 전자 세금계산서나 계산서(면세)입니다.");
+        if (e == null || e.evidenceTypeCd() == null || !Set.of("TAX_INVOICE", "INVOICE_EXEMPT", "FOREIGN_INVOICE").contains(e.evidenceTypeCd())) throw invalid("증빙은 전자 세금계산서, 계산서(면세), 해외 인보이스입니다.");
+        boolean foreign = "FOREIGN_INVOICE".equals(e.evidenceTypeCd());
         LocalDateTime now = now();
         String no = e.evidenceNo() == null ? "" : e.evidenceNo().strip();
-        if (!no.matches("[0-9A-Za-z-]{1,40}")) throw invalid("증빙 번호는 영문, 숫자, - 40자까지입니다.");
+        if (!no.matches(foreign ? "[0-9A-Za-z/._-]{1,40}" : "[0-9A-Za-z-]{1,40}")) throw invalid("증빙 번호는 영문, 숫자, - 40자까지입니다. 해외 인보이스는 / . _ 도 됩니다.");
         if ("TAX_INVOICE".equals(e.evidenceTypeCd()) && !no.replace("-", "").matches("[0-9A-Za-z]{24}")) throw invalid("전자 세금계산서 승인번호는 24자리입니다.");
         if (e.evidenceIssuedDt() == null || e.evidenceIssuedDt().isAfter(now.toLocalDate())) throw invalid("증빙 작성 일자는 오늘까지여야 합니다.");
-        if (e.vatAmt() == null) throw invalid("세금계산서에 적힌 세액을 넣어 주세요. 없으면 0입니다.");
-        if (e.vatAmt().signum() < 0 || e.vatAmt().stripTrailingZeros().scale() > 0 || e.vatAmt().precision() - e.vatAmt().scale() > 15) throw invalid("세액은 0 이상의 원 단위 금액입니다.");
+        if (foreign && (e.vatAmt() != null || e.vatBasisCn() != null)) throw invalid("해외 인보이스에는 세액을 넣지 않습니다. 수입 부가세는 통관에 적습니다.");
+        if (!foreign && e.vatAmt() == null) throw invalid("세금계산서에 적힌 세액을 넣어 주세요. 없으면 0입니다.");
+        if (!foreign && (e.vatAmt().signum() < 0 || e.vatAmt().stripTrailingZeros().scale() > 0 || e.vatAmt().precision() - e.vatAmt().scale() > 15)) throw invalid("세액은 0 이상의 원 단위 금액입니다.");
         String why = e.vatBasisCn() == null || e.vatBasisCn().isBlank() ? null : text(e.vatBasisCn(), "세액이 다른 까닭", 334);
-        String key = no.replace("-", "").toUpperCase(java.util.Locale.ROOT);
-        names.lock(List.of("SUPPLIER_EVIDENCE:" + key));
-        SupplierPaymentRow p = lock(id(paymentNo), rowVer, "DRAFT", "SUPPLIER_CONFIRMED");
+        String key = (foreign ? no : no.replace("-", "")).toUpperCase(java.util.Locale.ROOT);
+        long id = id(paymentNo);
+        Long owner = foreign ? ((Number) mapper.findPayment(id).get("SUPPLIER_VENDOR_ID")).longValue() : null;   // 인보이스 번호는 협력사마다 따로 매긴다
+        names.lock(List.of("SUPPLIER_EVIDENCE:" + (foreign ? owner + ":" : "") + key));
+        SupplierPaymentRow p = lock(id, rowVer, "DRAFT", "SUPPLIER_CONFIRMED");
+        if (foreign == "KRW".equals(p.currencyCd)) throw invalid("원화 지급에는 세금계산서나 계산서를, 외화 지급에는 해외 인보이스를 넣습니다.");
         if ("INVOICE_EXEMPT".equals(e.evidenceTypeCd()) && e.vatAmt().signum() != 0) throw invalid("면세 계산서의 세액은 0입니다.");
         if ("TAX_INVOICE".equals(e.evidenceTypeCd()) && e.vatAmt().compareTo(suggestedVat(p.ledgerTotalKrwAmt)) != 0 && why == null)
             throw invalid("세액이 공급가액의 10%(원 미만 버림)와 다릅니다. 까닭을 적어 주세요.");
-        String other = mapper.findPaymentNoOfEvidence(key, p.supplierPaymentId);
-        if (other != null) throw conflict("이 세금계산서는 다른 지급에 이미 썼습니다: " + other);
+        String other = mapper.findPaymentNoOfEvidence(key, p.supplierPaymentId, owner);
+        if (other != null) throw conflict("이 증빙은 다른 지급에 이미 썼습니다: " + other);
         p.evidenceTypeCd = e.evidenceTypeCd();
         p.evidenceNo = key;
         p.evidenceIssuedDt = e.evidenceIssuedDt();
-        p.supplyAmt = p.ledgerTotalKrwAmt;
-        p.vatAmt = e.vatAmt();
-        p.vatBasisCn = why;
-        p.paymentKrwAmt = p.supplyAmt.add(p.vatAmt);
-        p.paymentForeignAmt = p.paymentKrwAmt;
+        if (!foreign) {
+            p.supplyAmt = p.ledgerTotalKrwAmt;
+            p.vatAmt = e.vatAmt();
+            p.vatBasisCn = why;
+            p.paymentKrwAmt = p.supplyAmt.add(p.vatAmt);
+            p.paymentForeignAmt = p.paymentKrwAmt;
+        }
         if ("DRAFT".equals(p.supplierPaymentStatusCd)) move(p, "SUPPLIER_CONFIRMED", "협력사 확인", now);
         else rows.updateSupplierPayment(p);
     }
@@ -209,7 +216,7 @@ public class SupplierPaymentService {
         p.vatAmt = null;
         p.vatBasisCn = null;
         p.paymentKrwAmt = null;
-        p.paymentForeignAmt = p.ledgerTotalKrwAmt;
+        if ("KRW".equals(p.currencyCd)) p.paymentForeignAmt = p.ledgerTotalKrwAmt;
         move(p, "DRAFT", text(reason, "되돌리는 까닭", 167), now());
     }
 
@@ -218,7 +225,7 @@ public class SupplierPaymentService {
         long id = id(paymentNo);
         List<PurchaseLedgerRow> ls = ledger.lockOfPayment(id);
         SupplierPaymentRow p = lock(id, rowVer, "SUPPLIER_CONFIRMED");
-        if (total(ls).compareTo(p.ledgerTotalKrwAmt) != 0) throw new IllegalStateException("담은 대금의 합계가 다름: " + paymentNo);
+        if (total(ls).compareTo("KRW".equals(p.currencyCd) ? p.ledgerTotalKrwAmt : p.paymentForeignAmt) != 0) throw new IllegalStateException("담은 대금의 합계가 다름: " + paymentNo);
         ledger.requirePayable(ls.stream().map(r -> r.purchaseLedgerId).toList());   // 담은 뒤 검수를 정정해 다시 남을 수 있다
         LocalDateTime now = now();
         p.requestedByAdminUserId = adminUserId;
@@ -277,12 +284,18 @@ public class SupplierPaymentService {
 
     /** 은행에서 나간 것을 사람이 직접 보고 적는다. 은행 내역과 맞춘 완료(RECONCILED)와는 다른 상태다 */
     @Transactional
-    public void complete(long adminUserId, String paymentNo, long rowVer, boolean checkedAtBank, byte[] bankProof) {
+    public void complete(long adminUserId, String paymentNo, long rowVer, boolean checkedAtBank, byte[] bankProof, BigDecimal paidKrwAmt) {
         requireChecked(checkedAtBank);
         if (bankProof == null || bankProof.length == 0) throw invalid("은행에서 나간 것을 보여 주는 파일(PDF)이 있어야 완료로 적을 수 있습니다.");
         SupplierPaymentRow p = lock(id(paymentNo), rowVer, "SENDING", "RESULT_UNKNOWN");
         requireOther(p, adminUserId);
         LocalDateTime now = now();
+        if ("KRW".equals(p.currencyCd)) {
+            if (paidKrwAmt != null && paidKrwAmt.compareTo(p.paymentKrwAmt) != 0) throw invalid("은행에서 나간 금액이 지급 금액과 다릅니다.");
+        } else {   // 은행이 바꿔 보낸 실제 원화. 매입 때의 원화와 다른 만큼이 환차손익이다
+            if (paidKrwAmt == null || paidKrwAmt.signum() <= 0 || paidKrwAmt.stripTrailingZeros().scale() > 0 || paidKrwAmt.compareTo(new BigDecimal("1000000000000")) > 0) throw invalid("은행에서 실제로 나간 원화 금액을 넣어 주세요.");
+            p.paymentKrwAmt = paidKrwAmt;
+        }
         SourcingFiles.Stored f = files.putPdf("payment-evidence", bankProof);
         ended(p, "PAID", null, f, adminUserId, now);
         p.paidAt = now;
@@ -308,6 +321,7 @@ public class SupplierPaymentService {
         ended(p, "PAID".equals(p.supplierPaymentStatusCd) ? "RETURNED" : "FAILED", why, null, adminUserId, now);
         p.paidAt = null;
         p.paidByAdminUserId = null;
+        if (!"KRW".equals(p.currencyCd)) p.paymentKrwAmt = null;
         move(p, "FAILED", why, now);
     }
 
@@ -351,10 +365,14 @@ public class SupplierPaymentService {
     }
 
     private static BigDecimal total(List<PurchaseLedgerRow> ls) {
-        BigDecimal t = ls.stream().map(r -> r.krwAmt).reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (t.signum() <= 0) throw conflict("고른 대금의 합계가 " + t.toPlainString() + "원이라 지급을 만들 수 없습니다. 다음 지급에 함께 담으세요.");
+        BigDecimal t = ls.stream().map(r -> r.foreignAmt).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (t.signum() <= 0) throw conflict("고른 대금의 합계가 " + t.toPlainString() + " " + ls.getFirst().currencyCd + "이라 지급을 만들 수 없습니다. 다음 지급에 함께 담으세요.");
         return t;
     }
+
+    private static BigDecimal krwTotal(List<PurchaseLedgerRow> ls) { return ls.stream().map(r -> r.krwAmt).reduce(BigDecimal.ZERO, BigDecimal::add); }
+
+    private static boolean won(List<PurchaseLedgerRow> ls) { return "KRW".equals(ls.getFirst().currencyCd); }
 
     private PaymentDue due(long supplierId, List<PurchaseLedgerRow> ls) {
         return PaymentDue.of(mapper.findSubcontractReceiptDates(ls.stream().map(r -> r.purchaseLedgerId).toList()), mapper.findAgreedInvoiceDay(supplierId),

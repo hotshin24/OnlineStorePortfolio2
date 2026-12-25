@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -192,8 +193,8 @@ public class AdminSupplierPaymentController {
     @PostMapping("/supplier-payments/{paymentNo}/transfer/paid")
     @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "APPROVE")
     public Map<String, Object> paid(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String paymentNo, @RequestParam long rowVer,
-                                    @RequestParam(defaultValue = "false") boolean checkedAtBank, @RequestPart(name = "bankProof", required = false) MultipartFile bankProof) throws IOException {
-        payments.complete(p.adminUserId(), paymentNo, rowVer, checkedAtBank, bankProof == null ? null : bankProof.getBytes());
+                                    @RequestParam(defaultValue = "false") boolean checkedAtBank, @RequestPart(name = "bankProof", required = false) MultipartFile bankProof, @RequestParam(required = false) BigDecimal paidKrwAmt) throws IOException {
+        payments.complete(p.adminUserId(), paymentNo, rowVer, checkedAtBank, bankProof == null ? null : bankProof.getBytes(), paidKrwAmt);
         return done(p, req, "STATUS_CHANGE", paymentNo, "나간 것을 확인함");
     }
 

@@ -126,10 +126,10 @@ class SupplierPaymentTest extends PayableTestSupport {
         assertThat(json.writeValueAsString(detail(p, BOSS))).as("null이 할 수 있다는 뜻이라 응답에서 빠지면 단추가 사라진다").contains("\"actions\":{\"complete\":null,\"fail\":null}");
         code(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);
         code(BOSS, () -> { payments.cancel(p, ver(p), "취소"); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);
-        code(BOSS, () -> { payments.complete(BOSS, p, ver(p), false, PDF); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 은행 내역을 봤다는 표시
-        code(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, null); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 은행 증거 파일이 없음
-        code(CLERK, () -> { payments.complete(CLERK, p, ver(p), true, PDF); return null; }, ErrorCode.SUPPLIER_PAYMENT_SELF_APPROVAL);
-        as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF); return null; });
+        code(BOSS, () -> { payments.complete(BOSS, p, ver(p), false, PDF, null); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 은행 내역을 봤다는 표시
+        code(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, null, null); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 은행 증거 파일이 없음
+        code(CLERK, () -> { payments.complete(CLERK, p, ver(p), true, PDF, null); return null; }, ErrorCode.SUPPLIER_PAYMENT_SELF_APPROVAL);
+        as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF, null); return null; });
         assertThat(state(p)).as("사람이 확인한 완료일 뿐 은행 대사 완료가 아니다").isEqualTo("PAID");
 
         as(BOSS, () -> { payments.fail(BOSS, p, ver(p), "계좌번호 오류로 돌아옴", true); return null; });
@@ -143,7 +143,7 @@ class SupplierPaymentTest extends PayableTestSupport {
         assertThat(d.get("statusHistory").toString()).contains("증거 파일 SHA-256").doesNotContain("payment-evidence");
         assertThat(d.get("transferAttempt").toString()).as("성공, 반송 두 기록이 같은 이체 번호이고 다음 번호는 -2").contains("\"result\":\"PAID\"", "\"result\":\"RETURNED\"", "evidenceSha256").doesNotContain("payment-evidence");
         assertThat(payments.bankProof(p)).isEqualTo(PDF);
-        as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF); return null; });
+        as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF, null); return null; });
         assertThat(num(d, "paymentKrwAmt")).isEqualTo(4_180_000);
     }
 

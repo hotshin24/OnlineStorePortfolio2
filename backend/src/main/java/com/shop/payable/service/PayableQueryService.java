@@ -6,6 +6,7 @@ import com.shop.common.history.StatusHistRow;
 import com.shop.common.history.StatusHistory;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.CamelRows;
+import com.shop.importing.service.ExchangeRateService;
 import com.shop.common.web.ErrorCode;
 import com.shop.payable.mapper.PayableMapper;
 import com.shop.payable.mapper.PayableMapper.PaymentFilter;
@@ -50,7 +51,7 @@ public class PayableQueryService {
         List<Map<String, Object>> all = CamelRows.all(mapper.findPayableSuppliers());
         for (Map<String, Object> s : all) {
             Map<String, Object> p = payable(((Number) s.get("supplierVendorId")).longValue());
-            for (String k : List.of("payableAmt", "uninspectedAmt", "nearestLegalDueDt", "legalOverdue")) s.put(k, p.get(k));
+            for (String k : List.of("payableAmt", "uninspectedAmt", "amounts", "nearestLegalDueDt", "legalOverdue")) s.put(k, p.get(k));
         }
         return all;
     }
@@ -65,16 +66,16 @@ public class PayableQueryService {
         int days = policy.number(PolicyKey.SOURCING_SUBCONTRACT_PAYMENT_DUE_DAYS), noticeDays = policy.number(PolicyKey.SOURCING_INSPECTION_NOTICE_DUE_DAYS);
         LocalDate today = LocalDate.now(clock), nearest = null;
         Map<Object, DeliveryQty> ds = new LinkedHashMap<>();
-        if (!ls.isEmpty()) for (Map<String, Object> m : mapper.findDeliveries(ls.stream().map(l -> ((Number) l.get("purchaseLedgerId")).longValue()).toList())) ds.put(m.get("DELIVERY_KEY"), DeliveryQty.of(m, today, noticeDays));
+        if (!ls.isEmpty()) for (Map<String, Object> m : mapper.deliveriesOf(ls.stream().map(l -> ((Number) l.get("purchaseLedgerId")).longValue()).toList())) ds.put(m.get("DELIVERY_KEY"), DeliveryQty.of(m, today, noticeDays));
         Map<Object, BigDecimal> left = new HashMap<>();
         ds.forEach((k, d) -> left.put(k, BigDecimal.valueOf(d.payable() - d.inPayment())));
         Map<Object, BigDecimal> real = new HashMap<>();   // 실제로 검수해서 담을 수 있는 수량
         ds.forEach((k, d) -> real.put(k, BigDecimal.valueOf(d.payable() - d.deemed() - d.inPayment())));
         for (Map<String, Object> l : ls)   // 이미 담긴 대금을 되돌린 줄을 함께 담으면 그만큼 자리가 난다
             if (l.get("originalPaymentNo") != null && l.get("deliveryKey") != null) for (Map<Object, BigDecimal> x : List.of(left, real)) x.merge(l.get("deliveryKey"), dec(l, "ledgerQty").negate(), BigDecimal::add);
-        BigDecimal can = BigDecimal.ZERO, wait = BigDecimal.ZERO;
+        Map<Object, BigDecimal> can = new java.util.TreeMap<>(), wait = new java.util.TreeMap<>();   // 통화마다
         for (Map<String, Object> l : ls) {
-            BigDecimal qty = dec(l, "ledgerQty"), amt = dec(l, "krwAmt"), ok = qty, deemed = BigDecimal.ZERO;
+            BigDecimal qty = dec(l, "ledgerQty"), amt = dec(l, "foreignAmt"), ok = qty, deemed = BigDecimal.ZERO;
             boolean live = "CONFIRM".equals(l.get("purchaseLedgerEventCd")) && l.get("correctedByLedgerId") == null && l.get("deliveryKey") != null;
             if (live) {
                 ok = qty.min(left.get(l.get("deliveryKey"))).max(BigDecimal.ZERO);
@@ -82,9 +83,9 @@ public class PayableQueryService {
                 deemed = ok.subtract(real.get(l.get("deliveryKey")).max(BigDecimal.ZERO)).max(BigDecimal.ZERO);
                 real.merge(l.get("deliveryKey"), ok.negate(), BigDecimal::add);
             }
-            BigDecimal part = ok.compareTo(qty) == 0 ? amt : amt.multiply(ok).divide(qty, 0, RoundingMode.HALF_UP);
-            can = can.add(part);
-            wait = wait.add(amt.subtract(part));
+            BigDecimal part = ok.compareTo(qty) == 0 ? amt : amt.multiply(ok).divide(qty, ExchangeRateService.digits((String) l.get("currencyCd")), RoundingMode.HALF_UP);
+            can.merge(l.get("currencyCd"), part, BigDecimal::add);
+            wait.merge(l.get("currencyCd"), amt.subtract(part), BigDecimal::add);
             l.put("payableQty", ok);
             l.put("deemedQty", deemed);
             l.put("preselect", ok.compareTo(qty) == 0 && deemed.signum() == 0);
@@ -97,8 +98,9 @@ public class PayableQueryService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("nearestLegalDueDt", nearest);
         out.put("legalOverdue", nearest != null && nearest.isBefore(today));
-        out.put("payableAmt", can);
-        out.put("uninspectedAmt", wait);
+        out.put("payableAmt", can.getOrDefault("KRW", BigDecimal.ZERO));   // 원화만. 외화는 amounts
+        out.put("uninspectedAmt", wait.getOrDefault("KRW", BigDecimal.ZERO));
+        out.put("amounts", can.keySet().stream().map(c -> Map.of("currencyCd", c, "payableAmt", can.get(c), "uninspectedAmt", wait.get(c))).toList());
         out.put("deliveries", ds);
         out.put("ledgers", ls);
         return out;
@@ -141,7 +143,7 @@ public class PayableQueryService {
         d.put("ledgers", ls);
         LocalDate today = LocalDate.now(clock);
         int noticeDays = policy.number(PolicyKey.SOURCING_INSPECTION_NOTICE_DUE_DAYS);
-        List<DeliveryQty> ds = ls.isEmpty() ? List.of() : mapper.findDeliveries(ls.stream().map(l -> ((Number) l.get("purchaseLedgerId")).longValue()).toList()).stream().map(m -> DeliveryQty.of(m, today, noticeDays)).toList();
+        List<DeliveryQty> ds = ls.isEmpty() ? List.of() : mapper.deliveriesOf(ls.stream().map(l -> ((Number) l.get("purchaseLedgerId")).longValue()).toList()).stream().map(m -> DeliveryQty.of(m, today, noticeDays)).toList();
         d.put("deemedQty", ds.stream().mapToLong(DeliveryQty::deemedInPayment).sum());
         // 담은 뒤에 정정된 대금. 이 지급의 금액은 그대로이고 차이는 다음 지급에 담긴다
         d.put("correctedLedgerCnt", ls.stream().filter(l -> l.get("correctedByLedgerId") != null && ls.stream().noneMatch(x -> l.get("correctedByLedgerId").equals(x.get("purchaseLedgerId")))).count());

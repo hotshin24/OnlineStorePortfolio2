@@ -75,6 +75,15 @@
                  WHERE p.SUPPLIER_PAYMENT_STATUS_CD &lt;&gt; 'CANCELED' AND NOT COALESCE(p.SUBCONTRACT_ACT_APPLIED_YN = 'Y' AND p.LEGAL_DUE_DT = DATE_ADD(p.DUE_BASE_DT, INTERVAL #{dueDays} DAY)
                        AND IF(p.DUE_BASE_TYPE_CD = 'RECEIPT_DATE', p.DUE_BASE_DT = b.FIRST_DT, p.DUE_BASE_DT BETWEEN b.FIRST_DT AND DATE_ADD(b.FIRST_DT, INTERVAL 1 MONTH)), FALSE)
             </when>
+            <!-- 선적으로 산 물건: 요청한 지급에 담긴 수량이 계약이 선적 기준이면 실은 수량을, 아니면 검수한 수량에서 정하지 않은 불량을 뺀 것을 넘지 않는다 (WC-439 A) -->
+            <when test="rule == 'PAYABLE_OVER_SHIPPED'">
+                SELECT CONCAT('SCM_CARGO_SHIPMENT_ITEM:', t.ID) AS K FROM (
+                    SELECT i.CARGO_SHIPMENT_ITEM_ID AS ID, i.SHIPPED_QTY, <include refid="com.shop.payable.mapper.PayableMapper.shipmentQty"/>,
+                           (SELECT COALESCE(SUM(g.LEDGER_QTY), 0) FROM SCM_PURCHASE_LEDGER g JOIN SCM_SUPPLIER_PAYMENT p ON p.SUPPLIER_PAYMENT_ID = g.SUPPLIER_PAYMENT_ID
+                             WHERE g.CARGO_SHIPMENT_ITEM_ID = i.CARGO_SHIPMENT_ITEM_ID AND p.SUPPLIER_PAYMENT_STATUS_CD NOT IN ('DRAFT', 'SUPPLIER_CONFIRMED')) AS QTY
+                      FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_PURCHASE_ORDER_LINE ol ON ol.PURCHASE_ORDER_LINE_ID = i.PURCHASE_ORDER_LINE_ID JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = ol.PURCHASE_ORDER_ID) t
+                 WHERE t.QTY &gt; IF(t.PAY_ON_SHIPMENT_YN = 'Y', t.SHIPPED_QTY, t.INSPECTED_QTY - t.DEFECTIVE_QTY + t.DECIDED_QTY)
+            </when>
             <!-- 업체 반품으로 깎은 금액 = 합의한 금액. 내보내기 전, 취소, 대체 납품이면 0 -->
             <when test="rule == 'PAYABLE_RETURN_DEDUCTION'">
                 SELECT CONCAT('SCM_VENDOR_RETURN:', v.VENDOR_RETURN_ID) AS K FROM SCM_VENDOR_RETURN v
