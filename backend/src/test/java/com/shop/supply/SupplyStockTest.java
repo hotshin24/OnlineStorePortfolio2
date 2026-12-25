@@ -126,6 +126,7 @@ class SupplyStockTest {
             assertChecks();
         } finally {
             for (var r : saved) jdbc.update("UPDATE DLV_SHIPMENT SET SHIPPED_AT = ? WHERE SHIPMENT_ID = ?", r.get("SHIPPED_AT"), r.get("SHIPMENT_ID"));
+            jdbc.update("UPDATE SCM_SUPPLY_ITEM SET USE_YN = 'N', ITEM_STOP_REASON_CD = 'REPLACED' WHERE USE_YN = 'Y' AND SUPPLY_ITEM_ID > ?", maxItem);   // 같은 규격의 박스는 하나만 쓴다
             jdbc.update("UPDATE SCM_SUPPLY_ITEM SET USE_YN = 'Y', ITEM_STOP_REASON_CD = NULL WHERE BOX_SIZE_CD IS NOT NULL AND ITEM_STOP_REASON_CD = 'REPLACED' AND SUPPLY_ITEM_ID <= ?", maxItem);
         }
     }
