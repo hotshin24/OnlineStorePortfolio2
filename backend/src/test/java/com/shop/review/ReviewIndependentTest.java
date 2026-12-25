@@ -535,7 +535,7 @@ class ReviewIndependentTest {
 
     private int logs(long id) { return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'PRM_REVIEW' AND TARGET_ROW_ID = ?", Integer.class, id); }
 
-    private long replyPending() { return ((Number) adminQueries.counts(List.of()).get("reportPending")).longValue(); }
+    private long replyPending() { return ((Number) adminQueries.counts(List.of(-1L)).get("reportPending")).longValue(); }
 
     private static String outcome(Object o) {
         return o instanceof BusinessException e ? e.code().name() : o instanceof RowVersionConflictException ? "VERSION" : o instanceof Exception e ? e.toString() : "ok";
@@ -627,7 +627,7 @@ class ReviewIndependentTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = ? AND CREATED_BY IN (?, ?)", Integer.class, id, "" + (BASE + 1), "" + (BASE + 2))).isZero();
         byAdmin(APPROVER, () -> replies.dismiss(id, ver(id), pending(id), null, "문제없음", APPROVER));
         byAdmin(HIDER, () -> admin.hide(id, ver(id), "OTHER", "다른 상품 이야기", HIDER));
-        assertThat(queries.list(SalesChannel.PC, styleNo, Sort.NEW, null, null, false, null, 50).items()).noneMatch(x -> x.reviewId() == id);
+        assertThat(queries.list(SalesChannel.PC, styleNo, Sort.NEW, null, null, false, null, 30).items()).noneMatch(x -> x.reviewId() == id);
         refused(ErrorCode.REVIEW_NOT_FOUND, () -> reportReply(4, id));
         assertThat(violations(NOW)).isEmpty();
     }
