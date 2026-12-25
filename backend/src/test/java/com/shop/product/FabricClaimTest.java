@@ -54,7 +54,13 @@ class FabricClaimTest {
     @TestConfiguration(proxyBeanMethods = false)
     static class Clocks {
         @Bean @Primary Clock fabricClock() {
-            return Clock.fixed(NOW.atZone(ZoneId.of("Asia/Seoul")).toInstant(), ZoneId.of("Asia/Seoul"));
+            // 읽을 때마다 1ms씩 간다: 표시 버전은 앞 버전보다 늦은 시각에만 바뀐다 (실제 시계처럼)
+            var ticks = new java.util.concurrent.atomic.AtomicLong();
+            return new Clock() {
+                @Override public ZoneId getZone() { return ZoneId.of("Asia/Seoul"); }
+                @Override public Clock withZone(ZoneId zone) { return this; }
+                @Override public Instant instant() { return NOW.atZone(getZone()).toInstant().plusMillis(ticks.incrementAndGet()); }
+            };
         }
     }
 
@@ -192,7 +198,7 @@ class FabricClaimTest {
         assertThat(fabrics.evidence(id)).isEqualTo(PDF);
         fails(ErrorCode.STYLE_SELF_APPROVAL, () -> run(A, () -> fabrics.verify(id, 1, A)));
         run(B, () -> fabrics.verify(id, 1, B));
-        assertThat(fabrics.detail(id).get("verifiedAt")).isEqualTo(NOW);
+        assertThat((LocalDateTime) fabrics.detail(id).get("verifiedAt")).isAfter(NOW);
         run(A, () -> fabrics.attachEvidence(id, 2, fabrics.upload(id, pdf()), A));
         assertThat(fabrics.detail(id).get("verifiedAt")).isNull();
     }
@@ -256,7 +262,7 @@ class FabricClaimTest {
         assertThat(state(early)).isEqualTo("DRAFT/-");   // 기다리던 것은 작성으로 돌아간다
         post(early);
         assertThat(state(early)).isEqualTo("POSTED/-");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_FABRIC WHERE STYLE_FABRIC_ID = 1 AND APPLIED_END_AT = ?", Integer.class, NOW)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_FABRIC WHERE STYLE_FABRIC_ID = 1 AND APPLIED_END_AT > ?", Integer.class, NOW)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 1 AND STYLE_DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE' AND CONTENT_JSON LIKE '%울 70%'", Integer.class)).isGreaterThanOrEqualTo(1);   // 앞서 보인 글은 남는다
     }
 
@@ -315,7 +321,9 @@ class FabricClaimTest {
         long expired = draft("WINDPROOF", null, LocalDate.of(2026, 12, 5));
         fails(ErrorCode.STYLE_STATE_CONFLICT, () -> post(expired));
         long changed = draft("ANTIBACTERIAL", null, null);
-        storage.put(jdbc.queryForObject("SELECT TEST_REPORT_FILE_URL FROM PRD_STYLE_FUNCTIONAL_CLAIM WHERE STYLE_FUNCTIONAL_CLAIM_ID = ?", String.class, changed), "%PDF-1.4 바꿔치기".getBytes(StandardCharsets.UTF_8));
+        String report = jdbc.queryForObject("SELECT TEST_REPORT_FILE_URL FROM PRD_STYLE_FUNCTIONAL_CLAIM WHERE STYLE_FUNCTIONAL_CLAIM_ID = ?", String.class, changed);
+        storage.delete(report);
+        storage.put(report, "%PDF-1.4 바꿔치기".getBytes(StandardCharsets.UTF_8));
         fails(ErrorCode.STYLE_STATE_CONFLICT, () -> post(changed));
         fails(ErrorCode.STYLE_INPUT_INVALID, () -> as(A, () -> claims.create(COAT, claim(null, "UV_PROTECTION", null, "claims/2/0b0e6f3e-7a3c-4b5e-9d5a-2f4f0a1b2c3d.pdf", null), A)));
         assertThat(claims.posted(COAT)).hasSize(1);
