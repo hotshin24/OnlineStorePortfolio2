@@ -126,7 +126,7 @@ function Section({ s, id }: { s: HomeSection; id: string }) {
       {more && (
         <p className={styles.more}>
           <Link href={more}>
-            View all{s.title && <span className={form.srOnly}>: {s.title}</span>}
+            View all{s.title && <span className={form.srOnly}> {s.title}</span>}
           </Link>
         </p>
       )}

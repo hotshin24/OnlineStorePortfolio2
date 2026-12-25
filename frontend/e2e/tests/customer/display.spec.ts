@@ -32,7 +32,7 @@ test("기획전: 승인 전에는 404, 승인하면 상품과 함께 보이고, 
     await page.goto(url);
     const h1 = page.getByRole("main").getByRole("heading", { level: 1 }); // 쪽이 다 그려진 뒤에 센다 (불러오는 중에 세면 둘 다 0)
     await expect(h1).toBeVisible();
-    return (await h1.innerText()) === "Page not found" ? 1 : 0;
+    return (await h1.textContent()) === "Page not found" ? 1 : 0;
   };
   expect(await gone()).toBe(1);
   await x.act(x.writer, "request-review");
