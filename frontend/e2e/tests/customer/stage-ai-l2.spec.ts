@@ -27,7 +27,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
 
   for (const [i, [what, args, photo]] of ([["재킷", { categories: "OUTER/JACKET", colors: "BLACK" }, "stage-jacket.jpg"], ["니트", { categories: "TOP/KNIT", colors: "BEIGE", priceBelow: 600000 }, "stage-knit.jpg"],
     // 가방 사진은 상표가 있는 그림이라 저장소에 넣지 않는다. 가짜 모델은 사진을 보지 않으므로 자리만 채운다
-    ["검은 숄더백", { categories: SHOULDER, colors: "BLACK" }, "stage-jacket.jpg"], ["검은 숄더백 가격", { categories: SHOULDER, colors: "BLACK", priceBelow: 1400000 }, "stage-jacket.jpg"]] as const).entries())
+    ["검은 숄더백", { categories: SHOULDER, colors: "BLACK" }, "stage-placeholder.jpg"], ["검은 숄더백 가격", { categories: SHOULDER, colors: "BLACK", priceBelow: 1400000 }, "stage-placeholder.jpg"]] as const).entries())
     test(`무대 사진 검색 ${i + 1}: ${what}`, async ({ page }) => {
       const more = ["", "But under ₩600,000.", "", "But under ₩1,400,000."][i], bag = i > 1;
       const truth = sql(TRUTH[Math.min(i, 2)]);
@@ -47,6 +47,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       await d.getByRole("button", { name: "Resize area" }).press("ArrowUp");   // 상자를 한 번 움직여야 동의를 고를 수 있다
       await d.getByRole("checkbox", { name: /I agree to send/ }).check();
       if (more) await d.getByLabel("Add a detail (optional)").fill(more);
+      await page.waitForTimeout(500);   // 입력 칸의 안내 글이 위로 올라간 뒤에
       await s.shot("2_동의");
       s.start();
       await d.getByRole("button", { name: "Send and find" }).click();

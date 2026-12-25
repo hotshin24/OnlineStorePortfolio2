@@ -144,6 +144,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     const again = page.getByRole("button", { name: "새 회의" });
     if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
     await main.getByRole("textbox").first().fill(`${styleNo} 가격 요청을 결재하기 전에, 요청 내용과 이 상품의 재고, 최근 7일 판매 순위를 함께 정리해 주세요.`);
+    await page.getByRole("button", { name: "넓게 보기" }).click();   // 녹화와 무대는 왼쪽 메뉴 없이
     await s.shot("0_질문");
     const posted = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/admin/ai/runs"));
     s.start();
@@ -164,7 +165,6 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await page.waitForTimeout(1200);
     await s.shot("8a_종합");
     await s.media("meeting_cross");
-    await page.getByRole("button", { name: "넓게 보기" }).click();
     await card.evaluate((e) => e.scrollIntoView({ block: "start" }));
     await s.shot("8a_종합_넓게");
     await s.size("종합");
