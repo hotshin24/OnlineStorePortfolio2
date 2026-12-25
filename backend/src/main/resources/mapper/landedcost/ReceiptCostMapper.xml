@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.landedcost.mapper.ReceiptCostMapper">
+
+    <select id="findIdOfLine" resultType="long">SELECT RECEIPT_COST_ID FROM SCM_RECEIPT_COST WHERE RECEIPT_LINE_ID = #{receiptLineId}</select>
+
+    <select id="findLiveIds" resultType="long">
+        SELECT c.RECEIPT_COST_ID FROM SCM_RECEIPT_COST c JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = c.RECEIPT_LINE_ID JOIN SCM_RECEIPT r ON r.RECEIPT_ID = l.RECEIPT_ID
+         WHERE (r.RECEIPT_ID = #{rootReceiptId} OR r.ORIGINAL_RECEIPT_ID = #{rootReceiptId}) AND c.INBOUND_PLAN_ID = #{inboundPlanId}
+           AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = l.RECEIPT_LINE_ID)
+         ORDER BY c.RECEIPT_COST_ID
+    </select>
+</mapper>

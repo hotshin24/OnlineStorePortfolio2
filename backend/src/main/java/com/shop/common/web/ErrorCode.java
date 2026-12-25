@@ -347,6 +347,12 @@ public enum ErrorCode {
     RECEIPT_STATE_CONFLICT(HttpStatus.CONFLICT),           // 지금 작업 상태에서 할 수 없음
     RECEIPT_ALREADY_OPEN(HttpStatus.CONFLICT),             // 같은 입고 예정에 끝나지 않은 입고가 있음. receiptNo에 그 번호
     RECEIPT_QTY_EXCEEDED(HttpStatus.CONFLICT),             // 예정보다 많이 받거나 받은 것보다 많이 검수함
+    PURCHASE_LEDGER_STATE_CONFLICT(HttpStatus.CONFLICT),   // 매입 원장을 지금 정정하거나 지급에 담을 수 없음. ledgers에 그 줄
+    SUPPLIER_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),      // 협력사 지급 건이 없음 (4차 대금)
+    SUPPLIER_PAYMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),// 지급 값이 틀림
+    SUPPLIER_PAYMENT_STATE_CONFLICT(HttpStatus.CONFLICT),  // 지금 지급 상태에서 할 수 없음
+    SUPPLIER_PAYMENT_SELF_APPROVAL(HttpStatus.CONFLICT),   // 지급을 요청한 사람은 승인, 송금, 완료 확인을 할 수 없음 (WC-436 A)
+    SUPPLIER_PAYMENT_AMOUNT_CHANGED(HttpStatus.CONFLICT),  // 화면에서 본 공급가액과 다름. supplyAmt에 지금 값
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 4차 매입과 협력사 지급 (확정_다음한줄6표.md) -->
+<mapper namespace="com.shop.payable.mapper.PayableMapper">
+
+    <sql id="in"> IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach></sql>
+
+    <!-- 원장 g의 물건 가운데 아직 검수하지 않은 수량: 처음 입고와 정정의 받은 수량 합계 - 끝난 검수의 수량 합계 -->
+    <sql id="uninspected">
+        CASE WHEN g.RECEIPT_LINE_ID IS NULL THEN 0 ELSE
+            (SELECT COALESCE(SUM(l.RECEIVED_QTY), 0) FROM SCM_RECEIPT_LINE l JOIN SCM_RECEIPT q ON q.RECEIPT_ID = l.RECEIPT_ID
+              WHERE COALESCE(q.ORIGINAL_RECEIPT_ID, q.RECEIPT_ID) = COALESCE(gr.ORIGINAL_RECEIPT_ID, gr.RECEIPT_ID) AND q.WORK_STATUS_CD = 'COMPLETED'
+                AND l.INBOUND_PLAN_ID = g.INBOUND_PLAN_ID AND l.RECEIPT_LINE_HANDLING_CD = 'RECEIVE')
+          - (SELECT COALESCE(SUM(il.NORMAL_QTY + il.DEFECTIVE_QTY), 0) FROM SCM_RECEIPT_INSPECTION i JOIN SCM_RECEIPT_INSPECTION_LINE il ON il.RECEIPT_INSPECTION_ID = i.RECEIPT_INSPECTION_ID
+               JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = il.RECEIPT_LINE_ID
+              WHERE i.RECEIPT_ID = COALESCE(gr.ORIGINAL_RECEIPT_ID, gr.RECEIPT_ID) AND i.WORK_STATUS_CD = 'COMPLETED' AND l.INBOUND_PLAN_ID = g.INBOUND_PLAN_ID) END
+    </sql>
+    <sql id="receiptOf"> LEFT JOIN SCM_RECEIPT_LINE gl ON gl.RECEIPT_LINE_ID = g.RECEIPT_LINE_ID LEFT JOIN SCM_RECEIPT gr ON gr.RECEIPT_ID = gl.RECEIPT_ID</sql>
+
+    <select id="findConfirmIdOfLine" resultType="long">SELECT PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER WHERE RECEIPT_LINE_ID = #{receiptLineId} AND PURCHASE_LEDGER_EVENT_CD = 'CONFIRM'</select>
+
+    <select id="findLiveReturnsOfLine" resultType="string">
+        SELECT v.VENDOR_RETURN_NO FROM SCM_RECEIPT_LINE l JOIN SCM_RECEIPT r ON r.RECEIPT_ID = l.RECEIPT_ID JOIN INV_INBOUND_PLAN p ON p.INBOUND_PLAN_ID = l.INBOUND_PLAN_ID
+          JOIN SCM_VENDOR_RETURN v ON v.PURCHASE_ORDER_LINE_ID = p.PURCHASE_ORDER_LINE_ID LEFT JOIN SCM_DELIVERY_RECEIPT d ON d.DELIVERY_RECEIPT_ID = v.DELIVERY_RECEIPT_ID
+         WHERE l.RECEIPT_LINE_ID = #{receiptLineId} AND v.VENDOR_RETURN_STATUS_CD &lt;&gt; 'CANCELED'
+           AND (d.DELIVERY_RECEIPT_ID IS NULL OR (d.RECEIPT_ID = COALESCE(r.ORIGINAL_RECEIPT_ID, r.RECEIPT_ID) AND d.INBOUND_PLAN_ID = l.INBOUND_PLAN_ID))
+         ORDER BY v.VENDOR_RETURN_ID
+    </select>
+
+    <select id="findUnpairedIds" resultType="long">
+        SELECT g.PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER g
+          JOIN SCM_PURCHASE_LEDGER x ON (x.ORIGINAL_PURCHASE_LEDGER_ID = g.PURCHASE_LEDGER_ID OR x.PURCHASE_LEDGER_ID = g.ORIGINAL_PURCHASE_LEDGER_ID)
+         WHERE g.PURCHASE_LEDGER_ID <include refid="in"/> AND x.SUPPLIER_PAYMENT_ID IS NULL AND x.PURCHASE_LEDGER_ID NOT <include refid="in"/> ORDER BY g.PURCHASE_LEDGER_ID
+    </select>
+
+    <select id="findUninspected" resultType="map">
+        SELECT t.PURCHASE_LEDGER_ID, t.UNINSPECTED_QTY FROM (SELECT g.PURCHASE_LEDGER_ID, <include refid="uninspected"/> AS UNINSPECTED_QTY FROM SCM_PURCHASE_LEDGER g <include refid="receiptOf"/>
+         WHERE g.PURCHASE_LEDGER_ID <include refid="in"/>) t WHERE t.UNINSPECTED_QTY &gt; 0 ORDER BY t.PURCHASE_LEDGER_ID
+    </select>
+
+    <update id="attachToPayment">
+        UPDATE SCM_PURCHASE_LEDGER SET SUPPLIER_PAYMENT_ID = #{supplierPaymentId}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PURCHASE_LEDGER_ID = #{purchaseLedgerId} AND SUPPLIER_PAYMENT_ID IS NULL
+    </update>
+
+    <update id="releaseFromPayment">
+        UPDATE SCM_PURCHASE_LEDGER SET SUPPLIER_PAYMENT_ID = NULL, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PURCHASE_LEDGER_ID = #{purchaseLedgerId} AND SUPPLIER_PAYMENT_ID = #{supplierPaymentId}
+    </update>
+
+    <select id="findLedgerIdsOfPayment" resultType="long">SELECT PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_PAYMENT_ID = #{paymentId} ORDER BY PURCHASE_LEDGER_ID</select>
+
+    <select id="findSubcontractReceiptDates" resultType="java.time.LocalDate">
+        SELECT DISTINCT DATE(gr.ARRIVED_AT) FROM SCM_PURCHASE_LEDGER g <include refid="receiptOf"/>
+         WHERE g.PURCHASE_LEDGER_ID <include refid="in"/> AND g.PURCHASE_LEDGER_EVENT_CD = 'CONFIRM' AND g.SUBCONTRACT_ACT_APPLIED_YN = 'Y' AND gr.ARRIVED_AT IS NOT NULL
+    </select>
+
+    <select id="findAgreedInvoiceDay" resultType="int">SELECT TAX_INVOICE_AGREED_DAY_NO FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID = #{supplierId} AND TAX_INVOICE_DAY_AGREED_YN = 'Y'</select>
+
+    <sql id="ledgerCols">
+        SELECT g.PURCHASE_LEDGER_ID, g.PURCHASE_LEDGER_EVENT_CD, g.OCCURRED_AT, g.LEDGER_QTY, g.CURRENCY_CD, g.KRW_AMT, g.SUBCONTRACT_ACT_APPLIED_YN, g.ORIGINAL_PURCHASE_LEDGER_ID,
+               (SELECT x.PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER x WHERE x.ORIGINAL_PURCHASE_LEDGER_ID = g.PURCHASE_LEDGER_ID) AS CORRECTED_BY_LEDGER_ID,
+               o.PURCHASE_ORDER_NO, ol.PURCHASE_ORDER_LINE_SN, k.SKU_NO, k.SIZE_CD, c.COLOR_NM, st.STYLE_NO, st.STYLE_NM, gr.RECEIPT_NO, gr.ARRIVED_AT, v.VENDOR_RETURN_NO, g.DEDUCTION_REASON_CD,
+               <include refid="uninspected"/> AS UNINSPECTED_QTY
+          FROM SCM_PURCHASE_LEDGER g <include refid="receiptOf"/> JOIN SCM_PURCHASE_ORDER_LINE ol ON ol.PURCHASE_ORDER_LINE_ID = g.PURCHASE_ORDER_LINE_ID
+          JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = ol.PURCHASE_ORDER_ID LEFT JOIN PRD_SKU k ON k.SKU_ID = ol.SKU_ID LEFT JOIN PRD_STYLE_COLOR yc ON yc.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          LEFT JOIN PRD_COLOR c ON c.COLOR_ID = yc.COLOR_ID LEFT JOIN PRD_STYLE st ON st.STYLE_ID = yc.STYLE_ID LEFT JOIN SCM_VENDOR_RETURN v ON v.VENDOR_RETURN_ID = g.VENDOR_RETURN_ID
+    </sql>
+
+    <select id="findPayable" resultType="map"><include refid="ledgerCols"/> WHERE g.SUPPLIER_VENDOR_ID = #{supplierId} AND g.SUPPLIER_PAYMENT_ID IS NULL AND g.CURRENCY_CD = 'KRW'
+           AND g.PURCHASE_LEDGER_EVENT_CD &lt;&gt; 'PREPAYMENT_REFUND' ORDER BY g.OCCURRED_AT, g.PURCHASE_LEDGER_ID</select>
+
+    <select id="findLedgersOfPayment" resultType="map"><include refid="ledgerCols"/> WHERE g.SUPPLIER_PAYMENT_ID = #{paymentId} ORDER BY g.OCCURRED_AT, g.PURCHASE_LEDGER_ID</select>
+
+    <select id="findPayableSuppliers" resultType="map">
+        SELECT t.SUPPLIER_VENDOR_ID, v.VENDOR_NM AS SUPPLIER_NM, COUNT(*) AS LEDGER_CNT, SUM(CASE WHEN t.UNINSPECTED_QTY &gt; 0 THEN 0 ELSE t.KRW_AMT END) AS PAYABLE_AMT,
+               SUM(CASE WHEN t.UNINSPECTED_QTY &gt; 0 THEN t.KRW_AMT ELSE 0 END) AS UNINSPECTED_AMT
+          FROM (SELECT g.SUPPLIER_VENDOR_ID, g.KRW_AMT, <include refid="uninspected"/> AS UNINSPECTED_QTY FROM SCM_PURCHASE_LEDGER g <include refid="receiptOf"/>
+                 WHERE g.SUPPLIER_PAYMENT_ID IS NULL AND g.CURRENCY_CD = 'KRW' AND g.PURCHASE_LEDGER_EVENT_CD &lt;&gt; 'PREPAYMENT_REFUND') t
+          JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = t.SUPPLIER_VENDOR_ID GROUP BY t.SUPPLIER_VENDOR_ID, v.VENDOR_NM ORDER BY v.VENDOR_NM, t.SUPPLIER_VENDOR_ID
+    </select>
+
+    <select id="maxPaymentNo" resultType="string">SELECT MAX(SUPPLIER_PAYMENT_NO) FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_NO LIKE CONCAT(#{prefix}, '%')</select>
+    <select id="findPaymentId" resultType="long">SELECT SUPPLIER_PAYMENT_ID FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_NO = #{paymentNo}</select>
+    <select id="findPaymentNoOfEvidence" resultType="string">
+        SELECT MIN(SUPPLIER_PAYMENT_NO) FROM SCM_SUPPLIER_PAYMENT WHERE EVIDENCE_NO = #{evidenceNo} AND SUPPLIER_PAYMENT_STATUS_CD &lt;&gt; 'CANCELED' AND SUPPLIER_PAYMENT_ID &lt;&gt; #{exceptId}
+    </select>
+
+    <sql id="paymentCols">
+        SELECT p.SUPPLIER_PAYMENT_ID, p.SUPPLIER_PAYMENT_NO, p.SUPPLIER_VENDOR_ID, v.VENDOR_NM AS SUPPLIER_NM, p.SUPPLIER_PAYMENT_TYPE_CD, p.SUPPLIER_PAYMENT_STATUS_CD, p.CURRENCY_CD, p.LEDGER_TOTAL_KRW_AMT,
+               p.SUPPLY_AMT, p.VAT_AMT, p.PAYMENT_KRW_AMT, p.AGREED_PAYMENT_DT, p.SUBCONTRACT_ACT_APPLIED_YN, p.DUE_BASE_TYPE_CD, p.DUE_BASE_DT, p.LEGAL_DUE_DT, p.REQUESTED_BY_ADMIN_USER_ID,
+               rq.ADMIN_NM AS REQUESTED_BY_ADMIN_NM, p.REQUESTED_AT, p.APPROVED_BY_ADMIN_USER_ID, ap.ADMIN_NM AS APPROVED_BY_ADMIN_NM, p.APPROVED_AT, p.PAID_AT, pd.ADMIN_NM AS PAID_BY_ADMIN_NM, p.ROW_VER
+    </sql>
+    <sql id="paymentFrom">
+          FROM SCM_SUPPLIER_PAYMENT p JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = p.SUPPLIER_VENDOR_ID LEFT JOIN SYS_ADMIN_USER rq ON rq.ADMIN_USER_ID = p.REQUESTED_BY_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER ap ON ap.ADMIN_USER_ID = p.APPROVED_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER pd ON pd.ADMIN_USER_ID = p.PAID_BY_ADMIN_USER_ID
+    </sql>
+
+    <select id="findPayment" resultType="map">
+        <include refid="paymentCols"/>, p.PAYMENT_MEANS_CD, p.EVIDENCE_TYPE_CD, p.EVIDENCE_NO, p.EVIDENCE_ISSUED_DT, p.VAT_BASIS_CN, p.TRANSFER_REFERENCE_NO, p.TRANSFER_ATTEMPT_JSON
+        <include refid="paymentFrom"/> WHERE p.SUPPLIER_PAYMENT_ID = #{paymentId}
+    </select>
+
+    <sql id="paymentWhere">
+        <where>
+            <if test="f.no != null">(p.SUPPLIER_PAYMENT_NO = #{f.no} OR p.TRANSFER_REFERENCE_NO = #{f.no})</if>
+            <if test="f.supplierId != null"> AND p.SUPPLIER_VENDOR_ID = #{f.supplierId}</if>
+            <if test="f.status == 'OPEN'"> AND p.SUPPLIER_PAYMENT_STATUS_CD NOT IN ('PAID', 'RECONCILED', 'CANCELED')</if>
+            <if test="f.status != 'OPEN' and f.status != 'ALL'"> AND p.SUPPLIER_PAYMENT_STATUS_CD = #{f.status}</if>
+            <if test="f.from != null"> AND p.AGREED_PAYMENT_DT &gt;= #{f.from}</if>
+            <if test="f.to != null"> AND p.AGREED_PAYMENT_DT &lt;= #{f.to}</if>
+            <if test="f.approver != null"> AND p.SUPPLIER_PAYMENT_STATUS_CD = 'REQUESTED' AND p.REQUESTED_BY_ADMIN_USER_ID &lt;&gt; #{f.approver}</if>
+            <if test="f.dueBy != null"> AND p.LEGAL_DUE_DT &lt;= #{f.dueBy} AND p.SUPPLIER_PAYMENT_STATUS_CD NOT IN ('PAID', 'RECONCILED', 'CANCELED')</if>
+        </where>
+    </sql>
+
+    <select id="countPayments" resultType="long">SELECT COUNT(*) FROM SCM_SUPPLIER_PAYMENT p <include refid="paymentWhere"/></select>
+
+    <select id="findPayments" resultType="map">
+        <include refid="paymentCols"/> <include refid="paymentFrom"/> <include refid="paymentWhere"/> ORDER BY p.AGREED_PAYMENT_DT, p.SUPPLIER_PAYMENT_ID LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findPaymentAlerts" resultType="map">
+        SELECT COALESCE(SUM(LEGAL_DUE_DT &lt; #{today}), 0) AS LEGAL_OVERDUE_CNT, COALESCE(SUM(SUPPLIER_PAYMENT_STATUS_CD = 'RESULT_UNKNOWN'), 0) AS RESULT_UNKNOWN_CNT
+          FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_STATUS_CD NOT IN ('PAID', 'RECONCILED', 'CANCELED')
+    </select>
+
+    <select id="findPaymentHist" resultType="map">
+        SELECT h.CHANGED_AT, h.BEFORE_STATUS_CD, h.AFTER_STATUS_CD, h.STATUS_CHANGE_REASON_CN AS REASON_CN, a.ADMIN_NM
+          FROM SYS_STATUS_HIST h LEFT JOIN SYS_ADMIN_USER a ON h.CREATED_BY_TYPE_CD = 'ADMIN' AND a.ADMIN_USER_ID = CAST(h.CREATED_BY AS UNSIGNED)
+         WHERE h.TARGET_TABLE_NM = 'SCM_SUPPLIER_PAYMENT' AND h.TARGET_ROW_ID = #{paymentId} ORDER BY h.STATUS_HIST_ID DESC
+    </select>
+
+    <select id="findOpenPaymentNos" resultType="string">
+        SELECT SUPPLIER_PAYMENT_NO FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_VENDOR_ID = #{supplierId} AND SUPPLIER_PAYMENT_STATUS_CD NOT IN ('PAID', 'RECONCILED', 'CANCELED') ORDER BY SUPPLIER_PAYMENT_ID
+    </select>
+
+    <select id="countUnpaidLedgers" resultType="long">SELECT COUNT(*) FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = #{supplierId} AND SUPPLIER_PAYMENT_ID IS NULL AND PURCHASE_LEDGER_EVENT_CD &lt;&gt; 'PREPAYMENT_REFUND'</select>
+</mapper>
