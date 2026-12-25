@@ -5,7 +5,7 @@
 # 회원 보유 사유 그룹 PII_RETENTION_REASON에 더하는 값 2개(WC-56 A, 운영 기반·회원 넘김)와 컬럼 CHECK 없는 그룹 2개, 정책 그룹 SETTLEMENT_POLICY도 같은 블록.
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, POLICY, EXTRA_GROUPS, REUSE, PII_NEW, LATE_VALS, P4_LATE_GROUPS, P4_LATE_VALS, P4_LATE_VALS2
+from data import T, CODES, TABLE_GROUPS, PHASE, POLICY, EXTRA_GROUPS, REUSE, PII_NEW, LATE_VALS, P4_LATE_GROUPS, P4_LATE_VALS, P4_LATE_VALS2, P4_LATE_GROUPS2
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 _J = [json.load(open(p, encoding='utf-8')) for p in sys.argv[3:20]]
@@ -54,7 +54,7 @@ MG = max(x for x in _ALLG if x < FIRST_G); MC = max(x for x in _ALLC if x < FIRS
 g, c = FIRST_G, FIRST_C
 GID, CODEID = {}, {}
 for x in G:
-    if x[1] in P4_LATE_GROUPS: continue
+    if x[1] in P4_LATE_GROUPS + P4_LATE_GROUPS2: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
         if (x[0], v[0]) not in LATE_VALS and (x[0], v[0]) not in P4_LATE_VALS + P4_LATE_VALS2: CODEID[(x[0], v[0])] = c; c += 1
@@ -69,6 +69,9 @@ for n in P4_LATE_GROUPS:
     x = next(y for y in G if y[1] == n); GID[x[0]] = g; g += 1
     for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
 for k in P4_LATE_VALS2: CODEID[k] = c; c += 1  # WC-445 조건부 A
+for n in P4_LATE_GROUPS2:  # IM-1603 A
+    x = next(y for y in G if y[1] == n); GID[x[0]] = g; g += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
 assert c - 1 <= LAST_C and g - 1 <= LAST_G, '정산 블록을 넘음'
 LG, LC = g - 1, c - 1
 COLMAP = {x[1]: {v[0]: CODEID[(x[0], v[0])] for v in x[7]} for x in G if x[1]}

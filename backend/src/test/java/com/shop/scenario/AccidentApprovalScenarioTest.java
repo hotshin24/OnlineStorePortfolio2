@@ -54,10 +54,11 @@ class AccidentApprovalScenarioTest extends Phase2Shop {
         long id = claimed(o, day(10, 10, 0), 50_000);
         assertThat(admin(WAREHOUSE, "PUT", at(id, "/claim"), Map.of("amount", 30_000, "rowVersion", ver(id)), 409).get("code").asString()).isEqualTo("ACCIDENT_APPROVAL_REQUIRED");
 
+        long before = waiting(), mineBefore = listed("statusCd=PENDING&decidable=true").get("totalCnt").asLong();   // 시험 자료에 이미 기다리는 요청이 있을 수 있다
         // 증빙이 없거나 PDF·사진이 아니면 받지 않고, 요청도 남지 않는다
         ask(WAREHOUSE, id, body(id, LOWER, 30_000, null), List.of(), 400);
         ask(WAREHOUSE, id, body(id, LOWER, 30_000, null), List.of("<script>alert(1)</script>".getBytes(StandardCharsets.UTF_8)), 400);
-        assertThat(waiting()).isZero();
+        assertThat(waiting()).isEqualTo(before);
 
         // 최고 관리자가 요청하면 스스로 승인하거나 반려하지 못하고, 거둘 수만 있다
         long own = ask(ROOT, id, body(id, LOWER, 30_000, null), List.of(PDF), 201).get("approvalRequestId").asLong();
@@ -75,10 +76,10 @@ class AccidentApprovalScenarioTest extends Phase2Shop {
         byte[] png = png();
         long q = ask(WAREHOUSE, id, once, List.of(PDF, png), 201).get("approvalRequestId").asLong();
         assertThat(ask(WAREHOUSE, id, once, List.of(PDF, png), 201).get("approvalRequestId").asLong()).isEqualTo(q);
-        assertThat(waiting()).isEqualTo(1);
-        JsonNode mine = admin(ROOT, "GET", "/accident-approvals?statusCd=PENDING&decidable=true", null, 200);
-        assertThat(mine.get("totalCnt").asLong()).isEqualTo(1);
-        assertThat(mine.get("items").get(0).get("STALE_YN").asString()).isEqualTo("N");
+        assertThat(waiting()).isEqualTo(before + 1);
+        JsonNode mine = listed("statusCd=PENDING&decidable=true");
+        assertThat(mine.get("totalCnt").asLong()).isEqualTo(mineBefore + 1);
+        assertThat(row(mine, q).get("STALE_YN").asString()).isEqualTo("N");
         assertThat(admin(WAREHOUSE, "GET", "/accident-approvals?statusCd=PENDING&decidable=true", null, 200).get("totalCnt").asLong()).as("승인할 수 있는 것").isZero();
         JsonNode d = admin(ROOT, "GET", "/accident-approvals/" + q, null, 200);
         assertThat(d.get("evidence")).hasSize(2);
@@ -104,7 +105,7 @@ class AccidentApprovalScenarioTest extends Phase2Shop {
         amountIs(id, "COMPENSATION_CLAIMED", 30_000);
         decide(ROOT, q, "approve", 409);   // 두 번 눌러도 한 번
         assertThat(history(id, "REDUCTION_APPROVED")).isEqualTo(1);
-        assertThat(waiting()).isZero();
+        assertThat(waiting()).isEqualTo(before);
 
         // 낮춘 30,000원을 다 받아도 처음 청구한 50,000원보다 적으므로 끝내려면 승인이 필요하다
         clock.set(day(11, 10, 0));
@@ -139,7 +140,7 @@ class AccidentApprovalScenarioTest extends Phase2Shop {
         long id = claimed(o, day(17, 10, 0), 50_000);
         long old = ask(WAREHOUSE, id, body(id, LOWER, 20_000, null), List.of(PDF), 201).get("approvalRequestId").asLong();
         admin(WAREHOUSE, "PUT", at(id, "/claim"), Map.of("amount", 60_000, "rowVersion", ver(id)), 200);   // 올리는 것은 승인이 필요 없다
-        assertThat(admin(ROOT, "GET", "/accident-approvals?statusCd=PENDING", null, 200).get("items").get(0).get("STALE_YN").asString()).isEqualTo("Y");
+        assertThat(row(listed("statusCd=PENDING"), old).get("STALE_YN").asString()).isEqualTo("Y");
         JsonNode r = decide(ROOT, old, "approve", 200);
         assertThat(r.get("statusCd").asString()).isEqualTo("INVALIDATED");
         assertThat(r.get("reason").asString()).isNotBlank();
@@ -211,6 +212,13 @@ class AccidentApprovalScenarioTest extends Phase2Shop {
     }
 
     long waiting() { return admin(WAREHOUSE, "GET", "/accident-approvals/pending-count", null, 200).get("pendingCnt").asLong(); }
+
+    JsonNode listed(String query) { return admin(ROOT, "GET", "/accident-approvals?size=100&" + query, null, 200); }
+
+    static JsonNode row(JsonNode page, long q) {
+        for (JsonNode r : page.get("items")) if (r.get("ACCIDENT_APPROVAL_REQUEST_ID").asLong() == q) return r;
+        throw new AssertionError("목록에 요청이 없음 " + q);
+    }
 
     long approvalVer(long q) { return admin(ROOT, "GET", "/accident-approvals/" + q, null, 200).at("/request/ROW_VER").asLong(); }
 

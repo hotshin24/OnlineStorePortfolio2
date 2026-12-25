@@ -78,7 +78,7 @@ LATE2_FIRST_C, LATE2_LAST_C = 103141, 103160
 # 늦은 값 3 (2026-12-10 NT-48 A): 운영 기반 넘김 받기의 알림 종류 12개와 업무 참조 유형 3개. 고객센터 블록(103640까지)·시스템 늦은 블록 5(103641~103700) 다음
 LATE_VALS3 = [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES4] + [('BUSINESS_REF_TYPE_CD', t) for t in LATE_REF_TYPES4] + [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES5 + LATE_TYPES6]  # NT-49 A (103716), NT-50 A (103717~103719)
 LATE3_FIRST_C, LATE3_LAST_C = 103701, 103720
-LATE_FIXED = {('BUSINESS_REF_TYPE_CD', t): 105902 + n for n, t in enumerate(LATE_REF_TYPES9)} | {('NOTIFICATION_TYPE_CD', t): 105903 + n for n, t in enumerate(LATE_TYPES9)}  # 시스템 그룹에 뒤 차수가 더하는 값의 자리 105901~105940 (2번이 나눔, 회원 C-402 A)
+LATE_FIXED = {('BUSINESS_REF_TYPE_CD', t): 105902 + n for n, t in enumerate(LATE_REF_TYPES9)} | {('NOTIFICATION_TYPE_CD', t): 105903 + n for n, t in enumerate(LATE_TYPES9)}; LATE_FIXED['RECIPIENT_TYPE_CD', 'GUEST_INQUIRER'] = 106021  # 시스템 그룹에 뒤 차수가 더하는 값의 자리 105901~105940 (2번이 나눔, 회원 C-402 A)
 LATE_VALS4 = [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES7] + [('BUSINESS_REF_TYPE_CD', t) for t in LATE_REF_TYPES7] + [('NOTIFICATION_TYPE_CD', t) for t in LATE_TYPES8]  # NT-51 A (2026-12-13): 늦은 블록 3이 103720 하나만 남아 생산·소싱·시스템 늦은 블록 8(104640까지) 다음 블록
 LATE4_FIRST_C, LATE4_LAST_C = 104641, 104660
 g, c = NTF_FIRST_G, NTF_FIRST_C
