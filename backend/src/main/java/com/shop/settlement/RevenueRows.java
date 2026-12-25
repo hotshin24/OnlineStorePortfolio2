@@ -32,6 +32,7 @@ public final class RevenueRows {
         public long orderItemId, unitPriceAmt, discountAmt, pointAmt, skuId, styleId;
         public Long brandId, affiliateId;
         public int orderQty, canceledQty, returnedQty;
+        public LocalDateTime missingClaimAt, lastReturnedAt;
         public String taxationTypeCd;
     }
 

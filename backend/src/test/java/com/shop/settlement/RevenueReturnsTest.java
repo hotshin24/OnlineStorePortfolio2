@@ -84,6 +84,7 @@ class RevenueReturnsTest {
         d.claimItemId = null;
         d.processKeyVal = "MISSING_REFUND:1:1:1";
         i.returnedQty = 0;
+        i.canceledQty = 1;   // 미수령 환불은 취소 수량으로 남는다.
         assertThat(run()).isOne();
         assertThat(run()).isZero();
         assertThat(rows(0)).containsExactly("PRE_OPENING_RETURN:MISSING:1 -1 -10000");
@@ -124,6 +125,7 @@ class RevenueReturnsTest {
     void event(String kind, long id, Item i, LocalDateTime at) {
         Event e = new Event();
         e.kind = kind;
+        if ("DELIVERED".equals(kind)) e.qty = i.orderQty - i.canceledQty;   // 배송 완료를 판정한 그때의 수량
         e.sourceId = id;
         e.orderItemId = i.orderItemId;
         e.occurredAt = e.recordedAt = at;

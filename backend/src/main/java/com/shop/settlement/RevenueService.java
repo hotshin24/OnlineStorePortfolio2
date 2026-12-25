@@ -137,10 +137,14 @@ public class RevenueService {
             e.detail = d;
             all.add(e);
         }
-        for (Item i : items.values()) if (i.returnedQty > known.getOrDefault(i.orderItemId, 0) && (book.lastRecognition(i.orderItemId) != null
-                || all.stream().anyMatch(e -> e.orderItemId == i.orderItemId && "DELIVERED".equals(e.kind)
-                    && (!e.occurredAt.isBefore(start) || !e.recordedAt.isBefore(start)))))
-            throw new UnclearException("금액 상세가 없는 반품이 있음: 주문 상품 " + i.orderItemId + " " + i.returnedQty + "/" + known.getOrDefault(i.orderItemId, 0));
+        for (Item i : items.values()) {
+            int missing = i.returnedQty - known.getOrDefault(i.orderItemId, 0);
+            // 개장 전에 이미 끝났다고 확인되는 반품만 과거 수량에서 뺀다.
+            if (i.missingClaimAt != null && !i.missingClaimAt.isBefore(start)
+                    || missing > 0 && (i.lastReturnedAt == null || !i.lastReturnedAt.isBefore(start)))
+                throw new UnclearException("금액 상세가 없는 반품이 있음: 주문 상품 " + i.orderItemId + " " + i.returnedQty + "/" + known.getOrDefault(i.orderItemId, 0));
+            if (missing > 0) book.oldReturned.merge(i.orderItemId, missing, Integer::sum);
+        }
         all.sort(Comparator.comparing((Event e) -> e.recordedAt).thenComparing(e -> e.sourceId));
         return all;
     }
@@ -195,6 +199,8 @@ public class RevenueService {
     }
 
     private void reverted(Book b, Item it, Event e) {
+        // 재배송 매출이 생긴 뒤에도 앞선 이행 조정은 다시 되돌리지 않는다.
+        if (b.has("PRE_OPENING_REVERSAL:" + e.sourceId)) return;
         if (b.lastRecognition(it.orderItemId) == null && b.old.containsKey(it.orderItemId)) {
             preOpeningReverted(b, it, e);
             return;
@@ -256,10 +262,10 @@ public class RevenueService {
     private void preOpeningReverted(Book b, Item it, Event e) {
         String key = "PRE_OPENING_REVERSAL:" + e.sourceId;
         int left = b.oldLeft(it.orderItemId);
-        if (b.has(key) || left == 0) return;
+        if (left == 0) return;
         Line l = preOpening(b, it, e, key, left);
         // 열기 전에 이미 반품된 것이 있으면 그때 얼마를 돌려줬는지 여기서 알 수 없다
-        if (left != it.orderQty - it.canceledQty) throw new UnclearException("일부 반품된, 장부를 열기 전 판매의 배송 완료를 되돌림: 주문 상품 " + it.orderItemId);
+        if (left != b.oldDeliveredQty(it.orderItemId)) throw new UnclearException("일부 반품된, 장부를 열기 전 판매의 배송 완료를 되돌림: 주문 상품 " + it.orderItemId);
         fill(l, it, RevenueAmounts.recognized(sold(it), left).negate(), -left);
         b.insert(l);
     }
@@ -410,10 +416,20 @@ public class RevenueService {
             }
         }
 
-        /** 장부를 열기 전에 배송 완료된 상품 가운데 지금 고객에게 남은 수량 */
-        int oldLeft(long itemId) {
+        /** 미수령 환불도 취소 수량에 들어가므로 지금의 취소 수량을 과거 배송에서 빼지 않는다. */
+        int oldDeliveredQty(long itemId) {
+            Event delivery = old.get(itemId);
+            if (delivery == null) throw new UnclearException("열기 전 배송 완료 이력이 없음: 주문 상품 " + itemId);
+            int qty = delivery.qty;
             Item i = items.get(itemId);
-            return i.orderQty - i.canceledQty - oldReturned.getOrDefault(itemId, 0)
+            if (qty == 0 && i.canceledQty == 0) return i.orderQty;
+            if (qty < 1 || qty > i.orderQty)
+                throw new UnclearException("열기 전 배송 완료 판정 수량을 확인할 수 없음: 주문 상품 " + itemId);
+            return qty;
+        }
+
+        int oldLeft(long itemId) {
+            return oldDeliveredQty(itemId) - oldReturned.getOrDefault(itemId, 0)
                     + lines.stream().filter(l -> l.orderItemId != null && l.orderItemId == itemId && beforeStart(l)).mapToInt(l -> l.recognizedQty).sum();
         }
 

@@ -68,14 +68,29 @@ public class ItemCostService {
             boolean earlier = s.originalYm != null && !ym.equals(s.originalYm);   // 같은 달에 판 것이 돌아오면 이번 달 평균이 곧 처음 단가다
             item(items, s.skuId).sales.add(new Sale(s.revenueLedgerId, s.recognizedQty, earlier, s.originalUnitCostAmt));
         }
+        List<InboundRow> physical = mapper.findPhysicalBefore(first);
         if (firstMonth) {
             for (Item i : items.values()) if (i.opening != null) i.opening.inTransitQty = i.opening.qty;
-            for (InboundRow p : mapper.findPhysicalBefore(first)) {
+            for (InboundRow p : physical) {
                 Item i = p.qty == 0 && !items.containsKey(p.skuId) ? null : item(items, p.skuId);
                 if (i == null) continue;
                 if (i.opening == null) problems.add("SKU " + p.skuId + ": 승인된 처음 값이 없습니다(창고 " + p.qty + "개)");
                 else i.opening.inTransitQty -= p.qty;
             }
+        } else {
+            // 뒤늦게 적힌 지난달 재고는 원가 행이 있어도 빠질 수 있다. 양쪽에만 있는 품목까지 견준다.
+            Map<Long, Integer> warehouse = new TreeMap<>();
+            for (InboundRow p : physical) if (p.qty != 0) warehouse.put(p.skuId, p.qty);
+            items.forEach((sku, it) -> {
+                OpeningRow o = it.opening;
+                if (o == null) return;
+                int expected = o.qty - o.inTransitQty;
+                int actual = warehouse.getOrDefault(sku, 0);
+                warehouse.remove(sku);
+                if (expected != actual)
+                    problems.add("SKU " + sku + ": 앞 달 월말에서 배송 중을 뺀 수량 " + expected + "개와 창고 " + actual + "개가 다릅니다");
+            });
+            warehouse.forEach((sku, qty) -> problems.add("SKU " + sku + ": 앞 달 원가가 없습니다(창고 " + qty + "개)"));
         }
 
         LocalDateTime now = LocalDateTime.now(clock);

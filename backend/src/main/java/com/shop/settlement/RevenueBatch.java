@@ -19,7 +19,7 @@ import java.util.Map;
 public class RevenueBatch {
 
     public static final String JOB = "SCM_SETTLEMENT_REVENUE";
-    /** 늦게 적은 배송 완료까지 찾는 날수. 이보다 오래된 것은 매일 검증이 찾는다 */
+    /** 배송 완료와 되돌림을 기록한 날부터 찾는 기간 */
     private static final int LOOKBACK_DAYS = 100;
 
     private final BatchRunner runner;

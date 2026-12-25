@@ -13,7 +13,7 @@ public interface RevenueMapper {
 
     /**
      * 아직 원장에 없는 배송 완료, 되돌림, 반품이 있는 주문. 주문 번호 순
-     * @param from 일이 생긴 때의 아래 끝
+     * @param from 배송 완료와 되돌림을 기록한 시각의 조회 시작점
      * @param start 장부를 연 때. 그 전에 기록한 것은 찾지 않는다
      */
     List<Long> findPendingOrders(@Param("from") LocalDateTime from, @Param("start") LocalDateTime start, @Param("after") long after, @Param("limit") int limit);
