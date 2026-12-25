@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
  * 고객의 상품평 쓰기·고치기·지우기 (PM-101 A~PM-104 A, PM-112 A, PM-113 A, PM-115 A, PM-116 A, PM-123 A, PM-127 A).
  * 자격은 주문과 주문 상품 상세를 공유로 잠근 뒤 본다. 반품·배송 처리가 같은 행을 배타로 잡으므로 "반품이 끝난 순간 쓰는" 일이 없다.
  * 회원 번호, 상품, 대가 유형은 요청에서 받지 않고 주문에서 읽는다.
- * 금칙어 검사(PM-116 A의 앞부분)는 사전 표가 3차 전시라 아직 없고, 그동안은 신고로 처리한다 (임시-1 조건부 A).
+ * 승인된 금칙어가 든 글은 저장하지 않고 걸린 말을 알려 준다 (PM-419 A).
  */
 @Service
 public class ReviewWriteService {
@@ -191,6 +191,7 @@ public class ReviewWriteService {
             m.marketingUseRevokedAt = null;
         } else m.marketingUseRevokedAt = now();
         RowVersions.requireUpdated(mapper.updateMarketing(m), "PRM_REVIEW_MEDIA", mediaId);
+        if (!consent) states.withdrawUsage(mediaId, m.marketingUseRevokedAt);
     }
 
     // ----------------------------------------------------------------

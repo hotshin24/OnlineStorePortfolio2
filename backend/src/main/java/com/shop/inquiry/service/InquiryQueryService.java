@@ -33,8 +33,10 @@ public class InquiryQueryService {
     private final InquiryService inquiries;
     private final InquiryFiles files;
     private final EvaluationMapper evaluations;
+    private final com.shop.display.service.BannedWordChecker bannedWords;
 
-    public InquiryQueryService(InquiryMapper mapper, InquiryPolicy policy, InquiryService inquiries, InquiryFiles files, EvaluationMapper evaluations) {
+    public InquiryQueryService(InquiryMapper mapper, InquiryPolicy policy, InquiryService inquiries, InquiryFiles files, EvaluationMapper evaluations, com.shop.display.service.BannedWordChecker bannedWords) {
+        this.bannedWords = bannedWords;
         this.mapper = mapper;
         this.policy = policy;
         this.inquiries = inquiries;
@@ -217,6 +219,8 @@ public class InquiryQueryService {
             x.put("sentAt", m.sentAt);
             x.put("photos", photos.getOrDefault(m.inquiryMessageId, List.of()));
             if (!customer) {
+                // 1:1 문의는 막지 않고 상담원에게만 표시한다 (IM-1422 A)
+                x.put("roughWords", "CUSTOMER".equals(m.writerTypeCd) ? bannedWords.find(com.shop.display.service.BannedWordChecker.Use.INQUIRY, m.messageBodyCn).stream().map(h -> h.matched()).distinct().toList() : List.of());
                 x.put("memo", "N".equals(m.customerVisibleYn));
                 x.put("adminName", m.adminUserNm);
                 x.put("customerReadAt", m.customerReadAt);

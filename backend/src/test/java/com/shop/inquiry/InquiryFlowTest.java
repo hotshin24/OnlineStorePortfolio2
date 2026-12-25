@@ -620,6 +620,35 @@ class InquiryFlowTest {
         refused(ErrorCode.PRODUCT_NOT_FOUND, () -> questions.list(SalesChannel.PC, "NONE000", null, null));
     }
 
+    @Autowired com.shop.display.service.SearchDictionaryService dictionary;
+
+    @Test
+    @DisplayName("금칙어: 상품 Q&A의 질문과 답변은 저장하지 않고 걸린 말을 알려 준다. 1:1 문의는 받고 상담원에게만 표시하며 고객에게는 보이지 않는다 (IM-1422 A)")
+    void bannedWords() {
+        long max = jdbc.queryForObject("SELECT MAX(SEARCH_DICTIONARY_ID) FROM PRM_SEARCH_DICTIONARY", Long.class);
+        try {
+            com.shop.common.actor.ActorContext.callAs(com.shop.common.actor.Actor.admin(7), () -> {
+                long w = dictionary.create(new com.shop.display.service.SearchDictionaryService.Input("BLOCKED", "멍텅구리", null, null, "PROFANITY", "CONTAINS", List.of(), List.of("QNA", "INQUIRY"), "시험", null, null, null, null, null), 7);
+                com.shop.common.actor.ActorContext.callAs(com.shop.common.actor.Actor.admin(9), () -> {
+                    dictionary.approve(w, jdbc.queryForObject("SELECT ROW_VER FROM PRM_SEARCH_DICTIONARY WHERE SEARCH_DICTIONARY_ID = ?", Integer.class, w), 9);
+                    return null;
+                });
+                return null;
+            });
+            refused(ErrorCode.BANNED_WORD_FOUND, () -> questions.ask(BASE + 1, SalesChannel.PC, styleNo, new QuestionService.Input("SIZE", "멍텅구리 같은 옷", false, null, null)));
+            long id = questions.ask(BASE + 1, SalesChannel.PC, styleNo, new QuestionService.Input("SIZE", "불량이 왔어요. 최악이에요", false, null, null));
+            refused(ErrorCode.BANNED_WORD_FOUND, () -> questions.edit(BASE + 1, id, new QuestionService.Input("SIZE", "멍텅구리", false, null, 0)));
+            refused(ErrorCode.BANNED_WORD_FOUND, () -> questions.answer(id, 0, "멍텅구리", ROOT));
+            String no = inquiries.open(BASE + 1, input("OTHER_INQUIRY", null), List.of(), SalesChannel.PC);
+            inquiries.reply(BASE + 1, no, "멍텅구리 환불해 주세요", List.of());
+            assertThat(list(queries.detail(id(no)).body(), "messages")).last().satisfies(x -> assertThat((List<?>) x.get("roughWords")).hasSize(1));
+            assertThat(list(queries.mineOne(BASE + 1, no), "messages")).allSatisfy(x -> assertThat(x).doesNotContainKey("roughWords"));
+        } finally {
+            jdbc.update("DELETE FROM PRM_SEARCH_DICTIONARY WHERE SEARCH_DICTIONARY_ID > ?", max);
+            jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'PRM_SEARCH_DICTIONARY'");
+        }
+    }
+
     @Test
     @DisplayName("자주 묻는 질문: 끈 것과 지운 것은 고객에게 없고, 고친 뒤의 옛 화면은 거절")
     void faq() {

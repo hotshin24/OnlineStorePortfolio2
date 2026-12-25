@@ -40,8 +40,10 @@ public class ReviewStateService {
     private final ReviewMapper mapper;
     private final StatusHistory history;
     private final ReviewPolicy policy;
+    private final com.shop.product.service.MediaUsageService usages;
 
-    public ReviewStateService(ReviewMapper mapper, StatusHistory history, ReviewPolicy policy) {
+    public ReviewStateService(ReviewMapper mapper, StatusHistory history, ReviewPolicy policy, com.shop.product.service.MediaUsageService usages) {
+        this.usages = usages;
         this.mapper = mapper;
         this.history = history;
         this.policy = policy;
@@ -183,7 +185,9 @@ public class ReviewStateService {
         end(r, ReviewRows.DELETED_BY_ADMIN, "DELETION_CONFIRMED", now);
         history.record(TABLE, r.reviewId, COLUMN, ReviewRows.HIDDEN, ReviewRows.DELETED_BY_ADMIN, reason, null, now);
         LocalDateTime due = rights ? now : now.plusDays(policy.adminDeletedPhotoDays());   // 권리침해로 판단해 지운 사진은 바로 (PM-436 A)
-        for (Media m : mapper.findMedia(List.of(r.reviewId))) setFileDue(m, due);
+        List<Media> photos = mapper.findMedia(List.of(r.reviewId));
+        for (Media m : photos) setFileDue(m, due);
+        usages.withdrawReviewPhotos(photos.stream().map(m -> m.reviewMediaId).toList(), now);
     }
 
     // ---- 판매자 답글의 임시 숨김 (답글-숨김 조건부 B). 상품평의 상태, 현재 제한, 별점은 그대로다
@@ -266,11 +270,17 @@ public class ReviewStateService {
         refreshFileDue(r, now);
     }
 
+    /** 마케팅 동의를 거둔 사진. 상품평 행을 잡은 뒤에 부른다 */
+    void withdrawUsage(long mediaId, LocalDateTime now) {
+        usages.withdrawReviewPhotos(List.of(mediaId), now);
+    }
+
     /** 작성자가 사진 한 장을 뺀다 (PM-425 A). 커밋되는 순간 접근이 막힌다. 파일은 ReviewPhotoStore가 커밋 뒤 지운다 */
     void removePhoto(Media m, LocalDateTime now) {
         boolean preserved = mapper.isPreserved(m.reviewId, m.reviewMediaId);
         m.fileDeleteDueAt = preserved ? now.plusDays(policy.preservedPhotoDays()) : now;
         if (mapper.removeMedia(m) == 0) return;
+        usages.withdrawReviewPhotos(List.of(m.reviewMediaId), now);   // 밖에 걸린 것은 내림 요청으로 (PC-405 A)
         if (preserved) return;   // 다툼이 끝나지 않아 노출 제한도 열어 둔다. 처리가 끝나면 finishRemovedPhoto (PM-434 A)
         Moderation open = mapper.findActiveMediaModeration(m.reviewId, m.reviewMediaId);
         if (open != null) close(open.reviewModerationId, "CLOSED_BY_WRITER_DELETION", now);

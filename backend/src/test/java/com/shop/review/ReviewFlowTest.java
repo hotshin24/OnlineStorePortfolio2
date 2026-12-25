@@ -919,6 +919,50 @@ class ReviewFlowTest {
         assertThat(jdbc.queryForObject("SELECT PHOTO_REVIEW_YN FROM PRM_REVIEW WHERE REVIEW_ID = ?", String.class, id)).isEqualTo("N");
     }
 
+    @Autowired com.shop.product.service.MediaUsageService usages;
+
+    /** 이 상품평 사진을 인스타그램에 올렸다는 기록 */
+    private long postOutside(long mediaId) {
+        long[] id = new long[1];
+        byAdmin(HIDER, () -> {
+            id[0] = usages.create(new com.shop.product.service.MediaUsageService.Input(null, mediaId, "OWNED_SNS", "INSTAGRAM", "FEED", null, "국내 인스타그램만", NOW.minusDays(1), NOW.plusDays(90),
+                    NOW.minusHours(1), NOW.plusDays(30), "https://example.com/p", "시험", null), HIDER);
+            usages.post(id[0], new com.shop.product.service.MediaUsageService.PostInput(NOW, "review-" + mediaId, "https://www.instagram.com/p/review" + mediaId, 0), HIDER);
+        });
+        return id[0];
+    }
+
+    private String usageOf(long id) {
+        return jdbc.queryForObject("SELECT CONCAT(USAGE_STATUS_CD, '/', TAKEDOWN_REASON_CD) FROM PRD_STYLE_MEDIA_USAGE WHERE STYLE_MEDIA_USAGE_ID = ?", String.class, id);
+    }
+
+    @Test
+    @DisplayName("밖에 걸린 상품평 사진: 마케팅 동의를 거두거나, 사진을 빼거나, 글을 지우거나, 관리자가 지우면 같은 순간 내림 요청이 된다")
+    void postedPhotoTakedown() {
+        try {
+            Item i = buy(1), j = buy(2);
+            Input agreed = new Input(5, "TRUE_TO_SIZE", Map.of(), GOOD, List.of(true, true, true));
+            long id = submits.write(i.memberId, i.orderNo, i.orderItemNo, agreed, List.of(photo(300, 400), photo(200, 200), photo(250, 200)));
+            List<Long> p = mine(i, id).photos().stream().map(MyPhoto::mediaId).toList();
+            long a = postOutside(p.get(0)), b = postOutside(p.get(1)), c = postOutside(p.get(2));
+            submits.marketingConsent(i.memberId, id, p.get(0), false);
+            assertThat(usageOf(a)).isEqualTo("TAKEDOWN_REQUESTED/RIGHTS_WITHDRAWN");
+            assertThat(jdbc.queryForObject("SELECT USAGE_STATUS_CD FROM PRD_STYLE_MEDIA_USAGE WHERE STYLE_MEDIA_USAGE_ID = ?", String.class, b)).as("다른 사진은 그대로").isEqualTo("POSTED");
+            submits.edit(i.memberId, id, ver(id), input(5, GOOD), List.of(p.get(0), p.get(2)), List.of());
+            assertThat(usageOf(b)).isEqualTo("TAKEDOWN_REQUESTED/RIGHTS_WITHDRAWN");
+            submits.delete(i.memberId, id);
+            assertThat(usageOf(c)).isEqualTo("TAKEDOWN_REQUESTED/RIGHTS_WITHDRAWN");
+
+            long other = submits.write(j.memberId, j.orderNo, j.orderItemNo, agreed, List.of(photo(300, 400)));
+            long d = postOutside(mine(j, other).photos().getFirst().mediaId());
+            byAdmin(HIDER, () -> admin.delete(other, ver(other), "ABUSIVE", null, HIDER));
+            assertThat(usageOf(d)).isEqualTo("TAKEDOWN_REQUESTED/RIGHTS_WITHDRAWN");
+        } finally {
+            jdbc.update("DELETE FROM PRD_STYLE_MEDIA_USAGE WHERE EXTERNAL_POST_URL LIKE 'https://www.instagram.com/p/review%'");
+            jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'PRD_STYLE_MEDIA_USAGE'");
+        }
+    }
+
     @Test
     @DisplayName("신고: 서로 다른 회원 5명이 되면 숨긴다. 같은 회원의 되풀이, 고치기 전 판의 신고, 허위 확정 3번인 회원의 신고는 세지 않는다")
     void reportCounting() {

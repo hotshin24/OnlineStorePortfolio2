@@ -4,6 +4,7 @@ import com.shop.common.persistence.RowVersionConflictException;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
+import com.shop.display.service.BannedWordChecker;
 import com.shop.inquiry.InquiryPolicy;
 import com.shop.inquiry.domain.QuestionRow;
 import com.shop.inquiry.mapper.QuestionMapper;
@@ -29,8 +30,10 @@ public class QuestionService {
     private final InquiryPolicy policy;
     private final InquiryService inquiries;
     private final QuestionStyles styles;
+    private final BannedWordChecker bannedWords;
 
-    public QuestionService(QuestionMapper mapper, InquiryPolicy policy, InquiryService inquiries, QuestionStyles styles) {
+    public QuestionService(QuestionMapper mapper, InquiryPolicy policy, InquiryService inquiries, QuestionStyles styles, BannedWordChecker bannedWords) {
+        this.bannedWords = bannedWords;
         this.mapper = mapper;
         this.policy = policy;
         this.inquiries = inquiries;
@@ -104,6 +107,7 @@ public class QuestionService {
     @Transactional
     public void answer(long id, int rowVersion, String raw, long adminUserId) {
         String body = InquiryService.text(raw, InquiryService.BODY_MAX, "답변");
+        bannedWords.requireClean(BannedWordChecker.Use.QNA, body);   // 답변도 모두에게 보인다
         LocalDateTime now = inquiries.now();
         QuestionRow q = lock(id, rowVersion);
         if ("WRITER_REQUEST".equals(q.hiddenReasonCd)) throw new BusinessException(ErrorCode.INQUIRY_STATE_CONFLICT, "작성자가 지운 질문입니다.");
@@ -174,9 +178,10 @@ public class QuestionService {
         q.secretYn = in.secret() ? "Y" : "N";
     }
 
-    private static void check(Input in) {
+    private void check(Input in) {
         if (in.type() == null || !TYPES.contains(in.type())) throw InquiryService.invalid("질문 유형을 골라 주세요.");
         InquiryService.text(in.body(), BODY_MAX, "질문");
+        bannedWords.requireClean(BannedWordChecker.Use.QNA, in.body());
     }
 
     private QuestionRow own(long memberId, long id) {
