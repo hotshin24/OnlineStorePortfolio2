@@ -47,6 +47,7 @@ class PointLedgerServiceTest {
 
     static final LocalDate TODAY = LocalDate.of(2026, 12, 6), NEXT_YEAR = LocalDate.of(2027, 12, 6);
     static final long ORDER = 990_001;
+    static final java.util.Map<Long, Long> MERGED = new java.util.concurrent.ConcurrentHashMap<>();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClock {
@@ -55,6 +56,17 @@ class PointLedgerServiceTest {
         Clock fixedClock() {
             ZoneId kst = ZoneId.of("Asia/Seoul");
             return Clock.fixed(LocalDateTime.of(2026, 12, 6, 12, 0).atZone(kst).toInstant(), kst);
+        }
+
+        /** 병합 이력 대신: 옛 회원 → 남는 회원 */
+        @Bean
+        @Primary
+        MemberMergeView merges() {
+            return new MemberMergeView() {
+                public java.util.Collection<Long> absorbedBy(long id) { return MERGED.entrySet().stream().filter(e -> e.getValue() == id).map(java.util.Map.Entry::getKey).toList(); }
+
+                public long survivorOf(long id) { return MERGED.getOrDefault(id, id); }
+            };
         }
     }
 
@@ -73,6 +85,7 @@ class PointLedgerServiceTest {
 
     @AfterEach
     void cleanUp() {
+        MERGED.clear();
         // 원래 적립 건 남은 금액 = 적립 금액 - 합계(차감 - 복원) (PYC-164 A)
         List<Long> wrong = jdbc.queryForList("""
                 SELECT a.POINT_LEDGER_ID FROM PAY_POINT_LEDGER a LEFT JOIN (
@@ -122,10 +135,10 @@ class PointLedgerServiceTest {
         assertThat(List.of(left(soon), left(late))).containsExactly(0L, 2_500L);
         assertThat(tx(() -> points.reserveUse(m, ORDER, 2_500))).as("응답을 못 받아 다시").isEqualTo(u);
         code(() -> points.reserveUse(m, ORDER, 2_000), ErrorCode.POINT_REQUEST_KEY_REUSED);
-        run(() -> points.releaseUse(m, ORDER));
-        run(() -> points.releaseUse(m, ORDER));
+        run(() -> points.releaseUse(ORDER));
+        run(() -> points.releaseUse(ORDER));
         assertThat(points.balance(m)).isEqualTo(5_000);
-        assertThatThrownBy(() -> run(() -> points.confirmUse(m, ORDER))).as("풀린 뒤 늦은 승인").isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> run(() -> points.confirmUse(ORDER))).as("풀린 뒤 늦은 승인").isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> tx(() -> points.reserveUse(m, ORDER, 2_500))).as("풀린 주문은 다시 쓰지 못함").isInstanceOf(IllegalStateException.class);
     }
 
@@ -133,7 +146,7 @@ class PointLedgerServiceTest {
     @DisplayName("환불은 종류별로 원래 건에 되돌리고, 기한이 30일 안이면 30일 기한의 새 적립으로 준다. 나눠 환불해도 쓴 금액을 넘지 못하고, 같은 환불은 한 번이다")
     void restore() {
         long soon = grant("S", "OTHER", 2_000, TODAY.plusDays(5)), late = grant("L", "PURCHASE", 3_000, NEXT_YEAR);
-        run(() -> { points.reserveUse(m, ORDER, 5_000); points.confirmUse(m, ORDER); points.confirmUse(m, ORDER); });
+        run(() -> { points.reserveUse(m, ORDER, 5_000); points.confirmUse(ORDER); points.confirmUse(ORDER); });
         assertThat(points.balance(m)).isZero();
         Restored r = tx(() -> points.restoreUse(m, ORDER, 81, null, 1_000, 500));
         assertThat(r).isEqualTo(new Restored(1_000, 500));
@@ -150,7 +163,7 @@ class PointLedgerServiceTest {
     @DisplayName("회수: 그 적립에서 먼저, 모자라면 다른 건에서, 그래도 모자라면 모자란 금액을 알려 준다. 원인이 달라도 처음 준 금액을 넘지 않는다")
     void clawback() {
         long a = grant("A", "OTHER", 1_000, NEXT_YEAR), b = grant("B", "OTHER", 300, TODAY.plusDays(40));
-        run(() -> { points.reserveUse(m, ORDER, 1_000); points.confirmUse(m, ORDER); });   // B 300과 A 700을 씀
+        run(() -> { points.reserveUse(m, ORDER, 1_000); points.confirmUse(ORDER); });   // B 300과 A 700을 씀
         assertThat(List.of(left(a), left(b))).containsExactly(300L, 0L);
         long c = grant("C", "PURCHASE", 200, NEXT_YEAR);
         Clawback x = tx(() -> points.clawback(a, "PHOTO:1", 400, 0, null, null));
@@ -187,7 +200,7 @@ class PointLedgerServiceTest {
         assertThat(points.membersToExpire(0, 100)).contains(m);
         assertThat(tx(() -> points.expire(m))).isEqualTo(700);
         assertThat(tx(() -> points.expire(m))).isZero();
-        run(() -> points.releaseUse(m, ORDER));
+        run(() -> points.releaseUse(ORDER));
         assertThat(points.balance(m)).isEqualTo(800);
         assertThat(tx(() -> points.expire(m))).as("이미 지난 원래 건에 되돌려 사라지지 않음").isZero();
     }
@@ -202,6 +215,26 @@ class PointLedgerServiceTest {
         assertThat(List.of(points.balance(m), points.balance(other))).containsExactly(0L, 1_400L);
         var u = tx(() -> points.reserveUse(other, ORDER, 600));
         assertThat(List.of(u.purchaseAmt(), u.otherAmt())).containsExactly(200L, 400L);
+    }
+
+    @Test
+    @DisplayName("합친 뒤에 옛 계정의 예정 적립을 확정하거나 잡아 둔 사용을 풀면 돈은 남는 회원에게 간다. 환불, 회수, 관리자 지급 한도도 남는 회원을 따라간다")
+    void afterMerge() {
+        long lot = grant("O", "OTHER", 40_000, NEXT_YEAR), plan = tx(() -> points.schedule(purchase("P9", 900)));
+        tx(() -> points.grantByAdmin(admin("LIMIT", 45_000, 7, null)));
+        run(() -> { points.reserveUse(m, ORDER, 1_000); points.reserveUse(m, ORDER + 1, 2_000); points.confirmUse(ORDER + 1); });
+        long before = points.balance(m) + points.balance(other);
+        assertThat(tx(() -> points.move(m, other))).isEqualTo(82_000);
+        MERGED.put(m, other);
+        assertThat(points.balance(m) + points.balance(other)).isEqualTo(before);
+        assertThat(tx(() -> points.confirm(plan, NEXT_YEAR))).isTrue();
+        run(() -> points.releaseUse(ORDER));
+        assertThat(tx(() -> points.restoreUse(other, ORDER + 1, 91, null, 0, 2_000))).isEqualTo(new Restored(0, 2_000));
+        assertThat(List.of(points.balance(m), points.balance(other))).containsExactly(0L, 85_900L);
+        assertThat(jdbc.queryForObject("SELECT EXPIRES_DT FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = ?", LocalDate.class, "REISSUE:91:" + lot)).as("원래 기한이 더 길면 그대로").isEqualTo(NEXT_YEAR);
+        assertThat(tx(() -> points.clawback(plan, "CLAIM_ITEM:1:1", 900, 0, null, null)).takenAmt()).isEqualTo(900);
+        code(() -> points.grantByAdmin(new AdminGrant(other, "T:LIMIT2", 5_001, NEXT_YEAR, "보상", "보상", 9, null, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
+        assertThat(points.balance(other)).isEqualTo(85_000);
     }
 
     @Test
@@ -220,7 +253,7 @@ class PointLedgerServiceTest {
         grant("X", "OTHER", 10_000, NEXT_YEAR);
         for (int k = 0; k < 10; k++) {
             long a = ORDER + 10 + 2L * k;
-            for (long o : List.of(a, a + 1)) run(() -> { points.reserveUse(m, o, 700); points.confirmUse(m, o); });
+            for (long o : List.of(a, a + 1)) run(() -> { points.reserveUse(m, o, 700); points.confirmUse(o); });
             java.util.concurrent.CyclicBarrier ready = new java.util.concurrent.CyclicBarrier(2);
             List<Object> r = together(2, i -> {
                 ready.await();   // 두 트랜잭션이 모두 열린 뒤에
@@ -244,9 +277,9 @@ class PointLedgerServiceTest {
                 long o = order * 10 + k, amt = 1 + x.nextInt(1_500);
                 try {
                     var u = tx(() -> points.reserveUse(m, o, amt));
-                    if (x.nextInt(3) == 0) run(() -> points.releaseUse(m, o));
+                    if (x.nextInt(3) == 0) run(() -> points.releaseUse(o));
                     else {
-                        run(() -> points.confirmUse(m, o));
+                        run(() -> points.confirmUse(o));
                         if (x.nextBoolean()) tx(() -> points.restoreUse(m, o, o, null, u.purchaseAmt() / 2, u.otherAmt()));
                     }
                 } catch (BusinessException e) {
