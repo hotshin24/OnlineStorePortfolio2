@@ -66,11 +66,12 @@ public class ReviewRewardService {
         points.lockMembers(Collections.singletonList(memberId));
     }
 
-    /** 새 상품평. 사진이 있으면 포토 적립, 포토 행사가 없으면 작성 적립 */
+    /** 새 상품평. 사진이 있으면 포토 적립, 포토 행사가 없으면 작성 적립. 작성 적립이 더 크면 그쪽을 준다: 사진을 붙여서 덜 받는 일이 없게 */
     void written(Review r, Purchase p, LocalDateTime now) {
-        Offer o = "Y".equals(r.photoReviewYn) ? best(r, PHOTO, now, now) : null;
-        String type = o == null ? WRITTEN : PHOTO;
-        if (o == null) o = best(r, WRITTEN, now, now);
+        Offer photo = "Y".equals(r.photoReviewYn) ? best(r, PHOTO, now, now) : null, plain = best(r, WRITTEN, now, now);
+        boolean byPhoto = photo != null && (plain == null || photo.discountAmt >= plain.discountAmt);
+        Offer o = byPhoto ? photo : plain;
+        String type = byPhoto ? PHOTO : WRITTEN;
         if (o != null) give(r, p, type, "ACCRUAL:REVIEW:" + r.reviewId + ":1", o, o.discountAmt, null, now);
     }
 
@@ -98,7 +99,9 @@ public class ReviewRewardService {
             return;
         }
         if (photosLeft(r) == 0) withdrawPhotoShare(r, p, rows, now);
-        if (!"PURCHASE_CONFIRMED".equals(p.orderItemStatusCd)) return;
+        // 회사 잘못으로 모두 돌려받은 상품은 구매 확정이 오지 않는다. 거두지 않기로 했으므로 그때 쓸 수 있게 한다 (PM-201 A, D23-62)
+        boolean allReturned = p.remainingQty < 1 && p.returnedQty > 0;
+        if (!"PURCHASE_CONFIRMED".equals(p.orderItemStatusCd) && !allReturned) return;
         for (Reward w : rewards.lockOf(r.reviewId))
             if ("GRANTED".equals(w.rewardStatusCd) && "SCHEDULED".equals(points.statusOf(w.pointLedgerId)))
                 points.confirm(w.pointLedgerId, now.toLocalDate().plusMonths(rewards.validMonths(w.discountPolicyId)));

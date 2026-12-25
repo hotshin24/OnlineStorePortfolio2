@@ -1,4 +1,4 @@
-"""회원 개인 설정 V106~V108을 실제 MySQL에서 확인한다 (Docker나 GitHub, 약 3분). 17번 세션
+"""회원 개인 설정 V270~V272을 실제 MySQL에서 확인한다 (Docker나 GitHub, 약 3분). 17번 세션
 회원 50만 명이 이미 있는 DB에 얹는 시간, 두 번 실행해도 안전한지, 휴면은 넣고 탈퇴 확정은 빼는지, 저장 결제수단을 지우면 칸만 비는지.
 사용: python3 tools/pdfgen/ddl/next/test_setting_db.py"""
 import os, subprocess, sys, time

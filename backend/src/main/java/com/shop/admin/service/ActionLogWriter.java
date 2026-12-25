@@ -72,6 +72,24 @@ public class ActionLogWriter {
         return insertWithReason(adminUserId, actionTypeCd, screenFunctionCd, requestIp, referenceJson, reasonDesc, at, targetTable, targetRowId);
     }
 
+    /** writeWithReasonTogether와 같고 대상 행이 있다 (반품 미도착 확인, STB-103) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void writeOnTogether(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
+                                String reasonDesc, LocalDateTime at, String targetTableNm, long targetId) {
+        ActionLogRow r = new ActionLogRow();
+        r.loggedAt = at;
+        r.adminUserId = adminUserId;
+        r.actionTypeCd = actionTypeCd;
+        r.screenFunctionCd = screenFunctionCd;
+        r.targetTableNm = targetTableNm;
+        r.targetRowId = targetId;
+        r.requestIp = requestIp == null ? "-" : requestIp;
+        r.resultCd = "SUCCESS";
+        r.referenceJson = referenceJson;
+        r.actionReasonCn = reasonDesc;
+        mapper.insertActionLog(r);
+    }
+
     private long insertWithReason(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
                                   String reasonDesc, LocalDateTime at, String targetTable, Long targetRowId) {
         ActionLogRow r = new ActionLogRow();

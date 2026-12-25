@@ -8,6 +8,7 @@ import { ymd } from "@/lib/orderStatus";
 import form from "@/components/ui/Form.module.css";
 import styles from "./Account.module.css";
 import { Loading } from "@/components/ui/Loading";
+import { orLockText } from "@/lib/lockRetry";
 
 // My Profile Communication Preferences (시안 .myProfile 마지막 div, 구현 IM-534 A~IM-537 A).
 // 가입 때 받은 선택 동의 8개 + 이용·제공 내역 통지 (IM-535 C), Save 버튼으로 바뀐 것만 한 번에 (IM-536 A),
@@ -80,7 +81,7 @@ export function CommunicationPreferences() {
       const code = (err as ApiError).code;
       setMessage({
         kind: "error",
-        text: code === "CONSENT_CHANGED" ? "Your preferences were changed elsewhere. Please reload the page and try again." : "We couldn't save your preferences. Please try again.",
+        text: code === "CONSENT_CHANGED" ? "Your preferences were changed elsewhere. Please reload the page and try again." : orLockText(code, "We couldn't save your preferences. Please try again."),
       });
     } finally {
       setBusy(false);

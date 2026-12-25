@@ -92,8 +92,9 @@ DLV_LATE3_VALS += [('PICKUP_STATUS_CHANGE_REASON', x) for x in ('COUNT_STARTED',
 DLV_LATE3_VALS += [('COURIER_API_TYPE', 'PICKUP_BOOKING_INQUIRY'), ('API_CALL_RESULT', 'IN_PROGRESS'), ('SHIPMENT_HISTORY_EVENT_TYPE', 'SENDER_ADDRESS_CHANGED'), ('SHIPMENT_HISTORY_EVENT_TYPE', 'PICKUP_LINKED'), ('FREIGHT_BEARER', 'MIXED')]
 # DC-273 B: 회수를 취소한 까닭. 앞 번호를 지키려고 끝에서 받는다. 더할 때는 끝에 더한다
 DLV_LATE4_VALS = [('PICKUP_BOOKING_CANCEL_REASON', 'CUSTOMER_SEND'), ('PICKUP_BOOKING_CANCEL_REASON', 'OTHER'), ('PICKUP_REQUEST_CANCEL_REASON', 'CUSTOMER_SEND'), ('PICKUP_REQUEST_ITEM_CANCEL_REASON', 'CUSTOMER_SEND')]
+DLV_LATE5_GROUPS = ['ACCIDENT_APPROVAL_TYPE', 'ACCIDENT_APPROVAL_STATUS']  # DC-281 A (2026-12-25): 앞 번호를 지키려고 LATE4 뒤에서 받는다
 for x in G:
-    if x[0] in DLV_LATE2_GROUPS or x[0] in DLV_LATE3_GROUPS: continue
+    if x[0] in DLV_LATE2_GROUPS or x[0] in DLV_LATE3_GROUPS or x[0] in DLV_LATE5_GROUPS: continue
     GID[x[0]] = g; g += 1
     _cur = {v[0] for v in x[7]}
     for v in DLV_RETIRED.get(x[0], [v[0] for v in x[7]]):
@@ -121,6 +122,9 @@ for gc in DLV_LATE3_GROUPS:  # 목록 순서대로. 더할 때는 끝에 더한�
 for k in [(gc, v[0]) for gc in DLV_LATE3_GROUPS for v in _byg[gc][7] if (gc, v[0]) not in DLV_LATE4_VALS] + DLV_LATE3_VALS + DLV_LATE4_VALS:
     assert any(v[0] == k[1] for v in _byg[k[0]][7]), k
     CODEID[k] = c3; c3 += 1
+for gc in DLV_LATE5_GROUPS:
+    GID[gc] = g3; g3 += 1
+    for v in _byg[gc][7]: CODEID[(gc, v[0])] = c3; c3 += 1
 assert g3 - 1 <= DLV_LATE3_LAST_G and c3 - 1 <= DLV_LATE3_LAST_C, (g3, c3)
 assert set(GID) == set(_byg) and all((x[0], v[0]) in CODEID for x in G for v in x[7]), '번호를 받지 못한 그룹이나 값'
 _og = sorted(v['gid'] for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) if G0 <= v['gid'] <= LG or DLV_LATE2_G <= v['gid'] <= DLV_LATE2_LAST_G)

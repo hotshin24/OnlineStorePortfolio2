@@ -76,6 +76,9 @@ public interface SourcingMapper {
 
     List<Map<String, Object>> findOrders(@Param("f") OrderFilter f, @Param("limit") int limit, @Param("offset") long offset);
 
+    /** 이 발주 줄에서 배에 실은 수량 (대체 납품 제외) */
+    int sumShipped(@Param("lineId") long lineId);
+
     long countOrders(@Param("f") OrderFilter f);
 
     Map<String, Object> findOrder(@Param("orderId") long orderId);

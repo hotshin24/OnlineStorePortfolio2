@@ -15,8 +15,8 @@ import {
 import { errorText } from "../../lib/errors";
 import { AddressDialog, HoldDialog, ReleaseDialog, ResendDialog, UnmaskDialog } from "./OrderDialogs";
 import { ReturnDialog } from "./ReturnDialog";
-import { ProxyReturnDialog, ReturnRequestsSection } from "./ReturnRequests";
-import { fetchClaims, openClaimFor } from "../../lib/returns";
+import { NotArrivedDialog, ProxyReturnDialog, ReturnRequestsSection } from "./ReturnRequests";
+import { fetchClaims, openClaimFor, type Claim } from "../../lib/returns";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -37,6 +37,8 @@ export function OrderDetailPage() {
   const { data: me } = useMe();
   const ready = reasonReady(reason);
   const [open, setOpen] = useState<Open>(null);
+  const [notArrived, setNotArrived] = useState<Claim | null>(null);
+  const [claimNotice, setClaimNotice] = useState("");
   const [unmasked, setUnmasked] = useState<Unmasked | null>(null);
   const { data, error, isPending } = useQuery({
     queryKey: ["order", orderNo],
@@ -231,8 +233,9 @@ export function OrderDetailPage() {
       </section>
 
       {/* 반품 신청 (관리자 34, 클레임 CL-114 A) */}
+      {claimNotice && <p className={form.notice} role="status">{claimNotice}</p>}
       {claims.data && (
-        <ReturnRequestsSection claims={claims.data} canProxy={canWrite && proxyItems.length > 0} onProxy={() => setOpen("proxy")} />
+        <ReturnRequestsSection claims={claims.data} canProxy={canWrite && proxyItems.length > 0} onProxy={() => setOpen("proxy")} onNotArrived={canWrite ? (c) => { setClaimNotice(""); setNotArrived(c); } : undefined} />
       )}
 
       <div className={styles.grid}>
@@ -529,7 +532,8 @@ export function OrderDetailPage() {
       {open === "unmask" && <UnmaskDialog orderNo={orderNo} guest={guest} onClose={close} onDone={(x) => setUnmasked((prev) => ({ ...prev, ...x }))} />}
       {open === "address" && <AddressDialog order={o} onClose={close} />}
       {open === "resend" && <ResendDialog orderNo={orderNo} seenCnt={Number(o.CONTRACT_RESEND_CNT)} onClose={close} />}
-      {open === "proxy" && <ProxyReturnDialog orderNo={orderNo} items={proxyItems} onClose={close} />}
+      {open === "proxy" && <ProxyReturnDialog orderNo={orderNo} items={proxyItems} closedAt={claims.data?.filter((c) => c.rejectionReasonCd === "NOT_ARRIVED").map((c) => c.requestedAt).sort().at(-1)} onClose={close} />}
+      {notArrived && <NotArrivedDialog orderNo={orderNo} claim={notArrived} onClose={() => setNotArrived(null)} onDone={(t) => { setNotArrived(null); setClaimNotice(t); }} />}
       {returning && (
         <ReturnDialog
           target={{

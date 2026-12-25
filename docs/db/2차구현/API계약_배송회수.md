@@ -201,18 +201,16 @@
 
 | 처리 | API | 본문 |
 |---|---|---|
-| 청구 | `POST /api/admin/accidents/{kind}/{id}/claim` | `amount`, `at`, `expectedMethodCd`, `approval`(아래) |
-| 청구액 고치기 | `PUT …/claim` | `amount`, `approval` |
+| 청구 | `POST /api/admin/accidents/{kind}/{id}/claim` | `amount`, `at`, `expectedMethodCd`, `pastChecked` |
+| 청구액 고치기 | `PUT …/claim` | `amount` |
 | 택배사 결정 | `POST …/decision` | `decisionCd` `APPROVED_FULL`·`APPROVED_PARTIAL`·`REJECTED`, `approvedAmt`, `rejectionReason`(거절이면 필수), `at` |
 | 잘못 적은 결정 고치기 | `PUT …/decision` | 위와 같음 |
 | 이의 | `POST …/objection` | `ground`, `at` |
 | 받은 금액 | `PUT …/received` | `totalAmt`(지금까지 받은 합계), `at` |
-| 종결 | `POST …/close` | `reasonCd`, `reasonDesc`, `approval` |
+| 종결 | `POST …/close` | `reasonCd`, `reasonDesc` |
 
 - **승인이 필요한 때:** 가장 크게 청구했던 금액보다 청구액을 낮출 때, 그 금액보다 덜 받고 끝낼 때(거절 수용, 청구 철회, 책임 기간 경과 포함), 같은 박스에서 같은 유형으로 이미 배상을 받았는데 다시 청구할 때.
-- **승인이 곧 저장이다.** 따로 승인 요청을 저장하지 않는다. 승인 권한 (`DLV_SHIPMENT`, `APPROVE`)이 있는 관리자가 자기 화면에서 `approval: {"requestedBy": 요청한 관리자 번호, "reason": 승인하는 까닭}`을 채워 그 처리를 한다. `approval`을 보냈는데 권한이 없으면 403이다.
-- 필요한데 비우면 409 `ACCIDENT_APPROVAL_REQUIRED`. 청구했거나 청구액을 고친 사람, 요청한 사람은 승인할 수 없다(409). 최고 관리자도 같다. 청구액을 낮추는 승인을 한 관리자는 청구액을 고친 사람이 되므로 끝내는 승인은 다른 사람이 한다.
-- 상세의 `approvals`: `claimMaxAmt`(가장 크게 청구한 금액), `claim`(청구에 승인이 필요한지), `close`(지금 끝낼 때 필요한지), `blockedReason`(지금 보는 관리자가 승인할 수 없는 까닭, 할 수 있으면 null). 권한이 있는지는 내 정보의 권한으로 본다.
+- 승인이 필요한데 바로 처리하면 409 `ACCIDENT_APPROVAL_REQUIRED`다. 아래 "사고 승인 요청"으로 요청한다.
 - `actions`에 `CHANGE_CLAIM`, `DECIDE`, `CORRECT_DECISION`, `OBJECT`, `RECEIVE`가 생겼다. 이미 지난 단계의 까닭은 "이미 한 단계입니다."로 바뀌었다. 회수 사고의 상세에는 `pickupRequestIds`(이 박스에 상품이 든 회수 요청)가 있다.
 - 회수 사고의 분실을 택배사가 인정하면(전부·일부 승인) 같은 처리에서 고객 환불까지 끝난다. 결정을 나중에 고쳐도 이미 한 환불은 되돌리지 않는다.
 - 상태 이력의 상세 사유는 이 처리들에서 정해진 모양의 JSON이다(확정설계_배송 2-14, 28-6). 화면은 그대로 보이지 말고 칸을 골라 보인다.
@@ -247,11 +245,9 @@
 - 반품 목록의 귀책 조건에 `UNDECIDED`(아직 사람이 확정하지 않은 진행 중 신청)를 더했고, 행에 `confirmedReasonCd`와 `faultDecided`가 있다.
 - 고객에게 보내는 사유 변경 알림은 NS-126의 답 뒤에 넣는다.
 
-### 되찾은 상품의 배상 반환 승인 (DC-280 A)
+### 되찾은 상품의 배상 반환 (DC-280 A)
 
-`POST /api/admin/accidents/{shipment|pickup}/{사고 ID}/repayment-approvals`, 권한 (`DLV_SHIPMENT`, `APPROVE`)와 담당 창고.
-
-본문 `foundOn`, `condition`(검수한 상태 60자), `repayAmt`, `evidence`(증빙 번호 60자), `approval{requestedBy, reason}`, `rowVersion`. 끝난 사고이고 받은 배상금이 있어야 한다. 요청한 사람과 청구한 사람은 승인하지 못한다. 같은 증빙 번호로 같은 내용을 다시 보내면 한 번만 남고, 금액이 다르면 409다. 사고와 고객 환불은 바뀌지 않는다.
+사고 승인 요청의 유형 `COMPENSATION_REPAYMENT`로 요청한다(아래). 끝난 사고이고 받은 배상금이 있어야 한다. 되찾은 날은 사고를 확인한 날부터 오늘까지다. 상품을 먼저 찾고 배상이 나중에 들어온 경우도 받는다(DC-283 A). 사고 상세의 `approvals.repaidAmt`가 이미 돌려주기로 한 합계다. 사고와 고객 환불은 바뀌지 않는다.
 
 ### 고객 화면
 
@@ -263,3 +259,35 @@
 | `GET`·`PUT /api/members/orders/{주문번호}/returns/{클레임번호}/pickup-address` | 본인에게만 원문. 접수했으면 `409 PICKUP_STATE_CONFLICT`, 읽은 뒤 바뀌었으면 `409 ROW_VERSION_CONFLICT`, 저장하면 204 |
 
 송장 상태 이름은 다른 고객 응답과 같이 `INVOICE_ISSUED`, `RETURNING`, `RETURNED`를 쓴다.
+
+## 사고 승인 요청 (DC-281 A, DC-282 A)
+
+요청 → 목록에서 다른 관리자가 승인 → 같은 트랜잭션에서 사고에 저장한다. 사고 하나에 기다리는 요청은 하나뿐이다.
+
+| 처리 | API | 권한 |
+|---|---|---|
+| 요청 | `POST /api/admin/accidents/{shipment|pickup}/{사고 ID}/approval-requests` (multipart: `request` JSON, `files` 1~5개, 하나에 10MB, PDF·JPEG·PNG) | `WRITE` |
+| 목록 | `GET /api/admin/accident-approvals?statusCd=&typeCd=&kind=&requestedBy=&decidable=&page=&size=` | `READ` |
+| 대기 건수 | `GET /api/admin/accident-approvals/pending-count` → `{pendingCnt}` | `READ` |
+| 상세 | `GET /api/admin/accident-approvals/{id}` → `request`, `evidence[{n,type,size}]`, `actions{처리: 막힌 까닭 또는 null}` | `READ` |
+| 증빙 | `GET /api/admin/accident-approvals/{id}/evidence/{n}` (요청한 본인 또는 승인 권한) | `READ` |
+| 승인, 반려 | `POST /api/admin/accident-approvals/{id}/approve`, `/reject` 본문 `reason`, `rowVersion` (반려는 `reason` 필수) | `APPROVE` |
+| 철회 | `POST /api/admin/accident-approvals/{id}/withdraw` (요청한 본인만) | `WRITE` |
+
+모두 메뉴 `DLV_SHIPMENT`와 담당 창고다.
+
+- `request`: `typeCd`, `amount`, `closeReasonCd`(덜 받기와 청구 철회만), `recoveredDt`·`recoveredItemCondition`(배상금 돌려주기만), `reason`(500자, 개인정보 없이), `requestKey`(UUID, 같은 키면 처음 요청을 돌려줌), `rowVersion`(사고의 행 버전).
+- 유형과 `amount`: `REDUCED_SETTLEMENT` 받고 끝낼 금액, `CLAIM_AMOUNT_REDUCTION` 낮춘 청구액, `CLAIM_WITHDRAWAL` 0, `DUPLICATE_CLAIM` 다시 청구할 금액, `COMPENSATION_REPAYMENT` 돌려줄 금액.
+- 상태: `PENDING` → `APPROVED`, `REJECTED`, `WITHDRAWN`, `INVALIDATED`. 끝난 요청은 고치지 않고 새로 요청한다.
+- **요청한 뒤 사고가 바뀌었으면** 승인해도 저장되지 않는다. 오류가 아니라 200에 `statusCd = INVALIDATED`와 `reason`이 온다. 화면은 이것을 실패로 알려야 한다. 목록의 `STALE_YN = Y`가 미리 알려 준다.
+- 요청한 사람과 그 사고를 청구한 사람은 승인도 반려도 못 한다. 최고 관리자도 같다.
+
+## 고객이 부담하는 반품 배송비 (CL-217 A)
+
+반품 확인의 미리 보기와 저장 응답에 `returnShippingFeeDeductedAmt`가 있다. `refundAmt`는 이미 뺀 금액이다. 규칙:
+
+1. 택배로 회수한 반품만이다. 고객이 직접 부쳤거나 택배사가 잃어버린 상품은 빼지 않는다. 판매자 잘못이면 빼지 않는다.
+2. 단순 변심과 사이즈 사유는 신청할 때 등급의 월 무료 횟수를 먼저 쓴다.
+3. 한 회수에 한 번이다. 번호가 가장 작은 살아 있는 반품이 낸다. 다른 반품이 이미 냈거나 무료 횟수를 썼거나 환불액이 없어 못 냈으면 나머지는 면제(`SAME_PICKUP_CHARGED`)다.
+4. 환불액보다 배송비가 크면 같은 반품의 다음 환불에서 나머지를 뺀다.
+5. **이미 환불한 반품의 면제는 다시 매기지 않는다.** 한 상자의 둘째를 "첫째가 낼 것"이라는 까닭으로 면제한 뒤 첫째가 철회, 판매자 잘못, 분실로 끝나면 그 회수의 배송비는 아무도 내지 않는다. 환불을 끝낸 고객에게 나중에 다시 청구하지 않으려는 것이다. 반대로 아직 환불하지 않은 반품은 철회된 것을 빼고 다시 셈한다.

@@ -68,18 +68,9 @@ export function inquirePayment(paymentNo: string, memo: string): Promise<Done> {
   return adminCall(`/api/admin/payments/${encodeURIComponent(paymentNo)}/inquire`, { method: "POST", body: JSON.stringify({ memo }) });
 }
 
-export type ManualConfirmInput = {
-  resultCd: "APPROVED" | "FAILED" | "NONE";
-  failureReasonCd: string | null;
-  approvedAmt: number | null;
-  approvedAt: string | null;
-  pgTransactionNo: string | null;
-  memo: string;
-  seenStatusCd: string;
-};
-
-export function manualConfirm(paymentNo: string, b: ManualConfirmInput): Promise<Done> {
-  return adminCall(`/api/admin/payments/${encodeURIComponent(paymentNo)}/manual-confirm`, { method: "POST", body: JSON.stringify(b) });
+/** 이미 승인·실패로 정해진 결제의 예외만 닫음. 결과를 모르는 결제는 409 PAYMENT_EVIDENCE_REQUIRED (STB-105) */
+export function resolvePaymentException(paymentNo: string, b: { memo: string; seenStatusCd: string }): Promise<Done> {
+  return adminCall(`/api/admin/payments/${encodeURIComponent(paymentNo)}/manual-confirm`, { method: "POST", body: JSON.stringify({ resultCd: "NONE", ...b }) });
 }
 
 /** 취소 행 처리 결과 (RefundProcessor.ManualResult) */
@@ -88,7 +79,7 @@ export type ManualResult = { paymentRefundId: number; paymentRefundProcessStatus
 
 export type CancelAction = "resend" | "confirm-completed" | "confirm-failed";
 
-export function cancelAction(cancelNo: string, action: CancelAction, b: { memo: string; seenStatusCd: string; pgCancelTransactionNo?: string }): Promise<ManualResult> {
+export function cancelAction(cancelNo: string, action: CancelAction, b: { memo: string; seenStatusCd: string }): Promise<ManualResult> {
   return adminCall(`/api/admin/payment-cancels/${encodeURIComponent(cancelNo)}/${action}`, { method: "POST", body: JSON.stringify(b) });
 }
 

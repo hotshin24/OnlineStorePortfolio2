@@ -53,7 +53,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 1차 도착 예정일 (배송 DC-231 A, 구현 IM-393 A). 회원 1이 코트 블랙 M(SKU 1)을 산다. 시각은 2026-12-06(일) 12:00부터 테스트가 옮긴다.
  * 모두 커밋되므로 끝나면 이번 행을 지우고 현재고·작업 행을 되돌린다.
  */
-@SpringBootTest
+@SpringBootTest(properties = "shop.claim.reason-change-notice-enabled=true")
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, CustomerCancelReturnTest.Clocks.class, com.shop.NotificationInsertHook.class})
 class CustomerCancelReturnTest {
@@ -86,6 +86,7 @@ class CustomerCancelReturnTest {
         }
     }
 
+    @Autowired org.testcontainers.mysql.MySQLContainer mysql;
     @Autowired com.shop.order.service.ReturnRefundBreakdown breakdown;
     @Autowired JdbcTemplate jdbc;
     @Autowired NotificationSender ntfSender;
@@ -101,7 +102,10 @@ class CustomerCancelReturnTest {
     @Autowired OrderHoldService holds;
     @Autowired com.shop.order.service.ResaleCheckService resale;
     @Autowired com.shop.order.service.ResaleHoldAlertService resaleAlerts;
+    @Autowired com.shop.order.mapper.OrderMapper orderMapper;
     @Autowired com.shop.claim.service.ReturnRequestService claims;
+    @Autowired com.shop.claim.service.NotArrivedReturnService notArrived;
+    @Autowired org.springframework.transaction.PlatformTransactionManager txm;
     @Autowired com.shop.notification.service.NotificationService notifications;
 
     @Autowired com.shop.member.service.MemberWithdrawalBatchService withdrawal;
@@ -179,6 +183,7 @@ class CustomerCancelReturnTest {
         jdbc.update("DELETE h FROM CLM_CLAIM_STATUS_HIST h JOIN CLM_CLAIM c ON c.CLAIM_ID = h.CLAIM_ID WHERE c.ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE i FROM CLM_CLAIM_ITEM i JOIN CLM_CLAIM c ON c.CLAIM_ID = i.CLAIM_ID WHERE c.ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM CLM_CLAIM WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE SCREEN_FUNCTION_CD = 'RETURN_NOT_ARRIVED'");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
@@ -611,7 +616,7 @@ class CustomerCancelReturnTest {
         Paid b = paid(3, 3, "777동101호");   // 띄어쓰기만 다른 같은 집: 합계 9
         assertThat(held(b)).isFalse();
         clock.set(NOW.plusMinutes(2));
-        Paid c = paid(3, 1, "777동 101호");   // 합계 10 = 기준
+        Paid c = paid(3, 1, "777-101");   // 동·호 대신 줄표로 적은 같은 집 (STB-76): 합계 10 = 기준
         assertThat(held(c)).isTrue();
         assertThat(jdbc.queryForMap("SELECT HOLD_REASON_CD, HELD_AT, ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", c.orderId()))
                 .containsEntry("HOLD_REASON_CD", "RESALE_SUSPECTED").containsEntry("HELD_AT", NOW.plusMinutes(2));
@@ -634,6 +639,69 @@ class CustomerCancelReturnTest {
         unhold(c, "REVIEW_CLEARED");
         assertThat(request(c.requestId())).containsEntry("ACTIVE_HOLD_CNT", 0);
         assertThat(asWorker(() -> work.release(c.requestId())).done()).isTrue();
+    }
+
+    /** STB-08에서 바꾸기 전의 조회. 바꾼 조회의 결과가 같은지 견주려고 남긴다 */
+    private static final String RESALE_BEFORE = """
+            SELECT i.STYLE_ID, i.STYLE_NO, o.ORDER_NO, o.PAYMENT_COMPLETED_AT AS PAID_AT,
+                   CAST(SUM(d.ORDER_QTY - d.CANCELED_QTY) AS SIGNED) AS QTY, MAX(c.SAME_MEMBER) AS SAME_MEMBER, MAX(c.SAME_ADDRESS) AS SAME_ADDRESS
+              FROM (SELECT u.ORDER_ID, MAX(u.SAME_MEMBER) AS SAME_MEMBER, MAX(u.SAME_ADDRESS) AS SAME_ADDRESS
+                      FROM (SELECT o2.ORDER_ID, 1 AS SAME_MEMBER, 0 AS SAME_ADDRESS
+                              FROM ORD_ORDER me JOIN ORD_ORDER o2 ON o2.MEMBER_ID = me.MEMBER_ID WHERE me.ORDER_ID = :id
+                             UNION ALL
+                            SELECT d2.ORDER_ID, 0, 1
+                              FROM ORD_ORDER_DETAIL md JOIN ORD_ORDER_DETAIL d2 ON d2.DELIVERY_ADDRESS_HASH = md.DELIVERY_ADDRESS_HASH WHERE md.ORDER_ID = :id) u
+                     GROUP BY u.ORDER_ID) c
+              JOIN ORD_ORDER o ON o.ORDER_ID = c.ORDER_ID
+              JOIN ORD_ORDER m ON m.ORDER_ID = :id
+              JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
+              JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+             WHERE o.PAYMENT_COMPLETED_AT <= m.PAYMENT_COMPLETED_AT AND o.PAYMENT_COMPLETED_AT >= m.PAYMENT_COMPLETED_AT - INTERVAL :days DAY
+               AND i.STYLE_ID IN (SELECT mi.STYLE_ID FROM ORD_ORDER_ITEM mi WHERE mi.ORDER_ID = :id)
+             GROUP BY i.STYLE_ID, i.STYLE_NO, o.ORDER_ID, o.ORDER_NO, o.PAYMENT_COMPLETED_AT
+            HAVING QTY > 0
+             ORDER BY i.STYLE_ID, o.PAYMENT_COMPLETED_AT, o.ORDER_ID""";
+
+    @Test
+    @DisplayName("재판매 의심 조회를 바꾸기 전과 결과가 같다 (STB-08): 7일의 끝 시각, 9개와 10개, 취소, 테스트 계정, 회원과 주소가 겹치는 주문")
+    void resaleSameAsBefore() {
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 50 WHERE SKU_ID = 1");
+        String home = "900동 1호";
+        Paid first = paid(MEMBER, 4, home);                                   // 꼭 7일 전
+        clock.set(NOW.plusNanos(1000));
+        Paid justAfter = paid(3, 1, home);                                    // 7일 전에서 100만분의 1초 뒤
+        jdbc.update("UPDATE ORD_MEMBER_ORDER_DETAIL SET ORDER_TEST_ACCOUNT_YN = 'Y' WHERE ORDER_ID = ?", justAfter.orderId());
+        clock.set(NOW.plusDays(1));
+        Paid both = paid(MEMBER, 3, home);                                    // 마지막 주문과 회원도 주소도 같음
+        Paid canceled = paid(3, 2, home);
+        ActorContext.callAs(Actor.member(3), () -> { cancel.cancelByCustomer(3, canceled.orderNo()); return null; });
+        Paid elsewhere = paid(MEMBER, 1, "901동 2호");
+        clock.set(NOW.plusDays(7));
+        Paid nine = paid(3, 1, home);
+        Paid ten = paid(MEMBER, 1, home);
+        clock.set(NOW.plusDays(7).plusNanos(1000));
+        Paid next = paid(3, 1, home);
+        assertThat(jdbc.queryForObject("SELECT PAYMENT_COMPLETED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", LocalDateTime.class, justAfter.orderId())).isEqualTo(NOW.plusNanos(1000));
+
+        assertThat(held(nine)).isFalse();   // 4 + 1 + 3 + 1 = 9
+        assertThat(held(ten)).isTrue();     // 꼭 7일 전의 4개까지 10
+        assertThat(held(next)).isFalse();   // 첫 주문은 기간 밖: 1 + 3 + 1 + 1 + 1 = 7
+
+        int compared = 0;
+        for (Paid p : List.of(first, justAfter, both, canceled, elsewhere, nine, ten, next)) for (int days : new int[]{1, 7, 30}) {
+            List<List<Object>> before = new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc).query(RESALE_BEFORE, Map.of("id", p.orderId(), "days", days),
+                    (rs, n) -> List.of(rs.getLong("STYLE_ID"), rs.getString("STYLE_NO"), rs.getString("ORDER_NO"), rs.getObject("PAID_AT", LocalDateTime.class), rs.getInt("QTY"),
+                            rs.getBoolean("SAME_MEMBER"), rs.getBoolean("SAME_ADDRESS")));
+            List<List<Object>> after = orderMapper.findResaleRows(p.orderId(), days).stream()
+                    .map(x -> List.<Object>of(x.styleId, x.styleNo, x.orderNo, x.paidAt, x.qty, x.sameMember, x.sameAddress)).toList();
+            assertThat(after).as("%s, %d일", p.orderNo(), days).isEqualTo(before);
+            compared += before.size();
+        }
+        assertThat(compared).isGreaterThan(40);   // 빈 결과끼리 견준 것이 아님
+        assertThat(orderMapper.findResaleRows(ten.orderId(), 7)).anySatisfy(x -> {
+            assertThat(x.orderNo).isEqualTo(both.orderNo());
+            assertThat(x.sameMember && x.sameAddress).isTrue();
+        }).noneMatch(x -> x.orderNo.equals(canceled.orderNo()));
     }
 
     @Test
@@ -863,6 +931,34 @@ class CustomerCancelReturnTest {
     }
 
     @Autowired com.shop.pickup.mapper.PickupCheckMapper reasonChecks;
+
+    @Test
+    @DisplayName("반품 사유 변경 안내 (대기-53 A): 바꿔 확정하면 한 번만 알린다. 앞뒤 사유, 근거, 환불 금액, 뺀 내역이 문구에 모두 들어간다. 사유가 그대로면 알리지 않고, 확인이 거절되면 안내도 없다")
+    void reasonChangeNotice() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId());
+        requestReturn(p, 2, "DEFECTIVE");
+        ReturnRequest stale = decided(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "불량을 찾지 못함", "검수 사진 3장");
+        code(() -> asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", at, LocalDate.of(2026, 12, 7), null, stale.rowVersion(), 1L, null, null, null, stale.decision()))), ErrorCode.REFUND_AMOUNT_CHANGED);
+        assertThat(notices("CLM_REASON_CHANGED", "CLM_REASON_CHANGED:" + p.orderItemId() + ":1")).as("거절된 확인").isZero();
+        ReturnResult r = decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "불량을\n찾지 못함", "검수 사진 3장");
+        assertThat(r.waivedDeliveryFeeDeductedAmt()).isEqualTo(fee);
+        Map<String, Object> n = jdbc.queryForMap("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", "CLM_REASON_CHANGED:" + p.orderItemId() + ":1");
+        assertThat(n).containsEntry("NOTIFICATION_CHANNEL_CD", "ALIMTALK").containsEntry("BUSINESS_REF_TYPE_CD", "CLM_CLAIM");
+        String vars = String.valueOf(n.get("TEMPLATE_VARIABLE_JSON"));
+        assertThat(vars).contains("불량", "단순 변심", "불량을 찾지 못함 (확인한 자료: 검수 사진 3장)", String.format("%,d", r.refundAmt()), "무료로 받은 처음 배송비 " + String.format("%,d", fee) + "원");
+        for (String body : jdbc.queryForList("SELECT BODY_CN FROM SYS_NOTIFICATION_TEMPLATE WHERE NOTIFICATION_TYPE_CD = 'CLM_REASON_CHANGED'", String.class))
+            assertThat(com.shop.notification.service.TemplateRules.variables(body)).allSatisfy(v -> assertThat(vars).contains("\"" + v + "\""));
+        decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "앞과 같음", "사진");   // 같은 신청의 남은 수량
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'CLM_REASON_CHANGED' AND SEND_KEY_VAL LIKE ?", Integer.class, "CLM_REASON_CHANGED:" + p.orderItemId() + ":%")).isEqualTo(1);
+
+        clock.set(NOW);
+        Paid q = deliveredTwo();
+        requestReturn(q, 1, "DEFECTIVE");
+        decide(q, 1, at, "DEFECTIVE", null, null);
+        assertThat(notices("CLM_REASON_CHANGED", "CLM_REASON_CHANGED:" + q.orderItemId() + ":1")).as("사유 그대로").isZero();
+    }
 
     private ReturnRequest decided(Paid p, int qty, LocalDateTime at, String reason, String why, String evidence) {
         return new ReturnRequest(qty, qty, 0, "PHONE", at, LocalDate.of(2026, 12, 7), null, l(item(p.orderItemId()).get("ROW_VER")), null, null, null, null,
@@ -1657,6 +1753,215 @@ class CustomerCancelReturnTest {
         jdbc.update("UPDATE ORD_ORDER_DETAIL SET POSTAL_CODE_VAL = '63309', ROAD_ADDR = '제주특별자치도 제주시 첨단로 242' WHERE ORDER_ID = ?", p.orderId());
         long w = ship(p, 1, NOW);
         assertThat(jdbc.queryForObject("SELECT s.POSTAL_CODE_VAL FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID WHERE w.SHIPMENT_WAYBILL_ID = ?", String.class, w)).isEqualTo("63309");
+    }
+
+    // ---------------------------------------------------------------- 반품 신청 중 자동 구매 확정 보류 (STB-59)
+
+    private String status(Paid p) { return (String) item(p.orderItemId()).get("ORDER_ITEM_STATUS_CD"); }
+
+    @Test
+    @DisplayName("반품 신청 중인 상품은 자동 구매 확정하지 않는다: 신청하지 않은 주문은 확정하고, 고객이 철회하면 다음 배치에서 확정한다 (STB-59)")
+    void autoConfirmWaitsForClaim() {
+        Paid p = deliveredTwo();
+        clock.set(NOW);
+        Paid other = deliveredTwo();
+        clock.set(LocalDateTime.of(2026, 12, 13, 9, 0));
+        String no = requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND");
+        clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+        assertThat(confirm.autoConfirm().batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(status(p)).isEqualTo("DELIVERED");
+        assertThat(status(other)).isEqualTo("PURCHASE_CONFIRMED");
+        clock.set(LocalDateTime.of(2026, 12, 15, 12, 0));
+        ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, p.orderNo(), no));
+        clock.set(LocalDateTime.of(2026, 12, 16, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(p)).isEqualTo("PURCHASE_CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("한 주문의 두 줄 가운데 한 줄만 반품 신청하면 다른 줄은 확정되고, 1개 반품이 끝나면 남은 것도 다음 배치에서 확정된다 (STB-59)")
+    void autoConfirmPerItem() {
+        OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null, "101동 1001호", "DOOR", null, null, null, null);
+        List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, 2), new OrderCreateRequest.Line(2L, 1));
+        long amount = orders.quote(MEMBER, SalesChannel.APP, new OrderCreateService.QuoteRequest("BUY_NOW", lines)).paymentAmt();
+        String orderNo = orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("BUY_NOW", "IOS", lines, amount, ad, "TERMS-2026-11")).orderNo();
+        String paymentNo = payments.start(MEMBER, orderNo, SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
+        payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest("pk-" + key(), amount));
+        long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
+        NotificationTestSupport.issueContract(ntfSender, jdbc, ntfCipher, orderId);
+        long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, orderId);
+        List<Map<String, Object>> ris = jdbc.queryForList("SELECT ri.SHIPMENT_REQUEST_ITEM_ID, ri.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.ORDER_QTY FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = ri.ORDER_ITEM_ID"
+                + " WHERE ri.SHIPMENT_REQUEST_ID = ? ORDER BY i.SKU_ID", req);
+        assertThat(asWorker(() -> work.release(req)).done()).isTrue();
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(req)));
+        IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, ris.stream().map(r -> new PackLine(l(r.get("SHIPMENT_REQUEST_ITEM_ID")), ((Number) r.get("ORDER_QTY")).intValue())).toList(), "LARGE"));
+        asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w.waybillId(), LocalDateTime.of(2026, 12, 7, 10, 0), "문 앞 배달"));
+        long first = l(ris.get(0).get("ORDER_ITEM_ID")), second = l(ris.get(1).get("ORDER_ITEM_ID"));
+        clock.set(LocalDateTime.of(2026, 12, 13, 9, 0));
+        ActorContext.callAs(Actor.member(MEMBER), () -> claims.requestByMember(MEMBER, orderNo,
+                List.of(new com.shop.claim.service.ReturnRequestService.Line((String) ris.get(0).get("ORDER_ITEM_NO"), 1, "SIMPLE_CHANGE_OF_MIND")), null));
+        clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+        confirm.autoConfirm();
+        assertThat(item(first)).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        assertThat(item(second)).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
+        clock.set(LocalDateTime.of(2026, 12, 16, 10, 0));
+        asWorker(() -> returns.confirm(first, 1L, new ReturnRequest(1, 1, 0, "PHONE", LocalDateTime.of(2026, 12, 13, 9, 0), LocalDate.of(2026, 12, 16), "단순 변심", l(item(first).get("ROW_VER")))));
+        clock.set(LocalDateTime.of(2026, 12, 17, 2, 0));
+        confirm.autoConfirm();
+        assertThat(item(first)).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED").containsEntry("RETURNED_QTY", 1);
+    }
+
+    @Test
+    @DisplayName("동시성: 배치가 대상을 고른 뒤 반품 신청이 저장돼도, 상품을 잠그고 다시 읽어 확정하지 않는다 (STB-59)")
+    void autoConfirmVersusRequest() throws Exception {
+        Paid p = deliveredTwo();
+        clock.set(LocalDateTime.of(2026, 12, 14, 23, 59));
+        ExecutorService ex = Executors.newFixedThreadPool(1);
+        try {
+            Future<BatchRunRow> run = new org.springframework.transaction.support.TransactionTemplate(txm).execute(t -> {
+                requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND");   // 아직 저장이 끝나지 않아 배치의 첫 조회에는 보이지 않는다
+                clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+                Future<BatchRunRow> f = ex.submit(() -> confirm.autoConfirm());
+                boolean waited = false;
+                for (int i = 0; i < 100 && !(waited = waiting() > 0); i++) sleep(150);
+                assertThat(waited).as("배치가 주문 행을 기다림").isTrue();
+                return f;
+            });
+            BatchRunRow r = run.get(60, TimeUnit.SECONDS);
+            assertThat(r.failureCnt).isZero();
+            assertThat(status(p)).isEqualTo("DELIVERED");
+        } finally {
+            ex.shutdown();
+        }
+    }
+
+    private int waiting() {
+        try (java.sql.Connection c = java.sql.DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword());
+             java.sql.ResultSet rs = c.createStatement().executeQuery("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT'")) {
+            rs.next();
+            return rs.getInt(1);
+        } catch (java.sql.SQLException e) { throw new IllegalStateException(e); }
+    }
+
+    private static void sleep(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+    }
+
+    // ---------------------------------------------------------------- 오지 않는 반품 닫기 (STB-103)
+
+    private static final String EVIDENCE = "12-22 고객과 통화: 보내지 않고 계속 입기로 함";
+
+    private com.shop.claim.service.NotArrivedReturnService.Result checkNotArrived(Paid p, String claimNo, com.shop.claim.service.NotArrivedReturnService.Cause cause, String evidence) {
+        long ver = notArrived.listByOrderNo(p.orderNo()).stream().filter(c -> c.claim().claimNo().equals(claimNo)).findFirst().orElseThrow().rowVersion();
+        return asWorker(() -> notArrived.check(p.orderNo(), claimNo, cause, evidence, ver, "127.0.0.1"));
+    }
+
+    @Test
+    @DisplayName("오지 않는 반품: 14일 전에는 못 닫고, 택배사·회사 탓이거나 모르면 확인만 남기며, 고객이 보내지 않은 것이 확인되면 닫는다. 돈과 재고는 그대로고 다음 배치에서 확정된다 (STB-103)")
+    void closeNotArrived() {
+        var customer = com.shop.claim.service.NotArrivedReturnService.Cause.CUSTOMER;
+        Paid p = deliveredTwo();
+        String no = requestReturn(p, 1, "DEFECTIVE");   // 12-07 신청
+        clock.set(LocalDateTime.of(2026, 12, 21, 23, 0));
+        code(() -> checkNotArrived(p, no, customer, EVIDENCE), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);
+        clock.set(LocalDateTime.of(2026, 12, 22, 9, 0));
+        code(() -> checkNotArrived(p, no, customer, "          "), ErrorCode.WITHDRAWAL_RETURN_INVALID);
+        code(() -> checkNotArrived(p, no, null, EVIDENCE), ErrorCode.WITHDRAWAL_RETURN_INVALID);
+        var before = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY FROM INV_STOCK ORDER BY STOCK_ID");
+        for (var cause : List.of(com.shop.claim.service.NotArrivedReturnService.Cause.CARRIER, com.shop.claim.service.NotArrivedReturnService.Cause.SELLER, com.shop.claim.service.NotArrivedReturnService.Cause.UNKNOWN)) {
+            clock.set(clock.instant().atZone(KST).toLocalDateTime().plusMinutes(1));
+            assertThat(checkNotArrived(p, no, cause, "택배사에 물어 찾는 중이라고 들음").closed()).isFalse();
+        }
+        assertThat(notArrived.listByOrderNo(p.orderNo())).singleElement().satisfies(c -> {
+            assertThat(c.claim().claimStatusCd()).isEqualTo("APPROVED");
+            assertThat(c.closeBlocked()).isNull();
+            assertThat(c.checks()).extracting(x -> x.get("causeCd")).containsExactly("CARRIER", "SELLER", "UNKNOWN");
+            assertThat(c.checks()).allSatisfy(x -> assertThat(x).containsEntry("resultCd", "KEPT").containsKeys("adminNm", "loggedAt"));
+        });
+        clock.set(LocalDateTime.of(2026, 12, 22, 10, 0));
+        var r = checkNotArrived(p, no, customer, EVIDENCE);
+        assertThat(r.closed()).isTrue();
+        assertThat(r.claims()).singleElement().satisfies(c -> {
+            assertThat(c.claim().claimStatusCd()).isEqualTo("REJECTED");
+            assertThat(c.claim().rejectionReasonCd()).isEqualTo("NOT_ARRIVED");
+            assertThat(c.claim().requestedAt()).isEqualTo(LocalDateTime.of(2026, 12, 7, 12, 0));
+            assertThat(c.rejectionDetail()).isEqualTo(EVIDENCE);
+            assertThat(c.closeBlocked()).isNotNull();
+        });
+        assertThat(jdbc.queryForMap("SELECT h.* FROM CLM_CLAIM_STATUS_HIST h JOIN CLM_CLAIM c ON c.CLAIM_ID = h.CLAIM_ID WHERE c.CLAIM_NO = ? ORDER BY h.CLAIM_ROW_VER DESC LIMIT 1", no))
+                .containsEntry("AFTER_STATUS_CD", "REJECTED").containsEntry("STATUS_CHANGE_REASON_CD", "ADMIN_REJECTED").containsEntry("CREATED_BY", "21");
+        assertThat(jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY FROM INV_STOCK ORDER BY STOCK_ID")).isEqualTo(before);
+        assertThat(refunds(p.orderId())).isEmpty();
+        code(() -> checkNotArrived(p, no, customer, EVIDENCE), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);
+        clock.set(LocalDateTime.of(2026, 12, 23, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(p)).isEqualTo("PURCHASE_CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("닫은 뒤 물건이 오면 바로 확인하지 못하고 처음 신청한 번호와 일시를 알려 준다. 그 일시로 대신 접수하면 7일이 지났어도 받고, 불량이면 불량으로 처리된다 (STB-103)")
+    void arrivesAfterClosed() {
+        Paid p = deliveredTwo();
+        String no = requestReturn(p, 1, "DEFECTIVE");
+        clock.set(LocalDateTime.of(2026, 12, 22, 10, 0));
+        checkNotArrived(p, no, com.shop.claim.service.NotArrivedReturnService.Cause.CUSTOMER, EVIDENCE);
+        clock.set(LocalDateTime.of(2026, 12, 24, 10, 0));
+        LocalDateTime first = LocalDateTime.of(2026, 12, 7, 12, 0);
+        assertThatThrownBy(() -> giveBack(p, 1, 0, 1, first, LocalDate.of(2026, 12, 24)))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getMessage()).contains(no, "2026-12-07 12:00"));
+        assertThat(item(p.orderItemId())).containsEntry("RETURNED_QTY", 0);
+        String again = proxyReturn(p, 1, "DEFECTIVE", first);
+        giveBack(p, 1, 0, 1, first, LocalDate.of(2026, 12, 24));
+        assertThat(item(p.orderItemId())).containsEntry("RETURNED_QTY", 1);
+        assertThat(notArrived.listByOrderNo(p.orderNo())).extracting(c -> c.claim().claimNo() + c.claim().claimStatusCd()).containsExactlyInAnyOrder(no + "REJECTED", again + "COMPLETED");
+        assertThat(refunds(p.orderId())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("2개 가운데 1개만 온 신청은 오지 않은 1개만 닫아 완료로 끝난다. 철회 기간이 남은 고객은 닫은 뒤에도 다시 신청할 수 있다 (STB-103)")
+    void closePartlyArrived() {
+        Paid p = deliveredTwo();
+        String no = requestReturn(p, 2, "SIMPLE_CHANGE_OF_MIND");
+        clock.set(LocalDateTime.of(2026, 12, 10, 10, 0));
+        giveBack(p, 1, 1, 0, LocalDateTime.of(2026, 12, 7, 12, 0), LocalDate.of(2026, 12, 10));
+        clock.set(LocalDateTime.of(2026, 12, 22, 10, 0));
+        assertThat(checkNotArrived(p, no, com.shop.claim.service.NotArrivedReturnService.Cause.CUSTOMER, EVIDENCE).claims()).singleElement()
+                .satisfies(c -> assertThat(c.claim().claimStatusCd()).isEqualTo("COMPLETED"));
+        assertThat(jdbc.queryForMap("SELECT i.* FROM CLM_CLAIM_ITEM i JOIN CLM_CLAIM c ON c.CLAIM_ID = i.CLAIM_ID WHERE c.CLAIM_NO = ?", no))
+                .containsEntry("APPROVED_QTY", 1).containsEntry("REJECTED_QTY", 1).containsEntry("ITEM_RESULT_CD", "PARTIALLY_APPROVED");
+        // 배송 완료를 늦춰 철회 기간이 남은 모양으로 만든다
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = '2026-12-20 10:00:00' WHERE ORDER_ITEM_ID = ?", p.orderItemId());
+        assertThat(requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND")).startsWith("C");
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = '2026-12-07 10:00:00' WHERE ORDER_ITEM_ID = ?", p.orderItemId());
+    }
+
+    @Test
+    @DisplayName("동시성: 닫기와 도착 확인, 닫기와 고객 철회가 겹치면 하나만 된다 (STB-103)")
+    void closeRaces() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            clock.set(NOW);
+            Paid p = deliveredTwo();
+            String no = requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND");
+            clock.set(LocalDateTime.of(2026, 12, 22, 10, 0));
+            long ver = notArrived.listByOrderNo(p.orderNo()).getFirst().rowVersion(), itemVer = l(item(p.orderItemId()).get("ROW_VER"));
+            boolean arrival = i % 2 == 0;
+            ExecutorService ex = Executors.newFixedThreadPool(2);
+            CountDownLatch go = new CountDownLatch(1);
+            Future<String> a = ex.submit(() -> { go.await(); try { asWorker(() -> notArrived.check(p.orderNo(), no, com.shop.claim.service.NotArrivedReturnService.Cause.CUSTOMER, EVIDENCE, ver, "127.0.0.1")); return "OK"; }
+                    catch (BusinessException e) { return e.code().name(); } });
+            Future<String> b = ex.submit(() -> { go.await(); try {
+                if (arrival) asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 12, 0), LocalDate.of(2026, 12, 22), "단순 변심", itemVer)));
+                else ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, p.orderNo(), no));
+                return "OK"; } catch (BusinessException e) { return e.code().name(); } });
+            go.countDown();
+            List<String> out = List.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS));
+            ex.shutdown();
+            assertThat(out).as((arrival ? "도착 " : "철회 ") + out).containsOnlyOnce("OK");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_CLAIM_STATUS_HIST h JOIN CLM_CLAIM c ON c.CLAIM_ID = h.CLAIM_ID WHERE c.CLAIM_NO = ?", Integer.class, no)).isEqualTo(3);
+        }
     }
 
     /** 규칙마다 상태, 위반 수, 표본. 다른 시험 자료가 걸려도 앞뒤를 견준다 */

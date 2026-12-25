@@ -1,5 +1,5 @@
-"""V116 고객센터 신청인·법정 요구·답변 문구·법정 문서의 기준 행. 값은 cs/phase3b.py, 약관과 처리방침의 글은 고객 앱 config/legal.ts에서 읽는다. 9번 세션
-사용: python3 tools/pdfgen/cs/seed_p3b.py db/migration/V116__clm_applicant_legal_document_seed.sql   (node 22 이상)
+"""V280 고객센터 신청인·법정 요구·답변 문구·법정 문서의 기준 행. 값은 cs/phase3b.py, 약관과 처리방침의 글은 고객 앱 config/legal.ts에서 읽는다. 9번 세션
+사용: python3 tools/pdfgen/cs/seed_p3b.py db/migration/V280__clm_applicant_legal_document_seed.sql   (node 22 이상)
 **legal.ts가 바뀌면 이 파일을 다시 만든다.** 첫 행은 문을 여는 날 고객에게 보이던 글과 같아야 한다."""
 import importlib.util, json, os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE); sys.path.insert(0, os.path.join(R, 'ddl'))
@@ -12,14 +12,14 @@ def ids(n):
     for d, _s, fs in os.walk(W):
         if n in fs: return json.load(open(os.path.join(d, n), encoding='utf-8'))['groups']
 D, DS = load('cs'), load('dsp'); G, GD = ids('code_ids_cs.json')['INQUIRY_POLICY'], ids('code_ids_dsp.json')['DISPLAY_POLICY']
-V = 'FLYWAY:V116'; q = lambda x: 'NULL' if x in (None, '') else str(x) if isinstance(x, int) else "'" + str(x).replace(chr(92), chr(92) * 2).replace("'", "''") + "'"
+V = 'FLYWAY:V280'; q = lambda x: 'NULL' if x in (None, '') else str(x) if isinstance(x, int) else "'" + str(x).replace(chr(92), chr(92) * 2).replace("'", "''") + "'"
 row = lambda *a: '(' + ', '.join(map(q, a)) + ", 'SYSTEM', '" + V + "')"
 CC = 'INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
 # 최소·최대: 확정표 6장. 개인정보 요구 10일은 법정 상한이라 늘릴 수 없다
 RANGE = {'PRIVACY_REQUEST_LEGAL_DAYS': (1, 10), 'GUEST_VERIFICATION_VALID_PERIOD': (1, 10), 'GUEST_VERIFICATION_ATTEMPT_LIMIT': (3, 10), 'GUEST_LOOKUP_LOCK_PERIOD': (5, 1440), 'GUEST_ACCESS_VALID_PERIOD': (5, 120), 'GUEST_INQUIRY_DAILY_LIMIT': (1, 50)}
 P = [r for r in D.POLICY if r[0] in RANGE]; assert len(P) == len(RANGE) and all(r[3] for r in P)
 N = next(r for r in DS.POLICY if r[0] == 'NEW_MEMBER_DAYS')
-o = ['-- V116__clm_applicant_legal_document_seed.sql: 비회원 문의와 개인정보 요구의 정책값 6개, 신규 회원 기준 1개, 문의 유형 2개를 엶, 메뉴 2개와 권한 7개, 알림 문구 8개, 첫 약관과 처리방침',
+o = ['-- V280__clm_applicant_legal_document_seed.sql: 비회원 문의와 개인정보 요구의 정책값 6개, 신규 회원 기준 1개, 문의 유형 2개를 엶, 메뉴 2개와 권한 7개, 알림 문구 8개, 첫 약관과 처리방침',
  '-- tools/pdfgen/cs/seed_p3b.py가 만든다. 손으로 고치지 않는다.',
  '-- 근거: CL-221 A, CL-222 A, CL-204 A, CL-206 A (사용자 승인 2026-12-25 11:33), 정책값 5개 (12:08).', '', 'SET NAMES utf8mb4;', '',
  '-- 정책값', CC + ',\n'.join([row(G['codes'][c], G['gid'], 'INQUIRY_POLICY', c, ko, en, f'{d} ({b}).', 60 + n * 10, 'Y', v, u, 'INTEGER', str(RANGE[c][0]), str(RANGE[c][1])) for n, (c, ko, en, v, u, b, d) in enumerate(P, 1)]

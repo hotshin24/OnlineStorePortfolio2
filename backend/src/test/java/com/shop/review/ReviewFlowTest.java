@@ -73,6 +73,7 @@ class ReviewFlowTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MovableClock clock;
     @Autowired ReviewSubmitService submits;
+    @Autowired ReviewWriteService writes;
     @Autowired ReviewReportService reports;
     @Autowired ReviewObjectionService objections;
     @Autowired ReviewAdminService admin;
@@ -126,6 +127,18 @@ class ReviewFlowTest {
             jobMapper.check(rule, at, at.minusYears(1), 3, 1000).stream().filter(mine::contains).forEach(id -> out.add(rule + ":" + id));
         }
         return out;
+    }
+
+    @Test
+    @DisplayName("금칙어: 광고 문구가 든 상품평과 답글은 저장되지 않고 걸린 말을 알려 준다. 정당한 불만은 저장된다")
+    void bannedWords() {
+        Item i = buy(1);
+        assertThatThrownBy(() -> submits.write(i.memberId, i.orderNo, i.orderItemNo, input(1, "더 싼 곳 알려드려요 카톡 문의 주세요"), List.of()))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.BANNED_WORD_FOUND));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW WHERE ORDER_ITEM_ID = ?", Integer.class, i.orderItemId)).isZero();
+        long id = submits.write(i.memberId, i.orderNo, i.orderItemNo, input(1, "최악의 바느질. 불량이 왔어요. 환불해 주세요"), List.of());
+        assertThatThrownBy(() -> replies.write(id, ver(id), "카톡 문의 주세요", null, null, APPROVER))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.BANNED_WORD_FOUND));
     }
 
     @Test
@@ -438,6 +451,14 @@ class ReviewFlowTest {
         byAdmin(APPROVER, () -> admin.republish(id, ver(id)));
         assertThat(statusOf(id)).isEqualTo("PUBLISHED");
 
+        submits.edit(a.memberId, id, ver(id), input(5, GOOD), List.of(), List.of(photo(200, 200), photo(300, 200)));
+        List<Long> photos = mine(a, id).photos().stream().map(MyPhoto::mediaId).toList();
+        report(2, id, photos.getLast());
+        assertThat(queries.reactions(BASE + 2, List.of(id)).getFirst().cancelablePhotoIds()).containsExactly(photos.getLast());
+        assertThat(queries.reactions(BASE + 3, List.of(id)).getFirst().cancelablePhotoIds()).as("남의 신고는 보이지 않는다").isEmpty();
+        reports.cancel(BASE + 2, id, "MEDIA", photos.getLast());
+        assertThat(queries.reactions(BASE + 2, List.of(id)).getFirst().cancelablePhotoIds()).isEmpty();
+
         byAdmin(HIDER, () -> replies.write(id, ver(id), "답글", null, null, HIDER));
         for (int n = 2; n <= 6; n++) reportReply(n, id);
         for (int n = 2; n <= 6; n++) reports.cancel(BASE + n, id, "SELLER_REPLY", null);
@@ -521,6 +542,18 @@ class ReviewFlowTest {
     }
 
     @Test
+    @DisplayName("적립: 작성 적립이 포토 적립보다 크면 사진을 붙여도 작성 적립을 받고, 사진을 빼도 그대로다 (23번이 찾음)")
+    void rewardPhotoSmaller() {
+        Item a = buy(1);
+        writtenPolicy(3000, null);
+        long id = submits.write(a.memberId, a.orderNo, a.orderItemNo, input(5, GOOD), List.of(photo(200, 200)));
+        assertThat(rewardsOf(id)).containsExactly("REVIEW_WRITTEN 3000 0 GRANTED");
+        editPhotos(a, id, List.of());
+        assertThat(rewardsOf(id)).containsExactly("REVIEW_WRITTEN 3000 0 GRANTED");
+        assertThat(points.balance(a.memberId)).isEqualTo(3000);
+    }
+
+    @Test
     @DisplayName("적립: 구매 확정 전이면 예정이라 쓸 수 없고, 구매를 확정하면 쓸 수 있다. 예정인 동안 사진을 빼면 예정을 새로 만든다")
     void rewardScheduled() {
         Item a = buy(1), b = buy(2);
@@ -551,15 +584,46 @@ class ReviewFlowTest {
         writtenPolicy(500, null);
         write(a);
         write(b);
-        String no = "'C20261206-90000'";
-        clone("CLM_CLAIM", "CLAIM_ID = 1", Map.of("CLAIM_ID", "" + b.orderItemId, "CLAIM_NO", no, "REQUEST_GROUP_NO", no, "ORDER_ID", "" + b.orderItemId, "MEMBER_ID", "" + b.memberId, "FAULT_PARTY_CD", "'SELLER'"));
-        clone("CLM_CLAIM_ITEM", "CLAIM_ID = 1 ORDER BY CLAIM_ITEM_ID LIMIT 1", Map.of("CLAIM_ITEM_ID", "" + b.orderItemId, "CLAIM_ID", "" + b.orderItemId, "ORDER_ITEM_ID", "" + b.orderItemId, "CUSTOMER_REASON_CD", "'DEFECTIVE'",
-                "CONFIRMED_REASON_CD", "'DEFECTIVE'"));
+        claimed(b, "C20261206-900000", "DEFECTIVE");
         returned(a, 0);
         returned(b, 0);
         returned(a, 0);
         assertThat(points.balance(a.memberId)).isZero();
         assertThat(points.balance(b.memberId)).isEqualTo(500);
+    }
+
+    /** 불량으로 신청한 반품. confirmed: 검수가 정한 최종 사유 */
+    private void claimed(Item i, String claimNo, String confirmed) {
+        String no = "'" + claimNo + "'";
+        clone("CLM_CLAIM", "CLAIM_ID = 1", Map.of("CLAIM_ID", "" + i.orderItemId, "CLAIM_NO", no, "REQUEST_GROUP_NO", no, "ORDER_ID", "" + i.orderItemId, "MEMBER_ID", "" + i.memberId, "FAULT_PARTY_CD", "'SELLER'"));
+        clone("CLM_CLAIM_ITEM", "CLAIM_ID = 1 ORDER BY CLAIM_ITEM_ID LIMIT 1", Map.of("CLAIM_ITEM_ID", "" + i.orderItemId, "CLAIM_ID", "" + i.orderItemId, "ORDER_ITEM_ID", "" + i.orderItemId, "CUSTOMER_REASON_CD", "'DEFECTIVE'",
+                "CONFIRMED_REASON_CD", "'" + confirmed + "'"));
+    }
+
+    @Test
+    @DisplayName("적립: 구매 확정 전에 회사 잘못으로 모두 반품하면 그때 한 번 확정한다. 신청이 아니라 검수가 정한 사유를 보고, 뒤에 고객 사정으로 바뀌면 한 번만 거둔다 (PM-201 A, D23-62)")
+    void rewardReturnBeforeConfirm() {
+        Item a = buy(1), b = buy(2);
+        writtenPolicy(500, null);
+        waitForConfirm(a);
+        waitForConfirm(b);
+        long kept = write(a), taken = write(b);
+        claimed(a, "C20261206-900000", "DEFECTIVE");
+        claimed(b, "C20261206-900001", "SIMPLE_CHANGE_OF_MIND");
+        for (int again = 0; again < 2; again++) {
+            returned(a, 0);
+            returned(b, 0);
+            assertThat(points.balance(a.memberId)).isEqualTo(500);
+            assertThat(points.balance(b.memberId)).isZero();
+        }
+        assertThat(rewardsOf(kept)).containsExactly("REVIEW_WRITTEN 500 0 GRANTED");
+        assertThat(rewardsOf(taken)).containsExactly("REVIEW_WRITTEN 500 500 REVOKED");
+        jdbc.update("UPDATE CLM_CLAIM_ITEM SET CONFIRMED_REASON_CD = 'SIMPLE_CHANGE_OF_MIND' WHERE CLAIM_ITEM_ID = ?", a.orderItemId);
+        returned(a, 0);
+        returned(a, 0);
+        assertThat(points.balance(a.memberId)).isZero();
+        assertThat(rewardsOf(kept)).containsExactly("REVIEW_WRITTEN 500 500 REVOKED");
+        assertThat(violations(NOW)).isEmpty();
     }
 
     @Test
@@ -664,6 +728,7 @@ class ReviewFlowTest {
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID > ?", BASE);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID > ?", BASE);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID > ?", BASE);
+        jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", BASE);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", BASE);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD LIKE 'PRM_REVIEW%'");
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID IN (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'PRM_REVIEW%')");
@@ -692,6 +757,7 @@ class ReviewFlowTest {
         long id = BASE + n, member = BASE + n;
         String no = "20261128-RV" + String.format("%04d", 2222 + n).replace('0', 'A').replace('1', 'B');
         clone("ORD_ORDER", "ORDER_ID = 1", Map.of("ORDER_ID", "" + id, "ORDER_NO", "'" + no + "'", "MEMBER_ID", "" + member, "ORDER_REQUEST_KEY_VAL", "'review-test-" + id + "'"));
+        clone("ORD_ORDER_DETAIL", "ORDER_ID = 1", Map.of("ORDER_ID", "" + id));   // 구매 확정이 주문을 잠글 때 함께 읽는다
         clone("ORD_ORDER_ITEM", "ORDER_ITEM_ID = 1", Map.of("ORDER_ITEM_ID", "" + id, "ORDER_ID", "" + id, "ORDER_ITEM_NO", "'" + no + "-01'"));
         String at = "'" + DELIVERED.toString().replace('T', ' ') + ":00'";
         clone("ORD_ORDER_ITEM_DETAIL", "ORDER_ITEM_ID = 1", Map.of("ORDER_ITEM_ID", "" + id, "DELIVERED_AT", at, "PURCHASE_CONFIRMED_AT", at, "FINAL_STATUS_REACHED_AT", at));
@@ -897,6 +963,50 @@ class ReviewFlowTest {
         submits.delete(i.memberId, id);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW_MEDIA WHERE REVIEW_ID = ?", Integer.class, id)).isZero();
         assertThat(jdbc.queryForObject("SELECT PHOTO_REVIEW_YN FROM PRM_REVIEW WHERE REVIEW_ID = ?", String.class, id)).isEqualTo("N");
+    }
+
+    @Autowired com.shop.product.service.MediaUsageService usages;
+
+    /** 이 상품평 사진을 인스타그램에 올렸다는 기록 */
+    private long postOutside(long mediaId) {
+        long[] id = new long[1];
+        byAdmin(HIDER, () -> {
+            id[0] = usages.create(new com.shop.product.service.MediaUsageService.Input(null, mediaId, "OWNED_SNS", "INSTAGRAM", "FEED", null, "국내 인스타그램만", NOW.minusDays(1), NOW.plusDays(90),
+                    NOW.minusHours(1), NOW.plusDays(30), "https://example.com/p", "시험", null), HIDER);
+            usages.post(id[0], new com.shop.product.service.MediaUsageService.PostInput(NOW, "review-" + mediaId, "https://www.instagram.com/p/review" + mediaId, 0), HIDER);
+        });
+        return id[0];
+    }
+
+    private String usageOf(long id) {
+        return jdbc.queryForObject("SELECT CONCAT(USAGE_STATUS_CD, '/', TAKEDOWN_REASON_CD) FROM PRD_STYLE_MEDIA_USAGE WHERE STYLE_MEDIA_USAGE_ID = ?", String.class, id);
+    }
+
+    @Test
+    @DisplayName("밖에 걸린 상품평 사진: 마케팅 동의를 거두거나, 사진을 빼거나, 글을 지우거나, 관리자가 지우면 같은 순간 내림 요청이 된다")
+    void postedPhotoTakedown() {
+        try {
+            Item i = buy(1), j = buy(2);
+            Input agreed = new Input(5, "TRUE_TO_SIZE", Map.of(), GOOD, List.of(true, true, true));
+            long id = submits.write(i.memberId, i.orderNo, i.orderItemNo, agreed, List.of(photo(300, 400), photo(200, 200), photo(250, 200)));
+            List<Long> p = mine(i, id).photos().stream().map(MyPhoto::mediaId).toList();
+            long a = postOutside(p.get(0)), b = postOutside(p.get(1)), c = postOutside(p.get(2));
+            writes.marketingConsent(i.memberId, id, p.get(0), false);
+            assertThat(usageOf(a)).isEqualTo("TAKEDOWN_REQUESTED/RIGHTS_WITHDRAWN");
+            assertThat(jdbc.queryForObject("SELECT USAGE_STATUS_CD FROM PRD_STYLE_MEDIA_USAGE WHERE STYLE_MEDIA_USAGE_ID = ?", String.class, b)).as("다른 사진은 그대로").isEqualTo("POSTED");
+            submits.edit(i.memberId, id, ver(id), input(5, GOOD), List.of(p.get(0), p.get(2)), List.of());
+            assertThat(usageOf(b)).isEqualTo("TAKEDOWN_REQUESTED/RIGHTS_WITHDRAWN");
+            submits.delete(i.memberId, id);
+            assertThat(usageOf(c)).isEqualTo("TAKEDOWN_REQUESTED/RIGHTS_WITHDRAWN");
+
+            long other = submits.write(j.memberId, j.orderNo, j.orderItemNo, agreed, List.of(photo(300, 400)));
+            long d = postOutside(mine(j, other).photos().getFirst().mediaId());
+            byAdmin(HIDER, () -> admin.delete(other, ver(other), "ABUSIVE", null, HIDER));
+            assertThat(usageOf(d)).isEqualTo("TAKEDOWN_REQUESTED/RIGHTS_WITHDRAWN");
+        } finally {
+            jdbc.update("DELETE FROM PRD_STYLE_MEDIA_USAGE WHERE EXTERNAL_POST_URL LIKE 'https://www.instagram.com/p/review%'");
+            jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'PRD_STYLE_MEDIA_USAGE'");
+        }
     }
 
     @Test

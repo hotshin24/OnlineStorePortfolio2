@@ -1,0 +1,13 @@
+-- V225__employee_email_and_limit.sql: 2 차 테이블 0개, 앞 테이블 2개 고침
+-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
+-- 근거: 회원 C-332 A, 주문 OC-394 A (2026-12-25 12:13 승인, docs/db/2차구현/질문_임직원할인.md)
+
+SET NAMES utf8mb4;
+
+ALTER TABLE SYS_VERIFICATION_CODE
+  DROP CHECK CK_SYS_VERIFICATION_CODE_VERIFICATION_PURPOSE_CD,
+  ADD CONSTRAINT CK_SYS_VERIFICATION_CODE_VERIFICATION_PURPOSE_CD CHECK (VERIFICATION_PURPOSE_CD IN ('EMAIL_CHANGE', 'REFUND_ACCOUNT_ONE_WON', 'GIFT_RECIPIENT', 'ADMIN_LOGIN', 'GUEST_ORDER_PASSWORD_RESET', 'EMPLOYEE_COMPANY_EMAIL'));
+
+ALTER TABLE ORD_MEMBER_ORDER_DETAIL
+  DROP CHECK CK_ORD_MEMBER_ORDER_DETAIL_EMPLOYEE_USED,
+  MODIFY COLUMN EMPLOYEE_USED_BEFORE_ORDER_AMT DECIMAL(15,0) NULL COMMENT '주문 직전 임직원 할인 사용 금액 | Employee Discount Used Before This Order | 같은 시점에 복사한다. 반품 반환·한도 조정 뒤에도 당시 남은 한도를 설명한다 합친 계정은 한도보다 클 수 있고 그대로 적는다 (OC-394 A). (OC-265 A).';

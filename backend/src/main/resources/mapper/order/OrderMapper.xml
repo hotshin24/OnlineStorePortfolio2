@@ -354,8 +354,15 @@
           FROM ORD_ORDER_ITEM_DETAIL d
           JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID
          WHERE d.ORDER_ITEM_STATUS_CD = 'DELIVERED' AND d.DELIVERED_AT &lt; #{cutoff} AND i.ORDER_ID &gt; #{afterId}
+           AND NOT EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
+                            WHERE ci.ORDER_ITEM_ID = d.ORDER_ITEM_ID AND c.CLAIM_STATUS_CD NOT IN ('COMPLETED', 'WITHDRAWN', 'REJECTED'))
          ORDER BY i.ORDER_ID
          LIMIT #{limit}
+    </select>
+    <!-- 끝나지 않은 클레임(유형과 상관없이)이 있는 주문 상품. 주문 상품 상세 행을 잠근 뒤에 읽는다 (STB-59) -->
+    <select id="findItemsWithOpenClaim" resultType="long">
+        SELECT DISTINCT ci.ORDER_ITEM_ID FROM CLM_CLAIM c JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ID = c.CLAIM_ID
+         WHERE c.ORDER_ID = #{orderId} AND ci.ORDER_ITEM_ID IS NOT NULL AND c.CLAIM_STATUS_CD NOT IN ('COMPLETED', 'WITHDRAWN', 'REJECTED')
     </select>
     <select id="findMemberOrderId" resultType="java.lang.Long">
         SELECT ORDER_ID FROM ORD_ORDER WHERE MEMBER_ID = #{memberId} AND ORDER_NO = #{orderNo}
@@ -541,7 +548,7 @@
          ORDER BY t.SUPPLY_ACTION_DUE_DT, t.ORDER_ITEM_ID
     </select>
 
-    <!-- 재판매 의심 합산 (주문 8-3 A, 구현 IM-852 A). 후보 주문을 회원·주소 해시 인덱스로 먼저 찾는다. 결제 만료 주문은 결제 완료 일시가 없어 빠진다 -->
+    <!-- 재판매 의심 합산 (주문 8-3 A, 구현 IM-852 A). 후보 주문을 회원 인덱스와 주소 해시 인덱스로 먼저 찾는다. 주소 쪽은 같은 주소의 주문이 수십만 건이면 느려서 기간 안의 결제만 후보로 삼는다: 최적화기가 주소 해시와 결제 완료 일시(IM-990) 가운데 적은 쪽부터 읽는다(STB-08). 바깥의 기간 조건은 회원 쪽에 필요하다. 결제 만료 주문은 결제 완료 일시가 없어 빠진다 -->
     <select id="findResaleRows" resultType="com.shop.order.domain.ResaleRow">
         SELECT i.STYLE_ID, i.STYLE_NO, o.ORDER_NO, o.PAYMENT_COMPLETED_AT AS PAID_AT,
                CAST(SUM(d.ORDER_QTY - d.CANCELED_QTY) AS SIGNED) AS QTY, MAX(c.SAME_MEMBER) AS SAME_MEMBER, MAX(c.SAME_ADDRESS) AS SAME_ADDRESS
@@ -551,8 +558,13 @@
                          WHERE me.ORDER_ID = #{orderId}
                          UNION ALL
                         SELECT d2.ORDER_ID, 0, 1
-                          FROM ORD_ORDER_DETAIL md JOIN ORD_ORDER_DETAIL d2 ON d2.DELIVERY_ADDRESS_HASH = md.DELIVERY_ADDRESS_HASH
-                         WHERE md.ORDER_ID = #{orderId}) u
+                          FROM ORD_ORDER me2
+                          JOIN ORD_ORDER_DETAIL md ON md.ORDER_ID = me2.ORDER_ID
+                          JOIN ORD_ORDER_DETAIL d2 ON d2.DELIVERY_ADDRESS_HASH = md.DELIVERY_ADDRESS_HASH
+                          JOIN ORD_ORDER o3 ON o3.ORDER_ID = d2.ORDER_ID
+                         WHERE me2.ORDER_ID = #{orderId}
+                           AND o3.PAYMENT_COMPLETED_AT &lt;= me2.PAYMENT_COMPLETED_AT
+                           AND o3.PAYMENT_COMPLETED_AT &gt;= me2.PAYMENT_COMPLETED_AT - INTERVAL #{days} DAY) u
                  GROUP BY u.ORDER_ID) c
           JOIN ORD_ORDER o ON o.ORDER_ID = c.ORDER_ID
           JOIN ORD_ORDER m ON m.ORDER_ID = #{orderId}

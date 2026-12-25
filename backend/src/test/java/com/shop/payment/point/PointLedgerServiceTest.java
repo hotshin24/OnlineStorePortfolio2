@@ -230,6 +230,32 @@ class PointLedgerServiceTest {
     }
 
     @Test
+    @DisplayName("구매 적립의 끝나는 날은 확정한 날부터 1년이 되는 달의 말일이고 행에 저장된다. 정책을 바꿔도 이미 준 것은 그대로다 (PYC-245 A)")
+    void expiryDate() {
+        long a = tx(() -> points.schedule(purchase("Y1", 1_190)));
+        assertThat(tx(() -> points.confirm(a))).isTrue();
+        LocalDate until = java.time.YearMonth.from(TODAY.plusYears(1)).atEndOfMonth();
+        String sql = "SELECT EXPIRES_DT FROM PAY_POINT_LEDGER WHERE POINT_LEDGER_ID = ?";
+        assertThat(jdbc.queryForObject(sql, LocalDate.class, a)).isEqualTo(until);
+        assertThat(tx(() -> points.confirm(a))).as("두 번 확정해도 날짜는 처음 것").isTrue();
+        assertThat(jdbc.queryForObject(sql, LocalDate.class, a)).isEqualTo(until);
+    }
+
+    @Test
+    @DisplayName("쓰는 것과 사라지는 것이 동시에 와도 하나만 된다. 어제까지인 건은 쓸 수 없고, 소멸은 두 번 돌아도 한 번이다")
+    void useAndExpireTogether() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            long old = grant("Z" + i, "OTHER", 500, NEXT_YEAR);
+            jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE POINT_LEDGER_ID = ?", TODAY.minusDays(1), old);
+            int n = i;
+            List<Object> r = together(4, k -> k < 2 ? (Object) points.expire(m) : points.reserveUse(m, ORDER + 2 * n + k - 2, 500));
+            assertThat(r).filteredOn(x -> x == ErrorCode.POINT_NOT_ENOUGH).hasSize(2);
+            assertThat(r).filteredOn(x -> x instanceof Long).containsExactlyInAnyOrder(500L, 0L);
+            assertThat(points.balance(m)).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("소멸 배치: 기한이 지난 회원만 처리하고, 같은 날 두 번째는 건너뛴다")
     void expireBatch() {
         long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);

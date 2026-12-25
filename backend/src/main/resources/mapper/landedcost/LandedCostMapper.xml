@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.landedcost.mapper.LandedCostMapper">
+
+    <select id="findChargeIds" resultType="long">
+        SELECT g.LANDED_COST_CHARGE_ID FROM SCM_LANDED_COST_CHARGE g
+         WHERE g.CHARGE_STATUS_CD &lt;&gt; 'CANCELED' AND g.LATE_CHARGE_YN = 'N'
+           AND (g.PURCHASE_ORDER_ID = (SELECT l.PURCHASE_ORDER_ID FROM SCM_PURCHASE_ORDER_LINE l WHERE l.PURCHASE_ORDER_LINE_ID = #{orderLineId})
+                <if test="shipmentItemId != null">OR g.CARGO_SHIPMENT_ID = (SELECT i.CARGO_SHIPMENT_ID FROM SCM_CARGO_SHIPMENT_ITEM i WHERE i.CARGO_SHIPMENT_ITEM_ID = #{shipmentItemId})</if>)
+         ORDER BY g.LANDED_COST_CHARGE_ID
+    </select>
+
+    <select id="findShipmentParts" resultType="map">
+        SELECT i.CARGO_SHIPMENT_ITEM_ID AS PART_ID, i.SHIPPED_QTY AS QTY, <choose><when test="duty">i.CUSTOMS_DUTY_AMT</when><otherwise>i.CUSTOMS_VALUE_KRW_AMT</otherwise></choose> AS WEIGHT
+          FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_CARGO_SHIPMENT s ON s.CARGO_SHIPMENT_ID = i.CARGO_SHIPMENT_ID
+         WHERE i.CARGO_SHIPMENT_ID = #{shipmentId} AND s.CLEARED_DT IS NOT NULL ORDER BY i.CARGO_SHIPMENT_ITEM_ID
+    </select>
+
+    <select id="findOrderParts" resultType="map">
+        SELECT l.PURCHASE_ORDER_LINE_ID AS PART_ID, l.ORDER_QTY - l.CANCELED_QTY AS QTY, l.UNIT_PRICE_AMT * (l.ORDER_QTY - l.CANCELED_QTY) AS WEIGHT
+          FROM SCM_PURCHASE_ORDER_LINE l WHERE l.PURCHASE_ORDER_ID = #{orderId} AND l.ORDER_QTY &gt; l.CANCELED_QTY ORDER BY l.PURCHASE_ORDER_LINE_ID
+    </select>
+
+    <sql id="target">
+        <choose>
+            <when test="shipmentId != null">c.CARGO_SHIPMENT_ITEM_ID IN (SELECT i.CARGO_SHIPMENT_ITEM_ID FROM SCM_CARGO_SHIPMENT_ITEM i WHERE i.CARGO_SHIPMENT_ID = #{shipmentId})</when>
+            <otherwise>c.PURCHASE_ORDER_LINE_ID IN (SELECT l.PURCHASE_ORDER_LINE_ID FROM SCM_PURCHASE_ORDER_LINE l WHERE l.PURCHASE_ORDER_ID = #{orderId})</otherwise>
+        </choose>
+        AND c.LANDED_COST_JSON IS NOT NULL AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = c.RECEIPT_LINE_ID)
+    </sql>
+
+    <select id="findLiveCosts" resultType="map">
+        SELECT c.RECEIPT_COST_ID, <choose><when test="shipmentId != null">c.CARGO_SHIPMENT_ITEM_ID</when><otherwise>c.PURCHASE_ORDER_LINE_ID</otherwise></choose> AS PART_ID, c.RECEIPT_QTY, c.LANDED_COST_JSON
+          FROM SCM_RECEIPT_COST c WHERE <include refid="target"/> ORDER BY c.RECEIPT_COST_ID
+    </select>
+
+    <select id="existsCanceledInCost" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SCM_RECEIPT_COST c JOIN SCM_LANDED_COST_CHARGE g ON g.CHARGE_STATUS_CD = 'CANCELED'
+           AND <choose><when test="shipmentId != null">g.CARGO_SHIPMENT_ID = #{shipmentId}</when><otherwise>g.PURCHASE_ORDER_ID = #{orderId}</otherwise></choose>
+           AND JSON_CONTAINS(JSON_EXTRACT(c.LANDED_COST_JSON, CONCAT('$."', g.LANDED_COST_TYPE_CD, '"."청구"')), CAST(g.LANDED_COST_CHARGE_ID AS JSON))
+         WHERE <include refid="target"/>)
+    </select>
+</mapper>

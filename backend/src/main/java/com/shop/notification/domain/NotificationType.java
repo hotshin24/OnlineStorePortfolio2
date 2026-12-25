@@ -24,6 +24,7 @@ public enum NotificationType {
     DLV_DELAYED(false, List.of("ALIMTALK", "LMS"), 4, null, true, false),   // 결과 반영: 출고 요청 지연 안내 일시 (배송 DC-232 B, 알림 NT-68)
     PAY_ABNORMAL_APPROVAL_CANCELED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),
     PAY_REFUND_COMPLETED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),   // 알림 NT-60 A, 구현 IM-407 A
+    CLM_REASON_CHANGED(false, List.of("ALIMTALK", "LMS"), 4, null, false, false),   // 관리자가 반품 사유를 바꿔 확정함 (클레임 대기-53 A, NS-126 A)
     PAY_REFUND_ACCOUNT_REQUEST(false, List.of("ALIMTALK", "LMS", "EMAIL"), 3, null, false, false),
     ORD_RESALE_HOLD_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림 NT-69, 구현 IM-853 C
     ORD_SUPPLY_DEADLINE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림 NT-64 A, 구현 IM-603 A

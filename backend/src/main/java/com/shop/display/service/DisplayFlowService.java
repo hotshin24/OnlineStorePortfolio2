@@ -132,7 +132,7 @@ class DisplayFlowService {
     }
 
     /** 마지막 승인 뒤에 이 내용을 쓰거나 고쳤거나 검수를 요청한 적이 있는 사람 (AD-62 A와 같은 규칙) */
-    private boolean wrote(Kind kind, Flow f, long adminUserId) {
+    boolean wrote(Kind kind, Flow f, long adminUserId) {
         return f.writtenBy == adminUserId || mapper.tookPart(kind.table, f.id, adminUserId, String.valueOf(adminUserId));
     }
 

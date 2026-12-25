@@ -37,8 +37,10 @@ public class InquiryQueryService {
     private final InquiryService inquiries;
     private final InquiryFiles files;
     private final EvaluationMapper evaluations;
+    private final com.shop.display.service.BannedWordChecker bannedWords;
 
-    public InquiryQueryService(InquiryMapper mapper, GuestInquiryMapper guests, InquiryPolicy policy, InquiryService inquiries, InquiryFiles files, EvaluationMapper evaluations) {
+    public InquiryQueryService(InquiryMapper mapper, GuestInquiryMapper guests, InquiryPolicy policy, InquiryService inquiries, InquiryFiles files, EvaluationMapper evaluations, com.shop.display.service.BannedWordChecker bannedWords) {
+        this.bannedWords = bannedWords;
         this.mapper = mapper;
         this.guests = guests;
         this.policy = policy;
@@ -131,8 +133,7 @@ public class InquiryQueryService {
         LocalDateTime now = inquiries.now();
         mapper.markRead(q.inquiryId, now);
         Map<String, Object> out = head(q);
-        Map<String, Object> t = mapper.findTargetView(q.inquiryId);
-        for (String k : List.of("orderNo", "orderItemNo", "claimNo", "styleNo", "productName", "parentInquiryNo")) out.put(k, t == null ? null : t.get(k));   // 대상이 하나도 없으면 MyBatis가 행을 null로 준다
+        out.putAll(target(q.inquiryId, "orderNo", "orderItemNo", "claimNo", "styleNo", "productName", "parentInquiryNo"));
         LocalDateTime until = "ANSWERED".equals(q.inquiryStatusCd) ? q.answeredAt.plusDays(policy.reopenDays()) : null;
         out.put("replyUntil", until);
         out.put("canReply", !q.ended() && (until == null || now.isBefore(until)));
@@ -190,8 +191,7 @@ public class InquiryQueryService {
         out.put("inquiryId", q.inquiryId);
         out.put("rowVersion", q.rowVer);
         out.put("kind", q.inquiryKindCd);
-        Map<String, Object> target = mapper.findTargetView(id);
-        if (target != null) out.putAll(target);
+        out.putAll(target(id, "orderNo", "orderItemNo", "claimNo", "styleNo", "productName", "parentInquiryNo", "memberNo", "assignedAdminName"));
         out.put("requestChannel", q.requestChannelCd);
         out.put("salesChannel", q.salesChannelCd);
         out.put("dueAt", q.dueAt);
@@ -304,6 +304,8 @@ public class InquiryQueryService {
             x.put("sentAt", m.sentAt);
             x.put("photos", photos.getOrDefault(m.inquiryMessageId, List.of()));
             if (!customer) {
+                // 1:1 문의는 막지 않고 상담원에게만 표시한다 (IM-1422 A)
+                x.put("roughWords", "CUSTOMER".equals(m.writerTypeCd) ? bannedWords.find(com.shop.display.service.BannedWordChecker.Use.INQUIRY, m.messageBodyCn).stream().map(h -> h.matched()).distinct().toList() : List.of());
                 x.put("memo", "N".equals(m.customerVisibleYn));
                 x.put("adminName", m.adminUserNm);
                 x.put("customerReadAt", m.customerReadAt);
@@ -338,4 +340,11 @@ public class InquiryQueryService {
     static boolean yes(Object v) {
         return v instanceof Number n ? n.intValue() != 0 : Boolean.TRUE.equals(v);
     }
+    /** 칸이 모두 비면 MyBatis는 빈 Map이 아니라 null을 준다: 아무것도 고르지 않은 비회원이나 탈퇴한 회원의 문의 (14번이 찾음) */
+    private Map<String, Object> target(long id, String... keys) {
+        Map<String, Object> t = mapper.findTargetView(id), out = new LinkedHashMap<>();
+        for (String k : keys) out.put(k, t == null ? null : t.get(k));
+        return out;
+    }
+
 }

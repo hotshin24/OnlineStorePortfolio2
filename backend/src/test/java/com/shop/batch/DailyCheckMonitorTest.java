@@ -77,6 +77,8 @@ class DailyCheckMonitorTest {
     @Autowired InventoryCheckMapper inv;
     @Autowired MemberAccountMapper mbr;
     @Autowired OrderDailyCheckService ordBatch;
+    @Autowired SumChecks sums;
+    private final BatchRunner.BatchContext quiet = org.mockito.Mockito.mock(BatchRunner.BatchContext.class, i -> i.getMethod().getName().equals("now") ? java.time.LocalDateTime.of(2026, 12, 6, 12, 0) : org.mockito.Mockito.RETURNS_DEFAULTS.answer(i));
     @Autowired PaymentDailyCheckService payBatch;
     @Autowired DeliveryDailyCheckService dlvBatch;
     @Autowired InventoryReconService invBatch;
@@ -156,6 +158,14 @@ class DailyCheckMonitorTest {
         // 탈퇴 회원 5의 끝난 주문에 수령인 정보가 남음 (구현 IM-865 A)
         CASES.put("WITHDRAWN_ORDER_PII", List.of("UPDATE ORD_ORDER SET MEMBER_ID = 5 WHERE ORDER_ID = 6", "UPDATE PAY_PAYMENT SET MEMBER_ID = 5 WHERE ORDER_ID = 6",
                 "UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = '2026-11-28', PII_RETENTION_END_DT = '2031-11-28' WHERE ORDER_ID = 6"));
+        // 자동 확정(이력 39)보다 먼저 만들어지고 끝나지 않은 반품 신청 (STB-59)
+        CASES.put("CONFIRMED_WITH_OPEN_CLAIM", List.of("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET STATUS_CHANGED_AT = CURDATE() - INTERVAL 1 HOUR WHERE ORDER_ITEM_STATUS_HIST_ID = 39",
+                "INSERT INTO CLM_CLAIM (CLAIM_NO, REQUEST_GROUP_NO, ORDER_ID, CLAIM_TYPE_CD, APPLICANT_TYPE_CD, REQUESTED_AT, CLAIM_STATUS_CD, STATUS_CHANGED_AT, AUTO_APPROVAL_YN, APPROVED_AT,"
+                        + " PICKUP_METHOD_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) SELECT 'C20261201-999999', 'C20261201-999999', ORDER_ID, 'RETURN', 'MEMBER', '2026-12-01', 'APPROVED', '2026-12-01', 'Y',"
+                        + " '2026-12-01', 'CUSTOMER_SEND', 'SYSTEM', 'test', CURDATE() - INTERVAL 2 DAY FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = 9",
+                "INSERT INTO CLM_CLAIM_ITEM (CLAIM_ID, CLAIM_ITEM_KIND_CD, ORDER_ITEM_ID, SKU_ID, REQUESTED_QTY, ITEM_RESULT_CD, CUSTOMER_REASON_CD, WITHDRAWAL_BASIS_CD, DEADLINE_JUDGMENT_CD,"
+                        + " RESTRICTION_JUDGMENT_CD, TAXATION_TYPE_CD, CREATED_BY_TYPE_CD, CREATED_BY) SELECT LAST_INSERT_ID(), 'ORDER_ITEM', 9, SKU_ID, 1, 'PENDING', 'SIMPLE_CHANGE_OF_MIND', 'SIMPLE_CHANGE_7D',"
+                        + " 'WITHIN_DEADLINE', 'NOT_APPLICABLE', 'TAXABLE', 'SYSTEM', 'test' FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = 9"));
         CASES.put("STATUS_CURRENT", List.of("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED' WHERE ORDER_ITEM_ID = 1"));
         CASES.put("ONE_CLICK_SAVED_METHOD", List.of("UPDATE PAY_PAYMENT SET PAYMENT_METHOD_CD = 'ONE_CLICK' WHERE PAYMENT_ID = 1",
                 "UPDATE PAY_PAYMENT_PROCESSING SET PAYMENT_WINDOW_TYPE_CD = 'BILLING', MID_PURPOSE_CD = 'BILLING' WHERE PAYMENT_ID = 1"));
@@ -202,6 +212,7 @@ class DailyCheckMonitorTest {
     private Map<String, Long> allCounts() {
         Map<String, Long> all = new LinkedHashMap<>();
         all.putAll(counts(OrderDailyCheckService.RULES, ord::countCheck));
+        for (SumChecks.Rule r : SumChecks.ORDER) if (CASES.containsKey(r.code())) all.put(r.code(), sums.check(quiet, new SumChecks.Rule(r.code(), r.table(), r.idCol(), 2), new LinkedHashMap<>()));   // 번호로 나눠 보는 규칙 (STB-30 C)
         all.putAll(counts(PaymentDailyCheckService.RULES, pay::countCheck));
         all.putAll(counts(DeliveryDailyCheckService.RULES, dlv::countCheck));
         all.putAll(counts(InventoryReconService.RULES, inv::countCheck));

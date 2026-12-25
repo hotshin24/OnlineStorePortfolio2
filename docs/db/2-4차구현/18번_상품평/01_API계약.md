@@ -26,7 +26,7 @@
 | PUT, DELETE `/api/members/reviews/{id}/helpful` | 도움돼요 누르기, 떼기. 머리글 `X-Sales-Channel` | | 204. 두 번 해도 같다. **수는 1분 안에 바뀐다** |
 | POST `/api/members/reviews/{id}/reports` | 신고. 머리글 `X-Sales-Channel` | `target` `BODY`·`MEDIA`, `mediaId`, `reason`, `detail` | 201 |
 | DELETE `/api/members/reviews/{id}/reports?target=&mediaId=` | 처리 전의 자기 신고를 거둠. 다시 신고할 수 없고, 이미 가려진 글은 담당자가 볼 때까지 그대로 | | 204, 없으면 409 `REVIEW_STATE_CONFLICT` |
-| (위 신고 상태) | GET `/api/members/me/review-reactions`의 `reportCancelable`, `replyReportCancelable`이 true일 때만 거두기 단추 | | |
+| (위 신고 상태) | GET `/api/members/me/review-reactions`의 `reportCancelable`, `replyReportCancelable`이 true일 때만 거두기 단추. 사진은 `cancelablePhotoIds`에 번호가 있을 때(내가 신고했고 처리 전인 사진, 없으면 빈 배열) | | |
 | GET `/api/members/me/review-reactions?reviewIds=` | 내가 한 반응(30개까지) | | `[{reviewId, mine, helpfulByMe, reportedByMe}]` |
 
 `review` 본문: `rating`, `sizeFeedback`(사이즈가 없는 상품만 null), `detailRatings`, `body`, `newPhotos[{marketingUse}]`. 컬러, 사이즈, 회원은 받지 않고 주문에서 읽는다.

@@ -57,3 +57,4 @@ CODES['DICTIONARY_STATUS_CD'] = vals(('REVIEW_REQUESTED', '승인 대기', 'Revi
 CODES['MATCH_METHOD_CD'] = vals(('EXACT_WORD', '그 낱말만', 'Exact Word', '띄어 쓴 낱말 하나와 같을 때'), ('CONTAINS', '글자가 들어 있으면', 'Contains', '예외 낱말을 함께 살핀다'))
 CODES['CONTENT_TYPE_CD'] = vals(('LOOK', '코디', 'Look', '사진 한 장'), ('MAGAZINE', '매거진', 'Magazine', ''), ('LOOKBOOK', '룩북', 'Lookbook', ''))   # 스냅·영상의 번호는 비워 둔다
 CODES['BLOCKED_REASON_CD'] = vals(('PROFANITY', '욕설·비방', 'Profanity', ''), ('SEXUAL', '성적인 말', 'Sexual Expression', ''), ('HATE', '차별·혐오', 'Hate Expression', ''), ('ILLEGAL_ADVERTISEMENT', '불법 광고', 'Illegal Advertisement', '도박, 성매매 등'))
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3d.py'), encoding='utf-8').read(), 'phase3d.py', 'exec'))

@@ -77,6 +77,7 @@ public enum ErrorCode {
     ORDER_AMOUNT_CHANGED(HttpStatus.CONFLICT),             // 화면의 예상 결제 금액과 서버 계산이 다름, 속성 paymentAmt (IM-50 A)
     ORDER_AMOUNT_BELOW_MIN(HttpStatus.BAD_REQUEST),        // 결제 금액이 최소 결제 금액보다 작음, 속성 paymentAmt·minPaymentAmt (3-8 C, IM-854 B)
     DELIVERY_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT),      // 제주·도서산간이라 배송하지 않음, 속성 remoteAreaCd (1차-9 B, IM-993)
+    DELIVERY_AREA_UNVERIFIED(HttpStatus.CONFLICT),         // 배송 가능 여부와 배송비를 확인하고 있는 지역 (대기-57 A)
     DELIVERY_AREA_CHECK_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),  // 배송 제한 지역 목록을 읽을 수 없어 받지 않음 (IM-993)
     PRODUCT_NOT_ORDERABLE(HttpStatus.CONFLICT),            // 공개·판매 상태·기간·가격·고시 버전 조건을 못 맞춤 (OC-327 A, OC-303 A, OC-328 A)
     PREORDER_NOT_SUPPORTED(HttpStatus.CONFLICT),           // 예약 판매 상품은 아직 받지 않음 (IM-46 A)
@@ -271,6 +272,7 @@ public enum ErrorCode {
     MISSING_REFUND_NOT_ALLOWED(HttpStatus.CONFLICT),       // 못 받은 수량의 환불을 받을 수 없음: 남은 수량 없음, 상태가 다름, 재발송할 수 있는 수량인데 고객 요청 근거가 없음, 속성 maxQty·customerMaxQty (IM-979)
     PAYMENT_BALANCE_SHORT(HttpStatus.CONFLICT),            // 재전송할 취소 가능 잔액이 모자람 (PYC-166 A)
     PAYMENT_STATE_CHANGED(HttpStatus.CONFLICT),            // 화면에서 본 상태와 지금 상태가 다름
+    PAYMENT_EVIDENCE_REQUIRED(HttpStatus.CONFLICT),        // 승인됐는지 모르는 결제를 PG 조회 결과 없이 정하거나 닫으려 함 (대기-27 A)
     PAYMENT_MANUAL_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 수동 확정 입력값 잘못 (확정 결과·사유·승인 금액·거래 번호·메모)
     PAYMENT_CANCEL_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 결제 취소
     REFUND_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 환불 요청
@@ -329,6 +331,9 @@ public enum ErrorCode {
     COUPON_SOLD_OUT(HttpStatus.CONFLICT),                  // 총 발급 한도 소진 (PM-34 A) 또는 예산 소진
     COUPON_MEMBER_NOT_ELIGIBLE(HttpStatus.CONFLICT),       // 회원 조건에 맞지 않음. 어떤 조건인지 알리지 않음 (PM-19 A)
     BUDGET_EVENT_CONFLICT(HttpStatus.CONFLICT),            // 같은 예산 사건인데 금액이나 원천이 다름 (PM-163)
+    CAMPAIGN_NOT_FOUND(HttpStatus.NOT_FOUND),
+    CAMPAIGN_INVALID(HttpStatus.BAD_REQUEST),              // 캠페인 입력이 틀림
+    CAMPAIGN_STATE(HttpStatus.CONFLICT),                   // 지금 캠페인 상태에서 할 수 없는 처리
     COUPON_PACK_NOT_FOUND(HttpStatus.NOT_FOUND),
     COUPON_PACK_INVALID(HttpStatus.BAD_REQUEST),           // 쿠폰팩과 구성의 입력이 틀림
     COUPON_PACK_STATE(HttpStatus.CONFLICT),                // 지금 상태에서 할 수 없는 처리
@@ -365,6 +370,8 @@ public enum ErrorCode {
     EXHIBITION_NOT_FOUND(HttpStatus.NOT_FOUND),            // 없음, 끝남, 숨김, 다른 채널을 가리지 않음
     NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND),
     STORY_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 코디·룩북·매거진: 승인 전, 예약 전, 끝남, 숨김을 가리지 않음
+    HOME_PAGE_NOT_FOUND(HttpStatus.NOT_FOUND),
+    MENU_NOT_FOUND(HttpStatus.NOT_FOUND),
     DISPLAY_INCOMPLETE(HttpStatus.BAD_REQUEST),            // 검수를 요청하기에 모자란 칸이 있음, missing
     DISPLAY_INPUT_INVALID(HttpStatus.BAD_REQUEST),         // 기획전·공지의 저장
     DISPLAY_IMAGE_INVALID(HttpStatus.BAD_REQUEST),
@@ -434,6 +441,49 @@ public enum ErrorCode {
     SANCTION_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없음
     SANCTION_SELF_APPROVAL(HttpStatus.CONFLICT),           // 요청한 관리자는 승인할 수 없음
     MEMBER_RESTRICTED(HttpStatus.FORBIDDEN),               // 이용이 제한된 회원의 요청
+    SUPPLY_NOT_FOUND(HttpStatus.NOT_FOUND),                // 운영자재 품목, 현재고, 원장이 없음 (4차)
+    SUPPLY_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 운영자재 값이 틀림
+    SUPPLY_STATE_CONFLICT(HttpStatus.CONFLICT),            // 이미 사용 중, 같은 규격의 박스가 사용 중, 장부가 바뀜, 재고가 0보다 작아짐
+    PURCHASE_LEDGER_STATE_CONFLICT(HttpStatus.CONFLICT),   // 매입 원장을 지금 정정하거나 지급에 담을 수 없음. ledgers에 그 줄
+    PRODUCTION_RECORD_NOT_FOUND(HttpStatus.NOT_FOUND),     // 납기 확인, 검품, 견본, 발주가 없음 (4차 생산)
+    PRODUCTION_RECORD_INPUT_INVALID(HttpStatus.BAD_REQUEST),
+    PRODUCTION_RECORD_STATE_CONFLICT(HttpStatus.CONFLICT), // 지금 상태에서 할 수 없음
+    PRODUCTION_PLAN_NOT_FOUND(HttpStatus.NOT_FOUND),       // 생산 계획, 시즌 계획, 목표 원가가 없음 (4차 생산)
+    PRODUCTION_PLAN_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 생산 계획 값이 틀림
+    PRODUCTION_PLAN_STATE_CONFLICT(HttpStatus.CONFLICT),   // 지금 상태에서 할 수 없음
+    PRODUCTION_PLAN_SELF_APPROVAL(HttpStatus.CONFLICT),    // 마지막으로 고친 사람은 승인할 수 없음 (WC-415 A)
+    VENDOR_RETURN_NOT_FOUND(HttpStatus.NOT_FOUND),         // 업체 반품이 없음 (4차 대금)
+    VENDOR_RETURN_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 업체 반품 값이 틀림
+    VENDOR_RETURN_STATE_CONFLICT(HttpStatus.CONFLICT),     // 지금 상태에서 할 수 없거나 남은 수량·금액을 넘음
+    VENDOR_RETURN_SELF_APPROVAL(HttpStatus.CONFLICT),      // 작성한 사람은 승인할 수 없음 (WC-411 A)
+    SUPPLIER_BANK_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND), // 협력사 지급 계좌가 없음 (4차, WC-428 C)
+    SUPPLIER_BANK_ACCOUNT_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 계좌 값이 틀림. 정해 둔 시연용 번호가 아님
+    SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT(HttpStatus.CONFLICT), // 지금 계좌 상태에서 할 수 없음. 지급에 적힌 계좌가 승인 상태가 아님
+    SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL(HttpStatus.CONFLICT), // 등록, 확인, 승인은 서로 다른 세 사람
+    SUPPLIER_BANK_ACCOUNT_NUMBER_MISMATCH(HttpStatus.CONFLICT), // 불러 준 번호가 등록한 번호와 다름. triesLeft에 남은 횟수
+    SUPPLIER_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),      // 협력사 지급 건이 없음 (4차 대금)
+    SUPPLIER_PAYMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),// 지급 값이 틀림
+    SUPPLIER_PAYMENT_STATE_CONFLICT(HttpStatus.CONFLICT),  // 지금 지급 상태에서 할 수 없음
+    SUPPLIER_PAYMENT_SELF_APPROVAL(HttpStatus.CONFLICT),   // 지급을 요청한 사람은 승인, 송금, 완료 확인을 할 수 없음 (WC-436 A)
+    SUPPLIER_PAYMENT_AMOUNT_CHANGED(HttpStatus.CONFLICT),  // 화면에서 본 공급가액과 다름. supplyAmt에 지금 값
+    EXCHANGE_RATE_NOT_FOUND(HttpStatus.NOT_FOUND),         // 환율 행이 없음 (4차 해외 조달)
+    EXCHANGE_RATE_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 환율 값이 틀림
+    EXCHANGE_RATE_STATE_CONFLICT(HttpStatus.CONFLICT),     // 기간이 겹치거나, 이미 정정·확인했거나, 넣은 사람이 확인하려 함
+    EXCHANGE_RATE_NOT_READY(HttpStatus.CONFLICT),          // 그날 쓸 확인된 환율이 없음
+    CARGO_SHIPMENT_NOT_FOUND(HttpStatus.NOT_FOUND),        // 선적이 없음 (4차 해외 조달)
+    CARGO_SHIPMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 선적·통관 입력이 틀림
+    CARGO_SHIPMENT_STATE_CONFLICT(HttpStatus.CONFLICT),    // 지금 할 수 없음 (통관을 끝냄, 같은 B/L, 확정 전 발주)
+    CARGO_SHIPMENT_QTY_EXCEEDED(HttpStatus.CONFLICT),      // 입고 예정보다 많이 실음
+    CARGO_CUSTOMS_MISMATCH(HttpStatus.CONFLICT),           // 상품별 관세 합계가 신고필증과 다름 (응답에 차이)
+    LANDED_COST_CHARGE_NOT_FOUND(HttpStatus.NOT_FOUND),    // 부대비 청구가 없음
+    LANDED_COST_CHARGE_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 부대비 청구 입력이 틀림
+    LANDED_COST_CHARGE_STATE_CONFLICT(HttpStatus.CONFLICT), // 이미 나눴거나 취소한 청구
+    LANDED_COST_CHARGE_DUPLICATE(HttpStatus.CONFLICT),     // 같은 업체·종류·증빙을 두 번 넣음
+    DICTIONARY_NOT_FOUND(HttpStatus.NOT_FOUND),            // 검색 사전, 금칙어 (IM-1421 A)
+    DICTIONARY_DUPLICATE(HttpStatus.CONFLICT),             // 같은 말이 쓰이거나 승인을 기다림. id
+    BANNED_WORD_FOUND(HttpStatus.BAD_REQUEST),             // 상품평·답글·상품 Q&A에 쓸 수 없는 말. words
+    MEDIA_USAGE_NOT_FOUND(HttpStatus.NOT_FOUND),           // 사진을 쇼핑몰 밖에 쓴 기록 (PC-405 A)
+    MEDIA_USAGE_NOT_ALLOWED(HttpStatus.CONFLICT),          // 계약이나 동의가 끝난 사진
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

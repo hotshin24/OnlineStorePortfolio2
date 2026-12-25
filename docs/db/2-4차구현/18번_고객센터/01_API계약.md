@@ -70,6 +70,7 @@
 
 - 비밀글(`secret`)은 공개 목록에서 `question`, `answer`, `nickname`이 비어 있다. "비밀글입니다"와 답변이 달렸는지만 보인다. 본문은 내 질문 목록에서 본다.
 - `type`: `SIZE`, `MATERIAL`, `CARE`, `DELIVERY`, `RESTOCK`, `OTHER`. 본문 1,000자. `purchased`는 쓸 때 그 상품을 받은 적이 있는지.
+- 금칙어(PM-419 A): 질문을 쓰거나 고칠 때와 관리자가 답변할 때 걸리면 400 `BANNED_WORD_FOUND`와 `words`(쓴 글 안의 걸린 말). 1:1 문의는 막지 않고 관리자 상세의 메시지마다 `roughWords`로 표시만 한다(IM-1422 A). 고객에게는 이 칸이 오지 않는다.
 - 오류: 404 `QUESTION_NOT_FOUND`, 409 `QUESTION_ANSWERED`, 409 `ROW_VERSION_CONFLICT`, 429 `QUESTION_DAILY_LIMIT`(하루 10건), 403 `INQUIRY_RESTRICTED`.
 
 ## 3. 자주 묻는 질문 (로그인 없음)

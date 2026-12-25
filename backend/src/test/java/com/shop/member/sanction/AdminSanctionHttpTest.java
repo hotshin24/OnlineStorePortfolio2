@@ -95,7 +95,8 @@ class AdminSanctionHttpTest {
                 .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_SANCTION WHERE MEMBER_ID = ?", Integer.class, MEMBER)).isZero();
 
-        for (String type : List.of("COUPON_POINT"))   // 막는 서버가 아직 없는 제한
+        assertThat(SanctionGuard.CONNECTED).containsExactlyInAnyOrder(SanctionRules.Type.values());   // 여섯 제한 모두 막는 서버가 있다
+        for (String type : List.of("UNKNOWN", "order"))   // 목록에 없는 제한
             mvc.perform(cs.with(post(url)).content(suspend.replace("ACCOUNT_SUSPENSION", type))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SANCTION_INPUT_INVALID"));
         long id = created(cs, url, suspend);
         String act = "/api/admin/sanctions/" + id;
