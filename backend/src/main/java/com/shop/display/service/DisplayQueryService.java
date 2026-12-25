@@ -101,7 +101,7 @@ public class DisplayQueryService {
     private volatile Map<Long, OpenContent> contents = Map.of();
 
     private Collection<OpenContent> openContents() {
-        List<Long> ids = mapper.findOpenExhibitionVersionIds();
+        List<Long> ids = mapper.findOpenVersionIds(Kind.EXHIBITION);
         Map<Long, OpenContent> known = contents;
         List<Long> missing = ids.stream().filter(i -> !known.containsKey(i)).toList();
         if (missing.isEmpty() && known.size() == ids.size()) return known.values();
@@ -127,7 +127,7 @@ public class DisplayQueryService {
     }
 
     private JsonNode open(SalesChannel channel, String no) {
-        Version v = mapper.findOpenExhibition(no, flow.now());
+        Version v = mapper.findOpenByNo(Kind.EXHIBITION, no, flow.now());
         JsonNode c = v == null ? null : json(v);
         if (c == null || !on(c, channel)) throw none();
         return c;
@@ -184,7 +184,7 @@ public class DisplayQueryService {
     // ----------------------------------------------------------------
 
     /** 커서는 마지막으로 준 것의 이름과 자리다. 그것이 빠졌으면 자리에서 이어 읽는다 */
-    private static <T> Page<T> page(List<T> all, Function<T, String> key, String cursor, int size) {
+    static <T> Page<T> page(List<T> all, Function<T, String> key, String cursor, int size) {
         int n = Math.clamp(size, 1, 100), from = 0;
         if (cursor != null && !cursor.isBlank()) {
             if (!cursor.matches("\\d{1,6}~[A-Za-z0-9-]{1,60}")) throw new BusinessException(ErrorCode.INVALID_CURSOR, "목록 위치가 잘못됐습니다.");
@@ -197,11 +197,11 @@ public class DisplayQueryService {
         return new Page<>(all.subList(from, to), to < all.size() ? to + "~" + key.apply(all.get(to - 1)) : null, cursor == null || cursor.isBlank() ? all.size() : null);
     }
 
-    private static JsonNode json(Version v) {
+    static JsonNode json(Version v) {
         return DisplayFlowService.JSON.readTree(v.contentJson);
     }
 
-    private static boolean on(JsonNode c, SalesChannel channel) {
+    static boolean on(JsonNode c, SalesChannel channel) {
         return nil(c, "channels") || c.get("channels").valueStream().anyMatch(x -> channel.name().equals(x.asString()));
     }
 
@@ -213,11 +213,11 @@ public class DisplayQueryService {
         return (nil(c, start) || !now.isBefore(LocalDateTime.parse(str(c, start)))) && (nil(c, end) || now.isBefore(LocalDateTime.parse(str(c, end))));
     }
 
-    private static boolean nil(JsonNode c, String k) {
+    static boolean nil(JsonNode c, String k) {
         return c.get(k) == null || c.get(k).isNull();
     }
 
-    private static String str(JsonNode c, String k) {
+    static String str(JsonNode c, String k) {
         return nil(c, k) ? null : c.get(k).asString();
     }
 
