@@ -489,6 +489,94 @@ class PickupFlowTest {
         return claims.viewForMember(MEMBER, m.orderNo()).claims().stream().filter(c -> c.claimNo().equals(m.claimNo())).findFirst().orElseThrow().pickup();
     }
 
+    // ---------------------------------------------------------------- 고객 부담 반품 배송비 (CL-217 A)
+
+    /** 시험 회원은 월 무료 횟수가 있는 등급이다. 배송비를 보지 않는 시험은 순서에 따라 금액이 달라지지 않게 무제한으로 둔다 */
+    @org.junit.jupiter.api.BeforeEach
+    void unlimitedFreeReturns() { freeReturns(null); }
+
+    @AfterEach
+    void originalFreeReturns() { freeReturns(2); }
+
+    private void freeReturns(Integer limit) { jdbc.update("UPDATE MBR_GRADE SET MONTHLY_FREE_RETURN_EXCHANGE_LIMIT_CNT = ? WHERE GRADE_ID = 4", limit); }
+
+    private Map<String, Object> claim(Made m) { return jdbc.queryForMap("SELECT * FROM CLM_CLAIM WHERE CLAIM_NO = ?", m.claimNo()); }
+
+    private Made arrivedOne(int bought, int qty) {
+        Made m = made(bought, qty);
+        String no = book(m, qty).trackingNos().get(0);
+        arrived(no);
+        count(m, no, qty);
+        return m;
+    }
+
+    private void feesExplained(Made... all) {
+        assertThat(dailyChecks.check("RETURN_FEE_PER_PICKUP", 100)).isEmpty();
+        for (Made m : all) assertThat(breakdown.ofOrder(num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo()))).isNotEmpty().allMatch(x -> x.consistent());
+    }
+
+    @Autowired com.shop.order.service.ReturnRefundBreakdown breakdown;
+
+    @Test
+    @DisplayName("반품 배송비: 택배로 회수한 단순 변심은 환불에서 편도 배송비를 한 번 뺀다. 나눠 확인해도 두 번 빼지 않고, 불량으로 확정하면 빼지 않는다. 미리 보기와 저장이 같다")
+    void customerPaysReturnShippingOnce() {
+        freeReturns(0);
+        Made m = arrivedOne(2, 2);
+        long item = l(orderItem(m).get("ORDER_ITEM_ID")), fee = num("SELECT RETURN_DELIVERY_FEE_AMT FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo());
+        assertThat(fee).isPositive();
+        var one = confirmReturn(item, 1);
+        assertThat(one.returnShippingFeeDeductedAmt()).isEqualTo(fee);
+        assertThat(claim(m)).containsEntry("CUSTOMER_SHIPPING_FEE_AMT", new java.math.BigDecimal(fee)).containsEntry("SHIPPING_FEE_WAIVER_REASON_CD", null).containsEntry("FREE_COUNT_USED_YN", "N");
+        assertThat(confirmReturn(item, 1).returnShippingFeeDeductedAmt()).isZero();
+        assertThat(refunds(m).stream().mapToLong(x -> x).sum()).isEqualTo(paid(m) - fee);
+        feesExplained(m);
+
+        Made d = arrivedOne(1, 1);
+        long ver = num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItem(d).get("ORDER_ITEM_ID"));
+        var in = new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(1, 0, 1, "PHONE", LocalDateTime.of(2026, 12, 7, 12, 0), java.time.LocalDate.of(2026, 12, 11), null, ver,
+                null, null, false, null, new ReturnRequestService.Decision("DEFECTIVE", "소매가 뜯어져 있음", "검수 사진 2장"));
+        var v = admin(() -> returns.preview(l(orderItem(d).get("ORDER_ITEM_ID")), in));
+        assertThat(v.returnShippingFeeDeductedAmt()).isZero();
+        assertThat(v.refundAmt()).as("불량이면 배송비를 빼지 않아 더 많다").isGreaterThanOrEqualTo(v.refundAmtByRequestedReason() + fee);
+        assertThat(admin(() -> returns.confirm(l(orderItem(d).get("ORDER_ITEM_ID")), 1, in)).refundAmt()).isEqualTo(v.refundAmt());
+        assertThat(claim(d)).containsEntry("SHIPPING_FEE_WAIVER_REASON_CD", "SELLER_FAULT").containsEntry("FAULT_PARTY_CD", "SELLER");
+        feesExplained(d);
+    }
+
+    @Test
+    @DisplayName("한 박스로 온 두 반품: 번호가 큰 것을 먼저 확인해도 배송비는 작은 번호가 한 번만 낸다")
+    void onePickupOneFee() {
+        freeReturns(0);
+        Made a = made(1), b = made(1);
+        sameGroup(a, b);
+        String no = admin(() -> bookings.book(List.of(a.requestId(), b.requestId()), List.of(new Box("LARGE", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 1)))))).trackingNos().get(0);
+        arrived(no);
+        long box = boxId(no);
+        admin(() -> counts.count(box, "BARCODE_SCAN", List.of(new CountLine(a.itemId(), 1, 0), new CountLine(b.itemId(), 1, 0)), ver(box(box)), ADMIN));
+        inspect(b, 1);
+        assertThat(claim(b)).containsEntry("SHIPPING_FEE_WAIVER_REASON_CD", "SAME_PICKUP_CHARGED");
+        assertThat(refunds(b)).containsExactly(paid(b));
+        inspect(a, 1);
+        assertThat(claim(a)).containsEntry("CUSTOMER_SHIPPING_FEE_AMT", new java.math.BigDecimal(3000));
+        assertThat(refunds(a)).containsExactly(paid(a) - 3000);
+        feesExplained(a, b);
+    }
+
+    @Test
+    @DisplayName("등급의 월 무료 횟수: 신청한 달에 남은 횟수를 먼저 쓰고 다 쓰면 배송비를 뺀다. 같은 회원의 두 반품을 동시에 확인해도 마지막 한 번을 함께 쓰지 않는다")
+    void freeReturnCount() throws Exception {
+        int used = (int) num("SELECT COUNT(*) FROM CLM_CLAIM WHERE MEMBER_ID = ? AND FREE_COUNT_USED_YN = 'Y' AND REQUESTED_AT >= '2026-12-01' AND CLAIM_STATUS_CD NOT IN ('WITHDRAWN', 'REJECTED')", MEMBER);
+        freeReturns(used + 1);
+        Made a = arrivedOne(1, 1), b = arrivedOne(1, 1);
+        together(List.of(() -> { inspect(a, 1); return null; }, () -> { inspect(b, 1); return null; }));
+        assertThat(List.of(claim(a).get("FREE_COUNT_USED_YN"), claim(b).get("FREE_COUNT_USED_YN"))).containsExactlyInAnyOrder("Y", "N");
+        Made free = "Y".equals(claim(a).get("FREE_COUNT_USED_YN")) ? a : b, pays = free == a ? b : a;
+        assertThat(claim(free)).containsEntry("SHIPPING_FEE_WAIVER_REASON_CD", "GRADE_FREE_COUNT").containsEntry("FREE_COUNT_USE_SN", used + 1);
+        assertThat(refunds(free)).containsExactly(paid(free));
+        assertThat(refunds(pays)).containsExactly(paid(pays) - 3000);
+        feesExplained(a, b);
+    }
+
     @Test
     @DisplayName("분실로 환불한 뒤 찾은 상품을 반품 확인으로 다시 환불하지 못한다. 따로 보낸 다른 상품이라고 지금의 분실 수량으로 확인하면 받는다 (D23-40)")
     void foundAfterLossRefund() {
