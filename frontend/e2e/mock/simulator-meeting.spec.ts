@@ -600,6 +600,30 @@ for (const [name, status, statuses, reading] of [
     await noOverflow(page);
   });
 
+// 끊긴 수마다 총괄의 상태, 완료한 수, 끊긴 까닭의 말이 서로 어긋나지 않는다 (14번이 찾음)
+for (const cut of [1, 3, 4])
+  test(`회의실: 에이전트 ${cut}개가 조회 전에 끊긴 회의`, async ({ page }) => {
+    await adminSession(page, [], ROOM);
+    const kids = FOUR.map(([cd, nm], i) => ({ ...part(cd, nm, i < cut ? "FAILED" : "SUCCEEDED", i < cut ? { failure: "답을 만들지 못했습니다.", elapsedMs: 3000 } : done("", "조회했습니다.")), reading: { state: i < cut ? "NOT_READ" : "COMPLETE", writing: i < cut ? "FAILED" : "DONE", reasons: [] } }));
+    const end = cut === 4 ? { status: "FAILED", failure: { code: "MODEL_ERROR", message: "답을 만들지 못했습니다." }, children: kids } : { ...ok({ ...REPORT, meeting: { ...EMPTY, compared: cut < 3 } }, { children: kids, missingParts: [] }), status: "PARTIALLY_SUCCEEDED" };
+    await fakeAi(page, "admin", [{ status: "RUNNING", children: FOUR.map(([cd, nm]) => part(cd, nm, "RUNNING")) }, end]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    // 실행 번호를 받기 전의 시간이 "1798238334.2초"로 비치던 것: 바뀔 때마다 본 가장 큰 값
+    await page.route("**/api/admin/ai/runs", async (r) => { await new Promise((ok) => setTimeout(ok, 600)); await r.fallback(); });
+    await page.evaluate(() => { const w = window as unknown as { most: number }; w.most = 0; new MutationObserver(() => { for (const m of document.body.innerText.matchAll(/전체\s+([\d.]+)초/g)) w.most = Math.max(w.most, Number(m[1])); }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    const now = page.getByRole("listitem", { name: "1차", exact: true });
+    await expect(now.getByText(cut === 4 ? "종합하지 못함" : `확인된 ${4 - cut}개로 종합`, { exact: true })).toBeVisible();
+    await expect(now.getByText(cut === 4 ? "조사를 마친 AI 에이전트가 없습니다" : `AI 에이전트 4개 중 ${4 - cut}개가 조사했습니다`)).toBeVisible();
+    await expect(now.getByText(/^조회 전에 중단됨/)).toHaveCount(cut);
+    await expect(now).not.toContainText("종합 완료");
+    expect(await page.evaluate(() => (window as unknown as { most: number }).most), "머리의 시간").toBeLessThan(600);
+    await expect(now).not.toContainText("조회하지 않음");
+    if (cut === 4) await expect(page.getByRole("heading", { name: "종합 보고서" })).toHaveCount(0);
+    await noOverflow(page);
+  });
+
 test("회의실: 끝난 에이전트의 값은 종합을 기다리지 않고 바로 지표가 된다. 옵션이 셋만 와도 전체 재고는 서버의 합계다", async ({ page }) => {
   await adminSession(page, [], ROOM);
   const facts = [{ styleNo: SB, styleNm: "Loafer Bag", unit: "개", stock: { options: [{ color: "Brown", size: "L", qty: 3 }, { color: "Navy", size: "S", qty: 20 }, { color: "Khaki", size: "S", qty: 38 }], totalQty: 254, optionCnt: 10, readAt: "2026-12-26T10:00:00" } }];

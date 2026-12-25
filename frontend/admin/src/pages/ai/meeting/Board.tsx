@@ -17,7 +17,7 @@ import styles from "./Board.module.css";
 const seconds = (n: number) => `${(n / 1000).toFixed(1)}초`;
 const START = "OPERATIONS_MEETING";
 export type BoardProps = {
-  list: Child[]; agents: string[]; clock: Clock; status: string; labels: Map<string, string>; reads: Map<string, Read | null>; question?: string; basis: Meeting["basis"]; metrics?: Metrics; unit: string;
+  list: Child[]; agents: string[]; clock: Clock; status: string; /** 끝난 뒤 총괄의 상태 */ ended?: string; labels: Map<string, string>; reads: Map<string, Read | null>; question?: string; basis: Meeting["basis"]; metrics?: Metrics; unit: string;
   check: Meeting["systemCheck"]; done: boolean; merging: boolean; voice: VoiceState; spots: RefObject<Map<string, DOMRect>>; /** 부분의 글을 서버가 썼는가 */ byServer?: boolean; /** 회의를 시작하기 전: 자리만 보인다 */ idle?: boolean; children: ReactNode;
 };
 
@@ -45,7 +45,7 @@ function useLines(box: RefObject<HTMLDivElement | null>, state: (agentCd: string
   return lines;
 }
 
-export function Board({ list, agents, clock, status, labels, reads, question, basis, metrics, unit, check, done, merging, voice, spots, byServer, idle, children }: BoardProps) {
+export function Board({ list, agents, clock, status, ended, labels, reads, question, basis, metrics, unit, check, done, merging, voice, spots, byServer, idle, children }: BoardProps) {
   const box = useRef<HTMLDivElement>(null), by = new Map(list.map((c) => [c.agentCd, c]));
   const [once] = useState(() => new Set<string>());   // 이 화면이 도는 것을 본 에이전트만 도착할 때 움직인다
   for (const c of list) if (c.status === "RUNNING" || c.status === "ACCEPTED") once.add(c.agentCd);
@@ -66,7 +66,7 @@ export function Board({ list, agents, clock, status, labels, reads, question, ba
         </div>
         <div className={`${styles.person} ${styles.chief}`} data-chief data-act={(!done && !idle) || voice === "reading" || undefined}>
           <span className={styles.face}><Icon name="chief" /></span>
-          <p><b>{faceOf(START, "").name}</b>{idle ? "업무 배정과 종합" : voice === "reading" ? "결론을 말하는 중" : done ? "종합 완료" : merging ? "결과를 모으는 중" : sent ? "결과를 기다리는 중" : "맡길 업무를 정하는 중"}</p>
+          <p><b>{faceOf(START, "").name}</b>{idle ? "업무 배정과 종합" : voice === "reading" ? "결론을 말하는 중" : done ? ended : merging ? "결과를 모으는 중" : sent ? "결과를 기다리는 중" : "맡길 업무를 정하는 중"}</p>
           {sent > 0 && <p className={styles.sent}>맡긴 업무 <b>{sent}</b>건</p>}
         </div>
       </div>

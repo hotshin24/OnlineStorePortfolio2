@@ -74,7 +74,9 @@ export const TEXT = {
   /** 회차 (HACDS). 에이전트는 서로의 답을 보지 않으므로 토론이나 반론이라고 하지 않는다 */
   round: (n: number) => `${n}차`, human: "회의 진행자의 질문", earlier: "이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.", readAt: (t: string) => `${t}에 조회`,
   phase: (again: boolean, n: number, merging: boolean) => (merging ? "총괄 에이전트가 결과를 모으고 있습니다" : n ? `AI 에이전트 ${n}개가 ${again ? "다시 " : ""}조사하고 있습니다` : "총괄 에이전트가 맡길 업무를 정하고 있습니다"),
-  phaseDone: (again: boolean, n: number) => `AI 에이전트 ${n}개가 ${again ? "다시 " : ""}조사했습니다`,
+  phaseDone: (again: boolean, n: number, sent: number) => (n === 0 ? "조사를 마친 AI 에이전트가 없습니다" : `AI 에이전트 ${n < sent ? `${sent}개 중 ` : ""}${n}개가 ${again ? "다시 " : ""}조사했습니다`),
+  /** 총괄의 끝난 상태. 근거를 확보한 에이전트의 수에서만 나온다 */
+  chiefDone: (canceled: boolean, n: number, sent: number, whole: boolean) => (canceled ? "회의가 중단됨" : n === 0 ? "종합하지 못함" : n < sent ? `확인된 ${n}개로 종합` : whole ? "종합 완료" : "일부 자료로 종합"),
   absent: "이번 회차 미참여",
   fresh: "앞 회차를 이어 볼 수 없어 새 회의로 물었습니다. 앞에서 나온 내용은 이 답에 들어 있지 않습니다.",
   follow: "이어서 물어보세요", followNote: "앞 회차의 맥락을 함께 보내고, 필요한 자료는 지금 다시 조회합니다.", send: "보내기",

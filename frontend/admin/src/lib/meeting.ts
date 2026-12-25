@@ -94,9 +94,12 @@ export const complete = (c: Child, r: Read | null) => usable(r) && r !== "PARTIA
 const READ_LABEL: Record<Read, string> = {
   NOT_READ: "조회하지 않음", FAILED: "조회 실패", EMPTY: "조회 완료 · 0건", PARTIAL: "일부만 조회함", COMPLETE: "조회 완료", READ: "조회 완료", NO_BASIS: "확인하지 못함", UNKNOWN: "조회 여부 알 수 없음",
 };
+/** 시작했으나 조회 전에 끊긴 것. 스스로 조회하지 않은 것(NOT_READ, 끝까지 돎)과 다르다 */
+const cutOff = (c: Child, r: Read | null) => r === "NOT_READ" && (c.status === "FAILED" || c.status === "CANCELED");
 /** null이면 실행 상태의 말을 쓴다. "분석 완료"는 모두 읽고 글까지 쓴 도우미에게만 한다 */
 export function readLabel(c: Child, r: Read | null, done: boolean): string | null {
   if (!r || (r === "READ" && wrote(c))) return null;
+  if (cutOff(c, r)) return "조회 전에 중단됨";
   if (r === "UNKNOWN" && !done) return "조회 확인 중";
   if (r === "COMPLETE" && wrote(c)) return c.status === "SUCCEEDED" ? "분석 완료" : null;
   return READ_LABEL[r] + (usable(r) && !wrote(c) ? " · 분석 글을 만들지 못함" : "");
@@ -108,7 +111,7 @@ const READ_NOTE: Partial<Record<Read, string>> = {
 export function readNote(c: Child, r: Read | null, done: boolean): string | null {
   if (!r || (r === "UNKNOWN" && !done)) return null;
   const reasons = c.reading?.reasons.length ? `읽지 못한 자료: ${c.reading.reasons.join(", ")}.` : "";
-  return [READ_NOTE[r], reasons, usable(r) && !wrote(c) && "자료는 조회했으나 분석 글을 만들지 못했습니다."].filter(Boolean).join(" ") || null;
+  return [cutOff(c, r) ? "분석을 시작했으나 자료를 조회하기 전에 중단되어 답을 보이지 않습니다." : READ_NOTE[r], reasons, usable(r) && !wrote(c) && "자료는 조회했으나 분석 글을 만들지 못했습니다."].filter(Boolean).join(" ") || null;
 }
 /** 서버가 준 "확인하지 못한 부분"에 빠진 도우미가 있으면 같은 말로 더한다 */
 export const missingWith = (missing: string[], l: Child[], m: Meeting | null) => [...missing, ...l.flatMap((c) => {

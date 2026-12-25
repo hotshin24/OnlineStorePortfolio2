@@ -189,7 +189,7 @@ function Scenarios({ r }: { r: Simulation }) {
             {line("상품 판매가 합계", won(base.amt), (s) => <b>{won(s.projectedAmt)}</b>)}
             {line("기준값과의 차이", "-", (s) => `${signed(s.diffAmt)}원${s.diffRt === null ? "" : ` (${signed(s.diffRt, "%")})`}`)}
             {line("할인으로 덜 받는 금액", "-", (s) => won(s.discountGivenAmt))}
-            {l.some((s) => s.stockLimitedAmt !== null) && line("지금 재고로 팔 수 있는 금액", "-", (s) => (s.stockLimitedAmt === null ? "-" : won(s.stockLimitedAmt)))}
+            {l.some((s) => s.stockLimitedAmt !== null) && line("예상 주문 가운데 지금 재고로 팔 수 있는 금액", "-", (s) => (s.stockLimitedAmt === null ? "-" : won(s.stockLimitedAmt)))}
             {l.some((s) => s.firstSoldOut !== null) && line("가장 먼저 떨어지는 사이즈", "-", (s) => soldOutText(s.firstSoldOut))}
             {line("매출이 그대로이려면 필요한 주문 증가", "-", (s) => `${s.breakEvenRt.toFixed(1)}%${s.breakEvenInRange ? "" : " (넣을 수 있는 범위를 넘음)"}`)}
             {r.costRt !== null && line(`원가를 뺀 금액 (원가율 ${r.costRt}% 가정)`, base.afterCostAmt === null ? "-" : won(base.afterCostAmt), (s) => (s.afterCostAmt === null ? "-" : won(s.afterCostAmt)))}
