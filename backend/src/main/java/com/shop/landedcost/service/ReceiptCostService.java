@@ -21,7 +21,7 @@ import java.util.Set;
 
 /**
  * 입고 원가 (WC-407 A). 도착 1번의 줄마다 1행이고, 검수가 모두 끝나면 임시에서 확정으로 바뀐다. 부가세는 원가에 넣지 않는다.
- * 부대비 배분은 끝수 규칙(WC-434)의 답을 기다려 만들지 않았다. 그동안 부대비와 사급 자재는 0이다.
+ * 부대비는 확정할 때 도착한 만큼 나눠 넣는다({@link LandedCostAllocator}). 사급 자재는 임가공을 열기 전이라 0이다.
  */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
@@ -30,8 +30,10 @@ public class ReceiptCostService {
     private final ReceiptCostMapper mapper;
     private final ReceiptCostRowMapper rows;
     private final ExchangeRateService rates;
+    private final LandedCostAllocator allocator;
 
-    public ReceiptCostService(ReceiptCostMapper mapper, ReceiptCostRowMapper rows, ExchangeRateService rates) {
+    public ReceiptCostService(ReceiptCostMapper mapper, ReceiptCostRowMapper rows, ExchangeRateService rates, LandedCostAllocator allocator) {
+        this.allocator = allocator;
         this.rates = rates;
         this.mapper = mapper;
         this.rows = rows;
@@ -79,11 +81,20 @@ public class ReceiptCostService {
         c.confirmedUnitCostAmt = unitCost(c.totalCostAmt, c.receiptQty);
     }
 
+    /** 청구를 취소한 뒤 부른다: 원가에 이미 넣은 청구면 거절해 취소도 되돌린다 */
+    public void requireChargesUnused(Long shipmentId, Long orderId) { allocator.requireUnused(shipmentId, orderId); }
+
     /** 되돌려진 줄: 금액과 수량은 그대로 두고 확정으로 닫는다. 합계를 낼 때 되돌린 줄을 따라가 뺀다 (확정_다음한줄6표.md 4장) */
     public void close(long reversedReceiptLineId, LocalDateTime now) {
         Long id = mapper.findIdOfLine(reversedReceiptLineId);
         if (id == null) throw new IllegalStateException("입고 원가가 없는 줄을 되돌림: " + reversedReceiptLineId);
-        set(rows.lockReceiptCosts(List.of(id)).getFirst(), true, now);
+        ReceiptCostRow c = rows.lockReceiptCosts(List.of(id)).getFirst();
+        if ("PROVISIONAL".equals(c.costStatusCd)) {   // 되돌린 줄에는 새로 나누지 않는다
+            c.costStatusCd = "CONFIRMED";
+            c.confirmedAt = now;
+            rows.updateReceiptCost(c);
+        }
+        allocator.refresh(c, now);   // 이 줄에 넣었던 몫이 빠져 청구가 다시 모자라진다
     }
 
     public void inspectionChanged(long rootReceiptId, Map<Long, Integer> remaining, LocalDateTime now) {
@@ -97,7 +108,13 @@ public class ReceiptCostService {
         if (confirmed == "CONFIRMED".equals(c.costStatusCd)) return;
         c.costStatusCd = confirmed ? "CONFIRMED" : "PROVISIONAL";
         c.confirmedAt = confirmed ? now : null;
+        if (confirmed) {
+            allocator.fill(c);
+            c.totalCostAmt = c.goodsKrwAmt.add(c.providedMaterialCostAmt).add(c.landedCostAmt);
+            c.confirmedUnitCostAmt = unitCost(c.totalCostAmt, c.receiptQty);
+        }
         rows.updateReceiptCost(c);
+        if (confirmed) allocator.refresh(c, now);
     }
 
     /** DB의 CHECK와 같은 식: ROUND(합계 / 수량, 4) */

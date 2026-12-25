@@ -5,6 +5,7 @@ import com.shop.importing.service.CargoShipmentService;
 import com.shop.importing.service.CargoShipmentService.Item;
 import com.shop.importing.service.CargoShipmentService.QtyFix;
 import com.shop.importing.service.ExchangeRateService;
+import com.shop.importing.service.LandedCostChargeService;
 import com.shop.production.service.ProductionPlanService;
 import com.shop.production.service.ProductionPlanService.PlanForm;
 import com.shop.sourcing.service.PurchaseOrderService.LineForm;
@@ -30,6 +31,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
     @Autowired ExchangeRateService rates;
     @Autowired CargoShipmentService cargo;
     @Autowired ProductionPlanService plans;
+    @Autowired LandedCostChargeService charges;
 
     @Test
     @DisplayName("FOB: 출항 때 그날 환율로 한 번만 매입이 확정되고 입고 때는 원가만 생긴다. 출항일과 수량을 고치면 앞 확정을 그대로 뒤집고 다시 적는다. 고시를 고쳐도 확정한 값은 그대로다")
@@ -86,7 +88,44 @@ class ForeignPurchaseTest extends PayableTestSupport {
         assertThat(costs().getLast()).isEqualTo("PROVISIONAL 38 665000 17500.0000");
     }
 
+    @Test
+    @DisplayName("부대비: 100장을 실은 배의 운임 100,001원을 40장과 60장이 도착한 만큼 나누면 합이 1원까지 같고, 다 나눈 뒤에야 배분 완료다. 일부라도 나눈 청구는 취소할 수 없다")
+    void landedCost() {
+        long sp = overseas("FOB");
+        rate("USD", LocalDate.of(2026, 12, 4), "1400");
+        long cr = as(CLERK, () -> rates.register("USD", "CUSTOMS_RATE", NOW.toLocalDate(), null, NOW.toLocalDate(), new BigDecimal("1390")));
+        as(OTHER, () -> { rates.verify(OTHER, cr); return null; });
+        String no = order(sp, "FOB");
+        long plan = plan(no);
+        var f = bl(plan, 100);
+        long ship = as(CLERK, () -> cargo.register(f));
+        long item = jdbc.queryForObject("SELECT CARGO_SHIPMENT_ITEM_ID FROM SCM_CARGO_SHIPMENT_ITEM WHERE CARGO_SHIPMENT_ID = ?", Long.class, ship);
+        as(CLERK, () -> { cargo.declare(ship, seen(ship), new CargoShipmentService.CustomsForm("12345-26-000009", NOW.toLocalDate(), broker(), dec(1_737_500), dec(0), dec(173_750), List.of(
+                new CargoShipmentService.CustomsItem(item, "6202.40-0000", dec(0), "원산지 증명서", dec(1_737_500), dec(0), dec(0), dec(0), dec(0), dec(0), dec(173_750))))); return null; });
+        as(CLERK, () -> { cargo.clear(ship, seen(ship), NOW.toLocalDate(), null); return null; });
+        long charge = as(CLERK, () -> charges.register(new LandedCostChargeService.Form(f.forwarderVendorId(), "SEA_FREIGHT", ship, null, "KRW", dec(100_001), null, "INV-LC-" + item, null, NOW.toLocalDate(), null)));
+
+        inspect(receive(no, 40), no, 40);
+        assertThat(costs()).containsExactly("CONFIRMED 40 740000 18500.0000");   // 700,000 + 40,000
+        assertThat(status(charge)).isEqualTo("RECEIVED");
+        long v = jdbc.queryForObject("SELECT ROW_VER FROM SCM_LANDED_COST_CHARGE WHERE LANDED_COST_CHARGE_ID = ?", Long.class, charge);
+        code(CLERK, () -> { charges.cancel(charge, v, "잘못 넣음"); return null; }, ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);
+        assertThat(status(charge)).as("거절하면 취소도 남지 않는다").isEqualTo("RECEIVED");
+
+        inspect(receive(no, 60), no, 60);
+        assertThat(costs().getLast()).isEqualTo("CONFIRMED 60 1110001 18500.0167");   // 1,050,000 + 60,001
+        assertThat(status(charge)).isEqualTo("ALLOCATED");
+        assertThat(jdbc.queryForObject("SELECT SUM(LANDED_COST_AMT) FROM SCM_RECEIPT_COST WHERE CARGO_SHIPMENT_ITEM_ID = ?", BigDecimal.class, item)).isEqualByComparingTo("100001");
+    }
+
     // ---------------------------------------------------------------- 도우미
+
+    private long broker() {
+        jdbc.update("INSERT INTO SYS_EXTERNAL_VENDOR (VENDOR_CD, VENDOR_NM, VENDOR_TYPE_CD, USE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, '관세사', 'CUSTOMS_BROKER', 'Y', 'SYSTEM', 'test')", "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
+        return jdbc.queryForObject("SELECT MAX(EXTERNAL_VENDOR_ID) FROM SYS_EXTERNAL_VENDOR", Long.class);
+    }
+
+    private String status(long charge) { return jdbc.queryForObject("SELECT CHARGE_STATUS_CD FROM SCM_LANDED_COST_CHARGE WHERE LANDED_COST_CHARGE_ID = ?", String.class, charge); }
 
     private long overseas(String incoterms) {
         String cd = "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();

@@ -37,12 +37,12 @@ public class ShipmentPurchaseHandler implements CargoOutcomeHandler {
         }
     }
 
-    /** 관세와 부대비를 원가에 나누는 규칙(나눠 받는 선적)을 정하는 중이라 아직 하지 않는다. 청구는 "받음"으로 남는다 */
+    /** 통관은 나눌 비율을 정할 뿐이고, 나누는 것은 입고 원가를 확정할 때다 */
     @Override
     public void cleared(long cargoShipmentId, LocalDateTime now) {}
 
     @Override
-    public void chargesChanged(Long cargoShipmentId, Long purchaseOrderId, LocalDateTime now) {}
+    public void chargesChanged(Long cargoShipmentId, Long purchaseOrderId, LocalDateTime now) { costs.requireChargesUnused(cargoShipmentId, purchaseOrderId); }
 
     /** 대체 납품은 값을 이미 치른 물건이고, DDP는 입고 때 확정한다 */
     private static boolean atDeparture(Line l) { return !l.replacement() && Set.of("FOB", "CIF").contains(l.incotermsCd()); }

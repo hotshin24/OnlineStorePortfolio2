@@ -30,6 +30,7 @@ public class ReceiptCostRow extends Audited {
     /** 사급 자재 사용 원가 */
     public java.math.BigDecimal providedMaterialCostAmt;
     /** 부대비 배분 합계 */
+    public String landedCostJson;
     public java.math.BigDecimal landedCostAmt;
     /** 확정 원가 합계 */
     public java.math.BigDecimal totalCostAmt;
