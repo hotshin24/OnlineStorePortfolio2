@@ -344,9 +344,17 @@ async function approvals(page: Page, perms: string[], row = () => reqRow as Reco
 const openRequest = (page: Page) => page.goto(`${ADMIN}/delivery-accidents/approvals?id=12`);
 
 test("승인 요청: 덜 받고 끝내면 사유와 증빙을 붙여 요청만 보내고, 사고가 끝났다고 하지 않는다", async ({ page }) => {
-  let body = "";
+  // 도구가 WebKit의 여러 부분으로 된 본문을 읽지 못해, 앱이 fetch에 넘긴 것을 쪽 안에서 읽는다
+  await page.addInitScript(() => {
+    const w = window as unknown as { asked: unknown[] }, send = window.fetch;
+    w.asked = [];
+    window.fetch = async (u, o) => {
+      if (o?.body instanceof FormData) w.asked.push({ request: JSON.parse(await (o.body.get("request") as Blob).text()), type: (o.body.get("request") as Blob).type, files: o.body.getAll("files").map((x) => (x as File).name) });
+      return send(u, o);
+    };
+  });
   await setup(page, WRITE, () => ({ ...decided, accident: { ...decided.accident, compensationReceivedAmt: 50000 }, closeReasons: ["REJECTION_ACCEPTED"], approvals: need }));
-  await page.route("**/approval-requests", (r) => { body = r.request().postDataBuffer()!.toString("utf8"); return json(r, { approvalRequestId: 12, statusCd: "PENDING", reason: null, rowVersion: 0 }, 201); });
+  await page.route("**/approval-requests", (r) => json(r, { approvalRequestId: 12, statusCd: "PENDING", reason: null, rowVersion: 0 }, 201));
   await open(page);
   await btn(page, "끝내기").click();
   const d = dialog(page), ok = d.getByRole("button", { name: "승인 요청", exact: true });
@@ -363,7 +371,10 @@ test("승인 요청: 덜 받고 끝내면 사유와 증빙을 붙여 요청만 �
   await expect(page.getByRole("status").filter({ hasText: "승인을 요청했습니다." })).toContainText("지금은 사고의 금액과 상태가 그대로입니다.");
   await expect(page.getByRole("link", { name: "사고 승인에서 보기" })).toHaveAttribute("href", "/delivery-accidents/approvals?id=12");
   await expect(page.getByText("사고를 끝냈습니다.")).toHaveCount(0);
-  const j = JSON.parse(body.match(/\{.*\}/)![0]);
+  const asked = await page.evaluate(() => (window as unknown as { asked: { request: Record<string, unknown>; type: string; files: string[] }[] }).asked);
+  expect(asked).toHaveLength(1);
+  const j = asked[0].request;
+  expect(asked[0]).toMatchObject({ type: "application/json", files: ["합의서.pdf"] });
   expect(j).toMatchObject({ typeCd: "REDUCED_SETTLEMENT", amount: 50000, closeReasonCd: "REJECTION_ACCEPTED", reason: "포장이 약했다는 점을 인정함", rowVersion: 3 });
   expect(j.requestKey).toMatch(/^[0-9a-f-]{36}$/);
 });
