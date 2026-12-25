@@ -1,0 +1,135 @@
+import { writeFileSync } from "node:fs";
+import { howToRead } from "../../../admin/src/lib/readAloud";
+import { expect, test } from "../../lib/adminFixtures";
+import { ADMIN, ADMIN_STATE } from "../../lib/env";
+import { startAgents } from "../../lib/l2agents";
+import { sql } from "../../lib/l2db";
+import { crossScripts, material } from "../../lib/stageData";
+import { hideNames, restore, scripts, STAGE, Stage } from "../../lib/stage";
+
+// 말로 하는 두 회차의 회의를 처음부터 끝까지 (HACDS, 13번). 서버와 DB는 실제, 모델과 음성(듣기, 읽기)은 가짜다. 유료 호출 없음
+type Win = Window & { hear: (t: string) => Promise<void>; voiceLog: { local: boolean[]; both: number; spoken: { at: number; ms: number; text: string }[]; states: { at: number; state: string }[] } };
+const AGAIN = "재고가 이렇게 적은데, 지금 할인을 승인할 필요가 있을까요?";
+
+/** 가짜 듣기와 읽기. 듣기는 글자를 하나씩 내고, 읽기는 글의 길이만큼 걸린다 */
+const fakeVoice = () => {
+  const w = window as unknown as Win & Record<string, unknown>;
+  type Live = { onresult?: (e: unknown) => void; onend?: () => void; onspeechstart?: () => void; processLocally: boolean };
+  let live: Live | null = null, talking = 0;
+  const log: Win["voiceLog"] = { local: [], both: 0, spoken: [], states: [] };
+  class Rec { static available = async () => "available"; static install = async () => true; start() { live = this as unknown as Live; log.local.push(live.processLocally); if (talking) log.both++; } abort() { live = null; } }
+  Object.defineProperty(Rec.prototype, "processLocally", { value: false, writable: true });
+  for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(w, k, { configurable: true, value: Rec });
+  const give = (t: string, isFinal: boolean) => live?.onresult?.({ results: [Object.assign([{ transcript: t }], { isFinal })] });
+  w.hear = async (t) => {
+    live?.onspeechstart?.();
+    for (let i = 2; i < t.length; i += 2) { await new Promise((r) => setTimeout(r, 150)); give(t.slice(0, i), false); }
+    const l = live;
+    give(t, true);
+    live = null;
+    l?.onend?.();
+  };
+  w.voiceLog = log;
+  Object.defineProperty(w, "SpeechSynthesisUtterance", { configurable: true, value: class { constructor(public text: string) {} } });
+  Object.defineProperty(w, "speechSynthesis", { configurable: true, value: { getVoices: () => [{ name: "Yuna", lang: "ko-KR", localService: true }], cancel() { talking = 0; },
+    speak(u: { text: string; onend?: () => void }) {
+      if (live) log.both++;
+      const mine = (talking = Math.random() + 1), ms = Math.max(1200, u.text.length * 130);
+      log.spoken.push({ at: Date.now(), ms, text: u.text });
+      setTimeout(() => { if (talking === mine) { talking = 0; u.onend?.(); } }, ms);
+    } } });
+  document.addEventListener("DOMContentLoaded", () => {
+    let last = "";
+    const see = () => { const s = document.querySelector("[data-voice]")?.getAttribute("data-voice") ?? ""; if (s && s !== last) { last = s; log.states.push({ at: Date.now(), state: s }); } };
+    new MutationObserver(see).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-voice"] });
+  });
+};
+
+if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
+  test.describe.configure({ timeout: 300_000 });
+  test.beforeAll(() => startAgents("PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "OPERATIONS_MEETING"));
+  test.afterEach(restore);
+
+  test("말로 안건을 내고, 듣고, 다시 말해 이어 묻는다: 두 회차 (1920×1080, 영상)", async ({ browser, admin }) => {
+    void admin;
+    const { styleNo } = await material(), { rank, lines } = crossScripts(styleNo), place = rank.indexOf(styleNo) + 1;
+    const FIRST = `판매 ${place}위 상품에 60% 할인 요청이 들어왔습니다. 확인할 것을 정리해 주세요.`;
+    scripts(lines[0], { agent: "OPERATIONS_MEETING", contains: "재고가 이렇게 적은데", delayMs: 1500, tools: [], reply: { parts: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"].map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }, ...lines.slice(1));
+    const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
+    await hideNames(cx);
+    await cx.addInitScript(fakeVoice);
+    const page = await cx.newPage(), began = Date.now(), s = new Stage(page, "HACDS음성"), main = page.getByRole("main");
+    s.start();
+    await page.goto(`${ADMIN}/ai/meeting`);
+    const again = page.getByRole("button", { name: "새 회의" });
+    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
+    await page.getByRole("button", { name: "넓게 보기" }).click();
+    const box = page.getByRole("region", { name: "말이나 글로 묻기" }), at = (v: string, timeout = 60_000) => expect(box).toHaveAttribute("data-voice", v, { timeout });
+    await at("idle");
+    await page.waitForLoadState("networkidle");
+    const out: string[] = [], posts: Record<string, unknown>[] = [];
+    page.on("request", (r) => { out.push(r.url()); if (r.method() === "POST") posts.push({ url: new URL(r.url()).pathname, ...(r.postDataJSON() as object) }); });
+    const say = () => page.locator("[data-say]").filter({ visible: true }).allInnerTexts().then((l) => l.map((x) => howToRead(x.replace(/\s+/g, " ").trim())).filter(Boolean));
+    const log = () => page.evaluate(() => (window as unknown as Win).voiceLog);
+
+    const round = async (no: number, text: string, button: string) => {
+      const before = (await log()).spoken.length;
+      await page.waitForTimeout(1000);
+      await box.getByRole("button", { name: "누르고 말하기" }).click();
+      await at("listening");
+      const heard = page.evaluate((t) => (window as unknown as Win).hear(t), text);
+      await page.waitForTimeout(1800);
+      await s.shot(`${no}차_1_듣는중`);
+      await heard;
+      await at("confirm");
+      await expect(box.getByRole("textbox")).toHaveValue(text);
+      expect(posts.filter((p) => p.url === "/api/admin/ai/runs"), "확인하기 전에는 보내지 않는다").toHaveLength(no - 1);
+      await s.shot(`${no}차_2_인식완료`);
+      await page.waitForTimeout(1200);
+      await box.getByRole("button", { name: button }).click();
+      await at("waiting");
+      await page.waitForTimeout(3500);
+      await s.shot(`${no}차_3_분석중`);
+      await at("reading", 120_000);
+      await page.waitForTimeout(2500);
+      await s.shot(`${no}차_4_음성응답중`);
+      const want = await say();
+      await at("idle", 120_000);
+      const spoken = (await log()).spoken.slice(before).map((x) => x.text);
+      s.note(`${no}차에 읽은 말: ${spoken.join(" | ")}`);
+      expect(spoken, "화면에 보이는 서버의 문장을 차례대로, 빠짐없이").toEqual(want);
+      await s.shot(`${no}차_5_끝`);
+    };
+    await round(1, FIRST, "회의 시작");
+    await expect(box).toContainText(styleNo);
+    await round(2, AGAIN, "보내기");
+
+    const sent = posts.filter((p) => p.url === "/api/admin/ai/runs");
+    s.note(`보낸 것: ${JSON.stringify(sent)}`);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toMatchObject({ question: FIRST });
+    expect(sent[1]).toMatchObject({ question: AGAIN, context: { screenCd: "STYLE_DETAIL", targetNo: styleNo } });
+    expect(posts.filter((p) => p.url !== "/api/admin/ai/runs"), "질문 말고 보낸 것이 없다").toEqual([]);
+    expect(out.filter((u) => new URL(u).origin !== new URL(ADMIN).origin && !u.startsWith("data:") && !u.startsWith("blob:")), "바깥으로 나간 요청").toEqual([]);
+    const v = await log();
+    expect(v.local, "이 컴퓨터 안에서만 알아듣게").toEqual([true, true]);
+    expect(v.both, "듣기와 읽기가 겹치지 않는다").toBe(0);
+    // DB: 같은 대화의 두 실행. 2차는 두 에이전트만 불렀고, 승인된 요청은 없다
+    const runs = sql("SELECT r.RUN_NO, r.AI_RUN_STATUS_CD, (SELECT COUNT(*) FROM SYS_AI_RUN c WHERE c.PARENT_AI_RUN_ID = r.AI_RUN_ID) FROM SYS_AI_RUN r WHERE r.AI_CONVERSATION_ID = (SELECT MAX(AI_CONVERSATION_ID) FROM SYS_AI_RUN) ORDER BY r.AI_RUN_ID");
+    s.note(`DB의 회차: ${JSON.stringify(runs)}`);
+    expect(runs.map((r) => r[2])).toEqual(["4", "2"]);
+    expect(runs.map((r) => r[1])).toEqual(["SUCCEEDED", "SUCCEEDED"]);
+    await page.waitForTimeout(1000);
+    await s.shot("전체", page, true);
+    s.note(`화면의 글: ${(await main.innerText()).replace(/\s+/g, " ").slice(0, 3000)}`);
+    await page.goto(`${ADMIN}/ops-center/ai/${runs[1][0]}`);
+    const turns = page.getByRole("region", { name: "이어 물은 회차" });
+    await expect(turns.getByRole("listitem")).toHaveCount(2);
+    await expect(turns.getByRole("listitem").nth(1)).toContainText("지금 보는 실행");
+    await page.waitForTimeout(1500);
+    await s.shot("관제_회차");
+    writeFileSync(test.info().outputPath("voice.json"), JSON.stringify({ began, ...v }, null, 1));
+    s.save();
+    await cx.close();
+  });
+}
