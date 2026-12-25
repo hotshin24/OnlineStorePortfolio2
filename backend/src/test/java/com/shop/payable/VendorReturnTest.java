@@ -217,4 +217,21 @@ class VendorReturnTest extends PayableTestSupport {
     private int defective() { return jdbc.queryForObject("SELECT DEFECTIVE_QTY FROM INV_STOCK WHERE SKU_ID = ? AND WAREHOUSE_ID = ?", Integer.class, M, ICH); }
 
     private long rv(String no) { return jdbc.queryForObject("SELECT ROW_VER FROM SCM_VENDOR_RETURN WHERE VENDOR_RETURN_NO = ?", Long.class, no); }
+
+    @Test
+    @DisplayName("반품을 내보내는 사이 같은 발주의 다른 입고를 검수해도 교착이 나지 않고 둘 다 된다")
+    void carryOutWhileInspecting() throws Exception {
+        for (int i = 0; i < 6; i++) {
+            long sp = supplier("LARGE");
+            String no = confirmed(sp), first = receive(no, 60);
+            inspect(first, no, 57, 3);
+            as(CLERK, () -> { inspections.notifyResult(first, NOW, PDF); return null; });
+            Setup s = new Setup(sp, no, first, jdbc.queryForObject("SELECT d.DELIVERY_RECEIPT_ID FROM SCM_DELIVERY_RECEIPT d JOIN SCM_RECEIPT r ON r.RECEIPT_ID = d.RECEIPT_ID WHERE r.RECEIPT_NO = ?", Long.class, first));
+            String second = receive(no, 40), v = approved(s, 3, 114_000);
+            long ver = rv(v);
+            List<LotOut> l = lots(s, 3);
+            List<Object> r = both(OTHER, () -> returns.carryOut(OTHER, v, ver, l, PDF), CLERK, () -> { inspect(second, no, 40); return "OK"; });
+            assertThat(r).allMatch(x -> x instanceof String);
+        }
+    }
 }

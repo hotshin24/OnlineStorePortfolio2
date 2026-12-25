@@ -140,7 +140,7 @@ public class VendorReturnService {
 
     /** 하도급 발주면 협력사에 이미 준 감액 서면이 있어야 승인된다. 반품 없이 차감은 승인하면 바로 깎이고 끝난다 */
     public void approve(long adminUserId, String no, long rowVer, Notice notice) {
-        VendorReturnRow v = lock(no, rowVer, "DRAFT");
+        VendorReturnRow v = lockForLedger(no, rowVer, "DRAFT");
         if (v.processedByAdminUserId == adminUserId) throw new BusinessException(ErrorCode.VENDOR_RETURN_SELF_APPROVAL, "작성한 사람은 승인할 수 없습니다.");
         if (v.supplierAgreedAt == null) throw conflict("협력사와 합의한 일시를 먼저 적으세요.", v.vendorReturnStatusCd);
         boolean subcontract = "Y".equals(v.subcontractActAppliedYn), goods = !"DEDUCT_ONLY".equals(v.vendorReturnTypeCd), cut = v.deductionAmt.signum() > 0;
@@ -173,7 +173,7 @@ public class VendorReturnService {
         LocalDateTime now = now();
         String prefix = "DP" + now.format(DateTimeFormatter.ofPattern("yyMMdd")) + "-";
         names.lock(List.of("disposal-no:" + prefix));
-        VendorReturnRow v = lock(no, rowVer, "APPROVED");
+        VendorReturnRow v = lockForLedger(no, rowVer, "APPROVED");
         if ("DEDUCT_ONLY".equals(v.vendorReturnTypeCd)) throw conflict("내보낼 물건이 없는 건입니다.", v.vendorReturnStatusCd);
         Map<String, Object> b = mapper.findBasis(v.deliveryReceiptId);
         long warehouse = num(b, "WAREHOUSE_ID");
@@ -239,8 +239,8 @@ public class VendorReturnService {
      * 하도급 발주의 금액이 늘면 새 감액 서면이 필요하다. 처음 서면은 처음 차감 행에 남는다. 줄면 처음 서면을 그대로 쓴다
      */
     public void settle(long adminUserId, String no, long rowVer, BigDecimal finalAmt, Notice notice) {
-        Map<String, Object> b = lockBasis(rows.lockVendorReturns(List.of(id(no))).getFirst().deliveryReceiptId);
-        VendorReturnRow v = lock(no, rowVer, "CARRIED_OUT");
+        Map<String, Object> b = lockBasis(mapper.findDeliveryReceiptId(id(no)));
+        VendorReturnRow v = lockForLedger(no, rowVer, "CARRIED_OUT");
         if (v.supplierReceivedQty == null) throw conflict("협력사가 받은 수량을 먼저 적으세요.", v.vendorReturnStatusCd);
         if (v.processedByAdminUserId == adminUserId) throw new BusinessException(ErrorCode.VENDOR_RETURN_SELF_APPROVAL, "작성한 사람은 수량 차이를 승인할 수 없습니다.");
         LocalDateTime now = now();
@@ -329,6 +329,14 @@ public class VendorReturnService {
         suppliers.shareSupplier(num(b, "SUPPLIER_VENDOR_ID"));
         orders.lockPurchaseOrders(List.of(num(b, "PURCHASE_ORDER_ID")));
         return mapper.findBasis(deliveryReceiptId);
+    }
+
+    /** 재고나 매입 원장을 바꾸는 처리. 협력사 → 발주 → 반품 → 입고 예정을 먼저 잡고 그 뒤에 재고와 원장으로 간다. 입고 검수와 정정도 입고 예정 다음에 재고와 원장이다 */
+    private VendorReturnRow lockForLedger(String no, long rowVer, String... allowed) {
+        lockBasis(mapper.findDeliveryReceiptId(id(no)));
+        VendorReturnRow v = lock(no, rowVer, allowed);
+        mapper.sharePlanOfDelivery(v.deliveryReceiptId);
+        return v;
     }
 
     private VendorReturnRow lock(String no, long rowVer, String... allowed) {

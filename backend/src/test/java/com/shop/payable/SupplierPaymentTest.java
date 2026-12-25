@@ -362,4 +362,19 @@ class SupplierPaymentTest extends PayableTestSupport {
         as(CLERK, () -> { payments.cancel(p, ver(p), "취소"); return null; });
         assertThat(code(BUYER, () -> { suppliers.changeTradeStatus(sp, sver(sp), "TERMINATED", "끝", NOW.toLocalDate()); return null; }, ErrorCode.SUPPLIER_STATE_CONFLICT).properties().toString()).contains("UNPAID_LEDGER");
     }
+
+    @Test
+    @DisplayName("대금 나누기와 입고 정정이 겹쳐도 교착이 나지 않는다 (D23-43). 먼저 온 쪽이 이기고 갚을 돈은 받은 수량과 같다")
+    void splitWhileCorrecting() throws Exception {
+        for (int i = 0; i < 8; i++) {
+            long sp = supplier("LARGE");
+            String no = confirmed(sp), rc = receive(no, 60);
+            long g = ledgers(sp).getFirst();
+            inspect(rc, no, 40);
+            List<Object> r = both(CLERK, () -> ledgerService.split(g, 40), OTHER, () -> receipts.correct(rc, "58장이었음", List.of(new Corrected(plan(no), 58))));   // 교착이면 both가 던진다
+            assertThat(r.get(1)).isInstanceOf(String.class);
+            assertThat(r.get(0)).satisfiesAnyOf(x -> assertThat(x).isInstanceOf(List.class), x -> assertThat(x).isEqualTo(ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT));
+            assertThat(jdbc.queryForObject("SELECT SUM(KRW_AMT) FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ?", Long.class, sp)).isEqualTo(58 * 38_000L);
+        }
+    }
 }

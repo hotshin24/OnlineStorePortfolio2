@@ -63,4 +63,9 @@ public interface VendorReturnMapper {
 
     /** 승인됐고 아직 내보내지 않은 반품. warehouseIds는 담당 창고, 전체면 null */
     List<Map<String, Object>> findCarryOutWaiting(@Param("warehouseIds") java.util.Collection<Long> warehouseIds);
+
+    long findDeliveryReceiptId(@Param("returnId") long returnId);
+
+    /** 그 납품의 입고 예정을 공유로 */
+    Long sharePlanOfDelivery(@Param("deliveryReceiptId") long deliveryReceiptId);
 }
