@@ -152,6 +152,11 @@ export function updateSku(skuId: number, b: Record<string, unknown>): Promise<Sa
   return send("PUT", `/api/admin/skus/${skuId}`, b);
 }
 
+/** 이미 파는 상품의 사이즈 안내 문구만 (사이즈수정 A). 다른 칸을 함께 보내면 서버가 거절한다 */
+export function updateSizeNotice(skuId: number, rowVer: number, sizeNotice: string | null): Promise<Saved> {
+  return send("PUT", `/api/admin/skus/${skuId}/size-notice`, { rowVer, sizeNotice });
+}
+
 // ---------------------------------------------------------------- 화면 판단 (미리 알려 주는 것, 최종 판단은 서버)
 
 /** 스타일을 고칠 수 있는가: 출시 전 취소가 아니고 작성 중·반려 (IM-177 A) */
