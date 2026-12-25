@@ -6,7 +6,7 @@ import { hideNames, restore, scripts, STAGE, Stage } from "../../lib/stage";
 
 // 발표 시연 (11번): 가격 결재 검토, 운영 회의실, 관제의 나무. 실제 서버와 DB, 가짜 모델. 유료 호출 없음
 if ((process.env.AI_L2 ?? "").includes("STAGE")) {
-  test.use({ viewport: STAGE, deviceScaleFactor: 1.5, video: { mode: "on", size: STAGE } });
+  test.use({ viewport: STAGE, deviceScaleFactor: 1, video: { mode: "on", size: STAGE } });
   test.describe.configure({ mode: "default", timeout: 300_000 });
   const day = (n: number) => new Date(Date.now() + 9 * 3_600_000 - n * 86_400_000).toISOString().slice(0, 10);
   const answer = (text: string, o: object = {}) => ({ text, tables: [], links: [], checkPoints: [], drafts: [], sources: [], products: [], ...o });
@@ -86,6 +86,22 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
         const members = await main.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 3 }) }).getByRole("heading", { level: 3 }).allInnerTexts();
         return `${(await main.getByRole("status").allInnerTexts()).join(" / ")} | ${members.join(", ")}`;
       }, async () => (await report.count()) > 0 || (await main.getByRole("alert").count()) > 0);
+      // 끝난 뒤의 장면: 모이는 움직임, 종합 카드, 안에서 펼친 관제
+      await page.waitForTimeout(1200);
+      await s.shot("8a_종합");
+      await s.media("meeting_cross");
+      const inline = page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" });
+      if (await inline.count()) {
+        await inline.click();
+        const box = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
+        await expect(box).toContainText(run.runNo.slice(0, 8));
+        await expect(box).toContainText("모델 호출");
+        await box.evaluate((e) => e.scrollIntoView({ block: "end" }));
+        await page.waitForTimeout(600);
+        await s.shot("8b_관제펼침");
+        await page.getByRole("button", { name: "실행 내역 접기" }).click();
+      } else s.note("관제 단추 없음");
+      await expect(page).toHaveURL(/\/ai\/meeting$/);
       const at = await report.boundingBox();
       s.note(`보고서 자리 y=${Math.round(at?.y ?? -1)} 높이 ${Math.round(at?.height ?? 0)}`);
       await s.shot("8_끝난직후");
@@ -146,7 +162,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       { agent: "OPERATIONS_ASSISTANT", delayMs: 2000, tools: [{ name: "stock_search", args: { styleNo } }], reply: answer("이 상품의 재고입니다. 값은 표에 있습니다.", { tables: [{ ref: "r2", title: "", columns: ["warehouse", "color", "size", "orderableQty"], rows: [0, 1, 2] }] }) },
       { agent: "DAILY_CHECK_EXPLAINER", delayMs: 1500, tools: [{ name: "batch_runs" }], reply: answer("밤사이 돈 매일 검증의 결과를 모았습니다.") });
     // 1920×1080 화면에서 브라우저를 150%로 키운 것과 같다
-    const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1.5, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
+    const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
     await hideNames(cx);
     const page = await cx.newPage(), s = new Stage(page, "회의실3"), main = page.getByRole("main");
     await page.goto(`${ADMIN}/ai/meeting`);

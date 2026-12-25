@@ -8,7 +8,7 @@ import { hideNames, restore, scripts, STAGE, Stage } from "../../lib/stage";
 
 // 발표 시연 (11번): 사진 검색과 예비 스타일리스트. 실제 서버와 DB, 가짜 모델. 사진을 알아보는 힘은 보지 않는다
 if ((process.env.AI_L2 ?? "").includes("STAGE")) {
-  test.use({ viewport: STAGE, deviceScaleFactor: 1.5, video: { mode: "on", size: STAGE } });
+  test.use({ viewport: STAGE, deviceScaleFactor: 1, video: { mode: "on", size: STAGE } });
   test.describe.configure({ mode: "default", timeout: 240_000 });
   test.beforeAll(() => startAgents("STYLIST", "IMAGE_PRODUCT_FINDER"));
   test.beforeEach(({ context }) => hideNames(context));
@@ -23,8 +23,9 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   const TRUTH = ["SELECT DISTINCT s.STYLE_NO, s.STYLE_NM FROM PRD_STYLE s JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID JOIN PRD_COLOR b ON b.COLOR_ID = c.COLOR_ID WHERE s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE') AND s.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND s.PC_EXPOSURE_YN = 'Y' AND c.FIRST_APPROVED_AT IS NOT NULL AND c.DISPLAY_YN = 'Y' AND c.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND (c.DISPLAY_END_AT IS NULL OR c.DISPLAY_END_AT > NOW()) AND g.CATEGORY_PATH_KEY_VAL LIKE 'OUTER/JACKET%' AND (b.COLOR_FAMILY_CD IN ('BLACK') OR (b.COLOR_FAMILY_CD = 'MULTI' AND b.COLOR_NM REGEXP 'Black' AND b.COLOR_NM NOT LIKE '% and %' AND b.COLOR_NM NOT LIKE '%Multi%')) ORDER BY s.STYLE_NO", "SELECT DISTINCT s.STYLE_NO, s.STYLE_NM FROM PRD_STYLE s JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID JOIN PRD_COLOR b ON b.COLOR_ID = c.COLOR_ID WHERE s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE') AND s.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND s.PC_EXPOSURE_YN = 'Y' AND c.FIRST_APPROVED_AT IS NOT NULL AND c.DISPLAY_YN = 'Y' AND c.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND (c.DISPLAY_END_AT IS NULL OR c.DISPLAY_END_AT > NOW()) AND g.CATEGORY_PATH_KEY_VAL LIKE 'TOP/KNIT%' AND (b.COLOR_FAMILY_CD IN ('BEIGE') OR (b.COLOR_FAMILY_CD = 'MULTI' AND b.COLOR_NM REGEXP 'Beige' AND b.COLOR_NM NOT LIKE '% and %' AND b.COLOR_NM NOT LIKE '%Multi%')) ORDER BY s.STYLE_NO"];
   const flat = (t: string) => t.replace(/\s+/g, " ");
 
-  for (const [i, [what, args, photo]] of ([["재킷", { categories: "OUTER/JACKET" }, "stage-jacket.jpg"], ["니트", { categories: "TOP/KNIT" }, "stage-knit.jpg"]] as const).entries())
+  for (const [i, [what, args, photo]] of ([["재킷", { categories: "OUTER/JACKET" }, "stage-jacket.jpg"], ["니트", { categories: "TOP/KNIT", priceBelow: 600000 }, "stage-knit.jpg"]] as const).entries())
     test(`무대 사진 검색 ${i + 1}: ${what}`, async ({ page }) => {
+      const more = i ? "But under ₩600,000." : "";
       const truth = sql(TRUTH[i]);
       console.log(`FACT|${what} 정답 ${truth.length}개|${truth.map((r) => r.join(" ")).join(" / ")}`);
       const nos = truth.slice(0, 3).map((r) => r[0]);
@@ -41,6 +42,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       await s.shot("1_자르기");
       await d.getByRole("button", { name: "Resize area" }).press("ArrowUp");   // 상자를 한 번 움직여야 동의를 고를 수 있다
       await d.getByRole("checkbox", { name: /I agree to send/ }).check();
+      if (more) await d.getByLabel("Add a detail (optional)").fill(more);
       await s.shot("2_동의");
       s.start();
       await d.getByRole("button", { name: "Send and find" }).click();
@@ -50,6 +52,34 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       await s.shot("9_답");
       await art.evaluate((e) => e.scrollIntoView({ block: "start" }));
       await s.media(i ? "photo2" : "photo");
+      // 내 사진과 상품 셋이 한 줄에, 조건 충족은 DB의 값으로
+      const tiles = art.getByRole("list").filter({ has: page.getByRole("img", { name: "Your photo, selected area" }) }).first().locator("> li");
+      await expect(tiles).toHaveCount(4);
+      const at = await tiles.evaluateAll((l) => l.map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.left), Math.round(b.width)]; }));
+      s.note(`칸의 자리 ${JSON.stringify(at)}`);
+      expect(new Set(at.map((x) => x[0])).size, "네 칸이 한 줄").toBe(1);
+      expect((await d.boundingBox())!.width).toBe(1000);
+      const checks = await art.getByRole("list", { name: "Checked against our product data" }).allInnerTexts();
+      s.note(`조건 충족 ${flat(checks.join(" / "))}`);
+      expect(checks).toHaveLength(3);
+      if (more) {
+        for (const c of checks) { expect(c).toContain("600,000"); expect(c).not.toContain("not matched"); }
+        // 올리기부터 결과까지 세 번 이어서
+        for (let n = 1; n <= 3; n++) {
+          s.start();
+          const again = page.waitForEvent("filechooser");
+          await d.getByRole("button", { name: "Choose another photo" }).click();
+          await (await again).setFiles(join(__dirname, "../../mock", photo));
+          await d.getByRole("button", { name: "Resize area" }).press("ArrowUp");
+          await d.getByRole("checkbox", { name: /I agree to send/ }).check();
+          await d.getByLabel("Add a detail (optional)").fill(more);
+          await d.getByRole("button", { name: "Send and find" }).click();
+          await expect(art).toHaveCount(n + 1, { timeout: 30_000 });
+          await expect(art.last().getByRole("list", { name: "Checked against our product data" })).toHaveCount(3);
+          s.note(`이어서 ${n}번째: ${s.sec()}초`);
+          expect(Number(s.sec())).toBeLessThan(30);
+        }
+      }
       s.note(`답의 높이 ${Math.round((await art.or(bad).first().boundingBox())!.height)}px, 서랍 너비 ${Math.round((await d.boundingBox())!.width)}px`);
       await s.size("서랍", page, "[role=dialog]");
       s.save();

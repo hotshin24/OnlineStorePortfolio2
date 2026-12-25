@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { test, type Page } from "@playwright/test";
 
 // 발표 시연 측정 (11번, 가짜 모델). 무대 화면 1920×1080에서 무엇이 언제 보이는지, 글자가 얼마나 큰지, 굴려야 하는지를 잰다.
-// 1920×1080 화면에서 브라우저를 150%로 키운 것과 같다 (사진은 1920×1080으로 나온다)
-export const STAGE = { width: 1280, height: 720 };
+// 확대하지 않은 1920×1080 (회의실-1 A)
+export const STAGE = { width: 1920, height: 1080 };
 const SCRIPT = process.env.SHOP_AI_FAKE_SCRIPT ?? "";
 let original: string | undefined;
 export function scripts(...lines: object[]) {

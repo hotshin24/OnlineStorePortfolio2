@@ -19,8 +19,14 @@ jobs:
       - run: for a in customer admin e2e; do npm ci --prefix frontend/$a; done
       - run: npx playwright install --with-deps chromium
         working-directory: frontend/e2e
-      - run: bash frontend/e2e/scripts/l2.sh up vc
-      - env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e", L2_FILES: stage-ai-l2 }
+      # agents=MOCK: DB 없이 정해 둔 응답으로 화면만
+      - if: inputs.agents == 'MOCK'
+        env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e", SHOTS: "${{ github.workspace }}/frontend/e2e/test-results/shots" }
+        run: cd frontend/e2e && npx playwright test -c playwright.mock.config.ts ${{ inputs.args }}
+      - if: inputs.agents != 'MOCK'
+        run: bash frontend/e2e/scripts/l2.sh up vc
+      - if: inputs.agents != 'MOCK'
+        env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e", L2_FILES: stage-ai-l2 }
         run: bash frontend/e2e/scripts/l2.sh test "${{ inputs.agents }}" ${{ inputs.args }}
       - uses: actions/upload-artifact@v4
         if: always()
@@ -30,4 +36,5 @@ jobs:
           include-hidden-files: true
           path: |
             frontend/e2e/test-results
+            frontend/e2e/mock-results
             frontend/e2e/.logs
