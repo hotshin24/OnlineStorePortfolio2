@@ -460,4 +460,35 @@ class WishlistAndAlertTest {
                 String.class, id, maxSend)).isEqualTo("CANCELED");
         assertThat(batch.sendOne(id, null, Map.of())).isFalse();
     }
+
+    // ---------------------------------------------------------------- 23번의 독립 시험
+
+    @Test
+    @DisplayName("[23] 먼저 신청한 다섯 명이 이용 정지면, 뒤에 신청한 다섯 명이 이번 입고의 알림을 받는다")
+    void blockedHeadDoesNotStarve() throws Exception {
+        List<Long> ids = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            Member m = join();
+            ids.add(request(m));
+            if (i < 5) jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'SUSPENDED' WHERE MEMBER_ID = ?", m.id());
+        }
+        arrive(1, 5);
+        batch.sendRestock(SKU);
+        batch.sendRestock(SKU);
+        assertThat(ids.subList(0, 5)).as("정지된 회원").allSatisfy(id -> assertThat(status(id)).isEqualTo("WAITING"));
+        assertThat(ids.subList(5, 10)).as("그 뒤의 회원").allSatisfy(id -> assertThat(status(id)).isEqualTo("SEND_REQUESTED"));
+    }
+
+    @Test
+    @DisplayName("[23] 한 입고로 보내는 수는 배수까지다: 받은 회원이 신청을 지우거나 다시 신청해도 같은 입고로 더 보내지 않는다")
+    void quotaSurvivesCancelAndAgain() throws Exception {
+        List<Member> ms = new ArrayList<>();
+        List<Long> ids = new ArrayList<>();
+        for (int i = 0; i < 8; i++) { ms.add(join()); ids.add(request(ms.get(i))); }
+        arrive(1, 5);
+        assertThat(batch.sendRestock(SKU)).isEqualTo(5);
+        alerts.cancel(ms.get(0).id(), ids.get(0));
+        alerts.cancel(ms.get(1).id(), ids.get(1));
+        assertThat(batch.sendRestock(SKU)).as("신청을 지운 뒤 같은 입고로 더 보낸 수").isZero();
+    }
 }
