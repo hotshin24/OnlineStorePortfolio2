@@ -146,6 +146,18 @@ class PurgeJobsTest {
     }
 
     @Test
+    @DisplayName("재고 확보: 그 주문의 할인 실적이 확정되지 않았으면 5년이 지나도 남기고, 확정되면 지움 (PM-189 A)")
+    void commitmentsWaitForDiscountStat() {
+        // 확보 1은 회원 쿠폰 8801(할인 정책 101)을 쓴 주문 상품 1의 것이다. 그 주문의 날에 확정되지 않은 실적이 있다
+        jdbc.update("UPDATE INV_STOCK_COMMITMENT SET COMMITTED_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE STOCK_COMMITMENT_ID = 1");
+        assertThat(run("INV_COMMITMENT_PURGE")).contains("\"deletedCommitments\": 0").contains("\"keptOpen\": 0").contains("\"keptUnsettledDiscount\": 1");
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = 1")).isEqualTo(1);
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_DAILY_STAT SET RECALCULATION_CLOSED_AT = NOW(6)");
+        assertThat(run("INV_COMMITMENT_PURGE")).contains("\"deletedCommitments\": 1").contains("\"keptUnsettledDiscount\": 0");
+        assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = 1")).isZero();
+    }
+
+    @Test
     @DisplayName("재고 보관 정리 (BT-76 A): 재고 예외 1년·대사 실행 5년·입고 예정 5년이 지난 날만, 가리키는 행이 있으면 남기고, 예외 → 실행, 이월한 차수 → 받은 차수 순, 상태 이력도 함께")
     void inventoryRetention() {
         // 다른 행이 가리키지 않는 새 행으로: 대사 실행 3개, 그 실행을 가리키는 예외 2개, 이월로 이어진 입고 예정 2개와 기한 하루 전 1개
