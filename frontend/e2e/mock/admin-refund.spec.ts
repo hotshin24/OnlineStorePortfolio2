@@ -76,8 +76,9 @@ test("검수한 사유: 처음에는 고르지 않은 채이고, 다른 사유�
   await page.route("**/withdrawal-returns/preview", (r) => json(r, { ...quote(r.request().postDataJSON(), 109000), waivedDeliveryFeeDeductedAmt: 0, refundAmtByRequestedReason: 106000, returnShippingFeeDeductedAmt: 0 }));
   await page.route("**/withdrawal-returns", (r) => (saves.push(r.request().postDataJSON()), json(r, saved)));
   await status(page, "SUCCEEDED");
-  const d = await openReturn(page);
+  const d = await openReturn(page, { pickup: "N", pickupConfirmableQty: 0, pickupOpenQty: 0 });
   const next = d.getByRole("button", { name: "다음" });
+  await expect(d.getByRole("group", { name: /^어떻게 왔나요/ })).toHaveCount(0);
   await d.getByLabel(/^반품 수량/).fill("1");
   await d.getByLabel(/^그중 정상/).fill("0");
   await expect(d).toContainText("고객이 신청한 사유: 단순 변심 (고객 부담)");
@@ -102,7 +103,7 @@ test("택배로 회수한 상품: 어떻게 왔는지 골라야 하고, 세지 �
   await page.route("**/withdrawal-returns/preview", (r) => json(r, { ...quote(r.request().postDataJSON(), 106000), waivedDeliveryFeeDeductedAmt: 0, returnShippingFeeDeductedAmt: 3000, refundAmtByRequestedReason: 106000, pointRestoreAmt: 500 }));
   await page.route("**/withdrawal-returns", (r) => (saves.push(r.request().postDataJSON()), json(r, saved)));
   await status(page, "SUCCEEDED");
-  const d = await openReturn(page, { pickup: true, pickupConfirmableQty: 1, pickupOpenQty: 2 });
+  const d = await openReturn(page, { pickup: "Y", pickupConfirmableQty: 1, pickupOpenQty: 2 });
   const next = d.getByRole("button", { name: "다음" });
   await d.getByLabel(/^반품 수량/).fill("2");
   await d.getByLabel(/^그중 정상/).fill("1");

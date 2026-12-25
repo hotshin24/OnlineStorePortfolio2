@@ -5,7 +5,7 @@ import { DialogActions, MemoField, SelectField } from "../../components/ui/Dialo
 import { errorText } from "../../lib/errors";
 import { proxyReturn, recordNotArrived, type Claim } from "../../lib/returns";
 import { CLAIM_APPLICANT, CLAIM_STATUS, NOT_ARRIVED_CAUSE, RETURN_REASON } from "../../config/codes";
-import { date, dateTime } from "../../lib/format";
+import { date, dateTime, won } from "../../lib/format";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -66,6 +66,31 @@ export function ReturnRequestsSection({ claims, canProxy, onProxy, onNotArrived 
           </tbody>
         </table>
       </div>
+      {claims.some((c) => c.reasonChanges?.length) && (
+        <>
+          <h3>검수에서 확정한 사유</h3>
+          <div className={table.wrap} tabIndex={0} role="region" aria-label="검수에서 확정한 사유 기록">
+            <table className={table.table}>
+              <thead><tr><th>확인 일시</th><th>신청 번호</th><th>사유</th><th>환불액</th><th>까닭과 증빙</th><th>확인한 사람</th></tr></thead>
+              <tbody>
+                {claims.flatMap((c) => (c.reasonChanges ?? []).map((r, n) => {
+                  const same = r.fromCd === r.toCd, item = c.items.find((i) => i.claimItemId === r.claimItemId);
+                  return (
+                    <tr key={`${c.claimNo}-r${n}`}>
+                      <td className={table.nowrap}>{dateTime(r.at)}</td>
+                      <td className={table.nowrap}>{c.claimNo}{r.seq != null && <><br /><span className={styles.muted}>{r.seq}번째 확인</span></>}</td>
+                      <td>{item && <>{item.styleNm}<br /></>}{same ? `${label(RETURN_REASON, r.toCd)} (신청 그대로)` : `${label(RETURN_REASON, r.fromCd)} → ${label(RETURN_REASON, r.toCd)}`}</td>
+                      <td className={table.nowrap}>{r.refundAfter == null ? "-" : r.refundBefore == null || r.refundBefore === r.refundAfter ? won(r.refundAfter) : `${won(r.refundBefore)} → ${won(r.refundAfter)}`}</td>
+                      <td>{r.why ?? "-"}{r.evidence && <><br /><span className={styles.muted}>{r.evidence}</span></>}</td>
+                      <td className={table.nowrap}>{r.adminNm ?? "-"}</td>
+                    </tr>
+                  );
+                }))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       {claims.some((c) => c.checks?.length) && (
         <>
           <h3>오지 않은 반품 확인 기록</h3>

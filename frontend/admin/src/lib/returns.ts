@@ -3,7 +3,7 @@ import { adminCall } from "./api";
 // 1차 고객 반품 신청 조회·대리 신청 (클레임 CL-107~CL-116, 2026-12-20)
 
 export type ClaimItem = {
-  orderItemId: number; orderItemNo: string; styleNm: string; colorNm: string; sizeNm: string;
+  claimItemId?: number; orderItemId: number; orderItemNo: string; styleNm: string; colorNm: string; sizeNm: string;
   requestedQty: number; approvedQty: number; itemResultCd: string; reasonCd: string; reasonDetail: string | null;
 };
 export type Claim = {
@@ -11,7 +11,10 @@ export type Claim = {
   requestedAt: string; completedAt: string | null; withdrawnAt: string | null; withdrawable: boolean; items: ClaimItem[];
   /** 오지 않은 반품 (STB-103). closeBlocked가 null이면 지금 닫을 수 있고, 글이면 막힌 까닭 */
   rowVersion: number; closeBlocked: string | null; closableFrom: string | null; rejectionReasonCd: string | null; rejectionDetail: string | null; checks: ArrivalCheck[];
+  /** 검수에서 사유를 확정한 기록, 오래된 것부터 (IM-1425 A). fromCd와 toCd가 같으면 그대로 확정한 것 */
+  reasonChanges?: ReasonChange[];
 };
+export type ReasonChange = { at: string; adminNm: string | null; claimItemId: number; seq: number | null; fromCd: string; toCd: string; refundBefore: number | null; refundAfter: number | null; why: string | null; evidence: string | null };
 export type ArrivalCheck = { loggedAt: string; adminNm: string | null; causeCd: string; evidence: string; resultCd: "CLOSED" | "KEPT" };
 export type ProxyInput = { items: { orderItemNo: string; qty: number; reasonCd: string }[]; reasonDetail: string; receivedAt: string };
 
@@ -51,7 +54,7 @@ export type ReturnRow = {
   requestedQty: number; receivedQty: number; statusCd: "WAITING" | "COMPLETED" | "WITHDRAWN" | "NOT_ARRIVED";
   remainQty: number; rowVersion: number; deliveredAt: string | null; warehouseId: number | null;
   /** 택배로 회수하는 상품인지 (2차 서버) */
-  pickup?: boolean; pickupConfirmableQty?: number; pickupOpenQty?: number;
+  pickup?: "Y" | "N"; pickupConfirmableQty?: number; pickupOpenQty?: number;
 };
 export type ReturnPage = {
   page: number; size: number; totalCnt: number; baseDt: string; lateDays: number;

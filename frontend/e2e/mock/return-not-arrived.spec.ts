@@ -86,3 +86,15 @@ test("권한: 주문 조회만 있으면 확인 단추가 없다", async ({ page
   await expect(page.getByText("C20261201-111111")).toBeVisible();
   await expect(page.getByRole("button", { name: /오지 않은 반품 확인/ })).toHaveCount(0);
 });
+
+test("검수에서 확정한 사유: 바꾼 것은 앞뒤 사유와 금액, 까닭, 담당을 보이고 그대로 둔 것은 그렇게 적는다 (IM-1425 A, 22번)", async ({ page }) => {
+  const at = { at: "2026-12-10T11:00:00", adminNm: "이물류", claimItemId: 3 };
+  await open(page, [claim({ reasonChanges: [
+    { ...at, seq: 1, fromCd: "SIZE_TOO_SMALL", toCd: "SIZE_TOO_SMALL", refundBefore: 106000, refundAfter: 106000, why: null, evidence: null },
+    { ...at, seq: 2, fromCd: "SIZE_TOO_SMALL", toCd: "WRONG_DELIVERY", refundBefore: 106000, refundAfter: 109000, why: "M을 주문했는데 S가 옴", evidence: "라벨 S" },
+  ] })]);
+  const rows = page.getByRole("region", { name: "검수에서 확정한 사유 기록" }).getByRole("row");
+  await expect(rows.nth(1)).toContainText("사이즈 작음 (신청 그대로)");
+  await expect(rows.nth(1)).toContainText("106,000원");
+  for (const t of ["2번째 확인", "사이즈 작음 → 오배송", "106,000원 → 109,000원", "M을 주문했는데 S가 옴", "라벨 S", "이물류"]) await expect(rows.nth(2)).toContainText(t);
+});
