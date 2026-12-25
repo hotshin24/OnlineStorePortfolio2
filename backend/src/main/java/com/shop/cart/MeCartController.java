@@ -54,8 +54,9 @@ public class MeCartController {
 
     /** 로그인한 뒤 브라우저에 담아 둔 줄을 옮긴다 */
     @PostMapping("/import")
-    public ImportResult importLines(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @AuthenticationPrincipal Jwt jwt, @RequestBody Lines body) {
-        CartService.Imported r = service.importLines(id(jwt), channel, body.lines());
+    public ImportResult importLines(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @AuthenticationPrincipal Jwt jwt,
+                                    @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestBody Lines body) {
+        CartService.Imported r = service.importLines(id(jwt), channel, key, body.lines());
         return new ImportResult(r.movedCnt(), r.skippedSkuIds(), service.view(id(jwt), channel));
     }
 

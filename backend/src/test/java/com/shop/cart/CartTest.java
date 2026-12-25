@@ -165,15 +165,15 @@ class CartTest {
     @DisplayName("브라우저 장바구니 옮기기: 같은 상품은 더하고, 볼 수 없는 상품은 건너뛰고 알려 주며, 50줄을 넘으면 받지 않는다")
     void importLines() {
         carts.add(MEMBER, PC, new Add(a, 1, null, null));
-        CartService.Imported r = carts.importLines(MEMBER, PC, List.of(new Line(a, 1), new Line(b, 1), new Line(99999999L, 1)));
+        CartService.Imported r = carts.importLines(MEMBER, PC, key(), List.of(new Line(a, 1), new Line(b, 1), new Line(99999999L, 1)));
         assertThat(r.movedCnt()).isEqualTo(2);
         assertThat(r.skippedSkuIds()).containsExactly(99999999L);
         assertThat(item(b).qty()).isEqualTo(1);
         Integer limit = item(a).sku().perOrderLimitQty;
-        carts.importLines(MEMBER, PC, List.of(new Line(a, 99)));
+        carts.importLines(MEMBER, PC, key(), List.of(new Line(a, 99)));
         assertThat(item(a).qty()).isEqualTo(limit == null ? 99 : Math.max(limit, 1));
-        fails(ErrorCode.INVALID_REQUEST, () -> carts.importLines(MEMBER, PC, java.util.Collections.nCopies(51, new Line(a, 1))));
-        fails(ErrorCode.INVALID_REQUEST, () -> carts.importLines(MEMBER, PC, List.of()));
+        fails(ErrorCode.INVALID_REQUEST, () -> carts.importLines(MEMBER, PC, key(), java.util.Collections.nCopies(51, new Line(a, 1))));
+        fails(ErrorCode.INVALID_REQUEST, () -> carts.importLines(MEMBER, PC, key(), List.of()));
     }
 
     @Test
@@ -192,10 +192,35 @@ class CartTest {
         carts.add(MEMBER, PC, new Add(a, 1, null, null));
         fails(ErrorCode.CART_FULL, () -> carts.add(MEMBER, PC, new Add(b, 1, null, null)));
         carts.add(MEMBER, PC, new Add(a, 1, null, null));
-        assertThat(carts.importLines(MEMBER, PC, List.of(new Line(b, 1))).movedCnt()).isEqualTo(1);
+        assertThat(carts.importLines(MEMBER, PC, key(), List.of(new Line(b, 1))).movedCnt()).isEqualTo(1);
         assertThat(items()).hasSize(51).filteredOn(i -> i.sku() == null).hasSize(49);
         carts.remove(MEMBER, items().stream().map(Item::cartId).toList());
         assertThat(items()).isEmpty();
+    }
+
+    private static String key() { return java.util.UUID.randomUUID().toString(); }
+
+    @Test
+    @DisplayName("같은 요청 키로 다시 옮기거나 두 창이 함께 옮겨도 한 번만 더하고 처음 결과를 돌려준다. 키가 다르면 더하고, 실패한 키는 다시 쓸 수 있다")
+    void importOnce() throws Exception {
+        String k = key();
+        List<Line> lines = List.of(new Line(b, 1), new Line(99999999L, 1));
+        List<CartService.Imported> r = together(4, i -> () -> carts.importLines(MEMBER, PC, k, lines));
+        assertThat(r).allSatisfy(x -> assertThat(x).isEqualTo(new CartService.Imported(1, List.of(99999999L))));
+        assertThat(item(b).qty()).isEqualTo(1);
+        carts.importLines(MEMBER, PC, k, lines);
+        assertThat(item(b).qty()).isEqualTo(1);
+        fails(ErrorCode.INVALID_REQUEST, () -> carts.importLines(MEMBER, PC, null, lines));
+        fails(ErrorCode.INVALID_REQUEST, () -> carts.importLines(MEMBER, PC, "짧음", lines));
+        String broken = key();
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'SUSPENDED' WHERE MEMBER_ID = ?", MEMBER);
+        try {
+            fails(ErrorCode.MEMBER_NOT_ACTIVE, () -> carts.importLines(MEMBER, PC, broken, List.of(new Line(a, 1))));
+        } finally {
+            jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE' WHERE MEMBER_ID = ?", MEMBER);
+        }
+        carts.importLines(MEMBER, PC, broken, List.of(new Line(a, 1)));
+        assertThat(item(a).qty()).isEqualTo(1);
     }
 
     private void ordered() { tx.executeWithoutResult(s -> carts.ordered(ORDER, MEMBER)); }

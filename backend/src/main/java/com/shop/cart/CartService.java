@@ -51,6 +51,21 @@ public class CartService implements MemberWithdrawalListener {
     /** @param skippedSkuIds 볼 수 없는 상품이라 옮기지 못한 것 */
     public record Imported(int movedCnt, List<Long> skippedSkuIds) {}
 
+    /** 최근에 끝낸 옮기기. 서버를 다시 켜면 비고, 서버가 여러 대면 서로 모른다 */
+    static final class Imports {
+        private record Entry(Imported result, java.time.Instant until) {}
+        private final Map<String, Entry> map = new java.util.LinkedHashMap<>() {
+            @Override protected boolean removeEldestEntry(Map.Entry<String, Entry> e) { return size() > 20_000; }
+        };
+        synchronized Imported get(String k, java.time.Instant now) {
+            Entry e = map.get(k);
+            return e == null || e.until().isBefore(now) ? null : e.result();
+        }
+        synchronized void put(String k, Imported r, java.time.Instant now) { map.put(k, new Entry(r, now.plus(java.time.Duration.ofDays(1)))); }
+        synchronized void remove(String k) { map.remove(k); }
+    }
+
+    private final Imports imports = new Imports();
     private final CartMapper mapper;
     private final MemberAccountMapper members;
     private final ProductQueryService products;
@@ -145,8 +160,11 @@ public class CartService implements MemberWithdrawalListener {
     /**
      * 브라우저에 담아 둔 줄을 로그인한 회원의 장바구니로 옮긴다 (2-2 A). 같은 상품은 수량을 더하되 1회 주문 한도와 99개를 넘지 않는다.
      * 품절이나 판매 중지여도 보이는 상품이면 옮긴다. 화면은 성공을 받은 뒤에 브라우저의 줄을 지운다.
+     * 답을 잃고 다시 보내거나 두 창이 함께 보내도 요청 키가 같으면 한 번만 더하고 처음 결과를 돌려준다. 키는 이 서버의 메모리에 하루 둔다.
+     * @param key 화면이 브라우저 장바구니와 함께 저장해 두고, 줄을 지울 때 새로 만드는 값
      */
-    public Imported importLines(long memberId, SalesChannel channel, List<Line> lines) {
+    public Imported importLines(long memberId, SalesChannel channel, String key, List<Line> lines) {
+        if (key == null || !key.matches("[A-Za-z0-9_-]{8,64}")) throw invalid("요청 키(Idempotency-Key)는 영문, 숫자, -, _ 8~64자입니다.");
         if (lines == null || lines.isEmpty() || lines.size() > BROWSER_ROWS) throw invalid("옮길 줄은 1개에서 " + BROWSER_ROWS + "개까지입니다.");
         for (Line l : lines) {
             if (l == null || l.skuId() == null) throw invalid("옮길 상품을 확인해 주세요.");
@@ -154,31 +172,47 @@ public class CartService implements MemberWithdrawalListener {
         }
         Map<Long, Integer> want = lines.stream().collect(Collectors.toMap(Line::skuId, Line::qty, Integer::sum, java.util.LinkedHashMap::new));
         Map<Long, BagSku> skus = skus(channel, List.copyOf(want.keySet()));
-        return change("장바구니 옮기기", memberId, () -> {
-            int rows = mapper.count(memberId), moved = 0;
-            int mergedMax = policy.cartMemberMaxRows() + BROWSER_ROWS;   // 합쳐서 상한을 넘어도 받고 지우지 않는다. 새로 담는 것만 막는다
-            List<Long> skipped = new ArrayList<>();
-            for (var e : want.entrySet()) {
-                BagSku k = skus.get(e.getKey());
-                Row r = k == null ? null : mapper.findBySku(memberId, k.skuId);
-                if (k == null || k.salePriceAmt == null || (r == null && rows >= mergedMax)) {
-                    skipped.add(e.getKey());
-                    continue;
-                }
-                if (r == null) {
-                    r = new Row();
-                    r.memberId = memberId;
-                    r.addedSourceTypeCd = "DIRECT";
-                    rows++;
-                }
-                int limit = k.perOrderLimitQty == null ? MAX_QTY : Math.min(MAX_QTY, k.perOrderLimitQty);
-                r.itemQty = Math.max(r.itemQty, Math.min(limit, r.itemQty + e.getValue()));   // 이미 한도보다 많이 담아 둔 것은 줄이지 않는다
-                save(r, k);
-                moved++;
+        String done = memberId + ":" + key;
+        boolean[] mine = {false};
+        try {
+            return change("장바구니 옮기기", memberId, () -> {
+                Imported before = imports.get(done, clock.instant());   // 회원 행을 잠근 뒤에 본다. 앞의 요청이 끝난 다음이다
+                if (before != null && !mine[0]) return before;
+                Imported r = merge(memberId, want, skus);
+                imports.put(done, r, clock.instant());
+                mine[0] = true;
+                return r;
+            });
+        } catch (RuntimeException e) {
+            if (mine[0]) imports.remove(done);   // 되돌려졌으니 다시 보내면 옮긴다
+            throw e;
+        }
+    }
+
+    private Imported merge(long memberId, Map<Long, Integer> want, Map<Long, BagSku> skus) {
+        int rows = mapper.count(memberId), moved = 0;
+        int mergedMax = policy.cartMemberMaxRows() + BROWSER_ROWS;   // 합쳐서 상한을 넘어도 받고 지우지 않는다. 새로 담는 것만 막는다
+        List<Long> skipped = new ArrayList<>();
+        for (var e : want.entrySet()) {
+            BagSku k = skus.get(e.getKey());
+            Row r = k == null ? null : mapper.findBySku(memberId, k.skuId);
+            if (k == null || k.salePriceAmt == null || (r == null && rows >= mergedMax)) {
+                skipped.add(e.getKey());
+                continue;
             }
-            mapper.syncRestock(memberId, new Row());
-            return new Imported(moved, skipped);
-        });
+            if (r == null) {
+                r = new Row();
+                r.memberId = memberId;
+                r.addedSourceTypeCd = "DIRECT";
+                rows++;
+            }
+            int limit = k.perOrderLimitQty == null ? MAX_QTY : Math.min(MAX_QTY, k.perOrderLimitQty);
+            r.itemQty = Math.max(r.itemQty, Math.min(limit, r.itemQty + e.getValue()));   // 이미 한도보다 많이 담아 둔 것은 줄이지 않는다
+            save(r, k);
+            moved++;
+        }
+        mapper.syncRestock(memberId, new Row());
+        return new Imported(moved, skipped);
     }
 
     /** 결제가 끝났다: 장바구니에서 온 주문이면 산 상품의 줄을 지운다. 주문한 뒤 담거나 바꾼 줄은 남긴다 (OC-389 A). 회원 행을 공유로 잠근 결제 트랜잭션 안에서 부른다 */
