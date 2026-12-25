@@ -68,7 +68,7 @@ jobs:
             export SHOP_AI_MODEL_MODE=FAKE NEXT_PUBLIC_AI_ASSISTANT=on NEXT_PUBLIC_AI_STUDIO=find=demo E2E_DB_CONTAINER=shop-l2 E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199
             . frontend/e2e/scripts/env.sh
             export PRESENT_SERVE=1 PRESENT_SLOW=50 PRESENT_CUSTOMER=http://localhost:3199 PRESENT_ADMIN=http://localhost:5199 PRESENT_OUT="$GITHUB_WORKSPACE/frontend/e2e/test-results/present" PRESENT_COMMIT=ci
-            bash frontend/e2e/scripts/present.sh
+            (sudo apt-get install -y -q ffmpeg >/dev/null 2>&1 || true); bash frontend/e2e/scripts/present.sh
           else
             bash frontend/e2e/scripts/run.sh --project="admin-$BROWSER"
           fi
