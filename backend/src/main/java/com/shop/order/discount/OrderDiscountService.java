@@ -22,6 +22,7 @@ import com.shop.promotion.domain.PromotionRows;
 import com.shop.promotion.mapper.PromotionMapper;
 import com.shop.promotion.rule.DiscountRules;
 import com.shop.promotion.rule.DiscountRules.Benefit;
+import com.shop.promotion.service.CouponWalletService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -116,12 +117,11 @@ public class OrderDiscountService {
             PromotionRows.Coupon c = coupons.get(id);
             PromotionRows.Policy q = c == null ? null : policies.get(c.discountPolicyId);
             List<Target> ts = c == null ? List.of() : targets.getOrDefault(c.discountPolicyId, List.of());
-            if (c == null || c.memberId != m.memberId || test || who.couponRestricted || !usable(c, q, now) || "Y".equals(q.firstPurchaseOnlyYn) && !who.firstPurchase) p.unused.put(id, Unused.NOT_USABLE);
+            if (c == null || c.memberId != m.memberId || test || !couponOk(c, q, who, now)) p.unused.put(id, Unused.NOT_USABLE);
             else if (!PolicyMatcher.matchesGrade(ts, m.gradeCd)) p.unused.put(id, Unused.NOT_TARGET);
             else {
                 boolean free = "FREE_SHIPPING".equals(q.benefitMethodCd);
-                Set<Integer> at = new TreeSet<>();
-                for (int i = 0; i < skus.size(); i++) if (p.couponAllowed[i] && PolicyMatcher.matches(ts, products.get(i))) at.add(i);
+                Set<Integer> at = targetsOf(ts, products, p.couponAllowed);
                 if (q.budgetAmt != null) budgeted.add(q.discountPolicyId);
                 p.chosen.put(id, new Chosen(new Coupon(id, new Policy(q.discountPolicyId, q.discountPolicyNo, free ? null : benefit(q.benefitMethodCd, q.discountAmt, q.discountRt, q.maxDiscountAmt),
                         q.minPurchaseAmt, "Y".equals(q.gradeDiscountStackableYn), q.policyEndAt)), q.discountPolicyTypeCd, at));
@@ -130,6 +130,57 @@ public class OrderDiscountService {
         // 정의 → 쿠폰 → 규칙(예산) → 재고. 예산은 여러 주문이 함께 쓰는 행이라 주문이 끝날 때까지 줄을 선다
         if (!budgeted.isEmpty()) mapper.findBudgets(budgeted, lock).forEach(b -> p.left.put(b.discountPolicyId, b.leftAmt));
         return p;
+    }
+
+    /** 주문서에서 고를 수 있는 쿠폰 @param kind PRODUCT_COUPON(상품마다 한 장), CART_COUPON, DELIVERY_FEE_COUPON @param skuIds 이 쿠폰이 걸리는 상품. 최소 구매 금액은 이 상품들로 셈한다 */
+    public record AvailableCoupon(long memberCouponId, String kind, String name, CouponWalletService.Benefit benefit, long minPurchaseAmt, LocalDateTime expiresAt, List<Long> skuIds) {}
+
+    private static final int AVAILABLE_MAX = 100;
+
+    /**
+     * 이 상품들에 걸 수 있는 쿠폰. 판정은 {@link #prepare}와 같은 함수를 쓴다. 최소 구매 금액과 남은 예산은 여기서 거르지 않는다.
+     * 다른 할인을 뺀 금액으로 셈하므로, 골라서 미리 보기를 부르면 까닭과 함께 알려 준다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+    public List<AvailableCoupon> available(OrderMemberSnapshot m, List<OrderableSku> skus, LocalDateTime now) {
+        List<Long> ids = "Y".equals(m.testAccountYn) ? List.of() : mapper.findUsableCouponIds(m.memberId, now, AVAILABLE_MAX);
+        if (ids.isEmpty()) return List.of();
+        MemberFacts who = mapper.findMemberFacts(m.memberId, now);
+        Map<Long, PromotionRows.Coupon> coupons = promotions.findCouponsByIds(new TreeSet<>(ids)).stream().collect(Collectors.toMap(c -> c.memberCouponId, c -> c));
+        Map<Long, PromotionRows.Policy> policies = new HashMap<>();
+        coupons.values().forEach(c -> policies.computeIfAbsent(c.discountPolicyId, id -> promotions.findPolicy(id, now)));
+        Map<Long, List<Target>> targets = new HashMap<>();
+        for (TargetRow t : mapper.findTargets(policies.keySet(), now)) {
+            TargetType type = TARGET_TYPES.get(t.targetTypeCd);
+            if (type != null) targets.computeIfAbsent(t.discountPolicyId, x -> new ArrayList<>()).add(target(t, type));
+        }
+        Map<Long, StyleKeys> keys = mapper.findStyleKeys(skus.stream().map(k -> k.styleId).collect(Collectors.toCollection(TreeSet::new))).stream().collect(Collectors.toMap(k -> k.styleId, k -> k));
+        List<Product> products = skus.stream().map(k -> product(k, keys.get(k.styleId))).toList();
+        boolean[] allowed = new boolean[skus.size()];
+        for (int i = 0; i < allowed.length; i++) allowed[i] = "N".equals(keys.get(skus.get(i).styleId).couponExcludedYn);
+        List<AvailableCoupon> out = new ArrayList<>();
+        for (long id : ids) {
+            PromotionRows.Coupon c = coupons.get(id);
+            PromotionRows.Policy q = c == null ? null : policies.get(c.discountPolicyId);
+            if (c == null || !couponOk(c, q, who, now)) continue;
+            List<Target> ts = targets.getOrDefault(c.discountPolicyId, List.of());
+            Set<Integer> at = PolicyMatcher.matchesGrade(ts, m.gradeCd) ? targetsOf(ts, products, allowed) : Set.of();
+            if (at.isEmpty()) continue;
+            java.math.BigDecimal value = q.discountRt != null ? q.discountRt : q.discountAmt != null ? java.math.BigDecimal.valueOf(q.discountAmt) : null;
+            out.add(new AvailableCoupon(id, q.discountPolicyTypeCd, q.customerDisplayNm, new CouponWalletService.Benefit(q.benefitMethodCd, value, q.maxDiscountAmt), q.minPurchaseAmt, c.expiresAt,
+                    at.stream().map(i -> skus.get(i).skuId).toList()));
+        }
+        return out;
+    }
+
+    private static Set<Integer> targetsOf(List<Target> ts, List<Product> products, boolean[] couponAllowed) {
+        Set<Integer> at = new TreeSet<>();
+        for (int i = 0; i < products.size(); i++) if (couponAllowed[i] && PolicyMatcher.matches(ts, products.get(i))) at.add(i);
+        return at;
+    }
+
+    private static boolean couponOk(PromotionRows.Coupon c, PromotionRows.Policy q, MemberFacts who, LocalDateTime now) {
+        return !who.couponRestricted && usable(c, q, now) && (!"Y".equals(q.firstPurchaseOnlyYn) || who.firstPurchase);
     }
 
     /** 정책이 끝났거나 멈췄어도 받은 쿠폰은 쓸 수 있고, 발급분까지 회수한 것만 못 쓴다 (PM-39 A) */
