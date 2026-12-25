@@ -111,7 +111,7 @@ jobs:
         shell: bash {0}
         run: |
           bash frontend/e2e/scripts/db.sh up && . frontend/e2e/scripts/env.sh && cd frontend/e2e
-          npx playwright test tests/customer/member-isolation.spec.ts tests/customer/shop.spec.ts tests/customer/auth.spec.ts tests/customer/account.spec.ts tests/customer/addresses.spec.ts tests/customer/returns.spec.ts tests/customer/track.spec.ts tests/customer/social.spec.ts --retries=0 --project=customer-pc-${{ matrix.b }} --project=customer-mobile-${{ matrix.b }}; b=$? && npx playwright test tests/customer/social.spec.ts --repeat-each=5 --retries=0 --project=customer-pc-${{ matrix.b }} --project=customer-mobile-${{ matrix.b }}; b=$?
+          npx playwright test tests/customer/member-isolation.spec.ts tests/customer/shop.spec.ts tests/customer/auth.spec.ts tests/customer/account.spec.ts tests/customer/addresses.spec.ts tests/customer/returns.spec.ts tests/customer/track.spec.ts tests/customer/social.spec.ts --retries=0 --project=customer-pc-${{ matrix.b }} --project=customer-mobile-${{ matrix.b }}; b=$?; npx playwright test tests/customer/social.spec.ts --repeat-each=5 --retries=0 --project=customer-pc-${{ matrix.b }} --project=customer-mobile-${{ matrix.b }}; c=$?; [ $c -eq 0 ] || b=$c
           exit $b
       - uses: actions/upload-artifact@v4
         if: always()
