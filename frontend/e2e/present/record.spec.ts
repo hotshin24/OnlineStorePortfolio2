@@ -13,6 +13,7 @@ const OUT = process.env.PRESENT_OUT ?? "present-out";
 const A = { email: "demo@monowave.test", password: "Demo1234!" };
 const REASON = () => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "ORDER_DELIVERY", desc: "" }));
 const SIZE = { PC: { width: 1280, height: 800 }, 모바일: { width: 390, height: 844 } };
+const TODAY = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });   // 2026-12-27
 type Size = keyof typeof SIZE;
 
 let orderNo = "";          // 흐름 1(PC)이 만든 주문. 흐름 2와 4가 이어 쓴다
@@ -121,7 +122,7 @@ for (const size of ["PC", "모바일"] as const)
 for (const size of ["PC", "모바일"] as const)
   test(`흐름 3 AI STUDIO ${size}`, async ({ browser }) => {
     if (process.env.PRESENT_SERVE === "1") await startAgents("PRODUCT_FINDER");   // 시연 사이트에서는 1번이 미리 사용을 시작해 둔다
-    await record(browser, "3_AI_STUDIO", size, CUSTOMER, async (page, shot) => {
+    await record(browser, `3_AI_STUDIO_가짜모델_${TODAY}`, size, CUSTOMER, async (page, shot) => {
       await signInOnScreen(page, A);
       await page.goto("/");
       await page.getByRole("link", { name: "AI STUDIO", exact: true }).click();
