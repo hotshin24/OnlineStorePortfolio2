@@ -272,8 +272,8 @@ public class ConsumerWithdrawalReturnService {
         apply(o, items, it, qty, q, "회수 중 택배사 분실 환불 (수량 " + qty + ")", basis == null ? "" : " 판단 근거: " + basis.strip(), now);
         summary.resummarize(o, items);
         refunds.createLostWithdrawal(orderItemId, claimItemId, q, now);
-        shipments.itemsChanged(List.of(orderItemId), now);
         claims.recordLoss(claimItemId, qty, now);   // 환불 금액이 앞 회차를 이 표에서도 읽으므로 환불 뒤에 적는다
+        shipments.itemsChanged(List.of(orderItemId), now);   // 클레임에 적은 뒤에: 상품평 적립이 회사 잘못의 반품인지를 클레임에서 읽는다 (D23-61)
     }
 
     /** 반품 수량을 주문 상품에 반영하고 쿠폰과 예산을 돌려준다. 재고를 잡기 전에 부른다. @return 재고 원장에도 적을 설명 */
