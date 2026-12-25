@@ -34,6 +34,9 @@ public record AiDefinition(String code, String name, List<String> examples, bool
 
     public boolean image() { return IMAGES.contains(code); }
 
+    /** 화면 동작을 제안하고 한국어로 말하는 도우미 (#9) */
+    public boolean voice() { return code.equals("VOICE_SHOPPING"); }
+
     /** 서버가 검사하고 자식 셋이 설명하는 점검(#16) */
     public boolean review() { return childLimit > 0 && !customers() && !meeting(); }
 

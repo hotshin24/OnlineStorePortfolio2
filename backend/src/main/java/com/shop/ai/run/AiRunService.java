@@ -9,6 +9,7 @@ import com.shop.ai.model.AiImage;
 import com.shop.ai.run.AiRows.Conversation;
 import com.shop.ai.run.AiRows.Run;
 import com.shop.ai.tool.AiSubject;
+import com.shop.ai.search.BagPick;
 import com.shop.ai.tool.AiTool;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
@@ -63,8 +64,11 @@ public class AiRunService {
 
     /** 번호를 함께 보내는 화면과 그 번호의 모양. 여기 없는 화면은 번호를 받지 않는다 (IM-1030) */
     private static final String STYLE_NO = com.shop.ai.search.SearchState.STYLE_NO.pattern(), DATE = "20[0-9]{2}-[0-9]{2}-[0-9]{2}";
-    private static final Map<String, String> TARGET_SHAPES = Map.of("PRODUCT_DETAIL", STYLE_NO, "STYLE_DETAIL", STYLE_NO,
+    private static final Map<String, String> TARGET_SHAPES = Map.of("PRODUCT_DETAIL", STYLE_NO, "STYLE_DETAIL", STYLE_NO, "VOICE_PRODUCT", STYLE_NO,
             "PRICE_REQUEST", "PCR-[0-9]{8}-[0-9]{3}", "BATCH_RUN", "[1-9][0-9]{0,8}", "SALES_STAT", DATE + "~" + DATE);
+
+    /** 번호가 고객이 보고 있는 상품인 화면 */
+    private static final java.util.Set<String> PRODUCT_SCREENS = java.util.Set.of("PRODUCT_DETAIL", "VOICE_PRODUCT");
 
     /** 지금 보고 있는 화면. 질문 앞에 붙어 모델에 가므로 정해진 모양만 받는다: 화면 이름은 영문 대문자와 _, 번호는 화면마다 정한 모양 */
     public record Context(String screenCd, String targetNo) {
@@ -289,18 +293,18 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state()), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state(), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending())), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
 
     /** 이번 질문. note는 상태에서 읽어 모델에 알려 줄 것 */
-    private record Turn(AiAsked asked, Object state, String note) {}
+    private record Turn(AiAsked asked, Object state, String note, AiTool.Screen.Sku sku, BagPick.Pending pending) {}
 
     /** 앞선 답에 이어진 것(단추, 상태, 고른 상품)이 이 회원의 이 대화, 마지막 성공한 답의 것인지 본다. 하나라도 아니면 까닭을 가르지 않고 거절한다 */
     private Turn turn(AiSubject subject, SalesChannel channel, Start req, String question, String conversationNo, List<Run> before, AiDefinition def, LocalDateTime now) {
         AiConversationState states = states(def);
-        if (!(subject instanceof AiSubject.Member me) || states == null && !req.follows()) return new Turn(new AiAsked(question, null, null), null, "");
+        if (!(subject instanceof AiSubject.Member me) || states == null && !req.follows()) return new Turn(new AiAsked(question, null, null), null, "", null, null);
         Run last = before.isEmpty() ? null : before.getFirst();   // 최근 것부터
         JsonNode answer = last == null ? null : AiRunStore.JSON.readTree(cipher.decryptToString(last.answerEnc));
         JsonNode option = null;
@@ -318,15 +322,18 @@ public class AiRunService {
         }
         ObjectNode choice = option == null ? null : AiRunStore.JSON.createObjectNode().put("runNo", last.runNo).setAll((ObjectNode) option);
         ObjectNode selected = null;
+        AiTool.Screen.Sku picked = null;
         if (req.selected() != null) {
             if (last == null || !last.runNo.equals(req.selected().runNo())) throw changed();
             var sku = products.bagSkus(channel, List.of(req.selected().skuId())).stream().findFirst().orElseThrow(AiRunService::changed);   // 지금 보이는 상품만
             boolean seen = state != null && states.shown(state, sku.styleNo);
             for (JsonNode p : answer.path("products")) seen |= sku.styleNo.equals(p.path("styleNo").asString(""));
             if (!seen) throw changed();
+            picked = new AiTool.Screen.Sku(sku.styleNo, sku.colorCd, sku.sizeCd);
             selected = AiRunStore.JSON.createObjectNode().put("skuId", sku.skuId).put("styleNo", sku.styleNo).put("label", String.join(", ", sku.styleNo, sku.styleNm, sku.colorDisplayNm, sku.sizeCd));
         }
-        return new Turn(new AiAsked(option == null ? question : option.path("label").asString(""), choice, selected), state, state == null ? "" : states.note(state));
+        return new Turn(new AiAsked(option == null ? question : option.path("label").asString(""), choice, selected), state, state == null ? "" : states.note(state), picked,
+                answer != null && answer.path("pending").isObject() ? AiRunStore.JSON.treeToValue(answer.path("pending"), BagPick.Pending.class) : null);
     }
 
     private AiConversationState states(AiDefinition def) { return states.stream().filter(s -> s.supports(def.code())).findFirst().orElse(null); }
@@ -456,6 +463,7 @@ public class AiRunService {
             @SuppressWarnings("unchecked")
             Map<String, Object> a = AiRunStore.JSON.readValue(cipher.decryptToString(r.answerEnc), LinkedHashMap.class);
             m.put("missingParts", a.remove("missingParts"));
+            a.remove("pending");   // 서버가 다음 말에 이어 쓰는 것
             a.put("fake", "FAKE".equals(r.modelVendorCd));
             if (!def.forAdmin()) a.put("products", cards(a.get("products")));
             AiConversationState states = states(def);

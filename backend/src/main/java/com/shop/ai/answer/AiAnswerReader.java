@@ -1,11 +1,13 @@
 package com.shop.ai.answer;
 
+import com.shop.ai.answer.AiAnswer.Action;
 import com.shop.ai.answer.AiAnswer.Draft;
 import com.shop.ai.answer.AiAnswer.Link;
 import com.shop.ai.answer.AiAnswer.Product;
 import com.shop.ai.answer.AiAnswer.Source;
 import com.shop.ai.answer.AiAnswer.Table;
 import com.shop.ai.search.Amounts;
+import com.shop.ai.search.BagPick;
 import com.shop.ai.search.Materials;
 import com.shop.ai.search.ProductSearch;
 import com.shop.ai.search.ProductSearch.Hit;
@@ -41,8 +43,10 @@ import java.util.regex.Pattern;
 public class AiAnswerReader {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices");
-    private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"));
+    private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices", "actions");
+    private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"), "actions", Set.of("type", "styleNo"));
+    /** 한 답에 할 수 있는 화면 동작 */
+    private static final int MAX_ACTIONS = 3;
     /** 영문 대문자와 숫자가 섞인 번호(주문번호, 품번, SKU). 통째로 비교한다 */
     private static final Pattern CODE = Pattern.compile("(?<![A-Za-z0-9])(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*[0-9])[A-Z0-9]+(?:-[A-Z0-9]+)*(?![A-Za-z0-9])");
     private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?");
@@ -64,9 +68,12 @@ public class AiAnswerReader {
      * @param draftFields 초안을 허용한 칸. 초안을 쓰지 않는 에이전트는 빈 것
      * @param toolNames  도구 → 출처에 보일 이름
      * @param forAdmin   관리자 화면이면 한국어, 고객 화면이면 영어로 안내한다
+     * @param voice      음성 쇼핑이면 한국어로 안내하고 화면 동작을 받는다
      */
-    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) {
-        String say(String korean, String english) { return forAdmin ? korean : english; }
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice) {
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) { this(menus, labels, draftFields, toolNames, forAdmin, false); }
+
+        String say(String korean, String english) { return forAdmin || voice ? korean : english; }
     }
 
     /** @param given 질문과 화면이 준 값. 여기 든 숫자는 답에 다시 써도 된다 */
@@ -116,18 +123,61 @@ public class AiAnswerReader {
         String text = a.path("text").asString().strip();
         Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
         Choices choices = found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : asked(a.path("choices"), ok, found, search);
-        if (!ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
+        BagPick pick = rules.voice() ? picked(evidence) : null;
+        List<Action> actions = rules.voice() ? actions(a.path("actions"), ok, found, pick) : null;
+        if (actions == null && rules.voice()) {
+            missing.add("화면 동작");
+            actions = List.of();
+        }
+        // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게 (AI-100 A)
+        if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
+        else if (!ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
-        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices);
+        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending());
     }
 
     /** 마지막으로 성공한 상품 찾기. 도구를 여러 번 불렀으면 부른 차례로 뒤의 것 */
     private static Result found(Map<String, Outcome> evidence) {
-        return evidence.entrySet().stream().filter(e -> e.getValue().ok() && e.getValue().state() instanceof SearchAnswer.Turn)
-                .max(java.util.Comparator.comparingInt(e -> Integer.parseInt(e.getKey().replaceAll("[^0-9]", "")))).map(e -> ((SearchAnswer.Turn) e.getValue().state()).result()).orElse(null);
+        SearchAnswer.Turn t = last(evidence, SearchAnswer.Turn.class);
+        return t == null ? null : t.result();
+    }
+
+    private static BagPick picked(Map<String, Outcome> evidence) { return last(evidence, BagPick.class); }
+
+    private static <T> T last(Map<String, Outcome> evidence, Class<T> type) {
+        return evidence.entrySet().stream().filter(e -> e.getValue().ok() && type.isInstance(e.getValue().state()))
+                .max(java.util.Comparator.comparingInt(e -> Integer.parseInt(e.getKey().replaceAll("[^0-9]", "")))).map(e -> type.cast(e.getValue().state())).orElse(null);
+    }
+
+    private static boolean asksToAdd(JsonNode actions) { return actions.valueStream().anyMatch(n -> n.path("type").asString("").equals("ADD_TO_BAG")); }
+
+    /**
+     * 모델이 고른 동작에 서버가 값을 채운다. 하나라도 틀리면 null이고 모두 버린다: 일부만 하면 고객이 들은 말과 화면이 달라진다.
+     * 담을 SKU와 수량은 choose_item이 확인한 것뿐이다. 고객이 담아 달라고 하지 않았거나 살 수 없으면 담기를 뺀다
+     */
+    private static List<Action> actions(JsonNode a, Allowed ok, Result found, BagPick pick) {
+        if (a.size() > MAX_ACTIONS) return null;
+        List<Action> out = new ArrayList<>();
+        for (JsonNode n : a) {
+            String type = n.path("type").asString(""), no = n.path("styleNo").asString(null);
+            boolean mine = pick != null && (no == null || no.equals(pick.styleNo()));
+            Hit hit = found == null || no == null ? null : SearchAnswer.hit(found, no);
+            Action x = switch (type) {
+                case "HIGHLIGHT", "OPEN_PRODUCT" -> no != null && ok.has("styleNo", no) ? new Action(type, no, mine ? pick.colorCd() : hit == null ? null : hit.colorCd(), null, null, null) : null;
+                case "SELECT_COLOR" -> mine && pick.colorCd() != null ? new Action(type, pick.styleNo(), pick.colorCd(), null, null, null) : null;
+                case "SELECT_SIZE" -> mine && pick.skuId() != null ? new Action(type, pick.styleNo(), null, pick.skuId(), null, null) : null;
+                case "ADD_TO_BAG" -> mine ? new Action(type, pick.styleNo(), null, pick.skuId(), pick.qty(), pick.needs()) : null;
+                case "OPEN_BAG", "OPEN_CHECKOUT" -> new Action(type, null, null, null, null, null);
+                default -> null;
+            };
+            if (x == null) return null;
+            if (type.equals("ADD_TO_BAG") && (!pick.asked() || pick.problem() != null || pick.skuId() == null || pick.needs().contains("PRODUCT"))) continue;
+            if (out.stream().noneMatch(y -> y.type().equals(type))) out.add(x);
+        }
+        return out;
     }
 
     /** 까닭은 그 상품의 줄에 있는 숫자와 소재만 말할 수 있다. 다른 상품의 값을 붙이면 뺀다 */
@@ -151,7 +201,7 @@ public class AiAnswerReader {
 
     /** 고객 도구마다, 회원이 말한 치수나 사이즈를 되짚을 수 있는 칸. 옷 실측은 공개 값이지만 고른 한 줄의 값은 그 사이즈를 알려 준다. 답을 검사할 때만 쓰고 근거로 저장하지 않는다 (AI-80 조건 6, AI-126) */
     private static final Map<String, java.util.Set<String>> NOT_KEPT = Map.of("closest_size", java.util.Set.of("differenceCm", "size", "cm"), "compare_products", java.util.Set.of("size", "measurements"),
-            "find_products", java.util.Set.of("sizesInStock"));
+            "find_products", java.util.Set.of("sizesInStock"), "choose_item", java.util.Set.of("size", "sizeOptions", "qty"));
 
     /** 답의 표가 고른 줄만: 자료 번호 → 줄 번호와 값. 근거로 저장한다 (AI-2 C). 답 하나에 50줄까지 */
     public static Map<String, List<Map<String, Object>>> usedRows(String raw, Map<String, Outcome> evidence) {
