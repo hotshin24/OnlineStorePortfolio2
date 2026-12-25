@@ -366,7 +366,8 @@ public class PointLedgerService {
         if (scheduled.stream().anyMatch(s -> "USE".equals(s.pointTransactionTypeCd))) throw new BusinessException(ErrorCode.POINT_IN_USE, "결제가 끝나지 않은 주문이 적립금을 쓰고 있습니다.");
         for (PointLedgerRow s : scheduled) cancelScheduled(s.pointLedgerId);
         expire(memberId);
-        List<PointLedgerRow> lots = mapper.findSpendable(memberId, today());
+        // 손해를 물어 준 보상은 없애지 않는다 (적립금소멸-1 A). 나머지 유형의 구분은 8번이 설계 중이라 여기 한 곳에서만 가른다
+        List<PointLedgerRow> lots = mapper.findSpendable(memberId, today()).stream().filter(l -> !"CLAIM_COMPENSATION".equals(l.pointAccrualReasonCd)).toList();
         long all = lots.stream().mapToLong(l -> l.remainingAmt).sum();
         if (all == 0) return 0;
         PointLedgerRow r = row(memberId, key, "WITHDRAWAL_FORFEITURE", "CONFIRMED", -all);
