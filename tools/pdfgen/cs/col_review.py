@@ -221,7 +221,15 @@ C += [
   '1차에 만들고 2차부터 사용, 1차에는 행을 쓰지 않음. 환불 내역은 환불 요청 쪽에서 보여 줌.'),
 ]
 assert [c[0] for c in C] == [f'CL-{i}' for i in range(43, 43 + len(C))], [c[0] for c in C]
-CHANGED = {}
+CHANGED = {   # 2026-12-25 3차 확정(사용자 답 1번 창)으로 바뀐 앞선 결정 (9번). 출처 docs/db/3차재설계/의 확정표
+ 'CL-45': '2026-12-25 CL-221 A로 바뀜: 비회원 신청인의 이름과 연락처는 문의 행이 아니라 1:1 표 `CLM_INQUIRY_APPLICANT`에 둔다. 접수할 때와 다시 볼 때마다 휴대폰 인증번호를 확인하는 것은 그대로이고, 확인되면 그 문의 하나만 보인다. 아래 본문은 당시 기록이다.',
+ 'CL-72': '2026-12-25 고객-임시 A로 바뀜: 형식은 JPG와 PNG만이고 PDF와 동영상은 받지 않는다. 한 메시지에 5장, 한 장 10MB는 그대로다. 아래 본문은 당시 기록이다.',
+ 'CL-73': '2026-12-25 CL-201 A와 고객-임시 A로 바뀜: 신분증, 위임장, 가족관계증명서 같은 서류 파일은 받지 않는다. 그래서 민감 증빙 칸을 만들지 않았고, 올라오면 담당자가 파일을 지운다. 아래 본문은 당시 기록이다.',
+ 'CL-77': '2026-12-25 CL-204 A로 보완: 문구를 고치면 새 버전이 되고, 쓴 사람이 아닌 관리자가 승인해야 쓸 수 있다. 공용만 두는 것은 그대로다. 아래 본문은 당시 기록이다.',
+ 'CL-79': '2026-12-25 CL-221 A로 바뀜: 암호문과 해시로 저장하는 방법은 그대로이고, 칸의 자리만 `CLM_INQUIRY_APPLICANT`로 옮겼다. 아래 본문은 당시 기록이다.',
+ 'CL-82': '2026-12-25 CL-222 A로 바뀜: 기한, 연기, 결과 칸을 문의 행에서 1:1 표 `CLM_INQUIRY_LEGAL_REQUEST`로 옮겼다. 법정 기한 10일은 그대로다. 아래 본문은 당시 기록이다.',
+ 'CL-87': '2026-12-25 CL-222 A로 바뀜: 대리인의 서류 파일은 받지 않고, 담당자가 대리권과 요청 범위를 확인해 무엇으로 확인했는지만 적는다. 전화만으로 승인하지 않는다. 아래 본문은 당시 기록이다.',
+}
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 CSS += '\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
@@ -264,7 +272,7 @@ def md(text):  # 원문 마크다운을 그대로 HTML로 (제목, 목록, 표, 
 def one(c):  # 결정 하나 (전체 기록과 결정별 PDF가 함께 씀)
     (no, ti, tg, why, opts, rec, rs, sel, ans, ref) = c
     b = []
-    b.append(f'<h2 class="t">{no}. {il(ti)}</h2><table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
+    b.append(f'<h2 class="t">{no}. {il(ti)}</h2>' + (f'<div class="box" style="border-color:#c00;color:#900">변경 안내: {il(CHANGED[no])}</div>' if no in CHANGED else '') + f'<table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
     b.append('<table><tr><th style="width:44px">선택지</th><th>방식</th><th>장점</th><th>단점</th></tr>')
     for (l, m, p, n) in opts:
         st = ' style="background:#e3eefb"' if l == sel else ''

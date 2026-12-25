@@ -46,7 +46,7 @@ GUARDS = {
     **RVW3.GUARDS,
 }
 # 자식 행을 지우지 않고 가리키는 칸만 비우는 단계: {단계 이름: {(자식, 부모)}}. 그 단계가 있을 때만 막은 것으로 본다
-CLEARS = {CS3.STEPS[0][0]: set(CS3.NOT_NEEDED)}
+CLEARS = {CS3.STEPS[0][0]: set(CS3.NOT_NEEDED), **RVW3.CLEARS}
 # 참조가 아니라 업무 상태를 보고 건너뛰는 단계. 참조 검사로는 빠진 것을 알 수 없어 test_purge_db.py가 상태를 만들어 확인한다
 STATE_ONLY = {PRM2.STEPS[0][0], PAY2.STEPS[0][0]}
 # 자식도 이 프로시저가 지우지만 다른 주문의 행이 가리킬 수 있어, 건너뛰는 단계가 꼭 있어야 하는 참조

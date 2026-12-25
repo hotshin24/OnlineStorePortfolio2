@@ -41,7 +41,9 @@ GROUP_NAME = {'SIZE_FEEDBACK_CD': 'REVIEW_SIZE_FEEDBACK', 'REVIEW_STATUS_CD': 'R
               'POINT_TRIGGER_CD': 'REVIEW_POINT_TRIGGER', 'COMPENSATION_TYPE_CD': 'REVIEW_COMPENSATION_TYPE', 'MEDIA_KIND_CD': 'REVIEW_MEDIA_KIND', 'MEDIA_DISPLAY_STATUS_CD': 'REVIEW_MEDIA_DISPLAY_STATUS',
               'REPORT_RESULT_CD': 'REVIEW_REPORT_RESULT', 'WEARER_TYPE_CD': 'REVIEW_WEARER_TYPE', 'BODY_INFORMATION_PURGE_REASON_CD': 'REVIEW_BODY_INFORMATION_PURGE_REASON',
               'MODERATION_TRIGGER_CD': 'REVIEW_MODERATION_TRIGGER', 'MODERATION_STATUS_CD': 'REVIEW_MODERATION_STATUS', 'SCAN_STATUS_CD': 'REVIEW_MEDIA_SCAN_STATUS', 'REPORT_TARGET_CD': 'REVIEW_REPORT_TARGET',
-              'EXCLUSION_REASON_CD': 'REVIEW_HELPFUL_EXCLUSION_REASON'}
+              'EXCLUSION_REASON_CD': 'REVIEW_HELPFUL_EXCLUSION_REASON', 'REWARD_TYPE_CD': 'REVIEW_REWARD_TYPE', 'REWARD_STATUS_CD': 'REVIEW_REWARD_STATUS', 'REVOCATION_REASON_CD': 'REVIEW_REWARD_REVOCATION_REASON',
+              'LEDGER_VERIFICATION_STATUS_CD': 'REVIEW_REWARD_LEDGER_VERIFICATION_STATUS', 'LEDGER_VERIFICATION_REASON_CD': 'REVIEW_REWARD_LEDGER_VERIFICATION_REASON'}
+LATE_COLS = ['REWARD_TYPE_CD', 'REWARD_STATUS_CD', 'REVOCATION_REASON_CD', 'LEDGER_VERIFICATION_STATUS_CD', 'LEDGER_VERIFICATION_REASON_CD', 'MODERATION_TARGET_CD']  # PM-408 A: V91이 쓴 번호를 지키려고 3차 새 블록의 번호를 받는다
 MBR_REUSE, PAY_REUSE = {'SALES_CHANNEL_CD': 'SALES_CHANNEL'}, PRM_REUSE  # 판매 채널은 회원 그룹을 함께 쓴다 (3차 확정 2026-12-25)
 for c, gn in MBR_REUSE.items(): assert list(MBR[gn]['codes']) == [v[0] for v in CODES[c]], (c, gn)
 for c, s in SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
@@ -83,8 +85,10 @@ FIXED = {'REVIEW_SIZE_FEEDBACK': (1721, 103362, ['SMALL', 'TRUE_TO_SIZE', 'LARGE
 GID, CODEID = {k: v[0] for k, v in FIXED.items()}, {(k, x): v[1] + i for k, v in FIXED.items() for i, x in enumerate(v[2])}
 _now = {(x[0], v[0]) for x in G for v in x[7]} | {('REVIEW_POLICY', r[0]) for r in POLICY}
 assert set(CODEID) <= _now, set(CODEID) - _now
-PGID = GID['REVIEW_POLICY']; g, c = max(GID.values()) + 1, max(CODEID.values()) + 1
+CODEID[('REVIEW_REPORT_RESULT', 'CANCELED')] = 106045   # 12-25 13:13 조건 4
+PGID = GID['REVIEW_POLICY']; g, c = max(GID.values()) + 1, max(v for v in CODEID.values() if v < 106000) + 1
 for x in G:
+    if x[1] in LATE_COLS: continue
     if x[0] not in GID: GID[x[0]] = g; g += 1
     for v in x[7]:
         if (x[0], v[0]) not in CODEID: CODEID[(x[0], v[0])] = c; c += 1
@@ -93,6 +97,15 @@ for r in POLICY:
 assert c - 1 <= PRM_LAST_C, f'리뷰 코드 값이 블록 값 자리({PRM_LAST_C})를 넘음'
 assert g - 1 <= PRM_LAST_G, f'리뷰 그룹 블록({PRM_FIRST_G}~{PRM_LAST_G})을 넘음'
 LG, LC = g - 1, c - 1
+# 3차 새 블록 (2번이 나눔: 그룹 2071~2100, 값 105401~105560 가운데 리뷰가 2081~2085, 105441~105470을 쓴다)
+_g3, _c3 = 2081, 105441
+for x in G:
+    if x[1] not in LATE_COLS or x[1] == 'MODERATION_TARGET_CD': continue
+    GID[x[0]] = _g3; _g3 += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = _c3; _c3 += 1
+GID['MODERATION_TARGET'] = 2166   # 9번 몫 그룹 2161~2220, 값 106001~106400 (답글-숨김 조건부 B)
+for _k, _v in enumerate(('REVIEW', 'MEDIA', 'SELLER_REPLY')): CODEID[('MODERATION_TARGET', _v)] = 106031 + _k
+assert _g3 - 1 <= 2085 and _c3 - 1 <= 105470, '리뷰 3차 블록을 넘음'
 LATE_FIRST_C = PRM_LAST_C + 1  # 늦은 값 자리 (지금 없음)
 for k, (col, v) in enumerate(LATE_VALS):
     gname = next(x[0] for x in G if x[1] == col)

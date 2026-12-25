@@ -27,7 +27,15 @@ NEXT = [
  ('MEMBER_POLICY', 'EVIDENCE_EXTENSION_MAX_DAYS', '증빙 연장 한 번의 최대 일수', 'Evidence Extension Maximum Days', '30', 'DAY', '신원 서류의 보관을 한 번에 이 일수까지만 늘린다. 저절로 늘리지 않고 매번 다른 관리자가 승인한다. 까닭이 풀리면 이 일수 전이라도 지운다. 법정 보존 기간이 아니다', '회원 C-350 A, NS-131 A', 'SYS_EVIDENCE_RETENTION_EXTENSION'),
  ('MEMBER_POLICY', 'EVIDENCE_EXTENSION_MAX_COUNT', '증빙 연장 최대 횟수', 'Evidence Extension Maximum Count', '2', 'COUNT', '한 서류의 보관을 이 횟수까지만 늘린다. 이어 간 연장을 모두 센다', '회원 C-350 A, NS-131 A', 'SYS_EVIDENCE_RETENTION_EXTENSION'),
 ]
-ALL = V + NEXT
+# 분실 의심 반품의 먼저 환불 (CL-234 A, 2026-12-25 15:31 승인). 허용 범위는 제안값. V334
+LOSS = [
+ ('CLAIM_POLICY', 'COURIER_LOSS_REFUND_DUE_BUSINESS_DAYS', '분실 의심 상품의 환불 기한 (영업일)', 'Courier Loss Refund Due Business Days', '3', 'DAY', '영업일 수. 창고가 부족을 확정한 날 또는 멈춤으로 오른 날부터 센다. 이미 정해진 환불 예정일은 바꾸지 않는다', '클레임 CL-234 A', 'CLM_CLAIM_ITEM'),
+ ('CLAIM_POLICY', 'COURIER_LOSS_REPEAT_PERIOD_MONTHS', '분실 반복을 보는 기간', 'Courier Loss Repeat Period Months', '12', 'MONTH', '같은 회원이나 같은 회수지에서 최근 이 기간에 없어진 반품을 센다', '클레임 CL-234 A', 'CLM_CLAIM_ITEM'),
+ ('CLAIM_POLICY', 'COURIER_LOSS_REPEAT_HOLD_COUNT', '분실 반복 보류 횟수', 'Courier Loss Repeat Hold Count', '1', 'COUNT', '그 기간에 없어진 반품이 이미 이만큼 있었으면 먼저 환불하지 않고 심사한다', '클레임 CL-234 A', 'CLM_CLAIM_ITEM'),
+ ('CLAIM_POLICY', 'COURIER_LOSS_AUTO_REFUND_MAX_AMT', '분실 의심 자동 환불 최대 금액', 'Courier Loss Automatic Refund Maximum Amount', '500000', 'KRW', '신청 하나에서 없어진 상품의 환불액 합계가 이 금액을 넘으면 먼저 환불하지 않고 심사한다', '클레임 CL-234 A', 'CLM_CLAIM_ITEM'),
+]
+ALL = V + NEXT + LOSS
 ID = {(v[0], v[1]): 106621 + n for n, v in enumerate(V)}
 ID.update({(v[0], v[1]): 106647 + n for n, v in enumerate(NEXT)})
+ID.update({(v[0], v[1]): 106654 + n for n, v in enumerate(LOSS)})
 assert len(V) == 19 and all(len(v[1]) <= 50 for v in ALL)

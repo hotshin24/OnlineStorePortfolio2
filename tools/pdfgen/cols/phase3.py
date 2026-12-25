@@ -1,26 +1,30 @@
-# 회원 3차에서 먼저 여는 2개의 확정 설계 (C-402 A, 사용자 승인 2026-12-25 08:26): 찜 17(설계 38 가운데 지금 쓰는 칸), 상품 알림 신청 19. data.py 끝에서 phase2.py 다음에 실행한다.
+# 회원 3차에서 먼저 여는 2개의 확정 설계 (C-402 A, 사용자 승인 2026-12-25 08:26): 찜 20(설계 38 가운데 지금 쓰는 칸, 가격 인하 알림 3칸은 C-406 조건부 A로 V307에서 더함), 상품 알림 신청 19. data.py 끝에서 phase2.py 다음에 실행한다.
 # 컬럼 그룹 순서는 order.py의 COL_GROUPS와 같다. SQL은 `python3 tools/pdfgen/util/p2_sql.py cols`가 ddl/next/sql_cols.py로 옮긴다.
 # 재입고(R-1~R-9)와 발매(C-249 A)로 나눴던 두 테이블을 하나로 합쳤다. 신청부터 삭제까지 하는 일이 같고, 대상의 단위(사이즈 / 컬러)만 다르다.
 T[:] = [t for t in T if t['t'] not in ('MBR_RESTOCK_NOTIFICATION_REQUEST', 'MBR_LAUNCH_NOTIFICATION_REQUEST')]
 _w3 = next(t for t in T if t['t'] == 'MBR_WISHLIST_ITEM')
 _w3['cols'] = [('PRICE_DROP_NOTIFICATION_CLICKED_AT',) + c[1:] if c[0] == 'PRICE_DROP_NOTICE_CLICKED_AT' else c for c in _w3['cols']]   # 같은 묶음의 낱말 NOTIFICATION에 맞춤
-# 찜의 설계 38칸은 그대로다. 그 가운데 21칸은 앱 푸시(가격 인하 알림 5), 분석 도구(찜 이후 행동 6), 구매 예측(10)이 있어야 쓰이므로 그 기능을 여는 V 파일에서 더한다 (CL-201 A 조건 8: 쓰임이 없는 칸을 두지 않는다)
-_NOW3 = ['WISHLIST_ITEM_ID', 'MEMBER_ID', 'STYLE_COLOR_ID', 'WISHLISTED_AT', 'WISHLIST_SOURCE_CD', 'WISHLIST_CHANNEL_CD', 'GUEST_IMPORTED_YN', 'SOURCE_EXHIBITION_ID', 'PREFERRED_SKU_ID', 'WISHLISTED_SALE_PRICE_AMT', 'WISHLISTED_PRICE_HIST_ID']
-WISHLIST_LATER = [c for c in _w3['cols'] if c[0] not in _NOW3]; assert len(WISHLIST_LATER) == 21
+# 찜의 설계 38칸은 그대로다. 그 가운데 18칸은 희망가와 알림 누름(2), 분석 도구(찜 이후 행동 6), 구매 예측(10)이 있어야 쓰이므로 그 기능을 여는 V 파일에서 더한다 (CL-201 A 조건 8: 쓰임이 없는 칸을 두지 않는다)
+_NOW3 = ['WISHLIST_ITEM_ID', 'MEMBER_ID', 'STYLE_COLOR_ID', 'WISHLISTED_AT', 'WISHLIST_SOURCE_CD', 'WISHLIST_CHANNEL_CD', 'GUEST_IMPORTED_YN', 'SOURCE_EXHIBITION_ID', 'PREFERRED_SKU_ID', 'WISHLISTED_SALE_PRICE_AMT', 'WISHLISTED_PRICE_HIST_ID',
+         'PRICE_DROP_NOTIFICATION_YN', 'PRICE_DROP_NOTIFIED_AT', 'PRICE_DROP_NOTIFIED_PRICE_AMT']
+WISHLIST_LATER = [c for c in _w3['cols'] if c[0] not in _NOW3]; assert len(WISHLIST_LATER) == 18
 _w3['cols'] = [c for c in _w3['cols'] if c[0] in _NOW3]; _w3.update(ko='회원 위시리스트 상품 (스타일 × 컬러)', en='Member Wishlist Item (Style by Color)')
 _BY2 = {t['t']: t for t in T}
 def _fk3(tn, n, cols, parent, pcols, s): return (f'FK `FK_{tn}_{n}` ({cols}) → `{parent}` ({pcols}) {s}', [('FK', f'FK_{tn}_{n}', cols, parent, pcols)])
 X = 'MBR_WISHLIST_ITEM'
-_p2(X, 17, 'C-402 A', [
+_p2(X, 20, 'C-402 A, C-406 조건부 A', [
  ('식별·등록', ['WISHLIST_ITEM_ID', 'MEMBER_ID', {'n': 'STYLE_COLOR_ID', 'cons': 'FK → `PRD_STYLE_COLOR`, UK, 복합 FK'}, 'WISHLISTED_AT', 'WISHLIST_SOURCE_CD', 'WISHLIST_CHANNEL_CD', 'GUEST_IMPORTED_YN', 'SOURCE_EXHIBITION_ID',
              {'n': 'PREFERRED_SKU_ID', 'cons': '복합 FK'}]),
- ('찜 당시 가격', ['WISHLISTED_SALE_PRICE_AMT', 'WISHLISTED_PRICE_HIST_ID'])],
- [],
+ ('찜 당시 가격', ['WISHLISTED_SALE_PRICE_AMT', 'WISHLISTED_PRICE_HIST_ID']),
+ ('가격 인하 알림', [{'n': 'PRICE_DROP_NOTIFICATION_YN', 'dflt': "'N'", 'desc': '이 상품의 값이 내리면 받겠다고 회원이 켠 것만 Y. 회원 설정의 찜 가격 인하 알림과 광고 수신 동의가 함께 있어야 보낸다. 철회하면 N이고 아직 보내지 않은 알림을 함께 거둔다 (C-406 조건부 A).'},
+   {'n': 'PRICE_DROP_NOTIFIED_AT', 'desc': '알림 결과를 반영할 때 적는다. 도달 결과가 없으면 업체가 접수한 때다 (C-265 A, 알림 NT-19 A). 보내기 전의 중복은 알림의 키(찜 번호와 판매가)가 막는다.'},
+   {'n': 'PRICE_DROP_NOTIFIED_PRICE_AMT', 'desc': '마지막으로 보낸 알림에 적은 판매가. 위의 때와 함께 적는다. 다음 알림은 이 값보다 더 내렸을 때만 만든다. 그래서 값이 올랐다가 같은 값으로 돌아와도 다시 보내지 않는다 (C-214 A). 끄고 다시 켜도 지우지 않는다.'}])],
+ [_ck2(X, 'PRICE_DROP_NOTIFIED', '알린 때와 알린 값은 함께', '(PRICE_DROP_NOTIFIED_AT IS NULL) = (PRICE_DROP_NOTIFIED_PRICE_AMT IS NULL)')],
  [_ix2(X, 'MEMBER_ID_STYLE_COLOR_ID', 'MEMBER_ID, STYLE_COLOR_ID', '(회원당 한 번만 찜, C-212 A)', True), _ix2(X, 'MEMBER_ID_WISHLISTED_AT', 'MEMBER_ID, WISHLISTED_AT', '(내 찜 목록)'), _ix2(X, 'STYLE_COLOR_ID', 'STYLE_COLOR_ID', '(FK, 가격 인하 대상)'),
   _ix2(X, 'PREFERRED_SKU_ID', 'PREFERRED_SKU_ID, STYLE_COLOR_ID', '(복합 FK)'), _ix2(X, 'WISHLISTED_PRICE_HIST_ID', 'WISHLISTED_PRICE_HIST_ID', '(FK)'), _ix2(X, 'SOURCE_EXHIBITION_ID', 'SOURCE_EXHIBITION_ID', '(FK, 기획전 삭제 때 칸 비움, C-279 A)'),
   _fk3(X, 'PREFERRED_SKU', 'PREFERRED_SKU_ID, STYLE_COLOR_ID', 'PRD_SKU', 'SKU_ID, STYLE_COLOR_ID', '(복합 FK, 다른 컬러의 사이즈를 막음, C-215 A, 상품 PC-347 A)')],
  '회원이 찜한 상품. 단위는 스타일 × 컬러이고 회원당 한 번 (23-2 B, C-212 A). 관심 사이즈와 찜할 때 가격을 함께 둔다. 예: 회원 1이 코트 크림을 찜하고 관심 사이즈 M을 고름. '
- '가격 인하 알림, 찜 이후 행동, 구매 예측 칸 21개는 앱 푸시와 분석 도구를 열 때 더한다 (C-210 A, C-214 A).')
+ '희망가, 알림 누름, 찜 이후 행동, 구매 예측 칸 18개는 만들지 않았다. 분석 도구를 열 때 더한다 (C-210 A, C-214 A).')
 
 X = 'MBR_PRODUCT_NOTIFICATION_REQUEST'
 T.insert(T.index(_w3) + 1, dict(t=X, ko='회원 상품 알림 신청 (재입고·발매)', en='Member Product Notification Request (Restock and Launch)', desc='', basis='상품 결정 36 B, 상품 R-1~R-9, C-249 A, C-250 A, 주문 OC-51 B', pk='대리 PK `AUTO_INCREMENT` + 함수 UK', cache='-',
