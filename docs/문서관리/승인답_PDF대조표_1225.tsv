@@ -2089,10 +2089,10 @@
 11:54	로그아웃토큰	A	1차	STB-119	main에 오른 뒤에 넣음	고침 fd2c6b73f, 5번 확인 통과(51715559069, 51715770843). main 전. 26일 11시	화면	tools/pdfgen/screen/frontend/customer_06_login.html	화면/프론트엔드/고객_06_로그인가입_태그트리.pdf	6번
 11:54	로그아웃토큰	A	1차	STB-119	main에 오른 뒤에 넣음	고침 fd2c6b73f, 5번 확인 통과(51715559069, 51715770843). main 전. 26일 11시	화면	tools/pdfgen/screen/frontend/customer_07_checkout.html	화면/프론트엔드/고객_07_체크아웃_태그트리.pdf	6번
 11:54	로그아웃토큰	A	1차	STB-119	main에 오른 뒤에 넣음	고침 fd2c6b73f, 5번 확인 통과(51715559069, 51715770843). main 전. 26일 11시	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 실제 서버 세 브라우저 통과(583c67335, 51722524834). 5번 독립 시험과 비공개 상세 시험은 홈서버에서 도는 중. 토	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	8번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 실제 서버 세 브라우저 통과(583c67335, 51722524834). 5번 독립 시험과 비공개 상세 시험은 홈서버에서 도는 중. 토	화면	tools/pdfgen/screen/frontend/customer_06_login.html	화면/프론트엔드/고객_06_로그인가입_태그트리.pdf	6번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 실제 서버 세 브라우저 통과(583c67335, 51722524834). 5번 독립 시험과 비공개 상세 시험은 홈서버에서 도는 중. 토	화면	tools/pdfgen/screen/frontend/customer_07_checkout.html	화면/프론트엔드/고객_07_체크아웃_태그트리.pdf	6번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 실제 서버 세 브라우저 통과(583c67335, 51722524834). 5번 독립 시험과 비공개 상세 시험은 홈서버에서 도는 중. 토	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	독립 통과(12-25 17:50, e2c5c8cd1: 소셜 162/162, 실제 서버 156/156, 되풀이 100/100). 26일 11시 넣	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	8번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	독립 통과(12-25 17:50, e2c5c8cd1: 소셜 162/162, 실제 서버 156/156, 되풀이 100/100). 26일 11시 넣	화면	tools/pdfgen/screen/frontend/customer_06_login.html	화면/프론트엔드/고객_06_로그인가입_태그트리.pdf	6번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	독립 통과(12-25 17:50, e2c5c8cd1: 소셜 162/162, 실제 서버 156/156, 되풀이 100/100). 26일 11시 넣	화면	tools/pdfgen/screen/frontend/customer_07_checkout.html	화면/프론트엔드/고객_07_체크아웃_태그트리.pdf	6번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	독립 통과(12-25 17:50, e2c5c8cd1: 소셜 162/162, 실제 서버 156/156, 되풀이 100/100). 26일 11시 넣	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 11:54	WC-439	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
 11:54	WC-439	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/stl_content.py	정책명세/공급정산_정책명세.pdf	10번
 11:54	WC-439	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/sou	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
@@ -2938,13 +2938,13 @@
 13:03	CM-59	A	1차	STB-127	main에 오른 뒤에 넣음	서버 통과(9990bef4e, 51722612952, V48). 화면(30번)과 함께 27일 11시	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 13:03	CM-59	A	1차	STB-127	main에 오른 뒤에 넣음	서버 통과(9990bef4e, 51722612952, V48). 화면(30번)과 함께 27일 11시	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
 13:03	CM-59	A	1차	STB-127	main에 오른 뒤에 넣음	서버 통과(9990bef4e, 51722612952, V48). 화면(30번)과 함께 27일 11시	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
-13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
-13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
-13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
-13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
-13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
-13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
+13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
+13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
+13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+13:03	CM-60	B	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
 13:03	CM-61	A	1차	STB-127	main에 오른 뒤에 넣음	서버 통과(9990bef4e, 51722612952, V48). 화면(30번)과 함께 27일 11시	정책명세	tools/pdfgen/policy/common_content.py	정책명세/운영기반_정책명세.pdf	2번
 13:03	CM-61	A	1차	STB-127	main에 오른 뒤에 넣음	서버 통과(9990bef4e, 51722612952, V48). 화면(30번)과 함께 27일 11시	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 13:03	CM-61	A	1차	STB-127	main에 오른 뒤에 넣음	서버 통과(9990bef4e, 51722612952, V48). 화면(30번)과 함께 27일 11시	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
@@ -2968,12 +2968,12 @@
 13:03	IM-1422	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_inquiry.html	화면/관리자/관리자_고객센터_화면.pdf	22번
 13:03	IM-1422	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 13:03	IM-1422	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
-13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
-13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
-13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
-13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
-13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
+13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
+13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
+13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+13:13	OC-396	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
 13:13	IM-1601	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(7bafd72dc, 51724391763, 32개). 화면(30번)과 확인 위치 칸이 남음. 27일 11시	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	8번
 13:13	IM-1601	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(7bafd72dc, 51724391763, 32개). 화면(30번)과 확인 위치 칸이 남음. 27일 11시	화면	tools/pdfgen/screen/admin_inventory.html	화면/관리자/관리자_재고_화면.pdf	6번
 13:13	IM-1601	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(7bafd72dc, 51724391763, 32개). 화면(30번)과 확인 위치 칸이 남음. 27일 11시	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
@@ -2995,12 +2995,12 @@
 13:17	IM-1578	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 13:17	IM-1578	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
 13:23	배포-1	A	1차	STB-129	main에 오른 뒤에 넣음	시작 전. 1차와 2~4차 일이 먼저. 시연 사이트 적용은 28일 뒤 별도 승인	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
-13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
-13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
-13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
-13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
-13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
+13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
+13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
+13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+13:33	OC-397	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
 13:33	C-340	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	8번
 13:33	C-340	A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/cols	테이블_컬럼/01_회원/회원_컬럼정의서_검토용.pdf	2번
 13:33	C-340	A	2차		"2차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
@@ -3040,18 +3040,18 @@
 13:43	NS-128	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/common_content.py	정책명세/운영기반_정책명세.pdf	2번
 13:43	NS-128	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/ntf_content.py	정책명세/운영기반_정책명세.pdf	2번
 13:43	NS-128	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
-13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
-13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
-13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
-13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
-13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
-13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
-13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
-13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
-13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
-13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
+13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
+13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
+13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+13:51	OC-398	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
+13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
+13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
+13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+13:51	OC-399	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
 13:51	안전-1	A	-		-	고칠 PDF 없음 (자원, 운영)				
 13:51	C-341	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	8번
 13:51	C-341	A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/cols	테이블_컬럼/01_회원/회원_컬럼정의서_검토용.pdf	2번
@@ -3098,12 +3098,12 @@
 13:51	CL-228	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_inquiry.html	화면/관리자/관리자_고객센터_화면.pdf	22번
 13:51	CL-228	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 13:51	CL-228	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
-14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
-14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
-14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
-14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
-14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	OC-398 A로 V47에 근거 칸을 더하는 중(8번). OC-399 A 보류 중이면 자동 확정 멈춤. 서버(19번)와 화면(6번)이 새 V47	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
+14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
+14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
+14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+14:08	OC-400	A	1차	STB-126	main에 오른 뒤에 넣음	독립 통과(12-25, 98be2e3a5, 큰 DB에서 중간에 죽여도 두 번 확정 0), 27일 11시 묶음	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
 14:08	AI-141	B	AI		"승인, 검증 전"으로 구분	main 아님	화면	tools/pdfgen/screen/ai_review	화면/AI서비스/AI서비스16개_화면_검토자료.pdf	12번
 14:08	AI-141	B	AI		"승인, 검증 전"으로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 14:08	CL-229	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/cs_content.py	정책명세/고객지원_정책명세.pdf	9번
@@ -3567,3 +3567,4 @@
 16:24	PYC-256	B	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/member_account.html	화면/회원/회원계정_화면.pdf	6번
 16:24	PYC-256	B	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 16:24	PYC-256	B	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
+18:09	시연설정-1	A	1차		main에 오른 뒤에 넣음	과제 번호 없음, 확인 필요	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
