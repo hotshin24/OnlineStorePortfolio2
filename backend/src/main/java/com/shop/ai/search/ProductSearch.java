@@ -85,8 +85,12 @@ public class ProductSearch {
     /** 상황 말에 맞는 것부터. 상품의 수는 그대로이고, 점수가 같으면 지금 차례(신상품부터)를 지킨다. 실패하면 지금 차례 그대로 */
     private List<Hit> ranked(List<Hit> hits, SearchState s) {
         if (order.isEmpty() || s.wish() == null || s.sort() != Sort.MATCH || hits.size() < 2) return hits;
+        return ranked(hits, s.wish(), order.get());
+    }
+
+    static List<Hit> ranked(List<Hit> hits, String wish, HitOrder order) {
         try {
-            double[] score = order.get().scores(s.wish(), hits.stream().map(h -> new HitOrder.Doc(h.styleNo, h.styleNm, h.materials, h.summary)).toList());
+            double[] score = order.scores(wish, hits.stream().map(h -> new HitOrder.Doc(h.styleNo, h.styleNm, h.materials, h.summary)).toList());
             return java.util.stream.IntStream.range(0, hits.size()).boxed().sorted(Comparator.comparingDouble((Integer i) -> score[i]).reversed()).map(hits::get).toList();
         } catch (RuntimeException e) {
             log.warn("검색 차례를 바꾸지 못함: {}", e.getClass().getSimpleName());   // 고객의 말은 적지 않는다
