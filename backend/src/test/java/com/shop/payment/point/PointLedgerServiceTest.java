@@ -71,6 +71,7 @@ class PointLedgerServiceTest {
     }
 
     @Autowired PointLedgerService points;
+    @Autowired PointExpireBatchService batch;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager tm;
     long max, m, other;
@@ -203,6 +204,24 @@ class PointLedgerServiceTest {
         run(() -> points.releaseUse(ORDER));
         assertThat(points.balance(m)).isEqualTo(800);
         assertThat(tx(() -> points.expire(m))).as("이미 지난 원래 건에 되돌려 사라지지 않음").isZero();
+    }
+
+    @Test
+    @DisplayName("소멸 배치: 기한이 지난 회원만 처리하고, 같은 날 두 번째는 건너뛴다")
+    void expireBatch() {
+        long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
+        try {
+            long a = grant("B1", "OTHER", 700, NEXT_YEAR);
+            grant("B2", "OTHER", 200, NEXT_YEAR);
+            jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE POINT_LEDGER_ID = ?", TODAY.minusDays(1), a);
+            batch.expire();
+            batch.expire();
+            assertThat(jdbc.queryForList("SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ? ORDER BY BATCH_RUN_ID", String.class, run)).first().isEqualTo("SUCCEEDED");
+            assertThat(points.balance(m)).isEqualTo(200);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = ?", Integer.class, "EXPIRE:" + a)).isEqualTo(1);
+        } finally {
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", run);
+        }
     }
 
     @Test
