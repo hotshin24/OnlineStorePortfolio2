@@ -118,9 +118,16 @@ class PickupRandomWalkTest {
                     miss -= np;
                     int left = l.shortageQty() - np;
                     boolean gone = "BOX_LOST".equals(l.countMethodCd);   // 분실로 확정한 박스의 상품이 다른 박스에서 나왔으면 분실에서 빼야 한다
-                    String why = step(did, "원인 박스" + l.pickupWaybillId + (gone ? " 분실" : " 안 넣음") + np + " 다른 박스" + left, false, () -> h.counts.resolve(l.pickupWaybillId, l.pickupRequestItemId, gone ? np : 0, gone ? 0 : np, left, h.lines.get(PickupEndingsTest.key(l.pickupWaybillId, "근거", l.pickupRequestItemId)).rowVer, 7));
+                    String why = step(did, "원인 박스" + l.pickupWaybillId + (gone ? " 분실" : " 안 넣음") + np + " 다른 박스" + left, false, () -> h.counts.resolve(l.pickupWaybillId, l.pickupRequestItemId, gone ? np : 0, gone ? 0 : np, left, "근거", h.lines.get(PickupEndingsTest.key(l.pickupWaybillId, l.pickupRequestItemId)).rowVer, 7));
                     if (why != null) return why;
                 }
+            }
+            // 철회한 상품이 왔거나, 들어 있었는지 모르는 채 박스가 분실됐으면 예외 처리함에서 보여야 한다 (DC-271 A, 49번)
+            for (Item i : h.items.values()) {
+                if (!h.status(i.pickupRequestId).equals("CANCELED")) continue;
+                boolean open = i.excessArrivedQty > 0 && i.excessHandlingCd == null
+                        || h.lines.values().stream().anyMatch(l -> l.pickupRequestItemId == i.pickupRequestItemId && "BOX_LOST".equals(l.countMethodCd) && l.differenceResolvedAt == null);
+                if (open && h.requests.get(i.pickupRequestId).pickupManualCheckReasonCd == null) return "철회한 상품에 할 일이 남았는데 아무도 모름: 반품" + i.pickupRequestId;
             }
             boolean failed = h.waybills.values().stream().anyMatch(w -> w.pickupWaybillStatusCd.equals("PICKUP_FAILED"));
             for (Request q : h.requests.values()) if (!failed && !DONE.contains(q.pickupRequestStatusCd)) return "끝낼 수 없음 (" + q.pickupRequestStatusCd + ")";
