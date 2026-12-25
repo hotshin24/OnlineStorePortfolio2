@@ -364,6 +364,9 @@ public enum ErrorCode {
     REVIEW_SELF_REACTION(HttpStatus.CONFLICT),             // 자기 상품평에 신고·도움돼요
     PRODUCT_ALERT_NOT_SOLD_OUT(HttpStatus.CONFLICT),       // 재입고 알림: 지금 살 수 있거나 아직 팔지 않는 사이즈 (3차)
     PRODUCT_ALERT_ALREADY_ON_SALE(HttpStatus.CONFLICT),    // 발매 알림: 이미 판매를 시작한 컬러 (3차)
+    MERGE_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 병합 신청이 없음 (2차)
+    MERGE_NOT_ALLOWED(HttpStatus.CONFLICT),                // 지금은 합칠 수 없음. reason 칸에 까닭 (C-317 A, C-327 A, C-337 B)
+    MERGE_PREVIEW_CHANGED(HttpStatus.CONFLICT),            // 미리 본 것과 지금이 다름. 다시 보고 승인 (C-327 A, C-337 B)
     CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND),             // 장바구니에 없거나 남의 줄 (2차)
     CART_FULL(HttpStatus.CONFLICT),                        // 장바구니 줄 수가 한도에 닿음. limit 칸에 한도 (2차)
     CART_QTY_EXCEEDED(HttpStatus.CONFLICT),                // 한 상품의 수량이 한도를 넘음. limit 칸에 한도 (2차)
