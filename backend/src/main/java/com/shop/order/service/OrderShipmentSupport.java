@@ -57,6 +57,12 @@ public class OrderShipmentSupport {
         memberLocks.lockSharedBeforeStock(orders.stream().map(o -> o.memberId).toList());
     }
 
+    /** 택배사에 알릴 공동현관 출입 방법 (DC-7 A). 여러 주문이면 가장 나중 주문의 것, 주문이 없거나 고객이 적지 않았으면 null */
+    public com.shop.order.domain.OrderDetailRow entranceAccess(java.util.Collection<Long> orderIds) {
+        Long last = orderIds.stream().filter(java.util.Objects::nonNull).max(Long::compare).orElse(null);
+        return last == null ? null : mapper.findEntranceAccess(last);
+    }
+
     public OrderShipmentOrder lockOrder(long orderId) {
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다. " + orderId);
@@ -157,6 +163,48 @@ public class OrderShipmentSupport {
         summary.resummarize(o, items);
         notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);   // 공급 곤란 통지 (OC-324 A, IM-225 A)
         return new ShortageApplied(all, items.stream().allMatch(i -> "CANCELED".equals(i.orderItemStatusCd)));
+    }
+
+    /** 주문 당시의 상품명, 컬러, 사이즈 */
+    public java.util.Map<String, Object> itemNames(long orderItemId) { return mapper.findItemNames(orderItemId); }
+
+    /**
+     * 받지 못한 수량을 다시 보내지 않고 취소 (배송 DC-128 A, 구현 IM-979). 호출자가 주문 행·주문 상품 상세를 잠근 뒤 부른다.
+     * 취소로 끝나면 결품 취소, 이미 반품된 수량과 합쳐 끝나면 반품, 남은 수량이 있으면 상태 그대로(배송 완료 여부는 배송이 다시 판정).
+     * supplyDifficulty = 보내지 못해서 취소하는 것. 재고가 있는데 고객이 환불을 요청했으면 거짓이고, 공급이 어렵다고 적거나 알리지 않는다.
+     */
+    public void cancelMissing(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, int qty,
+                              long shipmentRequestId, long shipmentRequestItemId, String processKey, boolean supplyDifficulty, LocalDateTime now) {
+        OrderShipmentItem it = find(items, orderItemId);
+        if (!java.util.Set.of("SHIPPED", "PURCHASE_CONFIRMED").contains(it.orderItemStatusCd) || it.canceledQty + it.returnedQty + qty > it.orderQty)
+            throw new BusinessException(ErrorCode.MISSING_REFUND_NOT_ALLOWED, "주문 상품 " + orderItemId + "의 상태나 남은 수량이 달라 취소할 수 없습니다. 지금 " + it.orderItemStatusCd);
+        boolean finished = it.canceledQty + it.returnedQty + qty == it.orderQty;
+        OrderItemShortageChange c = new OrderItemShortageChange();
+        c.orderItemId = orderItemId;
+        c.qty = qty;
+        c.beforeStatusCd = it.orderItemStatusCd;
+        c.afterStatusCd = !finished ? it.orderItemStatusCd : it.returnedQty > 0 ? "RETURNED" : "CANCELED";
+        c.rowVer = it.rowVer;
+        c.supplyDifficultyReasonCd = supplyDifficulty ? "OUT_OF_STOCK" : null;
+        if (mapper.addItemShortage(c) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + orderItemId + "이 다른 처리에서 바뀌었습니다.");
+        it.rowVer++;
+        it.canceledQty += qty;
+        if (finished) {
+            boolean canceled = "CANCELED".equals(c.afterStatusCd);
+            OrderItemStatusHistRow h = hist(it, c.afterStatusCd, canceled ? "OUT_OF_STOCK_CANCELED" : "ADMIN_ACTION", now);
+            h.statusChangeReasonCn = "받지 못한 수량 " + qty + "을 재발송 대신 환불";
+            if (canceled) {
+                h.shipmentRequestId = shipmentRequestId;
+                h.sourceShipmentRequestItemId = shipmentRequestItemId;
+                h.outOfStockProcessKeyVal = processKey;
+                h.changeCanceledQty = qty;
+            }
+            mapper.insertStatusHist(h);
+            it.orderItemStatusCd = c.afterStatusCd;
+        }
+        summary.resummarize(o, items);
+        if (supplyDifficulty) notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);
     }
 
     /**

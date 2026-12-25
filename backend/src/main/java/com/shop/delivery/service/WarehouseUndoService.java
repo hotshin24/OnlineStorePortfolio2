@@ -195,7 +195,7 @@ public class WarehouseUndoService {
             List<ShipmentLine> lines = mapper.findShipmentLines(s.shipmentId).stream().filter(l -> l.shipmentWaybillId == waybillId).toList();
             Long declared = declaredValues.forReissue(lines.stream().map(l -> new DeclaredValues.Line(l.orderItemId, l.skuId, l.packedQty)).toList());
             WaybillIssueRequest request = work.issueRequest(s, "REISSUE:" + waybillId, boxSizeCd == null ? w.boxSizeCd : boxSizeCd,
-                    lines.stream().mapToInt(l -> l.packedQty).sum(), declared);
+                    lines.stream().mapToInt(l -> l.packedQty).sum(), declared, lines.stream().map(l -> l.orderId).toList());
             return new Prep(w.trackingNo, request);
         });
         String trackingNo;

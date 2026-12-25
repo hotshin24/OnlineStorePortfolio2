@@ -69,7 +69,7 @@ public class AdminStockQueryService {
             new Col("SAFETY_STOCK_MANUAL_YN", "안전 재고 수동"), new Col("NORMAL_QTY", "정상"), new Col("RESERVED_QTY", "예약"),
             new Col("ALLOCATED_QTY", "할당"), new Col("INSPECTION_PENDING_QTY", "검수 대기"), new Col("DEFECTIVE_QTY", "불량"),
             new Col("HOLD_QTY", "보류"), new Col("PHYSICAL_TOTAL_QTY", "실물 합계"), new Col("TRANSFER_IN_TRANSIT_QTY", "이동 중 (들어옴)"),
-            new Col("OPEN_EXCEPTION_CNT", "확인 중 예외"), new Col("SOLD_OUT_AT", "일반 주문 품절 시작"), new Col("LAST_PRODUCTION_INBOUND_AT", "마지막 입고"),
+            new Col("OPEN_EXCEPTION_CNT", "확인 중 예외"), new Col("SOLD_OUT_AT", "일반 주문 품절 시작"), new Col("LAST_PRODUCTION_INBOUND_AT", "마지막 생산 입고"),
             new Col("LAST_OUTBOUND_AT", "마지막 출고"));
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
