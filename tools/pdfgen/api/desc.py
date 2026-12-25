@@ -264,6 +264,13 @@ _('POST /api/admin/waybills/{id}/delivery', '배송 완료 입력 (일시·확�
 _('POST /api/admin/waybills/{id}/delivery-revert', '배송 완료 되돌림 (구매 확정 뒤면 예외 표시)')
 _('POST /api/admin/waybills/{id}/shortage-confirmation', '미수령 확정 (줄별 수량, 다시 판정)')
 _('POST /api/admin/waybills/{id}/missing-reshipments', '출고 누락 재발송 요청 (201)')
+_('GET /api/admin/waybills/{id}/missing-refunds/quote', '못 받은 수량 환불 예정액과 한도 (수량을 비우면 한도만, IM-979)')
+_('POST /api/admin/waybills/{id}/missing-refunds', '못 받은 수량 환불 (확인한 금액·행 버전·근거 필수, 재고가 있으면 고객 요청 근거도)')
+_('GET /api/admin/waybills/{id}/missing-refunds', '이 박스에서 만든 환불과 진행 상태')
+_('GET /api/admin/shipments/refund-status', '저장한 뒤 답을 못 받았을 때 요청 키로 환불이 저장됐는지와 진행 상태 (담당 창고만)')
+_('GET /api/admin/shipments/refund-status/{refundRequestId}', '환불 하나의 진행 상태 (못 받은 수량·반품, 담당 창고만)')
+_('POST /api/admin/order-items/{id}/withdrawal-returns/preview', '반품 확인 전 환불 예정액 (아무것도 저장하지 않음, IM-980)')
+_('GET /api/admin/order-items/{id}/withdrawal-returns', '반품마다 상품 몫·뺀 배송비·돌려준 배송비 (다시 계산, IM-981)')
 # 창고 설정
 _('GET /api/admin/warehouses/options', '창고 화면 고를 값 (용도·중지 사유·역할·관리자)')
 _('GET /api/admin/warehouses', '창고 목록')
