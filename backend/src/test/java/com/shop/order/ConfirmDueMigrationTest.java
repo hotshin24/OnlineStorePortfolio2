@@ -22,7 +22,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * V47이 이미 배송 완료된 상품의 자동 구매 확정 예정일을 채우는 규칙 (주문 OC-396 A). V47 파일의 SET·UPDATE 문장을 그대로 읽어 여러 상황에서 다시 실행한다.
- * 근거가 있을 때만 채우고, 모르면 비워 둔다. 테스트 데이터 주문 상품 3(출고)을 배송 완료로 바꿔 쓰고 되돌린다.
+ * 기록이 있으면 그때의 일수로, 모르면 가장 긴 30일로 정하고 근거를 예외로 적는다 (OC-397 A, OC-398 A).
+ * V47이 이미 들어간 표에는 "배송 완료면 예정일이 있다" 검사가 있어 빈 행을 만들 수 없으므로, 채우는 문장은 검사가 없는 임시 복사본(PRE_V47, PRE_V47_SRC)에서 돌린다. 테스트 데이터 주문 상품 3(출고)을 쓴다.
  */
 @SpringBootTest
 @ActiveProfiles("testdata")
@@ -39,15 +40,19 @@ class ConfirmDueMigrationTest {
     @BeforeEach
     void delivered() {
         code = jdbc.queryForObject("SELECT CODE_ID FROM SYS_CODE WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'AUTO_PURCHASE_CONFIRM_DAYS'", Long.class);
-        assertThat(jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED', DELIVERED_AT = ? WHERE ORDER_ITEM_ID = ?", DELIVERED, ITEM)).isEqualTo(1);
+        for (String t : List.of("PRE_V47", "PRE_V47_SRC")) {
+            jdbc.execute("DROP TEMPORARY TABLE IF EXISTS " + t);
+            jdbc.execute("CREATE TEMPORARY TABLE " + t + " AS SELECT * FROM ORD_ORDER_ITEM_DETAIL");
+            assertThat(jdbc.update("UPDATE " + t + " SET ORDER_ITEM_STATUS_CD = 'DELIVERED', DELIVERED_AT = ? WHERE ORDER_ITEM_ID = ?", DELIVERED, ITEM)).isEqualTo(1);
+        }
         policy("7", "2026-01-01 00:00:00", null);
     }
 
     @Test
     @DisplayName("변경 기록이 없고 값이 한 번도 고쳐지지 않았으면 지금 값: 12-01 도착, 7일 → 12-09")
     void unchangedPolicy() {
-        assertThat(backfill()).isEqualTo("2026-12-09");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_STATUS_CD <> 'DELIVERED' AND AUTO_PURCHASE_CONFIRM_DUE_DT IS NOT NULL", Integer.class))
+        assertThat(backfill()).isEqualTo("2026-12-09 POLICY_AT_DELIVERY");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRE_V47 WHERE ORDER_ITEM_STATUS_CD <> 'DELIVERED' AND AUTO_PURCHASE_CONFIRM_DUE_DT IS NOT NULL", Integer.class))
                 .as("확정됐거나 반품·취소된 상품은 손대지 않는다").isZero();
     }
 
@@ -58,7 +63,7 @@ class ConfirmDueMigrationTest {
         change("2026-11-01 09:00:00", "7", "14");
         change("2026-11-20 09:00:00", "14", "10");
         change("2026-12-05 09:00:00", "10", "7");
-        assertThat(backfill()).isEqualTo("2026-12-12");
+        assertThat(backfill()).isEqualTo("2026-12-12 POLICY_AT_DELIVERY");
     }
 
     @Test
@@ -66,29 +71,34 @@ class ConfirmDueMigrationTest {
     void onlyLaterChange() {
         policy("14", "2026-01-01 00:00:00", "2026-12-05 09:00:00");
         change("2026-12-05 09:00:00", "10", "14");
-        assertThat(backfill()).isEqualTo("2026-12-12");
+        assertThat(backfill()).isEqualTo("2026-12-12 POLICY_AT_DELIVERY");
     }
 
     @Test
-    @DisplayName("근거가 없으면 비워 둔다: 기록 없이 고쳐진 값, 정책값이 생기기 전의 배송 완료, 허용 범위 밖의 값")
-    void unknownStaysEmpty() {
+    @DisplayName("근거가 없으면 30일(12-01 → 01-01)로 정하고 예외로 적는다: 기록 없이 고쳐진 값, 정책값이 생기기 전의 배송 완료, 허용 범위 밖의 값")
+    void unknownIsException() {
         policy("7", "2026-01-01 00:00:00", "2026-12-05 09:00:00");
-        assertThat(backfill()).as("기록 없이 고쳐짐").isNull();
+        assertThat(backfill()).as("기록 없이 고쳐짐").isEqualTo("2027-01-01 MAX_PERIOD_EXCEPTION");
         policy("7", "2026-12-03 00:00:00", null);
-        assertThat(backfill()).as("정책값이 생기기 전").isNull();
+        assertThat(backfill()).as("정책값이 생기기 전").isEqualTo("2027-01-01 MAX_PERIOD_EXCEPTION");
         policy("7", "2026-01-01 00:00:00", "2026-12-05 09:00:00");
         change("2026-12-05 09:00:00", "0", "7");
-        assertThat(backfill()).as("범위 밖").isNull();
+        assertThat(backfill()).as("범위 밖").isEqualTo("2027-01-01 MAX_PERIOD_EXCEPTION");
     }
 
     @Test
-    @DisplayName("DB가 막는다: 배송 완료 + 8일보다 이른 예정일, 예정일보다 이른 자동 확정")
+    @DisplayName("DB가 막는다: 예정일 없는 배송 완료, 근거 없는 예정일, 이른 예정일, 31일보다 이른 예외, 예정일보다 이른 자동 확정")
     void checks() {
-        assertThatThrownBy(() -> jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = '2026-12-08' WHERE ORDER_ITEM_ID = ?", ITEM))
-                .rootCause().hasMessageContaining("CK_ORD_ORDER_ITEM_DETAIL_AUTO_CONFIRM_DUE");
-        String confirm = "UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = '2026-12-12', ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED', PURCHASE_CONFIRMATION_METHOD_CD = 'AUTO',"
+        blocked("BASIS", DELIVER, DELIVERED, null, null, ITEM);
+        blocked("BASIS", DELIVER, DELIVERED, "2026-12-09", null, ITEM);
+        blocked("BASIS", DELIVER, DELIVERED, "2026-12-31", "MAX_PERIOD_EXCEPTION", ITEM);
+        blocked("BASIS", DELIVER, DELIVERED, "2026-12-09", "SOMETHING_ELSE", ITEM);
+        blocked("DUE", DELIVER, DELIVERED, "2026-12-08", "POLICY_AT_DELIVERY", ITEM);
+        assertThat(jdbc.update(DELIVER, DELIVERED, "2027-01-01", "MAX_PERIOD_EXCEPTION", ITEM)).isEqualTo(1);
+        assertThat(jdbc.update(DELIVER, DELIVERED, "2026-12-12", "POLICY_AT_DELIVERY", ITEM)).isEqualTo(1);
+        String confirm = "UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED', PURCHASE_CONFIRMATION_METHOD_CD = 'AUTO',"
                 + " PURCHASE_CONFIRMED_AT = ?, FINAL_STATUS_REACHED_AT = ? WHERE ORDER_ITEM_ID = ?";
-        assertThatThrownBy(() -> jdbc.update(confirm, "2026-12-11 02:00:00", "2026-12-11 02:00:00", ITEM)).rootCause().hasMessageContaining("CK_ORD_ORDER_ITEM_DETAIL_AUTO_CONFIRM_DUE");
+        blocked("DUE", confirm, "2026-12-11 02:00:00", "2026-12-11 02:00:00", ITEM);
         assertThat(jdbc.update(confirm, "2026-12-12 02:00:00", "2026-12-12 02:00:00", ITEM)).isEqualTo(1);
     }
 
@@ -106,6 +116,13 @@ class ConfirmDueMigrationTest {
         assertThat(jdbc.update(update)).isZero();
     }
 
+    private static final String DELIVER = "UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED', DELIVERED_AT = ?, AUTO_PURCHASE_CONFIRM_DUE_DT = ?,"
+            + " AUTO_PURCHASE_CONFIRM_BASIS_CD = ? WHERE ORDER_ITEM_ID = ?";
+
+    private void blocked(String check, String sql, Object... args) {
+        assertThatThrownBy(() -> jdbc.update(sql, args)).rootCause().hasMessageContaining("CK_ORD_ORDER_ITEM_DETAIL_AUTO_CONFIRM_" + check);
+    }
+
     /** 정책값 행의 지금 값, 생긴 때, 고친 때 */
     private void policy(String days, String createdAt, String updatedAt) {
         jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = ?, CREATED_AT = ?, UPDATED_AT = ?, UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ? WHERE CODE_ID = ?",
@@ -117,18 +134,19 @@ class ConfirmDueMigrationTest {
                 + " VALUES (?, 'SYS_CODE', ?, '[\"ATTR1_VAL\"]', JSON_OBJECT('ATTR1_VAL', ?), JSON_OBJECT('ATTR1_VAL', ?), 'SCREEN', 'ADMIN', '1')", at, code, before, after);
     }
 
-    /** V47의 SET 3개와 UPDATE를 실행하고 상품 3의 예정일을 돌려준다 */
+    /** V47의 SET 3개와 UPDATE 2개를 임시 복사본에서 실행하고 상품 3의 "예정일 근거"를 돌려준다 */
     private String backfill() {
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = NULL");
+        jdbc.update("UPDATE PRE_V47 SET AUTO_PURCHASE_CONFIRM_DUE_DT = NULL, AUTO_PURCHASE_CONFIRM_BASIS_CD = NULL");
         List<String> sql;
         try {
             String file = new ClassPathResource("db/migration/V47__ord_auto_purchase_confirm_due.sql").getContentAsString(StandardCharsets.UTF_8);
-            sql = Arrays.stream(file.replaceAll("(?m)^--.*$", "").split(";\\s*\\n")).map(String::strip).filter(s -> s.startsWith("SET @") || s.startsWith("UPDATE ")).toList();
+            sql = Arrays.stream(file.replaceAll("(?m)^--.*$", "").split(";\\s*\\n")).map(String::strip).filter(s -> s.startsWith("SET @") || s.startsWith("UPDATE "))
+                    .map(s -> s.replace("FROM ORD_ORDER_ITEM_DETAIL x", "FROM PRE_V47_SRC x").replace("UPDATE ORD_ORDER_ITEM_DETAIL", "UPDATE PRE_V47")).toList();
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
-        assertThat(sql).hasSize(4);
+        assertThat(sql).hasSize(5);
         sql.forEach(jdbc::execute);
-        return jdbc.queryForObject("SELECT CAST(AUTO_PURCHASE_CONFIRM_DUE_DT AS CHAR) FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", String.class, ITEM);
+        return jdbc.queryForObject("SELECT CONCAT(AUTO_PURCHASE_CONFIRM_DUE_DT, ' ', AUTO_PURCHASE_CONFIRM_BASIS_CD) FROM PRE_V47 WHERE ORDER_ITEM_ID = ?", String.class, ITEM);
     }
 }

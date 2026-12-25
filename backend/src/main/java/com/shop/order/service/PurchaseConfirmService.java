@@ -25,7 +25,7 @@ import java.util.List;
  * 구매 확정 (7-5 A). 고객 확정(IM-112 A)과 자동 구매 확정 배치(IM-110 A, IM-111 A). 둘 다 주문 행 → 주문 상품 상세 행 순으로 잠그고
  * 상태가 배송 완료일 때만 확정한다 (OC-301 A). 적립금 확정은 2차라 하지 않는다.
  * <ul>
- *   <li>자동 확정: 저장된 예정일이 오늘이거나 지난 주문 상품. 예정일은 배송 완료 때 그때의 일수로 정해져 정책값이 바뀌어도 그대로다 (OC-396 A, STB-126). 예정일이 비어 있으면(그때의 기준을 알 수 없는 옛 상품) 배송 완료 + 31일부터 확정하고 이력 사유로 구분한다 (OC-397 A). 주문 1개 = 트랜잭션 1개 (IM-111 A). 이력에 기준 배송 완료 일시와
+ *   <li>자동 확정: 저장된 예정일이 오늘이거나 지난 주문 상품. 예정일은 배송 완료 때 그때의 일수로 정해져 정책값이 바뀌어도 그대로다 (OC-396 A, STB-126). 그때의 기준을 알 수 없는 옛 상품은 V47이 배송 완료 + 31일을 저장했고(근거 MAX_PERIOD_EXCEPTION), 확정할 때 이력 사유로도 구분한다 (OC-398 A). 주문 1개 = 트랜잭션 1개 (IM-111 A). 이력에 기준 배송 완료 일시와
  *       기준 이력 행(바로 앞 배송 완료 행, OC-293 A·OC-302 A)과 배치 실행 ID. 시각 정정 처리 기록은 2차라 1차 기준은 늘 이력 행이다.</li>
  *   <li>진행 중 클레임이 있으면 건너뛰는 검사(OC-341 A)는 클레임이 2차라 아직 없다.</li>
  * </ul>
@@ -34,7 +34,7 @@ import java.util.List;
 public class PurchaseConfirmService {
 
     public static final String AUTO_JOB = "ORD_AUTO_PURCHASE_CONFIRM";
-    /** 예정일이 없던 상품을 확정한 이력의 사유 */
+    /** 예외 기간으로 확정한 이력의 사유 */
     public static final String UNKNOWN_BASIS = "배송 완료 때의 확정 기준을 알 수 없어 배송 완료 + 31일로 확정 (OC-397 A)";
 
     private final OrderMapper mapper;
@@ -103,7 +103,7 @@ public class PurchaseConfirmService {
         // 반품 신청도 이 행들을 먼저 잠그므로, 잠근 뒤에 읽으면 신청과 확정이 서로를 놓치지 않는다. 클레임이 끝나면 다음 실행에서 확정한다 (STB-59, 대기-23 B)
         List<Long> claimed = mapper.findItemsWithOpenClaim(orderId);
         List<OrderShipmentItem> targets = items.stream().filter(i -> !claimed.contains(i.orderItemId))
-                .filter(i -> "DELIVERED".equals(i.orderItemStatusCd) && i.deliveredAt != null && i.confirmDueDt != null && !i.confirmDueDt.isAfter(today)).toList();
+                .filter(i -> "DELIVERED".equals(i.orderItemStatusCd) && i.deliveredAt != null && i.autoPurchaseConfirmDueDt != null && !i.autoPurchaseConfirmDueDt.isAfter(today)).toList();
         if (targets.isEmpty()) {   // 잠그기 전 사이에 되돌림·고객 확정·반품 신청이 먼저 됨
             ctx.count("skipped_changed");
             return Outcome.SKIPPED;
@@ -117,7 +117,7 @@ public class PurchaseConfirmService {
             OrderItemStatusHistRow h = hist(it, "AUTO_CONFIRMATION", now);
             h.batchRunId = ctx.runId();
             h.autoConfirmBasisDeliveredAt = basisDeliveredAt;
-            if (it.autoPurchaseConfirmDueDt == null) {   // 어느 근거로 확정했는지 구분한다 (OC-397 A)
+            if ("MAX_PERIOD_EXCEPTION".equals(it.autoPurchaseConfirmBasisCd)) {   // 어느 근거로 확정했는지 이력에도 구분한다 (OC-397 A, OC-398 A)
                 h.statusChangeReasonCn = UNKNOWN_BASIS;
                 ctx.count("confirmed_unknown_basis");
             }

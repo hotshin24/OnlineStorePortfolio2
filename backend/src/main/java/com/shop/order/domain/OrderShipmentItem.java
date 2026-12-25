@@ -20,7 +20,7 @@ public class OrderShipmentItem {
     public LocalDateTime deliveredAt;
     /** 저장된 자동 구매 확정 예정일 (OC-396 A) */
     public LocalDate autoPurchaseConfirmDueDt;
-    /** 배치가 확정에 쓰는 날: 저장된 예정일. 칸이 생기기 전에 배송 완료돼 기준을 모르면 배송 완료 + 31일 (OC-397 A) */
-    public LocalDate confirmDueDt;
+    /** 예정일의 근거: POLICY_AT_DELIVERY 배송 완료 때의 정책, MAX_PERIOD_EXCEPTION 그때의 기준을 알 수 없어 가장 긴 30일 (V47만 넣음, OC-398 A) */
+    public String autoPurchaseConfirmBasisCd;
     public LocalDateTime purchaseConfirmedAt;
 }
