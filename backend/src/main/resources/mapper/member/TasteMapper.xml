@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.member.taste.TasteMapper">
+
+    <sql id="by">UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}</sql>
+
+    <select id="lockState" resultType="com.shop.member.taste.TasteMapper$State">SELECT PERSONALIZATION_ENABLED_AT, PREFERENCE_RESET_AT, MEMBER_ID FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = #{memberId} FOR UPDATE</select>
+    <select id="findState" resultType="com.shop.member.taste.TasteMapper$State">SELECT PERSONALIZATION_ENABLED_AT, PREFERENCE_RESET_AT, MEMBER_ID FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = #{memberId}</select>
+    <update id="setEnabledAt">UPDATE MBR_MEMBER_SETTING SET PERSONALIZATION_ENABLED_AT = #{at}, <include refid="by"/> WHERE MEMBER_ID = #{memberId}</update>
+    <update id="setResetAt">UPDATE MBR_MEMBER_SETTING SET PREFERENCE_RESET_AT = #{at}, <include refid="by"/> WHERE MEMBER_ID = #{memberId}</update>
+
+    <!--
+      상품 줄마다 산 때와 남은 수량을 정한다. 구매 확정한 상품과 모두 돌려보낸 상품만 본다.
+      고객 탓이 아닌 반품(불량, 오배송)은 산 것으로 센다. 고객이 마음을 바꾼 반품은 없던 일로 치고 점수를 깎지 않는다.
+    -->
+    <insert id="insertCalculated">
+        INSERT INTO MBR_PREFERENCE (MEMBER_ID, PREFERENCE_DIMENSION_CD, TARGET_CD, CATEGORY_ID, PREFERENCE_SOURCE_CD, PREFERENCE_SCORE_VAL, SCORE_RULE_VER, LAST_CALCULATED_AT,
+               CALCULATION_BASE_FROM_AT, PURCHASE_ORDER_CNT, RETURN_EXCLUDED_ORDER_CNT, FIRST_PURCHASED_AT, LAST_PURCHASED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        WITH BOUGHT AS (
+            SELECT i.ORDER_ID, i.STYLE_ID, i.COLOR_CD, COALESCE(d.PURCHASE_CONFIRMED_AT, d.DELIVERED_AT) AS BOUGHT_AT,
+                   i.ORDER_QTY - d.CANCELED_QTY - d.RETURNED_QTY + COALESCE((SELECT SUM(ci.APPROVED_QTY) FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
+                        WHERE ci.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND c.CLAIM_TYPE_CD = 'RETURN' AND c.CLAIM_STATUS_CD = 'COMPLETED' AND c.FAULT_PARTY_CD &lt;&gt; 'CUSTOMER'), 0) AS KEPT_QTY,
+                   d.RETURNED_QTY
+              FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+             WHERE o.MEMBER_ID = #{memberId} AND (d.PURCHASE_CONFIRMED_AT IS NOT NULL OR d.ORDER_ITEM_STATUS_CD = 'RETURNED')
+        ), TARGETS AS (
+            SELECT l.ORDER_ID, 'CATEGORY' AS DIM, NULL AS TARGET_CD, m.CATEGORY_ID, l.BOUGHT_AT, l.KEPT_QTY, l.RETURNED_QTY
+              FROM BOUGHT l JOIN PRD_STYLE s ON s.STYLE_ID = l.STYLE_ID JOIN PRD_CATEGORY k ON k.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_CATEGORY m ON m.CATEGORY_PATH_KEY_VAL = k.PARENT_CATEGORY_PATH_KEY_VAL
+            UNION ALL
+            SELECT l.ORDER_ID, 'COLOR_FAMILY', c.COLOR_FAMILY_CD, NULL, l.BOUGHT_AT, l.KEPT_QTY, l.RETURNED_QTY
+              FROM BOUGHT l JOIN PRD_COLOR c ON c.COLOR_CD = l.COLOR_CD WHERE c.COLOR_FAMILY_CD NOT IN ('MULTI', 'NONE')
+        ), ORDERS AS (
+            SELECT DIM, TARGET_CD, CATEGORY_ID, ORDER_ID, MAX(CASE WHEN KEPT_QTY &gt; 0 THEN BOUGHT_AT END) AS BOUGHT_AT, MAX(KEPT_QTY &lt;= 0 AND RETURNED_QTY &gt; 0) AS SENT_BACK
+              FROM TARGETS WHERE BOUGHT_AT &gt;= #{from} AND BOUGHT_AT &lt;= #{now} GROUP BY DIM, TARGET_CD, CATEGORY_ID, ORDER_ID
+        ), WEIGHTS AS (
+            SELECT DIM, TARGET_CD, CATEGORY_ID, SUM(POW(0.5, TIMESTAMPDIFF(DAY, BOUGHT_AT, #{now}) / #{halfLifeDays})) AS W, COUNT(BOUGHT_AT) AS CNT,
+                   SUM(BOUGHT_AT IS NULL AND SENT_BACK) AS EXCLUDED, MIN(BOUGHT_AT) AS FIRST_AT, MAX(BOUGHT_AT) AS LAST_AT
+              FROM ORDERS GROUP BY DIM, TARGET_CD, CATEGORY_ID
+        )
+        SELECT #{memberId}, DIM, TARGET_CD, CATEGORY_ID, 'INFERRED', ROUND(100 * W / (W + #{halfScoreOrders}), 2), #{ruleVer}, #{now}, #{from}, CNT, EXCLUDED, FIRST_AT, LAST_AT,
+               #{createdByTypeCd}, #{createdBy}, #{createdAt}
+          FROM WEIGHTS WHERE CNT &gt; 0
+    </insert>
+    <delete id="deleteCalculated">DELETE FROM MBR_PREFERENCE WHERE MEMBER_ID = #{memberId} AND PREFERENCE_SOURCE_CD = 'INFERRED'</delete>
+    <delete id="deleteAll">DELETE FROM MBR_PREFERENCE WHERE MEMBER_ID = #{memberId}</delete>
+
+    <delete id="deletePicksExcept">
+        DELETE FROM MBR_PREFERENCE WHERE MEMBER_ID = #{memberId} AND PREFERENCE_SOURCE_CD = 'EXPLICIT'
+        <if test="!categoryIds.isEmpty()">AND NOT (PREFERENCE_DIMENSION_CD = 'CATEGORY' AND CATEGORY_ID IN <foreach collection="categoryIds" item="i" open="(" separator="," close=")">#{i}</foreach>)</if>
+        <if test="!colors.isEmpty()">AND NOT (PREFERENCE_DIMENSION_CD = 'COLOR_FAMILY' AND TARGET_CD IN <foreach collection="colors" item="i" open="(" separator="," close=")">#{i}</foreach>)</if>
+    </delete>
+    <insert id="upsertPick">
+        INSERT INTO MBR_PREFERENCE (MEMBER_ID, PREFERENCE_DIMENSION_CD, TARGET_CD, CATEGORY_ID, PREFERENCE_SOURCE_CD, PREFERENCE_SCORE_VAL, SELECTED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{dimension}, #{targetCd}, #{categoryId}, 'EXPLICIT', #{score}, #{at}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        ON DUPLICATE KEY UPDATE PREFERENCE_SCORE_VAL = #{score}
+    </insert>
+
+    <select id="findItems" resultType="com.shop.member.taste.TasteMapper$Item">
+        SELECT p.PREFERENCE_DIMENSION_CD, p.CATEGORY_ID, c.CATEGORY_PATH_KEY_VAL, c.CATEGORY_ENGLISH_NM, c.CATEGORY_LEVEL_VAL, p.TARGET_CD, v.CODE_ENGLISH_NM AS TARGET_NM, p.PREFERENCE_SOURCE_CD,
+               p.PREFERENCE_SCORE_VAL, p.SCORE_RULE_VER, p.LAST_CALCULATED_AT, p.PURCHASE_ORDER_CNT, p.RETURN_EXCLUDED_ORDER_CNT, p.FIRST_PURCHASED_AT
+          FROM MBR_PREFERENCE p
+          LEFT JOIN PRD_CATEGORY c ON c.CATEGORY_ID = p.CATEGORY_ID
+          LEFT JOIN SYS_CODE v ON v.CODE_GROUP_CD = 'COLOR_FAMILY' AND v.CODE_CD = p.TARGET_CD
+         WHERE p.MEMBER_ID = #{memberId} AND (c.CATEGORY_ID IS NULL OR (c.USE_YN = 'Y' AND c.DELETED_AT IS NULL))
+         ORDER BY p.PREFERENCE_SCORE_VAL DESC, p.PREFERENCE_ID
+    </select>
+    <select id="findPickableCategories" resultType="long">
+        SELECT c.CATEGORY_ID FROM PRD_CATEGORY c WHERE c.CATEGORY_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+           AND c.CATEGORY_LEVEL_VAL IN (1, 2) AND c.DELETED_AT IS NULL
+           AND (c.USE_YN = 'Y' OR EXISTS (SELECT 1 FROM MBR_PREFERENCE p WHERE p.MEMBER_ID = #{memberId} AND p.CATEGORY_ID = c.CATEGORY_ID AND p.PREFERENCE_SOURCE_CD = 'EXPLICIT'))
+    </select>
+    <select id="findEnabledMembers" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER_SETTING WHERE PERSONALIZATION_ENABLED_AT IS NOT NULL AND MEMBER_ID &gt; #{after} ORDER BY MEMBER_ID LIMIT #{limit}
+    </select>
+    <update id="movePicks">
+        UPDATE MBR_PREFERENCE p SET p.MEMBER_ID = #{t}, <include refid="by"/>
+         WHERE p.MEMBER_ID = #{s} AND p.PREFERENCE_SOURCE_CD = 'EXPLICIT' AND p.PREFERENCE_ID NOT IN (
+               SELECT x.PREFERENCE_ID FROM (SELECT a.PREFERENCE_ID FROM MBR_PREFERENCE a JOIN MBR_PREFERENCE b ON b.MEMBER_ID = #{t} AND b.PREFERENCE_SOURCE_CD = 'EXPLICIT'
+                     AND b.CATEGORY_ID &lt;=&gt; a.CATEGORY_ID AND b.TARGET_CD &lt;=&gt; a.TARGET_CD WHERE a.MEMBER_ID = #{s} AND a.PREFERENCE_SOURCE_CD = 'EXPLICIT') x)
+    </update>
+</mapper>

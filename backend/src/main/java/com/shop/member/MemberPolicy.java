@@ -64,6 +64,13 @@ public class MemberPolicy {
     /** 회원당 배송지 최대 개수 (C-64, 주소록 1차 C-311 A) */
     public int deliveryAddressMaxCount() { return p.number(PolicyKey.MEMBER_DELIVERY_ADDRESS_MAX_COUNT); }
 
+    /** 취향 점수의 기준 (C-404 B). 기간, 반감, 주문 수를 관리자가 바꾸면 서버가 규칙 버전을 올린다 */
+    public int preferencePeriodDays() { return p.number(PolicyKey.MEMBER_PREFERENCE_PERIOD); }
+    public int preferenceHalfLifeDays() { return p.number(PolicyKey.MEMBER_PREFERENCE_HALF_LIFE); }
+    public int preferenceHalfScoreOrders() { return p.number(PolicyKey.MEMBER_PREFERENCE_HALF_SCORE_ORDER_COUNT); }
+    public int preferenceSelectedScore() { return p.number(PolicyKey.MEMBER_PREFERENCE_SELECTED_SCORE); }
+    public String preferenceRuleVer() { return p.text(PolicyKey.MEMBER_PREFERENCE_RULE_VER); }
+
     /** 영문·숫자·특수문자 중 최소 종류 수 (PASSWORD_MIN_CHAR_TYPES, C-294 A) */
     public int passwordMinCharTypes() { return p.number(PolicyKey.MEMBER_PASSWORD_MIN_CHAR_TYPES); }
 

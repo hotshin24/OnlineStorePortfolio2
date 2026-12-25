@@ -4,6 +4,8 @@ import org.springframework.http.HttpStatus;
 
 /** API 오류 응답의 code 값과 HTTP 상태. */
 public enum ErrorCode {
+    TASTE_NOT_OPEN(HttpStatus.CONFLICT),                   // 개인화를 켤 때 보일 글이 아직 없음 (3차, C-407 A)
+    TASTE_TERMS_CHANGED(HttpStatus.CONFLICT),              // 화면이 보여 준 글이 지금 것과 다름 (3차, C-407 A)
     STOCK_MONTH_CLOSED(HttpStatus.CONFLICT),               // 마감한 달의 날짜로 재고 원장을 넣으려 함 (2차, IC-250 A)
     STOCK_CLOSING_NOT_ALLOWED(HttpStatus.CONFLICT),        // 월 마감 상태를 바꿀 수 없음. problems 칸에 까닭 (2차, 8-2 C)
     POINT_USE_DISABLED(HttpStatus.CONFLICT),        // 적립금 쓰기가 꺼져 있음 (shop.order.point-use-enabled)

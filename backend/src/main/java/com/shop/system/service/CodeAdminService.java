@@ -234,8 +234,20 @@ public class CodeAdminService {
         v.attr1Val = value;
         RowVersions.requireUpdated(mapper.updateValue(v), "SYS_CODE", codeId);
         changeLog.record("SYS_CODE", codeId, Map.of("ATTR1_VAL", new Object[]{old, value}), "SCREEN", null, null, now());
+        if (v.codeGroupCd.equals("MEMBER_POLICY") && TASTE_RULES.contains(v.codeCd)) raiseTasteRuleVer();
         reloadAfterCommit();
         return new Object[]{old, value};
+    }
+
+    private static final java.util.Set<String> TASTE_RULES = java.util.Set.of("PREFERENCE_PERIOD", "PREFERENCE_HALF_LIFE", "PREFERENCE_HALF_SCORE_ORDER_COUNT");
+
+    /** 취향 점수의 계산 기준이 바뀌면 규칙 버전을 1 올린다. 어느 규칙으로 계산한 점수인지 행에 남는다 (C-404 B). 정책 그룹을 잠근 채 부른다 */
+    private void raiseTasteRuleVer() {
+        CodeRows.Value r = mapper.findValue(cache.find("MEMBER_POLICY", "PREFERENCE_RULE_VER").codeId);
+        String old = r.attr1Val;
+        r.attr1Val = String.valueOf(Integer.parseInt(old) + 1);
+        RowVersions.requireUpdated(mapper.updateValue(r), "SYS_CODE", r.codeId);
+        changeLog.record("SYS_CODE", r.codeId, Map.of("ATTR1_VAL", new Object[]{old, r.attr1Val}), "SCREEN", null, null, now());
     }
 
     /** 그룹·코드 (작업 로그 참고용) */
