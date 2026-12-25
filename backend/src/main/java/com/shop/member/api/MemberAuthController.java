@@ -120,7 +120,9 @@ public class MemberAuthController {
                 .header(HttpHeaders.SET_COOKIE, AuthCookies.clear(AuthCookies.REFRESH, AuthCookies.REFRESH_PATH).toString()).build();
     }
 
-    private ResponseEntity<TokenResponse> tokens(AuthTokens t, boolean app) {
+    private ResponseEntity<TokenResponse> tokens(AuthTokens t, boolean app) { return tokens(t, app, props); }
+
+    static ResponseEntity<TokenResponse> tokens(AuthTokens t, boolean app, MemberPolicy props) {
         if (app) return ResponseEntity.ok(new TokenResponse(t.accessToken(), t.accessTokenExpiresAt(), t.refreshToken(), t.refreshTokenExpiresAt(), t.identityReverificationRequired()));
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE,
                         AuthCookies.set(AuthCookies.REFRESH, AuthCookies.REFRESH_PATH, t.refreshToken(), props.refreshTokenTtl()).toString())

@@ -53,6 +53,7 @@ public class MemberAccountService {
     static final String STATUS = "MEMBER_STATUS_CD";
 
     private final CodeCache codes;
+    private final AuthService auth;
     private final MemberAccountMapper mapper;
     private final MemberMapper members;
     private final LoginAccountMapper accounts;
@@ -73,8 +74,9 @@ public class MemberAccountService {
     public MemberAccountService(MemberAccountMapper mapper, MemberMapper members, LoginAccountMapper accounts, StatusHistory history,
                                 DataChangeLog changes, NotificationService notifications, FieldCipher cipher, Hasher hasher,
                                 PasswordEncoder passwords, MemberPolicy props, MemberPasswordPolicy policy, IdentityVerificationService idv,
-                                OrderMemberSupport orders, PaymentMemberSupport payments, CodeCache codes, Clock clock) {
+                                OrderMemberSupport orders, PaymentMemberSupport payments, CodeCache codes, AuthService auth, Clock clock) {
         this.codes = codes;
+        this.auth = auth;
         this.mapper = mapper;
         this.members = members;
         this.accounts = accounts;
@@ -282,7 +284,8 @@ public class MemberAccountService {
      * 직전 해시를 남기고 다음 안내일 = 오늘 + 90일. 바꾼 기기 말고 다른 기기의 토큰 계열은 폐기 (사유 PASSWORD_CHANGED).
      */
     @Transactional
-    public void changePassword(long memberId, Long deviceSessionId, String current, String next) {
+    /** 모든 기기의 로그인을 끊고, 지금 비밀번호를 다시 확인한 이 기기에만 새 토큰을 준다 (비밀번호-토큰 수정 A, 2026-12-25). 기기를 모르는 토큰이면 null: 다시 로그인한다 */
+    public AuthTokens changePassword(long memberId, Long deviceSessionId, String current, String next, String ip) {
         LocalDateTime now = now();
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             requireActive(mapper.lockMember(memberId));
@@ -295,8 +298,9 @@ public class MemberAccountService {
             if (passwords.matches(next, acc.getPasswordHash()) || (previous != null && passwords.matches(next, previous)))
                 throw new BusinessException(ErrorCode.PASSWORD_REUSED, "지금이나 직전 비밀번호는 다시 쓸 수 없습니다.");
             mapper.updatePassword(memberId, passwords.encode(next), acc.getPasswordHash(), now, nextNotice(now), new Write());
-            mapper.revokeOtherDevices(memberId, deviceSessionId, "PASSWORD_CHANGED", now, new Write());
+            mapper.revokeOtherDevices(memberId, null, "PASSWORD_CHANGED", now, new Write());
             changes.record("MBR_LOGIN_ACCOUNT", acc.getLoginAccountId(), change("PASSWORD_HASH", null, null), "SCREEN", null, null, now);
+            return deviceSessionId == null ? null : auth.newSession(memberId, deviceSessionId, ip, now);
         }
     }
 

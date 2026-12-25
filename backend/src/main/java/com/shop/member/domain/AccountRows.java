@@ -29,7 +29,7 @@ public final class AccountRows {
     public static class GuardState {
         public String memberStatusCd;
         public String identityReverificationRequiredYn;
-        /** 이 토큰의 로그인을 회원이 로그아웃했거나(STB-118) 관리자가 끊었으면(IM-885 B) Y */
+        /** 이 토큰의 로그인을 회원이 로그아웃했거나(STB-118) 관리자가 끊었거나(IM-885 B) 비밀번호를 바꾸거나 재설정해 끊겼으면 Y */
         public String loggedOutYn;
     }
 
