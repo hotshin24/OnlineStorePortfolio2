@@ -984,6 +984,21 @@ class PurgeJobsTest {
             Map<String, Object> again = call(j.job);
             assertThat(again.get("BATCH_RUN_STATUS_CD")).as(j.job + " 다음 실행 " + again.get("ERROR_SUMMARY_CN")).isEqualTo("SUCCEEDED");
             assertThat(count(j.dueCount)).as(j.job + " 다음 실행 뒤 빠진 것").isZero();
+            // 잠긴 행이 없을 때는 고치기 전과 똑같이 지운다
+            restore();
+            copy();
+            j.due.run();
+            List<Map<String, Object>> before = new java.util.ArrayList<>();
+            withOld(j.job, j.oldFile, () -> {
+                assertThat(call(j.job).get("BATCH_RUN_STATUS_CD")).as(j.job + " 고치기 전, 잠긴 행 없음").isEqualTo("SUCCEEDED");
+                before.add(rowCounts());
+                return null;
+            });
+            restore();
+            copy();
+            j.due.run();
+            assertThat(call(j.job).get("BATCH_RUN_STATUS_CD")).as(j.job + " 고친 뒤, 잠긴 행 없음").isEqualTo("SUCCEEDED");
+            assertThat(rowCounts()).as(j.job + " 남은 행 수가 고치기 전과 같음").isEqualTo(before.getFirst());
             System.out.println("[V39] " + j.job + " 고친 뒤: 대상 " + all + ", 잠긴 동안 남은 것 " + j.left + ", 다음 실행 뒤 0");
             restore();
             copy();
@@ -1053,6 +1068,40 @@ class PurgeJobsTest {
             jdbc.execute("DROP TABLE IF EXISTS ZZ_PURGE_EVENT");
             jdbc.execute("DROP TABLE IF EXISTS ZZ_NEW_SEND");
         }
+    }
+
+    /** 테이블마다 남은 행 수와, 비운 IP를 볼 수 있게 IP가 남은 행 수 */
+    private Map<String, Object> rowCounts() {
+        Map<String, Object> m = new java.util.TreeMap<>();
+        for (String t : TABLES) m.put(t, count("SELECT COUNT(*) FROM " + t));
+        m.put("ip", count("SELECT COUNT(ORDER_REQUEST_IP) FROM ORD_ORDER_DETAIL") + count("SELECT COUNT(REQUEST_IP) FROM ORD_ORDER_RECORD") + count("SELECT COUNT(PAYMENT_REQUEST_IP) FROM PAY_PAYMENT"));
+        return m;
+    }
+
+    @Test
+    @DisplayName("V39 겹침: 지울 대사 실행을 고른 뒤 잠그기 전에 새 재고 예외가 그 실행을 가리키면 지우지 않고, 같이 고른 다른 실행은 다음 실행에서 지움 (STB-44)")
+    void newReferenceWhilePurging() throws Exception {
+        long a = reconRun("'2015-01-01'", "R1"), b = reconRun("'2015-01-01'", "R2");
+        String now = (String) jdbc.queryForMap("SHOW CREATE PROCEDURE INV_RETENTION_PURGE_RUN").get("Create Procedure");
+        int at = now.indexOf("START TRANSACTION;", now.indexOf("each_run: LOOP"));
+        assertThat(at).isPositive();
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'INV_RETENTION_PURGE' AND r.BASE_DT = CURDATE()");
+        try {
+            jdbc.execute("DROP PROCEDURE INV_RETENTION_PURGE_RUN");
+            jdbc.execute(now.substring(0, at) + "DO SLEEP(3); " + now.substring(at));
+            java.util.concurrent.CompletableFuture<Void> f = java.util.concurrent.CompletableFuture.runAsync(() -> jdbc.execute("CALL INV_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)"));
+            Thread.sleep(1500);
+            exception(a, "NOW(6)");
+            f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            jdbc.execute("DROP PROCEDURE IF EXISTS INV_RETENTION_PURGE_RUN");
+            jdbc.execute(now);
+        }
+        assertThat(lastRun("INV_RETENTION_PURGE").get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+        assertThat(jdbc.queryForList("SELECT RECONCILIATION_RUN_ID FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_KEY_VAL LIKE 'TEST:R%'", Long.class)).contains(a);
+        assertThat(call("INV_RETENTION_PURGE").get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForList("SELECT RECONCILIATION_RUN_ID FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_KEY_VAL LIKE 'TEST:R%'", Long.class)).containsExactly(a);
+        assertThat(b).isPositive();
     }
 
     @Test
