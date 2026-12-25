@@ -80,7 +80,7 @@ public class AdminWarehouseController {
 
     public record ShipmentResponse(long shipmentId, String shipmentNo, String shipmentStatusCd) {}
 
-    public record PackLineRequest(@NotNull Long shipmentRequestItemId, @Min(1) int qty) {}
+    public record PackLineRequest(@NotNull Long shipmentRequestItemId, @Min(1) int qty, @NotNull Long rowVer) {}
 
     public record IssueWaybillRequest(@NotEmpty List<@Valid PackLineRequest> lines, @NotBlank String boxSizeCd) {}
 
@@ -97,7 +97,7 @@ public class AdminWarehouseController {
 
     public record ShortageConfirmRequest(@NotEmpty List<@Valid ShortageLineRequest> lines, @NotBlank String basisDesc) {}
 
-    public record ReshipLineRequest(@NotNull Long shipmentRequestItemId, @Min(1) int qty) {}
+    public record ReshipLineRequest(@NotNull Long shipmentRequestItemId, @Min(1) int qty, @NotNull Long rowVer) {}
 
     public record MissingReshipRequest(@NotEmpty List<@Valid ReshipLineRequest> lines) {}
 
@@ -131,7 +131,7 @@ public class AdminWarehouseController {
     public ResponseEntity<IssuedWaybill> issueWaybill(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
                                                       @Valid @RequestBody IssueWaybillRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofShipment(id))));
-        IssuedWaybill w = work.issueWaybill(id, body.lines().stream().map(l -> new PackLine(l.shipmentRequestItemId(), l.qty())).toList(), body.boxSizeCd());
+        IssuedWaybill w = work.issueWaybill(id, body.lines().stream().map(l -> new PackLine(l.shipmentRequestItemId(), l.qty(), l.rowVer())).toList(), body.boxSizeCd());
         log(p, req, "DLV_SHIPMENT_WAYBILL", w.waybillId(), "송장 발번", Map.of("출고ID", id, "상자규격코드", body.boxSizeCd()));
         return ResponseEntity.status(HttpStatus.CREATED).body(w);
     }
@@ -212,7 +212,7 @@ public class AdminWarehouseController {
     public ResponseEntity<ReshipResult> requestMissingReship(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
                                                              @Valid @RequestBody MissingReshipRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
-        ReshipResult r = shortages.requestMissingReship(id, body.lines().stream().map(l -> new ReshipInput(l.shipmentRequestItemId(), l.qty())).toList());
+        ReshipResult r = shortages.requestMissingReship(id, body.lines().stream().map(l -> new ReshipInput(l.shipmentRequestItemId(), l.qty(), l.rowVer())).toList());
         log(p, req, "DLV_SHIPMENT_WAYBILL", id, "출고 누락 재발송 요청", Map.of("새출고요청ID", r.shipmentRequestId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }

@@ -104,6 +104,7 @@ class CustomerCancelReturnTest {
     @Autowired com.shop.notification.service.NotificationService notifications;
 
     @Autowired com.shop.member.service.MemberWithdrawalBatchService withdrawal;
+    @Autowired com.shop.member.service.MemberAccountService accounts;
     @Autowired com.shop.order.service.OrderPiiArchiveService archives;
     @Autowired com.shop.order.mapper.OrderCheckMapper orderChecks;
     @Autowired com.shop.system.service.PiiArchive piiArchive;
@@ -205,6 +206,28 @@ class CustomerCancelReturnTest {
 
     record Paid(long orderId, String orderNo, long orderItemId, String orderItemNo, long requestId, long requestItemId, long paymentId, long amount) {}
 
+    private boolean chargeDeliveryFee;
+
+    /** 결제 전 주문을 배송비를 낸 주문으로 바꾼다 (회원 1은 등급 무료배송이라 그대로는 배송비가 0) */
+    private long chargeFee(String orderNo) {
+        long fee = jdbc.queryForObject("SELECT DELIVERY_FEE_DISCOUNT_AMT FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
+        assertThat(fee).isPositive();
+        jdbc.update("UPDATE ORD_ORDER SET DELIVERY_FEE_DISCOUNT_AMT = 0, DELIVERY_FEE_DISCOUNT_REASON_CD = NULL, PAYMENT_AMT = PAYMENT_AMT + ?,"
+                + " PG_VAT_AMT = TRUNCATE((PG_TAXABLE_AMT + ?) / 11, 0), PG_TAXABLE_AMT = PG_TAXABLE_AMT + ? WHERE ORDER_NO = ?", fee, fee, fee, orderNo);
+        return fee;
+    }
+
+    /** 배송비를 낸 주문으로 2벌 배송 완료 */
+    private Paid deliveredTwoWithFee() {
+        chargeDeliveryFee = true;
+        try { return deliveredTwo(); } finally { chargeDeliveryFee = false; }
+    }
+
+    private String proxyReturn(Paid p, int qty, String reason, LocalDateTime at) {
+        return asWorker(() -> claims.requestByAdmin(1, p.orderNo(),
+                List.of(new com.shop.claim.service.ReturnRequestService.Line(p.orderItemNo(), qty, reason)), "고객센터 접수", at));
+    }
+
     /** 회원 1이 코트 블랙 M을 qty벌 사서 결제하고 계약 서면까지 교부 */
     private Paid paid(int qty) {
         return paid(MEMBER, qty, "101동 1001호");
@@ -224,6 +247,7 @@ class CustomerCancelReturnTest {
         }
         String orderNo = orders.create(member, SalesChannel.APP, key(), "127.0.0.1",
                 new OrderCreateRequest("BUY_NOW", "IOS", lines, amount, ad, "TERMS-2026-11")).orderNo();
+        if (chargeDeliveryFee) amount += chargeFee(orderNo);
         String paymentNo = payments.start(member, orderNo, SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
         payments.confirm(member, paymentNo, new PaymentConfirmRequest("pk-" + key(), amount));
         long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
@@ -777,6 +801,81 @@ class CustomerCancelReturnTest {
     }
 
     @Test
+    @DisplayName("판매자 잘못 반품 (STB-73): 불량이면 면제 배송비를 빼지 않고, 단순 변심이면 뺀다. 한 번에 섞여 들어오면 단순 변심 몫으로만 판정한다")
+    void sellerFaultKeepsWaivedFee() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+        LocalDate day = LocalDate.of(2026, 12, 7);
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId()), pay = itemPaymentAmt(p.orderItemId());
+        requestReturn(p, 1, "DEFECTIVE");
+        ReturnResult r1 = giveBack(p, 1, 0, 1, at, day);
+        assertThat(r1.waivedDeliveryFeeDeductedAmt()).isZero();
+        assertThat(r1.refundAmt()).isEqualTo(Math.floorDiv(pay, 2L));
+        ReturnResult r2 = giveBack(p, 1, 1, 0, at, day);   // 남은 한 벌은 단순 변심. 이미 기준 아래라 빼지 않는다
+        assertThat(r1.refundAmt() + r2.refundAmt()).isEqualTo(pay);
+        assertThat(r2.deliveryFeeRefundedAmt()).isZero();
+
+        clock.set(NOW);
+        Paid q = deliveredTwo();   // 기준을 한 벌 값으로 낮춰 두 번째 한 벌이 기준을 깨게
+        makeFreeThreshold(q.orderId());
+        jdbc.update("UPDATE ORD_ORDER SET FREE_DELIVERY_THRESHOLD_AMT = FLOOR(FREE_DELIVERY_THRESHOLD_AMT / 2) WHERE ORDER_ID = ?", q.orderId());
+        requestReturn(q, 1, "WRONG_DELIVERY");
+        requestReturn(q, 1, "SIMPLE_CHANGE_OF_MIND");
+        ReturnResult both = giveBack(q, 2, 2, 0, at, day);
+        assertThat(both.waivedDeliveryFeeDeductedAmt()).as("오배송 한 벌을 먼저 뺀 뒤 단순 변심 한 벌이 기준을 깸").isEqualTo(fee);
+        assertThat(both.deliveryFeeRefundedAmt()).isZero();
+    }
+
+    @Test
+    @DisplayName("판매자 잘못 반품 (STB-73): 주문 전체를 그 사유로 돌려받으면 마지막 반품에 처음 낸 배송비를 한 번 더해 낸 돈을 모두 돌려준다. 단순 변심이 섞이면 더하지 않는다")
+    void sellerFaultRefundsPaidFee() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+        LocalDate day = LocalDate.of(2026, 12, 7);
+        Paid p = deliveredTwoWithFee();
+        long paid = jdbc.queryForObject("SELECT APPROVED_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Long.class, p.paymentId());
+        long fee = paid - itemPaymentAmt(p.orderItemId());
+        assertThat(fee).isPositive();
+        requestReturn(p, 1, "DEFECTIVE");
+        ReturnResult r1 = giveBack(p, 1, 0, 1, at, day);
+        assertThat(r1.deliveryFeeRefundedAmt()).as("아직 한 벌이 남음").isZero();
+        requestReturn(p, 1, "MISREPRESENTATION");
+        ReturnResult r2 = giveBack(p, 1, 1, 0, at, day);
+        assertThat(r2.deliveryFeeRefundedAmt()).isEqualTo(fee);
+        assertThat(r1.refundAmt() + r2.refundAmt()).isEqualTo(paid);
+        assertThat(jdbc.queryForMap("SELECT PG_CANCELED_AMT, REFUNDABLE_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", p.paymentId()))
+                .satisfies(m -> assertThat(l(m.get("PG_CANCELED_AMT"))).isEqualTo(paid)).satisfies(m -> assertThat(l(m.get("REFUNDABLE_AMT"))).isZero());
+
+        clock.set(NOW);
+        Paid q = deliveredTwoWithFee();
+        requestReturn(q, 1, "SIMPLE_CHANGE_OF_MIND");
+        giveBack(q, 1, 1, 0, at, day);
+        requestReturn(q, 1, "DEFECTIVE");
+        ReturnResult last = giveBack(q, 1, 0, 1, at, day);
+        assertThat(last.deliveryFeeRefundedAmt()).isZero();
+        assertThat(jdbc.queryForObject("SELECT SUM(REFUND_TOTAL_AMT) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Long.class, q.orderId())).isEqualTo(paid - fee);
+    }
+
+    @Test
+    @DisplayName("관리자가 대신 접수한 판매자 잘못 반품은 배송 완료 뒤 3개월까지, 단순 변심과 고객 화면은 7일 그대로 (결정 대기 35번 A)")
+    void sellerFaultWithinThreeMonths() {
+        Paid p = deliveredTwo();   // 12-07 배송 완료
+        LocalDateTime last = LocalDateTime.of(2027, 3, 7, 23, 0);
+        clock.set(last);
+        code(() -> proxyReturn(p, 1, "SIMPLE_CHANGE_OF_MIND", last), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);
+        code(() -> requestReturn(p, 1, "DEFECTIVE"), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);
+        code(() -> giveBack(p, 1, 0, 1, last, last.toLocalDate()), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);   // 신청 없이 도착 확인만 하면 단순 변심으로 본다
+        String no = proxyReturn(p, 1, "DEFECTIVE", last);
+        assertThat(jdbc.queryForObject("SELECT ci.REQUEST_DEADLINE_AT FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID WHERE c.CLAIM_NO = ?",
+                LocalDateTime.class, no)).isEqualTo(LocalDateTime.of(2027, 3, 8, 0, 0));
+        code(() -> giveBack(p, 2, 1, 1, last, last.toLocalDate()), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);   // 한 벌은 신청이 없음
+        assertThat(giveBack(p, 1, 0, 1, last, last.toLocalDate()).returnedQty()).isEqualTo(1);
+        assertThat(claim(no)).containsEntry("CLAIM_STATUS_CD", "COMPLETED").containsEntry("FAULT_PARTY_CD", "SELLER");
+        LocalDateTime late = LocalDateTime.of(2027, 3, 8, 0, 0);
+        clock.set(late);
+        code(() -> proxyReturn(p, 1, "DEFECTIVE", late), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);
+    }
+
+    @Test
     @DisplayName("면제 배송비: 등급 무료배송 주문은 빼지 않는다")
     void gradeFreeNotDeducted() {
         Paid p = deliveredTwo();
@@ -1168,8 +1267,86 @@ class CustomerCancelReturnTest {
     // ---------------------------------------------------------------- 1차 고객 반품 신청 (클레임 CL-107~CL-116, 2026-12-20)
 
     private String requestReturn(Paid p, int qty, String reason) {
-        return ActorContext.callAs(Actor.member(MEMBER), () -> claims.requestByMember(MEMBER, p.orderNo(),
+        return requestReturn(MEMBER, p, qty, reason);
+    }
+
+    private String requestReturn(long member, Paid p, int qty, String reason) {
+        return ActorContext.callAs(Actor.member(member), () -> claims.requestByMember(member, p.orderNo(),
                 List.of(new com.shop.claim.service.ReturnRequestService.Line(p.orderItemNo(), qty, reason)), "사이즈가 커요"));
+    }
+
+    /** 12-07 배송 완료, 구매 확정까지 마친 한 벌 */
+    private Paid confirmedOne(long member, String address) {
+        clock.set(NOW);   // 앞 주문의 배송 완료 뒤 시각에서 되돌린다
+        Paid p = paid(member, 1, address);
+        long w = ship(p, 1, NOW);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w, LocalDateTime.of(2026, 12, 7, 10, 0), "문 앞 배달"));
+        confirmItem(member, p);
+        return p;
+    }
+
+    private String memberStatus(long id) {
+        return jdbc.queryForObject("SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = ?", String.class, id);
+    }
+
+    @Test
+    @DisplayName("구매 확정 뒤 신청한 반품이 끝나지 않으면 탈퇴 확정과 분리 보관을 미루고, 철회·거절·도착 확인으로 끝나면 다음 실행에서 확정하고 옮긴다 (주문 10-11 A, 회원 C-297 A, STB-92)")
+    void withdrawalWaitsForReturn() {
+        long a = copyMember("철회할회원"), b = copyMember("보낼회원"), c = copyMember("거절될회원");
+        Paid pa = confirmedOne(a, "101동 101호"), pb = confirmedOne(b, "102동 102호"), pc = confirmedOne(c, "103동 103호");
+        for (long m : List.of(a, b, c)) assertThat(accounts.pendingTransactions(m)).as("구매 확정만 하면 끝난 거래").isZero();
+        clock.set(LocalDateTime.of(2026, 12, 8, 10, 0));
+        String ca = requestReturn(a, pa, 1, "SIMPLE_CHANGE_OF_MIND"), cb = requestReturn(b, pb, 1, "SIMPLE_CHANGE_OF_MIND"), cc = requestReturn(c, pc, 1, "SIMPLE_CHANGE_OF_MIND");
+        for (long m : List.of(a, b, c)) assertThat(accounts.pendingTransactions(m)).as("진행 중인 반품 1건").isEqualTo(1);
+        for (long m : List.of(a, b, c)) requestWithdrawal(m, LocalDateTime.of(2026, 12, 10, 0, 0));
+
+        clock.set(LocalDateTime.of(2026, 12, 16, 3, 0));   // 유예와 청약철회 기간이 모두 지남, 환불 요청은 아직 없음
+        runWithdrawalBatch();
+        for (long m : List.of(a, b, c)) assertThat(memberStatus(m)).isEqualTo("WITHDRAWAL_PENDING");
+        assertThat(detail(pa.orderId()).get("RECIPIENT_NM")).isNotNull();
+
+        ActorContext.runAs(Actor.member(a), () -> claims.withdrawByMember(a, pa.orderNo(), ca));
+        assertThat(jdbc.update("UPDATE CLM_CLAIM SET CLAIM_STATUS_CD = 'REJECTED', REJECTION_REASON_CD = 'CUSTOMER_DAMAGE', REJECTION_DETAIL_DESC = '사용 흔적', REJECTED_BY_ADMIN_USER_ID = 1,"
+                + " COMPLETED_AT = ? WHERE CLAIM_NO = ?", LocalDateTime.of(2026, 12, 16, 9, 0), cc)).isEqualTo(1);   // 1차에는 거절 화면이 없어 상태만 만든다
+        clock.set(LocalDateTime.of(2026, 12, 16, 10, 0));
+        giveBack(pb, 1, 1, 0, LocalDateTime.of(2026, 12, 8, 10, 0), LocalDate.of(2026, 12, 16));
+        assertThat(claim(cb)).containsEntry("CLAIM_STATUS_CD", "COMPLETED");
+        assertThat(jdbc.queryForObject("SELECT REFUND_REQUEST_STATUS_CD FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", String.class, pb.orderId())).isEqualTo("COMPLETED");
+        for (long m : List.of(a, b, c)) assertThat(accounts.pendingTransactions(m)).as("끝난 반품은 세지 않음").isZero();
+
+        clock.set(LocalDateTime.of(2026, 12, 17, 3, 0));
+        runWithdrawalBatch();
+        for (long m : List.of(a, b, c)) assertThat(memberStatus(m)).isEqualTo("WITHDRAWN");
+        for (Paid p : List.of(pa, pb, pc)) {
+            assertThat(detail(p.orderId()).get("RECIPIENT_NM")).isNull();
+            assertThat(piiArchive.find("ORD_ORDER_DETAIL", p.orderId())).isNotNull();
+        }
+    }
+
+    @Test
+    @DisplayName("이미 탈퇴가 확정된 회원이라도 반품이 진행 중인 주문은 분리 보관으로 옮기지 않고, 매일 검증도 누락으로 보지 않는다 (STB-92)")
+    void archiveWaitsForReturn() {
+        long m = copyMember("먼저탈퇴");
+        Paid p = confirmedOne(m, "104동 104호");
+        clock.set(LocalDateTime.of(2026, 12, 8, 10, 0));
+        String no = requestReturn(m, p, 1, "SIMPLE_CHANGE_OF_MIND");
+        requestWithdrawal(m, LocalDateTime.of(2026, 12, 10, 0, 0));
+        withdrawn(m);
+        LocalDateTime now = LocalDateTime.of(2026, 12, 16, 3, 0);
+        clock.set(now);
+        assertThat(archives.targets(maxOrderId, 100, now.toLocalDate())).isEmpty();
+        assertThat(archives.archive(p.orderId(), now)).isFalse();
+        // 매일 검증은 DB 날짜 기준이라 날짜를 과거로
+        jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_REQUESTED_AT = NOW(6) - INTERVAL 30 DAY, WITHDRAWAL_SCHEDULED_AT = NOW(6) - INTERVAL 20 DAY, WITHDRAWN_AT = NOW(6) - INTERVAL 20 DAY WHERE MEMBER_ID = ?", m);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = CURDATE() - INTERVAL 20 DAY WHERE ORDER_ID = ?", p.orderId());
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = FIRST_SHIPPED_AT WHERE ORDER_ITEM_ID = ?", p.orderItemId());
+        assertThat(orderChecks.check("WITHDRAWN_ORDER_PII", 100)).doesNotContain("ORD_ORDER:" + p.orderId());
+
+        ActorContext.runAs(Actor.member(m), () -> claims.withdrawByMember(m, p.orderNo(), no));
+        jdbc.update("UPDATE CLM_CLAIM SET COMPLETED_AT = NOW(6) - INTERVAL 3 DAY WHERE CLAIM_NO = ?", no);
+        assertThat(orderChecks.check("WITHDRAWN_ORDER_PII", 100)).as("반품이 끝나고 며칠 지나도 남아 있으면 누락").contains("ORD_ORDER:" + p.orderId());
+        assertThat(archives.archive(p.orderId(), now)).isTrue();
     }
 
     private Map<String, Object> claim(String claimNo) {

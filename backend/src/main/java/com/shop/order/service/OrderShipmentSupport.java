@@ -38,18 +38,27 @@ public class OrderShipmentSupport {
     private final OrderNotices notices;
     private final OrderRecords records;
     private final com.shop.member.service.MemberLockSupport memberLocks;
+    private final org.springframework.beans.factory.ObjectProvider<OrderItemChangeListener> listeners;
 
     private final com.shop.order.discount.OrderCoupons coupons;
 
     public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices, OrderRecords records,
                                 com.shop.member.service.MemberLockSupport memberLocks,
-            com.shop.order.discount.OrderCoupons coupons) {
+                                org.springframework.beans.factory.ObjectProvider<OrderItemChangeListener> listeners,
+                                com.shop.order.discount.OrderCoupons coupons) {
+        this.listeners = listeners;
         this.coupons = coupons;
         this.memberLocks = memberLocks;
         this.records = records;
         this.mapper = mapper;
         this.summary = summary;
         this.notices = notices;
+    }
+
+    /** 받은 수량이나 반품 수량이 바뀌었음을 알린다. 처리의 맨 끝에서 한 번 부른다 (PM-427 A) */
+    public void itemsChanged(java.util.Collection<Long> orderItemIds, LocalDateTime now) {
+        List<Long> ids = orderItemIds.stream().distinct().sorted().toList();
+        if (!ids.isEmpty()) listeners.forEach(l -> l.onOrderItemsChanged(ids, now));
     }
 
     /** 주문 행을 잠그고 출고에 필요한 값을 읽는다 */

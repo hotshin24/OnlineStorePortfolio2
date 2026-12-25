@@ -84,7 +84,7 @@
     </update>
 
     <select id="lockOpenItems" resultType="com.shop.claim.domain.ClaimRows$Item">
-        SELECT ci.CLAIM_ITEM_ID, ci.CLAIM_ID, ci.ORDER_ITEM_ID, ci.REQUESTED_QTY, ci.APPROVED_QTY, ci.ITEM_RESULT_CD
+        SELECT ci.CLAIM_ITEM_ID, ci.CLAIM_ID, ci.ORDER_ITEM_ID, ci.REQUESTED_QTY, ci.APPROVED_QTY, ci.ITEM_RESULT_CD, ci.CUSTOMER_REASON_CD
           FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
          WHERE ci.ORDER_ITEM_ID = #{orderItemId} AND c.CLAIM_STATUS_CD = 'APPROVED' AND ci.APPROVED_QTY &lt; ci.REQUESTED_QTY
          ORDER BY ci.CLAIM_ID, ci.CLAIM_ITEM_ID
@@ -98,6 +98,12 @@
                ITEM_RESULT_CD = CASE WHEN APPROVED_QTY = REQUESTED_QTY THEN 'APPROVED' ELSE ITEM_RESULT_CD END, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
          WHERE CLAIM_ITEM_ID = #{claimItemId} AND APPROVED_QTY + #{qty} &lt;= REQUESTED_QTY
     </update>
+
+    <!-- 판매자 잘못(불량·오배송·설명과 다름)으로 도착까지 확인한 수량 (STB-73) -->
+    <select id="sumSellerFaultReturned" resultType="int">
+        SELECT COALESCE(SUM(ci.APPROVED_QTY), 0) FROM CLM_CLAIM c JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ID = c.CLAIM_ID
+         WHERE c.ORDER_ID = #{orderId} AND c.CLAIM_TYPE_CD = 'RETURN' AND ci.CUSTOMER_REASON_CD IN ('DEFECTIVE', 'WRONG_DELIVERY', 'MISREPRESENTATION')
+    </select>
 
     <select id="sumApproved" resultType="int">
         SELECT COALESCE(SUM(APPROVED_QTY), 0) FROM CLM_CLAIM_ITEM WHERE CLAIM_ID = #{claimId}

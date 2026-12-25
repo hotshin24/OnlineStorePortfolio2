@@ -26,7 +26,8 @@ final class PriceTimeline {
     final LocalDateTime now;
 
     PriceTimeline(List<PriceRow> rows, List<Long> colorIds, BigDecimal cacheList, LocalDateTime now) {
-        this.live = rows.stream().filter(PriceTimeline::live).toList();
+        List<PriceRow> alive = rows.stream().filter(PriceTimeline::live).toList();
+        this.live = alive.stream().filter(x -> !willBeSuperseded(alive, x)).toList();
         this.colorIds = colorIds;
         this.cacheList = cacheList;
         this.now = now;
@@ -37,6 +38,32 @@ final class PriceTimeline {
         if (r.appliedAt != null) return true;
         return "REQUESTED".equals(r.requestStatusCd)
                 && List.of("NOT_REQUIRED", "APPROVED", "PENDING").contains(r.approvalStatusCd);
+    }
+
+    /** 스타일 전체 복귀 행의 원래 특가. 연장·종료 변경으로 만든 복귀 행은 대상 특가를 직접 가리킨다. 복귀 행이 아니거나 못 찾으면 null */
+    static PriceRow saleOf(List<PriceRow> rows, PriceRow restore) {
+        if (!restoreRow(restore)) return null;
+        return rows.stream().filter(s -> s.isSale() && s.styleColorId == null && !"RESTORE".equals(s.priceChangeReasonCd))
+                .filter(s -> restore.extendedSalePriceHistId != null ? restore.extendedSalePriceHistId.equals(s.priceHistId)
+                        : Objects.equals(s.priceChangeRequestId, restore.priceChangeRequestId) && restore.applyStartAt.equals(s.applyEndAt))
+                .findFirst().orElse(null);
+    }
+
+    private static boolean restoreRow(PriceRow x) {
+        return x.isSale() && x.styleColorId == null && "RESTORE".equals(x.priceChangeReasonCd);
+    }
+
+    /** 새 스타일 전체 판매가 r이 복귀 예약 restore의 시작 시각까지 이어지는가. 배치가 밀려 늦게 반영했어도 예약한 시작으로 본다. 복귀 행끼리는 보지 않는다 (STB-80) */
+    static boolean outlives(PriceRow r, PriceRow restore) {
+        return r.isSale() && r.styleColorId == null && !"RESTORE".equals(r.priceChangeReasonCd) && restoreRow(restore)
+                && r.applyStartAt.isBefore(restore.applyStartAt) && (r.applyEndAt == null || !r.applyEndAt.isBefore(restore.applyStartAt));
+    }
+
+    /** 반영 때 대체로 철회될 복귀 예약: 원래 특가 뒤에 시작해 복귀 시각까지 이어지는 판매가가 있다 (STB-80) */
+    private static boolean willBeSuperseded(List<PriceRow> alive, PriceRow x) {
+        if (x.appliedAt != null) return false;
+        PriceRow sale = saleOf(alive, x);
+        return sale != null && alive.stream().anyMatch(r -> r != sale && outlives(r, x) && eff(sale).isBefore(eff(r)));
     }
 
     static LocalDateTime eff(PriceRow r) {

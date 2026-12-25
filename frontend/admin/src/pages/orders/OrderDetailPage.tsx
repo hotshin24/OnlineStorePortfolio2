@@ -528,7 +528,7 @@ export function OrderDetailPage() {
       {open === "release" && <ReleaseDialog order={o} onClose={close} />}
       {open === "unmask" && <UnmaskDialog orderNo={orderNo} guest={guest} onClose={close} onDone={(x) => setUnmasked((prev) => ({ ...prev, ...x }))} />}
       {open === "address" && <AddressDialog order={o} onClose={close} />}
-      {open === "resend" && <ResendDialog orderNo={orderNo} onClose={close} />}
+      {open === "resend" && <ResendDialog orderNo={orderNo} seenCnt={Number(o.CONTRACT_RESEND_CNT)} onClose={close} />}
       {open === "proxy" && <ProxyReturnDialog orderNo={orderNo} items={proxyItems} onClose={close} />}
       {returning && (
         <ReturnDialog
