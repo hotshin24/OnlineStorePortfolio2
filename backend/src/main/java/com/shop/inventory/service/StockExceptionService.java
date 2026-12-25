@@ -20,7 +20,8 @@ import java.util.Set;
 
 /**
  * 재고 예외 조회·종결과 대사 실행 조회 (구현 IM-300 A). 조정 없음은 대사·현장 발견 유형, 처리 완료는 감시 신호 유형만 (CK_INV_STOCK_EXCEPTION_STATUS_TYPE).
- * 처리 내용은 필수이고 기존 내용 뒤에 덧붙인다. 행 버전으로 저장해 그 사이 배치가 다시 찾아 고쳤으면 409 (IC-493 A). 조정 완료는 실사 조정 API 때.
+ * 처리 내용은 필수이고 기존 내용 뒤에 덧붙인다. 행 버전으로 저장해 그 사이 배치가 다시 찾아 고쳤으면 409 (IC-493 A). 조정 완료는 실사 조정 API가 닫거나,
+ * 피킹 결품을 다시 찾아도 없을 때 재고를 건드리지 않고 닫는다. 결품 때 이미 정상 수량을 뺀 원장이 있어야 한다 (STB-121, IC-522 A).
  */
 @Service
 public class StockExceptionService {
@@ -31,7 +32,7 @@ public class StockExceptionService {
             "RESTOCK_DEMAND", "LOW_STOCK");
     public static final int HANDLING_MAX = 300;
 
-    public enum Close { NO_ADJUSTMENT, RESOLVED }
+    public enum Close { NO_ADJUSTMENT, RESOLVED, ADJUSTED }
 
     private final ReconMapper mapper;
     private final Clock clock;
@@ -61,12 +62,23 @@ public class StockExceptionService {
         if (cn.isEmpty() || cn.length() > HANDLING_MAX)
             throw new BusinessException(ErrorCode.STOCK_EXCEPTION_INPUT_INVALID, "처리 내용은 1~" + HANDLING_MAX + "자입니다.");
         StockExceptionView v = detail(id);
-        boolean allowed = kind == Close.NO_ADJUSTMENT
-                ? RECON_TYPES.contains(v.stockExceptionTypeCd) || "FIELD_DISCOVERY".equals(v.stockExceptionTypeCd)
-                : SIGNAL_TYPES.contains(v.stockExceptionTypeCd);
+        boolean allowed = switch (kind) {
+            case NO_ADJUSTMENT -> RECON_TYPES.contains(v.stockExceptionTypeCd) || "FIELD_DISCOVERY".equals(v.stockExceptionTypeCd);
+            case RESOLVED -> SIGNAL_TYPES.contains(v.stockExceptionTypeCd);
+            case ADJUSTED -> "FIELD_DISCOVERY".equals(v.stockExceptionTypeCd);
+        };
         if (!allowed || !"CHECKING".equals(v.stockExceptionStatusCd))
             throw new BusinessException(ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT, "재고 예외 " + id + "은(는) " + v.stockExceptionTypeCd + "·"
                     + v.stockExceptionStatusCd + "이라 " + kind + "로 처리할 수 없습니다.");
+        int missing = "FIELD_DISCOVERY".equals(v.stockExceptionTypeCd) ? -mapper.sumPickShortage(id) : 0;
+        if (kind == Close.NO_ADJUSTMENT && missing > 0) throw new BusinessException(ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT,
+                "피킹 결품으로 이미 재고를 " + missing + "개 뺀 예외라 조정 없음으로 닫을 수 없습니다. 다시 찾아도 없으면 피킹 결품 조정 완료로, 찾았으면 실사 조정으로 처리해 주세요.");
+        if (kind == Close.ADJUSTED) {
+            // 결품 때 이미 뺀 수량. 여기서는 재고도 원장도 바꾸지 않는다
+            if (missing <= 0) throw new BusinessException(ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT,
+                    "이 예외에는 피킹 결품으로 재고를 뺀 원장이 없습니다. 실사 조정이나 조정 없음으로 처리해 주세요.");
+            cn = "[피킹 결품 " + missing + "개, 다시 찾아도 없음. 결품 때 이미 뺌] " + cn;
+        }
         ReconExceptionWrite w = new ReconExceptionWrite();
         w.stockExceptionId = id;
         w.statusCd = kind.name();

@@ -108,6 +108,8 @@
                                 AND nr.RECONCILIATION_SCOPE_CD = 'ALL' AND nr.RECONCILIATION_RUN_STATUS_CD = 'COMPLETED'
                                 AND (nr.RECONCILIATION_DT, nr.COMPARISON_CUTOFF_AT) &gt; (lr.RECONCILIATION_DT, lr.COMPARISON_CUTOFF_AT)
                            WHERE lr.RECONCILIATION_RUN_ID = e.LAST_RECONCILIATION_RUN_ID) END AS OUTDATED,
+        GREATEST(-(SELECT COALESCE(SUM(pl.NORMAL_DELTA_QTY), 0) FROM INV_STOCK_LEDGER pl WHERE pl.STOCK_EXCEPTION_ID = e.STOCK_EXCEPTION_ID
+                    AND pl.STOCK_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT' AND pl.ADJUSTMENT_DETAIL_REASON_CD = 'PICK_SHORTAGE'), 0) AS PICK_SHORTAGE_QTY,
         <!-- 대상 상품 (구현 IM-584 A) -->
         t.STOCK_ID AS TARGET_STOCK_ID, w.WAREHOUSE_NM, t.SKU_ID, k.SKU_NO, st.STYLE_NO, st.STYLE_NM, sc.COLOR_DISPLAY_NM, k.SIZE_CD,
         t.NORMAL_QTY, t.DEFECTIVE_QTY, t.RESERVED_QTY, t.ALLOCATED_QTY
@@ -178,6 +180,11 @@
 
     <select id="findException" resultType="com.shop.inventory.domain.StockExceptionView">
         SELECT <include refid="excCols"/> WHERE e.STOCK_EXCEPTION_ID = #{id}
+    </select>
+
+    <select id="sumPickShortage" resultType="int">
+        SELECT COALESCE(SUM(NORMAL_DELTA_QTY), 0) FROM INV_STOCK_LEDGER
+         WHERE STOCK_EXCEPTION_ID = #{stockExceptionId} AND STOCK_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT' AND ADJUSTMENT_DETAIL_REASON_CD = 'PICK_SHORTAGE'
     </select>
 
     <update id="closeException">
