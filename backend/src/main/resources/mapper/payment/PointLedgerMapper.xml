@@ -48,6 +48,20 @@
     </select>
     <select id="sumSpendable" resultType="long">SELECT COALESCE(SUM(REMAINING_AMT), 0) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId} AND <include refid="liveExpires"/> &gt;= #{today}</select>
 
+    <!-- 소멸 행의 키가 'EXPIRE:{적립}'인 것만. 'EXPIRE:{적립}:RELEASE:…'는 같은 금액을 바로 새 건으로 다시 준 것이라 사라진 것이 아니고, 그 새 건이 소멸하면 그때 센다 -->
+    <select id="sumLapsed" resultType="long">
+        WITH RECURSIVE lot AS (
+            SELECT POINT_LEDGER_ID AS ID, REMAINING_AMT AS LEFT_AMT, EXPIRES_DT AS EXP FROM PAY_POINT_LEDGER WHERE POINT_LEDGER_ID = #{accrualId}
+            UNION ALL
+            SELECT c.POINT_LEDGER_ID, c.REMAINING_AMT, c.EXPIRES_DT FROM lot JOIN PAY_POINT_LEDGER c
+                ON (c.RESTORED_FROM_POINT_LEDGER_ID = lot.ID AND c.POINT_TRANSACTION_TYPE_CD = 'RESTORE_REISSUE') OR (c.ORIGINAL_POINT_LEDGER_ID = lot.ID AND c.POINT_TRANSACTION_TYPE_CD = 'MOVE_IN')
+        )
+        SELECT COALESCE(SUM(IF(lot.EXP &lt; #{today}, lot.LEFT_AMT, 0)
+                 + COALESCE((SELECT -e.POINT_AMT FROM PAY_POINT_LEDGER e WHERE e.LEDGER_KEY_VAL = CONCAT('EXPIRE:', lot.ID)), 0)
+                 + COALESCE((SELECT SUM(j.AMT) FROM PAY_POINT_LEDGER f JOIN JSON_TABLE(f.POINT_DEDUCTION_JSON, '$[*]' COLUMNS (ID BIGINT PATH '$.accrualLedgerId', AMT BIGINT PATH '$.deductedAmt')) j
+                              WHERE f.LEDGER_KEY_VAL = CONCAT('WITHDRAWAL_FORFEITURE:', (SELECT o.MEMBER_ID FROM PAY_POINT_LEDGER o WHERE o.POINT_LEDGER_ID = lot.ID)) AND j.ID = lot.ID), 0)), 0)
+          FROM lot
+    </select>
     <select id="sumClawedBack" resultType="long">
         SELECT COALESCE(-SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE ORIGINAL_POINT_LEDGER_ID = #{accrualId} AND POINT_TRANSACTION_TYPE_CD = 'ACCRUAL_CLAWBACK' AND LEDGER_KEY_VAL &lt;&gt; #{exceptKey}
     </select>
