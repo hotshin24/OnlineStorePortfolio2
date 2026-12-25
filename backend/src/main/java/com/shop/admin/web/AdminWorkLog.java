@@ -3,6 +3,8 @@ package com.shop.admin.web;
 import com.shop.admin.service.ActionLogWriter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
@@ -25,6 +27,15 @@ public class AdminWorkLog {
     public AdminWorkLog(ActionLogWriter writer, Clock clock) {
         this.writer = writer;
         this.clock = clock;
+    }
+
+    /**
+     * 로그가 곧 업무 상태인 작업(누가 이 내용을 썼나): 부르는 서비스의 트랜잭션과 함께 커밋한다. 로그 없이 내용만 바뀌는 일이 없다.
+     * 요청 IP는 지금의 HTTP 요청에서 읽고, 요청이 없으면(배치, 시험) 0.0.0.0
+     */
+    public void together(long adminUserId, String menu, String table, long id, String work) {
+        String ip = RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes a ? a.getRequest().getRemoteAddr() : "0.0.0.0";
+        writer.writeWithReasonTogether(adminUserId, "STATUS_CHANGE", menu, ip, JSON.writeValueAsString(Map.of("작업", work)), work, LocalDateTime.now(clock), table, id);
     }
 
     /** @param work 한 일의 이름, @param more 번호·수량·코드처럼 개인정보가 없는 값 */

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 캠페인과 묶인 할인의 비용 비교 (확정설계 7장, 7-1) -->
+<mapper namespace="com.shop.promotion.mapper.CampaignMapper">
+
+    <sql id="campaign">
+        SELECT c.*, (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = c.RESPONSIBLE_ADMIN_USER_ID) RESPONSIBLE_ADMIN_NM
+          FROM PRM_CAMPAIGN c WHERE c.DELETED_AT IS NULL
+    </sql>
+
+    <select id="findMaxSerial" resultType="int">
+        SELECT COALESCE(MAX(CAST(SUBSTRING(CAMPAIGN_NO, 8) AS UNSIGNED)), 0) FROM PRM_CAMPAIGN WHERE CAMPAIGN_NO LIKE CONCAT(#{prefix}, '%')
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="campaignId">
+        INSERT INTO PRM_CAMPAIGN (CAMPAIGN_NO, CAMPAIGN_NM, CAMPAIGN_TYPE_CD, STATUS_CHANGED_AT, CAMPAIGN_START_AT, CAMPAIGN_END_AT, DISCOUNT_BUDGET_AMT, ADVERTISING_BUDGET_AMT,
+               TARGET_SALES_AMT, TARGET_NEW_MEMBER_CNT, CAMPAIGN_GOAL_DESC, TARGET_CUSTOMER_DESC, UTM_CAMPAIGN_VAL, RESPONSIBLE_ADMIN_USER_ID,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{campaignNo}, #{campaignNm}, #{campaignTypeCd}, #{statusChangedAt}, #{campaignStartAt}, #{campaignEndAt}, #{discountBudgetAmt}, #{advertisingBudgetAmt},
+               #{targetSalesAmt}, #{targetNewMemberCnt}, #{campaignGoalDesc}, #{targetCustomerDesc}, #{utmCampaignVal}, #{responsibleAdminUserId},
+               #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="update">
+        UPDATE PRM_CAMPAIGN
+           SET CAMPAIGN_NM = #{campaignNm}, CAMPAIGN_TYPE_CD = #{campaignTypeCd}, CAMPAIGN_START_AT = #{campaignStartAt}, CAMPAIGN_END_AT = #{campaignEndAt},
+               DISCOUNT_BUDGET_AMT = #{discountBudgetAmt}, ADVERTISING_BUDGET_AMT = #{advertisingBudgetAmt}, TARGET_SALES_AMT = #{targetSalesAmt},
+               TARGET_NEW_MEMBER_CNT = #{targetNewMemberCnt}, CAMPAIGN_GOAL_DESC = #{campaignGoalDesc}, TARGET_CUSTOMER_DESC = #{targetCustomerDesc},
+               UTM_CAMPAIGN_VAL = #{utmCampaignVal}, RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId}, RESULT_SUMMARY_DESC = #{resultSummaryDesc}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE CAMPAIGN_ID = #{campaignId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE PRM_CAMPAIGN
+           SET CAMPAIGN_STATUS_CD = #{campaignStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, CANCEL_REASON_DESC = #{cancelReasonDesc}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE CAMPAIGN_ID = #{campaignId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <select id="findCampaigns" resultType="com.shop.promotion.mapper.CampaignMapper$Campaign">
+        <include refid="campaign"/>
+        <if test="status != null">AND c.CAMPAIGN_STATUS_CD = #{status}</if>
+        <if test="from != null">AND c.CAMPAIGN_END_AT &gt; #{from}</if>
+        <if test="to != null">AND c.CAMPAIGN_START_AT &lt; #{to}</if>
+        ORDER BY c.CAMPAIGN_START_AT DESC, c.CAMPAIGN_ID DESC LIMIT 500
+    </select>
+
+    <select id="find" resultType="com.shop.promotion.mapper.CampaignMapper$Campaign"><include refid="campaign"/> AND c.CAMPAIGN_NO = #{no}</select>
+
+    <select id="lock" resultType="com.shop.promotion.mapper.CampaignMapper$Campaign">SELECT * FROM PRM_CAMPAIGN WHERE CAMPAIGN_NO = #{no} AND DELETED_AT IS NULL FOR UPDATE</select>
+
+    <select id="findPolicies" resultType="com.shop.promotion.mapper.CampaignMapper$CampaignPolicy">
+        SELECT p.DISCOUNT_POLICY_ID, p.DISCOUNT_POLICY_NO, p.MANAGEMENT_NM, p.DISCOUNT_POLICY_TYPE_CD, p.USE_YN, p.BENEFIT_METHOD_CD, p.DISCOUNT_AMT, p.DISCOUNT_RT, p.MAX_DISCOUNT_AMT,
+               r.BUDGET_AMT, r.MAX_ISSUE_QTY, p.ROW_VER, <include refid="com.shop.promotion.mapper.PromotionMapper.displayStatus"/> DISPLAY_STATUS_CD,
+               CASE WHEN r.BUDGET_AMT IS NOT NULL THEN r.BUDGET_USED_AMT
+                    ELSE COALESCE((SELECT SUM(d.DISCOUNT_AMT - d.RESTORED_DISCOUNT_AMT) FROM PRM_DISCOUNT_POLICY_DAILY_STAT d WHERE d.DISCOUNT_POLICY_ID = p.DISCOUNT_POLICY_ID), 0) END USED_AMT
+          FROM PRM_DISCOUNT_POLICY p JOIN PRM_DISCOUNT_POLICY_RULE r ON r.DISCOUNT_POLICY_ID = p.DISCOUNT_POLICY_ID
+         WHERE p.CAMPAIGN_ID = #{campaignId} AND p.DELETED_AT IS NULL
+         ORDER BY p.DISCOUNT_POLICY_ID
+    </select>
+
+    <select id="findCampaignIdOfPolicy" resultType="long">SELECT CAMPAIGN_ID FROM PRM_DISCOUNT_POLICY WHERE DISCOUNT_POLICY_ID = #{policyId} AND CAMPAIGN_ID IS NOT NULL</select>
+
+    <update id="updatePolicyCampaign">
+        UPDATE PRM_DISCOUNT_POLICY SET CAMPAIGN_ID = #{campaignId}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DISCOUNT_POLICY_ID = #{discountPolicyId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <select id="findAdminOptions" resultType="com.shop.promotion.mapper.CampaignMapper$AdminOption">
+        SELECT ADMIN_USER_ID, ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY ADMIN_NM, ADMIN_USER_ID
+    </select>
+</mapper>

@@ -38,19 +38,25 @@ public class ReviewQueryService {
     /** written은 주문번호로 물었을 때만, totalCount는 거르지 않은 첫 쪽에만 있다 */
     public record WritablePage(List<Writable> items, String nextCursor, Integer totalCount, List<Written> written, Limits limits) {}
 
+    /** 답글을 쓴 관리자의 이름은 주지 않는다 */
+    public record ReplyView(String text, LocalDateTime repliedAt, LocalDateTime editedAt) {
+        static ReplyView of(String text, LocalDateTime at, LocalDateTime edited) {
+            return text == null ? null : new ReplyView(text, at, edited);
+        }
+    }
     public record ObjectionView(boolean allowed, LocalDateTime at, String result, String resultReason) {}
     public record MyPhoto(long mediaId, int width, int height, String status, String inspection, String hiddenReason, ObjectionView objection, boolean marketingUse) {}
     public record Photo(long mediaId, int width, int height) {}
     public record MyReview(long reviewId, int rowVersion, String orderNo, String orderItemNo, String styleNo, String productName, String colorName, String sizeName,
                            String imageUrl, boolean sizeFeedbackRequired, List<String> detailRatingItems, int rating, String sizeFeedback,
                            Map<String, String> detailRatings, String body, List<MyPhoto> photos, String status, String hiddenReason, ObjectionView objection,
-                           Object sellerReply, boolean editable, LocalDateTime editableUntil, LocalDateTime createdAt, LocalDateTime editedAt,
+                           ReplyView sellerReply, boolean editable, LocalDateTime editableUntil, LocalDateTime createdAt, LocalDateTime editedAt,
                            Limits limits) {}
     public record MyPage(List<MyReview> items, String nextCursor, Integer totalCount) {}
 
     /** 임시조치로 가린 자리는 reviewId와 notice만 있고 나머지는 모두 비어 있다 */
     public record ListedReview(long reviewId, String notice, String writerName, Boolean writerWithdrawn, Integer rating, String sizeFeedback, String colorName,
-                               String sizeName, String gradeName, Map<String, String> detailRatings, String body, Boolean edited, List<Photo> photos, Integer helpfulCount, Object sellerReply,
+                               String sizeName, String gradeName, Map<String, String> detailRatings, String body, Boolean edited, List<Photo> photos, Integer helpfulCount, ReplyView sellerReply,
                                String compensationText, Boolean previousGeneration, LocalDateTime createdAt) {}
     public record ListPage(List<ListedReview> items, String nextCursor, Integer totalCount) {}
     public record SummaryView(int reviewCount, BigDecimal averageRating, int sizeSmall, int sizeTrueToSize, int sizeLarge, LocalDateTime updatedAt) {}
@@ -154,7 +160,7 @@ public class ReviewQueryService {
                 ? new ObjectionView(objectionOpen(m.hiddenReasonCd, m.hiddenAt, m.objectionAt), m.objectionAt, m.objectionResultCd, m.objectionResultCn) : null;
         return new MyReview(m.reviewId, m.rowVer, m.orderNo, m.orderItemNo, m.styleNo, m.styleNm, m.colorDisplayNm, m.sizeDisplayNm, m.productImageUrl,
                 !"FREE_SIZE".equals(m.sizeSystemCd), details.items(m.largeCategoryCd), m.ratingVal, m.sizeFeedbackCd, details.read(m.detailRatingJson),
-                m.reviewBodyCn, photos.stream().map(this::view).toList(), m.reviewStatusCd, m.hiddenReasonCd, objection, null, editable, until, m.createdAt, m.lastEditedAt, limits());
+                m.reviewBodyCn, photos.stream().map(this::view).toList(), m.reviewStatusCd, m.hiddenReasonCd, objection, ReplyView.of(m.sellerReplyCn, m.sellerRepliedAt, m.sellerReplyUpdatedAt), editable, until, m.createdAt, m.lastEditedAt, limits());
     }
 
     private ListedReview view(Listed l, List<Media> photos) {
@@ -162,7 +168,7 @@ public class ReviewQueryService {
         // 별명이 없으면 비워 두고 화면이 "MONOWAVE member"로 보인다 (IM-1355 A). 탈퇴한 회원의 사진은 주지 않는다 (PM-139 A)
         return new ListedReview(l.reviewId, null, l.nicknameNm, l.writerWithdrawn, l.ratingVal, l.sizeFeedbackCd, l.colorDisplayNm, l.sizeDisplayNm, l.gradeNm,
                 details.read(l.detailRatingJson), l.reviewBodyCn, l.lastEditedAt != null,
-                photos.stream().filter(p -> "PUBLISHED".equals(p.mediaDisplayStatusCd) && "PASSED".equals(p.scanStatusCd)).map(p -> new Photo(p.reviewMediaId, p.widthPixelVal, p.heightPixelVal)).toList(), l.helpfulCnt, null, l.compensationDisclosureDesc, l.previousGeneration, l.createdAt);
+                photos.stream().filter(p -> "PUBLISHED".equals(p.mediaDisplayStatusCd) && "PASSED".equals(p.scanStatusCd)).map(p -> new Photo(p.reviewMediaId, p.widthPixelVal, p.heightPixelVal)).toList(), l.helpfulCnt, ReplyView.of(l.sellerReplyCn, l.sellerRepliedAt, l.sellerReplyUpdatedAt), l.compensationDisclosureDesc, l.previousGeneration, l.createdAt);
     }
 
     private static <T> List<T> cut(List<T> rows, int size) {

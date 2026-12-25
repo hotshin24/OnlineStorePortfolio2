@@ -310,7 +310,7 @@ JOBS = [
  ('CLM_DAILY_CHECK', '클레임 매일 검증 (값 참조 대상, 보상 원인 사고의 존재와 주문 일치 등, 3차 문의 단계: 처리 시각 캐시·대상 소속·통지 누락)', 'CLM', _M, '매일 06:00', 1440, 60, 10, 'Y', 0, None, None, '클레임 CL-39 A, 고객센터 CL-96 A, 배송 DC-219 A, BT-37 A, 고객센터 CL-63 A·CL-83 A, BT-48 A, BT-51 A'),
  # 프로모션 작업 (BT-42 A, 2026-12-06, 모두 2차): 테스트 데이터 실행 행의 작업 ID를 지키려고 끝에 더한다
  ('PRM_COUPON_EXPIRE', '회원 쿠폰 만료 (사용 기간이 끝난 발급 쿠폰을 만료로)', 'PRM', _M, '매일 00:10', 1440, 30, 10, 'Y', 0, None, None, '프로모션 PM-5 A, PM-7 A, PM-8 A, BT-42 A'),
- ('PRM_COUPON_PACK_ISSUE', '등급 월 쿠폰팩 발급', 'PRM', _M, '매월 1일 00:30', 44640, 120, 10, 'Y', 0, None, None, '프로모션 PM-9 A, PM-11 B, 회원 등급 월 산정 뒤, BT-42 A'),
+ ('PRM_COUPON_PACK_ISSUE', '쿠폰팩 발급', 'PRM', _M, '매일 00:30', 1440, 60, 10, 'Y', 0, None, None, '프로모션 PM-9 A, PM-11 B, PM-183 A, 등급 월 팩은 회원 등급 월 산정 뒤 그 달 1일분만, BT-42 A'),
  ('PRM_BUDGET_AGGREGATE', '할인 정책 예산 사용 금액 집계·초과 정책 사용 중지 (주기는 정책값 `BUDGET_AGGREGATION_INTERVAL`)', 'PRM', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '프로모션 PM-36 B, 알림 NT-42 A, BT-42 A'),
  ('PRM_DAILY_CHECK', '프로모션 매일 검증 (발급 누계, 대상 칸별 유형, 예약·사용 주문)', 'PRM', _M, '매일 06:10', 1440, 60, 10, 'Y', 0, None, None, '프로모션 PM-12 A, PM-16 A, PM-34 A, BT-42 A'),
  ('PRM_RETENTION_PURGE', '프로모션 보관 정리 (미사용 쿠폰 1년, 끝난 정책 마스터 1년)', 'PRM', _M, '매일 04:40', 1440, 60, 10, 'Y', 0, None, None, '프로모션 PM-40 A, PM-47 A, PM-48 A, BT-42 A'),
@@ -322,7 +322,7 @@ JOBS = [
  # 전시·리뷰·고객센터 2차 작업 11개 (BT-46 A, 2026-12-10): 기존 작업 ID를 지키려고 끝에 둔다. 주기·한도는 제안값
  ('PRM_DISPLAY_PUBLISH', '전시 기간 도래 공개·종료 (기획전·공지)', 'PRM', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '전시 PM-59 A, PM-91 A, PM-406 A, BT-46 A'),
  ('PRM_DISPLAY_MAPPING', '전시 편입 아웃박스 처리 (편입 결과 캐시 다시 계산)', 'PRM', _M, '1분마다', 1, 10, 5, 'N', 0, None, None, '전시 PM-54 A, PM-94 A, 알림 NT-44 A, BT-46 A'),
- ('PRM_DISPLAY_USAGE_EXPIRE', '콘텐츠 사용 허용 종료·사전 알림', 'PRM', _M, '매일 08:30', 1440, 30, 10, 'Y', 0, None, None, '전시 PM-72 A, 알림 NT-44 A, BT-46 A'),
+ ('PRM_DISPLAY_USAGE_EXPIRE', '사진 사용 권리 종료·사전 알림 (매거진·룩북, 외부 게시 건)', 'PRM', _M, '매일 08:30', 1440, 30, 10, 'Y', 0, None, None, '전시 PM-72 A, 상품 PC-405 A, 알림 NT-44 A, BT-46 A'),
  ('PRM_DISPLAY_PURGE', '전시 보관 정리 (게시 이력 최소 보존 뒤, 끝난 기획전·공지 물리 삭제)', 'PRM', _M, '매일 04:50', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-86 A, PM-89 A, 시스템 SY-56 A·SY-57 A, BT-46 A'),
  ('PRM_DISPLAY_DAILY_CHECK', '전시 매일 검증 (공개 중 기획전 할인율 다시 계산, 상태와 진행 중 게시 버전 대조, 핀 겹침)', 'PRM', _M, '매일 06:20', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-81 A, PM-85 A, PM-95 A, PM-406 A, BT-46 A'),
  ('PRM_REVIEW_AGGREGATE', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개)', 'PRM', _D, '10분마다', 10, 5, 3, 'N', 0, None, None, '리뷰 PM-131 A·PM-132 A, BT-46 A'),
@@ -353,7 +353,7 @@ JOBS = [
  ('SCM_PAYMENT_DUE_MONITOR', '협력사 지급 기한 감시 (법정 지급 기한 정책값 `PAYMENT_DUE_ALERT_DAYS` 전부터 매일)', 'SCM', _M, '매일 08:10', 1440, 10, 5, 'Y', 0, None, None, '생산·소싱 WC-255 A, WC-263 A, 알림 NT-50 A, BT-52 A'),
  ('SCM_LEADTIME_MONITOR', '리드타임 감시 (약정·실제 리드타임과 재고 등급 표준 조달 일수 차이)', 'SCM', _M, '매주 월 07:00', 10080, 30, 10, 'Y', 0, None, None, '생산·소싱 WC-229 A, WC-255 A, 재고 IC-461 A·IC-532 A, 알림 NT-50 A, BT-52 A'),
  ('SCM_SOURCING_DAILY_CHECK', '생산·소싱 매일 검증 (발주 라인 수량, 발주 제조국, 서면 발급, 협력사 업체 유형 등)', 'SCM', _M, '매일 06:10', 1440, 60, 10, 'Y', 0, None, None, '생산·소싱 WC-224 A, WC-235 A, WC-255 A, WC-259 A, 상품 PC-341 A, 시스템 SY-66 A, BT-52 A'),
- ('SCM_SOURCING_RETENTION_PURGE', '생산·소싱 보관 정리 (협력사 담당자 연락처 파기, 보관 기한 지난 서면·원장)', 'SCM', _D, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, '생산·소싱 WC-255 A, WC-257 A, 회원 C-290 A, BT-52 A'),
+ ('SCM_SOURCING_RETENTION_PURGE', '생산·소싱 보관 정리 (협력사 담당자 연락처와 지급 계좌 파기, 보관 기한 지난 서면·원장)', 'SCM', _M, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, '생산·소싱 WC-255 A, WC-257 A, WC-428 C, 회원 C-290 A, BT-52 A'),
  # 창고 2차 작업 7개 (BT-53 A, 2026-12-13): 기존 작업 ID를 지키려고 끝에 둔다. 시각은 질문 표의 제안값
  ('SCM_REPLENISHMENT_CREATE', '보충 지시 생성 (피킹 칸 수량이 기준 비율 아래, 끝나지 않은 보충이 있으면 만들지 않음)', 'SCM', _M, '한 시간마다 정각', 60, 10, 5, 'N', 0, None, None, '창고 WC-169 A, WC-191 A, BT-53 A'),
  ('SCM_CYCLE_COUNT_CREATE', '순환 실사 작업 생성 (등급별 주기, 하루 칸 수 한도)', 'SCM', _M, '매일 05:30', 1440, 30, 10, 'Y', 0, None, None, '창고 WC-175 A, WC-191 A, BT-53 A'),
@@ -394,6 +394,7 @@ JOBS = [
  # 상품 알림 (2026-12-25 회원 C-402 A, 3차): 기존 작업 ID를 지키려고 끝에 둔다
  ('MBR_PRODUCT_NOTIFICATION_SEND', '재입고·발매 알림 보내기 (신청 순, 입고 수량 × 배수까지)', 'MBR', _M, '5분마다', 5, 10, 5, 'N', 0, None, None, '상품 R-5 B, 회원 C-249 A, C-402 A'),
  ('MBR_PRODUCT_NOTIFICATION_PURGE', '상품 알림 신청 정리 (보낸 뒤 30일, 보내지 않은 신청의 기한)', 'MBR', _M, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, '상품 R-1 B, R-3 B, 회원 C-249 A, C-402 A'),
+ ('MBR_PREFERENCE_CALCULATE', '회원 취향 점수 다시 계산 (개인화를 켠 회원, 구매 이력에서 처음부터)', 'MBR', _M, '매일 03:20', 1440, 60, 10, 'Y', 0, None, None, '회원 C-404 B, IM-1572 A'),
  ('ORD_CART_PURGE', '오래된 장바구니 정리', 'ORD', _D, '매일 04:05', 1440, 30, 10, 'Y', 0, None, None, '주문 2-4 A, OC-123, OC-251 A'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
@@ -413,12 +414,12 @@ JOB_PHASE = {c: '2차' for c in ('CLM_AUTO_WITHDRAW', 'CLM_DEADLINE_MONITOR', 'C
                                'SCM_UNIDENTIFIED_GOODS_MONITOR')}  # BT-42 A, BT-46 A, BT-49 A, BT-51 A, BT-52 A, BT-53 A, BT-54 A
 # 2026-12-13 1차 작업 목록 다시 맞추기: 2차 테이블에 기대는 작업 5개를 2차로(BT-58 A, BT-60 A, BT-61 A, BT-62 A, BT-63 A), 재고 마감 직후 검사는 재고 대사 `INV_RECON`에 합쳐 지우고(BT-59 A), 출고 요청 생성은 결제 완료 트랜잭션이 만들어 지움(BT-64 A). 1차 시드는 다시 매김(BT-65 A)
 JOB_PHASE.update({c: '2차' for c in ('INV_SNAPSHOT', 'PAY_RECON', 'PAY_METRIC', 'MBR_GRADE_BATCH', 'ORD_GIFT_INPUT_EXPIRY', 'INV_GRADE')})  # INV_GRADE는 BT-68 A
-JOB_PHASE['ORD_CART_PURGE'] = '2차'  # 2026-12-25: 장바구니 (V111, 17번)
+JOB_PHASE['ORD_CART_PURGE'] = '2차'  # 2026-12-25: 장바구니 (V275, 17번)
 # 3단계 운영 기반 (2026-12-15, 차수 계획 차수-2 A·차수-8 A): 작업 차수는 그 작업이 다루는 테이블의 차수. 전시·리뷰·고객센터 작업은 3차, 정산·생산·소싱·창고 작업은 4차.
 # 위 줄들은 결정 때 모두 "2차"로 적었다. 클레임·프로모션 쿠폰·결제 이체·배송 사고 작업은 2차 그대로. 미확인 물품 감시는 창고 입고(4차)를 읽어 4차.
 JOB_PHASE.update({c: '3차' for c in ('PRM_REVIEW_HELPFUL_APPLY', 'PRM_REVIEW_TEMP_MEASURE_MONITOR')})
 JOB_PHASE.update({c: '3차' for c in JOB_PHASE if c.startswith(('PRM_DISPLAY_', 'PRM_REVIEW_', 'CLM_INQUIRY_'))})
-JOB_PHASE.update({c: '3차' for c in ('MBR_PRODUCT_NOTIFICATION_SEND', 'MBR_PRODUCT_NOTIFICATION_PURGE')})
+JOB_PHASE.update({c: '3차' for c in ('MBR_PRODUCT_NOTIFICATION_SEND', 'MBR_PRODUCT_NOTIFICATION_PURGE', 'MBR_PREFERENCE_CALCULATE')})
 JOB_PHASE.update({c: '4차' for c in JOB_PHASE if c.startswith('SCM_')})
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
 assert len(JOBS_P1) == 52, len(JOBS_P1)  # 2026-12-25 저장 용량 하루 기록 +1, 2026-12-24 AI 기록 보관 정리 +1, 2026-12-20 IM-929 A로 +1, BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1, BT-79로 +1

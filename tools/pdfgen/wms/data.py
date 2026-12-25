@@ -290,8 +290,12 @@ _sp = _iu.spec_from_file_location('wms_core', _os.path.join(_os.path.dirname(_os
 POLICY = _core.POLICY
 _core.install(globals())
 
+# 2차 사은품 품목 (WC-274 A)은 phase2.py가 위 정의를 고쳐 만든다 (2026-12-25)
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))
 # 4차 첫 줄 표 (WC-435 조건부 A, 2026-12-25)
 import os as _os4, sys as _sys4
 _sys4.path.insert(0, _os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), '..', 'util'))
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4.py'), encoding='utf-8').read(), 'phase4.py', 'exec'))
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4b.py'), encoding='utf-8').read(), 'phase4b.py', 'exec'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4c.py'), encoding='utf-8').read(), 'phase4c.py', 'exec'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4d.py'), encoding='utf-8').read(), 'phase4d.py', 'exec'))

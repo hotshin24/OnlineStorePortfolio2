@@ -52,7 +52,8 @@ public class ReviewReportService {
     @Transactional
     public void report(long memberId, long reviewId, String target, Long mediaId, String reason, String detail, SalesChannel channel) {
         boolean photo = "MEDIA".equals(target);
-        if (!photo && !"BODY".equals(target) || photo != (mediaId != null))
+        boolean reply = ReviewReplyService.TARGET.equals(target);
+        if (!photo && !reply && !"BODY".equals(target) || photo != (mediaId != null))
             throw new BusinessException(ErrorCode.REVIEW_INPUT_INVALID, "신고할 글이나 사진을 골라 주세요.");
         if (reason == null || !REASONS.contains(reason)) throw new BusinessException(ErrorCode.REVIEW_INPUT_INVALID, "신고 사유를 골라 주세요.");
         String text = detail == null || detail.isBlank() ? null : detail.strip();
@@ -66,7 +67,9 @@ public class ReviewReportService {
         Writer me = mapper.findWriter(memberId);
         if (me == null || !"ACTIVE".equals(me.memberStatusCd)) throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "신고할 수 없는 회원 상태입니다.");
         Review r = visible(mapper.lock(reviewId));
-        if (r.memberId != null && r.memberId == memberId) throw new BusinessException(ErrorCode.REVIEW_SELF_REACTION, "자기 상품평은 신고할 수 없습니다.");
+        if (reply && r.sellerReplyCn == null) throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "답글이 없습니다.");
+        if (!reply && r.memberId != null && r.memberId == memberId)   // 자기 상품평에 달린 답글은 신고할 수 있다
+            throw new BusinessException(ErrorCode.REVIEW_SELF_REACTION, "자기 상품평은 신고할 수 없습니다.");
 
         Media m = photo ? mapper.findOneMedia(reviewId, mediaId) : null;
         if (photo && (m == null || !"PUBLISHED".equals(m.mediaDisplayStatusCd) || !"PASSED".equals(m.scanStatusCd)))
@@ -88,6 +91,7 @@ public class ReviewReportService {
             if (!"UK_PRM_REVIEW_REPORT_ONCE".equals(DbErrors.constraintName(e))) throw e;
             throw new BusinessException(ErrorCode.REVIEW_ALREADY_REPORTED, "이미 신고했습니다.");
         }
+        if (reply) return;   // 세지 않고, 고객의 상품평도 답글도 저절로 숨기지 않는다 (PM-424 A, PM-431 A)
         if (photo) {   // 1을 더하지 않고 다시 센다
             int members = states.reporters(r, mediaId, now);
             if (members >= limit) states.hidePhoto(r, m, ReviewStateService.cause(ReviewStateService.REPORTED, ReviewStateService.REPORTED, members), now);

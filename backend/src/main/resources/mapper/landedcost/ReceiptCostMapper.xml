@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.landedcost.mapper.ReceiptCostMapper">
+
+    <select id="findIdOfLine" resultType="long">SELECT RECEIPT_COST_ID FROM SCM_RECEIPT_COST WHERE RECEIPT_LINE_ID = #{receiptLineId}</select>
+
+    <select id="findShipmentOf" resultType="map">
+        SELECT i.CARGO_SHIPMENT_ITEM_ID, s.DEPARTED_AT
+          FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_CARGO_SHIPMENT s ON s.CARGO_SHIPMENT_ID = i.CARGO_SHIPMENT_ID
+         WHERE i.INBOUND_PLAN_ID = #{inboundPlanId}
+           AND i.SHIPPED_QTY - (SELECT COALESCE(SUM(c.RECEIPT_QTY), 0) FROM SCM_RECEIPT_COST c WHERE c.CARGO_SHIPMENT_ITEM_ID = i.CARGO_SHIPMENT_ITEM_ID
+                 AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = c.RECEIPT_LINE_ID)) &gt;= #{qty}
+         ORDER BY <if test="replacedLineId != null">EXISTS (SELECT 1 FROM SCM_RECEIPT_COST o WHERE o.RECEIPT_LINE_ID = #{replacedLineId} AND o.CARGO_SHIPMENT_ITEM_ID = i.CARGO_SHIPMENT_ITEM_ID) DESC, </if>s.DEPARTED_AT, i.CARGO_SHIPMENT_ITEM_ID
+         LIMIT 1
+    </select>
+
+    <select id="findProvisionalIdsOfShipmentItem" resultType="long">SELECT RECEIPT_COST_ID FROM SCM_RECEIPT_COST WHERE CARGO_SHIPMENT_ITEM_ID = #{shipmentItemId} AND COST_STATUS_CD = 'PROVISIONAL' ORDER BY RECEIPT_COST_ID</select>
+
+    <select id="findLiveIds" resultType="long">
+        SELECT c.RECEIPT_COST_ID FROM SCM_RECEIPT_COST c JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = c.RECEIPT_LINE_ID JOIN SCM_RECEIPT r ON r.RECEIPT_ID = l.RECEIPT_ID
+         WHERE (r.RECEIPT_ID = #{rootReceiptId} OR r.ORIGINAL_RECEIPT_ID = #{rootReceiptId}) AND c.INBOUND_PLAN_ID = #{inboundPlanId}
+           AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = l.RECEIPT_LINE_ID)
+         ORDER BY c.RECEIPT_COST_ID
+    </select>
+
+    <sql id="from">
+          FROM SCM_RECEIPT_COST c JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = c.RECEIPT_LINE_ID JOIN SCM_RECEIPT r ON r.RECEIPT_ID = l.RECEIPT_ID
+          JOIN SCM_PURCHASE_ORDER_LINE ol ON ol.PURCHASE_ORDER_LINE_ID = c.PURCHASE_ORDER_LINE_ID JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = ol.PURCHASE_ORDER_ID
+          JOIN PRD_SKU k ON k.SKU_ID = ol.SKU_ID JOIN PRD_STYLE_COLOR yc ON yc.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_COLOR pc ON pc.COLOR_ID = yc.COLOR_ID JOIN PRD_STYLE st ON st.STYLE_ID = yc.STYLE_ID
+    </sql>
+    <sql id="reversed">EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = c.RECEIPT_LINE_ID)</sql>
+    <sql id="where">
+        <where>
+            <if test="f.purchaseOrderNo != null">o.PURCHASE_ORDER_NO = #{f.purchaseOrderNo}</if>
+            <if test="f.styleNo != null"> AND st.STYLE_NO = #{f.styleNo}</if>
+            <if test="f.status != null"> AND c.COST_STATUS_CD = #{f.status}</if>
+            <if test="f.from != null"> AND r.ARRIVED_AT &gt;= #{f.from}</if>
+            <if test="f.to != null"> AND r.ARRIVED_AT &lt; DATE_ADD(#{f.to}, INTERVAL 1 DAY)</if>
+        </where>
+    </sql>
+    <select id="count" resultType="long">SELECT COUNT(*) <include refid="from"/> <include refid="where"/></select>
+    <select id="find" resultType="map">
+        SELECT c.RECEIPT_COST_ID, r.RECEIPT_NO, r.ARRIVED_AT, o.PURCHASE_ORDER_NO, st.STYLE_NO, st.STYLE_NM, pc.COLOR_NM, k.SKU_NO, k.SIZE_CD, c.COST_STATUS_CD, c.RECEIPT_QTY, c.CURRENCY_CD, c.GOODS_FOREIGN_AMT,
+               c.GOODS_KRW_AMT, c.PROVIDED_MATERIAL_COST_AMT, c.LANDED_COST_AMT, c.TOTAL_COST_AMT, c.CONFIRMED_UNIT_COST_AMT, c.CONFIRMED_AT, IF(<include refid="reversed"/>, 'Y', 'N') AS REVERSED_YN
+        <include refid="from"/> <include refid="where"/> ORDER BY c.RECEIPT_COST_ID DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <!-- 평균은 나눈 단가의 평균이 아니라 금액 합계 / 수량 합계 -->
+    <select id="findSummary" resultType="map">
+        SELECT k.SKU_NO, k.SIZE_CD, pc.COLOR_NM, SUM(c.RECEIPT_QTY) AS RECEIPT_QTY, SUM(c.TOTAL_COST_AMT) AS TOTAL_COST_AMT, ROUND(SUM(c.TOTAL_COST_AMT) / SUM(c.RECEIPT_QTY), 4) AS AVERAGE_UNIT_COST_AMT,
+               SUM(IF(c.COST_STATUS_CD = 'PROVISIONAL', c.RECEIPT_QTY, 0)) AS PROVISIONAL_QTY,
+               (SELECT t.TARGET_COST_AMT FROM SCM_STYLE_TARGET_COST t WHERE t.STYLE_ID = st.STYLE_ID AND t.APPROVED_AT IS NOT NULL ORDER BY t.COST_VER DESC LIMIT 1) AS TARGET_COST_AMT
+        <include refid="from"/> WHERE o.PURCHASE_ORDER_NO = #{purchaseOrderNo} AND NOT <include refid="reversed"/>
+         GROUP BY k.SKU_ID, k.SKU_NO, k.SIZE_CD, pc.COLOR_NM, st.STYLE_ID ORDER BY k.SKU_ID
+    </select>
+</mapper>

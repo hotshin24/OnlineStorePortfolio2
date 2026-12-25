@@ -128,7 +128,17 @@ public class SocialLoginService {
             throw new BusinessException(ErrorCode.SOCIAL_LOGIN_FAILED, "소셜 로그인을 마치지 못했습니다. 다시 시도하세요.");
         }
         Intent intent = Intent.valueOf(st.intent());
+        // 회원 행 → 로그인 계정 행 순서 (STB-49). 계정의 주인과 연결하려는 회원을 회원 ID 순으로 잠근다
+        java.util.TreeSet<Long> locked = new java.util.TreeSet<>();
+        Long owner = mapper.findMemberIdByExternal(p, pr.externalId());
+        if (owner != null) locked.add(owner);
+        if (intent == Intent.LINK) locked.add(st.memberId());
+        locked.forEach(members::lockMember);
         SocialAccountMapper.Row row = mapper.lockByExternal(p, pr.externalId());
+        if (row != null && !locked.contains(row.memberId)) {   // 잠그는 사이 다른 회원의 계정이 됨
+            if (intent == Intent.LINK) throw new BusinessException(ErrorCode.SOCIAL_ACCOUNT_IN_USE, "이 소셜 계정은 다른 회원에 연결돼 있습니다.");
+            throw new BusinessException(ErrorCode.SOCIAL_LOGIN_FAILED, "소셜 로그인을 마치지 못했습니다. 다시 시도하세요.");
+        }
         if (row != null && row.providerTokenRevocationAttemptCnt != null && row.providerTokenRevocationAttemptCnt > 0) {
             // 해제·탈퇴로 폐기 대기 중인 같은 소셜 계정을 다시 씀: 폐기하지 않고 옛 행만 지운다 (C-69, 39-1)
             try (ActorContext.Scope ignored = ActorContext.open(Actor.member(row.memberId))) {

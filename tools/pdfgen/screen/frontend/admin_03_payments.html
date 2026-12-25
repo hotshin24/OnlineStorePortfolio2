@@ -99,11 +99,12 @@ PaymentTabs  ← LinkTabs (새 공용 ui)  [결제] [환불 요청] [예외 처�
 ├─ h1 "결제·환불" · PaymentTabs
 ├─ p.count "결제 행 n · 취소 행 n" · label.check ☐ 처리 완료 포함 · button.reset "다시 읽기"
 ├─ section 결제 행  table 사유 | 결제번호(Link) | 결제 상태 | 금액(승인 전 요청) | 결과 불명·조회 | 올라온 때 | 처리
-│   (WRITE) button.toolSmall "PG에 다시 조회" → InquireDialog · "처리" → ManualConfirmDialog
+│   (WRITE) 결과 불명·승인 요청 중: button.toolSmall "PG에 다시 조회" → InquireDialog
+│         이미 승인·실패로 정해짐: button.toolSmall "예외 완료" → ExceptionResolveDialog   (STB-105, 한 줄에 하나만)
 └─ section 취소 행  table 사유 | 취소번호(결제 Link·환불 요청 Link) | 취소 사유 | 처리 상태 | 취소 금액 | 결제 잔액
                     | 재시도·조회 | 환불 기한 | 처리
     실패: "재전송" · "실패 확정" / 결과 불명: "완료 확정" · "실패 확정" → CancelActionDialog
-    p.small "결과 불명 취소는 재전송하지 않습니다 … PG 관리자 화면에서 확인한 뒤 완료 또는 실패로 확정"
+    p.small "결과 불명 취소는 재전송하지 않습니다 … 완료와 실패는 누를 때 PG에 물어 확인된 쪽으로만 확정"
 
 CancelTable (같은 폴더 공용)  취소번호 | (결제번호) | 사유·방법 | 금액 | 처리 상태 | 요청·완료 | 재시도·조회 | 환불 기한 | 예외
 
@@ -111,11 +112,11 @@ PaymentDialogs.tsx (공용 ui/Dialog + DialogParts: SelectField · MemoField · 
   처리 창 공통 (IM-574 A): p.lead 한 줄 요약 + MemoField "처리 사유·메모 (필수, 작업 로그에 남음)" 1~167자
                          + 화면에서 본 상태 seenStatusCd → 409면 상세·목록 다시 읽고 안내
   InquireDialog       메모(선택)                                   → POST /api/admin/payments/{no}/inquire
-  ManualConfirmDialog (wide) fieldset 처리 방법 ◉ 수동 확정 ○ 확정 없이 완료
-                      fieldset 확정 결과 ○ 실패 → SelectField 실패 사유 3 (만료 없음)
-                                         ○ 승인 → 승인 금액 · 승인 일시(datetime-local) · PG 거래번호(64자)
-                                                                    → POST …/payments/{no}/manual-confirm
-  CancelActionDialog  재전송 / 완료 확정(PG 취소 거래번호) / 실패 확정  → POST /api/admin/payment-cancels/{no}/{action}
+  ExceptionResolveDialog  "결제 예외 완료"  p.small "결제 상태와 금액은 바뀌지 않고, 처리함에서 이 예외만 닫습니다." · 메모(필수)
+                                                                    → POST …/payments/{no}/manual-confirm (resultCd NONE)
+                      승인·실패를 고르는 칸은 없음. 결과를 모르면 409 PAYMENT_EVIDENCE_REQUIRED (STB-105)
+  CancelActionDialog  재전송 / 완료 확정 / 실패 확정 (메모만)        → POST /api/admin/payment-cancels/{no}/{action}
+                      결과 불명이면 p.small "누르면 PG에 이 취소를 물어 …" · 확인되지 않으면 창 안 p.alert에 서버의 까닭
   RejudgeDialog       메모 → 결과 문장("요청으로 돌림" / "보류 유지, 모자란 금액 n")  → POST /api/admin/refund-requests/{id}/rejudge
   PaymentUnmaskDialog fieldset 볼 항목 ☐ 입금자명 ☐ 휴대폰 결제 번호 ☐ 환불 계좌  → POST …/payments/{no}/unmask (UNMASK 1행)
 
@@ -134,6 +135,7 @@ lib/payments.ts (API 10개·타입) · lib/accessReason.ts · lib/errors.ts · l
 <tr><td>IM-564 A</td><td>데모 주문에 예외 사례 3건 (결과 불명 결제, 재시도 한도 실패 취소, 결과 불명 취소)</td></tr>
 <tr><td>IM-565 A</td><td>주문 상세의 결제번호·환불 요청을 결제 화면 상세 링크로 (결제 READ일 때)</td></tr>
 <tr><td>IM-575 A</td><td>상세 2개에는 탭을 두지 않음, "← 목록"과 필요한 단추만 (IM-561 변경)</td></tr>
+<tr><td>STB-105</td><td>2026-12-25 바꿈 (대기-27 A): 결과를 모르는 결제와 취소는 PG에 물어 확인된 결과로만 정함. 수동 승인·실패 칸, "확정 없이 완료", PG 취소 거래번호 칸을 없앰</td></tr>
 <tr><td>IM-574 A</td><td>처리 창: 요약 + 메모 필수 + 화면에서 본 상태, 409면 다시 읽음 (질문 때 IM-566)</td></tr>
 </table>
 <h2>바꾼 곳</h2>
@@ -146,7 +148,7 @@ lib/payments.ts (API 10개·타입) · lib/accessReason.ts · lib/errors.ts · l
 <h2>확인</h2>
 <ul class="note">
 <li>tsc·oxlint·vite build, 백엔드 알림·관리자 인증·결제 예외 테스트 43개 통과</li>
-<li>브라우저(headless Chrome): 목록·조건·상세·시도·환불 목록·상세·예외 처리함, 결과 불명 결제 실패로 수동 확정, 실패 취소 재전송 → 완료, 결과 불명 취소 완료 확정 → 완료, 주문 상세 링크 이동, 390px 넘침 없음</li>
+<li>브라우저(headless Chrome): 목록·조건·상세·시도·환불 목록·상세·예외 처리함, 실패 취소 재전송 → 완료, 주문 상세 링크 이동, 390px 넘침 없음</li>
 <li>2차라 뺀 것: 대사 불일치·PG 감시·장애 기록, 부가 정보, PG 호출 로그, 엑셀 다운로드(관리자 17에서 만듦)</li>
 </ul>
 </div>
@@ -155,7 +157,7 @@ lib/payments.ts (API 10개·타입) · lib/accessReason.ts · lib/errors.ts · l
 <h2>실제 화면 1 (2026-12-16, PC 1440px)</h2>
 <div class="shots">
 <div class="shot"><img src="img/admin_03_list.png" style="width:120mm">결제 목록 (지난 30일)</div>
-<div class="shot"><img src="img/admin_03_detail.png" style="height:150mm">결제 상세 (수동 확정 뒤)</div>
+<div class="shot"><img src="img/admin_03_detail.png" style="height:150mm">결제 상세 (2026-12-16 화면)</div>
 </div>
 <div class="pg"></div>
 <h2>실제 화면 2 (예외 처리함 · 처리 창 · 환불 요청)</h2>

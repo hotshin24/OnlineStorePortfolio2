@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 쿠폰팩, 구성, 발급 대상 (확정설계 9-1, 12장, 13장) -->
+<mapper namespace="com.shop.promotion.mapper.CouponPackMapper">
+
+    <sql id="pack">
+        SELECT p.*, (SELECT GROUP_CONCAT(g.GRADE_CD ORDER BY g.GRADE_ID) FROM MBR_GRADE g WHERE g.GRADE_COUPON_PACK_ID = p.COUPON_PACK_ID AND g.DELETED_AT IS NULL) GRADE_CDS,
+               (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = p.RESPONSIBLE_ADMIN_USER_ID) RESPONSIBLE_ADMIN_NM
+          FROM PRM_COUPON_PACK p WHERE p.DELETED_AT IS NULL
+    </sql>
+
+    <select id="findMaxPackSerial" resultType="int">
+        SELECT COALESCE(MAX(CAST(SUBSTRING(COUPON_PACK_NO, 8) AS UNSIGNED)), 0) FROM PRM_COUPON_PACK WHERE COUPON_PACK_NO LIKE CONCAT(#{prefix}, '%')
+    </select>
+
+    <insert id="insertPack" useGeneratedKeys="true" keyProperty="couponPackId">
+        INSERT INTO PRM_COUPON_PACK (COUPON_PACK_NO, COUPON_PACK_TYPE_CD, MANAGEMENT_NM, CUSTOMER_DISPLAY_NM, COUPON_PACK_DESC, ISSUE_NOTIFICATION_YN, RESPONSIBLE_ADMIN_USER_ID,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{couponPackNo}, #{couponPackTypeCd}, #{managementNm}, #{customerDisplayNm}, #{couponPackDesc}, #{issueNotificationYn}, #{responsibleAdminUserId},
+               #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updatePack">
+        UPDATE PRM_COUPON_PACK
+           SET MANAGEMENT_NM = #{managementNm}, CUSTOMER_DISPLAY_NM = #{customerDisplayNm}, COUPON_PACK_DESC = #{couponPackDesc}, ISSUE_NOTIFICATION_YN = #{issueNotificationYn},
+               RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE COUPON_PACK_ID = #{couponPackId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <update id="updatePackUse">
+        UPDATE PRM_COUPON_PACK
+           SET USE_YN = #{useYn}, STOP_REASON_CD = #{stopReasonCd}, STOP_DETAIL_DESC = #{stopDetailDesc}, STOPPED_AT = #{stoppedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE COUPON_PACK_ID = #{couponPackId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <update id="deletePack">
+        UPDATE PRM_COUPON_PACK
+           SET DELETED_BY_TYPE_CD = #{updatedByTypeCd}, DELETED_BY = #{updatedBy}, DELETED_AT = #{updatedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE COUPON_PACK_ID = #{couponPackId} AND ROW_VER = #{rowVer} AND USE_YN = 'N'
+    </update>
+
+    <select id="findPacks" resultType="com.shop.promotion.domain.PackRows$Pack">
+        <include refid="pack"/>
+        <if test="typeCd != null">AND p.COUPON_PACK_TYPE_CD = #{typeCd}</if>
+        <if test="useYn != null">AND p.USE_YN = #{useYn}</if>
+        ORDER BY p.COUPON_PACK_ID DESC LIMIT 500
+    </select>
+
+    <select id="findPack" resultType="com.shop.promotion.domain.PackRows$Pack"><include refid="pack"/> AND p.COUPON_PACK_NO = #{packNo}</select>
+
+    <select id="lockPacks" resultType="com.shop.promotion.domain.PackRows$Pack">
+        SELECT * FROM PRM_COUPON_PACK WHERE DELETED_AT IS NULL AND COUPON_PACK_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+         ORDER BY COUPON_PACK_ID FOR UPDATE
+    </select>
+
+    <select id="findActivePackId" resultType="long">
+        SELECT COUPON_PACK_ID FROM PRM_COUPON_PACK WHERE COUPON_PACK_TYPE_CD = #{typeCd} AND USE_YN = 'Y' AND DELETED_AT IS NULL
+    </select>
+
+    <select id="existsGradeOf" resultType="boolean">SELECT EXISTS (SELECT 1 FROM MBR_GRADE WHERE GRADE_COUPON_PACK_ID = #{packId} AND DELETED_AT IS NULL)</select>
+
+    <!-- ================================ 구성 -->
+    <insert id="insertItem" useGeneratedKeys="true" keyProperty="couponPackItemId">
+        INSERT INTO PRM_COUPON_PACK_ITEM (COUPON_PACK_ID, COUPON_PACK_TYPE_CD, DISCOUNT_POLICY_ID, DISCOUNT_POLICY_TYPE_CD, APPLY_START_DT, APPLY_END_DT, ISSUE_QTY,
+               ISSUE_DELAY_DAY_CNT, SORT_SN, REGISTERED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{couponPackId}, #{couponPackTypeCd}, #{discountPolicyId}, #{discountPolicyTypeCd}, #{applyStartDt}, #{applyEndDt}, #{issueQty},
+               #{issueDelayDayCnt}, #{sortSn}, #{registeredByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 처음 발급하기 전에만. 고치면 확인이 풀리고 고친 사람이 등록자가 된다 (13-3) -->
+    <update id="updateItem">
+        UPDATE PRM_COUPON_PACK_ITEM
+           SET DISCOUNT_POLICY_ID = #{discountPolicyId}, DISCOUNT_POLICY_TYPE_CD = #{discountPolicyTypeCd}, APPLY_START_DT = #{applyStartDt}, APPLY_END_DT = #{applyEndDt},
+               ISSUE_QTY = #{issueQty}, ISSUE_DELAY_DAY_CNT = #{issueDelayDayCnt}, SORT_SN = #{sortSn}, REGISTERED_BY_ADMIN_USER_ID = #{registeredByAdminUserId},
+               VERIFIED_BY_ADMIN_USER_ID = NULL, VERIFIED_AT = NULL, VERIFIED_ROW_VER = NULL, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE COUPON_PACK_ITEM_ID = #{couponPackItemId} AND ROW_VER = #{rowVer} AND FIRST_ISSUED_AT IS NULL AND STOPPED_AT IS NULL
+    </update>
+
+    <!-- SET은 왼쪽부터 계산되므로 확인한 행 버전을 행 버전보다 앞에 쓴다 -->
+    <update id="verifyItem">
+        UPDATE PRM_COUPON_PACK_ITEM
+           SET VERIFIED_BY_ADMIN_USER_ID = #{verifiedByAdminUserId}, VERIFIED_AT = #{verifiedAt}, VERIFIED_ROW_VER = ROW_VER + 1, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE COUPON_PACK_ITEM_ID = #{couponPackItemId} AND ROW_VER = #{rowVer} AND VERIFIED_AT IS NULL AND STOPPED_AT IS NULL
+    </update>
+
+    <update id="shortenItem">
+        UPDATE PRM_COUPON_PACK_ITEM
+           SET APPLY_END_DT = #{applyEndDt}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE COUPON_PACK_ITEM_ID = #{couponPackItemId} AND ROW_VER = #{rowVer} AND FIRST_ISSUED_AT IS NOT NULL AND STOPPED_AT IS NULL
+           AND (APPLY_END_DT IS NULL OR APPLY_END_DT &gt; #{applyEndDt})
+    </update>
+
+    <update id="stopItem">
+        UPDATE PRM_COUPON_PACK_ITEM
+           SET STOP_REASON_CD = #{stopReasonCd}, STOPPED_AT = #{stoppedAt},
+               VERIFIED_ROW_VER = CASE WHEN VERIFIED_AT IS NOT NULL AND FIRST_ISSUED_AT IS NULL THEN ROW_VER + 1 ELSE VERIFIED_ROW_VER END, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE COUPON_PACK_ITEM_ID = #{couponPackItemId} AND ROW_VER = #{rowVer} AND STOPPED_AT IS NULL
+    </update>
+
+    <select id="findItems" resultType="com.shop.promotion.domain.PackRows$Item">
+        SELECT i.*, p.DISCOUNT_POLICY_NO, p.CUSTOMER_DISPLAY_NM POLICY_DISPLAY_NM,
+               (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = i.REGISTERED_BY_ADMIN_USER_ID) REGISTERED_BY_ADMIN_NM,
+               (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = i.VERIFIED_BY_ADMIN_USER_ID) VERIFIED_BY_ADMIN_NM
+          FROM PRM_COUPON_PACK_ITEM i JOIN PRM_DISCOUNT_POLICY p ON p.DISCOUNT_POLICY_ID = i.DISCOUNT_POLICY_ID
+         WHERE i.COUPON_PACK_ID = #{packId} ORDER BY i.STOPPED_AT IS NOT NULL, i.SORT_SN, i.COUPON_PACK_ITEM_ID
+    </select>
+
+    <!-- 시작일과 종료일을 모두 포함한다. 종료가 비면 끝이 없다 (13-1) -->
+    <select id="existsOverlap" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM PRM_COUPON_PACK_ITEM x WHERE x.COUPON_PACK_ID = #{i.couponPackId} AND x.DISCOUNT_POLICY_ID = #{i.discountPolicyId} AND x.STOPPED_AT IS NULL
+                          AND x.COUPON_PACK_ITEM_ID &lt;&gt; COALESCE(#{i.couponPackItemId}, 0)
+                          AND #{i.applyStartDt} &lt;= COALESCE(x.APPLY_END_DT, '9999-12-31') AND x.APPLY_START_DT &lt;= COALESCE(#{i.applyEndDt}, '9999-12-31'))
+    </select>
+
+    <!-- ================================ 발급 -->
+    <select id="findIssuableItems" resultType="com.shop.promotion.domain.PackRows$Item">
+        SELECT i.* FROM PRM_COUPON_PACK_ITEM i JOIN PRM_COUPON_PACK p ON p.COUPON_PACK_ID = i.COUPON_PACK_ID
+         WHERE p.COUPON_PACK_TYPE_CD = #{typeCd} AND p.USE_YN = 'Y' AND p.DELETED_AT IS NULL AND i.VERIFIED_AT IS NOT NULL AND i.STOPPED_AT IS NULL
+           AND i.APPLY_START_DT &lt;= #{to} AND (i.APPLY_END_DT IS NULL OR i.APPLY_END_DT &gt;= DATE_SUB(#{from}, INTERVAL i.ISSUE_DELAY_DAY_CNT DAY))
+         ORDER BY i.COUPON_PACK_ID, i.SORT_SN, i.COUPON_PACK_ITEM_ID
+    </select>
+
+    <select id="lockIssuableItem" resultType="com.shop.promotion.domain.PackRows$Item">
+        SELECT i.* FROM PRM_COUPON_PACK_ITEM i JOIN PRM_COUPON_PACK p ON p.COUPON_PACK_ID = i.COUPON_PACK_ID
+         WHERE i.COUPON_PACK_ITEM_ID = #{itemId} AND p.USE_YN = 'Y' AND p.DELETED_AT IS NULL AND i.VERIFIED_AT IS NOT NULL AND i.STOPPED_AT IS NULL
+        <choose><when test="exclusive">FOR UPDATE OF i</when><otherwise>FOR SHARE OF i</otherwise></choose>
+        FOR SHARE OF p
+    </select>
+
+    <update id="markFirstIssued">UPDATE PRM_COUPON_PACK_ITEM SET FIRST_ISSUED_AT = #{now} WHERE COUPON_PACK_ITEM_ID = #{itemId} AND FIRST_ISSUED_AT IS NULL</update>
+
+    <!-- 그 달이 시작하기 전에 가입했고 지금 등급이 이 팩을 가리키는 회원. 마지막 순번의 키가 있으면 이미 다 받은 것이다 -->
+    <select id="findGradeCandidates" resultType="com.shop.promotion.domain.PackRows$Candidate">
+        SELECT m.MEMBER_ID FROM MBR_MEMBER m JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
+         WHERE g.GRADE_COUPON_PACK_ID = #{i.couponPackId} AND m.MEMBER_STATUS_CD = 'ACTIVE' AND m.TEST_ACCOUNT_YN = 'N' AND m.JOINED_AT &lt; #{month} AND m.MEMBER_ID &gt; #{after}
+           AND NOT EXISTS (SELECT 1 FROM PRM_MEMBER_COUPON c WHERE c.ISSUE_KEY_VAL
+                             = CONCAT('PACK:', #{i.couponPackId}, ':', #{i.discountPolicyId}, ':', m.MEMBER_ID, ':', #{keyMonth}, ':', #{i.issueQty}))
+         ORDER BY m.MEMBER_ID LIMIT #{size}
+    </select>
+
+    <select id="findJoinCandidates" resultType="com.shop.promotion.domain.PackRows$Candidate">
+        SELECT m.MEMBER_ID, m.JOINED_AT OCCURRED_AT FROM MBR_MEMBER m
+         WHERE m.JOINED_AT &gt;= #{from} AND m.JOINED_AT &lt; #{to} AND m.MEMBER_STATUS_CD = 'ACTIVE' AND m.TEST_ACCOUNT_YN = 'N' AND m.MEMBER_ID &gt; #{after}
+           AND NOT EXISTS (SELECT 1 FROM PRM_MEMBER_COUPON c WHERE c.ISSUE_KEY_VAL
+                             = CONCAT('JOIN:', #{i.couponPackId}, ':', #{i.discountPolicyId}, ':', m.MEMBER_ID, ':ONCE:', #{i.issueQty}))
+         ORDER BY m.MEMBER_ID LIMIT #{size}
+    </select>
+
+    <!-- 회원의 가장 이른 구매 확정이 기간 안에 있는 회원과 그 주문. 자동 확정은 배송 완료 8일 뒤라, 색인을 쓰려고 배송 완료를 40일 앞까지만 본다 -->
+    <select id="findFirstPurchaseCandidates" resultType="com.shop.promotion.domain.PackRows$Candidate">
+        SELECT o.MEMBER_ID, MIN(d.PURCHASE_CONFIRMED_AT) OCCURRED_AT, MIN(o.ORDER_ID) ORDER_ID
+          FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM t ON t.ORDER_ITEM_ID = d.ORDER_ITEM_ID JOIN ORD_ORDER o ON o.ORDER_ID = t.ORDER_ID
+          JOIN MBR_MEMBER m ON m.MEMBER_ID = o.MEMBER_ID AND m.MEMBER_STATUS_CD = 'ACTIVE' AND m.TEST_ACCOUNT_YN = 'N'
+         WHERE d.ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED' AND d.DELIVERED_AT &gt;= DATE_SUB(#{from}, INTERVAL 40 DAY)
+           AND d.PURCHASE_CONFIRMED_AT &gt;= #{from} AND d.PURCHASE_CONFIRMED_AT &lt; #{to} AND o.MEMBER_ID &gt; #{after}
+           AND NOT EXISTS (SELECT 1 FROM ORD_ORDER o2 JOIN ORD_ORDER_ITEM t2 ON t2.ORDER_ID = o2.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d2 ON d2.ORDER_ITEM_ID = t2.ORDER_ITEM_ID
+                            WHERE o2.MEMBER_ID = o.MEMBER_ID AND d2.PURCHASE_CONFIRMED_AT &lt; d.PURCHASE_CONFIRMED_AT)
+           AND NOT EXISTS (SELECT 1 FROM PRM_MEMBER_COUPON c WHERE c.ISSUE_KEY_VAL
+                             = CONCAT('FIRST_PURCHASE:', #{i.couponPackId}, ':', #{i.discountPolicyId}, ':', o.MEMBER_ID, ':ONCE:', #{i.issueQty}))
+         GROUP BY o.MEMBER_ID ORDER BY o.MEMBER_ID LIMIT #{size}
+    </select>
+
+    <!-- 가입 팩을 새 팩으로 바꿔도 앞 팩에서 받은 회원에게 또 주지 않는다 (9-1) -->
+    <select id="existsOtherPackCoupon" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM PRM_MEMBER_COUPON c JOIN PRM_COUPON_PACK_ITEM x ON x.COUPON_PACK_ITEM_ID = c.COUPON_PACK_ITEM_ID
+                        WHERE c.MEMBER_ID = #{memberId} AND c.ISSUE_ROUTE_CD = #{routeCd} AND x.COUPON_PACK_ID &lt;&gt; #{packId})
+    </select>
+
+    <select id="existsKeptItem" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM t JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = t.ORDER_ITEM_ID
+                        WHERE t.ORDER_ID = #{orderId} AND d.CANCELED_QTY + d.RETURNED_QTY &lt; t.ORDER_QTY)
+    </select>
+</mapper>

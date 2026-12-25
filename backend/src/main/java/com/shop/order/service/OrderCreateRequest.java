@@ -30,12 +30,19 @@ public record OrderCreateRequest(
         Boolean saveAddress,
         Boolean makeDefaultAddress,
         Long cartMemberCouponId,
-        Long deliveryFeeMemberCouponId) {
+        Long deliveryFeeMemberCouponId,
+        /* 쓸 적립금. 비우면 0 */ @Min(0) Long pointUseAmt) {
+
+    /** 적립금을 쓰지 않는 주문 */
+    public OrderCreateRequest(String orderEntryPath, String osCd, List<Line> items, Long expectedPaymentAmt, Address address, String appliedTermsVer,
+                              Long deliveryAddressId, Boolean saveAddress, Boolean makeDefaultAddress, Long cartMemberCouponId, Long deliveryFeeMemberCouponId) {
+        this(orderEntryPath, osCd, items, expectedPaymentAmt, address, appliedTermsVer, deliveryAddressId, saveAddress, makeDefaultAddress, cartMemberCouponId, deliveryFeeMemberCouponId, null);
+    }
 
     /** 쿠폰을 고르지 않은 주문 */
     public OrderCreateRequest(String orderEntryPath, String osCd, List<Line> items, Long expectedPaymentAmt, Address address, String appliedTermsVer,
                               Long deliveryAddressId, Boolean saveAddress, Boolean makeDefaultAddress) {
-        this(orderEntryPath, osCd, items, expectedPaymentAmt, address, appliedTermsVer, deliveryAddressId, saveAddress, makeDefaultAddress, null, null);
+        this(orderEntryPath, osCd, items, expectedPaymentAmt, address, appliedTermsVer, deliveryAddressId, saveAddress, makeDefaultAddress, null, null, null);
     }
 
     /** 주소록을 쓰지 않는 주문 (시험·데모·기존 호출) */

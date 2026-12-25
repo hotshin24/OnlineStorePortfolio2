@@ -4,6 +4,7 @@ import com.shop.admin.service.ActionLogWriter;
 import com.shop.common.persistence.RowVersions;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.member.service.MemberLockSupport;
 import com.shop.promotion.domain.PromotionRows.AdminCoupon;
 import com.shop.promotion.domain.PromotionRows.AdminCouponHist;
 import com.shop.promotion.domain.PromotionRows.Coupon;
@@ -23,12 +24,14 @@ public class MemberCouponAdminService {
 
     static final int DEFAULT_DAYS = 30, MAX_DAYS = 92;
 
+    private final MemberLockSupport members;
     private final PromotionMapper mapper;
     private final CouponRecorder recorder;
     private final ActionLogWriter actions;
     private final Clock clock;
 
-    public MemberCouponAdminService(PromotionMapper mapper, CouponRecorder recorder, ActionLogWriter actions, Clock clock) {
+    public MemberCouponAdminService(MemberLockSupport members, PromotionMapper mapper, CouponRecorder recorder, ActionLogWriter actions, Clock clock) {
+        this.members = members;
         this.mapper = mapper;
         this.recorder = recorder;
         this.actions = actions;
@@ -72,6 +75,7 @@ public class MemberCouponAdminService {
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
         List<Coupon> found = mapper.findCouponsByIds(List.of(memberCouponId));
         if (found.isEmpty()) throw new BusinessException(ErrorCode.COUPON_NOT_FOUND, "없는 쿠폰입니다.");
+        members.lockShared(found.getFirst().memberId);   // 회원 → 정책 → 쿠폰 순 (D23-28)
         mapper.lockPolicyShared(found.getFirst().discountPolicyId);
         Coupon c = mapper.lockCouponsByIds(List.of(memberCouponId)).getFirst();
         RowVersions.requireUpdated(c.rowVer == seenRowVer ? 1 : 0, "PRM_MEMBER_COUPON", memberCouponId);
@@ -81,7 +85,7 @@ public class MemberCouponAdminService {
         c.eventDetailDesc = reason.strip();
         RowVersions.requireUpdated(mapper.revokeCoupon(c), "PRM_MEMBER_COUPON", memberCouponId);
         recorder.record(c, "REVOKED", "ADMIN_REVOKED", "AVAILABLE", "REVOKED", c.rowVer + 1, adminId, null, "REVOKED_COUPON_CNT", now);
-        actions.write(adminId, "STATUS_CHANGE", DiscountPolicyService.MENU, ip, null, now, "PRM_MEMBER_COUPON", memberCouponId);
+        actions.write(adminId, "STATUS_CHANGE", DiscountPolicyService.COUPON_MENU, ip, null, now, "PRM_MEMBER_COUPON", memberCouponId);
     }
 
     private static boolean blank(String v) { return v == null || v.isBlank(); }

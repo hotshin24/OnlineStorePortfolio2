@@ -36,6 +36,10 @@ public final class ReviewRows {
         public LocalDateTime aggregateChangedAt;
         public String compensationTypeCd = "NONE";
         public String compensationDisclosureDesc;
+        public String sellerReplyCn;
+        public LocalDateTime sellerRepliedAt;
+        public LocalDateTime sellerReplyUpdatedAt;
+        public Long sellerRepliedByAdminUserId;
         public int rowVer;
         /** 이전 상태 (상태를 바꾸는 UPDATE의 조건) */
         public String beforeStatusCd;
@@ -156,6 +160,9 @@ public final class ReviewRows {
 
     /** 내 상품평 한 건 */
     public static class Mine {
+        public String sellerReplyCn;
+        public LocalDateTime sellerRepliedAt;
+        public LocalDateTime sellerReplyUpdatedAt;
         public long reviewId;
         public int rowVer;
         public String orderNo;
@@ -184,6 +191,9 @@ public final class ReviewRows {
 
     /** 상품 화면의 한 줄 */
     public static class Listed {
+        public String sellerReplyCn;
+        public LocalDateTime sellerRepliedAt;
+        public LocalDateTime sellerReplyUpdatedAt;
         public long reviewId;
         public boolean tempMeasure;
         public String nicknameNm;

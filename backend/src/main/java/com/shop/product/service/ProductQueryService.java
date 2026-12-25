@@ -175,6 +175,7 @@ public class ProductQueryService {
         LocalDateTime now = LocalDateTime.now(clock);
         ProductDetail d = mapper.findDetail(now, channel.name(), styleNo);
         if (d == null) throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "상품을 찾을 수 없습니다.");
+        d.itemNotice = DisplayContents.noticeForScreen(d.itemNotice);
         d.saleState = state(now, d.styleSaleStatusCd, d.styleSaleStartAt, d.styleSaleEndAt);
         d.deliveryFee = ProductDetail.DeliveryFee.of(orderProps.freeShippingThreshold(), orderProps.baseDeliveryFee(),
                 orderProps.returnDeliveryFee(), d.deliveryTypeCd, d.bundleDeliveryYn);

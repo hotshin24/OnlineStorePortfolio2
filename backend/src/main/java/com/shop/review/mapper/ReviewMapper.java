@@ -26,6 +26,8 @@ public interface ReviewMapper {
     // ---- 쓰기, 고치기, 상태
     Long findIdByOrderItem(@Param("orderItemId") long orderItemId);
     Review find(@Param("reviewId") long reviewId);
+    /** 답글 칸만 바꾼다 */
+    int saveReply(Review r);
     Review lock(@Param("reviewId") long reviewId);
     void insert(Review r);
     void insertSnapshot(Snapshot s);

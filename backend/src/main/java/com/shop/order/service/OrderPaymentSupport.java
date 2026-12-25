@@ -36,19 +36,21 @@ public class OrderPaymentSupport {
     private final OrderRecords records;
 
     private final BusinessCalendar calendar;
-    private final com.shop.member.service.MemberLockSupport memberLocks;
+    private final com.shop.order.discount.OrderPoints points;
+    private final com.shop.payment.point.PurchasePoints earn;
     private final com.shop.order.OrderPolicy policy;
 
     private final com.shop.order.discount.OrderCoupons coupons;
     private final com.shop.cart.CartService carts;
 
     public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records, BusinessCalendar calendar,
-                               com.shop.member.service.MemberLockSupport memberLocks, com.shop.order.OrderPolicy policy,
-            com.shop.order.discount.OrderCoupons coupons, com.shop.cart.CartService carts) {
+                               com.shop.order.OrderPolicy policy, com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points,
+                               com.shop.payment.point.PurchasePoints earn, com.shop.cart.CartService carts) {
         this.carts = carts;
+        this.points = points;
+        this.earn = earn;
         this.coupons = coupons;
         this.policy = policy;
-        this.memberLocks = memberLocks;
         this.calendar = calendar;
         this.mapper = mapper;
         this.stock = stock;
@@ -105,7 +107,10 @@ public class OrderPaymentSupport {
         }
         // 재고 행보다 회원 행을 먼저 잡는다: 아래 알림 행 INSERT가 회원 행을 공유 잠금으로 확인하므로, 같은 회원의 주문 생성(회원 → 재고)과
         // 순서를 맞춰 교착을 막는다 (구현 IM-970 B). 알림 요청은 같은 트랜잭션 그대로 (IM-230 A)
-        memberLocks.lockSharedBeforeStock(o.memberId);
+        // 적립금 원장이 회원을 배타로 잡으므로 여기서부터 배타다. 공유로 잡은 뒤 올리면 같은 회원의 두 결제가 서로를 기다린다
+        points.lockMember(o.memberId);
+        points.paid(o.orderId);   // 잡아 둔 적립금 → 사용
+        earn.paid(o.orderId);     // 구매 적립 예정
         coupons.paid(o.orderId, o.memberId, paymentId, now);   // 예약한 쿠폰 → 사용
         stock.allocate(ids);
         carts.ordered(o.orderId, o.memberId);   // 장바구니에서 산 줄 지우기. 주문한 뒤 담은 것은 남김 (OC-389 A)
@@ -140,6 +145,8 @@ public class OrderPaymentSupport {
             long histId = hist(it, "PAYMENT_EXPIRED", reasonCd, timeout ? null : paymentId, triggerCd, batchRunId, now);
             release.add(new ReleaseLine(it.orderItemId, null, "ORD_HIST:" + histId + ":"));
         }
+        points.lockMember(o.memberId);
+        points.expired(o.orderId);   // 잡아 둔 적립금을 원래 적립 건에 되돌린다
         coupons.expired(o.orderId, o.memberId, !timeout, now);   // 예약한 쿠폰을 돌려준다. 재고보다 먼저
         stock.release(release, timeout ? ReleaseReason.PAYMENT_EXPIRED : ReleaseReason.PAYMENT_FAILED);
         records.retainExpired(o.orderId, now);   // 만료일 + 30일 (주문 3-5 A, 구현 IM-457 A)

@@ -13,7 +13,9 @@
             <if test="f.method != null">AND p.PAYMENT_METHOD_CD = #{f.method}</if>
             <if test="f.purpose != null">AND p.PAYMENT_PURPOSE_CD = #{f.purpose}</if>
             <if test="f.failureReason != null">AND p.PAYMENT_FAILURE_REASON_CD = #{f.failureReason}</if>
-            <if test="f.manualOpen">AND pr.MANUAL_CHECK_REQUIRED_YN = 'Y' AND pr.MANUAL_CHECK_RESOLVED_AT IS NULL</if>
+            <!-- 예외 처리함의 미처리와 같은 조건 (findPaymentExceptions) -->
+            <if test="f.manualOpen">AND pr.MANUAL_CHECK_REQUIRED_YN = 'Y'
+               AND (pr.MANUAL_CHECK_RESOLVED_AT IS NULL OR p.PAYMENT_STATUS_CD = 'UNKNOWN' AND p.NEXT_INQUIRY_AT IS NULL)</if>
             <if test="f.abnormal">AND p.ABNORMAL_APPROVAL_YN = 'Y'</if>
         </where>
     </sql>
@@ -142,7 +144,9 @@
           FROM PAY_PAYMENT_PROCESSING pr
           JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID
           JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
-         WHERE pr.MANUAL_CHECK_REQUIRED_YN = 'Y' <if test="!includeResolved">AND pr.MANUAL_CHECK_RESOLVED_AT IS NULL</if>
+         WHERE pr.MANUAL_CHECK_REQUIRED_YN = 'Y'
+           <!-- 전에 "확정 없이 완료"로 닫혔지만 아직 승인됐는지 모르는 결제도 미처리다 (STB-105) -->
+           <if test="!includeResolved">AND (pr.MANUAL_CHECK_RESOLVED_AT IS NULL OR p.PAYMENT_STATUS_CD = 'UNKNOWN' AND p.NEXT_INQUIRY_AT IS NULL)</if>
          ORDER BY pr.MANUAL_CHECK_RESOLVED_AT IS NOT NULL, pr.UPDATED_AT
          LIMIT #{limit}
     </select>

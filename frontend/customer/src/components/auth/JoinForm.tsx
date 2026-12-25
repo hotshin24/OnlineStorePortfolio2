@@ -24,6 +24,7 @@ import { useAuthFlow } from "./flow";
 import { IdentityDialog } from "./IdentityDialog";
 import { SocialButtons } from "./SocialButtons";
 import styles from "./Auth.module.css";
+import { orLockText } from "@/lib/lockRetry";
 
 // 고객 06 가입 (시안 #popupCreateAccount 모양, 설계 로그인·가입 화면 ②, 구현 IM-462 A·IM-463 A·IM-464 A).
 // ① 본인인증(데모 업체 창) → 결과 미리 보기(가린 이름·생년월일·휴대폰, 이미 가입한 회원이면 가린 이메일)
@@ -178,7 +179,7 @@ export function JoinForm({
           `Your account already has another ${providerName} account linked.`,
         );
       else if (code === "SOCIAL_SIGNUP_INVALID") setSocialGone(true);
-      else setFormError("We couldn't link your account. Please try again.");
+      else setFormError(orLockText(code, "We couldn't link your account. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -219,7 +220,7 @@ export function JoinForm({
         setExpired(true);
       } else
         setFormError(
-          "We couldn't create your account. Please try again in a moment.",
+          orLockText(code, "We couldn't create your account. Please try again in a moment."),
         );
     } finally {
       setBusy(false);

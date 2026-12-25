@@ -173,7 +173,7 @@ public class MemberWithdrawalBatchService {
         mapper.deleteDevices(memberId);
         notifications.forgetMember(memberId);
         ai.forget(memberId, now);   // AI 질문과 답은 바로 지우고 회원 연결을 끊음 (AI-80 A)
-        listeners.forEach(l -> l.onWithdrawn(memberId, now));   // 상품평 (PM-139 A, PM-426 A)
+        listeners.orderedStream().forEach(l -> l.onWithdrawn(memberId, now));   // 상품평 (PM-139 A, PM-426 A) → 문의 (C-285 A)
         return Result.WITHDRAWN;
     }
 

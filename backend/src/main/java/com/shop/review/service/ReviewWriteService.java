@@ -5,6 +5,8 @@ import com.shop.common.persistence.RowVersionConflictException;
 import com.shop.common.persistence.RowVersions;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.member.sanction.SanctionGuard;
+import com.shop.member.sanction.SanctionRules;
 import com.shop.member.service.MemberLockSupport;
 import com.shop.review.ReviewPolicy;
 import com.shop.review.domain.DetailRatings;
@@ -44,14 +46,16 @@ public class ReviewWriteService {
     private final ReviewMapper mapper;
     private final ReviewStateService states;
     private final MemberLockSupport memberLocks;
+    private final SanctionGuard sanctions;
     private final ReviewPolicy policy;
     private final DetailRatings details;
     private final Clock clock;
 
-    public ReviewWriteService(ReviewMapper mapper, ReviewStateService states, MemberLockSupport memberLocks, ReviewPolicy policy, DetailRatings details, Clock clock) {
+    public ReviewWriteService(ReviewMapper mapper, ReviewStateService states, MemberLockSupport memberLocks, SanctionGuard sanctions, ReviewPolicy policy, DetailRatings details, Clock clock) {
         this.mapper = mapper;
         this.states = states;
         this.memberLocks = memberLocks;
+        this.sanctions = sanctions;
         this.policy = policy;
         this.details = details;
         this.clock = clock;
@@ -65,6 +69,7 @@ public class ReviewWriteService {
         if (p == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다.");
         requireNotWritten(p.orderItemId);
         requireWritable(p, now());
+        sanctions.require(memberId, SanctionRules.Type.REVIEW);   // 지우기와 이의제기는 막지 않는다
         checkSizeFeedback(p, in.sizeFeedback());
         details.toJson(p.largeCategoryCd, in.detailRatings());
     }
@@ -73,6 +78,7 @@ public class ReviewWriteService {
     public void precheckEdit(long memberId, long reviewId, int rowVersion, Input in) {
         checkBody(in);
         requireEditable(own(memberId, mapper.find(reviewId)), rowVersion);
+        sanctions.require(memberId, SanctionRules.Type.REVIEW);
     }
 
     @Transactional
@@ -238,6 +244,7 @@ public class ReviewWriteService {
         memberLocks.lockShared(memberId);
         Writer w = mapper.findWriter(memberId);
         if (w == null || !"ACTIVE".equals(w.memberStatusCd)) throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "상품평을 쓸 수 없는 회원 상태입니다.");
+        sanctions.require(memberId, SanctionRules.Type.REVIEW);
         return w;
     }
 

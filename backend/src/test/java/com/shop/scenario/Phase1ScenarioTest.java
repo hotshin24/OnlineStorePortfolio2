@@ -332,8 +332,10 @@ class Phase1ScenarioTest {
 
         clock.set(day(24, 11, 0));
         long version = count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId());
-        JsonNode r = admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", Map.of("qty", 1, "normalQty", 1, "defectiveQty", 0,
-                "receiptChannelCd", "PHONE", "receivedAt", day(23, 10, 0).toString(), "arrivedDt", "2026-12-24", "memo", "단순 변심", "rowVersion", version), 200);
+        Map<String, Object> ret = new java.util.HashMap<>(Map.of("qty", 1, "normalQty", 1, "defectiveQty", 0,
+                "receiptChannelCd", "PHONE", "receivedAt", day(23, 10, 0).toString(), "arrivedDt", "2026-12-24", "memo", "단순 변심", "rowVersion", version));
+        ret.put("expectedRefundAmt", admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns/preview", ret, 200).get("refundAmt").asLong());
+        JsonNode r = admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", ret, 200);
         assertThat(r.get("waivedDeliveryFeeDeductedAmt").asLong()).isEqualTo(DELIVERY_FEE);   // 남은 39,000원 < 50,000원 (OC-373 B)
         expectedNormal += 1;
         stockIs(0, 0);

@@ -61,6 +61,7 @@ public class SignupService {
     private final AdConsentNotices adNotices;
     private final JoinAttributions attributions;
     private final com.shop.member.social.SocialAccounts socials;
+    private final com.shop.member.mapper.MemberAccountMapper memberLocks;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
@@ -69,8 +70,9 @@ public class SignupService {
     public SignupService(MemberMapper members, com.shop.member.mapper.MemberGradeMapper grades, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
                          FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberPolicy props,
                          com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, JoinAttributions attributions,
-                         com.shop.member.social.SocialAccounts socials, Clock clock,
+                         com.shop.member.social.SocialAccounts socials, com.shop.member.mapper.MemberAccountMapper memberLocks, Clock clock,
                          com.shop.member.setting.MemberSettingService settings) {
+        this.memberLocks = memberLocks;
         this.settings = settings;
         this.members = members;
         this.grades = grades;
@@ -147,6 +149,7 @@ public class SignupService {
         ExternalIdentityLogRow idv = usableJoin(ticket, now);
         Long memberId = members.findIdByCiHash(idv.getCiHash());
         if (memberId == null) return null;
+        memberLocks.lockMember(memberId);   // 회원 행 → 로그인 계정 행 순서 (STB-49)
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             idv.setVerificationResultUsedAt(now).setMemberId(memberId);
             if (logs.consumeForJoin(idv, now.minus(props.identityResultValidity())) == 0) throw invalid();

@@ -71,7 +71,7 @@ class SumChecksTest {
         verify(mapper).find(eq(RULE.code()), eq(15L), eq(25L), any(), anyInt());
         verify(mapper).find(eq(RULE.code()), eq(25L), eq(35L), any(), anyInt());
         verify(tm).getTransaction(argThat((TransactionDefinition d) -> d.isReadOnly() && d.getIsolationLevel() == TransactionDefinition.ISOLATION_REPEATABLE_READ && d.getTimeout() == 300));
-        assertThat(item).containsEntry("status", DailyChecks.PASSED).containsEntry("slices", 3).containsEntry("rowsSeen", 30L).containsEntry("rowsTotal", 30L).doesNotContainKeys("failedSlices", "error");
+        assertThat(item).containsEntry("status", DailyChecks.PASSED).containsEntry("slices", 3).containsEntry("rowsSeen", 30L).containsEntry("rowsTotal", 30L).containsKeys("tookMs", "slowestSliceMs").doesNotContainKeys("failedSlices", "error", "readTo");
     }
 
     @Test
@@ -82,7 +82,7 @@ class SumChecksTest {
         found(25, List.of("PAY_PAYMENT:31"));
         assertThat(checks.check(ctx, RULE, item)).isEqualTo(2);
         assertThat(item).containsEntry("status", DailyChecks.UNVERIFIED).containsEntry("violations", 2L).containsEntry("slices", 2)
-                .containsEntry("failedSlices", List.of("15~24")).containsEntry("rows", List.of("PAY_PAYMENT:9", "PAY_PAYMENT:31"));
+                .containsEntry("failedSlices", List.of("15~24")).containsEntry("readTo", 14L).containsEntry("rows", List.of("PAY_PAYMENT:9", "PAY_PAYMENT:31"));
     }
 
     @Test
@@ -111,7 +111,7 @@ class SumChecksTest {
         when(ctx.stopReason()).thenReturn(null, BatchRunner.CHECK_CLOSING);
         checks.check(ctx, RULE, item);
         verify(mapper, never()).find(anyString(), eq(15L), anyLong(), any(), anyInt());
-        assertThat(item).containsEntry("status", DailyChecks.UNVERIFIED).containsEntry("violations", 1L).containsEntry("error", BatchRunner.CHECK_CLOSING);
+        assertThat(item).containsEntry("status", DailyChecks.UNVERIFIED).containsEntry("violations", 1L).containsEntry("error", BatchRunner.CHECK_CLOSING).containsEntry("readTo", 14L);
     }
 
     @Test

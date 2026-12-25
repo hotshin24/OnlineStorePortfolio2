@@ -1,0 +1,77 @@
+-- V270__mbr_member_setting.sql: 3차 테이블 1개
+-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
+-- 근거: 회원 C-326 A (사용자 승인 2026-12-25 11:01)
+
+SET NAMES utf8mb4;
+
+CREATE TABLE MBR_MEMBER_SETTING (
+  MEMBER_ID BIGINT NOT NULL COMMENT '설정 소유 회원 식별 번호 | Member Identifier | 누구의 설정인지. 회원 1명에 1행 (C-168 C). 쓰기 시작: 표를 만들 때.',
+  PAYMENT_PIN_HASH VARCHAR(255) NULL COMMENT '결제 비밀번호 해시 (Argon2id) | Payment PIN Hash (Argon2id) | 원클릭 결제 때 본인 확인. Argon2id 결과 문자열만 넣고 6자리 원문은 어디에도 남기지 않는다 (CK, 41-1 D). 탈퇴 신청 즉시 NULL (47-2 B). 쓰기 시작: 원클릭 결제를 열 때.',
+  PAYMENT_PIN_CHANGED_AT DATETIME(6) NULL COMMENT '결제 비밀번호 변경 일시 | Payment PIN Changed At | 바꾼 직후의 부정 사용을 찾는다. 해시와 함께 있거나 함께 NULL (CK). 쓰기 시작: 원클릭 결제를 열 때.',
+  CONSECUTIVE_PAYMENT_PIN_FAILURE_CNT INT NOT NULL DEFAULT 0 COMMENT '결제 비밀번호 연속 실패 횟수 | Consecutive Payment PIN Failure Count | 연속으로 틀린 횟수. 5회면 잠금 (41-2 A), 성공하면 0. 로그인 실패 횟수와 이름을 맞췄다 (NS-124 A). 쓰기 시작: 원클릭 결제를 열 때.',
+  PAYMENT_PIN_LOCKED_AT DATETIME(6) NULL COMMENT '결제 비밀번호 잠금 일시 | Payment PIN Locked At | 잠긴 때. NULL이면 잠기지 않음. 본인인증으로만 푼다. 쓰기 시작: 원클릭 결제를 열 때.',
+  LAST_SAVED_PAYMENT_METHOD_ID BIGINT NULL COMMENT '최근 사용 저장 결제수단 식별 번호 | Last Used Saved Payment Method Identifier | 다음 결제 때 먼저 고를 카드. 카드번호가 아니라 저장 결제수단 행의 번호다. 그 행을 지우면 DB가 NULL로 바꾼다. 그 회원의 결제수단인지는 앱 검사 + 매일 검증 (C-67 A). 쓰기 시작: 원클릭 결제를 열 때.',
+  CASH_RECEIPT_PURPOSE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 기본 발급 용도 코드 | Default Cash Receipt Purpose Code | 현금영수증 용도를 다시 입력하지 않게 (44-1 D). 용도, 유형, 번호는 셋 다 있거나 셋 다 NULL (CK). 쓰기 시작: 현금영수증을 열 때.',
+  CASH_RECEIPT_IDENTIFIER_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 기본 식별 번호 유형 코드 | Default Cash Receipt Identifier Type Code | 아래 번호가 휴대폰, 현금영수증 전용 카드, 사업자번호 중 무엇인지. 쓰기 시작: 현금영수증을 열 때.',
+  CASH_RECEIPT_IDENTIFIER_NUMBER_ENC VARBINARY(49) NULL COMMENT '현금영수증 기본 식별 번호 암호문 | Default Cash Receipt Identifier Number Ciphertext | 위 번호의 암호문 (25-1 B). 신용카드와 체크카드 번호는 받지 않는다. 앱이 유형마다 형식을 검사한다. 쓰기 시작: 현금영수증을 열 때.',
+  REFUND_BANK_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '환불 계좌 은행 코드 | Refund Account Bank Code | 예치금 출금과 계좌 환불을 보낼 은행. 공통코드 은행 그룹의 값. 은행, 번호, 예금주, 변경 일시는 넷 다 있거나 넷 다 NULL (CK). 쓰기 시작: 예치금 출금을 열 때.',
+  REFUND_ACCOUNT_NUMBER_ENC VARBINARY(59) NULL COMMENT '환불 계좌 번호 암호문 | Refund Account Number Ciphertext | 보낼 계좌번호의 암호문. 원문은 두지 않는다. 쓰기 시작: 예치금 출금을 열 때.',
+  REFUND_ACCOUNT_HOLDER_NM VARCHAR(50) NULL COMMENT '환불 계좌 예금주 이름 | Refund Account Holder Name | 본인 계좌인지 확인하는 예금주 이름 (평문, C-72). 쓰기 시작: 예치금 출금을 열 때.',
+  REFUND_ACCOUNT_CHANGED_AT DATETIME(6) NULL COMMENT '환불 계좌 변경 일시 | Refund Account Changed At | 계정을 빼앗아 계좌를 바꾸고 바로 출금하는 것을 찾는다. 쓰기 시작: 예치금 출금을 열 때.',
+  REFUND_ACCOUNT_VERIFIED_AT DATETIME(6) NULL COMMENT '환불 계좌 1원 인증 완료 일시 | Refund Account One-Won Verification At | 1원 인증을 마친 때 (43-2 C). 인증번호는 여기에 두지 않는다. 계좌를 바꾸면 비운다. 쓰기 시작: 예치금 출금을 열 때.',
+  REFUND_ACCOUNT_VERIFICATION_RESULT_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '환불 계좌 인증 결과 코드 | Refund Account Verification Result Code | 보내도 되는 계좌인지. 계좌를 바꾸면 비운다. 개명하면 재인증 필요로 바꾸고 앞선 인증 일시는 남긴다 (C-17). 쓰기 시작: 예치금 출금을 열 때.',
+  RESTOCK_NOTIFICATION_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '재입고 알림 수신 여부 | Restock Notification Reception Flag | 재입고 알림을 신청한 회원에게 보내기 직전에 확인한다. 정보성 (18-2). 쓰기 시작: 표를 만들 때.',
+  LAUNCH_NOTIFICATION_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '발매 알림 수신 여부 | Launch Notification Reception Flag | 발매 알림을 신청한 회원에게 보내기 직전에 확인한다. 꺼져 있어도 신청은 남긴다 (C-250 A). 쓰기 시작: 표를 만들 때.',
+  REVIEW_REQUEST_NOTIFICATION_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '상품평 작성 요청 알림 수신 여부 | Review Request Notification Reception Flag | 켠 회원에게만 상품평 작성 요청을 보낸다. 적립과 혜택 문구는 넣지 않는다 (C-282 A). 쓰기 시작: 표를 만들 때. 보내는 작업은 상품평을 열 때.',
+  POINT_EXPIRATION_NOTIFICATION_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '적립금 소멸 예정 알림 수신 여부 | Point Expiration Notification Reception Flag | 적립금이 사라지기 전에 안내를 받을지. 쓰기 시작: 적립금 소멸 안내를 열 때.',
+  GRADE_CHANGE_NOTIFICATION_YN CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '등급 변경 알림 수신 여부 | Grade Change Notification Reception Flag | 등급이 바뀔 때 안내를 받을지. 쓰기 시작: 등급 월 배치를 열 때.',
+  PRICE_DROP_NOTIFICATION_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '찜 상품 가격 인하 알림 수신 여부 | Wishlist Price Drop Notification Reception Flag | 찜한 상품의 가격이 내리면 받을지. 광고라서 이 값과 광고 수신 동의가 둘 다 Y일 때만 보낸다 (18-2). 쓰기 시작: 찜 가격 인하 알림을 열 때.',
+  PERSONALIZATION_ENABLED_AT DATETIME(6) NULL COMMENT '개인화를 켠 일시 | Personalization Enabled At | NULL이면 꺼짐이고 처음 값이다 (IM-1572 A). 켜고 거둔 이력은 동의 기록 MBR_CONSENT(항목 PURCHASE_PERSONALIZATION)에 한 번에 한 줄씩 남고, 이 칸은 같은 트랜잭션에서 맞추는 지금 값이다 (C-407 A 조건). 켠 회원만 구매로 점수를 계산한다. 끄면 NULL로 바꾸고 같은 트랜잭션에서 계산한 점수를 지운다. 쓰기 시작: 취향 점수를 열 때.',
+  PREFERENCE_RESET_AT DATETIME(6) NULL COMMENT '취향 점수 초기화 일시 | Preference Reset At | "처음부터 다시"를 누른 마지막 때. 누를 때마다의 이력은 데이터 변경 로그에 남는다 (C-407 A 조건). 이보다 앞선 구매는 다시 켜도 계산에 넣지 않는다. 쓰기 시작: 취향 점수를 열 때.',
+  HEIGHT_CM_VAL INT NULL COMMENT '키 (센티미터, 정수) | Height in Centimeters | 사이즈 추천에 쓰는 키. 체형 동의가 있을 때만 넣고, 거두면 NULL (24-7 C). 쓰기 시작: 체형 저장 기능을 열 때.',
+  WEIGHT_KG_VAL INT NULL COMMENT '몸무게 (킬로그램, 정수) | Weight in Kilograms | 사이즈 추천에 쓰는 몸무게. 체형 동의가 있을 때만 넣고, 거두면 NULL. 쓰기 시작: 체형 저장 기능을 열 때.',
+  BODY_REVIEW_DISCLOSURE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'RANGE' COMMENT '상품평 체형 공개 범위 코드 | Review Body Information Disclosure Code | 상품평에 체형을 어떻게 보일지 (24-8 B). 체형이 없으면 쓰이지 않는다. 쓰기 시작: 상품평에 체형을 보일 때.',
+  USUAL_TOP_SIZE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '평소 상의 사이즈 코드 | Usual Top Size Code | 사이즈 추천에 쓰는 평소 상의 사이즈. 공통코드 상의 사이즈 그룹에서 회원이 고를 수 있는 값만 (앱 검사, R-7 C). 체형 동의를 거두면 NULL. 쓰기 시작: 체형 저장 기능을 열 때.',
+  USUAL_BOTTOM_SIZE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '평소 하의 사이즈 코드 | Usual Bottom Size Code | 사이즈 추천에 쓰는 평소 하의 사이즈. 공통코드 하의 사이즈 그룹에서 회원이 고를 수 있는 값만 (앱 검사, R-7 C). 체형 동의를 거두면 NULL. 쓰기 시작: 체형 저장 기능을 열 때.',
+  USUAL_WAIST_SIZE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '평소 허리 사이즈 코드 (인치) | Usual Waist Size Code (Inch) | 사이즈 추천에 쓰는 평소 허리 사이즈. 공통코드 허리 사이즈 그룹에서 회원이 고를 수 있는 값만 (앱 검사, R-7 C). 체형 동의를 거두면 NULL. 쓰기 시작: 체형 저장 기능을 열 때.',
+  USUAL_SHOE_SIZE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '평소 신발 사이즈 코드 (밀리미터) | Usual Shoe Size Code (Millimeter) | 사이즈 추천에 쓰는 평소 신발 사이즈. 공통코드 신발 사이즈 그룹에서 회원이 고를 수 있는 값만 (앱 검사, R-7 C). 체형 동의를 거두면 NULL. 쓰기 시작: 체형 저장 기능을 열 때.',
+  TOP_SIZE_ADJUSTMENT_VAL INT NOT NULL DEFAULT 0 COMMENT '상의 사이즈 추천 보정 값 (사이즈 단계) | Top Size Recommendation Adjustment Value | 상의 사이즈 피드백으로 계산한 보정. -1이면 한 사이즈 작게, 0이면 보정 없음 (24-11-3). 체형 동의를 거두면 0. 쓰기 시작: 사이즈 추천을 열 때.',
+  BOTTOM_SIZE_ADJUSTMENT_VAL INT NOT NULL DEFAULT 0 COMMENT '하의 사이즈 추천 보정 값 (사이즈 단계) | Bottom Size Recommendation Adjustment Value | 하의 사이즈 피드백으로 계산한 보정. -1이면 한 사이즈 작게, 0이면 보정 없음 (24-11-3). 체형 동의를 거두면 0. 쓰기 시작: 사이즈 추천을 열 때.',
+  ROW_VER BIGINT NOT NULL DEFAULT 0 COMMENT '행 버전 | Row Version | 두 화면에서 함께 고칠 때 나중 저장이 앞의 것을 덮지 않게 한다. 쓰기 시작: 표를 만들 때.',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별 값 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별 값 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_MBR_MEMBER_SETTING PRIMARY KEY (MEMBER_ID),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_CONSECUTIVE_PAYMENT_PIN_FAILURE_CNT CHECK (CONSECUTIVE_PAYMENT_PIN_FAILURE_CNT >= 0),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_CASH_RECEIPT_PURPOSE_CD CHECK (CASH_RECEIPT_PURPOSE_CD IN ('INCOME_DEDUCTION', 'EXPENSE_PROOF')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_CASH_RECEIPT_IDENTIFIER_TYPE_CD CHECK (CASH_RECEIPT_IDENTIFIER_TYPE_CD IN ('MOBILE_PHONE', 'CASH_RECEIPT_CARD', 'BUSINESS_REGISTRATION')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_REFUND_ACCOUNT_VERIFICATION_RESULT_CD CHECK (REFUND_ACCOUNT_VERIFICATION_RESULT_CD IN ('VERIFIED', 'FAILED', 'REVERIFICATION_REQUIRED')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_RESTOCK_NOTIFICATION_YN CHECK (RESTOCK_NOTIFICATION_YN IN ('Y', 'N')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_LAUNCH_NOTIFICATION_YN CHECK (LAUNCH_NOTIFICATION_YN IN ('Y', 'N')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_REVIEW_REQUEST_NOTIFICATION_YN CHECK (REVIEW_REQUEST_NOTIFICATION_YN IN ('Y', 'N')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_POINT_EXPIRATION_NOTIFICATION_YN CHECK (POINT_EXPIRATION_NOTIFICATION_YN IN ('Y', 'N')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_GRADE_CHANGE_NOTIFICATION_YN CHECK (GRADE_CHANGE_NOTIFICATION_YN IN ('Y', 'N')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_PRICE_DROP_NOTIFICATION_YN CHECK (PRICE_DROP_NOTIFICATION_YN IN ('Y', 'N')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_HEIGHT_CM_VAL CHECK (HEIGHT_CM_VAL BETWEEN 100 AND 230),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_WEIGHT_KG_VAL CHECK (WEIGHT_KG_VAL BETWEEN 25 AND 250),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_BODY_REVIEW_DISCLOSURE_CD CHECK (BODY_REVIEW_DISCLOSURE_CD IN ('PUBLIC', 'RANGE', 'PRIVATE')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_TOP_SIZE_ADJUSTMENT_VAL CHECK (TOP_SIZE_ADJUSTMENT_VAL BETWEEN -3 AND 3),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_BOTTOM_SIZE_ADJUSTMENT_VAL CHECK (BOTTOM_SIZE_ADJUSTMENT_VAL BETWEEN -3 AND 3),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_ROW_VER CHECK (ROW_VER >= 0),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_PAYMENT_PIN_HASH CHECK (PAYMENT_PIN_HASH IS NULL OR REGEXP_LIKE(PAYMENT_PIN_HASH, '^[$]argon2id[$]', 'c')),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_PAYMENT_PIN CHECK ((PAYMENT_PIN_HASH IS NULL) = (PAYMENT_PIN_CHANGED_AT IS NULL) AND (PAYMENT_PIN_HASH IS NOT NULL OR (CONSECUTIVE_PAYMENT_PIN_FAILURE_CNT = 0 AND PAYMENT_PIN_LOCKED_AT IS NULL))),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_CASH_RECEIPT CHECK ((CASH_RECEIPT_PURPOSE_CD IS NULL) = (CASH_RECEIPT_IDENTIFIER_TYPE_CD IS NULL) AND (CASH_RECEIPT_PURPOSE_CD IS NULL) = (CASH_RECEIPT_IDENTIFIER_NUMBER_ENC IS NULL)),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_REFUND_ACCOUNT CHECK ((REFUND_BANK_CD IS NULL) = (REFUND_ACCOUNT_NUMBER_ENC IS NULL) AND (REFUND_BANK_CD IS NULL) = (REFUND_ACCOUNT_HOLDER_NM IS NULL) AND (REFUND_BANK_CD IS NULL) = (REFUND_ACCOUNT_CHANGED_AT IS NULL) AND (REFUND_BANK_CD IS NOT NULL OR (REFUND_ACCOUNT_VERIFICATION_RESULT_CD IS NULL AND REFUND_ACCOUNT_VERIFIED_AT IS NULL))),
+  CONSTRAINT CK_MBR_MEMBER_SETTING_REFUND_ACCOUNT_VERIFIED CHECK ((CASE WHEN REFUND_ACCOUNT_VERIFICATION_RESULT_CD = 'VERIFIED' THEN REFUND_ACCOUNT_VERIFIED_AT IS NOT NULL AND REFUND_ACCOUNT_CHANGED_AT IS NOT NULL AND REFUND_ACCOUNT_VERIFIED_AT >= REFUND_ACCOUNT_CHANGED_AT WHEN REFUND_ACCOUNT_VERIFICATION_RESULT_CD = 'REVERIFICATION_REQUIRED' THEN TRUE ELSE REFUND_ACCOUNT_VERIFIED_AT IS NULL END) IS TRUE),
+  KEY IX_MBR_MEMBER_SETTING_LAST_SAVED_PAYMENT_METHOD_ID (LAST_SAVED_PAYMENT_METHOD_ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 개인 설정 (회원과 1:1) | Member Personal Settings (1:1 with Member) | 회원 1명에 1행인 개인 설정. 결제 비밀번호와 결제 기본값, 환불 계좌, 알림 수신, 체형을 둔다 (C-168 C, C-326 A). 표는 한 번에 만들지만 기능을 열기 전의 칸은 NULL이나 정해진 기본값만 두고, 칸마다 쓰기 시작하는 때를 설명에 적었다. 카드번호와 인증정보 원문은 두지 않는다. 가입할 때 함께 만들고 탈퇴가 확정되면 지운다. 읽는 쪽은 행이 없으면 만들고 읽는다.';
+
+-- FK (자식과 부모가 이 파일에서 모두 갖춰진 것)
+ALTER TABLE PRM_REVIEW_MODERATION ADD CONSTRAINT FK_PRM_REVIEW_MODERATION_RIGHTS_REQUEST_INQUIRY_ID FOREIGN KEY (RIGHTS_REQUEST_INQUIRY_ID) REFERENCES CLM_INQUIRY (INQUIRY_ID);
+ALTER TABLE MBR_MEMBER_SETTING ADD CONSTRAINT FK_MBR_MEMBER_SETTING_MEMBER_ID FOREIGN KEY (MEMBER_ID) REFERENCES MBR_MEMBER (MEMBER_ID);
+ALTER TABLE MBR_MEMBER_SETTING ADD CONSTRAINT FK_MBR_MEMBER_SETTING_LAST_SAVED_PAYMENT_METHOD_ID FOREIGN KEY (LAST_SAVED_PAYMENT_METHOD_ID) REFERENCES MBR_SAVED_PAYMENT_METHOD (SAVED_PAYMENT_METHOD_ID) ON DELETE SET NULL;

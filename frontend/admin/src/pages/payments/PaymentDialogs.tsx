@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
-import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
+import { DialogActions, MemoField } from "../../components/ui/DialogParts";
 import { errorText } from "../../lib/errors";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import {
-  cancelAction, inquirePayment, manualConfirm, rejudgeRefund, unmaskPayment,
-  type CancelAction, type Done, type ManualConfirmInput, type PaymentUnmasked,
+  cancelAction, inquirePayment, rejudgeRefund, resolvePaymentException, unmaskPayment,
+  type CancelAction, type Done, type PaymentUnmasked,
 } from "../../lib/payments";
 import type { Row } from "../../lib/orders";
-import { ACCESS_REASON, CANCEL_PROCESS_STATUS, label, MANUAL_CHECK_REASON, MANUAL_FAILURE_REASON, PAYMENT_STATUS, REFUND_HOLD_REASON, REFUND_REQUEST_STATUS } from "../../config/codes";
+import { ACCESS_REASON, CANCEL_PROCESS_STATUS, label, MANUAL_CHECK_REASON, PAYMENT_STATUS, REFUND_HOLD_REASON, REFUND_REQUEST_STATUS } from "../../config/codes";
 import { num, won } from "../../lib/format";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -57,86 +57,26 @@ export function InquireDialog({ payment, onClose, onDone }: { payment: Row; onCl
   );
 }
 
-/** 결제 행 예외 처리 (설계 예외 처리함 ③~⑦, PYC-19 A·PYC-48 A, 구현 IM-497 A): 수동 확정(승인·실패) 또는 확정 없이 완료 */
-export function ManualConfirmDialog({ payment, onClose }: { payment: Row; onClose: () => void }) {
+/**
+ * 결제 행 예외 완료 (PYC-19 A, STB-105): 이미 승인·실패로 정해진 결제에 남은 예외(카드사 코드 대응 없음 등)만 닫는다.
+ * 결과를 모르는 결제의 승인·실패는 관리자가 고르지 않고 [PG에 다시 조회]의 결과로만 정해진다. 서버도 409 PAYMENT_EVIDENCE_REQUIRED로 막는다.
+ */
+export function ExceptionResolveDialog({ payment, onClose }: { payment: Row; onClose: () => void }) {
   const refresh = useRefresh();
-  const [method, setMethod] = useState<"CONFIRM" | "NONE">("CONFIRM");
-  const [result, setResult] = useState<"APPROVED" | "FAILED">("FAILED");
-  const [failure, setFailure] = useState("PG_ERROR");
-  const [amt, setAmt] = useState(String(payment.REQUEST_AMT ?? ""));
-  const [at, setAt] = useState("");
-  const [tx, setTx] = useState("");
   const [memo, setMemo] = useState("");
-  const body = (): ManualConfirmInput => ({
-    resultCd: method === "NONE" ? "NONE" : result,
-    failureReasonCd: method === "CONFIRM" && result === "FAILED" ? failure : null,
-    approvedAmt: method === "CONFIRM" && result === "APPROVED" ? Number(amt) : null,
-    approvedAt: method === "CONFIRM" && result === "APPROVED" ? `${at}:00` : null,
-    pgTransactionNo: method === "CONFIRM" && result === "APPROVED" ? tx.trim() : null,
-    memo: memo.trim(),
-    seenStatusCd: String(payment.PAYMENT_STATUS_CD),
+  const m = useMutation({
+    mutationFn: () => resolvePaymentException(String(payment.PAYMENT_NO), { memo: memo.trim(), seenStatusCd: String(payment.PAYMENT_STATUS_CD) }),
+    onSuccess: () => (refresh(), onClose()),
+    onError: refresh,
   });
-  const m = useMutation({ mutationFn: () => manualConfirm(String(payment.PAYMENT_NO), body()), onSuccess: () => (refresh(), onClose()), onError: refresh });
-  const approvedOk = Number(amt) > 0 && at !== "" && tx.trim() !== "";
-  const ok = memo.trim() !== "" && (method === "NONE" || result === "FAILED" || approvedOk);
-  const okText = method === "NONE" ? "확정 없이 완료" : result === "APPROVED" ? "승인으로 확정" : "실패로 확정";
   return (
-    <Dialog title="결제 예외 처리" open onClose={onClose} wide actions={<DialogActions formId={FORM} busy={m.isPending} ok={ok} okText={okText} onCancel={onClose} />}>
+    <Dialog title="결제 예외 완료" open onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={memo.trim() !== ""} okText="예외 완료" onCancel={onClose} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={styles.lead}>
           결제 {String(payment.PAYMENT_NO)} · {label(PAYMENT_STATUS, payment.PAYMENT_STATUS_CD)} · {won(payment.REQUEST_AMT)} · 사유 {label(MANUAL_CHECK_REASON, payment.MANUAL_CHECK_REASON_CD)}
         </p>
+        <p className={form.small}>결제 상태와 금액은 바뀌지 않고, 처리함에서 이 예외만 닫습니다.</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
-        <fieldset className={form.fieldset}>
-          <legend className={form.legend}>처리 방법</legend>
-          <div className={styles.checkList}>
-            <label className={form.check}>
-              <input type="radio" name="method" checked={method === "CONFIRM"} onChange={() => setMethod("CONFIRM")} />
-              수동 확정 (PG·카드사에 확인한 결과로 결제 상태를 바꿈)
-            </label>
-            <label className={form.check}>
-              <input type="radio" name="method" checked={method === "NONE"} onChange={() => setMethod("NONE")} />
-              확정 없이 완료 (상태는 그대로, 예: 고객에게 안내만 함)
-            </label>
-          </div>
-        </fieldset>
-        {method === "CONFIRM" && (
-          <>
-            <fieldset className={form.fieldset}>
-              <legend className={form.legend}>확정 결과</legend>
-              <div className={styles.checkList}>
-                <label className={form.check}>
-                  <input type="radio" name="result" checked={result === "FAILED"} onChange={() => setResult("FAILED")} />
-                  실패
-                </label>
-                <label className={form.check}>
-                  <input type="radio" name="result" checked={result === "APPROVED"} onChange={() => setResult("APPROVED")} />
-                  승인 (주문이 결제 완료로 바뀌고 출고 요청이 생깁니다)
-                </label>
-              </div>
-            </fieldset>
-            {result === "FAILED" ? (
-              <SelectField label="실패 사유 (만료는 고를 수 없음)" value={failure} onChange={setFailure} list={MANUAL_FAILURE_REASON} />
-            ) : (
-              <>
-                <div className={styles.pair}>
-                  <label className={form.field}>
-                    <span>승인 금액</span>
-                    <input className={form.control} inputMode="numeric" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9]/g, ""))} />
-                  </label>
-                  <label className={form.field}>
-                    <span>승인 일시</span>
-                    <input type="datetime-local" className={form.control} value={at} onChange={(e) => setAt(e.target.value)} />
-                  </label>
-                </div>
-                <label className={form.field}>
-                  <span>PG 거래번호</span>
-                  <input className={form.control} maxLength={64} value={tx} onChange={(e) => setTx(e.target.value)} />
-                </label>
-              </>
-            )}
-          </>
-        )}
         <Memo value={memo} onChange={setMemo} />
       </form>
     </Dialog>
@@ -145,27 +85,27 @@ export function ManualConfirmDialog({ payment, onClose }: { payment: Row; onClos
 
 const CANCEL_TEXT: Record<CancelAction, { title: string; ok: string; lead: string }> = {
   resend: { title: "취소 재전송", ok: "재전송", lead: "같은 취소번호로 PG에 다시 보냅니다. 결제 잔액이 모자라면 409이고 예외는 그대로 남습니다." },
-  "confirm-completed": { title: "취소 완료 확정", ok: "완료로 확정", lead: "PG 관리자 화면 등에서 취소가 끝난 것을 확인했을 때만. PG 취소 거래번호가 필요합니다." },
-  "confirm-failed": { title: "취소 실패 확정", ok: "실패로 확정", lead: "이 취소 행을 실패로 끝냅니다. 처리 중 금액에서 빠지고, 환불 요청은 다시 판정됩니다." },
+  "confirm-completed": { title: "취소 완료 확정", ok: "완료로 확정", lead: "누르면 PG에 이 취소를 물어, 취소된 것이 확인될 때만 완료로 끝납니다. PG가 답하지 않거나 취소가 없다고 하면 바뀌지 않습니다." },
+  "confirm-failed": { title: "취소 실패 확정", ok: "실패로 확정", lead: "이 취소를 실패로 끝냅니다. 처리 중 금액에서 빠지고, 환불 요청은 다시 판정됩니다." },
 };
 
 /** 취소 행 처리 (설계 예외 처리함 ⑧, PYC-166 A·PYC-169 A·PYC-171 A, 구현 IM-498 A) */
 export function CancelActionDialog({ cancel, action, onClose }: { cancel: Row; action: CancelAction; onClose: () => void }) {
   const refresh = useRefresh();
   const [memo, setMemo] = useState("");
-  const [tx, setTx] = useState("");
   const t = CANCEL_TEXT[action];
+  // 결과를 모르는 취소를 실패로 끝내면 환불이 두 번 나갈 수 있어, 서버가 그 자리에서 PG에 물어 본다 (STB-105)
+  const unknown = cancel.PAYMENT_REFUND_PROCESS_STATUS_CD !== "FAILED";
   const m = useMutation({
     mutationFn: () =>
       cancelAction(String(cancel.CANCEL_NO), action, {
         memo: memo.trim(),
         seenStatusCd: String(cancel.PAYMENT_REFUND_PROCESS_STATUS_CD),
-        ...(action === "confirm-completed" ? { pgCancelTransactionNo: tx.trim() } : {}),
       }),
     onSuccess: () => (refresh(), onClose()),
     onError: refresh,
   });
-  const ok = memo.trim() !== "" && (action !== "confirm-completed" || tx.trim() !== "");
+  const ok = memo.trim() !== "";
   return (
     <Dialog title={t.title} open onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={ok} okText={t.ok} onCancel={onClose} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
@@ -173,13 +113,8 @@ export function CancelActionDialog({ cancel, action, onClose }: { cancel: Row; a
           취소 {String(cancel.CANCEL_NO)} · {label(CANCEL_PROCESS_STATUS, cancel.PAYMENT_REFUND_PROCESS_STATUS_CD)} · {won(cancel.REFUND_AMT)} · 재시도 {num(cancel.RETRY_CNT)}회
         </p>
         <p className={form.small}>{t.lead}</p>
+        {action === "confirm-failed" && unknown && <p className={form.small}>누르면 PG에 이 취소를 물어, PG에 취소가 없는 것이 확인될 때만 실패로 끝납니다. PG가 답하지 않거나 이미 취소됐으면 바뀌지 않습니다.</p>}
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
-        {action === "confirm-completed" && (
-          <label className={form.field}>
-            <span>PG 취소 거래번호</span>
-            <input className={form.control} maxLength={64} value={tx} onChange={(e) => setTx(e.target.value)} />
-          </label>
-        )}
         <Memo value={memo} onChange={setMemo} />
       </form>
     </Dialog>
