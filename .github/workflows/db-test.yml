@@ -94,7 +94,7 @@ jobs:
   p3:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { t: [test_upgrade_db, test_content_db, test_tag_db] } }
+    strategy: { fail-fast: false, matrix: { t: [test_upgrade_db, test_content_db, test_cart_db, test_setting_db] } }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ inputs.ref }}" }
