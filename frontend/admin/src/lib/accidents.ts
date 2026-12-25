@@ -100,6 +100,9 @@ export function historyText(cn: unknown, wonText: (n: unknown) => string, dateTi
     case "ACCIDENT_OBJECTION/1": return `근거: ${String(j.ground ?? "")}`;
     case "ACCIDENT_APPROVAL/1": return `${wonText(j.claimMax)} → ${wonText(j.accepted)}, 승인 ${adminName(j.approvedBy)} (요청 ${adminName(j.requestedBy)}): ${String(j.reason ?? "")}`;
     case "ACCIDENT_REPAYMENT/1": return `${wonText(j.repay)} 반환, 승인 ${adminName(j.approvedBy)} (요청 ${adminName(j.requestedBy)}): ${String(j.reason ?? "")}`;
+    // 승인 요청 표가 생긴 뒤의 모양 (DC-281 A): 글은 요청에 있고 이력에는 번호, 금액, 두 사람만 남는다
+    case "ACCIDENT_APPROVAL/2": return `${wonText(j.claimMax)} → ${wonText(j.accepted)}, 승인 ${adminName(j.approvedBy)} (요청 #${String(j.req)} ${adminName(j.requestedBy)})`;
+    case "ACCIDENT_REPAYMENT/2": return `${wonText(j.repay)} 반환, 승인 ${adminName(j.approvedBy)} (요청 #${String(j.req)} ${adminName(j.requestedBy)})`;
     default: return UNKNOWN_REASON;
   }
 }
