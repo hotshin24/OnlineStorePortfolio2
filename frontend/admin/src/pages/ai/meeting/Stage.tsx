@@ -194,13 +194,13 @@ export function Insight({ m, card, others, spots, move, fake }: { m: Metrics; ca
           </li>
         ))}
       </ul>
-      <p className={styles.say} data-late role="status">{say}</p>
+      <p className={styles.say} data-late data-say role="status">{say}</p>
       <div className={styles.foot} data-late>
         {can(me, "INV_STOCK") && <Link to={`/stocks?styleNo=${m.styleNo}`}>{TEXT.links.stock}</Link>}
         {can(me, "PRD_PRICE_CHANGE") && <Link to={`/products/price-changes?styleNo=${m.styleNo}`}>{TEXT.links.price}</Link>}
         {can(me, "SYS_STAT_PRODUCT") && <Link to={`/stats/simulator?target=STYLE&styleNo=${m.styleNo}`}>{TEXT.links.simulate}</Link>}
         <span>{TEXT.basis(card.unit)}</span>
-        <b>{TEXT.authority}</b>
+        <b data-say>{TEXT.authority}</b>
       </div>
       {others.length > 0 && <details className={styles.others}><summary>{TEXT.others} {others.length}개</summary><ul>{others.map((o) => <li key={o.styleNo}>{o.styleNo} · {o.pairs.join(" · ")}</li>)}</ul></details>}
     </section>

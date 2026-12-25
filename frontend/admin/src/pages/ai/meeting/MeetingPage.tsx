@@ -14,6 +14,7 @@ import { Forbidden } from "../../MenuPage";
 import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
 import table from "../../../components/ui/Table.module.css";
+import { MeetingVoice } from "./MeetingVoice";
 import { AgentCards, Insight, OpsInline, pickMetrics, Timeline, useClock } from "./Stage";
 import { useStyleCard } from "./styleCard";
 import stage from "./Stage.module.css";
@@ -35,6 +36,8 @@ function Room({ agent }: { agent: AiAgent }) {
   const turn = c.turns.at(-1), run = turn?.run, done = isDone(run);
   const samples = examplesOf(agent);
   const [wide, setWide] = useState(false);
+  const report = useRef<HTMLDivElement>(null);
+  const told = done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED");
 
   const start = (e: FormEvent) => {
     e.preventDefault();
@@ -75,8 +78,10 @@ function Room({ agent }: { agent: AiAgent }) {
       {turn?.stalled && <Fail text="보고서가 늦어지고 있습니다. 회의가 아직 끝나지 않았습니다." retry={() => c.retry(turn)} action="계속 확인" />}
       {done && run!.status === "FAILED" && <Fail text={failureText(run!.failure)} retry={canRetry(turn!) ? () => c.retry(turn!) : undefined} action="다시 시작" />}
       {done && run!.status === "CANCELED" && <p className={form.notice}>회의를 취소했습니다.</p>}
+      <MeetingVoice busy={c.busy} doneNo={told ? run!.runNo : undefined} found={told ? readMeeting(run!.answer) : null} report={report} ask={(t, context) => !!c.ask(t, context)} />
+      {turn?.fresh && <p className={form.notice} role="note">앞 회차를 이어 볼 수 없어 새 회의로 물었습니다.</p>}
       {turn && !turn.error && (
-        <div className={styles.body}>
+        <div className={styles.body} ref={report}>
           <Stage key={turn.runNo ?? "wait"} run={run} runNo={turn.runNo} question={turn.question} done={done} />
           {done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED") && <Report run={run!} />}
         </div>
@@ -131,7 +136,7 @@ function Report({ run }: { run: AiRun }) {
     <SectionCard title="종합 보고서">
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {missing.join(", ")}. {TEXT.notNormal}</p>}
-        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> {answer.text}</p>
+        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{answer.text}</span></p>
         {found?.asked?.matched === false && <p className={form.notice} role="note"><strong>조회 기간이 질문과 다릅니다</strong> 질문한 기간은 {found.asked.label} ({found.asked.from} ~ {found.asked.to})입니다. 아래 기준의 기간으로 읽으세요.</p>}
         {found?.systemCheck && <p className={form.small}><b>매일 검증</b> {systemCheckText(found.systemCheck).join(" · ")}{found.systemCheck.readAt && ` · ${shortDateTime(found.systemCheck.readAt)} 기준`}</p>}
         {found ? <Conflicts m={found} /> : all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}

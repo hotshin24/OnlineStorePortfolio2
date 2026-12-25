@@ -21,6 +21,9 @@ const NO_VOICE = "이 컴퓨터에 한국어 목소리가 없어 읽지 못합�
 /** 인식기가 오류도 결과도 주지 않는 때가 실제로 있다. 말없이 켜 두지 않는다 */
 const SILENCE_MS = 15_000;
 
+/** 상품 이름과 세는 말은 답보다 늦게 온다. 글자가 이만큼 그대로여야 읽기 시작한다 */
+const STILL_MS = 400, STILL_TRIES = 15;
+
 const clean = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
 /**
  * 읽을 문장: data-say를 붙인 요소의, 지금 보이는 글자. 따로 만든 글을 읽지 않으므로 화면과 말이 달라질 수 없다.
@@ -129,10 +132,20 @@ export function useMeetingVoice({ busy, onSend }: { busy: boolean; onSend: (text
 
   /** 화면의 글을 차례로 읽는다. 소리를 껐거나, 듣는 중이거나, 확인할 문장이 있으면 읽지 않는다 */
   function read(root: Element | null) {
-    const lines = sayLines(root);
-    if (muted || off.current || phase === "confirm" || !lines.length) return;
+    if (muted || off.current || phase === "confirm" || !sayLines(root).length) return;
     stop();
     const mine = turn.current;
+    let lines: string[] = [];
+    const still = (tries: number) => {
+      if (turn.current !== mine) return;
+      const now = sayLines(root);
+      if (tries && now.join("\n") !== lines.join("\n")) {
+        lines = now;
+        return void setTimeout(() => still(tries - 1), STILL_MS);
+      }
+      lines = now;
+      next(0);
+    };
     const next = (i: number) => {
       if (turn.current !== mine) return;
       if (i >= lines.length) return stop();
@@ -143,7 +156,7 @@ export function useMeetingVoice({ busy, onSend }: { busy: boolean; onSend: (text
       }
     };
     setPhase((p) => (p === "idle" ? "reading" : p));
-    next(0);
+    still(STILL_TRIES);
   }
 
   const state: VoiceState = support === null ? "checking" : phase === "reading" ? "reading" : busy ? "waiting" : support !== "ready" ? support : phase;
