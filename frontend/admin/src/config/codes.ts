@@ -1014,3 +1014,9 @@ export function countryName(c: string): string {
   const own = COUNTRY.find(([k]) => k === c)?.[1];
   return own ?? (/^(?!AA|ZZ|Q[M-Z]|X[A-JL-Z])[A-Z]{2}$/.test(c) ? REGION.of(c) ?? c : c);
 }
+
+/** 글을 AI가 쓰지 않는 도우미의 표지 (AI-141 B, AI-표지 B): AI가 한 일이 무엇인지 그대로 적는다. 나머지는 "AI 제안 · 확정 전" */
+export const AI_BADGE: Record<string, string> = {
+  AD_LABEL_REVIEW: "AI가 선택한 확인 항목",
+  PRICE_REVIEW: "시스템 검증 결과 및 AI 분석 참고 정보",
+};

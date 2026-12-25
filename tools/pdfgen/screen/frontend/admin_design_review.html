@@ -1,0 +1,128 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 설계·아키텍처 검토 태그 트리</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+h1, h2, h3, h4 { font-weight:400 !important; }
+body { font-family: "AppleGothic", sans-serif; font-size: 8.6pt; color: #222; margin: 0; }
+h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
+h2 { font-size: 11pt; color: #1f4e79; margin: 8px 0 4px; }
+.meta { color: #666; font-size: 8pt; margin-bottom: 6px; }
+.wrap { display: flex; gap: 12px; align-items: flex-start; }
+.tree { width: 60%; }
+.side { width: 40%; }
+pre { font-family: Monaco, monospace; font-size: 6.4pt; line-height: 1.3; background: #f7f8fa; border: 1px solid #d5d9df; border-radius: 4px; padding: 6px 8px; margin: 0; white-space: pre-wrap; margin-bottom: 6px; overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; font-size: 7.2pt; table-layout: auto; }
+th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf0f4; }
+code { font-family: Monaco, monospace; font-size: 6.6pt; overflow-wrap: anywhere; }
+.note { font-size: 7.8pt; color: #444; margin: 4px 0; }
+ul.note { padding-left: 14px; margin: 2px 0; }
+.pg { break-before: page; }
+.shots { display: flex; gap: 10px; align-items: flex-start; }
+.shot { border: 1px solid #c9ced6; border-radius: 3px; padding: 3px; text-align: center; font-size: 7.5pt; color: #555; }
+.shot img { display: block; border: 1px solid #eee; max-width: 100%; max-height: 172mm; width: auto; margin: 0 auto; object-fit: contain; }
+</style><body><h1>관리자 설계·아키텍처 검토 (/design-review)</h1>
+<div class="meta">트리 확정 2026-12-25 12:13 (설계검토-화면 A) · 화면 13번, 서버 7번, 결과 파일 14번 · 최고 관리자만, 개발 환경에서만, 읽기만 · 트리의 승인과 실제 화면의 검증은 따로입니다. 화면은 확인이 끝날 때까지 "시험용"입니다</div>
+<h2>1. 일곱 화면의 자리와 만드는 차례</h2>
+<table><tr><th>차례</th><th>화면</th><th>주소</th><th>있어야 하는 자료</th></tr><tr><td>1</td><td>전체 설계 검토</td><td><code>/design-review</code></td><td>요약, 도메인마다의 수</td></tr><tr><td>2</td><td>도메인별 검토</td><td><code>/design-review/domains/:domain</code></td><td>발견 목록, 표 목록</td></tr><tr><td>3</td><td>테이블별 상세</td><td><code>/design-review/tables/:name</code></td><td>표 하나의 발견, 결정 번호</td></tr><tr><td>4</td><td>결함과 개선 권고</td><td><code>/design-review/findings</code></td><td>발견 목록, 고치는 안</td></tr><tr><td>5</td><td>문서·DB·코드 정합성 비교</td><td><code>/design-review/compare</code></td><td>문서, 파일, 실제 DB, 코드의 값</td></tr><tr><td>6</td><td>검토 이력과 재검증 결과</td><td><code>/design-review/history</code></td><td>실행마다의 수, 결함의 이력</td></tr><tr><td>7</td><td>변경 영향도</td><td><code>/design-review/impact</code></td><td>칸을 쓰는 코드와 화면의 목록</td></tr></table>
+<p class="note">27일까지 차례대로 만든다. <b>시험이 모자란 화면은 탭에 "시험용"을 붙이고 끈다</b>(서버의 켜기 값. 꺼진 화면은 탭이 없다). 켜기 전 조건: 화면 시험 통과, 자료를 만든 검사의 시험 통과, 5번 확인.</p>
+<p class="note">지금 있는 묻고 답하기(<code>/ai/docs</code>)는 여덟 번째 탭 "묻기"로 잇는다. 도우미가 켜져 있을 때만 보인다.</p>
+<h2>2. 모든 화면에 같은 것</h2>
+<pre>div.pageHead &gt; h1.title "설계·아키텍처 검토"
+nav LinkTabs[aria-label="설계 검토"]   전체 | 결함과 권고 | 정합성 비교 | 이력 | 영향도 | 묻기
+   켜지 않은 화면은 탭에 없음. 시험용으로 연 화면은 "영향도 (시험용)"
+p.notice[role=note]  검토 머리 줄
+   "검토한 때 12-25 11:00 · 기준 커밋 4214a4db"
+   지금 서버의 커밋과 다르면  "지금 서버(9cb90ff2)와 다른 커밋의 결과입니다. 그 뒤에 바뀐 것은 반영되지 않았습니다."
+p.small  "검사하지 않은 것은 문제가 없다는 뜻이 아닙니다."
+
+&lt;Evidence&gt;  근거 줄 (이 화면 폴더 안의 부품, 결과마다)
+  ul &gt; li  code "db/migration/V10__pay.sql:42" · 커밋 8자 · 값 "INT"
+  파일을 열거나 내려받지 않는다. 위치와 값만 글로 보인다
+
+표지 (색만으로 나누지 않고 글로. 새 공용 없음: table.badge, table.badgeStrong)
+  결과       맞음 MATCH | 다름 MISMATCH | 알고 둔 차이 KNOWN | 검사하지 않음 NOT_CHECKED | 검사가 돌지 못함 ERROR
+  설계 상태  확정 CONFIRMED | 초안(승인 전) DRAFT | 당시 기록 HISTORY | 모름 UNKNOWN
+  찾은 쪽    규칙 RULE | AI의 의견(확인 전) AI</pre>
+<p class="note"><code>NOT_CHECKED</code>와 <code>ERROR</code>는 맞음으로 세지 않고 언제나 따로 센다. 자료에 없는 수는 0이 아니라 "재지 못함"이다.</p>
+<p class="note">상태 넷(모든 화면): 처음 <code>Loading</code> / 꺼짐 "이 서버에서는 설계 검토를 켜지 않았습니다." / 오류 <code>p.alert[role=alert]</code> / 결과 파일이 없음 "검토한 결과가 아직 없습니다. 문제가 없다는 뜻이 아닙니다."</p>
+<h2>3. 전체 <code>/design-review</code> (1)</h2>
+<pre>section.block[aria-labelledby] h2 "요약"
+  KpiGrid[label="검토 요약"]
+    다름 n (규칙이 찾음) · 검사가 돌지 못함 n · 검사하지 않음 n · 알고 둔 차이 n · 맞음 n · AI의 의견 n (확인 전)
+section.block h2 "도메인별"
+  div.wrap[role=group][aria-label][tabIndex=0] &gt; table.table
+    th scope=col   도메인 | 테이블 | 다름 | 돌지 못함 | 검사하지 않음 | 맞음 | AI의 의견 | 설계 상태(확정 n · 초안 n)
+    tr   th scope=row &gt; Link → /design-review/domains/:domain
+section.block h2 "검사와 정확도"
+  p.small  "정확도는 답을 아는 시험 문제로 잰 값입니다. 실제 결함을 모두 찾는다는 뜻이 아닙니다."
+  table    영역 | 시험 수(공개 n · 비공개 n) | 찾아낸 비율 | 잘못 지적한 비율 | 목표 | 모델
+    행 첫째: 기계 검증 (목표 100%)   행 둘째부터: AI 결함 탐지(목표 70% 이상, 잘못 지적 10% 이하), 근거의 정확성(100%), 확정·초안 구분(100%)
+    모델 칸: "가짜 모델" 또는 "실제 모델". 실제 모델로 재지 않았으면 비율 자리에 "미검증"</pre>
+<h2>4. 도메인 하나 <code>/design-review/domains/:domain</code> (2)</h2>
+<pre>a.back "← 전체"
+h1.title "주문" + p.sub "테이블 14개 · 확정 12 · 초안 2"
+KpiGrid[label="주문 요약"]   3장의 요약과 같은 칸
+section.block h2 "테이블"
+  label.field &gt; input 찾기 "표 이름이나 한글 이름"
+  label.check &gt; input[checkbox] "다름이나 돌지 못함이 있는 것만"
+  table   표(code, Link) | 한글 이름 | 차수 | 컬럼 수 | 설계 상태 | 다름 | 돌지 못함 | 검사하지 않음
+section.block h2 "이 도메인의 다름"   최근 10줄, 6장의 목록과 같은 칸. "모두 보기" → /design-review/findings?domain=</pre>
+<h2>5. 테이블 하나 <code>/design-review/tables/:name</code> (3)</h2>
+<pre>a.back "← 주문"
+h1.title code "ORD_ORDER" · 주문 + 표지(설계 상태)
+section.block h2 "컬럼"
+  label.check "다른 것만"  (다름이 있으면 처음부터 켜짐)
+  table   컬럼(code) | 설계 문서 | 마이그레이션 파일 | 실제 DB | 코드에서 쓰는 곳 | 결과 | 근거(&lt;Evidence&gt;를 details 안에)
+section.block h2 "검토 항목"
+  table   무엇(정규화 · 분리와 통합 · 컬럼 구성 · 무결성 · 잠금 차례와 동시성 · 업무 정책 충돌) | 결과 | 찾은 쪽 | 설계 상태 | 근거
+section.block h2 "이 표의 결정"
+  table   결정 번호 | 제목 | 설계 상태 | 뒤에 바뀐 결정
+section.block h2 "이 표의 결함과 권고"   6장의 목록과 같은 칸</pre>
+<h2>6. 결함과 개선 권고 <code>/design-review/findings</code> (4)</h2>
+<pre>form.filter   SelectField 도메인 · 찾은 쪽(처음 값 "규칙") · 결과(처음 값 "다름과 돌지 못함") · 심한 정도 · 처리 상태   (고른 조건은 주소에)
+div SplitView
+├ 목록 table   무엇 | 표 | 결과 | 찾은 쪽 | 심한 정도 | 처리 상태 | 찾은 때          (줄을 고르면 ?id=)
+└ 상세 section
+   h2 무엇이 문제인가 + 표지 셋
+   dl  있으면 일어날 일 · 지금 · 담당자 · 근거(&lt;Evidence&gt;)
+   h3 "고치는 안"   table  안 | 장점 | 단점   추천에는 "추천" 글자.  p.small "정하는 것은 사람입니다. 이 화면에서 고치지 않습니다."
+   h3 "지나온 일"   table  때 | 무엇(처음 찾음 · 담당 정함 · 고침 · 재검증 · 종결) | 커밋 | 결과
+   AI의 의견이면 맨 위에  p.notice "AI의 의견입니다. 사람이 확인하지 않았습니다."
+심한 정도를 아무도 정하지 않았으면 "정하지 않음"</pre>
+<p class="note">담당자, 고친 커밋, 재검증, 종결은 표 2개의 설계가 확정되기 전까지 커밋된 결과 파일에서 읽는다(검토-4 수정 B). 없는 값은 "기록 없음"이다.</p>
+<p class="note"><b>미공개 보안 결함은 서버가 뺀다.</b> 몇 건을 뺐는지도 보이지 않는다.</p>
+<h2>7. 정합성 비교 <code>/design-review/compare</code> (5)</h2>
+<pre>form.filter   SelectField 견줄 두 쪽(문서와 파일 · 파일과 실제 DB · 문서와 실제 DB · 실제 DB와 코드 · 관계도와 파일) · 도메인 · 결과(처음 값 "다름")
+p.small  "실제 DB는 표와 칸의 모양만 읽습니다. 저장된 자료는 읽지 않습니다."
+KpiGrid   견준 것 n · 같음 n · 다름 n · 견줄 것이 없음 n
+table     표.컬럼(code) | 항목(타입 · 빈 값 허용 · 기본값 · 키 · 인덱스 · 값 목록) | 왼쪽 값 | 오른쪽 값 | 결과 | 근거
+Pagination (공용)</pre>
+<h2>8. 이력과 재검증 <code>/design-review/history</code> (6)</h2>
+<pre>section.block h2 "검토한 기록"
+  table   때 | 기준 커밋 | 검사 판(checkVersion) | 다름 | 새로 생김 | 없어짐 | 돌지 못함
+  p.small "검사 규칙이 바뀐 때에는 수를 그대로 견줄 수 없습니다."   (checkVersion이 앞과 다르면 그 줄에 표지)
+section.block h2 "재검증"
+  table   결함 | 표 | 고친 커밋 | 재검증한 커밋 | 결과(고쳐짐 · 아직 다름 · 돌지 못함) | 때</pre>
+<h2>9. 변경 영향도 <code>/design-review/impact</code> (7)</h2>
+<pre>form.filter   input 표 이름 · SelectField 컬럼(표를 고르면)
+p.alert[role=note] "찾지 못한 곳이 있을 수 있습니다. 목록에 없다고 안전하다는 뜻이 아닙니다."   (언제나 보임)
+section.block h2 "이 컬럼을 쓰는 곳"   묶음마다 table: DB(외래 키 · 인덱스 · 값 검사 · 프로시저) | 서버 코드 | 화면 | 문서와 결정
+   칸   위치(code) | 어떻게 쓰나(읽기 · 쓰기 · 조건) | 찾은 방법(이름이 정확히 같음 · 비슷함)
+section.block h2 "찾지 못한 범위"   ul  "이름을 글로 이어 붙이는 SQL은 찾지 못함" 처럼 검사의 한계</pre>
+<h2>10. 처음에 규칙이 찾은 것만 보이는 까닭</h2>
+<p class="note">결함 화면은 규칙이 찾은 것만 처음에 보이고, AI의 의견은 "찾은 쪽"을 바꾸면 같은 자리에 보인다. 요약에서도 AI의 의견은 결함 수에 더하지 않고 따로 센다. 탭을 둘로 나누면 같은 표의 규칙 결함과 AI의 권고를 오가며 봐야 해서 한 목록에 둔다.</p>
+<h2>11. 접근성, 좁은 화면, 부담</h2>
+<p class="note">표 머리는 <code>scope</code>, 표는 이름 있는 <code>role=group</code>에 <code>tabIndex=0</code>, 표지는 글로 읽힌다. 390px에서는 표 안에서만 옆으로 굴린다. 저절로 다시 묻지 않고 열 때 한 번 읽는다. 공용 부품은 있는 것만 쓴다(LinkTabs, KpiGrid, SplitView, SelectField, Pagination, Loading).</p>
+<h2>12. 시험</h2>
+<p class="note">화면마다 가짜 응답으로: 다름·알고 둔 차이·검사하지 않음·돌지 못함이 서로 다르게 보임, 없는 수가 0으로 보이지 않음, AI의 의견이 결함 수에 섞이지 않음, 초안이 확정으로 보이지 않음, 옛 커밋 안내, 권한 없음, 꺼짐, 접근성과 가로 넘침. 자료가 실제로 맞는지는 14번·7번의 검사 시험이 본다.</p><h2>13. 만들면서 트리와 다르게 한 곳</h2><ul class="note">
+<li>머리 줄에 기준 커밋과 때 말고도 <b>검증 환경, 대상 범위, 끝까지 돌았는지</b>를 함께 보입니다(사용자 조건 12:13).</li>
+<li>정합성 비교에 <b>"실제 DB와 지금 견주기"</b> 단추가 있습니다. 누를 때만 이 서버가 쓰는 DB의 표와 칸의 모양을 읽습니다. 저장된 자료는 읽지 않고, 결과를 저장하지 않습니다.</li>
+<li>전체 화면에 "검사마다 말하지 못하는 것" 표를 더했습니다.</li>
+<li>두 쪽만 따로 견준 수가 없으면 "같음"을 0이 아니라 "재지 못함"으로 보입니다.</li></ul>
+<h2>14. 서버</h2><table><tr><th>주소 (<code>/api/admin/design-review</code>)</th><th>내용</th></tr>
+<tr><td><code>/screens</code></td><td>켜진 화면. ON, TRIAL(시험용), OFF. 켜지 않은 서버와 운영 환경에서는 모든 주소가 404</td></tr>
+<tr><td><code>/summary</code> · <code>/domains/{도메인}</code> · <code>/tables/{표}</code> · <code>/findings</code> · <code>/compare</code> · <code>/history</code> · <code>/impact</code></td><td>저장소의 결과 파일(<code>docs/검토기록</code>)만 읽음. AI를 부르지 않음</td></tr>
+<tr><td><code>/schema-check</code></td><td>실제 DB와 지금 견주기. 단추를 눌렀을 때만</td></tr></table>
+<div class="pg"></div><h2>15. 화면 (실제 서버, 2026-12-25, 시험용 표시가 있는 판)</h2>
+<div class="shots"><div class="shot" style="width:50%"><img src="img/admin_design_review_summary.png">전체 1280px</div><div class="shot" style="width:50%"><img src="img/admin_design_review_table.png">테이블 하나</div></div>
+<div class="shots" style="margin-top:8px"><div class="shot" style="width:50%"><img src="img/admin_design_review_findings.png">결함과 권고</div><div class="shot" style="width:50%"><img src="img/admin_design_review_compare.png">정합성 비교</div></div></body></html>
