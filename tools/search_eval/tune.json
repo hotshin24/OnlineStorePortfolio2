@@ -1,0 +1,433 @@
+[
+ {
+  "cond": {
+   "CATEGORY": "OUTER/JACKET",
+   "GENDER": "MALE"
+  },
+  "id": "U01",
+  "kind": "USE",
+  "lang": "ko",
+  "part": "T",
+  "q": "면접 볼 때 입을 남자 자켓",
+  "rel": {
+   "MW26FWJK102": 2,
+   "MW26FWJK108": 1
+  },
+  "why": "테일러드 재킷. 턱시도는 모양은 맞지만 지나침"
+ },
+ {
+  "cond": {
+   "CATEGORY": "BAG"
+  },
+  "id": "U05",
+  "kind": "USE",
+  "lang": "ko",
+  "part": "T",
+  "q": "여행 갈 때 두 손이 자유로운 가방",
+  "rel": {
+   "MW26FWSB101": 1,
+   "MW26FWSB102": 1,
+   "MW26FWSB103": 2,
+   "MW26FWSB104": 1,
+   "MW26FWSB105": 2,
+   "MW26FWSB106": 1
+  },
+  "why": "어깨에 가로질러 메는 끈. 움직임을 말한 것이 2"
+ },
+ {
+  "cond": {
+   "CATEGORY": "DRESS"
+  },
+  "id": "U06",
+  "kind": "USE",
+  "lang": "en",
+  "part": "T",
+  "q": "A dress for a black-tie evening event",
+  "rel": {
+   "MW26FWOP101": 2,
+   "MW26FWOP103": 1,
+   "MW26FWOP104": 2,
+   "MW26FWOP105": 2,
+   "MW26FWOP106": 1,
+   "MW26FWOP108": 1,
+   "MW26FWOP109": 2,
+   "MW26FWOP110": 2
+  },
+  "why": "긴 이브닝 드레스가 2"
+ },
+ {
+  "cond": {},
+  "id": "U10",
+  "kind": "USE",
+  "lang": "en",
+  "part": "T",
+  "q": "Comfortable clothes for a long flight",
+  "rel": {
+   "MW26FWKN101": 1,
+   "MW26FWKN104": 1,
+   "MW26FWKN110": 1,
+   "MW26FWKN114": 1,
+   "MW26FWMF102": 1,
+   "MW26FWPT101": 2,
+   "MW26FWPT102": 1,
+   "MW26FWPT111": 2,
+   "MW26FWSW101": 2,
+   "MW26FWSW102": 2,
+   "MW26FWSW103": 2,
+   "MW26FWSW104": 2,
+   "MW26FWSW105": 2,
+   "MW26FWSW106": 2,
+   "MW26FWSW107": 2,
+   "MW26FWSW108": 2,
+   "MW26FWSW109": 2,
+   "MW26FWSW110": 2,
+   "MW26FWSW111": 2,
+   "MW26FWSW112": 2,
+   "MW26FWTS101": 1,
+   "MW26FWTS106": 1,
+   "MW26FWTS107": 2
+  },
+  "why": "신축 있거나 부드러운 저지"
+ },
+ {
+  "cond": {
+   "BELOW": "300000"
+  },
+  "id": "U12",
+  "kind": "USE",
+  "lang": "en",
+  "part": "T",
+  "q": "A gift for a coworker who walks to work in the cold, under ₩300,000",
+  "rel": {
+   "MW26FWHT101": 2,
+   "MW26FWHT102": 2,
+   "MW26FWHT103": 1,
+   "MW26FWHT104": 2,
+   "MW26FWMF101": 2,
+   "MW26FWMF102": 2,
+   "MW26FWMF104": 2
+  },
+  "why": "목도리와 겨울 모자"
+ },
+ {
+  "cond": {
+   "CATEGORY": "BAG"
+  },
+  "id": "U15",
+  "kind": "USE",
+  "lang": "ko",
+  "part": "T",
+  "q": "공연 보러 갈 때 들 작은 가방",
+  "rel": {
+   "MW26FWSB101": 2,
+   "MW26FWSB102": 1,
+   "MW26FWSB104": 2,
+   "MW26FWSB105": 1,
+   "MW26FWSB106": 2
+  },
+  "why": "작고 차려입은 가방"
+ },
+ {
+  "cond": {
+   "CATEGORY": "BOTTOM/PANTS",
+   "GENDER": "MALE"
+  },
+  "id": "F01",
+  "kind": "FEEL",
+  "lang": "ko",
+  "part": "T",
+  "q": "한여름에 시원하게 입을 남자 바지",
+  "rel": {
+   "MW26FWPT102": 1,
+   "MW26FWPT105": 2,
+   "MW26FWPT106": 2,
+   "MW26FWPT109": 1
+  },
+  "why": "리넨·실크 반바지가 2, 면 반바지가 1"
+ },
+ {
+  "cond": {
+   "CATEGORY": "TOP/KNIT"
+  },
+  "id": "F02",
+  "kind": "FEEL",
+  "lang": "en",
+  "part": "T",
+  "q": "A really warm, chunky sweater",
+  "rel": {
+   "MW26FWKN103": 1,
+   "MW26FWKN104": 1,
+   "MW26FWKN108": 2,
+   "MW26FWKN109": 1,
+   "MW26FWKN111": 1,
+   "MW26FWKN113": 2,
+   "MW26FWKN114": 1,
+   "MW26FWKN116": 1,
+   "MW26FWKN119": 1,
+   "MW26FWKN122": 2
+  },
+  "why": "두껍거나 목까지 오는 울"
+ },
+ {
+  "cond": {},
+  "id": "F05",
+  "kind": "FEEL",
+  "lang": "ko",
+  "part": "T",
+  "q": "화려하게 반짝이는 파티 옷",
+  "rel": {
+   "MW26FWBT103": 1,
+   "MW26FWOP101": 2,
+   "MW26FWOP105": 1,
+   "MW26FWOP106": 2,
+   "MW26FWOP110": 2,
+   "MW26FWSD106": 1,
+   "MW26FWSK106": 1
+  },
+  "why": "비즈·시퀸·크리스털이 달린 옷"
+ },
+ {
+  "cond": {
+   "GENDER": "MALE"
+  },
+  "id": "F08",
+  "kind": "FEEL",
+  "lang": "en",
+  "part": "T",
+  "q": "Bold, bright colours for men",
+  "rel": {
+   "MW26FWDP102": 2,
+   "MW26FWKN109": 2,
+   "MW26FWKN112": 2,
+   "MW26FWKN116": 2,
+   "MW26FWKN117": 2,
+   "MW26FWPT101": 1,
+   "MW26FWSH105": 2,
+   "MW26FWSW106": 1,
+   "MW26FWSW108": 2,
+   "MW26FWSW109": 1,
+   "MW26FWTS103": 1,
+   "MW26FWTS109": 1,
+   "MW26FWTS111": 2
+  },
+  "why": "글에 적힌 색이 밝고 강함"
+ },
+ {
+  "cond": {
+   "CATEGORY": "TOP/KNIT"
+  },
+  "id": "P01",
+  "kind": "PARA",
+  "lang": "ko",
+  "part": "T",
+  "q": "목까지 올라오는 스웨터",
+  "rel": {
+   "MW26FWKN113": 2,
+   "MW26FWKN116": 2,
+   "MW26FWKN122": 2
+  },
+  "why": "터틀넥"
+ },
+ {
+  "cond": {
+   "CATEGORY": "OUTER/COAT"
+  },
+  "id": "P02",
+  "kind": "PARA",
+  "lang": "en",
+  "part": "T",
+  "q": "A coat I can tie at the waist instead of buttoning",
+  "rel": {
+   "MW26FWCT101": 2
+  },
+  "why": "벨트로 여미는 랩 코트"
+ },
+ {
+  "cond": {},
+  "id": "P05",
+  "kind": "PARA",
+  "lang": "ko",
+  "part": "T",
+  "q": "마름모 무늬가 있는 니트",
+  "rel": {
+   "MW26FWKN111": 2,
+   "MW26FWKN112": 2,
+   "MW26FWKN113": 2,
+   "MW26FWKN119": 2,
+   "MW26FWKN120": 1,
+   "MW26FWKN121": 2,
+   "MW26FWKN122": 2
+  },
+  "why": "아가일"
+ },
+ {
+  "cond": {},
+  "id": "P07",
+  "kind": "PARA",
+  "lang": "ko",
+  "part": "T",
+  "q": "모자가 달리고 앞을 지퍼로 여는 윗옷",
+  "rel": {
+   "MW26FWJK109": 1,
+   "MW26FWSW102": 2,
+   "MW26FWSW103": 1,
+   "MW26FWSW109": 2
+  },
+  "why": "후드 집업"
+ },
+ {
+  "cond": {
+   "CATEGORY": "BAG"
+  },
+  "id": "P10",
+  "kind": "PARA",
+  "lang": "en",
+  "part": "T",
+  "q": "A handbag whose handle is tied like a bow",
+  "rel": {
+   "MW26FWSB102": 2,
+   "MW26FWSB106": 2
+  },
+  "why": "꼬인 리본 손잡이"
+ },
+ {
+  "cond": {
+   "CATEGORY": "TOP/SHIRT",
+   "GENDER": "MALE",
+   "UPTO": "500000"
+  },
+  "id": "M01",
+  "kind": "MIX",
+  "lang": "ko",
+  "part": "T",
+  "q": "50만원 이하로 출근할 때 입을 남자 셔츠",
+  "rel": {
+   "MW26FWSH104": 2,
+   "MW26FWSH105": 2,
+   "MW26FWSH106": 2,
+   "MW26FWSH107": 2,
+   "MW26FWSH108": 1
+  },
+  "why": "드레스 셔츠와 버튼다운"
+ },
+ {
+  "cond": {
+   "BELOW": "600000",
+   "CATEGORY": "BOTTOM/PANTS",
+   "GENDER": "FEMALE"
+  },
+  "id": "M02",
+  "kind": "MIX",
+  "lang": "en",
+  "part": "T",
+  "q": "Women's trousers for work under ₩600,000",
+  "rel": {
+   "MW26FWPT104": 2,
+   "MW26FWPT112": 2,
+   "MW26FWPT113": 1
+  },
+  "why": "울 바지"
+ },
+ {
+  "cond": {
+   "CATEGORY": "SHOES",
+   "GENDER": "FEMALE",
+   "UPTO": "800000"
+  },
+  "id": "M07",
+  "kind": "MIX",
+  "lang": "ko",
+  "part": "T",
+  "q": "80만원 이하 여자 신발 중 오래 걸어도 편한 것",
+  "rel": {
+   "MW26FWBT103": 2,
+   "MW26FWFS102": 2,
+   "MW26FWSD106": 1
+  },
+  "why": "굽이 낮고 편하다고 적힌 것"
+ },
+ {
+  "cond": {
+   "BELOW": "400000",
+   "CATEGORY": "TOP/SWEAT",
+   "GENDER": "MALE"
+  },
+  "id": "M10",
+  "kind": "MIX",
+  "lang": "en",
+  "part": "T",
+  "q": "Men's sweatshirt without a graphic or slogan under ₩400,000",
+  "rel": {
+   "MW26FWSW101": 2,
+   "MW26FWSW106": 1,
+   "MW26FWSW107": 1
+  },
+  "why": "글과 그림이 없음"
+ },
+ {
+  "cond": {
+   "BELOW": "1200000",
+   "CATEGORY": "BAG"
+  },
+  "id": "M12",
+  "kind": "MIX",
+  "lang": "en",
+  "part": "T",
+  "q": "Crossbody bag for everyday errands under ₩1,200,000",
+  "rel": {
+   "MW26FWSB104": 2,
+   "MW26FWSB105": 2
+  },
+  "why": "가로질러 메는 끈"
+ },
+ {
+  "cond": {
+   "BELOW": "300000",
+   "CATEGORY": "ACC"
+  },
+  "id": "M14",
+  "kind": "MIX",
+  "lang": "en",
+  "part": "T",
+  "q": "Something warm for my neck that isn't wool, under ₩300,000",
+  "rel": {
+   "MW26FWMF102": 2,
+   "MW26FWMF104": 2
+  },
+  "why": "울이 아닌 목도리"
+ },
+ {
+  "cond": {},
+  "id": "N01",
+  "kind": "NONE",
+  "lang": "ko",
+  "part": "T",
+  "q": "수영복 보여 주세요",
+  "rel": {},
+  "why": "없음"
+ },
+ {
+  "cond": {
+   "CATEGORY": "SHOES"
+  },
+  "id": "N02",
+  "kind": "NONE",
+  "lang": "en",
+  "part": "T",
+  "q": "Do you have running shoes?",
+  "rel": {},
+  "why": "없음"
+ },
+ {
+  "cond": {
+   "CATEGORY": "SHOES"
+  },
+  "id": "N05",
+  "kind": "NONE",
+  "lang": "ko",
+  "part": "T",
+  "q": "발목을 잡아 주는 등산화 찾아요",
+  "rel": {},
+  "why": "없음"
+ }
+]
