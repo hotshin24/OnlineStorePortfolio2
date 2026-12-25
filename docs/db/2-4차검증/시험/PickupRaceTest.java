@@ -431,7 +431,7 @@ class PickupRaceTest {
     @Autowired com.shop.order.service.ConsumerWithdrawalReturnService returns;
 
     private Object confirmReturn(long orderItem, int qty, long ver) {
-        return returns.confirm(orderItem, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(qty, qty, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 12, 0), LocalDate.of(2026, 12, 11), null, ver));
+        return returns.confirm(orderItem, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(qty, qty, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 12, 0), LocalDate.of(2026, 12, 11), null, ver, false));
     }
 
     @Test
@@ -470,6 +470,8 @@ class PickupRaceTest {
             long orderItem = num("SELECT oi.ORDER_ITEM_ID FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
             long ov = num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItem), rv = ver(request(m));
             assertThatThrownBy(() -> admin(() -> confirmReturn(orderItem, 1, ov))).as("아직 세지 않음").isInstanceOf(BusinessException.class);
+            assertThatThrownBy(() -> admin(() -> returns.confirm(orderItem, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(1, 1, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 12, 0),
+                    LocalDate.of(2026, 12, 11), null, ov)))).as("고르지 않음").isInstanceOf(BusinessException.class);
             assertThatThrownBy(() -> admin(() -> confirmDirect(orderItem, 1, ov))).as("두 벌 모두 택배로 오는 중").isInstanceOf(BusinessException.class);
             List<String> r = race(() -> requests.cancel(m.requestId(), "직접 부침", rv), () -> confirmDirect(orderItem, 2, ov));
             boolean canceled = request(m).get("PICKUP_REQUEST_STATUS_CD").equals("CANCELED");
