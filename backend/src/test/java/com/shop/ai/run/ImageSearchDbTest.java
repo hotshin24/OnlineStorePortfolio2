@@ -189,6 +189,8 @@ class ImageSearchDbTest {
         JsonNode a = answer(run(null, "", photo(Color.WHITE), true));
         assertThat(a.path("products").size()).isZero();
         assertThat(a.path("text").asString()).startsWith("We couldn't see a clothing item");
+        assertThat(a.path("choices").isObject()).isFalse();
+        assertThat(a.at("/search/totalCount").isNumber()).as("찾은 건수를 보이지 않는다").isFalse();
         assertThat(a.path("imageFeatures").isMissingNode()).isTrue();
     }
 

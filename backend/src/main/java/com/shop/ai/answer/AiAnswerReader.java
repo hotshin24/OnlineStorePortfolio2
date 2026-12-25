@@ -144,7 +144,11 @@ public class AiAnswerReader {
             actions = List.of();
             text = "그 일은 말로 할 수 없어요. 화면에서 직접 눌러 주세요.";   // 하지 않은 일을 했다고 읽지 않게
         }
-        if (unclear) text = PhotoWords.UNCLEAR;
+        if (unclear) {   // 다시 찍어 달라는 말 아래에 조건 줄과 단추를 두지 않는다
+            text = PhotoWords.UNCLEAR;
+            search = null;
+            choices = null;
+        }
         else if (rules.photo() && PhotoWords.forbidden(text)) text = products.isEmpty() ? "Please try another photo, or crop closer to one item." : PhotoWords.SIMILAR;
         if (chosen != null) {
             products.clear();   // 코디가 곧 상품이다

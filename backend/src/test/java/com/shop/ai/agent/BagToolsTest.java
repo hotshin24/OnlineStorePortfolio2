@@ -181,7 +181,7 @@ class BagToolsTest {
     void claims() {
         for (String s : List.of("담을게요.", "장바구니에 담았어요.", "장바구니에 추가했습니다.")) assertThat(answer("{\"text\":\"" + s + "\",\"actions\":[]}").text()).as(s).startsWith("아직 담지 않았어요");
         for (String s : List.of("주문했어요.", "결제가 완료됐습니다.", "바로 주문할게요.", "결제를 마쳤습니다.")) assertThat(answer("{\"text\":\"" + s + "\",\"actions\":[]}").text()).as(s).startsWith("주문과 결제는 화면에서");
-        for (String s : List.of("주문은 화면에서 직접 눌러 주세요.", "담을까요?", "결제하려면 단추를 눌러 주세요.", "아직 담지 않았어요.")) assertThat(answer("{\"text\":\"" + s + "\",\"actions\":[]}").text()).as(s).isEqualTo(s);
+        for (String s : List.of("주문은 화면에서 직접 눌러 주세요.", "담을까요?", "하나 담아 드릴까요?", "결제하려면 단추를 눌러 주세요.", "아직 담지 않았어요.")) assertThat(answer("{\"text\":\"" + s + "\",\"actions\":[]}").text()).as(s).isEqualTo(s);
     }
 
     @Test
