@@ -33,6 +33,7 @@ async function say(page: Page, text: string) {
 }
 async function open(page: Page, start = "Start shopping by voice") {
   await page.route("**/api/products/skus?*", (r) => json(r, [sku]));
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();   // 화면이 준비되기 전의 누름은 사라진다
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await page.getByRole("tab", { name: "Shop by voice" }).click();
   await page.getByRole("button", { name: start }).click();
@@ -44,6 +45,25 @@ async function orders(page: Page) {
   await page.route("**/api/members/orders", (r) => (n.orders++, json(r, { orderNo: "O1" }, 201)));
   await page.route("**/api/members/orders/O1/payments", (r) => (n.payments++, json(r, { paymentNo: "P1", requestAmt: 202000, paymentStatusCd: "READY" }, 201)));
   return n;
+}
+
+/** 음성으로 주문 화면에 가서 마지막 확인 창까지 */
+async function toReview(page: Page, steps: ReturnType<typeof ok>[]) {
+  const quote = { paymentAmt: 202000, productTotalAmt: 199000, gradeDiscountAmt: 0, deliveryFeeAmt: 3000, appliedTermsVer: "2026-12-01", lines: [{ skuId: 11, qty: 1, productAmt: 199000 }] };
+  const addr = { deliveryAddressId: 1, defaultYn: true, recipientNm: "Test", recipientPhone: "01012345678", postalCode: "04524", roadAddr: "Seoul", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR", entranceAccessMethodCd: "FREE" };
+  await page.route("**/api/members/orders/quote", (r) => json(r, quote));
+  await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: [addr] }));
+  await page.route("**/api/members/me/addresses/1", (r) => json(r, addr));
+  steps[0] = ok({ text: "주문 화면으로 옮깁니다.", actions: [{ type: "OPEN_CHECKOUT" }] });
+  await say(page, "주문할래");
+  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(dock(page)).toContainText("이 화면에서는 마이크를 켤 수 없어요");
+  await expect(dock(page).getByRole("button", { name: /말하기|듣기/ })).toHaveCount(0);
+  await expect(dock(page).getByRole("textbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /^Pay now/ }).waitFor();
+  for (const c of await page.getByRole("checkbox").all()) await c.check();
+  await page.getByRole("button", { name: /^Pay now/ }).click();
 }
 
 test("말로 찾고, 고르고, 단추로 담고, 체크아웃에서 손으로 확인해야 주문이 만들어진다", async ({ page }) => {
@@ -93,21 +113,7 @@ test("말로 찾고, 고르고, 단추로 담고, 체크아웃에서 손으로 �
   await offer.getByRole("button", { name: "담기", exact: true }).click();
   await expect.poll(() => bagQty(page)).toBe(1);
 
-  const quote = { paymentAmt: 202000, productTotalAmt: 199000, gradeDiscountAmt: 0, deliveryFeeAmt: 3000, appliedTermsVer: "2026-12-01", lines: [{ skuId: 11, qty: 1, productAmt: 199000 }] };
-  const addr = { deliveryAddressId: 1, defaultYn: true, recipientNm: "Test", recipientPhone: "01012345678", postalCode: "04524", roadAddr: "Seoul", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR", entranceAccessMethodCd: "FREE" };
-  await page.route("**/api/members/orders/quote", (r) => json(r, quote));
-  await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: [addr] }));
-  await page.route("**/api/members/me/addresses/1", (r) => json(r, addr));
-  steps[0] = ok({ text: "주문 화면으로 옮깁니다.", actions: [{ type: "OPEN_CHECKOUT" }] });
-  await say(page, "주문할래");
-  await expect(page).toHaveURL(/\/checkout$/);
-  await expect(dock(page)).toContainText("이 화면에서는 마이크를 켤 수 없어요");
-  await expect(dock(page).getByRole("button", { name: /말하기|듣기/ })).toHaveCount(0);
-  await expect(dock(page).getByRole("textbox")).toHaveCount(0);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: /^Pay now/ }).waitFor();
-  for (const c of await page.getByRole("checkbox").all()) await c.check();
-  await page.getByRole("button", { name: /^Pay now/ }).click();
+  await toReview(page, steps);
   const d = page.getByRole("dialog", { name: "Review your order" });
   for (const t of ["Mock Wool Coat", "Size M", "11", "₩199,000", "₩3,000", "₩202,000", "010-****-5678"]) await expect(d).toContainText(t);
   await expect(d).not.toContainText("01012345678");
@@ -119,6 +125,35 @@ test("말로 찾고, 고르고, 단추로 담고, 체크아웃에서 손으로 �
   await d.getByRole("button", { name: "Confirm and go to payment" }).dblclick({ noWaitAfter: true });
   await expect(page.getByRole("dialog", { name: "Payment" })).toBeVisible();
   expect(n).toEqual({ orders: 1, payments: 1 });
+  await expect(page).toHaveURL(/\/checkout$/);
+});
+
+test("확인을 두 번 눌러도 쪽을 떠나지 않고, 두 번째 누름이 결제가 되지 않는다", async ({ page }) => {
+  // 확인 창이 결제 창이 뜰 때까지 남아 있는지: 주문 응답을 늦춰 그사이에 두 번째로 누른다
+  await memberSession(page);
+  await voice(page);
+  const n = await orders(page);
+  let confirms = 0;
+  const steps = [ok({ text: "", actions: [] })];
+  await fakeAi(page, "members", steps);
+  await page.addInitScript(() => localStorage.setItem("monowave.bag", JSON.stringify([{ skuId: 11, qty: 1, addedAt: Date.now() }])));
+  await page.route("**/api/members/payments/P1/confirm", (r) => (confirms++, json(r, { paymentStatusCd: "APPROVED" })));
+  await page.unroute("**/api/members/orders");
+  await page.route("**/api/members/orders", async (r) => { n.orders++; await new Promise((ok) => setTimeout(ok, 700)); await json(r, { orderNo: "O1" }, 201); });
+  await page.goto(CUSTOMER);
+  await open(page);
+  await toReview(page, steps);
+  const d = page.getByRole("dialog", { name: "Review your order" });
+  const b = (await d.getByRole("button", { name: "Confirm and go to payment" }).boundingBox())!;
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(150);
+  await expect(d).toBeVisible();
+  await page.mouse.click(x, y);
+  await expect(page.getByRole("dialog", { name: "Payment" })).toBeVisible();
+  await expect(d).toBeHidden();
+  await expect(page).toHaveURL(/\/checkout$/);
+  expect({ ...n, confirms }).toEqual({ orders: 1, payments: 1, confirms: 0 });
 });
 
 test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 뒤 도착한 답, 새로고침한 답", async ({ page }) => {

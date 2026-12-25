@@ -271,6 +271,7 @@ function Checkout() {
       setError(errorText(e));
     } finally {
       setBusy(false);
+      setReview(false);
     }
   }
 
@@ -460,10 +461,9 @@ function Checkout() {
           items={lines.map((l) => ({ ...l, sku: skus?.[l.skuId] }))}
           to={{ name: d.recipientNm, phone: d.recipientPhone, address: `(${d.postalCode}) ${d.roadAddr} ${d.detailAddress}`, note: d.deliveryRequest }}
           onClose={() => setReview(false)}
-          onConfirm={() => {
-            setReview(false);
-            void payNow();
-          }}
+          // 결제 창이 뜰 때까지 닫지 않는다: 두 번 누르면 두 번째가 뒤의 링크에 떨어져 결제 창 없이 쪽을 떠났다
+          busy={busy}
+          onConfirm={() => void payNow()}
         />
       )}
       <PaymentDialog

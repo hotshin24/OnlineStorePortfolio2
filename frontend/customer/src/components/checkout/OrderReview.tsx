@@ -14,8 +14,8 @@ type Item = { skuId: number; qty: number; sku?: { styleNm?: string; colorDisplay
 const maskPhone = (p: string) => p.replace(/\D/g, "").replace(/^(\d{3})(\d+)(\d{4})$/, "$1-****-$3");
 
 /** 음성으로 온 주문의 마지막 확인 (#9, 설계 초안 6·7단계). 금액은 모두 서버 견적. 말로는 누를 수 없고 단추를 눌러야 주문을 만든다 */
-export function OrderReview({ open, quote: q, items, to, onConfirm, onClose }: {
-  open: boolean; quote: Quote; items: Item[]; to: { name: string; phone: string; address: string; note: string }; onConfirm: () => void; onClose: () => void;
+export function OrderReview({ open, quote: q, items, to, busy, onConfirm, onClose }: {
+  open: boolean; busy: boolean; quote: Quote; items: Item[]; to: { name: string; phone: string; address: string; note: string }; onConfirm: () => void; onClose: () => void;
 }) {
   const [noVoice, setNoVoice] = useState(false);
   useEffect(() => (open ? stopSpeaking : undefined), [open]);
@@ -23,7 +23,7 @@ export function OrderReview({ open, quote: q, items, to, onConfirm, onClose }: {
   // 주소와 전화번호는 읽지 않는다
   const read = () => setNoVoice(!speak(`${items.map((l) => `${l.sku?.styleNm ?? "상품"} ${l.qty}개`).join(", ")}. 모두 ${count}개, 결제할 금액은 ${q.paymentAmt!.toLocaleString("ko-KR")}원입니다. 맞으면 화면의 단추를 눌러 주세요.`, "ko-KR", () => undefined));
   return (
-    <ConfirmDialog open={open} title="Review your order" confirmLabel="Confirm and go to payment" cancelLabel="Go back" onConfirm={onConfirm} onClose={onClose}>
+    <ConfirmDialog open={open} title="Review your order" busy={busy} confirmLabel="Confirm and go to payment" cancelLabel="Go back" onConfirm={onConfirm} onClose={onClose}>
       <div className={styles.scroll}>
         <table className={table.table}>
           <thead>
