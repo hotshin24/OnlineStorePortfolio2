@@ -1,6 +1,7 @@
 package com.shop.system;
 
 import com.shop.TestcontainersConfiguration;
+import com.shop.system.schema.SchemaCheckService;
 import com.shop.system.schema.SchemaComparison;
 import com.shop.system.schema.SchemaComparison.Finding;
 import com.shop.system.schema.SchemaStructure;
@@ -31,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SchemaCheckTest {
 
     @Autowired MySQLContainer mysql;
+    @Autowired SchemaCheckService service;
     private JdbcTemplate root;
     private Map<String, String> clean;
 
@@ -90,6 +92,17 @@ class SchemaCheckTest {
         old.put("COLUMN PAY_PAYMENT.PAYMENT_NO", "VARCHAR(1)");
         List<Finding> f = SchemaComparison.of(old, clean).findings();
         assertThat(f).hasSize(2).allMatch(x -> x.kind().equals("NOT_CHECKED"));
+    }
+
+    /** 기준 파일이 V 파일보다 낡아도 실패하지 않는다. 그때 서비스는 "견주지 못함"으로 답하고, 기준은 커밋한 쪽이 다시 만든다 */
+    @Test
+    @DisplayName("서버가 쓰는 DB를 저장된 기준과 견주고 기준 커밋을 함께 준다")
+    void liveDatabase() {
+        SchemaCheckService.Report r = service.check();
+        assertThat(r.baselineCommit()).matches("[0-9a-f]{40}");
+        assertThat(r.comparison().examined()).isGreaterThan(5_000);
+        assertThat(r.comparison().matched()).isGreaterThan(5_000);
+        System.out.println("LIVE 본 것 " + r.comparison().examined() + ", 맞음 " + r.comparison().matched() + ", 다른 것과 견주지 못한 것 " + r.comparison().findings());
     }
 
     private JdbcTemplate db(String user, String password, String name) {

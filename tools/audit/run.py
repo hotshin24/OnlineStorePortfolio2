@@ -1,7 +1,7 @@
 """저장소의 기계 검사를 모두 돌려 커밋이 붙은 결과 파일로 낸다 (설계·아키텍처 검토 에이전트, 14번 2026-12-25). 약속은 docs/AI서비스검토/14_검토에이전트_설계.md 4장.
 사용: python3 -B tools/audit/run.py [나올 폴더=docs/검토기록]   DB와 네트워크를 쓰지 않는다. 검사를 새로 짜지 않고 tools/pdfgen의 것을 그대로 부른다.
 
-나오는 것: runs.jsonl에 실행 한 줄을 더함(앞선 줄이 이력이다), findings-<커밋 8자>.jsonl, tables-<커밋 8자>.jsonl
+나오는 것: runs.jsonl에 실행 한 줄을 더함(앞선 줄이 이력이다), findings-, tables-, locks-, usages-<커밋 8자>.jsonl (뒤의 둘은 code_index.py). usages는 2MB가 넘어 저장소에 올리지 않는다
 - 셀 수 있는 것만 본다. **결과에 없다고 안전한 것이 아니다.** 검사마다 말하지 못하는 것(cannotSay)을 함께 적고, 견줄 것이 없던 항목은 NOT_CHECKED, 돌지 못한 검사는 ERROR로 남긴다. 둘 다 맞음으로 세지 않는다.
 - MATCH는 검사와 표마다 한 줄로 모은다. count = 그 검사가 본 칸이나 문장 가운데 발견이 하나도 없던 것의 수. 다른 줄의 count는 1이다. 결과별 count의 합이 실행 줄의 counts다.
 - designStatus: CONFIRMED main의 DDL이 된 설계 / UNKNOWN 아직 가르지 못함(2~4차 초안과 확정의 목록이 오면 바꾼다). foundBy는 늘 RULE이다. AI의 의견은 여기에 넣지 않는다.
@@ -153,12 +153,12 @@ def version():
 
 def write(out, trigger='COMMIT', where=None):
     beg = time.strftime('%Y-%m-%dT%H:%M:%S%z'); checks, found = run(); L = Lines(); ts = tables(L); c = git('rev-parse', 'HEAD').strip(); os.makedirs(out, exist_ok=True)
-    line = lambda x: json.dumps(x, ensure_ascii=False, separators=(',', ':')) + '\n'; body = {n: ''.join(map(line, xs)) for n, xs in ((f'findings-{c[:8]}.jsonl', found), (f'tables-{c[:8]}.jsonl', ts))}
+    import code_index; used = code_index.usages(L.columns()); seq, pairs, lost = code_index.locks(L.columns()); line = lambda x: json.dumps(x, ensure_ascii=False, separators=(',', ':')) + '\n'; body = {n: ''.join(map(line, xs)) for n, xs in ((f'findings-{c[:8]}.jsonl', found), (f'tables-{c[:8]}.jsonl', ts), (f'locks-{c[:8]}.jsonl', [dict(kind='TRANSACTION', **x) for x in seq] + [dict(kind='OPPOSITE_ORDER', result='CANDIDATE', **x) for x in pairs]), (f'usages-{c[:8]}.jsonl', used))}
     for n, b in body.items(): open(f'{out}/{n}', 'w', encoding='utf-8').write(b)
     sha = {n: 'sha256:' + hashlib.sha256(b.encode()).hexdigest() for n, b in body.items()}; f = out + '/runs.jsonl'; old = [json.loads(l) for l in open(f, encoding='utf-8')] if os.path.exists(f) else []; v = max(int(re.search(r'\d+', x).group()) for x in os.listdir(ROOT + '/db/migration'))
     row = dict(runId=f"{c[:8]}-{1 + sum(x['commit'] == c for x in old)}", commit=c, committedAt=git('log', '-1', '--format=%cI').strip(), startedAt=beg, endedAt=time.strftime('%Y-%m-%dT%H:%M:%S%z'), checkVersion=version(), trigger=trigger, environment=where or f'{platform.system()} {platform.machine()}, DB 없이 저장소 파일만',
                scope=dict(tables=sum(t['hasDdl'] for t in ts), tablesWithoutDdl=sum(not t['hasDdl'] for t in ts), phases=sorted({t['phase'] for t in ts if t['hasDdl']}), migration=str(v), note='DDL이 없는 2~4차 표는 견주지 못함'), checks=checks, counts=count(found), status='ERROR' if any(x['status'] == 'ERROR' for x in checks) else 'DONE',
-               findingsFile=list(body)[0], findingsHash=sha[list(body)[0]], tablesFile=list(body)[1], tablesHash=sha[list(body)[1]], notice='셀 수 있는 것만 본 결과다. 여기에 없다고 안전하다는 뜻이 아니다.')
+               findingsFile=list(body)[0], findingsHash=sha[list(body)[0]], tablesFile=list(body)[1], tablesHash=sha[list(body)[1]], locksFile=list(body)[2], locksHash=sha[list(body)[2]], usagesFile=list(body)[3], usagesHash=sha[list(body)[3]], blind=code_index.BLIND, locks=dict(transactions=len(seq), oppositeOrder=len(pairs), withoutCommonFirst=sum(not x['commonFirst'] for x in pairs), skipped=lost), notice='셀 수 있는 것만 본 결과다. 여기에 없다고 안전하다는 뜻이 아니다.')
     open(f, 'a', encoding='utf-8').write(line(row)); return row
 
 
