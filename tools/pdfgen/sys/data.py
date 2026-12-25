@@ -320,9 +320,9 @@ table(t='SYS_VERIFICATION_CODE', ko='인증번호', en='Verification Code',
  ('목적·대상', [
   ('VERIFICATION_PURPOSE_CD','인증 목적 코드','Verification Purpose Code','VARCHAR(40)','N','','CK (값 목록)','무엇을 위한 인증인지. 만료 시간·시도 한도는 목적별 정책값 (SY-16 A).'),
   ('VERIFICATION_CHANNEL_CD','인증번호 전달 채널 코드','Verification Delivery Channel Code','VARCHAR(30)','N','','CK (값 목록)','문자, 이메일, 1원 입금 적요 (SY-16 A).'),
-  ('VERIFICATION_TARGET_TYPE_CD','인증 대상 유형 코드','Verification Target Type Code','VARCHAR(20)','N','','CK (값 목록)','회원, 관리자, 주문 (SY-18 A).'),
-  ('TARGET_ID','인증 대상 ID','Verification Target Identifier',ID,'N','','IX (FK 없음)',
-   '회원 ID, 관리자 ID, 주문 ID(값 참조). 행이 며칠만 살아 매일 검증 대상에서 뺀다 (SY-18 A). 비회원 조회는 주문번호로 주문을 찾은 뒤 그 주문 ID.'),
+  ('VERIFICATION_TARGET_TYPE_CD','인증 대상 유형 코드','Verification Target Type Code','VARCHAR(20)','N','','CK (값 목록)','회원, 관리자, 주문 (SY-18 A), 문의, 그리고 아직 대상 행이 없는 연락처 (고객센터 CL-221 A).'),
+  ('TARGET_ID','인증 대상 ID','Verification Target Identifier',ID,'Y','','IX (FK 없음), CK (테이블 수준)',
+   '회원 ID, 관리자 ID, 주문 ID, 문의 ID(값 참조). 비회원이 문의를 처음 낼 때는 문의 행이 아직 없어 NULL이고, 앞 번호의 무효 처리와 발송 수는 수신처 해시로 찾는다 (고객센터 CL-221 A). 행이 며칠만 살아 매일 검증 대상에서 뺀다 (SY-18 A). 비회원 조회는 주문번호로 주문을 찾은 뒤 그 주문 ID.'),
  ]),
  ('수신처·대기값', [
   ('RECIPIENT_HASH','수신처 해시','Recipient Hash','BINARY(32)','N','','IX',
@@ -356,6 +356,7 @@ table(t='SYS_VERIFICATION_CODE', ko='인증번호', en='Verification Code',
         '(`INVALIDATED_AT` IS NULL AND `INVALIDATION_REASON_CD` IS NULL) OR (`INVALIDATED_AT` IS NOT NULL AND `INVALIDATION_REASON_CD` IS NOT NULL)',
         '`VERIFIED_AT` IS NULL OR `INVALIDATED_AT` IS NULL (성공한 번호는 무효로 바꾸지 않음)',
         '`FAILED_ATTEMPT_CNT` <= `ATTEMPT_LIMIT_CNT`',
+        '대상 유형이 연락처 ⇔ `TARGET_ID` IS NULL ⇔ 목적이 비회원 문의 접수 (고객센터 CL-221 A)',
         '`VERIFICATION_PURPOSE_CD` = \'REFUND_ACCOUNT_ONE_WON\'이면 `VERIFICATION_CHANNEL_CD` = \'ONE_WON_TRANSFER_MEMO\', 아니면 그 값이 아님 (1원 입금 적요는 1원 인증만)'])
 
 # =========================================================== 9. 외부 업체
@@ -522,7 +523,7 @@ CODES = {
   ('PRD_SKU', '상품 SKU', 'Product SKU', 'SKU 판매 상태, 신규 예약 중지·재개 (상품 PC-140 A). 보관: 원래 행과 같이. 마스터를 지우지 않으므로 이력도 지우지 않는다. 승인 전 삭제된 스타일(과 그 컬러·SKU)의 이력만 삭제 + 1년 뒤 일 배치가 지운다 (SY-74 A)'),
   ('PRD_STYLE_DISPLAY_CONTENT_HIST', '상품 표시 내용 이력', 'Product Display Content History', '표시 내용 검수 상태 (상품 PC-201 A). 표시 내용 이력이 승인 근거로 스타일 대상 행을 FK로 가리킴 (SY-3 A). 보관: 원래 행과 같이, 표시 내용 이력 삭제 배치(최소 보존 일시 경과)가 같은 트랜잭션에서 표시 내용 이력 행 → 그 행 대상 상태 이력 순으로 지운다. 스타일 대상 승인 행은 SY-74 A로 지우지 않아 FK 오류가 없다 (SY-75 A)'),
   ('INV_INBOUND_PLAN', '입고 예정', 'Inbound Plan', '입고 차수 신규 예약 중지 (재고 IC-442 A). 보관: 원래 행과 같이, 입고 예정 삭제 배치(종료 + 5년, 가리키는 행 없을 때)가 같은 트랜잭션에서 함께 지운다 (SY-76 A)'),
-  ('MBR_MEMBER_ELIGIBILITY', '회원 자격·실적', 'Member Eligibility', '특수 자격 승인 상태 `QUALIFICATION_APPROVAL_STATUS_CD`. 2차'),
+  ('MBR_MEMBER_ELIGIBILITY', '회원 자격·실적', 'Member Eligibility', '특수 자격 승인 상태 `QUALIFICATION_APPROVAL_STATUS_CD`, 임직원 자격 `EMPLOYEE_YN` (C-351 A). 2차'),
   ('INV_FREEBIE_STOCK', '사은품 현재고', 'Freebie Stock', '증정 운영 상태 (재고 IC-382~IC-395). 2차'),
   ('INV_MONTHLY_CLOSING', '재고 월 마감', 'Monthly Stock Closing', '월 마감 상태와 정정. 10년 보존 (재고 IC-256 A). 2차'),
   ('PRM_CAMPAIGN', '캠페인', 'Campaign', '캠페인 상태 `CAMPAIGN_STATUS_CD` (프로모션 PM-170 A). 보관: 원래 행과 같이. 2차'),
@@ -531,6 +532,8 @@ CODES = {
   ('PAY_DEPOSIT_PAYOUT_REQUEST', '예치금 출금 요청', 'Deposit Payout Request', '출금 상태 `PAYOUT_STATUS_CD` (결제 PYC-231 A, 완료 뒤 되돌아온 이력 PYC-237 A). 보관: 원래 행과 같이. 2차'),
   ('PRM_EXHIBITION', '기획전', 'Exhibition', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A). 보관: 원래 행과 같이, 기획전을 물리 삭제하는 트랜잭션이 이력도 지움 (SY-57 A). 3차'),
   ('PRM_DISPLAY_CONTENT', '전시 콘텐츠', 'Display Content', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A). 보관: 원래 행과 같이 (SY-57 A). 3차'),
+  ('PRD_STYLE_FUNCTIONAL_CLAIM', '기능성 표시', 'Functional Claim', '상태 `FUNCTIONAL_CLAIM_STATUS_CD` (상품 PC-401 A). 보관: 원래 행과 같이. 3차'),
+  ('PRM_DISPLAY_PAGE', '메인 편성 판', 'Display Page', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-199 A). 보관: 원래 행과 같이. 3차'),
   ('PRM_NOTICE', '공지', 'Notice', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A, PM-75 A). 보관: 원래 행과 같이 (SY-57 A). 3차'),
   ('PRM_REVIEW', '리뷰', 'Review', '리뷰 상태 `REVIEW_STATUS_CD` (리뷰 PM-121 A). 보관: 원래 행과 같이, 주문 10년 삭제의 리뷰 단계가 함께 지움 (SY-57 A). 3차'),
   ('CLM_INQUIRY', '1:1 문의', 'One-to-One Inquiry', '문의 상태 `INQUIRY_STATUS_CD` (고객센터 CL-60 A). 보관: 원래 행과 같이, 문의 파기(종료 + 3년) 때 함께 지움 (SY-57 A). 3차'),
@@ -554,7 +557,8 @@ CODES = {
   ('SCM_DISPOSAL_WORK', '창고 처분 작업', 'Disposal Work', '처분 상태, 승인 대기·반려 포함 (창고 WC-140 B). 보관은 정산 장부 기간. 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_SET_WORK', '창고 세트 작업', 'Set Breakdown and Assembly Work', '세트 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('MBR_ACCOUNT_MERGE_HIST', '회원 계정 병합 이력', 'Member Account Merge History', '병합 상태 `MERGE_STATUS_CD` (회원 C-318 A). 보관: 원래 행과 같이. 2차'),
-  ('MBR_PROFILE_IMAGE', '회원 프로필 이미지', 'Member Profile Image', '심사 상태 `INSPECTION_STATUS_CD` (회원 C-320 A). 보관: 원래 행과 같이. 2차')),
+  ('MBR_PROFILE_IMAGE', '회원 프로필 이미지', 'Member Profile Image', '심사 상태 `INSPECTION_STATUS_CD` (회원 C-320 A). 보관: 원래 행과 같이. 2차'),
+  ('MBR_EMPLOYEE_ELIGIBILITY_TERMINATION', '임직원 자격 종료', 'Employee Eligibility Termination', '종료 상태 `TERMINATION_STATUS_CD` (회원 C-351 A). 보관: 원래 행과 같이. 2차')),
  'CHANGE_CHANNEL_CD': vals(('SCREEN', '화면', 'Screen', '고객·관리자 화면 저장. 누가 바꿨는지는 행위자 유형'), ('BATCH', '배치', 'Batch', '배치가 지정 항목을 바꾼 경우 (캐시는 기록하지 않음, 26-2)'),
                            ('API', 'API', 'API', '외부 연동·웹훅이 바꾼 경우')),
  'ACTION_TYPE_CD': vals(('CREATE', '등록', 'Create', ''), ('UPDATE', '수정', 'Update', '내용 수정. 상태 코드만 바꾸거나 상태와 내용을 함께 바꾸면 `STATUS_CHANGE` (SY-37 B)'),
@@ -623,11 +627,14 @@ CODES = {
  'VERIFICATION_PURPOSE_CD': vals(('EMAIL_CHANGE', '이메일 변경', 'Email Change', '새 주소로 보냄, 대기값 필수 (회원 C-8)'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '입금자명 숫자 (회원 43-2 C)'),
                                  ('GIFT_RECIPIENT', '선물 받는 사람 확인', 'Gift Recipient', '받는 사람 휴대폰 (주문 OC-111 A)'), ('ADMIN_LOGIN', '관리자 로그인', 'Administrator Login', '2차 인증 (관리자 AD-16)'),
                                  ('GUEST_ORDER_PASSWORD_RESET', '비회원 주문 조회 비밀번호 재설정', 'Guest Order Password Reset', '주문 휴대폰 (선행 14)'),
-                                 ('EMPLOYEE_COMPANY_EMAIL', '임직원 회사 이메일 확인', 'Employee Company Email', '회사 이메일로 보냄. 받을 수 있다는 뜻일 뿐 실제 재직을 다 확인한 것은 아니다 (회원 C-332 A)')),
+                                 ('EMPLOYEE_COMPANY_EMAIL', '임직원 회사 이메일 확인', 'Employee Company Email', '회사 이메일로 보냄. 받을 수 있다는 뜻일 뿐 실제 재직을 다 확인한 것은 아니다 (회원 C-332 A)'),
+                                 ('GUEST_INQUIRY_CREATE', '비회원 문의 접수', 'Guest Inquiry Create', '적은 휴대폰이 신청인의 것인지. 본인 확인은 아니다 (고객센터 CL-221 A)'), ('GUEST_INQUIRY_LOOKUP', '비회원 문의 다시 보기', 'Guest Inquiry Lookup', '문의 하나마다 새로 확인 (고객센터 CL-221 A)'),
+                                 ('PRIVACY_RESULT_VIEW', '개인정보 요구 결과 보기', 'Privacy Result View', '메일로만 보낸다. 다시 보기의 번호로는 열리지 않는다 (고객센터 CL-231 A)')),
  'VERIFICATION_CHANNEL_CD': vals(('SMS', '문자', 'SMS', ''), ('EMAIL', '이메일', 'Email', ''), ('ONE_WON_TRANSFER_MEMO', '1원 입금 적요', 'One-Won Transfer Memo', '환불 계좌 1원 인증만 (CK)')),
- 'VERIFICATION_TARGET_TYPE_CD': vals(('MEMBER', '회원', 'Member', '이메일 변경, 1원 인증'), ('ADMIN', '관리자', 'Administrator', '관리자 로그인'), ('ORDER', '주문', 'Order', '선물 받는 사람, 비회원 조회')),
+ 'VERIFICATION_TARGET_TYPE_CD': vals(('MEMBER', '회원', 'Member', '이메일 변경, 1원 인증'), ('ADMIN', '관리자', 'Administrator', '관리자 로그인'), ('ORDER', '주문', 'Order', '선물 받는 사람, 비회원 조회'), ('INQUIRY', '문의', 'Inquiry', '비회원 문의 다시 보기 (고객센터 CL-221 A)'), ('CONTACT', '연락처', 'Contact', '대상 행이 아직 없음. 비회원 문의 접수 (고객센터 CL-221 A)')),
  'INVALIDATION_REASON_CD': vals(('RESENT', '다시 보냄', 'Resent', '새 번호를 보내 앞 번호 무효'), ('ATTEMPT_EXCEEDED', '시도 초과', 'Attempt Exceeded', '틀린 횟수가 한도에 닿음'),
-                           ('EXPIRED', '만료', 'Expired', '정리 배치가 표시 (만료 확인은 만료 일시로 하므로 표시 전에도 쓸 수 없음)'), ('CANCELED', '취소', 'Canceled', '사용자가 변경을 그만둠')),
+                           ('EXPIRED', '만료', 'Expired', '정리 배치가 표시 (만료 확인은 만료 일시로 하므로 표시 전에도 쓸 수 없음)'), ('CANCELED', '취소', 'Canceled', '사용자가 변경을 그만둠'),
+                           ('SECURITY_REVOKED', '보안 폐기', 'Security Revoked', '보안 사고로 관리자가 그 발급 한 건을 폐기. 까닭은 관리자 작업 로그 (고객센터 CL-232 B, 3차)')),
  'VENDOR_TYPE_CD': vals(('PG', '전자지급결제대행', 'Payment Gateway', ''), ('EASY_PAY', '간편결제', 'Easy Pay', ''), ('IDENTITY_VERIFICATION', '본인인증', 'Identity Verification', ''),
                         ('COURIER', '택배', 'Courier', ''), ('NOTIFICATION', '알림 발송', 'Notification', '알림톡·문자·이메일·앱 푸시 (선행 13)'),
                         ('AD_PLATFORM', '광고 플랫폼', 'Advertising Platform', '회원 38-10'), ('TAX_DOCUMENT_AGENCY', '현금영수증·세금계산서 대행', 'Tax Document Agency', ''),
@@ -928,6 +935,7 @@ LATE_VALS13 = [('STATUS_HIST_TARGET', 'PRM_CAMPAIGN'), ('RETIRED_KEY_TYPE', 'CAM
 LATE_VALS14 = [('STATUS_HIST_TARGET', 'SCM_VENDOR_RETURN'), ('STATUS_HIST_TARGET', 'SCM_SUPPLIER_BANK_ACCOUNT'), ('EXTERNAL_VENDOR_TYPE', 'CARGO_INSURER'), ('STATUS_HIST_TARGET', 'SCM_CARGO_LOSS_CLAIM')]  # 2026-12-25 WC-411 A, WC-428 C: 늦은 블록 12 (105901~105940)
 LATE_VALS15 = [('STATUS_HIST_TARGET', 'PAY_RECONCILIATION_MISMATCH'), ('STATUS_HIST_TARGET', 'PAY_DEPOSIT_PAYOUT_REQUEST'), ('STATUS_HIST_TARGET', 'MBR_SANCTION')]  # 2026-12-25 결제 2차 확정 (PYC-234 A, PYC-237 A): 늦은 블록 11에서 데이터 변경 대상 DCT_LATE13 뒤(105236~)
 LATE_VALS16 = [('STATUS_HIST_TARGET', 'MBR_ACCOUNT_MERGE_HIST'), ('STATUS_HIST_TARGET', 'MBR_PROFILE_IMAGE')]  # 2026-12-25 회원 2차 확정 (C-318 A, C-320 A): 2번이 나눈 106401~106600의 끝 106581~106600
+LATE_VALS17 = {('STATUS_HIST_TARGET', 'MBR_EMPLOYEE_ELIGIBILITY_TERMINATION'): 106674}  # 회원 C-351 A (2026-12-25), 번호는 2번이 줌
 LATE_VALS12 = [('ADMIN_ACTION_TYPE', 'DATA_EXPORT')]  # 2026-12-15 구현 IM-509 A 넘김: 늦은 블록 9에서 데이터 변경 대상 DCT_LATE10 뒤(104698)
 
 # 차수 (SY-25 A, SY-27 A)
@@ -937,7 +945,7 @@ PHASE_COL = {}
 CODE_PHASE = {('TARGET_TABLE_NM', t): '2차' for t in ('MBR_MEMBER_ELIGIBILITY', 'INV_FREEBIE_STOCK', 'INV_MONTHLY_CLOSING')}
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'CLAIM_NO'): '2차', ('VENDOR_TYPE_CD', 'REPAIR_SHOP'): '2차'})  # SY-50 A, SY-51 A
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'PROMOTION_NO'): '2차'})  # SY-52 A
-CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for _g, t in LATE_VALS16})
+CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for _g, t in list(LATE_VALS16) + list(LATE_VALS17)})
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'CAMPAIGN_NO'): '2차', ('RETIRED_KEY_TYPE_CD', 'COUPON_PACK_NO'): '2차', ('TARGET_TABLE_NM', 'PRM_CAMPAIGN'): '2차', ('TARGET_TABLE_NM', 'MBR_SANCTION'): '2차', ('TARGET_TABLE_NM', 'PAY_RECONCILIATION_MISMATCH'): '2차', ('TARGET_TABLE_NM', 'PAY_DEPOSIT_PAYOUT_REQUEST'): '2차'})  # PM-170 A, PM-181 A
 CODE_PHASE.update({k: '2차' for k in [('RETIRED_KEY_TYPE_CD', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
                    + [('TARGET_TABLE_NM', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
@@ -953,6 +961,10 @@ CODE_PHASE.update({k: '2차' for k in [('VENDOR_TYPE_CD', c) for c in ('PRODUCTI
                    + [('TARGET_TABLE_NM', t) for t in _SOU_ST] + [('SUBJECT_TYPE_CD', 'SUPPLIER')]})  # SY-66 A, SY-67 A
 CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
 CODE_PHASE[('VERIFICATION_PURPOSE_CD', 'EMPLOYEE_COMPANY_EMAIL')] = '2차'  # 회원 C-332 A
+CODES['SUBJECT_TYPE_CD'] = CODES['SUBJECT_TYPE_CD'] + [('INQUIRY_APPLICANT', '문의 신청인', 'Inquiry Applicant', '참조 값 = 문의 ID. 비회원이나 대리인의 문의와 개인정보 요구를 열거나 가림을 풀 때 (고객센터 CL-221 A, 고객센터-제안 A 2026-12-25 13:13)', len(CODES['SUBJECT_TYPE_CD']) + 1)]
+# 비회원 문의 (2026-12-25 고객센터 CL-221 A): 번호는 9번의 3차 새 블록에서. 유효 시간은 고객센터 정책 그룹 `INQUIRY_POLICY`에 둔다
+_LF3 = {('VERIFICATION_PURPOSE', 'GUEST_INQUIRY_CREATE'): 106022, ('VERIFICATION_PURPOSE', 'GUEST_INQUIRY_LOOKUP'): 106023, ('VERIFICATION_PURPOSE', 'PRIVACY_RESULT_VIEW'): 106086, ('VERIFICATION_INVALIDATION_REASON', 'SECURITY_REVOKED'): 106105, ('VERIFICATION_TARGET_TYPE', 'INQUIRY'): 106024, ('VERIFICATION_TARGET_TYPE', 'CONTACT'): 106025, ('PII_SUBJECT_TYPE', 'INQUIRY_APPLICANT'): 106027, ('STATUS_HIST_TARGET', 'PRM_DISPLAY_PAGE'): 106050, ('STATUS_HIST_TARGET', 'PRD_STYLE_FUNCTIONAL_CLAIM'): 106077}
+CODE_PHASE.update({({'PII_SUBJECT_TYPE': 'SUBJECT_TYPE_CD', 'STATUS_HIST_TARGET': 'TARGET_TABLE_NM', 'VERIFICATION_INVALIDATION_REASON': 'INVALIDATION_REASON_CD'}.get(g, g + '_CD'), c): '3차' for g, c in _LF3}); LATE_FIXED = LATE_FIXED | _LF3
 
 # 3단계 운영 기반 (2026-12-15, 차수 계획 차수-8 A: 값 차수는 기능 차수): 위 줄들은 결정 때 "2차"로 적었다. 차수 계획표(util/phase_plan.py)에 맞춰 3차(마케팅·고객 응대)·4차(공급망·정산) 값을 바꾼다.
 import os as _os2, sys as _sys2; _sys2.path.insert(0, _os2.path.join(_os2.path.dirname(_os2.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP2
@@ -973,4 +985,7 @@ CONFIRM = [
  ('테이블 이름', '13개 테이블 이름은 모두 후보다. `SYS_STATUS_HIST`·`SYS_RETIRED_KEY`·`SYS_PII_ARCHIVE`는 공통 결정에서 쓴 이름이다.', '전체'),
 ]
 CODE_PHASE.update({('TARGET_TABLE_NM', t): '4차' for t in ('SCM_VENDOR_RETURN', 'SCM_SUPPLIER_BANK_ACCOUNT', 'SCM_CARGO_LOSS_CLAIM')}); CODE_PHASE[('VENDOR_TYPE_CD', 'CARGO_INSURER')] = '4차'  # WC-411 A, WC-428 C, WC-453 A
+# 검색어 기록 (검색-임시 A, 2026-12-25)
+exec(compile(open(_os2.path.join(_os2.path.dirname(_os2.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))
+GROUP_NAME['SORT_METHOD_CD'] = 'SEARCH_SORT_METHOD'
 exec(compile(open(_os2.path.join(_os2.path.dirname(_os2.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'sys/phase2.py', 'exec'))  # 2차: 증빙 보관 연장 (C-343 A)

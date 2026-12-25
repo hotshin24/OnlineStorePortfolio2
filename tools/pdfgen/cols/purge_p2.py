@@ -38,6 +38,17 @@ SQL = ("    SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 대상 
 _C = "COALESCE(x.MERGED_AT, x.REQUESTED_AT) < CURDATE() - INTERVAL 10 YEAR"
 assert SQL.count(_C) == 1
 SQL_EVIDENCE = SQL.replace(_C, _C + " AND x.EVIDENCE_FILE_URL IS NULL")
+# C-343 A, C-350 A: 보관 연장 기록은 대상 기록과 함께 지운다. 이어진 연장은 앞의 것을 가리키므로 뒤의 것부터 지운다.
+# 법정대리인 동의는 승인된 연장이 살아 있는 동안 지우지 않는다. 승인을 기다리는 요청은 막지 않는다. 병합 이력은 파일이 남아 있으면 이미 건너뛴다
+_X = "x.PII_RETENTION_END_DT < CURDATE()\n"
+assert SQL_EVIDENCE.count(_X) == 1
+SQL_EXTENSION = SQL_EVIDENCE.replace(_X, _X + """         AND NOT EXISTS (SELECT 1 FROM SYS_EVIDENCE_RETENTION_EXTENSION e WHERE e.TARGET_TABLE_NM = 'MBR_LEGAL_GUARDIAN_CONSENT' AND e.TARGET_ROW_ID = x.LEGAL_GUARDIAN_CONSENT_ID
+                          AND e.APPROVED_AT IS NOT NULL AND e.ENDED_AT IS NULL AND e.PURGE_DUE_DT >= CURDATE())
+""")
+for _t in ('MBR_LEGAL_GUARDIAN_CONSENT', 'MBR_ACCOUNT_MERGE_HIST'):
+    _d = f"      DELETE x FROM {_t} x JOIN"
+    assert SQL_EXTENSION.count(_d) == 1
+    SQL_EXTENSION = SQL_EXTENSION.replace(_d, f"      DELETE FROM SYS_EVIDENCE_RETENTION_EXTENSION WHERE TARGET_TABLE_NM = '{_t}' AND TARGET_ROW_ID IN (SELECT ID FROM TMP_MBR_PURGE) ORDER BY EVIDENCE_RETENTION_EXTENSION_ID DESC;\n" + _d)
 DECL = ("  DECLARE v_consent INT DEFAULT 0;\n", "  DECLARE v_consent INT DEFAULT 0;\n  DECLARE v_sanction INT DEFAULT 0;\n  DECLARE v_guardian INT DEFAULT 0;\n  DECLARE v_merge INT DEFAULT 0;\n")
 FAIL = ("@bat_msg = MESSAGE_TEXT;\n    CALL", "@bat_msg = MESSAGE_TEXT;\n    ROLLBACK;\n    DROP TEMPORARY TABLE IF EXISTS TMP_MBR_PURGE;\n    CALL")
 RESULT = ("'consents', v_consent)", "'consents', v_consent, 'sanctions', v_sanction, 'guardianConsents', v_guardian, 'mergeHists', v_merge)")
