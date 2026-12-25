@@ -77,7 +77,7 @@
         const r = run("down");
         return `${big(s)}
         <div class="stuck" style="--wait:${r ? r.aiSeconds : 0}s;--to:${r ? Math.round(r.aiSeconds) : 0}"><b>${t(s.ai)}</b><i></i><p class="w1">${t(s.waiting)}</p><p class="w2">${t(s.closed)}</p>${r ? `<p class="secs"></p>` : ""}</div>${r && r.recovered ? `<p class="revived">${t(s.back)}</p>` : ""}
-        <div class="flow"><p>${t(s.orders)}</p><ol>${r ? r.orders.map((ok, i) => `<li class="${ok ? "ok" : "no"}" style="--at:${((i + 1) / r.perSec).toFixed(2)}s"></li>`).join("") : ""}</ol>${r ? `<b>${r.orders.filter(Boolean).length} / ${r.orders.length}</b>` : ""}</div>
+        <div class="flow"><p>${t(s.orders)}</p><ol>${r ? r.orders.map((ok, i) => `<li class="${ok ? "ok" : "no"}" style="--at:${((i + 1) / r.perSec).toFixed(2)}s"></li>`).join("") : ""}</ol>${r ? `<b>${r.orders.filter(Boolean).length} / ${r.orders.length}<small>${t(s.done)}</small></b>` : ""}</div>
         <p class="foot">${t(s.small)}</p>${ran(s, deck, r)}`;
       },
     },

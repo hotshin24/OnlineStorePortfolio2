@@ -349,7 +349,7 @@ window.DECK = {
     },
     {
       id: "down", section: 4, state: "구현 완료", pro: "장애 격리 · 60초 타임아웃", live: "down",
-      headline: "AI가 멈췄습니다", ai: "AI", waiting: "답 없음", closed: "타임아웃으로 종료", orders: "장애 중 주문", back: "복구 뒤 다시 응답 · 별도 시험 3회",   // back은 그 차례를 실제로 돌린 결과가 있을 때만 나온다
+      headline: "AI가 멈췄습니다", ai: "AI", waiting: "답 없음", closed: "타임아웃으로 종료", orders: "장애 중 주문", done: "끝난 주문 / 들어온 주문", back: "복구 뒤 다시 응답 (별도 시험 3회)",   // back은 그 차례를 실제로 돌린 결과가 있을 때만 나온다
       demo: ["aiAdmin", "shop"],
       small: "실제 속도로 다시 보기 · 따로 준비한 서버 · 가짜 모델 · 가짜 결제사",
       ifStuck: "오른쪽 화살표로 그림에 가서 \"12월 25일 기록입니다. 멈춘 동안의 주문이 모두 성공했습니다.\"",
