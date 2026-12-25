@@ -1,5 +1,7 @@
 package com.shop.order.discount;
 
+import com.shop.common.code.PolicyKey;
+import com.shop.common.code.PolicyValues;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.order.mapper.EmployeeLimitMapper;
@@ -54,20 +56,15 @@ public class EmployeeLimits {
 
     private final EmployeeLimitMapper mapper;
     private final boolean enabled;
-    private final BigDecimal rate;
-    private final long annualLimit;
+    private final PolicyValues policy;
 
     /**
      * @param enabled 임직원 할인. 검증과 회사 이메일 인증이 끝날 때까지 꺼 둔다
-     * @param rate    할인율(%). 공통코드 EMPLOYEE_DISCOUNT_RATE가 V 파일로 오면 정책값으로 읽는다 (PM-204 A, NS-127 A)
-     * @param annualLimit 한 해 한도(원). 공통코드 EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_AMT가 오면 정책값으로 읽는다 (C-331 A)
      */
-    public EmployeeLimits(EmployeeLimitMapper mapper, @Value("${shop.order.employee-discount-enabled:false}") boolean enabled,
-                          @Value("${shop.order.employee-discount-rate:30}") BigDecimal rate, @Value("${shop.order.employee-annual-discount-limit:2000000}") long annualLimit) {
+    public EmployeeLimits(EmployeeLimitMapper mapper, @Value("${shop.order.employee-discount-enabled:false}") boolean enabled, PolicyValues policy) {
         this.mapper = mapper;
         this.enabled = enabled;
-        this.rate = rate;
-        this.annualLimit = annualLimit;
+        this.policy = policy;
     }
 
     /** @param create 주문 생성이면 참. 그해의 한도 행이 없으면 만든다. 연중에 임직원이 되어도 한 해 금액 전부다 (C-331 A) */
@@ -82,13 +79,13 @@ public class EmployeeLimits {
             l.memberId = memberId;
             l.discountYearVal = now.getYear();
             l.limitStatusCd = "AVAILABLE";
-            l.baseDiscountLimitAmt = l.annualDiscountLimitAmt = annualLimit;
+            l.baseDiscountLimitAmt = l.annualDiscountLimitAmt = policy.amount(PolicyKey.MEMBER_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT);
             l.limitGrantedAt = now;
             if (create) mapper.insert(l);
         } else if (create) l = mapper.lock(List.of(l.employeeAnnualDiscountLimitId)).getFirst();
         long left = "AVAILABLE".equals(l.limitStatusCd) ? l.left() : 0;
         return new State(true, true, e.employeeReverificationDueDt, l.employeeAnnualDiscountLimitId == 0 ? null : l.employeeAnnualDiscountLimitId, l.annualDiscountLimitAmt, l.usedBefore(), left,
-                rate, e.couponPointRestrictedYn, e.recentTwelveMonthPurchaseConfirmedAmt);
+                new BigDecimal(policy.text(PolicyKey.MEMBER_EMPLOYEE_DISCOUNT_RATE)), e.couponPointRestrictedYn, e.recentTwelveMonthPurchaseConfirmedAmt);
     }
 
     public void reserve(State s, long amt) {
