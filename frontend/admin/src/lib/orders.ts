@@ -109,7 +109,7 @@ export const RETURNABLE = ["DELIVERED", "PURCHASE_CONFIRMED"];
 
 export type ReturnInput = { qty: number; normalQty: number; defectiveQty: number; receiptChannelCd: string; receivedAt: string; arrivedDt: string; memo: string; rowVersion: number };
 
-export type ReturnResult = { orderItemStatusCd: string; returnedQty: number; seq: number; refundRequestId: number | null; refundAmt: number | null; waivedDeliveryFeeDeductedAmt: number };
+export type ReturnResult = { orderItemStatusCd: string; returnedQty: number; seq: number; refundRequestId: number | null; refundAmt: number | null; waivedDeliveryFeeDeductedAmt: number; deliveryFeeRefundedAmt: number };
 
 export function confirmReturn(orderItemId: number, b: ReturnInput): Promise<ReturnResult> {
   return adminCall(`/api/admin/order-items/${orderItemId}/withdrawal-returns`, { method: "POST", body: JSON.stringify(b) });
@@ -119,8 +119,8 @@ export function fetchNotifications(orderNo: string): Promise<Notification[]> {
   return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}/notifications`);
 }
 
-export function resendContract(orderNo: string): Promise<{ channel: string; status: string }> {
-  return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}/contract-document/resend`, { method: "POST" });
+export function resendContract(orderNo: string, seenCnt: number): Promise<{ channel: string; status: string }> {
+  return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}/contract-document/resend?seenCnt=${seenCnt}`, { method: "POST" });
 }
 
 // ---- 공급 기한 목록 (관리자 22 IM-790~IM-794, 백엔드 IM-604 A·IM-606 A): 매일 09:00 감시와 같은 대상. 개인정보 없음 → 열람 사유 없음

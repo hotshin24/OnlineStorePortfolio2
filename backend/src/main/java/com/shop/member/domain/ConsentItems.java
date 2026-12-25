@@ -28,6 +28,12 @@ public final class ConsentItems {
     public static final List<String> EDITABLE = List.of("ADVERTISING_EMAIL", "ADVERTISING_SMS", "ADVERTISING_PUSH", "NIGHT_ADVERTISING",
             "MARKETING_PRIVACY_COLLECTION", "BODY_INFORMATION", "ADVERTISING_PLATFORM_SHARE", "ANALYTICS_OVERSEAS_TRANSFER", "PRIVACY_USAGE_NOTICE");
 
+    /**
+     * 지금 새로 받지 않는 항목 (사용자 결정 48번 B): 해외 분석 업체로 보내는 자료가 아직 없다. 가입 요청에 있어도 행을 만들지 않고,
+     * 마이페이지에는 이미 동의한 회원에게만 보여 철회할 수 있게 한다. 저장된 동의는 그대로다. 보내기 시작할 때 여기서 뺀다
+     */
+    public static final Set<String> CLOSED = Set.of("ANALYTICS_OVERSEAS_TRANSFER");
+
     /** 안내·통지 최근 발송 일시를 현재 행에 두는 항목 (CK_MBR_CONSENT_NOTICE_SENT_AT, C-201 A) */
     public static final Set<String> NOTICE_CARRIED = Set.of("PRIVACY_USAGE_NOTICE", "ADVERTISING_SMS", "ADVERTISING_EMAIL", "ADVERTISING_PUSH",
             "NIGHT_ADVERTISING");

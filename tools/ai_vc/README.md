@@ -50,3 +50,20 @@
 
 ## 고치고 올리는 곳 (2026-12-24 규칙)
 공용 폴더에서는 커밋하지 않는다. 4번의 작업 트리는 `~/OnlineStorePortfolio2-data/s4-wt`(브랜치 `s4-ai-verify`). `git fetch` → `git rebase origin/main` → 자체 시험 → `git push origin HEAD:main`. 규칙: `docs/작업규칙_공용폴더와_브랜치.md`
+
+## 유료 모델 시험 (승인 뒤에만)
+
+`paid_run.mjs`가 질문을 하나 보내고 `paid_judge.py`가 바로 채점한다. 멈추는 조건은 `docs/AI유료시험_승인표.md` 5장이다. 첫 질문 뒤에는 늘 멈추고, 사람이 Console과 견준 내용을 `confirm`으로 남겨야 둘째로 간다. 결과를 모르는 질문은 다시 보내지 않는다. 유료는 1번이 쓴 `PAID_OK`, 낮춘 하루 한도, 실제로 답한 모델 이름이 모두 맞아야 한다. 자체 시험: `node paid_run.mjs test`, `python3 -B paid_judge.py --test`. **실제 서버와 가짜 모델로 도는 시험은 아직 하지 않았다.**
+
+## 유료 시험의 문과 연습 (paid_gate.mjs)
+
+백엔드가 업체에 보내는 글은 모두 `paid_gate.mjs`(127.0.0.1:8398)를 지난다. 보내기 전에 글을 `vc/out/paid_sent_<방식>.jsonl`에 남기고(키와 머리글은 적지 않음, 본인만 읽음), 다음이면 밖으로 보내지 않고 닫는다: 이메일·전화번호·카드번호 모양, 승인한 모델이 아님, 호출 64번, 금액 $0.0416. 한 번 닫히면 다시 켜도 닫힌 채다. 모양 검사라 이름과 주소는 잡지 못한다.
+
+연습(돈이 들지 않고 밖으로 나가지 않음):
+
+1. `node paid_gate.mjs stub ok` (업체인 척하는 서버와 문)
+2. `db.sh start rehearsal` (유료 방식 그대로 켜고, 하루 비용 한도 넷을 $0.0416으로 낮춘 뒤 다시 읽어 확인)
+3. `node paid_run.mjs use 1 --rehearsal` (최고 관리자로 상품 찾기 설정을 쓰기 시작한다. 빠뜨리면 질문을 보내기 전에 멈춘다)
+4. `node paid_run.mjs run 1 --rehearsal` → 첫 질문 뒤 멈춤 → `confirm` → 이어서
+
+멈추는지는 `stub junk`(형식이 틀린 답), `stub model`(다른 모델), `stub dear`(비싼 답)로 본다. 실제 유료는 `paid_gate.mjs real`과 `db.sh start paid`이고, 1번이 적은 `PAID_OK`가 없으면 둘 다 켜지지 않는다.
