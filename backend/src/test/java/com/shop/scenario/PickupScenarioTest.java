@@ -205,7 +205,7 @@ class PickupScenarioTest extends Phase2Shop {
         clock.set(day(55, 10, 0));
         Map<String, Object> direct = Map.of("qty", 1, "normalQty", 1, "defectiveQty", 0, "receiptChannelCd", "PHONE", "receivedAt", day(54, 15, 0).toString(),
                 "arrivedDt", day(55, 0, 0).toLocalDate().toString(), "memo", "고객 직접 발송", "rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId()));
-        admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", direct, 409);   // 회수 중인 상품인지 직접 부친 상품인지 밝히지 않으면 받지 않는다 (D23-16)
+        admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", direct, 409);   // 회수 중인 상품인지 직접 부친 상품인지 밝히지 않으면 받지 않는다 (D23-18)
         moneyIs(o, o.amount(), 0);
         stockIs(0, 0);
         Map<String, Object> sent = new java.util.HashMap<>(direct);
@@ -379,6 +379,8 @@ class PickupScenarioTest extends Phase2Shop {
         Map<String, Object> body = new HashMap<>(Map.of("qty", arrived, "normalQty", normal, "defectiveQty", defective, "receiptChannelCd", "PHONE",
                 "receivedAt", c.at().toString(), "arrivedDt", d.at("/request/LAST_BOX_ARRIVED_AT").asString().substring(0, 10), "memo", "택배 회수"));
         body.put("rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId()));
+        admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", body, 409);   // 온 길을 고르지 않으면 받지 않는다 (D23-18)
+        body.put("sentByCustomer", false);
         JsonNode r = admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", body, 200);
         admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", body, 409);   // 두 번 눌러도 한 번
         expectedNormal += normal;
