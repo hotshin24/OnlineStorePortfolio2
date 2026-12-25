@@ -91,6 +91,8 @@ _P4.swap(_SP, 'check', "`(SUPPLIER_PAYMENT_TYPE_CD = 'PREPAYMENT') = (PURCHASE_O
 _P4.swap(_SP, 'check', "`LEGAL_DUE_DT IS NULL OR AGREED_PAYMENT_DT", "`LEGAL_DUE_DT IS NULL OR SUPPLIER_PAYMENT_TYPE_CD = 'LATE_INTEREST' OR AGREED_PAYMENT_DT <= LEGAL_DUE_DT` (약정 ≤ 법정, WC-244 A. 지연 이자는 기한이 지난 뒤에 생김)")
 _SP['check'] += ["`CASE WHEN SUPPLIER_PAYMENT_TYPE_CD = 'LATE_INTEREST' THEN DUE_BASE_TYPE_CD IS NOT NULL AND DUE_BASE_TYPE_CD = 'ACTUAL_PAYMENT' AND DUE_BASE_DT IS NOT NULL AND LEGAL_DUE_DT IS NOT NULL AND DUE_BASE_DT > LEGAL_DUE_DT ELSE DUE_BASE_TYPE_CD IS NULL OR DUE_BASE_TYPE_CD <> 'ACTUAL_PAYMENT' END` (지연 일수를 이 행만으로 다시 셈, 조건 9)",
  "`SUPPLIER_PAYMENT_STATUS_CD IN ('DRAFT', 'SUPPLIER_CONFIRMED', 'CANCELED') OR SUPPLIER_BANK_ACCOUNT_ID IS NOT NULL` (요청부터는 받을 계좌 필수, WC-428 C)"]
+_SP['check'].append("`SUPPLIER_PAYMENT_STATUS_CD NOT IN ('PAID', 'RECONCILED') OR (TRANSFER_ATTEMPT_JSON IS NOT NULL AND JSON_LENGTH(TRANSFER_ATTEMPT_JSON) >= 1)` (은행 증거 없이 송금 완료 금지, 사용자 조건 2026-12-25 11:26)")
+_P4.edit(_SP, 'TRANSFER_ATTEMPT_JSON', add='성공한 시도도 적는다. 시도마다 이체 번호, 결과, 증거 파일 경로와 지문, 시각, 적은 사람. 성공을 적은 뒤 은행이 돌려보내면 같은 번호에 반송을 이어 적는다. 다음 번호는 기록 수가 아니라 서로 다른 이체 번호의 수로 정한다.')
 _SP['idx'].append('IX `IX_SCM_SUPPLIER_PAYMENT_BANK_ACCOUNT` (`SUPPLIER_BANK_ACCOUNT_ID`, `SUPPLIER_VENDOR_ID`, FK) (계좌가 바뀌면 다시 볼 지급)')
 _SP['desc'] += ' 받을 계좌는 승인된 협력사 지급 계좌의 ID로 적고, 승인할 때와 송금을 시작할 때 그 계좌가 아직 승인 상태인지 다시 본다 (WC-428 C).'
 _SP['basis'] += ', WC-428 C'
