@@ -147,7 +147,7 @@ export function Insight({ m, others, spots, move, fake }: { m: Metrics; others: 
   const { data: me } = useMe(), box = useRef<HTMLElement>(null), once = useRef(false);
   const cells = [
     m.discount && { agentCd: "PRICE_REVIEW", n: m.discount, unit: "%", name: TEXT.discount, sub: TEXT.discountSub },
-    m.rank && { agentCd: "SALES_ANALYST", n: m.rank.rank, unit: "위", name: TEXT.rank(m.rank.period), sub: TEXT.rankSub(m.rank.qty) },
+    m.rank && { agentCd: "SALES_ANALYST", n: m.rank.rank, unit: "위", name: TEXT.rank(m.rank.period), sub: TEXT.rankSub(m.rank.qty, m.rank.dates) },
     m.stock && { agentCd: "OPERATIONS_ASSISTANT", n: m.stock.qty, unit: "장", name: TEXT.stock, sub: TEXT.stockSub(m.stock.what) },
   ].filter((x) => !!x);
   useLayoutEffect(() => {

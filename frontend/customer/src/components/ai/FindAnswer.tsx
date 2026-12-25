@@ -99,9 +99,10 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
     else void run(o.op === "REMOVE" ? { action: "REMOVE", kind: o.kind, value: o.value } : { action: "SET", kind: o.kind, value: o.value ?? "" }, `o${o.optionNo}`);
   }
 
+  const n = search.totalCount;
+  const before = side && n !== null && search.withoutPriceCount !== null && search.withoutPriceCount > n ? search.withoutPriceCount : null;
   const missed = seen ? notFiltered(seen, search.conditions) : [];
   const off = !active || !!busy || ended;
-  const n = search.totalCount;
   return (
     <article ref={box} className={ai.answer} aria-label="AI answer" aria-busy={!!busy || undefined}>
       <span className={ai.badge}>{answer.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
@@ -127,6 +128,7 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
         )}
         {search.relaxed.length > 0 && <p className={styles.small}>Nothing matched your preference, so we left out: {search.relaxed.map((c) => c.label).join(", ")}.</p>}
         {search.notApplied.length > 0 && <p className={form.notice} role="note">We couldn&apos;t filter by: {search.notApplied.join(", ")}. Please check these yourself.</p>}
+        {before !== null && <p className={styles.narrowed}>{before.toLocaleString("en-US")} <span aria-hidden="true">→</span><span className={styles.srOnly}>narrowed to</span> {n!.toLocaleString("en-US")} <small>with your price filter</small></p>}
         <p ref={countRef} role="status" tabIndex={-1} className={styles.count}>
           {n === null ? "" : n === 0 ? "No matches." : `${n.toLocaleString("en-US")}${search.exact ? "" : "+"} ${n === 1 && search.exact ? "match" : "matches"} · showing ${products.length}`}
         </p>

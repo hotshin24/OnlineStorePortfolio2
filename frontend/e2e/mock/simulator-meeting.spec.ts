@@ -144,6 +144,7 @@ for (const [name, args, want] of [
     const card = page.getByRole("region", { name: args[0], exact: true });
     await expect(card.getByRole("status")).toHaveText(want);
     await expect(card).toContainText("가짜 모델 답 · 시험용");
+    if (name === "재고 3장") await expect(card).toContainText("7장 판매 · 조회 기간 12월 18일~24일");
     if (name === "지난 기간") await expect(card).toContainText("11월 1일~7일 판매 금액 순위");
     if (name === "기간을 읽지 못함") await expect(card).not.toContainText("1위");
     await expect(card).toContainText("최종 승인 권한은 관리자에게 있습니다.");
