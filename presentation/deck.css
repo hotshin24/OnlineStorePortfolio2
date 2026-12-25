@@ -405,3 +405,36 @@ ol, ul { list-style: none; }
 .print #bar, .print #clock { display: none; }
 .print .scene { contain: size layout paint; break-after: page; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .print *, .print *::before { transition: none !important; animation-duration: .001s !important; animation-delay: 0s !important; }
+
+/* 25일 밤: 위는 공격하고 판정하는 AI, 아래는 고치는 AI, 오른쪽은 판정의 문 */
+.judged { background: var(--be01); }
+.judged h2 { position: absolute; left: 60px; top: 26px; font-size: 84px; line-height: 1.2; letter-spacing: -.04em; }
+.judged .date { position: absolute; right: 60px; top: 62px; font-size: 36px; font-weight: 700; }
+.judged h3 { position: absolute; left: 60px; top: 18px; font-size: 44px; }
+.judged .nj { position: absolute; left: 0; top: 160px; width: 1400px; height: 400px; background: #000; color: #fff; }
+.judged .nf { position: absolute; bottom: 24px; padding-left: 22px; border-left: 8px solid var(--rd01); white-space: nowrap; opacity: 0; transition: opacity .4s; }
+.judged .nf b, .judged .nx b, .judged .np b { font: 700 44px/1 "Old Standard TT", serif; }
+.judged .nf p { font-size: 60px; font-weight: 800; letter-spacing: -.04em; margin: 8px 0 2px; } .judged .nf em { font-style: normal; font-size: 40px; font-weight: 700; color: #ff8a80; }
+.judged .nf0, .judged.s1 .nf1 { opacity: 1; }
+.judged:not(.s2) .nj { width: 1920px; height: 820px; } .judged .nj { transition: width .7s var(--ease), height .7s var(--ease); } .judged .nf p, .judged .nf em, .judged .nf b { transition: font-size .5s var(--ease); }
+.judged:not(.s2) .nf { left: 60px !important; padding-left: 40px; border-left-width: 16px; } .judged:not(.s2) .nf b { font-size: 90px; } .judged:not(.s2) .nf p { font-size: 150px; line-height: 1.25; } .judged:not(.s2) .nf em { font-size: 76px; }
+.judged:not(.s1) .nf0 { bottom: 160px; } .judged:not(.s1) .nf0 p { font-size: 172px !important; }
+.judged.s1:not(.s2) .nf0 { bottom: 480px; opacity: .55; } .judged.s1:not(.s2) .nf0 b { font-size: 50px; } .judged.s1:not(.s2) .nf0 p { font-size: 66px; } .judged.s1:not(.s2) .nf0 em { font-size: 42px; } .judged.s1:not(.s2) .nf1 { bottom: 60px; }
+.judged.s2 .nf { bottom: 40px; } .judged.s2 .nf p { font-size: 34px; } .judged.s2 .nf em { font-size: 28px; } .judged.s2 .nf1 { left: 520px !important; }
+.judged .nh { position: absolute; right: 24px; top: 18px; width: 408px; opacity: 0; transition: opacity .4s .3s; } .judged.s2 .nh { opacity: 1; }
+.judged .nh p { font-size: 36px; font-weight: 700; margin-bottom: 10px; } .judged .nh div { display: grid; grid-template-columns: repeat(17, 1fr); gap: 4px; }
+.judged .nh i { height: 17px; background: repeating-linear-gradient(135deg, #8d837a 0 3px, #3a342f 3px 7px); }
+.judged .nw { position: absolute; left: 0; top: 560px; width: 1400px; height: 60px; padding: 6px 24px 0 0; text-align: right; font-size: 34px; font-weight: 800; color: #fff; background: var(--rd01); transform: scaleX(0); transform-origin: 100% 0; transition: transform .6s var(--ease) .5s; } .judged.s2 .nw { transform: none; }
+.judged .nx { position: absolute; left: 0; top: 620px; width: 1400px; height: 280px; opacity: 0; transition: opacity .4s .3s; } .judged.s2 .nx { opacity: 1; }
+.judged .nx svg { position: absolute; inset: 0; width: 1400px; height: 280px; fill: none; stroke: #000; stroke-width: 14; } .judged .t2, .judged .t3 { stroke-dasharray: 6 18; stroke-width: 8; } .judged .t1, .judged .t3, .judged .nt1 { opacity: 0; transition: opacity .4s; } .judged.s3 .t1, .judged.s3 .t3, .judged.s3 .nt1 { opacity: 1; }
+.judged .nx p, .judged .np p { position: absolute; font-size: 36px; font-weight: 700; white-space: nowrap; } .judged .ns { top: 164px; } .judged .nt1 { top: 8px; } .judged .nt2 { right: 24px; top: 222px; }
+.judged .np { position: absolute; left: 0; top: 900px; width: 1400px; height: 88px; background: var(--hot); opacity: 0; transition: opacity .4s .9s; } .judged.s2 .np { opacity: 1; } .judged .np p { top: 20px; }
+.judged .gates { position: absolute; right: 0; top: 160px; width: 520px; height: 920px; display: grid; grid-template-rows: repeat(3, 1fr); gap: 6px; opacity: 0; transition: opacity .4s; } .judged.s2 .gates { opacity: 1; }
+.judged .gates li { position: relative; overflow: hidden; color: #fff; background: #1d5bbf; }
+.judged .leaf { position: absolute; top: 0; bottom: 0; width: 50%; background: #171412; border-image: linear-gradient(transparent 150px, #6f655c 150px) 1; transition: transform 1s var(--ease) .8s; } .judged .leaf.l { left: 0; border-right: 3px solid #6f655c; } .judged .leaf.r { right: 0; border-left: 3px solid #6f655c; }
+.judged .gates h4 { position: absolute; left: 32px; top: 24px; font-size: 48px; } .judged .gates p { position: absolute; left: 32px; top: 96px; font-size: 34px; }
+.judged .gates span { position: absolute; left: 32px; bottom: 28px; padding: 6px 20px 9px; font-size: 40px; font-weight: 800; }
+.judged .g-ready span { border: 3px dashed #c9beb0; color: #c9beb0; } .judged .g-running span { background: var(--hot); color: #000; }
+.judged .open { position: absolute; right: 32px; bottom: 18px; font-size: 88px; font-weight: 900; } .judged .g-done { background: #0b7a3b !important; } .judged .g-ready .open, .judged .g-running .open { display: none; }
+.judged .g-pass span, .judged .g-done span { opacity: 1; background: var(--hot); color: #000; transition: opacity .3s .8s; } .judged.s3 .g-pass span, .judged.s3 .g-done span { opacity: 0; }
+.judged.s3 .g-pass .leaf.l, .judged.s3 .g-done .leaf.l { transform: translateX(-100%); } .judged.s3 .g-pass .leaf.r, .judged.s3 .g-done .leaf.r { transform: translateX(100%); }

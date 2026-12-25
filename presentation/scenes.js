@@ -202,6 +202,21 @@
       html: (s, deck) => `<ol class="roles">${lis(s.roles, (x) => `<span>${esc(x)}</span>`)}</ol><p class="person">${t(s.person)}</p><p class="line">${t(s.line)}</p>${tags(s, deck)}`,
     },
 
+    judged: {
+      steps: 4,
+      html: (s, deck) => {
+        const x = (at) => { const [h, m] = at.split(":").map(Number); return 60 + ((h * 60 + m - 1360) / 56) * 1260; };   // 22:40 ~ 23:36
+        const a = x(s.split.at), b = x(s.fixed.at);
+        return `<h2>${t(s.headline)}</h2><p class="date">${t(s.date)}</p>
+        <div class="nj"><h3>${t(s.judge)}</h3>${s.found.map((f, i) => `<div class="nf nf${i}" style="left:${x(f.at)}px"><b>${t(f.at)}</b><p>${t(f.say)}</p><em>${t(f.but)}</em></div>`).join("")}
+          <div class="nh"><p>${t(s.hidden)} ${s.gates[0].n}</p><div>${"<i></i>".repeat(s.gates[0].n)}</div></div></div>
+        <p class="nw">${t(s.unseen)}</p>
+        <div class="nx"><h3>${t(s.fixer)}</h3><svg viewBox="0 0 1400 280"><path class="t0" d="M60 140H${a}"/><path class="t1" d="M${a} 140C${a + 50} 140 ${a + 20} 76 ${a + 80} 76H${b}"/><path class="t2" d="M${a} 140C${a + 50} 140 ${a + 20} 204 ${a + 80} 204H1400"/><path class="t3" d="M${b} 76H1400"/></svg>
+          <p class="ns" style="right:${1400 - a + 14}px"><b>${t(s.split.at)}</b> ${t(s.split.t)}</p><p class="nt nt1" style="right:${1400 - b - 12}px"><b>${t(s.fixed.at)}</b> ${t(s.fixed.t)}</p><p class="nt nt2">${t(s.tracks[1])}</p></div>
+        <div class="np"><h3>${t(s.person)}</h3><p style="right:${1400 - x(s.rule.at) - 200}px"><b>${t(s.rule.at)}</b> ${t(s.rule.t)}</p></div>
+        <ol class="gates">${s.gates.map((g, i) => `<li class="g-${g.state}" style="--i:${i}"><div class="open">${t(s.gateNames[g.state])}</div><div class="leaf l"></div><div class="leaf r"></div><h4>${t(g.name)}</h4><p>${t(s.hidden)} ${g.n}</p><span>${t(s.gateNames[g.state])}</span></li>`).join("")}</ol>${tags(s, deck)}`;
+      },
+    },
     journey: {
       steps: 5,
       html: (s, deck) => `
