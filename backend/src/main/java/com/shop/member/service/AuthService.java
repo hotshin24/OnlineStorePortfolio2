@@ -173,8 +173,8 @@ public class AuthService {
         LocalDateTime exp = now.plus(props.refreshTokenTtl());
         sessions.insertToken(new DeviceSessionRow().setMemberId(memberId).setParentDeviceSessionId(deviceRowId)
                 .setRefreshTokenHash(Hasher.sha256(token)).setRefreshTokenFamilyIdentifierVal(family).setRefreshTokenIssuedAt(now).setRefreshTokenExpiresAt(exp).setRefreshTokenIssuedIp(ip));
-        JwtService.IssuedToken access = jwt.issue(TokenAudience.MEMBER, memberId, deviceRowId);
-        com.shop.member.domain.AccountRows.GuardState g = accountMapper.findGuardState(memberId, null);
+        JwtService.IssuedToken access = jwt.issue(TokenAudience.MEMBER, memberId, deviceRowId, family);
+        com.shop.member.domain.AccountRows.GuardState g = accountMapper.findGuardState(memberId, null, null);
         return new AuthTokens(access.value(), access.expiresAt(), token, exp.atZone(ZoneId.of("Asia/Seoul")).toInstant(),
                 g != null && "Y".equals(g.identityReverificationRequiredYn));
     }
