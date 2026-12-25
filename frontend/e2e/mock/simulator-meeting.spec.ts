@@ -38,7 +38,7 @@ test("시뮬레이터: 실제와 가정으로 계산한 값을 나눠 보이고,
 });
 
 const part = (agentCd: string, name: string, status: string, x: object = {}) => ({ agentCd, name, status, question: "", failure: null, elapsedMs: null, inputTokens: null, outputTokens: null, costUsd: null, text: null, tables: null, checkPoints: null, sources: null, ...x });
-const done = (question: string, text: string) => ({ question, text, tables: [], checkPoints: [], sources: [], elapsedMs: 8200, inputTokens: 9120, outputTokens: 640, costUsd: 0.0124 });
+const done = (question: string, text: string) => ({ question, text, tables: [], checkPoints: [], sources: [], elapsedMs: 8200, inputTokens: 9120, outputTokens: 640, costUsd: 0.0124, fake: true });
 const CHILDREN = [
   part("OPERATIONS_ASSISTANT", "운영 도우미", "SUCCEEDED", done("급한 출고와 재고를 알려 주세요.", "기한이 지난 주문 상품이 3건입니다.")),
   part("PRICE_REVIEW", "가격 결재 도우미", "SUCCEEDED", done("결재할 요청을 알려 주세요.", "결재 대기 요청이 1건입니다.")),
@@ -77,6 +77,10 @@ test("회의실: 도우미마다 성공·실패·권한 없음을 구분하고, 
   await expect(page.getByRole("heading", { name: "MW26FWKN103 · 할인 요청과 적은 재고" })).toBeVisible();
   await expect(page.getByRole("link", { name: "재고 보기" })).toHaveAttribute("href", "/stocks?styleNo=MW26FWKN103");
   await expect(page.getByRole("link", { name: "시뮬레이터에서 계산" })).toHaveCount(0);   // 상품 통계 권한이 없음
+  // 가격 결재 부분의 표지 (AI-표지 B)와 가짜 모델 표시
+  const price = page.getByRole("listitem", { name: /가격 결재 도우미/ });
+  await price.getByText("답과 근거").click();
+  await expect(price.getByRole("article", { name: "AI 답" })).toContainText("시스템 검증 결과 및 AI 분석 참고 정보 · 가짜 모델 답 · 시험용");
   await page.getByText("기준 (근거 2개)").click();
   await expect(page.getByText("담당 범위가 달라 숫자를 직접 견줄 수 없습니다.")).toBeVisible();
   await noOverflow(page);
