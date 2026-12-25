@@ -22,7 +22,9 @@
                APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt}, STATUS_CHANGE_REASON_CN = #{statusChangeReasonCn},
                PII_RETENTION_END_DT = #{piiRetentionEndDt}, PII_PURGED_AT = #{piiPurgedAt},
                <!-- 파기: 비우기만 한다. 다시 채우는 문장은 없다 -->
-               <if test="piiPurgedAt != null">ACCOUNT_NUMBER_ENC = NULL, MASKED_ACCOUNT_NO = NULL, ACCOUNT_NUMBER_HASH = NULL, HASH_KEY_VER = NULL, ACCOUNT_HOLDER_NM = NULL,</if>
+               <if test="piiPurgedAt != null">ACCOUNT_NUMBER_ENC = NULL, MASKED_ACCOUNT_NO = NULL, ACCOUNT_NUMBER_HASH = NULL, HASH_KEY_VER = NULL, ACCOUNT_HOLDER_NM = NULL,
+                   <!-- 사람이 적은 글에는 이름이 들어 있을 수 있다. 비울 수 없는 칸은 덮는다 (D23-46) -->
+                   ACCOUNT_HOLDER_DIFFERENCE_REASON_CN = NULL, CHANGE_REASON_CN = '(파기함)',</if>
                ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE SUPPLIER_BANK_ACCOUNT_ID = #{supplierBankAccountId} AND ROW_VER = #{rowVer}
     </update>
