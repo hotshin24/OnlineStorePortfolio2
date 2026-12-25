@@ -23,7 +23,7 @@ T.append(dict(t='CLM_RETURN_AMOUNT_DETAIL', ko='반품 금액 상세', en='Retur
    _won('OTHER_DISCOUNT_AMT', '그 밖의 할인 몫', 'Other Discount Amount', '프로모션, 결제 수단, 등급, 임직원 할인'),
    _won('POINT_RESTORE_AMT', '되돌린 적립금', 'Point Restore Amount', '이 상품에 쓴 적립금의 몫. 돈이 아니라 적립금으로 돌려준다'),
    _won('DEPOSIT_RESTORE_AMT', '되돌린 예치금', 'Deposit Restore Amount', '이 상품에 쓴 예치금의 몫'),
-   ('ROUNDING_DIFF_AMT', '끝수', 'Rounding Difference Amount', 'DECIMAL(15,0)', 'N', '0', 'CK (테이블 수준)', '몫마다 원 미만을 버려 남은 것. 마지막 회차에서 반대로 풀려, 다 반품하면 합이 0이다'),
+   ('ROUNDING_DIFF_AMT', '끝수', 'Rounding Difference Amount', 'DECIMAL(15,0)', 'N', '0', 'CK (테이블 수준)', '판매 금액에서 나머지 몫을 모두 뺀 것. 몫마다 원 미만을 버려 생긴다. 어느 몫에도 붙이지 않고 이 칸에만 두며, 그 주문 상품의 마지막 회차에서 반대로 풀려 다 반품하면 합이 0이다'),
    _won('ITEM_REFUND_AMT', '상품 환불액', 'Item Refund Amount', '배송비를 더하거나 빼기 전, 결제 수단으로 돌려줄 상품의 몫'),
   ]),
   ('더하고 뺀 금액', [
@@ -42,7 +42,7 @@ T.append(dict(t='CLM_RETURN_AMOUNT_DETAIL', ko='반품 금액 상세', en='Retur
    ('CONFIRMED_REASON_CD', '확정 사유 코드', 'Confirmed Reason Code', 'VARCHAR(30)', 'N', '', 'CK (값 목록)', '금액을 셈할 때 쓴 사유. 클레임 사유 그룹'),
   ]),
   ('정정', [
-   ('PREVIOUS_RETURN_AMOUNT_DETAIL_ID', '앞 반품 금액 상세 식별 번호', 'Previous Return Amount Detail Identifier', 'BIGINT', 'Y', '', 'FK → `CLM_RETURN_AMOUNT_DETAIL`, UK, CK (테이블 수준)', '정정이면 바로 앞 줄. 한 줄을 두 번 정정하지 못한다'),
+   ('PREVIOUS_RETURN_AMOUNT_DETAIL_ID', '앞 반품 금액 상세 식별 번호', 'Previous Return Amount Detail Identifier', 'BIGINT', 'Y', '', '복합 FK → `CLM_RETURN_AMOUNT_DETAIL` (처리 키, 주문 상품과 함께), UK, CK (테이블 수준)', '정정이면 바로 앞 줄. 같은 반품의 줄만 가리킬 수 있고, 한 줄은 한 번만 정정된다'),
    ('CORRECTION_REASON_CN', '정정 사유', 'Correction Reason', 'VARCHAR(334)', 'Y', '', 'CK (테이블 수준)', '정정이면 필수. 정정 줄은 기록만 고친다. 돈을 더 주거나 돌려받는 일은 하지 않는다'),
   ]),
  ],
@@ -57,7 +57,9 @@ T.append(dict(t='CLM_RETURN_AMOUNT_DETAIL', ko='반품 금액 상세', en='Retur
   '`(CORRECTION_SN = 0) = (PREVIOUS_RETURN_AMOUNT_DETAIL_ID IS NULL) AND (CORRECTION_SN = 0) = (CORRECTION_REASON_CN IS NULL)` (정정 줄은 앞 줄과 사유 필수)'],
  idx=[
   'UK `UK_CLM_RETURN_AMOUNT_DETAIL_KEY_CORRECTION` (`RETURN_PROCESS_KEY_VAL`, `CORRECTION_SN`) (되풀이와 동시 요청 방지)',
-  'UK `UK_CLM_RETURN_AMOUNT_DETAIL_PREVIOUS` (`PREVIOUS_RETURN_AMOUNT_DETAIL_ID`, FK)',
+  'UK `UK_CLM_RETURN_AMOUNT_DETAIL_PREVIOUS` (`PREVIOUS_RETURN_AMOUNT_DETAIL_ID`, `RETURN_PROCESS_KEY_VAL`, `ORDER_ITEM_ID`) (한 줄은 한 번만 정정. 뒤의 두 칸은 복합 FK가 앞 줄과 같게 묶으므로 세 칸이어도 뜻이 같고, FK 인덱스를 겸함)',
+  'UK `UK_CLM_RETURN_AMOUNT_DETAIL_ID_KEY` (`RETURN_AMOUNT_DETAIL_ID`, `RETURN_PROCESS_KEY_VAL`, `ORDER_ITEM_ID`) (정정 줄 복합 FK의 부모)',
+  'FK `FK_CLM_RETURN_AMOUNT_DETAIL_PREVIOUS` (`PREVIOUS_RETURN_AMOUNT_DETAIL_ID`, `RETURN_PROCESS_KEY_VAL`, `ORDER_ITEM_ID`) → `CLM_RETURN_AMOUNT_DETAIL` (`RETURN_AMOUNT_DETAIL_ID`, `RETURN_PROCESS_KEY_VAL`, `ORDER_ITEM_ID`) (복합 FK. 다른 반품의 줄을 정정 대상으로 가리키지 못함)',
   'IX `IX_CLM_RETURN_AMOUNT_DETAIL_ORDER_ITEM_ID` (`ORDER_ITEM_ID`, FK)',
   'IX `IX_CLM_RETURN_AMOUNT_DETAIL_CLAIM_ITEM_ID` (`CLAIM_ITEM_ID`, FK)',
   'IX `IX_CLM_RETURN_AMOUNT_DETAIL_REFUND_REQUEST_ID` (`REFUND_REQUEST_ID`, FK)',
