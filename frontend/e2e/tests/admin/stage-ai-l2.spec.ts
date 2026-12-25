@@ -274,7 +274,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     const box = r3.getByRole("region", { name: /^대안 비교/ });
     await expect(box.getByRole("listitem")).toHaveCount(3);
     // 결론이 말한 금액이 비교표의 금액과 같다
-    const told = await r3.locator("[data-result]").first().innerText(), table = await box.innerText(), amts = [...told.matchAll(/모두 팔리면 ([\d,]+원)/g)].map((m) => m[1]);
+    const told = await r3.locator("[data-result]").first().innerText(), table = await box.innerText(), amts = [...told.matchAll(/할인할 때 ([\d,]+원)/g)].map((m) => m[1]);
     s.note(`3차 결론: ${told.replace(/\s+/g, " ")}`);
     expect(told, "3차도 고른 상품").toContain(styleNo);
     expect(amts.length, "결론에 금액 비교가 있다").toBeGreaterThan(1);
