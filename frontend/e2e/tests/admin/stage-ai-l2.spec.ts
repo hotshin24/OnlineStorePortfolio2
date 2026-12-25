@@ -2,11 +2,11 @@ import { expect, mdAdmin, test } from "../../lib/adminFixtures";
 import { ADMIN, ADMIN_STATE } from "../../lib/env";
 import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
-import { restore, scripts, STAGE, Stage } from "../../lib/stage";
+import { hideNames, restore, scripts, STAGE, Stage } from "../../lib/stage";
 
 // 발표 시연 (11번): 가격 결재 검토, 운영 회의실, 관제의 나무. 실제 서버와 DB, 가짜 모델. 유료 호출 없음
 if ((process.env.AI_L2 ?? "").includes("STAGE")) {
-  test.use({ viewport: STAGE, video: { mode: "on", size: STAGE } });
+  test.use({ viewport: STAGE, deviceScaleFactor: 1.5, video: { mode: "on", size: STAGE } });
   test.describe.configure({ mode: "default", timeout: 300_000 });
   const day = (n: number) => new Date(Date.now() + 9 * 3_600_000 - n * 86_400_000).toISOString().slice(0, 10);
   const answer = (text: string, o: object = {}) => ({ text, tables: [], links: [], checkPoints: [], drafts: [], sources: [], products: [], ...o });
@@ -16,6 +16,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     tables: [{ ref: "r2", columns: ["styleNo", "currentPrice", "newPrice", "discountRt", "returnPrice", "startAt", "endAt"], rows: [0] }], links: [] } });
 
   test.beforeAll(() => startAgents("PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "OPERATIONS_MEETING"));
+  test.beforeEach(({ context }) => hideNames(context));
   test.afterEach(restore);
 
   for (const [i, q] of ["결재 전에 확인할 점을 알려 주세요.", "내가 결재할 요청이 있나요?"].entries())
@@ -25,7 +26,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       await page.goto(`${ADMIN}/products/price-changes/${no}`);
       const box = page.locator("section", { has: page.getByRole("heading", { name: /^AI 검토/ }) }).last();
       await expect(box.getByRole("button", { name: "결재 전에 확인할 점을 알려 주세요." })).toBeVisible();
-      if (i === 1) { await box.getByLabel("질문").fill(q); scripts({ agent: "PRICE_REVIEW", contains: "", delayMs: 2500, tools: [{ name: "price_requests", args: { waitingForMe: "Y" } }], reply: { picks: [{ item: "REQUEST_LIST", styleNo: null, ref: "r2" }], tables: [{ ref: "r2", columns: ["requestNo", "styleNo", "maxDiscountRt", "approvalStatus"], rows: [0] }], links: [] } }); }
+      if (i === 1) { await box.getByRole("textbox").fill(q); scripts({ agent: "PRICE_REVIEW", contains: "", delayMs: 2500, tools: [{ name: "price_requests", args: { waitingForMe: "Y" } }], reply: { picks: [{ item: "REQUEST_LIST", styleNo: null, ref: "r2" }], tables: [{ ref: "r2", columns: ["requestNo", "styleNo", "maxDiscountRt", "approvalStatus"], rows: [0] }], links: [] } }); }
       const ask = box.getByRole("button", { name: i ? "보내기" : q });
       s.start();
       s.note(`AI 칸의 처음 자리 y=${Math.round((await box.boundingBox())!.y)}`);
@@ -39,6 +40,8 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       s.note(`답의 높이 ${Math.round((await art.or(bad).first().boundingBox())?.height ?? 0)}px`);
       await art.or(bad).first().scrollIntoViewIfNeeded();
       await s.shot("9_답");
+      await art.evaluate((e) => e.scrollIntoView({ block: "start" })).catch(() => {});
+      await s.media(i ? "price2" : "price");
       s.note(`답 글: ${(await art.or(bad).first().innerText()).replace(/\s+/g, " ")}`);
       await s.size("가격 요청 상세");
       s.save();
@@ -93,6 +96,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       await s.size("회의실");
       await ops.waitForTimeout(3000);
       await s.shot("관제_끝", ops);
+      if (i === 0) await s.media("trace_run", ops);
       await s.shot("관제_끝_전체", ops, true);
       const lane = ops.getByRole("heading", { name: "호출 순서" });
       await lane.scrollIntoViewIfNeeded();
@@ -116,7 +120,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   /** 시연 자료: 최근 7일 판매 금액 10위 안이면서 재고가 적은 사이즈가 있는 상품에 한도를 넘는 할인 요청을 하나 만든다 */
   const material = async () => {
     const from = day(7), to = day(1), low = Number(sql("SELECT ATTR1_VAL FROM SYS_CODE WHERE CODE_CD = 'LOW_REMAINING_DISPLAY_QTY'")[0]?.[0] ?? 5);
-    const rows = sql(`SELECT t.STYLE_ID, t.STYLE_NO, t.LIST_PRICE_AMT, t.AMT, t.QTY, (SELECT COUNT(*) FROM (SELECT k.STYLE_ID, SUM(v.GENERAL_ORDERABLE_QTY) q FROM PRD_SKU k JOIN INV_STOCK v ON v.SKU_ID = k.SKU_ID GROUP BY k.SKU_ID, k.STYLE_ID HAVING q <= ${low}) x WHERE x.STYLE_ID = t.STYLE_ID)
+    const rows = sql(`SELECT t.STYLE_ID, t.STYLE_NO, t.LIST_PRICE_AMT, t.AMT, t.QTY, (SELECT COUNT(*) FROM (SELECT c.STYLE_ID, SUM(v.GENERAL_ORDERABLE_QTY) q FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN INV_STOCK v ON v.SKU_ID = k.SKU_ID GROUP BY k.SKU_ID, c.STYLE_ID HAVING q <= ${low}) x WHERE x.STYLE_ID = t.STYLE_ID)
       FROM (SELECT s.STYLE_ID, s.STYLE_NO, s.LIST_PRICE_AMT, SUM(d.ORDER_AMT) AMT, SUM(d.ORDER_QTY) QTY FROM PRD_SKU_SALES_DAILY_STAT d JOIN PRD_STYLE s ON s.STYLE_ID = d.STYLE_ID
             WHERE d.SALES_DT BETWEEN '${from}' AND '${to}' GROUP BY s.STYLE_ID, s.STYLE_NO, s.LIST_PRICE_AMT ORDER BY AMT DESC LIMIT 10) t ORDER BY t.AMT DESC`);
     console.log(`FACT|최근 7일 판매 10위 (품번, 금액, 수량, 재고 ${low}장 이하 사이즈 수)|${rows.map((r) => `${r[1]} ${r[3]} ${r[4]} ${r[5]}`).join(" / ")}`);
@@ -142,7 +146,8 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       { agent: "OPERATIONS_ASSISTANT", delayMs: 2000, tools: [{ name: "stock_search", args: { styleNo } }], reply: answer("이 상품의 재고입니다. 값은 표에 있습니다.", { tables: [{ ref: "r2", title: "", columns: ["warehouse", "color", "size", "orderableQty"], rows: [0, 1, 2] }] }) },
       { agent: "DAILY_CHECK_EXPLAINER", delayMs: 1500, tools: [{ name: "batch_runs" }], reply: answer("밤사이 돈 매일 검증의 결과를 모았습니다.") });
     // 1920×1080 화면에서 브라우저를 150%로 키운 것과 같다
-    const cx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
+    const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1.5, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
+    await hideNames(cx);
     const page = await cx.newPage(), s = new Stage(page, "회의실3"), main = page.getByRole("main");
     await page.goto(`${ADMIN}/ai/meeting`);
     const again = page.getByRole("button", { name: "새 회의" });
@@ -156,6 +161,8 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     const report = page.locator("section", { has: page.getByRole("heading", { name: /^종합 보고서/ }) }).last();
     await s.watch(async () => (await main.getByRole("status").allInnerTexts()).join(" / "), async () => (await report.count()) > 0 || (await main.getByRole("alert").count()) > 0);
     await s.shot("8_끝난직후");
+    await report.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await s.media("meeting");
     await s.shot("9_전체", page, true);
     s.note(`보고서 글: ${(await main.innerText()).replace(/\s+/g, " ")}`);
     const split = page.getByRole("heading", { name: /판단이 갈린 상품/ });
@@ -168,6 +175,9 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await lane.evaluate((e) => e.scrollIntoView({ block: "start" }));
     await page.waitForTimeout(1500);
     await s.shot("관제_나무_150");
+    await s.media("trace_tree");
+    await page.evaluate(() => scrollTo(0, 0));
+    await s.media("trace");
     s.save();
     await cx.close();
   });
@@ -193,7 +203,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
 
   test("무대 자료: 시연에 필요한 것이 데모 DB에 있는지", async () => {
     const show = (name: string, q: string) => console.log(`FACT|${name}|${sql(q).map((r) => r.join(" ")).join(" / ") || "(없음)"}`);
-    show("결재 대기", "SELECT r.PRICE_CHANGE_REQUEST_NO, r.PRICE_CHANGE_TITLE_NM, r.REQUEST_MAX_DISCOUNT_RT FROM PRD_PRICE_CHANGE_REQUEST r WHERE r.PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING' AND r.REVOKED_AT IS NULL");
+    show("결재 대기", "SELECT r.PRICE_CHANGE_REQUEST_NO, r.PRICE_CHANGE_TITLE_NM, r.MAX_REQUESTED_DISCOUNT_RT FROM PRD_PRICE_CHANGE_REQUEST r WHERE r.PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING' AND r.REVOKED_AT IS NULL");
     show("최근 7일 상품 판매 위 3", `SELECT s.STYLE_NO, SUM(d.ORDER_QTY), SUM(d.ORDER_AMT) FROM PRD_SKU_SALES_DAILY_STAT d JOIN PRD_STYLE s USING (STYLE_ID) WHERE d.SALES_DT BETWEEN '${day(7)}' AND '${day(1)}' GROUP BY s.STYLE_NO ORDER BY 2 DESC, 3 DESC LIMIT 3`);
     show("배치 실행", "SELECT BATCH_RUN_STATUS_CD, COUNT(*) FROM SYS_BATCH_RUN GROUP BY 1");
     show("현재고 0", "SELECT COUNT(*) FROM INV_STOCK WHERE NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY <= 0");

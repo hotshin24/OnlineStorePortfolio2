@@ -3,13 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { CUSTOMER } from "../../lib/env";
 import { startAgents } from "../../lib/l2agents";
 import { signedIn } from "../../lib/member";
-import { restore, scripts, STAGE, Stage } from "../../lib/stage";
+import { hideNames, restore, scripts, STAGE, Stage } from "../../lib/stage";
 
 // 발표 시연 (11번): 사진 검색과 예비 스타일리스트. 실제 서버와 DB, 가짜 모델. 사진을 알아보는 힘은 보지 않는다
 if ((process.env.AI_L2 ?? "").includes("STAGE")) {
-  test.use({ viewport: STAGE, video: { mode: "on", size: STAGE } });
+  test.use({ viewport: STAGE, deviceScaleFactor: 1.5, video: { mode: "on", size: STAGE } });
   test.describe.configure({ mode: "default", timeout: 240_000 });
   test.beforeAll(() => startAgents("STYLIST", "IMAGE_PRODUCT_FINDER"));
+  test.beforeEach(({ context }) => hideNames(context));
   test.afterEach(restore);
   const open = async (page: Page) => {
     await signedIn(page);
@@ -41,6 +42,8 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       await s.watch(async () => flat(await d.innerText()).slice(-260), async () => (await art.or(bad).count()) > 0, 60_000);
       s.note(`답 글: ${flat(await art.or(bad).first().innerText())}`);
       await s.shot("9_답");
+      await art.evaluate((e) => e.scrollIntoView({ block: "start" }));
+      await s.media(i ? "photo2" : "photo");
       s.note(`답의 높이 ${Math.round((await art.or(bad).first().boundingBox())!.height)}px, 서랍 너비 ${Math.round((await d.boundingBox())!.width)}px`);
       await s.size("서랍", page, "[role=dialog]");
       s.save();
