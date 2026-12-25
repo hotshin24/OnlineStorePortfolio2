@@ -83,7 +83,7 @@ test("권한이 없으면 메뉴도 쪽도 열리지 않고 조회도 보내지 
     await page.goto(ADMIN + p);
     await expect(page.getByText("403")).toBeVisible();
   }
-  await expect(page.getByRole("link", { name: "AI 사용량·시험" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "AI 사용량·비용" })).toHaveCount(0);
   expect(calls).toEqual([]);
   await adminSession(page, MENU, []);   // 화면은 권한이 있다고 보는데 서버가 거절 (방금 회수된 경우)
   await page.route("**/api/admin/ai/usage?*", (r) => json(r, { code: "ADMIN_PERMISSION_DENIED", detail: "이 작업을 할 권한이 없습니다." }, 403));

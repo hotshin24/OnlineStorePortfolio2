@@ -11,8 +11,8 @@ export const metadata: Metadata = { title: "AI Studio", robots: { index: false }
 export default function Page() {
   if (!AI_STUDIO_ON) notFound();
   return (
-    <div className="container">
-      <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "AI Studio" }]} />
+    <div className={`container ${styles.page}`}>
+      <Breadcrumb className={styles.breadcrumb} items={[{ label: "Home", href: "/" }, { label: "AI Studio" }]} />
       <header className={styles.intro}>
         <h1>AI Studio</h1>
         <p>Five AI services to help you find, fit and style. You choose what goes in your bag, and only you can place an order.</p>

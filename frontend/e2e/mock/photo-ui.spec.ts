@@ -24,7 +24,7 @@ async function open(page: Page, steps = [found], onStart?: Parameters<typeof fak
 }
 async function pick(page: Page, name = "Search with a photo", file: string | { name: string; mimeType: string; buffer: Buffer } = PHOTO) {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name }).click();
+  await page.getByRole("dialog").getByRole("button", { name }).click();   // 허브에도 같은 이름의 단추가 있다
   await (await chooser).setFiles(file);
 }
 /** 고객이 직접 고르기: 상자를 조금 줄인다 */

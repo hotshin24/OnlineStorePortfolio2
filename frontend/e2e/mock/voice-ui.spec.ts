@@ -396,7 +396,7 @@ test("\"더 읽어 줘\"와 \"다시 읽어 줘\"는 AI를 부르지 않고 화�
 test("다른 도우미로 넘어가기: 상품이 하나로 분명할 때만 단추가 있고, 누르면 마이크를 끄고 그 상품으로 연다", async ({ page }) => {
   await memberSession(page);
   await voice(page);
-  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "STYLIST" }, { agentCd: "SIZE_HELPER" }]));
+  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "VOICE_SHOPPING" }, { agentCd: "STYLIST" }, { agentCd: "SIZE_HELPER" }]));
   const steps = [ok({ text: "두 개를 찾았습니다.", products: [card, { ...card, styleId: 2, styleNo: "MOCK002", styleNm: "Other Coat" }], actions: [] })];
   await fakeAi(page, "members", steps);
   await page.goto(CUSTOMER);
