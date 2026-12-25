@@ -198,6 +198,13 @@ BREAK += [('같은 PG 지급을 입금 두 줄과 맞춤', CP(ST + 'BANK_TRANSAC
  ('월 부가세가 10%가 아님', X(ST + 'MONTHLY_VAT', 'VAT_AMT = 53000, ISSUED_VAT_AMT = 95545', "VAT_EVIDENCE_TYPE_CD = 'CARD_SLIP'"), 'SETTLE_VAT_RATE'),
  ('제휴 수수료가 매출 × 율과 다름', X(ST + 'AFFILIATE_PAYOUT', 'COMMISSION_AMT = 90000, PAYABLE_AMT = 90000, NET_PAYOUT_AMT = 97000', 'AFFILIATE_PAYOUT_ID = 4'), 'SETTLE_AFFILIATE_CALC'),
  ('개인 제휴처인데 소득세를 떼지 않음', X(ST + 'AFFILIATE_PAYOUT', 'INCOME_TAX_AMT = 0, LOCAL_INCOME_TAX_AMT = 0, NET_PAYOUT_AMT = 30000', 'AFFILIATE_PAYOUT_ID = 3'), 'SETTLE_AFFILIATE_CALC')]
+JS_ = lambda k, v: CL(f"LOSS_ITEM_JSON = JSON_SET(LOSS_ITEM_JSON, '$[0].{k}', {v})")
+AGAIN = lambda **k: CP('SCM_CARGO_LOSS_CLAIM', 'CARGO_LOSS_CLAIM_ID', 1, **{**dict(CARGO_LOSS_CLAIM_NO="'LC2612-0009'", LOSS_CLAIM_STATUS_CD="'DECIDED'", RECEIVED_FOREIGN_AMT=0, RECEIVED_KRW_AMT=0), **k})
+BREAK += [('실은 수량보다 많이 잃었다고 청구', JS_('lostQty', 100000), 'CARGO_CLAIM_LOST_QTY'), ('잃은 수량이 0', JS_('lostQty', 0), 'CARGO_CLAIM_LOST_QTY'), ('없는 손실 줄을 가리킴', JS_('adjustmentLedgerId', 9999), 'CARGO_CLAIM_LOSS_LINE'),
+ ('손실이 아닌 줄(10월 조정)을 가리킴', JS_('adjustmentLedgerId', 1), 'CARGO_CLAIM_LOSS_LINE'), ('같은 손실로 보험금을 두 번 청구', AGAIN(), 'CARGO_CLAIM_TWICE'), ('회수 줄이 다른 손실에서 뺌', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'ORIGINAL_ADJUSTMENT_LEDGER_ID = 1', 'ADJUSTMENT_LEDGER_ID = 3'), 'CARGO_CLAIM_RECOVERY_LINE'),
+ ('600달러의 원화가 열 배', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'ADJUSTMENT_AMT = -8400000', 'ADJUSTMENT_LEDGER_ID = 3'), 'CARGO_CLAIM_RATE')]
+GOOD += [('같은 손실의 관세 환급을 관세사에게 따로 청구', AGAIN(LOSS_CLAIM_TYPE_CD="'DUTY_REFUND'", COUNTERPARTY_VENDOR_ID=94)),
+ ('취소한 뒤 같은 손실을 다시 청구', AGAIN(LOSS_CLAIM_STATUS_CD="'CANCELED'", CLOSED_AT="'2026-12-09 10:00:00'", CLOSE_REASON_CN="'잘못 만듦'"))]
 GUARD = re.compile(r'FROM (\w+) WHERE (\w+) IS NOT NULL\) THEN SIGNAL')
 read = lambda f: open(f, encoding='utf-8').read()
 fail = []
