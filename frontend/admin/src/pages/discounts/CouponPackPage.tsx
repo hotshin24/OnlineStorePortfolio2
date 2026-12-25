@@ -19,7 +19,7 @@ import table from "../../components/ui/Table.module.css";
 
 // 쿠폰팩 (22번, 태그 트리 05 3-7, PM-184 A, 서버 20번): 목록 + 상세. 기간과 장수의 규칙, 누가 확인할 수 있는지는 서버가 저장할 때 다시 본다.
 type Open = { k: "new" | "edit" | "start" | "stop" | "delete" | "addItem" } | { k: "editItem" | "verify" | "shorten" | "stopItem"; id: number } | null;
-const useText = (p: CouponPack) => (p.useYn === "Y" ? "사용 중" : p.useYn === "N" ? "중지" : "사용 전");
+const packState = (p: CouponPack) => (p.useYn === "Y" ? "사용 중" : p.useYn === "N" ? "중지" : "사용 전");
 
 export function CouponPackPage() {
   const { data: me } = useMe();
@@ -56,7 +56,7 @@ export function CouponPackPage() {
                   <tr key={x.couponPackNo} className={x.couponPackNo === no ? split.selected : undefined}>
                     <td><button type="button" className={form.textLink} aria-current={x.couponPackNo === no ? "true" : undefined} onClick={() => { setNotice(""); set("no", x.couponPackNo); }}>{x.managementNm}</button><div className={styles.muted}>{x.couponPackNo}{x.gradeCds && ` · ${x.gradeCds}`}</div></td>
                     <td className={table.nowrap}>{label(COUPON_PACK_TYPE, x.couponPackTypeCd)}</td>
-                    <td className={table.nowrap}><span className={table.badge}>{useText(x)}</span></td>
+                    <td className={table.nowrap}><span className={table.badge}>{packState(x)}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -86,7 +86,7 @@ function Detail({ d, write, myId, onOpen }: { d: PackDetail; write: boolean; myI
   const btn = (text: string, o: Open, name?: string) => write && <button type="button" className={styles.toolSmall} aria-label={name} onClick={() => onOpen(o)}>{text}</button>;
   return (
     <>
-      <h2 className={styles.title}>{p.managementNm} <span className={table.badge}>{useText(p)}</span></h2>
+      <h2 className={styles.title}>{p.managementNm} <span className={table.badge}>{packState(p)}</span></h2>
       <SectionCard title="기본" tools={<>{btn("고치기", { k: "edit" })}{p.useYn !== "Y" && btn("사용 시작", { k: "start" })}{p.useYn === "Y" && btn("사용 중지", { k: "stop" })}{p.useYn === "N" && btn("지우기", { k: "delete" })}</>}>
         <InfoList rows={[
           ["번호", p.couponPackNo], ["유형", label(COUPON_PACK_TYPE, p.couponPackTypeCd)], ["고객 표시 이름", p.customerDisplayNm], ["설명", p.couponPackDesc ?? "없음"], ["받았다는 알림", p.issueNotificationYn === "Y" ? "보냄" : "보내지 않음"], ["담당", p.responsibleAdminNm ?? "정하지 않음"],
