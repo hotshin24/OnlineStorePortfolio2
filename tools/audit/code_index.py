@@ -9,7 +9,7 @@ locks-<커밋>.jsonl: 트랜잭션을 여는 메서드마다 처음 손대는 �
 import collections, glob, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); MAIN = ROOT + '/backend/src/main/'
 BLIND = dict(usages=['SQL의 이름을 ${ }로 끼워 넣거나 Java에서 글로 이어 붙인 곳', 'SELECT * 로 읽는 곳', 'Java와 화면에서 같은 이름의 칸이 여러 표에 있을 때(그 칸의 Java·화면 자리는 적지 않음)', '이름을 바꿔 담는 곳(AS 별칭 뒤의 쓰임)', '저장소 밖의 도구나 사람이 직접 하는 조회'],
-             locks=['if 갈래를 모두 이어 적음. 실제로는 함께 일어나지 않는 차례일 수 있음', '반복문 안의 행 차례(같은 표의 어느 행부터 잠그나)', '외래 키 확인이나 색인 때문에 DB가 스스로 잡는 잠금', '람다가 도는 때', '커밋 뒤로 미룬 일(AfterRelease, afterCommit)은 빼고 적음', 'DB 이벤트와 프로시저 안의 잠금', '표 이름을 ${ }로 받는 잠금(차례에 "(표를 모름)"으로 적음)', '한 메서드가 트랜잭션을 여러 번 열 때 그 사이의 경계(severalTx로 표시만 함)'])
+             locks=['차례(order)는 갈래를 모두 이어 적음(conditional). 거꾸로인 짝은 if와 else, 일찍 끝나는 return, 삼항, switch의 갈래를 가르지만, 조건의 값이 서로 맞물리는 것은 모름', '잠근 것이 같은 행인지, 상태가 달라 만나지 않는 행인지', '반복문 안의 행 차례(같은 표의 어느 행부터 잠그나)', '외래 키 확인이나 색인 때문에 DB가 스스로 잡는 잠금', '람다가 도는 때', '커밋 뒤로 미룬 일(AfterRelease, afterCommit)은 빼고 적음', 'DB 이벤트와 프로시저 안의 잠금', '표 이름을 ${ }로 받는 잠금(차례에 "(표를 모름)"으로 적음)', '한 메서드가 트랜잭션을 여러 번 열 때 그 사이의 경계(severalTx로 표시만 함)'])
 WORD = re.compile(r'\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b'); camel = lambda c: re.sub(r'_([a-z0-9])', lambda m: m.group(1).upper(), c.lower())
 rel = lambda p: os.path.relpath(p, ROOT); read = lambda p: open(p, encoding='utf-8').read()
 
@@ -123,6 +123,58 @@ def args(x, i):
     return n + 1 if any_ else 0, i
 
 
+def to_end(x, i, stops=';'):
+    """i부터 괄호를 맞추며 간 문장 하나의 끝. 묶음이면 닫는 괄호 다음"""
+    while i < len(x) and x[i].isspace(): i += 1
+    block, d = x[i:i + 1] == '{', 0
+    while i < len(x):
+        c = x[i]
+        if c in '([{': d += 1
+        elif c in ')]}':
+            if d == 0: return i
+            d -= 1
+            if d == 0 and block and c == '}': return i + 1
+        elif d == 0 and c in stops: return i + (c == ';')
+        i += 1
+    return i
+
+
+def arms(x):
+    """함께 일어나지 않는 갈래 [(번호, 팔, 처음, 끝)]: if와 else, 일찍 끝나는 if와 그 뒤, 삼항, switch의 case"""
+    out = []
+    for m in re.finditer(r'\bif\s*\(', x):
+        a = args(x, m.end())[1]; b = to_end(x, a); e = re.match(r'\s*else\b', x[b:])
+        if e: out += [(m.start(), 0, a, b), (m.start(), 1, b + e.end(), to_end(x, b + e.end()))]
+        elif re.search(r'(?:^|[;{}\s])(?:return|throw|continue|break)\b[^;]*;[\s}]*$', x[a:b]): out += [(m.start(), 0, a, b), (m.start(), 1, b, to_end(x, b, ''))]
+    for m in re.finditer(r'\s\?\s', x):
+        i, d, q = m.end(), 0, 0
+        while i < len(x) and not (d == 0 and q == 0 and x[i] == ':'):
+            c = x[i]; d += c in '([{'; d -= c in ')]}'; q += c == '?'; q -= c == ':' and d == 0
+            if d < 0 or c == ';': break
+            i += 1
+        if x[i:i + 1] == ':': out += [(m.start(), 0, m.end(), i), (m.start(), 1, i + 1, to_end(x, i + 1, ';,'))]
+    for m in re.finditer(r'\bswitch\s*\(', x):
+        a = args(x, m.end())[1]; b = to_end(x, a); d, at = 0, []
+        for k in re.finditer(r'[{}]|\b(?:case|default)\b', x[a:b]):
+            if k.group() in '{}': d += 1 if k.group() == '{' else -1
+            elif d == 1: at.append(a + k.start())
+        out += [(m.start(), n, i, j) for n, (i, j) in enumerate(zip(at, at[1:] + [b]))]
+    return out
+
+
+def together(a, b): return not any(a.get(k, v) != v for k, v in b.items())
+
+
+def orders(touches):
+    """[(앞 표, 뒤 표, 그 앞에 FOR UPDATE로 잡은 표들)]. 함께 일어날 수 있는 자리끼리만, 뒤 표를 이미 잡은 뒤면 차례로 치지 않는다"""
+    out = {}; ts = [t for t in touches if t['how'] != 'INSERT' and t['table'] != '(표를 모름)']
+    for j, b in enumerate(ts):
+        for i, a in enumerate(ts[:j]):
+            if a['table'] == b['table'] or a['step'] == b['step'] or not together(a['arms'], b['arms']) or any(k['table'] == b['table'] and together(k['arms'], a['arms']) and together(k['arms'], b['arms']) for k in ts[:i]): continue
+            g = {k['table'] for k in ts[:i] if k['how'] == 'LOCK' and all(a['arms'].get(x) == y or b['arms'].get(x) == y for x, y in k['arms'].items())}; o = out.get((a['table'], b['table'])); out[a['table'], b['table']] = g if o is None else o & g
+    return out
+
+
 def locks(cols):
     """[{entry, path, line, severalTx, order:[{table, how, path, line, via}]}], 서로 거꾸로인 표 짝"""
     qs = mappers(set(cols)); cs = [Java(f) for f in sorted(glob.glob(MAIN + 'java/**/*.java', recursive=True))]; by = {c.name: c for c in cs}; one = collections.defaultdict(list); lost = collections.Counter()
@@ -137,14 +189,15 @@ def locks(cols):
             for x in of or ['(표를 모름)']: yield x, 'SHARE' if shared else 'LOCK', q
         elif w and w.group(1) in cols: yield w.group(1), 'INSERT' if re.match(r'\s*INSERT', t) else 'WRITE', q
     step = [0]
-    def walk(c, m, path, out, depth=0):
+    def walk(c, m, path, out, depth=0, on={}):
         if depth > 14: lost['깊이'] += 1; return
+        fork = m.setdefault('arms', arms(m['body']))
         for k in sorted(re.finditer(r'(?:(?<![\w.)])(\w+)\s*\.\s*)?(?<![\w])(\w+)\s*\(', m['body']), key=lambda k: args(m['body'], k.end())[1]):      # f(g())는 g가 먼저 돈다
             obj, name = k.groups(); t = c.fields.get(obj) if obj else c.name
             if k.start(2) and not obj and m['body'][k.start(2) - 1] in '.:': continue
             if not t: continue
-            line = 1 + c.src.count('\n', 0, m['start'] + k.start(2)); d = by.get(t)
-            if t.endswith('Mapper') and d: [out.append(dict(table=x, how=h, path=q.path, line=q.line, via=f'{c.path}:{line}', step=step[0])) for x, h, q in touch(d.pkg + '.' + t, name)]; step[0] += 1; continue
+            here = on | {(c.name, m['line'], n): arm for n, arm, i, j in fork if i <= k.start(2) < j}; line = 1 + c.src.count('\n', 0, m['start'] + k.start(2)); d = by.get(t)
+            if t.endswith('Mapper') and d: [out.append(dict(table=x, how=h, path=q.path, line=q.line, via=f'{c.path}:{line}', step=step[0], arms=here)) for x, h, q in touch(d.pkg + '.' + t, name)]; step[0] += 1; continue
             for e in ([d] if d and name in d.methods else one.get(t, [])):
                 if not e or name not in e.methods: continue
                 n = args(m['body'], k.end())[0]; pick = [y for y in e.methods[name] if y['n'] == n] or e.methods[name]
@@ -152,7 +205,7 @@ def locks(cols):
                     key = (e.name, name, y['line'])
                     if key in path: continue
                     if y['new']: lost['따로 커밋하는 호출(REQUIRES_NEW)'] += 1; continue
-                    walk(e, y, path | {key}, out, depth + 1)
+                    walk(e, y, path | {key}, out, depth + 1, here)
     res = []
     for c in cs:
         for name, ms in c.methods.items():
@@ -163,16 +216,14 @@ def locks(cols):
                 out = []; step[0] = 0; walk(c, m, frozenset({(c.name, name, m['line'])}), out); first = {}
                 for o in out:
                     a = first.get(o['table'])
-                    if a is None: first[o['table']] = dict(o)
+                    if a is None: first[o['table']] = {k: v for k, v in o.items() if k != 'arms'} | (dict(conditional=True) if o['arms'] else {})
                     elif a['how'] != 'LOCK' and o['how'] == 'LOCK': a.setdefault('laterLock', f"{o['path']}:{o['line']}")
-                if len(first) > 1: res.append(dict(entry=f'{c.name}.{name}', path=c.path, line=m['line'], severalTx=manual, order=list(first.values())))
+                if len(first) > 1: res.append(dict(entry=f'{c.name}.{name}', path=c.path, line=m['line'], severalTx=manual, order=list(first.values()), pairs=orders(out)))
     before = collections.defaultdict(list)
     for r in res:
         if r['severalTx']: continue
-        os_ = [o for o in r['order'] if o['how'] != 'INSERT']
-        for i, a in enumerate(os_):
-            for b in os_[i + 1:]:
-                if b['step'] != a['step'] and '(표를 모름)' not in (a['table'], b['table']): before[a['table'], b['table']].append((r['entry'], {o['table'] for o in os_[:i] if o['how'] == 'LOCK'}))
+        for (a, b), gate in r['pairs'].items(): before[a, b].append((r['entry'], gate))
+    for r in res: del r['pairs']
     pairs = []
     for a, b in sorted(before):
         if a < b and (b, a) in before:

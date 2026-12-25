@@ -33,6 +33,14 @@ FILES = {'resources/mapper/x/X.xml': XML, 'java/com/x/XMapper.java': 'package co
     @Transactional
     void frag() { mapper.lockFrag(); mapper.lockAny(); }
     @Transactional
+    void ternary(boolean x) { use(x ? mapper.lockB() : mapper.lockA(1)); }
+    @Transactional
+    void early(boolean x) { if (x) { mapper.lockB(); return; } mapper.lockA(1); }
+    @Transactional
+    void ifElse(boolean x) { if (x) mapper.lockB(); else mapper.lockA(1); }
+    @Transactional
+    void deep(boolean x) { if (x) { mapper.hist(); } else { mapper.lockB(); } mapper.lockA(1); }
+    @Transactional
     void same() { mapper.lockBoth(); }
     @Transactional(readOnly = true)
     void look() { mapper.lockB(); mapper.lockA(1); }''')}
@@ -43,11 +51,11 @@ def main():
         c.ROOT, c.MAIN = d, d + '/backend/src/main/'
         for p, s in FILES.items(): os.makedirs(os.path.dirname(c.MAIN + p), exist_ok=True); open(c.MAIN + p, 'w').write(s)
         os.makedirs(d + '/db/migration'); ls, ps, _ = c.locks(COLS); o = {r['entry']: [(x['table'], x['how']) for x in r['order']] for r in ls}; A, B, H = ('AAA_ONE', 'LOCK'), ('BBB_TWO', 'LOCK'), ('CCC_HIST', 'INSERT')
-        assert o == {'Good.ab': [A, H, B], 'Good.nested': [B, A], 'Good.argFirst': [A, B], 'Good.later': [A, H], 'Good.same': [B, A], 'Good.frag': [B, ('(표를 모름)', 'LOCK')]}, o      # MANDATORY와 readOnly는 뿌리가 아니고, 미룬 일은 뺀다
-        assert len(ps) == 1 and ps[0]['tables'] == ['AAA_ONE', 'BBB_TWO'] and ps[0]['firstThen'] == ['Good.ab', 'Good.argFirst'] and ps[0]['opposite'] == ['Good.nested'] and ps[0]['commonFirst'] == [], ps      # 한 문장이 함께 잡은 same은 짝에 넣지 않는다
+        assert o == {'Good.ab': [A, H, B], 'Good.nested': [B, A], 'Good.argFirst': [A, B], 'Good.later': [A, H], 'Good.same': [B, A], 'Good.ternary': [B, A], 'Good.early': [B, A], 'Good.ifElse': [B, A], 'Good.deep': [H, B, A], 'Good.frag': [B, ('(표를 모름)', 'LOCK')]}, o      # MANDATORY와 readOnly는 뿌리가 아니고, 미룬 일은 뺀다
+        assert len(ps) == 1 and ps[0]['tables'] == ['AAA_ONE', 'BBB_TWO'] and ps[0]['firstThen'] == ['Good.ab', 'Good.argFirst'] and ps[0]['opposite'] == ['Good.deep', 'Good.nested'] and ps[0]['commonFirst'] == [], ps      # 한 문장이 함께 잡은 same과 함께 일어나지 않는 갈래는 짝에 넣지 않는다
         u = {(x['table'], x['column'], x['how']): x['lines'] for x in c.usages(COLS)}; assert u['AAA_ONE', 'ONLY_A_CD', 'EXACT'] == [3] and u['BBB_TWO', 'SHARED_CD', 'EXACT'] == [5] and ('AAA_ONE', 'SHARED_CD', 'MAYBE') in u and ('BBB_TWO', 'SHARED_CD', 'MAYBE') in u, u
         x = c.args('a, f(b, c), (d) -> e) z', 0); assert x == (3, 21), x
-    print('통과: 잠금 차례 7가지, 거꾸로인 짝, 칸을 쓰는 곳의 확실함')
+    print('통과: 잠금 차례 11가지, 거꾸로인 짝, 칸을 쓰는 곳의 확실함')
 
 
 if __name__ == '__main__': main()
