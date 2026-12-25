@@ -45,6 +45,9 @@ class SearchDemoTest {
         }
     }
 
+    /** 알려진 한계 (STB-131). 정답은 그대로 두고 통과로 세지 않는다: 글자로 찾는 검색은 "면접"의 뜻을 몰라, 그 말을 빼고 남자 자켓을 찾아 패딩과 데님도 보인다. 뺀 말은 화면에 알린다 */
+    private static final Set<String> KNOWN_LIMITS = Set.of("면접 볼 때 입을 남자 자켓");
+
     @Autowired DataSource db;
     @Autowired ProductSearchService search;
 
@@ -53,7 +56,7 @@ class SearchDemoTest {
     void questions() throws Exception {
         load();
         int no = 0, passed = 0, asked = 0;
-        List<String> report = new ArrayList<>(), wrong = new ArrayList<>();
+        List<String> report = new ArrayList<>(), wrong = new ArrayList<>(), failed = new ArrayList<>();
         for (String line : Files.readAllLines(Path.of("src/test/resources/search/questions_23.tsv"), StandardCharsets.UTF_8)) {
             if (line.startsWith("#") || line.isBlank()) continue;
             String[] f = line.split("\t", -1);
@@ -66,13 +69,13 @@ class SearchDemoTest {
             boolean ok = none ? got.isEmpty() : !got.isEmpty() && leaked.isEmpty() && must(f[3], got, right, hits);
             asked++;
             if (ok) passed++;
+            else failed.add(f[1]);
             if (none ? !got.isEmpty() : !leaked.isEmpty()) wrong.add(f[1] + " " + (none ? got : leaked));
             report.add("%s %s %s 맞음 %d/%d 권함 %s 뺀 말 %s".formatted(ok ? "통과" : "실패", f[0], f[1], hits, got.size(), page.suggestion(), page.ignored()));
         }
-        System.out.println("검색 데모 시험: " + passed + "/" + asked + "\n" + String.join("\n", report));
-        // 글자로 찾는 검색은 "면접"의 뜻을 모른다: 모르는 말을 빼고 남자 자켓을 찾아 패딩과 데님도 나온다. 뺀 말은 화면에 알린다
-        assertThat(wrong).allMatch(w -> w.startsWith("면접 볼 때 입을 남자 자켓"));
-        assertThat(passed).as(String.join("\n", report)).isGreaterThanOrEqualTo(24);
+        System.out.println("검색 데모 시험: " + passed + "/" + asked);
+        assertThat(wrong).as(String.join("\n", report)).filteredOn(w -> KNOWN_LIMITS.stream().noneMatch(w::startsWith)).isEmpty();
+        assertThat(failed).as(String.join("\n", report)).filteredOn(q -> !KNOWN_LIMITS.contains(q)).isEmpty();
     }
 
     private static boolean must(String rule, List<String> got, Set<String> right, long hits) {
