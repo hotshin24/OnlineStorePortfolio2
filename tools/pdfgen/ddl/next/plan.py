@@ -199,7 +199,7 @@ UNITS = [
   'changes': [('MBR_CONSENT', '*'), ('CLM_POLICY_DOCUMENT', '*'), ('ORD_ORDER', '*')]},
  {'file': 'V331__code_employee_eligibility_termination.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 8번: 분실 의심 반품의 먼저 환불. 값과 문구는 V334 (common/sysvals_p2.py)
- {'file': 'V333__clm_loss_refund.sql', 'basis': '클레임 CL-234 A (2026-12-25 15:31 승인, docs/db/2차구현/질문_분실환불과_택배사배상_CL-234.md)',
+ {'file': 'V333__clm_loss_refund.sql', 'merged': True, 'basis': '클레임 CL-234 A (2026-12-25 15:31 승인, docs/db/2차구현/질문_분실환불과_택배사배상_CL-234.md)',
   'changes': [('CLM_CLAIM_STATUS_HIST', 'STATUS_CHANGE_REASON_CD'), ('CLM_CLAIM_STATUS_HIST', 'CK_CLM_CLAIM_STATUS_HIST_STATUS_CHANGE_REASON_CD'), ('CLM_CLAIM_ITEM', 'CONFIRMED_COURIER_LOST_QTY'),
               ('CLM_CLAIM_ITEM', 'INSPECTED_BY_ADMIN_USER_ID'), ('CLM_CLAIM_ITEM', 'CK_CLM_CLAIM_ITEM_INSPECT_INBOUND_PAIR'),
               ('SYS_NOTIFICATION_TEMPLATE', 'CK_SYS_NOTIFICATION_TEMPLATE_NOTIFICATION_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_NOTIFICATION_TYPE_CD')]},
