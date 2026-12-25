@@ -52,8 +52,8 @@ abstract class Phase2Shop {
 
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final String ADMIN_PW = "Shop!Pass2026", MEMBER_PW = "Shop!2026pw";
-    static final String MD = "md.kim", APPROVER = "qa.park", WAREHOUSE = "wh.ich";
-    static final Map<String, Long> ADMIN_IDS = Map.of(MD, 7L, APPROVER, 9L, WAREHOUSE, 21L);
+    static final String MD = "md.kim", APPROVER = "qa.park", WAREHOUSE = "wh.ich", ROOT = "admin.root";
+    static final Map<String, Long> ADMIN_IDS = Map.of(MD, 7L, APPROVER, 9L, WAREHOUSE, 21L, ROOT, 1L);
     static final long PRICE = 39_000, DELIVERY_FEE = 3_000;
     static final int OPENING = 20;
     static final JsonMapper JSON = JsonMapper.builder().build();
@@ -281,11 +281,16 @@ abstract class Phase2Shop {
 
     long pack(Request r, int qty) {
         long s = admin(WAREHOUSE, "POST", "/shipments", Map.of("shipmentRequestIds", List.of(r.id())), 201).get("shipmentId").asLong();
-        long w = admin(WAREHOUSE, "POST", "/shipments/" + s + "/waybills", Map.of("lines", List.of(Map.of("shipmentRequestItemId", r.itemId(), "qty", qty)), "boxSizeCd", "MEDIUM"), 201)
+        long w = admin(WAREHOUSE, "POST", "/shipments/" + s + "/waybills", Map.of("lines", List.of(Map.of("shipmentRequestItemId", r.itemId(), "qty", qty, "rowVer", itemVer(r.itemId()))), "boxSizeCd", "MEDIUM"), 201)
                 .get("waybillId").asLong();
         admin(WAREHOUSE, "POST", "/waybills/" + w + "/pack-verification", Map.of("methodCd", "BARCODE_SCAN"), 204);
         assertThat(admin(WAREHOUSE, "POST", "/shipments/" + s + "/dispatch", null, 200).get("done").asBoolean()).isTrue();
         return w;
+    }
+
+    /** 화면이 상세에서 읽어 보내는 줄의 행 버전 (다른 담당이 먼저 담으면 서버가 409) */
+    long itemVer(long shipmentRequestItemId) {
+        return jdbc.queryForObject("SELECT ROW_VER FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, shipmentRequestItemId);
     }
 
     void deliver(long waybillId, LocalDateTime at) {
