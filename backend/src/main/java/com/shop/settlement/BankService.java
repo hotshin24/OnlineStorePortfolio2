@@ -233,8 +233,8 @@ public class BankService {
                 continue;
             }
             ourCnt++;
-            ourAmt += our.amt();
-            if (our.amt() != t.transactionAmt || our.blockedCn() != null) {
+            ourAmt += our.amt() == null ? 0 : our.amt();
+            if (our.blockedCn() != null || our.amt() != t.transactionAmt) {
                 if (!"DIFFERENT".equals(t.matchStatusCd)) change(t, "DIFFERENT", null, null, null, null);
                 report.accept(new Found("AMOUNT_MISMATCH", null, owner.tableNm(), our.rowId(), our.amt(), t.transactionAmt, our.blockedCn(), null));
                 continue;
@@ -245,7 +245,7 @@ public class BankService {
         for (BankTransferOwner o : owners)
             for (Transfer x : o.findUnseen(now.minusDays(policy.number(PolicyKey.SETTLEMENT_BANK_MATCH_WAIT_DAYS)))) {
                 ourCnt++;
-                ourAmt += x.amt();
+                ourAmt += x.amt() == null ? 0 : x.amt();
                 report.accept(new Found("ONLY_OURS", null, o.tableNm(), x.rowId(), x.amt(), null, null, null));
             }
         report.totals(ourCnt, ourAmt, theirCnt, theirAmt);

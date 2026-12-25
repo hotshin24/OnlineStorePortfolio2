@@ -10,8 +10,15 @@ import java.util.List;
  */
 public interface BankTransferOwner {
 
-    /** 이 번호로 보낸 이체. @param blockedCn 돈이 나가면 안 되는 상태면 그 까닭(승인 전, 취소됨), 아니면 null */
-    record Transfer(long rowId, long amt, String blockedCn) {}
+    /**
+     * 이 번호로 보낸 이체.
+     *
+     * @param amt       통장에서 나갈 원화. 외화 지급처럼 아직 모르면 null이고, 그때는 blockedCn이 있어야 한다
+     * @param blockedCn 저절로 완료로 넘기면 안 되는 까닭(승인 전, 취소됨, 담당자가 완료로 적기 전, 승인한 때와 다름). 차이 건에 그대로 보인다. 없으면 null
+     */
+    record Transfer(long rowId, Long amt, String blockedCn) {
+        public Transfer { if (amt == null && blockedCn == null) throw new IllegalArgumentException("금액을 모르는 이체에는 까닭이 있어야 함"); }
+    }
 
     /** BANK_MATCH_TARGET 값. 예: SUPPLIER_PAYMENT */
     String targetCd();

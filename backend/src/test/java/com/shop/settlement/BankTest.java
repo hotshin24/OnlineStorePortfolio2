@@ -126,23 +126,24 @@ class BankTest {
     @Test
     @DisplayName("나간 돈은 번호, 금액, 출금 방향이 모두 같을 때만 완료. 1원이 다르거나, 번호가 다르거나, 번호가 비었거나, 입금으로 적혔으면 완료가 아님")
     void withdrawalNeedsAllThree() {
-        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, 5000, null));
-        owner.sent.put("T-2", new BankTransferOwner.Transfer(902, 5000, null));
-        owner.sent.put("T-3", new BankTransferOwner.Transfer(903, 5000, null));
-        owner.sent.put("T-4", new BankTransferOwner.Transfer(904, 5000, "승인 전"));
+        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, 5000L, null));
+        owner.sent.put("T-2", new BankTransferOwner.Transfer(902, 5000L, null));
+        owner.sent.put("T-3", new BankTransferOwner.Transfer(903, 5000L, null));
+        owner.sent.put("T-4", new BankTransferOwner.Transfer(904, 5000L, "승인 전"));
         upload(row("s20-ok", "출금", 5000, "T-1"), row("s20-won", "출금", 5001, "T-2"), row("s20-in", "입금", 5000, "T-3"), row("s20-no", "출금", 5000, "T-9"), row("s20-nil", "출금", 5000, null), row("s20-early", "출금", 5000, "T-4"));
         assertThat(owner.done).containsExactly(901L);
         assertThat(tx("s20-ok")).isEqualTo("MATCHED/REFUND_TRANSFER/901");
         assertThat(tx("s20-won")).startsWith("DIFFERENT/-");
         assertThat(tx("s20-early")).startsWith("DIFFERENT/-");
         for (String n : List.of("s20-in", "s20-no", "s20-nil")) assertThat(tx(n)).as(n).startsWith("UNMATCHED/-");
+        assertThat(jdbc.queryForList("SELECT OUR_VAL FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE TARGET_ROW_ID = 904 AND TARGET_TABLE_NM = 'PAY_PAYMENT_REFUND_DETAIL'", String.class)).containsExactly("승인 전");
         assertThat(differences()).containsExactly("AMOUNT_MISMATCH/5000/5000", "AMOUNT_MISMATCH/5000/5001", "ONLY_COUNTERPART/-/5000", "UNIDENTIFIED_WITHDRAWAL/-/5000", "UNIDENTIFIED_WITHDRAWAL/-/5000");
     }
 
     @Test
     @DisplayName("같은 이체 번호의 출금이 둘이면 하나만 맞고 둘째는 주인 없는 출금. 업무 처리가 실패하면 맞춘 것도 되돌아가고 다시 돌리면 맞음")
     void onceAndRollback() {
-        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, 5000, null));
+        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, 5000L, null));
         owner.fail = true;
         upload(row("s20-a", "출금", 5000, "T-1"), row("s20-b", "출금", 5000, "T-1"));
         assertThat(tx("s20-a")).startsWith("UNMATCHED/-");
@@ -156,10 +157,22 @@ class BankTest {
     }
 
     @Test
+    @DisplayName("금액을 아직 모르는 외화 지급은 까닭과 함께 차이로 남고, 담당자가 금액을 적은 뒤 다시 돌리면 맞음")
+    void unknownAmount() {
+        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, null, "담당자가 완료로 적어 주세요"));
+        upload(row("s20-a", "출금", 5000, "T-1"));
+        assertThat(tx("s20-a")).startsWith("DIFFERENT/-");
+        assertThat(differences()).containsExactly("AMOUNT_MISMATCH/-/5000");
+        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, 5000L, null));
+        run(() -> service.reconcile(day, day, ADMIN, null));
+        assertThat(tx("s20-a")).isEqualTo("MATCHED/REFUND_TRANSFER/901");
+    }
+
+    @Test
     @DisplayName("대사 둘이 동시에 돌아도 이체 하나는 한 번만 완료")
     void concurrent() throws Exception {
         upload(row("s20-a", "출금", 5000, "T-1"));
-        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, 5000, null));
+        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, 5000L, null));
         CountDownLatch go = new CountDownLatch(1);
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
             List<Future<?>> f = new ArrayList<>();
@@ -211,7 +224,7 @@ class BankTest {
     @Test
     @DisplayName("되돌아온 송금: 금액이 다르면 못 묶음. 묶으면 업무에 한 번 알리고, 새 번호로 다시 보낸 출금이 같은 지급과 맞음")
     void returned() {
-        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, 5000, null));
+        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, 5000L, null));
         upload(row("s20-out", "출금", 5000, "T-1"), row("s20-back", "입금", 5000, null), row("s20-other", "입금", 4999, null));
         code(() -> run(() -> service.pairReturned(id("s20-out"), id("s20-other"))), ErrorCode.SETTLEMENT_STATE);
         run(() -> service.pairReturned(id("s20-out"), id("s20-back")));
@@ -220,7 +233,7 @@ class BankTest {
                 + " WHERE a.MATCH_STATUS_CD = 'RETURNED'", Integer.class)).isEqualTo(2);
         code(() -> run(() -> service.pairReturned(id("s20-out"), id("s20-back"))), ErrorCode.SETTLEMENT_STATE);
         owner.sent.clear();
-        owner.sent.put("T-1-2", new BankTransferOwner.Transfer(901, 5000, null));
+        owner.sent.put("T-1-2", new BankTransferOwner.Transfer(901, 5000L, null));
         upload(row("s20-again", "출금", 5000, "T-1-2"));
         assertThat(tx("s20-again")).isEqualTo("MATCHED/REFUND_TRANSFER/901");
         assertThat(owner.done).containsExactly(901L, 901L);
@@ -229,8 +242,8 @@ class BankTest {
     @Test
     @DisplayName("사람이 구분: 우리가 보낸 이체의 번호가 있으면 기타로 덮지 못함, 입금을 업체 대금으로 못 함. 완료로 적혔는데 통장에 없는 이체는 우리에게만 있는 차이")
     void byHand() {
-        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, 5000, null));
-        owner.unseen = List.of(new BankTransferOwner.Transfer(902, 7000, null));
+        owner.sent.put("T-1", new BankTransferOwner.Transfer(901, 5000L, null));
+        owner.unseen = List.of(new BankTransferOwner.Transfer(902, 7000L, null));
         upload(row("s20-a", "출금", 4000, "T-1"), row("s20-b", "입금", 100, null), row("s20-c", "출금", 100, null));
         assertThat(differences()).contains("ONLY_OURS/7000/-", "AMOUNT_MISMATCH/5000/4000");
         code(() -> run(() -> service.classify(id("s20-a"), "OTHER")), ErrorCode.SETTLEMENT_STATE);
