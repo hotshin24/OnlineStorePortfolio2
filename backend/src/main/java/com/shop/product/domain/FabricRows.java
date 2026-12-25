@@ -110,6 +110,7 @@ public final class FabricRows {
         public String functionalClaimStopReasonCd;
         public Integer rowVer;
         public String fabricCd;
+        public String styleNo;
         public String registeredByNm;
         public String approvedByNm;
     }

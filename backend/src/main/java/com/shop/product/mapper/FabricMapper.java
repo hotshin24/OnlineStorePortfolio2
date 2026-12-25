@@ -49,6 +49,7 @@ public interface FabricMapper {
     int insertClaim(Claim c);
     int updateClaim(Claim c);
     int deleteDraft(@Param("id") long id, @Param("rowVer") int rowVer);
+    List<Claim> findPostedByFabric(@Param("fabricId") long fabricId);
     List<Long> findStylesWithPostedFabric(@Param("fabricId") long fabricId);
     List<Long> findExpired(@Param("today") LocalDate today, @Param("after") long after, @Param("limit") int limit);
     List<Claim> findExpiring(@Param("today") LocalDate today, @Param("until") LocalDate until);

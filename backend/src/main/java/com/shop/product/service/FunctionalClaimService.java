@@ -46,8 +46,8 @@ public class FunctionalClaimService {
         WORDS.put("ANTIBACTERIAL", Pattern.compile("항균|antibacterial", Pattern.CASE_INSENSITIVE));
     }
 
-    /** report는 올린 파일의 경로. 고칠 때 비우면 지금 파일 */
-    public record Input(Integer rowVersion, String type, String text, Integer sort, String target, Long fabricId, String report, String agency, String reportNo, LocalDate issuedOn, String method, String result, LocalDate validUntil) {}
+    /** report는 올린 파일의 경로. 고칠 때 비우면 지금 파일. 새로 적을 때 copyOf(이 상품의 앞 표시 번호)를 주면 그 성적서를 그대로 쓴다 */
+    public record Input(Integer rowVersion, String type, String text, Integer sort, String target, Long fabricId, String report, String agency, String reportNo, LocalDate issuedOn, String method, String result, LocalDate validUntil, Long copyOf) {}
     /** 고객에게 보이는 한 줄 */
     public record PublicClaim(long claimId, String type, String text, String agency, String method, String result, String reportNo, LocalDate issuedOn, LocalDate validUntil) {}
 
@@ -123,7 +123,7 @@ public class FunctionalClaimService {
         x.put("displayStartAt", c.displayStartAt);
         x.put("displayEndAt", c.displayEndAt);
         x.put("stopReason", c.functionalClaimStopReasonCd);
-        // 완제품을 시험한 표시인데 승인한 뒤에 원단이 바뀌었다. 근거가 되는지는 사람이 본다
+        // 완제품을 시험한 표시인데 승인한 뒤에 원단을 처음 적었다. 바뀐 것인지 알 수 없어 사람이 본다 (바뀐 것이면 이미 내려가 있다)
         x.put("reviewNeeded", POSTED.equals(c.functionalClaimStatusCd) && c.fabricId == null && fabrics.stream().anyMatch(f -> f.verifiedAt.isAfter(c.approvedAt)));
         boolean mine = c.registeredByAdminUserId == adminUserId;
         x.put("actions", switch (c.functionalClaimStatusCd) {
@@ -160,10 +160,6 @@ public class FunctionalClaimService {
         return files.save(EvidenceFiles.claim(styleId), file);
     }
 
-    public List<Long> finishedPosted(long styleId) {
-        return mapper.findPosted(styleId, today()).stream().filter(c -> c.fabricId == null).map(c -> c.styleFunctionalClaimId).toList();
-    }
-
     // ---------------------------------------------------------------- 쓰기
 
     @Transactional
@@ -172,6 +168,11 @@ public class FunctionalClaimService {
         lock(styleId);
         Claim c = new Claim();
         c.styleId = styleId;
+        if (in.copyOf() != null) {
+            Claim from = mapper.findClaim(in.copyOf());
+            if (from == null || from.styleId != styleId) throw none();
+            c.testReportFileUrl = from.testReportFileUrl;
+        }
         fill(c, in);
         c.functionalClaimStatusCd = DRAFT;
         c.statusChangedAt = now();
@@ -268,15 +269,19 @@ public class FunctionalClaimService {
 
     // ---------------------------------------------------------------- 근거가 없어져 내림
 
-    /** 원단의 혼용률이 바뀐 트랜잭션에서. 부르는 쪽이 원단 행을 배타로 잡고 있다 */
+    /**
+     * 원단의 혼용률이 바뀐 트랜잭션에서. 부르는 쪽이 원단 행을 배타로 잡고 있다.
+     * 그 원단을 시험한 표시와, 그 원단을 쓰는 상품의 완제품 시험 표시를 함께 내린다: 시험한 물건과 지금의 물건이 같다고 할 근거가 없다 (PC-401 A 사용자 조건)
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public List<Long> stopByFabricChange(long fabricId, long adminUserId) {
         List<Long> stopped = new ArrayList<>();
         for (long styleId : mapper.findStylesWithPostedFabric(fabricId)) {
             DisplayPublisher.Locked l = lock(styleId);
             int before = stopped.size();
+            boolean uses = mapper.findCurrent(styleId).stream().anyMatch(f -> f.fabricId == fabricId);
             for (Claim c : mapper.findClaims(styleId))
-                if (POSTED.equals(c.functionalClaimStatusCd) && c.fabricId != null && c.fabricId == fabricId) {
+                if (POSTED.equals(c.functionalClaimStatusCd) && (c.fabricId == null ? uses : c.fabricId == fabricId)) {
                     stop(c, "FABRIC_CHANGED", "원단의 혼용률이 바뀜", l.at);
                     stopped.add(c.styleFunctionalClaimId);
                 }
@@ -285,15 +290,22 @@ public class FunctionalClaimService {
         return stopped;
     }
 
-    /** 상품이 이제 쓰지 않는 원단을 시험한 표시. 표시 이력은 부르는 쪽이 한 번에 만든다 */
-    public void stopUnusedFabrics(long styleId, DisplayPublisher.Locked l, long adminUserId) {
+    /**
+     * 상품의 원단이 바뀐 뒤: 이제 쓰지 않는 원단을 시험한 표시와 완제품을 시험한 표시를 내린다. 표시 이력은 부르는 쪽이 한 번에 만든다.
+     *
+     * @param changed 쓰던 원단이 달라졌는가. 처음 적은 것이면 false이고 완제품 시험은 내리지 않는다
+     */
+    public List<Long> stopByStyleFabricChange(long styleId, DisplayPublisher.Locked l, boolean changed, long adminUserId) {
+        List<Long> stopped = new ArrayList<>();
         List<StyleFabric> now = mapper.findCurrent(styleId);
         for (Claim c : mapper.findClaims(styleId)) {
-            if (!POSTED.equals(c.functionalClaimStatusCd) || c.fabricId == null) continue;
-            if (now.stream().anyMatch(f -> f.fabricId.equals(c.fabricId) && f.fabricCompositionVer.equals(c.fabricCompositionVer))) continue;
+            if (!POSTED.equals(c.functionalClaimStatusCd)) continue;
+            if (c.fabricId == null ? !changed : now.stream().anyMatch(f -> f.fabricId.equals(c.fabricId) && f.fabricCompositionVer.equals(c.fabricCompositionVer))) continue;
             stop(c, "FABRIC_CHANGED", "상품의 원단이 바뀜", l.at);
             log(adminUserId, c, "원단이 바뀌어 기능성 표시를 내림", null);
+            stopped.add(c.styleFunctionalClaimId);
         }
+        return stopped;
     }
 
     /** 기한이 어제까지였던 성적서 (작업). @return 내렸으면 true */

@@ -63,14 +63,14 @@ public class AdminStyleMaterialController {
         return fabrics.list(styleId);
     }
 
-    /** reviewClaims: 완제품을 시험한 표시라 저절로 내리지 않은 것. 새 원단에도 맞는지 사람이 본다 */
+    /** stoppedClaims: 원단이 달라져 내린 기능성 표시. 다시 보이려면 새로 적어 승인받는다 */
     @PostMapping("/fabrics/verify")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
     public Map<String, Object> verifyFabrics(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @RequestBody StyleFabricService.VerifyInput b) {
         scope(p, styleId);
-        List<Long> review = fabrics.verify(styleId, b, p.adminUserId());
+        List<Long> stopped = fabrics.verify(styleId, b, p.adminUserId());
         Map<String, Object> x = fabrics.list(styleId);
-        x.put("reviewClaims", review);
+        x.put("stoppedClaims", stopped);
         return x;
     }
 
