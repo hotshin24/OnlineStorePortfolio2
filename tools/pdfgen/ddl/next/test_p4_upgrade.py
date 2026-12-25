@@ -82,10 +82,12 @@ def upgrade(m, db, fs):
             else: bad(f'{name}: 멈추는 시험에 쓸 값이 테스트 행에 없음')
             # 값을 비운다. 비우면 CHECK에 걸리는 행은 지운다 (그 행은 뒤 표가 있어야만 생기는 행이다)
             gone = 0
-            for t, c in g:
-                _o, e = m.run(f'SET FOREIGN_KEY_CHECKS = 0; UPDATE {t} SET {c} = NULL WHERE {c} IS NOT NULL;', db=db)
-                if e: o, e2 = m.run(f'SET FOREIGN_KEY_CHECKS = 0; DELETE FROM {t} WHERE {c} IS NOT NULL; SELECT ROW_COUNT();', db=db); gone += int(o or 0); e2 and bad(f'{t}.{c}를 비우지 못함: {e2[0]}')
+            for t, c in g:   # IGNORE: CHECK에 걸리는 행만 건너뛰고 나머지는 비운다. 남은 행만 지운다
+                o, e = m.run(f'SET FOREIGN_KEY_CHECKS = 0; UPDATE IGNORE {t} SET {c} = NULL WHERE {c} IS NOT NULL; DELETE FROM {t} WHERE {c} IS NOT NULL; SELECT ROW_COUNT();', db=db)
+                if e: bad(f'{t}.{c}를 비우지 못함: {e[0]}')
+                gone += int(o or 0)
             print(f'     값을 비움, 비울 수 없어 지운 행 {gone}개'); base = prints(m, db, have)
+            print('     고칠 앞 표에 남은 행:', ', '.join(f'{t} {base[t][0]}' for t in sorted(set(re.findall(r'^ALTER TABLE (\w+)', s, re.M)) & set(base))))
         t0 = time.time(); _o, e = m.run(s, db=db)
         if e: return bad(f'{name}: {e[0]}')
         print(f'   ○ {name}: 오류 0, {time.time() - t0:.1f}초')
