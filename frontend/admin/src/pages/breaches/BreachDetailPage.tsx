@@ -15,9 +15,6 @@ import form from "../../components/ui/Form.module.css";
 
 type Open = "" | "target" | "send" | "step" | "content" | "assign" | "CONFIRMED" | "NOT_LEAKED";
 
-/** 서버 시각 + 72시간 ("2026-12-28T10:00:00") */
-const plus72 = (at: string) => new Date(Date.parse(`${at.slice(0, 19)}Z`) + 72 * 3_600_000).toISOString().slice(0, 19);
-
 /** 서버 시각(한국)까지 남은 시간. 지났는지는 서버의 판단을 쓴다 */
 const hoursLeft = (at: string) => Math.max(0, Math.floor((Date.parse(`${at.slice(0, 19)}+09:00`) - Date.now()) / 3_600_000));
 
@@ -53,7 +50,9 @@ export function BreachDetailPage() {
         <SectionCard title="상태와 기한" tools={write ? <button type="button" className={styles.toolSmall} onClick={() => setOpen("assign")}>담당자 바꾸기</button> : undefined}>
           <dl className={table.dl}>
             <dt>처음 안 때</dt><dd>{dt(d.detectedAt)}</dd>
-            <dt>유출을 확정한 때</dt><dd>{d.confirmedAt ? dt(d.confirmedAt) : "-"}</dd>
+            <dt>유출을 의심한 때</dt><dd>{d.suspectedAt ? dt(d.suspectedAt) : "-"}</dd>
+            <dt>유출을 확정한 때</dt><dd>{d.confirmedAt ? dt(d.confirmedAt) : d.leakStatus === "CONFIRMED" ? "기록 없음" : "-"}</dd>
+            <dt>추가로 확인한 때</dt><dd>{d.lastFoundAt ? dt(d.lastFoundAt) : "-"}</dd>
             <dt>담당자</dt><dd>{d.responsibleAdminNm ?? d.responsibleAdminUserId ?? "-"}</dd>
           </dl>
           <Dues d={d} />
@@ -121,14 +120,12 @@ export function BreachDetailPage() {
       {open === "step" && <StepDialog incidentNo={d.incidentNo} onClose={close} onDone={done} />}
       {open === "content" && <ContentDialog d={d} onClose={close} onDone={done} />}
       {open === "assign" && <AssignDialog d={d} onClose={close} onDone={done} />}
-      {(open === "CONFIRMED" || open === "NOT_LEAKED") && <StatusDialog incidentNo={d.incidentNo} to={open} onClose={close} onDone={done} />}
+      {(open === "CONFIRMED" || open === "NOT_LEAKED") && <StatusDialog d={d} to={open} onClose={close} onDone={done} />}
     </>
   );
 }
 
 function Dues({ d }: { d: BreachDetail }) {
-  // 확정한 때부터 세는 기한이면, 처음 안 때부터 세는 더 이른 해석도 함께 보인다 [확인 필요: 법무]
-  const first = plus72(d.detectedAt), later = d.dues.find((x) => x.kind === "CONFIRMED" && !x.sentAt && x.dueAt.slice(0, 19) > first);
   return (
     <>
       <div className={`${table.wrap} ${styles.gapTop}`} role="group" aria-label="통지 기한" tabIndex={0}>
@@ -140,7 +137,7 @@ function Dues({ d }: { d: BreachDetail }) {
           </tbody>
         </table>
       </div>
-      {later && <p className={form.notice} role="note">확정 통지의 가장 이른 기한은 {shortDateTime(first)}입니다(처음 안 때부터 72시간). 표의 기한은 유출을 확정한 때부터 센 것입니다. 되도록 이른 쪽을 지켜 주세요.</p>}
+      <p className={form.small}>기한은 모두 처음 안 때부터 72시간입니다. 유출을 확정했다고 다시 세지 않습니다.</p>
       <p className={form.small}>기관 신고는 1천 명 이상, 민감정보나 고유식별정보, 외부의 불법 접근일 때 72시간 안에 합니다. 신고한 뒤 단계로 남깁니다.</p>
     </>
   );

@@ -105,7 +105,7 @@ class AdminPiiBreachTest {
         Login md = login("md.kim", 7);
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
         mvc.perform(md.with(get("/api/admin/pii-breaches"))).andExpect(status().isForbidden());
-        String body = "{\"detectedAt\": \"" + today + "T00:00:00\", \"leakStatus\": \"CONFIRMED\", \"title\": \"회원 명단 파일 외부 유출\", \"content\": {\"leakedItems\": \"이름, 휴대폰 번호\","
+        String body = "{\"detectedAt\": \"" + today + "T00:00:00\", \"judgedAt\": \"" + today + "T00:00:00\", \"leakStatus\": \"CONFIRMED\", \"title\": \"회원 명단 파일 외부 유출\", \"content\": {\"leakedItems\": \"이름, 휴대폰 번호\","
                 + " \"leakedAtDesc\": \"" + today + " 10시경\", \"causeDesc\": \"내려받은 명단 파일을 메일로 잘못 보냄\", \"measuresDesc\": \"받은 사람에게 삭제 요청·확인\","
                 + " \"selfProtectionDesc\": \"사칭 문자의 링크를 누르지 않기\", \"rightsDesc\": \"손해배상 청구와 분쟁조정 신청\","
                 + " \"remedyDesc\": \"고객센터로 피해 신고 접수\", \"contactDesc\": \"개인정보 보호 담당 02-0000-0000\"}}";

@@ -7,12 +7,12 @@ const NO = "PIB20261225-01", ALL = ["SYS_PII_BREACH:READ", "SYS_PII_BREACH:WRITE
 const step = (id: number, name: string, ref: object, by = 3) => ({ adminActionLogId: id, loggedAt: "2026-12-25T10:00:00", adminUserId: by, adminNm: by === 1 ? "시험" : "담당", step: name, referenceJson: JSON.stringify({ incidentNo: NO, step: name, ...ref }) });
 const content = { leakedItems: "이름, 휴대폰", leakedAtDesc: "10시경", causeDesc: "낯선 접속", selfProtectionDesc: "비밀번호 바꾸기", measuresDesc: "접속 차단", remedyDesc: "신고 접수", contactDesc: "02-0000-0000" };
 const suspected = {
-  incidentNo: NO, leakStatus: "SUSPECTED", detectedAt: "2026-12-25T09:00:00", confirmedAt: null, responsibleAdminUserId: 3, responsibleAdminNm: "담당", content, missingItems: { SUSPECTED: [] }, allowedKinds: ["SUSPECTED"], pending: null,
+  incidentNo: NO, leakStatus: "SUSPECTED", detectedAt: "2026-12-25T09:00:00", suspectedAt: "2026-12-25T09:30:00", confirmedAt: null, lastFoundAt: null, responsibleAdminUserId: 3, responsibleAdminNm: "담당", content, missingItems: { SUSPECTED: [] }, allowedKinds: ["SUSPECTED"], pending: null,
   dues: [{ kind: "SUSPECTED", dueAt: "2099-12-28T09:00:00", sentAt: null, overdue: false }], reportDueAt: null, reportedAt: null, notices: [], awaitingResultCnt: 0, closed: false, steps: [step(1, "DETECTED", { leakStatus: "SUSPECTED", title: "낯선 접속" })],
 };
 const confirmed = {
-  ...suspected, leakStatus: "CONFIRMED", confirmedAt: "2026-12-29T10:00:00", missingItems: { CONFIRMED: ["손해배상·분쟁조정 등 권리와 행사 방법"] }, allowedKinds: ["CONFIRMED", "ADDITIONAL", "NOT_LEAKED"], awaitingResultCnt: 2,
-  dues: [{ kind: "SUSPECTED", dueAt: "2026-12-28T09:00:00", sentAt: "2026-12-26T09:00:00", overdue: false }, { kind: "CONFIRMED", dueAt: "2099-01-01T10:00:00", sentAt: null, overdue: false }], reportDueAt: "2020-01-01T10:00:00",
+  ...suspected, leakStatus: "CONFIRMED", confirmedAt: "2026-12-26T10:00:00", missingItems: { CONFIRMED: ["손해배상·분쟁조정 등 권리와 행사 방법"] }, allowedKinds: ["CONFIRMED", "ADDITIONAL", "NOT_LEAKED"], awaitingResultCnt: 2,
+  dues: [{ kind: "SUSPECTED", dueAt: "2026-12-28T09:00:00", sentAt: "2026-12-26T09:00:00", overdue: false }, { kind: "CONFIRMED", dueAt: "2099-12-28T09:00:00", sentAt: null, overdue: false }], reportDueAt: "2020-01-01T10:00:00",
   notices: [{ noticeSn: 1, kind: "SUSPECTED", sentAt: "2026-12-26T09:00:00", sentBy: 1, requestedCnt: 5, deliveredCnt: 3, waitingCnt: 1, failedCnt: 1 }],
   pending: { noticeRequestLogId: 9, kind: "CONFIRMED", targetCnt: 3, unreachableCnt: 1, requestedBy: 3, usable: true },
   steps: [...suspected.steps, step(9, "NOTICE_REQUESTED", { noticeKind: "CONFIRMED", targetCnt: 3, alreadyNotifiedCnt: 1, unknownMemberNos: ["M0000000000"] })],
@@ -51,16 +51,18 @@ test("등록: 의심은 권리 칸 없이도 등록되고, 확정은 권리 칸�
   const body = JSON.parse(sent[0].body);
   expect(body).toMatchObject({ leakStatus: "CONFIRMED", title: "시험 사고", responsibleAdminUserId: 1 });
   expect(body.content.rightsDesc).toContain("분쟁조정위원회");
-  expect(body.detectedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  for (const t of [body.detectedAt, body.judgedAt]) expect(t).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 });
 
-test("상세: 기한과 가장 이른 기한, 빠진 항목, 결과 수, 아직 답을 받지 못한 회원을 보이고 상태를 바꾼다", async ({ page }) => {
+test("상세: 시각 넷과 기한, 빠진 항목, 결과 수, 아직 답을 받지 못한 회원을 보이고 상태를 바꾼다", async ({ page }) => {
   await open(page, confirmed);
   const dues = page.getByRole("group", { name: "통지 기한" });
   await expect(dues.getByRole("row", { name: /의심 통지/ })).toContainText("✓ 함");
   await expect(dues.getByRole("row", { name: /확정 통지/ })).toContainText("남음");
   await expect(dues.getByRole("row", { name: /기관 신고/ })).toContainText("기한 지남");
-  await expect(page.getByText("확정 통지의 가장 이른 기한은")).toContainText("12-28 09:00");
+  await expect(page.getByText("유출을 확정했다고 다시 세지 않습니다.")).toBeVisible();
+  const times = page.locator("dl").first();
+  for (const t of ["2026-12-25 09:00", "2026-12-25 09:30", "2026-12-26 10:00"]) await expect(times).toContainText(t);
   await expect(page.getByText("확정 통지에 빠진 항목: 손해배상·분쟁조정 등 권리와 행사 방법.")).toBeVisible();
   await expect(page.getByText("결과를 아직 받지 못한 회원이 2명")).toBeVisible();
   await expect(page.getByText("없는 회원번호")).toBeVisible();
@@ -72,7 +74,7 @@ test("상세: 기한과 가장 이른 기한, 빠진 항목, 결과 수, 아직 
   await d.getByRole("textbox", { name: /판단 근거/ }).fill("시험 접속");
   await d.getByRole("button", { name: "유출 아님으로 확인" }).click();
   await expect.poll(() => sent.at(-1)?.url).toContain("/status");
-  expect(JSON.parse(sent.at(-1)!.body)).toEqual({ leakStatus: "NOT_LEAKED", memo: "시험 접속" });
+  expect(JSON.parse(sent.at(-1)!.body)).toEqual({ leakStatus: "NOT_LEAKED", judgedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/), memo: "시험 접속" });
 });
 
 test("유출 아님: 확정된 사고에서는 확정 통지를 모두 보냈다고 밝혀야 올릴 수 있다", async ({ page }) => {

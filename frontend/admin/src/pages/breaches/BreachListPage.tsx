@@ -24,7 +24,7 @@ export function BreachListPage() {
         <h1 className={styles.title}>개인정보 유출 대응</h1>
         {can(me, "SYS_PII_BREACH", "WRITE") && <div className={styles.buttons}><button type="button" className={styles.toolSmall} onClick={() => setOpen(true)}>사고 등록</button></div>}
       </div>
-      <p className={form.small}>유출이 의심되면 안 때부터 72시간 안에 의심 통지를, 확정되면 72시간 안에 확정 통지를 보냅니다. 통지 대상을 올리면 올리지 않은 다른 최고 관리자가 확인하고 보냅니다. 단계마다 작업 로그가 남고 고치거나 지울 수 없습니다.</p>
+      <p className={form.small}>의심 통지와 확정 통지는 모두 처음 안 때부터 72시간 안에 보냅니다. 통지 대상을 올리면 올리지 않은 다른 최고 관리자가 확인하고 보냅니다. 단계마다 작업 로그가 남고 고치거나 지울 수 없습니다.</p>
       {q.isError && <p className={form.alert} role="alert">{errorText(q.error)}</p>}
       {!q.data && !q.isError && <Loading />}
       <div className={table.wrap} role="group" aria-label="유출 사고" tabIndex={0}>

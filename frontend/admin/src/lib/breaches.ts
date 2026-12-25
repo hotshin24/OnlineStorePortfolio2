@@ -7,13 +7,13 @@ export type Row = Record<string, unknown>;
 export type LeakStatus = "SUSPECTED" | "CONFIRMED" | "NOT_LEAKED";
 export type NoticeKind = "SUSPECTED" | "CONFIRMED" | "ADDITIONAL" | "NOT_LEAKED";
 export type Content = { leakedItems: string; leakedAtDesc: string; causeDesc: string; selfProtectionDesc: string; measuresDesc: string; remedyDesc: string; rightsDesc: string; contactDesc: string };
-export type Incident = { detectedAt: string; leakStatus: LeakStatus; title: string; responsibleAdminUserId: number | null; content: Partial<Content> };
+export type Incident = { detectedAt: string; judgedAt: string; leakStatus: LeakStatus; title: string; responsibleAdminUserId: number | null; content: Partial<Content> };
 export type BreachStep = { adminActionLogId: number; loggedAt: string; adminUserId: number; adminNm: string | null; step: string; ref: Row };
 export type Due = { kind: NoticeKind; dueAt: string; sentAt: string | null; overdue: boolean };
 export type Notice = { noticeSn: number; kind: NoticeKind; sentAt: string; sentBy: number; requestedCnt: number; deliveredCnt: number; waitingCnt: number; failedCnt: number };
 export type Pending = { noticeRequestLogId: number; kind: NoticeKind; targetCnt: number; unreachableCnt: number; requestedBy: number; usable: boolean };
 export type BreachDetail = {
-  incidentNo: string; leakStatus: LeakStatus; detectedAt: string; confirmedAt: string | null; responsibleAdminUserId: number | null; responsibleAdminNm: string | null;
+  incidentNo: string; leakStatus: LeakStatus; detectedAt: string; suspectedAt: string | null; confirmedAt: string | null; lastFoundAt: string | null; responsibleAdminUserId: number | null; responsibleAdminNm: string | null;
   content: Partial<Content>; missingItems: Partial<Record<NoticeKind, string[]>>; allowedKinds: NoticeKind[]; pending: Pending | null; dues: Due[];
   reportDueAt: string | null; reportedAt: string | null; notices: Notice[]; awaitingResultCnt: number; closed: boolean; steps: BreachStep[];
 };
@@ -48,17 +48,18 @@ export async function fetchBreach(no: string): Promise<BreachDetail> {
 export const fetchResponsibleAdmins = () => adminCall<{ responsibleAdmins: { adminUserId: number; adminNm: string }[] }>("/api/admin/pii-breaches/options");
 const at = (no: string, tail: string) => `/api/admin/pii-breaches/${encodeURIComponent(no)}/${tail}`;
 export const updateContent = (no: string, c: Partial<Content>) => adminCall(at(no, "content"), { method: "PUT", body: JSON.stringify(c) });
-export const changeStatus = (no: string, leakStatus: LeakStatus, memo: string) => adminCall(at(no, "status"), { method: "POST", body: JSON.stringify({ leakStatus, memo }) });
+export const changeStatus = (no: string, leakStatus: LeakStatus, judgedAt: string, memo: string) => adminCall(at(no, "status"), { method: "POST", body: JSON.stringify({ leakStatus, judgedAt, memo }) });
 export const assignResponsible = (no: string, responsibleAdminUserId: number) => adminCall(at(no, "responsible"), { method: "PUT", body: JSON.stringify({ responsibleAdminUserId }) });
 export const registerBreach = (i: Incident) => adminCall<{ incidentNo: string }>("/api/admin/pii-breaches", { method: "POST", body: JSON.stringify(i) });
 export const downloadTargetTemplate = () => adminDownload("/api/admin/pii-breaches/target-template");
 
-export type NoticeRequest = { kind: NoticeKind; file: File | null; accessLogIds: number[]; includeSuspected: boolean; noticeDesc: string; allConfirmedSent: boolean };
+export type NoticeRequest = { kind: NoticeKind; file: File | null; accessLogIds: number[]; includeSuspected: boolean; noticeDesc: string; foundAt: string | null; allConfirmedSent: boolean };
 export function requestNotice(no: string, r: NoticeRequest) {
   const fd = new FormData();
   if (r.file) fd.append("file", r.file);
   const q = new URLSearchParams({ kind: r.kind, includeSuspected: String(r.includeSuspected), allConfirmedSent: String(r.allConfirmedSent) });
   if (r.noticeDesc.trim()) fd.append("noticeDesc", r.noticeDesc.trim());
+  if (r.foundAt) q.set("foundAt", r.foundAt);
   r.accessLogIds.forEach((id) => q.append("downloadAccessLogIds", String(id)));
   return adminCall<{ targetCnt: number; alreadyNotifiedCnt: number; unreachableCnt: number; unknownMemberNos: string[] }>(`${at(no, "notice-requests")}?${q}`, { method: "POST", body: fd });
 }

@@ -69,7 +69,7 @@ class PiiBreachNoticeTest {
         assertThat(again.targetCnt()).isEqualTo(1);
         assertThat(again.alreadyNotifiedCnt()).isEqualTo(1);
 
-        breaches.changeStatus(3, no, "CONFIRMED", "접속 기록에서 내려받은 것을 확인", IP);
+        breaches.changeStatus(3, no, "CONFIRMED", now(), "접속 기록에서 내려받은 것을 확인", IP);
         assertThat(breaches.detail(no).pending().usable()).isFalse();   // 상태가 바뀌면 올려 둔 의심 대상은 쓸 수 없다
         conflict(() -> send(no, again), "다시 올려");
         conflict(() -> request(no, "SUSPECTED", null, M3), "보낼 수 없습니다");
@@ -99,14 +99,14 @@ class PiiBreachNoticeTest {
     void includeSuspectedAndNotLeaked() {
         String a = register("SUSPECTED", FULL, now().minusHours(1));
         send(a, request(a, "SUSPECTED", null, M1, M2));
-        breaches.changeStatus(3, a, "CONFIRMED", "확인", IP);
-        send(a, breaches.request(3, a, new NoticeRequest("CONFIRMED", excel(M3), null, true, null, false), IP));
+        breaches.changeStatus(3, a, "CONFIRMED", now(), "확인", IP);
+        send(a, breaches.request(3, a, new NoticeRequest("CONFIRMED", excel(M3), null, true, null, null, false), IP));
         assertThat(sentTo("SYS_PII_BREACH_NOTICE:" + a + ":")).containsExactly(1L, 2L, 3L);
 
         String b = register("SUSPECTED", NO_RIGHTS, now().minusHours(1));
         send(b, request(b, "SUSPECTED", null, M2));
-        breaches.changeStatus(3, b, "NOT_LEAKED", "시험 접속으로 확인", IP);
-        conflict(() -> breaches.changeStatus(3, b, "CONFIRMED", "다시", IP), "유출 의심인 사고만");
+        breaches.changeStatus(3, b, "NOT_LEAKED", now(), "시험 접속으로 확인", IP);
+        conflict(() -> breaches.changeStatus(3, b, "CONFIRMED", now(), "다시", IP), "유출 의심인 사고만");
         conflict(() -> request(b, "CONFIRMED", null, M1), "보낼 수 없습니다");
         send(b, request(b, "NOT_LEAKED", "시험 접속으로 확인"));
         assertThat(sentTo("SYS_PII_BREACH_NOT_LEAKED:" + b + ":")).containsExactly(2L);
@@ -125,6 +125,7 @@ class PiiBreachNoticeTest {
             old(no, 3, "2026-11-01 11:00:00", "{\"incidentNo\":\"" + no + "\",\"step\":\"NOTICE_REQUESTED\",\"downloadAccessLogIds\":[],\"unknownMemberNos\":[],\"targetMemberIds\":[1]}");
             PiiBreachService.Detail d = breaches.detail(no);
             assertThat(d.leakStatus()).isEqualTo("CONFIRMED");
+            assertThat(d.confirmedAt()).isNull();   // 남기지 않은 시각을 처음 안 때로 채우지 않는다
             assertThat(d.missingItems().get("CONFIRMED")).containsExactly("고객이 피해를 줄이는 방법", "손해배상·분쟁조정 등 권리와 행사 방법");
             conflict(() -> breaches.send(1, no, d.pending().noticeRequestLogId(), 1, IP), "고객이 피해를 줄이는 방법");
             conflict(() -> request(no, "CONFIRMED", null, M2), "권리와 행사 방법");
@@ -141,7 +142,7 @@ class PiiBreachNoticeTest {
     }
 
     @Test
-    @DisplayName("72시간: 1분 전이면 그대로 보내고 1분 지나면 늦은 까닭을 남겨야 보낸다. 의심 통지 없이 확정하면 처음 안 때부터 센다")
+    @DisplayName("72시간: 1분 전이면 그대로 보내고 1분 지나면 늦은 까닭을 남겨야 보낸다. 의심 통지를 보냈든 안 보냈든 확정해도 처음 안 때부터 센다")
     void deadline() {
         String in = register("CONFIRMED", FULL, now().minusHours(72).plusMinutes(1));
         assertThat(due(in, "CONFIRMED").overdue()).isFalse();
@@ -156,20 +157,41 @@ class PiiBreachNoticeTest {
 
         String twice = register("SUSPECTED", FULL, now().minusHours(80));
         breaches.step(3, twice, "DELAY_REASON", "의심 통지가 늦은 까닭", IP);
-        breaches.changeStatus(3, twice, "CONFIRMED", "확인", IP);
+        breaches.changeStatus(3, twice, "CONFIRMED", now(), "확인", IP);
         Requested tr = request(twice, "CONFIRMED", null, M1);
         conflict(() -> send(twice, tr), "늦은 까닭");   // 의심 때 적은 까닭은 확정 통지에 쓰이지 않는다
 
         LocalDateTime known = now().minusHours(50);
         String s = register("SUSPECTED", FULL, known);
-        breaches.changeStatus(3, s, "CONFIRMED", "확인", IP);
+        breaches.changeStatus(3, s, "CONFIRMED", now(), "확인", IP);
         assertThat(due(s, "CONFIRMED").dueAt()).isEqualTo(known.withNano(0).plusHours(72));
+        // 의심 통지를 보낸 뒤에 확정해도 다시 세지 않는다 (사용자 지시 12-25 11:54)
         String t = register("SUSPECTED", FULL, known);
         send(t, request(t, "SUSPECTED", null, M1));
-        breaches.changeStatus(3, t, "CONFIRMED", "확인", IP);
-        assertThat(due(t, "CONFIRMED").dueAt()).isAfter(now().plusHours(71));
+        breaches.changeStatus(3, t, "CONFIRMED", now(), "확인", IP);
+        assertThat(due(t, "CONFIRMED").dueAt()).isEqualTo(known.withNano(0).plusHours(72));
+        assertThat(breaches.detail(t).reportDueAt()).isEqualTo(known.withNano(0).plusHours(72));
         assertThat(breaches.list()).filteredOn(x -> t.equals(x.get("incidentNo"))).singleElement()
                 .satisfies(x -> assertThat(x.get("nextDueAt")).isEqualTo(due(t, "CONFIRMED").dueAt()));
+    }
+
+    @Test
+    @DisplayName("시각 넷을 따로 남긴다: 처음 안 때, 의심한 때, 확정한 때, 추가로 확인한 때. 순서가 틀리거나 앞날이거나 비면 거절하고, 의심 없이 확정하면 의심한 때는 비운다")
+    void fourTimes() {
+        LocalDateTime known = now().minusHours(10).withNano(0), sus = known.plusHours(2), conf = known.plusHours(5), found = known.plusHours(8);
+        invalid(() -> breaches.register(3, new Incident(known, "SUSPECTED", null, "시험", null, FULL), IP), "의심한 때");
+        invalid(() -> breaches.register(3, new Incident(known, "SUSPECTED", known.minusMinutes(1), "시험", null, FULL), IP), "의심한 때");
+        String no = breaches.register(3, new Incident(known, "SUSPECTED", sus, "시험", null, FULL), IP).incidentNo();
+        invalid(() -> breaches.changeStatus(3, no, "CONFIRMED", sus.minusMinutes(1), "확인", IP), "확정한 때");
+        invalid(() -> breaches.changeStatus(3, no, "CONFIRMED", now().plusMinutes(5), "확인", IP), "확정한 때");
+        breaches.changeStatus(3, no, "CONFIRMED", conf, "확인", IP);
+        send(no, request(no, "CONFIRMED", null, M1));
+        invalid(() -> breaches.request(3, no, new NoticeRequest("ADDITIONAL", null, null, false, "더 확인함", null, false), IP), "추가로 확인한 때");
+        breaches.request(3, no, new NoticeRequest("ADDITIONAL", null, null, false, "더 확인함", found, false), IP);
+        PiiBreachService.Detail d = breaches.detail(no);
+        assertThat(List.of(d.detectedAt(), d.suspectedAt(), d.confirmedAt(), d.lastFoundAt())).containsExactly(known, sus, conf, found);
+        assertThat(d.dues()).allSatisfy(x -> assertThat(x.dueAt()).isEqualTo(known.plusHours(72)));
+        assertThat(breaches.detail(register("CONFIRMED", FULL, known)).suspectedAt()).isNull();
     }
 
     @Test
@@ -204,7 +226,7 @@ class PiiBreachNoticeTest {
             String no = register("SUSPECTED", NO_RIGHTS, now());
             breaches.updateContent(3, no, with("이름, 주소", "비밀번호 바꾸기"), IP);
             breaches.assign(3, no, 1, IP);
-            breaches.changeStatus(3, no, "CONFIRMED", "확인", IP);
+            breaches.changeStatus(3, no, "CONFIRMED", now(), "확인", IP);
             send(no, request(no, "CONFIRMED", null, M1));
             assertThat(maxLogCount(before)).isEqualTo(6);
             assertThat(sentTo("SYS_PII_BREACH_NOTICE:" + no + ":")).hasSize(1);
@@ -260,10 +282,10 @@ class PiiBreachNoticeTest {
     @DisplayName("올린 사람은 네 종류 모두 보낼 수 없고, 담당자는 권한 있는 관리자만, 탈퇴한 회원은 연락할 수 없는 사람으로 센다")
     void rules() {
         String no = register("CONFIRMED", FULL, now());
-        Requested mine = breaches.request(1, no, new NoticeRequest("CONFIRMED", excel(M1), null, false, null, false), IP);
+        Requested mine = breaches.request(1, no, new NoticeRequest("CONFIRMED", excel(M1), null, false, null, null, false), IP);
         assertThatThrownBy(() -> breaches.send(1, no, mine.adminActionLogId(), 1, IP)).hasMessageContaining("올린 관리자는 보낼 수 없습니다");
         send(no, request(no, "CONFIRMED", null, M1));
-        Requested add = breaches.request(1, no, new NoticeRequest("ADDITIONAL", null, null, false, "더 확인함", false), IP);
+        Requested add = breaches.request(1, no, new NoticeRequest("ADDITIONAL", null, null, false, "더 확인함", now(), false), IP);
         assertThatThrownBy(() -> breaches.send(1, no, add.adminActionLogId(), 1, IP)).hasMessageContaining("올린 관리자는 보낼 수 없습니다");
         invalid(() -> breaches.assign(3, no, 9, IP), "권한이 있는");
         breaches.assign(3, no, 1, IP);
@@ -279,9 +301,9 @@ class PiiBreachNoticeTest {
     void notLeakedNeedsAllConfirmedSent() {
         String no = register("SUSPECTED", FULL, now().minusHours(1));
         send(no, request(no, "SUSPECTED", null, M1, M2, M3));
-        breaches.changeStatus(3, no, "CONFIRMED", "확인", IP);
+        breaches.changeStatus(3, no, "CONFIRMED", now(), "확인", IP);
         send(no, request(no, "CONFIRMED", null, M1));
-        NoticeRequest silent = new NoticeRequest("NOT_LEAKED", null, null, false, "자료에 없음", false);
+        NoticeRequest silent = new NoticeRequest("NOT_LEAKED", null, null, false, "자료에 없음", null, false);
         conflict(() -> breaches.request(3, no, silent, IP), "받지 않은 2명");
         request(no, "CONFIRMED", null, M2);   // 올렸으나 아직 보내지 않음
         Requested early = request(no, "NOT_LEAKED", "자료에 없음");   // 모두 보냈다고 잘못 밝혀도 올라간 2번은 서버가 뺀다
@@ -295,7 +317,7 @@ class PiiBreachNoticeTest {
 
         String all = register("SUSPECTED", FULL, now().minusHours(1));
         send(all, request(all, "SUSPECTED", null, M1, M2));
-        breaches.changeStatus(3, all, "CONFIRMED", "확인", IP);
+        breaches.changeStatus(3, all, "CONFIRMED", now(), "확인", IP);
         send(all, request(all, "CONFIRMED", null, M1));
         request(all, "CONFIRMED", null, M2);
         conflict(() -> request(all, "NOT_LEAKED", "자료에 없음"), "확정 통지를 먼저");
@@ -336,11 +358,11 @@ class PiiBreachNoticeTest {
     // ----------------------------------------------------------------
 
     private String register(String status, Content c, LocalDateTime detectedAt) {
-        return breaches.register(3, new Incident(detectedAt, status, "시험 사고", null, c), IP).incidentNo();
+        return breaches.register(3, new Incident(detectedAt, status, detectedAt, "시험 사고", null, c), IP).incidentNo();
     }
 
     private Requested request(String no, String kind, String desc, String... memberNos) {
-        return breaches.request(3, no, new NoticeRequest(kind, memberNos.length == 0 ? null : excel(memberNos), null, false, desc, true), IP);
+        return breaches.request(3, no, new NoticeRequest(kind, memberNos.length == 0 ? null : excel(memberNos), null, false, desc, "ADDITIONAL".equals(kind) ? now() : null, true), IP);
     }
 
     private void send(String no, Requested r) {

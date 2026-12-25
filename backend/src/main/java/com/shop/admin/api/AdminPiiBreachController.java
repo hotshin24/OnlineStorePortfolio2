@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import java.time.LocalDateTime;
+import org.springframework.format.annotation.DateTimeFormat;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.common.excel.ExcelForm;
@@ -30,7 +32,7 @@ public class AdminPiiBreachController {
 
     public record SendBody(long noticeRequestLogId, int targetCnt) {}
 
-    public record StatusBody(String leakStatus, String memo) {}
+    public record StatusBody(String leakStatus, LocalDateTime judgedAt, String memo) {}
 
     public record ResponsibleBody(long responsibleAdminUserId) {}
 
@@ -84,7 +86,7 @@ public class AdminPiiBreachController {
     @PostMapping("/{incidentNo}/status")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> status(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String incidentNo, @RequestBody StatusBody b) {
-        return Map.of("adminActionLogId", breaches.changeStatus(p.adminUserId(), incidentNo, b.leakStatus(), b.memo(), req.getRemoteAddr()));
+        return Map.of("adminActionLogId", breaches.changeStatus(p.adminUserId(), incidentNo, b.leakStatus(), b.judgedAt(), b.memo(), req.getRemoteAddr()));
     }
 
     /** 담당자 바꾸기 */
@@ -105,12 +107,13 @@ public class AdminPiiBreachController {
                                                               @RequestParam(value = "includeSuspected", defaultValue = "false") boolean includeSuspected,
                                                               @RequestParam(value = "allConfirmedSent", defaultValue = "false") boolean allConfirmedSent,
                                                               @RequestParam(value = "noticeDesc", required = false) String noticeDesc,
+                                                              @RequestParam(value = "foundAt", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime foundAt,
                                                               @RequestPart(value = "file", required = false) MultipartFile file,
                                                               @RequestParam(value = "downloadAccessLogIds", required = false) List<Long> downloadAccessLogIds)
             throws IOException {
         byte[] body = file == null ? null : file.getBytes();
         return ResponseEntity.status(HttpStatus.CREATED).body(breaches.request(p.adminUserId(), incidentNo,
-                new PiiBreachService.NoticeRequest(kind, body, downloadAccessLogIds, includeSuspected, noticeDesc, allConfirmedSent), req.getRemoteAddr()));
+                new PiiBreachService.NoticeRequest(kind, body, downloadAccessLogIds, includeSuspected, noticeDesc, foundAt, allConfirmedSent), req.getRemoteAddr()));
     }
 
     @PostMapping("/{incidentNo}/send")

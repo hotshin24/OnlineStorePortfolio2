@@ -41,8 +41,10 @@ import java.util.regex.Pattern;
  *   <li>통지 넷: 의심(법 34조 2항, 영 39조의2 2항), 확정(법 34조 1항), 추가(영 39조 2항, 확정 통지를 받은 사람에게 더 확인된 내용),
  *       유출 아님(영 39조의3 3항, 의심 통지를 받고 확정 통지를 받지 않은 사람). 뒤의 둘은 대상을 서버가 정한다.
  *       통지마다 법이 정한 항목이 하나라도 비었거나 문구에 그 항목이 빠졌으면 보내지 않는다.</li>
- *   <li>기한: 의심은 안 때부터, 확정은 확정한 때부터 72시간 (영 39조 1항, 39조의3 1항). 유출 아님은 즉시.
- *       의심 통지를 보내기 전에 확정하면 확정 통지가 의심 통지를 갈음하므로 기한은 처음 안 때부터 그대로다 (영 39조의3 2항) [확인 필요: 법무].
+ *   <li>시각 넷을 따로 남긴다: 처음 안 때 detectedAt, 의심한 때 suspectedAt, 확정한 때 confirmedAt, 추가로 확인한 때 foundAt.
+ *       기록한 때(작업 로그의 시각)와 다를 수 있어 담당자가 적는다. 적지 않은 예전 기록은 비워 두고 다른 시각으로 채우지 않는다.</li>
+ *   <li>기한: 의심 통지, 확정 통지, 기관 신고 모두 처음 안 때부터 72시간. 확정했다고 다시 세지 않는다
+ *       (사용자 지시 2026-12-25 11:54: 확정 시점부터 다시 세는 정책은 정하지 않음, 법 재대조 중). 유출 아님은 즉시.
  *       기한이 지나면 늦은 까닭을 남긴 뒤에 보낸다.</li>
  *   <li>통지 대상 (IM-898 A): 회원번호 엑셀과 다운로드 접속 기록(그 대상 회원 전부)을 합친다. 같은 사람에게 같은 통지는 한 번이고,
  *       이미 받은 사람은 대상에서 빠진다. 대상을 올린 뒤 내용이나 상태가 바뀌면 그 대상은 쓸 수 없어 다시 올린다.</li>
@@ -142,14 +144,14 @@ public class PiiBreachService {
         }
     }
 
-    /** 사고 등록 입력. leakStatus는 SUSPECTED나 CONFIRMED, 담당자를 비우면 등록한 관리자 */
-    public record Incident(LocalDateTime detectedAt, String leakStatus, String title, Long responsibleAdminUserId, Content content) {}
+    /** 사고 등록 입력. leakStatus는 SUSPECTED나 CONFIRMED, judgedAt은 그렇게 판단한 때, 담당자를 비우면 등록한 관리자 */
+    public record Incident(LocalDateTime detectedAt, String leakStatus, LocalDateTime judgedAt, String title, Long responsibleAdminUserId, Content content) {}
 
     public record Registered(String incidentNo, long adminActionLogId, LocalDateTime registeredAt) {}
 
     /** 통지 대상 올리기 입력. includeSuspected는 확정 통지에 의심 통지를 받은 사람을 모두 넣을 때, noticeDesc는 추가 확인 내용이나 확인 결과,
-     *  allConfirmedSent는 확정된 사고에서 유출 아님을 올릴 때 "유출된 사람에게 확정 통지를 모두 보냈음"을 담당자가 밝히는 것 */
-    public record NoticeRequest(String kind, byte[] excel, List<Long> downloadAccessLogIds, boolean includeSuspected, String noticeDesc, boolean allConfirmedSent) {}
+     *  foundAt은 추가 통지에서 그 내용을 확인한 때, allConfirmedSent는 확정된 사고에서 유출 아님을 올릴 때 "유출된 사람에게 확정 통지를 모두 보냈음"을 담당자가 밝히는 것 */
+    public record NoticeRequest(String kind, byte[] excel, List<Long> downloadAccessLogIds, boolean includeSuspected, String noticeDesc, LocalDateTime foundAt, boolean allConfirmedSent) {}
 
     public record Requested(String incidentNo, long adminActionLogId, String kind, int targetCnt, int alreadyNotifiedCnt, int unreachableCnt, List<String> unknownMemberNos) {}
 
@@ -164,7 +166,7 @@ public class PiiBreachService {
     /** 보낸 통지 하나와 받은 결과(회원마다 마지막 시도 기준, 건수만) */
     public record Notice(int noticeSn, String kind, LocalDateTime sentAt, long sentBy, int requestedCnt, long deliveredCnt, long waitingCnt, long failedCnt) {}
 
-    public record Detail(String incidentNo, String leakStatus, LocalDateTime detectedAt, LocalDateTime confirmedAt, Long responsibleAdminUserId, String responsibleAdminNm,
+    public record Detail(String incidentNo, String leakStatus, LocalDateTime detectedAt, LocalDateTime suspectedAt, LocalDateTime confirmedAt, LocalDateTime lastFoundAt, Long responsibleAdminUserId, String responsibleAdminNm,
                          Map<String, String> content, Map<String, List<String>> missingItems, List<String> allowedKinds, Pending pending, List<Due> dues,
                          LocalDateTime reportDueAt, LocalDateTime reportedAt, List<Notice> notices, int awaitingResultCnt, boolean closed,
                          List<Map<String, Object>> steps) {}
@@ -226,8 +228,8 @@ public class PiiBreachService {
         List<String> kinds = new ArrayList<>();
         for (NoticeKind k : NoticeKind.values()) if (allowed(s, k)) kinds.add(k.name());
         Pending p = s.pending == null ? null : new Pending(s.pending.logId, s.pending.kind.name(), s.pending.targets.size(), s.pending.unreachable, s.pending.requestedBy, s.pending.usable);
-        return new Detail(incidentNo, s.status.name(), s.detectedAt, s.confirmedAt, s.responsibleId, s.responsibleId == null ? null : mapper.adminName(s.responsibleId),
-                s.content, missing, kinds, p, dues(s), s.confirmedAt == null ? null : s.confirmedAt.plusHours(NOTICE_HOURS), s.reportedAt,
+        return new Detail(incidentNo, s.status.name(), s.detectedAt, s.suspectedAt, s.confirmedAt, s.lastFoundAt, s.responsibleId, s.responsibleId == null ? null : mapper.adminName(s.responsibleId),
+                s.content, missing, kinds, p, dues(s), s.status == LeakStatus.CONFIRMED ? s.detectedAt.plusHours(NOTICE_HOURS) : null, s.reportedAt,
                 notices, awaiting(s).size(), s.closed, steps);
     }
 
@@ -258,6 +260,7 @@ public class PiiBreachService {
         long responsible = in.responsibleAdminUserId() == null ? adminUserId : in.responsibleAdminUserId();
         if (responsible != adminUserId) requireResponsible(responsible);
         LocalDateTime detectedAt = in.detectedAt().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime judgedAt = judged(in.judgedAt(), detectedAt, status == LeakStatus.SUSPECTED ? "의심한 때" : "확정한 때");
         String prefix = "PIB" + detectedAt.format(DAY) + "-";
         locks.lock(List.of("PII_BREACH_NO:" + prefix));
         int seq = mapper.maxSeqOfDay(prefix) + 1;
@@ -267,6 +270,7 @@ public class PiiBreachService {
         ref.put("detectedDt", detectedAt.toLocalDate().toString());
         ref.put("detectedAt", detectedAt.toString());
         ref.put("leakStatus", status.name());
+        ref.put(status == LeakStatus.SUSPECTED ? "suspectedAt" : "confirmedAt", judgedAt.toString());
         ref.put("responsibleAdminUserId", responsible);
         ref.put("title", title);
         ref.putAll(content);
@@ -290,16 +294,19 @@ public class PiiBreachService {
         return write(adminUserId, ref, "유출 통지 내용 수정 " + incidentNo + ": " + (ref.size() - 2) + "개 항목", ip, now());
     }
 
-    /** 의심 → 확정 또는 유출 아님. 확정하면 확정한 때부터 72시간을 다시 센다 */
+    /** 의심 → 확정 또는 유출 아님. judgedAt은 그렇게 판단한 때. 확정해도 기한은 처음 안 때부터 그대로다 */
     @Transactional
-    public long changeStatus(long adminUserId, String incidentNo, String to, String memo, String ip) {
+    public long changeStatus(long adminUserId, String incidentNo, String to, LocalDateTime judgedAt, String memo, String ip) {
         State s = lockOpen(incidentNo);
         if (s.status != LeakStatus.SUSPECTED) throw conflict("유출 의심인 사고만 확정하거나 유출 아님으로 바꿀 수 있습니다.");
         if (!"CONFIRMED".equals(to) && !"NOT_LEAKED".equals(to)) throw invalid("바꿀 상태는 유출 확정이나 유출 아님입니다.");
         Map<String, Object> ref = ref(incidentNo, "STATUS_CHANGED");
+        boolean confirmed = "CONFIRMED".equals(to);
+        LocalDateTime at = judged(judgedAt, s.suspectedAt == null ? s.detectedAt : s.suspectedAt, confirmed ? "확정한 때" : "유출 아님을 확인한 때");
         ref.put("leakStatus", to);
+        ref.put(confirmed ? "confirmedAt" : "notLeakedAt", at.toString());
         ref.put("memo", noPersonalInfo(need(memo, "판단 근거", 1000), "판단 근거", false));
-        return write(adminUserId, ref, "유출 상태 변경 " + incidentNo + ": " + ("CONFIRMED".equals(to) ? "유출 확정" : "유출 아님"), ip, now());
+        return write(adminUserId, ref, "유출 상태 변경 " + incidentNo + ": " + (confirmed ? "유출 확정" : "유출 아님"), ip, now());
     }
 
     @Transactional
@@ -324,6 +331,7 @@ public class PiiBreachService {
             throw conflict("유출이 확정된 회원에게 확정 통지를 모두 보냈는지 확인해 주세요. 확정 통지를 받지 않은 " + awaiting(s).size() + "명에게 유출되지 않았다고 알리게 됩니다.");
         Item extraItem = kind == NoticeKind.ADDITIONAL ? Item.ADDITIONAL : kind == NoticeKind.NOT_LEAKED ? Item.RESULT : null;
         String extra = extraItem == null ? null : noPersonalInfo(need(in.noticeDesc(), extraItem.label, extraItem.max), extraItem.label, false);
+        LocalDateTime foundAt = kind == NoticeKind.ADDITIONAL ? judged(in.foundAt(), s.detectedAt, "추가로 확인한 때") : null;
         requireComplete(kind, s.content, extra);
         requireSendable(kind, variables(incidentNo, kind, s.content, extra));   // 보낼 때 막힐 글이면 대상을 올릴 때 미리 알린다
         TreeSet<Long> ids = new TreeSet<>();
@@ -351,6 +359,7 @@ public class PiiBreachService {
         Map<String, Object> ref = ref(incidentNo, "NOTICE_REQUESTED");
         ref.put("noticeKind", kind.name());
         if (extra != null) ref.put(extraItem.key, extra);
+        if (foundAt != null) ref.put("foundAt", foundAt.toString());
         if (affirm) ref.put("allConfirmedSent", true);
         ref.put("downloadAccessLogIds", in.downloadAccessLogIds() == null || kind.automaticTargets() ? List.of() : in.downloadAccessLogIds());
         ref.put("unknownMemberNos", unknown);
@@ -418,8 +427,10 @@ public class PiiBreachService {
         String title;
         LeakStatus status;
         LocalDateTime detectedAt;
+        LocalDateTime suspectedAt;
         LocalDateTime confirmedAt;
         LocalDateTime notLeakedAt;
+        LocalDateTime lastFoundAt;
         LocalDateTime reportedAt;
         Long responsibleId;
         boolean closed;
@@ -456,7 +467,8 @@ public class PiiBreachService {
                     s.status = "SUSPECTED".equals(text(ref, "leakStatus")) ? LeakStatus.SUSPECTED : LeakStatus.CONFIRMED;
                     String t = text(ref, "detectedAt");
                     s.detectedAt = t == null ? LocalDate.parse(text(ref, "detectedDt")).atStartOfDay() : LocalDateTime.parse(t);
-                    if (s.status == LeakStatus.CONFIRMED) s.confirmedAt = s.detectedAt;
+                    s.suspectedAt = time(ref, "suspectedAt");
+                    s.confirmedAt = time(ref, "confirmedAt");
                     s.responsibleId = ref.hasNonNull("responsibleAdminUserId") ? ref.get("responsibleAdminUserId").asLong() : by;
                     putContent(s, ref);
                 }
@@ -467,8 +479,8 @@ public class PiiBreachService {
                 case "STATUS_CHANGED" -> {
                     s.status = LeakStatus.valueOf(text(ref, "leakStatus"));
                     s.delayReasoned = false;   // 의심 때 적은 까닭으로 늦은 확정 통지까지 나가지 않게
-                    if (s.status == LeakStatus.CONFIRMED) s.confirmedAt = at;
-                    else s.notLeakedAt = at;
+                    if (s.status == LeakStatus.CONFIRMED) s.confirmedAt = time(ref, "confirmedAt");
+                    else s.notLeakedAt = time(ref, "notLeakedAt");
                     if (s.pending != null) s.pending.usable = false;
                 }
                 case "ASSIGNED" -> s.responsibleId = ref.get("responsibleAdminUserId").asLong();
@@ -480,6 +492,7 @@ public class PiiBreachService {
                     for (JsonNode m : ref.get("targetMemberIds")) r.targets.add(m.asLong());
                     if (r.kind == NoticeKind.CONFIRMED) s.confirmedListed.addAll(r.targets);
                     r.requestedBy = by;
+                    if (time(ref, "foundAt") != null) s.lastFoundAt = time(ref, "foundAt");
                     r.extra = r.kind == NoticeKind.ADDITIONAL ? text(ref, Item.ADDITIONAL.key) : text(ref, Item.RESULT.key);
                     r.unreachable = ref.hasNonNull("unreachableCnt") ? ref.get("unreachableCnt").asInt() : 0;
                     r.usable = true;
@@ -530,13 +543,13 @@ public class PiiBreachService {
         if (!allowed(s, k)) throw conflict("지금 이 사고에서는 " + k.label + "를 보낼 수 없습니다.");
     }
 
-    /** 기한 72시간. 의심 통지 전에 확정되면 확정 통지가 그 자리를 대신해 처음 안 때부터 센다. 유출 아님이 되면 의심 통지의 기한은 없어진다 */
+    /** 기한은 모두 처음 안 때부터 72시간. 확정하거나 의심 통지를 보냈다고 다시 세지 않는다. 유출 아님이 되면 의심 통지의 기한은 없어진다 */
     private List<Due> dues(State s) {
         List<Due> out = new ArrayList<>();
         LocalDateTime now = now();
-        LocalDateTime sus = s.firstSent(NoticeKind.SUSPECTED);
-        if (s.status == LeakStatus.SUSPECTED || sus != null) out.add(due(NoticeKind.SUSPECTED, s.detectedAt.plusHours(NOTICE_HOURS), sus, now));
-        if (s.confirmedAt != null) out.add(due(NoticeKind.CONFIRMED, (sus == null || sus.isAfter(s.confirmedAt) ? s.detectedAt : s.confirmedAt).plusHours(NOTICE_HOURS), s.firstSent(NoticeKind.CONFIRMED), now));
+        LocalDateTime dueAt = s.detectedAt.plusHours(NOTICE_HOURS), sus = s.firstSent(NoticeKind.SUSPECTED);
+        if (s.status == LeakStatus.SUSPECTED || sus != null) out.add(due(NoticeKind.SUSPECTED, dueAt, sus, now));
+        if (s.status == LeakStatus.CONFIRMED) out.add(due(NoticeKind.CONFIRMED, dueAt, s.firstSent(NoticeKind.CONFIRMED), now));
         if (s.notLeakedAt != null && sus != null) out.add(due(NoticeKind.NOT_LEAKED, s.notLeakedAt, s.firstSent(NoticeKind.NOT_LEAKED), now));
         return out;
     }
@@ -642,7 +655,7 @@ public class PiiBreachService {
     private void requireDelayReason(State s, NoticeKind k) {
         if (k != NoticeKind.SUSPECTED && k != NoticeKind.CONFIRMED) return;
         boolean late = dues(s).stream().anyMatch(d -> d.kind().equals(k.name()) && d.sentAt() == null && d.overdue());
-        if (late && !s.delayReasoned) throw conflict("통지 기한 72시간이 지났습니다. 단계 기록에 늦은 까닭을 먼저 남겨 주세요.");
+        if (late && !s.delayReasoned) throw conflict("처음 안 때부터 72시간이 지났습니다. 단계 기록에 늦은 까닭을 먼저 남겨 주세요.");
     }
 
     private static void requireComplete(NoticeKind k, Map<String, String> content, String extra) {
@@ -671,6 +684,17 @@ public class PiiBreachService {
                 || (!contactAllowed && (MOBILE_NO.matcher(v).find() || EMAIL.matcher(v).find())))
             throw invalid(name + "에 개인정보로 보이는 값이 있습니다. 항목 이름만 적어 주세요.");
         return v;
+    }
+
+    /** 판단한 때: 꼭 적고, 앞선 시각보다 이르거나 앞날일 수 없다 */
+    private LocalDateTime judged(LocalDateTime v, LocalDateTime notBefore, String name) {
+        if (v == null || v.isAfter(now()) || v.isBefore(notBefore)) throw invalid(name + "는 " + notBefore + "부터 지금 사이여야 합니다.");
+        return v.truncatedTo(ChronoUnit.SECONDS);
+    }
+
+    private static LocalDateTime time(JsonNode n, String key) {
+        String t = text(n, key);
+        return t == null ? null : LocalDateTime.parse(t);
     }
 
     private static LocalDateTime at(Object v) {
