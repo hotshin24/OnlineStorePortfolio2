@@ -87,6 +87,7 @@ abstract class SupplyShop extends PickupShop {
         String iat = "/receipt-inspections/" + i.get("inspectionNo").asString();
         i = admin(WAREHOUSE, "PUT", iat, Map.of("rowVer", ver(i), "lines", List.of(Map.of("inboundPlanId", plan, "manufacturedYm", manufacturedYm, "normalQty", qty, "defectiveQty", 0))), 200);
         assertThat(admin(WAREHOUSE, "POST", iat + "/complete", Map.of("rowVer", ver(i)), 200).get("applied").asBoolean()).isTrue();
+        upload(WAREHOUSE, at + "/inspection-notice?notifiedAt=" + now(), "file");   // 하도급 납품은 검수 결과를 10일 안에 알려야 한다. 빠뜨리면 매일 확인의 NOTICE_OVERDUE가 찾는다
 
         Map<String, Object> l = jdbc.queryForMap("SELECT PURCHASE_LEDGER_ID, KRW_AMT FROM SCM_PURCHASE_LEDGER WHERE RECEIPT_LINE_ID = ?", line);
         Map<String, Object> c = jdbc.queryForMap("SELECT COST_STATUS_CD, TOTAL_COST_AMT FROM SCM_RECEIPT_COST WHERE RECEIPT_LINE_ID = ?", line);
