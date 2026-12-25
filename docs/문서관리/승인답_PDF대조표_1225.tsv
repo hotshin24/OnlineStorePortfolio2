@@ -562,6 +562,7 @@
 08:14	WC-432	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 08:14	WC-432	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 08:14	WC-432	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/glossary	용어집/업무용어집.pdf	8번
+08:14	유료-1	A	AI		"승인, 검증 전"으로 구분	main 아님	-		고칠 현재 문서 없음 (결정 기록만)	
 08:18	CL-219	조건부 A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/dlv_content.py	정책명세/배송도메인_정책명세.pdf	8번
 08:18	CL-219	조건부 A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/clm_content.py	정책명세/고객지원_정책명세.pdf	8번
 08:18	CL-219	조건부 A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/dlv	테이블_컬럼/06_배송/배송_컬럼정의서_검토용.pdf	2번
