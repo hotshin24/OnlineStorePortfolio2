@@ -13,6 +13,7 @@ public final class PhotoWords {
             "SHOULDER", "TOTE", "BACKPACK", "HAT", "BELT", "SCARF", "GLOVES");
     public static final Set<String> COLORS = Set.of("BLACK", "WHITE", "GRAY", "BEIGE", "BROWN", "NAVY", "BLUE", "GREEN", "KHAKI", "RED", "PINK", "PURPLE", "YELLOW", "ORANGE", "MULTI");
     public static final Set<String> FITS = Set.of("SLIM", "REGULAR", "OVERSIZED", "WIDE"), PATTERNS = Set.of("SOLID", "STRIPE", "CHECK", "GRAPHIC", "FLORAL", "OTHER");
+    static final String UNCLEAR = "We couldn't see a clothing item clearly. Please try another photo or a closer crop.";
     static final String SIMILAR = "Here are similar items from our store. They may not be the item in your photo.";
 
     /** 같은 상품이라는 말. "may not be the same item"도 걸리지만 그때는 서버의 문장이 같은 뜻을 전한다 */

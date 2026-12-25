@@ -27,6 +27,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import com.shop.ai.answer.AiAnswer.ImageFeatures;
 import com.shop.ai.outfit.OutfitState.Item;
 import com.shop.ai.outfit.OutfitTurn;
 
@@ -74,10 +75,11 @@ public class AiAnswerReader {
      * @param toolNames  도구 → 출처에 보일 이름
      * @param forAdmin   관리자 화면이면 한국어, 고객 화면이면 영어로 안내한다
      * @param photo      사진 검색이면 사진에서 읽은 생김새를 받고, 같은 상품이라거나 사람을 말하는 글을 뺀다
+     * @param photoSent  이번 말에 사진이 있었는가. 없으면 사진에서 읽었다는 것을 받지 않는다
      * @param voice      음성 쇼핑이면 한국어로 안내하고 화면 동작을 받는다
      */
-    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice, boolean photo) {
-        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) { this(menus, labels, draftFields, toolNames, forAdmin, false, false); }
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice, boolean photo, boolean photoSent) {
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) { this(menus, labels, draftFields, toolNames, forAdmin, false, false, false); }
 
         String say(String korean, String english) { return forAdmin || voice ? korean : english; }
     }
@@ -123,6 +125,9 @@ public class AiAnswerReader {
             if (found != null && (hit == null || products.size() == ProductSearch.SHOWN)) continue;
             products.add(new Product(no, reason(no, why, evidence) && !(rules.photo() && PhotoWords.forbidden(why)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
         }
+        ImageFeatures features = rules.photoSent() ? PhotoWords.features(a.path("imageFeatures")) : null;
+        boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
+        if (unclear) products.clear();
         List<Source> sources = new ArrayList<>();
         for (JsonNode s : a.path("sources")) if (ok.has("id", s.asString())) sources.add(new Source(s.asString(), null, null));
         evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
@@ -131,6 +136,7 @@ public class AiAnswerReader {
         OutfitTurn outfits = last(evidence, OutfitTurn.class);
         List<Item> chosen = outfits == null ? null : outfits.sets().get(a.path("outfitSet").asString(""));
         Choices choices = outfits != null && chosen == null && outfits.offer() != null ? outfits.offer() : found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : asked(a.path("choices"), ok, found, search);
+        if (choices != null && rules.photo() && PhotoWords.forbidden(choices.question())) choices = null;
         BagPick pick = rules.voice() ? picked(evidence) : null;
         List<Action> actions = rules.voice() ? actions(a.path("actions"), ok, found, pick) : null;
         if (actions == null && rules.voice()) {
@@ -138,20 +144,26 @@ public class AiAnswerReader {
             actions = List.of();
             text = "그 일은 말로 할 수 없어요. 화면에서 직접 눌러 주세요.";   // 하지 않은 일을 했다고 읽지 않게
         }
-        if (rules.photo() && PhotoWords.forbidden(text)) text = products.isEmpty() ? "Please try another photo, or crop closer to one item." : PhotoWords.SIMILAR;
-        if (chosen != null) products.clear();   // 코디가 곧 상품이다
-        else if (outfits != null && outfits.offer() == null && !outfits.sets().isEmpty() && !a.path("outfitSet").asString("").isEmpty()) {   // 없는 묶음 번호. 다른 것으로 몰래 바꾸지 않는다
+        if (unclear) text = PhotoWords.UNCLEAR;
+        else if (rules.photo() && PhotoWords.forbidden(text)) text = products.isEmpty() ? "Please try another photo, or crop closer to one item." : PhotoWords.SIMILAR;
+        if (chosen != null) {
+            products.clear();   // 코디가 곧 상품이다
+            if (!onlyAbout(chosen, text, given, evidence)) text = "Here is an outfit picked from what we have in stock.";
+        }
+        else if (outfits != null && !a.path("outfitSet").asString("").isEmpty()) {   // 없는 묶음 번호. 다른 것으로 몰래 바꾸지 않는다
             missing.add("Outfit");
             text = "We couldn't put that outfit together. Please try again.";
         }
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게 (AI-100 A)
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
+        else if (rules.voice() && VoiceClaims.bought(text)) text = "주문과 결제는 화면에서 직접 눌러 주세요.";
+        else if (rules.voice() && VoiceClaims.adding(text) && actions.stream().noneMatch(x -> x.type().equals("ADD_TO_BAG"))) text = "아직 담지 않았어요. 담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
         else if (!ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
-        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), rules.photo() ? PhotoWords.features(a.path("imageFeatures")) : null, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen));
+        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen));
     }
 
     /** 마지막으로 성공한 상품 찾기. 도구를 여러 번 불렀으면 부른 차례로 뒤의 것 */
@@ -195,10 +207,27 @@ public class AiAnswerReader {
         return out;
     }
 
+    /** 고른 코디의 설명은 그 상품들의 줄만 근거로 한다. 다른 묶음의 소재, 숫자, 상품 이름이 섞이면 거짓이다 */
+    private static boolean onlyAbout(List<Item> chosen, String text, String given, Map<String, Outcome> evidence) {
+        Set<String> nos = new HashSet<>(chosen.stream().map(Item::styleNo).toList()), mine = new HashSet<>(), others = new HashSet<>();
+        for (Outcome o : evidence.values()) if (o.ok()) for (Map<String, Object> r : o.rows())
+            if (r.get("styleNm") instanceof String n && n.length() > 3 && r.get("styleNo") instanceof String) (nos.contains(r.get("styleNo")) ? mine : others).add(n.toLowerCase(java.util.Locale.ROOT));
+        String t = text.toLowerCase(java.util.Locale.ROOT);
+        for (String n : mine) t = t.replace(n, " ");   // 이름이 서로를 품는 상품("Wool Coat", "Long Wool Coat")
+        if (others.stream().anyMatch(t::contains)) return false;
+        List<Outcome> own = about(nos, evidence);
+        return new Allowed(given, own).text(text) && Materials.supported(text, given + " " + own.stream().map(Outcome::rows).toList());
+    }
+
+    /** 그 상품들의 줄만 남긴 자료 */
+    private static List<Outcome> about(Set<String> nos, Map<String, Outcome> evidence) {
+        return evidence.values().stream().filter(Outcome::ok).map(o -> new Outcome(o.tool(), null, Map.of(), null, null, null, o.asOf(), o.rows().stream().filter(r -> r.get("styleNo") instanceof String no && nos.contains(no)).toList(), Map.of(), Map.of(), 1, false))
+                .filter(o -> !o.rows().isEmpty()).toList();
+    }
+
     /** 까닭은 그 상품의 줄에 있는 숫자와 소재만 말할 수 있다. 다른 상품의 값을 붙이면 뺀다 */
     private static boolean reason(String styleNo, String why, Map<String, Outcome> evidence) {
-        List<Outcome> own = evidence.values().stream().filter(Outcome::ok).filter(o -> o.rows().stream().anyMatch(r -> styleNo.equals(r.get("styleNo"))))
-                .map(o -> new Outcome(o.tool(), null, Map.of(), null, null, null, o.asOf(), o.rows().stream().filter(r -> styleNo.equals(r.get("styleNo"))).toList(), Map.of(), Map.of(), 1, false)).toList();
+        List<Outcome> own = about(Set.of(styleNo), evidence);
         return new Allowed("", own).text(why) && Materials.supported(why, own.stream().map(Outcome::rows).toList().toString());
     }
 

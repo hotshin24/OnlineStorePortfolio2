@@ -1,6 +1,7 @@
 package com.shop.ai;
 
 import com.shop.ai.agent.AgentTexts;
+import com.shop.ai.agent.AiCatalog;
 import com.shop.ai.agent.BatchTools;
 import com.shop.ai.agent.CopyCheck;
 import com.shop.ai.agent.DocTools;
@@ -30,6 +31,20 @@ class AiAgentTextTest {
         assertThat(AgentTexts.system("PRICE_REVIEW")).contains("너는 조회만 한다").contains("승인하라거나 반려하라고 권하지 않는다");
         assertThat(AgentTexts.system("SIZE_HELPER")).contains("MONOWAVE").doesNotContain("관리자");
         assertThat(AgentTexts.system("VIRTUAL_CUSTOMER")).startsWith("You are testing");
+    }
+
+    @Test
+    @DisplayName("고객 도우미는 관리자 공통 지시문을 받지 않고, 저마다 답의 모양을 듣는다")
+    void customersNeverGetAdminText() {
+        String admin = AgentTexts.system("PRICE_REVIEW").lines().findFirst().orElseThrow(), customer = AgentTexts.system("PRODUCT_FINDER").lines().findFirst().orElseThrow();
+        assertThat(admin).contains("관리자");
+        new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE").values().forEach(d -> {
+            assertThat(d.instruction().contains(admin)).as(d.code()).isEqualTo(d.forAdmin());
+            if (d.forAdmin()) return;
+            assertThat(d.instruction()).as(d.code()).contains("JSON").contains("choices", "products");
+            if (!d.voice()) assertThat(d.instruction()).as(d.code()).startsWith(customer);
+            for (Object field : ((Map<?, ?>) d.resultSchema().get("properties")).keySet()) assertThat(d.instruction()).as(d.code() + " " + field).contains(field.toString());
+        });
     }
 
     @Test

@@ -158,9 +158,10 @@ class ImageSearchDbTest {
         assertThat(must).containsEntry("CATEGORY", false).containsEntry("MAX_PRICE", true);
         assertThat(desk.search(me, SalesChannel.PC, new ProductSearchDesk.Request(a.at("/search/stateToken").asString(), null, "SORT", null, null, "PRICE_ASC", AGENT)).products()).isNotEmpty();
 
-        model.thenText(AGENT, reply("It is the first one above.", null, "null"));
+        model.thenText(AGENT, reply("It is the first one above.", null, BLACK_COAT));
         Map<String, Object> next = run((String) r.get("conversationNo"), "Which one is first?", null, null);
         assertThat(next).as("사진 없이 이어 묻기").containsEntry("status", "SUCCEEDED");
+        assertThat(answer(next).path("imageFeatures").isMissingNode()).as("이번 말에 사진이 없으면 사진에서 읽었다는 것을 받지 않는다").isTrue();
         assertThat(answer(next).at("/search/conditions").size()).isEqualTo(must.size());
     }
 
@@ -183,9 +184,11 @@ class ImageSearchDbTest {
             model.thenText(AGENT, reply(said, no, BLACK_COAT));
             assertThat(answer(run(null, "", photo(Color.BLACK), true)).path("text").asString()).as(said).startsWith("Here are similar items");
         }
-        model.thenText(AGENT, reply("I can only look at clothes. Please try another photo.", null, "null"));
+        model.thenTools(AGENT, new ToolCall("t1", "find_products", Map.of("categories", "OUTER/COAT")));
+        model.thenText(AGENT, reply("Here are some coats.", no, "null"));   // 옷을 못 읽었는데 모델이 상품을 냈다
         JsonNode a = answer(run(null, "", photo(Color.WHITE), true));
         assertThat(a.path("products").size()).isZero();
+        assertThat(a.path("text").asString()).startsWith("We couldn't see a clothing item");
         assertThat(a.path("imageFeatures").isMissingNode()).isTrue();
     }
 

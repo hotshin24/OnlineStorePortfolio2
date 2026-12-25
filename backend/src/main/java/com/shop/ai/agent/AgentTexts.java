@@ -16,7 +16,7 @@ import java.util.Set;
  */
 public final class AgentTexts {
 
-    private static final Set<String> CUSTOMER = Set.of("PRODUCT_FINDER", "SIZE_HELPER");
+    private static final Set<String> CUSTOMER = Set.of("PRODUCT_FINDER", "SIZE_HELPER", "IMAGE_PRODUCT_FINDER", "STYLIST");
 
     /** 공통 지시문을 붙이지 않는 것. 음성은 한국어로 짧게 말하고 담기를 돕기 때문에 규칙을 스스로 다 적었다 */
     private static final Set<String> ALONE = Set.of("VIRTUAL_CUSTOMER", "VOICE_SHOPPING");

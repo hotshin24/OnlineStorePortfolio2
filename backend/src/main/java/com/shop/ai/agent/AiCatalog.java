@@ -155,11 +155,11 @@ public class AiCatalog {
         return m;
     }
 
-    /** 답 칸 하나를 더한 정의 */
+    /** 답 칸 하나를 더한 정의. 음성은 답 모양을 스스로 다 적었고, 나머지는 공통 모양 뒤에 그 칸만 잇는다 */
     private static AiDefinition more(AiDefinition d, String format, String key, Map<String, Object> schema) {
         @SuppressWarnings("unchecked") Map<String, Object> all = new LinkedHashMap<>((Map<String, Object>) d.resultSchema().get("properties"));
         all.put(key, schema);
-        return new AiDefinition(d.code(), d.name(), d.examples(), d.forAdmin(), d.lane(), d.budgetType(), AgentTexts.system(d.code()) + format, d.tools(), d.startPermissions(), d.labels(), d.units(), d.drafts(), d.caps(), d.childLimit(),
+        return new AiDefinition(d.code(), d.name(), d.examples(), d.forAdmin(), d.lane(), d.budgetType(), (d.voice() ? AgentTexts.system(d.code()) : d.instruction()) + format, d.tools(), d.startPermissions(), d.labels(), d.units(), d.drafts(), d.caps(), d.childLimit(),
                 d.vendor(), d.model(), d.options(), object(all), d.timing(), d.priceVerified());
     }
 

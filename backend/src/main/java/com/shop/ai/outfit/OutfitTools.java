@@ -49,8 +49,14 @@ public class OutfitTools {
         this.outfits = outfits;
     }
 
-    /** 한 실행 안에서: 앞 호출이 바꾼 상태와 이미 준 묶음 */
-    private record Memo(OutfitState state, Map<String, List<Item>> sets) {}
+    /**
+     * 한 실행 안에서: 앞 호출이 바꾼 상태와 이미 준 묶음. 묶음은 같은 조건으로 다시 부를 때만 이어진다: 조건이 바뀌면 앞의 것은 고를 수 없다
+     *
+     * @param count 지금까지 붙인 번호. 조건이 바뀌어도 이어 가서 앞의 번호가 다른 묶음을 가리키지 않는다
+     */
+    private record Memo(OutfitState state, List<String> keep, Map<String, List<Item>> sets, int count) {
+        Memo failed(OutfitState s) { return new Memo(s, List.of(), Map.of(), count); }
+    }
 
     private static String some(String one, int max) { return "(?:" + one + ")(?:,(?:" + one + ")){0," + (max - 1) + "}"; }
 
@@ -70,7 +76,7 @@ public class OutfitTools {
 
     private Rows run(Call c) {
         if (c.args().get("maxTotal") != null && c.args().get("totalBelow") != null) throw new BadArgument("maxTotal과 totalBelow");
-        Memo memo = c.talk().run() != null && c.talk().run().get() instanceof Memo m ? m : new Memo(c.talk().state() instanceof OutfitState x ? x : OutfitState.EMPTY, Map.of());
+        Memo memo = c.talk().run() != null && c.talk().run().get() instanceof Memo m ? m : new Memo(c.talk().state() instanceof OutfitState x ? x : OutfitState.EMPTY, List.of(), Map.of(), 0);
         List<String> notApplied = new ArrayList<>(), keep = new ArrayList<>(list(c, "keep"));
         OutfitState s;
         try {
@@ -88,7 +94,7 @@ public class OutfitTools {
         }
         Map<String, Object> summary = new LinkedHashMap<>();
         if (!notApplied.isEmpty()) summary.put("notApplied", notApplied);
-        if (s.gender() == null) return none(c, new Memo(s, memo.sets), summary, "ASK_GENDER", new Choices("Is this for men or women?", List.of(new Button(1, "SET", "GENDER", "MALE", "Men", null), new Button(2, "SET", "GENDER", "FEMALE", "Women", null)), ""));
+        if (s.gender() == null) return none(c, memo.failed(s), summary, "ASK_GENDER", new Choices("Is this for men or women?", List.of(new Button(1, "SET", "GENDER", "MALE", "Men", null), new Button(2, "SET", "GENDER", "FEMALE", "Women", null)), ""));
 
         List<List<Piece>> parts = new ArrayList<>();
         Map<String, Map<String, Hit>> hits = new LinkedHashMap<>();
@@ -109,7 +115,7 @@ public class OutfitTools {
                     s = s.wants(s.wants().stream().filter(w -> !w.part().equals(part) || w.must()).toList());
                 }
             }
-            if (found.isEmpty() && kept == null) return empty(c, new Memo(s, memo.sets), summary, part);
+            if (found.isEmpty() && kept == null) return empty(c, memo.failed(s), summary, part);
             Map<String, Hit> byNo = new LinkedHashMap<>();
             found.forEach(h -> byNo.put(h.styleNo(), h));
             hits.put(part, byNo);
@@ -118,23 +124,25 @@ public class OutfitTools {
         if (!relaxed.isEmpty()) summary.put("relaxed", relaxed);
         if (!soldOut.isEmpty()) summary.put("soldOutParts", soldOut);
 
+        Map<String, List<Item>> before = s.equals(memo.state) && keep.equals(memo.keep) ? memo.sets : Map.of();
         boolean more = c.code("more") != null;
         Set<List<String>> given = new HashSet<>();
         if (more) {
-            memo.sets.values().forEach(x -> given.add(x.stream().map(Item::styleNo).toList()));
+            before.values().forEach(x -> given.add(x.stream().map(Item::styleNo).toList()));
             given.add(s.now().stream().map(Item::styleNo).toList());
         }
         OutfitBuilder.Sets made = OutfitBuilder.build(parts, s.budget(), SETS + given.size());
         List<Outfit> fresh = made.outfits().stream().filter(o -> !given.contains(o.pieces().stream().map(Piece::styleNo).toList())).limit(SETS).toList();
         if (made.cheapest() != null) summary.put("cheapestTotal", made.cheapest());
-        if (made.outfits().isEmpty()) return overBudget(c, new Memo(s, memo.sets), summary, made.cheapest());
-        if (fresh.isEmpty()) return none(c, new Memo(s, memo.sets), summary, "NO_MORE_SETS", null);
+        if (made.outfits().isEmpty()) return overBudget(c, memo.failed(s), summary, made.cheapest());
+        if (fresh.isEmpty()) return none(c, new Memo(s, keep, before, memo.count), summary, "NO_MORE_SETS", null);
 
-        Map<String, List<Item>> all = new LinkedHashMap<>(memo.sets);
+        Map<String, List<Item>> all = new LinkedHashMap<>(before);
+        int count = memo.count;
         List<String> lines = new ArrayList<>();
         Map<String, Map<String, Object>> rows = new LinkedHashMap<>();
         for (Outfit o : fresh) {
-            String no = "S" + (all.size() + 1);
+            String no = "S" + ++count;
             List<Item> items = new ArrayList<>();
             for (int i = 0; i < o.pieces().size(); i++) {
                 String part = s.parts().get(i), style = o.pieces().get(i).styleNo();
@@ -147,7 +155,7 @@ public class OutfitTools {
             lines.add(no + ": " + String.join(" + ", o.pieces().stream().map(Piece::styleNo).toList()) + " = " + o.total());
         }
         summary.put("sets", lines);
-        remember(c, new Memo(s, all));
+        remember(c, new Memo(s, keep, all, count));
         return new Rows(List.copyOf(rows.values()), rows.size(), summary, row("parts", String.join(",", s.parts())), new OutfitTurn(s, all, null));
     }
 

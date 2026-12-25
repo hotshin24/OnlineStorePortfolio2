@@ -238,6 +238,39 @@ class OutfitDbTest {
     }
 
     @Test
+    @DisplayName("한 질문 안에서 예산 없이 부른 뒤 예산을 넣어 다시 부르면, 앞의 번호는 고를 수 없다")
+    void oldSetsAreGone() {
+        Map<String, Object> free = Map.of("gender", "MALE", "parts", "TOP,BOTTOM,SHOES");
+        for (long budget : new long[]{3 * one, 3 * one - 1}) {   // 예산 안의 묶음이 있을 때와 없을 때
+            model.thenTools(AGENT, new ToolCall("t1", "outfit_sets", free));
+            model.thenTools(AGENT, new ToolCall("t2", "outfit_sets", Map.of("maxTotal", budget)));
+            JsonNode a = answer(ask(null, "A men's outfit up to ₩" + won(budget), null, null, pick("S1")));
+            assertThat(a.path("outfit").isMissingNode()).isTrue();
+            assertThat(a.path("text").asString()).contains("try again");
+            assertThat(a.path("choices").isNull() || a.path("choices").isMissingNode()).as("예산을 넘으면 단추가 나간다").isEqualTo(budget == 3 * one);
+        }
+    }
+
+    @Test
+    @DisplayName("고른 묶음에 없는 상품의 소재나 이름을 설명하면 서버의 문장으로 바꾼다")
+    void explainsOnlyTheChosenSet() {
+        jdbc.update("UPDATE PRD_STYLE SET STYLE_NM = 'Velvet Opera Mule' WHERE STYLE_NO LIKE 'TP2%' AND STYLE_NO <> 'TP2000001'");
+        jdbc.update("UPDATE PRD_STYLE SET STYLE_NM = 'Plain Mule' WHERE STYLE_NO = 'TP2000001'");
+        model.thenTools(AGENT, new ToolCall("t1", "outfit_sets", Map.of("gender", "MALE", "parts", "TOP,BOTTOM,SHOES")));
+        model.then(AGENT, r -> {
+            String sets = r.messages().toString();
+            var m = java.util.regex.Pattern.compile("(S[0-9]+): [A-Z0-9]+ \\+ [A-Z0-9]+ \\+ TP2000001").matcher(sets);
+            assertThat(m.find()).as(sets.substring(0, Math.min(500, sets.length()))).isTrue();
+            return new com.shop.ai.model.AiModelClient.Reply("{\"text\":\"The Velvet Opera Mule finishes the look.\",\"outfitSet\":\"" + m.group(1) + "\"}", List.of(), com.shop.ai.model.AiModelClient.Stop.END, FakeAiModelClient.USAGE, "fake", "fake");
+        });
+        String no = (String) as(me, () -> runs.accept(me, SalesChannel.PC, "key-outfit-" + ++n, new Start(AGENT, null, "A men's outfit", null))).run().get("runNo");
+        waitUntil(() -> runs.get(me, no).get("finishedAt") != null);
+        JsonNode a = answer(runs.get(me, no));
+        assertThat(a.at("/outfit/items/2/styleNo").asString()).isEqualTo("TP2000001");
+        assertThat(a.path("text").asString()).startsWith("Here is an outfit");
+    }
+
+    @Test
     @DisplayName("상의와 하의를 함께 파는 세트 상품은 코디에 넣지 않는다")
     void noSets() {
         jdbc.update("UPDATE PRD_STYLE SET STYLE_COMPOSITION_TYPE_CD = 'SET', PIECE_QTY = 2 WHERE STYLE_NO LIKE 'TP0%' AND STYLE_NO <> 'TP0000001'");

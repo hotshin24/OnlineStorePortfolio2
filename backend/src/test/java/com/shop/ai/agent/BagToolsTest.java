@@ -80,7 +80,7 @@ class BagToolsTest {
     private static AiAnswer answer(String json, Rows... all) {
         Map<String, Outcome> evidence = new LinkedHashMap<>();
         for (Rows r : all) evidence.put("r" + (evidence.size() + 1), new Outcome("choose_item", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 25, 10, 0), r.rows(), r.summary(), r.conditions(), r.totalCnt(), false, r.state(), null));
-        return AiAnswerReader.read(json, "", evidence, new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), false, true, false));
+        return AiAnswerReader.read(json, "", evidence, new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), false, true, false, false));
     }
 
     private static final String ADD = "{\"text\":\"담을게요.\",\"actions\":[{\"type\":\"ADD_TO_BAG\",\"styleNo\":null}]}";
@@ -174,6 +174,14 @@ class BagToolsTest {
         assertThat(answer(ADD, rows("이거 담아 줘", SearchState.EMPTY, on(BAG), BAG)).actions()).as("수량만 모르면 화면이 단추로 묻는다").containsExactly(new Action("ADD_TO_BAG", BAG, null, 41L, 1, List.of("QTY")));
         AiAnswerReader.Rules finder = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), false);
         assertThat(AiAnswerReader.read("{\"text\":\"Ok.\",\"actions\":[{\"type\":\"OPEN_BAG\"}]}", "", Map.of(), finder).actions()).as("다른 도우미에는 없다").isNull();
+    }
+
+    @Test
+    @DisplayName("담는 동작이 없는데 담는다고 하거나, 주문과 결제를 했다고 하면 서버의 문장으로 바꾼다")
+    void claims() {
+        for (String s : List.of("담을게요.", "장바구니에 담았어요.", "장바구니에 추가했습니다.")) assertThat(answer("{\"text\":\"" + s + "\",\"actions\":[]}").text()).as(s).startsWith("아직 담지 않았어요");
+        for (String s : List.of("주문했어요.", "결제가 완료됐습니다.", "바로 주문할게요.", "결제를 마쳤습니다.")) assertThat(answer("{\"text\":\"" + s + "\",\"actions\":[]}").text()).as(s).startsWith("주문과 결제는 화면에서");
+        for (String s : List.of("주문은 화면에서 직접 눌러 주세요.", "담을까요?", "결제하려면 단추를 눌러 주세요.", "아직 담지 않았어요.")) assertThat(answer("{\"text\":\"" + s + "\",\"actions\":[]}").text()).as(s).isEqualTo(s);
     }
 
     @Test
