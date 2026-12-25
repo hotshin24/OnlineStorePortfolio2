@@ -273,7 +273,6 @@ class ReceiptIndependentTest {
                             insp.put(in, new Object[]{rc, s, n, b});
                         } else if (op == 7) {                                  // 입고 정정
                             int q = r.nextInt(g[0] + 6);
-                            if (q < g[1] + g[2]) continue;                     // correctBelowInspected가 따로 본다
                             boolean ok = g[0] > 0 && q != g[0] && q >= g[1] + g[2] && x.received - g[0] + q <= x.planned && !x.canceled;
                             boolean did = attempt(at, ok, () -> receipts.correct(rc, "잘못 셈", List.of(new ReceiptService.Corrected(plan(no, s), q))));
                             if (did) { x.received += q - g[0]; g[0] = q; if (q == 0) { done.remove(rc); } }
