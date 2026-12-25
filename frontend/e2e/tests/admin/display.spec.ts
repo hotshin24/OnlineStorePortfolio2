@@ -1,7 +1,6 @@
-import { expect, test, choose, dialog } from "../../lib/adminFixtures";
+import { expect, letMdWrite, test, choose, dialog } from "../../lib/adminFixtures";
 import { MD_STATE } from "../../lib/env";
 import { H } from "../../lib/member";
-import type { Admin } from "../../lib/admin";
 import type { APIRequestContext, Page } from "@playwright/test";
 
 // 기획전·공지 화면을 실제 서버에 이은 시험 (22번, 서버 18번): 쓴 사람 → 다른 사람의 승인 → 고객에게 보임 → 고침 → 숨김 → 철회.
@@ -11,16 +10,6 @@ const DAY = 86400_000;
 const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`shot-${name}.png`), fullPage: true });
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
-/** 기획전·공지의 쓰기 권한은 최고 관리자뿐이라, 시험용 역할로 MD에게 한 시간 준다. 거두면 MD의 세션이 끊겨 다른 시험을 깨므로 기간으로 끝낸다 */
-async function letMdWrite(admin: Admin) {
-  const ids = (await admin.call<{ adminPermissionId: number; menuCd: string; permissionActionCd: string }[]>("GET", "/api/admin/admin-permissions")).filter((p) => ["PRM_EXHIBITION", "PRM_NOTICE"].includes(p.menuCd) && p.permissionActionCd !== "APPROVE").map((p) => p.adminPermissionId);
-  expect(ids).toHaveLength(4);
-  const reasonCd = "TEMPORARY_DUTY", cd = `E2E_${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
-  const { adminRoleId } = await admin.call<{ adminRoleId: number }>("POST", "/api/admin/admin-roles", { roleCd: cd, roleNm: cd, reasonCd });
-  await admin.call("PUT", `/api/admin/admin-roles/${adminRoleId}/permissions`, { permissionIds: ids, reasonCd });
-  const [md] = await admin.call<{ adminUserId: number }[]>("GET", "/api/admin/admin-users?q=md.kim");
-  await admin.call("POST", `/api/admin/admin-users/${md.adminUserId}/roles`, { adminRoleId, validToAt: `${at(3600_000)}:00`, reasonCd });
-}
 /** 고객이 보는 것: 상세를 주소로 바로 연 상태 코드와, 목록 글자에 이름이 있는지 */
 const seen = async (c: APIRequestContext, kind: string, key: string, name: string) => {
   const one = await c.get(`/api/${kind}/${key}`, { headers: H }), list = await c.get(`/api/${kind}`, { headers: H });
@@ -38,7 +27,7 @@ async function handle(page: Page, action: string, fill?: (d: ReturnType<typeof d
 test("기획전: MD가 쓰고, 다른 사람이 승인해야 고객에게 보이고, 고친 내용은 다시 승인하기 전까지 새지 않는다", async ({ page, browser, shop, admin, baseURL }) => {
   test.setTimeout(240_000);
   const c = shop.customer, name = `E2E ${Math.random().toString(36).slice(2, 8)}`, next = `${name} v2`;
-  await letMdWrite(admin);
+  await letMdWrite(admin, ["PRM_EXHIBITION", "PRM_NOTICE"]);
   const style = (await (await c.get("/api/products?size=1", { headers: H })).json()).items[0];
   const md = await (await browser.newContext({ storageState: MD_STATE, baseURL })).newPage();
   await md.goto("/exhibitions/new");
@@ -109,7 +98,7 @@ test("기획전: 최고 관리자도 자기가 쓴 것은 승인할 수 없고, 
 test("공지: 반려하면 까닭이 보이고, 고쳐 승인하면 고객에게 보이고, 지금 보이지 않는 것은 주소로도 열리지 않는다", async ({ page, browser, shop, admin, baseURL }) => {
   test.setTimeout(180_000);
   const c = shop.customer, title = `공지 ${Math.random().toString(36).slice(2, 8)}`;
-  await letMdWrite(admin);
+  await letMdWrite(admin, ["PRM_EXHIBITION", "PRM_NOTICE"]);
   const md = await (await browser.newContext({ storageState: MD_STATE, baseURL })).newPage();
   await md.goto("/notices/new");
   await md.getByRole("textbox", { name: /^제목/ }).fill(title);

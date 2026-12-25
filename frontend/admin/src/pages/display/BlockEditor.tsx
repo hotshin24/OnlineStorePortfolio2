@@ -14,7 +14,7 @@ import table from "../../components/ui/Table.module.css";
 import own from "./Display.module.css";
 
 // 매거진의 본문 (22번, IM-1416 A): 글, 사진, 상품 묶음을 차례로 쌓는다. 코디는 사진 덩이 하나만.
-const BLOCK_MAX = 50, TAG_MAX = 20;   // 화면의 상한. 서버가 정하면 맞춤
+const BLOCK_MAX = 60, TAG_MAX = 30;   // 서버의 상한 (18번 콘텐츠 API계약 2장)
 
 export function BlockEditor({ look, blocks, onChange, onBusy }: { look: boolean; blocks: BlockForm[]; onChange: (f: (b: BlockForm[]) => BlockForm[]) => void; onBusy: (n: 1 | -1) => void }) {
   const add = (kind: BlockForm["kind"]) => onChange((all) => [...all, newBlock(kind)]);
@@ -43,7 +43,7 @@ export function BlockEditor({ look, blocks, onChange, onBusy }: { look: boolean;
                 {!b.image && <ImageField kind="display-contents" label={`${name} 올리기`} path="" onPath={(image) => put({ image })} onBusy={onBusy} />}
                 <div className={sec.row}>
                   <label className={`${form.field} ${sec.wide}`}><span>사진 설명 (보지 못하는 고객에게 읽어 줌)</span><input className={form.control} value={b.alt} maxLength={167} autoComplete="off" onChange={(e) => put({ alt: e.target.value })} /></label>
-                  <label className={`${form.field} ${sec.wide}`}><span>사진 아래 글</span><input className={form.control} value={b.caption} maxLength={167} autoComplete="off" onChange={(e) => put({ caption: e.target.value })} /></label>
+                  <label className={`${form.field} ${sec.wide}`}><span>사진 아래 글</span><input className={form.control} value={b.caption} maxLength={300} autoComplete="off" onChange={(e) => put({ caption: e.target.value })} /></label>
                 </div>
               </>
             )}

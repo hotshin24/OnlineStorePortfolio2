@@ -1,7 +1,7 @@
 import { CHANNELS, timeText, type DisplayHead } from "./display";
 import { toServerTime } from "./prices";
 
-// 매거진·룩북·코디 (22번, PM-404 B, IM-1415~1418 A). 서버가 아직 없어 모양은 제안이다 (docs/db/2-4차구현/관리자화면/14_콘텐츠_계약제안.md).
+// 매거진·룩북·코디 (22번, PM-404 B, IM-1415~1418 A). 서버는 18번 ContentService (docs/db/2-4차구현/18번_콘텐츠/01_API계약.md).
 // 저장은 언제나 임시저장이고, 모자란 칸(missing)과 사진 사용 기한의 상태는 서버가 준다.
 type Maybe<T> = T | null | undefined;
 export type TagProduct = {
@@ -45,10 +45,11 @@ export const inputOfContent = (f: ContentForm, rowVersion: number | null) => ({
 });
 export const blocksOf = (f: ContentForm) => (f.type === "LOOK" ? f.blocks.filter((b) => b.kind === "PHOTO").slice(0, 1) : f.blocks);
 const PERCENT = /^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/;
-/** 임시저장을 막는 것만: 제목이 없거나, 쓴 값의 모양이 틀림. 빈 칸은 막지 않는다 */
+/** 임시저장을 막는 것만: 제목이나 협찬 문구가 없거나, 쓴 값의 모양이 틀림. 빈 칸은 막지 않는다 */
 export function wrongOfContent(f: ContentForm): string[] {
   const out: string[] = [];
   if (!f.title.trim()) out.push("제목");
+  if (f.sponsored && !f.sponsorText.trim()) out.push("협찬·광고 표시 문구");
   if (f.channels.length === 0) out.push("보일 채널");
   blocksOf(f).forEach((b, n) => {
     if (b.kind === "PHOTO" && b.products.some((p) => (p.x.trim() === "") !== (p.y.trim() === "") || [p.x, p.y].some((v) => v.trim() !== "" && !PERCENT.test(v.trim())))) out.push(`덩이 ${n + 1}의 상품 자리(왼쪽과 위 모두 0~100)`);
