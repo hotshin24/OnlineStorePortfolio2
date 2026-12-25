@@ -188,7 +188,9 @@ projectedSalesAmt	예상 상품 판매가 합계 (가정)	원
 salesDiffRt	기준값과의 차이 비율	%
 salesDiffAmt	기준값과의 차이	원
 discountGivenAmt	할인으로 덜 받는 금액	원
-stockLimitedAmt	지금 재고로 팔 수 있는 금액	원
+stockLimitedAmt	예상 주문 가운데 지금 재고로 팔 수 있는 금액	원
+sellOutAmt	주문 가능 재고가 모두 팔린다고 가정한 금액	원
+sellOutQty	모두 팔린다고 가정한 재고	장
 breakEvenRt	매출이 그대로이려면 필요한 주문 증가	%
 afterCostAmt	원가를 뺀 금액 (가정)	원
 newPrices	컬러별 새 판매가	

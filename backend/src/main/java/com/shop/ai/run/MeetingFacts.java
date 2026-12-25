@@ -42,16 +42,19 @@ final class MeetingFacts {
         return out;
     }
 
-    /** 할인 계산 하나에서 주문 가능 재고가 모두 팔린 금액. 지금 정가로 팔지 않는 색이 있으면 정가 대비로 말할 수 없어 null */
-    static Long sellOut(com.shop.ai.tool.AiToolGate.Outcome o) {
-        if (o.rows().isEmpty() || !(o.summary().get("listPrice") instanceof Number list) || !(o.rows().getFirst().get("stockLimitedAmt") instanceof Number amt) || !(o.rows().getFirst().get("newPrices") instanceof List<?> l) || l.isEmpty()) return null;
+    /** 모든 옵션의 주문 가능 재고(장)와 그것이 모두 팔린 금액. 기간의 판매량과 상관없다 */
+    record SellOut(long qty, long amt) {}
+
+    /** 할인 계산 하나에서 주문 가능 재고가 모두 팔린 금액(재고 × 새 판매가의 합, 화면의 비교표와 같은 계산). 지금 정가로 팔지 않는 색이 있으면 정가 대비로 말할 수 없어 null */
+    static SellOut sellOut(com.shop.ai.tool.AiToolGate.Outcome o) {
+        if (o.rows().isEmpty() || !(o.summary().get("listPrice") instanceof Number list) || !(o.rows().getFirst().get("sellOutAmt") instanceof Number amt) || !(o.rows().getFirst().get("sellOutQty") instanceof Number qty) || qty.longValue() == 0 || !(o.rows().getFirst().get("newPrices") instanceof List<?> l) || l.isEmpty()) return null;
         for (Object x : l) if (!(x instanceof java.util.Map<?, ?> m) || !(m.get("currentPrice") instanceof Number now) || now.longValue() != list.longValue()) return null;
-        return amt.longValue();
+        return new SellOut(qty.longValue(), amt.longValue());
     }
 
     /** 두 할인율로 재고가 모두 팔린 금액을 견준 글. 어느 쪽이 낫다고 하지 않는다 */
-    static String compare(BigDecimal asked, long askedAmt, BigDecimal limit, long limitAmt) {
-        return "정가에서 " + rate(asked) + " 할인해 주문 가능 재고가 모두 팔리면 " + Ko.won(askedAmt) + ", 할인 한도인 " + rate(limit) + "로 모두 팔리면 " + Ko.won(limitAmt) + "입니다. 차이는 " + Ko.won(Math.abs(limitAmt - askedAmt)) + "입니다. 모두 팔린다고 가정한 금액이고, 더 할인했을 때 얼마나 더 팔릴지는 자료로 알 수 없습니다.";
+    static String compare(BigDecimal asked, long askedAmt, BigDecimal limit, long limitAmt, long qty, String unit) {
+        return "모든 옵션 " + Ko.subject(Ko.n(qty) + unit) + " 모두 팔린다고 가정하면, 정가에서 " + rate(asked) + " 할인할 때 " + Ko.won(askedAmt) + ", 할인 한도인 " + rate(limit) + "로 할인할 때 " + Ko.won(limitAmt) + "입니다. 차이는 " + Ko.won(Math.abs(limitAmt - askedAmt)) + "입니다. 얼마나 팔릴지 예측한 값이 아니고, 더 할인했을 때 얼마나 더 팔릴지는 자료로 알 수 없습니다.";
     }
 
     private static ProductFacts before(JsonNode previous, String no) {
