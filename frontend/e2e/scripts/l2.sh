@@ -14,6 +14,6 @@ case "${1:-}" in
       [ "${2:-}" = vc ] && export SHOP_AI_VIRTUAL_CUSTOMER_DB="127.0.0.1:$E2E_DB_PORT"   # 가상 고객 시험단은 up vc로 띄운 이 시험 DB에서만 켜진다
       exec bash "$DIR/db.sh" up ;;
   down) exec bash "$DIR/db.sh" down ;;
-  test) export AI_L2="${2:?에이전트 코드}"; . "$DIR/env.sh"; cd "$E2E_DIR" && exec npx playwright test ai-l2 --workers=1 "${@:3}" ;;   # 모든 표를 앞뒤로 비교하므로 한 번에 하나
+  test) export AI_L2="${2:?에이전트 코드}"; . "$DIR/env.sh"; cd "$E2E_DIR" && exec npx playwright test "${L2_FILES:-ai-l2}" --workers=1 "${@:3}" ;;   # 모든 표를 앞뒤로 비교하므로 한 번에 하나
   *) echo "사용: l2.sh up|test|down" >&2; exit 2 ;;
 esac

@@ -19,10 +19,10 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   };
   const flat = (t: string) => t.replace(/\s+/g, " ");
 
-  for (const [i, [what, args]] of ([["코트", { categories: "OUTER/COAT", gender: "FEMALE" }], ["니트", { categories: "TOP/KNIT" }]] as const).entries())
+  for (const [i, [what, args, nos]] of ([["코트", { categories: "OUTER/COAT", gender: "FEMALE" }, ["MW26FWCT105", "MW26FWCT101"]], ["니트", { categories: "TOP/KNIT" }, ["MW26FWKN112", "MW26FWKN116", "MW26FWKN117"]]] as const).entries())
     test(`무대 사진 검색 ${i + 1}: ${what}`, async ({ page }) => {
       scripts({ agent: "IMAGE_PRODUCT_FINDER", delayMs: 2500, tools: [{ name: "find_products", args }], reply: { text: "Here are items that look close to your photo.", tables: [], links: [], checkPoints: [], drafts: [], sources: [],
-        products: [{ ref: "r1", rows: [0, 1, 2, 3] }], imageFeatures: { type: i ? "knit" : "coat", color: i ? "pink" : "black", fit: null, pattern: null } } });
+        products: nos.map((styleNo) => ({ styleNo, why: i ? "A soft knit in a close colour." : "A long coat with a similar shape." })), imageFeatures: { type: i ? "KNIT" : "COAT", color: i ? "PINK" : "BLACK", fit: null, pattern: null } } });
       const s = new Stage(page, `사진검색${i + 1}`), d = await open(page);
       await s.shot("0_서랍");
       s.start();

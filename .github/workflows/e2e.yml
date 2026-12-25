@@ -20,7 +20,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: frontend/e2e
       - run: bash frontend/e2e/scripts/l2.sh up vc
-      - env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e" }
+      - env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e", L2_FILES: stage-ai-l2 }
         run: bash frontend/e2e/scripts/l2.sh test "${{ inputs.agents }}" ${{ inputs.args }}
       - uses: actions/upload-artifact@v4
         if: always()
