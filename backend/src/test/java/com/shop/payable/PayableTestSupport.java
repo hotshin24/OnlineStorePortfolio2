@@ -77,6 +77,7 @@ abstract class PayableTestSupport {
         }
     }
 
+    @Autowired com.shop.payable.service.PayableCheckRules checkRules;
     @Autowired JdbcTemplate jdbc;
     @Autowired SupplierService suppliers;
     @Autowired PurchaseOrderService orders;
@@ -106,11 +107,15 @@ abstract class PayableTestSupport {
 
     @AfterEach
     void restore() {
+        // 시험이 만든 자료가 매일 검증의 약속을 모두 지키는지 지우기 전에 본다
+        Map<String, List<String>> broken = new java.util.LinkedHashMap<>();
+        for (String r : checkRules.rules()) { List<String> x = checkRules.sample(r, 10); if (!x.isEmpty()) broken.put(r, x); }
         // 자기 자신을 가리키는 표가 있어 뒤 번호부터 지운다
         for (int i = 0; i < KEYS.length; i++) jdbc.update("DELETE FROM " + KEYS[i][1] + " WHERE " + KEYS[i][0] + " > ? ORDER BY " + KEYS[i][0] + " DESC", max[i]);
         for (Map<String, Object> s : stocks)
             jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, DEFECTIVE_QTY = ?, INSPECTION_PENDING_QTY = ?, SOLD_OUT_AT = ?, FIRST_GENERAL_ORDERABLE_AT = ?, LAST_PRODUCTION_INBOUND_AT = ?, STOCK_QUANTITY_CHANGED_AT = ? WHERE STOCK_ID = ?",
                     s.get("NORMAL_QTY"), s.get("DEFECTIVE_QTY"), s.get("INSPECTION_PENDING_QTY"), s.get("SOLD_OUT_AT"), s.get("FIRST_GENERAL_ORDERABLE_AT"), s.get("LAST_PRODUCTION_INBOUND_AT"), s.get("STOCK_QUANTITY_CHANGED_AT"), s.get("STOCK_ID"));
+        assertThat(broken).as("매일 검증 위반").isEmpty();
     }
 
     // ---------------------------------------------------------------- 도우미

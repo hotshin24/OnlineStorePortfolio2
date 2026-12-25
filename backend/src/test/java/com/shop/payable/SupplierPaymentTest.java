@@ -173,6 +173,7 @@ class SupplierPaymentTest extends PayableTestSupport {
         long sp = supplier("SME");
         String no = confirmed(sp), rc = receive(no, 100);
         long first = ledgers(sp).getFirst();
+        jdbc.update("UPDATE SCM_PURCHASE_ORDER_LINE SET UNIT_PRICE_AMT = 37999.99 WHERE PURCHASE_ORDER_LINE_ID = (SELECT PURCHASE_ORDER_LINE_ID FROM SCM_PURCHASE_LEDGER WHERE PURCHASE_LEDGER_ID = ?)", first);
         jdbc.update("UPDATE SCM_PURCHASE_LEDGER SET KRW_AMT = 3799999, FOREIGN_AMT = 3799999 WHERE PURCHASE_LEDGER_ID = ?", first);   // 나누어떨어지지 않는 금액
         code(CLERK, () -> ledgerService.split(first, 60), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 검수 전
         inspect(rc, no, 60);
@@ -247,6 +248,29 @@ class SupplierPaymentTest extends PayableTestSupport {
             code(CLERK, () -> { payments.request(CLERK, p, ver(p)); return null; }, ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
         }
         if (made.isEmpty()) code(CLERK, () -> payments.create(form(sp2, 2_280_000, ledgers(sp2))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+    }
+
+    @Test
+    @DisplayName("매일 검증: 금액, 수량, 묶음, 사본, 기한을 하나씩 어긋나게 하면 그 규칙이 찾고, 되돌리면 0건이다")
+    void dailyCheck() {
+        long sp = supplier("SME");
+        String no = confirmed(sp), rc = receive(no, 100);
+        inspect(rc, no, 100);
+        String p = as(CLERK, () -> payments.create(form(sp, 3_800_000, ledgers(sp))));
+        long g = ledgers(sp).getFirst();
+        broken("PAYABLE_LEDGER_CONFIRM", "UPDATE SCM_PURCHASE_LEDGER SET LEDGER_QTY = ? WHERE PURCHASE_LEDGER_ID = " + g, 99, 100);
+        broken("PAYABLE_LEDGER_COPY", "UPDATE SCM_PURCHASE_LEDGER SET SUBCONTRACT_ACT_APPLIED_YN = ? WHERE PURCHASE_LEDGER_ID = " + g, "N", "Y");
+        broken("PAYABLE_PAYMENT_SUM", "UPDATE SCM_SUPPLIER_PAYMENT SET LEDGER_TOTAL_KRW_AMT = ? WHERE SUPPLIER_PAYMENT_NO = '" + p + "'", 3_799_999, 3_800_000);
+        broken("PAYABLE_RECEIPT_COST", "UPDATE SCM_RECEIPT_COST SET RECEIPT_QTY = ? WHERE RECEIPT_LINE_ID = (SELECT RECEIPT_LINE_ID FROM SCM_PURCHASE_LEDGER WHERE PURCHASE_LEDGER_ID = " + g + ")", 99, 100);
+        broken("PAYABLE_LEGAL_OVERDUE", "UPDATE SCM_SUPPLIER_PAYMENT SET LEGAL_DUE_DT = ?, AGREED_PAYMENT_DT = LEAST(AGREED_PAYMENT_DT, LEGAL_DUE_DT) WHERE SUPPLIER_PAYMENT_NO = '" + p + "'", LocalDate.of(2026, 12, 5), LocalDate.of(2027, 2, 4));
+    }
+
+    private void broken(String rule, String sql, Object wrong, Object right) {
+        assertThat(checkRules.sample(rule, 10)).as(rule).isEmpty();
+        jdbc.update(sql, wrong);
+        assertThat(checkRules.sample(rule, 10)).as(rule).hasSize(1);
+        jdbc.update(sql, right);
+        assertThat(checkRules.count(rule)).as(rule).isZero();
     }
 
     private List<Long> unpaidIds(long sp) { return jdbc.queryForList("SELECT PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ? AND SUPPLIER_PAYMENT_ID IS NULL ORDER BY PURCHASE_LEDGER_ID", Long.class, sp); }
