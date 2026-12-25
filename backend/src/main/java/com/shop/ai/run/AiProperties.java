@@ -13,8 +13,9 @@ import java.time.LocalDateTime;
  * @param testRecordsDir      가상 고객 시험 기록 폴더 (4번 도구의 runs). 읽기만 한다. 비우면 기록 없이 실행 상태만 보인다
  * @param spendLimitClearedAt 업체 지출 한도로 막힌 접수를 푸는 때. 이 시각보다 뒤에 지출 한도로 끝난 실행이 있으면 새 접수를 받지 않는다.
  *                            막힘을 실행 행에서 읽으므로 서버를 다시 켜도 그대로 막혀 있다 (인계 12-5)
+ * @param photoExternalEnabled 고객 사진을 실제 업체에 보내도 되는지. 법무 확인 전에는 켜지 않는다: 꺼져 있으면 가짜 모델에서만 사진을 받는다 (사용자 12-25)
  */
 @ConfigurationProperties("shop.ai")
 public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("local") String applicationVersion, String environmentNm, String testRecordsDir,
-                           LocalDateTime spendLimitClearedAt) {
+                           LocalDateTime spendLimitClearedAt, @DefaultValue("false") boolean photoExternalEnabled) {
 }

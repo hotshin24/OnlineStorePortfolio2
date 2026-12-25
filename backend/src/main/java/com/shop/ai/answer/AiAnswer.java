@@ -11,16 +11,20 @@ import java.util.List;
 public record AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts,
                        List<Product> products, List<Source> sources, List<String> missingParts,
                        @JsonInclude(JsonInclude.Include.NON_NULL) Search search, @JsonInclude(JsonInclude.Include.NON_NULL) Choices choices,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) List<Action> actions, @JsonInclude(JsonInclude.Include.NON_NULL) BagPick.Pending pending) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) List<Action> actions, @JsonInclude(JsonInclude.Include.NON_NULL) BagPick.Pending pending,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) ImageFeatures imageFeatures) {
 
     public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts, Search search, Choices choices) {
-        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, null, null);
+        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, null, null, null);
     }
 
     /** 상품 찾기가 아닌 답 */
     public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts) {
         this(text, tables, links, checkPoints, drafts, products, sources, missingParts, null, null);
     }
+
+    /** 고객 사진에서 AI가 읽은 옷의 생김새 (이미지 검색). 종류와 컬러로만 찾고, 핏과 무늬는 화면에 보이기만 한다 */
+    public record ImageFeatures(String type, String color, String fit, String pattern) {}
 
     public record Table(String title, List<String> columns, List<List<String>> rows) {}
 

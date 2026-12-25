@@ -43,7 +43,7 @@ import java.util.regex.Pattern;
 public class AiAnswerReader {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices", "actions");
+    private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices", "actions", "imageFeatures");
     private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"), "actions", Set.of("type", "styleNo"));
     /** 한 답에 할 수 있는 화면 동작 */
     private static final int MAX_ACTIONS = 3;
@@ -68,10 +68,11 @@ public class AiAnswerReader {
      * @param draftFields 초안을 허용한 칸. 초안을 쓰지 않는 에이전트는 빈 것
      * @param toolNames  도구 → 출처에 보일 이름
      * @param forAdmin   관리자 화면이면 한국어, 고객 화면이면 영어로 안내한다
+     * @param photo      사진 검색이면 사진에서 읽은 생김새를 받고, 같은 상품이라거나 사람을 말하는 글을 뺀다
      * @param voice      음성 쇼핑이면 한국어로 안내하고 화면 동작을 받는다
      */
-    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice) {
-        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) { this(menus, labels, draftFields, toolNames, forAdmin, false); }
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice, boolean photo) {
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) { this(menus, labels, draftFields, toolNames, forAdmin, false, false); }
 
         String say(String korean, String english) { return forAdmin || voice ? korean : english; }
     }
@@ -115,7 +116,7 @@ public class AiAnswerReader {
             // 찾은 답이면 마지막 조건으로 찾은 것만, 4개까지: 앞의 넓은 검색에서 고른 상품은 조건에 맞지 않을 수 있다 (AI-107 B)
             Hit hit = found == null ? null : SearchAnswer.hit(found, no);
             if (found != null && (hit == null || products.size() == ProductSearch.SHOWN)) continue;
-            products.add(new Product(no, reason(no, why, evidence) ? why.strip() : "", hit == null ? null : hit.colorCd()));
+            products.add(new Product(no, reason(no, why, evidence) && !(rules.photo() && PhotoWords.forbidden(why)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
         }
         List<Source> sources = new ArrayList<>();
         for (JsonNode s : a.path("sources")) if (ok.has("id", s.asString())) sources.add(new Source(s.asString(), null, null));
@@ -130,6 +131,7 @@ public class AiAnswerReader {
             actions = List.of();
             text = "그 일은 말로 할 수 없어요. 화면에서 직접 눌러 주세요.";   // 하지 않은 일을 했다고 읽지 않게
         }
+        if (rules.photo() && PhotoWords.forbidden(text)) text = products.isEmpty() ? "Please try another photo, or crop closer to one item." : PhotoWords.SIMILAR;
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게 (AI-100 A)
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
         else if (!ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
@@ -137,7 +139,7 @@ public class AiAnswerReader {
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
-        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending());
+        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), rules.photo() ? PhotoWords.features(a.path("imageFeatures")) : null);
     }
 
     /** 마지막으로 성공한 상품 찾기. 도구를 여러 번 불렀으면 부른 차례로 뒤의 것 */
@@ -227,7 +229,7 @@ public class AiAnswerReader {
         for (Map.Entry<String, JsonNode> e : a.properties()) {
             if (!KEYS.contains(e.getKey())) return false;
             if (e.getKey().equals("text")) continue;
-            if (e.getKey().equals("choices")) {
+            if (e.getKey().equals("choices") || e.getKey().equals("imageFeatures")) {
                 if (!e.getValue().isObject() && !e.getValue().isNull()) return false;
                 continue;
             }

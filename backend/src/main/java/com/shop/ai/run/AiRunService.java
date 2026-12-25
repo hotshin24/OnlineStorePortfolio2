@@ -81,11 +81,14 @@ public class AiRunService {
 
     /**
      * @param image      사진 한 장(Base64). 저장하지 않고, 받는 도우미가 정해져 있다
+     * @param imageSendConfirmed 고객이 이 사진을 AI 업체에 보내는 데 이번에 동의했는지. 사진마다 받는다
      * @param stateToken 서버가 준 대화 상태 (더 보기나 정렬을 한 뒤 새로 물을 때)
      * @param choice     답의 선택 단추를 눌렀을 때. 이때 question은 비운다: 글은 서버가 저장해 둔 단추에서 읽는다
      * @param selected   화면에서 고른 상품. 이 대화의 마지막 답에 보인 것만
      */
-    public record Start(String agentCd, String conversationNo, String question, Context context, String image, String stateToken, Choice choice, Selected selected) {
+    public record Start(String agentCd, String conversationNo, String question, Context context, String image, String stateToken, Choice choice, Selected selected, Boolean imageSendConfirmed) {
+        public Start(String agentCd, String conversationNo, String question, Context context, String image, String stateToken, Choice choice, Selected selected) { this(agentCd, conversationNo, question, context, image, stateToken, choice, selected, null); }
+
         public Start(String agentCd, String conversationNo, String question, Context context) { this(agentCd, conversationNo, question, context, null, null, null, null); }
 
         public Start(String agentCd, String conversationNo, String question, Context context, String image) { this(agentCd, conversationNo, question, context, image, null, null, null); }
@@ -150,8 +153,11 @@ public class AiRunService {
 
     /** 지금 쓸 수 있는 도우미: 사용 중인 설정이 있고, 도구를 하나라도 쓸 권한이 있는 것 */
     public List<Agent> agents(AiSubject subject) {
-        return engine.definitions().values().stream().filter(d -> allowed(subject, d) && versions.usable(d) != null).map(d -> new Agent(d.code(), d.name(), d.examples())).toList();
+        return engine.definitions().values().stream().filter(d -> allowed(subject, d) && !photoLocked(d, props.photoExternalEnabled()) && versions.usable(d) != null).map(d -> new Agent(d.code(), d.name(), d.examples())).toList();
     }
+
+    /** 사진 도우미가 실제 업체에 이어져 있고 사진을 보내도 된다는 설정이 없다 */
+    static boolean photoLocked(AiDefinition d, boolean externalEnabled) { return d.image() && !d.vendor().equals("FAKE") && !externalEnabled; }
 
     private boolean allowed(AiSubject subject, AiDefinition d) {
         if (d.forAdmin() != subject instanceof AiSubject.Admin) return false;
@@ -172,6 +178,7 @@ public class AiRunService {
         AiDefinition def = engine.definitions().get(req.agentCd());
         if (def == null) throw unavailable();
         if (!allowed(subject, def)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "이 도우미를 쓸 권한이 없습니다.");
+        if (photoLocked(def, props.photoExternalEnabled())) throw unavailable();   // 사진을 읽기 전에 막는다
         if (def.review() && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
         // 저장하고 보내기 전에 (AI-80, IM-1028, IM-1030)
         if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");
@@ -179,6 +186,7 @@ public class AiRunService {
         AiImage image = null;
         if (req.image() != null) {
             if (!def.image()) throw invalid("사진을 받지 않는 도우미입니다.");
+            if (!Boolean.TRUE.equals(req.imageSendConfirmed())) throw invalid("Please confirm that this photo can be sent to our AI provider.");
             try {
                 image = AiImage.of(req.image());
             } catch (IllegalArgumentException e) {

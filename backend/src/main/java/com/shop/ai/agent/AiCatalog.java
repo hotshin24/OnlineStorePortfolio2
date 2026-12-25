@@ -57,6 +57,13 @@ public class AiCatalog {
             마지막 답의 JSON: text는 읽어 줄 말. products는 보여 줄 상품 4개까지, styleNo와 짧은 까닭. actions는 화면 동작 3개까지, type과 styleNo(쓰지 않으면 null). choices는 null, tables, links, checkPoints, drafts, sources는 빈 배열로 둔다.
             """;
 
+    private static final String PHOTO_FORMAT = """
+            "imageFeatures": what you read from the photo in this message, or null. type is one of %s. color is one of %s. fit is one of %s. pattern is one of %s.
+            """.formatted(words(com.shop.ai.answer.PhotoWords.TYPES), words(com.shop.ai.answer.PhotoWords.COLORS), words(com.shop.ai.answer.PhotoWords.FITS), words(com.shop.ai.answer.PhotoWords.PATTERNS));
+
+    /** 차례를 정해야 지시문의 해시가 서버마다 같다 */
+    private static String words(java.util.Set<String> s) { return String.join(", ", new java.util.TreeSet<>(s)); }
+
     /** 도구 이름. 답의 출처와 "조회 중" 표시에 쓴다. 고객 도구는 영어 */
     public static final Map<String, String> TOOL_NAMES = Map.ofEntries(Map.entry("today_todo", "오늘 할 일"), Map.entry("supply_deadlines", "공급 기한"), Map.entry("shipment_stalls", "출고 지연"),
             Map.entry("hold_reasons", "주문 보류"), Map.entry("payment_exceptions", "결제 예외"), Map.entry("stock_search", "재고"), Map.entry("batch_run", "배치 실행 결과"), Map.entry("batch_runs", "배치 실행 이력"),
@@ -113,7 +120,7 @@ public class AiCatalog {
     }
 
     /** 질문 앞에 붙일 지금의 자료를 읽는 조회. 없으면 null. 자주 바뀌어 설정 버전에 넣지 않는다 */
-    public java.util.concurrent.Callable<String> context(String agentCd) { return agentCd.equals("PRODUCT_FINDER") || agentCd.equals("VOICE_SHOPPING") ? find::categories : null; }
+    public java.util.concurrent.Callable<String> context(String agentCd) { return java.util.Set.of("PRODUCT_FINDER", "VOICE_SHOPPING", "IMAGE_PRODUCT_FINDER").contains(agentCd) ? find::categories : null; }
 
     public AdReviewChecks review() { return review; }
 
@@ -133,7 +140,9 @@ public class AiCatalog {
                 define("PRODUCT_FINDER", "Product Finder", List.of("Show me wool coats under ₩2,000,000 for work.", "I need a gift. A hat or a scarf, please."), false, "CUSTOMER", List.of(find.find(), sizes.compare(), sizes.info()), List.of(), Map.of(), 32_000, 2_400, vendor),
                 define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "What size is the model wearing?"), false, "CUSTOMER", List.of(sizes.info(), sizes.closest()), List.of(), Map.of(), 20_000, 2_000, vendor),
                 more(define("VOICE_SHOPPING", "Voice Shopping", List.of("검은색 코트 보여 줘", "M으로 하나 담아 줘"), false, "CUSTOMER", List.of(find.find(), sizes.info(), sizes.closest(), bag.choose()), List.of(), Map.of(), 32_000, 2_400, vendor), VOICE_FORMAT,
-                        "actions", array(object(Map.of("type", TEXT, "styleNo", Map.of("type", List.of("string", "null"))))))))
+                        "actions", array(object(Map.of("type", TEXT, "styleNo", Map.of("type", List.of("string", "null")))))),
+                more(define("IMAGE_PRODUCT_FINDER", "Search with a photo", List.of("Find something like this.", "Like this, but under ₩1,000,000."), false, "CUSTOMER", List.of(find.find(), sizes.compare(), sizes.info()), List.of(), Map.of(), 32_000, 2_400, vendor), PHOTO_FORMAT,
+                        "imageFeatures", Map.of("anyOf", List.of(object(Map.of("type", MAYBE, "color", MAYBE, "fit", MAYBE, "pattern", MAYBE)), Map.of("type", "null"))))))
             m.put(d.code(), d);
         return m;
     }
@@ -188,7 +197,7 @@ public class AiCatalog {
 
     private static Map<String, Object> array(Map<String, Object> items) { return Map.of("type", "array", "items", items); }
 
-    private static final Map<String, Object> TEXT = Map.of("type", "string");
+    private static final Map<String, Object> TEXT = Map.of("type", "string"), MAYBE = Map.of("type", List.of("string", "null"));
 
     /** 마지막 답의 모양 (구현 명세 2장) */
     private static final Map<String, Object> RESULT = object(Map.of("text", TEXT,

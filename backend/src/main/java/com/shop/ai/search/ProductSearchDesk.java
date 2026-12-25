@@ -30,7 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class ProductSearchDesk {
 
-    private static final String AGENT = "PRODUCT_FINDER";
+    /** 화면에 더 보기와 조건 줄이 있는 도우미 */
+    private static final java.util.Set<String> AGENTS = java.util.Set.of("PRODUCT_FINDER", "IMAGE_PRODUCT_FINDER");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     /** 회원마다 1분에. ponytail: 서버 메모리에서 센다. 서버가 둘이면 합쳐 두 배까지 된다 */
     static final int PER_MINUTE = 60;
@@ -39,8 +40,11 @@ public class ProductSearchDesk {
      * @param stateToken 마지막으로 받은 상태
      * @param choice     마지막 답의 단추를 눌렀을 때. 아니면 action
      * @param action     MORE, SORT, SET, REMOVE
+     * @param agentCd    어느 도우미의 답인지. 비우면 상품 찾기
      */
-    public record Request(String stateToken, AiRunService.Choice choice, String action, String kind, String value, String sort) {}
+    public record Request(String stateToken, AiRunService.Choice choice, String action, String kind, String value, String sort, String agentCd) {
+        public Request(String stateToken, AiRunService.Choice choice, String action, String kind, String value, String sort) { this(stateToken, choice, action, kind, value, sort, null); }
+    }
 
     public record Response(List<Map<String, Object>> products, Map<String, Object> search, SearchAnswer.Choices choices) {}
 
@@ -62,7 +66,9 @@ public class ProductSearchDesk {
     }
 
     public Response search(AiSubject.Member me, SalesChannel channel, Request q) {
-        runs.requireSignedIn(me, AGENT);
+        String agent = q.agentCd() == null ? "PRODUCT_FINDER" : q.agentCd();
+        if (!AGENTS.contains(agent)) throw invalid();
+        runs.requireSignedIn(me, agent);
         limit(me.memberId());
         SearchTokens.Owner owner = new SearchTokens.Owner(me.memberId(), me.deviceId());
         SearchTokens.Opened t;
@@ -70,7 +76,7 @@ public class ProductSearchDesk {
         boolean more = q.choice() == null && "MORE".equals(q.action());
         try {
             t = tokens.open(owner, q.stateToken(), LocalDateTime.now(clock));
-            LastAnswer last = runs.lastAnswer(me, AGENT, t.conversationNo());
+            LastAnswer last = runs.lastAnswer(me, agent, t.conversationNo());
             if (!last.runNo().equals(t.runNo())) throw new Refused("바탕 답");   // 다른 탭에서 새로 물었다
             s = q.choice() != null ? choose(t.state(), last, q.choice()) : change(t.state(), q);
         } catch (SearchTokens.Rejected | Refused e) {

@@ -29,8 +29,8 @@ public record AiDefinition(String code, String name, List<String> examples, bool
     /** 가상 고객 시험(#11-A): 부모는 묶음 기록만 하고, 다음 행동을 단계마다 밖에서 묻는다 */
     public boolean customers() { return code.equals("VIRTUAL_CUSTOMER"); }
 
-    /** 질문에 사진 한 장을 붙일 수 있는 도우미. 이름이 정해지면(AI-96) 여기에 적는다 */
-    public static final java.util.Set<String> IMAGES = java.util.Set.of();
+    /** 질문에 사진 한 장을 붙일 수 있는 도우미 (AI-96) */
+    public static final java.util.Set<String> IMAGES = java.util.Set.of("IMAGE_PRODUCT_FINDER");
 
     public boolean image() { return IMAGES.contains(code); }
 
