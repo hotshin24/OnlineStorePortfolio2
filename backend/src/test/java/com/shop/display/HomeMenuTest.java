@@ -101,7 +101,7 @@ class HomeMenuTest {
         run(WRITER, () -> admin.rules(id, new RulesInput(menuVer(id), List.of(r)), WRITER));
     }
 
-    private void items(long id, ItemInput... i) {
+    private void items(long id, MenuAdminService.ItemInput... i) {
         run(WRITER, () -> admin.items(id, new ItemsInput(menuVer(id), List.of(i)), WRITER));
     }
 
