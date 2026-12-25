@@ -59,6 +59,7 @@ test("시연: 서랍에 사이즈 탭이 없고 상품 상세에 Find my size가
   await openStudio(page);
   const d = page.getByRole("dialog", { name: "AI Studio" });
   await expect(d.getByRole("tab")).toHaveText(["Find products"]);
+  await expect(d.getByText("Please don't include names, contact details or body measurements.")).toBeVisible();   // 이 판의 서버는 그런 글을 막지 않는다
   await page.goto(`${CUSTOMER}/products/MOCK001`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Find my size" })).toHaveCount(0);

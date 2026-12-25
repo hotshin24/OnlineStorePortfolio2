@@ -387,3 +387,19 @@ test("물건이 오지 않아 닫힌 반품: 코드 대신 까닭과 다시 할 
   await expect(s).toContainText("If you've already sent it, or would like to request a return again, please contact Customer Service.");
   await expect(s).not.toContainText(/reject/i);
 });
+
+test("소셜 로그인의 작은 창은 로그인을 연장하지 않는다. 원래 창에서 로그인이 바뀌어도 마찬가지다", async ({ page }) => {
+  await page.route("**/api/members/token/refresh", (r) => json(r, {}, 401));
+  await page.goto(CUSTOMER);
+  await expect(page.getByRole("navigation", { name: "Account and bag" }).getByRole("link", { name: "Sign in" })).toBeAttached();
+  const n: string[] = [];
+  await page.context().route("**/api/members/token/refresh", (r) => (n.push(r.request().url()), json(r, {}, 401)));
+  await page.context().addInitScript(() => { window.close = () => undefined; });   // 창이 바로 닫히지 않게 해 두고 본다
+  const opened = page.waitForEvent("popup");
+  await page.evaluate(() => void window.open("/auth/callback?provider=NAVER&code=c&state=s", "monowave-social"));
+  const win = await opened;
+  await expect(win.getByText("Signing you in…").or(win.getByText("You can close this window."))).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("monowave.session", "changed"));
+  await win.waitForTimeout(800);
+  expect(n).toEqual([]);
+});
