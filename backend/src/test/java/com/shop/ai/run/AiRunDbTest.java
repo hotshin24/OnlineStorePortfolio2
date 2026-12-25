@@ -607,6 +607,54 @@ class AiRunDbTest {
         assertThat(model.requests().stream().skip(from).map(q -> q.messages().getFirst().text())).hasSize(6).allSatisfy(q -> assertThat(q).contains("REF-").doesNotContain("5612-3456-7890").doesNotContain("561234567890"));
     }
 
+    /** 한 번 부르는 데 sec초 걸리는 가짜 모델. 실제 클라이언트처럼 받은 제한 시간을 넘으면 끊는다 */
+    private void slow(String agent, double sec, java.util.function.Function<Integer, com.shop.ai.model.AiModelClient.Reply> reply) {
+        int turn = slowTurn.merge(agent, 1, Integer::sum);
+        model.then(agent, q -> {
+            long ms = Math.min((long) (sec * 1000), q.timeout().toMillis());
+            Thread.sleep(ms);
+            if (ms < (long) (sec * 1000)) throw new com.shop.ai.model.AiModelException(com.shop.ai.model.AiModelException.Kind.TIMEOUT);
+            return reply.apply(turn);
+        });
+    }
+    private final Map<String, Integer> slowTurn = new java.util.HashMap<>();
+    private static com.shop.ai.model.AiModelClient.Reply says(String text) { return new com.shop.ai.model.AiModelClient.Reply(text, List.of(), com.shop.ai.model.AiModelClient.Stop.END, FakeAiModelClient.USAGE, "f", "f"); }
+    private static com.shop.ai.model.AiModelClient.Reply asks(String tool) { return new com.shop.ai.model.AiModelClient.Reply(null, List.of(new ToolCall("c1", tool, Map.of())), com.shop.ai.model.AiModelClient.Stop.TOOL_USE, FakeAiModelClient.USAGE, "f", "f"); }
+
+    @Test
+    @DisplayName("14번 측정: 에이전트가 느리거나 끊길 때 사용자가 기다리는 시간 (가짜 모델, 실제 시간)")
+    void meetingWait() {
+        Map<String, double[]> cases = new java.util.LinkedHashMap<>();   // 가격 심사의 두 호출에 걸리는 초. -1은 첫 호출이 바로 끊김, -2는 두 번 끊김
+        cases.put("모두 보통", new double[]{2, 6});
+        cases.put("하나가 15초", new double[]{2, 15});
+        cases.put("하나가 30초", new double[]{2, 30});
+        cases.put("하나가 답하지 않음", new double[]{2, 999});
+        cases.put("하나가 두 번 모두 느림 (45초씩)", new double[]{45, 45});
+        cases.put("하나가 한 번 끊김", new double[]{-1, 6});
+        cases.put("하나가 두 번 끊김", new double[]{-2, 6});
+        cases.put("넷 모두 답하지 않음", new double[]{999, 999});
+        int n = 0;
+        for (var e : cases.entrySet()) {
+            double[] c = e.getValue();
+            boolean all = c[0] == 999;
+            model.clear();
+            model.thenText(OPS, said("빈 실행"));
+            for (int i = 0; i < (c[0] == -2 ? 2 : c[0] == -1 ? 1 : 0); i++) model.thenError(PRICE, com.shop.ai.model.AiModelException.Kind.CONNECTION);
+            slow(PRICE, Math.max(c[0], 2), t -> asks("price_requests"));
+            slow(PRICE, c[1], t -> says(PRICE_PICKS.replace("\"r2\"", c[0] == -1 ? "\"r3\"" : "\"r2\"")));
+            slow(OPS, all ? 999 : 2, t -> asks("shipment_stalls")); slow(OPS, 3, t -> says(STALLS));
+            slow(SALES, all ? 999 : 2, t -> asks("sales_stat")); slow(SALES, 4, t -> says(said("매출 정리")));
+            slow(DAILY, all ? 999 : 2, t -> asks("batch_runs")); slow(DAILY, 2, t -> says(said("검증 정리")));
+            slow(MEETING, 2, t -> says(plan(PRICE, OPS, SALES, DAILY))); slow(MEETING, 2, t -> says(order(PRICE, OPS, SALES, DAILY)));
+            Map<String, Object> r = meetAfterBlank("key-wait-" + n++, 120);
+            System.out.println("WAIT " + e.getKey() + " | " + r.get("status") + " " + r.get("failure") + " | 빠진 부분 " + r.get("missingParts") + " | 부분 "
+                    + children()
+                    + " | 기다린 시간 " + String.format("%.1f초", waited / 1e9) + " | 부른 수 " + model.requests().size());
+        }
+    }
+
+    private long waited;
+
     private static com.shop.ai.model.AiModelClient.Usage usage(com.shop.ai.model.AiModelClient.Request q) {
         return new com.shop.ai.model.AiModelClient.Usage(q.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length / 3, 200, 0, 0);
     }
@@ -910,7 +958,9 @@ class AiRunDbTest {
                 new com.shop.ai.engine.AiRunAllowance.Caps(12, 12, 120_000, 8_000, 60_000, 1_200, new BigDecimal("0.02"), c.prices()), 4, o.vendor(), o.model(), o.options(), o.resultSchema(),
                 new AiRunLoop.Timing(t.maxRetries(), t.retryMin(), t.retryMax(), t.modelTimeout(), java.time.Duration.ofSeconds(seconds)), o.priceVerified());
         assertThat(def.meeting()).isTrue();
+        long t0 = System.nanoTime();
         as(me, () -> { new AiMeeting(engine.store(), engine.loop(), engine.gate(), engine.reads(), engine.executor(), engine.definitions(), versions, () -> 5).run(id, def, (AiSubject.Admin) me, "회의 준비해줘", canceled); return null; });
+        waited = System.nanoTime() - t0;
         assertThat(count("SYS_AI_RUN WHERE ENDED_AT IS NULL")).as("남는 실행이 없다").isZero();
         return runs.get(me, no);
     }
