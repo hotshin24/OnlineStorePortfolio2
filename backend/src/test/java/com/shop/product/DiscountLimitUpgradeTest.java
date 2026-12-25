@@ -47,7 +47,7 @@ class DiscountLimitUpgradeTest {
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0), D8 = LocalDateTime.of(2026, 12, 8, 0, 0), D10 = LocalDateTime.of(2026, 12, 10, 0, 0), D11 = D10.plusDays(1);
     static final long A = 1, B = 3, C = 7, D = 9;
     /** 표마다 옛 칸으로 셈한 행 수와 검사 값. 얹기 전과 바로 뒤 */
-    static final Map<String, String> BEFORE = new LinkedHashMap<>(), AFTER = new LinkedHashMap<>();
+    static final Map<String, String> BEFORE = new LinkedHashMap<>(), AFTER = new LinkedHashMap<>(), LATEST = new LinkedHashMap<>();   // LATEST: 모든 파일을 올린 바로 뒤. 가격 처리가 주문과 결제를 바꾸지 않는지 견준다
     static long pending, approved, approvedBack, running, normal, colorSale;
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -78,8 +78,16 @@ class DiscountLimitUpgradeTest {
                 upTo.accept("46");
                 cols.forEach((t, c) -> AFTER.put(t, digest(jdbc, t, c)));
                 upTo.accept("latest");
+                for (String t : ORDERS) LATEST.put(t, digest(jdbc, t));
             };
         }
+    }
+
+    private static final List<String> ORDERS = List.of("ORD_ORDER", "ORD_ORDER_ITEM", "ORD_ORDER_ITEM_DETAIL", "PAY_PAYMENT");
+
+    /** 지금 있는 모든 칸으로 셈한 값 */
+    private static String digest(JdbcTemplate jdbc, String table) {
+        return digest(jdbc, table, jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION", String.class, table));
     }
 
     private static String digest(JdbcTemplate jdbc, String table, List<String> cols) {
@@ -198,8 +206,7 @@ class DiscountLimitUpgradeTest {
         clock.set(D11.plusMinutes(1));
         batch.applyPrices();
         assertThat(color3()).isEqualTo(129_000);
-        for (String t : List.of("ORD_ORDER", "ORD_ORDER_ITEM", "ORD_ORDER_ITEM_DETAIL", "PAY_PAYMENT"))
-            assertThat(digest(jdbc, t, jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION", String.class, t))).as(t).isEqualTo(BEFORE.get(t));
+        for (String t : ORDERS) assertThat(digest(jdbc, t)).as(t).isEqualTo(LATEST.get(t));
     }
 
     private long price(long style) { return jdbc.queryForObject("SELECT CURRENT_SALE_PRICE_AMT FROM PRD_STYLE WHERE STYLE_ID = ?", BigDecimal.class, style).longValue(); }
