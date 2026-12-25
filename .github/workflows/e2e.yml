@@ -20,6 +20,10 @@ concurrency:
 
 jobs:
   mock:
+    strategy:
+      fail-fast: false
+      matrix:
+        b: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -49,7 +53,7 @@ jobs:
 
       - name: 브라우저 설치
         working-directory: frontend/e2e
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: npx playwright install --with-deps ${{ matrix.b }}
       - name: 타입과 가짜 응답 시험
         env:
           CI: "true"
@@ -59,14 +63,18 @@ jobs:
           (cd frontend/admin && npx tsc -b && npm run lint)
           (cd frontend/customer && export SITE_ENV=test SITE_URL=http://127.0.0.1:3189 && npx next typegen && npx tsc --noEmit -p . && npm run lint)
           export SHOTS=$GITHUB_WORKSPACE/frontend/e2e/test-results/shots
-          cd frontend/e2e && npx tsc --noEmit -p . && npx playwright test -c playwright.mock.config.ts customer.spec --workers=2 --project=chromium-pc --project=firefox-pc --project=webkit-mobile
+          cd frontend/e2e && npx tsc --noEmit -p . && npx playwright test -c playwright.mock.config.ts customer.spec --workers=2 --project=${{ matrix.b == 'webkit' && 'webkit-mobile' || format('{0}-pc', matrix.b) }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mock
+          name: mock-${{ matrix.b }}
           path: frontend/e2e/test-results
           retention-days: 5
   real:
+    strategy:
+      fail-fast: false
+      matrix:
+        b: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -96,18 +104,18 @@ jobs:
 
       - name: 브라우저 설치
         working-directory: frontend/e2e
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: npx playwright install --with-deps ${{ matrix.b }}
       - name: 실제 서버 시험
         env:
           CI: "true"
         shell: bash {0}
         run: |
           bash frontend/e2e/scripts/db.sh up && . frontend/e2e/scripts/env.sh && cd frontend/e2e
-          npx playwright test tests/customer/member-isolation.spec.ts tests/customer/shop.spec.ts tests/customer/auth.spec.ts tests/customer/account.spec.ts tests/customer/addresses.spec.ts tests/customer/returns.spec.ts tests/customer/track.spec.ts tests/customer/social.spec.ts --retries=0; b=$?
+          npx playwright test tests/customer/member-isolation.spec.ts tests/customer/shop.spec.ts tests/customer/auth.spec.ts tests/customer/account.spec.ts tests/customer/addresses.spec.ts tests/customer/returns.spec.ts tests/customer/track.spec.ts tests/customer/social.spec.ts --retries=0 --project=customer-pc-${{ matrix.b }} --project=customer-mobile-${{ matrix.b }}; b=$?
           exit $b
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: real
+          name: real-${{ matrix.b }}
           path: frontend/e2e/test-results
           retention-days: 5
