@@ -137,7 +137,17 @@ for g in range(1, 12):
         GROUP_OF[no] = g
         C.append((no, ti, TARGET[no], why, _opts(body), rec, rs, a, f'{GLABEL.get(g, f"그룹 {g}")} ({GNAME[g]}) 답 "{ANS[g]}" ({no} {a})' + (', 추천안' if a == rec else ''), REF[no]))
 assert [c[0] for c in C] == [f'PM-{i}' for i in range(50, 50 + len(C))], [c[0] for c in C]
-CHANGED = {}
+CHANGED = {   # 2026-12-25 3차 확정(사용자 답 1번 창)으로 바뀐 앞선 결정 (9번). 출처 docs/db/3차재설계/의 확정표
+ 'PM-54': '2026-12-25 PM-401 A로 바뀜: 편입 결과를 따로 저장하지 않는다. 고객이 메뉴를 열 때 조건으로 상품을 찾는다. 아래 본문은 당시 기록이다.',
+ 'PM-59': '2026-12-25 PM-406 A로 보완: 상태에 긴급 숨김 `EMERGENCY_HIDDEN`을 더해 7개다. 아래 본문은 당시 기록이다.',
+ 'PM-63': '2026-12-25 PM-199 A로 보완: 지금은 메인 화면만 연다. 카테고리 메인, 브랜드관, 랜딩은 유형만 있고 서버가 거절한다. 아래 본문은 당시 기록이다.',
+ 'PM-65': '2026-12-25 PM-199 A로 바뀜: 섹션 유형에서 콘텐츠 목록을 빼 5개다. 유형마다 가리킬 대상을 DB가 막는 것은 그대로다. 아래 본문은 당시 기록이다.',
+ 'PM-69': '2026-12-25 PM-404 B로 바뀜: 콘텐츠 유형은 코디 사진, 매거진, 룩북이다. 고객 스냅과 영상은 만들지 않는다. 아래 본문은 당시 기록이다.',
+ 'PM-77': '2026-12-25 C-401 A로 넓힘: 대상 구분에 회원 태그를 더해 6개이고, 넣는 줄과 빼는 줄을 나눈다. 빼는 줄이 이긴다. 줄이 없으면 모두에게 보이는 것은 그대로다. 아래 본문은 당시 기록이다.',
+ 'PM-85': '2026-12-25 PM-199 A로 일부 바뀜: 메인 화면은 고칠 때마다 새 판을 만들고 승인한 판을 고치지 않으므로, 편성의 이전 값과 이후 값을 데이터 변경 로그에 따로 남기지 않는다. 기획전, 콘텐츠, 공지의 게시 버전은 그대로다. 아래 본문은 당시 기록이다.',
+ 'PM-94': '2026-12-25 PM-401 A로 바뀜: 편입 결과를 저장하지 않으므로 이 아웃박스 표도 만들지 않는다. 아래 본문은 당시 기록이다.',
+ 'PM-96': '2026-12-25 PM-199 A로 바뀜: 끝난 기획전의 배너는 노출 종료를 고쳐 쓰지 않고, 메인을 읽을 때마다 대상의 상태를 다시 보아 뺀다. 승인한 판을 고치지 않기 때문이다. 아래 본문은 당시 기록이다.',
+}
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 CSS += '\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
@@ -180,7 +190,7 @@ def md(text):  # 원문 마크다운을 그대로 HTML로 (제목, 목록, 표, 
 def one(c):  # 결정 하나 (전체 기록과 결정별 PDF가 함께 씀)
     (no, ti, tg, why, opts, rec, rs, sel, ans, ref) = c
     b = []
-    b.append(f'<h2 class="t">{no}. {il(ti)}</h2><table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
+    b.append(f'<h2 class="t">{no}. {il(ti)}</h2>' + (f'<div class="box" style="border-color:#c00;color:#900">변경 안내: {il(CHANGED[no])}</div>' if no in CHANGED else '') + f'<table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
     b.append('<table><tr><th style="width:44px">선택지</th><th>방식</th><th>장점</th><th>단점</th></tr>')
     for (l, m, p, n) in opts:
         st = ' style="background:#e3eefb"' if l == sel else ''

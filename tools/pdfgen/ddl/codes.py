@@ -94,6 +94,7 @@ COL_GROUP = {
 # 상태 이력과 컬럼 이름만 같은 두 로그: 데이터 변경 로그의 대상은 DATA_CHANGE_TARGET의 ATTR1(SY-5 A, SY-6 A), 관리자 작업 로그는 작업한 테이블 아무거나(SY-7 A)라
 # STATUS_HIST_TARGET의 사용 컬럼이 아니다 (2026-12-17 1차 통합 점검에서 매일 검증 UNKNOWN_CODE_VALUE 거짓 위반으로 찾음)
 SKIP_COLS = {('MBR_DELIVERY_ADDRESS', 'SIGUNGU_CD'),  # 시군구는 법정동 코드 앞 5자리 생성 컬럼, 값 목록이 외부 표준(C-228 B)이라 시드 없음 (주문 칸과 같음, C-311 A)
+             ('MBR_TAG', 'TAG_CD'),  # 태그는 관리자가 표에 만든다. 같은 이름을 공통코드에 한 벌 더 두지 않는다 (C-401 A 반영 해석, 2026-12-25)
              ('PRD_SKU', 'SIZE_CD'), ('SYS_DATA_CHANGE_LOG', 'TARGET_TABLE_NM'), ('SYS_ADMIN_ACTION_LOG', 'TARGET_TABLE_NM'), ('SYS_EVIDENCE_RETENTION_EXTENSION', 'TARGET_TABLE_NM'),
              ('SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE', 'TARGET_TABLE_NM')}   # 정산 차이가 가리키는 표. 상태 이력 대상의 값 목록이 아니다
 # 컬럼이 없는 1차 그룹 (JSON 안의 값, 앱 판단, 공통코드 자체 참조)
@@ -275,7 +276,7 @@ def collect(work=None, sql=None, later=()):
 MBR_PH = {'PAYMENT_PIN_LOCK_COUNT': '2차', 'EMPLOYEE_REVERIFICATION_CYCLE': '2차', 'UNSUBSCRIBE_LINK_VALID_PERIOD': '2차', 'RETURN_ABUSE_RATE': '2차',
           'DORMANT_AFTER_NO_LOGIN': '2차', 'DORMANT_ADVANCE_NOTICE': '2차', 'ANALYTICS_DATA_DELETION_MAX_ATTEMPT': '2차',
           'RECENTLY_VIEWED_DISPLAY_LIMIT': '3차', 'RECENTLY_VIEWED_RETENTION': '3차', 'RESTOCK_SENT_RETENTION': '3차', 'RESTOCK_REQUEST_VALID_PERIOD': '3차', 'RESTOCK_REQUEST_MAX_COUNT': '3차', 'RESTOCK_SEND_MULTIPLIER': '3차',
-          'PREFERENCE_PERIOD': '3차', 'PREFERENCE_HALF_LIFE': '3차', 'PREFERENCE_HALF_SCORE_ORDER_COUNT': '3차', 'PREFERENCE_SELECTED_SCORE': '3차', 'PREFERENCE_RULE_VER': '3차'}  # C-404 B
+          'PREFERENCE_PERIOD': '3차', 'PREFERENCE_HALF_LIFE': '3차', 'PREFERENCE_HALF_SCORE_ORDER_COUNT': '3차', 'PREFERENCE_SELECTED_SCORE': '3차', 'PREFERENCE_RULE_VER': '3차', 'MEMBER_TAG_RELEASED_RETENTION': '3차', 'MEMBER_TAG_RULE_MAX_PERIOD': '3차', 'WISH_PRICE_DROP_SEND_YN': '3차'}  # C-404 B, C-401 A
 MBR_P1 = ({k for g, k in PR.RANGE if g == 'MEMBER_POLICY'} | {'REFRESH_TOKEN_FAMILY_RETENTION_PERIOD'}) - set(MBR_PH)   # 2차 값도 허용 범위를 가질 수 있다 (CM-58 A)
 def policies(G):
     """1차 정책 그룹 11개의 모든 정책값 (정책값 목록 PDF common/policy_list.py도 읽는다)"""

@@ -78,6 +78,8 @@ for x in G:
         GID[x[0]] = SYS_P2_NEW[x[0]][0]
         for _n, v in enumerate(x[7]): CODEID[(x[0], v[0])] = SYS_P2_NEW[x[0]][1] + _n
         continue
+    if x[0] == 'SEARCH_SORT_METHOD':   # 검색-임시 A (2026-12-25): 9번의 3차 새 블록
+        GID[x[0]] = 2175; CODEID.update({(x[0], v[0]): 106088 + k for k, v in enumerate(x[7])}); assert len(x[7]) == 2; continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
         if (x[0], v[0]) in LATE_VALS17 or (x[0], v[0]) in LATE_FIXED or (x[0], v[0]) in LATE_VALS or (x[0], v[0]) in LATE_VALS2 or (x[0], v[0]) in LATE_VALS3 or (x[0], v[0]) in LATE_VALS5 or (x[0], v[0]) in LATE_VALS6 or (x[0], v[0]) in LATE_VALS7 or (x[0], v[0]) in LATE_VALS8 or (x[0], v[0]) in LATE_VALS9 or (x[0], v[0]) in LATE_VALS10 or (x[0], v[0]) in LATE_VALS11 or (x[0], v[0]) in LATE_VALS12 + LATE_VALS13 + LATE_VALS14 + LATE_VALS15 + LATE_VALS16: continue

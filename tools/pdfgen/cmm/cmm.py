@@ -148,6 +148,9 @@ add('FIT','핏','Fit','`MBR_PREFERENCE.TARGET_CD` (차원 FIT), 상품 `PRD_STYL
 add('PRICE_RANGE','가격대','Price Range','`MBR_PREFERENCE.TARGET_CD` (차원 PRICE_RANGE)','N',['최소 금액','최대 금액'],
     [('UNDER_50000','5만 원 미만','Under 50,000 KRW','',['0','49999']),('FROM_50000_TO_99999','5만~10만 원','50,000 to 99,999 KRW','',['50000','99999']),
      ('FROM_100000_TO_199999','10만~20만 원','100,000 to 199,999 KRW','',['100000','199999']),('OVER_200000','20만 원 이상','200,000 KRW and Over','',['200000',''])],'38-1')
+add('MEMBER_TAG_TYPE','회원 태그 유형','Member Tag Type','`MBR_TAG.TAG_TYPE_CD`','Y',[],from_codes('TAG_TYPE_CD'),'컬럼 검토 C-401 A')
+add('MEMBER_TAG_ASSIGNMENT_METHOD','회원 태그 부여 방식','Member Tag Assignment Method','`MBR_TAG.TAG_ASSIGNMENT_METHOD_CD`, `MBR_MEMBER_TAG.TAG_ASSIGNMENT_METHOD_CD`','Y',[],from_codes('TAG_ASSIGNMENT_METHOD_CD'),'컬럼 검토 C-401 A')
+add('MEMBER_TAG_RELEASE_REASON','회원 태그 해제 사유','Member Tag Release Reason','`MBR_MEMBER_TAG.TAG_RELEASE_REASON_CD`','Y',[],from_codes('TAG_RELEASE_REASON_CD'),'컬럼 검토 C-401 A')
 add('PREFERENCE_SOURCE','선호 출처','Preference Source','`MBR_PREFERENCE.PREFERENCE_SOURCE_CD`','Y',['고정 점수'],
     [('EXPLICIT','직접 고름','Explicit','',['']),('INFERRED','구매로 계산','Inferred','',[''])],'38-2, 38-7, C-404 B')
 G[-1] = G[-1][:6] + ([(v[0], v[1], v[2], _withrel('PREFERENCE_SOURCE_CD', v[0], v[3]), v[4]) for v in G[-1][6]],) + G[-1][7:]
@@ -218,7 +221,10 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('PREFERENCE_HALF_SCORE_ORDER_COUNT','50점이 되는 주문 수','Preference Half Score Order Count','방금 산 주문이 이만큼이면 50점. 주문이 늘수록 100에 가까워진다 (C-404 B) [제안]',['2','회']),
      ('PREFERENCE_SELECTED_SCORE','직접 고른 관심의 점수','Preference Selected Score','있던 행은 다음에 저장할 때 바뀐다 (38-2, C-404 B)',['80','']),
      ('PREFERENCE_RULE_VER','취향 점수 규칙 버전','Preference Rule Version','위의 기간·반감·주문 수를 저장하면 서버가 1 올린다. 화면에 보인다 (C-404 B)',['1','']),
+     ('MEMBER_TAG_RELEASED_RETENTION','뗀 태그 기록 보관 기간','Released Member Tag Retention','뗀 뒤 이만큼 지난 행을 매일 지운다. 줄이면 다음 밤에 옛 행도 지워진다 (C-401 A). 동의 글이 말하는 1년을 넘기지 못한다',['365','일']),
+     ('MEMBER_TAG_RULE_MAX_PERIOD','태그 조건이 보는 구매 기간의 최대','Member Tag Rule Maximum Period','자동 부여 조건의 기간(days)은 이 값을 넘지 못한다. 줄이면 넘는 조건은 밤 작업이 이 값까지만 본다. 동의 글이 말하는 기간보다 늘리려면 글을 고쳐 다시 동의를 받는다 (C-408 A)',['365','일']),
      ('RESTOCK_REQUEST_MAX_COUNT','회원당 재입고 알림 신청 최대 개수','Max Restock Requests per Member','애플리케이션이 등록 때 검사 (R-4 B)',['50','개']),
+     ('WISH_PRICE_DROP_SEND_YN','찜 가격 인하 알림 발송 사용','Wishlist Price Drop Notification Enabled','N이면 신청만 받고 알림을 만들지 않는다. 광고라 법무 검토와 별도 승인 전에는 켜지 않고 Flyway 파일로만 켠다 (C-406 조건부 A)',['N','']),
      ('RESTOCK_SEND_MULTIPLIER','재입고 알림 발송 배수','Restock Notification Send Multiplier','입고 수량 × 배수까지 신청 순서대로 발송 (R-5 B)',['5','배']),
      ('ANALYTICS_DATA_DELETION_MAX_ATTEMPT','외부 분석 데이터 삭제 요청 최대 시도 횟수','External Analytics Data Deletion Max Attempts','넘기면 최종 실패로 두고 운영자 수동 처리 (C-135 A, 소셜 토큰 폐기 C-54와 같은 3회). 값은 가정 [확인 필요]',['3','회']),
      ('IDENTITY_VERIFICATION_RESULT_VALID_PERIOD','본인인증 결과 유효 시간','Identity Verification Result Valid Period','인증 완료 뒤 이 시간 안에만 결과를 쓸 수 있다 (C-108 A). 값은 가정 [확인 필요]',['30','분']),
@@ -326,12 +332,13 @@ LATE_GROUPS6 = ['EXTERNAL_IDENTITY_LOG_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST_S
 LATE_GROUPS7 = ['MEMBER_GRADE', 'MEMBER_TAG', 'ACTOR_TYPE']  # ACTOR_TYPE: 2026-12-03 C-227 A, 같은 V7 블록 뒤 번호  # 2026-12-03 C-224 재확인 A: V6 값 블록이 다 차서 V7 블록  # DEVICE_SESSION_TYPE: 2026-12-02 컬럼 검토 C-205 A, 같은 V6 블록 뒤 번호
 LATE_GROUPS9 = ['RESTOCK_REQUEST_SOURCE']  # 2026-12-20 주문 OC-51 B: V9 블록
 LATE_GROUPS10 = ['EMPLOYEE_LIMIT_STATUS', 'EMPLOYEE_LIMIT_ADJUST_REASON', 'SANCTION_SOURCE', 'SANCTION_STATUS', 'SANCTION_EVIDENCE_TARGET_TYPE', 'SANCTION_APPEAL_RESULT', 'SANCTION_RELEASE_REASON']  # 2026-12-25 2차 확정 2개 (C-312 A~C-315 A): V10 블록
+TAG_GROUPS3 = {'MEMBER_TAG_TYPE': (2176, 106090), 'MEMBER_TAG_ASSIGNMENT_METHOD': (2177, 106093), 'MEMBER_TAG_RELEASE_REASON': (2178, 106095)}  # 2026-12-25 회원 태그 (C-401 A): 9번의 3차 새 블록
 LATE_GROUPS11 = ['PRODUCT_NOTIFICATION_REQUEST_TYPE', 'PRODUCT_NOTIFICATION_REQUEST_STATUS']  # 2026-12-25 3차에서 먼저 여는 상품 알림 신청 (C-402 A)
 ID_ORDER = {'MEMBER_WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 # 2026-12-06 컬럼 검토 C-268 A: 수신거부 링크 동의 경로와 링크 유효 기간 정책값. V7 뒤 자리는 다른 도메인 블록이라 클레임 블록(값 102980까지) 뒤 V8 블록
 LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD'), ('MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD'), ('MEMBER_POLICY', 'PASSWORD_MIN_LENGTH'), ('MEMBER_POLICY', 'PASSWORD_MIN_CHAR_TYPES'), ('MEMBER_POLICY', 'PASSWORD_RESET_LINK_VALID_PERIOD'), ('REFRESH_TOKEN_REVOCATION_REASON', 'PASSWORD_RESET')]  # 102983은 2026-12-07 C-277 A, 102984~102987은 2026-12-13 C-294~C-296 A
-LATE_FIXED = {('IDENTITY_VERIFICATION_PURPOSE', 'GUEST_INQUIRY_RECOVERY'): 106026, ('IDENTITY_VERIFICATION_PURPOSE', 'PRIVACY_REQUEST'): 106028, ('PREFERENCE_DIMENSION', 'COLOR_FAMILY'): 106051, ('CONSENT_ITEM', 'PURCHASE_PERSONALIZATION'): 106079,
-              ('MEMBER_POLICY', 'PREFERENCE_PERIOD'): 106052, ('MEMBER_POLICY', 'PREFERENCE_HALF_LIFE'): 106053, ('MEMBER_POLICY', 'PREFERENCE_HALF_SCORE_ORDER_COUNT'): 106054, ('MEMBER_POLICY', 'PREFERENCE_SELECTED_SCORE'): 106055, ('MEMBER_POLICY', 'PREFERENCE_RULE_VER'): 106056}  # 2026-12-25 비회원 문의 잠금 복구 (고객센터 CL-227 수정 A). 번호는 9번의 3차 새 블록(106001~106400)에서
+LATE_FIXED = {('IDENTITY_VERIFICATION_PURPOSE', 'GUEST_INQUIRY_RECOVERY'): 106026, ('IDENTITY_VERIFICATION_PURPOSE', 'PRIVACY_REQUEST'): 106028, ('PREFERENCE_DIMENSION', 'COLOR_FAMILY'): 106051, ('CONSENT_ITEM', 'PURCHASE_PERSONALIZATION'): 106079, ('CONSENT_ITEM', 'PERSONALIZED_EXHIBITION'): 106110,
+              ('MEMBER_POLICY', 'MEMBER_TAG_RELEASED_RETENTION'): 106103, ('MEMBER_POLICY', 'MEMBER_TAG_RULE_MAX_PERIOD'): 106111, ('MEMBER_POLICY', 'WISH_PRICE_DROP_SEND_YN'): 106107, ('MEMBER_POLICY', 'PREFERENCE_PERIOD'): 106052, ('MEMBER_POLICY', 'PREFERENCE_HALF_LIFE'): 106053, ('MEMBER_POLICY', 'PREFERENCE_HALF_SCORE_ORDER_COUNT'): 106054, ('MEMBER_POLICY', 'PREFERENCE_SELECTED_SCORE'): 106055, ('MEMBER_POLICY', 'PREFERENCE_RULE_VER'): 106056}  # 2026-12-25 비회원 문의 잠금 복구 (고객센터 CL-227 수정 A). 번호는 9번의 3차 새 블록(106001~106400)에서
 LATE_FINAL12 = [('PROFILE_IMAGE_INSPECTION_STATUS', 'BLOCKED'), ('SAVED_PAYMENT_METHOD_STATUS', 'UNAVAILABLE'), ('CONSENT_ITEM', 'PAYMENT_METHOD_STORAGE')]
 from data import _NEW2 as _N2   # 2026-12-25 회원 4개 (C-318 A, C-320 A~C-322 A, NS-125 A)
 for _c, (_g, _k, _e, _t, _v) in _N2.items(): add(_g, _k, _e, f'`{_t}.{_c}`', 'Y', [], from_codes(_c), '컬럼 검토 ' + {'MBR_ACCOUNT_MERGE_HIST': 'C-318 A', 'MBR_PROFILE_IMAGE': 'C-320 A', 'MBR_SAVED_PAYMENT_METHOD': 'C-319 A'}.get(_t, 'C-321 A') + ', NS-125 A')
@@ -356,7 +363,7 @@ def attr_fmt(gc, i):
 # 사이즈·핏·무드는 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 SYS이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
 import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 1)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
-order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS14 and x[0] not in LATE_GROUPS9 + LATE_GROUPS10 + LATE_GROUPS11 + LATE_GROUPS12 + LATE_GROUPS13]
+order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in TAG_GROUPS3 and x[0] not in LATE_GROUPS14 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS9 + LATE_GROUPS10 + LATE_GROUPS11 + LATE_GROUPS12 + LATE_GROUPS13]
 for k, x in enumerate(order):
     if k == len([y for y in G if y[0] in CMM_OWNED]):
         g = nxt_block(g - 1, 1001); c = nxt_block(c - 1, 100001)
@@ -493,6 +500,9 @@ for gc10 in LATE_GROUPS10:
 assert _g10 - 1 <= 2050 and _c10 - 1 <= 105230, '회원 V10 블록을 넘음'
 # 3차 새 블록 (2026-12-25, 2번이 나눔: 그룹 2071~2100, 값 105401~105560 가운데 회원이 2071~2075, 105401~105420을 쓴다)
 _g11, _c11 = 2071, 105401
+for gc12, (_g12, _c12) in TAG_GROUPS3.items():
+    x = next(y for y in G if y[0] == gc12); GID[gc12] = _g12; CID[gc12] = _c12
+    for v in x[6]: CODEID[(gc12, v[0])] = _c12; _c12 += 1
 for gc11 in LATE_GROUPS11:
     x = next(y for y in G if y[0] == gc11)
     GID[x[0]] = _g11; _g11 += 1; CID[x[0]] = _c11
