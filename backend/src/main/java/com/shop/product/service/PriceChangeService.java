@@ -888,10 +888,22 @@ public class PriceChangeService {
         return rows.stream().filter(x -> x.isSale() && x.styleColorId == null && x.revokedAt == null && x.priceHistId.longValue() != target.priceHistId
                         && PriceTimeline.eff(x).isBefore(start))
                 .max(Comparator.comparing(PriceTimeline::eff).thenComparing(x -> x.priceHistId))
-                .map(x -> x.applyEndAt == null ? x : rows.stream()
-                        .filter(b -> x.applyEndAt.equals(b.applyStartAt) && PriceTimeline.saleOf(rows, b) == x)
-                        .max(Comparator.comparing((PriceRow b) -> b.priceHistId)).orElse(x))
-                .orElse(null);
+                .map(x -> afterSpecial(rows, x)).orElse(null);
+    }
+
+    /** 기간 특가 x가 끝나면 돌아갈 행. 특가 안에 특가가 있었으면 바깥 특가의 복귀 행까지 거슬러 간다 */
+    private static PriceRow afterSpecial(List<PriceRow> rows, PriceRow x) {
+        PriceRow at = x;
+        for (int i = 0; i < rows.size() && at.applyEndAt != null; i++) {
+            PriceRow special = at;
+            PriceRow back = rows.stream().filter(b -> special.applyEndAt.equals(b.applyStartAt) && PriceTimeline.saleOf(rows, b) == special)
+                    .max(Comparator.comparing(b -> b.priceHistId)).orElse(null);
+            if (back == null) return at;
+            PriceRow base = rows.stream().filter(b -> b.priceHistId.equals(back.previousPriceHistId) && b.applyEndAt != null).findFirst().orElse(null);
+            if (base == null) return back;
+            at = base;
+        }
+        return at;
     }
 
     /** 정가 행 철회로 판매가가 남은 정가보다 높아지면 거부 (PC-287 A). 함께 철회하는 판매가 행은 빠진다 */
