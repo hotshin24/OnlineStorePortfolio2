@@ -68,14 +68,14 @@ public class ConsumerWithdrawalReturnService {
                                 long deliveryFeeRefundedAmt, long refundAmt, long paidAmt, long alreadyRefundedAmt, long refundableLeftAmt,
                                 boolean sellerFault, long rowVersion, String requestKey, int lostRefundedQty,
                                 /* 신청 사유 그대로 환불할 때의 금액. 확정 사유를 고르지 않았으면 refundAmt와 같다 */ long refundAmtByRequestedReason,
-                                long returnShippingFeeDeductedAmt) {}
+                                long returnShippingFeeDeductedAmt, /* 함께 되돌리는 적립금. refundAmt에는 들어 있지 않다 */ long pointRestoreAmt) {}
 
     private record Plan(long orderId, long skuId, long shipmentId, OrderShipmentOrder order, List<OrderShipmentItem> items, OrderShipmentItem item,
                         int left, int seq, boolean allSeller, WithdrawalQuote quote, long refundAmtByRequestedReason, ReturnShippingFee.Due fee) {}
 
     public record ReturnResult(long orderItemId, String orderItemStatusCd, int returnedQty, long rowVersion, int seq,
                                long stockLedgerId, Long refundRequestId, Long refundAmt, long waivedDeliveryFeeDeductedAmt,
-                               long deliveryFeeRefundedAmt, long returnShippingFeeDeductedAmt) {}
+                               long deliveryFeeRefundedAmt, long returnShippingFeeDeductedAmt, long pointRestoreAmt) {}
 
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
@@ -83,7 +83,7 @@ public class ConsumerWithdrawalReturnService {
     private final RefundRequestService refunds;
     private final Clock clock;
     private final ReturnRequestService claims;
-    private final com.shop.member.service.MemberLockSupport memberLocks;
+    private final com.shop.order.discount.OrderPoints points;
     private final OrderShipmentSupport shipments;
 
     private final com.shop.order.discount.OrderCoupons coupons;
@@ -91,12 +91,12 @@ public class ConsumerWithdrawalReturnService {
 
     public ConsumerWithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockConsumerWithdrawalReturnService stock,
                                    RefundRequestService refunds, Clock clock, ReturnRequestService claims,
-                                    com.shop.member.service.MemberLockSupport memberLocks, OrderShipmentSupport shipments,
+                                    com.shop.order.discount.OrderPoints points, OrderShipmentSupport shipments,
                                     com.shop.order.discount.OrderCoupons coupons, ReturnShippingFee fees) {
         this.fees = fees;
         this.shipments = shipments;
         this.coupons = coupons;
-        this.memberLocks = memberLocks;
+        this.points = points;
         this.claims = claims;
         this.mapper = mapper;
         this.summary = summary;
@@ -126,7 +126,7 @@ public class ConsumerWithdrawalReturnService {
         WithdrawalQuote q = p.quote();
         Map<String, Object> nm = mapper.findItemNames(orderItemId);
         return new ReturnPreview((String) nm.get("STYLE_NM"), (String) nm.get("COLOR_DISPLAY_NM"), (String) nm.get("SIZE_NM"), p.item().orderQty, p.item().canceledQty, p.item().returnedQty, in.qty(), in.normalQty(), in.defectiveQty(), p.left() - in.qty(), q.productRefundAmt(), q.waivedDeliveryFeeDeductedAmt(),
-                q.deliveryFeeRefundedAmt(), q.refundAmt(), q.paidAmt(), q.alreadyRefundedAmt(), q.paidAmt() - q.alreadyRefundedAmt() - q.refundAmt(), p.allSeller(), p.item().rowVer, withdrawKey(orderItemId, p.seq()), claims.lostRefundedQty(orderItemId), p.refundAmtByRequestedReason(), q.returnShippingFeeDeductedAmt());
+                q.deliveryFeeRefundedAmt(), q.refundAmt(), q.paidAmt(), q.alreadyRefundedAmt(), q.paidAmt() - q.alreadyRefundedAmt() - q.refundAmt(), p.allSeller(), p.item().rowVer, withdrawKey(orderItemId, p.seq()), claims.lostRefundedQty(orderItemId), p.refundAmtByRequestedReason(), q.returnShippingFeeDeductedAmt(), q.points().total());
     }
 
     private static String withdrawKey(long orderItemId, int seq) { return "WITHDRAW:" + orderItemId + ":" + seq; }
@@ -227,7 +227,7 @@ public class ConsumerWithdrawalReturnService {
         settleLosses(orderItemId);   // 택배사가 잃어버린 수량이 이 확인을 기다리고 있었으면 이어서 환불한다 (CL-219 A)
         OrderShipmentItem last = mapper.lockShipmentItems(p.orderId()).stream().filter(x -> x.orderItemId == orderItemId).findFirst().orElseThrow();
         return new ReturnResult(orderItemId, last.orderItemStatusCd, last.returnedQty, last.rowVer, seq, ledgerId,
-                r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt, q.waivedDeliveryFeeDeductedAmt(), q.deliveryFeeRefundedAmt(), q.returnShippingFeeDeductedAmt());
+                r == null ? null : r.refundRequestId, r == null ? null : r.paymentRefundAmt, q.waivedDeliveryFeeDeductedAmt(), q.deliveryFeeRefundedAmt(), q.returnShippingFeeDeductedAmt(), q.points().total());
     }
 
     /**
@@ -300,7 +300,7 @@ public class ConsumerWithdrawalReturnService {
             it.orderItemStatusCd = "RETURNED";
         }
         // 재고 뒤의 반품 신청 행(CLM_CLAIM)이 회원 FK로 회원 행을 공유 잠금하므로 회원 → 재고 순서로 먼저 잡는다 (구현 IM-971 A와 같은 규칙, STB-43)
-        memberLocks.lockSharedBeforeStock(o.memberId);
+        points.lockMember(o.memberId);   // 적립금도 되돌리므로 배타
         coupons.ended(o.orderId, o.memberId, items, true, now);   // 쿠폰이 걸린 상품이 모두 끝났으면 쿠폰을 돌려준다 (PM-13 A)
         return note;
     }

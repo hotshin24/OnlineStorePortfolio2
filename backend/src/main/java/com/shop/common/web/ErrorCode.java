@@ -4,6 +4,8 @@ import org.springframework.http.HttpStatus;
 
 /** API 오류 응답의 code 값과 HTTP 상태. */
 public enum ErrorCode {
+    POINT_USE_DISABLED(HttpStatus.CONFLICT),        // 적립금 쓰기가 꺼져 있음 (shop.order.point-use-enabled)
+    POINT_USE_LIMIT(HttpStatus.BAD_REQUEST),        // 상품 금액보다 많이 쓰려 함. maxPointAmt
     POINT_NOT_ENOUGH(HttpStatus.CONFLICT),          // 쓸 수 있는 적립금이 모자람. availableAmt (2차 적립금)
     POINT_IN_USE(HttpStatus.CONFLICT),              // 결제가 끝나지 않은 주문이 적립금을 쓰고 있어 계정을 합칠 수 없음
     POINT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),  // 같은 요청 번호로 다른 금액
