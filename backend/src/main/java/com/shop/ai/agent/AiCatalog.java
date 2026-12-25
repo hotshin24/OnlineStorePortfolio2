@@ -60,7 +60,7 @@ public class AiCatalog {
             Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"));
 
     /** 글을 쓰지 않고 항목만 고르는 도우미의 문장표 (AI-141 B). 여기에 있으면 지시문의 답 형식, 답의 모양, 답 검사가 모두 이 방식으로 바뀐다 */
-    private static final Map<String, com.shop.ai.answer.AiPhrases> PHRASES = Map.of();
+    private static final Map<String, com.shop.ai.answer.AiPhrases> PHRASES = Map.of("PRICE_REVIEW", new PricePhrases());
 
     public static com.shop.ai.answer.AiPhrases phrases(String agentCd) { return PHRASES.get(agentCd); }
 

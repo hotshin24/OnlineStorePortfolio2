@@ -10,7 +10,7 @@ import styles from "./Ai.module.css";
 export type DraftTarget = { put: (field: string, value: string) => void; filled: (field: string) => boolean };
 
 /** 글을 AI가 쓰지 않는 도우미의 표지 (AI-141 B, AI-표지 B): AI가 한 일이 무엇인지 그대로 적는다. 나머지는 "AI 제안 · 확정 전" */
-const BADGE: Record<string, string> = {
+export const BADGE: Record<string, string> = {
   AD_LABEL_REVIEW: "AI가 선택한 확인 항목",
   PRICE_REVIEW: "시스템 검증 결과 및 AI 분석 참고 정보",
 };
