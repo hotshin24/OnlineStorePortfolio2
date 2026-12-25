@@ -14,6 +14,11 @@
             #{registeredByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
+    <update id="purgeHistoryReasons">
+        UPDATE SYS_STATUS_HIST SET STATUS_CHANGE_REASON_CN = '(파기함)', UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER_BANK_ACCOUNT' AND TARGET_ROW_ID = #{supplierBankAccountId} AND AFTER_STATUS_CD IN ('SUSPENDED', 'ENDED', 'REJECTED')
+    </update>
+
     <update id="update">
         UPDATE SCM_SUPPLIER_BANK_ACCOUNT
            SET SUPPLIER_BANK_ACCOUNT_STATUS_CD = #{supplierBankAccountStatusCd}, APPLY_START_AT = #{applyStartAt}, APPLY_END_AT = #{applyEndAt}, VERIFICATION_METHOD_CD = #{verificationMethodCd},

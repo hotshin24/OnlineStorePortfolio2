@@ -288,6 +288,7 @@ public class SupplierBankAccountService {
         if (a.statusChangeReasonCn != null) a.statusChangeReasonCn = PURGED;
         a.piiPurgedAt = now();
         RowVersions.requireUpdated(mapper.update(a), TABLE, a.supplierBankAccountId);
+        mapper.purgeHistoryReasons(a);
         return true;
     }
 

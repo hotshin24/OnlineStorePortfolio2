@@ -175,6 +175,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
         // 사람이 적은 글에는 이름이 들어 있을 수 있어 함께 지운다 (D23-46)
         assertThat(jdbc.queryForMap("SELECT ACCOUNT_HOLDER_DIFFERENCE_REASON_CN AS a, CHANGE_REASON_CN AS b, VERIFICATION_RESULT_CN AS c, STATUS_CHANGE_REASON_CN AS d FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", a))
                 .containsEntry("a", null).containsEntry("b", "(파기함)").containsEntry("c", "(파기함)").containsEntry("d", "(파기함)");
+        assertThat(jdbc.queryForList("SELECT STATUS_CHANGE_REASON_CN FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER_BANK_ACCOUNT' AND TARGET_ROW_ID = ?", String.class, a)).contains("(파기함)").doesNotContain("거래 은행이 바뀜");
     }
 
     /** 협력사가 금액을 확인한 지급. 요청하기 바로 전 */
