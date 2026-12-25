@@ -233,6 +233,7 @@ class PurgeJobsTest {
         jdbc.update("UPDATE PAY_CHARGEBACK SET CHARGEBACK_RESULT_CD = 'REJECTED', RESULT_AT = NOW(6)");
         jdbc.update("UPDATE PAY_RECONCILIATION_MISMATCH SET MISMATCH_RESOLUTION_STATUS_CD = 'AUTO_RESOLVED', MISMATCH_RESOLUTION_METHOD_CD = 'DATE_BOUNDARY_AUTO', RESOLVED_AT = NOW(6)"
                 + " WHERE MISMATCH_RESOLUTION_STATUS_CD IN ('UNRESOLVED', 'IN_PROGRESS')");
+        jdbc.update("DELETE FROM PRM_REVIEW_MEDIA");   // 상품평 사진은 파일과 함께 먼저 지운다 (V93의 단계)
     }
 
     private int orderRows(long orderId) {
@@ -263,6 +264,9 @@ class PurgeJobsTest {
         age(7, "CURDATE() - INTERVAL 10 YEAR - INTERVAL 1 SECOND", true);
         age(1, "CURDATE() - INTERVAL 11 YEAR", false);   // 개인정보 파기 전
         age(2, "CURDATE() - INTERVAL 11 YEAR", true);    // 알림 5·7·8이 가리킴
+        // 발급 결과를 모르는 현금영수증이 있으면 남긴다 (PYC-232 A). 결과가 정해지면 지운다
+        assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 0").contains("\"skippedReferencedOrders\": 2");
+        jdbc.update("UPDATE PAY_CASH_RECEIPT SET CASH_RECEIPT_PROCESS_STATUS_CD = 'FAILED' WHERE PAYMENT_ID = ? AND CASH_RECEIPT_PROCESS_STATUS_CD = 'REQUESTED'", pay);
         int before = orderRows(1) + orderRows(2);
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 1")
                 .contains("\"skippedReferencedOrders\": 1").contains("\"skippedPersonalInfoNotPurged\": 1");
