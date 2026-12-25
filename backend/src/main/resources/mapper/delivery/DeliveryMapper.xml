@@ -529,4 +529,9 @@
     <select id="findWarehouseOfWaybill" resultType="long">
         SELECT s.WAREHOUSE_ID FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID WHERE w.SHIPMENT_WAYBILL_ID = #{id}
     </select>
+
+    <select id="findFirstCourierEventAt" resultType="java.time.LocalDateTime">
+        SELECT MIN(e.EVENT_OCCURRED_AT) FROM DLV_SHIPMENT_TRACKING_EVENT e JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = e.SHIPMENT_WAYBILL_ID
+         WHERE w.SHIPMENT_ID = #{shipmentId} AND w.SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED' AND e.EVENT_SOURCE_CD = 'COURIER' AND e.INVALIDATED_AT IS NULL
+    </select>
 </mapper>

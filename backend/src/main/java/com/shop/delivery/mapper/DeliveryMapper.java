@@ -159,4 +159,7 @@ public interface DeliveryMapper {
     Long findWarehouseOfShipment(long shipmentId);
 
     Long findWarehouseOfWaybill(long waybillId);
+
+    /** 이 출고의 유효한 송장에 온 택배사 기록 가운데 가장 이른 시각. 없으면 null */
+    java.time.LocalDateTime findFirstCourierEventAt(@org.apache.ibatis.annotations.Param("shipmentId") long shipmentId);
 }

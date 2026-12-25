@@ -554,6 +554,11 @@ class ShipmentTrackingTest {
         }
     }
 
+    /** 하루 한 번 작업이라 같은 날 두 번째는 건너뛴다. 시험에서 같은 날 두 시각을 보려고 앞 실행을 지운다 */
+    private void forgetStallRuns() {
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ? AND BATCH_JOB_ID = (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = 'DLV_STALL_MONITOR')", maxRunId);
+    }
+
     private int asked(long waybillId) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM DLV_COURIER_INTERFACE_LOG WHERE SHIPMENT_WAYBILL_ID = ? AND COURIER_API_TYPE_CD = 'TRACKING_INQUIRY'", Integer.class, waybillId);
     }
@@ -595,6 +600,7 @@ class ShipmentTrackingTest {
             clock.set(dec(10, 8).plusMinutes(59));   // 71시간 59분
             monitor.stall();
             assertThat(waybill(a)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", null);
+            forgetStallRuns();
             clock.set(dec(10, 9));   // 72시간
             BatchRunRow r = monitor.stall();
             assertThat(r.batchRunStatusCd).as(r.errorSummaryCn).isEqualTo("SUCCEEDED");
@@ -627,7 +633,7 @@ class ShipmentTrackingTest {
             clock.set(dec(28, 9));
             monitor.stall();
             assertThat(waybill(w)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", null);
-            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = 'DLV_STALL_MONITOR')");
+            forgetStallRuns();
             clock.set(dec(28, 18));
             monitor.stall();
             assertThat(waybill(w)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", "TRACKING_STALLED");
@@ -657,5 +663,42 @@ class ShipmentTrackingTest {
             monitor.stall();
             assertThat(jdbc.queryForObject(q, String.class)).isEqualTo("INTERNAL_TARGET_EXCEEDED:08:닫힘");
         });
+    }
+
+    // ---------------------------------------------------------------- 한 박스만 집화된 출고 (DC-119 A)
+
+    @Autowired com.shop.delivery.service.DispatchVoidService voids;
+
+    @Test
+    @DisplayName("두 박스 가운데 하나만 집화됨: 남은 박스는 무효로 할 수 있고 출고는 배송 중 그대로, 재고는 그 박스 몫만 돌아온다. 집화된 박스는 409")
+    void voidRemaining() {
+        Shipped s = shipped(3, 2, 1);
+        long picked = s.waybillIds().get(0), left = s.waybillIds().get(1);
+        event(picked, PICKED, dec(7, 9));
+        clock.set(dec(7, 10));
+        refresh(picked);
+        assertThat(shipment(s.shipmentId())).containsEntry("SHIPMENT_STATUS_CD", "IN_TRANSIT");
+        String q = "SELECT SUM(NORMAL_DELTA_QTY) FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID = ?";
+        assertThat(jdbc.queryForObject(q, Integer.class, s.shipmentId())).isEqualTo(-3);
+        code(() -> asWorker(() -> voids.voidDispatch(s.shipmentId(), List.of(picked), "NOT_LOADED", "상차 누락", true, false)), ErrorCode.SHIPMENT_STATE_CONFLICT);
+        asWorker(() -> voids.voidDispatch(s.shipmentId(), List.of(left), "NOT_LOADED", "상차 누락", true, false));
+        assertThat(shipment(s.shipmentId())).containsEntry("SHIPMENT_STATUS_CD", "IN_TRANSIT");
+        assertThat(List.of(step(picked), step(left))).containsExactly("PICKED_UP", "WAYBILL_CANCELED");
+        assertThat(jdbc.queryForObject(q, Integer.class, s.shipmentId())).isEqualTo(-2);
+        // 출고 일시는 첫 집화 기록보다 늦게 고칠 수 없다
+        code(() -> asWorker(() -> { voids.correctShippedAt(s.shipmentId(), dec(7, 9).plusMinutes(1), "시각을 잘못 넣음"); return null; }), ErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
+    @DisplayName("무효로 하는 사이에 집화 기록이 들어오면 무효가 거절되고 재고는 그대로다")
+    void voidMeetsPickup() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        event(w, PICKED, dec(7, 9));
+        clock.set(dec(7, 10));
+        refresh(w);
+        code(() -> asWorker(() -> voids.voidDispatch(s.shipmentId(), null, "NOT_LOADED", "상차 누락", true, false)), ErrorCode.SHIPMENT_STATE_CONFLICT);
+        assertThat(jdbc.queryForObject("SELECT SUM(NORMAL_DELTA_QTY) FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID = ?", Integer.class, s.shipmentId())).isEqualTo(-1);
+        assertThat(step(w)).isEqualTo("PICKED_UP");
     }
 }
