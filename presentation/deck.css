@@ -186,7 +186,7 @@ ol, ul { list-style: none; }
 .rules .line { position: absolute; left: 720px; bottom: 170px; padding: 6px 20px 12px; font-size: 56px; font-weight: 700; background: #171412; opacity: 0; transition: opacity .4s .8s; } .rules.s1 .line { opacity: 1; }
 .rules .count { position: absolute; left: 720px; bottom: 70px; font-size: 48px; background: #171412; padding: 0 20px 6px; }
 .rules .count:empty { display: none; }
-.rules .tags { left: auto; right: 60px; bottom: 40px; } .rules .tags span { background: #171412; }
+.rules .tags { left: auto; right: 60px; bottom: 40px; background: #171412; } .rules .tags em { padding-left: 16px; } .rules:not(.s1) .tags em { display: none; } .rules .tags span { background: #171412; }
 
 /* 6. 점 하나가 주문 한 건 */
 .dots { position: absolute; left: 0; top: 0; width: 1920px; }
@@ -215,7 +215,7 @@ ol, ul { list-style: none; }
 
 /* 8. 사진 한 장 */
 .shot { position: absolute; left: 0; top: 0; bottom: 0; width: 1920px; background: #cbc9bf var(--eye-photo) 50% 50% / 1920px 1080px; transition: width .9s var(--ease); }
-.photo.s1 .shot { width: 700px; }
+.photo.s1 .shot { width: 700px; } .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 .photo .shot h2 { width: 640px; } .shot h2, .found h2 { position: absolute; left: 40px; top: 30px; padding: 0 20px 10px; font-size: 84px; font-weight: 800; letter-spacing: -.045em; background: var(--hot); }
 .read { position: absolute; left: 700px; top: 0; bottom: 0; width: 460px; border-right: 3px solid #000; background: var(--hot) var(--eye-net) -700px 0 / 1920px 1080px; clip-path: inset(0 100% 0 0); transition: clip-path .8s var(--ease); }
 .photo.s1 .read { clip-path: inset(0); }
@@ -282,7 +282,7 @@ ol, ul { list-style: none; }
 .journey[data-step="0"] .n0 span, .journey[data-step="1"] .n1 span, .journey[data-step="2"] .n2 span, .journey[data-step="3"] .n3 span, .journey[data-step="4"] .n4 span { font-size: 84px; }
 .n3 b { font-family: "Noto Sans KR"; font-weight: 800; font-size: 84px; }
 .journey.s2 .bad { background: var(--rd01); color: #fff; } .journey.s4 .n4 { background: #000; color: #fff; }
-.metrics { position: absolute; left: 60px; right: 60px; bottom: 96px; display: flex; gap: 60px; font-size: 32px; font-weight: 700; opacity: 0; transition: opacity .3s .6s; } .journey.s4 .metrics { opacity: 1; }
+.metrics { position: absolute; left: 700px; right: 60px; bottom: 30px; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 4px 36px; font-size: 30px; font-weight: 700; opacity: 0; transition: opacity .3s .6s; } .journey.s4 .metrics { opacity: 1; }
 .journey .tags { bottom: 24px; } .journey .tags span { font-size: 28px; }
 
 /* 15. 다시 한 벌 */

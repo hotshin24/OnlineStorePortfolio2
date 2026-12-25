@@ -168,7 +168,7 @@
     photo: {
       steps: 2,
       html: (s, deck) => `
-        <div class="shot"><h2>${t(s.from)}</h2></div>
+        <div class="shot"><img alt="" src="media/${esc(s.pic)}" onerror="this.remove()"><h2>${t(s.from)}</h2></div>
         <div class="read"><ul>${lis(s.reads)}</ul></div>
         <div class="found"><h2>${t(s.to)}</h2><ul>${[0, 1, 2].map((i) => `<li style="--i:${i}"><i></i>${s.card.filter(known).map((c) => `<p><span>${esc(c)}</span><b>${t(s.db)}</b></p>`).join("")}</li>`).join("")}</ul></div>
         <p class="foot">${t(s.small)}</p>${tags(s, deck)}`,

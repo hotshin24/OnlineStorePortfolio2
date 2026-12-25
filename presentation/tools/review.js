@@ -8,7 +8,7 @@ const file = path.join(__dirname, "../content.js"), src = fs.readFileSync(file, 
 const load = (code) => { const box = { window: {} }; vm.runInNewContext(code, box); return box.window.DECK; };
 const deck = load(src);
 // 화면에 글로 나오지 않거나, 바꾸면 안 되는 칸
-const skip = new Set(["id", "look", "section", "state", "run", "live", "shot", "demo", "backup", "n", "at", "seconds", "called", "after", "total", "failed", "ask", "limit", "no", "cap"]);
+const skip = new Set(["id", "look", "section", "state", "run", "live", "shot", "demo", "backup", "n", "at", "seconds", "called", "after", "pic", "total", "failed", "ask", "limit", "no", "cap"]);
 const texts = (o, at = []) => (typeof o === "string" ? (o && !/^\[\s*\]$/.test(o) && /[가-힣A-Za-z]/.test(o) ? [{ at, text: o }] : []) : o && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => (skip.has(k) && !(k === "ask" && typeof v === "string") ? [] : texts(v, [...at, k]))) : []);
 const kinds = [["30", 1], ["18", 2], ["8", 3]];
 const list = [];   // { no, text, group }
