@@ -1,11 +1,13 @@
--- V305__mbr_tag_search_log_seed.sql: 정책값 2개, 변경 기록 대상 1개, 메뉴 1개와 권한 2개, 배치 작업 1개
+-- V305__mbr_tag_search_log_seed.sql: 정책값 3개, 변경 기록 대상 1개, 메뉴 1개와 권한 2개, 배치 작업 1개
 -- tools/pdfgen/cols/seed_tag.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 회원 C-401 A, 검색-임시 A와 조건 (사용자 승인 2026-12-25 11:33). **태그는 한 줄도 넣지 않는다.** 옛 초안의 처음 태그 8개(반품 잦음, 이탈 위험 등)는 조건에 맞지 않아 쓰지 않는다
 
 SET NAMES utf8mb4;
 
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(106103, 1055, 'MEMBER_POLICY', 'MEMBER_TAG_RELEASED_RETENTION', '뗀 태그 기록 보관 기간', 'Released Member Tag Retention', '뗀 뒤 이만큼 지난 행을 매일 지운다. 줄이면 다음 밤에 옛 행도 지워진다 (C-401 A) [제안]', 190, 'Y', '365', 'DAY', 'INTEGER', '30', '1095', 'SYSTEM', 'FLYWAY:V305');
+(106103, 1055, 'MEMBER_POLICY', 'MEMBER_TAG_RELEASED_RETENTION', '뗀 태그 기록 보관 기간', 'Released Member Tag Retention', '뗀 뒤 이만큼 지난 행을 매일 지운다. 줄이면 다음 밤에 옛 행도 지워진다 (C-401 A). 동의 글이 말하는 1년을 넘기지 못한다', 190, 'Y', '365', 'DAY', 'INTEGER', '30', '365', 'SYSTEM', 'FLYWAY:V305');
+INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(106111, 1055, 'MEMBER_POLICY', 'MEMBER_TAG_RULE_MAX_PERIOD', '태그 조건이 보는 구매 기간의 최대', 'Member Tag Rule Maximum Period', '자동 부여 조건의 기간(days)은 이 값을 넘지 못한다. 줄이면 넘는 조건은 밤 작업이 이 값까지만 본다. 동의 글이 말하는 기간보다 늘리려면 글을 고쳐 다시 동의를 받는다 (C-408 A)', 200, 'Y', '365', 'DAY', 'INTEGER', '30', '365', 'SYSTEM', 'FLYWAY:V305');
 
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102664, 1602, 'SYSTEM_POLICY', 'SEARCH_KEYWORD_LOG_RETENTION', '검색어 로그 보관 기간', 'Search Keyword Log Retention', '월 파티션 제거. 기록한 달의 말일부터 센다. 화면에서 고칠 수 없고 Flyway로만 바꾼다 (구현 IM-571 B). (회원 28-16, SY-23 A, SY-43 A).', 180, 'N', '1', 'YEAR', 'INTEGER', '1', '3', 'SYSTEM', 'FLYWAY:V305');

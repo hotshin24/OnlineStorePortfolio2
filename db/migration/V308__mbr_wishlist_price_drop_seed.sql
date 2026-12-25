@@ -5,7 +5,7 @@
 SET NAMES utf8mb4;
 
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(106107, 1055, 'MEMBER_POLICY', 'WISH_PRICE_DROP_SEND_YN', '찜 가격 인하 알림 발송 사용', 'Wishlist Price Drop Notification Enabled', 'N이면 신청만 받고 알림을 만들지 않는다. 광고라 법무 검토와 별도 승인 전에는 켜지 않고 Flyway 파일로만 켠다 (C-406 조건부 A)', 210, 'N', 'N', NULL, 'YN', NULL, NULL, 'SYSTEM', 'FLYWAY:V308');
+(106107, 1055, 'MEMBER_POLICY', 'WISH_PRICE_DROP_SEND_YN', '찜 가격 인하 알림 발송 사용', 'Wishlist Price Drop Notification Enabled', 'N이면 신청만 받고 알림을 만들지 않는다. 광고라 법무 검토와 별도 승인 전에는 켜지 않고 Flyway 파일로만 켠다 (C-406 조건부 A)', 220, 'N', 'N', NULL, 'YN', NULL, NULL, 'SYSTEM', 'FLYWAY:V308');
 
 -- 앱이 없어 푸시로 보낼 수 없다. 이메일로 바꾼다
 UPDATE SYS_CODE SET ATTR2_VAL = 'EMAIL', CODE_DESC = REPLACE(CODE_DESC, 'APP_PUSH', 'EMAIL') WHERE CODE_ID = 102738;
