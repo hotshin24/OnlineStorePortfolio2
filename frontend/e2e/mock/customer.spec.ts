@@ -398,3 +398,12 @@ test("물건이 오지 않아 닫힌 반품: 코드 대신 까닭과 다시 할 
   await expect(s).toContainText("If you've already sent it, or would like to request a return again, please contact Customer Service.");
   await expect(s).not.toContainText(/reject/i);
 });
+
+test("품절 줄이 있는 장바구니도 글자를 읽을 수 있다 (웹접근성, F-185)", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("monowave.bag", JSON.stringify([11, 12].map((skuId) => ({ skuId, qty: 1, addedAt: "2026-12-24T00:00:00Z" })))));
+  await page.route("**/api/products/skus?*", (r) => json(r, [11, 12].map((skuId) => ({ skuId, styleNo: "MOCK001", styleNm: `Mock Wool Coat ${skuId}`, colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, soldOut: skuId === 12, purchasable: skuId === 11 }))));
+  await page.goto(`${CUSTOMER}/bag`);
+  await expect(page.getByRole("button", { name: "Remove unavailable items" })).toBeVisible();
+  const axe = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+});
