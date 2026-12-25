@@ -47,6 +47,8 @@ public class PaymentBatchService {
     static final Duration UNKNOWN_HOLD = Duration.ofHours(24);
     /** 조회 한도에 닿아 사람에게 넘긴 뒤에도 이 간격으로 계속 조회한다. 재고를 푼 뒤의 늦은 승인을 찾아 전액 취소하려면 조회가 멈추면 안 된다 */
     static final Duration AFTER_LIMIT_INTERVAL = Duration.ofHours(1);
+    /** 담당자가 확인을 끝낸 취소 결제를 다시 묻는 간격 (PYC-243 조건부 A) */
+    static final Duration AFTER_CLOSED_INTERVAL = Duration.ofHours(24);
     private static final Logger log = LoggerFactory.getLogger(PaymentBatchService.class);
 
     private final BatchRunner runner;
@@ -205,11 +207,11 @@ public class PaymentBatchService {
             if (!"UNKNOWN".equals(p.paymentStatusCd)) return Outcome.SKIPPED;   // 다른 경로(웹훅 등)가 먼저 확정
             if (err == null) {
                 payments.applyPgResult(o, ps, p, pr, r, "PG_INQUIRY", now);
-                if ("UNKNOWN".equals(p.paymentStatusCd) && p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "PG 상태 " + pr.pgPaymentStatusRawVal, now);
+                if ("UNKNOWN".equals(p.paymentStatusCd) && (p.inquiryCnt >= props.inquiryMaxCount() || PaymentService.canceledCheckClosed(pr))) limitExceeded(p, pr, "PG 상태 " + pr.pgPaymentStatusRawVal, now);
                 ctx.count("UNKNOWN".equals(p.paymentStatusCd) ? "still_unknown" : "confirmed_" + p.paymentStatusCd.toLowerCase());
                 return Outcome.SUCCESS;
             }
-            if (p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "마지막 오류 " + err, now);
+            if (p.inquiryCnt >= props.inquiryMaxCount() || PaymentService.canceledCheckClosed(pr)) limitExceeded(p, pr, "마지막 오류 " + err, now);
             return Outcome.failed(err);
         });
     }
@@ -219,8 +221,15 @@ public class PaymentBatchService {
         p.expectStatus = "UNKNOWN";
         p.expectApprovalRequested = p.approvalRequestedAt != null;
         p.nextInquiryAt = now.plus(AFTER_LIMIT_INTERVAL);
+        if (PaymentService.canceledCheckClosed(pr)) {   // 담당자가 확인을 끝낸 취소: 하루 한 번만 다시 물어 답이 달라졌는지 본다. 응답이 없는 것은 새 불일치가 아니다 (PYC-243)
+            p.nextInquiryAt = now.plus(AFTER_CLOSED_INTERVAL);
+            payments.write(p);
+            return;
+        }
         payments.write(p);
-        PaymentService.manual(pr, "INQUIRY_LIMIT_EXCEEDED", "조회 " + p.inquiryCnt + "회에도 결과 없음, " + text);
+        // PG가 취소됐다고 답했으면 무엇을 확인하지 못했는지 적은 글을 덮지 않는다 (PYC-242)
+        boolean canceled = pr.pgResultCodeRawVal != null && pr.pgResultCodeRawVal.startsWith("CANCELED_") && pr.resultConfirmReasonCn != null;
+        PaymentService.manual(pr, canceled ? "STATUS_MISMATCH" : "INQUIRY_LIMIT_EXCEEDED", canceled ? pr.resultConfirmReasonCn : "조회 " + p.inquiryCnt + "회에도 결과 없음, " + text);
         mapper.updateProcessing(pr);
     }
 }

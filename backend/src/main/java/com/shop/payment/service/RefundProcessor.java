@@ -248,6 +248,37 @@ public class RefundProcessor {
         writeRefund(r);
     }
 
+    /** PG에서 이미 끝난 취소를 환불 행으로 옮기고 환불 요청을 완료로 (PYC-242). PG에 보내지 않는다. 호출자 트랜잭션 */
+    void importCompleted(RefundRequestRow r0, List<RefundRequestService.PgCanceled> cancels, LocalDateTime now) {
+        for (RefundRequestService.PgCanceled pc : cancels) {
+            CancelBalance bal = mapper.lockBalance(r0.targetPaymentId);
+            TaxSplit split = split(bal, pc.amount(), Long.MAX_VALUE);
+            PaymentRefundRow c = new PaymentRefundRow();
+            c.paymentId = bal.paymentId;
+            c.refundSn = mapper.nextCancelSn(bal.paymentId);
+            c.refundRequestId = r0.refundRequestId;
+            c.paymentRefundRequestKeyVal = "RR:" + r0.refundRequestId + ":" + c.refundSn;
+            c.cancelNo = bal.paymentNo + "-C" + String.format("%03d", c.refundSn);
+            c.refundExecutionReasonCd = "PG_CONSOLE_CANCEL";
+            c.paymentRefundProcessStatusCd = "REQUESTED";
+            c.requestedAt = pc.canceledAt();
+            c.refundAmt = pc.amount();
+            c.taxableSupplyAmt = split.taxable();
+            c.vatAmt = split.vat();
+            c.taxExemptAmt = split.taxFree();
+            c.refundBaseDt = r0.refundBaseDt;
+            c.refundDueDt = r0.refundDueDt;
+            c.refundFulfilledAt = pc.canceledAt();
+            if (r0.refundDueDt != null && pc.canceledAt().toLocalDate().isAfter(r0.refundDueDt))
+                c.refundDelayDayCnt = (int) ChronoUnit.DAYS.between(r0.refundDueDt, pc.canceledAt().toLocalDate());
+            mapper.insertCancel(c);
+            mapper.insertCancelDetail(c);
+            mapper.addCancelAmounts(new CancelAmountChange(bal.paymentId, pc.amount(), 0));
+            c.expectStatusCd = "REQUESTED";
+            completed(c, new PgCancel("DONE", pc.transactionKey(), pc.amount(), null, pc.cardDiscountAmt(), pc.easyPayDiscountAmt(), 0, null, pc.receiptUrl()), now);
+        }
+    }
+
     /** 환불 완료 안내를 받는 사유 (구현 IM-407 A): 고객 취소·청약철회와 결품. 이상 승인·금액 불일치 자동 취소는 이미 안내해 보내지 않는다 */
     private static final java.util.Set<String> COMPLETED_NOTICE_REASONS = java.util.Set.of("CUSTOMER_WITHDRAWAL_REFUND", "OUT_OF_STOCK_REFUND");
     private static final Map<String, String> METHOD_NM = Map.of("CARD", "카드", "ONE_CLICK", "카드", "EASY_PAY", "간편결제",
