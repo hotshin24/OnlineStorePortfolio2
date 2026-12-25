@@ -84,7 +84,7 @@ class FindTools {
         return new AiTool("find_products", "Search products that can be bought now. Give only what the shopper just added or changed; earlier filters stay on. Lists use commas and mean any of them. "
                 + "\"under X\" is priceBelow, \"up to X\" is maxPrice. The rows are the first candidates, not all matches: totalCount is the number of matches. "
                 + "Filters are required unless named in prefer; only preferred ones are dropped when nothing matches, and \"relaxed\" names them. You cannot drop a required filter: name it in askToRemove and the shopper gets a button. \"notApplied\" lists changes that were not made because the shopper did not say them; the shopper gets a button for those too",
-                List.of(Param.no("categories", "1-3 keys from [Categories], e.g. ACC/HAT,ACC/SCARF", false, some("[A-Z_]{2,30}(?:/[A-Z_]{2,30}){0,2}", 3)),
+                params(List.of(Param.no("categories", "1-3 keys from [Categories], e.g. ACC/HAT,ACC/SCARF", false, some("[A-Z_]{2,30}(?:/[A-Z_]{2,30}){0,2}", 3)),
                         Param.code("gender", "MALE for men, FEMALE for women. Omit if not asked", false, Set.of("MALE", "FEMALE")).notKept(),
                         Param.number("minPrice", "At least, in won", false, 0, WON).notKept(), Param.number("maxPrice", "At most, in won (this price included)", false, 0, WON).notKept(), Param.number("priceBelow", "Less than, in won (this price not included)", false, 1, WON).notKept(),
                         Param.no("colors", "1-3 of " + FAMILY.replace("|", ", "), false, some(FAMILY, 3)), Param.no("sizes", "1-3 sizes: XS to XXL, FREE, waist like W30, shoes like S250", false, some("[A-Z0-9]{1,10}", 3)).notKept(),
@@ -93,9 +93,14 @@ class FindTools {
                         Param.no("askToRemove", "Required filters the shopper may want to drop: " + KINDS.replace("|", ", ") + ", GENDER, MAX_PRICE", false, some(KINDS + "|GENDER|MAX_PRICE", 5)),
                         Param.no("exclude", "styleNo of products the shopper does not want", false, some(SearchState.STYLE_NO.pattern(), 10)),
                         Param.code("more", "Y when the shopper asks for other products with the same filters", false, Set.of("Y")), Param.code("soldOut", "Y only when the shopper asks to see sold-out products too", false, Set.of("Y")),
-                        Param.code("sort", "NEW or PRICE_ASC (cheapest first) when asked. MATCH goes back to best match", false, Set.of("MATCH", "NEW", "PRICE_ASC"))),
+                        Param.code("sort", "NEW or PRICE_ASC (cheapest first) when asked. MATCH goes back to best match", false, Set.of("MATCH", "NEW", "PRICE_ASC")))),
                 null, Scope.NONE, true, Set.of("styleNo", "styleNm", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note", "relaxed", "totalCount", "remainingCount", "candidateCount", "soldOutCount", "moreThanCounted", "notApplied", "dropped"),
                 ProductSearch.CANDIDATES + SOLD_OUT, this::run);
+    }
+
+    /** 상황 말은 차례를 바꾸는 방법이 켜져 있을 때만 모델에게 보인다 (STB-131). 값은 도구 기록에 남지 않는다 */
+    private List<Param> params(List<Param> now) {
+        return !search.ranks() ? now : Stream.concat(now.stream(), Stream.of(Param.text("wish", "The occasion, season or feeling the shopper describes, as a few English words, e.g. \"job interview, formal\". It only orders the candidates. Never put filters, names, numbers or body details here. Give it when it is new or changes; NONE clears it", false, 2, 100))).toList();
     }
 
     private static Stream<String> keys(List<com.shop.product.domain.CategoryNode> all) { return all.stream().flatMap(n -> Stream.concat(Stream.of(n.pathKey), keys(n.children))); }
@@ -154,6 +159,8 @@ class FindTools {
         List<String> not = !said.rejects() ? List.of() : list(c, "exclude").stream().filter(no -> seen.shown().contains(no) || said.styleNo(no)).toList();   // 싫다는 말이 있고, 보였거나 품번으로 말한 상품만
         if (!not.isEmpty()) s = s.exclude(not);
         if (c.code("sort") != null) s = s.sort(Sort.valueOf(c.code("sort")));
+
+        if (search.ranks() && c.args().get("wish") instanceof String w) s = s.wish(w.strip().equalsIgnoreCase("NONE") ? null : w);
 
         SearchState state = s;
         List<Kind> remove = list(c, "askToRemove").stream().map(Kind::valueOf).map(k -> k == Kind.MAX_PRICE && !state.has(k) ? Kind.PRICE_BELOW : k).toList();

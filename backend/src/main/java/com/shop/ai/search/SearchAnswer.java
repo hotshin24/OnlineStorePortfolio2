@@ -6,6 +6,8 @@ import com.shop.ai.search.ProductSearch.Result;
 import com.shop.ai.search.SearchState.Condition;
 import com.shop.ai.search.SearchState.Kind;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,9 +28,9 @@ public final class SearchAnswer {
      * @param exact          false면 읽기 한도에 걸려 totalCount보다 더 있을 수 있다
      */
     public record Search(List<Cond> conditions, List<Cond> relaxed, List<String> shown, List<String> last, List<String> excluded, SearchState.Sort sort,
-                         Integer totalCount, Integer remainingCount, Integer candidateCount, Boolean exact, Integer soldOutCount) {
+                         Integer totalCount, Integer remainingCount, Integer candidateCount, Boolean exact, Integer soldOutCount, @JsonInclude(JsonInclude.Include.NON_NULL) String wish) {
         public SearchState state() {
-            return new SearchState(conditions.stream().map(c -> new Condition(c.kind, c.value, c.must)).toList(), shown, last, excluded, sort);
+            return new SearchState(conditions.stream().map(c -> new Condition(c.kind, c.value, c.must)).toList(), shown, last, excluded, sort, wish);
         }
     }
 
@@ -45,13 +47,13 @@ public final class SearchAnswer {
 
     public static Search search(Result r, List<String> showing, int candidates) {
         SearchState s = r.state().show(showing);
-        return new Search(conds(s.conditions(), r.categories()), conds(r.relaxed(), r.categories()), s.shown(), s.last(), s.excluded(), s.sort(), r.total(), r.remainingAfter(showing), candidates, r.exact(), r.soldOut());
+        return new Search(conds(s.conditions(), r.categories()), conds(r.relaxed(), r.categories()), s.shown(), s.last(), s.excluded(), s.sort(), r.total(), r.remainingAfter(showing), candidates, r.exact(), r.soldOut(), s.wish());
     }
 
     /** 새로 찾지 않은 답: 대화의 조건을 잃지 않게 그대로 적는다. 보인 상품이 있으면 차례를 바꾼다 */
     public static Search carried(SearchState state, List<String> showing) {
         SearchState s = showing.isEmpty() ? state : state.show(showing);
-        return new Search(conds(s.conditions(), Map.of()), List.of(), s.shown(), s.last(), s.excluded(), s.sort(), null, null, null, null, null);
+        return new Search(conds(s.conditions(), Map.of()), List.of(), s.shown(), s.last(), s.excluded(), s.sort(), null, null, null, null, null, s.wish());
     }
 
     private static List<Cond> conds(List<Condition> cs, Map<String, String> categories) { return cs.stream().map(c -> new Cond(c.kind(), c.value(), c.must(), label(c.kind(), c.value(), categories))).toList(); }

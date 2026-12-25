@@ -33,6 +33,7 @@ public class ProductSearch {
      * 끝까지 읽는다(AI-124 A: 일치 상품과 건수가 빠지지 않게). 이 수는 서버 메모리를 지키는 마지막 선이고, 걸리면 exact=false로 밝힌다.
      * ponytail: 분류와 성별만 SQL로 거르고 나머지는 카드에서 고른다. SQL로 옮기는 기준은 검토서 01_기술설계의 AI-124
      */
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ProductSearch.class);
     static final int MAX_CARDS = 10_000;
     /** 모델에 주는 후보의 수 (AI-107 B). 전체 검색 결과가 아니다 */
     public static final int CANDIDATES = 20;
@@ -65,7 +66,33 @@ public class ProductSearch {
 
     private final ProductQueryService products;
 
-    public ProductSearch(ProductQueryService products) { this.products = products; }
+    private final java.util.Optional<HitOrder> order;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    ProductSearch(ProductQueryService products, SearchMode.Ranking ranking) { this(products, ranking.order().orElse(null)); }
+
+    /** 신상품부터 */
+    public ProductSearch(ProductQueryService products) { this(products, (HitOrder) null); }
+
+    ProductSearch(ProductQueryService products, HitOrder order) {
+        this.products = products;
+        this.order = java.util.Optional.ofNullable(order);
+    }
+
+    /** 상황 말을 차례에 쓰는가. 아니면 모델에게 묻지도 않는다 */
+    public boolean ranks() { return order.isPresent(); }
+
+    /** 상황 말에 맞는 것부터. 상품의 수는 그대로이고, 점수가 같으면 지금 차례(신상품부터)를 지킨다. 실패하면 지금 차례 그대로 */
+    private List<Hit> ranked(List<Hit> hits, SearchState s) {
+        if (order.isEmpty() || s.wish() == null || s.sort() != Sort.MATCH || hits.size() < 2) return hits;
+        try {
+            double[] score = order.get().scores(s.wish(), hits.stream().map(h -> new HitOrder.Doc(h.styleNo, h.styleNm, h.materials, h.summary)).toList());
+            return java.util.stream.IntStream.range(0, hits.size()).boxed().sorted(Comparator.comparingDouble((Integer i) -> score[i]).reversed()).map(hits::get).toList();
+        } catch (RuntimeException e) {
+            log.warn("검색 차례를 바꾸지 못함: {}", e.getClass().getSimpleName());   // 고객의 말은 적지 않는다
+            return hits;
+        }
+    }
 
     /** 한 번 읽은 것. 조건을 바꿔 가며 세는 동안 다시 읽지 않는다 */
     private record Read(List<ProductCard> cards, Map<String, String> families, Map<Long, SearchText> texts, boolean cut) {}
@@ -98,6 +125,7 @@ public class ProductSearch {
             used = asked;
             relaxed.clear();
         }
+        all = ranked(all, used);
         List<Hit> sold = match(read, used, false);
         Set<String> seen = new HashSet<>(asked.shown());
         int remaining = (int) all.stream().filter(h -> !seen.contains(h.styleNo)).count();

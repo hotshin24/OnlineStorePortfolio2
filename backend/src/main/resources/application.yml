@@ -113,6 +113,8 @@ shop:
     customer-open: ${SHOP_AI_CUSTOMER_OPEN:}
     # 고객 사진을 실제 AI 업체에 보내는 스위치. 법무 확인 전에는 켜지 않는다. 꺼져 있으면 가짜 모델에서만 사진 검색이 열린다
     photo-external-enabled: ${SHOP_AI_PHOTO_EXTERNAL_ENABLED:false}
+    search:
+      mode: ${SHOP_AI_SEARCH_MODE:CONDITION}    # 상품 찾기의 차례. HYBRID만 새 방법(STB-131)이고 비었거나 다른 값이면 지금 방법
   # 개인정보 암호화 키 (공통 결정 5번, IM-23 A). 로컬은 .env, 운영은 KMS 구현으로 바꾼다. 키는 Base64 32바이트: openssl rand -base64 32
   crypto:
     encryption-keys:
