@@ -48,7 +48,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DirtiesContext
 class CouponScenarioTest extends PickupShop {
 
-    static final String TEN = "FLOWTEN", BIG = "FLOWBIG", ITEM = "FLOWITEM", FREE = "FLOWFREE";
+    static final String TEN = "FLOWTEN", BIG = "FLOWBIG", ITEM = "FLOWITEM", FREE = "FLOWFREE", DEEP = "FLOWDEEP";
     @Autowired DiscountPolicyService policies;
 
     @Test
@@ -239,10 +239,61 @@ class CouponScenarioTest extends PickupShop {
 
     @Test
     @Order(7)
+    @DisplayName("74,000원 쿠폰으로 2벌을 7,000원에 산 주문: 1벌씩 나눠 확인하면 첫 환불(2,000원)이 반품 배송비보다 적어 0원이고, 모자란 1,000원은 다음 환불에서 빼 1,000원만 환불한다")
+    void feeCarriedToNextRefund() {
+        clock.set(day(34, 10, 0));
+        policy(DEEP, "FIXED_AMOUNT", 74_000L, null, null);
+        Member m = join();
+        clock.set(day(34, 13, 0));
+        long coupon = receive(m, DEEP);
+        Placed o = orderWith(m, 2, coupon);
+        assertThat(o.amount()).as("78,000 - 74,000 + 배송비 3,000").isEqualTo(7_000);
+        pay(m, o);
+        sendNotices();
+        clock.set(day(35, 10, 0));
+        long waybill = ship(request(o), 2);
+        expectedNormal -= 2;
+        clock.set(day(36, 18, 0));
+        deliver(waybill, day(36, 14, 0));
+        Claim c = apply(m, o, day(37, 10, 0), 2);
+        Pickup p = pickup(c, 2);
+        arrive(p, 38);
+        assertThat(count(p, p.trackingNos().get(0), 2)).isEqualTo("PICKUP_COMPLETED");
+        untouched(o, c);
+
+        assertThat(confirmOne(o, c, day(39, 0, 0).toLocalDate().toString())).as("2,000 - 배송비 3,000").isZero();
+        moneyIs(o, 7_000, 0);
+        assertThat(count("SELECT CUSTOMER_SHIPPING_FEE_AMT FROM CLM_CLAIM WHERE CLAIM_NO = ?", c.no())).as("먼저 낸 배송비").isEqualTo(2_000);
+        couponIs(coupon, "USED", o);
+        assertThat(confirmOne(o, c, day(39, 0, 0).toLocalDate().toString())).as("2,000 - 남은 배송비 1,000").isEqualTo(1_000);
+        moneyIs(o, 7_000, 1_000);
+        assertThat(count("SELECT CUSTOMER_SHIPPING_FEE_AMT FROM CLM_CLAIM WHERE CLAIM_NO = ?", c.no())).isEqualTo(3_000);
+        assertThat(claimStatus(c)).isEqualTo("COMPLETED");
+        couponIs(coupon, "AVAILABLE", null);
+        statusIs(m, o, "ALL_RETURNED", "RETURNED");
+    }
+
+    /** 회수로 온 상품을 한 벌만 확인한다. 화면처럼 예정액을 먼저 본다. @return 저장이 알려 준 환불 금액 */
+    private long confirmOne(Placed o, Claim c, String arrivedDt) {
+        String url = "/order-items/" + o.itemId() + "/withdrawal-returns";
+        Map<String, Object> body = new HashMap<>(Map.of("qty", 1, "normalQty", 1, "defectiveQty", 0, "receiptChannelCd", "PHONE", "receivedAt", c.at().toString(), "arrivedDt", arrivedDt, "memo", "한 벌씩 확인", "sentByCustomer", false,
+                "rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId())));
+        long expected = admin(WAREHOUSE, "POST", url + "/preview", body, 200).get("refundAmt").asLong();
+        body.put("expectedRefundAmt", expected);
+        JsonNode r = admin(WAREHOUSE, "POST", url, body, 200);
+        expectedNormal += 1;
+        stockIs(0, 0);
+        long got = r.path("refundAmt").asLong(0);
+        assertThat(got).as("미리 본 금액").isEqualTo(expected);
+        return got;
+    }
+
+    @Test
+    @Order(8)
     @DisplayName("매일 검증과 재고 대사 위반 0건. 발급 누계 = 쿠폰 수 = 실적의 발급 수, 상품에 나눈 쿠폰 할인의 합 = 주문의 쿠폰 할인")
     void dailyChecks() {
-        assertThat(violations(day(34, 0, 0).toLocalDate())).isEmpty();
-        for (String code : List.of(TEN, BIG, ITEM, FREE)) {
+        assertThat(violations(day(47, 0, 0).toLocalDate())).isEmpty();
+        for (String code : List.of(TEN, BIG, ITEM, FREE, DEEP)) {
             Map<String, Object> r = jdbc.queryForMap("SELECT DISCOUNT_POLICY_ID, ISSUED_QTY FROM PRM_DISCOUNT_POLICY_RULE WHERE PUBLIC_COUPON_CD = ?", code);
             long issued = ((Number) r.get("ISSUED_QTY")).longValue();
             assertThat(issued).isEqualTo(code.equals(TEN) || code.equals(BIG) ? 2 : 1);
