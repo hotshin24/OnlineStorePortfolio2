@@ -174,7 +174,7 @@ test("[가짜 응답] 실패해도 쓴 글이 남는다: 끊김은 확인하라�
   const go = page.getByRole("button", { name: "Send" });
   await go.dblclick();
   const alert = page.getByRole("main").getByRole("alert");
-  await expect(alert).toContainText("We couldn't confirm that this was sent. Please check My Inquiries before sending it again.");
+  await expect(alert).toContainText("We couldn't confirm that this was sent. You can send it again. If nothing has changed within 10 minutes, we keep only one. You can also check My Inquiries.");
   await expect(alert.getByRole("link")).toHaveAttribute("target", "_blank");
   expect(sent).toHaveLength(1);
   await go.click();

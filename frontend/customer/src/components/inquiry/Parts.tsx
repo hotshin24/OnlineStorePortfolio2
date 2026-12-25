@@ -58,7 +58,7 @@ export function SendError({ e }: { e: InquiryError }) {
   return (
     <p className={form.alert} role="alert">
       {inquiryErrorText(e)}{" "}
-      {e.status === 0 && <>Please check {link("/account/inquiries", "My Inquiries")} before sending it again.</>}
+      {e.status === 0 && <>You can send it again. If nothing has changed within 10 minutes, we keep only one. You can also check {link("/account/inquiries", "My Inquiries")}.</>}
       {e.status === 401 && (
         <button type="button" className={form.textLink} onClick={() => openAuth("login")}>
           Sign in
