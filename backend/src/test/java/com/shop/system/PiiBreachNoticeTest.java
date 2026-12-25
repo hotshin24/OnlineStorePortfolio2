@@ -110,7 +110,7 @@ class PiiBreachNoticeTest {
         conflict(() -> request(b, "CONFIRMED", null, M1), "보낼 수 없습니다");
         send(b, request(b, "NOT_LEAKED", "시험 접속으로 확인"));
         assertThat(sentTo("SYS_PII_BREACH_NOT_LEAKED:" + b + ":")).containsExactly(2L);
-        breaches.step(3, b, "CLOSED", "끝", IP);
+        step(b, "CLOSED", "끝");
         conflict(() -> request(b, "NOT_LEAKED", "또"), "종결");
     }
 
@@ -142,7 +142,7 @@ class PiiBreachNoticeTest {
     }
 
     @Test
-    @DisplayName("72시간: 1분 전이면 그대로 보내고 1분 지나면 늦은 까닭을 남겨야 보낸다. 의심 통지를 보냈든 안 보냈든 확정해도 처음 안 때부터 센다")
+    @DisplayName("72시간: 1분 전이면 늦지 않고 1분 지나면 늦다. 늦어도 통지는 막지 않고 까닭이 빠졌다고 남길 때까지 알린다. 의심 통지를 보냈든 안 보냈든 확정해도 처음 안 때부터 센다")
     void deadline() {
         String in = register("CONFIRMED", FULL, now().minusHours(72).plusMinutes(1));
         assertThat(due(in, "CONFIRMED").overdue()).isFalse();
@@ -151,15 +151,29 @@ class PiiBreachNoticeTest {
         String late = register("CONFIRMED", FULL, now().minusHours(72).minusMinutes(1));
         assertThat(due(late, "CONFIRMED").overdue()).isTrue();
         Requested r = request(late, "CONFIRMED", null, M1);
-        conflict(() -> send(late, r), "늦은 까닭");
-        breaches.step(3, late, "DELAY_REASON", "추가 유출을 막는 긴급 조치", IP);
-        send(late, r);   // 단계 기록은 올려 둔 대상을 무르지 않는다
+        send(late, r);   // 까닭이 없어도 통지는 나간다 (유출기한-1, 사용자 12:08)
+        assertThat(sentTo("SYS_PII_BREACH_NOTICE:" + late + ":")).containsExactly(1L);
+        assertThat(breaches.detail(late).delayReasonMissing()).containsExactly("CONFIRMED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE JSON_UNQUOTE(JSON_EXTRACT(REFERENCE_JSON, '$.incidentNo')) = ? AND JSON_EXTRACT(REFERENCE_JSON, '$.late') = TRUE", Integer.class, late)).isEqualTo(1);
+        invalid(() -> delay(late, "CONFIRMED", null), "늦은 까닭이 아닙니다");
+        delay(late, "CONFIRMED", "URGENT_ACTION");
+        assertThat(breaches.detail(late).delayReasonMissing()).isEmpty();
+        assertThat(breaches.detail(late).delayReasons()).containsEntry("CONFIRMED", "URGENT_ACTION");
+        assertThat(breaches.detail(in).delayReasonMissing()).isEmpty();
 
         String twice = register("SUSPECTED", FULL, now().minusHours(80));
-        breaches.step(3, twice, "DELAY_REASON", "의심 통지가 늦은 까닭", IP);
+        invalid(() -> delay(twice, "SUSPECTED", "URGENT_ACTION"), "부득이한 사유");   // 긴급한 조치는 확정 통지에만 있는 까닭이다
+        delay(twice, "SUSPECTED", "NOT_LEGAL");
+        assertThat(breaches.detail(twice).delayReasonMissing()).isEmpty();
         breaches.changeStatus(3, twice, "CONFIRMED", now(), "확인", IP);
         Requested tr = request(twice, "CONFIRMED", null, M1);
-        conflict(() -> send(twice, tr), "늦은 까닭");   // 의심 때 적은 까닭은 확정 통지에 쓰이지 않는다
+        assertThat(breaches.detail(twice).delayReasonMissing()).as("의심 때 적은 까닭은 확정 통지에 쓰이지 않는다").containsExactly("CONFIRMED");
+        send(twice, tr);
+        step(twice, "REPORTED", "신고 접수");
+        assertThat(breaches.detail(twice).delayReasonMissing()).containsExactly("CONFIRMED", "REPORT");
+        invalid(() -> delay(twice, "REPORT", "URGENT_ACTION"), "부득이한 사유");
+        delay(twice, "REPORT", "UNAVOIDABLE");
+        assertThat(breaches.detail(twice).delayReasonMissing()).containsExactly("CONFIRMED");
 
         LocalDateTime known = now().minusHours(50);
         String s = register("SUSPECTED", FULL, known);
@@ -190,8 +204,29 @@ class PiiBreachNoticeTest {
         breaches.request(3, no, new NoticeRequest("ADDITIONAL", null, null, false, "더 확인함", found, false), IP);
         PiiBreachService.Detail d = breaches.detail(no);
         assertThat(List.of(d.detectedAt(), d.suspectedAt(), d.confirmedAt(), d.lastFoundAt())).containsExactly(known, sus, conf, found);
-        assertThat(d.dues()).allSatisfy(x -> assertThat(x.dueAt()).isEqualTo(known.plusHours(72)));
+        assertThat(d.dues()).filteredOn(x -> !"ADDITIONAL".equals(x.kind())).isNotEmpty().allSatisfy(x -> assertThat(x.dueAt()).isEqualTo(known.plusHours(72)));
         assertThat(breaches.detail(register("CONFIRMED", FULL, known)).suspectedAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("추가로 확인한 것은 추가 통지를 보낼 때까지 지금 보낼 일로 남는다. 대상을 올린 뒤 또 확인하면 다시 올려야 하고, 확정 통지 전에는 통지 내용에 담게 한다")
+    void additionalFound() {
+        LocalDateTime known = now().minusHours(20).withNano(0);
+        String no = register("CONFIRMED", FULL, known);
+        conflict(() -> found(no, known.plusHours(1), "주소도 유출"), "확정 통지에 함께");
+        send(no, request(no, "CONFIRMED", null, M1));
+        assertThat(breaches.detail(no).dues()).extracting(PiiBreachService.Due::kind).containsExactly("CONFIRMED");
+        found(no, known.plusHours(5), "주소도 유출");
+        assertThat(due(no, "ADDITIONAL").sentAt()).isNull();
+        assertThat(due(no, "ADDITIONAL").overdue()).isTrue();
+        assertThat(breaches.list()).filteredOn(x -> no.equals(x.get("incidentNo"))).singleElement().satisfies(x -> assertThat(x.get("nextDueKind")).isEqualTo("ADDITIONAL"));
+        Requested r = request(no, "ADDITIONAL", "주소도 유출된 것을 확인");
+        found(no, known.plusHours(6), "생년월일도 유출");
+        conflict(() -> send(no, r), "다시 올려");   // 새로 확인한 것이 빠진 글이 나가고 경보가 꺼지지 않게
+        assertThat(due(no, "ADDITIONAL").dueAt()).as("먼저 확인한 때").isEqualTo(known.plusHours(5));
+        send(no, request(no, "ADDITIONAL", "주소와 생년월일도 유출된 것을 확인"));
+        assertThat(breaches.detail(no).dues()).extracting(PiiBreachService.Due::kind).containsExactly("CONFIRMED");
+        invalid(() -> found(no, now().plusHours(1), "앞날"), "추가로 확인한 때");
     }
 
     @Test
@@ -363,6 +398,18 @@ class PiiBreachNoticeTest {
 
     private Requested request(String no, String kind, String desc, String... memberNos) {
         return breaches.request(3, no, new NoticeRequest(kind, memberNos.length == 0 ? null : excel(memberNos), null, false, desc, "ADDITIONAL".equals(kind) ? now() : null, true), IP);
+    }
+
+    private void step(String no, String step, String memo) {
+        breaches.step(3, no, new PiiBreachService.StepInput(step, memo, null, null, null), IP);
+    }
+
+    private void delay(String no, String delayFor, String cd) {
+        breaches.step(3, no, new PiiBreachService.StepInput("DELAY_REASON", "늦은 까닭 설명", delayFor, cd, null), IP);
+    }
+
+    private void found(String no, LocalDateTime at, String memo) {
+        breaches.step(3, no, new PiiBreachService.StepInput("ADDITIONAL_FOUND", memo, null, null, at), IP);
     }
 
     private void send(String no, Requested r) {

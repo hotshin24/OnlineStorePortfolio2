@@ -5,7 +5,7 @@ import { DialogActions, MemoField, SelectField } from "../../components/ui/Dialo
 import { errorText } from "../../lib/errors";
 import { daysAgo } from "../../lib/format";
 import { dt, fetchAccessLogs } from "../../lib/audit";
-import { assignResponsible, changeStatus, CONTENT_FIELDS, downloadTargetTemplate, fetchResponsibleAdmins, FREE_STEPS, LEAK_STATUS, NOTICE_KIND, recordStep, registerBreach, requestNotice, RIGHTS_EXAMPLE, sendNotice, updateContent, type BreachDetail, type Content, type LeakStatus, type NoticeKind, type Pending } from "../../lib/breaches";
+import { assignResponsible, changeStatus, CONTENT_FIELDS, DELAY_FOR, delayReasonsOf, downloadTargetTemplate, fetchResponsibleAdmins, FREE_STEPS, LEAK_STATUS, NOTICE_KIND, recordStep, registerBreach, requestNotice, RIGHTS_EXAMPLE, sendNotice, updateContent, type BreachDetail, type Content, type DelayFor, type DelayReason, type LeakStatus, type NoticeKind, type Pending } from "../../lib/breaches";
 import { num } from "../../lib/format";
 import { useMe } from "../../lib/session";
 import { LoadingRow } from "../../components/ui/Loading";
@@ -137,12 +137,13 @@ export function AssignDialog({ d, onClose, onDone }: { d: BreachDetail; onClose:
 /** 통지 대상: 회원번호 엑셀과 다운로드 접속 기록(최근 3개월, 성공, 대상 회원 있음)을 골라 함께 (IM-903 B) */
 export function TargetDialog({ d, onClose, onDone }: { d: BreachDetail; onClose: () => void; onDone: (t: string) => void }) {
   // 확정된 사고에서는 확정 통지를 먼저 고른다
-  const [kind, setKind] = useState<NoticeKind>(d.allowedKinds.includes("CONFIRMED") ? "CONFIRMED" : d.allowedKinds[0]);
+  const [kind, setKind] = useState<NoticeKind>(d.dues.some((x) => x.kind === "ADDITIONAL" && !x.sentAt) ? "ADDITIONAL" : d.allowedKinds.includes("CONFIRMED") ? "CONFIRMED" : d.allowedKinds[0]);
   const auto = kind === "ADDITIONAL" || kind === "NOT_LEAKED";
   const [includeSuspected, setIncludeSuspected] = useState(false);
   const [allConfirmedSent, setAllConfirmedSent] = useState(false);
   const [noticeDesc, setNoticeDesc] = useState("");
-  const [foundAt, setFoundAt] = useState(nowLocal);
+  const waiting = d.dues.find((x) => x.kind === "ADDITIONAL" && !x.sentAt);
+  const [foundAt, setFoundAt] = useState(() => waiting?.dueAt.slice(0, 16) ?? nowLocal());
   const needAffirm = kind === "NOT_LEAKED" && d.leakStatus === "CONFIRMED";
   const canInclude = kind === "CONFIRMED" && d.notices.some((n) => n.kind === "SUSPECTED");
   const [file, setFile] = useState<File | null>(null);
@@ -207,29 +208,51 @@ export function TargetDialog({ d, onClose, onDone }: { d: BreachDetail; onClose:
 }
 
 export function SendDialog({ d, pending, onClose, onDone, onStale }: { d: BreachDetail; pending: Pending; onClose: () => void; onDone: (t: string) => void; onStale: () => void }) {
-  const kind = NOTICE_KIND[pending.kind];
+  const kind = NOTICE_KIND[pending.kind], late = (pending.kind === "SUSPECTED" || pending.kind === "CONFIRMED") && d.dues.some((x) => x.kind === pending.kind && !x.sentAt && x.overdue);
   const m = useMutation({ mutationFn: () => sendNotice(d.incidentNo, pending), onSuccess: (r) => onDone(`${kind} ${num(r.requestedCnt)}명에게 발송을 요청했습니다. 결과는 아래 보낸 통지에 보입니다.`), onError: onStale });
   return (
     <Dialog title="통지 보내기" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok okText={`${num(pending.targetCnt)}명에게 보내기`} onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <p><b>{kind}</b>를 {num(pending.targetCnt)}명에게 보냅니다. 보낸 뒤에는 되돌릴 수 없습니다.</p>
         {pending.kind === "NOT_LEAKED" && <p className={form.alert} role="note">이 회원들은 "유출되지 않았습니다"라는 말을 받습니다. 유출된 회원이 섞이지 않았는지 다시 확인해 주세요.</p>}
+        {late && <p className={form.notice} role="note">처음 안 때부터 72시간이 지났습니다. 늦었어도 보낼 수 있습니다. 늦은 까닭은 단계로 남겨 주세요.</p>}
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
       </form>
     </Dialog>
   );
 }
 
-export function StepDialog({ incidentNo, onClose, onDone }: { incidentNo: string; onClose: () => void; onDone: (t: string) => void }) {
-  const [step, setStep] = useState("");
+/** 단계 기록. 처음부터 고를 단계를 줄 수 있다 (늦은 까닭 남기기, 추가로 확인함) */
+export function StepDialog({ d, first = "", onClose, onDone }: { d: BreachDetail; first?: string; onClose: () => void; onDone: (t: string) => void }) {
+  const [step, setStep] = useState(first);
   const [memo, setMemo] = useState("");
-  const m = useMutation({ mutationFn: () => recordStep(incidentNo, step, memo.trim()), onSuccess: () => onDone("단계를 기록했습니다.") });
+  const [delayFor, setDelayFor] = useState<DelayFor | "">(d.delayReasonMissing[0] ?? "");
+  const [reason, setReason] = useState<DelayReason | "">("");
+  const [foundAt, setFoundAt] = useState(nowLocal);
+  const late = step === "DELAY_REASON", found = step === "ADDITIONAL_FOUND";
+  const reasons = delayFor ? delayReasonsOf(delayFor) : [];
+  const picked = reasons.some(([r]) => r === reason);
+  const unsent = d.dues.some((x) => !x.sentAt);
+  const m = useMutation({
+    mutationFn: () => recordStep(d.incidentNo, { step, memo: memo.trim(), ...(late ? { delayFor: delayFor as DelayFor, delayReasonCd: reason as DelayReason } : {}), ...(found ? { foundAt } : {}) }),
+    onSuccess: () => onDone(found ? "추가로 확인한 것을 남겼습니다. 추가 통지를 바로 보내 주세요." : "단계를 기록했습니다."),
+  });
+  const ok = !!step && memo.trim() !== "" && (!late || picked) && (!found || !!foundAt);
   return (
-    <Dialog title="단계 기록" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={!!step && memo.trim() !== ""} okText="기록" onCancel={onClose} formId={FORM} />}>
+    <Dialog title="단계 기록" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={ok} okText="기록" onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <SelectField label="단계" value={step} onChange={setStep} list={FREE_STEPS} empty="고르세요" />
-        {step === "CLOSED" && <p className={form.alert} role="note">종결하면 이 사고에는 더 기록하거나 보낼 수 없습니다.</p>}
-        <MemoField label="내용 (1~1000자, 게시 주소·신고 기관·접수 번호·늦은 까닭 등)" value={memo} onChange={setMemo} maxLength={1000} />
+        {step === "CLOSED" && <p className={form.alert} role="note">종결하면 이 사고에는 더 기록하거나 보낼 수 없습니다.{unsent && " 아직 보내지 않은 통지가 있습니다."}</p>}
+        {late && <>
+          <SelectField label="늦은 일" value={delayFor} onChange={(v) => setDelayFor(v as DelayFor)} list={Object.entries(DELAY_FOR) as [string, string][]} empty="고르세요" />
+          {delayFor && <SelectField label="늦은 까닭" value={picked ? reason : ""} onChange={(v) => setReason(v as DelayReason)} list={reasons} empty="고르세요" />}
+          <p className={form.small}>법이 정한 까닭은 통지마다 다릅니다. 맞는 것이 없으면 "법에 정한 까닭이 아님"을 고르고 사실대로 적으세요.</p>
+        </>}
+        {found && <>
+          <TimeField label="추가로 확인한 때" min={d.detectedAt} value={foundAt} onChange={setFoundAt} />
+          <p className={form.small}>추가로 확인한 것은 72시간을 기다리지 않고 바로 알려야 합니다. 추가 통지를 보낼 때까지 "지금 보내야 함"으로 남습니다.</p>
+        </>}
+        <MemoField label={found ? "확인한 내용 (1~1000자, 유출된 값 자체는 적지 마세요)" : "내용 (1~1000자, 게시 주소·신고 기관·접수 번호 등)"} value={memo} onChange={setMemo} maxLength={1000} />
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
       </form>
     </Dialog>

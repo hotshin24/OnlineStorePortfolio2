@@ -45,7 +45,8 @@ import java.util.regex.Pattern;
  *       기록한 때(작업 로그의 시각)와 다를 수 있어 담당자가 적는다. 적지 않은 예전 기록은 비워 두고 다른 시각으로 채우지 않는다.</li>
  *   <li>기한: 의심 통지, 확정 통지, 기관 신고 모두 처음 안 때부터 72시간. 확정했다고 다시 세지 않는다
  *       (사용자 지시 2026-12-25 11:54: 확정 시점부터 다시 세는 정책은 정하지 않음, 법 재대조 중). 유출 아님은 즉시.
- *       기한이 지나면 늦은 까닭을 남긴 뒤에 보낸다.</li>
+ *       기한이 지나도 통지는 막지 않는다. 늦은 까닭은 법에 정한 것과 아닌 것을 나눠 받고, 남길 때까지 빠졌다고 알린다 (유출기한-1 A, 12-25 12:08).
+ *       추가로 확인한 것(ADDITIONAL_FOUND)은 추가 통지를 보낼 때까지 지금 보내야 하는 일로 남는다 (유출기한-2 A).</li>
  *   <li>통지 대상 (IM-898 A): 회원번호 엑셀과 다운로드 접속 기록(그 대상 회원 전부)을 합친다. 같은 사람에게 같은 통지는 한 번이고,
  *       이미 받은 사람은 대상에서 빠진다. 대상을 올린 뒤 내용이나 상태가 바뀌면 그 대상은 쓸 수 없어 다시 올린다.</li>
  *   <li>발송 (IM-899 A): 담당이 대상을 올리면 최고 관리자가 확인하고 보낸다. 대상을 올린 사람은 보낼 수 없다.
@@ -60,11 +61,33 @@ public class PiiBreachService {
     public static final int TARGET_MAX = 100_000;
     public static final int NOTICE_HOURS = 72;
     public static final List<String> EXCEL_HEADERS = List.of("회원번호");
-    public static final Set<String> FREE_STEPS = Set.of("POSTING_STARTED", "POSTING_ENDED", "REPORTED", "DELAY_REASON", "CLOSED");
+    public static final Set<String> FREE_STEPS = Set.of("POSTING_STARTED", "POSTING_ENDED", "REPORTED", "DELAY_REASON", "ADDITIONAL_FOUND", "CLOSED");
+    /** 기관 신고의 늦은 까닭을 적을 때의 대상 이름. 통지는 통지 종류를 쓴다 */
+    public static final String REPORT = "REPORT";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final DateTimeFormatter DAY = DateTimeFormatter.BASIC_ISO_DATE;
 
     public enum LeakStatus { SUSPECTED, CONFIRMED, NOT_LEAKED }
+
+    /** 늦은 까닭. 긴급한 조치는 확정 통지에만 법이 허락한다 (영 39조 1항 단서). 의심 통지와 신고는 부득이한 사유뿐이다 (영 39조의3 1항, 40조 1항) */
+    public enum DelayReason {
+        URGENT_ACTION("추가 유출을 막는 긴급한 조치", true), UNAVOIDABLE("천재지변이나 그 밖의 부득이한 사유", true), NOT_LEGAL("법에 정한 까닭이 아님", false);
+
+        public final String label;
+        public final boolean legal;
+
+        DelayReason(String label, boolean legal) {
+            this.label = label;
+            this.legal = legal;
+        }
+
+        static List<DelayReason> of(String delayFor) {
+            return NoticeKind.CONFIRMED.name().equals(delayFor) ? List.of(values()) : List.of(UNAVOIDABLE, NOT_LEGAL);
+        }
+    }
+
+    /** 단계 기록 입력. delayFor와 delayReasonCd는 DELAY_REASON, foundAt은 ADDITIONAL_FOUND에서만 */
+    public record StepInput(String step, String memo, String delayFor, String delayReasonCd, LocalDateTime foundAt) {}
 
     /** 통지 내용 한 항목: JSON 키, 알림 변수, 화면 이름, 길이, 연락처를 적는 칸인지 */
     enum Item {
@@ -168,7 +191,7 @@ public class PiiBreachService {
 
     public record Detail(String incidentNo, String leakStatus, LocalDateTime detectedAt, LocalDateTime suspectedAt, LocalDateTime confirmedAt, LocalDateTime lastFoundAt, Long responsibleAdminUserId, String responsibleAdminNm,
                          Map<String, String> content, Map<String, List<String>> missingItems, List<String> allowedKinds, Pending pending, List<Due> dues,
-                         LocalDateTime reportDueAt, LocalDateTime reportedAt, List<Notice> notices, int awaitingResultCnt, boolean closed,
+                         LocalDateTime reportDueAt, LocalDateTime reportedAt, List<Notice> notices, int awaitingResultCnt, Map<String, String> delayReasons, List<String> delayReasonMissing, boolean closed,
                          List<Map<String, Object>> steps) {}
 
     private final PiiBreachMapper mapper;
@@ -198,6 +221,7 @@ public class PiiBreachService {
             r.put("responsibleAdminNm", s.responsibleId == null ? null : mapper.adminName(s.responsibleId));
             r.put("closed", s.closed);
             Due d = s.closed ? null : dues(s).stream().filter(x -> x.sentAt() == null).findFirst().orElse(null);
+            r.put("nextDueKind", d == null ? null : d.kind());
             r.put("nextDueAt", d == null ? null : d.dueAt());
             r.put("overdue", d != null && d.overdue());
         }
@@ -230,7 +254,7 @@ public class PiiBreachService {
         Pending p = s.pending == null ? null : new Pending(s.pending.logId, s.pending.kind.name(), s.pending.targets.size(), s.pending.unreachable, s.pending.requestedBy, s.pending.usable);
         return new Detail(incidentNo, s.status.name(), s.detectedAt, s.suspectedAt, s.confirmedAt, s.lastFoundAt, s.responsibleId, s.responsibleId == null ? null : mapper.adminName(s.responsibleId),
                 s.content, missing, kinds, p, dues(s), s.status == LeakStatus.CONFIRMED ? s.detectedAt.plusHours(NOTICE_HOURS) : null, s.reportedAt,
-                notices, awaiting(s).size(), s.closed, steps);
+                notices, awaiting(s).size(), s.delayReasons, delayReasonMissing(s), s.closed, steps);
     }
 
     /** 담당자로 고를 수 있는 관리자: 이 메뉴의 쓰기나 승인 권한이 지금 있는 사용 중 관리자 */
@@ -383,7 +407,6 @@ public class PiiBreachService {
         if (p.logId != seenNoticeRequestLogId || p.targets.size() != seenTargetCnt) throw conflict("화면을 연 뒤 대상을 다시 올렸습니다. 지금 " + p.targets.size() + "명");
         requireAllowed(s, p.kind);
         requireComplete(p.kind, s.content, p.extra);
-        requireDelayReason(s, p.kind);
         Map<String, String> vars = variables(incidentNo, p.kind, s.content, p.extra);
         requireSendable(p.kind, vars);
         int sn = s.rounds.size() + 1;
@@ -394,18 +417,30 @@ public class PiiBreachService {
         ref.put("noticeSn", sn);
         ref.put("noticeRequestLogId", p.logId);
         ref.put("requestedCnt", p.targets.size());
+        if (dues(s).stream().anyMatch(d -> d.kind().equals(p.kind.name()) && d.sentAt() == null && d.overdue()) && LATE_KINDS.contains(p.kind)) ref.put("late", true);
         long id = write(adminUserId, ref, p.kind.label + " 발송 " + incidentNo + ": " + p.targets.size() + "명", ip, now());
         return new Sent(incidentNo, id, p.kind.name(), p.targets.size());
     }
 
     /** 게시 시작·종료, 신고, 기한을 넘긴 사유, 종결 기록 */
     @Transactional
-    public long step(long adminUserId, String incidentNo, String step, String memo, String ip) {
-        if (!FREE_STEPS.contains(step)) throw invalid("단계는 " + FREE_STEPS + " 중 하나입니다.");
-        lockOpen(incidentNo);
-        Map<String, Object> ref = ref(incidentNo, step);
-        ref.put("memo", noPersonalInfo(need(memo, "내용", 1000), "내용", true));
-        return write(adminUserId, ref, "유출 대응 " + incidentNo + " " + step, ip, now());
+    public long step(long adminUserId, String incidentNo, StepInput in, String ip) {
+        if (in == null || in.step() == null || !FREE_STEPS.contains(in.step())) throw invalid("단계는 " + FREE_STEPS + " 중 하나입니다.");
+        State s = lockOpen(incidentNo);
+        Map<String, Object> ref = ref(incidentNo, in.step());
+        if ("DELAY_REASON".equals(in.step())) {
+            if (in.delayFor() == null || !List.of(NoticeKind.SUSPECTED.name(), NoticeKind.CONFIRMED.name(), REPORT).contains(in.delayFor())) throw invalid("무엇이 늦었는지 골라 주세요: 의심 통지, 확정 통지, 기관 신고.");
+            DelayReason r = DelayReason.of(in.delayFor()).stream().filter(x -> x.name().equals(in.delayReasonCd())).findFirst().orElse(null);
+            if (r == null) throw invalid("이 일에 쓸 수 있는 늦은 까닭이 아닙니다: " + String.join(", ", DelayReason.of(in.delayFor()).stream().map(x -> x.label).toList()));
+            ref.put("delayFor", in.delayFor());
+            ref.put("delayReasonCd", r.name());
+        }
+        if ("ADDITIONAL_FOUND".equals(in.step())) {
+            if (s.firstSent(NoticeKind.CONFIRMED) == null) throw conflict("확정 통지를 아직 보내지 않았습니다. 새로 확인한 것은 통지 내용을 고쳐 확정 통지에 함께 담아 주세요.");
+            ref.put("foundAt", judged(in.foundAt(), s.detectedAt, "추가로 확인한 때").toString());
+        }
+        ref.put("memo", noPersonalInfo(need(in.memo(), "내용", 1000), "내용", !"ADDITIONAL_FOUND".equals(in.step())));
+        return write(adminUserId, ref, "유출 대응 " + incidentNo + " " + in.step(), ip, now());
     }
 
     // ---------------------------------------------------------------- 단계 기록에서 지금 상태 만들기
@@ -434,7 +469,10 @@ public class PiiBreachService {
         LocalDateTime reportedAt;
         Long responsibleId;
         boolean closed;
-        boolean delayReasoned;
+        /** 늦은 일(의심 통지, 확정 통지, 신고)마다 마지막에 적은 까닭 */
+        final Map<String, String> delayReasons = new LinkedHashMap<>();
+        /** 추가 통지로 아직 알리지 않은 것 가운데 가장 먼저 확인한 때 */
+        LocalDateTime openFoundAt;
         final Map<String, String> content = new LinkedHashMap<>();
         final List<Round> rounds = new ArrayList<>();
         Request pending;
@@ -478,7 +516,6 @@ public class PiiBreachService {
                 }
                 case "STATUS_CHANGED" -> {
                     s.status = LeakStatus.valueOf(text(ref, "leakStatus"));
-                    s.delayReasoned = false;   // 의심 때 적은 까닭으로 늦은 확정 통지까지 나가지 않게
                     if (s.status == LeakStatus.CONFIRMED) s.confirmedAt = time(ref, "confirmedAt");
                     else s.notLeakedAt = time(ref, "notLeakedAt");
                     if (s.pending != null) s.pending.usable = false;
@@ -492,7 +529,7 @@ public class PiiBreachService {
                     for (JsonNode m : ref.get("targetMemberIds")) r.targets.add(m.asLong());
                     if (r.kind == NoticeKind.CONFIRMED) s.confirmedListed.addAll(r.targets);
                     r.requestedBy = by;
-                    if (time(ref, "foundAt") != null) s.lastFoundAt = time(ref, "foundAt");
+                    found(s, time(ref, "foundAt"));
                     r.extra = r.kind == NoticeKind.ADDITIONAL ? text(ref, Item.ADDITIONAL.key) : text(ref, Item.RESULT.key);
                     r.unreachable = ref.hasNonNull("unreachableCnt") ? ref.get("unreachableCnt").asInt() : 0;
                     r.usable = true;
@@ -501,16 +538,27 @@ public class PiiBreachService {
                 case "NOTICE_SENT" -> {
                     Set<Long> members = s.pending == null ? Set.of() : s.pending.targets;
                     s.rounds.add(new Round(s.rounds.size() + 1, kindIn(ref), members, at, by, ref.get("requestedCnt").asInt()));
+                    if (kindIn(ref) == NoticeKind.ADDITIONAL) s.openFoundAt = null;
                     s.pending = null;
                 }
+                case "ADDITIONAL_FOUND" -> {
+                    found(s, time(ref, "foundAt"));
+                    if (s.pending != null && s.pending.kind == NoticeKind.ADDITIONAL) s.pending.usable = false;   // 올려 둔 글에 새로 확인한 것이 없다
+                }
                 case "REPORTED" -> { if (s.reportedAt == null) s.reportedAt = at; }
-                case "DELAY_REASON" -> s.delayReasoned = true;
+                case "DELAY_REASON" -> s.delayReasons.put(text(ref, "delayFor"), text(ref, "delayReasonCd"));
                 case "CLOSED" -> s.closed = true;
                 default -> { }
             }
         }
         if (s.status == null) throw new BusinessException(ErrorCode.AUDIT_LOG_NOT_FOUND, "없는 사고 번호입니다: " + incidentNo);
         return s;
+    }
+
+    private static void found(State s, LocalDateTime at) {
+        if (at == null) return;
+        s.lastFoundAt = at;
+        if (s.openFoundAt == null || at.isBefore(s.openFoundAt)) s.openFoundAt = at;
     }
 
     private static void putContent(State s, JsonNode ref) {
@@ -551,6 +599,7 @@ public class PiiBreachService {
         if (s.status == LeakStatus.SUSPECTED || sus != null) out.add(due(NoticeKind.SUSPECTED, dueAt, sus, now));
         if (s.status == LeakStatus.CONFIRMED) out.add(due(NoticeKind.CONFIRMED, dueAt, s.firstSent(NoticeKind.CONFIRMED), now));
         if (s.notLeakedAt != null && sus != null) out.add(due(NoticeKind.NOT_LEAKED, s.notLeakedAt, s.firstSent(NoticeKind.NOT_LEAKED), now));
+        if (s.openFoundAt != null) out.add(due(NoticeKind.ADDITIONAL, s.openFoundAt, null, now));   // 72시간이 아니라 확인한 즉시 (영 39조 2항)
         return out;
     }
 
@@ -651,11 +700,15 @@ public class PiiBreachService {
         if (!problems.isEmpty()) throw conflict("이대로는 " + k.label + "를 보낼 수 없습니다: " + String.join(", ", problems) + ". 통지 내용을 줄이거나 알림 문구를 고쳐 주세요.");
     }
 
-    /** 72시간이 지난 첫 통지는 늦은 까닭을 단계로 남긴 뒤에 보낸다 (영 39조 1항 단서, 39조의3 1항 단서) */
-    private void requireDelayReason(State s, NoticeKind k) {
-        if (k != NoticeKind.SUSPECTED && k != NoticeKind.CONFIRMED) return;
-        boolean late = dues(s).stream().anyMatch(d -> d.kind().equals(k.name()) && d.sentAt() == null && d.overdue());
-        if (late && !s.delayReasoned) throw conflict("처음 안 때부터 72시간이 지났습니다. 단계 기록에 늦은 까닭을 먼저 남겨 주세요.");
+    private static final Set<NoticeKind> LATE_KINDS = Set.of(NoticeKind.SUSPECTED, NoticeKind.CONFIRMED);
+
+    /** 72시간을 넘겼는데 까닭을 아직 남기지 않은 일. 통지를 막지는 않는다. 신고는 대상인지 서버가 모르므로 늦게 신고했을 때만 */
+    private List<String> delayReasonMissing(State s) {
+        List<String> out = new ArrayList<>();
+        for (Due d : dues(s))
+            if (d.overdue() && LATE_KINDS.contains(NoticeKind.valueOf(d.kind())) && !s.delayReasons.containsKey(d.kind())) out.add(d.kind());
+        if (s.reportedAt != null && s.reportedAt.isAfter(s.detectedAt.plusHours(NOTICE_HOURS)) && !s.delayReasons.containsKey(REPORT)) out.add(REPORT);
+        return out;
     }
 
     private static void requireComplete(NoticeKind k, Map<String, String> content, String extra) {

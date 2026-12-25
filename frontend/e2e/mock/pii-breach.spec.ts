@@ -8,7 +8,7 @@ const step = (id: number, name: string, ref: object, by = 3) => ({ adminActionLo
 const content = { leakedItems: "이름, 휴대폰", leakedAtDesc: "10시경", causeDesc: "낯선 접속", selfProtectionDesc: "비밀번호 바꾸기", measuresDesc: "접속 차단", remedyDesc: "신고 접수", contactDesc: "02-0000-0000" };
 const suspected = {
   incidentNo: NO, leakStatus: "SUSPECTED", detectedAt: "2026-12-25T09:00:00", suspectedAt: "2026-12-25T09:30:00", confirmedAt: null, lastFoundAt: null, responsibleAdminUserId: 3, responsibleAdminNm: "담당", content, missingItems: { SUSPECTED: [] }, allowedKinds: ["SUSPECTED"], pending: null,
-  dues: [{ kind: "SUSPECTED", dueAt: "2099-12-28T09:00:00", sentAt: null, overdue: false }], reportDueAt: null, reportedAt: null, notices: [], awaitingResultCnt: 0, closed: false, steps: [step(1, "DETECTED", { leakStatus: "SUSPECTED", title: "낯선 접속" })],
+  dues: [{ kind: "SUSPECTED", dueAt: "2099-12-28T09:00:00", sentAt: null, overdue: false }], reportDueAt: null, reportedAt: null, notices: [], awaitingResultCnt: 0, delayReasons: {}, delayReasonMissing: [], closed: false, steps: [step(1, "DETECTED", { leakStatus: "SUSPECTED", title: "낯선 접속" })],
 };
 const confirmed = {
   ...suspected, leakStatus: "CONFIRMED", confirmedAt: "2026-12-26T10:00:00", missingItems: { CONFIRMED: ["손해배상·분쟁조정 등 권리와 행사 방법"] }, allowedKinds: ["CONFIRMED", "ADDITIONAL", "NOT_LEAKED"], awaitingResultCnt: 2,
@@ -112,6 +112,49 @@ test("보내기: 화면에서 본 대상 번호를 보내고, 올린 사람과 �
   await open(page, confirmed, ["SYS_PII_BREACH:READ"]);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("유출 확정");
   await expect(page.locator("main").getByRole("button")).toHaveCount(0);
+});
+
+test("늦은 까닭: 통지마다 고를 수 있는 까닭이 다르고, 까닭이 없어도 통지는 보낼 수 있다", async ({ page }) => {
+  const late = { ...confirmed, dues: [{ kind: "CONFIRMED", dueAt: "2026-12-20T09:00:00", sentAt: null, overdue: true }], delayReasonMissing: ["CONFIRMED"] };
+  const sent = await open(page, late);
+  await expect(page.getByText("확정 통지의 72시간을 넘겼는데 늦은 까닭이 없습니다.")).toBeVisible();
+  await page.getByRole("button", { name: "통지 보내기" }).click();
+  await expect(dialog(page, "통지 보내기")).toContainText("늦었어도 보낼 수 있습니다.");
+  await expect(dialog(page, "통지 보내기").getByRole("button", { name: "3명에게 보내기" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "늦은 까닭 남기기" }).click();
+  const d = dialog(page, "단계 기록"), ok = d.getByRole("button", { name: "기록", exact: true });
+  await d.getByRole("combobox", { name: "늦은 까닭" }).click();
+  await expect(page.getByRole("option", { name: "추가 유출을 막는 긴급한 조치" })).toBeVisible();
+  await page.getByRole("option", { name: "추가 유출을 막는 긴급한 조치" }).click();
+  await d.getByRole("textbox", { name: /^내용/ }).fill("접속 차단 작업");
+  await expect(ok).toBeEnabled();
+  await d.getByRole("combobox", { name: "늦은 일" }).click();
+  await page.getByRole("option", { name: "의심 통지" }).click();
+  await expect(ok, "의심 통지에는 없는 까닭이라 다시 고르게 함").toBeDisabled();
+  await d.getByRole("combobox", { name: "늦은 까닭" }).click();
+  await expect(page.getByRole("option", { name: "추가 유출을 막는 긴급한 조치" })).toHaveCount(0);
+  await page.getByRole("option", { name: "법에 정한 까닭이 아님" }).click();
+  await ok.click();
+  await expect.poll(() => sent.at(-1)?.url ?? "").toContain("/steps");
+  expect(JSON.parse(sent.at(-1)!.body)).toEqual({ step: "DELAY_REASON", memo: "접속 차단 작업", delayFor: "SUSPECTED", delayReasonCd: "NOT_LEGAL" });
+});
+
+test("추가로 확인함: 바로 남기고, 추가 통지를 보낼 때까지 지금 보내야 한다고 보인다", async ({ page }) => {
+  const sent = await open(page, confirmed);
+  await page.getByRole("button", { name: "추가로 확인함" }).click();
+  const d = dialog(page, "단계 기록");
+  await d.getByLabel("추가로 확인한 때").fill("2026-12-26T11:00");
+  await d.getByRole("textbox", { name: /^확인한 내용/ }).fill("주소도 유출");
+  await d.getByRole("button", { name: "기록", exact: true }).click();
+  await expect.poll(() => sent.at(-1)?.url ?? "").toContain("/steps");
+  expect(JSON.parse(sent.at(-1)!.body)).toEqual({ step: "ADDITIONAL_FOUND", memo: "주소도 유출", foundAt: "2026-12-26T11:00" });
+  await open(page, { ...confirmed, pending: null, dues: [...confirmed.dues, { kind: "ADDITIONAL", dueAt: "2026-12-26T11:00:00", sentAt: null, overdue: true }] });
+  await expect(page.getByRole("group", { name: "통지 기한" }).getByRole("row", { name: /추가 통지/ })).toContainText("지금 보내야 함");
+  await page.getByRole("button", { name: "통지 대상 올리기" }).click();
+  const t = dialog(page, "통지 대상 올리기");
+  await expect(t.getByRole("combobox", { name: "통지 종류" })).toContainText("추가 통지");
+  await expect(t.getByLabel("추가로 확인한 때")).toHaveValue("2026-12-26T11:00");
 });
 
 test("접근성과 가로 넘침", async ({ page }) => {
