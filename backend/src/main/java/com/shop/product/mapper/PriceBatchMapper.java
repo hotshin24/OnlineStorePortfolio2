@@ -29,7 +29,7 @@ public interface PriceBatchMapper {
     /** 스타일의 가격 이력 행 전부와 요청 상태 (FOR UPDATE) */
     List<PriceRow> lockStyleRows(@Param("styleId") long styleId);
 
-    int withdrawRow(@Param("id") long id, @Param("reason") String reason, @Param("now") LocalDateTime now, @Param("a") PriceAudit a);
+    int withdrawRow(@Param("id") long id, @Param("reason") String reason, @Param("cn") String cn, @Param("now") LocalDateTime now, @Param("a") PriceAudit a);
 
     int supersedeRestore(@Param("id") long id, @Param("by") long by, @Param("byRequestId") long byRequestId, @Param("now") LocalDateTime now, @Param("a") PriceAudit a);
 

@@ -56,6 +56,7 @@ public class DataChangeLog {
             Map.entry("MBR_MEMBER_DETAIL.FOREIGNER_YN", "FACT"),
             // 상품 29개 (sys/data.py DCT_LATE4, PC-325 A, 구현 IM-274 A),
             Map.entry("PRD_STYLE.STYLE_NM", "VALUE"),
+            Map.entry("PRD_STYLE.DISCOUNT_LIMIT_RT", "VALUE"), Map.entry("PRD_STYLE.DISCOUNT_LIMIT_APPLY_END_AT", "VALUE"),   // STB-123
             Map.entry("PRD_STYLE_CONTENT.ITEM_NOTICE_JSON", "FACT"),
             Map.entry("PRD_STYLE_SALE_DETAIL.PURCHASE_TARGET_CD", "VALUE"),
             Map.entry("PRD_STYLE_SALE_DETAIL.MIN_PURCHASE_GRADE_CD", "VALUE"),

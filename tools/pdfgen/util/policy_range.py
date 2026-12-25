@@ -60,6 +60,8 @@ EDIT_N_992 = {('ORDER_POLICY', 'PAYMENT_DUE_ONE_CLICK'), ('ORDER_POLICY', 'PAYME
               ('STOCK_POLICY', 'REORDER_LEAD_DAYS_SALE'), ('STOCK_POLICY', 'INSPECTION_BACKLOG_DAYS')}
 assert EDIT_N_992 <= set(RANGE) and not (EDIT_N & EDIT_N_992)
 EDIT_N |= EDIT_N_992
+# 2026-12-25 CM-61 A, STB-123: 승인 기준이 되는 값. 한 사람이 올리면 할인 한도의 승인을 피할 수 있다. DB는 V46이 고친다
+EDIT_N |= {('PRODUCT_POLICY', 'MAX_DISCOUNT_RATE_DEFAULT')}
 def rng(gc, k): return RANGE.get((gc, k), ('', ''))
 def edit_yn(gc, k): return 'N' if (gc, k) in EDIT_N else 'Y'
 # 승인 목록(공통 명명 정책 2026-12-21 NS-106)이 설명 전체를 확정한 키: 허용 범위 문장을 붙이지 않는다 (범위는 ATTR4·ATTR5 칸 그대로)

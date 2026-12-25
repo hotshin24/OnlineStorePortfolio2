@@ -110,6 +110,7 @@ class PriceBatchTest {
 
     @AfterEach
     void restore() {
+        LimitSeed.restore(jdbc);
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrder;
         jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID IN (" + items + ")");
@@ -291,6 +292,7 @@ class PriceBatchTest {
     @Test
     @DisplayName("결재 근거보다 커진 할인 철회와 같은 시각 정가 반영(PC-280 A), 할인을 줄이는 행은 한도를 넘어도 반영(PC-285 A), SKU 추가 금액, 종료 지연 감시(PC-286 A)")
     void basisLimitExtraAndDelay() {
+        LimitSeed.raise(jdbc, 4);   // 한도 안이지만 기준 30%를 넘어 결재받은 특별 할인 (STB-123)
         // 파자마 상의(스타일 4, 정가 39,000원): 결재받은 요청이 같은 12-06 09:00에 정가 45,000원과 특가 23,400원(결재 때 정가 39,000원 기준 40%)
         jdbc.update("INSERT INTO PRD_PRICE_CHANGE_REQUEST (PRICE_CHANGE_REQUEST_NO, PRICE_CHANGE_TITLE_NM, TARGET_STYLE_CNT, TARGET_PRICE_ROW_CNT,"
                 + " REQUESTED_BY_ADMIN_USER_ID, PRICE_CHANGE_REQUEST_STATUS_CD, REQUESTED_AT, MAX_REQUESTED_DISCOUNT_RT, OVER_LIMIT_STYLE_CNT,"

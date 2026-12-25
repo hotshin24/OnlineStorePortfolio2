@@ -25,7 +25,15 @@ final class PriceTimeline {
     final BigDecimal cacheList;
     final LocalDateTime now;
 
+    /** 할인 한도가 끝나는 때. 그 뒤까지 이어지는 할인을 다른 한도로도 보려고 판정 시각에 넣는다 (STB-123) */
+    final LocalDateTime limitEndAt;
+
     PriceTimeline(List<PriceRow> rows, List<Long> colorIds, BigDecimal cacheList, LocalDateTime now) {
+        this(rows, colorIds, cacheList, now, null);
+    }
+
+    PriceTimeline(List<PriceRow> rows, List<Long> colorIds, BigDecimal cacheList, LocalDateTime now, LocalDateTime limitEndAt) {
+        this.limitEndAt = limitEndAt;
         List<PriceRow> alive = rows.stream().filter(PriceTimeline::live).toList();
         this.live = alive.stream().filter(x -> !willBeSuperseded(alive, x)).toList();
         this.colorIds = colorIds;
@@ -116,6 +124,7 @@ final class PriceTimeline {
             for (LocalDateTime x : ts)
                 if (x != null && x.isAfter(from) && (to == null || x.isBefore(to))) p.add(x);
         }
+        if (limitEndAt != null && limitEndAt.isAfter(from) && (to == null || limitEndAt.isBefore(to))) p.add(limitEndAt);
         return new ArrayList<>(p);
     }
 
@@ -151,27 +160,36 @@ final class PriceTimeline {
      * 정가·판매가 쌍이 없으면(추가 금액만) NULL
      */
     Pair maxPair(List<PriceRow> requestRows) {
+        return deepest(pairs(requestRows));
+    }
+
+    static Pair deepest(List<Pair> pairs) {
         Pair best = null;
+        for (Pair p : pairs) if (best == null || p.deeper(best)) best = p;
+        return best;
+    }
+
+    /** 요청 행이 만드는 모든 (판매가, 그때의 정가) 쌍 */
+    List<Pair> pairs(List<PriceRow> requestRows) {
+        List<Pair> out = new ArrayList<>();
         for (PriceRow r : requestRows) {
             if (!live.contains(r)) continue;
             LocalDateTime from = eff(r).isAfter(now) ? eff(r) : now;
             if (r.isSale()) {
-                for (LocalDateTime t : points(from, r.applyEndAt)) best = better(best, r, t);
+                for (LocalDateTime t : points(from, r.applyEndAt)) add(out, r, t);
             } else if (r.isList()) {
                 for (LocalDateTime t : points(from, null)) {
                     if (list(t) != r) continue;
-                    for (PriceRow s : displayed(t)) best = better(best, s, t);
+                    for (PriceRow s : displayed(t)) add(out, s, t);
                 }
             }
         }
-        return best;
+        return out;
     }
 
-    private Pair better(Pair best, PriceRow sale, LocalDateTime t) {
+    private void add(List<Pair> out, PriceRow sale, LocalDateTime t) {
         BigDecimal l = listAmt(t);
-        if (l == null) return best;
-        Pair p = new Pair(sale, list(t), l, t);
-        return best == null || p.deeper(best) ? p : best;
+        if (l != null) out.add(new Pair(sale, list(t), l, t));
     }
 
     /**
@@ -179,9 +197,13 @@ final class PriceTimeline {
      * 판매가 행의 지금 종료와 상관없이 구간의 판정 시각마다 그때 정가와 짝짓는다. 정가가 없으면 NULL
      */
     Pair pairOver(PriceRow sale, LocalDateTime from, LocalDateTime to) {
-        Pair best = null;
-        for (LocalDateTime t : points(from, to)) best = better(best, sale, t);
-        return best;
+        return deepest(pairsOver(sale, from, to));
+    }
+
+    List<Pair> pairsOver(PriceRow sale, LocalDateTime from, LocalDateTime to) {
+        List<Pair> out = new ArrayList<>();
+        for (LocalDateTime t : points(from, to)) add(out, sale, t);
+        return out;
     }
 
     /** 연장 구간 [from, to) 중 판매가가 그때 정가보다 높아지는 시각이 있으면 true (PC-5 A) */

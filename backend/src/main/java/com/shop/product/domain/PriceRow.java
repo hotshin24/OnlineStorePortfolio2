@@ -32,6 +32,7 @@ public class PriceRow {
     // 요청
     public String requestStatusCd;
     public String approvalStatusCd;
+    public Long approvalDecidedByAdminUserId;
     public String approvalBasisJson;
     public Integer requestDefaultDiscountLimitRt;
 

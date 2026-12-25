@@ -89,10 +89,17 @@ public final class DemoProducts {
         PriceChangeService prices = ctx.getBean(PriceChangeService.class);
         LocalDateTime start = LocalDate.now(KST).plusDays(1).atStartOfDay(), end = start.plusDays(7);
         if (!hasDemo(jdbc, "겨울 니트 특가 60% (데모)")) {
-            // 이 스타일은 할인 한도가 스타일 지정 50%라 60%면 한도 초과로 결재 대기
+            // 한도 50%인 스타일을 70%로 올린 뒤(1번이 요청, 3번이 승인) 60%를 요청해 특별 할인으로 결재 대기 (STB-123). 승인은 9번처럼 다른 사람만 할 수 있다
             long knit3 = styleId(jdbc, "MW26FWKN103");
+            var limits = ctx.getBean(com.shop.product.service.DiscountLimitService.class);
+            Integer was = jdbc.queryForObject("SELECT DISCOUNT_LIMIT_RT FROM PRD_STYLE WHERE STYLE_ID = ?", Integer.class, knit3);
+            if (was == null || was < 70) {
+                var c = ActorContext.callAs(com.shop.common.actor.Actor.admin(1), () -> limits.change(1, true, knit3,
+                        new com.shop.product.service.DiscountLimitService.ChangeInput(70, null, "SEASON_OFF", "겨울 니트 재고를 줄이려고 (데모)", was, null)));
+                ActorContext.callAs(com.shop.common.actor.Actor.admin(3), () -> limits.approve(3, c.id(), "데모 승인"));
+            }
             long amt = jdbc.queryForObject("SELECT LIST_PRICE_AMT FROM PRD_STYLE WHERE STYLE_ID = ?", Long.class, knit3) * 4 / 10 / 10 * 10;
-            ActorContext.runAs(MD, () -> prices.create(7, new PriceChangeService.CreateInput("겨울 니트 특가 60% (데모)", "한도 초과라 결재 대기",
+            ActorContext.runAs(MD, () -> prices.create(7, new PriceChangeService.CreateInput("겨울 니트 특가 60% (데모)", "기준 한도를 넘는 특별 할인이라 결재 대기",
                     List.of(new PriceChangeService.Line("SALE_PRICE", knit3, null, null, BigDecimal.valueOf(amt), start, end, "MARKDOWN")), null)));
         }
         if (!hasDemo(jdbc, "코트 컬러 특가 10% (데모)")) {
