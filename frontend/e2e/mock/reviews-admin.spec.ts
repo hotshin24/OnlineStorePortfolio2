@@ -148,6 +148,23 @@ test("답글: 본 신고와 판만 보내고, 창을 연 뒤 신고가 더 오�
   await expect.poll(() => sent.at(-1)).toEqual({ path: "/7201/reply/remove", body: { reason: "다시 씀", seenReportIds: [5, 6], rowVersion: 4 } });
 });
 
+test("답글: 신고한 회원이 모두 거두어도 숨김은 남고, 담당자가 까닭을 적고 푼다", async ({ page }) => {
+  const gone = { ...base, sellerReply: { ...base.sellerReply, hiddenAt: "2026-12-25T12:00:00" }, reports: [report(5, { target: "SELLER_REPLY", result: "CANCELED", processedAt: "2026-12-25T13:00:00" }), report(6, { target: "SELLER_REPLY", notCountedReason: "NEW_MEMBER", result: "CANCELED", processedAt: "2026-12-25T13:10:00" })] };
+  const { sent } = await setup(page, ALL, () => gone, () => ({ ...gone, sellerReply: { ...base.sellerReply, hiddenAt: null } }));
+  await open(page);
+  const list = page.getByRole("region", { name: "답글에 온 신고" });
+  await expect(list.getByText("신고한 사람이 거둠")).toHaveCount(2);
+  await expect(list.getByText(/신고한 사람 · /)).toHaveCount(2);   // 자동 처리로 보이지 않는다
+  await expect(list.getByText(/가입한 지 얼마 안 된 회원/)).toBeVisible();
+  await btn(page, "확인하고 다시 보이기").click();
+  const w = dialog(page), ok = w.getByRole("button", { name: "다시 보이기", exact: true });
+  await expect(ok).toBeDisabled();
+  await w.getByRole("textbox", { name: "까닭 (필수)" }).fill("답글에 문제 없음");
+  await ok.click();
+  await expect(page.getByText("답글을 다시 보이게 했습니다.")).toBeVisible();
+  expect(sent[0]).toEqual({ path: "/7201/reply/reports/dismiss", body: { seenReportIds: [], falseReportIds: [], comment: "답글에 문제 없음", rowVersion: 4 } });
+});
+
 test("답글: 임시로 숨긴 것은 기각하면 다시 보이고, 쓴 사람은 처리할 수 없다", async ({ page }) => {
   const hidden = { ...base, sellerReply: { ...base.sellerReply, hiddenAt: "2026-12-25T12:00:00" } };
   const { sent } = await setup(page, ALL, () => hidden);

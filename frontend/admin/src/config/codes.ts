@@ -1039,13 +1039,13 @@ export const REVIEW_HIDDEN_REASON: CodeList = [
 /** 관리자가 고르는 숨김 사유 6개. 나머지는 그 처리가 스스로 붙인다 */
 export const REVIEW_HIDE_CHOICE: CodeList = REVIEW_HIDDEN_REASON.filter(([c]) => ["ABUSIVE", "PERSONAL_INFO_EXPOSED", "ADVERTISEMENT", "UNRELATED", "COPYRIGHT_PORTRAIT", "OTHER"].includes(c));
 export const REVIEW_REPORT_TARGET: CodeList = [["BODY", "글"], ["MEDIA", "사진"], ["SELLER_REPLY", "답글"]];
-export const REVIEW_REPORT_RESULT: CodeList = [["PENDING", "대기"], ["ACCEPTED", "인정"], ["DISMISSED", "기각"]];
+export const REVIEW_REPORT_RESULT: CodeList = [["PENDING", "대기"], ["ACCEPTED", "인정"], ["DISMISSED", "기각"], ["CANCELED", "신고한 사람이 거둠"]];
 export const REVIEW_OBJECTION_RESULT: CodeList = [["ACCEPTED", "인정 (다시 게시)"], ["REJECTED", "기각 (숨김 유지)"]];
 export const REVIEW_SIZE_FEEDBACK: CodeList = [["SMALL", "작아요"], ["TRUE_TO_SIZE", "정사이즈"], ["LARGE", "커요"]];
 export const REVIEW_MODERATION_TRIGGER: CodeList = [["REPORT_ACCUMULATED", "신고 누적 (자동)"], ["AUTO_CHECK", "자동 검사"], ["ADMIN", "관리자"], ["RIGHTS_REQUEST", "권리침해 요청"], ["ORDER_RETURNED", "반품 완료 (자동)"], ["SANCTIONED", "작성 제한 제재"]];
 export const REVIEW_MODERATION_STATE: CodeList = [["ACTIVE", "진행 중"], ["REPUBLISHED", "다시 게시"], ["DELETION_CONFIRMED", "삭제 확정"], ["CLOSED_BY_WRITER_DELETION", "작성자 삭제로 끝남"], ["SUPERSEDED", "다른 제한으로 바뀜"]];
 /** 자동 숨김에 세지 않은 까닭 (처리한 신고는 따로 적지 않음) */
-export const REVIEW_NOT_COUNTED: CodeList = [["OLD_VERSION", "고치기 전 글의 신고"], ["FALSE_REPORTER", "허위 신고로 제한된 회원"], ["DUPLICATE", "같은 회원이 또 신고함"]];
+export const REVIEW_NOT_COUNTED: CodeList = [["OLD_VERSION", "고치기 전 글의 신고"], ["FALSE_REPORTER", "허위 신고로 제한된 회원"], ["DUPLICATE", "같은 회원이 또 신고함"], ["NEW_MEMBER", "가입한 지 얼마 안 된 회원"]];
 export const REVIEW_HELPFUL_EXCLUDED: CodeList = [["CONCENTRATED", "짧은 때에 몰림"], ["EXCESSIVE_REACTION", "되풀이하거나 하루 한도를 넘음"], ["SANCTIONED_MEMBER", "제재된 회원"], ["ADMIN_DECISION", "관리자 판단"]];
 export const REVIEW_PRESERVED_FOR: CodeList = [["RIGHTS_REQUEST", "권리침해 요청"], ["REPORT_OR_OBJECTION", "신고나 이의"]];
 export const REVIEW_RIGHTS_NOTIFY: CodeList = [["PHONE", "전화"], ["EMAIL", "이메일"]];

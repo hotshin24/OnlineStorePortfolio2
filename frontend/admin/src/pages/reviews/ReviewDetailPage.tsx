@@ -95,13 +95,16 @@ export function ReviewDetailPage() {
               <td className={table.nowrap}>{targetName(r, d)}</td>
               <td>{label(REVIEW_HIDDEN_REASON, r.reason)}{r.detail && <div className={styles.muted}>{r.detail}</div>}</td>
               <td className={table.nowrap}>{r.reporterMemberNo ?? "-"}{r.notCountedReason && r.notCountedReason !== "PROCESSED" && <div className={styles.muted}>세지 않음: {label(REVIEW_NOT_COUNTED, r.notCountedReason)}</div>}</td>
-              <td>{label(REVIEW_REPORT_RESULT, r.result)}{r.falseReport && <span className={table.badge}>거짓 신고</span>}{r.processedAt && <div className={styles.muted}>{r.processedByAdminName ?? "자동"} · {dateTime(r.processedAt)}{r.comment && ` · ${r.comment}`}</div>}</td>
+              <td>{label(REVIEW_REPORT_RESULT, r.result)}{r.falseReport && <span className={table.badge}>거짓 신고</span>}{r.processedAt && <div className={styles.muted}>{r.result === "CANCELED" ? "신고한 사람" : r.processedByAdminName ?? "자동"} · {dateTime(r.processedAt)}{r.comment && ` · ${r.comment}`}</div>}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
   );
+
+  // 신고한 회원이 모두 거두어도 가린 답글은 저절로 보이지 않는다. 담당자가 보고 푼다
+  const dismissText = !d.sellerReply?.hiddenAt ? "답글 신고 기각" : replyReported.length > 0 ? "신고 기각하고 다시 보이기" : "확인하고 다시 보이기";
 
   return (
     <>
@@ -164,8 +167,8 @@ export function ReviewDetailPage() {
         </SectionCard>
 
         <div id="reply">
-          <SectionCard title="판매자 답글" tools={<>{button("REPLY_WRITE", d.sellerReply ? "답글 고치기" : "답글 쓰기", () => setOpen({ k: "reply" }))}{d.sellerReply && button("REPLY_REMOVE", "답글 내리기", () => setOpen({ k: "replyRemove" }))}{replyReported.length > 0 && button("REPLY_REPORT_DISMISS", d.sellerReply?.hiddenAt ? "신고 기각하고 다시 보이기" : "답글 신고 기각", () => setOpen({ k: "replyDismiss" }))}</>}>
-            {why([["REPLY_WRITE", d.sellerReply ? "답글 고치기" : "답글 쓰기"], ...(d.sellerReply ? [["REPLY_REMOVE", "답글 내리기"] as [ReviewAction["action"], string]] : []), ...(replyReported.length > 0 ? [["REPLY_REPORT_DISMISS", "답글 신고 기각"] as [ReviewAction["action"], string]] : [])])}
+          <SectionCard title="판매자 답글" tools={<>{button("REPLY_WRITE", d.sellerReply ? "답글 고치기" : "답글 쓰기", () => setOpen({ k: "reply" }))}{d.sellerReply && button("REPLY_REMOVE", "답글 내리기", () => setOpen({ k: "replyRemove" }))}{(replyReported.length > 0 || d.sellerReply?.hiddenAt) && button("REPLY_REPORT_DISMISS", dismissText, () => setOpen({ k: "replyDismiss" }))}</>}>
+            {why([["REPLY_WRITE", d.sellerReply ? "답글 고치기" : "답글 쓰기"], ...(d.sellerReply ? [["REPLY_REMOVE", "답글 내리기"] as [ReviewAction["action"], string]] : []), ...(replyReported.length > 0 || d.sellerReply?.hiddenAt ? [["REPLY_REPORT_DISMISS", dismissText] as [ReviewAction["action"], string]] : [])])}
             {d.sellerReply?.hiddenAt && <p className={form.alert}>임시로 숨김 · 심사 대기. 신고가 쌓여 {dateTime(d.sellerReply.hiddenAt)}부터 고객에게 보이지 않습니다. 고객의 상품평은 그대로 보입니다.</p>}
             {replyReported.length > 0 && <p className={form.notice}>답글에 처리할 신고 {num(replyReported.length)}건이 있습니다. 답글을 고치거나 내리면 신고를 인정한 것이고, 답글에 문제가 없으면 기각합니다. 고객의 상품평에는 영향이 없습니다.</p>}
             {!d.sellerReply ? <p className={styles.muted}>답글이 없습니다.</p> : (
