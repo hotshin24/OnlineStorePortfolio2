@@ -1382,6 +1382,34 @@ class CustomerCancelReturnTest {
     }
 
     @Test
+    @DisplayName("재기: 면제 배송비, 미수령 환불과 변심, 불량과 변심의 두 차례")
+    void measureWaived2(@Autowired com.shop.delivery.service.WaybillShortageService shortages) {
+        List<String> out = new java.util.ArrayList<>();
+        for (boolean returnFirst : new boolean[]{true, false}) {
+            List<Paid> o = waivedOrder(line(1, 1), line(2, 1));
+            deliverOnes(true, o.get(0), o.get(1));
+            Paid b = o.get(1);
+            long w = jdbc.queryForObject("SELECT SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, b.requestItemId());
+            asWorker(() -> shortages.confirm(w, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(b.requestItemId(), 1, "COURIER_PARTIAL_LOSS", 0, null)), "고객 전화"));
+            if (returnFirst) changeOfMind(o.get(0));
+            var q = asWorker(() -> shortages.quoteMissingRefund(w, b.requestItemId(), 1));
+            asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(b.requestItemId(), 1, q.rowVer(), q.refundAmt(), "문의 전화", null), x -> {}));
+            if (!returnFirst) changeOfMind(o.get(0));
+            out.add("미수령, 변심먼저=" + returnFirst + " 낸돈-환불=" + (b.amount() - refunded(b)));
+        }
+        for (boolean changeFirst : new boolean[]{true, false}) {
+            List<Paid> o = waivedOrder(line(1, 1), line(2, 1));
+            deliverOnes(true, o.get(0), o.get(1));
+            if (changeFirst) changeOfMind(o.get(0));
+            requestReturn(o.get(1), 1, "DEFECTIVE");
+            giveBack(o.get(1), 1, 0, 1, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7));
+            if (!changeFirst) changeOfMind(o.get(0));
+            out.add("불량, 변심먼저=" + changeFirst + " 낸돈-환불=" + (o.get(0).amount() - refunded(o.get(0))));
+        }
+        assertThat(out).isEmpty();
+    }
+
+    @Test
     @DisplayName("관리자가 대신 접수한 판매자 잘못 반품은 배송 완료 뒤 3개월까지, 단순 변심과 고객 화면은 7일 그대로 (결정 대기 35번 A)")
     void sellerFaultWithinThreeMonths() {
         Paid p = deliveredTwo();   // 12-07 배송 완료
