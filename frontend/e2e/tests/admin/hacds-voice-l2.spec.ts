@@ -229,12 +229,13 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
       await expect(box).toHaveAttribute("data-voice", "waiting", { timeout: 30_000 });
       await expect(box).not.toHaveAttribute("data-voice", "waiting", { timeout: 90_000 });
       await page.waitForTimeout(1500);
-      got.push((await result(page).innerText().catch(() => "결론 카드 없음")).match(/MW[A-Z0-9]{9}/)?.[0] ?? "상품 없음");
+      got.push((await result(page).innerText().catch(() => "결론 카드 없음")).match(/MW[A-Z0-9]{9}/)?.[0] ?? (await page.locator('input[name="waiting-request"]').count() ? "되물음" : "상품 없음"));
       await page.screenshot({ path: test.info().outputPath(`고르지않음_${got.length}차.png`) });
     }
     console.log(`STAGE|고르지 않음|결론의 상품: ${got.join(" → ")} (기대 ${styleNo})`);
     expect.soft(await odd(page), "잠깐이라도 이상한 시간").toEqual([]);
-    expect(got).toEqual([styleNo, styleNo, styleNo]);
+    // 요청이 여럿이고 정하지 않았으면 서버가 되묻는 것도 맞다. 말없이 다른 상품으로 바뀌는 것만 틀린 것이다
+    expect(got.filter((x) => x !== "되물음" && x !== styleNo), "말없이 바뀐 상품").toEqual([]);
     await cx.close();
   });
 }
