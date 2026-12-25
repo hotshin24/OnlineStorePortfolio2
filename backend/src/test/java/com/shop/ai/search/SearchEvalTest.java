@@ -189,7 +189,7 @@ class SearchEvalTest {
     }
 
     /** 8비트 모델의 셈은 CPU의 종류(VNNI가 있는지)에 따라 달라질 수 있어, 어느 기계의 결과인지 남긴다 */
-    private static void cpu() throws java.io.IOException {
+    static void cpu() throws java.io.IOException {
         Path p = Path.of("/proc/cpuinfo");
         if (!Files.exists(p)) return;
         List<String> l = Files.readAllLines(p);
