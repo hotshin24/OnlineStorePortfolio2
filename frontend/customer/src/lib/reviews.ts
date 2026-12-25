@@ -313,10 +313,6 @@ export const hiddenReason = (cd: string | null) => HIDDEN_REASON[cd ?? ""] ?? "o
 /** 닉네임이 없으면 실명 대신 (IM-1355 A) */
 export const writer = (r: Review) => (r.writerWithdrawn ? "Former member" : r.writerName || "MONOWAVE member");
 
-/** 서버의 한국 시각 글자를 날짜만 (기기 시간대에 밀리지 않게) */
-const DAY = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-export const day = (at: string) => DAY.format(new Date(`${at.slice(0, 10)}T00:00:00Z`));
-
 /** 오류 코드 → 고객 문구. withPhotos: 사진이 든 요청의 연결 오류는 크기 때문일 수 있다 */
 export function reviewErrorText(e: ReviewError, withPhotos = false): string {
   switch (e.code) {

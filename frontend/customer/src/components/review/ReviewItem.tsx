@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { day, detailLines, FITS, photoSrc, writer, type Reaction, type Review } from "@/lib/reviews";
+import { detailLines, FITS, photoSrc, writer, type Reaction, type Review } from "@/lib/reviews";
+import { day } from "@/lib/day";
 import { StarRating } from "@/components/ui/StarRating";
 import form from "@/components/ui/Form.module.css";
 import styles from "./ProductReviews.module.css";

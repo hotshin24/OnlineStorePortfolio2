@@ -14,6 +14,7 @@ const nextConfig = (phase: string): NextConfig => ({
       CHECKED_SITE_URL: resolveSiteUrl(process.env, phase === PHASE_PRODUCTION_BUILD),
       // 상품평 스위치 (21번): 값이 없어도 언제나 박는다. 빠지면 서버와 브라우저가 다르게 그린다 (STB-91)
       NEXT_PUBLIC_REVIEWS: process.env.NEXT_PUBLIC_REVIEWS || "off",
+      NEXT_PUBLIC_COUPONS: process.env.NEXT_PUBLIC_COUPONS || "off", // 고객 쿠폰함 (IM-1358 A)
     },
   }),
   // 화면 테스트(frontend/e2e)는 다른 폴더에 빌드한다: 같은 앱 폴더의 개발 서버(.next)와 겹치지 않게 (구현 IM-840 A)

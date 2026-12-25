@@ -2,18 +2,19 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { mediaSrc } from "@/config/site";
 import {
-  day, deleteReview, detailLines, FITS, getMyReviews, getWritable, hiddenReason, objectTo, reviewErrorText, setPhotoConsent,
-  type MyPhoto, type MyReview, type MyReviewPage, type Objection, type ReviewError, type Writable, type WritablePage,
+  deleteReview, detailLines, FITS, getMyReviews, getWritable, hiddenReason, objectTo, reviewErrorText, setPhotoConsent,
+  type MyPhoto, type MyReview, type Objection, type ReviewError, type Writable,
 } from "@/lib/reviews";
+import { day } from "@/lib/day";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Loading } from "@/components/ui/Loading";
 import { StarRating } from "@/components/ui/StarRating";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
 import form from "@/components/ui/Form.module.css";
 import account from "@/components/account/Account.module.css";
+import { CursorList, useList } from "@/components/account/CursorList";
 import { useOwnPhotos } from "./OwnPhoto";
 import { Body } from "./ReviewItem";
 import styles from "./Reviews.module.css";
@@ -26,51 +27,12 @@ const SAVED: Record<string, string> = {
   hidden: "Your review was saved, but it isn't visible. It looks like it contains personal information. You can ask us to check it, or delete it.",
 };
 
-type Page<T> = { items: T[]; nextCursor: string | null; totalCount?: number };
 type Asking = { review: MyReview; photo: MyPhoto | null } | null;
-
-/** 커서 목록: 처음 읽기, 더 읽기(겹치는 것은 뺌), 다시 읽기 */
-function useList<T>(load: (cursor: string | null) => Promise<Page<T>>, id: (t: T) => string) {
-  const [page, setPage] = useState<Page<T> | null>(null);
-  const [state, setState] = useState<"idle" | "busy" | "error" | "moreError">("idle");
-  const [tries, setTries] = useState(0);
-  const fn = useRef({ load, id });
-  useEffect(() => {
-    let on = true;
-    fn.current
-      .load(null)
-      .then((p) => on && (setPage(p), setState("idle")))
-      .catch(() => on && setState("error"));
-    return () => {
-      on = false;
-    };
-  }, [tries]);
-  return {
-    page,
-    state,
-    setPage,
-    retry: () => (setState("idle"), setTries(tries + 1)),
-    more: async () => {
-      if (!page?.nextCursor || state === "busy") return;
-      setState("busy");
-      try {
-        const next = await fn.current.load(page.nextCursor);
-        setPage((p) => {
-          const seen = new Set(p?.items.map(fn.current.id));
-          return { totalCount: p?.totalCount, nextCursor: next.nextCursor, items: [...(p?.items ?? []), ...next.items.filter((t) => !seen.has(fn.current.id(t)))] };
-        });
-        setState("idle");
-      } catch {
-        setState("moreError");
-      }
-    },
-  };
-}
 
 export function MyReviews({ tab: first, saved }: { tab: string; saved: string | null }) {
   const [tab, setTab] = useState(first);
-  const todo = useList<Writable>((cursor) => getWritable({ cursor }) as Promise<WritablePage>, (w) => `${w.orderNo}/${w.orderItemNo}`);
-  const done = useList<MyReview>((cursor) => getMyReviews(cursor) as Promise<MyReviewPage>, (r) => String(r.reviewId));
+  const todo = useList<Writable>((cursor) => getWritable({ cursor }), (w) => `${w.orderNo}/${w.orderItemNo}`);
+  const done = useList<MyReview>((cursor) => getMyReviews(cursor), (r) => String(r.reviewId));
   const [message, setMessage] = useState(saved ? (SAVED[saved] ?? "") : "");
   const [asking, setAsking] = useState<Asking>(null);
   const [content, setContent] = useState("");
@@ -141,7 +103,7 @@ export function MyReviews({ tab: first, saved }: { tab: string; saved: string | 
       />
 
       <TabPanel id="todo" idPrefix="rv" active={tab === "todo"}>
-        <List list={todo} empty="Nothing to review right now. You can review items after they are delivered.">
+        <CursorList list={todo} className={styles.list} failed="Your reviews couldn't be loaded." empty="Nothing to review right now. You can review items after they are delivered.">
           {todo.page?.items.map((w) => (
             <li key={`${w.orderNo}/${w.orderItemNo}`} className={styles.item}>
               <Thumb url={w.imageUrl} />
@@ -159,11 +121,11 @@ export function MyReviews({ tab: first, saved }: { tab: string; saved: string | 
               </div>
             </li>
           ))}
-        </List>
+        </CursorList>
       </TabPanel>
 
       <TabPanel id="reviewed" idPrefix="rv" active={tab === "reviewed"}>
-        <List list={done} empty="You haven't written any reviews yet.">
+        <CursorList list={done} className={styles.list} failed="Your reviews couldn't be loaded." empty="You haven't written any reviews yet.">
           {done.page?.items.map((r) => (
             <li key={r.reviewId}>
               <Mine
@@ -174,7 +136,7 @@ export function MyReviews({ tab: first, saved }: { tab: string; saved: string | 
               />
             </li>
           ))}
-        </List>
+        </CursorList>
       </TabPanel>
 
       <ConfirmDialog open={deleting !== null} title="Delete this review?" confirmLabel="Delete" busy={busy} error={error} onConfirm={remove} onClose={() => setDeleting(null)}>
@@ -192,35 +154,6 @@ export function MyReviews({ tab: first, saved }: { tab: string; saved: string | 
           </>
         )}
       </ConfirmDialog>
-    </>
-  );
-}
-
-function List<T>({ list, empty, children }: { list: ReturnType<typeof useList<T>>; empty: string; children: React.ReactNode }) {
-  if (!list.page)
-    return list.state === "error" ? (
-      <p className={form.alert} role="alert">
-        Your reviews couldn&apos;t be loaded.{" "}
-        <button type="button" className={form.textLink} onClick={list.retry}>
-          Try again
-        </button>
-      </p>
-    ) : (
-      <Loading />
-    );
-  return (
-    <>
-      {list.page.items.length === 0 ? <p className={account.empty}>{empty}</p> : <ul className={styles.list}>{children}</ul>}
-      {list.state === "moreError" && (
-        <p className={form.alert} role="alert">
-          More couldn&apos;t be loaded. Please try again.
-        </p>
-      )}
-      {list.page.nextCursor && (
-        <button type="button" className={account.btnLineFull} onClick={list.more} disabled={list.state === "busy"}>
-          {list.state === "busy" ? "Loading…" : "Load more"}
-        </button>
-      )}
     </>
   );
 }

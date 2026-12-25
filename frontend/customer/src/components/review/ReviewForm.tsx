@@ -7,9 +7,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { mediaSrc } from "@/config/site";
 import { fileProblem, shrinkPhoto, WHOLE } from "@/lib/photo";
 import {
-  day, DETAILS, FITS, getMyReview, getWritable, photoErrorText, postReview, reviewErrorText, updateReview,
+  DETAILS, FITS, getMyReview, getWritable, photoErrorText, postReview, reviewErrorText, updateReview,
   type DetailRatings, type Fit, type FormRules, type MyReview, type ReviewError,
 } from "@/lib/reviews";
+import { day } from "@/lib/day";
 import { useAccount } from "@/components/account/AccountShell";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";

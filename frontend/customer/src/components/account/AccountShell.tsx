@@ -11,6 +11,7 @@ import { SideMenu } from "@/components/layout/SideMenu";
 import side from "@/components/layout/SideMenu.module.css";
 import { Breadcrumb, type Crumb } from "@/components/ui/Breadcrumb";
 import form from "@/components/ui/Form.module.css";
+import { COUPONS_ENABLED } from "@/config/coupons";
 import { REVIEWS_ENABLED } from "@/config/reviews";
 import styles from "./Account.module.css";
 
@@ -32,6 +33,7 @@ function trail(path: string): Crumb[] {
   // 상품평 (3차, IM-1351 A·1352 A)
   if (path.startsWith("/account/reviews/")) return [...base, { label: "My Reviews", href: "/account/reviews" }, { label: path.endsWith("/edit") ? "Edit Review" : "Write a Review" }];
   if (path.startsWith("/account/reviews")) return [...base, { label: "My Reviews" }];
+  if (path.startsWith("/account/coupons")) return [...base, { label: "My Coupons" }];
   if (path.startsWith("/account/addresses")) return [...base, { label: "Address Book" }];
   if (path.startsWith("/account/edit")) return [...base, { label: "My Profile", href: "/account" }, { label: "Edit Information" }];
   if (path.startsWith("/account/delete")) return [...base, { label: "My Profile", href: "/account" }, { label: "Delete Account" }];
@@ -39,9 +41,10 @@ function trail(path: string): Crumb[] {
 }
 
 const MENU = [
-  { href: "/account", label: "My Profile", match: (p: string) => !p.startsWith("/account/orders") && !p.startsWith("/account/reviews") && !p.startsWith("/account/addresses") },
+  { href: "/account", label: "My Profile", match: (p: string) => !p.startsWith("/account/orders") && !p.startsWith("/account/reviews") && !p.startsWith("/account/coupons") && !p.startsWith("/account/addresses") },
   { href: "/account/orders", label: "Order and Returns", match: (p: string) => p.startsWith("/account/orders") },
   ...(REVIEWS_ENABLED ? [{ href: "/account/reviews", label: "My Reviews", match: (p: string) => p.startsWith("/account/reviews") }] : []),
+  ...(COUPONS_ENABLED ? [{ href: "/account/coupons", label: "My Coupons", match: (p: string) => p.startsWith("/account/coupons") }] : []),
   { href: "/account/addresses", label: "Address Book", match: (p: string) => p.startsWith("/account/addresses") },
 ];
 
