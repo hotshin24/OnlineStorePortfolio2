@@ -87,7 +87,7 @@ class DisplayFlowTest {
     void clean() {
         for (String t : List.of("PRM_EXHIBITION", "PRM_NOTICE")) jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = ?", t);
         for (String t : List.of("PRM_DISPLAY_PUBLISH_HIST", "PRM_DISPLAY_EXCEPTION", "PRM_EXHIBITION_SECTION", "PRM_EXHIBITION", "PRM_NOTICE")) jdbc.update("DELETE FROM " + t);
-        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE REQUEST_IP = '192.0.2.18'");
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE REQUEST_IP = '192.0.2.18' OR TARGET_TABLE_NM IN ('PRM_EXHIBITION', 'PRM_NOTICE')");
         jdbc.update("DELETE FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = 'EXHIBITION_NO'");
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID IN (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'PRM_DISPLAY%')");
     }
@@ -333,16 +333,16 @@ class DisplayFlowTest {
         run(other, () -> exhibitions.requestReview(id, ver(id), other));
         fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> run(WRITER, () -> exhibitions.approve(id, ver(id), null, null, WRITER)));
         fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> run(other, () -> exhibitions.approve(id, ver(id), null, null, other)));
-        jdbc.update("INSERT INTO SYS_ADMIN_ACTION_LOG (ADMIN_USER_ID, LOGGED_AT, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, REQUEST_IP, REFERENCE_JSON, TARGET_TABLE_NM, TARGET_ROW_ID, RESULT_CD, CREATED_BY_TYPE_CD, CREATED_BY)"
-                + " VALUES (?, ?, 'STATUS_CHANGE', 'PRM_EXHIBITION', '127.0.0.1', '{\"작업\": \"기획전 수정\"}', 'PRM_EXHIBITION', ?, 'SUCCESS', 'ADMIN', ?)", APPROVER, NOW, id, String.valueOf(APPROVER));
-        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> approve(id, null, null));
-        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'PRM_EXHIBITION' AND TARGET_ROW_ID = ?", id);
         approve(id, null, null);
         clock.set(NOW.plusMinutes(1));
         run(APPROVER, () -> exhibitions.update(id, input(ver(id), "7번이 고침", NOW.minusHours(1), null), APPROVER));
         fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> approve(id, "WORDING_CHANGE", null));
-        run(other, () -> exhibitions.approve(id, ver(id), "WORDING_CHANGE", null, other));
-        assertThat(name(id)).isEqualTo("7번이 고침");
+        run(WRITER, () -> exhibitions.reject(id, ver(id), "한 줄 더"));
+        run(other, () -> exhibitions.update(id, input(ver(id), "9번이 이어서 고침", NOW.minusHours(1), null), other));
+        run(other, () -> exhibitions.requestReview(id, ver(id), other));
+        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> approve(id, "WORDING_CHANGE", null));   // 7번은 앞에서 고쳤다
+        run(WRITER, () -> exhibitions.approve(id, ver(id), "WORDING_CHANGE", null, WRITER));   // 1번이 쓴 것은 지난번 승인으로 끝났다
+        assertThat(name(id)).isEqualTo("9번이 이어서 고침");
     }
 
     @Test
@@ -445,6 +445,9 @@ class DisplayFlowTest {
         incident("PIB20261205-01", "DETECTED");
         incident("PIB20261205-02", "DETECTED");
         incident("PIB20261205-02", "CLOSED");
+        long own = as(9L, () -> notices.create(notice(null, "PII_BREACH", "1번이 등록한 사고", NOW, NOW.plusDays(40), "PIB20261205-01"), 9L));
+        run(9L, () -> notices.requestReview(own, nver(own), 9L));
+        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> run(WRITER, () -> notices.approve(own, nver(own), null, null, WRITER)));
         long closed = as(WRITER, () -> notices.create(notice(null, "PII_BREACH", "끝난 사고", NOW, NOW.plusDays(40), "PIB20261205-02"), WRITER));
         run(WRITER, () -> notices.requestReview(closed, nver(closed), WRITER));
         fails(ErrorCode.DISPLAY_STATE_CONFLICT, () -> run(APPROVER, () -> notices.approve(closed, nver(closed), null, null, APPROVER)));

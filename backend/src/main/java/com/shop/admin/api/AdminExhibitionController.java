@@ -94,14 +94,14 @@ public class AdminExhibitionController {
     @AdminPermission(menu = "PRM_EXHIBITION", action = "WRITE")
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> create(@AuthenticationPrincipal AdminPrincipal p, @RequestBody ExhibitionService.Input b, HttpServletRequest req) {
-        return done(p, req, service.create(b, p.adminUserId()), "기획전 등록", Map.of());
+        return detail(p, service.create(b, p.adminUserId()));
     }
 
     @PutMapping("/{id}")
     @AdminPermission(menu = "PRM_EXHIBITION", action = "WRITE")
     public Map<String, Object> update(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody ExhibitionService.Input b, HttpServletRequest req) {
         service.update(id, b, p.adminUserId());
-        return done(p, req, id, "기획전 수정", Map.of());
+        return detail(p, id);
     }
 
     @DeleteMapping("/{id}")

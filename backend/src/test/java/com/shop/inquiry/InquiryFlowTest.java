@@ -457,7 +457,13 @@ class InquiryFlowTest {
         String path = jdbc.queryForObject("SELECT f.FILE_URL FROM CLM_INQUIRY_ATTACHMENT f JOIN CLM_INQUIRY_MESSAGE m ON m.INQUIRY_MESSAGE_ID = f.INQUIRY_MESSAGE_ID WHERE m.INQUIRY_ID = ?", String.class, id(no));
         long q = questions.ask(BASE + 1, SalesChannel.PC, styleNo, new QuestionService.Input("SIZE", "제 키는 170이에요", false, null, null));
         long inquiry = id(no);
+        admin.memo(inquiry, "메모", ROOT);
+        jdbc.update("UPDATE CLM_INQUIRY SET AUTO_CLOSE_HOLD_REASON_CN = '김민수 님 분쟁' WHERE INQUIRY_ID = ?", inquiry);
+        jdbc.update("UPDATE CLM_INQUIRY_MESSAGE SET HIDDEN_AT = ?, HIDDEN_BY_ADMIN_USER_ID = 1, HIDDEN_REASON_CN = '김민수 님 전화번호' WHERE INQUIRY_ID = ? AND WRITER_TYPE_CD = 'CUSTOMER'", NOW.plusHours(1), inquiry);
+        jdbc.update("UPDATE CLM_PRODUCT_QNA SET HIDDEN_AT = ?, HIDDEN_BY_ADMIN_USER_ID = 1, HIDDEN_REASON_CD = 'OTHER', HIDDEN_REASON_CN = '김민수 님 요청' WHERE PRODUCT_QNA_ID = ?", NOW.plusHours(1), q);
         inTx(() -> withdrawals.onWithdrawn(BASE + 1, NOW.plusHours(5)));
+        for (String left : List.of("SELECT COUNT(*) FROM CLM_INQUIRY WHERE AUTO_CLOSE_HOLD_REASON_CN LIKE '%김민수%'", "SELECT COUNT(*) FROM CLM_INQUIRY_MESSAGE WHERE HIDDEN_REASON_CN LIKE '%김민수%'",
+                "SELECT COUNT(*) FROM CLM_PRODUCT_QNA WHERE HIDDEN_REASON_CN LIKE '%김민수%'")) assertThat(jdbc.queryForObject(left, Integer.class)).as(left).isZero();
         Map<String, Object> r = jdbc.queryForMap("SELECT * FROM CLM_INQUIRY WHERE INQUIRY_ID = ?", inquiry);
         assertThat(r).containsEntry("INQUIRY_STATUS_CD", "CLOSED").containsEntry("CLOSE_REASON_CD", "MEMBER_WITHDRAWN");
         assertThat(r.get("MEMBER_ID")).isNull();

@@ -2,6 +2,8 @@ package com.shop.display.service;
 
 import com.shop.display.domain.DisplayRows.*;
 import com.shop.display.mapper.DisplayMapper;
+import com.shop.common.web.ErrorCode;
+import com.shop.common.web.BusinessException;
 import com.shop.system.service.PiiBreachService;
 import com.shop.display.service.ExhibitionService.Page;
 import org.springframework.stereotype.Service;
@@ -41,6 +43,7 @@ public class NoticeService {
         requireIncident(n.piiBreachIncidentNo, false);
         n.writtenByAdminUserId = adminUserId;
         mapper.insertNotice(n);
+        flow.logWrite(KIND, n.noticeId, adminUserId, DisplayFlowService.CREATED);
         return n.noticeId;
     }
 
@@ -60,12 +63,13 @@ public class NoticeService {
     }
 
     /** 유출 공지는 "개인정보 유출 대응"에 등록된 사고에만 쓴다. 고객의 모든 쪽 위에 띠가 뜨기 때문이다 */
-    private void requireIncident(String incidentNo, boolean mustBeOpen) {
-        if (incidentNo == null) return;
+    private List<Map<String, Object>> requireIncident(String incidentNo, boolean mustBeOpen) {
+        if (incidentNo == null) return List.of();
         List<Map<String, Object>> steps = breaches.detail(incidentNo).steps();   // 없는 번호면 비어 있다
         if (steps.stream().noneMatch(s -> "DETECTED".equals(s.get("step"))))
             throw DisplayFlowService.invalid("등록되지 않은 유출 사고 번호입니다. 개인정보 유출 대응에서 먼저 등록해 주세요.");
         if (mustBeOpen && steps.stream().anyMatch(s -> "CLOSED".equals(s.get("step")))) throw DisplayFlowService.state("이미 끝난 사고입니다.");
+        return steps;
     }
 
     private static Notice row(Input in, String type) {
@@ -95,7 +99,10 @@ public class NoticeService {
     @Transactional
     public void approve(long id, Integer rowVersion, String reason, String detail, long adminUserId) {
         Flow f = flow.lock(KIND, id, rowVersion);
-        requireIncident(mapper.findNotice(id).piiBreachIncidentNo, !flow.visible(KIND, id));   // 이미 보이는 공지는 끝난 사고여도 바로잡을 수 있다
+        String incidentNo = mapper.findNotice(id).piiBreachIncidentNo;
+        List<Map<String, Object>> steps = requireIncident(incidentNo, !flow.visible(KIND, id));   // 이미 보이는 공지는 끝난 사고여도 바로잡을 수 있다
+        if (steps.stream().anyMatch(s -> "DETECTED".equals(s.get("step")) && ((Number) s.get("adminUserId")).longValue() == adminUserId))
+            throw new BusinessException(ErrorCode.DISPLAY_SAME_ADMIN, "직접 등록한 유출 사고의 공지는 다른 관리자가 승인합니다.");
         flow.approve(KIND, f, adminUserId, content(id), reason, detail, flow.now());
     }
 
