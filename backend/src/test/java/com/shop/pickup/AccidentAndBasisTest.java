@@ -230,8 +230,9 @@ class AccidentAndBasisTest {
     private static com.shop.courier.service.AccidentApprovalService.Ask ask(String type, long amt, String close, String key) {
         return new com.shop.courier.service.AccidentApprovalService.Ask(type, amt, close, null, null, "택배사와 합의함", key, List.of(PDF));
     }
-    private static com.shop.courier.service.AccidentApprovalService.Ask repay(long amt, String condition) {
-        return new com.shop.courier.service.AccidentApprovalService.Ask("COMPENSATION_REPAYMENT", amt, null, NOW.toLocalDate(), condition, "되찾은 상품값", java.util.UUID.randomUUID().toString(), List.of(PDF));
+    private static com.shop.courier.service.AccidentApprovalService.Ask repay(long amt, String condition) { return repay(amt, condition, NOW.toLocalDate()); }
+    private static com.shop.courier.service.AccidentApprovalService.Ask repay(long amt, String condition, LocalDate found) {
+        return new com.shop.courier.service.AccidentApprovalService.Ask("COMPENSATION_REPAYMENT", amt, null, found, condition, "되찾은 상품값", java.util.UUID.randomUUID().toString(), List.of(PDF));
     }
     private long request(long by, long accident, com.shop.courier.service.AccidentApprovalService.Ask in) {
         var r = admin(by, () -> approvals.request(SHIPMENT, accident, in, version(accident)));
@@ -265,6 +266,38 @@ class AccidentAndBasisTest {
         assertThat(approve(1, request(OTHER, id, repay(8_000, "멀쩡함")))).isEqualTo("APPROVED");
         assertThat(reasons(id)).filteredOn("COMPENSATION_REPAYMENT_APPROVED"::equals).hasSize(2);
         assertThat(row(SHIPMENT, id)).isEqualTo(before);
+        approvalChecksClean();
+    }
+
+    @Test
+    @DisplayName("상품을 먼저 찾고 배상이 나중에 두 번 들어와도 돌려줄 수 있다. 되찾은 날은 사고를 확인한 날부터다. 일부 배상이면 받은 만큼까지만 돌려주고, 두 사람이 함께 요청해도 합계를 넘지 못한다 (DC-283 A)")
+    void foundBeforeCompensation() throws Exception {
+        Result c = claimed(copyBox(), 38_000);
+        long id = c.accidentId();
+        jdbc.update("UPDATE DLV_WAYBILL_ACCIDENT SET DETECTED_AT = DETECTED_AT - INTERVAL 5 DAY WHERE WAYBILL_ACCIDENT_ID = ?", id);
+        Result d = admin(() -> money.decide(SHIPMENT, id, "APPROVED_PARTIAL", 30_000, null, NOW.minusHours(2), c.rowVersion()));
+        Result one = admin(() -> money.received(SHIPMENT, id, 10_000, NOW.minusHours(1), d.rowVersion()));
+        admin(() -> money.received(SHIPMENT, id, 30_000, NOW, one.rowVersion()));
+        assertThat(approve(1, request(OTHER, id, ask("REDUCED_SETTLEMENT", 30_000, "SETTLEMENT_CONFIRMED")))).isEqualTo("APPROVED");
+        LocalDate found = NOW.toLocalDate().minusDays(2);
+        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> approvals.request(SHIPMENT, id, repay(1_000, "멀쩡함", NOW.toLocalDate().minusDays(6)), version(id)));
+        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> approvals.request(SHIPMENT, id, repay(30_001, "멀쩡함", found), version(id)));   // 청구한 38,000이 아니라 받은 30,000까지
+        assertThat(approve(1, request(OTHER, id, repay(20_000, "멀쩡함", found)))).isEqualTo("APPROVED");
+        assertThat(queries.detail(SHIPMENT, id).approvals().repaidAmt()).isEqualTo(20_000);
+        long v = version(id);
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        try {
+            Callable<Boolean> ten = () -> {
+                try { admin(OTHER, () -> approvals.request(SHIPMENT, id, repay(10_000, "멀쩡함", found), v)); return true; } catch (BusinessException e) { return false; }
+            };
+            Future<Boolean> a = ex.submit(ten), b = ex.submit(ten);
+            assertThat(List.of(a.get(30, java.util.concurrent.TimeUnit.SECONDS), b.get(30, java.util.concurrent.TimeUnit.SECONDS))).containsExactlyInAnyOrder(true, false);   // 기다리는 요청은 하나뿐
+        } finally {
+            ex.shutdownNow();
+        }
+        long q = jdbc.queryForObject("SELECT ACCIDENT_APPROVAL_REQUEST_ID FROM DLV_ACCIDENT_APPROVAL_REQUEST WHERE WAYBILL_ACCIDENT_ID = ? AND APPROVAL_STATUS_CD = 'PENDING'", Long.class, id);
+        assertThat(approve(1, q)).isEqualTo("APPROVED");
+        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> approvals.request(SHIPMENT, id, repay(1, "멀쩡함", found), version(id)));
         approvalChecksClean();
     }
 
