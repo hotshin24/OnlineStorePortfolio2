@@ -119,6 +119,16 @@ ROUTE = {
     ('DLV_SHIPMENT_STATUS_HIST', 'DLV_SHIPMENT_STATUS_HIST'): ([(1148, 290), (1230, 290), (1230, 349)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
     ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_WAYBILL_ACCIDENT'): ([(1920, 1286), (1920, 1894)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.25;', (-0.3, -10)),
     ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_STATUS_HIST'): ([(1148, 1210), (1230, 1210), (1230, 1269)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
+    # 운임표와 도서산간 기준표의 등록(필수)·확인(선택) 관리자: 필수 여부가 달라 선을 나눈다 (2026-12-25, 10번이 찾음)
+    ('DLV_COURIER_RATE', 'SYS_ADMIN_USER', 'REGISTERED_BY_ADMIN_USER_ID'): ([(2380, 530), (2380, 1212)], 'exitX=1;exitY=0.25;entryX=0;entryY=0.2;', (0.1, 0)),
+    ('DLV_COURIER_RATE', 'SYS_ADMIN_USER', 'VERIFIED_BY_ADMIN_USER_ID'): ([(2350, 559), (2350, 1223)], 'exitX=1;exitY=0.75;entryX=0;entryY=0.4;', (-0.1, 0)),
+    ('DLV_REMOTE_AREA_POSTCODE', 'SYS_ADMIN_USER', 'REGISTERED_BY_ADMIN_USER_ID'): ([(2440, 334), (2440, 1206)], 'exitX=1;exitY=0.25;entryX=0;entryY=0.1;', (-0.4, 0)),
+    ('DLV_REMOTE_AREA_POSTCODE', 'SYS_ADMIN_USER', 'VERIFIED_BY_ADMIN_USER_ID'): ([(2410, 363), (2410, 1218)], 'exitX=1;exitY=0.75;entryX=0;entryY=0.3;', (-0.55, 0)),
+    # 관리자로 가는 긴 선: 이름이 배송 사고와 회수 접수 상자를 가리지 않게 자리만 옮긴다
+    ('DLV_SHIPMENT_WAYBILL', 'SYS_ADMIN_USER'): ([(1760, 905), (2330, 905), (2330, 1130), (2600, 1130)], 'exitX=0.95;exitY=1;entryX=0.18;entryY=0;', (-0.3, 0)),
+    ('DLV_SHIPMENT_WAYBILL_ITEM', 'SYS_ADMIN_USER'): ([(1100, 1110), (2500, 1110)], 'exitX=0.75;exitY=1;entryX=0;entryY=0.95;', (-0.2, 0)),
+    ('DLV_PICKUP_REQUEST_ITEM', 'SYS_ADMIN_USER'): ([(800, 1590), (1330, 1590), (1330, 1360), (2460, 1360)], 'exitX=1;exitY=0.1;entryX=0.1;entryY=1;', (0.1, 0)),
+    ('DLV_PICKUP_WAYBILL_ITEM', 'SYS_ADMIN_USER'): ([(1300, 1610), (1300, 1335), (2600, 1335)], 'exitX=0.9;exitY=0;entryX=0.3;entryY=1;', (0.3, 0)),
     # 사고 담당 관리자 (DC-209 A, 2026-12-12): 운송장 → 관리자 사선·회수 추적 이벤트 상자와 겹치지 않게 오른쪽으로 나가 꺾는다
     ('DLV_WAYBILL_ACCIDENT', 'SYS_ADMIN_USER'): ([(2700, 989)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;', (-0.3, -10)),
     ('DLV_PICKUP_WAYBILL_ACCIDENT', 'SYS_ADMIN_USER'): ([(2480, 1897), (2480, 1241)], 'exitX=1;exitY=0.3;entryX=0;entryY=0.7;', (0.2, 0)),
