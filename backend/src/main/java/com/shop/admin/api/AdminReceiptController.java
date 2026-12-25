@@ -152,6 +152,8 @@ public class AdminReceiptController {
     @AdminPermission(menu = "SCM_PURCHASE_ORDER", action = "WRITE")
     public Map<String, Object> decide(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long lineId, @RequestBody Decide b) {
         String no = queries.receiptNoOfLine(lineId);
+        Long brand = queries.brandOfLine(lineId);   // 받을지는 발주 쪽이 정한다. 창고가 아니라 담당 브랜드를 본다
+        if (brand != null) authz.requireBrands(p.adminUserId(), List.of(brand));
         String created = receipts.decide(p.adminUserId(), lineId, b.accept());
         log(p, req, "STATUS_CHANGE", "SCM_PURCHASE_ORDER", "SCM_RECEIPT_LINE", lineId, "작업", b.accept() ? "처리 대기 물건을 받기로 함" : "처리 대기 물건을 돌려보내기로 함", "입고", no);
         Map<String, Object> m = new LinkedHashMap<>();

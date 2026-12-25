@@ -20,6 +20,8 @@ public interface ReceiptMapper {
 
     Long findReceiptIdOfLine(@Param("lineId") long lineId);
 
+    Long findBrandIdOfLine(@Param("lineId") long lineId);
+
     String maxReceiptNo(@Param("prefix") String prefix);
 
     String maxInspectionNo(@Param("prefix") String prefix);
