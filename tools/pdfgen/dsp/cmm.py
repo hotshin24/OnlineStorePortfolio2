@@ -34,13 +34,13 @@ for t in ORDER:
         if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
 assert set(CODES) == set(USES), set(CODES) ^ set(USES)
 # 다른 도메인 그룹 재사용 (원래 번호): 대상 성별·아웃박스 상태는 상품 그룹, 포함·제외는 프로모션 그룹
-PRD_REUSE = {'TARGET_GENDER_CD': 'TARGET_GENDER', 'OUTBOX_PROCESS_STATUS_CD': 'OUTBOX_PROCESS_STATUS'}
+PRD_REUSE = {'TARGET_GENDER_CD': 'TARGET_GENDER', 'AUTO_TARGET_GENDER_CD': 'TARGET_GENDER', 'OUTBOX_PROCESS_STATUS_CD': 'OUTBOX_PROCESS_STATUS'}
 PRM_REUSE = {'INCLUSION_TYPE_CD': 'DISCOUNT_TARGET_INCLUSION'}
-SAME = {'AUTO_SORT_METHOD_CD': 'DEFAULT_SORT_METHOD_CD'}  # 전시 안 재사용
+SAME = {}  # 전시 안 재사용
 GROUP_NAME = {'DEFAULT_SORT_METHOD_CD': 'DISPLAY_SORT_METHOD', 'STOP_REASON_CD': 'DISPLAY_CATEGORY_STOP_REASON', 'RULE_CONDITION_TYPE_CD': 'DISPLAY_RULE_CONDITION_TYPE',
               'MAPPING_SOURCE_CD': 'DISPLAY_MAPPING_SOURCE', 'MAPPING_EVENT_SOURCE_CD': 'DISPLAY_MAPPING_EVENT_SOURCE', 'COMPOSITION_METHOD_CD': 'EXHIBITION_COMPOSITION_METHOD',
               'PAGE_TYPE_CD': 'DISPLAY_PAGE_TYPE', 'SECTION_TYPE_CD': 'DISPLAY_SECTION_TYPE', 'CONTENT_TYPE_CD': 'EDITORIAL_CONTENT_TYPE', 'AUDIENCE_TYPE_CD': 'DISPLAY_AUDIENCE_TYPE',
-              'DICTIONARY_TYPE_CD': 'SEARCH_DICTIONARY_TYPE'}
+              'DICTIONARY_TYPE_CD': 'SEARCH_DICTIONARY_TYPE', 'BLOCKED_REASON_CD': 'BLOCKED_KEYWORD_REASON', 'DICTIONARY_STATUS_CD': 'SEARCH_DICTIONARY_STATUS', 'MATCH_METHOD_CD': 'KEYWORD_MATCH_METHOD'}
 MBR_REUSE, PAY_REUSE = PRD_REUSE, PRM_REUSE
 for c, g in PRD_REUSE.items(): assert list(PRD[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, g in PRM_REUSE.items(): assert list(PRMG[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
@@ -72,12 +72,17 @@ PRM_LAST_G, PRM_LAST_C = 1720, 103360
 g, c = PRM_FIRST_G, PRM_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
-NEW3 = ('PUBLISH_CHANGE_REASON', 'PUBLISH_END_REASON')  # 2026-12-25 PM-406 A로 새로 생긴 그룹. 기존 번호를 지키려고 3차 새 블록에서 받는다
+NEW3 = ('PUBLISH_CHANGE_REASON', 'PUBLISH_END_REASON', 'BLOCKED_KEYWORD_REASON', 'SEARCH_DICTIONARY_STATUS', 'KEYWORD_MATCH_METHOD', 'BANNER_LAYOUT')  # 2026-12-25 PM-406 A로 새로 생긴 그룹. 기존 번호를 지키려고 3차 새 블록에서 받는다
 for x in G:
     if x[0] in NEW3: continue
     GID[x[0]] = g; g += 1
+    if x[1] == 'CONTENT_TYPE_CD':   # 스냅·영상을 빼도 번호 자리는 비워 둔다 (PM-404 B)
+        CODEID[(x[0], 'LOOK')], CODEID[(x[0], 'MAGAZINE')] = c + 1, c + 2; c += 4; continue
+    if x[1] == 'SECTION_TYPE_CD':   # 콘텐츠 목록을 빼도 번호 자리는 비워 둔다 (PM-199 A)
+        for v, k in (('BANNER', 0), ('PRODUCT_LIST', 1), ('EXHIBITION_LIST', 2), ('TEXT', 4), ('AUTO', 5)): CODEID[(x[0], v)] = c + k
+        c += 6; continue
     for v in x[7]:
-        if (x[1], v[0]) in LATE_VALS + LATE_VALS3: continue
+        if (x[1], v[0]) in LATE_VALS + LATE_VALS3 + [('AUDIENCE_TYPE_CD', 'MEMBER_TAG')]: continue
         CODEID[(x[0], v[0])] = c; c += 1
 PGID = g; g += 1
 for r in POLICY:
@@ -94,9 +99,17 @@ _g3, _c3 = 2076, 105421
 for (col, v) in LATE_VALS3:
     CODEID[(next(x[0] for x in G if x[1] == col), v)] = _c3; _c3 += 1
 for x in G:
-    if x[0] in NEW3:
+    if x[0] in NEW3 and x[1] not in ('BLOCKED_REASON_CD', 'DICTIONARY_STATUS_CD', 'MATCH_METHOD_CD', 'BANNER_LAYOUT_CD'):
         GID[x[0]] = _g3; _g3 += 1
         for v in x[7]: CODEID[(x[0], v[0])] = _c3; _c3 += 1
+GID['BLOCKED_KEYWORD_REASON'] = 2167   # 9번 몫 그룹 2161~2220, 값 106001~106400 (PM-419 A)
+for _k, _v in enumerate(('PROFANITY', 'SEXUAL', 'HATE', 'ILLEGAL_ADVERTISEMENT')): CODEID[('BLOCKED_KEYWORD_REASON', _v)] = 106034 + _k
+CODEID[('EDITORIAL_CONTENT_TYPE', 'LOOKBOOK')] = 106038
+GID['BANNER_LAYOUT'] = 2170   # PM-199 A
+CODEID[('DISPLAY_AUDIENCE_TYPE', 'MEMBER_TAG')] = 106102   # C-401 A
+for _k, _v in enumerate(('HERO', 'IMAGE_LEFT', 'IMAGE_RIGHT', 'TILE')): CODEID[('BANNER_LAYOUT', _v)] = 106046 + _k
+GID['SEARCH_DICTIONARY_STATUS'], GID['KEYWORD_MATCH_METHOD'] = 2168, 2169   # IM-1421 A
+for _k, _v in enumerate((('SEARCH_DICTIONARY_STATUS', 'REVIEW_REQUESTED'), ('SEARCH_DICTIONARY_STATUS', 'ACTIVE'), ('SEARCH_DICTIONARY_STATUS', 'REJECTED'), ('SEARCH_DICTIONARY_STATUS', 'ENDED'), ('KEYWORD_MATCH_METHOD', 'EXACT_WORD'), ('KEYWORD_MATCH_METHOD', 'CONTAINS'))): CODEID[_v] = 106039 + _k
 assert _g3 - 1 <= 2080 and _c3 - 1 <= 105440, '전시 3차 블록을 넘음'
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= PRM_LAST_G)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= PRM_LAST_C or LATE_FIRST_C <= x < LATE_FIRST_C + len(LATE_VALS))
@@ -122,7 +135,7 @@ NV = len(CODEID)
 NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이고, 다른 도메인과 겹치기 쉬운 이름은 `DISPLAY_`·`EXHIBITION_`·`SEARCH_` 접두어를 붙였다(`GROUP_NAME`, 생성기가 14개 도메인 그룹 이름과 겹치지 않는지 검사).'),
- ('다른 도메인 재사용', '편입 규칙 성별은 상품 `TARGET_GENDER`, 편입 아웃박스 상태는 상품 `OUTBOX_PROCESS_STATUS`, 포함·제외는 프로모션 `DISCOUNT_TARGET_INCLUSION`을 재사용해 원래 번호를 쓴다. 전시 안에서는 자동 목록 정렬이 `DISPLAY_SORT_METHOD`를 함께 쓴다.'),
+ ('다른 도메인 재사용', '편입 규칙 성별은 상품 `TARGET_GENDER`, 편입 아웃박스 상태는 상품 `OUTBOX_PROCESS_STATUS`, 포함·제외는 프로모션 `DISCOUNT_TARGET_INCLUSION`을 재사용해 원래 번호를 쓴다. 메인의 신상품 줄 성별도 `TARGET_GENDER`를 쓴다.'),
  ('정책값 [미정]', f'전시 정책 그룹 `DISPLAY_POLICY` 값 {NPV}개는 모두 제안값이고 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다 (CM-26 A).'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 전시 도메인 코드 (제안)</h1>'

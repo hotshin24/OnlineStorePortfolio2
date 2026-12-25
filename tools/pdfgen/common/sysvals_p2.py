@@ -5,7 +5,7 @@ H = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(os.path.dirname
 sys.path.insert(0, D)
 import codes as C
 q = C.q; G = C.generators(tempfile.mkdtemp())
-OLD = '\n'.join(open(os.path.join(MIG, f), encoding='utf-8').read() for f in os.listdir(MIG) if re.match(r'V\d+__', f) and not f.startswith(('V220_', 'V222_', 'V226_', 'V229_', 'V233_')))
+OLD = '\n'.join(open(os.path.join(MIG, f), encoding='utf-8').read() for f in os.listdir(MIG) if re.match(r'V\d+__', f) and not f.startswith(('V220_', 'V222_', 'V226_', 'V229_', 'V233_', 'V334_')))
 KEYS = {
  'ORDER_POLICY': ['CART_MEMBER_MAX_ROWS', 'CART_GUEST_MAX_ROWS', 'GIFT_ADDRESS_INPUT_DAYS', 'GIFT_LINK_MAX_SEND', 'GIFT_LINK_MIN_INTERVAL', 'GUEST_LOOKUP_LOCK_COUNT', 'GUEST_LOOKUP_LOCK_PERIOD', 'GUEST_LOOKUP_FAIL_RESET',
                   'GUEST_LOOKUP_IP_FAIL_LIMIT', 'GUEST_LOOKUP_IP_WINDOW', 'GUEST_LOOKUP_IP_BLOCK_PERIOD', 'GUEST_LOOKUP_CAPTCHA_COUNT'],
@@ -28,7 +28,10 @@ for r in K['POLICY']:
         rows.append('(' + ', '.join([str(K['CODEID']['CLAIM_POLICY', r[0]]), str(K['PGID']), q('CLAIM_POLICY'), q(r[0]), q(C.clean(r[1])), q(C.clean(r[2])), q(C.cut(f'{r[6]} ({r[5]})', 500)), str(so), "'Y'", q(r[3]), q(r[4]), q('INTEGER'), *map(q, CLAIM[r[0]]), "'SYSTEM'", "'FLYWAY:V220'"]) + ')')
 parts.append(f'-- CLAIM_POLICY {len(rows)}개\n' + head + ',\n'.join(rows) + ';')
 n = sum(map(len, KEYS.values())) + len(rows)
-def out(f, s): open(os.path.join(MIG, f), 'w', encoding='utf-8').write(s); print(f, len(s))
+FROZEN = ('V220_', 'V222_', 'V226_', 'V229_', 'V233_')   # 이미 합친 파일. 뒤에 값이 늘면 정렬 번호가 밀려 다시 쓰지 않는다
+def out(f, s):
+    if f.startswith(FROZEN) and os.path.exists(os.path.join(MIG, f)): return
+    open(os.path.join(MIG, f), 'w', encoding='utf-8').write(s); print(f, len(s))
 out('V220__phase2_policy_values.sql', f'''-- V220__phase2_policy_values.sql: 2차 기능이 읽는 기준값 {n}개
 -- tools/pdfgen/common/sysvals_p2.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 공통코드 CM-58 A (2026-12-25 12:08 승인), 장바구니 줄 수는 주문 OC-369 A
@@ -148,4 +151,36 @@ INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTIO
 -- 1 최고 관리자
 INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 ''' + ',\n'.join(f"(1, {p[0]}, 'SYSTEM', 'FLYWAY:V233')" for p in PM) + ''';
+''')
+
+# V334: 분실 의심 반품의 먼저 환불 (CL-234 A). 정책값 4개, 이력 까닭 2개, 알림 1종, 문구 3행, 배치 작업 1행
+CL = G['clm']; rn = lambda c: next(v for v in CL['CODES']['STATUS_CHANGE_REASON_CD'] if v[0] == c)
+x = next(v for v in N['CODES']['NOTIFICATION_TYPE_CD'] if v[0] == 'CLM_LOSS_CHECKING'); so = (N['CODES']['NOTIFICATION_TYPE_CD'].index(x) + 1) * 10
+rg = re.search(r"^\(\d+, (\d+), 'CLAIM_STATUS_CHANGE_REASON', 'LOST_CLAIM_OBJECTED', .*?, (\d+), 'Y', ", OLD, re.M)
+CHK = "[예시몰] 반품 상품 확인 중 안내\\n주문번호: #{주문번호}\\n상품: #{상품명}\\n확인하는 수량: #{확인수량}개\\n보내신 반품 상품을 확인하고 있습니다. #{예정일}까지 결과를 알려 드리겠습니다.\\n따로 하실 일은 없습니다. 상품을 보낼 때의 사진이나 접수증이 있으면 고객센터로 보내 주셔도 됩니다."
+OVD = "<p>목표일이 지난 분실 심사가 #{기한지남건수}건 있습니다. 가장 오래된 목표일은 #{가장오래된목표일}입니다. 저절로 거절되거나 환불되지 않으니 심사를 끝내 주세요.</p><p>#{목록}</p>"
+TC = 'INSERT INTO SYS_NOTIFICATION_TEMPLATE (NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VER, TEMPLATE_APPROVAL_STATUS_CD, APPROVED_AT, USE_START_AT, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD, TITLE_CN, BODY_CN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES'
+AT = "'APPROVED', '2026-09-01 09:00:00', '2026-09-01 09:00:00'"
+CC = 'INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, USE_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES'
+out('V334__clm_loss_refund_values.sql', f'''-- V334__clm_loss_refund_values.sql: 분실 의심 반품의 먼저 환불. 기준값 {len(N2.LOSS)}개, 이력 까닭 2개, 알림 종류 1개와 문구 3행, 배치 작업 1개
+-- tools/pdfgen/common/sysvals_p2.py가 만든다. 손으로 고치지 않는다. 값 목록 검사는 V333
+-- 근거: 클레임 CL-234 A (2026-12-25 15:31 승인, docs/db/2차구현/질문_분실환불과_택배사배상_CL-234.md). 허용 범위의 최소·최대는 제안값이다. 자동으로 나가는 돈의 상한은 화면에서 고치지 않는다
+-- 저절로 환불하는 일은 서버 설정이 꺼져 있으면 돌지 않는다 (28일 전에는 켜지 않는다)
+
+SET NAMES utf8mb4;
+
+{vals('CLAIM_POLICY', N2.LOSS, sum(v[0] == 'CLAIM_POLICY' for v in N2.V), 'V334')}
+
+{CC}
+({CL['CODEID']['CLAIM_STATUS_CHANGE_REASON', 'LOST_AUTO_REFUNDED']}, {rg[1]}, 'CLAIM_STATUS_CHANGE_REASON', 'LOST_AUTO_REFUNDED', {q(rn('LOST_AUTO_REFUNDED')[1])}, {q(rn('LOST_AUTO_REFUNDED')[2])}, {q(rn('LOST_AUTO_REFUNDED')[3])}, {int(rg[2]) + 10}, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V334'),
+({CL['CODEID']['CLAIM_STATUS_CHANGE_REASON', 'LOST_REFUND_HELD']}, {rg[1]}, 'CLAIM_STATUS_CHANGE_REASON', 'LOST_REFUND_HELD', {q(rn('LOST_REFUND_HELD')[1])}, {q(rn('LOST_REFUND_HELD')[2])}, {q(rn('LOST_REFUND_HELD')[3])}, {int(rg[2]) + 20}, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V334'),
+({N['CODEID'][gn, x[0]]}, {m0}, 'NOTIFICATION_TYPE', '{x[0]}', {q(C.clean(x[1]))}, {q(C.clean(x[2]))}, {q(C.cut(C.clean(x[3]), 500))}, {so}, {m[2]}, 'SYSTEM', 'FLYWAY:V334');
+
+{TC}
+(191, 'CLM_LOSS_CHECKING', 'ALIMTALK', 1, {AT}, 5, 'clm_loss_checking_v1', NULL, '{CHK}', 'SYSTEM', 'FLYWAY:V334'),
+(192, 'CLM_LOSS_CHECKING', 'LMS', 1, {AT}, 5, 'lms_clm_loss_checking_v1', '[예시몰] 반품 상품 확인 중 안내', '{CHK}', 'SYSTEM', 'FLYWAY:V334'),
+(193, 'CLM_DEADLINE_ALERT', 'EMAIL', 1, {AT}, NULL, NULL, '[예시몰] 기한이 지난 분실 심사 #{{기한지남건수}}건', '{OVD}', 'SYSTEM', 'FLYWAY:V334');
+
+INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(76, 'CLM_LOSS_REFUND', '분실 의심 반품의 먼저 환불·보류 (심사 기한 경과 알림)', '회수 중 없어진 것으로 보이는 상품을 기한 안에 먼저 환불하거나, 보류할 까닭이 있으면 심사로 보낸다. 심사 목표일을 넘긴 것은 관리자에게 날마다 알린다 (클레임 CL-234 A, CL-220 A)', 'CLM', 'APPLICATION', 'Y', 10, 5, '매일 09:40', 1440, 'Y', 0, 'N', 'SYSTEM', 'FLYWAY:V334');
 ''')

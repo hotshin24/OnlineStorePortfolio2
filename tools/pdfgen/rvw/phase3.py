@@ -1,5 +1,5 @@
-# 리뷰 3차 확정 설계 6개 (PM-407·409·410·412·416·425·427·430 A, 사용자 승인 2026-12-25 07:30, 1번 창). data.py 끝에서 이 파일을 실행한다.
-# 앞쪽의 정의(2026-12-08, 테이블 4개)에서 칸을 이름으로 가져와 순서와 바뀐 칸만 여기에 적는다. 리뷰 적립 테이블은 적립금 정책과 함께 정하므로 넣지 않는다.
+# 리뷰 3차 확정 설계 7개 (PM-408 A 리뷰 적립은 11:26 승인, 나머지는 PM-407·409·410·412·416·425·427·430 A, 사용자 승인 2026-12-25 07:30, 1번 창). data.py 끝에서 이 파일을 실행한다.
+# 앞쪽의 정의(2026-12-08, 테이블 4개)에서 칸을 이름으로 가져와 순서와 바뀐 칸만 여기에 적는다.
 # CHECK·인덱스 문장과 SQL을 한 자리에 적는다. `python3 tools/pdfgen/util/p2_sql.py rvw`가 SQL을 ddl/next/sql_rvw.py로 옮긴다.
 _BY3 = {t['t']: t for t in T}
 _OLD3 = {tn: {c[0]: c for g in t['cols'] for c in g[1]} for tn, t in _BY3.items()}
@@ -103,7 +103,7 @@ _put3(M_, '리뷰 노출 제한', 'Review Moderation',
    _vc3('HIDDEN_REASON_CN', '숨김 사유 상세', 'Hidden Reason Content', 167, '기타와 권리침해 임시조치면 필수 (CK). 신청인의 이름과 연락처는 적지 않는다 (PM-416 A).'),
    _ts3('HIDDEN_AT', '숨김 일시', 'Hidden At', '임시조치 30일을 세는 시작.', 'N'), _adm3('HIDDEN_BY_ADMIN_USER_ID', '숨김 처리 관리자 식별 번호', 'Hidden By Administrator Identifier', '자동으로 숨겼으면 NULL. 이 관리자는 이의를 심사하지 못한다 (AD-56 A, CK).'),
    qty('REPORT_CNT', '숨길 때 신고 회원 수', 'Report Count When Hidden', '숨긴 순간의 서로 다른 신고 회원 수. 기준값이 바뀐 뒤에도 남는다.'), _ts3('WRITER_NOTIFIED_AT', '작성자 통지 일시', 'Writer Notified At', '작성자에게 알린 시각 (정보통신망법 44조의2 2항, PM-416 A).')]),
-  ('권리침해', [ref('RIGHTS_REQUEST_INQUIRY_ID', '권리침해 요청 문의 식별 번호', 'Rights Infringement Request Inquiry Identifier', desc='고객센터를 열 때 `CLM_INQUIRY` FK를 건다. 그 전에는 전화·이메일로 받고 비운다 (PM-416 A).'),
+  ('권리침해', [fk('RIGHTS_REQUEST_INQUIRY_ID', '권리침해 요청 문의 식별 번호', 'Rights Infringement Request Inquiry Identifier', 'CLM_INQUIRY', 'Y', desc='이 숨김을 부른 권리침해 요청 (CL-222 A). 고객센터를 열기 전에 전화·이메일로 받은 것은 NULL (PM-416 A). 문의를 3년 뒤 파기할 때 먼저 비운다.'),
    _ts3('RIGHTS_REQUEST_RECEIVED_AT', '권리침해 요청 접수 일시', 'Rights Infringement Request Received At', '전화나 이메일로 받은 시각. 계기가 권리침해 요청이면 늘 필수이고, 문의로 받은 요청은 문의의 접수 일시를 복사한다. 문의를 파기해도 접수 시각이 남는다 (CK, PM-416 A 조건).'),
    _ts3('RIGHTS_APPLICANT_NOTIFIED_AT', '권리침해 신청인 통지 일시', 'Rights Infringement Applicant Notified At', '담당자가 신청인에게 직접 답한 시각 (CK, PM-416 A 조건). 비어 있는 요청은 매일 검증이 다음 날 알린다.'),
    _ts3('TEMP_MEASURE_END_AT', '임시조치 종료 일시', 'Temporary Measure End At', '권리침해 임시조치면 필수이고 숨김 일시 + 30일을 넘지 못한다 (CK, PM-143 A). 기한까지 판단하지 못한 때의 처리는 PM-432의 답을 기다린다.')]),
@@ -124,7 +124,7 @@ _put3(M_, '리뷰 노출 제한', 'Review Moderation',
   _ck3('CLOSED', '상태가 진행 중 ⇔ `CLOSED_AT` NULL. 종료 일시는 숨김 일시 이후', "(MODERATION_STATUS_CD = 'ACTIVE') = (CLOSED_AT IS NULL) AND (CLOSED_AT IS NULL OR CLOSED_AT >= HIDDEN_AT)")],
  [('UK', 'REVIEW_ID_MODERATION_SN', 'REVIEW_ID, MODERATION_SN', ''), ('UK', 'REVIEW_MODERATION_ID_REVIEW_ID', 'REVIEW_MODERATION_ID, REVIEW_ID', '(리뷰가 복합 FK로 가리킴)'),
   ('UK', 'ACTIVE', "(CASE WHEN MODERATION_STATUS_CD = 'ACTIVE' THEN REVIEW_ID END), (COALESCE(REVIEW_MEDIA_ID, 0))", '(함수 UK, 진행 중은 리뷰 전체에 하나·사진마다 하나, PM-430 A)'), ('IX', 'STATUS_TEMP_MEASURE_END_AT', 'MODERATION_STATUS_CD, TEMP_MEASURE_END_AT', '(임시조치 만료)'),
-  ('IX', 'RIGHTS_REQUEST_INQUIRY_ID', 'RIGHTS_REQUEST_INQUIRY_ID', '(값 참조)'), ('IX', 'HIDDEN_BY_ADMIN_USER_ID', 'HIDDEN_BY_ADMIN_USER_ID', '(FK)'), ('IX', 'OBJECTION_PROCESSED_BY', 'OBJECTION_PROCESSED_BY_ADMIN_USER_ID', '(FK)')])
+  ('IX', 'RIGHTS_REQUEST_INQUIRY_ID', 'RIGHTS_REQUEST_INQUIRY_ID', '(FK, 문의 파기)'), ('IX', 'HIDDEN_BY_ADMIN_USER_ID', 'HIDDEN_BY_ADMIN_USER_ID', '(FK)'), ('IX', 'OBJECTION_PROCESSED_BY', 'OBJECTION_PROCESSED_BY_ADMIN_USER_ID', '(FK)')])
 
 # =========================================================== 4. 미디어
 _put3(D, '리뷰 미디어', 'Review Media',
@@ -185,8 +185,58 @@ _put3(H_, '리뷰 도움돼요', 'Review Helpful',
   _ck3('EXCLUSION_RELEASED', '해제 일시와 해제 관리자는 함께 NULL이거나 함께 NOT NULL. 해제 일시는 제외 일시가 있을 때만, 그 이후 (PM-409 A)', "(EXCLUSION_RELEASED_AT IS NULL) = (EXCLUSION_RELEASED_BY_ADMIN_USER_ID IS NULL) AND (EXCLUSION_RELEASED_AT IS NULL OR (EXCLUDED_AT IS NOT NULL AND EXCLUSION_RELEASED_AT >= EXCLUDED_AT))")],
  [('IX', 'MEMBER_ID', 'MEMBER_ID', '(FK, 탈퇴 정리)'), ('IX', 'COUNT_APPLIED_AT_LAST_REACTED_AT', 'COUNT_APPLIED_AT, LAST_REACTED_AT', '(반영할 행)'), ('IX', 'GROUP_STYLE_FIRST_REACTED_AT', 'REVIEW_GROUP_STYLE_ID, FIRST_REACTED_AT', '(몰린 누름 찾기)'), ('IX', 'EXCLUDED_BY_ADMIN_USER_ID', 'EXCLUDED_BY_ADMIN_USER_ID', '(FK)'), ('IX', 'EXCLUSION_RELEASED_BY', 'EXCLUSION_RELEASED_BY_ADMIN_USER_ID', '(FK)')])
 
-_ORD3 = [R, S, M_, D, P, H_]; T.sort(key=lambda t: _ORD3.index(t['t']))
-TABLE_GROUPS = [('리뷰', [R, S, D]), ('노출 제한·신고·반응', [M_, P, H_])]
+# ----------- 리뷰 적립 (PM-408 A, 사용자 승인 2026-12-25 11:26). 확정표 docs/db/3차재설계/상품평적립_확정표_2026-12-25.md
+W = 'PRM_REVIEW_REWARD'; _B4 = '사용자 승인 2026-12-25 11:26'
+def _amt3(p, ko, en, ck, desc, d=''): return (p, ko, en, 'DECIMAL(15,0)', 'N', d, ck, desc)
+_put3(W, '리뷰 적립 (리뷰 때문에 준 적립금과 회수)', 'Review Reward',
+ '리뷰를 쓰거나 사진을 더하거나 베스트로 뽑혀 준 적립금 1건 = 1행. 금액의 기준은 적립금 원장 `PAY_POINT_LEDGER`이고, 이 표는 무엇 때문에 주었고 무엇 때문에 얼마를 거뒀는지를 잇는다 (PM-408 A). '
+ '구매한 사람이라서 준 적립만 넣는다. 고객 보상, 오류 정정, 일반 관리자 지급은 넣지 않으므로 반품이 그 적립금을 거두지 않는다. 회원 → 리뷰 → 이 행 → 원장 순으로 잠근 뒤 거둔 합계를 다시 읽는다.',
+ f'PM-408 A, PM-130 A, PM-136 A, PYC-210 A, PYC-211 A, PYC-229 A, PYC-230 A ({_B4})', '`REVIEW_REWARD_ID` (`AUTO_INCREMENT`, 1-1 B)',
+ '주문 10년 삭제 때 리뷰보다 먼저 물리 삭제. 대신한 적립을 가리키는 칸을 비운 뒤 지운다 (PM-140 A). 원장은 먼저 지워질 수 있다.', '리뷰와 같음(주문 10년). 탈퇴 확정 때 `MEMBER_ID`만 NULL (PM-139 A)',
+ [('식별', [('REVIEW_REWARD_ID', '리뷰 적립 고유 식별 번호', 'Review Reward Unique Identifier', ID, 'N', '', 'PK', ''),
+   fk('REVIEW_ID', '리뷰 식별 번호', 'Review Identifier', R, 'N'),
+   fk('MEMBER_ID', '적립 회원 식별 번호', 'Rewarded Member Identifier', 'MBR_MEMBER', 'Y', desc='준 때의 회원. 탈퇴 확정 때 NULL. 계정을 합쳐도 바꾸지 않고, 거둘 때는 병합 이력을 따라간 회원을 잠근다.'),
+   _cd3('REWARD_TYPE_CD', '리뷰 적립 유형 코드', 'Review Reward Type Code', '금액을 정하는 법과 거두는 규칙이 다르다.'),
+   ('LEDGER_KEY_VAL', '적립금 원장 중복 방지 키', 'Ledger Idempotency Key', 'VARCHAR(100)', 'N', '', 'UK, CK (테이블 수준)', '원장 `LEDGER_KEY_VAL`과 같은 값 (PYC-229 A). 작성·포토 `ACCRUAL:REVIEW:{리뷰 ID}:{순번}`, 사진 추가 `ACCRUAL:REVIEW:{리뷰 ID}:PHOTO_ADDED`, 베스트 `ADMIN:REVIEW_BEST:{리뷰 ID}:{순번}`. 키가 이미 있으면 다시 계산하지 않고 앞 결과를 돌려준다.')]),
+  ('지급', [fk('DISCOUNT_POLICY_ID', '근거 할인 정책 식별 번호', 'Source Discount Policy Identifier', 'PRM_DISCOUNT_POLICY', 'Y', desc='이벤트 적립 정책. 베스트는 관리자 지급이라 NULL (CK).'),
+   _amt3('REWARD_AMT', '적립 금액', 'Reward Amount', 'CK (1 이상)', '처음 준 금액. 원장의 적립 행 금액과 같고 뒤에 바꾸지 않는다.'),
+   _cd3('REWARD_STATUS_CD', '리뷰 적립 상태 코드', 'Review Reward Status Code', '거둬야 하는데 다 거두지 못한 행은 "일부 회수"로 남아 찾을 수 있다.', d="'GRANTED'"),
+   ref('POINT_LEDGER_ID', '적립 원장 식별 번호', 'Point Ledger Identifier', 'N', desc='`PAY_POINT_LEDGER`의 적립 행 값 참조. 원장이 5년 뒤 먼저 지워져 FK를 걸지 않는다. 매일 검증.'),
+   _ts3('GRANTED_AT', '지급 일시', 'Granted At', '원장 적립 행을 넣은 트랜잭션의 시각.', 'N', NOW),
+   _adm3('GRANTED_BY_ADMIN_USER_ID', '지급 관리자 식별 번호', 'Granted By Administrator Identifier', '베스트를 고른 관리자. 베스트 ⇔ NOT NULL (CK). 승인자는 원장에 있다 (PYC-230 A).')]),
+  ('회수', [_cd3('REVOCATION_REASON_CD', '마지막 회수 사유 코드', 'Last Revocation Reason Code', '회수 대상이 생기면 필수 (CK).', 'Y'),
+   _amt3('REVOCATION_TARGET_AMT', '회수 대상 금액 누계', 'Accumulated Revocation Target Amount', 'CK (테이블 수준)', '거둬야 하는 금액의 합. 처음 준 금액을 넘지 못한다 (CK).', '0'),
+   _amt3('REVOKED_AMT', '회수한 금액 누계', 'Accumulated Revoked Amount', 'CK (테이블 수준)', '실제로 취소하거나 뺀 금액의 합. 잔액이 모자라면 대상보다 작다. 대상을 넘지 못한다 (CK).', '0'),
+   ref('REVOCATION_POINT_LEDGER_ID', '마지막 회수 원장 식별 번호', 'Last Revocation Point Ledger Identifier', desc='값 참조. 회수한 금액이 있으면 필수 (CK). 앞선 회수 행은 원장의 원래 적립 번호로 찾는다.'),
+   _ts3('REVOKED_AT', '마지막 회수 일시', 'Last Revoked At', '회수한 금액이 있으면 필수 (CK).'),
+   ('REPLACED_REVIEW_REWARD_ID', '대신한 리뷰 적립 식별 번호', 'Replaced Review Reward Identifier', ID, 'Y', '', f'복합 FK → `{W}` (자기 참조)', '예정이던 포토 적립을 취소하고 일반 적립을 다시 줄 때 앞의 행 (PYC-211 A). 같은 리뷰의 행만 가리킨다.')]),
+  ('원장 대조', [_cd3('LEDGER_VERIFICATION_STATUS_CD', '원장 대조 결과 코드', 'Ledger Verification Status Code', '틀린 것과 확인할 수 없는 것을 나눈다. 확인 작업이 실패한 것을 불일치로 적지 않는다.', d="'NOT_VERIFIED'"),
+   _ts3('LEDGER_VERIFIED_AT', '원장 대조 일시', 'Ledger Verified At', '확인 전 ⇔ NULL (CK).'),
+   _cd3('LEDGER_VERIFICATION_REASON_CD', '원장 대조 사유 코드', 'Ledger Verification Reason Code', '불일치나 확인 불가면 필수 (CK).', 'Y')])],
+ [_ck3('LEDGER_KEY', '중복 방지 키는 그 리뷰의 번호로 만든다. 베스트는 관리자 지급 키, 사진 추가는 끝이 `PHOTO_ADDED` (PM-408 A, PYC-229 A)',
+   "(CASE REWARD_TYPE_CD WHEN 'BEST_SELECTED' THEN LEDGER_KEY_VAL LIKE CONCAT('ADMIN:REVIEW|_BEST:', REVIEW_ID, ':%') ESCAPE '|' WHEN 'PHOTO_ADDED' THEN LEDGER_KEY_VAL = CONCAT('ACCRUAL:REVIEW:', REVIEW_ID, ':PHOTO_ADDED') "
+   "ELSE LEDGER_KEY_VAL LIKE CONCAT('ACCRUAL:REVIEW:', REVIEW_ID, ':%') AND LEDGER_KEY_VAL <> CONCAT('ACCRUAL:REVIEW:', REVIEW_ID, ':PHOTO_ADDED') END) IS TRUE"),
+  _ck3('BASIS', '베스트 ⇔ 지급 관리자 NOT NULL ⇔ 할인 정책 NULL (PM-130 A)', "(REWARD_TYPE_CD = 'BEST_SELECTED') = (GRANTED_BY_ADMIN_USER_ID IS NOT NULL) AND (REWARD_TYPE_CD = 'BEST_SELECTED') = (DISCOUNT_POLICY_ID IS NULL)"),
+  _ck3('REVOKED_RANGE', '0 이상, 회수한 금액 ≤ 회수 대상 ≤ 처음 준 금액 (PM-408 A 조건)', "REVOKED_AMT >= 0 AND REVOKED_AMT <= REVOCATION_TARGET_AMT AND REVOCATION_TARGET_AMT <= REWARD_AMT"),
+  _ck3('REVOCATION', '회수 대상이 있음 ⇔ 회수 사유 NOT NULL. 회수한 금액이 있음 ⇔ 회수 원장 번호 NOT NULL ⇔ 회수 일시 NOT NULL (지급 일시 이후)',
+   "(REVOCATION_TARGET_AMT > 0) = (REVOCATION_REASON_CD IS NOT NULL) AND (REVOKED_AMT > 0) = (REVOCATION_POINT_LEDGER_ID IS NOT NULL) AND (REVOKED_AMT > 0) = (REVOKED_AT IS NOT NULL) AND (REVOKED_AT IS NULL OR REVOKED_AT >= GRANTED_AT)"),
+  _ck3('STATUS', '지급 ⇔ 회수 대상 0. 회수 ⇔ 처음 준 금액을 모두 거둠. 일부 회수는 그 사이. 회수 대상 아님은 다 거두지 않은 채 원장이 지워진 끝 상태',
+   "(CASE REWARD_STATUS_CD WHEN 'GRANTED' THEN REVOCATION_TARGET_AMT = 0 WHEN 'PARTIALLY_REVOKED' THEN REVOCATION_TARGET_AMT > 0 AND REVOKED_AMT < REWARD_AMT WHEN 'REVOKED' THEN REVOKED_AMT = REWARD_AMT ELSE REVOKED_AMT < REWARD_AMT END) IS TRUE"),
+  _ck3('GRANT_CANCELED', '지급 취소로 거두는 것은 베스트뿐 (PM-408 A의 재선정 조건)', "COALESCE(REVOCATION_REASON_CD, '') <> 'GRANT_CANCELED' OR REWARD_TYPE_CD = 'BEST_SELECTED'"),
+  _ck3('REPLACED', '대신한 적립이 있으면 일반 리뷰 작성 적립 (PYC-211 A)', "REPLACED_REVIEW_REWARD_ID IS NULL OR REWARD_TYPE_CD = 'REVIEW_WRITTEN'"),
+  _ck3('LEDGER_VERIFICATION', '확인 전 ⇔ 대조 일시 NULL. 불일치 ⇔ 사유가 금액 다름·원장 없음, 확인 불가 ⇔ 사유가 보존 기간 지남·작업 실패, 나머지는 사유 NULL',
+   "(LEDGER_VERIFICATION_STATUS_CD = 'NOT_VERIFIED') = (LEDGER_VERIFIED_AT IS NULL) AND (LEDGER_VERIFICATION_STATUS_CD = 'MISMATCHED') = (COALESCE(LEDGER_VERIFICATION_REASON_CD, '') IN ('AMOUNT_DIFFERENT', 'LEDGER_MISSING')) "
+   "AND (LEDGER_VERIFICATION_STATUS_CD = 'UNVERIFIABLE') = (COALESCE(LEDGER_VERIFICATION_REASON_CD, '') IN ('RETENTION_EXPIRED', 'JOB_FAILED'))")],
+ [('UK', 'LEDGER_KEY_VAL', 'LEDGER_KEY_VAL', '(두 번 주지 않음, PYC-229 A)'), ('UK', 'POINT_LEDGER_ID', 'POINT_LEDGER_ID', '(원장 적립 행 하나에 이 표의 행 하나)'),
+  ('UK', 'ACTIVE_WRITE', "(CASE WHEN REWARD_TYPE_CD IN ('REVIEW_WRITTEN', 'PHOTO_REVIEW_WRITTEN') AND REWARD_STATUS_CD <> 'REVOKED' THEN REVIEW_ID END)", '(함수 UK, 살아 있는 작성 적립은 리뷰마다 하나)'),
+  ('UK', 'PHOTO_ONCE', "(CASE WHEN REWARD_TYPE_CD IN ('PHOTO_REVIEW_WRITTEN', 'PHOTO_ADDED') THEN REVIEW_ID END)", '(함수 UK, 사진 몫은 거둔 뒤에도 리뷰마다 평생 한 번, PM-408 A)'),
+  ('UK', 'REVIEW_ID_REWARD', 'REVIEW_ID, REVIEW_REWARD_ID', '(복합 FK의 부모, 리뷰별 조회)'), ('IX', 'REPLACED', 'REVIEW_ID, REPLACED_REVIEW_REWARD_ID', '(복합 FK)'),
+  ('IX', 'REWARD_STATUS_CD_GRANTED_AT', 'REWARD_STATUS_CD, GRANTED_AT', '(다 거두지 못한 적립 찾기)'), ('IX', 'LEDGER_VERIFICATION', 'LEDGER_VERIFICATION_STATUS_CD, LEDGER_VERIFIED_AT', '(원장 대조)'),
+  ('IX', 'MEMBER_ID', 'MEMBER_ID', '(FK, 탈퇴 정리)'), ('IX', 'DISCOUNT_POLICY_ID', 'DISCOUNT_POLICY_ID', '(FK)'), ('IX', 'GRANTED_BY_ADMIN_USER_ID', 'GRANTED_BY_ADMIN_USER_ID', '(FK)')])
+_fk3(W, 'REPLACED', 'REVIEW_ID, REPLACED_REVIEW_REWARD_ID', W, 'REVIEW_ID, REVIEW_REWARD_ID', '(자기 참조, 같은 리뷰만)')
+
+_ORD3 = [R, S, M_, D, P, H_, W]; T.sort(key=lambda t: _ORD3.index(t['t']))
+TABLE_GROUPS = [('리뷰', [R, S, D]), ('노출 제한·신고·반응', [M_, P, H_]), ('적립', [W])]
 PHASE = {t['t']: '3차' for t in T}
 
 # =========================================================== 공통코드
@@ -195,7 +245,7 @@ _at = next(i for i, v in enumerate(_HIDDEN) if v[0] == 'OTHER')
 _HIDDEN[:] = [v[:4] + (i,) for i, v in enumerate(_HIDDEN[:_at] + [('DELIVERY_REVERTED', '배송 완료 취소', 'Delivery Reverted', '배송 완료 처리를 되돌리면 자동 숨김 (PM-427 A), 이의제기 불가. 다시 배송 완료되어도 신고·삭제·권리침해 사유가 남아 있으면 다시 보이지 않는다', 0)] + _HIDDEN[_at:], 1)]
 CODES['HIDDEN_REASON_CD'] = CODES['REPORT_REASON_CD'] = _HIDDEN
 CODES['REVIEW_STATUS_CD'] = CODES['REVIEW_STATUS_CD'] + [('PURGING', '파기 중', 'Purging', '10년 삭제가 지우는 중. 고객에게 보이지 않고 되돌리지 못한다 (PM-140 A)', 5)]
-del CODES['POINT_TRIGGER_CD']   # 리뷰 적립은 적립금과 함께 정한다 (PM-407 A 조건 1). 번호는 빈 자리로 둔다 (cmm.py)
+del CODES['POINT_TRIGGER_CD']   # 리뷰 적립은 PRM_REVIEW_REWARD.REWARD_TYPE_CD로 바뀌었다 (PM-408 A). 번호는 빈 자리로 둔다 (cmm.py)
 CODES['MEDIA_DISPLAY_STATUS_CD'] = CODES['MEDIA_DISPLAY_STATUS_CD'] + [('REMOVED_BY_WRITER', '작성자가 뺌', 'Removed by Writer', '바로 접근을 막고 파일을 지운다. 지우기에 실패하면 배치가 다시 지운다 (PM-425 A)', 3)]
 CODES.update({
  'WEARER_TYPE_CD': vals(('WRITER', '작성자', 'Writer', '기본'), ('OTHER_PERSON', '다른 사람', 'Other Person', '선물 받은 사람 등')),
@@ -208,6 +258,15 @@ CODES.update({
  'REPORT_TARGET_CD': vals(('BODY', '글', 'Body', '기본'), ('MEDIA', '사진', 'Media', '그 사진만 숨긴다 (PM-422 A)'), ('SELLER_REPLY', '판매자 답글', 'Seller Reply', '고객의 리뷰를 숨기지 않는다 (PM-424 A)')),
  'SALES_CHANNEL_CD': vals(('PC', 'PC', 'PC', ''), ('MOBILE_WEB', '모바일 웹', 'Mobile Web', ''), ('APP', '앱', 'App', '')),
  'EXCLUSION_REASON_CD': vals(('CONCENTRATED', '짧은 시간 집중', 'Concentrated', '배치가 뺌'), ('EXCESSIVE_REACTION', '지나친 누름', 'Excessive Reaction', '배치가 뺌'), ('SANCTIONED_MEMBER', '제재 회원', 'Sanctioned Member', '배치가 뺌'), ('ADMIN_DECISION', '관리자 판단', 'Administrator Decision', '제외 관리자 필수'))})
+CODES.update({   # PM-408 A
+ 'REWARD_TYPE_CD': vals(('REVIEW_WRITTEN', '리뷰 작성', 'Review Written', '일반 리뷰 적립'), ('PHOTO_REVIEW_WRITTEN', '포토 리뷰 작성', 'Photo Review Written', '처음부터 사진이 있는 리뷰'), ('PHOTO_ADDED', '사진 추가 차액', 'Photo Added', '글만 쓴 리뷰에 사진을 더해 준 차액. 리뷰마다 한 번'),
+   ('BEST_SELECTED', '베스트 선정', 'Best Selected', '관리자 지급 (PM-130 A)')),
+ 'REWARD_STATUS_CD': vals(('GRANTED', '지급', 'Granted', '기본. 거둘 것이 없음'), ('PARTIALLY_REVOKED', '일부 회수', 'Partially Revoked', '거둘 것이 생겼고 처음 준 금액을 다 거두지는 않음. 대상보다 덜 거뒀으면 못 거둔 금액이 있음'), ('REVOKED', '회수', 'Revoked', '처음 준 금액을 모두 거둠'),
+   ('NOT_REVOCABLE', '회수 대상 아님', 'Not Revocable', '원장이 보존 기간 뒤 지워져 더 거두지 않는 끝 상태')),
+ 'REVOCATION_REASON_CD': vals(('ORDER_RETURNED', '반품', 'Order Returned', '남은 상품이 없는 반품 (PM-136 A)'), ('MODERATION_CONFIRMED', '숨김 확정', 'Moderation Confirmed', '관리자 삭제로 끝난 숨김. 신고로 잠시 숨긴 동안은 거두지 않는다'), ('DELETED_BY_WRITER', '작성자 삭제', 'Deleted by Writer', ''),
+   ('PHOTO_REMOVED', '사진 삭제', 'Photo Removed', '사진 몫만 거둔다 (PYC-211 A)'), ('GRANT_CANCELED', '지급 취소', 'Grant Canceled', '잘못 고른 베스트. 다시 고르면 거둔 만큼만 준다')),
+ 'LEDGER_VERIFICATION_STATUS_CD': vals(('NOT_VERIFIED', '확인 전', 'Not Verified', '기본'), ('MATCHED', '일치', 'Matched', '비교해 보니 같음'), ('MISMATCHED', '불일치', 'Mismatched', '비교해 보니 다름. 담당자가 고친다'), ('UNVERIFIABLE', '확인 불가', 'Unverifiable', '비교할 것이 없거나 확인 작업이 실패. 맞다고 판정하지 않는다')),
+ 'LEDGER_VERIFICATION_REASON_CD': vals(('AMOUNT_DIFFERENT', '금액 다름', 'Amount Different', '불일치'), ('LEDGER_MISSING', '원장 없음', 'Ledger Missing', '보존 기간 안인데 원장 행이 없음. 불일치'), ('RETENTION_EXPIRED', '보존 기간 지남', 'Retention Expired', '확인 불가'), ('JOB_FAILED', '확인 작업 실패', 'Job Failed', '확인 불가. 다시 돌리면 풀릴 수 있음'))})
 # 정책값 확정 (PM-414 A, PM-415 A 조건부, 2026-12-25 07:35, PM-428 A, PM-434 A~PM-436 A 07:44). 영상은 범위 밖이라 0
 _P3 = {'REVIEW_WRITE_PERIOD': ('90', 'PM-102 A, PM-127 A, PM-414 A', '배송 완료 + 이 일수 안에서 작성·수정. 삭제, 신고, 이의제기는 기간이 지나도 된다'),
  'REVIEW_MIN_BODY_LENGTH': ('10', 'PM-115 A, PM-415 A', '본문 글자 수 하한 (앱 검사)'), 'REVIEW_MEDIA_MAX_CNT': ('5', 'PM-117 A, PM-415 A', '리뷰 하나의 사진 수'),
@@ -235,5 +294,6 @@ POLICY = [r[:3] + (_P3[r[0]][0],) + ((('DAY',) if r[0] == 'REVIEW_HIDDEN_MEDIA_R
  ('REVIEW_HELPFUL_TOGGLE_LIMIT', '도움돼요 되풀이 한도', 'Helpful Toggle Limit', '10', 'COUNT', 'PM-435 A', '한 리뷰에 누름과 취소를 이 횟수를 넘겨 되풀이하면 그 누름을 뺀다')]
 CONFIRM = [('이의신청 기간과 탈퇴 사진 즉시 파기', '90일과 바로 파기가 개인정보 보호법 21조, 정보통신망법 44조의2에 맞는지 [확인 필요: 법무] (PM-436 A 조건).', '`PRM_REVIEW_MEDIA`'),
  ('임시조치 기한 경과', '30일 안에 판단하지 못한 임시조치를 어떻게 닫을지. 법률 검토 뒤 다시 묻는다. 그때까지 저절로 공개하거나 지우지 않고 최고 관리자에게 매일 알린다 (PM-432 보류)', '`PRM_REVIEW_MODERATION`'), ('공식 증거 보존 요구', '수사기관이나 법원이 문서로 보존을 요구한 사진. 만들지 않았고 따로 검토한다 (PM-434 A 조건)', '`PRM_REVIEW_MEDIA`'),
- ('조작 판정 기준', '집계에서 빼는 숫자 기준 (PM-435).', '`PRM_REVIEW_HELPFUL`'), ('리뷰 적립', '적립금 정책과 함께 정한다 (PM-407 A 조건 1, PM-408).', '테이블 없음'),
+ ('조작 판정 기준', '집계에서 빼는 숫자 기준 (PM-435).', '`PRM_REVIEW_HELPFUL`'), ('리뷰 적립의 남은 정책', '회사 잘못으로 반품한 때도 거둘지, 검사를 기다리는 사이 사진을 바꿔 끼운 때, 원장을 지우기 전 확인하는 기간 (PM-408 A에서 정하지 않음).', '`PRM_REVIEW_REWARD`'),
  ('세부 평가 항목 값', '`REVIEW_DETAIL_RATING_ITEM` 값 4개는 [제안] 예시다 (PM-114 A).', '`REVIEW_DETAIL_RATING_ITEM`')]
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3c.py'), encoding='utf-8').read(), 'phase3c.py', 'exec'))

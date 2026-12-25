@@ -159,6 +159,8 @@ CONSENT = [
  ('ADVERTISING_PLATFORM_SHARE','맞춤형 광고를 위한 개인정보 제3자 제공','Third-Party Provision for Personalized Advertising'),
  ('ANALYTICS_OVERSEAS_TRANSFER','행동 분석 정보 국외 이전','Overseas Transfer of Behavior Analytics Data'),
  ('REFUND_ACCOUNT_STORAGE','환불 계좌 보관','Refund Account Storage'),
+ ('PURCHASE_PERSONALIZATION','구매 기록으로 맞춤 추천','Purchase-Based Personalization'),  # 회원 C-407 A (2026-12-25): 켬과 거둠의 이력. 가입 때는 행을 만들지 않고, 행이 없으면 꺼짐이다
+ ('PERSONALIZED_EXHIBITION','구매 기록으로 맞춤 기획전','Purchase-Based Personalized Exhibition'),  # 회원 C-408 A와 개인화글 조건 2 (2026-12-25 15:13): 맞춤 추천, 맞춤 기획전, 광고 수신을 따로 받는다. 구매 관심 태그는 이 동의로만 붙는다. 행이 없으면 꺼짐
 ]
 # 동의 컬럼 25개는 `MBR_CONSENT`로 옮김 (17-1 변경, 법률 L9 후속 3 C)
 M += [
@@ -477,7 +479,7 @@ T.append(dict(
       'IX `IX_MBR_CONSENT_MEMBER_ID_CONSENT_ITEM_CD` (`MEMBER_ID`, `CONSENT_ITEM_CD`): FK 인덱스, 회원별 기록 조회, 회원 단위 DELETE (C-118 A)',
       '함수 IX `IX_MBR_CONSENT_CONSENT_ITEM_CD_AGREED_YN` (`CASE WHEN CURRENT_YN = \'Y\' THEN CONSENT_ITEM_CD END`, `CASE WHEN CURRENT_YN = \'Y\' THEN AGREED_YN END`): 광고 발송·통지 대상 추출. 현재 행만 담기므로 조회 SQL은 같은 식을 쓴다 (C-202 A)'],
  check=['`CK_MBR_CONSENT_AGREED_YN`: `TERMS_OF_SERVICE`, `PRIVACY_NOTICE` 행은 `AGREED_YN` = Y이고 `TERMS_VER` NOT NULL (C-117 A)',
-        '`CK_MBR_CONSENT_TERMS_VER`: 개인정보 동의 5개(`MARKETING_PRIVACY_COLLECTION`, `BODY_INFORMATION`, `ADVERTISING_PLATFORM_SHARE`, `ANALYTICS_OVERSEAS_TRANSFER`, `REFUND_ACCOUNT_STORAGE`)는 `AGREED_YN` = Y이면 `TERMS_VER` NOT NULL. N이면 통과. 조건 컬럼(항목, 동의 여부)이 NOT NULL이라 NULL로 통과하지 않는다 (C-117 A)',
+        '`CK_MBR_CONSENT_TERMS_VER`: 개인정보 동의 7개(`MARKETING_PRIVACY_COLLECTION`, `BODY_INFORMATION`, `ADVERTISING_PLATFORM_SHARE`, `ANALYTICS_OVERSEAS_TRANSFER`, `REFUND_ACCOUNT_STORAGE`, `PURCHASE_PERSONALIZATION`, `PERSONALIZED_EXHIBITION`)는 `AGREED_YN` = Y이면 `TERMS_VER` NOT NULL. N이면 통과. 조건 컬럼(항목, 동의 여부)이 NOT NULL이라 NULL로 통과하지 않는다 (C-117 A, C-407 A)',
         '`CK_MBR_CONSENT_RESULT_LAST_NOTICE_SENT_AT`: 광고 수신 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`)이 아니면 `RESULT_NOTICE_SENT_AT`은 NULL (법률 L9-2)',
         '`CK_MBR_CONSENT_LAST_NOTICE_SENT_AT`: `PRIVACY_USAGE_NOTICE`와 광고 수신 4개 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`)이 아니거나 `CURRENT_YN` = N이면 `LAST_NOTICE_SENT_AT`은 NULL. 조건 컬럼이 NOT NULL이라 NULL로 통과하지 않는다 (C-201 A)'],
 ))
@@ -996,7 +998,7 @@ CODES = {
  'CASH_RECEIPT_IDENTIFIER_TYPE_CD': [('MOBILE_PHONE','휴대폰 번호','Mobile Phone','',1),('CASH_RECEIPT_CARD','현금영수증 카드','Cash Receipt Card','',2),('BUSINESS_REGISTRATION','사업자등록번호','Business Registration','',3)],
  'LOGIN_TYPE_CD / JOIN_LOGIN_TYPE_CD': [('EMAIL','이메일','Email','',1),('KAKAO','카카오','Kakao','',2),('NAVER','네이버','Naver','',3),('GOOGLE','구글','Google','',4),('APPLE','애플','Apple','',5)],
  'REFRESH_TOKEN_REVOCATION_REASON_CD': [('LOGOUT','로그아웃','Logout','',1),('LOGOUT_ALL','다른 기기 모두 로그아웃','Logout All','',2),('REUSE_DETECTED','재사용 감지','Reuse Detected','계열 전체 폐기',3),('PASSWORD_CHANGED','비밀번호 변경','Password Changed','',4),('WITHDRAWN','탈퇴','Withdrawn','',5),('ADMIN','관리자 강제','Admin','',6),('WITHDRAWAL_REQUESTED','탈퇴 신청','Withdrawal Requested','탈퇴 신청 때 신청한 기기를 뺀 다른 기기의 토큰 계열 폐기 (C-184 A)',7),('PASSWORD_RESET','비밀번호 재설정','Password Reset','재설정 링크나 본인인증으로 비밀번호를 재설정하면 그 회원의 모든 토큰 계열 폐기 (C-296 B)',8)],
- 'VERIFICATION_PURPOSE_CD': [('JOIN','가입','Join','',1),('FIND_EMAIL','아이디 찾기','Find Email','',2),('RESET_PASSWORD','비밀번호 재설정','Reset Password','',3),('UNLOCK_LOGIN','로그인 잠금 해제','Unlock Login','',4),('RELEASE_DORMANT','휴면 해제','Release Dormant','',5),('RECOVER_SOCIAL','소셜 계정 복구','Recover Social','',6),('UNLOCK_PAYMENT_PIN','결제 비밀번호 잠금 해제','Unlock Payment PIN','',7),('GUEST_ORDER','비회원 주문 조회','Guest Order','선행 결정 14-3',8),('UPDATE_IDENTITY_INFO','본인 정보 변경','Update Identity Info','휴대폰 번호 변경·개명 재인증. 실명·휴대폰·통신사와 조합 해시를 갱신 (C-14) [확정 2026-11-23]',9),('LEGAL_GUARDIAN_CONSENT','법정대리인 동의','Legal Guardian Consent','미성년 회원의 법정대리인 본인인증 (C-87). 회원 ID는 미성년 회원',10),('GUEST_ORDER_CHECKOUT','비회원 주문 연령 확인','Guest Order Checkout Age Check','비회원 주문 전 본인인증. 만 19세 미만이면 회원 가입으로 안내 (C-85)',11)],
+ 'VERIFICATION_PURPOSE_CD': [('JOIN','가입','Join','',1),('FIND_EMAIL','아이디 찾기','Find Email','',2),('RESET_PASSWORD','비밀번호 재설정','Reset Password','',3),('UNLOCK_LOGIN','로그인 잠금 해제','Unlock Login','',4),('RELEASE_DORMANT','휴면 해제','Release Dormant','',5),('RECOVER_SOCIAL','소셜 계정 복구','Recover Social','',6),('UNLOCK_PAYMENT_PIN','결제 비밀번호 잠금 해제','Unlock Payment PIN','',7),('GUEST_ORDER','비회원 주문 조회','Guest Order','선행 결정 14-3',8),('UPDATE_IDENTITY_INFO','본인 정보 변경','Update Identity Info','휴대폰 번호 변경·개명 재인증. 실명·휴대폰·통신사와 조합 해시를 갱신 (C-14) [확정 2026-11-23]',9),('LEGAL_GUARDIAN_CONSENT','법정대리인 동의','Legal Guardian Consent','미성년 회원의 법정대리인 본인인증 (C-87). 회원 ID는 미성년 회원',10),('GUEST_ORDER_CHECKOUT','비회원 주문 연령 확인','Guest Order Checkout Age Check','비회원 주문 전 본인인증. 만 19세 미만이면 회원 가입으로 안내 (C-85)',11),('GUEST_INQUIRY_RECOVERY','비회원 문의 잠금 복구','Guest Inquiry Recovery','다시 보기가 잠겼거나 문자를 다 쓴 신청인. 이름과 휴대폰이 신청인과 같을 때만 엶 (고객센터 CL-227 수정 A)',12),('PRIVACY_REQUEST','개인정보 요구 본인 확인','Privacy Request Identity Check','열람·정정·삭제·처리정지·동의 철회를 요구한 비회원과 대리인. 문의를 여는 것과 따로 확인한다 (고객센터 CL-222 A)',13)],
  'VERIFICATION_METHOD_CD': [('MOBILE_PHONE','휴대폰 본인확인','Mobile Phone','',1),('SIMPLE_AUTHENTICATION','간편인증','Simple Authentication','',2)],
  'DELIVERY_PLACE_CD': [('DOOR','문 앞','Front Door','',1),('SECURITY_OFFICE','경비실','Security Office','',2),('PARCEL_LOCKER','택배함','Parcel Locker','',3),('IN_PERSON','직접 수령','In Person','',4),('OTHER','기타','Other','배송 요청 사항 필수 (C-60)',5)],
  'SOCIAL_ACCOUNT_EVENT_TYPE_CD': [('LINK','연결','Link','소셜 계정을 회원에 연결 (가입 포함)',1),('UNLINK','연결 해제','Unlink','회원 요청, 탈퇴 확정, 제공자 쪽 해제 통보',2),('TOKEN_REVOKE','제공자 토큰 폐기','Provider Token Revoke','{MBR_LOGIN_ACCOUNT.PROVIDER_REFRESH_TOKEN_ENC}로 제공자 연결 폐기 (C-51)',3),('LOGIN','로그인','Login','실패만 기록',4),('TOKEN_REVOKE_CANCEL','제공자 토큰 폐기 취소','Provider Token Revoke Cancel','폐기 대기 중 같은 소셜 계정으로 재가입해 옛 행을 폐기 없이 지움. 회원 ID는 옛 회원 (C-69)',5)],
@@ -1027,6 +1029,9 @@ CODES = {
 import os as _os
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))  # 3차에서 먼저 여는 2개 (C-402 A)
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'setting.py'), encoding='utf-8').read(), 'setting.py', 'exec'))  # 회원 개인 설정 38칸 (C-326 A)
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'preference.py'), encoding='utf-8').read(), 'preference.py', 'exec'))  # 취향 점수 (C-404 B)
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'tag.py'), encoding='utf-8').read(), 'tag.py', 'exec'))  # 회원 태그 (C-401 A)
 
 CONFIRM = [
  ('이메일 변경 인증 대기값 (시스템 도메인) [닫힘]', '이메일 변경 시 새 주소는 인증이 끝날 때까지 `SYS_VERIFICATION_CODE`에 보관하고, 인증 후 회원 테이블 이메일을 교체한다 (2026-11-22 결정 B). 2026-12-07 C-274 A로 닫았다: 시스템이 인증 대기값 암호문 `PENDING_VALUE_ENC`를 두었다 (시스템 SY-16 A).', '`SYS_VERIFICATION_CODE` (시스템 도메인)'),
