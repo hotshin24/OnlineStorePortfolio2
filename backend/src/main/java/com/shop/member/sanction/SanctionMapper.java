@@ -34,4 +34,9 @@ public interface SanctionMapper {
     long count(@Param("status") String status, @Param("type") String type, @Param("releaseRequested") boolean releaseRequested);
     /** 기간이 지났는데 아직 "적용"인 제재가 있거나, 전체 정지가 유효한데 상태가 정상인 회원. 번호 순 */
     List<Long> findMembersToSync(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("size") int size);
+
+    // ---------------- 매일 검증 (SanctionChecks)
+    List<String> check(@Param("rule") String rule, @Param("now") LocalDateTime now, @Param("lagged") LocalDateTime lagged);
+    /** 승인 없이 건 제한이 있고, 예정한 기간을 모두 더하면 30일을 넘는 회원. 자세한 판정은 SanctionChecks가 한다 */
+    List<Long> findSumCandidates(@Param("limitDays") int limitDays);
 }

@@ -62,13 +62,16 @@ public class MemberWithdrawalBatchService {
     private final com.shop.member.mapper.ConsentMapper consents;
 
     private final com.shop.member.sanction.SanctionService sanctions;
+    private final com.shop.member.sanction.SanctionChecks sanctionChecks;
 
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, MemberGradeMapper grades, StatusHistory history,
                                         NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
                                         DailyChecks checks, MemberAccountService accounts, OrderPiiArchiveService orderArchive, PiiArchive archive,
                                         FieldCipher cipher, com.shop.member.social.SocialLoginService social,
                                         com.shop.member.mapper.DeliveryAddressMapper addresses, com.shop.ai.run.AiMemberSupport ai,
-                                        com.shop.member.mapper.ConsentMapper consents, com.shop.member.sanction.SanctionService sanctions) {
+                                        com.shop.member.mapper.ConsentMapper consents, com.shop.member.sanction.SanctionService sanctions,
+                                        com.shop.member.sanction.SanctionChecks sanctionChecks) {
+        this.sanctionChecks = sanctionChecks;
         this.sanctions = sanctions;
         this.consents = consents;
         this.ai = ai;
@@ -132,7 +135,11 @@ public class MemberWithdrawalBatchService {
                 if (ids.size() < ctx.pageSize()) break;
             }
             // 회원 매일 검증: 탈퇴 회원에게 상세 행이 없음 (C-190 A, 구현 IM-249 A)
-            checks.run(ctx, JOB, "회원 매일 검증", CHECK_RULES, mapper::countCheck, mapper::check, null);
+            // 2차 제재 규칙도 함께 돈다. 알림이 한 번에 나가게 한 묶음으로 부른다 (구현 IM-1501)
+            List<String> rules = java.util.stream.Stream.concat(CHECK_RULES.stream(), com.shop.member.sanction.SanctionChecks.RULES.stream()).toList();
+            checks.run(ctx, JOB, "회원 매일 검증", rules,
+                    r -> CHECK_RULES.contains(r) ? mapper.countCheck(r) : sanctionChecks.count(r),
+                    (r, n) -> CHECK_RULES.contains(r) ? mapper.check(r, n) : sanctionChecks.sample(r, n), null);
         });
     }
 

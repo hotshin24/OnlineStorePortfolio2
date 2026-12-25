@@ -81,6 +81,7 @@ class DailyCheckMonitorTest {
     @Autowired DeliveryDailyCheckService dlvBatch;
     @Autowired InventoryReconService invBatch;
     @Autowired MemberWithdrawalBatchService mbrBatch;
+    @Autowired com.shop.member.sanction.SanctionChecks sanctionChecks;
     @Autowired BatchMonitorService monitor;
 
     static final String JOB_COLS = "LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT, LAST_ALERT_REASON_CD, RESPONSIBLE_ADMIN_USER_ID, USE_YN,"
@@ -123,6 +124,7 @@ class DailyCheckMonitorTest {
     // ---------------------------------------------------------------- 규칙마다 위반 1건 (되돌리는 트랜잭션)
 
     /** 규칙 → 위반 행을 만드는 SQL. 다른 규칙·DB 제약에 걸리지 않게 테스트 데이터 행을 고른다 */
+    static final String SANCTION_COLS = "SANCTION_ID, MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, RELEASE_REQUESTED_BY_ADMIN_USER_ID, RELEASE_REQUESTED_AT, RELEASE_APPROVED_BY_ADMIN_USER_ID, RELEASED_AT, RELEASED_BY_TYPE_CD, RELEASED_BY, RELEASE_REASON_CD, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT";
     static final Map<String, List<String>> CASES = new LinkedHashMap<>();
 
     static {
@@ -181,6 +183,11 @@ class DailyCheckMonitorTest {
         CASES.put("GRADE_STANDARD_APPLY", List.of("UPDATE INV_STOCK_GRADE_STANDARD SET DEFAULTS_APPLIED_AT = NULL, DEFAULTS_APPLIED_STOCK_CNT = NULL WHERE STOCK_GRADE_STANDARD_ID = 4"));   // 적용되지 않은 채 하루 지남 (구현 IM-634 A)
         CASES.put("STOCK_ROW_MISSING", List.of("DELETE FROM INV_STOCK WHERE STOCK_ID = 22"));   // SKU 11 부산 행 (구현 IM-620 A)
         CASES.put("STOCK_LOCATION", List.of("UPDATE INV_STOCK SET WAREHOUSE_LOCATION_ID = 10 WHERE STOCK_ID = 17"));   // 이천 현재고가 부산 로케이션을 가리킴 (창고 WC-10 A)
+        CASES.put("SANCTION_MEMBER_STATUS", List.of("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'SUSPENDED' WHERE MEMBER_ID = 1"));   // 정지 제재 없이 상태만 바꿈
+        CASES.put("SANCTION_SUM_APPROVAL", List.of("INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9001, 1, 'REVIEW', 'ADMIN', 'REVIEW_ABUSE', 'ENDED', '2026-10-21 00:00:00', '2026-10-01 00:00:00', '2026-10-21 00:00:00', 7, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'ADMIN', '7', '2026-10-01 00:00:00')",
+                "INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9002, 1, 'REVIEW', 'ADMIN', 'REVIEW_ABUSE', 'ENDED', '2026-11-10 00:00:00', '2026-10-21 00:00:00', '2026-11-10 00:00:00', 9, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'ADMIN', '9', '2026-10-21 00:00:00')"));   // 20일 + 20일, 담당자는 다름
+        CASES.put("SANCTION_REPLACED_APPROVAL", List.of("INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9001, 1, 'ORDER', 'ADMIN', 'RETURN_ABUSE', 'RELEASED', '2026-11-01 00:00:00', '2026-10-01 00:00:00', NULL, 7, 1, '2026-10-01 00:00:00', 7, '2026-11-01 00:00:00', 1, '2026-11-01 00:00:00', 'ADMIN', '1', 'REPLACED', 1, 'ADMIN', '7', '2026-10-01 00:00:00')"));
+        CASES.put("SANCTION_RELEASE_HIST", List.of("INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9001, 1, 'ORDER', 'ADMIN', 'RETURN_ABUSE', 'ACTIVE', '2026-10-01 00:00:00', '2026-10-01 00:00:00', NULL, 7, 1, '2026-10-01 00:00:00', 7, '2026-11-01 00:00:00', NULL, NULL, NULL, NULL, NULL, 1, 'ADMIN', '7', '2026-10-01 00:00:00')"));
         CASES.put("WITHDRAWN_DETAIL_REMAINS", List.of("INSERT INTO MBR_MEMBER_DETAIL (MEMBER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (5, 'SYSTEM', 'test', NOW(6))"));
     }
 
@@ -191,6 +198,7 @@ class DailyCheckMonitorTest {
         all.putAll(counts(DeliveryDailyCheckService.RULES, dlv::countCheck));
         all.putAll(counts(InventoryReconService.RULES, inv::countCheck));
         all.putAll(counts(MemberWithdrawalBatchService.CHECK_RULES, mbr::countCheck));
+        all.putAll(counts(com.shop.member.sanction.SanctionChecks.RULES, sanctionChecks::count));
         return all;
     }
 

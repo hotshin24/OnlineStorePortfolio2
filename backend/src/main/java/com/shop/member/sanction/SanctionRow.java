@@ -37,4 +37,12 @@ public class SanctionRow extends Audited {
     SanctionRules.Sanction rule() {
         return new SanctionRules.Sanction(SanctionRules.Type.valueOf(restrictionTypeCd), SanctionRules.State.valueOf(sanctionStatusCd), sanctionStartAt, sanctionEndAt);
     }
+
+    /** 관리자가 걸어 실제로 적용된 제한만 합계에 넣는다. 승인받은 것도 막은 시간이라 센다. 자동 결제 제한은 더하지 않는다 (C-316 A) */
+    boolean countsTowardSum() {
+        return "ADMIN".equals(sanctionSourceCd) && !"PENDING".equals(sanctionStatusCd) && !"REJECTED".equals(sanctionStatusCd);
+    }
+
+    /** 실제로 막은 기간. 시작하기 전에 풀었으면 막은 시간이 없다(끝이 시작보다 앞) */
+    SanctionRules.Span span() { return new SanctionRules.Span(sanctionStartAt, releasedAt != null ? releasedAt : sanctionEndAt); }
 }

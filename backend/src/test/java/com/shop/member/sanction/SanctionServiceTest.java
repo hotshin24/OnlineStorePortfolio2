@@ -436,4 +436,101 @@ class SanctionServiceTest {
         assertThat(service.list("ACTIVE", "INQUIRY", false, 1, 10).items()).isNotEmpty().allSatisfy(m -> assertThat(m).containsKey("MEMBER_NO").doesNotContainKey("MEMBER_NM"));
         assertThat(service.list(null, null, false, null, null).totalCnt()).isPositive();
     }
+
+    // ---------------------------------------------------------------- 긴 제한과 되풀이의 승인 (C-316 A, 26번)
+
+    private Result askBy(long adminId, String type, int days, Long previous) {
+        return as(adminId, () -> service.request(memberNo(), new Request(type, "REVIEW_ABUSE", null, LocalDateTime.now().plusDays(days), "운영 정책 위반", null, null, null, previous), adminId));
+    }
+    /** 이미 지난 제한으로 만든다: 며칠 전에 시작해 며칠 동안 막고 끝났다 */
+    private void past(long id, int startedDaysAgo, int days) {
+        jdbc.update("UPDATE MBR_SANCTION SET SANCTION_START_AT = NOW(6) - INTERVAL ? DAY, SANCTION_END_AT = NOW(6) - INTERVAL ? DAY, CREATED_AT = NOW(6) - INTERVAL ? DAY WHERE SANCTION_ID = ?",
+                startedDaysAgo, startedDaysAgo - days, startedDaysAgo, id);
+        service.sync(MEMBER);
+    }
+
+    @Test
+    @DisplayName("합계 30일: 31일을 한 번에 걸면 승인 대기, 30일은 바로. 승인받아 적용한 긴 제한은 혼자 풀 수 있다")
+    void longLimit() {
+        Result r = askBy(ASKER, "REVIEW", 31, null);
+        assertThat(r.statusCd()).isEqualTo("PENDING");
+        guard.require(MEMBER, SanctionRules.Type.REVIEW);
+        fails(ErrorCode.SANCTION_SELF_APPROVAL, () -> as(ASKER, () -> service.approve(r.sanctionId(), 0, ASKER)));
+        as(APPROVER, () -> service.approve(r.sanctionId(), 0, APPROVER));
+        fails(ErrorCode.MEMBER_RESTRICTED, () -> guard.require(MEMBER, SanctionRules.Type.REVIEW));
+        assertThat(as(ASKER, () -> service.release(r.sanctionId(), "RESOLVED_BY_MEMBER", "글을 지움", 1)).statusCd()).isEqualTo("RELEASED");
+        assertThat(askBy(ASKER, "INQUIRY", 30, null).statusCd()).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    @DisplayName("승인 피하기: 끝난 뒤 다시 걸기, 담당자 바꾸기, 연장, 겹쳐 걸기 모두 합계로 잡힌다. 다른 기능과 90일 앞의 것은 더하지 않는다")
+    void sumCannotBeSplit() {
+        Result a = askBy(ASKER, "REVIEW", 20, null);
+        past(a.sanctionId(), 40, 20);
+        assertThat(askBy(ASKER, "INQUIRY", 20, null).statusCd()).as("다른 기능").isEqualTo("ACTIVE");
+        assertThat(askBy(9, "REVIEW", 11, null).statusCd()).as("다른 담당자가 이어 걸기").isEqualTo("PENDING");
+        Result b = askBy(9, "REVIEW", 9, null);
+        assertThat(b.statusCd()).as("20 + 9일").isEqualTo("ACTIVE");
+        assertThat(askBy(ASKER, "REVIEW", 9, null).statusCd()).as("같은 때에 겹치면 더해지지 않는다").isEqualTo("ACTIVE");
+        assertThat(askBy(ASKER, "REVIEW", 15, b.sanctionId()).statusCd()).as("연장").isEqualTo("PENDING");
+        assertThat(row(b.sanctionId()).sanctionStatusCd).as("승인 전에는 이전 제한이 그대로").isEqualTo("ACTIVE");
+        clean();
+        past(askBy(ASKER, "REVIEW", 20, null).sanctionId(), 111, 20);
+        assertThat(askBy(ASKER, "REVIEW", 30, null).statusCd()).as("90일보다 앞에 끝남").isEqualTo("ACTIVE");
+    }
+
+    @Test
+    @DisplayName("일찍 푼 제한은 실제로 막은 만큼만 센다. 반려된 요청과 자동 결제 제한은 세지 않는다")
+    void onlyActuallyBlocked() {
+        Result a = askBy(ASKER, "PAYMENT", 30, null);
+        as(ASKER, () -> service.release(a.sanctionId(), "MISJUDGMENT", "잘못 보았음", 0));
+        assertThat(askBy(ASKER, "PAYMENT", 60, null).statusCd()).isEqualTo("PENDING");
+        SanctionRow p = mapper.findByMember(MEMBER).getFirst();
+        as(APPROVER, () -> service.reject(p.sanctionId, 0));
+        jdbc.update("INSERT INTO MBR_SANCTION (MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT,"
+                + " EVIDENCE_JSON, AUTO_RULE_KEY_VAL, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (?, 'PAYMENT', 'AUTO', 'PAYMENT_FAILURE_REPEATED', 'ENDED', NOW(6),"
+                + " NOW(6) - INTERVAL 20 DAY, NOW(6) - INTERVAL 5 DAY, '{}', 'PAYMENT_FAIL:1:TEST', 0, 'SYSTEM', 'test', NOW(6))", MEMBER);
+        assertThat(askBy(ASKER, "PAYMENT", 29, null).statusCd()).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    @DisplayName("동시성: 두 담당자가 16일씩 함께 걸어도 이어서 막는 시간이 30일을 넘는 쪽은 승인을 기다린다")
+    void sumRace() throws Exception {
+        LocalDateTime later = LocalDateTime.now().plusDays(17);
+        String no = memberNo();
+        assertThat(race(() -> askBy(ASKER, "ORDER", 16, null),
+                () -> as(9, () -> service.request(no, new Request("ORDER", "RETURN_ABUSE", later, later.plusDays(16), "반품 남용", null, null, null, null), 9)))).isEqualTo(2);
+        assertThat(mapper.findByMember(MEMBER).stream().map(r -> r.sanctionStatusCd)).containsExactlyInAnyOrder("ACTIVE", "PENDING");
+    }
+
+    @Test
+    @DisplayName("경계: 끝나는 시각에는 이미 풀려 있고, 그 1마이크로초 앞까지는 막는다")
+    void endIsExclusive() {
+        long id = askBy(ASKER, "ORDER", 3, null).sanctionId();
+        SanctionRow r = row(id);
+        assertThat(mapper.findEffectiveTypes(MEMBER, r.sanctionEndAt.minusNanos(1000))).containsExactly("ORDER");
+        assertThat(mapper.findEffectiveTypes(MEMBER, r.sanctionEndAt)).isEmpty();
+        assertThat(mapper.findEffectiveTypes(MEMBER, r.sanctionStartAt)).containsExactly("ORDER");
+    }
+
+    @Autowired SanctionChecks checks;
+
+    @Test
+    @DisplayName("매일 검증: 서버가 만든 제재는 어느 규칙에도 걸리지 않고, 승인을 건너뛴 합계는 걸린다")
+    void dailyChecks() {
+        Result a = askBy(ASKER, "REVIEW", 20, null);
+        Result b = askBy(ASKER, "REVIEW", 40, a.sanctionId());
+        as(APPROVER, () -> service.approve(b.sanctionId(), 0, APPROVER));
+        Result s1 = ask("ACCOUNT_SUSPENSION", null, null);
+        as(APPROVER, () -> service.approve(s1.sanctionId(), 0, APPROVER));
+        Result s2 = askBy(ASKER, "ORDER", 3, s1.sanctionId());
+        as(APPROVER, () -> service.approve(s2.sanctionId(), 0, APPROVER));
+        Result s3 = ask("ACCOUNT_SUSPENSION", null, null);
+        as(APPROVER, () -> service.approve(s3.sanctionId(), 0, APPROVER));
+        as(ASKER, () -> service.requestRelease(s3.sanctionId(), "APPEAL_ACCEPTED", "이의를 받아들임", 1, ASKER));
+        as(APPROVER, () -> service.approveRelease(s3.sanctionId(), 2, APPROVER));
+        for (String rule : SanctionChecks.RULES) assertThat(checks.sample(rule, 20)).as(rule).isEmpty();
+        jdbc.update("UPDATE MBR_SANCTION SET APPROVED_BY_ADMIN_USER_ID = NULL, APPROVED_AT = NULL WHERE SANCTION_ID = ?", b.sanctionId());
+        assertThat(checks.sample("SANCTION_SUM_APPROVAL", 20)).containsExactly("MBR_SANCTION:" + b.sanctionId());
+    }
 }

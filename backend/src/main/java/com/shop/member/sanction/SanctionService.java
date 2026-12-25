@@ -28,6 +28,7 @@ import java.util.Set;
  * 회원 제재: 걸기, 승인, 반려, 풀기, 이어지는 제재, 기간이 지난 제재 끝내기와 회원 상태 맞추기 (회원 C-314 A, C-315 A, 확정설계_회원.md 2장).
  * <ul>
  *   <li>전체 정지와 무기한 제한은 다른 관리자가 승인해야 적용되고, 바꾸는 것도 승인이 필요하다 (C-315 A, AD-58 고친 A). 나머지는 바로 처리한다.</li>
+ *   <li>기간이 있는 제한도 같은 기능을 최근 90일에 막은 시간과 더해 30일을 넘으면 거는 것에 승인이 필요하다. 푸는 것은 바로 된다 (C-316 A).</li>
  *   <li>기간이나 유형을 바꾸면 새 행을 만들고, 새 행이 적용되는 순간 이전 행을 끝낸다. 이전 행의 해제 일시 = 새 행의 시작 일시라 빈틈도 겹침도 없다.</li>
  *   <li>전체 정지는 회원 상태와 같은 트랜잭션에서 바꾼다. 진행 중인 주문은 그대로 둔다.</li>
  *   <li>잠금은 회원 행 → 그 회원의 제재(번호 순). AI와 자동 규칙은 이 서비스를 부르지 않는다. 자동 결제 제한은 아직 만들지 않았다.</li>
@@ -101,7 +102,7 @@ public class SanctionService {
         s.previousSanctionId = linkTo;
         s.requestedByAdminUserId = adminId;
         // 중대한 제재를 잇는 것은 새 제재가 가벼워도 승인을 받는다. 정지를 하루짜리 제한으로 바꿔 혼자 푸는 것을 막는다 (AD-58 고친 A, 2-16)
-        boolean wait = SanctionRules.needsApproval(type, in.endAt()) || (previous != null && severe(previous));
+        boolean wait = SanctionRules.needsApproval(type, in.endAt()) || (previous != null && severe(previous)) || exceedsSum(s, previous, all);
         s.sanctionStatusCd = wait ? "PENDING" : "ACTIVE";
         if (!wait) replace(s, all, now, now);   // 이전 행을 먼저 끝낸다
         mapper.insert(s);
@@ -297,6 +298,13 @@ public class SanctionService {
             if (!next.sanctionStatusCd.equals("REJECTED")) throw conflict("이 제재를 바꾸는 요청이 이미 있습니다.");
             id = next.sanctionId;
         }
+    }
+
+    /** 회원 행을 잠근 뒤 센다. 누가 걸었는지는 보지 않는다. 바꾸는 이전 제재는 새 제재가 시작하는 때까지만 막은 것으로 센다 (C-316 A) */
+    private static boolean exceedsSum(SanctionRow next, SanctionRow previous, List<SanctionRow> all) {
+        List<SanctionRules.Span> others = all.stream().filter(x -> x.countsTowardSum() && x.restrictionTypeCd.equals(next.restrictionTypeCd))
+                .map(x -> x == previous ? new SanctionRules.Span(x.sanctionStartAt, next.sanctionStartAt) : x.span()).toList();
+        return SanctionRules.exceedsSum(others, next.span());
     }
 
     private static SanctionRow byId(List<SanctionRow> all, Long id) {
