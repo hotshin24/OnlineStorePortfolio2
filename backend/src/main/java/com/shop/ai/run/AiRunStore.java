@@ -5,6 +5,8 @@ import com.shop.ai.agent.AiCatalog;
 import com.shop.ai.agent.AiDefinition;
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.answer.AiAnswerReader;
+import com.shop.ai.answer.MeetingWords;
+import com.shop.ai.answer.MeetingWords.Goods;
 import com.shop.ai.engine.AiCallPermits;
 import com.shop.ai.engine.AiRunLoop;
 import com.shop.ai.engine.AiRunLoop.End;
@@ -217,6 +219,22 @@ class AiRunStore {
         return com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, p != null);
     }
 
+    /** 회의실의 부분에는 모델이 쓴 글이 없다 (회의글-1 A). 여기서 바꿔 저장하므로 카드, 보고서, 음성, 다음 회차, 다시 열기가 모두 서버의 글을 읽는다 */
+    private AiAnswer meetingPart(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
+        if (AiCatalog.phrases(def.code()) != null) return read(def, given, result, rules);   // 고르기만 하는 도우미의 글은 이미 서버의 것이다
+        Map<String, Goods> goods = goods(result.evidence().values().stream().filter(Outcome::ok).flatMap(o -> o.rows().stream()).map(r -> r.get("styleNo")).filter(java.util.Objects::nonNull).map(Object::toString).collect(java.util.stream.Collectors.toSet()));
+        AiAnswer a = AiAnswerReader.readRows(result.answer(), result.evidence(), rules, MeetingWords.text(result.evidence().values(), no -> goods.getOrDefault(no, Goods.UNKNOWN)));
+        return com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, true);
+    }
+
+    /** 품번 → 상품 이름과 세는 말. 품번은 모두 이 사람이 조회한 결과에서 온 것이다 */
+    Map<String, Goods> goods(Collection<String> styleNos) {
+        if (styleNos.isEmpty()) return Map.of();
+        Map<String, Goods> m = new java.util.HashMap<>();
+        for (AiRows.StyleUnit s : mapper.findStyleUnits(styleNos)) m.put(s.styleNo, new Goods(s.styleNm, MeetingWords.unit(s.largeCategoryCd)));
+        return m;
+    }
+
     private static String cut(String s, int max) { return s == null || s.length() <= max ? s : s.substring(0, max); }
 
     /** 끝 상태로 바꾸고 비용을 확정한다. 이미 닫힌 실행이면 늦게 온 결과를 버린다 */
@@ -316,7 +334,7 @@ class AiRunStore {
     /** 자식의 답을 검사해 답과 근거를 저장한다. 쓸 수 없는 답이면 null이고 자식은 실패로 남는다 */
     AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result) {
         AiAnswer a = result.end() != End.SUCCEEDED ? null
-                : com.shop.ai.answer.Executions.part(read(def, given, result, new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true)), result.evidence());
+                : com.shop.ai.answer.Executions.part(meetingPart(def, given, result, new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true).forMeeting()), result.evidence());
         boolean saved = endChild(runId, a != null ? result.missed().isEmpty() && !result.evidence().isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED : result.end() == End.CANCELED ? End.CANCELED : End.FAILED, a != null || result.end() == End.CANCELED ? null : result.end() == End.SUCCEEDED ? Failure.BAD_REPLY : result.failure(), a, () -> { if (a != null) saveEvidence(runId, result); });
         return saved ? a : null;
     }

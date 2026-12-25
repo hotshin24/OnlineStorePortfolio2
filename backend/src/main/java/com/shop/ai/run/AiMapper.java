@@ -4,6 +4,7 @@ import com.shop.ai.run.AiRows.Conversation;
 import com.shop.ai.run.AiRows.ModelCall;
 import com.shop.ai.run.AiRows.Run;
 import com.shop.ai.run.AiRows.Spent;
+import com.shop.ai.run.AiRows.StyleUnit;
 import com.shop.ai.run.AiRows.ToolCall;
 import com.shop.ai.run.AiRows.Version;
 import org.apache.ibatis.annotations.Mapper;
@@ -83,6 +84,9 @@ public interface AiMapper {
 
     /** 화면에 보일 자식: 도우미, 상태, 질문, 답, 시각, 그 자식의 모델 호출이 쓴 토큰과 비용(actualCostAmt) */
     List<Run> findChildViews(@Param("parentId") long parentId);
+
+    /** 상품 이름과 대분류: 회의실의 글에서 세는 말을 고르는 데 쓴다 */
+    List<StyleUnit> findStyleUnits(@Param("styleNos") java.util.Collection<String> styleNos);
 
     /** 자식마다의 도구 호출: 번호 순. 무엇을 조회했는지 정하는 데 쓴다 (AiReading) */
     List<ToolCall> findChildCalls(@Param("parentId") long parentId);

@@ -52,8 +52,11 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
     }
 
     /** @param rowPaths 줄마다 그 건의 상세 화면 주소 (AI-123). 서버가 번호로 만든다. 열 화면이 없는 줄은 null이고, 하나도 없으면 칸을 두지 않는다 */
-    public record Table(String title, List<String> columns, List<List<String>> rows, @JsonInclude(JsonInclude.Include.NON_NULL) List<String> rowPaths) {
-        public Table(String title, List<String> columns, List<List<String>> rows) { this(title, columns, rows, null); }
+    public record Table(String title, List<String> columns, List<List<String>> rows, @JsonInclude(JsonInclude.Include.NON_NULL) List<String> rowPaths, @JsonInclude(JsonInclude.Include.NON_NULL) String note) {
+        public Table(String title, List<String> columns, List<List<String>> rows) { this(title, columns, rows, null, null); }
+
+        /** note = "조회 20건 중 5건 표시". 조회한 것을 다 보이면 null */
+        public Table(String title, List<String> columns, List<List<String>> rows, List<String> rowPaths) { this(title, columns, rows, rowPaths, null); }
     }
 
     /** 고객 사진에서 AI가 읽은 옷의 생김새 (이미지 검색). 종류와 컬러로만 찾고, 핏과 무늬는 화면에 보이기만 한다 */
@@ -77,10 +80,11 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
      * @param conflicts   판단이 갈리는 상품
      * @param notCompared 자료가 모자라 견주지 못한 것과 까닭. 비었다고 갈등이 없다는 뜻이 아니다
      * @param basis       부분마다 무엇을 기준으로 읽었는지
+     * @param compared    견줄 자료가 두 가지 이상 있어 교차 분석을 했는가. 거짓이면 "갈린 판단이 없다"고 할 수 없다
      * @param order       결과를 낸 도우미의 코드, 보일 차례 (AI-142 B)
      */
-    public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, @JsonInclude(JsonInclude.Include.NON_NULL) AskedPeriod asked, @JsonInclude(JsonInclude.Include.NON_NULL) SystemCheck systemCheck) {
-        public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order) { this(conflicts, notCompared, basis, order, null, null); }
+    public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, @JsonInclude(JsonInclude.Include.NON_NULL) AskedPeriod asked, @JsonInclude(JsonInclude.Include.NON_NULL) SystemCheck systemCheck, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean compared) {
+        public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order) { this(conflicts, notCompared, basis, order, null, null, null); }
     }
 
     /** 질문에 적힌 기간. 서버가 질문의 글에서 읽는다. matched = 기간으로 집계한 조회가 모두 이 기간인가, 집계한 조회가 없으면 null */
@@ -95,9 +99,25 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
      */
     public record SystemCheck(boolean finished, int jobCnt, int doneCnt, long violatedCnt, long unverifiedCnt, String readAt) {}
 
-    public record Conflict(String styleNo, String pair, List<Side> sides) {}
+    /** @param styleNm 상품 이름 @param unit 세는 말: 옷은 장, 신발은 켤레, 그 밖은 개 */
+    public record Conflict(String styleNo, String pair, List<Side> sides, @JsonInclude(JsonInclude.Include.NON_NULL) String styleNm, @JsonInclude(JsonInclude.Include.NON_NULL) String unit) {
+        public Conflict(String styleNo, String pair, List<Side> sides) { this(styleNo, pair, sides, null, null); }
+    }
 
-    public record Side(String agent, String fact) {}
+    /** @param stock 재고의 짝에만. 옵션 하나의 수가 상품 전체의 수로 읽히지 않게 둘을 따로 준다 */
+    public record Side(String agent, String fact, @JsonInclude(JsonInclude.Include.NON_NULL) Stock stock) {
+        public Side(String agent, String fact) { this(agent, fact, null); }
+    }
+
+    /**
+     * 모든 창고를 더한 주문 가능 재고.
+     * @param options  적은 옵션(색상과 사이즈)마다의 수, 적은 것부터
+     * @param totalQty 상품의 모든 옵션을 더한 수
+     * @param optionCnt 상품의 옵션 수
+     */
+    public record Stock(List<Option> options, long totalQty, int optionCnt, String readAt) {}
+
+    public record Option(String color, String size, long qty) {}
 
     public record Basis(String agent, String what, String period, String scope, String readAt, boolean whole) {}
 

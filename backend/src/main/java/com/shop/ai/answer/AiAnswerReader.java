@@ -78,14 +78,47 @@ public class AiAnswerReader {
      * @param photoSent  이번 말에 사진이 있었는가. 없으면 사진에서 읽었다는 것을 받지 않는다
      * @param voice      음성 쇼핑이면 한국어로 안내하고 화면 동작을 받는다
      */
-    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent) {
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent, boolean meeting) {
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, false); }
+
+        /** 회의실의 부분: 모델의 글을 쓰지 않고 서버가 쓴다 (회의글-1 A) */
+        public Rules forMeeting() { return new Rules(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, true); }
+
         public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) { this(menus, labels, draftFields, toolNames, forAdmin, false); }
 
-        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general) { this(menus, labels, draftFields, toolNames, forAdmin, general, false, false, false); }
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general) { this(menus, labels, draftFields, toolNames, forAdmin, general, false, false, false, false); }
 
-        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, false, voice, photo, photoSent); }
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, false, voice, photo, photoSent, false); }
 
         String say(String korean, String english) { return forAdmin || voice ? korean : english; }
+    }
+
+    /**
+     * 회의실의 부분 하나 (회의글-1 A). 모델의 답에서 읽는 것은 표로 고른 줄과 칸, 화면의 코드뿐이다. 설명, 확인할 점, 표의 제목은 읽지도 저장하지도 않는다.
+     * @param text 서버가 조회한 전체로 쓴 글
+     * @return 답이 정해 둔 모양이 아니면 null
+     */
+    public static AiAnswer readRows(String raw, Map<String, Outcome> evidence, Rules rules, String text) {
+        JsonNode a;
+        try {
+            a = JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
+        } catch (JacksonException e) {
+            return null;
+        }
+        if (!wellFormed(a)) return null;
+        Allowed ok = new Allowed("", evidence.values(), false);
+        List<Table> tables = new ArrayList<>();
+        Set<String> used = new HashSet<>();
+        List<String> missing = new ArrayList<>();
+        for (JsonNode t : a.path("tables")) {
+            Table x = table(t, evidence, rules, ok);
+            if (x == null) continue;
+            tables.add(x);
+            used.add(t.path("ref").asString());
+        }
+        if (tables.size() < a.path("tables").size()) missing.add("표 일부");
+        List<Source> sources = evidence.entrySet().stream().filter(e -> e.getValue().ok()).map(e -> new Source(rules.toolNames().getOrDefault(e.getValue().tool(), e.getValue().tool()), null, e.getValue().asOf() == null ? null : e.getValue().asOf().toString())).distinct().toList();
+        return new AiAnswer(text, tables, links(a, rules), List.of(), List.of(), List.of(), sources, missing);
     }
 
     /** @param given 질문과 화면이 준 값. 여기 든 숫자는 답에 다시 써도 된다 */
@@ -284,7 +317,7 @@ public class AiAnswerReader {
             Table x = table(t, evidence, rules, ok);
             if (x == null) continue;
             String ref = t.path("ref").asString(), tool = evidence.get(ref).tool();
-            tables.add(new Table(rules.toolNames().getOrDefault(tool, tool), x.columns(), x.rows(), x.rowPaths()));
+            tables.add(new Table(rules.toolNames().getOrDefault(tool, tool), x.columns(), x.rows(), x.rowPaths(), x.note()));
             used.add(ref);
         }
         List<Source> sources = new ArrayList<>();
@@ -470,8 +503,10 @@ public class AiAnswerReader {
             paths.add(rules.forAdmin() ? AiScreen.rowPath(o.tool(), r, rules.menus()) : null);
         }
         ok.numbers.add(BigDecimal.valueOf(rows.size()));   // "2건"처럼 고른 줄 수
+        String note = rules.forAdmin() && o.totalCnt() > rows.size() ? "조회 " + String.format("%,d", o.totalCnt()) + "건 중 " + rows.size() + "건 표시" : null;
+        if (rules.meeting()) return new Table(rules.toolNames().getOrDefault(o.tool(), o.tool()), cols.stream().map(c -> rules.labels().getOrDefault(c, c)).toList(), rows, paths.stream().allMatch(java.util.Objects::isNull) ? null : paths, note);
         String title = rules.forAdmin() ? Periods.honest(t.path("title").asString("").strip(), evidence.values()) : t.path("title").asString("").strip();
-        return new Table(ok.text(title) && !Completion.unsupported(title, evidence.values(), rules.labels()) ? title : "", cols.stream().map(c -> rules.labels().getOrDefault(c, c)).toList(), rows, paths.stream().allMatch(java.util.Objects::isNull) ? null : paths);
+        return new Table(ok.text(title) && !Completion.unsupported(title, evidence.values(), rules.labels()) ? title : "", cols.stream().map(c -> rules.labels().getOrDefault(c, c)).toList(), rows, paths.stream().allMatch(java.util.Objects::isNull) ? null : paths, note);
     }
 
     private static String screen(String code) {

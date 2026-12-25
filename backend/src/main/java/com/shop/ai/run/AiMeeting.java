@@ -4,6 +4,7 @@ import com.shop.ai.agent.AiCatalog;
 import com.shop.ai.agent.AiDefinition;
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.answer.AiAnswer.Table;
+import com.shop.ai.answer.MeetingWords.Goods;
 import com.shop.ai.engine.AiRejectedException;
 import com.shop.ai.engine.AiRunAllowance;
 import com.shop.ai.engine.AiRunAllowance.Keep;
@@ -52,6 +53,9 @@ class AiMeeting {
 
     /** 부를 수 있는 도우미. 총괄이 다른 이름을 적으면 버린다 */
     static final List<String> MEMBERS = List.of("SALES_ANALYST", "OPERATIONS_ASSISTANT", "PRICE_REVIEW", "DAILY_CHECK_EXPLAINER");
+
+    /** 화면과 기록에 남기는 배정. 총괄이 쓴 질문은 그 도우미를 부를 때만 쓰고 저장하지 않는다 (회의글-1 A) */
+    static final Map<String, String> ASSIGNED = Map.of("SALES_ANALYST", "매출과 상품 판매 순위 조회", "OPERATIONS_ASSISTANT", "주문, 출고, 재고의 현황 조회", "PRICE_REVIEW", "결재를 기다리는 가격 변경 요청 조회", "DAILY_CHECK_EXPLAINER", "매일 검증과 배치 실행 결과 조회");
 
     /** 자식 하나가 모델을 부르는 수. 보통 자료를 읽고(1) 답한다(1). 1(나누기) + 2 × 4 + 1(모으기) = 10이고 상한은 재시도를 더해 모두 12 (AI-102 A) */
     private static final int CHILD_CALLS = 3, QUESTION = 1_000;
@@ -151,7 +155,7 @@ class AiMeeting {
                         : version == null || !t.def().model().equals(def.model()) || !t.def().vendor().equals(def.vendor()) ? Skip.NOT_AVAILABLE : null;
                 // 몫은 시작할 수 있는 부분만 쓴다: 앞의 볼 수 없는 부분 때문에 볼 수 있는 부분이 빠지지 않게
                 if (skip == null && parts.size() >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
-                else if (skip == null) parts.add(new Part(t, store.insertChild(runId, ++sn, version, t.question(), null), null, null, false));
+                else if (skip == null) parts.add(new Part(t, store.insertChild(runId, ++sn, version, ASSIGNED.get(t.def().code()), null), null, null, false));
                 else {
                     missing.add(t.def().name() + skip.told);
                     store.insertSkipped(runId, ++sn, versions.registered(t.def()), skip.name());
@@ -187,7 +191,8 @@ class AiMeeting {
         List<String> notCompared = new ArrayList<>(MeetingConflicts.notCompared(seen));
         notCompared.addAll(skipped);
         AiAnswer.AskedPeriod asked = asked(prompt, good, missing);
-        AiAnswer.Meeting found = new AiAnswer.Meeting(MeetingConflicts.find(seen, lowStock.getAsInt()), List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check);
+        Map<String, Goods> goods = store.goods(MeetingConflicts.toCheck(seen));
+        AiAnswer.Meeting found = new AiAnswer.Meeting(MeetingConflicts.find(seen, lowStock.getAsInt(), no -> goods.getOrDefault(no, Goods.UNKNOWN)), List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check, MeetingConflicts.compared(seen));
         good.forEach(p -> p.answer().missingParts().forEach(m -> missing.add(p.task().def().name() + ": " + m)));
         Order order = Order.NONE;
         if (good.size() > 1 || found.conflicts().size() > 1) {
@@ -398,11 +403,11 @@ class AiMeeting {
     private static AiAnswer report(List<Part> good, Order order, List<String> missing, AiAnswer.Meeting found) {
         List<Part> parts = arrange(good.stream().map(p -> p.task().def().code()).toList(), order.agents).stream().map(c -> good.stream().filter(p -> p.task().def().code().equals(c)).findFirst().orElseThrow()).toList();
         List<Integer> nos = java.util.stream.IntStream.range(0, found.conflicts().size()).boxed().toList();
-        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck());
+        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared());
         String text = String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다. "
-                + (meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다." : "판단이 갈린 상품이 " + meeting.conflicts().stream().map(AiAnswer.Conflict::styleNo).distinct().count() + "개 있습니다.")
+                + (!Boolean.TRUE.equals(meeting.compared()) ? "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다." : meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다." : "판단이 갈린 상품이 " + meeting.conflicts().stream().map(AiAnswer.Conflict::styleNo).distinct().count() + "개 있습니다.")
                 + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.") + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
-        List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows(), t.rowPaths()))).toList();
+        List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows(), t.rowPaths(), t.note()))).toList();
         return new AiAnswer(text, tables, parts.stream().flatMap(p -> p.answer().links().stream()).distinct().toList(), parts.stream().flatMap(p -> p.answer().checkPoints().stream().map(c -> p.task().def().name() + ": " + c)).toList(), List.of(), List.of(),
                 parts.stream().flatMap(p -> p.answer().sources().stream()).filter(Objects::nonNull).distinct().toList(), missing.stream().distinct().toList(), null, null, meeting)
                 .withExecution(com.shop.ai.answer.Executions.merge(parts.stream().map(p -> p.answer().execution()).toList(), missing));

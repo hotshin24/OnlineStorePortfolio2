@@ -90,6 +90,11 @@ class MeetingConflictsTest {
         assertThat(MeetingConflicts.find(List.of(price(A, "결재 대기"), two), 5)).singleElement().satisfies(c -> {
             assertThat(c.styleNo()).isEqualTo(A);
             assertThat(c.sides()).extracting(Side::fact).containsExactly("가격 변경 요청 PCR-20261220-001, 최대 할인율 60.0%, 결재 대기", "재고 Black / M 3장");
+            assertThat(c.sides().getLast().stock()).as("옵션 하나의 수와 상품 전체의 수를 따로 준다").satisfies(s -> {
+                assertThat(s.options()).containsExactly(new com.shop.ai.answer.AiAnswer.Option("Black", "M", 3));
+                assertThat(s.totalQty()).isEqualTo(66);
+                assertThat(s.optionCnt()).isEqualTo(2);
+            });
         });
     }
 }

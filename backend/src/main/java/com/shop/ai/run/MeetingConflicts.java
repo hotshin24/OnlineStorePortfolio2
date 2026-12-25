@@ -1,7 +1,10 @@
 package com.shop.ai.run;
 
 import com.shop.ai.answer.AiAnswer.Conflict;
+import com.shop.ai.answer.AiAnswer.Option;
 import com.shop.ai.answer.AiAnswer.Side;
+import com.shop.ai.answer.AiAnswer.Stock;
+import com.shop.ai.answer.MeetingWords.Goods;
 import com.shop.ai.tool.AiToolGate.Outcome;
 
 import java.time.LocalDateTime;
@@ -17,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -100,7 +104,10 @@ final class MeetingConflicts {
     }
 
     /** @param lowStock 이 수량 이하면 재고가 적다. 고객 화면의 "남은 수량" 기준과 같은 정책값 */
-    static List<Conflict> find(List<Seen> seen, int lowStock) {
+    static List<Conflict> find(List<Seen> seen, int lowStock) { return find(seen, lowStock, no -> new Goods(null, "장")); }
+
+    /** @param goods 품번 → 상품 이름과 세는 말. 사실의 글은 화면이 읽는 모양이라 세는 말을 "장"으로 두고, 바른 말은 unit으로 준다 */
+    static List<Conflict> find(List<Seen> seen, int lowStock, Function<String, Goods> goods) {
         Map<String, Side> discount = new TreeMap<>(), sells = new TreeMap<>(), low = lowStock(seen, lowStock);
         requests(seen).forEach((no, l) -> discount.put(no, new Side(l.getFirst().agent(), l.stream().map(Request::fact).distinct().collect(Collectors.joining(" / ")))));
         ranks(seen).forEach((no, l) -> {
@@ -114,7 +121,16 @@ final class MeetingConflicts {
         });
         sells.forEach((no, s) -> add(found, no, Pair.SELLS_WELL_LOW_STOCK, s, low.get(no)));
         found.sort(Comparator.comparing(Conflict::styleNo));   // 같은 품번끼리. 짝의 차례는 그대로
-        return List.copyOf(found);
+        return found.stream().map(c -> new Conflict(c.styleNo(), c.pair(), c.sides(), goods.apply(c.styleNo()).name(), goods.apply(c.styleNo()).unit())).toList();
+    }
+
+    /** 견줄 자료가 두 가지 이상 있는가: 결재를 기다리는 요청의 목록, 상품의 판매 순위, 다 읽은 재고. 하나뿐이면 갈린 것이 없다고도 할 수 없다 */
+    static boolean compared(List<Seen> seen) {
+        int n = 0;
+        if (!of(seen, "price_requests").isEmpty() || !of(seen, "price_request").isEmpty()) n++;
+        if (of(seen, "product_stat").stream().anyMatch(s -> s.rows().stream().anyMatch(r -> r.get("styleNo") != null))) n++;
+        if (of(seen, "stock_search").stream().anyMatch(Seen::complete)) n++;
+        return n > 1;
     }
 
     private static List<Seen> of(List<Seen> seen, String tool) { return seen.stream().filter(s -> s.tool().equals(tool)).toList(); }
@@ -182,14 +198,23 @@ final class MeetingConflicts {
             });
         }
         Map<String, List<String>> few = new LinkedHashMap<>();
+        Map<String, List<Option>> options = new LinkedHashMap<>();
         reads.forEach((k, at) -> {
             if (at.values().stream().noneMatch(v -> v <= lowStock)) return;
             boolean same = at.values().stream().distinct().count() == 1;
+            options.computeIfAbsent(k.styleNo(), x -> new ArrayList<>()).add(new Option(k.color(), k.size(), ((TreeMap<String, Long>) at).lastEntry().getValue()));
             few.computeIfAbsent(k.styleNo(), x -> new ArrayList<>()).add(k.name() + " " + (same ? at.values().iterator().next() + "장"
                     : at.entrySet().stream().map(e -> e.getValue() + "장(" + e.getKey() + ")").collect(Collectors.joining(", ")) + " 조회마다 다름"));
         });
         Map<String, Side> out = new LinkedHashMap<>();
-        few.forEach((no, l) -> out.put(no, new Side(agents.get(no), "재고 " + String.join(", ", l.subList(0, Math.min(3, l.size()))) + (l.size() > 3 ? " 외 " + (l.size() - 3) + "개" : ""))));
+        few.forEach((no, l) -> {
+            Seen last = of(seen, "stock_search").stream().filter(s -> s.complete() && s.rows().stream().anyMatch(r -> no.equals(r.get("styleNo")))).reduce((a, b) -> a.at() != null && b.at() != null && a.at().isAfter(b.at()) ? a : b).orElseThrow();
+            List<Map<String, Object>> mine = last.rows().stream().filter(r -> no.equals(r.get("styleNo"))).toList();
+            boolean known = mine.stream().allMatch(r -> r.get("orderableQty") != null);   // 읽지 못한 수량이 있으면 전체를 말하지 않는다
+            long all = mine.stream().mapToLong(r -> num(r.get("orderableQty"))).sum();
+            Stock stock = !known ? null : new Stock(options.get(no).stream().sorted(Comparator.comparingLong(Option::qty)).toList(), all, (int) mine.stream().map(r -> r.get("color") + "/" + r.get("size")).distinct().count(), last.at() == null ? null : last.at().toString());
+            out.put(no, new Side(agents.get(no), "재고 " + String.join(", ", l.subList(0, Math.min(3, l.size()))) + (l.size() > 3 ? " 외 " + (l.size() - 3) + "개" : ""), stock));
+        });
         return out;
     }
 
