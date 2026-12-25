@@ -2,6 +2,9 @@ package com.shop.settlement;
 
 import com.shop.settlement.RevenueMapper.SettlementMonth;
 import com.shop.settlement.RevenueRows.*;
+import com.shop.payment.pg.PgClient;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +36,17 @@ import java.util.stream.Collectors;
 public class RevenueService {
 
     private static final DateTimeFormatter YM = DateTimeFormatter.ofPattern("yyyyMM");
+
+    private boolean includeFake;
+
+    @Autowired
+    void configurePayments(@Value("${shop.settlement.include-fake:false}") boolean enabled,
+                           @Value("${shop.environment:}") String environment, List<PgClient> clients) {
+        if (enabled && (!"test".equals(environment) || clients.isEmpty()
+                || clients.stream().anyMatch(c -> !"FAKE".equals(c.environmentCode()))))
+            throw new IllegalStateException("가짜 결제를 넣는 정산은 가짜 결제사만 연결한 시험 환경에서만 가능합니다.");
+        includeFake = enabled;
+    }
 
     private final RevenueMapper mapper;
     private final SettlementRules rules;
@@ -79,7 +93,7 @@ public class RevenueService {
     @Transactional
     public int recognize(long orderId, YearMonth first, Consumer<String> notice) {
         Order o = mapper.findOrder(orderId);
-        if (o == null || !countable(o)) return 0;
+        if (o == null || !countable(o, notice)) return 0;
         Map<Long, Item> items = mapper.findItems(orderId).stream().collect(Collectors.toMap(i -> i.orderItemId, i -> i));
         Book book = new Book(o, mapper.findLines(orderId), items, notice);
         LocalDateTime start = first.atDay(1).atStartOfDay();
@@ -105,7 +119,11 @@ public class RevenueService {
         List<Event> all = new ArrayList<>(mapper.findEvents(orderId));
         Map<Long, Integer> known = new HashMap<>();   // 처음 줄의 수량. 정정은 기록만 고치므로 주문의 반품 수량은 처음 줄과 맞는다
         for (ReturnDetail d : mapper.findReturns(orderId)) {
-            book.chains.computeIfAbsent(d.processKeyVal, k -> new ArrayList<>()).add(d);
+            if (d.invalidSource) throw new UnclearException("환불 요청이나 신청 상품이 맞지 않음: 반품 상세 " + d.returnDetailId);
+            List<ReturnDetail> chain = book.chains.computeIfAbsent(d.processKeyVal, k -> new ArrayList<>());
+            if (d.correctionSn != chain.size() || !chain.isEmpty() && chain.getFirst().orderItemId != d.orderItemId)
+                throw new UnclearException("반품 상세의 순번이나 주문 상품이 맞지 않음: " + d.returnDetailId);
+            chain.add(d);
             if (d.correctionSn == 0 && d.claimItemId != null) known.merge(d.orderItemId, d.qty, Integer::sum);
             LocalDateTime at = d.correctionSn == 0 && rules.returnOnRefund() ? d.refundedAt : d.confirmedAt;
             if (at == null) continue;   // 환불한 날에 빼기로 했고 아직 환불 전
@@ -119,17 +137,22 @@ public class RevenueService {
             e.detail = d;
             all.add(e);
         }
-        for (Item i : items.values()) if (i.returnedQty > known.getOrDefault(i.orderItemId, 0) && book.lastRecognition(i.orderItemId) != null)
+        for (Item i : items.values()) if (i.returnedQty > known.getOrDefault(i.orderItemId, 0) && (book.lastRecognition(i.orderItemId) != null
+                || all.stream().anyMatch(e -> e.orderItemId == i.orderItemId && "DELIVERED".equals(e.kind)
+                    && (!e.occurredAt.isBefore(start) || !e.recordedAt.isBefore(start)))))
             throw new UnclearException("금액 상세가 없는 반품이 있음: 주문 상품 " + i.orderItemId + " " + i.returnedQty + "/" + known.getOrDefault(i.orderItemId, 0));
         all.sort(Comparator.comparing((Event e) -> e.recordedAt).thenComparing(e -> e.sourceId));
         return all;
     }
 
-    /**
-     * 정산에 넣을 주문인가. 가짜 결제사의 거래는 넣지 않는다 (WC-459 B). 매출 원장에 들어가는 모든 줄이 여기를 지난다.
-     * 결제 표에 그것을 확실히 가르는 칸이 아직 없어 지금은 거르지 못한다. 그 칸이 정해질 때까지 배치를 켜지 않는다
-     */
-    static boolean countable(Order o) { return true; }
+    /** 계정 종류와 관계없이 승인 당시의 연결만 본다 (WC-462 A). */
+    boolean countable(Order o, Consumer<String> notice) {
+        if ("LIVE".equals(o.pgEnvironmentCd) || includeFake && "FAKE".equals(o.pgEnvironmentCd)) return true;
+        if (!"FAKE".equals(o.pgEnvironmentCd) && !"PG_TEST".equals(o.pgEnvironmentCd))
+            throw new UnclearException("승인 결제 구분이 없거나 섞인 주문 " + o.orderId);
+        notice.accept("정산 제외 " + o.pgEnvironmentCd + " 주문 " + o.orderId + " 결제 " + o.paymentCount + "건 " + o.approvedAmt + "원");
+        return false;
+    }
 
     private void delivered(Book b, Item it, Event e) {
         String key = "RECOGNIZE:" + e.sourceId;
@@ -222,8 +245,8 @@ public class RevenueService {
     /** 장부를 열기 전에 판 상품. 없던 매출 줄을 지어내지 않고 이행 조정으로 따로 적는다 (WC-461 A). 단가는 처음 값에서 월 준비가 채운다 */
     private void preOpeningReturned(Book b, Item it, Event e) {
         ReturnDetail d = e.detail;
-        if (d.claimItemId == null) throw new UnclearException("장부를 열기 전에 배송 완료된 상품의 미수령 환불: 주문 상품 " + it.orderItemId);
-        Line l = preOpening(b, it, e, "PRE_OPENING_RETURN:" + d.returnDetailId, d.qty);
+        String prefix = d.claimItemId == null ? "PRE_OPENING_RETURN:MISSING:" : "PRE_OPENING_RETURN:";
+        Line l = preOpening(b, it, e, prefix + d.returnDetailId, d.qty);
         l.claimItemId = d.claimItemId;
         l.refundRequestId = d.refundRequestId;
         fill(l, it, minus(it, d, null), -d.qty);
@@ -406,7 +429,7 @@ public class RevenueService {
         /** 그 반품의 처음 상세로 넣은 상품 줄 */
         Line root(ReturnDetail d) {
             long first = chains.get(d.processKeyVal).getFirst().returnDetailId;
-            return lines.stream().filter(l -> l.ledgerKeyVal.equals("RETURN:" + first) || l.ledgerKeyVal.equals("PRE_OPENING_RETURN:" + first) || l.ledgerKeyVal.equals("MISSING_REFUND:" + first)).findFirst().orElse(null);
+            return lines.stream().filter(l -> l.ledgerKeyVal.equals("RETURN:" + first) || l.ledgerKeyVal.equals("PRE_OPENING_RETURN:" + first) || l.ledgerKeyVal.equals("PRE_OPENING_RETURN:MISSING:" + first) || l.ledgerKeyVal.equals("MISSING_REFUND:" + first)).findFirst().orElse(null);
         }
 
         /** 그 배송비 줄에서 돌려주거나 고치고 남은 금액 */

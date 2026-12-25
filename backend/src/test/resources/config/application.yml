@@ -5,6 +5,7 @@ spring:
     locations: classpath:db/migration
 shop:
   settlement:
+    include-fake: true
     temporary-policy-enabled: true   # 회계 검토 전 기준으로 전기 자료를 만들어도 되는 곳 (WC-473 A)
   pickup:
     create-enabled: true

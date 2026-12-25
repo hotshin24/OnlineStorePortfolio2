@@ -34,6 +34,7 @@ class RevenueReturnsTest {
 
     RevenueReturnsTest() {
         order.orderId = 7;
+        order.pgEnvironmentCd = "LIVE";
         order.orderNo = "20270101-AAAAAA";
         order.salesChannelCd = "PC";
     }
@@ -54,6 +55,40 @@ class RevenueReturnsTest {
 
     int run() { return run(false); }
 
+    @Test
+    @DisplayName("실제 정산은 승인한 결제의 연결만 본다. 가짜와 시험 상점은 빼고 구분이 섞이거나 없으면 알린다")
+    void paymentEnvironment() {
+        event("DELIVERED", 1, item(8, 10000, 0, 0, 1), DAY);
+        order.paymentCount = 1;
+        order.approvedAmt = 10000;
+        for (String code : List.of("FAKE", "PG_TEST")) {
+            order.pgEnvironmentCd = code;
+            assertThat(run()).isZero();
+        }
+        assertThat(notices).hasSize(2).allMatch(n -> n.contains("1건 10000원"));
+        order.pgEnvironmentCd = "MIXED";
+        assertThatThrownBy(this::run).hasMessageContaining("승인 결제 구분");
+        order.pgEnvironmentCd = null;
+        assertThatThrownBy(this::run).hasMessageContaining("승인 결제 구분");
+        order.pgEnvironmentCd = "LIVE";
+        assertThat(run()).isOne();
+        assertThat(run()).isZero();
+    }
+
+    @Test
+    @DisplayName("개장 전에 배송한 상품의 미수령 환불은 신청 상품 없이 이행 조정으로 한 번만 적는다")
+    void missingBeforeOpening() {
+        Item i = item(8, 10000, 0, 0, 1);
+        event("DELIVERED", 1, i, DAY.minusMonths(1));
+        ReturnDetail d = back(i, 1, DAY);
+        d.claimItemId = null;
+        d.processKeyVal = "MISSING_REFUND:1:1:1";
+        i.returnedQty = 0;
+        assertThat(run()).isOne();
+        assertThat(run()).isZero();
+        assertThat(rows(0)).containsExactly("PRE_OPENING_RETURN:MISSING:1 -1 -10000");
+    }
+
     int insert(Line l) {
         assertThat(ledger).as("키가 겹침").noneMatch(x -> x.ledgerKeyVal.equals(l.ledgerKeyVal));
         assertThat(l.netRevenueAmt).as(l.ledgerKeyVal).isEqualTo(l.grossSalesAmt - l.discountAmt - l.pointUsedAmt);
@@ -64,7 +99,7 @@ class RevenueReturnsTest {
             assertThat(List.of(l.grossSalesAmt, l.pointUsedAmt, l.netRevenueAmt, l.vatAmt)).as(l.ledgerKeyVal).allMatch(v -> v <= 0);
             assertThat(l.discountAmt).isLessThanOrEqualTo("RECOGNITION_REVERSAL".equals(l.revenueEventCd) ? 0 : 1000);   // 끝수가 음수면 할인 칸이 몇 원 양수가 된다. DB의 CHECK는 아직 0이다 (10번에 알림)
         }
-        if ("PRE_OPENING_RETURN".equals(l.revenueEventCd)) assertThat(l.originalRevenueLedgerId == null && l.orderItemStatusHistId != null && (l.refundRequestId == null || l.claimItemId != null)).isTrue();
+        if ("PRE_OPENING_RETURN".equals(l.revenueEventCd)) assertThat(l.originalRevenueLedgerId == null && l.orderItemStatusHistId != null && (l.refundRequestId == null || l.claimItemId != null || l.ledgerKeyVal.startsWith("PRE_OPENING_RETURN:MISSING:"))).isTrue();
         if (List.of("RETURN", "CORRECTION").contains(l.revenueEventCd)) assertThat(l.originalRevenueLedgerId).isNotNull();
         if (List.of("DELIVERY_FEE", "CLAIM_FEE").contains(l.revenueEventCd) && l.netRevenueAmt < 0) assertThat(l.originalRevenueLedgerId).isNotNull();
         l.revenueLedgerId = 100L + ledger.size();

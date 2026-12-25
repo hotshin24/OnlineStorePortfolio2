@@ -21,6 +21,8 @@ public final class RevenueRows {
     }
 
     public static class Order {
+        public String pgEnvironmentCd;
+        public long paymentCount, approvedAmt;
         public long orderId, baseDeliveryFeeAmt, remoteAreaDeliveryFeeAmt, deliveryFeeDiscountAmt;
         public String orderNo, salesChannelCd, deliveryFeeDiscountReasonCd;
     }
@@ -42,6 +44,7 @@ public final class RevenueRows {
         /** 못 받은 상품의 환불이면 신청 상품이 없다 (WC-469) */
         public Long claimItemId, refundRequestId;
         public String processKeyVal;
+        public boolean invalidSource;
         public int correctionSn, qty;
         /** refundedAt은 환불이 끝난 때. 환불 요청이 없으면(0원) confirmedAt과 같고, 아직 끝나지 않았으면 null */
         public LocalDateTime confirmedAt, refundedAt, recordedAt;

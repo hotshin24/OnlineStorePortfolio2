@@ -31,9 +31,43 @@ class RevenueTest {
 
     @Autowired RevenueService service;
     @Autowired JdbcTemplate jdbc;
+    @Autowired RevenueMapper mapper;
+
+    @Test
+    @DisplayName("시험 DB에서도 가짜 허용 설정을 쓰지 않으면 승인된 가짜 결제를 제외하고 실적은 남기지 않는다")
+    void excludeFakeByDefault() {
+        RevenueService actual = new RevenueService(mapper, new SettlementRules(), java.time.Clock.systemUTC());
+        List<String> notices = new java.util.ArrayList<>();
+        assertThat(actual.recognize(1, NOV, notices::add)).isZero();
+        assertThat(notices).singleElement().asString().contains("FAKE", "1건");
+        assertThat(rows()).isZero();
+    }
+
+    @Test
+    @DisplayName("첫 실행에도 배송 뒤 반품한 수량의 상세가 빠지면 매출을 적기 전에 멈춘다")
+    void missingDetail() {
+        assertThatThrownBy(() -> service.recognize(7, NOV, w -> { }))
+                .isInstanceOf(RevenueService.UnclearException.class).hasMessageContaining("금액 상세가 없는 반품");
+        assertThat(rows()).isZero();
+    }
 
     @BeforeEach
-    void month() { open("202611"); }
+    void month() {
+        open("202611");
+        // 주문 1의 기존 환불 요청 1과 신청 상품 1은 상품 2의 전액 반품이다.
+        detail(2, 1, 1, 109000, 0, "2026-11-20 16:00:00");
+    }
+
+    long detail(long item, long claimItem, long request, long gross, long waived, String at) {
+        jdbc.update("""
+                INSERT INTO CLM_POST_SALE_REFUND_DETAIL
+                (REFUND_PROCESS_KEY_VAL, REFUND_PROCESS_TYPE_CD, ORDER_ITEM_ID, CLAIM_ITEM_ID, RETURN_SN, REFUNDED_QTY,
+                 GROSS_SALES_AMT, ITEM_REFUND_AMT, WAIVED_DELIVERY_FEE_DEDUCTION_AMT, PAYMENT_REFUND_AMT, REFUND_REQUEST_ID,
+                 ARRIVED_DT, REFUND_CONFIRMED_AT, CONFIRMED_BY_ADMIN_USER_ID, CONFIRMED_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                VALUES (?, 'ARRIVAL', ?, ?, 1, 1, ?, ?, ?, ?, ?, DATE(?), ?, 1, 'SIMPLE_CHANGE_OF_MIND', 'SYSTEM', 'TEST', ?)
+                """, "WITHDRAW:" + item + ":1", item, claimItem, gross, gross, waived, gross - waived, request, at, at, at);
+        return one("SELECT LAST_INSERT_ID()");
+    }
 
     void open(String ym) { jdbc.update("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'TEST')", ym); }
 
@@ -47,7 +81,7 @@ class RevenueTest {
 
     long rows() { return one("SELECT COUNT(*) FROM SCM_SETTLEMENT_REVENUE_LEDGER"); }
 
-    /** 완료된 반품 신청 하나. @return 클레임 상품 번호 */
+    /** 주문 7의 도착 한 건. 상품 8은 기존 환불 요청 5에 잇는다. @return 판매 후 환불 상세 번호 */
     long claim(long orderId, long itemId, int qty, String at) {
         String no = "C20261127-" + String.format("%06d", itemId * 10 + qty);
         jdbc.update("INSERT INTO CLM_CLAIM (CLAIM_NO, ORDER_ID, CLAIM_TYPE_CD, REQUEST_GROUP_NO, APPLICANT_TYPE_CD, REQUESTED_AT, CLAIM_STATUS_CD, STATUS_CHANGED_AT, AUTO_APPROVAL_YN, APPROVED_AT, COMPLETED_AT,"
@@ -58,7 +92,16 @@ class RevenueTest {
                 + " REQUEST_DEADLINE_AT, WITHDRAWAL_BASIS_CD, DEADLINE_JUDGMENT_CD, RESTRICTION_JUDGMENT_CD, TAXATION_TYPE_CD, CREATED_BY_TYPE_CD, CREATED_BY)"
                 + " SELECT ?, 'ORDER_ITEM', ORDER_ITEM_ID, SKU_ID, ?, ?, 'APPROVED', 'SIMPLE_CHANGE_OF_MIND', 'SIMPLE_CHANGE_OF_MIND', ?, ?, 'SIMPLE_CHANGE_7D', 'WITHIN_DEADLINE', 'NOT_APPLICABLE', TAXATION_TYPE_CD, 'SYSTEM', 'TEST'"
                 + " FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", claim, qty, qty, at, at, itemId);
-        return one("SELECT LAST_INSERT_ID()");
+        long claimItem = one("SELECT LAST_INSERT_ID()");
+        if (itemId == 8) return detail(8, claimItem, 5, 39000, 3000, at);
+        jdbc.update("""
+                INSERT INTO PAY_REFUND_REQUEST
+                (ORDER_ID, REFUND_REQUEST_KEY_VAL, TARGET_PAYMENT_ID, SOURCE_CLAIM_ID, REFUND_TOTAL_AMT, PAYMENT_REFUND_AMT,
+                 REFUND_REQUEST_STATUS_CD, PAYMENT_REFUND_COMPLETED_AMT, REFUND_REQUEST_STATUS_CHANGED_AT, REQUESTED_AT,
+                 COMPLETED_AT, FIRST_PROCESS_STARTED_AT, REFUND_BASE_DT, REFUND_DUE_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                VALUES (7, 'WITHDRAW:9:1', 8, ?, 29000, 29000, 'COMPLETED', 29000, ?, ?, ?, ?, DATE(?), DATE(?), 'SYSTEM', 'TEST', ?)
+                """, claim, at, at, at, at, at, at, at);
+        return detail(9, claimItem, one("SELECT LAST_INSERT_ID()"), 29000, 0, at);
     }
 
     /** 있는 배송 완료 이력 한 줄을 본떠 새 이력을 넣는다 */
@@ -89,10 +132,10 @@ class RevenueTest {
     @Test
     @DisplayName("반품을 끝낸 상품의 매출 합은 0원이고, 무료배송이 깨져 환불에서 뺀 3,000원은 배송비 매출로 한 번")
     void returnAndWaivedFee() {
-        long claimItem = claim(7, 8, 1, "2026-11-27 14:00:00");
+        long detailId = claim(7, 8, 1, "2026-11-27 14:00:00");
         assertThat(service.recognize(7, NOV, w -> { })).isEqualTo(4);   // 배송 완료 2, 반품 1, 면제 배송비 1
         assertThat(one("SELECT SUM(NET_REVENUE_AMT) + SUM(VAT_AMT) + SUM(RECOGNIZED_QTY) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ITEM_ID = 8")).isZero();
-        Map<String, Object> r = line("RETURN:" + claimItem);
+        Map<String, Object> r = line("RETURN:" + detailId);
         assertThat(n(r, "NET_REVENUE_AMT")).isEqualTo(-39000);
         assertThat(n(r, "ORIGINAL_REVENUE_LEDGER_ID")).isEqualTo(n(line("RECOGNIZE:32"), "REVENUE_LEDGER_ID"));
         Map<String, Object> fee = line("DELIVERY_FEE:WAIVED:7");
@@ -106,6 +149,9 @@ class RevenueTest {
     @Test
     @DisplayName("고객이 낸 배송비는 첫 배송 완료 때 한 번. 모두 되돌리면 함께 되돌리고, 다시 배송 완료되면 새로 넣음")
     void deliveryFeeAndReversal() {
+        // 배송 완료를 되돌리는 시나리오에는 반품이 없다.
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED', RETURNED_QTY = 0, FINAL_STATUS_REACHED_AT = NULL,"
+                + " UPDATED_BY_TYPE_CD = 'SYSTEM', UPDATED_BY = 'TEST', UPDATED_AT = NOW(6), ROW_VER = ROW_VER + 1 WHERE ORDER_ITEM_ID = 8");
         paidFee(7);
         service.recognize(7, NOV, w -> { });
         assertThat(n(line("DELIVERY_FEE:BASE:7:%"), "NET_REVENUE_AMT")).isEqualTo(3000);
@@ -157,15 +203,23 @@ class RevenueTest {
     }
 
     @Test
-    @DisplayName("장부를 열기 전에 배송 완료된 상품은 넣지 않고, 연 뒤에 반품돼도 없던 매출 줄을 지어내지 않고 멈춰 알림 (WC-459 B)")
+    @DisplayName("장부를 열기 전 판매의 반품은 매출을 만들지 않고 이행 조정 한 줄만 적음 (WC-461 A)")
     void beforeTheBooks() {
         jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET CLOSING_YM = '202612' WHERE CLOSING_YM = '202611'");
         assertThat(service.recognize(1, YearMonth.of(2026, 12), w -> { })).isZero();
         assertThat(service.recognize(7, YearMonth.of(2026, 12), w -> { })).isZero();
-        claim(7, 9, 1, "2026-12-02 09:00:00");
+        long id = claim(7, 9, 1, "2026-12-02 09:00:00");
         assertThat(service.pendingOrders(LocalDateTime.of(2026, 9, 1, 0, 0), YearMonth.of(2026, 12), 0, 100)).contains(7L).doesNotContain(1L);
-        assertThatThrownBy(() -> service.recognize(7, YearMonth.of(2026, 12), w -> { })).isInstanceOf(RevenueService.UnclearException.class).hasMessageContaining("장부를 열기 전");
-        assertThat(rows()).isZero();
+        assertThat(service.recognize(7, YearMonth.of(2026, 12), w -> { })).isOne();
+        Map<String, Object> adjustment = line("PRE_OPENING_RETURN:" + id);
+        assertThat(adjustment).containsEntry("REVENUE_EVENT_CD", "PRE_OPENING_RETURN")
+                .containsEntry("ORIGINAL_RECOGNITION_YM", "202611").containsEntry("RECOGNITION_YM", "202612");
+        assertThat(adjustment.get("ORIGINAL_REVENUE_LEDGER_ID")).isNull();
+        assertThat(adjustment.get("COST_AMT")).isNull();
+        assertThat(n(adjustment, "ORDER_ITEM_STATUS_HIST_ID")).isEqualTo(38);
+        assertThat(n(adjustment, "NET_REVENUE_AMT")).isEqualTo(-29000);
+        assertThat(service.recognize(7, YearMonth.of(2026, 12), w -> { })).isZero();
+        assertThat(rows()).isOne();
     }
 
     @Test
