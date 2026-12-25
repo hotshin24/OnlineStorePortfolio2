@@ -251,6 +251,28 @@ class Judge(unittest.TestCase):
         s.assertEqual((5, 6, 1.0, 50), (r['samples'], r['dbActiveMax'], r['appCores'], r['machineCpuPct']))
 
 
+class Pace(unittest.TestCase):
+    """정한 빠르기로 돌고, 산 SKU가 고르게 퍼져 한 SKU를 정한 수보다 많이 사지 않는지"""
+    def test_even_and_paced(s):
+        bought = []
+        class C:
+            def must(self, *a): return dict(items=[dict(styleNo='S')])
+            def call(self, *a, **k): return 200, {}
+        class O:
+            ok = True; steps = [('quote', 200, None, 1)]
+            def __init__(self, c, sku): self.sku = sku
+            def run(self): bought.append(self.sku)
+            def quote(self): pass
+        with unittest.mock.patch.multiple(scenarios, Client=C, Order=O, PACE=200):
+            go = scenarios.shoppers([C()] * 8, list(range(10))); log = []; go(time.monotonic() + 1, log); go(time.monotonic() + .5, log)
+        s.assertTrue(270 <= len(log) <= 300, len(log)); n = [bought.count(x) for x in range(10)]; s.assertLessEqual(max(n) - min(n), 1)
+
+    def test_stops_before_running_out(s):
+        with unittest.mock.patch.object(scenarios, 'skus', lambda least, limit=60: list(range(100))):
+            scenarios.stock_for(100)
+            with s.assertRaises(AssertionError): scenarios.stock_for(440)
+
+
 class AdminLogin(unittest.TestCase):
     def test_waits_only_for_the_resend_limit(s):
         soon, bad, ok = (429, dict(code='VERIFICATION_TOO_SOON')), (423, dict(code='ADMIN_LOCKED')), (200, {}); seen = []

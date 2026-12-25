@@ -269,14 +269,29 @@ def pool(points, t0, t1):
     return dict(samples=len(xs), dbActiveMax=max(a, default=None), dbActiveAvg=round(statistics.mean(a), 2) if a else None, dbWaitingMax=max(w, default=None))
 
 
+PACE, BUYEACH, PERSKU = 80, 8, 15      # 1초에 시작하는 업무 수, 몇 번에 한 번 사나, SKU 하나를 많아야 몇 번 사나
+
+
+def stock_for(sec):
+    """이만큼 도는 동안 품절되지 않을 만큼의 SKU. 25일에 60종으로 8명이 쉬지 않고 사다가 1분 안에 바닥나 뒤의 주문이 모두 실패했다"""
+    ss = skus(20, 1000); need = sec * PACE / BUYEACH / PERSKU; assert len(ss) >= need, f'살 수 있는 SKU {len(ss)}종으로는 {sec}초를 못 돌림({need:.0f}종 필요)'; return ss
+
+
 def shoppers(buy, ss):
-    """8명이 쉬지 않고 목록, 상세, 금액 확인을 하고 네 번에 한 번 산다. 돌려주는 함수(끝낼 때, 기록)를 부르면 그때까지 돈다"""
+    """8명이 1초에 80번 목록, 상세, 금액 확인을 하고 여덟 번에 한 번 산다. 돌려주는 함수(끝낼 때, 기록)를 부르면 그때까지 돈다.
+    시작 시각을 정해 둔 빠르기로 돌린다: 쉬지 않고 돌리면 맥북의 CPU가 다 차서, 재려는 부담이 아니라 CPU의 밀림을 재게 된다. 서버가 못 따라오면 늦게 시작하고 초당 업무 수가 80보다 작아진다"""
     items = [x['styleNo'] for x in Client().must('GET', '/api/products?size=40')['items']]; count = iter(range(10 ** 9)); lk = threading.Lock()
     def shopping(until_, log):
+        begin = time.monotonic(); turn = iter(range(10 ** 9))
         def go(c):
-            while time.monotonic() < until_:
+            while True:
+                with lk: at = begin + next(turn) / PACE
+                if at >= until_: return
+                time.sleep(max(0, at - time.monotonic()))
+                if time.monotonic() >= until_: return
                 with lk: i = next(count)
-                t = time.perf_counter(); ok = c.call('GET', '/api/products?size=40')[0] == 200 and c.call('GET', '/api/products/' + items[i % len(items)])[0] == 200; o = Order(c, ss[i % len(ss)]); o.run() if i % 4 == 0 else o.quote(); good = ok and (o.ok if i % 4 == 0 else o.steps[-1][1] == 200); log.append((i % 4 == 0, good, (time.perf_counter() - t) * 1000))
+                buying = i % BUYEACH == 0; t = time.perf_counter(); ok = c.call('GET', '/api/products?size=40')[0] == 200 and c.call('GET', '/api/products/' + items[i % len(items)])[0] == 200; o = Order(c, ss[i // BUYEACH % len(ss)]); o.run() if buying else o.quote()
+                good = ok and (o.ok if buying else o.steps[-1][1] == 200); log.append((buying, good, (time.perf_counter() - t) * 1000))
         with ThreadPoolExecutor(8) as ex: list(ex.map(go, buy))
     return shopping
 
@@ -291,7 +306,7 @@ def spread(xs): return round((max(xs) / min(xs) - 1) * 100, 2)
 
 def metrics_cost(w, sec=40):
     """지표 코드(13번)를 넣기 전과 뒤의 커밋. 같은 DB에 두 판의 서버를 번갈아 띄워 같은 일반 업무를 돌린다. 앞뒤-뒤앞-앞뒤-뒤앞 순서. 서버는 먼저 `chaos.sh sides <앞> <뒤>`로 만든다. 약 12분"""
-    buy = logins(w, 0, 8); ss = skus(20); pairs = []
+    buy = logins(w, 0, 8); ss = stock_for(8 * (sec + 15)); pairs = []
     for i in range(1 if DEMO else 4):
         r = {}
         for side in (('before', 'after'), ('after', 'before'))[i % 2]:
@@ -309,9 +324,9 @@ def metrics_cost(w, sec=40):
 
 
 def ops_burden(w, sec=40):
-    """관제 화면을 0개, 1개(AI), 5개(AI 3, 시스템, 무결성) 열어 둔 동안의 일반 업무. 8명이 쉬지 않고 목록, 상세, 금액 확인을 하고 네 번에 한 번 산다. 순서를 바꿔 3회. 13번의 코드가 든 커밋에서만"""
+    """관제 화면을 0개, 1개(AI), 5개(AI 3, 시스템, 무결성) 열어 둔 동안의 일반 업무. 8명이 1초에 80번 목록, 상세, 금액 확인을 하고 여덟 번에 한 번 산다. 순서를 바꿔 3회. 13번의 코드가 든 커밋에서만"""
     a = Admin(); st, d = a.call('GET', OPS + 'system?points=0'); assert st == 200, f'관제 주소가 없음 ({st}). 13번 코드가 든 커밋에서 돌린다'
-    buy = logins(w, 0, 8); ss = skus(20); rounds = []; ai_on(w); shopping = shoppers(buy, ss)
+    buy = logins(w, 0, 8); ss = stock_for(9 * sec + 10); rounds = []; ai_on(w); shopping = shoppers(buy, ss)
     shopping(time.monotonic() + 10, [])                                                       # 처음 부르는 코드의 몫을 뺀다
     for i in range(ROUNDS):
         r = {}; names = list(OPEN)
@@ -372,9 +387,10 @@ def judge_flood(others, ratio, quiet, enough=True):
     return False if not others else None if not enough or spread(quiet) > SAME * 100 else ratio <= 1.2
 
 
-def ai_flood(w, n=80):
-    """F9 AI 요청을 자리(18개)가 빌 때마다 다시 채우며 주문. AI가 없을 때와 번갈아 3회. 하루 횟수 30을 넘지 않게 한 사람이 회마다 최대 8번"""
-    buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + AI_USERS); ss = skus(20); orders(buy, ss, 40); rounds = []; raw = []
+def ai_flood(w, n=320, warm=40):
+    """F9 AI 요청을 자리(18개)가 빌 때마다 다시 채우며 주문. AI가 없을 때와 번갈아 3회. 하루 횟수 30을 넘지 않게 한 사람이 회마다 최대 8번.
+    모든 칸은 바로 앞에 몸풀기 주문을 하고 그 시간은 버린다(MODEL_DOWN과 같은 까닭: AI가 끝나기를 기다린 뒤의 첫 요청이 느려 조용한 칸만 나빠 보인다)"""
+    buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + AI_USERS); ss = skus(20, n + warm); orders(buy, ss, 240); rounds = []; raw = []
     for i in range(3):
         r = {}
         for name in ('quiet', 'flood')[::1 if i % 2 == 0 else -1]:
@@ -383,7 +399,7 @@ def ai_flood(w, n=80):
                 for _ in range(8):
                     if stop.is_set(): return
                     ask(c); stop.wait(1)
-            th = [threading.Thread(target=keep, args=(c,)) for c in ai] if name == 'flood' else []; [t.start() for t in th]; time.sleep(1); os_, mb = during(lambda: orders(buy, ss, n)); done = one(f"SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} AND ENDED_AT IS NOT NULL"); busy = one(OPEN_AI); stop.set(); [t.join() for t in th]; until(lambda: one(OPEN_AI) == 0, 200, 'AI 실행 닫힘')
+            th = [threading.Thread(target=keep, args=(c,)) for c in ai] if name == 'flood' else []; [t.start() for t in th]; time.sleep(1); orders(buy, ss[n:], warm); os_, mb = during(lambda: orders(buy, ss, n)); done = one(f"SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} AND ENDED_AT IS NOT NULL"); busy = one(OPEN_AI); stop.set(); [t.join() for t in th]; until(lambda: one(OPEN_AI) == 0, 200, 'AI 실행 닫힘')
             r[name] = dict(swapOutMb=mb, ok=sum(o.ok for o in os_), n=n, p95=p95([o.ms for o in os_ if o.ok]), aiFinished=done, aiOpenAtEnd=busy, bad=checks.bad(checks.run(b, w + '/pg.db'))); raw += [dict(arm=name, round=i, **o.row()) for o in os_]; print(name, r[name])
         rounds.append(r)
     f = [r['flood'] for r in rounds]; calm, enough = steady(rounds); v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in f) * 100, 2), p95Ratio=round(max(r['flood']['p95'] / r['quiet']['p95'] for r in calm), 3), droppedRounds=sum(r not in calm for r in rounds) if enough else len(rounds), swapOutMb10s=max(x['swapOutMb'] for r in rounds for x in r.values()), aiFinished=min(x['aiFinished'] for x in f), aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in f), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
