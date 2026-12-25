@@ -12,7 +12,7 @@ const C = process.env.TOUR_CUSTOMER, A = process.env.TOUR_ADMIN;
 if ((ONLY !== "admin" && !C) || (ONLY !== "customer" && !A)) throw new Error("TOUR_CUSTOMER와 TOUR_ADMIN에 볼 사이트의 주소를 주세요");
 const cut = (s) => [s.slice(0, s.indexOf(":")), s.slice(s.indexOf(":") + 1)];
 const [mId, mPw] = cut(process.env.TOUR_MEMBER ?? "demo@monowave.test:Demo1234!"), [aId, aPw] = cut(process.env.TOUR_ADMIN_LOGIN ?? "admin.root:Admin1234!");
-const SIZES = [["pc", { width: 1280, height: 800 }], ["mobile", { width: 390, height: 844 }]];
+const SIZES = [["pc", { width: 1280, height: 800 }], ["mobile", { width: 390, height: 844 }], ...(process.env.TOUR_TABLET ? [["tablet", { width: 768, height: 1024 }]] : [])];
 const rows = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(O, { recursive: true });
 const b = await chromium.launch();
