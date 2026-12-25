@@ -1,11 +1,11 @@
 """고객센터를 주문 삭제 두 곳에 넣는다 (CL-215 A).
-1. 결제하지 않은 주문의 30일 삭제(ORD_EXPIRED_ORDER_PURGE_RUN): 이 파일이 V17의 프로시저를 읽어 문의 단계를 끼운 V98을 만든다.
+1. 결제하지 않은 주문의 30일 삭제(ORD_EXPIRED_ORDER_PURGE_RUN): 이 파일이 1차의 마지막 프로시저를 읽어 문의 단계를 끼운 V98을 만든다.
    사용: python3 tools/pdfgen/cs/purge_p3.py db/migration/V98__ord_expired_purge_inquiry.sql
 2. 주문 10년 삭제(ORD_TEN_YEAR_PURGE_ONE): STEPS를 2번의 ddl/next/purge.py가 옮긴다 (프로시저의 주인은 2번).
 지우지 않고 칸만 비운다. 문의는 종료 3년 뒤 CLM_INQUIRY_PURGE가 따로 지우며, 아직 답하지 않은 문의는 주문이 사라져도 남아야 하기 때문이다."""
 import os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))); MIG = os.path.join(ROOT, 'db', 'migration')
-BASE = 'V17__ord_batch_events.sql'; PROC = 'ORD_EXPIRED_ORDER_PURGE_RUN'
+PROC = 'ORD_EXPIRED_ORDER_PURGE_RUN'
 # 잠금 차례: 주문 행 → 문의 행(번호 순). 문의를 고치는 서버도 주문을 먼저 잠근다
 STEPS = [
  ('문의가 가리키는 주문·클레임·상품평을 비움', 'BEFORE_SHIPMENT', '3차', 'CL-215 A', """
@@ -29,11 +29,13 @@ INQUIRY = """                -- [3차] 문의 (CL-215 A): 번호 순으로 잠�
                  WHERE ORDER_ID = v_id ORDER BY INQUIRY_ID;
 """
 
+def base():
+    """1차(V49까지)에서 이 프로시저를 마지막으로 정의한 파일. 1차가 다시 정의하면 V98을 다시 만들어야 한다"""
+    fs = [(int(re.match(r'V(\d+)__', f)[1]), f) for f in os.listdir(MIG) if re.match(r'V(\d+)__.*\.sql$', f)]
+    return os.path.join(MIG, max(x for x in fs if x[0] < 50 and 'CREATE PROCEDURE ' + PROC in open(os.path.join(MIG, x[1]), encoding='utf-8').read())[1])
+
 def build():
-    s = open(os.path.join(MIG, BASE), encoding='utf-8').read()
-    m = re.search(r'CREATE PROCEDURE ' + PROC + r'\(.*?\nEND\$\$\n', s, re.S); assert m, '바탕 프로시저를 찾지 못함'; t = m[0]
-    later = [f for f in os.listdir(MIG) if re.match(r'V(\d+)__', f) and 17 < int(re.match(r'V(\d+)__', f)[1]) < 50 and 'CREATE PROCEDURE ' + PROC in open(os.path.join(MIG, f), encoding='utf-8').read()]
-    assert not later, ('1차가 프로시저를 다시 만듦. 바탕을 바꿀 것', later)
+    m = re.search(r'CREATE PROCEDURE ' + PROC + r'\(.*?\nEND\$\$\n', open(base(), encoding='utf-8').read(), re.S); assert m, '바탕 프로시저를 찾지 못함'; t = m[0]
     def r(a, b, n=1):
         nonlocal t; assert t.count(a) == n, (t.count(a), a); t = t.replace(a, b)
     r("  DECLARE v_lockfail INT DEFAULT 0;\n", "  DECLARE v_lockfail INT DEFAULT 0;\n  DECLARE v_errfail INT DEFAULT 0;\n  DECLARE v_err_nos JSON;\n  DECLARE v_inquiries INT DEFAULT 0;\n  DECLARE v_batch_inquiries INT DEFAULT 0;\n")
@@ -55,6 +57,6 @@ def build():
 if __name__ == '__main__':
     open(sys.argv[1], 'w', encoding='utf-8').write(
         f'-- {os.path.basename(sys.argv[1])}: 결제하지 않은 주문의 30일 삭제에 고객센터 문의 단계를 넣는다 (CL-215 A, CL-208 A, 사용자 승인 2026-12-25 08:26)\n'
-        f'-- tools/pdfgen/cs/purge_p3.py가 {BASE}의 {PROC}에서 만든다. 손으로 고치지 않는다. 이벤트 EV_ORD_EXPIRED_ORDER_PURGE는 이름으로 부르므로 그대로다.\n'
+        f'-- tools/pdfgen/cs/purge_p3.py가 {os.path.basename(base())}의 {PROC}에서 만든다. 손으로 고치지 않는다. 이벤트 EV_ORD_EXPIRED_ORDER_PURGE는 이름으로 부르므로 그대로다.\n'
         '-- 바뀐 것: ① 문의에 시스템 메시지를 남기고 주문 칸을 비운 뒤 주문을 지운다 ② 주문 하나의 오류는 그 주문만 되돌리고 나머지를 계속한다(전에는 실행 전체가 실패).\n\n'
         f'SET NAMES utf8mb4;\nDROP PROCEDURE {PROC};\nDELIMITER $$\n{build()}DELIMITER ;\n')
