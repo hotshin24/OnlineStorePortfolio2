@@ -348,8 +348,6 @@ export const PAYMENT_FAILURE_REASON: CodeList = [
   ["OTHER", "기타"],
 ];
 
-/** 수동 확정 실패 사유: 결제사 거절·PG 오류·기타만 (만료는 우리 판정 전용, 구현 IM-497 A) */
-export const MANUAL_FAILURE_REASON: CodeList = PAYMENT_FAILURE_REASON.filter(([c]) => ["PG_DECLINED", "PG_ERROR", "OTHER"].includes(c));
 
 /** MANUAL_CHECK_REASON_CD (급한 순서, PYC-18 A) */
 export const MANUAL_CHECK_REASON: CodeList = [

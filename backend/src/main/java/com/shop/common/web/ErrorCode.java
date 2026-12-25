@@ -262,6 +262,7 @@ public enum ErrorCode {
     PAYMENT_EXCEPTION_NOT_OPEN(HttpStatus.CONFLICT),       // 예외 처리를 기다리는 결제·취소 행이 아니거나 그 처리를 받지 않는 상태
     PAYMENT_BALANCE_SHORT(HttpStatus.CONFLICT),            // 재전송할 취소 가능 잔액이 모자람 (PYC-166 A)
     PAYMENT_STATE_CHANGED(HttpStatus.CONFLICT),            // 화면에서 본 상태와 지금 상태가 다름
+    PAYMENT_EVIDENCE_REQUIRED(HttpStatus.CONFLICT),        // 승인됐는지 모르는 결제를 PG 조회 결과 없이 정하거나 닫으려 함 (대기-27 A)
     PAYMENT_MANUAL_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 수동 확정 입력값 잘못 (확정 결과·사유·승인 금액·거래 번호·메모)
     PAYMENT_CANCEL_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 결제 취소
     REFUND_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 환불 요청
