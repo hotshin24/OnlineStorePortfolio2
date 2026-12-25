@@ -7,6 +7,7 @@ import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgen
 import { isDone, readAnswer, useAiConversation, type AiRun } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
 import { CHILD_STATUS, childrenOf, isEnded, isSkipped, readMeeting, type Child, type Meeting } from "../../../lib/meeting";
+import { AI_BADGE } from "../../../config/codes";
 import { can, useMe } from "../../../lib/session";
 import { Forbidden } from "../../MenuPage";
 import form from "../../../components/ui/Form.module.css";
@@ -112,7 +113,7 @@ function Member({ c }: { c: Child }) {
           {c.costUsd !== null && <><dt>비용</dt><dd>${c.costUsd.toFixed(4)}</dd></>}
         </dl>
       )}
-      {answer && <details><summary>답과 근거</summary><AiAnswerView answer={answer} /></details>}
+      {answer && <details><summary>답과 근거</summary><AiAnswerView answer={answer} agentCd={c.agentCd} /></details>}
     </li>
   );
 }
@@ -132,7 +133,7 @@ function Report({ run }: { run: AiRun }) {
         {parts.length > 0 && (
           <section>
             <h3>부분별 정리</h3>
-            <ul className={styles.parts}>{parts.map((c) => <li key={c.agentCd}><span className={table.badge}>{c.name}</span> <span className={styles.lead}>{c.answer.text}</span></li>)}</ul>
+            <ul className={styles.parts}>{parts.map((c) => <li key={c.agentCd}><span className={table.badge}>{c.name}{AI_BADGE[c.agentCd] && ` · ${AI_BADGE[c.agentCd]}`}</span> <span className={styles.lead}>{c.answer.text}</span></li>)}</ul>
           </section>
         )}
         {found && found.basis.length > 0 && <BasisTable l={found.basis} />}

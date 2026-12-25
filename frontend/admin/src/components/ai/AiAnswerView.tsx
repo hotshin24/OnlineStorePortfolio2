@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { useState } from "react";
+import { AI_BADGE } from "../../config/codes";
 import { cellText, keepTogether, type AiAnswer, type AiDraft } from "../../lib/aiRun";
 import form from "../ui/Form.module.css";
 import table from "../ui/Table.module.css";
@@ -9,10 +10,13 @@ import styles from "./Ai.module.css";
 /** 초안을 넣을 편집 창. put은 저장하지 않고 창을 채워 열기만 한다. filled: 이미 적어 둔 글이 있는 칸인지 */
 export type DraftTarget = { put: (field: string, value: string) => void; filled: (field: string) => boolean };
 
-export function AiAnswerView({ answer, missing, drafts }: { answer: AiAnswer; missing?: string[] | null; drafts?: DraftTarget }) {
+const FAKE = "가짜 모델 답 · 시험용";
+
+export function AiAnswerView({ answer, missing, drafts, agentCd }: { answer: AiAnswer; missing?: string[] | null; drafts?: DraftTarget; agentCd?: string }) {
+  const own = agentCd ? AI_BADGE[agentCd] : undefined;
   return (
     <article className={styles.answer} aria-label="AI 답">
-      <span className={styles.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 제안 · 확정 전"}</span>
+      <span className={styles.badge}>{own ? own + (answer.fake ? ` · ${FAKE}` : "") : answer.fake ? FAKE : "AI 제안 · 확정 전"}</span>
       {answer.text && <p>{answer.text}</p>}
       {answer.tables.map((t, i) => (
         <div key={i} className={table.wrap}>

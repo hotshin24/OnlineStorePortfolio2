@@ -9,7 +9,16 @@ import java.util.List;
 /** 화면에 주는 답 (교차검토 3-1). 표의 값, 링크, 출처는 서버가 채운 것이고 모델이 쓴 값이 아니다 */
 public record AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts,
                        List<Product> products, List<Source> sources, List<String> missingParts,
-                       @JsonInclude(JsonInclude.Include.NON_NULL) Search search, @JsonInclude(JsonInclude.Include.NON_NULL) Choices choices, @JsonInclude(JsonInclude.Include.NON_NULL) Meeting meeting) {
+                       @JsonInclude(JsonInclude.Include.NON_NULL) Search search, @JsonInclude(JsonInclude.Include.NON_NULL) Choices choices, @JsonInclude(JsonInclude.Include.NON_NULL) Meeting meeting,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) List<AiPhrases.Pick> picks) {
+
+    /** 모델이 고른 항목 (AI-141 B). text는 그 항목으로 서버가 쓴 문장이고, 고른 것은 맞게 골랐는지 재려고 함께 둔다 */
+    public AiAnswer withPicks(List<AiPhrases.Pick> p) { return new AiAnswer(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, meeting, p); }
+
+    /** 운영 회의실의 보고서 */
+    public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts, Search search, Choices choices, Meeting meeting) {
+        this(text, tables, links, checkPoints, drafts, products, sources, missingParts, search, choices, meeting, null);
+    }
 
     /** 회의실이 아닌 답 */
     public AiAnswer(String text, List<Table> tables, List<Link> links, List<String> checkPoints, List<Draft> drafts, List<Product> products, List<Source> sources, List<String> missingParts, Search search, Choices choices) {

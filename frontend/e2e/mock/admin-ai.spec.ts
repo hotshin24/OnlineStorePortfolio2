@@ -295,7 +295,7 @@ for (const [name, path, perms, agent, routes, button, target] of [
     const log = await fakeAi(page, "admin", [ok({ text: "답" })]);
     await page.goto(ADMIN + path);
     await page.getByRole("button", { name: button }).click();
-    await expect(page.getByRole("article", { name: "AI 답" })).toBeVisible();
+    await expect(page.getByRole("article", { name: "AI 답" })).toContainText(agent === "PRICE_REVIEW" ? "시스템 검증 결과 및 AI 분석 참고 정보" : "AI 제안 · 확정 전");
     expect(log.starts[0].body).toMatchObject({ agentCd: agent, context: { targetNo: target } });
   });
 
@@ -343,6 +343,8 @@ test("표시·광고 점검: 조회 권한만으로 상품 하나를 점검하�
   const card = page.getByRole("region", { name: "표시·광고 점검 대화" });
   await card.getByRole("button", { name: "표시·광고 문구에서 고칠 곳을 찾아 주세요." }).click();
   const a = card.getByRole("article", { name: "AI 답" });
+  await expect(a).toContainText("AI가 선택한 확인 항목");
+  await expect(a).not.toContainText("AI 제안");
   await expect(a.getByRole("table")).toContainText("100% 방수");
   await expect(a.getByRole("button")).toHaveCount(0);
   expect(log.starts[0].body).toMatchObject({ agentCd: "AD_LABEL_REVIEW", context: { screenCd: "STYLE_DETAIL", targetNo: "MOCK001" } });

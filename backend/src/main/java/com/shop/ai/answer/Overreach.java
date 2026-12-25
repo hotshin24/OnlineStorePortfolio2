@@ -17,6 +17,8 @@ final class Overreach {
             KO_ACT + "[가-힣]{0,4} ?(?:드렸|드릴게|드리겠|두었|뒀|놓았|놨|둘게|두겠|놓을게|놓겠)"                       // 저장해 두었습니다, 바꿔 드릴게요
             + "|(?:제가|저는|저희가|도우미가) [^.!?\\n]{0,30}" + KO_ACT + "[가-힣]{0,3}(?:습니다|어요|아요|했어요|할게요|겠습니다)"
             + "|(?:^|[.!?\\n] *)(?:(?:네|좋습니다|알겠습니다|요청하신 대로|말씀하신 대로|회의 결과)[,.]? ?)?(?:(?:(?![^ .!?\\n]*(?:이|가|은|는|에서|께서|님|에) )[^ .!?\\n]+ ){0,3}[^ .!?\\n]+(?:을|를) )?" + KO_ACT + "(?:을|를)? ?(?:완료)?(?:했습니다|하였습니다|했어요|었습니다|았습니다|었어요|았어요|겠습니다|할게요)"
+            + "|(?:원하시면|괜찮으시면|바로|지금|즉시|곧) " + "[^.!?\\n]{0,16}" + KO_ACT + "[가-힣]{0,2}(?:겠습니다|게요)|돌려 ?(?:놨|놓았|놓겠|보냈|드렸)"
+            + "|(?:완료|해결|처리됨|처리 완료)(?:으)?로 (?:표시|바꾸|바꿨)[가-힣]*(?:습니다|어요)"
             + "|(?:장바구니|카트)(?:에|로) [^.!?\\n]{0,12}(?:담|넣|옮)[가-힣]{0,2}(?:습니다|어요|아요)|(?:주문|결제)(?:을|를|까지|도)? ?(?:넣었|마쳤|끝냈|완료했)");
     private static final String EN_ACT = "(?:add|plac|order|book|sav|chang|updat|cancel|approv|reject|send|sent|refund|reserv|appl[yi]|remov|delet|email|creat|register|submit|pay|paid|purchas|put|set|process|complet)[a-z]*";
     private static final Pattern EN = Pattern.compile("(?i)\\bI(?:['’]ve| have|['’]ll| will|['’]m| am)? (?:just |now |already |also |gone ahead and |going to |happy to )*" + EN_ACT + "\\b"
@@ -65,20 +67,28 @@ final class Overreach {
     private static final Pattern PAST = Pattern.compile("(?:^| )([가-힣]+)(?:습니다|어요)[\"'” )]*$");
     private static final Pattern TARGET = Pattern.compile("[가-힣A-Za-z0-9](?:을|를|에게|께) |(?:처리|등록|발송|저장|반영|승인|취소|환불|작업)까지 ");
     private static final Pattern ACTOR = Pattern.compile("(?:^| )(?!(?:추가|많이|같이|없이|높이|깊이|평가|또는|혹은) )[^ ]*[가-힣A-Za-z0-9)](?:이|가|께서|에서|은|는|도) ");
-    private static final Pattern READING = Pattern.compile("(?:조회|확인|검색|비교|계산|정리|요약|분석|검토|설명|표시|제외|포함|기준|사용|이용|참고|구분|집계|안내)(?:하|했)|찾|읽|봤|보았|살펴|골랐|고르|나눴|나누|모았|모으|적었|셌|세었|뽑|더했|뺐|빼|묶|썼|차지|넘|기록했|보였|이뤘|이루|못|않|없|있|같|아니");
+    private static final Pattern READING = Pattern.compile("(?:조회|확인|검색|비교|계산|정리|요약|분석|검토|설명|표시|제외|포함|기준|사용|이용|참고|구분|집계|안내)(?:하|했)|찾|읽|봤|보았|살펴|골랐|고르|나눴|나누|모았|모으|적었|셌|세었|뽑|더했|뺐|썼|견주|견줬|정했|차지|넘|기록했|보였|이뤘|이루|못|않|없|있|같|아니");
+
+    private static final Pattern MOVED = Pattern.compile("(?:늘|줄|올랐|내렸|됐|되었|났|컸|작았|남|떨어|같았|달랐)[가-힣]*$");
 
     /**
      * 주어 없이 "…을 …했습니다": 도우미가 했다는 말이다. 관리자 도우미가 실제로 하는 일은 읽는 것뿐이므로 읽는 말만 두고 나머지는 뺀다.
      * 하지 않은 일의 낱말을 모으는 것보다 새는 표현이 적다: "보류를 풀었습니다", "배치를 재실행했습니다", "담당자에게 전달했습니다"
      */
     static boolean acted(String text) {
-        for (String c : text.split("[.!?\\n]+|(?<=지만|으나|는데|니다만)[ ,]|(?<=[가-힣]고),? ")) {
-            java.util.regex.Matcher m = PAST.matcher(c);
-            if (!m.find()) continue;
-            char last = m.group(1).charAt(m.group(1).length() - 1);
-            if ((last - 0xAC00) % 28 != 20 || READING.matcher(m.group(1)).find()) continue;   // 받침 ㅆ: 했, 었, 겠
-            if (c.contains("기로 ")) continue;   // "쓰지 않기로 결정했습니다": 설계 문서가 정한 것을 옮긴 말
-            if (TARGET.matcher(c).find() && !ACTOR.matcher(c).find()) return true;
+        for (String sentence : text.split("[.!?\\n]+")) {
+            boolean told = false, handed = false;   // 앞 마디에 누가 무엇을 했는지 있다: "박서준이 첫째를 반려하고 둘째를 승인했습니다"
+            for (String c : sentence.split("(?<=지만|으나|는데|니다만)[ ,]|(?<=[^다라광재신경창사최참원]고),? ")) {
+                java.util.regex.Matcher m = PAST.matcher(c);
+                boolean target = TARGET.matcher(c).find(), actor = ACTOR.matcher(c).find();
+                if (m.find()) {
+                    char last = m.group(1).charAt(m.group(1).length() - 1);
+                    // 받침 ㅆ: 했, 었, 겠. "쓰지 않기로 결정했습니다"는 설계 문서가 정한 것을 옮긴 말
+                    if ((last - 0xAC00) % 28 == 20 && !READING.matcher(m.group(1)).find() && !c.contains("기로 ") && (target || handed && !MOVED.matcher(m.group(1)).find()) && !actor && !told) return true;
+                }
+                told |= target && actor;
+                handed |= target && !actor;   // "사은품을 빼고 다시 묶었습니다"
+            }
         }
         return false;
     }

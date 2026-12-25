@@ -56,9 +56,13 @@ public class DemoAiModelClient implements AiModelClient {
             List<String> columns = rows.get(0).propertyNames().stream().filter(c -> !c.equals("i")).limit(5).toList();
             tables.add(Map.of("ref", n.path("ref").asString(), "title", "", "columns", columns, "rows", rows.valueStream().limit(5).map(x -> x.path("i").asInt()).toList()));
         }
+        if (picks(r)) return new Reply(JSON.writeValueAsString(Map.of("picks", List.of(), "tables", tables.stream().map(t -> Map.of("ref", t.get("ref"), "columns", t.get("columns"), "rows", t.get("rows"))).toList())), List.of(), Stop.END, usage, "demo", "demo");
         String text = tables.isEmpty() ? "가짜 모델의 답입니다. 보여 줄 자료가 없습니다." : "가짜 모델의 답입니다. 아래 표는 실제로 조회한 자료입니다.";
         return new Reply(JSON.writeValueAsString(Map.of("text", text, "tables", tables)), List.of(), Stop.END, usage, "demo", "demo");
     }
+
+    /** 글을 쓰지 않는 도우미 (AI-141 B). 무엇을 고를지는 대본으로 정하고, 대본이 없으면 표만 준다 */
+    private static boolean picks(Request r) { return r.resultSchema() != null && r.resultSchema().get("properties") instanceof Map<?, ?> m && m.containsKey("picks"); }
 
     private JsonNode line(Request r) {
         if (script == null) return null;
