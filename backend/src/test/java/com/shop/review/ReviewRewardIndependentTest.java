@@ -189,6 +189,28 @@ class ReviewRewardIndependentTest {
         assertThat(points.balance(a.memberId)).isEqualTo(1000);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest(name = "[23] 일부는 쓰고 일부는 소멸: {0}원 사용, 사진만 뺌 {1} → 다른 적립금에서 {2}원 거둠")
+    @org.junit.jupiter.params.provider.CsvSource({"200,false,200", "500,false,500", "0,false,0", "2000,false,2000", "500,true,0", "1700,true,1200", "0,true,0"})
+    @DisplayName("[23] 포토 적립 2,000원의 일부를 쓰고 나머지가 소멸한 뒤 글을 지우거나 사진만 뺀다. 거두는 것은 실제로 쓴 금액에서 남겨도 되는 금액(지우면 0원, 사진만 빼면 500원)을 뺀 만큼이다")
+    void partlyUsedPartlyExpired(long used, boolean photoOnly, long taken) {
+        Item a = buy(1);
+        writtenPolicy(500, null);
+        long id = submits.write(a.memberId, a.orderNo, a.orderItemNo, input(5, GOOD), List.of(photo(200, 200)));
+        if (used > 0) inTx(() -> { points.reserveUse(a.memberId, a.orderItemId, used); points.confirmUse(a.orderItemId); });
+        inTx(() -> points.grant(new PointLedgerService.Accrual(a.memberId, "ACCRUAL:S23:OTHER", "OTHER", "EVENT", 3000, "다른 적립", null, a.orderItemId, null, BASE + 501), LocalDate.of(2028, 12, 31)));
+        clock.set(LocalDateTime.of(2028, 1, 10, 12, 0));
+        inTx(() -> points.expire(a.memberId));
+        assertThat(points.balance(a.memberId)).isEqualTo(3000);
+        if (photoOnly) {
+            // 90일이 지나 고객은 고치지 못한다. 관리자가 사진을 지우기로 확정한 것과 같은 셈을 본다
+            long ledger = jdbc.queryForObject("SELECT POINT_LEDGER_ID FROM PRM_REVIEW_REWARD WHERE REVIEW_ID = ?", Long.class, id);
+            var c = new java.util.concurrent.atomic.AtomicReference<PointLedgerService.Clawback>();
+            inTx(() -> c.set(points.clawback(ledger, "REVIEW:PHOTO_REMOVED", 1500, 0, null, null)));
+            System.out.println("[23] 일부만 거둠, 쓴 것 " + used + ": " + c.get());
+        } else submits.delete(a.memberId, id);
+        assertThat(3000 - points.balance(a.memberId)).isEqualTo(taken);
+    }
+
     @Test
     @DisplayName("[23] 구매 확정, 반품, 사진 더하기와 빼기, 숨김과 풀기, 지우기를 아무 차례로나 되풀이한다. 남은 적립이 따로 셈한 값과 늘 같고 한 번도 더 주지 않는다")
     void anyOrder() {
