@@ -119,3 +119,11 @@ FAQ: `GET /api/admin/faqs` → `[{faqId, rowVersion, group, question, answer, us
 - 목록의 각 줄에 `overdue`(답변 목표가 지났고 아직 답하지 않음).
 - 상세에 `actions: [{action, allowed, reason, message}]`. 문의: `ASSIGN`, `ANSWER`, `ASK_BACK`, `MEMO`, `CLOSE`, `AUTO_CLOSE_HOLD`, `HIDE_MESSAGE`, `DELETE_FILE`. 상품 Q&A: `ANSWER`, `HIDE`, `SHOW`. `reason`은 `NO_PERMISSION`, `STATE`, `WRITER_DELETED`.
 - 글마다 `hideable`(숨길 수 있는 글). 사진은 `deleted`가 아니면 지울 수 있다.
+
+## 상담 만족도와 악성 표시 (CL-224 A, IM-1419 B. 12-25 오후, 표를 기다리는 중이라 DB 시험 전)
+
+- 고객 상세에 `satisfaction {score, comment, submittedAt, until}`(묻지 않은 문의는 null)과 `canRate`. `POST /{문의번호}/satisfaction {score 1~5, comment}`는 상세를 돌려준다. 문의마다 한 번이고 고치지 못한다. 끝난 뒤 7일이 지났거나 이미 남겼으면 409 `INQUIRY_STATE_CONFLICT`.
+- 묻는 문의: 상담원이 답했고 상담원이나 자동 종료로 끝난 것. 답 없이 닫은 것, 철회, 탈퇴로 닫힌 것, 개인정보 요구, 권리침해 신고에는 묻지 않는다.
+- 관리자 상세에 같은 `satisfaction`과 `abuse {messageId, reason, detail, markedByName, markedAt}`, `actions`에 `ABUSE_MARK`·`ABUSE_UNMARK`. 목록 조건 `abuseOnly`, 줄의 `abuse`. 악성 표시는 고객 응답에 넣지 않는다.
+- `POST /api/admin/inquiries/{id}/abuse {messageId, reason, detail, rowVersion}`(까닭 INSULT, THREAT, SEXUAL, REPEATED, OTHER. OTHER면 detail 필수), `…/abuse/remove {reason, rowVersion}`.
+- `GET /api/admin/inquiry-satisfaction?months=6`(1~24, 문의 조회 권한, 열람 사유 없음) → `[{month, closedCnt, ratedCnt, responsePercent, averageScore, smallSample}]`. `closedCnt`는 그 달에 끝났고 만족도를 물은 문의다. 0건이면 `responsePercent`와 `averageScore`는 null.

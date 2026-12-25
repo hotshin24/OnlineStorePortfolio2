@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 문의 평가 (CL-224 A) -->
+<mapper namespace="com.shop.inquiry.mapper.EvaluationMapper">
+
+    <select id="find" resultType="com.shop.inquiry.domain.Evaluation">
+        SELECT e.INQUIRY_ID, e.SATISFACTION_DUE_AT, e.SATISFACTION_SCORE_VAL, e.SATISFACTION_COMMENT_CN, e.SATISFACTION_SUBMITTED_AT, e.ABUSE_INQUIRY_MESSAGE_ID, e.ABUSE_REASON_CD, e.ABUSE_DETAIL_CN,
+               e.ABUSE_MARKED_BY_ADMIN_USER_ID, e.ABUSE_MARKED_AT, a.ADMIN_NM AS ABUSE_MARKED_BY_ADMIN_USER_NM
+          FROM CLM_INQUIRY_EVALUATION e LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = e.ABUSE_MARKED_BY_ADMIN_USER_ID
+         WHERE e.INQUIRY_ID = #{inquiryId}
+    </select>
+
+    <sql id="updated">UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}</sql>
+
+    <insert id="ask">
+        INSERT INTO CLM_INQUIRY_EVALUATION (INQUIRY_ID, SATISFACTION_DUE_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{inquiryId}, #{satisfactionDueAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        ON DUPLICATE KEY UPDATE SATISFACTION_DUE_AT = #{satisfactionDueAt}, UPDATED_BY_TYPE_CD = #{createdByTypeCd}, UPDATED_BY = #{createdBy}, UPDATED_AT = #{createdAt}
+    </insert>
+
+    <update id="submit">
+        UPDATE CLM_INQUIRY_EVALUATION
+           SET SATISFACTION_SCORE_VAL = #{e.satisfactionScoreVal}, SATISFACTION_COMMENT_CN = #{e.satisfactionCommentCn}, SATISFACTION_SUBMITTED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{e.updatedByTypeCd}, UPDATED_BY = #{e.updatedBy}, UPDATED_AT = #{e.updatedAt}
+         WHERE INQUIRY_ID = #{e.inquiryId} AND SATISFACTION_SUBMITTED_AT IS NULL AND SATISFACTION_DUE_AT > #{now}
+    </update>
+
+    <insert id="mark">
+        INSERT INTO CLM_INQUIRY_EVALUATION (INQUIRY_ID, ABUSE_INQUIRY_MESSAGE_ID, ABUSE_REASON_CD, ABUSE_DETAIL_CN, ABUSE_MARKED_BY_ADMIN_USER_ID, ABUSE_MARKED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{inquiryId}, #{abuseInquiryMessageId}, #{abuseReasonCd}, #{abuseDetailCn}, #{abuseMarkedByAdminUserId}, #{abuseMarkedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        ON DUPLICATE KEY UPDATE ABUSE_INQUIRY_MESSAGE_ID = #{abuseInquiryMessageId}, ABUSE_REASON_CD = #{abuseReasonCd}, ABUSE_DETAIL_CN = #{abuseDetailCn},
+               ABUSE_MARKED_BY_ADMIN_USER_ID = #{abuseMarkedByAdminUserId}, ABUSE_MARKED_AT = #{abuseMarkedAt}, UPDATED_BY_TYPE_CD = #{createdByTypeCd}, UPDATED_BY = #{createdBy}, UPDATED_AT = #{createdAt}
+    </insert>
+
+    <update id="unmark">
+        UPDATE CLM_INQUIRY_EVALUATION
+           SET ABUSE_INQUIRY_MESSAGE_ID = NULL, ABUSE_REASON_CD = NULL, ABUSE_DETAIL_CN = NULL, ABUSE_MARKED_BY_ADMIN_USER_ID = NULL, ABUSE_MARKED_AT = NULL, <include refid="updated"/>
+         WHERE INQUIRY_ID = #{inquiryId} AND ABUSE_MARKED_AT IS NOT NULL
+    </update>
+
+    <update id="archive">
+        UPDATE CLM_INQUIRY_EVALUATION
+           SET SATISFACTION_COMMENT_CN = NULL, ABUSE_DETAIL_CN = IF(ABUSE_DETAIL_CN IS NULL, NULL, '탈퇴로 분리 보관함'), <include refid="updated"/>
+         WHERE INQUIRY_ID = #{inquiryId}
+    </update>
+
+    <delete id="delete">DELETE FROM CLM_INQUIRY_EVALUATION WHERE INQUIRY_ID = #{inquiryId}</delete>
+
+    <!-- 그 달에 끝났고 만족도를 물은 문의만 센다. 상담원별 값은 만들지 않는다 (IM-1419 B) -->
+    <select id="monthly" resultType="map">
+        SELECT DATE_FORMAT(q.CLOSED_AT, '%Y-%m') AS month, COUNT(*) AS closedCnt, COUNT(e.SATISFACTION_SUBMITTED_AT) AS ratedCnt, SUM(COALESCE(e.SATISFACTION_SCORE_VAL, 0)) AS scoreSum
+          FROM CLM_INQUIRY q JOIN CLM_INQUIRY_EVALUATION e ON e.INQUIRY_ID = q.INQUIRY_ID
+         WHERE q.CLOSED_AT >= #{from} AND q.CLOSED_AT &lt; #{to} AND e.SATISFACTION_DUE_AT IS NOT NULL
+         GROUP BY month
+    </select>
+</mapper>

@@ -34,8 +34,16 @@ public class AdminWorkLog {
      * 요청 IP는 지금의 HTTP 요청에서 읽고, 요청이 없으면(배치, 시험) 0.0.0.0
      */
     public void together(long adminUserId, String menu, String table, long id, String work) {
+        together(adminUserId, menu, table, id, work, null, Map.of());
+    }
+
+    /** @param reason 사람이 적은 까닭 (없으면 일의 이름), @param more 번호·코드처럼 개인정보가 없는 값 */
+    public void together(long adminUserId, String menu, String table, long id, String work, String reason, Map<String, Object> more) {
+        Map<String, Object> ref = new LinkedHashMap<>();
+        ref.put("작업", work);
+        ref.putAll(more);
         String ip = RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes a ? a.getRequest().getRemoteAddr() : "0.0.0.0";
-        writer.writeWithReasonTogether(adminUserId, "STATUS_CHANGE", menu, ip, JSON.writeValueAsString(Map.of("작업", work)), work, LocalDateTime.now(clock), table, id);
+        writer.writeWithReasonTogether(adminUserId, "STATUS_CHANGE", menu, ip, JSON.writeValueAsString(ref), reason == null ? work : reason, LocalDateTime.now(clock), table, id);
     }
 
     /** @param work 한 일의 이름, @param more 번호·수량·코드처럼 개인정보가 없는 값 */
