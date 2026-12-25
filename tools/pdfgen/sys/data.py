@@ -546,6 +546,7 @@ CODES = {
   ('SCM_COLOR_SWATCH', '기준 견본', 'Color Reference Swatch', '견본 상태 (생산·소싱 WC-249 A). 보관: 원래 행과 같이 (SY-67 A). 4차'),
   ('SCM_VENDOR_RETURN', '업체 반품', 'Vendor Return', '업체 반품 상태 (생산·소싱 WC-411 A). 보관: 원래 행과 같이 (SY-67 A와 같은 기준). 4차'),
   ('SCM_SUPPLIER_BANK_ACCOUNT', '협력사 지급 계좌', 'Supplier Bank Account', '계좌 상태 (생산·소싱 WC-428 C). 보관: 원래 행과 같이 (SY-67 A와 같은 기준). 4차'),
+  ('SCM_CARGO_LOSS_CLAIM', '해외 운송 손실 청구', 'Cargo Loss Claim', '청구 상태 (생산·소싱 WC-453 A). 보관: 원래 행과 같이. 4차'),
   ('SCM_RECEIPT', '창고 입고 작업', 'Warehouse Receipt', '입고 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_RECEIPT_INSPECTION', '창고 입고 검수 작업', 'Receipt Inspection', '검수 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_RELOCATION', '창고 선반 이동 작업', 'Relocation Work', '선반 이동 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
@@ -638,7 +639,7 @@ CODES = {
                         ('NON_SALE_ITEM_SUPPLIER', '비판매 품목 공급처', 'Non-Sale Item Supplier', '사은품·운영자재 품목 마스터의 기본 공급처 (창고 WC-118 A, WC-119 A, WC-126 A, 2차). 생산 공급처는 생산·소싱 설계 때'),
                         ('PRODUCTION_SUPPLIER', '생산 협력사', 'Production Supplier', '협력사 상세 `SCM_SUPPLIER`가 가리킬 수 있는 유일한 유형(앱 검사 + 매일 검증) (생산·소싱 WC-202 A, SY-66 A, 4차)'),
                         ('FORWARDER', '포워더', 'Freight Forwarder', '선적 (생산·소싱 WC-233 A, SY-66 A, 4차)'), ('CUSTOMS_BROKER', '관세사', 'Customs Broker', '수입 통관 (생산·소싱 WC-234 A, SY-66 A, 4차)'),
-                        ('INSPECTION_AGENCY', '검사 업체', 'Inspection Agency', '공장 출고 전 검품 (생산·소싱 WC-227 A, SY-66 A, 4차)')),
+                        ('INSPECTION_AGENCY', '검사 업체', 'Inspection Agency', '공장 출고 전 검품 (생산·소싱 WC-227 A, SY-66 A, 4차)'), ('CARGO_INSURER', '화물 보험사', 'Cargo Insurer', '해외 운송 보험 (생산·소싱 WC-453 A, 4차)')),
  'HOLIDAY_TYPE_CD': vals(('WEEKEND', '주말', 'Weekend', ''), ('PUBLIC_HOLIDAY', '공휴일', 'Public Holiday', ''), ('SUBSTITUTE_HOLIDAY', '대체 공휴일', 'Substitute Holiday', ''),
                          ('TEMPORARY_HOLIDAY', '임시 공휴일', 'Temporary Holiday', '관리자 화면에서 고침'), ('COMPANY_HOLIDAY', '회사 휴무', 'Company Holiday', '법정 영업일은 Y, 출고 작업일만 N'),
                          ('COURIER_HOLIDAY', '택배 휴무', 'Carrier Holiday', '집화만 N. 예: 택배 없는 날')),
@@ -924,7 +925,7 @@ LATE_VALS10 = ([('EXTERNAL_VENDOR_TYPE', c) for c in ('PRODUCTION_SUPPLIER', 'FO
 _WMS_ST = ('SCM_RECEIPT', 'SCM_RECEIPT_INSPECTION', 'SCM_RELOCATION', 'SCM_STOCKTAKE', 'SCM_DISPOSAL_WORK', 'SCM_SET_WORK')
 LATE_VALS11 = [('STATUS_HIST_TARGET', t) for t in _WMS_ST]
 LATE_VALS13 = [('STATUS_HIST_TARGET', 'PRM_CAMPAIGN'), ('RETIRED_KEY_TYPE', 'CAMPAIGN_NO'), ('RETIRED_KEY_TYPE', 'COUPON_PACK_NO')]  # 2026-12-25 마케팅·전시 2차 확정 (PM-170 A, PM-181 A): 105231~105240
-LATE_VALS14 = [('STATUS_HIST_TARGET', 'SCM_VENDOR_RETURN'), ('STATUS_HIST_TARGET', 'SCM_SUPPLIER_BANK_ACCOUNT')]  # 2026-12-25 WC-411 A, WC-428 C: 늦은 블록 12 (105901~105940)
+LATE_VALS14 = [('STATUS_HIST_TARGET', 'SCM_VENDOR_RETURN'), ('STATUS_HIST_TARGET', 'SCM_SUPPLIER_BANK_ACCOUNT'), ('EXTERNAL_VENDOR_TYPE', 'CARGO_INSURER'), ('STATUS_HIST_TARGET', 'SCM_CARGO_LOSS_CLAIM')]  # 2026-12-25 WC-411 A, WC-428 C: 늦은 블록 12 (105901~105940)
 LATE_VALS15 = [('STATUS_HIST_TARGET', 'PAY_RECONCILIATION_MISMATCH'), ('STATUS_HIST_TARGET', 'PAY_DEPOSIT_PAYOUT_REQUEST'), ('STATUS_HIST_TARGET', 'MBR_SANCTION')]  # 2026-12-25 결제 2차 확정 (PYC-234 A, PYC-237 A): 늦은 블록 11에서 데이터 변경 대상 DCT_LATE13 뒤(105236~)
 LATE_VALS16 = [('STATUS_HIST_TARGET', 'MBR_ACCOUNT_MERGE_HIST'), ('STATUS_HIST_TARGET', 'MBR_PROFILE_IMAGE')]  # 2026-12-25 회원 2차 확정 (C-318 A, C-320 A): 2번이 나눈 106401~106600의 끝 106581~106600
 LATE_VALS12 = [('ADMIN_ACTION_TYPE', 'DATA_EXPORT')]  # 2026-12-15 구현 IM-509 A 넘김: 늦은 블록 9에서 데이터 변경 대상 DCT_LATE10 뒤(104698)
@@ -971,4 +972,5 @@ CONFIRM = [
  ('보유 사유 값 [닫힘]', '2026-12-13 닫음 (확인 목록 1차 잔여 정리, 상품 PC-350 경위): 회원 그룹 `PII_RETENTION_REASON` 재사용으로 정함(SY-13 A). 원래 내용: 분리 보관 행의 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(1007, 주문·결제 값 포함)을 그대로 쓰고 정의서에는 참조 행 한 줄만 두었다. 휴면 행은 회원 원래 보유 사유를 따른다.', '`SYS_PII_ARCHIVE`'),
  ('테이블 이름', '13개 테이블 이름은 모두 후보다. `SYS_STATUS_HIST`·`SYS_RETIRED_KEY`·`SYS_PII_ARCHIVE`는 공통 결정에서 쓴 이름이다.', '전체'),
 ]
-CODE_PHASE.update({('TARGET_TABLE_NM', t): '4차' for t in ('SCM_VENDOR_RETURN', 'SCM_SUPPLIER_BANK_ACCOUNT')})  # WC-411 A, WC-428 C
+CODE_PHASE.update({('TARGET_TABLE_NM', t): '4차' for t in ('SCM_VENDOR_RETURN', 'SCM_SUPPLIER_BANK_ACCOUNT', 'SCM_CARGO_LOSS_CLAIM')}); CODE_PHASE[('VENDOR_TYPE_CD', 'CARGO_INSURER')] = '4차'  # WC-411 A, WC-428 C, WC-453 A
+exec(compile(open(_os2.path.join(_os2.path.dirname(_os2.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'sys/phase2.py', 'exec'))  # 2차: 증빙 보관 연장 (C-343 A)

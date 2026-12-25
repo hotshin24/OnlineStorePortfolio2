@@ -48,7 +48,10 @@ _add(_x, '원천', [cd('FEE_TYPE_CD', '배송비·클레임 비용 구분 코드
 _x['check'] += ["`(REVENUE_EVENT_CD NOT IN ('DELIVERY_FEE', 'CLAIM_FEE') OR FEE_TYPE_CD IS NOT NULL) AND (FEE_TYPE_CD IS NULL OR REVENUE_EVENT_CD IN ('DELIVERY_FEE', 'CLAIM_FEE', 'CORRECTION'))` (배송비와 클레임 비용은 구분 필수, WC-431 A)",
  "`(REVENUE_EVENT_CD <> 'DELIVERY_FEE' OR FEE_TYPE_CD IN ('BASE', 'REMOTE_AREA', 'WAIVED_REBILL')) AND (REVENUE_EVENT_CD <> 'CLAIM_FEE' OR FEE_TYPE_CD IN ('RETURN_DELIVERY', 'EXCHANGE_DELIVERY', 'REPAIR'))` (사건과 구분의 짝)",
  "`REVENUE_EVENT_CD NOT IN ('DELIVERY_FEE', 'CLAIM_FEE') OR NET_REVENUE_AMT >= 0 OR ORIGINAL_REVENUE_LEDGER_ID IS NOT NULL` (돌려준 배송비는 원래 줄을 가리킴)",
- "`REFUND_REQUEST_ID IS NULL OR FEE_TYPE_CD IS NOT NULL`"]
+ "`REFUND_REQUEST_ID IS NULL OR FEE_TYPE_CD IS NOT NULL`",
+ "`REVENUE_EVENT_CD <> 'RECOGNITION' OR (RECOGNIZED_QTY >= 1 AND GROSS_SALES_AMT >= 0 AND DISCOUNT_AMT >= 0 AND POINT_USED_AMT >= 0 AND NET_REVENUE_AMT >= 0 AND VAT_AMT >= 0 AND (COST_AMT IS NULL OR COST_AMT >= 0))` (인식은 모두 0 이상, 2026-12-25 27번)",
+ "`REVENUE_EVENT_CD NOT IN ('RECOGNITION_REVERSAL', 'RETURN') OR (RECOGNIZED_QTY <= -1 AND GROSS_SALES_AMT <= 0 AND DISCOUNT_AMT <= 0 AND POINT_USED_AMT <= 0 AND NET_REVENUE_AMT <= 0 AND VAT_AMT <= 0 AND (COST_AMT IS NULL OR COST_AMT <= 0))` (되돌림과 반품은 모두 0 이하. 정정만 부호가 자유)",
+ "`REVENUE_EVENT_CD NOT IN ('DELIVERY_FEE', 'CLAIM_FEE') OR RECOGNIZED_QTY = 0` (배송비와 클레임 비용은 수량 없음)"]
 _P4.edit(_x, 'LEDGER_KEY_VAL', add='배송비 키: `DELIVERY_FEE:{BASE 또는 REMOTE_AREA}:{주문 ID}:{배송 완료 이력 ID}`, `DELIVERY_FEE:WAIVED:{주문 ID}`(무료배송 조건이 깨져 받은 것, 주문마다 한 번), `CLAIM_FEE:{구분}:{클레임 ID}`, 환불 `FEE_REFUND:{원래 원장 ID}:{환불 요청 ID}`, 되돌림 `REVERSE_FEE:{원래 원장 ID}:{이력 ID}` (WC-431 A).')
 _x['idx'].append('IX `IX_SCM_SETTLEMENT_REVENUE_LEDGER_REFUND_REQUEST_ID` (`REFUND_REQUEST_ID`)')
 CODES['FEE_TYPE_CD'] = vals(('BASE', '기본 배송비', 'Base Delivery Fee', '처음 주문 때 낸 것'), ('REMOTE_AREA', '도서산간 추가 배송비', 'Remote Area Delivery Fee', ''), ('WAIVED_REBILL', '조건이 깨져 받은 배송비', 'Waived Fee Rebilled', '반품 뒤 무료배송 기준 아래가 돼 환불에서 뺀 것 (주문 OC-373 B)'),
@@ -71,6 +74,10 @@ _add(_x, '원인', [yn('CORRECTION_YN', '정정 행 여부', 'Correction Yes or 
 _P4.swap(_x, 'check', "`(ADJUSTMENT_TYPE_CD IN ('FOREIGN_EXCHANGE_DIFFERENCE', 'BULK_SALE')) = ", "`(ADJUSTMENT_TYPE_CD IN ('FOREIGN_EXCHANGE_DIFFERENCE', 'BULK_SALE') AND CORRECTION_YN = 'N') = (APPROVED_BY_ADMIN_USER_ID IS NULL) AND (APPROVED_BY_ADMIN_USER_ID IS NULL) = (APPROVED_AT IS NULL)` (환차손익과 일괄 매각의 처음 줄만 승인 없음. 정정은 늘 승인, WC-69 A, WC-270 A, WC-405 A)")
 _P4.swap(_x, 'check', "`(ADJUSTMENT_TYPE_CD = 'BULK_SALE') = (BOOK_VALUE_AMT", "`(ADJUSTMENT_TYPE_CD = 'BULK_SALE') = (BOOK_VALUE_AMT IS NOT NULL) AND (ADJUSTMENT_TYPE_CD <> 'BULK_SALE' OR (SOURCE_TABLE_NM IS NOT NULL AND SOURCE_TABLE_NM = 'SCM_DISPOSAL_WORK' AND (ADJUSTMENT_AMT < 0) = (CORRECTION_YN = 'N')))` (매각은 장부가 필수, 처음은 음수·정정은 양수, WC-270 A, WC-405 A)")
 _P4.swap(_x, 'check', "`(ADJUSTMENT_TYPE_CD = 'LOSS_RECOVERY') = (ORIGINAL", "`(ADJUSTMENT_TYPE_CD = 'LOSS_RECOVERY' OR CORRECTION_YN = 'Y') = (ORIGINAL_ADJUSTMENT_LEDGER_ID IS NOT NULL) AND (ADJUSTMENT_TYPE_CD <> 'LOSS_RECOVERY' OR (ADJUSTMENT_AMT < 0) = (CORRECTION_YN = 'N'))` (회수와 정정은 원래 줄 필수, WC-405 A)")
+_add(_x, '금액', [('CURRENCY_CD', '회수 통화 코드', 'Recovery Currency Code', 'CHAR(3)', 'Y', '', 'CK (테이블 수준)', '손실 회수금이나 그 수수료가 외화였을 때만. 원화로 생긴 줄은 비운다 (WC-455 A).'),
+  ('FOREIGN_AMT', '회수 외화 금액', 'Recovery Foreign Amount', 'DECIMAL(18,4)', 'Y', '', 'CK (테이블 수준)', '조정 금액과 같은 부호. 환율은 두 금액에서 계산하고(조정 금액 ÷ 이 값) 적용 시점은 발생 일시(입금 일시)다. 예: 600달러가 840,000원이면 −600, −840,000, 환율 1,400 (WC-455 A).')])
+_x['check'].append("`(CURRENCY_CD IS NULL) = (FOREIGN_AMT IS NULL) AND (CURRENCY_CD IS NULL OR (CURRENCY_CD <> 'KRW' AND ADJUSTMENT_TYPE_CD IN ('LOSS_RECOVERY', 'RECOVERY_FEE') AND FOREIGN_AMT <> 0 AND (FOREIGN_AMT < 0) = (ADJUSTMENT_AMT < 0)))` (외화는 회수와 그 수수료 줄에만, 부호가 같음, WC-455 A)")
+_x['check'].append("`ADJUSTMENT_TYPE_CD <> 'RECOVERY_FEE' OR (SOURCE_TABLE_NM IS NOT NULL AND SOURCE_TABLE_NM = 'SCM_CARGO_LOSS_CLAIM' AND (ADJUSTMENT_AMT > 0) = (CORRECTION_YN = 'N'))` (수수료는 비용이라 양수, WC-455 A 조건)")
 _x['idx'].append("UK 함수 인덱스: `UK_SCM_SETTLEMENT_ADJUSTMENT_LEDGER_CORRECTION` `((CASE WHEN CORRECTION_YN = 'Y' THEN ORIGINAL_ADJUSTMENT_LEDGER_ID END))` (한 줄은 한 번만 정정)")
 # --- 6. 받은 자료 파일: 경비 부가세 (WC-421 A, 23 → 27)
 _x = _t('EXTERNAL_FILE')
@@ -207,11 +214,13 @@ CODES['OPENING_BALANCE_TYPE_CD'] = vals(('ITEM_COST', '품목 원가', 'Item Cos
 CODES['OPENING_BALANCE_BASIS_CD'] = vals(('PURCHASE_EVIDENCE', '매입 증빙', 'Purchase Evidence', ''), ('ACCOUNTING_BOOK', '회계 장부', 'Accounting Book', ''), ('LEDGER_TOTAL', '원장 합계', 'Ledger Total', ''), ('ESTIMATE', '추정', 'Estimate', '승인 화면에 건수와 금액을 따로 보임'), ('UNKNOWN', '미확인', 'Unknown', '단가와 금액을 비움'))
 CODES['OPENING_BALANCE_STATUS_CD'] = vals(('DRAFT', '작성', 'Draft', ''), ('APPROVED', '승인', 'Approved', ''), ('SUPERSEDED', '대체됨', 'Superseded', ''))
 _val('ADJUSTMENT_TYPE_CD', ('TRANSIT_LOSS', '운송 중 분실 손실', 'Transit Loss', '배에서 사라진 물건. 물건값, 운임, 관세를 줄마다 나눠 적는다. 키 `TRANSIT_LOSS:{선적 상품 ID}:{GOODS 또는 FREIGHT 또는 DUTY}`. 돌려받은 관세, 보험금, 배상금은 손실 회수 줄이 이 줄을 가리킨다. 회계 처리를 검토하기 전에는 서버가 막는다 [확인 필요: 회계] (WC-445 조건부 A)'))
-P4_LATE_VALS2 = [('ADJUSTMENT_TYPE', 'TRANSIT_LOSS')]  # 번호는 맨 뒤
+_val('ADJUSTMENT_TYPE_CD', ('RECOVERY_FEE', '회수 수수료', 'Recovery Fee', '손실 회수금이 들어올 때 은행이 뗀 돈, 양수. 키 `RECOVERY_FEE:{청구 번호}:{회사 계좌}:{은행 거래번호}`. 통장에 찍힌 금액 = 회수 합 − 수수료 합. 계정은 [확인 필요: 회계] (WC-455 A 조건)'))
+_val('BANK_MATCH_TARGET_CD', ('CARGO_LOSS_CLAIM', '해외 운송 손실 청구', 'Cargo Loss Claim', '보험금, 관세 환급, 운송사 배상 입금 (WC-453 A)'))
+P4_LATE_VALS2 = [('ADJUSTMENT_TYPE', 'TRANSIT_LOSS'), ('BANK_MATCH_TARGET', 'CARGO_LOSS_CLAIM'), ('ADJUSTMENT_TYPE', 'RECOVERY_FEE')]  # 번호는 맨 뒤
 P4_LATE_GROUPS = ('FEE_TYPE_CD', 'OPENING_BASIS_CD', 'JOURNAL_SOURCE_CD', 'OPENING_BALANCE_TYPE_CD', 'OPENING_BALANCE_BASIS_CD', 'OPENING_BALANCE_STATUS_CD', 'COST_BASIS_STATUS_CD', 'NEGATIVE_SETTLEMENT_METHOD_CD')
 P4_LATE_VALS = [('PG_PAYOUT_STATUS', 'CARRIED_OVER'), ('MATCH_STATUS', 'RETURNED'), ('BANK_MATCH_TARGET', 'SUPPLIER_REFUND'), ('DIFFERENCE_TYPE', 'DUPLICATE_BILLED'), ('DIFFERENCE_TYPE', 'PAYEE_ACCOUNT_MISMATCH'), ('VAT_LINE_KIND', 'EXPENSE_PURCHASE')]
 PHASE = {t['t']: '4차' for t in T}
-P4_COUNT = {'REVENUE_LEDGER': 37, 'MONTHLY_REVENUE': 23, 'FREIGHT_COST_ALLOCATION': 22, 'ITEM_MONTHLY_COST': 26, 'ADJUSTMENT_LEDGER': 24, 'EXTERNAL_FILE': 27, 'EXTERNAL_FILE_LINE': 20, 'PG_TRANSACTION': 33, 'PG_PAYOUT': 25, 'PG_FEE_CONTRACT': 21, 'BANK_TRANSACTION': 24,
+P4_COUNT = {'REVENUE_LEDGER': 37, 'MONTHLY_REVENUE': 23, 'FREIGHT_COST_ALLOCATION': 22, 'ITEM_MONTHLY_COST': 26, 'ADJUSTMENT_LEDGER': 26, 'EXTERNAL_FILE': 27, 'EXTERNAL_FILE_LINE': 20, 'PG_TRANSACTION': 33, 'PG_PAYOUT': 25, 'PG_FEE_CONTRACT': 21, 'BANK_TRANSACTION': 24,
   'RECONCILIATION_RUN': 25, 'RECONCILIATION_DIFFERENCE': 31, 'AFFILIATE': 36, 'AFFILIATE_PAYOUT': 36, 'MONTHLY_CLOSING': 22, 'MONTHLY_BALANCE': 23, 'MONTHLY_VAT': 23, 'JOURNAL_SUMMARY': 22, 'OPENING_BALANCE': 25}
 assert len(T) == 20
 _bad = {n: (_P4.count(_t(n)), k) for n, k in P4_COUNT.items() if _P4.count(_t(n)) != k}

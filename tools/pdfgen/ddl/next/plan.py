@@ -101,12 +101,17 @@ UNITS = [
               ("SELECT 1 FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_TYPE_CD = 'LATE_INTEREST'", 'Late interest rows need their due date and paid date copied first')]},
     {'file': 'V154__code_scm_supplier_bank_account.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 27번: 운영자재 창고 이동, 월 자료의 이동 칸, 검수 대금 판단 기록, 협력사 반환과 서로 지움, 입고·처분 정정의 유일 키. 원본은 10번의 inv/phase4.py, sou/phase4g.py
-    {'file': 'V156__scm_supply_transfer_inspection_decision.sql', 'basis': 'IC-603 A, WC-439 A, WC-440 A (2026-12-25 11:54 승인), WC-446 A (12:08), WC-452 A (12:34), WC-402 A, WC-405 A (11:20)',
+    {'file': 'V156__scm_supply_transfer_inspection_decision.sql', 'merged': True, 'basis': 'IC-603 A, WC-439 A, WC-440 A (2026-12-25 11:54 승인), WC-446 A (12:08), WC-452 A (12:34), WC-402 A, WC-405 A (11:20)',
      'changes': [('INV_SUPPLY_LEDGER', '*'), ('INV_SUPPLY_MONTHLY_SNAPSHOT', '*'), ('SCM_DELIVERY_RECEIPT', '*'), ('SCM_SUPPLIER_PAYMENT', '*'), ('SCM_PURCHASE_LEDGER', '*'), ('SCM_RECEIPT', '*'), ('SCM_DISPOSAL_WORK', '*'), ('SCM_RECEIPT_COST', '*')]},
     # 27번: 정산 20개와 세트 원가 배분. 원본은 10번의 stl/phase4.py, sou/phase4f.py
-    {'file': 'V157__scm_settlement.sql', 'basis': 'WC-405 A, WC-412 A, WC-418~WC-425 A, WC-427 A, WC-431~WC-434 A, WC-443 A, WC-444 A, WC-447 A, WC-450 A (2026-12-25 08:12~12:27 승인)',
+    {'file': 'V157__scm_settlement.sql', 'merged': True, 'basis': 'WC-405 A, WC-412 A, WC-418~WC-425 A, WC-427 A, WC-431~WC-434 A, WC-443 A, WC-444 A, WC-447 A, WC-450 A (2026-12-25 08:12~12:27 승인)',
      'tables': [('stl', 'SCM_SETTLEMENT_' + x) for x in ('AFFILIATE', 'EXTERNAL_FILE', 'MONTHLY_CLOSING', 'PG_FEE_CONTRACT', 'PG_PAYOUT', 'PG_TRANSACTION', 'REVENUE_LEDGER', 'FREIGHT_COST_ALLOCATION', 'EXTERNAL_FILE_LINE', 'BANK_TRANSACTION', 'RECONCILIATION_RUN', 'RECONCILIATION_DIFFERENCE', 'ADJUSTMENT_LEDGER', 'ITEM_MONTHLY_COST', 'MONTHLY_REVENUE', 'MONTHLY_BALANCE', 'MONTHLY_VAT', 'JOURNAL_SUMMARY', 'AFFILIATE_PAYOUT', 'OPENING_BALANCE')] + [('sou', 'SCM_SET_COST_ALLOCATION')]},
-    {'file': 'V158__code_scm_settlement.sql', 'basis': '위의 두 파일과 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V158__code_scm_settlement.sql', 'merged': True, 'basis': '위의 두 파일과 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    # 27번: 해외 운송 손실 청구와 그 값을 쓰는 앞 표. 원본은 10번의 sou/phase4i.py
+    {'file': 'V162__scm_cargo_loss_claim.sql', 'basis': 'WC-455 A(외화 회수금 2칸, 회수 수수료), WC-449 B, WC-453 A, WC-454 조건부 A (2026-12-25 12:27, 12:46 승인)', 'tables': [('sou', 'SCM_CARGO_LOSS_CLAIM')],
+     'changes': [('SYS_EXTERNAL_VENDOR', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*'), ('SCM_RECEIPT_COST', '*'), ('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', '*')]},
+    {'file': 'V163__code_scm_cargo_loss_claim.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V165__scm_settlement_revenue_sign.sql', 'basis': '10번이 정함 2026-12-25. 매출 인식 원장의 칸 뜻(반품은 음수, 배송비 줄은 수량 0)을 CHECK로', 'tables': [], 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*')]},
     # 15번: 2차의 남은 것 (번호 V200~V219는 2번이 줌). V201은 손으로 쓴 파일(저장 결제수단이 비어 있는지 확인), V205는 기준 행이라 여기에 적지 않는다
     {'file': 'V200__prm_budget_reason.sql', 'merged': True, 'basis': 'PM-188 A (2026-12-25 11:26 승인)', 'changes': [('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'CK_PRM_DISCOUNT_POLICY_BUDGET_LEDGER_EVENT_REASON')]},
     {'file': 'V202__mbr_saved_payment_method.sql', 'merged': True, 'basis': 'C-319 A (11:18), C-329 A (11:41)', 'changes': [('MBR_SAVED_PAYMENT_METHOD', '*'), ('MBR_SAVED_PAYMENT_METHOD', 'FK_MBR_SAVED_PAYMENT_METHOD_CONSENT_ID'), ('MBR_CONSENT', '*')]},
@@ -117,7 +122,7 @@ UNITS = [
     {'file': 'V211__mbr_merge_evidence.sql', 'merged': True, 'basis': 'C-338 A (2026-12-25 13:03 승인), 확정설계_회원.md 3장', 'changes': [('MBR_ACCOUNT_MERGE_HIST', '*')]},
     {'file': 'V213__pay_withdrawal_forfeiture.sql', 'merged': True, 'basis': 'PYC-244 B (2026-12-25 13:03 승인), 확정설계_결제.md 끝', 'changes': [('PAY_POINT_LEDGER', '*')]},
     {'file': 'V214__code_merge_forfeiture.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
-    {'file': 'V215__pay_point_damage_return_fee.sql', 'basis': 'NS-129 A (2026-12-25 14:08 승인), PYC-247 A (13:51 승인)', 'changes': [('PAY_POINT_LEDGER', '*')]},
+    {'file': 'V215__pay_point_damage_return_fee.sql', 'merged': True, 'basis': 'NS-129 A (2026-12-25 14:08 승인), PYC-247 A (13:51 승인)', 'changes': [('PAY_POINT_LEDGER', '*')]},
     {'file': 'V218__comment_sales_stat.sql', 'basis': 'STB-111 (V42)의 설명 (2번)', 'changes': [('PRD_SKU_SALES_DAILY_STAT', '*')]},
 # 8번: 알림 종류 하나(NS-126 A). 값과 문구는 V222(common/sysvals_p2.py). 뒤에 알림 종류를 더하는 파일도 모든 값을 담아야 한다
  {'file': 'V221__clm_reason_changed_type.sql', 'basis': 'NS-126 A (2026-12-25 12:08 승인, docs/db/2차구현/남은답_2차_2026-12-25.md)',
@@ -128,7 +133,11 @@ UNITS = [
  # 8번: 임직원. 인증 목적 하나를 더하고, 합친 계정이 한도를 넘은 채 주문할 수 있게 1차 주문 표의 검사 하나를 뺀다. 값은 V226(common/sysvals_p2.py)
  {'file': 'V225__employee_email_and_limit.sql', 'basis': '회원 C-332 A, 주문 OC-394 A (2026-12-25 12:13 승인, docs/db/2차구현/질문_임직원할인.md)',
   'changes': [('SYS_VERIFICATION_CODE', 'CK_SYS_VERIFICATION_CODE_VERIFICATION_PURPOSE_CD'), ('ORD_MEMBER_ORDER_DETAIL', '*')]},
-    {'file': 'V231__code_pay_point_damage_return_fee.sql', 'basis': 'NS-129 A, PYC-247 A, 공통코드 CM-9 A·CM-13 A (V215의 값)', 'codes': True},
+    {'file': 'V231__code_pay_point_damage_return_fee.sql', 'merged': True, 'basis': 'NS-129 A, PYC-247 A, 공통코드 CM-9 A·CM-13 A (V215의 값)', 'codes': True},
+    {'file': 'V232__sys_evidence_retention_extension.sql', 'basis': 'C-343 A (2026-12-25 14:18 승인), 확정설계_회원.md 끝', 'tables': [('sys', 'SYS_EVIDENCE_RETENTION_EXTENSION')]},
+    {'file': 'V234__pay_card_deposit_refund.sql', 'basis': 'PYC-253 A (2026-12-25 14:18 승인), 확정설계_결제.md 끝', 'changes': [('PAY_PAYMENT_REFUND_DETAIL', '*'), ('PAY_PAYMENT_REFUND_DETAIL', 'FK_PAY_PAYMENT_REFUND_DETAIL_TRANSFER_REQUESTED_BY_ADMIN_USER_ID'), ('PAY_PAYMENT_REFUND_DETAIL', 'FK_PAY_PAYMENT_REFUND_DETAIL_TRANSFER_APPROVED_BY_ADMIN_USER_ID'),
+        ('PAY_PAYMENT_REFUND_DETAIL', 'FK_PAY_PAYMENT_REFUND_DETAIL_REJECTED_PAYMENT_REFUND_ID'), ('PAY_DEPOSIT_LEDGER', '*'), ('PAY_REFUND_REQUEST', '*'), ('PAY_PAYMENT_REFUND', '*')]},
+    {'file': 'V235__code_evidence_card_refund.sql', 'basis': 'C-343 A, PYC-253 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

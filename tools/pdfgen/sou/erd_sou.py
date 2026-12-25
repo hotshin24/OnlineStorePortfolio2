@@ -44,7 +44,7 @@ def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
     L = ['---', 'title: 공급·정산 묶음 · 생산·소싱 (SCM_) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/sou/erd_sou.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 생산·소싱 테이블 {len(BY)}개(모두 4차, 이름 후보, WC-201~WC-265, WC-268). 다른 도메인 상자는 생산·소싱 FK가 가리키는 테이블이다. 선을 뺀 FK: {SKIP_TXT}, 관리자. 재고 원장 행은 값 참조라 그리지 않았다.',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/sou/erd_sou.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 생산·소싱 테이블 {len(BY)}개(모두 4차, 이름 후보, WC-201~WC-265, WC-268, 4차 재설계 WC-401~WC-454). 다른 도메인 상자는 생산·소싱 FK가 가리키는 테이블이다. 선을 뺀 FK: {SKIP_TXT}, 관리자. 재고 원장 행은 값 참조라 그리지 않았다.',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--|| 1:1(공유 PK). 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께, 관리자 FK는 개수)',
          'erDiagram']
     for g, ns in GROUPS:
@@ -74,7 +74,7 @@ _G = {
     'PRODUCTION_SCHEDULE': (840, 220),
     'PURCHASE_ORDER': (1260, 220),
     'PURCHASE_ORDER_CHANGE': (1680, 220),
-    'CARGO_SHIPMENT': (2520, 220),
+    'CARGO_SHIPMENT': (2520, 220), 'CARGO_LOSS_CLAIM': (2940, 220),  # WC-453 A
     'MATERIAL_STOCK': (0, 440),
     'PURCHASE_ORDER_LINE': (1260, 440),
     'INV_INBOUND_PLAN': (1680, 440),
@@ -84,14 +84,14 @@ _G = {
     'RECEIPT_COST': (840, 660), 'RECEIPT_LINE': (840, 880),  # 창고 입고 줄
     'DELIVERY_RECEIPT': (1680, 660),
     'CARGO_SHIPMENT_ITEM': (2100, 660),
-    'COLOR_LOT_INSPECTION': (0, 880),
+    'COLOR_LOT_INSPECTION': (0, 880), 'RECEIPT_LINE': (840, 880),
     'PURCHASE_LEDGER': (1260, 880),
     'VENDOR_RETURN': (1680, 880),
     'DELIVERY_CONFIRMATION': (2100, 880),
     'STYLE_TARGET_COST': (0, 1100),
     'SET_COST_ALLOCATION': (420, 1100),
     'SEASON_PLAN': (840, 1100),
-    'SUPPLIER_PAYMENT': (1260, 1100),
+    'SUPPLIER_PAYMENT': (1260, 1100), 'SUPPLIER_BANK_ACCOUNT': (1680, 1100),  # WC-428 C
     'COLOR_SWATCH': (2100, 1100),
 }
 POS = {_n(k): (x, y, SW, SH) for k, (x, y) in _G.items()}
@@ -100,6 +100,7 @@ _S = 'SCM_'
 ROUTE = {
     (_S + 'PURCHASE_LEDGER', _S + 'DELIVERY_CONFIRMATION'): ([(1532, 1010), (2270, 1010)], 'exitX=0.8;exitY=1;entryX=0.5;entryY=1;', (0, 10)),
     (_S + 'PURCHASE_LEDGER', _S + 'PURCHASE_ORDER_CHANGE'): ([(1630, 897), (1630, 263)], 'exitX=1;exitY=0.3;entryX=0;entryY=0.75;', (0.4, -10)),
+    (_S + 'RECEIPT_COST', _S + 'CARGO_SHIPMENT_ITEM'): ([(1146, 760), (2168, 760)], 'exitX=0.9;exitY=1;entryX=0.2;entryY=1;', (-0.6, 0)),
     (_S + 'VENDOR_RETURN', 'INV_INBOUND_PLAN'): ([(2060, 897), (2060, 480)], 'exitX=1;exitY=0.3;entryX=1;entryY=0.7;', (0, 10)),
     (_S + 'PURCHASE_LEDGER', 'INV_INBOUND_PLAN'): ([], '', (-0.55, 0)),
     (_S + 'PURCHASE_LEDGER', _S + 'CARGO_SHIPMENT_ITEM'): ([], '', (-0.55, 0)),
@@ -124,8 +125,8 @@ def summary_cells():
     missing = (set(BY) | set(EXT)) - set(POS)
     assert not missing, missing
     cells.append(f'<mxCell id="soutitle" value="{esc("공급·정산 묶음 · 생산·소싱 (SCM_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → sou/erd_sou.py ({TODAY}) · 생산·소싱 테이블 {len(BY)}개(모두 4차, 이름 후보, WC-201~WC-265, WC-268) · 회색 점선 상자 = 다른 도메인 · '
-            f'선을 뺀 FK: {SKIP_TXT}, 관리자 (선이 76개라 겹침을 줄임) · 재고 원장 행은 값 참조라 그리지 않음 · 선 없는 상자(목표 원가, 세트 원가 배분, 시즌 계획, 생산 계획 일부, 견본)는 상품 마스터·협력사만 가리킴 · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → sou/erd_sou.py ({TODAY}) · 생산·소싱 테이블 {len(BY)}개(모두 4차, 이름 후보, WC-201~WC-265, WC-268, 4차 재설계 WC-401~WC-454) · 회색 점선 상자 = 다른 도메인 · '
+            f'선을 뺀 FK: {SKIP_TXT}, 관리자 (겹침을 줄이려고 뺌) · 재고 원장 행은 값 참조라 그리지 않음 · 선 없는 상자(목표 원가, 세트 원가 배분, 시즌 계획, 생산 계획 일부, 견본)는 상품 마스터·협력사만 가리킴 · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="sounote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-90" width="1600" height="56" as="geometry"/></mxCell>')
     vid = {}
