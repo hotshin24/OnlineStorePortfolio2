@@ -32,10 +32,11 @@ class StyleFactTools {
     AiTool facts() {
         return ToolKit.tool("style_facts", "상품 하나의 지금 재고와 어제까지 30일의 판매량. 볼 권한이 없는 값은 비어 있고 note에 적혀 있다", List.of(ToolKit.styleNo(true)),
                 "PRD_PRICE_CHANGE", Scope.BRAND, true, Set.of("styleNo", "styleNm", "color", "size", "soldQty", "orderableQty", "unconfirmedDays"), 50, c -> {
+            // 둘 다 볼 수 없으면 0건이 아니라 권한 거절. 품번을 찾기 전에 정한다: 있는 품번과 없는 품번의 답이 달라지지 않게 (HX-32)
+            if (!simulation.factsVisible(ToolKit.admin(c))) throw new AiTool.NotPermitted();
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
             Facts f = lookup.id(ToolKit.admin(c), c.code("styleNo")) == null ? null : simulation.facts(ToolKit.admin(c), c.code("styleNo"));
             if (f == null) return Found.none(cond);
-            if (f.soldQty() == null && f.orderableQty() == null) throw new AiTool.NotPermitted();   // 둘 다 볼 수 없으면 0건이 아니라 권한 거절
             List<String> notes = new ArrayList<>();
             notes.add(f.soldQty() == null ? "판매량은 볼 권한이 없음." : "판매량은 " + f.from() + "~" + f.to() + "에 결제된 수량이고 취소와 반품을 빼지 않았다."
                     + (f.unconfirmedDays() > 0 ? " 집계를 확인하지 못한 날이 " + f.unconfirmedDays() + "일 있어 적게 잡혔을 수 있다." : ""));

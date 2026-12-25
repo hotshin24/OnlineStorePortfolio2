@@ -129,6 +129,13 @@ public class SimulationService {
     /** 상품의 지금 재고와 끝난 30일의 판매량. 볼 수 없는 값은 null이다. 없는 품번이면 null */
     public record Facts(String styleNm, LocalDate from, LocalDate to, Long soldQty, Integer unconfirmedDays, Long orderableQty, boolean stockAllowed, List<SizeRow> sizes) {}
 
+    /** facts에서 판매와 재고 가운데 하나라도 볼 수 있는가. 품번과 상관없는 답이라, 상품을 찾기 전에 물어 "권한 없음"이 품번이 있는지를 드러내지 않게 한다 */
+    @Transactional(readOnly = true)
+    public boolean factsVisible(long adminUserId) {
+        List<String> perms = authz.permissions(adminUserId);
+        return perms.contains("SYS_STAT_PRODUCT:READ") || perms.contains("INV_STOCK:READ") && authz.warehouseScopes(adminUserId).contains(-1L);
+    }
+
     @Transactional(readOnly = true)
     public Facts facts(long adminUserId, String styleNo) {
         LocalDate to = LocalDate.now(clock).minusDays(1), from = to.minusDays(29);
