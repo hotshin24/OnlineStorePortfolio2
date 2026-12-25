@@ -118,6 +118,7 @@ public class RevenueService {
     private List<Event> events(long orderId, Map<Long, Item> items, Book book, LocalDateTime start) {
         List<Event> all = new ArrayList<>(mapper.findEvents(orderId));
         Map<Long, Integer> known = new HashMap<>();   // 처음 줄의 수량. 정정은 기록만 고치므로 주문의 반품 수량은 처음 줄과 맞는다
+        Set<Long> detailedAfter = new HashSet<>();   // 장부를 연 뒤에 적은 금액 상세가 있는 주문 상품
         for (ReturnDetail d : mapper.findReturns(orderId)) {
             if (d.invalidSource) throw new UnclearException("환불 요청이나 신청 상품이 맞지 않음: 반품 상세 " + d.returnDetailId);
             List<ReturnDetail> chain = book.chains.computeIfAbsent(d.processKeyVal, k -> new ArrayList<>());
@@ -125,6 +126,7 @@ public class RevenueService {
                 throw new UnclearException("반품 상세의 순번이나 주문 상품이 맞지 않음: " + d.returnDetailId);
             chain.add(d);
             if (d.correctionSn == 0 && d.claimItemId != null) known.merge(d.orderItemId, d.qty, Integer::sum);
+            if (d.correctionSn == 0 && !d.recordedAt.isBefore(start)) detailedAfter.add(d.orderItemId);
             LocalDateTime at = d.correctionSn == 0 && rules.returnOnRefund() ? d.refundedAt : d.confirmedAt;
             if (at == null) continue;   // 환불한 날에 빼기로 했고 아직 환불 전
             Event e = new Event();
@@ -141,12 +143,22 @@ public class RevenueService {
             int missing = i.returnedQty - known.getOrDefault(i.orderItemId, 0);
             // 개장 전에 이미 끝났다고 확인되는 반품만 과거 수량에서 뺀다.
             if (i.missingClaimAt != null && !i.missingClaimAt.isBefore(start)
-                    || missing > 0 && (i.lastReturnedAt == null || !i.lastReturnedAt.isBefore(start)))
+                    || missing > 0 && !endedBefore(i, start, detailedAfter.contains(i.orderItemId)))
                 throw new UnclearException("금액 상세가 없는 반품이 있음: 주문 상품 " + i.orderItemId + " " + i.returnedQty + "/" + known.getOrDefault(i.orderItemId, 0));
-            if (missing > 0) book.oldReturned.merge(i.orderItemId, missing, Integer::sum);
+            if (missing > 0) book.returnedBefore(i.orderItemId, missing);
         }
         all.sort(Comparator.comparing((Event e) -> e.recordedAt).thenComparing(e -> e.sourceId));
         return all;
+    }
+
+    /**
+     * 상세가 없는 반품이 장부를 열기 전에 끝났나. 일부 반품은 반품 완료 이력을 남기지 않으므로 신청이 끝난 때를 먼저 본다.
+     * 연 뒤에 전량 반품이 됐으면 연 뒤에 적은 상세가 있어야 한다. 없으면 상세 없는 반품이 연 뒤에도 있었던 것이다. 끝난 때를 모르면 아니라고 본다
+     */
+    private static boolean endedBefore(Item i, LocalDateTime start, boolean detailedAfter) {
+        boolean claimBefore = i.missingClaimAt != null && i.missingClaimAt.isBefore(start);
+        if (i.lastReturnedAt == null) return claimBefore;
+        return i.lastReturnedAt.isBefore(start) || claimBefore && detailedAfter;
     }
 
     /** 계정 종류와 관계없이 승인 당시의 연결만 본다 (WC-462 A). */
@@ -161,7 +173,8 @@ public class RevenueService {
     private void delivered(Book b, Item it, Event e) {
         String key = "RECOGNIZE:" + e.sourceId;
         if (b.has(key)) return;
-        int required = e.qty > 0 ? e.qty : it.orderQty - it.canceledQty, qty = required - b.returned(it.orderItemId);
+        // 열기 전에 반품된 수량은 원장에 줄이 없으므로 따로 뺀다
+        int required = e.qty > 0 ? e.qty : it.orderQty - it.canceledQty, qty = required - b.returned(it.orderItemId) - b.oldClaimReturned.getOrDefault(it.orderItemId, 0);
         if (b.held(it.orderItemId) != 0) throw new UnclearException("이미 매출로 넣은 상품이 다시 배송 완료됨: 주문 상품 " + it.orderItemId);
         if (qty < 1) return;
         Line l = b.line(key, "RECOGNITION", e, monthOf(e.occurredAt));
@@ -392,6 +405,8 @@ public class RevenueService {
         /** 장부를 열기 전에 배송 완료되고 되돌리지 않은 주문 상품 */
         final Map<Long, Event> old = new HashMap<>();
         final Map<Long, Integer> oldReturned = new HashMap<>();
+        /** 그중 신청이 있는 반품만. 미수령 환불은 취소 수량에 들어 있어 다시 배송 완료될 때 또 빼지 않는다 */
+        final Map<Long, Integer> oldClaimReturned = new HashMap<>();
         /** 반품 처리 키마다 처음 줄과 정정 줄 */
         final Map<String, List<ReturnDetail>> chains = new HashMap<>();
         final Map<Long, Item> items;
@@ -411,9 +426,16 @@ public class RevenueService {
             if ("DELIVERED".equals(e.kind)) old.put(it.orderItemId, e);
             else if ("REVERTED".equals(e.kind)) old.remove(it.orderItemId);
             else if (e.detail.correctionSn == 0) {
-                oldReturned.merge(it.orderItemId, e.qty, Integer::sum);
+                if (e.detail.claimItemId != null) returnedBefore(it.orderItemId, e.qty);
+                else oldReturned.merge(it.orderItemId, e.qty, Integer::sum);
                 closedBefore.add(e.detail.processKeyVal);
             }
+        }
+
+        /** 장부를 열기 전에 끝난, 신청이 있는 반품 */
+        void returnedBefore(long itemId, int qty) {
+            oldReturned.merge(itemId, qty, Integer::sum);
+            oldClaimReturned.merge(itemId, qty, Integer::sum);
         }
 
         /** 미수령 환불도 취소 수량에 들어가므로 지금의 취소 수량을 과거 배송에서 빼지 않는다. */
