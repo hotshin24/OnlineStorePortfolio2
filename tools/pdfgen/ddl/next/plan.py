@@ -12,9 +12,14 @@ UNITS = [
   'tables': [('dlv', x) for x in ('DLV_COURIER_RATE', 'DLV_REMOTE_AREA_POSTCODE', 'DLV_PICKUP_REQUEST', 'DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP', 'DLV_PICKUP_WAYBILL', 'DLV_PICKUP_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ITEM',
                                   'DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_STATUS_HIST', 'DLV_SHIPMENT_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT', 'DLV_COURIER_INTERFACE_LOG')]},
  {'file': 'V51__code_dlv_phase2.sql', 'merged': True, 'basis': '배송 DC-237 A~DC-266 A (2026-12-24 승인), 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # V54(사고 알림 일수의 허용 범위, DC-270 A)는 손으로 쓴 기준 행 파일이라 여기에 적지 않는다
+ {'file': 'V56__dlv_pickup_cancel_reasons.sql', 'basis': '배송 DC-273 B (2026-12-25 11:26 승인, docs/db/2차구현/질문_접수취소사유_DC-273.md)',
+  'changes': [('DLV_PICKUP', 'CK_DLV_PICKUP_PICKUP_CANCEL_REASON_CD'), ('DLV_PICKUP_REQUEST', 'CK_DLV_PICKUP_REQUEST_PICKUP_REQUEST_CANCEL_REASON_CD'),
+              ('DLV_PICKUP_REQUEST_ITEM', 'CK_DLV_PICKUP_REQUEST_ITEM_LAST_CANCEL_REASON_CD')]},
  # V57(사고의 정책값·대상 값, 회수 목표 일수)은 dlv/sysvals_p2.py가 만드는 기준 행 파일이라 여기에 적지 않는다
  {'file': 'V58__dlv_pickup_target_comment.sql', 'basis': '배송 DC-272 A (2026-12-25 승인, docs/db/2차구현/질문_회수목표일_DC-272.md)',
   'changes': [('DLV_PICKUP_REQUEST', 'INTERNAL_PICKUP_TARGET_DT')]},
+ {'file': 'V73__code_dlv_pickup_cancel_reasons.sql', 'basis': '배송 DC-273 B (2026-12-25 11:26 승인), 공통코드 CM-9 A', 'codes': True},
     # 15번: 마케팅·전시 12개와 회원 2개. V60(등급 쿠폰 칸 비우기)과 V67(기준 행)은 손으로 쓰는 파일이라 여기에 적지 않는다
     {'file': 'V61__prm_policy.sql', 'basis': 'PM-154 A, PM-159 A~PM-161 A, PM-163, PM-164 A, PM-168 A~PM-170 A',
      'tables': [('prm', 'PRM_CAMPAIGN'), ('prm', 'PRM_DISCOUNT_POLICY'), ('prm', 'PRM_DISCOUNT_POLICY_RULE')]},
@@ -40,6 +45,9 @@ UNITS = [
   'changes': [('CLM_CLAIM', 'CK_CLM_CLAIM_SHIPPING_FEE_WAIVER_REASON_CD'), ('CLM_CLAIM_ITEM', 'CONFIRMED_COURIER_LOST_QTY'),
               ('CLM_CLAIM_ITEM', 'CK_CLM_CLAIM_ITEM_CONFIRMED_COURIER_LOST_QTY'), ('CLM_CLAIM_ITEM', 'CK_CLM_CLAIM_ITEM_INSPECTION')]},
  {'file': 'V81__code_clm_waiver_reason.sql', 'basis': '클레임 CL-217 A, 이름 NS-120 A (2026-12-25 승인), 공통코드 CM-9 A', 'codes': True},
+ {'file': 'V83__clm_lost_claim_reason.sql', 'basis': '클레임 CL-220 A, 이름 NS-121 A (2026-12-25 승인, docs/db/2차구현/질문_회수분실부인_CL-220_이름_NS-120.md)',
+  'changes': [('CLM_CLAIM_STATUS_HIST', 'STATUS_CHANGE_REASON_CD'), ('CLM_CLAIM_STATUS_HIST', 'CK_CLM_CLAIM_STATUS_HIST_STATUS_CHANGE_REASON_CD')]},
+ {'file': 'V84__code_clm_lost_claim_reason.sql', 'basis': '클레임 CL-220 A, 이름 NS-121 A (2026-12-25 승인), 공통코드 CM-9 A', 'codes': True},
  {'file': 'V90__prm_review.sql', 'basis': '리뷰 PM-407 A, PM-409 A, PM-410 A, PM-412 A, PM-416 A, PM-425 A, PM-427 A, PM-430 A (사용자 승인 2026-12-25 07:30), PM-415 A (07:35), AD-56 A, PM-422 A, PM-424 A',
   'tables': [('rvw', x) for x in ('PRM_REVIEW', 'PRM_REVIEW_WRITER_SNAPSHOT', 'PRM_REVIEW_MODERATION', 'PRM_REVIEW_MEDIA', 'PRM_REVIEW_REPORT', 'PRM_REVIEW_HELPFUL')]},
  {'file': 'V91__code_prm_review.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
