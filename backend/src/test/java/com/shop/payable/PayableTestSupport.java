@@ -219,7 +219,13 @@ abstract class PayableTestSupport {
     List<Long> unpaid(long sp) { return jdbc.queryForList("SELECT KRW_AMT FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ? AND SUPPLIER_PAYMENT_ID IS NULL ORDER BY PURCHASE_LEDGER_ID", Long.class, sp); }
 
     List<String> costs() {
-        return jdbc.queryForList("SELECT CONCAT(COST_STATUS_CD, ' ', CAST(RECEIPT_QTY AS SIGNED), ' ', TOTAL_COST_AMT, ' ', CONFIRMED_UNIT_COST_AMT) FROM SCM_RECEIPT_COST WHERE RECEIPT_COST_ID > ? ORDER BY RECEIPT_COST_ID", String.class, max[5]);
+        return jdbc.queryForList("SELECT CONCAT(COST_STATUS_CD, ' ', CAST(RECEIPT_QTY AS SIGNED), ' ', TOTAL_COST_AMT, ' ', CONFIRMED_UNIT_COST_AMT) FROM SCM_RECEIPT_COST WHERE RECEIPT_COST_ID > ? ORDER BY RECEIPT_COST_ID", String.class, before("SCM_RECEIPT_COST"));
+    }
+
+    /** 시험을 시작할 때 그 표의 마지막 번호. 시험 자료의 행을 빼고 센다 */
+    long before(String table) {
+        for (int i = 0; i < KEYS.length; i++) if (KEYS[i][1].equals(table)) return max[i];
+        throw new IllegalArgumentException(table);
     }
 
     String state(String p) { return jdbc.queryForObject("SELECT SUPPLIER_PAYMENT_STATUS_CD FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_NO = ?", String.class, p); }
