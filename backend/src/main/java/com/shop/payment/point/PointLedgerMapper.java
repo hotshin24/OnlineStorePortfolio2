@@ -50,4 +50,15 @@ public interface PointLedgerMapper {
 
     /** 최근에 승인 없이 관리자가 준 금액. 합쳐진 옛 계정의 것도 넣는다 */
     long sumGrantedWithoutApproval(@Param("memberId") long memberId, @Param("since") LocalDateTime since);
+
+    /** 고객에게 보일 한 줄. 차감 내역, 관리자, 지급·조정 사유는 읽지 않는다. expiresDt는 적립 건에만 있다 */
+    record HistoryLine(Long pointLedgerId, String transactionTypeCd, String accrualReasonCd, String statusCd, Long amt, String description, String orderNo, java.time.LocalDate expiresDt, java.time.LocalDateTime createdAt) {}
+
+    /** @param group EARNED | USED | EXPIRED, null이면 모두 */
+    List<HistoryLine> findHistory(@Param("memberId") long memberId, @Param("group") String group, @Param("before") Long before, @Param("limit") int limit);
+
+    /** 고객의 예정 적립 합계와, until까지 끝나는 쓸 수 있는 금액과 가장 이른 날 */
+    record Upcoming(Long scheduledAmt, Long expiringAmt, java.time.LocalDate firstExpiresDt) {}
+
+    Upcoming findUpcoming(@Param("memberId") long memberId, @Param("today") java.time.LocalDate today, @Param("until") java.time.LocalDate until);
 }

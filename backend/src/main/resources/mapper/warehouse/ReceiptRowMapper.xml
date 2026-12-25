@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 한 행 저장·잠금 (4차 핵심 11표). 고치는 문장은 모두 행을 잠근 뒤에만 부르고, 행 버전이 있는 표는 1 올린다. 업무 조회는 같은 폴더의 다른 매퍼에 있다 -->
+<mapper namespace="com.shop.warehouse.mapper.ReceiptRowMapper">
+
+    <insert id="insertReceipt" useGeneratedKeys="true" keyProperty="receiptId">
+        INSERT INTO SCM_RECEIPT (RECEIPT_NO, WAREHOUSE_ID, RECEIPT_TYPE_CD, WORK_STATUS_CD, INCOMING_WAYBILL_NO, ORIGINAL_RECEIPT_ID, EXPECTED_ARRIVAL_DT, ARRIVED_AT, ARRIVED_BOX_CNT,
+            WORK_PRIORITY_CD, TARGET_AT, RESPONSIBLE_ADMIN_USER_ID, RESPONSIBLE_ASSIGNED_AT, STARTED_AT, COMPLETED_AT, CANCELED_AT, CANCEL_REASON_CN,
+            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{receiptNo}, #{warehouseId}, #{receiptTypeCd}, #{workStatusCd}, #{incomingWaybillNo}, #{originalReceiptId}, #{expectedArrivalDt}, #{arrivedAt},
+            #{arrivedBoxCnt}, #{workPriorityCd}, #{targetAt}, #{responsibleAdminUserId}, #{responsibleAssignedAt}, #{startedAt}, #{completedAt}, #{canceledAt},
+            #{cancelReasonCn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateReceipt">
+        UPDATE SCM_RECEIPT
+           SET RECEIPT_NO = #{receiptNo}, WAREHOUSE_ID = #{warehouseId}, RECEIPT_TYPE_CD = #{receiptTypeCd}, WORK_STATUS_CD = #{workStatusCd},
+               INCOMING_WAYBILL_NO = #{incomingWaybillNo}, ORIGINAL_RECEIPT_ID = #{originalReceiptId}, EXPECTED_ARRIVAL_DT = #{expectedArrivalDt},
+               ARRIVED_AT = #{arrivedAt}, ARRIVED_BOX_CNT = #{arrivedBoxCnt}, WORK_PRIORITY_CD = #{workPriorityCd}, TARGET_AT = #{targetAt},
+               RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId}, RESPONSIBLE_ASSIGNED_AT = #{responsibleAssignedAt}, STARTED_AT = #{startedAt},
+               COMPLETED_AT = #{completedAt}, CANCELED_AT = #{canceledAt}, CANCEL_REASON_CN = #{cancelReasonCn}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE RECEIPT_ID = #{receiptId}
+    </update>
+
+    <select id="lockReceipts" resultType="com.shop.warehouse.domain.ReceiptRow">
+        SELECT RECEIPT_ID, RECEIPT_NO, WAREHOUSE_ID, RECEIPT_TYPE_CD, WORK_STATUS_CD, INCOMING_WAYBILL_NO, ORIGINAL_RECEIPT_ID, EXPECTED_ARRIVAL_DT, ARRIVED_AT,
+               ARRIVED_BOX_CNT, WORK_PRIORITY_CD, TARGET_AT, RESPONSIBLE_ADMIN_USER_ID, RESPONSIBLE_ASSIGNED_AT, STARTED_AT, COMPLETED_AT, CANCELED_AT,
+               CANCEL_REASON_CN, ROW_VER
+          FROM SCM_RECEIPT
+         WHERE RECEIPT_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY RECEIPT_ID FOR UPDATE
+    </select>
+
+    <insert id="insertReceiptLine" useGeneratedKeys="true" keyProperty="receiptLineId">
+        INSERT INTO SCM_RECEIPT_LINE (RECEIPT_ID, RECEIPT_LINE_SN, RECEIPT_LINE_HANDLING_CD, SKU_ID, INBOUND_PLAN_ID, PLANNED_QTY, COUNTED_QTY, RECEIVED_QTY, CARTON_NO,
+            REVERSED_RECEIPT_LINE_ID, DECIDED_BY_ADMIN_USER_ID, DECIDED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{receiptId}, #{receiptLineSn}, #{receiptLineHandlingCd}, #{skuId}, #{inboundPlanId}, #{plannedQty}, #{countedQty}, #{receivedQty}, #{cartonNo},
+            #{reversedReceiptLineId}, #{decidedByAdminUserId}, #{decidedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateReceiptLine">
+        UPDATE SCM_RECEIPT_LINE
+           SET RECEIPT_ID = #{receiptId}, RECEIPT_LINE_SN = #{receiptLineSn}, RECEIPT_LINE_HANDLING_CD = #{receiptLineHandlingCd}, SKU_ID = #{skuId},
+               INBOUND_PLAN_ID = #{inboundPlanId}, PLANNED_QTY = #{plannedQty}, COUNTED_QTY = #{countedQty}, RECEIVED_QTY = #{receivedQty}, CARTON_NO = #{cartonNo},
+               REVERSED_RECEIPT_LINE_ID = #{reversedReceiptLineId}, DECIDED_BY_ADMIN_USER_ID = #{decidedByAdminUserId}, DECIDED_AT = #{decidedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE RECEIPT_LINE_ID = #{receiptLineId}
+    </update>
+
+    <select id="lockReceiptLines" resultType="com.shop.warehouse.domain.ReceiptLineRow">
+        SELECT RECEIPT_LINE_ID, RECEIPT_ID, RECEIPT_LINE_SN, RECEIPT_LINE_HANDLING_CD, SKU_ID, INBOUND_PLAN_ID, PLANNED_QTY, COUNTED_QTY, RECEIVED_QTY, CARTON_NO,
+               REVERSED_RECEIPT_LINE_ID, DECIDED_BY_ADMIN_USER_ID, DECIDED_AT
+          FROM SCM_RECEIPT_LINE
+         WHERE RECEIPT_LINE_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY RECEIPT_LINE_ID FOR UPDATE
+    </select>
+
+    <insert id="insertReceiptInspection" useGeneratedKeys="true" keyProperty="receiptInspectionId">
+        INSERT INTO SCM_RECEIPT_INSPECTION (INSPECTION_NO, RECEIPT_ID, WORK_STATUS_CD, ORIGINAL_RECEIPT_INSPECTION_ID, RECEIPT_INSPECTION_METHOD_CD, SAMPLE_RT, ACCEPTABLE_DEFECT_RT,
+            SWITCHED_TO_FULL_AT, WORK_PRIORITY_CD, TARGET_AT, RESPONSIBLE_ADMIN_USER_ID, RESPONSIBLE_ASSIGNED_AT, STARTED_AT, COMPLETED_AT, CANCELED_AT,
+            CANCEL_REASON_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{inspectionNo}, #{receiptId}, #{workStatusCd}, #{originalReceiptInspectionId}, #{receiptInspectionMethodCd}, #{sampleRt}, #{acceptableDefectRt},
+            #{switchedToFullAt}, #{workPriorityCd}, #{targetAt}, #{responsibleAdminUserId}, #{responsibleAssignedAt}, #{startedAt}, #{completedAt}, #{canceledAt},
+            #{cancelReasonCn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateReceiptInspection">
+        UPDATE SCM_RECEIPT_INSPECTION
+           SET INSPECTION_NO = #{inspectionNo}, RECEIPT_ID = #{receiptId}, WORK_STATUS_CD = #{workStatusCd},
+               ORIGINAL_RECEIPT_INSPECTION_ID = #{originalReceiptInspectionId}, RECEIPT_INSPECTION_METHOD_CD = #{receiptInspectionMethodCd}, SAMPLE_RT = #{sampleRt},
+               ACCEPTABLE_DEFECT_RT = #{acceptableDefectRt}, SWITCHED_TO_FULL_AT = #{switchedToFullAt}, WORK_PRIORITY_CD = #{workPriorityCd}, TARGET_AT = #{targetAt},
+               RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId}, RESPONSIBLE_ASSIGNED_AT = #{responsibleAssignedAt}, STARTED_AT = #{startedAt},
+               COMPLETED_AT = #{completedAt}, CANCELED_AT = #{canceledAt}, CANCEL_REASON_CN = #{cancelReasonCn}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE RECEIPT_INSPECTION_ID = #{receiptInspectionId}
+    </update>
+
+    <select id="lockReceiptInspections" resultType="com.shop.warehouse.domain.ReceiptInspectionRow">
+        SELECT RECEIPT_INSPECTION_ID, INSPECTION_NO, RECEIPT_ID, WORK_STATUS_CD, ORIGINAL_RECEIPT_INSPECTION_ID, RECEIPT_INSPECTION_METHOD_CD, SAMPLE_RT,
+               ACCEPTABLE_DEFECT_RT, SWITCHED_TO_FULL_AT, WORK_PRIORITY_CD, TARGET_AT, RESPONSIBLE_ADMIN_USER_ID, RESPONSIBLE_ASSIGNED_AT, STARTED_AT, COMPLETED_AT,
+               CANCELED_AT, CANCEL_REASON_CN, ROW_VER
+          FROM SCM_RECEIPT_INSPECTION
+         WHERE RECEIPT_INSPECTION_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY RECEIPT_INSPECTION_ID FOR UPDATE
+    </select>
+
+    <insert id="insertReceiptInspectionLine" useGeneratedKeys="true" keyProperty="receiptInspectionLineId">
+        INSERT INTO SCM_RECEIPT_INSPECTION_LINE (RECEIPT_INSPECTION_ID, RECEIPT_LINE_ID, STOCK_LOT_ID, INSPECTED_QTY, NORMAL_QTY, DEFECTIVE_QTY, HOLD_QTY, OPENED_QTY, DEFECT_REASON_JSON,
+            DEFECT_PHOTO_JSON, LABEL_SCANNED_QTY, LABEL_FAILED_QTY, LABEL_SCANNED_AT, REVERSED_RECEIPT_INSPECTION_LINE_ID, CREATED_BY_TYPE_CD, CREATED_BY,
+            CREATED_AT)
+        VALUES (#{receiptInspectionId}, #{receiptLineId}, #{stockLotId}, #{inspectedQty}, #{normalQty}, #{defectiveQty}, #{holdQty}, #{openedQty}, #{defectReasonJson},
+            #{defectPhotoJson}, #{labelScannedQty}, #{labelFailedQty}, #{labelScannedAt}, #{reversedReceiptInspectionLineId}, #{createdByTypeCd}, #{createdBy},
+            #{createdAt})
+    </insert>
+
+    <update id="updateReceiptInspectionLine">
+        UPDATE SCM_RECEIPT_INSPECTION_LINE
+           SET RECEIPT_INSPECTION_ID = #{receiptInspectionId}, RECEIPT_LINE_ID = #{receiptLineId}, STOCK_LOT_ID = #{stockLotId}, INSPECTED_QTY = #{inspectedQty},
+               NORMAL_QTY = #{normalQty}, DEFECTIVE_QTY = #{defectiveQty}, HOLD_QTY = #{holdQty}, OPENED_QTY = #{openedQty}, DEFECT_REASON_JSON = #{defectReasonJson},
+               DEFECT_PHOTO_JSON = #{defectPhotoJson}, LABEL_SCANNED_QTY = #{labelScannedQty}, LABEL_FAILED_QTY = #{labelFailedQty},
+               LABEL_SCANNED_AT = #{labelScannedAt}, REVERSED_RECEIPT_INSPECTION_LINE_ID = #{reversedReceiptInspectionLineId},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE RECEIPT_INSPECTION_LINE_ID = #{receiptInspectionLineId}
+    </update>
+
+    <select id="lockReceiptInspectionLines" resultType="com.shop.warehouse.domain.ReceiptInspectionLineRow">
+        SELECT RECEIPT_INSPECTION_LINE_ID, RECEIPT_INSPECTION_ID, RECEIPT_LINE_ID, STOCK_LOT_ID, INSPECTED_QTY, NORMAL_QTY, DEFECTIVE_QTY, HOLD_QTY, OPENED_QTY,
+               DEFECT_REASON_JSON, DEFECT_PHOTO_JSON, LABEL_SCANNED_QTY, LABEL_FAILED_QTY, LABEL_SCANNED_AT, REVERSED_RECEIPT_INSPECTION_LINE_ID
+          FROM SCM_RECEIPT_INSPECTION_LINE
+         WHERE RECEIPT_INSPECTION_LINE_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY RECEIPT_INSPECTION_LINE_ID FOR UPDATE
+    </select>
+
+    <insert id="insertStockLot" useGeneratedKeys="true" keyProperty="stockLotId">
+        INSERT INTO SCM_STOCK_LOT (STOCK_LOT_NO, SKU_ID, UNKNOWN_LOT_YN, INBOUND_PLAN_ID, MANUFACTURED_YM, FIRST_RECEIVED_AT, LAST_SHIPPED_AT, SHIPMENT_STOP_YN, SHIPMENT_STOP_REASON_CN,
+            SHIPMENT_STOP_CHANGED_AT, UNIT_WEIGHT_GRAM_VAL, WIDTH_MM_VAL, LENGTH_MM_VAL, HEIGHT_MM_VAL, MEASURED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockLotNo}, #{skuId}, #{unknownLotYn}, #{inboundPlanId}, #{manufacturedYm}, #{firstReceivedAt}, #{lastShippedAt}, #{shipmentStopYn},
+            #{shipmentStopReasonCn}, #{shipmentStopChangedAt}, #{unitWeightGramVal}, #{widthMmVal}, #{lengthMmVal}, #{heightMmVal}, #{measuredAt},
+            #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateStockLot">
+        UPDATE SCM_STOCK_LOT
+           SET STOCK_LOT_NO = #{stockLotNo}, SKU_ID = #{skuId}, UNKNOWN_LOT_YN = #{unknownLotYn}, INBOUND_PLAN_ID = #{inboundPlanId},
+               MANUFACTURED_YM = #{manufacturedYm}, FIRST_RECEIVED_AT = #{firstReceivedAt}, LAST_SHIPPED_AT = #{lastShippedAt}, SHIPMENT_STOP_YN = #{shipmentStopYn},
+               SHIPMENT_STOP_REASON_CN = #{shipmentStopReasonCn}, SHIPMENT_STOP_CHANGED_AT = #{shipmentStopChangedAt}, UNIT_WEIGHT_GRAM_VAL = #{unitWeightGramVal},
+               WIDTH_MM_VAL = #{widthMmVal}, LENGTH_MM_VAL = #{lengthMmVal}, HEIGHT_MM_VAL = #{heightMmVal}, MEASURED_AT = #{measuredAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STOCK_LOT_ID = #{stockLotId}
+    </update>
+
+    <select id="lockStockLots" resultType="com.shop.warehouse.domain.StockLotRow">
+        SELECT STOCK_LOT_ID, STOCK_LOT_NO, SKU_ID, UNKNOWN_LOT_YN, INBOUND_PLAN_ID, MANUFACTURED_YM, FIRST_RECEIVED_AT, LAST_SHIPPED_AT, SHIPMENT_STOP_YN,
+               SHIPMENT_STOP_REASON_CN, SHIPMENT_STOP_CHANGED_AT, UNIT_WEIGHT_GRAM_VAL, WIDTH_MM_VAL, LENGTH_MM_VAL, HEIGHT_MM_VAL, MEASURED_AT, ROW_VER
+          FROM SCM_STOCK_LOT
+         WHERE STOCK_LOT_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY STOCK_LOT_ID FOR UPDATE
+    </select>
+
+    <insert id="insertDeliveryReceipt" useGeneratedKeys="true" keyProperty="deliveryReceiptId">
+        INSERT INTO SCM_DELIVERY_RECEIPT (STOCK_LEDGER_ID, RECEIPT_ID, INBOUND_PLAN_ID, PURCHASE_ORDER_LINE_ID, SUBCONTRACT_ACT_APPLIED_YN, RECEIVED_AT, RECEIVED_QTY,
+            RECEIPT_CERTIFICATE_ISSUED_AT, RECEIPT_CERTIFICATE_FILE_URL, RECEIPT_CERTIFICATE_FILE_HASH, INSPECTION_RESULT_CD, INSPECTION_PASSED_QTY,
+            INSPECTION_FAILED_QTY, INSPECTION_COMPLETED_DT, INSPECTION_NOTIFIED_AT, INSPECTION_NOTICE_FILE_URL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockLedgerId}, #{receiptId}, #{inboundPlanId}, #{purchaseOrderLineId}, #{subcontractActAppliedYn}, #{receivedAt}, #{receivedQty},
+            #{receiptCertificateIssuedAt}, #{receiptCertificateFileUrl}, #{receiptCertificateFileHash}, #{inspectionResultCd}, #{inspectionPassedQty},
+            #{inspectionFailedQty}, #{inspectionCompletedDt}, #{inspectionNotifiedAt}, #{inspectionNoticeFileUrl}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateDeliveryReceipt">
+        UPDATE SCM_DELIVERY_RECEIPT
+           SET STOCK_LEDGER_ID = #{stockLedgerId}, RECEIPT_ID = #{receiptId}, INBOUND_PLAN_ID = #{inboundPlanId}, PURCHASE_ORDER_LINE_ID = #{purchaseOrderLineId},
+               SUBCONTRACT_ACT_APPLIED_YN = #{subcontractActAppliedYn}, RECEIVED_AT = #{receivedAt}, RECEIVED_QTY = #{receivedQty},
+               RECEIPT_CERTIFICATE_ISSUED_AT = #{receiptCertificateIssuedAt}, RECEIPT_CERTIFICATE_FILE_URL = #{receiptCertificateFileUrl},
+               RECEIPT_CERTIFICATE_FILE_HASH = #{receiptCertificateFileHash}, INSPECTION_RESULT_CD = #{inspectionResultCd},
+               INSPECTION_PASSED_QTY = #{inspectionPassedQty}, INSPECTION_FAILED_QTY = #{inspectionFailedQty}, INSPECTION_COMPLETED_DT = #{inspectionCompletedDt},
+               INSPECTION_NOTIFIED_AT = #{inspectionNotifiedAt}, INSPECTION_NOTICE_FILE_URL = #{inspectionNoticeFileUrl}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd},
+               UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DELIVERY_RECEIPT_ID = #{deliveryReceiptId}
+    </update>
+
+    <select id="lockDeliveryReceipts" resultType="com.shop.warehouse.domain.DeliveryReceiptRow">
+        SELECT DELIVERY_RECEIPT_ID, STOCK_LEDGER_ID, RECEIPT_ID, INBOUND_PLAN_ID, PURCHASE_ORDER_LINE_ID, SUBCONTRACT_ACT_APPLIED_YN, RECEIVED_AT, RECEIVED_QTY,
+               RECEIPT_CERTIFICATE_ISSUED_AT, RECEIPT_CERTIFICATE_FILE_URL, RECEIPT_CERTIFICATE_FILE_HASH, INSPECTION_RESULT_CD, INSPECTION_PASSED_QTY,
+               INSPECTION_FAILED_QTY, INSPECTION_COMPLETED_DT, INSPECTION_NOTIFIED_AT, INSPECTION_NOTICE_FILE_URL
+          FROM SCM_DELIVERY_RECEIPT
+         WHERE DELIVERY_RECEIPT_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY DELIVERY_RECEIPT_ID FOR UPDATE
+    </select>
+</mapper>

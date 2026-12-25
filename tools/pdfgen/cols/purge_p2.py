@@ -34,6 +34,10 @@ SQL = ("    SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 대상 
        + "    -- 계정 병합 이력: 병합 + 10년 (C-181 B)\n"
        + _step('MBR_ACCOUNT_MERGE_HIST', 'ACCOUNT_MERGE_HIST_ID', 'TMP_MBR_PURGE', "x.MERGE_STATUS_CD IN ('COMPLETED', 'FAILED', 'CANCELED') AND COALESCE(x.MERGED_AT, x.REQUESTED_AT) < CURDATE() - INTERVAL 10 YEAR", 'v_merge', True)
        + "    DROP TEMPORARY TABLE IF EXISTS TMP_MBR_PURGE;\n")
+# C-338 A: 증빙 파일이 아직 남아 있으면(경로가 있으면) 이력 행을 지우지 않는다. 행을 먼저 지우면 파일을 찾아 지울 길이 없다
+_C = "COALESCE(x.MERGED_AT, x.REQUESTED_AT) < CURDATE() - INTERVAL 10 YEAR"
+assert SQL.count(_C) == 1
+SQL_EVIDENCE = SQL.replace(_C, _C + " AND x.EVIDENCE_FILE_URL IS NULL")
 DECL = ("  DECLARE v_consent INT DEFAULT 0;\n", "  DECLARE v_consent INT DEFAULT 0;\n  DECLARE v_sanction INT DEFAULT 0;\n  DECLARE v_guardian INT DEFAULT 0;\n  DECLARE v_merge INT DEFAULT 0;\n")
 FAIL = ("@bat_msg = MESSAGE_TEXT;\n    CALL", "@bat_msg = MESSAGE_TEXT;\n    ROLLBACK;\n    DROP TEMPORARY TABLE IF EXISTS TMP_MBR_PURGE;\n    CALL")
 RESULT = ("'consents', v_consent)", "'consents', v_consent, 'sanctions', v_sanction, 'guardianConsents', v_guardian, 'mergeHists', v_merge)")

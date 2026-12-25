@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 한 행 저장·잠금 (4차 원가·대금 6표). 고치는 문장은 모두 행을 잠근 뒤에만 부르고, 행 버전이 있는 표는 1 올린다. 업무 조회는 같은 폴더의 다른 매퍼에 있다 -->
+<mapper namespace="com.shop.landedcost.mapper.ReceiptCostRowMapper">
+
+    <insert id="insertReceiptCost" useGeneratedKeys="true" keyProperty="receiptCostId">
+        INSERT INTO SCM_RECEIPT_COST (INBOUND_PLAN_ID, RECEIPT_LINE_ID, CARGO_SHIPMENT_ITEM_ID, PURCHASE_ORDER_LINE_ID, COST_STATUS_CD, RECEIPT_QTY, CURRENCY_CD, GOODS_FOREIGN_AMT, GOODS_EXCHANGE_RATE_VAL, GOODS_RATE_BASE_DT, GOODS_KRW_AMT,
+            PROVIDED_MATERIAL_COST_AMT, LANDED_COST_JSON, LANDED_COST_AMT, TOTAL_COST_AMT, CONFIRMED_UNIT_COST_AMT, CONFIRMED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{inboundPlanId}, #{receiptLineId}, #{cargoShipmentItemId}, #{purchaseOrderLineId}, #{costStatusCd}, #{receiptQty}, #{currencyCd}, #{goodsForeignAmt}, #{goodsExchangeRateVal}, #{goodsRateBaseDt}, #{goodsKrwAmt},
+            #{providedMaterialCostAmt}, #{landedCostJson}, #{landedCostAmt}, #{totalCostAmt}, #{confirmedUnitCostAmt}, #{confirmedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateReceiptCost">
+        UPDATE SCM_RECEIPT_COST
+           SET INBOUND_PLAN_ID = #{inboundPlanId}, RECEIPT_LINE_ID = #{receiptLineId}, CARGO_SHIPMENT_ITEM_ID = #{cargoShipmentItemId}, PURCHASE_ORDER_LINE_ID = #{purchaseOrderLineId},
+               COST_STATUS_CD = #{costStatusCd}, RECEIPT_QTY = #{receiptQty}, CURRENCY_CD = #{currencyCd}, GOODS_FOREIGN_AMT = #{goodsForeignAmt},
+               GOODS_EXCHANGE_RATE_VAL = #{goodsExchangeRateVal}, GOODS_RATE_BASE_DT = #{goodsRateBaseDt}, GOODS_KRW_AMT = #{goodsKrwAmt}, PROVIDED_MATERIAL_COST_AMT = #{providedMaterialCostAmt}, LANDED_COST_JSON = #{landedCostJson}, LANDED_COST_AMT = #{landedCostAmt},
+               TOTAL_COST_AMT = #{totalCostAmt}, CONFIRMED_UNIT_COST_AMT = #{confirmedUnitCostAmt}, CONFIRMED_AT = #{confirmedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE RECEIPT_COST_ID = #{receiptCostId}
+    </update>
+
+    <select id="lockReceiptCosts" resultType="com.shop.landedcost.domain.ReceiptCostRow">
+        SELECT RECEIPT_COST_ID, INBOUND_PLAN_ID, RECEIPT_LINE_ID, CARGO_SHIPMENT_ITEM_ID, PURCHASE_ORDER_LINE_ID, COST_STATUS_CD, RECEIPT_QTY, CURRENCY_CD, GOODS_FOREIGN_AMT, GOODS_EXCHANGE_RATE_VAL, GOODS_RATE_BASE_DT, GOODS_KRW_AMT,
+               PROVIDED_MATERIAL_COST_AMT, LANDED_COST_JSON, LANDED_COST_AMT, TOTAL_COST_AMT, CONFIRMED_UNIT_COST_AMT, CONFIRMED_AT
+          FROM SCM_RECEIPT_COST
+         WHERE RECEIPT_COST_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY RECEIPT_COST_ID FOR UPDATE
+    </select>
+</mapper>

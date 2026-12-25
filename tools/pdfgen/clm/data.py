@@ -414,7 +414,7 @@ table(t='CLM_CLAIM_STATUS_HIST', ko='클레임 상태 이력', en='Claim Status 
   cd('BEFORE_STATUS_CD', '이전 클레임 상태 코드', 'Before Claim Status Code', 'Y', '첫 행(접수)은 NULL. 값 목록은 `CLAIM_STATUS_CD` 재사용, 값 목록 CK를 함께 고친다.', ck='CK (값 목록)'),
   cd('AFTER_STATUS_CD', '다음 클레임 상태 코드', 'After Claim Status Code', desc='상품 결과만 바뀐 행은 이전 상태와 같다. 값 목록은 `CLAIM_STATUS_CD` 재사용.'),
   cd('STATUS_CHANGE_REASON_CD', '클레임 상태 변경 사유 코드', 'Claim Status Change Reason Code',
-     desc='접수, 자동 승인, 관리자 승인, 회수 집화, 창고 도착, 검수 완료, 환불 요청, 재발송 요청, 수선 시작, 처리 완료, 고객 철회, 자동 철회, 전환 철회, 관리자 거절, 상품 결과 변경, 정정 (CL-10 A).'),
+     desc='접수, 자동 승인, 관리자 승인, 회수 집화, 창고 도착, 검수 완료, 환불 요청, 재발송 요청, 수선 시작, 처리 완료, 고객 철회, 자동 철회, 전환 철회, 관리자 거절, 상품 결과 변경, 정정, 분실 주장 심사 요청·승인·거절·이의 접수 (CL-10 A, CL-220 A).'),
   ('STATUS_CHANGE_DETAIL_DESC', '클레임 상태 변경 상세', 'Claim Status Change Detail Description', 'VARCHAR(334)', 'Y', '', 'CK (테이블 수준)', '정정 행이면 필수 (CK).'),
   ts('OCCURRED_AT', '업무 발생 일시', 'Business Occurred At', '회수 집화·창고 도착은 배송 이벤트 시각, 그 밖은 처리 시각.', null='N'),
   ('CLAIM_ROW_VER', '반영 직후 클레임 행 버전', 'Claim Row Version After Change', 'INT', 'N', '', 'CK (1 이상)', '이 변경을 반영한 직후 `CLM_CLAIM.ROW_VER` (CL-10 A). UK (`CLAIM_ID`, `CLAIM_ROW_VER`).'),
@@ -565,7 +565,11 @@ CODES = {
    ('PROCESS_COMPLETED', '처리 완료', 'Process Completed', '환불 완료·재발송 출고·보상 지급'), ('CUSTOMER_WITHDRAWN', '고객 철회', 'Customer Withdrawn', 'CL-9 A'),
    ('AUTO_WITHDRAWN', '자동 철회', 'Auto Withdrawn', '회수·추가 결제 기한 경과'), ('CONVERSION_WITHDRAWN', '전환 철회', 'Conversion Withdrawn', '교환 불가·수선 불가 (CL-17 A, CL-30 A)'),
    ('ADMIN_REJECTED', '관리자 거절', 'Admin Rejected', ''), ('ITEM_RESULT_CHANGED', '상품 결과 변경', 'Item Result Changed', '상품 ID 필수 (CK)'),
-   ('CORRECTION', '정정', 'Correction', '직전 행을 되돌림. 정정 대상·상세 필수 (CK)')),
+   ('CORRECTION', '정정', 'Correction', '직전 행을 되돌림. 정정 대상·상세 필수 (CK)'),
+   ('LOST_CLAIM_REVIEW_REQUESTED', '분실 주장 심사 요청', 'Lost Claim Review Requested', '택배사가 분실을 부인한 상품을 고객이 보냈다고 할 때 증거와 함께 심사를 요청. 2차부터 (CL-220 A)'),
+   ('LOST_CLAIM_APPROVED', '분실 주장 승인', 'Lost Claim Approved', '승인한 관리자는 요청한 사람이 아니다. 2차부터 (CL-220 A)'),
+   ('LOST_CLAIM_REJECTED', '분실 주장 거절', 'Lost Claim Rejected', '까닭과 이의를 내는 방법을 고객에게 알림. 2차부터 (CL-220 A)'),
+   ('LOST_CLAIM_OBJECTED', '분실 주장 이의 접수', 'Lost Claim Objected', '다시 심사할 때는 처음에 결정한 사람이 아닌 사람이 결정. 2차부터 (CL-220 A)')),
 }
 CONFIRMED_REASON_REUSE = 'CUSTOMER_REASON_CD'
 CODES['CONFIRMED_REASON_CD'] = CODES['CUSTOMER_REASON_CD']
@@ -578,9 +582,9 @@ POLICY = [
  ('MISREPRESENTATION_SUPPLY_MONTHS', '표시·광고와 다름 공급일 기준 기간', 'Misrepresentation Supply Months', '3', 'MONTH', '17조 3항, CL-36 A', '공급받은 날부터'),
  ('MISREPRESENTATION_AWARE_DAYS', '표시·광고와 다름 안 날 기준 기간', 'Misrepresentation Aware Days', '30', 'DAY', '17조 3항, CL-36 A', '그 사실을 안 날부터'),
  ('WARRANTY_PERIOD', '의류 품질보증 기간', 'Apparel Warranty Period', '12', 'MONTH', '소비자분쟁해결기준, 주문 OC-64 A', '보증 환급·무상 수선 판정'),
- ('CLAIM_APPROVAL_DUE_BUSINESS_DAYS', '관리자 승인 처리 기한 (영업일)', 'Claim Approval Due Business Days', '', 'DAY', 'CL-11 A', '영업일 수. [미정]'),
+ ('CLAIM_APPROVAL_DUE_BUSINESS_DAYS', '관리자 승인 처리 기한 (영업일)', 'Claim Approval Due Business Days', '2', 'DAY', 'CL-11 A, CM-58 A', '영업일 수. 내부 운영 기준이며 넘기면 알리기만 하고 신청을 거절하지 않는다'),
  ('CLAIM_PICKUP_LIMIT_DAYS', '회수 기한', 'Claim Pickup Limit Days', '14', 'DAY', 'CL-9 A, CL-25 A, CL-216 A', '승인 뒤 이 일수(달력 날짜) 안에 집화되지 않으면 끝냄. 고객 책임이 확인된 것만 자동 철회하고 나머지는 관리자 확인 (CL-216 A)'),
- ('CLAIM_PAYMENT_WAIT_LIMIT_DAYS', '추가 결제 대기 기한', 'Claim Payment Wait Limit Days', '', 'DAY', 'CL-16 A (반영 해석)', '교환 배송비·수선비·부족분 추가 결제를 기다리는 일수. 지나면 자동 철회. [미정]'),
+ ('CLAIM_PAYMENT_WAIT_LIMIT_DAYS', '추가 결제 대기 기한', 'Claim Payment Wait Limit Days', '3', 'DAY', 'CL-16 A (반영 해석), CM-58 A', '교환 배송비·수선비·부족분 추가 결제를 기다리는 일수. 지나면 자동 철회. `ADDITIONAL_PAYMENT_TIMEOUT`(72시간)과 같은 때 끝난다'),
  ('REFUND_DEADLINE_BUSINESS_DAYS', '환급 기한 (영업일)', 'Refund Deadline Business Days', '3', 'DAY', '전자상거래법 18조 2항, CL-23 A', '반환받은 날부터 영업일 수'),
  ('DELAY_COMPENSATION_RATE', '지연배상금 연 이율', 'Delay Compensation Annual Rate', '15', 'PERCENT', '전자상거래법 시행령 21조의3, CL-23 A', '연 15%. 지연 대상 금액 × 이율 × 일수 ÷ 365'),
  ('EVIDENCE_PHOTO_MAX_COUNT', '신청 사진 최대 장수', 'Evidence Photo Max Count', '5', 'PIECE', 'CL-6 B', '클레임 상품 1행당'),
@@ -593,7 +597,7 @@ CONFIRMED_TABLES = set()
 
 CONFIRM = [
  ('테이블 이름', '4개 모두 후보 (`CLM_CLAIM`, `CLM_CLAIM_SETTLEMENT`, `CLM_CLAIM_ITEM`, `CLM_CLAIM_STATUS_HIST`, CL-41 A).', '테이블 4개'),
- ('정책값', '관리자 승인 기한, 회수 기한, 추가 결제 대기 기한은 값을 정하지 않았다 (질문의 14일은 예시). 출시 전에 정한다 (CM-26 A).', '`CLAIM_POLICY`'),
+ ('정책값', '[닫힘] 관리자 승인 기한 2영업일, 추가 결제 대기 기한 3일은 CM-58 A, 회수 기한 14일은 CL-216 A로 정했다.', '`CLAIM_POLICY`'),
  ('다른 도메인 반영 [닫힘]', '2026-12-20 닫음: 넘긴 일이 모두 반영됐다: 결제 PYC-198~PYC-202, 주문 OC-340~OC-342, 배송 DC-192~DC-195, 재고 IC-507~IC-511, 프로모션 PM-49, 알림 NT-38~NT-40, 배치 BT-37~BT-41, 회원 C-269~C-270, 시스템 SY-50~SY-51.', '정책명세 넘김 사항'),
  ('1차 DDL', '2026-12-20 클레임 CL-107 A·차수-20으로 4개 테이블을 1차로 당겨 1차 DDL에 넣는다. 그전에는 모두 2차였다 (CL-42 A).', '구현'),
 ]

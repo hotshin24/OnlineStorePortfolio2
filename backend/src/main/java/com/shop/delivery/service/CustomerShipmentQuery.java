@@ -38,7 +38,22 @@ public class CustomerShipmentQuery {
 
     /** 운송장 하나. orderItemIds는 그 운송장에 담긴 주문 상품 */
     public record Waybill(String trackingNo, String carrierNm, String trackingUrl, String shipmentWaybillStatusCd,
-                          LocalDateTime shippedAt, LocalDate expectedDeliveryDt, LocalDateTime deliveredAt, List<Long> orderItemIds) {}
+                          LocalDateTime shippedAt, LocalDate expectedDeliveryDt, LocalDateTime deliveredAt, List<Long> orderItemIds,
+                          String receiptMethodCd, String failureReasonCd, LocalDate redeliveryDt, boolean hasHistory) {}
+
+    public record EventPage(List<CustomerDeliveryMapper.Event> items, Long nextCursor) {}
+
+    /** 추적 기록 (화면 승인 12-25 11:11). 남의 주문이거나 그 주문의 송장이 아니면 null. 택배사 원래 코드와 인도 증빙은 주지 않는다 */
+    public EventPage events(long memberId, String orderNo, String trackingNo, int size, Long cursor) {
+        CustomerDeliveryMapper.Parcel p = mapper.findParcel(memberId, orderNo, trackingNo);
+        if (p == null) return null;
+        int n = Math.min(Math.max(size, 1), 50);
+        List<CustomerDeliveryMapper.Event> rows = mapper.findEvents(p, cursor, n + 1);
+        boolean more = rows.size() > n;
+        List<CustomerDeliveryMapper.Event> items = more ? List.copyOf(rows.subList(0, n)) : rows;
+        items = items.stream().map(e -> new CustomerDeliveryMapper.Event(e.eventId(), e.occurredAt(), com.shop.common.web.CustomerLegacyCodes.waybillStatus(e.statusCd()), e.locationNm())).toList();   // 주문 상세의 운송장 상태와 같은 값
+        return new EventPage(items, more ? items.get(n - 1).eventId() : null);
+    }
 
     public List<Waybill> waybillsOfOrder(long orderId) {
         Map<Long, List<CustomerWaybillLine>> byWaybill = new LinkedHashMap<>();
@@ -50,7 +65,8 @@ public class CustomerShipmentQuery {
             Set<Long> items = new LinkedHashSet<>();
             for (CustomerWaybillLine l : lines) if (l.orderItemId != null && l.packedQty > 0) items.add(l.orderItemId);
             out.add(new Waybill(w.trackingNo, props.carrierNm(), trackingUrl(w.trackingNo), w.shipmentWaybillStatusCd,
-                    w.shippedAt, w.expectedDeliveryDt, w.deliveredAt, List.copyOf(items)));
+                    w.shippedAt, w.expectedDeliveryDt, w.deliveredAt, List.copyOf(items),
+                    w.receiptMethodCd, w.failureReasonCd, w.redeliveryDt, w.hasHistory));
         }
         return out;
     }

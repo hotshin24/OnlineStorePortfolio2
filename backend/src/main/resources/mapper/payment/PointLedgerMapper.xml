@@ -59,4 +59,23 @@
     <select id="sumGrantedWithoutApproval" resultType="long">
         SELECT COALESCE(SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId} AND CREATED_AT &gt; #{since} AND POINT_TRANSACTION_TYPE_CD = 'ACCRUAL' AND REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND APPROVED_BY_ADMIN_USER_ID IS NULL
     </select>
+
+    <select id="findHistory" resultType="com.shop.payment.point.PointLedgerMapper$HistoryLine">
+        SELECT l.POINT_LEDGER_ID, l.POINT_TRANSACTION_TYPE_CD, l.POINT_ACCRUAL_REASON_CD, l.POINT_LEDGER_STATUS_CD, l.POINT_AMT, l.TRANSACTION_DESC, o.ORDER_NO, l.EXPIRES_DT, l.CREATED_AT
+          FROM PAY_POINT_LEDGER l LEFT JOIN ORD_ORDER o ON o.ORDER_ID = l.ORDER_ID
+         WHERE l.MEMBER_ID = #{memberId}<if test="before != null"> AND l.POINT_LEDGER_ID &lt; #{before}</if>
+        <choose>
+            <when test="group == 'USED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('USE', 'USE_CANCEL')</when>
+            <when test="group == 'EXPIRED'">AND l.POINT_TRANSACTION_TYPE_CD = 'EXPIRATION'</when>
+            <when test="group == 'EARNED'">AND l.POINT_TRANSACTION_TYPE_CD NOT IN ('USE', 'USE_CANCEL', 'EXPIRATION')</when>
+        </choose>
+         ORDER BY l.POINT_LEDGER_ID DESC LIMIT #{limit}
+    </select>
+
+    <select id="findUpcoming" resultType="com.shop.payment.point.PointLedgerMapper$Upcoming">
+        SELECT COALESCE(SUM(IF(POINT_LEDGER_STATUS_CD = 'SCHEDULED' AND POINT_AMT &gt; 0, POINT_AMT, 0)), 0) AS SCHEDULED_AMT,
+               COALESCE(SUM(IF(<include refid="liveExpires"/> BETWEEN #{today} AND #{until}, REMAINING_AMT, 0)), 0) AS EXPIRING_AMT,
+               MIN(IF(<include refid="liveExpires"/> BETWEEN #{today} AND #{until}, EXPIRES_DT, NULL)) AS FIRST_EXPIRES_DT
+          FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId}
+    </select>
 </mapper>

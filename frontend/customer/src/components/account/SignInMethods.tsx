@@ -18,6 +18,7 @@ import form from "@/components/ui/Form.module.css";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Loading } from "@/components/ui/Loading";
 import styles from "./Account.module.css";
+import { orLockText } from "@/lib/lockRetry";
 
 // 고객 15 My Profile 로그인 수단 (회원 C-309, 구현 IM-925 A): 이메일과 소셜 4개, 연결·해제.
 // 마지막 남은 수단은 해제할 수 없다(서버 409 LOGIN_METHOD_LAST). 소셜만 쓰는 회원은 비밀번호를 계정 찾기에서 정해 이메일 로그인을 더한다.
@@ -73,7 +74,7 @@ export function SignInMethods() {
         text:
           (e as ApiError).code === "LOGIN_METHOD_LAST"
             ? "Add another sign-in method first."
-            : "We couldn't disconnect it. Please try again.",
+            : orLockText((e as ApiError).code, "We couldn't disconnect it. Please try again."),
       });
     } finally {
       setBusy(null);

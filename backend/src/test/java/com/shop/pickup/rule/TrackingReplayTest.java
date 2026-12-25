@@ -27,11 +27,12 @@ class TrackingReplayTest {
     private static final Event PICK = ev("p", 0, null, PICKED_UP);
 
     @Test
-    @DisplayName("집화 이벤트가 빠진 채 이동 중이 오면 상태를 두고 확인, 집화가 늦게 오면 풀린다")
+    @DisplayName("집화 이벤트가 빠져도 이동 중과 도착은 받고 집화 일시는 비워 둔다. 늦게 온 집화는 시각만 채운다. 분실만 왔으면 사람이 확인한다 (DC-269 A)")
     void missingPickup() {
         Event moving = ev("m", 3, null, IN_TRANSIT), arrived = ev("d", 5, null, ARRIVED);
-        assertThat(TrackingReplay.decide(ISSUED, List.of(moving))).isEqualTo(new Outcome(ISSUED, true, null));
-        assertThat(TrackingReplay.decide(ISSUED, List.of(moving, arrived))).isEqualTo(new Outcome(ISSUED, true, null));
+        assertThat(TrackingReplay.decide(ISSUED, List.of(moving))).isEqualTo(new Outcome(IN_TRANSIT, false, null));
+        assertThat(TrackingReplay.decide(ISSUED, List.of(moving, arrived))).isEqualTo(new Outcome(ARRIVED, false, null));
+        assertThat(TrackingReplay.decide(ISSUED, List.of(moving, ev("l", 5, null, LOST)))).isEqualTo(new Outcome(LOST, false, null));
         assertThat(TrackingReplay.decide(ISSUED, List.of(ev("l", 5, null, LOST)))).isEqualTo(new Outcome(ISSUED, true, null));
         assertThat(TrackingReplay.decide(ISSUED, List.of(PICK, ev("l", 5, null, LOST)))).isEqualTo(new Outcome(LOST, false, T0));
         assertThat(TrackingReplay.decide(ISSUED, List.of(moving, arrived, PICK))).isEqualTo(new Outcome(ARRIVED, false, T0));
@@ -102,8 +103,8 @@ class TrackingReplayTest {
             for (Event e : arriving) {
                 stored.add(e);
                 Outcome o = TrackingReplay.decide(s, stored);
-                if (o.state() != s && (o.state() == PICKED_UP || o.state() == IN_TRANSIT || o.state() == ARRIVED))
-                    assertThat(o.pickedUpAt()).isNotNull();   // 이 상태로 바꾸는 UPDATE를 DB가 받는 조건
+                if (o.state() != s && o.state() == PICKED_UP)
+                    assertThat(o.pickedUpAt()).isNotNull();   // 이동 중과 도착은 집화 시각을 몰라도 된다 (DC-269 A)
                 s = o.state();
                 flagged |= o.needsManualCheck();
             }

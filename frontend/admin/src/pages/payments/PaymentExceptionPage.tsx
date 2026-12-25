@@ -9,7 +9,7 @@ import { date, dateTime, num } from "../../lib/format";
 import { CANCEL_MANUAL_CHECK_REASON, CANCEL_PROCESS_STATUS, label, MANUAL_CHECK_REASON, PAYMENT_CANCEL_REASON, PAYMENT_STATUS } from "../../config/codes";
 import { PaymentTabs } from "./PaymentTabs";
 import { Empty } from "./CancelTable";
-import { CancelActionDialog, InquireDialog, ManualConfirmDialog } from "./PaymentDialogs";
+import { CancelActionDialog, ExceptionResolveDialog, InquireDialog } from "./PaymentDialogs";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -101,12 +101,16 @@ export function PaymentExceptionPage() {
                     ) : (
                       canWrite && (
                         <span className={styles.rowTools}>
-                          <button type="button" className={styles.toolSmall} onClick={() => setOpen({ kind: "inquire", row: p })}>
-                            PG에 다시 조회
-                          </button>
-                          <button type="button" className={styles.toolSmall} onClick={() => setOpen({ kind: "confirm", row: p })}>
-                            처리
-                          </button>
+                          {/* 결과를 모르면 PG 조회만, 이미 정해졌으면 예외 완료만 (STB-105) */}
+                          {p.PAYMENT_STATUS_CD === "UNKNOWN" || p.PAYMENT_STATUS_CD === "AUTHENTICATED" ? (
+                            <button type="button" className={styles.toolSmall} onClick={() => setOpen({ kind: "inquire", row: p })}>
+                              PG에 다시 조회
+                            </button>
+                          ) : (
+                            <button type="button" className={styles.toolSmall} onClick={() => setOpen({ kind: "confirm", row: p })}>
+                              예외 완료
+                            </button>
+                          )}
                         </span>
                       )
                     )}
@@ -196,10 +200,10 @@ export function PaymentExceptionPage() {
             </tbody>
           </table>
         </div>
-        <p className={form.small}>결과 불명 취소는 재전송하지 않습니다(이미 처리됐을 수 있음). PG 관리자 화면에서 확인한 뒤 완료 또는 실패로 확정하세요.</p>
+        <p className={form.small}>결과 불명 취소는 재전송하지 않습니다(이미 처리됐을 수 있음). 완료와 실패는 누를 때 PG에 물어 확인된 쪽으로만 확정됩니다.</p>
       </section>
 
-      {open?.kind === "confirm" && <ManualConfirmDialog payment={open.row} onClose={close} />}
+      {open?.kind === "confirm" && <ExceptionResolveDialog payment={open.row} onClose={close} />}
       {open?.kind === "inquire" && <InquireDialog payment={open.row} onClose={close} onDone={setNotice} />}
       {open?.kind === "cancel" && <CancelActionDialog cancel={open.row} action={open.action} onClose={close} />}
     </>

@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 한 행 저장·잠금 (4차 핵심 11표). 고치는 문장은 모두 행을 잠근 뒤에만 부르고, 행 버전이 있는 표는 1 올린다. 업무 조회는 같은 폴더의 다른 매퍼에 있다 -->
+<mapper namespace="com.shop.sourcing.mapper.SourcingRowMapper">
+
+    <insert id="insertSupplier">
+        INSERT INTO SCM_SUPPLIER (EXTERNAL_VENDOR_ID, SEWING_ROLE_YN, FABRIC_ROLE_YN, TRIM_ROLE_YN, FULL_PACKAGE_ROLE_YN, PRODUCTION_COUNTRY_CD, TRADE_CURRENCY_CD, PAYMENT_TERM_CD,
+            PAYMENT_DAY_CNT, PREPAYMENT_RT, INCOTERMS_CD, DEFAULT_PRODUCTION_METHOD_CD, REPRESENTATIVE_NM, TAX_INVOICE_DAY_AGREED_YN, TAX_INVOICE_AGREED_DAY_NO,
+            COMPANY_SIZE_CD, COMPANY_SIZE_CONFIRMED_DT, PRIOR_YEAR_REVENUE_AMT, AGREED_LEAD_DAY_CNT, DEFAULT_MOQ_PER_COLOR_QTY, DEFAULT_MOQ_PER_ORDER_QTY,
+            TRADE_STATUS_CD, TRADE_STATUS_CHANGED_AT, TRADE_END_DT, EVALUATION_GRADE_CD, EVALUATED_DT, CONTACT_JSON_ENC, PII_RETENTION_REASON_CD,
+            PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, PII_PURGED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{externalVendorId}, #{sewingRoleYn}, #{fabricRoleYn}, #{trimRoleYn}, #{fullPackageRoleYn}, #{productionCountryCd}, #{tradeCurrencyCd},
+            #{paymentTermCd}, #{paymentDayCnt}, #{prepaymentRt}, #{incotermsCd}, #{defaultProductionMethodCd}, #{representativeNm}, #{taxInvoiceDayAgreedYn},
+            #{taxInvoiceAgreedDayNo}, #{companySizeCd}, #{companySizeConfirmedDt}, #{priorYearRevenueAmt}, #{agreedLeadDayCnt}, #{defaultMoqPerColorQty},
+            #{defaultMoqPerOrderQty}, #{tradeStatusCd}, #{tradeStatusChangedAt}, #{tradeEndDt}, #{evaluationGradeCd}, #{evaluatedDt}, #{contactJsonEnc},
+            #{piiRetentionReasonCd}, #{piiRetentionBaseDt}, #{piiRetentionEndDt}, #{piiPurgedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateSupplier">
+        UPDATE SCM_SUPPLIER
+           SET SEWING_ROLE_YN = #{sewingRoleYn}, FABRIC_ROLE_YN = #{fabricRoleYn}, TRIM_ROLE_YN = #{trimRoleYn}, FULL_PACKAGE_ROLE_YN = #{fullPackageRoleYn},
+               PRODUCTION_COUNTRY_CD = #{productionCountryCd}, TRADE_CURRENCY_CD = #{tradeCurrencyCd}, PAYMENT_TERM_CD = #{paymentTermCd},
+               PAYMENT_DAY_CNT = #{paymentDayCnt}, PREPAYMENT_RT = #{prepaymentRt}, INCOTERMS_CD = #{incotermsCd},
+               DEFAULT_PRODUCTION_METHOD_CD = #{defaultProductionMethodCd}, REPRESENTATIVE_NM = #{representativeNm},
+               TAX_INVOICE_DAY_AGREED_YN = #{taxInvoiceDayAgreedYn}, TAX_INVOICE_AGREED_DAY_NO = #{taxInvoiceAgreedDayNo}, COMPANY_SIZE_CD = #{companySizeCd},
+               COMPANY_SIZE_CONFIRMED_DT = #{companySizeConfirmedDt}, PRIOR_YEAR_REVENUE_AMT = #{priorYearRevenueAmt}, AGREED_LEAD_DAY_CNT = #{agreedLeadDayCnt},
+               DEFAULT_MOQ_PER_COLOR_QTY = #{defaultMoqPerColorQty}, DEFAULT_MOQ_PER_ORDER_QTY = #{defaultMoqPerOrderQty}, TRADE_STATUS_CD = #{tradeStatusCd},
+               TRADE_STATUS_CHANGED_AT = #{tradeStatusChangedAt}, TRADE_END_DT = #{tradeEndDt}, EVALUATION_GRADE_CD = #{evaluationGradeCd},
+               EVALUATED_DT = #{evaluatedDt}, CONTACT_JSON_ENC = #{contactJsonEnc}, PII_RETENTION_REASON_CD = #{piiRetentionReasonCd},
+               PII_RETENTION_BASE_DT = #{piiRetentionBaseDt}, PII_RETENTION_END_DT = #{piiRetentionEndDt}, PII_PURGED_AT = #{piiPurgedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE EXTERNAL_VENDOR_ID = #{externalVendorId}
+    </update>
+
+    <select id="lockSuppliers" resultType="com.shop.sourcing.domain.SupplierRow">
+        SELECT EXTERNAL_VENDOR_ID, SEWING_ROLE_YN, FABRIC_ROLE_YN, TRIM_ROLE_YN, FULL_PACKAGE_ROLE_YN, PRODUCTION_COUNTRY_CD, TRADE_CURRENCY_CD, PAYMENT_TERM_CD,
+               PAYMENT_DAY_CNT, PREPAYMENT_RT, INCOTERMS_CD, DEFAULT_PRODUCTION_METHOD_CD, REPRESENTATIVE_NM, TAX_INVOICE_DAY_AGREED_YN, TAX_INVOICE_AGREED_DAY_NO,
+               COMPANY_SIZE_CD, COMPANY_SIZE_CONFIRMED_DT, PRIOR_YEAR_REVENUE_AMT, AGREED_LEAD_DAY_CNT, DEFAULT_MOQ_PER_COLOR_QTY, DEFAULT_MOQ_PER_ORDER_QTY,
+               TRADE_STATUS_CD, TRADE_STATUS_CHANGED_AT, TRADE_END_DT, EVALUATION_GRADE_CD, EVALUATED_DT, CONTACT_JSON_ENC, ROW_VER, PII_RETENTION_REASON_CD,
+               PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, PII_PURGED_AT
+          FROM SCM_SUPPLIER
+         WHERE EXTERNAL_VENDOR_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY EXTERNAL_VENDOR_ID FOR UPDATE
+    </select>
+
+    <insert id="insertPurchaseOrder" useGeneratedKeys="true" keyProperty="purchaseOrderId">
+        INSERT INTO SCM_PURCHASE_ORDER (PURCHASE_ORDER_NO, PURCHASE_ORDER_TYPE_CD, PURCHASE_ORDER_STATUS_CD, SUPPLIER_VENDOR_ID, STYLE_ID, PRODUCTION_PLAN_ID, PRODUCTION_METHOD_CD,
+            SUPPLIER_STYLE_NO, MANUFACTURING_COUNTRY_CD, CURRENCY_CD, INCOTERMS_CD, PAYMENT_TERM_CD, PAYMENT_DAY_CNT, PREPAYMENT_RT, DUE_DT, DELIVERY_WAREHOUSE_ID,
+            MANUFACTURE_ENTRUST_YN, SUBCONTRACT_ACT_APPLIED_YN, PLANNED_TOTAL_AMT, PLAN_EXCHANGE_RATE_VAL, PLAN_RATE_BASE_DT, PLANNED_TOTAL_KRW_AMT,
+            WRITTEN_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CONFIRMED_AT, CANCELED_AT, CANCEL_REASON_CN, CREATED_BY_TYPE_CD, CREATED_BY,
+            CREATED_AT)
+        VALUES (#{purchaseOrderNo}, #{purchaseOrderTypeCd}, #{purchaseOrderStatusCd}, #{supplierVendorId}, #{styleId}, #{productionPlanId}, #{productionMethodCd},
+            #{supplierStyleNo}, #{manufacturingCountryCd}, #{currencyCd}, #{incotermsCd}, #{paymentTermCd}, #{paymentDayCnt}, #{prepaymentRt}, #{dueDt},
+            #{deliveryWarehouseId}, #{manufactureEntrustYn}, #{subcontractActAppliedYn}, #{plannedTotalAmt}, #{planExchangeRateVal}, #{planRateBaseDt},
+            #{plannedTotalKrwAmt}, #{writtenByAdminUserId}, #{approvedByAdminUserId}, #{approvedAt}, #{confirmedAt}, #{canceledAt}, #{cancelReasonCn},
+            #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updatePurchaseOrder">
+        UPDATE SCM_PURCHASE_ORDER
+           SET PURCHASE_ORDER_NO = #{purchaseOrderNo}, PURCHASE_ORDER_TYPE_CD = #{purchaseOrderTypeCd}, PURCHASE_ORDER_STATUS_CD = #{purchaseOrderStatusCd},
+               SUPPLIER_VENDOR_ID = #{supplierVendorId}, STYLE_ID = #{styleId}, PRODUCTION_PLAN_ID = #{productionPlanId},
+               PRODUCTION_METHOD_CD = #{productionMethodCd}, SUPPLIER_STYLE_NO = #{supplierStyleNo}, MANUFACTURING_COUNTRY_CD = #{manufacturingCountryCd},
+               CURRENCY_CD = #{currencyCd}, INCOTERMS_CD = #{incotermsCd}, PAYMENT_TERM_CD = #{paymentTermCd}, PAYMENT_DAY_CNT = #{paymentDayCnt},
+               PREPAYMENT_RT = #{prepaymentRt}, DUE_DT = #{dueDt}, DELIVERY_WAREHOUSE_ID = #{deliveryWarehouseId}, MANUFACTURE_ENTRUST_YN = #{manufactureEntrustYn},
+               SUBCONTRACT_ACT_APPLIED_YN = #{subcontractActAppliedYn}, PLANNED_TOTAL_AMT = #{plannedTotalAmt}, PLAN_EXCHANGE_RATE_VAL = #{planExchangeRateVal},
+               PLAN_RATE_BASE_DT = #{planRateBaseDt}, PLANNED_TOTAL_KRW_AMT = #{plannedTotalKrwAmt}, WRITTEN_BY_ADMIN_USER_ID = #{writtenByAdminUserId},
+               APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt}, CONFIRMED_AT = #{confirmedAt}, CANCELED_AT = #{canceledAt},
+               CANCEL_REASON_CN = #{cancelReasonCn}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy},
+               UPDATED_AT = #{updatedAt}
+         WHERE PURCHASE_ORDER_ID = #{purchaseOrderId}
+    </update>
+
+    <select id="lockPurchaseOrders" resultType="com.shop.sourcing.domain.PurchaseOrderRow">
+        SELECT PURCHASE_ORDER_ID, PURCHASE_ORDER_NO, PURCHASE_ORDER_TYPE_CD, PURCHASE_ORDER_STATUS_CD, SUPPLIER_VENDOR_ID, STYLE_ID, PRODUCTION_PLAN_ID,
+               PRODUCTION_METHOD_CD, SUPPLIER_STYLE_NO, MANUFACTURING_COUNTRY_CD, CURRENCY_CD, INCOTERMS_CD, PAYMENT_TERM_CD, PAYMENT_DAY_CNT, PREPAYMENT_RT, DUE_DT,
+               DELIVERY_WAREHOUSE_ID, MANUFACTURE_ENTRUST_YN, SUBCONTRACT_ACT_APPLIED_YN, PLANNED_TOTAL_AMT, PLAN_EXCHANGE_RATE_VAL, PLAN_RATE_BASE_DT,
+               PLANNED_TOTAL_KRW_AMT, WRITTEN_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CONFIRMED_AT, CANCELED_AT, CANCEL_REASON_CN, ROW_VER
+          FROM SCM_PURCHASE_ORDER
+         WHERE PURCHASE_ORDER_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY PURCHASE_ORDER_ID FOR UPDATE
+    </select>
+
+    <insert id="insertPurchaseOrderLine" useGeneratedKeys="true" keyProperty="purchaseOrderLineId">
+        INSERT INTO SCM_PURCHASE_ORDER_LINE (PURCHASE_ORDER_ID, PURCHASE_ORDER_LINE_SN, SKU_ID, SUPPLIER_ITEM_NO, COLOR_STANDARD_VER, ORDER_QTY, CANCELED_QTY, RECEIVED_QTY, STOCK_UNIT_CD,
+            UNIT_PRICE_AMT, LINE_AMT, PLAN_UNIT_KRW_AMT, FABRIC_COST_AMT, TRIM_COST_AMT, LABOR_COST_AMT, OTHER_COST_AMT, CREATED_BY_TYPE_CD, CREATED_BY,
+            CREATED_AT)
+        VALUES (#{purchaseOrderId}, #{purchaseOrderLineSn}, #{skuId}, #{supplierItemNo}, #{colorStandardVer}, #{orderQty}, #{canceledQty}, #{receivedQty},
+            #{stockUnitCd}, #{unitPriceAmt}, #{lineAmt}, #{planUnitKrwAmt}, #{fabricCostAmt}, #{trimCostAmt}, #{laborCostAmt}, #{otherCostAmt}, #{createdByTypeCd},
+            #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updatePurchaseOrderLine">
+        UPDATE SCM_PURCHASE_ORDER_LINE
+           SET PURCHASE_ORDER_ID = #{purchaseOrderId}, PURCHASE_ORDER_LINE_SN = #{purchaseOrderLineSn}, SKU_ID = #{skuId}, SUPPLIER_ITEM_NO = #{supplierItemNo},
+               COLOR_STANDARD_VER = #{colorStandardVer}, ORDER_QTY = #{orderQty}, CANCELED_QTY = #{canceledQty}, RECEIVED_QTY = #{receivedQty},
+               STOCK_UNIT_CD = #{stockUnitCd}, UNIT_PRICE_AMT = #{unitPriceAmt}, LINE_AMT = #{lineAmt}, PLAN_UNIT_KRW_AMT = #{planUnitKrwAmt},
+               FABRIC_COST_AMT = #{fabricCostAmt}, TRIM_COST_AMT = #{trimCostAmt}, LABOR_COST_AMT = #{laborCostAmt}, OTHER_COST_AMT = #{otherCostAmt},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PURCHASE_ORDER_LINE_ID = #{purchaseOrderLineId}
+    </update>
+
+    <select id="lockPurchaseOrderLines" resultType="com.shop.sourcing.domain.PurchaseOrderLineRow">
+        SELECT PURCHASE_ORDER_LINE_ID, PURCHASE_ORDER_ID, PURCHASE_ORDER_LINE_SN, SKU_ID, SUPPLIER_ITEM_NO, COLOR_STANDARD_VER, ORDER_QTY, CANCELED_QTY, RECEIVED_QTY,
+               STOCK_UNIT_CD, UNIT_PRICE_AMT, LINE_AMT, PLAN_UNIT_KRW_AMT, FABRIC_COST_AMT, TRIM_COST_AMT, LABOR_COST_AMT, OTHER_COST_AMT, ROW_VER
+          FROM SCM_PURCHASE_ORDER_LINE
+         WHERE PURCHASE_ORDER_LINE_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY PURCHASE_ORDER_LINE_ID FOR UPDATE
+    </select>
+
+    <insert id="insertPurchaseOrderChange" useGeneratedKeys="true" keyProperty="purchaseOrderChangeId">
+        INSERT INTO SCM_PURCHASE_ORDER_CHANGE (PURCHASE_ORDER_ID, CHANGE_SN, CHANGE_STATUS_CD, PURCHASE_ORDER_CHANGE_REASON_CD, CHANGE_REASON_CN, REQUESTED_BY_SIDE_CD, BEFORE_JSON, AFTER_JSON,
+            AMOUNT_CHANGE_AMT, REQUESTED_BY_ADMIN_USER_ID, REQUEST_RECEIVED_AT, SUPPLIER_AGREED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, APPLIED_AT,
+            REJECTION_REASON_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{purchaseOrderId}, #{changeSn}, #{changeStatusCd}, #{purchaseOrderChangeReasonCd}, #{changeReasonCn}, #{requestedBySideCd}, #{beforeJson},
+            #{afterJson}, #{amountChangeAmt}, #{requestedByAdminUserId}, #{requestReceivedAt}, #{supplierAgreedAt}, #{approvedByAdminUserId}, #{approvedAt},
+            #{appliedAt}, #{rejectionReasonCn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updatePurchaseOrderChange">
+        UPDATE SCM_PURCHASE_ORDER_CHANGE
+           SET PURCHASE_ORDER_ID = #{purchaseOrderId}, CHANGE_SN = #{changeSn}, CHANGE_STATUS_CD = #{changeStatusCd},
+               PURCHASE_ORDER_CHANGE_REASON_CD = #{purchaseOrderChangeReasonCd}, CHANGE_REASON_CN = #{changeReasonCn}, REQUESTED_BY_SIDE_CD = #{requestedBySideCd},
+               BEFORE_JSON = #{beforeJson}, AFTER_JSON = #{afterJson}, AMOUNT_CHANGE_AMT = #{amountChangeAmt}, REQUESTED_BY_ADMIN_USER_ID = #{requestedByAdminUserId},
+               REQUEST_RECEIVED_AT = #{requestReceivedAt}, SUPPLIER_AGREED_AT = #{supplierAgreedAt}, APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId},
+               APPROVED_AT = #{approvedAt}, APPLIED_AT = #{appliedAt}, REJECTION_REASON_CN = #{rejectionReasonCn}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd},
+               UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PURCHASE_ORDER_CHANGE_ID = #{purchaseOrderChangeId}
+    </update>
+
+    <select id="lockPurchaseOrderChanges" resultType="com.shop.sourcing.domain.PurchaseOrderChangeRow">
+        SELECT PURCHASE_ORDER_CHANGE_ID, PURCHASE_ORDER_ID, CHANGE_SN, CHANGE_STATUS_CD, PURCHASE_ORDER_CHANGE_REASON_CD, CHANGE_REASON_CN, REQUESTED_BY_SIDE_CD,
+               BEFORE_JSON, AFTER_JSON, AMOUNT_CHANGE_AMT, REQUESTED_BY_ADMIN_USER_ID, REQUEST_RECEIVED_AT, SUPPLIER_AGREED_AT, APPROVED_BY_ADMIN_USER_ID,
+               APPROVED_AT, APPLIED_AT, REJECTION_REASON_CN
+          FROM SCM_PURCHASE_ORDER_CHANGE
+         WHERE PURCHASE_ORDER_CHANGE_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY PURCHASE_ORDER_CHANGE_ID FOR UPDATE
+    </select>
+
+    <insert id="insertPurchaseOrderDocument" useGeneratedKeys="true" keyProperty="purchaseOrderDocumentId">
+        INSERT INTO SCM_PURCHASE_ORDER_DOCUMENT (PURCHASE_ORDER_ID, DOCUMENT_VER, DOCUMENT_KIND_CD, PURCHASE_ORDER_CHANGE_ID, DOCUMENT_STATUS_CD, FILE_URL, FILE_HASH, ISSUED_AT, ISSUE_METHOD_CD,
+            ISSUED_BY_ADMIN_USER_ID, SIGN_METHOD_CD, COMPANY_SIGNED_AT, SUPPLIER_SIGNED_AT, SUPPLIER_RECEIVED_AT, PROVIDED_MATERIAL_JSON, INSPECTION_METHOD_CN,
+            PAYMENT_METHOD_CN, DEDUCTION_CONDITION_JSON, QUOTATION_FILE_JSON, PRICE_LINKAGE_CD, PRICE_LINKAGE_REASON_CN, PRICE_LINKAGE_JSON,
+            SUBCONTRACT_ACT_APPLIED_YN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{purchaseOrderId}, #{documentVer}, #{documentKindCd}, #{purchaseOrderChangeId}, #{documentStatusCd}, #{fileUrl}, #{fileHash}, #{issuedAt},
+            #{issueMethodCd}, #{issuedByAdminUserId}, #{signMethodCd}, #{companySignedAt}, #{supplierSignedAt}, #{supplierReceivedAt}, #{providedMaterialJson},
+            #{inspectionMethodCn}, #{paymentMethodCn}, #{deductionConditionJson}, #{quotationFileJson}, #{priceLinkageCd}, #{priceLinkageReasonCn},
+            #{priceLinkageJson}, #{subcontractActAppliedYn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updatePurchaseOrderDocumentDraft">
+        UPDATE SCM_PURCHASE_ORDER_DOCUMENT
+           SET PURCHASE_ORDER_ID = #{purchaseOrderId}, DOCUMENT_VER = #{documentVer}, DOCUMENT_KIND_CD = #{documentKindCd},
+               PURCHASE_ORDER_CHANGE_ID = #{purchaseOrderChangeId}, DOCUMENT_STATUS_CD = #{documentStatusCd}, FILE_URL = #{fileUrl}, FILE_HASH = #{fileHash},
+               ISSUED_AT = #{issuedAt}, ISSUE_METHOD_CD = #{issueMethodCd}, ISSUED_BY_ADMIN_USER_ID = #{issuedByAdminUserId}, SIGN_METHOD_CD = #{signMethodCd},
+               COMPANY_SIGNED_AT = #{companySignedAt}, SUPPLIER_SIGNED_AT = #{supplierSignedAt}, SUPPLIER_RECEIVED_AT = #{supplierReceivedAt},
+               PROVIDED_MATERIAL_JSON = #{providedMaterialJson}, INSPECTION_METHOD_CN = #{inspectionMethodCn}, PAYMENT_METHOD_CN = #{paymentMethodCn},
+               DEDUCTION_CONDITION_JSON = #{deductionConditionJson}, QUOTATION_FILE_JSON = #{quotationFileJson}, PRICE_LINKAGE_CD = #{priceLinkageCd},
+               PRICE_LINKAGE_REASON_CN = #{priceLinkageReasonCn}, PRICE_LINKAGE_JSON = #{priceLinkageJson}, SUBCONTRACT_ACT_APPLIED_YN = #{subcontractActAppliedYn},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PURCHASE_ORDER_DOCUMENT_ID = #{purchaseOrderDocumentId} AND DOCUMENT_STATUS_CD = 'DRAFT'
+    </update>
+
+    <select id="lockPurchaseOrderDocuments" resultType="com.shop.sourcing.domain.PurchaseOrderDocumentRow">
+        SELECT PURCHASE_ORDER_DOCUMENT_ID, PURCHASE_ORDER_ID, DOCUMENT_VER, DOCUMENT_KIND_CD, PURCHASE_ORDER_CHANGE_ID, DOCUMENT_STATUS_CD, FILE_URL, FILE_HASH,
+               ISSUED_AT, ISSUE_METHOD_CD, ISSUED_BY_ADMIN_USER_ID, SIGN_METHOD_CD, COMPANY_SIGNED_AT, SUPPLIER_SIGNED_AT, SUPPLIER_RECEIVED_AT,
+               PROVIDED_MATERIAL_JSON, INSPECTION_METHOD_CN, PAYMENT_METHOD_CN, DEDUCTION_CONDITION_JSON, QUOTATION_FILE_JSON, PRICE_LINKAGE_CD,
+               PRICE_LINKAGE_REASON_CN, PRICE_LINKAGE_JSON, SUBCONTRACT_ACT_APPLIED_YN, ROW_VER
+          FROM SCM_PURCHASE_ORDER_DOCUMENT
+         WHERE PURCHASE_ORDER_DOCUMENT_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY PURCHASE_ORDER_DOCUMENT_ID FOR UPDATE
+    </select>
+</mapper>

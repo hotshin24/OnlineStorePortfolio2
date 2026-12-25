@@ -43,7 +43,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 ├─ section[aria-label=스타일 목록 결과][aria-busy]
 │   p.count "스타일 n개 · 조회 시각" · button.textLink "열 너비 처음대로"
 │   table.fixed (공용 Table + ColumnResizer, useColumnWidths "styles")
-│     품번(Link) | 상품명 | 브랜드 | 시즌 | 분류 | 단계 | 검수 | 판매 | 컬러 | 담당 MD | 최초 공개 | 등록일
+│     품번(Link) | 상품명 | 브랜드 | 시즌 | 분류 | 단계 | 심사 | 판매 | 컬러 | 담당 MD | 최초 공개 | 등록일
 │     tr.clickable → /products/styles/:styleId  (최신 등록 먼저)
 │   Pagination (공용)       GET /api/admin/styles?brandId&amp;seasonId&amp;stage&amp;status&amp;saleStatus&amp;mdAdminId&amp;keyword&amp;page&amp;size
 │                          (담당 브랜드 범위로 거름, {page,size,totalCnt,items}, IM-595 A)
@@ -52,7 +52,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 ├─ Link.back "← 스타일 목록" · h1 품번 상품명 + span.badge 단계 · 등록 상태 · 판매 상태
 │   p.sub 브랜드 · 시즌 · 분류 경로 · 담당 MD · 행 버전      GET /api/admin/styles/{id} (names · missing · priceReady · inspectionRequestedBy, IM-598 A)
 ├─ p.notice[role=status] 처리 결과
-├─ section.card 검수 (⑩)
+├─ section.card 심사 (⑩)
 │   div.alert[role=note] "심사 요청 전에 채울 것 n개" ul missing (작성 중·반려일 때, 같은 검사를 서버가 다시 함)
 │   p.small 최초 가격 안내 (priceReady = false면 승인 막힘 → 관리자 09 가격 변경 요청)
 │   (관리자 08) 수정 심사 진행 중이면 div.revision 수정안 표
@@ -65,7 +65,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │     재출시 연결  맨 처음 상품 품번(Link) · [연결 바꾸기] (WRITE, 승인 전만) → OriginalStyleDialog (관리자 26, IM-837 A)
 │   section.card 판매 조건 (④)  dl 구매 대상 · 한도 · 혜택 제외 · 청약철회 제한 · 배송        [편집] → SaleDetailDialog
 ├─ section 재출시 세대 (이어진 상품이 있을 때)  table 품번(Link) | 상품명 | 시즌 | 판매 상태 | 비고(맨 처음 · 이 상품)
-├─ section 컬러 n개 · SKU n개 (②③)  [컬러 추가] (WRITE, 검수 중 아님) → ColorDialog
+├─ section 컬러 n개 · SKU n개 (②③)  [컬러 추가] (WRITE, 심사 중 아님) → ColorDialog
 │   table 컬러 | SKU · 사이즈 | 바코드 | 승인 | 노출 | 판매 | 일정 예외 · 출고 예정 | 판매가 · 추가 금액 | 1회 한도 | 처리
 │     컬러 줄: span.swatch 컬러칩 · 코드 이름 · SKU n개   [편집] [SKU 추가] / 나중 컬러: [승인] [반려] (APPROVE, 더한 사람 아님)
 │     SKU 줄 (사이즈 체계 순서): 사이즈 · SKU 번호 …   [편집] → SkuDialog

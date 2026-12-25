@@ -251,7 +251,7 @@ public class StockTransferService {
                 .filter(c -> "WAITING_INBOUND".equals(c.stockCommitmentStatusCd) && Objects.equals(c.inboundPlanId, id)).toList();
         int avail = Math.max(Math.min(p.inspectedNormalQty + good - mapper.sumConverted(id), mapper.sellableQty(p.stockId)), 0);
         int capacity = p.transferShippedQty - lost - (p.inspectedNormalQty + p.inspectedDefectiveQty + good + defective);
-        List<Share> shares = share(prioritized(waiting), avail, capacity);
+        List<Share> shares = share(prioritized(waiting), avail, capacity, urgent(waiting, p, now.toLocalDate()));
         List<Short> shortages = releaseShort(id, shares, String.valueOf(in.stockLedgerId), now);
         List<Converted> converted = convert(p, shares, String.valueOf(in.stockLedgerId), now);
         int conv = converted.stream().mapToInt(Converted::qty).sum();
@@ -350,7 +350,7 @@ public class StockTransferService {
         // 남은 양품이 있으면 그만큼은 주문에 넘기고 나머지만 푼다 (IC-471 A). 더 올 수량은 0
         stocks.lockStocks(List.of(p.stockId));
         int left = Math.max(Math.min(p.inspectedNormalQty - mapper.sumConverted(id), mapper.sellableQty(p.stockId)), 0);
-        List<Share> shares = share(prioritized(waiting), left, 0);
+        List<Share> shares = share(prioritized(waiting), left, 0, Set.of());
         List<Short> shortages = releaseShort(id, shares, "CLOSE", now);
         List<Converted> converted = convert(p, shares, "CLOSE", now);
         boolean received = p.receivedQty > 0;
@@ -464,18 +464,22 @@ public class StockTransferService {
 
     /**
      * 검수 결과 나누기 (IC-471 A, IC-473 A). 줄은 출고 기한이 이른 순이고, 확보 하나는 나눠 바꿀 수 없다(대상마다 진행 중 확보 1행, 실물 전환은 남은 수량 전체).
-     * ① 기다리는 수량이 양품 + 더 올 수량을 넘으면 넘는 만큼 뒤에서부터 푼다. ② 앞에서부터 양품에 통째로 들어가는 확보를 바꾼다.
-     * ③ 양품이 남았는데 어느 확보에도 모자라 기다리는 수량이 더 올 수량을 넘으면(CK_INV_INBOUND_PLAN_TRANSFER_COMMITTED가 막음) 푸는 수량이 적은 쪽을 고른다:
+     * ① 기다리는 수량이 양품 + 더 올 수량을 넘으면 넘는 만큼 뒤에서부터 푼다 (정말 모자란 수량).
+     * ② 아무도 취소되지 않는 차례가 있으면 그 차례로 바꾼다 (대기-31 B, STB-104). 여럿이면 기한이 이른 주문을 먼저. 나머지를 기다리다 기한을 넘길 주문은 뒤로 미루지 않는다.
+     *    없으면 앞에서부터 양품에 통째로 들어가는 확보를 바꾼다.
+     * ③ ②로도 양품이 남았는데 어느 확보에도 모자라 기다리는 수량이 더 올 수량을 넘으면(CK_INV_INBOUND_PLAN_TRANSFER_COMMITTED가 막음) 푸는 수량이 적은 쪽을 고른다:
      *    한 확보를 남은 양품에 맞춰 줄여 바꾸거나, 넘는 만큼만 풀고 계속 기다리거나. 같으면 바로 보낼 수 있는 앞쪽.
      *
      * @param normal   아직 주문에 넘기지 않은 검수 양품
      * @param capacity 더 올 수량 (접수 종료면 0)
+     * @param urgent   나머지를 기다리면 출고 기한을 넘기는 확보 ID
      */
-    static List<Share> share(List<TransferCommitment> order, int normal, int capacity) {
+    static List<Share> share(List<TransferCommitment> order, int normal, int capacity, Set<Long> urgent) {
         List<Share> out = order.stream().map(Share::new).toList();
         releaseBack(out, waiting(out) - normal - capacity);
+        List<Share> first = withoutCancel(out, normal, capacity, urgent);
         int left = normal;
-        for (Share x : out) {
+        for (Share x : first == null ? out : first) {
             if (x.waiting() > left) continue;
             left -= x.waiting();
             x.convert = x.waiting();
@@ -495,6 +499,56 @@ public class StockTransferService {
             x.normalLeft = n;
             n -= x.convert;
         }
+        return out;
+    }
+
+    /**
+     * 지금 바꿀 확보의 묶음: 합이 양품을 넘지 않고, 남는 확보가 더 올 수량을 넘지 않는다. 그런 묶음이 없으면 null.
+     * 급한 확보 가운데 기한 순으로 양품에 들어가는 것은 반드시 넣고, 나머지는 기한 순으로 넣을 수 있으면 넣는다.
+     */
+    private static List<Share> withoutCancel(List<Share> shares, int normal, int capacity, Set<Long> urgent) {
+        List<Share> chosen = new ArrayList<>(), rest = new ArrayList<>();
+        int left = normal;
+        for (Share x : shares) {
+            if (x.waiting() == 0) continue;
+            if (urgent.contains(x.commitment.stockCommitmentId) && x.waiting() <= left) {
+                chosen.add(x);
+                left -= x.waiting();
+            } else rest.add(x);
+        }
+        int need = Math.max(waiting(rest) - capacity, 0);   // 나머지에서 지금 적어도 이만큼은 바꿔야 남는 것이 더 올 수량을 넘지 않는다
+        java.util.BitSet[] sums = new java.util.BitSet[rest.size() + 1];   // sums[i]: i번째부터의 확보로 만들 수 있는 합
+        sums[rest.size()] = new java.util.BitSet();
+        sums[rest.size()].set(0);
+        for (int i = rest.size() - 1; i >= 0; i--) {
+            int w = rest.get(i).waiting();
+            java.util.BitSet b = (java.util.BitSet) sums[i + 1].clone();
+            for (int v = sums[i + 1].nextSetBit(0); v >= 0 && v + w <= left; v = sums[i + 1].nextSetBit(v + 1)) b.set(v + w);
+            sums[i] = b;
+        }
+        if (!within(sums[0], need, left)) return null;
+        for (int i = 0; i < rest.size(); i++) {
+            int w = rest.get(i).waiting();
+            if (w > left || !within(sums[i + 1], need - w, left - w)) continue;
+            chosen.add(rest.get(i));
+            left -= w;
+            need -= w;
+        }
+        return chosen;
+    }
+
+    private static boolean within(java.util.BitSet sums, int min, int max) {
+        int v = sums.nextSetBit(Math.max(min, 0));
+        return v >= 0 && v <= max;
+    }
+
+    /** 나머지가 도착 확인 기한에 온다고 보고, 그날보다 출고 기한이 이른 확보. 도착 기한이 이미 지났으면 다음 날로 본다 */
+    private Set<Long> urgent(List<TransferCommitment> list, TransferPlanRow p, LocalDate today) {
+        if (list.isEmpty()) return Set.of();
+        LocalDate next = p.transferArrivalDueAt != null && p.transferArrivalDueAt.toLocalDate().isAfter(today) ? p.transferArrivalDueAt.toLocalDate() : today.plusDays(1);
+        Map<Long, LocalDate> due = outcome.dueDates(orderItemIds(list));
+        Set<Long> out = new java.util.HashSet<>();
+        for (TransferCommitment c : list) if (due.get(c.orderItemId) != null && due.get(c.orderItemId).isBefore(next)) out.add(c.stockCommitmentId);
         return out;
     }
 

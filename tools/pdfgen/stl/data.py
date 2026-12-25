@@ -902,9 +902,9 @@ EXTRA_GROUPS = [
 
 # 정산 정책값 (공통코드 정책 그룹 `SETTLEMENT_POLICY`, CM-15 A·CM-17 A). (코드, 한글, 영문, 값, 단위, 근거, 설명). 값 ''는 [미정] (CM-26 A). 단위 ''이고 값 Y/N이면 형식 YN
 POLICY = [
- ('ESCROW_PAYOUT_DUE_DAYS', '결제대금예치 지급 확인 일수', 'Escrow Payout Due Days', '', 'DAY', 'WC-29 A', '구매 확정 등록 뒤 이 일수가 지나도 지급이 없으면 차이 건 [확인 필요: PG 계약]'),
- ('NOTIFICATION_COUNT_DIFF_RT', '알림 청구 건수 차이 허용 비율', 'Notification Count Difference Rate', '', 'PERCENT', 'WC-34 A', '이 비율을 넘으면 차이 건 [미정]'),
- ('BANK_MATCH_WAIT_DAYS', '계좌 대사 대기 일수', 'Bank Match Wait Days', '', 'DAY', 'WC-37 B', '완료로 적힌 이체가 이 일수 안에 계좌에 없으면 차이 건 [미정]'),
+ ('ESCROW_PAYOUT_DUE_DAYS', '결제대금예치 지급 확인 일수', 'Escrow Payout Due Days', '7', 'DAY', 'WC-29 A', '구매 확정 등록 뒤 이 일수가 지나도 지급이 없으면 차이 건. 내부 처리 목표이고 줄 돈을 늦출 근거가 아니다 (기준값-4차 A) [확인 필요: PG 계약]'),
+ ('NOTIFICATION_COUNT_DIFF_RT', '알림 청구 건수 차이 허용 비율', 'Notification Count Difference Rate', '1', 'PERCENT', 'WC-34 A', '이 비율을 넘으면 차이 건. 경고 기준일 뿐이고 이하인 차이도 정상으로 처리하지 않고 건수를 남긴다 (기준값-4차 A)'),
+ ('BANK_MATCH_WAIT_DAYS', '계좌 대사 대기 일수', 'Bank Match Wait Days', '3', 'DAY', 'WC-37 B', '완료로 적힌 이체가 이 일수 안에 계좌에 없으면 차이 건. 내부 처리 목표이고 줄 돈을 늦출 근거가 아니다 (기준값-4차 A)'),
  ('OTHER_POINT_TAXABLE_YN', '기타 적립금 과세 포함 여부', 'Other Point Taxable', 'Y', '', 'WC-42 A', 'Y면 리뷰·이벤트·보상 적립금 사용액을 과세 금액에 넣는다. 세무 확인 뒤 바꾸면 그 뒤 마감하는 달부터 [확인 필요: 세무]'),
  ('EMPLOYEE_DISCOUNT_VAT_YN', '임직원 할인 차액 과세 포함 여부', 'Employee Discount VAT', 'N', '', 'WC-44 A', 'N이면 차액을 줄로만 보이고 합계에 넣지 않는다. 실제 운영 전에 세무 확인을 마친다 [확인 필요: 세무]'),
  ('FREE_SUPPLY_VAT_YN', '무상 제공 과세 포함 여부', 'Free Supply VAT', 'N', '', 'WC-61 A', 'N이면 협찬·보상품의 시가를 줄로만 보이고 합계에 넣지 않는다. 실제 운영 전에 세무 확인을 마친다 [확인 필요: 세무]'),
@@ -913,6 +913,8 @@ POLICY = [
  ('LEDGER_RETENTION_PERIOD', '정산 장부 보관 기간', 'Settlement Ledger Retention Period', '120', 'MONTH', 'WC-49 A', '결산 확정 일시 뒤 (상법 33조 10년) [예]'),
  ('RECONCILIATION_RETENTION_PERIOD', '정산 대사 자료 보관 기간', 'Settlement Reconciliation Retention Period', '60', 'MONTH', 'WC-49 A', '신고 기한 뒤 (국세기본법 85조의3 2항 5년) [예]'),
 ]
+import os as _po, sys as _ps; _ps.path.insert(0, _po.path.join(_po.path.dirname(_po.path.abspath(__file__)), '..', 'util')); import policy_range as _PR4  # 허용 범위 (기준값-4차 A)
+POLICY = [r[:6] + ((r[6] + (_PR4.note('SETTLEMENT_POLICY', r[0]) if ('SETTLEMENT_POLICY', r[0]) in _PR4.RANGE else '')),) + r[7:] for r in POLICY]
 
 CONFIRMED_GROUPS = set()
 CONFIRMED_TABLES = set()
@@ -932,3 +934,4 @@ CONFIRM = [
 
 PHASE = {t['t']: '4차' for t in T}  # 차수-2 A
 PHASE_COL = {}
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase4.py'), encoding='utf-8').read(), 'phase4.py', 'exec'))  # 4차 확정 (2026-12-25)

@@ -515,6 +515,8 @@ POLICY = [
  ('BUDGET_AGGREGATION_INTERVAL', '예산 집계 주기', 'Budget Aggregation Interval', '10', 'MINUTE', 'PM-36 B', '예산 사용 금액 집계 배치 주기. 제안값'),
  ('APPROVAL_DISCOUNT_RT_LIMIT', '결재 필요 할인율 한도', 'Approval Discount Rate Limit', '50', 'PERCENT', 'PM-38 A', '정률 할인율이 이 값을 넘으면 결재 필요. 제안값'),
  ('APPROVAL_BUDGET_AMT_LIMIT', '결재 필요 예산 금액', 'Approval Budget Amount Limit', '10000000', 'KRW', 'PM-38 A, 쿠폰-3 A', '할인 비용이 이 금액을 넘으면 결재 필요. 처음 정책값'),
+ ('STAT_RECALCULATION_DAYS', '할인 실적 다시 계산 일수', 'Discount Statistics Recalculation Days', '35', 'DAY', 'PM-173 A', '날마다 첫 집계가 최근 이 일수의 할인 실적을 원본으로 다시 계산해 어긋난 값을 바로잡는다'),
+ ('STAT_CLOSE_MONTHS', '할인 실적 확정 개월', 'Discount Statistics Close Months', '48', 'MONTH', 'PM-189 A', '집계 일자에서 이 개월 수가 지나면 검증하고 실적을 확정한다. 가장 먼저 지워지는 원본(재고 확보 기록 5년)보다 먼저여야 한다'),
 ]
 
 CONFIRMED_GROUPS = set()

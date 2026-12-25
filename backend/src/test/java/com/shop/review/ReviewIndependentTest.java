@@ -1,5 +1,6 @@
 package com.shop.review;
 
+import com.shop.common.photo.PhotoSanitizerTest;
 import com.shop.TestcontainersConfiguration;
 import com.shop.common.web.SalesChannel;
 import com.shop.common.persistence.RowVersionConflictException;
@@ -522,6 +523,11 @@ class ReviewIndependentTest {
     void rows() {
         clock.set(NOW);
         clean();
+        // 테스트 데이터에 미리 든 상품평을 시험하는 동안만 치운다 (다른 상품으로 옮긴다. clean()이 되돌린다)
+        Long seedStyle = jdbc.queryForObject("SELECT STYLE_ID FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = 1", Long.class);
+        jdbc.update("UPDATE PRM_REVIEW r JOIN (SELECT c.STYLE_ID, c.STYLE_COLOR_ID, k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID"
+                + " WHERE s.ORIGINAL_STYLE_ID IS NULL AND s.STYLE_ID <> ? ORDER BY s.STYLE_ID DESC, k.SKU_ID LIMIT 1) o"
+                + " SET r.STYLE_ID = o.STYLE_ID, r.STYLE_COLOR_ID = o.STYLE_COLOR_ID, r.SKU_ID = o.SKU_ID, r.REVIEW_GROUP_STYLE_ID = o.STYLE_ID WHERE r.ORDER_ITEM_ID <= ? AND r.REVIEW_GROUP_STYLE_ID = ?", seedStyle, BASE, seedStyle);
         styleNo = jdbc.queryForObject("SELECT STYLE_NO FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = 1", String.class);
         for (long m = BASE + 1; m <= BASE + 45; m++) {
             clone("MBR_MEMBER", "MEMBER_ID = 1", Map.of("MEMBER_ID", "" + m, "MEMBER_NO", "'M" + (1_000_000_000L + m) + "'", "ANALYTICS_IDENTIFIER_VAL", "'" + UUID.randomUUID() + "'",
@@ -534,6 +540,7 @@ class ReviewIndependentTest {
     @AfterEach
     void clean() {
         Hook.clear();
+        jdbc.update("UPDATE PRM_REVIEW r JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = r.ORDER_ITEM_ID JOIN PRD_STYLE s ON s.STYLE_ID = i.STYLE_ID JOIN PRD_SKU k ON k.SKU_ID = i.SKU_ID SET r.STYLE_ID = i.STYLE_ID, r.STYLE_COLOR_ID = k.STYLE_COLOR_ID, r.SKU_ID = i.SKU_ID, r.REVIEW_GROUP_STYLE_ID = COALESCE(s.ORIGINAL_STYLE_ID, s.STYLE_ID) WHERE r.ORDER_ITEM_ID <= ?", BASE);
         jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL SET REVIEW_CNT = 0, REVIEW_AVERAGE_RATING_VAL = NULL, SIZE_FEEDBACK_SMALL_CNT = 0, SIZE_FEEDBACK_TRUE_TO_SIZE_CNT = 0, SIZE_FEEDBACK_LARGE_CNT = 0, REVIEW_CACHE_UPDATED_AT = NULL");
         jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '30' WHERE CODE_CD = 'REVIEW_HELPFUL_BURST_MEMBER_CNT'");
         jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '100' WHERE CODE_CD = 'REVIEW_HELPFUL_DAILY_LIMIT'");
