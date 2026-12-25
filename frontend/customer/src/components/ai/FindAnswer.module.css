@@ -238,6 +238,7 @@
   }
 
   .searchWide > .asked,
+  .searchWide > [role="note"],
   .searchWide > .conditions,
   .searchWide > .small {
     grid-column: 1 / -1;

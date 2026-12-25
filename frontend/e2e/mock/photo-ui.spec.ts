@@ -71,6 +71,10 @@ test("고른 부분만, 이번에 동의했을 때만 보낸다. 고른 부분�
   await expect(art.getByText("They may not be the item in your photo.")).toBeVisible();
   await expect(art.locator("dl").first()).toContainText("Knit");
   await expect(art.locator("dl").first()).toContainText("Regular (not used to search)");
+  // 고객의 글, 사진에서 읽은 것, 찾은 조건을 함께 보이고 다르면 알린다 (STB-159)
+  await expect(art.getByText("You asked: “Find items like this. under ₩1,000,000”")).toBeVisible();
+  await expect(art.getByText("Seen in your photo: Knit · Navy")).toBeVisible();
+  await expect(art.getByRole("note").filter({ hasText: "not in the filters" })).toContainText("Knit");
   await shot(page, "photo_2_answer");
   expect(await stored(page)).not.toContain(body.image.slice(0, 40));
   expect(await page.evaluate(() => { const b = document.querySelector("dialog[open]")!; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);

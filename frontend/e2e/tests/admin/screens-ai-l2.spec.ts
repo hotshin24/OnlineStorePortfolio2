@@ -293,6 +293,7 @@ if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK
     await expect(report, await page.getByRole("main").innerText()).toContainText(FAKE);
     await expect(report).toContainText(HUMAN);
     expect(posts).toEqual(["POST /api/admin/ai/runs"]);
+    await report.getByText(/^에이전트별 답변/).click();   // 에이전트가 쓴 글은 접혀 있다
     return report;
   }
   const names = (report: Locator) => report.locator("section", { hasText: "부분별 정리" }).getByRole("listitem");

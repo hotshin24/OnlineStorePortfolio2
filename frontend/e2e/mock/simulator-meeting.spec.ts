@@ -83,6 +83,10 @@ test("회의실: 도우미마다 성공·실패·권한 없음을 구분하고, 
   const price = page.getByRole("listitem", { name: "가격 심사 에이전트" });
   await price.getByText("분석 내용 및 근거").click();
   await expect(price.getByRole("article", { name: "AI 답" })).toContainText("시스템 검증 결과 및 AI 분석 참고 정보 · 가짜 모델 답 · 시험용");
+  // 에이전트가 쓴 글은 접혀 있고, 펼치면 AI가 썼다고 적혀 있다 (STB-154)
+  await expect(page.getByText("기한이 지난 주문 상품이 3건입니다.").first()).toBeHidden();
+  await page.getByText("에이전트별 답변 2개 · AI 작성").click();
+  await expect(page.getByText("재고·운영 에이전트 · AI 작성", { exact: true })).toBeVisible();
   await expect(page.getByText("가격 심사 에이전트 · 시스템 검증 결과 및 AI 분석 참고 정보")).toBeVisible();
   // 총괄이 고른 차례, 부분마다의 근거와 읽은 시각 (AI-142 B)
   const told = page.getByRole("heading", { name: "부분별 정리" }).locator("..").getByRole("listitem");

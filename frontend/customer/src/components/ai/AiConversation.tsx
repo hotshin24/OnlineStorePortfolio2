@@ -7,6 +7,7 @@ import form from "@/components/ui/Form.module.css";
 import { AGENT, aiApi, canRetry, failureText, MEASUREMENT_BLOCKED, sendErrorText } from "@/lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
 import type { ProductCardData } from "@/lib/product";
+import { readImageFeatures } from "@/lib/aiExtras";
 import { readFound } from "@/lib/productSearch";
 import { failureKo, progressKo, sendErrorKo } from "@/lib/voiceText";
 import { AnswerNotes, AnswerTables } from "./AnswerParts";
@@ -86,6 +87,7 @@ export function AiConversation({ agentCd, label, placeholder, examples = [], con
                     agentCd={agentCd === AGENT.find ? undefined : agentCd}
                     tile={lead?.(t)}
                     asked={t.question}
+                    seen={readImageFeatures((t.run?.answer as { imageFeatures?: unknown } | null)?.imageFeatures)}
                     onToken={(value) => (token.current = { turn: t.key, value })}
                     onAsk={(o) => c.ask(o.label, context, { ...follow(), choice: { runNo: t.run!.runNo, optionNo: o.optionNo } })}
                   />
