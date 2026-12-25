@@ -95,9 +95,9 @@ class ProductDisplayTest {
         RESTORE.put("PRD_STYLE_COLOR:STYLE_COLOR_ID", "SALE_STATUS_CD, FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, SALE_STATUS_CHANGED_AT, FIRST_DISPLAYED_AT, DISPLAY_YN, SHIPMENT_EXPECTED_START_DT, SHIPMENT_EXPECTED_END_DT,"
                 + " SHIPMENT_SCHEDULE_DISPLAY_START_AT, ROW_VER, CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_HIST_ID, NEXT_SALE_PRICE_AMT,"
                 + " NEXT_PRICE_APPLY_START_AT, COMPARISON_BASE_PRICE_AMT, COMPARISON_PERIOD_START_AT, PRICE_CACHE_UPDATED_AT");
-        RESTORE.put("PRD_SKU:SKU_ID", "SALE_STATUS_CD, FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, SALE_STATUS_CHANGED_AT, DISPLAY_YN, SHIPMENT_EXPECTED_START_DT, SHIPMENT_EXPECTED_END_DT, SHIPMENT_SCHEDULE_DISPLAY_START_AT, ROW_VER,"
+        RESTORE.put("PRD_SKU:SKU_ID", "SALE_STATUS_CD, FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, SALE_STATUS_CHANGED_AT, DISPLAY_YN, SHIPMENT_EXPECTED_START_DT, SHIPMENT_EXPECTED_END_DT, SHIPMENT_SCHEDULE_DISPLAY_START_AT, SIZE_MEASUREMENT_OVERRIDE_JSON, ROW_VER,"
                 + " EXTRA_PRICE_AMT, CURRENT_EXTRA_PRICE_HIST_ID, NEXT_EXTRA_PRICE_AMT, NEXT_EXTRA_PRICE_APPLY_START_AT, EXTRA_PRICE_CACHE_UPDATED_AT");
-        RESTORE.put("PRD_STYLE_CONTENT:STYLE_ID", "MANUFACTURING_COUNTRY_JSON");
+        RESTORE.put("PRD_STYLE_CONTENT:STYLE_ID", "MANUFACTURING_COUNTRY_JSON, SIZE_MEASUREMENT_JSON");
         RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID, PRICE_REVOCATION_REASON_CD, SUPERSEDED_BY_PRICE_HIST_ID");
         RESTORE.put("SYS_BATCH_JOB:BATCH_JOB_ID", "LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT");
     }
@@ -375,6 +375,62 @@ class ProductDisplayTest {
         as(MD, () -> display.setSkuDisplay(SKU, false, sv2));
         as(MD, () -> display.setSkuDisplay(SKU, true, sv2 + 1));
         assertThat(newHist()).hasSize(n);
+    }
+
+    @Test
+    @DisplayName("컬러별 실측 (STB-106): 나중에 공개한 컬러의 실측이 다르면 실측표 기록만 새 버전, 지난 기록과 고시 버전은 그대로. 사이즈를 숨겼다 다시 보여도 더 생기지 않음. 화면의 제조국 코드는 이름으로 보이고 기록은 그대로 (STB-107)")
+    void colorSizeGuide() throws Exception {
+        String size = jdbc.queryForObject("SELECT SIZE_CD FROM PRD_SKU WHERE SKU_ID = ?", String.class, SKU);
+        jdbc.update("UPDATE PRD_STYLE_CONTENT SET SIZE_MEASUREMENT_JSON = ? WHERE STYLE_ID = ?", "{\"" + size + "\":{\"TOTAL_LENGTH\":68,\"CHEST_WIDTH\":58}}", STYLE);
+        jdbc.update("UPDATE PRD_SKU SET SIZE_MEASUREMENT_OVERRIDE_JSON = '{\"TOTAL_LENGTH\":66}' WHERE SKU_ID = ?", SKU);
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'N' WHERE STYLE_COLOR_ID = ?", COLOR);
+        batch.startDisplay();
+        Map<String, Object> first = sizeGuide();
+        assertThat(((Number) first.get("CONTENT_SCHEMA_VER")).intValue()).isEqualTo(1);
+        assertThat(first.get("CONTENT_JSON").toString()).contains("68").doesNotContain("66");
+        long notice = openId("ITEM_NOTICE");
+
+        LocalDateTime t1 = NOW.plusHours(2);
+        clock.set(t1);
+        as(MD, () -> display.setColorDisplay(COLOR, true, ((Number) color().get("ROW_VER")).longValue()));
+        Map<String, Object> second = sizeGuide();
+        assertThat(((Number) second.get("CONTENT_SCHEMA_VER")).intValue()).isEqualTo(2);
+        assertThat(((Number) second.get("CONTENT_VER")).intValue()).isEqualTo(2);
+        var json = JsonMapper.builder().build().readTree(second.get("CONTENT_JSON").toString());
+        assertThat(json.at("/공통/" + size + "/TOTAL_LENGTH").asInt()).isEqualTo(68);
+        assertThat(json.at("/컬러별/" + COLOR + "/" + size + "/TOTAL_LENGTH").asInt()).isEqualTo(66);
+        assertThat(second.get("CHANGED_ITEM_KEY_JSON").toString()).contains("컬러 " + COLOR);
+        Map<String, Object> old = jdbc.queryForMap("SELECT * FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", first.get("STYLE_DISPLAY_CONTENT_HIST_ID"));
+        assertThat((byte[]) old.get("CONTENT_HASH")).isEqualTo((byte[]) first.get("CONTENT_HASH"));
+        assertThat(old.get("DISPLAY_END_AT")).isEqualTo(t1);
+        assertThat(old.get("DISPLAY_END_REASON_CD")).isEqualTo("REPLACED");
+        assertThat(openId("ITEM_NOTICE")).isEqualTo(notice);
+
+        int n = newHist().size();
+        for (boolean on : new boolean[]{false, true}) {
+            clock.set(clock.at.get().atZone(KST).toLocalDateTime().plusHours(1));
+            long v = ((Number) jdbc.queryForMap("SELECT ROW_VER FROM PRD_SKU WHERE SKU_ID = ?", SKU).get("ROW_VER")).longValue();
+            as(MD, () -> display.setSkuDisplay(SKU, on, v));
+        }
+        assertThat(sizeGuide().get("STYLE_DISPLAY_CONTENT_HIST_ID")).isEqualTo(second.get("STYLE_DISPLAY_CONTENT_HIST_ID"));
+        assertThat(newHist()).hasSize(n);
+
+        // 옛 기록처럼 코드로 남은 제조국: 화면은 이름, 기록은 그대로
+        jdbc.update("UPDATE PRD_STYLE_DISPLAY_CONTENT_HIST SET CONTENT_JSON = JSON_SET(CONTENT_JSON, '$.\"제조국\"', 'PT') WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", notice);
+        String no = jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = ?", String.class, STYLE);
+        var body = JsonMapper.builder().build().readTree(mvc.perform(get("/api/products/" + no).header("X-Sales-Channel", "PC")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertThat(body.at("/itemNotice/제조국").asString()).isEqualTo("포르투갈");
+        assertThat(body.at("/sizeMeasurementJson/" + size + "/TOTAL_LENGTH").asInt()).isEqualTo(68);
+        assertThat(body.at("/colors/0/sizeMeasurementJson/" + size + "/TOTAL_LENGTH").asInt()).isEqualTo(66);
+        assertThat(jdbc.queryForObject("SELECT CONTENT_JSON ->> '$.\"제조국\"' FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", String.class, notice)).isEqualTo("PT");
+    }
+
+    private Map<String, Object> sizeGuide() {
+        return jdbc.queryForMap("SELECT * FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", openId("SIZE_GUIDE"));
+    }
+
+    private long openId(String type) {
+        return jdbc.queryForObject("SELECT STYLE_DISPLAY_CONTENT_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ? AND STYLE_DISPLAY_CONTENT_TYPE_CD = ? AND STYLE_COLOR_ID IS NULL AND DISPLAY_END_AT IS NULL", Long.class, STYLE, type);
     }
 
     @Test
