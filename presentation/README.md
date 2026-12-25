@@ -48,7 +48,7 @@
 
 ## 한국어 검토
 
-`node tools/review.js out ../docs/presentation_korean_review.md` 로 뽑고, 돌려받은 표는 파일로 저장해 `node tools/review.js apply <파일>` 로 옮깁니다. 숫자나 빈칸이 달라진 줄은 옮기지 않고 알려 줍니다.
+`node tools/review.js out ../docs/presentation_korean_review.md` 로 뽑고, 돌려받은 표는 파일로 저장해 `node tools/review.js apply <파일>` 로 옮깁니다. 숫자나 빈칸이 달라진 줄은 옮기지 않고 알려 줍니다. 앞서 보낸 커밋을 끝에 적으면(`… review.md 8b391c7b4`) 달라진 줄에 [바뀜]이 붙습니다. 보내기 전에 `sh tools/review_screen.sh`로 그려진 화면의 글과, `node tools/review_tail.js`로 관리자 화면의 글과 맞대 봅니다.
 
 ## 시연 창 오가기
 
