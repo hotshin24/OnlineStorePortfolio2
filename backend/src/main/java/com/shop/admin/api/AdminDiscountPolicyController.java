@@ -3,6 +3,7 @@ package com.shop.admin.api;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
+import com.shop.promotion.mapper.PromotionMapper.PolicySearch;
 import com.shop.promotion.service.CouponIssueService;
 import com.shop.promotion.service.CouponIssueService.Granted;
 import com.shop.promotion.service.DiscountPolicyService;
@@ -18,10 +19,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -57,9 +60,12 @@ public class AdminDiscountPolicyController {
 
     @GetMapping
     @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "READ")
-    public Page list(@RequestParam(required = false) String type, @RequestParam(required = false) String approvalStatus,
+    public Page list(@RequestParam(required = false) String type, @RequestParam(required = false) String approvalStatus, @RequestParam(required = false) String displayStatus,
+                     @RequestParam(required = false) String keyword, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                      @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
-        return service.list(type, approvalStatus, page, size);
+        return service.list(new PolicySearch(type, approvalStatus, displayStatus, keyword == null || keyword.isBlank() ? null : keyword.strip(),
+                from == null ? null : from.atStartOfDay(), to == null ? null : to.plusDays(1).atStartOfDay()), page, size);
     }
 
     @GetMapping("/{policyNo}")
