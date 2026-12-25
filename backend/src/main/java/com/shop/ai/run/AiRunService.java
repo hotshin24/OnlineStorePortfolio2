@@ -145,9 +145,16 @@ public class AiRunService {
         this.states = states.orderedStream().toList();
     }
 
+    /** 실제 모델은 고객에게 따로 열어야 한다. 요청의 어떤 값으로도 바꿀 수 없다 */
+    private boolean closed(AiSubject subject, AiDefinition d) { return closed(subject, d.vendor(), props.openToCustomers()); }
+
+    static boolean closed(AiSubject subject, String vendor, boolean open) { return subject instanceof AiSubject.Member && !"FAKE".equals(vendor) && !open; }
+
+    private static boolean personal(String text) { return com.shop.ai.engine.AiBodyText.measured(text) || com.shop.ai.engine.AiBodyText.named(text); }
+
     /** 지금 쓸 수 있는 도우미: 사용 중인 설정이 있고, 도구를 하나라도 쓸 권한이 있는 것 */
     public List<Agent> agents(AiSubject subject) {
-        return engine.definitions().values().stream().filter(d -> allowed(subject, d) && versions.usable(d) != null).map(d -> new Agent(d.code(), d.name(), d.examples())).toList();
+        return engine.definitions().values().stream().filter(d -> allowed(subject, d) && !closed(subject, d) && versions.usable(d) != null).map(d -> new Agent(d.code(), d.name(), d.examples())).toList();
     }
 
     private boolean allowed(AiSubject subject, AiDefinition d) {
@@ -157,6 +164,24 @@ public class AiRunService {
     }
 
     public Accepted accept(AiSubject subject, SalesChannel channel, String key, Start req) {
+        AiDefinition d = req.agentCd() == null ? null : engine.definitions().get(req.agentCd());
+        if (d != null && d.noFreeText()) throw invalid("This assistant doesn't take typed questions.");   // 저장하고 예약하기 전에
+        return accepted(subject, channel, key, req);
+    }
+
+    /**
+     * 정해 둔 물음 하나로 시작한다. 받는 것은 품번과 단추 이름뿐이고 둘 다 우리가 아는 값이어야 한다. 앞선 대화와 이어지지 않는다 (치수-한계 B).
+     * 거절할 때 받은 글을 되적지 않는다
+     */
+    public Accepted ask(AiSubject subject, SalesChannel channel, String key, String agentCd, String styleNo, String topic) {
+        AiDefinition d = engine.definitions().get(agentCd);
+        if (d == null) throw unavailable();
+        String question = d.topics().get(topic);
+        if (question == null || !styleNo.matches(STYLE_NO) || products.cards(channel, List.of(styleNo)).isEmpty()) throw invalid("Please choose one of the questions.");
+        return accepted(subject, channel, key, new Start(agentCd, null, question, new Context("PRODUCT_DETAIL", styleNo)));
+    }
+
+    private Accepted accepted(AiSubject subject, SalesChannel channel, String key, Start req) {
         if (key == null || !key.matches("[A-Za-z0-9_-]{8,64}")) throw invalid("요청 키(Idempotency-Key)는 영문, 숫자, -, _ 8~64자입니다.");
         String text = req.question() == null ? "" : req.question().strip();
         String question = text.isEmpty() && req.image() != null ? "(photo)" : text;   // 사진만 보낸 질문도 받는다
@@ -169,6 +194,7 @@ public class AiRunService {
         AiDefinition def = engine.definitions().get(req.agentCd());
         if (def == null) throw unavailable();
         if (!allowed(subject, def)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "이 도우미를 쓸 권한이 없습니다.");
+        if (closed(subject, def)) throw unavailable();
         if (def.review() && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
         // 저장하고 보내기 전에 (AI-80, IM-1028, IM-1030)
         if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");
@@ -177,6 +203,11 @@ public class AiRunService {
         if (com.shop.ai.engine.AiPrivateText.in(com.shop.ai.engine.AiPhoneNumber.plain(question))) throw invalid(subject instanceof AiSubject.Member
                 ? "For your safety, please don't share emails, passwords, codes or addresses here."
                 : "이메일, 비밀번호나 인증번호, 주소는 AI에 보낼 수 없습니다. 이메일로는 관리자 회원 목록에서 찾고, AI에게는 주문번호나 회원번호로 물어 주세요.");
+        // 몸 치수와 이름: 가려서 보내지 않고 글 전체를 거절한다. 저장하기 전이라 남지 않는다 (치수-글 A)
+        if (subject instanceof AiSubject.Member && !def.noFreeText()) {
+            if (com.shop.ai.engine.AiBodyText.measured(question)) throw new BusinessException(ErrorCode.AI_MEASUREMENT_NOT_SENT, "Please don't share body measurements here. Open a product and use Find my size to compare your measurements.");
+            if (com.shop.ai.engine.AiBodyText.named(question)) throw new BusinessException(ErrorCode.AI_NAME_NOT_SENT, "Please don't share names here. Tell me what you're looking for instead.");
+        }
         AiImage image = null;
         if (req.image() != null) {
             if (!def.image()) throw invalid("사진을 받지 않는 도우미입니다.");
@@ -247,7 +278,8 @@ public class AiRunService {
             conv = mapper.findOpenConversation(req.conversationNo(), memberId, adminId, def.code(), now);
             if (conv == null) throw new BusinessException(ErrorCode.AI_NOT_FOUND, "이어 물을 수 없는 대화입니다. 새로 질문해 주세요.");
             AiAnswerAccess.Viewer viewer = access.viewer(subject);
-            before = mapper.findPreviousTurns(conv.aiConversationId, PREVIOUS_TURNS).stream().filter(p -> viewer.canSee(p.aiRunId, def.code())).toList();   // 지금 볼 수 없는 옛 답을 모델에 다시 주지 않는다
+            before = mapper.findPreviousTurns(conv.aiConversationId, PREVIOUS_TURNS).stream().filter(p -> viewer.canSee(p.aiRunId, def.code()))   // 지금 볼 수 없는 옛 답을 모델에 다시 주지 않는다
+                    .filter(p -> !(subject instanceof AiSubject.Member) || !personal(cipher.decryptToString(p.questionEnc))).toList();   // 거절하기 전에 받아 둔 치수도 다시 보내지 않는다
             conv.startedAt = now;
             conv.expiresAt = now.plus(CONVERSATION);
             mapper.addQuestion(conv);
@@ -294,7 +326,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
@@ -407,7 +439,8 @@ public class AiRunService {
         return b.toString();
     }
 
-    private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn) {
+    private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def) {
+        if (def.noFreeText()) return "[상품 " + c.targetNo() + "]\n" + turn.asked().forModel();   // 언제 누가 물어도 같은 글
         StringBuilder b = new StringBuilder();
         List<Run> old = new ArrayList<>(before);
         java.util.Collections.reverse(old);

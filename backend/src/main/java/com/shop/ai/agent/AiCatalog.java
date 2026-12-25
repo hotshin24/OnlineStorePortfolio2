@@ -57,7 +57,7 @@ public class AiCatalog {
             Map.entry("stock_exceptions", "재고 예외"), Map.entry("recon_runs", "재고 대사"), Map.entry("sales_stat", "매출 통계"), Map.entry("product_stat", "상품 통계"), Map.entry("member_stat", "가입·탈퇴 통계"),
             Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("simulate_sales", "전체 매출 시뮬레이션"), Map.entry("simulate_product", "상품 시뮬레이션"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"), Map.entry("style_facts", "상품의 재고와 판매량"),
             Map.entry("styles", "상품 목록"), Map.entry("style_info", "상품 등록 내용"), Map.entry("scan_copy", "상품 문구 점검"), Map.entry("check_notice", "상품 고시 점검"),
-            Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"));
+            Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"));
 
     /** Claude Haiku 5.5, 100만 토큰당 USD. 입력이 10만 토큰을 넘으면 더 비싸므로 요청 입력을 그 아래로 막는다 (공식 문서 2026-12-24 확인) */
     private static final String MODEL = "claude-haiku-5-5";
@@ -128,11 +128,18 @@ public class AiCatalog {
                 admin("PRODUCT_DRAFT", "상품 등록 도우미", List.of("빠진 항목을 알려 주세요.", "요약 설명 초안을 써 주세요."), forDraft, List.of("PRD_STYLE:WRITE"), DRAFTS, 32_000, 8_000, vendor),
                 review("AD_LABEL_REVIEW", "표시·광고 점검", List.of("이 상품의 문구, 고시, 할인 표시를 점검해 주세요."), review.all(), vendor),
                 define("PRODUCT_FINDER", "Product Finder", List.of("Show me wool coats under ₩2,000,000 for work.", "I need a gift. A hat or a scarf, please."), false, "CUSTOMER", List.of(find.find(), sizes.compare(), sizes.info()), List.of(), Map.of(), 32_000, 2_400, vendor),
-                define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "What size is the model wearing?"), false, "CUSTOMER", List.of(sizes.info(), sizes.closest()), List.of(), Map.of(), 20_000, 2_000, vendor)))
+                define("SIZE_HELPER", "Size Helper", List.of(), false, "CUSTOMER", List.of(sizes.info()), List.of(), Map.of(), 20_000, 2_000, vendor).asking(SIZE_TOPICS)))
             m.put(d.code(), d);
         m.put("OPERATIONS_MEETING", meeting(m, vendor));
         return m;
     }
+
+    /** 사이즈 도우미가 받는 물음 전부. 고객을 가리키는 말이 없어 누가 눌러도 같다 (치수-한계 B) */
+    static final Map<String, String> SIZE_TOPICS = Map.of(
+            "FIT", "Explain how this product is cut and what its garment measurements mean.",
+            "FABRIC", "Explain what this product's materials are generally like to wear.",
+            "HOW_TO_MEASURE", "Explain which parts are useful to compare for this product and how to measure clothes laid flat.",
+            "MODEL", "Tell the model's height and the size the model wears.");
 
     /** 시험 환경에서만 등록한다. 한 명의 상한은 40단계(키보드 전용 50), 10분, 누적 12만/8천 (AI-90 B, AI-91 B). 모델 호출 상한은 단계와 같다 */
     public AiDefinition virtualCustomer(String vendor) {

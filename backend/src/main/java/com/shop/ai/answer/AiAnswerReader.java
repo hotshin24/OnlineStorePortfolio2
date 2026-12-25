@@ -67,7 +67,9 @@ public class AiAnswerReader {
      * @param toolNames  도구 → 출처에 보일 이름
      * @param forAdmin   관리자 화면이면 한국어, 고객 화면이면 영어로 안내한다
      */
-    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) {
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general) {
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) { this(menus, labels, draftFields, toolNames, forAdmin, false); }
+
         String say(String korean, String english) { return forAdmin ? korean : english; }
     }
 
@@ -80,7 +82,7 @@ public class AiAnswerReader {
             return null;
         }
         if (!wellFormed(a)) return null;
-        Allowed ok = new Allowed(given, evidence.values());
+        Allowed ok = new Allowed(given, evidence.values(), rules.general());
         List<Table> tables = new ArrayList<>();
         Set<String> used = new HashSet<>();
         for (JsonNode t : a.path("tables")) {
@@ -152,7 +154,7 @@ public class AiAnswerReader {
     }
 
     /** 고객 도구마다, 회원이 말한 치수나 사이즈를 되짚을 수 있는 칸. 옷 실측은 공개 값이지만 고른 한 줄의 값은 그 사이즈를 알려 준다. 답을 검사할 때만 쓰고 근거로 저장하지 않는다 (AI-80 조건 6, AI-126) */
-    private static final Map<String, java.util.Set<String>> NOT_KEPT = Map.of("closest_size", java.util.Set.of("differenceCm", "size", "cm"), "compare_products", java.util.Set.of("size", "measurements"),
+    private static final Map<String, java.util.Set<String>> NOT_KEPT = Map.of("compare_products", java.util.Set.of("size", "measurements"),
             "find_products", java.util.Set.of("sizesInStock"));
 
     /** 답의 표가 고른 줄만: 자료 번호 → 줄 번호와 값. 근거로 저장한다 (AI-2 C). 답 하나에 50줄까지 */
@@ -221,6 +223,22 @@ public class AiAnswerReader {
     }
 
     /** 이번 실행의 자료와 질문에 있는 값 */
+    /**
+     * 누구에게나 같은 설명이어야 하는 답에서 뺄 글 (치수-한계 B). 이 도우미는 고객을 모르므로 사이즈를 권하는 말은 모두 근거가 없다.
+     * 정해 둔 말만 볼 수 있어 돌려 말하면 놓칠 수 있다. 그래도 모델이 고객에 대해 아는 것이 없어 새어 나갈 값은 없다
+     */
+    private static final Pattern PERSONAL = Pattern.compile("(?i)\\b(?:fits?|fitting|suits?|suited (?:to|for)|right for|perfect for|best for|good for) (?:you|most|many|everyone|anyone)\\b|\\b(?:right|perfect|best|ideal|correct|your|usual|normal|regular) size\\b"
+            + "|\\byour (?:own )?(?:body|chest|bust|waist|hips?|height|weight|shoulders?|measurements?|build|figure)\\b|\\bsiz(?:e|ing) (?:up|down)\\b|\\b(?:one|a) size (?:up|down|larger|smaller|bigger)\\b|\\btrue to size\\b|\\bruns? (?:small|large|big)\\b"
+            + "|\\bif you(?:'re| are|r)\\b|\\bfor (?:a|an) [0-9.]+ ?(?:cm|kg|in|inch)|\\brecommend|고객님|추천|맞(?:습니다|아요|을 거)"),
+            SIZE_NAME = Pattern.compile("\\b(?:XXS|XS|S|M|L|XL|XXL|XXXL|FREE)\\b|(?i:\\bsize \\S+|\\b(?:a|an|the) (?:small|medium|(?:extra )?large)\\b(?! \\w))"),
+            ADVICE = Pattern.compile("(?i)\\b(?:choose|take|pick|order|buy|get|try|go|suggest|advise|want|need|should|would|will|works?|good|great|better|best|safe|ideal|for you|you|fits?|suits?)\\b|고르|선택|좋");
+
+    /** 한 문장에 사이즈 이름과 권하는 말이 함께 있는가 */
+    private static boolean advises(String s) {
+        for (String one : s.split("(?<=[.!?。])\\s+|\\n")) if (SIZE_NAME.matcher(one).find() && ADVICE.matcher(one).find()) return true;
+        return false;
+    }
+
     private static class Allowed {
         private final Set<BigDecimal> numbers = new HashSet<>();
         private final Set<String> codes = new HashSet<>();
@@ -229,7 +247,13 @@ public class AiAnswerReader {
         private final Set<String> dates = new HashSet<>(), clocks = new HashSet<>();
         private final Set<Integer> years = new HashSet<>(), months = new HashSet<>(), days = new HashSet<>();
 
-        Allowed(String given, Collection<Outcome> outcomes) {
+        /** 누구에게나 같은 설명이어야 하는 답 */
+        private final boolean general;
+
+        Allowed(String given, Collection<Outcome> outcomes) { this(given, outcomes, false); }
+
+        Allowed(String given, Collection<Outcome> outcomes, boolean general) {
+            this.general = general;
             add(given);
             for (Outcome o : outcomes) {
                 if (!o.ok()) continue;
@@ -294,6 +318,7 @@ public class AiAnswerReader {
         boolean has(String field, String value) { return byField.getOrDefault(field, Set.of()).contains(value); }
 
         boolean text(String s) {
+            if (general && (PERSONAL.matcher(s).find() || advises(s))) return false;
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
             String rest = LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll("");   // "169만 원" = 1,690,000 (AI-111 C)
             for (Pattern p : List.of(ISO_DATE, DATE)) {   // 날짜를 다 적었으면 자료에 있는 날이어야 한다

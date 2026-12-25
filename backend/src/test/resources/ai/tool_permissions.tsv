@@ -37,7 +37,6 @@ TOOL	PRODUCT_FINDER	compare_products	없음	NONE	읽기 전용	4	styleNos* (?:[A
 TOOL	PRODUCT_FINDER	product_info	없음	NONE	읽기 전용	1	styleNo* [A-Z][A-Z0-9]{7,11}	category,colors,deliveryFee,fit,materials,measurements,modelInfo,styleNm,styleNo
 AGENT	SIZE_HELPER	회원	로그인	모델 8, 도구 12, 자식 0	입력 20000, 출력 4000, 요청 출력 2000	$0.004500	호출 60초, 전체 120초	초안 []
 TOOL	SIZE_HELPER	product_info	없음	NONE	읽기 전용	1	styleNo* [A-Z][A-Z0-9]{7,11}	category,colors,deliveryFee,fit,materials,measurements,modelInfo,styleNm,styleNo
-TOOL	SIZE_HELPER	closest_size	없음	NONE	읽기 전용	3	styleNo* [A-Z][A-Z0-9]{7,11}; part* 글 2~30자 (기록 안 함); cm* 1~300 소수 1자리 (기록 안 함)	cm,differenceCm,inStock,part,partNm,piece,size
 AGENT	OPERATIONS_MEETING	관리자	DLV_SHIPMENT:READ 또는 INV_STOCK:READ 또는 ORD_ORDER:READ 또는 PAY_PAYMENT:READ 또는 PRD_PRICE_CHANGE:READ 또는 SYS_BATCH:READ 또는 SYS_STAT_MEMBER:READ 또는 SYS_STAT_PRODUCT:READ 또는 SYS_STAT_SALES:READ	모델 12, 도구 12, 자식 4	입력 120000, 출력 8000, 요청 출력 1200	$0.019000	호출 60초, 전체 120초	초안 []
 TOOL	(등록 전)	scan_copy	PRD_STYLE:READ	BRAND	읽기 전용	8	styleNo* [A-Z][A-Z0-9]{7,11}	field,group,sentence,word
 TOOL	(등록 전)	check_notice	PRD_STYLE:READ	BRAND	읽기 전용	8	styleNo* [A-Z][A-Z0-9]{7,11}	item

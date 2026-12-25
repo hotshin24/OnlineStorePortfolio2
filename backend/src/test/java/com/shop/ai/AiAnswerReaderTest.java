@@ -120,4 +120,15 @@ class AiAnswerReaderTest {
         org.assertj.core.api.Assertions.assertThat(paths.apply("recon_runs", java.util.List.of("SYS_BATCH:READ", "INV_STOCK:READ"))).isNull();
         org.assertj.core.api.Assertions.assertThat(paths.apply("supply_deadlines", java.util.List.of("ORD_ORDER:WRITE"))).isNull();
     }
+
+    @Test
+    @DisplayName("일반 설명: 사이즈를 권하거나 고객 한 사람에게 하는 말은 빼고, 옷과 모델을 설명하는 글은 둔다 (치수-한계 B)")
+    void generalExplanation() {
+        Rules general = new Rules(List.of(), Map.of(), Map.of(), Map.of(), false, true);
+        Outcome o = new Outcome("product_info", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0), List.of(Map.of("cm", 58, "heightCm", 188, "a", 96, "b", 175)), Map.of(), Map.of(), 1, false);
+        java.util.function.Function<String, AiAnswer> r = s -> AiAnswerReader.read("{\"text\":\"" + s + "\"}", "", Map.of("r1", o), general);
+        for (String s : List.of("Choose size M.", "Take the M.", "We suggest M.", "Pick a medium.", "Order one size up.", "Size up for a looser look.", "Take your usual size.", "It runs true to size.", "M fits most people.", "M should be fine for you.",
+                "For a 96 cm chest, M is a good choice.", "If you are 175 cm tall, L works well.", "You will want an L.", "Most shoppers choose M.", "The cut is relaxed. Go for L.")) assertThat(r.apply(s)).as(s).isNull();
+        for (String s : List.of("The model is 188 cm and wears M.", "Size M: chest 58 cm.", "Lay a coat you like flat.", "The relaxed cut leaves room for layers.", "It has a large front pocket.", "The fit is relaxed and the fabric is heavy.")) assertThat(r.apply(s)).as(s).isNotNull();
+    }
 }
