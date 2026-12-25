@@ -35,7 +35,7 @@ public class AdminInquiryController {
 
     public record AssignBody(Long adminUserId, Integer rowVersion) {}
     /** askBack이 true면 되묻기. correctedMessageId는 앞선 답변을 바로잡을 때만 */
-    public record AnswerBody(String body, boolean askBack, Long correctedMessageId, Integer rowVersion) {}
+    public record AnswerBody(String body, Boolean askBack, Long correctedMessageId, Integer rowVersion) {}
     public record MemoBody(String body) {}
     /** 종료 사유, 자동 종료 보류의 까닭(비우면 풂), 글을 숨기는 까닭 */
     public record ReasonBody(String reason, Integer rowVersion) {}
@@ -123,8 +123,8 @@ public class AdminInquiryController {
     @AdminPermission(menu = "CLM_INQUIRY", action = "WRITE")
     @PiiQuery(type = "VIEW")
     public Map<String, Object> answer(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody AnswerBody b, HttpServletRequest req) {
-        commands.answer(id, version(b.rowVersion()), b.body(), b.askBack(), b.correctedMessageId(), p.adminUserId());
-        return done(p, req, id, b.askBack() ? "문의 되묻기" : "문의 답변", Map.of());
+        commands.answer(id, version(b.rowVersion()), b.body(), Boolean.TRUE.equals(b.askBack()), b.correctedMessageId(), p.adminUserId());
+        return done(p, req, id, Boolean.TRUE.equals(b.askBack()) ? "문의 되묻기" : "문의 답변", Map.of());
     }
 
     @PostMapping("/{id}/memos")
