@@ -9,7 +9,7 @@ import com.shop.ai.search.ProductSearchDesk;
 import com.shop.ai.tool.AiSubject;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.crypto.FieldCipher;
-import com.shop.common.error.BusinessException;
+import com.shop.common.web.BusinessException;
 import com.shop.common.web.SalesChannel;
 import com.shop.product.service.ProductQueryService;
 import org.junit.jupiter.api.AfterEach;
@@ -203,7 +203,7 @@ class ImageSearchDbTest {
 
         String jpegHead = "/9j/", part = good.substring(30, 90), bad = broken.substring(0, 40);
         assertThat(log.getAll()).doesNotContain(part, bad, "SECRET-PHOTO");
-        for (byte[] q : jdbc.queryForList("SELECT QUESTION_ENC FROM SYS_AI_RUN WHERE QUESTION_ENC IS NOT NULL", byte[].class)) assertThat(cipher.decrypt(q)).contains("(photo)").doesNotContain(part, jpegHead).hasSizeLessThan(1_000);
+        for (byte[] q : jdbc.queryForList("SELECT QUESTION_ENC FROM SYS_AI_RUN WHERE QUESTION_ENC IS NOT NULL", byte[].class)) assertThat(cipher.decryptToString(q)).contains("(photo)").doesNotContain(part, jpegHead).hasSizeLessThan(1_000);
         for (Map<String, Object> c : jdbc.queryForList("SELECT TABLE_NAME t, COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME LIKE 'SYS_AI_%' AND DATA_TYPE NOT IN ('bigint','int','decimal','datetime','date','char')"))
             assertThat(jdbc.queryForObject("SELECT COALESCE(MAX(OCTET_LENGTH(`" + c.get("c") + "`)),0) FROM " + c.get("t") + (c.get("t").equals("SYS_AI_AGENT_VERSION") ? " WHERE 1=0" : ""), Long.class)).as(c.toString()).isLessThan(8_000);
         assertThat(files()).as("이미지 처리가 만든 임시 파일").isEqualTo(files);

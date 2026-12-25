@@ -80,7 +80,7 @@ class BagToolsTest {
     private static AiAnswer answer(String json, Rows... all) {
         Map<String, Outcome> evidence = new LinkedHashMap<>();
         for (Rows r : all) evidence.put("r" + (evidence.size() + 1), new Outcome("choose_item", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 25, 10, 0), r.rows(), r.summary(), r.conditions(), r.totalCnt(), false, r.state(), null));
-        return AiAnswerReader.read(json, "", evidence, new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), false, true));
+        return AiAnswerReader.read(json, "", evidence, new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), false, true, false));
     }
 
     private static final String ADD = "{\"text\":\"담을게요.\",\"actions\":[{\"type\":\"ADD_TO_BAG\",\"styleNo\":null}]}";

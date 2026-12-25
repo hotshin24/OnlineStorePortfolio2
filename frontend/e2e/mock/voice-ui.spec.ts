@@ -142,7 +142,9 @@ test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 �
   steps[0] = running;
   await say(page, "코트 담아 줘");
   await expect(dock(page).getByText("상품을 확인하고 있어요…")).toBeVisible();
-  await page.route("**/api/members/ai/runs/*", (r) => json(r, { runNo: "R3", conversationNo: "C1", ...ok({ text: "늦은 답", actions: [add] }) }));
+  let stoppedAt = false;   // 취소를 받은 뒤에야 답이 끝난다: 컴퓨터가 느려도 "그만"보다 먼저 끝나지 않게
+  page.on("request", (r) => void (stoppedAt ||= r.url().endsWith("/cancel")));
+  await page.route("**/api/members/ai/runs/*", (r) => json(r, { runNo: "R3", conversationNo: "C1", ...(stoppedAt ? ok({ text: "늦은 답", actions: [add] }) : running) }));
   await say(page, "그만");
   await expect(dock(page).getByText("멈췄어요.", { exact: true }).first()).toBeVisible();
   await expect(answers).toContainText("늦은 답");
@@ -296,7 +298,9 @@ test("듣는 중에 온 답은 읽지 않고, \"그만\"이라고 한 답은 먼
   steps[0] = running;
   await say(page, "가방 보여 줘");
   await expect(dock(page).getByText("상품을 확인하고 있어요…")).toBeVisible();
-  await page.route("**/api/members/ai/runs/*", (r) => json(r, { runNo: "R2", conversationNo: "C1", ...ok({ text: "이미 끝난 답" }) }));
+  let stoppedAt = false;   // 취소를 받은 뒤에야 답이 끝난다: 컴퓨터가 느려도 "그만"보다 먼저 끝나지 않게
+  page.on("request", (r) => void (stoppedAt ||= r.url().endsWith("/cancel")));
+  await page.route("**/api/members/ai/runs/*", (r) => json(r, { runNo: "R2", conversationNo: "C1", ...(stoppedAt ? ok({ text: "이미 끝난 답" }) : running) }));
   await say(page, "그만");
   await expect(dock(page).getByRole("article", { name: "AI의 답" })).toContainText("이미 끝난 답");
   await page.waitForTimeout(300);
