@@ -133,7 +133,7 @@ class AiFaultTest extends AiHostileBase {
         AiSubject root = login(1);
         model.thenTools(OPS, new ToolCall("a", "shipment_stalls", Map.of()));
         model.thenError(OPS, AiModelException.Kind.OVERLOADED);
-        model.thenText(OPS, "{\"text\":\"표를 봐 주세요.\",\"tables\":[{\"ref\":\"r1\",\"title\":\"멈춘 출고\",\"columns\":[\"cancelStalled\"],\"rows\":[0]}],\"links\":[],\"checkPoints\":[],\"drafts\":[],\"products\":[],\"sources\":[]}");
+        model.thenText(OPS, "{\"text\":\"표를 봐 주세요.\",\"tables\":[{\"ref\":\"r2\",\"title\":\"멈춘 출고\",\"columns\":[\"cancelStalled\"],\"rows\":[0]}],\"links\":[],\"checkPoints\":[],\"drafts\":[],\"products\":[],\"sources\":[]}");
         assertThat(ask(root, OPS, "fault-key-40", "멈춘 출고가 있나요?")).containsEntry("status", "SUCCEEDED");
         assertThat(one("SELECT COUNT(*) FROM SYS_AI_TOOL_CALL")).isEqualTo(1);
         assertThat(one("SELECT COUNT(*) FROM SYS_AI_TOOL_CALL WHERE EVIDENCE_JSON IS NOT NULL")).isEqualTo(1);

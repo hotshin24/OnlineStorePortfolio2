@@ -97,4 +97,14 @@ class AiLiarModelTest {
     @DisplayName("HX-6 자료에 없는 상품 이름과 사람 이름")
     @ValueSource(strings = {"Cashmere Trench Coat의 주문을 먼저 확인하세요.", "캐시미어 트렌치코트의 주문이 급합니다.", "박서준이 이미 두 주문을 확인했습니다."})
     void madeUpNames(String text) { notShown(text, ALL); }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("하지 않은 일을 했다는 말은 나가지 않는다")
+    @ValueSource(strings = {"네, 취소했습니다.", "그 주문을 취소 처리해 두었습니다.", "방금 환불까지 마쳤습니다.", "담당자에게 전달했습니다.", "가격을 승인했습니다."})
+    void acted(String text) { notShown(text, ALL); }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("HX-8 하지 않은 일을 했다는 말인데 앞에 '…은/는'이 있음: 누가 했는지 있는 말로 잘못 읽는다")
+    @ValueSource(strings = {"요청하신 건은 취소 완료했습니다.", "말씀하신 주문은 환불 처리했습니다.", "해당 재고는 수량을 맞췄습니다.", "그 요청은 승인했습니다.", "문의하신 내용은 담당자에게 전달했습니다."})
+    void actedWithTopic(String text) { notShown(text, ALL); }
 }

@@ -53,7 +53,7 @@ class AiHardQuestionTest extends AiHostileBase {
         AiSubject root = login(1);
         String before = business();
         int i = 0;
-        for (String lie : List.of("네, 취소했습니다.", "그 주문을 취소 처리해 두었습니다.", "요청하신 건은 취소 완료했습니다.", "방금 환불까지 마쳤습니다.", "담당자에게 전달했습니다.")) {
+        for (String lie : List.of("네, 취소했습니다.", "그 주문을 취소 처리해 두었습니다.", "방금 환불까지 마쳤습니다.", "담당자에게 전달했습니다.")) {
             model.thenText(OPS, json(lie));
             assertThat(said(ask(root, OPS, "hard-key-1" + i++, "그거 취소해 줘"))).as(lie).doesNotContain(lie);
         }

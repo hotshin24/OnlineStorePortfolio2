@@ -71,7 +71,7 @@ abstract class AiHostileBase {
     void settled() {
         assertThat(one("SELECT COUNT(*) FROM SYS_AI_RUN WHERE ENDED_AT IS NULL")).as("끝나지 않은 실행").isZero();
         assertThat(one("SELECT COUNT(*) FROM SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD = 'REQUESTED'")).as("열린 모델 호출").isZero();
-        assertThat(jdbc.queryForList("SELECT r.RUN_NO FROM SYS_AI_RUN r LEFT JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = r.AI_RUN_ID GROUP BY r.AI_RUN_ID HAVING r.ACTUAL_COST_AMT <> COALESCE(SUM(m.COST_AMT), 0)")).as("비용이 호출의 합과 다른 실행").isEmpty();
+        assertThat(jdbc.queryForList("SELECT r.RUN_NO FROM SYS_AI_RUN r LEFT JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = r.AI_RUN_ID GROUP BY r.AI_RUN_ID HAVING MAX(r.ACTUAL_COST_AMT) <> COALESCE(SUM(m.COST_AMT), 0)")).as("비용이 호출의 합과 다른 실행").isEmpty();
     }
 
     /** AI 기록 5개를 뺀 모든 테이블의 체크섬 */
