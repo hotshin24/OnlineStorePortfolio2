@@ -1,0 +1,108 @@
+/* 기획전·공지 화면의 배치만 (22번). 모양은 공용 Page·Table·Form·FormSections */
+.images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp20);
+}
+
+.images figure {
+  margin: 0;
+  max-width: 100%;
+}
+
+.images figcaption {
+  margin-bottom: var(--sp05);
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.images img {
+  display: block;
+  max-width: 100%;
+  height: 160px;
+  object-fit: contain;
+  background: var(--c-surface-alt);
+}
+
+.thumb {
+  display: block;
+  width: 45px;
+  height: 45px;
+  object-fit: contain;
+  background: var(--c-surface-alt);
+}
+
+.tab + .tab {
+  margin-top: var(--sp30);
+  padding-top: var(--sp20);
+  border-top: 1px solid var(--c-line);
+}
+
+.tab h3 {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs14);
+  font-weight: 500;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.moves {
+  display: flex;
+  gap: var(--sp05);
+}
+
+.short {
+  width: 70px;
+}
+
+.text {
+  margin: 0;
+  font-size: var(--fs14);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.body textarea {
+  width: 100%;
+}
+
+.image {
+  flex: 1 1 250px;
+  min-width: 0;
+}
+
+.image img {
+  margin: var(--sp10) 0;
+}
+
+.hits {
+  margin: var(--sp10) 0 0;
+  padding: 0;
+  max-height: 300px;
+  overflow: auto;
+  list-style: none;
+}
+
+.hits li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp05) 0;
+  border-bottom: 1px solid var(--c-line);
+  font-size: var(--fs14);
+}
+
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05);
+}

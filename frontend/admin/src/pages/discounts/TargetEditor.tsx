@@ -9,7 +9,7 @@ import { fetchStyle, fetchStyleOptions, fetchStyles } from "../../lib/products";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
-import own from "./Discounts.module.css";
+import own from "../../components/ui/FormSections.module.css";
 
 // 쿠폰 대상 고르기 (22번, 태그 트리 05 3-3). 비우면 모든 상품. 상품은 품번으로 찾고(가격 변경 요청 화면과 같음) 나머지는 고를 값에서 고른다.
 const KINDS = DISCOUNT_TARGET_TYPE.filter(([c]) => c !== "MEMBER_GRADE");

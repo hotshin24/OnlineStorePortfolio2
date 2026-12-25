@@ -13,7 +13,7 @@ import { errorText } from "../../lib/errors";
 import { TargetEditor } from "./TargetEditor";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
-import own from "./Discounts.module.css";
+import own from "../../components/ui/FormSections.module.css";
 
 // 쿠폰 정책 등록·고치기 (22번, 태그 트리 05 3-3, IM-1406 A: 한 쪽에서, 고른 종류에 맞는 칸만).
 // [확인하기]로 서버의 판정(결재 필요, 최대 비용)을 본 뒤에만 저장한다. 확인 뒤 칸을 바꾸면 결과를 지운다.

@@ -1095,6 +1095,18 @@ export const INQUIRY_WRITER: CodeList = [["CUSTOMER", "고객"], ["AGENT", "상�
 export const QUESTION_TYPE: CodeList = [["SIZE", "사이즈"], ["MATERIAL", "소재"], ["CARE", "세탁·관리"], ["DELIVERY", "배송"], ["RESTOCK", "재입고"], ["OTHER", "기타"]];
 export const QUESTION_HIDDEN_REASON: CodeList = [["ABUSIVE", "욕설·비방"], ["ADVERTISEMENT", "광고"], ["PERSONAL_INFO_EXPOSED", "개인정보 노출"], ["OTHER", "기타"], ["WRITER_REQUEST", "작성자가 지움"]];
 
+// 기획전·공지 (22번, 서버 18번 V103). 상품 순서는 서버가 받는 셋만
+export const EXHIBITION_TYPE: CodeList = [["CAMPAIGN", "일반 기획전"], ["COLLECTION", "컬렉션"], ["SALE", "세일"], ["BRAND_WEEK", "브랜드 위크"], ["NEW_ARRIVAL", "신상품"]];
+export const NOTICE_TYPE: CodeList = [["GENERAL", "일반"], ["EVENT_RESULT", "이벤트 결과"], ["PII_BREACH", "개인정보 유출"], ["REVIEW_POLICY", "상품평 운영 정책"], ["TERMS_CHANGE", "약관·처리방침 변경"]];
+export const DISPLAY_STATUS: CodeList = [["DRAFT", "작성"], ["IN_REVIEW", "검수 대기"], ["SCHEDULED", "예약"], ["PUBLISHED", "공개"], ["ENDED", "종료"], ["REVOKED", "철회"], ["EMERGENCY_HIDDEN", "긴급 숨김"]];
+export const DISPLAY_SORT: CodeList = [["RECOMMEND", "정한 순서"], ["NEW", "신상품순"], ["PRICE_ASC", "낮은 가격순"]];
+export const PUBLISH_CHANGE_REASON: CodeList = [["WORDING_CHANGE", "문구 수정"], ["BENEFIT_CHANGE", "혜택 변경"], ["ERROR_CORRECTION", "잘못된 내용 바로잡음"], ["INITIAL", "처음 공개"], ["REPUBLISHED", "다시 공개"]];
+export const PUBLISH_END_REASON: CodeList = [["NEW_VERSION", "새 내용으로 바뀜"], ["PERIOD_ENDED", "기간 끝"], ["REVOKED", "철회"], ["EMERGENCY_HIDDEN", "긴급 숨김"]];
+export const DISPLAY_ITEM_KEY: CodeList = [
+  ["name", "고객에게 보일 이름"], ["summary", "요약"], ["benefitNotice", "혜택과 유의 사항"], ["maxDiscountRt", "최대 할인율 문구"], ["pcImageUrl", "PC 이미지"], ["mobileImageUrl", "모바일 이미지"], ["startAt", "시작"], ["endAt", "종료"],
+  ["channels", "보일 채널"], ["detailPriority", "상품 상세에 보임"], ["sections", "탭과 상품"], ["title", "제목"], ["body", "본문"], ["topFixed", "맨 위 고정"],
+];
+
 /** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석). 목록에 없는 코드는 코드 그대로 보인다 */
 export const COUNTRY: CodeList = [
   ["KR", "대한민국"], ["CN", "중국"], ["VN", "베트남"], ["IT", "이탈리아"], ["PT", "포르투갈"], ["IN", "인도"],

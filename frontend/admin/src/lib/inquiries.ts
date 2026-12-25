@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { INQUIRY_STATUS, label } from "../config/codes";
 import { reasonHeaders, type AccessReason } from "./accessReason";
+import type { ActionView } from "./actionView";
 import { adminCall } from "./api";
 import { fetchPrivateImage } from "./privateImage";
 import { can, useMe } from "./session";
@@ -11,7 +12,6 @@ import { useSafeAction } from "./useSafeAction";
 // 목표가 지났는지, 무엇을 할 수 있는지는 서버 값이다.
 
 type Maybe<T> = T | null | undefined;
-export type ActionView = { action: string; allowed: boolean; reason: Maybe<string>; message: Maybe<string> };
 export type InquiryRow = {
   inquiryId: number; inquiryNo: string; kind: string; type: string; title: string; status: string; receivedAt: string; dueAt: Maybe<string>; lastMessageAt: string; lastMessageWriter: string;
   memberNo: Maybe<string>; orderNo: Maybe<string>; assignedAdminName: Maybe<string>; autoCloseHeld: boolean; overdue: boolean;
@@ -88,11 +88,6 @@ export function useDetailAction<R>(key: unknown[], lists: string[], fn: () => Pr
   }, onDone);
 }
 
-/** 서버가 준 단추 상태. 권한이 없는 처리는 보이지 않고, 상태 때문이면 끄고 까닭을 적는다 */
-export const actionOf = (list: ActionView[], name: string) => {
-  const a = list.find((x) => x.action === name);
-  return { shown: !!a && a.reason !== "NO_PERMISSION", allowed: !!a?.allowed, why: a?.allowed ? "" : (a?.message ?? "") };
-};
 export function eventText(m: InquiryMessage): string {
   switch (m.event) {
     case "AUTO_CLOSED": return "기간이 지나 자동으로 끝났습니다.";

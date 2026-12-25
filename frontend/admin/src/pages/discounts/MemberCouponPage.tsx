@@ -19,7 +19,7 @@ import { DiscountTabs } from "./DiscountTabs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
-import own from "./Discounts.module.css";
+import own from "../../components/ui/FormSections.module.css";
 
 // 회원 쿠폰 (22번, 태그 트리 05 3-6, IM-1407 A): 발급 → 주문 사용 → 취소 → 복원을 쿠폰 한 장의 이력으로 본다.
 // 어느 회원이 무엇을 가졌는지는 개인정보라 열람 사유를 고른 뒤에만 읽는다. 이름과 연락처는 없다.

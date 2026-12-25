@@ -52,6 +52,10 @@ import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
 import { ShipmentListPage } from "./pages/shipments/ShipmentListPage";
 import { NonOrderNewPage } from "./pages/shipments/NonOrderNewPage";
 import { ShipmentDetailPage } from "./pages/shipments/ShipmentDetailPage";
+import { ExhibitionListPage } from "./pages/display/ExhibitionListPage";
+import { ExhibitionDetailPage } from "./pages/display/ExhibitionDetailPage";
+import { ExhibitionEditPage, ExhibitionNewPage } from "./pages/display/ExhibitionFormPage";
+import { NoticeDetailPage, NoticeEditPage, NoticeListPage, NoticeNewPage } from "./pages/display/NoticePages";
 import { InquiryListPage } from "./pages/inquiries/InquiryListPage";
 import { InquiryDetailPage } from "./pages/inquiries/InquiryDetailPage";
 import { ProductQuestionPage } from "./pages/inquiries/ProductQuestionPage";
@@ -151,6 +155,18 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "discounts/new", element: <DiscountPolicyNewPage /> },
     { path: "discounts/:policyNo", element: <DiscountPolicyDetailPage /> },
     { path: "discounts/:policyNo/edit", element: <DiscountPolicyEditPage /> },
+  ],
+  PRM_EXHIBITION: [
+    { path: "exhibitions", element: <ExhibitionListPage /> },
+    { path: "exhibitions/new", element: <ExhibitionNewPage /> },
+    { path: "exhibitions/:id", element: <ExhibitionDetailPage /> },
+    { path: "exhibitions/:id/edit", element: <ExhibitionEditPage /> },
+  ],
+  PRM_NOTICE: [
+    { path: "notices", element: <NoticeListPage /> },
+    { path: "notices/new", element: <NoticeNewPage /> },
+    { path: "notices/:id", element: <NoticeDetailPage /> },
+    { path: "notices/:id/edit", element: <NoticeEditPage /> },
   ],
   CLM_INQUIRY: [
     { path: "inquiries", element: <InquiryListPage /> },

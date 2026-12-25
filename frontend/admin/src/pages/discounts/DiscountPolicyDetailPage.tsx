@@ -16,7 +16,7 @@ import { ChangeDialog, DecideDialog, GrantDialog, RevokeRequestDialog, StopDialo
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
-import own from "./Discounts.module.css";
+import own from "../../components/ui/FormSections.module.css";
 
 // 할인 정책 상세 (22번, 태그 트리 05 3-4). actions에 없는 단추는 권한이 없는 것이라 숨기고, 글이 있으면 끈 채 까닭을 보인다.
 export function DiscountPolicyDetailPage() {

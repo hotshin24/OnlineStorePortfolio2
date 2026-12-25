@@ -13,6 +13,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "PRD_PRICE_CHANGE", name: "가격 변경 요청·결재", path: "/products/price-changes", screen: "관리자_가격_화면.pdf" },
       { code: "PRD_MASTER", name: "브랜드·시즌·컬러·관리 분류", path: "/products/masters", screen: "관리자_상품마스터_화면.pdf" },
       { code: "PRM_DISCOUNT_POLICY", name: "할인·쿠폰", path: "/discounts", screen: "관리자_프로모션_화면.pdf" },   // 22번 (AD-59 A, IM-1405 A)
+      { code: "PRM_EXHIBITION", name: "기획전", path: "/exhibitions", screen: "관리자_전시_화면.pdf" },   // 22번 (PM-406 A, IM-1413 A)
       { code: "PRM_REVIEW", name: "상품평", path: "/reviews", screen: "관리자_리뷰_화면.pdf" },   // 22번 (AD-56 A, IM-1400 A)
     ],
   },
@@ -49,6 +50,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     name: "운영",
     items: [
       { code: "SYS_NOTIFICATION", name: "알림 발송", path: "/notifications", screen: "관리자_운영_화면.pdf" },
+      { code: "PRM_NOTICE", name: "공지", path: "/notices", screen: "관리자_전시_화면.pdf" },   // 22번 (PM-406 A, IM-1413 A)
       { code: "SYS_BATCH", name: "배치 이력·수동 실행", path: "/batches", screen: "관리자_운영_화면.pdf" },
       { code: "SYS_CODE", name: "공통코드·정책값", path: "/codes", screen: "관리자_운영_화면.pdf" },
       { code: "SYS_BUSINESS_CALENDAR", name: "영업일 달력", path: "/business-calendar", screen: "관리자_시스템_화면.pdf" },

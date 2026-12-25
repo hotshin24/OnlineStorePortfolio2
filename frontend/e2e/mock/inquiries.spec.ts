@@ -73,6 +73,7 @@ test("권한: 자주 묻는 질문만 볼 수 있으면 메뉴는 그 탭으로 
   await go(page, "/faqs");
   await expect(page.getByRole("navigation", { name: "고객센터 화면" }).getByRole("link")).toHaveText(["자주 묻는 질문"]);
   await expect(btn(page, "새 질문")).toHaveCount(0);
+  if (page.viewportSize()!.width < 1024) await page.getByRole("button", { name: "메뉴" }).first().click();   // 좁은 화면은 메뉴를 열어야 보인다
   await expect(page.getByRole("navigation", { name: "관리자 메뉴" }).getByRole("link", { name: "고객센터" })).toHaveAttribute("href", "/faqs");
   await go(page, "/inquiries");
   await expect(page.getByRole("region", { name: "문의 목록" })).toHaveCount(0);
