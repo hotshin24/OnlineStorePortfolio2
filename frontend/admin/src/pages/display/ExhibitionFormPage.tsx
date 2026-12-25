@@ -36,7 +36,7 @@ function View({ title, back, start, saved }: { title: string; back: string; star
   const [ver, setVer] = useState(saved?.rowVersion ?? null);   // 고치기 시작한 때의 판
   const [open] = useState(() => !saved || actionOf(saved.actions, "EDIT").allowed);   // 고치던 중에 막히면 폼은 두고 저장 때 서버가 알린다
   const [uploading, setUploading] = useState(0);
-  const { data: campaigns } = useQuery({ queryKey: ["displayCampaigns"], queryFn: fetchCampaigns });
+  const { data: campaigns } = useQuery({ queryKey: ["displayCampaigns", "exhibitions"], queryFn: () => fetchCampaigns("exhibitions") });
   const put = (x: Partial<ExhibitionForm>) => setF((o) => ({ ...o, ...x }));
   const section = (key: string, x: Partial<SectionForm>) => setF((o) => ({ ...o, sections: o.sections.map((s) => (s.key === key ? { ...s, ...x } : s)) }));
   const busy = (n: 1 | -1) => setUploading((v) => v + n);

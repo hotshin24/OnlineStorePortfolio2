@@ -8,7 +8,7 @@ import { Loading } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
 import { DISPLAY_ITEM_KEY, DISPLAY_STATUS, label, PUBLISH_CHANGE_REASON, PUBLISH_END_REASON } from "../../config/codes";
 import { actionOf } from "../../lib/actionView";
-import { deleteDisplay, displayCall, fetchVersions, useDisplayAction, type DisplayHead, type DisplayKind } from "../../lib/display";
+import { DISPLAY_PATH, deleteDisplay, displayCall, fetchVersions, useDisplayAction, type DisplayHead, type DisplayKind } from "../../lib/display";
 import { errorText } from "../../lib/errors";
 import { date, dateTime, num } from "../../lib/format";
 import form from "../../components/ui/Form.module.css";
@@ -39,7 +39,7 @@ export function DisplayActions({ kind, id, name, code, d, onDone }: { kind: Disp
   const notes = d.actions.filter((a) => !a.allowed && a.reason && !["NO_PERMISSION", "STATE"].includes(a.reason));
   return (
     <SectionCard title="처리" tools={<>
-      {edit.shown && (edit.allowed ? <Link to={`/${kind}/${id}/edit`} className={styles.toolSmall}>고치기</Link> : <button type="button" className={styles.toolSmall} disabled>고치기</button>)}
+      {edit.shown && (edit.allowed ? <Link to={`${DISPLAY_PATH[kind]}/${id}/edit`} className={styles.toolSmall}>고치기</Link> : <button type="button" className={styles.toolSmall} disabled>고치기</button>)}
       {shown.map((x) => <button key={x.k} type="button" className={styles.toolSmall} disabled={!x.allowed} onClick={() => setOpen(x.k)}>{x.text}</button>)}
     </>}>
       {!edit.shown && shown.length === 0 && <p className={styles.muted}>처리할 권한이 없습니다.</p>}
@@ -73,7 +73,7 @@ function ActionDialog({ act, kind, id, name, code, d, onClose, onDone }: { act: 
     if (act === "approve") return displayCall(kind, id, act, { publishReason: again ? reason : null, publishDetail: again ? detail.trim() || null : null, rowVersion: seen });
     return displayCall(kind, id, act, needReason ? { reason: reason.trim(), rowVersion: seen } : { rowVersion: seen });
   }, () => {
-    if (act === "delete") return void navigate(`/${kind}`, { state: { notice: `${name}을(를) 지웠습니다.` } });
+    if (act === "delete") return void navigate(DISPLAY_PATH[kind], { state: { notice: `${name}을(를) 지웠습니다.` } });
     onDone({ "request-review": "검수를 요청했습니다.", approve: "승인했습니다.", reject: "반려했습니다.", unschedule: "예약을 거뒀습니다. 고친 뒤 다시 검수를 요청하세요.", "emergency-hide": "고객 화면에서 숨겼습니다.", revoke: "철회했습니다." }[act]);
   });
   const ok = !stale && (!needReason || reason.trim() !== "") && (!again || (reason !== "" && (reason !== "ERROR_CORRECTION" || detail.trim() !== ""))) && (act !== "revoke" || typed.trim() === code);

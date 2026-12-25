@@ -13,15 +13,16 @@ export function ImagePair({ name, value, onChange, onBusy }: { name: string; val
   return (
     <div>
       <div className={own.images}>
-        <One label={`${name} PC`} path={value.pcImage} onPath={(pcImage) => onChange({ pcImage })} onBusy={onBusy} />
-        <One label={`${name} 모바일`} path={value.mobileImage} onPath={(mobileImage) => onChange({ mobileImage })} onBusy={onBusy} />
+        <ImageField kind="exhibitions" label={`${name} PC`} path={value.pcImage} onPath={(pcImage) => onChange({ pcImage })} onBusy={onBusy} />
+        <ImageField kind="exhibitions" label={`${name} 모바일`} path={value.mobileImage} onPath={(mobileImage) => onChange({ mobileImage })} onBusy={onBusy} />
       </div>
       <p className={form.small}>JPG나 PNG, 10MB까지. PC와 모바일을 함께 넣습니다. 이미지에 글을 넣지 마세요. 화면 읽기 프로그램과 작은 화면에서 읽을 수 없습니다. 글은 이름과 요약에 씁니다.</p>
     </div>
   );
 }
 
-function One({ label, path, onPath, onBusy }: { label: string; path: string; onPath: (v: string) => void; onBusy: (n: 1 | -1) => void }) {
+/** 이미지 하나 */
+export function ImageField({ kind, label, path, onPath, onBusy }: { kind: "exhibitions" | "display-contents"; label: string; path: string; onPath: (v: string) => void; onBusy: (n: 1 | -1) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const pick = async (file: File | undefined) => {
@@ -30,7 +31,7 @@ function One({ label, path, onPath, onBusy }: { label: string; path: string; onP
     onBusy(1);
     setError(null);
     try {
-      onPath((await uploadImage(file)).path);
+      onPath((await uploadImage(kind, file)).path);
     } catch (e) {
       setError(e);
     } finally {

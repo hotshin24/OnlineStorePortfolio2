@@ -6,7 +6,9 @@ import { useSafeAction } from "./useSafeAction";
 // 관리자 기획전·공지 API (22번, 서버 com.shop.admin.api.AdminExhibitionController·AdminNoticeController, 18번).
 // 고객에게는 승인되어 진행 중인 게시 버전만 나간다. visible이 그 버전이 있는지다. 할인율, 단추, 달라진 항목은 모두 서버 값이다.
 type Maybe<T> = T | null | undefined;
-export type DisplayKind = "exhibitions" | "notices";
+export type DisplayKind = "exhibitions" | "notices" | "display-contents";
+/** 관리자 화면의 주소 */
+export const DISPLAY_PATH: Record<DisplayKind, string> = { exhibitions: "/exhibitions", notices: "/notices", "display-contents": "/contents" };
 /** 기획전과 공지가 함께 가진 것 */
 export type DisplayHead = {
   rowVersion: number; status: string; visible: boolean; startAt: string; endAt: Maybe<string>; rejectionReason: Maybe<string>; revocationReason: Maybe<string>; writtenByName: Maybe<string>; reviewRequestedAt: Maybe<string>;
@@ -29,7 +31,7 @@ export type ExhibitionRow = Row & { exhibitionId: number; exhibitionNo: string; 
 export type NoticeRow = Row & { noticeId: number; title: string; topFixed: boolean };
 export type DisplayPage<T> = { items: T[]; totalCnt: number; page: number; size: number };
 export type Version = { version: number; startAt: string; endAt: Maybe<string>; changeReason: string; changeDetail: Maybe<string>; changedItems: Maybe<string[]>; endReason: Maybe<string>; writtenByName: Maybe<string>; approvedByName: Maybe<string>; retainUntilAt: Maybe<string> };
-export type StyleHit = { styleId: number; styleNo: string; styleName: string; thumbnailUrl: Maybe<string>; colors: { styleColorId: number; colorName: string }[] };
+export type StyleHit = { styleId: number; styleNo: string; styleName: string; thumbnailUrl: Maybe<string>; colors: { styleColorId: number; colorName: string; sizes?: { skuId: number; sizeName: string }[] }[] };
 
 const at = (kind: DisplayKind, id: number | string, tail = "") => `/api/admin/${kind}/${encodeURIComponent(id)}${tail}`;
 const send = <T>(method: string, path: string, body: unknown): Promise<T> => adminCall(path, { method, body: JSON.stringify(body) });
@@ -41,13 +43,15 @@ export const displayCall = (kind: DisplayKind, id: string, path: string, body: u
 export const deleteDisplay = (kind: DisplayKind, id: string, rowVersion: number): Promise<void> => adminCall(`${at(kind, id)}?rowVersion=${rowVersion}`, { method: "DELETE" });
 export const useDisplayAction = <R,>(fn: () => Promise<R>, onDone: (r: R) => void) => useSafeAction<undefined, R>(["display", "displays", "displayVersions"], fn, onDone);
 
-export const findStyles = (keyword: string): Promise<StyleHit[]> => adminCall(`/api/admin/exhibitions/products?${new URLSearchParams({ keyword })}`);
-export const lookupStyles = (styleNos: string[]) => send<{ items: StyleHit[]; missing: string[] }>("POST", "/api/admin/exhibitions/products/lookup", { styleNos });
-export const fetchCampaigns = (): Promise<{ campaignId: number; name: string }[]> => adminCall("/api/admin/exhibitions/campaigns");
-export function uploadImage(file: File): Promise<{ path: string; url: string }> {
+/** 고르는 값은 메뉴마다의 경로로 읽는다. 기획전 권한만, 매거진 권한만 있는 사람이 있다 */
+type PickKind = Exclude<DisplayKind, "notices">;
+export const findStyles = (kind: PickKind, keyword: string): Promise<StyleHit[]> => adminCall(`/api/admin/${kind}/products?${new URLSearchParams({ keyword })}`);
+export const lookupStyles = (kind: PickKind, styleNos: string[]) => send<{ items: StyleHit[]; missing: string[] }>("POST", `/api/admin/${kind}/products/lookup`, { styleNos });
+export const fetchCampaigns = (kind: PickKind): Promise<{ campaignId: number; name: string }[]> => adminCall(`/api/admin/${kind}/campaigns`);
+export function uploadImage(kind: PickKind, file: File): Promise<{ path: string; url: string }> {
   const body = new FormData();
   body.append("image", file);
-  return adminCall("/api/admin/exhibitions/images", { method: "POST", body });
+  return adminCall(`/api/admin/${kind}/images`, { method: "POST", body });
 }
 /** 초가 0이면 분까지만. 초가 있는 값은 그대로 두어, 다른 칸만 고쳐도 시각이 바뀌지 않게 */
 export const timeText = (v: Maybe<string>) => (!v ? "" : v.length < 19 || v.slice(17, 19) === "00" ? v.slice(0, 16) : v.slice(0, 19));

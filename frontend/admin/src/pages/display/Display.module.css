@@ -112,3 +112,103 @@
   flex-wrap: wrap;
   gap: var(--sp05);
 }
+
+.blocks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 사진 위의 점: 사진을 자르지 않아 폭이 달라도 같은 곳을 가리킨다 */
+.photo {
+  position: relative;
+  display: block;
+}
+
+.photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dot,
+.dotOn {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  font-size: var(--fs13);
+  line-height: 22px;
+  text-align: center;
+  color: var(--c-text);
+  background: var(--c-paper);
+  border: 1px solid var(--c-text);
+  border-radius: 50%;
+}
+
+.dotOn {
+  color: var(--c-paper);
+  background: var(--c-text);
+}
+
+.place {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  padding: 0;
+  background: none;
+  border: 1px solid var(--c-line);
+  cursor: crosshair;
+}
+
+.scroll {
+  max-width: 100%;
+  max-height: 80vh;
+  overflow: auto;
+  background: var(--c-surface-alt);
+}
+
+.frame,
+.framePc {
+  width: 375px;
+  margin: 0 auto;
+  padding: var(--sp20);
+  background: var(--c-paper);
+}
+
+.framePc {
+  width: 1000px;
+}
+
+.previewTitle {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs20);
+}
+
+.previewHeading {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs17);
+}
+
+.block {
+  margin-top: var(--sp30);
+}
+
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp15);
+  margin: var(--sp15) 0 0;
+  padding: 0;
+  font-size: var(--fs13);
+  list-style: none;
+}
+
+.cards li {
+  display: flex;
+  gap: var(--sp10);
+}
+
+.cover {
+  max-height: 200px;
+}

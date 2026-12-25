@@ -53,6 +53,9 @@ import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
 import { ShipmentListPage } from "./pages/shipments/ShipmentListPage";
 import { NonOrderNewPage } from "./pages/shipments/NonOrderNewPage";
 import { ShipmentDetailPage } from "./pages/shipments/ShipmentDetailPage";
+import { ContentDetailPage } from "./pages/display/ContentDetailPage";
+import { ContentEditPage, ContentNewPage } from "./pages/display/ContentFormPage";
+import { ContentListPage } from "./pages/display/ContentListPage";
 import { ExhibitionListPage } from "./pages/display/ExhibitionListPage";
 import { ExhibitionDetailPage } from "./pages/display/ExhibitionDetailPage";
 import { ExhibitionEditPage, ExhibitionNewPage } from "./pages/display/ExhibitionFormPage";
@@ -162,6 +165,12 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "exhibitions/new", element: <ExhibitionNewPage /> },
     { path: "exhibitions/:id", element: <ExhibitionDetailPage /> },
     { path: "exhibitions/:id/edit", element: <ExhibitionEditPage /> },
+  ],
+  PRM_DISPLAY_CONTENT: [
+    { path: "contents", element: <ContentListPage /> },
+    { path: "contents/new", element: <ContentNewPage /> },
+    { path: "contents/:id", element: <ContentDetailPage /> },
+    { path: "contents/:id/edit", element: <ContentEditPage /> },
   ],
   PRM_NOTICE: [
     { path: "notices", element: <NoticeListPage /> },

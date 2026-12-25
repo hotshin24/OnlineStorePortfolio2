@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { MemoField, SelectField } from "../../components/ui/DialogParts";
 import { DISPLAY_SORT, SALES_CHANNEL } from "../../config/codes";
-import { findStyles, lookupStyles, moved, type ItemForm, type SectionForm, type StyleHit } from "../../lib/display";
+import { lookupStyles, moved, type ItemForm, type SectionForm, type StyleHit } from "../../lib/display";
 import { errorText } from "../../lib/errors";
 import { num } from "../../lib/format";
 import { ImagePair } from "./ImagePair";
+import { StyleSearch } from "./StyleSearch";
 import form from "../../components/ui/Form.module.css";
 import sec from "../../components/ui/FormSections.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -95,7 +96,6 @@ function OrderInput({ name, value, max, onGo }: { name: string; value: number; m
 }
 
 function AddItems({ tab, items, onAdd }: { tab: string; items: ItemForm[]; onAdd: (v: ItemForm[]) => void }) {
-  const [keyword, setKeyword] = useState("");
   const [many, setMany] = useState("");
   const [note, setNote] = useState("");
   const have = new Set(items.map(idOf));
@@ -110,30 +110,11 @@ function AddItems({ tab, items, onAdd }: { tab: string; items: ItemForm[]; onAdd
     ].filter(Boolean).join(" "));
     return !over;
   };
-  const find = useMutation({ mutationFn: (k: string) => findStyles(k) });
-  const lookup = useMutation({ mutationFn: (nos: string[]) => lookupStyles(nos), onSuccess: (r) => { if (add(r.items.map((h) => make(h)), r.missing)) setMany(r.missing.join("\n")); } });
+  const lookup = useMutation({ mutationFn: (nos: string[]) => lookupStyles("exhibitions", nos), onSuccess: (r) => { if (add(r.items.map((h) => make(h)), r.missing)) setMany(r.missing.join("\n")); } });
   const nos = [...new Set(many.split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter(Boolean))];
-  const search = () => { if (keyword.trim().length >= 2 && !find.isPending) find.mutate(keyword.trim()); };
   return (
     <div className={styles.gapTop}>
-      <div className={sec.row}>
-        <label className={`${form.field} ${sec.wide}`}><span>{tab}에 넣을 상품 (품번이나 이름, 두 글자부터)</span><input className={form.control} value={keyword} autoComplete="off" onChange={(e) => setKeyword(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); search(); } }} /></label>
-        <button type="button" className={styles.toolSmall} disabled={keyword.trim().length < 2 || find.isPending} onClick={search}>{find.isPending ? "찾는 중…" : "상품 찾기"}</button>
-      </div>
-      {find.error && <p className={form.alert} role="alert">{errorText(find.error)}</p>}
-      {find.data && (find.data.length === 0 ? <p className={styles.muted}>찾은 상품이 없습니다.</p> : (
-        <ul className={own.hits} aria-label="찾은 상품">{find.data.map((h) => (
-          <li key={h.styleId}>
-            <span>{h.styleName} <span className={styles.muted}>{h.styleNo}</span></span>
-            <span className={own.colors}>
-              {[undefined, ...h.colors].map((c) => {
-                const x = make(h, c), text = c?.colorName ?? "모든 컬러";
-                return <button key={text + (c?.styleColorId ?? "")} type="button" className={styles.toolSmall} disabled={have.has(idOf(x))} aria-label={`${h.styleNo} ${text} 넣기`} onClick={() => add([x])}>{text}</button>;
-              })}
-            </span>
-          </li>
-        ))}</ul>
-      ))}
+      <StyleSearch kind="exhibitions" label={`${tab}에 넣을 상품`} anyColor taken={(h, c) => have.has(idOf(make(h, c)))} onPick={(h, c) => add([make(h, c)])} />
       <details className={styles.gapTop}>
         <summary>품번 여러 개를 한 번에 넣기</summary>
         <label className={form.field}><span>{tab}에 넣을 품번 (한 줄에 하나, 모든 컬러로 들어감)</span><textarea className={form.control} rows={5} value={many} onChange={(e) => setMany(e.target.value)} /></label>

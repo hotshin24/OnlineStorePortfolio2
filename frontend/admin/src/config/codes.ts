@@ -1105,7 +1105,12 @@ export const PUBLISH_END_REASON: CodeList = [["NEW_VERSION", "새 내용으로 �
 export const DISPLAY_ITEM_KEY: CodeList = [
   ["name", "고객에게 보일 이름"], ["summary", "요약"], ["benefitNotice", "혜택과 유의 사항"], ["maxDiscountRt", "최대 할인율 문구"], ["pcImageUrl", "PC 이미지"], ["mobileImageUrl", "모바일 이미지"], ["startAt", "시작"], ["endAt", "종료"],
   ["channels", "보일 채널"], ["detailPriority", "상품 상세에 보임"], ["sections", "탭과 상품"], ["title", "제목"], ["body", "본문"], ["topFixed", "맨 위 고정"],
+  ["thumbnail", "목록 사진"], ["thumbnailAlt", "목록 사진 설명"], ["blocks", "본문과 연결한 상품"], ["usageUntil", "사진을 쓸 수 있는 날"], ["sponsorText", "광고 표시 문구"], ["type", "종류"],
 ];
+/** 매거진·룩북 (22번, PM-404 B, IM-1418 A. 서버의 값이 정해지면 맞춤) */
+export const CONTENT_TYPE: CodeList = [["LOOK", "코디"], ["LOOKBOOK", "룩북"], ["MAGAZINE", "매거진"]];
+export const CONTENT_BLOCK: CodeList = [["TEXT", "글"], ["PHOTO", "사진"], ["PRODUCTS", "상품 묶음"]];
+export const CONTENT_USAGE: CodeList = [["NONE", "제한 없음"], ["OK", "쓸 수 있음"], ["ENDS_BEFORE_POST", "게시 종료보다 먼저 끝남"], ["EXPIRED", "지남"]];
 
 /** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석). 목록에 없는 코드는 코드 그대로 보인다 */
 export const COUNTRY: CodeList = [
