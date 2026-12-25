@@ -41,7 +41,7 @@ export function PickupPanel({ pickup: p, orderNo, claimNo, onChanged }: { pickup
         </dl>
       )}
       {p.addressChangeable && !p.confirming && (
-        <button type="button" aria-haspopup="dialog" onClick={() => (setSaved(false), setEditing(true))}>
+        <button type="button" className={styles.change} aria-haspopup="dialog" onClick={() => (setSaved(false), setEditing(true))}>
           Change pickup address
         </button>
       )}

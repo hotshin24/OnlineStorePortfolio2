@@ -124,6 +124,6 @@
   margin: 0 0 var(--sp10);
 }
 
-.pickup > button {
+.change {
   composes: btn line from "../ui/Button.module.css";
 }
