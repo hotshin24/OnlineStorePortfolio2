@@ -213,7 +213,9 @@ test("저장하는 순간 다른 탭의 로그인이 다른 회원으로 바뀌�
 
 test("새로 받지 못하면(로그인이 풀림) 다시 보내지 않고 로그인 창을 연다", async ({ page }) => {
   const { n, old } = await expired(page, (r) => json(r, { code: "REFRESH_TOKEN_INVALID" }, 401));
-  expect(n.quote).toEqual([`Bearer ${old}`]);
+  // 다른 요청이 먼저 로그인이 풀린 것을 알면 이 요청은 토큰 없이 나갈 수 있다(서버가 401). 볼 것은 다시 보내지 않는 것이다
+  expect(n.quote).toHaveLength(1);
+  expect([`Bearer ${old}`, undefined]).toContain(n.quote[0]);
   await expect(page.getByRole("dialog", { name: "Sign In" })).toBeVisible();
 });
 
@@ -340,6 +342,30 @@ test("체크아웃에서 로그인이 풀린 뒤 다른 회원이 로그인하�
   await page.route("**/api/members/login", (r) => json(r, { accessToken: token, identityReverificationRequired: false }));
   await submitLogin(page, "u@monowave.test", "Test1234!", page.getByRole("dialog", { name: "Sign In" }));
   await expect(page.getByLabel("Phone number*")).toHaveValue("");
+});
+
+test("실측표: 고른 컬러에 따로 있으면 그 컬러의 값, 없으면 스타일의 값 (STB-106)", async ({ page }) => {
+  await page.goto(`${CUSTOMER}/products/MOCK006?color=NV`);
+  await page.getByRole("link", { name: "Size guide" }).click();
+  const t = page.getByRole("table", { name: /Garment measurements/ });
+  await expect(t.getByRole("row", { name: /^XL/ })).toContainText("66");
+  await expect(t).toContainText("Navy");
+  await page.getByRole("button", { name: "Cream" }).click();
+  await expect(t.getByRole("row", { name: /^XL/ })).toContainText("68");
+  await expect(t).not.toContainText("Navy");
+});
+
+test("사이즈 안내: 고른 사이즈의 문구만 적힌 그대로 보이고, 한글이면 한국어로 읽게 한다 (사이즈안내-1 A)", async ({ page }) => {
+  await page.goto(`${CUSTOMER}/products/MOCK006?color=NV`);
+  const s = page.getByRole("region", { name: "Purchase options" });
+  await expect(s).not.toContainText("5cm longer");
+  await s.getByRole("button", { name: "XL", exact: true }).click();
+  await expect(s.getByText("5cm longer than L")).not.toHaveAttribute("lang", /./);
+  await s.getByRole("button", { name: "L", exact: true }).click();
+  await expect(s).not.toContainText("5cm longer");
+  await s.getByRole("button", { name: "Cream" }).click();
+  await s.getByRole("button", { name: "XL", exact: true }).click();
+  await expect(s.getByText("기본보다 5cm 깁니다")).toHaveAttribute("lang", "ko");
 });
 
 test("배송을 확인하고 있는 섬 지역: 결제로 넘어가지 않고 까닭을 알리며, 배송할 수 없다고 단정하지 않는다 (대기-57 A)", async ({ page }) => {
