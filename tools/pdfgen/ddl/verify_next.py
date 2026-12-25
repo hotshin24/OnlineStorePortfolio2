@@ -104,8 +104,9 @@ def main():
 
 
 if __name__ == '__main__':
-    import subprocess as _sp; _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'next', 's23_money_cases.py')])   # 23번의 시험용 가지에서만
-    import subprocess as _sp; _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'next', 's23_money_cases2.py')])   # 23번의 시험용 가지에서만
-    import subprocess as _sp; _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'next', 's23_account_cases.py')])   # 23번의 시험용 가지에서만
-    import subprocess as _sp; _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'next', 's23_settle_cases.py')])   # 23번의 시험용 가지에서만
-    main()
+    import subprocess as _sp   # 23번의 시험용 가지에서만. 독립 시험이 멈추면(시험 무효) 끝도 실패로 한다
+    _bad = [n for n in ('s23_money_cases.py', 's23_money_cases2.py', 's23_account_cases.py', 's23_settle_cases.py')
+            if _sp.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'next', n)]).returncode]
+    if _bad: print('[S23] 시험 무효:', _bad, flush=True)
+    try: main()
+    except SystemExit as e: sys.exit(1 if _bad else e.code)
