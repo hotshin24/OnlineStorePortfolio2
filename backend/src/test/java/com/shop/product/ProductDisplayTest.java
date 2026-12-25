@@ -463,6 +463,11 @@ class ProductDisplayTest {
         BatchRunRow first = batch.dailyCheck();
         Map<String, Long> base = checks(first);
         assertThat(base.keySet()).containsExactlyElementsOf(ProductDisplayBatchService.RULES);
+        // 권고 목록 (사이즈안내-1): 한글 사이즈 안내가 든 SKU만 남고 위반 규칙에는 들지 않는다
+        var korean = JsonMapper.builder().build().readTree(first.resultSummaryJson).get("korean_size_notices");
+        assertThat(korean).hasSize(1);
+        assertThat(korean.get(0).get("styleNo").asString() + korean.get(0).get("size").asString()).isEqualTo("MW26FWKN002XL");
+        assertThat(korean.get(0).get("notice").asString()).contains("총장");
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", first.batchRunId);   // 하루 한 번 작업이라 같은 날 두 번째 정기 실행은 건너뜀 (BT-14 A, 구현 IM-432 A)
         jdbc.update("UPDATE PRD_STYLE SET ORIGINAL_STYLE_ID = STYLE_ID WHERE STYLE_ID = 1");
         jdbc.update("UPDATE PRD_STYLE SET FIRST_DISPLAYED_AT = '2026-11-01 10:00:00' WHERE STYLE_ID = ?", STYLE);   // 고시 이력은 지운 상태
