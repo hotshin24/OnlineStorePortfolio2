@@ -21,6 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SupplierPaymentTest extends PayableTestSupport {
 
+    @org.springframework.beans.factory.annotation.Autowired com.shop.landedcost.service.ReceiptCostQueryService costQueries;
+
     // ---------------------------------------------------------------- 원가와 갚을 돈
 
     @Test
@@ -65,6 +67,9 @@ class SupplierPaymentTest extends PayableTestSupport {
         assertThat(costs()).containsExactly("CONFIRMED 60 2280000 38000.0000", "PROVISIONAL 58 2204000 38000.0000");
         inspect(rc, no, 58);
         assertThat(costs()).containsExactly("CONFIRMED 60 2280000 38000.0000", "CONFIRMED 58 2204000 38000.0000");
+        Map<String, Object> sum = costQueries.summary(no).getFirst();   // 되돌린 60장은 세지 않는다
+        assertThat(List.of(num(sum, "receiptQty"), num(sum, "totalCostAmt"), num(sum, "averageUnitCostAmt"))).containsExactly(58L, 2_204_000L, 38_000L);
+        assertThat(costQueries.list(new com.shop.landedcost.mapper.ReceiptCostMapper.Filter(no, null, null, null, null), 1, 50).get("items").toString()).contains("reversedYn=Y", "reversedYn=N");
         List<Long> ids = ledgers(sp);
         code(CLERK, () -> payments.create(form(sp, 4_484_000, List.of(ids.get(0), ids.get(2)))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
         code(CLERK, () -> payments.create(form(sp, 0, List.of(ids.get(0), ids.get(1)))), ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);   // 합계 0원
