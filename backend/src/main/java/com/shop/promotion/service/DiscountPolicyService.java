@@ -12,6 +12,7 @@ import com.shop.promotion.domain.PromotionRows.Coupon;
 import com.shop.promotion.domain.PromotionRows.Policy;
 import com.shop.promotion.domain.PromotionRows.Target;
 import com.shop.promotion.mapper.PromotionMapper;
+import com.shop.promotion.mapper.PromotionMapper.PolicySearch;
 import com.shop.promotion.rule.CouponRules;
 import com.shop.promotion.rule.DiscountRules.Benefit;
 import org.springframework.stereotype.Service;
@@ -132,11 +133,10 @@ public class DiscountPolicyService {
 
     public record Stopped(String policyNo, int revokedCnt) {}
 
-    public Page list(String typeCd, String approvalStatusCd, int page, int size) {
+    public Page list(PolicySearch q, int page, int size) {
         int s = Math.clamp(size, 1, 100), p = Math.max(page, 1);
-        List<Policy> rows = mapper.findPolicies(typeCd, approvalStatusCd, s, (p - 1) * s);
-        rows.forEach(r -> r.displayStatusCd = displayStatus(r, now()));
-        return new Page(p, s, mapper.countPolicies(typeCd, approvalStatusCd), rows);
+        LocalDateTime now = now();
+        return new Page(p, s, mapper.countPolicies(q, now), mapper.findPolicies(q, now, s, (p - 1) * s));
     }
 
     /** 저장하지 않고 입력과 결재 필요 여부만 본다 */
@@ -145,21 +145,11 @@ public class DiscountPolicyService {
         return new Checked(j.required, j.trigger, j.basis, j.cost);
     }
 
-    static String displayStatus(Policy p, LocalDateTime now) {
-        if (!"Y".equals(p.useYn)) return "STOPPED";
-        if (!now.isBefore(p.policyEndAt)) return "ENDED";
-        if ("Y".equals(p.approvalRequiredYn) && !"APPROVED".equals(p.approvalStatusCd)) return "APPROVAL_" + p.approvalStatusCd;
-        if (p.budgetExhaustedAt != null) return "BUDGET_EXHAUSTED";
-        if (p.maxIssueQty != null && p.issuedQty >= p.maxIssueQty) return "ISSUE_EXHAUSTED";
-        return now.isBefore(p.policyStartAt) ? "SCHEDULED" : "RUNNING";
-    }
-
     @Transactional(readOnly = true)
     public Detail detail(String policyNo) {
         long id = id(policyNo);
-        Policy p = mapper.findPolicy(id);
-        p.displayStatusCd = displayStatus(p, now());
-        return new Detail(p, mapper.findTargets(id, now()), mapper.findApprovals(id), mapper.countAvailable(id));
+        LocalDateTime now = now();
+        return new Detail(mapper.findPolicy(id, now), mapper.findTargets(id, now), mapper.findApprovals(id), mapper.countAvailable(id));
     }
 
     @Transactional

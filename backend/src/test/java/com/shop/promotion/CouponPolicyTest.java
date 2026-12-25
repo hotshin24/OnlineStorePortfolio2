@@ -11,6 +11,7 @@ import com.shop.common.security.JwtService;
 import com.shop.common.security.TokenAudience;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.promotion.mapper.PromotionMapper.PolicySearch;
 import com.shop.promotion.service.CouponIssueService;
 import com.shop.promotion.service.CouponIssueService.Granted;
 import com.shop.promotion.service.CouponOrderService;
@@ -20,6 +21,7 @@ import com.shop.promotion.service.DiscountPolicyService;
 import com.shop.promotion.service.DiscountPolicyService.Detail;
 import com.shop.promotion.service.DiscountPolicyService.PolicyInput;
 import com.shop.promotion.service.DiscountPolicyService.TargetInput;
+import com.shop.promotion.service.MemberCouponAdminService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -111,6 +113,7 @@ class CouponPolicyTest {
     @Autowired CouponWalletService wallet;
     @Autowired CouponOrderService orders;
     @Autowired DiscountBudgetService budget;
+    @Autowired MemberCouponAdminService memberCoupons;
     @Autowired TransactionTemplate tx;
     @Autowired com.shop.promotion.service.CouponCodeLimiter limiter;
 
@@ -157,8 +160,11 @@ class CouponPolicyTest {
         assertThat(a.policy().discountPolicyNo).isEqualTo("PRM26120003");   // 테스트 데이터에 12월 정책이 2개 있다
         assertThat(b.policy().discountPolicyNo).isEqualTo("PRM26120004");
         assertThat(a.policy().approvalRequiredYn + a.policy().approvalStatusCd + a.policy().displayStatusCd).isEqualTo("NnullSCHEDULED");
-        assertThat(a.targets()).singleElement().satisfies(t -> assertThat(t.targetApplyStartAt).isEqualTo(START));
-        assertThat(policies.list(null, null, 1, 2).items()).extracting(p -> p.discountPolicyNo).containsExactly("PRM26120004", "PRM26120003");
+        assertThat(a.targets()).singleElement().satisfies(t -> assertThat(t.targetApplyStartAt + t.targetCode).isEqualTo(START + "WELCOME"));
+        assertThat(a.policy().registeredByAdminNm).isNotBlank();
+        assertThat(policies.list(new PolicySearch("CART_COUPON", null, "SCHEDULED", "WELCOME2", NOW, END), 1, 50).totalCnt()).isEqualTo(2);
+        assertThat(policies.list(new PolicySearch(null, null, "RUNNING", "WELCOME2", null, null), 1, 50).totalCnt()).isZero();
+        assertThat(policies.list(new PolicySearch(null, null, null, null, null, null), 1, 2).items()).extracting(p -> p.discountPolicyNo).containsExactly("PRM26120004", "PRM26120003");
         assertThatThrownBy(() -> create(code("WELCOME26").build())).isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
         assertThat(count("PRM_DISCOUNT_POLICY")).isEqualTo(2);   // 규칙이 막히면 정의도 남지 않는다
         assertError(() -> create(code("bad!").build()), ErrorCode.DISCOUNT_POLICY_INVALID);
@@ -311,6 +317,27 @@ class CouponPolicyTest {
         assertThat(as(7, () -> policies.stop(7, no, 1, "INPUT_ERROR", null, true, null)).revokedCnt()).isZero();
         assertError(() -> as(7, () -> policies.stop(7, no, 1, "INPUT_ERROR", null, false, null)), ErrorCode.DISCOUNT_POLICY_STATE);
         assertThat(wallet.list(3, true, null, 10).items()).first().satisfies(v -> assertThat(v.status()).isEqualTo("REVOKED"));
+    }
+
+    @Test
+    @DisplayName("관리자 회원 쿠폰: 회원번호·정책 번호로 찾고, 한 장 회수하면 이력에 사유와 관리자가 남는다. 예약된 쿠폰과 옛 화면은 거절")
+    void adminMemberCoupons() {
+        String no = create(code("ADMC").build()).policy().discountPolicyNo;
+        clock.set(START);
+        long a = enter(3, "ADMC"), b = enter(1, "ADMC");
+        var q = new MemberCouponAdminService.Search(memberNo(3), no, null, null, null, null);
+        assertThat(memberCoupons.list(q, 1, 50).items()).singleElement().satisfies(c -> assertThat(c.memberCouponId + c.couponStatusCd + c.rowVer).isEqualTo(a + "AVAILABLE0"));
+        assertThat(memberCoupons.list(new MemberCouponAdminService.Search(null, null, "AVAILABLE", "CODE_ENTRY", null, null), 1, 50).items())
+                .extracting(c -> c.memberCouponId).contains(a, b);
+        run(() -> orders.reserve(1, 900, List.of(b), START));
+        assertError(() -> as(7, () -> { memberCoupons.revoke(7, b, 1, "잘못 지급", null); return 0; }), ErrorCode.COUPON_NOT_REVOCABLE);
+        assertThatThrownBy(() -> as(7, () -> { memberCoupons.revoke(7, a, 5, "잘못 지급", null); return 0; })).isInstanceOf(RowVersionConflictException.class);
+        as(7, () -> { memberCoupons.revoke(7, a, 0, " 잘못 지급 ", null); return 0; });
+        assertThat(state(a)).isEqualTo("REVOKED1");
+        assertThat(memberCoupons.history(a)).hasSize(2).last().satisfies(h -> {
+            assertThat(h.couponEventReasonCd + h.eventDetailDesc).isEqualTo("ADMIN_REVOKED잘못 지급");
+            assertThat(h.processedByAdminNm).isNotBlank();
+        });
     }
 
     // ---------------------------------------------------------------- 주문이 부르는 상태 변경
