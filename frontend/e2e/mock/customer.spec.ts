@@ -190,7 +190,25 @@ test("토큰이 만료되면 새로 받아 한 번만 다시 보내고, 여러 �
 
 test("다른 탭에서 다른 회원으로 로그인했으면 그 회원의 이름으로 다시 보내지 않는다", async ({ page }) => {
   const { n, old } = await expired(page, (r) => json(r, { accessToken: tok("2", 1), identityReverificationRequired: false }));
-  expect(n.quote).toEqual([`Bearer ${old}`]);
+  // 뒤의 요청은 다시 보낸 것이 아니라, 새 회원의 체크아웃을 처음부터 그리며 그 회원의 장바구니로 묻는 것이다 (STB-97)
+  expect(n.quote[0]).toBe(`Bearer ${old}`);
+  expect(n.quote.slice(1).every((a) => a === `Bearer ${tok("2", 1)}`)).toBe(true);
+});
+
+test("저장하는 순간 다른 탭의 로그인이 다른 회원으로 바뀌어 있으면, 앞 회원의 저장을 새 회원 이름으로 보내지 않는다", async ({ page }) => {
+  await memberSession(page);
+  let token = tok("1", 1);
+  const sent: string[] = [];
+  await page.route("**/api/members/token/refresh", (r) => json(r, { accessToken: token, identityReverificationRequired: false }));
+  const a = (id: number) => ({ deliveryAddressId: id, defaultYn: id === 1, aliasNm: `Place ${id}`, recipientNm: "Test", recipientPhone: "01012345678", postalCode: "04524", roadAddr: "Seoul", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR" });
+  await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: token === tok("1", 1) ? [a(1), a(2)] : [] }));
+  await page.route("**/api/members/me/addresses/2/default", (r) => (sent.push(r.request().headers().authorization), json(r, { code: "UNAUTHORIZED" }, 401)));
+  await page.goto(`${CUSTOMER}/account/addresses`);
+  await expect(page.getByText("Place 2")).toBeVisible();
+  token = tok("2", 1);
+  await page.getByRole("radio").nth(1).click();
+  await expect(page.getByText("Place 2")).toHaveCount(0);
+  expect(sent).toEqual([`Bearer ${tok("1", 1)}`]);
 });
 
 test("새로 받지 못하면(로그인이 풀림) 다시 보내지 않고 로그인 창을 연다", async ({ page }) => {
@@ -279,7 +297,7 @@ async function returnThenExpire(page: Page) {
       await me(page, `M${sub}`);
       await page.route("**/api/members/login", (r) => json(r, { accessToken: token, identityReverificationRequired: false }));
       await submitLogin(page, "t@monowave.test", "Test1234!", page.getByRole("dialog", { name: "Sign In" }));
-      await expect(page.getByRole("heading", { name: `Welcome M${sub}` })).toBeAttached();
+      await expect(page.getByRole("heading", { name: `Welcome M${sub}`, includeHidden: true })).toBeAttached();
     },
   };
 }
