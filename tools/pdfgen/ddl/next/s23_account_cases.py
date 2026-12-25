@@ -96,6 +96,25 @@ CASES += [
 ]
 
 
+# 승인 기록 (WC-457 A). 비밀키는 서버에만 있어 SQL 규칙은 모양과 순서만 본다. MARK 자리에 27번의 PROOF(그때의 상태에 맞는 기록)를 넣는다
+MARK = '/*PROOF*/'
+LOG, BA, PM = 'SYS_ADMIN_ACTION_LOG', "'SCM_SUPPLIER_BANK_ACCOUNT'", "'SCM_SUPPLIER_PAYMENT'"
+_W = lambda t, i, kind=None: f"TARGET_TABLE_NM = {t} AND TARGET_ROW_ID = {i}" + (f" AND JSON_VALUE(REFERENCE_JSON, '$.proof.kind') = '{kind}'" if kind else '')
+_DEL = lambda *a: f"DELETE FROM {LOG} WHERE {_W(*a)};"
+_SET = lambda path, v, *a: f"UPDATE {LOG} SET REFERENCE_JSON = JSON_SET(REFERENCE_JSON, '$.proof.{path}', {v}) WHERE {_W(*a)};"
+_HIDE2 = A(S + " = 'VERIFIED', APPROVED_BY_ADMIN_USER_ID = NULL, APPROVED_AT = NULL, APPLY_START_AT = NULL", 3)
+_REVIVE1 = A(S + " = 'APPROVED', APPLY_END_AT = NULL, STATUS_CHANGE_REASON_CN = NULL, PII_RETENTION_END_DT = NULL", 2) + _DEL(BA, 2, 'ACCOUNT_ENDED')
+CASES += [
+ ('승인 기록: 아무것도 고치지 않음', MARK, 'OK'),
+ ('승인 기록: 새 버전의 승인 칸을 비우고 옛 버전을 되살림 (새 버전의 기록은 남음)', MARK + _HIDE2 + _REVIVE1, '규칙'),
+ ('승인 기록: 위와 같고 새 버전의 기록까지 지움 (소유 계정, SQL로는 못 찾는 한계)', MARK + _HIDE2 + _REVIVE1 + _DEL(BA, 3), 'OK'),
+ ('승인 기록: 지급의 승인 기록만 지우고 순번과 앞 값을 이어 붙임', MARK + f"SET @m = (SELECT JSON_VALUE(REFERENCE_JSON, '$.proof.mac') FROM {LOG} WHERE {_W(PM, 2, 'PAYMENT_REQUESTED')});" + _DEL(PM, 2, 'PAYMENT_APPROVED') + _SET('seq', 2, PM, 2, 'PAYMENT_STARTED') + _SET('prev', '@m', PM, 2, 'PAYMENT_STARTED'), '규칙'),
+ ('승인 기록: 같은 순번의 가짜 줄을 하나 더 넣음 (서버 계정으로도 됨)', MARK + f"INSERT INTO {LOG} (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ROW_ID, REQUEST_IP, RESULT_CD, REFERENCE_JSON, CREATED_BY_TYPE_CD, CREATED_BY) SELECT LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ROW_ID, REQUEST_IP, RESULT_CD, REFERENCE_JSON, CREATED_BY_TYPE_CD, CREATED_BY FROM {LOG} WHERE {_W(BA, 3)};", '규칙'),
+ ('승인 기록: 확인 값이 대문자', MARK + _SET('mac', "REPEAT('A', 64)", BA, 3), '규칙'),
+ ('승인 기록: 계좌 번호와 해시를 바꿈 (모양은 맞아 SQL로는 못 찾는 한계, 서버의 몫)', MARK + A("ACCOUNT_NUMBER_ENC = X'0199', ACCOUNT_NUMBER_HASH = UNHEX(SHA2('OTHER2', 256))", 4), 'OK'),
+]
+
+
 def main():
     if os.environ.get('GITHUB_ACTIONS') != 'true': sys.exit('GitHub Actions에서만 돌립니다. 이 컴퓨터의 Docker는 쓰지 않습니다.')
     fs = [f for f in VN.vfiles() if N.vno(f) <= 169]; bad = 0
@@ -108,7 +127,7 @@ def main():
         chk = 'SET NAMES utf8mb4;\n' + T.read(T.SQL)
 
         def hits(b):
-            o, e = m.run('SET NAMES utf8mb4; START TRANSACTION;\n' + b + '\n' + chk + 'ROLLBACK;\n', db='p4acc')
+            o, e = m.run('SET NAMES utf8mb4; START TRANSACTION;\n' + (b if MARK in b else b + MARK).replace(MARK, T.PROOF) + '\n' + chk + 'ROLLBACK;\n', db='p4acc')
             return [x.split('\t')[0] for x in o.splitlines() if x.split('\t')[-1] != '0'], e
         base = set(hits('')[0])
         print('[S23A] 고치지 않은 자료:', sorted(base))
