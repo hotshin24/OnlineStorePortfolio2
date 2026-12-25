@@ -157,6 +157,9 @@ class StockTransferTest {
         jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID > ?", maxPlan);
+        jdbc.update("DELETE h FROM CLM_CLAIM_STATUS_HIST h JOIN CLM_CLAIM c ON c.CLAIM_ID = h.CLAIM_ID WHERE c.ORDER_ID > ?", maxOrder);
+        jdbc.update("DELETE i FROM CLM_CLAIM_ITEM i JOIN CLM_CLAIM c ON c.CLAIM_ID = i.CLAIM_ID WHERE c.ORDER_ID > ?", maxOrder);
+        jdbc.update("DELETE FROM CLM_CLAIM WHERE ORDER_ID > ?", maxOrder);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?", maxOrder);
         jdbc.update("DELETE FROM ORD_ORDER_RECORD WHERE ORDER_ID > ? ORDER BY ORDER_RECORD_ID DESC", maxOrder);   // 재판매 의심 보류 기록
@@ -245,6 +248,71 @@ class StockTransferTest {
         assertThat(as(() -> work.dispatch(s.shipmentId)).done()).isTrue();
         assertThat(allocated(ICH_STOCK)).isEqualTo(ichAlloc);
         assertThat(jdbc.queryForObject("SELECT LAST_OUTBOUND_AT FROM INV_STOCK WHERE STOCK_ID = ?", LocalDateTime.class, ICH_STOCK)).as("판매 출고는 바꾼다").isAfter(LocalDateTime.of(2026, 12, 1, 0, 0));
+    }
+
+    @Test
+    @DisplayName("창고 이동 검수 부족이 섞인 주문의 배송비, 처음부터 끝까지 (배송비-1 A, 배송비-2 B): 이동 등록 → 출발 → 한 장 도착 → 한 장 불량 → 주문 담당의 취소 확정 → 출고 → 배송 완료 → 반품")
+    void transferShortageThenReturnsDeliveryFee(@Autowired com.shop.delivery.service.DeliveryCompletionService completion, @Autowired com.shop.claim.service.ReturnRequestService claims,
+                                                @Autowired com.shop.order.service.ConsumerWithdrawalReturnService returns, @Autowired com.shop.order.service.ReturnRefundBreakdown breakdown) {
+        // [배송비를 냈는가, 반품 사유, 낸 돈에서 돌려주지 않는 금액]
+        for (Object[] c : new Object[][]{{true, "DEFECTIVE", 0L}, {true, "SIMPLE_CHANGE_OF_MIND", 3000L}, {false, "SIMPLE_CHANGE_OF_MIND", 0L}}) {
+            boolean charged = (boolean) c[0];
+            emptyIch();
+            OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
+                    "401동 " + key().substring(0, 8), "DOOR", null, null, null, null);
+            List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(SKU, 2), new OrderCreateRequest.Line(2L, 1));   // 코트 M 두 벌은 부산, L 한 벌은 이천
+            long amount;
+            try {
+                orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("CART", "IOS", lines, 1L, ad, "TERMS-2026-11"));
+                throw new IllegalStateException("금액 1원 주문이 통과됨");
+            } catch (BusinessException e) {
+                amount = ((Number) e.properties().get("paymentAmt")).longValue();
+            }
+            String orderNo = orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("CART", "IOS", lines, amount, ad, "TERMS-2026-11")).orderNo();
+            if (charged) {   // 회원 1은 등급 무료배송이라 배송비를 낸 주문으로 바꾼다
+                jdbc.update("UPDATE ORD_ORDER SET DELIVERY_FEE_DISCOUNT_AMT = 0, DELIVERY_FEE_DISCOUNT_REASON_CD = NULL, PAYMENT_AMT = PAYMENT_AMT + 3000,"
+                        + " PG_VAT_AMT = TRUNCATE((PG_TAXABLE_AMT + 3000) / 11, 0), PG_TAXABLE_AMT = PG_TAXABLE_AMT + 3000 WHERE ORDER_NO = ?", orderNo);
+                amount += 3000;
+            }
+            String paymentNo = payments.start(MEMBER, orderNo, SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
+            payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest("pk-" + key(), amount));
+            long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
+            NotificationTestSupport.issueContract(ntfSender, jdbc, cipher, orderId);
+            if (!charged)
+                jdbc.update("UPDATE ORD_ORDER SET DELIVERY_FEE_DISCOUNT_REASON_CD = 'FREE_THRESHOLD', FREE_DELIVERY_THRESHOLD_AMT = (SELECT SUM(i.PRODUCT_AMT - d.ITEM_DISCOUNT_AMT) FROM ORD_ORDER_ITEM i"
+                        + " JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = ?) WHERE ORDER_ID = ?", orderId, orderId);
+            List<Map<String, Object>> its = jdbc.queryForList("SELECT i.ORDER_ITEM_ID, i.ORDER_ITEM_NO, ri.SHIPMENT_REQUEST_ID, ri.SHIPMENT_REQUEST_ITEM_ID FROM ORD_ORDER_ITEM i"
+                    + " JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = ? ORDER BY i.SKU_ID", orderId);
+            long req = ((Number) its.get(0).get("SHIPMENT_REQUEST_ID")).longValue();
+            assertThat(requestStatus(req)).isEqualTo("WAITING_STOCK");
+
+            long id = as(() -> transfers.register(SKU, BSN, ICH, 2, LocalDate.of(2026, 12, 8))).inboundPlanId();
+            as(() -> transfers.dispatch(id, 2));
+            as(() -> transfers.arrive(id, 1, 0, key()));
+            as(() -> transfers.arrive(id, 0, 1, key()));
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Integer.class, orderId)).as("취소 확정 전에는 환불이 없다").isZero();
+            assertThat(confirm(id, 1, false, "1장이 불량").shortages()).singleElement().satisfies(x -> assertThat(x.qty()).isEqualTo(1));
+            as(() -> transfers.close(id));
+            assertThat(requestStatus(req)).isEqualTo("READY");
+
+            assertThat(as(() -> work.release(req)).done()).isTrue();
+            ShipmentRow s = as(() -> work.createShipment(List.of(req)));
+            IssuedWaybill w = as(() -> work.issueWaybill(s.shipmentId, its.stream().map(x -> new PackLine(((Number) x.get("SHIPMENT_REQUEST_ITEM_ID")).longValue(), 1)).toList(), "MEDIUM"));
+            as(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+            assertThat(as(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+            as(() -> completion.markDelivered(w.waybillId(), NOW, "택배사 조회 화면 문 앞 배달"));
+            boolean bad = "DEFECTIVE".equals(c[1]);
+            for (Map<String, Object> x : its) {
+                long item = ((Number) x.get("ORDER_ITEM_ID")).longValue();
+                ActorContext.callAs(Actor.member(MEMBER), () -> claims.requestByMember(MEMBER, orderNo,
+                        List.of(new com.shop.claim.service.ReturnRequestService.Line((String) x.get("ORDER_ITEM_NO"), 1, (String) c[1])), "반품"));
+                long ver = jdbc.queryForObject("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", Long.class, item);
+                as(() -> returns.confirm(item, ICH, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(1, bad ? 0 : 1, bad ? 1 : 0, "PHONE", NOW, NOW.toLocalDate(), null, ver)));
+            }
+            assertThat(jdbc.queryForObject("SELECT SUM(REFUND_TOTAL_AMT) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Long.class, orderId))
+                    .as("배송비를 냄 " + charged + ", " + c[1]).isEqualTo(amount - (Long) c[2]);
+            assertThat(breakdown.ofOrder(orderId)).hasSize(2).allSatisfy(x -> assertThat(x.consistent()).as(x.toString()).isTrue());
+        }
     }
 
     @Test
