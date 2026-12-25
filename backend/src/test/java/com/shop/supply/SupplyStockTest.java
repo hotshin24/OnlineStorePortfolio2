@@ -222,6 +222,7 @@ class SupplyStockTest {
         code(() -> as(21, () -> purchases.correct(id, second, 40, "다시")), ErrorCode.SUPPLY_STATE_CONFLICT);   // 이미 고친 입고
         long fixed = receipt(id);
         assertThat(as(21, () -> purchases.correct(id, fixed, 0, "안 옴"))).containsEntry("receivedQty", 60);
+        assertThat(jdbc.queryForObject("SELECT FIRST_RECEIVED_AT = LAST_RECEIVED_AT AND FIRST_RECEIVED_AT > ? FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = ?", Boolean.class, earlier, id)).as("없던 일이 된 어제의 입고는 도착 일시에서도 빠진다").isTrue();
         assertThat(qty(s)).isEqualTo(70);
         String no = jdbc.queryForObject("SELECT RECEIPT_NO FROM SCM_RECEIPT WHERE RECEIPT_ID = ?", String.class, second);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_RECEIPT WHERE ORIGINAL_RECEIPT_ID = ?", Integer.class, second)).as(no).isEqualTo(2);
@@ -241,6 +242,7 @@ class SupplyStockTest {
         long shelf = ((Number) last.get("inboundPlanId")).longValue();
         jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NOW(6)");
         code(() -> get(shelf, 0, 9), ErrorCode.SUPPLY_STATE_CONFLICT);
+        code(() -> as(21, () -> purchases.correct(id, receipt(id), 1, "선반을 켠 뒤")), ErrorCode.SUPPLY_STATE_CONFLICT);
         assertChecks();
     }
 

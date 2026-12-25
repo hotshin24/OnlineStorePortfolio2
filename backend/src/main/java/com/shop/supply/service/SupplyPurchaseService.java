@@ -162,6 +162,7 @@ public class SupplyPurchaseService {
         SupplyPurchaseRow p = mapper.lockPurchase(planId);
         if (p == null) throw SupplyItemService.notFound(planId);
         SupplyStockRow s = mapper.lockStock(p.supplyStockId);
+        if (mapper.usesShelf(p.supplyStockId, p.supplyStockId)) throw conflict("선반 재고를 쓰는 창고의 운영자재 입고는 아직 고칠 수 없습니다.");   // 현재고만 바뀌고 선반은 그대로 남는다 (23번이 찾음)
         SupplyMapper.LiveReceipt o = mapper.findLiveReceipt(planId, receiptId);
         if (o == null) throw conflict("고칠 수 있는 입고가 아닙니다. 이미 고쳤으면 마지막 정정에서 고쳐 주세요.");
         if (qty == o.receivedQty) throw invalid("바뀐 수량이 없습니다.");
@@ -204,7 +205,9 @@ public class SupplyPurchaseService {
         boolean stopped = "SUPPLY_SHORTAGE".equals(p.inboundPlanCloseReasonCd);   // 더 받지 않기로 한 예정은 닫힌 채로 둔다
         if (stopped && total == 0) throw conflict("더 받지 않기로 닫은 예정이라 받은 수량을 0으로 만들 수 없습니다.");
         p.receivedQty = total;
-        if (total == 0) p.firstReceivedAt = p.lastReceivedAt = null;
+        SupplyMapper.ReceivedRange left = mapper.findReceivedRange(planId);   // 0으로 고친 입고의 도착 일시가 남지 않게 살아 있는 입고에서 다시 구한다 (23번이 찾음)
+        p.firstReceivedAt = left.firstAt;
+        p.lastReceivedAt = left.lastAt;
         if (total == p.plannedQty) close(p, "COMPLETED", "FULL_RECEIPT", now);
         else if (stopped) p.unreceivedCanceledQty = p.plannedQty - total;
         else {
