@@ -150,7 +150,7 @@ class PriceChangeTest {
         // 철회를 풀면 같은 시작 시각의 행과 UK가 겹칠 수 있어, 서로 가리키는 칸만 비운다
         jdbc.update("UPDATE PRD_PRICE_HIST SET SUPERSEDED_BY_PRICE_HIST_ID = NULL, PRICE_REVOCATION_REASON_CD = 'INPUT_ERROR'"
                 + " WHERE PRICE_HIST_ID > ? AND PRICE_REVOCATION_REASON_CD = 'SUPERSEDED'", maxHist);
-        jdbc.update("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > ?", maxHist);
+        jdbc.update("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > ? ORDER BY PRICE_HIST_ID DESC", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > ?", maxReq);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
         jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);
