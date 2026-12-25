@@ -33,6 +33,7 @@ class AiReview {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AiReview.class);
 
     private static final int EXPLAIN = 8;
+    static final String NOT_JUDGED = "법을 어겼는지는 판단하지 않습니다. 결정은 사람이 합니다.";
     private static final Map<String, String> LABELS = Map.of("field", "칸", "sentence", "문장", "word", "낱말", "group", "종류", "item", "빠진 항목", "color", "컬러",
             "shownPrice", "보이는 가격 (원)", "basePrice", "비교 기준가 (원)", "lowestIn20Days", "앞 20일 최저가 (원)", "ok", "기준과 비교");
     private final AiRunStore store;
@@ -151,7 +152,7 @@ class AiReview {
         List<Table> tables = new ArrayList<>();
         if (!f.isEmpty()) {
             List<String> cols = List.copyOf(f.getFirst().keySet());
-            tables.add(new Table(c.name() + " (전체 " + f.size() + "건, 코드 규칙이 찾음" + (points.isEmpty() ? "" : ", 설명 " + points.size() + "건") + ")", cols.stream().map(k -> LABELS.getOrDefault(k, k)).toList(),
+            tables.add(new Table(c.name() + " (전체 " + f.size() + "건, 코드 규칙이 찾음" + (points.isEmpty() ? "" : ", 고른 확인할 점 " + points.size() + "건") + ")", cols.stream().map(k -> LABELS.getOrDefault(k, k)).toList(),
                     f.stream().map(m -> cols.stream().map(k -> Objects.toString(m.get(k), "-")).toList()).toList()));
         }
         return new AiAnswer(c.name() + ": " + count + " " + c.note(), tables, List.of(), points, List.of(), List.of(), List.of(), List.of());
@@ -159,7 +160,7 @@ class AiReview {
 
     /** 문구 → 고시 → 가격 순으로 이어 붙인다 */
     static AiAnswer merge(List<AiAnswer> parts, List<String> missing) {
-        return new AiAnswer(parts.stream().map(AiAnswer::text).collect(Collectors.joining("\n")), parts.stream().flatMap(a -> a.tables().stream()).toList(), List.of(),
+        return new AiAnswer(parts.stream().map(AiAnswer::text).collect(Collectors.joining("\n")) + "\n" + NOT_JUDGED, parts.stream().flatMap(a -> a.tables().stream()).toList(), List.of(),
                 parts.stream().flatMap(a -> a.checkPoints().stream()).toList(), List.of(), List.of(), List.of(), List.copyOf(missing));
     }
 }
