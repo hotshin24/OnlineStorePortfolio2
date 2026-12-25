@@ -32,12 +32,14 @@ public class ReviewReplyService {
 
     private final ReviewMapper mapper;
     private final ReviewAdminMapper admin;
+    private final ReviewStateService states;
     private final DataChangeLog changes;
     private final Clock clock;
 
-    public ReviewReplyService(ReviewMapper mapper, ReviewAdminMapper admin, DataChangeLog changes, Clock clock) {
+    public ReviewReplyService(ReviewMapper mapper, ReviewAdminMapper admin, ReviewStateService states, DataChangeLog changes, Clock clock) {
         this.mapper = mapper;
         this.admin = admin;
+        this.states = states;
         this.changes = changes;
         this.clock = clock;
     }
@@ -59,6 +61,7 @@ public class ReviewReplyService {
         String why = text(reason, REASON_MAX, "고친 까닭");
         if (text.equals(r.sellerReplyCn)) throw invalid("바뀐 내용이 없습니다.");
         accept(r, seenReportIds, why, adminUserId, now);
+        states.closeReply(reviewId, "REPUBLISHED", now);   // 고친 답글은 새 글이라 다시 보인다. 앞 글에 온 신고는 더 세지 않는다
         r.sellerReplyUpdatedAt = now;
         save(r, text, why, now);
     }
@@ -69,6 +72,7 @@ public class ReviewReplyService {
         LocalDateTime now = now();
         Review r = replied(lock(reviewId, rowVersion));
         accept(r, seenReportIds, why, adminUserId, now);
+        states.closeReply(reviewId, "DELETION_CONFIRMED", now);
         r.sellerRepliedByAdminUserId = null;
         r.sellerRepliedAt = null;
         r.sellerReplyUpdatedAt = null;
@@ -84,7 +88,9 @@ public class ReviewReplyService {
         requireOther(r, adminUserId);
         List<Report> pending = pending(reviewId).stream().filter(p -> seenReportIds.contains(p.reviewReportId)).toList();
         if (pending.size() != Set.copyOf(seenReportIds).size()) throw changed();
-        for (Report p : pending) process(p, "DISMISSED", text, falseIds.contains(p.reviewReportId), adminUserId, now());
+        LocalDateTime now = now();
+        for (Report p : pending) process(p, "DISMISSED", text, falseIds.contains(p.reviewReportId), adminUserId, now);
+        if (pending(reviewId).isEmpty()) states.closeReply(reviewId, "REPUBLISHED", now);
     }
 
     /** 처리 전 신고가 있으면 모두 보고 판단해야 한다. 신고가 없으면 쓴 사람도 고치거나 내릴 수 있다 */

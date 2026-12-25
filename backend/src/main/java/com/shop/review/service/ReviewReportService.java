@@ -71,6 +71,7 @@ public class ReviewReportService {
         if (!reply && r.memberId != null && r.memberId == memberId)   // 자기 상품평에 달린 답글은 신고할 수 있다
             throw new BusinessException(ErrorCode.REVIEW_SELF_REACTION, "자기 상품평은 신고할 수 없습니다.");
 
+        if (reply && mapper.findActiveReplyModeration(reviewId) != null) throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "답글이 없습니다.");   // 심사하는 동안은 고객에게 없는 것과 같다
         Media m = photo ? mapper.findOneMedia(reviewId, mediaId) : null;
         if (photo && (m == null || !"PUBLISHED".equals(m.mediaDisplayStatusCd) || !"PASSED".equals(m.scanStatusCd)))
             throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "사진이 없습니다.");
@@ -85,13 +86,21 @@ public class ReviewReportService {
         p.reportTargetCd = target;
         p.reviewMediaId = mediaId;
         p.salesChannelCd = channel.name();
+        if (reply) {
+            p.reportedReplyWrittenAt = ReviewStateService.replyWrittenAt(r);
+            Long editor = mapper.findReplyEditor(reviewId, r.sellerRepliedAt);
+            p.reportedReplyWriterAdminUserId = editor == null ? r.sellerRepliedByAdminUserId : editor;
+        }
         try {
             mapper.insertReport(p);
         } catch (DuplicateKeyException e) {
             if (!"UK_PRM_REVIEW_REPORT_ONCE".equals(DbErrors.constraintName(e))) throw e;
             throw new BusinessException(ErrorCode.REVIEW_ALREADY_REPORTED, "이미 신고했습니다.");
         }
-        if (reply) return;   // 세지 않고, 고객의 상품평도 답글도 저절로 숨기지 않는다 (PM-424 A, PM-431 A)
+        if (reply) {   // 고객의 상품평은 그대로다 (PM-424 A)
+            states.hideReplyIfReported(r, now);
+            return;
+        }
         if (photo) {   // 1을 더하지 않고 다시 센다
             int members = states.reporters(r, mediaId, now);
             if (members >= limit) states.hidePhoto(r, m, ReviewStateService.cause(ReviewStateService.REPORTED, ReviewStateService.REPORTED, members), now);
