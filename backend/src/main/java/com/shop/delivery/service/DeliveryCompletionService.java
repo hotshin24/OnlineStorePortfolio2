@@ -146,7 +146,13 @@ public class DeliveryCompletionService {
         List<Long> changed = judgeOrders(k, "ADMIN_ENTRY", "관리자 배송 완료 입력 (운송장 ID " + waybillId + ")", now);
         // 배송 완료 안내 (구현 IM-260 A): 운송장마다 1건, 되돌린 뒤 다시 넣어도 같은 키라 다시 보내지 않음
         notices.delivered(waybillId, k.orders().values(), w.trackingNo, at);
+        receivedChanged(k, now);
         return new CompletionResult(true, null, w.shipmentWaybillStatusCd, s.shipmentStatusCd, changed);
+    }
+
+    /** 받은 수량이 바뀌었음을 상품평 등에 알린다. 배송 완료 입력, 되돌림, 택배사 기록의 처리 맨 끝에서 한 번 부른다 (PM-427 A) */
+    void receivedChanged(Locked k, LocalDateTime now) {
+        orders.itemsChanged(k.lines().stream().map(l -> l.orderItemId).filter(java.util.Objects::nonNull).toList(), now);
     }
 
     /** 배송 완료가 된 박스에 담긴 주문 상품을 판정해 다 받은 것을 배송 완료로 바꾼다. 관리자 입력과 택배사 기록이 함께 쓴다 */
@@ -231,6 +237,7 @@ public class DeliveryCompletionService {
                 changed.add(orderItemId);
             }
         }
+        receivedChanged(k, now);
         return new CompletionResult(true, null, w.shipmentWaybillStatusCd, s.shipmentStatusCd, changed);
     }
 

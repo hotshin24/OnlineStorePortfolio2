@@ -303,6 +303,7 @@ public class ShipmentTrackingService {
         if (next == WaybillStep.DELIVERED) {
             completion.judgeOrders(k, "WAYBILL_DELIVERED", "택배사 배송 완료 기록 (운송장 ID " + w.shipmentWaybillId + ")", now);
             notices.delivered(w.shipmentWaybillId, k.orders().values(), w.trackingNo, w.deliveredAt);
+            completion.receivedChanged(k, now);
         }
         return flag;
     }

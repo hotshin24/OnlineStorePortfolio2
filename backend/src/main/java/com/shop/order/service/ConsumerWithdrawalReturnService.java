@@ -64,10 +64,12 @@ public class ConsumerWithdrawalReturnService {
     private final Clock clock;
     private final ReturnRequestService claims;
     private final com.shop.member.service.MemberLockSupport memberLocks;
+    private final OrderShipmentSupport shipments;
 
     public ConsumerWithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockConsumerWithdrawalReturnService stock,
                                    RefundRequestService refunds, Clock clock, ReturnRequestService claims,
-                                   com.shop.member.service.MemberLockSupport memberLocks) {
+                                   com.shop.member.service.MemberLockSupport memberLocks, OrderShipmentSupport shipments) {
+        this.shipments = shipments;
         this.memberLocks = memberLocks;
         this.claims = claims;
         this.mapper = mapper;
@@ -150,6 +152,7 @@ public class ConsumerWithdrawalReturnService {
         claims.onArrival(orderId, o.memberId, orderItemId, in.qty(), in.sentByCustomer(), left, in.receivedAt(), now);
         // 환불
         RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, in.qty(), finished, waived, in.arrivedDt(), now);
+        shipments.itemsChanged(List.of(orderItemId), now);
         long deducted = r == null ? 0 : r.waivedDeliveryFeeDeductedAmt;
         return new ReturnResult(orderItemId, it.orderItemStatusCd, it.returnedQty, it.rowVer, seq, ledgerId,
                 r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt, deducted);
