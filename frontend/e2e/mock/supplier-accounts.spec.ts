@@ -103,3 +103,22 @@ test("승인: 확인한 내용과 앞 버전이 끝나는 것을 보고, 멈추�
   expect(s.sent).toEqual([{ path: "approve", body: { rowVer: 2 } }]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+test("승인한 뒤 바뀐 계좌: 값은 보이지 않고, 멈춘 뒤 같은 계좌의 새 버전으로 다시 확인받는다 (WC-457 A)", async ({ page }) => {
+  const bad = { ...VERIFIED, supplierBankAccountId: 11, accountVer: 1, supplierBankAccountStatusCd: "APPROVED", currencyCd: "USD", proofFailed: true };
+  const s = await open(page, REGISTER, [row(bad)]);
+  await page.goto(`${ADMIN}/supplier-bank-accounts`);
+  await expect(page.getByRole("alert")).toContainText("이 계좌로 가는 지급은 모두 막혔습니다.");
+  await expect(page.getByRole("region", { name: "지급 계좌 목록" })).toContainText("승인한 내용과 다름");
+  await expect(page.getByRole("button", { name: /새 버전 등록$/ })).toHaveCount(0);   // 먼저 멈춘다
+  await clean(page);
+  s.rows = [row({ ...bad, supplierBankAccountStatusCd: "SUSPENDED" })];
+  await page.reload();
+  await page.getByRole("button", { name: "한빛어패럴 계좌 1 버전 1 새 버전 등록" }).click();
+  const d = dialog(page, "계좌 등록");
+  await expect(d.getByRole("combobox", { name: "협력사" })).toContainText("한빛어패럴");
+  await expect(d.getByRole("combobox", { name: "어느 계좌" })).toContainText("계좌 1의 새 버전");
+  await expect(d.getByRole("combobox", { name: "통화" })).toBeDisabled();
+  await expect(d.getByLabel("계좌번호")).toHaveValue("");   // 바뀐 번호를 가져오지 않는다
+  await clean(page);
+});
