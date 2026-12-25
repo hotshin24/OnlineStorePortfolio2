@@ -91,3 +91,7 @@ _VR4['check'].append("`SUBCONTRACT_ACT_APPLIED_YN = 'N' OR DEDUCTION_AMT = 0 OR 
 _VR4['basis'] += ', WC-262 A'
 P4_COUNT2['SCM_VENDOR_RETURN'] = 35
 assert _P4.count(_VR4) == 35, _P4.count(_VR4)
+# --- 2026-12-25 11:18 답: 해석2 B(검수한 수량만 부분 지급), WC-434 A. 새 칸 없음, 설명만
+_LG['desc'] += ' 국내 매입은 입고 줄마다 받은 수량 전체를 확정하고, 일부만 검수해 먼저 지급하면 그 행을 뒤집고 검수한 수량과 남은 수량 두 행으로 나눈다(키 끝 `:{뒤집은 원장 ID}:1`, `:2`). 발생 일시와 환율은 원래 행 그대로다. 뒤집히지 않은 확정 행의 수량 합 = 받은 수량은 매일 검증이 본다 (2026-12-25 해석2 B). 원 미만은 음수도 0 쪽으로 버린다 (WC-434 A).'
+_P4.edit(_LG, 'LEDGER_KEY_VAL', desc='형식: `CONFIRM:{RECEIPT 또는 SHIPMENT 또는 MATERIAL}:{대상 ID}`, 부분 지급으로 나눈 행은 끝에 `:{뒤집은 원장 ID}:{1 또는 2}`, '
+    '`DEDUCT:{RETURN 또는 DELAY 또는 CHANGE}:{근거 ID}:{순번}`(깎을 금액을 바꿔 다시 넣으면 순번이 오른다), `OFFSET:{선급 지급 건 ID}:{발주 라인 ID}`, `PREPAYMENT_REFUND:…`, `CORRECTION:{원래 원장 ID}`. 서버와 같은 글이다 (2026-12-25).')

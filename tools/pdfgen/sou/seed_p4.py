@@ -82,4 +82,17 @@ VER = 'V151'; K = dct(('SCM_VENDOR_RETURN',)); assert len(K) == 3
 o = ['-- V151__scm_vendor_return_deduction_notice_seed.sql: 업체 반품 감액 서면 3칸의 데이터 변경 대상', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
  '-- 근거: 사용자 승인 2026-12-25 11:01 "감액 서면 증빙의 접근권한, 변경 이력, 보존 정책을 포함하라". 보존은 업체 반품 행과 같이(WC-257 A, WC-264 A).', '', 'SET NAMES utf8mb4;', '',
  CC + ',\n'.join(row(T['codes'][f'DCT_{n:04d}'], T['gid'], 'DATA_CHANGE_TARGET', f'DCT_{n:04d}', x[2], x[3], x[5], n * 10, 'N', x[0], x[1], x[4], '4차', None) for n, x in K) + ';', '']
-open(os.path.join(sys.argv[1], 'V151__scm_vendor_return_deduction_notice_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142, V151')
+open(os.path.join(sys.argv[1], 'V151__scm_vendor_return_deduction_notice_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); 
+VER = 'V152'; K = dct(('SCM_LANDED_COST_CHARGE',)); assert len(K) == 2
+o = ['-- V152__scm_landed_cost_charge_history_seed.sql: 부대비 청구의 증빙 번호와 줄 번호를 데이터 변경 대상에 더함', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: 사용자 승인 2026-12-25 11:18 부대비줄번호 A, 조건 "중복 방지 및 변경 이력을 검증하라". 중복은 V136의 유일 키가 막는다.', '', 'SET NAMES utf8mb4;', '',
+ CC + ',\n'.join(row(T['codes'][f'DCT_{n:04d}'], T['gid'], 'DATA_CHANGE_TARGET', f'DCT_{n:04d}', x[2], x[3], x[5], n * 10, 'N', x[0], x[1], x[4], '4차', None) for n, x in K) + ';', '']
+open(os.path.join(sys.argv[1], 'V152__scm_landed_cost_charge_history_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o))
+VER = 'V155'; PP = {p[0]: p for p in D.POLICY}
+pol = lambda k, n, e, ty, lo, hi: row(G['codes'][k], G['gid'], 'SOURCING_POLICY', k, PP[k][1], PP[k][2], f'{PP[k][6]} ({PP[k][5]}).', n, e, PP[k][3], PP[k][4], ty, lo, hi)
+o = ['-- V155__scm_supplier_bank_account_seed.sql: 협력사 지급 계좌의 상태 이력 대상 1개, 정책값 4개(바뀐 연락처 유예, 하도급 판정의 회사 전제 3개)', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: WC-428 C, 연락처유예 A (2026-12-25 11:29 승인), WC-438 A·NS-123 A (11:10 승인). 회사 전제 3개는 발주의 하도급 적용 판정(19번)이 읽는다.', '', 'SET NAMES utf8mb4;', '',
+ '-- STATUS_HIST_TARGET 상태 이력 대상', CC + row(S['codes']['SCM_SUPPLIER_BANK_ACCOUNT'], S['gid'], 'STATUS_HIST_TARGET', 'SCM_SUPPLIER_BANK_ACCOUNT', *V['SCM_SUPPLIER_BANK_ACCOUNT'][1:4], 490 + 10, 'N', None, None, None, None, None) + ';', '',
+ '-- SOURCING_POLICY 정책값. 유예 일수는 승인한 30일보다 줄일 수 없다', CC + ',\n'.join((pol('SUPPLIER_CONTACT_HOLD_DAYS', 130, 'Y', 'INTEGER', '30', '365'), pol('COMPANY_ANNUAL_REVENUE_AMT', 140, 'Y', 'INTEGER', '0', '100000000000000'),
+  pol('COMPANY_BUSINESS_GROUP_YN', 150, 'Y', 'YN', None, None), pol('COMPANY_PREMISE_CONFIRMED_DT', 160, 'Y', 'DATE', None, None))) + ';', '']
+open(os.path.join(sys.argv[1], 'V155__scm_supplier_bank_account_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142, V151, V152, V155')

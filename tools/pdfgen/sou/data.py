@@ -1129,7 +1129,7 @@ CONFIRM = [
  ('테이블 이름', '28개 모두 후보 (WC-252 A). 본체만 써서 운영자재 `SCM_SUPPLY_ITEM`과 협력사 `SCM_SUPPLIER`가 비슷하다.', '테이블 28개'),
  ('회계 확인', '상품 대가 환산 환율(선적일·입고일 매매기준율, WC-236 A), 매입 확정 시점(인도 조건, WC-240 A), 사급 자재 사용 원가 배분(발주 수량 비율, 반영 해석) [확인 필요: 회계].', '`SCM_RECEIPT_COST`, `SCM_PURCHASE_LEDGER`'),
  ('세무 확인', '역외거래 범위와 7년 보관(WC-264 A), 수입 부가세 공제 자료(WC-234 A) [확인 필요: 세무].', '`TRADE_DOCUMENT_RETENTION_OVERSEAS`, `SCM_CARGO_SHIPMENT`'),
- ('법무 확인', '하도급 적용 판정: 우리 회사가 상호출자제한기업집단이 아닌지(아니면 중견기업은 대상이 아님, 하도급법 13조 11항, WC-258 A, WC-438 답 대기), 대금 연동 기재 예외의 실제 적용(WC-260 A), 지연 이자 고시 이율(WC-263 A) [확인 필요: 법무].', '`SCM_PURCHASE_ORDER`, `SCM_SUPPLIER_PAYMENT`'),
+ ('법무 확인', '하도급 적용 판정: 지금 전제(연매출 2조 원 이하, 상호출자제한기업집단 아님)에서는 중소기업만 적용(WC-438 A). 전제가 바뀌면 다시 판정하고 고정값으로 두지 않음(하도급법 13조 11항, WC-258 A), 대금 연동 기재 예외의 실제 적용(WC-260 A), 지연 이자 고시 이율(WC-263 A) [확인 필요: 법무].', '`SCM_PURCHASE_ORDER`, `SCM_SUPPLIER_PAYMENT`'),
  ('외부 자료', '환율 수집 출처(은행·관세청, WC-231 A), 관세사 수입신고필증 자료 형식(WC-265 A), 외부 검사 업체 보고서 형식(WC-227 A) [확인 필요].', '`SCM_EXCHANGE_RATE`, `SCM_CARGO_SHIPMENT`'),
  ('정책값', '`SOURCING_POLICY` 12개 중 4개가 [미정] (CM-26 A).', '`SOURCING_POLICY`'),
  ('코드 값 [제안]', '부자재 종류, 공정 단계, 원단 가공 유형의 허용 색차, 지연 사유는 예시 값이다.', '공통코드'),
@@ -1147,3 +1147,5 @@ exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)),
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4b.py'), encoding='utf-8').read(), 'phase4b.py', 'exec'))
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4c.py'), encoding='utf-8').read(), 'phase4c.py', 'exec'))
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4d.py'), encoding='utf-8').read(), 'phase4d.py', 'exec'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4e.py'), encoding='utf-8').read(), 'phase4e.py', 'exec'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4f.py'), encoding='utf-8').read(), 'phase4f.py', 'exec'))
