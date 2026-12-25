@@ -590,6 +590,20 @@ class OrderDiscountFlowTest {
         assertThat(com.shop.common.persistence.LockConflictRetry.retryCount()).isEqualTo(before);   // 다시 하기가 교착을 가리지 않았다
     }
 
+    @Test
+    @DisplayName("쓸 수 있는 쿠폰: 걸리는 상품과 함께 나오고, 다른 회원의 쿠폰과 끝난 쿠폰, 이 상품에 걸리지 않는 쿠폰은 나오지 않는다")
+    void availableCoupons() {
+        long p = policy(102, 5_000, null, 0, "Y"), only4 = policy(102, 5_000, null, 0, "Y", 2);
+        long mine = coupon(MEMBER, p), knit = coupon(MEMBER, only4), others = coupon(3, p), old = coupon(MEMBER, p);
+        jdbc.update("UPDATE PRM_MEMBER_COUPON SET USAGE_START_AT = ?, EXPIRES_AT = ? WHERE MEMBER_COUPON_ID = ?", NOW.minusDays(3), NOW.minusDays(1), old);
+        List<OrderCreateRequest.Line> both = List.of(line(4, 1, null), line(7, 1, null));
+        var got = quote(MEMBER, both, null, null).availableCoupons();
+        assertThat(got).filteredOn(c -> c.memberCouponId() == mine).singleElement().satisfies(c -> assertThat(c.skuIds()).containsExactlyInAnyOrder(4L, 7L));
+        assertThat(got).filteredOn(c -> c.memberCouponId() == knit).singleElement().satisfies(c -> assertThat(c.skuIds()).containsExactly(4L));
+        assertThat(got).noneMatch(c -> c.memberCouponId() == others || c.memberCouponId() == old);
+        assertThat(quote(MEMBER, List.of(line(7, 1, null)), null, null).availableCoupons()).noneMatch(c -> c.memberCouponId() == knit);
+    }
+
     /** 정책의 예약 금액과 사용 금액 */
     private List<Long> money(long policyId) {
         Map<String, Object> m = jdbc.queryForMap("SELECT BUDGET_RESERVED_AMT, BUDGET_USED_AMT FROM PRM_DISCOUNT_POLICY_RULE WHERE DISCOUNT_POLICY_ID = ?", policyId);
