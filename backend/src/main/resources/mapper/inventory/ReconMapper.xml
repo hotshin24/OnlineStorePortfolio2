@@ -190,7 +190,7 @@
     <update id="closeException">
         UPDATE INV_STOCK_EXCEPTION
            SET STOCK_EXCEPTION_STATUS_CD = #{statusCd}, PROCESSED_BY_ADMIN_USER_ID = #{processedByAdminUserId}, PROCESSED_AT = #{now},
-               HANDLING_CN = LEFT(CONCAT_WS('\n', HANDLING_CN, #{handlingCn}), 667), ROW_VER = ROW_VER + 1,
+               HANDLING_CN = RIGHT(CONCAT_WS('\n', HANDLING_CN, #{handlingCn}), 667), ROW_VER = ROW_VER + 1,   -- 길면 앞의 것을 줄인다: 종결 사유와 위치가 잘리지 않게 (결품 수량의 원본은 원장)
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_EXCEPTION_ID = #{stockExceptionId} AND ROW_VER = #{rowVer} AND STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
     </update>

@@ -193,7 +193,7 @@ class StocktakeTest {
     @DisplayName("피킹 결품 조정 완료 (STB-121): 원장이 있을 때만 닫고 재고·원장은 그대로, 줄이는 실사 조정은 409, 다시 닫으면 409, 뒤에 찾으면 새 현장 발견으로 되돌림")
     void pickShortageClose() {
         long plain = as(22, () -> stocktake.registerFieldDiscovery(BSN_STOCK, BSN, "선반이 비어 보임")).exception().stockExceptionId;
-        assertError(() -> as(22, () -> exceptions.close(plain, Close.ADJUSTED, "없음", 0)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);   // 재고를 뺀 원장이 없음
+        assertError(() -> as(22, () -> exceptions.closePickShortage(plain, List.of("A-01-02", " A-01-03 ", "A-01-02"), "없음", 0)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);   // 재고를 뺀 원장이 없음
 
         int before = qty("NORMAL_QTY", ICH_STOCK);
         long e = pickShortage(9611, "DLV_PICK:9611:S19A0001");
@@ -204,14 +204,17 @@ class StocktakeTest {
         assertError(() -> as(21, () -> exceptions.close(e, Close.NO_ADJUSTMENT, "조정 없음", exceptions.detail(e).rowVer)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);   // 이미 뺀 것을 "조정 없음"으로 적지 않는다
         String stock = stock(), ledger = ledgerCount();
         long ver = exceptions.detail(e).rowVer;
-        assertError(() -> as(21, () -> exceptions.close(e, Close.ADJUSTED, " ", ver)), ErrorCode.STOCK_EXCEPTION_INPUT_INVALID);
-        var v = as(21, () -> exceptions.close(e, Close.ADJUSTED, "A-01 전체를 다시 셈", ver));
+        assertError(() -> as(21, () -> exceptions.closePickShortage(e, List.of("A-01-02", " A-01-03 ", "A-01-02"), " ", ver)), ErrorCode.STOCK_EXCEPTION_INPUT_INVALID);
+        for (List<String> bad : java.util.Arrays.asList(null, List.<String>of(), List.of(" "), List.of("A".repeat(21)), List.of("A]")))
+            assertError(() -> as(21, () -> exceptions.closePickShortage(e, bad, "없음", ver)), ErrorCode.STOCK_EXCEPTION_INPUT_INVALID);
+        jdbc.update("UPDATE INV_STOCK_EXCEPTION SET HANDLING_CN = RPAD(HANDLING_CN, 667, '.') WHERE STOCK_EXCEPTION_ID = ?", e);   // 앞 내용이 꽉 차도 종결 사유와 위치는 남는다
+        var v = as(21, () -> exceptions.closePickShortage(e, List.of("A-01-02", " A-01-03 ", "A-01-02"), "A-01 전체를 다시 셈", ver));
         assertThat(v.stockExceptionStatusCd).isEqualTo("ADJUSTED");
         assertThat(v.processedByAdminUserId).isEqualTo(21L);
-        assertThat(v.handlingCn).contains("피킹 결품 1개").contains("A-01 전체를 다시 셈");
+        assertThat(v.handlingCn).contains("피킹 결품 1개").contains("[위치 A-01-02, A-01-03]").contains("A-01 전체를 다시 셈");
         assertThat(stock()).isEqualTo(stock);
         assertThat(ledgerCount()).isEqualTo(ledger);
-        assertError(() -> as(21, () -> exceptions.close(e, Close.ADJUSTED, "또", v.rowVer)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);
+        assertError(() -> as(21, () -> exceptions.closePickShortage(e, List.of("A-01-02", " A-01-03 ", "A-01-02"), "또", v.rowVer)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);
         assertError(() -> as(21, () -> stocktake.adjust(e, req(1, 0, "FOUND", before - 1, qty("DEFECTIVE_QTY", ICH_STOCK), null))), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);
 
         long again = as(21, () -> stocktake.registerFieldDiscovery(ICH_STOCK, ICH, "뒤에 찾음")).exception().stockExceptionId;
@@ -307,13 +310,13 @@ class StocktakeTest {
         int start = qty("NORMAL_QTY", ICH_STOCK), def = qty("DEFECTIVE_QTY", ICH_STOCK);
         long e1 = pickShortage(9621, "DLV_PICK:9621:S19B0001");
         long v1 = exceptions.detail(e1).rowVer;
-        assertThat(both(() -> as(21, () -> exceptions.close(e1, Close.ADJUSTED, "없음", v1)), () -> as(22, () -> exceptions.close(e1, Close.ADJUSTED, "없음", v1))))
+        assertThat(both(() -> as(21, () -> exceptions.closePickShortage(e1, List.of("A-01-02", " A-01-03 ", "A-01-02"), "없음", v1)), () -> as(22, () -> exceptions.closePickShortage(e1, List.of("A-01-02", " A-01-03 ", "A-01-02"), "없음", v1))))
                 .containsExactlyInAnyOrder("OK", "STOCK_EXCEPTION_STATE_CONFLICT");
         assertThat(qty("NORMAL_QTY", ICH_STOCK)).isEqualTo(start - 1);
 
         long e2 = pickShortage(9622, "DLV_PICK:9622:S19B0002");
         long v2 = exceptions.detail(e2).rowVer;
-        List<String> r = both(() -> as(21, () -> exceptions.close(e2, Close.ADJUSTED, "없음", v2)), () -> as(21, () -> stocktake.adjust(e2, req(1, 0, "FOUND", start - 2, def, null))));
+        List<String> r = both(() -> as(21, () -> exceptions.closePickShortage(e2, List.of("A-01-02", " A-01-03 ", "A-01-02"), "없음", v2)), () -> as(21, () -> stocktake.adjust(e2, req(1, 0, "FOUND", start - 2, def, null))));
         assertThat(r).filteredOn("OK"::equals).hasSize(1);
         assertThat(r).filteredOn("STOCK_EXCEPTION_STATE_CONFLICT"::equals).hasSize(1);
         assertThat(qty("NORMAL_QTY", ICH_STOCK)).isEqualTo("OK".equals(r.get(0)) ? start - 2 : start - 1);
@@ -322,7 +325,7 @@ class StocktakeTest {
         long e3 = pickShortage(9623, "DLV_PICK:9623:S19B0003");
         long v3 = exceptions.detail(e3).rowVer;
         allocate(9624);
-        List<String> n = both(() -> as(21, () -> exceptions.close(e3, Close.ADJUSTED, "없음", v3)), () -> shortage(9624, "DLV_PICK:9624:S19B0004"));
+        List<String> n = both(() -> as(21, () -> exceptions.closePickShortage(e3, List.of("A-01-02", " A-01-03 ", "A-01-02"), "없음", v3)), () -> shortage(9624, "DLV_PICK:9624:S19B0004"));
         assertThat(n.get(1)).isEqualTo("OK");
         assertThat(n.get(0)).isIn("OK", "ROW_VERSION_CONFLICT");
         assertThat(qty("NORMAL_QTY", ICH_STOCK)).isEqualTo(base - 2);
@@ -361,7 +364,7 @@ class StocktakeTest {
                                 + " \"noteCn\": \"파손 폐기\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.exception.stockExceptionStatusCd").value("ADJUSTED"));
         long pick = pickShortage(9631, "DLV_PICK:9631:S19C0001");
-        String body = "{\"handlingCn\": \"다시 찾아도 없음\", \"rowVer\": " + exceptions.detail(pick).rowVer + "}";
+        String body = "{\"locations\": [\"A-01-02\"], \"handlingCn\": \"다시 찾아도 없음\", \"rowVer\": " + exceptions.detail(pick).rowVer + "}";
         mvc.perform(bsn.with(post("/api/admin/stock-exceptions/" + pick + "/pick-shortage-close")).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
         mvc.perform(ich.with(post("/api/admin/stock-exceptions/" + pick + "/pick-shortage-close")).contentType(MediaType.APPLICATION_JSON).content(body))
