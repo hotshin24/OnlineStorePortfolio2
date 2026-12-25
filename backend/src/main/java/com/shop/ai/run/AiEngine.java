@@ -187,7 +187,7 @@ public class AiEngine implements DisposableBean {
                 return;
             }
             if (def.meeting()) {
-                meeting.run(runId, def, (AiSubject.Admin) subject, prompt, canceled::get);
+                meeting.run(runId, def, (AiSubject.Admin) subject, prompt, talk.state() instanceof tools.jackson.databind.JsonNode n && !n.isMissingNode() ? n : null, canceled::get);
                 return;
             }
             AiRunAllowance allowance = new AiRunAllowance(def.caps());

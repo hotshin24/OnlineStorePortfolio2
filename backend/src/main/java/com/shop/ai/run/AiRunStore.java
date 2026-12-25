@@ -221,10 +221,21 @@ class AiRunStore {
 
     /** 회의실의 부분에는 모델이 쓴 글이 없다 (회의글-1 A). 여기서 바꿔 저장하므로 카드, 보고서, 음성, 다음 회차, 다시 열기가 모두 서버의 글을 읽는다 */
     private AiAnswer meetingPart(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
-        if (AiCatalog.phrases(def.code()) != null) return read(def, given, result, rules);   // 고르기만 하는 도우미의 글은 이미 서버의 것이다
         Map<String, Goods> goods = goods(result.evidence().values().stream().filter(Outcome::ok).flatMap(o -> o.rows().stream()).map(r -> r.get("styleNo")).filter(java.util.Objects::nonNull).map(Object::toString).collect(java.util.stream.Collectors.toSet()));
+        if (AiCatalog.phrases(def.code()) != null) {   // 고르기만 하는 도우미의 글은 이미 서버의 것이다
+            AiAnswer p = read(def, given, result, rules);
+            return p == null ? null : p.withMeeting(new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, null, facts(def, result, goods), null));
+        }
         AiAnswer a = AiAnswerReader.readRows(result.answer(), result.evidence(), rules, MeetingWords.text(result.evidence().values(), no -> goods.getOrDefault(no, Goods.UNKNOWN)));
-        return com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, true);
+        AiAnswer done = com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, true);
+        return done == null ? null : done.withMeeting(new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, null, facts(def, result, goods), null));
+    }
+
+    /** 이 도우미가 읽은 상품의 값. 종합을 기다리지 않고 도우미가 끝난 때에 화면이 읽는다 */
+    private static List<AiAnswer.ProductFacts> facts(AiDefinition def, AiRunLoop.Result result, Map<String, Goods> goods) {
+        List<MeetingConflicts.Seen> seen = result.evidence().values().stream().filter(Outcome::ok).map(o -> MeetingConflicts.seen(def.name(), o)).toList();
+        List<String> nos = seen.stream().flatMap(s -> s.rows().stream()).map(r -> r.get("styleNo")).filter(java.util.Objects::nonNull).map(Object::toString).distinct().toList();
+        return MeetingFacts.of(nos, seen, 0, no -> goods.getOrDefault(no, Goods.UNKNOWN), null, null, java.util.Set.of());
     }
 
     /** 품번 → 상품 이름과 세는 말. 품번은 모두 이 사람이 조회한 결과에서 온 것이다 */
