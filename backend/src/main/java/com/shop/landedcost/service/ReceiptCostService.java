@@ -4,8 +4,10 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.importing.service.ExchangeRateService;
 import com.shop.landedcost.domain.ReceiptCostRow;
+import com.shop.landedcost.mapper.LandedCostMapper;
 import com.shop.landedcost.mapper.ReceiptCostMapper;
 import com.shop.landedcost.mapper.ReceiptCostRowMapper;
+import com.shop.warehouse.mapper.ReceiptMapper;
 import com.shop.warehouse.service.ReceiptOutcomeHandler.Line;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -20,7 +22,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 입고 원가 (WC-407 A). 도착 1번의 줄마다 1행이고, 검수가 모두 끝나면 임시에서 확정으로 바뀐다. 부가세는 원가에 넣지 않는다.
+ * 입고 원가 (WC-407 A). 도착 1번의 줄마다 1행이고, 검수가 모두 끝나고 꼭 와야 할 비용이 다 오면 임시에서 확정으로 바뀐다. 둘 가운데 늦은 쪽의 트랜잭션이 확정한다. 부가세는 원가에 넣지 않는다.
+ * 배로 온 물건은 운임이나 관세가 오지 않은 채 0원으로 확정되지 않는다 (WC-454, LandedCostMapper.findMissing).
  * 부대비는 확정할 때 도착한 만큼 나눠 넣는다({@link LandedCostAllocator}). 사급 자재는 임가공을 열기 전이라 0이다.
  */
 @Service
@@ -31,8 +34,12 @@ public class ReceiptCostService {
     private final ReceiptCostRowMapper rows;
     private final ExchangeRateService rates;
     private final LandedCostAllocator allocator;
+    private final LandedCostMapper landed;
+    private final ReceiptMapper receipts;
 
-    public ReceiptCostService(ReceiptCostMapper mapper, ReceiptCostRowMapper rows, ExchangeRateService rates, LandedCostAllocator allocator) {
+    public ReceiptCostService(ReceiptCostMapper mapper, ReceiptCostRowMapper rows, ExchangeRateService rates, LandedCostAllocator allocator, LandedCostMapper landed, ReceiptMapper receipts) {
+        this.landed = landed;
+        this.receipts = receipts;
         this.allocator = allocator;
         this.rates = rates;
         this.mapper = mapper;
@@ -100,9 +107,29 @@ public class ReceiptCostService {
     public void inspectionChanged(long rootReceiptId, Map<Long, Integer> remaining, LocalDateTime now) {
         for (Map.Entry<Long, Integer> e : remaining.entrySet()) {
             List<Long> ids = mapper.findLiveIds(rootReceiptId, e.getKey());
-            if (!ids.isEmpty()) for (ReceiptCostRow c : rows.lockReceiptCosts(ids)) set(c, e.getValue() == 0, now);
+            if (!ids.isEmpty()) for (ReceiptCostRow c : rows.lockReceiptCosts(ids)) set(c, e.getValue() == 0 && ("CONFIRMED".equals(c.costStatusCd) || complete(c)), now);
         }
     }
+
+    /** 통관을 끝내거나 청구를 받은 뒤: 검수가 이미 끝났고 이제 다 모인 원가를 확정한다. 검수와 겹치면 원가 행에서 줄을 서고, 뒤에 온 쪽이 확정한다 */
+    public void costsArrived(Long shipmentId, Long orderId, LocalDateTime now) {
+        List<Map<String, Object>> found = landed.findProvisional(shipmentId, orderId);
+        if (found.isEmpty()) return;
+        Map<Long, ReceiptCostRow> locked = new java.util.HashMap<>();
+        for (ReceiptCostRow c : rows.lockReceiptCosts(found.stream().map(m -> num(m, "RECEIPT_COST_ID")).toList())) locked.put(c.receiptCostId, c);
+        for (Map<String, Object> m : found) {
+            ReceiptCostRow c = locked.get(num(m, "RECEIPT_COST_ID"));
+            if ("PROVISIONAL".equals(c.costStatusCd) && inspected(num(m, "ROOT_ID"), c.inboundPlanId) && complete(c)) set(c, true, now);
+        }
+    }
+
+    private boolean complete(ReceiptCostRow c) { return c.cargoShipmentItemId == null || landed.findMissing(c.cargoShipmentItemId).isEmpty(); }
+
+    private boolean inspected(long rootReceiptId, long planId) {
+        return receipts.findProgress(rootReceiptId).stream().anyMatch(p -> num(p, "INBOUND_PLAN_ID") == planId && num(p, "RECEIVED_QTY") == num(p, "NORMAL_QTY") + num(p, "DEFECTIVE_QTY"));
+    }
+
+    private static long num(Map<String, Object> m, String k) { return ((Number) m.get(k)).longValue(); }
 
     private void set(ReceiptCostRow c, boolean confirmed, LocalDateTime now) {
         if (confirmed == "CONFIRMED".equals(c.costStatusCd)) return;

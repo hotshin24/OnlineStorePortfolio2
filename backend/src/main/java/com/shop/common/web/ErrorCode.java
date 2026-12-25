@@ -249,6 +249,13 @@ public enum ErrorCode {
     MEMBER_GRADE_CHANGED(HttpStatus.CONFLICT),             // 화면에서 본 뒤 등급이 먼저 바뀜, 수동 등급이 아님 (IM-675 A)
     ADMIN_EXPORT_TOO_LARGE(HttpStatus.BAD_REQUEST),        // 결제·환불·출고 엑셀이 10,000행을 넘음 (IM-650 A)
     ADMIN_QUERY_INVALID(HttpStatus.BAD_REQUEST),           // 검색 조건·기간·쪽 번호가 틀리거나 기간 상한(설정값 shop.admin.query.*)을 넘음 (IM-317 A·IM-318 A)
+    EXHIBITION_AUDIENCE_ONLY(HttpStatus.FORBIDDEN),        // 대상 회원 전용 기획전
+    EXHIBITION_TAG_DISCOUNT(HttpStatus.CONFLICT),          // 태그로 여는 기획전에 할인 정책 (태그로 가격을 다르게 하지 않는다)
+    CONSENT_TERMS_CHANGED(HttpStatus.CONFLICT),            // 화면이 보여 준 동의 글과 지금의 글이 다름
+    MEMBER_TAG_NOT_FOUND(HttpStatus.NOT_FOUND),            // 회원 태그 (C-401 A)
+    MEMBER_TAG_CODE_DUPLICATE(HttpStatus.CONFLICT),
+    MEMBER_TAG_ALREADY_ASSIGNED(HttpStatus.CONFLICT),
+    MEMBER_TAG_NOT_ASSIGNABLE(HttpStatus.CONFLICT),        // 조건으로만 붙는 태그, 멈춘 태그, 정상이 아닌 회원
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없는 회원번호 (IM-319 A)
     ACCESS_LOG_FAILED(HttpStatus.INTERNAL_SERVER_ERROR),  // 개인정보 접속 기록을 남기지 못해 조회를 실패로 돌림 (IM-320 A)
     // 배치 운영 (IM-429 A~IM-436 A, 배치 BT-57 A)
@@ -458,8 +465,12 @@ public enum ErrorCode {
     SUPPLIER_BANK_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND), // 협력사 지급 계좌가 없음 (4차, WC-428 C)
     SUPPLIER_BANK_ACCOUNT_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 계좌 값이 틀림. 정해 둔 시연용 번호가 아님
     SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT(HttpStatus.CONFLICT), // 지금 계좌 상태에서 할 수 없음. 지급에 적힌 계좌가 승인 상태가 아님
+    SUPPLIER_ACCOUNT_PROOF_MISMATCH(HttpStatus.CONFLICT),  // 계좌나 지급이 승인한 때와 다르거나 승인 기록이 없음 (4차, WC-457 A)
+    PROOF_KEY_MISSING(HttpStatus.SERVICE_UNAVAILABLE),     // 확인 값의 비밀키가 서버에 없음
     SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL(HttpStatus.CONFLICT), // 등록, 확인, 승인은 서로 다른 세 사람
     SUPPLIER_BANK_ACCOUNT_NUMBER_MISMATCH(HttpStatus.CONFLICT), // 불러 준 번호가 등록한 번호와 다름. triesLeft에 남은 횟수
+    INSPECTION_DECISION_CONFLICT(HttpStatus.CONFLICT),     // 검수 대금 판단: 남은 수량을 넘거나, 이미 담긴 지급의 근거를 없앰 (WC-440 A)
+    PAYABLE_EVIDENCE_TAMPERED(HttpStatus.CONFLICT),        // 보관한 은행 증빙이 받을 때의 지문과 다름. 열지 않는다 (WC-452 A)
     SUPPLIER_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),      // 협력사 지급 건이 없음 (4차 대금)
     SUPPLIER_PAYMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),// 지급 값이 틀림
     SUPPLIER_PAYMENT_STATE_CONFLICT(HttpStatus.CONFLICT),  // 지금 지급 상태에서 할 수 없음
@@ -476,6 +487,9 @@ public enum ErrorCode {
     CARGO_CUSTOMS_MISMATCH(HttpStatus.CONFLICT),           // 상품별 관세 합계가 신고필증과 다름 (응답에 차이)
     LANDED_COST_CHARGE_NOT_FOUND(HttpStatus.NOT_FOUND),    // 부대비 청구가 없음
     LANDED_COST_CHARGE_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 부대비 청구 입력이 틀림
+    CARGO_LOSS_CLAIM_NOT_FOUND(HttpStatus.NOT_FOUND),      // 운송 손실 청구가 없음 (4차, WC-453 A)
+    CARGO_LOSS_CLAIM_INPUT_INVALID(HttpStatus.BAD_REQUEST),
+    CARGO_LOSS_CLAIM_STATE_CONFLICT(HttpStatus.CONFLICT),  // 지금 상태에서 할 수 없음, 자기 승인
     LANDED_COST_CHARGE_STATE_CONFLICT(HttpStatus.CONFLICT), // 이미 나눴거나 취소한 청구
     LANDED_COST_CHARGE_DUPLICATE(HttpStatus.CONFLICT),     // 같은 업체·종류·증빙을 두 번 넣음
     DICTIONARY_NOT_FOUND(HttpStatus.NOT_FOUND),            // 검색 사전, 금칙어 (IM-1421 A)

@@ -80,6 +80,12 @@ abstract class PayableTestSupport {
     }
 
     @Autowired com.shop.payable.service.PayableCheckRules checkRules;
+    @Autowired com.shop.payable.service.AccountProofCheckRules daily;
+    @Autowired com.shop.payable.service.AccountProof proof;
+    @Autowired com.shop.payable.mapper.SupplierBankAccountMapper accountRows;
+    @Autowired com.shop.common.crypto.FieldCipher cipher;
+    @Autowired com.shop.common.crypto.Hasher hasher;
+    @Autowired org.springframework.transaction.PlatformTransactionManager tm;
     @Autowired JdbcTemplate jdbc;
     @Autowired SupplierService suppliers;
     @Autowired PurchaseOrderService orders;
@@ -92,7 +98,7 @@ abstract class PayableTestSupport {
     @Autowired tools.jackson.databind.json.JsonMapper json;
 
     static final String[][] KEYS = {{"PURCHASE_LEDGER_ID", "SCM_PURCHASE_LEDGER"}, {"SUPPLIER_PAYMENT_ID", "SCM_SUPPLIER_PAYMENT"}, {"SUPPLIER_BANK_ACCOUNT_ID", "SCM_SUPPLIER_BANK_ACCOUNT"}, {"DISPOSAL_WORK_LINE_ID", "SCM_DISPOSAL_WORK_LINE"}, {"DISPOSAL_WORK_ID", "SCM_DISPOSAL_WORK"}, {"VENDOR_RETURN_ID", "SCM_VENDOR_RETURN"}, {"RECEIPT_COST_ID", "SCM_RECEIPT_COST"},
-            {"LANDED_COST_CHARGE_ID", "SCM_LANDED_COST_CHARGE"},
+            {"CARGO_LOSS_CLAIM_ID", "SCM_CARGO_LOSS_CLAIM"}, {"LANDED_COST_CHARGE_ID", "SCM_LANDED_COST_CHARGE"},
             {"CARGO_SHIPMENT_ITEM_ID", "SCM_CARGO_SHIPMENT_ITEM"}, {"CARGO_SHIPMENT_ID", "SCM_CARGO_SHIPMENT"}, {"EXCHANGE_RATE_ID", "SCM_EXCHANGE_RATE"},
             {"DELIVERY_RECEIPT_ID", "SCM_DELIVERY_RECEIPT"}, {"RECEIPT_INSPECTION_LINE_ID", "SCM_RECEIPT_INSPECTION_LINE"}, {"RECEIPT_INSPECTION_ID", "SCM_RECEIPT_INSPECTION"},
             {"STOCK_LEDGER_ID", "INV_STOCK_LEDGER"}, {"RECEIPT_LINE_ID", "SCM_RECEIPT_LINE"}, {"RECEIPT_ID", "SCM_RECEIPT"}, {"STOCK_LOT_ID", "SCM_STOCK_LOT"},
@@ -103,8 +109,12 @@ abstract class PayableTestSupport {
     List<Map<String, Object>> stocks;
     String styleNo;
 
+    /** 승인한 계좌를 DB에서 일부러 바꾸는 시험인가 */
+    boolean tampers() { return false; }
+
     @BeforeEach
     void save() {
+        com.shop.payable.service.AccountProofTestData.seal(jdbc, accountRows, proof, cipher, hasher, tm);
         for (int i = 0; i < KEYS.length; i++) max[i] = jdbc.queryForObject("SELECT COALESCE(MAX(" + KEYS[i][0] + "), 0) FROM " + KEYS[i][1], Long.class);
         stocks = jdbc.queryForList("SELECT * FROM INV_STOCK");
         styleNo = jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = 1", String.class);
@@ -115,6 +125,7 @@ abstract class PayableTestSupport {
         // 시험이 만든 자료가 매일 검증의 약속을 모두 지키는지 지우기 전에 본다
         Map<String, List<String>> broken = new java.util.LinkedHashMap<>();
         for (String r : checkRules.rules()) { List<String> x = checkRules.sample(r, 10); if (!x.isEmpty()) broken.put(r, x); }
+        if (!tampers()) for (String r : daily.rules()) { List<String> x = daily.sample(r, 10); if (!x.isEmpty()) broken.put(r, x); }
         // 자기 자신을 가리키는 표가 있어 뒤 번호부터 지운다
         for (int i = 0; i < KEYS.length; i++) jdbc.update("DELETE FROM " + KEYS[i][1] + " WHERE " + KEYS[i][0] + " > ? ORDER BY " + KEYS[i][0] + " DESC", max[i]);
         for (Map<String, Object> s : stocks)
@@ -127,11 +138,15 @@ abstract class PayableTestSupport {
 
     long supplier(String size) {
         String cd = "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
-        long id = as(BUYER, () -> suppliers.create(BUYER, null, new NewVendor(cd, "한빛어패럴 " + cd, null, null, null, null), new Terms(true, false, false, true, "KR", "RECEIPT_BASED", 30, "FOB", "한빛나", null, size,
-                LocalDate.of(2026, 11, 1), null, 30, 50, 100, null, null, null), List.of(new Contact("한빛담당", "영업", "01012345678", "a@example.com"))));
+        long id = as(BUYER, () -> suppliers.create(BUYER, null, new NewVendor(cd, "한빛어패럴 " + cd, null, null, null, null), terms(size), List.of(new Contact("한빛담당", "영업", "01012345678", "a@example.com"))));
         as(BUYER, () -> { suppliers.changeTradeStatus(id, sver(id), "ACTIVE", "검토를 마침", null); return null; });
         account(id, null, "KRW", "00000000101234");
         return id;
+    }
+
+    static Terms terms(String size) {
+        return new Terms(true, false, false, true, "KR", "RECEIPT_BASED", 30, "FOB", "한빛나", null, size,
+                LocalDate.of(2026, 11, 1), null, 30, 50, 100, null, null, null);
     }
 
     /** 등록, 확인, 승인을 세 사람이 마친 계좌 */

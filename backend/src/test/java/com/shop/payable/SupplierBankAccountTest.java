@@ -5,6 +5,7 @@ import com.shop.common.web.ErrorCode;
 import com.shop.payable.service.SupplierBankAccountService.VerifyForm;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -19,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 협력사 지급 계좌 (WC-428 C, 확정판 8장의 A-2~A-8, A-10 일부, A-11) */
 class SupplierBankAccountTest extends PayableTestSupport {
 
+    @Autowired com.shop.payable.service.SupplierBankAccountPurgeBatchService purgeBatch;
+
     static final String A = "00000000101234", B = "00000000202345";
 
     @Test
@@ -32,6 +35,9 @@ class SupplierBankAccountTest extends PayableTestSupport {
         as(BUYER, () -> accounts.verify(BUYER, a, aver(a), heard("0000-0000-2023-45"), null));   // 끊어 불러도 같은 번호
         code(BUYER, () -> { accounts.approve(BUYER, a, aver(a)); return null; }, ErrorCode.SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL);
         code(CLERK, () -> { accounts.approve(CLERK, a, aver(a)); return null; }, ErrorCode.SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL);
+        jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET MASKED_ACCOUNT_NO = '**********1234' WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", a);
+        code(BOSS, () -> { accounts.approve(BOSS, a, aver(a)); return null; }, ErrorCode.SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT);   // 승인 전에 보이는 끝자리만 바뀜
+        jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET MASKED_ACCOUNT_NO = '**********2345' WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", a);
         as(BOSS, () -> { accounts.approve(BOSS, a, aver(a)); return null; });
         assertThat(as(BOSS, () -> accounts.detail(a))).containsEntry("maskedAccountNo", "**********2345").containsEntry("supplierBankAccountStatusCd", "APPROVED");
         assertThat(jdbc.queryForObject("SELECT CONCAT_WS(' ', CHANGE_REASON_CN, VERIFICATION_RESULT_CN, MASKED_ACCOUNT_NO, MASKED_VERIFICATION_CONTACT_NO) FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", String.class, a)).doesNotContain(B);
@@ -50,14 +56,17 @@ class SupplierBankAccountTest extends PayableTestSupport {
     }
 
     @Test
-    @DisplayName("저장된 담당자는 계좌 변경 요청 30일 전부터 그대로일 때만 쓸 수 있다")
+    @DisplayName("저장된 담당자는 연락처가 계좌 변경 요청 30일 전부터 그대로일 때만 쓸 수 있다. 다른 정보를 고친 것은 세지 않는다")
     void contactHold() {
         long sp = supplier("SME");
         long a = as(CLERK, () -> accounts.register(CLERK, accountForm(sp, null, "KRW", B)));
         VerifyForm f = new VerifyForm(B, "PHONE", "SUPPLIER_CONTACT", 0, null, null, "담당자와 통화함");
-        jdbc.update("UPDATE SCM_SUPPLIER SET CREATED_AT = ?, UPDATED_AT = ? WHERE EXTERNAL_VENDOR_ID = ?", NOW.minusDays(90), NOW.minusDays(30), sp);
+        code(BUYER, () -> accounts.verify(BUYER, a, aver(a), f, null), ErrorCode.SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT);   // 방금 등록한 협력사
+        jdbc.update("UPDATE SCM_SUPPLIER SET CREATED_AT = ? WHERE EXTERNAL_VENDOR_ID = ?", NOW.minusDays(90), sp);
+        as(BUYER, () -> { suppliers.edit(sp, sver(sp), terms("SME"), null, null, java.util.List.of(new com.shop.sourcing.service.SupplierService.Contact("새담당", "영업", "01012345678", "b@example.com"))); return null; });
         code(BUYER, () -> accounts.verify(BUYER, a, aver(a), f, null), ErrorCode.SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT);
-        jdbc.update("UPDATE SCM_SUPPLIER SET UPDATED_AT = ? WHERE EXTERNAL_VENDOR_ID = ?", NOW.minusDays(31), sp);
+        jdbc.update("UPDATE SYS_DATA_CHANGE_LOG SET LOGGED_AT = ? WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER' AND TARGET_ROW_ID = ?", NOW.minusDays(31), sp);
+        as(BUYER, () -> { suppliers.edit(sp, sver(sp), terms("SME"), "A", NOW.toLocalDate(), null); return null; });   // 연락처가 아닌 것을 고쳐도 다시 기다리지 않는다
         assertThat(as(BUYER, () -> accounts.verify(BUYER, a, aver(a), f, null)).matched()).isTrue();
         assertThat(as(BUYER, () -> accounts.detail(a)).get("maskedVerificationContactNo")).isEqualTo("*******5678");
     }
@@ -148,8 +157,10 @@ class SupplierBankAccountTest extends PayableTestSupport {
         long a = num(accounts.list(s1, "APPROVED").getFirst(), "supplierBankAccountId"), b = num(accounts.list(s2, "APPROVED").getFirst(), "supplierBankAccountId");
         String p = agreed(s1);
         jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT x JOIN SCM_SUPPLIER_BANK_ACCOUNT y ON y.SUPPLIER_BANK_ACCOUNT_ID = ? SET x.ACCOUNT_NUMBER_ENC = y.ACCOUNT_NUMBER_ENC, x.ACCOUNT_NUMBER_HASH = y.ACCOUNT_NUMBER_HASH WHERE x.SUPPLIER_BANK_ACCOUNT_ID = ?", b, a);
-        code(CLERK, () -> { payments.request(CLERK, p, ver(p), a); return null; }, ErrorCode.SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT);
+        code(CLERK, () -> { payments.request(CLERK, p, ver(p), a); return null; }, ErrorCode.SUPPLIER_ACCOUNT_PROOF_MISMATCH);
         assertThat(accounts.list(s1, null).getFirst().get("sharedYn")).as("같은 번호를 쓰는 다른 협력사가 있음을 알림").isEqualTo("Y");
+        assertThat(daily.sample("ACCOUNT_PROOF", 10)).as("매일 확인도 찾는다").containsExactly("SCM_SUPPLIER_BANK_ACCOUNT:" + a);
+        as(OTHER, () -> { accounts.suspend(a, aver(a), "암호문이 바뀜"); return null; });
     }
 
     @Test
@@ -166,7 +177,13 @@ class SupplierBankAccountTest extends PayableTestSupport {
         jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET PII_RETENTION_END_DT = ? WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", NOW.toLocalDate(), a);
         assertThat(as(BOSS, () -> accounts.purge(a))).as("요청된 지급이 있음").isFalse();
         as(CLERK, () -> { payments.cancel(p, ver(p), "계좌를 끝냄"); return null; });
-        assertThat(as(BOSS, () -> accounts.purge(a))).isTrue();
+        long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
+        try {
+            purgeBatch.purge();   // 매일 04:15의 작업
+            assertThat(jdbc.queryForList("SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", String.class, run)).containsExactly("SUCCEEDED");
+        } finally {
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", run);
+        }
         assertThat(as(BOSS, () -> accounts.purge(a))).isFalse();
         var d = as(BOSS, () -> accounts.detail(a));
         assertThat(d.get("maskedAccountNo")).isNull();

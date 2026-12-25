@@ -104,6 +104,16 @@ public class AdminExhibitionController {
         return detail(p, id);
     }
 
+    public record TargetsBody(List<com.shop.display.audience.AudienceService.TargetInput> targets, Integer rowVersion) {}
+
+    /** 누구에게 보일지. 빈 목록이면 모두에게 */
+    @PutMapping("/{id}/targets")
+    @AdminPermission(menu = "PRM_EXHIBITION", action = "WRITE")
+    public Map<String, Object> targets(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody TargetsBody b) {
+        service.targets(id, b.targets(), b.rowVersion(), p.adminUserId());
+        return detail(p, id);
+    }
+
     @DeleteMapping("/{id}")
     @AdminPermission(menu = "PRM_EXHIBITION", action = "WRITE")
     @ResponseStatus(HttpStatus.NO_CONTENT)

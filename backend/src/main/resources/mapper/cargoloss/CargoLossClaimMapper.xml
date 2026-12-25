@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.cargoloss.CargoLossClaimMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="cargoLossClaimId">
+        INSERT INTO SCM_CARGO_LOSS_CLAIM (CARGO_LOSS_CLAIM_NO, CARGO_SHIPMENT_ID, LOSS_CLAIM_TYPE_CD, COUNTERPARTY_VENDOR_ID, LOSS_ITEM_JSON, LOSS_CONFIRMED_DT, CURRENCY_CD, CLAIM_FOREIGN_AMT, CLAIM_EXCHANGE_RATE_VAL, CLAIM_KRW_AMT, ACCEPTED_FOREIGN_AMT, LOSS_CLAIM_STATUS_CD, CLAIM_DUE_DT, CLAIM_DUE_BASIS_CN, SUBMITTED_DT, COUNTERPARTY_CLAIM_NO, DECIDED_DT, DECISION_REASON_CN, EVIDENCE_JSON, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CLOSED_AT, CLOSE_REASON_CN, RESPONSIBLE_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{cargoLossClaimNo}, #{cargoShipmentId}, #{lossClaimTypeCd}, #{counterpartyVendorId}, #{lossItemJson}, #{lossConfirmedDt}, #{currencyCd}, #{claimForeignAmt}, #{claimExchangeRateVal}, #{claimKrwAmt}, #{acceptedForeignAmt}, #{lossClaimStatusCd}, #{claimDueDt}, #{claimDueBasisCn}, #{submittedDt}, #{counterpartyClaimNo}, #{decidedDt}, #{decisionReasonCn}, #{evidenceJson}, #{requestedByAdminUserId}, #{requestedAt}, #{approvedByAdminUserId}, #{approvedAt}, #{closedAt}, #{closeReasonCn}, #{responsibleAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <select id="lock" resultType="com.shop.cargoloss.CargoLossClaimRow">SELECT CARGO_LOSS_CLAIM_ID, CARGO_LOSS_CLAIM_NO, CARGO_SHIPMENT_ID, LOSS_CLAIM_TYPE_CD, COUNTERPARTY_VENDOR_ID, LOSS_ITEM_JSON, LOSS_CONFIRMED_DT, CURRENCY_CD, CLAIM_FOREIGN_AMT, CLAIM_EXCHANGE_RATE_VAL, CLAIM_KRW_AMT, ACCEPTED_FOREIGN_AMT, LOSS_CLAIM_STATUS_CD, CLAIM_DUE_DT, CLAIM_DUE_BASIS_CN, SUBMITTED_DT, COUNTERPARTY_CLAIM_NO, DECIDED_DT, DECISION_REASON_CN, EVIDENCE_JSON, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CLOSED_AT, CLOSE_REASON_CN, RESPONSIBLE_ADMIN_USER_ID, ROW_VER FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_NO = #{no} FOR UPDATE</select>
+    <update id="update">
+        UPDATE SCM_CARGO_LOSS_CLAIM SET COUNTERPARTY_VENDOR_ID = #{counterpartyVendorId}, LOSS_ITEM_JSON = #{lossItemJson}, LOSS_CONFIRMED_DT = #{lossConfirmedDt}, CURRENCY_CD = #{currencyCd}, CLAIM_FOREIGN_AMT = #{claimForeignAmt}, CLAIM_EXCHANGE_RATE_VAL = #{claimExchangeRateVal}, CLAIM_KRW_AMT = #{claimKrwAmt}, ACCEPTED_FOREIGN_AMT = #{acceptedForeignAmt}, LOSS_CLAIM_STATUS_CD = #{lossClaimStatusCd}, CLAIM_DUE_DT = #{claimDueDt}, CLAIM_DUE_BASIS_CN = #{claimDueBasisCn}, SUBMITTED_DT = #{submittedDt}, COUNTERPARTY_CLAIM_NO = #{counterpartyClaimNo}, DECIDED_DT = #{decidedDt}, DECISION_REASON_CN = #{decisionReasonCn}, EVIDENCE_JSON = #{evidenceJson}, REQUESTED_BY_ADMIN_USER_ID = #{requestedByAdminUserId}, REQUESTED_AT = #{requestedAt}, APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt}, CLOSED_AT = #{closedAt}, CLOSE_REASON_CN = #{closeReasonCn}, RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}, ROW_VER = ROW_VER + 1
+         WHERE CARGO_LOSS_CLAIM_ID = #{cargoLossClaimId} AND ROW_VER = #{rowVer}
+    </update>
+    <select id="findShipmentId" resultType="long">SELECT CARGO_SHIPMENT_ID FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_NO = #{no}</select>
+    <select id="findLastNo" resultType="string">SELECT MAX(CARGO_LOSS_CLAIM_NO) FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_NO LIKE CONCAT(#{prefix}, '%')</select>
+    <select id="findLiveClaimNo" resultType="string">
+        SELECT MIN(c.CARGO_LOSS_CLAIM_NO) FROM SCM_CARGO_LOSS_CLAIM c JOIN JSON_TABLE(c.LOSS_ITEM_JSON, '$[*]' COLUMNS (IT BIGINT PATH '$.cargoShipmentItemId')) j
+         WHERE c.CARGO_SHIPMENT_ID = #{shipmentId} AND c.LOSS_CLAIM_TYPE_CD = #{typeCd} AND c.LOSS_CLAIM_STATUS_CD NOT IN ('CANCELED', 'CLOSED_SHORT') AND j.IT = #{itemId} AND c.CARGO_LOSS_CLAIM_ID &lt;&gt; #{exceptId}
+    </select>
+    <select id="findCounterparties" resultType="map">
+        SELECT EXTERNAL_VENDOR_ID, VENDOR_NM, VENDOR_TYPE_CD FROM SYS_EXTERNAL_VENDOR WHERE VENDOR_TYPE_CD IN ('CARGO_INSURER', 'CUSTOMS_BROKER', 'FORWARDER') AND USE_YN = 'Y' AND DELETED_AT IS NULL ORDER BY VENDOR_TYPE_CD, VENDOR_NM
+    </select>
+    <select id="findResponsibles" resultType="map">SELECT ADMIN_USER_ID, ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY ADMIN_NM, ADMIN_USER_ID</select>
+    <select id="canBeResponsible" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = #{adminUserId} AND u.ADMIN_USER_STATUS_CD = 'ACTIVE')
+    </select>
+    <sql id="from">
+        FROM SCM_CARGO_LOSS_CLAIM c JOIN SCM_CARGO_SHIPMENT s ON s.CARGO_SHIPMENT_ID = c.CARGO_SHIPMENT_ID JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = c.COUNTERPARTY_VENDOR_ID
+          JOIN SYS_ADMIN_USER r ON r.ADMIN_USER_ID = c.RESPONSIBLE_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER q ON q.ADMIN_USER_ID = c.REQUESTED_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = c.APPROVED_BY_ADMIN_USER_ID
+        <where>
+            <if test="no != null">c.CARGO_LOSS_CLAIM_NO = #{no}</if>
+            <if test="status != null">AND c.LOSS_CLAIM_STATUS_CD = #{status}</if>
+            <if test="type != null">AND c.LOSS_CLAIM_TYPE_CD = #{type}</if>
+            <if test="shipmentId != null">AND c.CARGO_SHIPMENT_ID = #{shipmentId}</if>
+            <if test="dueUntil != null">AND c.LOSS_CLAIM_STATUS_CD = 'DRAFT' AND c.CLAIM_DUE_DT &lt;= #{dueUntil}</if>
+        </where>
+    </sql>
+    <select id="count" resultType="long">SELECT COUNT(*) <include refid="from"/></select>
+    <select id="find" resultType="map">
+        SELECT c.CARGO_LOSS_CLAIM_ID, c.CARGO_LOSS_CLAIM_NO, c.CARGO_SHIPMENT_ID, s.BILL_OF_LADING_NO, c.LOSS_CLAIM_TYPE_CD, c.COUNTERPARTY_VENDOR_ID, v.VENDOR_NM AS COUNTERPARTY_VENDOR_NM, c.LOSS_ITEM_JSON, c.LOSS_CONFIRMED_DT, c.CURRENCY_CD,
+               c.CLAIM_FOREIGN_AMT, c.CLAIM_EXCHANGE_RATE_VAL, c.CLAIM_KRW_AMT, c.ACCEPTED_FOREIGN_AMT, c.RECEIVED_FOREIGN_AMT, c.RECEIVED_KRW_AMT, c.LOSS_CLAIM_STATUS_CD, c.CLAIM_DUE_DT, c.CLAIM_DUE_BASIS_CN, c.SUBMITTED_DT, c.COUNTERPARTY_CLAIM_NO,
+               c.DECIDED_DT, c.DECISION_REASON_CN, c.EVIDENCE_JSON, c.REQUESTED_BY_ADMIN_USER_ID, q.ADMIN_NM AS REQUESTED_BY_ADMIN_NM, c.REQUESTED_AT, a.ADMIN_NM AS APPROVED_BY_ADMIN_NM, c.APPROVED_AT, c.CLOSED_AT, c.CLOSE_REASON_CN,
+               c.RESPONSIBLE_ADMIN_USER_ID, r.ADMIN_NM AS RESPONSIBLE_ADMIN_NM, c.ROW_VER, c.CREATED_AT
+        <include refid="from"/> ORDER BY c.CLAIM_DUE_DT, c.CARGO_LOSS_CLAIM_ID LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>
