@@ -23,13 +23,12 @@ export const TEXT = {
   note: "전문 에이전트가 자료를 나누어 조회하고 하나의 보고서로 정리합니다. 조회만 하며 승인이나 재실행은 하지 않습니다.",
   agents: "전문 에이전트",
   assigning: "업무를 배정하고 있습니다",
-  progress: (total: number, done: number, unread: number, unknown: number, over: boolean, skipped: number, merging: boolean) =>
-    `${total}개 중 ${done}개 완료${unread ? ` · 확인하지 못함 ${unread}개` : ""}${unknown ? ` · ${over ? "조회 여부 알 수 없음" : "조회 확인 중"} ${unknown}개` : ""}${skipped ? ` · 참여하지 않음 ${skipped}개` : ""}${merging ? " · 결과를 종합하고 있습니다" : ""}`,
+  /** others: 다 읽고 끝난 것이 아닌 에이전트마다의 말. 실패를 "완료"에 넣지 않는다 (HX-32) */
+  progress: (total: number, done: number, others: string[], skipped: number, merging: boolean) =>
+    `${total}개 중 ${done}개 완료${[...new Set(others)].map((x) => ` · ${x} ${others.filter((o) => o === x).length}개`).join("")}${skipped ? ` · 참여하지 않음 ${skipped}개` : ""}${merging ? " · 결과를 종합하고 있습니다" : ""}`,
   status: { ACCEPTED: "대기", RUNNING: "분석 중", SUCCEEDED: "분석 완료", PARTIALLY_SUCCEEDED: "일부 분석 완료", FAILED: "조회 실패", CANCELED: "취소", NOT_PERMITTED: "권한 없음", NOT_AVAILABLE: "사용할 수 없음" } as Record<string, string>,
   steps: ["업무 배정", "병렬 분석", "교차 분석", "완료"],
-  /** 자료를 읽은 것으로 확인되지 않은 에이전트 (HX-32). no: 부르지 않았거나 모두 실패, unknown: 지금 오는 값으로는 모름. 0건은 읽은 것이다 */
-  notRead: (read: "yes" | "no" | "unknown", over: boolean) => (read === "no" ? "확인하지 못함" : over ? "조회 여부 알 수 없음" : "조회 확인 중"),
-  notReadNote: { no: "자료를 조회하지 않았거나 조회에 실패해 답을 보이지 않습니다.", unknown: "조회한 기록을 확인할 수 없어 답을 보이지 않습니다. 조회에 실패했다는 뜻은 아닙니다." },
+  empty: "조회 결과 0건", partial: "일부 자료만 조회",
   target: "분석 대상",
   assign: "업무 배정",
   merge: "종합",
