@@ -211,7 +211,7 @@ class CouponScenarioTest extends PickupShop {
 
     @Test
     @Order(6)
-    @DisplayName("쿠폰을 쓴 3벌 주문의 1벌을 택배로 회수: 회수가 끝나도 돈과 쿠폰은 그대로, 반품 확인 뒤 낸 값의 1/3(35,666원)만 환불하고 쿠폰은 쓴 그대로다")
+    @DisplayName("쿠폰을 쓴 3벌 주문의 1벌을 택배로 회수: 회수가 끝나도 돈과 쿠폰은 그대로, 반품 확인 뒤 낸 값의 1/3(35,666원)에서 반품 배송비를 뺀 32,666원만 환불하고 쿠폰은 쓴 그대로다")
     void couponOrderPickup() {
         clock.set(day(26, 13, 0));
         Member m = join();
@@ -232,7 +232,7 @@ class CouponScenarioTest extends PickupShop {
         untouched(o, c);
         couponIs(coupon, "USED", o);
         assertThat(confirmReturn(p, o, c, 1, 0).get("waivedDeliveryFeeDeductedAmt").asLong()).as("남은 71,334원은 기준 위").isZero();
-        settled(m, o, c, p, 1, 35_666);
+        settled(m, o, c, p, 1, 32_666);   // 35,666원에서 택배 회수의 반품 배송비 3,000원을 뺌 (CL-217 A)
         couponIs(coupon, "USED", o);
         finish(m, o);
     }
@@ -344,8 +344,12 @@ class CouponScenarioTest extends PickupShop {
 
     void giveBack(Placed o, int qty, LocalDateTime at) {
         clock.set(at);
-        admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", Map.of("qty", qty, "normalQty", qty, "defectiveQty", 0, "receiptChannelCd", "PHONE",
-                "receivedAt", at.minusHours(1).toString(), "arrivedDt", at.toLocalDate().toString(), "memo", "단순 변심", "rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId())), 200);
+        // 고객이 직접 부친 반품이라 반품 배송비는 빼지 않는다. 화면처럼 환불 예정액을 먼저 보고 그 금액을 확인으로 보낸다 (STB-111)
+        String url = "/order-items/" + o.itemId() + "/withdrawal-returns";
+        Map<String, Object> body = new java.util.HashMap<>(Map.of("qty", qty, "normalQty", qty, "defectiveQty", 0, "receiptChannelCd", "PHONE",
+                "receivedAt", at.minusHours(1).toString(), "arrivedDt", at.toLocalDate().toString(), "memo", "단순 변심", "rowVersion", count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId())));
+        body.put("expectedRefundAmt", admin(WAREHOUSE, "POST", url + "/preview", body, 200).get("refundAmt").asLong());
+        admin(WAREHOUSE, "POST", url, body, 200);
         expectedNormal += qty;
         stockIs(0, 0);
     }

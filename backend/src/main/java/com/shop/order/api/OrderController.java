@@ -71,6 +71,13 @@ public class OrderController {
         return query.detail(Long.parseLong(jwt.getSubject()), orderNo);
     }
 
+    /** 송장 하나의 추적 기록, 최신부터. 출고 송장과 반품 회수 송장을 같은 주소로 읽는다 */
+    @GetMapping("/{orderNo}/waybills/{trackingNo}/events")
+    public com.shop.delivery.service.CustomerShipmentQuery.EventPage waybillEvents(@AuthenticationPrincipal Jwt jwt, @PathVariable String orderNo, @PathVariable String trackingNo,
+                                                                                   @RequestParam(defaultValue = "10") int size, @RequestParam(required = false) Long cursor) {
+        return query.waybillEvents(Long.parseLong(jwt.getSubject()), orderNo, trackingNo, size, cursor);
+    }
+
     /**
      * 고객 출고 전 주문 전체 취소 (주문 OC-370 A, 구현 IM-388 A). 본문 없음, 응답은 취소된 주문 상세(200).
      * 이미 고객 취소로 끝난 주문이면 그대로 200, 창고 작업이 시작됐거나 결제 전이면 409 ORDER_NOT_CANCELABLE.

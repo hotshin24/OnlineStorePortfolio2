@@ -47,6 +47,7 @@ public class CompensationService {
     /** 이력에서 읽은 것 @param max 가장 크게 청구했던 금액. 청구한 적이 없으면 0 @param claimants 청구하거나 청구액을 고친 관리자 */
     record Claimed(long max, Set<Long> claimants) {}
 
+    static final String REPAYMENT = "COMPENSATION_REPAYMENT_APPROVED";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Set<String> METHODS = Set.of("BANK_TRANSFER", "FREIGHT_OFFSET", "MIXED");
 
@@ -193,6 +194,55 @@ public class CompensationService {
         a.accidentCloseReasonCd = reasonCd;
         a.nextFollowupAt = null;
         return accidents.move(k, State.CLOSED, reasonCd, reasonDesc.strip());
+    }
+
+    // ---------------------------------------------------------------- 배상을 받은 뒤 되찾은 상품 (DC-280 A)
+
+    /** @param condition 창고에서 검수한 상품 상태 @param evidence 증빙 번호 (검수 기록, 택배사 반환 요청서 등) */
+    public record Repayment(java.time.LocalDate foundOn, String condition, long repayAmt, String evidence) {}
+
+    /**
+     * 돌려줄 배상금을 승인해 남긴다. 실제로 돈을 보내는 일은 4차 정산이 한다.
+     * 사고의 상태와 받은 금액, 이미 끝난 고객 환불은 바꾸지 않는다. 사고 행을 잠그므로 같은 요청이 두 번 와도 한 줄만 남는다.
+     */
+    @Transactional
+    public Result approveRepayment(AccidentKind kind, long id, Repayment in, Approval approval, long rowVersion) {
+        Locked k = accidents.locked(kind, id, rowVersion);
+        AccidentRow a = k.row();
+        stop(repayBlocked(a));
+        text(in.condition(), "검수한 상품 상태");
+        text(in.evidence(), "증빙 번호");
+        if (in.condition().strip().length() > 60 || in.evidence().strip().length() > 60 || approval != null && approval.reason() != null && approval.reason().strip().length() > 100)
+            throw invalid("상품 상태와 증빙 번호는 60자, 승인하는 까닭은 100자까지입니다.");
+        if (in.foundOn() == null || in.foundOn().isAfter(k.now().toLocalDate()) || in.foundOn().isBefore(a.compensationReceivedAt.toLocalDate()))
+            throw invalid("되찾은 날은 배상을 받은 날부터 오늘까지입니다.");
+        long received = or0(a.compensationReceivedAmt), before = 0;
+        for (JsonNode j : records(kind, id, REPAYMENT)) {
+            if (j.get("evidence").asString().equals(in.evidence().strip())) {
+                if (j.get("repay").asLong() == in.repayAmt() && j.get("foundOn").asString().equals(in.foundOn().toString())) return new Result(id, a.accidentStatusCd, a.rowVer);
+                throw conflict("이 증빙 번호로 이미 " + won(j.get("repay").asLong()) + "을 돌려주기로 승인했습니다.");
+            }
+            before += j.get("repay").asLong();
+        }
+        if (in.repayAmt() < 1 || in.repayAmt() > received - before)
+            throw invalid("돌려줄 금액은 1원부터 " + won(received - before) + "까지입니다. 받은 배상금은 " + won(received) + "입니다.");
+        Signed s = sign(approval, claimed(kind, id, a), "받은 배상금을 돌려주려면");
+        Map<String, Object> j = json("ACCIDENT_REPAYMENT/1", null);
+        j.put("foundOn", in.foundOn().toString());
+        j.put("condition", in.condition().strip());
+        j.put("received", received);
+        j.put("repay", in.repayAmt());
+        j.put("evidence", in.evidence().strip());
+        j.put("requestedBy", s.requestedBy);
+        j.put("approvedBy", s.approvedBy);
+        j.put("reason", s.reason);
+        record(k, a.accidentStatusCd, REPAYMENT, write(j));
+        return new Result(id, a.accidentStatusCd, a.rowVer);
+    }
+
+    static String repayBlocked(AccidentRow a) {
+        if (state(a) != State.CLOSED) return "배상을 받고 끝난 사고만 돌려줄 금액을 정합니다.";
+        return or0(a.compensationReceivedAmt) == 0 ? "받은 배상금이 없습니다." : null;
     }
 
     // ---------------------------------------------------------------- 지금 할 수 있는지 (조회의 actions와 같이 쓴다)

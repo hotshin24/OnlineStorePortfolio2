@@ -266,6 +266,8 @@ public enum ErrorCode {
     ADMIN_ROLE_IN_USE(HttpStatus.CONFLICT),                // 회수되지 않은 보유자가 있어 사용 중지할 수 없음 (AD-12 A)
     // 관리자 결제·환불 예외 처리 (구현 IM-495 A~IM-502 A)
     PAYMENT_EXCEPTION_NOT_OPEN(HttpStatus.CONFLICT),       // 예외 처리를 기다리는 결제·취소 행이 아니거나 그 처리를 받지 않는 상태
+    REFUND_AMOUNT_CHANGED(HttpStatus.CONFLICT),            // 화면에서 확인한 환불 예정액과 서버 계산이 다름, 속성 refundAmt (IM-979, IM-980)
+    MISSING_REFUND_NOT_ALLOWED(HttpStatus.CONFLICT),       // 못 받은 수량의 환불을 받을 수 없음: 남은 수량 없음, 상태가 다름, 재발송할 수 있는 수량인데 고객 요청 근거가 없음, 속성 maxQty·customerMaxQty (IM-979)
     PAYMENT_BALANCE_SHORT(HttpStatus.CONFLICT),            // 재전송할 취소 가능 잔액이 모자람 (PYC-166 A)
     PAYMENT_STATE_CHANGED(HttpStatus.CONFLICT),            // 화면에서 본 상태와 지금 상태가 다름
     PAYMENT_EVIDENCE_REQUIRED(HttpStatus.CONFLICT),        // 승인됐는지 모르는 결제를 PG 조회 결과 없이 정하거나 닫으려 함 (대기-27 A)
@@ -349,6 +351,8 @@ public enum ErrorCode {
     PICKUP_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 회수 상태에서 할 수 없음
     PICKUP_BOXES_REQUIRED(HttpStatus.CONFLICT),            // 택배사 답에 박스 구성이 없어 박스마다 담은 상품을 다시 받아야 함
     PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 정책값이 없어 아직 할 수 없는 처리
+    RETURN_REASON_FIXED(HttpStatus.CONFLICT),              // 이미 그 사유로 일부를 환불한 신청 상품의 확정 사유를 바꾸려 함 (대기-53)
+    RETURN_LOST_REFUNDED(HttpStatus.CONFLICT),             // 분실로 이미 환불한 수량이 있는 상품의 반품 확인. 속성 lostRefundedQty를 확인 표시로 다시 보내면 저장 (D23-40)
     PICKUP_RETRY_LIMIT(HttpStatus.CONFLICT),               // 회수 실패 뒤 다시 접수하는 횟수를 넘음. 까닭을 적으면 접수 (DC-267 A)
     PICKUP_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT),        // 회수할 수 없거나 확인되지 않은 지역 (DC-253 B)
     ACCIDENT_NOT_FOUND(HttpStatus.NOT_FOUND),              // 배송 사고나 그 운송장이 없음 (2차 배송)
