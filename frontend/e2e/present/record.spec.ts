@@ -13,6 +13,7 @@ const OUT = process.env.PRESENT_OUT ?? "present-out";
 const A = { email: "demo@monowave.test", password: "Demo1234!" };
 const REASON = () => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "ORDER_DELIVERY", desc: "" }));
 const SIZE = { PC: { width: 1280, height: 800 }, 모바일: { width: 390, height: 844 } };
+const TODAY = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });   // 2026-12-27
 type Size = keyof typeof SIZE;
 
 let orderNo = "";          // 흐름 1(PC)이 만든 주문. 흐름 2와 4가 이어 쓴다
@@ -24,6 +25,8 @@ test.afterAll(async () => { await admin?.close(); });
 
 const adminApi = async () => (admin ??= await adminLoginAt(ADMIN, "admin.root", "Admin1234!"));
 const pause = (page: Page, ms = 1200) => page.waitForTimeout(ms);   // 보는 사람이 읽을 틈
+
+const top = (page: Page) => page.evaluate(() => window.scrollTo({ top: 0 }));
 
 /** 창 하나를 녹화하며 돈다. 끝까지 갔을 때만 "됨"으로 목록에 적는다 */
 async function record(browser: Browser, name: string, size: Size, base: string, run: (page: Page, shot: (what: string) => Promise<void>) => Promise<void>, state?: Awaited<ReturnType<BrowserContext["storageState"]>>, before?: (c: BrowserContext) => Promise<unknown>) {
@@ -102,6 +105,7 @@ for (const size of ["PC", "모바일"] as const)
       await page.getByRole("button", { name: "Continue" }).click();
       await page.getByLabel(/I have checked the items/).check();
       await page.getByLabel(/I agree to the Terms of Service/).check();
+      await page.getByText("Payment method").first().evaluate((e) => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 160 }));
       await shot("결제수단");
       await page.getByRole("button", { name: /Pay now/ }).click();
       const pg = page.locator("dialog[open]").filter({ hasText: "Demo PG" });
@@ -109,6 +113,7 @@ for (const size of ["PC", "모바일"] as const)
       await shot("데모결제");
       await pg.getByRole("button", { name: /^Pay / }).click();
       await expect(page.getByText("Thank you!")).toBeVisible();
+      await top(page);
       await shot("완료");
       const no = (await page.getByText(/\d{8}-[A-Z0-9]{6}/).first().textContent())!.match(/\d{8}-[A-Z0-9]{6}/)![0];
       if (size === "PC") orderNo = no;
@@ -121,7 +126,7 @@ for (const size of ["PC", "모바일"] as const)
 for (const size of ["PC", "모바일"] as const)
   test(`흐름 3 AI STUDIO ${size}`, async ({ browser }) => {
     if (process.env.PRESENT_SERVE === "1") await startAgents("PRODUCT_FINDER");   // 시연 사이트에서는 1번이 미리 사용을 시작해 둔다
-    await record(browser, "3_AI_STUDIO", size, CUSTOMER, async (page, shot) => {
+    await record(browser, `3_AI_STUDIO_가짜모델_${TODAY}`, size, CUSTOMER, async (page, shot) => {
       await signInOnScreen(page, A);
       await page.goto("/");
       await page.getByRole("link", { name: "AI STUDIO", exact: true }).click();
@@ -136,7 +141,7 @@ for (const size of ["PC", "모바일"] as const)
       await expect(answer).toBeVisible({ timeout: 120_000 });
       await expect(answer.getByText("Test answer (not a real AI)")).toBeVisible();   // 시험용 답 표지가 사진에 있어야 한다
       await shot("답");
-      await answer.locator("ol h3 a").first().scrollIntoViewIfNeeded();
+      await answer.locator("ol h3 a").first().evaluate((e) => e.scrollIntoView({ block: "start" }));
       await shot("상품카드");
     });
   });
@@ -147,7 +152,7 @@ test("흐름 6 계정 바꾸기 PC", async ({ browser }) => {
   await c.close();
   await record(browser, "6_계정바꾸기", "PC", CUSTOMER, async (page, shot) => {
     const bar = page.getByRole("navigation", { name: "Account and bag" });
-    const mine = page.getByText(/김지은|demo@monowave\.test/);
+    const mine = page.getByText(/김지은|지은코디|de\*+@monowave\.test|M4821097365/);   // 이메일은 화면에서 가려 보인다
     await signInOnScreen(page, A);
     await page.goto("/account");
     await expect(mine.first()).toBeVisible();
@@ -166,7 +171,7 @@ test("흐름 6 계정 바꾸기 PC", async ({ browser }) => {
     await shot("뒤로가기");
     await signInOnScreen(page, b);
     await page.goto("/account");
-    await expect(page.getByText(b.email).first()).toBeVisible();
+    await expect(page.getByText(b.memberNo).first()).toBeVisible();
     await expect(mine).toHaveCount(0);
     await shot("B의_내정보");
     await page.goto("/account/orders");
@@ -211,6 +216,7 @@ test("흐름 2 관리자가 그 주문을 봄 PC", async ({ browser }) => {
     await pay.click();
     await expect(page).toHaveURL(/\/payments\//);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await top(page);
     await shot("결제");
     await page.goto("/stocks");
     await expect(page.getByRole("row").nth(1)).toBeVisible();
