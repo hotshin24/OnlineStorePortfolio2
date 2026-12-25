@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* 발표의 글을 content.js에서 뽑아 한국어 검토용 글로 만들고, 검토받은 표를 다시 content.js에 옮긴다.
  * 뽑기:  node tools/review.js out ../docs/presentation_korean_review.md
+ * 빠진 글: node tools/review.js check <뽑은 파일>    (content.js, scenes.js, index.html의 우리말이 모두 들어 있는지)
  * 옮기기: node tools/review.js apply <검토받은 표가 든 파일>    ("| 번호 | 앞 | 뒤 |" 모양의 줄을 읽는다. 숫자가 달라진 줄은 옮기지 않고 알려 준다)
  */
 const fs = require("fs"), path = require("path"), vm = require("vm");
@@ -8,8 +9,11 @@ const file = path.join(__dirname, "../content.js"), src = fs.readFileSync(file, 
 const load = (code) => { const box = { window: {} }; vm.runInNewContext(code, box); return box.window.DECK; };
 const deck = load(src);
 // 화면에 글로 나오지 않거나, 바꾸면 안 되는 칸
-const skip = new Set(["id", "look", "section", "state", "run", "live", "shot", "demo", "backup", "n", "at", "seconds", "called", "after", "pic", "total", "failed", "ask", "limit", "no", "cap"]);
+const skip = new Set(["id", "look", "section", "state", "run", "live", "shot", "demo", "backup", "at", "seconds", "called", "thenGo", "pic", "total", "failed", "ask", "limit", "no", "cap"]);
 const texts = (o, at = []) => (typeof o === "string" ? (o && !/^\[\s*\]$/.test(o) && /[가-힣A-Za-z]/.test(o) ? [{ at, text: o }] : []) : o && typeof o === "object" ? Object.entries(o).flatMap(([k, v]) => (skip.has(k) && !(k === "ask" && typeof v === "string") ? [] : texts(v, [...at, k]))) : []);
+/** 코드에 적힌 우리말: 주석과 도움말을 빼고 따옴표와 태그 사이의 글만 */
+const inCode = (f) => { const c = fs.readFileSync(path.join(__dirname, "..", f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1").replace(/<!--[\s\S]*?-->/g, ""); return [...new Set((c.match(/[^"'`<>{}$\n]*[가-힣][^"'`<>{}$\n]*/g) || []).map((x) => x.replace(/[?:;,()&|=]+$/g, "").trim()).filter(Boolean))]; };
+const fixed = [...deck.sections, deck.title, ...Object.values(deck.runs), ...deck.scenes.flatMap((x) => (x.backup || []).map((b) => b.label)), ...inCode("scenes.js"), ...inCode("index.html"), "초"].filter((x, i, a) => a.indexOf(x) === i);
 const kinds = [["30", 1], ["18", 2], ["8", 3]];
 const list = [];   // { no, text, group }
 const add = (no, group, o, only) => texts(o).filter((x) => only(x.at[0])).forEach((x, i) => list.push({ no: `${no}.${group}.${i + 1}`, group, text: x.text }));
@@ -33,6 +37,12 @@ if (process.argv[2] === "out") {
 
 ${pages.map(({ s, no, row, items }) => { const on = kinds.filter(([, i]) => row[i] > 0).map(([k, i]) => `${k}분판 ${Math.floor(row[i] / 60)}:${String(row[i] % 60).padStart(2, "0")}`); const g = {}; items.forEach((x) => { (g[x.group] = g[x.group] || []).push(x); }); const run = deck.runs[s.run] || s.run; return `## ${no}. ${s.headline || s.q || (s.opener && s.opener.name) || (items[0] && items[0].text) || s.id}\n\n테마: ${deck.sections[s.section - 1]}\n드는 판: ${on.length ? on.join(" · ") : "지금은 어느 판에도 들지 않음"}${s.state || run ? `\n표지(바꾸지 않음): ${[s.state, run].filter(Boolean).join(", ")}` : ""}\n\n${Object.entries(g).map(([k, a]) => `**${label[k]}**\n${lines(a)}`).join("\n\n")}`; }).join("\n\n")}
 
+## 여러 장에 함께 쓰는 글
+
+번호 없이 적은 것입니다. 표지와 실행 표시는 바꾸지 말고, 어색한 말이 있으면 알려 주세요.
+
+${fixed.map((x) => `- ${x}`).join("\n")}
+
 ${more.map((m) => `## ${m.name}\n\n${lines(m.items)}`).join("\n\n")}
 
 ---
@@ -41,6 +51,11 @@ ${tail}
 `;
   if (/\b\d{1,3}(\.\d{1,3}){3}\b|localhost|https?:|@[\w-]+\.\w/.test(out)) { console.error("주소나 계정으로 보이는 글이 있어 만들지 않음"); process.exit(1); }
   fs.writeFileSync(process.argv[3], out); console.log(`${list.length}줄, 장 ${pages.length}`);
+} else if (process.argv[2] === "check") {
+  const md = fs.readFileSync(process.argv[3], "utf8"), all = (o) => (typeof o === "string" ? [o] : o && typeof o === "object" ? Object.values(o).flatMap(all) : []);
+  const want = [...new Set([...all(deck), ...inCode("scenes.js"), ...inCode("index.html")])].filter((x) => /[가-힣]/.test(x)), miss = want.filter((x) => !md.includes(x.replace(/\n/g, " ")));
+  const css = fs.readFileSync(path.join(__dirname, "../deck.css"), "utf8").match(/content:[^;]*[가-힣][^;]*/g) || [];
+  console.log(`우리말 ${want.length}개 가운데 빠진 것 ${miss.length}개. CSS에 적힌 글: ${css.join(" ") || "없음"}`); miss.forEach((x) => console.log("  " + x)); process.exit(miss.length ? 1 : 0);
 } else if (process.argv[2] === "apply") {
   const by = new Map(list.map((x) => [x.no, x.text])), nums = (t) => (t.match(/\d[\d.,]*/g) || []).sort().join(" "), blanks = (t) => (t.match(/\[[^\]]*\]/g) || []).join(" ");
   let code = src, done = 0; const no = [];

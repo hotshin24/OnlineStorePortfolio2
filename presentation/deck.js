@@ -66,7 +66,7 @@
     const name = (now().demo || [])[k], url = name && local.urls[name];
     if (!url) return backup();
     window.open(url, `demo-${name}`);
-    const to = scenes.findIndex((s) => s.id === now().after);
+    const to = scenes.findIndex((s) => s.id === now().thenGo);
     if (to > at) go(to, 0);
   };
   // 대신할 것: 녹화가 없으면 사진으로, 둘 다 없으면 그 장의 그림을 그대로 둔다. 무엇인지 늘 글자로 보인다
@@ -93,7 +93,7 @@
   const put = (id, text) => { talk.document.getElementById(id).textContent = text; };
   const tell = () => {
     if (!talk || talk.closed) return;
-    const s = now(), notes = s.notes || [];
+    const s = now(), notes = [...(s.notes || []), ...(s.cancel ? [s.cancel.note] : [])];
     put("t", mmss(total - gone()));
     put("w", (total === pick * 60 ? "" : `★ 차례표의 합이 ${mmss(total)} (바라는 것 ${pick}:00)  ·  `) + (ask ? `${ask.id === "extra" ? "추가 시연" : "예상 질문"} ${ask.no}` : `${deck.sections[s.section - 1]}  ·  ${at + 1}/${scenes.length}장 ${step + 1}/${steps(s)}  ·  이 장은 ${mmss(due(at))} ~ ${mmss(due(at) + secs(s))}, 지금 ${mmss(gone())}`));
     put("n", ask ? `${ask.a ? `${ask.a}. ` : ""}${notes[0] || ""}` : `${step === 0 && s.bridge && s.bridge[pick] ? `${s.bridge[pick]} / ` : ""}${notes[step] || ""}`);
