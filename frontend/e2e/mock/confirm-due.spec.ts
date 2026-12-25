@@ -27,3 +27,9 @@ test("반품이 처리 중인 상품에는 날짜를 적지 않고, 취소한 �
   await expect(line(page, "B")).toContainText(TEXT);
   await expect(line(page, "A")).not.toContainText(TEXT);
 });
+
+test("보류로 미뤄진 날짜도 서버가 준 그대로 보인다. 화면이 배송 완료 날짜로 다시 셈하지 않는다 (OC-399 A)", async ({ page }) => {
+  await open(page, [item("A", { deliveredAt: "2098-12-24T10:00:00", autoPurchaseConfirmDueDt: "2099-01-20" })]);
+  await expect(line(page, "A")).toContainText(`${TEXT} 2099/01/20.`);
+  await expect(page.getByText(TEXT)).toHaveCount(1);
+});
