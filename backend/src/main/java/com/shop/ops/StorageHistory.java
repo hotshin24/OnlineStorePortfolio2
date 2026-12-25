@@ -86,6 +86,7 @@ final class StorageHistory {
             m.put("daily", r.date().isAfter(from));
             m.put("totalBytes", r.totalBytes());
             m.put("domains", r.domains());
+            m.put("disks", r.diskUsed());
             return m;
         }).toList();
     }
