@@ -2,6 +2,8 @@ package com.shop.admin.api;
 
 import com.shop.admin.query.PiiAccessLogger;
 import com.shop.admin.query.PiiAccessLogger.Subject;
+import com.shop.admin.service.AdminAuthorization;
+import com.shop.admin.web.ActionView;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.admin.web.AdminWorkLog;
@@ -21,6 +23,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 /** 관리자 1:1 문의 (확정표 4장 10). 목록과 상세, 사진은 열람 사유를 받고 접속 기록을 남긴 뒤에만 준다. 처리는 끝난 뒤 작업 로그 1행 */
@@ -41,12 +44,14 @@ public class AdminInquiryController {
     private final InquiryAdminService commands;
     private final PiiAccessLogger access;
     private final AdminWorkLog workLog;
+    private final AdminAuthorization auth;
 
-    public AdminInquiryController(InquiryQueryService queries, InquiryAdminService commands, PiiAccessLogger access, AdminWorkLog workLog) {
+    public AdminInquiryController(InquiryQueryService queries, InquiryAdminService commands, PiiAccessLogger access, AdminWorkLog workLog, AdminAuthorization auth) {
         this.queries = queries;
         this.commands = commands;
         this.access = access;
         this.workLog = workLog;
+        this.auth = auth;
     }
 
     @GetMapping
@@ -78,7 +83,18 @@ public class AdminInquiryController {
     public Map<String, Object> detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, HttpServletRequest req) {
         Detail d = queries.detail(id);
         access.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", MENU, Subject.member(d.memberId()), "inquiry=" + id, null);
+        String write = auth.permissions(p.adminUserId()).contains(MENU + ":WRITE") ? null : "NO_PERMISSION";
+        String open = InquiryQueryService.ended(d) ? "STATE" : null;
+        d.body().put("actions", List.of(ActionView.of("ASSIGN", write, open), ActionView.of("ANSWER", write, open), ActionView.of("ASK_BACK", write, open), ActionView.of("MEMO", write),
+                ActionView.of("CLOSE", write, open), ActionView.of("AUTO_CLOSE_HOLD", write, open), ActionView.of("HIDE_MESSAGE", write), ActionView.of("DELETE_FILE", write)));
         return d.body();
+    }
+
+    /** 담당으로 고를 사람: 문의를 처리할 권한이 있고 쓰는 중인 관리자 */
+    @GetMapping("/assignees")
+    @AdminPermission(menu = "CLM_INQUIRY", action = "READ")
+    public List<Map<String, Object>> assignees() {
+        return queries.assignees();
     }
 
     @GetMapping("/{id}/attachments/{attachmentId}")

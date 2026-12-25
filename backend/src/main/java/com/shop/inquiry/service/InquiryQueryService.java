@@ -106,13 +106,25 @@ public class InquiryQueryService {
         Search s = new Search(status, type, assigned, unassigned, overdue, openOnly, inquiryNo, memberNo, orderNo, from, to == null ? null : to.plusDays(1), sort, inquiries.now(),
                 Math.multiplyExact(p - 1, n), n);
         List<Map<String, Object>> rows = mapper.search(s);
-        rows.forEach(r -> r.put("autoCloseHeld", yes(r.get("autoCloseHeld"))));
+        rows.forEach(r -> {
+            r.put("autoCloseHeld", yes(r.get("autoCloseHeld")));
+            r.put("overdue", yes(r.get("overdue")));
+        });
         return new AdminPage(rows, mapper.countSearch(s), p, n);
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> counts(long adminUserId) {
         return mapper.counts(adminUserId, inquiries.now());
+    }
+
+    public static boolean ended(Detail d) {
+        return List.of("CLOSED", "WITHDRAWN").contains(d.body().get("status"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> assignees() {
+        return mapper.findAssignees(inquiries.now());
     }
 
     @Transactional(readOnly = true)
@@ -190,6 +202,7 @@ public class InquiryQueryService {
                 x.put("customerReadAt", m.customerReadAt);
                 x.put("hiddenAt", m.hiddenAt);
                 x.put("hiddenReason", m.hiddenReasonCn);
+                x.put("hideable", !"SYSTEM".equals(m.writerTypeCd) && "Y".equals(m.customerVisibleYn) && m.hiddenAt == null);
             }
             out.add(x);
         }

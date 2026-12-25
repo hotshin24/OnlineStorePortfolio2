@@ -165,7 +165,8 @@
     <select id="search" resultType="map">
         SELECT q.INQUIRY_ID AS inquiryId, q.INQUIRY_NO AS inquiryNo, q.INQUIRY_KIND_CD AS kind, q.INQUIRY_TYPE_CD AS type, q.INQUIRY_TITLE_NM AS title, q.INQUIRY_STATUS_CD AS status,
                q.RECEIVED_AT AS receivedAt, q.DUE_AT AS dueAt, q.LAST_MESSAGE_AT AS lastMessageAt, q.LAST_MESSAGE_WRITER_TYPE_CD AS lastMessageWriter, m.MEMBER_NO AS memberNo, o.ORDER_NO AS orderNo,
-               a.ADMIN_NM AS assignedAdminName, q.AUTO_CLOSE_HOLD_REASON_CN IS NOT NULL AS autoCloseHeld
+               a.ADMIN_NM AS assignedAdminName, q.AUTO_CLOSE_HOLD_REASON_CN IS NOT NULL AS autoCloseHeld,
+               COALESCE(q.INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS') AND q.DUE_AT &lt;= #{now}, FALSE) AS overdue
         <include refid="searchFrom"/>
         <choose>
             <when test="sort == 'NEW'">ORDER BY q.RECEIVED_AT DESC, q.INQUIRY_ID DESC</when>
@@ -254,4 +255,13 @@
     <delete id="deleteMessages">DELETE FROM CLM_INQUIRY_MESSAGE WHERE INQUIRY_ID = #{inquiryId}</delete>
     <delete id="deleteHistory">DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'CLM_INQUIRY' AND TARGET_ROW_ID = #{inquiryId}</delete>
     <delete id="delete">DELETE FROM CLM_INQUIRY WHERE INQUIRY_ID = #{inquiryId}</delete>
+    <select id="findAssignees" resultType="map">
+        SELECT DISTINCT u.ADMIN_USER_ID AS adminUserId, u.ADMIN_NM AS name
+          FROM SYS_ADMIN_USER u
+          JOIN SYS_ADMIN_USER_ROLE ur ON ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
+          JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+          JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ADMIN_ROLE_ID = r.ADMIN_ROLE_ID
+          JOIN SYS_ADMIN_PERMISSION p ON p.ADMIN_PERMISSION_ID = rp.ADMIN_PERMISSION_ID AND p.USE_YN = 'Y' AND p.MENU_CD = 'CLM_INQUIRY' AND p.PERMISSION_ACTION_CD = 'WRITE'
+         WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY u.ADMIN_USER_ID
+    </select>
 </mapper>

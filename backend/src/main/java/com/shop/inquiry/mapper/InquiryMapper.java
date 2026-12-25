@@ -81,4 +81,5 @@ public interface InquiryMapper {
     int deleteMessages(@Param("inquiryId") long inquiryId);
     int deleteHistory(@Param("inquiryId") long inquiryId);
     int delete(@Param("inquiryId") long inquiryId);
+    List<Map<String, Object>> findAssignees(@Param("now") LocalDateTime now);
 }

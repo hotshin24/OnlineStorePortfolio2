@@ -2,6 +2,8 @@ package com.shop.admin.api;
 
 import com.shop.admin.query.PiiAccessLogger;
 import com.shop.admin.query.PiiAccessLogger.Subject;
+import com.shop.admin.service.AdminAuthorization;
+import com.shop.admin.web.ActionView;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.admin.web.AdminWorkLog;
@@ -33,12 +35,14 @@ public class AdminQuestionController {
     private final FaqService faqs;
     private final PiiAccessLogger access;
     private final AdminWorkLog workLog;
+    private final AdminAuthorization auth;
 
-    public AdminQuestionController(QuestionService questions, FaqService faqs, PiiAccessLogger access, AdminWorkLog workLog) {
+    public AdminQuestionController(QuestionService questions, FaqService faqs, PiiAccessLogger access, AdminWorkLog workLog, AdminAuthorization auth) {
         this.questions = questions;
         this.faqs = faqs;
         this.access = access;
         this.workLog = workLog;
+        this.auth = auth;
     }
 
     /** state: WAITING(답변 전, 오래된 순), ANSWERED, HIDDEN. 비우면 모두 */
@@ -55,6 +59,9 @@ public class AdminQuestionController {
     public Map<String, Object> detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, HttpServletRequest req) {
         QuestionService.Detail d = questions.detail(id);
         access.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", MENU, Subject.member(d.memberId()), "question=" + id, null);
+        String write = auth.permissions(p.adminUserId()).contains(MENU + ":WRITE") ? null : "NO_PERMISSION", removed = "WRITER_REQUEST".equals(d.hiddenReason()) ? "WRITER_DELETED" : null;
+        d.body().put("actions", List.of(ActionView.of("ANSWER", write, removed), ActionView.of("HIDE", write, d.hiddenReason() == null ? null : "STATE"),
+                ActionView.of("SHOW", write, removed, d.hiddenReason() == null ? "STATE" : null)));
         return d.body();
     }
 

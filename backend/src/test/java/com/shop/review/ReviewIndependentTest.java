@@ -1,5 +1,6 @@
 package com.shop.review;
 
+import com.shop.common.photo.PhotoSanitizerTest;
 import com.shop.TestcontainersConfiguration;
 import com.shop.common.web.SalesChannel;
 import com.shop.common.persistence.RowVersionConflictException;
