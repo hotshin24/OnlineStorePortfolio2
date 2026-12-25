@@ -38,9 +38,16 @@ import java.util.stream.Stream;
  */
 class AiMeeting {
 
-    /** 행을 만들지 않은 부분을 missingParts에 적는 글. 화면의 children이 이 글로 까닭을 읽는다 */
-    static final String NOT_PERMITTED = " (권한 없음)", NOT_AVAILABLE = " (지금 쓸 수 없음)";
+    /** 시작하지 못한 부분의 까닭. 모델을 부르지 않은 자식 행에 저장하고, 부른 뒤의 실패와 나눠 센다 (AI-226 B) */
+    enum Skip {
+        NOT_PERMITTED(" (권한 없음)"), NOT_AVAILABLE(" (지금 쓸 수 없음)");
 
+        final String told;
+
+        Skip(String told) { this.told = told; }
+
+        static boolean is(String reason) { return java.util.Arrays.stream(values()).anyMatch(s -> s.name().equals(reason)); }
+    }
 
     private static final Logger log = LoggerFactory.getLogger(AiMeeting.class);
 
@@ -117,23 +124,29 @@ class AiMeeting {
         if (tasks == null) return new Outcome(End.FAILED, Failure.BAD_REPLY, null);
         if (tasks.isEmpty()) return new Outcome(End.SUCCEEDED, null, text("매출, 주문·재고 운영, 가격 결재, 매일 검증을 정리할 수 있습니다. 어느 부분을 볼지 알려 주세요.", List.of()));
 
-        // 2. 자식: 볼 수 없는 부분은 행을 만들지 않는다
+        // 2. 자식: 볼 수 없거나 쓸 수 없는 부분은 까닭만 자식 행으로 남기고 모델을 부르지 않는다
         List<String> missing = new ArrayList<>();
         List<Part> parts = new ArrayList<>();
         Boolean alive = store.openChildren(() -> {
             if (!store.alive(me)) return false;
+            int sn = 0;
             for (Task t : tasks) {
                 Long version = versions.usable(t.def());
-                if (t.def().startPermissions().stream().noneMatch(p -> store.permitted(me, p))) missing.add(t.def().name() + NOT_PERMITTED);
-                else if (version == null || !t.def().model().equals(def.model()) || !t.def().vendor().equals(def.vendor())) missing.add(t.def().name() + NOT_AVAILABLE);
-                else if (parts.size() >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
-                else parts.add(new Part(t, store.insertChild(runId, parts.size() + 1, version, t.question(), null), null, null, false));
+                Skip skip = t.def().startPermissions().stream().noneMatch(p -> store.permitted(me, p)) ? Skip.NOT_PERMITTED
+                        : version == null || !t.def().model().equals(def.model()) || !t.def().vendor().equals(def.vendor()) ? Skip.NOT_AVAILABLE : null;
+                // 몫은 시작할 수 있는 부분만 쓴다: 앞의 볼 수 없는 부분 때문에 볼 수 있는 부분이 빠지지 않게
+                if (skip == null && parts.size() >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
+                else if (skip == null) parts.add(new Part(t, store.insertChild(runId, ++sn, version, t.question(), null), null, null, false));
+                else {
+                    missing.add(t.def().name() + skip.told);
+                    store.insertSkipped(runId, ++sn, versions.registered(t.def()), skip.name());
+                }
             }
             return true;
         });
         if (!alive) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
         parts.forEach(p -> children.add(p.runId()));
-        if (parts.isEmpty()) return new Outcome(End.FAILED, Failure.INTERNAL, null);   // 실패한 실행에는 답을 저장하지 않으므로 빠진 까닭도 남지 않는다
+        if (parts.isEmpty()) return new Outcome(End.FAILED, Failure.INTERNAL, null);   // 까닭은 부분마다 자식 행에 있다
 
         List<Callable<Part>> work = parts.stream().map(p -> (Callable<Part>) () -> answer(p, allowance.share(CHILD_CALLS, new Keep(1, REPORT_INPUT, reply)), me, prompt, canceled)).toList();
         List<AiRunExecutor.Branch<Part>> done = executor.fork(work, Duration.ofNanos(Math.max(1_000_000, end - forReport - System.nanoTime())));

@@ -288,6 +288,19 @@ class AiRunStore {
         return r.aiRunId;
     }
 
+    /** 시작하지 못한 자식 (AI-226 B). openChildren 안에서. 질문은 남기지 않는다 */
+    void insertSkipped(long parentId, int childSn, long versionId, String reason) {
+        Run r = run(0);
+        r.aiRunId = null;
+        r.runNo = java.util.UUID.randomUUID().toString();
+        r.parentAiRunId = parentId;
+        r.childSn = childSn;
+        r.aiAgentVersionId = versionId;
+        r.failureReasonCd = reason;
+        r.endedAt = now();
+        if (mapper.insertSkipped(r) == 0) throw new AiRunLoop.StoppedException();
+    }
+
     /** 자식의 답을 검사해 답과 근거를 저장한다. 쓸 수 없는 답이면 null이고 자식은 실패로 남는다 */
     AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result) {
         AiAnswer a = result.end() != End.SUCCEEDED ? null

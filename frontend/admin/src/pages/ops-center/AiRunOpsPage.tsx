@@ -10,7 +10,7 @@ import { AI_AGENT, AI_BUDGET, AI_FAILURE, usd } from "../../lib/aiAdmin";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { num } from "../../lib/format";
-import { clock, fetchOpsRun, gap, ms, REJECTION, STOP, type Call, type RunNode } from "../../lib/opsCenter";
+import { clock, fetchOpsRun, gap, ms, notJoined, REJECTION, STOP, type Call, type RunNode } from "../../lib/opsCenter";
 import { Forbidden } from "../MenuPage";
 import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
@@ -20,6 +20,8 @@ import styles from "./OpsCenter.module.css";
 
 // 실행 한 건: 부모와 자식이 언제 무엇을 불렀는지. 질문·답의 글, 도구에 넘긴 값, 이용자는 API가 주지 않는다.
 const SECONDS = 2;
+/** 회의에 참여하지 못한 도우미는 실패가 아니라 "참여하지 못함"으로 보인다 */
+const absent = (r: RunNode) => { const why = notJoined(r.failureCd); return why && `참여하지 못함 (${why})`; };
 const callName = (c: Call) => (c.kind === "MODEL" ? `모델 ${c.turn}차례` : `도구 ${c.toolCd}`);
 
 export function AiRunOpsPage() {
@@ -76,11 +78,11 @@ export function AiRunOpsPage() {
         <div aria-hidden="true">{all.map((r) => <Lane key={r.runNo} r={r} root={r === run} from={from} span={span} readAt={readAt} />)}</div>
         {all.map((r, i) => (
           <details key={r.runNo} open={i === 0} className={page.gapTop}>
-            <summary>{r === run ? (children.length > 0 ? "부모" : "이 실행") : `자식 ${r.childSn}`} · {label(AI_AGENT, r.agentCd)} · 호출 {r.calls.length}개 · {usd(r.usage.costUsd)}</summary>
+            <summary>{r === run ? (children.length > 0 ? "부모" : "이 실행") : `자식 ${r.childSn}`} · {label(AI_AGENT, r.agentCd)} · {absent(r) ?? `호출 ${r.calls.length}개 · ${usd(r.usage.costUsd)}`}</summary>
             <Calls r={r} from={from} />
           </details>
         ))}
-        {children.length > 0 && <p className={form.small}>권한이 없어 시작하지 않은 부분은 기록이 없어 여기에 나오지 않습니다.</p>}
+        {children.length > 0 && <p className={form.small}>참여하지 못한 도우미는 권한이나 쓸 수 있는 설정이 없어 AI를 부르지 않았습니다. 실패가 아니고 비용도 없습니다. 이 구분을 넣기 전의 실행에는 기록이 없어 나오지 않습니다.</p>}
       </section>
       <section className={page.block} aria-labelledby="run-info">
         <h2 id="run-info">설정</h2>
@@ -98,7 +100,7 @@ function Lane({ r, root, from, span, readAt }: { r: RunNode; root: boolean; from
   const pct = (n: number) => `${Math.max(0, Math.min(100, (n / span) * 100))}%`;
   return (
     <div className={`${styles.lane} ${root ? "" : styles.child}`}>
-      <p className={styles.laneHead}>{root ? "" : `자식 ${r.childSn} · `}{label(AI_AGENT, r.agentCd)} · {r.durationMs === null ? (r.startedAt ? "도는 중" : "시작 안 함") : ms(r.durationMs)}</p>
+      <p className={styles.laneHead}>{root ? "" : `자식 ${r.childSn} · `}{label(AI_AGENT, r.agentCd)} · {absent(r) ?? (r.durationMs === null ? (r.startedAt ? "도는 중" : "시작 안 함") : ms(r.durationMs))}</p>
       <ul className={styles.bars}>
         {r.calls.map((c) => {
           const at = gap(from, c.startedAt), len = gap(c.startedAt, c.endedAt ?? readAt), wait = c.kind === "MODEL" ? Math.min(c.waitMs, len) : 0;

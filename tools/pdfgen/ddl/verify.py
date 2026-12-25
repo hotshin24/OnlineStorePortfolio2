@@ -180,7 +180,8 @@ def main():
     tail_sql, ntail = SEED.build_tail(); files.append((SEED.TAIL_FILE, tail_sql)); nseed += ntail
     for hf in SEED.HAND_FILES:  # 손으로 쓴 V31, V37: 작업 행 때문에 넣는다(프로시저는 여기서 부르지 않음)
         hand_sql = open(os.path.join(ROOT, 'db', 'migration', hf), encoding='utf-8').read(); nseed += SEED.hand_check(hand_sql, hf); files.append((hf, hand_sql))
-    files.append(('V32__code_remote_area.sql', open(os.path.join(ROOT, 'db', 'migration', 'V32__code_remote_area.sql'), encoding='utf-8').read()))
+    for hf in ('V32__code_remote_area.sql', 'V45__sys_ai_run_not_started.sql'):  # 손으로 쓴 공통코드·값 목록 파일
+        files.append((hf, open(os.path.join(ROOT, 'db', 'migration', hf), encoding='utf-8').read()))
     files.sort(key=lambda f: int(re.match(r'V(\d+)', f[0]).group(1)))
     differ = 0
     for name, sql in files:  # 저장소 파일이 생성기 출력과 같은지
