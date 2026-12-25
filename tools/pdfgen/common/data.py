@@ -187,7 +187,8 @@ POLICY_LATE = [('ORDER_POLICY', 'BASE_DELIVERY_FEE'), ('ORDER_POLICY', 'RETURN_D
                ('PAYMENT_POLICY', 'MONITOR_BACKLOG_MINUTES'), ('PAYMENT_POLICY', 'MONITOR_BACKLOG_COUNT'),  # 이 2개는 2026-12-13 결제 PYC-217 A
                ('PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_INTERVAL'),  # 2026-12-19 결제 PYC-226 A
                ('PAYMENT_POLICY', 'PAYMENT_FAILURE_IP_LIMIT'),  # 2026-12-19 구현 IM-874 A
-               ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_PERIOD'), ('DELIVERY_POLICY', 'COMPENSATION_DUE_PERIOD'), ('DELIVERY_POLICY', 'COURIER_LIABILITY_PERIOD')]  # 이 3개는 2026-12-24 배송 DC-242 A
+               ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_PERIOD'), ('DELIVERY_POLICY', 'COMPENSATION_DUE_PERIOD'), ('DELIVERY_POLICY', 'COURIER_LIABILITY_PERIOD'),
+               ('PAYMENT_POLICY', 'ADMIN_GRANT_APPROVAL_LIMIT_AMT'), ('PAYMENT_POLICY', 'ADMIN_GRANT_SUM_DAYS')]  # 이 3개는 2026-12-24 배송 DC-242 A
 POLICY_GROUPS = [
  ('ORDER_POLICY', '주문 정책 기준값', 'Order Policy Threshold', 'ORD', [
   _p('CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '90', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
@@ -241,7 +242,9 @@ POLICY_GROUPS = [
   _p('PG_CANCEL_RESPONSE_WAIT', 'PG 취소 응답 대기 시간', 'Cancellation Response Wait', '1', 'MINUTE', ['PAY_PAYMENT_REFUND'], 'PYC-172 A', 'PG 취소를 보내기 전에 커밋하는 다음 조회 예정 일시 = 지금 + 이 시간. 이 안에 응답이 없으면 결과를 조회한다 (결제 PYC-172 A, 구현 IM-93 A, CM-54 A)', ex=True),
   _p('POINT_RESTORE_GRACE_DAYS', '복원 적립금 유예 기한', 'Restored Point Grace Days', '30', 'DAY', ['PAY_POINT_LEDGER'], '12-3 A', '원본의 "기본 30일"', ex=True),
   _p('LEDGER_RETENTION', '적립금·예치금 원장 보관 기간', 'Point and Deposit Ledger Retention', '5', 'YEAR', ['PAY_POINT_LEDGER', 'PAY_DEPOSIT_LEDGER'], '12-4 A'),
-  _p('WITHDRAWAL_TRANSFER_RETRY_MAX', '예치금 출금 이체 재시도 횟수', 'Deposit Withdrawal Transfer Retry Max', '', 'COUNT', ['PAY_DEPOSIT_PAYOUT_REQUEST'], 'PYC-95 A'),
+  _p('PAYOUT_TRANSFER_RETRY_MAX', '예치금 출금 이체 재시도 횟수', 'Deposit Withdrawal Transfer Retry Max', '', 'COUNT', ['PAY_DEPOSIT_PAYOUT_REQUEST'], 'PYC-95 A'),
+  _p('ADMIN_GRANT_APPROVAL_LIMIT_AMT', '적립금 관리자 지급의 승인 기준 금액', 'Administrator Point Grant Approval Limit', '50000', 'KRW', ['PAY_POINT_LEDGER'], 'PYC-230 A', '이번 금액과 최근 기간 동안 승인 없이 준 금액의 합계가 이 값을 넘으면 다른 관리자의 승인. 예치금은 금액과 무관하게 언제나 승인(AD-60)'),
+  _p('ADMIN_GRANT_SUM_DAYS', '적립금 관리자 지급을 합하는 기간', 'Administrator Point Grant Sum Period', '30', 'DAY', ['PAY_POINT_LEDGER'], 'PYC-230 A', '회원으로 합한다. 합쳐진 계정에서 준 금액도 넣는다'),
   _p('PG_API_LOG_RETENTION', 'PG 호출 로그 보관 기간', 'PG API Log Retention', '12', 'MONTH', ['PAY_PG_API_LOG'], '11-2 A'),
   _p('WEBHOOK_INBOX_RETENTION_PERIOD', '웹훅 수신함 보관 기간', 'Webhook Inbox Retention', '12', 'MONTH', ['PAY_PG_WEBHOOK_INBOX'], '11-2 A, PYC-152 A', '처리가 끝난 행만'),
   _p('WEBHOOK_RETRY_MAX', '웹훅 처리 재시도 최대 횟수', 'Webhook Retry Max', '5', 'COUNT', ['PAY_PG_WEBHOOK_INBOX'], 'PYC-130 A', '처리에 실패한 웹훅 수신 행을 다시 처리하는 최대 횟수. 넘으면 운영 검토로 넘긴다 (구현 IM-77 A, CM-54 A)', ex=True),
