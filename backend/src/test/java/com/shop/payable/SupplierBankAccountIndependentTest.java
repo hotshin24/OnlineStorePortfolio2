@@ -46,7 +46,12 @@ class SupplierBankAccountIndependentTest extends PayableTestSupport {
         older(a0.id);
         all.add(a0);
         List<Pay> pays = new ArrayList<>();
-        for (int i = 0; i < 2; i++) { Pay p = new Pay(); p.no = ready(sp); confirm(p.no, 3_800_000); pays.add(p); }
+        for (int i = 0; i < 2; i++) { Pay p = new Pay();
+            String po = confirmed(sp), rc = receive(po, 100);
+            inspect(rc, po, 100);
+            List<Long> left = jdbc.queryForList("SELECT PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ? AND SUPPLIER_PAYMENT_ID IS NULL", Long.class, sp);
+            p.no = as(CLERK, () -> payments.create(form(sp, 3_800_000, left)));
+            confirm(p.no, 3_800_000); pays.add(p); }
         long[] who = {CLERK, OTHER, BUYER, BOSS};
         Map<String, Integer> did = new TreeMap<>();
         for (int step = 0; step < 60; step++) {
@@ -198,7 +203,7 @@ class SupplierBankAccountIndependentTest extends PayableTestSupport {
                 jdbc.update("UPDATE SCM_SUPPLIER SET CREATED_AT = ?, UPDATED_AT = ? WHERE EXTERNAL_VENDOR_ID = ?", NOW.minusDays(90), NOW.minusDays(80), sp);
                 long v = aver(a), sv = sver(sp);
                 List<Object> r = both(BUYER, () -> accounts.verify(BUYER, a, v, new VerifyForm(NOS.get(2), "PHONE", "SUPPLIER_CONTACT", 0, null, null, "통화함"), null),
-                        OTHER, () -> { suppliers.changeTradeStatus(sp, sv, "SUSPENDED", "정보가 바뀜", null); return "ok"; });
+                        OTHER, () -> { suppliers.changeTradeStatus(sp, sv, "NEW_ORDER_HOLD", "정보가 바뀜", null); return "ok"; });
                 assertThat(r.get(1)).isEqualTo("ok");
                 if (r.get(0) instanceof ErrorCode c) { assertThat(c).isEqualTo(ErrorCode.SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT); assertThat(status(a)).isEqualTo("REGISTERED"); }
                 else assertThat(jdbc.queryForObject("SELECT VERIFICATION_CONTACT_CONFIRMED_AT FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", java.time.LocalDateTime.class, a)).isEqualTo(NOW.minusDays(80));
