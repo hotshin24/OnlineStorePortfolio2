@@ -63,7 +63,7 @@ class AppAccountPrivilegeTest {
     @Test
     @DisplayName("반품 금액 상세는 추가와 조회만 되고 고치거나 지울 수 없다 (WC-466 A)")
     void returnAmountDetailIsAppendOnly() throws SQLException {
-        app("SELECT COUNT(*) FROM CLM_RETURN_AMOUNT_DETAIL");
+        app("SELECT COUNT(*) FROM CLM_RETURN_AMOUNT_DETAIL", "SELECT MIN(installed_on) FROM flyway_schema_history WHERE version = '321'");   // 빠진 상세를 찾는 매일 확인이 읽는다
         denied("UPDATE CLM_RETURN_AMOUNT_DETAIL SET PAYMENT_REFUND_AMT = 0 WHERE 1 = 0");
         denied("DELETE FROM CLM_RETURN_AMOUNT_DETAIL WHERE 1 = 0");
         // 추가 권한은 있다. 필수 칸이 빠져 거절되는 것이다

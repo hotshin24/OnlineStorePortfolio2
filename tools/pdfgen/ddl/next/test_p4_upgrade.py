@@ -489,6 +489,18 @@ def version(m, db, fs):
     print('라. V316: 이미 있던 달의 버전은 가마감 1, 미마감 0')
 
 
+def missing(m, db):
+    # 빠진 금액 상세. Flyway 없이 만든 시험 DB라 기록 표를 같은 모양으로 만들어 본다. 시험 자료의 WITHDRAW:8:1(11-27)에는 상세가 없다
+    q = read(os.path.join(HERE, 'check_p4_return_missing.sql')); hit = lambda: m.run('SET NAMES utf8mb4;\n' + q, db=db)
+    _o, e = m.run("CREATE TABLE flyway_schema_history (installed_rank INT PRIMARY KEY, version VARCHAR(50), installed_on TIMESTAMP NOT NULL, success TINYINT(1) NOT NULL);", db=db); got = [e]
+    for when in (None, '2026-11-01 00:00:00', '2026-12-01 00:00:00'):
+        if when: m.run(f"REPLACE INTO flyway_schema_history VALUES (1, '321', '{when}', 1);", db=db)
+        o, e = hit(); got.append(e[:1] or o.split()[-1])
+    m.run('DROP TABLE flyway_schema_history;', db=db)
+    if got != [[], '0', '1', '0'] and got != ['', '0', '1', '0']: return bad(f'빠진 금액 상세를 찾는 규칙: {got}')
+    print('자. 빠진 금액 상세: V321 뒤의 반품 환불 1건을 찾고, 앞의 것과 V321이 없는 DB에서는 0건')
+
+
 def race(m, db):
     # 라. 두 사람이 동시에 (문서 8장 A-2, A-3, A-4, A-9). 서버가 쓸 문장 모양 그대로, 첫 사람이 잠금을 쥔 채 1.5초 뒤에 저장한다
     def two(a, b, gap=0.5):
@@ -692,6 +704,7 @@ def main():
         with ThreadPoolExecutor(3) as ex:   # 서로 상관이 없는 DB라 함께 만든다
             for j in [ex.submit(upgrade, m, 'p4up', fs), ex.submit(money, m, 'p4money', fs), ex.submit(version, m, 'p4ver', fs)]: j.result()
         bank(m, 'p4bank', fs)
+        if not fail: missing(m, 'p4money')
         if not fail: race(m, 'p4money')
         if not fail: race2(m, 'p4money')
         if not fail: race3(m, 'p4money')
