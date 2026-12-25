@@ -39,7 +39,10 @@ class SanctionIndependentTest {
         LocalDateTime now() { return LocalDateTime.ofInstant(at, ZoneId.of("Asia/Seoul")); }
         @Override public ZoneId getZone() { return ZoneId.of("Asia/Seoul"); }
         @Override public Clock withZone(ZoneId z) { return this; }
-        @Override public Instant instant() { return at; }
+        volatile boolean ticking;
+        private final java.util.concurrent.atomic.AtomicLong n = new java.util.concurrent.atomic.AtomicLong();
+        /** 여섯 갈래 시험에서는 부를 때마다 0.001초씩 흐른다. 멈춘 시계로는 먼저와 나중을 가를 수 없다 */
+        @Override public Instant instant() { return ticking ? at.plusMillis(n.incrementAndGet()) : at; }
     }
 
     @TestConfiguration
@@ -116,6 +119,8 @@ class SanctionIndependentTest {
             Map<Long, S> m = new TreeMap<>();
             for (int i = 0; i < 100; i++) {
                 String at = "seed " + seed + " 단계 " + i;
+                clock.set(clock.now().plusHours(1));   // 단계마다 한 시간. 같은 순간에 두 일이 생기지 않는다
+                settle(m.values());
                 LocalDateTime now = clock.now();
                 long who = ADMINS[r.nextInt(3)];
                 List<S> all = new ArrayList<>(m.values());
@@ -172,12 +177,16 @@ class SanctionIndependentTest {
                     }
                 } else {                                                             // 시간이 흐르고 정리 작업이 돈다
                     clock.set(now.plusHours(1 + r.nextInt(24 * 9)));
-                    for (long id : service.membersToSync(0, 100)) service.sync(id);
-                    for (S s : m.values()) if (s.state.equals("ACTIVE") && s.end != null && !s.end.isAfter(clock.now())) { s.state = "ENDED"; s.relAsker = null; }
+                    settle(m.values());
                 }
                 same(at, m.values());
             }
         }
+    }
+
+    private void settle(Collection<S> model) {
+        for (long id : service.membersToSync(0, 100)) service.sync(id);
+        for (S s : model) if (s.state.equals("ACTIVE") && s.end != null && !s.end.isAfter(clock.now())) { s.state = "ENDED"; s.relAsker = null; }
     }
 
     private long ver(long id) { return jdbc.queryForObject("SELECT ROW_VER FROM MBR_SANCTION WHERE SANCTION_ID = ?", Long.class, id); }
@@ -208,6 +217,7 @@ class SanctionIndependentTest {
     @DisplayName("[23] 세 관리자가 걸기, 바꾸기, 승인, 풀기, 해제 요청과 승인, 정리 작업을 여섯 갈래로 함께 해도: 교착이 없고, 승인 없는 합계가 30일을 넘지 않고, 자기 승인이 없다 (12번)")
     void storm() throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(6);
+        clock.ticking = true;
         try {
             for (int round = 0; round < 12; round++) {
                 clean();
@@ -254,6 +264,6 @@ class SanctionIndependentTest {
                 assertThat(status()).isEqualTo(suspended ? "SUSPENDED" : "ACTIVE");
                 for (String rule : SanctionChecks.RULES) assertThat(checks.sample(rule, 5)).as(round + " " + rule).isEmpty();
             }
-        } finally { pool.shutdownNow(); }
+        } finally { clock.ticking = false; pool.shutdownNow(); }
     }
 }
