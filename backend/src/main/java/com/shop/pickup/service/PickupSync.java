@@ -58,11 +58,16 @@ class PickupSync {
 
     /** 철회한 반품의 상품이 함께 담은 박스에 들어 있으면 정상 반품으로 세지 않고 예외 처리함에 올린다 (DC-271 A) */
     private void withdrawn(Locked k, Request r, LocalDateTime now) {
-        List<Item> items = k.itemsOf(r.pickupRequestId);
-        boolean before = items.stream().anyMatch(PickupSync::excessOpen);
-        items.forEach(i -> item(k, i, now));
-        if (!before && items.stream().anyMatch(PickupSync::excessOpen)) flag(r, "OTHER", now);
+        k.itemsOf(r.pickupRequestId).forEach(i -> item(k, i, now));
+        if (withdrawnOpen(k, r)) flag(r, "OTHER", now);
         if (r.dirty) write(r);
+    }
+
+    /** 철회한 상품에 사람이 정할 일이 남았는가: 박스에 들어 있었거나, 박스가 통째로 분실되어 들어 있었는지 모른다 */
+    static boolean withdrawnOpen(Locked k, Request r) {
+        List<Item> items = k.itemsOf(r.pickupRequestId);
+        return items.stream().anyMatch(PickupSync::excessOpen) || k.lines.stream().anyMatch(l -> l.countedQty != null && l.shortageQty() > 0 && l.differenceResolvedAt == null
+                && items.stream().anyMatch(i -> i.pickupRequestItemId == l.pickupRequestItemId));
     }
 
     static boolean excessOpen(Item i) {

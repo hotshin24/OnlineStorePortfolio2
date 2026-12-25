@@ -181,13 +181,16 @@ public class ReturnRequestService {
      * 신청 상품이 모두 끝나면 클레임을 완료한다. 진행 중 신청이 모자라면 관리자 대리 신청을 만들어 남는 수량을 담는다(CL-114 A).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void onArrival(long orderId, Long memberId, long orderItemId, int qty, boolean sentByCustomer, int returnableQty, LocalDateTime receivedAt, LocalDateTime now) {
+    public void onArrival(long orderId, Long memberId, long orderItemId, int qty, Boolean sent, int returnableQty, LocalDateTime receivedAt, LocalDateTime now) {
         Actor a = ActorContext.current();
         int left = qty;
         Set<Long> touched = new LinkedHashSet<>();
         List<ClaimRows.Item> open = mapper.lockOpenItems(orderItemId);
         Map<Long, Integer> arrived = new HashMap<>();   // 회수도 주문을 먼저 잠그고 세므로 여기서 읽은 수량은 끝날 때까지 바뀌지 않는다
         if (!open.isEmpty()) pickups.findArrived(open.stream().map(i -> i.claimItemId).toList()).forEach(x -> arrived.put(x.claimItemId, x.arrivedQty));
+        if (sent == null && !arrived.isEmpty())
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "이 상품은 택배 회수가 있습니다. 택배로 회수한 상품인지 고객이 직접 부친 상품인지 골라 주세요.");
+        boolean sentByCustomer = Boolean.TRUE.equals(sent);
         if (sentByCustomer && !arrived.isEmpty()) {   // 회수로 오고 있는 수량은 남겨 둔다. 아니면 같은 상품을 두 번 반품 처리한다
             int coming = open.stream().filter(i -> arrived.containsKey(i.claimItemId)).mapToInt(i -> i.requestedQty - i.approvedQty).sum();
             if (qty > returnableQty - coming)

@@ -92,7 +92,7 @@ public class AdminPickupController {
     public record WeightRequest(@NotNull Integer weightGram, @NotNull Long rowVersion) {}
     public record CountRequest(@NotBlank String methodCd, @NotNull List<CountLine> lines, @NotNull Long rowVersion) {}
     public record CorrectionRequest(@NotNull Integer countedQty, @NotBlank @Size(max = 167) String reason, @NotNull Long rowVersion) {}
-    public record DifferenceRequest(int courierLostQty, int notPackedQty, int otherBoxQty, @NotNull Long rowVersion) {}
+    public record DifferenceRequest(int courierLostQty, int notPackedQty, int otherBoxQty, String reason, @NotNull Long rowVersion) {}
     public record VersionRequest(@NotNull Long rowVersion) {}
     public record ExcessRequest(@NotBlank String handlingCd, @NotNull Long rowVersion) {}
     public record UnmaskRequest(@NotNull List<String> groups) {}
@@ -306,8 +306,8 @@ public class AdminPickupController {
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public PickupResult difference(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @PathVariable long itemId, @Valid @RequestBody DifferenceRequest b) {
         scope(p, find.warehouseOfWaybill(id));
-        PickupResult r = counts.resolve(id, itemId, b.courierLostQty(), b.notPackedQty(), b.otherBoxQty(), b.rowVersion(), p.adminUserId());
-        log(p, req, "DLV_PICKUP_WAYBILL", id, "회수 부족 원인 확정", null,
+        PickupResult r = counts.resolve(id, itemId, b.courierLostQty(), b.notPackedQty(), b.otherBoxQty(), b.reason(), b.rowVersion(), p.adminUserId());
+        log(p, req, "DLV_PICKUP_WAYBILL", id, "회수 부족 원인 확정", b.reason() == null || b.reason().isBlank() ? null : b.reason(),
                 Map.of("요청상품ID", itemId, "택배사분실", b.courierLostQty(), "고객이넣지않음", b.notPackedQty(), "다른박스", b.otherBoxQty()));
         return r;
     }
