@@ -12,11 +12,12 @@ import java.time.OffsetDateTime;
  * @param totalAmount        요청한 총 결제 금액
  * @param balanceAmount      취소 가능 잔액 → PG_BALANCE_AMT (PYC-72 A)
  * @param discountAmount     토스 discount.amount: 즉시 할인 적용 뒤 결제 금액(할인 없으면 null). 할인액 = totalAmount − 이 값 (PYC-174 A)
+ * @param orderId            PG가 이 거래에 적어 둔 우리 결제번호. 조회한 거래가 그 결제의 것인지 확인한다 (PaymentService.inquirePg)
  * @param isPartialCancelable 부분 취소 가능 여부 → PG_PARTIAL_CANCELABLE_YN
  */
 public record PgPayment(String status, String paymentKey, String lastTransactionKey, String method, OffsetDateTime approvedAt,
                         long totalAmount, long balanceAmount, Long discountAmount, Boolean isPartialCancelable,
-                        Card card, EasyPay easyPay, String receiptUrl) {
+                        Card card, EasyPay easyPay, String receiptUrl, String orderId) {
 
     /**
      * 토스 card 객체.

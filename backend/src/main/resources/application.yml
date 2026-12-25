@@ -230,7 +230,7 @@ shop:
       resend-interval: 60s
     # 동의 행 문서 버전 (C-299 A, 구현 IM-378 A). 가입 트랜잭션이 복사하고 요청 본문 값은 쓰지 않는다. 문서를 바꾸면 이 값을 고친다
     terms-versions:
-      TERMS_OF_SERVICE: "2026-12-01"
+      TERMS_OF_SERVICE: "2026-12-25"
       PRIVACY_NOTICE: "2026-12-25"
       MARKETING_PRIVACY_COLLECTION: "2026-12-01"
       BODY_INFORMATION: "2026-12-01"

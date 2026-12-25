@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
  *   <li>비밀번호 실패와 인증번호 실패를 같은 연속 실패 수로 세고, 기준에 닿으면 같은 문장에서 잠금·열린 세션 종료·권한 변경 이력 (AD-6 A, AD-15 A, AD-19 A).</li>
  *   <li>첫 로그인(대기)·만료면 비밀번호 변경 전에는 다른 API를 쓸 수 없고, 바꾸면 대기 → 사용 (AD-5 A).</li>
  * </ol>
- * 실패 수·잠금은 오류를 돌려줘도 남아야 하므로 BusinessException에서 되돌리지 않는다. 접속 기록은 AccessLogWriter가 따로 커밋한다.
+ * 실패 수·잠금은 오류를 돌려줘도 남아야 하므로 BusinessException에서 되돌리지 않는다. 접속 기록도 같은 트랜잭션에 남는다 (STB-113).
  */
 @Service
 public class AdminAuthService {
