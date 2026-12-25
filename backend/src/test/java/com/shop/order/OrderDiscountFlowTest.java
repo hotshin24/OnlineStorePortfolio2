@@ -55,7 +55,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 주문·결제·취소·반품에 연결한 할인 (PM-192 A, OC-391 A). 사용자가 정한 시험: 적용 순서, 원 단위 계산, 부분 반품, 전체 취소, 쿠폰 복원, 할인 총액 일치, 동시 주문.
  * 회원 1 PLATINUM(등급 할인 2%, 무료배송), 회원 3 SILVER(할인 없음). SKU 1 코트 359,000원, 4 니트 109,000원, 7 파자마 상의 39,000원.
  */
-@SpringBootTest(properties = {"shop.order.point-use-enabled=true", "shop.order.point-earn-enabled=true", "shop.order.employee-discount-enabled=true"})
+@SpringBootTest(properties = {"shop.order.point-use-enabled=true", "shop.order.point-earn-enabled=true", "shop.order.employee-discount-enabled=true",
+        "shop.order.payment-method-discount-enabled=true"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, OrderDiscountFlowTest.Clocks.class})
 class OrderDiscountFlowTest {
@@ -110,6 +111,10 @@ class OrderDiscountFlowTest {
     @Autowired com.shop.order.mapper.OrderCheckMapper checks;
 
     @Autowired com.shop.payment.point.PointLedgerService points;
+    @Autowired com.shop.payment.pg.FakePgClient pg;
+    @Autowired com.shop.payment.service.PaymentBatchService paymentBatch;
+    @Autowired com.shop.payment.service.RefundProcessor refunds;
+    @Autowired com.shop.order.service.OrderQueryService orderQuery;
     long maxPolicy;
     long maxCoupon;
     long maxMemberId;
@@ -198,6 +203,7 @@ class OrderDiscountFlowTest {
         jdbc.update("DELETE FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_RECORD WHERE ORDER_ID > ? ORDER BY ORDER_RECORD_ID DESC", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM ORD_ORDER_SUPPLEMENT WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE WHERE DISCOUNT_POLICY_ID > ?", maxPolicy);
         jdbc.update("DELETE FROM PRM_MEMBER_COUPON WHERE MEMBER_COUPON_ID > ?", maxCoupon);
@@ -356,7 +362,7 @@ class OrderDiscountFlowTest {
     /** 주문 행의 할인 합계 = 상품 행의 합, 낼 금액 = 상품 금액 − 할인 + 배송비 */
     private void balanced(long orderId) {
         Map<String, Object> o = row(orderId);
-        assertThat(l(o.get("PROMOTION_DISCOUNT_AMT"))).isEqualTo(sum(orderId, "d.ITEM_PROMOTION_DISCOUNT_AMT"));
+        assertThat(l(o.get("PROMOTION_DISCOUNT_AMT"))).isEqualTo(sum(orderId, "d.ITEM_PROMOTION_DISCOUNT_AMT + d.ITEM_PAYMENT_METHOD_DISCOUNT_AMT"));
         assertThat(l(o.get("COUPON_DISCOUNT_AMT"))).isEqualTo(sum(orderId, "d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT + d.ITEM_CART_COUPON_DISCOUNT_AMT"));
         assertThat(l(o.get("GRADE_DISCOUNT_AMT"))).isEqualTo(sum(orderId, "d.ITEM_GRADE_DISCOUNT_AMT"));
         assertThat(l(o.get("PAYMENT_AMT"))).isEqualTo(sum(orderId, "i.ITEM_PAYMENT_AMT") + l(o.get("BASE_DELIVERY_FEE_AMT")) - l(o.get("DELIVERY_FEE_DISCOUNT_AMT")));
@@ -1151,5 +1157,168 @@ class OrderDiscountFlowTest {
         limits(old, 2026, 0, 0, 0, 32_700);
         limits(kept, 2026, 0, 0, 0, 0);
         employeeChecks();
+    }
+
+    // ---------------------------------------------------------------- 결제 수단 할인 (PYC-254 A, PYC-255 A)
+
+    private static final com.shop.order.discount.PaymentChoice SHINHAN = new com.shop.order.discount.PaymentChoice("CARD", null, "SHINHAN"), KAKAO = new com.shop.order.discount.PaymentChoice("EASY_PAY", "KAKAO_PAY", null);
+
+    /** 결제 수단 할인. 테스트 데이터 106(토스페이 5,000원)을 본뜬다 */
+    private long payPolicy(Integer amt, String rate, long min, String stackable, com.shop.order.discount.PaymentChoice c, long... styles) {
+        long id = policy(106, amt, rate, min, stackable, styles);
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET CONDITION_PAYMENT_METHOD_CD = ?, CONDITION_EASY_PAY_PROVIDER_CD = ?, CONDITION_CARD_COMPANY_CD = ? WHERE DISCOUNT_POLICY_ID = ?",
+                c.methodCd(), c.easyPayProviderCd(), c.cardCompanyCd(), id);
+        return id;
+    }
+
+    private Quote quoteBy(long member, List<OrderCreateRequest.Line> lines, Long cart, com.shop.order.discount.PaymentChoice c) {
+        return orders.quote(member, SalesChannel.APP, new QuoteRequest("CART", lines, null, cart, null, null, c));
+    }
+
+    private long orderBy(long member, List<OrderCreateRequest.Line> lines, Long cart, com.shop.order.discount.PaymentChoice c, long amount) {
+        OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null, "호수 " + key().substring(0, 8), "DOOR", null, null, null, null);
+        String no = orders.create(member, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("CART", "IOS", lines, amount, ad, "TERMS-2026-11", null, null, null, cart, null, null, c)).orderNo();
+        return jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, no);
+    }
+
+    private String startCard(long member, long orderId) { return payments.start(member, no(orderId), SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo(); }
+
+    private static com.shop.payment.pg.PgPayment cardOf(com.shop.payment.pg.FakePgClient.Request r, String issuer) {
+        var p = com.shop.payment.pg.FakePgClient.cardApproval(r, OffsetDateTime.of(NOW, ZoneOffset.ofHours(9)));
+        var c = p.card();
+        return new com.shop.payment.pg.PgPayment(p.status(), p.paymentKey(), p.lastTransactionKey(), p.method(), p.approvedAt(), p.totalAmount(), p.balanceAmount(), null, true,
+                new com.shop.payment.pg.PgPayment.Card(c.amount(), issuer, issuer, c.number(), 0, false, null, c.approveNo(), false, c.cardType(), c.ownerType(), c.authMethod()), null, p.receiptUrl(), p.orderId());
+    }
+
+    private void paymentChecks() {
+        for (String rule : List.of("DISCOUNT_SUM", "ITEM_PAYMENT_AMT", "PAYMENT_CONDITION", "ORDER_POINT_USE")) assertThat(checks.countCheck(rule)).as(rule).isZero();
+    }
+
+    private static void code(org.assertj.core.api.ThrowableAssert.ThrowingCallable c, ErrorCode want) {
+        assertThatThrownBy(c).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(want));
+    }
+
+    @Test
+    @DisplayName("결제 수단 할인: 쿠폰까지 뺀 금액에서 가장 큰 하나를 건다. 다른 수단이 더 유리하면 알려 주기만 한다. 최소 금액과 예산이 모자라면 까닭을 준다")
+    void paymentMethodQuote() {
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY SET POLICY_END_AT = ? WHERE DISCOUNT_POLICY_ID = 106", NOW);   // 테스트 데이터의 토스페이 할인은 끝난 것으로
+        try {
+            long five = payPolicy(null, "5.0", 0, "Y", SHINHAN, 2), small = payPolicy(1_000, null, 0, "Y", new com.shop.order.discount.PaymentChoice("CARD", null, null), 2);
+            payPolicy(3_000, null, 200_000, "Y", KAKAO, 2);
+            List<OrderCreateRequest.Line> lines = List.of(line(4, 1, null));
+            long cc = coupon(3, policy(102, 9_000, null, 0, "Y"));
+            Quote none = quoteBy(3, lines, cc, null), any = quoteBy(3, lines, cc, new com.shop.order.discount.PaymentChoice("CARD", null, "HYUNDAI")), best = quoteBy(3, lines, cc, SHINHAN);
+            assertThat(none.paymentAmt()).isEqualTo(100_000);
+            assertThat(none.paymentMethodDiscountAmt()).isZero();
+            assertThat(any.paymentMethodDiscountAmt()).isEqualTo(1_000);
+            assertThat(best.paymentMethodDiscountAmt()).isEqualTo(5_000);   // (109,000 − 9,000) × 5%. 두 할인을 더하지 않는다
+            assertThat(best.paymentAmt()).isEqualTo(95_000);
+            assertThat(best.promotionDiscountAmt()).isEqualTo(5_000);
+            assertThat(best.betterPayment()).isNull();
+            assertThat(any.betterPayment()).satisfies(b -> { assertThat(b.condition()).isEqualTo(SHINHAN); assertThat(b.saveAmt()).isEqualTo(4_000); });
+            assertThat(none.paymentOffers()).filteredOn(o -> o.condition().equals(KAKAO)).singleElement()
+                    .satisfies(o -> { assertThat(o.stateCd()).isEqualTo("MIN_PURCHASE"); assertThat(o.shortAmt()).isEqualTo(91_000); assertThat(o.paymentAmt()).isEqualTo(100_000); });
+            // 예산이 모자라면 그 할인만 빼고 다음 것을 건다
+            jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 4999, BUDGET_EXHAUSTION_BASE_AMT = 1 WHERE DISCOUNT_POLICY_ID = ?", five);
+            assertThat(quoteBy(3, lines, cc, SHINHAN).paymentMethodDiscountAmt()).isEqualTo(1_000);
+            jdbc.update("UPDATE PRM_DISCOUNT_POLICY SET POLICY_END_AT = ? WHERE DISCOUNT_POLICY_ID = ?", NOW, small);
+            assertThat(quoteBy(3, lines, cc, SHINHAN)).satisfies(q -> { assertThat(q.paymentMethodDiscountAmt()).isZero(); assertThat(q.paymentOffers()).anyMatch(o -> o.stateCd().equals("BUDGET_EXHAUSTED")); });
+            code(() -> orderBy(3, lines, cc, SHINHAN, 95_000), ErrorCode.ORDER_AMOUNT_CHANGED);   // 화면을 본 뒤 행사가 끝났다
+        } finally {
+            jdbc.update("UPDATE PRM_DISCOUNT_POLICY SET POLICY_END_AT = '2026-12-31 23:59:59' WHERE DISCOUNT_POLICY_ID = 106");
+        }
+    }
+
+    @Test
+    @DisplayName("결제 수단 할인: 주문에 조건을 적고 다른 수단으로는 결제를 시작하지 못한다. 맞는 카드로 내면 끝나고, 일부 반품과 취소까지 합이 맞는다")
+    void paymentMethodOrder() {
+        long p = payPolicy(null, "5.0", 0, "Y", SHINHAN, 2);
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 100000, BUDGET_EXHAUSTION_BASE_AMT = 1 WHERE DISCOUNT_POLICY_ID = ?", p);
+        List<OrderCreateRequest.Line> lines = List.of(line(4, 1, null), line(7, 1, null));
+        long id = orderBy(3, lines, null, SHINHAN, 148_000 - 5_450);
+        balanced(id);
+        assertThat(sum(id, "d.ITEM_PAYMENT_METHOD_DISCOUNT_AMT")).isEqualTo(5_450);
+        assertThat(money(p)).containsExactly(5_450L, 0L);
+        assertThat(orderQuery.detail(3, no(id)).paymentCondition).satisfies(c -> { assertThat(c.choice()).isEqualTo(SHINHAN); assertThat(c.discountAmt).isEqualTo(5_450); });
+        code(() -> payments.start(3, no(id), SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("EASY_PAY", "KAKAO_PAY")), ErrorCode.PAYMENT_METHOD_NOT_ALLOWED);
+        pay(3, id);
+        assertThat(row(id).get("ORDER_STATUS_CD")).isEqualTo("PAID");
+        assertThat(money(p)).containsExactly(0L, 5_450L);
+        paymentChecks();
+        cancelOrder(3, id);
+        assertThat(refunded(id)).isEqualTo(142_550);
+        assertThat(money(p)).containsExactly(0L, 0L);
+        paymentChecks();
+    }
+
+    @Test
+    @DisplayName("승인 전에 다른 카드인 것을 알면 PG에 승인을 요청하지 않고, 그 주문은 맞는 카드로 다시 낼 수 있다")
+    void wrongCardBeforeApproval() {
+        payPolicy(null, "5.0", 0, "Y", SHINHAN, 2);
+        long id = orderBy(3, List.of(line(4, 1, null)), null, SHINHAN, 103_550);
+        for (String issuer : List.of("61", "ZZ")) {   // 다른 카드사, 우리가 모르는 코드
+            String no = startCard(3, id), pk = "pk-" + key();
+            pg.prepareIssuer(pk, issuer);
+            var v = payments.confirm(3, no, new PaymentConfirmRequest(pk, 103_550L));
+            assertThat(v.paymentStatusCd).isEqualTo("FAILED");
+            assertThat(v.paymentFailureReasonCd).isEqualTo("PAYMENT_METHOD_MISMATCH");
+            assertThat(v.autoCancelStatusCd).isNull();
+            assertThat(v.payAgain).isTrue();
+            assertThat(pg.calls(pk)).isZero();
+        }
+        assertThat(refunded(id)).isZero();
+        pay(3, id);
+        assertThat(row(id).get("ORDER_STATUS_CD")).isEqualTo("PAID");
+        paymentChecks();
+    }
+
+    @Test
+    @DisplayName("승인한 뒤 다른 카드로 드러나면 주문을 확정하지 않고 전액 취소한다. 취소가 확인되기 전에는 다시 결제하지 못하고, 확인되면 결제할 수 있다")
+    void wrongCardAfterApproval() {
+        payPolicy(null, "5.0", 0, "Y", SHINHAN, 2);
+        long id = orderBy(3, List.of(line(4, 1, null)), null, SHINHAN, 103_550);
+        String no = startCard(3, id), pk = "pk-" + key(), cno = no + "-C001";
+        pg.prepare(pk, r -> cardOf(r, "61"));
+        pg.prepareCancel(cno, r -> { throw new com.shop.payment.pg.PgUnknownResultException("read timeout"); });
+        payments.confirm(3, no, new PaymentConfirmRequest(pk, 103_550L));
+        var v = payments.view(3, no);
+        assertThat(v.paymentStatusCd).isEqualTo("APPROVED");
+        assertThat(v.paymentFailureReasonCd).isEqualTo("PAYMENT_METHOD_MISMATCH");
+        assertThat(v.autoCancelStatusCd).isEqualTo("UNKNOWN");
+        assertThat(v.payAgain).isFalse();
+        assertThat(row(id).get("ORDER_STATUS_CD")).isEqualTo("PAYMENT_PENDING");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Integer.class, id)).isZero();
+        assertThat(orderQuery.detail(3, no(id)).cancelingPaymentNo).isEqualTo(no);
+        code(() -> startCard(3, id), ErrorCode.PAYMENT_CANCEL_UNCONFIRMED);
+        payments.confirm(3, no, new PaymentConfirmRequest(pk, 103_550L));   // 브라우저가 한 번 더 보냈다
+        assertThat(pg.calls(pk)).isEqualTo(1);
+        assertThat(refunded(id)).isEqualTo(103_550);   // 취소 요청은 하나
+
+        pg.prepareCancelInquiry(cno, r -> com.shop.payment.pg.FakePgClient.doneCancel(new com.shop.payment.pg.FakePgClient.CancelRequest(r.pgCd(), r.paymentKey(), cno, 103_550, 0, null, 1), OffsetDateTime.of(NOW, ZoneOffset.ofHours(9))));
+        clock.set(NOW.plusMinutes(6));
+        refunds.inquireAndRetryCancels();
+        assertThat(payments.view(3, no)).satisfies(x -> { assertThat(x.autoCancelStatusCd).isEqualTo("CANCELED"); assertThat(x.payAgain).isTrue(); });
+        pay(3, id);
+        assertThat(row(id).get("ORDER_STATUS_CD")).isEqualTo("PAID");
+        assertThat(refunded(id)).isEqualTo(103_550);
+        paymentChecks();
+    }
+
+    @Test
+    @DisplayName("승인 결과를 못 받은 결제를 나중에 조회해 다른 카드로 드러나도 확정하지 않고 취소한다. 우리 카드사로 바꿀 수 없는 코드도 맞는 것으로 보지 않는다")
+    void wrongCardFoundByInquiry() {
+        payPolicy(null, "5.0", 0, "Y", SHINHAN, 2);
+        for (String issuer : List.of("61", "ZZ")) {
+            long id = orderBy(3, List.of(line(4, 1, null)), null, SHINHAN, 103_550);
+            String no = startCard(3, id), pk = "pk-" + key();
+            pg.prepare(pk, r -> { throw new com.shop.payment.pg.PgUnknownResultException("read timeout"); });
+            assertThat(payments.confirm(3, no, new PaymentConfirmRequest(pk, 103_550L))).satisfies(v -> { assertThat(v.paymentStatusCd).isEqualTo("UNKNOWN"); assertThat(v.payAgain).isFalse(); });
+            code(() -> startCard(3, id), ErrorCode.PAYMENT_IN_PROGRESS);
+            pg.prepareInquiry(pk, r -> cardOf(new com.shop.payment.pg.FakePgClient.Request(r.pgCd(), r.paymentKey(), r.orderId(), 103_550), issuer));
+            paymentBatch.inquireUnknownApprovals();
+            assertThat(payments.view(3, no)).satisfies(v -> { assertThat(v.paymentFailureReasonCd).isEqualTo("PAYMENT_METHOD_MISMATCH"); assertThat(v.autoCancelStatusCd).isEqualTo("CANCELED"); assertThat(v.payAgain).isTrue(); });
+            assertThat(row(id).get("ORDER_STATUS_CD")).isEqualTo("PAYMENT_PENDING");
+            paymentChecks();
+        }
     }
 }

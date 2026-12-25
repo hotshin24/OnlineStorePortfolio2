@@ -71,6 +71,14 @@ public class FakePgClient implements PgClient {
         return s != null ? s.get() : "fakecard_" + Integer.toHexString(paymentKey.hashCode());
     }
 
+    private final Map<String, String> issuers = new ConcurrentHashMap<>();
+
+    @Override
+    public String cardIssuer(String pgCd, String paymentKey, String orderId) { return issuers.get(paymentKey); }
+
+    /** 테스트: 승인 전에 알려 줄 카드사 코드. 정하지 않으면 PG가 알려 주지 않는 것으로 본다 */
+    public void prepareIssuer(String paymentKey, String issuerCode) { issuers.put(paymentKey, issuerCode); }
+
     /** 테스트: 이 결제 키로 인증한 카드를 정한다 (null = PG가 값을 주지 않음, 예외를 던지면 조회 실패) */
     public void prepareCard(String paymentKey, java.util.function.Supplier<String> card) {
         cards.put(paymentKey, card);

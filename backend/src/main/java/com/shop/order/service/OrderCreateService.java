@@ -18,6 +18,7 @@ import com.shop.order.discount.EmployeeDiscount;
 import com.shop.order.discount.EmployeeLimits;
 import com.shop.order.discount.OrderPoints;
 import com.shop.order.discount.OrderDiscountService;
+import com.shop.order.discount.PaymentChoice;
 import com.shop.order.discount.OrderDiscounts;
 import com.shop.order.domain.*;
 import com.shop.order.mapper.OrderMapper;
@@ -137,7 +138,7 @@ public class OrderCreateService {
             OrderDiscountService.Selection sel = selection(req.items(), req.cartMemberCouponId(), req.deliveryFeeMemberCouponId());
             EmployeeLimits.State employee = employees.open(memberId, now, true);   // 회원 → 한도 → 할인 정책 → 쿠폰
             OrderDiscountService.Prepared discount = discounts.prepare(m, skus, sel, now, true, employee);
-            Amounts a = computeAmounts(m, skus, qtyBySku, discount, req.pointUseAmt(), employee);
+            Amounts a = computeAmounts(m, skus, qtyBySku, discount.pay(req.payment()), req.pointUseAmt(), employee);
             // 고른 쿠폰을 하나라도 못 쓰면 주문하지 않는다. 고객이 할인된 줄 알고 결제하는 일을 막는다
             if (!discount.unused().isEmpty())
                 throw new BusinessException(ErrorCode.COUPON_NOT_USABLE, "쓸 수 없는 쿠폰이 있습니다. 쿠폰을 다시 고르세요.", Map.of("unusedCoupons", discount.unused()));
@@ -154,6 +155,8 @@ public class OrderCreateService {
             mapper.insertOrderDetail(detailRow(order.orderId, req, requestIp, now));
             employees.reserve(employee, a.employeeDiscountAmt);
             mapper.insertMemberOrderDetail(memberDetailRow(order.orderId, m, a, employee));
+            PaymentChoice condition = discount.appliedCondition();   // 결제 수단 할인을 준 주문만 조건을 적는다 (OC-392 B, PYC-254 A)
+            if (condition != null) mapper.insertPaymentCondition(order.orderId, condition, new com.shop.common.persistence.Audited() {});
             List<StockCommitmentService.ReserveLine> reserve = new ArrayList<>();
             int sn = 0;
             for (ItemAmounts ia : a.items) {
@@ -172,6 +175,8 @@ public class OrderCreateService {
                 d.itemProductCouponDiscountAmt = ia.productCouponAmt;
                 d.cartMemberCouponId = ia.cartCouponAmt > 0 ? sel.cartCouponId() : null;
                 d.itemCartCouponDiscountAmt = ia.cartCouponAmt;
+                d.paymentMethodDiscountPolicyId = ia.paymentMethodAmt > 0 ? a.paymentMethodPolicyId : null;
+                d.itemPaymentMethodDiscountAmt = ia.paymentMethodAmt;
                 d.itemPurchasePointUsedAmt = point.purchase()[sn - 1];
                 d.itemOtherPointUsedAmt = point.other()[sn - 1];
                 d.pointEarnRt = ia.pointRt;
@@ -204,7 +209,9 @@ public class OrderCreateService {
                                @jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max = 50)
                                @jakarta.validation.Valid List<OrderCreateRequest.Line> items,
                                @jakarta.validation.constraints.Pattern(regexp = "[0-9]{5}") String postalCode,
-                               Long cartMemberCouponId, Long deliveryFeeMemberCouponId, @jakarta.validation.constraints.Min(0) Long pointUseAmt) {
+                               Long cartMemberCouponId, Long deliveryFeeMemberCouponId, @jakarta.validation.constraints.Min(0) Long pointUseAmt,
+                               /* 고른 결제 수단. 아직 고르지 않았으면 비움 */ @jakarta.validation.Valid PaymentChoice payment) {
+        public QuoteRequest(String orderEntryPath, List<OrderCreateRequest.Line> items, String postalCode, Long cartMemberCouponId, Long deliveryFeeMemberCouponId, Long pointUseAmt) { this(orderEntryPath, items, postalCode, cartMemberCouponId, deliveryFeeMemberCouponId, pointUseAmt, null); }
         public QuoteRequest(String orderEntryPath, List<OrderCreateRequest.Line> items, String postalCode, Long cartMemberCouponId, Long deliveryFeeMemberCouponId) { this(orderEntryPath, items, postalCode, cartMemberCouponId, deliveryFeeMemberCouponId, null); }
         public QuoteRequest(String orderEntryPath, List<OrderCreateRequest.Line> items) { this(orderEntryPath, items, null); }
         public QuoteRequest(String orderEntryPath, List<OrderCreateRequest.Line> items, String postalCode) { this(orderEntryPath, items, postalCode, null, null); }
@@ -218,7 +225,15 @@ public class OrderCreateService {
                         Map<Long, com.shop.order.discount.DiscountResolver.Unused> unusedCoupons, List<OrderDiscountService.AvailableCoupon> availableCoupons,
                         /* 이 주문에 쓰는 적립금, 지금 가장 많이 쓸 수 있는 금액. 기능이 꺼져 있으면 0 */ long pointUsedAmt, long maxPointUseAmt,
                         /* 임직원 할인과 결과(APPLIED, LIMIT_PARTIAL, LIMIT_EXHAUSTED, ITEMS_EXCLUDED), 이 주문을 하기 전에 남은 한도. 임직원이 아니면 0, null, null */
-                        long employeeDiscountAmt, String employeeDiscountResultCd, Long employeeLimitLeftAmt) {}
+                        long employeeDiscountAmt, String employeeDiscountResultCd, Long employeeLimitLeftAmt,
+                        /* 고른 수단으로 받은 결제 수단 할인 (promotionDiscountAmt에 이미 들어 있다)과 그 이름 */ long paymentMethodDiscountAmt, String paymentMethodDiscountNm,
+                        /* 이 상품들에 열린 결제 수단 할인을 조건마다 하나씩 */ List<PaymentOffer> paymentOffers,
+                        /* 지금보다 덜 내는 다른 수단 가운데 가장 적게 내는 것. 없으면 null. 알려 주기만 하고 바꾸지 않는다 (PYC-255 A) */ BetterPayment betterPayment) {}
+
+    /** @param paymentAmt 이 수단을 고르면 낼 금액. 지금 고른 쿠폰과 적립금으로는 셈할 수 없으면 null @param shortAmt 최소 구매 금액까지 모자란 금액 */
+    public record PaymentOffer(PaymentChoice condition, String name, com.shop.promotion.service.CouponWalletService.Benefit benefit, long minPurchaseAmt, String stateCd, long shortAmt, Long paymentAmt) {}
+
+    public record BetterPayment(PaymentChoice condition, String name, long paymentAmt, long saveAmt) {}
 
     public record QuoteLine(long skuId, int qty, long unitPriceAmt, long productAmt, long gradeDiscountAmt, long itemPaymentAmt,
                             long promotionDiscountAmt, String promotionNm, long productCouponDiscountAmt, long cartCouponDiscountAmt, long pointUsedAmt, long employeeDiscountAmt) {}
@@ -243,8 +258,11 @@ public class OrderCreateService {
         checkTargetAndLimits(m, skus, qtyBySku, today);
         EmployeeLimits.State employee = employees.open(memberId, now, false);
         OrderDiscountService.Prepared discount = discounts.prepare(m, skus, selection(req.items(), req.cartMemberCouponId(), req.deliveryFeeMemberCouponId()), now, false, employee);
-        Amounts a = computeAmounts(m, skus, qtyBySku, discount, req.pointUseAmt(), employee);
+        List<PaymentOffer> offers = paymentOffers(m, skus, qtyBySku, discount, req.pointUseAmt(), employee);
+        Amounts a = computeAmounts(m, skus, qtyBySku, discount.pay(req.payment()), req.pointUseAmt(), employee);   // 고른 수단은 마지막에 셈한다. 준비한 것에는 마지막 결과가 남는다
         requireMinPayment(a.paymentAmt);
+        BetterPayment better = offers.stream().filter(o -> o.paymentAmt != null && o.paymentAmt < a.paymentAmt && o.paymentAmt >= props.minPaymentAmount()).min(java.util.Comparator.comparing(PaymentOffer::paymentAmt))
+                .map(o -> new BetterPayment(o.condition, o.name, o.paymentAmt, a.paymentAmt - o.paymentAmt)).orElse(null);
         List<QuoteLine> lines = a.items.stream()
                 .map(i -> new QuoteLine(i.sku().skuId, i.qty(), i.unitPriceAmt(), i.productAmt(), i.gradeDiscountAmt(), i.itemPaymentAmt(),
                         i.promotionDiscountAmt(), discount.name(i.discountPolicyId()), i.productCouponAmt(), i.cartCouponAmt(), i.pointUsedAmt(), i.employeeDiscountAmt())).toList();
@@ -252,7 +270,24 @@ public class OrderCreateService {
                 a.deliveryFeeDiscountReasonCd, a.baseDeliveryFeeAmt - a.deliveryFeeDiscountAmt, a.paymentAmt, a.expectedPointTotal,
                 a.freeDeliveryThresholdAmt, members.termsOfServiceVersion(), a.promotionDiscountAmt, a.couponDiscountAmt, discount.unused(), discounts.available(m, skus, now, employee.employee()),
                 a.pointUsedAmt, points.max(memberId, a.productTotalAmt - a.gradeDiscountAmt - a.employeeDiscountAmt - a.promotionDiscountAmt - a.couponDiscountAmt, a.paymentAmt + a.pointUsedAmt, props.minPaymentAmount()),
-                a.employeeDiscountAmt, a.employeeDiscountResultCd, employee.employee() ? (Long) Math.max(0, employee.leftAmt()) : null);
+                a.employeeDiscountAmt, a.employeeDiscountResultCd, employee.employee() ? (Long) Math.max(0, employee.leftAmt()) : null,
+                a.paymentMethodDiscountAmt, discount.name(a.paymentMethodPolicyId), offers, better);
+    }
+
+    /** 결제 수단 할인마다 그 수단을 골랐을 때의 결과. 주문 생성과 같은 셈을 조건마다 한 번씩 한다 */
+    private List<PaymentOffer> paymentOffers(OrderMemberSnapshot m, List<OrderableSku> skus, Map<Long, Integer> qtyBySku, OrderDiscountService.Prepared discount, Long pointUseAmt, EmployeeLimits.State employee) {
+        List<PaymentOffer> out = new ArrayList<>();
+        for (PaymentChoice c : discount.paymentConditions()) {
+            Long amt = null;
+            try {
+                amt = computeAmounts(m, skus, qtyBySku, discount.pay(c), pointUseAmt, employee).paymentAmt;
+            } catch (BusinessException e) {
+                if (e.code() != ErrorCode.POINT_USE_LIMIT) throw e;   // 더 깎이면 쓰겠다고 적은 적립금이 남는 상품 금액을 넘을 수 있다
+            }
+            OrderDiscountService.OfferResult r = discount.paymentOffer();
+            out.add(new PaymentOffer(c, r.name(), r.benefit(), r.minPurchaseAmt(), r.state().name(), r.shortAmt(), amt));
+        }
+        return out;
     }
 
     /** 최소 결제 금액 (주문 3-8 C, CM-43 A, 구현 IM-854 B): 주문 생성과 금액 미리 보기에서 같은 오류로 거절 */
@@ -322,7 +357,7 @@ public class OrderCreateService {
     // ---------------------------------------------------------------- 금액
 
     record ItemAmounts(OrderableSku sku, int qty, long unitPriceAmt, long productAmt, long gradeDiscountAmt, long itemPaymentAmt,
-                       BigDecimal pointRt, long expectedPointEarnAmt, Long discountPolicyId, long promotionDiscountAmt, long productCouponAmt, long cartCouponAmt, long pointUsedAmt, long employeeDiscountAmt) {}
+                       BigDecimal pointRt, long expectedPointEarnAmt, Long discountPolicyId, long promotionDiscountAmt, long productCouponAmt, long cartCouponAmt, long pointUsedAmt, long employeeDiscountAmt, long paymentMethodAmt) {}
 
     private static OrderDiscountService.Selection selection(List<OrderCreateRequest.Line> items, Long cartCouponId, Long deliveryCouponId) {
         Map<Long, Long> bySku = new LinkedHashMap<>();
@@ -336,7 +371,8 @@ public class OrderCreateService {
         long baseDeliveryFeeAmt, deliveryFeeDiscountAmt, paymentAmt, pgTaxableAmt, pgTaxExemptAmt, pgVatAmt;
         String deliveryFeeDiscountReasonCd, gradeDiscountResultCd, gradePointEarnResultCd;
         Long freeDeliveryThresholdAmt, deliveryCouponId;
-        long promotionDiscountAmt, couponDiscountAmt, pointUsedAmt, employeeDiscountAmt;
+        long promotionDiscountAmt, couponDiscountAmt, pointUsedAmt, employeeDiscountAmt, paymentMethodDiscountAmt;   // 프로모션 할인에는 결제 수단 할인이 들어 있다 (OC-392 B)
+        Long paymentMethodPolicyId;
         String employeeDiscountResultCd;
     }
 
@@ -367,6 +403,7 @@ public class OrderCreateService {
         EmployeeDiscount.Plan plan = EmployeeDiscount.best(sale, grade, full, employee.leftAmt(), (amts, emp) -> discount.items(sale, qty, amts, emp));
         Resolved r = plan.resolved();
         a.employeeDiscountResultCd = employee.resultCd(plan, full);
+        a.paymentMethodPolicyId = r.paymentPolicyId();
         // 적립금은 할인을 모두 뺀 상품 금액에서 쓴다. 무료배송 기준에는 넣지 않는다 (OC-97 A)
         long[] before = new long[n];
         for (int i = 0; i < n; i++) before[i] = sale[i] - r.amounts().lines().get(i).total();
@@ -382,12 +419,13 @@ public class OrderCreateService {
             long earn = pct(pay, itemPointRt);
             if (!"Y".equals(k.pointEarnExcludedYn)) a.gradePointEarnBaseAmt += pay;
             a.items.add(new ItemAmounts(k, qtyBySku.get(k.skuId), unit[i], sale[i], gradeAmt, pay, itemPointRt.setScale(2, RoundingMode.UNNECESSARY), earn,
-                    r.instantPolicyId().get(i), x.promotionAmt(), x.couponAmt(), x.cartCouponAmt(), point[i], employeeAmt));
+                    r.instantPolicyId().get(i), x.promotionAmt(), x.couponAmt(), x.cartCouponAmt(), point[i], employeeAmt, x.paymentMethodAmt()));
             a.employeeDiscountAmt += employeeAmt;
             a.pointUsedAmt += point[i];
             a.productTotalAmt += sale[i];
             a.gradeDiscountAmt += gradeAmt;
-            a.promotionDiscountAmt += x.promotionAmt();
+            a.promotionDiscountAmt += x.promotionAmt() + x.paymentMethodAmt();
+            a.paymentMethodDiscountAmt += x.paymentMethodAmt();
             a.couponDiscountAmt += x.couponAmt() + x.cartCouponAmt();
             a.expectedPointTotal += earn;
             if ("TAXABLE".equals(k.taxationTypeCd)) a.pgTaxableAmt += pay; else a.pgTaxExemptAmt += pay;
@@ -601,6 +639,7 @@ public class OrderCreateService {
                 .forEach(l -> sb.append('|').append(l.skuId()).append(':').append(l.qty()).append(l.memberCouponId() == null ? "" : ":c" + l.memberCouponId()));
         sb.append("|coupon:").append(req.cartMemberCouponId() == null && req.deliveryFeeMemberCouponId() == null ? "" : req.cartMemberCouponId() + "," + req.deliveryFeeMemberCouponId())
                 .append("|point:0|deposit:0|pay:").append(req.expectedPaymentAmt()).append("|path:").append(req.orderEntryPath());
+        if (req.payment() != null) sb.append("|method:").append(req.payment().methodCd()).append(',').append(req.payment().easyPayProviderCd()).append(',').append(req.payment().cardCompanyCd());
         return Hasher.sha256(sb.toString());
     }
 

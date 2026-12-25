@@ -18,6 +18,8 @@ public class OrderItemDetailRow extends Audited {
     public long itemProductCouponDiscountAmt;
     public Long cartMemberCouponId;
     public long itemCartCouponDiscountAmt;
+    public Long paymentMethodDiscountPolicyId;
+    public long itemPaymentMethodDiscountAmt;
     public long itemPurchasePointUsedAmt;
     public long itemOtherPointUsedAmt;
     public BigDecimal pointEarnRt;
