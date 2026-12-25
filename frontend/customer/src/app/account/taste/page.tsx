@@ -22,5 +22,5 @@ export default function Page() {
 
 async function View() {
   const tree = visibleTree(await getManagedCategories(channelFromUserAgent((await headers()).get("user-agent"))));
-  return <MyStyle categories={tree.map((c) => ({ key: c.pathKey!, name: c.name! }))} />;
+  return <MyStyle categories={tree.map((c) => ({ id: c.categoryId!, name: c.name! }))} />;
 }

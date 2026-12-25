@@ -2,25 +2,39 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { TASTE_MAX_CATEGORIES, TASTE_SIZES } from "@/config/taste";
+import { TASTE_COLORS, TASTE_MAX_CATEGORIES, TASTE_TERMS, TASTE_TERMS_VERSION } from "@/config/taste";
 import { day } from "@/lib/day";
 import type { ReviewError } from "@/lib/reviews";
-import { getTaste, resetTaste, saveInterests, setPersonalized, type Interests, type Taste } from "@/lib/taste";
+import { getTaste, resetTaste, saveInterests, setPersonalized, type Interests, type Taste, type TasteItem } from "@/lib/taste";
 import { useLeaveGuard } from "@/components/inquiry/useLeaveGuard";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import { Loading } from "@/components/ui/Loading";
 import form from "@/components/ui/Form.module.css";
 import table from "@/components/ui/Table.module.css";
 import account from "./Account.module.css";
 import styles from "./MyStyle.module.css";
 
-// 취향 (T1, IM-1572 A): 고객이 고른 것과 구매로 셈한 것을 나눠 보인다. 셈은 꺼진 채로 시작하고, 켜기·끄기·처음부터와 근거·셈한 때·정책 버전을 모두 보인다.
-// 점수는 화면이 셈하지 않는다. 가격과 할인에는 쓰지 않는다.
-type Cat = { key: string; name: string };
-const errorText = (e: ReviewError) =>
-  e.status === 401 ? "Please sign in again." : e.code === "MEMBER_WITHDRAWAL_PENDING" ? "Your account is scheduled for deletion. Cancel the deletion in My Profile to use this." : "Something went wrong. Please try again.";
-const same = (a: Interests, b: Interests) => [...a.categories].sort().join() === [...b.categories].sort().join() && TASTE_SIZES.every(([k]) => (a.sizes[k] ?? null) === (b.sizes[k] ?? null));
+// 취향 (T1, IM-1572 A): 고객이 고른 것과 구매로 계산한 것을 나눠 보인다. 계산은 꺼진 채로 시작하고, 켜기 전에 확정된 글을 모두 보인다(개인화글-1 A).
+// 점수는 화면이 계산하지 않는다. 가격과 할인에는 쓰지 않는다.
+type Cat = { id: number; name: string };
+const errorText = (e: ReviewError) => {
+  switch (e.code) {
+    case "MEMBER_WITHDRAWAL_PENDING":
+      return "Your account is scheduled for deletion. Cancel the deletion in My Profile to use this.";
+    case "TASTE_NOT_OPEN":
+      return "Personalization isn't available yet.";
+    case "TASTE_TERMS_CHANGED":
+      return "This information has been updated. Please refresh the page and read it again.";
+    default:
+      return e.status === 401 ? "Please sign in again." : "Something went wrong. Please try again.";
+  }
+};
+const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+const same = (a: Interests, b: Interests) => [a, b].map((x) => [[...x.categoryIds].sort(), [...x.colors].sort()].join("|")).every((v, _, all) => v === all[0]);
+const picked = (t: Taste): Interests => {
+  const mine = t.items.filter((x) => x.source === "EXPLICIT");
+  return { categoryIds: mine.flatMap((x) => x.target.categoryId ?? []), colors: mine.flatMap((x) => x.target.code ?? []) };
+};
 
 export function MyStyle({ categories }: { categories: Cat[] }) {
   const [taste, setTaste] = useState<Taste | null>(null);
@@ -41,8 +55,8 @@ export function MyStyle({ categories }: { categories: Cat[] }) {
       <p className={account.text}>We use this to help you find items. It never changes prices or discounts.</p>
       {taste ? (
         <>
-          <MyInterests first={taste.interests} options={taste.sizeOptions} categories={categories} />
-          <Scores taste={taste} categories={categories} reload={read} />
+          <MyInterests taste={taste} categories={categories} onSaved={setTaste} />
+          <Scores taste={taste} onChange={setTaste} />
         </>
       ) : failed ? (
         <p className={form.alert} role="alert">
@@ -58,24 +72,28 @@ export function MyStyle({ categories }: { categories: Cat[] }) {
   );
 }
 
-function MyInterests({ first, options, categories }: { first: Interests; options: Taste["sizeOptions"]; categories: Cat[] }) {
+function MyInterests({ taste, categories, onSaved }: { taste: Taste; categories: Cat[]; onSaved: (t: Taste) => void }) {
   const router = useRouter();
-  const [saved, setSaved] = useState(first);
-  const [draft, setDraft] = useState(first);
+  const saved = picked(taste);
+  const [draft, setDraft] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const dirty = !same(saved, draft);
   const [leave, setLeave] = useLeaveGuard(dirty && !busy);
   const edit = (d: Interests) => (setDraft(d), setMessage(null));
-  const full = draft.categories.length >= TASTE_MAX_CATEGORIES;
+  const full = draft.categoryIds.length >= TASTE_MAX_CATEGORIES;
+
+  // 메뉴에서 빠진 분류를 골라 두었으면 그것도 보여야 지울 수 있다
+  const gone = taste.items.flatMap((x) => (x.source === "EXPLICIT" && x.target.categoryId && !categories.some((c) => c.id === x.target.categoryId) ? { id: x.target.categoryId, name: x.target.name } : []));
 
   async function save(e: FormEvent) {
     e.preventDefault();
     if (busy || !dirty) return;
     setBusy(true);
     try {
-      await saveInterests(draft);
-      setSaved(draft);
+      const next = await saveInterests(draft);
+      onSaved(next);
+      setDraft(picked(next));
       setMessage({ ok: true, text: "Saved." });
     } catch (x) {
       setMessage({ ok: false, text: errorText(x as ReviewError) });
@@ -93,12 +111,12 @@ function MyInterests({ first, options, categories }: { first: Interests; options
         <fieldset className={styles.categories}>
           <legend>Categories you like (up to {TASTE_MAX_CATEGORIES})</legend>
           <ul>
-            {categories.map((c) => {
-              const on = draft.categories.includes(c.key);
+            {[...categories, ...gone].map((c) => {
+              const on = draft.categoryIds.includes(c.id);
               return (
-                <li key={c.key}>
+                <li key={c.id}>
                   <label className={form.check}>
-                    <input type="checkbox" checked={on} disabled={!on && full} onChange={() => edit({ ...draft, categories: on ? draft.categories.filter((k) => k !== c.key) : [...draft.categories, c.key] })} />
+                    <input type="checkbox" checked={on} disabled={!on && full} onChange={() => edit({ ...draft, categoryIds: flip(draft.categoryIds, c.id) })} />
                     <span>{c.name}</span>
                   </label>
                 </li>
@@ -106,11 +124,19 @@ function MyInterests({ first, options, categories }: { first: Interests; options
             })}
           </ul>
         </fieldset>
-        <div className={styles.sizes}>
-          {TASTE_SIZES.filter(([k]) => options[k]?.length).map(([k, label]) => (
-            <ListboxSelect key={k} size="form" label={label} value={draft.sizes[k] ?? ""} options={[{ value: "", label: "Not set" }, ...options[k].map((s) => ({ value: s, label: s }))]} onChange={(v) => edit({ ...draft, sizes: { ...draft.sizes, [k]: v || null } })} />
-          ))}
-        </div>
+        <fieldset className={styles.categories}>
+          <legend>Colors you like</legend>
+          <ul>
+            {TASTE_COLORS.map(([code, name]) => (
+              <li key={code}>
+                <label className={form.check}>
+                  <input type="checkbox" checked={draft.colors.includes(code)} onChange={() => edit({ ...draft, colors: flip(draft.colors, code) })} />
+                  <span>{name}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
         <button type="submit" className={account.btnDark} disabled={!dirty} aria-busy={busy}>
           {busy ? "Saving…" : "Save"}
         </button>
@@ -127,20 +153,25 @@ function MyInterests({ first, options, categories }: { first: Interests; options
   );
 }
 
-function Scores({ taste, categories, reload }: { taste: Taste; categories: Cat[]; reload: () => Promise<void> }) {
-  const [ask, setAsk] = useState<"off" | "reset" | null>(null);
+function Scores({ taste, onChange }: { taste: Taste; onChange: (t: Taste) => void }) {
+  const [ask, setAsk] = useState<"on" | "off" | "reset" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const on = taste.enabledAt !== null;
+  const items = taste.items.filter((x) => x.source === "INFERRED");
 
-  async function run(job: () => Promise<void>, done: string) {
+  function open(what: "on" | "off" | "reset") {
+    setError(null);
+    setMessage("");
+    setAsk(what);
+  }
+  async function run(job: () => Promise<Taste>, done: string) {
     if (busy) return;
     setBusy(true);
     setError(null);
-    setMessage("");
     try {
-      await job();
-      await reload();
+      onChange(await job());
       setAsk(null);
       setMessage(done);
     } catch (e) {
@@ -149,6 +180,7 @@ function Scores({ taste, categories, reload }: { taste: Taste; categories: Cat[]
       setBusy(false);
     }
   }
+  const close = () => (setAsk(null), setError(null));
 
   return (
     <section className={account.block} aria-labelledby="scores">
@@ -156,70 +188,80 @@ function Scores({ taste, categories, reload }: { taste: Taste; categories: Cat[]
         Based on your orders
       </h2>
       <label className={form.check}>
-        <input type="checkbox" role="switch" checked={taste.personalized} disabled={busy} onChange={(e) => (e.target.checked ? void run(() => setPersonalized(true), "Personalization is on.") : setAsk("off"))} />
-        <span>Personalize with my orders</span>
+        {/* 누르면 바로 켜지지 않는다. 글을 읽고 창에서 켠다 */}
+        <input type="checkbox" role="switch" checked={on} disabled={busy || (!on && !taste.consentVersion)} onChange={() => open(on ? "off" : "on")} />
+        <span>Personalize my shopping</span>
       </label>
-      {!taste.personalized && <p className={account.text}>This is off. We don&apos;t calculate anything from your orders until you turn it on.</p>}
+      {!on && <p className={account.text}>{taste.consentVersion ? "This is off. We don't work out anything from your orders until you turn it on." : "This isn't available yet. We don't work out anything from your orders."}</p>}
       <p className={message ? form.notice : styles.quiet} role="status">
         {message}
       </p>
-      {error && ask === null && (
-        <p className={form.alert} role="alert">
-          {error}
-        </p>
-      )}
-      {taste.personalized && taste.scores.length === 0 && <p className={account.text}>No scores yet. They appear after your first order is completed.</p>}
-      {taste.personalized && taste.scores.length > 0 && (
+      {on && items.length === 0 && <p className={account.text}>No results yet. They appear after your first order is completed.</p>}
+      {on && items.length > 0 && (
         <>
           <div className={table.wrap}>
             <table className={table.table}>
-              <caption className={form.srOnly}>Your style scores</caption>
+              <caption className={form.srOnly}>What we worked out from your orders</caption>
               <thead>
                 <tr>
-                  <th scope="col">Category</th>
+                  <th scope="col">Interest</th>
                   <th scope="col">Score</th>
                   <th scope="col">Why</th>
                 </tr>
               </thead>
-              <tbody>
-                {taste.scores.map((s) => (
-                  <tr key={s.category}>
-                    <th scope="row">{categories.find((c) => c.key === s.category)?.name ?? s.category}</th>
-                    <td>
-                      <span className={styles.score}>
-                        <meter min={0} max={100} value={s.score} aria-hidden="true" /> {s.score}
-                      </span>
-                    </td>
-                    <td>
-                      {s.orderCount} {s.orderCount === 1 ? "order" : "orders"} in the last {s.months} months
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
+              <tbody>{items.map(row)}</tbody>
             </table>
           </div>
           <p className={styles.sub}>
             {taste.calculatedAt && `Updated on ${day(taste.calculatedAt)}`}
-            {taste.policyVersion && ` · Policy version ${taste.policyVersion}`}
+            {taste.ruleVer && ` · Policy version ${taste.ruleVer}`}
           </p>
         </>
       )}
       <details className={styles.how}>
         <summary>How is this calculated?</summary>
-        <p>We count items you kept. Returns because of our mistake, such as a defect or a wrong item, don&apos;t count against a category.</p>
-        <p>We don&apos;t use your browsing, messages, reviews or any sensitive information, and we don&apos;t share your scores or orders with outside AI services.</p>
+        <p>We count items you kept. Returns because of our mistake, such as a defect or a wrong item, don&apos;t count against a category or color.</p>
+        <p>We don&apos;t use what you view, search for, save, or say to our AI services.</p>
       </details>
-      {taste.personalized && (
-        <button type="button" className={form.textLink} onClick={() => (setError(null), setAsk("reset"))}>
-          Reset my scores
+      {on && (
+        <button type="button" className={form.textLink} onClick={() => open("reset")}>
+          Start over
         </button>
       )}
-      <ConfirmDialog open={ask === "off"} title="Turn off personalization?" confirmLabel="Turn off" busy={busy} error={error} onConfirm={() => run(() => setPersonalized(false), "Personalization is off. Your scores were deleted.")} onClose={() => (setAsk(null), setError(null))}>
-        <p>Your scores will be deleted. Interests you picked stay.</p>
+      <ConfirmDialog open={ask === "on"} title="Personalize my shopping" confirmLabel="Turn on" cancelLabel="Not now" busy={busy} error={error} onConfirm={() => run(() => setPersonalized(true, TASTE_TERMS_VERSION), "Personalization is on.")} onClose={close}>
+        <p>{TASTE_TERMS.intro}</p>
+        <ul className={styles.terms}>
+          {TASTE_TERMS.points.map(([name, text]) => (
+            <li key={name}>
+              <b>{name}</b> {text}
+            </li>
+          ))}
+        </ul>
+        <p>{TASTE_TERMS.outro}</p>
       </ConfirmDialog>
-      <ConfirmDialog open={ask === "reset"} title="Reset your scores?" confirmLabel="Reset" busy={busy} error={error} onConfirm={() => run(resetTaste, "Your scores were reset.")} onClose={() => (setAsk(null), setError(null))}>
-        <p>We&apos;ll delete them and start again from orders you place from now on.</p>
+      <ConfirmDialog open={ask === "off"} title="Turn off personalization?" confirmLabel="Turn off" busy={busy} error={error} onConfirm={() => run(() => setPersonalized(false, null), "Personalization is off. We've deleted the results we worked out from your orders. Interests you chose yourself are still saved, but we won't use them.")} onClose={close}>
+        <p>We&apos;ll delete the results we worked out from your orders. Interests you chose yourself will stay.</p>
+      </ConfirmDialog>
+      <ConfirmDialog open={ask === "reset"} title="Start over?" confirmLabel="Start over" busy={busy} error={error} onConfirm={() => run(resetTaste, "You've started over.")} onClose={close}>
+        <p>We&apos;ll delete the results so far and won&apos;t count orders placed before now. Interests you chose yourself will stay.</p>
       </ConfirmDialog>
     </section>
+  );
+}
+
+function row(x: TasteItem) {
+  const score = Math.round(x.score);
+  return (
+    <tr key={`${x.dimension}-${x.target.categoryId ?? x.target.code}`}>
+      <th scope="row">{x.target.name}</th>
+      <td>
+        <span className={styles.score}>
+          <meter min={0} max={100} value={score} aria-hidden="true" /> {score}
+        </span>
+      </td>
+      <td>
+        {x.orderCnt} {x.orderCnt === 1 ? "order" : "orders"} in the last 12 months
+      </td>
+    </tr>
   );
 }

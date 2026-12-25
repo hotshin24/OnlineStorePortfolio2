@@ -26,6 +26,7 @@ const nextConfig = (phase: string): NextConfig => ({
       NEXT_PUBLIC_DISPLAY_MENU: process.env.NEXT_PUBLIC_DISPLAY_MENU || "off", // 전시 메뉴 (PM-401 A)
       NEXT_PUBLIC_EXHIBITIONS: process.env.NEXT_PUBLIC_EXHIBITIONS || "off", // 기획전 (IM-1564 A)
       NEXT_PUBLIC_STORIES: process.env.NEXT_PUBLIC_STORIES || "off", // 룩북·매거진·코디 (IM-1568 A)
+      NEXT_PUBLIC_TASTE_TERMS: process.env.NEXT_PUBLIC_TASTE_TERMS || "", // 개인화 글의 버전. 법률 확인 전이라 비어 있고, 그동안 켤 수 없다
       NEXT_PUBLIC_TASTE: process.env.NEXT_PUBLIC_TASTE || "off", // 취향 My Style (IM-1572 A)
       NEXT_PUBLIC_RECENT: process.env.NEXT_PUBLIC_RECENT || "off", // 최근 본 상품 (IM-1577 B)
       NEXT_PUBLIC_PAIRINGS: process.env.NEXT_PUBLIC_PAIRINGS || "off", // 어울리는 상품 (IM-1571 A)
