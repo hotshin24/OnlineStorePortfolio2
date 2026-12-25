@@ -277,7 +277,7 @@ class PointLedgerServiceTest {
     @DisplayName("탈퇴 소멸은 손해를 물어 준 보상을 남긴다. 기한을 늘려 다시 준 보상과 계정 합치기로 옮긴 보상도 보상이다 (적립금소멸-1 A)")
     void forfeitKeepsCompensation() {
         long comp = grant("K1", "OTHER", 300, NEXT_YEAR);
-        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1 WHERE POINT_LEDGER_ID = ?", comp);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1, ADJUSTMENT_REASON_CN = NULL, REQUESTED_BY_ADMIN_USER_ID = NULL, APPROVED_BY_ADMIN_USER_ID = NULL WHERE POINT_LEDGER_ID = ?", comp);
         run(() -> { points.reserveUse(m, ORDER, 100); points.confirmUse(ORDER); });
         jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE POINT_LEDGER_ID = ?", TODAY.plusDays(5), comp);
         assertThat(tx(() -> points.restoreUse(m, ORDER, 81, null, 0, 100))).as("기한이 가까워 새 적립으로").isEqualTo(new Restored(0, 100));
@@ -305,9 +305,9 @@ class PointLedgerServiceTest {
     @DisplayName("반품 배송비는 손해 배상에서 빼지 않는다. 손해 배상의 값이 생기기 전에 준 고객 보상도 빼지 않고, 뒤에 준 것에서는 뺀다. 모자라면 뺄 수 있는 만큼만")
     void returnFeeKeepsDamage() {
         long damage = grant("D1", "OTHER", 1_000, TODAY.plusDays(90)), old = grant("D2", "OTHER", 1_000, TODAY.plusDays(91)), good = grant("D3", "OTHER", 1_000, TODAY.plusDays(5));
-        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'DAMAGE_COMPENSATION', CLAIM_ID = 1 WHERE POINT_LEDGER_ID = ?", damage);
-        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1, CREATED_AT = '2026-01-01' WHERE POINT_LEDGER_ID = ?", old);
-        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1, CREATED_AT = '2030-01-01' WHERE POINT_LEDGER_ID = ?", good);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'DAMAGE_COMPENSATION', CLAIM_ID = 1, ADJUSTMENT_REASON_CN = NULL, REQUESTED_BY_ADMIN_USER_ID = NULL, APPROVED_BY_ADMIN_USER_ID = NULL WHERE POINT_LEDGER_ID = ?", damage);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1, ADJUSTMENT_REASON_CN = NULL, REQUESTED_BY_ADMIN_USER_ID = NULL, APPROVED_BY_ADMIN_USER_ID = NULL, CREATED_AT = '2026-01-01' WHERE POINT_LEDGER_ID = ?", old);
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET POINT_ACCRUAL_REASON_CD = 'CLAIM_COMPENSATION', CLAIM_ID = 1, ADJUSTMENT_REASON_CN = NULL, REQUESTED_BY_ADMIN_USER_ID = NULL, APPROVED_BY_ADMIN_USER_ID = NULL, CREATED_AT = '2030-01-01' WHERE POINT_LEDGER_ID = ?", good);
         run(() -> { points.reserveUse(m, ORDER, 3_000); points.confirmUse(ORDER); });
         assertThat(points.previewReturnFee(m, ORDER, 0, 3_000, 2_500)).isEqualTo(1_000);
         assertThat(tx(() -> points.restoreUse(m, ORDER, 81, null, 0, 3_000, 2_500))).as("기한이 가까운 건은 새로 주고 거기서 뺀다").isEqualTo(new PointLedgerService.RestoredWithFee(2_000, 1_000, 1_000));
