@@ -38,6 +38,11 @@
   cursor: pointer;
 }
 
+/* AI STUDIO: 1024px 미만은 오른쪽 위에 있어 메뉴 안에서는 뺀다 */
+.studio {
+  display: none;
+}
+
 .trigger[aria-expanded="true"] {
   color: var(--c-text-strong);
 }
@@ -140,6 +145,25 @@
   .trigger:hover {
     color: var(--c-text-strong);
     border-bottom-color: var(--c-text);
+  }
+
+  .trigger[aria-current="page"] {
+    color: var(--c-text-strong);
+    border-bottom-color: var(--c-text);
+  }
+
+  /* 분류와 나누는 세로선 */
+  .studio {
+    display: flex;
+    gap: var(--sp40);
+  }
+
+  .studio::before {
+    content: "";
+    width: 1px;
+    height: 15px;
+    margin-top: 13px;
+    background: var(--c-text);
   }
 
   .panel {

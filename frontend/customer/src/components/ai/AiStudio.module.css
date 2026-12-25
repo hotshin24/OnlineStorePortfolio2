@@ -1,0 +1,152 @@
+/* AI Studio 쪽의 배치. 글꼴·간격·색은 토큰, 단추는 공용 */
+.page {
+  padding-top: var(--sp30);
+}
+
+.breadcrumb {
+  margin-bottom: var(--sp20);
+}
+
+.intro {
+  max-width: 640px;
+  margin: 0 auto var(--sp25);
+  text-align: center;
+}
+
+.intro h1 {
+  margin: 0 0 var(--sp10);
+  font-family: var(--font-serif);
+  font-size: var(--fs31);
+  font-weight: 400;
+  color: var(--c-text-strong);
+}
+
+.flow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp10) var(--sp15);
+  margin: 0 0 var(--sp30);
+  padding: var(--sp15) 0;
+  list-style: none;
+  counter-reset: flow;
+  font-size: var(--fs14);
+  border-block: 1px solid var(--c-text);
+}
+
+.flow li {
+  counter-increment: flow;
+}
+
+.flow li::before {
+  content: counter(flow) ". ";
+  font-weight: 700;
+}
+
+.cards {
+  display: grid;
+  gap: var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--sp20);
+  background: var(--c-surface);
+}
+
+.card h2 {
+  margin: var(--sp15) 0 var(--sp10);
+  font-family: var(--font-serif);
+  font-size: var(--fs20);
+  font-weight: 400;
+  color: var(--c-text-strong);
+}
+
+.card p {
+  margin: 0 0 var(--sp15);
+  font-size: var(--fs14);
+}
+
+.card ol {
+  display: grid;
+  gap: var(--sp05);
+  flex: 1;
+  align-content: start;
+  margin: 0 0 var(--sp20);
+  padding-left: var(--sp20);
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.tag {
+  align-self: flex-start;
+  padding: 2px var(--sp10);
+  font-size: var(--fs11);
+  color: var(--c-text-sub);
+  border: 1px solid currentColor;
+}
+
+.open {
+  color: var(--c-bg);
+  background: var(--c-text);
+  border-color: var(--c-text);
+}
+
+.demo {
+  color: var(--c-accent);
+}
+
+.action {
+  composes: btn dark from "../ui/Button.module.css";
+}
+
+.card .off {
+  height: 50px;
+  margin: 0;
+  line-height: 48px;
+  text-align: center;
+  color: var(--c-text-sub);
+  border: 1px solid var(--c-line);
+}
+
+p.demo {
+  margin: var(--sp20) 0 0;
+  font-size: var(--fs13);
+  font-weight: 700;
+  text-align: center;
+}
+
+.notes {
+  max-width: 760px;
+  margin: var(--sp15) auto var(--sp60);
+  font-size: var(--fs13);
+  text-align: center;
+  color: var(--c-text-sub);
+}
+
+@media (min-width: 768px) {
+  .flow {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 1024px) {
+  .cards {
+    grid-template-columns: repeat(5, 1fr);
+  }
+
+  .card p {
+    min-height: 63px; /* 세 줄. 카드마다 차례의 첫 줄이 같은 높이에서 시작하게 */
+  }
+
+  .card .off {
+    min-height: 0;
+  }
+}

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
+import { aiServiceModes } from "@/config/aiStudio";
 import drawer from "@/components/layout/BagDrawer.module.css";
 import form from "@/components/ui/Form.module.css";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
@@ -11,9 +12,10 @@ import { AGENT, AI_ENABLED, type AiTab } from "@/lib/ai";
 import { AiConversation } from "./AiConversation";
 import styles from "./Ai.module.css";
 
+// 설정에서 연 것만. 이 판의 사이즈 탭은 검증하지 않은 초안이라 시연에서는 열지 않는다
 const TABS = [
-  { id: "find", label: "Find products" },
-  { id: "size", label: "Find my size" },
+  ...(aiServiceModes.find ? [{ id: "find", label: "Find products" }] : []),
+  ...(aiServiceModes.size ? [{ id: "size", label: "Find my size" }] : []),
 ];
 
 // 고객 도우미 서랍 (IM-1001 A): 장바구니 서랍과 같은 틀·키보드 동작(dialog: 초점 가둠, Esc 닫기, 닫으면 연 단추로 초점)
@@ -42,7 +44,7 @@ export function AiDrawer() {
   return (
     <dialog ref={ref} className={drawer.drawer} aria-labelledby="ai-title" onClose={closeAi}>
       <div className={drawer.head}>
-        <h2 id="ai-title">Shopping assistant</h2>
+        <h2 id="ai-title">AI Studio</h2>
         <button type="button" className={drawer.close} onClick={closeAi}>
           Close
         </button>

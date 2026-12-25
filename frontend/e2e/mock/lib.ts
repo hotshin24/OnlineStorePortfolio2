@@ -41,4 +41,5 @@ export async function adminSession(page: Page, permissions: string[], agents: un
 export async function memberSession(page: Page) {
   await page.route("**/api/members/**", (r) => json(r, { code: "NOT_MOCKED" }, 404));
   await page.route("**/api/members/token/refresh", (r) => json(r, { accessToken: "t", identityReverificationRequired: false }));
+  await page.route("**/api/members/ai/agents", (r) => json(r, ["PRODUCT_FINDER", "SIZE_HELPER"].map((agentCd) => ({ agentCd }))));
 }

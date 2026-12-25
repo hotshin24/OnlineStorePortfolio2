@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { accessToken, useSession } from "@/components/layout/session";
+import { aiServiceModes, type AiServiceId } from "@/config/aiStudio";
 import type { AiApi, AiError, AiTurn } from "./aiRun";
 import { memberCall } from "./order";
 
@@ -14,6 +17,40 @@ export const AI_ENABLED = process.env.NEXT_PUBLIC_AI_ASSISTANT === "on";
 export type AiTab = "find" | "size";
 /** 에이전트 코드 [제안: 3번이 정하면 여기만 바꿈] */
 export const AGENT: Record<AiTab, string> = { find: "PRODUCT_FINDER", size: "SIZE_HELPER" };   // #1, #2
+
+/** AI Studio의 서비스 → 서버의 도우미. 이 판에는 상품 찾기만 있다 (시연용 가지) */
+export const SERVICE_AGENT: Partial<Record<AiServiceId, string>> = AGENT;
+const openHere = new Set((Object.keys(aiServiceModes) as AiServiceId[]).flatMap((id) => SERVICE_AGENT[id] ?? []));
+export const VOICE_ENABLED = false;
+
+let asked: { token: string; list: Promise<string[]> } | undefined;
+/** 서버가 지금 이 회원에게 열어 둔 도우미. 목록에 없으면 단추와 탭을 그리지 않는다. 사진 검색은 실제 업체로 보내는 스위치가 꺼져 있으면 서버가 목록에서 뺀다.
+ * AI Studio 설정(config/aiStudio.ts)에서 열지 않은 도우미도 뺀다. undefined: 읽는 중, null: 읽지 못함 */
+export function useAgentList(): string[] | null | undefined {
+  const { status } = useSession();
+  const [list, setList] = useState<string[] | null>();
+  useEffect(() => {
+    const token = accessToken();
+    if (!AI_ENABLED || status !== "signedIn" || !token) return;
+    if (asked?.token !== token) {
+      const list = memberCall<{ agentCd?: string }[]>("/api/members/ai/agents").then((l) => (Array.isArray(l) ? l.flatMap((a) => a.agentCd ?? []) : []));
+      asked = { token, list };
+      list.catch(() => (asked = undefined));
+    }
+    let alive = true;
+    asked.list.then((l) => alive && setList(l.filter((a) => openHere.has(a))), () => alive && setList(null));
+    return () => {
+      alive = false;
+    };
+  }, [status]);
+  return status === "signedIn" ? list : [];
+}
+
+/** 열린 도우미. 읽는 중이거나 읽지 못했으면 비어 있다 */
+export function useAgents(): string[] {
+  return useAgentList() ?? NONE;
+}
+const NONE: string[] = [];
 
 export function sendErrorText(e: AiError): string {
   if (e.status === 401) return "Your session has ended. Please sign in again.";

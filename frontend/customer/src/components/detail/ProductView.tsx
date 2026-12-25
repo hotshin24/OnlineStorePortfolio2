@@ -14,7 +14,7 @@ import { useShell } from "@/components/layout/ShellProvider";
 import { Gallery } from "./Gallery";
 import { ProductInfo } from "./ProductInfo";
 import { parseStory, ProductStory, storyMediaIds } from "./ProductStory";
-import { AI_ENABLED } from "@/lib/ai";
+import { aiServiceModes } from "@/config/aiStudio";
 import form from "@/components/ui/Form.module.css";
 import { PartOfSets, SetIncludes } from "./SetLinks";
 import styles from "./ProductView.module.css";
@@ -303,7 +303,7 @@ export function ProductView({
               +
             </button>
           </div>
-          {AI_ENABLED && (
+          {aiServiceModes.size && (
             <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("size", product.styleNo!))}>
               Find my size
             </button>
