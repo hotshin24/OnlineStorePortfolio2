@@ -100,9 +100,10 @@
     </update>
 
     <!-- 판매자 잘못(불량·오배송·설명과 다름)으로 도착까지 확인한 수량 (STB-73) -->
-    <select id="sumSellerFaultReturned" resultType="int">
+    <select id="sumReturnedByReasons" resultType="int">
         SELECT COALESCE(SUM(ci.APPROVED_QTY), 0) FROM CLM_CLAIM c JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ID = c.CLAIM_ID
-         WHERE c.ORDER_ID = #{orderId} AND c.CLAIM_TYPE_CD = 'RETURN' AND ci.CUSTOMER_REASON_CD IN ('DEFECTIVE', 'WRONG_DELIVERY', 'MISREPRESENTATION')
+         WHERE c.ORDER_ID = #{orderId} AND c.CLAIM_TYPE_CD = 'RETURN' AND COALESCE(ci.CONFIRMED_REASON_CD, ci.CUSTOMER_REASON_CD) IN
+               <foreach collection="reasons" item="r" open="(" separator="," close=")">#{r}</foreach>
     </select>
 
     <select id="sumApproved" resultType="int">

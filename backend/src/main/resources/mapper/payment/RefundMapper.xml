@@ -85,18 +85,6 @@
            <if test="beforeId != null">AND r.REFUND_REQUEST_ID &lt; #{beforeId}</if>
     </select>
 
-    <select id="findPriorWithdrawalQtys" resultType="int">
-        SELECT PHYSICAL_TOTAL_DELTA_QTY FROM INV_STOCK_LEDGER
-         WHERE STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND REVERSED_STOCK_LEDGER_ID IS NULL
-           AND LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':%')
-           AND LEDGER_KEY_VAL NOT LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':', #{seq}, ':%')
-    </select>
-
-    <select id="sumItemWithdrawalRefunds" resultType="long">
-        SELECT COALESCE(SUM(REFUND_TOTAL_AMT), 0) FROM PAY_REFUND_REQUEST
-         WHERE PAYMENT_REFUND_REASON_CD = 'CUSTOMER_WITHDRAWAL_REFUND' AND REFUND_REQUEST_KEY_VAL LIKE CONCAT('WITHDRAW:', #{orderItemId}, ':%')
-    </select>
-
     <!-- 반품 환불 금액 근거 (구현 IM-392 A): 결품 근거와 같은 값을 주문 상품으로 읽는다 -->
     <select id="findItemRefundBasis" resultType="com.shop.payment.domain.OutOfStockBasis">
         SELECT o.ORDER_ID, i.ORDER_ITEM_ID, i.ITEM_PAYMENT_AMT, d.ORDER_QTY, i.TAXATION_TYPE_CD,

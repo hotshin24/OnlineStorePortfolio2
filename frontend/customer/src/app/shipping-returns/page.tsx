@@ -43,7 +43,7 @@ function sections(p: DeliveryPolicy | null): InfoSection[] {
           `Your request is accepted straight away. Send the items to the address shown there. Return shipping for a change of mind is paid by you${returnFee}.`,
           "We refund within 3 business days after we receive the item. The payment is refunded to the original card or easy-payment account.",
         ] },
-        { label: "Delivery fees", text: `For a change of mind, the delivery fee you paid is not refunded. If your order had free delivery and the items you keep no longer reach the free-delivery amount, ${waived} is deducted from your refund. We do not deduct it if we also had to cancel another item in the order because it was out of stock, and we refund it if we already deducted it.` },
+        { label: "Delivery fees", text: `For a change of mind, the delivery fee you paid is not refunded. If your order had free delivery and the items you keep no longer reach the free-delivery amount, ${waived} is deducted from your refund. We do not deduct it if another item in the order was out of stock, went missing, or came back because it was faulty or wrong. If we already deducted it, we refund it.` },
         { label: "Faulty or wrong items", text: `If the item is faulty, not as described or not what you ordered, choose that reason in your return request and send it cash on delivery. We pay the return shipping and do not deduct any delivery fee. If the whole order ends for reasons on our side, including items we could not supply, we also refund the delivery fee you paid. After the return period above, contact Customer Service within 3 months of delivery.` },
       ],
     },

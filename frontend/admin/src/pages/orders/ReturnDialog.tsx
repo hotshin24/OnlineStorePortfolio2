@@ -89,7 +89,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
         <p className={styles.lead}>
           {result.seq}회차 반품을 저장했습니다 (누계 {result.returnedQty}개)
           {result.waivedDeliveryFeeDeductedAmt > 0 && ` · 면제 배송비 ${won(result.waivedDeliveryFeeDeductedAmt)} 차감`}
-          {result.deliveryFeeRefundedAmt > 0 && ` · 처음 낸 배송비 ${won(result.deliveryFeeRefundedAmt)} 포함`}
+          {result.deliveryFeeRefundedAmt > 0 && ` · 배송비 ${won(result.deliveryFeeRefundedAmt)} 포함`}
         </p>
         <RefundProgress id={result.refundRequestId} amt={result.refundAmt ?? 0} />
       </Dialog>
@@ -129,7 +129,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
           <dl className={table.dl}>
             <dt>상품 환불</dt><dd>{won(p.productRefundAmt)}</dd>
             {p.waivedDeliveryFeeDeductedAmt > 0 && <><dt>면제 배송비 차감</dt><dd>−{won(p.waivedDeliveryFeeDeductedAmt)}</dd></>}
-            {p.deliveryFeeRefundedAmt > 0 && <><dt>처음 낸 배송비</dt><dd>+{won(p.deliveryFeeRefundedAmt)}</dd></>}
+            {p.deliveryFeeRefundedAmt > 0 && <><dt>돌려주는 배송비</dt><dd>+{won(p.deliveryFeeRefundedAmt)}</dd></>}
             <dt>환불 예정액</dt><dd><b>{won(p.refundAmt)}</b></dd>
             <dt>낸 돈 · 이미 환불</dt><dd>{won(p.paidAmt)} · {won(p.alreadyRefundedAmt)}</dd>
             <dt>이번 환불 뒤 남는 돈</dt><dd>{won(p.refundableLeftAmt)}</dd>

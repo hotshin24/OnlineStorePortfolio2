@@ -889,7 +889,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("판매자 잘못 반품 (STB-73): 불량이면 면제 배송비를 빼지 않고, 단순 변심이면 뺀다. 한 번에 섞여 들어오면 단순 변심 몫으로만 판정한다")
+    @DisplayName("판매자 잘못 반품 (STB-73): 불량이면 면제 배송비를 빼지 않는다. 한 번에 섞여 들어와도 빼지 않는다 (배송비-3 A)")
     void sellerFaultKeepsWaivedFee() {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
         LocalDate day = LocalDate.of(2026, 12, 7);
@@ -910,7 +910,7 @@ class CustomerCancelReturnTest {
         requestReturn(q, 1, "WRONG_DELIVERY");
         requestReturn(q, 1, "SIMPLE_CHANGE_OF_MIND");
         ReturnResult both = giveBack(q, 2, 2, 0, at, day);
-        assertThat(both.waivedDeliveryFeeDeductedAmt()).as("오배송 한 벌을 먼저 뺀 뒤 단순 변심 한 벌이 기준을 깸").isEqualTo(fee);
+        assertThat(both.waivedDeliveryFeeDeductedAmt()).as("오배송이 섞이면 단순 변심 한 벌이 기준을 깨도 빼지 않는다 (배송비-3 A)").isZero();
         assertThat(both.deliveryFeeRefundedAmt()).isZero();
     }
 
@@ -1381,6 +1381,160 @@ class CustomerCancelReturnTest {
         assertThat(breakdown.violations()).as("뺀 적 없이 돌려줌").hasSize(1);
     }
 
+    // ---------------------------------------------------------------- 면제 배송비와 판매자 잘못 (배송비-3 A)
+
+    private ReturnResult defective(Paid p) {
+        requestReturn(p, 1, "DEFECTIVE");
+        return giveBack(p, 1, 0, 1, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7));
+    }
+
+    /** 배송 완료된 상자에서 한 벌을 못 받은 것으로 확정하고 다시 보내지 않고 환불 */
+    private void missingRefund(com.shop.delivery.service.WaybillShortageService shortages, Paid p) {
+        long w = jdbc.queryForObject("SELECT SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, p.requestItemId());
+        asWorker(() -> shortages.confirm(w, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(p.requestItemId(), 1, "COURIER_PARTIAL_LOSS", 0, null)), "고객 전화"));
+        var q = asWorker(() -> shortages.quoteMissingRefund(w, p.requestItemId(), 1));
+        asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(p.requestItemId(), 1, q.rowVer(), q.refundAmt(), "문의 전화", null), x -> {}));
+    }
+
+    /** 한 시험에서 여러 주문을 만들어도 재판매 의심(7일 10벌)과 재고 부족에 걸리지 않게 한다. 재고는 restore가 되돌린다 */
+    private void roomForManyOrders() {
+        jdbc.update("UPDATE ORD_ORDER SET PAYMENT_COMPLETED_AT = PAYMENT_COMPLETED_AT - INTERVAL 20 DAY WHERE ORDER_ID > ? AND PAYMENT_COMPLETED_AT > ?", maxOrderId, NOW.minusDays(10));
+        jdbc.update("UPDATE INV_STOCK s JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = s.WAREHOUSE_ID SET s.NORMAL_QTY = 60, s.SOLD_OUT_AT = NULL WHERE s.SKU_ID IN (1, 2, 3) AND w.WAREHOUSE_ROLE_CD = 'FULFILLMENT'");
+    }
+
+    private static List<List<String>> permutations(List<String> xs) {
+        if (xs.isEmpty()) return List.of(List.of());
+        List<List<String>> out = new java.util.ArrayList<>();
+        for (String x : xs) {
+            List<String> rest = new java.util.ArrayList<>(xs);
+            rest.remove(x);
+            for (List<String> p : permutations(rest)) { List<String> q = new java.util.ArrayList<>(List.of(x)); q.addAll(p); out.add(q); }
+        }
+        return out;
+    }
+
+    @Test
+    @DisplayName("면제 배송비와 세 가지 판매자 잘못 (배송비-3 A): 변심 반품, 결품, 못 받음, 불량 반품이 한 주문에 섞이면 가능한 모든 차례에서 낸 돈을 모두 돌려주고, 뺀 배송비는 처음 확정된 잘못에서 한 번만 돌아간다")
+    void waivedFeeAllSellerFaultsAnyOrder(@Autowired com.shop.delivery.service.WaybillShortageService shortages) {
+        int tried = 0;
+        for (List<String> seq : permutations(List.of("변심", "결품", "못받음", "불량"))) {
+            if (seq.indexOf("불량") < seq.indexOf("결품")) continue;   // 한 벌이 아직 안 나간 상품은 배송 완료가 아니라 반품을 받지 않는다
+            roomForManyOrders();
+            List<Paid> o = waivedOrder(line(1, 1), line(2, 2), line(3, 1));
+            Paid a = o.get(0), b = o.get(1), c = o.get(2);
+            deliverOnes(true, a, b, c);
+            boolean fault = false, deducted = false;
+            long product = 0;
+            for (String e : seq) {
+                switch (e) {
+                    case "변심" -> { deducted = changeOfMind(a).waivedDeliveryFeeDeductedAmt() == 3000; assertThat(deducted).as(seq + " 앞에 잘못이 있으면 빼지 않음").isEqualTo(!fault); product += itemPaymentAmt(a.orderItemId()); }
+                    case "결품" -> { shortOf(b, 1); product += Math.floorDiv(itemPaymentAmt(b.orderItemId()), 2L); fault = true; }
+                    case "못받음" -> { missingRefund(shortages, c); product += itemPaymentAmt(c.orderItemId()); fault = true; }
+                    default -> { defective(b); product += itemPaymentAmt(b.orderItemId()) - Math.floorDiv(itemPaymentAmt(b.orderItemId()), 2L); fault = true; }
+                }
+                assertThat(refunded(a)).as(seq + " " + e + "까지").isEqualTo(product - (deducted && !fault ? 3000 : 0));
+                if (!"결품".equals(seq.getFirst()) || !e.equals(seq.getFirst())) assertThat(breakdown.ofOrder(a.orderId())).as(seq + " " + e).allMatch(com.shop.order.service.ReturnRefundBreakdown.Line::consistent);
+            }
+            assertThat(refunded(a)).isEqualTo(a.amount());
+            explained(a);
+            tried++;
+        }
+        assertThat(tried).isEqualTo(12);
+    }
+
+    @Test
+    @DisplayName("한 상품 두 벌의 변심과 불량 (배송비-3 A): 어느 차례든 상품 값을 모두 돌려주고, 두 벌이 한 번에 와도 같다. 끝수가 있어도 맞다")
+    void waivedFeeSameItemMixed() {
+        for (int k = 0; k < 3; k++) {
+            roomForManyOrders();
+            List<Paid> o = waivedOrder(line(1, 1), line(2, 2));   // 코트 M 한 벌은 고객이 가진다
+            Paid b = o.get(1);
+            clock.set(NOW);
+            assertThat(asWorker(() -> work.release(b.requestId())).done()).isTrue();
+            ShipmentRow s = asWorker(() -> work.createShipment(List.of(b.requestId())));
+            long w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(o.get(0).requestItemId(), 1), new PackLine(b.requestItemId(), 2)), "MEDIUM")).waybillId();
+            asWorker(() -> { work.verifyPack(w, "BARCODE_SCAN"); return null; });
+            assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+            clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+            asWorker(() -> completion.markDelivered(w, LocalDateTime.of(2026, 12, 7, 10, 0), "택배사 조회 화면 문 앞 배달"));
+            if (k == 0) {
+                assertThat(changeOfMind(b).waivedDeliveryFeeDeductedAmt()).isEqualTo(3000);
+                assertThat(defective(b).deliveryFeeRefundedAmt()).isEqualTo(3000);
+            } else if (k == 1) {
+                defective(b);
+                assertThat(changeOfMind(b).waivedDeliveryFeeDeductedAmt()).isZero();
+            } else {
+                requestReturn(b, 1, "SIMPLE_CHANGE_OF_MIND");
+                requestReturn(b, 1, "DEFECTIVE");
+                giveBack(b, 2, 1, 1, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7));
+            }
+            assertThat(refunded(b)).isEqualTo(itemPaymentAmt(b.orderItemId()));
+            explained(b);
+        }
+    }
+
+    @Test
+    @DisplayName("확정되지 않은 판매자 잘못 (배송비-3 A): 불량 반품을 신청만 했거나, 고객이 철회했거나, 오지 않아 닫힌 신청은 뺀 배송비를 돌려주지 않는다")
+    void waivedFeeUnconfirmedFault() {
+        roomForManyOrders();
+        List<Paid> o = waivedOrder(line(1, 1), line(2, 1), line(3, 1));
+        deliverOnes(true, o.get(0), o.get(1), o.get(2));
+        String asked = requestReturn(o.get(1), 1, "DEFECTIVE");
+        assertThat(changeOfMind(o.get(0)).waivedDeliveryFeeDeductedAmt()).as("신청만 한 불량은 아직 잘못으로 세지 않는다").isEqualTo(3000);
+        long after = refunded(o.get(0));
+        explained(o.get(0));
+        ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, o.get(1).orderNo(), asked));
+        assertThat(refunded(o.get(0))).as("철회").isEqualTo(after);
+        String closed = requestReturn(o.get(1), 1, "WRONG_DELIVERY");
+        jdbc.update("UPDATE CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID SET ci.REJECTED_QTY = ci.REQUESTED_QTY, ci.CONFIRMED_REASON_CD = ci.CUSTOMER_REASON_CD, ci.ITEM_RESULT_CD = 'REJECTED' WHERE c.CLAIM_NO = ?", closed);
+        assertThat(changeOfMind(o.get(2)).deliveryFeeRefundedAmt()).as("닫힌 신청").isZero();
+        assertThat(refunded(o.get(0))).isEqualTo(after + itemPaymentAmt(o.get(2).orderItemId()));
+        explained(o.get(0));
+    }
+
+    @Test
+    @DisplayName("동시성 (배송비-3 A): 변심 반품과 불량 반품, 변심 반품과 못 받은 수량의 환불이 동시에 와도 합계는 낸 돈과 같다")
+    void waivedFeeSellerFaultConcurrent(@Autowired com.shop.delivery.service.WaybillShortageService shortages) throws Exception {
+        for (int round = 0; round < 6; round++) {
+            boolean missing = round % 2 == 1;
+            roomForManyOrders();
+            List<Paid> o = waivedOrder(line(1, 1), line(2, 1));
+            Paid a = o.get(0), b = o.get(1);
+            deliverOnes(true, a, b);
+            requestReturn(a, 1, "SIMPLE_CHANGE_OF_MIND");
+            if (!missing) requestReturn(b, 1, "DEFECTIVE");
+            LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+            long va = l(item(a.orderItemId()).get("ROW_VER")), vb = l(item(b.orderItemId()).get("ROW_VER"));
+            ExecutorService ex = Executors.newFixedThreadPool(2);
+            CountDownLatch go = new CountDownLatch(1);
+            try {
+                Future<?> change = ex.submit(() -> { go.await(); return asWorker(() -> returns.confirm(a.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", at, at.toLocalDate(), null, va))); });
+                Future<?> fault = ex.submit(() -> { go.await();
+                    if (!missing) return asWorker(() -> returns.confirm(b.orderItemId(), 1L, new ReturnRequest(1, 0, 1, "PHONE", at, at.toLocalDate(), null, vb)));
+                    for (int tries = 0; ; tries++) {   // 미리 본 금액이 그 사이 바뀌면 다시 보고 저장한다
+                        try { missingOnce(shortages, b); return null; } catch (BusinessException e) { if (e.code() != ErrorCode.REFUND_AMOUNT_CHANGED || tries > 5) throw e; }
+                    }
+                });
+                go.countDown();
+                change.get(60, TimeUnit.SECONDS);
+                fault.get(60, TimeUnit.SECONDS);
+            } finally {
+                ex.shutdownNow();
+            }
+            assertThat(refunded(a)).as("못 받음 " + missing).isEqualTo(a.amount());
+            explained(a);
+        }
+    }
+
+    /** 이미 확정했으면 확정은 건너뛰고 환불만 다시 */
+    private void missingOnce(com.shop.delivery.service.WaybillShortageService shortages, Paid p) {
+        Integer confirmed = jdbc.queryForObject("SELECT CONFIRMED_SHORTAGE_QTY FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Integer.class, p.requestItemId());
+        if (confirmed == 0) { missingRefund(shortages, p); return; }
+        long w = jdbc.queryForObject("SELECT SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, p.requestItemId());
+        var q = asWorker(() -> shortages.quoteMissingRefund(w, p.requestItemId(), 1));
+        asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(p.requestItemId(), 1, q.rowVer(), q.refundAmt(), "문의 전화", null), x -> {}));
+    }
+
     @Test
     @DisplayName("관리자가 대신 접수한 판매자 잘못 반품은 배송 완료 뒤 3개월까지, 단순 변심과 고객 화면은 7일 그대로 (결정 대기 35번 A)")
     void sellerFaultWithinThreeMonths() {
@@ -1496,7 +1650,7 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("한 벌은 반품하고 한 벌은 못 받음 (IM-979): 반품 완료로 끝나고, 앞 반품에서 뺀 면제 배송비는 되돌아가지 않는다")
+    @DisplayName("한 벌은 반품하고 한 벌은 못 받음 (IM-979): 반품 완료로 끝나고, 못 받은 것은 판매자 잘못이라 앞 반품에서 뺀 면제 배송비를 돌려준다 (배송비-3 A)")
     void returnThenMissingRefund(@Autowired com.shop.delivery.service.WaybillShortageService shortages) {
         Paid p = deliveredTwo();
         long fee = makeFreeThreshold(p.orderId()), pay = itemPaymentAmt(p.orderItemId());
@@ -1511,8 +1665,9 @@ class CustomerCancelReturnTest {
         var q = asWorker(() -> shortages.quoteMissingRefund(w, it, 1));
         var r2 = asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(it, 1, q.rowVer(), q.refundAmt(), "재고 없음", null), r -> {}));
         assertThat(r2.orderItemStatusCd()).isEqualTo("RETURNED");
-        assertThat(r1.refundAmt() + r2.refundAmt()).isEqualTo(pay - fee);
-        assertThat(r2.deliveryFeeAmt()).isZero();
+        assertThat(r1.refundAmt() + r2.refundAmt()).isEqualTo(pay);
+        assertThat(r2.deliveryFeeAmt()).isEqualTo(fee);
+        explained(p);
     }
 
     @Test

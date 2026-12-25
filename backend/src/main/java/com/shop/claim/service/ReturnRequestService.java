@@ -36,7 +36,7 @@ public class ReturnRequestService {
     /** 표시·광고나 계약과 다른 상품의 청약철회 기간 (전자상거래법 17조 3항) */
     public static final int SELLER_FAULT_MONTHS = 3;
     /** 판매자 귀책 사유: 반송비를 우리가 낸다. 나머지는 고객 귀책 (CL-110 A, 공통코드 CLAIM_REASON의 기본 귀책) */
-    private static final Set<String> SELLER_REASONS = Set.of("DEFECTIVE", "WRONG_DELIVERY", "MISREPRESENTATION");
+    public static final Set<String> SELLER_REASONS = Set.of("DEFECTIVE", "WRONG_DELIVERY", "MISREPRESENTATION");
     private static final Set<String> CUSTOMER_REASONS = Set.of("SIMPLE_CHANGE_OF_MIND", "SIZE_TOO_SMALL", "SIZE_TOO_LARGE", "COLOR_DESIGN_DIFFERENT", "OTHER");
     private static final DateTimeFormatter YMD = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final SecureRandom RND = new SecureRandom();
