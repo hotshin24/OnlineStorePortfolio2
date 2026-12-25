@@ -74,7 +74,7 @@
 .barText {
   position: absolute;
   top: 12px;
-  left: min(var(--to) + 5px, 100% - 150px);
+  left: min(var(--to) + 5px, 100% - (var(--len) + 1) * 1em);
   padding: 0 var(--sp05);
   background: var(--c-surface);
   font-size: var(--fs20);

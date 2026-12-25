@@ -71,6 +71,12 @@ export function useClock(run: AiRun | undefined, runNo: string | undefined): Clo
   return { lanes, elapsed: total, ops: undefined, allowed };
 }
 
+/** 막대 옆의 글. 글의 길이를 넘겨, 막대가 칸 끝에 닿을 때만 안쪽으로 들어온다 */
+function BarText({ part: p, left }: { part: Lane["parts"][number]; left: string }) {
+  const text = p.text || seconds(p.to - p.from) + (p.live ? "" : p.bad ? ` ${TEXT.status.FAILED}` : " 완료");
+  return <span className={styles.barText} style={{ "--to": left, "--len": text.length } as CSSProperties}>{text}</span>;
+}
+
 /** 같은 시각 축 위의 막대. 길이는 실제로 지난 시간이다 */
 export function Timeline({ clock: k, status }: { clock: Clock; status: string }) {
   const max = [15_000, 30_000, 60_000, 90_000, 120_000].find((x) => x >= Math.max(k.elapsed, ...k.lanes.flatMap((l) => l.parts.map((p) => p.to)))) ?? 150_000;
@@ -86,7 +92,7 @@ export function Timeline({ clock: k, status }: { clock: Clock; status: string })
               {l.parts.map((p, i) => (
                 <span key={i}>
                   <span className={`${styles.bar} ${p.live ? styles.live : ""} ${p.bad ? styles.bad : ""}`} style={{ left: pct(p.from), width: pct(p.to - p.from) }} />
-                  {i === l.parts.length - 1 && <span className={styles.barText} style={{ "--to": pct(p.to) } as CSSProperties}>{p.text || seconds(p.to - p.from)}{!p.text && !p.live && (p.bad ? ` ${TEXT.status.FAILED}` : " 완료")}</span>}
+                  {i === l.parts.length - 1 && <BarText part={p} left={pct(p.to)} />}
                 </span>
               ))}
             </div>
@@ -130,7 +136,7 @@ function AgentCard({ c, question, basis: b, m, short }: { c: Child; question?: s
       {ok && (short ? <p className={styles.oneLine}>{line}</p>
         : early ? <><p className={styles.num} data-num>{early}<small>%</small></p><p className={styles.what}>{TEXT.discount}</p></>
           : found.length ? found.map((x, i) => <p key={x} className={i === 0 ? styles.plain : styles.oneLine}>{x}</p>)
-          : rankRead(c, question) ? <><p className={styles.plain} data-num>{TEXT.rankRead}</p><p>{TEXT.periodLater}</p></>
+          : rankRead(c, question) ? <><p className={styles.plain} data-num>{TEXT.rankRead}</p><p className={styles.state}>{TEXT.periodLater}</p></>
             : <p className={styles.plain} data-num>{f.done}</p>)}
       {ok && <p className={styles.from}><b>{TEXT.dbValue}</b> {b ? [b.what, b.period, b.scope, b.readAt && `${clock(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ") : f.target}</p>}
       {answer && (
