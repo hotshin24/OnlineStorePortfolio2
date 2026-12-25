@@ -596,6 +596,8 @@ class InquiryFlowTest {
             int seen = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE ADMIN_USER_ID = 1", Integer.class);
             mvc.perform(root.with(get(admins)).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isOk());
             mvc.perform(root.with(get(one)).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isOk()).andExpect(jsonPath("$.memberNo").exists());
+            mvc.perform(root.with(get(one)).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(jsonPath("$.actions[?(@.action == 'ANSWER')].allowed").value(true)).andExpect(jsonPath("$.messages[0].hideable").value(true));
+            mvc.perform(root.with(get(admins + "/assignees"))).andExpect(status().isOk()).andExpect(jsonPath("$[0].name").exists());
             mvc.perform(root.with(get(one + "/attachments/" + photo)).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isOk());
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE ADMIN_USER_ID = 1", Integer.class)).isEqualTo(seen + 3);
             mvc.perform(root.with(post(one + "/answer")).header("X-Access-Reason", "CUSTOMER_INQUIRY").contentType(MediaType.APPLICATION_JSON).content("{\"body\": \"내일 갑니다\", \"rowVersion\": " + ver(no) + "}"))

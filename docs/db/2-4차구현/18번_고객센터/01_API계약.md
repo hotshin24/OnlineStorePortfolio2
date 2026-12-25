@@ -88,6 +88,7 @@
 |---|---|
 | `GET /api/admin/inquiries` | `status, type, mine, unassigned, overdue, openOnly, inquiryNo, memberNo, orderNo, from, to, sort(기본 답변 목표 이른 순 / NEW / LAST_MESSAGE), page, size` |
 | `GET /api/admin/inquiries/counts` | `{unassigned, mine, overdue, open}` |
+| `GET /api/admin/inquiries/assignees` | 담당으로 고를 관리자 `[{adminUserId, name}]` |
 | `GET /api/admin/inquiries/{id}` | 상세 |
 | `GET /api/admin/inquiries/{id}/attachments/{attachmentId}` | 그림. 열 때마다 접속 기록 |
 | `POST …/{id}/assign` | `{adminUserId, rowVersion}`. 비우면 자기 |
@@ -112,3 +113,8 @@
 | `POST …/{id}/show` | `{rowVersion}`. 작성자가 지운 것은 되돌리지 않는다 |
 
 FAQ: `GET /api/admin/faqs` → `[{faqId, rowVersion, group, question, answer, use, sort, top, viewCount, helpfulCount, notHelpfulCount, writtenByName, editedByName, createdAt, updatedAt}]`, `POST /api/admin/faqs`(201 `{faqId}`)·`PUT /api/admin/faqs/{id}`(204) 본문 `{group, question, answer, use, sort, top, rowVersion}`, `DELETE /api/admin/faqs/{id}?rowVersion=`(204).
+
+## 관리자 상세의 단추 (12-25 더함, 22번 요청)
+- 목록의 각 줄에 `overdue`(답변 목표가 지났고 아직 답하지 않음).
+- 상세에 `actions: [{action, allowed, reason, message}]`. 문의: `ASSIGN`, `ANSWER`, `ASK_BACK`, `MEMO`, `CLOSE`, `AUTO_CLOSE_HOLD`, `HIDE_MESSAGE`, `DELETE_FILE`. 상품 Q&A: `ANSWER`, `HIDE`, `SHOW`. `reason`은 `NO_PERMISSION`, `STATE`, `WRITER_DELETED`.
+- 글마다 `hideable`(숨길 수 있는 글). 사진은 `deleted`가 아니면 지울 수 있다.

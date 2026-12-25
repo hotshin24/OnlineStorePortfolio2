@@ -150,14 +150,15 @@ public class QuestionService {
         return new AdminPage(rows, mapper.countSearch(state, type, styleNo), p, n);
     }
 
-    public record Detail(Map<String, Object> body, Long memberId) {}
+    public record Detail(Map<String, Object> body, Long memberId, String hiddenReason) {}
 
     @Transactional(readOnly = true)
     public Detail detail(long id) {
         Map<String, Object> v = mapper.findAdminView(id);
         if (v == null) throw notFound();
         flags(v);
-        return new Detail(v, mapper.find(id).memberId);
+        QuestionRow q = mapper.find(id);
+        return new Detail(v, q.memberId, q.hiddenReasonCd);
     }
 
     // ----------------------------------------------------------------
