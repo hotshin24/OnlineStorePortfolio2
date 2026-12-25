@@ -77,6 +77,9 @@ public class MemberPolicy {
     public int employeeReverificationAlertDays() { return p.number(PolicyKey.MEMBER_EMPLOYEE_REVERIFICATION_ALERT_DAYS); }
     public Duration employeeEmailCodeValidity() { return p.duration(PolicyKey.SYS_VERIFICATION_EXPIRY_EMPLOYEE_EMAIL); }
     public int employeeEmailAttemptLimit() { return p.number(PolicyKey.SYS_VERIFICATION_ATTEMPT_LIMIT_EMPLOYEE_EMAIL); }
+    /** 증빙 보관 연장: 한 번에 며칠, 모두 몇 번 (C-350 A) */
+    public int evidenceExtensionMaxDays() { return p.number(PolicyKey.MEMBER_EVIDENCE_EXTENSION_MAX_DAYS); }
+    public int evidenceExtensionMaxCount() { return p.number(PolicyKey.MEMBER_EVIDENCE_EXTENSION_MAX_COUNT); }
     public String preferenceRuleVer() { return p.text(PolicyKey.MEMBER_PREFERENCE_RULE_VER); }
 
     /** 영문·숫자·특수문자 중 최소 종류 수 (PASSWORD_MIN_CHAR_TYPES, C-294 A) */

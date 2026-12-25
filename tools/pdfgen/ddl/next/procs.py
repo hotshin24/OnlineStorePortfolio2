@@ -33,6 +33,17 @@ FILES = [
             ("WHEN 5 THEN 'FAILED'", "WHEN 10 THEN 'FAILED'"), ('개 (전체 5개)', '개 (전체 10개)'),
         ]),
     ]),
+    # 검색어 기록 (표는 9번). V77이 한 일을 모두 담아 다시 만든다
+    ('V306__sys_search_log_partitions.sql', '월 파티션 관리에 검색어 기록(1년)을 더함 (SYSTEM_POLICY의 SEARCH_KEYWORD_LOG_RETENTION: SY-23 A, 검색-임시 A)', '', [
+        ('V34__sys_purge_continue_on_error.sql', 'PARTITION_MAINTENANCE_RUN', [], [], [
+            ('WHILE i <= 5 DO', 'WHILE i <= 11 DO'),
+            ("'SYS_DATA_CHANGE_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT'),", "'SYS_DATA_CHANGE_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',\n                        'DLV_COURIER_INTERFACE_LOG', 'DLV_SHIPMENT_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT',\n                        'PAY_PG_API_LOG', 'PAY_PG_METRIC_5MIN', 'SYS_SEARCH_KEYWORD_LOG'),"),
+            ("v_group = IF(i = 2, 'PII_RETENTION_REASON', 'SYSTEM_POLICY'), v_unit = IF(i = 2, 1, 12),", "v_group = CASE i WHEN 2 THEN 'PII_RETENTION_REASON' WHEN 6 THEN 'DELIVERY_POLICY' WHEN 9 THEN 'PAYMENT_POLICY' WHEN 10 THEN 'PAYMENT_POLICY' ELSE 'SYSTEM_POLICY' END, v_unit = IF(i IN (2, 6, 7, 8, 9), 1, 12),"),
+            ("'DATA_CHANGE_LOG_RETENTION_PERIOD', 'PII_ACCESS_LOG_RETENTION_PERIOD'),", "'DATA_CHANGE_LOG_RETENTION_PERIOD', 'PII_ACCESS_LOG_RETENTION_PERIOD', 'COURIER_LOG_RETENTION',\n                      NULL, NULL, 'PG_API_LOG_RETENTION', 'PG_PERF_AGG_RETENTION', 'SEARCH_KEYWORD_LOG_RETENTION'),"),
+            ('        CALL SYS_POLICY_INT(v_group, v_key, v_keep);', '        -- 추적 이벤트 2개는 정책값 없이 12개월로 정해져 있다 (DC-14 B, DC-191 A)\n        IF v_key IS NULL THEN SET v_keep = 12; ELSE CALL SYS_POLICY_INT(v_group, v_key, v_keep); END IF;'),
+            ("WHEN 5 THEN 'FAILED'", "WHEN 11 THEN 'FAILED'"), ('개 (전체 5개)', '개 (전체 11개)'),
+        ]),
+    ]),
     # 비회원 주문 상세와 주문 부가 정보. V52가 한 일(회수의 개인정보)을 모두 담아 다시 만든다
     ('V207__ord_phase2_pii_purge.sql', '주문 개인정보 파기에 비회원 주문자와 선물 받는 사람을 더함 (OC-133 B, OC-390 A, OC-393 A). 문장은 15번', '', [
         ('V17__ord_batch_events.sql', 'ORD_PII_PURGE_RUN', [(D.PII_SLOT, D.PII_SQL + P.ORD2.PII_SQL, '2차 회수, 비회원 주문, 주문 부가 정보의 개인정보')], []),
@@ -43,6 +54,16 @@ FILES = [
     # V206이 한 일을 모두 담아 다시 만든다
     ('V216__mbr_merge_evidence_guard.sql', '계정 병합 이력의 10년 파기가 증빙 파일이 남은 행을 건너뜀 (C-338 A). 문장은 15번', '', [
         ('V14__sys_batch_events.sql', 'MBR_PII_PURGE_RUN', [(MBR2.SLOT, MBR2.SQL_EVIDENCE, '2차 회원 표')], [], [MBR2.DECL, MBR2.FAIL, MBR2.RESULT]),
+    ]),
+    # V216이 한 일을 모두 담아 다시 만든다. V232(증빙 보관 연장 표) 뒤여야 한다
+    ('V239__evidence_extension_purge.sql', '회원 개인정보 파기가 보관 연장 기록을 대상 기록과 함께 지우고, 승인된 연장이 살아 있는 법정대리인 동의는 남김 (C-343 A, C-350 A). 문장은 15번',
+     """
+-- 끝난 계정 병합에 남은 서류를 지우는 앱 작업. 처리가 끝나면 바로 지우고(C-342 A), 그때 지우지 못했거나 연장이 끝난 것을 이 작업이 지운다
+INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT,
+    SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(71, 'MBR_MERGE_EVIDENCE_PURGE', '계정 병합 서류 파기', '끝난 병합에 남은 서류 파일을 지우고 지운 때를 적는다. 승인된 보관 연장이 살아 있으면 남긴다. 날짜가 된 연장은 끝낸다 (회원 C-342 A, C-343 A, C-350 A)', 'MBR', 'APPLICATION', 'Y', 30, 10, '매일 03:40', 1440, 'Y', 0, 'Y', 'SYSTEM', 'FLYWAY:V239');
+""", [
+        ('V14__sys_batch_events.sql', 'MBR_PII_PURGE_RUN', [(MBR2.SLOT, MBR2.SQL_EXTENSION, '2차 회원 표')], [], [MBR2.DECL, MBR2.FAIL, MBR2.RESULT]),
     ]),
 ]
 

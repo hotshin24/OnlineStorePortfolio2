@@ -1,5 +1,10 @@
 package com.shop.member.merge;
 
+import com.shop.batch.BatchJob;
+import com.shop.batch.BatchRunRow;
+import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchRunner.Outcome;
+import org.springframework.scheduling.annotation.Scheduled;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.shop.ai.run.AiMemberSupport;
 import com.shop.common.actor.Actor;
@@ -83,7 +88,10 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     public record Preview(Map<String, Object> counts, List<Map<String, Object>> sanctions, String blockedReason, String fingerprint) {}
 
     private final MergeMapper mapper;
+    public static final String PURGE_JOB = "MBR_MERGE_EVIDENCE_PURGE";
     private final MergeEvidenceStore evidences;
+    private final EvidenceExtensions extensions;
+    private final BatchRunner runner;
     private final MemberAccountMapper members;
     private final MemberGradeMapper grades;
     private final ConsentMapper consents;
@@ -97,11 +105,13 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     private final Clock clock;
     private final TransactionTemplate tx;
 
-    public AccountMergeService(MergeMapper mapper, MergeEvidenceStore evidences, MemberAccountMapper members, MemberGradeMapper grades, ConsentMapper consents, MemberSettingMapper settings, SanctionService sanctions,
+    public AccountMergeService(MergeMapper mapper, MergeEvidenceStore evidences, EvidenceExtensions extensions, BatchRunner runner, MemberAccountMapper members, MemberGradeMapper grades, ConsentMapper consents, MemberSettingMapper settings, SanctionService sanctions,
                                SocialLoginService social, AiMemberSupport ai, StatusHistory history, ObjectProvider<MemberMergeListener> listeners, ObjectMapper json, Clock clock,
                                PlatformTransactionManager tm) {
         this.mapper = mapper;
         this.evidences = evidences;
+        this.extensions = extensions;
+        this.runner = runner;
         this.members = members;
         this.grades = grades;
         this.consents = consents;
@@ -203,19 +213,26 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     }
 
     /** 끝난 병합의 서류를 지운다. 파일을 먼저 지우고 나서 적으므로, 적힌 것은 정말 지운 것이다 (C-342 A) */
-    private void tryDeleteEvidence(long id) {
+    private boolean tryDeleteEvidence(long id) {
+        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
         try {
             tx.executeWithoutResult(st -> ActorContext.runAs(new Actor(com.shop.common.actor.ActorType.SYSTEM, "ACCOUNT_MERGE"), () -> {
                 MergeMapper.Hist h = mapper.lockHist(id);
                 if (h == null || h.mergeStatusCd.equals("REQUESTED") || h.evidenceFileUrl == null) return;
+                LocalDateTime now = now();
+                if (!extensions.closeForPurge(id, now)) return;   // 승인된 보관 연장이 살아 있음 (C-343 A)
                 evidences.delete(h.evidenceFileUrl);
                 h.evidenceFileUrl = null;
-                h.evidenceFileDeletedAt = now();
+                h.evidenceFileDeletedAt = now;
                 RowVersions.requireUpdated(mapper.updateHist(h), TABLE, id);
+                extensions.purged(id, now);
+                done.set(true);
             }));
         } catch (RuntimeException e) {
             log.warn("병합 {}의 서류를 지우지 못함. 다음 정리가 다시 지운다: {}", id, e.getClass().getSimpleName());
+            return false;
         }
+        return done.get();
     }
 
     private void deleteIfUnused(String name) {
@@ -227,10 +244,23 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     }
 
     /** 끝난 병합에 남은 서류와 주인 없는 파일을 지운다 */
-    public void deleteLeftEvidence() {
-        mapper.findEvidenceLeft(500).forEach(this::tryDeleteEvidence);
-        evidences.oldNames().forEach(this::deleteIfUnused);
+    @Scheduled(cron = "${shop.batch.schedule.mbr-merge-evidence-purge:0 40 3 * * *}")
+    @BatchJob(PURGE_JOB)
+    public BatchRunRow deleteLeftEvidence() {
+        return runner.run(PURGE_JOB, ctx -> {
+            long after = 0;
+            for (List<Long> ids; !(ids = mapper.findEvidenceLeft(after, ctx.pageSize())).isEmpty(); after = ids.getLast())
+                ctx.each(ids, id -> "MERGE:" + id, id -> {
+                    if (tryDeleteEvidence(id)) return Outcome.SUCCESS;
+                    if (extensions.holds(id, now())) return Outcome.SKIPPED;
+                    throw new IllegalStateException("서류를 지우지 못함");   // 파기 작업이라 실패가 바로 알려진다
+                });
+            evidences.oldNames().forEach(this::deleteIfUnused);
+        });
     }
+
+    /** 보관 연장이 끝난 서류를 바로 지운다. 병합이 아직 끝나지 않았으면 끝날 때 지운다 */
+    public void purgeEvidence(long id) { tryDeleteEvidence(id); }
 
     public List<MergeMapper.HistView> list(String status, int page) {
         if (page < 1 || status != null && !Set.of("REQUESTED", "COMPLETED", "FAILED", "CANCELED").contains(status)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "조회 조건을 확인해 주세요.");
@@ -392,7 +422,6 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     @Override
     public void afterRevokes() {
         mapper.findCleanupPending(500).forEach(this::tryCleanup);
-        deleteLeftEvidence();   // 서류 파기 작업(MBR_MERGE_EVIDENCE_PURGE)의 행이 생기면 그 작업으로 옮긴다
     }
 
     // ---------------------------------------------------------------- 확인

@@ -58,6 +58,7 @@ class AccountMergeTest {
     @Autowired MergeView view;
     @Autowired SanctionService sanctions;
     @Autowired PointLedgerService points;
+    @Autowired EvidenceExtensions extensions;
     @Autowired TransactionTemplate tx;
     @Autowired Clock clock;
 
@@ -294,7 +295,7 @@ class AccountMergeTest {
         java.nio.file.Path orphan = java.nio.file.Files.write(papers.resolve(java.util.UUID.randomUUID() + ".enc"), new byte[] {1});
         java.nio.file.Path fresh = java.nio.file.Files.write(papers.resolve(java.util.UUID.randomUUID() + ".enc"), new byte[] {1});
         java.nio.file.Files.setLastModifiedTime(orphan, java.nio.file.attribute.FileTime.from(java.time.Instant.now().minusSeconds(7200)));
-        merges.deleteLeftEvidence();
+        purge();
         assertThat(paper(stuck)).containsEntry("EVIDENCE_FILE_URL", null);
         assertThat(orphan).doesNotExist();
         assertThat(fresh).as("방금 올린 파일은 신청을 적는 중일 수 있어 두고 본다").exists();
@@ -303,9 +304,99 @@ class AccountMergeTest {
 
         long left = ask();
         tx.executeWithoutResult(x -> merges.onWithdrawn(s, LocalDateTime.now(clock)));
-        merges.deleteLeftEvidence();
+        purge();
         assertThat(paper(left)).as("회원이 탈퇴한 신청").containsEntry("EVIDENCE_FILE_URL", null);
         assertThat(files()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("서류 보관 연장 (C-343 A, C-350 A): 승인된 연장만 지키고, 요청한 사람은 승인하지 못하며, 날짜가 되면 지운다. 두 번까지이고 앞의 연장이 끝나야 다시 요청한다")
+    void evidenceExtension() {
+        java.time.LocalDate today = java.time.LocalDate.now(clock);
+        long id = ask();
+        fails(ErrorCode.INVALID_REQUEST, null, () -> extensions.request(id, "OBJECTION", "이의 심사", "결과를 알린 때", today.plusDays(31), ASKER, ASKER));
+        fails(ErrorCode.INVALID_REQUEST, null, () -> extensions.request(id, "OBJECTION", " ", "결과를 알린 때", today.plusDays(30), ASKER, ASKER));
+        long first = extend(id, today.plusDays(30));
+        fails(ErrorCode.EVIDENCE_EXTENSION_CONFLICT, null, () -> extend(id, today.plusDays(10)));
+        fails(ErrorCode.EVIDENCE_EXTENSION_CONFLICT, null, () -> extensions.approve(first, 0L, ASKER));
+        fails(ErrorCode.EVIDENCE_EXTENSION_CONFLICT, null, () -> extensions.approve(first, 5L, APPROVER));
+        extensions.approve(first, 0L, APPROVER);
+        merges.cancel(id, ASKER);
+        purge();
+        assertThat(paper(id)).as("승인된 연장이 지킨다").doesNotContainEntry("EVIDENCE_FILE_URL", null);
+
+        extensions.end(first, "심사가 더 필요해 다시 요청", 1L, APPROVER);
+        long second = extend(id, today.plusDays(30));
+        extensions.approve(second, 0L, APPROVER);
+        assertThat(extensions.find(second).previousEvidenceRetentionExtensionId).isEqualTo(first);
+        extensions.end(second, "심사가 끝남", 1L, ASKER);
+        fails(ErrorCode.EVIDENCE_EXTENSION_CONFLICT, null, () -> extend(id, today.plusDays(1)));
+
+        purge();
+        assertThat(paper(id)).containsEntry("EVIDENCE_FILE_URL", null).doesNotContainEntry("EVIDENCE_FILE_DELETED_AT", null);
+        assertThat(extensions.list(id)).allSatisfy(r -> assertThat(r.evidencePurgedAt).isNotNull());
+        fails(ErrorCode.EVIDENCE_EXTENSION_CONFLICT, null, () -> extend(id, today.plusDays(1)));
+    }
+
+    @Test
+    @DisplayName("서류 보관 연장: 승인을 기다리는 요청과 날짜가 지난 연장은 지우는 날을 미루지 않고, 지우면서 저절로 끝난다")
+    void evidenceExtensionDoesNotHold() {
+        java.time.LocalDate today = java.time.LocalDate.now(clock);
+        long waiting = ask();
+        long x = extend(waiting, today.plusDays(5));
+        merges.cancel(waiting, ASKER);
+        assertThat(paper(waiting)).containsEntry("EVIDENCE_FILE_URL", null);
+        assertThat(extensions.find(x)).satisfies(r -> { assertThat(r.approvedAt).isNull(); assertThat(r.endedAt).isNotNull(); assertThat(r.endedByAdminUserId).isNull(); });
+
+        long past = ask();
+        long y = extend(past, today.plusDays(5));
+        extensions.approve(y, 0L, APPROVER);
+        merges.cancel(past, ASKER);
+        assertThat(paper(past)).doesNotContainEntry("EVIDENCE_FILE_URL", null);
+        jdbc.update("UPDATE SYS_EVIDENCE_RETENTION_EXTENSION SET REQUESTED_AT = REQUESTED_AT - INTERVAL 10 DAY, APPROVED_AT = APPROVED_AT - INTERVAL 10 DAY, PURGE_DUE_DT = ? WHERE EVIDENCE_RETENTION_EXTENSION_ID = ?", today.minusDays(1), y);
+        purge();
+        assertThat(paper(past)).containsEntry("EVIDENCE_FILE_URL", null);
+        assertThat(extensions.find(y)).satisfies(r -> { assertThat(r.endedAt).isNotNull(); assertThat(r.evidencePurgedAt).isNotNull(); });
+    }
+
+    @Test
+    @DisplayName("서류 보관 연장: 같은 서류에 요청 두 건이 함께 오면 한 건만 받는다. 승인과 파기가 함께 와도 지운 서류를 승인하지 않고 승인한 서류를 지우지 않는다")
+    void evidenceExtensionRace() throws Exception {
+        java.time.LocalDate today = java.time.LocalDate.now(clock);
+        for (int round = 0; round < 5; round++) {
+            long id = ask();
+            assertThat(together(() -> extend(id, today.plusDays(5)), () -> extend(id, today.plusDays(6)))).containsExactlyInAnyOrder("OK", "EVIDENCE_EXTENSION_CONFLICT");
+            long x = extensions.list(id).getFirst().evidenceRetentionExtensionId;
+            jdbc.update("UPDATE MBR_ACCOUNT_MERGE_HIST SET MERGE_STATUS_CD = 'CANCELED' WHERE ACCOUNT_MERGE_HIST_ID = ?", id);
+            java.util.List<String> r = together(() -> extensions.approve(x, 0L, APPROVER), () -> merges.purgeEvidence(id));
+            boolean kept = paper(id).get("EVIDENCE_FILE_URL") != null;
+            assertThat(r.getFirst()).isEqualTo(kept ? "OK" : "EVIDENCE_EXTENSION_CONFLICT");
+            assertThat(extensions.find(x).endedAt == null).isEqualTo(kept);
+            if (kept) {
+                extensions.end(x, "시험 정리", 1L, APPROVER);
+                merges.purgeEvidence(id);
+            }
+        }
+    }
+
+    private long extend(long id, java.time.LocalDate due) { return extensions.request(id, "OBJECTION", "병합 거절에 이의를 냄", "심사 결과를 알린 때", due, ASKER, ASKER); }
+
+    /** 하루 한 번 작업이라 같은 날 다시 돌리려면 앞의 실행을 지운다 */
+    private void purge() {
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = ?)", AccountMergeService.PURGE_JOB);
+        merges.deleteLeftEvidence();
+        assertThat(jdbc.queryForObject("SELECT MAX(BATCH_RUN_STATUS_CD) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE j.JOB_CD = ?", String.class, AccountMergeService.PURGE_JOB)).isEqualTo("SUCCEEDED");
+    }
+
+    private static java.util.List<String> together(Runnable a, Runnable b) throws Exception {
+        java.util.concurrent.CyclicBarrier gate = new java.util.concurrent.CyclicBarrier(2);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.List<java.util.concurrent.Future<String>> f = java.util.stream.Stream.of(a, b).map(r -> pool.submit(() -> {
+                gate.await();
+                try { r.run(); return "OK"; } catch (BusinessException e) { return e.code().name(); }
+            })).toList();
+            return java.util.List.of(f.get(0).get(30, java.util.concurrent.TimeUnit.SECONDS), f.get(1).get(30, java.util.concurrent.TimeUnit.SECONDS));
+        }
     }
 
     @Test

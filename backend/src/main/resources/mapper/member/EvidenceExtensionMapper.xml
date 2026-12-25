@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 증빙 보관 연장 (C-343 A, C-350 A). 지금은 계정 병합의 서류만 -->
+<mapper namespace="com.shop.member.merge.EvidenceExtensions$Rows">
+    <sql id="by">ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}</sql>
+    <sql id="mine">TARGET_TABLE_NM = 'MBR_ACCOUNT_MERGE_HIST' AND TARGET_ROW_ID = #{mergeId}</sql>
+    <sql id="cols">EVIDENCE_RETENTION_EXTENSION_ID, TARGET_ROW_ID, EXTENSION_REASON_CD, EXTENSION_REASON_CN, END_CONDITION_CN, PURGE_DUE_DT, RESPONSIBLE_ADMIN_USER_ID, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT,
+        APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, ENDED_AT, ENDED_BY_ADMIN_USER_ID, END_REASON_CN, PREVIOUS_EVIDENCE_RETENTION_EXTENSION_ID, EVIDENCE_PURGED_AT, ROW_VER</sql>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="evidenceRetentionExtensionId" keyColumn="EVIDENCE_RETENTION_EXTENSION_ID">
+        INSERT INTO SYS_EVIDENCE_RETENTION_EXTENSION (TARGET_TABLE_NM, TARGET_ROW_ID, EXTENSION_REASON_CD, EXTENSION_REASON_CN, END_CONDITION_CN, PURGE_DUE_DT, RESPONSIBLE_ADMIN_USER_ID,
+               REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, PREVIOUS_EVIDENCE_RETENTION_EXTENSION_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('MBR_ACCOUNT_MERGE_HIST', #{targetRowId}, #{extensionReasonCd}, #{extensionReasonCn}, #{endConditionCn}, #{purgeDueDt}, #{responsibleAdminUserId},
+                #{requestedByAdminUserId}, #{requestedAt}, #{previousEvidenceRetentionExtensionId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <select id="findAll" resultType="com.shop.member.merge.EvidenceExtensions$Row">SELECT <include refid="cols"/> FROM SYS_EVIDENCE_RETENTION_EXTENSION WHERE <include refid="mine"/> ORDER BY EVIDENCE_RETENTION_EXTENSION_ID</select>
+    <select id="lockAll" resultType="com.shop.member.merge.EvidenceExtensions$Row">SELECT <include refid="cols"/> FROM SYS_EVIDENCE_RETENTION_EXTENSION WHERE <include refid="mine"/> ORDER BY EVIDENCE_RETENTION_EXTENSION_ID FOR UPDATE</select>
+    <select id="find" resultType="com.shop.member.merge.EvidenceExtensions$Row">SELECT <include refid="cols"/> FROM SYS_EVIDENCE_RETENTION_EXTENSION WHERE EVIDENCE_RETENTION_EXTENSION_ID = #{id} AND TARGET_TABLE_NM = 'MBR_ACCOUNT_MERGE_HIST'</select>
+    <update id="approve">UPDATE SYS_EVIDENCE_RETENTION_EXTENSION SET APPROVED_BY_ADMIN_USER_ID = #{adminId}, APPROVED_AT = #{now}, <include refid="by"/> WHERE EVIDENCE_RETENTION_EXTENSION_ID = #{id}</update>
+    <update id="end">UPDATE SYS_EVIDENCE_RETENTION_EXTENSION SET ENDED_AT = #{now}, ENDED_BY_ADMIN_USER_ID = #{adminId}, END_REASON_CN = #{reason}, <include refid="by"/> WHERE EVIDENCE_RETENTION_EXTENSION_ID = #{id}</update>
+    <update id="markPurged">UPDATE SYS_EVIDENCE_RETENTION_EXTENSION SET EVIDENCE_PURGED_AT = #{now}, <include refid="by"/> WHERE <include refid="mine"/> AND ENDED_AT IS NOT NULL AND EVIDENCE_PURGED_AT IS NULL</update>
+    <select id="isActiveAdmin" resultType="boolean">SELECT EXISTS (SELECT 1 FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminId} AND ADMIN_USER_STATUS_CD = 'ACTIVE')</select>
+</mapper>

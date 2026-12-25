@@ -110,7 +110,7 @@ public interface MergeMapper {
     Long findTargetOf(@Param("memberId") long memberId);
     List<Long> findSourcesOf(@Param("memberId") long memberId);
     /** 처리가 끝났는데 서류 파일이 남은 병합 */
-    List<Long> findEvidenceLeft(@Param("limit") int limit);
+    List<Long> findEvidenceLeft(@Param("after") long after, @Param("limit") int limit);
     int countEvidenceFile(@Param("name") String name);
     List<Long> findOpenHistIds(@Param("memberId") long memberId);
     List<Long> findCleanupPending(@Param("limit") int limit);

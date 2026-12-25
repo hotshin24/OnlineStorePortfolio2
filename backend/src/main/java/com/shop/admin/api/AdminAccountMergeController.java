@@ -9,6 +9,7 @@ import com.shop.admin.web.PiiQuery;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.member.merge.AccountMergeService;
+import com.shop.member.merge.EvidenceExtensions;
 import com.shop.member.merge.MergeMapper;
 import com.shop.member.service.MemberAccountService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -62,14 +63,16 @@ public class AdminAccountMergeController {
 
     private final AccountMergeService merges;
     private final MemberAccountService accounts;
+    private final EvidenceExtensions extensions;
     private final AdminAuthorization authz;
     private final PiiAccessLogger accessLog;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
-    public AdminAccountMergeController(AccountMergeService merges, MemberAccountService accounts, AdminAuthorization authz, PiiAccessLogger accessLog, ActionLogWriter actionLog, Clock clock) {
+    public AdminAccountMergeController(AccountMergeService merges, MemberAccountService accounts, EvidenceExtensions extensions, AdminAuthorization authz, PiiAccessLogger accessLog, ActionLogWriter actionLog, Clock clock) {
         this.merges = merges;
         this.accounts = accounts;
+        this.extensions = extensions;
         this.authz = authz;
         this.accessLog = accessLog;
         this.actionLog = actionLog;
@@ -138,6 +141,41 @@ public class AdminAccountMergeController {
         merges.cancel(id, p.adminUserId());
         log(p, req, "STATUS_CHANGE", id, Map.of("작업", "계정 병합 신청 취소", "까닭", why));
         return merges.view(id);
+    }
+
+    /** @param purgeDueDt 늦어도 지울 날. 오늘부터 정책값(30일) 안 */
+    public record ExtendRequest(String reasonCd, String reason, String endCondition, java.time.LocalDate purgeDueDt, Long responsibleAdminUserId) {}
+    public record EndRequest(String reason, Long rowVersion) {}
+
+    /** 서류를 더 두자는 요청과 그 결과 (C-343 A, C-350 A) */
+    @GetMapping("/{id}/evidence-extensions")
+    @AdminPermission(menu = MENU, action = "READ")
+    public List<EvidenceExtensions.Row> extensions(@PathVariable long id) { return extensions.list(id); }
+
+    @PostMapping("/{id}/evidence-extensions")
+    @AdminPermission(menu = MENU, action = "WRITE")
+    public ResponseEntity<Map<String, Object>> extend(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody ExtendRequest b) {
+        long x = extensions.request(id, b.reasonCd(), b.reason(), b.endCondition(), b.purgeDueDt(), b.responsibleAdminUserId(), p.adminUserId());
+        log(p, req, "CREATE", id, Map.of("작업", "증빙 보관 연장 요청", "연장", x));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("evidenceRetentionExtensionId", x));
+    }
+
+    @PostMapping("/evidence-extensions/{extensionId}/approve")
+    @AdminPermission(menu = MENU, action = "APPROVE")
+    public EvidenceExtensions.Row approveExtension(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long extensionId, @RequestBody EndRequest b) {
+        EvidenceExtensions.Row r = extensions.approve(extensionId, b.rowVersion(), p.adminUserId());
+        log(p, req, "STATUS_CHANGE", r.targetRowId, Map.of("작업", "증빙 보관 연장 승인", "연장", extensionId));
+        return r;
+    }
+
+    /** 승인하지 않거나, 까닭이 풀려 끝낸다. 병합이 끝나 있으면 서류를 바로 지운다 */
+    @PostMapping("/evidence-extensions/{extensionId}/end")
+    @AdminPermission(menu = MENU, action = "WRITE")
+    public EvidenceExtensions.Row endExtension(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long extensionId, @RequestBody EndRequest b) {
+        EvidenceExtensions.Row r = extensions.end(extensionId, b.reason(), b.rowVersion(), p.adminUserId());
+        merges.purgeEvidence(r.targetRowId);
+        log(p, req, "STATUS_CHANGE", r.targetRowId, Map.of("작업", "증빙 보관 연장 종료", "연장", extensionId));
+        return extensions.find(extensionId);
     }
 
     private boolean approver(AdminPrincipal p) { return authz.permissions(p.adminUserId()).contains(MENU + ":APPROVE"); }

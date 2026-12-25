@@ -45,9 +45,10 @@ def _ledger(tn, unit, kind, accrual, accrual_txt, admin, minus, plus, ded, extra
     _mod(tn, n, 'PYC-229 A, PYC-230 A', add, check=ck, idx=[_ix(tn, 'LEDGER_KEY_VAL', 'LEDGER_KEY_VAL', uk=True), _ix(tn, 'MEMBER_ID', 'MEMBER_ID, CREATED_AT', '(FK, 내역 조회, 최근 30일 관리자 지급 합계)')] + extra_ix)
 X = 'PAY_POINT_LEDGER'
 _ledger(X, '적립금', 'POINT', ('ACCRUAL', 'RESTORE_REISSUE', 'MOVE_IN'), 'ACCRUAL, RESTORE_REISSUE, MOVE_IN 행만 종류가 있다. 그 가운데 확정된 행이면 남은 금액과 유효기한 NOT NULL. 다른 유형은 셋 다 NULL (유효기한은 확정될 때 정해진다)', "POINT_TRANSACTION_TYPE_CD = 'ADJUSTMENT' OR COALESCE(POINT_ACCRUAL_REASON_CD, '') IN ('ADMIN_GRANT', 'ERROR_CORRECTION')",
-        ('USE', 'EXPIRATION', 'ACCRUAL_CANCEL', 'ACCRUAL_CLAWBACK', 'MOVE_OUT', 'WITHDRAWAL_FORFEITURE'), ('ACCRUAL', 'USE_CANCEL', 'RESTORE_REISSUE', 'MOVE_IN'), ('USE', 'EXPIRATION', 'ACCRUAL_CLAWBACK', 'MOVE_OUT', 'ADJUSTMENT', 'WITHDRAWAL_FORFEITURE'),
+        ('USE', 'EXPIRATION', 'ACCRUAL_CANCEL', 'ACCRUAL_CLAWBACK', 'MOVE_OUT', 'WITHDRAWAL_FORFEITURE', 'RETURN_SHIPPING_FEE_DEDUCTION'), ('ACCRUAL', 'USE_CANCEL', 'RESTORE_REISSUE', 'MOVE_IN'), ('USE', 'EXPIRATION', 'ACCRUAL_CLAWBACK', 'MOVE_OUT', 'ADJUSTMENT', 'WITHDRAWAL_FORFEITURE', 'RETURN_SHIPPING_FEE_DEDUCTION'),
         ["({IN}) = (POINT_KIND_CD IS NOT NULL) AND (({IN}) OR (REMAINING_AMT IS NULL AND EXPIRES_DT IS NULL)) AND (NOT ({IN}) OR POINT_LEDGER_STATUS_CD <> 'CONFIRMED' OR (REMAINING_AMT IS NOT NULL AND EXPIRES_DT IS NOT NULL))",
-         _ck(X, 'CLAIM_COMPENSATION', '적립 사유가 CLAIM_COMPENSATION이면 `CLAIM_ID` NOT NULL (사유가 NULL이면 통과, PYC-199 A)', "COALESCE(POINT_ACCRUAL_REASON_CD, '') <> 'CLAIM_COMPENSATION' OR CLAIM_ID IS NOT NULL"),
+         _ck(X, 'CLAIM_COMPENSATION', '적립 사유가 CLAIM_COMPENSATION, DAMAGE_COMPENSATION이면 `CLAIM_ID` NOT NULL (사유가 NULL이면 통과, PYC-199 A, NS-129 A)', "COALESCE(POINT_ACCRUAL_REASON_CD, '') NOT IN ('CLAIM_COMPENSATION', 'DAMAGE_COMPENSATION') OR CLAIM_ID IS NOT NULL"),
+         _ck(X, 'RETURN_FEE', '반품 배송비 차감이면 `REFUND_REQUEST_ID` NOT NULL (NS-129 A)', "POINT_TRANSACTION_TYPE_CD <> 'RETURN_SHIPPING_FEE_DEDUCTION' OR REFUND_REQUEST_ID IS NOT NULL"),
          _ck(X, 'PROMOTION_ID', '적립 사유 EVENT ⇔ `PROMOTION_ID` NOT NULL (PYC-203 A)', "(COALESCE(POINT_ACCRUAL_REASON_CD, '') = 'EVENT') = (PROMOTION_ID IS NOT NULL)"),
          _ck(X, 'ERROR_CORRECTION', '적립 사유 ERROR_CORRECTION이면 원래 거래(`ORIGINAL_POINT_LEDGER_ID`) NOT NULL (PYC-240 A)', "COALESCE(POINT_ACCRUAL_REASON_CD, '') <> 'ERROR_CORRECTION' OR ORIGINAL_POINT_LEDGER_ID IS NOT NULL"),
          _ck(X, 'STATUS_AT', '상태가 CANCELED ⇔ `CANCELED_AT` NOT NULL. 예정 상태는 ACCRUAL, USE 행만 (사용은 주문 생성 때 예약)', "(POINT_LEDGER_STATUS_CD = 'CANCELED') = (CANCELED_AT IS NOT NULL) AND (POINT_LEDGER_STATUS_CD <> 'SCHEDULED' OR POINT_TRANSACTION_TYPE_CD IN ('ACCRUAL', 'USE'))"),
@@ -58,7 +59,7 @@ _ledger(X, '적립금', 'POINT', ('ACCRUAL', 'RESTORE_REISSUE', 'MOVE_IN'), 'ACC
          _ix(X, 'RESTORED_FROM_POINT_LEDGER_ID', 'RESTORED_FROM_POINT_LEDGER_ID', '(FK, PYC-165 B)'), _ix(X, 'ORIGINAL_POINT_LEDGER_ID', 'ORIGINAL_POINT_LEDGER_ID', '(FK, 회수 합계, PYC-165 B)')], 30)
 X = 'PAY_DEPOSIT_LEDGER'
 _ledger(X, '예치금', 'DEPOSIT', ('CREDIT', 'MOVE_IN'), 'CREDIT, MOVE_IN 행만 남은 금액, 재원, 입금 사유가 NOT NULL. 나머지는 NULL', "DEPOSIT_TRANSACTION_TYPE_CD = 'ADJUSTMENT' OR COALESCE(DEPOSIT_CREDIT_REASON_CD, '') IN ('ADMIN_ADJUSTMENT', 'ERROR_CORRECTION')",
-        ('USE', 'WITHDRAWAL', 'OVER_REFUND_RECOVERY', 'MOVE_OUT'), ('CREDIT', 'USE_CANCEL', 'WITHDRAWAL_CANCEL', 'MOVE_IN'), ('USE', 'WITHDRAWAL', 'OVER_REFUND_RECOVERY', 'MOVE_OUT', 'ADJUSTMENT'),
+        ('USE', 'WITHDRAWAL', 'OVER_REFUND_RECOVERY', 'MOVE_OUT', 'CARD_REFUND_CONVERSION'), ('CREDIT', 'USE_CANCEL', 'WITHDRAWAL_CANCEL', 'MOVE_IN', 'CARD_REFUND_CONVERSION_CANCEL'), ('USE', 'WITHDRAWAL', 'OVER_REFUND_RECOVERY', 'MOVE_OUT', 'ADJUSTMENT', 'CARD_REFUND_CONVERSION'),
         ['({IN}) = (REMAINING_AMT IS NOT NULL) AND ({IN}) = (DEPOSIT_SOURCE_TYPE_CD IS NOT NULL) AND ({IN}) = (DEPOSIT_CREDIT_REASON_CD IS NOT NULL)',
          _ck(X, 'CLAIM_CREDIT', '입금 사유가 DELAY_COMPENSATION, CLAIM_COMPENSATION이면 `CLAIM_ID` NOT NULL (사유가 NULL이면 통과, PYC-199 A)', "COALESCE(DEPOSIT_CREDIT_REASON_CD, '') NOT IN ('DELAY_COMPENSATION', 'CLAIM_COMPENSATION') OR CLAIM_ID IS NOT NULL"),
          _ck(X, 'ERROR_CORRECTION', '입금 사유 ERROR_CORRECTION이면 원래 거래(`ORIGINAL_DEPOSIT_LEDGER_ID`) NOT NULL (PYC-240 A)', "COALESCE(DEPOSIT_CREDIT_REASON_CD, '') <> 'ERROR_CORRECTION' OR ORIGINAL_DEPOSIT_LEDGER_ID IS NOT NULL"),
@@ -193,8 +194,18 @@ P2_COUNT['PAY_PAYMENT_SUPPLEMENT'] = 38
 
 # ---------------------------------------------------------------- 1차 환불 상세: 이체 번호의 앞 글자 (PYC-236 A, WC-432 A)
 X = 'PAY_PAYMENT_REFUND_DETAIL'
-_mod(X, sum(len(cs) for _, cs in _BY2[X]['cols']) + 6 + (4 if _BY2[X]['pii'] else 0), 'PYC-236 A', keep=True,
- check=[_ck(X, 'TRANSFER_REFERENCE_NO', '이체 번호는 RT + 연월 4자리 + - + 결제 환불 ID (NULL이면 통과). 예치금 출금의 DW와 겹치지 않는다 (PYC-236 A, WC-432 A)', "REGEXP_LIKE(TRANSFER_REFERENCE_NO, '^RT[0-9]{4}-[0-9]+$', 'c')")])
+_mod(X, 39, 'PYC-236 A, PYC-253 A', keep=True,
+ add=[('TRANSFER_STARTED_AT', fk('TRANSFER_REQUESTED_BY_ADMIN_USER_ID', '송금 요청 관리자 ID', 'Transfer Requesting Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'IX', '카드 취소가 거절돼 계좌 송금을 올린 관리자 (PYC-253 A).')),
+      ('TRANSFER_REQUESTED_BY_ADMIN_USER_ID', fk('TRANSFER_APPROVED_BY_ADMIN_USER_ID', '송금 승인 관리자 ID', 'Transfer Approving Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'IX', '올린 관리자와 달라야 한다 (PYC-253 A).')),
+      ('TRANSFER_APPROVED_BY_ADMIN_USER_ID', _c('TRANSFER_APPROVED_AT', '송금 승인 일시', 'Transfer Approved At', 'DATETIME(6)', '승인 관리자와 함께 채운다 (PYC-253 A).')),
+      ('TRANSFER_APPROVED_AT', fk('REJECTED_PAYMENT_REFUND_ID', '거절된 결제 환불 ID', 'Rejected Payment Refund Identifier', 'PAY_PAYMENT_REFUND', 'Y', 'UK', '이 송금이 대신하는, PG가 거절한 카드 취소. 송금이 확정 실패하면 그 트랜잭션에서 비워 새 송금이 이어받게 한다. 결과를 모르는 송금은 비우지 않는다 (PYC-253 A).'))],
+ idx=[_ix(X, 'REJECTED_PAYMENT_REFUND_ID', 'REJECTED_PAYMENT_REFUND_ID', '(거절된 취소 하나에 살아 있는 송금 하나, FK, NULL은 여러 행, PYC-253 A)', True)],
+ check=[_ck(X, 'TRANSFER_APPROVER', '송금 승인 관리자와 승인 일시는 함께 NULL이거나 함께 NOT NULL. 승인이 있으면 요청 관리자가 있고 서로 다름 (PYC-253 A)',
+     '(TRANSFER_APPROVED_BY_ADMIN_USER_ID IS NULL) = (TRANSFER_APPROVED_AT IS NULL) AND (TRANSFER_APPROVED_BY_ADMIN_USER_ID IS NULL OR (TRANSFER_REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND TRANSFER_APPROVED_BY_ADMIN_USER_ID <> TRANSFER_REQUESTED_BY_ADMIN_USER_ID))'),
+  _ck(X, 'REJECTED_REFUND', '거절된 취소를 대신하는 송금은 요청 관리자가 있고, 이체를 시작했으면 승인도 있음. 자기 자신을 가리키지 않음. 확정 실패하면 거절된 취소만 비우므로 반대쪽은 묶지 않는다 (PYC-253 A)',
+     'REJECTED_PAYMENT_REFUND_ID IS NULL OR (TRANSFER_REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND (TRANSFER_STARTED_AT IS NULL OR (TRANSFER_APPROVED_AT IS NOT NULL AND TRANSFER_STARTED_AT >= TRANSFER_APPROVED_AT)) AND REJECTED_PAYMENT_REFUND_ID <> PAYMENT_REFUND_ID)'),
+  _app('송금은 가리킨 취소가 PG의 확정 거절(실패)이고 같은 결제의 것이며, 그 결제에 결과를 모르는 취소나 송금이 없을 때만 시작한다. 결제 행을 배타로 잠근 뒤 확인한다 (PYC-253 A)'),
+  _ck(X, 'TRANSFER_REFERENCE_NO', '이체 번호는 RT + 연월 4자리 + - + 결제 환불 ID (NULL이면 통과). 예치금 출금의 DW와 겹치지 않는다 (PYC-236 A, WC-432 A)', "REGEXP_LIKE(TRANSFER_REFERENCE_NO, '^RT[0-9]{4}-[0-9]+$', 'c')")])
 
 # ---------------------------------------------------------------- 빈 칸으로 규칙을 피하지 못하게 (확정 설계 2장의 표, 23번 대조 D23-29)
 def _more(tn, n, s, e): _BY2[tn]['check'].append(s); P2_SQL[tn, 'ck', s] = _ck(tn, n, s, e)[1]
@@ -206,7 +217,8 @@ _more(X, 'ORIGINAL_LEDGER', '사용 취소, 거둔 행, 빼는 조정이면 원�
 _more(X, 'REISSUE_SOURCE', '유예 기한으로 다시 준 적립이면 원래 적립 건(`RESTORED_FROM_POINT_LEDGER_ID`) NOT NULL', "POINT_TRANSACTION_TYPE_CD <> 'RESTORE_REISSUE' OR RESTORED_FROM_POINT_LEDGER_ID IS NOT NULL")
 _more(X, 'PURCHASE_ORDER_ITEM', '적립 사유가 구매이면 `ORDER_ITEM_ID` NOT NULL (사유가 NULL이면 통과)', "COALESCE(POINT_ACCRUAL_REASON_CD, '') <> 'PURCHASE' OR ORDER_ITEM_ID IS NOT NULL")
 X = 'PAY_DEPOSIT_LEDGER'
-_more(X, 'ORIGINAL_LEDGER', '사용 취소, 출금 취소, 빼는 조정이면 원래 거래(`ORIGINAL_DEPOSIT_LEDGER_ID`) NOT NULL. 여러 거래에 걸친 조정은 거래마다 한 줄', "DEPOSIT_TRANSACTION_TYPE_CD NOT IN ('USE_CANCEL', 'WITHDRAWAL_CANCEL', 'ADJUSTMENT') OR ORIGINAL_DEPOSIT_LEDGER_ID IS NOT NULL")
+_more(X, 'CARD_CONVERSION', '카드 환불 전환과 그 취소이면 `REFUND_REQUEST_ID` NOT NULL. 어느 환불을 위해 뺐는지 남긴다 (PYC-253 A)', "DEPOSIT_TRANSACTION_TYPE_CD NOT IN ('CARD_REFUND_CONVERSION', 'CARD_REFUND_CONVERSION_CANCEL') OR REFUND_REQUEST_ID IS NOT NULL")
+_more(X, 'ORIGINAL_LEDGER', '사용 취소, 출금 취소, 카드 환불 전환 취소, 빼는 조정이면 원래 거래(`ORIGINAL_DEPOSIT_LEDGER_ID`) NOT NULL. 여러 거래에 걸친 조정은 거래마다 한 줄', "DEPOSIT_TRANSACTION_TYPE_CD NOT IN ('USE_CANCEL', 'WITHDRAWAL_CANCEL', 'ADJUSTMENT', 'CARD_REFUND_CONVERSION_CANCEL') OR ORIGINAL_DEPOSIT_LEDGER_ID IS NOT NULL")
 _more(X, 'REFUND_BASIS', '환불 입금과 과다 환불 회수이면 결제 환불(`PAYMENT_CANCEL_ID`) NOT NULL', "(COALESCE(DEPOSIT_CREDIT_REASON_CD, '') <> 'REFUND_CREDIT' AND DEPOSIT_TRANSACTION_TYPE_CD <> 'OVER_REFUND_RECOVERY') OR PAYMENT_CANCEL_ID IS NOT NULL")
 _more('PAY_DEPOSIT_WITHDRAWAL_REQUEST', 'TRANSFER_WATCHED', '이체 중이면 다음 조회 일시가 있거나 사람에게 넘긴 표시가 Y. 아무도 다시 보지 않는 송금을 막는다', "WITHDRAWAL_STATUS_CD <> 'TRANSFERRING' OR NEXT_INQUIRY_AT IS NOT NULL OR MANUAL_CHECK_REQUIRED_YN = 'Y'")
 _more('PAY_CASH_RECEIPT', 'ISSUE_REQUEST_NO', '발급 요청 번호는 CR로 시작', "REGEXP_LIKE(ISSUE_REQUEST_NO, '^CR', 'c')")
@@ -231,6 +243,12 @@ _addv('MISMATCH_RESOLUTION_METHOD_CD', 'DIFFERENCE_ACCEPTED', '차이 인정', '
 CODES['RESPONSE_DECISION_CD'] = [('CONTEST', '소명', 'Contest', '소명 자료를 낸다 (PYC-233 A)', 1), ('CONCEDE', '받아들임', 'Concede', '소명하지 않고 받아들인다 (PYC-233 A)', 2)]
 _addv('MISMATCH_RESOLUTION_STATUS_CD', 'IN_PROGRESS', '처리 중', 'In Progress', '담당자가 확인하는 중. 미해결과 같이 한 행만 둔다 (WC-424 A)')
 
+_addv('DEPOSIT_TRANSACTION_TYPE_CD', 'CARD_REFUND_CONVERSION', '카드 환불 전환', 'Card Refund Conversion', '− (탈퇴할 때 카드성 예치금을 원래 카드 취소나 계좌 송금으로 돌려주려고 뺌, PYC-253 A)')
+_addv('DEPOSIT_TRANSACTION_TYPE_CD', 'CARD_REFUND_CONVERSION_CANCEL', '카드 환불 전환 취소', 'Card Refund Conversion Cancel', '+ (돈이 나가기 전에 탈퇴를 철회해 되돌림, PYC-253 A)')
+for _col in ('PAYMENT_REFUND_REASON_CD', 'REFUND_EXECUTION_REASON_CD'):
+    _addv(_col, 'WITHDRAWAL_DEPOSIT_REFUND', '탈퇴 예치금 환불', 'Withdrawal Deposit Refund', '탈퇴할 때 남은 카드성 예치금을 돌려줌. 예치금으로 바꿀 때 매출에서 이미 뺐으므로 매출 통계와 정산에서 다시 빼지 않는다 (PYC-253 A)')
+_addv('REFUND_HOLD_REASON_CD', 'TRANSFER_APPROVAL_PENDING', '송금 승인 대기', 'Transfer Approval Pending', '카드 취소가 거절돼 계좌 송금의 승인을 기다림 (PYC-253 A)')
+
 # ---------------------------------------------------------------- 이름 (NS-119 답 대기)
 # 답이 A면 'A', B면 'B'로 바꾸고 V 파일을 만든다. 답 전에는 시험할 때만 환경 변수 P2_PAY_NAMES로 준다. 두 안 모두 구조와 CHECK는 같다.
 P2_NAMES = 'B'  # NS-119의 답
@@ -243,7 +261,7 @@ if P2_NAMES:
     assert P2_NAMES in ('A', 'B'), P2_NAMES
     import re as _re
     # 제약 이름은 CK_{테이블}_{칸} 모양이라 밑줄 뒤도 바꾼다. 긴 이름부터. 회원 탈퇴 자동 출금(MEMBER_WITHDRAWAL_AUTO)과 탈퇴 소멸(WITHDRAWAL_FORFEITURE)의 WITHDRAWAL은 탈퇴라 그대로 둔다
-    _rx = _re.compile(r'(?<![A-Z])(?<!MEMBER_)(' + '|'.join(sorted(_REN, key=len, reverse=True)) + r')(?![A-Z0-9])(?!_FORFEITURE)(?!:\{회원 ID\}:\{탈퇴)')
+    _rx = _re.compile(r'(?<![A-Z])(?<!MEMBER_)(' + '|'.join(sorted(_REN, key=len, reverse=True)) + r')(?![A-Z0-9])(?!_FORFEITURE|_DEPOSIT_REFUND)(?!:\{회원 ID\}:\{탈퇴)')
     def _rn(x):
         if isinstance(x, str): return _rx.sub(lambda m: _REN[m[1]], x)
         if isinstance(x, (list, tuple)): return type(x)(_rn(y) for y in x)
