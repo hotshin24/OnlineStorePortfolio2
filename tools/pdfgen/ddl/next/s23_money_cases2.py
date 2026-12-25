@@ -1,5 +1,5 @@
 # 23번 독립 시험: 27번의 금액 규칙 31개에 두 번째로 다른 틀린 값을 넣어 본다. (사례, 문장, 근거). DB가 받아 준 틀린 값을 규칙이 하나도 찾지 못하면 "놓침"이다. 합치지 않는 가지
-import sys, os
+import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_p4_upgrade as T
 VN, V, N = T.VN, T.V, T.N
@@ -25,8 +25,14 @@ GOOD = [
  ('업체 반품의 합의를 18,000원에서 17,000원으로 고치고 되돌린 뒤 다시 뺌', "UPDATE SCM_VENDOR_RETURN SET AGREED_DEDUCTION_AMT = 17000, DIFFERENCE_APPROVED_BY_ADMIN_USER_ID = 9 WHERE VENDOR_RETURN_ID = 1; INSERT INTO SCM_PURCHASE_LEDGER (LEDGER_KEY_VAL, PURCHASE_LEDGER_EVENT_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, CURRENCY_CD, FOREIGN_AMT, KRW_AMT, OCCURRED_AT, DEDUCTION_REASON_CD, VENDOR_RETURN_ID, DEDUCTION_CONDITION_KEY_VAL, SUBCONTRACT_ACT_APPLIED_YN, SUPPLIER_AGREED_AT, DEDUCTION_NOTICE_ISSUED_AT, ORIGINAL_PURCHASE_LEDGER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('CORRECTION:3', 'CORRECTION', 92, 9001, 'KRW', 18000, 18000, '2026-12-01 10:00:00', NULL, NULL, NULL, 'Y', NULL, NULL, 3, 'SYSTEM', 'TEST'), ('DEDUCT:RETURN:1:2', 'DEDUCTION', 92, 9001, 'KRW', -17000, -17000, '2026-12-01 10:00:00', 'DEFECT', 1, 'DEFECT', 'Y', '2026-12-01 09:00:00', '2026-12-01 09:30:00', NULL, 'SYSTEM', 'TEST');"),
 ]
 
+def checked(e):   # 제약이 아닌 오류(1146 표 없음 등)는 "막음"이 아니라 시험 무효 (27번이 찾음)
+    c = re.search(r'ERROR (\d+)', e[0]) if e else None
+    if e and (not c or c.group(1) not in ('1048', '1062', '1364', '1451', '1452', '3819')): sys.exit('[S23] 시험 무효, 제약이 아닌 오류: ' + e[0][:300])
+    return e
+
+
 def main():
-    fs = [f for f in VN.vfiles() if N.vno(f) <= 169]; m = V.start(); tally = {}
+    fs = [f for f in VN.vfiles() if N.vno(f) <= 169 or 314 <= N.vno(f) <= 349]; m = V.start(); tally = {}
     try:
         m.run('CREATE DATABASE p4money;', db=None); e = T.load(m, 'p4money', fs)
         if e: sys.exit('끝까지 만들지 못함: ' + e)
@@ -34,9 +40,10 @@ def main():
         if e: sys.exit(f'테스트 행을 넣지 못함: {e[0]}')
         chk = 'SET NAMES utf8mb4;\n' + T.read(T.SQL)
         def hits(b):
-            o, e = m.run('SET NAMES utf8mb4; START TRANSACTION;\n' + b + T.PROOF + '\n' + chk + 'ROLLBACK;\n', db='p4money')
-            return [x.split('\t')[0] for x in o.splitlines() if x.split('\t')[-1] != '0'], e
-        print('고치지 않은 자료:', hits(''))
+            o, e = m.run('SET NAMES utf8mb4; START TRANSACTION;\n' + b + getattr(T, 'PROOF', '') + '\n' + chk + 'ROLLBACK;\n', db='p4money')
+            return [x.split('\t')[0] for x in o.splitlines() if x.split('\t')[-1] != '0'], checked(e)
+        base = hits(''); print('고치지 않은 자료:', base)
+        if base[1]: sys.exit('[S23] 시험 무효: 고치지 않은 자료에서 규칙이 오류')
         for i, (d, s, why) in enumerate(CASES, 1):
             r, e = hits(s); k = 'DB가 막음' if e else '찾음' if r else '놓침'; tally[k] = tally.get(k, 0) + 1
             print(f'[S23] {i:2} {k} | {d} | {why} | {(e[0] if e else ", ".join(r))}'[:420])
