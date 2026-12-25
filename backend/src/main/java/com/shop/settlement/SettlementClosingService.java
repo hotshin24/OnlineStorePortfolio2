@@ -95,7 +95,7 @@ public class SettlementClosingService {
     public long handOver(YearMonth ym, long adminId, long rowVer) {
         Month m = find(mapper.lockMonths(), ym, "CLOSED", rowVer);
         if (m.handedOverAt != null) throw state("이미 회계에 넘긴 달입니다.");
-        if (!JournalPolicy.reviewed(JournalPolicy.CURRENT)) throw state("계정 기준이 회계 검토 전이라 회계에 넘길 수 없습니다.");
+        requireReviewed();
         int unmapped = mapper.countUnmappedAccounts(m.settlementClosingId);
         if (unmapped > 0) throw state("회계 시스템의 계정 번호가 정해지지 않은 줄이 " + unmapped + "개 있습니다.");
         RowVersions.requireUpdated(mapper.handOver(change(m, adminId, null)), TABLE, m.settlementClosingId);
@@ -109,8 +109,14 @@ public class SettlementClosingService {
         Month m = find(all, ym, "CLOSED", rowVer), before = neighbor(all, m, -1);
         if (m.handedOverAt == null) throw state("회계에 넘긴 달만 확정할 수 있습니다.");
         if (before != null && !"FINALIZED".equals(before.settlementClosingStatusCd)) throw state("앞 달(" + before.closingYm + ")부터 확정하세요.");
+        requireReviewed();
         Change c = change(m, adminId, null);
         return done(mapper.finalizeMonth(c), m, "FINALIZED", null, c.at);
+    }
+
+    /** 회계 검토를 마친 기준(V와 숫자)일 때만. 임시 기준으로 만든 자료는 회사 밖으로 내보내거나 확정하지 않는다 (WC-473 A) */
+    private static void requireReviewed() {
+        if (!JournalPolicy.reviewed(JournalPolicy.CURRENT)) throw state("계정 기준이 회계 검토 전이라 회계에 넘기거나 확정할 수 없습니다.");
     }
 
     private long done(int updated, Month m, String after, String reason, LocalDateTime at) {

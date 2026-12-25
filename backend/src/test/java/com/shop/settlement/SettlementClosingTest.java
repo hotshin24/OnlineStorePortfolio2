@@ -98,7 +98,7 @@ class SettlementClosingTest {
     }
 
     @Test
-    @DisplayName("가마감 → 마감 → 취소 → 마감 → 회계 전달 → 결산 확정. 상태 이력이 모두 남고, 넘긴 뒤에는 취소하지 못함")
+    @DisplayName("가마감 → 마감 → 취소 → 마감. 상태 이력이 모두 남음. 회계 검토 전 기준이면 회계 전달도 결산 확정도 못 하고, 넘긴 달은 취소하지 못함")
     void wholeWay() throws Exception {
         preClose(SEP);
         close(SEP);
@@ -112,10 +112,10 @@ class SettlementClosingTest {
         jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET HANDED_OVER_AT = NOW(6), HANDED_OVER_BY_ADMIN_USER_ID = ? WHERE CLOSING_YM = '202609'", APPROVER);
         refused(() -> as(APPROVER, () -> service.cancelClose(SEP, APPROVER, "늦음", ver(SEP))), "회계에 넘긴 달은");
         refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP))), "이미");
-        as(APPROVER, () -> service.finalizeMonth(SEP, APPROVER, ver(SEP)));
+        refused(() -> as(APPROVER, () -> service.finalizeMonth(SEP, APPROVER, ver(SEP))), "회계 검토 전");
         assertThat(jdbc.queryForList("SELECT CONCAT(BEFORE_STATUS_CD, '>', AFTER_STATUS_CD) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_SETTLEMENT_MONTHLY_CLOSING' ORDER BY STATUS_HIST_ID", String.class))
-                .containsExactly("OPEN>PRE_CLOSED", "PRE_CLOSED>CLOSED", "CLOSED>PRE_CLOSED", "PRE_CLOSED>CLOSED", "CLOSED>FINALIZED");
-        assertThat(query.closing("2026-09", List.of("SCM_SETTLEMENT_CLOSING:APPROVE")).actions().values()).doesNotContainNull();
+                .containsExactly("OPEN>PRE_CLOSED", "PRE_CLOSED>CLOSED", "CLOSED>PRE_CLOSED", "PRE_CLOSED>CLOSED");
+        assertThat(query.closing("2026-09", List.of("SCM_SETTLEMENT_CLOSING:APPROVE")).actions()).containsEntry("cancelClose", "회계에 넘긴 달은 취소할 수 없습니다.");
     }
 
     @Test
