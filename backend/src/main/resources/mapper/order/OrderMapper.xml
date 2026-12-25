@@ -343,6 +343,15 @@
          ORDER BY AFTER_ORDER_ITEM_ROW_VER DESC
          LIMIT 1
     </select>
+    <!-- 지금 배송 완료 일시를 처음 정상으로 알게 된 때 (배송 DC-277 B). 잘못 넣어 되돌린 것(ADMIN_ENTRY_ERROR)보다 앞의 행은 정상으로 받은 것이 아니라 세지 않고,
+         미수령 정정으로 같은 배송 완료가 다시 기록된 행은 처음 행을 쓴다 -->
+    <select id="findDeliveryKnownAt" resultType="java.time.LocalDateTime">
+        SELECT MIN(h.CREATED_AT)
+          FROM ORD_ORDER_ITEM_STATUS_HIST h
+         WHERE h.ORDER_ITEM_ID = #{orderItemId} AND h.AFTER_STATUS_CD = 'DELIVERED' AND h.STATUS_CHANGED_AT = #{deliveredAt}
+           AND h.AFTER_ORDER_ITEM_ROW_VER &gt; (SELECT COALESCE(MAX(c.AFTER_ORDER_ITEM_ROW_VER), -1) FROM ORD_ORDER_ITEM_STATUS_HIST c
+                                               WHERE c.ORDER_ITEM_ID = #{orderItemId} AND c.STATUS_CORRECTION_TYPE_CD = 'ADMIN_ENTRY_ERROR')
+    </select>
     <select id="findAutoConfirmOrderIds" resultType="long">
         SELECT DISTINCT i.ORDER_ID
           FROM ORD_ORDER_ITEM_DETAIL d

@@ -472,7 +472,7 @@ export const termsSections: InfoSection[] = [
   {
     heading: "Purchase confirmation",
     blocks: [
-      "After delivery you can confirm your purchase in [My Account](/account/orders). If you do not, it is confirmed automatically 7 days after delivery. If you still have a problem with an item at that time, please contact [Customer Service](/customer-service).",
+      "After delivery you can confirm your purchase in [My Account](/account/orders). If you do not, it is confirmed automatically 7 days after delivery, or 48 hours after we receive the delivery update if that is later. Items with an open return are not confirmed automatically. If you still have a problem with an item at that time, please contact [Customer Service](/customer-service).",
       "Confirming your purchase early does not take away your right to withdraw within 7 days of delivery, or your rights if a product is faulty.",
     ],
   },
