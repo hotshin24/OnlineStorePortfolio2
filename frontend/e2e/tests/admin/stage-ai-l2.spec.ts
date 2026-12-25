@@ -210,8 +210,9 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   // HACDS-1 A: 두 회차짜리 회의. 2차는 가격과 재고만 다시 조사한다. 값은 모두 실제 서버와 DB, 모델만 가짜
   test("무대 HACDS: 사람이 묻고, 다시 묻고, 대안을 견주고, 결정하러 간다 (1920×1080)", async ({ browser, admin }) => {
     await stats(admin);
-    const { styleNo, requestNo } = await material(), { lines } = crossScripts(styleNo), AGAIN = "재고가 이렇게 적은데, 지금 할인을 승인할 필요가 있을까요?";
-    scripts(lines[0], { agent: "OPERATIONS_MEETING", contains: "재고가 이렇게 적은데", delayMs: 1500, tools: [], reply: { parts: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"].map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }, ...lines.slice(1));
+    const { styleNo, requestNo } = await material(), { lines } = crossScripts(styleNo), AGAIN = "판매 실적과 재고 상황을 고려하면 지금 할인이 꼭 필요할까요?", THIRD = "할인율을 낮추거나 유지하는 경우를 비교해 주세요.";
+    const chief = (contains: string, agents: string[]) => ({ agent: "OPERATIONS_MEETING", contains, delayMs: 1500, tools: [], reply: { parts: agents.map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } });
+    scripts(lines[0], chief("할인율을 낮추거나", ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"]), chief("지금 할인이 꼭 필요", ["SALES_ANALYST", "OPERATIONS_ASSISTANT"]), ...lines.slice(1));
     const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
     await hideNames(cx);
     const page = await cx.newPage(), s = new Stage(page, "HACDS"), main = page.getByRole("main");
@@ -219,7 +220,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     const again = page.getByRole("button", { name: "새 회의" });
     if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
     await page.getByRole("button", { name: "넓게 보기" }).click();
-    await main.getByRole("textbox").fill(`${styleNo}에 60% 할인 요청이 들어왔습니다. 결재 전에 확인할 것을 정리해 주세요.`);
+    await main.getByRole("textbox").fill(`현재 결재 대기 중인 할인 요청을 검토해 주세요. (${styleNo})`);
     await s.shot("0_질문");
     s.start();
     await page.getByRole("button", { name: "회의 시작" }).click();
@@ -245,8 +246,16 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await page.waitForTimeout(1500);
     await s.shot("4_2차끝");
     await s.media("hacds_round2");
-    const box = page.getByRole("region", { name: /^대안 비교/ });
-    await box.getByRole("button", { name: "대안 비교하기" }).click();
+    // 3차: 할인율의 대안
+    const r3 = page.getByRole("listitem", { name: "3차", exact: true });
+    await follow.getByRole("textbox").pressSequentially(THIRD, { delay: 40 });
+    await follow.getByRole("button", { name: "보내기" }).click();
+    await expect(r3).toBeVisible();
+    await s.watch(text, async () => (await r3.getByRole("heading", { name: /^종합 보고서/ }).count()) > 0 || (await main.getByRole("alert").count()) > 0);
+    await page.waitForTimeout(1500);
+    await s.shot("4_3차끝");
+    await s.media("hacds_round3");
+    const box = r3.getByRole("region", { name: /^대안 비교/ });
     await expect(box.getByRole("listitem")).toHaveCount(3);
     await box.evaluate((e) => e.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(500);
