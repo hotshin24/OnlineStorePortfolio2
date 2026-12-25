@@ -1,21 +1,17 @@
 /*
  * 발표의 글은 모두 여기에 있습니다. 따옴표 안의 글만 고치고 저장한 뒤 화면을 새로 고치면 바뀝니다.
  * - 아직 모르는 값은 [ ] 로 적어 두면 그 줄이 화면에 나오지 않습니다.
- * - video: "파일.mp4" 를 장에 적으면 V를 눌러 media 폴더의 녹화를 틉니다.
+ * - seconds는 18분판에서 그 장에 쓸 초, short는 8분판의 초입니다. 0이면 그 판에서 빠집니다.
+ * - demo는 D를 눌러 열 시연 창, backup은 B를 눌러 넘어갈 녹화나 사진(media 폴더)입니다. 앞의 것이 없으면 다음 것을 씁니다.
+ * - ifStuck은 시연이 막혔을 때 볼 글이고 발표자 창에만 나옵니다.
  * - notes는 발표자만 보는 글입니다 (N을 누르면 따로 열림).
  */
 window.DECK = {
   title: "ONE PROJECT, FOUR EXPERTISES",
 
-  // 구역의 이름과 길이(분). 모두 더하면 18분
-  sections: [
-    { name: "여는 말", minutes: 1 },
-    { name: "01 Digital Commerce", minutes: 3 },
-    { name: "02 Enterprise Engineering", minutes: 4 },
-    { name: "03 AI Engineering", minutes: 6 },
-    { name: "04 AI-Native Development", minutes: 3 },
-    { name: "맺음", minutes: 1 },
-  ],
+  // 어느 판으로 할지: "full"은 18분, "short"는 8분. 주소 끝에 ?short 를 붙여도 8분판
+  version: "full",
+  sections: ["여는 말", "01 Digital Commerce", "02 Enterprise Engineering", "03 AI Engineering", "04 AI-Native Development", "맺음"],
 
   // 시연의 갈래. 장마다 run에 "llm", "video", "fake" 가운데 하나를 적습니다 (27일 21시에 고름). 그림뿐인 장은 "drawing"
   runs: {
@@ -28,7 +24,7 @@ window.DECK = {
 
   scenes: [
     {
-      id: "opening", section: 1,
+      id: "opening", seconds: 60, short: 20, section: 1,
       first: "ONE PROJECT,",
       headline: "ONE PROJECT, FOUR EXPERTISES",
       small: "주문, 고객, 매출은 모두 만든 자료입니다",
@@ -44,7 +40,7 @@ window.DECK = {
       ],
     },
     {
-      id: "design", section: 2, state: "검증 완료", run: "설명 그림",
+      id: "design", seconds: 30, short: 0, section: 2, state: "검증 완료", run: "설명 그림",
       opener: { no: "01", name: "Digital Commerce", line: "고객의 눈" },
       before: "퍼블리싱 시안", after: "지금의 쇼핑몰",
       button: "Add to Bag", pressed: "눌립니다",
@@ -55,22 +51,28 @@ window.DECK = {
       ],
     },
     {
-      id: "order", section: 2, state: "검증 완료", run: "실제 실행 · 가짜 결제사",
+      id: "order", seconds: 150, short: 90, section: 2, state: "검증 완료", run: "실제 실행 · 가짜 결제사",
       from: "고객이 누른 단추", to: "관리자의 할 일",
       button: "Pay", todo: ["재고 잡기", "출고할 일"],
       orderNo: "주문번호 [ ]",
+      demo: ["shop", "admin"],
+      backup: [{ file: "order.mp4", label: "녹화 · [ ]" }, { file: "order.png", label: "저장한 화면" }],
+      ifStuck: "화면 멈춤이 15초를 넘으면 B. \"저장한 화면입니다. 지금 도는 것이 아닙니다.\" 하고 이어서 말한다. 다시 해 보는 것은 한 번만.",
       notes: [
         "(쇼핑몰 창) 코트를 하나 보겠습니다. 컬러를 바꾸면 사진과 살 수 있는 사이즈가 함께 바뀝니다. 품절인 사이즈는 고를 수 없습니다. (담기 → 결제) 결제합니다. 연습용 결제라 실제 돈은 나가지 않습니다. 주문번호가 나왔습니다. 이 번호를 기억해 주세요.",
         "(관리자 창) 이제 가게 쪽입니다. 같은 번호가 여기 있습니다. 결제가 끝나는 순간 재고가 잡히고 출고할 일이 생겼습니다. 고객의 이름과 연락처는 가려져 있습니다. 보려면 까닭을 골라야 하고, 누가 보았는지 남습니다. 방금 누른 단추가 여기서는 할 일입니다. 그런데 고객이 한 벌을 돌려보내면 어떻게 될까요?",
       ],
     },
     {
-      id: "returned", section: 3, state: "검증 완료", run: "실제 실행 · 발표를 위해 만든 주문",
+      id: "returned", seconds: 150, short: 0, section: 3, state: "검증 완료", run: "실제 실행 · 발표를 위해 만든 주문",
       opener: { no: "02", name: "Enterprise Engineering", line: "운영하는 사람의 눈" },
       headline: "두 벌 중 한 벌이 돌아왔다",
       path: ["주문", "결제", "출고", "재고", "환불"],
       pathLine: "모두 지나도 서로 맞아야 합니다",
       values: ["환불 금액 [ ]", "재고 [ ] → [ ]", "주문 상태 [ ]"],
+      demo: ["admin"],
+      backup: [{ file: "returned.mp4", label: "녹화 · [ ]" }, { file: "returned.png", label: "저장한 화면" }],
+      ifStuck: "화면 멈춤이 15초를 넘으면 B. \"저장한 화면입니다. 지금 도는 것이 아닙니다.\" 하고 이어서 말한다. 다시 해 보는 것은 한 번만.",
       notes: [
         "두 번째, 운영하는 사람의 눈입니다.",
         "두 벌을 산 고객이 한 벌을 돌려보냈습니다. 이 주문은 발표를 위해 미리 배송까지 끝내 두었습니다. (반품 확인) 창고가 한 벌을 받았다고 적습니다. 단추는 하나인데 함께 움직이는 것은 여럿입니다.",
@@ -78,17 +80,20 @@ window.DECK = {
       ],
     },
     {
-      id: "rules", section: 3, state: "검증 완료", run: "실제 실행 · 데모 자료",
+      id: "rules", seconds: 45, short: 0, section: 3, state: "검증 완료", run: "실제 실행 · 데모 자료",
       words: ["정상", "결함", "미검증"],
       line: "확인하지 못한 것은 정상이 아닙니다",
       count: "매일 규칙 [ ]개",
+      demo: ["control"],
+      backup: [{ file: "rules.mp4", label: "녹화 · [ ]" }, { file: "rules.png", label: "저장한 화면" }],
+      ifStuck: "화면이 열리지 않으면 B. \"저장한 화면입니다. 지금 도는 것이 아닙니다.\" 하고 이어서 말한다. 다시 해 보는 것은 한 번만.",
       notes: [
         "사람이 매번 견줄 수는 없습니다. 그래서 매일 정해 둔 규칙이 기록끼리 맞는지 봅니다.",
         "여기서 중요한 칸은 세 번째입니다. 확인하지 못한 것은 정상이 아니라 미검증으로 보입니다. 규칙이 보지 못하는 경우도 있어서, 완전히 맞는다고는 말씀드리지 않습니다.",
       ],
     },
     {
-      id: "deadlock", section: 3, state: "검증 완료", run: "미리 잰 결과",
+      id: "deadlock", seconds: 45, short: 60, section: 3, state: "검증 완료", run: "미리 잰 결과",
       total: 12000, failed: 5767, after: "0",   // 점 하나가 주문 한 건
       line: "같은 조건의 주문 12,000건", label: "교착",
       small: "일부러 만든 극단 조건 · 2026-12-25 새벽 · 맥북 한 대",
@@ -99,7 +104,7 @@ window.DECK = {
       ],
     },
     {
-      id: "inside", section: 4, state: "구현 완료", run: "none",
+      id: "inside", seconds: 30, short: 0, section: 4, state: "구현 완료", run: "none",
       opener: { no: "03", name: "AI Engineering", line: "쇼핑몰 안에서 돕는 AI" },
       numbers: [{ n: "16", t: "설계" }, { n: "15", t: "서버 구현" }],
       unknown: "미검증", unknownLabel: "실제 LLM 품질",
@@ -110,26 +115,32 @@ window.DECK = {
       ],
     },
     {
-      id: "photo", section: 4, state: "통합 대기", run: "none",
+      id: "photo", seconds: 60, short: 0, section: 4, state: "통합 대기", run: "none",
       from: "사진", reads: ["종류", "색"], to: "우리 상품",
       card: ["가격", "재고"], db: "DB의 값",
       small: "사진은 저장하지 않음",
+      demo: ["aiShop"],
+      backup: [{ file: "photo.mp4", label: "녹화 · [ ]" }, { file: "photo.png", label: "저장한 화면" }],
+      ifStuck: "15초 넘게 멈추면 B. \"저장한 화면입니다. 지금 도는 것이 아닙니다.\" 하고 이어서 말한다. 다시 해 보는 것은 한 번만.",
       notes: [
         "마음에 드는 옷은 있는데 이름을 모를 때가 있습니다. 사진 한 장을 올리겠습니다. AI로 만든, 이 가게에는 없는 옷입니다.",
         "(갈래의 첫 말) AI가 사진에서 종류와 색을 읽었습니다. 그것으로 우리 상품을 찾았습니다. 똑같은 옷이 아니라 비슷한 옷입니다. AI는 고르기만 합니다. 카드의 가격과 재고는 서버가 DB에서 읽습니다. 사진은 저장하지 않습니다.",
       ],
     },
     {
-      id: "price", section: 4, state: "통합 대기", run: "none",
+      id: "price", seconds: 50, short: 0, section: 4, state: "통합 대기", run: "none",
       what: "겨울 니트 특가", ask: 60, limit: 50, limitLabel: "할인 한도",   // 두 수는 무대의 자료와 같아야 함
       rows: [{ who: "AI", does: "확인할 점을 고름" }, { who: "서버", does: "문장과 숫자를 씀" }, { who: "사람", does: "결재" }],
+      demo: ["aiAdmin"],
+      backup: [{ file: "price.mp4", label: "녹화 · [ ]" }, { file: "price.png", label: "저장한 화면" }],
+      ifStuck: "15초 넘게 멈추면 B. \"저장한 화면입니다. 지금 도는 것이 아닙니다.\" 하고 이어서 말한다. 다시 해 보는 것은 한 번만.",
       notes: [
         "이번에는 가게 안쪽입니다. 특가를 승인해 달라는 요청이 왔습니다. 이 상품의 할인 한도는 50퍼센트인데 60퍼센트입니다.",
         "승인하기 전에 볼 것이 여럿입니다. AI가 확인할 점을 골라 모았습니다. 여기서는 AI가 글을 쓰지 않습니다. AI는 정해 둔 항목에서 고르기만 하고, 문장과 숫자는 서버가 씁니다. 승인하라고도, 하지 말라고도 하지 않습니다. 단추는 사람이 누릅니다.",
       ],
     },
     {
-      id: "meeting", section: 4,
+      id: "meeting", seconds: 130, short: 150, section: 4,
       state: "통합 대기", run: "drawing",
       question: "오늘 아침 회의를 준비해 주세요.",
       lead: "총괄",
@@ -147,6 +158,9 @@ window.DECK = {
       reportTitle: "확인할 것",
       report: ["표와 출처가 함께 옵니다", "누르면 원래 쓰던 화면으로 갑니다", "빠진 부분은 빠졌다고 적습니다"],
       closing: "결정은 사람",
+      demo: ["aiAdmin"],
+      backup: [{ file: "meeting.mp4", label: "녹화 · [ ]" }, { file: "meeting.png", label: "저장한 화면" }],
+      ifStuck: "15초 넘게 아무 칸도 움직이지 않거나, 모두 90초를 넘으면 B. \"저장한 화면입니다. 지금 도는 것이 아닙니다.\" 하고 이어서 말한다. 다시 해 보는 것은 한 번만.",
       notes: [
         "조금 전 도우미는 화면 하나를 도왔습니다. 그런데 아침에는 봐야 할 화면이 여럿입니다. 한마디를 해 보겠습니다. '오늘 아침 회의를 준비해 주세요.'",
         "총괄 AI가 일을 나눴습니다. 운영, 매일 검증, 매출, 가격 결재입니다. 넷이 함께 조사하고 있습니다. 서로 토론하는 것은 아닙니다. 나눠 조사하고, 총괄이 모읍니다. 하나가 늦거나 실패해도 나머지로 보고서를 만들고, 권한이 없는 부분은 조사하지 않고 비었다고 밝힙니다.",
@@ -154,18 +168,21 @@ window.DECK = {
       ],
     },
     {
-      id: "trace", section: 4, state: "구현 완료", run: "none",
+      id: "trace", seconds: 45, short: 60, section: 4, state: "구현 완료", run: "none",
       root: "총괄", leaves: ["운영", "매일 검증", "매출", "가격 결재"],
       facts: ["호출 [ ]번", "[ ]초", "$[ ]"],
       cap: "$0.019", capLabel: "한 번에 최대",
       keeps: ["무엇을 읽었는지", "얼마나 걸렸는지", "얼마를 썼는지"],
+      demo: ["aiControl"],
+      backup: [{ file: "trace.mp4", label: "녹화 · [ ]" }, { file: "trace.png", label: "저장한 화면" }],
+      ifStuck: "화면이 열리지 않으면 B. \"저장한 화면입니다. 지금 도는 것이 아닙니다.\" 하고 이어서 말한다. 다시 해 보는 것은 한 번만.",
       notes: [
         "AI를 업무에 넣을 때 가장 곤란한 말은 '왜 그랬는지 모르겠다'입니다. 방금 그 회의를 열어 보겠습니다. 총괄 아래에 넷이 있습니다. 무엇을 읽었고, 얼마나 걸렸고, 얼마를 썼는지가 남습니다. 질문과 답의 글은 여기에 나오지 않습니다.",
         "쓸 수 있는 돈과 시간, 호출 수에는 상한이 있습니다.",
       ],
     },
     {
-      id: "lies", section: 4, state: "구현 완료", run: "fake",
+      id: "lies", seconds: 45, short: 0, section: 4, state: "구현 완료", run: "fake",
       headline: "AI에게 거짓말을 시켜 봤다",
       stopped: ["“5 coats”", "“₩199,000”", "없는 상품의 카드"], stoppedLabel: "막음",
       passed: ["“five coats”", "찾지 않고 “없습니다”"], passedLabel: "못 막음",
@@ -176,7 +193,7 @@ window.DECK = {
       ],
     },
     {
-      id: "makers", section: 5,
+      id: "makers", seconds: 60, short: 0, section: 5,
       opener: { no: "04", name: "AI-Native Development", line: "쇼핑몰을 만들 때 함께 일한 AI" },
       roles: ["구현", "독립 판정", "통합", "총괄"], person: "사람의 결정",
       line: "만든 AI는 자기 일을 통과시키지 못합니다",
@@ -186,7 +203,7 @@ window.DECK = {
       ],
     },
     {
-      id: "journey", section: 5, state: "통합 대기",
+      id: "journey", seconds: 120, short: 80, section: 5, state: "통합 대기",
       stops: [
         { who: "만든 AI", n: "110", t: "시험 통과" },
         { who: "다른 AI", n: "23", t: "시험 통과" },
@@ -204,13 +221,33 @@ window.DECK = {
       ],
     },
     {
-      id: "closing", section: 6, state: "향후 계획",
+      id: "closing", seconds: 60, short: 20, section: 6, state: "향후 계획",
       next: ["실제 AI의 답을 더 잰다", "합치지 않은 것을 합치고 다시 확인한다", "글로 쓴 틀린 말을 막는다", "유지 · 줄이기 · 합치기 · 없애기를 따진다"],
       last: "이만큼이 알맞은가",
+      end: "하나의 쇼핑몰, 네 번의 다른 눈",
       notes: [
         "네 번 보여 드렸지만 하나의 쇼핑몰이었습니다. 실제 AI의 답을 더 재고, 합치지 않은 것을 다시 확인하고, 지나친 것은 줄이겠습니다.",
         "다음에 할 일은 기능을 더 만드는 것이 아닙니다. 다음 물음은 '더 만들 수 있나'가 아니라 '이만큼이 알맞은가'입니다. 들어 주셔서 감사합니다.",
+        "(말 없이. 질문을 받는 동안 이 화면을 둔다)",
       ],
     },
+  ],
+
+  // 예상 질문. 발표 중에는 나오지 않고, Q를 누른 뒤 번호와 엔터로 바로 간다. Esc로 돌아온다
+  questions: [
+    { q: "AI가 실수로 주문하면?", a: "주문하는 도구가 AI에게 없습니다", notes: ["주문, 결제 도구가 AI에게 없다. 주문은 체크아웃의 단추로만 된다."] },
+    { q: "AI가 지어내면?", a: "모두 막지는 못합니다", notes: ["상품 카드, 가격, 할인율, 숫자로 쓴 건수, 소재는 서버가 DB 값과 견주어 없는 값이면 보이지 않는다. 글로 쓴 수(five coats)나 '없습니다'라는 말은 지날 수 있고, 우리 시험에서 찾아 고치는 중이다. 실제 AI가 얼마나 지어내는지는 재지 않았다."] },
+    { q: "실제 AI인가요?", a: "화면의 표지가 말해 줍니다", notes: ["고른 갈래의 첫 말을 그대로 되풀이한다. 실제 AI로 검증했다고 말하지 않는다."] },
+    { q: "세 번 확인했으면 검증 아닌가요?", a: "무대에 올려도 되는지를 본 것입니다", notes: ["품질을 말하려면 더 많은 질문이 필요하다."] },
+    { q: "회의실은 그냥 질문 네 번 아닌가요?", a: "나누고 모으는 것은 AI, 지키는 것은 서버", notes: ["권한 확인, 상한, 숫자 확인, 실패했을 때의 보고는 서버가 한다. 도우미끼리 의견을 주고받지는 않는다. 필요가 확인되지 않은 것이라 넣지 않았다."] },
+    { q: "답이 틀리면 어떻게 아나요?", a: "근거 화면과 조회 시각이 답에 붙습니다", notes: ["서버 도구는 DB로 만든 정답과 비교했다. 실제 모델의 답은 아직 시험하지 않았다(27일에 바뀌면 고칠 것). 틀린 것은 '가져온 값'과 '설명한 글'로 나눠 센다."] },
+    { q: "개인정보는?", a: "이름, 연락처, 주소를 AI에게 주지 않습니다", notes: ["고객이 글에 직접 적은 긴 숫자(카드, 전화번호)는 저장하기 전에 거절한다. 고객이 적은 이름까지 모두 막는다고는 말하지 않는다. 대화는 암호화해 저장하고 30일 뒤 지운다. 암호화된 백업 기록은 그 뒤 최대 30일 안에 없어진다. '완전히 지워진다'고 말하지 않는다."] },
+    { q: "사진을 AI 회사로 보내나요?", a: "실제 AI로 할 때는 보냅니다", notes: ["크기를 줄이고 다시 그려 위치 정보를 뺀 사진이고, 우리 서버에는 저장하지 않는다."] },
+    { q: "비용은?", a: "실행마다 상한, 하루마다 예산", notes: ["실행마다 단계, 토큰, 금액 상한이 있고 하루 예산이 있다. 쓴 금액은 27일의 값으로."] },
+    { q: "돈과 재고가 늘 맞나요?", a: "규칙이 보는 것까지만 맞다고 말합니다", notes: ["규칙이 보지 못하는 경우도 있고 따로 적어 두었다."] },
+    { q: "얼마나 직접 했나요?", a: "무엇을 만들고, 무엇을 완료라 부를지", notes: ["코드의 대부분은 AI가 썼습니다. 저는 무엇을 만들지, 어떤 정책으로 할지, 무엇을 완료라고 부를지를 정했습니다. (사용자가 사실인지 보고 자기 말로 바꿀 것)"] },
+    { q: "확인하는 AI도 틀리지 않나요?", a: "틀립니다. 그래서 떨어진 까닭까지 읽습니다", notes: ["재현하지 못한 것을 재현했다고 적었다가 바로잡은 일이 있다."] },
+    { q: "포인트, 쿠폰, 정산도 되나요?", a: "만들고 있고, 발표판에는 없습니다", notes: [""] },
+    { q: "실제 매출인가요?", a: "아닙니다. 모두 만든 자료입니다", notes: ["시뮬레이터도 매출을 예측하지 않는다. 넣은 가정으로 계산만 한다."] },
   ],
 };

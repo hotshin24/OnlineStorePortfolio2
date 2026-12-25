@@ -90,7 +90,7 @@ ol, ul { list-style: none; }
 .meeting.s2 .fill { animation: none; height: 100%; background: #fff; border: 0; }
 .meeting.s2 .helpers h2 { background: none; }
 .meeting.s2 .helpers ul, .meeting.s2 .state { opacity: 0; transition: opacity .2s; }
-.sheet { position: absolute; inset: 360px 0 0; background: #fff; border-top: 3px solid #000; transform: translateY(101%); transition: transform .9s var(--ease) .25s; }
+.sheet { position: absolute; inset: 360px 0 0; background: #fff; border-top: 3px solid #000; transform: translateY(125%); transition: transform .9s var(--ease) .25s; }
 .meeting.s2 .sheet { transform: none; }
 .count { position: absolute; left: 60px; top: 10px; display: flex; align-items: flex-end; gap: 30px; }
 .count b { font: 400 560px/.92 "Old Standard TT", serif; letter-spacing: -.05em; }
@@ -293,7 +293,36 @@ ol, ul { list-style: none; }
 .last { position: absolute; left: 0; bottom: 90px; padding: 6px 60px 34px 50px; background: #171412; font-size: 220px; font-weight: 800; line-height: 1.1; letter-spacing: -.06em; color: #fff; opacity: 0; transition: opacity .5s 1.4s; } .closing.s1 .last { opacity: 1; }
 .closing .tags { left: auto; right: 60px; top: 30px; bottom: auto; } .closing .tags span { background: var(--be01); }
 
-.scene > video { position: absolute; inset: 0; width: 1920px; height: 1080px; object-fit: contain; background: #000; z-index: 4; }
+/* 마지막 장면: 옷의 창문으로 다가가면 네 칸에 네 눈의 불이 켜진다 */
+.night { position: absolute; inset: 0; overflow: hidden; background: #171412; opacity: 0; transition: opacity .01s; }
+.closing.s2 .night { opacity: 1; }
+.house { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 1217px 491px; transition: transform 3.2s cubic-bezier(.6, 0, .1, 1); }
+.closing.s2 .house { transform: translate(-20px, 26px) scale(2.9); }
+.cloth { position: absolute; inset: 0; background: var(--eye-photo) 0 0 / 1920px 1080px; }
+/* 창문만 남기고 밤이 된다 */
+.cloth::after { content: ""; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%221920%22 height=%221080%22%3E%3Cfilter id=%22b%22 x=%22-5%25%22 y=%22-5%25%22 width=%22110%25%22 height=%22110%25%22%3E%3CfeGaussianBlur stdDeviation=%229%22/%3E%3C/filter%3E%3Cpath filter=%22url(%23b)%22 fill-rule=%22evenodd%22 d=%22M-60-60H1980V1140H-60ZM1072 340L1382 354L1334 664L1062 660Z%22/%3E%3Cpath d=%22M1060 330H1390V670H1060Z%22 fill-opacity=%22.22%22/%3E%3C/svg%3E"); opacity: 0; transition: opacity 2s 1s; } .closing.s2 .cloth::after { opacity: .84; }
+/* 배포용의 원단에는 창문이 없어 곧은 창틀을 그린다 */
+.share .cloth::before { content: ""; position: absolute; left: 1092px; top: 352px; width: 250px; height: 290px; background: var(--be01); }
+.share .cloth::after { background: #0d0a08; clip-path: polygon(evenodd, 0 0, 1920px 0, 1920px 1080px, 0 1080px, 0 0, 1092px 352px, 1342px 352px, 1342px 642px, 1092px 642px, 1092px 352px); }
+.pane { position: absolute; opacity: 0; transition: opacity .5s calc(2.2s + var(--i) * .6s); background: #000 50% 40% / auto 100%; } .closing.s2 .pane { opacity: 1; }
+.pane-photo { left: 1114px; top: 360px; width: 92px; height: 106px; background-image: var(--eye-photo); clip-path: polygon(10px 4px, 90px 5px, 87px 103px, 10px 103px); }
+.pane-data { left: 1240px; top: 366px; width: 96px; height: 118px; background-image: var(--eye-data); clip-path: polygon(7px 4px, 92px 11px, 77px 117px, 5px 104px); filter: brightness(1.9); }
+.pane-net { left: 1110px; top: 504px; width: 94px; height: 114px; background-image: var(--eye-net); clip-path: polygon(11px 4px, 89px 7px, 81px 111px, 4px 111px); }
+.pane-diff { left: 1226px; top: 512px; width: 92px; height: 110px; background-image: var(--eye-diff); clip-path: polygon(11px 5px, 88px 13px, 73px 106px, 5px 106px); }
+.share .pane { clip-path: none; width: 112px; height: 132px; } .share .pane-photo, .share .pane-net { left: 1100px; } .share .pane-data, .share .pane-diff { left: 1222px; } .share .pane-photo, .share .pane-data { top: 360px; } .share .pane-net, .share .pane-diff { top: 502px; }
+.end { position: absolute; left: 60px; bottom: 50px; font-size: 44px; font-weight: 700; letter-spacing: -.02em; color: var(--be01); opacity: 0; transition: opacity .8s 4.6s; } .closing.s2 .end { opacity: 1; }
+.closing.s2 .last, .closing.s2 .tags { opacity: 0; transition-delay: 0s; }
+
+/* 대신 트는 녹화와 사진 */
+.over { position: absolute; inset: 0; z-index: 8; background: #000; }
+.over > :first-child { width: 1920px; height: 1080px; object-fit: contain; }
+.over p { position: absolute; left: 60px; top: 30px; padding: 6px 20px 10px; background: var(--hot); color: #000; font-size: 32px; font-weight: 700; }
+.black #stage, .black #bar { visibility: hidden; }
+
+/* 예상 질문 */
+.question { background: #171412; color: var(--be01); }
+.question h2 { position: absolute; left: 60px; top: 60px; font-size: 64px; font-weight: 500; letter-spacing: -.03em; color: #c9beb0; }
+.question p { position: absolute; left: 56px; right: 60px; bottom: 80px; font-size: 176px; font-weight: 800; letter-spacing: -.055em; line-height: 1.16; }
 .scene.s1 .tags, .scene:not(:has(.opener)) .tags { z-index: 6; }
 
 /* 움직임을 줄이는 설정 */

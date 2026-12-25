@@ -139,12 +139,19 @@
         <ul class="metrics">${lis(s.metrics)}</ul>${tags(s, deck)}`,
     },
 
+    question: {
+      steps: 1,
+      html: (s) => `<h2>${t(s.q)}</h2><p>${t(s.a)}</p>`,
+    },
+
     closing: {
-      steps: 2,
+      steps: 3,
       html: (s, deck) => `
         <div class="eyes">${["photo", "data", "net", "diff"].map((k, i) => `<div class="eye eye-${k}" style="--i:${i}"></div>`).join("")}</div>
         <ol class="next">${lis(s.next, (x) => `<span>${esc(x)}</span>`)}</ol>
-        <p class="last">${t(s.last)}</p>${tags(s, deck)}`,
+        <p class="last">${t(s.last)}</p>${tags(s, deck)}
+        <div class="night"><div class="house"><i class="cloth"></i>${["photo", "data", "net", "diff"].map((k, i) => `<i class="pane pane-${k}" style="--i:${i}"></i>`).join("")}</div></div>
+        <p class="end">${t(s.end)}</p>`,
     },
   };
 })();
