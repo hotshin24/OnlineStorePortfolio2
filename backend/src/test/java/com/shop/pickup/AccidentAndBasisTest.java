@@ -504,20 +504,20 @@ class AccidentAndBasisTest {
         Map<String, Integer> seen = new java.util.TreeMap<>();
         for (int i = 0; i < 8; i++) {
             long id = claimed(copyBox(), 80_000).accidentId();
-            admin(() -> money.decide(SHIPMENT, id, "APPROVED_PARTIAL", 60_000, null, NOW.minusHours(2), version(id)));
+            admin(() -> money.decide(SHIPMENT, id, "APPROVED_PARTIAL", 40_000, null, NOW.minusHours(2), version(id)));
             admin(() -> money.received(SHIPMENT, id, 40_000, NOW.minusHours(1), version(id)));
             long q = request(OTHER, id, ask("REDUCED_SETTLEMENT", 40_000, "SETTLEMENT_CONFIRMED")), v = version(id), qv = n(approval(q).get("ROW_VER"));
             CountDownLatch go = new CountDownLatch(1);
             ExecutorService ex = Executors.newFixedThreadPool(2);
             try {
                 Future<String> a = ex.submit(() -> { go.await(); return attempt(1, () -> approvals.approve(q, "확인", qv)); });
-                Future<String> b = ex.submit(() -> { go.await(); return attempt(ADMIN, () -> money.received(SHIPMENT, id, 60_000, NOW, v)); });
+                Future<String> b = ex.submit(() -> { go.await(); return attempt(ADMIN, () -> money.received(SHIPMENT, id, 30_000, NOW, v)); });
                 go.countDown();
                 String x = a.get(), y = b.get(), st = (String) approval(q).get("APPROVAL_STATUS_CD");
                 seen.merge(x + "/" + y + " " + st + " " + row(SHIPMENT, id).get("ACCIDENT_STATUS_CD"), 1, Integer::sum);
                 assertThat(x + y).doesNotContain("!!");
                 if (st.equals("APPROVED")) assertThat(row(SHIPMENT, id)).containsEntry("ACCIDENT_STATUS_CD", "CLOSED").containsEntry("COMPENSATION_RECEIVED_AMT", new java.math.BigDecimal(40_000));
-                else assertThat(row(SHIPMENT, id)).containsEntry("ACCIDENT_STATUS_CD", "COMPENSATION_DECIDED").containsEntry("COMPENSATION_RECEIVED_AMT", new java.math.BigDecimal(60_000));
+                else assertThat(row(SHIPMENT, id)).containsEntry("ACCIDENT_STATUS_CD", "COMPENSATION_DECIDED").containsEntry("COMPENSATION_RECEIVED_AMT", new java.math.BigDecimal(30_000));
             } finally { ex.shutdownNow(); }
         }
         System.out.println("[23] 승인과 받은 금액의 겹침 " + seen);
