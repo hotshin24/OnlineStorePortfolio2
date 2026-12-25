@@ -17,7 +17,7 @@ public final class AdjustmentRows {
     /** 손실·조정 원장 1줄. 승인된 것만 들어가고 고치지 않는다 */
     public static class Ledger extends Audited {
         public Long adjustmentLedgerId, bookValueAmt, sourceRowId, reconciliationDifferenceId, originalAdjustmentLedgerId, requestedByAdminUserId, approvedByAdminUserId;
-        public String ledgerKeyVal, adjustmentTypeCd, adjustmentYm, originalYm, accountCd, sourceTableNm, reasonCn, currencyCd, correctionYn = "N";
+        public String ledgerKeyVal, adjustmentTypeCd, adjustmentYm, originalYm, accountCd, counterAccountCd, sourceTableNm, reasonCn, currencyCd, correctionYn = "N";
         public long adjustmentAmt;
         public BigDecimal foreignAmt;
         public LocalDateTime occurredAt, approvedAt;
@@ -25,7 +25,7 @@ public final class AdjustmentRows {
 
     public static class Request extends Audited {
         public Long adjustmentRequestId, originalAdjustmentLedgerId, reconciliationDifferenceId, requestedByAdminUserId, decidedByAdminUserId, adjustmentLedgerId;
-        public String adjustmentRequestNo, adjustmentRequestStatusCd = "REQUESTED", ledgerKeyVal, adjustmentTypeCd, adjustmentYm, originalYm, accountCd, reasonCn, evidenceJson, decisionReasonCn, correctionYn = "N";
+        public String adjustmentRequestNo, adjustmentRequestStatusCd = "REQUESTED", ledgerKeyVal, adjustmentTypeCd, adjustmentYm, originalYm, accountCd, counterAccountCd, reasonCn, evidenceJson, decisionReasonCn, correctionYn = "N";
         public long adjustmentAmt, rowVer;
         public LocalDateTime occurredAt, requestedAt, decidedAt;
     }
@@ -33,7 +33,7 @@ public final class AdjustmentRows {
     /** 화면에 주는 한 줄. 연월은 2026-11 모양 */
     public static class View {
         public long adjustmentRequestId, adjustmentAmt, rowVer;
-        public String adjustmentRequestNo, adjustmentRequestStatusCd, adjustmentTypeCd, adjustmentYm, originalYm, accountCd, accountNm, correctionYn, reasonCn, requestedByAdminNm, decidedByAdminNm, decisionReasonCn;
+        public String adjustmentRequestNo, adjustmentRequestStatusCd, adjustmentTypeCd, adjustmentYm, originalYm, accountCd, counterAccountCd, accountNm, correctionYn, reasonCn, requestedByAdminNm, decidedByAdminNm, decisionReasonCn;
         public Long originalAdjustmentLedgerId, reconciliationDifferenceId, adjustmentLedgerId;
         public LocalDateTime occurredAt, requestedAt, decidedAt;
         public int evidenceCnt;
@@ -44,7 +44,7 @@ public final class AdjustmentRows {
     /** 원장 한 줄. 고칠 수 없고, 틀리면 반대 줄이 correctedYn을 Y로 만든다 */
     public static class LedgerView {
         public long adjustmentLedgerId, adjustmentAmt;
-        public String ledgerKeyVal, adjustmentTypeCd, adjustmentTypeNm, adjustmentYm, originalYm, accountCd, accountNm, reasonCn, correctionYn, correctedYn, requestedByAdminNm, approvedByAdminNm, sourceTableNm;
+        public String ledgerKeyVal, adjustmentTypeCd, adjustmentTypeNm, adjustmentYm, originalYm, accountCd, counterAccountCd, accountNm, reasonCn, correctionYn, correctedYn, requestedByAdminNm, approvedByAdminNm, sourceTableNm;
         public Long bookValueAmt, sourceRowId, reconciliationDifferenceId, originalAdjustmentLedgerId, adjustmentRequestId;
         public java.time.LocalDateTime occurredAt, approvedAt, createdAt;
     }
@@ -64,6 +64,6 @@ public final class AdjustmentRows {
      * @param originalYm 원래 들어갔어야 할 달 (2026-10)
      * @param evidenceFiles 먼저 올린 증빙의 이름
      */
-    public record Input(UUID requestKey, String adjustmentTypeCd, long adjustmentAmt, String originalYm, String accountCd, Long reconciliationDifferenceId, LocalDateTime occurredAt, String reasonCn,
+    public record Input(UUID requestKey, String adjustmentTypeCd, long adjustmentAmt, String originalYm, String accountCd, String counterAccountCd, Long reconciliationDifferenceId, LocalDateTime occurredAt, String reasonCn,
                         List<String> evidenceFiles) {}
 }

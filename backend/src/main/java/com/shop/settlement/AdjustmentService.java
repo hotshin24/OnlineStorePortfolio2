@@ -191,6 +191,7 @@ public class AdjustmentService {
         r.adjustmentAmt = in.adjustmentAmt();
         r.originalYm = original;
         r.accountCd = in.accountCd();
+        r.counterAccountCd = ledger.counter(r.adjustmentTypeCd, r.accountCd, in.counterAccountCd());
         r.reconciliationDifferenceId = in.reconciliationDifferenceId();
         r.occurredAt = in.occurredAt();
         r.reasonCn = reason;
@@ -224,6 +225,7 @@ public class AdjustmentService {
         r.adjustmentAmt = Math.negateExact(o.adjustmentAmt);
         r.originalYm = o.originalYm;
         r.accountCd = o.accountCd;
+        r.counterAccountCd = o.counterAccountCd;
         r.correctionYn = "Y";
         r.originalAdjustmentLedgerId = o.adjustmentLedgerId;
         r.occurredAt = o.occurredAt;
@@ -249,7 +251,7 @@ public class AdjustmentService {
 
     private static boolean same(Request a, Request b) {
         return Objects.equals(a.requestedByAdminUserId, b.requestedByAdminUserId) && a.adjustmentTypeCd.equals(b.adjustmentTypeCd) && a.adjustmentAmt == b.adjustmentAmt && a.originalYm.equals(b.originalYm)
-                && a.accountCd.equals(b.accountCd) && a.reasonCn.equals(b.reasonCn) && Objects.equals(a.reconciliationDifferenceId, b.reconciliationDifferenceId);
+                && a.accountCd.equals(b.accountCd) && Objects.equals(a.counterAccountCd, b.counterAccountCd) && a.reasonCn.equals(b.reasonCn) && Objects.equals(a.reconciliationDifferenceId, b.reconciliationDifferenceId);
     }
 
     // ---------------------------------------------------------------- 판단
@@ -272,6 +274,7 @@ public class AdjustmentService {
         l.adjustmentYm = r.adjustmentYm;
         l.originalYm = r.originalYm;
         l.accountCd = r.accountCd;
+        l.counterAccountCd = r.counterAccountCd;
         l.correctionYn = r.correctionYn;
         l.originalAdjustmentLedgerId = r.originalAdjustmentLedgerId;
         l.reconciliationDifferenceId = r.reconciliationDifferenceId;

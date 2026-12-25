@@ -50,12 +50,13 @@ class AdjustmentTest {
     @Autowired TransactionTemplate tx;
 
     long run;
-    String account, file;
+    String account, counter, file;
 
     @BeforeEach
     void rows() {
         jdbc.update("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('203110', 'SYSTEM', 'ADJTEST')");
         account = service.options().accounts().getFirst().accountCd;
+        counter = service.options().accounts().get(1).accountCd;
         file = service.upload(STAFF, "%PDF-1.7 test".getBytes(StandardCharsets.US_ASCII));
         assertThat(service.options().openYm()).as("시험 자료에 다른 열린 달이 없어야 함").isEqualTo("2031-10");
     }
@@ -73,7 +74,20 @@ class AdjustmentTest {
     static <T> T as(long admin, Supplier<T> work) { return ActorContext.callAs(Actor.admin(admin), work); }
 
     Input input(UUID key, String type, long amt, String original, Long difference) {
-        return new Input(key, type, amt, original, account, difference, LocalDateTime.of(2026, 11, 3, 10, 0), "11월 택배비 누락", difference == null ? List.of(file) : null);
+        return new Input(key, type, amt, original, account, counter, difference, LocalDateTime.of(2026, 11, 3, 10, 0), "11월 택배비 누락", difference == null ? List.of(file) : null);
+    }
+
+    @Test
+    @DisplayName("과다 환불의 상대 계정은 입력과 무관하게 기준의 미수금으로 요청과 원장에 함께 남긴다")
+    void policyPair() {
+        Input in = new Input(UUID.randomUUID(), "REFUND_OVERPAYMENT_LOSS", 100, "2031-10", "LOSS", "INVENTORY", null,
+                LocalDateTime.of(2026, 11, 3, 10, 0), "과다 환불", List.of(file));
+        long id = as(STAFF, () -> service.request(STAFF, in));
+        long posted = approve(id);
+        assertThat(jdbc.queryForObject("SELECT COUNTER_ACCOUNT_CD FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST WHERE ADJUSTMENT_REQUEST_ID = ?", String.class, id)).isEqualTo("RECEIVABLE");
+        assertThat(jdbc.queryForObject("SELECT COUNTER_ACCOUNT_CD FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER WHERE ADJUSTMENT_LEDGER_ID = ?", String.class, posted)).isEqualTo("RECEIVABLE");
+        assertCode(() -> ledger.counter("NO_PAIR", "LOSS", "INVENTORY"), ErrorCode.SETTLEMENT_STATE);
+        assertCode(() -> ledger.counter("OTHER", "LOSS", "LOSS"), ErrorCode.SETTLEMENT_INVALID);
     }
 
     long request(long amt) { return as(STAFF, () -> service.request(STAFF, input(UUID.randomUUID(), "OTHER", amt, "2031-10", null))); }
@@ -199,7 +213,7 @@ class AdjustmentTest {
         assertCode(() -> as(STAFF, () -> service.request(STAFF, input(UUID.randomUUID(), "OTHER", 0, "2031-10", null))), ErrorCode.SETTLEMENT_INVALID);
         assertCode(() -> as(STAFF, () -> service.request(STAFF, input(UUID.randomUUID(), "OTHER", 1, "2031-11", null))), ErrorCode.SETTLEMENT_INVALID);
         assertCode(() -> as(STAFF, () -> service.request(STAFF, input(UUID.randomUUID(), "CLOSED_MONTH_ADJUSTMENT", 1, "2031-10", null))), ErrorCode.SETTLEMENT_INVALID);
-        Input none = new Input(UUID.randomUUID(), "OTHER", 1, "2031-10", account, null, LocalDateTime.of(2026, 11, 3, 10, 0), "x", List.of());
+        Input none = new Input(UUID.randomUUID(), "OTHER", 1, "2031-10", account, counter, null, LocalDateTime.of(2026, 11, 3, 10, 0), "x", List.of());
         assertCode(() -> as(STAFF, () -> service.request(STAFF, none)), ErrorCode.SETTLEMENT_INVALID);
         assertCode(() -> as(APPROVER, () -> service.request(APPROVER, input(UUID.randomUUID(), "OTHER", 1, "2031-10", null))), ErrorCode.SETTLEMENT_INVALID);   // 남이 올린 증빙
         assertCode(() -> service.upload(STAFF, "<html>".getBytes(StandardCharsets.US_ASCII)), ErrorCode.SETTLEMENT_INVALID);
