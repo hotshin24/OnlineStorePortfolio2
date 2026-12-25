@@ -121,9 +121,11 @@ public class SupplierService {
         if (evaluationGradeCd != null && !Set.of("A", "B", "C", "D").contains(evaluationGradeCd)) throw invalid("평가 등급은 A, B, C, D입니다.");
         r.evaluationGradeCd = evaluationGradeCd;
         r.evaluatedDt = evaluatedDt;
-        if (contacts != null) contact(r, contacts);
+        boolean contactChanged = contacts != null && !contacts.equals(contacts(id));   // 암호문은 저장할 때마다 달라 풀어 낸 내용으로 견준다
+        if (contactChanged) contact(r, contacts);
         rows.updateSupplier(r);
         Map<String, Object[]> changes = new LinkedHashMap<>();
+        if (contactChanged) changes.put("CONTACT_JSON_ENC", new Object[]{null, null});   // 바뀐 사실만. 지급 계좌 확인이 연락처가 언제부터 그대로인지 볼 때 쓴다 (28번)
         traded(r).forEach((k, v) -> { if (!Objects.equals(str(before.get(k)), str(v))) changes.put(k, new Object[]{before.get(k), v}); });
         if (!changes.isEmpty()) changeLog.record("SCM_SUPPLIER", id, changes, "SCREEN", null, null, now());
     }

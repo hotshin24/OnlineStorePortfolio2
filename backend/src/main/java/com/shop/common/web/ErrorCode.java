@@ -418,6 +418,9 @@ public enum ErrorCode {
     SANCTION_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없음
     SANCTION_SELF_APPROVAL(HttpStatus.CONFLICT),           // 요청한 관리자는 승인할 수 없음
     MEMBER_RESTRICTED(HttpStatus.FORBIDDEN),               // 이용이 제한된 회원의 요청
+    SUPPLY_NOT_FOUND(HttpStatus.NOT_FOUND),                // 운영자재 품목, 현재고, 원장이 없음 (4차)
+    SUPPLY_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 운영자재 값이 틀림
+    SUPPLY_STATE_CONFLICT(HttpStatus.CONFLICT),            // 이미 사용 중, 같은 규격의 박스가 사용 중, 장부가 바뀜, 재고가 0보다 작아짐
     EXCHANGE_RATE_NOT_FOUND(HttpStatus.NOT_FOUND),         // 환율 행이 없음 (4차 해외 조달)
     EXCHANGE_RATE_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 환율 값이 틀림
     EXCHANGE_RATE_STATE_CONFLICT(HttpStatus.CONFLICT),     // 기간이 겹치거나, 이미 정정·확인했거나, 넣은 사람이 확인하려 함

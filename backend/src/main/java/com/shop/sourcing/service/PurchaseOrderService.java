@@ -73,10 +73,11 @@ public class PurchaseOrderService {
     private final NamedLock names;
     private final ExchangeRateService rates;
     private final ObjectProvider<ProductionPlanGate> plans;
+    private final SubcontractRule subcontract;
     private final Clock clock;
 
     public PurchaseOrderService(SourcingMapper mapper, SourcingRowMapper rows, ProductionInboundService inbound, SourcingFiles files, StatusHistory statusHistory,
-                                NamedLock names, ExchangeRateService rates, ObjectProvider<ProductionPlanGate> plans, Clock clock) {
+                                NamedLock names, ExchangeRateService rates, ObjectProvider<ProductionPlanGate> plans, SubcontractRule subcontract, Clock clock) {
         this.mapper = mapper;
         this.rows = rows;
         this.inbound = inbound;
@@ -84,6 +85,7 @@ public class PurchaseOrderService {
         this.statusHistory = statusHistory;
         this.names = names;
         this.rates = rates;
+        this.subcontract = subcontract;
         this.plans = plans;
         this.clock = clock;
     }
@@ -190,7 +192,7 @@ public class PurchaseOrderService {
         requireActive(sp);
         requireProductionInfo(o);
         LocalDateTime now = now();
-        o.subcontractActAppliedYn = subcontract(sp);   // 확정 때의 사본 (WC-258 A)
+        o.subcontractActAppliedYn = subcontract.appliedYn(sp.companySizeCd);   // 확정 때의 사본 (WC-258 A)
         PurchaseOrderDocumentRow d = document(o, 1);
         d.subcontractActAppliedYn = o.subcontractActAppliedYn;
         requireTerms(d);
@@ -377,14 +379,6 @@ public class PurchaseOrderService {
         if (!listed) throw conflict("상품 고시의 제조국에 " + o.manufacturingCountryCd + "이(가) 없습니다. 상품 고시를 먼저 고쳐 주세요.");   // WC-235 A, PC-341 A
     }
 
-    /**
-     * 하도급법 적용: 제조를 맡긴 상대가 중소기업이면 Y (WC-438 A, 2026-12-25). 우리 회사의 매출과 기업집단 소속에 따라 달라지는 판단이라 고정값이 아니다:
-     * 발주를 확정할 때마다 다시 판정해 그 발주에만 적는다. 상호출자제한기업집단에 들어가면 중견기업에도 적용되므로, 회사 전제의 정책값(이름 확인 중)이 생기면 여기서 읽는다.
-     */
-    static String subcontract(SupplierRow sp) {
-        return "SME".equals(sp.companySizeCd) ? "Y" : "N";
-    }
-
     private List<PurchaseOrderLineRow> fill(PurchaseOrderRow o, OrderForm f, SupplierRow sp) {
         Map<String, Object> st = f.styleNo() == null ? null : mapper.findStyle(f.styleNo(), null);
         if (st == null) throw invalid("품번이 없습니다: " + f.styleNo());
@@ -413,7 +407,7 @@ public class PurchaseOrderService {
         o.prepaymentRt = BigDecimal.ZERO;
         o.dueDt = f.dueDt();
         o.deliveryWarehouseId = f.deliveryWarehouseId();
-        o.subcontractActAppliedYn = subcontract(sp);
+        o.subcontractActAppliedYn = subcontract.appliedYn(sp.companySizeCd);
         if (f.lines() == null || f.lines().isEmpty() || f.lines().size() > 200) throw invalid("발주할 사이즈를 1~200개 넣어 주세요.");
         Set<Long> skus = mapper.findStyleSkus(o.styleId).stream().map(k -> ((Number) k.get("SKU_ID")).longValue()).collect(Collectors.toSet());
         Set<Long> seen = new HashSet<>();
