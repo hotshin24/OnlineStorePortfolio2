@@ -34,12 +34,18 @@ public final class Executions {
     public static AiAnswer settle(AiAnswer a, String raw, Map<String, Outcome> evidence, List<Missed> missed, AiAnswerReader.Rules rules, boolean picks) {
         boolean korean = rules.forAdmin() || rules.voice(), any = evidence.values().stream().anyMatch(Outcome::ok);
         if (a == null) {
-            if (missed.isEmpty()) return null;
+            if (missed.isEmpty() || AiAnswerReader.broken(raw)) return null;   // 반만 온 답은 조회 실패로 덮지 않고 형식 오류로 끝난다
             a = new AiAnswer("", List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         }
         List<String> names = names(missed, rules, korean);
         if (!missed.isEmpty()) a = honest(a, names, any, korean, rules, picks);
-        if (!rules.forAdmin()) return missed.isEmpty() ? a : a.withExecution(new Execution(any ? PARTIAL : FAILED, korean ? "일부 자료를 조회하지 못했어요." : "We couldn't check everything.", names, List.of()));
+        if (!rules.forAdmin()) {   // 고객의 답에는 늘 붙는다 (완료말-1 A)
+            List<Done> changed = changed(evidence, rules);
+            String nothing = !changed.isEmpty() ? "" : !korean ? "Search only. Nothing was added to your bag or ordered."
+                    : a.actions() != null && !a.actions().isEmpty() ? "아직 담거나 주문한 것은 없어요. 담기는 화면에서 확인할 때 돼요." : "찾아보기만 했어요. 담거나 주문한 것은 없어요.";
+            String part = missed.isEmpty() ? "" : korean ? "일부 자료를 조회하지 못했어요. " : "We couldn't check everything. ";
+            return a.withExecution(new Execution(!missed.isEmpty() ? any ? PARTIAL : FAILED : changed.isEmpty() ? NOT_EXECUTED : COMPLETED, (part + nothing).strip(), names, changed));
+        }
         List<Done> records = records(raw, evidence, rules);
         long waiting = records.stream().filter(r -> r.state().equals(AWAITING)).count();
         String state = !missed.isEmpty() ? any ? PARTIAL : FAILED : waiting > 0 ? AWAITING : !records.isEmpty() ? COMPLETED : NOT_EXECUTED;
@@ -88,6 +94,13 @@ public final class Executions {
         List<String> points = picks ? a.checkPoints() : a.checkPoints().stream().filter(p -> !Completion.negative(p)).toList();
         List<String> missing = Stream.concat(a.missingParts().stream(), names.stream()).distinct().toList();
         return new AiAnswer(kept.isBlank() ? said : kept + "\n" + said, tables, a.links(), points, a.drafts(), a.products(), a.sources(), missing, a.search(), a.choices(), a.actions(), a.pending(), a.imageFeatures(), a.outfit(), a.meeting(), a.picks(), null);
+    }
+
+    /** 자료를 바꾸는 도구: 도구 이름 → 화면에 적을 일의 이름. 지금은 하나도 없다. 생기면 여기에 더하고, 실제로 성공한 호출만 끝난 일로 적힌다 */
+    private static final Map<String, String> WRITES = Map.of();
+
+    private static List<Done> changed(Map<String, Outcome> evidence, AiAnswerReader.Rules rules) {
+        return evidence.values().stream().filter(o -> o.ok() && WRITES.containsKey(o.tool())).map(o -> new Done(COMPLETED, WRITES.get(o.tool()), rules.say("완료", "Done"), null)).toList();
     }
 
     /** 답의 표가 고른 줄 가운데 사람의 결정을 기다리는 것과 이미 끝난 것. 상태는 자료의 값 그대로다 */

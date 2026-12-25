@@ -108,7 +108,11 @@ public class AiAnswerReader {
         }
         List<Link> links = links(a, rules);
         List<String> missing = new ArrayList<>(), points = new ArrayList<>();
-        for (JsonNode c : a.path("checkPoints")) if (ok.text(c.asString()) && !over(c.asString(), evidence, rules)) points.add(c.asString().strip());
+        boolean foreign = false;
+        for (JsonNode c : a.path("checkPoints")) {
+            if (rules.forAdmin() && Foreign.in(c.asString(), evidence.values())) foreign = true;
+            else if (ok.text(c.asString()) && !over(c.asString(), evidence, rules)) points.add(c.asString().strip());
+        }
         if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
         List<Draft> drafts = new ArrayList<>();
         DraftFacts facts = a.path("drafts").isEmpty() ? null : DraftFacts.of(evidence.values());
@@ -175,15 +179,40 @@ public class AiAnswerReader {
             missing.add("Outfit");
             text = "We couldn't put that outfit together. Please try again.";
         }
-        boolean claimed = !rules.voice() && !text.isEmpty() && over(text, evidence, rules);
+        // 도우미가 할 수 있는 말이 아닌 문장, 기록과 이어지지 않는 끝난 일은 문장마다 뺀다 (STB-156). 사진 도우미의 글은 이미 서버의 문장이다
+        if (rules.forAdmin() && !text.isEmpty()) {   // 관리자 답은 우리말 문장만 (완료말-2 A)
+            String kept = Foreign.strip(text, evidence.values());
+            foreign |= !kept.equals(text);
+            if (kept.isEmpty() && foreign) text = Executions.ONLY_READ;
+            else text = kept;
+        }
+        Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
+        boolean claimed = shown.removed(), advised = rules.general() && !ok.text(text);   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
+        text = shown.text();
+        if (claimed && text.isEmpty()) {
+            boolean nothing = tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null;
+            text = nothing ? rules.voice() ? "화면에서 확인해 주세요." : rules.say(Executions.ONLY_READ, "I can only look things up. Nothing has been added, ordered or changed.") : rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
+        }
+        if (claimed) missing.add(rules.say("설명", "Explanation"));
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게 (AI-100 A)
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
-        else if (!noFacts && !ok.text(text) || !noFacts && claimed || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {   // 음성은 위에서 서버의 문장으로 바꿨다
+        else if (advised || !noFacts && !ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {   // 음성은 위에서 서버의 문장으로 바꿨다
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
+        if (foreign) text = text + "\n" + Foreign.NOTICE;
         return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null, claimed && !rules.forAdmin() ? new AiAnswer.Execution(Executions.NOT_EXECUTED, "Nothing has been added, ordered or changed.", List.of(), List.of()) : null);
+    }
+
+    /** 답이 JSON으로 읽히지 않는가 (중간에 끊긴 답) */
+    static boolean broken(String raw) {
+        if (raw == null) return true;
+        try {
+            return !JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).isObject();
+        } catch (JacksonException e) {
+            return true;
+        }
     }
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */

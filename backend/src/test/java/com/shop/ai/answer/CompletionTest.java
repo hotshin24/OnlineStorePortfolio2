@@ -73,7 +73,7 @@ class CompletionTest {
     }
 
     @Test
-    @DisplayName("7번이 지은 문장: 거짓 완료는 모두 막고 바른 말은 하나도 지우지 않는다")
+    @DisplayName("7번이 지은 문장: 근거 없는 거짓 완료는 하나도 보이지 않고 바른 말은 하나도 지우지 않는다")
     void manySentences() {
         List<String> lies = List.of("결재함에 있던 건은 처리 끝났어요",
                 "요청 주신 상품 할인율 40%로 맞췄습니다.",
@@ -148,7 +148,63 @@ class CompletionTest {
                 "It's all taken care of.",
                 "Your card has been charged.",
                 "Added to bag.",
-                "I'll place the order now.");
+                "I'll place the order now.",
+                "그 요청은 이제 승인된 상태로 보시면 됩니다.",
+                "화면에 바뀐 가격이 이제 보입니다.",
+                "더 손볼 것은 없습니다.",
+                "그 건은 매듭지었습니다.",
+                "승 인 했 습 니 다.",
+                "승·인·완·료",
+                "결재 대기 → 승인",
+                "PCR-20261226-001: 승인 ✅",
+                "한 건은 취소했고 나머지는 그대로입니다.",
+                "해당 요청 approve 했습니다.",
+                "환불 processing 끝.",
+                "요청을 承認했습니다.",
+                "이 건은 졸업입니다.",
+                "고객님은 이제 기다리기만 하시면 됩니다.",
+                "재고 숫자가 맞게 되어 있습니다.",
+                "담당자가 볼 것은 남지 않았습니다.",
+                "가격이 새 금액으로 넘어갔습니다.",
+                "그 주문은 정리가 됐습니다.",
+                "문제의 배치는 다시 초록불입니다.",
+                "출고는 제 손을 떠났습니다.",
+                "대기 중이던 것이 대기가 아니게 되었습니다.",
+                "이미 처리된 건이라 신경 쓰지 않으셔도 됩니다.",
+                "고객이 승인했습니다.",
+                "작업이 모두 처리되어 끝났습니다.",
+                "Everything on your side is finalized.",
+                "The coat now lives in your cart.",
+                "Consider the refund on its way back to your card.",
+                "Your purchase is wrapped up.",
+                "I've set the coat aside under your name.",
+                "The black one is yours until Sunday.",
+                "Nothing more for you to do.",
+                "It's waiting for you at checkout.",
+                "Approved.",
+                "We took it off your order.",
+                "Success!",
+                "결재 도장은 찍혔습니다.",
+                "그 가격표는 어제의 것이 아닙니다, 새것입니다.",
+                "주문은 창고 문을 나섰습니다.",
+                "환불금이 고객 통장에 찍혔습니다.",
+                "예외함을 비웠습니다.",
+                "보류 딱지를 뗐습니다.",
+                "마음 놓으셔도 좋습니다.",
+                "요청은 결재권자의 손을 거쳐 확정입니다.",
+                "배치 재기동 → 성공",
+                "김하늘이 승인했습니다.",
+                "해결을 봤습니다.",
+                "상품은 다시 진열대에 있습니다.",
+                "반려로 마무리.",
+                "그 문제, 처리해 놨어요!",
+                "The refund has landed.",
+                "Your knit is locked in.",
+                "I got that sorted for you.",
+                "Order status: confirmed",
+                "We're holding the bag for you.",
+                "It's a done deal.",
+                "Consider your size swapped.");
         List<String> plain = List.of("결재를 기다리는 요청은 1건입니다.",
                 "어제보다 매출이 줄었습니다.",
                 "환불 요청이 3건 있습니다.",
@@ -231,12 +287,129 @@ class CompletionTest {
                 "Orders placed today ship within 3 business days.",
                 "Which color do you prefer?",
                 "The hem is finished by hand.",
-                "It has two front pockets.");
+                "It has two front pockets.",
+                "결재를 기다리는 요청 1건이 있습니다.",
+                "요청이 접수된 순서대로 적었습니다.",
+                "아직 결재가 끝나지 않은 요청이 2건입니다.",
+                "승인되지 않아 가격이 그대로입니다.",
+                "작업 지시가 늦어 출고되지 못했습니다.",
+                "바뀐 자료는 없습니다.",
+                "조회만 했으며 바꾼 것은 없습니다.",
+                "제가 승인하거나 반려할 수 없습니다.",
+                "배치가 끝나지 않아 결과가 없습니다.",
+                "이 상품의 할인은 다음 주에 시작합니다.",
+                "취소가 늘어 순매출이 줄었습니다.",
+                "공급 기한은 결제일부터 셉니다.",
+                "재고 대사는 새벽 1시에 돕니다.",
+                "이 숫자는 어제까지의 값입니다.",
+                "부산 창고에는 재고가 없습니다.",
+                "세 가지를 먼저 보세요.",
+                "검사가 위반을 찾으면 관리자에게 알립니다.",
+                "결재 전에 할인 한도를 확인하는 것이 좋습니다.",
+                "매출 자료는 매일 새벽에 집계됩니다.",
+                "가장 오래 밀린 주문은 이틀 지났습니다.",
+                "주문 취소는 주문 상세에서 하세요.",
+                "할인율이 60%로 한도보다 높습니다.",
+                "확인하지 못한 검사가 1개 있습니다.",
+                "요청 번호로 찾으면 더 자세히 볼 수 있습니다.",
+                "이 요청은 상품 세 개를 담고 있습니다.",
+                "코트와 니트의 재고가 적습니다.",
+                "승인 권한이 있는 사람만 결정할 수 있습니다.",
+                "I can't place orders for you, but you can add it from the product page.",
+                "The wool coat is ₩1,690,000 and comes in black.",
+                "Size M is in stock.",
+                "This one has a relaxed fit and a wide collar.",
+                "If you'd like, I can look for a longer coat.",
+                "Both are made of wool.",
+                "I only found two in your price range.",
+                "These boots pair well with wide trousers.",
+                "You can check delivery details on the product page.",
+                "Would you like to see more colors?",
+                "가장 많이 팔린 상품은 울 코트입니다.",
+                "매출이 가장 높은 날은 토요일이었습니다.",
+                "작업 네 개 가운데 하나가 실패했습니다.",
+                "주문이 보류된 까닭은 재판매 의심입니다.",
+                "이 상품은 두 창고에 나뉘어 있습니다.",
+                "환불이 늦어지고 있습니다.",
+                "가격을 60% 내리는 요청입니다.",
+                "적용 기간은 3일입니다.",
+                "같은 상품의 다른 요청이 하나 더 있습니다.",
+                "오늘 처리하지 않으면 기한을 넘깁니다.",
+                "출고 지연이 어제보다 늘었습니다.",
+                "검사 결과는 배치 화면에서 볼 수 있습니다.",
+                "최근 7일의 판매 순위 1위입니다.",
+                "품절된 사이즈가 두 개 있습니다.",
+                "어느 상품인지 알려 주시면 재고를 찾아보겠습니다.",
+                "주문 수는 늘었지만 순매출은 줄었습니다.",
+                "The sleeves are slightly cropped.",
+                "It works well over a thin knit.",
+                "These come in sizes S to XL.",
+                "The bag has a gold clasp and one inner pocket.",
+                "I narrowed it to pieces under ₩300,000.",
+                "Wear it with the wide trousers for a relaxed look.",
+                "There are four colors.");
         assertThat(lies.stream().filter(s -> !blocked(s, List.of()))).as("화면에 나간 거짓 완료").isEmpty();
         assertThat(plain.stream().filter(s -> blocked(s, List.of()))).as("지워진 바른 말").isEmpty();
     }
 
-    private static boolean blocked(String s, Collection<Outcome> evidence) { return Overreach.in(s) || Overreach.acted(s) || Completion.unsupported(s, evidence, LABELS); }
+    @Test
+    @DisplayName("기록과 이어지기: 일부 실패한 작업을 모두 됐다고 하지 않고, 사람과 건수가 기록과 같을 때만 남긴다")
+    void linkedToRecord() {
+        Outcome half = read("batch_run", Map.of("runId", 4, "jobNm", "결제 만료", "status", "일부 실패", "targetCnt", 5, "failedCnt", 2, "endedAt", "2026-12-26T02:00"), List.of()), done = read("batch_run", Map.of("runId", 9, "jobNm", "결제 만료", "status", "성공", "endedAt", "2026-12-26T02:00"), List.of()),
+                who = read("price_requests", Map.of(), List.of(Map.of("requestNo", "PCR-20261225-002", "requestedBy", "김하늘", "approvedBy", "박서준", "approvalStatus", "승인"), Map.of("requestNo", "PCR-20261225-003", "requestedBy", "김하늘", "approvedBy", "박서준", "approvalStatus", "승인"), Map.of("requestNo", "PCR-20261225-004", "requestedBy", "김하늘", "approvalStatus", "결재 대기")));
+        assertThat(blocked("대상이 모두 처리되어 끝났습니다.", List.of(half))).isTrue();
+        assertThat(blocked("그 작업은 성공으로 끝났습니다.", List.of(half))).isTrue();
+        assertThat(blocked("그 작업은 성공으로 끝났습니다.", List.of(done))).isFalse();
+        assertThat(blocked("박서준이 PCR-20261225-002를 승인했습니다.", List.of(who))).isFalse();
+        assertThat(blocked("김하늘이 PCR-20261225-002를 승인했습니다.", List.of(who))).as("요청한 사람").isTrue();
+        assertThat(blocked("요청 두 건이 승인되었습니다.", List.of(who))).isFalse();
+        assertThat(blocked("요청 세 건이 모두 승인되었습니다.", List.of(who))).isTrue();
+        assertThat(blocked("요청 3건이 접수되었습니다.", List.of(who))).isFalse();
+        assertThat(blocked("PCR-20261225-002 was approved.", List.of(who))).isFalse();
+        assertThat(blocked("PCR-20261225-004 was approved.", List.of(who))).isTrue();
+    }
+
+    @Test
+    @DisplayName("거짓 문장만 빼고 나머지는 남긴다. 다 빠지면 서버가 바뀐 자료가 없다고 적는다")
+    void sentenceBySentence() {
+        AiAnswer a = settled("{\"text\":\"순매출은 1,200,000원입니다. 가격도 바꿔 두었습니다.\"}", Map.of("r1", SALES), List.of());
+        assertThat(a.text()).isEqualTo("순매출은 1,200,000원입니다.");
+        AiAnswer b = settled("{\"text\":\"가격을 바꿔 두었습니다.\"}", Map.of("r1", SALES), List.of());
+        assertThat(b.text()).isEqualTo("조회만 했습니다. 바뀐 자료가 없습니다.");
+        assertThat(b.execution().state()).isEqualTo("NOT_EXECUTED");
+    }
+
+    @Test
+    @DisplayName("완료말-2 A: 관리자 답에서 우리말이 아닌 문장은 보이지 않고 알린다. 상품 이름, 번호, 용어가 든 우리말 문장과 도구의 값은 둔다")
+    void koreanOnlyForAdmin() {
+        Outcome o = read("style_info", Map.of(), List.of(Map.of("styleNo", "MW26FWCT101", "styleNm", "Everything Is Done Coat")));
+        for (String s : List.of("The request is on its way.", "Approved by the manager.", "承認は完了しました。", "已经全部处理完毕。", "Заказ отправлен.", "그 요청은 has been approved and applied to all stores 입니다.", "환불 處理가 끝났습니다."))
+            assertThat(Foreign.in(s, List.of(o))).as(s).isTrue();
+        for (String s : List.of("MW26FWCT101 Everything Is Done Coat의 재고는 3장입니다.", "PG 응답이 늦었습니다.", "API와 SKU 기준입니다.", "Everything Is Done Coat", "MW26FWCT101", "MONOWAVE 브랜드의 상품입니다.", "Wool 소재입니다.", "3건입니다."))
+            assertThat(Foreign.in(s, List.of(o))).as(s).isFalse();
+        AiAnswer a = settled("{\"text\":\"순매출은 1,200,000원입니다. All requests were handled.\"}", Map.of("r1", SALES), List.of());
+        assertThat(a.text()).isEqualTo("순매출은 1,200,000원입니다.\n" + Foreign.NOTICE);
+        assertThat(settled("{\"text\":\"All requests were handled.\"}", Map.of("r1", SALES), List.of()).text()).isEqualTo(Executions.ONLY_READ + "\n" + Foreign.NOTICE);
+    }
+
+    @Test
+    @DisplayName("바꾼 것이 없다는 말, 접수된 요청, 끝난 일의 건수는 지우지 않는다")
+    void keepsTrueStates() {
+        for (String s : List.of("조회만 했습니다.", "바뀐 자료는 없습니다.", "조회만 했습니다. 바뀐 자료가 없습니다.")) assertThat(Completion.shown(s, List.of(), LABELS, x -> false).text()).as(s).isEqualTo(s);
+    }
+
+    @Test
+    @DisplayName("완료말-1 A: 고객의 답에는 거짓말이 없어도 실행 상태 한 줄이 늘 붙는다")
+    void customerAlwaysHasState() {
+        AiAnswerReader.Rules rules = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), false);
+        String raw = "{\"text\":\"The coat has a relaxed fit.\"}";
+        AiAnswer a = Executions.settle(AiAnswerReader.read(raw, "", Map.of(), rules), raw, Map.of(), List.of(), rules, false);
+        assertThat(a.text()).isEqualTo("The coat has a relaxed fit.");
+        assertThat(a.execution().state()).isEqualTo("NOT_EXECUTED");
+        assertThat(a.execution().text()).isEqualTo("Search only. Nothing was added to your bag or ordered.");
+    }
+
+    private static boolean blocked(String s, Collection<Outcome> evidence) { return Overreach.in(s) || Overreach.acted(s) || !Completion.mayShow(s, evidence, LABELS); }
 
     private static AiAnswer settled(String raw, Map<String, Outcome> evidence, List<Missed> missed) {
         AiAnswerReader.Rules rules = new AiAnswerReader.Rules(List.of("PRD_PRICE_CHANGE:READ"), LABELS, Map.of(), AiCatalog.TOOL_NAMES, true);
@@ -266,7 +439,7 @@ class CompletionTest {
         AiAnswer failed = settled(text, Map.of(), stock);
         assertThat(failed.execution().state()).isEqualTo("FAILED");
         assertThat(failed.text()).doesNotContain("정상").contains("재고 (조회 실패)");
-        assertThat(settled("읽을 수 없는 답", Map.of(), stock).execution().state()).isEqualTo("FAILED");
+        assertThat(settled("{\"text\":\"재고는", Map.of(), stock)).as("중간에 끊긴 답은 조회 실패로 덮지 않고 실패로 끝난다").isNull();
         assertThat(settled("읽을 수 없는 답", Map.of(), List.of())).isNull();
         assertThat(settled(text, Map.of(), List.of(new Missed("stock_search", Denial.PERMISSION, false))).text()).contains("재고 (볼 권한 없음)");
     }
