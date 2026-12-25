@@ -31,6 +31,40 @@
   border: 1px solid var(--c-line);
 }
 
+/* 도는 도우미: 위 선을 따라 막대가 움직인다. 상태는 글자 표지로도 보인다 */
+.running {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--c-series-1);
+}
+
+.running::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40%;
+  height: var(--sp05);
+  background: var(--c-series-1);
+  content: "";
+  animation: sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .running::before {
+    width: 100%;
+    animation: none;
+  }
+}
+
 /* 시작하지 않은 부분: 실패와 다르게 점선 테두리로 */
 .skipped {
   border-style: dashed;

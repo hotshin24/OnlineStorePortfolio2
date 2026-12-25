@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { AiAnswerView } from "../../../components/ai/AiAnswerView";
+import { AiAnswerView, AnswerTables } from "../../../components/ai/AiAnswerView";
 import { Loading } from "../../../components/ui/Loading";
 import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
@@ -100,7 +100,7 @@ function Members({ run, done }: { run?: AiRun; done: boolean }) {
 function Member({ c }: { c: Child }) {
   const id = `member-${c.agentCd}`, answer = c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
   return (
-    <li className={`${styles.member} ${isSkipped(c) ? styles.skipped : ""}`} aria-labelledby={id}>
+    <li className={`${styles.member} ${isSkipped(c) ? styles.skipped : isEnded(c) ? "" : styles.running}`} aria-labelledby={id}>
       <h3 id={id}>{c.name} <span className={c.status === "FAILED" ? table.badgeStrong : table.badge}>{CHILD_STATUS[c.status]}</span></h3>
       {c.status === "NOT_PERMITTED" && <p className={form.small}>이 자료를 볼 권한이 없어 시작하지 않았습니다. 문제가 없다는 뜻이 아닙니다.</p>}
       {c.status === "NOT_AVAILABLE" && <p className={form.small}>이 도우미를 지금 쓸 수 없어 건너뛰었습니다. 문제가 없다는 뜻이 아닙니다.</p>}
@@ -132,6 +132,7 @@ function Report({ run }: { run: AiRun }) {
           <section>
             <h3>부분별 정리</h3>
             <ul className={styles.parts}>{parts.map((c) => <li key={c.agentCd}><span className={table.badge}>{c.name}{AI_BADGE[c.agentCd] && ` · ${AI_BADGE[c.agentCd]}`}</span> <span className={styles.lead}>{c.answer.text}</span>
+              <AnswerTables tables={readAnswer({ ...c.answer, tables: c.answer.tables ?? [] })?.tables ?? []} max={3} />
               {(found?.basis ?? []).filter((b) => b.agent === c.name).map((b, i) => <p key={i} className={form.small}>근거: {[b.what, b.period, b.scope, b.readAt && `${shortDateTime(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ")}</p>)}
             </li>)}</ul>
           </section>
@@ -149,7 +150,7 @@ function Conflicts({ m }: { m: Meeting }) {
   const { data: me } = useMe();
   return (
     <section>
-      <h3>판단이 갈린 상품 ({m.conflicts.length})</h3>
+      <h3>판단이 갈린 상품 {new Set(m.conflicts.map((c) => c.styleNo)).size}개{m.conflicts.length > 0 && ` · 갈린 곳 ${m.conflicts.length}군데`}</h3>
       {m.conflicts.length === 0 && <p className={form.small}>같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다. 모든 판단이 같다는 뜻이 아닙니다.</p>}
       <ol className={styles.conflicts}>
         {m.conflicts.map((c) => (

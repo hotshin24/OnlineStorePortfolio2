@@ -18,18 +18,7 @@ export function AiAnswerView({ answer, missing, drafts, agentCd }: { answer: AiA
     <article className={styles.answer} aria-label="AI 답">
       <span className={styles.badge}>{own ? own + (answer.fake ? ` · ${FAKE}` : "") : answer.fake ? FAKE : "AI 제안 · 확정 전"}</span>
       {answer.text && <p>{answer.text}</p>}
-      {answer.tables.map((t, i) => (
-        <div key={i} className={table.wrap}>
-          <table className={table.table} aria-label={t.title ? undefined : `답의 표 ${i + 1}`}>
-            {t.title && <caption>{t.title}</caption>}
-            <thead><tr>{t.columns.map((c, j) => <th key={j}>{c}</th>)}{t.rowPaths && <th scope="col">화면</th>}</tr></thead>
-            <tbody>
-              {t.rows.length === 0 && <tr><td colSpan={t.columns.length + (t.rowPaths ? 1 : 0)} className={table.empty}>결과가 없습니다.</td></tr>}
-              {t.rows.map((r, j) => <tr key={j}>{r.map((c, k) => { const v = cellText(c, "예", "아니오"); return <td key={k} className={keepTogether(v) ? table.nowrap : undefined}>{v}</td>; })}{t.rowPaths && <td className={table.nowrap}>{t.rowPaths[j] ? <Link to={t.rowPaths[j]} aria-label={`${r[0]} 상세 보기`}>상세</Link> : "-"}</td>}</tr>)}
-            </tbody>
-          </table>
-        </div>
-      ))}
+      <AnswerTables tables={answer.tables} />
       {answer.drafts.length > 0 && <p className={form.notice}>확인할 말은 정해 둔 낱말로 찾아 빠지는 것이 있습니다. 알림이 없어도 소재, 제조국, 기능을 상품 정보와 직접 맞춰 본 뒤 저장해 주세요.</p>}
       {answer.drafts.length > 0 && (
         <dl className={styles.draft}>
@@ -55,6 +44,27 @@ export function AiAnswerView({ answer, missing, drafts, agentCd }: { answer: AiA
         </details>
       )}
     </article>
+  );
+}
+
+/** 답의 표. 회의실의 보고서는 앞의 몇 줄만 보인다 (max) */
+export function AnswerTables({ tables, max = Infinity }: { tables: AiAnswer["tables"]; max?: number }) {
+  return (
+    <>
+      {tables.map((t, i) => (
+        <div key={i} className={table.wrap}>
+          <table className={table.table} aria-label={t.title ? undefined : `답의 표 ${i + 1}`}>
+            {t.title && <caption>{t.title}</caption>}
+            <thead><tr>{t.columns.map((c, j) => <th key={j}>{c}</th>)}{t.rowPaths && <th scope="col">화면</th>}</tr></thead>
+            <tbody>
+              {t.rows.length === 0 && <tr><td colSpan={t.columns.length + (t.rowPaths ? 1 : 0)} className={table.empty}>결과가 없습니다.</td></tr>}
+              {t.rows.slice(0, max).map((r, j) => <tr key={j}>{r.map((c, k) => { const v = cellText(c, "예", "아니오"); return <td key={k} className={keepTogether(v) ? table.nowrap : undefined}>{v}</td>; })}{t.rowPaths && <td className={table.nowrap}>{t.rowPaths[j] ? <Link to={t.rowPaths[j]} aria-label={`${r[0]} 상세 보기`}>상세</Link> : "-"}</td>}</tr>)}
+            </tbody>
+          </table>
+          {t.rows.length > max && <p className={form.small}>앞의 {max}줄만 보입니다. 모두 {t.rows.length}줄은 위의 도우미 카드에 있습니다.</p>}
+        </div>
+      ))}
+    </>
   );
 }
 

@@ -44,7 +44,7 @@ const STATUSES: readonly string[] = ["ACCEPTED", "RUNNING", ...TERMINAL];
 const PREFIX = "ai.";
 const MAX_TURNS = 10;
 const FIRST_POLL_MS = 1000;
-const MAX_POLL_MS = 5000;
+const MAX_POLL_MS = 1500;   // 끝난 답이 늦게 보이지 않게. 상태를 묻는 것은 하루 한도에 세지 않는다
 /** 실행이 시작된 뒤(차례를 기다린 시간은 빼고) 서버 한도 120초(AI-85 B)를 넘겨도 끝나지 않으면 조회를 멈추고 사람이 이어 확인한다 */
 export const GIVE_UP_MS = 150_000;
 
@@ -201,7 +201,7 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
     });
   });
 
-  // 끝날 때까지 조회: 1초에서 시작해 5초까지 늘림. 잠깐 끊긴 연결은 5번까지 참는다
+  // 끝날 때까지 조회: 1초에서 시작해 1.5초까지 늘림. 잠깐 끊긴 연결은 5번까지 참는다
   useEffect(() => {
     if (!pollNo || !pollKey) return;
     let alive = true;
