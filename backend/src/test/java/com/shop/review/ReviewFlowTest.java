@@ -438,6 +438,14 @@ class ReviewFlowTest {
         byAdmin(APPROVER, () -> admin.republish(id, ver(id)));
         assertThat(statusOf(id)).isEqualTo("PUBLISHED");
 
+        submits.edit(a.memberId, id, ver(id), input(5, GOOD), List.of(), List.of(photo(200, 200), photo(300, 200)));
+        List<Long> photos = mine(a, id).photos().stream().map(MyPhoto::mediaId).toList();
+        report(2, id, photos.getLast());
+        assertThat(queries.reactions(BASE + 2, List.of(id)).getFirst().cancelablePhotoIds()).containsExactly(photos.getLast());
+        assertThat(queries.reactions(BASE + 3, List.of(id)).getFirst().cancelablePhotoIds()).as("남의 신고는 보이지 않는다").isEmpty();
+        reports.cancel(BASE + 2, id, "MEDIA", photos.getLast());
+        assertThat(queries.reactions(BASE + 2, List.of(id)).getFirst().cancelablePhotoIds()).isEmpty();
+
         byAdmin(HIDER, () -> replies.write(id, ver(id), "답글", null, null, HIDER));
         for (int n = 2; n <= 6; n++) reportReply(n, id);
         for (int n = 2; n <= 6; n++) reports.cancel(BASE + n, id, "SELLER_REPLY", null);
