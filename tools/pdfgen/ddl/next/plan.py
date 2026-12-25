@@ -29,7 +29,7 @@ UNITS = [
      'changes': [('SYS_RETIRED_KEY', 'CK_SYS_RETIRED_KEY_RETIRED_KEY_TYPE_CD')]},
     {'file': 'V66__code_prm_mbr_phase2.sql', 'basis': 'PM-154 A~PM-186 A, C-312 A~C-315 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 17번: 4차 핵심 11개 (협력사 → 발주 → 입고·검수 → 로트). 설계 원본은 10번의 sou/phase4.py, wms/phase4.py. 사용자 승인 2026-12-25 08:18
-    {'file': 'V130__scm_core.sql', 'basis': 'WC-435 A, WC-406 A, WC-415 A, WC-427 A (생산 계획 필수 CHECK 한 줄은 답 대기)',
+    {'file': 'V130__scm_core.sql', 'basis': 'WC-435 A, WC-406 A, WC-415 A, WC-427 A + 대기-50 조건부 A (2026-12-25 승인)',
      'tables': [('sou', x) for x in ('SCM_SUPPLIER', 'SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_PURCHASE_ORDER_DOCUMENT')]
                + [('wms', x) for x in ('SCM_RECEIPT', 'SCM_RECEIPT_LINE', 'SCM_STOCK_LOT', 'SCM_RECEIPT_INSPECTION', 'SCM_RECEIPT_INSPECTION_LINE')] + [('sou', 'SCM_DELIVERY_RECEIPT')]},
     {'file': 'V131__code_scm_core.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
