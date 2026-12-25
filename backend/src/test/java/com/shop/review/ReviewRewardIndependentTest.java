@@ -186,8 +186,8 @@ class ReviewRewardIndependentTest {
         assertThat(points.balance(a.memberId)).as("상품평 적립 500원은 기한이 지남").isEqualTo(1000);
         submits.delete(a.memberId, id);
         System.out.println("[23] 기한 지난 적립 뒤 지우기 (소멸 작업 " + expired + "): 1000 → " + points.balance(a.memberId) + " " + rewardsOf(id));
-        // 소멸한 적립도 거둘지는 사용자 답 대기(PYC-256). 답이 올 때까지 값을 적기만 하고 실패로 세지 않는다
-        assertThat(points.balance(a.memberId)).isIn(500L, 1000L);
+        assertThat(points.balance(a.memberId)).as("PYC-256 B").isEqualTo(1000);
+        books(a.memberId);
     }
 
     @org.junit.jupiter.params.ParameterizedTest(name = "[23] 일부는 쓰고 일부는 소멸: {0}원 사용, 사진만 뺌 {1} → 다른 적립금에서 {2}원 거둠")
@@ -210,8 +210,116 @@ class ReviewRewardIndependentTest {
             System.out.println("[23] 일부만 거둠, 쓴 것 " + used + ": " + c.get());
         } else submits.delete(a.memberId, id);
         long took = 3000 - points.balance(a.memberId);
-        System.out.println("[23] PYC-256 답 대기: 쓴 것 " + used + (photoOnly ? " 사진만" : " 글 삭제") + " → 거둔 것 " + took + ", B안이면 " + taken);
-        assertThat(took).isBetween(taken, photoOnly ? 1500L : 2000L);
+        System.out.println("[23] PYC-256 B: 쓴 것 " + used + (photoOnly ? " 사진만" : " 글 삭제") + " → 거둔 것 " + took + ", 기대 " + taken);
+        assertThat(took).isEqualTo(taken);
+        books(a.memberId);
+    }
+
+    /** 원장의 합 = 적립 건마다 남은 금액의 합이고, 남은 금액은 음수가 없다 */
+    private void books(long memberId) {
+        Map<String, Object> m = jdbc.queryForMap("SELECT COALESCE(SUM(IF(POINT_LEDGER_STATUS_CD = 'CANCELED', 0, POINT_AMT)), 0) AS S, COALESCE(SUM(REMAINING_AMT), 0) AS R, COALESCE(MIN(REMAINING_AMT), 0) AS L FROM PAY_POINT_LEDGER WHERE MEMBER_ID = ?", memberId);
+        assertThat(((Number) m.get("S")).longValue()).as("원장 합계 = 남은 금액 " + m).isEqualTo(((Number) m.get("R")).longValue());
+        assertThat(((Number) m.get("L")).longValue()).isGreaterThanOrEqualTo(0);
+    }
+
+    private void other(Item a, long amt) {
+        inTx(() -> points.grant(new PointLedgerService.Accrual(a.memberId, "ACCRUAL:S23:OTHER:" + a.memberId, "OTHER", "EVENT", amt, "다른 적립", null, a.orderItemId, null, BASE + 501), LocalDate.of(2028, 12, 31)));
+    }
+
+    private void use(Item a, long amt) { inTx(() -> { points.reserveUse(a.memberId, a.orderItemId, amt); points.confirmUse(a.orderItemId); }); }
+
+    @Test
+    @DisplayName("[23] PYC-256 B 일부 회수 뒤 또 회수: 2,000원에서 200원을 쓰고, 사진을 빼 1,500원을 거두고, 남은 300원이 사라진 뒤 글을 지우면 200원만 다른 적립금에서 거둔다. 다시 지워도 그대로다")
+    void partialThenExpiredThenDeleted() {
+        Item a = buy(1);
+        writtenPolicy(500, null);
+        long id = submits.write(a.memberId, a.orderNo, a.orderItemNo, input(5, GOOD), List.of(photo(200, 200)));
+        use(a, 200);
+        editPhotos(a, id, List.of());
+        assertThat(points.balance(a.memberId)).as("2,000 − 200 − 1,500").isEqualTo(300);
+        other(a, 3000);
+        clock.set(LocalDateTime.of(2028, 1, 10, 12, 0));
+        inTx(() -> points.expire(a.memberId));
+        assertThat(points.balance(a.memberId)).isEqualTo(3000);
+        for (int i = 0; i < 2; i++) {
+            submits.delete(a.memberId, id);
+            System.out.println("[23] PYC-256 B 일부 회수 뒤 지우기 " + (i + 1) + ": 3000 → " + points.balance(a.memberId) + " " + rewardsOf(id));
+            assertThat(points.balance(a.memberId)).isEqualTo(2800);
+        }
+        books(a.memberId);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "[23] PYC-256 B 다시 준 적립: 다시 준 것도 사라짐 {0} → 다른 적립금 {1}원")
+    @org.junit.jupiter.params.provider.CsvSource({"false,3000,3000", "true,3000,3000"})
+    @DisplayName("[23] 주문에 잡아 둔 사이 기한이 지나, 풀리면서 새 기한으로 다시 준 적립. 원장에는 원래 건이 소멸로 적히지만 돈은 살아 있다. 살아 있으면 지울 때 그 500원을 거두고, 그것마저 사라졌으면 거두지 않는다")
+    void reissuedReward(boolean gone, long before, long after) {
+        Item a = buy(1);
+        writtenPolicy(500, null);
+        long id = write(a);
+        inTx(() -> points.reserveUse(a.memberId, a.orderItemId, 500));
+        other(a, before);
+        clock.set(LocalDateTime.of(2028, 1, 10, 12, 0));
+        inTx(() -> points.releaseUse(a.orderItemId));
+        assertThat(points.balance(a.memberId)).as("다시 준 500원이 살아 있음").isEqualTo(before + 500);
+        if (gone) {
+            clock.set(LocalDateTime.of(2028, 7, 10, 12, 0));
+            inTx(() -> points.expire(a.memberId));
+            assertThat(points.balance(a.memberId)).isEqualTo(before);
+        }
+        submits.delete(a.memberId, id);
+        System.out.println("[23] PYC-256 B 다시 준 적립, 사라짐 " + gone + " → " + points.balance(a.memberId) + " " + rewardsOf(id));
+        assertThat(points.balance(a.memberId)).isEqualTo(after);
+        books(a.memberId);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "[23] PYC-256 B 쓰기 {0}원과 지우기가 동시에")
+    @org.junit.jupiter.params.provider.ValueSource(longs = {300, 700, 1200})
+    void useWhileDeleting(long amt) throws Exception {
+        writtenPolicy(500, null);
+        Map<String, Integer> seen = new TreeMap<>();
+        for (int n = 1; n <= 9; n++) {
+            Item a = buy(n);
+            long id = write(a);
+            other(a, 1000);
+            List<Object> r = together(List.of(() -> { use(a, amt); return "씀"; }, () -> { submits.delete(a.memberId, id); return "지움"; }, () -> { submits.delete(a.memberId, id); return "지움"; }));
+            assertThat(r).as("거절은 업무 거절뿐").allMatch(o -> o instanceof String || o instanceof BusinessException);
+            assertThat(r).contains("지움");
+            boolean used = r.contains("씀");
+            assertThat(used || amt == 1200).as("1,000원으로 치를 수 있는 금액은 늘 쓸 수 있다 " + r).isTrue();
+            long left = points.balance(a.memberId);
+            assertThat(left).as(r.toString()).isEqualTo(Math.max(0, 1500 - (used ? amt : 0) - 500));
+            books(a.memberId);
+            submits.delete(a.memberId, id);
+            assertThat(points.balance(a.memberId)).isEqualTo(left);
+            seen.merge((used ? "씀" : "못 씀") + " → " + left, 1, Integer::sum);
+        }
+        System.out.println("[23] PYC-256 B 쓰기와 지우기 " + amt + ": " + seen);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "[23] PYC-256 B 소멸 작업과 지우기가 동시에, 미리 쓴 것 {0}원")
+    @org.junit.jupiter.params.provider.ValueSource(longs = {0, 200, 500})
+    void expireWhileDeleting(long used) throws Exception {
+        writtenPolicy(500, null);
+        Item[] all = new Item[10];
+        long[] ids = new long[10];
+        for (int n = 1; n <= 9; n++) {
+            all[n] = buy(n);
+            ids[n] = write(all[n]);
+            if (used > 0) use(all[n], used);
+            other(all[n], 1000);
+        }
+        clock.set(LocalDateTime.of(2028, 1, 10, 12, 0));
+        for (int n = 1; n <= 9; n++) {
+            Item a = all[n];
+            long id = ids[n];
+            List<Object> r = together(List.of(() -> { inTx(() -> points.expire(a.memberId)); return "소멸"; }, () -> { submits.delete(a.memberId, id); return "지움"; }, () -> { inTx(() -> points.expire(a.memberId)); return "소멸"; }));
+            assertThat(r).containsExactly("소멸", "지움", "소멸");
+            inTx(() -> points.expire(a.memberId));
+            submits.delete(a.memberId, id);
+            assertThat(points.balance(a.memberId)).as("어느 차례든 실제로 쓴 " + used + "원만 거둠").isEqualTo(1000 - used);
+            books(a.memberId);
+        }
+        System.out.println("[23] PYC-256 B 소멸과 지우기, 쓴 것 " + used + ": 9번 모두 " + (1000 - used));
     }
 
     @Test
