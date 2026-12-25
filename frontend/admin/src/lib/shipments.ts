@@ -89,6 +89,20 @@ export function confirmShortage(waybillId: number, lines: ShortageLine[], basisD
   return adminCall(`/api/admin/waybills/${waybillId}/shortage-confirmation`, { method: "POST", body: JSON.stringify({ lines, basisDesc }) });
 }
 
+/** 못 받은 수량 가운데 환불도 재발송도 하지 않은 것 (STB-102). 재발송과 환불이 이 수량을 나눠 쓴다 */
+export const shortageLeft = (l: Row) => Math.max(0, Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHORTAGE_RESHIPMENT_REQUEST_QTY ?? 0) - Number(l.CANCELED_INSTEAD_OF_RESHIPMENT_QTY ?? 0));
+
+export type MissingRefundQuote = { qty: number; maxQty: number; reshippableQty: number; refundAmt: number; deliveryFeeAmt: number; rowVer: number };
+
+/** qty를 비우면 환불할 수 있는 최대 수량으로 */
+export function quoteMissingRefund(waybillId: number, itemId: number, qty?: number): Promise<MissingRefundQuote> {
+  return adminCall(`/api/admin/waybills/${waybillId}/missing-refunds/quote?shipmentRequestItemId=${itemId}${qty === undefined ? "" : `&qty=${qty}`}`);
+}
+
+export function requestMissingRefund(waybillId: number, b: { shipmentRequestItemId: number; qty: number; rowVer: number; expectedRefundAmt: number }): Promise<{ refundRequestId: number; refundAmt: number; deliveryFeeAmt: number }> {
+  return adminCall(`/api/admin/waybills/${waybillId}/missing-refunds`, { method: "POST", body: JSON.stringify(b) });
+}
+
 export function requestMissingReship(waybillId: number, lines: { shipmentRequestItemId: number; qty: number; rowVer: number }[]): Promise<{ shipmentRequestId: number; shipmentRequestStatusCd: string }> {
   return adminCall(`/api/admin/waybills/${waybillId}/missing-reshipments`, { method: "POST", body: JSON.stringify({ lines }) });
 }
