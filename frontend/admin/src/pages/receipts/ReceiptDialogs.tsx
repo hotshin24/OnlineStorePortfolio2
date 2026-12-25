@@ -9,12 +9,12 @@ import table from "../../components/ui/Table.module.css";
 
 // 입고 처리 창 (4차, 30번, 태그 트리 관리자화면/06 4-11)
 type Base = { r: ReceiptDetail; onClose: () => void; onDone: (text: string) => void };
-const nowLocal = () => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 16);
+const nowLocal = (length = 16) => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, length);
 const REASON_MAX = 167;
-const DateTime = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
+const DateTime = ({ label, value, onChange, seconds }: { label: string; value: string; onChange: (v: string) => void; seconds?: boolean }) => (
   <label className={form.field}>
     <span>{label}</span>
-    <input type="datetime-local" className={form.control} max={nowLocal()} value={value} onChange={(e) => onChange(e.target.value)} />
+    <input type="datetime-local" className={form.control} step={seconds ? 1 : undefined} max={nowLocal(seconds ? 19 : 16)} value={value} onChange={(e) => onChange(e.target.value)} />
   </label>
 );
 const Pdf = ({ label, onChange }: { label: string; onChange: (f: File | null) => void }) => (
@@ -110,14 +110,15 @@ export function CorrectReceiptDialog({ r, onClose, onDone }: Base) {
 }
 
 export function NotifyDialog({ r, onClose, onDone }: Base) {
-  const [at, setAt] = useState(nowLocal());
+  // 서버가 검수를 마친 일시와 초까지 견준다. 분까지만 보내면 마친 그 분에는 적을 수 없다
+  const [at, setAt] = useState(nowLocal(19));
   const [file, setFile] = useState<File | null>(null);
-  const a = useReceiptAction((f: File) => notifyInspection(r.receiptNo, `${at}:00`, f), () => onDone("검사 결과를 알린 것을 적었습니다."));
+  const a = useReceiptAction((f: File) => notifyInspection(r.receiptNo, at.length === 16 ? `${at}:00` : at, f), () => onDone("검사 결과를 알린 것을 적었습니다."));
   return (
     <FormDialog id="receipt-notify" title="검사 결과 통지 적기" okText="저장" ok={!!at && !!file} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => file && a.mutate(file)}>
       <p className={form.notice}>이미 협력사에 알린 것을 적는 창입니다. 이 화면이 통지를 보내지는 않습니다. 적은 뒤에는 입고와 검수를 정정할 수 없습니다.</p>
       {r.noticeDueAt && <InfoList rows={[["통지 기한", dateTime(r.noticeDueAt)]]} />}
-      <DateTime label="알린 일시 (필수)" value={at} onChange={setAt} />
+      <DateTime label="알린 일시 (필수)" value={at} onChange={setAt} seconds />
       <Pdf label="보낸 통지서 PDF (필수)" onChange={setFile} />
     </FormDialog>
   );
