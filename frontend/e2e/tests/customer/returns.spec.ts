@@ -53,10 +53,13 @@ test("반품 신청: 고르지 않으면 안내, 신청 → 취소 → 다시 �
     "GET", `/api/admin/shipments/${await admin.requestIdOf(no)}`, undefined, reason);
   expect(d.items[0].RETURN_REQUESTED_AT).toBeTruthy(); // 출고 상세에도 신청 일시가 보임
   const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
-  await admin.call("POST", `/api/admin/order-items/${d.items[0].ORDER_ITEM_ID}/withdrawal-returns`, {
+  const url = `/api/admin/order-items/${d.items[0].ORDER_ITEM_ID}/withdrawal-returns`;
+  const body = {
     qty: 1, normalQty: 1, defectiveQty: 0, receiptChannelCd: "EMAIL", receivedAt: d.items[0].RETURN_REQUESTED_AT, arrivedDt: today,
     memo: "화면 테스트", rowVersion: d.items[0].ORDER_ITEM_ROW_VERSION_NO,
-  });
+  };
+  const { refundAmt } = await admin.call<{ refundAmt: number }>("POST", `${url}/preview`, body); // 환불 예정액을 확인하고 저장
+  await admin.call("POST", url, { ...body, expectedRefundAmt: refundAmt });
   await page.goto(`/account/orders/${no}`);
   await expect(returns).toContainText("Completed");
   await expect(returns).toContainText("Received 1/1");

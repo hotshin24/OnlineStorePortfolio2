@@ -1,5 +1,6 @@
 package com.shop.sourcing.service;
 
+import com.shop.importing.service.ExchangeRateService;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.inventory.domain.ProductionPlanRow;
@@ -200,9 +201,10 @@ public class PurchaseOrderChangeService {
                 split(o, lines, added, l, price);   // 받은 물건은 옛 단가를 지킨다
                 price = l.unitPriceAmt;
             }
-            PurchaseOrderService.price(l, price);
+            PurchaseOrderService.price(o, l, price);
             rows.updatePurchaseOrderLine(l);
             BigDecimal next = l.orderQty.subtract(l.canceledQty);
+            requireShipped(l, next, n.has("unitPriceAmt"));
             if (next.compareTo(effective) != 0) inbound.changeQty(plans.get(l.purchaseOrderLineId), next.intValueExact(), l.canceledQty.signum() > 0, now);
         }
         if (after.has("dueDt")) {
@@ -215,9 +217,7 @@ public class PurchaseOrderChangeService {
                 inbound.createPlans(List.of(new ProductionInboundService.NewPlan(x.purchaseOrderLineId, x.skuId, x.orderQty.intValueExact())), o.deliveryWarehouseId, o.dueDt, o.writtenByAdminUserId, now);
             lines.addAll(added);
         }
-        BigDecimal total = lines.stream().map(l -> l.lineAmt).reduce(BigDecimal.ZERO, BigDecimal::add);
-        o.plannedTotalAmt = total;
-        o.plannedTotalKrwAmt = total;
+        PurchaseOrderService.totals(o, lines);
         if (cancelAll) {
             o.canceledAt = now;
             o.cancelReasonCn = c.changeReasonCn;
@@ -242,7 +242,7 @@ public class PurchaseOrderChangeService {
         x.orderQty = rest;
         x.canceledQty = BigDecimal.ZERO;
         x.receivedQty = BigDecimal.ZERO;
-        PurchaseOrderService.price(x, price);
+        PurchaseOrderService.price(o, x, price);
         rows.insertPurchaseOrderLine(x);
         added.add(x);
         l.canceledQty = l.canceledQty.add(rest);
@@ -298,12 +298,13 @@ public class PurchaseOrderChangeService {
             n.put("lineSn", l.purchaseOrderLineSn);
             if (order.compareTo(l.orderQty) != 0) n.put("orderQty", order.longValueExact());
             if (canceled.compareTo(l.canceledQty) != 0) n.put("canceledQty", canceled.longValueExact());
-            if (price.compareTo(l.unitPriceAmt) != 0) n.put("unitPriceAmt", whole(price));
+            if (price.compareTo(l.unitPriceAmt) != 0) number(n, price, o.currencyCd);
             if (n.size() == 1) continue;
             BigDecimal net = order.subtract(canceled), keep = price.compareTo(l.unitPriceAmt) == 0 ? BigDecimal.ZERO : l.receivedQty;   // 받은 몫은 옛 단가
             if (keep.signum() > 0 && net.compareTo(keep) == 0) throw conflict(l.purchaseOrderLineSn + "번 줄은 이미 다 받아 단가를 바꿀 수 없습니다.");
             out.add(n);
-            delta = delta.add(price.multiply(net.subtract(keep))).add(l.unitPriceAmt.multiply(keep)).subtract(l.lineAmt);
+            requireShipped(l, net, price.compareTo(l.unitPriceAmt) != 0);
+            delta = delta.add(ExchangeRateService.amount(o.currencyCd, price, net.subtract(keep))).add(ExchangeRateService.amount(o.currencyCd, l.unitPriceAmt, keep)).subtract(l.lineAmt);
         }
         if (!asked.isEmpty()) throw invalid("발주에 없는 줄입니다: " + asked.keySet());
         if (!out.isEmpty()) after.putArray("lines").addAll(out);
@@ -317,12 +318,19 @@ public class PurchaseOrderChangeService {
         c.amountChangeAmt = delta;
     }
 
-    private static long whole(BigDecimal price) {
-        try {
-            return price.longValueExact();
-        } catch (ArithmeticException e) {
-            throw invalid("단가는 원 단위 금액입니다.");
-        }
+    /** 정수는 정수로, 소수는 소수로 적는다. 앞 값과 견줄 때 12.5와 12.50이 다르게 보이지 않게 끝의 0을 없앤다 */
+    private static void number(ObjectNode n, BigDecimal price, String currencyCd) {
+        BigDecimal p = price.stripTrailingZeros();
+        if (p.scale() > (ExchangeRateService.digits(currencyCd) == 0 ? 0 : 4)) throw invalid("단가의 소수 자리가 너무 깁니다.");
+        if (p.scale() <= 0) n.put("unitPriceAmt", p.longValueExact());
+        else n.put("unitPriceAmt", p);
+    }
+
+    /** 이미 배에 실은 것은 매입이 확정된 물건이다. 그보다 적게 줄이지 못하고, 실었지만 아직 받지 않은 것이 있으면 단가도 바꾸지 못한다 */
+    private void requireShipped(PurchaseOrderLineRow l, BigDecimal net, boolean priceChanged) {
+        int shipped = mapper.sumShipped(l.purchaseOrderLineId);
+        if (net.compareTo(BigDecimal.valueOf(shipped)) < 0) throw conflict(l.purchaseOrderLineSn + "번 줄은 이미 " + shipped + "개를 실어 그보다 적게 할 수 없습니다.");
+        if (priceChanged && l.receivedQty.compareTo(BigDecimal.valueOf(shipped)) < 0) throw conflict(l.purchaseOrderLineSn + "번 줄은 실은 물건이 들어온 뒤에 단가를 바꿀 수 있습니다.");
     }
 
     /** after가 바꾸는 칸의 지금 값. 올릴 때 저장한 앞 값과 반영할 때 견준다 */
@@ -337,7 +345,7 @@ public class PurchaseOrderChangeService {
                 m.put("lineSn", l.purchaseOrderLineSn);
                 if (n.has("orderQty")) m.put("orderQty", l.orderQty.longValueExact());
                 if (n.has("canceledQty")) m.put("canceledQty", l.canceledQty.longValueExact());
-                if (n.has("unitPriceAmt")) m.put("unitPriceAmt", l.unitPriceAmt.longValueExact());
+                if (n.has("unitPriceAmt")) number(m, l.unitPriceAmt, o.currencyCd);
                 out.add(m);
             }
             b.putArray("lines").addAll(out);

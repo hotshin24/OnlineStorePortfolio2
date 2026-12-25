@@ -29,7 +29,7 @@ import java.util.Set;
 /**
  * 생산 협력사 (생산·소싱 WC-202 A~WC-206 A, WC-435 A, WC-437 A). 외부 업체 1행에 생산 칸을 1:1로 붙인다.
  * <ul>
- *   <li>지금 여는 거래는 국내 납품과 원화뿐이다. 다른 값은 400 PURCHASE_ORDER_NOT_OPENED.</li>
+ *   <li>해외 인도(FOB·CIF·DDP)는 외화로만 거래한다. 선급과 임가공은 아직 열지 않아 400 PURCHASE_ORDER_NOT_OPENED.</li>
  *   <li>거래 상태: 신규 검토 → 거래 중 ⇄ 신규 발주 보류 → 거래 종료. 보류는 진행 중인 발주를 막지 않는다. 종료는 끝나지 않은 일이 하나도 없을 때만이고,
  *       남아 있으면 409와 종류별 번호를 돌려준다. 종료한 뒤 다시 여는 길은 정한 것이 없어 두지 않는다.</li>
  *   <li>담당자 연락처는 통째로 암호화하고 가려서만 보인다. 원문은 가림 해제 API로만 (컨트롤러가 접속 기록).</li>
@@ -121,9 +121,11 @@ public class SupplierService {
         if (evaluationGradeCd != null && !Set.of("A", "B", "C", "D").contains(evaluationGradeCd)) throw invalid("평가 등급은 A, B, C, D입니다.");
         r.evaluationGradeCd = evaluationGradeCd;
         r.evaluatedDt = evaluatedDt;
-        if (contacts != null) contact(r, contacts);
+        boolean contactChanged = contacts != null && !contacts.equals(contacts(id));   // 암호문은 저장할 때마다 달라 풀어 낸 내용으로 견준다
+        if (contactChanged) contact(r, contacts);
         rows.updateSupplier(r);
         Map<String, Object[]> changes = new LinkedHashMap<>();
+        if (contactChanged) changes.put("CONTACT_JSON_ENC", new Object[]{null, null});   // 바뀐 사실만. 지급 계좌 확인이 연락처가 언제부터 그대로인지 볼 때 쓴다 (28번)
         traded(r).forEach((k, v) -> { if (!Objects.equals(str(before.get(k)), str(v))) changes.put(k, new Object[]{before.get(k), v}); });
         if (!changes.isEmpty()) changeLog.record("SCM_SUPPLIER", id, changes, "SCREEN", null, null, now());
     }
@@ -194,9 +196,8 @@ public class SupplierService {
     }
 
     private void apply(SupplierRow r, Terms t) {
-        if (t.tradeCurrencyCd() != null && !"KRW".equals(t.tradeCurrencyCd()) || t.incotermsCd() != null && !"DOMESTIC".equals(t.incotermsCd())
-                || t.prepaymentRt() != null && t.prepaymentRt().signum() != 0 || "PREPAID_BALANCE".equals(t.paymentTermCd()) || "CMT".equals(t.defaultProductionMethodCd()))
-            throw new BusinessException(ErrorCode.PURCHASE_ORDER_NOT_OPENED, "지금은 국내에서 원화로 납품하는 완성품 거래만 됩니다. 외화, 해외 납품, 선급, 임가공은 아직 열지 않았습니다.");
+        if (t.prepaymentRt() != null && t.prepaymentRt().signum() != 0 || "PREPAID_BALANCE".equals(t.paymentTermCd()) || "CMT".equals(t.defaultProductionMethodCd()))
+            throw new BusinessException(ErrorCode.PURCHASE_ORDER_NOT_OPENED, "지금은 완성품 거래만 됩니다. 선급과 임가공은 아직 열지 않았습니다.");
         if (!yes(t.sewing()) && !yes(t.fabric()) && !yes(t.trim()) && !yes(t.fullPackage())) throw invalid("하는 일을 하나 이상 골라 주세요.");
         r.sewingRoleYn = yn(t.sewing());
         r.fabricRoleYn = yn(t.fabric());
@@ -204,8 +205,9 @@ public class SupplierService {
         r.fullPackageRoleYn = yn(t.fullPackage());
         if (t.productionCountryCd() == null || !t.productionCountryCd().matches("[A-Z]{2}")) throw invalid("생산 국가는 영문 대문자 2자리입니다.");
         r.productionCountryCd = t.productionCountryCd();
-        r.tradeCurrencyCd = "KRW";
-        r.incotermsCd = "DOMESTIC";
+        r.tradeCurrencyCd = oneOf(t.tradeCurrencyCd() == null ? "KRW" : t.tradeCurrencyCd(), Set.of("KRW", "USD", "CNY", "VND", "EUR", "JPY"), "거래 통화");
+        r.incotermsCd = oneOf(t.incotermsCd() == null ? "DOMESTIC" : t.incotermsCd(), Set.of("DOMESTIC", "FOB", "CIF", "DDP"), "인도 조건");
+        if ("KRW".equals(r.tradeCurrencyCd) && !"DOMESTIC".equals(r.incotermsCd)) throw invalid("해외에서 받는 거래는 외화로 합니다.");
         r.prepaymentRt = BigDecimal.ZERO;
         r.paymentTermCd = oneOf(t.paymentTermCd(), Set.of("MONTH_END", "SHIPMENT_BASED", "RECEIPT_BASED"), "결제 조건");
         r.paymentDayCnt = nonNegative(t.paymentDayCnt(), "지급 일수", true);

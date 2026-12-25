@@ -100,6 +100,12 @@ public class PointLedgerService {
     /** 원장 행의 상태: SCHEDULED면 cancelScheduled로 취소하고 CONFIRMED면 clawback으로 거둔다. 회원을 잠근 뒤에 물어야 바뀌지 않는다 */
     public String statusOf(long pointLedgerId) { return lockRow(pointLedgerId).pointLedgerStatusCd; }
 
+    /** 구매 적립을 확정한다. 끝나는 날은 오늘부터 정책의 개월 수(1년)가 되는 달의 말일이고 행에 저장한다 (PYC-245 A) */
+    public boolean confirm(long pointLedgerId) { return confirm(pointLedgerId, defaultExpiry()); }
+
+    /** 오늘 준 적립금이 끝나는 날. 구매 적립, 그리고 관리자가 날짜를 고르지 않은 지급 [제안] */
+    public LocalDate defaultExpiry() { return java.time.YearMonth.from(today().plusMonths(policy.number(PolicyKey.POINT_VALID_MONTHS))).atEndOfMonth(); }
+
     /** 예정을 확정한다. 이미 확정됐으면 그대로 참, 취소된 예정이면 거짓. */
     public boolean confirm(long pointLedgerId, LocalDate expiresDt) {
         PointLedgerRow r = lockRow(pointLedgerId);
@@ -142,10 +148,10 @@ public class PointLedgerService {
     private Long accrue(Accrual a, String status, LocalDate expiresDt) {
         if (a.amt() < 0) throw new IllegalArgumentException("적립 금액은 0 이상: " + a.amt());
         if (a.amt() == 0) return null;
-        lockMember(a.memberId());
-        PointLedgerRow done = existing(a.key(), a.memberId());
+        long owner = lockOwner(a.memberId());   // 합쳐진 계정의 옛 주문에서 온 적립은 남는 회원의 돈이다 (23번)
+        PointLedgerRow done = existing(a.key(), owner);
         if (done != null) return done.pointLedgerId;   // 서버가 계산한 금액은 재시도 사이에 정책이 바뀔 수 있어 다시 견주지 않는다
-        PointLedgerRow r = row(a.memberId(), a.key(), "ACCRUAL", status, a.amt());
+        PointLedgerRow r = row(owner, a.key(), "ACCRUAL", status, a.amt());
         r.pointKindCd = a.kindCd();
         r.pointAccrualReasonCd = a.reasonCd();
         r.transactionDesc = a.desc();
@@ -166,8 +172,8 @@ public class PointLedgerService {
      */
     public long grantByAdmin(AdminGrant g) {
         if (g.amt() <= 0) throw new IllegalArgumentException("지급 금액은 1원 이상: " + g.amt());
-        lockMember(g.memberId());
-        PointLedgerRow done = existing(g.key(), g.memberId());
+        long owner = lockOwner(g.memberId());
+        PointLedgerRow done = existing(g.key(), owner);
         if (done != null) {
             if (done.pointAmt != g.amt()) throw new BusinessException(ErrorCode.POINT_REQUEST_KEY_REUSED, "같은 요청 번호로 다른 금액이 이미 지급됐습니다.");
             return done.pointLedgerId;
@@ -175,10 +181,10 @@ public class PointLedgerService {
         if (g.approvedByAdminUserId() == null) {
             long limit = policy.amount(PolicyKey.POINT_ADMIN_GRANT_APPROVAL_LIMIT_AMT), sum = 0;
             LocalDateTime since = now().minusDays(policy.number(PolicyKey.POINT_ADMIN_GRANT_SUM_DAYS));
-            for (long m : withAbsorbed(g.memberId())) sum += mapper.sumGrantedWithoutApproval(m, since);
+            for (long m : withAbsorbed(owner)) sum += mapper.sumGrantedWithoutApproval(m, since);
             if (sum + g.amt() > limit) throw new BusinessException(ErrorCode.POINT_APPROVAL_REQUIRED, "최근에 승인 없이 준 금액까지 더하면 기준을 넘습니다. 다른 관리자의 승인을 받아 주세요.", Map.of("grantedAmt", sum, "limitAmt", limit));
         } else if (g.approvedByAdminUserId() == g.requestedByAdminUserId()) throw new BusinessException(ErrorCode.POINT_APPROVAL_REQUIRED, "요청한 사람은 승인할 수 없습니다.");
-        PointLedgerRow r = row(g.memberId(), g.key(), "ACCRUAL", "CONFIRMED", g.amt());
+        PointLedgerRow r = row(owner, g.key(), "ACCRUAL", "CONFIRMED", g.amt());
         r.pointKindCd = "OTHER";
         r.pointAccrualReasonCd = g.originalPointLedgerId() == null ? "ADMIN_GRANT" : "ERROR_CORRECTION";
         r.originalPointLedgerId = g.originalPointLedgerId();
@@ -346,6 +352,30 @@ public class PointLedgerService {
         return sum;
     }
 
+    /**
+     * 탈퇴가 확정된 회원의 남은 적립금을 없앤다 (PYC-244 B). 유효기한이 지나 사라진 것과 다른 유형으로 적는다. 탈퇴 확정 트랜잭션 안에서 부른다.
+     * 기한이 지난 것은 먼저 소멸로 적고, 예정 적립은 취소한다. 두 번 불러도 한 번이다. 결제를 기다리는 주문이 적립금을 잡고 있으면 409
+     *
+     * @return 이번에 없앤 금액. 남은 것이 없거나 이미 했으면 0
+     */
+    public long forfeit(long memberId) {
+        lockMember(memberId);
+        String key = "WITHDRAWAL_FORFEITURE:" + memberId;
+        if (existing(key, memberId) != null) return 0;
+        List<PointLedgerRow> scheduled = mapper.findScheduled(memberId);
+        if (scheduled.stream().anyMatch(s -> "USE".equals(s.pointTransactionTypeCd))) throw new BusinessException(ErrorCode.POINT_IN_USE, "결제가 끝나지 않은 주문이 적립금을 쓰고 있습니다.");
+        for (PointLedgerRow s : scheduled) cancelScheduled(s.pointLedgerId);
+        expire(memberId);
+        List<PointLedgerRow> lots = mapper.findSpendable(memberId, today());
+        long all = lots.stream().mapToLong(l -> l.remainingAmt).sum();
+        if (all == 0) return 0;
+        PointLedgerRow r = row(memberId, key, "WITHDRAWAL_FORFEITURE", "CONFIRMED", -all);
+        r.transactionDesc = "탈퇴로 사라짐";
+        r.pointDeductionJson = JSON.writeValueAsString(take(lots, all));
+        insert(r);
+        return all;
+    }
+
     /** 소멸시킬 것이 있는 회원. 회원 번호 순으로 이어 읽는다 */
     @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     public List<Long> membersToExpire(long afterMemberId, int limit) { return mapper.findMembersToExpire(today(), afterMemberId, limit); }
@@ -468,9 +498,10 @@ public class PointLedgerService {
         return mapper.find(id);
     }
 
+    /** 이미 처리한 요청. 합치기 전에 옛 계정에 적힌 행도 같은 사람의 것이다 */
     private PointLedgerRow existing(String key, long memberId) {
         PointLedgerRow r = mapper.findByKey(key);
-        if (r != null && r.memberId != memberId) throw new IllegalStateException("다른 회원의 원장 키: " + key);
+        if (r != null && !withAbsorbed(memberId).contains(r.memberId)) throw new IllegalStateException("다른 회원의 원장 키: " + key);
         return r;
     }
 

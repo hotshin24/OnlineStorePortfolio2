@@ -68,4 +68,7 @@ public interface ProductDisplayMapper {
     List<String> check(@Param("rule") String rule, @Param("limit") int limit);
 
     long countCheck(@Param("rule") String rule);
+
+    /** 고객에게 보이는 SKU 가운데 사이즈 안내에 한글이 든 것: 품번, 컬러, 사이즈, 문구 (사이즈안내-1) */
+    List<java.util.Map<String, Object>> findKoreanSizeNotices(@Param("now") LocalDateTime now, @Param("size") int size);
 }

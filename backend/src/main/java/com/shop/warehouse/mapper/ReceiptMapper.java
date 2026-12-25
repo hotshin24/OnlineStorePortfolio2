@@ -62,6 +62,9 @@ public interface ReceiptMapper {
     /** 검수 묶음의 살아 있는 줄 */
     List<Map<String, Object>> findLiveInspectionLines(@Param("rootId") long rootId);
 
+    /** FOB·CIF 예정 가운데 선적한 수량보다 많이 받은 것 */
+    List<String> findOverShipped(@Param("ids") java.util.Collection<Long> ids);
+
     /** 살아 있는 불량 줄 가운데 사진이 없는 검수 번호 */
     List<String> findDefectsWithoutPhoto(@Param("rootId") long rootId);
 

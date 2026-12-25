@@ -219,9 +219,10 @@ public class PickupBookingService {
         });
     }
 
-    /** 접수 취소 (회수지를 바꾸려고). 집화 전에만. 요청은 접수 대기로 돌아간다 */
-    public PickupResult cancelBooking(long pickupId, String reasonDesc) {
+    /** 접수 취소. 집화 전에만. 요청은 접수 대기로 돌아간다. 까닭은 회수지 변경이나 그 밖(DC-273 B)이고, 회수 자체를 그만두는 것은 요청 취소다 */
+    public PickupResult cancelBooking(long pickupId, String reasonCd, String reasonDesc) {
         PickupRequestService.reason(reasonDesc);
+        if (!List.of("ADDRESS_CHANGED", "OTHER").contains(reasonCd)) throw invalid("접수 취소 까닭은 회수지 변경(ADDRESS_CHANGED)이나 그 밖(OTHER)입니다. 고객이 직접 보내면 회수 요청을 취소하세요.");
         List<Waybill> boxes = tx.execute(t -> {
             Locked k = locks.byPickup(pickupId, false);
             String why = cancelBookingBlocked(k, k.pickup(pickupId));
@@ -239,7 +240,7 @@ public class PickupBookingService {
                 w.pickupWaybillStatusCd = PickupCodes.code(PickupWaybillState.CANCELED);
                 sync.write(w);
             }
-            k.cancelReason = "ADDRESS_CHANGED";
+            k.cancelReason = reasonCd;
             sync.apply(k, now, Cause.admin(reasonDesc.strip(), null));
             return PickupResult.of(k, pickupId);
         });

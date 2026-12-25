@@ -72,21 +72,31 @@ _ledger(X, '예치금', 'DEPOSIT', ('CREDIT', 'MOVE_IN'), 'CREDIT, MOVE_IN 행�
 
 # ---------------------------------------------------------------- 3. 예치금 출금 요청 35 (PYC-231 A, WC-432 A)
 X = 'PAY_DEPOSIT_WITHDRAWAL_REQUEST'
-_mod(X, 37, 'PYC-231 A, PYC-237 A, PYC-239 A, WC-432 A',   # 은행이 돌려보낸 금액·일시·거래번호 세 칸은 이름 답(NS-121)을 기다린다. 넣으면 40
+_mod(X, 40, 'PYC-231 A, PYC-237 A, PYC-239 A, PYC-241 A, NS-121 A, WC-432 A',
  [('WITHDRAWAL_REQUEST_TYPE_CD', _c('REQUEST_KEY_VAL', '출금 요청 중복 방지 키', 'Withdrawal Request Idempotency Key', 'VARCHAR(100)', '고객 신청은 `CUSTOMER:{회원 ID}:{화면이 만든 키}`, 탈퇴 자동 출금은 `WITHDRAWAL:{회원 ID}:{탈퇴 신청 일시}`. 같은 키로 다시 오면 새로 만들지 않고 앞 요청을 돌려준다 (PYC-231 A).', 'N', '', 'UK')),
   ('TRANSFER_REFERENCE_NO', _c('COMPANY_ACCOUNT_CD', '회사 계좌 코드', 'Company Account Code', 'VARCHAR(30)', '돈을 보낸 우리 회사 계좌. 은행 거래번호는 계좌마다 따로라 함께 있어야 한 거래를 가리킨다. 4차 은행 거래 표의 같은 칸과 맞춘다 (PYC-239 A).')),
   ('COMPANY_ACCOUNT_CD', _c('BANK_TRANSACTION_NO', '은행 거래번호', 'Bank Transaction Number', 'VARCHAR(100)', '은행이 준 번호. 은행에 물을 때와 중복 송금을 확인할 때 쓴다 (PYC-239 A).')),
+  ('BANK_TRANSACTION_NO', _c('RETURNED_AMT', '반환 금액', 'Returned Amount', 'DECIMAL(15,0)',
+    '은행이 되돌려보내 우리 계좌로 **반환 입금**된 금액. 고객의 반품이 아니다. 실제로 들어온 것을 은행 거래로 확인한 뒤에만 넣는다. 출금 금액보다 적으면 그 차이는 '
+    '반환 수수료이고 회사가 부담한다. 예치금은 언제나 출금 금액 전부를 되돌린다. 차이의 까닭을 은행 내역으로 설명하지 못하면 금액이 얼마이든 예외를 열어 둔다 (PYC-237 A, PYC-241 A).')),
+  ('RETURNED_AMT', _c('RETURNED_AT', '반환 입금 일시', 'Returned Deposit At', 'DATETIME(6)', '되돌아온 돈이 우리 계좌에 반환 입금된 때. 은행의 반환 예정 안내를 받은 때가 아니다 (PYC-237 A).')),
+  ('RETURNED_AT', _c('RETURN_BANK_TRANSACTION_NO', '반환 입금의 은행 거래번호', 'Return Deposit Bank Transaction Number', 'VARCHAR(100)', '반환 입금에 은행이 준 번호. 같은 반환 입금으로 두 출금을 되돌리지 못하게 회사 계좌와 함께 UK를 둔다 (PYC-237 A, PYC-241 A).')),
   ('FAILED_AT', _c('CANCELED_AT', '출금 취소 일시', 'Withdrawal Canceled At', 'DATETIME(6)', '예치금을 되돌린 때. 이체 중에는 취소할 수 없다. 은행에 이미 보냈을 수 있기 때문이다 (PYC-231 A).'))],
  check=[_ck(X, 'STATUS_AT', '상태 COMPLETED이면 `COMPLETED_AT` NOT NULL이고, `COMPLETED_AT`이 있으면 상태는 COMPLETED 또는 FAILED(은행이 돌려보냄, 처음 보낸 때를 지우지 않음, PYC-237 A). FAILED ⇔ `FAILED_AT`, CANCELED ⇔ `CANCELED_AT` NOT NULL (PYC-231 A)', "(WITHDRAWAL_STATUS_CD <> 'COMPLETED' OR COMPLETED_AT IS NOT NULL) AND (COMPLETED_AT IS NULL OR WITHDRAWAL_STATUS_CD IN ('COMPLETED', 'FAILED')) AND (WITHDRAWAL_STATUS_CD = 'FAILED') = (FAILED_AT IS NOT NULL) AND (WITHDRAWAL_STATUS_CD = 'CANCELED') = (CANCELED_AT IS NOT NULL)"),
   _ck(X, 'TRANSFER', '상태가 TRANSFERRING, COMPLETED이면 `TRANSFER_REFERENCE_NO`와 `TRANSFER_STARTED_AT` NOT NULL. REQUESTED, CANCELED이면 둘 다 NULL (번호를 먼저 저장한 뒤 은행을 부른다, PYC-213 A, 확정 설계 4장)',
       "(CASE WHEN WITHDRAWAL_STATUS_CD IN ('TRANSFERRING', 'COMPLETED') THEN TRANSFER_REFERENCE_NO IS NOT NULL AND TRANSFER_STARTED_AT IS NOT NULL WHEN WITHDRAWAL_STATUS_CD IN ('REQUESTED', 'CANCELED') THEN TRANSFER_REFERENCE_NO IS NULL AND TRANSFER_STARTED_AT IS NULL ELSE TRUE END) IS TRUE"),
   _ck(X, 'BANK_TRANSACTION', '은행 거래번호가 있으면 회사 계좌와 이체 번호 NOT NULL (PYC-239 A)', 'BANK_TRANSACTION_NO IS NULL OR (COMPANY_ACCOUNT_CD IS NOT NULL AND TRANSFER_REFERENCE_NO IS NOT NULL)'),
   _ck(X, 'TRANSFER_REFERENCE_NO', '이체 번호는 DW + 연월 4자리 + - + 출금 요청 ID (NULL이면 통과). 환불 송금의 RT와 겹치지 않는다 (WC-432 A)', "REGEXP_LIKE(TRANSFER_REFERENCE_NO, '^DW[0-9]{4}-[0-9]+$', 'c')"),
-  _ck(X, 'MANUAL_CHECK', '처리 필요 Y ⇔ 사유 NOT NULL, 완료 일시 ⇔ 처리 관리자, 완료 일시가 있으면 처리 필요 Y, 미처리 예외면 상태 TRANSFERRING이고 `NEXT_INQUIRY_AT` NULL (PYC-215 A)',
-      "(MANUAL_CHECK_REQUIRED_YN = 'Y') = (WITHDRAWAL_MANUAL_CHECK_REASON_CD IS NOT NULL) AND (MANUAL_CHECK_RESOLVED_AT IS NULL) = (MANUAL_CHECK_RESOLVER_ADMIN_USER_ID IS NULL) AND (MANUAL_CHECK_RESOLVED_AT IS NULL OR MANUAL_CHECK_REQUIRED_YN = 'Y') AND (MANUAL_CHECK_REQUIRED_YN = 'N' OR MANUAL_CHECK_RESOLVED_AT IS NOT NULL OR (WITHDRAWAL_STATUS_CD = 'TRANSFERRING' AND NEXT_INQUIRY_AT IS NULL))"),
+  _ck(X, 'MANUAL_CHECK', '처리 필요 Y ⇔ 사유 NOT NULL, 완료 일시 ⇔ 처리 관리자, 완료 일시가 있으면 처리 필요 Y, 미처리 예외면 상태가 TRANSFERRING이고 `NEXT_INQUIRY_AT` NULL이거나, 상태가 COMPLETED이고 반환 입금이 기록됨(차이의 까닭을 확인하는 중) (PYC-215 A, PYC-241 A)',
+      "(MANUAL_CHECK_REQUIRED_YN = 'Y') = (WITHDRAWAL_MANUAL_CHECK_REASON_CD IS NOT NULL) AND (MANUAL_CHECK_RESOLVED_AT IS NULL) = (MANUAL_CHECK_RESOLVER_ADMIN_USER_ID IS NULL) AND (MANUAL_CHECK_RESOLVED_AT IS NULL OR MANUAL_CHECK_REQUIRED_YN = 'Y') AND (MANUAL_CHECK_REQUIRED_YN = 'N' OR MANUAL_CHECK_RESOLVED_AT IS NOT NULL OR (WITHDRAWAL_STATUS_CD = 'TRANSFERRING' AND NEXT_INQUIRY_AT IS NULL) OR (WITHDRAWAL_STATUS_CD = 'COMPLETED' AND RETURNED_AMT IS NOT NULL))"),
+  _ck(X, 'RETURN', '반환 금액·일시·은행 거래번호는 함께 NULL이거나 함께 NOT NULL. 있으면 완료 일시와 회사 계좌가 있고 0 < 반환 금액 <= 출금 금액 (PYC-237 A, NS-121 A)',
+      "(RETURNED_AMT IS NULL AND RETURNED_AT IS NULL AND RETURN_BANK_TRANSACTION_NO IS NULL) OR (RETURNED_AMT IS NOT NULL AND RETURNED_AT IS NOT NULL AND RETURN_BANK_TRANSACTION_NO IS NOT NULL AND COMPLETED_AT IS NOT NULL AND COMPANY_ACCOUNT_CD IS NOT NULL AND RETURNED_AMT > 0 AND RETURNED_AMT <= WITHDRAWAL_AMT)"),
+  _ck(X, 'RETURN_CONFIRMED', '완료했다가 최종 실패가 된 출금은 반환 입금이 기록되고 사람이 확인을 마침. 상태가 COMPLETED인데 반환 입금이 있으면 확인하는 중 (PYC-237 A, PYC-241 A)',
+      "(WITHDRAWAL_STATUS_CD <> 'FAILED' OR COMPLETED_AT IS NULL OR (RETURNED_AMT IS NOT NULL AND MANUAL_CHECK_RESOLVED_AT IS NOT NULL)) AND (WITHDRAWAL_STATUS_CD <> 'COMPLETED' OR RETURNED_AMT IS NULL OR (MANUAL_CHECK_REQUIRED_YN = 'Y' AND MANUAL_CHECK_RESOLVED_AT IS NULL))"),
+  _app('반환 입금은 실제 은행 거래를 확인한 뒤에만 적고, 예치금은 출금 금액 전부를 출금 취소 행 하나로 되돌린다. 차이는 회사 부담이고, 까닭을 설명하지 못한 차이는 금액과 상관없이 예외를 닫지 않는다 (PYC-241 A)'),
   _app('상태 FAILED·CANCELED이면 같은 요청의 출금 취소 원장 행이 있고 REQUESTED·TRANSFERRING·COMPLETED이면 없다 (이중 출금 방지, PYC-95 A)'),
   _app('결과를 모르면 같은 이체 번호로 조회하고, 은행에 없다고 확인됐을 때만 같은 번호로 다시 보낸다 (PYC-213 A, PYC-231 A)', 'APP')],
- idx=[_ix(X, 'REQUEST_KEY_VAL', 'REQUEST_KEY_VAL', uk=True), _ix(X, 'TRANSFER_REFERENCE_NO', 'TRANSFER_REFERENCE_NO', '(NULL 여러 개 허용, PYC-213 A)', True), _ix(X, 'BANK_TRANSACTION', 'COMPANY_ACCOUNT_CD, BANK_TRANSACTION_NO', '(같은 은행 거래는 한 출금에만, NULL은 여러 행, PYC-239 A)', True), _ix(X, 'MEMBER_ID', 'MEMBER_ID', '(FK)'),
+ idx=[_ix(X, 'REQUEST_KEY_VAL', 'REQUEST_KEY_VAL', uk=True), _ix(X, 'TRANSFER_REFERENCE_NO', 'TRANSFER_REFERENCE_NO', '(NULL 여러 개 허용, PYC-213 A)', True), _ix(X, 'BANK_TRANSACTION', 'COMPANY_ACCOUNT_CD, BANK_TRANSACTION_NO', '(같은 은행 거래는 한 출금에만, NULL은 여러 행, PYC-239 A)', True), _ix(X, 'RETURN_BANK_TRANSACTION', 'COMPANY_ACCOUNT_CD, RETURN_BANK_TRANSACTION_NO', '(같은 반환 입금으로 두 번 되돌리지 못함, NULL은 여러 행, PYC-241 A)', True), _ix(X, 'MEMBER_ID', 'MEMBER_ID', '(FK)'),
   _ix(X, 'PROCESSING_TARGET', "(CASE WHEN WITHDRAWAL_STATUS_CD IN ('REQUESTED', 'TRANSFERRING') THEN REQUESTED_AT END)", '(함수 인덱스: 처리 대상만. 최종 실패는 재처리하지 않는다, PYC-95 A)'),
   _ix(X, 'NEXT_INQUIRY_AT', 'NEXT_INQUIRY_AT', '(결과 조회 배치, PYC-215 A)'), _ix(X, 'MANUAL_CHECK_OPEN', "(CASE WHEN MANUAL_CHECK_REQUIRED_YN = 'Y' AND MANUAL_CHECK_RESOLVED_AT IS NULL THEN CREATED_AT END)", '(함수 인덱스: 미처리 예외 목록, PYC-215 A)'),
   _ix(X, 'MCR_ADMIN_USER_ID', 'MANUAL_CHECK_RESOLVER_ADMIN_USER_ID', '(FK)'), _ix(X, 'PII_RETENTION_END_DT', 'PII_RETENTION_END_DT')])

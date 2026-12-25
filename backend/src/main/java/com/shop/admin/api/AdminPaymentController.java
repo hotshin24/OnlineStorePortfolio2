@@ -54,10 +54,9 @@ public class AdminPaymentController {
 
     public record UnmaskRequest(List<String> groups) {}
 
-    public record ManualConfirmBody(String resultCd, String failureReasonCd, Long approvedAmt, LocalDateTime approvedAt, String pgTransactionNo,
-                                    String memo, String seenStatusCd) {}
+    public record ManualConfirmBody(String resultCd, String memo, String seenStatusCd) {}
 
-    public record CancelBody(String memo, String seenStatusCd, String pgCancelTransactionNo) {}
+    public record CancelBody(String memo, String seenStatusCd) {}
 
     public record RejudgeBody(String memo, String seenStatusCd) {}
 
@@ -202,10 +201,9 @@ public class AdminPaymentController {
     public PaymentExceptionService.Done manualConfirm(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String paymentNo,
                                                       @RequestBody ManualConfirmBody b) {
         PaymentExceptionService.Done d = exceptions.manualConfirm(p.adminUserId(), paymentNo,
-                new ManualConfirm(b.resultCd(), b.failureReasonCd(), b.approvedAmt(), b.approvedAt(), b.pgTransactionNo(), b.memo(), b.seenStatusCd()));
-        Map<String, Object> ref = ref("수동 확정 " + b.resultCd(), d.paymentStatusCd(), d.note(), b.memo());
+                new ManualConfirm(b.resultCd(), b.memo(), b.seenStatusCd()));
+        Map<String, Object> ref = ref("예외 완료", d.paymentStatusCd(), d.note(), b.memo());
         ref.put("before", b.seenStatusCd());
-        if ("APPROVED".equals(b.resultCd())) ref.put("approvedAmt", b.approvedAmt());
         log(p, req, "PAY_PAYMENT", d.paymentId(), ref);
         return d;
     }
@@ -226,10 +224,8 @@ public class AdminPaymentController {
                                          @RequestBody CancelBody b) {
         long id = cancelId(cancelNo);
         memo(b.memo());
-        ManualResult r = refunds.confirmCompleted(id, p.adminUserId(), b.pgCancelTransactionNo(), b.seenStatusCd());
-        Map<String, Object> ref = cancelRef("완료 확정", b, r);
-        ref.put("pgCancelTransactionNo", b.pgCancelTransactionNo());
-        log(p, req, "PAY_PAYMENT_REFUND", id, ref);
+        ManualResult r = refunds.confirmCompleted(id, p.adminUserId(), b.seenStatusCd());
+        log(p, req, "PAY_PAYMENT_REFUND", id, cancelRef("완료 확정", b, r));
         return r;
     }
 

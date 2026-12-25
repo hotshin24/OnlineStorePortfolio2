@@ -31,6 +31,12 @@
         </choose>
     </select>
 
+    <!-- 결과를 오래 모르는 결제와 취소 (대기-59 A). 결제는 결과 불명이 된 시각, 취소는 요청한 시각 기준 -->
+    <select id="unknownCounts" resultType="map">
+        SELECT (SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_STATUS_CD = 'UNKNOWN' AND UNKNOWN_OCCURRED_AT &lt; #{before}) AS PAYMENTS,
+               (SELECT COUNT(*) FROM PAY_PAYMENT_REFUND WHERE PAYMENT_REFUND_PROCESS_STATUS_CD = 'UNKNOWN' AND REQUESTED_AT &lt; #{before}) AS CANCELS
+    </select>
+
     <select id="refundDueCounts" resultType="map">
         SELECT COALESCE(SUM(REFUND_DUE_DT &lt; #{today}), 0) AS OVERDUE, COALESCE(SUM(REFUND_DUE_DT = #{today}), 0) AS TODAY,
                COALESCE(SUM(REFUND_DUE_DT &gt; #{today}), 0) AS SOON

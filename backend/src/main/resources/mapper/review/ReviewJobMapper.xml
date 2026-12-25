@@ -95,7 +95,7 @@
     <update id="excludeHelpful">
         UPDATE PRM_REVIEW_HELPFUL
            SET EXCLUSION_REASON_CD = #{reason}, EXCLUDED_AT = #{now}, EXCLUSION_BATCH_RUN_ID = #{runId}, COUNT_APPLIED_AT = NULL
-         WHERE REVIEW_ID = #{reviewId} AND EXCLUSION_REASON_CD IS NULL
+         WHERE REVIEW_ID = #{reviewId} AND HELPFUL_YN = 'Y' AND EXCLUSION_REASON_CD IS NULL
            AND MEMBER_ID IN <foreach collection="memberIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </update>
 
@@ -161,7 +161,7 @@
 
     <update id="purgeContent">
         UPDATE PRM_REVIEW
-           SET REVIEW_BODY_CN = NULL, DETAIL_RATING_JSON = NULL, CONTENT_PURGED_AT = #{now}, ROW_VER = ROW_VER + 1
+           SET REVIEW_BODY_CN = NULL, DETAIL_RATING_JSON = NULL, SELLER_REPLY_CN = NULL, SELLER_REPLIED_BY_ADMIN_USER_ID = NULL, SELLER_REPLIED_AT = NULL, SELLER_REPLY_UPDATED_AT = NULL, CONTENT_PURGED_AT = #{now}, ROW_VER = ROW_VER + 1
          WHERE REVIEW_ID = #{reviewId} AND REVIEW_STATUS_CD = 'DELETED_BY_WRITER' AND CONTENT_PURGED_AT IS NULL AND CONTENT_PURGE_DUE_AT &lt;= #{now}
     </update>
 
