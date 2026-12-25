@@ -11,6 +11,7 @@ import com.shop.member.mapper.GuardianConsentMapper.Minor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
@@ -56,9 +57,10 @@ public class GuardianConsentService {
      * @param required       만 19세 미만이라 동의가 있어야 주문할 수 있음
      * @param adulthoodDt    만 19세가 되는 날
      * @param monthlyLimitAmt 대리인이 정한 월 구매 한도. 비었으면 한도 없음
+     * @param open           동의를 받고 있는지. 아니면 화면은 동의 단추를 보이지 않는다
      */
     public record View(boolean required, boolean active, LocalDate adulthoodDt, String guardianNm, String relationCd, Long monthlyLimitAmt,
-                       LocalDateTime consentedAt, LocalDateTime endedAt, String endReasonCd, String noticeVer) {}
+                       LocalDateTime consentedAt, LocalDateTime endedAt, String endReasonCd, String noticeVer, boolean open) {}
 
     public record Revoked(int expiredOrderCnt, int waitingResultOrderCnt) {}
 
@@ -69,8 +71,15 @@ public class GuardianConsentService {
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public GuardianConsentService(GuardianConsentMapper mapper, IdentityVerificationService identity, MemberPolicy props,
+    /**
+     * 동의를 받을지 (C-339 A의 조건). 지금은 "본인인증한 만 19세 이상"까지만 확인하고, 그 사람이 실제 법정대리인인지는 확인하지 않는다.
+     * 자격을 확인하는 방법이 정해지고 구현될 때까지 꺼 둔다. 꺼져 있으면 새 동의를 받지 않고, 있던 동의로도 주문과 결제를 허락하지 않는다. 거두기는 언제나 된다.
+     */
+    private final boolean open;
+
+    public GuardianConsentService(@Value("${shop.member.guardian-consent.open:false}") boolean open, GuardianConsentMapper mapper, IdentityVerificationService identity, MemberPolicy props,
                                   ObjectProvider<GuardianRevocationListener> listeners, PlatformTransactionManager tm, Clock clock) {
+        this.open = open;
         this.mapper = mapper;
         this.identity = identity;
         this.props = props;
@@ -101,20 +110,20 @@ public class GuardianConsentService {
         return new View(required, c != null && c.consentEndedAt == null, birth == null ? null : adulthood(birth),
                 c == null || c.legalGuardianNm == null ? null : MemberQueryService.maskName(c.legalGuardianNm), c == null ? null : c.legalGuardianRelationCd,
                 c == null ? null : c.monthlyPurchaseLimitAmt, c == null ? null : c.consentedAt, c == null ? null : c.consentEndedAt,
-                c == null ? null : c.consentEndReasonCd, noticeVersion());
+                c == null ? null : c.consentEndReasonCd, noticeVersion(), open);
     }
 
     /** 유효한 동의. 주문 생성과 결제 승인이 읽는다. 없으면 null */
     @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
     public GuardianConsentRow active(long memberId) {
-        return mapper.findActive(memberId);
+        return open ? mapper.findActive(memberId) : null;
     }
 
     /** 결제 승인 직전 확인: 성년이거나 유효한 동의가 있는가 */
     @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
     public boolean purchasable(long memberId, LocalDate today) {
         LocalDate birth = mapper.findBirthDt(memberId);
-        return birth != null && (!minor(birth, today) || mapper.findActive(memberId) != null);
+        return birth != null && (!minor(birth, today) || (open && mapper.findActive(memberId) != null));
     }
 
     /** 동의 또는 한도를 바꾼 재동의 */
@@ -122,6 +131,7 @@ public class GuardianConsentService {
     public View consent(long memberId, IdentityTicket ticket, String relationCd, Long monthlyLimitAmt, boolean noticeConfirmed, String requestIp) {
         if (!noticeConfirmed) throw new BusinessException(ErrorCode.INVALID_REQUEST, "법정대리인 동의 안내문을 확인해야 합니다.");
         if (relationCd == null || !RELATIONS.contains(relationCd)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "법정대리인 관계를 고르세요.");
+        if (!open) throw new BusinessException(ErrorCode.GUARDIAN_CONSENT_CLOSED, "지금은 법정대리인 동의를 받지 않습니다.");
         if (monthlyLimitAmt != null && monthlyLimitAmt <= 0) throw new BusinessException(ErrorCode.INVALID_REQUEST, "월 구매 한도는 1원 이상이어야 합니다.");
         LocalDateTime now = now();
         Minor m = mapper.lockMember(memberId);

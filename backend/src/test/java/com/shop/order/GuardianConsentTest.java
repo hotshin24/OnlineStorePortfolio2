@@ -53,7 +53,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
  * 만 19세 미만 회원의 법정대리인 동의 (C-84~C-96, C-321 A)와 월 구매 한도, 그리고 철회와 결제 승인이 동시에 올 때 (사용자 조건 11:11).
  * 실제 MySQL에서 돈다. 회원 2(2010-05-02생)를 쓰고, 테스트 데이터의 동의 1은 먼저 끝내 둔다. 문자와 신분증은 쓰지 않는다: 본인인증은 가짜 업체다.
  */
-@SpringBootTest
+@SpringBootTest(properties = "shop.member.guardian-consent.open=true")   // 운영 기본은 꺼짐. 꺼진 때는 GuardianConsentClosedTest
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, GuardianConsentTest.FixedClock.class})
 class GuardianConsentTest {

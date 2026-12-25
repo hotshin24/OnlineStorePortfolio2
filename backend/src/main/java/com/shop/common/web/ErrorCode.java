@@ -80,6 +80,7 @@ public enum ErrorCode {
     MINOR_NOTICE_REQUIRED(HttpStatus.BAD_REQUEST),        // 미성년 주문인데 취소권 고지를 확인하지 않음 (C-83)
     GUARDIAN_NOT_ELIGIBLE(HttpStatus.CONFLICT),           // 대리인이 만 19세 미만이거나 회원 본인 (C-94)
     GUARDIAN_MISMATCH(HttpStatus.CONFLICT),               // 동의한 대리인과 다른 사람
+    GUARDIAN_CONSENT_CLOSED(HttpStatus.FORBIDDEN),        // 대리인 자격을 확인하는 방법이 정해질 때까지 동의를 받지 않음 (C-339 A)
     GUARDIAN_CONSENT_NOT_FOUND(HttpStatus.CONFLICT),      // 거둘 동의가 없음
     ORDER_LOOKUP_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS), // 로그인 없는 주문 조회를 여러 번 틀림 (구현 IM-954 A)
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 없는 주문번호이거나 다른 회원의 주문

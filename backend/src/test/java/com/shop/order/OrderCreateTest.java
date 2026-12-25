@@ -306,7 +306,7 @@ class OrderCreateTest {
     @Test
     @DisplayName("주문 못 하는 경우: 미성년, 탈퇴 유예, 예약 판매, 단종 SKU, 품절, 1일 한도, 같은 SKU 두 줄")
     void rejected() throws Exception {
-        assertThat((String) read(order(2, newKey(), req(69_000, 6, 1)), "$.code")).isEqualTo("MINOR_NOTICE_REQUIRED");   // 동의는 있으나 취소권 안내를 확인하지 않음. 동의가 없는 경우는 GuardianConsentTest
+        assertThat((String) read(order(2, newKey(), req(69_000, 6, 1)), "$.code")).isEqualTo("MINOR_ORDER_NOT_ALLOWED");   // 동의를 받지 않는 기본 상태. 켠 때는 GuardianConsentTest
         // 탈퇴 유예 회원은 회원 API 필터가 먼저 막는다 (구현 IM-240 A). 필터를 지나도 주문 서비스가 회원 행을 잠그고 정상 회원만 받는다 (IM-44)
         assertThat((String) read(order(4, newKey(), req(69_000, 6, 1)), "$.code")).isEqualTo("MEMBER_WITHDRAWAL_PENDING");
         assertThat((String) read(order(3, newKey(), req(129_000, 4, 1)), "$.code")).isEqualTo("PREORDER_NOT_SUPPORTED");
