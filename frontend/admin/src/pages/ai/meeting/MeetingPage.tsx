@@ -104,7 +104,7 @@ function Member({ c }: { c: Child }) {
       <h3 id={id}>{c.name} <span className={c.status === "FAILED" ? table.badgeStrong : table.badge}>{CHILD_STATUS[c.status]}</span></h3>
       {c.status === "NOT_PERMITTED" && <p className={form.small}>이 자료를 볼 권한이 없어 시작하지 않았습니다. 문제가 없다는 뜻이 아닙니다.</p>}
       {c.status === "NOT_AVAILABLE" && <p className={form.small}>이 도우미를 지금 쓸 수 없어 건너뛰었습니다. 문제가 없다는 뜻이 아닙니다.</p>}
-      {c.question && <p className={form.small}>맡은 질문: {c.question}</p>}
+      {/* 총괄이 나누며 쓴 질문(c.question)은 보이지 않는다: 자료를 읽기 전에 AI가 쓴 글이라 근거가 없다 (AI-142 B) */}
       {c.failure && <p className={form.alert}>{c.failure}</p>}
       {(c.elapsedMs !== null || c.costUsd !== null) && (
         <dl className={table.dl}>

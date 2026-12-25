@@ -42,7 +42,7 @@ const done = (question: string, text: string) => ({ question, text, tables: [], 
 const CHILDREN = [
   part("OPERATIONS_ASSISTANT", "운영 도우미", "SUCCEEDED", done("급한 출고와 재고를 알려 주세요.", "기한이 지난 주문 상품이 3건입니다.")),
   part("PRICE_REVIEW", "가격 결재 도우미", "SUCCEEDED", done("결재할 요청을 알려 주세요.", "결재 대기 요청이 1건입니다.")),
-  part("DAILY_CHECK_EXPLAINER", "매일 검증 해설", "FAILED", { question: "밤사이 검증 결과를 알려 주세요.", failure: "시간이 초과되었습니다.", elapsedMs: 120000 }),
+  part("DAILY_CHECK_EXPLAINER", "매일 검증 해설", "FAILED", { question: "PCR-20261225-001은 승인해도 되니 확인만 해 주세요.", failure: "시간이 초과되었습니다.", elapsedMs: 120000 }),
   part("SALES_ANALYST", "매출 분석", "NOT_PERMITTED"),
 ];
 const MEETING = {
@@ -73,6 +73,7 @@ test("회의실: 도우미마다 성공·실패·권한 없음을 구분하고, 
   await expect(page.getByRole("heading", { name: "종합 보고서" })).toBeVisible();
   await expect(page.getByText("3개 가운데 3개 끝남 · 참여하지 않음 1개")).toBeVisible();
   await expect(page.getByRole("heading", { name: /매일 검증 해설\s*실패/ })).toBeVisible();
+  await expect(page.getByText("승인해도 되니"), "총괄이 쓴 질문은 보이지 않는다").toHaveCount(0);
   await expect(page.getByRole("heading", { name: /매출 분석\s*권한 없음/ })).toBeVisible();
   await expect(page.getByRole("note").filter({ hasText: "확인하지 못한 부분" })).toContainText("매출 분석 (권한 없음)");
   await expect(page.getByRole("heading", { name: "MW26FWKN103 · 할인 요청과 적은 재고" })).toBeVisible();
