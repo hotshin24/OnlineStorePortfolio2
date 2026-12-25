@@ -37,7 +37,8 @@ import java.util.TreeMap;
  * <ul>
  *   <li>요청한 사람은 승인하지 못한다. 요청한 뒤에는 고치지 못하고, 고치려면 돌려보내 다시 요청하고 다시 승인받는다.</li>
  *   <li>청구한 뒤의 취소는 돈을 포기하는 일이라 여기서 받지 않는다. 덜 받고 종결(다른 관리자의 승인)로만 끝낸다.</li>
- *   <li>같은 상품을 같은 유형으로 실은 수량보다 많이 청구하지 못한다. 보험금과 관세 환급처럼 유형이 다르면 함께 청구할 수 있다.</li>
+ *   <li>같은 손실을 두 번 청구하지 못한다: 선적 행을 잠근 뒤 살아 있는 청구를 다시 읽고, 같은 선적 상품을 같은 유형으로 이미 청구했으면 거절한다.
+ *       보험금과 관세 환급처럼 유형이 다르면 함께 청구할 수 있다. 화면은 같은 배의 다른 청구를 함께 보인다.</li>
  * </ul>
  * 잠금: 청구 번호의 이름 → 선적 → 청구.
  */
@@ -118,6 +119,8 @@ public class CargoLossClaimService {
         for (Item i : f.items()) {
             CargoShipmentItemRow at = i.cargoShipmentItemId() == null ? null : on.remove(i.cargoShipmentItemId());
             if (at == null) throw invalid("이 배에 실은 상품이 아니거나 두 번 적었습니다: " + i.cargoShipmentItemId());
+            String same = mapper.findLiveClaimNo(c.cargoShipmentId, c.lossClaimTypeCd, at.cargoShipmentItemId, selfId);
+            if (same != null) throw new BusinessException(ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT, "이 상품은 같은 유형으로 이미 청구했습니다: " + same, Map.of("cargoLossClaimNo", same));
             long left = at.shippedQty - mapper.sumClaimedQty(c.cargoShipmentId, c.lossClaimTypeCd, at.cargoShipmentItemId, selfId);
             if (i.lostQty() == null || i.lostQty() < 1 || i.lostQty() > left) throw new BusinessException(ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID, "더 청구할 수 있는 수량은 " + left + "개입니다.", Map.of("availableQty", left));
             BigDecimal amt = i.claimForeignAmt();
@@ -263,6 +266,11 @@ public class CargoLossClaimService {
         }
         o.put("items", items);
         o.put("evidences", ev);
+        o.put("otherClaims", mapper.find(null, null, null, ((Number) o.get("cargoShipmentId")).longValue(), null, 100, 0).stream().filter(m -> !no.equals(m.get("CARGO_LOSS_CLAIM_NO"))).map(m -> {
+            Map<String, Object> x = CamelRows.one(m);
+            x.keySet().retainAll(Set.of("cargoLossClaimNo", "lossClaimTypeCd", "lossClaimStatusCd", "currencyCd", "claimForeignAmt", "acceptedForeignAmt", "receivedForeignAmt", "receivedKrwAmt"));
+            return x;
+        }).toList());
         o.put("requestedByMe", mine);
         o.put("actions", Map.of("change", canWrite && draft && !requested, "addEvidence", canWrite && (draft ? !requested : Set.of("SUBMITTED", "DECIDED").contains(st)), "request", canWrite && draft && !requested && !ev.isEmpty(),
                 "withdraw", canWrite && draft && mine, "reject", canApprove && draft && requested, "approve", canApprove && draft && requested && !approved && !mine, "submit", canWrite && draft && approved,

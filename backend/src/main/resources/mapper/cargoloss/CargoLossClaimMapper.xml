@@ -18,6 +18,10 @@
         SELECT COALESCE(SUM(j.Q), 0) FROM SCM_CARGO_LOSS_CLAIM c JOIN JSON_TABLE(c.LOSS_ITEM_JSON, '$[*]' COLUMNS (IT BIGINT PATH '$.cargoShipmentItemId', Q INT PATH '$.lostQty')) j
          WHERE c.CARGO_SHIPMENT_ID = #{shipmentId} AND c.LOSS_CLAIM_TYPE_CD = #{typeCd} AND c.LOSS_CLAIM_STATUS_CD &lt;&gt; 'CANCELED' AND j.IT = #{itemId} AND c.CARGO_LOSS_CLAIM_ID &lt;&gt; #{exceptId}
     </select>
+    <select id="findLiveClaimNo" resultType="string">
+        SELECT MIN(c.CARGO_LOSS_CLAIM_NO) FROM SCM_CARGO_LOSS_CLAIM c JOIN JSON_TABLE(c.LOSS_ITEM_JSON, '$[*]' COLUMNS (IT BIGINT PATH '$.cargoShipmentItemId')) j
+         WHERE c.CARGO_SHIPMENT_ID = #{shipmentId} AND c.LOSS_CLAIM_TYPE_CD = #{typeCd} AND c.LOSS_CLAIM_STATUS_CD NOT IN ('CANCELED', 'CLOSED_SHORT') AND j.IT = #{itemId} AND c.CARGO_LOSS_CLAIM_ID &lt;&gt; #{exceptId}
+    </select>
     <select id="canBeResponsible" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = #{adminUserId} AND u.ADMIN_USER_STATUS_CD = 'ACTIVE')
     </select>

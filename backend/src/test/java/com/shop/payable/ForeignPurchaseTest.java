@@ -308,8 +308,8 @@ class ForeignPurchaseTest extends PayableTestSupport {
         String no = as(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 3, "37.5")));
         assertThat(no).matches("LC2612-\\d{4}");
         assertThat(claim(no)).isEqualTo("DRAFT 37.5000 1400.000000 52500");
-        code(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 58, "10")), ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID);   // 57벌까지 남음
-        as(CLERK, () -> claims.create(loss(s, "CARRIER_COMPENSATION", s[2], 60, "10")));   // 유형이 다르면 따로 센다
+        code(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 5, "10")), ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);   // 같은 상품을 같은 유형으로 두 번
+        as(CLERK, () -> claims.create(loss(s, "CARRIER_COMPENSATION", s[2], 60, "10")));   // 유형이 다르면 함께 청구할 수 있다
 
         code(CLERK, () -> { claims.request(CLERK, no, cv(no)); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);   // 증빙 없음
         as(CLERK, () -> claims.addEvidence(CLERK, no, cv(no), "LOSS_REPORT", PDF));
@@ -333,16 +333,17 @@ class ForeignPurchaseTest extends PayableTestSupport {
                 .as("앞의 답과 누가 무엇을 했는지가 남는다").containsExactly("-", "승인 요청 (관리자 21)", "반려 (관리자 22): 금액을 다시 보세요", "승인 요청 (관리자 21)", "승인 (관리자 22)", "-", "-", "앞의 답 30 (2026-12-06)");
         Map<String, Object> d = claims.detail(no, OTHER, true, true);
         assertThat(d).containsEntry("requestedByMe", false).doesNotContainKeys("lossItemJson", "evidenceJson", "requestedByAdminUserId");
+        assertThat((List<?>) d.get("otherClaims")).hasSize(1);
         assertThat(claims.evidenceFile(no, 1)).isEqualTo(PDF);
         assertThat(((List<?>) claims.list("DRAFT", null, s[0], 60, 1, 50).get("items"))).hasSize(1);
     }
 
     @Test
-    @DisplayName("운송 손실 청구의 동시 처리: 60벌 가운데 40벌씩 두 사람이 함께 청구하면 하나만 되고, 취소하면 다시 청구할 수 있다. 두 사람이 함께 승인해도 한 번이다")
+    @DisplayName("운송 손실 청구의 동시 처리: 같은 손실을 두 사람이 함께 청구하면 하나만 되고, 취소하면 다시 청구할 수 있다. 두 사람이 함께 승인해도 한 번이다")
     void cargoLossClaimTogether() throws Exception {
         long[] s = shipped(overseas("FOB"), "FOB", 60);
         long insurer = vendor("CARGO_INSURER");
-        assertThat(both(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 40, "500")), OTHER, () -> claims.create(loss(s, "INSURANCE", insurer, 40, "500")))).containsOnlyOnce(ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID);
+        assertThat(both(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 40, "500")), OTHER, () -> claims.create(loss(s, "INSURANCE", insurer, 40, "500")))).containsOnlyOnce(ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);
         String first = jdbc.queryForObject("SELECT MAX(CARGO_LOSS_CLAIM_NO) FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_SHIPMENT_ID = ?", String.class, s[0]);
         as(CLERK, () -> { claims.cancel(first, cv(first), "다시 씀"); return null; });
         String no = as(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 40, "500")));
