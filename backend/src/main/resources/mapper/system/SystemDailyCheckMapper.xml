@@ -160,8 +160,8 @@
         SELECT CONCAT(t.SALES_DT, ':', t.SKU_ID) FROM tmp_prd_sales t
           LEFT JOIN PRD_SKU_SALES_DAILY_STAT s ON s.SALES_DT = t.SALES_DT AND s.SKU_ID = t.SKU_ID
          WHERE s.SALES_DT IS NULL
-            OR (s.STYLE_ID, s.STYLE_COLOR_ID, s.ORDER_QTY, s.ORDER_AMT, s.CANCELED_QTY, s.CANCELED_AMT)
-            &lt;&gt; (t.STYLE_ID, t.STYLE_COLOR_ID, t.ORDER_QTY, t.ORDER_AMT, t.CANCELED_QTY, t.CANCELED_AMT)
+            OR (s.STYLE_ID, s.STYLE_COLOR_ID, s.ORDER_QTY, s.ORDER_AMT, s.CANCELED_QTY, s.CANCELED_AMT, s.RETURNED_QTY, s.RETURNED_AMT)
+            &lt;&gt; (t.STYLE_ID, t.STYLE_COLOR_ID, t.ORDER_QTY, t.ORDER_AMT, t.CANCELED_QTY, t.CANCELED_AMT, t.RETURNED_QTY, t.RETURNED_AMT)
          ORDER BY t.SALES_DT, t.SKU_ID LIMIT #{max}
     </select>
 
@@ -169,6 +169,22 @@
         SELECT CONCAT(s.SALES_DT, ':', s.SKU_ID) FROM PRD_SKU_SALES_DAILY_STAT s
           LEFT JOIN tmp_prd_sales t ON t.SALES_DT = s.SALES_DT AND t.SKU_ID = s.SKU_ID
          WHERE s.SALES_DT BETWEEN #{from} AND #{to} AND t.SKU_ID IS NULL ORDER BY s.SALES_DT, s.SKU_ID LIMIT #{max}
+    </select>
+
+    <!-- 날짜별 합계: 상품 판매 집계의 ORDER_AMT = 매출 집계의 PRODUCT_SALES_AMT (STB-57).
+         둘 다 결제 완료 일자, 테스트 계정 제외, 할인과 취소를 빼기 전 금액이다. 한쪽에 행이 없는 날은 0으로 견준다. 두 집계가 함께 있는 첫날부터 본다 -->
+    <select id="findAggregatedUntil" resultType="java.time.LocalDate">
+        SELECT CASE WHEN COUNT(*) = 2 THEN MIN(x.D) END
+          FROM (SELECT j.JOB_CD, MAX(r.BASE_DT) AS D FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID
+                 WHERE j.JOB_CD IN (#{salesJob}, #{productJob}) AND r.BATCH_RUN_STATUS_CD = 'SUCCEEDED' AND r.BASE_DT IS NOT NULL GROUP BY j.JOB_CD) x
+    </select>
+
+    <select id="findProductSumDiffs" resultType="string">
+        WITH f AS (SELECT GREATEST((SELECT MIN(SALES_DT) FROM PRD_SKU_SALES_DAILY_STAT), (SELECT MIN(SALES_DT) FROM SYS_STAT_DAILY_SALES)) AS D),
+             p AS (SELECT SALES_DT, SUM(ORDER_AMT) AS A FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT &gt;= (SELECT D FROM f) AND SALES_DT &lt;= #{to} GROUP BY SALES_DT),
+             s AS (SELECT SALES_DT, SUM(PRODUCT_SALES_AMT) AS A FROM SYS_STAT_DAILY_SALES WHERE SALES_DT &gt;= (SELECT D FROM f) AND SALES_DT &lt;= #{to} GROUP BY SALES_DT)
+        SELECT CAST(u.SALES_DT AS CHAR) FROM (SELECT SALES_DT, A AS PA, 0 AS SA FROM p UNION ALL SELECT SALES_DT, 0, A FROM s) u
+         GROUP BY u.SALES_DT HAVING SUM(u.PA) &lt;&gt; SUM(u.SA) ORDER BY u.SALES_DT LIMIT #{max}
     </select>
 
     <select id="findGradeSumDiffs" resultType="string">

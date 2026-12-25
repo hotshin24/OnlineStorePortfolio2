@@ -6,7 +6,7 @@ import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { can, useMe } from "../../lib/session";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
-import { carrierCancelOpen, fetchShipment, foundLeft, itemName, toPack, type CancelResult, type ShipmentUnmasked } from "../../lib/shipments";
+import { carrierCancelOpen, fetchShipment, foundLeft, itemName, shortageLeft, toPack, type CancelResult, type ShipmentUnmasked } from "../../lib/shipments";
 import { RETURNABLE, type Row } from "../../lib/orders";
 import { date, dateTime, num, phone, shortDateTime } from "../../lib/format";
 import {
@@ -18,6 +18,7 @@ import {
   PickShortageDialog, ReissueDialog, ReleaseDialog, ReshipDialog, RevertDialog, ShipmentUnmaskDialog, ShortageDialog, WorkCancelDialog,
   FoundItemDialog, ManualCheckDialog, DispatchVoidDialog, ShippedAtDialog,
 } from "./ShipmentDialogs";
+import { MissingRefundDialog } from "./MissingRefundDialog";
 import { ReturnDialog } from "../orders/ReturnDialog";
 import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
@@ -32,7 +33,7 @@ type Open =
   | { k: "box" | "dispatch" | "cancelRequest" | "cancelConfirm" | "cancelWithdraw"; shipment: Row }
   | { k: "pack" | "revert" | "reissue"; waybill: Row }
   | { k: "deliver"; waybill: Row; shippedAt: unknown }
-  | { k: "shortage" | "reship"; waybill: Row; lines: Row[] }
+  | { k: "shortage" | "reship" | "missingRefund"; waybill: Row; lines: Row[] }
   | { k: "pick"; item: Row }
   | { k: "checkShipment"; shipment: Row }
   | { k: "void" | "shippedAt"; shipment: Row }
@@ -41,7 +42,7 @@ type Open =
   | { k: "return"; orderItemId: number }
   | null;
 
-/** 피킹 결품을 받는 요청 상태. 1차는 주문 출고 요청만 (IM-81 A, 재발송 줄은 서버가 409) */
+/** 피킹 결품을 받는 요청 상태. 주문 출고와 출고 누락 재발송만 (IM-81 A, STB-78, 그 밖은 서버가 409) */
 const PICKABLE = ["READY", "WAREHOUSE_WORKING", "PARTIALLY_SHIPPED"];
 
 /** 반품할 수 있는 남은 수량: 주문 − 취소 − 이미 반품 (주문 상품 기준, 분할 출고여도 주문 상품 전체, IM-728 A) */
@@ -340,7 +341,7 @@ export function ShipmentDetailPage() {
                   <td className={table.num}>{num(i.CANCELED_QTY)}</td>
                   <td className={table.num}>{num(i.REMAINING_SHIP_QTY)}</td>
                   <td>
-                    {canWrite && r.SHIPMENT_REQUEST_REASON_CD === "ORDER" && PICKABLE.includes(status) && Number(i.REMAINING_SHIP_QTY ?? 0) > 0 && (
+                    {canWrite && ["ORDER", "MISSING_ITEM_RESHIPMENT"].includes(String(r.SHIPMENT_REQUEST_REASON_CD)) && PICKABLE.includes(status) && Number(i.REMAINING_SHIP_QTY ?? 0) > 0 && (
                       <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "pick", item: i })}>
                         피킹 결품
                       </button>
@@ -449,6 +450,7 @@ export function ShipmentDetailPage() {
                                 {itemName(itemById.get(Number(l.SHIPMENT_REQUEST_ITEM_ID)))} · {num(l.PACKED_QTY)} · {num(l.CONFIRMED_SHORTAGE_QTY)}
                                 {l.SHORTAGE_CAUSE_CD && Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) > 0 ? ` (${label(SHORTAGE_CAUSE, l.SHORTAGE_CAUSE_CD)})` : ""} · {num(l.SHORTAGE_RESHIPMENT_REQUEST_QTY)} ·{" "}
                                 {num(l.NET_DELIVERED_QTY)}
+                                {Number(l.CANCELED_INSTEAD_OF_RESHIPMENT_QTY ?? 0) > 0 && <span className={styles.muted}> (환불 {num(l.CANCELED_INSTEAD_OF_RESHIPMENT_QTY)})</span>}
                                 {Number(l.SHIPMENT_REVERSED_QTY ?? 0) > 0 && <span className={styles.muted}> (찾아서 되돌림 {num(l.SHIPMENT_REVERSED_QTY)})</span>}
                                 {canWrite && foundLeft(l) > 0 && (
                                   <> <button type="button" className={form.textLink} onClick={() => setOpen({ k: "found", waybill: w, line: l })}>찾은 상품 되돌리기</button></>
@@ -482,6 +484,11 @@ export function ShipmentDetailPage() {
                                     {!nonOrder && (
                                       <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "reship", waybill: w, lines })}>
                                         출고 누락 재발송
+                                      </button>
+                                    )}
+                                    {!nonOrder && lines.some((l) => shortageLeft(l) > 0) && (
+                                      <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "missingRefund", waybill: w, lines })}>
+                                        못 받은 수량 환불
                                       </button>
                                     )}
                                     <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "revert", waybill: w })}>
@@ -550,7 +557,7 @@ export function ShipmentDetailPage() {
       {open?.k === "box" && <BoxDialog shipment={open.shipment} items={data.items} onClose={close} />}
       {open?.k === "pack" && <PackDialog waybill={open.waybill} onClose={close} />}
       {open?.k === "dispatch" && <DispatchDialog shipment={open.shipment} waybillCnt={pendingWaybills.length} onClose={close} />}
-      {open?.k === "pick" && <PickShortageDialog item={open.item} onClose={close} />}
+      {open?.k === "pick" && <PickShortageDialog item={open.item} reship={r.SHIPMENT_REQUEST_REASON_CD === "MISSING_ITEM_RESHIPMENT"} onClose={close} />}
       {returning && (
         <ReturnDialog
           target={{
@@ -565,6 +572,7 @@ export function ShipmentDetailPage() {
       {open?.k === "deliver" && <DeliverDialog waybill={open.waybill} shippedAt={open.shippedAt} onClose={close} />}
       {open?.k === "revert" && <RevertDialog waybill={open.waybill} onClose={close} />}
       {open?.k === "shortage" && <ShortageDialog waybill={open.waybill} lines={open.lines} items={data.items} onClose={close} />}
+      {open?.k === "missingRefund" && <MissingRefundDialog waybill={open.waybill} lines={open.lines} items={data.items} onClose={close} />}
       {open?.k === "reship" && <ReshipDialog waybill={open.waybill} lines={open.lines} items={data.items} onClose={close} />}
       {open?.k === "nonOrderCancel" && <NonOrderCancelDialog request={r} onClose={close} />}
       {open?.k === "delay" && <DelayNoticeDialog request={r} onClose={close} />}

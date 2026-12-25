@@ -4,6 +4,7 @@ import com.shop.common.security.JwtService;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
+import com.shop.member.service.AuthTokens;
 import com.shop.member.service.JoinTicketCodec;
 import com.shop.member.service.MemberAccountService;
 import com.shop.member.service.MemberAccountService.EmailChangeResult;
@@ -38,8 +39,10 @@ public class MeAccountController {
     private final JoinTicketCodec codec;
 
     private final com.shop.member.social.SocialLoginService social;
+    private final com.shop.member.MemberPolicy policy;
 
-    public MeAccountController(MemberAccountService service, JoinTicketCodec codec, com.shop.member.social.SocialLoginService social) {
+    public MeAccountController(MemberAccountService service, JoinTicketCodec codec, com.shop.member.social.SocialLoginService social, com.shop.member.MemberPolicy policy) {
+        this.policy = policy;
         this.service = service;
         this.codec = codec;
         this.social = social;
@@ -95,11 +98,12 @@ public class MeAccountController {
         return ResponseEntity.noContent().build();
     }
 
+    /** 모든 기기에서 로그아웃되고, 이 기기는 답에 든 새 토큰(웹은 쿠키도)으로 이어 쓴다. 전에 받은 토큰은 이 기기 것도 바로 막힌다 */
     @PostMapping("/password")
-    public ResponseEntity<Void> changePassword(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @AuthenticationPrincipal Jwt jwt,
-                                               @Valid @RequestBody PasswordRequest body) {
-        service.changePassword(memberId(jwt), deviceId(jwt), body.currentPassword(), body.newPassword());
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<MemberAuthController.TokenResponse> changePassword(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @AuthenticationPrincipal Jwt jwt,
+                                               @Valid @RequestBody PasswordRequest body, HttpServletRequest req) {
+        AuthTokens t = service.changePassword(memberId(jwt), deviceId(jwt), jwt.getClaimAsString(JwtService.SESSION), body.currentPassword(), body.newPassword(), req.getRemoteAddr());
+        return t == null ? ResponseEntity.noContent().build() : MemberAuthController.tokens(t, channel == SalesChannel.APP, policy);
     }
 
     @PostMapping("/password/notice-later")

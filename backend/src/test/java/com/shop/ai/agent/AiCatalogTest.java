@@ -29,7 +29,7 @@ class AiCatalogTest {
     void ruleGuide() {
         Map<String, BatchTools.Guide> guides = AiCatalog.guides();
         Set<String> rules = new HashSet<>(Set.of("INTERNAL_RECONCILIATION_COMMITMENT", "INTERNAL_RECONCILIATION_INBOUND_PLAN", "INTERNAL_RECONCILIATION_TRANSFER", "FIELD_DISCOVERY", "OVERDUE_INBOUND_PLAN"));
-        Stream.of(OrderDailyCheckService.RULES, PaymentDailyCheckService.RULES, DeliveryDailyCheckService.RULES, InventoryReconService.RULES, MemberWithdrawalBatchService.CHECK_RULES,
+        Stream.of(OrderDailyCheckService.RULES, OrderDailyCheckService.COMPUTED_RULES, PaymentDailyCheckService.RULES, DeliveryDailyCheckService.RULES, InventoryReconService.RULES, MemberWithdrawalBatchService.CHECK_RULES,
                 ProductDisplayBatchService.RULES, CodeDailyCheckService.RULES, SystemDailyCheckService.RULES).forEach(rules::addAll);
         Stream.of(SumChecks.INVENTORY, SumChecks.PAYMENT, SumChecks.ORDER).flatMap(List::stream).map(SumChecks.Rule::code).forEach(rules::add);
         assertThat(guides.keySet()).containsExactlyInAnyOrderElementsOf(rules);
@@ -47,8 +47,14 @@ class AiCatalogTest {
         assertThat(all.values()).allSatisfy(d -> {
             assertThat(AiCatalog.TOOL_NAMES.keySet()).containsAll(d.tools().stream().map(t -> t.name()).toList());
             if (d.forAdmin()) assertThat(d.startPermissions()).isNotEmpty();
-            else assertThat(d.tools()).allSatisfy(t -> assertThat(t.menu()).isNull());
+            else {
+                assertThat(d.tools()).allSatisfy(t -> assertThat(t.menu()).isNull());
+                assertThat(d.caps().outputTokens()).as("끊긴 호출의 몫이 묶여도 한 번 더 부를 답 몫 (AI-85 B)").isEqualTo(2L * d.caps().requestOutputTokens());
+            }
         });
+        assertThat(all.get("PRODUCT_FINDER").caps().fullCost()).as("한 건 상한 (대기-52 A)").isEqualByComparingTo("0.0064");
+        assertThat(all.get("SIZE_HELPER").caps().fullCost()).isEqualByComparingTo("0.0045");
+        assertThat(all.values()).allSatisfy(d -> assertThat(d.timing().maxRetries()).isEqualTo(1));
         assertThat(all.get("PRODUCT_DRAFT").startPermissions()).containsExactly("PRD_STYLE:WRITE");
         assertThat(all.get("OPERATIONS_ASSISTANT").tools()).extracting(t -> t.name()).contains("sales_stat").hasSize(7);
         assertThat(AiCatalog.step("product_info", false) + AiCatalog.step("?", false)).doesNotContainPattern("[가-힣]");

@@ -94,7 +94,10 @@ public interface MemberAccountMapper {
     // ---- 계정 찾기·재설정·잠금 해제·탈퇴 비밀번호 확인 (구현 IM-369 A~IM-375 A) ----
     int countAliveOnDevice(@Param("memberId") long memberId, @Param("deviceId") long deviceId, @Param("now") java.time.LocalDateTime now);
 
-    GuardState findGuardState(@Param("memberId") long memberId, @Param("deviceId") Long deviceId);
+    /** 이 로그인의 살아 있는 리프레시 토큰 행을 잠근다. 비어 있으면 이미 끊긴 로그인 */
+    java.util.List<Long> lockLiveTokens(@Param("memberId") long memberId, @Param("session") String session);
+
+    GuardState findGuardState(@Param("memberId") long memberId, @Param("deviceId") Long deviceId, @Param("session") String session);
 
     /** 관리자 대신 처리: 회원번호로 회원 ID (IM-882 A) */
     Long findIdByMemberNo(String memberNo);

@@ -12,6 +12,7 @@ import com.shop.order.domain.OrderShipmentOrder;
 import com.shop.order.mapper.OrderMapper;
 import com.shop.payment.domain.RefundRequestRow;
 import com.shop.payment.service.RefundRequestService;
+import com.shop.payment.service.RefundRequestService.WithdrawalQuote;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,7 +50,23 @@ public class ConsumerWithdrawalReturnService {
     private static final DateTimeFormatter MD_HM = DateTimeFormatter.ofPattern("MM-dd HH:mm");
 
     public record ReturnRequest(int qty, int normalQty, int defectiveQty, String receiptChannelCd, LocalDateTime receivedAt,
-                                LocalDate arrivedDt, String memo, long rowVersion) {}
+                                LocalDate arrivedDt, String memo, long rowVersion, Long expectedRefundAmt, String requestKey) {
+        public ReturnRequest(int qty, int normalQty, int defectiveQty, String receiptChannelCd, LocalDateTime receivedAt, LocalDate arrivedDt, String memo, long rowVersion) {
+            this(qty, normalQty, defectiveQty, receiptChannelCd, receivedAt, arrivedDt, memo, rowVersion, null, null);
+        }
+
+        public ReturnRequest(int qty, int normalQty, int defectiveQty, String receiptChannelCd, LocalDateTime receivedAt, LocalDate arrivedDt, String memo, long rowVersion, Long expectedRefundAmt) {
+            this(qty, normalQty, defectiveQty, receiptChannelCd, receivedAt, arrivedDt, memo, rowVersion, expectedRefundAmt, null);
+        }
+    }
+
+    /** 저장하기 전에 보여 줄 값 (IM-980). refundableLeftAmt = 이번 환불 뒤 이 결제에서 더 돌려줄 수 있는 금액 */
+    public record ReturnPreview(String itemNm, String colorNm, String sizeNm, int orderQty, int canceledQty, int previousReturnedQty, int qty, int normalQty, int defectiveQty, int remainAfterQty, long productRefundAmt, long waivedDeliveryFeeDeductedAmt,
+                                long deliveryFeeRefundedAmt, long refundAmt, long paidAmt, long alreadyRefundedAmt, long refundableLeftAmt,
+                                boolean sellerFault, long rowVersion, String requestKey) {}
+
+    private record Plan(long orderId, long skuId, long shipmentId, OrderShipmentOrder order, List<OrderShipmentItem> items, OrderShipmentItem item,
+                        int left, int seq, boolean allSeller, WithdrawalQuote quote) {}
 
     public record ReturnResult(long orderItemId, String orderItemStatusCd, int returnedQty, long rowVersion, int seq,
                                long stockLedgerId, Long refundRequestId, Long refundAmt, long waivedDeliveryFeeDeductedAmt,
@@ -83,9 +100,39 @@ public class ConsumerWithdrawalReturnService {
         return s == null ? null : ((Number) s).longValue();
     }
 
+    public long orderOf(long orderItemId) {
+        Map<String, Object> t = mapper.findWithdrawalTarget(orderItemId);
+        if (t == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
+        return ((Number) t.get("ORDER_ID")).longValue();
+    }
+
+    /** 저장하면 얼마가 환불되는지. 저장할 때와 같은 검사와 계산이고 아무것도 바꾸지 않는다 */
     @Transactional
-    public ReturnResult confirm(long orderItemId, long warehouseId, ReturnRequest in) {
-        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    public ReturnPreview preview(long orderItemId, ReturnRequest in) {
+        Plan p = plan(orderItemId, in, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS));
+        WithdrawalQuote q = p.quote();
+        Map<String, Object> nm = mapper.findItemNames(orderItemId);
+        return new ReturnPreview((String) nm.get("STYLE_NM"), (String) nm.get("COLOR_DISPLAY_NM"), (String) nm.get("SIZE_NM"), p.item().orderQty, p.item().canceledQty, p.item().returnedQty, in.qty(), in.normalQty(), in.defectiveQty(), p.left() - in.qty(), q.productRefundAmt(), q.waivedDeliveryFeeDeductedAmt(),
+                q.deliveryFeeRefundedAmt(), q.refundAmt(), q.paidAmt(), q.alreadyRefundedAmt(), q.paidAmt() - q.alreadyRefundedAmt() - q.refundAmt(), p.allSeller(), p.item().rowVer, withdrawKey(orderItemId, p.seq()));
+    }
+
+    private static String withdrawKey(long orderItemId, int seq) { return "WITHDRAW:" + orderItemId + ":" + seq; }
+
+    /** 저장의 답을 받지 못했을 때 요청 키로 확인한다 (환불 화면 조건 5). 저장이 먼저 잡는 주문 행을 잠가, 저장이 도는 중이면 끝난 다음의 답을 준다 */
+    @Transactional
+    public RefundRequestService.RefundStatus withdrawalRefundStatus(long orderItemId, int seq) {
+        Map<String, Object> t = mapper.findWithdrawalTarget(orderItemId);
+        if (t == null) return new RefundRequestService.RefundStatus("NONE", false, null, null, null);
+        mapper.lockForShipment(((Number) t.get("ORDER_ID")).longValue());
+        return refunds.status(withdrawKey(orderItemId, seq), stock.nextSeq(orderItemId) > seq);
+    }
+
+    /** 고객이 신청했고 아직 도착하지 않은 수량 */
+    @Transactional
+    public int requestedQty(long orderItemId) { return claims.openQty(orderItemId); }
+
+    /** 잠그고 검사하고 금액을 계산한다. 쓰기는 하지 않는다 */
+    private Plan plan(long orderItemId, ReturnRequest in, LocalDateTime now) {
         validate(in, now);
         Map<String, Object> t = mapper.findWithdrawalTarget(orderItemId);
         if (t == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
@@ -115,8 +162,29 @@ public class ConsumerWithdrawalReturnService {
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "반품 수량 " + in.qty() + "이 남은 수량 " + left + "을 넘습니다.", Map.of("availableQty", left));
         boolean finished = in.qty() == left;
         long waived = waivedFee(orderId, items, orderItemId, in.qty(), sellerQty);
-        String newStatus = finished ? "RETURNED" : it.orderItemStatusCd;
         int seq = stock.nextSeq(orderItemId);
+        // 남은 상품이 없고 돌려받은 것이 모두 판매자 잘못이면 처음 낸 배송비도 돌려준다 (결정 대기 34번 A)
+        boolean feeBack = allSeller && finished && items.stream().allMatch(i -> i == it || i.orderQty == i.canceledQty + i.returnedQty)
+                && claims.sellerFaultReturned(orderId) == items.stream().mapToInt(i -> i.returnedQty).sum();
+        return new Plan(orderId, skuId, shipmentId, o, items, it, left, seq, allSeller, refunds.quoteWithdrawal(orderItemId, seq, in.qty(), finished, waived, feeBack));
+    }
+
+    @Transactional
+    public ReturnResult confirm(long orderItemId, long warehouseId, ReturnRequest in) {
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        Plan p = plan(orderItemId, in, now);
+        OrderShipmentOrder o = p.order();
+        List<OrderShipmentItem> items = p.items();
+        OrderShipmentItem it = p.item();
+        int seq = p.seq();
+        WithdrawalQuote q = p.quote();
+        long waived = q.waivedDeliveryFeeDeductedAmt();
+        if (in.requestKey() != null && !in.requestKey().equals(withdrawKey(orderItemId, p.seq())))
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "확인한 뒤 이 상품이 다른 처리에서 바뀌었습니다. 다시 확인하세요.");
+        if (in.expectedRefundAmt() != null && in.expectedRefundAmt() != q.refundAmt())
+            throw new BusinessException(ErrorCode.REFUND_AMOUNT_CHANGED, "환불할 금액이 " + q.refundAmt() + "원으로 바뀌었습니다. 확인하고 다시 저장하세요.", Map.of("refundAmt", q.refundAmt()));
+        boolean finished = in.qty() == p.left();
+        String newStatus = finished ? "RETURNED" : it.orderItemStatusCd;
         String note = "고객 철회 반품 확인 " + seq + "회차 (접수 " + in.receiptChannelCd() + " " + in.receivedAt().format(MD_HM)
                 + ", 창고 도착 " + in.arrivedDt() + ", 수량 " + in.qty() + ")"
                 + (waived > 0 ? " 면제 배송비 " + String.format("%,d", waived) + "원 차감" : "") + (in.memo() == null || in.memo().isBlank() ? "" : " " + in.memo().strip());
@@ -146,18 +214,14 @@ public class ConsumerWithdrawalReturnService {
         // 재고 뒤의 반품 신청 행(CLM_CLAIM)이 회원 FK로 회원 행을 공유 잠금하므로 회원 → 재고 순서로 먼저 잡는다 (구현 IM-971 A와 같은 규칙, STB-43)
         memberLocks.lockSharedBeforeStock(o.memberId);
         // 재고
-        long ledgerId = stock.returnWithdrawal(orderItemId, seq, skuId, warehouseId, shipmentId, in.normalQty(), in.defectiveQty(), cut(note, 167), now);
+        long ledgerId = stock.returnWithdrawal(orderItemId, seq, p.skuId(), warehouseId, p.shipmentId(), in.normalQty(), in.defectiveQty(), cut(note, 167), now);
         summary.resummarize(o, items);
         // 반품 신청 (클레임 CL-115 A): 진행 중 신청 상품에 도착 수량을 채우고, 없으면 관리자 대리 신청(CL-114 A)
-        claims.onArrival(orderId, o.memberId, orderItemId, in.qty(), in.receivedAt(), now);
+        claims.onArrival(p.orderId(), o.memberId, orderItemId, in.qty(), in.receivedAt(), now);
         // 환불
-        // 남은 상품이 없고 돌려받은 것이 모두 판매자 잘못이면 처음 낸 배송비도 돌려준다 (결정 대기 34번 A)
-        boolean feeBack = allSeller && items.stream().allMatch(i -> i.orderQty == i.canceledQty + i.returnedQty)
-                && claims.sellerFaultReturned(orderId) == items.stream().mapToInt(i -> i.returnedQty).sum();
-        RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, in.qty(), finished, waived, feeBack, in.arrivedDt(), now);
-        long deducted = r == null ? 0 : r.waivedDeliveryFeeDeductedAmt;
+        RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, q, in.arrivedDt(), now);
         return new ReturnResult(orderItemId, it.orderItemStatusCd, it.returnedQty, it.rowVer, seq, ledgerId,
-                r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt, deducted, r == null ? 0 : r.deliveryFeeRefundedAmt);
+                r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt, waived, q.deliveryFeeRefundedAmt());
     }
 
     /**

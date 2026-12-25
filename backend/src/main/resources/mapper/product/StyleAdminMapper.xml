@@ -424,6 +424,12 @@
                ROW_VER = ROW_VER + 1, <include refid="setUpdated"/>
          WHERE SKU_ID = #{skuId} AND ROW_VER = #{rowVer}
     </update>
+
+    <!-- 승인된 SKU에서 문구 한 칸만 (사이즈수정 A) -->
+    <update id="updateSkuSizeNotice">
+        UPDATE PRD_SKU SET SIZE_NOTICE_CN = #{sizeNoticeCn}, ROW_VER = ROW_VER + 1, <include refid="setUpdated"/>
+         WHERE SKU_ID = #{skuId} AND ROW_VER = #{rowVer}
+    </update>
     <!-- ============================================================ 수정 검수 (PC-25 A, PC-25-1 B, 구현 IM-190 A~IM-193 A) -->
     <select id="findPendingRevision" resultType="string">
         SELECT PENDING_REVISION_JSON FROM PRD_STYLE WHERE STYLE_ID = #{styleId}

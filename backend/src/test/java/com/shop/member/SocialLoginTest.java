@@ -237,8 +237,8 @@ class SocialLoginTest {
         assertThat(jdbc.queryForObject("SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = ?", String.class, id)).isEqualTo("WITHDRAWAL_PENDING");
     }
 
-    @Test
-    @DisplayName("동시성: 같은 소셜 계정으로 두 회원이 동시에 연결하면 하나만 성공")
+    @org.junit.jupiter.api.RepeatedTest(20)
+    @DisplayName("동시성: 같은 소셜 계정으로 두 회원이 동시에 연결하면 하나만 성공하고, 진 쪽은 다른 회원에 연결돼 있다는 안내를 받음 (20번)")
     void concurrentLink() throws Exception {
         String a = "x" + UUID.randomUUID(), b = "y" + UUID.randomUUID();
         newSocialMember("KAKAO", a);
