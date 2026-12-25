@@ -54,6 +54,7 @@ public class DataChangeLog {
             Map.entry("SCM_SUPPLIER.PAYMENT_DAY_CNT", "VALUE"),
             Map.entry("SCM_SUPPLIER.PREPAYMENT_RT", "VALUE"),
             Map.entry("SCM_SUPPLIER.INCOTERMS_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.CONTACT_JSON_ENC", "FACT"),
             Map.entry("SCM_SUPPLIER.DEFAULT_PRODUCTION_METHOD_CD", "VALUE"),
             Map.entry("SCM_SUPPLIER.TAX_INVOICE_DAY_AGREED_YN", "VALUE"),
             Map.entry("SCM_SUPPLIER.TAX_INVOICE_AGREED_DAY_NO", "VALUE"),
