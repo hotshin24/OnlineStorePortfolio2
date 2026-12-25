@@ -81,7 +81,7 @@ export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onR
               <button type="submit" className={page.search} disabled={busy || !v.draft.trim() || v.state === "listening"}>{again ? TEXT.send : "회의 시작"}</button>
               {v.state === "confirm" && <button type="button" className={page.toolSmall} onClick={v.discard}>지우기</button>}
               {v.state === "download" && <button type="button" className={page.toolSmall} onClick={() => void v.install()}>한국어 음성 자료 받기</button>}
-              {v.state === "reading" ? <button type="button" className={page.toolSmall} onClick={v.stop}>읽기 멈춤</button> : onRead && !v.muted && <button type="button" className={page.toolSmall} disabled={busy} onClick={onRead}>결과 듣기</button>}
+              {v.state === "reading" ? <button type="button" className={page.toolSmall} onClick={v.stop}>읽기 멈춤</button> : onRead && !v.muted && <button type="button" className={page.toolSmall} disabled={busy} onClick={onRead}>전체 듣기</button>}
               <button type="button" className={page.toolSmall} aria-pressed={v.muted} onClick={() => v.setMuted(!v.muted)}>{v.muted ? "소리 켜기" : "소리 끄기"}</button>
             </div>
             {styleNo ? <p className={styles.subject}>{TEXT.subject}: <b>{card.name ? `${card.name} ${styleNo}` : styleNo}</b> <button type="button" className={form.textLink} onClick={() => onStyle(null)}>{TEXT.detach}</button> · {TEXT.followNote}</p>
