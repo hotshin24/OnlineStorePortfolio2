@@ -274,7 +274,7 @@ class DisplayIndependentTest {
         List<Map<String, Object>> colors = jdbc.queryForList("SELECT STYLE_COLOR_ID, COMPARISON_BASE_PRICE_AMT p, COMPARISON_PERIOD_START_AT f FROM PRD_STYLE_COLOR");
         try {
             jdbc.update("UPDATE PRD_STYLE_COLOR SET COMPARISON_BASE_PRICE_AMT = NULL, COMPARISON_PERIOD_START_AT = NULL");
-            jdbc.update("UPDATE PRD_STYLE SET MAX_DISPLAY_DISCOUNT_RT = NULL");
+            jdbc.update("UPDATE PRD_STYLE SET MAX_DISPLAY_DISCOUNT_RT = 0 WHERE MAX_DISPLAY_DISCOUNT_RT IS NOT NULL");
             clock.set(NOW.plusHours(3));
             jobs.publish();
             Integer shown = jdbc.queryForObject("SELECT COUNT(*) FROM PRM_DISPLAY_PUBLISH_HIST WHERE OPEN_VERSION_KEY_VAL IS NOT NULL", Integer.class);
