@@ -89,6 +89,17 @@ export function OrderComplete() {
         </Link>
       </div>
     );
+  // 로그인이 풀리면 로그인 창 뒤로도 배송지를 보이지 않는다
+  if (session.status === "unknown") return <Loading />;
+  if (session.status === "signedOut")
+    return (
+      <div className={styles.state}>
+        <p>Please sign in to see your order.</p>
+        <button type="button" className={styles.btnDark} onClick={() => openAuth("login", `/checkout/complete?order=${encodeURIComponent(orderNo)}`)}>
+          Sign in
+        </button>
+      </div>
+    );
   if (!order) return <Loading />;
 
   const paid = isPaid(order);

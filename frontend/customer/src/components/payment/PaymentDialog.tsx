@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
 import { confirmPayment, failPayment, getPayment } from "@/lib/order";
+import { currentMember, memberEpoch } from "@/components/layout/session";
+import { payingPayment, setPaying } from "@/lib/paying";
 import { demoPaymentKey, LOCK_RETRY, USER_CANCEL_CODE } from "@/lib/payment";
 import form from "@/components/ui/Form.module.css";
 import styles from "@/components/ui/DemoDialog.module.css";
@@ -33,20 +35,32 @@ export function PaymentDialog({ payment, onClose, onApproved, onUnresolved, onFa
   const done = useRef(false);
   const paymentKey = useRef<{ paymentNo: string; key: string } | null>(null); // 결제번호마다 결제 키 하나 (다시 눌러도 같은 키)
   const busy = step !== "idle";
+  // 보내는 사이 로그아웃하거나 회원이 바뀌면 앞 회원의 결과로 화면을 옮기지 않는다. 화면은 lib/paying의 안내가 이어 받는다 (STB-118)
+  const epoch = useRef(0);
+  const left = () => memberEpoch() !== epoch.current;
 
   useEffect(() => {
     const d = ref.current;
     if (!d || !payment) return;
+    // 승인 요청이 가 있는 동안 화면이 다시 그려졌다(로그인 확인): 처음 모습으로 다시 띄우지 않고 "확인 중"인 완료 쪽으로 보낸다
+    if (payingPayment() === payment.paymentNo) {
+      setPaying(null);
+      onUnresolved(payment.orderNo, payment.paymentNo);
+      return;
+    }
     done.current = false;
     d.showModal();
     return () => {
       if (d.open) d.close();
     };
+    // 창을 여닫는 것은 결제가 바뀔 때만이다 (onUnresolved는 그릴 때마다 새로 만들어진다)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payment]);
 
   if (!payment) return null;
 
   function settle(status: string | undefined, p: PendingPayment): boolean {
+    if (left()) return true;
     if (status === "APPROVED") onApproved(p.orderNo);
     else if (status === "FAILED" || status === "EXPIRED") onFailed(DECLINED);
     else return false;
@@ -60,18 +74,23 @@ export function PaymentDialog({ payment, onClose, onApproved, onUnresolved, onFa
     if (paymentKey.current?.paymentNo !== p.paymentNo) paymentKey.current = { paymentNo: p.paymentNo, key: demoPaymentKey() };
     setNotSent(false);
     setStep("paying");
+    epoch.current = memberEpoch();
+    setPaying(p.orderNo, p.paymentNo, currentMember());
     try {
       const r = await confirmPayment(p.paymentNo, paymentKey.current.key, p.amount);
       if (!settle(r.paymentStatusCd, p)) {
         done.current = true;
         onUnresolved(p.orderNo, p.paymentNo);
       }
+      if (!left()) setPaying(null);
     } catch (e) {
+      if (left()) return;
       const { status, code } = (e ?? {}) as Partial<ApiError>;
       if (status && status < 500 && code !== LOCK_RETRY) {
         done.current = true; // 서버가 PG를 부르기 전에 거절한 요청
         onFailed("We couldn't complete your payment. Please try again.");
       } else await check(p, code === LOCK_RETRY);
+      if (!left()) setPaying(null);
     } finally {
       setStep("idle");
     }
@@ -87,6 +106,7 @@ export function PaymentDialog({ payment, onClose, onApproved, onUnresolved, onFa
       if (settle(status, p)) return;
       if (status === "READY" && rejected) break; // 요청이 되돌려진 것이 확실함
     }
+    if (left()) return;
     if (status === "READY") return setNotSent(true); // PG를 부른 적이 없는 결제
     done.current = true;
     onUnresolved(p.orderNo, p.paymentNo);

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { afterSignIn } from "@/lib/paying";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ApiError } from "@/lib/auth";
@@ -36,7 +37,7 @@ export function SocialButtons({
       if (!r) return; // 작은 창이 막혀 쪽 이동으로 대신함
       if (r.result === "SIGNED_IN" && r.accessToken) {
         signedIn(r.accessToken, r.identityReverificationRequired);
-        const to = r.identityReverificationRequired ? "/account" : next;
+        const to = r.identityReverificationRequired ? "/account" : afterSignIn(next);
         if (modal) {
           closeAuth();
           if (to) router.push(to);

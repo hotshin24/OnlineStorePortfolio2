@@ -2,11 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import type { ApiError } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
-import { cancelOrder, confirmPurchase, getOrder, type OrderView } from "@/lib/order";
+import { paying, payingPayment, setPaying } from "@/lib/paying";
+import { cancelOrder, confirmPurchase, getOrder, getPayment, type OrderView } from "@/lib/order";
 import { DELIVERY_PLACES, ITEM_STATUS, ORDER_STATUS, REFUND_STATUS, ymd, ymdHm } from "@/lib/orderStatus";
 import { PayNowDialog, type PayTarget } from "@/components/payment/PayNowDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -55,6 +57,34 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
     void load();
   }, [load]);
 
+  // 결제를 보내는 사이 로그인이 바뀌었다 돌아옴 (STB-118): 결과가 정해질 때까지 묻고, 그 전에는 다시 결제하는 단추를 두지 않는다
+  const asked = useSearchParams().get("payment");
+  const [own] = useState(() => (paying() === orderNo ? payingPayment() : null));
+  const [settled, setSettled] = useState<string | null>(null);
+  // 같은 쪽에 있던 채 로그인하면 결제번호가 주소에 나중에 붙으므로 그릴 때마다 본다
+  const waiting = asked ?? own;
+  const confirming = waiting !== settled ? waiting : null;
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (paying() === orderNo) setPaying(null);
+    if (!confirming) return;
+    let ready = 0;
+    let left = 40;   // 2분. 그 뒤에는 묻지 않고 안내만 남긴다
+    const timer = setInterval(async () => {
+      if (--left <= 0) {
+        clearInterval(timer);
+        setLate(true);
+      }
+      const st = (await getPayment(confirming).catch((e: ApiError) => (e?.status === 404 ? { paymentStatusCd: "EXPIRED" } : null)))?.paymentStatusCd;   // 없는 결제번호면 더 묻지 않는다
+      ready = st === "READY" ? ready + 1 : 0;   // 결제사에 보낸 적이 없는 결제: 늦게 닿는 요청이 있을 수 있어 세 번 본다
+      if (st !== "APPROVED" && st !== "FAILED" && st !== "EXPIRED" && ready < 3) return;
+      clearInterval(timer);
+      await load();
+      setSettled(confirming);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [confirming, orderNo, load]);
+
   async function act() {
     if (!pending || !order) return;
     setBusy(true);
@@ -94,7 +124,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
   const waybills = order.waybills ?? [];
   const shipping = (order.baseDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);
   const itemName = new Map(items.map((i) => [i.orderItemNo!, i.styleNm ?? ""]));
-  const payable = order.orderStatusCd === "PAYMENT_PENDING" && order.paymentDueAt && Date.parse(order.paymentDueAt) > now;
+  const payable = !confirming && order.orderStatusCd === "PAYMENT_PENDING" && order.paymentDueAt && Date.parse(order.paymentDueAt) > now;
   const delivered = items.some((i) => ["DELIVERED", "PURCHASE_CONFIRMED"].includes(i.orderItemStatusCd ?? ""));
   const notices = items.filter((i) => i.withdrawalRestrictionNoticeCn);
 
@@ -115,6 +145,11 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
         <i>Order number : {order.orderNo}</i>
         <i>Status : {ORDER_STATUS[order.orderStatusCd ?? ""] ?? order.orderStatusCd}</i>
       </div>
+      {confirming && order.orderStatusCd === "PAYMENT_PENDING" && (
+        <p className={form.notice} role="status">
+          We&apos;re confirming your payment. Please don&apos;t pay again.{late && " This is taking longer than usual. Please check back later."}
+        </p>
+      )}
       {payable && (
         <p className={form.notice} role="status">
           <strong>Awaiting payment</strong>

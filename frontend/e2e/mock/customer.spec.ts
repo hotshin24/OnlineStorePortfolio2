@@ -185,14 +185,16 @@ async function expired(page: Page, renewal: (r: Route) => Promise<void>) {
 test("토큰이 만료되면 새로 받아 한 번만 다시 보내고, 여러 요청이 함께 만료되어도 한 번만 받는다", async ({ page }) => {
   const { n, old } = await expired(page, (r) => json(r, { accessToken: tok("1", 2), identityReverificationRequired: false }));
   expect(n.refresh).toBe(2);
-  expect(n.quote).toEqual([`Bearer ${old}`, `Bearer ${tok("1", 2)}`]);
+  // 다른 요청이 먼저 새로 받으면 이 요청은 처음부터 새 토큰으로 나간다. 볼 것은 새 토큰으로 한 번만 가는 것이다
+  expect(n.quote.filter((a) => a !== `Bearer ${old}`)).toEqual([`Bearer ${tok("1", 2)}`]);
+  expect(n.quote.length).toBeLessThanOrEqual(2);
 });
 
 test("다른 탭에서 다른 회원으로 로그인했으면 그 회원의 이름으로 다시 보내지 않는다", async ({ page }) => {
   const { n, old } = await expired(page, (r) => json(r, { accessToken: tok("2", 1), identityReverificationRequired: false }));
   // 뒤의 요청은 다시 보낸 것이 아니라, 새 회원의 체크아웃을 처음부터 그리며 그 회원의 장바구니로 묻는 것이다 (STB-97)
-  expect(n.quote[0]).toBe(`Bearer ${old}`);
-  expect(n.quote.slice(1).every((a) => a === `Bearer ${tok("2", 1)}`)).toBe(true);
+  expect(n.quote.filter((a) => a === `Bearer ${old}`).length).toBeLessThanOrEqual(1);
+  expect(n.quote.every((a) => a === `Bearer ${old}` || a === `Bearer ${tok("2", 1)}`)).toBe(true);
 });
 
 test("저장하는 순간 다른 탭의 로그인이 다른 회원으로 바뀌어 있으면, 앞 회원의 저장을 새 회원 이름으로 보내지 않는다", async ({ page }) => {
@@ -341,7 +343,9 @@ test("체크아웃에서 로그인이 풀린 뒤 다른 회원이 로그인하�
   await me(page, "M2");
   await page.route("**/api/members/login", (r) => json(r, { accessToken: token, identityReverificationRequired: false }));
   await submitLogin(page, "u@monowave.test", "Test1234!", page.getByRole("dialog", { name: "Sign In" }));
-  await expect(page.getByLabel("Phone number*")).toHaveValue("");
+  // 앞 사람의 배송지도, 앞 사람이 담은 장바구니도 이어지지 않는다 (STB-118)
+  await expect(page.getByText("There is nothing to check out.")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("01098765432");
 });
 
 test("실측표: 고른 컬러에 따로 있으면 그 컬러의 값, 없으면 스타일의 값 (STB-106)", async ({ page }) => {
