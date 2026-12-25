@@ -74,7 +74,7 @@ export function SupplierDetailPage() {
           ))}
         </SectionCard>
       </div>
-      <SectionCard title={`발주 (최근 ${s.orders.length}건, 진행 중 ${num(s.openOrderCnt)}건)`} tools={showOrders && <Link className={styles.textLink} to={`/purchase-orders?supplierId=${s.externalVendorId}&status=ALL`}>이 협력사의 발주 모두</Link>}>
+      <SectionCard title={`발주 (최근 ${s.orders.length}건, 진행 중 ${num(s.openOrderCnt)}건)`} tools={showOrders && <Link className={form.textLink} to={`/purchase-orders?supplierId=${s.externalVendorId}&status=ALL`}>이 협력사의 발주 모두</Link>}>
         <div className={table.wrap} tabIndex={0} role="region" aria-label="이 협력사의 발주">
           <table className={table.table}>
             <thead><tr><th scope="col">발주 번호</th><th scope="col">상품</th><th scope="col">납기</th><th scope="col" className={table.num}>예정 금액</th><th scope="col">상태</th></tr></thead>
@@ -83,7 +83,7 @@ export function SupplierDetailPage() {
               {s.orders.map((o) => (
                 <tr key={o.purchaseOrderNo}>
                   <td className={table.nowrap}>{showOrders ? <Link to={`/purchase-orders/${o.purchaseOrderNo}`}>{o.purchaseOrderNo}</Link> : o.purchaseOrderNo}</td>
-                  <td>{o.styleNm ?? "-"} <span className={table.sub}>{o.styleNo}</span></td>
+                  <td>{o.styleNm ?? "-"} <span className={styles.muted}>{o.styleNo}</span></td>
                   <td className={table.nowrap}>{date(o.dueDt)}</td>
                   <td className={table.num}>{won(o.plannedTotalAmt)}</td>
                   <td className={table.nowrap}><span className={table.badge}>{label(PURCHASE_ORDER_STATUS, o.purchaseOrderStatusCd)}</span></td>

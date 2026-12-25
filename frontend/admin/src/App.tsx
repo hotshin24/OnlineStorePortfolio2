@@ -61,6 +61,14 @@ import { TransferListPage } from "./pages/stocks/TransferListPage";
 import { TransferDetailPage } from "./pages/stocks/TransferDetailPage";
 import { SetConversionPage } from "./pages/stocks/SetConversionPage";
 import type { ReactNode } from "react";
+import { PurchaseOrderChangePage } from "./pages/purchase-orders/PurchaseOrderChangePage";
+import { PurchaseOrderDetailPage } from "./pages/purchase-orders/PurchaseOrderDetailPage";
+import { PurchaseOrderEditPage, PurchaseOrderNewPage } from "./pages/purchase-orders/PurchaseOrderFormPage";
+import { PurchaseOrderListPage } from "./pages/purchase-orders/PurchaseOrderListPage";
+import { InspectionPage } from "./pages/receipts/InspectionPage";
+import { ReceiptDetailPage } from "./pages/receipts/ReceiptDetailPage";
+import { ReceiptListPage } from "./pages/receipts/ReceiptListPage";
+import { ReceiptNewPage } from "./pages/receipts/ReceiptNewPage";
 import { SupplierListPage } from "./pages/suppliers/SupplierListPage";
 import { SupplierNewPage } from "./pages/suppliers/SupplierNewPage";
 import { SupplierDetailPage } from "./pages/suppliers/SupplierDetailPage";
@@ -192,6 +200,19 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "suppliers", element: <SupplierListPage /> },
     { path: "suppliers/new", element: <SupplierNewPage /> },
     { path: "suppliers/:vendorId", element: <SupplierDetailPage /> },
+  ],
+  SCM_PURCHASE_ORDER: [
+    { path: "purchase-orders", element: <PurchaseOrderListPage /> },
+    { path: "purchase-orders/new", element: <PurchaseOrderNewPage /> },
+    { path: "purchase-orders/:orderNo", element: <PurchaseOrderDetailPage /> },
+    { path: "purchase-orders/:orderNo/edit", element: <PurchaseOrderEditPage /> },
+    { path: "purchase-order-changes", element: <PurchaseOrderChangePage /> },
+  ],
+  SCM_WAREHOUSE_WORK: [
+    { path: "receipts", element: <ReceiptListPage /> },
+    { path: "receipts/new", element: <ReceiptNewPage /> },
+    { path: "receipts/:receiptNo", element: <ReceiptDetailPage /> },
+    { path: "receipt-inspections/:inspectionNo", element: <InspectionPage /> },
   ],
   // 관리자 05 재고: 재고·예외·대사 실행, 관리자 06: 창고 이동·세트 풀기·되묶기 (IM-587 A). 탭은 목록에만 (IM-582 A)
   INV_STOCK: [

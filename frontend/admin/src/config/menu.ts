@@ -36,6 +36,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     items: [
       { code: "SCM_SUPPLIER", name: "협력사", path: "/suppliers", screen: "관리자_생산소싱_화면.pdf" },
       { code: "SCM_PURCHASE_ORDER", name: "발주", path: "/purchase-orders", screen: "관리자_생산소싱_화면.pdf", also: ["/purchase-order-changes"] },
+      { code: "SCM_WAREHOUSE_WORK", name: "입고·검수", path: "/receipts", screen: "관리자_창고_화면.pdf", also: ["/receipt-inspections"] },
     ],
   },
   {

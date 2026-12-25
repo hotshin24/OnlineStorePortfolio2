@@ -92,7 +92,7 @@ export function PurchaseOrderListPage() {
               <tr key={o.purchaseOrderNo}>
                 <td className={table.nowrap}><Link to={`/purchase-orders/${o.purchaseOrderNo}`}>{o.purchaseOrderNo}</Link></td>
                 <td>{o.supplierNm}</td>
-                <td>{o.styleNm ?? "-"} <span className={table.sub}>{o.styleNo}</span></td>
+                <td>{o.styleNm ?? "-"} <span className={styles.muted}>{o.styleNo}</span></td>
                 <td className={table.nowrap}>{date(o.dueDt)}</td>
                 <td className={table.num}>{num(o.orderQty)} / {num(o.receivedQty)} / {num(o.canceledQty)}</td>
                 <td className={table.num}>{won(o.plannedTotalAmt)}</td>

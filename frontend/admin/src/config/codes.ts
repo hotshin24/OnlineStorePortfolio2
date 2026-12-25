@@ -1020,7 +1020,7 @@ export const PURCHASE_ORDER_CHANGE_REASON: CodeList = [
 ];
 export const PURCHASE_ORDER_CHANGE_STATUS: CodeList = [["REQUESTED", "요청"], ["AGREED", "협력사 합의"], ["APPROVED", "결재"], ["APPLIED", "반영"], ["REJECTED", "반려"]];
 export const CHANGE_REQUEST_SIDE: CodeList = [["COMPANY", "본사"], ["SUPPLIER", "협력사"]];
-/** 납기를 늦출 때의 까닭. 서버(PurchaseOrderChangeService.DELAY)가 받는 값이다. 설계의 DELAY_REASON_CD와 달라 19번에 확인 중 */
+/** 납기를 늦출 때의 까닭. 입고 예정(INV_INBOUND_PLAN)에 저장되는 값 4개. 납기 확인·공정 일정의 까닭 7개와 다른 목록이다 */
 export const DUE_DELAY_REASON: CodeList = [["PRODUCTION_DELAY", "생산 지연"], ["CARGO_SHIPMENT_DELAY", "선적 지연"], ["QUALITY_ISSUE", "품질 문제"], ["OTHER", "기타"]];
 export const ORDER_DOCUMENT_KIND: CodeList = [["INITIAL", "최초"], ["CHANGE", "변경"]];
 export const ORDER_DOCUMENT_STATUS: CodeList = [["DRAFT", "작성 중"], ["ISSUED", "지금 효력 있음"], ["SUPERSEDED", "대체됨"]];
@@ -1031,3 +1031,5 @@ export const PRICE_LINKAGE: CodeList = [["LINKED", "연동"], ["EXEMPT_90_DAYS",
 export const ORDER_TERM_MISSING: CodeList = [
   ["file", "발주서 파일"], ["issueMethodCd", "발급 방법"], ["signMethodCd", "서명 방법"], ["inspectionMethodCn", "검사 방법과 시기"], ["paymentMethodCn", "대금 지급 방법과 기일"], ["priceLinkageCd", "하도급 대금 연동"],
 ];
+/** 입고 작업의 상태 */
+export const RECEIPT_WORK_STATUS: CodeList = [["WAITING", "대기"], ["IN_PROGRESS", "진행 중"], ["COMPLETED", "완료"], ["CANCELED", "취소"]];
