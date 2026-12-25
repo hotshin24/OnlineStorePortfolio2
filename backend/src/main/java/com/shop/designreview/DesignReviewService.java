@@ -148,9 +148,12 @@ public class DesignReviewService {
         List<Finding> own = both.stream().filter(f -> domain == null || domain.equals(f.domain())).toList();
         Map<String, Object> m = paged(head(l), own.stream().filter(f -> f.result() != Result.MATCH && (result == null || result.equals(f.result().name()))).toList(), page, size,
                 f -> row("table", f.table(), "column", f.column(), "item", f.item(), "left", value(List.of(f), left), "right", value(List.of(f), right), "result", f.result(), "evidence", f.evidence()));
-        // 이 두 쪽을 견준 검사가 없으면 0이 아니라 모름
-        m.put("comparedCnt", both.isEmpty() ? null : own.stream().mapToLong(Finding::count).sum());
-        m.put("counts", both.isEmpty() ? unknown() : counts(l, own));
+        // 이 두 쪽을 견준 검사가 없으면 0이 아니라 모름. 맞음을 센 줄이 이 두 쪽으로 나뉘어 있지 않으면 같은 것의 수도 모름이다 (셋을 함께 센 맞음을 여기 넣지 않는다)
+        boolean counted = both.stream().anyMatch(f -> f.result() == Result.MATCH);
+        m.put("comparedCnt", counted ? own.stream().mapToLong(Finding::count).sum() : null);
+        Map<String, Object> c = both.isEmpty() ? unknown() : counts(l, own);
+        if (!counted) c.put(Result.MATCH.name(), null);
+        m.put("counts", c);
         return m;
     }
 
