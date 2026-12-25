@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 스타일·컬러·SKU 첫 공개의 공용 코어 (IM-169 A, IM-173 A). 공개 시작 배치와 노출 N → Y 전환이 같은 코드를 쓴다 (PC-308 A).
@@ -26,12 +28,14 @@ public class DisplayPublisher {
     private final ProductPolicy props;
     private final Clock clock;
     private final StatusHistory history;
+    private final DisplayVersioner versioner;
 
-    public DisplayPublisher(ProductDisplayMapper mapper, ProductPolicy props, Clock clock, StatusHistory history) {
+    public DisplayPublisher(ProductDisplayMapper mapper, ProductPolicy props, Clock clock, StatusHistory history, DisplayVersioner versioner) {
         this.mapper = mapper;
         this.props = props;
         this.clock = clock;
         this.history = history;
+        this.versioner = versioner;
     }
 
     /** 잠근 스타일과 그 컬러·SKU. at = 잠금·검증 뒤 한 번 읽은 게시 시각 */
@@ -78,10 +82,10 @@ public class DisplayPublisher {
         boolean styleNew = s.firstDisplayedAt == null && s.publishable(l.at);
         if (s.firstDisplayedAt == null && !styleNew) return new Published(false, List.of(), List.of(), 0);
         List<DisplaySource.Media> media = mapper.findVisibleMedia(s.styleId, l.at);
-        List<DisplaySource.Sku> visibleSkus = l.skus.stream().filter(k -> "Y".equals(k.displayYn)).toList();
         int rows = 0;
         if (styleNew) {
-            rows += write(l, DisplayContents.styleEntries(s, visibleSkus, media.stream().filter(m -> m.styleColorId == null).toList()));
+            Set<Long> shown = l.colors.stream().filter(c -> c.firstDisplayedAt != null || c.publishable(s, l.at)).map(c -> c.styleColorId).collect(Collectors.toSet());
+            rows += write(l, DisplayContents.styleEntries(s, DisplayContents.shownSkus(l.skus, shown), media.stream().filter(m -> m.styleColorId == null).toList()));
             mapper.markStyleDisplayed(s.styleId, l.at, new DisplayAudit());
             s.firstDisplayedAt = l.at;
         }
@@ -92,6 +96,7 @@ public class DisplayPublisher {
             rows += publishColor(l, c, media, skuIds);
             colorIds.add(c.styleColorId);
         }
+        for (Long id : styleNew ? List.<Long>of() : colorIds) if (sizeGuideChanged(l, id)) rows++;
         return new Published(styleNew, colorIds, skuIds, rows);
     }
 
@@ -145,6 +150,14 @@ public class DisplayPublisher {
         return true;
     }
 
+    /** 이미 공개된 스타일에서 컬러나 사이즈가 새로 보여 화면의 실측표가 달라지면 실측표 기록도 새 버전으로 (STB-106). 같으면 아무것도 하지 않는다 */
+    boolean sizeGuideChanged(Locked l, long styleColorId) {
+        StatusHistRow ap = approval(l.style.styleId, styleColorId);
+        Long approver = ap != null && "ADMIN".equals(String.valueOf(ap.getCreatedByTypeCd())) ? Long.valueOf(ap.getCreatedBy()) : null;
+        return versioner.refreshSizeGuide(l, new DisplayVersioner.Meta("SOURCE_VALUE_CHANGED", "컬러나 사이즈를 공개해 실측표가 달라짐",
+                l.style.responsibleMdAdminUserId, approver, ap == null ? null : ap.statusHistId));
+    }
+
     private int write(Locked l, List<DisplayContents.Entry> entries) {
         for (DisplayContents.Entry e : entries) {
             DisplayHistInsert h = new DisplayHistInsert();
@@ -155,6 +168,7 @@ public class DisplayPublisher {
             h.contentVer = mapper.nextVersionNo(h);
             h.contentJson = e.contentJson();
             h.contentHash = e.hash();
+            h.contentSchemaVer = e.schemaVer();
             h.mediaEvidenceJson = e.mediaEvidenceJson();
             h.displayStartAt = l.at;
             // 작성 관리자는 담당 MD, 출고 예정일은 자동 반영이라 NULL (IM-174 A). 승인 근거는 컬러 행이면 컬러 승인, 없으면 스타일 승인 이력 (IM-178 A)

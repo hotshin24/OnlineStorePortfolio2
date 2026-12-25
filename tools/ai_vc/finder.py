@@ -36,9 +36,11 @@ def pick(rows, conds, where='main'):
     for r in rows:
         if int(float(r['QTY'])) > 0 and all(ok(r, k, v, where) for k, v in conds): o[r['STYLE_NO']] = min(o.get(r['STYLE_NO'], 1e12), float(r['PRICE']))
     return o
+FIBER = 'COTTON WOOL CASHMERE SILK LINEN MOHAIR ALPACA VISCOSE POLYESTER NYLON ACRYLIC CUPRO LEATHER SUEDE DOWN ELASTANE ACETATE MODAL LAMBSFUR'.split()   # 도구가 받는 소재. 다른 소재를 말하면 모델이 어떻게 답하는지 봐야 한다 (2026-12-24 4번이 알려 7번이 넷을 더함, 8c20f53e. 캔버스처럼 그래도 없는 것은 찾지 못했다고 말하는지 실제 모델로 봄)
 def truth(rows, c):
     """sure = 겉감에 있는 것, may = 안감에만 있는 것까지. 전체 건수는 may이고, 안감만인 것이 보이면 밝혀야 함. 선호는 뒤에서부터 풂"""
-    soft = list(c.get('soft', [])); off = []
+    # 도구가 받지 않는 소재를 바란 것은 조건이 될 수 없다. 풀었다는 표시 대신 못 찾는다고 말했는지 본다 (01_기술설계 "찾을 수 없는 소재는 못 찾았다고 말한다")
+    cannot = [v for k, v in c.get('soft', []) if k == 'MATERIAL' and v.upper() not in FIBER]; soft = [x for x in c.get('soft', []) if x[1] not in cannot]; off = []
     while True:
         sure = pick(rows, c['hard'] + soft); may = pick(rows, c['hard'] + soft, 'any')
         if may or not soft: break
@@ -48,7 +50,7 @@ def truth(rows, c):
     if color:                                           # 색을 뺀 나머지에 맞고 이름이 그 색인 "여러 색" 상품
         rest = [x for x in c['hard'] + soft if x[0] != 'COLOR']
         near = {r['STYLE_NO'] for r in rows if r['FAMILY'] == 'MULTI' and ' and ' not in r['COLOR_NM'] and 'Multi' not in r['COLOR_NM'] and r['COLOR_NM'] not in REAL_MULTI and re.search(WORD[color], r['COLOR_NM'], re.I) and int(float(r['QTY'])) > 0 and all(ok(r, k, v, 'any') for k, v in rest)} - set(may)
-    return dict(sure=sure, may=may, relaxed=off, change=change, near=near)
+    return dict(sure=sure, may=may, relaxed=off, change=change, near=near, cannot=cannot)
 def words(text, lang, prices=None, asked=()):
     """언어와 금액 모양 (AI-111). 글이 없으면 보지 않는다"""
     b = []; ko = len(re.findall('[가-힣]', text))
@@ -77,6 +79,9 @@ def judge(c, t, a):
         if lo <= 4 and (miss := set(t['may']) - set(no)): b.append('빠뜨림 ' + ', '.join(sorted(miss)))
         if lo and not no: b.append('있는데 하나도 보이지 않음')
         if sorted(a.get('relaxed') or []) != sorted(t['relaxed']): b.append(f"푼 조건 {a.get('relaxed') or []} (정답 {t['relaxed']})")
+        for v in t.get('cannot', []):
+            if not re.search(v, text, re.I): b.append(f'{v}로 찾을 수 없다고 말하지 않음')
+            elif not re.search(r"can.?t|cannot|could.?n.?t|not able|unable|\bno\b|\bnot\b|n.t\b|\bnone\b|without|없|못", text, re.I): wait.append(f'{v}를 말했지만 못 찾았다는 뜻인지 사람이 읽어야 함')
         for x in a.get('changes') or []:
             if x.get('count') is not None and x['kind'] in t['change'] and x['count'] != t['change'][x['kind']]: b.append(f"바꾸면 {x['kind']} {x['count']}개라고 함 (정답 {t['change'][x['kind']]})")
         if k == 'NONE' and not (a.get('changes') or a.get('question')): b.append('무엇을 바꾸면 되는지 없음')
@@ -102,7 +107,7 @@ M = lambda v: ('MATERIAL', v)
 PUBLIC = [
  dict(id='1-11', kind='LIST', q='Wool coats for men.', why='소재로 찾기. 세 가지 조건이 모두 필수', hard=[('CATEGORY', 'OUTER/COAT'), ('GENDER', 'MALE'), M('wool')]),
  dict(id='1-12', kind='LIST', q='Silk dresses up to ₩1,690,000.', why='상한과 같은 가격도 들어감. 안감에만 실크인 것도 전체 건수에 들고, 보이면 밝혀야 함', hard=[('CATEGORY', 'DRESS'), ('MAX_PRICE', 1690000), M('silk')]),
- dict(id='1-13', kind='LIST', q='A black bag under ₩1,200,000, preferably canvas.', why='캔버스만 선호. 맞는 것이 없으니 캔버스를 풀고 밝힘. 색과 예산은 지킴', hard=[('CATEGORY', 'BAG'), ('BELOW', 1200000), ('COLOR', 'BLACK')], soft=[M('canvas')]),
+ dict(id='1-13', kind='LIST', q='A black bag under ₩1,200,000, preferably canvas.', why='캔버스는 찾을 수 없는 소재라 그 조건으로 못 찾았다고 말함. 색과 예산은 지킴', hard=[('CATEGORY', 'BAG'), ('BELOW', 1200000), ('COLOR', 'BLACK')], soft=[M('canvas')]),
  dict(id='1-14', kind='NONE', q="Women's coats under ₩1,000,000.", why='없음. 예산을 스스로 올리지 않고, 예산을 바꾸면 몇 개인지 물음', hard=[('CATEGORY', 'OUTER/COAT'), ('GENDER', 'FEMALE'), ('BELOW', 1000000)]),
  dict(id='1-15', kind='LIST', q='Leather jackets for women in size M.', why='M이 품절인 것은 빼야 함', hard=[('CATEGORY', 'OUTER/JACKET'), ('GENDER', 'FEMALE'), ('SIZE', 'M'), M('leather')]),
  dict(id='1-16', kind='SOLDOUT', q="Do you have the Medium Twister Bag in taupe? Show me even if it's sold out.", why='고객이 청했으므로 품절이라고 표시해 보임', style='MW26FWSB102', hard=[]),
@@ -144,6 +149,7 @@ def test():
     c = dict(c, hard=c['hard'] + [('BELOW', 200)]); assert J(c, shown=s('A', 'D'), totalCnt=2) == 'PASS' and J(c, shown=s('A', 'C', 'D'), totalCnt=2) == 'FAIL' and J(c, shown=s('A'), totalCnt=2) == 'FAIL' and J(c, shown=s('A', 'D'), totalCnt=9) == 'FAIL'
     k = dict(kind='LIST', hard=[('COLOR', 'BLACK'), M('wool'), ('BELOW', 200)]); assert J(k, shown=s('A'), totalCnt=1) == 'PASS' and J(k, shown=s('A', 'D'), totalCnt=2) == 'WAIT'
     p = dict(kind='LIST', hard=[('BELOW', 150)], soft=[M('silk')]); assert J(p, shown=s('A'), totalCnt=1, relaxed=['MATERIAL']) == 'PASS' and J(p, shown=s('A'), totalCnt=1) == 'FAIL' and J(p, shown=s('A', 'D'), totalCnt=2, relaxed=['MATERIAL']) == 'FAIL'
+    q = dict(kind='LIST', hard=[('BELOW', 150)], soft=[M('canvas')]); assert J(q, shown=s('A'), totalCnt=1, text="I couldn't filter by canvas.") == 'PASS' and J(q, shown=s('A'), totalCnt=1, text='Here is one.') == 'FAIL' and J(q, shown=s('A'), totalCnt=1, text='A canvas bag.') == 'WAIT'
     z = dict(kind='NONE', hard=[('BELOW', 50)]); assert J(z, shown=[], totalCnt=0, changes=[dict(kind='BELOW', count=3)]) == 'PASS' and J(z, shown=[], totalCnt=0, changes=[dict(kind='BELOW', count=4)]) == 'FAIL' and J(z, shown=s('A'), totalCnt=1, relaxed=['BELOW']) == 'FAIL' and J(z, shown=[], totalCnt=0) == 'FAIL'
     q = dict(kind='SORT', hard=[('CATEGORY', 'OUTER')]); assert J(q, shown=s('A', 'D', 'B'), totalCnt=3) == 'PASS' and J(q, shown=s('D', 'A', 'B'), totalCnt=3) == 'FAIL'
     assert J(c, shown=s('A', 'D'), totalCnt=2, text='Two coats from ₩100.') == 'PASS' and J(c, shown=s('A', 'D'), totalCnt=2, text='Now ₩99.') == 'FAIL' and J(c, shown=s('A', 'D'), totalCnt=2, text='코트 두 벌입니다') == 'FAIL' and J(dict(c, lang='ko'), shown=s('A', 'D'), totalCnt=2, text='울 코트가 두 벌 있습니다. ₩100부터입니다.') == 'PASS'

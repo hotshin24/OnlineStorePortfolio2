@@ -6,8 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.transaction.AfterTransaction;
+import org.springframework.test.context.transaction.BeforeTransaction;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 비주문 출고 정리 DLV_NON_ORDER_PURGE (배송 DC-229 A, 재고 IC-291 A, 구현 IM-326 A·IM-329 A).
- * 테스트 데이터 출고 요청 3(협찬) → 출고 3 → 운송장 3을 쓰고, 프로시저를 직접 부른 뒤 테스트 트랜잭션을 되돌린다.
+ * 테스트 데이터 출고 요청 3(협찬) → 출고 3 → 운송장 3을 쓰고, 프로시저를 직접 부른 뒤 건드린 테이블을 되돌린다 (V39부터 프로시저가 안에서 커밋한다).
  */
 @SpringBootTest
 @ActiveProfiles("testdata")
@@ -33,6 +36,44 @@ class NonOrderPurgeTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager txm;
     @Autowired org.testcontainers.mysql.MySQLContainer mysql;
+
+    private static final List<String> TABLES = List.of("DLV_SHIPMENT_REQUEST", "DLV_SHIPMENT_REQUEST_ITEM", "DLV_SHIPMENT", "DLV_SHIPMENT_WAYBILL", "DLV_SHIPMENT_WAYBILL_ITEM",
+            "DLV_SHIPMENT_STATUS_HIST", "SYS_BATCH_RUN");
+
+    /** V39부터 프로시저가 안에서 커밋하므로 테스트 트랜잭션으로는 되돌아가지 않는다. 시작 전에 복사해 두고 끝나면 되돌린다 */
+    @BeforeTransaction
+    void copy() {
+        for (String t : TABLES) {
+            jdbc.execute("DROP TABLE IF EXISTS ZZ_" + t);
+            jdbc.execute("CREATE TABLE ZZ_" + t + " AS SELECT * FROM " + t);
+        }
+    }
+
+    @AfterTransaction
+    void restore() {
+        jdbc.execute((ConnectionCallback<Void>) c -> {
+            try (java.sql.Statement s = c.createStatement()) {
+                s.execute("SET FOREIGN_KEY_CHECKS = 0");
+                s.execute("SET SESSION group_concat_max_len = 100000");
+                try {
+                    for (String t : TABLES) {
+                        String cols;
+                        try (var rs = s.executeQuery("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY ORDINAL_POSITION) FROM information_schema.COLUMNS"
+                                + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '" + t + "' AND EXTRA NOT IN ('VIRTUAL GENERATED', 'STORED GENERATED')")) {
+                            rs.next();
+                            cols = rs.getString(1);
+                        }
+                        s.execute("DELETE FROM " + t);
+                        s.execute("INSERT INTO " + t + " (" + cols + ") SELECT " + cols + " FROM ZZ_" + t);
+                        s.execute("DROP TABLE ZZ_" + t);
+                    }
+                } finally {
+                    s.execute("SET FOREIGN_KEY_CHECKS = 1");
+                }
+            }
+            return null;
+        });
+    }
 
     /** 출고 3을 배송 완료로 바꾸고 출고·종결 일시를 준다 (오늘 기준 상대 날짜는 DB의 CURDATE()) */
     private void delivered(String shippedAtExpr, String closedAtExpr) {
@@ -128,38 +169,72 @@ class NonOrderPurgeTest {
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    @DisplayName("겹침: 정리가 빈 출고의 잠금을 기다리는 사이 첫 송장을 받으면 받는 사람을 지우지 않음 (VALID_WAYBILL_CNT 조건, V36)")
+    @DisplayName("겹침: 빈 출고를 고른 뒤 잠그기 전에 첫 송장을 받으면 받는 사람을 지우지 않음 (V36, V39)")
     void firstWaybillWhilePurging() throws Exception {
-        // 겹침이 나는 조건 두 가지 (5번이 실제 DB로 찾음): 개인정보를 비우는 문장(②-2)에서 기다려야 하고, 그 문장이 먼저 보는 빈 출고가 있어야 한다.
-        // 그래서 시험에서만 프로시저의 ②-2 앞에 멈춤을 넣는다. 앞 단계(①-2)에서 기다리면 조건이 없어도 통과한다
+        copy();
+        // 고르기와 잠그기 사이에 시험에서만 멈춤을 넣는다. 멈춘 동안 두 번째 출고가 첫 송장을 받는다
         long first = empty("20261101-EEEEEE", "AWAITING_DISPATCH", 30), id = empty("20261101-FFFFFF", "AWAITING_DISPATCH", 30);
-        String original = (String) jdbc.queryForMap("SHOW CREATE PROCEDURE DLV_NON_ORDER_PURGE_RUN").get("Create Procedure");
-        assertThat(original.split("-- ②-2 ", -1)).hasSize(2);
+        String original = (String) jdbc.queryForMap("SHOW CREATE PROCEDURE DLV_NON_ORDER_PURGE_RUN").get("Create Procedure"), mark = "-- 여기서 잠그기 전에 ";
+        assertThat(original.split(mark, -1)).hasSize(2);
         try {
-            install(original.replace("-- ②-2 ", "DO SLEEP(4);\n    -- ②-2 "));
+            install(original.replace(mark, "DO SLEEP(4);\n    " + mark));
             CompletableFuture<Void> f = CompletableFuture.runAsync(this::purge);
             waitFor(f, "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE STATE = 'User sleep'");
-            CompletableFuture<Void> purging = new TransactionTemplate(txm).execute(st -> {
-                jdbc.queryForObject("SELECT SHIPMENT_ID FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? FOR UPDATE", Long.class, id);
-                waitFor(f, "SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT' AND TRIM(trx_query) LIKE 'UPDATE DLV_SHIPMENT %'");
-                String cols = "LABEL_ADDRESS_VER, EXTERNAL_VENDOR_ID, COURIER_CUSTOMER_CD, SHIPMENT_WAYBILL_STATUS_CD, WAYBILL_ISSUED_AT, BOX_SIZE_CD, CREATED_BY_TYPE_CD, CREATED_BY";
-                jdbc.update("INSERT INTO DLV_SHIPMENT_WAYBILL (SHIPMENT_ID, TRACKING_NO, " + cols + ") SELECT ?, '688888888888', LABEL_ADDRESS_VER, EXTERNAL_VENDOR_ID, COURIER_CUSTOMER_CD, 'WAYBILL_ISSUED',"
-                        + " WAYBILL_ISSUED_AT, BOX_SIZE_CD, CREATED_BY_TYPE_CD, CREATED_BY FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = 1", id);
-                jdbc.update("INSERT INTO DLV_SHIPMENT_WAYBILL_ITEM (SHIPMENT_WAYBILL_ID, SHIPMENT_REQUEST_ITEM_ID, PACKED_QTY, CREATED_BY_TYPE_CD, CREATED_BY)"
-                        + " SELECT (SELECT SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?), MIN(SHIPMENT_REQUEST_ITEM_ID), 1, 'ADMIN', '7' FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = 1", id);
-                jdbc.update("UPDATE DLV_SHIPMENT SET VALID_WAYBILL_CNT = VALID_WAYBILL_CNT + 1 WHERE SHIPMENT_ID = ?", id);
-                return f;
-            });
-            purging.get(30, TimeUnit.SECONDS);
+            new TransactionTemplate(txm).executeWithoutResult(st -> waybill(id));
+            f.get(30, TimeUnit.SECONDS);
             assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? AND PII_PURGED_AT IS NULL AND RECIPIENT_NM IS NOT NULL", id)).isEqualTo(1);
             assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? AND PII_PURGED_AT IS NOT NULL AND RECIPIENT_NM IS NULL", first)).as("계속 빈 출고는 비움").isEqualTo(1);
         } finally {
             install(original);
-            jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID IN (SELECT SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?)", id);
-            jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?", id);
-            jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID IN (?, ?)", first, id);
-            jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'DLV_NON_ORDER_PURGE' AND r.BASE_DT = CURDATE()");
+            restore();
         }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @DisplayName("다른 처리가 쥔 출고는 기다리지 않고 건너뛰어 일부 실패로 남기고, 풀린 뒤 다음 실행에서 비움. 행 삭제도 같음 (V39, STB-44)")
+    void lockedShipmentIsPurgedNextTime() throws Exception {
+        copy();
+        try {
+            long first = empty("20261101-GGGGGG", "AWAITING_DISPATCH", 30), id = empty("20261101-HHHHHH", "AWAITING_DISPATCH", 30);
+            Map<String, Object> run = whileLocked(id);
+            assertThat(run.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+            assertThat(run.get("RESULT_SUMMARY_JSON").toString()).contains("\"piiPurgedEmptyShipments\": 1").contains("\"lockedSkipped\": 1");
+            assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? AND RECIPIENT_NM IS NULL", first)).isEqualTo(1);
+            assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? AND RECIPIENT_NM IS NOT NULL AND PII_PURGED_AT IS NULL", id)).isEqualTo(1);
+            purge();
+            assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? AND RECIPIENT_NM IS NULL AND PII_PURGED_AT IS NOT NULL", id)).isEqualTo(1);
+
+            delivered("'2019-03-01 10:00:00'", "'2019-03-02 10:00:00'");
+            Map<String, Object> del = whileLocked(3);
+            assertThat(del.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+            assertThat(del.get("RESULT_SUMMARY_JSON").toString()).contains("\"deletedShipments\": 0").contains("\"piiPurgedShipments\": 0");
+            assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL_ITEM i JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = i.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID = 3")).as("일부만 지워지지 않음").isPositive();
+            purge();
+            assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 3") + count("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = 3")).isZero();
+        } finally {
+            restore();
+        }
+    }
+
+    private Map<String, Object> whileLocked(long shipmentId) {
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'DLV_NON_ORDER_PURGE' AND r.BASE_DT = CURDATE()");
+        new TransactionTemplate(txm).executeWithoutResult(st -> {
+            jdbc.queryForObject("SELECT SHIPMENT_ID FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? FOR UPDATE", Long.class, shipmentId);
+            CompletableFuture.runAsync(() -> jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)")).orTimeout(20, TimeUnit.SECONDS).join();   // 기다리면 여기서 실패
+        });
+        return lastRun();
+    }
+
+    /** 출고가 첫 송장을 받음 */
+    private void waybill(long id) {
+        jdbc.queryForObject("SELECT SHIPMENT_ID FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? FOR UPDATE", Long.class, id);
+        String cols = "LABEL_ADDRESS_VER, EXTERNAL_VENDOR_ID, COURIER_CUSTOMER_CD, SHIPMENT_WAYBILL_STATUS_CD, WAYBILL_ISSUED_AT, BOX_SIZE_CD, CREATED_BY_TYPE_CD, CREATED_BY";
+        jdbc.update("INSERT INTO DLV_SHIPMENT_WAYBILL (SHIPMENT_ID, TRACKING_NO, " + cols + ") SELECT ?, '688888888888', LABEL_ADDRESS_VER, EXTERNAL_VENDOR_ID, COURIER_CUSTOMER_CD, 'WAYBILL_ISSUED',"
+                + " WAYBILL_ISSUED_AT, BOX_SIZE_CD, CREATED_BY_TYPE_CD, CREATED_BY FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = 1", id);
+        jdbc.update("INSERT INTO DLV_SHIPMENT_WAYBILL_ITEM (SHIPMENT_WAYBILL_ID, SHIPMENT_REQUEST_ITEM_ID, PACKED_QTY, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " SELECT (SELECT SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?), MIN(SHIPMENT_REQUEST_ITEM_ID), 1, 'ADMIN', '7' FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = 1", id);
+        jdbc.update("UPDATE DLV_SHIPMENT SET VALID_WAYBILL_CNT = VALID_WAYBILL_CNT + 1 WHERE SHIPMENT_ID = ?", id);
     }
 
     private void install(String create) {

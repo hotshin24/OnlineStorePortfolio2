@@ -13,7 +13,7 @@ export type InfoSection = { heading: string; blocks: InfoBlock[] };
 
 // 시행일 버전 (C-299 A, CL-103 A): 백엔드 설정값 shop.member.terms-versions의 TERMS_OF_SERVICE·PRIVACY_NOTICE와 같은 값.
 // 문서 본문을 바꾸면 두 곳을 함께 고친다. 옛 버전 목록은 2차 법정 문서 행이 생길 때 (구현 결정 고객 10 질문 3 A)
-export const effectiveDates = { terms: "2026-12-01", privacy: "2026-12-25" } as const;
+export const effectiveDates = { terms: "2026-12-25", privacy: "2026-12-25" } as const;
 
 // 문의 연락처 (CL-103 A): 전화·운영 시간은 site.business의 Customer Service와 같은 값
 export const contact = {
@@ -71,7 +71,7 @@ export const privacySections: InfoSection[] = [
       { list: [
         "When you create an account (required): your email address, password (stored only as a one-way hash), name, date of birth, gender, mobile number, the result of your identity verification (a hashed connecting information value that shows whether the same person has already joined) and whether you are a Korean national.",
         "When you use Kakao, Naver, Google or Apple to sign in: the account identifier that company gives us and, if you choose to share it, your email address. We never receive your password for that account.",
-        "When you place an order: the recipient’s name, mobile number and delivery address, any delivery request you write, and the products you order.",
+        "When you place an order: the recipient’s name, mobile number and delivery address, how to enter the building if there is a shared entrance, any delivery request you write, and the products you order. We pass the delivery details, including how to enter and your request, to the courier.",
         "When you pay: the payment method, the masked card number and the approval details. Your full card details are collected by the payment provider, not by us.",
         "When you ask for a return or a refund: the reason, the dates and the items concerned.",
         "Information provided to us when you communicate with us, for example by email or phone. This includes communications you send to us to report a problem or to submit queries, concerns or comments regarding the Site or its content.",
@@ -282,7 +282,7 @@ export const privacySections: InfoSection[] = [
       { label: "Category 3: How you found us", text: "If you arrive from another website or an advertising campaign, the name of that website or campaign is kept in your browser: up to 90 days for your first visit, and until you close the tab for the current visit. It is sent to us only if you create an account, and the first-visit record is then removed from your browser." },
       { label: "Category 4: Analytics", text: "We do not use these." },
       "We do not use targeting or advertising cookies, and we do not use social media cookies that follow you to other websites.",
-      "Kakao's address search window sets its own cookies when you open it. We do not set, read or control them.",
+      "Kakao's address search window sets its own cookies when you open it, and it also connects to Kakao's own statistics and advertising servers. We do not set, read or control these cookies.",
     ],
   },
   {
@@ -448,7 +448,7 @@ export const termsSections: InfoSection[] = [
     heading: "Delivery",
     blocks: [
       "We dispatch your order within 3 business days of payment. Saturdays, Sundays and public holidays are not business days.",
-      "Delivery fees and the conditions for free delivery are shown on the [Shipping & Returns](/shipping-returns) page, in your bag and at checkout. We deliver only within Korea, and we cannot deliver to remote islands and mountain areas at the moment.",
+      "Delivery fees and the conditions for free delivery are shown on the [Shipping & Returns](/shipping-returns) page, in your bag and at checkout. We deliver only within Korea, and we cannot deliver to remote islands and mountain areas at the moment. Delivery to some other islands may also be difficult: if we cannot deliver your order, we contact you and refund it in full.",
       "When your order leaves our warehouse we send you a notice with the tracking number, and you can follow your order in [My Account](/account/orders). An order may be sent in more than one parcel.",
       "If you need to change the delivery address, please contact [Customer Service](/customer-service) as soon as possible. We can change it until the warehouse starts preparing your order.",
       "If we cannot dispatch your order on time, we tell you. If an item turns out to be out of stock after you have paid, we let you know and refund the amount you paid for it within 3 business days of your payment.",
@@ -462,10 +462,10 @@ export const termsSections: InfoSection[] = [
       { list: [
         "Before dispatch: you can cancel the whole order yourself in [My Account](/account/orders) until the warehouse starts preparing it. The payment is cancelled automatically.",
         "Change of mind: you can withdraw from a purchase within 7 days of delivery by requesting a return in your [order details](/account/orders) or by contacting [Customer Service](/customer-service). You pay the cost of sending the item back.",
-        "Faulty or wrong items: if a product is faulty, or different from its description or from what you ordered, you can request a return within 7 days of delivery in your order details and we pay the cost of sending it back. After that, please contact [Customer Service](/customer-service).",
+        "Faulty or wrong items: if a product is faulty, or different from its description or from what you ordered, you can request a return within 7 days of delivery in your order details and we pay the cost of sending it back. After that, contact [Customer Service](/customer-service) within 3 months of delivery.",
       ] },
       "We refund within 3 business days after we receive the returned item, to the card or easy-payment account you used. We let you know when the refund is complete.",
-      "If you return only part of an order that had free delivery, and the items you keep no longer reach the amount for free delivery, the delivery fee is deducted from your refund once.",
+      "If you return only part of an order that had free delivery, and the items you keep no longer reach the amount for free delivery, the delivery fee is deducted from your refund once. We do not deduct it when you return an item because it is faulty, wrong or not as described. If you return the whole order for one of those reasons, we also refund the delivery fee you paid.",
       "Items that have lost value because you used or damaged them cannot be returned because of a change of mind. Opening the packaging to check the product does not affect your right to return it. Any product with its own restrictions shows them on the product page before you buy.",
     ],
   },

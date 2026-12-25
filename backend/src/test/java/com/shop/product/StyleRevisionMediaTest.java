@@ -244,6 +244,34 @@ class StyleRevisionMediaTest {
     }
 
     @Test
+    @DisplayName("공개한 뒤 스타일 실측을 고치면 (STB-106): 실측표 새 버전에 공통 값과 컬러별 값이 함께 남고, 지난 기록은 글자와 해시가 그대로다")
+    void measurementRevision() {
+        long id = publishedStyle();
+        Map<String, Object> first = open(id, null, "SIZE_GUIDE");
+        long nv = jdbc.queryForObject("SELECT STYLE_COLOR_ID FROM PRD_STYLE_COLOR WHERE STYLE_ID = ? AND COLOR_DISPLAY_NM = '네이비'", Long.class, id);
+        jdbc.update("UPDATE PRD_SKU SET SIZE_MEASUREMENT_OVERRIDE_JSON = '{\"TOTAL_LENGTH\": 66}' WHERE STYLE_COLOR_ID = ?", nv);
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        @SuppressWarnings("unchecked") Map<String, Map<String, Object>> size = json.readValue(
+                jdbc.queryForObject("SELECT SIZE_MEASUREMENT_JSON FROM PRD_STYLE_CONTENT WHERE STYLE_ID = ?", String.class, id), Map.class);
+        size.get("M").put("TOTAL_LENGTH", 70);
+        clock.set(BASE.plusDays(1));
+        as(MD, () -> revisions.request(MD, id, new StyleRevisionService.RevisionInput(null, Map.of("SIZE_MEASUREMENT_JSON", size), null, contentRv(id), null)));
+        clock.set(BASE.plusDays(1).plusHours(1));
+        as(APPROVER, () -> revisions.approve(APPROVER, id, "확인"));
+
+        Map<String, Object> second = open(id, null, "SIZE_GUIDE");
+        assertThat(l(second.get("CONTENT_SCHEMA_VER"))).isEqualTo(2);
+        var now = json.readTree(second.get("CONTENT_JSON").toString());
+        assertThat(now.at("/공통/M/TOTAL_LENGTH").asInt()).isEqualTo(70);
+        assertThat(now.at("/컬러별/" + nv + "/M/TOTAL_LENGTH").asInt()).isEqualTo(66);
+        assertThat(now.at("/컬러별").size()).isEqualTo(1);   // 따로 없는 컬러는 스타일 값을 쓴다
+        Map<String, Object> old = hist(l(first.get("STYLE_DISPLAY_CONTENT_HIST_ID")));
+        assertThat(old.get("CONTENT_JSON").toString()).isEqualTo(first.get("CONTENT_JSON").toString());
+        assertThat((byte[]) old.get("CONTENT_HASH")).isEqualTo((byte[]) first.get("CONTENT_HASH"));
+        assertThat(l(old.get("REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID"))).isEqualTo(l(second.get("STYLE_DISPLAY_CONTENT_HIST_ID")));
+    }
+
+    @Test
     @DisplayName("미디어: 등록(해시·픽셀) → 자기 검수 409 → 통과 → 대표 이미지 새 버전 → 교체본 통과(옛 행 삭제·버전 교체·보존) → 중지·재개·삭제")
     void mediaFlow() {
         long id = publishedStyle();
