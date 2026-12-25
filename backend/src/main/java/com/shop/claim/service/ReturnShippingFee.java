@@ -138,4 +138,23 @@ public class ReturnShippingFee {
             claims.insertHist(h);
         }
     }
+
+    /** 이미 써 버려 거두지 못한 구매 적립을 환불에서 뺀 내역. 환불 요청에는 뺀 뒤의 금액만 남으므로 반품 신청의 이력에 적어 매일 검증이 맞춰 본다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordPointShortage(long orderItemId, long amt, String refundKey, LocalDateTime now) {
+        Actor a = ActorContext.current();
+        ClaimRows.Claim c = claims.lockClaimById(mapper.findLastClaim(orderItemId));
+        if (mapper.touch(c.claimId, c.rowVer, now, a.type().name(), a.id()) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
+        ClaimRows.Hist h = new ClaimRows.Hist();
+        h.claimId = c.claimId;
+        h.beforeStatusCd = h.afterStatusCd = c.claimStatusCd;
+        h.statusChangeReasonCd = "REFUND_REQUESTED";
+        Map<String, Object> j = new LinkedHashMap<>();
+        j.put("refund", refundKey);
+        j.put("pointShortage", amt);
+        h.statusChangeDetailDesc = JSON.writeValueAsString(j);
+        h.occurredAt = now;
+        h.claimRowVer = c.rowVer + 1;
+        claims.insertHist(h);
+    }
 }

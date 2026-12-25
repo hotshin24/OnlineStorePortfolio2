@@ -72,6 +72,7 @@ class PointLedgerServiceTest {
 
     @Autowired PointLedgerService points;
     @Autowired PointExpireBatchService batch;
+    @Autowired MePointController view;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager tm;
     long max, m, other;
@@ -204,6 +205,28 @@ class PointLedgerServiceTest {
         run(() -> points.releaseUse(ORDER));
         assertThat(points.balance(m)).isEqualTo(800);
         assertThat(tx(() -> points.expire(m))).as("이미 지난 원래 건에 되돌려 사라지지 않음").isZero();
+    }
+
+    @Test
+    @DisplayName("고객 조회: 쓸 수 있는 금액, 예정, 30일 안에 끝나는 금액이 따로 나오고 내역은 새 것부터 이어 본다. 다른 회원의 것과 지급 사유는 없다")
+    void customerView() {
+        grant("V1", "OTHER", 700, TODAY.plusDays(30));
+        grant("V2", "PURCHASE", 1_000, TODAY.plusDays(31));
+        tx(() -> points.schedule(purchase("V3", 90)));
+        run(() -> points.reserveUse(m, ORDER, 100));
+        var me = org.springframework.security.oauth2.jwt.Jwt.withTokenValue("t").header("alg", "none").subject(String.valueOf(m)).build();
+        assertThat(view.balance(me)).isEqualTo(new MePointController.Balance(1_600, 90, 600, TODAY.plusDays(30), true));
+        var first = view.history(me, null, null, 3);
+        assertThat(first.items().stream().map(PointLedgerMapper.HistoryLine::amt)).containsExactly(-100L, 90L, 1_000L);
+        assertThat(view.history(me, null, first.nextCursor(), 3)).satisfies(h -> {
+            assertThat(h.items()).hasSize(1).first().satisfies(l -> assertThat(l.toString()).contains("700").doesNotContain("시험,"));
+            assertThat(h.nextCursor()).isNull();
+        });
+        assertThat(view.history(me, "USED", null, 10).items()).hasSize(1);
+        assertThat(view.history(me, "EARNED", null, 10).items()).hasSize(3);
+        code(() -> view.history(me, "X", null, 10), ErrorCode.INVALID_REQUEST);
+        var he = org.springframework.security.oauth2.jwt.Jwt.withTokenValue("t").header("alg", "none").subject(String.valueOf(other)).build();
+        assertThat(view.balance(he)).isEqualTo(new MePointController.Balance(0, 0, 0, null, false));
     }
 
     @Test
