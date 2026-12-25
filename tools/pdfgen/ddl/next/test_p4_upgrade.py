@@ -157,7 +157,7 @@ GOOD += [('석 달 전에 바뀐 연락처로 계좌를 확인', CHG % '2026-09-
  ('아직 40장이 이동 중', SENT + GOT(60, 'a')), ('받기 전에 이동을 취소', SENT + mv(1, 'TRANSFER_OUT', 'REVERSAL:TF261226-0001', 100, '(SELECT x FROM (SELECT MAX(SUPPLY_LEDGER_ID) x FROM INV_SUPPLY_LEDGER) z)', extra=(', REASON_NOTE_CN', ", '보내지 않기로 함'"))),
  ('모자란 PG 돈을 다음 지급에서 한 번 뺌', PO3 % (595602, -106602) + NEG2('CARRY_OVER'))]
 CL = lambda s: X('SCM_CARGO_LOSS_CLAIM', s, 'CARGO_LOSS_CLAIM_ID = 1')
-BREAK += [('원장에는 84만 원인데 청구에는 90만 원을 받았다고 적음 (L-6)', CL('RECEIVED_KRW_AMT = 900000'), 'CARGO_CLAIM_RECEIVED'), ('잃은 상품의 합이 청구액보다 1달러 적음', CL("LOSS_ITEM_JSON = JSON_SET(LOSS_ITEM_JSON, '$[0].claimAmt', 1239)"), 'CARGO_CLAIM_ITEMS'),
+BREAK += [('원장에는 84만 원인데 청구에는 90만 원을 받았다고 적음 (L-6)', CL('RECEIVED_KRW_AMT = 900000'), 'CARGO_CLAIM_RECEIVED'), ('잃은 상품의 합이 청구액보다 1달러 적음', CL("LOSS_ITEM_JSON = JSON_SET(LOSS_ITEM_JSON, '$[0].claimForeignAmt', 1239)"), 'CARGO_CLAIM_ITEMS'),
  ('다른 선적의 상품을 잃었다고 적음', CL("LOSS_ITEM_JSON = JSON_SET(LOSS_ITEM_JSON, '$[0].cargoShipmentItemId', 999)"), 'CARGO_CLAIM_ITEMS'), ('보험금을 포워더에게 청구', CL('COUNTERPARTY_VENDOR_ID = 93'), 'CARGO_CLAIM_COUNTERPARTY')]
 GUARD = re.compile(r'FROM (\w+) WHERE (\w+) IS NOT NULL\) THEN SIGNAL')
 read = lambda f: open(f, encoding='utf-8').read()
