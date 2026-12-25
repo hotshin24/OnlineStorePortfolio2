@@ -8,10 +8,16 @@ import { measurementOf } from "@/lib/measurement";
 // 상품 찾기 (#1, AI-103~AI-112)의 조건 줄, 더 보기, 정렬, 비교. 모델을 부르지 않고 서버가 준 값만 보인다.
 // 조건을 빼거나 바꾸는 것은 고객이 누를 때만 보낸다. 화면이 스스로 조건을 풀지 않는다.
 
-export type Condition = { kind: string; value: string; must: boolean; label: string };
+/** 조건의 출처 (사진조건-1 A). 서버가 준 것만 보이고, 없거나 모르는 값이면 짐작해 적지 않는다 */
+export const SOURCES = { MESSAGE: "from your message", CHOICE: "your choice", PHOTO: "from your photo", SUGGESTED: "suggested" } as const;
+export type Source = keyof typeof SOURCES;
+export type Condition = { kind: string; value: string; must: boolean; label: string; source?: Source };
+const KIND_NAMES: Record<string, string> = { CATEGORY: "Type", GENDER: "For", MIN_PRICE: "Price", MAX_PRICE: "Price", PRICE_BELOW: "Price", COLOR: "Color", SIZE: "Size", MATERIAL: "Material" };
+/** "Color: Beige (from your message)". 출처가 없으면 서버가 준 이름 그대로 */
+export const sourced = (c: Condition) => (c.source ? `${KIND_NAMES[c.kind] ? `${KIND_NAMES[c.kind]}: ` : ""}${c.label} (${SOURCES[c.source]})` : c.label);
 export type SearchSort = "MATCH" | "NEW" | "PRICE_ASC";
 export type SearchView = {
-  conditions: Condition[]; relaxed: Condition[]; sort: SearchSort;
+  conditions: Condition[]; relaxed: Condition[]; /** 고객이 이번 말에서 빼 달라고 해서 서버가 뺀 조건 (조건철회-1 A) */ removed: Condition[]; /** 고객이 말했지만 거르지 못한 것의 이름 (STB-159) */ notApplied: string[]; sort: SearchSort;
   /** 새로 찾지 않은 답이면 null */
   totalCount: number | null; remainingCount: number | null; exact: boolean; stateToken: string;
 };
@@ -36,7 +42,7 @@ type Row = Record<string, unknown>;
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter((x): x is Row => typeof x === "object" && x !== null) : []);
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
-const conditions = (v: unknown): Condition[] => rows(v).flatMap((c) => (text(c.kind) && text(c.value) && text(c.label) ? [{ kind: text(c.kind)!, value: text(c.value)!, label: text(c.label)!, must: c.must !== false }] : []));
+const conditions = (v: unknown): Condition[] => rows(v).flatMap((c) => (text(c.kind) && text(c.value) && text(c.label) ? [{ kind: text(c.kind)!, value: text(c.value)!, label: text(c.label)!, must: c.must !== false, source: typeof c.source === "string" && Object.hasOwn(SOURCES, c.source) ? (c.source as Source) : undefined }] : []));
 
 /** 답의 선택 단추. 상품 찾기와 스타일리스트가 같은 모양을 쓴다 */
 export function readChoices(raw: unknown): ChoiceSet | null {
@@ -55,7 +61,7 @@ export function readFound(raw: unknown): Found | null {
   return {
     products: rows(a.products).filter((p) => text(p.styleNo)) as FoundProduct[],
     search: {
-      conditions: conditions(s.conditions), relaxed: conditions(s.relaxed), sort: SEARCH_SORTS.find((x) => x.value === s.sort)?.value ?? "MATCH",
+      conditions: conditions(s.conditions), relaxed: conditions(s.relaxed), removed: conditions(s.removed), notApplied: Array.isArray(s.notApplied) ? s.notApplied.filter((x): x is string => !!text(x)) : [], sort: SEARCH_SORTS.find((x) => x.value === s.sort)?.value ?? "MATCH",
       totalCount: count(s.totalCount), remainingCount: count(s.remainingCount), exact: s.exact !== false, stateToken: text(s.stateToken)!,
     },
     choices: readChoices(raw),

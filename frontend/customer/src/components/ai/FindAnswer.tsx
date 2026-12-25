@@ -5,7 +5,7 @@ import form from "@/components/ui/Form.module.css";
 import { aiApi } from "@/lib/ai";
 import type { AiAnswer } from "@/lib/aiRun";
 import { formatPrice } from "@/lib/format";
-import { appendNew, compareProducts, isBudget, MAX_COMPARE, readFound, SEARCH_SORTS, searchProducts, type ChoiceOption, type CompareTable, type Condition, type Found, type SearchAction } from "@/lib/productSearch";
+import { appendNew, compareProducts, isBudget, MAX_COMPARE, readFound, SEARCH_SORTS, searchProducts, sourced, type ChoiceOption, type CompareTable, type Condition, type Found, type SearchAction } from "@/lib/productSearch";
 import type { ProductCardData } from "@/lib/product";
 import { AnswerNotes, AnswerTables } from "./AnswerParts";
 import { Choices } from "./Choices";
@@ -111,6 +111,9 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
           </ul>
         )}
         {search.relaxed.length > 0 && <p className={styles.small}>Nothing matched your preference, so we left out: {search.relaxed.map((c) => c.label).join(", ")}.</p>}
+        {/* removed의 source는 그 조건이 처음 들어온 곳이라 쓰지 않는다. 빼 달라고 한 곳은 늘 고객의 글이다 */}
+        {search.removed.length > 0 && <p className={styles.small}>Removed: {search.removed.map((c) => c.label).join(", ")} (from your message)</p>}
+        {search.notApplied.length > 0 && <p className={form.notice} role="note">We couldn&apos;t filter by: {search.notApplied.join(", ")}. Please check these yourself.</p>}
         <p ref={countRef} role="status" tabIndex={-1} className={styles.count}>
           {n === null ? "" : n === 0 ? "No matches." : `${n.toLocaleString("en-US")}${search.exact ? "" : "+"} ${n === 1 && search.exact ? "match" : "matches"} · showing ${products.length}`}
         </p>
@@ -321,7 +324,7 @@ function ConditionChip({ condition: c, off, onRemove, onBudget }: { condition: C
   return (
     <li className={styles.condition}>
       <span>
-        {c.label}
+        {sourced(c)}
         {!c.must && " (nice to have)"}
       </span>
       {isBudget(c.kind) && (
