@@ -77,10 +77,13 @@ class DailyCheckMonitorTest {
     @Autowired InventoryCheckMapper inv;
     @Autowired MemberAccountMapper mbr;
     @Autowired OrderDailyCheckService ordBatch;
+    @Autowired SumChecks sums;
+    private final BatchRunner.BatchContext quiet = org.mockito.Mockito.mock(BatchRunner.BatchContext.class, i -> i.getMethod().getName().equals("now") ? java.time.LocalDateTime.of(2026, 12, 6, 12, 0) : org.mockito.Mockito.RETURNS_DEFAULTS.answer(i));
     @Autowired PaymentDailyCheckService payBatch;
     @Autowired DeliveryDailyCheckService dlvBatch;
     @Autowired InventoryReconService invBatch;
     @Autowired MemberWithdrawalBatchService mbrBatch;
+    @Autowired com.shop.member.sanction.SanctionChecks sanctionChecks;
     @Autowired BatchMonitorService monitor;
 
     static final String JOB_COLS = "LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT, LAST_ALERT_REASON_CD, RESPONSIBLE_ADMIN_USER_ID, USE_YN,"
@@ -123,6 +126,7 @@ class DailyCheckMonitorTest {
     // ---------------------------------------------------------------- 규칙마다 위반 1건 (되돌리는 트랜잭션)
 
     /** 규칙 → 위반 행을 만드는 SQL. 다른 규칙·DB 제약에 걸리지 않게 테스트 데이터 행을 고른다 */
+    static final String SANCTION_COLS = "SANCTION_ID, MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, RELEASE_REQUESTED_BY_ADMIN_USER_ID, RELEASE_REQUESTED_AT, RELEASE_APPROVED_BY_ADMIN_USER_ID, RELEASED_AT, RELEASED_BY_TYPE_CD, RELEASED_BY, RELEASE_REASON_CD, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT";
     static final Map<String, List<String>> CASES = new LinkedHashMap<>();
 
     static {
@@ -151,6 +155,14 @@ class DailyCheckMonitorTest {
         // 탈퇴 회원 5의 끝난 주문에 수령인 정보가 남음 (구현 IM-865 A)
         CASES.put("WITHDRAWN_ORDER_PII", List.of("UPDATE ORD_ORDER SET MEMBER_ID = 5 WHERE ORDER_ID = 6", "UPDATE PAY_PAYMENT SET MEMBER_ID = 5 WHERE ORDER_ID = 6",
                 "UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = '2026-11-28', PII_RETENTION_END_DT = '2031-11-28' WHERE ORDER_ID = 6"));
+        // 자동 확정(이력 39)보다 먼저 만들어지고 끝나지 않은 반품 신청 (STB-59)
+        CASES.put("CONFIRMED_WITH_OPEN_CLAIM", List.of("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET STATUS_CHANGED_AT = CURDATE() - INTERVAL 1 HOUR WHERE ORDER_ITEM_STATUS_HIST_ID = 39",
+                "INSERT INTO CLM_CLAIM (CLAIM_NO, REQUEST_GROUP_NO, ORDER_ID, CLAIM_TYPE_CD, APPLICANT_TYPE_CD, REQUESTED_AT, CLAIM_STATUS_CD, STATUS_CHANGED_AT, AUTO_APPROVAL_YN, APPROVED_AT,"
+                        + " PICKUP_METHOD_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) SELECT 'C20261201-999999', 'C20261201-999999', ORDER_ID, 'RETURN', 'MEMBER', '2026-12-01', 'APPROVED', '2026-12-01', 'Y',"
+                        + " '2026-12-01', 'CUSTOMER_SEND', 'SYSTEM', 'test', CURDATE() - INTERVAL 2 DAY FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = 9",
+                "INSERT INTO CLM_CLAIM_ITEM (CLAIM_ID, CLAIM_ITEM_KIND_CD, ORDER_ITEM_ID, SKU_ID, REQUESTED_QTY, ITEM_RESULT_CD, CUSTOMER_REASON_CD, WITHDRAWAL_BASIS_CD, DEADLINE_JUDGMENT_CD,"
+                        + " RESTRICTION_JUDGMENT_CD, TAXATION_TYPE_CD, CREATED_BY_TYPE_CD, CREATED_BY) SELECT LAST_INSERT_ID(), 'ORDER_ITEM', 9, SKU_ID, 1, 'PENDING', 'SIMPLE_CHANGE_OF_MIND', 'SIMPLE_CHANGE_7D',"
+                        + " 'WITHIN_DEADLINE', 'NOT_APPLICABLE', 'TAXABLE', 'SYSTEM', 'test' FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = 9"));
         CASES.put("STATUS_CURRENT", List.of("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED' WHERE ORDER_ITEM_ID = 1"));
         CASES.put("ONE_CLICK_SAVED_METHOD", List.of("UPDATE PAY_PAYMENT SET PAYMENT_METHOD_CD = 'ONE_CLICK' WHERE PAYMENT_ID = 1",
                 "UPDATE PAY_PAYMENT_PROCESSING SET PAYMENT_WINDOW_TYPE_CD = 'BILLING', MID_PURPOSE_CD = 'BILLING' WHERE PAYMENT_ID = 1"));
@@ -186,16 +198,23 @@ class DailyCheckMonitorTest {
         CASES.put("GRADE_STANDARD_APPLY", List.of("UPDATE INV_STOCK_GRADE_STANDARD SET DEFAULTS_APPLIED_AT = NULL, DEFAULTS_APPLIED_STOCK_CNT = NULL WHERE STOCK_GRADE_STANDARD_ID = 4"));   // 적용되지 않은 채 하루 지남 (구현 IM-634 A)
         CASES.put("STOCK_ROW_MISSING", List.of("DELETE FROM INV_STOCK WHERE STOCK_ID = 22"));   // SKU 11 부산 행 (구현 IM-620 A)
         CASES.put("STOCK_LOCATION", List.of("UPDATE INV_STOCK SET WAREHOUSE_LOCATION_ID = 10 WHERE STOCK_ID = 17"));   // 이천 현재고가 부산 로케이션을 가리킴 (창고 WC-10 A)
+        CASES.put("SANCTION_MEMBER_STATUS", List.of("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'SUSPENDED' WHERE MEMBER_ID = 1"));   // 정지 제재 없이 상태만 바꿈
+        CASES.put("SANCTION_SUM_APPROVAL", List.of("INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9001, 1, 'REVIEW', 'ADMIN', 'REVIEW_ABUSE', 'ENDED', '2026-10-21 00:00:00', '2026-10-01 00:00:00', '2026-10-21 00:00:00', 7, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'ADMIN', '7', '2026-10-01 00:00:00')",
+                "INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9002, 1, 'REVIEW', 'ADMIN', 'REVIEW_ABUSE', 'ENDED', '2026-11-10 00:00:00', '2026-10-21 00:00:00', '2026-11-10 00:00:00', 9, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'ADMIN', '9', '2026-10-21 00:00:00')"));   // 20일 + 20일, 담당자는 다름
+        CASES.put("SANCTION_REPLACED_APPROVAL", List.of("INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9001, 1, 'ORDER', 'ADMIN', 'RETURN_ABUSE', 'RELEASED', '2026-11-01 00:00:00', '2026-10-01 00:00:00', NULL, 7, 1, '2026-10-01 00:00:00', 7, '2026-11-01 00:00:00', 1, '2026-11-01 00:00:00', 'ADMIN', '1', 'REPLACED', 1, 'ADMIN', '7', '2026-10-01 00:00:00')"));
+        CASES.put("SANCTION_RELEASE_HIST", List.of("INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9001, 1, 'ORDER', 'ADMIN', 'RETURN_ABUSE', 'ACTIVE', '2026-10-01 00:00:00', '2026-10-01 00:00:00', NULL, 7, 1, '2026-10-01 00:00:00', 7, '2026-11-01 00:00:00', NULL, NULL, NULL, NULL, NULL, 1, 'ADMIN', '7', '2026-10-01 00:00:00')"));
         CASES.put("WITHDRAWN_DETAIL_REMAINS", List.of("INSERT INTO MBR_MEMBER_DETAIL (MEMBER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (5, 'SYSTEM', 'test', NOW(6))"));
     }
 
     private Map<String, Long> allCounts() {
         Map<String, Long> all = new LinkedHashMap<>();
         all.putAll(counts(OrderDailyCheckService.RULES, ord::countCheck));
+        for (SumChecks.Rule r : SumChecks.ORDER) if (CASES.containsKey(r.code())) all.put(r.code(), sums.check(quiet, new SumChecks.Rule(r.code(), r.table(), r.idCol(), 2), new LinkedHashMap<>()));   // 번호로 나눠 보는 규칙 (STB-30 C)
         all.putAll(counts(PaymentDailyCheckService.RULES, pay::countCheck));
         all.putAll(counts(DeliveryDailyCheckService.RULES, dlv::countCheck));
         all.putAll(counts(InventoryReconService.RULES, inv::countCheck));
         all.putAll(counts(MemberWithdrawalBatchService.CHECK_RULES, mbr::countCheck));
+        all.putAll(counts(com.shop.member.sanction.SanctionChecks.RULES, sanctionChecks::count));
         return all;
     }
 

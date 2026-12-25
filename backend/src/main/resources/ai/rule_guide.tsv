@@ -16,6 +16,7 @@ ORD_DAILY_CHECK	DISCOUNT_SUM	주문의 프로모션·쿠폰 할인 금액이 상
 ORD_DAILY_CHECK	COUPON_STATE	주문에 쓴 쿠폰의 상태가 주문과 맞지 않음 (예약·사용·복원 누락)	ORDERS	주문 상태와 쿠폰 상태 확인, 개발 담당에게 전달
 ORD_DAILY_CHECK	STATUS_HIST_CHAIN	주문 상품의 상태 이력이 앞뒤로 이어지지 않음	ORDERS	개발 담당에게 전달
 ORD_DAILY_CHECK	WITHDRAWN_ORDER_PII	탈퇴한 회원의 끝난 주문에 옮겼어야 할 이름, 연락처, 상세 주소가 남아 있음	ORDERS	탈퇴 확정 작업이 실패했는지 확인
+ORD_DAILY_CHECK	CONFIRMED_WITH_OPEN_CLAIM	끝나지 않은 반품 신청이 있는데 배치가 자동으로 구매 확정함 (최근 8일)	ORDERS	반품 신청의 진행을 확인하고 고객센터에 알림
 ORD_DAILY_CHECK	STATUS_CURRENT	주문 상품의 지금 상태가 마지막 이력과 다르거나 첫 이력이 없음	ORDERS	개발 담당에게 전달
 PAY_DAILY_CHECK	ONE_CLICK_SAVED_METHOD	원클릭 결제인데 저장된 결제수단이나 전용 가맹점 번호가 없음 (원클릭은 2차 기능)	PAYMENT_EXCEPTIONS	예외 처리함에서 확인
 PAY_DAILY_CHECK	NULL_METHOD_INTEGRATED	결제 수단이 비어 있을 수 없는 상태인데 비어 있음	PAYMENT_EXCEPTIONS	예외 처리함에서 PG 기록과 비교
@@ -110,4 +111,5 @@ PAY_DAILY_CHECK	PAYMENT_CANCELED_SUM	결제에 적힌 취소 금액이 실제로
 PAY_DAILY_CHECK	REFUND_PENDING_SUM	결제에 적힌 환불 처리 중 금액이 아직 끝나지 않은 환불을 더한 값과 다름	-	결제 목록에서 그 결제의 상세를 열어 취소 내역 상태를 확인하고 개발 담당에게 전달
 PAY_DAILY_CHECK	REFUND_REQUEST_DONE_SUM	환불 요청에 적힌 완료 금액이 그 요청으로 실제로 끝난 환불을 더한 값과 다름	REFUNDS	환불 요청 상세의 취소 내역과 비교
 PAY_DAILY_CHECK	SHORTAGE_THREE_WAY	팔았는데 보내지 못한 상품의 재고 해제, 출고 요청의 부족 수량, 환불 요청이 서로 맞지 않음. 모두 잡지는 못함: 돌려줄 상품 금액이 0원에 가깝거나, 배송비만 돌려주거나, 뒤의 다른 환불로 남은 돈이 없으면 빠진 환불 요청을 못 봄	REFUNDS	그 주문의 환불 요청이 빠졌는지 확인
+ORD_DAILY_CHECK	WAIVED_FEE_REFUND	반품한 상품의 낸 금액과 실제로 돌려준 금액의 차이가 그 주문의 배송비 규칙(면제받은 배송비를 한 번 뺌, 모두 판매자 잘못이면 처음 낸 배송비를 돌려줌)으로 설명되지 않음	REFUNDS	그 반품의 환불 금액과 주문의 배송비를 비교
 ORD_DAILY_CHECK	RETURN_THREE_WAY	반품된 상품의 주문 기록, 재고로 돌아온 수량, 반품 신청의 승인 수량이 서로 다름. 신청 기록이 없는 옛 반품은 재고 기록과만 비교함	ORDERS	주문 상세의 반품 수량과 재고 기록을 비교

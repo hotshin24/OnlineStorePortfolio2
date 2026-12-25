@@ -87,6 +87,11 @@ public class AdConsentNotices implements NotificationBusinessApplier {
     }
 
     @Override
+    public boolean locksMemberFirst() {
+        return true;
+    }
+
+    @Override
     public void apply(NotificationSendRow row, LocalDateTime at) {
         Map<String, Object> vars = NotificationService.JSON.readValue(row.templateVariableJson == null ? "{}" : row.templateVariableJson,
                 new TypeReference<LinkedHashMap<String, Object>>() {});

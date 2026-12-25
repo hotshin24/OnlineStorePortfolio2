@@ -6,7 +6,8 @@
     <!-- 창고를 떠난 출고(SHIPPED_AT 있음, 출고 확정 무효·출발 전 취소 제외)의 송장 취소가 아닌 운송장.
          재발송 줄(주문 상품 ID 없음)은 원래 운송장 상품 줄의 주문 상품으로 잇는다 (DC-106 A) -->
     <select id="findWaybillLines" resultType="com.shop.delivery.domain.CustomerWaybillLine">
-        SELECT w.SHIPMENT_WAYBILL_ID, w.TRACKING_NO, w.SHIPMENT_WAYBILL_STATUS_CD, s.SHIPPED_AT, w.EXPECTED_DELIVERY_DT, w.DELIVERED_AT,
+        SELECT w.SHIPMENT_WAYBILL_ID, w.TRACKING_NO, w.SHIPMENT_WAYBILL_STATUS_CD, s.SHIPPED_AT, w.EXPECTED_DELIVERY_DT, w.DELIVERED_AT, w.DELIVERY_HANDOVER_METHOD_CD AS RECEIPT_METHOD_CD,
+               le.DELIVERY_FAILURE_REASON_CD AS FAILURE_REASON_CD, CASE WHEN le.DELIVERY_FAILURE_REASON_CD IS NOT NULL THEN le.REDELIVERY_SCHEDULED_DT END AS REDELIVERY_DT, le.TRACKING_EVENT_ID IS NOT NULL AS HAS_HISTORY,
                COALESCE(ri.ORDER_ITEM_ID, oi.ORDER_ITEM_ID) AS ORDER_ITEM_ID, wi.PACKED_QTY
           FROM DLV_SHIPMENT_REQUEST r
           JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
@@ -14,11 +15,50 @@
           JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
           JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID
           LEFT JOIN DLV_SHIPMENT_REQUEST_ITEM oi ON oi.SHIPMENT_REQUEST_ITEM_ID = ri.ORIGINAL_SHIPMENT_REQUEST_ITEM_ID
+          LEFT JOIN LATERAL (SELECT e.TRACKING_EVENT_ID, e.DELIVERY_FAILURE_REASON_CD, e.REDELIVERY_SCHEDULED_DT FROM DLV_SHIPMENT_TRACKING_EVENT e
+                              WHERE e.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID AND e.INVALIDATED_AT IS NULL AND e.WAYBILL_STATUS_CD IS NOT NULL
+                                AND e.STATUS_DECISION_CD IN ('APPLIED', 'STATUS_UNCHANGED', 'STALE_EVENT') AND COALESCE(e.CORRECTION_ACTION_CD, '') &lt;&gt; 'INVALIDATE_EVENT'
+                              ORDER BY e.EVENT_OCCURRED_AT DESC, COALESCE(e.COURIER_EVENT_SEQUENCE_NO, -1) DESC, e.TRACKING_EVENT_ID DESC LIMIT 1) le ON TRUE
          WHERE r.ORDER_ID = #{orderId}
            AND s.SHIPPED_AT IS NOT NULL
            AND s.SHIPMENT_STATUS_CD NOT IN ('DISPATCH_VOIDED', 'CANCELED_BEFORE_DISPATCH')
            AND w.SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED'
          ORDER BY s.SHIPPED_AT, w.SHIPMENT_WAYBILL_ID, ri.SHIPMENT_REQUEST_ITEM_ID
+    </select>
+
+    <select id="findParcel" resultType="com.shop.delivery.mapper.CustomerDeliveryMapper$Parcel">
+        SELECT FALSE AS pickup, w.SHIPMENT_WAYBILL_ID AS waybillId
+          FROM ORD_ORDER o JOIN DLV_SHIPMENT_REQUEST r ON r.ORDER_ID = o.ORDER_ID
+          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+          JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+          JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
+          JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID
+         WHERE o.ORDER_NO = #{orderNo} AND o.MEMBER_ID = #{memberId} AND w.TRACKING_NO = #{trackingNo} AND s.SHIPPED_AT IS NOT NULL
+           AND s.SHIPMENT_STATUS_CD NOT IN ('DISPATCH_VOIDED', 'CANCELED_BEFORE_DISPATCH') AND w.SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED'
+        UNION
+        SELECT TRUE, w.PICKUP_WAYBILL_ID
+          FROM ORD_ORDER o JOIN DLV_PICKUP_REQUEST r ON r.ORDER_ID = o.ORDER_ID
+          JOIN DLV_PICKUP_REQUEST_ITEM ri ON ri.PICKUP_REQUEST_ID = r.PICKUP_REQUEST_ID
+          JOIN DLV_PICKUP_WAYBILL_ITEM wi ON wi.PICKUP_REQUEST_ITEM_ID = ri.PICKUP_REQUEST_ITEM_ID
+          JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = wi.PICKUP_WAYBILL_ID
+         WHERE o.ORDER_NO = #{orderNo} AND o.MEMBER_ID = #{memberId} AND w.TRACKING_NO = #{trackingNo} AND w.PICKUP_WAYBILL_STATUS_CD NOT IN ('INVOICE_CANCELED', 'WAYBILL_CANCELED')
+         LIMIT 1
+    </select>
+
+    <sql id="eventSource"><choose><when test="p.pickup">DLV_PICKUP_TRACKING_EVENT</when><otherwise>DLV_SHIPMENT_TRACKING_EVENT</otherwise></choose></sql>
+    <sql id="eventId"><choose><when test="p.pickup">PICKUP_TRACKING_EVENT_ID</when><otherwise>TRACKING_EVENT_ID</otherwise></choose></sql>
+    <sql id="eventWaybill"><choose><when test="p.pickup">PICKUP_WAYBILL_ID</when><otherwise>SHIPMENT_WAYBILL_ID</otherwise></choose></sql>
+    <sql id="eventStatus"><choose><when test="p.pickup">PICKUP_WAYBILL_STATUS_CD</when><otherwise>WAYBILL_STATUS_CD</otherwise></choose></sql>
+    <select id="findEvents" resultType="com.shop.delivery.mapper.CustomerDeliveryMapper$Event">
+        SELECT e.<include refid="eventId"/> AS eventId, e.EVENT_OCCURRED_AT AS occurredAt, e.<include refid="eventStatus"/> AS statusCd, e.LOCATION_NM AS locationNm
+          FROM <include refid="eventSource"/> e
+         WHERE e.<include refid="eventWaybill"/> = #{p.waybillId} AND e.INVALIDATED_AT IS NULL AND e.<include refid="eventStatus"/> IS NOT NULL
+           AND e.STATUS_DECISION_CD IN ('APPLIED', 'STATUS_UNCHANGED', 'STALE_EVENT') AND COALESCE(e.CORRECTION_ACTION_CD, '') &lt;&gt; 'INVALIDATE_EVENT'
+        <if test="cursor != null">AND (e.EVENT_OCCURRED_AT, COALESCE(e.COURIER_EVENT_SEQUENCE_NO, -1), e.<include refid="eventId"/>) &lt;
+               (SELECT c.EVENT_OCCURRED_AT, COALESCE(c.COURIER_EVENT_SEQUENCE_NO, -1), c.<include refid="eventId"/> FROM <include refid="eventSource"/> c
+                 WHERE c.<include refid="eventId"/> = #{cursor} AND c.<include refid="eventWaybill"/> = #{p.waybillId})</if>
+         ORDER BY e.EVENT_OCCURRED_AT DESC, COALESCE(e.COURIER_EVENT_SEQUENCE_NO, -1) DESC, e.<include refid="eventId"/> DESC
+         LIMIT #{limit}
     </select>
 
     <select id="findRequestStatuses" resultType="string">

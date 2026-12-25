@@ -94,5 +94,7 @@ public interface OrderDiscountMapper {
     List<PolicyRow> findOpenPolicies(@Param("now") LocalDateTime now);
     List<TargetRow> findTargets(@Param("policyIds") Collection<Long> policyIds, @Param("now") LocalDateTime now);
     MemberFacts findMemberFacts(@Param("memberId") long memberId, @Param("now") LocalDateTime now);
+    /** 지금 쓸 수 있는 기간의 쿠폰. 먼저 끝나는 것부터 */
+    List<Long> findUsableCouponIds(@Param("memberId") long memberId, @Param("now") LocalDateTime now, @Param("limit") int limit);
     List<UsedCoupon> findUsedCoupons(@Param("orderId") long orderId);
 }

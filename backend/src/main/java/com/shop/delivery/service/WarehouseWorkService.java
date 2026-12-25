@@ -309,9 +309,9 @@ public class WarehouseWorkService {
         ShipmentRequestItemRow it = mapper.findRequestItemsByIds(List.of(itemId)).get(0);   // 요청 잠금 뒤 다시 읽음
         if (!SHORTAGE_STATES.contains(r.shipmentRequestStatusCd))
             throw new BusinessException(ErrorCode.SHORTAGE_QTY_EXCEEDED, "결품을 받지 않는 출고 요청 상태입니다: " + r.shipmentRequestStatusCd);
-        // 재발송 줄의 확보는 출고 요청 상품에 걸려 있는데 아래 해제는 주문 상품으로 찾는다. 원래 요청에 남은 확보가 있으면 그것이 풀리므로 받지 않는다 (1차 결품은 주문 출고만, IM-81 A)
-        if (!"ORDER".equals(r.shipmentRequestReasonCd))
-            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "재발송 출고의 결품은 여기서 받지 않습니다. 주문 출고 요청만 됩니다.");
+        boolean reship = "MISSING_ITEM_RESHIPMENT".equals(r.shipmentRequestReasonCd);   // 1차의 재발송은 출고 누락뿐이다
+        if (!reship && !"ORDER".equals(r.shipmentRequestReasonCd))
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "이 원인의 출고는 결품을 받지 않습니다: " + r.shipmentRequestReasonCd);
         int available = it.packableQty();
         if (qty > available)
             throw new BusinessException(ErrorCode.SHORTAGE_QTY_EXCEEDED, "결품 수량 " + qty + "이 결품으로 받을 수 있는 수량 " + available + "을 넘습니다.",
@@ -319,6 +319,7 @@ public class WarehouseWorkService {
         // ① 출고 요청 상품
         if (mapper.addOutOfStock(new ItemShortageChange(itemId, qty, "PICKING_SHORTAGE", now, it.rowVer)) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "출고 요청 상품 " + itemId + "이 다른 처리에서 바뀌었습니다.");
+        if (reship) return reshipShortage(r, it, qty, key, now);
         int eventCnt = it.outOfStockEventCnt + 1;
         // ② 재고 확보 해제 + 현장 발견 예외. 일반 주문 확보는 주문 상품으로 찾는다 (IC-483 A ②)
         //    재고 행보다 회원 행을 먼저: 뒤의 공급 곤란 통지가 회원 행을 공유 잠금으로 확인한다 (구현 IM-971 A)
@@ -335,7 +336,26 @@ public class WarehouseWorkService {
                         .ifPresent(j -> orders.markDelivered(o, oItems, oi.orderItemId, j, itemId, key, qty,
                                 "피킹 결품으로 다시 판정 (출고 요청 상품 ID " + itemId + ")", now));
         }
-        // ④ 요청이 다 끝났는지 (출고 + 결품 + 취소 = 요청, 취소 대기 없음, DC-50 A)
+        closeIfFinished(r, itemId, key, now);
+        // ⑤ 결품 환불 요청
+        RefundRequestRow refund = refunds.createOutOfStock(new OutOfStockRefund(itemId, eventCnt, key, qty, applied.itemCanceled(), applied.orderAllCanceled()), now);
+        return new ShortageResult(true, null, key, r.shipmentRequestStatusCd, refund == null ? null : refund.refundRequestId);
+    }
+
+    /**
+     * 재발송할 상품이 창고에 없음 (STB-78). 재발송에 잡은 재고만 풀고 실물 수량을 맞추며, 원래 박스의 재발송 수량을 되돌려(DC-125 A) 재고가 생기면 다시 재발송할 수 있게 한다.
+     * 주문 상품은 이미 보낸 것이라 취소하지 않고 환불과 고객 통지도 만들지 않는다. 못 보낸 수량의 환불은 정하지 않았다(결정 대기 28번).
+     */
+    private ShortageResult reshipShortage(ShipmentRequestRow r, ShipmentRequestItemRow it, int qty, String key, LocalDateTime now) {
+        if (mapper.addShortageReshippedQty(new ItemQtyChange(it.originalShipmentWaybillId, it.originalShipmentRequestItemId, -qty, null)) == 0)
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "원래 박스의 재발송 수량을 되돌릴 수 없습니다. 운송장 " + it.originalShipmentWaybillId);
+        commitments.release(List.of(new ReleaseLine(it.orderItemId, qty, key, it.shipmentRequestItemId)), ReleaseReason.OUT_OF_STOCK);
+        closeIfFinished(r, it.shipmentRequestItemId, key, now);
+        return new ShortageResult(true, null, key, r.shipmentRequestStatusCd, null);
+    }
+
+    /** 요청이 다 끝났으면 닫는다 (출고 + 결품 + 취소 = 요청, 취소 대기 없음, DC-50 A) */
+    private void closeIfFinished(ShipmentRequestRow r, long itemId, String key, LocalDateTime now) {
         List<ShipmentRequestItemRow> items = mapper.findRequestItems(List.of(r.shipmentRequestId));
         boolean finished = items.stream().allMatch(i -> i.shippedQty + i.outOfStockQty + i.canceledQty == i.requestQty && i.cancelPendingQty == 0);
         if (finished) {
@@ -354,9 +374,6 @@ public class WarehouseWorkService {
             r.rowVer++;
             history.request(r, before, "OUT_OF_STOCK", null, itemId, key, items, now);
         }
-        // ⑤ 결품 환불 요청
-        RefundRequestRow refund = refunds.createOutOfStock(new OutOfStockRefund(itemId, eventCnt, key, qty, applied.itemCanceled(), applied.orderAllCanceled()), now);
-        return new ShortageResult(true, null, key, r.shipmentRequestStatusCd, refund == null ? null : refund.refundRequestId);
     }
 
     // ---------------------------------------------------------------- 출고 생성
@@ -504,7 +521,7 @@ public class WarehouseWorkService {
             Long declared = declaredValues.forNewBox(lines.stream().map(l -> new DeclaredValues.Line(byId.get(l.shipmentRequestItemId()).orderItemId,
                     byId.get(l.shipmentRequestItemId()).skuId, l.qty())).toList());
             String key = "ISSUE:" + s.shipmentNo + ":" + boxNo;
-            return new Prep(key, issueRequest(s, key, boxSizeCd, lines.stream().mapToInt(PackLine::qty).sum(), declared));
+            return new Prep(key, issueRequest(s, key, boxSizeCd, lines.stream().mapToInt(PackLine::qty).sum(), declared, its.stream().map(i -> i.orderId).toList()));
         });
         String trackingNo;
         try {
@@ -555,12 +572,17 @@ public class WarehouseWorkService {
     }
 
     /** 택배사에 보낼 발번 요청. 보내는 곳·고객 코드는 창고 행, 받는 곳은 출고 행 (재발번도 같은 모양, DC-8 A) */
-    public WaybillIssueRequest issueRequest(ShipmentRow s, String key, String boxSizeCd, int itemQty, Long declaredValueAmt) {
+    public WaybillIssueRequest issueRequest(ShipmentRow s, String key, String boxSizeCd, int itemQty, Long declaredValueAmt, Collection<Long> orderIds) {
+        // 공동현관 출입 방법은 출고에 두지 않고 보낼 때 주문에서 읽는다 (DC-7 A). 합포장은 받는 곳이 같으므로 가장 나중 주문의 것
+        var entrance = orders.entranceAccess(orderIds);
         WarehouseRow w = mapper.findWarehouse(s.warehouseId);
         return new WaybillIssueRequest(key, w.courierCustomerCd, w.courierPickupBranchCd, w.waybillDisplayNm, w.postalCodeVal,
                 w.roadAddr + (w.detailAddr == null ? "" : " " + w.detailAddr), w.representativePhoneNo,
                 s.recipientNm, cipher.decryptToString(s.recipientMobilePhoneNumberEnc), s.postalCodeVal,
-                s.roadAddr + " " + cipher.decryptToString(s.detailAddressEnc), boxSizeCd, itemQty, declaredValueAmt);
+                s.roadAddr + " " + cipher.decryptToString(s.detailAddressEnc), boxSizeCd, itemQty, declaredValueAmt,
+                s.deliveryPlaceCd, s.deliveryRequestEnc == null ? null : cipher.decryptToString(s.deliveryRequestEnc),
+                entrance == null ? null : entrance.entranceAccessMethodCd,
+                entrance == null || entrance.entranceAccessEnc == null ? null : cipher.decryptToString(entrance.entranceAccessEnc));
     }
 
     private void checkPackable(ShipmentRow s, List<PackLine> lines, List<ShipmentRequestItemRow> items) {

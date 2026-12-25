@@ -164,6 +164,7 @@ class PaymentBatchTest {
         String pk = "pk-" + key();
         pg.prepare(pk, r -> { throw new PgUnknownResultException("read timeout"); });
         assertThat(payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest(pk, AMOUNT)).paymentStatusCd).isEqualTo("UNKNOWN");
+        jdbc.update("UPDATE PAY_PAYMENT SET APPROVAL_REQUESTED_AT = ? WHERE PAYMENT_NO = ?", NOW.minusMinutes(5), paymentNo);   // 요청이 가는 중인 시간(2분)은 지남
         return pk;
     }
 
@@ -308,6 +309,35 @@ class PaymentBatchTest {
         assertThat(payment(no).get("PAYMENT_STATUS_CD")).isEqualTo("UNKNOWN");
         assertThat(n(run(r).get("SKIP_CNT"))).isEqualTo(2);
         assertThat((String) run(r).get("RESULT_SUMMARY_JSON")).contains("\"skipped_waiting_result\": 2");
+    }
+
+    private String commitment(String orderNo) {
+        return jdbc.queryForObject("SELECT c.STOCK_COMMITMENT_STATUS_CD FROM INV_STOCK_COMMITMENT c JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = c.ORDER_ITEM_ID"
+                + " JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ?", String.class, orderNo);
+    }
+
+    @Test
+    @DisplayName("결과를 끝내 모르는 결제 (대기-59 A ③): 조회 한도에 닿고 기한이 사흘 지나도 재고는 잡힌 채 남고, 그 뒤 승인으로 확인되면 정상 결제가 된다 (지금 동작)")
+    void unknownHoldsStockUntilResolved() {
+        String orderNo = newOrder(), no = startCard(orderNo);
+        String pk = unknownPayment(no);
+        jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = ?, PAYMENT_DUE_AT = ? WHERE ORDER_NO = ?", NOW.minusDays(3), NOW.minusDays(3).plusMinutes(30), orderNo);
+        pg.prepareInquiry(pk, req -> { throw new PgUnknownResultException("timeout"); });
+        jdbc.update("UPDATE PAY_PAYMENT SET INQUIRY_CNT = 9, NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
+        batch.inquireUnknownApprovals();
+        batch.expireOverdueOrders();
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("NEXT_INQUIRY_AT", null).containsEntry("MANUAL_CHECK_REASON_CD", "INQUIRY_LIMIT_EXCEEDED");
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
+        assertThat(commitment(orderNo)).isEqualTo("RESERVED");
+        batch.inquireUnknownApprovals();   // 한도 뒤에는 자동으로 다시 묻지 않는다
+        assertThat(pg.inquiries(pk)).isEqualTo(1);
+
+        pg.prepareInquiry(pk, req -> approval(pk, no));
+        jdbc.update("UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
+        batch.inquireUnknownApprovals();
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("ABNORMAL_APPROVAL_YN", "N");
+        assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
+        assertThat(commitment(orderNo)).isEqualTo("ALLOCATED");
     }
 
     @Test
@@ -456,7 +486,7 @@ class PaymentBatchTest {
         PgPayment.Card c = a.card();
         return new PgPayment(a.status(), a.paymentKey(), a.lastTransactionKey(), a.method(), a.approvedAt(), a.totalAmount(), a.balanceAmount(), a.discountAmount(), a.isPartialCancelable(),
                 new PgPayment.Card(c.amount(), c.issuerCode(), c.acquirerCode(), c.number(), -1, c.isInterestFree(), c.interestPayer(), c.approveNo(), c.useCardPoint(), c.cardType(), c.ownerType(), c.authMethod()),
-                a.easyPay(), a.receiptUrl());
+                a.easyPay(), a.receiptUrl(), a.orderId());
     }
 
     @Test
@@ -507,6 +537,20 @@ class PaymentBatchTest {
         webhooks.processInbox();
         assertThat(inbox(no)).containsEntry("WEBHOOK_PROCESSING_STATUS_CD", "APPLIED");
         assertThat(payment(no).get("PAYMENT_STATUS_CD")).isEqualTo("APPROVED");
+    }
+
+    @Test
+    @DisplayName("웹훅: 결제사가 알려 준 거래가 다른 주문의 것이면 결제를 바꾸지 않고 운영 검토로 (대기-27 A)")
+    void webhookOtherOrder() throws Exception {
+        String orderNo = newOrder();
+        String no = startCard(orderNo);
+        String pk = unknownPayment(no);
+        pg.prepareInquiry(pk, r -> approval(pk, "20260101-AAAAAA001"));
+        assertThat(postWebhook(webhookBody(pk, no, "DONE", "2026-12-06T11:59:00+09:00"))).isEqualTo(200);
+        webhooks.processInbox();
+        assertThat(inbox(no)).containsEntry("WEBHOOK_PROCESSING_STATUS_CD", "NEEDS_REVIEW").containsEntry("WEBHOOK_PROCESSING_REASON_CD", "TARGET_MISMATCH");
+        assertThat(payment(no).get("PAYMENT_STATUS_CD")).isEqualTo("UNKNOWN");
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
     }
 
     @Test

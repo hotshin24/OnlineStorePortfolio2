@@ -1,4 +1,5 @@
 import { memberCall } from "@/lib/order";
+import { orLockText } from "@/lib/lockRetry";
 
 // 내 배송지 주소록 API (고객 17, 회원 배송지 1차 C-311 A, 구현 IM-955 A). 백엔드 MeAddressController.
 
@@ -66,5 +67,5 @@ export function addressErrorText(e: unknown): string {
   if (code === "DELIVERY_ADDRESS_LIMIT_EXCEEDED") return "You can save up to 20 addresses. Delete one to add another.";
   if (code === "DELIVERY_ADDRESS_NOT_FOUND") return "This address no longer exists. Please refresh.";
   if (code === "INVALID_REQUEST") return "Please check the address details.";
-  return "Something went wrong. Please try again.";
+  return orLockText(code, "Something went wrong. Please try again.");
 }

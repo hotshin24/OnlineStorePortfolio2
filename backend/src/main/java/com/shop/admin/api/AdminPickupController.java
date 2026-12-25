@@ -84,9 +84,12 @@ public class AdminPickupController {
     public record CreateRequest(@NotBlank String claimNo, LocalDate desiredPickupDt, String requestNote) {}
     public record SenderRequest(String name, String mobilePhone, String postalCode, String roadAddress, String lotNumberAddress, String legalDongCd, String detailAddress,
                                 String placeCd, String requestNote, @NotNull Long rowVersion) {}
-    public record CancelRequest(@NotBlank @Size(max = 167) String reasonDesc, @NotNull Long rowVersion) {}
+    /** reasonCd: ADDRESS_CHANGED 회수지 변경(비우면 이것), OTHER 그 밖 */
+    public record BookingCancelRequest(String reasonCd, @NotBlank @Size(max = 167) String reasonDesc) {}
+    /** reasonCd: CUSTOMER_SEND 고객 직접 발송, OTHER 그 밖(비우면 이것) */
+    public record CancelRequest(String reasonCd, @NotBlank @Size(max = 167) String reasonDesc, @NotNull Long rowVersion) {}
     public record ReasonRequest(@NotBlank @Size(max = 167) String reasonDesc) {}
-    public record BookRequest(@NotNull List<Long> pickupRequestIds, @NotNull List<Box> boxes) {}
+    public record BookRequest(@NotNull List<Long> pickupRequestIds, @NotNull List<Box> boxes, String overLimitReason) {}
     public record BoxesRequest(List<Box> boxes) {}
     public record ArrivalRequest(@NotNull LocalDateTime arrivedAt, @NotBlank @Size(max = 167) String basis, @NotNull Long rowVersion) {}
     public record WeightRequest(@NotNull Integer weightGram, @NotNull Long rowVersion) {}
@@ -202,7 +205,7 @@ public class AdminPickupController {
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public PickupResult cancel(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody CancelRequest b) {
         scope(p, find.warehouseOfRequest(id));
-        PickupResult r = requests.cancel(id, b.reasonDesc(), b.rowVersion());
+        PickupResult r = requests.cancel(id, b.reasonCd() == null ? "OTHER" : b.reasonCd(), b.reasonDesc(), b.rowVersion());
         log(p, req, "DLV_PICKUP_REQUEST", id, "회수 요청 취소", b.reasonDesc(), Map.of());
         return r;
     }
@@ -214,8 +217,8 @@ public class AdminPickupController {
     public ResponseEntity<Booking> book(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @Valid @RequestBody BookRequest b) {
         List<Long> ids = b.pickupRequestIds().stream().filter(Objects::nonNull).toList();
         authz.requireWarehouses(p.adminUserId(), ids.stream().map(find::warehouseOfRequest).filter(Objects::nonNull).toList());
-        Booking r = bookings.book(ids, b.boxes());
-        log(p, req, "DLV_PICKUP", r.pickupId(), "회수 택배 접수", null, Map.of("회수요청ID", ids, "결과확인중", r.resultPending()));
+        Booking r = bookings.book(ids, b.boxes(), b.overLimitReason());
+        log(p, req, "DLV_PICKUP", r.pickupId(), "회수 택배 접수", b.overLimitReason(), Map.of("회수요청ID", ids, "결과확인중", r.resultPending()));
         return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
@@ -248,9 +251,9 @@ public class AdminPickupController {
 
     @PostMapping("/pickups/{id}/cancel")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public PickupResult cancelBooking(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ReasonRequest b) {
+    public PickupResult cancelBooking(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody BookingCancelRequest b) {
         scope(p, find.warehouseOfPickup(id));
-        PickupResult r = bookings.cancelBooking(id, b.reasonDesc());
+        PickupResult r = bookings.cancelBooking(id, b.reasonCd() == null ? "ADDRESS_CHANGED" : b.reasonCd(), b.reasonDesc());
         log(p, req, "DLV_PICKUP", id, "회수 접수 취소", b.reasonDesc(), Map.of());
         return r;
     }

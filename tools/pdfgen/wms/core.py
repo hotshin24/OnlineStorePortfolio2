@@ -436,7 +436,7 @@ USAGE_NEW = [('PACKING_WAITING', '포장 대기', 'Packing Waiting', '꺼낸 물
 # 정책 그룹 WAREHOUSE_POLICY (소유 SCM): (키, 한글, 영문, 값(비우면 [미정]), 단위, 근거, 설명)
 POLICY = [
  ('RECEIPT_SAMPLE_RT', '입고 표본 검수 비율', 'Receipt Sample Rate', '10', 'PERCENT', 'WC-152 A', '생산·구매 입고에서 열어 볼 비율 [예]'),
- ('RECEIPT_ACCEPTABLE_DEFECT_RT', '표본 불량 허용 비율', 'Acceptable Sample Defect Rate', '', 'PERCENT', 'WC-152 A', '표본 불량이 이 비율을 넘으면 전수로 바꾼다 [미정]'),
+ ('RECEIPT_ACCEPTABLE_DEFECT_RT', '표본 불량 허용 비율', 'Acceptable Sample Defect Rate', '4', 'PERCENT', 'WC-152 A', '표본 불량이 이 비율을 넘으면 전수로 바꾼다. 이 값만으로 합격을 정하지 않고 품목의 검사 기준과 표본 크기를 함께 보고 사람이 정한다 (기준값-4차 A)'),
  ('INSPECTION_TARGET_PRODUCTION', '생산·구매 입고 검수 목표 시간', 'Production Inspection Target Hours', '48', 'HOUR', 'WC-155 A', '도착 일시부터 [예]'),
  ('INSPECTION_TARGET_RETURN', '반송·창고 이동 검수 목표 시간', 'Return Inspection Target Hours', '24', 'HOUR', 'WC-155 A', '도착 일시부터 [예]'),
  ('UNIDENTIFIED_ALERT_DAYS', '미확인 입고 알림 일수', 'Unidentified Inbound Alert Days', '7', 'DAY', 'WC-147 A', '이 일수가 지나도 클레임과 잇지 못하면 알린다 [예]'),
@@ -445,14 +445,16 @@ POLICY = [
  ('STOCKTAKE_CYCLE_B_DAYS', 'B등급 실사 주기', 'Grade B Stocktake Cycle Days', '90', 'DAY', 'WC-175 A', '[예]'),
  ('STOCKTAKE_CYCLE_C_DAYS', 'C등급 실사 주기', 'Grade C Stocktake Cycle Days', '180', 'DAY', 'WC-175 A', '사은품·운영자재도 이 주기 [예]'),
  ('STOCKTAKE_DAILY_LOCATION_CNT', '하루 순환 실사 선반 수', 'Daily Stocktake Location Count', '20', 'PIECE', 'WC-175 A', '창고마다 [예]'),
- ('PACK_WEIGHT_TOLERANCE_RT', '포장 무게 허용 차이 비율', 'Packing Weight Tolerance Rate', '', 'PERCENT', 'WC-186 A', '예상 무게와 이 비율 넘게 다르면 화면이 알린다 [미정]'),
+ ('PACK_WEIGHT_TOLERANCE_RT', '포장 무게 허용 차이 비율', 'Packing Weight Tolerance Rate', '5', 'PERCENT', 'WC-186 A', '예상 무게와 이 비율 넘게 다르면 화면이 알린다 (기준값-4차 A)'),
  ('WORK_RECORD_RETENTION_PERIOD', '창고 작업 기록 보관 기간', 'Work Record Retention Period', '36', 'MONTH', 'WC-193 A', '피킹·포장·이동·실사·세트 작업 [예]'),
  ('RECEIPT_RETENTION_PERIOD', '입고·검수 기록 보관 기간', 'Receipt Retention Period', '60', 'MONTH', 'WC-193 A', '거래 종료 뒤. 해외 협력사는 생산·소싱 84개월 [예]'),
  ('LOT_RETENTION_PERIOD', '로트 보관 기간', 'Lot Retention Period', '120', 'MONTH', 'WC-193 A', '마지막 출고 뒤 [예]'),
- ('EMPTY_LOCATION_STOCK_RETENTION_PERIOD', '빈 선반 재고 행 보관 기간', 'Empty Location Stock Retention Period', '', 'DAY', 'WC-129 A', '수량 0인 행을 지우기까지 [미정]'),
+ ('EMPTY_LOCATION_STOCK_RETENTION_PERIOD', '빈 선반 재고 행 보관 기간', 'Empty Location Stock Retention Period', '30', 'DAY', 'WC-129 A', '수량 0인 행을 지우기까지. 가리키는 행, 이동 중 재고, 끝나지 않은 작업이 없고 이동 기록이 남아 있을 때만 지운다. 화면에서 고칠 수 없고 Flyway로만 바꾼다 (기준값-4차 A)'),
  ('UNIDENTIFIED_RECHECK_DAYS', '미확인 물품 재확인 주기', 'Unidentified Goods Recheck Cycle Days', '30', 'DAY', 'WC-199 A', '첫 알림 뒤에도 클레임과 잇지 못한 미확인 입고를 이 주기마다 고객센터에 다시 대조하라고 알린다 [예]'),
  ('UNIDENTIFIED_LONG_KEEP_DAYS', '미확인 물품 장기 보관 기준', 'Unidentified Goods Long Keep Days', '365', 'DAY', 'WC-199 A', '입고부터 이 일수가 지나면 법무 검토를 알린다. 처분은 하지 않는다(WC-197 A) [예]'),
 ]
+import os as _po, sys as _ps; _ps.path.insert(0, _po.path.join(_po.path.dirname(_po.path.abspath(__file__)), '..', 'util')); import policy_range as _PR4  # 허용 범위 (기준값-4차 A)
+POLICY = [r[:6] + ((r[6] + (_PR4.note('WAREHOUSE_POLICY', r[0]) if ('WAREHOUSE_POLICY', r[0]) in _PR4.RANGE else '')),) + r[7:] for r in POLICY]
 CONFIRM = [
  ('본 설계 테이블 이름', '19개 모두 후보다 (WC-194 A). 재고 원장의 `RECEIPT_ID`, `RECEIPT_INSPECTION_ID`, `DISPOSAL_WORK_ID`와 맞는 이름이다.', '테이블 19개'),
  ('본 설계 정책값', '정책 그룹 `WAREHOUSE_POLICY` 17개(WC-199 A로 2개 더함) 중 값 [미정] 3개(표본 불량 허용 비율, 포장 무게 허용 차이 비율, 빈 선반 행 보관 기간), 나머지는 [예]다.', '`WAREHOUSE_POLICY`'),
