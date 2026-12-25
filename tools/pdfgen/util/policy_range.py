@@ -62,7 +62,7 @@ assert EDIT_N_992 <= set(RANGE) and not (EDIT_N & EDIT_N_992)
 EDIT_N |= EDIT_N_992
 def rng(gc, k): return RANGE.get((gc, k), ('', ''))
 # 시드 뒤 V 파일이 수정을 막은 것. 시드(V19~V24)는 이미 적용돼 다시 만들지 않으므로 edit_yn은 처음 값 Y를 준다. 지금 상태는 edit_now로 읽는다 (CM-61 A)
-EDIT_N_LATER = {('STOCK_POLICY', 'STOCKTAKE_APPROVAL_QTY'): 'V48'}
+EDIT_N_LATER = {('PRODUCT_POLICY', 'MAX_DISCOUNT_RATE_DEFAULT'): 'V46', ('STOCK_POLICY', 'STOCKTAKE_APPROVAL_QTY'): 'V48'}
 def edit_now(gc, k): return 'N' if (gc, k) in EDIT_N or (gc, k) in EDIT_N_LATER else 'Y'
 def edit_yn(gc, k): return 'N' if (gc, k) in EDIT_N else 'Y'
 # 정책값을 바꾸면 언제부터 적용되나 (공통코드 CM-59 A, 2026-12-25 사용자 승인). 정책값을 더하면 여기에도 적는다: 없으면 apply_scope가 멈춰 시드·정책값 목록을 만들 수 없다.

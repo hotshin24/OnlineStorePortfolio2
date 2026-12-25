@@ -41,11 +41,11 @@ export function DecisionDialog({ requestNo, approve, overLimit, onClose, onDone 
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={styles.lead}>
           {requestNo}
-          {overLimit > 0 && ` · 한도 초과 스타일 ${overLimit}`}
+          {overLimit > 0 && ` · 특별 할인 스타일 ${overLimit}`}
         </p>
         <p className={form.small}>
           {approve
-            ? "승인할 때 서버가 스타일을 잠그고 할인율을 다시 계산합니다. 그사이 정가 등이 바뀌어 할인율이 커졌으면 승인하지 않습니다 (PC-282 A)."
+            ? "승인할 때 서버가 스타일을 잠그고 할인율을 다시 계산합니다. 그사이 정가 등이 바뀌어 할인율이 커졌거나 할인 한도를 넘으면 승인하지 않습니다. 이 상품의 한도를 올려 달라고 했거나 승인한 관리자는 승인할 수 없습니다."
             : "반려하면 반영 전 가격 행과 그 특가의 복귀 행이 함께 철회됩니다 (PC-293 A)."}
         </p>
         {m.error && (

@@ -61,6 +61,14 @@ public class ProductChangeLog {
     }
 
     /** 가격 이력 적용 종료 일시 (SY-69 A, 구현 IM-327 A): 종료 변경 반영·스타일 전체 특가 연장·앞당기기·처음 종료 정하기 */
+    /** 할인 한도와 끝나는 때 (STB-123) */
+    public void discountLimit(long styleId, Integer beforeRt, LocalDateTime beforeEnd, Integer afterRt, LocalDateTime afterEnd) {
+        Map<String, Object[]> m = new LinkedHashMap<>();
+        m.put("DISCOUNT_LIMIT_RT", pair(beforeRt, afterRt));
+        m.put("DISCOUNT_LIMIT_APPLY_END_AT", pair(beforeEnd, afterEnd));
+        diff("PRD_STYLE", styleId, m, null);
+    }
+
     public void priceEnd(long priceHistId, Object before, Object after) {
         diff("PRD_PRICE_HIST", priceHistId, Map.of("APPLY_END_AT", pair(before, after)), null);
     }

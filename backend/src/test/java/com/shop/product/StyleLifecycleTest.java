@@ -414,6 +414,9 @@ class StyleLifecycleTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK WHERE SKU_ID > ?", Integer.class, maxSku)).isPositive();
         jdbc.update("UPDATE INV_STOCK SET DEFECTIVE_QTY = 1 WHERE SKU_ID > ?", maxSku);
         assertThat(assertError(() -> as(APPROVER, () -> lifecycle.delete(id)), ErrorCode.STYLE_DELETE_BLOCKED).properties().get("references").toString()).contains("STOCK");
+        LimitSeed.raise(jdbc, id);
+        assertThat(assertError(() -> as(APPROVER, () -> lifecycle.delete(id)), ErrorCode.STYLE_DELETE_BLOCKED).properties().get("references").toString()).contains("DISCOUNT_LIMIT_CHANGE");
+        LimitSeed.restore(jdbc);
         jdbc.update("UPDATE INV_STOCK SET DEFECTIVE_QTY = 0 WHERE SKU_ID > ?", maxSku);
         StyleLifecycleService.Deleted d = as(APPROVER, () -> lifecycle.delete(id));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK WHERE SKU_ID > ?", Integer.class, maxSku)).isZero();
