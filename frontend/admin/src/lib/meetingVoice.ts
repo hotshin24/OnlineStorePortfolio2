@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Meeting } from "./meeting";
+import { howToRead, VOICE_NAMES } from "./readAloud";
 import { installVoice, isStopWord, listen, speak, stopSpeaking, voiceSupport, type VoiceError, type VoiceSupport } from "./voice";
 
 // 회의를 말로 하는 흐름 (HACDS-1 A, HACDS-2 A): 누르고 말하기 → 인식한 문장 확인 → 보내기 → 답 → 진행자가 읽기 → 다시 누르고 말하기.
-// 지키는 것: 누르기 전에는 마이크가 켜지지 않음 · 인식한 문장은 사람이 [보내기]를 눌러야 감 · 읽는 동안 마이크는 꺼짐 · 읽는 글은 화면에 보이는 글자 그대로 ·
+// 지키는 것: 누르기 전에는 마이크가 켜지지 않음 · 인식한 문장은 사람이 [보내기]를 눌러야 감 · 읽는 동안 마이크는 꺼짐 · 읽는 글은 화면에 보이는 글자이고 읽는 법만 바꿈(readAloud.ts) ·
 // 말은 이 컴퓨터 안에서만 글자로 바꾸고(AI-98 A), 안 되는 브라우저면 글로만 씀. 소리를 저장하거나 보내지 않음
 
 /** listening 듣는 중, confirm 인식 완료, waiting 분석 중, reading 음성 응답 중 */
@@ -150,7 +151,7 @@ export function useMeetingVoice({ busy, onSend }: { busy: boolean; onSend: (text
       if (turn.current !== mine) return;
       if (i >= lines.length) return stop();
       setSaying(lines[i]);
-      if (!speak(lines[i], "ko-KR", () => next(i + 1))) {
+      if (!speak(howToRead(lines[i]), "ko-KR", () => next(i + 1), VOICE_NAMES)) {
         stop();
         setError(NO_VOICE);
       }

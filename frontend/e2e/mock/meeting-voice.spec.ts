@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { howToRead } from "../../admin/src/lib/readAloud";
 import { ADMIN, adminSession, fakeAi, ok, running } from "./lib";
 
 // 회의를 말로 하는 흐름 (HACDS-1 A, HACDS-2 A). 음성 인식, 읽어 주기, AI가 모두 가짜다: 화면의 규칙만 본다. 실제 마이크와 실제 인식률은 보지 않았다.
@@ -66,8 +67,8 @@ test("말하기 → 인식한 문장 확인 → 보내기 → 진행자가 읽�
 
   await expect.poll(() => win(page, (w) => w.spoken.length)).toBeGreaterThan(2);
   await expect(box(page).getByRole("status")).not.toContainText("음성 응답 중");
-  const spoken = await win(page, (w) => w.spoken), shown = (await page.locator("main").innerText()).replace(/\s+/g, " ");
-  for (const s of spoken) expect(shown, s).toContain(s);
+  const spoken = await win(page, (w) => w.spoken), shown = (await page.locator("[data-say]").filter({ visible: true }).allInnerTexts()).map((x) => howToRead(x.replace(/\s+/g, " ").trim()));
+  expect(spoken, "화면에 보이는 문장을 읽는 법만 바꾸어 차례대로").toEqual(shown);
   expect(spoken.join(" ")).toContain("최종 판단과 승인은 사람이 합니다.");
   expect(spoken.join(" "), "에이전트가 쓴 글은 읽지 않는다").not.toContain("에이전트가 쓴 글");
 

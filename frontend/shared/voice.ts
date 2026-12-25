@@ -105,10 +105,13 @@ export async function micName(): Promise<string | null> {
   }
 }
 
-/** 컴퓨터 안의 목소리로만 읽는다. 맞는 목소리가 없으면 false (화면의 글은 그대로 있음). 읽는 동안 마이크를 켜지 않는 것은 부르는 쪽 몫 */
-export function speak(text: string, lang: VoiceLang, onEnd: () => void): boolean {
-  const s = globalThis.speechSynthesis;
-  const voice = s?.getVoices().find((v) => v.localService && v.lang.replace("_", "-").startsWith(lang.slice(0, 2)));
+/** 이 컴퓨터 안의 목소리 */
+export const localVoices = (lang: VoiceLang) => (globalThis.speechSynthesis?.getVoices() ?? []).filter((v) => v.localService && v.lang.replace("_", "-").startsWith(lang.slice(0, 2)));
+
+/** 컴퓨터 안의 목소리로만 읽는다. 맞는 목소리가 없으면 false (화면의 글은 그대로 있음). 읽는 동안 마이크를 켜지 않는 것은 부르는 쪽 몫. prefer: 먼저 고를 목소리 이름 (없으면 첫째) */
+export function speak(text: string, lang: VoiceLang, onEnd: () => void, prefer: string[] = []): boolean {
+  const s = globalThis.speechSynthesis, all = localVoices(lang);
+  const voice = prefer.map((n) => all.find((v) => v.name.includes(n))).find(Boolean) ?? all[0];
   if (!voice || !text.trim()) return false;
   s.cancel();
   const u = new SpeechSynthesisUtterance(text);
