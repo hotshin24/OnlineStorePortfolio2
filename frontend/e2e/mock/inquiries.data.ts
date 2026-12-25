@@ -1,4 +1,4 @@
-// 고객센터 화면의 가짜 응답 자료 (29번). 모양은 18번의 18번_고객센터/01_API계약.md(s18-customer-center 7a0dc887d, 실제 DB 시험 전).
+// 고객센터 화면의 가짜 응답 자료 (29번). 모양은 18번의 18번_고객센터/01_API계약.md(s18-customer-center d10a23d53, 실제 DB 시험 전).
 // 계약이 바뀌면 이 파일부터 고친다. 여기로 통과한 시험은 실제 연동이 아니다.
 
 const g = (code: string, englishName: string) => ({ code, name: code, englishName });
