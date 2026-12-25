@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 /**
- * 관리자 로그인 계열 접속 기록 (SY-9 A, AD-18 A, IM-118 A). 로그인이 거절돼도 기록은 남는다.
+ * 관리자 로그인 계열 접속 기록 (SY-9 A, AD-18 A, IM-118 A). 로그인이 거절돼도 기록은 남아야 하므로 따로 커밋한다(REQUIRES_NEW).
  * 로그인 계열 행은 시도한 로그인 ID가 필수다 (CK_SYS_PII_ACCESS_LOG_LOGIN_TYPE).
  */
 @Component
@@ -27,11 +27,7 @@ public class AccessLogWriter {
         this.mapper = mapper;
     }
 
-    /**
-     * 로그인 트랜잭션에 함께 커밋한다 (STB-113). 로그인은 거절(BusinessException)이어도 커밋하므로 기록이 남는다.
-     * 따로 커밋하면 로그인 하나가 연결 두 개를 써서, 함께 들어온 로그인끼리 서로의 연결을 기다렸다.
-     */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void write(String typeCd, Long adminUserId, String loginId, Long sessionId, Request req, String failureReasonCd, LocalDateTime at) {
         AccessLogRow r = new AccessLogRow();
         r.accessedAt = at;
