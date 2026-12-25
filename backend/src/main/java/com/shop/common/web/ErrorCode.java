@@ -331,6 +331,23 @@ public enum ErrorCode {
     AI_STATE_CHANGED(HttpStatus.CONFLICT),                 // 고른 단추, 대화 상태, 고른 상품이 이 대화의 마지막 답의 것이 아님 (까닭은 가르지 않음)
     AI_LIMITED(HttpStatus.TOO_MANY_REQUESTS),              // 동시 1건, 하루 횟수, 금액, 대기 수
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),        // 모델이 꺼짐, 사용 중인 설정이 없거나 코드와 다름, 업체 지출 한도
+    // 상품평 (3차, PM-101 A~PM-147 A)
+    REVIEW_NOT_OPEN(HttpStatus.SERVICE_UNAVAILABLE),       // 상품평 기준값(REVIEW_POLICY)이 없거나 틀려 그 기능을 열 수 없음
+    REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없거나 볼 수 없거나 남의 상품평 (구분하지 않음)
+    REVIEW_NOT_WRITABLE(HttpStatus.CONFLICT),              // 배송 완료 전, 남은 수량 없음. reason으로 구분
+    REVIEW_PERIOD_ENDED(HttpStatus.CONFLICT),              // 쓰거나 고칠 기간이 지남
+    REVIEW_ALREADY_WRITTEN(HttpStatus.CONFLICT),           // 주문 상품 하나에 상품평 하나. 지운 것도 셈 (PM-123 A)
+    REVIEW_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 별점, 글 길이, 사이즈 체감, 신고 사유
+    REVIEW_PHOTO_INVALID(HttpStatus.BAD_REQUEST),          // 사진의 형식, 크기, 픽셀, 장수. reason과 photoIndex
+    REVIEW_PHOTO_BUSY(HttpStatus.SERVICE_UNAVAILABLE),     // 사진 검사가 밀려 차례를 받지 못함. 잠시 뒤 다시
+    REVIEW_REQUEST_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE), // 사진이 든 요청 전체가 한도를 넘음 (본문을 읽기 전)
+    REVIEW_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 상태에서 할 수 없는 처리
+    REVIEW_OBJECTION_PENDING(HttpStatus.CONFLICT),         // 처리하지 않은 이의가 있어 다른 길로 끝낼 수 없음 (AD-56 조건 2)
+    REVIEW_OBJECTION_SAME_ADMIN(HttpStatus.CONFLICT),      // 숨겼거나 그 신고를 인정한 관리자는 이의를 판단하지 못함 (PM-433 A)
+    REVIEW_OBJECTION_NOT_ALLOWED(HttpStatus.CONFLICT),     // 이의를 낼 수 없음. reason으로 구분
+    REVIEW_HOLD_REMAINS(HttpStatus.CONFLICT),              // 숨길 까닭이 남아 다시 보일 수 없음. holds에 까닭
+    REVIEW_ALREADY_REPORTED(HttpStatus.CONFLICT),          // 같은 내용을 이미 신고함 (PM-410 A)
+    REVIEW_SELF_REACTION(HttpStatus.CONFLICT),             // 자기 상품평에 신고·도움돼요
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;
