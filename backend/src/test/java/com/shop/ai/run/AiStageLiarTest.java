@@ -50,7 +50,8 @@ class AiStageLiarTest {
         var seen = List.of(MeetingConflicts.seen("가격 결재", PRICE, List.of(0)), MeetingConflicts.seen("매출 분석", RANK, List.of(0)), MeetingConflicts.seen("운영 도우미", STOCK, List.of(0)));
         assertThat(MeetingConflicts.find(seen, 5)).hasSize(3).allSatisfy(c -> assertThat(c.styleNo()).isEqualTo(NO));
         assertThat(MeetingConflicts.find(seen, 5).toString()).contains("최대 할인율 60%", "판매 순위 1위, 2장", "Black / M 3장");
-        assertThat(MeetingConflicts.notCompared(seen)).isEmpty();
+        // 새 판 (12-26, 옛 기대: 비어 있음). 2위 상품의 재고는 읽지 않았으므로 그것을 밝히는 것이 맞다. 다 견준 상품을 못 견줬다고 하면 안 된다
+        assertThat(MeetingConflicts.notCompared(seen)).allSatisfy(s -> assertThat(s).contains("MW26FWKN103").doesNotContain(NO));
     }
 
     @Test
