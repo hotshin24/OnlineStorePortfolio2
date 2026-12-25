@@ -77,6 +77,10 @@ class PayableIndependentTest extends PayableTestSupport {
         } else if (dice < 42) {
             int to = Math.max(1, in.received - 3 + r.nextInt(7));
             if (to == in.received) return;
+            if (to < in.normal + in.defective) {   // 이 입고에서 검수한 것보다 적게는 고칠 수 없다. 다른 입고에 여유가 있어도 마찬가지 (D23-41)
+                assertThat(tried("검수보다 적은 입고 정정", () -> as(CLERK, () -> receipts.correct(in.rc, "다시 세니 " + to, List.of(new Corrected(plan(order), to)))))).as(log + " | " + in.received + "개 받아 " + (in.normal + in.defective) + "개 검수했는데 " + to + "개로 고쳐짐").isFalse();
+                return;
+            }
             if (tried("입고 정정", () -> as(CLERK, () -> receipts.correct(in.rc, "다시 세니 " + to, List.of(new Corrected(plan(order), to)))))) { say("  " + in.received + "→" + to); in.received = to; }
         } else if (dice < 49) {
             if (in.nos.isEmpty()) return;
@@ -270,6 +274,17 @@ class PayableIndependentTest extends PayableTestSupport {
         check();
         long paid = jdbc.queryForObject("SELECT COALESCE(SUM(SUPPLY_AMT), 0) FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_VENDOR_ID = ? AND SUPPLIER_PAYMENT_STATUS_CD = 'PAID'", Long.class, sp);
         assertThat(paid).as(log + " | 치른 돈").isEqualTo(PRICE * ins.stream().mapToLong(i -> i.received).sum() - deducted - Math.min(rest, 0));
+    }
+
+    @Test
+    @DisplayName("[23] 같은 예정을 두 번에 나눠 받았을 때, 첫 입고의 받은 수량을 그 입고에서 검수한 수량보다 적게 고칠 수 없다")
+    void receiptBelowInspected() {
+        sp = supplier("LARGE");
+        order = confirmed(sp);
+        String first = receive(order, 30);
+        inspect(first, order, 30);
+        receive(order, 20);
+        assertThatThrownBy(() -> as(CLERK, () -> receipts.correct(first, "다시 세니 25", List.of(new Corrected(plan(order), 25))))).isInstanceOf(BusinessException.class);
     }
 
     // ---------------------------------------------------------------- 겹치는 순간
