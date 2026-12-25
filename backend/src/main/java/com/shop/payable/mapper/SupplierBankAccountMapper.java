@@ -18,6 +18,9 @@ public interface SupplierBankAccountMapper {
     /** 상태, 확인과 승인 기록, 적용 기간, 파기만 고친다. 계좌를 정하는 값은 이 문장에 없다 */
     int update(SupplierBankAccountRow row);
 
+    /** 파기: 상태 이력에 복사된 사유도 덮는다. 누가 언제 어떤 상태로 바꿨는지는 남는다 */
+    int purgeHistoryReasons(SupplierBankAccountRow row);
+
     /** 같은 협력사, 같은 순번의 모든 버전. 번호 순으로 잠근다 */
     List<SupplierBankAccountRow> lockVersions(@Param("supplierId") long supplierId, @Param("accountSn") int accountSn);
 

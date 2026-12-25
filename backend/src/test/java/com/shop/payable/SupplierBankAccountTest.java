@@ -44,6 +44,9 @@ class SupplierBankAccountTest extends PayableTestSupport {
         for (String no : List.of("00000000101235", "0000000010123", "11012345678901")) code(CLERK, () -> accounts.register(CLERK, accountForm(sp, null, "KRW", no)), ErrorCode.SUPPLIER_BANK_ACCOUNT_INPUT_INVALID);
         var f = accountForm(sp, null, "KRW", B);
         code(CLERK, () -> accounts.register(CLERK, new com.shop.payable.service.SupplierBankAccountService.AccountForm(sp, null, "KRW", "002", null, B, "시험 예금주", "까닭", f.changeRequestedAt(), "새 번호 1101234567")), ErrorCode.SUPPLIER_BANK_ACCOUNT_INPUT_INVALID);
+        for (String why : List.of("0000-0000-2023-45", "010-1234-5678로 연락", "번호 1 1 0 1 2 3 4", "\uFF11\uFF11\uFF10\uFF11\uFF12\uFF13\uFF14", "11\u200B0123\u200B4567", "2026-12-01-123456"))
+            code(CLERK, () -> accounts.register(CLERK, new com.shop.payable.service.SupplierBankAccountService.AccountForm(sp, null, "KRW", "002", null, B, "시험 예금주", "까닭", f.changeRequestedAt(), why)), ErrorCode.SUPPLIER_BANK_ACCOUNT_INPUT_INVALID);
+        as(CLERK, () -> accounts.register(CLERK, new com.shop.payable.service.SupplierBankAccountService.AccountForm(sp, null, "KRW", "002", null, B, "시험 예금주", "까닭", f.changeRequestedAt(), "2026-12-01 메일로 12월부터 바꾼다고 함")));
     }
 
     @Test
@@ -169,6 +172,10 @@ class SupplierBankAccountTest extends PayableTestSupport {
         assertThat(d.get("maskedAccountNo")).isNull();
         assertThat(d.get("accountHolderNm")).isNull();
         assertThat(num(detail(p, BOSS), "accountVer")).isEqualTo(1);
+        // 사람이 적은 글에는 이름이 들어 있을 수 있어 함께 지운다 (D23-46)
+        assertThat(jdbc.queryForMap("SELECT ACCOUNT_HOLDER_DIFFERENCE_REASON_CN AS a, CHANGE_REASON_CN AS b, VERIFICATION_RESULT_CN AS c, STATUS_CHANGE_REASON_CN AS d FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", a))
+                .containsEntry("a", null).containsEntry("b", "(파기함)").containsEntry("c", "(파기함)").containsEntry("d", "(파기함)");
+        assertThat(jdbc.queryForList("SELECT STATUS_CHANGE_REASON_CN FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER_BANK_ACCOUNT' AND TARGET_ROW_ID = ?", String.class, a)).contains("(파기함)").doesNotContain("거래 은행이 바뀜");
     }
 
     /** 협력사가 금액을 확인한 지급. 요청하기 바로 전 */

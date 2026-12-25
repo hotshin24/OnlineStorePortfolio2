@@ -284,8 +284,11 @@ public class SupplierBankAccountService {
         SupplierBankAccountRow a = mapper.lockVersions(at.supplierVendorId, at.accountSn).stream().filter(v -> v.supplierBankAccountId == id).findFirst().orElseThrow();
         if (!purgeTargets(Integer.MAX_VALUE).contains(id)) return false;   // 잠근 뒤 다시 본다
         a.maskedVerificationContactNo = null;
+        if (a.verificationResultCn != null) a.verificationResultCn = PURGED;
+        if (a.statusChangeReasonCn != null) a.statusChangeReasonCn = PURGED;
         a.piiPurgedAt = now();
         RowVersions.requireUpdated(mapper.update(a), TABLE, a.supplierBankAccountId);
+        mapper.purgeHistoryReasons(a);
         return true;
     }
 
@@ -346,11 +349,20 @@ public class SupplierBankAccountService {
 
     private static LocalDateTime time(Object v) { return v instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (LocalDateTime) v; }
 
-    /** 사유와 확인 내용에 계좌번호나 전화번호가 남지 않게 숫자 6자리 이상 이어진 글을 받지 않는다 */
+    /** 파기한 글 칸에 남기는 말. 비울 수 없는 칸(NOT NULL, 확인 칸 여섯이 함께 있어야 하는 CHECK)이라 덮어쓴다 */
+    static final String PURGED = "(파기함)";
+    private static final java.util.regex.Pattern DATE = java.util.regex.Pattern.compile("(?<![0-9][-./ ]?)20[0-9]{2}([-./])[0-9]{1,2}\\1[0-9]{1,2}(?![-./ ]?[0-9])");
+    private static final java.util.regex.Pattern DIGITS = java.util.regex.Pattern.compile("\\p{Nd}(?:[\\s\\p{Punct}\\p{Pd}·]*\\p{Nd}){5,}");
+
+    /**
+     * 사유와 확인 내용에 계좌번호나 전화번호가 남지 않게 한다. 끊어 적거나 띄어 쓰거나 전각으로 적어도 숫자가 6개 이상 이어지면 받지 않는다.
+     * 날짜 하나(2026-12-01)는 된다. 이름은 이 검사로 막지 못하므로 파기할 때 글 칸을 함께 덮는다
+     */
     private static String text(String v, String label, int max) {
         String t = v == null ? "" : v.strip();
         if (t.isEmpty() || t.length() > max) throw invalid(label + "을(를) 1~" + max + "자로 적어 주세요.");
-        if (t.matches("(?s).*[0-9]{6,}.*")) throw invalid(label + "에 계좌번호나 전화번호를 적지 마세요.");
+        String flat = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFKC).replaceAll("\\p{Cf}", "");
+        if (DIGITS.matcher(DATE.matcher(flat).replaceAll("날짜")).find()) throw invalid(label + "에 계좌번호나 전화번호를 적지 마세요.");
         return t;
     }
 
