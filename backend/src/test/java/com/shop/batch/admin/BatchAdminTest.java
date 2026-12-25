@@ -122,16 +122,16 @@ class BatchAdminTest {
     // ---------------------------------------------------------------- 조회
 
     @Test
-    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(앱 배치 54개, 이름으로 부르는 DB 프로시저 22개, 소셜 연결 폐기 재시도 IM-929 A, 회원 보관 정리 BT-78 A, 재판매 의심 보류 알림 IM-853 C, 알림 기한 감시 IM-534 A, 시스템 매일 검증 IM-547 A, 공통코드 매일 검증 IM-566 A), 마지막 실행과 실행 이력·재실행 묶음 조회")
+    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(앱 배치 55개, 이름으로 부르는 DB 프로시저 22개, 소셜 연결 폐기 재시도 IM-929 A, 회원 보관 정리 BT-78 A, 재판매 의심 보류 알림 IM-853 C, 알림 기한 감시 IM-534 A, 시스템 매일 검증 IM-547 A, 공통코드 매일 검증 IM-566 A), 마지막 실행과 실행 이력·재실행 묶음 조회")
     void listJobs() {
         List<JobView> list = service.jobs();
         assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE DELETED_AT IS NULL", Integer.class));
-        assertThat(jobs.codes()).hasSize(54);
+        assertThat(jobs.codes()).hasSize(55);
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
         // 작업 행이 서버 코드보다 먼저 오면 여기서 이름을 적어 뺀다. 지금은 모든 작업에 코드가 있다 (구현 IM-600 A~IM-610 A)
         // 코드를 기다리는 작업. 이름을 적은 만큼만 봐준다: 코드가 들어오면 이 줄이 실패하므로 지운다. next에 올릴 때는 비어 있어야 한다
-        assertThat(list).filteredOn(j -> !j.runnable).extracting(j -> j.jobCd).containsExactlyInAnyOrder("INV_CLOSING");   // 26번 s26-closing
+        assertThat(list).filteredOn(j -> !j.runnable).extracting(j -> j.jobCd).containsExactlyInAnyOrder("INV_CLOSING", "CLM_AUTO_WITHDRAW");   // 26번 s26-pricedrop, 16번 s16-next
         assertThat(BatchAdminService.PROCEDURES).hasSize(22);
         long running = runningRun();
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
