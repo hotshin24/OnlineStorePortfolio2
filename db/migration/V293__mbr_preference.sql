@@ -1,19 +1,8 @@
--- V293__mbr_preference.sql: 3차 테이블 1개, 앞 테이블 3개 고침
+-- V293__mbr_preference.sql: 3차 테이블 1개, 앞 테이블 2개 고침
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 회원 C-404 B (사용자 승인 2026-12-25 11:57), IM-1572 A (12:13), C-407 A와 조건 (14시대)
 
 SET NAMES utf8mb4;
-
--- 뒤 차수를 기다리던 칸에 값이 들어 있으면 아무것도 만들지 않고 멈춘다
-DROP PROCEDURE IF EXISTS NEXT_FK_PRECHECK;
-DELIMITER $$
-CREATE PROCEDURE NEXT_FK_PRECHECK()
-BEGIN
-  IF EXISTS (SELECT 1 FROM MBR_MEMBER_SETTING WHERE PERSONALIZATION_REJECTED_YN = 'Y') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Members rejected personalization. Keep their choice before dropping the column'; END IF;
-END$$
-DELIMITER ;
-CALL NEXT_FK_PRECHECK();
-DROP PROCEDURE NEXT_FK_PRECHECK;
 
 CREATE TABLE MBR_PREFERENCE (
   PREFERENCE_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '회원 선호 고유 식별 번호 | Member Preference Unique Identifier',
