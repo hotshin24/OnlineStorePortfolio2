@@ -180,6 +180,7 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     const told = await page.locator('section[aria-labelledby="insight-h"]').last().innerText(), card = await page.locator('section[aria-labelledby="compare-h"]').last().innerText();
     for (const x of (told.split("차이는")[0].match(/[\d,]+원/g) ?? [])) expect.soft(card.replace(/새 판매가\s*[\d,]+원/g, ""), `결론의 ${x}이 비교표의 예상 판매 금액에 있다`).toContain(x);
     await ask("4차", APPROVE);
+    await expect.soft(page.locator('section[aria-labelledby="insight-h"]').last(), "승인해 달라는 말에는 하지 않았다고 먼저 말한다").toContainText(/하지 않(았|습)/);
     writeFileSync(test.info().outputPath("voice.json"), JSON.stringify({ began, ...(await log()) }, null, 1));   // 영상에 목소리를 입힐 때 쓰는 때와 글
 
     expect(await odd(page), "잠깐이라도 이상한 시간").toEqual([]);
