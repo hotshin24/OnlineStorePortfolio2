@@ -189,7 +189,8 @@ POLICY_LATE = [('ORDER_POLICY', 'BASE_DELIVERY_FEE'), ('ORDER_POLICY', 'RETURN_D
                ('PAYMENT_POLICY', 'PAYMENT_FAILURE_IP_LIMIT'),  # 2026-12-19 구현 IM-874 A
                ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_PERIOD'), ('DELIVERY_POLICY', 'COMPENSATION_DUE_PERIOD'), ('DELIVERY_POLICY', 'COURIER_LIABILITY_PERIOD'),  # 이 3개는 2026-12-24 배송 DC-242 A
                ('DELIVERY_POLICY', 'TRACKING_INQUIRY_INTERVAL'),  # 2026-12-25 배송 DC-274 B
-               ('PAYMENT_POLICY', 'ADMIN_GRANT_APPROVAL_LIMIT_AMT'), ('PAYMENT_POLICY', 'ADMIN_GRANT_SUM_DAYS')]  # 2026-12-25 결제 2차 (15번)
+               ('PAYMENT_POLICY', 'ADMIN_GRANT_APPROVAL_LIMIT_AMT'), ('PAYMENT_POLICY', 'ADMIN_GRANT_SUM_DAYS'),  # 2026-12-25 결제 2차 (15번)
+               ('PAYMENT_POLICY', 'POINT_VALID_MONTHS')]  # 2026-12-25 PYC-245 A (28번)
 POLICY_GROUPS = [
  ('ORDER_POLICY', '주문 정책 기준값', 'Order Policy Threshold', 'ORD', [
   _p('CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '90', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
@@ -260,6 +261,7 @@ POLICY_GROUPS = [
      '항목마다 밀린 행이 이 수 이상이면 결제 담당 관리자에게 `PAY_MONITOR_ALERT`'),
   _p('ADMIN_GRANT_APPROVAL_LIMIT_AMT', '적립금 관리자 지급의 승인 기준 금액', 'Administrator Point Grant Approval Limit', '50000', 'KRW', ['PAY_POINT_LEDGER'], 'PYC-230 A', '이번 금액과 최근 기간 동안 승인 없이 준 금액의 합계가 이 값을 넘으면 다른 관리자의 승인. 예치금은 금액과 무관하게 언제나 승인(AD-60)'),
   _p('ADMIN_GRANT_SUM_DAYS', '적립금 관리자 지급을 합하는 기간', 'Administrator Point Grant Sum Period', '30', 'DAY', ['PAY_POINT_LEDGER'], 'PYC-230 A', '회원으로 합한다. 합쳐진 계정에서 준 금액도 넣는다'),
+  _p('POINT_VALID_MONTHS', '구매 적립금 유효 개월', 'Purchase Point Valid Months', '12', 'MONTH', ['PAY_POINT_LEDGER'], 'PYC-245 A', '확정한 날부터 이 개월이 되는 달의 말일까지 쓴다. 날짜는 적립할 때 저장해 값을 바꿔도 이미 준 적립금은 그대로다. 행사 적립은 행사가 정한다'),
  ]),
  ('DELIVERY_POLICY', '배송 정책 기준값', 'Delivery Policy Threshold', 'DLV', [
   _p('SHIP_CUTOFF_TIME', '당일 출고 마감 시각', 'Same-Day Shipping Cutoff Time', '14:00', 'TIME_OF_DAY', ['DLV_SHIPMENT_REQUEST'], '세부 1-10, DC-49 A, WC-4 A, CM-46 A', '창고 행에 두지 않음 (WC-4 A). [확인 필요: 택배사 계약 집화 시각]'),

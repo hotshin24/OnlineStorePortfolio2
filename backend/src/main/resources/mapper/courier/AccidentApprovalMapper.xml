@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 배송 사고의 승인 요청 (배송 DC-281 A). 결정한 요청은 고치지 않는다 -->
+<mapper namespace="com.shop.courier.mapper.AccidentApprovalMapper">
+
+    <sql id="cols">ACCIDENT_APPROVAL_REQUEST_ID, APPROVAL_REQUEST_KEY_VAL, WAYBILL_ACCIDENT_ID, PICKUP_WAYBILL_ACCIDENT_ID, APPROVAL_TYPE_CD, APPROVAL_STATUS_CD, STATUS_CHANGED_AT,
+               ACCIDENT_ROW_VER, MAX_CLAIM_AMT, CURRENT_CLAIM_AMT, AGREED_AMT, ACCIDENT_CLOSE_REASON_CD, PREVIOUS_WAYBILL_ACCIDENT_ID, PREVIOUS_PICKUP_WAYBILL_ACCIDENT_ID,
+               RECOVERED_DT, RECOVERED_ITEM_CONDITION_CN, REQUEST_REASON_CN, EVIDENCE_JSON, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, DECIDED_BY_ADMIN_USER_ID, DECIDED_AT,
+               DECISION_REASON_CN, ACCIDENT_STATUS_HIST_ID, ROW_VER</sql>
+    <sql id="target"><choose><when test="k.name() == 'SHIPMENT'">WAYBILL_ACCIDENT_ID</when><otherwise>PICKUP_WAYBILL_ACCIDENT_ID</otherwise></choose> = #{accidentId}</sql>
+
+    <select id="find" resultType="com.shop.courier.domain.AccidentApprovalRow">SELECT <include refid="cols"/> FROM DLV_ACCIDENT_APPROVAL_REQUEST WHERE ACCIDENT_APPROVAL_REQUEST_ID = #{id}</select>
+    <select id="lock" resultType="com.shop.courier.domain.AccidentApprovalRow">SELECT <include refid="cols"/> FROM DLV_ACCIDENT_APPROVAL_REQUEST WHERE ACCIDENT_APPROVAL_REQUEST_ID = #{id} FOR UPDATE</select>
+    <select id="findByKey" resultType="com.shop.courier.domain.AccidentApprovalRow">SELECT <include refid="cols"/> FROM DLV_ACCIDENT_APPROVAL_REQUEST WHERE APPROVAL_REQUEST_KEY_VAL = #{key}</select>
+    <select id="findPending" resultType="com.shop.courier.domain.AccidentApprovalRow">
+        SELECT <include refid="cols"/> FROM DLV_ACCIDENT_APPROVAL_REQUEST WHERE <include refid="target"/> AND APPROVAL_STATUS_CD = 'PENDING'
+    </select>
+    <select id="sumRepaid" resultType="long">
+        SELECT COALESCE(SUM(AGREED_AMT), 0) FROM DLV_ACCIDENT_APPROVAL_REQUEST WHERE <include refid="target"/> AND APPROVAL_TYPE_CD = 'COMPENSATION_REPAYMENT' AND APPROVAL_STATUS_CD = 'APPROVED'
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="accidentApprovalRequestId">
+        INSERT INTO DLV_ACCIDENT_APPROVAL_REQUEST (APPROVAL_REQUEST_KEY_VAL, WAYBILL_ACCIDENT_ID, PICKUP_WAYBILL_ACCIDENT_ID, APPROVAL_TYPE_CD, APPROVAL_STATUS_CD, STATUS_CHANGED_AT,
+               ACCIDENT_ROW_VER, MAX_CLAIM_AMT, CURRENT_CLAIM_AMT, AGREED_AMT, ACCIDENT_CLOSE_REASON_CD, PREVIOUS_WAYBILL_ACCIDENT_ID, PREVIOUS_PICKUP_WAYBILL_ACCIDENT_ID,
+               RECOVERED_DT, RECOVERED_ITEM_CONDITION_CN, REQUEST_REASON_CN, EVIDENCE_JSON, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{approvalRequestKeyVal}, #{waybillAccidentId}, #{pickupWaybillAccidentId}, #{approvalTypeCd}, #{approvalStatusCd}, #{statusChangedAt},
+               #{accidentRowVer}, #{maxClaimAmt}, #{currentClaimAmt}, #{agreedAmt}, #{accidentCloseReasonCd}, #{previousWaybillAccidentId}, #{previousPickupWaybillAccidentId},
+               #{recoveredDt}, #{recoveredItemConditionCn}, #{requestReasonCn}, #{evidenceJson}, #{requestedByAdminUserId}, #{requestedAt}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="decide">
+        UPDATE DLV_ACCIDENT_APPROVAL_REQUEST
+           SET APPROVAL_STATUS_CD = #{approvalStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, DECIDED_BY_ADMIN_USER_ID = #{decidedByAdminUserId}, DECIDED_AT = #{decidedAt},
+               DECISION_REASON_CN = #{decisionReasonCn}, ACCIDENT_STATUS_HIST_ID = #{accidentStatusHistId}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ACCIDENT_APPROVAL_REQUEST_ID = #{accidentApprovalRequestId} AND ROW_VER = #{rowVer} AND APPROVAL_STATUS_CD = 'PENDING'
+    </update>
+
+    <!-- 내가 결정할 수 있는 것: 내가 요청하지 않았고 이 사고를 청구한 적도 없는 대기 요청 -->
+    <sql id="from">
+          FROM DLV_ACCIDENT_APPROVAL_REQUEST r
+          LEFT JOIN DLV_WAYBILL_ACCIDENT sa ON sa.WAYBILL_ACCIDENT_ID = r.WAYBILL_ACCIDENT_ID
+          LEFT JOIN DLV_SHIPMENT_WAYBILL sw ON sw.SHIPMENT_WAYBILL_ID = sa.SHIPMENT_WAYBILL_ID LEFT JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = sw.SHIPMENT_ID
+          LEFT JOIN DLV_PICKUP_WAYBILL_ACCIDENT pa ON pa.PICKUP_WAYBILL_ACCIDENT_ID = r.PICKUP_WAYBILL_ACCIDENT_ID
+          LEFT JOIN DLV_PICKUP_WAYBILL pw ON pw.PICKUP_WAYBILL_ID = pa.PICKUP_WAYBILL_ID LEFT JOIN DLV_PICKUP p ON p.PICKUP_ID = pw.PICKUP_ID
+        <where>
+            <if test="f.scopes != null">AND COALESCE(s.WAREHOUSE_ID, p.WAREHOUSE_ID) IN <foreach collection="f.scopes" item="x" open="(" separator="," close=")">#{x}</foreach></if>
+            <if test="f.id != null">AND r.ACCIDENT_APPROVAL_REQUEST_ID = #{f.id}</if>
+            <if test="f.status != null">AND r.APPROVAL_STATUS_CD = #{f.status}</if>
+            <if test="f.type != null">AND r.APPROVAL_TYPE_CD = #{f.type}</if>
+            <if test="f.kind == 'shipment'">AND r.WAYBILL_ACCIDENT_ID IS NOT NULL</if>
+            <if test="f.kind == 'pickup'">AND r.PICKUP_WAYBILL_ACCIDENT_ID IS NOT NULL</if>
+            <if test="f.requestedBy != null">AND r.REQUESTED_BY_ADMIN_USER_ID = #{f.requestedBy}</if>
+            <if test="f.decidableBy != null">AND r.APPROVAL_STATUS_CD = 'PENDING' AND r.REQUESTED_BY_ADMIN_USER_ID != #{f.decidableBy}
+               AND NOT EXISTS (SELECT 1 FROM SYS_STATUS_HIST h WHERE h.TARGET_TABLE_NM = IF(r.WAYBILL_ACCIDENT_ID IS NOT NULL, 'DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT')
+                                  AND h.TARGET_ROW_ID = COALESCE(r.WAYBILL_ACCIDENT_ID, r.PICKUP_WAYBILL_ACCIDENT_ID) AND h.STATUS_CHANGE_REASON_CD = 'COMPENSATION_CLAIMED'
+                                  AND CASE WHEN JSON_VALID(h.STATUS_CHANGE_REASON_CN) THEN CAST(JSON_EXTRACT(h.STATUS_CHANGE_REASON_CN, '$.by') AS SIGNED) END = #{f.decidableBy})</if>
+        </where>
+    </sql>
+
+    <select id="list" resultType="java.util.LinkedHashMap">
+        SELECT r.ACCIDENT_APPROVAL_REQUEST_ID, IF(r.WAYBILL_ACCIDENT_ID IS NOT NULL, 'shipment', 'pickup') AS KIND, COALESCE(r.WAYBILL_ACCIDENT_ID, r.PICKUP_WAYBILL_ACCIDENT_ID) AS ACCIDENT_ID,
+               COALESCE(sw.TRACKING_NO, pw.TRACKING_NO) AS TRACKING_NO, COALESCE(s.WAREHOUSE_ID, p.WAREHOUSE_ID) AS WAREHOUSE_ID,
+               COALESCE(sa.ACCIDENT_TYPE_CD, pa.ACCIDENT_TYPE_CD) AS ACCIDENT_TYPE_CD, COALESCE(sa.ACCIDENT_STATUS_CD, pa.ACCIDENT_STATUS_CD) AS ACCIDENT_STATUS_CD,
+               r.APPROVAL_TYPE_CD, r.APPROVAL_STATUS_CD, r.STATUS_CHANGED_AT, r.MAX_CLAIM_AMT, r.CURRENT_CLAIM_AMT, r.AGREED_AMT, r.MAX_CLAIM_AMT - r.AGREED_AMT AS REDUCED_AMT,
+               r.ACCIDENT_CLOSE_REASON_CD, COALESCE(r.PREVIOUS_WAYBILL_ACCIDENT_ID, r.PREVIOUS_PICKUP_WAYBILL_ACCIDENT_ID) AS PREVIOUS_ACCIDENT_ID, r.RECOVERED_DT,
+               r.RECOVERED_ITEM_CONDITION_CN, r.REQUEST_REASON_CN, r.REQUESTED_BY_ADMIN_USER_ID, (SELECT u.ADMIN_NM FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = r.REQUESTED_BY_ADMIN_USER_ID) AS REQUESTED_BY_ADMIN_NM,
+               r.REQUESTED_AT, r.DECIDED_BY_ADMIN_USER_ID, (SELECT u.ADMIN_NM FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = r.DECIDED_BY_ADMIN_USER_ID) AS DECIDED_BY_ADMIN_NM,
+               r.DECIDED_AT, r.DECISION_REASON_CN, r.ROW_VER,
+               IF(r.APPROVAL_STATUS_CD = 'PENDING' AND r.ACCIDENT_ROW_VER != COALESCE(sa.ROW_VER, pa.ROW_VER), 'Y', 'N') AS STALE_YN
+        <include refid="from"/>
+         ORDER BY r.APPROVAL_STATUS_CD = 'PENDING' DESC, IF(r.APPROVAL_STATUS_CD = 'PENDING', r.REQUESTED_AT, NULL), r.ACCIDENT_APPROVAL_REQUEST_ID DESC LIMIT #{f.size} OFFSET #{f.offset}
+    </select>
+    <select id="count" resultType="long">SELECT COUNT(*) <include refid="from"/></select>
+</mapper>
