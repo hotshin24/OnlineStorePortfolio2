@@ -18,8 +18,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base=dfae077358185c114ae9cac62e41f1d6f44e06f1
-          pg=89986b71dd66661332bef0f4a362be1fe408c715
+          base=bb02fb880280f6fa99a7b00047b22f29568d241b
+          pg=dbb111670b252e6fb34d598fba8d36d2e7525ec6
           check=df6d44e2b3075b19042a2cf1e7d2a812f70c6d61
           target=$(mktemp -d)
           git archive "$base" db tools/pdfgen | tar -x -C "$target"
