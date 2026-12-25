@@ -69,7 +69,7 @@
 | 박스 도착 입력 | `POST /api/admin/pickup-waybills/{id}/arrival` | `{"arrivedAt":"2026-12-12T10:00:00","basis":"창고에서 직접 받음","rowVersion":2}` |
 | 수량 세기 (박스의 모든 줄을 한 번에) | `POST …/{id}/count` | `{"methodCd":"BARCODE_SCAN","lines":[{"pickupRequestItemId":21,"countedQty":2,"damagedQty":0}],"rowVersion":3}` |
 | 센 수량 정정 | `POST …/{id}/items/{itemId}/count-correction` | `{"countedQty":3,"reason":"한 벌을 빠뜨림","rowVersion":1}` |
-| 부족 원인 나누기 | `POST …/{id}/items/{itemId}/difference` | `{"courierLostQty":0,"notPackedQty":1,"otherBoxQty":0,"rowVersion":1}` (합 = 부족 수량) |
+| 부족 원인 나누기 | `POST …/{id}/items/{itemId}/difference` | `{"courierLostQty":0,"notPackedQty":1,"otherBoxQty":0,"reason":null,"rowVersion":1}` (합 = 부족 수량. 철회한 상품이면 판단 근거 `reason` 필수) |
 | 분실된 박스 확정 | `POST …/{id}/loss-confirmation` | `{"rowVersion":3}` |
 | 초과 상품 처리 | `POST /api/admin/pickup-request-items/{id}/excess-handling` | `{"handlingCd":"RETURN_TO_CUSTOMER","rowVersion":3}` 또는 `REGISTER_NEW_RETURN` |
 
@@ -171,7 +171,7 @@
   줄 `PICKUP_REQUEST_ID`, `OTHER_REQUEST_YN`(합친 박스의 다른 요청 상품), `COUNTED_BY_ADMIN_USER_NM` / 이력 `CREATED_BY_TYPE_CD`, `CREATED_BY_ADMIN_USER_NM`, `PICKUP_ID`(접수의 이력이면 값이 있음) / 이벤트 `EVENT_SOURCE_CD`, `PICKUP_FAILURE_REASON_CD`.
 - 2026-12-25 합친 박스의 줄에 `ITEM_NM`, `COLOR_NM`, `SIZE_NM`. 상세에 `mergedItems`(지금 접수에 묶인 다른 회수의 상품: `PICKUP_REQUEST_ITEM_ID`, `PICKUP_REQUEST_ID`, 이름 3칸, `BOOKABLE_QTY`). 오류 `PICKUP_BOXES_REQUIRED`.
 - 2026-12-25 회수 요청 만들기에서 목표일 칸을 뺐다(서버가 계산, DC-54 A). 한 박스에 두 반품이면 정정과 원인 확정은 그 상품의 회수가 끝났는지만 본다. 끝난 회수의 박스가 뒤늦게 오면 회수는 그대로이고 박스가 예외 처리함에 오른다. 5묶음(사고)과 6묶음(운임표·도서산간)을 더했다.
-- 2026-12-25 반품 확인(1차 API)은 택배로 회수한 신청이면 창고에서 센 수량까지만 받는다. 넘으면 409 `WITHDRAWAL_RETURN_NOT_ALLOWED`. 반품 확인을 저장한 상품은 센 수량을 고치지 못한다. 고객이 직접 부친 반품은 그대로다.
+- 2026-12-25 반품 확인(1차 API)은 택배로 회수한 신청이면 창고에서 센 수량까지만 받는다. 넘으면 409 `WITHDRAWAL_RETURN_NOT_ALLOWED`. 반품 확인을 저장한 상품은 센 수량을 고치지 못한다. 그 상품의 택배 회수가 있으면 본문에 `"sentByCustomer"`를 꼭 넣는다: `false` 택배로 회수한 상품, `true` 고객이 직접 부친 상품(회수로 오고 있는 수량은 빼고 확인할 수 있다). 비우면 409다. 회수가 없는 상품은 비워도 전과 같다.
 - 다음 묶음: 환급 기한과 세기 늦음, 반품 확인에 넘길 칸.
 
 ## 한 박스로 접수한 반품 하나만 취소 (DC-271 A)
@@ -179,4 +179,4 @@
 - 요청 취소 API는 그대로입니다. 다른 반품과 함께 담기로 한 박스는 송장을 취소하지 않고, 취소한 상품만 접수 수량 0이 됩니다. 내 상품만 든 박스의 송장은 취소합니다. 화면은 "취소한 상품은 박스에서 빼 주세요"를 안내해 주세요.
 - 창고가 셀 때 취소한 상품의 줄도 함께 보내야 합니다. 없으면 0입니다. 0이면 까닭을 묻지 않고 "넣지 않음"으로 끝납니다.
 - 들어 있으면 취소한 요청의 상품에 `EXCESS_ARRIVED_QTY`가 생기고 그 요청이 예외 처리함에 오릅니다. `HANDLE_EXCESS`(돌려보냄 또는 새 반품)로 처리하면 예외도 함께 닫힙니다. 재고와 환불은 움직이지 않습니다.
-- 박스가 통째로 분실되면 취소한 상품은 넣지 않은 것으로 봅니다(제안. 사용자 답을 기다립니다).
+- 박스가 통째로 분실되면 취소한 상품이 들어 있었는지 알 수 없어 예외 처리함에 올립니다. 담당자가 회수 기록과 증거를 보고 부족 원인을 고르며 근거를 적습니다(2026-12-25 답). 넣었다고 고른 상품의 환불은 분실 환불(CL-219)과 함께 만듭니다.

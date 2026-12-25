@@ -61,6 +61,12 @@ public class OrderShipmentSupport {
         memberLocks.lockSharedBeforeStock(orders.stream().map(o -> o.memberId).toList());
     }
 
+    /** 결품이 재고 앞에서 부른다: 회원에 이어 되돌릴 쿠폰의 정책과 예산. 정책은 여러 주문이 함께 쓰므로 주문이 여럿이면 번호 순으로 한 번에 잠근다 */
+    public void lockDiscountsBeforeStock(java.util.Collection<OrderShipmentOrder> orders) {
+        lockMembersBeforeStock(orders);
+        coupons.lockBeforeStock(orders.stream().map(o -> o.orderId).toList());
+    }
+
     public OrderShipmentOrder lockOrder(long orderId) {
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다. " + orderId);

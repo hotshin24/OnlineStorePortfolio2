@@ -29,6 +29,7 @@ public class CouponRecorder {
         h.couponEventTypeCd = event;
         h.couponEventReasonCd = reason;
         h.eventDetailDesc = c.eventDetailDesc;
+        h.batchRunId = c.batchRunId;
         h.beforeStatusCd = before;
         h.afterStatusCd = after;
         h.occurredAt = at;

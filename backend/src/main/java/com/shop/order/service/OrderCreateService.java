@@ -141,7 +141,7 @@ public class OrderCreateService {
             // ⑥ 행 INSERT
             OrderRow order = orderRow(m, channel, requestKey, contentHash, req, skus, a, now);
             insertWithOrderNo(order, now);
-            coupons.reserve(memberId, order.orderId, sel.all(), now);   // 회원 → 주문 → 쿠폰 → 재고. 주문 상품이 쿠폰을 FK로 가리키기 전에
+            coupons.reserve(memberId, order.orderId, sel.all(), discount.used(), now);   // 회원 → 주문 → 쿠폰 → 재고. 주문 상품이 쿠폰을 FK로 가리키기 전에
             mapper.insertOrderDetail(detailRow(order.orderId, req, requestIp, now));
             mapper.insertMemberOrderDetail(memberDetailRow(order.orderId, m, a));
             List<StockCommitmentService.ReserveLine> reserve = new ArrayList<>();
@@ -337,7 +337,7 @@ public class OrderCreateService {
             sale[i] = unit[i] * qtyBySku.get(k.skuId);
             if (!"Y".equals(k.gradeDiscountExcludedYn)) grade[i] = pct(sale[i], discountRt);
         }
-        Resolved r = discount.items(sale, grade);
+        Resolved r = discount.items(sale, skus.stream().mapToInt(k -> qtyBySku.get(k.skuId)).toArray(), grade);
         for (int i = 0; i < n; i++) {
             OrderableSku k = skus.get(i);
             OrderDiscounts.LineResult x = r.amounts().lines().get(i);

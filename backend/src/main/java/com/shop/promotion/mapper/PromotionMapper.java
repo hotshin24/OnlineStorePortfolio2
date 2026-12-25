@@ -1,6 +1,10 @@
 package com.shop.promotion.mapper;
 
+import com.shop.promotion.domain.PromotionRows.AdminCoupon;
+import com.shop.promotion.domain.PromotionRows.AdminCouponHist;
 import com.shop.promotion.domain.PromotionRows.Approval;
+import com.shop.promotion.domain.PromotionRows.Budget;
+import com.shop.promotion.domain.PromotionRows.BudgetLedger;
 import com.shop.promotion.domain.PromotionRows.Coupon;
 import com.shop.promotion.domain.PromotionRows.CouponHist;
 import com.shop.promotion.domain.PromotionRows.Member;
@@ -8,6 +12,7 @@ import com.shop.promotion.domain.PromotionRows.Policy;
 import com.shop.promotion.domain.PromotionRows.StatChange;
 import com.shop.promotion.domain.PromotionRows.Target;
 import com.shop.promotion.domain.PromotionRows.WalletRow;
+import com.shop.promotion.service.MemberCouponAdminService;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -27,13 +32,16 @@ public interface PromotionMapper {
     int stopPolicy(Policy p);
     Long findPolicyId(@Param("policyNo") String policyNo);
     Long findPolicyIdByCode(@Param("code") String code);
-    Policy findPolicy(@Param("id") long id);
+    Policy findPolicy(@Param("id") long id, @Param("now") LocalDateTime now);
     /** 정의 행 배타 잠금 (관리자 수정·결정·중지) */
     Policy lockPolicy(@Param("id") long id);
     /** 정의 행 공유 잠금 (발급). 중지와 줄을 선다 */
     Policy lockPolicyShared(@Param("id") long id);
-    List<Policy> findPolicies(@Param("typeCd") String typeCd, @Param("approvalStatusCd") String approvalStatusCd, @Param("size") int size, @Param("offset") int offset);
-    long countPolicies(@Param("typeCd") String typeCd, @Param("approvalStatusCd") String approvalStatusCd);
+    List<Policy> findPolicies(@Param("q") PolicySearch q, @Param("now") LocalDateTime now, @Param("size") int size, @Param("offset") int offset);
+    long countPolicies(@Param("q") PolicySearch q, @Param("now") LocalDateTime now);
+
+    /** keyword는 정책 번호·관리 이름·고객 표시 이름의 일부. 기간은 정책 기간과 하루라도 겹치는 것 */
+    record PolicySearch(String typeCd, String approvalStatusCd, String displayStatusCd, String keyword, LocalDateTime from, LocalDateTime to) {}
 
     void insertTarget(Target t);
     void deleteTargets(@Param("policyId") long policyId);
@@ -72,6 +80,24 @@ public interface PromotionMapper {
     List<Coupon> findCouponsByOrder(@Param("statusCd") String statusCd, @Param("orderId") long orderId);
     List<Coupon> lockCouponsByIds(@Param("ids") java.util.Collection<Long> ids);
     int updateCouponStatus(Coupon c);
+
+    // 예산
+    Budget lockBudget(@Param("policyId") long policyId);
+    int updateBudget(Budget b);
+    BudgetLedger findBudgetLedgerByKey(@Param("policyId") long policyId, @Param("key") String key);
+    /** 정책 ID 순 */
+    List<BudgetLedger> findBudgetLedgers(@Param("orderId") long orderId, @Param("typeCd") String typeCd);
+    long sumRestored(@Param("policyId") long policyId, @Param("orderId") long orderId);
+    void insertBudgetLedger(BudgetLedger l);
+    void insertBudgetStatChange(BudgetLedger l);
+
+    List<Coupon> findExpirableCoupons(@Param("now") LocalDateTime now, @Param("after") Coupon after, @Param("size") int size);
+
+    // 관리자 회원 쿠폰
+    List<AdminCoupon> findAdminCoupons(@Param("q") MemberCouponAdminService.Search q, @Param("fromAt") LocalDateTime fromAt, @Param("toAt") LocalDateTime toAt,
+                                       @Param("size") int size, @Param("offset") int offset);
+    long countAdminCoupons(@Param("q") MemberCouponAdminService.Search q, @Param("fromAt") LocalDateTime fromAt, @Param("toAt") LocalDateTime toAt);
+    List<AdminCouponHist> findAdminCouponHists(@Param("couponId") long couponId);
 
     // 쿠폰함
     WalletRow findWalletOne(@Param("memberId") long memberId, @Param("couponId") long couponId, @Param("now") LocalDateTime now);
