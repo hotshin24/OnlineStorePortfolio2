@@ -60,13 +60,11 @@ test.describe("검토 자료 사진", () => {
   });
   test("02 사이즈", async ({ page }) => {
     await memberSession(page);
-    await fakeAi(page, "members", [ok({ text: "Size M is the closest. Its chest is 98 cm, 2 cm wider than the shirt you described.", tables: [{ title: "Closest sizes", columns: ["Size", "Chest (cm)", "Difference"], rows: [["S", "94", "-2"], ["M", "98", "+2"]] }], checkPoints: ["Height and weight alone are only a rough guide."] })]);
     await page.goto(`${CUSTOMER}/products/MOCK001`);
     await page.getByRole("button", { name: "Find my size" }).scrollIntoViewIfNeeded();
     await snap(page, "02_진입");
     await page.getByRole("button", { name: "Find my size" }).click();
-    await drawer(page).getByRole("button", { name: /96 cm chest/ }).click();
-    await drawer(page).getByRole("article", { name: "AI answer" }).waitFor();
+    await drawer(page).getByRole("heading", { name: "Compare measurements" }).waitFor();
     await snap(page, "02_답");
   });
 

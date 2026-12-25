@@ -33,6 +33,8 @@ import { DashboardPage } from "./pages/dashboards/DashboardPage";
 import { AiUsagePage } from "./pages/ai/AiUsagePage";
 import { TestRunListPage } from "./pages/ai/TestRunListPage";
 import { TestRunDetailPage } from "./pages/ai/TestRunDetailPage";
+import { ContestListPage } from "./pages/ai/ContestListPage";
+import { ContestPage } from "./pages/ai/ContestPage";
 import { AI_MENU } from "./lib/aiAdmin";
 import { ReviewComparePage } from "./pages/design-review/ReviewComparePage";
 import { ReviewDomainPage } from "./pages/design-review/ReviewDomainPage";
@@ -237,6 +239,8 @@ const router = createBrowserRouter([
           { path: "ai/usage", element: <RequireMenu menu={AI_MENU}><AiUsagePage /></RequireMenu> },
           { path: "ai/test-runs", element: <RequireMenu menu={AI_MENU}><TestRunListPage /></RequireMenu> },
           { path: "ai/test-runs/:runNo", element: <RequireMenu menu={AI_MENU}><TestRunDetailPage /></RequireMenu> },
+          { path: "ai/contests", element: <RequireMenu menu={AI_MENU}><ContestListPage /></RequireMenu> },
+          { path: "ai/contests/:contestId", element: <RequireMenu menu={AI_MENU}><ContestPage /></RequireMenu> },
           // 관제센터 (13번): 최고 관리자 역할만. 메뉴 권한으로는 열리지 않고 서버도 역할을 확인한다
           { path: "ops-center", element: <Navigate to="/ops-center/ai" replace /> },
           { path: "ops-center/ai", element: <OpsOnly><AiOpsPage /></OpsOnly> },

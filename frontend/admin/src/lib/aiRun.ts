@@ -8,7 +8,7 @@ export type AiContext = { screenCd: string; targetNo?: string };
 export type AiLink = { label: string; path: string };
 export type AiSource = { label: string; path?: string; readAt?: string };
 export type AiTable = { title?: string; columns: string[]; rows: string[][]; rowPaths?: (string | undefined)[] };
-export type AiDraft = { field: string; label: string; value: string };
+export type AiDraft = { field: string; label: string; value: string; toCheck?: string[] | null };
 /** 답 블록. text 말고는 모두 선택이고, 표·초안·상품 칸의 자세한 모양은 3번과 확정 전 [초안] */
 export type AiAnswer<P = unknown> = {
   text: string; tables: AiTable[]; links: AiLink[]; checkPoints: string[]; drafts: AiDraft[]; products: P[]; sources: AiSource[]; fake: boolean;
@@ -25,7 +25,8 @@ export type AiRun = {
   children?: unknown;
 };
 /** 앞 답에 이어 묻기: 서버가 준 대화 상태와, 답의 선택 단추. 단추로 물을 때는 질문 글을 보내지 않는다(글은 서버가 저장해 둔 단추에서 읽음) */
-export type AiFollow = { stateToken?: string; choice?: { runNo: string; optionNo: number } };
+export type AiFollow = { stateToken?: string; choice?: { runNo: string; optionNo: number }; /** 화면에서 고른 상품: 이 대화에 보인 것만 (음성 쇼핑) */ selected?: { runNo: string; skuId: number };
+  /** 고객이 이번에 보내기로 한 사진. 늘 새 대화를 열고, 접수되면 메모리에서 지운다. 저장소에 넣지 않는다 (AI-252 A) */ photo?: { image: string; imageSendConfirmed: true } };
 export type AiStart = { agentCd: string; conversationNo?: string; question?: string; context?: AiContext } & AiFollow;
 export type AiApi = {
   start: (body: AiStart, key: string) => Promise<AiRun>;
@@ -34,6 +35,7 @@ export type AiApi = {
 };
 export type AiError = { status?: number; code?: string; detail?: string };
 export type AiTurn = { key: string; question: string; context?: AiContext; follow?: AiFollow; runNo?: string; run?: AiRun; error?: AiError; stalled?: boolean; canceling?: boolean;
+  /** 사진을 보낸 질문. 다시 보내려면 고객이 사진과 동의를 새로 골라야 한다 */ photo?: boolean;
   /** 앞 대화가 끝나(30분) 이 질문부터 새 대화로 물었음: 앞 질문의 내용은 이어지지 않는다 */
   fresh?: boolean };
 
@@ -45,6 +47,9 @@ const FIRST_POLL_MS = 1000;
 const MAX_POLL_MS = 5000;
 /** 실행이 시작된 뒤(차례를 기다린 시간은 빼고) 서버 한도 120초(AI-85 B)를 넘겨도 끝나지 않으면 조회를 멈추고 사람이 이어 확인한다 */
 export const GIVE_UP_MS = 150_000;
+
+/** 끝났거나 만료된 사진 질문은 다시 보내지 않는다 */
+export const photoSpent = (t: AiTurn) => !!t.photo && (isDone(t.run) || t.error?.status === 409);
 
 export const isDone = (r?: AiRun) => !!r && TERMINAL.includes(r.status);
 
@@ -87,7 +92,7 @@ export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
     tables,
     links: list(a.links).flatMap((l) => (str(l.label) && safePath(l.path) ? [{ label: str(l.label)!, path: safePath(l.path)! }] : [])),
     checkPoints: Array.isArray(a.checkPoints) ? a.checkPoints.filter((c): c is string => !!str(c)) : [],
-    drafts: list(a.drafts).flatMap((d) => (str(d.field) && str(d.value) ? [{ field: str(d.field)!, label: str(d.label) ?? str(d.field)!, value: str(d.value)! }] : [])),
+    drafts: list(a.drafts).flatMap((d) => (str(d.field) && str(d.value) ? [{ field: str(d.field)!, label: str(d.label) ?? str(d.field)!, value: str(d.value)!, toCheck: Array.isArray(d.toCheck) ? d.toCheck.filter((x): x is string => !!str(x)) : null }] : [])),
     products: list(a.products).filter((p) => str(p.styleNo)) as P[],
     sources: list(a.sources).flatMap((s) => (str(s.label) ? [{ label: str(s.label)!, path: safePath(s.path), readAt: str(s.readAt) }] : [])),
     fake: a.fake === true,
@@ -95,8 +100,13 @@ export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
   return out.text || out.tables.length || out.drafts.length || out.products.length || out.checkPoints.length ? out : null;
 }
 
+/** 언제나 UUID 모양: 서버가 받은 글을 그대로 저장하는 칸이라 다른 모양은 받지 않는 곳이 있다. randomUUID는 https나 localhost에서만 있다 */
 function newKey(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `ai-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? "-" : "") + x.toString(16).padStart(2, "0")).join("");
 }
 
 // 새로고침해도 이어 보도록 이 탭에 요청 키와 실행 번호만 둔다. 질문에는 키·몸무게가 들 수 있어 실행 번호를 받을 때까지만 두고,
@@ -141,11 +151,11 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
   const pollNo = waiting ? last.runNo : undefined;
   const pollKey = last?.key;
 
-  const patch = useCallback((key: string, p: Partial<AiTurn>) => setTurns((ts) => ts.map((t) => (t.key === key ? { ...t, ...p, question: t.question || p.run?.question || "" } : t))), []);
+  const patch = useCallback((key: string, p: Partial<AiTurn>) => setTurns((ts) => ts.map((t) => (t.key === key ? { ...t, ...p, question: t.question || p.run?.question || "", follow: p.runNo && t.photo ? undefined : t.follow } : t))), []);
 
   useEffect(() => {
     try {
-      const slim = turns.slice(-MAX_TURNS).map(({ key, question, context, follow, runNo }) => ({ key, context, runNo, question: runNo ? undefined : question,
+      const slim = turns.filter((t) => !t.photo || t.runNo).slice(-MAX_TURNS).map(({ key, question, context, follow, runNo, photo }) => ({ key, photo, context, runNo, question: runNo ? undefined : question,
         follow: !runNo && follow?.choice ? { choice: follow.choice } : undefined }));   // 상태 토큰은 메모리에만 둔다
       if (slim.length) sessionStorage.setItem(PREFIX + storageKey, JSON.stringify(slim));
       else sessionStorage.removeItem(PREFIX + storageKey);
@@ -158,7 +168,7 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
     async (turn: AiTurn, conversationNo?: string) => {
       sending.current = true;
       try {
-        const ask = (no?: string) => api.start({ agentCd, conversationNo: no, question: turn.follow?.choice ? undefined : turn.question, context: turn.context, ...(no ? turn.follow : undefined) }, turn.key);
+        const ask = (no?: string) => api.start({ agentCd, conversationNo: no, question: turn.follow?.choice ? undefined : turn.question, context: turn.context, ...(no ? turn.follow : turn.follow?.photo) }, turn.key);
         let run: AiRun;
         try {
           run = await ask(conversationNo);
@@ -229,9 +239,10 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
   const conversationNo = [...turns].reverse().find((t) => t.run?.conversationNo)?.run?.conversationNo;
 
   const add = (question: string, context?: AiContext, follow?: AiFollow) => {
-    const turn: AiTurn = { key: newKey(), question, context, follow };
-    setTurns((ts) => [...ts, turn].slice(-MAX_TURNS));
-    void send(turn, conversationNo);
+    const photo = !!follow?.photo;
+    const turn: AiTurn = { key: newKey(), question, context, follow, ...(photo ? { photo } : undefined) };
+    setTurns((ts) => (photo ? [turn] : [...ts, turn].slice(-MAX_TURNS)));
+    void send(turn, photo ? undefined : conversationNo);
     return turn.key;
   };
 
@@ -243,7 +254,7 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
       return q && !waiting && !sending.current ? add(q, context, follow) : undefined;
     },
     retry: (t) => {
-      if (sending.current || (waiting && t.key !== last?.key)) return undefined;
+      if (sending.current || photoSpent(t) || (waiting && t.key !== last?.key)) return undefined;
       if (t.stalled || (t.runNo && t.error && !isDone(t.run))) {
         patch(t.key, { stalled: false, error: undefined });
         setPollSeq((n) => n + 1);

@@ -111,6 +111,8 @@ shop:
     spend-limit-cleared-at: ${SHOP_AI_SPEND_LIMIT_CLEARED_AT:}
     # 실제 모델을 고객에게 여는 값. 글자 그대로 true일 때만 열린다. 독립 검증과 사용자 승인 전에는 비워 둔다
     customer-open: ${SHOP_AI_CUSTOMER_OPEN:}
+    # 고객 사진을 실제 AI 업체에 보내는 스위치. 법무 확인 전에는 켜지 않는다. 꺼져 있으면 가짜 모델에서만 사진 검색이 열린다
+    photo-external-enabled: ${SHOP_AI_PHOTO_EXTERNAL_ENABLED:false}
   # 개인정보 암호화 키 (공통 결정 5번, IM-23 A). 로컬은 .env, 운영은 KMS 구현으로 바꾼다. 키는 Base64 32바이트: openssl rand -base64 32
   crypto:
     encryption-keys:

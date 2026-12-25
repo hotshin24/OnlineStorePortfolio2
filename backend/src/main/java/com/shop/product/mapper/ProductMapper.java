@@ -30,6 +30,9 @@ public interface ProductMapper {
     /** 컬러 코드 → 표준 컬러 계열 */
     List<ColorFamily> findColorFamilies();
 
+    /** 세트 상품의 품번 */
+    List<String> findSetStyleNos();
+
     record ColorFamily(String colorCd, String colorFamilyCd) {}
 
     List<ProductCard.ColorChip> findColorChips(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("styleIds") List<Long> styleIds);

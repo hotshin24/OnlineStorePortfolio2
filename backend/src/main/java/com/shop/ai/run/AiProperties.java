@@ -14,10 +14,11 @@ import java.time.LocalDateTime;
  * @param spendLimitClearedAt 업체 지출 한도로 막힌 접수를 푸는 때. 이 시각보다 뒤에 지출 한도로 끝난 실행이 있으면 새 접수를 받지 않는다.
  *                            막힘을 실행 행에서 읽으므로 서버를 다시 켜도 그대로 막혀 있다 (인계 12-5)
  * @param customerOpen        실제 모델을 고객에게 연다. 기본은 닫힘: 글자를 걸러 내는 것만으로 개인정보가 나가지 않는다고 볼 수 없어, 검증이 끝나기 전에는 가짜 모델과 가상 자료로만 보인다 (12-25 13:03 답 4항)
+ * @param photoExternalEnabled 고객 사진을 실제 업체에 보내도 되는지. 법무 확인 전에는 켜지 않는다: 꺼져 있으면 가짜 모델에서만 사진을 받는다 (사용자 12-25)
  */
 @ConfigurationProperties("shop.ai")
 public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("local") String applicationVersion, String environmentNm, String testRecordsDir,
-                           LocalDateTime spendLimitClearedAt, String customerOpen) {
+                           LocalDateTime spendLimitClearedAt, String customerOpen, @DefaultValue("false") boolean photoExternalEnabled) {
 
     /** 글자 그대로 "true"일 때만 연다. 없거나, 비었거나, "yes"나 "TRUE "처럼 다르게 적으면 닫혀 있다 */
     public boolean openToCustomers() { return "true".equals(customerOpen); }

@@ -1,0 +1,65 @@
+/* 사진 검색: 배치만 */
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp15);
+  margin-bottom: var(--sp20);
+}
+
+.photo {
+  display: grid;
+  gap: var(--sp15);
+  justify-items: start;
+}
+
+.photo > * {
+  max-width: 100%;
+}
+
+.photo h3 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs16);
+  font-weight: 700;
+}
+
+.photo p {
+  margin: 0;
+}
+
+.photo > div,
+.photo > button:first-of-type {
+  width: 100%;
+}
+
+.preview {
+  margin: 0;
+  font-size: var(--fs13);
+}
+
+.preview img,
+.lead img {
+  display: block;
+  max-width: 100%;
+  max-height: 160px;
+}
+
+.check {
+  composes: check from "../ui/Form.module.css";
+}
+
+.lead dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--sp05) var(--sp15);
+  margin: var(--sp15) 0;
+}
+
+.lead dd {
+  margin: 0;
+}
+
+.lead small {
+  font-size: var(--fs13);
+}

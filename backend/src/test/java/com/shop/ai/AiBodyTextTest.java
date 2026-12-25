@@ -40,7 +40,7 @@ class AiBodyTextTest {
     @Test
     @DisplayName("실제 모델은 고객에게 닫혀 있다: 글자 그대로 true일 때만 열린다")
     void closedByDefault() {
-        for (String v : new String[]{null, "", " ", "TRUE", "true ", "yes", "1", "false", "${X}"}) assertThat(new AiProperties(null, "t", null, null, null, v).openToCustomers()).as(v).isFalse();
-        assertThat(new AiProperties(null, "t", null, null, null, "true").openToCustomers()).isTrue();
+        for (String v : new String[]{null, "", " ", "TRUE", "true ", "yes", "1", "false", "${X}"}) assertThat(new AiProperties(null, "t", null, null, null, v, false).openToCustomers()).as(v).isFalse();
+        assertThat(new AiProperties(null, "t", null, null, null, "true", false).openToCustomers()).isTrue();
     }
 }

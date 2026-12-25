@@ -1,11 +1,13 @@
 package com.shop.ai.answer;
 
+import com.shop.ai.answer.AiAnswer.Action;
 import com.shop.ai.answer.AiAnswer.Draft;
 import com.shop.ai.answer.AiAnswer.Link;
 import com.shop.ai.answer.AiAnswer.Product;
 import com.shop.ai.answer.AiAnswer.Source;
 import com.shop.ai.answer.AiAnswer.Table;
 import com.shop.ai.search.Amounts;
+import com.shop.ai.search.BagPick;
 import com.shop.ai.search.Materials;
 import com.shop.ai.search.ProductSearch;
 import com.shop.ai.search.ProductSearch.Hit;
@@ -25,6 +27,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import com.shop.ai.answer.AiAnswer.ImageFeatures;
+import com.shop.ai.outfit.OutfitState.Item;
+import com.shop.ai.outfit.OutfitTurn;
+
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -41,8 +47,10 @@ import java.util.regex.Pattern;
 public class AiAnswerReader {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices");
-    private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"));
+    private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices", "actions", "imageFeatures", "outfitSet");
+    private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"), "actions", Set.of("type", "styleNo"));
+    /** 한 답에 할 수 있는 화면 동작 */
+    private static final int MAX_ACTIONS = 3;
     /** 영문 대문자와 숫자가 섞인 번호(주문번호, 품번, SKU). 통째로 비교한다 */
     private static final Pattern CODE = Pattern.compile("(?<![A-Za-z0-9])(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*[0-9])[A-Z0-9]+(?:-[A-Z0-9]+)*(?![A-Za-z0-9])");
     /** 되돌리지 못한 임시 이름. 모델이 잘못 옮겨 숫자가 없어졌거나 줄표가 바뀐 것도 본다. 화면의 글에 나오면 안 된다 (대기-20) */
@@ -66,11 +74,18 @@ public class AiAnswerReader {
      * @param draftFields 초안을 허용한 칸. 초안을 쓰지 않는 에이전트는 빈 것
      * @param toolNames  도구 → 출처에 보일 이름
      * @param forAdmin   관리자 화면이면 한국어, 고객 화면이면 영어로 안내한다
+     * @param photo      사진 검색이면 사진에서 읽은 생김새를 받고, 같은 상품이라거나 사람을 말하는 글을 뺀다
+     * @param photoSent  이번 말에 사진이 있었는가. 없으면 사진에서 읽었다는 것을 받지 않는다
+     * @param voice      음성 쇼핑이면 한국어로 안내하고 화면 동작을 받는다
      */
-    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general) {
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent) {
         public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) { this(menus, labels, draftFields, toolNames, forAdmin, false); }
 
-        String say(String korean, String english) { return forAdmin ? korean : english; }
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general) { this(menus, labels, draftFields, toolNames, forAdmin, general, false, false, false); }
+
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, false, voice, photo, photoSent); }
+
+        String say(String korean, String english) { return forAdmin || voice ? korean : english; }
     }
 
     /** @param given 질문과 화면이 준 값. 여기 든 숫자는 답에 다시 써도 된다 */
@@ -98,12 +113,18 @@ public class AiAnswerReader {
         for (JsonNode c : a.path("checkPoints")) if (ok.text(c.asString())) points.add(c.asString().strip());
         if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
         List<Draft> drafts = new ArrayList<>();
+        DraftFacts facts = a.path("drafts").isEmpty() ? null : DraftFacts.of(evidence.values());
         for (JsonNode d : a.path("drafts")) {
             DraftField f = rules.draftFields().get(d.path("field").asString());
             String v = d.path("value").asString().strip();
-            if (f != null && !v.isEmpty() && v.length() <= f.maxLength() && ok.text(v)) drafts.add(new Draft(d.path("field").asString(), f.label(), v));
+            if (f != null && !v.isEmpty() && v.length() <= f.maxLength() && ok.text(v)) {
+                List<String> check = facts.toCheck(v);
+                drafts.add(new Draft(d.path("field").asString(), f.label(), v, check.isEmpty() ? null : check));
+            }
         }
         if (drafts.size() < a.path("drafts").size()) missing.add(rules.say("초안 일부", "Some drafts"));
+        boolean noFacts = facts != null && facts.notReady != null && !drafts.isEmpty();
+        if (noFacts) drafts.clear();   // 쓸 사실이 없으면 지어낼 위험이 가장 크다 (상품등록-4)
         List<Product> products = new ArrayList<>();
         Result found = found(evidence);
         for (JsonNode p : a.path("products")) {
@@ -112,32 +133,116 @@ public class AiAnswerReader {
             // 찾은 답이면 마지막 조건으로 찾은 것만, 4개까지: 앞의 넓은 검색에서 고른 상품은 조건에 맞지 않을 수 있다 (AI-107 B)
             Hit hit = found == null ? null : SearchAnswer.hit(found, no);
             if (found != null && (hit == null || products.size() == ProductSearch.SHOWN)) continue;
-            products.add(new Product(no, reason(no, why, evidence) ? why.strip() : "", hit == null ? null : hit.colorCd()));
+            products.add(new Product(no, reason(no, why, evidence) && !(rules.photo() && PhotoWords.forbidden(why)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
         }
+        ImageFeatures features = rules.photoSent() ? PhotoWords.features(a.path("imageFeatures")) : null;
+        boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
+        if (unclear) products.clear();
         List<Source> sources = new ArrayList<>();
         for (JsonNode s : a.path("sources")) if (ok.has("id", s.asString())) sources.add(new Source(s.asString(), null, null));
         evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
         String text = a.path("text").asString().strip();
         Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
-        Choices choices = found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : asked(a.path("choices"), ok, found, search);
-        if (!ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
-            if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null) return null;
+        OutfitTurn outfits = last(evidence, OutfitTurn.class);
+        List<Item> chosen = outfits == null ? null : outfits.sets().get(a.path("outfitSet").asString(""));
+        Choices choices = outfits != null && chosen == null && outfits.offer() != null ? outfits.offer() : found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : asked(a.path("choices"), ok, found, search);
+        if (choices != null && rules.photo() && PhotoWords.forbidden(choices.question())) choices = null;
+        BagPick pick = rules.voice() ? picked(evidence) : null;
+        List<Action> actions = rules.voice() ? actions(a.path("actions"), ok, found, pick) : null;
+        if (actions == null && rules.voice()) {
+            missing.add("화면 동작");
+            actions = List.of();
+            text = "그 일은 말로 할 수 없어요. 화면에서 직접 눌러 주세요.";   // 하지 않은 일을 했다고 읽지 않게
+        }
+        if (noFacts) text = facts.notReady;
+        if (unclear) {   // 다시 찍어 달라는 말 아래에 조건 줄과 단추를 두지 않는다
+            text = PhotoWords.UNCLEAR;
+            search = null;
+            choices = null;
+        }
+        else if (rules.photo() && PhotoWords.forbidden(text)) text = products.isEmpty() ? "Please try another photo, or crop closer to one item." : PhotoWords.SIMILAR;
+        if (chosen != null) {
+            products.clear();   // 코디가 곧 상품이다
+            if (!onlyAbout(chosen, text, given, evidence)) text = "Here is an outfit picked from what we have in stock.";
+        }
+        else if (outfits != null && !a.path("outfitSet").asString("").isEmpty()) {   // 없는 묶음 번호. 다른 것으로 몰래 바꾸지 않는다
+            missing.add("Outfit");
+            text = "We couldn't put that outfit together. Please try again.";
+        }
+        // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게 (AI-100 A)
+        if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
+        else if (rules.voice() && VoiceClaims.bought(text)) text = "주문과 결제는 화면에서 직접 눌러 주세요.";
+        else if (rules.voice() && VoiceClaims.adding(text) && actions.stream().noneMatch(x -> x.type().equals("ADD_TO_BAG"))) text = "아직 담지 않았어요. 담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
+        else if (!noFacts && !ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
+            if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
-        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices);
+        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen));
     }
 
     /** 마지막으로 성공한 상품 찾기. 도구를 여러 번 불렀으면 부른 차례로 뒤의 것 */
     private static Result found(Map<String, Outcome> evidence) {
-        return evidence.entrySet().stream().filter(e -> e.getValue().ok() && e.getValue().state() instanceof SearchAnswer.Turn)
-                .max(java.util.Comparator.comparingInt(e -> Integer.parseInt(e.getKey().replaceAll("[^0-9]", "")))).map(e -> ((SearchAnswer.Turn) e.getValue().state()).result()).orElse(null);
+        SearchAnswer.Turn t = last(evidence, SearchAnswer.Turn.class);
+        return t == null ? null : t.result();
+    }
+
+    private static BagPick picked(Map<String, Outcome> evidence) { return last(evidence, BagPick.class); }
+
+    private static <T> T last(Map<String, Outcome> evidence, Class<T> type) {
+        return evidence.entrySet().stream().filter(e -> e.getValue().ok() && type.isInstance(e.getValue().state()))
+                .max(java.util.Comparator.comparingInt(e -> Integer.parseInt(e.getKey().replaceAll("[^0-9]", "")))).map(e -> type.cast(e.getValue().state())).orElse(null);
+    }
+
+    private static boolean asksToAdd(JsonNode actions) { return actions.valueStream().anyMatch(n -> n.path("type").asString("").equals("ADD_TO_BAG")); }
+
+    /**
+     * 모델이 고른 동작에 서버가 값을 채운다. 하나라도 틀리면 null이고 모두 버린다: 일부만 하면 고객이 들은 말과 화면이 달라진다.
+     * 담을 SKU와 수량은 choose_item이 확인한 것뿐이다. 고객이 담아 달라고 하지 않았거나 살 수 없으면 담기를 뺀다
+     */
+    private static List<Action> actions(JsonNode a, Allowed ok, Result found, BagPick pick) {
+        if (a.size() > MAX_ACTIONS) return null;
+        List<Action> out = new ArrayList<>();
+        for (JsonNode n : a) {
+            String type = n.path("type").asString(""), no = n.path("styleNo").asString(null);
+            boolean mine = pick != null && (no == null || no.equals(pick.styleNo()));
+            Hit hit = found == null || no == null ? null : SearchAnswer.hit(found, no);
+            Action x = switch (type) {
+                case "HIGHLIGHT", "OPEN_PRODUCT" -> no != null && ok.has("styleNo", no) ? new Action(type, no, mine ? pick.colorCd() : hit == null ? null : hit.colorCd(), null, null, null) : null;
+                case "SELECT_COLOR" -> mine && pick.colorCd() != null ? new Action(type, pick.styleNo(), pick.colorCd(), null, null, null) : null;
+                case "SELECT_SIZE" -> mine && pick.skuId() != null ? new Action(type, pick.styleNo(), null, pick.skuId(), null, null) : null;
+                case "ADD_TO_BAG" -> mine ? new Action(type, pick.styleNo(), null, pick.skuId(), pick.qty(), pick.needs()) : null;
+                case "OPEN_BAG", "OPEN_CHECKOUT" -> new Action(type, null, null, null, null, null);
+                default -> null;
+            };
+            if (x == null) return null;
+            if (type.equals("ADD_TO_BAG") && (!pick.asked() || pick.problem() != null || pick.skuId() == null || pick.needs().contains("PRODUCT"))) continue;
+            if (out.stream().noneMatch(y -> y.type().equals(type))) out.add(x);
+        }
+        return out;
+    }
+
+    /** 고른 코디의 설명은 그 상품들의 줄만 근거로 한다. 다른 묶음의 소재, 숫자, 상품 이름이 섞이면 거짓이다 */
+    private static boolean onlyAbout(List<Item> chosen, String text, String given, Map<String, Outcome> evidence) {
+        Set<String> nos = new HashSet<>(chosen.stream().map(Item::styleNo).toList()), mine = new HashSet<>(), others = new HashSet<>();
+        for (Outcome o : evidence.values()) if (o.ok()) for (Map<String, Object> r : o.rows())
+            if (r.get("styleNm") instanceof String n && n.length() > 3 && r.get("styleNo") instanceof String) (nos.contains(r.get("styleNo")) ? mine : others).add(n.toLowerCase(java.util.Locale.ROOT));
+        String t = text.toLowerCase(java.util.Locale.ROOT);
+        for (String n : mine) t = t.replace(n, " ");   // 이름이 서로를 품는 상품("Wool Coat", "Long Wool Coat")
+        if (others.stream().anyMatch(t::contains)) return false;
+        List<Outcome> own = about(nos, evidence);
+        return new Allowed(given, own).text(text) && Materials.supported(text, given + " " + own.stream().map(Outcome::rows).toList());
+    }
+
+    /** 그 상품들의 줄만 남긴 자료 */
+    private static List<Outcome> about(Set<String> nos, Map<String, Outcome> evidence) {
+        return evidence.values().stream().filter(Outcome::ok).map(o -> new Outcome(o.tool(), null, Map.of(), null, null, null, o.asOf(), o.rows().stream().filter(r -> r.get("styleNo") instanceof String no && nos.contains(no)).toList(), Map.of(), Map.of(), 1, false))
+                .filter(o -> !o.rows().isEmpty()).toList();
     }
 
     /** 까닭은 그 상품의 줄에 있는 숫자와 소재만 말할 수 있다. 다른 상품의 값을 붙이면 뺀다 */
     private static boolean reason(String styleNo, String why, Map<String, Outcome> evidence) {
-        List<Outcome> own = evidence.values().stream().filter(Outcome::ok).filter(o -> o.rows().stream().anyMatch(r -> styleNo.equals(r.get("styleNo"))))
-                .map(o -> new Outcome(o.tool(), null, Map.of(), null, null, null, o.asOf(), o.rows().stream().filter(r -> styleNo.equals(r.get("styleNo"))).toList(), Map.of(), Map.of(), 1, false)).toList();
+        List<Outcome> own = about(Set.of(styleNo), evidence);
         return new Allowed("", own).text(why) && Materials.supported(why, own.stream().map(Outcome::rows).toList().toString());
     }
 
@@ -155,7 +260,7 @@ public class AiAnswerReader {
 
     /** 고객 도구마다, 회원이 말한 치수나 사이즈를 되짚을 수 있는 칸. 옷 실측은 공개 값이지만 고른 한 줄의 값은 그 사이즈를 알려 준다. 답을 검사할 때만 쓰고 근거로 저장하지 않는다 (AI-80 조건 6, AI-126) */
     private static final Map<String, java.util.Set<String>> NOT_KEPT = Map.of("compare_products", java.util.Set.of("size", "measurements"),
-            "find_products", java.util.Set.of("sizesInStock"));
+            "find_products", java.util.Set.of("sizesInStock"), "choose_item", java.util.Set.of("size", "sizeOptions", "qty"));
 
     /** 답의 표가 고른 줄만: 자료 번호 → 줄 번호와 값. 근거로 저장한다 (AI-2 C). 답 하나에 50줄까지 */
     public static Map<String, List<Map<String, Object>>> usedRows(String raw, Map<String, Outcome> evidence) {
@@ -180,8 +285,12 @@ public class AiAnswerReader {
         for (Map.Entry<String, JsonNode> e : a.properties()) {
             if (!KEYS.contains(e.getKey())) return false;
             if (e.getKey().equals("text")) continue;
-            if (e.getKey().equals("choices")) {
+            if (e.getKey().equals("choices") || e.getKey().equals("imageFeatures")) {
                 if (!e.getValue().isObject() && !e.getValue().isNull()) return false;
+                continue;
+            }
+            if (e.getKey().equals("outfitSet")) {
+                if (!e.getValue().isString() && !e.getValue().isNull()) return false;
                 continue;
             }
             if (!e.getValue().isArray()) return false;

@@ -188,7 +188,7 @@ public class AiEngine implements DisposableBean {
             AiRunLoop.Result r = loop.run(def.agent(), allowance, subject, asked, image, talk, canceled::get, store.recorder(runId, def));
             allowance.close();
             boolean stopping = Thread.interrupted();   // 끄는 중이어도 끝맺음은 저장해 본다. 못 하면 다시 켠 뒤 만료 정리가 닫는다
-            store.finish(runId, def, subject, asked, r, keep);
+            store.finish(runId, def, subject, asked, image != null, r, keep);
             if (stopping) Thread.currentThread().interrupt();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

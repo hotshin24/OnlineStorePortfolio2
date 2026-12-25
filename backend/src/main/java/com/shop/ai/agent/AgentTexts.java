@@ -16,7 +16,10 @@ import java.util.Set;
  */
 public final class AgentTexts {
 
-    private static final Set<String> CUSTOMER = Set.of("PRODUCT_FINDER", "SIZE_HELPER");
+    private static final Set<String> CUSTOMER = Set.of("PRODUCT_FINDER", "SIZE_HELPER", "IMAGE_PRODUCT_FINDER", "STYLIST");
+
+    /** 공통 지시문을 붙이지 않는 것. 음성은 한국어로 짧게 말하고 담기를 돕기 때문에 규칙을 스스로 다 적었다 */
+    private static final Set<String> ALONE = Set.of("VIRTUAL_CUSTOMER", "VOICE_SHOPPING");
 
     /** 칸 이름의 이름표와 단위. 단위가 없는 칸은 숫자가 아니다. "번호"는 세는 값이 아닌 숫자 */
     public record Label(String name, String unit) {}
@@ -26,7 +29,7 @@ public final class AgentTexts {
     /** 공통 지시문 + 에이전트 지시문. 가상 고객은 우리 화면의 도우미가 아니라 공통 지시문을 붙이지 않는다 */
     public static String system(String agent) {
         String own = read(agent + ".txt");
-        return agent.equals("VIRTUAL_CUSTOMER") ? own : read(CUSTOMER.contains(agent) ? "common-customer.txt" : "common-admin.txt") + "\n" + own;
+        return ALONE.contains(agent) ? own : read(CUSTOMER.contains(agent) ? "common-customer.txt" : "common-admin.txt") + "\n" + own;
     }
 
     public static Map<String, Label> labels() {

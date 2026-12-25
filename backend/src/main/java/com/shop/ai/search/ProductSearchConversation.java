@@ -20,11 +20,13 @@ public class ProductSearchConversation implements AiConversationState {
 
     private static final JsonMapper JSON = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
+    private static final java.util.Set<String> AGENTS = java.util.Set.of("PRODUCT_FINDER", "VOICE_SHOPPING", "IMAGE_PRODUCT_FINDER");
+
     private final SearchTokens tokens;
 
     public ProductSearchConversation(SearchTokens tokens) { this.tokens = tokens; }
 
-    @Override public boolean supports(String agentCd) { return agentCd.equals("PRODUCT_FINDER"); }
+    @Override public boolean supports(String agentCd) { return AGENTS.contains(agentCd); }
 
     @Override
     public SearchState open(Opening o) {
@@ -79,7 +81,7 @@ public class ProductSearchConversation implements AiConversationState {
     public AiAnswer keep(Object state, AiAnswer a) {
         if (a.search() != null || !(state instanceof SearchState s)) return a;
         return new AiAnswer(a.text(), a.tables(), a.links(), a.checkPoints(), a.drafts(), a.products(), a.sources(), a.missingParts(), SearchAnswer.carried(s, a.products().stream().map(AiAnswer.Product::styleNo).toList()),
-                a.choices() == null ? null : new SearchAnswer.Choices(a.choices().question(), a.choices().options(), s.conditionHash()));
+                a.choices() == null ? null : new SearchAnswer.Choices(a.choices().question(), a.choices().options(), s.conditionHash()), a.actions(), a.pending(), a.imageFeatures(), a.outfit());
     }
 
     @Override public String note(Object state) { return state instanceof SearchState s ? s.describe() : ""; }

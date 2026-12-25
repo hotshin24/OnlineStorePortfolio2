@@ -38,27 +38,32 @@ const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
 const conditions = (v: unknown): Condition[] => rows(v).flatMap((c) => (text(c.kind) && text(c.value) && text(c.label) ? [{ kind: text(c.kind)!, value: text(c.value)!, label: text(c.label)!, must: c.must !== false }] : []));
 
+/** 답의 선택 단추. 상품 찾기와 스타일리스트가 같은 모양을 쓴다 */
+export function readChoices(raw: unknown): ChoiceSet | null {
+  const c = (typeof raw === "object" && raw !== null ? (raw as Row).choices : null) as Row | null | undefined;
+  const options = rows(c?.options).flatMap((o) =>
+    count(o.optionNo) && text(o.label) && text(o.kind) ? [{ optionNo: count(o.optionNo)!, op: text(o.op) ?? "SET", kind: text(o.kind)!, value: text(o.value) ?? null, label: text(o.label)!, count: count(o.count) }] : [],
+  );
+  return options.length ? { question: text(c?.question) ?? "Would you like to change one of these?", options } : null;
+}
+
 /** 답이나 조회 응답에서 찾기 부분만 읽는다. 이어 갈 토큰이 없으면 null이고, 그때 화면은 보통 답으로 보인다 */
 export function readFound(raw: unknown): Found | null {
   if (typeof raw !== "object" || raw === null) return null;
   const a = raw as Row, s = a.search as Row | null | undefined;
   if (typeof s !== "object" || s === null || !text(s.stateToken)) return null;
-  const c = a.choices as Row | null | undefined;
-  const options = rows(c?.options).flatMap((o) =>
-    count(o.optionNo) && text(o.label) && text(o.kind) ? [{ optionNo: count(o.optionNo)!, op: text(o.op) ?? "SET", kind: text(o.kind)!, value: text(o.value) ?? null, label: text(o.label)!, count: count(o.count) }] : [],
-  );
   return {
     products: rows(a.products).filter((p) => text(p.styleNo)) as FoundProduct[],
     search: {
       conditions: conditions(s.conditions), relaxed: conditions(s.relaxed), sort: SEARCH_SORTS.find((x) => x.value === s.sort)?.value ?? "MATCH",
       totalCount: count(s.totalCount), remainingCount: count(s.remainingCount), exact: s.exact !== false, stateToken: text(s.stateToken)!,
     },
-    choices: options.length ? { question: text(c?.question) ?? "Would you like to change one of these?", options } : null,
+    choices: readChoices(raw),
   };
 }
 
-export async function searchProducts(stateToken: string, act: SearchAction): Promise<Found> {
-  const found = readFound(await memberCall("/api/members/ai/product-search", { method: "POST", body: JSON.stringify({ stateToken, ...act }) }));
+export async function searchProducts(stateToken: string, act: SearchAction, agentCd?: string): Promise<Found> {
+  const found = readFound(await memberCall("/api/members/ai/product-search", { method: "POST", body: JSON.stringify({ stateToken, ...act, agentCd }) }));
   if (!found) throw { status: 502 };
   return found;
 }

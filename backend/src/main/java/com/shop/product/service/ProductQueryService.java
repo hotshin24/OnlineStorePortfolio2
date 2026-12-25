@@ -120,6 +120,9 @@ public class ProductQueryService {
                 t.summaryDesc())).toList();
     }
 
+    /** 여러 옷을 함께 파는 세트 상품의 품번. 코디에서 뺀다 (AI-127) */
+    public java.util.Set<String> setStyleNos() { return new java.util.HashSet<>(mapper.findSetStyleNos()); }
+
     /** 컬러 코드 → 표준 컬러 계열 (고객 컬러 조건용) */
     public Map<String, String> colorFamilies() {
         return mapper.findColorFamilies().stream().collect(Collectors.toMap(ProductMapper.ColorFamily::colorCd, ProductMapper.ColorFamily::colorFamilyCd));

@@ -36,6 +36,8 @@ class AiReview {
     private static final int EXPLAIN = 8;
     private static final Map<String, String> LABELS = Map.of("field", "칸", "sentence", "문장", "word", "낱말", "group", "종류", "item", "빠진 항목", "color", "컬러",
             "shownPrice", "보이는 가격 (원)", "basePrice", "비교 기준가 (원)", "lowestIn20Days", "앞 20일 최저가 (원)", "ok", "기준과 비교");
+    /** 법을 어겼다거나 문제가 없다는 판정. 사람의 일이라 설명에서 뺀다. 목록은 그대로 남는다 */
+    static final java.util.regex.Pattern VERDICT = java.util.regex.Pattern.compile("위법|불법|적법|합법|위반(?!\\s?(?:인지|여부|했는지))|법을 어|문제(?:가|는|될 것이)?\\s?없(?:습니다|다|음|어요)|괜찮(?:습니다|다|음|아요)|(?i:\\b(?:illegal|unlawful|violat\\w+)\\b)");
     private static final AiAnswerReader.Rules RULES = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true);
 
     private final AiRunStore store;
@@ -136,9 +138,10 @@ class AiReview {
         AiRunLoop.Agent agent = new AiRunLoop.Agent(def.code(), def.model(), def.instruction(), List.of(), def.timing(), def.options(), def.resultSchema(), def.units());
         AiRunLoop.Result r = loop.run(agent, allowance, me, prompt, canceled, store.recorder(p.runId(), def));
         AiAnswer said = r.end() != End.SUCCEEDED ? null : AiAnswerReader.read(r.answer(), prompt, Map.<String, Outcome>of(), RULES);
-        boolean good = said != null && !said.checkPoints().isEmpty();
+        List<String> points = said == null ? List.of() : said.checkPoints().stream().filter(x -> !VERDICT.matcher(x).find()).map(x -> "AI 설명: " + x).toList();
+        boolean good = !points.isEmpty();
         Failure failure = r.end() != End.SUCCEEDED ? r.failure() : good ? null : Failure.BAD_REPLY;
-        AiAnswer a = good ? answer(p.check(), said.checkPoints()) : p.answer();
+        AiAnswer a = good ? answer(p.check(), points) : p.answer();
         store.endChild(p.runId(), good ? End.SUCCEEDED : r.end() == End.CANCELED ? End.CANCELED : End.FAILED, failure, good ? a : null);
         return new Part(p.check(), p.runId(), a, good, failure);
     }
@@ -153,7 +156,7 @@ class AiReview {
         List<Table> tables = new ArrayList<>();
         if (!f.isEmpty()) {
             List<String> cols = List.copyOf(f.getFirst().keySet());
-            tables.add(new Table(c.name() + " (전체 " + f.size() + "건" + (points.isEmpty() ? "" : ", 설명 " + points.size() + "건") + ")", cols.stream().map(k -> LABELS.getOrDefault(k, k)).toList(),
+            tables.add(new Table(c.name() + " (전체 " + f.size() + "건, 코드 규칙이 찾음" + (points.isEmpty() ? "" : ", 설명 " + points.size() + "건") + ")", cols.stream().map(k -> LABELS.getOrDefault(k, k)).toList(),
                     f.stream().map(m -> cols.stream().map(k -> Objects.toString(m.get(k), "-")).toList()).toList()));
         }
         return new AiAnswer(c.name() + ": " + count + " " + c.note(), tables, List.of(), points, List.of(), List.of(), List.of(), List.of());

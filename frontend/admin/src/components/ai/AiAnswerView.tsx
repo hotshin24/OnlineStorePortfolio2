@@ -33,6 +33,7 @@ export function AiAnswerView({ answer, missing, drafts }: { answer: AiAnswer; mi
               <dt>{d.label}</dt>
               <dd>
                 {d.value}
+                {!!d.toCheck?.length && <p className={form.notice}><b>확인 필요:</b> {d.toCheck.join(", ")}. 등록된 상품 정보에서 근거를 찾지 못했습니다.</p>}
                 {drafts && <PutDraft draft={d} target={drafts} />}
               </dd>
             </div>

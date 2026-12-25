@@ -68,3 +68,35 @@ img {
 .skip-link:focus {
   top: var(--sp10);
 }
+
+/* AI 음성 도우미가 가리킨 상품·컬러·사이즈 (#9). 키보드 초점은 옮기지 않는다 */
+[data-ai-focus] {
+  position: relative;
+  outline: 3px solid var(--c-accent);
+  outline-offset: 3px;
+  scroll-margin: 100px 0 calc(50dvh + 40px);   /* 머리줄과 음성 막대에 가리지 않는 자리까지 굴린다 */
+}
+
+[data-ai-focus]::after {
+  content: "AI pick" / ""; /* 단추 이름에 섞여 읽히지 않게 */
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + var(--sp05));   /* 위에 두면 "Size" 같은 제목을 가린다 */
+  left: 0;
+  padding: 0 var(--sp05);
+  font-family: var(--font-sans);
+  font-size: var(--fs11);
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--c-paper);
+  background: var(--c-accent);
+}
+
+/* 음성 막대가 쪽의 마지막 내용을 가리지 않게 */
+body:has([data-voice-dock="full"]) {
+  padding-bottom: 50dvh;
+}
+
+body:has([data-voice-dock="small"]) {
+  padding-bottom: 80px;
+}
