@@ -183,6 +183,8 @@ public interface MergeMapper {
     int moveLimit(@Param("id") long id, @Param("t") long t, @Param("w") Audited w);
     int addMergedLimit(@Param("id") long id, @Param("amt") BigDecimal amt, @Param("w") Audited w);
     int closeMergedLimit(@Param("id") long id, @Param("into") long into, @Param("now") LocalDateTime now, @Param("w") Audited w);
+    /** 자격을 정한 뒤에 부른다. 남는 회원이 임직원이고 그해 행이 "자격 종료"일 때만 사용 가능으로 */
+    int reopenLimit(@Param("t") long t, @Param("year") int year, @Param("now") LocalDateTime now, @Param("w") Audited w);
 
     List<Login> lockLogins(@Param("memberId") long memberId);
     int moveLogin(@Param("id") long id, @Param("t") long t, @Param("w") Audited w);

@@ -1,5 +1,6 @@
 package com.shop.promotion.service;
 
+import com.shop.common.persistence.Audited;
 import com.shop.common.persistence.RowVersions;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
@@ -100,13 +101,18 @@ public class CouponOrderService {
 
     /**
      * 쿠폰이 걸린 상품이 모두 취소·반품됨: 사용 → 사용 가능. 만료가 지났으면 사용 그대로 둔다 (PM-13 A).
+     * 쓴 뒤에 계정이 합쳐졌으면 되살린 쿠폰을 맨 끝의 남는 회원에게 옮긴다. 병합은 두 회원의 주문을 먼저 잠그므로, 부르는 쪽이 주문을 잡고 있는 동안 남는 회원은 바뀌지 않는다.
      * @param reasonCd ORDER_CANCELED, ORDER_RETURNED
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public int restore(long orderId, Collection<Long> couponIds, String reasonCd, LocalDateTime now) {
         if (!RESTORE_REASONS.contains(reasonCd)) throw new IllegalArgumentException("복원 사유: " + reasonCd);
         Set<Long> ids = Set.copyOf(couponIds);
-        Locked l = lock(mapper.findCouponsByOrder("USED", orderId).stream().filter(c -> ids.contains(c.memberCouponId)).toList());
+        List<Coupon> found = mapper.findCouponsByOrder("USED", orderId).stream().filter(c -> ids.contains(c.memberCouponId)).toList();
+        Map<Long, Long> owners = new HashMap<>();
+        for (Coupon c : found) owners.computeIfAbsent(c.memberId, mapper::findCouponOwner);
+        members.lockShared(owners.values());   // 회원 → 정책 → 쿠폰 순 (D23-28)
+        Locked l = lock(found);
         int n = 0;
         for (Coupon c : l.coupons) {
             if (!"USED".equals(c.couponStatusCd) || c.usedOrderId != orderId) continue;
@@ -115,9 +121,18 @@ public class CouponOrderService {
             c.usedOrderId = null;
             c.usedAt = null;
             walk(c, path, "RESTORED", reasonCd, orderId, "RESTORED_COUPON_CNT", now);
+            if ("AVAILABLE".equals(c.couponStatusCd)) handOver(c, owners.getOrDefault(c.memberId, c.memberId), now);   // 이어서 회수된 쿠폰은 옛 회원의 기록으로 둔다
             n++;
         }
         return n;
+    }
+
+    private void handOver(Coupon c, long owner, LocalDateTime now) {
+        long before = c.memberId;
+        if (owner == before) return;
+        c.memberId = owner;
+        RowVersions.requireUpdated(mapper.moveRestoredCoupon(c), "PRM_MEMBER_COUPON", c.memberCouponId);
+        mapper.insertCouponMoveHist(c.memberCouponId, ++c.rowVer, before, now, new Audited() {});
     }
 
     /**

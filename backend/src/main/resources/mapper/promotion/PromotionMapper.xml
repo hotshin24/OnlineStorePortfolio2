@@ -359,6 +359,28 @@
          WHERE MEMBER_COUPON_ID = #{memberCouponId} AND ROW_VER = #{rowVer}
     </update>
 
+    <!-- 계정이 합쳐졌으면 맨 끝의 남는 회원. 그 회원의 탈퇴가 확정됐으면 옮기지 않으므로 처음 회원 그대로 (PM-46 A) -->
+    <select id="findCouponOwner" resultType="long">
+        WITH RECURSIVE mine (MEMBER_ID, DEPTH) AS (
+            SELECT CAST(#{memberId} AS SIGNED), 0
+            UNION ALL
+            SELECT h.TARGET_MEMBER_ID, mine.DEPTH + 1 FROM mine JOIN MBR_ACCOUNT_MERGE_HIST h ON h.SOURCE_MEMBER_ID = mine.MEMBER_ID AND h.MERGE_STATUS_CD = 'COMPLETED')
+        SELECT IF(m.MEMBER_STATUS_CD = 'WITHDRAWN', CAST(#{memberId} AS SIGNED), m.MEMBER_ID)
+          FROM mine JOIN MBR_MEMBER m ON m.MEMBER_ID = mine.MEMBER_ID ORDER BY mine.DEPTH DESC LIMIT 1
+    </select>
+
+    <update id="moveRestoredCoupon">
+        UPDATE PRM_MEMBER_COUPON SET MEMBER_ID = #{memberId}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_COUPON_ID = #{memberCouponId} AND COUPON_STATUS_CD = 'AVAILABLE' AND ROW_VER = #{rowVer}
+    </update>
+
+    <!-- 병합할 때 쓰지 않은 쿠폰을 옮기며 남기는 이력과 같은 모양 -->
+    <insert id="insertCouponMoveHist">
+        INSERT INTO PRM_MEMBER_COUPON_HIST (MEMBER_COUPON_ID, AFTER_MEMBER_COUPON_ROW_VER, COUPON_EVENT_TYPE_CD, BEFORE_STATUS_CD, AFTER_STATUS_CD, OCCURRED_AT, BEFORE_MEMBER_ID,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{id}, #{rowVer}, 'MEMBER_MERGED', 'AVAILABLE', 'AVAILABLE', #{now}, #{beforeMemberId}, #{w.createdByTypeCd}, #{w.createdBy}, #{w.createdAt})
+    </insert>
+
     <!-- ================================ 예산 (3장). 누계를 고칠 때 UPDATED_*와 행 버전은 그대로 둔다 -->
     <select id="lockBudget" resultType="com.shop.promotion.domain.PromotionRows$Budget">
         SELECT DISCOUNT_POLICY_ID, BUDGET_AMT, BUDGET_RESERVED_AMT RESERVED_AMT, BUDGET_USED_AMT USED_AMT, BUDGET_EXHAUSTION_BASE_AMT EXHAUSTION_BASE_AMT,

@@ -86,6 +86,12 @@ public interface PromotionMapper {
     List<Coupon> findCouponsByOrder(@Param("statusCd") String statusCd, @Param("orderId") long orderId);
     List<Coupon> lockCouponsByIds(@Param("ids") java.util.Collection<Long> ids);
     int updateCouponStatus(Coupon c);
+    /** 이 회원의 쿠폰을 지금 받을 회원: 합쳐졌으면 맨 끝의 남는 회원, 그 회원이 탈퇴를 마쳤거나 합쳐지지 않았으면 자기 자신. 없는 회원이면 null */
+    Long findCouponOwner(@Param("memberId") long memberId);
+    /** 되살아난 쿠폰의 회원을 c.memberId로 바꾼다 */
+    int moveRestoredCoupon(Coupon c);
+    void insertCouponMoveHist(@Param("id") long id, @Param("rowVer") long rowVer, @Param("beforeMemberId") long beforeMemberId, @Param("now") LocalDateTime now,
+                              @Param("w") com.shop.common.persistence.Audited w);
 
     // 예산
     Budget lockBudget(@Param("policyId") long policyId);

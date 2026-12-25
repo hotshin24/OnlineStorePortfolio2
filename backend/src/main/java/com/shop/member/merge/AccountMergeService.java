@@ -67,6 +67,8 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
 
     static final String TABLE = "MBR_ACCOUNT_MERGE_HIST";
     public static final int MAX_EVIDENCE_BYTES = MergeEvidenceStore.MAX_BYTES;
+    /** 진행 중인 돈이나 심사. 끝나면 풀리므로 신청 상태로 둔다 (확정설계_회원 3장 "합칠 때 지키는 것") */
+    private static final Set<Reason> WAITING = Set.of(Reason.PAYMENT_IN_PROGRESS, Reason.DEPOSIT_PAYOUT_PENDING, Reason.SANCTION_REVIEW_PENDING);
 
     /**
      * @param identityVerifiedAt 남는 계정의 본인인증을 마친 때
@@ -142,6 +144,8 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
         MergeEvidenceStore.Saved file = evidences.save(in.evidence(), in.masked());
         try {
             return write(in, adminId, file);
+        } catch (MergeBlockedException e) {   // 전체 정지된 계정 (C-175)
+            throw conflict(e.reason.message, e.reason.name());
         } finally {
             deleteIfUnused(file.name());   // 거절됐거나 같은 키로 다시 온 신청의 파일
         }
@@ -313,7 +317,8 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     /**
      * 다른 관리자가 승인하면 바로 옮긴다. 두 번 불러도 처음 결과 그대로다.
      * 승인하는 관리자도 서류를 열어 보아야 한다: {@link #openEvidence}가 준 값이 다르면 409.
-     * 결제, 제재, 출금 때문에 못 옮기면 이력에 실패를 남기고 409. 미리 본 것과 다르면 아무것도 바꾸지 않고 409.
+     * 결제, 출금, 제재 심사가 끝나지 않았으면 신청과 서류를 그대로 두고 409. 끝난 뒤 같은 신청을 다시 승인한다 (C-337 B).
+     * 전체 정지와 그 밖의 까닭이면 이력에 실패를 남기고 409. 미리 본 것과 다르면 아무것도 바꾸지 않고 409.
      */
     public MergeMapper.Hist approve(long id, long adminId, String fingerprint, String evidenceHash) {
         MergeMapper.Hist h = mapper.findHist(id);
@@ -322,13 +327,15 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
         try {
             LockConflictRetry.run("계정 병합", () -> tx.executeWithoutResult(s -> ActorContext.runAs(Actor.admin(adminId), () -> merge(h.sourceMemberId, h.targetMemberId, id, adminId, fingerprint, evidenceHash))));
         } catch (MergeBlockedException e) {
-            tx.executeWithoutResult(s -> ActorContext.runAs(Actor.admin(adminId), () -> {
-                MergeMapper.Hist f = mapper.lockHist(id);
-                if (!f.mergeStatusCd.equals("REQUESTED")) return;
-                f.failureReasonCd = e.reason.name();
-                change(f, "FAILED", e.reason.message, now());
-            }));
-            tryDeleteEvidence(id);
+            if (!WAITING.contains(e.reason)) {
+                tx.executeWithoutResult(s -> ActorContext.runAs(Actor.admin(adminId), () -> {
+                    MergeMapper.Hist f = mapper.lockHist(id);
+                    if (!f.mergeStatusCd.equals("REQUESTED")) return;
+                    f.failureReasonCd = e.reason.name();
+                    change(f, "FAILED", e.reason.message, now());
+                }));
+                tryDeleteEvidence(id);
+            }
             throw conflict(e.reason.message, e.reason.name());
         }
         tryCleanup(id);
@@ -379,6 +386,7 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
             seen.putAll(r);
             if (r.get("movedPointAmt") instanceof Number n) h.movedPointAmt = n.longValue();
         });
+        seen.put("employeeLimitReopened", mapper.reopenLimit(t, now.getYear(), now, w));   // 임직원 자격은 위의 연결이 정한다
 
         members.deleteTokens(s);   // 두 계정의 로그인을 모두 끊는다 (C-337 B)
         members.deleteDevices(s);

@@ -203,8 +203,8 @@
     </select>
     <insert id="insertDepositIn">
         INSERT INTO PAY_DEPOSIT_LEDGER (MEMBER_ID, LEDGER_KEY_VAL, DEPOSIT_TRANSACTION_TYPE_CD, DEPOSIT_AMT, DEPOSIT_CREDIT_REASON_CD, TRANSACTION_DESC, DEPOSIT_SOURCE_TYPE_CD, REMAINING_AMT,
-               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{t}, CONCAT('MOVE_IN:', #{d.depositLedgerId}), 'MOVE_IN', #{d.remainingAmt}, 'MEMBER_MERGE', '계정 통합', #{d.depositSourceTypeCd}, #{d.remainingAmt},
+               ORIGINAL_DEPOSIT_LEDGER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{t}, CONCAT('MOVE_IN:', #{d.depositLedgerId}), 'MOVE_IN', #{d.remainingAmt}, 'MEMBER_MERGE', '계정 통합', #{d.depositSourceTypeCd}, #{d.remainingAmt}, #{d.depositLedgerId},
                #{w.createdByTypeCd}, #{w.createdBy}, #{w.createdAt})
     </insert>
     <insert id="insertDepositOut">
@@ -224,6 +224,12 @@
     <update id="closeMergedLimit">
         UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET LIMIT_STATUS_CD = 'MERGED', STATUS_CHANGED_AT = #{now}, MERGED_INTO_DISCOUNT_LIMIT_ID = #{into}, ROW_VER = ROW_VER + 1, <include refid="by"/>
          WHERE EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = #{id}
+    </update>
+    <!-- 남는 회원이 지금 임직원이면 올해 행을 다시 연다 (확정설계_회원 1-11). 쓴 금액은 그대로 -->
+    <update id="reopenLimit">
+        UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET LIMIT_STATUS_CD = 'AVAILABLE', STATUS_CHANGED_AT = #{now}, ROW_VER = ROW_VER + 1, <include refid="by"/>
+         WHERE MEMBER_ID = #{t} AND DISCOUNT_YEAR_VAL = #{year} AND LIMIT_STATUS_CD = 'ELIGIBILITY_ENDED'
+           AND EXISTS (SELECT 1 FROM MBR_MEMBER_ELIGIBILITY e WHERE e.MEMBER_ID = #{t} AND e.EMPLOYEE_YN = 'Y' AND e.EMPLOYEE_REVERIFICATION_DUE_DT &gt;= DATE(#{now}))
     </update>
 
     <select id="lockLogins" resultType="com.shop.member.merge.MergeMapper$Login">
