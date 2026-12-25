@@ -42,7 +42,7 @@ export function PurchaseOrderChangePage() {
           {data.map((c) => (
             <section key={c.purchaseOrderChangeId} className={styles.card} aria-label={`${c.purchaseOrderNo} 변경 ${c.changeSn} 요청`}>
               <ChangeBlock c={c} link>
-                <ChangeDiff c={c} />
+                <ChangeDiff c={c} currency={c.currencyCd} />
                 <ActionButtons actions={c.actions} list={[["approve", "결재하고 반영", show(c, "approve")], ["reject", "반려", show(c, "reject")]]} />
               </ChangeBlock>
             </section>

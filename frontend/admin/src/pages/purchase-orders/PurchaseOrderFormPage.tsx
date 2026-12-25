@@ -4,9 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { SelectField } from "../../components/ui/DialogParts";
 import { Loading } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
-import { countriesWith, COUNTRY, label, PAYMENT_TERM, PRODUCTION_METHOD, WAREHOUSE } from "../../config/codes";
+import { countriesWith, COUNTRY, INCOTERMS, label, PAYMENT_TERM, PRODUCTION_METHOD, TRADE_CURRENCY, WAREHOUSE } from "../../config/codes";
 import { errorText } from "../../lib/errors";
-import { daysAgo, num } from "../../lib/format";
+import { date, daysAgo, num } from "../../lib/format";
+import { fetchPlans } from "../../lib/production";
 import { createOrder, editOrder, fetchOrderStyle, fetchPurchaseOrder, orderStep, uploadOrderDocument, useOrderAction, type OrderDetail, type OrderForm, type OrderStyle } from "../../lib/purchaseOrders";
 import { can, useMe } from "../../lib/session";
 import { fetchSupplier, fetchSuppliers } from "../../lib/suppliers";
@@ -18,7 +19,9 @@ import table from "../../components/ui/Table.module.css";
 
 // 발주 작성·고치기 (4차, 30번, 태그 트리 관리자화면/06 4-5). 줄 금액과 예정 금액은 저장한 뒤 서버 값으로 보인다.
 type LineDraft = { qty: string; price: string; item: string };
-const QTY = /^[1-9]\d{0,8}$/, PRICE = /^[1-9]\d{0,11}$/;
+const QTY = /^[1-9]\d{0,8}$/;
+/** 단가: 원, 엔, 동은 정수, 나머지는 소수 4자리까지 */
+const priceOk = (x: string, cur: string) => (["KRW", "JPY", "VND"].includes(cur) ? /^[1-9]\d{0,11}$/.test(x) : /^\d{1,9}(\.\d{1,4})?$/.test(x) && Number(x) > 0);
 
 export function PurchaseOrderNewPage() {
   const { data: me } = useMe();
@@ -49,9 +52,10 @@ function OrderEditor({ o, first }: { o?: OrderDetail; first?: OrderStyle }) {
   const [style, setStyle] = useState<OrderStyle | undefined>(first);
   const [v, setV] = useState({
     method: o?.productionMethodCd ?? "", country: o?.manufacturingCountryCd ?? "KR", supplierStyleNo: o?.supplierStyleNo ?? "", dueDt: o?.dueDt ?? "", warehouse: o ? String(o.deliveryWarehouseId) : "1",
-    term: o?.paymentTermCd ?? "", days: o ? String(o.paymentDayCnt) : "",
+    term: o?.paymentTermCd ?? "", days: o ? String(o.paymentDayCnt) : "", cur: o?.currencyCd ?? "KRW", inc: o?.incotermsCd ?? "DOMESTIC", plan: o?.productionPlanId == null ? "" : String(o.productionPlanId),
   });
   const set = (k: keyof typeof v, x: string) => setV((p) => ({ ...p, [k]: x }));
+  const [supplierCur, setSupplierCur] = useState(o?.currencyCd ?? "KRW");   // 협력사의 기본 통화. 외화면 원화를 골라도 그 뜻을 보내야 한다
   const [lines, setLines] = useState<Record<number, LineDraft>>(() => Object.fromEntries((o?.lines ?? []).map((l) => [l.skuId, { qty: String(l.orderQty), price: String(l.unitPriceAmt), item: l.supplierItemNo ?? "" }])));
   const setLine = (id: number, x: Partial<LineDraft>) => setLines((p) => ({ ...p, [id]: { ...(p[id] ?? { qty: "", price: "", item: "" }), ...x } }));
   const [terms, setTerms] = useState(() => (o ? toTermsDraft(o.documents[0]) : EMPTY_ORDER_TERMS));
@@ -64,20 +68,30 @@ function OrderEditor({ o, first }: { o?: OrderDetail; first?: OrderStyle }) {
   const pickSupplier = async (id: string) => {
     setSupplier(id);
     const s = id ? await fetchSupplier(id).catch(() => null) : null;
-    if (s) setV((p) => ({ ...p, term: s.paymentTermCd, days: String(s.paymentDayCnt), method: s.defaultProductionMethodCd }));
+    if (!s) return;
+    setSupplierCur(s.tradeCurrencyCd ?? "KRW");
+    setV((p) => ({ ...p, term: s.paymentTermCd, days: String(s.paymentDayCnt), method: s.defaultProductionMethodCd, cur: s.tradeCurrencyCd ?? "KRW", inc: s.incotermsCd ?? "DOMESTIC" }));
   };
   const find = useOrderAction(fetchOrderStyle, (s: OrderStyle) => {
     setStyle(s);
-    if (s.styleNo !== style?.styleNo) setLines({});
+    if (s.styleNo !== style?.styleNo) {
+      setLines({});
+      setV((p) => ({ ...p, plan: "" }));
+    }
   });
+  const foreign = v.cur !== "KRW";
+  const plans = useQuery({ queryKey: ["productionPlans", "ORDER", style?.styleNo], queryFn: () => fetchPlans(new URLSearchParams({ styleNo: style!.styleNo, status: "OPEN", size: "100" })), enabled: !!style });
+  const planList: [string, string][] = (plans.data?.items ?? []).filter((p) => ["APPROVED", "ORDERED"].includes(p.productionPlanStatusCd)).map((p) => [String(p.productionPlanId), `${p.productionRoundSn}차 ${num(p.plannedQty)}장, 목표 입고 ${date(p.targetInboundDt)}`]);
+  if (v.plan && !planList.some(([id]) => id === v.plan)) planList.unshift([v.plan, "지금 붙어 있는 계획"]);
 
   const rows = (style?.skus ?? []).map((k) => ({ k, d: lines[k.skuId] ?? { qty: "", price: "", item: "" } }));
   const used = rows.filter(({ d }) => d.qty.trim() || d.price.trim() || d.item.trim());
-  const linesOk = used.length > 0 && used.every(({ d }) => QTY.test(d.qty.trim()) && PRICE.test(d.price.trim()));
-  const ok = !!supplier && !!style && style.styleNo === styleNo.trim() && !!v.method && !!v.dueDt && !!v.term && /^\d{1,3}$/.test(v.days.trim()) && linesOk && termsFilled(terms);
+  const linesOk = used.length > 0 && used.every(({ d }) => QTY.test(d.qty.trim()) && priceOk(d.price.trim(), v.cur));
+  const ok = !!supplier && !!style && style.styleNo === styleNo.trim() && !!v.method && !!v.dueDt && !!v.term && /^\d{1,3}$/.test(v.days.trim()) && (!foreign || !!v.plan) && linesOk && termsFilled(terms);
   const body = (): OrderForm => ({
     supplierVendorId: Number(supplier), styleNo: style!.styleNo, productionMethodCd: v.method, manufacturingCountryCd: v.country, supplierStyleNo: v.supplierStyleNo.trim() || null, dueDt: v.dueDt,
     deliveryWarehouseId: Number(v.warehouse), paymentTermCd: v.term, paymentDayCnt: Number(v.days),
+    ...(foreign || supplierCur !== "KRW" || (o?.currencyCd ?? "KRW") !== "KRW" ? { currencyCd: v.cur, incotermsCd: foreign ? v.inc : "DOMESTIC" } : {}), ...(v.plan ? { productionPlanId: Number(v.plan) } : {}),
     lines: used.map(({ k, d }) => ({ skuId: k.skuId, supplierItemNo: d.item.trim() || null, orderQty: Number(d.qty), unitPriceAmt: Number(d.price) })), terms: toTermsForm(terms),
   });
   /** 저장 → 파일 → 결재 순서. 저장이 된 뒤에 막히면 발주는 이미 있으므로 상세로 보내고 까닭을 그곳에 보인다 (다시 눌러 두 번 만들지 않게) */
@@ -134,6 +148,11 @@ function OrderEditor({ o, first }: { o?: OrderDetail; first?: OrderStyle }) {
             <SelectField label="납품 창고" value={v.warehouse} onChange={(x) => set("warehouse", x)} list={WAREHOUSE} />
             <SelectField label="결제 조건" value={v.term} onChange={(x) => set("term", x)} list={PAYMENT_TERM} empty="고르세요" />
             {text("days", "지급 일수", 3)}
+            <SelectField label="통화" value={v.cur} onChange={(x) => setV((p) => ({ ...p, cur: x, inc: x === "KRW" ? "DOMESTIC" : p.inc }))} list={TRADE_CURRENCY} />
+            {foreign && <SelectField label="인도 조건" value={v.inc} onChange={(x) => set("inc", x)} list={INCOTERMS} />}
+            {style && <SelectField label={foreign ? "생산 계획 (외화 발주는 필수)" : "생산 계획 (있으면)"} value={v.plan} onChange={(x) => set("plan", x)} list={planList} empty={planList.length ? "고르지 않음" : "승인된 계획이 없음"} />}
+            {plans.error && <p className={form.alert} role="alert">생산 계획을 읽지 못했습니다. {errorText(plans.error)}</p>}
+            {foreign && <p className={form.small}>원화 금액은 저장할 때 확인된 매매기준율로 어림하고, 확정하는 날의 환율로 정해집니다.</p>}
           </div>
         </SectionCard>
         <SectionCard title="수량과 단가">
@@ -141,7 +160,7 @@ function OrderEditor({ o, first }: { o?: OrderDetail; first?: OrderStyle }) {
             <>
               <div className={table.wrap} tabIndex={0} role="region" aria-label="발주할 사이즈">
                 <table className={table.table}>
-                  <thead><tr><th scope="col">컬러 / 사이즈</th><th scope="col">SKU 코드</th><th scope="col">협력사 품목 번호</th><th scope="col">수량</th><th scope="col">단가 (원)</th></tr></thead>
+                  <thead><tr><th scope="col">컬러 / 사이즈</th><th scope="col">SKU 코드</th><th scope="col">협력사 품목 번호</th><th scope="col">수량</th><th scope="col">단가 ({foreign ? v.cur : "원"})</th></tr></thead>
                   <tbody>
                     {rows.map(({ k, d }) => {
                       const name = `${k.colorNm} ${k.sizeCd}`, on = !!(d.qty.trim() || d.price.trim() || d.item.trim());
@@ -151,7 +170,7 @@ function OrderEditor({ o, first }: { o?: OrderDetail; first?: OrderStyle }) {
                           <td className={table.nowrap}>{k.skuNo}</td>
                           <td><input className={form.control} maxLength={30} aria-label={`${name} 협력사 품목 번호`} value={d.item} onChange={(e) => setLine(k.skuId, { item: e.target.value })} /></td>
                           <td><input className={form.control} inputMode="numeric" maxLength={9} aria-label={`${name} 수량`} value={d.qty} onChange={(e) => setLine(k.skuId, { qty: e.target.value })} aria-invalid={(on && !QTY.test(d.qty.trim())) || undefined} /></td>
-                          <td><input className={form.control} inputMode="numeric" maxLength={12} aria-label={`${name} 단가`} value={d.price} onChange={(e) => setLine(k.skuId, { price: e.target.value })} aria-invalid={(on && !PRICE.test(d.price.trim())) || undefined} /></td>
+                          <td><input className={form.control} inputMode={foreign ? "decimal" : "numeric"} maxLength={14} aria-label={`${name} 단가`} value={d.price} onChange={(e) => setLine(k.skuId, { price: e.target.value })} aria-invalid={(on && !priceOk(d.price.trim(), v.cur)) || undefined} /></td>
                         </tr>
                       );
                     })}

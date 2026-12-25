@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { InfoList } from "../../components/ui/InfoList";
 import { Loading } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
-import { COMPANY_SIZE, COUNTRY, label, PAYMENT_TERM, PRODUCTION_METHOD, PURCHASE_ORDER_STATUS, SUPPLIER_TRADE_STATUS } from "../../config/codes";
+import { COMPANY_SIZE, COUNTRY, INCOTERMS, label, PAYMENT_TERM, PRODUCTION_METHOD, PURCHASE_ORDER_STATUS, SUPPLIER_TRADE_STATUS, TRADE_CURRENCY } from "../../config/codes";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { date, dateTime, num, phone, won } from "../../lib/format";
@@ -56,7 +56,7 @@ export function SupplierDetailPage() {
         </SectionCard>
         <SectionCard title="하는 일과 조건" tools={writable && tool("terms", "고치기")}>
           <InfoList rows={[
-            ["하는 일", roleText(s)], ["기본 생산 방식", label(PRODUCTION_METHOD, s.defaultProductionMethodCd)], ["생산 국가", label(COUNTRY, s.productionCountryCd)],
+            ["하는 일", roleText(s)], ["기본 생산 방식", label(PRODUCTION_METHOD, s.defaultProductionMethodCd)], ["생산 국가", label(COUNTRY, s.productionCountryCd)], ["거래 통화와 인도 조건", `${label(TRADE_CURRENCY, s.tradeCurrencyCd ?? "KRW")}, ${label(INCOTERMS, s.incotermsCd ?? "DOMESTIC")}`],
             ["결제 조건", `${label(PAYMENT_TERM, s.paymentTermCd)} ${s.paymentDayCnt}일`], ["세금계산서 발행일", invoiceDayText(s.taxInvoiceAgreedDayNo)], ["약정 납기", days(s.agreedLeadDayCnt)],
             ["최소 수량", `컬러당 ${pieces(s.defaultMoqPerColorQty)}, 발주당 ${pieces(s.defaultMoqPerOrderQty)}`],
           ]} />

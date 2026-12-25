@@ -18,18 +18,18 @@ export type StatusHist = { beforeStatusCd?: Opt<string>; afterStatusCd: string; 
 export type SupplierDetail = SupplierRow & {
   businessRegistrationNo?: Opt<string>; contractStartDt?: Opt<string>; contractEndDt?: Opt<string>; responsibleAdminNm?: Opt<string>; productionCountryCd: string; representativeNm?: Opt<string>;
   taxInvoiceAgreedDayNo?: Opt<number>; companySizeConfirmedDt?: Opt<string>; priorYearRevenueAmt?: Opt<number>; defaultMoqPerColorQty?: Opt<number>; defaultMoqPerOrderQty?: Opt<number>;
-  tradeStatusChangedAt: string; tradeEndDt?: Opt<string>; evaluatedDt?: Opt<string>; rowVer: number; companySizeRecheck: boolean;
+  tradeStatusChangedAt: string; tradeEndDt?: Opt<string>; evaluatedDt?: Opt<string>; rowVer: number; companySizeRecheck: boolean; tradeCurrencyCd?: Opt<string>; incotermsCd?: Opt<string>;
   /** 가린 값. 원문은 unmaskContacts로만 */
   contacts: Contact[]; nextTradeStatuses: string[]; orders: SupplierOrder[]; statusHistory: StatusHist[];
 };
 export type SupplierPage = { page: number; size: number; totalCnt: number; items: SupplierRow[] };
 export type VendorCandidate = { externalVendorId: number; vendorCd: string; vendorNm: string };
 
-/** 보내는 거래 조건. 통화·인도 조건·선급은 보내지 않는다 (원화, 국내 납품, 0만 열려 있음) */
+/** 보내는 거래 조건. 선급은 보내지 않는다. 통화와 인도 조건은 외화일 때만 보내고, 비우면 서버가 원화와 국내 납품으로 둔다: 외화 협력사를 고칠 때 빠뜨리면 통화가 지워진다 */
 export type SupplierTerms = {
   sewing: boolean; fabric: boolean; trim: boolean; fullPackage: boolean; productionCountryCd: string; paymentTermCd: string; paymentDayCnt: number | null; defaultProductionMethodCd: string;
   representativeNm: string | null; taxInvoiceAgreedDayNo: number | null; companySizeCd: string; companySizeConfirmedDt: string | null; priorYearRevenueAmt: number | null;
-  agreedLeadDayCnt: number | null; defaultMoqPerColorQty: number | null; defaultMoqPerOrderQty: number | null;
+  agreedLeadDayCnt: number | null; defaultMoqPerColorQty: number | null; defaultMoqPerOrderQty: number | null; tradeCurrencyCd?: string; incotermsCd?: string;
 };
 export type NewVendor = { vendorCd: string; vendorNm: string; businessRegistrationNo: string | null; contractStartDt: string | null; contractEndDt: string | null };
 export type SupplierCreate = { externalVendorId: number | null; vendor: NewVendor | null; terms: SupplierTerms; contacts: Contact[] };
@@ -51,12 +51,13 @@ export const unmaskContacts = (id: number, reason: AccessReason): Promise<Contac
 
 export const useSupplierAction = <V, R = unknown>(fn: (v: V) => Promise<R>, onDone: (r: R) => void) => useSafeAction(["supplier", "suppliers"], fn, onDone);
 
+export const foreignTerms = (cur?: Opt<string>, inc?: Opt<string>) => (cur && cur !== "KRW" ? { tradeCurrencyCd: cur, incotermsCd: inc ?? "DOMESTIC" } : {});
 /** 지금 저장된 조건. 연락처나 평가만 고칠 때 그대로 돌려보낸다 */
 export const termsOf = (s: SupplierDetail): SupplierTerms => ({
   sewing: s.sewingRoleYn === "Y", fabric: s.fabricRoleYn === "Y", trim: s.trimRoleYn === "Y", fullPackage: s.fullPackageRoleYn === "Y",
   productionCountryCd: s.productionCountryCd, paymentTermCd: s.paymentTermCd, paymentDayCnt: s.paymentDayCnt, defaultProductionMethodCd: s.defaultProductionMethodCd, representativeNm: s.representativeNm ?? null,
   taxInvoiceAgreedDayNo: s.taxInvoiceAgreedDayNo ?? null, companySizeCd: s.companySizeCd, companySizeConfirmedDt: s.companySizeConfirmedDt ?? null, priorYearRevenueAmt: s.priorYearRevenueAmt ?? null,
-  agreedLeadDayCnt: s.agreedLeadDayCnt ?? null, defaultMoqPerColorQty: s.defaultMoqPerColorQty ?? null, defaultMoqPerOrderQty: s.defaultMoqPerOrderQty ?? null,
+  agreedLeadDayCnt: s.agreedLeadDayCnt ?? null, defaultMoqPerColorQty: s.defaultMoqPerColorQty ?? null, defaultMoqPerOrderQty: s.defaultMoqPerOrderQty ?? null, ...foreignTerms(s.tradeCurrencyCd, s.incotermsCd),
 });
 
 export const roleText = (s: SupplierRoles) =>

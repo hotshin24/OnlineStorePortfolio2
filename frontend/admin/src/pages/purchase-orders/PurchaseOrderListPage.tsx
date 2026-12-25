@@ -6,7 +6,7 @@ import { LoadingRow } from "../../components/ui/Loading";
 import { Pagination } from "../../components/ui/Pagination";
 import { label, PURCHASE_ORDER_STATUS } from "../../config/codes";
 import { errorText } from "../../lib/errors";
-import { date, num, won } from "../../lib/format";
+import { date, num, money } from "../../lib/format";
 import { fetchChanges, fetchOrders, ORDER_KEYS } from "../../lib/purchaseOrders";
 import { can, useMe } from "../../lib/session";
 import { fetchSuppliers } from "../../lib/suppliers";
@@ -95,7 +95,7 @@ export function PurchaseOrderListPage() {
                 <td>{o.styleNm ?? "-"} <span className={styles.muted}>{o.styleNo}</span></td>
                 <td className={table.nowrap}>{date(o.dueDt)}</td>
                 <td className={table.num}>{num(o.orderQty)} / {num(o.receivedQty)} / {num(o.canceledQty)}</td>
-                <td className={table.num}>{won(o.plannedTotalAmt)}</td>
+                <td className={table.num}>{money(o.plannedTotalAmt, o.currencyCd)}</td>
                 <td className={table.nowrap}>{o.issuedDocumentVer ? `${o.issuedDocumentVer}판 발급` : <span className={table.badge}>발급 전</span>}</td>
                 <td className={table.nowrap}><span className={table.badge}>{label(PURCHASE_ORDER_STATUS, o.purchaseOrderStatusCd)}</span>{!!o.overdue && <span className={table.badgeStrong}>납기 지남</span>}</td>
                 <td className={table.nowrap}>{o.writtenByAdminNm}</td>

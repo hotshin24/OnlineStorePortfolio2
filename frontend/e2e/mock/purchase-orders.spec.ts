@@ -21,6 +21,7 @@ async function open(page: Page, path: string, detail: unknown = order(), perms =
   await page.route("**/api/admin/purchase-order-changes?*", (r) => json(r, [change()]));
   await page.route("**/api/admin/suppliers?*", (r) => json(r, { page: 1, size: 100, totalCnt: 1, items: [{ externalVendorId: 7, vendorNm: "한빛봉제" }] }));
   await page.route("**/api/admin/suppliers/7", (r) => json(r, { externalVendorId: 7, vendorNm: "한빛봉제", paymentTermCd: "NET_DAYS", paymentDayCnt: 45, defaultProductionMethodCd: "FOB" }));
+  await page.route("**/api/admin/production-plans?*", (r) => json(r, { page: 1, size: 100, totalCnt: 2, items: [{ productionPlanId: 5, productionRoundSn: 2, plannedQty: 350, targetInboundDt: "2027-02-25", productionPlanStatusCd: "APPROVED" }, { productionPlanId: 6, productionRoundSn: 3, plannedQty: 100, targetInboundDt: "2027-04-25", productionPlanStatusCd: "DRAFT" }] }));
   await page.route("**/api/admin/purchase-orders/styles/*", (r) => json(r, { styleNo: "MW26FWKN101", styleNm: "울 니트", manufacturingCountry: ["KR"], skus: [1, 2].map((n) => ({ skuId: 100 + n, skuNo: `SKU-${n}`, sizeCd: n === 1 ? "M" : "L", colorCd: "IV", colorNm: "아이보리" })) }));
   await page.route("**/api/admin/purchase-orders?*", (r) => json(r, { page: 1, size: 20, totalCnt: 1, items: [{ purchaseOrderNo: "PO2612-0001", supplierVendorId: 7, supplierNm: "한빛봉제", styleNm: "울 니트", styleNo: "MW26FWKN101", dueDt: "2026-12-20", purchaseOrderStatusCd: "CONFIRMED", plannedTotalAmt: 7000000, writtenByAdminNm: "김생산", overdue: 1, orderQty: 200, receivedQty: 30, canceledQty: 0 }] }));
   await page.goto(`${ADMIN}${path}`);
@@ -84,6 +85,41 @@ test("작성: 적은 사이즈만 보내고, 꺼 둔 값은 보내지 않으며,
   expect(body.lines).toEqual([{ skuId: 101, supplierItemNo: null, orderQty: 100, unitPriceAmt: 35000 }]);
   expect(body.terms).toMatchObject({ priceLinkageCd: "NOT_LINKED_AGREED", priceLinkageReasonCn: "원재료 비중이 낮음", priceLinkage: null });
   for (const k of ["currencyCd", "incotermsCd", "prepaymentRt", "productionPlanId", "purchaseOrderTypeCd"]) expect(body).not.toHaveProperty(k);
+});
+
+test("외화 발주: 협력사의 통화를 따르고, 승인된 생산 계획이 있어야 저장하며, 단가는 소수 4자리까지다", async ({ page }) => {
+  let body: Record<string, unknown> = {};
+  await open(page, "/purchase-orders/new");
+  await page.route("**/api/admin/suppliers/7", (r) => json(r, { externalVendorId: 7, vendorNm: "한빛봉제", paymentTermCd: "NET_DAYS", paymentDayCnt: 45, defaultProductionMethodCd: "FOB", tradeCurrencyCd: "USD", incotermsCd: "FOB" }));
+  await page.route("**/api/admin/purchase-orders", (r) => { body = r.request().postDataJSON(); return json(r, order(), 201); });
+  const f = page.getByRole("form", { name: "발주" }), save = f.getByRole("button", { name: "저장", exact: true }), price = f.getByLabel("아이보리 M 단가");
+  await pick(page, f, "협력사 (거래 중인 곳만)", "한빛봉제");
+  await expect(f.getByRole("combobox", { name: "인도 조건" })).toContainText("FOB");
+  await f.getByLabel("품번", { exact: true }).fill("MW26FWKN101");
+  await f.getByRole("button", { name: "상품 찾기" }).click();
+  await f.getByLabel("납기").fill("2027-01-20");
+  await f.getByLabel("아이보리 M 수량").fill("100");
+  await price.fill("8.2525");
+  await expect(save).toBeDisabled();
+  await f.getByRole("combobox", { name: "생산 계획 (외화 발주는 필수)" }).click();
+  await expect(page.getByRole("option", { name: /3차/ })).toHaveCount(0);
+  await page.getByRole("option", { name: /2차 350장/ }).click();
+  await expect(save).toBeEnabled();
+  await price.fill("8.25255");
+  await expect(save).toBeDisabled();
+  await price.fill("8.2525");
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+  await save.click();
+  await expect(page).toHaveURL(/PO2612-0001$/);
+  expect(body).toMatchObject({ currencyCd: "USD", incotermsCd: "FOB", productionPlanId: 5, lines: [{ skuId: 101, orderQty: 100, unitPriceAmt: 8.2525 }] });
+});
+
+test("외화 발주 상세: 금액은 발주 통화로, 원화는 환율과 고시일을 함께 보인다", async ({ page }) => {
+  await open(page, "/purchase-orders/PO2612-0001", order({ currencyCd: "USD", incotermsCd: "FOB", productionPlanId: 5, planExchangeRateVal: 1385.5, planRateBaseDt: "2026-12-24", plannedTotalKrwAmt: 1143385, plannedTotalAmt: 825.25, lines: [line(1, { unitPriceAmt: 8.2525, lineAmt: 825.25 })] }));
+  await expect(page.getByRole("cell", { name: "USD 8.2525", exact: true })).toBeVisible();
+  await expect(page.getByText(/1,143,385원 \(1 USD = 1,385\.5원, .*확정 전 어림값\)/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "계획 보기" })).toHaveAttribute("href", "/production-plans/5");
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("상세: 막힌 일은 끈 단추와 까닭으로, 서버가 주지 않은 일은 단추가 없다", async ({ page }) => {

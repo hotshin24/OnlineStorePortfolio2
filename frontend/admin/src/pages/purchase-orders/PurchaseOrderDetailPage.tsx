@@ -1,16 +1,16 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { InfoList } from "../../components/ui/InfoList";
 import { Loading } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
 import {
-  CHANGE_REQUEST_SIDE, COUNTRY, DOCUMENT_ISSUE_METHOD, DOCUMENT_SIGN_METHOD, label, ORDER_DOCUMENT_KIND, ORDER_DOCUMENT_STATUS, ORDER_TERM_MISSING, PAYMENT_TERM, PRICE_LINKAGE, PRODUCTION_METHOD,
-  PURCHASE_ORDER_CHANGE_REASON, PURCHASE_ORDER_CHANGE_STATUS, PURCHASE_ORDER_STATUS, RECEIPT_WORK_STATUS,
+  CHANGE_REQUEST_SIDE, COUNTRY, DOCUMENT_ISSUE_METHOD, DOCUMENT_SIGN_METHOD, INCOTERMS, label, ORDER_DOCUMENT_KIND, ORDER_DOCUMENT_STATUS, ORDER_TERM_MISSING, PAYMENT_TERM, PRICE_LINKAGE, PRODUCTION_METHOD,
+  PURCHASE_ORDER_CHANGE_REASON, PURCHASE_ORDER_CHANGE_STATUS, PURCHASE_ORDER_STATUS, RECEIPT_WORK_STATUS, TRADE_CURRENCY,
 } from "../../config/codes";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
-import { date, dateTime, num, won } from "../../lib/format";
+import { date, dateTime, money, num, unitPrice, won } from "../../lib/format";
 import { downloadOrderDocument, fetchPurchaseOrder, lineName, type Actions, type OrderChange, type OrderDocument } from "../../lib/purchaseOrders";
 import { can, useMe } from "../../lib/session";
 import { ProductionTracking } from "../production/ProductionTracking";
@@ -95,7 +95,9 @@ export function PurchaseOrderDetailPage() {
           ["협력사", can(me, "SCM_SUPPLIER") ? <Link to={`/suppliers/${o.supplierVendorId}`}>{o.supplierNm}</Link> : o.supplierNm],
           ["상품", o.styleId && can(me, "PRD_STYLE") ? <Link to={`/products/styles/${o.styleId}`}>{o.styleNm} ({o.styleNo})</Link> : `${o.styleNm ?? "-"} (${o.styleNo ?? "-"})`],
           ["협력사 품번", o.supplierStyleNo ?? "-"], ["생산 방식", label(PRODUCTION_METHOD, o.productionMethodCd)], ["제조국", label(COUNTRY, o.manufacturingCountryCd)],
-          ["납기", date(o.dueDt)], ["납품 창고", o.deliveryWarehouseNm], ["결제 조건", `${label(PAYMENT_TERM, o.paymentTermCd)} ${o.paymentDayCnt}일`], ["하도급법", o.subcontractActAppliedYn === "Y" ? "적용" : "적용 안 됨"],
+          ["납기", date(o.dueDt)], ["납품 창고", o.deliveryWarehouseNm], ["결제 조건", `${label(PAYMENT_TERM, o.paymentTermCd)} ${o.paymentDayCnt}일`], ["통화와 인도 조건", `${label(TRADE_CURRENCY, o.currencyCd ?? "KRW")}, ${label(INCOTERMS, o.incotermsCd ?? "DOMESTIC")}`],
+          ...(o.productionPlanId != null ? [["생산 계획", <Link key="plan" to={`/production-plans/${o.productionPlanId}`}>계획 보기</Link>] as [string, ReactNode]] : []),
+          ...(o.currencyCd && o.currencyCd !== "KRW" ? [["원화 예정 금액", `${won(o.plannedTotalKrwAmt)} (1 ${o.currencyCd} = ${o.planExchangeRateVal?.toLocaleString("ko-KR", { maximumFractionDigits: 4 }) ?? "-"}원, ${date(o.planRateBaseDt)} 고시${o.confirmedAt ? "" : ", 확정 전 어림값"})`] as [string, ReactNode]] : []), ["하도급법", o.subcontractActAppliedYn === "Y" ? "적용" : "적용 안 됨"],
           ["작성", `${o.writtenByAdminNm}, ${dateTime(o.createdAt)}`], ["결재", o.approvedByAdminNm ? `${o.approvedByAdminNm}, ${dateTime(o.approvedAt)}` : "-"],
         ]} />
       </SectionCard>
@@ -114,7 +116,7 @@ export function PurchaseOrderDetailPage() {
                   <th scope="row" className={table.nowrap}>{lineName(l)}</th>
                   <td className={table.nowrap}>{l.skuNo}{l.supplierItemNo && <span className={styles.muted}> {l.supplierItemNo}</span>}</td>
                   {[l.orderQty, l.canceledQty, l.receivedQty, l.normalQty, l.defectiveQty, l.remainingQty].map((n, i) => <td key={i} className={table.num}>{num(n)}</td>)}
-                  <td className={table.num}>{won(l.unitPriceAmt)}</td><td className={table.num}>{won(l.lineAmt)}</td>
+                  <td className={table.num}>{unitPrice(l.unitPriceAmt, o.currencyCd)}</td><td className={table.num}>{money(l.lineAmt, o.currencyCd)}</td>
                 </tr>
               ))}
             </tbody>
@@ -122,12 +124,12 @@ export function PurchaseOrderDetailPage() {
               <tr>
                 <th scope="row" colSpan={2}>합계</th>
                 {(["orderQty", "canceledQty", "receivedQty", "normalQty", "defectiveQty", "remainingQty"] as const).map((k) => <td key={k} className={table.num}>{num(total(k))}</td>)}
-                <td /><td className={table.num}>{won(o.plannedTotalAmt)}</td>
+                <td /><td className={table.num}>{money(o.plannedTotalAmt, o.currencyCd)}</td>
               </tr>
             </tfoot>
           </table>
         </div>
-        {total("lineAmt") !== o.plannedTotalAmt && <p className={form.alert} role="alert">줄 금액의 합({won(total("lineAmt"))})이 예정 금액과 다릅니다. 개발 담당에게 알려 주세요.</p>}
+        {Math.round(total("lineAmt") * 100) !== Math.round(o.plannedTotalAmt * 100) && <p className={form.alert} role="alert">줄 금액의 합({money(total("lineAmt"), o.currencyCd)})이 예정 금액과 다릅니다. 개발 담당에게 알려 주세요.</p>}
         <p className={form.small}>예정 금액입니다. 협력사에 줄 돈은 검수가 끝난 물건으로 따로 정해집니다.</p>
       </SectionCard>
       <SectionCard title="발주서" tools={"edit" in o.actions && draft && <button type="button" className={styles.toolSmall} disabled={o.actions.edit !== null} onClick={() => show({ k: "file" })}>발주서 파일 올리기</button>}>
@@ -139,8 +141,8 @@ export function PurchaseOrderDetailPage() {
         {o.changes.length === 0 ? <p>변경이 없습니다.</p> : o.changes.map((c) => {
           const doc = o.documents.find((d) => d.changeSn === c.changeSn && d.documentStatusCd === "DRAFT");
           return (
-            <ChangeBlock key={c.purchaseOrderChangeId} c={c}>
-              <ChangeDiff c={c} lines={o.lines} />
+            <ChangeBlock key={c.purchaseOrderChangeId} c={c} currency={o.currencyCd}>
+              <ChangeDiff c={c} lines={o.lines} currency={o.currencyCd} />
               <ActionButtons actions={c.actions} list={[
                 ["edit", "변경 고치기", () => show({ k: "change", change: c })],
                 ...(doc && "edit" in c.actions ? [["edit", "새 발주서 조건", () => show({ k: "terms", change: c, doc })] as [string, string, () => void]] : []),
@@ -189,7 +191,7 @@ export function PurchaseOrderDetailPage() {
       {open?.k === "sign" && <SignDialog o={o} doc={open.doc} {...close} />}
       {open?.k === "change" && <ChangeRequestDialog o={o} change={open.change} startReason={open.reason} {...close} />}
       {open?.k === "terms" && <ChangeTermsDialog change={open.change} doc={open.doc} {...close} />}
-      {open?.k === "changeStep" && <ChangeStepDialog change={open.change} step={open.step} {...close} />}
+      {open?.k === "changeStep" && <ChangeStepDialog change={{ ...open.change, currencyCd: o.currencyCd }} step={open.step} {...close} />}
     </>
   );
 }
@@ -218,7 +220,7 @@ function DocumentBlock({ d, busy, onFile, actions, onSign }: { d: OrderDocument;
 }
 
 /** 변경 한 건. 상세와 변경 요청 목록이 함께 쓴다 */
-export function ChangeBlock({ c, link, children }: { c: OrderChange; link?: boolean; children: React.ReactNode }) {
+export function ChangeBlock({ c, link, currency = c.currencyCd, children }: { c: OrderChange; link?: boolean; currency?: string | null; children: React.ReactNode }) {
   const delta = c.amountChangeAmt ?? 0;
   const H = link ? "h2" : "h3";   // 목록에서는 쪽 제목 바로 아래, 상세에서는 "변경" 구역 아래
   return (
@@ -228,7 +230,7 @@ export function ChangeBlock({ c, link, children }: { c: OrderChange; link?: bool
       </H>
       <InfoList rows={[
         ["상세 까닭", c.changeReasonCn], ["요청", `${label(CHANGE_REQUEST_SIDE, c.requestedBySideCd)}가 ${dateTime(c.requestReceivedAt)}에 요청, 올린 사람 ${c.requestedByAdminNm}`],
-        ["협력사 합의", c.supplierAgreedAt ? dateTime(c.supplierAgreedAt) : "합의 전"], ["금액 증감", `${delta > 0 ? "+" : ""}${won(delta)}`],
+        ["협력사 합의", c.supplierAgreedAt ? dateTime(c.supplierAgreedAt) : "합의 전"], ["금액 증감", `${delta > 0 ? "+" : ""}${money(delta, currency)}`],
         ["결재와 반영", c.approvedByAdminNm ? `${c.approvedByAdminNm}, ${dateTime(c.appliedAt ?? c.approvedAt)}` : "-"], ...(c.rejectionReasonCn ? [["반려 까닭", c.rejectionReasonCn] as [string, string]] : []),
       ]} />
       {children}

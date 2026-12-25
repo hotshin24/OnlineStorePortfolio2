@@ -1,6 +1,6 @@
 import { SelectField } from "../../components/ui/DialogParts";
-import { COMPANY_SIZE, countriesWith, PAYMENT_TERM, PRODUCTION_METHOD } from "../../config/codes";
-import type { Contact, SupplierTerms } from "../../lib/suppliers";
+import { COMPANY_SIZE, countriesWith, INCOTERMS, PAYMENT_TERM, PRODUCTION_METHOD, TRADE_CURRENCY } from "../../config/codes";
+import { foreignTerms, type Contact, type SupplierTerms } from "../../lib/suppliers";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
@@ -17,7 +17,7 @@ export const EMPTY_TERMS: TermsDraft = {
 
 export const toDraft = (t: SupplierTerms): TermsDraft => ({ ...t, ...(Object.fromEntries(NUMBERS.map((k) => [k, t[k] === null ? "" : String(t[k])])) as Record<NumberKey, string>) });
 const parse = (s: string) => (s.trim() === "" ? null : Number(s.trim()));
-export const toTerms = (d: TermsDraft): SupplierTerms => ({ ...d, representativeNm: d.representativeNm?.trim() || null, ...(Object.fromEntries(NUMBERS.map((k) => [k, parse(d[k])])) as Record<NumberKey, number | null>) });
+export const toTerms = ({ tradeCurrencyCd, incotermsCd, ...d }: TermsDraft): SupplierTerms => ({ ...d, ...foreignTerms(tradeCurrencyCd, incotermsCd), representativeNm: d.representativeNm?.trim() || null, ...(Object.fromEntries(NUMBERS.map((k) => [k, parse(d[k])])) as Record<NumberKey, number | null>) });
 
 /** 보내기 전에 화면이 보는 것은 빈칸과 숫자 모양뿐이다. 나머지 판정은 서버 */
 export const termsReady = (d: TermsDraft) =>
@@ -48,7 +48,8 @@ export function TermsFields({ value: d, onChange }: { value: TermsDraft; onChang
       <fieldset className={form.fieldset}>
         <legend className={form.legend}>거래 조건</legend>
         <div className={styles.dialogForm}>
-          <p className={form.small}>통화는 원화, 인도 조건은 국내 납품입니다. 지금은 다른 조건을 고를 수 없습니다.</p>
+          <SelectField label="거래 통화" value={d.tradeCurrencyCd ?? "KRW"} onChange={(v) => onChange({ ...d, tradeCurrencyCd: v, incotermsCd: v === "KRW" ? "DOMESTIC" : d.incotermsCd ?? "DOMESTIC" })} list={TRADE_CURRENCY} />
+          {(d.tradeCurrencyCd ?? "KRW") === "KRW" ? <p className={form.small}>원화 거래는 국내 납품만 됩니다.</p> : <SelectField label="인도 조건" value={d.incotermsCd ?? "DOMESTIC"} onChange={(v) => set("incotermsCd", v)} list={INCOTERMS} />}
           <SelectField label="기본 생산 방식 (필수)" value={d.defaultProductionMethodCd} onChange={(v) => set("defaultProductionMethodCd", v)} list={PRODUCTION_METHOD} empty="고르세요" />
           <SelectField label="생산 국가" value={d.productionCountryCd} onChange={(v) => set("productionCountryCd", v)} list={countriesWith([d.productionCountryCd])} />
           <SelectField label="결제 조건 (필수)" value={d.paymentTermCd} onChange={(v) => set("paymentTermCd", v)} list={PAYMENT_TERM} empty="고르세요" />

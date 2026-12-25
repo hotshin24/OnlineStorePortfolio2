@@ -146,6 +146,24 @@ test("고치기: 연락처는 그대로 두고(null), 등급과 평가한 날은
   expect([sent[0].body!.contacts, sent[0].body!.evaluationGradeCd, (sent[0].body!.terms as Record<string, unknown>).agreedLeadDayCnt]).toEqual([null, "A", null]);
 });
 
+test("외화 협력사: 연락처만 고쳐도 통화와 인도 조건이 원화로 바뀌지 않고, 원화로 바꾸면 국내 납품이 된다", async ({ page }) => {
+  const { sent } = await setup(page, ALL, { ...base, tradeCurrencyCd: "USD", incotermsCd: "FOB" });
+  await page.goto(`${ADMIN}/suppliers/81`);
+  await expect(page.getByText(/FOB/).first()).toBeVisible();
+  const d = dialog(page), save = d.getByRole("button", { name: "저장" });
+  await btn(page, "고치기").first().click();
+  await save.click();
+  await expect(d).toHaveCount(0);
+  expect(sent[0].body!.terms).toMatchObject({ tradeCurrencyCd: "USD", incotermsCd: "FOB" });
+  await btn(page, "고치기").first().click();
+  await d.getByRole("combobox", { name: "거래 통화", exact: true }).click();
+  await page.getByRole("option", { name: /원/ }).first().click();
+  await expect(d.getByRole("combobox", { name: "인도 조건", exact: true })).toHaveCount(0);
+  await save.click();
+  await expect(d).toHaveCount(0);
+  expect(sent[1].body!.terms).not.toHaveProperty("tradeCurrencyCd");
+});
+
 test("연락처: 상세는 가린 값, 원문은 열람 사유가 있어야 보이고 닫으면 사라진다", async ({ page }) => {
   const { sent } = await setup(page);
   await page.goto(`${ADMIN}/suppliers/81`);

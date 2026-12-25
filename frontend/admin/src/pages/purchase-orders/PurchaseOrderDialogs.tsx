@@ -4,7 +4,7 @@ import { FormDialog } from "../../components/ui/FormDialog";
 import { InfoList } from "../../components/ui/InfoList";
 import { CHANGE_REQUEST_SIDE, DUE_DELAY_REASON, label, ORDER_TERM_MISSING, PURCHASE_ORDER_CHANGE_REASON } from "../../config/codes";
 import { isApiError } from "../../lib/api";
-import { date, nowLocal, num, won } from "../../lib/format";
+import { date, money, nowLocal, num, unitPrice } from "../../lib/format";
 import {
   agreeChange, approveChange, CHANGE_FIELDS, createChange, editChange, lineName, orderStep, rejectChange, signDocument, uploadChangeDocument, uploadOrderDocument, useOrderAction,
   type ChangeForm, type OrderChange, type OrderDetail, type OrderDocument,
@@ -36,7 +36,7 @@ export function OrderStepDialog({ o, step, onClose, onDone }: Base & { o: OrderD
   return (
     <FormDialog id="order-step" title={t.title} okText={t.ok} ok={!t.memo || !!reason.trim()} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => a.mutate({ rowVer: o.rowVer, ...(t.memo ? { reason: reason.trim() } : {}) })}>
       {missing.length > 0 && <p className={form.alert} role="alert">빠진 것: {missing.map((m) => label(ORDER_TERM_MISSING, m)).join(", ")}</p>}
-      <InfoList rows={[["발주", o.purchaseOrderNo], ["협력사", o.supplierNm], ["납기", date(o.dueDt)], ["예정 금액", won(o.plannedTotalAmt)]]} />
+      <InfoList rows={[["발주", o.purchaseOrderNo], ["협력사", o.supplierNm], ["납기", date(o.dueDt)], ["예정 금액", money(o.plannedTotalAmt, o.currencyCd)]]} />
       <p className={form.small}>{t.lead}</p>
       {t.memo && <MemoField label={t.memo} value={reason} onChange={setReason} maxLength={334} />}
     </FormDialog>
@@ -80,7 +80,7 @@ export function SignDialog({ o, doc, onClose, onDone }: Base & { o: OrderDetail;
 }
 
 type LineDraft = { orderQty: string; cancelQty: string; unitPriceAmt: string };
-const COLS = [["orderQty", "새 발주 수량"], ["cancelQty", "이번에 취소할 수량"], ["unitPriceAmt", "새 단가 (원)"]] as const;
+const COLS = [["orderQty", "새 발주 수량"], ["cancelQty", "이번에 취소할 수량"], ["unitPriceAmt", "새 단가"]] as const;
 
 /** 변경 요청 올리기와 고치기. 까닭마다 바꿀 수 있는 칸만 보인다 */
 export function ChangeRequestDialog({ o, change, startReason = "", onClose, onDone }: Base & { o: OrderDetail; change?: OrderChange; startReason?: string }) {
@@ -100,7 +100,7 @@ export function ChangeRequestDialog({ o, change, startReason = "", onClose, onDo
   const cols = COLS.filter(([k]) => fields.includes(k));
   const hasDue = fields.includes("dueDt"), later = hasDue && !!dueDt && dueDt > o.dueDt;
   const picked = o.lines.map((l) => ({ l, d: lines[l.purchaseOrderLineSn] })).filter(({ d }) => d && cols.some(([k]) => d[k].trim() !== ""));
-  const linesOk = picked.every(({ d }) => cols.every(([k]) => d[k].trim() === "" || /^[1-9]\d{0,11}$/.test(d[k].trim())));
+  const linesOk = picked.every(({ d }) => cols.every(([k]) => d[k].trim() === "" || (k === "unitPriceAmt" && !["KRW", "JPY", "VND"].includes(o.currencyCd ?? "KRW") ? /^\d{1,9}(\.\d{1,4})?$/.test(d[k].trim()) && Number(d[k]) > 0 : /^[1-9]\d{0,11}$/.test(d[k].trim()))));
   const cancelAll = reasonCd === "ORDER_CANCEL";
   const ok = !!reasonCd && !!reasonCn.trim() && !!at && linesOk && (!later || !!delay) && (cancelAll || picked.length > 0 || (hasDue && !!dueDt));
   const body = (): ChangeForm => ({
@@ -139,9 +139,9 @@ export function ChangeRequestDialog({ o, change, startReason = "", onClose, onDo
               {o.lines.map((l) => (
                 <tr key={l.purchaseOrderLineSn}>
                   <th scope="row" className={table.nowrap}>{lineName(l)}</th>
-                  <td className={table.num}>{num(l.orderQty)}</td><td className={table.num}>{num(l.canceledQty)}</td><td className={table.num}>{num(l.receivedQty)}</td><td className={table.num}>{won(l.unitPriceAmt)}</td>
+                  <td className={table.num}>{num(l.orderQty)}</td><td className={table.num}>{num(l.canceledQty)}</td><td className={table.num}>{num(l.receivedQty)}</td><td className={table.num}>{unitPrice(l.unitPriceAmt, o.currencyCd)}</td>
                   {cols.map(([k, t]) => (
-                    <td key={k}><input className={form.control} inputMode="numeric" maxLength={12} aria-label={`${lineName(l)} ${t}`} value={lines[l.purchaseOrderLineSn]?.[k] ?? ""} onChange={(e) => set(l.purchaseOrderLineSn, k, e.target.value)} /></td>
+                    <td key={k}><input className={form.control} inputMode={k === "unitPriceAmt" ? "decimal" : "numeric"} maxLength={14} aria-label={`${lineName(l)} ${t}`} value={lines[l.purchaseOrderLineSn]?.[k] ?? ""} onChange={(e) => set(l.purchaseOrderLineSn, k, e.target.value)} /></td>
                   ))}
                 </tr>
               ))}
@@ -180,7 +180,7 @@ export function ChangeStepDialog({ change: c, step, onClose, onDone }: Base & { 
   return (
     <FormDialog id="change-step" title={text.title} okText={text.ok} ok={step === "agree" ? !!at : step === "approve" || !!reason.trim()} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => a.mutate(undefined)}>
       {missing.length > 0 && <p className={form.alert} role="alert">빠진 것: {missing.map((m) => label(ORDER_TERM_MISSING, m)).join(", ")}</p>}
-      <InfoList rows={[["발주", c.purchaseOrderNo], ["변경", `${c.changeSn}번째, ${label(PURCHASE_ORDER_CHANGE_REASON, c.purchaseOrderChangeReasonCd)}`], ["금액 증감", won(c.amountChangeAmt ?? 0)], ["요청자", c.requestedByAdminNm]]} />
+      <InfoList rows={[["발주", c.purchaseOrderNo], ["변경", `${c.changeSn}번째, ${label(PURCHASE_ORDER_CHANGE_REASON, c.purchaseOrderChangeReasonCd)}`], ["금액 증감", money(c.amountChangeAmt ?? 0, c.currencyCd)], ["요청자", c.requestedByAdminNm]]} />
       <p className={form.small}>{text.lead}</p>
       {step === "agree" && (
         <label className={form.field}>

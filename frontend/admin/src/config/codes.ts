@@ -1065,6 +1065,8 @@ export const SUPPLY_LEDGER_REASON: CodeList = [
 ];
 export const SUPPLY_PURCHASE_STATUS: CodeList = [["PLANNED", "오는 중"], ["PARTIALLY_RECEIVED", "일부 받음"], ["COMPLETED", "끝남"], ["CANCELED", "취소"]];
 export const SUPPLY_TRANSFER_STATUS: CodeList = [["IN_TRANSIT", "이동 중"], ["DONE", "끝남"], ["CANCELED", "취소"]];
+/** 인도 조건: 어디서 물건이 우리 것이 되나 (외화 거래에서만 국내 납품이 아닌 것을 고른다) */
+export const INCOTERMS: CodeList = [["DOMESTIC", "국내 납품"], ["FOB", "선적항에서 배에 실을 때 (FOB)"], ["CIF", "운임·보험료 포함 (CIF)"], ["DDP", "관세까지 내고 우리 창고로 (DDP)"]];
 // 생산 계획과 진행 (4차, 30번, IM-1593 A)
 export const PRODUCTION_PLAN_STATUS: CodeList = [["DRAFT", "작성"], ["APPROVED", "승인"], ["ORDERED", "발주함"], ["CLOSED", "끝남"], ["CANCELED", "취소"]];
 export const COST_METHOD: CodeList = [["FOB", "완사입"], ["CMT", "임가공"], ["ODM", "ODM"]];

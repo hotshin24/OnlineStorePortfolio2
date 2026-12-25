@@ -53,6 +53,8 @@ export const nowLocal = (length = 16) => new Date(Date.now() + 9 * 3_600_000).to
 export function isAmount(v: string, currency?: string | null): boolean {
   return (!currency || ["KRW", "JPY", "VND"].includes(currency) ? /^\d{1,14}$/ : /^\d{1,12}(\.\d{1,2})?$/).test(v.trim());
 }
+/** 단가. 외화 단가는 소수 4자리까지 있다 */
+export const unitPrice = (n: unknown, currency?: string | null): string => (!currency || currency === "KRW" ? won(n) : typeof n === "number" ? `${currency} ${n.toLocaleString("ko-KR", { maximumFractionDigits: 4 })}` : "-");
 export function money(n: unknown, currency?: string | null): string {
   if (!currency || currency === "KRW") return won(n);
   if (typeof n !== "number") return "-";

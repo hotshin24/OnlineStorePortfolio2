@@ -12,7 +12,7 @@ export type OrderAction = "edit" | "submit" | "withdraw" | "cancel" | "confirm" 
 export type ChangeAction = "edit" | "agree" | "uploadFile" | "approve" | "reject";
 
 export type OrderRow = {
-  purchaseOrderNo: string; supplierVendorId: number; supplierNm: string; styleNo?: Opt<string>; styleNm?: Opt<string>; dueDt: string; purchaseOrderStatusCd: string; plannedTotalAmt: number;
+  purchaseOrderNo: string; supplierVendorId: number; supplierNm: string; styleNo?: Opt<string>; styleNm?: Opt<string>; dueDt: string; purchaseOrderStatusCd: string; plannedTotalAmt: number; currencyCd?: Opt<string>;
   writtenByAdminNm: string; /** MySQL의 참·거짓은 1·0으로 온다 */ overdue: number | boolean; orderQty: number; receivedQty: number; canceledQty: number; issuedDocumentVer?: Opt<number>;
 };
 export type OrderPage = { page: number; size: number; totalCnt: number; items: OrderRow[] };
@@ -30,12 +30,13 @@ export type ChangeValues = { dueDt?: string; delayReasonCd?: string; canceled?: 
 export type OrderChange = {
   purchaseOrderChangeId: number; purchaseOrderNo: string; supplierNm: string; changeSn: number; changeStatusCd: string; purchaseOrderChangeReasonCd: string; changeReasonCn: string; requestedBySideCd: string;
   before?: Opt<ChangeValues>; after?: Opt<ChangeValues>; amountChangeAmt?: Opt<number>; requestedByAdminNm: string; requestReceivedAt: string; supplierAgreedAt?: Opt<string>; approvedByAdminNm?: Opt<string>;
-  approvedAt?: Opt<string>; appliedAt?: Opt<string>; rejectionReasonCn?: Opt<string>; documentVer?: Opt<number>; actions: Actions;
+  approvedAt?: Opt<string>; appliedAt?: Opt<string>; rejectionReasonCn?: Opt<string>; documentVer?: Opt<number>; actions: Actions; /** 발주의 통화. 없으면 원화 */ currencyCd?: Opt<string>;
 };
 export type OrderReceipt = { receiptNo: string; arrivedAt?: Opt<string>; workStatusCd: string; receivedQty?: Opt<number>; receiptCertificateIssuedAt?: Opt<string>; inspectionNotifiedAt?: Opt<string> };
 export type OrderDetail = {
   purchaseOrderNo: string; purchaseOrderStatusCd: string; supplierVendorId: number; supplierNm: string; styleId?: Opt<number>; styleNo?: Opt<string>; styleNm?: Opt<string>; productionMethodCd: string; supplierStyleNo?: Opt<string>;
   manufacturingCountryCd: string; paymentTermCd: string; paymentDayCnt: number; dueDt: string; deliveryWarehouseId: number; deliveryWarehouseNm: string; subcontractActAppliedYn: string; plannedTotalAmt: number;
+  /** 없으면 원화 */ currencyCd?: Opt<string>; incotermsCd?: Opt<string>; productionPlanId?: Opt<number>; /** 1단위당 원화. 확정 전에는 어림값 */ planExchangeRateVal?: Opt<number>; planRateBaseDt?: Opt<string>; plannedTotalKrwAmt?: Opt<number>;
   writtenByAdminNm: string; approvedByAdminNm?: Opt<string>; approvedAt?: Opt<string>; confirmedAt?: Opt<string>; canceledAt?: Opt<string>; cancelReasonCn?: Opt<string>; rowVer: number; createdAt: string;
   lines: OrderLine[]; documents: OrderDocument[]; changes: OrderChange[]; receipts: OrderReceipt[]; statusHistory: StatusHist[]; overdue: boolean; returnedReasonCn?: Opt<string>; actions: Actions;
 };
@@ -45,10 +46,11 @@ export type TermsForm = {
   inspectionMethodCn: Opt<string>; paymentMethodCn: Opt<string>; deductions: Deduction[]; priceLinkageCd: Opt<string>; priceLinkageReasonCn: Opt<string>; priceLinkage: Opt<Record<string, unknown>>;
   issueMethodCd: Opt<string>; signMethodCd: Opt<string>;
 };
-/** 꺼 둔 값(발주 종류, 통화, 인도 조건, 선급, 생산 계획)은 보내지 않는다. 보내면 400 PURCHASE_ORDER_NOT_OPENED */
+/** 꺼 둔 값(발주 종류, 선급)은 보내지 않는다. 보내면 400 PURCHASE_ORDER_NOT_OPENED */
 export type OrderForm = {
   supplierVendorId: number; styleNo: string; productionMethodCd: string; manufacturingCountryCd: string; supplierStyleNo: Opt<string>; dueDt: string; deliveryWarehouseId: number; paymentTermCd: string; paymentDayCnt: number;
   lines: { skuId: number; supplierItemNo: Opt<string>; orderQty: number; unitPriceAmt: number }[]; terms: TermsForm;
+  /** 외화 거래이거나 생산 계획을 붙일 때만 보낸다. 비우면 서버가 협력사의 통화와 인도 조건을 쓴다 */ currencyCd?: string; incotermsCd?: string; productionPlanId?: number;
 };
 export type ChangeForm = {
   reasonCd: string; reasonCn: string; requestedBySideCd: string; requestReceivedAt: string; dueDt: Opt<string>; delayReasonCd: Opt<string>;
