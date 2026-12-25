@@ -623,15 +623,20 @@ class AiRunLoopTest {
         assertThat(model.requests()).allSatisfy(r -> assertThat(r.toString()).doesNotContain("3792MA", "3792MB"));
     }
 
-    @Test
-    @DisplayName("모델이 임시 이름을 잘못 옮기면 다른 주문을 보이지 않고 그 글을 뺀다")
-    void wrongAliasIsDropped() {
-        var a = orders("기한이 지난 주문은?", seen -> {
-            String n = name(seen, 0);
-            return "{\"text\":\"" + n.substring(0, 7) + (n.charAt(7) == 'A' ? 'B' : 'A') + "의 기한이 지났습니다.\",\"tables\":[{\"ref\":\"r2\",\"columns\":[\"orderNo\"],\"rows\":[0]}]}";
-        });
+    @org.junit.jupiter.params.ParameterizedTest(name = "잘못 옮긴 임시 이름: {0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"REF-BVXA", "REF-B0XA", "REF-BVX0", "REF-0VXA", "REF-BVX", "REF-BVXA0", "ref-bvxa", "REF BVXA", "REF\u2013BVXA", "REF_BVXA", "REF - BVXA", "REF0VXA", "REFBVX0", "REF-", "주문 REF"})
+    @DisplayName("모델이 임시 이름을 잘못 옮기면 다른 주문을 보이지 않고 그 글을 뺀다. 숫자가 없어졌거나 줄표가 바뀌어도 같다")
+    void wrongAliasIsDropped(String wrong) {   // 0은 이름에 쓰지 않아 진짜 이름과 겹치지 않는다. 숫자 없는 이름도 없다
+        var a = orders("기한이 지난 주문은?", seen -> "{\"text\":\"" + wrong + "의 기한이 지났습니다.\",\"tables\":[{\"ref\":\"r2\",\"columns\":[\"orderNo\"],\"rows\":[0]}]}");
         assertThat(a.text()).isEqualTo("아래 자료를 확인해 주세요.");
         assertThat(a.missingParts()).containsExactly("설명");
         assertThat(a.tables().getFirst().rows()).containsExactly(List.of("20261213-3792MA"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "보통 말: {0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"환불(refund)은 확인이 필요합니다.", "REFUND_REQUESTED 상태입니다.", "Preferred size를 보세요."})
+    @DisplayName("ref로 시작하거나 ref가 든 보통 말은 그대로 둔다")
+    void ordinaryWordsStay(String text) {
+        assertThat(orders("기한이 지난 주문은?", seen -> "{\"text\":\"" + text + "\"}").text()).isEqualTo(text);
     }
 }
