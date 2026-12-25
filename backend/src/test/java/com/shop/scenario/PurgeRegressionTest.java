@@ -48,12 +48,11 @@ class PurgeRegressionTest {
         if (n < 1) throw new IllegalStateException("0행: " + template);
     }
 
-    /** 결제 만료 배치가 하는 것과 같이 결제 5를 만료로 끝내고, 남아 있던 웹훅도 처리한 상태로 */
+    /** 결제 만료 배치가 하는 것과 같이 결제 5를 만료로 끝낸다 */
     static void finishPayment(JdbcTemplate jdbc) {
-        for (String q : new String[]{
-                "UPDATE ${PAY_PAYMENT} SET ${PAY_PAYMENT.PAYMENT_STATUS_CD} = 'EXPIRED', ${PAY_PAYMENT.PAYMENT_FAILURE_REASON_CD} = 'ORDER_EXPIRED', ${PAY_PAYMENT.EXPIRED_AT} = NOW(6), ${PAY_PAYMENT.RESULT_CONFIRM_ROUTE_CD} = 'INTERNAL_DECISION', ${PAY_PAYMENT.RESULT_CONFIRMED_AT} = NOW(6), ${PAY_PAYMENT.NEXT_INQUIRY_AT} = NULL WHERE ${PAY_PAYMENT.PAYMENT_ID} = 5",
-                "UPDATE ${PAY_PG_WEBHOOK_INBOX} SET ${PAY_PG_WEBHOOK_INBOX.WEBHOOK_PROCESSING_STATUS_CD} = 'IGNORED', ${PAY_PG_WEBHOOK_INBOX.WEBHOOK_PROCESSING_REASON_CD} = 'ALREADY_APPLIED' WHERE ${PAY_PG_WEBHOOK_INBOX.PG_WEBHOOK_INBOX_ID} = 4"})
-            if (jdbc.update(sql(q)) != 1) throw new IllegalStateException("0행: " + q);
+        if (jdbc.update(sql("UPDATE ${PAY_PAYMENT} SET ${PAY_PAYMENT.PAYMENT_STATUS_CD} = 'EXPIRED', ${PAY_PAYMENT.PAYMENT_FAILURE_REASON_CD} = 'ORDER_EXPIRED', ${PAY_PAYMENT.EXPIRED_AT} = NOW(6),"
+                + " ${PAY_PAYMENT.RESULT_CONFIRM_ROUTE_CD} = 'INTERNAL_DECISION', ${PAY_PAYMENT.RESULT_CONFIRMED_AT} = NOW(6), ${PAY_PAYMENT.NEXT_INQUIRY_AT} = NULL WHERE ${PAY_PAYMENT.PAYMENT_ID} = 5")) != 1)
+            throw new IllegalStateException("결제 5가 없음");
     }
 
     void caseOf(String name, String table, Object id, String condition, String expected) {
@@ -99,13 +98,13 @@ class PurgeRegressionTest {
         u("UPDATE ${ORD_ORDER_DETAIL} SET ${ORD_ORDER_DETAIL.PII_RETENTION_END_DT} = CURDATE() - INTERVAL 1 DAY WHERE ${ORD_ORDER_DETAIL.ORDER_ID} = 4");
         // 실제 만료 흐름은 재고 확보를 풀고 종결한다. SQL로 상태만 바꾸면 "진행 중 확보가 지워진 주문을 가리키는" 가짜 결함이 생기므로 함께 푼다 (2026-12-24)
         release(jdbc, 5, "RESERVED_QTY", "PAYMENT_EXPIRED");
-        // 끝나지 않은 결제가 남은 만료 주문은 지우지 않는다 (V38, 사용자 조건 2026-12-25): 결제 5(인증까지만 됨)를 복사한 주문 9005로 보고, 주문 4의 결제와 웹훅은 끝낸다
+        // 끝나지 않은 결제가 남은 만료 주문은 지우지 않는다 (V38, 사용자 조건 2026-12-25): 결제 5(인증까지만 됨)를 복사한 주문 9005로 보고, 주문 4의 결제는 끝낸다
         copyRow("ORD_ORDER", "ORDER_ID", 4, Map.of("ORDER_ID", 9005, "ORDER_NO", "20261101-E3SKPW", "ORDER_REQUEST_KEY_VAL", "E3KEEP-9005"));
         copyRow("ORD_ORDER_DETAIL", "ORDER_ID", 4, Map.of("ORDER_ID", 9005));
         copyRow("PAY_PAYMENT", "PAYMENT_ID", 5, Map.of("PAYMENT_ID", 9005, "ORDER_ID", 9005, "PAYMENT_NO", "20261101-E3SKPW001", "PAYMENT_REQUEST_KEY_VAL", "E3KEEP-9005", "PG_TRANSACTION_NO", "E3KEEP-9005"));
         caseOf("E3 결제 만료 주문 9005 끝나지 않은 결제", "ORD_ORDER", 9005, "결제 만료(주문 4 복사), 만료일 어제, 인증까지만 된 결제가 남음", "행 보존(끝나지 않은 일), 개인정보는 ORD_PII로 파기");
         finishPayment(jdbc);
-        caseOf("E1 결제 만료 주문 4 만료일 어제", "ORD_ORDER", 4, "결제 만료, 참조 없음, 결제와 웹훅이 끝남", "행 삭제 + 주문번호·결제번호 재사용 금지 값");
+        caseOf("E1 결제 만료 주문 4 만료일 어제", "ORD_ORDER", 4, "결제 만료, 참조 없음, 결제가 끝남", "행 삭제 + 주문번호·결제번호 재사용 금지 값");
         // 주문 4를 복사한 가상 결제 만료 주문 9004 + 그 주문을 가리키는 알림 발송 행 1건 → 건너뜀(보존) 대상
         copyRow("ORD_ORDER", "ORDER_ID", 4, Map.of("ORDER_ID", 9004, "ORDER_NO", "20261101-E2SKPW", "ORDER_REQUEST_KEY_VAL", "E2SKIP-9004"));
         copyRow("ORD_ORDER_DETAIL", "ORDER_ID", 4, Map.of("ORDER_ID", 9004));
