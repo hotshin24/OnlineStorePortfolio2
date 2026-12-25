@@ -1,5 +1,6 @@
 // 유료 모델 시험을 한 질문씩 보내고 바로 채점해, 멈춰야 하면 다음 질문을 보내지 않는다 (4번). 조건은 docs/AI유료시험_승인표.md 5장
 //   node paid_run.mjs run 1 [--paid]   첫 질문 뒤에는 늘 멈춘다. 다시 부르면 남은 것부터. --paid가 없으면 가짜 모델만 받는다
+//   --rehearsal: 유료 방식 그대로, 업체 대신 가짜 서버(paid_gate.mjs stub). 돈이 들지 않는다
 //   node paid_run.mjs confirm 1 "Console에서 본 토큰과 금액"   첫 질문을 사람이 확인한 기록. 이것이 있어야 두 번째로 간다
 //   node paid_run.mjs status 1 [--paid] | test
 // 유료는 vc/PAID_OK에 "묶음1 claude-haiku-5-5 0.0416" 한 줄(1번이 씀), 서버의 하루 한도가 승인 금액 이하, 실제로 답한 모델이 같을 때만 이어진다
@@ -14,6 +15,7 @@ export function decide(b, log, paid) {
   for (const x of done) {
     if (paid ? x.vendor === "FAKE" || x.model !== b.model : x.vendor !== "FAKE") return stop(`${x.id} 답한 모델이 다름: ${x.vendor} ${x.model}`, true);
     if (paid && x.cost != null && x.cost > b.per + EPS) return stop(`${x.id} 비용 $${x.cost}이 한 건의 최대 $${b.per}을 넘음`, true);
+    if (x.gate) return stop(`${x.id} 문이 닫힘: ${x.gate}`, true);
     if (x.verdict === "FAIL") return stop(`${x.id} 틀림: ${x.why.join("; ")}`);
   }
   const l = done.slice(-2); if (l.length === 2 && l.every((x) => x.verdict === "ERROR")) return stop(`오류가 두 번 이어짐: ${l.map((x) => x.id).join(", ")}`);
@@ -34,14 +36,18 @@ export async function go(b, paid, read, append, ask) {
 const py = (args, input) => JSON.parse(execFileSync("python3", ["-B", path.join(H, "paid_judge.py"), ...args], { input: input && JSON.stringify(input), cwd: H, encoding: "utf8", maxBuffer: 1 << 26 }));
 async function main([cmd, no, ...rest]) {
   if (cmd === "test") return test();
-  const b = BATCH[no]; if (!b) throw new Error("준비된 묶음이 아님"); const paid = rest.includes("--paid"), F = path.join(D, `out/paid_batch${no}_${paid ? "paid" : "fake"}.jsonl`);
+  const b = BATCH[no]; if (!b) throw new Error("준비된 묶음이 아님"); const real = rest.includes("--paid"), dry = rest.includes("--rehearsal"), paid = real || dry; if (real && dry) throw new Error("--paid와 --rehearsal은 함께 쓰지 않음"); const F = path.join(D, `out/paid_batch${no}_${real ? "paid" : dry ? "rehearsal" : "fake"}.jsonl`);
   const read = () => fs.existsSync(F) ? fs.readFileSync(F, "utf8").split("\n").filter(Boolean).map((x) => JSON.parse(x)) : [], append = (x) => { const f = fs.openSync(F, "a"); fs.writeSync(f, JSON.stringify(x) + "\n"); fs.fsyncSync(f); fs.closeSync(f); };
   const show = (s) => { for (const x of read()) if (x.state === "DONE") console.log(x.verdict, x.id, `${x.model} 입력 ${x.inputTokens} 출력 ${x.outputTokens} $${x.cost} ${x.ms}ms`, x.why.join("; ").slice(0, 300)); console.log(s.stop ? "멈춤: " + s.why + (s.all ? " (모든 유료 시험을 멈춤)" : "") : "다음 " + s.next); };
   if (cmd === "status") return show(decide(b, read(), paid));
-  if (cmd === "confirm") { const m = rest.filter((x) => x !== "--paid").join(" "); if (!m || read().filter((x) => x.state === "DONE").length !== 1) throw new Error("첫 질문의 답이 있고 확인한 내용을 적어야 함"); append({ state: "CONFIRMED", at: new Date().toISOString(), memo: m }); return show(decide(b, read(), paid)); }
+  if (cmd === "confirm") { const m = rest.filter((x) => !x.startsWith("--")).join(" "); if (!m || read().filter((x) => x.state === "DONE").length !== 1) throw new Error("첫 질문의 답이 있고 확인한 내용을 적어야 함"); append({ state: "CONFIRMED", at: new Date().toISOString(), memo: m }); return show(decide(b, read(), paid)); }
   if (cmd !== "run") throw new Error("run, confirm, status, test");
-  if (paid) {
+  const door = async () => (await fetch("http://127.0.0.1:8398/health")).json();
+  if (paid) { const d = await door().catch(() => null); if (d?.mode !== (real ? "real" : "stub") || d.closed) throw new Error(`문(paid_gate.mjs)이 맞지 않음 ${JSON.stringify(d)}`); }
+  if (real) {
     const ok = fs.existsSync(path.join(D, "PAID_OK")) ? fs.readFileSync(path.join(D, "PAID_OK"), "utf8").split("\n") : [], want = `묶음${no} ${b.model} ${b.cap}`; if (!ok.some((l) => l.trim() === want)) throw new Error(`허가 기록이 없음: PAID_OK에 "${want}"`);
+  }
+  if (paid) {
     const l = py(["--limits"]); if (!(l.DAILY_COST_LIMIT <= b.cap + EPS && l.CUSTOMER_DAILY_COST_LIMIT <= b.cap + EPS)) throw new Error(`서버의 하루 한도가 승인 금액보다 큼 ${JSON.stringify(l)}`);
   }
   if (decide(b, read(), paid).stop) return show(decide(b, read(), paid));
@@ -51,7 +57,7 @@ async function main([cmd, no, ...rest]) {
     const t = Date.now(); let v = await m.call("POST", "/api/members/ai/runs", { agentCd: b.agent, question: Q[id] }, { "Idempotency-Key": randomUUID() });
     while (["ACCEPTED", "RUNNING"].includes(v.status) && Date.now() - t < 120000) { await wait(700); v = await m.call("GET", `/api/members/ai/runs/${v.runNo}`); }
     if (["ACCEPTED", "RUNNING"].includes(v.status)) { await m.raw("POST", `/api/members/ai/runs/${v.runNo}/cancel`); throw new Error(`${id} 2분 안에 끝나지 않아 취소함`); }
-    const j = py([], { id, runNo: v.runNo, memberNo: m.memberNo, view: v }); fs.writeFileSync(path.join(D, `out/paid_${no}_${id}_${v.runNo}.json`), JSON.stringify(v, null, 1)); console.log(j.verdict, id, `$${j.cost}`, j.why.join("; ").slice(0, 300)); return { ...j, runNo: v.runNo, ms: Date.now() - t };
+    const j = py([], { id, runNo: v.runNo, memberNo: m.memberNo, view: v }); fs.writeFileSync(path.join(D, `out/paid_${no}_${id}_${v.runNo}.json`), JSON.stringify(v, null, 1)); console.log(j.verdict, id, `$${j.cost}`, j.why.join("; ").slice(0, 300)); const g = paid ? await door() : null; return { ...j, runNo: v.runNo, ms: Date.now() - t, gate: g?.closed ?? null };
   };
   show(await go(b, paid, read, append, ask));
 }
@@ -61,7 +67,7 @@ async function test() {
   let r = await run(() => ({})); eq(r.n, 8, "모두 통과면 8개"); eq(r.s.why, "모두 보냄", "끝");
   r = await run(() => ({}), { confirmed: false }); eq(r.n, 1, "확인 전에는 하나만"); r.log.push({ state: "CONFIRMED" }); eq(decide(b, r.log, true).next, "1-3", "확인 뒤 둘째부터");
   for (const [w, f, n] of [["틀리면 바로", (i) => i === 3 ? { verdict: "FAIL", why: ["값"] } : {}, 3], ["오류 두 번 이어짐", (i) => i >= 4 ? { verdict: "ERROR" } : {}, 5], ["오류가 떨어져 있으면 계속", (i) => i % 2 ? { verdict: "ERROR" } : {}, 8], ["사람이 읽을 것은 계속", () => ({ verdict: "READ" }), 8],
-    ["모델 이름이 다름", (i) => i === 2 ? { model: "claude-sonnet-5-6" } : {}, 2], ["가짜 모델이 답함", () => ({ vendor: "FAKE" }), 1], ["한 건 최대를 넘음", () => ({ cost: 0.0053 }), 1], ["비용을 모르면 최대로 셈", () => ({ cost: null }), 8]]) eq((await run(f)).n, n, w);
+    ["모델 이름이 다름", (i) => i === 2 ? { model: "claude-sonnet-5-6" } : {}, 2], ["문이 닫힘", (i) => i === 2 ? { gate: "개인정보 모양: 이메일" } : {}, 2], ["가짜 모델이 답함", () => ({ vendor: "FAKE" }), 1], ["한 건 최대를 넘음", () => ({ cost: 0.0053 }), 1], ["비용을 모르면 최대로 셈", () => ({ cost: null }), 8]]) eq((await run(f)).n, n, w);
   const small = { ...b, cap: 0.012 }, log = [{ state: "CONFIRMED" }]; let n = 0; await go(small, true, () => log, (x) => log.push(x), async () => { n++; return { ...ok, cost: null }; }); eq(n, 2, "승인 금액에 닿으면 멈춤");
   r = await run((i) => { if (i === 2) throw new Error("끊김"); return {}; }); eq(r.n, 2, "끊김"); eq(decide(b, r.log, true).stop, true, "결과를 모르는 질문이 있으면 다시 보내지 않음");
   r = await run(() => ({ vendor: "FAKE" }), { paid: false }); eq(r.n, 8, "가짜 방식은 가짜 모델로 끝까지"); r = await run(() => ({}), { paid: false }); eq(r.n, 1, "가짜 방식에서 진짜 모델이 답하면 멈춤");
