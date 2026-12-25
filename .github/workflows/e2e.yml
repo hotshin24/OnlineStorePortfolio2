@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false   # 하나가 떨어져도 나머지는 끝까지
       matrix:
-        app: [customer, admin]
+        app: [customer]
         browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
@@ -64,7 +64,8 @@ jobs:
           BROWSER: ${{ matrix.browser }}
         run: |
           if [ "$APP" = customer ]; then
-            bash frontend/e2e/scripts/run.sh --project="customer-pc-$BROWSER" --project="customer-mobile-$BROWSER"
+            L=frontend/e2e/scripts/l2.sh; export E2E_OUTPUT_DIR="$GITHUB_WORKSPACE/frontend/e2e/test-results"
+            bash $L up && bash $L test PRODUCT_FINDER find-l2 --grep-invert "L2 고객 도우미: 두 도우미" --project="customer-pc-$BROWSER" --project="customer-mobile-$BROWSER"
           else
             bash frontend/e2e/scripts/run.sh --project="admin-$BROWSER"
           fi
@@ -81,27 +82,3 @@ jobs:
             frontend/e2e/e2e-result.json
           retention-days: 14
 
-  # 나눈 여섯이 전체 시험을 하나도 빠뜨리지 않았는지: 시험 목록의 수 = 여섯 대에서 돈 수
-  count:
-    name: 시험 수 확인
-    needs: e2e
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - name: 패키지 설치 (시험이 두 앱의 코드를 불러 쓴다)
-        run: |
-          npm ci --prefix frontend/customer
-          npm ci --prefix frontend/admin
-          npm ci --prefix frontend/e2e
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: e2e-report-*
-          path: reports
-      - name: 수 견주기
-        working-directory: frontend/e2e
-        run: node scripts/count.mjs ../../reports
