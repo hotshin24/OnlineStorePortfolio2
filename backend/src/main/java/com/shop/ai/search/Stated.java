@@ -349,6 +349,7 @@ public final class Stated {
 
     /** 부정이 섞인 마디에만 나왔는데 뜻을 읽지 못한 값. 모델이 넣어도 쓰지 않고 적용하지 않았다고 적는다 */
     public boolean doubted(Kind k, String v) {
+        if (k == Kind.GENDER) return values(k).isEmpty() && unclear(k).isEmpty() && (OTHERS.matcher(full).find() || STYLE.matcher(full).find()) && !WEARER.matcher(full).find();
         return (k == Kind.COLOR || k == Kind.MATERIAL || k == Kind.SIZE) && !values(k).contains(v) && !unclear(k).contains(v) && !denied(k, v)
                 && clean.stream().filter(c -> said.has(c, k, v)).findAny().isPresent() && clean.stream().filter(c -> said.has(c, k, v)).allMatch(c -> Said.DOUBT.matcher(c).find());
     }
@@ -559,7 +560,8 @@ public final class Stated {
     /** 옷의 성별. "남자친구 선물인데 제 옷"처럼 자기 옷이라고 하면 받을 사람을 보지 않는다. 남녀를 함께 말하면 거르지 않는다 */
     private void genders() {
         Set<String> out = new LinkedHashSet<>();
-        for (String c : clean) if (!UNISEX.matcher(c).find() && !aside(c) && !OTHERS.matcher(c).find()) {
+        for (String x : clean) if (!UNISEX.matcher(x).find() && !aside(x)) {
+            String c = STYLE.matcher(OTHERS.matcher(x).replaceAll(" ")).replaceAll(" ");
             if (MEN.matcher(c).find()) out.add("MALE");
             if (WOMEN.matcher(c).find()) out.add("FEMALE");
         }
@@ -569,12 +571,22 @@ public final class Stated {
             Said.GENDERS.entrySet().stream().filter(e -> e.getValue().matcher(who).find()).map(Map.Entry::getKey).forEach(v -> { if (mine) either.add(who); else out.add(v); });
         }
         if (out.size() > 1) out.removeIf(v -> denied.stream().anyMatch(d -> said.has(d, Kind.GENDER, v)));   // "not for him, for her"
-        if (out.size() == 1) values.put(Kind.GENDER, List.copyOf(out));
+        if (out.size() > 1) {   // "a boyish coat for women": 받을 사람을 말한 쪽이 진짜다
+            Set<String> to = new LinkedHashSet<>();
+            for (String c : whole) WEARER.matcher(c).results().forEach(m -> to.add(m.group(1) != null || m.group(3) != null ? "MALE" : "FEMALE"));
+            if (to.size() == 1) out.retainAll(to);
+        }
+        if (out.size() == 1 && ALSO.matcher(full).find()) unclear.put(Kind.GENDER, List.copyOf(out));   // "여성용도 있나요?"는 바꿔 달라는 말이 아니다
+        else if (out.size() == 1) values.put(Kind.GENDER, List.copyOf(out));
         else if (out.size() == 2 && !ANY_GENDER.matcher(full).find()) unclear.put(Kind.GENDER, List.copyOf(out));
     }
 
+    /** 누가 입는지가 아니라 옷의 풍을 말한 성별 */
+    private static final Pattern STYLE = Pattern.compile("(?:남성|여성|남자|여자|신사|숙녀)(?:복|용|옷|미|스러운|스럽고)? ?(?:느낌|스타일|풍|핏|분위기|무드|감성|같은|처럼|st(?![a-z]))\\S*|(?:남성|여성|남자|여자)(?:스러운|스럽고|스럽게|다운)|\\b(?:men'?s?|man's|menswear|women'?s?|womenswear|boyfriend|girlfriend|masculine|feminine)[- ]?(?:inspired|styled?|looking|look|like|fit|cut|vibes?|feel|type|esque|ish)\\b");
+    private static final Pattern WEARER = Pattern.compile("\\bfor (?:(men|man|him)|(women|woman|her|ladies))\\b|(?:(남성|남자)|(여성|여자))(?:용|이 ?입|가 ?입|분이 ?입|한테|에게)");
+    private static final Pattern ALSO = Pattern.compile("(?:남성|여성|남자|여자|신사|숙녀)\\S*(?: ?(?:것|거|옷))?도 ?(?:있|나오|되나|파나|팔)\\S*|\\b(?:do you (?:have|sell|carry)|is there|are there|any)\\b[^.!;]*\\b(?:men|women)'?s?\\b[^.!;]*\\b(?:too|also|as well)\\b|\\balso (?:have|sell|carry)\\b[^.!;]*\\b(?:men|women)'?s?\\b");
     /** 옷이 아니라 사람이나 가게를 말한 성별 */
-    private static final Pattern OTHERS = Pattern.compile("(?:여성|남성|여자|남자) ?(?:매장|가게|점원|직원|사장|손님|고객|대학|학교|의류 ?매장|전용 ?(?:매장|층)|팀장|동료|잡지|화장실)|\\b(?:men|women|man|woman|male|female)(?:'?s)? (?:stores?|shops?|shelter|college|university|magazine|boss|doctor|team|colleague|staff|room|floor|section|department)\\b");
+    private static final Pattern OTHERS = Pattern.compile("(?:여성|남성|여자|남자)(?:이|가|분이)? ?(?:세운|만든|창업|설립|운영|경영|대표|디자이너)\\S*|\\b(?:women|woman|men|man|female|male)[- ](?:owned|led|run|founded|founders?|designers?)\\b|\\b(?:by|from) (?:a )?(?:woman|women|man|men)\\b|(?:여성|남성|여자|남자) ?(?:매장|가게|점원|직원|사장|손님|고객|대학|학교|의류 ?매장|전용 ?(?:매장|층)|팀장|동료|잡지|화장실)|\\b(?:men|women|man|woman|male|female)(?:'?s)? (?:stores?|shops?|shelter|college|university|magazine|boss|doctor|team|colleague|staff|room|floor|section|department)\\b");
 
     private void sale() {
         if (clean.stream().anyMatch(c -> SALE.matcher(c).find() && !SALE_ASKED.matcher(c).find())) values.put(Kind.ON_SALE, List.of("Y"));

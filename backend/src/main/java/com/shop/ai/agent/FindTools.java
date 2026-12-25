@@ -167,7 +167,7 @@ class FindTools {
             for (Kind k : READ) {   // 뜻이 갈리는 말은 넣지 않고 묻는다
                 SearchState now = s;
                 List<String> prices = Stream.of(Kind.MIN_PRICE, Kind.MAX_PRICE, Kind.PRICE_BELOW).flatMap(p -> now.values(p).stream()).toList();
-                if (stated.unclear(k).isEmpty() || (k == Kind.MAX_PRICE ? prices.containsAll(stated.unclear(k)) : now.has(k)) || asked.stream().anyMatch(a -> a.kind() == k)) continue;
+                if (stated.unclear(k).isEmpty() || (k == Kind.MAX_PRICE ? prices.containsAll(stated.unclear(k)) : k == Kind.GENDER ? now.values(k).containsAll(stated.unclear(k)) : now.has(k)) || asked.stream().anyMatch(a -> a.kind() == k)) continue;
                 stated.unclear(k).forEach(v -> asked.add(new Condition(k, v, true)));
             }
         } catch (IllegalArgumentException e) {
@@ -213,7 +213,7 @@ class FindTools {
             List<String> ok = g.values.stream().filter(v -> s.required(g.kind) || !s.refused(g.kind, v) || stated.told(g.kind, List.of(v)) && !stated.denied(g.kind, v)).toList();   // 싫다고 한 값을 모델이 다시 넣었다
             if (ok.isEmpty()) continue;
             Change x = ok.size() == g.values.size() ? g : new Change(g.kind, ok, g.must);
-            if (x.kind == Kind.GENDER && stated.unclear(Kind.GENDER).size() > 1) continue;   // 남녀를 함께 말했다. 한쪽으로 좁히지 않고 묻는다
+            if (x.kind == Kind.GENDER && (stated.unclear(Kind.GENDER).size() > 1 || s.has(Kind.GENDER) && !stated.unclear(Kind.GENDER).isEmpty())) continue;   // 남녀를 함께 말했다. 한쪽으로 좁히지 않고 묻는다
             List<String> told = stated.values(x.kind);
             boolean price = x.kind.alwaysMust() || x.kind == Kind.MIN_PRICE;
             if (price && stated.denied(x.kind, x.values.getFirst())) continue;   // "30만 원짜리 말고"의 30만 원

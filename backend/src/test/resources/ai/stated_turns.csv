@@ -42,7 +42,12 @@ how many are there if I drop the budget?|?MAX_PRICE
 relax the filters a bit|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
 start over|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
 300,000 won is fine now|?MAX_PRICE
+여성용도 있나요?|?GENDER
+여자 것도 있어요?|?GENDER
+do you have women's too?|?GENDER
+이 코트 여자 옷도 나오나요?|?GENDER
 # 아무것도 하지 않는다
+여성이 세운 가게라면서요|
 친구가 가격은 상관없대|
 my friend says price doesn't matter|
 가격 조건은 빼지 마세요|
