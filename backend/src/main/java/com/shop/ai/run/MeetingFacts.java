@@ -28,18 +28,25 @@ final class MeetingFacts {
 
     private MeetingFacts() {}
 
-    /** @param previous 앞 회차 답의 meeting, 없으면 null @param label 물은 기간의 이름("최근 7일"). 조회한 기간과 같을 때만 준다 @param called 이번에 답한 도우미. 부르지 않은 도우미의 몫은 서버가 견주려고 읽었어도 결론에 말하지 않는다 */
-    static List<ProductFacts> of(Collection<String> styleNos, List<Seen> seen, int lowStock, Function<String, Goods> goods, JsonNode previous, String label, java.util.Set<String> called) {
+    /** @param previous 앞 회차 답의 meeting, 없으면 null @param label 물은 기간의 이름("최근 7일"). 조회한 기간과 같을 때만 준다 @param first 정한 요청. 그 상품에 요청이 여럿이면 이것으로 말한다 @param today 물은 날. 조회한 7일이 오늘이나 어제 끝나면 "최근 7일"이라고 한다 @param called 이번에 답한 도우미. 부르지 않은 도우미의 몫은 서버가 견주려고 읽었어도 결론에 말하지 않는다 */
+    static List<ProductFacts> of(Collection<String> styleNos, List<Seen> seen, int lowStock, Function<String, Goods> goods, JsonNode previous, String label, Collection<String> first, LocalDate today, java.util.Set<String> called) {
         List<ProductFacts> out = new ArrayList<>();
         for (String no : styleNos.stream().distinct().limit(PRODUCTS).toList()) {
-            List<Discount> discounts = MeetingConflicts.discounts(seen, no);
+            List<Discount> discounts = MeetingConflicts.discounts(seen, no).stream().sorted(java.util.Comparator.comparing(d -> !first.contains(d.requestNo()))).toList();
             List<Rank> ranks = MeetingConflicts.rankOf(seen, no);
             Stock stock = MeetingConflicts.stock(seen, no);
             if (discounts.isEmpty() && ranks.isEmpty() && stock == null) continue;
             Goods g = goods.apply(no);
-            out.add(new ProductFacts(no, g.name(), g.unit(), discounts, ranks, stock, words(called.contains("PRICE_REVIEW") ? discounts : List.of(), called.contains("SALES_ANALYST") ? ranks : List.of(), called.contains("OPERATIONS_ASSISTANT") ? stock : null, before(previous, no), g.unit(), lowStock, label)));
+            out.add(new ProductFacts(no, g.name(), g.unit(), discounts, ranks, stock, words(called.contains("PRICE_REVIEW") ? discounts : List.of(), called.contains("SALES_ANALYST") ? ranks : List.of(), called.contains("OPERATIONS_ASSISTANT") ? stock : null, before(previous, no), g.unit(), lowStock, label != null ? label : recent(ranks, today))));
         }
         return out;
+    }
+
+    /** 할인 계산 하나에서 주문 가능 재고가 모두 팔린 금액. 지금 정가로 팔지 않는 색이 있으면 정가 대비로 말할 수 없어 null */
+    static Long sellOut(com.shop.ai.tool.AiToolGate.Outcome o) {
+        if (o.rows().isEmpty() || !(o.summary().get("listPrice") instanceof Number list) || !(o.rows().getFirst().get("stockLimitedAmt") instanceof Number amt) || !(o.rows().getFirst().get("newPrices") instanceof List<?> l) || l.isEmpty()) return null;
+        for (Object x : l) if (!(x instanceof java.util.Map<?, ?> m) || !(m.get("currentPrice") instanceof Number now) || now.longValue() != list.longValue()) return null;
+        return amt.longValue();
     }
 
     /** 두 할인율로 재고가 모두 팔린 금액을 견준 글. 어느 쪽이 낫다고 하지 않는다 */
@@ -87,6 +94,12 @@ final class MeetingFacts {
             l.add(DECIDE);
         } else if (was.discounts() != null && !was.discounts().isEmpty() && !l.isEmpty()) l.add(DECIDE);
         return l.isEmpty() ? null : String.join(" ", l);
+    }
+
+    private static String recent(List<Rank> ranks, LocalDate today) {
+        if (today == null || ranks.isEmpty() || ranks.getFirst().from() == null || ranks.getFirst().to() == null) return null;
+        LocalDate from = LocalDate.parse(ranks.getFirst().from()), to = LocalDate.parse(ranks.getFirst().to());
+        return from.plusDays(6).equals(to) && !to.isAfter(today) && !to.isBefore(today.minusDays(1)) ? "최근 7일" : null;
     }
 
     private static String sold(Rank r, String unit) { return r.soldQty() == null ? "" : Ko.n(r.soldQty()) + unit + " 판매로 "; }

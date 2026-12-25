@@ -148,25 +148,25 @@ class AiMeeting {
         if (tasks.isEmpty()) return new Outcome(End.SUCCEEDED, null, text("매출, 주문·재고 운영, 가격 결재, 매일 검증을 정리할 수 있습니다. 어느 부분을 볼지 알려 주세요.", List.of()));
 
         // 가격 변경 요청을 묻는데 어느 것인지 모르면 하나를 고르지 않고 되묻는다. 글을 찾지 않고, 총괄이 고른 범위와 조회한 건수로 정한다
-        AiAnswer.Subject subject = tasks.stream().noneMatch(t -> t.def().code().equals("PRICE_REVIEW")) ? null : subject(scope(planned.answer()), asking, previous);
-        List<AiAnswer.Waiting> waiting = List.of();
+        // 가격을 묻지 않은 회차도 앞에서 정한 요청을 잊지 않는다. 그때는 되묻지 않고, 전체를 물었으면 좁히지도 않는다
+        boolean price = tasks.stream().anyMatch(t -> t.def().code().equals("PRICE_REVIEW"));
+        String scope = scope(planned.answer());
+        boolean whole = !price && scope.equals(ALL);
+        AiAnswer.Subject subject = subject(price ? scope : "UNKNOWN", asking, previous);
+        if (!price && !subject.scope().equals(REQUEST)) subject = null;
         if (subject != null && subject.scope().equals(UNCLEAR)) {
             com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "price_requests", Map.of("approval", "PENDING", "limit", 20), end - forReport, canceled);
             if (o == null || o.rows().isEmpty()) subject = null;   // 볼 수 없거나 없음: 그 말은 부분의 답이 한다
-            else {
-                Map<String, Goods> names = store.goods(o.rows().stream().map(r -> r.get("styleNo")).filter(Objects::nonNull).map(Object::toString).collect(java.util.stream.Collectors.toSet()));
-                waiting = o.rows().stream().map(r -> new AiAnswer.Waiting(Objects.toString(r.get("requestNo"), ""), Objects.toString(r.get("styleNo"), ""), names.getOrDefault(Objects.toString(r.get("styleNo"), ""), Goods.UNKNOWN).name(), r.get("styleCnt") instanceof Number n ? n.longValue() : null,
-                        r.get("maxDiscountRt") instanceof Number n ? new java.math.BigDecimal(n.toString()) : null, Objects.toString(r.get("requestedAt"), null))).toList();
-                if (o.totalCnt() > 1) {
-                    String q = "결재를 기다리는 할인 요청이 " + o.totalCnt() + "건 있습니다. 어느 요청을 볼까요?";
-                    return new Outcome(End.SUCCEEDED, null, new AiAnswer(q, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null,
-                            new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, new AiAnswer.Ask("어느 요청을 볼까요?", o.totalCnt(), waiting), List.of(), null)));
-                }
-                subject = new AiAnswer.Subject(REQUEST, List.of(waiting.getFirst().requestNo()), List.of());
-            }
+            else if (o.totalCnt() > 1) return ask("결재를 기다리는 할인 요청이 ", o, null);
+            else subject = new AiAnswer.Subject(REQUEST, List.of(Objects.toString(o.rows().getFirst().get("requestNo"), "")), List.of());
+        } else if (price && subject.scope().equals(REQUEST) && subject.requestNos().isEmpty() && subject.styleNos().size() == 1) {
+            // 상품은 정해졌다. 그 상품을 기다리는 요청이 하나면 그것이고, 둘이면 어느 요청인지만 되묻는다
+            com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "price_requests", Map.of("approval", "PENDING", "styleNo", subject.styleNos().getFirst(), "limit", 20), end - forReport, canceled);
+            if (o != null && o.totalCnt() > 1 && (scope.equals("ONE") || scope.equals("UNKNOWN"))) return ask("이 상품에 결재를 기다리는 할인 요청이 ", o, subject);
+            if (o != null && o.totalCnt() == 1 && !o.rows().isEmpty()) subject = new AiAnswer.Subject(REQUEST, List.of(Objects.toString(o.rows().getFirst().get("requestNo"), "")), subject.styleNos());
         }
         AiAnswer.Subject about = subject;
-        String prompt = about == null || !about.scope().equals(REQUEST) ? asking : asking + "\n[대상] " + String.join(", ", java.util.stream.Stream.concat(about.requestNos().stream(), about.styleNos().stream()).toList());
+        String prompt = about == null || whole || !about.scope().equals(REQUEST) ? asking : asking + "\n[대상] " + String.join(", ", java.util.stream.Stream.concat(about.requestNos().stream(), about.styleNos().stream()).toList());
 
         // 2. 자식: 볼 수 없거나 쓸 수 없는 부분은 까닭만 자식 행으로 남기고 모델을 부르지 않는다
         List<String> missing = new ArrayList<>();
@@ -212,16 +212,19 @@ class AiMeeting {
         List<MeetingConflicts.Seen> seen = new ArrayList<>(good.stream().flatMap(p -> p.seen().stream()).toList());
         List<AiAnswer.Basis> basis = new ArrayList<>(good.stream().flatMap(p -> p.basis().stream()).toList());
         List<String> skipped = new ArrayList<>();
-        AiAnswer.SystemCheck check = readMore(me, own, seen, basis, skipped, good.stream().anyMatch(p -> p.task().def().code().equals("DAILY_CHECK_EXPLAINER")), end - forReport / 2, canceled);
+        AiAnswer.SystemCheck check = readMore(me, own, about == null || !price ? List.of() : about.requestNos(), seen, basis, skipped, good.stream().anyMatch(p -> p.task().def().code().equals("DAILY_CHECK_EXPLAINER")), end - forReport / 2, canceled);
         List<String> notCompared = new ArrayList<>(MeetingConflicts.notCompared(seen));
         notCompared.addAll(skipped);
         AiAnswer.AskedPeriod asked = asked(asking, good, missing);
         Map<String, Goods> goods = store.goods(MeetingConflicts.toCheck(seen));
         Function<String, Goods> named = no -> goods.getOrDefault(no, Goods.UNKNOWN);
-        Set<String> only = about == null || !about.scope().equals(REQUEST) ? null : new LinkedHashSet<>(about.styleNos());
-        if (only != null) only.addAll(MeetingConflicts.stylesOf(seen, about.requestNos()));
+        Set<String> only = about == null || whole || !about.scope().equals(REQUEST) ? null : new LinkedHashSet<>(about.styleNos());
+        if (only != null) {   // 정한 요청에 상품이 여럿이어도, 정한 상품이 그 안에 있으면 그 상품만 본다
+            List<String> inRequest = MeetingConflicts.stylesOf(seen, about.requestNos());
+            if (inRequest.stream().noneMatch(only::contains)) only.addAll(inRequest);
+        }
         List<AiAnswer.Conflict> conflicts = MeetingConflicts.find(seen, lowStock.getAsInt(), named).stream().filter(c -> only == null || only.isEmpty() || only.contains(c.styleNo())).toList();
-        List<AiAnswer.ProductFacts> products = MeetingFacts.of(only != null && !only.isEmpty() ? only : conflicts.stream().map(AiAnswer.Conflict::styleNo).toList(), seen, lowStock.getAsInt(), named, previous, asked != null && Boolean.TRUE.equals(asked.matched()) ? asked.label() : null, good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet()));
+        List<AiAnswer.ProductFacts> products = MeetingFacts.of(only != null && !only.isEmpty() ? only : conflicts.stream().map(AiAnswer.Conflict::styleNo).toList(), seen, lowStock.getAsInt(), named, previous, asked != null && Boolean.TRUE.equals(asked.matched()) ? asked.label() : null, about == null ? List.of() : about.requestNos(), today(asking), good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet()));
         // 이어진 회차가 가격을 다시 묻고 판매는 묻지 않았으면, 요청한 할인율과 한도의 금액을 견준 글을 서버가 쓴다
         Set<String> called = good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet());
         String compareText = previous == null || products.size() != 1 || !called.contains("PRICE_REVIEW") || called.contains("SALES_ANALYST") ? null : compare(me, own, products.getFirst(), end - forReport / 2, canceled);
@@ -251,9 +254,10 @@ class AiMeeting {
      * 부분들이 읽지 않은 것을 서버가 직접 읽어 견줄 줄을 채운다: 결재를 기다리는 요청마다의 상품과 할인 한도(HX-22), 요청과 순위에 나온 품번의 재고 모두(HX-17), 오늘의 검사.
      * 도우미와 같은 관문을 지나므로 묻는 관리자의 권한과 담당 창고만큼만 읽고, 읽은 것은 이 실행의 도구 호출로 남는다. 읽지 못하면 견주지 못했다고 적힌다.
      */
-    private AiAnswer.SystemCheck readMore(AiSubject.Admin me, Numbered own, List<MeetingConflicts.Seen> seen, List<AiAnswer.Basis> basis, List<String> skipped, boolean daily, long until, BooleanSupplier canceled) throws InterruptedException {
-        List<String> many = MeetingConflicts.waiting(seen);
-        for (String no : many.subList(0, Math.min(MOST_REQUESTS, many.size()))) {
+    private AiAnswer.SystemCheck readMore(AiSubject.Admin me, Numbered own, List<String> chosen, List<MeetingConflicts.Seen> seen, List<AiAnswer.Basis> basis, List<String> skipped, boolean daily, long until, BooleanSupplier canceled) throws InterruptedException {
+        Set<String> many = new LinkedHashSet<>(chosen);   // 정한 요청은 목록에서 밀려 빠지지 않게 맨 먼저
+        many.addAll(MeetingConflicts.waiting(seen));
+        for (String no : many.stream().limit(MOST_REQUESTS).toList()) {
             if (seen.stream().anyMatch(s -> no.equals(s.head().get("requestNo")))) continue;
             com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "price_request", Map.of("requestNo", no), until, canceled);
             if (o == null) continue;
@@ -289,6 +293,18 @@ class AiMeeting {
         return new AiAnswer.SystemCheck(done.size() == jobs.size() && unverified == 0, jobs.size(), done.size(), violated, unverified, o.asOf().toString());
     }
 
+    /** 어느 요청을 볼지 되묻고 끝낸다. 도우미를 부르지 않는다 @param about 이미 정해진 상품. 다음 회차가 이어받는다 */
+    private Outcome ask(String what, com.shop.ai.tool.AiToolGate.Outcome o, AiAnswer.Subject about) {
+        Map<String, Goods> names = store.goods(o.rows().stream().map(r -> r.get("styleNo")).filter(Objects::nonNull).map(Object::toString).collect(java.util.stream.Collectors.toSet()));
+        List<AiAnswer.Waiting> waiting = o.rows().stream().map(r -> new AiAnswer.Waiting(Objects.toString(r.get("requestNo"), ""), Objects.toString(r.get("styleNo"), ""), names.getOrDefault(Objects.toString(r.get("styleNo"), ""), Goods.UNKNOWN).name(), r.get("styleCnt") instanceof Number n ? n.longValue() : null,
+                r.get("maxDiscountRt") instanceof Number n ? new java.math.BigDecimal(n.toString()) : null, Objects.toString(r.get("requestedAt"), null))).toList();
+        return new Outcome(End.SUCCEEDED, null, new AiAnswer(what + o.totalCnt() + "건 있습니다. 어느 요청을 볼까요?", List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), null, null,
+                new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), about, new AiAnswer.Ask("어느 요청을 볼까요?", o.totalCnt(), waiting), List.of(), null)));
+    }
+
+    /** 질문을 받은 날. 앞 회차의 날이 아니라 마지막에 적힌 것 */
+    static java.time.LocalDate today(String asking) { return ASKED_AT.matcher(asking).results().reduce((a, b) -> b).map(m -> java.time.LocalDate.parse(m.group(1))).orElse(null); }
+
     private String compare(AiSubject.Admin me, Numbered own, AiAnswer.ProductFacts p, long until, BooleanSupplier canceled) throws InterruptedException {
         AiAnswer.Discount d = p.discounts() == null || p.discounts().isEmpty() ? null : p.discounts().getFirst();
         if (d == null || d.maxDiscountRt() == null || d.limitRt() == null || d.maxDiscountRt().compareTo(d.limitRt()) <= 0) return null;
@@ -300,9 +316,7 @@ class AiMeeting {
     private Long sellOut(AiSubject.Admin me, Numbered own, String styleNo, java.math.BigDecimal rate, long until, BooleanSupplier canceled) throws InterruptedException {
         if (rate.stripTrailingZeros().scale() > 0) return null;
         com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "simulate_product", Map.of("styleNo", styleNo, "discountRt", rate.intValue(), "qtyChangeRt", 0), until, canceled);
-        if (o == null || o.rows().isEmpty() || !(o.summary().get("listPrice") instanceof Number list) || !(o.rows().getFirst().get("stockLimitedAmt") instanceof Number amt) || !(o.rows().getFirst().get("newPrices") instanceof List<?> l) || l.isEmpty()) return null;
-        for (Object x : l) if (!(x instanceof Map<?, ?> m) || !(m.get("currentPrice") instanceof Number now) || now.longValue() != list.longValue()) return null;
-        return amt.longValue();
+        return o == null ? null : MeetingFacts.sellOut(o);
     }
 
     private com.shop.ai.tool.AiToolGate.Outcome read(AiSubject.Admin me, Numbered own, String tool, Map<String, Object> args, long until, BooleanSupplier canceled) throws InterruptedException {
@@ -421,16 +435,16 @@ class AiMeeting {
     static final String REQUEST = "REQUEST", ALL = "ALL", UNCLEAR = "UNCLEAR";
     private static final java.util.regex.Pattern REQUEST_NO = java.util.regex.Pattern.compile("PCR-[0-9]{8}-[0-9]{3,}"), STYLE_NO = java.util.regex.Pattern.compile("(?<![A-Z0-9])(?=[A-Z]*[0-9])(?:" + com.shop.ai.search.SearchState.STYLE_NO.pattern().replaceAll("[\\^$]", "") + ")(?![A-Z0-9])");
 
-    /** 총괄이 고른 범위. 없으면(옛 모양) 전체로 본다: 되묻지 않는다 */
+    /** 총괄이 고른 범위. 없으면 빈 글: 정해진 것이 있으면 그것, 없으면 전체로 보고 되묻지 않는다 */
     private static String scope(String raw) {
         try {
-            return AiRunStore.JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).path("scope").asString("ALL");
+            return AiRunStore.JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).path("scope").asString("");
         } catch (JacksonException e) {
-            return "ALL";
+            return "";
         }
     }
 
-    /** 사람이 번호를 적었으면 그것, 전체라고 했으면 전체, 아니면 앞 회차의 것을 이어받고, 그것도 없으면 모르는 것이다 */
+    /** 사람이 번호를 적었으면 그것, 전체라고 했으면 전체, 아니면 화면의 요청이나 상품, 앞 회차에서 정한 것이나 다룬 하나뿐인 상품 차례로 보고, 그것도 없으면 모르는 것이다 */
     static AiAnswer.Subject subject(String scope, String asking, JsonNode previous) {
         java.util.regex.Matcher m = ASKED_AT.matcher(asking);
         int from = 0;
@@ -443,10 +457,18 @@ class AiMeeting {
         List<String> requests = REQUEST_NO.matcher(now).results().map(java.util.regex.MatchResult::group).distinct().toList(), styles = STYLE_NO.matcher(now).results().map(java.util.regex.MatchResult::group).distinct().toList();
         if (!requests.isEmpty() || !styles.isEmpty()) return new AiAnswer.Subject(REQUEST, requests, styles);
         if (scope.equals("ALL")) return new AiAnswer.Subject(ALL, List.of(), List.of());
-        List<String> chosen = REQUEST_NO.matcher(screen).results().map(java.util.regex.MatchResult::group).distinct().toList();
-        if (!chosen.isEmpty()) return new AiAnswer.Subject(REQUEST, chosen, List.of());
-        JsonNode was = previous == null ? null : previous.path("subject");
-        if (was != null && was.path("scope").isString()) return AiRunStore.JSON.treeToValue(was, AiAnswer.Subject.class);
+        JsonNode saved = previous == null ? null : previous.path("subject");
+        AiAnswer.Subject was = saved == null || !saved.path("scope").isString() ? null : AiRunStore.JSON.treeToValue(saved, AiAnswer.Subject.class);
+        boolean decided = was != null && was.scope().equals(REQUEST);
+        List<String> covered = new ArrayList<>();
+        if (previous != null) for (JsonNode p : previous.path("products")) covered.add(p.path("styleNo").asString(""));
+
+        List<String> chosen = REQUEST_NO.matcher(screen).results().map(java.util.regex.MatchResult::group).distinct().toList(), shown = STYLE_NO.matcher(screen).results().map(java.util.regex.MatchResult::group).distinct().toList();
+        if (!chosen.isEmpty()) return new AiAnswer.Subject(REQUEST, chosen, decided && previous.path("ask").isObject() ? was.styleNos() : List.of());   // 한 상품의 요청들 가운데서 골랐으면 그 상품도 정해진 것이다
+        if (!shown.isEmpty()) return new AiAnswer.Subject(REQUEST, decided && (was.styleNos().containsAll(shown) || covered.containsAll(shown)) ? was.requestNos() : List.of(), shown);
+        if (decided) return was;
+        if (covered.size() == 1 && !scope.equals("")) return new AiAnswer.Subject(REQUEST, List.of(), covered);
+        if (scope.equals("") || was != null && was.scope().equals(ALL) && !scope.equals("ONE")) return new AiAnswer.Subject(ALL, List.of(), List.of());
         return new AiAnswer.Subject(UNCLEAR, List.of(), List.of());
     }
 
