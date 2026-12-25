@@ -299,13 +299,14 @@ class PurchaseToStockTest {
     }
 
     @Test
-    @DisplayName("11·12: 꺼 둔 값(외화, 임가공, 선급, 해외 인도, 생산 계획)은 거절. 고시에 없는 제조국, 거래 중이 아닌 협력사, 소수 수량, 다른 상품의 사이즈도 거절")
+    @DisplayName("11·12: 꺼 둔 값(자재 발주, 임가공, 선급)과 열리지 않은 생산 계획은 거절, 원화의 해외 인도와 계획 없는 외화도 거절. 고시에 없는 제조국, 거래 중이 아닌 협력사, 소수 수량, 다른 상품의 사이즈도 거절")
     void notOpened() {
         long sp = supplier("SME");
         OrderForm f = form(sp, 10, 10, 1000);
-        for (OrderForm x : List.of(with(f, "MATERIAL", null, null, null, null), with(f, null, "USD", null, null, null), with(f, null, null, "FOB", null, null),
-                with(f, null, null, null, dec(10), null), with(f, null, null, null, null, 5L)))
+        for (OrderForm x : List.of(with(f, "MATERIAL", null, null, null, null), with(f, null, null, null, dec(10), null)))
             code(() -> orders.create(WRITER, x), ErrorCode.PURCHASE_ORDER_NOT_OPENED);
+        code(() -> orders.create(WRITER, with(f, null, null, null, null, 5L)), ErrorCode.PRODUCTION_PLAN_INPUT_INVALID);   // 생산 계획은 28번이 열었다. 없는 계획은 거절
+        for (OrderForm x : List.of(with(f, null, "USD", null, null, null), with(f, null, null, "FOB", null, null))) code(() -> orders.create(WRITER, x), ErrorCode.PURCHASE_ORDER_INPUT_INVALID);
         code(() -> orders.create(WRITER, new OrderForm(sp, styleNo, "CMT", "KR", null, f.dueDt(), ICH, null, null, f.lines(), f.terms(), null, null, null, null, null)), ErrorCode.PURCHASE_ORDER_NOT_OPENED);
         code(() -> orders.create(WRITER, lines(f, new LineForm(M, null, new BigDecimal("100.5"), dec(1000)))), ErrorCode.PURCHASE_ORDER_INPUT_INVALID);
         code(() -> orders.create(WRITER, lines(f, new LineForm(4L, null, dec(1), dec(1000)))), ErrorCode.PURCHASE_ORDER_INPUT_INVALID);

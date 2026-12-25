@@ -10,6 +10,8 @@ public class ReceiptCostRow extends Audited {
     public Long inboundPlanId;
     /** 창고 입고 줄 식별 번호 */
     public Long receiptLineId;
+    /** 환율을 읽은 선적 상품. FOB·CIF만 */
+    public Long cargoShipmentItemId;
     /** 발주 라인 식별 번호 */
     public Long purchaseOrderLineId;
     /** 원가 상태 코드 */
@@ -21,10 +23,14 @@ public class ReceiptCostRow extends Audited {
     /** 상품 대가 (거래 통화) */
     public java.math.BigDecimal goodsForeignAmt;
     /** 상품 대가 (원화) */
+    /** 통화 1단위당 원화. 원화면 null */
+    public java.math.BigDecimal goodsExchangeRateVal;
+    public java.time.LocalDate goodsRateBaseDt;
     public java.math.BigDecimal goodsKrwAmt;
     /** 사급 자재 사용 원가 */
     public java.math.BigDecimal providedMaterialCostAmt;
     /** 부대비 배분 합계 */
+    public String landedCostJson;
     public java.math.BigDecimal landedCostAmt;
     /** 확정 원가 합계 */
     public java.math.BigDecimal totalCostAmt;

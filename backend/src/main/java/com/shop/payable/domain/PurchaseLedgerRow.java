@@ -18,6 +18,8 @@ public class PurchaseLedgerRow extends Audited {
     public Long inboundPlanId;
     /** 창고 입고 줄 식별 번호 */
     public Long receiptLineId;
+    /** 선적 상품 식별 번호. FOB·CIF의 확정이면 이 칸을, 아니면 입고 줄을 채운다 */
+    public Long cargoShipmentItemId;
     /** 수량 */
     public java.math.BigDecimal ledgerQty;
     /** 통화 코드 */
@@ -25,6 +27,8 @@ public class PurchaseLedgerRow extends Audited {
     /** 금액 (거래 통화) */
     public java.math.BigDecimal foreignAmt;
     /** 원화 금액 */
+    /** 통화 1단위당 원화. 원화면 null */
+    public java.math.BigDecimal exchangeRateVal;
     public java.math.BigDecimal krwAmt;
     /** 발생 일시 */
     public java.time.LocalDateTime occurredAt;
@@ -46,4 +50,6 @@ public class PurchaseLedgerRow extends Audited {
     public Long supplierPaymentId;
     /** 원래 원장 식별 번호 */
     public Long originalPurchaseLedgerId;
+    /** 은행 입금 증빙 JSON. 협력사 반환과 선급 반환만 (WC-452 A) */
+    public String bankEvidenceJson;
 }

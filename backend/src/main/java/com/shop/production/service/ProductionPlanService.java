@@ -9,6 +9,7 @@ import com.shop.common.web.ErrorCode;
 import com.shop.production.domain.ProductionPlanRow;
 import com.shop.production.mapper.ProductionPlanMapper;
 import com.shop.production.mapper.ProductionPlanMapper.Filter;
+import com.shop.sourcing.service.ProductionPlanGate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +29,7 @@ import java.util.Map;
  */
 @Service
 @Transactional
-public class ProductionPlanService {
+public class ProductionPlanService implements ProductionPlanGate {
 
     public record PlanForm(Integer plannedQty, LocalDate targetInboundDt, Boolean reorder, String planReasonCn) {}
 
@@ -118,6 +119,7 @@ public class ProductionPlanService {
     // ---------------------------------------------------------------- 발주가 부르는 것 (협력사 → 생산 계획 → 발주 순으로 잠근다)
 
     /** 발주를 만들거나 확정하기 전에. 승인된 계획이고 같은 스타일이어야 한다 */
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireApproved(long planId, long styleId) {
         ProductionPlanRow p = mapper.lockProductionPlan(planId);
@@ -126,6 +128,7 @@ public class ProductionPlanService {
     }
 
     /** 발주를 확정한 트랜잭션에서. 같은 계획의 두 번째 발주면 할 일이 없다 */
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void ordered(long planId) {
         ProductionPlanRow p = mapper.lockProductionPlan(planId);

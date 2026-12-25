@@ -10,6 +10,8 @@ public class SupplierPaymentRow extends Audited {
     public String supplierPaymentNo;
     /** 협력사 식별 번호 */
     public Long supplierVendorId;
+    /** 지급을 요청할 때 승인돼 있던 계좌 버전 */
+    public Long supplierBankAccountId;
     /** 지급 건 유형 코드 */
     public String supplierPaymentTypeCd;
     /** 지급 건 상태 코드 */

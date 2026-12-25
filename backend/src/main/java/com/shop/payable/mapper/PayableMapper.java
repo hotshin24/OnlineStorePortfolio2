@@ -16,6 +16,8 @@ public interface PayableMapper {
     // 매입 원장
     List<Long> findLiveConfirmIdsOfLine(@Param("receiptLineId") long receiptLineId);
 
+    List<Long> findLiveConfirmIdsOfShipmentItem(@Param("shipmentItemId") long shipmentItemId);
+
     /** 이 입고 줄의 물건에 걸린, 취소하지 않은 업체 반품 번호 */
     List<String> findLiveReturnsOfLine(@Param("receiptLineId") long receiptLineId);
 
@@ -55,7 +57,7 @@ public interface PayableMapper {
     Long findPaymentId(@Param("paymentNo") String paymentNo);
 
     /** 같은 세금계산서를 쓴, 취소하지 않은 다른 지급 */
-    String findPaymentNoOfEvidence(@Param("evidenceNo") String evidenceNo, @Param("exceptId") long exceptId);
+    String findPaymentNoOfEvidence(@Param("evidenceNo") String evidenceNo, @Param("exceptId") long exceptId, @Param("supplierId") Long supplierId);
 
     Map<String, Object> findPayment(@Param("paymentId") long paymentId);
 
@@ -81,4 +83,33 @@ public interface PayableMapper {
     record PaymentFilter(String no, Long supplierId, String status, LocalDate from, LocalDate to, Long approver, LocalDate dueBy) {}
 
     String findAdminNm(@Param("adminUserId") long adminUserId);
+
+    /** 선적으로 산 대금(FOB·CIF)의 선적 상품마다. findDeliveries와 같은 칸에 PAY_ON_SHIPMENT_YN */
+    List<Map<String, Object>> findShipmentDeliveries(@Param("ids") Collection<Long> ledgerIds);
+
+    default List<Map<String, Object>> deliveriesOf(Collection<Long> ledgerIds) {
+        List<Map<String, Object>> all = new java.util.ArrayList<>(findDeliveries(ledgerIds));
+        all.addAll(findShipmentDeliveries(ledgerIds));
+        return all;
+    }
+
+    // 원장 행을 넣기 전에 외래 키가 볼 행을 입고 정정과 같은 순서로 잡는다: 발주, 입고 줄, 입고 예정
+    Long shareOrderOfLedger(@Param("ledgerId") long ledgerId);
+
+    Long shareReceiptLineOfLedger(@Param("ledgerId") long ledgerId);
+
+    Long sharePlanOfLedger(@Param("ledgerId") long ledgerId);
+
+    /** 통화마다 협력사에게 돌려받을 돈 (CURRENCY_CD, AMT). 0보다 작으면 돌려받을 것이 없다 */
+    List<Map<String, Object>> findRefundable(@Param("supplierId") long supplierId);
+
+    Long findRefundBasisId(@Param("supplierId") long supplierId, @Param("currencyCd") String currencyCd);
+
+    Long findLedgerIdOfKey(@Param("key") String key);
+
+    Long findReversalId(@Param("ledgerId") long ledgerId);
+
+    String findBankEvidence(@Param("ledgerId") long ledgerId);
+
+    int countCompanyAccount(@Param("code") String code);
 }

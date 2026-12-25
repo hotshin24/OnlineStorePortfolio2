@@ -362,11 +362,31 @@ public enum ErrorCode {
     VENDOR_RETURN_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 업체 반품 값이 틀림
     VENDOR_RETURN_STATE_CONFLICT(HttpStatus.CONFLICT),     // 지금 상태에서 할 수 없거나 남은 수량·금액을 넘음
     VENDOR_RETURN_SELF_APPROVAL(HttpStatus.CONFLICT),      // 작성한 사람은 승인할 수 없음 (WC-411 A)
+    SUPPLIER_BANK_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND), // 협력사 지급 계좌가 없음 (4차, WC-428 C)
+    SUPPLIER_BANK_ACCOUNT_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 계좌 값이 틀림. 정해 둔 시연용 번호가 아님
+    SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT(HttpStatus.CONFLICT), // 지금 계좌 상태에서 할 수 없음. 지급에 적힌 계좌가 승인 상태가 아님
+    SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL(HttpStatus.CONFLICT), // 등록, 확인, 승인은 서로 다른 세 사람
+    SUPPLIER_BANK_ACCOUNT_NUMBER_MISMATCH(HttpStatus.CONFLICT), // 불러 준 번호가 등록한 번호와 다름. triesLeft에 남은 횟수
+    INSPECTION_DECISION_CONFLICT(HttpStatus.CONFLICT),     // 검수 대금 판단: 남은 수량을 넘거나, 이미 담긴 지급의 근거를 없앰 (WC-440 A)
+    PAYABLE_EVIDENCE_TAMPERED(HttpStatus.CONFLICT),        // 보관한 은행 증빙이 받을 때의 지문과 다름. 열지 않는다 (WC-452 A)
     SUPPLIER_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),      // 협력사 지급 건이 없음 (4차 대금)
     SUPPLIER_PAYMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),// 지급 값이 틀림
     SUPPLIER_PAYMENT_STATE_CONFLICT(HttpStatus.CONFLICT),  // 지금 지급 상태에서 할 수 없음
     SUPPLIER_PAYMENT_SELF_APPROVAL(HttpStatus.CONFLICT),   // 지급을 요청한 사람은 승인, 송금, 완료 확인을 할 수 없음 (WC-436 A)
     SUPPLIER_PAYMENT_AMOUNT_CHANGED(HttpStatus.CONFLICT),  // 화면에서 본 공급가액과 다름. supplyAmt에 지금 값
+    EXCHANGE_RATE_NOT_FOUND(HttpStatus.NOT_FOUND),         // 환율 행이 없음 (4차 해외 조달)
+    EXCHANGE_RATE_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 환율 값이 틀림
+    EXCHANGE_RATE_STATE_CONFLICT(HttpStatus.CONFLICT),     // 기간이 겹치거나, 이미 정정·확인했거나, 넣은 사람이 확인하려 함
+    EXCHANGE_RATE_NOT_READY(HttpStatus.CONFLICT),          // 그날 쓸 확인된 환율이 없음
+    CARGO_SHIPMENT_NOT_FOUND(HttpStatus.NOT_FOUND),        // 선적이 없음 (4차 해외 조달)
+    CARGO_SHIPMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 선적·통관 입력이 틀림
+    CARGO_SHIPMENT_STATE_CONFLICT(HttpStatus.CONFLICT),    // 지금 할 수 없음 (통관을 끝냄, 같은 B/L, 확정 전 발주)
+    CARGO_SHIPMENT_QTY_EXCEEDED(HttpStatus.CONFLICT),      // 입고 예정보다 많이 실음
+    CARGO_CUSTOMS_MISMATCH(HttpStatus.CONFLICT),           // 상품별 관세 합계가 신고필증과 다름 (응답에 차이)
+    LANDED_COST_CHARGE_NOT_FOUND(HttpStatus.NOT_FOUND),    // 부대비 청구가 없음
+    LANDED_COST_CHARGE_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 부대비 청구 입력이 틀림
+    LANDED_COST_CHARGE_STATE_CONFLICT(HttpStatus.CONFLICT), // 이미 나눴거나 취소한 청구
+    LANDED_COST_CHARGE_DUPLICATE(HttpStatus.CONFLICT),     // 같은 업체·종류·증빙을 두 번 넣음
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

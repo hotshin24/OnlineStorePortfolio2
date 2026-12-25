@@ -63,4 +63,12 @@ public interface VendorReturnMapper {
 
     /** 승인됐고 아직 내보내지 않은 반품. warehouseIds는 담당 창고, 전체면 null */
     List<Map<String, Object>> findCarryOutWaiting(@Param("warehouseIds") java.util.Collection<Long> warehouseIds);
+
+    long findDeliveryReceiptId(@Param("returnId") long returnId);
+
+    /** 그 납품의 입고 예정을 공유로 */
+    Long sharePlanOfDelivery(@Param("deliveryReceiptId") long deliveryReceiptId);
+
+    /** 화면에 보일 그날의 매매기준율(1단위당 원). 쉬는 날이면 그 전의 가장 가까운 고시. 없으면 null */
+    java.math.BigDecimal findBaseRate(@Param("currencyCd") String currencyCd, @Param("from") java.time.LocalDate from, @Param("to") java.time.LocalDate to);
 }

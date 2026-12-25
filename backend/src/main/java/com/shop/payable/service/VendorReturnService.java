@@ -6,6 +6,7 @@ import com.shop.common.persistence.NamedLock;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.CamelRows;
 import com.shop.common.web.ErrorCode;
+import com.shop.importing.service.ExchangeRateService;
 import com.shop.inventory.service.ProductionInboundService;
 import com.shop.inventory.service.ProductionInboundService.NewPlan;
 import com.shop.payable.domain.DisposalWorkLineRow;
@@ -97,15 +98,15 @@ public class VendorReturnService {
         VendorReturnRow v = new VendorReturnRow();
         v.subcontractActAppliedYn = (String) b.get("SUBCONTRACT_ACT_APPLIED_YN");
         if ("Y".equals(v.subcontractActAppliedYn) && f.faultCd().startsWith("COMPANY_")) throw invalid("우리가 준 원재료 탓이면 하도급 발주에서는 돌려보내거나 깎을 수 없습니다 (하도급법 10조 2항).");
-        if (!"KRW".equals(b.get("CURRENCY_CD"))) throw invalid("지금은 원화 발주만 깎을 수 있습니다.");
+        String currency = (String) b.get("CURRENCY_CD");
         boolean goods = !"DEDUCT_ONLY".equals(f.vendorReturnTypeCd()), replace = "RETURN_REPLACE".equals(f.vendorReturnTypeCd());
         int qty = f.returnQty() == null ? 0 : f.returnQty();
         long left = num(b, "FAILED_QTY") - num(b, "RETURNED_QTY");
         if (goods ? qty < 1 : qty != 0) throw invalid(goods ? "돌려보낼 수량은 1 이상입니다." : "반품 없이 차감이면 수량은 0입니다.");
         if (num(b, "FAILED_QTY") < 1) throw conflict("불합격으로 알린 물건이 없는 납품입니다. 입고 화면에서 검사 결과를 협력사에 먼저 알려 주세요.", null);
         if (qty > left) throw new BusinessException(ErrorCode.VENDOR_RETURN_STATE_CONFLICT, "돌려보낼 수 있는 수량은 " + left + "장입니다.", Map.of("returnableQty", left));
-        BigDecimal amt = won(f.deductionAmt()), max = dec(b, "PURCHASED_AMT").subtract(dec(b, "DEDUCTED_AMT"));
-        if (replace ? amt.signum() != 0 : amt.signum() <= 0) throw invalid(replace ? "다시 받는 건은 대금을 깎지 않습니다." : "깎을 금액은 1원 이상입니다.");
+        BigDecimal amt = money(f.deductionAmt(), currency), max = dec(b, "PURCHASED_AMT").subtract(dec(b, "DEDUCTED_AMT"));
+        if (replace ? amt.signum() != 0 : amt.signum() <= 0) throw invalid(replace ? "다시 받는 건은 대금을 깎지 않습니다." : "깎을 금액은 0보다 커야 합니다.");
         if (replace != (f.replacementDueDt() != null)) throw invalid(replace ? "다시 받을 날을 적으세요." : "다시 받을 날은 대체 납품에만 적습니다.");
         if (replace && f.replacementDueDt().isBefore(now.toLocalDate())) throw invalid("다시 받을 날은 오늘 이후여야 합니다.");
         if (amt.compareTo(max) > 0) throw new BusinessException(ErrorCode.VENDOR_RETURN_STATE_CONFLICT, "이 납품의 남은 대금보다 많이 깎을 수 없습니다.", Map.of("deductibleAmt", max));
@@ -118,7 +119,7 @@ public class VendorReturnService {
         v.faultCd = f.faultCd();
         v.returnReasonCn = text(f.returnReasonCn(), "사유", 334);
         v.returnQty = qty;
-        v.currencyCd = "KRW";
+        v.currencyCd = currency;
         v.deductionAmt = amt;
         v.processedByAdminUserId = adminUserId;
         v.rowVer = 0L;
@@ -140,7 +141,7 @@ public class VendorReturnService {
 
     /** 하도급 발주면 협력사에 이미 준 감액 서면이 있어야 승인된다. 반품 없이 차감은 승인하면 바로 깎이고 끝난다 */
     public void approve(long adminUserId, String no, long rowVer, Notice notice) {
-        VendorReturnRow v = lock(no, rowVer, "DRAFT");
+        VendorReturnRow v = lockForLedger(no, rowVer, "DRAFT");
         if (v.processedByAdminUserId == adminUserId) throw new BusinessException(ErrorCode.VENDOR_RETURN_SELF_APPROVAL, "작성한 사람은 승인할 수 없습니다.");
         if (v.supplierAgreedAt == null) throw conflict("협력사와 합의한 일시를 먼저 적으세요.", v.vendorReturnStatusCd);
         boolean subcontract = "Y".equals(v.subcontractActAppliedYn), goods = !"DEDUCT_ONLY".equals(v.vendorReturnTypeCd), cut = v.deductionAmt.signum() > 0;
@@ -152,7 +153,8 @@ public class VendorReturnService {
         v.approvedAt = now;
         move(v, "APPROVED", proof, now);
         if (goods) return;
-        ledger.deduct(v, planOf(v), 1, v.deductionAmt, now);
+        Map<String, Object> b = mapper.findBasis(v.deliveryReceiptId);
+        ledger.deduct(v, num(b, "INBOUND_PLAN_ID"), 1, v.deductionAmt, (BigDecimal) b.get("PURCHASE_RATE_VAL"), now);
         move(v, "COMPLETED", null, now);
     }
 
@@ -173,7 +175,7 @@ public class VendorReturnService {
         LocalDateTime now = now();
         String prefix = "DP" + now.format(DateTimeFormatter.ofPattern("yyMMdd")) + "-";
         names.lock(List.of("disposal-no:" + prefix));
-        VendorReturnRow v = lock(no, rowVer, "APPROVED");
+        VendorReturnRow v = lockForLedger(no, rowVer, "APPROVED");
         if ("DEDUCT_ONLY".equals(v.vendorReturnTypeCd)) throw conflict("내보낼 물건이 없는 건입니다.", v.vendorReturnStatusCd);
         Map<String, Object> b = mapper.findBasis(v.deliveryReceiptId);
         long warehouse = num(b, "WAREHOUSE_ID");
@@ -215,7 +217,7 @@ public class VendorReturnService {
             r.stockLedgerKeyVal = v.stockLedgerKeyVal;
             rows.insertDisposalWorkLine(r);
         }
-        if (v.deductionAmt.signum() > 0) ledger.deduct(v, num(b, "INBOUND_PLAN_ID"), 1, v.deductionAmt, now);
+        if (v.deductionAmt.signum() > 0) ledger.deduct(v, num(b, "INBOUND_PLAN_ID"), 1, v.deductionAmt, (BigDecimal) b.get("PURCHASE_RATE_VAL"), now);
         move(v, "CARRIED_OUT", null, now);
         return w.disposalNo;
     }
@@ -239,13 +241,13 @@ public class VendorReturnService {
      * 하도급 발주의 금액이 늘면 새 감액 서면이 필요하다. 처음 서면은 처음 차감 행에 남는다. 줄면 처음 서면을 그대로 쓴다
      */
     public void settle(long adminUserId, String no, long rowVer, BigDecimal finalAmt, Notice notice) {
-        Map<String, Object> b = lockBasis(rows.lockVendorReturns(List.of(id(no))).getFirst().deliveryReceiptId);
-        VendorReturnRow v = lock(no, rowVer, "CARRIED_OUT");
+        Map<String, Object> b = lockBasis(mapper.findDeliveryReceiptId(id(no)));
+        VendorReturnRow v = lockForLedger(no, rowVer, "CARRIED_OUT");
         if (v.supplierReceivedQty == null) throw conflict("협력사가 받은 수량을 먼저 적으세요.", v.vendorReturnStatusCd);
         if (v.processedByAdminUserId == adminUserId) throw new BusinessException(ErrorCode.VENDOR_RETURN_SELF_APPROVAL, "작성한 사람은 수량 차이를 승인할 수 없습니다.");
         LocalDateTime now = now();
-        BigDecimal amt = finalAmt == null ? v.deductionAmt : won(finalAmt), max = dec(b, "PURCHASED_AMT").subtract(dec(b, "DEDUCTED_AMT")).add(v.deductionAmt);
-        if (amt.signum() < 0) throw invalid("최종 금액은 0원 이상입니다.");
+        BigDecimal amt = finalAmt == null ? v.deductionAmt : money(finalAmt, v.currencyCd), max = dec(b, "PURCHASED_AMT").subtract(dec(b, "DEDUCTED_AMT")).add(v.deductionAmt);
+        if (amt.signum() < 0) throw invalid("최종 금액은 0 이상입니다.");
         if ("RETURN_REPLACE".equals(v.vendorReturnTypeCd) && amt.signum() != 0) throw invalid("다시 받는 건은 대금을 깎지 않습니다.");
         if (amt.compareTo(max) > 0) throw new BusinessException(ErrorCode.VENDOR_RETURN_STATE_CONFLICT, "이 납품의 남은 대금보다 많이 깎을 수 없습니다.", Map.of("deductibleAmt", max));
         boolean more = amt.compareTo(v.deductionAmt) > 0;
@@ -256,7 +258,7 @@ public class VendorReturnService {
         if (amt.compareTo(v.deductionAmt) != 0) {
             v.agreedDeductionAmt = amt;
             ledger.reverse(rows.lockPurchaseLedgers(List.of(mapper.findLedgerIdOfKey(PurchaseLedgerService.deductKey(v.vendorReturnId, 1)))).getFirst(), now);
-            if (amt.signum() > 0) ledger.deduct(v, num(b, "INBOUND_PLAN_ID"), 2, amt, now);
+            if (amt.signum() > 0) ledger.deduct(v, num(b, "INBOUND_PLAN_ID"), 2, amt, (BigDecimal) b.get("PURCHASE_RATE_VAL"), now);
         }
         move(v, "COMPLETED", why, now);
     }
@@ -291,6 +293,10 @@ public class VendorReturnService {
     public Map<String, Object> detail(String no, long adminUserId, boolean write, boolean approve, boolean notice) {
         long id = id(no);
         Map<String, Object> r = mapper.findOne(id), m = new LinkedHashMap<>(CamelRows.one(r));
+        if (!"KRW".equals(r.get("CURRENCY_CD"))) {   // 산 날, 합의한 날의 환율. 보낸 날은 지급 화면에 있다 (WC-451 조건부 A)
+            m.put("purchaseRateVal", mapper.findBasis(num(r, "DELIVERY_RECEIPT_ID")).get("PURCHASE_RATE_VAL"));
+            m.put("agreedRateVal", r.get("SUPPLIER_AGREED_AT") instanceof LocalDateTime at ? mapper.findBaseRate((String) r.get("CURRENCY_CD"), at.toLocalDate().minusDays(10), at.toLocalDate()) : null);
+        }
         m.put("disposal", CamelRows.all(mapper.findDisposal(id)));
         List<Map<String, Object>> ledgers = mapper.findLedgers(id).stream().map(l -> (Map<String, Object>) new LinkedHashMap<>(CamelRows.one(l))).toList();
         if (!notice) {
@@ -331,6 +337,14 @@ public class VendorReturnService {
         return mapper.findBasis(deliveryReceiptId);
     }
 
+    /** 재고나 매입 원장을 바꾸는 처리. 협력사 → 발주 → 반품 → 입고 예정을 먼저 잡고 그 뒤에 재고와 원장으로 간다. 입고 검수와 정정도 입고 예정 다음에 재고와 원장이다 */
+    private VendorReturnRow lockForLedger(String no, long rowVer, String... allowed) {
+        lockBasis(mapper.findDeliveryReceiptId(id(no)));
+        VendorReturnRow v = lock(no, rowVer, allowed);
+        mapper.sharePlanOfDelivery(v.deliveryReceiptId);
+        return v;
+    }
+
     private VendorReturnRow lock(String no, long rowVer, String... allowed) {
         VendorReturnRow v = rows.lockVendorReturns(List.of(id(no))).getFirst();
         if (!List.of(allowed).contains(v.vendorReturnStatusCd)) throw conflict("지금 상태에서는 할 수 없습니다. 다시 열어 확인해 주세요.", v.vendorReturnStatusCd);
@@ -362,7 +376,6 @@ public class VendorReturnService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> carryOutWaiting(Collection<Long> warehouseIds) { return CamelRows.all(mapper.findCarryOutWaiting(warehouseIds)); }
 
-    private long planOf(VendorReturnRow v) { return num(mapper.findBasis(v.deliveryReceiptId), "INBOUND_PLAN_ID"); }
 
     /** 감액 서면을 붙인다. 파일은 늘 새 경로라 앞 서면을 덮지 않고, 앞뒤 값과 파일 지문을 변경 로그에 남긴다. 돌려주는 지문은 상태 이력에도 적는다 */
     private String attach(VendorReturnRow v, Notice n, LocalDateTime now) {
@@ -402,9 +415,11 @@ public class VendorReturnService {
         return String.format("%04d", n);
     }
 
-    private static BigDecimal won(BigDecimal v) {
-        if (v == null || v.stripTrailingZeros().scale() > 0 || v.precision() - v.scale() > 14) throw invalid("금액은 원 단위 숫자입니다.");
-        return v.setScale(0);
+    /** 거래 통화의 소수 자리까지만 */
+    private static BigDecimal money(BigDecimal v, String currency) {
+        int digits = ExchangeRateService.digits(currency);
+        if (v == null || v.stripTrailingZeros().scale() > digits || v.precision() - v.scale() > 14) throw invalid("금액은 " + (digits == 0 ? "소수 없는" : "소수 " + digits + "자리까지의") + " 숫자입니다.");
+        return v.setScale(digits);
     }
 
     private static String text(String v, String what, int max) {
