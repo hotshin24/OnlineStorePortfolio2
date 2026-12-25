@@ -2,7 +2,7 @@
 .kpis > ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp20);
+  gap: var(--sp15);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -26,7 +26,7 @@
 
 .top {
   position: relative;
-  padding: var(--sp20) var(--sp25);
+  padding: var(--sp15) var(--sp20);
   overflow: hidden;
   color: var(--c-on-hero);
   background: linear-gradient(120deg, var(--ink), color-mix(in srgb, var(--ink) 72%, var(--c-hero-from)));
@@ -83,8 +83,8 @@
 .chart {
   display: grid;
   flex: 1;
-  align-content: center;
-  padding: var(--sp15) var(--sp20) var(--sp20);
+  align-content: start;
+  padding: var(--sp15) var(--sp20) var(--sp15);
 }
 
 .chart > svg {
@@ -321,9 +321,10 @@
   display: grid;
   flex: 1;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--sp15) var(--sp20);
-  align-content: center;
+  gap: var(--sp25) var(--sp20);
+  align-content: start;
   align-items: center;
+  padding-top: var(--sp20);
   margin: 0;
   font-size: var(--fs17);
 }
@@ -375,6 +376,11 @@
 /* 카드의 수가 회차마다 다르다. 남는 자리 없이 줄을 채운다 */
 @media (min-width: 1200px) {
   .kpis > ul {
-    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  }
+
+  /* 대안을 펼치면 그래프가 넓은 자리를, 지표는 오른쪽에 위아래로 */
+  .kpis > ul:has([data-open]) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

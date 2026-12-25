@@ -36,7 +36,7 @@ export function Compare({ m, unit, start }: { m: Metrics; unit: string; /** 이 
   if (!m.discount) return null;
   const v = mid !== null ? second.data : first.data, error = first.error ?? second.error;
   return (
-    <li className={styles.item} style={{ order: start ? -1 : 2 }}><section className={styles.box} aria-labelledby="compare-h">
+    <li className={styles.item} style={{ order: open ? -1 : 2 }} data-open={open || undefined}><section className={styles.box} aria-labelledby="compare-h">
       <div className={styles.head}>
         <h2 id="compare-h">{TEXT.compare} <span>할인율은 정가 대비</span></h2>
         {allowed && <button type="button" className={page.search} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? TEXT.compareClose : TEXT.compareOpen}</button>}
@@ -56,7 +56,7 @@ function Cards({ v, m, rate, limit, unit }: { v: Simulation; m: Metrics; rate: n
   if (list === null) return <p>정가를 볼 수 없어 정가 대비로 비교할 수 없습니다.</p>;
   if (!prices.length || prices.some((p) => p.currentAmt !== list)) return <p>지금 이미 할인 중인 상품이라 정가 대비로 비교할 수 없습니다.</p>;
   const pick = m.stock && optionOf(m.stock.what), all = v.scenarios.map((s) => { const l = s.sellOut ?? [], one = l.find((x) => optionOf(`${x.color} / ${x.size}`) === pick); return { rt: s.discountRt, amt: one ? one.amt : l.length && l.every((x) => x.amt !== null) ? l.reduce((a, x) => a + x.amt!, 0) : null, over: s.prices.some((p) => p.overLimit) }; });
-  return <>{all.every((x) => x.amt !== null) && <PlanMap l={all as Plan[]} limit={limit} rate={rate} />}<ul className={styles.cards}>{v.scenarios.map((s) => <Card key={s.discountRt} s={s} m={m} rate={rate} limit={limit} unit={unit} />)}</ul></>;
+  return <div className={styles.pair}>{all.every((x) => x.amt !== null) && <PlanMap l={all as Plan[]} limit={limit} rate={rate} />}<ul className={styles.cards}>{v.scenarios.map((s) => <Card key={s.discountRt} s={s} m={m} rate={rate} limit={limit} unit={unit} />)}</ul></div>;
 }
 
 type Plan = { rt: number; amt: number; over: boolean };

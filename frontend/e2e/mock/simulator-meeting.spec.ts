@@ -80,12 +80,13 @@ test("회의실: 도우미마다 성공·실패·권한 없음을 구분하고, 
   await expect(page.getByText("승인해도 되니"), "총괄이 쓴 질문은 보이지 않는다").toHaveCount(0);
   await expect(page.getByRole("listitem", { name: "매출 분석 에이전트" })).toContainText("권한 없음");
   await expect(page.getByRole("note").filter({ hasText: "확인하지 못한 부분" })).toContainText("매출 분석 에이전트 (권한 없음)");
+  await page.getByText("상세 보고서").click();
   await expect(page.getByRole("heading", { name: "MW26FWKN103 · 할인 요청이 있는데 재고가 적음" })).toBeVisible();
   await expect(page.getByRole("link", { name: "재고 상세" }).first()).toHaveAttribute("href", "/stocks?styleNo=MW26FWKN103");
   await expect(page.getByRole("link", { name: "할인 시뮬레이션" })).toHaveCount(0);   // 상품 통계 권한이 없음
   // 가격 결재 부분의 표지 (AI-표지 B)와 가짜 모델 표시
   const price = page.getByRole("listitem", { name: "가격 심사 에이전트" });
-  await price.getByText("분석 내용 및 근거").click();
+  await price.getByRole("button", { name: /분석 내용 및 근거$/ }).click();
   await expect(price.getByRole("article", { name: "AI 답" })).toContainText("시스템 검증 결과 및 AI 분석 참고 정보 · 가짜 모델 답 · 시험용");
   // 에이전트가 쓴 글은 접혀 있고, 펼치면 AI가 썼다고 적혀 있다 (STB-154)
   await expect(page.getByText("기한이 지난 주문 상품이 3건입니다.").first()).toBeHidden();
@@ -174,7 +175,7 @@ for (const [name, tables, want, not] of [
     await page.getByRole("button", { name: "아침 회의" }).click();
     await page.getByRole("button", { name: "회의 시작" }).click();
     const card = page.getByRole("listitem", { name: "시스템 검증 에이전트" });
-    await expect(card).toContainText(want);
+    for (const x of want.split(" · ")) await expect(card).toContainText(x);
     expect(await card.innerText()).not.toContain(not);
   });
 
@@ -201,7 +202,7 @@ for (const [name, missingParts] of [["서버가 빠진 부분에 적음", ["매�
     await expect(page.getByText(/순조롭게|37장/)).toHaveCount(0);
     await expect(page.locator("[aria-labelledby=agents-h]")).toContainText("확인하지 못함 · 8.2초");
     await expect(page.getByRole("note").filter({ hasText: "확인하지 못한 부분" })).toContainText("매출 분석 에이전트 (조회한 자료 없음)");
-    await expect(page.getByText("에이전트별 답변 3개")).toBeVisible();
+    await expect(page.getByText("에이전트별 답변 3개")).toBeAttached();
     await expect(page.getByRole("listitem", { name: "가격 심사 에이전트" }), "읽은 에이전트는 그대로").toContainText(/분석 완료 · 8.2초.*DB 조회값/s);
     await noOverflow(page);
     await page.waitForTimeout(1200);
@@ -218,7 +219,7 @@ test("회의실: 0건을 조회한 에이전트는 실패가 아니고, 보고�
   await go();
   await expect(card).toContainText(/분석 완료.*DB 조회값/s);
   await expect(page.getByText(/확인하지 못함|알 수 없음/)).toHaveCount(0);
-  await expect(page.getByText("에이전트별 답변 4개")).toBeVisible();
+  await expect(page.getByText("에이전트별 답변 4개")).toBeAttached();
   await page.evaluate(() => sessionStorage.clear());
   await fakeAi(page, "admin", [{ status: "FAILED", failure: { code: "TIMEOUT", message: "시간이 초과되었습니다." }, children: all }]);
   await go();
@@ -251,7 +252,7 @@ for (const [name, path, items, media, title, unit, img] of [
     await page.getByRole("button", { name: "회의 시작" }).click();
     const card = page.getByRole("region", { name: title, exact: true });
     await expect(card.getByRole("status")).toContainText(`Black의 주문 가능 재고는 3${unit}입니다.`);
-    await expect(card).toContainText(`7${unit} 판매`);
+    await expect(page.getByRole("region", { name: "핵심 지표" })).toContainText(`7${unit} 판매`);
     await expect(card.locator("img")).toHaveCount(img);
     if (img) await expect(card.locator("img")).toHaveAttribute("src", "/media/black.png");
     await noOverflow(page);
@@ -284,7 +285,7 @@ for (const [name, reading, want, told] of READING)
       await expect(card).toContainText(`${want} · 8.2초`);
       await expect(page.locator("[aria-labelledby=agents-h]")).toContainText(`${want} · 8.2초`);
       await expect(page.getByText(good ? "4개 중 4개 완료" : `4개 중 3개 완료 · ${want} 1개`)).toBeVisible();
-      await expect(page.getByText(`에이전트별 답변 ${told ? 4 : 3}개`)).toBeVisible();
+      await expect(page.getByText(`에이전트별 답변 ${told ? 4 : 3}개`)).toBeAttached();
       if (good) await expect(note).toHaveCount(0); else await expect(note).toContainText(`매출 분석 에이전트 (${want}`);
       if (!told) await expect(page.getByText("그 기간의 판매를 정리했습니다.")).toHaveCount(0);
     };
@@ -312,8 +313,8 @@ test("회의실: 질문과 다른 기간, 매일 검증의 수는 서버가 준 
   await expect(page.getByRole("note").filter({ hasText: "조회 기간이 질문과 다릅니다" })).toContainText("최근 7일 (2026-12-19 ~ 2026-12-25)");
   await expect(page.getByRole("region", { name: "핵심 지표" }), "사실에 기간이 붙어도 순위를 읽는다").toContainText("12월 11일~24일 판매 금액 순위");
   const card = page.getByRole("listitem", { name: "시스템 검증 에이전트" });
-  await expect(card).toContainText("대상 검사 작업 11개 중 9개만 끝남 · 위반이 나온 검사 0개 · 확인하지 못한 검사 2개");
-  await expect(page.getByText("매일 검증 대상 검사 작업 11개 중 9개만 끝남")).toBeVisible();
+  for (const x of ["대상 검사 작업 11개 중 9개만 끝남", "위반이 나온 검사 0개", "확인하지 못한 검사 2개"]) await expect(card).toContainText(x);
+  await expect(page.getByText("매일 검증 대상 검사 작업 11개 중 9개만 끝남")).toBeAttached();
   await noOverflow(page);
 });
 
@@ -506,9 +507,10 @@ for (const [w, h] of [[1366, 768], [1920, 1080], [960, 540]] as const)
     await expect(page.getByRole("region", { name: "핵심 지표" })).toContainText("60");
     await noOverflow(page);
     await tabTo(card.getByRole("link", { name: "재고 상세" }));
-    await tabTo(page.locator("summary", { hasText: "분석 내용 및 근거" }).first());
+    const why = page.getByRole("button", { name: /분석 내용 및 근거$/ }).first();
+    await tabTo(why);
     await page.keyboard.press("Enter");
-    await expect(page.locator("details[open]").first()).toBeVisible();
+    await expect(why).toHaveAttribute("aria-expanded", "true");
     await noOverflow(page);
     await shot(page, `회의실_${w}`);
   });

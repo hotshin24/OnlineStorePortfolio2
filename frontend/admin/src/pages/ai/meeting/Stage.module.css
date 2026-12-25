@@ -197,7 +197,8 @@
 }
 
 .headLine h1 {
-  font-size: var(--fs28);
+  margin: 0;
+  font-size: var(--fs21);
 }
 
 .timer {
@@ -207,30 +208,9 @@
 }
 
 .timer b {
-  margin: 0 var(--sp15) 0 var(--sp10);
+  margin-left: var(--sp05);
   font-size: var(--fs32);
   font-variant-numeric: tabular-nums;
-  color: var(--c-text);
-}
-
-.steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp10);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs20);
-  color: var(--c-text-sub);
-}
-
-.steps li + li::before {
-  margin-right: var(--sp10);
-  content: "›";
-}
-
-.steps [aria-current] {
-  font-weight: 700;
   color: var(--c-text);
 }
 
@@ -244,8 +224,8 @@
 .rounds {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp25);
-  margin: 0 0 var(--sp25);
+  gap: var(--sp10);
+  margin: 0 0 var(--sp10);
   padding: 0;
   list-style: none;
 }
@@ -262,6 +242,17 @@
   word-break: keep-all;
 }
 
+.nowHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp25);
+  align-items: center;
+}
+
+.nowHead > .asked {
+  flex: 1 1 560px;
+}
+
 .asked .no {
   flex: none;
   padding: var(--sp05) var(--sp15);
@@ -273,13 +264,11 @@
 }
 
 .asked svg {
-  flex: none;
-  width: 48px;
-  height: 48px;
+  display: none;
 }
 
 .asked small {
-  font-size: var(--fs16);
+  font-size: var(--fs14);
   color: var(--c-text-sub);
 }
 
@@ -388,40 +377,35 @@
 }
 
 /* 사람의 물음에 답하는 한 줄 */
-.answer {
-  margin: 0;
-  padding: var(--sp15) var(--sp20);
-  font-size: var(--fs24);
+.insight .reply {
+  margin-top: var(--sp10);
+  font-size: var(--fs17);
   font-weight: 700;
-  word-break: keep-all;
-  background: var(--c-surface);
-  border-left: 6px solid var(--c-hero-from);
 }
 
 /* 회의실 전체: 누가 말하는 차례인지 바탕의 색으로도 보인다 */
 .room {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp20);
-  margin: calc(-1 * var(--sp15));
-  padding: var(--sp15);
+  gap: var(--sp10);
+  margin: calc(-1 * var(--sp25)) calc(-1 * var(--sp15)) calc(-1 * var(--sp15));
+  padding: var(--sp10) var(--sp15) var(--sp15);
   border-radius: var(--radius-card);
-  transition: background 0.35s;
 }
 
-.room[data-voice="listening"] {
-  background: var(--c-listen-bg);
-}
-
-.room[data-voice="reading"] {
-  background: var(--c-talk-bg);
+/* 시작 화면은 빈 아래쪽을 남기지 않고 묻는 칸을 맨 아래에 둔다 */
+@media (min-width: 1200px) {
+  .room[data-start] {
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    min-height: calc(100vh - 150px);
+  }
 }
 
 /* 묻는 칸: 말과 글을 한 자리에서. 넓은 화면에서는 늘 아래에 붙어 있다 */
 .askBox {
   position: relative;
   z-index: 5;
-  padding: var(--sp15) var(--sp25);
+  padding: var(--sp10) var(--sp20);
   background: var(--c-surface);
   border-radius: var(--radius-card);
   box-shadow: 0 0 0 2px var(--c-talk), 0 -6px 30px rgb(15 28 63 / 14%);
@@ -430,12 +414,14 @@
 .askBox form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp10);
+  gap: var(--sp05);
 }
 
 .askBox textarea {
-  height: 46px;
-  min-height: 46px;
+  height: 42px;
+  min-height: 42px;
+  padding: 7px var(--sp10);
+  resize: none;
   font-size: var(--fs18);
   border-radius: var(--radius-small);
 }
@@ -471,11 +457,11 @@
   place-content: center;
   justify-items: center;
   gap: 2px;
-  width: 112px;
-  height: 112px;
+  width: 96px;
+  height: 96px;
   padding: 0;
   font: inherit;
-  font-size: var(--fs14);
+  font-size: var(--fs13);
   font-weight: 700;
   line-height: 1.2;
   color: var(--c-on-hero);
@@ -486,8 +472,8 @@
 }
 
 .mic svg {
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
 }
 
 .mic:disabled {
@@ -531,10 +517,14 @@
   }
 }
 
+.room button:not(.mic) {
+  border-radius: var(--radius-small);
+}
+
 .talk {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp10);
+  gap: var(--sp05);
   min-width: 0;
 }
 
@@ -542,7 +532,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp10);
-  align-items: end;
+  align-items: center;
+}
+
+/* 이름은 읽어 주는 프로그램에만: 자리표시 글이 같은 말을 한다 */
+.sendRow > label > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .sendRow > label {
