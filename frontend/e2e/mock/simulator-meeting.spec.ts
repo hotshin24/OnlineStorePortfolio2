@@ -183,7 +183,7 @@ test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실�
   const [run, ...children] = [node("R1", "OPERATIONS_MEETING", 0, 0, 13), ...FOUR.map(([cd], i) => node(`R1-${i}`, cd, i + 1, 2, 7 + i))];
   // 처음에는 도는 중인 기록을 주고 연결을 끊는다. 다시 물어 끝난 기록을 받아야 한다 (13번이 찾음)
   let asked = 0;
-  await page.route("**/api/admin/ops/ai/runs/*", (r) => ++asked === 1 ? json(r, { value: { run: { ...run, endedAt: null, status: "RUNNING" }, children, total: used }, readAt: "2026-12-25T10:00:12", stale: false }) : asked <= 5 ? r.abort() : json(r, { value: { run, children, total: { ...used, modelCallCnt: 6 } }, readAt: "2026-12-25T10:00:20", stale: false }));
+  await page.route("**/api/admin/ops/ai/runs/*", (r) => ++asked === 1 ? json(r, { value: { run: { ...run, endedAt: null, durationMs: null, status: "RUNNING" }, children, total: used }, readAt: "2026-12-25T10:00:12", stale: false }) : asked <= 5 ? r.abort() : json(r, { value: { run, children, total: { ...used, modelCallCnt: 6 } }, readAt: "2026-12-25T10:00:20", stale: false }));
   await fakeAi(page, "admin", [{ ...ok(cross("MW26FWSB103", "60", 1, "Black / M 3장", "2026-12-18 ~ 2026-12-24"), { children: FOUR.map(([cd, nm]) => part(cd, nm, "SUCCEEDED", done("", "조회했습니다."))) }), status: "SUCCEEDED" }]);
   await page.goto(`${ADMIN}/ai/meeting`);
   await page.getByRole("button", { name: "아침 회의" }).click();
@@ -191,11 +191,11 @@ test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실�
   await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
   const ops = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
   await expect(ops).toContainText("실행 R1");
+  await expect(ops).toContainText("운영 총괄 에이전트 · 13.0초", { timeout: 30_000 });
   await expect(ops).toContainText("모델 호출");
   for (const [, nm] of FOUR) await expect(ops).not.toContainText(`자식 1 · ${nm}`);
   await expect(ops).toContainText("가격 심사 에이전트 ·");
   await expect(ops).toContainText("AI 모델 1번째 호출");
-  await expect(ops).toContainText("운영 총괄 에이전트 · 13.0초", { timeout: 30_000 });
   await expect(ops.getByRole("link", { name: "관제센터에서 열기" })).toHaveAttribute("href", "/ops-center/ai/R1");
   await expect(page).toHaveURL(/\/ai\/meeting$/);
   await expect(page.getByRole("region", { name: "MW26FWSB103" })).toBeVisible();
