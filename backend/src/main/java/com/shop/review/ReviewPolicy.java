@@ -118,13 +118,13 @@ public class ReviewPolicy {
         return (long) photoMaxBytes() * photoMax() + 1024 * 1024;
     }
 
-    /** unit: 날·달·크기처럼 바뀌면 뜻이 달라지는 것만 확인한다. 개수는 null */
     /** 도움돼요 조작 방지를 쓰는가 (PM-435 A). 값이 없거나 Y가 아니면 거르지 않는다 */
     public boolean helpfulGuard() {
         CodeRows.Value v = cache.find(GROUP, "REVIEW_HELPFUL_GUARD_YN");
         return v != null && "Y".equals(v.attr1Val);
     }
 
+    /** unit: 날·달·크기처럼 바뀌면 뜻이 달라지는 것만 확인한다. 개수는 null */
     public int number(String code, String unit) {
         CodeRows.Value v = cache.find(GROUP, code);
         if (v == null || v.attr1Val == null || unit != null && !unit.equals(v.attr2Val) || !"INTEGER".equals(v.attr3Val)
