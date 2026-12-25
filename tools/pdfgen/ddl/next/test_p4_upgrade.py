@@ -159,6 +159,43 @@ GOOD += [('석 달 전에 바뀐 연락처로 계좌를 확인', CHG % '2026-09-
 CL = lambda s: X('SCM_CARGO_LOSS_CLAIM', s, 'CARGO_LOSS_CLAIM_ID = 1')
 BREAK += [('원장에는 84만 원인데 청구에는 90만 원을 받았다고 적음 (L-6)', CL('RECEIVED_KRW_AMT = 900000'), 'CARGO_CLAIM_RECEIVED'), ('잃은 상품의 합이 청구액보다 1달러 적음', CL("LOSS_ITEM_JSON = JSON_SET(LOSS_ITEM_JSON, '$[0].claimForeignAmt', 1239)"), 'CARGO_CLAIM_ITEMS'),
  ('다른 선적의 상품을 잃었다고 적음', CL("LOSS_ITEM_JSON = JSON_SET(LOSS_ITEM_JSON, '$[0].cargoShipmentItemId', 999)"), 'CARGO_CLAIM_ITEMS'), ('보험금을 포워더에게 청구', CL('COUNTERPARTY_VENDOR_ID = 93'), 'CARGO_CLAIM_COUNTERPARTY')]
+def CP(t, pk, src, **k):
+    # 행 하나를 베껴 칸 몇 개만 바꿔 넣는다
+    body = next(b for f in VN.vfiles() for b in re.findall(r'CREATE TABLE ' + t + r' \((.*?)\n\)', open(f, encoding='utf8').read(), re.S))
+    cs = [c for c, r in re.findall(r'^  ([A-Z][A-Z0-9_]+) (.*)$', body, re.M) if c not in ('CONSTRAINT', 'PRIMARY', 'UNIQUE', 'KEY', pk) and ' GENERATED ' not in r]
+    return f"INSERT INTO {t} ({', '.join(cs)}) SELECT {', '.join(str(k.get(c, c)) for c in cs)} FROM {t} WHERE {pk} = {src};"
+
+
+# 23번이 넣어 보고 걸리지 않는다고 알린 것 (docs/db/2-4차검증/20_정산_매일확인_빈곳.md)
+RL, MR, AL, RN = [ST + x for x in ('REVENUE_LEDGER', 'MONTHLY_REVENUE', 'ADJUSTMENT_LEDGER', 'RECONCILIATION_RUN')]
+R1, R3, IC1 = 'REVENUE_LEDGER_ID = 1', 'REVENUE_LEDGER_ID = 3', 'ITEM_MONTHLY_COST_ID = 1'
+FIX = lambda amt, key="'CORRECT:1'", org=1: CP(AL, 'ADJUSTMENT_LEDGER_ID', 1, LEDGER_KEY_VAL=key, ADJUSTMENT_AMT=amt, CORRECTION_YN="'Y'", ORIGINAL_ADJUSTMENT_LEDGER_ID=org)
+BREAK += [('같은 PG 지급을 입금 두 줄과 맞춤', CP(ST + 'BANK_TRANSACTION', 'BANK_TRANSACTION_ID', 1, BANK_TRANSACTION_NO="'T-1'"), 'SETTLE_BANK_PAYOUT_TWICE'),
+ ('조정 30만 원을 20만 원만 되돌림', FIX(-200000), 'SETTLE_ADJUST_REVERSAL'), ('되돌림이 같은 부호라 두 배가 됨', FIX(300000), 'SETTLE_ADJUST_REVERSAL'),
+ ('되돌린 것을 다시 되돌림', FIX(-300000) + ' SET @c = LAST_INSERT_ID(); ' + FIX(300000, "'CORRECT:2'", '@c'), 'SETTLE_ADJUST_REVERSAL'),
+ ('손실 172만 원보다 많은 180만 원을 회수', CP(AL, 'ADJUSTMENT_LEDGER_ID', 3, LEDGER_KEY_VAL="'T:REC'", ADJUSTMENT_AMT=-1800000, SOURCE_TABLE_NM='NULL', SOURCE_ROW_ID='NULL'), 'SETTLE_LOSS_OVER_RECOVERY'),
+ ('반품 행의 수량이 더하기', X(RL, 'RECOGNIZED_QTY = 1', R3), 'SETTLE_LEDGER_SIGN'), ('인식 행의 수량이 빼기', X(RL, 'RECOGNIZED_QTY = -1', R1), 'SETTLE_LEDGER_SIGN'),
+ ('반품인데 매출이 늘어남', X(RL, 'GROSS_SALES_AMT = 109000, NET_REVENUE_AMT = 109000, VAT_AMT = 9909, SUPPLY_REVENUE_AMT = 99091', R3), 'SETTLE_LEDGER_SIGN'),
+ ('1벌을 반품했는데 2벌 값을 뺌', X(RL, 'GROSS_SALES_AMT = -218000, NET_REVENUE_AMT = -218000, SUPPLY_REVENUE_AMT = -208091', R3), 'SETTLE_RETURN_PAIR'),
+ ('다른 주문 상품의 매출에서 반품을 뺌', X(RL, 'ORIGINAL_REVENUE_LEDGER_ID = 1', R3), 'SETTLE_RETURN_PAIR'), ('원래 달이 원래 행의 달과 다름', X(RL, "ORIGINAL_RECOGNITION_YM = '202610'", R3), 'SETTLE_RETURN_PAIR'),
+ ('반품을 다시 반품', CP(RL, 'REVENUE_LEDGER_ID', 3, LEDGER_KEY_VAL="'RETURN:99'", ORIGINAL_REVENUE_LEDGER_ID=3), 'SETTLE_RETURN_PAIR'),
+ ('원가가 단가 × 수량과 다름', X(RL, 'COST_AMT = 90000', R1), 'SETTLE_LEDGER_COST'), ('매출 단가가 그 달 품목 원가와 다름', X(RL, 'UNIT_COST_AMT = 90000, COST_AMT = 90000', R1), 'SETTLE_LEDGER_COST'),
+ ('과세 상품인데 부가세 0원', X(RL, 'VAT_AMT = 0, SUPPLY_REVENUE_AMT = 334000', R1), 'SETTLE_LEDGER_VAT'), ('12월에 배송 완료했는데 11월 매출', X(RL, "OCCURRED_AT = '2026-12-02 13:40:00'", R1), 'SETTLE_LEDGER_MONTH'),
+ ('마감하지 않은 9월의 매출을 11월에 적음', X(RL, "OCCURRED_AT = '2026-09-12 13:40:00'", R1), 'SETTLE_LEDGER_MONTH'),
+ ('마감한 10월에 매출을 더 넣음', CP(RL, 'REVENUE_LEDGER_ID', 1, LEDGER_KEY_VAL="'RECOGNIZE:T'", RECOGNITION_YM="'202610'", ORIGINAL_RECOGNITION_YM="'202610'", OCCURRED_AT="'2026-10-12 10:00:00'"), 'SETTLE_CLOSED_MONTH_ADDED'),
+ ('총액과 할인을 1만 원씩 함께 부풀림', X(MR, 'GROSS_SALES_AMT = 369000, DISCOUNT_AMT = 30000', '1=1'), 'SETTLE_REVENUE_DETAIL'), ('월 매출의 반품액이 원장과 다름', X(MR, 'RETURN_REVENUE_AMT = -10000', '1=1'), 'SETTLE_REVENUE_DETAIL'),
+ ('운임이 배분 표와 다름', X(RL, 'FREIGHT_COST_AMT = 9148', R1), 'SETTLE_LEDGER_FREIGHT'), ('배송 중 운임의 잔액이 배분 표와 다름', X(ST + 'MONTHLY_BALANCE', 'EARNED_AMT = 9300, CLOSING_BALANCE_AMT = 3500, LEDGER_TOTAL_AMT = 3500', "BALANCE_TYPE_CD = 'UNRECOGNIZED_FREIGHT'"), 'SETTLE_FREIGHT_BALANCE'),
+ ('매출원가가 원장과 1만 원 다름', X(ST + 'ITEM_MONTHLY_COST', 'COST_OF_GOODS_SOLD_AMT = 108000, CLOSING_AMT = 3616000', IC1), 'SETTLE_ITEM_COST_LEDGER'), ('판 수량이 원장과 다름', X(ST + 'ITEM_MONTHLY_COST', 'SOLD_QTY = 2, OTHER_OUT_QTY = 1', IC1), 'SETTLE_ITEM_COST_LEDGER'),
+ ('평균 단가가 월초 + 입고와 다름', X(ST + 'ITEM_MONTHLY_COST', 'AVERAGE_UNIT_COST_AMT = 49000', IC1), 'SETTLE_ITEM_COST_LEDGER'),
+ ('전기 자료의 매출을 양쪽에 1만 원씩 부풀림', X(ST + 'JOURNAL_SUMMARY', 'JOURNAL_AMT = JOURNAL_AMT + 10000', 'JOURNAL_SUMMARY_ID IN (1, 2)'), 'SETTLE_JOURNAL_SOURCE'),
+ ('열린 차이가 있는데 0건으로 적고 마감', CLOSE11, 'SETTLE_CLOSE_OPEN_DIFF'),
+ ('10월을 다시 열어 둔 채 11월을 마감', X(ST + 'MONTHLY_CLOSING', "SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', CLOSED_AT = NULL, CLOSED_BY_ADMIN_USER_ID = NULL, OPEN_DIFFERENCE_CNT = NULL, HANDED_OVER_AT = NULL, HANDED_OVER_BY_ADMIN_USER_ID = NULL, CLOSE_CANCEL_CNT = 1, CLOSE_CANCEL_REASON_CN = '다시 봄'", 'SETTLEMENT_CLOSING_ID = 1') + ' ' + CLOSE11, 'SETTLE_CLOSE_ORDER'),
+ ('새 대사가 끝났는데 앞 대사를 대체하지 않음', CP(RN, 'SETTLEMENT_RUN_ID', 4, RUN_SN=2), 'SETTLE_RUN_SUPERSEDE'),
+ ('앞선 대사로 대체됨', CP(RN, 'SETTLEMENT_RUN_ID', 4, RUN_SN=2) + ' SET @r = LAST_INSERT_ID(); ' + X(RN, 'SUPERSEDED_BY_SETTLEMENT_RUN_ID = 4', 'SETTLEMENT_RUN_ID = @r'), 'SETTLE_RUN_SUPERSEDE'),
+ ('차이 건수가 실제 행과 다름', X(RN, 'DIFFERENCE_CNT = 1', 'SETTLEMENT_RUN_ID = 4'), 'SETTLE_RUN_DIFF_CNT'),
+ ('월 부가세가 10%가 아님', X(ST + 'MONTHLY_VAT', 'VAT_AMT = 53000, ISSUED_VAT_AMT = 95545', "VAT_EVIDENCE_TYPE_CD = 'CARD_SLIP'"), 'SETTLE_VAT_RATE'),
+ ('제휴 수수료가 매출 × 율과 다름', X(ST + 'AFFILIATE_PAYOUT', 'COMMISSION_AMT = 90000, PAYABLE_AMT = 90000, NET_PAYOUT_AMT = 97000', 'AFFILIATE_PAYOUT_ID = 4'), 'SETTLE_AFFILIATE_CALC'),
+ ('개인 제휴처인데 소득세를 떼지 않음', X(ST + 'AFFILIATE_PAYOUT', 'INCOME_TAX_AMT = 0, LOCAL_INCOME_TAX_AMT = 0, NET_PAYOUT_AMT = 30000', 'AFFILIATE_PAYOUT_ID = 3'), 'SETTLE_AFFILIATE_CALC')]
 GUARD = re.compile(r'FROM (\w+) WHERE (\w+) IS NOT NULL\) THEN SIGNAL')
 read = lambda f: open(f, encoding='utf-8').read()
 fail = []
