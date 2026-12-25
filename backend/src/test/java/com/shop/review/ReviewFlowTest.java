@@ -644,6 +644,23 @@ class ReviewFlowTest {
     }
 
     @Test
+    @DisplayName("적립: 쓴 적립을 못 거둔 것은 부족으로 알리고, 쓰지 못하고 기한이 지나 사라진 것은 부족이 아니다 (23번이 찾음)")
+    void rewardShortageWithoutExpired() {
+        Item used = buy(1), lapsed = buy(2);
+        writtenPolicy(500, null);
+        long spentReview = write(used), lapsedReview = write(lapsed);
+        inTx(() -> points.reserveUse(used.memberId, used.orderItemId, 300));
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE MEMBER_ID = ?", NOW.toLocalDate().minusDays(1), lapsed.memberId);
+        inTx(() -> points.expire(lapsed.memberId));
+        submits.delete(used.memberId, spentReview);
+        submits.delete(lapsed.memberId, lapsedReview);
+        List<Long> shorts = jdbc.queryForList("SELECT REVIEW_REWARD_ID FROM PRM_REVIEW_REWARD WHERE REVIEW_ID = ?", Long.class, spentReview);
+        long gone = jdbc.queryForObject("SELECT REVIEW_REWARD_ID FROM PRM_REVIEW_REWARD WHERE REVIEW_ID = ?", Long.class, lapsedReview);
+        assertThat(jobMapper.check("REWARD_SHORTAGE", NOW, NOW.minusYears(1), 3, 1000)).contains(String.valueOf(shorts.getFirst())).doesNotContain(String.valueOf(gone));
+        assertThat(points.balance(lapsed.memberId)).isZero();
+    }
+
+    @Test
     @DisplayName("예산 겹침: 같은 적립을 여덟 번 함께 적어도 한 번만 쓰고, 되돌리기 여덟 번도 한 번만 돌아온다. 적립과 되돌리기가 섞여도 교착이 없다")
     void rewardBudgetConcurrent() throws Exception {
         Item a = buy(1);
