@@ -32,6 +32,19 @@ public class DataChangeLog {
     /** DATA_CHANGE_TARGET 중 지금 쓰는 (테이블, 컬럼) → 기록 방식 (sys/data.py DCT_0001~, C-257 B) */
     static final Map<String, String> TARGETS = Map.ofEntries(
             Map.entry("MBR_MEMBER_DETAIL.NICKNAME_NM", "VALUE"),
+            // 배송 사고 12칸 (2차, SY-65 A·차수-16 A)
+            Map.entry("DLV_WAYBILL_ACCIDENT.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_DECIDED_AT", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_DECISION_CD", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_APPROVED_AMT", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.SUPPLEMENT_REQUESTED_AT", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_RECEIVED_AMT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_DECIDED_AT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_DECISION_CD", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_APPROVED_AMT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.SUPPLEMENT_REQUESTED_AT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_RECEIVED_AMT", "VALUE"),
             // 현재고 대표 로케이션 (재고 IC-357 C), 창고 7칸 (시스템 SY-69 A), 구현 IM-619 A
             Map.entry("INV_STOCK.WAREHOUSE_LOCATION_ID", "VALUE"),
             Map.entry("SCM_WAREHOUSE.USE_YN", "VALUE"),
@@ -116,6 +129,10 @@ public class DataChangeLog {
             Map.entry("PRD_COLOR.REFERENCE_CIELAB_B_VAL", "VALUE"),
             Map.entry("PRD_COLOR.COLOR_MEASUREMENT_CONDITION_CD", "VALUE"),
             Map.entry("PRD_COLOR.REFERENCE_SWATCH_IMAGE_URL", "VALUE"),
+            // 할인 정책 4칸, 적용 규칙 2칸 (프로모션 PM-37 A·PM-47 A, 시스템 SY-53 A)
+            Map.entry("PRM_DISCOUNT_POLICY.POLICY_END_AT", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY.USE_YN", "VALUE"),
+            Map.entry("PRM_DISCOUNT_POLICY.CUSTOMER_DISPLAY_NM", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY.NOTICE_DESC", "VALUE"),
+            Map.entry("PRM_DISCOUNT_POLICY_RULE.MAX_ISSUE_QTY", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY_RULE.BUDGET_AMT", "VALUE"),
             // 공통코드 (공통 CM-16 A·CM-20 A 추가 속성 5개, 시스템 SY-78 A 이름·설명·정렬·사용 여부 9개, 구현 IM-572 A)
             Map.entry("SYS_CODE.ATTR1_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR2_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR3_VAL", "VALUE"),
             Map.entry("SYS_CODE.ATTR4_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR5_VAL", "VALUE"),

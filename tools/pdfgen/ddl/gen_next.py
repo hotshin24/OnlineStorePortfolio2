@@ -274,7 +274,8 @@ def build(g, units, folder):
         for n, (c, cols, p, pc) in g.wfk.items():
             if n in fks or c not in here or p not in here: continue
             if c in g.p1 and p in g.p1: continue   # 1차끼리의 FK 차이는 아래에서 알린다
-            fk.append(f'ALTER TABLE {c} ADD CONSTRAINT {n} FOREIGN KEY ({cols}) REFERENCES {p} ({pc});\n')
+            od = next((x['on_delete'][n] for x in units if n in x.get('on_delete', {})), None)   # 기본은 막음(RESTRICT). 다르게 하는 것만 plan.py에 적는다
+            fk.append(f'ALTER TABLE {c} ADD CONSTRAINT {n} FOREIGN KEY ({cols}) REFERENCES {p} ({pc})' + (f' ON DELETE {od}' if od else '') + ';\n')
             if c not in new_here and p in new_here: pre.append((c, cols, p))   # 이미 있는 표의 칸이 이제 막 만드는 빈 표를 가리킨다
         head = (f"-- {u['file']}: {ph}차 테이블 {len(u.get('tables', []))}개" + (f", 앞 테이블 {len({x[0] for x in u.get('changes', [])})}개 고침" if u.get('changes') else '')
                 + f"\n-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.\n-- 근거: {u.get('basis', '')}\n\nSET NAMES utf8mb4;\n\n")

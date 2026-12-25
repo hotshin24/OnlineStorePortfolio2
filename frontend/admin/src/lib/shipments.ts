@@ -55,7 +55,7 @@ export function createShipment(shipmentRequestIds: number[]): Promise<{ shipment
   return adminCall(`/api/admin/shipments`, { method: "POST", body: JSON.stringify({ shipmentRequestIds }) });
 }
 
-export function issueWaybill(shipmentId: number, lines: { shipmentRequestItemId: number; qty: number }[], boxSizeCd: string): Promise<{ waybillId: number; trackingNo: string }> {
+export function issueWaybill(shipmentId: number, lines: { shipmentRequestItemId: number; qty: number; rowVer: number }[], boxSizeCd: string): Promise<{ waybillId: number; trackingNo: string }> {
   return adminCall(`/api/admin/shipments/${shipmentId}/waybills`, { method: "POST", body: JSON.stringify({ lines, boxSizeCd }) });
 }
 
@@ -89,7 +89,7 @@ export function confirmShortage(waybillId: number, lines: ShortageLine[], basisD
   return adminCall(`/api/admin/waybills/${waybillId}/shortage-confirmation`, { method: "POST", body: JSON.stringify({ lines, basisDesc }) });
 }
 
-export function requestMissingReship(waybillId: number, lines: { shipmentRequestItemId: number; qty: number }[]): Promise<{ shipmentRequestId: number; shipmentRequestStatusCd: string }> {
+export function requestMissingReship(waybillId: number, lines: { shipmentRequestItemId: number; qty: number; rowVer: number }[]): Promise<{ shipmentRequestId: number; shipmentRequestStatusCd: string }> {
   return adminCall(`/api/admin/waybills/${waybillId}/missing-reshipments`, { method: "POST", body: JSON.stringify({ lines }) });
 }
 

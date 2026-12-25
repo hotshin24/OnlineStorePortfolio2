@@ -308,6 +308,22 @@ public enum ErrorCode {
     LOGIN_METHOD_LAST(HttpStatus.CONFLICT),                // 마지막 로그인 수단은 해제할 수 없음 (구현 IM-925 A 반영 해석)
     LOGIN_METHOD_NOT_FOUND(HttpStatus.NOT_FOUND),          // 연결되지 않은 로그인 수단
     SOCIAL_REAUTH_REQUIRED(HttpStatus.FORBIDDEN),          // 소셜만 쓰는 회원의 탈퇴: 제공자로 다시 로그인 필요 (C-298 A)
+    // 할인 정책·쿠폰 (2차, 확정설계_마케팅전시.md, 구현 20번)
+    DISCOUNT_POLICY_NOT_FOUND(HttpStatus.NOT_FOUND),       // 없는 할인 정책
+    DISCOUNT_POLICY_INVALID(HttpStatus.BAD_REQUEST),       // 할인 정책 입력 오류
+    DISCOUNT_POLICY_STATE(HttpStatus.CONFLICT),            // 지금 상태에서 할 수 없는 일 (시작함, 결재 대기 중, 중지됨, 자기 결재)
+    DISCOUNT_APPROVAL_LIMIT_UNDECIDED(HttpStatus.CONFLICT),// 결재 기준값이 정해지지 않아 정책을 저장할 수 없음 (PM-171 A). 정책값 행이 없는 DB
+    COUPON_CODE_INVALID(HttpStatus.BAD_REQUEST),           // 없는 코드·멈춘 정책·결재 전·발급 기간 밖. 까닭을 나누지 않음
+    COUPON_CODE_TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS), // 코드를 여러 번 틀림
+    COUPON_NOT_ISSUABLE(HttpStatus.CONFLICT),              // 지금 줄 수 없는 쿠폰 정책
+    COUPON_LIMIT_REACHED(HttpStatus.CONFLICT),             // 1인 발급 한도만큼 받음 (PM-35 A)
+    COUPON_SOLD_OUT(HttpStatus.CONFLICT),                  // 총 발급 한도 소진 (PM-34 A) 또는 예산 소진
+    COUPON_MEMBER_NOT_ELIGIBLE(HttpStatus.CONFLICT),       // 회원 조건에 맞지 않음. 어떤 조건인지 알리지 않음 (PM-19 A)
+    BUDGET_EVENT_CONFLICT(HttpStatus.CONFLICT),            // 같은 예산 사건인데 금액이나 원천이 다름 (PM-163)
+    COUPON_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없는 회원 쿠폰 (관리자)
+    COUPON_NOT_REVOCABLE(HttpStatus.CONFLICT),             // 예약·사용·만료·회수된 쿠폰은 회수할 수 없음
+    COUPON_NOT_USABLE(HttpStatus.CONFLICT),                // 주문에 쓸 수 없는 쿠폰 (남의 것, 예약·사용·만료·회수됨)
+    COUPON_ISSUE_CONFLICT(HttpStatus.CONFLICT),            // 같은 발급 키인데 내용이 다름 (확정설계 9-1)
     AI_INPUT_INVALID(HttpStatus.BAD_REQUEST),              // AI 질문·요청 키·화면 값 오류
     AI_NOT_ALLOWED(HttpStatus.FORBIDDEN),                  // 쓸 수 있는 도구가 하나도 없는 AI 도우미
     AI_NOT_FOUND(HttpStatus.NOT_FOUND),                    // 없거나 남의 AI 실행·대화 (구분하지 않음)
@@ -315,6 +331,20 @@ public enum ErrorCode {
     AI_STATE_CHANGED(HttpStatus.CONFLICT),                 // 고른 단추, 대화 상태, 고른 상품이 이 대화의 마지막 답의 것이 아님 (까닭은 가르지 않음)
     AI_LIMITED(HttpStatus.TOO_MANY_REQUESTS),              // 동시 1건, 하루 횟수, 금액, 대기 수
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),        // 모델이 꺼짐, 사용 중인 설정이 없거나 코드와 다름, 업체 지출 한도
+    PICKUP_NOT_FOUND(HttpStatus.NOT_FOUND),                // 회수 요청·접수·운송장·요청 상품이 없음 (2차 배송)
+    PICKUP_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 회수 수량·박스 구성·일시·까닭이 틀림
+    PICKUP_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 회수 상태에서 할 수 없음
+    PICKUP_BOXES_REQUIRED(HttpStatus.CONFLICT),            // 택배사 답에 박스 구성이 없어 박스마다 담은 상품을 다시 받아야 함
+    PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 아직 열리지 않은 처리: 실패 뒤 재접수(DC-267, 정책값 대기)
+    PICKUP_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT),        // 회수할 수 없거나 확인되지 않은 지역 (DC-253 B)
+    ACCIDENT_NOT_FOUND(HttpStatus.NOT_FOUND),              // 배송 사고나 그 운송장이 없음 (2차 배송)
+    ACCIDENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 사고 입력값이 틀림
+    ACCIDENT_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없음. 문구에 까닭
+    ACCIDENT_CONFIRM_REQUIRED(HttpStatus.CONFLICT),        // 같은 박스에서 배상을 받은 적이 있어 확인이 필요함
+    COURIER_BASIS_NOT_FOUND(HttpStatus.NOT_FOUND),         // 운임표나 도서산간 기준이 없음 (2차 배송)
+    COURIER_BASIS_INVALID(HttpStatus.BAD_REQUEST),         // 운임표·도서산간 기준의 값이 틀림
+    COURIER_BASIS_CONFLICT(HttpStatus.CONFLICT),           // 기간이 겹치거나 이미 쓴 행이라 바꿀 수 없음
+    COURIER_BASIS_SELF_VERIFY(HttpStatus.CONFLICT),        // 값을 넣은 사람은 확인할 수 없음
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;
