@@ -153,7 +153,7 @@ class MigrationStopTest {
         return db;
     }
 
-    /** 표 모양, 프로시저, 자료가 다른 것의 이름. 시각 칸과 자동 번호의 다음 값은 견주지 않는다 */
+    /** 표 모양, 프로시저, 자료가 다른 것의 이름. 시각 칸, 자동 번호의 다음 값, 아무도 가리키지 않는 CODE_GROUP_COLUMN_ID(되돌아간 INSERT만큼 건너뛴다)는 견주지 않는다 */
     private List<String> changed(String a, String b) throws SQLException {
         Map<String, String> x = picture(a), y = picture(b);
         TreeSet<String> names = new TreeSet<>(x.keySet());
@@ -168,7 +168,7 @@ class MigrationStopTest {
             s.execute("SET SESSION group_concat_max_len = 1000000");
             try (ResultSet r = s.executeQuery("SELECT c.TABLE_NAME, c.COLUMN_NAME FROM information_schema.COLUMNS c JOIN information_schema.TABLES t USING (TABLE_SCHEMA, TABLE_NAME)"
                     + " WHERE c.TABLE_SCHEMA = DATABASE() AND t.TABLE_TYPE = 'BASE TABLE' AND c.TABLE_NAME <> 'flyway_schema_history' ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION")) {
-                while (r.next()) { var l = cols.computeIfAbsent(r.getString(1), z -> new ArrayList<>()); if (!r.getString(2).endsWith("_AT") || r.getString(2).equals("FINAL_STATUS_REACHED_AT")) l.add(r.getString(2)); }
+                while (r.next()) { var l = cols.computeIfAbsent(r.getString(1), z -> new ArrayList<>()); if (!r.getString(2).endsWith("_AT") || r.getString(2).equals("FINAL_STATUS_REACHED_AT")) if (!r.getString(2).equals("CODE_GROUP_COLUMN_ID")) l.add(r.getString(2)); }
             }
             for (var e : cols.entrySet()) {
                 m.put("표 모양 " + e.getKey(), first(s, 2, "SHOW CREATE TABLE " + e.getKey()).replaceAll("AUTO_INCREMENT=\\d+ ", ""));
