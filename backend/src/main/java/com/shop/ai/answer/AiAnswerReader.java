@@ -111,7 +111,7 @@ public class AiAnswerReader {
         boolean foreign = false;
         for (JsonNode c : a.path("checkPoints")) {
             if (rules.forAdmin() && Foreign.in(c.asString(), evidence.values())) foreign = true;
-            else if (ok.text(c.asString()) && !over(c.asString(), evidence, rules)) points.add(c.asString().strip());
+            else if (ok.text(c.asString()) && !over(c.asString(), evidence, rules)) points.add(rules.forAdmin() ? Periods.honest(c.asString().strip(), evidence.values()) : c.asString().strip());
         }
         if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
         List<Draft> drafts = new ArrayList<>();
@@ -144,6 +144,7 @@ public class AiAnswerReader {
         for (JsonNode s : a.path("sources")) if (ok.has("id", s.asString())) sources.add(new Source(s.asString(), null, null));
         evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
         String text = a.path("text").asString().strip();
+        if (rules.forAdmin()) text = Periods.honest(text, evidence.values());   // 조회한 기간이 최근 7일이 아니면 "최근 7일"이라고 하지 않는다 (HX-18)
         Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
         OutfitTurn outfits = last(evidence, OutfitTurn.class);
         List<Item> chosen = outfits == null ? null : outfits.sets().get(a.path("outfitSet").asString(""));
@@ -469,7 +470,7 @@ public class AiAnswerReader {
             paths.add(rules.forAdmin() ? AiScreen.rowPath(o.tool(), r, rules.menus()) : null);
         }
         ok.numbers.add(BigDecimal.valueOf(rows.size()));   // "2건"처럼 고른 줄 수
-        String title = t.path("title").asString("").strip();
+        String title = rules.forAdmin() ? Periods.honest(t.path("title").asString("").strip(), evidence.values()) : t.path("title").asString("").strip();
         return new Table(ok.text(title) && !Completion.unsupported(title, evidence.values(), rules.labels()) ? title : "", cols.stream().map(c -> rules.labels().getOrDefault(c, c)).toList(), rows, paths.stream().allMatch(java.util.Objects::isNull) ? null : paths);
     }
 

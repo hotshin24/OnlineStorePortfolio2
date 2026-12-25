@@ -83,14 +83,15 @@ public class AiEngine implements DisposableBean {
         this.executor = new AiRunExecutor(limits);
         AiSubjects subjects = new AiSubjects(sessions, members, clock);
         this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock);
-        this.loop = client == null ? null : new AiRunLoop(client, permits, new AiToolGate(permits, authz, subjects, clock), executor);
+        AiToolGate gate = new AiToolGate(permits, authz, subjects, clock);
+        this.loop = client == null ? null : new AiRunLoop(client, permits, gate, executor);
         this.review = new AiReview(store, loop, executor, catalog.review());
         String vendor = client instanceof AnthropicModelClient ? "ANTHROPIC" : "FAKE";
         Map<String, AiDefinition> defs = new java.util.LinkedHashMap<>(client == null ? Map.of() : catalog.definitions(vendor));
         if (client != null && testEnv.open()) defs.put("VIRTUAL_CUSTOMER", catalog.virtualCustomer(vendor));
         this.definitions = java.util.Collections.unmodifiableMap(defs);
         this.versions = versions;
-        this.meeting = new AiMeeting(store, loop, executor, definitions, versions, () -> policies.number(com.shop.common.code.PolicyKey.STOCK_LOW_REMAINING_DISPLAY_QTY));
+        this.meeting = new AiMeeting(store, loop, gate, catalog.meetingReads(), executor, definitions, versions, () -> policies.number(com.shop.common.code.PolicyKey.STOCK_LOW_REMAINING_DISPLAY_QTY));
         this.policies = policies;
         log.info("AI 모델 {}", props.model());
     }

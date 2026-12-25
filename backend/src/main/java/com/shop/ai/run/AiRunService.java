@@ -572,6 +572,8 @@ public class AiRunService {
         boolean usage = mine.contains("SYS_AI:READ");
         List<Map<String, Object>> out = new ArrayList<>();
         AiAnswerAccess.Viewer viewer = access.viewer(me);
+        Map<Long, List<AiReading.Call>> calls = mapper.findChildCalls(parentId).stream().collect(java.util.stream.Collectors.groupingBy(t -> t.aiRunId, java.util.stream.Collectors.mapping(
+                t -> new AiReading.Call(t.callSn, t.toolCd, t.toolCallStatusCd, t.rejectionReasonCd, t.failureReasonCd, t.resultCnt), java.util.stream.Collectors.toList())));
         for (Run c : mapper.findChildViews(parentId)) {
             AiDefinition d = engine.definitions().get(c.aiAgentCd);
             if (d != null && AiMeeting.Skip.is(c.failureReasonCd)) {   // 시작하지 못한 부분: 그때의 까닭만
@@ -583,6 +585,7 @@ public class AiRunService {
                 continue;
             }
             Map<String, Object> m = child(d.code(), d.name(), c.aiRunStatusCd);
+            m.put("reading", AiReading.of(c.aiRunStatusCd, calls.getOrDefault(c.aiRunId, List.of())));
             m.put("question", c.questionEnc == null ? null : cipher.decryptToString(c.questionEnc));
             if (c.answerEnc != null) {
                 AiAnswer a = AiRunStore.JSON.readValue(cipher.decryptToString(c.answerEnc), AiAnswer.class);
