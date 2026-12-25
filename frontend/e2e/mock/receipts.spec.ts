@@ -132,6 +132,19 @@ test("검수: 저장하지 않은 글이 있으면 완료할 수 없고, 불량 
   await expect(page.getByText("바꾼 내용을 먼저 저장해 주세요.")).toBeVisible();
 });
 
+test("검사 결과 통지: 검수를 마친 그 분에도 적을 수 있게 초까지 보낸다", async ({ page }) => {
+  let at: string | null = "";
+  await open(page, `/receipts/${NO}`, { r: receipt({ workStatusCd: "COMPLETED", lines: [line(1, { receivedQty: 100, currentReceivedQty: 100, normalQty: 100, defectiveQty: 0, uninspectedQty: 0 })], actions: { notifyResult: null } }) });
+  await page.route(`**/receipts/${NO}/inspection-notice?*`, (r) => { at = new URL(r.request().url()).searchParams.get("notifiedAt"); return json(r, receipt({ workStatusCd: "COMPLETED", actions: {} })); });
+  await page.getByRole("button", { name: "검사 결과 통지 적기" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("알린 일시 (필수)").fill("2026-12-25T10:00:07");
+  await d.getByLabel("보낸 통지서 PDF (필수)").setInputFiles({ name: "n.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await d.getByRole("button", { name: "저장" }).click();
+  await expect(page.getByText("검사 결과를 알린 것을 적었습니다.")).toBeVisible();
+  expect(at).toBe("2026-12-25T10:00:07");
+});
+
 test("권한: 조회만 있으면 바꾸는 단추가 없고 입고 시작 주소도 막힌다", async ({ page }) => {
   await open(page, "/receipts", { perms: ["SCM_WAREHOUSE_WORK:READ"] });
   await expect(page.getByRole("link", { name: NO })).toBeVisible();
