@@ -11,8 +11,11 @@ def load():
     for f in files:
         s = open(os.path.join(MIG, f), encoding='utf-8').read()
         tables |= set(re.findall(r'^CREATE TABLE (\w+)', s, re.M))
-        for m in re.finditer(r'^CREATE PROCEDURE (\w+)\s*\((.*?)^END\s*(?://|\$\$|;)', s, re.M | re.S): procs[m[1]] = (f, m[0])
-        for m in re.finditer(r'^CREATE EVENT (\w+).*?CALL (\w+)', s, re.M | re.S): events[m[1]] = m[2]
+        # 파일 안의 순서대로 만들고 지운다. 만든 뒤 지우는 임시 프로시저(V49)와 없앤 작업은 남지 않는다
+        for m in re.finditer(r'^CREATE PROCEDURE (\w+)\s*\((?:.*?)^END\s*(?://|\$\$|;)|^CREATE EVENT (\w+).*?CALL (\w+)|^DROP (PROCEDURE|EVENT) (?:IF EXISTS )?(\w+)', s, re.M | re.S):
+            if m[1]: procs[m[1]] = (f, m[0])
+            elif m[2]: events[m[2]] = m[3]
+            else: (procs if m[4] == 'PROCEDURE' else events).pop(m[5], None)
     return procs, events, tables
 
 
