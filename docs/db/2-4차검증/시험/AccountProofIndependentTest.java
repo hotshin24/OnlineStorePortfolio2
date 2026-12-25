@@ -40,7 +40,7 @@ class AccountProofIndependentTest extends PayableTestSupport {
         long sp = supplier("SME"), a = theirs(sp);
         long other = supplier("SME");
         Map<String, Object> to = Map.of("SUPPLIER_VENDOR_ID", other, "BANK_CD", "088", "CURRENCY_CD", "USD", "ACCOUNT_NUMBER_ENC", cipher.encrypt(sp + ":1:1|" + B), "ACCOUNT_NUMBER_HASH", hasher.hmac(hasher.currentVersion(), B),
-                "MASKED_ACCOUNT_NO", "**********2345", "SUPPLIER_BANK_ACCOUNT_STATUS_CD", "SUSPENDED");
+                "MASKED_ACCOUNT_NO", "**********2345", "SUPPLIER_BANK_ACCOUNT_STATUS_CD", "SUSPENDED", "APPROVED_AT", NOW.plusSeconds(1));
         Set<String> missed = sweep(ACC, "SUPPLIER_BANK_ACCOUNT_ID", a, to, () -> daily.sample("ACCOUNT_PROOF", 1000).contains(ACC + ":" + a));
         // 돈이 가는 곳과 무관한 기록 칸만 남을 수 있다
         missed.removeAll(Set.of("SUPPLIER_BANK_ACCOUNT_STATUS_CD", "ACCOUNT_HOLDER_DIFFERENCE_REASON_CN", "APPLY_START_AT", "APPLY_END_AT", "CHANGE_REQUESTED_AT", "CHANGE_REASON_CN", "REGISTERED_BY_ADMIN_USER_ID", "VERIFICATION_METHOD_CD",
@@ -59,11 +59,36 @@ class AccountProofIndependentTest extends PayableTestSupport {
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); return null; });
         Map<String, Object> to = Map.of("SUPPLIER_VENDOR_ID", other, "SUPPLIER_BANK_ACCOUNT_ID", second, "SUPPLIER_PAYMENT_NO", "SP2612-9998", "CURRENCY_CD", "USD", "TRANSFER_REFERENCE_NO", p + "-7", "SUPPLIER_PAYMENT_STATUS_CD", "REQUESTED");
         Set<String> money = Set.of("SUPPLIER_VENDOR_ID", "SUPPLIER_BANK_ACCOUNT_ID", "SUPPLIER_PAYMENT_NO", "SUPPLIER_PAYMENT_STATUS_CD", "CURRENCY_CD", "PAYMENT_FOREIGN_AMT", "PAYMENT_KRW_AMT", "REQUESTED_BY_ADMIN_USER_ID", "REQUESTED_AT", "APPROVED_BY_ADMIN_USER_ID", "APPROVED_AT", "TRANSFER_REFERENCE_NO");
+        long id = pid(p);   // 지급 번호를 바꾸는 동안에도 찾게
         for (String st : List.of("APPROVED", "SENDING")) {
             if ("SENDING".equals(st)) as(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; });
-            Set<String> missed = sweep(PAY, "SUPPLIER_PAYMENT_ID", pid(p), to, () -> daily.sample("PAYMENT_PROOF", 1000).contains(PAY + ":" + pid(p)));
+            Set<String> missed = sweep(PAY, "SUPPLIER_PAYMENT_ID", id, to, () -> daily.sample("PAYMENT_PROOF", 1000).contains(PAY + ":" + id));
             missed.retainAll(money);
             assertThat(missed).as(st + "에서 바뀌어도 모르는 칸").isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("DB 규칙에 맞게 여러 칸을 함께 바꾼다: 금액 전부를 열 배로, 받는 협력사와 계좌를 함께. 송금 전이면 막고, 송금 중이면 매일 확인이 찾는다")
+    void consistentForgery() {
+        long sp = supplier("SME"), other = supplier("SME"), mine = theirs(sp), yours = theirs(other);
+        String p = approved(sp);
+        long id = pid(p);
+        Map<String, Object> was = jdbc.queryForMap("SELECT LEDGER_TOTAL_KRW_AMT, SUPPLY_AMT, VAT_AMT, PAYMENT_FOREIGN_AMT, PAYMENT_KRW_AMT, SUPPLIER_VENDOR_ID, SUPPLIER_BANK_ACCOUNT_ID FROM " + PAY + " WHERE SUPPLIER_PAYMENT_ID = ?", id);
+        assertThat(((Number) was.get("SUPPLIER_BANK_ACCOUNT_ID")).longValue()).isEqualTo(mine);
+        Map<String, String> forge = Map.of(
+                "금액 열 배", "LEDGER_TOTAL_KRW_AMT = LEDGER_TOTAL_KRW_AMT * 10, SUPPLY_AMT = SUPPLY_AMT * 10, VAT_AMT = VAT_AMT * 10, PAYMENT_FOREIGN_AMT = PAYMENT_FOREIGN_AMT * 10, PAYMENT_KRW_AMT = PAYMENT_KRW_AMT * 10",
+                "협력사와 계좌", "SUPPLIER_VENDOR_ID = " + other + ", SUPPLIER_BANK_ACCOUNT_ID = " + yours);
+        String back = "UPDATE " + PAY + " SET " + String.join(" = ?, ", was.keySet()) + " = ? WHERE SUPPLIER_PAYMENT_ID = " + id;
+        for (String st : List.of("APPROVED", "SENDING")) {
+            if ("SENDING".equals(st)) as(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; });
+            assertThat(daily.sample("PAYMENT_PROOF", 1000)).as(st + " 바꾸기 전").doesNotContain(PAY + ":" + id);
+            forge.forEach((what, set) -> {
+                assertThat(jdbc.update("UPDATE " + PAY + " SET " + set + " WHERE SUPPLIER_PAYMENT_ID = ?", id)).isEqualTo(1);
+                assertThat(daily.sample("PAYMENT_PROOF", 1000)).as(st + " " + what).contains(PAY + ":" + id);
+                if ("APPROVED".equals(st)) blocked(p, what);
+                jdbc.update(back, was.values().toArray());
+            });
         }
     }
 
