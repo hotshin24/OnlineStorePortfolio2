@@ -20,3 +20,10 @@ for _a, _b in (("`(SUPPLIER_PAYMENT_STATUS_CD IN ('SENDING', 'RESULT_UNKNOWN'", 
                ("`SUPPLIER_PAYMENT_STATUS_CD NOT IN ('PAID', 'RECONCILED') OR (TRANSFER_ATTEMPT", f"`{_N} OR SUPPLIER_PAYMENT_STATUS_CD NOT IN ('PAID', 'RECONCILED') OR (TRANSFER_ATTEMPT_JSON IS NOT NULL AND JSON_LENGTH(TRANSFER_ATTEMPT_JSON) >= 1)` (은행 증거 없이 송금 완료 금지, 사용자 조건 2026-12-25 11:26)")):
     _P4.swap(_SP5, 'check', _a, _b)
 assert _P4.count(_SP5) == 40, _P4.count(_SP5)
+# 받은 돈의 은행 증빙 (WC-452 A, 사용자 2026-12-25 12:34): 매입 원장 33 → 34
+_LG5['cols'].append(('은행 증빙', [('BANK_EVIDENCE_JSON', '은행 입금 증빙', 'Bank Evidence JSON', 'JSON', 'Y', '', 'CK (테이블 수준)',
+  '협력사 반환과 선급 반환에 필수. 키: `fileRef`(비공개 저장소의 파일 번호, 공개 주소 아님), `sha256`(파일 지문), `receivedAmt`(실제 입금액, 부가세 포함), `receivedAt`(입금 시각), `companyAccountCd`(받은 회사 계좌 코드), `counterpartLast4`(보낸 계좌의 뒤 네 자리만). '
+  '원장 행처럼 고치지 않는다. 파일이 틀렸으면 행을 뒤집고 새로 넣는다. 파일은 받을 때 종류, 크기, 지문을 확인하고, 재무 권한이 있는 관리자만 열며, 열 때마다 지문을 다시 비교하고 관리자 작업 로그에 남긴다 (WC-452 A).')]))
+_EV = " AND ".join(f"JSON_EXTRACT(BANK_EVIDENCE_JSON, '$.{k}') IS NOT NULL" for k in ('fileRef', 'sha256', 'receivedAmt', 'receivedAt', 'companyAccountCd'))
+_LG5['check'].append(f"`(PURCHASE_LEDGER_EVENT_CD IN ('SUPPLIER_REFUND', 'PREPAYMENT_REFUND')) = (BANK_EVIDENCE_JSON IS NOT NULL) AND (BANK_EVIDENCE_JSON IS NULL OR ({_EV}))` (돌려받은 돈은 은행 증빙 필수, WC-452 A)")
+assert _P4.count(_LG5) == 34, _P4.count(_LG5)
