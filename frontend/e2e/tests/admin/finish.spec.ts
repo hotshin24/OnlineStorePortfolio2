@@ -2,7 +2,7 @@ import { request, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { browserNo, pickStyle } from "../../lib/admin";
 import { BACKEND } from "../../lib/env";
-import { dialog, expect, mdAdmin, pickOption, test, choose } from "../../lib/adminFixtures";
+import { dialog, expect, secondAdmin, pickOption, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 26 1차 마무리 (IM-901~IM-906): 회원 대신 처리, 개인정보 유출 대응, 찾은 상품 되돌리기, 창고 이동 도착 정정,
 // 웹훅 검토, 파기 확인, 재출시 연결. 회원·주문·이동·웹훅은 테스트마다 새로 만든다 (IM-849 A).
@@ -84,11 +84,7 @@ test("개인정보 유출 대응: 사고 등록 → 단계 기록, 대상 창의
 
 test("개인정보 유출 대응: 의심 → 확정 → 확정 통지 → 늦은 까닭 → 추가 확인 → 추가 통지 → 종결 (가짜 발송 업체, 지어낸 회원)", async ({ page, shop, admin, browserName }) => {
   test.setTimeout(120_000);
-  // 다른 최고 관리자가 보내야 한다. 시험 DB의 김하늘에게 최고 관리자 역할을 잠시 준다
-  const md = (await admin.call<{ adminUserId: number; loginId: string }[]>("GET", "/api/admin/admin-users")).find((a) => a.loginId === "md.kim")!.adminUserId;
-  const { roles } = await admin.call<{ roles: { adminRoleId: number; roleCd: string }[] }>("GET", "/api/admin/admin-users/options");
-  const role = await admin.call<{ id: number }>("POST", `/api/admin/admin-users/${md}/roles`, { adminRoleId: roles.find((r) => r.roleCd === "SUPER_ADMIN")!.adminRoleId, reasonCd: "TEMPORARY_DUTY", reasonCn: "유출 통지 화면 테스트" });
-  const second = await mdAdmin();
+  const second = await secondAdmin();   // 다른 최고 관리자가 해야 하는 처리
   try {
     // 회원 한 명의 다운로드 기록을 남겨 통지 대상으로 쓴다
     await page.goto(`/members?memberNo=${shop.member.memberNo}`);
@@ -170,7 +166,6 @@ test("개인정보 유출 대응: 의심 → 확정 → 확정 통지 → 늦은
     await expect(page.getByText("종결한 사고입니다.")).toBeVisible();
   } finally {
     await second.close();
-    await admin.call("POST", `/api/admin/admin-users/${md}/roles/${role.id}/revoke`, { revocationReasonCd: "DUTY_CHANGED", reasonCd: "TEMPORARY_DUTY", reasonCn: "화면 테스트 끝" });
   }
 });
 
