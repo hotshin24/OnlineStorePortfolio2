@@ -60,6 +60,13 @@
          ORDER BY r.RUN_NO &lt;&gt; #{runNo}, r.CHILD_SN
     </select>
 
+    <!-- 같은 대화의 회차. 자식은 대화 번호가 없어 부모만 나온다. 질문의 글은 읽지 않는다 -->
+    <select id="findTurns" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT r.RUN_NO AS runNo, r.AI_RUN_STATUS_CD AS status, r.ACCEPTED_AT AS acceptedAt, r.STARTED_AT AS startedAt, r.ENDED_AT AS endedAt, (SELECT COUNT(*) FROM SYS_AI_RUN c WHERE c.PARENT_AI_RUN_ID = r.AI_RUN_ID) AS childCnt, v.MODEL_VENDOR_CD = 'FAKE' AS fake
+          FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID WHERE r.AI_CONVERSATION_ID = (SELECT a.AI_CONVERSATION_ID FROM SYS_AI_RUN a WHERE a.RUN_NO = #{runNo})
+         ORDER BY r.AI_RUN_ID LIMIT #{max}
+    </select>
+
     <select id="findModelCalls" resultType="java.util.LinkedHashMap" timeout="2">
         SELECT m.AI_RUN_ID AS runId, 'MODEL' AS kind, m.CALL_SN AS sn, m.MODEL_TURN_SN AS turn, m.ATTEMPT_SN AS attempt, m.MODEL_CALL_STATUS_CD AS status, m.STOP_REASON_CD AS stopCd, m.FAILURE_REASON_CD AS failureCd,
                m.VENDOR_RESULT_CODE_RAW_VAL AS vendorResult, m.PERMIT_WAIT_MILLISECOND_CNT AS waitMs, m.REQUESTED_AT AS startedAt, m.RESPONDED_AT AS endedAt,
