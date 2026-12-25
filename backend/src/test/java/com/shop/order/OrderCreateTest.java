@@ -194,6 +194,21 @@ class OrderCreateTest {
     }
 
     @Test
+    @DisplayName("수령 장소가 기타면 요청 문구가 있어야 주문된다 (정책명세 배송지 조, STB-76)")
+    void otherPlaceNeedsRequest() throws Exception {
+        OrderCreateRequest r = req(351_820, 1, 1);
+        OrderCreateRequest.Address a = r.address();
+        for (String request : new String[]{null, "  ", "경비실 옆 창고"}) {
+            var ad = new OrderCreateRequest.Address(a.recipientNm(), a.recipientPhone(), a.postalCode(), a.roadAddr(), a.lotNumberAddr(), a.detailAddress(), "OTHER",
+                    a.entranceAccessMethodCd(), a.entranceAccess(), request, a.legalDongCd());
+            MvcResult x = order(1, newKey(), new OrderCreateRequest(r.orderEntryPath(), r.osCd(), r.items(), r.expectedPaymentAmt(), ad, r.appliedTermsVer()));
+            boolean ok = request != null && !request.isBlank();
+            assertThat(x.getResponse().getStatus()).as("요청 문구 [%s]", request).isEqualTo(ok ? 201 : 400);
+            if (!ok) assertThat((String) read(x, "$.code")).isEqualTo("INVALID_REQUEST");
+        }
+    }
+
+    @Test
     @DisplayName("금액 미리 보기: 주문 생성과 같은 금액·약관 버전, 저장·예약 없음, 그 금액으로 주문하면 201 (구현 IM-490 A)")
     void quote() throws Exception {
         long before = available(1);

@@ -101,6 +101,7 @@ class CustomerCancelReturnTest {
     @Autowired OrderHoldService holds;
     @Autowired com.shop.order.service.ResaleCheckService resale;
     @Autowired com.shop.order.service.ResaleHoldAlertService resaleAlerts;
+    @Autowired com.shop.order.mapper.OrderMapper orderMapper;
     @Autowired com.shop.claim.service.ReturnRequestService claims;
     @Autowired com.shop.notification.service.NotificationService notifications;
 
@@ -611,7 +612,7 @@ class CustomerCancelReturnTest {
         Paid b = paid(3, 3, "777동101호");   // 띄어쓰기만 다른 같은 집: 합계 9
         assertThat(held(b)).isFalse();
         clock.set(NOW.plusMinutes(2));
-        Paid c = paid(3, 1, "777동 101호");   // 합계 10 = 기준
+        Paid c = paid(3, 1, "777-101");   // 동·호 대신 줄표로 적은 같은 집 (STB-76): 합계 10 = 기준
         assertThat(held(c)).isTrue();
         assertThat(jdbc.queryForMap("SELECT HOLD_REASON_CD, HELD_AT, ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", c.orderId()))
                 .containsEntry("HOLD_REASON_CD", "RESALE_SUSPECTED").containsEntry("HELD_AT", NOW.plusMinutes(2));
@@ -634,6 +635,69 @@ class CustomerCancelReturnTest {
         unhold(c, "REVIEW_CLEARED");
         assertThat(request(c.requestId())).containsEntry("ACTIVE_HOLD_CNT", 0);
         assertThat(asWorker(() -> work.release(c.requestId())).done()).isTrue();
+    }
+
+    /** STB-08에서 바꾸기 전의 조회. 바꾼 조회의 결과가 같은지 견주려고 남긴다 */
+    private static final String RESALE_BEFORE = """
+            SELECT i.STYLE_ID, i.STYLE_NO, o.ORDER_NO, o.PAYMENT_COMPLETED_AT AS PAID_AT,
+                   CAST(SUM(d.ORDER_QTY - d.CANCELED_QTY) AS SIGNED) AS QTY, MAX(c.SAME_MEMBER) AS SAME_MEMBER, MAX(c.SAME_ADDRESS) AS SAME_ADDRESS
+              FROM (SELECT u.ORDER_ID, MAX(u.SAME_MEMBER) AS SAME_MEMBER, MAX(u.SAME_ADDRESS) AS SAME_ADDRESS
+                      FROM (SELECT o2.ORDER_ID, 1 AS SAME_MEMBER, 0 AS SAME_ADDRESS
+                              FROM ORD_ORDER me JOIN ORD_ORDER o2 ON o2.MEMBER_ID = me.MEMBER_ID WHERE me.ORDER_ID = :id
+                             UNION ALL
+                            SELECT d2.ORDER_ID, 0, 1
+                              FROM ORD_ORDER_DETAIL md JOIN ORD_ORDER_DETAIL d2 ON d2.DELIVERY_ADDRESS_HASH = md.DELIVERY_ADDRESS_HASH WHERE md.ORDER_ID = :id) u
+                     GROUP BY u.ORDER_ID) c
+              JOIN ORD_ORDER o ON o.ORDER_ID = c.ORDER_ID
+              JOIN ORD_ORDER m ON m.ORDER_ID = :id
+              JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
+              JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+             WHERE o.PAYMENT_COMPLETED_AT <= m.PAYMENT_COMPLETED_AT AND o.PAYMENT_COMPLETED_AT >= m.PAYMENT_COMPLETED_AT - INTERVAL :days DAY
+               AND i.STYLE_ID IN (SELECT mi.STYLE_ID FROM ORD_ORDER_ITEM mi WHERE mi.ORDER_ID = :id)
+             GROUP BY i.STYLE_ID, i.STYLE_NO, o.ORDER_ID, o.ORDER_NO, o.PAYMENT_COMPLETED_AT
+            HAVING QTY > 0
+             ORDER BY i.STYLE_ID, o.PAYMENT_COMPLETED_AT, o.ORDER_ID""";
+
+    @Test
+    @DisplayName("재판매 의심 조회를 바꾸기 전과 결과가 같다 (STB-08): 7일의 끝 시각, 9개와 10개, 취소, 테스트 계정, 회원과 주소가 겹치는 주문")
+    void resaleSameAsBefore() {
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 50 WHERE SKU_ID = 1");
+        String home = "900동 1호";
+        Paid first = paid(MEMBER, 4, home);                                   // 꼭 7일 전
+        clock.set(NOW.plusNanos(1000));
+        Paid justAfter = paid(3, 1, home);                                    // 7일 전에서 100만분의 1초 뒤
+        jdbc.update("UPDATE ORD_MEMBER_ORDER_DETAIL SET ORDER_TEST_ACCOUNT_YN = 'Y' WHERE ORDER_ID = ?", justAfter.orderId());
+        clock.set(NOW.plusDays(1));
+        Paid both = paid(MEMBER, 3, home);                                    // 마지막 주문과 회원도 주소도 같음
+        Paid canceled = paid(3, 2, home);
+        ActorContext.callAs(Actor.member(3), () -> { cancel.cancelByCustomer(3, canceled.orderNo()); return null; });
+        Paid elsewhere = paid(MEMBER, 1, "901동 2호");
+        clock.set(NOW.plusDays(7));
+        Paid nine = paid(3, 1, home);
+        Paid ten = paid(MEMBER, 1, home);
+        clock.set(NOW.plusDays(7).plusNanos(1000));
+        Paid next = paid(3, 1, home);
+        assertThat(jdbc.queryForObject("SELECT PAYMENT_COMPLETED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", LocalDateTime.class, justAfter.orderId())).isEqualTo(NOW.plusNanos(1000));
+
+        assertThat(held(nine)).isFalse();   // 4 + 1 + 3 + 1 = 9
+        assertThat(held(ten)).isTrue();     // 꼭 7일 전의 4개까지 10
+        assertThat(held(next)).isFalse();   // 첫 주문은 기간 밖: 1 + 3 + 1 + 1 + 1 = 7
+
+        int compared = 0;
+        for (Paid p : List.of(first, justAfter, both, canceled, elsewhere, nine, ten, next)) for (int days : new int[]{1, 7, 30}) {
+            List<List<Object>> before = new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc).query(RESALE_BEFORE, Map.of("id", p.orderId(), "days", days),
+                    (rs, n) -> List.of(rs.getLong("STYLE_ID"), rs.getString("STYLE_NO"), rs.getString("ORDER_NO"), rs.getObject("PAID_AT", LocalDateTime.class), rs.getInt("QTY"),
+                            rs.getBoolean("SAME_MEMBER"), rs.getBoolean("SAME_ADDRESS")));
+            List<List<Object>> after = orderMapper.findResaleRows(p.orderId(), days).stream()
+                    .map(x -> List.<Object>of(x.styleId, x.styleNo, x.orderNo, x.paidAt, x.qty, x.sameMember, x.sameAddress)).toList();
+            assertThat(after).as("%s, %d일", p.orderNo(), days).isEqualTo(before);
+            compared += before.size();
+        }
+        assertThat(compared).isGreaterThan(40);   // 빈 결과끼리 견준 것이 아님
+        assertThat(orderMapper.findResaleRows(ten.orderId(), 7)).anySatisfy(x -> {
+            assertThat(x.orderNo).isEqualTo(both.orderNo());
+            assertThat(x.sameMember && x.sameAddress).isTrue();
+        }).noneMatch(x -> x.orderNo.equals(canceled.orderNo()));
     }
 
     @Test
