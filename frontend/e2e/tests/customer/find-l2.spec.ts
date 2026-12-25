@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { BACKEND, CUSTOMER } from "../../lib/env";
+import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
 import { signedIn } from "../../lib/member";
 import { openStudio } from "../../lib/ui";
@@ -8,6 +9,7 @@ import { openStudio } from "../../lib/ui";
 // 기대값은 상품 목록 API와 DB에서 따로 읽는다. AI_L2에 PRODUCT_FINDER가 있을 때만 등록. 주요 브라우저 셋 × PC·모바일
 type Size = { purchasable: boolean; salePriceAmt: number };
 type Card = { styleNo: string; colors: { salePriceAmt: number; sizes: Size[] }[] };
+if (process.env.AI_L2?.includes("PRODUCT_FINDER")) test.beforeAll(() => startAgents("PRODUCT_FINDER"));
 if (process.env.AI_L2?.includes("PRODUCT_FINDER"))
   test("L2 상품 찾기: 누르는 것마다 DB와 같은 결과이고, 같은 상품이 두 번 나오지 않는다", async ({ page, request }) => {
     test.setTimeout(180_000);
