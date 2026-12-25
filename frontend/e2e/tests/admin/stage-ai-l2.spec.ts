@@ -150,7 +150,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     return { styleNo: pick[1], requestNo: r.requestNo };
   };
 
-  test("무대 회의실 3: 판단이 갈린 상품 (시연 자료를 만들고, 브라우저 150% 크기)", async ({ browser, admin }) => {
+  test("무대 회의실 3: 판단이 갈린 상품 (시연 자료를 만들고, 1920×1080)", async ({ browser, admin }) => {
     void admin;
     const { styleNo } = await material();
     const from = day(7), to = day(1), all = ["PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER"];
@@ -161,7 +161,6 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       { agent: "SALES_ANALYST", delayMs: 3000, tools: [{ name: "product_stat", args: { from, to, limit: 10 } }], reply: answer("최근 7일 상품 판매 순위입니다. 값은 표에 있습니다.", { tables: [{ ref: "r2", title: "", columns: ["rank", "styleNo", "soldQty", "salesAmt"], rows: rank.map((_, i) => i) }] }) },
       { agent: "OPERATIONS_ASSISTANT", delayMs: 2000, tools: [{ name: "stock_search", args: { styleNo } }], reply: answer("이 상품의 재고입니다. 값은 표에 있습니다.", { tables: [{ ref: "r2", title: "", columns: ["warehouse", "color", "size", "orderableQty"], rows: [0, 1, 2] }] }) },
       { agent: "DAILY_CHECK_EXPLAINER", delayMs: 1500, tools: [{ name: "batch_runs" }], reply: answer("밤사이 돈 매일 검증의 결과를 모았습니다.") });
-    // 1920×1080 화면에서 브라우저를 150%로 키운 것과 같다
     const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
     await hideNames(cx);
     const page = await cx.newPage(), s = new Stage(page, "회의실3"), main = page.getByRole("main");
@@ -177,13 +176,35 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     const report = page.locator("section", { has: page.getByRole("heading", { name: /^종합 보고서/ }) }).last();
     await s.watch(async () => (await main.getByRole("status").allInnerTexts()).join(" / "), async () => (await report.count()) > 0 || (await main.getByRole("alert").count()) > 0);
     await s.shot("8_끝난직후");
+    // 종합 카드의 값과 결론을 DB와 견준다: 요청 할인율, 최근 7일 판매 금액 순위, 재고가 가장 적은 사이즈
+    const card = page.getByRole("region", { name: styleNo, exact: true });
+    await expect(card).toBeVisible();
+    const rate = Number(sql(`SELECT MAX(r.MAX_REQUESTED_DISCOUNT_RT) FROM PRD_PRICE_CHANGE_REQUEST r JOIN PRD_PRICE_HIST h ON h.PRICE_CHANGE_REQUEST_ID = r.PRICE_CHANGE_REQUEST_ID JOIN PRD_STYLE s ON s.STYLE_ID = h.STYLE_ID WHERE s.STYLE_NO = '${styleNo}' AND r.PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING' AND r.REVOKED_AT IS NULL`)[0][0]);
+    const left = sql(`SELECT MIN(q) FROM (SELECT SUM(v.GENERAL_ORDERABLE_QTY) q FROM INV_STOCK v JOIN PRD_SKU k ON k.SKU_ID = v.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = '${styleNo}' GROUP BY k.SKU_ID) t`)[0][0];
+    const place = rank.indexOf(styleNo) + 1;
+    s.note(`DB의 값: 할인율 ${rate}, 순위 ${place}, 가장 적은 사이즈 ${left}`);
+    await expect(card.getByRole("status")).toHaveText(`최근 7일간 판매 금액 ${place}위인 상품에 ${rate}% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 ${left}장입니다.`);
+    await page.waitForTimeout(1200);
+    await s.shot("8a_종합");
+    await s.media("meeting_cross");
+    await page.getByRole("button", { name: "넓게 보기" }).click();
+    await card.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await s.shot("8a_종합_넓게");
+    await s.size("종합");
+    await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
+    const inline = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
+    await expect(inline).toContainText(run.runNo.slice(0, 8));
+    await inline.evaluate((e) => e.scrollIntoView({ block: "end" }));
+    await page.waitForTimeout(600);
+    await s.shot("8b_관제펼침");
+    await s.media("meeting_ops");
     await report.evaluate((e) => e.scrollIntoView({ block: "start" }));
     await s.media("meeting");
     await s.shot("9_전체", page, true);
     s.note(`보고서 글: ${(await main.innerText()).replace(/\s+/g, " ")}`);
-    const split = page.getByRole("heading", { name: /판단이 갈린 상품/ });
+    const split = page.getByRole("heading", { name: /^업무 규칙 기반 교차 분석/ });
     if (await split.count()) { await split.evaluate((e) => e.scrollIntoView({ block: "start" })); await s.shot("9_갈린판단"); }
-    const cards = main.getByText("답과 근거");
+    const cards = main.getByText(/^분석 내용 및 근거/);
     if (await cards.count()) { await cards.first().click(); await s.shot("9_카드펼침"); s.note(`첫 카드를 펼친 글: ${(await main.innerText()).replace(/\s+/g, " ").slice(0, 900)}`); }
     await page.goto(`${ADMIN}/ops-center/ai/${run.runNo}`);
     const lane = page.getByRole("heading", { name: "호출 순서" });
