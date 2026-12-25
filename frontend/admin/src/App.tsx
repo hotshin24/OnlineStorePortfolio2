@@ -61,6 +61,9 @@ import { TransferListPage } from "./pages/stocks/TransferListPage";
 import { TransferDetailPage } from "./pages/stocks/TransferDetailPage";
 import { SetConversionPage } from "./pages/stocks/SetConversionPage";
 import type { ReactNode } from "react";
+import { SupplierListPage } from "./pages/suppliers/SupplierListPage";
+import { SupplierNewPage } from "./pages/suppliers/SupplierNewPage";
+import { SupplierDetailPage } from "./pages/suppliers/SupplierDetailPage";
 import { BatchJobPage } from "./pages/batches/BatchJobPage";
 import { BatchRunListPage } from "./pages/batches/BatchRunListPage";
 import { BatchRunDetailPage } from "./pages/batches/BatchRunDetailPage";
@@ -183,6 +186,12 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "shipments", element: <ShipmentListPage /> },
     { path: "shipments/non-order/new", element: <NonOrderNewPage /> },
     { path: "shipments/:id", element: <ShipmentDetailPage /> },
+  ],
+  // 4차 생산·구매 (30번)
+  SCM_SUPPLIER: [
+    { path: "suppliers", element: <SupplierListPage /> },
+    { path: "suppliers/new", element: <SupplierNewPage /> },
+    { path: "suppliers/:vendorId", element: <SupplierDetailPage /> },
   ],
   // 관리자 05 재고: 재고·예외·대사 실행, 관리자 06: 창고 이동·세트 풀기·되묶기 (IM-587 A). 탭은 목록에만 (IM-582 A)
   INV_STOCK: [

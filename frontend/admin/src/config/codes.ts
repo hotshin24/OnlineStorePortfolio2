@@ -1002,3 +1002,15 @@ export const COUNTRY: CodeList = [
   ["KR", "대한민국"], ["CN", "중국"], ["VN", "베트남"], ["IT", "이탈리아"], ["PT", "포르투갈"], ["IN", "인도"],
   ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"],
 ];
+
+/** 4차 협력사·발주 (30번, 설계 원본 sou/data.py CODES) */
+export const SUPPLIER_TRADE_STATUS: CodeList = [["REVIEWING", "신규 검토"], ["ACTIVE", "거래 중"], ["NEW_ORDER_HOLD", "신규 발주 보류"], ["TERMINATED", "거래 종료"]];
+export const COMPANY_SIZE: CodeList = [["SME", "중소기업"], ["MIDSIZE", "중견기업"], ["LARGE", "대기업"], ["OVERSEAS", "해외 법인"]];
+/** 선급과 잔금(PREPAID_BALANCE), 임가공(CMT)은 처음에 열지 않아 고를 수 없다 (WC-435 A) */
+export const PAYMENT_TERM: CodeList = [["MONTH_END", "월말 마감"], ["SHIPMENT_BASED", "선적 기준"], ["RECEIPT_BASED", "입고 기준"]];
+export const PRODUCTION_METHOD: CodeList = [["FOB", "완사입"], ["ODM", "ODM"]];
+export const PURCHASE_ORDER_STATUS: CodeList = [
+  ["DRAFT", "작성 중"], ["APPROVAL_PENDING", "결재 대기"], ["CONFIRMED", "발주 확정"], ["RECEIVED", "입고 완료"], ["CANCELING", "취소 정산 중"], ["CANCELED", "취소"],
+];
+/** 거래 종료를 막는 남은 일 (서버 openWork의 종류) */
+export const SUPPLIER_OPEN_WORK: CodeList = [["PURCHASE_ORDER", "끝나지 않은 발주"], ["PURCHASE_ORDER_CHANGE", "끝나지 않은 발주 변경"], ["RECEIPT", "끝나지 않은 입고·검수"]];

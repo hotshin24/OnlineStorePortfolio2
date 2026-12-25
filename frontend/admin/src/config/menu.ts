@@ -32,6 +32,12 @@ export const MENU_GROUPS: MenuGroup[] = [
     ],
   },
   {
+    name: "생산·구매",   // 4차 (30번, IM-1408 A). 입고·검수는 "재고·물류"에 둔다
+    items: [
+      { code: "SCM_SUPPLIER", name: "협력사", path: "/suppliers", screen: "관리자_생산소싱_화면.pdf" },
+    ],
+  },
+  {
     name: "통계",
     items: [
       { code: "SYS_STAT_SALES", name: "매출 통계", path: "/stats/sales", screen: "관리자_통계_화면.pdf" },
