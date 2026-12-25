@@ -141,20 +141,22 @@ test("늦은 까닭: 통지마다 고를 수 있는 까닭이 다르고, 까닭�
 });
 
 test("추가로 확인함: 바로 남기고, 추가 통지를 보낼 때까지 지금 보내야 한다고 보인다", async ({ page }) => {
-  const sent = await open(page, confirmed);
+  // 입력 칸은 앞날을 받지 않으므로 시험을 돌리는 날보다 앞선 때를 쓴다
+  const past = { ...confirmed, detectedAt: "2026-12-19T09:00:00", suspectedAt: "2026-12-19T09:30:00", confirmedAt: "2026-12-19T10:00:00" };
+  const sent = await open(page, past);
   await page.getByRole("button", { name: "추가로 확인함" }).click();
   const d = dialog(page, "단계 기록");
-  await d.getByLabel("추가로 확인한 때").fill("2026-12-26T11:00");
+  await d.getByLabel("추가로 확인한 때").fill("2026-12-20T11:00");
   await d.getByRole("textbox", { name: /^확인한 내용/ }).fill("주소도 유출");
   await d.getByRole("button", { name: "기록", exact: true }).click();
   await expect.poll(() => sent.at(-1)?.url ?? "").toContain("/steps");
-  expect(JSON.parse(sent.at(-1)!.body)).toEqual({ step: "ADDITIONAL_FOUND", memo: "주소도 유출", foundAt: "2026-12-26T11:00" });
-  await open(page, { ...confirmed, pending: null, dues: [...confirmed.dues, { kind: "ADDITIONAL", dueAt: "2026-12-26T11:00:00", sentAt: null, overdue: true }] });
+  expect(JSON.parse(sent.at(-1)!.body)).toEqual({ step: "ADDITIONAL_FOUND", memo: "주소도 유출", foundAt: "2026-12-20T11:00" });
+  await open(page, { ...past, pending: null, dues: [...past.dues, { kind: "ADDITIONAL", dueAt: "2026-12-20T11:00:00", sentAt: null, overdue: true }] });
   await expect(page.getByRole("group", { name: "통지 기한" }).getByRole("row", { name: /추가 통지/ })).toContainText("지금 보내야 함");
   await page.getByRole("button", { name: "통지 대상 올리기" }).click();
   const t = dialog(page, "통지 대상 올리기");
   await expect(t.getByRole("combobox", { name: "통지 종류" })).toContainText("추가 통지");
-  await expect(t.getByLabel("추가로 확인한 때")).toHaveValue("2026-12-26T11:00");
+  await expect(t.getByLabel("추가로 확인한 때")).toHaveValue("2026-12-20T11:00");
 });
 
 test("접근성과 가로 넘침", async ({ page }) => {
