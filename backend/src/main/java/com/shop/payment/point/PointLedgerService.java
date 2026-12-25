@@ -100,7 +100,7 @@ public class PointLedgerService {
     /** 원장 행의 상태: SCHEDULED면 cancelScheduled로 취소하고 CONFIRMED면 clawback으로 거둔다. 회원을 잠근 뒤에 물어야 바뀌지 않는다 */
     public String statusOf(long pointLedgerId) { return lockRow(pointLedgerId).pointLedgerStatusCd; }
 
-    /** 예정을 확정한다. 이미 확정됐으면 그대로 참, 취소된 예정이면 거짓. 그사이 계정이 합쳐졌으면 확정하면서 남는 회원에게 옮긴다 */
+    /** 예정을 확정한다. 이미 확정됐으면 그대로 참, 취소된 예정이면 거짓. */
     public boolean confirm(long pointLedgerId, LocalDate expiresDt) {
         PointLedgerRow r = lockRow(pointLedgerId);
         if (!"SCHEDULED".equals(r.pointLedgerStatusCd)) return "CONFIRMED".equals(r.pointLedgerStatusCd);
@@ -109,7 +109,6 @@ public class PointLedgerService {
         r.expiresDt = usable(expiresDt);
         r.remainingAmt = r.pointAmt;
         update(r);
-        moveLot(r, r.pointAmt, survivorOf(r.memberId), "CONFIRM");
         return true;
     }
 
@@ -215,7 +214,7 @@ public class PointLedgerService {
         return used(r);
     }
 
-    /** 결제가 끝났다. 회원이 아니라 주문으로 원장 행을 찾는다. 계정이 합쳐지면 주문의 회원과 원장 행의 회원이 다르다. 이미 확정했거나 적립금을 쓰지 않은 주문이면 아무 일도 없다 */
+    /** 결제가 끝났다. 회원이 아니라 주문으로 원장 행을 찾는다. 이미 확정했거나 적립금을 쓰지 않은 주문이면 아무 일도 없다 */
     public void confirmUse(long orderId) {
         PointLedgerRow r = lockUse(orderId);
         if (r == null || "CONFIRMED".equals(r.pointLedgerStatusCd)) return;
@@ -230,7 +229,6 @@ public class PointLedgerService {
         PointLedgerRow r = lockUse(orderId);
         if (r == null || "CANCELED".equals(r.pointLedgerStatusCd)) return;
         if ("CONFIRMED".equals(r.pointLedgerStatusCd)) throw new IllegalStateException("확정된 사용은 환불로 되돌린다: 주문 " + orderId);
-        long owner = survivorOf(r.memberId);
         List<Deduction> after = new ArrayList<>();
         for (Deduction d : deductions(r)) {
             PointLedgerRow lot = mapper.find(d.accrualLedgerId());
@@ -238,8 +236,8 @@ public class PointLedgerService {
             after.add(new Deduction(d.accrualLedgerId(), d.deductedAmt(), d.deductedAmt()));
             if (lot.expiresDt.isBefore(today())) {   // 원래 건은 소멸시키고 같은 금액을 새로 준다. 그래야 원장의 합계가 잔액과 맞는다
                 expireLot(lot, d.deductedAmt(), "EXPIRE:" + lot.pointLedgerId + ":RELEASE:" + r.pointLedgerId);
-                reissue(owner, "REISSUE:RELEASE:" + r.pointLedgerId + ":" + lot.pointLedgerId, lot, d.deductedAmt(), r.orderId, null, null);
-            } else moveLot(lot, d.deductedAmt(), owner, "RELEASE:" + r.pointLedgerId);
+                reissue(r.memberId, "REISSUE:RELEASE:" + r.pointLedgerId + ":" + lot.pointLedgerId, lot, d.deductedAmt(), r.orderId, null, null);
+            }
         }
         r.pointDeductionJson = JSON.writeValueAsString(after);
         r.pointLedgerStatusCd = "CANCELED";
@@ -352,22 +350,36 @@ public class PointLedgerService {
     @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     public List<Long> membersToExpire(long afterMemberId, int limit) { return mapper.findMembersToExpire(today(), afterMemberId, limit); }
 
-    /** 계정 병합: 쓸 수 있는 적립 건을 종류와 유효기한 그대로 옮긴다. 옮긴 금액을 돌려준다. 두 회원은 번호 순으로 잠근다 */
-    public long move(long fromMemberId, long toMemberId) {
+    /** confirmedAmt: 옮긴 잔액, scheduledCnt·scheduledAmt: 회원 번호를 바꾼 예정 적립 */
+    public record Moved(long confirmedAmt, int scheduledCnt, long scheduledAmt) {}
+
+    /**
+     * 계정 병합 (병합 규칙은 8번 확정설계_회원.md 3장). 병합 이력을 넣기 전에, 같은 트랜잭션에서 부른다.
+     * 쓸 수 있는 적립 건은 종류와 유효기한 그대로 이동 두 행으로 옮긴다. 예정 적립은 아직 잔액이 아니라 회원 번호만 바꾼다.
+     * 결제가 끝나지 않은 주문이 적립금을 잡아 두고 있으면 409
+     */
+    public Moved move(long fromMemberId, long toMemberId) {
         if (fromMemberId == toMemberId) throw new IllegalArgumentException("같은 회원");
         for (long m : new TreeSet<>(List.of(fromMemberId, toMemberId))) lockMember(m);
+        List<PointLedgerRow> scheduled = mapper.findScheduled(fromMemberId);
+        if (scheduled.stream().anyMatch(s -> "USE".equals(s.pointTransactionTypeCd))) throw new BusinessException(ErrorCode.POINT_IN_USE, "결제가 끝나지 않은 주문이 적립금을 쓰고 있어 합칠 수 없습니다.");
+        for (PointLedgerRow s : scheduled) {
+            s.memberId = toMemberId;
+            if (mapper.changeMember(s) != 1) throw new IllegalStateException("예정 적립의 회원을 바꾸지 못함: " + s.pointLedgerId);
+        }
+        long scheduledAmt = scheduled.stream().mapToLong(s -> s.pointAmt).sum();
         String key = "MOVE_OUT:" + fromMemberId + ":" + toMemberId;
         PointLedgerRow done = existing(key, fromMemberId);
-        if (done != null) return -done.pointAmt;
+        if (done != null) return new Moved(-done.pointAmt, scheduled.size(), scheduledAmt);
         List<PointLedgerRow> lots = mapper.findSpendable(fromMemberId, today());
         long all = lots.stream().mapToLong(l -> l.remainingAmt).sum();
-        if (all == 0) return 0;
+        if (all == 0) return new Moved(0, scheduled.size(), scheduledAmt);
         for (PointLedgerRow l : lots) moveIn(l, l.remainingAmt, toMemberId, "MOVE_IN:" + l.pointLedgerId);
         PointLedgerRow out = row(fromMemberId, key, "MOVE_OUT", "CONFIRMED", -all);
         out.transactionDesc = "계정 합치기로 옮김";
         out.pointDeductionJson = JSON.writeValueAsString(take(lots, all));
         insert(out);
-        return all;
+        return new Moved(all, scheduled.size(), scheduledAmt);
     }
 
     // ---------------------------------------------------------------- 도우미
@@ -378,19 +390,6 @@ public class PointLedgerService {
         if (at == null) return null;   // 사용 행은 주문을 만드는 트랜잭션에서만 생긴다
         lockOwner(at.memberId);
         return mapper.findByKey(useKey(orderId));
-    }
-
-    /** 합쳐진 옛 계정의 적립 건에 돈이 생기면 남는 회원에게 옮긴다. 원인마다 한 번 */
-    private void moveLot(PointLedgerRow lot, long amt, long owner, String cause) {
-        if (lot.memberId == owner) return;
-        PointLedgerRow out = row(lot.memberId, "MOVE_OUT:" + lot.pointLedgerId + ":" + cause, "MOVE_OUT", "CONFIRMED", -amt);
-        out.transactionDesc = "계정 합치기로 옮김";
-        out.originalPointLedgerId = lot.pointLedgerId;
-        out.pointDeductionJson = JSON.writeValueAsString(List.of(new Deduction(lot.pointLedgerId, amt, 0)));
-        insert(out);
-        lot.remainingAmt -= amt;
-        update(lot);
-        moveIn(lot, amt, owner, "MOVE_IN:" + lot.pointLedgerId + ":" + cause);
     }
 
     private void moveIn(PointLedgerRow lot, long amt, long owner, String key) {
