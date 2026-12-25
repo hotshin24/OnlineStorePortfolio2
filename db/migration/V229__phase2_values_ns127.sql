@@ -1,6 +1,6 @@
--- V229__phase2_values_ns127.sql: 2차 기준값 16개, 회사 이메일 도메인 그룹 1개, 알림 종류 6개와 문구, 배치 작업 1개
+-- V229__phase2_values_ns127.sql: 2차 기준값 19개, 회사 이메일 도메인 그룹 1개, 알림 종류 6개와 문구, 배치 작업 1개
 -- tools/pdfgen/common/sysvals_p2.py가 만든다. 손으로 고치지 않는다. 알림 종류의 값 목록 검사는 V221
--- 근거: NS-127 A, NS-129 A (2026-12-25 승인). 허용 범위의 최소·최대는 제안값이다. 회사 이메일 도메인 그룹은 값 없이 만들고, 관리자가 화면에서 더한다(값이 없으면 누구도 임직원으로 인정되지 않는다)
+-- 근거: NS-127 A, NS-129 A, NS-130 A (2026-12-25 승인). 허용 범위의 최소·최대는 제안값이다. 회사 이메일 도메인 그룹은 값 없이 만들고, 관리자가 화면에서 더한다(값이 없으면 누구도 임직원으로 인정되지 않는다)
 
 SET NAMES utf8mb4;
 
@@ -22,13 +22,16 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (106631, 1546, 'DELIVERY_POLICY', 'PICKUP_COUNT_DUE_BUSINESS_DAYS', '도착한 회수 박스를 세는 목표 (영업일)', 'Pickup Count Due Business Days', '영업일 수. 도착한 날부터 세며 넘기면 알린다. 허용 범위 1 ~ 5 (공통코드 CM-56 A). (배송 DC-246 A, NS-127 A).', 160, 'Y', '1', 'DAY', 'INTEGER', '1', '5', 'SYSTEM', 'FLYWAY:V229'),
 (106632, 1546, 'DELIVERY_POLICY', 'REMOTE_AREA_RECHECK_DAYS', '도서산간 기준 재확인 주기', 'Remote Area Recheck Days', '확인한 날부터 이 일수가 지난 기준을 다시 확인하라고 알린다. 허용 범위 30 ~ 365 (공통코드 CM-56 A). (배송 DC-255 A, NS-127 A).', 170, 'Y', '180', 'DAY', 'INTEGER', '30', '365', 'SYSTEM', 'FLYWAY:V229');
 
--- CLAIM_POLICY 1개
+-- CLAIM_POLICY 2개
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(106633, 1680, 'CLAIM_POLICY', 'CLAIM_PICKUP_EXPIRY_NOTICE_DAYS', '회수 만료 전 안내 일수', 'Claim Pickup Expiry Notice Days', '회수 기한 이 일수 전에 고객에게 알린다. 허용 범위 1 ~ 7 (공통코드 CM-56 A). (NS-127 A).', 70, 'Y', '3', 'DAY', 'INTEGER', '1', '7', 'SYSTEM', 'FLYWAY:V229');
+(106633, 1680, 'CLAIM_POLICY', 'CLAIM_PICKUP_EXPIRY_NOTICE_DAYS', '회수 만료 전 안내 일수', 'Claim Pickup Expiry Notice Days', '회수 기한 이 일수 전에 고객에게 알린다. 허용 범위 1 ~ 7 (공통코드 CM-56 A). (NS-127 A).', 70, 'Y', '3', 'DAY', 'INTEGER', '1', '7', 'SYSTEM', 'FLYWAY:V229'),
+(106639, 1680, 'CLAIM_POLICY', 'COURIER_LOSS_REVIEW_DAYS', '택배사 분실 다툼의 심사 목표 일수', 'Courier Loss Review Days', '고객과 택배사의 말이 다를 때 담당자가 정할 목표 일수. 넘기면 알린다. 허용 범위 1 ~ 14 (공통코드 CM-56 A). (클레임 CL-220 A, NS-130 A).', 80, 'Y', '7', 'DAY', 'INTEGER', '1', '14', 'SYSTEM', 'FLYWAY:V229');
 
--- PAYMENT_POLICY 1개
+-- PAYMENT_POLICY 3개
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(106634, 1545, 'PAYMENT_POLICY', 'TAX_INVOICE_INQUIRY_HOURS', '세금계산서 발급 결과 조회 시각', 'Tax Invoice Inquiry Hours', '발급을 요청하고 결과를 모르면 이 시간 뒤에 다시 묻는다. 허용 범위 1 ~ 72 (공통코드 CM-56 A). (결제 PYC-232 A, NS-127 A).', 360, 'Y', '24', 'HOUR', 'INTEGER', '1', '72', 'SYSTEM', 'FLYWAY:V229');
+(106634, 1545, 'PAYMENT_POLICY', 'TAX_INVOICE_INQUIRY_HOURS', '세금계산서 발급 결과 조회 시각', 'Tax Invoice Inquiry Hours', '발급을 요청하고 결과를 모르면 이 시간 뒤에 다시 묻는다. 허용 범위 1 ~ 72 (공통코드 CM-56 A). (결제 PYC-232 A, NS-127 A).', 360, 'Y', '24', 'HOUR', 'INTEGER', '1', '72', 'SYSTEM', 'FLYWAY:V229'),
+(106637, 1545, 'PAYMENT_POLICY', 'POINT_EXPIRY_FIRST_NOTICE_DAYS', '적립금 소멸 첫 안내 일수', 'Point Expiry First Notice Days', '적립금이 사라지기 이 일수 전에 처음 알린다. 금액과 상관없이 알리고 같은 날 것은 한 건으로 합친다. 두 번째 안내 일수보다 커야 한다. 허용 범위 14 ~ 60 (공통코드 CM-56 A). (결제 PYC-250 B, PYC-251 A, NS-130 A).', 370, 'Y', '30', 'DAY', 'INTEGER', '14', '60', 'SYSTEM', 'FLYWAY:V229'),
+(106638, 1545, 'PAYMENT_POLICY', 'POINT_EXPIRY_SECOND_NOTICE_DAYS', '적립금 소멸 두 번째 안내 일수', 'Point Expiry Second Notice Days', '적립금이 사라지기 이 일수 전에 다시 알린다. 그때 남은 금액을 다시 세고 0원이면 보내지 않는다. 허용 범위 1 ~ 13 (공통코드 CM-56 A). (결제 PYC-250 B, NS-130 A).', 380, 'Y', '7', 'DAY', 'INTEGER', '1', '13', 'SYSTEM', 'FLYWAY:V229');
 
 -- PROMOTION_POLICY 2개
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
