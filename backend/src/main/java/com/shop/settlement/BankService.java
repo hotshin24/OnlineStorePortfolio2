@@ -241,6 +241,7 @@ public class BankService {
             }
             change(t, "MATCHED", owner.targetCd(), owner.tableNm(), our.rowId(), now);
             owner.reconciled(our.rowId(), t.bankTransactionId, t.transactedAt);
+            report.settled(owner.tableNm(), our.rowId(), our.confirmedByAdminId(), "통장 거래 " + subject + "와 번호, 금액, 방향이 맞아 닫음");
         }
         for (BankTransferOwner o : owners)
             for (Transfer x : o.findUnseen(now.minusDays(policy.number(PolicyKey.SETTLEMENT_BANK_MATCH_WAIT_DAYS)))) {
@@ -250,6 +251,12 @@ public class BankService {
             }
         report.totals(ourCnt, ourAmt, theirCnt, theirAmt);
     }
+
+    /**
+     * 이 이체 번호로 통장에서 이미 나갔고 아직 되돌아오지 않았나. 지급을 실패로 적고 다시 보내기 전에 부른다.
+     * 통장 거래를 잠그지 않으므로 지급을 잠근 채 불러도 된다. 같은 때에 올라오는 자료는 놓칠 수 있고, 그것은 다음 대사가 차이로 남긴다.
+     */
+    public boolean isOut(String transferReferenceNo) { return mapper.existsOut(transferReferenceNo); }
 
     private void matchPayout(long bankId, Payout p, LocalDateTime now) {
         BankTx t = mapper.lock(bankId);

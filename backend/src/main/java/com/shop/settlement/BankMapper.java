@@ -31,6 +31,8 @@ public interface BankMapper {
 
     int updateMatch(BankTx t);
 
+    boolean existsOut(@Param("no") String transferReferenceNo);
+
     /** 나간 줄과 되돌아온 줄을 서로 묶는다 (WC-432 A) */
     int pairReturned(BankTx t);
 

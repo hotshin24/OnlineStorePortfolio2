@@ -15,8 +15,9 @@ public interface BankTransferOwner {
      *
      * @param amt       통장에서 나갈 원화. 외화 지급처럼 아직 모르면 null이고, 그때는 blockedCn이 있어야 한다
      * @param blockedCn 저절로 완료로 넘기면 안 되는 까닭(승인 전, 취소됨, 담당자가 완료로 적기 전, 승인한 때와 다름). 차이 건에 그대로 보인다. 없으면 null
+     * @param confirmedByAdminId 완료로 적은 관리자. 배치가 맞춘 뒤 남은 차이를 닫을 때 책임자로 적는다. 없으면 null
      */
-    record Transfer(long rowId, Long amt, String blockedCn) {
+    record Transfer(long rowId, Long amt, String blockedCn, Long confirmedByAdminId) {
         public Transfer { if (amt == null && blockedCn == null) throw new IllegalArgumentException("금액을 모르는 이체에는 까닭이 있어야 함"); }
     }
 

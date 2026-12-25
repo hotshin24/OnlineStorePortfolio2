@@ -41,6 +41,10 @@
          WHERE BANK_TRANSACTION_ID = #{bankTransactionId} AND MATCH_STATUS_CD = #{beforeStatusCd}
     </update>
 
+    <select id="existsOut" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SCM_SETTLEMENT_BANK_TRANSACTION WHERE TRANSFER_REFERENCE_NO = #{no} AND BANK_DIRECTION_CD = 'WITHDRAWAL' AND MATCH_STATUS_CD &lt;&gt; 'RETURNED')
+    </select>
+
     <update id="pairReturned">
         UPDATE SCM_SETTLEMENT_BANK_TRANSACTION SET MATCH_STATUS_CD = 'RETURNED', PAIRED_BANK_TRANSACTION_ID = #{pairedBankTransactionId}, MATCHED_AT = #{matchedAt},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}

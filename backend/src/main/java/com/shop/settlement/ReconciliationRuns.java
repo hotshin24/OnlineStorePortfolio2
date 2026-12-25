@@ -24,7 +24,7 @@ import java.util.function.Consumer;
  * <ul>
  *   <li>같은 차이는 한 행이다. 다시 나오면 금액과 횟수를 고치고, 처음 찾은 금액은 그대로 둔다. 담당자와 메모는 건드리지 않는다.</li>
  *   <li>해결한 뒤 다시 나오면 앞 건을 가리키는 새 건이다. 다만 받아들였거나 손실로 넣은 차이가 같은 금액으로 다시 나오면 이미 처리한 것이라 만들지 않는다.</li>
- *   <li>나오지 않게 된 차이를 저절로 닫지 않는다. 사람이 확인하고 닫는다.</li>
+ *   <li>나오지 않게 된 차이를 저절로 닫지 않는다. 사람이 확인하고 닫는다. 이체처럼 번호, 금액, 방향이 모두 맞은 것이 확인된 대상만 {@link Report#settled}로 닫는다.</li>
  * </ul>
  */
 @Component
@@ -50,6 +50,8 @@ public class ReconciliationRuns {
 
     /** 비교하는 쪽이 채우는 결과. found는 부르는 즉시 저장한다 */
     public interface Report extends Consumer<Found> {
+        void settled(String table, long rowId, Long adminId, String memo);
+
         void totals(int ourCnt, long ourAmt, int counterpartCnt, long counterpartAmt);
     }
 
@@ -76,6 +78,17 @@ public class ReconciliationRuns {
                         if (!record(r, t, f)) return;
                         r.differenceCnt++;
                         r.differenceAmt = Math.addExact(r.differenceAmt, f.differenceAmt());
+                    }
+
+                    public void settled(String table, long rowId, Long adminId, String memo) {
+                        Row d = new Row();
+                        d.targetTableNm = table;
+                        d.targetRowId = rowId;
+                        d.differenceKeyVal = t.kindCd + ":";
+                        d.closedByAdminUserId = t.adminId != null ? t.adminId : adminId;
+                        d.ourVal = memo;
+                        d.detectedAt = LocalDateTime.now(clock);
+                        mapper.closeSettled(d);
                     }
 
                     public void totals(int ourCnt, long ourAmt, int counterpartCnt, long counterpartAmt) {
