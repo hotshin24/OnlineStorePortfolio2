@@ -20,7 +20,7 @@ export function GuestContact({ who, errors, onChange }: { who: Who; errors: WhoE
   return (
     <>
       <div data-part="name">
-        <Field label="Your name (required)" autoComplete="name" maxLength={50} value={who.name} error={errors.name} onChange={(e) => onChange({ ...who, name: e.target.value })} />
+        <Field label="Your name (required)" autoComplete="name" maxLength={34} value={who.name} error={errors.name} onChange={(e) => onChange({ ...who, name: e.target.value })} />
       </div>
       <div data-part="mobile">
         <Field label="Mobile number (required)" type="tel" inputMode="numeric" autoComplete="tel" maxLength={13} value={who.mobile} error={errors.mobile} onChange={(e) => onChange({ ...who, mobile: e.target.value })} />

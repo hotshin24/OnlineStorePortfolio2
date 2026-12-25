@@ -143,7 +143,7 @@ export function RightsRequestForm() {
         </div>
         {forOther && (
           <div data-part="subject">
-            <Field label="Their name (required)" maxLength={50} value={subject} error={errors.subject} onChange={(e) => setSubject(e.target.value)} />
+            <Field label="Their name (required)" maxLength={34} value={subject} error={errors.subject} onChange={(e) => setSubject(e.target.value)} />
             <p className={styles.tip}>We&apos;ll call you to confirm that you can act for them. Please don&apos;t send ID documents.</p>
           </div>
         )}

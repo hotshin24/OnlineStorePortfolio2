@@ -6,7 +6,7 @@ import { inquiries, options } from "./inquiries.data";
 // 비회원 문의(IM-1573 A)와 개인정보·권리 요청(IM-1574 A) 화면 (29번). 가짜 응답이라 통과해도 실제 연동이 된 것이 아니다.
 test.skip(process.env.MOCK_GUEST !== "on", "MOCK_GUEST=on일 때만");
 
-const NO = "Q20261225-AB12CD";
+const NO = "Q20261225-104233";
 type Log = { path: string; method: string; body: string }[];
 type Reply = [number, object];
 /** 서버로 간 모든 것을 적는다: 확인 전에 글이 새지 않는지 본다. fail이 답을 주면 그 답 */

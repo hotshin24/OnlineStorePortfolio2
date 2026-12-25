@@ -13,7 +13,7 @@ import styles from "./Inquiry.module.css";
 
 // 비회원 문의 다시 보기 (G2). 확인 한 번에 그 문의 하나만 열린다. 맞는 문의가 없어도 같은 화면과 같은 말로 넘어간다:
 // 여기서 다르게 보이면 남의 번호로 문의가 있는지 알아낼 수 있다.
-const NO = /^Q\d{8}-[A-Z0-9]{6}$/;
+const NO = /^Q\d{8}-\d{6}$/;
 
 export function GuestCheck() {
   const [no, setNo] = useState("");
@@ -51,7 +51,7 @@ export function GuestCheck() {
   function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    const bad = { no: NO.test(inquiryNo) ? undefined : "Enter the inquiry number, for example Q20261225-AB12CD.", mobile: checkWho({ name: "", mobile, agreed: true }).mobile };
+    const bad = { no: NO.test(inquiryNo) ? undefined : "Enter the inquiry number, for example Q20261225-104233.", mobile: checkWho({ name: "", mobile, agreed: true }).mobile };
     setErrors(bad);
     if (bad.no || bad.mobile) return formRef.current?.querySelector<HTMLElement>(`[data-part="${bad.no ? "no" : "mobile"}"] input`)?.focus();
     void ask();
