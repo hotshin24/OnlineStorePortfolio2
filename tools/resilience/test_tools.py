@@ -273,6 +273,12 @@ class Pace(unittest.TestCase):
             with s.assertRaises(AssertionError): scenarios.stock_for(440)
 
 
+class Cut(unittest.TestCase):
+    def test_only_orders_in_flight_count(s):
+        O = lambda *codes: type('O', (), dict(steps=[('x', c, None, 1) for c in codes]))()
+        s.assertEqual([False, True, True, False, False], [scenarios.was_cut(o) for o in (O(200, 201, 201, 200), O(200, 0), O(200, 201, 201, 0), O(0), O(200, 409))])
+
+
 class AdminLogin(unittest.TestCase):
     def test_waits_only_for_the_resend_limit(s):
         soon, bad, ok = (429, dict(code='VERIFICATION_TOO_SOON')), (423, dict(code='ADMIN_LOCKED')), (200, {}); seen = []
