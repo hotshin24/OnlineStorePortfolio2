@@ -13,7 +13,7 @@ admin_pid() { lsof -nP -t -iTCP:5199 -sTCP:LISTEN 2>/dev/null; }
 note() { python3 - "$1" <<'P'
 import sys
 p=sys.argv[1]; t=open(p,encoding='utf-8').read(); assert t.count('<body>')==1
-open(p,'w',encoding='utf-8').write(t.replace('<body>','<body style="padding-top:32px"><div role="note" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;height:32px;line-height:32px;text-align:center;font:600 16px/32px sans-serif;color:#fff;background:#a64b00;pointer-events:none">가짜 AI를 쓴 시연 · 실제 AI를 부르지 않습니다 · 자료는 시험용 DB</div>'))
+open(p,'w',encoding='utf-8').write(t.replace('<body>','<body style="padding-top:32px"><div role="note" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;height:32px;line-height:32px;text-align:center;font:600 16px/32px sans-serif;color:#fff;background:#a64b00;pointer-events:none">가짜 AI를 쓴 시연 · 질문의 뜻을 알아듣지 못하고 정해 둔 상품으로 답합니다 · 자료는 시험용 DB</div>'))
 P
 }
 case "${1:-}" in
@@ -24,9 +24,11 @@ case "${1:-}" in
     mkdir -p "$E/.logs"; touch "$MINE"; cp "$DIR/fake-l2.json" "$SHOP_AI_FAKE_SCRIPT"
     [ -d "$I" ] && export SHOP_DEMO_IMAGE_SOURCE="$I"
     [ -d "$T" ] && [ ! -e "$E/../../db/demo/thumbs" ] && ln -s "$T" "$E/../../db/demo/thumbs"
-    bash "$DIR/l2.sh" up || exit 1
+    export GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx512m" JAVA_TOOL_OPTIONS="-Xmx768m"
+    nice -n 10 bash "$DIR/l2.sh" up || exit 1
+    unset JAVA_TOOL_OPTIONS
     export BACKEND_URL=http://127.0.0.1:8199
-    (cd "$E/../admin" && npx vite build --outDir dist-show --emptyOutDir && note dist-show/index.html && exec npx vite preview --outDir dist-show --port 5199 --strictPort --host 127.0.0.1) >"$E/.logs/admin.log" 2>&1 & echo $! >"$E/.logs/admin.pid"
+    (cd "$E/../admin" && nice -n 10 npx vite build --outDir dist-show --emptyOutDir && note dist-show/index.html && exec npx vite preview --outDir dist-show --port 5199 --strictPort --host 127.0.0.1) >"$E/.logs/admin.log" 2>&1 & echo $! >"$E/.logs/admin.pid"
     for _ in $(seq 1 150); do curl -s -o /dev/null http://127.0.0.1:5199 && break; sleep 2; done
     CI= L2_FILES=hacds-voice-l2 bash "$DIR/l2.sh" test HACDSREADY --project=admin-chromium --reporter=line || exit 1
     echo; cat "$E/.logs/show-hacds.txt" ;;

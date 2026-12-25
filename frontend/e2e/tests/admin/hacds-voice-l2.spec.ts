@@ -47,9 +47,15 @@ const fakeVoice = () => {
   });
 };
 
-/** 1차는 넷, 이어 물은 말(AGAIN_WORDS가 든 질문)이면 가격과 재고 둘만 다시 부르는 가짜 총괄. 가짜 모델은 이번 질문의 글만 본다. 진짜 모델이 이렇게 고르는지는 이 시험이 보지 않는다 */
-const AGAIN_WORDS = ["꼭 필요", "판매 실적", "비교해"];
-const twoRounds = (styleNo: string, lines: object[]) => [lines[0], ...AGAIN_WORDS.map((contains) => ({ agent: "OPERATIONS_MEETING", contains, delayMs: 1500, tools: [], reply: { parts: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"].map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } })), ...lines.slice(1)];
+/**
+ * 가짜 총괄이 부르는 에이전트. 이번 질문의 글만 보고 위에서부터 첫째로 맞는 줄을 쓴다. 대본에 없는 말이면 넷을 모두 부르므로 멈추지 않는다.
+ * 진짜 모델이 이렇게 고르는지는 이 시험이 보지 않는다. 다른 상품을 물어도 도구가 찾는 상품은 같다
+ */
+const TALK: [string[], string[]][] = [
+  [["비교", "낮추", "낮춰", "유지"], ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"]],
+  [["필요할", "꼭 필요", "실적", "팔리", "팔렸"], ["PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT"]],
+];
+const twoRounds = (styleNo: string, lines: object[]) => [lines[0], ...TALK.flatMap(([words, agents]) => words.map((contains) => ({ agent: "OPERATIONS_MEETING", contains, delayMs: 1500, tools: [], reply: { parts: agents.map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }))), ...lines.slice(1)];
 
 /** 판매 순위는 매일 도는 집계에서 나온다. 갓 만든 DB에는 없으므로 먼저 돌린다 */
 async function fillStats(admin: Admin) {
@@ -59,6 +65,9 @@ async function fillStats(admin: Admin) {
   }
 }
 
+/** 가격 변경 요청마다의 결재 상태와 결재한 사람, 때 */
+const approvals = () => sql("SELECT PRICE_CHANGE_REQUEST_NO, PRICE_CHANGE_APPROVAL_STATUS_CD, UPDATED_AT FROM PRD_PRICE_CHANGE_REQUEST ORDER BY PRICE_CHANGE_REQUEST_NO");
+
 // 사람이 실제 마이크로 해 볼 자료를 만든다 (scripts/show-hacds.sh). 시험이 아니다
 if ((process.env.AI_L2 ?? "").includes("HACDSREADY"))
   test("실제 마이크로 해 볼 준비", async ({ admin }) => {
@@ -67,7 +76,7 @@ if ((process.env.AI_L2 ?? "").includes("HACDSREADY"))
     await startAgents("PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "OPERATIONS_MEETING");
     const { styleNo } = await material(), file = process.env.SHOP_AI_FAKE_SCRIPT!;
     writeFileSync(file, JSON.stringify([...twoRounds(styleNo, crossScripts(styleNo).lines), ...JSON.parse(readFileSync(file, "utf8"))]));
-    writeFileSync(resolve(__dirname, "../../.logs/show-hacds.txt"), [`Chrome에서 ${ADMIN}/ai/meeting (로그인은 데모 최고 관리자)`, `1. 말하기: ${FIRST}`, `2. 이어 말하기: ${AGAIN}`, `볼 상품: ${styleNo}. 모델은 가짜라 다른 것을 물어도 답의 상품과 자료는 같습니다`].join("\n") + "\n");
+    writeFileSync(resolve(__dirname, "../../.logs/show-hacds.txt"), [`Chrome에서 ${ADMIN}/ai/meeting (로그인은 데모 최고 관리자)`, `1. 말하기: ${FIRST}`, `2. 이어 말하기: ${AGAIN}`, "3. 이어 말하기: 할인율을 낮추거나 유지하는 경우를 비교해 주세요.", `볼 상품: ${styleNo}. 모델은 가짜라 다른 것을 물어도 답의 상품과 자료는 같습니다`].join("\n") + "\n");
   });
 
 if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
@@ -77,7 +86,8 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
 
   test("말로 안건을 내고, 듣고, 다시 말해 이어 묻는다: 두 회차 (1920×1080, 영상)", async ({ browser, admin }) => {
     await fillStats(admin);
-    const { styleNo } = await material(), { lines } = crossScripts(styleNo);
+    const { styleNo } = await material(), { lines } = crossScripts(styleNo), asked = approvals();
+    expect(asked.length).toBeGreaterThan(0);
     scripts(...twoRounds(styleNo, lines));
     const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
     await hideNames(cx);
@@ -143,11 +153,12 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     writeFileSync(test.info().outputPath("voice.json"), JSON.stringify({ began, ...v }, null, 1));   // 영상에 기기의 목소리를 입힐 때 쓰는 때와 글
     expect(v.local, "이 컴퓨터 안에서만 알아듣게").toEqual([true, true]);
     expect(v.both, "듣기와 읽기가 겹치지 않는다").toBe(0);
-    // DB: 같은 대화의 두 실행. 2차는 두 에이전트만 불렀고, 승인된 요청은 없다
+    // DB: 같은 대화의 두 실행. 2차는 세 에이전트만 불렀다
     const runs = sql("SELECT r.RUN_NO, r.AI_RUN_STATUS_CD, (SELECT COUNT(*) FROM SYS_AI_RUN c WHERE c.PARENT_AI_RUN_ID = r.AI_RUN_ID) FROM SYS_AI_RUN r WHERE r.AI_CONVERSATION_ID = (SELECT MAX(AI_CONVERSATION_ID) FROM SYS_AI_RUN) ORDER BY r.AI_RUN_ID");
     s.note(`DB의 회차: ${JSON.stringify(runs)}`);
-    expect(runs.map((r) => r[2])).toEqual(["4", "2"]);
+    expect(runs.map((r) => r[2])).toEqual(["4", "3"]);
     expect(runs.map((r) => r[1])).toEqual(["SUCCEEDED", "SUCCEEDED"]);
+    expect(approvals(), "두 회차 뒤에도 가격 변경 요청의 결재가 처음 그대로다").toEqual(asked);
     await page.waitForTimeout(1000);
     await s.shot("전체", page, true);
     s.note(`화면의 글: ${(await main.innerText()).replace(/\s+/g, " ").slice(0, 3000)}`);
