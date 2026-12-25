@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { day } from "@/lib/day";
-import { alertIdOf, alertsOn, buyableNow, cancelAlert, requestAlert, type AlertError, type AlertSource, type AlertTarget } from "@/lib/productAlerts";
+import { alertIdOf, alertsOn, buyableNow, cancelAlert, getAlertSettings, putAlertSettings, requestAlert, settingOf, type AlertError, type AlertSettings, type AlertSource, type AlertTarget } from "@/lib/productAlerts";
 import { savedErrorText } from "@/lib/wishlist";
 import { useSignedInAction } from "@/components/layout/useSignedInAction";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -23,11 +23,14 @@ export function AlertButton({ target, name, source, link = false, onMessage }: P
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const restock = target.type === "RESTOCK";
+  // 이 종류를 쉬는 중이면 신청해도 오지 않으므로, 알리고 함께 켠다 (IM-1578 A)
+  const [paused, setPaused] = useState<AlertSettings | null>(null);
 
   async function turnOn() {
     setBusy(true);
     setError(null);
     try {
+      if (paused) await putAlertSettings({ ...paused, [settingOf(target.type)]: true });
       const a = await requestAlert(target, source);
       setOpen(false);
       onMessage(
@@ -62,7 +65,9 @@ export function AlertButton({ target, name, source, link = false, onMessage }: P
     if (alertId) return void turnOff();
     onMessage("");
     setError(null);
+    setPaused(null);
     setOpen(true);
+    getAlertSettings().then((s) => !s[settingOf(target.type)] && setPaused(s), () => {});
   });
   const text = alertId ? (restock ? "Alert is on · Cancel" : "Launch alert is on · Cancel") : restock ? "Notify me when it's back" : "Notify me at launch";
   return (
@@ -80,6 +85,7 @@ export function AlertButton({ target, name, source, link = false, onMessage }: P
             ? "We'll message your registered mobile number once when this size is back. It doesn't reserve the item, and it may sell out again."
             : "We'll message your registered mobile number once when this color goes on sale."}
         </p>
+        {paused && <p role="status">{restock ? "Back in stock" : "Launch"} alerts are off. Turning this on will switch them back on.</p>}
         <p>You can cancel anytime in Product Alerts.</p>
       </ConfirmDialog>
     </>

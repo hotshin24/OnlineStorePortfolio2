@@ -59,6 +59,13 @@ export async function cancelAlert(alertId: number): Promise<void> {
   alertsOn.saved();
 }
 
+/** 종류마다 보내기를 쉬는 설정 (IM-1578 A). 꺼도 신청은 남는다. 광고 수신 동의와 다른 것이다 */
+export type AlertSettings = { restock: boolean; launch: boolean; rowVersion: number };
+const SETTINGS = "/api/members/me/notification-settings";
+export const getAlertSettings = (): Promise<AlertSettings> => call(SETTINGS);
+export const putAlertSettings = (s: AlertSettings): Promise<AlertSettings> => call(SETTINGS, { method: "PUT", body: JSON.stringify(s) });
+export const settingOf = (t: "RESTOCK" | "LAUNCH") => (t === "RESTOCK" ? "restock" : "launch");
+
 /** 알림을 신청할 수 있는 사이즈: 품절이고, 판매 전이거나 끝난 것이 아님 */
 export const alertable = (k: { soldOut?: boolean; saleState?: string | null }) => !!k.soldOut && (k.saleState === "ON_SALE" || k.saleState === "SUSPENDED");
 

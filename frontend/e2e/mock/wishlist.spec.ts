@@ -10,7 +10,7 @@ test.skip(process.env.MOCK_WISHLIST !== "on", "MOCK_WISHLIST=on일 때만 (찜�
 type Reply = readonly [number, unknown];
 type Log = { method: string; path: string; body: Record<string, unknown> | null }[];
 /** 로그인한 회원. 찜한 컬러와 신청은 요청대로 바뀐다. fail이 답을 주면 그 답 */
-async function member(page: Page, o: { wished?: number[]; fail?: (l: Log[number]) => Reply | "drop" | undefined; list?: (r: Route) => unknown; alerts?: unknown; alertKeys?: unknown } = {}) {
+async function member(page: Page, o: { wished?: number[]; fail?: (l: Log[number]) => Reply | "drop" | undefined; list?: (r: Route) => unknown; alerts?: unknown; alertKeys?: unknown; settings?: { restock?: boolean; launch?: boolean } } = {}) {
   const log: Log = [], set = new Set(o.wished ?? []);
   await memberSession(page);
   await page.route("**/api/members/me", (r) => json(r, { name: "김민지", nickname: "minji", memberStatusCd: "ACTIVE" }));
@@ -26,6 +26,16 @@ async function member(page: Page, o: { wished?: number[]; fail?: (l: Log[number]
     if (l.method === "PUT") set.add(Number(last));
     else set.delete(Number(last));
     return l.method === "PUT" ? json(r, { wishlistItemId: 1 }) : r.fulfill({ status: 204 });
+  });
+  let settings = { restock: true, launch: true, rowVersion: 3, ...o.settings };
+  await page.route("**/api/members/me/notification-settings", (r) => {
+    if (r.request().method() === "GET") return json(r, settings);
+    const l = { method: "PUT", path: "settings", body: r.request().postDataJSON() };
+    log.push(l);
+    const bad = o.fail?.(l);
+    if (bad && bad !== "drop") return json(r, bad[1], bad[0]);
+    settings = { ...l.body, rowVersion: settings.rowVersion + 1 };
+    return json(r, settings);
   });
   await page.route("**/api/members/me/product-alerts**", (r) => {
     if (r.request().method() === "GET") return json(r, o.alerts ?? alertPage);
@@ -258,6 +268,40 @@ test("[가짜 응답] 찜한 뒤 내린 금액: 할인율과 따로 글로, 내�
   await expect(only).toBeChecked();
   await expect(only).toBeFocused();
   expect(asked.at(-1)).toBe("?dropped=true");
+});
+
+test("[가짜 응답] 알림을 종류마다 쉰다: 신청은 남고, 다시 켤 때 지난 알림은 오지 않는다고 알린다", async ({ page }) => {
+  let bad: Reply | undefined;
+  const log = await member(page, { fail: () => bad });
+  await page.goto(`${CUSTOMER}/account/alerts`);
+  const restock = page.getByRole("checkbox", { name: "Back in stock" });
+  await expect(restock).toBeChecked();
+  const rows = await page.getByRole("main").getByRole("article").count();
+  await restock.click();
+  await expect(restock).not.toBeChecked();
+  await expect(page.getByText("Back in stock alerts are paused. Your list stays as it is.")).toBeVisible();
+  expect(log).toEqual([{ method: "PUT", path: "settings", body: { restock: false, launch: true, rowVersion: 3 } }]);
+  await expect(page.getByRole("main").getByRole("article")).toHaveCount(rows);
+  await expect(page.getByText("Paused. Turn on back in stock alerts to get this.").first()).toBeVisible();
+  await expect(page.getByText("Paused. Turn on launch alerts")).toHaveCount(0);
+  await clean(page);
+  await restock.click();
+  await expect(page.getByText("We won't send the ones you missed while they were off.")).toBeVisible();
+  bad = [409, { code: "ROW_VERSION_CONFLICT" }];
+  await page.getByRole("checkbox", { name: "Launch" }).click();
+  await expect(page.getByText("This was changed on another device. Please check again.")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Launch" })).toBeChecked();
+});
+
+test("[가짜 응답] 쉬는 중에 새로 신청하면 알리고 함께 켠다", async ({ page }) => {
+  const log = await member(page, { settings: { restock: false } });
+  await page.goto(`${CUSTOMER}/products/MOCK002`);
+  await page.getByRole("button", { name: /XXL/ }).click();
+  await page.getByRole("main").getByRole("button", { name: /^Notify me when it's back/ }).click();
+  await expect(page.getByText("Turning this on will switch them back on.")).toBeVisible();
+  await page.getByRole("button", { name: "Turn on alert" }).click();
+  await expect(page.getByText(/Alert is on/).first()).toBeVisible();
+  expect(log.map((l) => l.path)).toEqual(["settings", "alerts"]);
 });
 
 // 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만

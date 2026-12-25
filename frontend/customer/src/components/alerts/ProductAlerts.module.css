@@ -83,3 +83,19 @@ button.wrap {
   padding: var(--sp05) var(--sp10);
   line-height: 20px;
 }
+
+/* 종류별 설정 (IM-1578 A) */
+.settings {
+  margin-bottom: var(--sp30);
+}
+
+.settings .switch {
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  margin: 0;
+}
+
+.settings .switch input {
+  margin: 0;
+}

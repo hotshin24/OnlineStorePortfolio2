@@ -2,19 +2,20 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import { day } from "@/lib/day";
 import { productHref } from "@/lib/product";
-import { cancelAlert, getAlerts, requestAlert, type AlertError, type AlertRow } from "@/lib/productAlerts";
+import { cancelAlert, getAlerts, getAlertSettings, requestAlert, settingOf, type AlertError, type AlertRow, type AlertSettings as Settings } from "@/lib/productAlerts";
 import { savedErrorText } from "@/lib/wishlist";
 import { CursorList, useList } from "@/components/account/CursorList";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import form from "@/components/ui/Form.module.css";
 import account from "@/components/account/Account.module.css";
+import { AlertSettings } from "./AlertSettings";
 import styles from "./ProductAlerts.module.css";
 
-// 내 상품 알림 (A2, IM-1563 A). 알림을 끄는 길은 신청 취소 하나다.
+// 내 상품 알림 (A2, IM-1563 A). 하나를 그만 받으려면 신청 취소, 한동안 쉬려면 종류별 설정 (IM-1578 A).
 const waiting = (a: AlertRow) => a.status === "WAITING" || a.status === "SEND_REQUESTED";
 const label = (a: AlertRow) => [a.styleNm, a.colorDisplayNm, a.sizeCd].filter(Boolean).join(", ");
 
@@ -24,6 +25,10 @@ export function ProductAlerts() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // 읽지 못하면 설정 구역만 없고 목록은 그대로
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const load = useCallback(() => void getAlertSettings().then(setSettings, () => setSettings(null)), []);
+  useEffect(load, [load]);
 
   async function run(work: () => Promise<unknown>, done: string) {
     if (busy) return;
@@ -50,7 +55,8 @@ export function ProductAlerts() {
       <h1 className={account.title}>
         <strong>Product Alerts</strong>
       </h1>
-      <p className={account.text}>We&apos;ll message your registered mobile number once per alert. To stop an alert, cancel it here.</p>
+      <p className={account.text}>We&apos;ll message your registered mobile number once per alert.</p>
+      {settings && <AlertSettings settings={settings} onChange={setSettings} onStale={load} />}
       <p className={message ? form.notice : styles.quiet} role="status">
         {message}
       </p>
@@ -66,6 +72,7 @@ export function ProductAlerts() {
                   <h2 id={`al-${a.alertId}`}>{href ? <Link href={href}>{a.styleNm}</Link> : a.styleNm}</h2>
                   <p className={styles.sub}>{[a.colorDisplayNm, a.sizeCd].filter(Boolean).join(" · ")}</p>
                   <p>{state(a)}</p>
+                  {a.status === "WAITING" && settings && !settings[settingOf(a.type)] && <p className={styles.sub}>Paused. Turn on {a.type === "RESTOCK" ? "back in stock" : "launch"} alerts to get this.</p>}
                   {!a.available && <p className={styles.sub}>This item is no longer available.</p>}
                   {a.status === "FAILED" && (
                     <p className={styles.sub}>
