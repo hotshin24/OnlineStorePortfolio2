@@ -279,8 +279,8 @@ class AccidentAndBasisTest {
         Result one = admin(() -> money.received(SHIPMENT, id, 10_000, NOW.minusHours(1), d.rowVersion()));
         admin(() -> money.received(SHIPMENT, id, 30_000, NOW, one.rowVersion()));
         assertThat(approve(1, request(OTHER, id, ask("REDUCED_SETTLEMENT", 30_000, "SETTLEMENT_CONFIRMED")))).isEqualTo("APPROVED");
-        LocalDate found = NOW.toLocalDate().minusDays(2);
-        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> approvals.request(SHIPMENT, id, repay(1_000, "멀쩡함", NOW.toLocalDate().minusDays(6)), version(id)));
+        LocalDate found = NOW.toLocalDate().minusDays(2), detected = jdbc.queryForObject("SELECT DATE(DETECTED_AT) FROM DLV_WAYBILL_ACCIDENT WHERE WAYBILL_ACCIDENT_ID = ?", LocalDate.class, id);
+        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> approvals.request(SHIPMENT, id, repay(1_000, "멀쩡함", detected.minusDays(1)), version(id)));
         fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> approvals.request(SHIPMENT, id, repay(30_001, "멀쩡함", found), version(id)));   // 청구한 38,000이 아니라 받은 30,000까지
         assertThat(approve(1, request(OTHER, id, repay(20_000, "멀쩡함", found)))).isEqualTo("APPROVED");
         assertThat(queries.detail(SHIPMENT, id).approvals().repaidAmt()).isEqualTo(20_000);
