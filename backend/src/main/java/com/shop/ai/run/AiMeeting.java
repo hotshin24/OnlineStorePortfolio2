@@ -253,12 +253,15 @@ class AiMeeting {
         if (price) seen.addAll(decided);
         List<AiAnswer.Basis> basis = new ArrayList<>(good.stream().flatMap(p -> p.basis().stream()).toList());
         List<String> skipped = new ArrayList<>();
-        AiAnswer.SystemCheck check = readMore(me, own, seen, basis, skipped, good.stream().anyMatch(p -> p.task().def().code().equals("DAILY_CHECK_EXPLAINER")), end - forReport / 2, canceled);
+        // 정한 상품의 재고는 요청이나 순위에 없는 상품이어도 다 읽는다: 도우미가 일부만 읽었으면 결론에서 그 상품이 빠진다 (12번이 찾음)
+        Set<String> toCheck = new LinkedHashSet<>();
+        if (focused.styleNos() != null && good.stream().anyMatch(p -> p.task().def().code().equals("OPERATIONS_ASSISTANT"))) focused.styleNos().stream().limit(MeetingFacts.PRODUCTS).forEach(toCheck::add);
+        AiAnswer.SystemCheck check = readMore(me, own, toCheck, seen, basis, skipped, good.stream().anyMatch(p -> p.task().def().code().equals("DAILY_CHECK_EXPLAINER")), end - forReport / 2, canceled);
         List<String> notCompared = new ArrayList<>(MeetingConflicts.notCompared(seen));
         notCompared.addAll(skipped);
         // 할인 요청의 상품은 갈린 판단이 없어도 싣는다: 다음 회차가 그것을 이어받는다
         AiAnswer.AskedPeriod asked = asked(asking, good, missing);
-        Map<String, Goods> goods = store.goods(MeetingConflicts.toCheck(seen));
+        Map<String, Goods> goods = store.goods(toCheck);
         Function<String, Goods> named = no -> goods.getOrDefault(no, Goods.UNKNOWN);
         List<AiAnswer.Conflict> conflicts = MeetingConflicts.find(seen, lowStock.getAsInt(), named).stream().filter(c -> focused.has(c.styleNo())).toList();
         List<AiAnswer.ProductFacts> products = MeetingFacts.of(focused.styleNos() != null ? focused.styleNos() : java.util.stream.Stream.concat(MeetingConflicts.requested(seen).stream(), conflicts.stream().map(AiAnswer.Conflict::styleNo)).toList(), seen, lowStock.getAsInt(), named, previous, asked != null && Boolean.TRUE.equals(asked.matched()) ? asked.label() : null, about == null ? List.of() : about.requestNos(), today(asking), good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet())).stream().map(p -> notices.isEmpty() ? p : p.noticed(String.join(" ", notices), MeetingFacts.DECIDE)).sorted(java.util.Comparator.comparing(p -> p.discounts() == null || p.discounts().isEmpty())).toList();   // 할인 요청이 있는 상품을 앞에
@@ -296,7 +299,7 @@ class AiMeeting {
      * 부분들이 읽지 않은 것을 서버가 직접 읽어 견줄 줄을 채운다: 결재를 기다리는 요청마다의 상품과 할인 한도(HX-22), 요청과 순위에 나온 품번의 재고 모두(HX-17), 오늘의 검사.
      * 도우미와 같은 관문을 지나므로 묻는 관리자의 권한과 담당 창고만큼만 읽고, 읽은 것은 이 실행의 도구 호출로 남는다. 읽지 못하면 견주지 못했다고 적힌다.
      */
-    private AiAnswer.SystemCheck readMore(AiSubject.Admin me, Numbered own, List<MeetingConflicts.Seen> seen, List<AiAnswer.Basis> basis, List<String> skipped, boolean daily, long until, BooleanSupplier canceled) throws InterruptedException {
+    private AiAnswer.SystemCheck readMore(AiSubject.Admin me, Numbered own, Set<String> toCheck, List<MeetingConflicts.Seen> seen, List<AiAnswer.Basis> basis, List<String> skipped, boolean daily, long until, BooleanSupplier canceled) throws InterruptedException {
         for (String no : MeetingConflicts.waiting(seen).stream().limit(MOST_REQUESTS).toList()) {
             if (seen.stream().anyMatch(s -> no.equals(s.head().get("requestNo")))) continue;
             com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "price_request", Map.of("requestNo", no), until, canceled);
@@ -306,7 +309,8 @@ class AiMeeting {
         int stocks = 0;
         com.shop.ai.tool.AiToolGate.Outcome last = null;
         boolean whole = true;
-        for (String no : MeetingConflicts.toCheck(seen)) {
+        toCheck.addAll(MeetingConflicts.toCheck(seen));
+        for (String no : toCheck) {
             if (stocks == MOST_STYLES || last != null && last.denial() == com.shop.ai.tool.AiToolGate.Denial.PERMISSION) break;
             if (seen.stream().anyMatch(s -> s.tool().equals("stock_search") && s.complete() && s.rows().stream().anyMatch(r -> no.equals(r.get("styleNo"))))) continue;
             com.shop.ai.tool.AiToolGate.Outcome o = readAny(me, own, "stock_search", Map.of("styleNo", no), until, canceled);

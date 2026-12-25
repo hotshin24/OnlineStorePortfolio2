@@ -849,6 +849,33 @@ class AiRunDbTest {
         }
     }
 
+    @Test
+    @DisplayName("할인 요청이 없는 상품으로 바꾼 뒤 재고만 이어 묻고 도우미가 재고를 일부만 읽어도, 서버가 다 읽어 그 상품의 결론이 온다")
+    void switchedToProductWithoutRequest() throws Exception {
+        model.clear();
+        String knit = "MW26FWKN002";
+        ToolCall part = new ToolCall("k", "stock_search", Map.of("styleNo", knit, "limit", 1)), all = new ToolCall("k", "stock_search", Map.of("limit", 1));
+        model.thenText(MEETING, scoped("ONE", OPS)).thenTools(OPS, part).thenText(OPS, said("읽음")).thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");
+        Map<String, Object> r = askMeeting("key-switch-1", knit + "의 재고를 봐 주세요", null);
+        long qty = jdbc.queryForObject("SELECT SUM(t.GENERAL_ORDERABLE_QTY) FROM INV_STOCK t JOIN PRD_SKU k ON k.SKU_ID = t.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = ?", Long.class, knit);
+        assertStockOf(r, knit, qty);
+
+        model.clear();
+        model.thenText(MEETING, scoped("ALL", OPS)).thenTools(OPS, all).thenText(OPS, said("읽음")).thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");
+        r = askMeeting("key-switch-2", "그건 재고가 얼마나 남았나요?", r.get("conversationNo"));
+        assertStockOf(r, knit, qty);
+        model.clear();
+    }
+
+    private static void assertStockOf(Map<String, Object> r, String styleNo, long qty) {
+        List<?> products = (List<?>) meetingOf(r).get("products");
+        assertThat(products).as(String.valueOf(meetingOf(r))).hasSize(1);
+        Map<?, ?> p = (Map<?, ?>) products.getFirst(), stock = (Map<?, ?>) p.get("stock");
+        assertThat(p.get("styleNo")).isEqualTo(styleNo);
+        assertThat(p.get("styleNm")).as("상품 이름도 온다").isNotNull();
+        assertThat(((Number) stock.get("totalQty")).longValue()).isEqualTo(qty);
+    }
+
     /** @param plenty 재고가 넉넉하고 1차에 매출을 부르지 않아 갈린 판단이 없는 때 */
     private void carries(boolean plenty) throws Exception {
         model.clear();
