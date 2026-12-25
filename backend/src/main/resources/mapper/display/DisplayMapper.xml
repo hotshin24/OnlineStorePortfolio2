@@ -76,8 +76,9 @@
          WHERE DISPLAY_PUBLISH_HIST_ID = #{id} AND PUBLISH_END_AT IS NULL
     </update>
 
-    <!-- 끝나는 시각은 게시한 내용의 것을 본다: 고치는 중인 행의 시각이 아니다. 작업이 늦어도 지난 것은 보이지 않는다 -->
-    <sql id="stillOpen">(JSON_VALUE(v.CONTENT_JSON, '$.endAt') IS NULL OR JSON_VALUE(v.CONTENT_JSON, '$.endAt' RETURNING DATETIME) > #{now})</sql>
+    <!-- 끝나는 시각은 게시한 내용의 것을 본다: 고치는 중인 행의 시각이 아니다. 작업이 늦어도 지난 것은 보이지 않는다.
+         RETURNING DATETIME은 "2026-12-09T12:00" 모양을 읽지 못해 NULL이 된다. CAST는 읽는다 -->
+    <sql id="stillOpen">(JSON_VALUE(v.CONTENT_JSON, '$.endAt') IS NULL OR CAST(JSON_VALUE(v.CONTENT_JSON, '$.endAt') AS DATETIME(6)) > #{now})</sql>
     <select id="findOpenAll" resultType="com.shop.display.domain.DisplayRows$Version">
         SELECT v.DISPLAY_PUBLISH_HIST_ID, v.EXHIBITION_ID, v.NOTICE_ID, v.PUBLISH_VER, v.PUBLISH_START_AT, v.CONTENT_JSON,
                (SELECT f.PUBLISH_START_AT FROM PRM_DISPLAY_PUBLISH_HIST f WHERE f.PUBLISH_TARGET_KEY_VAL = v.PUBLISH_TARGET_KEY_VAL ORDER BY f.PUBLISH_VER LIMIT 1) AS FIRST_START_AT

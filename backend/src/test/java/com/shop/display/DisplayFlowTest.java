@@ -537,7 +537,8 @@ class DisplayFlowTest {
             long draft = create("SECRET", NOW.minusHours(1), null), shown = live("Shown", null);
             String a = mvc.perform(get("/api/exhibitions/" + no(draft)).header("X-Sales-Channel", "PC")).andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
             String b = mvc.perform(get("/api/exhibitions/EXH2612-9999").header("X-Sales-Channel", "PC")).andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
-            assertThat(a.replace(no(draft), "#")).isEqualTo(b.replace("EXH2612-9999", "#"));
+            String trace = "\"traceId\":\"[^\"]*\"";   // 요청마다 다른 번호
+            assertThat(a.replace(no(draft), "#").replaceAll(trace, "")).isEqualTo(b.replace("EXH2612-9999", "#").replaceAll(trace, ""));
             assertThat(mvc.perform(get("/api/exhibitions").header("X-Sales-Channel", "PC")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).contains("Shown").doesNotContain("SECRET");
             mvc.perform(get("/api/exhibitions/" + no(shown)).header("X-Sales-Channel", "PC")).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Shown")).andExpect(jsonPath("$.sections[0].alt").isEmpty());
             mvc.perform(get("/api/exhibitions/" + no(shown) + "/sections/" + tabOf("코트") + "/products").header("X-Sales-Channel", "PC")).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].styleNo").exists());
