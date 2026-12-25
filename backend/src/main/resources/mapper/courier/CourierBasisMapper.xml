@@ -85,7 +85,8 @@
            AND r.DELETED_AT IS NULL AND r.VERIFIED_AT IS NOT NULL AND r.APPLY_START_DT &lt;= #{dt} AND (r.APPLY_END_DT IS NULL OR r.APPLY_END_DT &gt;= #{dt})
            AND NOT EXISTS (SELECT 1 FROM DLV_COURIER_RATE c WHERE c.PREVIOUS_COURIER_RATE_ID = r.COURIER_RATE_ID AND c.RATE_CHANGE_REASON_CD = 'INPUT_CORRECTION' AND c.DELETED_AT IS NULL AND c.VERIFIED_AT IS NOT NULL)
          ORDER BY r.MIN_WEIGHT_GRAM_VAL, r.COURIER_RATE_ID
-           FOR SHARE OF r
+        <if test="lock == 'SHARE'">FOR SHARE OF r</if>
+        <if test="lock == 'UPDATE'">FOR UPDATE OF r</if>
     </select>
 
     <!-- 처음 쓴 때만 적는다. 확인은 그대로 유효해야 하므로 행 버전을 올리지 않는다 -->

@@ -149,12 +149,19 @@ public class CourierRateService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<Applied> apply(String type, String serviceTypeCd, String boxSizeCd, String remoteAreaCd, Integer weightGram, LocalDate dt) {
-        List<CourierRate> usable = mapper.findUsableRates(vendors.id(props.carrierVendorCd()), type, serviceTypeCd, boxSizeCd, remoteAreaCd, dt);
-        CourierRate r = usable.stream().filter(x -> weightGram == null ? x.minWeightGramVal == 0 && x.maxWeightGramVal == null
-                : weightGram > x.minWeightGramVal && (x.maxWeightGramVal == null || weightGram <= x.maxWeightGramVal)).findFirst().orElse(null);
+        long vendorId = vendors.id(props.carrierVendorCd());
+        CourierRate seen = pick(mapper.findUsableRates(vendorId, type, serviceTypeCd, boxSizeCd, remoteAreaCd, dt, null), weightGram);
+        if (seen == null) return Optional.empty();
+        // 처음 쓰는 단가면 바로 쓰기 잠금을 건다. 여럿이 읽기 잠금을 건 채 처음 쓴 때를 적으려 하면 서로를 막는다
+        CourierRate r = pick(mapper.findUsableRates(vendorId, type, serviceTypeCd, boxSizeCd, remoteAreaCd, dt, seen.firstAppliedAt == null ? "UPDATE" : "SHARE"), weightGram);
         if (r == null) return Optional.empty();
         if (r.firstAppliedAt == null) mapper.markRateApplied(r.courierRateId, LocalDateTime.now(clock));
         return Optional.of(new Applied(r.courierRateId, r.baseFreightAmt, r.surchargeFreightAmt));
+    }
+
+    private static CourierRate pick(List<CourierRate> usable, Integer weightGram) {
+        return usable.stream().filter(x -> weightGram == null ? x.minWeightGramVal == 0 && x.maxWeightGramVal == null
+                : weightGram > x.minWeightGramVal && (x.maxWeightGramVal == null || weightGram <= x.maxWeightGramVal)).findFirst().orElse(null);
     }
 
     // ---------------------------------------------------------------- 검사

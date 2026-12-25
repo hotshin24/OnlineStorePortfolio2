@@ -86,7 +86,7 @@ public class AdminWarehouseController {
 
     public record IssueWaybillRequest(@NotEmpty List<@Valid PackLineRequest> lines, @NotBlank String boxSizeCd) {}
 
-    public record PackVerificationRequest(@NotBlank String methodCd) {}
+    public record PackVerificationRequest(@NotBlank String methodCd, @Min(1) @jakarta.validation.constraints.Max(100_000) Integer weightGram) {}
 
     public record PickShortageRequest(@Min(1) int qty, @NotBlank String noticeNo) {}
 
@@ -156,7 +156,7 @@ public class AdminWarehouseController {
     public ResponseEntity<Void> verifyPack(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
                                            @Valid @RequestBody PackVerificationRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
-        work.verifyPack(id, body.methodCd());
+        work.verifyPack(id, body.methodCd(), body.weightGram());
         log(p, req, "DLV_SHIPMENT_WAYBILL", id, "포장 확인", Map.of("확인방법코드", body.methodCd()));
         return ResponseEntity.noContent().build();
     }

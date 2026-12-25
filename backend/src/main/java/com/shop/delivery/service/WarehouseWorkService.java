@@ -7,6 +7,7 @@ import com.shop.common.actor.ActorContext;
 import com.shop.common.actor.ActorType;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.web.BusinessException;
+import com.shop.courier.service.CourierRateService;
 import com.shop.common.web.ErrorCode;
 import com.shop.delivery.DeliveryProperties;
 import com.shop.delivery.carrier.CourierClient;
@@ -100,11 +101,13 @@ public class WarehouseWorkService {
 
     private final ExternalVendors vendors;
     private final DeclaredValues declaredValues;
+    private final CourierRateService rates;
 
     public WarehouseWorkService(DeliveryMapper mapper, DeliveryHistory history, OrderShipmentSupport orders, StockShipmentService stock,
                                 StockCommitmentService commitments, RefundRequestService refunds, DeliveryJudge judge,
                                 CourierClient carrier, FieldCipher cipher, DeliveryProperties props, PlatformTransactionManager tm, Clock clock, DeliveryNotices notices,
-                                BusinessCalendar calendar, ExternalVendors vendors, DeclaredValues declaredValues) {
+                                BusinessCalendar calendar, ExternalVendors vendors, DeclaredValues declaredValues, CourierRateService rates) {
+        this.rates = rates;
         this.declaredValues = declaredValues;
         this.vendors = vendors;
         this.calendar = calendar;
@@ -610,9 +613,16 @@ public class WarehouseWorkService {
 
     // ---------------------------------------------------------------- 포장 확인
 
-    /** 박스 포장 확인 (DC-77 B): 일시·확인 작업자(관리자)·방식(바코드 검수 / 수기 실물 확인) */
     @Transactional
-    public void verifyPack(long waybillId, String methodCd) {
+    public void verifyPack(long waybillId, String methodCd) { verifyPack(waybillId, methodCd, null); }
+
+    /**
+     * 박스 포장 확인 (DC-77 B): 일시·확인 작업자(관리자)·방식(바코드 검수 / 수기 실물 확인). 그날의 운임표에서 택배사에 낼 운임을 복사한다 (DC-11 A, DC-252 A).
+     *
+     * @param weightGram 잰 무게. 비우면 무게와 상관없이 정해지는 운임만 고른다. 맞는 운임이 없어도 출고는 막지 않는다
+     */
+    @Transactional
+    public void verifyPack(long waybillId, String methodCd, Integer weightGram) {
         long adminId = requireAdmin();
         if (!PACK_METHODS.contains(methodCd)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "포장 확인 방식이 잘못됐습니다: " + methodCd);
         ShipmentWaybillRow w = mapper.lockWaybill(waybillId);
@@ -622,6 +632,13 @@ public class WarehouseWorkService {
         w.packVerifiedAt = now();
         w.packVerifiedByAdminUserId = adminId;
         w.packVerificationMethodCd = methodCd;
+        w.weightGramVal = weightGram;
+        // 도착 보장 배송은 아직 팔지 않아 출고는 모두 일반 배송이다
+        CourierRateService.Applied a = rates.apply("SHIP", "STANDARD", w.boxSizeCd, mapper.findShipment(w.shipmentId).remoteAreaCd, weightGram, w.packVerifiedAt.toLocalDate()).orElse(null);
+        w.courierRateId = a == null ? null : a.courierRateId();
+        w.baseFreightAmt = a == null ? null : a.baseFreightAmt();
+        w.surchargeFreightAmt = a == null ? null : a.surchargeFreightAmt();
+        w.freightBearerCd = a == null ? null : "COMPANY";
         if (mapper.updatePackVerified(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
     }
 

@@ -23,7 +23,7 @@ public interface CourierBasisMapper {
     long countRates(@Param("type") String type, @Param("box") String box, @Param("area") String area, @Param("dt") LocalDate dt, @Param("unverifiedOnly") boolean unverifiedOnly);
     /** 그날 쓸 수 있는 행: 확인됐고, 확인된 입력 정정으로 바뀌지 않았고, 기간이 맞는 것. 공유 잠금 */
     List<CourierRate> findUsableRates(@Param("vendorId") long vendorId, @Param("type") String type, @Param("service") String service, @Param("box") String box,
-                                      @Param("area") String area, @Param("dt") LocalDate dt);
+                                      @Param("area") String area, @Param("dt") LocalDate dt, @Param("lock") String lock);
     int markRateApplied(@Param("id") long courierRateId, @Param("at") LocalDateTime at);
 
     RemoteArea lockArea(long remoteAreaPostcodeId);

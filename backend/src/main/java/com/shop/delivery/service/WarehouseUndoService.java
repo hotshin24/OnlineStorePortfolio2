@@ -225,6 +225,11 @@ public class WarehouseUndoService {
                 n.packVerifiedAt = old.packVerifiedAt;
                 n.packVerifiedByAdminUserId = old.packVerifiedByAdminUserId;
                 n.packVerificationMethodCd = old.packVerificationMethodCd;
+                n.weightGramVal = old.weightGramVal;   // 같은 상자라 운임도 그대로다
+                n.courierRateId = old.courierRateId;
+                n.baseFreightAmt = old.baseFreightAmt;
+                n.surchargeFreightAmt = old.surchargeFreightAmt;
+                n.freightBearerCd = old.freightBearerCd;
             }
             mapper.insertWaybill(n);
             mapper.moveWaybillItems(new ItemQtyChange(n.shipmentWaybillId, waybillId, 0, null));
