@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { INQUIRY_STATUS, questionType, TOPIC } from "@/config/inquiry";
+import { PRIVACY_REQUESTS_ENABLED, INQUIRY_STATUS, questionType, TOPIC } from "@/config/inquiry";
 import { day } from "@/lib/day";
 import { deleteQuestion, getInquiries, getMyQuestions, inquiryErrorText, type InquiryError, type InquiryRow, type MyQuestion } from "@/lib/inquiries";
 import { CursorList, useList } from "@/components/account/CursorList";
@@ -40,6 +40,11 @@ function Inquiries() {
       <Link href="/account/inquiries/new" className={styles.ask}>
         Ask a question
       </Link>
+      {PRIVACY_REQUESTS_ENABLED && (
+        <p className={styles.sub}>
+          About your personal data? <Link href="/privacy-request">Make a privacy request</Link>.
+        </p>
+      )}
       <CursorList list={list} className={styles.rows} failed="Your inquiries couldn't be loaded." empty="You haven't asked us anything yet.">
         {list.page?.items.map((i) => (
           <li key={i.inquiryNo}>
