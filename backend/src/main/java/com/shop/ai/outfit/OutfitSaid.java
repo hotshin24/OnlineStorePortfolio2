@@ -85,14 +85,29 @@ final class OutfitSaid {
         for (Kind k : List.of(Kind.COLOR, Kind.MATERIAL)) for (String v : stated.refused(k)) {
             Set<String> at = new LinkedHashSet<>();
             for (String c : clauses(text)) {
-                Set<String> here = places(c, k, v);
-                if (here != null) at.addAll(here);
+                at.addAll(right(c, k, v));
             }
             if (at.isEmpty()) out.add(k + "=" + v);
             else at.forEach(p -> out.add(p + ":" + k + "=" + v));
         }
         return out;
     }
+
+    /** 싫다는 값이 바로 붙은 부위만: "검정 하의는 싫어요", "하의는 검정 말고". "흰색은 빼고 상의 하의요"는 부위를 말한 것이 아니다 */
+    private Set<String> right(String c, Kind k, String v) {
+        Set<String> out = new LinkedHashSet<>();
+        List<MatchResult> parts = PART.matcher(c).results().toList();
+        for (int i = 0; i < parts.size(); i++) {
+            MatchResult m = parts.get(i);
+            String[] before = c.substring(0, m.start()).strip().split("[\\s,:]+");
+            if (before.length > 0 && !NEGATED.matcher(before[before.length - 1]).find() && said.has(before[before.length - 1], k, v)) out.add(part(m));
+            String after = c.substring(m.end(), i + 1 < parts.size() ? parts.get(i + 1).start() : c.length());
+            if (AFTER.matcher(after).find() && said.has(after, k, v)) out.add(part(m));
+        }
+        return out;
+    }
+
+    private static final Pattern NEGATED = Pattern.compile("말고|빼고|제외|싫");
 
     /** 고객이 이 값을 다른 부위에만 붙여 말했다 */
     boolean elsewhere(String part, Kind k, String v) {

@@ -74,6 +74,11 @@ class OutfitSaidTest {
             assertThat(turn(t.state(), "show me more", "want", "TOP:COLOR=BLACK").state().wants()).as(said + ", 다음 말").isEmpty();
         }
         assertThat(turn(NOW.refused(List.of("COLOR=BLACK")), "a black top is fine after all").state().refused()).isEmpty();
+        for (String said : List.of("흰색은 빼고 남자 상의 하의요", "anything but white for him: top and bottoms", "흰색 말고 상의랑 하의", "no white, a top and bottoms"))
+            assertThat(turn(NOW.budget(null, false), said).sets().values().stream().flatMap(List::stream).map(OutfitState.Item::colorCd)).as(said).isNotEmpty().containsOnly("BK");
+        for (String said : List.of("흰색 하의는 싫어요", "하의는 흰색 말고요", "no white bottoms")) {
+            assertThat(turn(NOW.budget(null, false), said).state().refused()).as(said).containsExactly("BOTTOM:COLOR=WHITE");
+        }
         OutfitTurn part = turn(NOW.budget(null, false), "no black bottoms");
         assertThat(part.sets().values().stream().flatMap(List::stream).filter(i -> i.part().equals("BOTTOM")).map(OutfitState.Item::colorCd)).isNotEmpty().containsOnly("WH");
         assertThat(turn(NOW.budget(null, false), "울은 못 입어요").sets().values().stream().flatMap(List::stream).map(OutfitState.Item::styleNo)).isNotEmpty().noneMatch(n -> n.endsWith("100"));
