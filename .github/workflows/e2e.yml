@@ -13,11 +13,12 @@ on:
       - ".github/workflows/e2e.yml"
   # 손으로 부를 때는 일부만 돌릴 수 있다 (22번, 2026-12-25). 비우면 전체. 푸시로 돌 때는 언제나 전체다
   # gh workflow run e2e.yml --ref <브랜치> -f args="tests/admin/discounts.spec.ts --project=admin-chromium"
-  # gh workflow run e2e.yml --ref <브랜치> -f mock="discounts pickups"      가짜 응답 시험만 (DB와 서버 없음)
+  # gh workflow run e2e.yml --ref <브랜치> -f mock="discounts pickups"      가짜 응답 시험만 (DB와 서버 없음). 관리자만이면 -f app=admin
   workflow_dispatch:
     inputs:
       args: { description: "실제 서버 시험에 줄 Playwright 인자", required: false, type: string, default: "" }
       mock: { description: "가짜 응답 시험(mock/)만 돌릴 때의 인자", required: false, type: string, default: "" }
+      app: { description: "가짜 응답 시험에서 띄울 앱 (빌드 시간을 줄임)", required: false, type: choice, default: both, options: [both, admin, customer] }
 
 concurrency:
   # 일부만 돌리는 것은 서로 멈추지 않는다
@@ -72,7 +73,7 @@ jobs:
         working-directory: frontend/e2e
         env:
           ARGS: ${{ inputs.mock }}
-          MOCK_ONLY: admin
+          MOCK_ONLY: ${{ inputs.app }}
           E2E_OUTPUT_DIR: ${{ github.workspace }}/frontend/e2e/test-results
         run: |
           (cd ../admin && npx tsc -b)
