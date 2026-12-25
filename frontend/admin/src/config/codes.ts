@@ -1061,3 +1061,15 @@ export const ACCOUNT_VERIFY_METHOD: CodeList = [["PHONE", "전화"], ["VISIT", "
 export const ACCOUNT_CONTACT_SOURCE: CodeList = [["SUPPLIER_CONTACT", "저장된 담당자"], ["CONTRACT", "계약서"], ["OFFICIAL_REGISTRY", "공공 등록 정보"]];
 export const TRADE_CURRENCY: CodeList = [["KRW", "원화 (KRW)"], ["USD", "미국 달러 (USD)"], ["CNY", "중국 위안 (CNY)"], ["VND", "베트남 동 (VND)"], ["EUR", "유로 (EUR)"], ["JPY", "일본 엔 (JPY)"]];
 export const BANK: CodeList = [["002", "KDB산업은행"], ["003", "IBK기업은행"], ["004", "KB국민은행"], ["007", "수협은행"], ["011", "NH농협은행"], ["020", "우리은행"], ["023", "SC제일은행"], ["027", "한국씨티은행"], ["031", "iM뱅크"], ["032", "부산은행"], ["034", "광주은행"], ["035", "제주은행"], ["037", "전북은행"], ["039", "경남은행"], ["045", "새마을금고"], ["048", "신협"], ["071", "우체국"], ["081", "하나은행"], ["088", "신한은행"], ["089", "케이뱅크"], ["090", "카카오뱅크"], ["092", "토스뱅크"]];
+
+// 4차 정산 (30번, docs/db/4차재설계/확정_정산20표.md의 값 목록)
+export const SETTLEMENT_CLOSING_STATUS: CodeList = [["OPEN", "미마감"], ["PRE_CLOSED", "가마감"], ["CLOSED", "마감"], ["FINALIZED", "결산 확정"]];
+export const SETTLEMENT_BALANCE_TYPE: CodeList = [["DEPOSIT", "예치금"], ["POINT_CONFIRMED", "적립금 확정"], ["POINT_EXPECTED", "적립금 예정"], ["UNRECOGNIZED_FREIGHT", "아직 비용이 아닌 운임"]];
+export const VAT_EVIDENCE_TYPE: CodeList = [["CARD_SLIP", "카드전표"], ["CASH_RECEIPT", "현금영수증"], ["TAX_INVOICE", "세금계산서"], ["NONE", "증빙 없음"], ["IMPORT_TAX_INVOICE", "수입세금계산서"]];
+export const VAT_LINE_KIND: CodeList = [["SALES", "일반 매출"], ["EMPLOYEE_DISCOUNT", "임직원 할인 차액"], ["FREE_SUPPLY", "무상 제공"], ["IMPORT_PURCHASE", "수입 매입"], ["DOMESTIC_PURCHASE", "국내 매입"], ["EXPENSE_PURCHASE", "경비 매입"]];
+export const RECONCILIATION_KIND: CodeList = [["PG_FEE", "PG 정산·수수료"], ["PG_DEPOSIT", "PG 입금"], ["ESCROW_PAYOUT", "결제대금예치 지급"], ["BANK_WITHDRAWAL", "회사 계좌 출금"], ["COURIER_BILL", "택배 청구"], ["NOTIFICATION_BILL", "알림 청구"], ["EASY_PAY_PROMOTION", "외부 적립 청구"], ["STATISTICS", "통계 순매출"]];
+export const DIFFERENCE_TYPE: CodeList = [["AMOUNT_MISMATCH", "금액 다름"], ["FEE_MISMATCH", "수수료 다름"], ["FEE_CONTRACT_MISSING", "수수료 계약 없음"], ["BOX_SIZE_MISMATCH", "박스 규격 다름"], ["COUNT_MISMATCH", "건수 다름"], ["ONLY_COUNTERPART", "상대에만 있음"], ["ONLY_OURS", "우리에만 있음"], ["COMPENSATION_MISMATCH", "배상 상계 다름"], ["ESCROW_OVERDUE", "예치 지급 지연"], ["UNIDENTIFIED_WITHDRAWAL", "주인 없는 출금"], ["STAT_NOT_DELIVERED", "통계: 배송 완료 전"], ["STAT_PRIOR_PAYMENT", "통계: 지난 달 결제분"], ["STAT_POINT_USED", "통계: 적립금 사용"], ["STAT_RETURN_TIMING", "통계: 반품 반영일"], ["STAT_OTHER", "통계: 기타"], ["STAT_UNEXPLAINED", "통계: 설명 안 되는 차이"], ["DUPLICATE_BILLED", "두 번 청구됨"], ["PAYEE_ACCOUNT_MISMATCH", "받은 계좌가 다름"]];
+export const DIFFERENCE_STATUS: CodeList = [["OPEN", "미처리"], ["IN_PROGRESS", "처리 중"], ["RESOLVED", "해결"], ["EXPLAINED", "설명됨"]];
+export const DIFFERENCE_RESOLUTION: CodeList = [["OUR_RECORD_FIXED", "우리 기록을 고침"], ["COUNTERPART_CORRECTED", "상대가 고침"], ["LOSS_POSTED", "손실로 처리"], ["ACCEPTED", "차이를 인정"], ["NEXT_PERIOD_MATCHED", "다음 기간에 맞음"]];
+export const COST_BASIS_STATUS: CodeList = [["CONFIRMED", "확인됨"], ["ESTIMATED", "추정 승인"], ["UNKNOWN", "미확인"]];
+export const TAXATION: CodeList = [["TAXABLE", "과세"], ["TAX_EXEMPT", "면세"]];

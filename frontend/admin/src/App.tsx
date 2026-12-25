@@ -68,6 +68,9 @@ import { PurchaseOrderListPage } from "./pages/purchase-orders/PurchaseOrderList
 import { InspectionPage } from "./pages/receipts/InspectionPage";
 import { PurchaseLedgerPage } from "./pages/payables/PurchaseLedgerPage";
 import { SupplierAccountListPage } from "./pages/payables/SupplierAccountListPage";
+import { ClosingDetailPage } from "./pages/settlement/ClosingDetailPage";
+import { ClosingListPage } from "./pages/settlement/ClosingListPage";
+import { DifferencePage } from "./pages/settlement/DifferencePage";
 import { SupplierAccountCheckPage } from "./pages/suppliers/SupplierAccountCheckPage";
 import { SupplierPaymentDetailPage } from "./pages/payables/SupplierPaymentDetailPage";
 import { SupplierPaymentEditPage, SupplierPaymentNewPage } from "./pages/payables/SupplierPaymentFormPage";
@@ -231,6 +234,11 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "purchase-ledger", element: <PurchaseLedgerPage /> },
     { path: "supplier-bank-accounts", element: <SupplierAccountListPage /> },   // 지급 계좌 (IM-1599 A)
   ],
+  SCM_SETTLEMENT_CLOSING: [
+    { path: "settlement-closings", element: <ClosingListPage /> },
+    { path: "settlement-closings/:ym", element: <ClosingDetailPage /> },
+  ],
+  SCM_SETTLEMENT_RECONCILIATION: [{ path: "settlement-differences", element: <DifferencePage /> }],
   SCM_IMPORT_COST: [{ path: "receipt-costs", element: <ReceiptCostListPage /> }],
   SCM_WAREHOUSE_WORK: [
     { path: "receipts", element: <ReceiptListPage /> },
