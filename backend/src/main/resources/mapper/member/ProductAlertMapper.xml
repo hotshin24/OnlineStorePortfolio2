@@ -101,8 +101,7 @@
           JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
            SET r.STATUS_CHANGED_AT = #{now}, r.UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, r.UPDATED_BY = #{w.updatedBy}, r.UPDATED_AT = #{w.updatedAt}
          WHERE r.MEMBER_ID = #{memberId} AND r.NOTIFICATION_REQUEST_TYPE_CD = 'LAUNCH' AND r.REQUEST_STATUS_CD = 'WAITING'
-           AND ((c.SALE_STATUS_CD &lt;&gt; 'READY' AND s.SALE_STATUS_CD &lt;&gt; 'READY')
-                OR COALESCE(GREATEST(c.SALE_START_AT, s.SALE_START_AT), c.SALE_START_AT, s.SALE_START_AT) &lt;= #{now})
+           AND COALESCE(COALESCE(GREATEST(c.SALE_START_AT, s.SALE_START_AT), c.SALE_START_AT, s.SALE_START_AT) &lt;= #{now}, c.SALE_STATUS_CD &lt;&gt; 'READY' AND s.SALE_STATUS_CD &lt;&gt; 'READY')
     </update>
 
     <select id="lockWaiting" resultType="long">

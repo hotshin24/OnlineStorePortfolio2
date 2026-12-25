@@ -497,6 +497,7 @@ class WishlistAndAlertTest {
     void offWhileSending() throws Exception {
         for (int i = 0; i < 5; i++) {
             Member a = join();
+            soldOut();
             long id = request(a);
             arrive(5, 5);
             together(2, k -> () -> k == 0 ? (Object) batch.sendRestock(SKU)
