@@ -267,12 +267,19 @@
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
     </update>
 
+    <!-- 끝 상태(구매 확정, 취소 완료, 반품 완료)가 된 시각 (주문 10-9 B, STB-130). 보관 기간을 세는 칸이다. 끝 상태가 되는 UPDATE는 모두 이것을 쓴다.
+         구매 확정 뒤 전량 반품되면 반품 시각으로 늦춰지고, 상태가 그대로인 부분 반품은 있던 값을 지킨다 -->
+    <sql id="finalStatusReachedAt">
+               FINAL_STATUS_REACHED_AT = CASE WHEN #{afterStatusCd} NOT IN ('PURCHASE_CONFIRMED', 'CANCELED', 'RETURNED') THEN NULL
+                                              WHEN #{afterStatusCd} = #{beforeStatusCd} THEN FINAL_STATUS_REACHED_AT ELSE #{updatedAt} END,</sql>
+
     <!-- 결품: 취소 수량 증가와 공급 곤란 사유를 같은 UPDATE로 (CK_ORD_ORDER_ITEM_DETAIL_STATUS_QTY는 문마다 검사, 8-4 A, IM-88 A).
          통지 일시는 알림 발송 결과가 채운다 (OC-324 A) -->
     <update id="addItemShortage">
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET CANCELED_QTY = CANCELED_QTY + #{qty},
                ORDER_ITEM_STATUS_CD = #{afterStatusCd},
+               <include refid="finalStatusReachedAt"/>
                SUPPLY_DIFFICULTY_REASON_CD = COALESCE(#{supplyDifficultyReasonCd}, SUPPLY_DIFFICULTY_REASON_CD),
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
@@ -284,6 +291,7 @@
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET CANCELED_QTY = CANCELED_QTY + #{qty},
                ORDER_ITEM_STATUS_CD = #{afterStatusCd},
+               <include refid="finalStatusReachedAt"/>
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
@@ -294,6 +302,7 @@
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET RETURNED_QTY = RETURNED_QTY + #{qty},
                ORDER_ITEM_STATUS_CD = #{afterStatusCd},
+               <include refid="finalStatusReachedAt"/>
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
@@ -329,6 +338,7 @@
     <update id="updateItemDelivery">
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET ORDER_ITEM_STATUS_CD = #{afterStatusCd},
+               <include refid="finalStatusReachedAt"/>
                DELIVERED_AT = #{deliveredAt},
                AUTO_PURCHASE_CONFIRM_DUE_DT = #{autoPurchaseConfirmDueDt},
                AUTO_PURCHASE_CONFIRM_BASIS_CD = #{autoPurchaseConfirmBasisCd},

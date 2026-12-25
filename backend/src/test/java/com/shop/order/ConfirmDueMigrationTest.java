@@ -103,6 +103,20 @@ class ConfirmDueMigrationTest {
         assertThat(jdbc.update(confirm, "2026-12-12 02:00:00", "2026-12-12 02:00:00", ITEM)).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("V49: 끝난 상품만 지금 상태로 바뀐 이력의 시각으로 채우고, 이력이 없거나 끝나지 않았으면 비워 둔다. 두 번 돌려도 같다 (STB-130)")
+    void finalStatusBackfill() throws IOException {
+        String file = new ClassPathResource("db/migration/V49__ord_final_status_reached_at.sql").getContentAsString(StandardCharsets.UTF_8);
+        String update = file.substring(file.indexOf("    UPDATE ORD_ORDER_ITEM_DETAIL"), file.indexOf("    COMMIT;")).replace("v_from", "0").strip().replaceAll(";$", "");
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET FINAL_STATUS_REACHED_AT = NULL");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = 4 AND AFTER_STATUS_CD = 'CANCELED'");
+        jdbc.execute(update);
+        String all = "SELECT CONCAT(ORDER_ITEM_ID, ' ', FINAL_STATUS_REACHED_AT) FROM ORD_ORDER_ITEM_DETAIL WHERE FINAL_STATUS_REACHED_AT IS NOT NULL ORDER BY ORDER_ITEM_ID";
+        assertThat(jdbc.queryForList(all, String.class)).containsExactly("1 2026-11-18 09:00:00.000000", "2 2026-11-20 16:00:00.000000", "7 2026-11-28 10:00:00.000000",
+                "8 2026-11-27 14:00:00.000000", "9 2026-11-30 02:00:10.000000");
+        assertThat(jdbc.update(update)).isZero();
+    }
+
     private static final String DELIVER = "UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED', DELIVERED_AT = ?, AUTO_PURCHASE_CONFIRM_DUE_DT = ?,"
             + " AUTO_PURCHASE_CONFIRM_BASIS_CD = ? WHERE ORDER_ITEM_ID = ?";
 
