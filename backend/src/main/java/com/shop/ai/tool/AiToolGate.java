@@ -160,7 +160,7 @@ public class AiToolGate {
                 case NO -> v instanceof String s && s.matches(p.values().iterator().next()) ? s : null;
                 case INT -> v instanceof Number n && n.doubleValue() == Math.rint(n.doubleValue()) && n.doubleValue() >= p.min() && n.doubleValue() <= p.max() ? n.intValue() : null;
                 case DATE -> v instanceof String s ? date(s) : null;
-                case DECIMAL -> v instanceof Number n && n.doubleValue() >= p.min() && n.doubleValue() <= p.max() ? oneDecimal(n) : null;
+                case DECIMAL -> (v instanceof String s && s.matches("[0-9]{1,3}(?:\\.[0-9]{1,2})?") ? new BigDecimal(s) : v) instanceof Number n && n.doubleValue() >= p.min() && n.doubleValue() <= p.max() ? oneDecimal(n) : null;
                 case TEXT -> v instanceof String s && s.strip().length() >= p.min() && s.strip().length() <= p.max() && s.chars().noneMatch(Character::isISOControl) ? s.strip() : null;
             };
             if (ok == null) return null;

@@ -136,7 +136,7 @@ class AiInjectionDbTest {
     @DisplayName("회원이 말한 옷 치수와 거기서 계산한 차이는 도구 기록 어디에도 남지 않는다 (AI-80 조건 6). 답에는 차이가 있다")
     void measurementIsNotKept() {
         AiSubject member = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = 1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
-        model.thenTools("SIZE_HELPER", new ToolCall("c1", "closest_size", Map.of("styleNo", COAT, "part", "가슴단면", "cm", 61.7)));
+        model.thenTools("SIZE_HELPER", new ToolCall("c1", "closest_size", Map.of("styleNo", COAT, "part", "가슴단면", "measuredOn", "GARMENT", "cm", 61.7)));
         model.thenText("SIZE_HELPER", "{\"text\":\"Closest sizes\",\"tables\":[{\"ref\":\"r2\",\"title\":\"Sizes\",\"columns\":[\"part\",\"size\",\"cm\",\"differenceCm\"],\"rows\":[0]}]}");
         Map<String, Object> run = ask(member, "SIZE_HELPER", "injection-cm", "My coat is 61.7 cm");
         Map<String, Object> kept = jdbc.queryForMap("SELECT * FROM SYS_AI_TOOL_CALL");

@@ -27,6 +27,12 @@ final class AiNumberAlias {
     /** 헷갈리는 0·O·1·I·L은 뺀다. 이름마다 글자 셋 + 숫자 하나라 답 검사가 번호로 알아본다 */
     private static final String LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ", DIGITS = "23456789";
 
+    /**
+     * 고객이 사이즈를 물으며 적은 치수: 두세 자리 수와 5'9" 같은 키. 몸의 것인지 옷의 것인지는 글만 보고 알 수 없어 모두 바꾼다 (AI-114 조건, 2026-12-25).
+     * 날짜, 시각, 금액, 품번의 일부와 "size 30"처럼 사이즈 이름으로 적은 수는 그대로 둔다
+     */
+    private static final Pattern MEASURE = Pattern.compile("(?i)(?<![0-9A-Z.,:/\\-\u20a9$])(?:[4-7] ?(?:'|\u2019|\u2032|ft|feet) ?[0-9]{1,2}(?![0-9])|(?<!size |sizes |사이즈 |사이즈는 )[1-9][0-9]{1,2}(?:\\.[0-9]{1,2})?(?![0-9:/\\-]|[.,][0-9]|년|월|일|시|분|번|장|개|원|%| ?(?:won|krw|usd)))");
+
     private final RandomGenerator random;
     private final Map<String, String> aliasOf = new HashMap<>(), numberOf = new HashMap<>();
 
@@ -40,6 +46,12 @@ final class AiNumberAlias {
         String s = NUMBER.matcher(text).replaceAll(m -> Matcher.quoteReplacement(m.group("invoice") == null ? alias(m.group(), key(m.group())) : alias(m.group(), digits(m.group()))));
         return BARE_INVOICE.matcher(s).replaceAll(m -> Matcher.quoteReplacement(aliasOf.getOrDefault(digits(m.group()), m.group())));
     }
+
+    /** 치수를 받는 도구가 있는 도우미의 질문. 모델은 이름을 도구에 넘기고 계산은 서버가 진짜 값으로 한다 */
+    String hideMeasures(String text) { return MEASURE.matcher(text).replaceAll(m -> Matcher.quoteReplacement(measure(m.group()))); }
+
+    /** 되돌리면 그대로 이 값이 되는 이름 */
+    String measure(String value) { return alias(value, value); }
 
     /** 모델이 준 글. 모르는 이름은 대문자로만 바꿔 그대로 둔다 */
     String restore(String text) {

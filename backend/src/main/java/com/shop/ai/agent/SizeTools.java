@@ -80,36 +80,85 @@ public class SizeTools {
 
     AiTool info() {
         return ToolKit.tool("product_info", "One product: fit, materials, garment measurements in cm, the model's height and size, and stock per color and size", List.of(ToolKit.styleNo(true)),
-                null, Scope.NONE, true, Set.of("styleNo", "styleNm", "category", "fit", "materials", "measurements", "modelInfo", "colors", "deliveryFee"), 1, c -> {
+                null, Scope.NONE, true, Set.of("styleNo", "styleNm", "category", "fit", "materials", "measurements", "firstPart", "modelInfo", "colors", "deliveryFee"), 1, c -> {
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
             ProductDetail d = detail(c.code("styleNo"));
             if (d == null) return Found.none(cond);
-            return new Found(List.of(row("styleNo", d.styleNo, "styleNm", d.styleNm, "category", d.categoryNm, "fit", english("FIT", d.fitCd), "materials", material(d), "measurements", measurements(d),
+            List<Map<String, Object>> cm = measurements(d);
+            return new Found(List.of(row("styleNo", d.styleNo, "styleNm", d.styleNm, "category", d.categoryNm, "fit", english("FIT", d.fitCd), "materials", material(d), "measurements", cm,
+                    "firstPart", FIRST.stream().filter(p -> cm.stream().anyMatch(m -> p.equals(m.get("part")))).findFirst().orElse(null),
                     "modelInfo", d.colors.stream().filter(x -> x.fittingModelHeightCmVal != null).map(x -> row("color", x.colorDisplayNm, "heightCm", x.fittingModelHeightCmVal, "size", x.fittingSizeCd)).toList(),
                     "colors", d.colors.stream().map(x -> row("color", x.colorDisplayNm, "sizes", x.skus.stream().map(k -> row("size", k.sizeCd, "inStock", k.purchasable)).toList())).toList(),
                     "deliveryFee", d.deliveryFee == null ? null : row("baseFee", d.deliveryFee.baseDeliveryFeeAmt(), "freeFrom", d.deliveryFee.freeShippingThresholdAmt()))), 1, Map.of(), cond);
         });
     }
 
+    /** 몸은 둘레로 재고 옷은 펴서 재는 부위. 옷의 둘레는 단면의 두 배다 */
+    private static final Set<String> AROUND = Set.of("CHEST_WIDTH", "WAIST_WIDTH", "HIP_WIDTH", "THIGH_WIDTH");
+    /** 부위마다 가까운 사이즈가 다를 때 먼저 볼 것: 상의와 원피스는 가슴, 하의는 허리, 신발은 발길이 (AI-115) */
+    private static final List<String> FIRST = List.of("CHEST_WIDTH", "WAIST_WIDTH", "FOOT_LENGTH");
+    /** 단면이라면서 가장 큰 단면의 이보다 크면 둘레를 말한 것으로, 둘레라면서 가장 작은 단면의 이보다 작으면 단면을 말한 것으로 보고 묻는다 (AI-125, 시작값) */
+    private static final BigDecimal FLAT = new BigDecimal("1.3"), INCH = new BigDecimal("2.54");
+
+    /**
+     * 가진 옷(GARMENT)이면 가까운 사이즈와 차이를, 몸(BODY)이면 사이즈마다 옷 둘레에서 몸 둘레를 뺀 여유를 준다. 맞는지는 말하지 않는다 (AI-114 B).
+     * 옷이면 가까운 셋에, 가장 가까운 것이 품절일 때 살 수 있는 가장 가까운 사이즈(AI-116)와 한 사이즈 위(AI-118)를 더한다
+     */
     AiTool closest() {
-        return ToolKit.tool("closest_size", "The sizes of this product closest to a measurement of clothes the shopper owns. differenceCm = this product minus the shopper's clothes. "
-                        + "part must be one of the parts in product_info measurements", List.of(ToolKit.styleNo(true),
-                        Param.text("part", "Measured part code, e.g. CHEST_WIDTH", true, 2, 30), Param.decimal("cm", "The shopper's garment measurement in cm, e.g. 56.5", true, 1, 300)),
-                null, Scope.NONE, true, Set.of("size", "part", "partNm", "piece", "cm", "differenceCm", "inStock"), 3, c -> {
-            BigDecimal own = c.decimal("cm");
+        return ToolKit.tool("closest_size", "Compare the shopper's measurement with this product, size by size. measuredOn GARMENT: clothes they own, laid flat; differenceCm = this product minus their clothes. "
+                        + "measuredOn BODY: around their body; roomCm = this garment around minus their body. The server does all the arithmetic, including inches", List.of(ToolKit.styleNo(true),
+                        Param.text("part", "Measured part code from product_info, e.g. CHEST_WIDTH", true, 2, 30), Param.code("measuredOn", "What they measured. If they did not say, ask them first", true, Set.of("GARMENT", "BODY")),
+                        Param.decimal("cm", "Their measurement. Copy the REF- name from their message as it is", true, 1, 300), Param.code("unit", "Unit they used. Default CM", false, Set.of("CM", "INCH"))),
+                null, Scope.NONE, true, Set.of("size", "part", "partNm", "piece", "cm", "differenceCm", "roomCm", "comparedToBody", "inStock"), 12, c -> {
+            BigDecimal own = "INCH".equals(c.code("unit")) ? c.decimal("cm").multiply(INCH).setScale(1, RoundingMode.HALF_UP) : c.decimal("cm");
+            boolean body = c.code("measuredOn").equals("BODY");
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
             ProductDetail d = detail(c.code("styleNo"));
             if (d == null) return Found.none(cond);
             List<Map<String, Object>> all = measurements(d), hit = all.stream().filter(m -> c.text("part").equals(m.get("part"))).toList();
-            if (hit.isEmpty()) cond.put("availableParts", all.stream().map(m -> m.get("part")).distinct().toList());   // 없는 부위: 있는 것을 알려 준다
-            else cond.put("part", c.text("part"));   // 아는 부위일 때만 적는다: 부위 자리에 쓴 글이 조건에 남지 않게
+            if (hit.isEmpty()) {   // 없는 부위: 있는 것을 알려 준다
+                cond.put("availableParts", all.stream().map(m -> m.get("part")).distinct().toList());
+                return Found.none(cond);
+            }
+            cond.put("part", c.text("part"));   // 아는 부위일 때만 적는다: 부위 자리에 쓴 글이 조건에 남지 않게
+            cond.put("measuredOn", c.code("measuredOn"));
+            String ask = ask(c.text("part"), body, own, hit);
+            if (ask != null) {
+                cond.put("ask", ask);
+                return Found.none(cond);
+            }
+            if (body) {
+                List<Map<String, Object>> rows = hit.stream().map(m -> {
+                    BigDecimal cm = ToolKit.dec(m.get("cm")), room = (AROUND.contains(c.text("part")) ? cm.add(cm) : cm).subtract(own).setScale(1, RoundingMode.HALF_UP);
+                    Map<String, Object> r = new java.util.LinkedHashMap<>(m);
+                    r.put("roomCm", room);
+                    r.put("comparedToBody", room.signum() > 0 ? "Larger" : room.signum() < 0 ? "Smaller" : "Same");
+                    r.put("inStock", inStock(d, m.get("size")));
+                    return r;
+                }).toList();
+                return new Found(rows, rows.size(), Map.of(), cond);
+            }
             List<Map<String, Object>> rows = hit.stream().map(m -> {
                 Map<String, Object> r = new java.util.LinkedHashMap<>(m);
                 r.put("differenceCm", ToolKit.dec(m.get("cm")).subtract(own).setScale(1, RoundingMode.HALF_UP));
                 r.put("inStock", inStock(d, m.get("size")));
                 return r;
             }).sorted(Comparator.comparing(r -> ((BigDecimal) r.get("differenceCm")).abs())).toList();
-            return new Found(rows.stream().limit(3).toList(), rows.size(), Map.of(), cond);
+            Set<Map<String, Object>> shown = new java.util.LinkedHashSet<>(rows.stream().limit(3).toList());
+            rows.stream().filter(r -> Boolean.TRUE.equals(r.get("inStock"))).findFirst().ifPresent(shown::add);
+            BigDecimal nearest = ToolKit.dec(rows.getFirst().get("cm"));
+            rows.stream().filter(r -> java.util.Objects.equals(r.get("piece"), rows.getFirst().get("piece")) && ToolKit.dec(r.get("cm")).compareTo(nearest) > 0).min(Comparator.comparing(r -> ToolKit.dec(r.get("cm")))).ifPresent(shown::add);
+            return new Found(List.copyOf(shown), rows.size(), Map.of(), cond);
         });
+    }
+
+    /** 옷과 몸을 바꿔 말한 것 같으면 계산하지 않고 물을 말. 괜찮으면 null. 숫자는 적지 않는다 */
+    private static String ask(String part, boolean body, BigDecimal own, List<Map<String, Object>> hit) {
+        if (body && !AROUND.contains(part) && !part.equals("FOOT_LENGTH")) return "This part can only be compared with clothes the shopper owns. Ask for that measurement";
+        if (!AROUND.contains(part)) return null;
+        List<BigDecimal> cm = hit.stream().map(m -> ToolKit.dec(m.get("cm"))).sorted().toList();
+        if (!body && own.compareTo(cm.getLast().multiply(FLAT)) > 0) return "Too large for clothes laid flat. Ask if this is around their body";
+        if (body && own.compareTo(cm.getFirst().multiply(FLAT)) < 0) return "Too small for around a body. Ask if this is clothes laid flat";
+        return null;
     }
 }

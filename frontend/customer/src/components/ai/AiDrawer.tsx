@@ -59,7 +59,7 @@ export function AiDrawer() {
         )}
         {ai && status === "signedIn" && (
           <>
-            <Tabs label="Assistant" idPrefix="ai" tabs={TABS} value={ai.tab} onChange={(id) => openAi(id as AiTab, ai.styleNo)} />
+            <Tabs label="Assistant" idPrefix="ai" tabs={ai.styleNo ? TABS : TABS.slice(0, 1)} value={ai.tab} onChange={(id) => openAi(id as AiTab, ai.styleNo)} />
             <TabPanel idPrefix="ai" id={ai.tab} active>
               {ai.tab === "find" ? (
                 <AiConversation
@@ -74,8 +74,8 @@ export function AiDrawer() {
                   key={`size.${ai.styleNo ?? ""}`}
                   agentCd={AGENT.size}
                   label="Find my size"
-                  placeholder="I'm 172 cm and usually wear a medium. Which size should I choose?"
-                  examples={ai.styleNo ? ["How does this item fit?", "Which size fits a 96 cm chest?"] : ["How do I measure my chest?"]}
+                  placeholder="My sweater is 57 cm across the chest. Which size is closest?"
+                  examples={["My sweater is 57 cm across the chest. Which size is closest?", "My chest is 96 cm around. How much room is there?"]}
                   context={ai.styleNo ? { screenCd: "PRODUCT_DETAIL", targetNo: ai.styleNo } : undefined}
                 />
               )}

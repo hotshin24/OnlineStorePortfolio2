@@ -150,7 +150,7 @@ public record AiTool(String name, String description, List<Param> params, String
                 case CODE -> Map.of("type", "string", "description", p.description(), "enum", p.values().stream().sorted().toList());
                 case NO -> Map.of("type", "string", "description", p.description(), "pattern", p.values().iterator().next());
                 case DATE -> Map.of("type", "string", "description", p.description() + " (YYYY-MM-DD)", "format", "date");
-                case DECIMAL -> Map.of("type", "number", "description", p.description(), "minimum", p.min(), "maximum", p.max());
+                case DECIMAL -> Map.of("type", "string", "description", p.description());   // 임시 이름(REF-…)이나 숫자. 범위는 관문이 되돌린 값으로 본다
                 case TEXT -> Map.of("type", "string", "description", p.description() + " (" + p.min() + "~" + p.max() + "자)");
                 case INT -> Map.of("type", "integer", "description", p.description(), "minimum", p.min(), "maximum", p.max());
             });

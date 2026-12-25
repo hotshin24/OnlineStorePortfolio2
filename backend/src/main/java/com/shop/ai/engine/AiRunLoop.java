@@ -119,7 +119,10 @@ public class AiRunLoop {
         // 접수에서 걸러도 앞선 대화, 상품 글, 시험 화면에 남아 있을 수 있어 보내기 바로 앞에서 한 번 더 (IM-1030)
         // 주문번호와 회원번호는 이 실행에서만 쓰는 임시 이름으로 바꿔 보내고 답과 도구 인자에서 되돌린다. 근거(evidence)와 기록은 원래 번호 그대로다 (대기-20)
         AiNumberAlias alias = new AiNumberAlias();
-        List<Message> messages = new ArrayList<>(List.of(Message.user(alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(question))), image)));
+        String asked0 = alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(question)));
+        // 고객이 말한 치수를 받는 도구가 있으면 치수도 보내지 않는다: 모델은 임시 이름을 도구에 넘기고 서버가 진짜 값으로 계산한다 (AI-114)
+        if (agent.tools().stream().flatMap(t -> t.params().stream()).anyMatch(p -> p.type() == AiTool.Type.DECIMAL)) asked0 = alias.hideMeasures(asked0);
+        List<Message> messages = new ArrayList<>(List.of(Message.user(asked0, image)));
         Map<String, Outcome> evidence = new LinkedHashMap<>();
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
         try {
@@ -215,7 +218,7 @@ public class AiRunLoop {
                 for (int i = 0; i < done.size(); i++) {
                     AiModelClient.ToolCall c = reply.calls().get(i);
                     Outcome o = done.get(i).ok() ? done.get(i).value() : Outcome.denied(AiToolGate.nameForRecord(tools, c.name()), AiToolGate.Denial.INTERRUPTED);
-                    String sent = alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i), agent.units())))));   // 관리자가 적은 글(요청 제목 등)에 든 번호 (IM-1030)
+                    String sent = alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i), agent.units(), alias)))));   // 관리자가 적은 글(요청 제목 등)에 든 번호 (IM-1030)
                     recorder.toolEnded(firstToolSeq + i, o, sent.length());
                     if (o.ok()) evidence.put("r" + (firstToolSeq + i), o);
                     revoked |= o.denial() != null && o.denial().fatal;
@@ -261,7 +264,10 @@ public class AiRunLoop {
         else if (v instanceof java.util.Collection<?> c) c.forEach(x -> units(x, labels, out));
     }
 
-    private static Map<String, Object> forModel(Outcome o, String ref, Map<String, String> labels) {
+    /** 몸 치수에서 계산한 칸. 옷 실측과 함께 보내면 몸 치수를 되짚을 수 있어 이름으로 바꿔 보낸다. 화면의 표와 답에는 값이 나온다 */
+    private static final String FROM_BODY = "roomCm";
+
+    private static Map<String, Object> forModel(Outcome o, String ref, Map<String, String> labels, AiNumberAlias alias) {
         Map<String, Object> m = new LinkedHashMap<>();
         if (o.ok()) {
             // 마지막 답은 ref와 줄 번호 i로 자료를 가리킨다. 값은 서버가 채운다 (구현 명세 2장)
@@ -281,6 +287,7 @@ public class AiRunLoop {
                 Map<String, Object> x = new LinkedHashMap<>();
                 x.put("i", rows.size());
                 x.putAll(r);
+                x.computeIfPresent(FROM_BODY, (k, v) -> alias.measure(v.toString()));
                 rows.add(x);
             }
             m.put("rows", rows);

@@ -108,4 +108,16 @@ class AiNumberAliasTest {
         assertThat(alias.restore(names(sent).getFirst()).replace("-", "")).isEqualTo("561234567890");
         assertThat(new AiNumberAlias().hide("합계 561234567890")).isEqualTo("합계 561234567890");
     }
+
+    @Test
+    @DisplayName("치수: 몸 치수는 모델에 보내지 않고, 되돌리면 처음 값이다. 날짜, 금액, 품번, 사이즈 이름은 그대로 (AI-114)")
+    void hidesMeasures() {
+        for (String said : List.of("가슴둘레 96cm예요", "My chest is 96 cm around", "허리는 81.5예요", "38 inch chest", "I'm 172cm, 68kg", "I'm 5'9\" tall", "5 ft 11, 34 waist")) {
+            String sent = alias.hideMeasures(said);
+            assertThat(sent.replaceAll("REF-[A-Z0-9]{4}", "")).as(said).doesNotContainPattern("[0-9]{2}|[4-7] ?'");
+            assertThat(alias.restore(sent)).isEqualTo(said);
+        }
+        String same = "[지금 2026-12-25 11:50 KST, 화면 PRODUCT_DETAIL MW26FWKN114] Is size 30 in stock? ₩199,000, 12월 25일, S250, REF-A2CD";
+        assertThat(alias.hideMeasures(same)).isEqualTo(same);
+    }
 }

@@ -67,7 +67,7 @@ public class AiCatalog {
     /** 고객 화면의 표 머리. 고객 화면의 말은 영어다 */
     private static final Map<String, String> CUSTOMER_LABELS = Map.ofEntries(Map.entry("styleNo", "Style no."), Map.entry("styleNm", "Product"), Map.entry("category", "Category"), Map.entry("fit", "Fit"), Map.entry("materials", "Materials"),
             Map.entry("measurements", "Measurements"), Map.entry("modelInfo", "Model"), Map.entry("colors", "Colors"), Map.entry("deliveryFee", "Delivery fee"), Map.entry("size", "Size"), Map.entry("part", "Part code"), Map.entry("partNm", "Measured part"),
-            Map.entry("piece", "Piece"), Map.entry("cm", "This product (cm)"), Map.entry("differenceCm", "Difference (cm)"), Map.entry("inStock", "In stock"), Map.entry("price", "Price (KRW)"), Map.entry("sizesInStock", "Sizes in stock"),
+            Map.entry("piece", "Piece"), Map.entry("cm", "This product (cm)"), Map.entry("differenceCm", "Difference (cm)"), Map.entry("roomCm", "Room (cm)"), Map.entry("comparedToBody", "Compared with your body"), Map.entry("inStock", "In stock"), Map.entry("price", "Price (KRW)"), Map.entry("sizesInStock", "Sizes in stock"),
             Map.entry("discountRt", "Discount (%)"), Map.entry("summary", "Summary"), Map.entry("note", "Note"));
     private static final Map<String, String> LABELS = new LinkedHashMap<>(), UNITS = new LinkedHashMap<>();
     static {
@@ -123,7 +123,7 @@ public class AiCatalog {
                 admin("PRODUCT_DRAFT", "상품 등록 도우미", List.of("빠진 항목을 알려 주세요.", "요약 설명 초안을 써 주세요."), forDraft, List.of("PRD_STYLE:WRITE"), DRAFTS, 32_000, 8_000, vendor),
                 review("AD_LABEL_REVIEW", "표시·광고 점검", List.of("이 상품의 문구, 고시, 할인 표시를 점검해 주세요."), review.all(), vendor),
                 define("PRODUCT_FINDER", "Product Finder", List.of("Show me wool coats under ₩2,000,000 for work.", "I need a gift. A hat or a scarf, please."), false, "CUSTOMER", List.of(find.find(), sizes.compare(), sizes.info()), List.of(), Map.of(), 32_000, 2_400, vendor),
-                define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "What size is the model wearing?"), false, "CUSTOMER", List.of(sizes.info(), sizes.closest()), List.of(), Map.of(), 20_000, 2_000, vendor)))
+                define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "My chest is 96 cm around. How much room is there?"), false, "CUSTOMER", List.of(sizes.info(), sizes.closest()), List.of(), Map.of(), 20_000, 2_000, vendor)))
             m.put(d.code(), d);
         return m;
     }

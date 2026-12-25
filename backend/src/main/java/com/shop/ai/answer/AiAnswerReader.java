@@ -152,7 +152,7 @@ public class AiAnswerReader {
     }
 
     /** 고객 도구마다, 회원이 말한 치수나 사이즈를 되짚을 수 있는 칸. 옷 실측은 공개 값이지만 고른 한 줄의 값은 그 사이즈를 알려 준다. 답을 검사할 때만 쓰고 근거로 저장하지 않는다 (AI-80 조건 6, AI-126) */
-    private static final Map<String, java.util.Set<String>> NOT_KEPT = Map.of("closest_size", java.util.Set.of("differenceCm", "size", "cm"), "compare_products", java.util.Set.of("size", "measurements"),
+    private static final Map<String, java.util.Set<String>> NOT_KEPT = Map.of("closest_size", java.util.Set.of("differenceCm", "size", "cm", "roomCm", "comparedToBody"), "compare_products", java.util.Set.of("size", "measurements"),
             "find_products", java.util.Set.of("sizesInStock"));
 
     /** 답의 표가 고른 줄만: 자료 번호 → 줄 번호와 값. 근거로 저장한다 (AI-2 C). 답 하나에 50줄까지 */

@@ -110,6 +110,9 @@ price	판매가	원
 part	부위	
 cm	실측	cm
 differenceCm	차이	cm
+roomCm	몸 둘레와의 차이	cm
+comparedToBody	몸보다 큰지	
+firstPart	먼저 볼 부위	
 heightCm	모델 키	cm
 inStock	재고 있음	
 id	문서 번호	
