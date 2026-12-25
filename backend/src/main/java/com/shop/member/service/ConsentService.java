@@ -88,6 +88,8 @@ public class ConsentService {
             ConsentRow r = cur.get(c.item());
             if (c.seenChangedAt() != null && (r == null || !c.seenChangedAt().equals(r.getConsentChangedAt())))
                 throw new BusinessException(ErrorCode.CONSENT_CHANGED, "다른 곳에서 동의를 바꿨습니다. 화면을 다시 불러오세요.");
+            if (c.agreed() && ConsentItems.CLOSED.contains(c.item()) && (r == null || !"Y".equals(r.getAgreedYn())))
+                throw new BusinessException(ErrorCode.CONSENT_ITEM_INVALID, "지금은 받지 않는 동의 항목입니다: " + c.item());
             want.put(c.item(), c.agreed() ? "Y" : "N");
         }
         if ("N".equals(want.get("ADVERTISING_SMS")) && "N".equals(want.get("ADVERTISING_PUSH"))) want.put("NIGHT_ADVERTISING", "N");   // IM-537 A
@@ -130,6 +132,7 @@ public class ConsentService {
         List<ConsentView> out = new ArrayList<>();
         for (String item : ConsentItems.EDITABLE) {
             ConsentRow r = cur.get(item);
+            if (ConsentItems.CLOSED.contains(item) && (r == null || !"Y".equals(r.getAgreedYn()))) continue;
             out.add(new ConsentView(item, r != null && "Y".equals(r.getAgreedYn()), r == null ? null : r.getConsentChangedAt()));
         }
         return out;

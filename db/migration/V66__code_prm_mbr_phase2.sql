@@ -1,4 +1,4 @@
--- V66__code_prm_mbr_phase2.sql: 공통코드 그룹 41개, 값 210개, 사용 칸 83개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
+-- V66__code_prm_mbr_phase2.sql: 공통코드 그룹 41개, 값 212개, 사용 칸 83개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: PM-154 A~PM-186 A, C-312 A~C-315 A, 공통코드 CM-9 A·CM-13 A
 
@@ -300,7 +300,9 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (105154, 2032, 'STAT_METRIC', 'FREEBIE_GIVEN_VALUE_AMT', '사은품 증정 가액', 'Free Gift Given Value Amount', NULL, 160, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V66'),
 (105155, 2032, 'STAT_METRIC', 'FREEBIE_RESTORED_VALUE_AMT', '사은품 환원 가액', 'Free Gift Restored Value Amount', NULL, 170, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V66'),
 (105156, 2032, 'STAT_METRIC', 'BUDGET_ADJUSTED_AMT', '예산 정정 금액', 'Budget Adjusted Amount', NULL, 180, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V66'),
-(105157, 2032, 'STAT_METRIC', 'BUDGET_REJECTED_ORDER_CNT', '예산 부족 거절 주문 수', 'Budget Rejected Order Count', NULL, 190, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V66');
+(105157, 2032, 'STAT_METRIC', 'BUDGET_REJECTED_ORDER_CNT', '예산 부족 거절 주문 수', 'Budget Rejected Order Count', NULL, 190, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V66'),
+(105188, 2032, 'STAT_METRIC', 'FIRST_PAID_CUSTOMER_CNT', '최초 결제 고객 수', 'First Paid Customer Count', NULL, 200, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V66'),
+(105189, 2032, 'STAT_METRIC', 'FIRST_CONFIRMED_CUSTOMER_CNT', '최초 구매 확정 고객 수', 'First Confirmed Customer Count', NULL, 210, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V66');
 
 -- STAT_CHANGE_PROCESS_STATUS 처리 상태
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES

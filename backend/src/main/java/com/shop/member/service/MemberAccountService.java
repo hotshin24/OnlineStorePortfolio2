@@ -222,7 +222,7 @@ public class MemberAccountService {
 
     /**
      * @param prompt                이번 조회에서 철회 안내를 띄울지 (첫 조회 한 번만)
-     * @param pendingTransactionCnt 끝나지 않은 거래 수(진행 중 주문 상품 + 완료되지 않은 환불 요청). 0이 아니면 확정 배치가 확정을 미룬다 (C-297 A)
+     * @param pendingTransactionCnt 끝나지 않은 거래 수(진행 중이거나 반품이 끝나지 않은 주문 상품 + 완료되지 않은 환불 요청). 0이 아니면 확정 배치가 확정을 미룬다 (C-297 A)
      */
     public record WithdrawalView(String memberStatusCd, LocalDateTime requestedAt, LocalDateTime scheduledAt, boolean revocable, boolean prompt,
                                  int pendingTransactionCnt) {}

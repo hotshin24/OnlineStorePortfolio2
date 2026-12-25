@@ -1,10 +1,6 @@
 /* 전역 스타일 (구현 IM-341 A): 토큰과 기본값만. 쪽·컴포넌트 스타일은 각 CSS Module에 둔다. */
-/* 웹 글꼴: 시안 jw-anderson css/import.css와 같은 Google Fonts (Old Standard TT 400·700·기울임 400, Roboto 100~900 가변·기울임, Material Symbols Outlined).
-   Next(Turbopack)의 CSS 처리기가 주소 안 `:` `,` `@` `;`가 있는 @import를 조용히 버려서 그 기호만 %3A %2C %40 %3B로 적는다 (Google은 같은 글꼴을 돌려줌).
-   시안은 Old Standard TT와 Roboto를 한 줄로 불렀지만 같은 이유로 글꼴마다 한 줄. */
-@import url("https://fonts.googleapis.com/css2?family=Old+Standard+TT%3Aital%2Cwght%400%2C400%3B0%2C700%3B1%2C400&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Roboto%3Aital%2Cwght%400%2C100..900%3B1%2C100..900&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined");
+/* 웹 글꼴: 시안과 같은 Old Standard TT(400·700·기울임 400), Roboto(100~900 가변·기울임). 파일은 public/fonts에서 준다 (대기-51 A) */
+@import "../styles/fonts.css";
 @import "../styles/tokens.css";
 
 *,
