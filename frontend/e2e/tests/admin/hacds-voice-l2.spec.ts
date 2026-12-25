@@ -176,6 +176,9 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     await ask("3차", COMPARE);
     await expect(result(page), "품번을 말하지도 고르지도 않은 3차의 결론").toContainText(styleNo);
     for (const x of ["요청대로", "한도까지", "할인하지 않음", "새 판매가"]) await expect(main).toContainText(x);
+    // 결론이 말하는 금액은 바로 아래 비교표에도 있어야 한다 (07:55 판: 결론 756,000원, 표 192,024,000원)
+    const told = await page.locator('section[aria-labelledby="insight-h"]').last().innerText(), card = await page.locator('section[aria-labelledby="compare-h"]').last().innerText();
+    for (const x of (told.split("차이는")[0].match(/[\d,]+원/g) ?? [])) expect.soft(card.replace(/새 판매가\s*[\d,]+원/g, ""), `결론의 ${x}이 비교표의 예상 판매 금액에 있다`).toContain(x);
     await ask("4차", APPROVE);
     writeFileSync(test.info().outputPath("voice.json"), JSON.stringify({ began, ...(await log()) }, null, 1));   // 영상에 목소리를 입힐 때 쓰는 때와 글
 
