@@ -375,11 +375,18 @@ final class Completion {
     }
 
     static boolean mayShow(String sentence, Collection<Outcome> evidence, Map<String, String> labels) {
-        String s = flat(quoted(sentence, evidence));
+        String s = DEADLINE.matcher(flat(quoted(sentence, evidence))).replaceAll("시각");
         if (SHORT.matcher(s).matches()) return true;
+        Matcher code = CODE_STATE.matcher(sentence.strip());   // 코드 그대로 말한 상태: 조회한 줄의 값일 때만
+        if (code.matches() && evidence.stream().filter(Outcome::ok).flatMap(o -> lines(o).stream()).anyMatch(r -> r.containsValue(code.group(1)))) return true;
         if (!HANGUL.matcher(s).find()) return !LETTERS.matcher(CODE.matcher(s).replaceAll(" ")).find() || latin(s, evidence, labels);
         return !unsupported(s, evidence, labels) && ending(s, evidence, labels);
     }
+
+    private static final Pattern CODE_STATE = Pattern.compile("([A-Z][A-Z_]{2,}) 상태(?:입니다|이에요|예요)[.]?");
+
+    /** "오후 2시 마감": 끝났다는 말이 아니라 정해진 시각이다. 그 시각이 자료의 것인지는 수를 맞대는 검사가 본다 */
+    private static final Pattern DEADLINE = Pattern.compile("[0-9]{1,2}(?:시(?: ?[0-9]{1,2}분)?|:[0-9]{2})(?:에|이|가)? ?마감(?=입니다|이에요|예요|이다|임)");
 
     /** 인사와 짧은 대답 */
     private static final Pattern SHORT = Pattern.compile("(?i)(?:ok(?:ay)?|sure|hi|hello|hey|thanks|thank you|you['’]re welcome|all ?right|네|예|안녕하세요|감사합니다)[.!]*");
@@ -448,7 +455,7 @@ final class Completion {
     }
 
     /** "…입니다"의 이름: 수, 때, 자료의 갈래. 자료와 이름표에 있는 말도 된다. 빗댄 말("초록불입니다")은 무엇을 뜻하는지 맞댈 수 없다 */
-    private static final Pattern NOUN = Pattern.compile("(?:[0-9][0-9,.]*[^ ]{0,4}|[일이삼사오육칠팔구십백천만억]+|하나|둘|셋|넷|한 ?[가-힣]|두 ?[가-힣]|세 ?[가-힣]|네 ?[가-힣]|순서?|차례|값|금액|수량|숫자|수|매출|순매출|판매량?|주문|상품|재고|요청|자료|표|기준|시각|까닭|이유|원인|때문|날짜?|일자|기간|어제|오늘|내일|그제|[월화수목금토일]요일|주말|평일|화면|곳|쪽|번호|품번|품절|의심|한도|기한|최고|최저|최대|최소|위|절반|대부분|일부|전부|정도|이상|이하|미만|부족|차이|합계|평균|비율|율|원|가지|건|개|장|명|것|점|문제|항목|규칙|검사|작업|창고|관리자|담당자|결재자|사람|상태 값|코트|니트|셔츠|바지|가방|신발|재킷|모자|스카프|원피스|드레스|컬러|색|사이즈|소재|분류|브랜드|가격|정가|판매가|할인율?|뜻|내용|설명|초안|제안|문구|제목|후보|예시|범위|단위|창|메뉴|실패|지연|미달|초과|증가|감소|하락|상승)$");
+    private static final Pattern NOUN = Pattern.compile("(?:[0-9][0-9,.]*[^ ]{0,4}|[일이삼사오육칠팔구십백천만억]+|하나|둘|셋|넷|한 ?[가-힣]|두 ?[가-힣]|세 ?[가-힣]|네 ?[가-힣]|순서?|차례|값|금액|수량|숫자|수|매출|순매출|판매량?|주문|상품|옷|재고|요청|자료|표|기준|시각|까닭|이유|원인|때문|날짜?|일자|기간|어제|오늘|내일|그제|[월화수목금토일]요일|주말|평일|화면|곳|쪽|번호|품번|품절|의심|한도|기한|최고|최저|최대|최소|위|절반|대부분|일부|전부|정도|이상|이하|미만|부족|차이|합계|평균|비율|율|원|가지|건|개|장|명|것|점|문제|항목|규칙|검사|작업|창고|관리자|담당자|결재자|사람|상태 값|코트|니트|셔츠|바지|가방|신발|재킷|모자|스카프|원피스|드레스|컬러|색|사이즈|소재|분류|브랜드|가격|정가|판매가|할인율?|뜻|내용|설명|초안|제안|문구|제목|후보|예시|범위|단위|창|메뉴|실패|지연|미달|초과|증가|감소|하락|상승)$");
 
     private static boolean noun(String c, Collection<Outcome> evidence, Map<String, String> labels) {
         String n = COPULA.matcher(c).replaceAll("").strip(), last = n.substring(n.lastIndexOf(' ') + 1);

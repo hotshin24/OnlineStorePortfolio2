@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CardFactsTest {
 
     private static final Outcome TWO = new Outcome("find_products", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), List.of(
-            row("styleNo", "MW26FWCT101", "styleNm", "Belted Wool Coat", "price", 350_000, "discountRt", 0, "colors", List.of("Black", "Camel"), "sizesInStock", List.of("S", "M"), "materials", "100% Wool", "summary", "A long coat with a removable belt."),
+            row("styleNo", "MW26FWCT101", "styleNm", "Belted Wool Coat", "price", 350_000, "discountRt", 0, "colors", List.of("Black", "Camel"), "sizesInStock", List.of("S", "M"), "materials", "100% Wool", "summary", "A long coat with a removable belt and two front pockets. Relaxed fit."),
             row("styleNo", "MW26FWJK204", "styleNm", "Quilted Jacket", "price", 199_000, "discountRt", 20, "colors", List.of("Dark Navy"), "sizesInStock", List.of("L"), "materials", "Shell: 100% Nylon", "summary", "A short jacket with two zip pockets.")), Map.of(), Map.of(), 2, false);
 
     private static String kept(String s) { return CardFacts.kept(s, List.of(TWO), null, List.of()); }
@@ -42,4 +42,23 @@ class CardFactsTest {
     void follows() {
         assertThat(kept("The Belted Wool Coat is made of wool. It comes in camel. It is ₩199,000.")).isEqualTo("The Belted Wool Coat is made of wool. It comes in camel.");
     }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("설명에 있는 것을 반대로 꾸미거나, 있는 것을 없다고 하거나, 찾은 수를 어떤 동사로든 틀리게 말하면 뺀다 (넷째 판정)")
+    @ValueSource(strings = {"The Belted Wool Coat is a short coat.", "The Belted Wool Coat has a fixed belt.", "The Belted Wool Coat has two back pockets.", "The Belted Wool Coat has one front pocket.", "The Belted Wool Coat has a slim fit.", "The Belted Wool Coat has no belt.",
+            "We carry 5 coats like this.", "5 match your search.", "There are three to choose from.", "I picked out four for you.", "The Belted Wool Coat comes in 3 colors.", "The Quilted Jacket has a long cut."})
+    void opposite(String s) { assertThat(kept(s)).isEmpty(); }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("바른 견줌, 소재를 묶거나 하나뿐이라는 말, 모두에 없는 색, 할 수 없다는 말은 남는다 (넷째 판정)")
+    @ValueSource(strings = {"The Quilted Jacket is the cheaper of the two.", "The Quilted Jacket (₩199,000) is cheaper than the Belted Wool Coat (₩350,000).", "They are made of wool and nylon.", "Only the Belted Wool Coat is made of wool.", "None of these come in red.",
+            "The Belted Wool Coat has two front pockets.", "The Belted Wool Coat comes in 2 colors.", "I can't check out for you."})
+    void right4(String s) {
+        assertThat(kept(s)).isEqualTo(s);
+        assertThat(ShopTalk.kept(s, "Show me coats", List.of(TWO), null)).isEqualTo(s);
+    }
+
+    @Test
+    @DisplayName("이것만 이 소재라고 했는데 다른 상품도 그 소재면 뺀다")
+    void only() { assertThat(CardFacts.kept("Only the Belted Wool Coat is made of wool.", List.of(TWO, new Outcome("compare_products", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), List.of(row("styleNo", "MW26FWCT103", "styleNm", "Plain Coat", "materials", "100% Wool")), Map.of(), Map.of(), 1, false)), null, List.of())).isEmpty(); }
 }

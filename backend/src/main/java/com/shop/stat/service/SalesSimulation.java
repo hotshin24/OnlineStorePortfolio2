@@ -41,7 +41,7 @@ public final class SalesSimulation {
 
     /**
      * @param projectedAmt     수요대로 팔렸을 때의 상품 판매가 합계
-     * @param stockLimitedAmt  지금 재고로 팔 수 있는 만큼의 금액. 재고를 볼 수 없으면 null
+     * @param stockLimitedAmt  사이즈마다 가정한 주문량과 지금 재고 가운데 적은 쪽만큼 팔린 금액. 재고가 모두 팔린 금액이 아니다 (그것은 SellOut). 재고를 볼 수 없으면 null
      * @param discountGivenAmt 할인으로 덜 받는 금액
      * @param breakEvenRt      매출이 그대로이려면 필요한 주문 증가(%)
      * @param soldOut          SKU마다 며칠 뒤 떨어지는지. 순서는 받은 순서

@@ -261,6 +261,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await page.waitForTimeout(1500);
     await s.shot("4_2차끝");
     await s.media("hacds_round2");
+    await expect(r2.getByRole("region", { name: /^종합 결과/ }).or(r2.locator("[data-result]")).first(), "2차도 고른 상품").toContainText(styleNo);
     // 3차: 할인율의 대안
     const r3 = page.getByRole("listitem", { name: "3차", exact: true });
     await follow.getByRole("textbox").pressSequentially(THIRD, { delay: 40 });
@@ -272,6 +273,12 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await s.media("hacds_round3");
     const box = r3.getByRole("region", { name: /^대안 비교/ });
     await expect(box.getByRole("listitem")).toHaveCount(3);
+    // 결론이 말한 금액이 비교표의 금액과 같다
+    const told = await r3.locator("[data-result]").first().innerText(), table = await box.innerText(), amts = [...told.matchAll(/모두 팔리면 ([\d,]+원)/g)].map((m) => m[1]);
+    s.note(`3차 결론: ${told.replace(/\s+/g, " ")}`);
+    expect(told, "3차도 고른 상품").toContain(styleNo);
+    expect(amts.length, "결론에 금액 비교가 있다").toBeGreaterThan(1);
+    for (const a of amts) expect(table).toContain(a);
     await box.evaluate((e) => e.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(500);
     await s.shot("5_대안");
