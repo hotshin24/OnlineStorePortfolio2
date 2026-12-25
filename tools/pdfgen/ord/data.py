@@ -61,7 +61,7 @@ table(t='ORD_CART', ko='장바구니 상품 (SKU 단위)', en='Shopping Cart Ite
   amt('PRICE_DROP_NOTIFIED_PRICE_AMT','가격 인하 알림 기준 표시 가격','Price Drop Notified Display Price','알림을 보낼 때의 현재 표시 가격(즉시 할인 반영). 다음 알림은 현재 표시 가격이 이 값보다 낮을 때만 보낸다. 처음 알림은 `ADDED_DISPLAY_PRICE_AMT`보다 낮을 때 보낸다. 옵션을 바꾸거나 같은 SKU를 다시 담으면 두 컬럼을 NULL로 돌린다 (OC-32 B, OC-37 B, OC-41 B).', null='Y', d=''),
  ]),
  ('재입고 알림', [
-  yn('RESTOCK_REQUESTED_YN','재입고 알림 신청 여부','Restock Notification Requested Flag','N','품절 행의 "재입고 알림 신청" 버튼 표시용. 원본은 회원 도메인 `MBR_RESTOCK_NOTIFICATION_REQUEST`이고 이 값은 사본이다. 장바구니나 상품 상세에서 신청하면 같은 트랜잭션에서 Y, 신청 행이 지워지면(회원 취소, 단종, 휴면 전환, 탈퇴 확정, 발송 30일 뒤, 신청 90일 뒤) 같은 처리에서 그 회원·SKU 행을 N으로 돌린다. 옵션을 바꾸면 새 SKU로 다시 계산한다. 비회원 행은 N (신청은 회원만, 비회원이 누르면 로그인 안내, OC-49 B, OC-50 A).'),
+  yn('RESTOCK_REQUESTED_YN','재입고 알림 신청 여부','Restock Notification Requested Flag','N','품절 행의 "재입고 알림 신청" 버튼 표시용. 원본은 회원 도메인 `MBR_PRODUCT_NOTIFICATION_REQUEST`이고 이 값은 사본이다. 장바구니나 상품 상세에서 신청하면 같은 트랜잭션에서 Y, 신청 행이 지워지면(회원 취소, 단종, 휴면 전환, 탈퇴 확정, 발송 30일 뒤, 신청 90일 뒤) 같은 처리에서 그 회원·SKU 행을 N으로 돌린다. 옵션을 바꾸면 새 SKU로 다시 계산한다. 비회원 행은 N (신청은 회원만, 비회원이 누르면 로그인 안내, OC-49 B, OC-50 A).'),
  ]),
  ],
  idx=['UK `UK_ORD_CART_MEMBER_ID_SKU_ID` (`MEMBER_ID`, `SKU_ID`) (회원 행, 회원 FK 인덱스를 겸함, 2-1 A, OC-251 A)',
@@ -296,7 +296,7 @@ table(t='ORD_MEMBER_ORDER_DETAIL', ko='회원 주문 상세 (주문 당시 회�
   amt('ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT','주문 당시 임직원 연간 할인 한도 금액','Annual Employee Discount Limit Amount at Order',
       '한도 행을 잠근 트랜잭션에서 사용액을 더하기 직전에 복사한다 (6-9 A, OC-265 A).', null='Y', d='', ck='CK (>= 0), CK (테이블 수준)'),
   amt('EMPLOYEE_USED_BEFORE_ORDER_AMT','주문 직전 임직원 할인 사용 금액','Employee Discount Used Before This Order',
-      '같은 시점에 복사한다. 반품 반환·한도 조정 뒤에도 당시 남은 한도를 설명한다 (OC-265 A).', null='Y', d='', ck='CK (0 ~ 한도), CK (테이블 수준)'),
+      '같은 시점에 복사한다. 반품 반환·한도 조정 뒤에도 당시 남은 한도를 설명한다 합친 계정은 한도보다 클 수 있고 그대로 적는다 (OC-394 A). (OC-265 A).', null='Y', d='', ck='CK (>= 0), CK (테이블 수준)'),
   ('EMPLOYEE_DISCOUNT_RESULT_CD','임직원 할인 판정 결과 코드','Employee Discount Decision Result Code','VARCHAR(30)','Y','','CK (값 목록), CK (테이블 수준)','임직원 주문만 (OC-265 A).'),
  ]),
  ('주문 당시 체형', [
@@ -323,7 +323,7 @@ table(t='ORD_MEMBER_ORDER_DETAIL', ko='회원 주문 상세 (주문 당시 회�
         '`ORDER_EMPLOYEE_YN`, `ORDER_COUPON_POINT_RESTRICTED_YN`, `ORDER_RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT`는 모두 NULL이거나 모두 NOT NULL (같은 2차 테이블에서 함께 복사, OC-264 A, 반영 때 더한 제안)',
         '`ORDER_EMPLOYEE_REVERIFICATION_DUE_DT` NOT NULL ⇔ (`ORDER_EMPLOYEE_YN` IS NOT NULL AND `ORDER_EMPLOYEE_YN` = Y). 임직원 여부가 NULL이면 기한도 NULL (OC-264 A)',
         '(`ORDER_EMPLOYEE_YN` IS NOT NULL AND `ORDER_EMPLOYEE_YN` = Y) ⇔ `EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID`, `ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT`, `EMPLOYEE_USED_BEFORE_ORDER_AMT`, `EMPLOYEE_DISCOUNT_RESULT_CD` 모두 NOT NULL. 아니면(N 또는 NULL) 4개 모두 NULL (OC-265 A)',
-        '`EMPLOYEE_USED_BEFORE_ORDER_AMT` IS NULL OR (`ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT` IS NOT NULL AND `EMPLOYEE_USED_BEFORE_ORDER_AMT` <= `ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT`) (OC-265 A)',
+        # 쓴 금액 ≤ 한도 검사는 뺐다 (OC-394 A, 2026-12-25): 계정을 합치면 한도를 넘은 채로 주문할 수 있다. V225
         '`GRADE_DISCOUNT_RESULT_CD` = ALL_EXCLUDED이면 `GRADE_DISCOUNT_BASE_AMT` = 0, IN (APPLIED, PARTIALLY_EXCLUDED)이면 `GRADE_DISCOUNT_BASE_AMT` > 0 (OC-266 A)',
         '`GRADE_DISCOUNT_RESULT_CD` = NO_GRADE_BENEFIT이면 `ORDER_GRADE_DISCOUNT_RT` = 0 (OC-266 A, 반영 때 더한 제안)',
         '`GRADE_POINT_EARN_RESULT_CD` = NO_BASE_AMOUNT이면 `GRADE_POINT_EARN_BASE_AMT` = 0 (OC-266 A)',
@@ -1038,7 +1038,7 @@ CODES = {
  'ORDER_ITEM_STATUS_CD': ITEM_STATUS_VALS, 'BEFORE_STATUS_CD': ITEM_STATUS_VALS, 'AFTER_STATUS_CD': ITEM_STATUS_VALS,
  'REMOTE_AREA_CD': vals(('NONE','해당 없음','None',''),('JEJU','제주','Jeju',''),('ISLAND_MOUNTAIN','도서산간 (제주 외)','Island or Mountain Area','')),
  'DELIVERY_PLACE_CD': vals(('DOOR','문 앞','Front Door','회원 코드 그룹'),('SECURITY_OFFICE','경비실','Security Office',''),('PARCEL_LOCKER','택배함','Parcel Locker',''),('IN_PERSON','직접 수령','In Person',''),('OTHER','기타','Other','배송 요청 사항 필수')),
- 'HOLD_REASON_CD': vals(('RESALE_SUSPECTED','재판매 의심','Resale Suspected','8-3 A'),('PAYMENT_REVIEW','결제 확인 필요','Payment Review','PG FDS 판정 등'),('ADDRESS_CHECK','배송지 확인 필요','Address Check',''),('CUSTOMER_REQUEST','고객 요청','Customer Request',''),('OTHER','기타','Other','')),
+ 'HOLD_REASON_CD': vals(('RESALE_SUSPECTED','재판매 의심','Resale Suspected','8-3 A'),('PAYMENT_REVIEW','결제 확인 필요','Payment Review','PG FDS 판정 등'),('ADDRESS_CHECK','배송지 확인 필요','Address Check',''),('CUSTOMER_REQUEST','고객 요청','Customer Request',''),('OTHER','기타','Other',''),('EMPLOYEE_ELIGIBILITY_REVIEW','임직원 자격 확인','Employee Eligibility Review','거짓 인증이나 강제 취소로 자격이 끝나, 임직원 할인을 받은 주문을 사람이 정할 때까지 멈춤 (C-335 조건부 A, NS-132 A)')),
  'HOLD_RELEASE_REASON_CD': vals(('REVIEW_CLEARED','확인 완료','Review Cleared','보류 사유가 해소됨 (재판매 아님, 결제 확인됨, 배송지 확인됨)'),('CUSTOMER_REQUEST_REVOKED','고객 요청 철회','Customer Withdrawn','고객이 요청한 보류를 고객 요청으로 풂'),('ORDER_CLOSED','주문 종료로 자동 해제','Order Closed','주문이 끝 상태가 되어 같은 트랜잭션에서 자동 해제 (OC-79 A)'),('OTHER','기타','Other','')),
  'SALES_CHANNEL_CD': vals(('PC','PC','PC',''),('MOBILE_WEB','모바일 웹','Mobile Web',''),('APP','앱','App','')),
  'ADDED_SOURCE_TYPE_CD': vals(('EXHIBITION','기획전','Exhibition','기획전 페이지에서 담음'),('CONTENT','스냅·코디 콘텐츠','Styling Content','전시 콘텐츠에서 담음'),('AFFILIATE','크리에이터·제휴 링크','Affiliate Link','수수료 정산 대상'),('DIRECT','직접','Direct','상품 목록·상세·검색·추천 등 나머지. 경로 분석은 외부 분석 도구 (선행 12)')),
@@ -1122,7 +1122,7 @@ CONFIRM = [
  ('회원 배송지 다시 열 때 [닫힘]', '2026-12-20 닫음: 회원 배송지에 공동현관 출입 방법 코드가 있고, 시도·시군구 코드도 주문과 같은 생성 컬럼이다 (회원 C-115 A, C-240 A). 원래 내용: '
   '공동현관 출입 방법 코드 추가(C-59 C 변경, OC-100 A). 시도·시군구 저장형(22-3 A)을 주문처럼 생성 컬럼(VIRTUAL)으로 바꿀지 확인 (OC-102 A).', '회원 `MBR_DELIVERY_ADDRESS`'),
  ('재입고 알림 신청 경로 [닫힘]', '2026-12-20 닫음: 회원 신청 테이블에 `REQUEST_SOURCE_CD`(공통코드 `RESTOCK_REQUEST_SOURCE`)를 넣고, 신청 행을 지울 때 장바구니 표시도 돌리는 것을 회원 정책명세에 적었다. 원래 내용: '
-  '회원 도메인 `MBR_RESTOCK_NOTIFICATION_REQUEST`에 신청 경로 코드(`PRODUCT_DETAIL` / `CART` / `WISHLIST`)를 추가하기로 했다 (OC-51 B). 다시 신청하면 마지막 경로로 바꾼다 (OC-53 A). 확정된 회원 문서는 회원 도메인을 다시 열 때 함께 고친다 (OC-52 B). 그때 신청 행 삭제 처리 6곳에 장바구니 `RESTOCK_REQUESTED_YN` 갱신도 적는다 (OC-49 B).', '회원 MBR'),
+  '회원 도메인 `MBR_PRODUCT_NOTIFICATION_REQUEST`에 신청 경로 코드(`PRODUCT_DETAIL` / `CART` / `WISHLIST`)를 추가하기로 했다 (OC-51 B). 다시 신청하면 마지막 경로로 바꾼다 (OC-53 A). 확정된 회원 문서는 회원 도메인을 다시 열 때 함께 고친다 (OC-52 B). 그때 신청 행 삭제 처리 6곳에 장바구니 `RESTOCK_REQUESTED_YN` 갱신도 적는다 (OC-49 B).', '회원 MBR'),
  ('세트 할인 조건 [닫힘]', '2026-12-20 닫음: 함께 구매 할인은 그룹마다 최소 수량 이상 담으면 짝 1개로 자동 적용한다. 세트로 담았는지 기억할 필요가 없어 OC-33 A 그대로다 (프로모션 PM-24 A). 원래 내용: '
   '장바구니는 세트로 담았는지 기억하지 않는다 (OC-33 A). 함께 구매 할인을 "짝이 맞으면 자동 할인"으로 정한다는 전제다. 프로모션 도메인에서 "세트로 담아야 할인"으로 정하면 OC-33을 다시 연다.', '프로모션 PRM'),
  ('정책값 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 1차 값은 공통코드 CM-41~CM-51로 정했다(결제 기한, 만료 주문 보관, 자동 구매 확정, 최소 결제 금액, 재판매 탐지). 장바구니 보관 일수·행 수 상한은 2차.', '`SYS_CODE` 주문 정책 그룹'),
@@ -1164,3 +1164,9 @@ PHASE_COL.update({('ORD_ORDER_ITEM_STATUS_HIST', c): '1차' for c in ('SOURCE_CL
 PHASE_COL.update({('ORD_ORDER_ITEM_STATUS_HIST', c): '1차' for c in ('CHANGE_RETURNED_QTY', 'SOURCE_INQUIRY_ID')})
 PHASE_COL[('ORD_ORDER_ITEM_STATUS_HIST', 'AUTO_CONFIRM_BASIS_ORDER_RECORD_ID')] = '1차'
 # 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
+import os as _os
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'cart_sql.py'), encoding='utf-8').read(), 'cart_sql.py', 'exec'))  # 장바구니 SQL (2차, OC-389 A)
+
+# 2차 2개 (OC-390 A, OC-393 A)는 phase2.py가 위 정의를 고쳐 만든다 (2026-12-25)
+import os as _osp2
+exec(compile(open(_osp2.path.join(_osp2.path.dirname(_osp2.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))

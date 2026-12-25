@@ -84,10 +84,20 @@ public class OrderQueryService {
             o.shippedAt = w.shippedAt();
             o.expectedDeliveryDt = w.expectedDeliveryDt();
             o.deliveredAt = w.deliveredAt();
+            o.receiptMethodCd = w.receiptMethodCd();
+            o.failureReasonCd = w.failureReasonCd();
+            o.redeliveryDt = w.redeliveryDt();
+            o.hasHistory = w.hasHistory();
             for (Long id : w.orderItemIds()) if (noById.containsKey(id)) o.orderItemNos.add(noById.get(id));
             out.add(o);
         }
         return out;
+    }
+
+    public CustomerShipmentQuery.EventPage waybillEvents(long memberId, String orderNo, String trackingNo, int size, Long cursor) {
+        CustomerShipmentQuery.EventPage p = shipments.events(memberId, orderNo, trackingNo, size, cursor);
+        if (p == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "배송 기록을 찾을 수 없습니다.");
+        return p;
     }
 
     static String maskPhone(String phone) {

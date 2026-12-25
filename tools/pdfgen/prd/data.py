@@ -3,6 +3,7 @@
 # 2026-12-03 DB 전환(MySQL 8.4 LTS) 상품 적용 PC-110~PC-116: 한글 컬럼 29개 ÷ 3, 관리 분류·가격 이력 함수 UK, 표시 내용 이력·판매 집계 파티션 없앰(FK 유지), 아웃박스 복합 PK·Event Scheduler.
 # 컬럼: (물리명, 한글 논리명, 영문 논리명, 타입, NULL(N=NOT NULL, Y=허용), 기본값, 제약, 설명)
 # 테이블의 cols는 [(컬럼 그룹 이름, [컬럼...]), ...] 순서 그대로가 규칙 8 순서다.
+import os
 ID = 'BIGINT'
 YN = 'CHAR(1)'
 TS = 'DATETIME(6)'
@@ -1353,7 +1354,7 @@ table(t='PRD_SKU_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily
  ('수량·금액', [
   ('ORDER_QTY','주문 수량','Order Quantity','INT','N','0','CK (>= 0)','그날 결제 완료된 주문의 주문 상품 수량 합계 (PC-335 A).'),
   ('ORDER_AMT','주문 금액 (원화)','Order Amount (KRW)',AMT,'N','0','CK (>= 0)','상품 판매가 × 수량의 합계(할인 전, 배송비 제외). 통계 `PRODUCT_SALES_AMT`와 같은 정의다. 예: 니트 1장 판매가 129,000원에 등급 할인 3,870원·쿠폰 10,000원이 붙어도 129,000원 (PC-336 A).'),
-  ('CANCELED_QTY','취소 수량','Cancel Quantity','INT','N','0','CK (>= 0)','그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).'),
+  ('CANCELED_QTY','취소 수량','Cancel Quantity','INT','N','0','CK (>= 0)','그날 취소 처리된 주문 상품 취소 수량 합계(1차는 결품 취소, 고객의 출고 전 취소, 못 받은 수량의 환불). 원래 결제 일자 행은 고치지 않는다 (PC-337 A).'),
   ('CANCELED_AMT','취소 금액 (원화)','Cancel Amount (KRW)',AMT,'N','0','CK (>= 0)','취소 수량 × 판매가 (할인 전, PC-336 A).'),
   ('RETURNED_QTY','반품 수량','Return Quantity','INT','N','0','CK (>= 0)','그날 반품 완료된 수량 합계 (2차 클레임, PC-337 A).'),
   ('RETURNED_AMT','반품 금액 (원화)','Return Amount (KRW)',AMT,'N','0','CK (>= 0)','반품 수량 × 판매가 (할인 전, PC-336 A, 2차).'),
@@ -1362,23 +1363,7 @@ table(t='PRD_SKU_SALES_DAILY_STAT', ko='SKU 일별 판매 집계', en='SKU Daily
  ],
  idx=['IX `IX_PRD_SKU_SALES_DAILY_STAT_STYLE_ID_SALES_DT`', 'IX `IX_PRD_SKU_SALES_DAILY_STAT_SKU_ID` (FK, PK가 `SALES_DT`로 시작해 SKU FK에 따로 둔다)', 'IX `IX_PRD_SKU_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID` (`STYLE_ID`, `STYLE_COLOR_ID`) (복합 FK, PC-302 A)'])
 
-# =========================================================== 10. 회원 도메인 추가 예정
-table(t='MBR_RESTOCK_NOTIFICATION_REQUEST', ko='회원 재입고 알림 신청 (SKU 단위)', en='Member Restock Notification Request (SKU Level)',
- desc='회원 × SKU 신청 (상품 결정 36 B, 36-1 `MBR`). 회원 소유 목록: 회원 취소, 단종, 휴면 전환(R-6 A), 탈퇴 확정 때 물리 삭제하고, 발송한 행은 발송 뒤 30일(R-1 B), 발송하지 않은 행은 신청 뒤 90일(R-3 B)이 지나면 매일 배치로 물리 삭제한다. 발송은 `MBR_MEMBER_SETTING.RESTOCK_NOTIFICATION_YN` = Y인 회원에게만 하고, 수신이 꺼져 있어도 신청은 남긴다 (R-2 B). 입고 수량 × 5배까지 신청 순서대로 보내고 나머지는 다음 입고 때 이어서 보낸다 (R-5 B). 회원당 신청은 50개까지 (애플리케이션 검사, R-4 B). 일수·상한·배수는 공통코드 정책값이다 (R-9 B). 회원 도메인 문서(컬럼정의서, ERD, 정책명세)에 2026-11-24 반영했다. 사이즈 추천 결과 테이블은 두지 않는다 (컬럼 검토 M-13 B).',
- basis='상품 36 B, 36-1, 42 세부 B, 컬럼 검토 R-1~R-9', pk='복합 PK (MEMBER_ID, SKU_ID)', cache='-', delete='물리 삭제 (회원 소유 목록)', part='없음', keep='발송 뒤 30일, 미발송 신청은 신청 뒤 90일 (R-1 B, R-3 B)', ldel=False,
- cols=[
- ('식별', [
-  fk('MEMBER_ID','신청 회원 식별 번호','Requesting Member Identifier','MBR_MEMBER',extra='PK'),
-  fk('SKU_ID','신청 SKU 식별 번호','Requested SKU Identifier','PRD_SKU',extra='PK'),
- ]),
- ('신청·발송', [
-  ('REQUESTED_AT','신청 일시','Requested At',TS,'N','','','발송 순서(R-5 B)와 유효 기간(R-3 B)의 기준. 발송 뒤 다시 신청하면 지금 시각으로 갱신한다 (R-8 A).'),
-  ('REQUEST_SOURCE_CD','신청 경로 코드','Request Source Code','VARCHAR(30)','N','','CK (회원 정의서)','마지막으로 신청한 화면. 값 목록은 회원 공통코드 `RESTOCK_REQUEST_SOURCE`(상품 상세 `PRODUCT_DETAIL` / 장바구니 `CART` / 위시리스트 `WISHLIST`)이고 회원 정의서가 기준이다. 다른 화면에서 같은 SKU를 다시 신청하면 그 경로로 바꾼다 (주문 OC-51 B, OC-53 A). 예: 상품 상세에서 신청한 니트 M을 장바구니에서 다시 신청하면 `CART`.'),
-  ('NOTIFICATION_SENT_AT','알림 발송 일시','Notification Sent At',TS,'Y','','','NULL = 발송 대기. 발송 배치가 기록하고 30일 뒤 행을 지운다 (R-1 B). 같은 SKU를 다시 신청하면 NULL로 되돌린다 (R-8 A). 발송 기록 원본은 알림 도메인 통합 발송 이력.'),
- ]),
- ],
- idx=['IX `IX_MBR_RESTOCK_NOTIFICATION_REQUEST_SKU_ID_REQUESTED_AT` (입고 때 신청 순서대로 대상 추출, R-5 B)'])
-
+# 재입고 알림 신청은 회원의 `MBR_PRODUCT_NOTIFICATION_REQUEST`로 합쳤다 (회원 C-402 A, 2026-12-25). 상품에 두던 사본은 지웠다
 TABLE_GROUPS = [  # 컬럼 검토 G-1 A (2026-11-24)
  ('상품 계층', ['PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_SET_COMPONENT']),  # PC-93 A: 콘텐츠는 스타일 바로 뒤, PC-105 A: 세트 구성은 SKU 뒤
  ('상품 상세 정보', ['PRD_STYLE_MEDIA', 'PRD_STYLE_MEDIA_USAGE', 'PRD_STYLE_FABRIC', 'PRD_STYLE_FUNCTIONAL_CLAIM']),
@@ -1386,7 +1371,6 @@ TABLE_GROUPS = [  # 컬럼 검토 G-1 A (2026-11-24)
  ('연관·검색', ['PRD_STYLE_RELATION', 'PRD_SEARCH_INDEX_OUTBOX']),
  ('표시 기록·집계', ['PRD_STYLE_DISPLAY_CONTENT_HIST', 'PRD_SKU_SALES_DAILY_STAT']),
  ('기준 정보', ['PRD_CATEGORY', 'PRD_BRAND', 'PRD_SEASON', 'PRD_COLOR', 'PRD_FABRIC']),
- ('회원 도메인 추가 예정 (상품 결정 36)', ['MBR_RESTOCK_NOTIFICATION_REQUEST']),
 ]
 
 # ---------------------------------------------------------------- 코드 값 (CHECK + SYS_CODE)
@@ -1713,4 +1697,7 @@ _COL4 = {(t, c) for (t, c), d in PHASE_COL_BASIS.items() if d in ('PC-313 A', 'P
 for _k in _COL3: PHASE_COL[_k] = '1차 생성 (3차 사용)'
 for _k in _COL4: PHASE_COL[_k] = '1차 생성 (4차 사용)'
 assert len(_COL3) == 18 and len(_COL4) == 13, (len(_COL3), len(_COL4))
-
+# 3차에서 여는 테이블(외부 게시 건, 연관 상품)의 확정 설계 (2026-12-25)
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))
+# 원단과 기능성 표시 (PC-401 A, 2026-12-25)
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3f.py'), encoding='utf-8').read(), 'phase3f.py', 'exec'))

@@ -20,6 +20,7 @@ import {
 } from "./ShipmentDialogs";
 import { ReturnDialog } from "../orders/ReturnDialog";
 import table from "../../components/ui/Table.module.css";
+import { RegisterAccidentButton } from "../accidents/RegisterAccident";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import { Loading } from "../../components/ui/Loading";
@@ -41,8 +42,12 @@ type Open =
   | { k: "return"; orderItemId: number }
   | null;
 
-/** 피킹 결품을 받는 요청 상태. 1차는 주문 출고 요청만 (IM-81 A, 재발송 줄은 서버가 409) */
+/** 피킹 결품을 받는 요청 상태. 주문 출고와 출고 누락 재발송만 (IM-81 A, STB-78, 그 밖은 서버가 409) */
 const PICKABLE = ["READY", "WAREHOUSE_WORKING", "PARTIALLY_SHIPPED"];
+/** 배송 완료를 넣을 수 있는 박스. 추적으로 집화·이동까지 반영된 박스도 받는다 (서버 WaybillStep.isOnTheWay와 같음). 반송·분실·취소는 받지 않는다 */
+const ON_THE_WAY = ["WAYBILL_ISSUED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERY_FAILED"];
+/** 떠난 출고: 배송 완료 입력, 출고 확정 무효(남은 박스만, DC-119 A), 출고 일시 정정을 받는 상태 */
+const DEPARTED = ["SHIPPED", "IN_TRANSIT", "PARTIALLY_DELIVERED"];
 
 /** 반품할 수 있는 남은 수량: 주문 − 취소 − 이미 반품 (주문 상품 기준, 분할 출고여도 주문 상품 전체, IM-728 A) */
 const returnLeft = (i: Row) => Number(i.ORDER_QTY ?? 0) - Number(i.ORDER_CANCELED_QTY ?? 0) - Number(i.ORDER_RETURNED_QTY ?? 0);
@@ -340,7 +345,7 @@ export function ShipmentDetailPage() {
                   <td className={table.num}>{num(i.CANCELED_QTY)}</td>
                   <td className={table.num}>{num(i.REMAINING_SHIP_QTY)}</td>
                   <td>
-                    {canWrite && r.SHIPMENT_REQUEST_REASON_CD === "ORDER" && PICKABLE.includes(status) && Number(i.REMAINING_SHIP_QTY ?? 0) > 0 && (
+                    {canWrite && ["ORDER", "MISSING_ITEM_RESHIPMENT"].includes(String(r.SHIPMENT_REQUEST_REASON_CD)) && PICKABLE.includes(status) && Number(i.REMAINING_SHIP_QTY ?? 0) > 0 && (
                       <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "pick", item: i })}>
                         피킹 결품
                       </button>
@@ -374,7 +379,7 @@ export function ShipmentDetailPage() {
                 {num(s.VALID_WAYBILL_CNT)}개 (배송 완료 {num(s.DELIVERED_WAYBILL_CNT)}) · {String(s.RECIPIENT_NM ?? "")} {String(s.ROAD_ADDR ?? "")}
                 {s.CANCEL_REQUESTED_AT && s.SHIPMENT_STATUS_CD === "AWAITING_DISPATCH" && <span className={table.badgeStrong}>취소 요청 중</span>}
               </p>
-              {canWrite && ["SHIPPED", "PARTIALLY_DELIVERED"].includes(String(s.SHIPMENT_STATUS_CD)) && (
+              {canWrite && DEPARTED.includes(String(s.SHIPMENT_STATUS_CD)) && (
                 <div className={styles.buttons}>
                   <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "void", shipment: s })}>출고 확정 무효</button>
                   {Number(s.DELIVERED_WAYBILL_CNT ?? 0) === 0 && (
@@ -469,7 +474,7 @@ export function ShipmentDetailPage() {
                                     송장 재발번
                                   </button>
                                 )}
-                                {shipped && w.SHIPMENT_WAYBILL_STATUS_CD === "WAYBILL_ISSUED" && (s.SHIPMENT_STATUS_CD === "SHIPPED" || s.SHIPMENT_STATUS_CD === "PARTIALLY_DELIVERED") && (
+                                {shipped && ON_THE_WAY.includes(String(w.SHIPMENT_WAYBILL_STATUS_CD)) && DEPARTED.includes(String(s.SHIPMENT_STATUS_CD)) && (
                                   <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "deliver", waybill: w, shippedAt: s.SHIPPED_AT })}>
                                     배송 완료 입력
                                   </button>
@@ -489,6 +494,8 @@ export function ShipmentDetailPage() {
                                     </button>
                                   </>
                                 )}
+                                {/* 배송 사고 (13번): 창고를 떠났고 송장을 취소하지 않은 박스만 */}
+                                {shipped && w.SHIPMENT_WAYBILL_STATUS_CD !== "WAYBILL_CANCELED" && <RegisterAccidentButton kind="shipment" waybillId={Number(w.SHIPMENT_WAYBILL_ID)} />}
                               </span>
                             )}
                           </td>
@@ -550,7 +557,7 @@ export function ShipmentDetailPage() {
       {open?.k === "box" && <BoxDialog shipment={open.shipment} items={data.items} onClose={close} />}
       {open?.k === "pack" && <PackDialog waybill={open.waybill} onClose={close} />}
       {open?.k === "dispatch" && <DispatchDialog shipment={open.shipment} waybillCnt={pendingWaybills.length} onClose={close} />}
-      {open?.k === "pick" && <PickShortageDialog item={open.item} onClose={close} />}
+      {open?.k === "pick" && <PickShortageDialog item={open.item} reship={r.SHIPMENT_REQUEST_REASON_CD === "MISSING_ITEM_RESHIPMENT"} onClose={close} />}
       {returning && (
         <ReturnDialog
           target={{

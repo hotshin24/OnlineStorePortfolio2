@@ -10,14 +10,34 @@ def say(n, ok, more=''):
     global fail; fail += not ok; print('○' if ok else '×', n, '' if ok else f'→ {str(more)[:600]}', flush=True)
 TMP = 'DROP TEMPORARY TABLE IF EXISTS TMP_ORD10_SHIPMENT; CREATE TEMPORARY TABLE TMP_ORD10_SHIPMENT (SHIPMENT_ID BIGINT PRIMARY KEY) ENGINE = InnoDB;'
 # 알림 발송이 주문을 가리키면 건너뛰므로 먼저 지운다 (보관 기한이 더 짧아 실제로도 먼저 지워진다)
-CLEAN = 'SET FOREIGN_KEY_CHECKS=0; DELETE FROM SYS_NOTIFICATION_SEND WHERE ORDER_ID IS NOT NULL; SET FOREIGN_KEY_CHECKS=1;' + \
+# 할인 실적은 모두 확정하고, 끝나지 않은 결제 일은 끝낸다 (15번). 하나씩 되돌리면 건너뛰는지는 아래 STATES가 본다
+_S = "(DISCOUNT_POLICY_ID, STAT_DT, AGGREGATED_AT, RECALCULATION_CLOSED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+READY = (f"DELETE FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE WHERE PROCESS_STATUS_CD <> 'APPLIED'; UPDATE PRM_DISCOUNT_POLICY_DAILY_STAT SET RECALCULATION_CLOSED_AT = NOW(6);"
+         f"INSERT IGNORE INTO PRM_DISCOUNT_POLICY_DAILY_STAT {_S} SELECT DISTINCT p.DISCOUNT_POLICY_ID, DATE(o.PAYMENT_COMPLETED_AT), NOW(6), NOW(6), 'BATCH', 't' FROM PRM_DISCOUNT_POLICY p JOIN ORD_ORDER o WHERE o.PAYMENT_COMPLETED_AT IS NOT NULL;"
+         "DELETE FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE ORDER_ID IN (SELECT * FROM (SELECT ORDER_ID FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE ORDER_ID IS NOT NULL GROUP BY ORDER_ID, DISCOUNT_POLICY_ID HAVING SUM(RESERVED_DELTA_AMT) <> 0) z);"
+         "UPDATE PAY_CHARGEBACK SET CHARGEBACK_RESULT_CD = 'REJECTED', RESULT_AT = NOW(6);"
+         "UPDATE PAY_RECONCILIATION_MISMATCH SET MISMATCH_RESOLUTION_STATUS_CD = 'AUTO_RESOLVED', MISMATCH_RESOLUTION_METHOD_CD = 'DATE_BOUNDARY_AUTO', RESOLVED_AT = NOW(6) WHERE MISMATCH_RESOLUTION_STATUS_CD IN ('UNRESOLVED', 'IN_PROGRESS');")
+CLEAN = 'SET FOREIGN_KEY_CHECKS=0; DELETE FROM SYS_NOTIFICATION_SEND WHERE ORDER_ID IS NOT NULL; ' + READY + ' SET FOREIGN_KEY_CHECKS=1;' + \
         "DELETE FROM PRM_REVIEW_MEDIA; DELETE FROM PRM_REVIEW_REPORT WHERE REPORT_RESULT_CD = 'PENDING'; UPDATE PRM_REVIEW_MODERATION SET OBJECTION_AT = NULL, OBJECTION_CN = NULL WHERE OBJECTION_RESULT_CD IS NULL;"   # 상품평 사진과 심사는 끝난 것으로 둔다. 남은 경우는 아래에서 따로 본다
+# 주문 1을 건너뛰어야 하는 상태들 (15번)
+_COUPON = "UPDATE ORD_ORDER_ITEM_DETAIL d JOIN PRM_MEMBER_COUPON m ON m.MEMBER_COUPON_ID = d.PRODUCT_MEMBER_COUPON_ID JOIN PRM_DISCOUNT_POLICY_DAILY_STAT s ON s.DISCOUNT_POLICY_ID = m.DISCOUNT_POLICY_ID AND s.STAT_DT = '2026-11-10' "
+STATES = [
+ ('결제한 날의 실적이 확정되지 않음', _COUPON + 'SET s.RECALCULATION_CLOSED_AT = NULL WHERE d.ORDER_ITEM_ID = 1;'),
+ ('결제한 날의 실적 행이 없음', "DELETE s FROM PRM_DISCOUNT_POLICY_DAILY_STAT s WHERE s.STAT_DT = '2026-11-10';"),
+ ('예산 예약이 풀리지 않음', "INSERT INTO PRM_DISCOUNT_POLICY_BUDGET_LEDGER (DISCOUNT_POLICY_ID, BUDGET_EVENT_TYPE_CD, BUDGET_EVENT_KEY_VAL, REQUESTED_AMT, RESERVED_DELTA_AMT, USED_DELTA_AMT, RESERVED_AFTER_AMT, USED_AFTER_AMT, BUDGET_AMT, OCCURRED_AT, ORDER_ID, CREATED_BY_TYPE_CD, CREATED_BY)"
+  " SELECT 104, 'RESERVED', 'RESERVE:1:x', 1000, 1000, 0, 1000, 0, 30000000, NOW(6), 1, 'SYSTEM', 't'; INSERT IGNORE INTO PRM_DISCOUNT_POLICY_DAILY_STAT " + _S + " VALUES (104, '2026-11-10', NOW(6), NOW(6), 'BATCH', 't');"),
+ ('차지백의 결론이 나지 않음', "UPDATE PAY_CHARGEBACK SET CHARGEBACK_RESULT_CD = 'AWAITING_RESULT' WHERE CHARGEBACK_ID = 1;"),
+ ('대사 불일치를 풀지 않음', "UPDATE PAY_RECONCILIATION_MISMATCH SET PAYMENT_ID = 2, MISMATCH_RESOLUTION_STATUS_CD = 'UNRESOLVED', MISMATCH_RESOLUTION_METHOD_CD = NULL, RESOLVED_AT = NULL WHERE RECONCILIATION_MISMATCH_ID = 3;"),
+ ('세금계산서 발급 결과를 모름', "UPDATE PAY_TAX_INVOICE SET ORDER_ID = 1, TAX_INVOICE_STATUS_CD = 'UNKNOWN';"),
+ ('현금영수증 발급 결과를 모름', "UPDATE PAY_CASH_RECEIPT SET PAYMENT_ID = 2, CASH_RECEIPT_PROCESS_STATUS_CD = 'UNKNOWN';"),
+]
 def dangling():
     q = []
     for c, p in P.REFS:
-        if not c.startswith('DLV_'): continue   # 마케팅 표는 합칠 때 칸 이름과 함께 더한다
-        k = {'ORD_ORDER': 'ORDER_ID', 'CLM_CLAIM': 'CLAIM_ID', 'CLM_CLAIM_ITEM': 'CLAIM_ITEM_ID'}[p]
-        q.append(f"SELECT CONCAT('끊긴 참조 {c}.{k} ', COUNT(*)) FROM {c} x WHERE NOT EXISTS (SELECT 1 FROM {p} y WHERE y.{k} = x.{k}) HAVING COUNT(*) > 0;")
+        if not c.startswith('DLV_') and c != 'PRM_DISCOUNT_POLICY_BUDGET_LEDGER': continue   # 결제 원장·불일치는 번호 값만 남는다(NOT_NEEDED). 쿠폰은 아래에서 따로 본다
+        k = {'ORD_ORDER': 'ORDER_ID', 'ORD_ORDER_ITEM': 'ORDER_ITEM_ID', 'PAY_PAYMENT': 'PAYMENT_ID', 'CLM_CLAIM': 'CLAIM_ID', 'CLM_CLAIM_ITEM': 'CLAIM_ITEM_ID'}[p]
+        q.append(f"SELECT CONCAT('끊긴 참조 {c}.{k} ', COUNT(*)) FROM {c} x WHERE x.{k} IS NOT NULL AND x.{k} < 90000 AND NOT EXISTS (SELECT 1 FROM {p} y WHERE y.{k} = x.{k}) HAVING COUNT(*) > 0;")
+    q.append("SELECT CONCAT('지운 주문이 쓴 쿠폰이 남음 ', COUNT(*)) FROM PRM_MEMBER_COUPON c WHERE c.USED_ORDER_ID < 90000 AND NOT EXISTS (SELECT 1 FROM ORD_ORDER o WHERE o.ORDER_ID = c.USED_ORDER_ID) HAVING COUNT(*) > 0;")
     q.append("SELECT CONCAT('끊긴 상품평 이력 ', COUNT(*)) FROM SYS_STATUS_HIST h WHERE h.TARGET_TABLE_NM = 'PRM_REVIEW' AND NOT EXISTS (SELECT 1 FROM PRM_REVIEW r WHERE r.REVIEW_ID = h.TARGET_ROW_ID) HAVING COUNT(*) > 0;")
     return ''.join(q)
 def sweep(m, ids, twice=True):
@@ -31,6 +51,15 @@ try:
     er = [(os.path.basename(f), x) for f in VN.vfiles() for x in m.run(open(f, encoding='utf-8').read())[1][:2]]; say('V 파일 전부 오류 0', not er, er)
     sql, n, _w, _m, _l = VN.rows_sql(TS.migration_columns(VN.MIG)); e = m.run(sql, force=True)[1]; say(f'테스트 데이터 {n}행 오류 0', not e, e[:2])
     ids = [int(x) for x in m.run('SELECT ORDER_ID FROM ORD_ORDER ORDER BY 1;')[0].split()]; print('   테스트 주문', len(ids))
+    # 주문 1이 쓴 쿠폰을 장바구니가 아직 고르고 있는 상태를 둔다. 칸을 비우지 않으면 쿠폰을 지우지 못한다 (OC-344 A)
+    o, e = m.run('UPDATE ORD_CART SET SELECTED_MEMBER_COUPON_ID = 8801 WHERE MEMBER_ID IS NOT NULL ORDER BY CART_ID LIMIT 1; SELECT ROW_COUNT();'); say('장바구니가 주문 1의 쿠폰을 고름', not e and o.strip() == '1', (o, e))
+    # 주문 1에 예산 원장 세 줄(예약, 확정, 환원)을 둔다. 테스트 자료의 원장은 주문 행이 없는 번호(90001~)라 지우는 단계를 보지 못한다
+    _L = ("INSERT INTO PRM_DISCOUNT_POLICY_BUDGET_LEDGER (DISCOUNT_POLICY_BUDGET_LEDGER_ID, DISCOUNT_POLICY_ID, BUDGET_EVENT_TYPE_CD, BUDGET_EVENT_KEY_VAL, REQUESTED_AMT, RESERVED_DELTA_AMT, USED_DELTA_AMT, RESERVED_AFTER_AMT, USED_AFTER_AMT,"
+          " BUDGET_AMT, OCCURRED_AT, ORDER_ID, ORDER_ITEM_ID, PAYMENT_ID, SOURCE_BUDGET_LEDGER_ID, BUDGET_EVENT_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ")
+    e = m.run('SET @pay = (SELECT MIN(PAYMENT_ID) FROM PAY_PAYMENT WHERE ORDER_ID = 1);' + _L + "(901, 104, 'RESERVED', 'RESERVE:1', 143600, 143600, 0, 143600, 71800, 30000000, NOW(6), 1, NULL, NULL, NULL, NULL, 'SYSTEM', 't');"
+              + _L + "(902, 104, 'SETTLED', 'SETTLE:1', 143600, -143600, 143600, 0, 215400, 30000000, NOW(6), 1, NULL, @pay, 901, NULL, 'SYSTEM', 't');"
+              + _L + "(903, 104, 'RESTORED', 'RESTORE:1:1', 71800, 0, -71800, 0, 143600, 30000000, NOW(6), 1, 1, NULL, 902, 'ORDER_RETURNED', 'SYSTEM', 't');"
+              + 'UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_USED_AMT = 143600 WHERE DISCOUNT_POLICY_ID = 104;')[1]; say('주문 1의 예산 원장 세 줄', not e, e)
     for i in ids:
         o, e = m.run('SET NAMES utf8mb4;' + TMP + 'START TRANSACTION;' + CLEAN + f'CALL ORD_TEN_YEAR_PURGE_ONE({i}, @r, @n); SELECT @r;' + dangling() + 'ROLLBACK;')
         say(f'주문 {i} 하나만: {o.strip()}', not e and o.strip() in ('DELETED', 'REFERENCED'), (o, e))
@@ -41,6 +70,17 @@ try:
     def crossed():
         o, e = m.run('SET NAMES utf8mb4;' + TMP + 'START TRANSACTION;' + CLEAN + CROSSED + 'CALL ORD_TEN_YEAR_PURGE_ONE(1, @r, @n); SELECT @r; ROLLBACK;'); return o.strip(), e
     r = crossed(); say('다른 주문의 회수가 가리키면 주문 1을 건너뜀', r == ('REFERENCED', []), r)
+    for nm, q in STATES:
+        o, e = m.run('SET NAMES utf8mb4;' + TMP + 'START TRANSACTION;' + CLEAN + q + 'CALL ORD_TEN_YEAR_PURGE_ONE(1, @r, @n); SELECT @r; ROLLBACK;'); say(f'주문 1을 건너뜀: {nm}', not e and o.strip() == 'REFERENCED', (o, e))
+    # 쿠폰: 주문 1이 쓴 쿠폰을 주문 3도 쓰면 주문 1을 지워도 남고, 주문 3까지 지우면 없어진다
+    q = "UPDATE ORD_ORDER_ITEM_DETAIL a JOIN ORD_ORDER_ITEM_DETAIL b ON b.ORDER_ITEM_ID = 1 SET a.PRODUCT_MEMBER_COUPON_ID = b.PRODUCT_MEMBER_COUPON_ID, a.ITEM_PRODUCT_COUPON_DISCOUNT_AMT = 1 WHERE a.ORDER_ITEM_ID = 4; SELECT PRODUCT_MEMBER_COUPON_ID INTO @c FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = 1;"
+    n = 'SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE MEMBER_COUPON_ID = @c;'
+    o, e = m.run('SET NAMES utf8mb4;' + TMP + 'START TRANSACTION; SET FOREIGN_KEY_CHECKS=0;' + q + 'SET FOREIGN_KEY_CHECKS=1;' + CLEAN + n + 'CALL ORD_TEN_YEAR_PURGE_ONE(1, @r, @n);' + n + 'CALL ORD_TEN_YEAR_PURGE_ONE(3, @r3, @n);' + n + 'SELECT @r, @r3; ROLLBACK;')
+    say('다른 주문도 쓴 쿠폰은 마지막 주문과 함께 지움', not e and o.split() == ['1', '1', '0', 'DELETED', 'DELETED'], (o, e))
+    # 예산: 원장을 지운 만큼 이월 금액이 늘어 "이월 + 남은 원장 = 사용 누계"가 그대로다
+    q = "SELECT GROUP_CONCAT(d ORDER BY 1) FROM (SELECT r.BUDGET_USED_AMT - r.BUDGET_ARCHIVED_USED_AMT - COALESCE(SUM(b.USED_DELTA_AMT), 0) AS d FROM PRM_DISCOUNT_POLICY_RULE r LEFT JOIN PRM_DISCOUNT_POLICY_BUDGET_LEDGER b ON b.DISCOUNT_POLICY_ID = r.DISCOUNT_POLICY_ID GROUP BY r.DISCOUNT_POLICY_ID) z;"
+    o, e = m.run('SET NAMES utf8mb4;' + TMP + 'START TRANSACTION;' + CLEAN + q + ''.join(f'CALL ORD_TEN_YEAR_PURGE_ONE({i}, @r, @n);' for i in ids) + q + 'SELECT COUNT(*) FROM PRM_DISCOUNT_POLICY_RULE WHERE BUDGET_ARCHIVED_USED_AMT > 0; ROLLBACK;'); o = o.split()
+    say('예산 원장을 지워도 대사 식이 그대로', not e and len(o) == 3 and o[0] == o[1] and o[2] != '0', (o, e))
     # 상품평: 사진, 처리 전 신고, 답하지 않은 이의, 진행 중인 임시조치가 남으면 그 주문만 건너뛰고, 모두 끝나면 숨긴 리뷰도 지운다
     rid, oid = m.run('SELECT r.REVIEW_ID, i.ORDER_ID FROM PRM_REVIEW r JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = r.ORDER_ITEM_ID ORDER BY 1 LIMIT 1;')[0].split()
     HID = (f"INSERT INTO PRM_REVIEW_MODERATION (REVIEW_MODERATION_ID, REVIEW_ID, MODERATION_SN, MODERATION_TRIGGER_CD, HIDDEN_REASON_CD, HIDDEN_REASON_CN, HIDDEN_AT, HIDDEN_BY_ADMIN_USER_ID, RIGHTS_REQUEST_RECEIVED_AT, TEMP_MEASURE_END_AT, OBJECTION_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
@@ -59,6 +99,7 @@ try:
     WANT = {k: ('DELETED' if k == '이의 없는 숨김' else 'REFERENCED', []) for k in CASES}
     for nm in CASES: r = review(nm); say(f'상품평 {nm}: 주문 {oid} → {r[0]}', r == WANT[nm], r)
     for i, st in enumerate(P.STEPS):
+        if st[0] in P.STATE_ONLY: continue
         e0 = install(m, P.STEPS[:i] + P.STEPS[i + 1:]); r = [sweep(m, x, False) for x in (ids, ids[::-1])]
         say(f'단계 "{st[0]}"를 빼면 탈이 남', not e0 and (any(e or len(o) > 1 for o, e in r) or crossed() != ('REFERENCED', []) or any(review(k) != WANT[k] for k in CASES)), (e0, r))
     install(m, P.STEPS)
@@ -84,6 +125,7 @@ try:
     _o, e = m.run("SET NAMES utf8mb4; SET TIMESTAMP = UNIX_TIMESTAMP('2028-02-01 01:00:00'); CALL PARTITION_MAINTENANCE_RUN('SCHEDULED', NULL, CURDATE(), NULL);")
     o = m.run("SELECT CONCAT_WS(' ', BATCH_RUN_STATUS_CD, ERROR_SUMMARY_CN, RESULT_SUMMARY_JSON) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'PARTITION_MAINTENANCE' ORDER BY BATCH_RUN_ID DESC LIMIT 1;")[0].strip()
     want = all(f'"{t}": {{"added": 13, "dropped": 2}}' in o for t in ('DLV_COURIER_INTERFACE_LOG', 'DLV_SHIPMENT_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT'))
-    say('파티션: 8개 표 모두 성공, 배송 3개는 13개 더하고 2개 지움', not e and o.startswith('SUCCEEDED') and o.count('"added"') == 8 and want, (e, o))
+    want = want and '"PAY_PG_API_LOG": {"added": 13, "dropped": 2}' in o and '"PAY_PG_METRIC_5MIN": {"added": 13, "dropped": 0}' in o   # 결제 집계는 3년이라 지우지 않음
+    say('파티션: 11개 표 모두 성공, 12개월 표는 13개 더하고 2개 지움, 3년 표는 지우지 않음', not e and o.startswith('SUCCEEDED') and o.count('"added"') == 11 and want, (e, o))
 finally: V.stop() if hasattr(V, 'stop') else os.system(f'docker rm -fv {V.NAME} >/dev/null 2>&1')
 print('실패', fail); sys.exit(1 if fail else 0)

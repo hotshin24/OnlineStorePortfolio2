@@ -509,7 +509,7 @@
 상품	25	13	가격 변경과 예약	1차	승인	통과	같음	PriceChangeService, PriceTimeline, PriceBatchService 136~247행, PriceUploadService 97~208행, V7 538~731행
 상품	25	14	가격 변경과 예약	1차	승인	통과	같음	PriceChangeService, PriceTimeline, PriceBatchService 136~247행, PriceUploadService 97~208행, V7 538~731행
 상품	25	15	가격 변경과 예약	1차	승인	통과	같음	PriceChangeService, PriceTimeline, PriceBatchService 136~247행, PriceUploadService 97~208행, V7 538~731행
-상품	25	16	가격 변경과 예약	1차	승인	통과	정할 것	미반영 예약끼리는 맞다. 이미 진행 중인 스타일 전체 특가와 겹칠 때가 정해지지 않아 옛 특가의 복귀 행이 새 가격을 덮는다. 승인 대기 8-29, STB-80
+상품	25	16	가격 변경과 예약	1차	승인	같음	새 가격이 진행 중인 특가를 끝낼 때 그 특가의 복귀 예약을 함께 거둠 (구현 IM-1025 A, STB-80, main 661bb76ff, 시험 PriceChangeTest·PriceEndChangeTest)	미반영 예약끼리는 맞다. 이미 진행 중인 스타일 전체 특가와 겹칠 때가 정해지지 않아 옛 특가의 복귀 행이 새 가격을 덮는다. 승인 대기 8-29, STB-80
 상품	25	17	가격 변경과 예약	1차	승인	통과	같음	PriceChangeService, PriceTimeline, PriceBatchService 136~247행, PriceUploadService 97~208행, V7 538~731행
 상품	25	18	가격 변경과 예약	1차	승인	통과	같음	PriceChangeService, PriceTimeline, PriceBatchService 136~247행, PriceUploadService 97~208행, V7 538~731행
 상품	25	19	가격 변경과 예약	1차	승인	통과	같음	PriceChangeService, PriceTimeline, PriceBatchService 136~247행, PriceUploadService 97~208행, V7 538~731행
@@ -793,7 +793,7 @@
 주문	46	5	구매 확정	2차	승인	통과	해당 차수에서	
 주문	47	1	1차 고객 취소와 청약철회	1차	승인	통과	같음	ReturnRequestService, ConsumerWithdrawalReturnService, app/shipping-returns
 주문	47	2	1차 고객 취소와 청약철회	1차	승인	통과	코드 확인	OrderCancelService
-주문	47	3	1차 고객 취소와 청약철회	1차	승인	통과	정할 것	경로와 7일 기한은 같음. 불량·오배송의 배송비와 7일 뒤 접수는 승인 대기 8-26·8-28
+주문	47	3	1차 고객 취소와 청약철회	1차	승인	같음	판매자 잘못은 관리자 접수로 3개월까지, 단순 변심은 7일 (구현 IM-1024 A, STB-73, main 661bb76ff). 끝난 환불은 고치지 않음	경로와 7일 기한은 같음. 불량·오배송의 배송비와 7일 뒤 접수는 승인 대기 8-26·8-28
 주문	47	4	1차 고객 취소와 청약철회	1차	승인	통과	코드 확인	ConsumerWithdrawalReturnService·ReturnRequestService
 주문	47	5	1차 고객 취소와 청약철회	1차	승인	통과	같음	ReturnRequestService, ConsumerWithdrawalReturnService, app/shipping-returns
 주문	47	6	1차 고객 취소와 청약철회	1차	승인	통과	코드 확인	ConsumerWithdrawalReturnService·ReturnRequestService
@@ -1703,7 +1703,7 @@
 고객지원(클레임)	8	1	1차 고객 반품 신청	1차	승인	통과	코드 확인	ConsumerWithdrawalReturnService·ReturnRequestService
 고객지원(클레임)	8	2	1차 고객 반품 신청	1차	승인	통과	코드 확인	ConsumerWithdrawalReturnService·ReturnRequestService
 고객지원(클레임)	8	3	1차 고객 반품 신청	1차	승인	통과	코드 확인	ConsumerWithdrawalReturnService·ReturnRequestService
-고객지원(클레임)	8	4	1차 고객 반품 신청	1차	승인	통과	정할 것	귀책과 반송비 안내는 같음. 환불 계산은 사유를 보지 않아 불량·오배송이어도 면제 배송비를 뺌(승인 대기 8-26)
+고객지원(클레임)	8	4	1차 고객 반품 신청	1차	승인	같음	판매자 잘못 수량은 면제 배송비를 빼지 않고, 주문 전체를 그 사유로 반품하면 처음 낸 배송비를 돌려줌 (구현 IM-1023 A, STB-73, main 661bb76ff)	귀책과 반송비 안내는 같음. 환불 계산은 사유를 보지 않아 불량·오배송이어도 면제 배송비를 뺌(승인 대기 8-26)
 고객지원(클레임)	8	5	1차 고객 반품 신청	1차	승인	통과	코드 확인	ConsumerWithdrawalReturnService·ReturnRequestService
 고객지원(클레임)	8	6	1차 고객 반품 신청	1차	승인	통과	코드 확인	ConsumerWithdrawalReturnService·ReturnRequestService
 고객지원(클레임)	9	1	클레임 상태	1차	승인	통과	같음	V9 682·705·706행, 상태를 바꿀 때마다 행 버전 +1

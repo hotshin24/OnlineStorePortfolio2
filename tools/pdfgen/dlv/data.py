@@ -1510,7 +1510,8 @@ CODES = {
    ('OUT_OF_STOCK','결품','Out of Stock','공급 곤란 통지 (15조 2항). 요청 전량이 결품이면 이 사유로 요청을 취소한다 (DC-50 A). 요청 상품의 최근 줄 취소 사유에는 쓰지 않는다 (CK, DC-110 B)'),
    ('RESHIPMENT_REVOKED','재발송 철회','Reshipment Withdrawn','고객이 상품을 찾는 등으로 사고·반송·출고 누락 재발송을 철회 (DC-110 B)'),('OTHER','기타','Other','')),
  'PICKUP_REQUEST_CANCEL_REASON_CD': vals(
-   ('CLAIM_WITHDRAWN','클레임 철회','Claim Withdrawn','고객이 반품·교환·수선을 철회'),('OTHER','기타','Other','내용은 관리자 작업 로그')),
+   ('CLAIM_WITHDRAWN','클레임 철회','Claim Withdrawn','고객이 반품·교환·수선을 철회'),('OTHER','기타','Other','내용은 관리자 작업 로그'),
+   ('CUSTOMER_SEND','고객이 직접 보냄','Customer Send','반품은 그대로 두고 택배 회수만 취소. 철회로 세지 않는다 (DC-273 B)')),
  'LAST_PICKUP_FAILURE_REASON_CD': vals(
    ('CUSTOMER_ABSENT','고객 부재','Customer Absent',''),('ITEM_NOT_READY','상품 미준비','Item Not Ready',''),
    ('ADDRESS_ERROR','주소 오류','Address Error',''),('CUSTOMER_REFUSED','고객 거부','Customer Refused',''),
@@ -1727,3 +1728,6 @@ CODES_BY_TABLE, GROUP_BY_TABLE = {}, {}
 # 2차 확정 13개 (DC-237 A~DC-266 A)는 phase2.py가 위 정의를 고쳐 만든다
 import os as _os
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))
+# 판매 후 환불 상세의 복합 FK가 가리킬 유일 키 (정산 WC-471 A). 다른 주문 상품의 배송을 잇지 못하게 한다. 첫 칸이 PK라 늘 유일하다
+next(t for t in T if t['t'] == 'DLV_SHIPMENT_REQUEST_ITEM')['idx'].append('UK `UK_DLV_SHIPMENT_REQUEST_ITEM_ID_ORDER_ITEM_ID` (`SHIPMENT_REQUEST_ITEM_ID`, `ORDER_ITEM_ID`) (판매 후 환불 상세의 복합 FK 부모, WC-471 A)')
+P2_SQL['DLV_SHIPMENT_REQUEST_ITEM', 'ix', next(t for t in T if t['t'] == 'DLV_SHIPMENT_REQUEST_ITEM')['idx'][-1]] = [('UK', 'UK_DLV_SHIPMENT_REQUEST_ITEM_ID_ORDER_ITEM_ID', 'SHIPMENT_REQUEST_ITEM_ID, ORDER_ITEM_ID')]

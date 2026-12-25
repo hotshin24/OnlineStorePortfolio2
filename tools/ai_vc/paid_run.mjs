@@ -1,4 +1,5 @@
 // 유료 모델 시험을 한 질문씩 보내고 바로 채점해, 멈춰야 하면 다음 질문을 보내지 않는다 (4번). 조건은 docs/AI유료시험_승인표.md 5장
+//   node paid_run.mjs use 1 [--paid]   최고 관리자로 상품 찾기 설정을 쓰기 시작한다. 이것이 없으면 접수가 503
 //   node paid_run.mjs run 1 [--paid]   첫 질문 뒤에는 늘 멈춘다. 다시 부르면 남은 것부터. --paid가 없으면 가짜 모델만 받는다
 //   --rehearsal: 유료 방식 그대로, 업체 대신 가짜 서버(paid_gate.mjs stub). 돈이 들지 않는다
 //   node paid_run.mjs confirm 1 "Console에서 본 토큰과 금액"   첫 질문을 사람이 확인한 기록. 이것이 있어야 두 번째로 간다
@@ -41,7 +42,7 @@ async function main([cmd, no, ...rest]) {
   const show = (s) => { for (const x of read()) if (x.state === "DONE") console.log(x.verdict, x.id, `${x.model} 입력 ${x.inputTokens} 출력 ${x.outputTokens} $${x.cost} ${x.ms}ms`, x.why.join("; ").slice(0, 300)); console.log(s.stop ? "멈춤: " + s.why + (s.all ? " (모든 유료 시험을 멈춤)" : "") : "다음 " + s.next); };
   if (cmd === "status") return show(decide(b, read(), paid));
   if (cmd === "confirm") { const m = rest.filter((x) => !x.startsWith("--")).join(" "); if (!m || read().filter((x) => x.state === "DONE").length !== 1) throw new Error("첫 질문의 답이 있고 확인한 내용을 적어야 함"); append({ state: "CONFIRMED", at: new Date().toISOString(), memo: m }); return show(decide(b, read(), paid)); }
-  if (cmd !== "run") throw new Error("run, confirm, status, test");
+  if (cmd !== "run" && cmd !== "use") throw new Error("use, run, confirm, status, test");
   const door = async () => (await fetch("http://127.0.0.1:8398/health")).json();
   if (paid) { const d = await door().catch(() => null); if (d?.mode !== (real ? "real" : "stub") || d.closed) throw new Error(`문(paid_gate.mjs)이 맞지 않음 ${JSON.stringify(d)}`); }
   if (real) {
@@ -50,9 +51,14 @@ async function main([cmd, no, ...rest]) {
   if (paid) {
     const l = py(["--limits"]); if (!(l.DAILY_COST_LIMIT <= b.cap + EPS && l.CUSTOMER_DAILY_COST_LIMIT <= b.cap + EPS)) throw new Error(`서버의 하루 한도가 승인 금액보다 큼 ${JSON.stringify(l)}`);
   }
-  if (decide(b, read(), paid).stop) return show(decide(b, read(), paid));
+  if (cmd === "run" && decide(b, read(), paid).stop) return show(decide(b, read(), paid));
   const { admin, member } = await import("./api.mjs"), Q = JSON.parse(execFileSync("python3", ["-B", "-c", "import json;from paid_judge import Q;print(json.dumps({k:v['q'] for k,v in Q.items()}))"], { cwd: H, encoding: "utf8" }));
-  const m = await member(await admin(path.join(D, "out/admin.json")), `paid-${randomUUID().slice(0, 8)}@example.com`, "Paid!2026pw"), wait = (t) => new Promise((x) => setTimeout(x, t));
+  // 질문을 보냈다고 적기 전에 본다: 쓰기 시작한 설정이 승인한 모델인지. 아니면 503이 나고 "결과를 모름"으로 남는다 (2026-12-25 연습에서 찾음)
+  const root = await admin(path.join(D, "out/admin.json")), vs = (await root.call("GET", "/api/admin/ai/agent-versions")).filter((v) => v.agentCd === b.agent).sort((x, y) => y.agentVer - x.agentVer), v0 = vs[0];
+  if (!v0 || (paid ? v0.modelVendorCd === "FAKE" || v0.modelNm !== b.model : v0.modelVendorCd !== "FAKE")) throw new Error(`설정의 모델이 다름 ${v0?.modelVendorCd} ${v0?.modelNm}`);
+  if (cmd === "use") { if (v0.status !== "IN_USE") { const u = await root.raw("POST", `/api/admin/ai/agent-versions/${v0.aiAgentVersionId}/start`); if (u.status !== 204) throw new Error(`사용 시작 실패 ${u.status} ${u.text}`); } return console.log(`${b.agent} v${v0.agentVer} ${v0.modelNm} 사용 중`); }
+  if (v0.status !== "IN_USE") throw new Error(`${b.agent}를 아직 쓰기 시작하지 않음: paid_run.mjs use ${no}`);
+  const m = await member(root, `paid-${randomUUID().slice(0, 8)}@example.com`, "Paid!2026pw"), wait = (t) => new Promise((x) => setTimeout(x, t));
   const ask = async (id) => {
     const t = Date.now(); let v = await m.call("POST", "/api/members/ai/runs", { agentCd: b.agent, question: Q[id] }, { "Idempotency-Key": randomUUID() });
     while (["ACCEPTED", "RUNNING"].includes(v.status) && Date.now() - t < 120000) { await wait(700); v = await m.call("GET", `/api/members/ai/runs/${v.runNo}`); }

@@ -51,17 +51,27 @@ public class ProductQueryService {
     public enum Gender { MALE, FEMALE }
 
     public Page list(SalesChannel channel, String categoryPath, Gender gender, Sort sort, String cursor, int size) {
+        return list(channel, categoryPath, gender, sort, cursor, size, null);
+    }
+
+    private Page list(SalesChannel channel, String categoryPath, Gender gender, Sort sort, String cursor, int size, List<Long> styleIds) {
         int n = Math.min(Math.max(size, 1), MAX_SIZE);
         LocalDateTime now = LocalDateTime.now(clock);
         Cursor c = cursor == null || cursor.isBlank() ? null : Cursor.decode(cursor, sort);
         List<ProductCard> rows = mapper.findCards(now, channel.name(), blankToNull(categoryPath), gender == null ? null : gender.name(), sort.name(),
-                c == null ? null : c.time(), c == null ? null : c.price(), c == null ? null : c.id(), n + 1, null);
+                c == null ? null : c.time(), c == null ? null : c.price(), c == null ? null : c.id(), n + 1, null, styleIds);
         boolean more = rows.size() > n;
         List<ProductCard> items = more ? rows.subList(0, n) : rows;
         fill(now, channel, items);
         String next = more ? Cursor.of(sort, items.get(items.size() - 1)).encode() : null;
-        Integer total = c == null ? mapper.countCards(now, channel.name(), blankToNull(categoryPath), gender == null ? null : gender.name()) : null;
+        Integer total = c == null ? mapper.countCards(now, channel.name(), blankToNull(categoryPath), gender == null ? null : gender.name(), styleIds) : null;
         return new Page(List.copyOf(items), next, total);
+    }
+
+    /** 정한 상품 안에서만 (고객 메뉴). 나머지는 list와 같다 */
+    public Page listOf(SalesChannel channel, List<Long> styleIds, Gender gender, Sort sort, String cursor, int size) {
+        if (styleIds.isEmpty()) return new Page(List.of(), null, cursor == null || cursor.isBlank() ? 0 : null);
+        return list(channel, null, gender, sort, cursor, size, styleIds);
     }
 
     /** 카드의 컬러칩, 사이즈, 품절 */
@@ -101,10 +111,28 @@ public class ProductQueryService {
     public List<ProductCard> cards(SalesChannel channel, List<String> styleNos) {
         if (styleNos.isEmpty()) return List.of();
         LocalDateTime now = LocalDateTime.now(clock);
-        List<ProductCard> rows = mapper.findCards(now, channel.name(), null, null, Sort.NEW.name(), null, null, null, styleNos.size(), styleNos);
+        List<ProductCard> rows = mapper.findCards(now, channel.name(), null, null, Sort.NEW.name(), null, null, null, styleNos.size(), styleNos, null);
         fill(now, channel, rows);
         Map<String, ProductCard> byNo = rows.stream().collect(Collectors.toMap(p -> p.styleNo, Function.identity()));
         return styleNos.stream().distinct().map(byNo::get).filter(java.util.Objects::nonNull).toList();
+    }
+
+    /** 품번 또는 품번:컬러 코드. 콤마로 잇는다 */
+    private static final java.util.regex.Pattern CARD_REF = java.util.regex.Pattern.compile("([A-Za-z0-9-]{1,30})(?::([A-Za-z0-9]{0,10}))?");
+    public static final int MAX_CARD_REFS = 30;
+
+    /** 최근 본 상품처럼 화면이 정한 상품의 지금 카드. 순서는 준 순서이고, 보이지 않는 상품과 같은 상품의 되풀이는 빠진다 */
+    public List<com.shop.product.domain.FeaturedCard> featuredCards(SalesChannel channel, String items) {
+        String[] refs = items == null || items.isBlank() ? new String[0] : items.split(",", -1);
+        if (refs.length == 0 || refs.length > MAX_CARD_REFS) throw new BusinessException(ErrorCode.INVALID_REQUEST, "상품은 1개에서 " + MAX_CARD_REFS + "개까지입니다.");
+        Map<String, String> colorOf = new java.util.LinkedHashMap<>();
+        for (String ref : refs) {
+            java.util.regex.Matcher m = CARD_REF.matcher(ref);
+            if (!m.matches()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "품번 또는 품번:컬러 코드로 적어 주세요.");
+            colorOf.putIfAbsent(m.group(1), m.group(2) == null ? "" : m.group(2));
+        }
+        return cards(channel, List.copyOf(colorOf.keySet())).stream().map(p -> new com.shop.product.domain.FeaturedCard(p, p.colors.stream()
+                .filter(c -> c.colorCd != null && c.colorCd.equals(colorOf.get(p.styleNo))).map(c -> c.styleColorId).findFirst().orElse(null))).toList();
     }
 
     /** @param materials 고시의 소재 글 원문. 적지 않은 상품은 null */
@@ -157,6 +185,7 @@ public class ProductQueryService {
         LocalDateTime now = LocalDateTime.now(clock);
         ProductDetail d = mapper.findDetail(now, channel.name(), styleNo);
         if (d == null) throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "상품을 찾을 수 없습니다.");
+        d.itemNotice = DisplayContents.noticeForScreen(d.itemNotice);
         d.saleState = state(now, d.styleSaleStatusCd, d.styleSaleStartAt, d.styleSaleEndAt);
         d.deliveryFee = ProductDetail.DeliveryFee.of(orderProps.freeShippingThreshold(), orderProps.baseDeliveryFee(),
                 orderProps.returnDeliveryFee(), d.deliveryTypeCd, d.bundleDeliveryYn);
@@ -270,6 +299,33 @@ public class ProductQueryService {
         }
         return rows;
     }
+
+    /** 스타일 컬러 ID → 지금 모습. 보이지 않는 컬러도 {@code visible = false}로 담는다 (찜 목록에서 이름만 보임). 없는 ID는 빠진다 */
+    public Map<Long, com.shop.product.domain.ColorItem> colorItems(SalesChannel channel, java.util.Collection<Long> styleColorIds) {
+        if (styleColorIds.isEmpty()) return Map.of();
+        LocalDateTime now = LocalDateTime.now(clock);
+        Map<Long, com.shop.product.domain.ColorItem> out = mapper.findColorItems(now, channel.name(), styleColorIds).stream()
+                .collect(Collectors.toMap(c -> c.styleColorId, Function.identity()));
+        if (out.isEmpty()) return out;
+        List<ProductDetail.Sku> skus = mapper.findSkus(List.copyOf(out.keySet()));
+        Map<Long, Availability> av = stock.availability(skus.stream().map(k -> k.skuId).collect(Collectors.toSet()));
+        for (ProductDetail.Sku k : skus) {
+            var c = out.get(k.styleColorId);
+            judge(now, k, c.salePriceAmt, av.get(k.skuId), worst(c.styleSaleStatusCd, c.colorSaleStatusCd, k.saleStatusCd),
+                    SalePeriod.start(k.saleStartAt, c.colorSaleStartAt, c.styleSaleStartAt), SalePeriod.end(k.saleEndAt, c.colorSaleEndAt, c.styleSaleEndAt));
+            c.skus.add(k);
+        }
+        for (var c : out.values()) {
+            c.discountRt = PriceBatchService.rate(c.comparisonBasePriceAmt, c.salePriceAmt);
+            c.saleStartAt = SalePeriod.start(c.colorSaleStartAt, c.styleSaleStartAt);
+            c.saleState = state(now, worst(c.styleSaleStatusCd, c.colorSaleStatusCd), c.saleStartAt, SalePeriod.end(c.colorSaleEndAt, c.styleSaleEndAt));
+            c.soldOut = c.skus.stream().allMatch(k -> k.soldOut);
+        }
+        return out;
+    }
+
+    /** 고객에게 보이는 사이즈의 컬러 ID. 숨긴 사이즈나 없는 번호면 null */
+    public Long styleColorIdOf(long skuId) { return mapper.findStyleColorIdOfSku(skuId); }
 
     /**
      * SKU 한 줄의 최종가·판매 상태·품절·구매 가능 (상세와 카드가 같이 씀).

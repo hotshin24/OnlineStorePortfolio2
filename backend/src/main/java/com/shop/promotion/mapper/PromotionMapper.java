@@ -25,6 +25,8 @@ public interface PromotionMapper {
     // 할인 정책
     int findMaxPolicySerial(@Param("prefix") String prefix);
     void insertPolicy(Policy p);
+    /** 마지막 승인 뒤(없으면 처음부터) 결재를 요청했거나 할인을 넓힌 관리자 (AD-62 A) */
+    java.util.Set<Long> findInvolvedAdmins(@Param("policyId") long policyId);
     void insertRule(Policy p);
     int updatePolicy(Policy p);
     int updateRule(Policy p);
@@ -34,6 +36,10 @@ public interface PromotionMapper {
     Long findPolicyIdByCode(@Param("code") String code);
     Policy findPolicy(@Param("id") long id, @Param("now") LocalDateTime now);
     /** 정의 행 배타 잠금 (관리자 수정·결정·중지) */
+    int deleteBundleGroups(@Param("policyId") long policyId);
+    int updateMaxIssue(Policy p);
+    int updateBudgetAmt(@Param("policyId") long policyId, @Param("amt") long amt);
+    int closeTarget(Target t);
     Policy lockPolicy(@Param("id") long id);
     /** 정의 행 공유 잠금 (발급). 중지와 줄을 선다 */
     Policy lockPolicyShared(@Param("id") long id);
@@ -70,7 +76,7 @@ public interface PromotionMapper {
     void insertStatChange(StatChange s);
 
     // 회수
-    List<Coupon> lockAvailableCoupons(@Param("policyId") long policyId, @Param("size") int size);
+    List<Long> findAvailableCouponIds(@Param("policyId") long policyId, @Param("size") int size);
     int countAvailable(@Param("policyId") long policyId);
     int revokeCoupon(Coupon c);
 
@@ -88,6 +94,7 @@ public interface PromotionMapper {
     /** 정책 ID 순 */
     List<BudgetLedger> findBudgetLedgers(@Param("orderId") long orderId, @Param("typeCd") String typeCd);
     long sumRestored(@Param("policyId") long policyId, @Param("orderId") long orderId);
+    long sumAccrualReversed(@Param("sourceId") long sourceId);
     void insertBudgetLedger(BudgetLedger l);
     void insertBudgetStatChange(BudgetLedger l);
 
@@ -104,4 +111,9 @@ public interface PromotionMapper {
     List<WalletRow> findWallet(@Param("memberId") long memberId, @Param("ended") boolean ended, @Param("now") LocalDateTime now,
                                @Param("cursorAt") LocalDateTime cursorAt, @Param("cursorId") Long cursorId, @Param("size") int size);
     long countWallet(@Param("memberId") long memberId, @Param("ended") boolean ended, @Param("now") LocalDateTime now);
+
+    record TargetName(String targetTypeCd, Long targetId, String targetCode, String targetNm) {}
+
+    /** 아직 저장되지 않은 대상(결재 요청의 JSON)의 코드와 이름 */
+    List<TargetName> findTargetNames(@Param("targets") List<com.shop.promotion.service.DiscountPolicyService.TargetInput> targets);
 }

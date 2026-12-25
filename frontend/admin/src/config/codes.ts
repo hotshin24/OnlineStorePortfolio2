@@ -348,8 +348,6 @@ export const PAYMENT_FAILURE_REASON: CodeList = [
   ["OTHER", "기타"],
 ];
 
-/** 수동 확정 실패 사유: 결제사 거절·PG 오류·기타만 (만료는 우리 판정 전용, 구현 IM-497 A) */
-export const MANUAL_FAILURE_REASON: CodeList = PAYMENT_FAILURE_REASON.filter(([c]) => ["PG_DECLINED", "PG_ERROR", "OTHER"].includes(c));
 
 /** MANUAL_CHECK_REASON_CD (급한 순서, PYC-18 A) */
 export const MANUAL_CHECK_REASON: CodeList = [
@@ -988,14 +986,88 @@ export const CLAIM_STATUS: CodeList = [
   ["APPROVED", "진행 중 (도착 대기)"],
   ["COMPLETED", "완료"],
   ["WITHDRAWN", "철회"],
+  ["REJECTED", "오지 않아 닫음"],   // 반품에서 거절은 물건이 오지 않은 경우뿐이다 (STB-103)
 ];
 export const CLAIM_APPLICANT: CodeList = [
   ["MEMBER", "회원"],
   ["ADMIN_PROXY", "관리자 대리"],
 ];
 /** 반품 목록의 상품 상태·반송비 (관리자 35 IM-958 A, 클레임 귀책 CLAIM_FAULT_PARTY) */
-export const RETURN_STATUS: CodeList = [["WAITING", "도착 대기"], ["COMPLETED", "완료"], ["WITHDRAWN", "철회"]];
+export const RETURN_STATUS: CodeList = [["WAITING", "도착 대기"], ["COMPLETED", "완료"], ["WITHDRAWN", "철회"], ["NOT_ARRIVED", "오지 않아 닫음"]];
+/** 반품이 오지 않은 까닭 (STB-103). 고객이 보내지 않은 것이 확인된 때만 신청이 닫힌다 */
+export const NOT_ARRIVED_CAUSE: CodeList = [["CUSTOMER", "고객이 보내지 않음"], ["CARRIER", "택배사 (분실, 지연)"], ["SELLER", "회사 (접수나 창고 확인 누락)"], ["UNKNOWN", "아직 모름"]];
 export const RETURN_FAULT: CodeList = [["CUSTOMER", "고객 부담"], ["SELLER", "판매자 부담"]];
+
+// ---------------------------------------------------------------- 회수 (22번, 배송 확정 설계 DC-237~DC-268, 값은 V51 공통코드와 같음)
+export const PICKUP_REQUEST_STATUS: CodeList = [
+  ["PICKUP_READY", "접수 대기"], ["PICKUP_BOOKED", "접수 완료"], ["PICKUP_FAILED", "회수 실패"], ["ARRIVAL_CHECKING", "수량 확인 중"], ["PICKUP_COMPLETED", "회수 완료"], ["CANCELED", "취소"],
+];
+export const PICKUP_REASON: CodeList = [["RETURN_PICKUP", "반품"], ["EXCHANGE_PICKUP", "교환"], ["REPAIR_PICKUP", "수선"]];
+export const PICKUP_ITEM_STATUS: CodeList = [["WAITING", "접수 대기"], ["IN_PROGRESS", "회수 중"], ["EXCEPTION_CHECKING", "예외 확인 중"], ["COMPLETED", "완료"], ["CANCELED", "취소"]];
+/** 택배 접수(DLV_PICKUP) 상태 */
+export const PICKUP_STATUS: CodeList = [
+  ["PICKUP_REQUESTED", "회수 접수"], ["PICKUP_FAILED", "회수 실패"], ["IN_TRANSIT", "배송 중"], ["DELIVERED", "창고 도착"], ["CANCELED", "취소"], ["LOST", "분실"], ["CLOSED_MIXED", "혼합 종결"],
+];
+/** 회수 박스(운송장) 상태 */
+export const PICKUP_WAYBILL_STATUS: CodeList = [
+  ["INVOICE_ISSUED", "송장 발번"], ["PICKED_UP", "집화"], ["IN_TRANSIT", "이동 중"], ["DELIVERED", "창고 도착"], ["PICKUP_FAILED", "회수 실패"], ["LOST", "분실"], ["INVOICE_CANCELED", "송장 취소"],
+];
+export const PICKUP_FAILURE_REASON: CodeList = [
+  ["CUSTOMER_ABSENT", "고객 부재"], ["ITEM_NOT_READY", "상품 미준비"], ["ADDRESS_ERROR", "주소 오류"], ["CUSTOMER_REFUSED", "고객 거부"], ["COURIER_MISSED", "택배사 미방문"], ["OTHER", "기타"],
+];
+export const PICKUP_CANCEL_REASON: CodeList = [["CLAIM_WITHDRAWN", "고객 철회"], ["ADDRESS_CHANGED", "회수지 변경"], ["SPLIT_TO_NEW_RETURN", "새 반품으로 분리"], ["NOT_BOOKED_AT_COURIER", "택배사에 접수되지 않음"]];
+export const PICKUP_MANUAL_CHECK_REASON: CodeList = [["PICKUP_RETRY_LIMIT_EXCEEDED", "재접수 한도 초과"], ["INTERNAL_TARGET_EXCEEDED", "내부 목표 초과"], ["COURIER_INTERFACE_FAILED", "택배사 연동 실패"], ["OTHER", "기타"]];
+export const PICKUP_CHANGE_REASON: CodeList = [
+  ["PICKUP_REQUEST_CREATED", "요청 생성"], ["PICKUP_BOOKED", "택배 접수"], ["VISIT_FAILED", "방문 실패"], ["PICKUP_REBOOKED", "재접수"], ["PICKUP_DEPARTED", "회수 출발"], ["WAREHOUSE_ARRIVED", "창고 도착"],
+  ["CLAIM_WITHDRAWN", "고객 철회"], ["ACCIDENT_RESULT", "사고 조사 결과"], ["ADMIN_ACTION", "관리자 처리"], ["CORRECTION", "정정"], ["OTHER", "기타"], ["COUNT_STARTED", "수량 확인 시작"],
+  ["COUNT_COMPLETED", "수량 확인 완료"], ["PICKUP_CANCELED", "접수 취소"], ["SENDER_ADDRESS_CHANGED", "회수지 변경"], ["NOT_BOOKED_CONFIRMED", "접수되지 않음 확인"], ["LOSS_CONFIRMED", "분실 확정"], ["PICKUP_LINKED", "접수 연결"],
+];
+export const TRACKING_DECISION: CodeList = [
+  ["APPLIED", "반영"], ["STATUS_UNCHANGED", "변경 없음"], ["STALE_EVENT", "지난 이벤트"], ["UNMAPPED_CODE", "대응 없음"], ["CANCELED_WAYBILL", "취소 송장"], ["INVALID_TRANSITION", "허용 안 되는 변경"], ["ORDER_UNCERTAIN", "순서 확인 필요"],
+];
+/** 사람이 고르는 세는 방법. 박스 분실(BOX_LOST)은 분실 확정 처리가 서버에서 넣음 */
+export const COUNT_METHOD: CodeList = [["BARCODE_SCAN", "바코드 스캔"], ["MANUAL_COUNT", "수기 확인"]];
+export const EXCESS_HANDLING: CodeList = [["RETURN_TO_CUSTOMER", "고객에게 반송"], ["REGISTER_NEW_RETURN", "새 반품으로 접수"]];
+
+// ---------------------------------------------------------------- 상품평 (22번, 값은 리뷰 정의서와 3차재설계의 새 코드 값. 표가 만들어지면 공통코드와 다시 대조)
+export const REVIEW_STATUS: CodeList = [["PUBLISHED", "게시"], ["HIDDEN", "숨김"], ["DELETED_BY_WRITER", "작성자 삭제"], ["DELETED_BY_ADMIN", "관리자 삭제"]];
+export const REVIEW_HIDDEN_REASON: CodeList = [
+  ["ABUSIVE", "욕설·비방"], ["PERSONAL_INFO_EXPOSED", "개인정보 노출"], ["ADVERTISEMENT", "광고·홍보"], ["UNRELATED", "상품과 무관"], ["COPYRIGHT_PORTRAIT", "저작권·초상권 침해"],
+  ["REPORT_ACCUMULATED", "신고 누적"], ["ORDER_RETURNED", "반품 완료"], ["DELIVERY_REVERTED", "배송 완료 취소"], ["SANCTIONED", "작성 제한 제재"], ["RIGHTS_INFRINGEMENT_TEMP", "권리침해 임시조치"], ["OTHER", "기타"],
+];
+/** 관리자가 고르는 숨김 사유 6개. 나머지는 그 처리가 스스로 붙인다 */
+export const REVIEW_HIDE_CHOICE: CodeList = REVIEW_HIDDEN_REASON.filter(([c]) => ["ABUSIVE", "PERSONAL_INFO_EXPOSED", "ADVERTISEMENT", "UNRELATED", "COPYRIGHT_PORTRAIT", "OTHER"].includes(c));
+export const REVIEW_REPORT_TARGET: CodeList = [["BODY", "글"], ["MEDIA", "사진"]];
+export const REVIEW_REPORT_RESULT: CodeList = [["PENDING", "대기"], ["ACCEPTED", "인정"], ["DISMISSED", "기각"]];
+export const REVIEW_OBJECTION_RESULT: CodeList = [["ACCEPTED", "인정 (다시 게시)"], ["REJECTED", "기각 (숨김 유지)"]];
+export const REVIEW_SIZE_FEEDBACK: CodeList = [["SMALL", "작아요"], ["TRUE_TO_SIZE", "정사이즈"], ["LARGE", "커요"]];
+export const REVIEW_MODERATION_TRIGGER: CodeList = [["REPORT_ACCUMULATED", "신고 누적 (자동)"], ["AUTO_CHECK", "자동 검사"], ["ADMIN", "관리자"], ["RIGHTS_REQUEST", "권리침해 요청"], ["ORDER_RETURNED", "반품 완료 (자동)"], ["SANCTIONED", "작성 제한 제재"]];
+export const REVIEW_MODERATION_STATE: CodeList = [["ACTIVE", "진행 중"], ["REPUBLISHED", "다시 게시"], ["DELETION_CONFIRMED", "삭제 확정"], ["CLOSED_BY_WRITER_DELETION", "작성자 삭제로 끝남"], ["SUPERSEDED", "다른 제한으로 바뀜"]];
+export const REVIEW_PHOTO_INSPECTION: CodeList = [["PENDING", "검사 중"], ["PASSED", "통과"], ["BLOCKED", "차단됨"]];
+
+// ---------------------------------------------------------------- 배송 사고 (13번, 값은 배송 정의서와 16번의 계약 5장)
+export const ACCIDENT_KIND: CodeList = [["shipment", "출고 박스"], ["pickup", "회수 박스"]];
+export const ACCIDENT_TYPE: CodeList = [["TOTAL_LOSS", "전부 분실"], ["PARTIAL_LOSS", "일부 분실"], ["DAMAGE", "훼손"], ["DELAY", "연착"], ["MISDELIVERY", "오배송"]];
+/** 처리 순서 그대로 */
+export const ACCIDENT_STATUS: CodeList = [
+  ["RECEIVED", "접수"], ["COURIER_NOTIFIED", "택배사 통지"], ["COURIER_ACCEPTED", "접수 확인"], ["COMPENSATION_CLAIMED", "배상 청구"], ["COMPENSATION_DECIDED", "배상 결정"], ["CLOSED", "종결"],
+];
+export const ACCIDENT_DETECTION: CodeList = [["COURIER_NOTICE", "택배사가 알려 줌"], ["CUSTOMER_REPORT", "고객이 알려 줌"], ["RETURN_INSPECTION", "반품 확인 중 발견"], ["INTERNAL_CHECK", "우리가 확인"]];
+export const ACCIDENT_METHOD: CodeList = [["BANK_TRANSFER", "계좌 이체"], ["FREIGHT_OFFSET", "운임에서 뺌"], ["MIXED", "섞어서"]];
+export const ACCIDENT_DECISION: CodeList = [["APPROVED_FULL", "전액 승인"], ["APPROVED_PARTIAL", "일부 승인"], ["REJECTED", "거절"]];
+export const ACCIDENT_CLOSE_REASON: CodeList = [
+  ["CLAIM_WITHDRAWN", "청구 철회"], ["NO_LOSS", "손해 없음"], ["DUPLICATE_CASE", "중복 접수"], ["LIABILITY_EXPIRED", "책임 기간 지남"],
+  ["SETTLEMENT_CONFIRMED", "승인액을 모두 받음"], ["REJECTION_ACCEPTED", "거절을 받아들임"],
+];
+/** 사고 승인 요청의 유형과 상태 (배송 DC-281 A, DC-282 A) */
+export const APPROVAL_TYPE: CodeList = [["REDUCED_SETTLEMENT", "덜 받기"], ["CLAIM_AMOUNT_REDUCTION", "청구액 낮추기"], ["CLAIM_WITHDRAWAL", "청구 철회"], ["DUPLICATE_CLAIM", "다시 청구"], ["COMPENSATION_REPAYMENT", "배상금 돌려주기"]];
+export const APPROVAL_STATUS: CodeList = [["PENDING", "대기"], ["APPROVED", "승인"], ["REJECTED", "반려"], ["WITHDRAWN", "철회"], ["INVALIDATED", "무효"]];
+/** 상태 이력에 남는 배상 처리 (서버 CompensationService의 까닭 코드) */
+export const ACCIDENT_EVENT: CodeList = [
+  ["COMPENSATION_CLAIMED", "배상 청구"], ["COURIER_DECIDED", "택배사 결정"], ["DECISION_CORRECTED", "결정 고침"], ["OBJECTION_FILED", "이의 제기"], ["REDUCTION_APPROVED", "덜 받기로 승인"], ["DUPLICATE_CLAIM_APPROVED", "다시 청구 승인"],
+  ["COMPENSATION_REPAYMENT_APPROVED", "배상금 반환 승인"],
+];
+export const ACCIDENT_DEADLINE: CodeList = [["NOTICE", "통지"], ["SUPPLEMENT", "서류 보완"], ["COMPENSATION", "배상"], ["LIABILITY", "책임 소멸"]];
 
 /** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석). 목록에 없는 코드는 코드 그대로 보인다 */
 export const COUNTRY: CodeList = [

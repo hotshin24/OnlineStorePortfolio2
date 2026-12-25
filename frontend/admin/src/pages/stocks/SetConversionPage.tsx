@@ -54,7 +54,9 @@ function NewConversion() {
     onError: refresh,
   });
   // 입력을 바꾸면 앞 결과 문구를 지우고 새 요청으로 본다
+  // 처리 중에는 받지 않는다: 늦게 온 성공이 그 사이 넣은 수량을 지우고, 바꾼 종류의 이름으로 "반영했다"고 알린다 (STB-31)
   const change = (f: () => void) => {
+    if (m.isPending) return;
     f();
     setNotice("");
     setKey(crypto.randomUUID());
@@ -71,19 +73,20 @@ function NewConversion() {
             onChange={(v) => change(() => setSku(v))}
             list={(sets.data ?? []).map((s) => [String(s.SKU_ID), `${s.STYLE_NM} ${s.COLOR_DISPLAY_NM} / ${s.SIZE_CD}${s.READY_YN === "Y" ? "" : " (구성 확인 전)"}`] as const)}
             empty={sets.data?.length === 0 ? "등록된 세트가 없습니다" : "고르세요"}
+            disabled={m.isPending}
           />
-          <SelectField label="창고" value={warehouse} onChange={(v) => change(() => setWh(v))} list={mine} empty={mine.length === 0 ? "담당 창고 없음" : undefined} />
+          <SelectField label="창고" value={warehouse} onChange={(v) => change(() => setWh(v))} list={mine} empty={mine.length === 0 ? "담당 창고 없음" : undefined} disabled={m.isPending} />
           <div className={styles.checks} role="radiogroup" aria-label="종류">
             {SET_KIND.map(([c, name]) => (
               <label key={c} className={form.check}>
-                <input type="radio" name="kind" checked={kind === c} onChange={() => change(() => setKind(c as SetKind))} />
+                <input type="radio" name="kind" disabled={m.isPending} checked={kind === c} onChange={() => change(() => setKind(c as SetKind))} />
                 {name}
               </label>
             ))}
           </div>
           <label className={form.field}>
             <span>세트 수량{d && !d.problem && ` (최대 ${num(max)})`}</span>
-            <input className={form.control} inputMode="numeric" value={qty} onChange={(e) => change(() => setQty(e.target.value.replace(/[^0-9]/g, "")))} />
+            <input className={form.control} inputMode="numeric" value={qty} disabled={m.isPending} onChange={(e) => change(() => setQty(e.target.value.replace(/[^0-9]/g, "")))} />
           </label>
           <div className={styles.buttons}>
             <button type="submit" className={styles.search} disabled={m.isPending || !d || n < 1 || !!problem}>

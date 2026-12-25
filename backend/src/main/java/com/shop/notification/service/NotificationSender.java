@@ -5,6 +5,7 @@ import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
+import com.shop.member.service.MemberLockSupport;
 import com.shop.notification.NotificationPolicy;
 import com.shop.notification.domain.NotificationSendRow;
 import com.shop.notification.domain.NotificationTemplateRow;
@@ -69,10 +70,12 @@ public class NotificationSender {
     private final TransactionTemplate nested;
 
     private final ExternalVendors vendors;
+    private final MemberLockSupport members;
 
     public NotificationSender(NotificationMapper mapper, NotificationVendorClient vendor, NotificationPolicy props, FieldCipher cipher,
                               Hasher hasher, ObjectProvider<NotificationBusinessApplier> appliers, Clock clock, PlatformTransactionManager tm,
-                              ExternalVendors vendors) {
+                              ExternalVendors vendors, MemberLockSupport members) {
+        this.members = members;
         this.vendors = vendors;
         this.mapper = mapper;
         this.vendor = vendor;
@@ -133,6 +136,9 @@ public class NotificationSender {
         NotificationSendRow r = mapper.findSend(c.id());
         if (!"SENDING".equals(r.notificationSendStatusCd) || !c.lockExpiresAt().equals(r.lockExpiresAt)) return false;
         if (c.exhausted()) return finishUnknown(c);
+        NotificationBusinessApplier business = applier(r);
+        NotificationBusinessApplier.Hold hold = business == null ? null : business.beforeSend(r);
+        if (hold != null) return hold(c, hold, business);
         String recipient = recipientOf(r);
         if (recipient == null)   // 수신처가 없거나 비어 있으면 이 채널은 실패로 끝내고 다음 채널로 (구현 IM-225 반영 해석)
             return finishFailure(c, "RECIPIENT_INVALID", null, "수신처 없음", true);
@@ -183,6 +189,7 @@ public class NotificationSender {
             return finishFailure(c, "TEMPORARY_ERROR", null, e.getClass().getSimpleName(), retryAndFallback);
         }
         return Boolean.TRUE.equals(tx.execute(s -> {
+            lockMemberFor(r, false);
             NotificationSendRow cur = lockClaimed(c);
             if (cur == null) return false;
             LocalDateTime now = now();
@@ -207,6 +214,31 @@ public class NotificationSender {
         }));
     }
 
+    /** 업무 조건 때문에 지금 보내지 않음: 그때까지 대기로 돌리거나, 조건이 사라졌으면 발송 안 함으로 끝낸다. 재시도 횟수는 세지 않는다 */
+    private boolean hold(Claim c, NotificationBusinessApplier.Hold hold, NotificationBusinessApplier business) {
+        tx.executeWithoutResult(s -> {
+            NotificationSendRow cur = lockClaimed(c);
+            if (cur == null) return;
+            LocalDateTime now = now();
+            cur.previousStatusCd = "SENDING";
+            cur.statusChangedAt = now;
+            cur.lockExpiresAt = null;
+            cur.lockOwnerInstanceNm = null;
+            if (hold.until() != null) {
+                cur.notificationSendStatusCd = "PENDING";
+                cur.scheduledSendAt = hold.until();
+            } else {
+                cur.notificationSendStatusCd = "SUPPRESSED";
+                cur.suppressReasonCd = "BUSINESS_CONDITION_GONE";
+                cur.resultConfirmedAt = now;
+                cur.retainUntilAt = retainUntil(cur);
+            }
+            write(cur, now);
+            if (hold.until() == null) business.onSuppressed(cur);
+        });
+        return false;
+    }
+
     /** 업체를 부르기 전에 난 오류: 보낸 것이 없으므로 업체 오류와 같게 재시도하고, 한도 뒤 다음 채널로 (STB-71) */
     private boolean notCalled(Claim c, RuntimeException e, boolean retryAndFallback) {
         log.warn("알림 발송 {} 업체 호출 전 오류", c.id(), e);
@@ -227,6 +259,7 @@ public class NotificationSender {
 
     private boolean finishFailure(Claim c, String reason, String vendorCd, String message, boolean retryAndFallback) {
         tx.executeWithoutResult(s -> {
+            lockMemberFor(mapper.findSend(c.id()), true);
             NotificationSendRow cur = lockClaimed(c);
             if (cur == null) return;
             LocalDateTime now = now();
@@ -249,6 +282,16 @@ public class NotificationSender {
         return false;
     }
 
+    /**
+     * 발송 행을 잠그기 전에: 회원에게 다음 채널의 행을 새로 넣거나(회원 FK 확인이 회원 행을 공유 잠금) 회원에 딸린 행에 반영할 때만 회원 행을 먼저 잠근다.
+     * 탈퇴 확정은 회원 행을 잡은 뒤 발송 행을 고치므로, 거꾸로 잡으면 교착이 난다 (STB-51, STB-112).
+     */
+    private void lockMemberFor(NotificationSendRow r, boolean failed) {
+        if (r.memberId == null) return;
+        NotificationBusinessApplier a = failed ? null : applier(r);
+        if (failed || a != null && a.locksMemberFirst()) members.lockShared(r.memberId);
+    }
+
     private NotificationSendRow lockClaimed(Claim c) {
         NotificationSendRow cur = mapper.lockSend(c.id());
         if (!"SENDING".equals(cur.notificationSendStatusCd) || !c.lockExpiresAt().equals(cur.lockExpiresAt)) return null;
@@ -264,6 +307,7 @@ public class NotificationSender {
         Result res = vendor.inquire(r.externalVendorId, r.vendorRequestNo);
         if (res == null) return false;
         tx.executeWithoutResult(s -> {
+            lockMemberFor(r, !res.delivered());
             NotificationSendRow cur = mapper.lockSend(id);
             if (!"ACCEPTED".equals(cur.notificationSendStatusCd) || cur.resultConfirmedAt != null) return;
             LocalDateTime now = now();
@@ -291,6 +335,7 @@ public class NotificationSender {
     /** 업무 반영 다시 처리 (작업 SYS_NOTIFICATION_APPLY_RETRY). 반환: 이번에 반영했는지 */
     public boolean applyRetry(long id) {
         return Boolean.TRUE.equals(tx.execute(s -> {
+            lockMemberFor(mapper.findSend(id), false);
             NotificationSendRow cur = mapper.lockSend(id);
             if (!"Y".equals(cur.businessApplyRequiredYn) || cur.businessAppliedAt != null || cur.resultConfirmedAt == null || applier(cur) == null) return false;
             LocalDateTime at = "DELIVERED".equals(cur.notificationSendStatusCd) ? cur.resultConfirmedAt : cur.vendorAcceptedAt;

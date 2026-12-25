@@ -30,6 +30,9 @@ public class ProductDisplayBatchService {
     public static final List<String> RULES = List.of("STYLE_ONE_TO_ONE", "SELF_REFERENCE", "PRICE_CACHE", "SKU_OWNERSHIP",
             "DISPLAY_MISSING", "EXTENSION_SHAPE", "PARENT_STOPPED", "SET_INCOMPLETE");
 
+    /** 결과 요약에 적는 권고 행 수 상한 */
+    static final int KOREAN_NOTICE_ROWS = 200;
+
     /** 한 스타일에서 한 일: 첫 공개와 판매 시작 (IM-715 A) */
     private record Done(DisplayPublisher.Published published, DisplayPublisher.SaleStarted sale) {}
 
@@ -81,6 +84,10 @@ public class ProductDisplayBatchService {
     @Scheduled(cron = "${shop.batch.schedule.prd-daily-check:0 10 5 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(CHECK_JOB)
     public BatchRunRow dailyCheck() {
-        return runner.runCheck(CHECK_JOB, ctx -> checks.run(ctx, CHECK_JOB, "상품 매일 검증", RULES, mapper::countCheck, mapper::check, null));
+        return runner.runCheck(CHECK_JOB, ctx -> {
+            // 권고 목록 (사이즈안내-1): 고객 화면은 영문인데 사이즈 안내가 한글인 SKU. 막거나 고치지 않고, 위반이 아니라 알림도 보내지 않는다
+            mapper.findKoreanSizeNotices(ctx.now(), KOREAN_NOTICE_ROWS).forEach(r -> ctx.note("korean_size_notices", r));
+            checks.run(ctx, CHECK_JOB, "상품 매일 검증", RULES, mapper::countCheck, mapper::check, null);
+        });
     }
 }

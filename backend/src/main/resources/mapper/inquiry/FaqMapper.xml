@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.inquiry.mapper.FaqMapper">
+
+    <select id="findPublic" resultType="map">
+        SELECT FAQ_ID AS faqId, INQUIRY_TYPE_GROUP_CD AS `group`, FAQ_QUESTION_CN AS question, FAQ_ANSWER_CN AS answer, TOP_FIXED_YN = 'Y' AS top
+          FROM CLM_FAQ WHERE USE_YN = 'Y' AND DELETED_AT IS NULL ORDER BY TOP_FIXED_YN DESC, SORT_SN, FAQ_ID LIMIT 300
+    </select>
+
+    <select id="findAll" resultType="map">
+        SELECT f.FAQ_ID AS faqId, f.ROW_VER AS rowVersion, f.INQUIRY_TYPE_GROUP_CD AS `group`, f.FAQ_QUESTION_CN AS question, f.FAQ_ANSWER_CN AS answer, f.USE_YN = 'Y' AS `use`, f.SORT_SN AS sort,
+               f.TOP_FIXED_YN = 'Y' AS top, f.VIEW_CNT AS viewCount, f.HELPFUL_CNT AS helpfulCount, f.NOT_HELPFUL_CNT AS notHelpfulCount, w.ADMIN_NM AS writtenByName, e.ADMIN_NM AS editedByName,
+               f.CREATED_AT AS createdAt, f.UPDATED_AT AS updatedAt
+          FROM CLM_FAQ f JOIN SYS_ADMIN_USER w ON w.ADMIN_USER_ID = f.WRITTEN_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER e ON e.ADMIN_USER_ID = f.LAST_EDITED_BY_ADMIN_USER_ID
+         WHERE f.DELETED_AT IS NULL ORDER BY f.INQUIRY_TYPE_GROUP_CD, f.SORT_SN, f.FAQ_ID
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="faqId" keyColumn="FAQ_ID">
+        INSERT INTO CLM_FAQ (INQUIRY_TYPE_GROUP_CD, FAQ_QUESTION_CN, FAQ_ANSWER_CN, USE_YN, SORT_SN, TOP_FIXED_YN, WRITTEN_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{inquiryTypeGroupCd}, #{faqQuestionCn}, #{faqAnswerCn}, #{useYn}, #{sortSn}, #{topFixedYn}, #{writtenByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="update">
+        UPDATE CLM_FAQ
+           SET INQUIRY_TYPE_GROUP_CD = #{inquiryTypeGroupCd}, FAQ_QUESTION_CN = #{faqQuestionCn}, FAQ_ANSWER_CN = #{faqAnswerCn}, USE_YN = #{useYn}, SORT_SN = #{sortSn},
+               TOP_FIXED_YN = #{topFixedYn}, LAST_EDITED_BY_ADMIN_USER_ID = #{lastEditedByAdminUserId}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE FAQ_ID = #{faqId} AND ROW_VER = #{rowVer} AND DELETED_AT IS NULL
+    </update>
+
+    <update id="delete">
+        UPDATE CLM_FAQ
+           SET DELETED_BY_TYPE_CD = 'ADMIN', DELETED_BY = CAST(#{adminUserId} AS CHAR), DELETED_AT = #{now}, ROW_VER = ROW_VER + 1
+         WHERE FAQ_ID = #{faqId} AND ROW_VER = #{rowVer} AND DELETED_AT IS NULL
+    </update>
+
+    <update id="increase">UPDATE CLM_FAQ SET ${column} = ${column} + 1 WHERE FAQ_ID = #{faqId} AND USE_YN = 'Y' AND DELETED_AT IS NULL</update>
+</mapper>

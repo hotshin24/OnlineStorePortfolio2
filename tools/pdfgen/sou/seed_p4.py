@@ -106,13 +106,15 @@ g = ST['SETTLEMENT_POLICY']; gr = [row(g['gid'], 'SETTLEMENT_POLICY', '정산 �
 for gc, ko, en, basis, desc, vs in L.EXTRA_GROUPS:
     x = ST[gc]; gr.append(row(x['gid'], gc, ko, en, 'SCM', *AT[gc], clean(desc.replace(' 값은 [제안]', '')) + f' ({basis})'))
     side = lambda d: next((z for z in ('차변', '대변') if d.startswith(z)), None)
-    vr += [row(x['codes'][v[0]], x['gid'], gc, v[0], v[1], v[2], clean(v[3]), v[4] * 10, 'Y', None, side(v[3]) if gc == 'SETTLEMENT_ACCOUNT' else None, v[3] if gc == 'COMPANY_BANK_ACCOUNT' else None, None, None) for v in vs]
+    vr += [row(x['codes'][v[0]], x['gid'], gc, v[0], v[1], v[2], clean(v[3]), v[4] * 10, 'Y', None, side(v[3]) if gc == 'SETTLEMENT_ACCOUNT' else None, v[3] if gc == 'COMPANY_BANK_ACCOUNT' else None, None, None) for v in vs if (gc, v[0]) not in L.P4_LATE_VALS3 + L.P4_LATE_VALS4]  # 뒤에 정한 계정은 V314
 RG = {'WITHHOLDING_INCOME_TAX_RT': ('DECIMAL', '0', '100'), 'LOCAL_INCOME_TAX_RT': ('DECIMAL', '0', '100'), 'LEDGER_RETENTION_PERIOD': ('INTEGER', '120', '240'), 'RECONCILIATION_RETENTION_PERIOD': ('INTEGER', '60', '240')}
 import importlib; _pr = importlib.util.spec_from_file_location('prange', os.path.join(R, 'util', 'policy_range.py')); _pm = importlib.util.module_from_spec(_pr); _pr.loader.exec_module(_pm)
 for (gc_, k_), (lo_, hi_) in _pm.RANGE.items():
     if gc_ in ('SETTLEMENT_POLICY', 'SOURCING_POLICY'): RG[k_] = ('DECIMAL' if k_.endswith('_RT') else 'INTEGER', lo_, hi_)
 SP = [PP[k_] for k_ in ('STANDARD_FREIGHT_COST_RT', 'STANDARD_CUSTOMS_DUTY_RT', 'LEADTIME_DIFF_ALERT_DAYS')]
-OP = [r for r in L.POLICY if r[3]]; NO = [r[0] for r in L.POLICY if not r[3]]
+_LP = {k for gc_, k in L.P4_LATE_VALS4 if gc_ == 'SETTLEMENT_POLICY'}   # 뒤에 정한 정책값은 V314
+_LP3 = {'RETURN_REVENUE_ON_REFUND_YN'}   # 그보다 뒤는 V325
+OP = [r for r in L.POLICY if r[3] and r[0] not in _LP]; NO = [r[0] for r in L.POLICY if not r[3]]
 vr += [row(g['codes'][r[0]], g['gid'], 'SETTLEMENT_POLICY', r[0], r[1], r[2], f'{clean(r[6])} ({r[5]}).' + (' 지우는 기간이라 화면에서 고치지 않는다.' if 'RETENTION' in r[0] else ''), n * 10, 'N' if 'RETENTION' in r[0] else 'Y', r[3], r[4], *RG.get(r[0], ('YN', None, None))) for n, r in enumerate(OP, 1)]
 vr += [row(G['codes'][r[0]], G['gid'], 'SOURCING_POLICY', r[0], r[1], r[2], f'{clean(r[6])} ({r[5]}).', 300 + n * 10, 'Y', r[3], r[4], *RG[r[0]], ) for n, r in enumerate(SP, 1)]
 SH = ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING'); K = dct(('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_PG_FEE_CONTRACT')); assert len(K) == 8
@@ -140,3 +142,27 @@ o = ['-- V164__scm_cargo_loss_claim_seed.sql: 해외 운송 손실 청구의 상
  '-- 추정 운임, 손실 청구, 덜 받고 끝내기의 승인. 만든 사람은 승인하지 못한다(DB CHECK와 서버)', 'INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + row(172, 'SCM_IMPORT_COST', 'APPROVE', '선적·원가', 330, 'Y', 'N') + ';',
  '-- 1 최고 관리자: 승인(조회는 V138) / 143 재무 승인자: 조회와 승인', 'INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + ',\n'.join(row(r, i) for r, i in ((1, 172), (143, 153), (143, 172))) + ';', '']
 open(os.path.join(sys.argv[1], 'V164__scm_cargo_loss_claim_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V164')
+# ---- V314: 짝이 되는 계정 셋 (WC-458 A), 회계 검토 전이라 확정하지 않은 정책값 둘 (WC-459 B)
+VER = 'V314'; x = ST['SETTLEMENT_ACCOUNT']; _sv = [v for v in next(q[5] for q in L.EXTRA_GROUPS if q[0] == 'SETTLEMENT_ACCOUNT') if ('SETTLEMENT_ACCOUNT', v[0]) in L.P4_LATE_VALS3]; assert len(_sv) == 3
+o = ['-- V314__scm_settlement_account_seed.sql: 정산 계정 3개(선수금, 선급비용, 미지급금)와 정책값 2개(부가세 끝수, PG 수수료의 달)', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: WC-458 A (2026-12-25 15:13 승인), WC-459 B (15:19 승인). 계정과목과 처리 기준, 정책값 둘은 회계 검토 전이라 미확정이다.', '', 'SET NAMES utf8mb4;', '',
+ CC + ',\n'.join(row(x['codes'][v[0]], x['gid'], 'SETTLEMENT_ACCOUNT', v[0], v[1], v[2], clean(v[3]), v[4] * 10, 'Y', None, side(v[3]), None, None, None) for v in _sv) + ',\n' + ',\n'.join(row(g['codes'][r[0]], g['gid'], 'SETTLEMENT_POLICY', r[0], r[1], r[2], f'{clean(r[6])} ({r[5]}).', (len(OP) + n) * 10, 'Y', r[3], r[4], 'YN', None, None) for n, r in enumerate((r for r in L.POLICY if r[0] in _LP - _LP3), 1)) + ';', '']
+open(os.path.join(sys.argv[1], 'V314__scm_settlement_account_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V314')
+# ---- V325: 반품의 매출을 빼는 날 (WC-467 A). 회계 검토 전이라 확정하지 않은 정책값
+VER = 'V325'; _r = next(r for r in L.POLICY if r[0] in _LP3)
+_ov = [v for v in next(q[5] for q in L.EXTRA_GROUPS if q[0] == 'SETTLEMENT_ACCOUNT') if ('SETTLEMENT_ACCOUNT', v[0]) in L.P4_LATE_VALS4]; assert len(_ov) == 1
+o = ['-- V325__scm_settlement_refund_policy_seed.sql: 정산 정책값 1개(반품의 매출을 빼는 날)와 계정 1개(기타 수익), 상대 계정 칸 둘의 코드 그룹', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: WC-467 A (2026-12-25 15:48 승인), WC-472 A, WC-473 A (16:13 승인). 매출 차감 시점과 계정과목은 회계 검토 전까지 미확정이다.', '', 'SET NAMES utf8mb4;', '',
+ CC + row(g['codes'][_r[0]], g['gid'], 'SETTLEMENT_POLICY', _r[0], _r[1], _r[2], f'{clean(_r[6])} ({_r[5]}).', (len(OP) + len(_LP)) * 10, 'Y', _r[3], _r[4], 'YN', None, None) + ',\n'
+ + ',\n'.join(row(x['codes'][v[0]], x['gid'], 'SETTLEMENT_ACCOUNT', v[0], v[1], v[2], clean(v[3]), v[4] * 10, 'Y', None, side(v[3]), None, None, None) for v in _ov) + ';', '',
+ 'INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + ',\n'.join(row(x['gid'], 'SCM_SETTLEMENT_' + t, 'COUNTER_ACCOUNT_CD', 'N') for t in ('ADJUSTMENT_LEDGER', 'ADJUSTMENT_REQUEST')) + ';', '']
+open(os.path.join(sys.argv[1], 'V325__scm_settlement_refund_policy_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V325')
+# ---- V315: 정산 배치 작업 여섯. 서버 코드(20번)와 같은 판에 넣는다. 행만 있으면 BatchAdminTest가 실패하므로 파일이 이미 있거나 --jobs를 줄 때만 쓴다
+_f = os.path.join(sys.argv[1], 'V315__scm_settlement_job_seed.sql')
+if '--jobs' in sys.argv or os.path.exists(_f):
+    VER = 'V315'; _jobs = {j[0]: j for j in load('bat').JOBS}
+    o = ['-- V315__scm_settlement_job_seed.sql: 정산 배치 작업 6개의 행', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.', '-- 근거: WC-51 A, BT-49 A. 작업의 서버 코드(20번)와 같은 판에 넣는다. 코드 없이 행만 있으면 배치 시험이 실패한다.',
+     '-- 사용 안 함으로 넣고 준비된 작업부터 화면에서 켠다. 상태 변경 일시를 비워 멈춘 작업 알림(24시간)이 가지 않는다.', '', 'SET NAMES utf8mb4;', '',
+     'INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, STOP_REASON_CN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, AUTO_RETRY_INTERVAL_MINUTE_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+     + ',\n'.join(row(130 + n, j[0], j[1], f'{j[1]} ({j[-1]})', j[2], j[3], 'N', '정산 서버가 준비되기 전이라 켜지 않음', j[6], j[7], j[4], j[5], j[8], j[9], j[10], 'N') for n, j in enumerate(_jobs['SCM_SETTLEMENT_' + k] for k in ('REVENUE', 'PG_RECON', 'BANK_RECON', 'DAILY_CHECK', 'MONTHLY', 'PURGE'))) + ';', '']
+    open(_f, 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V315')

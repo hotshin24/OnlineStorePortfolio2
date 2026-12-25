@@ -151,3 +151,46 @@
   color: var(--c-paper);
   background: var(--c-text);
 }
+
+/* 저장 공간: 알릴 것, 디스크 */
+.alarms {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0 0 var(--sp10);
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs13);
+  line-height: 20px;
+}
+
+.alarms > li > span:first-child {
+  margin-right: var(--sp10);
+}
+
+.disks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.disks > li {
+  display: grid;
+  gap: var(--sp05);
+  align-content: start;
+  padding: var(--sp15);
+  background: var(--c-surface-alt);
+  font-size: var(--fs13);
+  line-height: 20px;
+}
+
+.disks p {
+  margin: 0;
+}
+
+.disks meter {
+  width: 100%;
+  height: 14px;
+}

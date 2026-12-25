@@ -4,7 +4,7 @@ import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
 import { PostcodeDialog } from "../../components/ui/PostcodeDialog";
 import { isApiError } from "../../lib/api";
-import { errorText } from "../../lib/errors";
+import { errorText, seenErrorText } from "../../lib/errors";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import {
   changeAddress, holdOrder, releaseOrder, resendContract, unmaskOrder,
@@ -177,7 +177,8 @@ export function AddressDialog({ order, onClose }: { order: Row; onClose: () => v
     onError: (e) => isApiError(e) && e.code === "ROW_VERSION_CONFLICT" && saved.reload(),
   });
   const ok = a.recipientNm.trim() !== "" && /^[0-9-]{9,20}$/.test(a.recipientPhone) && /^[0-9]{5}$/.test(a.postalCode) && a.roadAddr !== "" && a.detailAddress.trim() !== ""
-    && (a.entranceAccessMethodCd !== "PASSWORD" || a.entranceAccess.trim() !== "");
+    && (a.entranceAccessMethodCd !== "PASSWORD" || a.entranceAccess.trim() !== "")
+    && (a.deliveryPlaceCd !== "OTHER" || a.deliveryRequest.trim() !== "");
   return (
     <Dialog title="배송지 변경" open onClose={onClose} wide actions={<Actions busy={m.isPending} ok={ok} okText="변경" onCancel={onClose} />}>
       <form id="order-dialog-form" className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
@@ -242,11 +243,16 @@ export function AddressDialog({ order, onClose }: { order: Row; onClose: () => v
 
 
 /** 계약 서면 다시 보내기 (설계 상세 ①, 알림 권한, IM-234 A, 3번까지) */
-export function ResendDialog({ orderNo, onClose }: { orderNo: string; onClose: () => void }) {
+export function ResendDialog({ orderNo, seenCnt, onClose }: { orderNo: string; seenCnt: number; onClose: () => void }) {
   const qc = useQueryClient();
+  const [seen] = useState(seenCnt);   // 창을 열 때 본 재발송 수 (STB-94)
   const m = useMutation({
-    mutationFn: () => resendContract(orderNo),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["orderNotifications", orderNo] }),
+    mutationFn: () => resendContract(orderNo, seen),
+    // 답을 받지 못했을 때도 보내졌을 수 있으므로 상세와 이력을 다시 읽는다
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["orderNotifications", orderNo] });
+      qc.invalidateQueries({ queryKey: ["order", orderNo] });
+    },
   });
   return (
     <Dialog
@@ -269,7 +275,7 @@ export function ResendDialog({ orderNo, onClose }: { orderNo: string; onClose: (
         ) : (
           <p className={form.small}>고객에게 계약 내용 서면(알림톡 → LMS)을 다시 보냅니다. 한 주문에 3번까지 보낼 수 있습니다.</p>
         )}
-        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        {m.error && <p className={form.alert} role="alert">{seenErrorText(m.error)}</p>}
       </form>
     </Dialog>
   );

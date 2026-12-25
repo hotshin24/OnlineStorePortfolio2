@@ -38,6 +38,7 @@ import { AiOpsPage } from "./pages/ops-center/AiOpsPage";
 import { AiRunOpsPage } from "./pages/ops-center/AiRunOpsPage";
 import { IntegrityOpsPage } from "./pages/ops-center/IntegrityOpsPage";
 import { OpsOnly } from "./pages/ops-center/OpsFrame";
+import { StorageOpsPage } from "./pages/ops-center/StorageOpsPage";
 import { SystemOpsPage } from "./pages/ops-center/SystemOpsPage";
 import { DesignDocPage } from "./pages/ai/DesignDocPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
@@ -52,6 +53,13 @@ import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
 import { ShipmentListPage } from "./pages/shipments/ShipmentListPage";
 import { NonOrderNewPage } from "./pages/shipments/NonOrderNewPage";
 import { ShipmentDetailPage } from "./pages/shipments/ShipmentDetailPage";
+import { ReviewListPage } from "./pages/reviews/ReviewListPage";
+import { ReviewDetailPage } from "./pages/reviews/ReviewDetailPage";
+import { PickupListPage } from "./pages/pickups/PickupListPage";
+import { PickupDetailPage } from "./pages/pickups/PickupDetailPage";
+import { AccidentApprovalPage } from "./pages/accidents/AccidentApprovalPage";
+import { AccidentListPage } from "./pages/accidents/AccidentListPage";
+import { AccidentDetailPage } from "./pages/accidents/AccidentDetailPage";
 import { StockListPage } from "./pages/stocks/StockListPage";
 import { StockDetailPage } from "./pages/stocks/StockDetailPage";
 import { StockExceptionListPage } from "./pages/stocks/StockExceptionListPage";
@@ -132,6 +140,12 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "products/styles", element: <StyleListPage /> },
     { path: "products/styles/:styleId", element: <StyleDetailPage /> },
   ],
+  PRM_REVIEW: [
+    { path: "reviews", element: <ReviewListPage key="all" mode="all" /> },
+    { path: "reviews/reports", element: <ReviewListPage key="reports" mode="reports" /> },
+    { path: "reviews/objections", element: <ReviewListPage key="objections" mode="objections" /> },
+    { path: "reviews/:reviewId", element: <ReviewDetailPage /> },
+  ],
   PRD_PRICE_CHANGE: [
     { path: "products/price-changes", element: <PriceRequestListPage /> },
     { path: "products/price-changes/new", element: <PriceRequestNewPage /> },
@@ -183,6 +197,13 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "shipments", element: <ShipmentListPage /> },
     { path: "shipments/non-order/new", element: <NonOrderNewPage /> },
     { path: "shipments/:id", element: <ShipmentDetailPage /> },
+    // 회수 (22번, IM-1403 A: 출고 메뉴 안의 탭)
+    { path: "pickups", element: <PickupListPage /> },
+    { path: "pickups/:id", element: <PickupDetailPage /> },
+    // 배송 사고 (13번, IM-1403 A: 출고 메뉴 안의 탭)
+    { path: "delivery-accidents", element: <AccidentListPage /> },
+    { path: "delivery-accidents/approvals", element: <AccidentApprovalPage /> },
+    { path: "delivery-accidents/:kind/:id", element: <AccidentDetailPage /> },
   ],
   // 관리자 05 재고: 재고·예외·대사 실행, 관리자 06: 창고 이동·세트 풀기·되묶기 (IM-587 A). 탭은 목록에만 (IM-582 A)
   INV_STOCK: [
@@ -232,6 +253,7 @@ const router = createBrowserRouter([
           { path: "ops-center/ai/:runNo", element: <OpsOnly><AiRunOpsPage /></OpsOnly> },
           { path: "ops-center/system", element: <OpsOnly><SystemOpsPage /></OpsOnly> },
           { path: "ops-center/integrity", element: <OpsOnly><IntegrityOpsPage /></OpsOnly> },
+          { path: "ops-center/storage", element: <OpsOnly><StorageOpsPage /></OpsOnly> },
           { path: "ai/docs", element: <DesignDocPage /> },   // 메뉴 권한이 아니라 서버의 도우미 목록으로 판단 (IM-1004 A)
           { path: "*", element: <NotFound /> },
         ],

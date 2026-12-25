@@ -18,8 +18,8 @@ import java.util.List;
 @ConditionalOnProperty(prefix = "shop.product.media", name = "storage", havingValue = "local", matchIfMissing = true)
 public class LocalMediaWebConfig implements WebMvcConfigurer {
 
-    /** 공개하는 폴더: 상품 사진·영상(StyleMediaService), 데모 상품 사진, 데모 메인 사진 */
-    static final List<String> PUBLIC_FOLDERS = List.of("styles", "demo", "editorial");
+    /** 공개하는 폴더: 상품 사진·영상(StyleMediaService), 데모 상품 사진, 데모 메인 사진, 기획전 이미지 */
+    static final List<String> PUBLIC_FOLDERS = List.of("styles", "demo", "editorial", "exhibitions", "contents");
 
     private final MediaProperties props;
 

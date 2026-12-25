@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 적립금 원장 (2차). 원장 행은 회원 행을 배타로 잠근 뒤에만 읽고 써서 따로 잠그지 않는다 -->
+<mapper namespace="com.shop.payment.point.PointLedgerMapper">
+
+    <sql id="cols">POINT_LEDGER_ID, MEMBER_ID, LEDGER_KEY_VAL, POINT_TRANSACTION_TYPE_CD, POINT_LEDGER_STATUS_CD, POINT_AMT, POINT_KIND_CD,
+               POINT_ACCRUAL_REASON_CD, TRANSACTION_DESC, ADJUSTMENT_REASON_CN, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, EXPIRES_DT,
+               REMAINING_AMT, RESTORED_FROM_POINT_LEDGER_ID, ORIGINAL_POINT_LEDGER_ID, CONFIRMED_AT, CANCELED_AT, POINT_DEDUCTION_JSON,
+               ORDER_ID, ORDER_ITEM_ID, CLAIM_ID, REFUND_REQUEST_ID, DISCOUNT_POLICY_ID</sql>
+
+    <select id="lockMember" resultType="long">SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR UPDATE</select>
+
+    <select id="findByKey" resultType="com.shop.payment.point.PointLedgerRow">SELECT <include refid="cols"/> FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = #{key}</select>
+    <select id="find" resultType="com.shop.payment.point.PointLedgerRow">SELECT <include refid="cols"/> FROM PAY_POINT_LEDGER WHERE POINT_LEDGER_ID = #{id}</select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="pointLedgerId">
+        INSERT INTO PAY_POINT_LEDGER (MEMBER_ID, LEDGER_KEY_VAL, POINT_TRANSACTION_TYPE_CD, POINT_LEDGER_STATUS_CD, POINT_AMT, POINT_KIND_CD,
+               POINT_ACCRUAL_REASON_CD, TRANSACTION_DESC, ADJUSTMENT_REASON_CN, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, EXPIRES_DT,
+               REMAINING_AMT, RESTORED_FROM_POINT_LEDGER_ID, ORIGINAL_POINT_LEDGER_ID, CONFIRMED_AT, CANCELED_AT, POINT_DEDUCTION_JSON,
+               ORDER_ID, ORDER_ITEM_ID, CLAIM_ID, REFUND_REQUEST_ID, DISCOUNT_POLICY_ID, CREATED_BY_TYPE_CD,
+               CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{ledgerKeyVal}, #{pointTransactionTypeCd}, #{pointLedgerStatusCd}, #{pointAmt}, #{pointKindCd},
+               #{pointAccrualReasonCd}, #{transactionDesc}, #{adjustmentReasonCn}, #{requestedByAdminUserId}, #{approvedByAdminUserId}, #{expiresDt},
+               #{remainingAmt}, #{restoredFromPointLedgerId}, #{originalPointLedgerId}, #{confirmedAt}, #{canceledAt}, #{pointDeductionJson},
+               #{orderId}, #{orderItemId}, #{claimId}, #{refundRequestId}, #{discountPolicyId}, #{createdByTypeCd},
+               #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="update">
+        UPDATE PAY_POINT_LEDGER
+           SET POINT_LEDGER_STATUS_CD = #{pointLedgerStatusCd}, EXPIRES_DT = #{expiresDt}, REMAINING_AMT = #{remainingAmt}, CONFIRMED_AT = #{confirmedAt}, CANCELED_AT = #{canceledAt},
+               POINT_DEDUCTION_JSON = #{pointDeductionJson}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE POINT_LEDGER_ID = #{pointLedgerId}
+    </update>
+
+    <!-- 인덱스 IX_PAY_POINT_LEDGER_MEMBER_ID_EXPIRES_DT와 같은 식으로 찾는다 -->
+    <sql id="liveExpires">(CASE WHEN POINT_LEDGER_STATUS_CD = 'CONFIRMED' AND REMAINING_AMT &gt; 0 THEN EXPIRES_DT END)</sql>
+
+    <select id="findSpendable" resultType="com.shop.payment.point.PointLedgerRow">SELECT <include refid="cols"/> FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId} AND <include refid="liveExpires"/> &gt;= #{today} ORDER BY EXPIRES_DT, POINT_LEDGER_ID</select>
+    <select id="findExpired" resultType="com.shop.payment.point.PointLedgerRow">SELECT <include refid="cols"/> FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId} AND <include refid="liveExpires"/> &lt; #{today} ORDER BY POINT_LEDGER_ID</select>
+    <select id="findScheduled" resultType="com.shop.payment.point.PointLedgerRow">SELECT <include refid="cols"/> FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId} AND POINT_LEDGER_STATUS_CD = 'SCHEDULED' ORDER BY POINT_LEDGER_ID</select>
+    <update id="changeMember">
+        UPDATE PAY_POINT_LEDGER SET MEMBER_ID = #{memberId}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE POINT_LEDGER_ID = #{pointLedgerId} AND POINT_LEDGER_STATUS_CD = 'SCHEDULED' AND POINT_TRANSACTION_TYPE_CD = 'ACCRUAL'
+    </update>
+    <select id="findMembersToExpire" resultType="long">
+        SELECT DISTINCT MEMBER_ID FROM PAY_POINT_LEDGER WHERE MEMBER_ID &gt; #{afterMemberId} AND <include refid="liveExpires"/> &lt; #{today} ORDER BY MEMBER_ID LIMIT #{limit}
+    </select>
+    <!-- 회원 단위로 끊어 읽는다. 한 회원의 날짜가 여러 개여도 갈라지지 않게 회원 번호로 먼저 자른다 -->
+    <select id="findExpiring" resultType="com.shop.payment.point.PointLedgerMapper$Expiring">
+        SELECT DISTINCT l.MEMBER_ID, l.EXPIRES_DT FROM PAY_POINT_LEDGER l
+          JOIN (SELECT DISTINCT p.MEMBER_ID FROM PAY_POINT_LEDGER p JOIN MBR_MEMBER m ON m.MEMBER_ID = p.MEMBER_ID AND m.MEMBER_STATUS_CD = 'ACTIVE'
+                 WHERE p.MEMBER_ID &gt; #{afterMemberId} AND p.POINT_LEDGER_STATUS_CD = 'CONFIRMED' AND p.REMAINING_AMT &gt; 0 AND p.EXPIRES_DT BETWEEN #{from} AND #{until} ORDER BY p.MEMBER_ID LIMIT #{limit}) t ON t.MEMBER_ID = l.MEMBER_ID
+         WHERE l.POINT_LEDGER_STATUS_CD = 'CONFIRMED' AND l.REMAINING_AMT &gt; 0 AND l.EXPIRES_DT BETWEEN #{from} AND #{until} ORDER BY l.MEMBER_ID, l.EXPIRES_DT
+    </select>
+    <select id="sumExpiringOn" resultType="long">
+        SELECT COALESCE(SUM(l.REMAINING_AMT), 0) FROM PAY_POINT_LEDGER l JOIN MBR_MEMBER m ON m.MEMBER_ID = l.MEMBER_ID AND m.MEMBER_STATUS_CD = 'ACTIVE'
+         WHERE l.MEMBER_ID = #{memberId} AND l.POINT_LEDGER_STATUS_CD = 'CONFIRMED' AND l.EXPIRES_DT = #{expiresDt}
+    </select>
+    <select id="sumSpendable" resultType="long">SELECT COALESCE(SUM(REMAINING_AMT), 0) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId} AND <include refid="liveExpires"/> &gt;= #{today}</select>
+
+    <select id="sumClawedBack" resultType="long">
+        SELECT COALESCE(-SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE ORIGINAL_POINT_LEDGER_ID = #{accrualId} AND POINT_TRANSACTION_TYPE_CD = 'ACCRUAL_CLAWBACK' AND LEDGER_KEY_VAL &lt;&gt; #{exceptKey}
+    </select>
+    <select id="sumReissued" resultType="long">
+        SELECT COALESCE(SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE RESTORED_FROM_POINT_LEDGER_ID = #{accrualId} AND ORDER_ID = #{orderId} AND POINT_TRANSACTION_TYPE_CD = 'RESTORE_REISSUE'
+    </select>
+    <select id="givenBeforeDamageReason" resultType="boolean">
+        SELECT COALESCE(l.CREATED_AT &lt; (SELECT MIN(h.installed_on) FROM flyway_schema_history h WHERE h.version = '215' AND h.success = 1), TRUE) FROM PAY_POINT_LEDGER l WHERE l.POINT_LEDGER_ID = #{id}
+    </select>
+    <select id="findReissuedOfRefund" resultType="com.shop.payment.point.PointLedgerRow">SELECT <include refid="cols"/> FROM PAY_POINT_LEDGER WHERE REFUND_REQUEST_ID = #{refundRequestId} AND POINT_TRANSACTION_TYPE_CD = 'RESTORE_REISSUE' ORDER BY POINT_LEDGER_ID</select>
+    <!-- 준 금액의 합으로 센다. 취소하거나 거둔 금액을 빼면 줬다 뺐다 하며 기준을 피할 수 있다 -->
+    <select id="sumGrantedWithoutApproval" resultType="long">
+        SELECT COALESCE(SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId} AND CREATED_AT &gt; #{since} AND POINT_TRANSACTION_TYPE_CD = 'ACCRUAL' AND REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND APPROVED_BY_ADMIN_USER_ID IS NULL
+    </select>
+
+    <select id="findHistory" resultType="com.shop.payment.point.PointLedgerMapper$HistoryLine">
+        SELECT l.POINT_LEDGER_ID, l.POINT_TRANSACTION_TYPE_CD, l.POINT_ACCRUAL_REASON_CD, l.POINT_LEDGER_STATUS_CD, l.POINT_AMT, l.TRANSACTION_DESC, o.ORDER_NO, l.EXPIRES_DT, l.CREATED_AT
+          FROM PAY_POINT_LEDGER l LEFT JOIN ORD_ORDER o ON o.ORDER_ID = l.ORDER_ID
+         WHERE l.MEMBER_ID = #{memberId}<if test="before != null"> AND l.POINT_LEDGER_ID &lt; #{before}</if>
+        <choose>
+            <when test="group == 'USED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('USE', 'USE_CANCEL', 'RETURN_SHIPPING_FEE_DEDUCTION')</when>
+            <when test="group == 'EXPIRED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('EXPIRATION', 'WITHDRAWAL_FORFEITURE')</when>
+            <when test="group == 'EARNED'">AND l.POINT_TRANSACTION_TYPE_CD NOT IN ('USE', 'USE_CANCEL', 'RETURN_SHIPPING_FEE_DEDUCTION', 'EXPIRATION', 'WITHDRAWAL_FORFEITURE')</when>
+        </choose>
+         ORDER BY l.POINT_LEDGER_ID DESC LIMIT #{limit}
+    </select>
+
+    <select id="findUpcoming" resultType="com.shop.payment.point.PointLedgerMapper$Upcoming">
+        SELECT COALESCE(SUM(IF(POINT_LEDGER_STATUS_CD = 'SCHEDULED' AND POINT_AMT &gt; 0, POINT_AMT, 0)), 0) AS SCHEDULED_AMT,
+               COALESCE(SUM(IF(<include refid="liveExpires"/> BETWEEN #{today} AND #{until}, REMAINING_AMT, 0)), 0) AS EXPIRING_AMT,
+               MIN(IF(<include refid="liveExpires"/> BETWEEN #{today} AND #{until}, EXPIRES_DT, NULL)) AS FIRST_EXPIRES_DT
+          FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId}
+    </select>
+</mapper>

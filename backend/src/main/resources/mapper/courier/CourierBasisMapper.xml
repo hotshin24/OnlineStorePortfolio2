@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 택배사 운임표 (배송 DC-252 A)와 도서산간 기준표 (DC-253 B~DC-256 A). 겹침 검사는 이름 잠금을 잡은 뒤 부른다 -->
+<mapper namespace="com.shop.courier.mapper.CourierBasisMapper">
+
+    <sql id="rateCols">r.COURIER_RATE_ID, r.EXTERNAL_VENDOR_ID, r.COURIER_CONTRACT_NO, r.SHIP_PICKUP_TYPE_CD, r.DELIVERY_SERVICE_TYPE_CD, r.BOX_SIZE_CD, r.REMOTE_AREA_CD,
+               r.MIN_WEIGHT_GRAM_VAL, r.MAX_WEIGHT_GRAM_VAL, r.BASE_FREIGHT_AMT, r.SURCHARGE_FREIGHT_AMT, r.COURIER_RETURN_FREIGHT_AMT, r.VAT_INCLUDED_YN,
+               r.APPLY_START_DT, r.APPLY_END_DT, r.PREVIOUS_COURIER_RATE_ID, r.RATE_CHANGE_REASON_CD, r.RATE_CHANGE_REASON_CN, r.CONTRACT_DOCUMENT_REF_VAL,
+               r.REGISTERED_BY_ADMIN_USER_ID, r.VERIFIED_BY_ADMIN_USER_ID, r.VERIFIED_AT, r.VERIFIED_ROW_VER, r.FIRST_APPLIED_AT, r.ROW_VER,
+               (SELECT c.COURIER_RATE_ID FROM DLV_COURIER_RATE c WHERE c.PREVIOUS_COURIER_RATE_ID = r.COURIER_RATE_ID AND c.RATE_CHANGE_REASON_CD = 'INPUT_CORRECTION' AND c.DELETED_AT IS NULL) AS CORRECTED_BY_COURIER_RATE_ID</sql>
+
+    <select id="lockRate" resultType="com.shop.courier.domain.CourierRate">
+        SELECT <include refid="rateCols"/> FROM DLV_COURIER_RATE r WHERE r.COURIER_RATE_ID = #{id} AND r.DELETED_AT IS NULL FOR UPDATE OF r
+    </select>
+
+    <!-- 같은 조건에서 기간과 무게 구간이 모두 겹치는 행. 계약 번호가 달라도 겹침이고, 입력 정정으로 바뀐 행은 뺀다 (13-11) -->
+    <select id="countRateOverlap" resultType="int">
+        SELECT COUNT(*) FROM DLV_COURIER_RATE r
+         WHERE r.EXTERNAL_VENDOR_ID = #{externalVendorId} AND r.SHIP_PICKUP_TYPE_CD = #{shipPickupTypeCd} AND r.DELIVERY_SERVICE_TYPE_CD = #{deliveryServiceTypeCd}
+           AND r.BOX_SIZE_CD = #{boxSizeCd} AND r.REMOTE_AREA_CD = #{remoteAreaCd} AND r.DELETED_AT IS NULL
+           <if test="courierRateId != null">AND r.COURIER_RATE_ID != #{courierRateId}</if>
+           <if test="rateChangeReasonCd == 'INPUT_CORRECTION'">AND r.COURIER_RATE_ID != #{previousCourierRateId}</if>
+           AND NOT EXISTS (SELECT 1 FROM DLV_COURIER_RATE c WHERE c.PREVIOUS_COURIER_RATE_ID = r.COURIER_RATE_ID AND c.RATE_CHANGE_REASON_CD = 'INPUT_CORRECTION' AND c.DELETED_AT IS NULL)
+           AND r.APPLY_START_DT &lt;= COALESCE(#{applyEndDt}, '9999-12-31') AND COALESCE(r.APPLY_END_DT, '9999-12-31') &gt;= #{applyStartDt}
+           AND r.MIN_WEIGHT_GRAM_VAL &lt; COALESCE(#{maxWeightGramVal}, 2147483647) AND COALESCE(r.MAX_WEIGHT_GRAM_VAL, 2147483647) &gt; #{minWeightGramVal}
+    </select>
+
+    <insert id="insertRate" useGeneratedKeys="true" keyProperty="courierRateId">
+        INSERT INTO DLV_COURIER_RATE (EXTERNAL_VENDOR_ID, COURIER_CONTRACT_NO, SHIP_PICKUP_TYPE_CD, DELIVERY_SERVICE_TYPE_CD, BOX_SIZE_CD, REMOTE_AREA_CD, MIN_WEIGHT_GRAM_VAL,
+            MAX_WEIGHT_GRAM_VAL, BASE_FREIGHT_AMT, SURCHARGE_FREIGHT_AMT, COURIER_RETURN_FREIGHT_AMT, VAT_INCLUDED_YN, APPLY_START_DT, APPLY_END_DT,
+            PREVIOUS_COURIER_RATE_ID, RATE_CHANGE_REASON_CD, RATE_CHANGE_REASON_CN, CONTRACT_DOCUMENT_REF_VAL, REGISTERED_BY_ADMIN_USER_ID,
+            VERIFIED_BY_ADMIN_USER_ID, VERIFIED_AT, VERIFIED_ROW_VER, FIRST_APPLIED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{externalVendorId}, #{courierContractNo}, #{shipPickupTypeCd}, #{deliveryServiceTypeCd}, #{boxSizeCd}, #{remoteAreaCd}, #{minWeightGramVal},
+            #{maxWeightGramVal}, #{baseFreightAmt}, #{surchargeFreightAmt}, #{courierReturnFreightAmt}, #{vatIncludedYn}, #{applyStartDt}, #{applyEndDt},
+            #{previousCourierRateId}, #{rateChangeReasonCd}, #{rateChangeReasonCn}, #{contractDocumentRefVal}, #{registeredByAdminUserId},
+            #{verifiedByAdminUserId}, #{verifiedAt}, #{verifiedRowVer}, #{firstAppliedAt}, #{rowVer}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateRate">
+        UPDATE DLV_COURIER_RATE
+           SET COURIER_CONTRACT_NO = #{courierContractNo}, SHIP_PICKUP_TYPE_CD = #{shipPickupTypeCd}, DELIVERY_SERVICE_TYPE_CD = #{deliveryServiceTypeCd},
+               BOX_SIZE_CD = #{boxSizeCd}, REMOTE_AREA_CD = #{remoteAreaCd}, MIN_WEIGHT_GRAM_VAL = #{minWeightGramVal}, MAX_WEIGHT_GRAM_VAL = #{maxWeightGramVal},
+               BASE_FREIGHT_AMT = #{baseFreightAmt}, SURCHARGE_FREIGHT_AMT = #{surchargeFreightAmt}, COURIER_RETURN_FREIGHT_AMT = #{courierReturnFreightAmt},
+               VAT_INCLUDED_YN = #{vatIncludedYn}, APPLY_START_DT = #{applyStartDt}, APPLY_END_DT = #{applyEndDt}, RATE_CHANGE_REASON_CN = #{rateChangeReasonCn},
+               CONTRACT_DOCUMENT_REF_VAL = #{contractDocumentRefVal}, REGISTERED_BY_ADMIN_USER_ID = #{registeredByAdminUserId},
+               VERIFIED_BY_ADMIN_USER_ID = #{verifiedByAdminUserId}, VERIFIED_AT = #{verifiedAt}, VERIFIED_ROW_VER = #{verifiedRowVer}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE COURIER_RATE_ID = #{courierRateId} AND ROW_VER = #{rowVer} AND DELETED_AT IS NULL
+    </update>
+
+    <update id="deleteRate">
+        UPDATE DLV_COURIER_RATE SET DELETED_BY_TYPE_CD = #{updatedByTypeCd}, DELETED_BY = #{updatedBy}, DELETED_AT = #{updatedAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy},
+               UPDATED_AT = #{updatedAt}, VERIFIED_BY_ADMIN_USER_ID = NULL, VERIFIED_AT = NULL, VERIFIED_ROW_VER = NULL, ROW_VER = ROW_VER + 1
+         WHERE COURIER_RATE_ID = #{courierRateId} AND ROW_VER = #{rowVer} AND DELETED_AT IS NULL
+    </update>
+
+    <select id="countRateReferences" resultType="int">
+        SELECT (SELECT COUNT(*) FROM DLV_COURIER_RATE WHERE PREVIOUS_COURIER_RATE_ID = #{id} AND DELETED_AT IS NULL) + (SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL WHERE COURIER_RATE_ID = #{id})
+             + (SELECT COUNT(*) FROM DLV_PICKUP_WAYBILL WHERE COURIER_RATE_ID = #{id})
+    </select>
+
+    <sql id="rateWhere">
+        <where>
+            r.DELETED_AT IS NULL
+            <if test="type != null">AND r.SHIP_PICKUP_TYPE_CD = #{type}</if>
+            <if test="box != null">AND r.BOX_SIZE_CD = #{box}</if>
+            <if test="area != null">AND r.REMOTE_AREA_CD = #{area}</if>
+            <if test="dt != null">AND r.APPLY_START_DT &lt;= #{dt} AND (r.APPLY_END_DT IS NULL OR r.APPLY_END_DT &gt;= #{dt})</if>
+            <if test="unverifiedOnly">AND r.VERIFIED_AT IS NULL</if>
+        </where>
+    </sql>
+
+    <select id="listRates" resultType="com.shop.courier.domain.CourierRate">
+        SELECT <include refid="rateCols"/> FROM DLV_COURIER_RATE r <include refid="rateWhere"/>
+         ORDER BY r.SHIP_PICKUP_TYPE_CD DESC, r.DELIVERY_SERVICE_TYPE_CD DESC, r.BOX_SIZE_CD, r.REMOTE_AREA_CD, r.APPLY_START_DT DESC, r.MIN_WEIGHT_GRAM_VAL, r.COURIER_RATE_ID
+         LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countRates" resultType="long">SELECT COUNT(*) FROM DLV_COURIER_RATE r <include refid="rateWhere"/></select>
+
+    <!-- 정정 행이 아직 확인되지 않았으면 원래 행을 계속 쓴다. 두 행 다 쓸 수 없는 틈이 생기지 않게 (구현 해석) -->
+    <select id="findUsableRates" resultType="com.shop.courier.domain.CourierRate">
+        SELECT <include refid="rateCols"/> FROM DLV_COURIER_RATE r
+         WHERE r.EXTERNAL_VENDOR_ID = #{vendorId} AND r.SHIP_PICKUP_TYPE_CD = #{type} AND r.DELIVERY_SERVICE_TYPE_CD = #{service} AND r.BOX_SIZE_CD = #{box} AND r.REMOTE_AREA_CD = #{area}
+           AND r.DELETED_AT IS NULL AND r.VERIFIED_AT IS NOT NULL AND r.APPLY_START_DT &lt;= #{dt} AND (r.APPLY_END_DT IS NULL OR r.APPLY_END_DT &gt;= #{dt})
+           AND NOT EXISTS (SELECT 1 FROM DLV_COURIER_RATE c WHERE c.PREVIOUS_COURIER_RATE_ID = r.COURIER_RATE_ID AND c.RATE_CHANGE_REASON_CD = 'INPUT_CORRECTION' AND c.DELETED_AT IS NULL AND c.VERIFIED_AT IS NOT NULL)
+         ORDER BY r.MIN_WEIGHT_GRAM_VAL, r.COURIER_RATE_ID
+           FOR SHARE OF r
+    </select>
+
+    <!-- 처음 쓴 때만 적는다. 확인은 그대로 유효해야 하므로 행 버전을 올리지 않는다 -->
+    <update id="markRateApplied">UPDATE DLV_COURIER_RATE SET FIRST_APPLIED_AT = #{at} WHERE COURIER_RATE_ID = #{id} AND FIRST_APPLIED_AT IS NULL</update>
+
+    <sql id="areaCols">a.REMOTE_AREA_POSTCODE_ID, a.POSTAL_CODE_VAL, a.LEGAL_DONG_CD, a.REMOTE_AREA_CD, a.REGION_NM, a.APPLY_START_DT, a.APPLY_END_DT,
+               a.DELIVERY_AVAILABLE_YN, a.PICKUP_AVAILABLE_YN, a.UNAVAILABLE_REASON_CD, a.DELIVERY_ADDITIONAL_DAY_CNT, a.PICKUP_ADDITIONAL_DAY_CNT,
+               a.GUARANTEED_ARRIVAL_AVAILABLE_YN, a.BASIS_SOURCE_CD, a.BASIS_DOCUMENT_REF_VAL, a.BASIS_DESC, a.BASIS_VERIFIED_DT, a.REGISTERED_BY_ADMIN_USER_ID,
+               a.VERIFIED_BY_ADMIN_USER_ID, a.VERIFIED_AT, a.VERIFIED_ROW_VER, a.ROW_VER</sql>
+
+    <select id="lockArea" resultType="com.shop.courier.domain.RemoteArea">
+        SELECT <include refid="areaCols"/> FROM DLV_REMOTE_AREA_POSTCODE a WHERE a.REMOTE_AREA_POSTCODE_ID = #{id} AND a.DELETED_AT IS NULL FOR UPDATE
+    </select>
+
+    <select id="countAreaOverlap" resultType="int">
+        SELECT COUNT(*) FROM DLV_REMOTE_AREA_POSTCODE a
+         WHERE a.POSTAL_CODE_VAL = #{postalCodeVal} AND COALESCE(a.LEGAL_DONG_CD, '') = COALESCE(#{legalDongCd}, '') AND a.DELETED_AT IS NULL
+           <if test="remoteAreaPostcodeId != null">AND a.REMOTE_AREA_POSTCODE_ID != #{remoteAreaPostcodeId}</if>
+           AND a.APPLY_START_DT &lt;= COALESCE(#{applyEndDt}, '9999-12-31') AND COALESCE(a.APPLY_END_DT, '9999-12-31') &gt;= #{applyStartDt}
+    </select>
+
+    <insert id="insertArea" useGeneratedKeys="true" keyProperty="remoteAreaPostcodeId">
+        INSERT INTO DLV_REMOTE_AREA_POSTCODE (POSTAL_CODE_VAL, LEGAL_DONG_CD, REMOTE_AREA_CD, REGION_NM, APPLY_START_DT, APPLY_END_DT, DELIVERY_AVAILABLE_YN, PICKUP_AVAILABLE_YN,
+            UNAVAILABLE_REASON_CD, DELIVERY_ADDITIONAL_DAY_CNT, PICKUP_ADDITIONAL_DAY_CNT, GUARANTEED_ARRIVAL_AVAILABLE_YN, BASIS_SOURCE_CD,
+            BASIS_DOCUMENT_REF_VAL, BASIS_DESC, BASIS_VERIFIED_DT, REGISTERED_BY_ADMIN_USER_ID, VERIFIED_BY_ADMIN_USER_ID, VERIFIED_AT, VERIFIED_ROW_VER, ROW_VER,
+            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{postalCodeVal}, #{legalDongCd}, #{remoteAreaCd}, #{regionNm}, #{applyStartDt}, #{applyEndDt}, #{deliveryAvailableYn}, #{pickupAvailableYn},
+            #{unavailableReasonCd}, #{deliveryAdditionalDayCnt}, #{pickupAdditionalDayCnt}, #{guaranteedArrivalAvailableYn}, #{basisSourceCd},
+            #{basisDocumentRefVal}, #{basisDesc}, #{basisVerifiedDt}, #{registeredByAdminUserId}, #{verifiedByAdminUserId}, #{verifiedAt}, #{verifiedRowVer},
+            #{rowVer}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateArea">
+        UPDATE DLV_REMOTE_AREA_POSTCODE
+           SET REMOTE_AREA_CD = #{remoteAreaCd}, REGION_NM = #{regionNm}, APPLY_START_DT = #{applyStartDt}, APPLY_END_DT = #{applyEndDt},
+               DELIVERY_AVAILABLE_YN = #{deliveryAvailableYn}, PICKUP_AVAILABLE_YN = #{pickupAvailableYn}, UNAVAILABLE_REASON_CD = #{unavailableReasonCd},
+               DELIVERY_ADDITIONAL_DAY_CNT = #{deliveryAdditionalDayCnt}, PICKUP_ADDITIONAL_DAY_CNT = #{pickupAdditionalDayCnt},
+               GUARANTEED_ARRIVAL_AVAILABLE_YN = #{guaranteedArrivalAvailableYn}, BASIS_SOURCE_CD = #{basisSourceCd}, BASIS_DOCUMENT_REF_VAL = #{basisDocumentRefVal},
+               BASIS_DESC = #{basisDesc}, BASIS_VERIFIED_DT = #{basisVerifiedDt}, REGISTERED_BY_ADMIN_USER_ID = #{registeredByAdminUserId},
+               VERIFIED_BY_ADMIN_USER_ID = #{verifiedByAdminUserId}, VERIFIED_AT = #{verifiedAt}, VERIFIED_ROW_VER = #{verifiedRowVer}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE REMOTE_AREA_POSTCODE_ID = #{remoteAreaPostcodeId} AND ROW_VER = #{rowVer} AND DELETED_AT IS NULL
+    </update>
+
+    <update id="deleteArea">
+        UPDATE DLV_REMOTE_AREA_POSTCODE SET DELETED_BY_TYPE_CD = #{updatedByTypeCd}, DELETED_BY = #{updatedBy}, DELETED_AT = #{updatedAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy},
+               UPDATED_AT = #{updatedAt}, VERIFIED_BY_ADMIN_USER_ID = NULL, VERIFIED_AT = NULL, VERIFIED_ROW_VER = NULL, ROW_VER = ROW_VER + 1
+         WHERE REMOTE_AREA_POSTCODE_ID = #{remoteAreaPostcodeId} AND ROW_VER = #{rowVer} AND DELETED_AT IS NULL
+    </update>
+
+    <select id="countAreaReferences" resultType="int">
+        SELECT (SELECT COUNT(*) FROM DLV_SHIPMENT WHERE REMOTE_AREA_POSTCODE_ID = #{id}) + (SELECT COUNT(*) FROM DLV_PICKUP WHERE REMOTE_AREA_POSTCODE_ID = #{id})
+    </select>
+
+    <sql id="areaWhere">
+        <where>
+            a.DELETED_AT IS NULL
+            <if test="postalCode != null">AND a.POSTAL_CODE_VAL = #{postalCode}</if>
+            <if test="area != null">AND a.REMOTE_AREA_CD = #{area}</if>
+            <if test="source != null">AND a.BASIS_SOURCE_CD = #{source}</if>
+            <if test="dt != null">AND a.APPLY_START_DT &lt;= #{dt} AND (a.APPLY_END_DT IS NULL OR a.APPLY_END_DT &gt;= #{dt})</if>
+            <if test="unverifiedOnly">AND a.VERIFIED_AT IS NULL</if>
+        </where>
+    </sql>
+
+    <select id="listAreas" resultType="com.shop.courier.domain.RemoteArea">
+        SELECT <include refid="areaCols"/> FROM DLV_REMOTE_AREA_POSTCODE a <include refid="areaWhere"/>
+         ORDER BY a.POSTAL_CODE_VAL, a.LEGAL_DONG_CD IS NOT NULL, a.LEGAL_DONG_CD, a.APPLY_START_DT DESC, a.REMOTE_AREA_POSTCODE_ID LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countAreas" resultType="long">SELECT COUNT(*) FROM DLV_REMOTE_AREA_POSTCODE a <include refid="areaWhere"/></select>
+</mapper>

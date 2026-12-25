@@ -157,7 +157,7 @@ public class FakePgClient implements PgClient {
         PgPayment.Card card = new PgPayment.Card(r.amount(), "4V", "4V", "43301234****123*", 0, false, null,
                 "00012345", false, "신용", "개인", "APP_CARD");
         return new PgPayment("DONE", r.paymentKey(), "txrd_" + r.paymentKey(), "카드", at, r.amount(), r.amount(), null, true,
-                card, null, "https://fake-pg.local/receipt/" + r.paymentKey());
+                card, null, "https://fake-pg.local/receipt/" + r.paymentKey(), r.orderId());
     }
 
     /** 카카오페이 머니 cash + 카드 나머지 승인 */
@@ -165,6 +165,6 @@ public class FakePgClient implements PgClient {
         PgPayment.Card card = cash >= r.amount() ? null : new PgPayment.Card(r.amount() - cash, "61", "61", "53651234****456*", 0,
                 false, null, "00067890", false, "신용", "개인", "EASY_PAY");
         return new PgPayment("DONE", r.paymentKey(), "txrd_" + r.paymentKey(), "간편결제", at, r.amount(), r.amount(), null, true,
-                card, new PgPayment.EasyPay("카카오페이", cash, 0), "https://fake-pg.local/receipt/" + r.paymentKey());
+                card, new PgPayment.EasyPay("카카오페이", cash, 0), "https://fake-pg.local/receipt/" + r.paymentKey(), r.orderId());
     }
 }

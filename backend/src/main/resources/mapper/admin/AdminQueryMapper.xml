@@ -262,6 +262,14 @@
             <if test="f.cutoffPaidFrom != null">
                AND r.SHIPMENT_REQUEST_REASON_CD = 'ORDER' AND r.WAREHOUSE_RELEASED_AT IS NULL
                AND o.PAYMENT_COMPLETED_AT &gt;= #{f.cutoffPaidFrom} AND o.PAYMENT_COMPLETED_AT &lt; #{f.cutoffPaidTo}</if>
+            <!-- 확정한 관리자 칸의 인덱스로 미수령을 확정한 줄만 읽는다 -->
+            <if test="f.missingOpen">
+               AND r.SHIPMENT_REQUEST_ID IN (SELECT mi.SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_WAYBILL_ITEM mw
+                             JOIN DLV_SHIPMENT_WAYBILL mb ON mb.SHIPMENT_WAYBILL_ID = mw.SHIPMENT_WAYBILL_ID AND mb.SHIPMENT_WAYBILL_STATUS_CD = 'DELIVERED'
+                             JOIN DLV_SHIPMENT_REQUEST_ITEM mi ON mi.SHIPMENT_REQUEST_ITEM_ID = mw.SHIPMENT_REQUEST_ITEM_ID
+                             JOIN ORD_ORDER_ITEM_DETAIL md ON md.ORDER_ITEM_ID = mi.ORDER_ITEM_ID AND md.ORDER_ITEM_STATUS_CD IN ('SHIPPED', 'PURCHASE_CONFIRMED')
+                            WHERE mw.SHORTAGE_DAMAGE_CONFIRMED_BY_ADMIN_USER_ID &gt; 0
+                              AND mw.CONFIRMED_SHORTAGE_QTY &gt; mw.SHORTAGE_RESHIPMENT_REQUEST_QTY + mw.CANCELED_INSTEAD_OF_RESHIPMENT_QTY)</if>
             <if test="f.shortageOnly">
                AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND si.OUT_OF_STOCK_QTY &gt; 0)</if>
             <if test="f.cancelRequestedBefore != null or f.awaitingBefore != null">
@@ -332,6 +340,10 @@
     </select>
 
     <!-- 회원 ID: 주문 출고는 주문의 회원, 비주문 출고는 받는 회원 (요청 행의 MEMBER_ID는 비주문 전용, DC-42 A). 접속 기록의 정보주체로 쓴다 -->
+    <select id="countSendRequests" resultType="int">
+        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND SEND_ATTEMPT_SN = 1
+    </select>
+
     <select id="findShipmentRequest" resultType="java.util.LinkedHashMap">
         SELECT r.SHIPMENT_REQUEST_ID, r.SHIPMENT_REQUEST_REASON_CD, r.SHIPMENT_REQUEST_KEY_VAL, r.ORDER_ID, o.ORDER_NO, r.SOURCE_SHIPMENT_WAYBILL_ID, r.NON_ORDER_TYPE_CD,
                r.NON_ORDER_REASON_CN, r.NON_ORDER_RECIPIENT_JSON_ENC, COALESCE(o.MEMBER_ID, r.MEMBER_ID) AS MEMBER_ID, m.MEMBER_NO, r.SHIPMENT_REQUEST_STATUS_CD, r.REQUESTED_AT, r.STATUS_CHANGED_AT, r.WAREHOUSE_RELEASED_AT,
@@ -386,7 +398,7 @@
 
     <select id="findRequestWaybillItems" resultType="java.util.LinkedHashMap">
         SELECT wi.SHIPMENT_WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID, wi.PACKED_QTY, wi.NET_SHIPPED_QTY, wi.NET_DELIVERED_QTY, wi.CONFIRMED_SHORTAGE_QTY,
-               wi.SHORTAGE_DAMAGE_CONFIRMED_AT, wi.SHORTAGE_CAUSE_CD, wi.SHORTAGE_RESHIPMENT_REQUEST_QTY, wi.SHIPMENT_REVERSED_QTY, wi.ROW_VER
+               wi.SHORTAGE_DAMAGE_CONFIRMED_AT, wi.SHORTAGE_CAUSE_CD, wi.SHORTAGE_RESHIPMENT_REQUEST_QTY, wi.CANCELED_INSTEAD_OF_RESHIPMENT_QTY, wi.SHIPMENT_REVERSED_QTY, wi.ROW_VER
           FROM DLV_SHIPMENT_WAYBILL_ITEM wi
           JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
          WHERE ri.SHIPMENT_REQUEST_ID = #{shipmentRequestId}

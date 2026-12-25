@@ -35,7 +35,7 @@ for t in ORDER:
       for c in cs:
         if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
 assert set(CODES) == set(USES) - {'PII_RETENTION_REASON_CD'}, set(CODES) ^ set(USES)
-USES['PII_RETENTION_REASON_CD'] = [(t, ('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'Personal Information Retention Reason Code', '', '', '', 'CK (값 목록)', '')) for t in ('CLM_INQUIRY', 'CLM_PRODUCT_QNA')]
+USES['PII_RETENTION_REASON_CD'] = [(t, ('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'Personal Information Retention Reason Code', '', '', '', 'CK (값 목록)', '')) for t in ('CLM_INQUIRY', 'CLM_INQUIRY_APPLICANT', 'CLM_PRODUCT_QNA')]
 PII_VALUES = ['INQUIRY_RECORD']
 # 다른 도메인 그룹 재사용(원래 번호): 판매 채널·동의 항목·보유 사유는 회원, 접수 경로는 주문 처리 기록 그룹 + EMAIL(고객센터 블록 번호, CL-47 A)
 MBR_REUSE = {c: g for c, (d, g) in REUSE.items() if d == 'MBR'}; MBR_REUSE['PII_RETENTION_REASON_CD'] = 'PII_RETENTION_REASON'
@@ -46,9 +46,9 @@ for c, g in MBR_REUSE.items():
 for c, g in ORD_REUSE.items():
     assert list(ORD[g]['codes']) == [v[0] for v in CODES[c] if (c, v[0]) not in LATE_ADD], (c, g)
 SAME = {'LAST_MESSAGE_WRITER_TYPE_CD': 'WRITER_TYPE_CD'}
-GROUP_NAME = {'INQUIRY_KIND_CD': 'INQUIRY_KIND', 'RESULT_NOTICE_CHANNEL_CD': 'INQUIRY_RESULT_NOTICE_CHANNEL', 'INQUIRY_STATUS_CD': 'INQUIRY_STATUS', 'CLOSE_REASON_CD': 'INQUIRY_CLOSE_REASON',
+GROUP_NAME = {'INQUIRY_KIND_CD': 'INQUIRY_KIND', 'RESULT_NOTIFICATION_CHANNEL_CD': 'INQUIRY_RESULT_NOTICE_CHANNEL', 'APPLICANT_TYPE_CD': 'INQUIRY_APPLICANT_TYPE', 'IDENTITY_VERIFICATION_METHOD_CD': 'INQUIRY_IDENTITY_VERIFICATION_METHOD', 'REVIEW_STATUS_CD': 'CUSTOMER_CONTENT_REVIEW_STATUS', 'INQUIRY_STATUS_CD': 'INQUIRY_STATUS', 'CLOSE_REASON_CD': 'INQUIRY_CLOSE_REASON',
               'PRIVACY_REQUEST_TYPE_CD': 'PRIVACY_REQUEST_TYPE', 'REQUESTER_TYPE_CD': 'PRIVACY_REQUESTER_TYPE', 'PRIVACY_RESULT_CD': 'PRIVACY_REQUEST_RESULT', 'RIGHTS_ACTION_CD': 'INQUIRY_RIGHTS_ACTION', 'ABUSIVE_REASON_CD': 'INQUIRY_ABUSIVE_REASON', 'WRITER_TYPE_CD': 'INQUIRY_WRITER_TYPE',
-              'FILE_FORMAT_CD': 'INQUIRY_FILE_FORMAT', 'EVIDENCE_KIND_CD': 'INQUIRY_EVIDENCE_KIND', 'SCAN_STATUS_CD': 'INQUIRY_ATTACHMENT_SCAN_STATUS', 'DOCUMENT_KIND_CD': 'POLICY_DOCUMENT_KIND'}
+              'FILE_FORMAT_CD': 'INQUIRY_FILE_FORMAT', 'SYSTEM_EVENT_CD': 'INQUIRY_SYSTEM_EVENT', 'QUESTION_TYPE_CD': 'PRODUCT_QNA_QUESTION_TYPE', 'HIDDEN_REASON_CD': 'PRODUCT_QNA_HIDDEN_REASON', 'EVIDENCE_KIND_CD': 'INQUIRY_EVIDENCE_KIND', 'SCAN_STATUS_CD': 'INQUIRY_ATTACHMENT_SCAN_STATUS', 'DOCUMENT_KIND_CD': 'POLICY_DOCUMENT_KIND'}
 PAY_REUSE = ORD_REUSE
 for c, s in SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 
@@ -79,31 +79,44 @@ PRM_FIRST_G, PRM_FIRST_C = 1741, 103501
 PRM_LAST_G, PRM_LAST_C = 1760, 103640
 g, c = PRM_FIRST_G, PRM_FIRST_C
 G0, C0 = g, c
-GID, CODEID = {}, {}
+# 2026-12-08에 매긴 번호는 그대로 둔다. 아직 열지 않은 그룹(신청인·개인정보 요구·권리침해·악성·증빙·검사)과 값(HEIC·PDF, 정책값 3개)의 번호는 비워 두고, 여는 때 같은 번호로 넣는다. 2026-12-25에 더한 그룹과 값은 그 뒤 번호를 받는다
+RESERVED = {'INQUIRY_KIND': (1741, 103501, ['GENERAL', 'RIGHTS_INFRINGEMENT', 'AFTER_SERVICE', 'PRIVACY_REQUEST']), 'INQUIRY_RESULT_NOTICE_CHANNEL': (1742, 103505, ['SMS', 'EMAIL']),
+ 'INQUIRY_STATUS': (1743, 103507, ['RECEIVED', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'ANSWERED', 'CLOSED', 'WITHDRAWN']), 'INQUIRY_CLOSE_REASON': (1744, 103513, ['ANSWER_PERIOD_PASSED', 'NO_CUSTOMER_RESPONSE', 'AGENT_CLOSED', 'DUPLICATE_SPAM']),
+ 'PRIVACY_REQUEST_TYPE': (1745, 103517, ['VIEW', 'CORRECTION', 'DELETION', 'PROCESSING_SUSPENSION', 'CONSENT_WITHDRAWAL']), 'INQUIRY_RIGHTS_ACTION': (1746, 103522, ['DELETED', 'TEMP_MEASURE', 'NO_ACTION']),
+ 'INQUIRY_ABUSIVE_REASON': (1747, 103525, ['VERBAL_ABUSE', 'REPEATED', 'FALSE_REPORT', 'SPAM']), 'INQUIRY_WRITER_TYPE': (1748, 103529, ['CUSTOMER', 'AGENT', 'SYSTEM']), 'INQUIRY_FILE_FORMAT': (1749, 103532, ['JPG', 'PNG', 'HEIC', 'PDF']),
+ 'INQUIRY_EVIDENCE_KIND': (1750, 103536, ['POWER_OF_ATTORNEY', 'FAMILY_RELATION_CERT', 'ID_CARD_COPY', 'OTHER']), 'INQUIRY_ATTACHMENT_SCAN_STATUS': (1751, 103540, ['PENDING', 'PASSED', 'BLOCKED']),
+ 'POLICY_DOCUMENT_KIND': (1752, 103543, ['TERMS_OF_SERVICE', 'PRIVACY_POLICY', 'PRIVACY_NOTICE', 'CONSENT_NOTICE', 'LEGAL_GUARDIAN_NOTICE']),
+ 'INQUIRY_TYPE': (1753, 103548, ['DELIVERY', 'DELIVERY_STATUS', 'DELIVERY_ADDRESS_CHANGE', 'DELIVERY_SHORTAGE_DAMAGE', 'ORDER_PAYMENT', 'ORDER_CHANGE', 'PAYMENT_REFUND', 'CLAIM', 'RETURN', 'EXCHANGE', 'PRODUCT', 'PRODUCT_INFO', 'AFTER_SERVICE', 'MEMBER', 'ACCOUNT', 'BENEFIT',
+                                 'PRIVACY_RIGHTS', 'PRIVACY_REQUEST', 'RIGHTS_INFRINGEMENT', 'ETC', 'OTHER_INQUIRY']),
+ 'INQUIRY_POLICY': (1754, 103570, ['INQUIRY_REOPEN_PERIOD', 'INQUIRY_NO_RESPONSE_CLOSE_PERIOD', 'INQUIRY_SATISFACTION_PERIOD', 'INQUIRY_DEADLINE_ALERT_HOURS', 'INQUIRY_ATTACHMENT_MAX_CNT', 'INQUIRY_ATTACHMENT_MAX_SIZE', 'INQUIRY_SENSITIVE_EVIDENCE_RETENTION', 'PRIVACY_REQUEST_LEGAL_DAYS']),
+ 'PRIVACY_REQUESTER_TYPE': (1755, 103579, ['SELF', 'LEGAL_REPRESENTATIVE', 'DELEGATE']), 'PRIVACY_REQUEST_RESULT': (1756, 103582, ['ACCEPTED', 'PARTIALLY_LIMITED', 'DEFERRED', 'REFUSED'])}
+GID, CODEID = {k: v[0] for k, v in RESERVED.items()}, {(k, x): v[1] + i for k, v in RESERVED.items() for i, x in enumerate(v[2])}
+CODEID[('PRIVACY_REQUEST_TYPE', 'TRANSMISSION')] = 103578
+ADDID = {('REQUEST_CHANNEL_CD', 'EMAIL'): 103569}  # ord/cmm.py OTHER_BLOCK_VALS의 EMAIL 번호와 맞춤 (주문 OC-356 A)
+assert len(set(CODEID.values()) | set(ADDID.values())) == len(CODEID) + 1
+PGID = GID['INQUIRY_POLICY']; g, c = max(GID.values()) + 1, max(CODEID.values()) + 1
+# 3차 새 블록 (2번이 나눔: 9번 몫 그룹 2161~2220, 값 106001~106400 가운데 고객센터가 2161~2165, 106001~106020을 쓴다). V96이 쓴 번호를 지키려고 따로 받는다
+_g3, _c3 = 2161, 106001
+# CL-229 A, CL-231 A: 뒤에 더한 확인 방법 2개와 정책값 3개는 9번의 다음 빈 번호에서
+_E3 = {('IDENTITY_VERIFICATION_METHOD', 'RECORD_MATCH'): 106081, ('IDENTITY_VERIFICATION_METHOD', 'DELIVERY_ADDRESS_MAIL'): 106082, ('INQUIRY_POLICY', 'PRIVACY_OBJECTION_WAIT_DAYS'): 106083, ('INQUIRY_POLICY', 'PRIVACY_RESULT_VIEW_DAYS'): 106084, ('INQUIRY_POLICY', 'GUEST_PRIVACY_ALTERNATIVE_YN'): 106085, ('INQUIRY_POLICY', 'INQUIRY_PDF_ENABLED_YN'): 106108, ('INQUIRY_POLICY', 'INQUIRY_PDF_MAX_PAGE_CNT'): 106109}
 for x in G:
-    if x[1] in LATE_COLS: continue
-    GID[x[0]] = g; g += 1
+    if x[1] not in ('APPLICANT_TYPE_CD', 'IDENTITY_VERIFICATION_METHOD_CD', 'REVIEW_STATUS_CD'): continue
+    GID[x[0]] = _g3; _g3 += 1
     for v in x[7]:
-        if (x[1], v[0]) in LATE_VALS: continue
-        CODEID[(x[0], v[0])] = c; c += 1
-ADDID = {}
-for col, v in LATE_ADD:  # 주문 그룹에 더하는 값 (CL-47 A)
-    ADDID[(col, v)] = c; c += 1
-assert ADDID.get(('REQUEST_CHANNEL_CD', 'EMAIL')) == 103569, 'ord/cmm.py OTHER_BLOCK_VALS의 EMAIL 번호와 맞춤 (주문 OC-356 A)'
-PGID = g; g += 1
+        if v[0] in ('RECORD_MATCH', 'DELIVERY_ADDRESS_MAIL'): continue
+        CODEID[(x[0], v[0])] = _c3; _c3 += 1
+for x in G:   # 상담 평가 (CL-224 A). 앞의 번호를 지키려고 따로 돈다
+    if x[1] != 'ABUSE_REASON_CD': continue
+    GID[x[0]] = _g3; _g3 += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = _c3; _c3 += 1
+assert _g3 - 1 <= 2165 and _c3 - 1 <= 106020, '고객센터 3차 블록을 넘음'
+CODEID.update({(next(x[0] for x in G if x[1] == 'IDENTITY_VERIFICATION_METHOD_CD') if k[0] == 'IDENTITY_VERIFICATION_METHOD' else k[0], k[1]): v for k, v in _E3.items()})
+for x in G:
+    if x[0] not in GID: GID[x[0]] = g; g += 1
+    for v in x[7]:
+        if (x[0], v[0]) not in CODEID: CODEID[(x[0], v[0])] = c; c += 1
 for r in POLICY:
-    CODEID[('INQUIRY_POLICY', r[0])] = c; c += 1
-assert c - 1 <= PRM_LAST_C, f'고객센터 코드 값이 블록 값 자리({PRM_LAST_C})를 넘음'
-assert g - 1 <= PRM_LAST_G, f'고객센터 그룹 블록({PRM_FIRST_G}~{PRM_LAST_G})을 넘음'
-LATE_FIRST_C = c  # 늦은 값·그룹 (법률 검토 CL-86~CL-91, 설계 커밋 뒤 더해 정책 값 뒤 번호)
-for col, v in LATE_VALS:
-    gname = next(x[0] for x in G if x[1] == col)
-    CODEID[(gname, v)] = c; c += 1
-for x in G:
-    if x[1] not in LATE_COLS: continue
-    GID[x[0]] = g; g += 1
-    for v in x[7]:
-        CODEID[(x[0], v[0])] = c; c += 1
+    if ('INQUIRY_POLICY', r[0]) not in CODEID: CODEID[('INQUIRY_POLICY', r[0])] = c; c += 1
 assert c - 1 <= PRM_LAST_C and g - 1 <= PRM_LAST_G, '고객센터 블록을 넘음'
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= PRM_LAST_G)

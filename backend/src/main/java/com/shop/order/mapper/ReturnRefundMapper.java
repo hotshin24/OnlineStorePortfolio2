@@ -1,0 +1,29 @@
+package com.shop.order.mapper;
+
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+/** 반품 환불의 나눔을 다시 계산할 원본 (구현 IM-981) */
+@Mapper
+public interface ReturnRefundMapper {
+
+    /** 주문의 배송비 근거와 반품이 있는 주문 상품 */
+    List<Map<String, Object>> findItems(@Param("orderId") long orderId);
+
+    /** 그 주문 상품의 반품 원장: 순번, 수량, 확인한 때 */
+    List<Map<String, Object>> findReturns(@Param("orderItemId") long orderItemId);
+
+    /** 그 주문 상품에 걸린 환불 요청: 키, 금액, 요청한 때 */
+    List<Map<String, Object>> findRefunds(@Param("orderItemId") long orderItemId);
+
+    /** since부터 반품 확인을 한 주문. 확인 중 다시 읽지 않게 번호 순 */
+    List<Long> findOrdersReturnedSince(@Param("since") LocalDate since);
+
+    long findReturnFee(@org.apache.ibatis.annotations.Param("refundKey") String refundKey);
+
+    Long findPointShortage(@org.apache.ibatis.annotations.Param("refundKey") String refundKey);
+}

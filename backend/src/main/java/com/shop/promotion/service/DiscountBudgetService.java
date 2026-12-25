@@ -106,6 +106,42 @@ public class DiscountBudgetService {
         return true;
     }
 
+    /** 이벤트 적립을 주기 전에 묻는다. 규칙 행을 잠그므로 참이면 이어지는 accrue까지 예산이 줄지 않는다. 예산이 없는 정책은 늘 참 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean canAccrue(long policyId, long amt) {
+        Budget b = mapper.lockBudget(policyId);
+        return b.budgetAmt == null || b.reservedAmt + b.usedAmt + amt <= b.budgetAmt;
+    }
+
+    /** 적립금 원장에 넣은 이벤트 적립을 예산에 적는다 (PM-408 A). accrualKey는 적립금 원장의 키 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void accrue(long policyId, String accrualKey, long amt, long pointLedgerId, LocalDateTime now) {
+        if (amt < 1) throw new IllegalArgumentException("적립 금액: " + amt);
+        Budget b = mapper.lockBudget(policyId);
+        if (b.budgetAmt == null || already(b, "ACCRUE:" + accrualKey, "ACCRUED", amt, null)) return;
+        if (b.reservedAmt + b.usedAmt + amt > b.budgetAmt) throw new IllegalStateException("예산을 넘는 적립: 정책 " + policyId);   // canAccrue를 먼저 부르지 않았다
+        BudgetLedger r = row(b, "ACCRUED", "ACCRUE:" + accrualKey, null, amt, 0, amt, null, now);
+        r.pointLedgerId = pointLedgerId;
+        apply(b, r, now);
+    }
+
+    /** 거둔 만큼 돌려놓는다. 까닭마다 한 번이고, 그 적립에 쓴 금액을 넘기지 않는다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reverseAccrual(long policyId, String accrualKey, String cause, long amt, long pointLedgerId, LocalDateTime now) {
+        if (amt < 1) throw new IllegalArgumentException("되돌릴 금액: " + amt);
+        Budget b = mapper.lockBudget(policyId);
+        BudgetLedger src = b.budgetAmt == null ? null : mapper.findBudgetLedgerByKey(policyId, "ACCRUE:" + accrualKey);
+        if (src == null) return;
+        String key = "ACCRUE_REVERSE:" + accrualKey + ":" + cause;
+        if (already(b, key, "ACCRUAL_REVERSED", amt, src.discountPolicyBudgetLedgerId)) return;
+        if (mapper.sumAccrualReversed(src.discountPolicyBudgetLedgerId) + amt > src.usedDeltaAmt)
+            throw new BusinessException(ErrorCode.BUDGET_EVENT_CONFLICT, "되돌릴 금액이 이 적립이 쓴 예산보다 큽니다.");
+        BudgetLedger r = row(b, "ACCRUAL_REVERSED", key, null, amt, 0, -amt, null, now);
+        r.sourceBudgetLedgerId = src.discountPolicyBudgetLedgerId;
+        r.pointLedgerId = pointLedgerId;
+        apply(b, r, now);
+    }
+
     /** 재고보다 먼저 규칙 행을 잠가야 하는 취소·반품이 미리 부른다. 이 주문이 예산을 쓴 정책을 ID 순으로 잠근다 */
     @Transactional(propagation = Propagation.MANDATORY)
     public void lockForOrder(long orderId) {
@@ -122,7 +158,7 @@ public class DiscountBudgetService {
         return true;
     }
 
-    private static BudgetLedger row(Budget b, String type, String key, String reasonCd, long requested, long reservedDelta, long usedDelta, long orderId, LocalDateTime now) {
+    private static BudgetLedger row(Budget b, String type, String key, String reasonCd, long requested, long reservedDelta, long usedDelta, Long orderId, LocalDateTime now) {
         BudgetLedger r = new BudgetLedger();
         r.discountPolicyId = b.discountPolicyId;
         r.budgetEventTypeCd = type;
@@ -144,6 +180,21 @@ public class DiscountBudgetService {
         mapper.insertBudgetLedger(r);
         b.reservedAmt = r.reservedAfterAmt;
         b.usedAmt = r.usedAfterAmt;
+        save(b, now);
+    }
+
+    /** 시작 뒤 예산 금액 바꾸기. 이미 예약하거나 쓴 금액보다 작게는 못 한다. 늘려서 다시 쓸 수 있게 되면 소진이 풀린다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void resize(long policyId, long amt, LocalDateTime now) {
+        Budget b = mapper.lockBudget(policyId);
+        if (b.budgetAmt == amt) return;
+        if (amt < b.reservedAmt + b.usedAmt) throw new BusinessException(ErrorCode.DISCOUNT_POLICY_INVALID, "이미 예약하거나 쓴 금액보다 예산을 줄일 수 없습니다.");
+        mapper.updateBudgetAmt(policyId, amt);
+        b.budgetAmt = amt;
+        save(b, now);
+    }
+
+    private void save(Budget b, LocalDateTime now) {
         boolean exhausted = b.budgetAmt - b.usedAmt < (b.exhaustionBaseAmt == null ? 1 : b.exhaustionBaseAmt);
         if (exhausted != (b.exhaustedAt != null)) {
             b.exhaustedAt = exhausted ? now : null;

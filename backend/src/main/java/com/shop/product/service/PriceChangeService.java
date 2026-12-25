@@ -278,7 +278,8 @@ public class PriceChangeService {
                         if (!"SHORTEN".equals(p.type()) && back == null)
                             throw invalid("스타일 " + s + " 특가 " + p.target().priceHistId + "를 끝낸 뒤 돌아갈 판매가가 없습니다 (특가 시작 전 판매가 없음).");
                         amt = back != null ? back.salePriceAmt : p.oldRestore().salePriceAmt;
-                        prev = back != null ? back.priceHistId : p.oldRestore().previousPriceHistId;
+                        // 반영된 적 없는 복귀 행의 금액을 쓸 때는 그 행이 기준으로 삼은 행을 기준으로 적는다
+                        prev = back == null ? p.oldRestore().previousPriceHistId : back.appliedAt == null && back.previousPriceHistId != null ? back.previousPriceHistId : back.priceHistId;
                         if (amt.compareTo(before.listAmt(p.after())) > 0)
                             throw invalid("돌아갈 판매가 " + amt + "원이 " + p.after() + " 정가보다 높습니다 (PC-5 A): 가격 이력 " + p.target().priceHistId);
                     }
@@ -878,13 +879,31 @@ public class PriceChangeService {
 
     /**
      * 스타일 전체 특가 시작 직전에 적용되던 스타일 판매가 (처음 종료 정하기의 복귀 금액, 구현 IM-325 A).
-     * 반영된 특가는 직전 행을 끝냈으므로(ENDED_AT) 끝난 행도 포함하고, 철회된 행과 컬러 행은 뺀다 (반영 해석)
+     * 반영된 특가는 직전 행을 끝냈으므로(ENDED_AT) 끝난 행도 포함하고, 철회된 행과 컬러 행은 뺀다 (반영 해석).
+     * 직전 행이 기간 특가면 그 특가의 복귀 행을 돌려준다. 새 가격이 특가를 끝내며 대체로 철회한 복귀 행도 본다 (STB-80):
+     * 특가 가격으로 돌아가면 끝난 특가가 종료 없이 다시 살아난다
      */
     private static PriceRow previousStyleSale(List<PriceRow> rows, PriceRow target) {
         LocalDateTime start = PriceTimeline.eff(target);
         return rows.stream().filter(x -> x.isSale() && x.styleColorId == null && x.revokedAt == null && x.priceHistId.longValue() != target.priceHistId
                         && PriceTimeline.eff(x).isBefore(start))
-                .max(Comparator.comparing(PriceTimeline::eff).thenComparing(x -> x.priceHistId)).orElse(null);
+                .max(Comparator.comparing(PriceTimeline::eff).thenComparing(x -> x.priceHistId))
+                .map(x -> afterSpecial(rows, x)).orElse(null);
+    }
+
+    /** 기간 특가 x가 끝나면 돌아갈 행. 특가 안에 특가가 있었으면 바깥 특가의 복귀 행까지 거슬러 간다 */
+    private static PriceRow afterSpecial(List<PriceRow> rows, PriceRow x) {
+        PriceRow at = x;
+        for (int i = 0; i < rows.size() && at.applyEndAt != null; i++) {
+            PriceRow special = at;
+            PriceRow back = rows.stream().filter(b -> special.applyEndAt.equals(b.applyStartAt) && PriceTimeline.saleOf(rows, b) == special)
+                    .max(Comparator.comparing(b -> b.priceHistId)).orElse(null);
+            if (back == null) return at;
+            PriceRow base = rows.stream().filter(b -> b.priceHistId.equals(back.previousPriceHistId) && b.applyEndAt != null).findFirst().orElse(null);
+            if (base == null) return back;
+            at = base;
+        }
+        return at;
     }
 
     /** 정가 행 철회로 판매가가 남은 정가보다 높아지면 거부 (PC-287 A). 함께 철회하는 판매가 행은 빠진다 */

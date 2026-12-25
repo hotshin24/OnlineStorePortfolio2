@@ -17,8 +17,9 @@ permissions:
 
 # 같은 브랜치에서 같은 시험을 다시 부르면 앞의 것은 멈춘다. 계정의 동시 실행 한도(20개)를 화면 시험과 나눠 쓴다
 concurrency:
-  group: db-test-${{ inputs.ref }}-${{ inputs.tests }}
-  cancel-in-progress: true
+  # 시험 이름을 모두 이으면 너무 길어 시작이 거절된다(51684360121). 같은 시험을 다시 부르면 앞의 것은 부른 세션이 gh run cancel로 멈춘다
+  group: db-test-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   plan:

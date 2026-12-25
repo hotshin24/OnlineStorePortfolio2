@@ -58,6 +58,15 @@
          WHERE PRICE_HIST_ID = #{id} AND APPLIED_AT IS NULL AND REVOKED_AT IS NULL
     </update>
 
+    <!-- 새 판매가가 끝낸 특가의 복귀 행을 대체로 철회. 이 사유는 관리자가 필수라 새 가격을 요청한 관리자를 적는다 (STB-80, 결정 대기 36번 A) -->
+    <update id="supersedeRestore">
+        UPDATE PRD_PRICE_HIST
+           SET REVOKED_AT = #{now}, PRICE_REVOCATION_REASON_CD = 'SUPERSEDED', SUPERSEDED_BY_PRICE_HIST_ID = #{by},
+               REVOKED_BY_ADMIN_USER_ID = (SELECT r.REQUESTED_BY_ADMIN_USER_ID FROM PRD_PRICE_CHANGE_REQUEST r WHERE r.PRICE_CHANGE_REQUEST_ID = #{byRequestId}),
+               <include refid="setUpdated"/>
+         WHERE PRICE_HIST_ID = #{id} AND APPLIED_AT IS NULL AND REVOKED_AT IS NULL
+    </update>
+
     <update id="markApplied">
         UPDATE PRD_PRICE_HIST SET APPLIED_AT = #{now}, <include refid="setUpdated"/>
          WHERE PRICE_HIST_ID = #{id} AND APPLIED_AT IS NULL AND REVOKED_AT IS NULL

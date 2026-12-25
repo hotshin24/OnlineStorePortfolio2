@@ -6,6 +6,8 @@ spring:
 shop:
   settlement:
     temporary-policy-enabled: true   # 회계 검토 전 기준으로 전기 자료를 만들어도 되는 곳 (WC-473 A)
+  pickup:
+    create-enabled: true
   environment: test   # 가짜 외부 업체를 쓰는 환경 (STB-48)
   crypto:
     encryption-keys:

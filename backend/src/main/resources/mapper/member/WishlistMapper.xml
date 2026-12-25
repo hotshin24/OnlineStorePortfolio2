@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 찜 (회원 C-402 A, 구현 IM-1503) -->
+<mapper namespace="com.shop.member.wishlist.WishlistMapper">
+
+    <sql id="cols">WISHLIST_ITEM_ID, MEMBER_ID, STYLE_COLOR_ID, WISHLISTED_AT, WISHLIST_SOURCE_CD, WISHLIST_CHANNEL_CD, SOURCE_EXHIBITION_ID,
+        PREFERRED_SKU_ID, WISHLISTED_SALE_PRICE_AMT, WISHLISTED_PRICE_HIST_ID</sql>
+
+    <select id="find" resultType="com.shop.member.wishlist.WishlistMapper$Row">
+        SELECT <include refid="cols"/> FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{memberId} AND STYLE_COLOR_ID = #{styleColorId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="wishlistItemId" keyColumn="WISHLIST_ITEM_ID">
+        INSERT INTO MBR_WISHLIST_ITEM (MEMBER_ID, STYLE_COLOR_ID, WISHLISTED_AT, WISHLIST_SOURCE_CD, WISHLIST_CHANNEL_CD, SOURCE_EXHIBITION_ID,
+                                       PREFERRED_SKU_ID, WISHLISTED_SALE_PRICE_AMT, WISHLISTED_PRICE_HIST_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{styleColorId}, #{wishlistedAt}, #{wishlistSourceCd}, #{wishlistChannelCd}, #{sourceExhibitionId},
+                #{preferredSkuId}, #{wishlistedSalePriceAmt}, #{wishlistedPriceHistId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <delete id="delete">DELETE FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{memberId} AND STYLE_COLOR_ID = #{styleColorId}</delete>
+
+    <select id="page" resultType="com.shop.member.wishlist.WishlistMapper$Row">
+        SELECT <include refid="cols"/> FROM MBR_WISHLIST_ITEM
+         WHERE MEMBER_ID = #{memberId}
+         <if test="at != null">AND (WISHLISTED_AT &lt; #{at} OR (WISHLISTED_AT = #{at} AND WISHLIST_ITEM_ID &lt; #{id}))</if>
+         ORDER BY WISHLISTED_AT DESC, WISHLIST_ITEM_ID DESC LIMIT #{limit}
+    </select>
+
+    <select id="dropped" resultType="com.shop.member.wishlist.WishlistMapper$Row">
+        SELECT <include refid="cols"/> FROM MBR_WISHLIST_ITEM w
+         WHERE MEMBER_ID = #{memberId}
+           AND WISHLISTED_SALE_PRICE_AMT &gt; (SELECT c.CURRENT_SALE_PRICE_AMT FROM PRD_STYLE_COLOR c WHERE c.STYLE_COLOR_ID = w.STYLE_COLOR_ID)
+         ORDER BY WISHLISTED_AT DESC, WISHLIST_ITEM_ID DESC
+    </select>
+
+    <select id="count" resultType="int">SELECT COUNT(*) FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{memberId}</select>
+
+    <select id="keys" resultType="long">SELECT STYLE_COLOR_ID FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{memberId} ORDER BY STYLE_COLOR_ID</select>
+
+    <select id="findLiveExhibitionId" resultType="long">
+        SELECT EXHIBITION_ID FROM PRM_EXHIBITION
+         WHERE EXHIBITION_NO = #{exhibitionNo} AND DELETED_AT IS NULL AND DISPLAY_STATUS_CD = 'PUBLISHED'
+           AND DISPLAY_START_AT &lt;= #{now} AND (DISPLAY_END_AT IS NULL OR DISPLAY_END_AT &gt; #{now})
+    </select>
+</mapper>

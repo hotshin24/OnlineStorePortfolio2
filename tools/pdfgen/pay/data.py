@@ -501,7 +501,7 @@ table(t='PAY_POINT_LEDGER', ko='적립금 원장 (적립 행 = 적립 건)', en=
       'IX 삭제 대상 (함수 인덱스: 남은 금액 0인 적립 행만 `UPDATED_AT`, 12-4 A)',
       'IX `IX_PAY_POINT_LEDGER_DEDUCTION_ACCRUAL` 멀티밸류 (`POINT_DEDUCTION_JSON`의 `accrualLedgerId`): 이 적립 건을 차감한 행 찾기 (반품 복원, 건별 대사, 삭제 대상, PYC-94 C, MySQL 다중값 인덱스 `((CAST(POINT_DEDUCTION_JSON->\'$[*].accrualLedgerId\' AS UNSIGNED ARRAY)))`) [제안]'],
  check=['적립 행(`ACCRUAL`, `RESTORE_REISSUE`, `MOVE_IN`)만 `REMAINING_AMT`, `EXPIRES_DT`, `POINT_KIND_CD` NOT NULL. 나머지는 NULL',
-        '`POINT_ACCRUAL_REASON_CD` = `CLAIM_COMPENSATION`이면 `CLAIM_ID` NOT NULL (사유가 NULL이면 통과, PYC-199 A)',
+        '`POINT_ACCRUAL_REASON_CD` IN (`CLAIM_COMPENSATION`, `DAMAGE_COMPENSATION`)이면 `CLAIM_ID` NOT NULL (사유가 NULL이면 통과, PYC-199 A)',
         '`POINT_ACCRUAL_REASON_CD` = `EVENT`이면 `PROMOTION_ID` NOT NULL, 다른 사유이면 `PROMOTION_ID` NULL (사유가 NULL인 차감 행은 `PROMOTION_ID` NULL만 통과, PYC-203 A)',
         '유형별 부호: 적립·복원·이동 받음 > 0, 사용·소멸·적립 취소·회수·이동 보냄 < 0. 조정은 0이 아님',
         '`POINT_DEDUCTION_JSON` NOT NULL ⇔ 유형이 `USE`, `EXPIRATION`, `ACCRUAL_CLAWBACK`, `MOVE_OUT` (PYC-94 C. 회수·이동 보냄과 음수 조정의 포함 여부는 [제안])'])
@@ -570,7 +570,7 @@ table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Depo
   ('COMPLETED_AT','출금 완료 일시','Withdrawal Completed At',TS,'Y','','',''),
   ('FAILED_AT','출금 최종 실패 일시','Withdrawal Final Failure At',TS,'Y','','','최종 실패로 끝날 때만 (PYC-95 A).'),
   ('FAILURE_REASON_CN','출금 실패 사유','Withdrawal Failure Reason','VARCHAR(167)','Y','','','마지막 실패 사유. 일시 오류로 재시도할 때도 덮어쓴다 [제안].'),
-  ('RETRY_CNT','이체 재시도 횟수','Transfer Retry Count','INT','N','0','CK (>= 0)','일시 오류로 다시 보낸 횟수. 차감을 유지한 채 센다. 정책값 `PAYMENT_POLICY.WITHDRAWAL_TRANSFER_RETRY_MAX` 횟수를 넘거나 계좌 오류처럼 다시 해도 안 되는 실패면 최종 실패 (PYC-95 A).'),
+  ('RETRY_CNT','이체 재시도 횟수','Transfer Retry Count','INT','N','0','CK (>= 0)','일시 오류로 다시 보낸 횟수. 차감을 유지한 채 센다. 정책값 `PAYMENT_POLICY.PAYOUT_TRANSFER_RETRY_MAX` 횟수를 넘거나 계좌 오류처럼 다시 해도 안 되는 실패면 최종 실패 (PYC-95 A).'),
   ('TRANSFER_REFERENCE_NO','이체 참조 번호','Transfer Reference Number','VARCHAR(50)','Y','','UK','은행을 부르기 전에 우리가 매겨 이체 중 상태와 함께 저장하고 커밋한다. 결과를 모르면 이 번호로 조회하고, 은행에 없을 때만 같은 번호로 다시 보낸다 (PYC-213 A). 정산이 이 번호로 회사 계좌 거래와 맞춘다 (정산 WC-37 B). 계좌 송금 환불 번호와 겹치지 않게 앞 글자로 나눈다 [제안].'),
   ('NEXT_INQUIRY_AT','다음 이체 결과 조회 예정 일시','Next Transfer Inquiry Scheduled At',TS,'Y','','','은행을 부르기 전 커밋하는 트랜잭션에서 채우고, 결과를 반영하거나 예외 수동 처리로 넘기면 비운다 (PYC-215 A, 결제 취소 PYC-172 A와 같은 방식).'),
   ('INQUIRY_CNT','이체 결과 조회 횟수','Transfer Inquiry Count','INT','N','0','CK (>= 0)','이체 결과를 몰라 같은 번호로 은행에 조회한 횟수. 정책값 `PAYMENT_POLICY.INQUIRY_MAX`(PG 조회와 같이 씀)를 넘으면 예외 수동 처리로 넘긴다 (PYC-215 A).'),
@@ -1163,11 +1163,13 @@ CODES = {
    ('RETURN_DELIVERY_FEE','반품 배송비','Return Shipping Fee','클레임 CL-19 A, 2차 (PYC-202 A)'),('FREEBIE_NOT_RETURNED','사은품 미반환','Free Gift Not Returned','클레임 CL-20 A, 2차 (PYC-202 A)'),('MULTIPLE','여러 사유','Multiple Reasons','내역은 클레임 정산 상세 `CLM_CLAIM_SETTLEMENT`, 2차 (PYC-202 A)')),
  'POINT_TRANSACTION_TYPE_CD': vals(('ACCRUAL','적립','Accrual','+'),('USE','사용','Use','−'),('USE_CANCEL','사용 취소 (원래 건 복원)','Use Cancel','+ (12-3 A)'),('EXPIRATION','소멸','Expiration','−'),
    ('ACCRUAL_CANCEL','적립 취소 (예정 취소)','Accrual Cancel','−'),('ACCRUAL_CLAWBACK','확정 적립 회수','Accrual Clawback','− (12-3 A). 리뷰 적립 회수는 그 적립 건 남은 금액 → 다른 적립 건(유효기한 이른 순)에서 빼고, 행 금액은 실제 뺀 금액. 부족분은 컬럼 없이 계산·관리자 알림 (PYC-210 A)'),('RESTORE_REISSUE','유예 기한 복원','Restore Reissue','+ (12-3 A)'),
-   ('MOVE_IN','이동 받음','Move In','계정 통합 (회원 29-2 A)'),('MOVE_OUT','이동 보냄','Move Out',''),('ADJUSTMENT','운영자 조정','Adjustment','')),
+   ('MOVE_IN','이동 받음','Move In','계정 통합 (회원 29-2 A)'),('MOVE_OUT','이동 보냄','Move Out',''),('ADJUSTMENT','운영자 조정','Adjustment',''),('WITHDRAWAL_FORFEITURE','탈퇴 소멸','Withdrawal Forfeiture','− 탈퇴가 확정되는 트랜잭션에서 남은 적립금을 없앤다. 유효기간이 지난 소멸과 섞지 않는다 (PYC-244 B)'),
+  ('RETURN_SHIPPING_FEE_DEDUCTION','반품 배송비 차감','Return Shipping Fee Deduction','− 환불로 되돌린 적립금에서 고객이 낼 반품 배송비를 뺀다. 손해 배상으로 준 적립 건에서는 빼지 않는다. 키 `RETURN_FEE:{환불 요청 번호}` (PYC-247 A, NS-129 A)')),
  'POINT_LEDGER_STATUS_CD': vals(('SCHEDULED','예정','Scheduled','결제 완료 때 (주문 6-8 A)'),('CONFIRMED','확정','Confirmed',''),('CANCELED','취소','Canceled','')),
  'POINT_KIND_CD': vals(('PURCHASE','구매 적립','Purchase-Earned','자기적립마일리지 (주문 OC-26 A)'),('OTHER','기타 적립','Other','이벤트 등')),
  'POINT_ACCRUAL_REASON_CD': vals(('PURCHASE','구매','Purchase',''),('EVENT','이벤트','Event','프로모션 이벤트 적립 정책(계기 구매 확정·리뷰 작성·포토 리뷰 작성·가입)으로 준 적립. 근거 정책 `PROMOTION_ID` 필수. 리뷰 적립도 이 값이고 옛 값 `REVIEW`는 뺐다(번호 빈 자리, PYC-209 A)'),('ADMIN_GRANT','운영자 지급','Admin Grant',''),('RESTORE','유예 복원','Restore','12-3 A'),('MEMBER_MERGE','계정 통합','Member Merge',''),
-   ('CLAIM_COMPENSATION','고객 보상','Claim Compensation','클레임 고객 보상 적립금. `CLAIM_ID` 필수 (클레임 CL-31 A, PYC-199 A)')),
+   ('CLAIM_COMPENSATION','고객 보상','Claim Compensation','우리 책임이 없는데 호의로 준 보상. `CLAIM_ID` 필수 (클레임 CL-31 A, PYC-199 A, NS-129 A)'),
+   ('DAMAGE_COMPENSATION','손해 배상','Damage Compensation','우리 책임으로 고객이 입은 손해를 갚은 적립금. 반품 배송비로 빼지 않고 탈퇴로 없애지 않는다. `CLAIM_ID` 필수 (NS-129 A, PYC-247 A)')),
  'DEPOSIT_TRANSACTION_TYPE_CD': vals(('CREDIT','입금','Credit','+'),('USE','사용','Use','−'),('USE_CANCEL','사용 취소','Use Cancel','+'),('WITHDRAWAL','출금','Withdrawal','− (요청 순간, 12-4 A)'),
    ('WITHDRAWAL_CANCEL','출금 취소','Withdrawal Cancel','+ (실패·취소)'),('OVER_REFUND_RECOVERY','과다 환불 회수','Over-Refund Recovery','− (5-7 A)'),('MOVE_IN','이동 받음','Move In',''),('MOVE_OUT','이동 보냄','Move Out',''),('ADJUSTMENT','운영자 조정','Adjustment','')),
  'DEPOSIT_CREDIT_REASON_CD': vals(('REFUND_CREDIT','환불 예치금 적립','Refund Credit','5-5 A'),('VIRTUAL_ACCOUNT_OVERPAYMENT','가상계좌 과오입금','Virtual Account Overpayment','4-4 A'),('ADMIN_ADJUSTMENT','운영자 조정','Admin Adjustment',''),('MEMBER_MERGE','계정 통합','Member Merge',''),
@@ -1531,3 +1533,7 @@ UNCONFIRMED_VALS = {('PAY_REFUND_REQUEST', 'PAYMENT_REFUND_REASON_CD', 'CUSTOMER
 UNCONFIRMED_X = {'PYC-212 A'}  # 1차 확정 뒤 더한 UK·CHECK (2026-12-12). 2026-12-05 PYC-194 A로 PYC-182 A·PYC-183 A CHECK 행 확정 (전 값은 git 이력)
 REUSE_NO_ROWS = {}
 SAME_NAME_FOLD = False
+
+# 2차 확정 12개 (PYC-229~PYC-235)는 phase2.py가 위 정의를 고쳐 만든다 (2026-12-25)
+import os
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))

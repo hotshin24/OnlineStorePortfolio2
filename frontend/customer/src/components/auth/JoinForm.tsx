@@ -24,6 +24,7 @@ import { useAuthFlow } from "./flow";
 import { IdentityDialog } from "./IdentityDialog";
 import { SocialButtons } from "./SocialButtons";
 import styles from "./Auth.module.css";
+import { orLockText } from "@/lib/lockRetry";
 
 // 고객 06 가입 (시안 #popupCreateAccount 모양, 설계 로그인·가입 화면 ②, 구현 IM-462 A·IM-463 A·IM-464 A).
 // ① 본인인증(데모 업체 창) → 결과 미리 보기(가린 이름·생년월일·휴대폰, 이미 가입한 회원이면 가린 이메일)
@@ -42,12 +43,12 @@ const ADS = [
   "ADVERTISING_PUSH",
   "NIGHT_ADVERTISING",
 ] as const;
+// 해외 분석 동의는 받지 않는다 (쓰지 않는 기능, 사용자 결정 2026-12-25 대기-48 B). 기능을 열 때 절차를 다시 정하고 넣는다
 const OPTIONAL = [
   "MARKETING_PRIVACY_COLLECTION",
   ...ADS,
   "BODY_INFORMATION",
   "ADVERTISING_PLATFORM_SHARE",
-  "ANALYTICS_OVERSEAS_TRANSFER",
 ] as const;
 const SHOWN = [...REQUIRED, ...OPTIONAL];
 
@@ -63,8 +64,6 @@ const LABEL: Record<string, string> = {
   BODY_INFORMATION: "(Optional) Body measurements for size advice",
   ADVERTISING_PLATFORM_SHARE:
     "(Optional) Sharing with advertising platforms for tailored ads",
-  ANALYTICS_OVERSEAS_TRANSFER:
-    "(Optional) Transfer of browsing data abroad for analytics",
 };
 
 export function JoinForm({
@@ -180,7 +179,7 @@ export function JoinForm({
           `Your account already has another ${providerName} account linked.`,
         );
       else if (code === "SOCIAL_SIGNUP_INVALID") setSocialGone(true);
-      else setFormError("We couldn't link your account. Please try again.");
+      else setFormError(orLockText(code, "We couldn't link your account. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -221,7 +220,7 @@ export function JoinForm({
         setExpired(true);
       } else
         setFormError(
-          "We couldn't create your account. Please try again in a moment.",
+          orLockText(code, "We couldn't create your account. Please try again in a moment."),
         );
     } finally {
       setBusy(false);
@@ -515,7 +514,6 @@ export function JoinForm({
               [
                 "BODY_INFORMATION",
                 "ADVERTISING_PLATFORM_SHARE",
-                "ANALYTICS_OVERSEAS_TRANSFER",
               ] as const
             ).map((k) => (
               <label key={k} className={styles.check}>

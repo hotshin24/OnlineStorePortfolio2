@@ -60,10 +60,11 @@ POS = {
     _S + 'PG_FEE_CONTRACT': (0, 400, SW, SH), _S + 'PG_TRANSACTION': (0, 610, SW, SH), _S + 'PG_PAYOUT': (0, 820, SW, SH),
     'SYS_EXTERNAL_VENDOR': (600, 400, SW, SH), _S + 'EXTERNAL_FILE': (600, 610, SW, SH), _S + 'BANK_TRANSACTION': (600, 820, SW, SH),
     _S + 'RECONCILIATION_RUN': (1120, 610, SW, SH), _S + 'EXTERNAL_FILE_LINE': (1120, 400, SW, SH), _S + 'RECONCILIATION_DIFFERENCE': (1120, 820, SW, SH), _S + 'ADJUSTMENT_LEDGER': (1120, 1020, SW, SH), _S + 'ADJUSTMENT_REQUEST': (1120, 1230, SW, SH),
-    _S + 'ITEM_MONTHLY_COST': (0, 1020, SW, SH), _S + 'MONTHLY_BALANCE': (380, 1020, SW, SH), _S + 'MONTHLY_VAT': (750, 1020, SW, SH), _S + 'OPENING_BALANCE': (0, 1220, SW, SH),
+    _S + 'ITEM_MONTHLY_COST': (0, 1020, SW, SH), _S + 'MONTHLY_BALANCE': (380, 1020, SW, SH), _S + 'MONTHLY_VAT': (750, 1020, SW, SH), _S + 'OPENING_BALANCE': (0, 1220, SW, SH), _S + 'CLOSING_REOPENING': (1780, 190, SW, SH),
 }
 # (자식, 부모) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 위치])
 ROUTE = {
+    (_S + 'CLOSING_REOPENING', _S + 'MONTHLY_CLOSING'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
     (_S + 'FREIGHT_COST_ALLOCATION', _S + 'REVENUE_LEDGER'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     (_S + 'REVENUE_LEDGER', _S + 'REVENUE_LEDGER'): ([(490, -40), (430, -40), (430, 12)], 'exitX=0.12;exitY=0;entryX=0;entryY=0.2;', (-0.2, -12)),
     (_S + 'REVENUE_LEDGER', 'PRD_BRAND'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),

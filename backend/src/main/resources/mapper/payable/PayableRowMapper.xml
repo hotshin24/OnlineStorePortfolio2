@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 한 행 저장·잠금 (4차 원가·대금 6표). 고치는 문장은 모두 행을 잠근 뒤에만 부르고, 행 버전이 있는 표는 1 올린다. 업무 조회는 같은 폴더의 다른 매퍼에 있다 -->
+<mapper namespace="com.shop.payable.mapper.PayableRowMapper">
+
+    <insert id="insertVendorReturn" useGeneratedKeys="true" keyProperty="vendorReturnId">
+        INSERT INTO SCM_VENDOR_RETURN (VENDOR_RETURN_NO, VENDOR_RETURN_STATUS_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, VENDOR_RETURN_TYPE_CD, DELIVERY_RECEIPT_ID, FAULT_CD,
+            SUBCONTRACT_ACT_APPLIED_YN, RETURN_REASON_CN, RETURN_QTY, CURRENCY_CD, DEDUCTION_AMT, STOCK_LEDGER_KEY_VAL, REPLACEMENT_INBOUND_PLAN_ID,
+            SUPPLIER_AGREED_AT, PROCESSED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CANCEL_REASON_CN, SUPPLIER_RECEIVED_QTY, SUPPLIER_RECEIVED_AT,
+            QTY_DIFFERENCE_RESOLUTION_CN, AGREED_DEDUCTION_AMT, DIFFERENCE_APPROVED_BY_ADMIN_USER_ID, DEDUCTION_CONDITION_KEY_VAL, DEDUCTION_NOTICE_ISSUED_AT, DEDUCTION_NOTICE_FILE_URL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{vendorReturnNo}, #{vendorReturnStatusCd}, #{supplierVendorId}, #{purchaseOrderLineId}, #{vendorReturnTypeCd}, #{deliveryReceiptId}, #{faultCd},
+            #{subcontractActAppliedYn}, #{returnReasonCn}, #{returnQty}, #{currencyCd}, #{deductionAmt}, #{stockLedgerKeyVal}, #{replacementInboundPlanId},
+            #{supplierAgreedAt}, #{processedByAdminUserId}, #{approvedByAdminUserId}, #{approvedAt}, #{cancelReasonCn}, #{supplierReceivedQty},
+            #{supplierReceivedAt}, #{qtyDifferenceResolutionCn}, #{agreedDeductionAmt}, #{differenceApprovedByAdminUserId}, #{deductionConditionKeyVal}, #{deductionNoticeIssuedAt}, #{deductionNoticeFileUrl}, #{createdByTypeCd}, #{createdBy},
+            #{createdAt})
+    </insert>
+
+    <update id="updateVendorReturn">
+        UPDATE SCM_VENDOR_RETURN
+           SET VENDOR_RETURN_NO = #{vendorReturnNo}, VENDOR_RETURN_STATUS_CD = #{vendorReturnStatusCd}, SUPPLIER_VENDOR_ID = #{supplierVendorId},
+               PURCHASE_ORDER_LINE_ID = #{purchaseOrderLineId}, VENDOR_RETURN_TYPE_CD = #{vendorReturnTypeCd}, DELIVERY_RECEIPT_ID = #{deliveryReceiptId},
+               FAULT_CD = #{faultCd}, SUBCONTRACT_ACT_APPLIED_YN = #{subcontractActAppliedYn}, RETURN_REASON_CN = #{returnReasonCn}, RETURN_QTY = #{returnQty},
+               CURRENCY_CD = #{currencyCd}, DEDUCTION_AMT = #{deductionAmt}, STOCK_LEDGER_KEY_VAL = #{stockLedgerKeyVal},
+               REPLACEMENT_INBOUND_PLAN_ID = #{replacementInboundPlanId}, SUPPLIER_AGREED_AT = #{supplierAgreedAt},
+               PROCESSED_BY_ADMIN_USER_ID = #{processedByAdminUserId}, APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt},
+               CANCEL_REASON_CN = #{cancelReasonCn}, SUPPLIER_RECEIVED_QTY = #{supplierReceivedQty}, SUPPLIER_RECEIVED_AT = #{supplierReceivedAt},
+               QTY_DIFFERENCE_RESOLUTION_CN = #{qtyDifferenceResolutionCn}, AGREED_DEDUCTION_AMT = #{agreedDeductionAmt},
+               DIFFERENCE_APPROVED_BY_ADMIN_USER_ID = #{differenceApprovedByAdminUserId}, DEDUCTION_CONDITION_KEY_VAL = #{deductionConditionKeyVal},
+               DEDUCTION_NOTICE_ISSUED_AT = #{deductionNoticeIssuedAt}, DEDUCTION_NOTICE_FILE_URL = #{deductionNoticeFileUrl}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd},
+               UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE VENDOR_RETURN_ID = #{vendorReturnId}
+    </update>
+
+    <select id="lockVendorReturns" resultType="com.shop.payable.domain.VendorReturnRow">
+        SELECT VENDOR_RETURN_ID, VENDOR_RETURN_NO, VENDOR_RETURN_STATUS_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, VENDOR_RETURN_TYPE_CD, DELIVERY_RECEIPT_ID,
+               FAULT_CD, SUBCONTRACT_ACT_APPLIED_YN, RETURN_REASON_CN, RETURN_QTY, CURRENCY_CD, DEDUCTION_AMT, STOCK_LEDGER_KEY_VAL, REPLACEMENT_INBOUND_PLAN_ID,
+               SUPPLIER_AGREED_AT, PROCESSED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CANCEL_REASON_CN, SUPPLIER_RECEIVED_QTY, SUPPLIER_RECEIVED_AT,
+               QTY_DIFFERENCE_RESOLUTION_CN, AGREED_DEDUCTION_AMT, DIFFERENCE_APPROVED_BY_ADMIN_USER_ID, DEDUCTION_CONDITION_KEY_VAL, DEDUCTION_NOTICE_ISSUED_AT, DEDUCTION_NOTICE_FILE_URL, ROW_VER
+          FROM SCM_VENDOR_RETURN
+         WHERE VENDOR_RETURN_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY VENDOR_RETURN_ID FOR UPDATE
+    </select>
+
+    <insert id="insertDisposalWork" useGeneratedKeys="true" keyProperty="disposalWorkId">
+        INSERT INTO SCM_DISPOSAL_WORK (DISPOSAL_NO, WAREHOUSE_ID, DISPOSAL_TYPE_CD, DISPOSAL_STATUS_CD, DISPOSAL_REASON_CN, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID,
+            APPROVED_AT, VENDOR_RETURN_ID, EVIDENCE_JSON, CARRIED_OUT_AT, WORK_PRIORITY_CD, TARGET_AT, RESPONSIBLE_ADMIN_USER_ID, RESPONSIBLE_ASSIGNED_AT,
+            STARTED_AT, COMPLETED_AT, CANCELED_AT, CANCEL_REASON_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{disposalNo}, #{warehouseId}, #{disposalTypeCd}, #{disposalStatusCd}, #{disposalReasonCn}, #{requestedByAdminUserId}, #{approvedByAdminUserId},
+            #{approvedAt}, #{vendorReturnId}, #{evidenceJson}, #{carriedOutAt}, #{workPriorityCd}, #{targetAt}, #{responsibleAdminUserId},
+            #{responsibleAssignedAt}, #{startedAt}, #{completedAt}, #{canceledAt}, #{cancelReasonCn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateDisposalWork">
+        UPDATE SCM_DISPOSAL_WORK
+           SET DISPOSAL_NO = #{disposalNo}, WAREHOUSE_ID = #{warehouseId}, DISPOSAL_TYPE_CD = #{disposalTypeCd}, DISPOSAL_STATUS_CD = #{disposalStatusCd},
+               DISPOSAL_REASON_CN = #{disposalReasonCn}, REQUESTED_BY_ADMIN_USER_ID = #{requestedByAdminUserId}, APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId},
+               APPROVED_AT = #{approvedAt}, VENDOR_RETURN_ID = #{vendorReturnId}, EVIDENCE_JSON = #{evidenceJson}, CARRIED_OUT_AT = #{carriedOutAt},
+               WORK_PRIORITY_CD = #{workPriorityCd}, TARGET_AT = #{targetAt}, RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId},
+               RESPONSIBLE_ASSIGNED_AT = #{responsibleAssignedAt}, STARTED_AT = #{startedAt}, COMPLETED_AT = #{completedAt}, CANCELED_AT = #{canceledAt},
+               CANCEL_REASON_CN = #{cancelReasonCn}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy},
+               UPDATED_AT = #{updatedAt}
+         WHERE DISPOSAL_WORK_ID = #{disposalWorkId}
+    </update>
+
+    <select id="lockDisposalWorks" resultType="com.shop.payable.domain.DisposalWorkRow">
+        SELECT DISPOSAL_WORK_ID, DISPOSAL_NO, WAREHOUSE_ID, DISPOSAL_TYPE_CD, DISPOSAL_STATUS_CD, DISPOSAL_REASON_CN, REQUESTED_BY_ADMIN_USER_ID,
+               APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, VENDOR_RETURN_ID, EVIDENCE_JSON, CARRIED_OUT_AT, WORK_PRIORITY_CD, TARGET_AT, RESPONSIBLE_ADMIN_USER_ID,
+               RESPONSIBLE_ASSIGNED_AT, STARTED_AT, COMPLETED_AT, CANCELED_AT, CANCEL_REASON_CN, ROW_VER
+          FROM SCM_DISPOSAL_WORK
+         WHERE DISPOSAL_WORK_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY DISPOSAL_WORK_ID FOR UPDATE
+    </select>
+
+    <insert id="insertDisposalWorkLine" useGeneratedKeys="true" keyProperty="disposalWorkLineId">
+        INSERT INTO SCM_DISPOSAL_WORK_LINE (DISPOSAL_WORK_ID, DISPOSAL_WORK_LINE_SN, STOCK_LOT_ID, FROM_WAREHOUSE_LOCATION_ID, RECEIPT_LINE_ID, DISPOSED_QTY, DISPOSED_STOCK_STATUS_CD,
+            DEFECT_REASON_CD, CARRIED_OUT_AT, CARRIED_OUT_BY_ADMIN_USER_ID, STOCK_LEDGER_KEY_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{disposalWorkId}, #{disposalWorkLineSn}, #{stockLotId}, #{fromWarehouseLocationId}, #{receiptLineId}, #{disposedQty}, #{disposedStockStatusCd},
+            #{defectReasonCd}, #{carriedOutAt}, #{carriedOutByAdminUserId}, #{stockLedgerKeyVal}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateDisposalWorkLine">
+        UPDATE SCM_DISPOSAL_WORK_LINE
+           SET DISPOSAL_WORK_ID = #{disposalWorkId}, DISPOSAL_WORK_LINE_SN = #{disposalWorkLineSn}, STOCK_LOT_ID = #{stockLotId},
+               FROM_WAREHOUSE_LOCATION_ID = #{fromWarehouseLocationId}, RECEIPT_LINE_ID = #{receiptLineId}, DISPOSED_QTY = #{disposedQty},
+               DISPOSED_STOCK_STATUS_CD = #{disposedStockStatusCd}, DEFECT_REASON_CD = #{defectReasonCd}, CARRIED_OUT_AT = #{carriedOutAt},
+               CARRIED_OUT_BY_ADMIN_USER_ID = #{carriedOutByAdminUserId}, STOCK_LEDGER_KEY_VAL = #{stockLedgerKeyVal}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd},
+               UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DISPOSAL_WORK_LINE_ID = #{disposalWorkLineId}
+    </update>
+
+    <select id="lockDisposalWorkLines" resultType="com.shop.payable.domain.DisposalWorkLineRow">
+        SELECT DISPOSAL_WORK_LINE_ID, DISPOSAL_WORK_ID, DISPOSAL_WORK_LINE_SN, STOCK_LOT_ID, FROM_WAREHOUSE_LOCATION_ID, RECEIPT_LINE_ID, DISPOSED_QTY,
+               DISPOSED_STOCK_STATUS_CD, DEFECT_REASON_CD, CARRIED_OUT_AT, CARRIED_OUT_BY_ADMIN_USER_ID, STOCK_LEDGER_KEY_VAL
+          FROM SCM_DISPOSAL_WORK_LINE
+         WHERE DISPOSAL_WORK_LINE_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY DISPOSAL_WORK_LINE_ID FOR UPDATE
+    </select>
+
+    <insert id="insertSupplierPayment" useGeneratedKeys="true" keyProperty="supplierPaymentId">
+        INSERT INTO SCM_SUPPLIER_PAYMENT (SUPPLIER_PAYMENT_NO, SUPPLIER_VENDOR_ID, SUPPLIER_BANK_ACCOUNT_ID, SUPPLIER_PAYMENT_TYPE_CD, SUPPLIER_PAYMENT_STATUS_CD, CURRENCY_CD, PAYMENT_FOREIGN_AMT, PAYMENT_KRW_AMT,
+            LEDGER_TOTAL_KRW_AMT, SUBCONTRACT_ACT_APPLIED_YN, DUE_BASE_TYPE_CD, DUE_BASE_DT, LEGAL_DUE_DT, AGREED_PAYMENT_DT, PAYMENT_MEANS_CD,
+            REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, PAID_AT, PAID_BY_ADMIN_USER_ID, TRANSFER_REFERENCE_NO,
+            TRANSFER_ATTEMPT_JSON, EVIDENCE_TYPE_CD, EVIDENCE_NO, EVIDENCE_ISSUED_DT, SUPPLY_AMT, VAT_AMT, VAT_BASIS_CN, CREATED_BY_TYPE_CD, CREATED_BY,
+            CREATED_AT)
+        VALUES (#{supplierPaymentNo}, #{supplierVendorId}, #{supplierBankAccountId}, #{supplierPaymentTypeCd}, #{supplierPaymentStatusCd}, #{currencyCd}, #{paymentForeignAmt}, #{paymentKrwAmt},
+            #{ledgerTotalKrwAmt}, #{subcontractActAppliedYn}, #{dueBaseTypeCd}, #{dueBaseDt}, #{legalDueDt}, #{agreedPaymentDt}, #{paymentMeansCd},
+            #{requestedByAdminUserId}, #{requestedAt}, #{approvedByAdminUserId}, #{approvedAt}, #{paidAt}, #{paidByAdminUserId}, #{transferReferenceNo},
+            #{transferAttemptJson}, #{evidenceTypeCd}, #{evidenceNo}, #{evidenceIssuedDt}, #{supplyAmt}, #{vatAmt}, #{vatBasisCn}, #{createdByTypeCd},
+            #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateSupplierPayment">
+        UPDATE SCM_SUPPLIER_PAYMENT
+           SET SUPPLIER_PAYMENT_NO = #{supplierPaymentNo}, SUPPLIER_VENDOR_ID = #{supplierVendorId}, SUPPLIER_BANK_ACCOUNT_ID = #{supplierBankAccountId}, SUPPLIER_PAYMENT_TYPE_CD = #{supplierPaymentTypeCd},
+               SUPPLIER_PAYMENT_STATUS_CD = #{supplierPaymentStatusCd}, CURRENCY_CD = #{currencyCd}, PAYMENT_FOREIGN_AMT = #{paymentForeignAmt},
+               PAYMENT_KRW_AMT = #{paymentKrwAmt}, LEDGER_TOTAL_KRW_AMT = #{ledgerTotalKrwAmt}, SUBCONTRACT_ACT_APPLIED_YN = #{subcontractActAppliedYn},
+               DUE_BASE_TYPE_CD = #{dueBaseTypeCd}, DUE_BASE_DT = #{dueBaseDt}, LEGAL_DUE_DT = #{legalDueDt}, AGREED_PAYMENT_DT = #{agreedPaymentDt},
+               PAYMENT_MEANS_CD = #{paymentMeansCd}, REQUESTED_BY_ADMIN_USER_ID = #{requestedByAdminUserId}, REQUESTED_AT = #{requestedAt},
+               APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt}, PAID_AT = #{paidAt}, PAID_BY_ADMIN_USER_ID = #{paidByAdminUserId},
+               TRANSFER_REFERENCE_NO = #{transferReferenceNo}, TRANSFER_ATTEMPT_JSON = #{transferAttemptJson}, EVIDENCE_TYPE_CD = #{evidenceTypeCd},
+               EVIDENCE_NO = #{evidenceNo}, EVIDENCE_ISSUED_DT = #{evidenceIssuedDt}, SUPPLY_AMT = #{supplyAmt}, VAT_AMT = #{vatAmt}, VAT_BASIS_CN = #{vatBasisCn},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE SUPPLIER_PAYMENT_ID = #{supplierPaymentId}
+    </update>
+
+    <select id="lockSupplierPayments" resultType="com.shop.payable.domain.SupplierPaymentRow">
+        SELECT SUPPLIER_PAYMENT_ID, SUPPLIER_PAYMENT_NO, SUPPLIER_VENDOR_ID, SUPPLIER_BANK_ACCOUNT_ID, SUPPLIER_PAYMENT_TYPE_CD, SUPPLIER_PAYMENT_STATUS_CD, CURRENCY_CD, PAYMENT_FOREIGN_AMT,
+               PAYMENT_KRW_AMT, LEDGER_TOTAL_KRW_AMT, SUBCONTRACT_ACT_APPLIED_YN, DUE_BASE_TYPE_CD, DUE_BASE_DT, LEGAL_DUE_DT, AGREED_PAYMENT_DT, PAYMENT_MEANS_CD,
+               REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, PAID_AT, PAID_BY_ADMIN_USER_ID, TRANSFER_REFERENCE_NO,
+               TRANSFER_ATTEMPT_JSON, EVIDENCE_TYPE_CD, EVIDENCE_NO, EVIDENCE_ISSUED_DT, SUPPLY_AMT, VAT_AMT, VAT_BASIS_CN, ROW_VER
+          FROM SCM_SUPPLIER_PAYMENT
+         WHERE SUPPLIER_PAYMENT_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY SUPPLIER_PAYMENT_ID FOR UPDATE
+    </select>
+
+    <insert id="insertPurchaseLedger" useGeneratedKeys="true" keyProperty="purchaseLedgerId">
+        INSERT INTO SCM_PURCHASE_LEDGER (LEDGER_KEY_VAL, PURCHASE_LEDGER_EVENT_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, INBOUND_PLAN_ID, RECEIPT_LINE_ID, CARGO_SHIPMENT_ITEM_ID, LEDGER_QTY, CURRENCY_CD,
+            FOREIGN_AMT, EXCHANGE_RATE_VAL, KRW_AMT, OCCURRED_AT, DEDUCTION_REASON_CD, VENDOR_RETURN_ID, DEDUCTION_CONDITION_KEY_VAL, SUBCONTRACT_ACT_APPLIED_YN, SUPPLIER_AGREED_AT,
+            DEDUCTION_NOTICE_ISSUED_AT, DEDUCTION_NOTICE_FILE_URL, SUPPLIER_PAYMENT_ID, ORIGINAL_PURCHASE_LEDGER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{ledgerKeyVal}, #{purchaseLedgerEventCd}, #{supplierVendorId}, #{purchaseOrderLineId}, #{inboundPlanId}, #{receiptLineId}, #{cargoShipmentItemId}, #{ledgerQty},
+            #{currencyCd}, #{foreignAmt}, #{exchangeRateVal}, #{krwAmt}, #{occurredAt}, #{deductionReasonCd}, #{vendorReturnId}, #{deductionConditionKeyVal},
+            #{subcontractActAppliedYn}, #{supplierAgreedAt}, #{deductionNoticeIssuedAt}, #{deductionNoticeFileUrl}, #{supplierPaymentId},
+            #{originalPurchaseLedgerId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updatePurchaseLedger">
+        UPDATE SCM_PURCHASE_LEDGER
+           SET LEDGER_KEY_VAL = #{ledgerKeyVal}, PURCHASE_LEDGER_EVENT_CD = #{purchaseLedgerEventCd}, SUPPLIER_VENDOR_ID = #{supplierVendorId},
+               PURCHASE_ORDER_LINE_ID = #{purchaseOrderLineId}, INBOUND_PLAN_ID = #{inboundPlanId}, RECEIPT_LINE_ID = #{receiptLineId}, CARGO_SHIPMENT_ITEM_ID = #{cargoShipmentItemId}, LEDGER_QTY = #{ledgerQty},
+               CURRENCY_CD = #{currencyCd}, FOREIGN_AMT = #{foreignAmt}, EXCHANGE_RATE_VAL = #{exchangeRateVal}, KRW_AMT = #{krwAmt}, OCCURRED_AT = #{occurredAt}, DEDUCTION_REASON_CD = #{deductionReasonCd},
+               VENDOR_RETURN_ID = #{vendorReturnId}, DEDUCTION_CONDITION_KEY_VAL = #{deductionConditionKeyVal},
+               SUBCONTRACT_ACT_APPLIED_YN = #{subcontractActAppliedYn}, SUPPLIER_AGREED_AT = #{supplierAgreedAt},
+               DEDUCTION_NOTICE_ISSUED_AT = #{deductionNoticeIssuedAt}, DEDUCTION_NOTICE_FILE_URL = #{deductionNoticeFileUrl},
+               SUPPLIER_PAYMENT_ID = #{supplierPaymentId}, ORIGINAL_PURCHASE_LEDGER_ID = #{originalPurchaseLedgerId}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd},
+               UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PURCHASE_LEDGER_ID = #{purchaseLedgerId}
+    </update>
+
+    <select id="lockPurchaseLedgers" resultType="com.shop.payable.domain.PurchaseLedgerRow">
+        SELECT PURCHASE_LEDGER_ID, LEDGER_KEY_VAL, PURCHASE_LEDGER_EVENT_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, INBOUND_PLAN_ID, RECEIPT_LINE_ID, CARGO_SHIPMENT_ITEM_ID, LEDGER_QTY,
+               CURRENCY_CD, FOREIGN_AMT, EXCHANGE_RATE_VAL, KRW_AMT, OCCURRED_AT, DEDUCTION_REASON_CD, VENDOR_RETURN_ID, DEDUCTION_CONDITION_KEY_VAL, SUBCONTRACT_ACT_APPLIED_YN,
+               SUPPLIER_AGREED_AT, DEDUCTION_NOTICE_ISSUED_AT, DEDUCTION_NOTICE_FILE_URL, SUPPLIER_PAYMENT_ID, ORIGINAL_PURCHASE_LEDGER_ID
+          FROM SCM_PURCHASE_LEDGER
+         WHERE PURCHASE_LEDGER_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY PURCHASE_LEDGER_ID FOR UPDATE
+    </select>
+</mapper>
