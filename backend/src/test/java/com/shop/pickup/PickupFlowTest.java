@@ -1108,11 +1108,16 @@ class PickupFlowTest {
         long id = itemOf(m);
         inspect(m, 1);
         admin(() -> lost.request(id, "상자가 한 벌 크기", "상자 사진", false, claimVer(m)));
-        admin(7, () -> lost.reject(id, "상자와 무게가 한 벌과 맞음", claimVer(m)));
+        admin(7, () -> lost.reject(id, "내부 메모: 상자와 무게가 한 벌", "받은 상자의 무게가 한 벌과 같았습니다.", claimVer(m)));
         assertThat(claimItem(m)).containsEntry("APPROVED_QTY", 1).containsEntry("REJECTED_QTY", 1).containsEntry("ITEM_RESULT_CD", "PARTIALLY_APPROVED");
         assertThat(claim(m)).containsEntry("CLAIM_STATUS_CD", "COMPLETED");
         assertThat(refunds(m)).hasSize(1);
-        assertThat(num("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", "CLM_REJECTED:" + id + ":1")).isOne();
+        String told = jdbc.queryForObject("SELECT TEMPLATE_VARIABLE_JSON FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", String.class, "CLM_REJECTED:" + id + ":1");
+        assertThat(told).contains("받은 상자의 무게가 한 벌과 같았습니다.").doesNotContain("내부 메모");
+        assertThat(lost.detail(id, ADMIN).steps().getLast().detail).contains("내부 메모", "customerReason");
+        assertThat(lost.detail(id, ADMIN).review()).satisfies(v -> { assertThat(v.requestedAt()).isNotNull(); assertThat(v.decidedAt()).isNotNull(); assertThat(v.days()).isZero(); });
+        long orderId = num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo());
+        assertThat(String.valueOf(claims.list(orderId))).as("고객 화면의 반품 신청").doesNotContain("내부 메모");
         denied(ADMIN, () -> lost.request(id, "이의 없이 다시", "없음", true, claimVer(m)));
 
         admin(() -> lost.object(id, "두 벌을 넣는 영상이 있다고 함", claimVer(m)));
@@ -1176,7 +1181,7 @@ class PickupFlowTest {
             var q = admin(() -> money.claim(kind, r.accidentId(), 50_000, at, null, c.rowVersion()));
             admin(() -> lost.request(id, "무게가 맞음", "저울 사진", true, claimVer(m)));
             long v = claimVer(m);
-            List<String> out = together(List.of(() -> admin(7, () -> lost.approve(id, "승인", v)), () -> admin(1, () -> lost.reject(id, "거절", v)),
+            List<String> out = together(List.of(() -> admin(7, () -> lost.approve(id, "승인", v)), () -> admin(1, () -> lost.reject(id, "의견", "거절", v)),
                     () -> money.decide(kind, r.accidentId(), "APPROVED_FULL", 50_000, null, at, q.rowVersion())));
             assertThat(out.get(2)).isEqualTo("OK");
             assertThat(out.subList(0, 2).stream().filter("OK"::equals).count()).isLessThanOrEqualTo(1);

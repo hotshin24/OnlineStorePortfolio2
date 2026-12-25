@@ -28,6 +28,8 @@ public class AdminLostClaimController {
     /** @param opinion ACCEPT 고객의 말을 받아들임, REJECT 받아들이지 않음. rowVersion은 반품 신청의 행 버전 */
     public record ReviewRequest(String basis, String evidence, @NotNull @jakarta.validation.constraints.Pattern(regexp = "ACCEPT|REJECT") String opinion, @NotNull Long rowVersion) {}
     public record DecideRequest(String reason, @NotNull Long rowVersion) {}
+    /** @param internalOpinion 관리자만 보는 심사 의견 @param customerReason 고객에게 그대로 가는 까닭 */
+    public record RejectRequest(String internalOpinion, String customerReason, @NotNull Long rowVersion) {}
     public record ObjectionRequest(String content, @NotNull Long rowVersion) {}
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -74,9 +76,9 @@ public class AdminLostClaimController {
 
     @PostMapping("/{claimItemId}/reject")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "APPROVE")
-    public Result reject(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long claimItemId, @Valid @RequestBody DecideRequest b) {
+    public Result reject(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long claimItemId, @Valid @RequestBody RejectRequest b) {
         scope(p, claimItemId);
-        return log(p, req, "거절", service.reject(claimItemId, b.reason(), b.rowVersion()));
+        return log(p, req, "거절", service.reject(claimItemId, b.internalOpinion(), b.customerReason(), b.rowVersion()));
     }
 
     @PostMapping("/{claimItemId}/objections")

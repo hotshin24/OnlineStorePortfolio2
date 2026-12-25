@@ -306,13 +306,14 @@
 | 목록 | `GET /api/admin/lost-claims?stage=&page=&size=` | - | READ |
 | 상세 | `GET /api/admin/lost-claims/{claimItemId}` | - | READ |
 | 심사 요청 | `POST …/{claimItemId}/review-requests` | `{"basis":"상자 무게가 두 벌과 같음","evidence":"저울 사진","opinion":"ACCEPT","rowVersion":3}` `opinion`은 ACCEPT, REJECT | WRITE |
-| 승인, 거절 | `POST …/approve`, `POST …/reject` | `{"reason":"…","rowVersion":4}` | APPROVE |
+| 승인 | `POST …/approve` | `{"reason":"…","rowVersion":4}` 내부 글. 고객에게 가지 않는다 | APPROVE |
+| 거절 | `POST …/reject` | `{"internalOpinion":"…","customerReason":"…","rowVersion":4}` | APPROVE |
 | 이의 적기 | `POST …/objections` | `{"content":"…","rowVersion":6}` | WRITE |
 
 - 목록의 `STAGE`: `START` 심사를 시작해야 함(이의를 받은 것도), `REVIEW` 결정을 기다림, `REJECTED`, `APPROVED`. `TARGET_DT`는 회사 안의 심사 목표일이고 `OVERDUE_YN = Y`가 맨 위에 온다. 넘겨도 저절로 거절하지 않는다. `MISSING_QTY`는 오지 않은 수량.
-- 상세의 `actions`: `REQUEST`, `DECIDE`, `OBJECT`마다 지금 할 수 없는 까닭(할 수 있으면 null). `steps`는 지금까지의 단계이고 `detail`은 JSON 글(`qty`, `opinion`, `why`, `evidence`)이다.
-- 409 `PICKUP_STATE_CONFLICT`: 스스로 요청한 것을 결정, 앞서 거절한 사람이 이의를 다시 결정, 온 상품의 반품 확인이 먼저, 오지 않은 상품이 없음. 409 `ROW_VERSION_CONFLICT`: 그사이 바뀜. 글자 수: 판단 근거 120, 확인한 자료 80, 결정한 까닭 200, 이의 200. 빈 글이나 넘는 글은 400.
-- **거절한 까닭은 고객에게 그대로 간다.** 입력 칸 옆에 그렇게 적어 주세요. 승인하면 그 자리에서 환불 요청이 만들어지고 재고는 바뀌지 않는다.
+- 상세의 `actions`: `REQUEST`, `DECIDE`, `OBJECT`마다 지금 할 수 없는 까닭(할 수 있으면 null). `steps`는 지금까지의 단계이고 `detail`은 JSON 글(`qty`, `opinion`, `why`, `evidence`, 거절이면 `customerReason`)이다. 단계마다 한 사람(`adminNm`)과 때(`occurredAt`)가 있다. `review`는 심사 목표일 `targetDt`, 요청한 때 `requestedAt`, 결정한 때 `decidedAt`, 걸린 날수 `days`(결정 전이면 오늘까지)이고, 이의를 받으면 새로 센다.
+- 409 `PICKUP_STATE_CONFLICT`: 스스로 요청한 것을 결정, 앞서 거절한 사람이 이의를 다시 결정, 온 상품의 반품 확인이 먼저, 오지 않은 상품이 없음. 409 `ROW_VERSION_CONFLICT`: 그사이 바뀜. 글자 수: 판단 근거 120, 확인한 자료 80, 승인한 까닭 200, 내부 심사 의견 120, 고객에게 알릴 까닭 140, 이의 200. 빈 글이나 넘는 글은 400.
+- **`customerReason`은 고객에게 그대로 간다.** 입력 칸 옆에 그렇게 적어 주세요. `internalOpinion`은 관리자 상세(`steps`의 `why`)에만 있고 고객이 읽는 응답과 알림에는 없다. 승인하면 그 자리에서 환불 요청이 만들어지고 재고는 바뀌지 않는다.
 - 회수 기한이 지난 반품은 1시간마다 배치가 정리한다(CL-216 A). 고객 책임이 확인된 것만 끝내고, 나머지는 회수 예외 처리함에 사유 `OTHER`로 올라온다. 회수 상세의 `request`에 `PICKUP_DUE_AT`(회수 기한)과 `PICKUP_OVERDUE_YN`(지났으면 Y)이 있다.
 - 회수 상세의 `items`마다 `LOST_CLAIM_ITEM_ID`: 심사가 있거나 시작해야 하면 심사 화면으로 가는 신청 상품 번호, 아니면 null.
 - 택배사가 일부만 인정했으면 그만큼은 바로 환불하고 나머지만 심사한다. 거절한 뒤라도 택배사가 인정하면 그 수량은 저절로 환불한다.
