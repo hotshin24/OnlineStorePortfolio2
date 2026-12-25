@@ -113,6 +113,7 @@ export type ReturnResult = { orderItemStatusCd: string; returnedQty: number; seq
 
 /** 저장 전에 보일 수량과 환불 예정액 (STB-42 A). 서버가 셈하고 아무것도 저장하지 않는다 */
 export type ReturnPreview = {
+  itemNm: string; colorNm: string; sizeNm: string; orderQty: number; canceledQty: number; previousReturnedQty: number;
   qty: number; normalQty: number; defectiveQty: number; remainAfterQty: number;
   productRefundAmt: number; waivedDeliveryFeeDeductedAmt: number; deliveryFeeRefundedAmt: number; refundAmt: number;
   paidAmt: number; alreadyRefundedAmt: number; refundableLeftAmt: number;

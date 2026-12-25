@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
-import { DialogActions, SelectField } from "../../components/ui/DialogParts";
-import { errorText } from "../../lib/errors";
-import { itemName, quoteMissingRefund, requestMissingRefund, shortageLeft } from "../../lib/shipments";
+import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
+import { MAYBE_SAVED, NOT_SAVED, RefundProgress, UnknownResult } from "../../components/ui/RefundOutcome";
+import { REQUEST_CHANNEL } from "../../config/codes";
+import { isApiError } from "../../lib/api";
+import { errorText, seenErrorText } from "../../lib/errors";
+import { isUnknownResult } from "../../lib/refundStatus";
+import { itemName, quoteMissingRefund, requestMissingRefund, shortageLeft, type MissingRefundInput, type MissingRefundQuote } from "../../lib/shipments";
 import type { Row } from "../../lib/orders";
 import { num, won } from "../../lib/format";
 import { useRefresh } from "./useRefresh";
@@ -12,64 +16,147 @@ import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
 const FORM = "missing-refund-form";
+const CHANNELS = REQUEST_CHANNEL.filter(([c]) => c === "PHONE" || c === "EMAIL");
 
-/** 못 받은 수량 환불 (대기-28 A, STB-102): 다시 보낼 재고가 없는 확정 미수령만. 수량의 한도와 금액은 모두 서버가 셈한다 */
+/** 못 받은 수량 환불 (대기-28 A, STB-102, 환불화면 A). 재고가 있으면 재발송을 권하고, 고객이 환불을 요청했으면 그 요청을 적고 환불한다. 한도와 금액은 서버가 셈한다 */
 export function MissingRefundDialog({ waybill, lines, items, onClose }: { waybill: Row; lines: Row[]; items: Row[]; onClose: () => void }) {
   const refresh = useRefresh();
   const id = Number(waybill.SHIPMENT_WAYBILL_ID);
-  const open = lines.filter((l) => shortageLeft(l) > 0);
+  const [open] = useState(() => lines.filter((l) => shortageLeft(l) > 0));   // 저장 뒤 다시 읽어도 이 창의 목록은 그대로
   const name = (itemId: unknown) => itemName(items.find((i) => Number(i.SHIPMENT_REQUEST_ITEM_ID) === Number(itemId)));
   const [item, setItem] = useState(String(open[0]?.SHIPMENT_REQUEST_ITEM_ID ?? ""));
-  const [qty, setQty] = useState<string | null>(null);   // null: 서버가 정한 최대 수량
-  const valid = qty === null || /^[1-9]\d{0,4}$/.test(qty);
-  const q = useQuery({
-    queryKey: ["shipment", "missingRefund", id, item, qty],
-    queryFn: () => quoteMissingRefund(id, Number(item), qty === null ? undefined : Number(qty)),
-    enabled: item !== "" && valid, staleTime: 0, gcTime: 0, retry: false,
-  });
-  const d = q.data;
-  const m = useMutation({
-    mutationFn: (x: { qty: number; rowVer: number; refundAmt: number }) => requestMissingRefund(id, { shipmentRequestItemId: Number(item), qty: x.qty, rowVer: x.rowVer, expectedRefundAmt: x.refundAmt }),
-    onSuccess: refresh,
-    onError: refresh,   // 금액이나 수량이 바뀌었으면 새 값을 다시 읽어 보인다
-  });
-  const pick = (f: () => void) => {
-    if (m.isPending) return;
-    m.reset();
-    f();
+  const [qty, setQty] = useState("");   // 미리 채우지 않는다 (승인 조건 ①)
+  const [asked, setAsked] = useState(false);
+  const [channel, setChannel] = useState("PHONE");
+  const [receivedAt, setReceivedAt] = useState("");
+  const [reason, setReason] = useState("");
+  const [evidence, setEvidence] = useState("");
+  const [seen, setSeen] = useState<{ body: MissingRefundInput; q: MissingRefundQuote } | null>(null);
+  const [notice, setNotice] = useState("");
+  const [stale, setStale] = useState(false);
+
+  const limit = useQuery({ queryKey: ["missingRefund", id, item], queryFn: () => quoteMissingRefund(id, Number(item)), enabled: item !== "", staleTime: 0, gcTime: 0, retry: false });
+  const d = limit.data;
+  const n = Number(qty);
+  const inStock = !!d && n > d.maxQty;   // 다시 보낼 재고가 있는 수량까지 환불하려는 것
+  const askedOk = !asked || (receivedAt !== "" && reason.trim() !== "");
+  const ok = !stale && !!d && /^[1-9]\d{0,4}$/.test(qty) && n <= d.customerMaxQty && (!inStock || asked) && askedOk && evidence.trim() !== "";
+
+  const headRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (seen) headRef.current?.focus(); }, [seen]);
+  const restart = (text: string) => {
+    setNotice(text);
+    setSeen(null);
+    void limit.refetch();
   };
+  const quote = useMutation({
+    mutationFn: () => quoteMissingRefund(id, Number(item), n),
+    onSuccess: (q) => {
+      setNotice("");
+      setSeen({ q, body: {
+        shipmentRequestItemId: Number(item), qty: q.qty, rowVer: q.rowVer, expectedRefundAmt: q.refundAmt, evidenceDesc: evidence.trim(),
+        customerRequest: asked ? { receiptChannelCd: channel, receivedAt: `${receivedAt}:00`, reasonDesc: reason.trim() } : null,
+      } });
+    },
+  });
+  const m = useMutation({
+    mutationFn: (b: MissingRefundInput) => requestMissingRefund(id, b),
+    onSuccess: refresh,
+    onError: (e) => {
+      if (isUnknownResult(e)) return;
+      refresh();
+      if (isApiError(e) && e.code === "ROW_VERSION_CONFLICT") setStale(true);
+      restart(seenErrorText(e));
+    },
+  });
+  // 응답을 못 받았을 때: 줄의 버전이 그대로면 저장되지 않은 것이다
+  const verify = useMutation({
+    mutationFn: () => quoteMissingRefund(id, Number(item)),
+    onSuccess: (now) => {
+      const same = now.rowVer === seen?.body.rowVer;
+      m.reset();
+      if (!same) setStale(true);
+      refresh();
+      restart(same ? NOT_SAVED : MAYBE_SAVED);
+    },
+  });
+
   if (m.isSuccess)
     return (
       <Dialog title="못 받은 수량 환불" open onClose={onClose} actions={<button type="button" className={styles.ok} onClick={onClose}>닫기</button>}>
-        <p className={form.notice} role="status">{num(m.variables.qty)}개, {won(m.data.refundAmt)} 환불을 요청했습니다.</p>
+        <p className={styles.lead}>{num(m.variables.qty)}개의 환불을 접수했습니다.</p>
+        <RefundProgress id={m.data.refundRequestId} amt={m.data.refundAmt} />
       </Dialog>
     );
-  const ready = valid && !q.isFetching && !!d && d.maxQty > 0 && d.qty >= 1 && d.qty <= d.maxQty && (qty === null || d.qty === Number(qty));
+
+  if (seen) {
+    const { q, body } = seen;
+    const unknown = m.isError && isUnknownResult(m.error);
+    return (
+      <Dialog title="못 받은 수량 환불" open onClose={onClose} actions={
+        <>
+          <button type="button" className={styles.cancel} disabled={m.isPending || unknown} onClick={() => restart("")}>고치기</button>
+          <button type="button" className={styles.ok} disabled={m.isPending || unknown} onClick={() => m.mutate(body)}>{m.isPending ? "처리 중…" : `${won(q.refundAmt)} 환불`}</button>
+        </>
+      }>
+        <div className={styles.dialogForm}>
+          <p className={styles.lead} tabIndex={-1} ref={headRef}>이대로 환불할까요?</p>
+          {unknown && <UnknownResult checking={verify.isPending} onCheck={() => verify.mutate()} />}
+          <dl className={table.dl}>
+            <dt>상품</dt><dd>{q.itemNm}</dd>
+            <dt>컬러 / 사이즈</dt><dd>{q.colorNm} / {q.sizeNm}</dd>
+            <dt>환불 수량</dt><dd><b>{num(q.qty)}개</b></dd>
+            <dt>환불 뒤 남는 미수령</dt><dd>{num(q.customerMaxQty - q.qty)}개</dd>
+            <dt>환불 예정액</dt><dd><b>{won(q.refundAmt)}</b></dd>
+            {q.deliveryFeeAmt > 0 && <><dt>그 가운데 배송비</dt><dd>{won(q.deliveryFeeAmt)}</dd></>}
+            {body.customerRequest && <><dt>고객의 요청</dt><dd>{body.customerRequest.reasonDesc}</dd></>}
+            <dt>근거</dt><dd>{body.evidenceDesc}</dd>
+          </dl>
+          <p className={form.small}>주문 상품의 취소 수량이 늘고 환불 요청이 만들어집니다. 재고는 바뀌지 않습니다. 환불은 되돌릴 수 없습니다.</p>
+        </div>
+      </Dialog>
+    );
+  }
+
+  const error = quote.error ?? limit.error;
   return (
-    <Dialog title="못 받은 수량 환불" open onClose={onClose}
-      actions={<DialogActions formId={FORM} busy={m.isPending} ok={ready} okText={ready ? `${won(d.refundAmt)} 환불` : "환불"} onCancel={onClose} />}>
-      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), ready && m.mutate(d))}>
-        <p className={styles.lead}>송장 {String(waybill.TRACKING_NO ?? id)} · 못 받은 것으로 확정한 수량을 환불합니다{open.length === 1 && ` · ${name(item)}`}</p>
-        {(m.error ?? q.error) && <p className={form.alert} role="alert">{errorText(m.error ?? q.error)}</p>}
-        {open.length > 1 && <SelectField label="상품" value={item} onChange={(v) => pick(() => (setItem(v), setQty(null)))} list={open.map((l) => [String(l.SHIPMENT_REQUEST_ITEM_ID), name(l.SHIPMENT_REQUEST_ITEM_ID)] as const)} />}
-        {d && d.maxQty > 0 && (
-          <label className={form.field}>
-            <span>환불 수량 (최대 {num(d.maxQty)})</span>
-            <input className={form.control} inputMode="numeric" disabled={m.isPending} value={qty ?? String(d.qty)} onChange={(e) => pick(() => setQty(e.target.value.replace(/[^0-9]/g, "")))} />
-          </label>
+    <Dialog title="못 받은 수량 환불" open onClose={onClose} actions={<DialogActions formId={FORM} busy={quote.isPending} ok={ok} okText="다음" onCancel={onClose} />}>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), ok && quote.mutate())}>
+        <p className={styles.lead}>송장 {String(waybill.TRACKING_NO ?? id)}{open.length === 1 && ` · ${name(item)}`}</p>
+        {(error || notice) && <p className={form.alert} role="alert">{error ? errorText(error) : notice}</p>}
+        {open.length > 1 && (
+          <SelectField label="상품" value={item} disabled={quote.isPending} onChange={(v) => (setItem(v), setQty(""), setNotice(""), quote.reset())}
+            list={open.map((l) => [String(l.SHIPMENT_REQUEST_ITEM_ID), name(l.SHIPMENT_REQUEST_ITEM_ID)] as const)} />
         )}
-        {d && d.reshippableQty > 0 && (
+        {d && (
           <p className={form.notice}>
-            {d.maxQty === 0 ? "모두 출고 센터에 재고가 있습니다. 재발송하세요." : `${num(d.reshippableQty)}개는 출고 센터에 재고가 있어 환불하지 않습니다. 재발송하세요.`}
+            못 받은 것으로 확정하고 아직 처리하지 않은 수량은 {num(d.customerMaxQty)}개입니다.
+            {d.reshippableQty > 0 && ` 그 가운데 ${num(d.reshippableQty)}개는 출고 센터에 재고가 있습니다. 먼저 재발송을 권합니다.`}
           </p>
         )}
-        {ready && (
-          <dl className={table.dl}>
-            <dt>환불 예정액</dt><dd><b>{won(d.refundAmt)}</b></dd>
-            {d.deliveryFeeAmt > 0 && <><dt>그 가운데 배송비</dt><dd>{won(d.deliveryFeeAmt)}</dd></>}
-          </dl>
+        <label className={form.field}>
+          <span>환불 수량</span>
+          <input className={form.control} inputMode="numeric" value={qty} onChange={(e) => (setQty(e.target.value.replace(/[^0-9]/g, "")), quote.reset())} />
+        </label>
+        {d && n > d.customerMaxQty && <p className={form.alert} role="alert">{num(d.customerMaxQty)}개까지 환불할 수 있습니다.</p>}
+        <label className={form.check}>
+          <input type="checkbox" checked={asked} onChange={(e) => setAsked(e.target.checked)} />
+          고객이 재발송 대신 환불을 요청했습니다
+        </label>
+        {inStock && !asked && n <= d.customerMaxQty && <p className={form.small}>{num(d.maxQty)}개를 넘는 수량은 다시 보낼 재고가 있습니다. 고객이 환불을 요청했을 때만 환불할 수 있습니다.</p>}
+        {asked && (
+          <>
+            <div className={styles.pair}>
+              <SelectField label="요청을 받은 경로" value={channel} onChange={setChannel} list={CHANNELS} />
+              <label className={form.field}>
+                <span>요청을 받은 일시</span>
+                <input type="datetime-local" className={form.control} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
+              </label>
+            </div>
+            <MemoField label="고객이 환불을 원하는 까닭" value={reason} onChange={setReason} maxLength={167} />
+          </>
         )}
-        <p className={form.small}>주문 상품의 취소 수량이 늘고 환불 요청이 만들어집니다. 재고는 바뀌지 않습니다. 환불은 되돌릴 수 없습니다.</p>
+        <MemoField label="근거 (필수, 예: 문의 번호, 통화 기록)" value={evidence} onChange={setEvidence} maxLength={167} />
       </form>
     </Dialog>
   );

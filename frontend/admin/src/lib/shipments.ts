@@ -29,7 +29,7 @@ export type ShipmentUnmasked = {
 /** 목록 검색 조건 (주소 ?… 와 같은 이름, 백엔드 조건 IM-578 A 포함) */
 export const SHIPMENT_KEYS = [
   "from", "to", "status", "warehouseId", "orderNo", "shipmentNo", "trackingNo", "reason", "serviceType",
-  "holdOnly", "openOnly", "overdue", "dueSoon", "shortageOnly", "cancelStalled", "dispatchStalled", "cutoffMissed", "sort", "page", "size",
+  "holdOnly", "openOnly", "overdue", "dueSoon", "shortageOnly", "missingLeft", "cancelStalled", "dispatchStalled", "cutoffMissed", "sort", "page", "size",
 ] as const;
 
 export function fetchShipments(params: URLSearchParams, reason: AccessReason): Promise<Page> {
@@ -92,14 +92,23 @@ export function confirmShortage(waybillId: number, lines: ShortageLine[], basisD
 /** 못 받은 수량 가운데 환불도 재발송도 하지 않은 것 (STB-102). 재발송과 환불이 이 수량을 나눠 쓴다 */
 export const shortageLeft = (l: Row) => Math.max(0, Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHORTAGE_RESHIPMENT_REQUEST_QTY ?? 0) - Number(l.CANCELED_INSTEAD_OF_RESHIPMENT_QTY ?? 0));
 
-export type MissingRefundQuote = { qty: number; maxQty: number; reshippableQty: number; refundAmt: number; deliveryFeeAmt: number; rowVer: number };
+/** maxQty: 다시 보낼 재고가 없어 바로 환불할 수 있는 수량. customerMaxQty: 고객이 환불을 요청했을 때의 최대 (재고가 있어도) */
+export type MissingRefundQuote = {
+  itemNm: string; colorNm: string; sizeNm: string;
+  qty: number; maxQty: number; customerMaxQty: number; reshippableQty: number; refundAmt: number; deliveryFeeAmt: number; rowVer: number;
+};
 
-/** qty를 비우면 환불할 수 있는 최대 수량으로 */
+/** qty를 비우면 한도만 (금액 0) */
 export function quoteMissingRefund(waybillId: number, itemId: number, qty?: number): Promise<MissingRefundQuote> {
   return adminCall(`/api/admin/waybills/${waybillId}/missing-refunds/quote?shipmentRequestItemId=${itemId}${qty === undefined ? "" : `&qty=${qty}`}`);
 }
 
-export function requestMissingRefund(waybillId: number, b: { shipmentRequestItemId: number; qty: number; rowVer: number; expectedRefundAmt: number }): Promise<{ refundRequestId: number; refundAmt: number; deliveryFeeAmt: number }> {
+export type MissingRefundInput = {
+  shipmentRequestItemId: number; qty: number; rowVer: number; expectedRefundAmt: number; evidenceDesc: string;
+  customerRequest: { receiptChannelCd: string; receivedAt: string; reasonDesc: string } | null;
+};
+
+export function requestMissingRefund(waybillId: number, b: MissingRefundInput): Promise<{ refundRequestId: number | null; refundAmt: number; deliveryFeeAmt: number }> {
   return adminCall(`/api/admin/waybills/${waybillId}/missing-refunds`, { method: "POST", body: JSON.stringify(b) });
 }
 

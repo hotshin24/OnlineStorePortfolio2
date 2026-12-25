@@ -28,11 +28,14 @@ test("반품 목록: 메뉴로 열기, 도착 대기 → 반품 확인 → 완�
   await expect(row).toContainText("판매자 부담");
   await row.getByRole("button", { name: /^반품 확인/ }).click();
   const d = dialog(page, "고객 청약철회 반품 확인");
-  await expect(d.getByLabel("반품 수량")).toHaveValue("1");
+  await expect(d.getByLabel(/^반품 수량/)).toHaveValue("");   // 신청 수량은 안내로만, 도착한 수량은 사람이 넣음
+  await expect(d).toContainText("고객이 신청한 수량은 1개입니다");
+  await d.getByLabel(/^반품 수량/).fill("1");
+  await d.getByLabel(/^그중 정상/).fill("1");
   await d.getByRole("button", { name: "다음" }).click();
   await saveReturn(d);
-  const done = dialog(page, "반품 확인 완료");
-  await expect(done).toContainText("1회차 반품을 확인했습니다");
+  const done = dialog(page, "반품 확인 저장됨");
+  await expect(done).toContainText("1회차 반품을 저장했습니다");
   await done.getByRole("button", { name: "닫기" }).last().click();
   await expect(row).toHaveCount(0);   // 도착 대기 목록에서 빠짐
   await choose(page.getByRole("combobox", { name: "상태" }), "COMPLETED");
