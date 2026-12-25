@@ -31,6 +31,9 @@
   };
   const run = (name) => (window.RUN || {})[name];
 
+  /** 큰 글. result가 있으면 마지막 단계에서 그 글로 바뀐다 */
+  const big = (s) => `<h2 class="big${known(s.result) ? " turns" : ""}"><span>${t(s.headline)}</span>${known(s.result) ? `<span>${t(s.result)}</span>` : ""}</h2>`;
+
   window.SCENES = {
     privacy: {
       steps: 2,
@@ -39,14 +42,14 @@
 
     stats: {
       steps: 1,
-      html: (s, deck) => `<h2 class="big">${t(s.headline)}</h2>${s.frames.map((f, i) => `<div class="frame frame-${i}"><i></i><img alt="" src="media/stats_${i}.png" onerror="this.remove()"><span>${t(f)}</span></div>`).join("")}${tags(s, deck)}`,
+      html: (s, deck) => `${big(s)}${s.frames.map((f, i) => `<div class="frame frame-${i}"><i></i><img alt="" src="media/stats_${i}.png" onerror="this.remove()"><span>${t(f)}</span></div>`).join("")}${tags(s, deck)}`,
     },
 
     race: {
       steps: 3,
       html: (s, deck) => {
         const r = run("race"), sold = r && r.people.filter((p) => p.ok).length;
-        return `<h2 class="big">${t(s.headline)}</h2>
+        return `${big(s)}
         <ol class="crowd">${[...Array(50).keys()].map((i) => { const p = r && r.people[i]; return `<li class="${p ? (p.ok ? "ok" : "no") : ""}" style="--ms:${p ? p.ms * 20 : 0}ms"></li>`; }).join("")}</ol>
         ${r ? `<p class="score"><b>${sold}</b><span>${t(s.won)}</span><b>${r.people.length - sold}</b><span>${t(s.lost)}</span></p>` : ""}
         <p class="foot">${r ? `${t(s.slow)} · ` : ""}${t(s.small)}</p>${ran(s, deck, r)}${opener(s, "data")}`;
@@ -57,21 +60,21 @@
       steps: 2,
       html: (s, deck) => {
         const r = run("duplicate");
-        return `<h2 class="big">${t(s.headline)}</h2><ol class="taps">${[...Array(20).keys()].map((i) => `<li style="--i:${i}">Pay</li>`).join("")}</ol>
+        return `${big(s)}<ol class="taps">${[...Array(20).keys()].map((i) => `<li style="--i:${i}">Pay</li>`).join("")}</ol>
         <ul class="ones">${r ? lis(s.rows.map(([k, n]) => ({ n, v: r.made[k] })), (x) => `<b>${Number(x.v)}</b><span>${esc(x.n)}</span>`) : ""}</ul>${ran(s, deck, r)}`;
       },
     },
 
     silent: {
       steps: 3,
-      html: (s, deck) => `<h2 class="big">${t(s.headline)}</h2><p class="unk">${t(s.unknown)}</p><p class="again">${t(s.ask)}</p><p class="sure">${t(s.sure)}</p><ul class="zero">${lis(s.facts)}</ul><p class="foot">${t(s.small)}</p>${tags(s, deck)}`,
+      html: (s, deck) => `${big(s)}<p class="unk">${t(s.unknown)}</p><p class="again">${t(s.ask)}</p><p class="sure">${t(s.sure)}</p><ul class="zero">${lis(s.facts)}</ul><p class="foot">${t(s.small)}</p>${tags(s, deck)}`,
     },
 
     down: {
       steps: 2,
       html: (s, deck) => {
         const r = run("down");
-        return `<h2 class="big">${t(s.headline)}</h2>
+        return `${big(s)}
         <div class="stuck" style="--wait:${r ? r.aiSeconds : 0}s;--to:${r ? Math.round(r.aiSeconds) : 0}"><b>${t(s.ai)}</b><i></i><p class="w1">${t(s.waiting)}</p><p class="w2">${t(s.closed)}</p>${r ? `<p class="secs"></p>` : ""}</div>${r && r.recovered ? `<p class="back">${t(s.back)}</p>` : ""}
         <div class="flow"><p>${t(s.orders)}</p><ol>${r ? r.orders.map((ok, i) => `<li class="${ok ? "ok" : "no"}" style="--at:${((i + 1) / r.perSec).toFixed(2)}s"></li>`).join("") : ""}</ol>${r ? `<b>${r.orders.filter(Boolean).length} / ${r.orders.length}</b>` : ""}</div>
         <p class="foot">${t(s.small)}</p>${ran(s, deck, r)}`;
@@ -84,7 +87,7 @@
         const days = window.LAPSE || [], n = days.length;
         return `<div class="woven">${days.map((d, i) => `<i style="--i:${i};--n:${n}"></i>`).join("")}</div>
         <ol class="days">${days.map((d, i) => `<li style="--i:${i}"${i === n - 1 ? ' class="today1"' : ""}>${esc(d)}</li>`).join("")}</ol>
-        <p class="foot">${t(s.small)}</p>${tags(s, deck)}${opener(s, "diff")}`;
+        <p class="foot">${t(s.small)}</p>${big(s)}${tags(s, deck)}${opener(s, "diff")}`;
       },
     },
 
@@ -136,7 +139,7 @@
     returned: {
       steps: 3,
       html: (s, deck) => `
-        <h2 class="big">${t(s.headline)}</h2>
+        ${big(s)}
         <div class="pair"><i></i><i class="back"></i></div>
         <ol class="path">${lis(s.path)}</ol><p class="pathline">${t(s.pathLine)}</p>
         <ul class="values">${lis(s.values)}</ul>${tags(s, deck)}`,
@@ -181,14 +184,14 @@
 
     trace: {
       steps: 2,
-      html: (s, deck) => `<div class="screen"><img alt="" src="media/${esc(s.shot)}"></div>
+      html: (s, deck) => `<div class="screen"><img alt="" src="media/${esc(s.shot)}"></div>${big(s)}
         <p class="cap"><span>${t(s.capLabel)}</span><b>${t(s.cap)}</b></p>${tags(s, deck)}`,
     },
 
     lies: {
       steps: 2,
       html: (s, deck) => `
-        <h2 class="big">${t(s.headline)}</h2><div class="lines" style="--n:${s.stopped.filter(known).length}"><i class="wall"></i>
+        ${big(s)}<div class="lines" style="--n:${s.stopped.filter(known).length}"><i class="wall"></i>
         <div class="row stop"><ul>${lis(s.stopped)}</ul><p>${t(s.stoppedLabel)}</p></div>
         ${s.passed.some(known) ? `<div class="row pass"><ul>${lis(s.passed)}</ul><p>${t(s.passedLabel)}</p></div>` : ""}</div>
         <p class="today">${t(s.today)}</p>${tags(s, deck)}`,
@@ -203,7 +206,7 @@
       steps: 5,
       html: (s, deck) => `
         <ol class="stops">${s.stops.map((x, i) => `<li class="n${i}${x.bad ? " bad" : ""}"><i></i><span>${t(x.who)}</span><b>${t(x.n)}</b><p>${t(x.t)}</p></li>`).join("")}</ol>
-        <ul class="metrics">${lis(s.metrics)}</ul>${tags(s, deck)}`,
+        ${big(s)}<ul class="metrics">${lis(s.metrics)}</ul>${tags(s, deck)}`,
     },
 
     question: {

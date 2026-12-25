@@ -55,7 +55,7 @@ ol, ul { list-style: none; }
 .ask p { font-size: 176px; font-weight: 800; line-height: 1.22; letter-spacing: -.045em; max-width: 1500px; }
 .ask p::before { content: "“"; } .ask p::after { content: "”"; }
 .meeting.s1 .ask { transform: translate(-40px, 14px) scale(.2); }
-.deadlock.s2 .tags em, .meeting.s1 .tags em { opacity: 0; }
+.deadlock.s2 .tags em, .meeting.s1 .tags em { display: none; }
 .meeting.s1 .ask p { max-width: none; white-space: nowrap; }
 .meeting.s1 .ask { height: 440px; }
 .lead { position: absolute; left: 0; right: 0; top: 118px; height: 92px; padding: 0 60px; display: flex; align-items: center; gap: 28px; background: #000; color: var(--hot); font-size: 40px; clip-path: inset(0 50%); transition: clip-path .8s var(--ease) .35s; }
@@ -100,7 +100,7 @@ ol, ul { list-style: none; }
 /* 세 줄이 내려와 한 상품에서 만난다 */
 .meet li::after { content: ""; position: absolute; left: 60px; top: 312px; width: 14px; height: 78px; background: #000; transform: scaleY(0); transform-origin: 0 0; transition: transform .5s calc(1.2s + var(--i) * .25s); } .meeting.s2 .meet li::after { transform: none; }
 .met { position: absolute; left: 0; right: 0; top: 388px; height: 200px; padding-left: 52px; background: #000; color: var(--hot); font-size: 150px; font-weight: 800; letter-spacing: -.05em; line-height: 184px; clip-path: inset(0 100% 0 0); transition: clip-path .9s var(--ease) 2.1s; } .meeting.s2 .met { clip-path: inset(0); }
-.how { position: absolute; left: 60px; bottom: 26px; width: 900px; font-size: 28px; line-height: 1.4; }
+.how { position: absolute; left: 60px; bottom: 22px; width: 960px; font-size: 28px; line-height: 1.4; }
 .sheet .closing { position: absolute; right: 0; bottom: 0; width: 860px; padding: 0 60px 26px 0; text-align: right; font-size: 104px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
 .meeting .tags { left: auto; right: 60px; top: 30px; bottom: auto; }
 .meeting .tags span { border-color: #000; background: var(--hot); }
@@ -116,6 +116,8 @@ ol, ul { list-style: none; }
 .op-net { background-color: var(--hot); background-image: var(--eye-net); color: #000; } .op-net b, .op-net h2 { background: var(--hot); }
 .op-diff { background-color: var(--be01); background-image: var(--eye-diff); } .op-diff b, .op-diff h2 { background: var(--be01); }
 .big { font-size: 104px; font-weight: 800; letter-spacing: -.045em; line-height: 1.15; }
+.turns span + span { position: absolute; left: 0; top: 0; white-space: nowrap; opacity: 0; } .s1 .turns span:first-child { animation: hide .01s both; } .s1 .turns span + span { animation: show .01s both; }
+.race.s1 .turns span { animation: none; } .race.s2 .turns span:first-child { animation: hide .01s 3.6s both; } .race.s2 .turns span + span { animation: show .01s 3.6s both; }
 .foot { position: absolute; right: 60px; bottom: 40px; font-size: 28px; }
 .btn { display: inline-block; background: var(--gs05); color: #fff; font-weight: 700; }
 
@@ -133,7 +135,7 @@ ol, ul { list-style: none; }
 .shop-before .btn { background: none; color: var(--gs03); outline: 3px dashed var(--gs03); }
 .design.s1 .shop-after .btn { animation: press .5s 1.8s 2 alternate both; }
 @keyframes press { to { background: #000; transform: translateY(8px) scale(.97); } }
-.pressed { position: absolute; right: 60px; top: 24px; font-size: 90px; font-weight: 800; letter-spacing: -.04em; padding: 0 20px; background: var(--hot); opacity: 0; }
+.pressed { position: absolute; left: 0; right: 0; top: 0; height: 160px; padding-left: 60px; font-size: 96px; font-weight: 800; letter-spacing: -.045em; line-height: 146px; background: var(--hot); opacity: 0; }
 .design.s1 .pressed { animation: show .2s 2.3s both; }
 .design .tags { bottom: 30px; }
 
@@ -212,7 +214,7 @@ ol, ul { list-style: none; }
 /* 8. 사진 한 장 */
 .shot { position: absolute; left: 0; top: 0; bottom: 0; width: 1920px; background: #cbc9bf var(--eye-photo) 50% 50% / 1920px 1080px; transition: width .9s var(--ease); }
 .photo.s1 .shot { width: 700px; }
-.shot h2, .found h2 { position: absolute; left: 40px; top: 30px; padding: 0 20px 10px; font-size: 84px; font-weight: 800; letter-spacing: -.045em; background: var(--hot); }
+.photo .shot h2 { width: 640px; } .shot h2, .found h2 { position: absolute; left: 40px; top: 30px; padding: 0 20px 10px; font-size: 84px; font-weight: 800; letter-spacing: -.045em; background: var(--hot); }
 .read { position: absolute; left: 700px; top: 0; bottom: 0; width: 460px; border-right: 3px solid #000; background: var(--hot) var(--eye-net) -700px 0 / 1920px 1080px; clip-path: inset(0 100% 0 0); transition: clip-path .8s var(--ease); }
 .photo.s1 .read { clip-path: inset(0); }
 .read ul { position: absolute; left: 0; right: 0; top: 330px; } .read li { width: max-content; margin: 0 auto 40px; padding: 10px 40px 24px; font-size: 120px; font-weight: 800; line-height: 1.2; letter-spacing: -.045em; background: #000; color: var(--hot); }
@@ -237,12 +239,12 @@ ol, ul { list-style: none; }
 .hands li:last-child { background: #000; color: var(--hot); height: 318px; }
 
 /* 11. 실제 관제 화면 */
-.screen { position: absolute; inset: 0; overflow: hidden; background: #f3f4f7; } .screen img { position: absolute; width: 2490px; left: -519px; top: 6px; }
+.screen { position: absolute; inset: 0; overflow: hidden; background: #f3f4f7; } .screen img { position: absolute; width: 2208px; left: -420px; top: 132px; } .trace .big { position: absolute; left: 0; right: 0; top: 0; height: 132px; padding-left: 60px; font-size: 88px; line-height: 118px; background: var(--hot); }
 .cap { position: absolute; left: 1300px; right: 0; bottom: 0; height: 330px; padding: 26px 0 0 40px; background: #000; color: var(--hot); clip-path: inset(100% 0 0); transition: clip-path .7s var(--ease); } .trace.s1 .cap { clip-path: inset(0); }
 .cap span { font-size: 52px; font-weight: 700; } .cap b { display: block; font: 400 180px/1.15 "Old Standard TT", serif; letter-spacing: -.05em; }
 
 /* 12. 막은 말, 지나간 말 */
-.lies .big { position: absolute; left: 60px; top: 90px; }
+.lies .big { position: absolute; left: 60px; top: 90px; } .down .big { top: 84px !important; font-size: 92px; }
 .wall { position: absolute; left: 1330px; top: 300px; height: calc(var(--n) * 126px + 2px); width: 40px; background: #000; }
 .lies .row { position: absolute; left: 0; right: 0; } .stop { top: 300px; } .pass { top: calc(342px + var(--n) * 126px); }
 .row ul { position: absolute; left: 60px; } .row li { width: max-content; font-size: 84px; font-weight: 700; line-height: 126px; letter-spacing: -.03em; }
@@ -252,7 +254,7 @@ ol, ul { list-style: none; }
 .pass p { color: var(--rd01); top: 60px; left: 60px; }
 .pass ul { left: auto; right: 60px; } .pass li { margin-left: auto; }
 .lies.s1 .pass li { animation: slide 1.4s var(--ease) calc(var(--i) * .3s) both; } @keyframes slide { from { transform: translateX(-1200px); } }
-.today { position: absolute; right: 60px; top: 130px; font-size: 48px; font-weight: 800; }
+.today { position: absolute; right: 60px; top: 236px; font-size: 40px; font-weight: 800; }
 
 /* 13. 만드는 AI와 확인하는 AI */
 .makers, .journey { background: var(--be01); }
@@ -319,7 +321,7 @@ ol, ul { list-style: none; }
 .who { position: absolute; left: 60px; bottom: 56px; display: flex; gap: 70px; font-size: 84px; font-weight: 800; letter-spacing: -.04em; opacity: 0; transition: opacity .3s .8s; } .privacy.s1 .who { opacity: 1; }
 
 /* 큰 화면과 손안의 화면. media/stats_0.png, stats_1.png가 있으면 그 안에 들어간다 */
-.stats { background: #cbc9bf var(--eye-photo) 0 0 / 1920px 1080px; } .stats .big { position: absolute; left: 0; top: 0; padding: 20px 60px 34px; background: #fff; }
+.stats { background: #cbc9bf var(--eye-photo) 0 0 / 1920px 1080px; } .stats .big { position: absolute; left: 0; top: 0; padding: 20px 50px 34px 60px; font-size: 88px; background: #fff; }
 .frame { position: absolute; background: #171412; overflow: hidden; } .frame-0 { left: 60px; top: 250px; width: 1240px; height: 700px; } .frame-1 { left: 1420px; top: 120px; width: 400px; height: 830px; }
 .frame i { position: absolute; inset: 0; background: var(--eye-data) 30% 30% / 1920px 1080px; } .frame-1 i { background-position: 72% 40%; } .frame img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
 .frame span { position: absolute; left: 0; bottom: 0; padding: 4px 24px 12px; background: #fff; font-size: 56px; font-weight: 800; letter-spacing: -.04em; } .stats .tags span { background: #fff; }
@@ -373,6 +375,8 @@ ol, ul { list-style: none; }
 .days li { position: absolute; left: 0; bottom: 120px; padding: 0 40px 0 36px; background: var(--be01); font: 400 300px/1.02 "Old Standard TT", serif; letter-spacing: -.05em; opacity: 0; } .lapse.s1 .days li { animation: day .24s calc(.9s + var(--i) * .24s) steps(1, end); } .lapse.s1 .days .today1 { animation: show .01s calc(.9s + var(--i) * .24s) both; } @keyframes day { from, to { opacity: 1; } }
 .lapse .foot, .lapse .tags span { background: var(--be01); } .lapse .foot { padding: 4px 16px 8px; }
 
+.lapse .big { position: absolute; left: 0; bottom: 426px; padding: 0 40px 14px 48px; background: var(--be01); }
+.journey .big { position: absolute; left: 60px; top: 892px; font-size: 68px; opacity: 0; transition: opacity .3s .6s; } .journey.s2 .big { opacity: 1; }
 /* 추가 시연 */
 .extra { background: var(--hot); color: #000; } .extra h2 { position: absolute; left: 60px; top: 60px; font-size: 72px; font-weight: 800; letter-spacing: -.04em; } .extra .tags { left: auto; right: 60px; top: 30px; bottom: auto; } .extra .one { position: absolute; left: 54px; right: 60px; bottom: 80px; font-size: 170px; font-weight: 800; letter-spacing: -.055em; line-height: 1.16; }
 
