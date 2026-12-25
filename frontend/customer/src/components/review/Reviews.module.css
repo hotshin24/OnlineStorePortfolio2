@@ -138,7 +138,8 @@
   gap: var(--sp15);
 }
 
-.photos > li > div {
+/* 글 쪽 칸만. 사진 칸(.photo)에 걸면 큰 사진이 80px 밖으로 넘쳐 아래 단추를 덮는다 */
+.photos > li > div:not(.photo) {
   display: grid;
   align-content: start;
   justify-items: start;

@@ -11,7 +11,9 @@ test.skip(process.env.MOCK_REVIEWS !== "on", "MOCK_REVIEWS=on일 때만 (상품�
 
 const PHOTO = join(__dirname, "photo-gps.jpg");
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-const img = (r: Route) => r.fulfill({ contentType: "image/png", body: PIXEL });
+// 실제 크기의 사진(1200×1600). 1픽셀이면 사진이 칸 밖으로 넘쳐도 드러나지 않는다 (실제 서버 시험에서 찾음)
+const BIG = readFileSync(join(__dirname, "photo-big.jpg"));
+const img = (r: Route) => r.fulfill({ contentType: "image/jpeg", body: BIG });
 const err = (r: Route, [status, body]: readonly [number, unknown]) => json(r, body, status);
 const axe = async (page: Page, where: string) => {
   const v = (await new AxeBuilder({ page }).include(where).analyze()).violations;
@@ -357,6 +359,9 @@ test.describe("내 상품평", () => {
   test("상태마다 문구와 할 수 있는 일", async ({ page }) => {
     await mine(page, list);
     await page.goto(`${CUSTOMER}/account/reviews?tab=reviewed`);
+    const photo = page.getByRole("img", { name: "Your photo 1" }).first();
+    await expect(photo).toBeVisible();
+    expect(await photo.boundingBox()).toMatchObject({ width: 80, height: 80 });
     const want: [string, string, boolean, boolean][] = [ // 상태, 문구, 고치기, 이의
       ["published", "Posted", true, false],
       ["periodEnded", "Posted", false, false],
