@@ -733,7 +733,7 @@ class WishlistAndAlertTest {
 
     @Test
     @DisplayName("[23] 보내기 직전에 상품이 잠깐 가려져 대기로 돌아간 재입고 신청은, 다시 보이면 새 입고가 없어도 받는다 (발매와 같게)")
-    void hiddenForAWhile() throws Exception {
+    void hiddenIndependent() throws Exception {
         Member a = join();
         long id = request(a);
         arrive(5, 5);
