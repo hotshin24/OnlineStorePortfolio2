@@ -117,9 +117,8 @@ function AgentCard({ c, question, basis: b, m, short }: { c: Child; question?: s
   const f = faceOf(c.agentCd, c.name), id = `agent-${c.agentCd}`, live = c.status === "RUNNING" || c.status === "ACCEPTED", ok = c.status === "SUCCEEDED" || c.status === "PARTIALLY_SUCCEEDED";
   const answer = c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
   const early = ok ? earlyNumber(c, question) : null;
-  const what = c.agentCd === "PRICE_REVIEW" ? TEXT.discount : TEXT.rank("");
   // 종합된 값이 있으면 그것을, 아니면 끝난 순간 표에서 읽은 수
-  const line = !ok ? null : c.agentCd === "PRICE_REVIEW" && m?.discount ? `${TEXT.discount} ${m.discount}%` : c.agentCd === "SALES_ANALYST" && m?.rank ? `${TEXT.rank("")} ${m.rank.rank}위` : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? `${TEXT.stock} ${m.stock.qty}장` : early ? `${what} ${early.n}${early.unit}` : f.done;
+  const line = !ok ? null : c.agentCd === "PRICE_REVIEW" && m?.discount ? `${TEXT.discount} ${m.discount}%` : c.agentCd === "SALES_ANALYST" && m?.rank ? `${TEXT.rank(m.rank.period)} ${m.rank.rank}위` : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? `${TEXT.stock} ${m.stock.qty}장` : early ? `${TEXT.discount} ${early.n}${early.unit}` : f.done;
   return (
     <li className={`${styles.card} ${live ? styles.cardLive : ""} ${c.status === "FAILED" ? styles.cardBad : ""} ${isSkipped(c) ? styles.cardSkip : ""}`} style={colors(f)} data-agent={c.agentCd} aria-labelledby={id}>
       <h3 id={id}><Icon name={f.icon} />{f.name}</h3>
@@ -128,7 +127,7 @@ function AgentCard({ c, question, basis: b, m, short }: { c: Child; question?: s
       {c.status === "FAILED" && <><p className={styles.plain}>{TEXT.failed}</p><p>{TEXT.notNormal}{c.failure && ` ${c.failure}`}</p></>}
       {isSkipped(c) && <p>{c.status === "NOT_PERMITTED" ? "이 자료를 볼 권한이 없어 분석하지 않았습니다." : "지금 사용할 수 없어 분석하지 않았습니다."} {TEXT.notNormal}</p>}
       {ok && (short ? <p className={styles.oneLine}>{line}</p>
-        : early ? <><p className={styles.num} data-num>{early.n}<small>{early.unit}</small></p><p className={styles.what}>{what}</p></>
+        : early ? <><p className={styles.num} data-num>{early.n}<small>{early.unit}</small></p><p className={styles.what}>{TEXT.discount}</p></>
           : <p className={styles.plain} data-num>{f.done}</p>)}
       {ok && <p className={styles.from}><b>{TEXT.dbValue}</b> {b ? [b.what, b.period, b.scope, b.readAt && `${clock(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ") : f.target}</p>}
       {answer && (
@@ -147,7 +146,7 @@ export function Insight({ m, others, spots, move, fake }: { m: Metrics; others: 
   const { data: me } = useMe(), box = useRef<HTMLElement>(null), once = useRef(false);
   const cells = [
     m.discount && { agentCd: "PRICE_REVIEW", n: m.discount, unit: "%", name: TEXT.discount, sub: TEXT.discountSub },
-    m.rank && { agentCd: "SALES_ANALYST", n: m.rank.rank, unit: "위", name: TEXT.rank(m.rank.period ?? ""), sub: TEXT.rankSub(m.rank.qty) },
+    m.rank && { agentCd: "SALES_ANALYST", n: m.rank.rank, unit: "위", name: TEXT.rank(m.rank.period), sub: TEXT.rankSub(m.rank.qty) },
     m.stock && { agentCd: "OPERATIONS_ASSISTANT", n: m.stock.qty, unit: "장", name: TEXT.stock, sub: TEXT.stockSub(m.stock.what) },
   ].filter((x) => !!x);
   useLayoutEffect(() => {
@@ -164,7 +163,7 @@ export function Insight({ m, others, spots, move, fake }: { m: Metrics; others: 
     e.querySelectorAll<HTMLElement>("[data-late]").forEach((n) => n.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 950 }));
   }, [move, spots]);
   // 값이 있는 문장만 쓴다. 앞 문장을 쓸 수 없으면 서버의 규칙이 찾은 이름을 그대로
-  const say = [m.discount && m.rank?.period ? TEXT.rankAndDiscount(m.rank.period, m.rank.rank, m.discount) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(m.stock.qty)].filter(Boolean).join(" ");
+  const say = [m.discount && m.rank ? TEXT.rankAndDiscount(m.rank.period, m.rank.rank, m.discount) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(m.stock.qty)].filter(Boolean).join(" ");
   return (
     <section ref={box} className={styles.insight} aria-labelledby="insight-h">
       <p className={styles.top}><strong id="insight-h">{m.styleNo}</strong><span>{TEXT.rule}</span>{fake && <span>가짜 모델 답 · 시험용</span>}</p>

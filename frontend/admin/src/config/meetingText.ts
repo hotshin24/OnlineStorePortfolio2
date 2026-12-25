@@ -38,11 +38,11 @@ export const TEXT = {
   // 모델이 자료의 줄을 빠뜨려도 비어 보인다 (STB-158). "없다"고 단정하지 않는다
   none: "교차 분석에서 확인된 상품이 없습니다.",
   noneNote: "답에 나온 품번끼리만 비교한 결과입니다. 답에서 빠진 상품이 있을 수 있으며, 문제가 없다는 뜻은 아닙니다.",
-  discount: "요청 할인율", rank: (period: string) => `${period} 판매 금액 순위`.trim(), stock: "주문 가능 재고",
+  discount: "요청 할인율", rank: (period: string) => `${period.replace(/간$/, "")} 판매 금액 순위`, stock: "주문 가능 재고",
   discountSub: "결재 대기", rankSub: (qty: string) => `${qty}장 판매`, stockSub: (what: string) => `안전 재고 제외 · ${what}`,
   basis: "기준: 판매 금액 10위 이내, 사이즈별 주문 가능 재고 5장 이하",
   /** 값이 있는 문장만 쓴다. 순위, 할인율, 수량, 기간은 이 실행이 조회한 값이다 */
-  rankAndDiscount: (period: string, rank: string, rt: string) => `${period}간 판매 금액 ${rank}위인 상품에 ${rt}% 할인 요청이 접수되었습니다.`,
+  rankAndDiscount: (period: string, rank: string, rt: string) => `${period} 판매 금액 ${rank}위인 상품에 ${rt}% 할인 요청이 접수되었습니다.`,
   stockNow: (qty: string) => `현재 주문 가능 재고는 ${qty}장입니다.`,
   authority: "최종 승인 권한은 관리자에게 있습니다.",
   links: { stock: "재고 상세", price: "가격 요청 상세", simulate: "할인 시뮬레이션" },
