@@ -320,6 +320,9 @@ public enum ErrorCode {
     COUPON_SOLD_OUT(HttpStatus.CONFLICT),                  // 총 발급 한도 소진 (PM-34 A) 또는 예산 소진
     COUPON_MEMBER_NOT_ELIGIBLE(HttpStatus.CONFLICT),       // 회원 조건에 맞지 않음. 어떤 조건인지 알리지 않음 (PM-19 A)
     BUDGET_EVENT_CONFLICT(HttpStatus.CONFLICT),            // 같은 예산 사건인데 금액이나 원천이 다름 (PM-163)
+    COUPON_PACK_NOT_FOUND(HttpStatus.NOT_FOUND),
+    COUPON_PACK_INVALID(HttpStatus.BAD_REQUEST),           // 쿠폰팩과 구성의 입력이 틀림
+    COUPON_PACK_STATE(HttpStatus.CONFLICT),                // 지금 상태에서 할 수 없는 처리
     COUPON_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없는 회원 쿠폰 (관리자)
     COUPON_NOT_REVOCABLE(HttpStatus.CONFLICT),             // 예약·사용·만료·회수된 쿠폰은 회수할 수 없음
     COUPON_NOT_USABLE(HttpStatus.CONFLICT),                // 주문에 쓸 수 없는 쿠폰 (남의 것, 예약·사용·만료·회수됨)
