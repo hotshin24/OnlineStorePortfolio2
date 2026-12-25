@@ -74,12 +74,13 @@ public class ClosingService {
      * 마감 앞의 대사: 실재고와 원장 합계, 월초·월말 스냅샷과 그 사이 증감 (AD-63 A 조건).
      * @param snapshotCompared 월초와 월말을 견준 현재고 수. 0이면 그 비교는 하지 못한 것이다
      * @param mismatches       맞지 않는 현재고. 100개까지
+     * @param negatives        말일 수량이 음수가 되는 현재고. 하나라도 있으면 마감하지 못한다. 0으로 고치지 않고 원장을 바로잡는다
      */
-    public record Reconciliation(int snapshotCompared, List<ClosingMapper.Mismatch> mismatches) {}
+    public record Reconciliation(int snapshotCompared, List<ClosingMapper.Mismatch> mismatches, List<Long> negatives) {}
 
     public Reconciliation reconcile(YearMonth ym) {
         LocalDate start = ym.atDay(1).minusDays(1), end = ym.atEndOfMonth();
-        return new Reconciliation(mapper.countSnapshotPairs(start, end), mapper.findMismatches(start, ym.atDay(1), end, 100));
+        return new Reconciliation(mapper.countSnapshotPairs(start, end), mapper.findMismatches(start, ym.atDay(1), end, 100), mapper.findNegativeMonthEnd(end, 100));
     }
 
     /** 가마감: 늦게 확정되는 사유만 더 받는다 (IC-264 A) */
@@ -108,10 +109,17 @@ public class ClosingService {
     public Row close(YearMonth ym, String note, long adminId) {
         String memo = note == null || note.isBlank() ? null : note.strip();
         if (memo != null && memo.length() > 334) throw new BusinessException(ErrorCode.INVALID_REQUEST, "마감 메모는 334자까지 적을 수 있습니다.");
-        int off = reconcile(ym).mismatches().size();
+        if (!enabled) throw refused(List.of("NOT_STARTED"));
+        refresh(ym);   // 지난 밤 뒤에 앞 달 날짜로 들어온 원장까지 스냅샷에 넣고 견준다
+        Reconciliation r = reconcile(ym);
+        if (!r.negatives().isEmpty()) throw new BusinessException(ErrorCode.STOCK_CLOSING_NOT_ALLOWED, "말일 수량이 음수가 되는 재고가 있습니다. 원장을 바로잡은 뒤 마감해 주세요.",
+                Map.of("problems", List.of("NEGATIVE_MONTH_END"), "stockIds", r.negatives()));
+        int off = r.mismatches().size();
         if (off > 0 && memo == null) throw new BusinessException(ErrorCode.STOCK_CLOSING_NOT_ALLOWED, "수량이 맞지 않는 재고가 있습니다. 그대로 마감하는 까닭을 적어 주세요.",
                 Map.of("problems", List.of("NOTE_REQUIRED"), "mismatchCnt", off));
-        return tx.execute(s -> closeLocked(ym, memo, adminId));
+        Row closed = tx.execute(s -> closeLocked(ym, memo, adminId));
+        if (closed.closingRevisionCnt > 0) recalculatePending();
+        return mapper.findAll().stream().filter(x -> x.monthlyClosingId.equals(closed.monthlyClosingId)).findFirst().orElseThrow();
     }
 
     private Row closeLocked(YearMonth ym, String memo, long adminId) {
@@ -128,8 +136,30 @@ public class ClosingService {
             r.closedLedgerNetQty = sum.netQty;
             r.openExceptionCnt = open;
             r.closingNoteCn = memo;
-            if (r.closingRevisionCnt > 0) r.snapshotRecalculatedAt = now;   // 스냅샷을 만드는 배치가 아직 없어 다시 계산할 것이 없다 (IC-271 재확인 A). 배치가 생기면 배치가 채운다
         });
+    }
+
+    private void refresh(YearMonth from) {
+        tx.executeWithoutResult(s -> mapper.findSnapshotDates(from.atDay(1)).forEach(d -> mapper.refillSnapshot(new java.util.HashMap<>(Map.of("dt", d)))));
+    }
+
+    /**
+     * 다시 마감한 달부터의 스냅샷을 원장으로 다시 계산하고 끝난 때를 적는다 (IC-255 A, IC-271 A). 한 트랜잭션이고, 그사이 다시 열렸으면 되돌린다.
+     * 마감한 직후에 부르고, 그때 실패한 것은 매일 작업이 이어 한다. @return 마친 달 수
+     */
+    public int recalculatePending() {
+        int n = 0;
+        for (Row r : mapper.findAll().reversed()) {
+            boolean pending = r.monthlyClosingStatusCd.equals("CLOSED") && r.closingRevisionCnt > 0 && (r.snapshotRecalculatedAt == null || r.snapshotRecalculatedAt.isBefore(r.closedAt));
+            if (!pending) continue;
+            n += Boolean.TRUE.equals(tx.execute(s -> ActorContext.callAs(new Actor(com.shop.common.actor.ActorType.BATCH, "INV_CLOSING"), () -> {
+                mapper.findSnapshotDates(YearMonth.parse(r.closingYm, ClosingLedgerGuard.YM).atDay(1)).forEach(d -> mapper.refillSnapshot(new java.util.HashMap<>(Map.of("dt", d))));
+                boolean same = mapper.markRecalculated(r.monthlyClosingId, r.closingRevisionCnt, r.closedAt, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS), new com.shop.common.persistence.Audited() {}) == 1;
+                if (!same) s.setRollbackOnly();
+                return same;
+            }))) ? 1 : 0;
+        }
+        return n;
     }
 
     /** 마감 수정: 요청한 사람과 다른 관리자가 승인하면 그 달에 다시 원장을 넣을 수 있다 (IC-251 A). @param approver 지금 처리하는 관리자 */

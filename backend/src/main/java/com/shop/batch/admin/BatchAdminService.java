@@ -53,6 +53,7 @@ public class BatchAdminService {
     static final Map<String, String> PROCEDURES = Map.ofEntries(
             Map.entry("PARTITION_MAINTENANCE", "PARTITION_MAINTENANCE_RUN"),
             Map.entry("ORD_CART_PURGE", "ORD_CART_PURGE_RUN"),
+            Map.entry("INV_SNAPSHOT", "INV_SNAPSHOT_RUN"),
             Map.entry("MBR_PII_PURGE", "MBR_PII_PURGE_RUN"),
             Map.entry("SYS_ADMIN_RETENTION_PURGE", "SYS_ADMIN_RETENTION_PURGE_RUN"),
             Map.entry("SYS_ADMIN_RETIRED_PII_PURGE", "SYS_ADMIN_RETIRED_PII_PURGE_RUN"),

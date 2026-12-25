@@ -64,5 +64,12 @@ public interface ClosingMapper {
     List<Mismatch> findMismatches(@Param("startDt") LocalDate startDt, @Param("from") LocalDate from, @Param("to") LocalDate to, @Param("limit") int limit);
     /** 월초와 월말 스냅샷이 둘 다 있는 현재고 수 */
     int countSnapshotPairs(@Param("startDt") LocalDate startDt, @Param("to") LocalDate to);
+    /** 그달 말일의 수량이 음수로 계산되는 현재고. 앞 달 날짜로 늦게 넣은 원장 때문이다. 있으면 마감하지 못한다 */
+    List<Long> findNegativeMonthEnd(@Param("to") LocalDate to, @Param("limit") int limit);
+    List<LocalDate> findSnapshotDates(@Param("from") LocalDate from);
+    /** 있는 스냅샷 하루치를 원장으로 다시 계산한다 (V237). 트랜잭션 안에서 부른다 */
+    void refillSnapshot(java.util.Map<String, Object> call);
+    /** 그사이 다시 열거나 다시 마감했으면 0 */
+    int markRecalculated(@Param("id") long id, @Param("revisionCnt") int revisionCnt, @Param("closedAt") LocalDateTime closedAt, @Param("at") LocalDateTime at, @Param("w") Audited w);
     int countOpenExceptions(@Param("before") LocalDateTime before);
 }

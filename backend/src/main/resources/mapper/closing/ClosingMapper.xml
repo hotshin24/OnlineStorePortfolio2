@@ -38,6 +38,19 @@
          WHERE PHYSICAL_QTY &lt;&gt; LEDGER_QTY OR (START_QTY IS NOT NULL AND END_QTY IS NOT NULL AND START_QTY + MONTH_DELTA_QTY &lt;&gt; END_QTY)
          ORDER BY STOCK_ID LIMIT #{limit}
     </select>
+    <select id="findNegativeMonthEnd" resultType="long">
+        SELECT s.STOCK_ID FROM INV_STOCK s
+          JOIN (SELECT STOCK_ID, SUM(NORMAL_DELTA_QTY) AS N, SUM(INSPECTION_PENDING_DELTA_QTY) AS I, SUM(DEFECTIVE_DELTA_QTY) AS D, SUM(HOLD_DELTA_QTY) AS H
+                  FROM INV_STOCK_LEDGER WHERE BUSINESS_DT &gt; #{to} GROUP BY STOCK_ID) l ON l.STOCK_ID = s.STOCK_ID
+         WHERE s.NORMAL_QTY &lt; l.N OR s.INSPECTION_PENDING_QTY &lt; l.I OR s.DEFECTIVE_QTY &lt; l.D OR s.HOLD_QTY &lt; l.H
+         ORDER BY s.STOCK_ID LIMIT #{limit}
+    </select>
+    <select id="findSnapshotDates" resultType="java.time.LocalDate">SELECT DISTINCT SNAPSHOT_DT FROM INV_STOCK_SNAPSHOT WHERE SNAPSHOT_DT &gt;= #{from} ORDER BY SNAPSHOT_DT</select>
+    <update id="refillSnapshot" statementType="CALLABLE">{CALL INV_SNAPSHOT_FILL(#{dt}, 'Y', 'INV_CLOSING', #{written,mode=OUT,jdbcType=INTEGER}, #{negative,mode=OUT,jdbcType=INTEGER}, #{sample,mode=OUT,jdbcType=VARCHAR})}</update>
+    <update id="markRecalculated">
+        UPDATE INV_MONTHLY_CLOSING SET SNAPSHOT_RECALCULATED_AT = #{at}, UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
+         WHERE MONTHLY_CLOSING_ID = #{id} AND CLOSING_REVISION_CNT = #{revisionCnt} AND CLOSED_AT = #{closedAt} AND MONTHLY_CLOSING_STATUS_CD = 'CLOSED'
+    </update>
     <select id="countSnapshotPairs" resultType="int">
         SELECT COUNT(*) FROM INV_STOCK_SNAPSHOT a JOIN INV_STOCK_SNAPSHOT z ON z.STOCK_ID = a.STOCK_ID AND z.SNAPSHOT_DT = #{to} WHERE a.SNAPSHOT_DT = #{startDt}
     </select>

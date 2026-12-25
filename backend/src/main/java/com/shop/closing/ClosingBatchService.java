@@ -31,6 +31,7 @@ public class ClosingBatchService {
     public BatchRunRow prepareMonths() {
         return runner.runCheck(JOB, ctx -> {
             ctx.each(List.of(ctx.now().toLocalDate()), d -> "MONTHS:" + d, d -> closing.prepareMonths(d) > 0 ? Outcome.SUCCESS : Outcome.SKIPPED);
+            closing.recalculatePending();
             checks.run(ctx, JOB, "재고 월 마감 검증", List.of("CLOSED_MONTH_CHANGED"), r -> closing.changedAfterClosing().size(), (r, max) -> closing.changedAfterClosing().stream().limit(max).toList(), null);
         });
     }
