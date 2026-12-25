@@ -220,11 +220,28 @@ class AiRunStore {
     }
 
     /** 회의실의 부분에는 모델이 쓴 글이 없다 (회의글-1 A). 여기서 바꿔 저장하므로 카드, 보고서, 음성, 다음 회차, 다시 열기가 모두 서버의 글을 읽는다 */
-    private AiAnswer meetingPart(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
-        if (AiCatalog.phrases(def.code()) != null) return read(def, given, result, rules);   // 고르기만 하는 도우미의 글은 이미 서버의 것이다
+    private AiAnswer meetingPart(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules, MeetingConflicts.Focus focus) {
         Map<String, Goods> goods = goods(result.evidence().values().stream().filter(Outcome::ok).flatMap(o -> o.rows().stream()).map(r -> r.get("styleNo")).filter(java.util.Objects::nonNull).map(Object::toString).collect(java.util.stream.Collectors.toSet()));
+        if (AiCatalog.phrases(def.code()) != null) {   // 고르기만 하는 도우미의 글은 이미 서버의 것이다
+            AiAnswer p = read(def, given, result, rules);
+            return p == null ? null : p.withMeeting(new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, null, facts(def, result, goods, focus), null));
+        }
         AiAnswer a = AiAnswerReader.readRows(result.answer(), result.evidence(), rules, MeetingWords.text(result.evidence().values(), no -> goods.getOrDefault(no, Goods.UNKNOWN)));
-        return com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, true);
+        AiAnswer done = com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, true);
+        return done == null ? null : done.withMeeting(new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, null, facts(def, result, goods, focus), null));
+    }
+
+    /** 이 도우미가 읽은 상품의 값. 종합을 기다리지 않고 도우미가 끝난 때에 화면이 읽는다 */
+    private static List<AiAnswer.ProductFacts> facts(AiDefinition def, AiRunLoop.Result result, Map<String, Goods> goods, MeetingConflicts.Focus focus) {
+        List<MeetingConflicts.Seen> seen = result.evidence().values().stream().filter(Outcome::ok).map(o -> focus.narrow(MeetingConflicts.seen(def.name(), o))).filter(java.util.Objects::nonNull).toList();   // 정한 요청이 있으면 다른 요청의 값은 여기에도 싣지 않는다 (HX-41)
+        List<String> nos = seen.stream().flatMap(s -> s.rows().stream()).map(r -> r.get("styleNo")).filter(java.util.Objects::nonNull).map(Object::toString).filter(focus::has).distinct().toList();
+        return MeetingFacts.of(nos, seen, 0, no -> goods.getOrDefault(no, Goods.UNKNOWN), null, null, List.of(), null, java.util.Set.of());
+    }
+
+    /** 질문에 이름을 그대로 적은 상품의 품번. 더 긴 이름의 일부로만 나온 이름은 뺀다 */
+    List<String> named(String text) {
+        List<AiRows.StyleUnit> l = mapper.findNamedStyles(text);
+        return l.stream().filter(s -> l.stream().noneMatch(o -> o.styleNm.length() > s.styleNm.length() && o.styleNm.toLowerCase(java.util.Locale.ROOT).contains(s.styleNm.toLowerCase(java.util.Locale.ROOT)))).map(s -> s.styleNo).toList();
     }
 
     /** 품번 → 상품 이름과 세는 말. 품번은 모두 이 사람이 조회한 결과에서 온 것이다 */
@@ -332,9 +349,11 @@ class AiRunStore {
     }
 
     /** 자식의 답을 검사해 답과 근거를 저장한다. 쓸 수 없는 답이면 null이고 자식은 실패로 남는다 */
-    AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result) {
+    AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result) { return finishChild(runId, def, me, given, result, MeetingConflicts.Focus.EVERYTHING); }
+
+    AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result, MeetingConflicts.Focus focus) {
         AiAnswer a = result.end() != End.SUCCEEDED ? null
-                : com.shop.ai.answer.Executions.part(meetingPart(def, given, result, new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true).forMeeting()), result.evidence());
+                : com.shop.ai.answer.Executions.part(meetingPart(def, given, result, new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true).forMeeting(), focus), result.evidence());
         boolean saved = endChild(runId, a != null ? result.missed().isEmpty() && !result.evidence().isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED : result.end() == End.CANCELED ? End.CANCELED : End.FAILED, a != null || result.end() == End.CANCELED ? null : result.end() == End.SUCCEEDED ? Failure.BAD_REPLY : result.failure(), a, () -> { if (a != null) saveEvidence(runId, result); });
         return saved ? a : null;
     }

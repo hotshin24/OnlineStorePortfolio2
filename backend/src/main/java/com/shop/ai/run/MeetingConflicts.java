@@ -33,7 +33,7 @@ final class MeetingConflicts {
 
     /** 판매 순위 몇 위까지를 잘 팔린다고 볼지 [제안] */
     static final int TOP = 10;
-    private static final String PENDING = "결재 대기";
+    static final String PENDING = "결재 대기";
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("MM-dd HH:mm");
 
     enum Pair {
@@ -67,6 +67,25 @@ final class MeetingConflicts {
     /** @param used 답의 표가 고른 줄. 견주는 데 쓰지 않는다 */
     static Seen seen(String agent, Outcome o, List<Integer> used) { return seen(agent, o); }
 
+    /**
+     * 이 회차가 볼 요청과 상품. 정했으면 다른 요청은 갈린 판단, 결론, 도우미의 값 어디에도 나오지 않는다. 정한 요청이 없거나 끝났으면 남는 것이 없는 것이고, 그렇다고 다른 요청을 보이지 않는다 (HX-41)
+     * @param requestNos null이면 전체 @param styleNos null이면 전체
+     */
+    record Focus(java.util.Collection<String> requestNos, java.util.Collection<String> styleNos) {
+        static final Focus EVERYTHING = new Focus(null, null);
+
+        boolean has(String styleNo) { return styleNos == null || styleNos.contains(styleNo); }
+
+        private boolean asks(Object requestNo) { return requestNos == null || requestNos.contains(Objects.toString(requestNo, "")); }
+
+        /** 정하지 않은 요청의 줄을 뺀 것. 요청 하나를 읽은 것이 정한 요청이 아니면 null */
+        Seen narrow(Seen s) {
+            if (s.tool().equals("price_request")) return asks(s.head().get("requestNo")) ? s : null;
+            if (!s.tool().equals("price_requests")) return s;
+            return new Seen(s.agent(), s.tool(), s.rows().stream().filter(r -> asks(r.get("requestNo"))).toList(), s.complete(), s.period(), s.at(), s.head());
+        }
+    }
+
     /** 재고를 견줘야 할 품번: 결재를 기다리는 요청의 상품과 잘 팔리는 상품 */
     static Set<String> toCheck(List<Seen> seen) {
         Set<String> l = new TreeSet<>(requests(seen).keySet());
@@ -85,6 +104,24 @@ final class MeetingConflicts {
         Set<String> l = new LinkedHashSet<>(manyStyles(seen));
         requests(seen).values().stream().flatMap(List::stream).map(Request::no).filter(no -> !no.isEmpty()).forEach(l::add);
         return List.copyOf(l);
+    }
+
+    static List<AiAnswer.Discount> discounts(List<Seen> seen, String no) { return requests(seen).getOrDefault(no, List.of()).stream().map(Request::value).toList(); }
+
+    static List<AiAnswer.Rank> rankOf(List<Seen> seen, String no) { return ranks(seen).getOrDefault(no, List.of()).stream().map(Rank::value).distinct().toList(); }
+
+    /** 이 요청에 든 상품 */
+    static List<String> stylesOf(List<Seen> seen, java.util.Collection<String> requestNos) { return requests(seen).entrySet().stream().filter(e -> e.getValue().stream().anyMatch(r -> requestNos.contains(r.no()))).map(Map.Entry::getKey).toList(); }
+
+    /** 다 읽은 재고의 마지막 조회: 적은 옵션 셋과 모든 옵션의 합계. 다 읽지 못했거나 읽지 못한 수량이 있으면 null */
+    static Stock stock(List<Seen> seen, String no) {
+        Seen last = of(seen, "stock_search").stream().filter(s -> s.complete() && s.rows().stream().anyMatch(r -> no.equals(r.get("styleNo")))).reduce((a, b) -> a.at() != null && b.at() != null && a.at().isAfter(b.at()) ? a : b).orElse(null);
+        if (last == null) return null;
+        List<Map<String, Object>> mine = last.rows().stream().filter(r -> no.equals(r.get("styleNo"))).toList();
+        if (mine.stream().anyMatch(r -> r.get("orderableQty") == null)) return null;
+        Map<Sku, Long> qty = new LinkedHashMap<>();
+        for (Map<String, Object> r : mine) qty.merge(new Sku(no, Objects.toString(r.get("color"), ""), Objects.toString(r.get("size"), "")), num(r.get("orderableQty")), Long::sum);
+        return new Stock(qty.entrySet().stream().sorted(Map.Entry.comparingByValue()).limit(3).map(e -> new Option(e.getKey().color(), e.getKey().size(), e.getValue())).toList(), qty.values().stream().mapToLong(Long::longValue).sum(), qty.size(), at(last));
     }
 
     /** 조회한 기간마다의 상품 순위, 앞의 다섯 줄 */

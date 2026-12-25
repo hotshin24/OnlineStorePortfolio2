@@ -742,6 +742,154 @@ class AiRunDbTest {
 
     private void readsPrice() { model.thenTools(PRICE, new ToolCall("c1", "price_requests", Map.of())).thenText(PRICE, PRICE_PICKS); }
 
+    private Map<String, Object> askMeeting(String key, String question, Object conversationNo) {
+        return done(root, no(as(root, () -> runs.accept(root, null, key, new AiRunService.Start(MEETING, (String) conversationNo, question, null)))));
+    }
+
+    private static Map<?, ?> meetingOf(Map<String, Object> r) { return AiRunStore.JSON.convertValue(((Map<?, ?>) r.get("answer")).get("meeting"), Map.class); }
+
+    @Test
+    @DisplayName("대안의 금액: 총괄이 할인 계산을 실제로 부를 수 있고, 정가로 파는 상품이면 할인율이 클수록 재고가 모두 팔린 금액이 작다")
+    void sellOutAmount() {
+        com.shop.ai.tool.AiToolGate.Outcome ten = as(root, () -> engine.gate().call(root, engine.reads(), "simulate_product", Map.of("styleNo", "MW26FWCT001", "discountRt", 10, "qtyChangeRt", 0))),
+                forty = as(root, () -> engine.gate().call(root, engine.reads(), "simulate_product", Map.of("styleNo", "MW26FWCT001", "discountRt", 40, "qtyChangeRt", 0)));
+        assertThat(ten.ok()).as(String.valueOf(ten)).isTrue();
+        assertThat(ten.summary().get("listPrice")).isInstanceOf(Number.class);
+        Map<String, Object> a = ten.rows().getFirst(), b = forty.rows().getFirst();
+        assertThat(((Number) a.get("stockLimitedAmt")).longValue()).isGreaterThan(((Number) b.get("stockLimitedAmt")).longValue());
+        long list = ((Number) ten.summary().get("listPrice")).longValue();
+        boolean full = ((List<?>) a.get("newPrices")).stream().allMatch(x -> ((Number) ((Map<?, ?>) x).get("currentPrice")).longValue() == list);
+        assertThat(MeetingFacts.sellOut(ten)).as("정가로 팔지 않는 색이 있으면 말하지 않는다").isEqualTo(full ? (Long) ((Number) a.get("stockLimitedAmt")).longValue() : null);
+        assertThat(as(root, () -> engine.gate().call(root, engine.reads(), "price_requests", Map.of("approval", "PENDING", "limit", 20))).ok()).isTrue();
+    }
+
+    private Map<String, Object> askAt(String key, String question, Object conversationNo, String screen, String target) {
+        return done(root, no(as(root, () -> runs.accept(root, null, key, new AiRunService.Start(MEETING, (String) conversationNo, question, new AiRunService.Context(screen, target))))));
+    }
+
+    @Test
+    @DisplayName("3차의 금액 비교: 다른 상품의 결재 대기 요청이 함께 있어도 화면이나 앞 회차에서 정한 상품으로 견준다. 그 상품에 요청이 둘이면 되묻고, 고르면 견준다")
+    void compareWithOtherRequests() throws Exception {
+        model.clear();
+        String coat = "MW26FWCT001", mine = "PCR-20261113-002", other = "PCR-20261028-004", both = "PCR-20261112-001";
+        List<Map<String, Object>> was = jdbc.queryForList("SELECT * FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO IN (?, ?, ?)", mine, other, both);
+        String wait = "UPDATE PRD_PRICE_CHANGE_REQUEST SET APPROVAL_REQUIRED_YN = 'Y', OVER_LIMIT_STYLE_CNT = 1, PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING', APPROVAL_DECIDED_BY_ADMIN_USER_ID = NULL, APPROVAL_DECIDED_AT = NULL WHERE PRICE_CHANGE_REQUEST_NO = ?";
+        try {
+            jdbc.update(wait, mine);
+            jdbc.update(wait, other);
+            jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET MAX_REQUESTED_DISCOUNT_RT = 40, APPROVAL_BASIS_JSON = JSON_SET(APPROVAL_BASIS_JSON, '$[0].\"최대 할인율\"', 40.0) WHERE PRICE_CHANGE_REQUEST_NO = ?", mine);
+
+            readsPrice();
+            model.thenText(MEETING, scoped("ONE", PRICE));
+            Map<String, Object> r = askAt("key-compare-1", "이 할인 요청은 어떤 상태인가요?", null, "STYLE_DETAIL", coat);
+            assertThat(meetingOf(r).get("ask")).as("상품은 정해졌고 그 상품의 요청은 하나").isNull();
+            assertThat(meetingOf(r).get("subject").toString()).contains(mine, coat).doesNotContain(other);
+            assertThat((List<?>) meetingOf(r).get("products")).as("다른 상품은 넣지 않는다").hasSize(1);
+            assertThat(meetingOf(r).get("compareText")).as("첫 회차").isNull();
+
+            for (String at : new String[]{coat, null}) {   // 화면이 상품을 보냈을 때와, 앞 회차에서 이어받을 때
+                readsPrice();
+                model.thenText(MEETING, scoped("ONE", PRICE));
+                r = at == null ? askMeeting("key-compare-3", "다른 방법이 있을까요?", r.get("conversationNo")) : askAt("key-compare-2", "다른 방법이 있을까요?", r.get("conversationNo"), "STYLE_DETAIL", at);
+                assertThat((List<?>) meetingOf(r).get("products")).hasSize(1);
+                assertThat(meetingOf(r).get("products").toString()).contains(coat);
+                assertThat(String.valueOf(meetingOf(r).get("compareText"))).as("다른 상품의 요청이 함께 있어도").contains("40% 할인해", "한도인 30%", "가정한 금액");
+            }
+            String text = meetingOf(r).get("compareText").toString();
+            for (int rate : new int[]{40, 30}) {
+                Object amt = as(root, () -> engine.gate().call(root, engine.reads(), "simulate_product", Map.of("styleNo", coat, "discountRt", rate, "qtyChangeRt", 0))).rows().getFirst().get("stockLimitedAmt");
+                assertThat(text).as(rate + "%의 금액은 할인 계산 그대로").contains(String.format("%,d원", ((Number) amt).longValue()));
+            }
+
+            jdbc.update(wait, both);   // 이제 그 상품에 기다리는 요청이 둘
+            model.thenText(MEETING, scoped("ONE", PRICE));
+            r = askAt("key-compare-4", "이 할인 괜찮을까요?", null, "STYLE_DETAIL", coat);
+            Map<?, ?> ask = (Map<?, ?>) meetingOf(r).get("ask");
+            assertThat(ask.get("totalCnt")).isEqualTo(2);
+            assertThat(ask.get("requests").toString()).contains(mine, both).doesNotContain(other);
+            assertThat((List<?>) r.get("children")).isNullOrEmpty();
+
+            // 고르기 전에 다른 사람이 결재했거나 없는 번호: 다른 요청으로 넘어가지 않고 멈춘 뒤 남은 목록을 다시 보인다 (HX-41)
+            Object talk = r.get("conversationNo");
+            jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET PRICE_CHANGE_APPROVAL_STATUS_CD = 'APPROVED', APPROVAL_DECIDED_BY_ADMIN_USER_ID = 9, APPROVAL_DECIDED_AT = '2026-12-05 10:00:00' WHERE PRICE_CHANGE_REQUEST_NO = ?", both);
+            int n = 0;
+            for (Map.Entry<String, String> gone : Map.of(both, "지금 상태는 '승인", "PCR-20991231-999", "찾지 못했습니다").entrySet()) {
+                model.clear();
+                model.thenText(MEETING, scoped("ONE", PRICE, OPS));
+                Map<String, Object> g = askAt("key-gone-" + n++, "이 할인 괜찮을까요?", talk, "PRICE_REQUEST", gone.getKey());
+                assertThat(((Map<?, ?>) g.get("answer")).get("text").toString()).as(gone.getKey()).contains("고르신 요청 " + gone.getKey(), gone.getValue());
+                assertThat(((Map<?, ?>) meetingOf(g).get("ask")).get("requests").toString()).contains(mine).doesNotContain(gone.getKey());
+                assertThat(String.valueOf(meetingOf(g).get("products")) + meetingOf(g).get("conflicts")).as("다른 요청의 값").doesNotContain("PCR-", coat);
+                assertThat((List<?>) g.get("children")).as("도우미를 부르지 않았다").isNullOrEmpty();
+            }
+
+            // 상품을 이름으로 부르면 되묻지 않는다 (HX-42)
+            readsPrice();
+            model.thenText(MEETING, scoped("ONE", PRICE));
+            Map<String, Object> named = askMeeting("key-named", jdbc.queryForObject("SELECT STYLE_NM FROM PRD_STYLE WHERE STYLE_NO = ?", String.class, coat) + " 할인 요청을 검토해 주세요", null);
+            assertThat(meetingOf(named).get("ask")).isNull();
+            assertThat(meetingOf(named).get("subject").toString()).contains(coat, mine).doesNotContain(other);
+            assertThat(((List<?>) named.get("children")).toString()).as("도우미가 끝난 때의 값에도 다른 요청은 없다").contains(mine);
+            for (Object c : (List<?>) named.get("children")) assertThat(String.valueOf(((Map<?, ?>) c).get("facts"))).doesNotContain(other);
+
+            jdbc.update(wait, both);
+            readsPrice();
+            model.thenText(MEETING, scoped("ONE", PRICE));
+            r = askAt("key-compare-5", "이 할인 괜찮을까요?", talk, "PRICE_REQUEST", mine);
+            assertThat(meetingOf(r).get("ask")).isNull();
+            assertThat(meetingOf(r).get("subject").toString()).contains(mine).doesNotContain(both);
+            assertThat(String.valueOf(meetingOf(r).get("compareText"))).as("고른 요청의 할인율로").contains("40% 할인해", "한도인 30%");
+        } finally {
+            for (Map<String, Object> w : was) jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET APPROVAL_REQUIRED_YN = ?, OVER_LIMIT_STYLE_CNT = ?, PRICE_CHANGE_APPROVAL_STATUS_CD = ?, APPROVAL_DECIDED_BY_ADMIN_USER_ID = ?, APPROVAL_DECIDED_AT = ?, MAX_REQUESTED_DISCOUNT_RT = ?, APPROVAL_BASIS_JSON = ? WHERE PRICE_CHANGE_REQUEST_ID = ?",
+                    w.get("APPROVAL_REQUIRED_YN"), w.get("OVER_LIMIT_STYLE_CNT"), w.get("PRICE_CHANGE_APPROVAL_STATUS_CD"), w.get("APPROVAL_DECIDED_BY_ADMIN_USER_ID"), w.get("APPROVAL_DECIDED_AT"), w.get("MAX_REQUESTED_DISCOUNT_RT"), w.get("APPROVAL_BASIS_JSON"), w.get("PRICE_CHANGE_REQUEST_ID"));
+            model.clear();
+        }
+    }
+
+    private static String scoped(String scope, String... agents) { return plan(agents).replaceFirst("\\{", "{\"scope\":\"" + scope + "\","); }
+
+    @Test
+    @DisplayName("되물음: 결재 대기가 여럿인데 어느 것인지 모르면 도우미를 부르지 않고 되묻는다. 번호를 적거나 전체라고 하면 되묻지 않고, 다음 회차는 정한 요청을 이어받는다")
+    void whichRequest() throws Exception {
+        model.clear();
+        String two = "UPDATE PRD_PRICE_CHANGE_REQUEST SET PRICE_CHANGE_APPROVAL_STATUS_CD = ?, APPROVAL_DECIDED_BY_ADMIN_USER_ID = ?, APPROVAL_DECIDED_AT = ? WHERE PRICE_CHANGE_REQUEST_NO = 'PCR-20261112-001'";
+        Map<String, Object> was = jdbc.queryForMap("SELECT APPROVAL_DECIDED_BY_ADMIN_USER_ID A, APPROVAL_DECIDED_AT D FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO = 'PCR-20261112-001'");
+        try (AutoCloseable back = pending(true)) {
+            jdbc.update(two, "PENDING", null, null);
+
+            model.thenText(MEETING, scoped("UNKNOWN", PRICE, OPS));
+            Map<String, Object> r = askMeeting("key-which-1", "할인 요청 하나를 같이 봐 주세요", null);
+            assertThat(r).containsEntry("status", "SUCCEEDED");
+            Map<?, ?> ask = (Map<?, ?>) meetingOf(r).get("ask");
+            assertThat(ask.get("totalCnt")).isEqualTo(2);
+            assertThat(ask.get("requests").toString()).contains("PCR-20261105-002", "PCR-20261112-001");
+            assertThat(((Map<?, ?>) r.get("answer")).get("text")).isEqualTo("결재를 기다리는 할인 요청이 2건 있습니다. 어느 요청을 볼까요?");
+            assertThat((List<?>) r.get("children")).as("도우미를 부르지 않았다").isNullOrEmpty();
+
+            readsPrice();
+            model.thenText(MEETING, scoped("UNKNOWN", PRICE));
+            r = askMeeting("key-which-2", "PCR-20261112-001", r.get("conversationNo"));
+            assertThat(meetingOf(r).get("ask")).isNull();
+            assertThat(meetingOf(r).get("subject").toString()).contains("REQUEST", "PCR-20261112-001").doesNotContain("PCR-20261105-002");
+            assertThat(((Map<?, ?>) ((List<?>) r.get("children")).getFirst()).get("facts").toString()).as("도우미가 끝난 때의 값").contains("PCR-20261112-001");
+
+            readsPrice();
+            model.thenText(MEETING, scoped("ONE", PRICE));
+            r = askMeeting("key-which-3", "그 요청은 지금도 기다리고 있나요?", r.get("conversationNo"));
+            assertThat(meetingOf(r).get("ask")).as("앞에서 정한 요청").isNull();
+            assertThat(meetingOf(r).get("subject").toString()).contains("PCR-20261112-001");
+
+            readsPrice();
+            model.thenText(MEETING, scoped("ALL", PRICE));
+            r = askMeeting("key-which-4", "기다리는 요청을 모두 정리해 주세요", null);
+            assertThat(meetingOf(r).get("ask")).isNull();
+            assertThat(meetingOf(r).get("subject").toString()).contains("ALL");
+        } finally {
+            jdbc.update(two, "APPROVED", was.get("A"), was.get("D"));
+            model.clear();
+        }
+    }
+
     /** 자식이 자기 도구로 자료를 하나 읽고 답한다 */
     private void reads(String agent, String text) {
         String tool = Map.of(SALES, "sales_stat", DAILY, "batch_runs").get(agent);
