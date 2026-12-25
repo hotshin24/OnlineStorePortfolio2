@@ -618,4 +618,9 @@
         SELECT ORDER_ITEM_ID, UNIT_PRICE_AMT FROM ORD_ORDER_ITEM
          WHERE ORDER_ITEM_ID IN <foreach collection="orderItemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
+
+    <select id="findOrderIdsOfItems" resultType="long">
+        SELECT DISTINCT ORDER_ID FROM ORD_ORDER_ITEM
+         WHERE ORDER_ITEM_ID IN <foreach collection="orderItemIds" item="id" open="(" separator="," close=")">#{id}</foreach> ORDER BY ORDER_ID
+    </select>
 </mapper>

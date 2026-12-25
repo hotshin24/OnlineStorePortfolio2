@@ -17,6 +17,7 @@ import com.shop.inventory.mapper.StockMapper;
 import com.shop.inventory.mapper.TransferMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -24,6 +25,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -400,6 +402,46 @@ public class StockTransferService {
         return new ShortageResult(view(mapper.findPlan(id)), converted, shortages);
     }
 
+    // ---------------------------------------------------------------- 고객 취소 뒤 다시 나누기 (STB-146)
+
+    /** 함께 기다리는 확보: 이동과 주문 상품 */
+    public record Waiting(long inboundPlanId, long orderItemId) {}
+
+    /** 이 주문 상품들을 취소하면 다시 나눌 이동과, 그 이동을 기다리는 주문 상품 전부. 잠그지 않고 읽으므로 부르는 쪽이 주문을 잠근 뒤 다시 읽어 견준다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Waiting> waitingWith(Collection<Long> orderItemIds) {
+        return orderItemIds.isEmpty() ? List.of() : mapper.findWaitingOnHeld(orderItemIds).stream().map(c -> new Waiting(c.inboundPlanId, c.orderItemId)).toList();
+    }
+
+    /**
+     * 기다리던 주문이 취소된 뒤, 검수 대기로 둔 양품을 남은 주문에 도착 때와 같은 규칙으로 다시 나눈다 (IC-471 A, 대기-31 B, 대기-58 B).
+     * 채울 수 있게 된 주문은 할당하고 출고 요청의 재고 대기를 푼다. 여전히 모자란 주문은 취소하지 않고 그대로 기다린다.
+     * 부르는 쪽은 {@link #waitingWith}가 준 주문 행과 출고 요청, 도착 창고 현재고를 이미 잠갔어야 한다. 회원 행을 가리키는 행은 넣지 않아 회원은 잠그지 않는다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reassignAfterCancel(Collection<Long> inboundPlanIds) {
+        LocalDateTime now = now();
+        for (Long id : new TreeSet<>(inboundPlanIds)) {
+            TransferPlanRow p = locked(id);
+            int held = TransferHolds.held(p);
+            if (!OPEN.contains(p.inboundPlanStatusCd)) continue;   // 검수 대기가 이미 모두 정상으로 돌아갔어도, 그 양품으로 채울 주문이 있는지 본다
+            int lost = p.transferLostQty == null ? 0 : p.transferLostQty, capacity = p.transferShippedQty - lost - p.receivedQty;
+            List<TransferCommitment> waiting = lockedWaiting(id, mapper.findWaiting(id));
+            int goods = freeNormal(p) + held;
+            List<Share> shares = share(prioritized(waiting), goods, capacity, urgent(waiting, p, now.toLocalDate()), true);
+            int converting = shares.stream().mapToInt(x -> x.convert).sum();
+            if (converting == 0) continue;
+            int hold = Math.min(Math.max(waiting(shares) - capacity, 0), goods - converting);
+            holds.moveHold(p, hold, now, "기다리던 주문이 취소되어 남은 주문에 다시 나눔");
+            if (mapper.correctTransferStock(p.stockId, held - hold, hold - held, 0, now, new IdRow(p.stockId)) == 0)
+                throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "도착 창고 수량이 바뀌었습니다.");
+            List<Converted> converted = convert(p, shares, "CANCEL", now);
+            if (mapper.reassignPlan(id, held - hold, -moved(converted, List.of()), now, new IdRow(id)) == 0)
+                throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
+            outcome.stockSecured(converted.stream().map(Converted::orderItemId).toList(), now);
+        }
+    }
+
     // ---------------------------------------------------------------- 접수 종료
 
     /**
@@ -680,7 +722,7 @@ public class StockTransferService {
         return out;
     }
 
-    /** 실물 전환 (IM-286 A): 입고 대기 → 할당, 도착 행 할당 +n. 키 WMS_INSPECT:{입고 예정 ID}:{도착 원장 ID 또는 CLOSE} */
+    /** 실물 전환 (IM-286 A): 입고 대기 → 할당, 도착 행 할당 +n. 키 WMS_INSPECT:{입고 예정 ID}:{도착 원장 ID, 접수 종료면 CLOSE, 고객 취소 뒤면 CANCEL} */
     private List<Converted> convert(TransferPlanRow p, List<Share> shares, String suffix, LocalDateTime now) {
         List<Converted> out = new ArrayList<>();
         for (Share share : shares) {

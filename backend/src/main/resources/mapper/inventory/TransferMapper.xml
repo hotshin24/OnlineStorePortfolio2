@@ -153,6 +153,16 @@
          WHERE INBOUND_PLAN_ID = #{id} AND INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED') AND RECEIVED_QTY = INSPECTED_NORMAL_QTY + INSPECTED_DEFECTIVE_QTY + #{held}
     </update>
 
+    <!-- 고객 취소 뒤 다시 나눔 (STB-146): 정상으로 돌린 양품을 검수 누계에 넣고 할당한 만큼 확보를 줄인다. 일부는 검수 대기로 남을 수 있다 -->
+    <update id="reassignPlan">
+        UPDATE INV_INBOUND_PLAN
+           SET INSPECTED_NORMAL_QTY = INSPECTED_NORMAL_QTY + #{normalDelta}, COMMITTED_QTY = COMMITTED_QTY + #{committedDelta},
+               INSPECTION_COMPLETED_AT = CASE WHEN RECEIVED_QTY = INSPECTED_NORMAL_QTY + INSPECTED_DEFECTIVE_QTY THEN #{now} END,
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE INBOUND_PLAN_ID = #{id} AND INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')
+           AND RECEIVED_QTY &gt;= INSPECTED_NORMAL_QTY + INSPECTED_DEFECTIVE_QTY + #{normalDelta}
+    </update>
+
     <!-- 접수 종료 (IC-435 A, IC-477 A): 상태·종료 사유·종료 일시, 남은 확보 해제(→ 0). 입고 = 출발이면 정리까지 한 번에 (구현 IM-287 A) -->
     <update id="updatePlanClose">
         UPDATE INV_INBOUND_PLAN
@@ -196,6 +206,18 @@
         SELECT <include refid="tcCols"/> FROM INV_STOCK_COMMITMENT c
          WHERE c.INBOUND_PLAN_ID = #{planId} AND c.STOCK_COMMITMENT_STATUS_CD = 'WAITING_INBOUND'
          ORDER BY c.COMMITTED_AT, c.STOCK_COMMITMENT_ID
+    </select>
+
+    <!-- 검수 대기 = 입고 − 검수 누계. 둔 양품이 없는 이동은 취소로 새로 채울 것이 없어 뺀다 (STB-146) -->
+    <select id="findWaitingOnHeld" resultType="com.shop.inventory.domain.TransferCommitment">
+        SELECT <include refid="tcCols"/>
+          FROM INV_STOCK_COMMITMENT m
+          JOIN INV_INBOUND_PLAN p ON p.INBOUND_PLAN_ID = m.INBOUND_PLAN_ID
+          JOIN INV_STOCK_COMMITMENT c ON c.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID AND c.STOCK_COMMITMENT_STATUS_CD = 'WAITING_INBOUND' AND c.ORDER_ITEM_ID IS NOT NULL
+         WHERE m.ORDER_ITEM_ID IN <foreach collection="orderItemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND m.STOCK_COMMITMENT_STATUS_CD = 'WAITING_INBOUND'
+           AND p.INBOUND_PLAN_TYPE_CD = 'TRANSFER' AND p.RECEIVED_QTY &gt; p.INSPECTED_NORMAL_QTY + p.INSPECTED_DEFECTIVE_QTY
+         ORDER BY c.STOCK_COMMITMENT_ID
     </select>
 
     <select id="lockCommitments" resultType="com.shop.inventory.domain.TransferCommitment">
