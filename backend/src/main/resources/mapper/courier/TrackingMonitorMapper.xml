@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.courier.mapper.TrackingMonitorMapper">
+
+    <sql id="shipmentOnTheWay">w.SHIPMENT_WAYBILL_STATUS_CD IN ('WAYBILL_ISSUED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERY_FAILED', 'COURIER_RETURNING')
+           AND s.SHIPPED_AT IS NOT NULL AND s.SHIPMENT_STATUS_CD NOT IN ('DISPATCH_VOIDED', 'CANCELED_BEFORE_DISPATCH')</sql>
+    <sql id="by">UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}</sql>
+
+    <select id="findShipmentsToAsk" resultType="long">
+        SELECT w.SHIPMENT_WAYBILL_ID
+          FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID
+         WHERE <include refid="shipmentOnTheWay"/>
+           AND NOT EXISTS (SELECT 1 FROM DLV_COURIER_INTERFACE_LOG l WHERE l.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID AND l.COURIER_API_TYPE_CD = 'TRACKING_INQUIRY' AND l.REQUESTED_AT &gt; #{since})
+         ORDER BY w.SHIPMENT_WAYBILL_ID LIMIT #{limit}
+    </select>
+
+    <select id="findPickupsToAsk" resultType="long">
+        SELECT w.PICKUP_WAYBILL_ID
+          FROM DLV_PICKUP_WAYBILL w
+         WHERE (w.PICKUP_WAYBILL_STATUS_CD IN ('INVOICE_ISSUED', 'PICKED_UP', 'IN_TRANSIT')
+                OR (w.PICKUP_WAYBILL_STATUS_CD = 'PICKUP_FAILED'
+                    AND EXISTS (SELECT 1 FROM DLV_PICKUP_WAYBILL_ITEM l JOIN DLV_PICKUP_REQUEST_ITEM i ON i.PICKUP_REQUEST_ITEM_ID = l.PICKUP_REQUEST_ITEM_ID
+                                  JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID
+                                 WHERE l.PICKUP_WAYBILL_ID = w.PICKUP_WAYBILL_ID AND r.PICKUP_REQUEST_STATUS_CD NOT IN ('PICKUP_COMPLETED', 'CANCELED'))))
+           AND NOT EXISTS (SELECT 1 FROM DLV_COURIER_INTERFACE_LOG l WHERE l.PICKUP_WAYBILL_ID = w.PICKUP_WAYBILL_ID AND l.COURIER_API_TYPE_CD = 'TRACKING_INQUIRY' AND l.REQUESTED_AT &gt; #{since})
+         ORDER BY w.PICKUP_WAYBILL_ID LIMIT #{limit}
+    </select>
+
+    <select id="findPendingBookings" resultType="long">
+        SELECT p.PICKUP_ID
+          FROM DLV_PICKUP p
+         WHERE p.PICKUP_STATUS_CD = 'PICKUP_REQUESTED'
+           AND NOT EXISTS (SELECT 1 FROM DLV_PICKUP_WAYBILL w WHERE w.PICKUP_ID = p.PICKUP_ID)
+           AND NOT EXISTS (SELECT 1 FROM DLV_COURIER_INTERFACE_LOG l WHERE l.PICKUP_ID = p.PICKUP_ID AND l.COURIER_API_TYPE_CD IN ('BOOK_RETURN_PICKUP', 'PICKUP_BOOKING_INQUIRY') AND l.REQUESTED_AT &gt; #{since})
+         ORDER BY p.PICKUP_ID LIMIT #{limit}
+    </select>
+
+    <!-- 마지막으로 움직인 시각: 새 기록, 창고 출발, 사람이 앞 예외를 확인한 시각 가운데 가장 늦은 것 -->
+    <select id="findQuietShipments" resultType="com.shop.courier.mapper.TrackingMonitorMapper$Quiet">
+        SELECT * FROM (
+            SELECT w.SHIPMENT_WAYBILL_ID AS ID, w.ROW_VER,
+                   GREATEST(s.SHIPPED_AT, COALESCE(w.MANUAL_CHECK_RESOLVED_AT, s.SHIPPED_AT),
+                            COALESCE((SELECT MAX(e.EVENT_OCCURRED_AT) FROM DLV_SHIPMENT_TRACKING_EVENT e
+                                       WHERE e.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID AND e.EVENT_SOURCE_CD = 'COURIER' AND e.INVALIDATED_AT IS NULL), s.SHIPPED_AT)) AS LAST_AT
+              FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID
+             WHERE <include refid="shipmentOnTheWay"/>
+               AND (w.MANUAL_CHECK_FLAGGED_AT IS NULL OR w.MANUAL_CHECK_RESOLVED_AT IS NOT NULL)) x
+         WHERE x.LAST_AT &lt;= #{before} ORDER BY x.ID
+    </select>
+
+    <!-- 방문 전인 박스는 방문 예정일이 끝난 때부터 센다 -->
+    <select id="findQuietPickups" resultType="com.shop.courier.mapper.TrackingMonitorMapper$Quiet">
+        SELECT * FROM (
+            SELECT w.PICKUP_WAYBILL_ID AS ID, w.ROW_VER,
+                   GREATEST(w.WAYBILL_ISSUED_AT, COALESCE(w.MANUAL_CHECK_RESOLVED_AT, w.WAYBILL_ISSUED_AT),
+                            COALESCE(IF(w.PICKUP_WAYBILL_STATUS_CD = 'INVOICE_ISSUED', TIMESTAMP(p.SCHEDULED_VISIT_DT) + INTERVAL 1 DAY, NULL), w.WAYBILL_ISSUED_AT),
+                            COALESCE((SELECT MAX(e.EVENT_OCCURRED_AT) FROM DLV_PICKUP_TRACKING_EVENT e
+                                       WHERE e.PICKUP_WAYBILL_ID = w.PICKUP_WAYBILL_ID AND e.EVENT_SOURCE_CD = 'COURIER' AND e.INVALIDATED_AT IS NULL), w.WAYBILL_ISSUED_AT)) AS LAST_AT
+              FROM DLV_PICKUP_WAYBILL w JOIN DLV_PICKUP p ON p.PICKUP_ID = w.PICKUP_ID
+             WHERE w.PICKUP_WAYBILL_STATUS_CD IN ('INVOICE_ISSUED', 'PICKED_UP', 'IN_TRANSIT')
+               AND (w.MANUAL_CHECK_FLAGGED_AT IS NULL OR w.MANUAL_CHECK_RESOLVED_AT IS NOT NULL)) x
+         WHERE x.LAST_AT &lt;= #{before} ORDER BY x.ID
+    </select>
+
+    <!-- 읽은 뒤 박스가 바뀌었으면(행 버전) 올리지 않는다. 다음 날 다시 본다 -->
+    <update id="flagShipment">
+        UPDATE DLV_SHIPMENT_WAYBILL
+           SET SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD = 'TRACKING_STALLED', MANUAL_CHECK_FLAGGED_AT = #{now}, MANUAL_CHECK_RESOLVED_AT = NULL, ROW_VER = ROW_VER + 1, <include refid="by"/>
+         WHERE SHIPMENT_WAYBILL_ID = #{q.id} AND ROW_VER = #{q.rowVer}
+    </update>
+
+    <update id="flagPickup">
+        UPDATE DLV_PICKUP_WAYBILL
+           SET PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD = 'TRACKING_STALLED', MANUAL_CHECK_FLAGGED_AT = #{now}, MANUAL_CHECK_RESOLVED_AT = NULL, ROW_VER = ROW_VER + 1, <include refid="by"/>
+         WHERE PICKUP_WAYBILL_ID = #{q.id} AND ROW_VER = #{q.rowVer}
+    </update>
+
+    <update id="resolveShipments">
+        UPDATE DLV_SHIPMENT_WAYBILL w
+           SET w.MANUAL_CHECK_RESOLVED_AT = #{now}, w.ROW_VER = w.ROW_VER + 1, w.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, w.UPDATED_BY = #{row.updatedBy}, w.UPDATED_AT = #{row.updatedAt}
+         WHERE w.SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD = 'TRACKING_STALLED' AND w.MANUAL_CHECK_RESOLVED_AT IS NULL AND w.MANUAL_CHECK_FLAGGED_AT &lt;= #{now}
+           AND (w.SHIPMENT_WAYBILL_STATUS_CD IN ('DELIVERED', 'COURIER_RETURNED', 'LOST', 'WAYBILL_CANCELED')
+                OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_TRACKING_EVENT e WHERE e.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID AND e.EVENT_SOURCE_CD = 'COURIER' AND e.RECEIVED_AT &gt; w.MANUAL_CHECK_FLAGGED_AT))
+    </update>
+
+    <update id="resolvePickups">
+        UPDATE DLV_PICKUP_WAYBILL w
+           SET w.MANUAL_CHECK_RESOLVED_AT = #{now}, w.ROW_VER = w.ROW_VER + 1, w.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, w.UPDATED_BY = #{row.updatedBy}, w.UPDATED_AT = #{row.updatedAt}
+         WHERE w.PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD = 'TRACKING_STALLED' AND w.MANUAL_CHECK_RESOLVED_AT IS NULL AND w.MANUAL_CHECK_FLAGGED_AT &lt;= #{now}
+           AND (w.PICKUP_WAYBILL_STATUS_CD IN ('DELIVERED', 'PICKUP_FAILED', 'LOST', 'INVOICE_CANCELED')
+                OR EXISTS (SELECT 1 FROM DLV_PICKUP_TRACKING_EVENT e WHERE e.PICKUP_WAYBILL_ID = w.PICKUP_WAYBILL_ID AND e.EVENT_SOURCE_CD = 'COURIER' AND e.RECEIVED_AT &gt; w.MANUAL_CHECK_FLAGGED_AT))
+    </update>
+
+    <update id="flagLateRequests">
+        UPDATE DLV_PICKUP_REQUEST
+           SET PICKUP_MANUAL_CHECK_REASON_CD = 'INTERNAL_TARGET_EXCEEDED', MANUAL_CHECK_FLAGGED_AT = #{now}, MANUAL_CHECK_RESOLVED_AT = NULL, ROW_VER = ROW_VER + 1, <include refid="by"/>
+         WHERE PICKUP_REQUEST_STATUS_CD = 'PICKUP_READY' AND INTERNAL_PICKUP_TARGET_DT &lt; #{today}
+           AND (MANUAL_CHECK_FLAGGED_AT IS NULL OR (MANUAL_CHECK_RESOLVED_AT IS NOT NULL AND PICKUP_MANUAL_CHECK_REASON_CD &lt;&gt; 'INTERNAL_TARGET_EXCEEDED'))
+    </update>
+
+    <update id="resolveRequests">
+        UPDATE DLV_PICKUP_REQUEST
+           SET MANUAL_CHECK_RESOLVED_AT = #{now}, ROW_VER = ROW_VER + 1, <include refid="by"/>
+         WHERE PICKUP_MANUAL_CHECK_REASON_CD = 'INTERNAL_TARGET_EXCEEDED' AND MANUAL_CHECK_RESOLVED_AT IS NULL AND MANUAL_CHECK_FLAGGED_AT &lt;= #{now}
+           AND PICKUP_REQUEST_STATUS_CD &lt;&gt; 'PICKUP_READY'
+    </update>
+</mapper>

@@ -89,10 +89,10 @@ public class BatchTools {
                 "targetCnt", r.targetCnt, "failedCnt", r.failureCnt, "errorSummary", safe(r.errorSummaryCn));
     }
 
-    /** 오류 요약에 섞인 주문번호·전화번호·이메일 같은 값을 가린다 */
+    /** 오류 요약에 섞인 주문번호·전화번호·이메일 같은 값을 가린다. 배치는 실패한 건을 "ORDER:17"처럼 내부 번호로 적으므로 자릿수가 짧아도 가린다 (대기-20) */
     static String safe(String s) {
         if (s == null) return null;
-        String m = s.replaceAll("[^\\s]*@[^\\s]*", "#").replaceAll("[0-9A-Za-z-]*[0-9][0-9-]{3,}[0-9A-Za-z-]*", "#");
+        String m = s.replaceAll("[^\\s]*@[^\\s]*", "#").replaceAll("(?<![A-Z_])([A-Z][A-Z_]*):[0-9]+", "$1:#").replaceAll("[0-9A-Za-z-]*[0-9][0-9-]{3,}[0-9A-Za-z-]*", "#");
         return m.length() <= 300 ? m : m.substring(0, 300);
     }
 

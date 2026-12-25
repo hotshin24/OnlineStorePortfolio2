@@ -1,0 +1,55 @@
+"""V132 4차 핵심 11개 표, V135 원가·협력사 대금 6개 표의 기준 행. 값은 단일 출처(sou·sys·adm data.py)와 관리자 정책명세 AD-34 A·AD-35 A에서. 17번 세션
+사용: python3 tools/pdfgen/sou/seed_p4.py db/migration   (V132와 V135를 함께 쓴다)"""
+import importlib.util, json, os, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE); sys.path.insert(0, os.path.join(R, 'ddl'))
+import codes as C
+def load(d):
+    s = importlib.util.spec_from_file_location('seed4_' + d, os.path.join(R, d, 'data.py')); m = importlib.util.module_from_spec(s)
+    sys.path.insert(0, os.path.join(R, d)); s.loader.exec_module(m); sys.path.pop(0); return m
+W = tempfile.mkdtemp(); C.generators(W)
+def ids(n):
+    for d, _s, fs in os.walk(W):
+        if n in fs: return json.load(open(os.path.join(d, n), encoding='utf-8'))['groups']
+SO, SY = ids('code_ids_sou.json'), ids('code_ids_sys.json'); D, Y = load('sou'), load('sys')
+q = lambda x: 'NULL' if x in (None, '') else str(x) if isinstance(x, int) else "'" + str(x).replace("'", "''").replace('`', '') + "'"
+VER = 'V132'
+row = lambda *a: '(' + ', '.join(map(q, a)) + f", 'SYSTEM', 'FLYWAY:{VER}')"
+CC = 'INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+o = ['-- V132__scm_core_seed.sql: 4차 핵심 11개 표의 정책값 1개, 상태 이력 대상 4개, 데이터 변경 대상 9개, 역할 2개, 메뉴 3개의 권한 8개',
+ '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: WC-261 A(통지 기한 10일, 하도급법 9조 2항), SY-66 A~SY-68 A(시스템 값), AD-34 A·AD-35 A(역할·메뉴). 사용자 승인 2026-12-25 08:18.',
+ '-- 넣지 않은 것: 나머지 정책값 11개(11개 표가 쓰지 않거나 [미정]), 창고 책임자 역할(실사·처분을 열 때).', '', 'SET NAMES utf8mb4;', '']
+P = {p[0]: p for p in D.POLICY}['INSPECTION_NOTICE_DUE_DAYS']; G = SO['SOURCING_POLICY']
+o += ['-- SOURCING_POLICY 정책값. 법정 상한이 10일이라 줄일 수만 있다',
+ 'INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, ATTR1_NM, ATTR1_TYPE_CD, ATTR2_NM, ATTR2_TYPE_CD, ATTR2_REF_GROUP_CD, ATTR3_NM, ATTR3_TYPE_CD, ATTR3_REF_GROUP_CD, ATTR4_NM, ATTR4_TYPE_CD, ATTR5_NM, ATTR5_TYPE_CD, CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+ + row(G['gid'], 'SOURCING_POLICY', '생산·소싱 정책 기준값', 'Sourcing Policy Threshold', 'SCM', '정책값', 'TEXT', '단위', 'CODE', 'POLICY_UNIT', '값 형식', 'CODE', 'ATTR_VALUE_TYPE', '허용 최소', 'TEXT', '허용 최대', 'TEXT', '배치·애플리케이션 판단 기준값 (CM-15 A~CM-17 A)') + ';',
+ CC + row(G['codes'][P[0]], G['gid'], 'SOURCING_POLICY', P[0], P[1], P[2], f'{P[6].replace(" [예]", "")} ({P[5]}).', 20, 'Y', P[3], P[4], 'INTEGER', '1', '10') + ';', '']
+S = SY['STATUS_HIST_TARGET']; V = {v[0]: v for v in Y.CODES['TARGET_TABLE_NM']}; H = ('SCM_SUPPLIER', 'SCM_PURCHASE_ORDER', 'SCM_RECEIPT', 'SCM_RECEIPT_INSPECTION')
+o += ['-- STATUS_HIST_TARGET 상태 이력 대상', CC + ',\n'.join(row(S['codes'][h], S['gid'], 'STATUS_HIST_TARGET', h, V[h][1], V[h][2], V[h][3], 400 + 10 * n, 'N', None, None, None, None, None) for n, h in enumerate(H, 1)) + ';', '']
+T = SY['DATA_CHANGE_TARGET']; K = [(n, x) for n, x in enumerate(Y.DATA_CHANGE_TARGET, 1) if x[0] == 'SCM_SUPPLIER']; assert len(K) == 9
+o += ['-- DATA_CHANGE_TARGET 협력사 거래 조건 9칸 (SY-67 A)', CC + ',\n'.join(row(T['codes'][f'DCT_{n:04d}'], T['gid'], 'DATA_CHANGE_TARGET', f'DCT_{n:04d}', x[2], x[3], x[5], n * 10, 'N', x[0], x[1], x[4], '4차', None) for n, x in K) + ';', '']
+o += ['-- 역할 (AD-34 A). 번호는 권한과 같은 4차 자리 140부터', 'INSERT INTO SYS_ADMIN_ROLE (ADMIN_ROLE_ID, ROLE_CD, ROLE_NM, ROLE_DESC, USE_YN, USE_STATUS_CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+ + ',\n'.join(row(*r) for r in ((140, 'PRODUCTION', '생산 담당', '협력사와 발주를 등록하고 고침. 결재는 못 함', 'Y', '2026-12-25 09:00:00'), (141, 'PRODUCTION_APPROVER', '생산 결재자', '발주와 발주 변경을 결재함. 자기가 쓴 것은 결재하지 못함', 'Y', '2026-12-25 09:00:00'))) + ';', '']
+PM = [(140, 'SCM_SUPPLIER', 'READ', '협력사', 280, 'N'), (141, 'SCM_SUPPLIER', 'WRITE', '협력사', 280, 'N'), (142, 'SCM_SUPPLIER', 'PII_UNMASK', '협력사', 280, 'N'), (143, 'SCM_PURCHASE_ORDER', 'READ', '발주', 290, 'N'),
+      (144, 'SCM_PURCHASE_ORDER', 'WRITE', '발주', 290, 'N'), (145, 'SCM_PURCHASE_ORDER', 'APPROVE', '발주', 290, 'N'), (146, 'SCM_WAREHOUSE_WORK', 'READ', '창고 작업', 300, 'N'), (147, 'SCM_WAREHOUSE_WORK', 'WRITE', '창고 작업', 300, 'N')]
+RO = [(1, range(140, 148)), (140, (140, 141, 142, 143, 144)), (141, (143, 145)), (5, (146, 147))]
+o += ['-- 메뉴와 권한 (AD-34 A, AD-35 A)', 'INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + ',\n'.join(row(i, m, a, n, s, 'Y', z) for i, m, a, n, s, z in PM) + ';',
+ '-- 1 최고 관리자 전부 / 140 생산 담당 / 141 생산 결재자 / 5 물류', 'INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + ',\n'.join(row(r, i) for r, ii in RO for i in ii) + ';', '']
+open(os.path.join(sys.argv[1], 'V132__scm_core_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o))
+VER = 'V135'
+P = {p[0]: p for p in D.POLICY}['SUBCONTRACT_PAYMENT_DUE_DAYS']
+o = ['-- V135__scm_cost_payment_seed.sql: 원가·협력사 대금 6개 표의 정책값 1개, 상태 이력 대상, 역할 2개, 메뉴 1개의 권한 3개',
+ '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: WC-244 A·WC-263 A(지급 기한 60일, 하도급법 13조 1항), SY-62 A~SY-68 A(시스템 값), AD-32 A·AD-34 A(재무 역할), WC-268 A(요청 ≠ 승인). 사용자 승인 2026-12-25 08:26, 09:44.',
+ '-- 넣지 않은 것: 지연 이자율([미정]), 정산 메뉴(정산을 열 때).', '', 'SET NAMES utf8mb4;', '',
+ '-- SOURCING_POLICY 정책값. 법정 상한이 60일이라 줄일 수만 있다', CC + row(G['codes'][P[0]], G['gid'], 'SOURCING_POLICY', P[0], P[1], P[2], f'{P[6].replace(" [예]", "")} ({P[5]}).', 10, 'Y', P[3], P[4], 'INTEGER', '1', '60') + ';', '']
+H2 = [h for h in ('SCM_SUPPLIER_PAYMENT', 'SCM_DISPOSAL_WORK', 'SCM_VENDOR_RETURN') if h in S['codes']]  # 업체 반품 값의 번호는 2번이 정한다
+if len(H2) < 3: print('[남음] STATUS_HIST_TARGET SCM_VENDOR_RETURN 번호를 기다림')
+o += ['-- STATUS_HIST_TARGET 상태 이력 대상', CC + ',\n'.join(row(S['codes'][h], S['gid'], 'STATUS_HIST_TARGET', h, V[h][1], V[h][2], V[h][3], 440 + 10 * n, 'N', None, None, None, None, None) for n, h in enumerate(H2, 1)) + ';', '',
+ '-- 역할 (AD-32 A)', 'INSERT INTO SYS_ADMIN_ROLE (ADMIN_ROLE_ID, ROLE_CD, ROLE_NM, ROLE_DESC, USE_YN, USE_STATUS_CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+ + ',\n'.join(row(*r) for r in ((142, 'FINANCE', '재무 담당', '협력사 지급을 만들고 요청함. 승인과 완료 확인은 못 함', 'Y', '2026-12-25 09:00:00'), (143, 'FINANCE_APPROVER', '재무 승인자', '협력사 지급을 승인하고 은행에서 나간 것을 확인함. 자기가 요청한 것은 못 함', 'Y', '2026-12-25 09:00:00'))) + ';', '',
+ '-- 메뉴와 권한 (AD-34 A)', 'INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+ + ',\n'.join(row(i, 'SCM_SUPPLIER_PAYMENT', a, '매입·지급', 310, 'Y', 'N') for i, a in ((148, 'READ'), (149, 'WRITE'), (150, 'APPROVE'))) + ';',
+ '-- 1 최고 관리자 전부 / 142 재무 담당: 협력사 조회, 지급 조회·등록 / 143 재무 승인자: 지급 조회·승인 / 140 생산 담당: 지급 조회', 'INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+ + ',\n'.join(row(r, i) for r, ii in ((1, (148, 149, 150)), (142, (140, 148, 149)), (143, (148, 150)), (140, (148,))) for i in ii) + ';', '']
+open(os.path.join(sys.argv[1], 'V135__scm_cost_payment_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135')

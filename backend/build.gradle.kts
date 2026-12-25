@@ -51,6 +51,7 @@ tasks.processResources {
 tasks.processTestResources {
     from("../db/conf") { into("mysql-conf") }
     from("../tools/pdfgen/util/policy_keys_later.tsv") { into("policy") }   // 2차 표시 정책 키 목록 (구현 IM-966 B, 단일 출처)
+    from("../tools/pdfgen/util/policy_keys_next.tsv") { into("policy") }   // 2~4차 정책 키 목록 (next)
 }
 
 tasks.withType<Test> {

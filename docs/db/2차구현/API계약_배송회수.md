@@ -1,0 +1,182 @@
+# 배송 회수 관리자 API 계약 (16번, 2026-12-25)
+
+**1~4묶음은 서버 코드가 있고(컴파일 통과) DB 시험 전이다.** 바뀌면 이 파일의 끝 "바뀐 것"에 적고 21·22·23번에 알린다. 칸 이름은 대기-38 A로 확정된 이름이다.
+
+## 공통
+
+- 조회 응답은 1차 관리자 조회처럼 **DB 칸 이름 대문자** 그대로다. 요청 본문과 처리 응답은 1차처럼 camelCase다.
+- 권한: 메뉴 `DLV_SHIPMENT`, 조회 `READ`, 처리 `WRITE`. 도착 창고(`WAREHOUSE_ID`)가 담당 범위여야 한다. 목록은 범위 밖을 빼고, 하나를 부르면 403 `ADMIN_SCOPE_DENIED`.
+- 처리 요청의 `rowVersion`은 화면이 본 그 행의 `ROW_VER`이다. 다르면 409 `ROW_VERSION_CONFLICT`. 처리는 모두 작업 로그에 남는다.
+- 날짜는 `yyyy-MM-dd`, 일시는 `yyyy-MM-ddTHH:mm:ss`.
+- 목록, 건수, 송장번호 조회에는 개인정보가 없어 열람 사유를 받지 않는다. 상세는 가린 이름과 휴대폰이 있어 1차처럼 머리글 `X-Access-Reason`이 필요하다.
+
+## 1. 목록, 건수, 송장번호
+
+`GET /api/admin/pickup-requests?status=&reason=&warehouseId=&claimNo=&orderNo=&from=&to=&openOnly=true&manualOpen=true&overdue=true&countWaiting=true&resultPending=true&page=1&size=50` (size 최대 100, 조건은 모두 선택, 목표일 이른 순. from·to는 요청 일자)
+
+```json
+{"page":1,"size":50,"totalCnt":1,"items":[{
+  "PICKUP_REQUEST_ID":12,"CLAIM_NO":"C20261209-104233","ORDER_NO":"20261201-7H3KQ2","PICKUP_REASON_CD":"RETURN_PICKUP",
+  "PICKUP_REQUEST_STATUS_CD":"PICKUP_BOOKED","RESULT_PENDING_YN":"N","WAREHOUSE_ID":1,"REQUESTED_AT":"2026-12-09T10:00:00",
+  "INTERNAL_PICKUP_TARGET_DT":"2026-12-10","OVERDUE_YN":"N","FIRST_BOX_ARRIVED_AT":null,"LAST_BOX_ARRIVED_AT":null,
+  "PICKUP_RETRY_CNT":0,"PICKUP_MANUAL_CHECK_REASON_CD":null,"ITEM_NM":"울 니트","ITEM_CNT":2,
+  "REQUEST_QTY":3,"ARRIVED_QTY":0,"BOX_CNT":1,"ARRIVED_BOX_CNT":0,"COUNT_WAITING_BOX_CNT":0,"ROW_VER":2}]}
+```
+
+`GET /api/admin/pickup-requests/counts` → `{"PICKUP_READY":3,"PICKUP_BOOKED":5,"PICKUP_FAILED":1,"ARRIVAL_CHECKING":2,"RESULT_PENDING":0,"COUNT_WAITING":2,"MANUAL_OPEN":1,"OVERDUE":1}` (담당 창고만)
+
+`GET /api/admin/pickup-waybills/by-tracking-no?trackingNo=` (붙임표와 빈칸은 서버가 뺌)
+
+```json
+{"KIND":"PICKUP","PICKUP_WAYBILL_ID":31,"PICKUP_ID":20,"TRACKING_NO":"680000000012","PICKUP_WAYBILL_STATUS_CD":"DELIVERED",
+ "REQUESTS":[{"PICKUP_REQUEST_ID":12,"PICKUP_REQUEST_STATUS_CD":"ARRIVAL_CHECKING","NEXT_ACTION_CD":"COUNT"}]}
+```
+출고 송장이면 `{"KIND":"SHIPMENT","SHIPMENT_REQUEST_IDS":[43]}`(담당 창고가 아니면 빈 목록). 없으면 404 `PICKUP_NOT_FOUND`.
+`NEXT_ACTION_CD`: `COUNT` 세기, `ARRIVAL` 도착 입력 먼저, `RESTORE` 취소된 송장이지만 요청이 살아 있음(되살리는 처리는 다음 묶음), `CUSTOMER_PROPERTY` 요청이 끝나 새 반품이나 반송으로, `VIEW` 할 일 없음.
+
+## 2. 상세
+
+`GET /api/admin/pickup-requests/{id}` (머리글 `X-Access-Reason`)
+
+```json
+{"request":{"PICKUP_REQUEST_ID":12,"CLAIM_NO":"C20261209-104233","ORDER_NO":"20261201-7H3KQ2","PICKUP_REQUEST_STATUS_CD":"ARRIVAL_CHECKING",
+   "WAREHOUSE_ID":1,"INTERNAL_PICKUP_TARGET_DT":"2026-12-10","DESIRED_PICKUP_DT":null,"FIRST_BOX_ARRIVED_AT":"2026-12-12T10:00:00","LAST_BOX_ARRIVED_AT":"2026-12-12T10:00:00",
+   "SENDER_NM":"김*지","SENDER_MOBILE_PHONE_NUMBER":"010-****-1234","POSTAL_CODE_VAL":"06236","ROAD_ADDR":"서울 강남구 테헤란로 1","PICKUP_PLACE_CD":"DOOR",
+   "CURRENT_PICKUP_ID":20,"PICKUP_RETRY_CNT":0,"LAST_PICKUP_FAILURE_REASON_CD":null,"PICKUP_MANUAL_CHECK_REASON_CD":null,"ROW_VER":4},
+ "items":[{"PICKUP_REQUEST_ITEM_ID":21,"ORDER_ITEM_ID":88,"ITEM_NM":"울 니트","COLOR_NM":"Black","SIZE_NM":"M","PICKUP_REQUEST_ITEM_STATUS_CD":"IN_PROGRESS",
+   "REQUEST_QTY":3,"CANCELED_QTY":0,"BOOKED_QTY":3,"PICKED_UP_QTY":3,"ARRIVED_QTY":2,"NOT_ARRIVED_QTY":0,"EXCESS_ARRIVED_QTY":0,"COURIER_LOST_QTY":0,"COURIER_DAMAGED_QTY":0,
+   "EXCESS_HANDLING_CD":null,"BOOKABLE_QTY":0,"CANCELABLE_QTY":0,"ROW_VER":3}],
+ "pickups":[{"PICKUP_ID":20,"PICKUP_STATUS_CD":"DELIVERED","PICKUP_BOOKED_AT":"2026-12-10T09:00:00","COURIER_BOOKING_NO":"B680000000001","SCHEDULED_VISIT_DT":"2026-12-11",
+   "PICKUP_FAILURE_REASON_CD":null,"PICKUP_CANCEL_REASON_CD":null,"MERGED_REQUEST_IDS":[12],"ROW_VER":3}],
+ "boxes":[{"PICKUP_WAYBILL_ID":31,"PICKUP_ID":20,"TRACKING_NO":"680000000012","BOX_SIZE_CD":"MEDIUM","PICKUP_WAYBILL_STATUS_CD":"DELIVERED","PICKED_UP_AT":"2026-12-11T14:00:00",
+   "EXPECTED_DELIVERY_DT":"2026-12-13","DELIVERED_AT":"2026-12-12T10:00:00","PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD":null,"ROW_VER":4,
+   "lines":[{"PICKUP_REQUEST_ITEM_ID":21,"BOOKED_QTY":3,"COUNTED_QTY":2,"COUNT_METHOD_CD":"BARCODE_SCAN","COUNTED_AT":"2026-12-12T11:00:00","SHORTAGE_QTY":1,"EXCESS_QTY":0,
+     "COURIER_LOST_QTY":0,"NOT_PACKED_QTY":0,"OTHER_BOX_QTY":0,"COURIER_DAMAGED_QTY":0,"DIFFERENCE_RESOLVED_AT":null,
+     "PREVIOUS_COUNTED_QTY":null,"COUNT_CORRECTED_AT":null,"COUNT_CORRECTED_BY_ADMIN_USER_NM":null,"COUNT_CORRECTION_REASON_CN":null,"ROW_VER":1}],
+   "events":[{"EVENT_OCCURRED_AT":"2026-12-12T10:00:00","COURIER_EVENT_NM":"도착","PICKUP_WAYBILL_STATUS_CD":"DELIVERED","STATUS_DECISION_CD":"APPLIED","LOCATION_NM":"이천"}]}],
+ "history":[{"CHANGED_AT":"2026-12-10T09:00:00","HISTORY_EVENT_TYPE_CD":"PICKUP_LINKED","BEFORE_STATUS_CD":"PICKUP_READY","AFTER_STATUS_CD":"PICKUP_READY",
+   "PICKUP_STATUS_CHANGE_REASON_CD":"PICKUP_LINKED","CHANGE_REASON_CN":null,"SOURCE_PICKUP_ID":20}],
+ "actions":{"RESEND":"확인할 접수 결과가 없습니다.","NOT_BOOKED":"확인할 접수 결과가 없습니다.","BOOK":"이미 접수했습니다.","CHANGE_SENDER":"접수를 취소한 뒤 바꿀 수 있습니다.","CANCEL_BOOKING":"기사가 가져간 박스가 있습니다.","CANCEL":"기사가 가져간 박스가 있습니다.","CHECK_RESULT":"확인할 접수 결과가 없습니다."}}
+```
+`actions`의 값이 `null`이면 지금 할 수 있고, 글이 있으면 막힌 까닭이다. **값이 null이어도 칸은 꼭 보낸다.** 다른 칸은 빠져 있으면 null이다. 상자의 세기·정정·차이 확정은 `boxes[].actions`(`ARRIVAL`, `COUNT`, `CONFIRM_LOSS`, `REFRESH_TRACKING`)와 `lines[].actions`(`CORRECT`, `RESOLVE`)에 같은 모양으로 있다. 상품의 초과 처리는 `items[].actions.HANDLE_EXCESS`.
+
+## 3. 도착과 세기 (모두 성공하면 200과 다시 계산한 상태)
+
+처리 응답: `{"pickupRequestIds":[12],"pickupId":20,"pickupStatusCd":"DELIVERED","requests":[{"pickupRequestId":12,"statusCd":"PICKUP_COMPLETED"}]}`
+
+| 하는 일 | 경로 | 본문 |
+|---|---|---|
+| 박스 도착 입력 | `POST /api/admin/pickup-waybills/{id}/arrival` | `{"arrivedAt":"2026-12-12T10:00:00","basis":"창고에서 직접 받음","rowVersion":2}` |
+| 수량 세기 (박스의 모든 줄을 한 번에) | `POST …/{id}/count` | `{"methodCd":"BARCODE_SCAN","lines":[{"pickupRequestItemId":21,"countedQty":2,"damagedQty":0}],"rowVersion":3}` |
+| 센 수량 정정 | `POST …/{id}/items/{itemId}/count-correction` | `{"countedQty":3,"reason":"한 벌을 빠뜨림","rowVersion":1}` |
+| 부족 원인 나누기 | `POST …/{id}/items/{itemId}/difference` | `{"courierLostQty":0,"notPackedQty":1,"otherBoxQty":0,"reason":null,"rowVersion":1}` (합 = 부족 수량. 철회한 상품이면 판단 근거 `reason` 필수) |
+| 분실된 박스 확정 | `POST …/{id}/loss-confirmation` | `{"rowVersion":3}` |
+| 초과 상품 처리 | `POST /api/admin/pickup-request-items/{id}/excess-handling` | `{"handlingCd":"RETURN_TO_CUSTOMER","rowVersion":3}` 또는 `REGISTER_NEW_RETURN` |
+
+세기의 `rowVersion`은 박스, 정정과 원인은 줄, 초과 처리는 요청 상품의 `ROW_VER`이다.
+
+## 4. 요청, 접수, 취소
+
+| 하는 일 | 경로 | 본문 |
+|---|---|---|
+| 회수 요청 만들기 (승인된 반품 신청) | `POST /api/admin/pickup-requests` 201 | `{"claimNo":"C20261209-104233","desiredPickupDt":null,"requestNote":null}` 회수지는 주문의 배송지를 복사. 목표 접수일은 서버가 계산한다(DC-54 A). 신청 다음 영업일(DC-272 A). 회사 안의 목표라 고객 화면과 알림에는 쓰지 않는다. 공통코드 값(V57)이 없으면 409 `PICKUP_NOT_DECIDED`. 응답 `{"pickupRequestId":12}` |
+| 회수지 변경 | `PUT …/pickup-requests/{id}/sender` | `{"name":"","mobilePhone":"","postalCode":"","roadAddress":"","lotNumberAddress":null,"legalDongCd":null,"detailAddress":"","placeCd":"DOOR","requestNote":null,"rowVersion":0}` |
+| 택배 접수 | `POST /api/admin/pickups` 201 | `{"pickupRequestIds":[12],"boxes":[{"boxSizeCd":"MEDIUM","lines":[{"pickupRequestItemId":21,"qty":3}]}]}` |
+| 접수 결과 다시 확인 | `POST …/pickups/{id}/result-check` | 없음. 택배사 답에 박스 구성이 없으면 409 `PICKUP_BOXES_REQUIRED`이고, 그때만 `{"boxes":[…]}`를 넣어 다시 보냄 |
+| 같은 접수 다시 보내기 (택배사에 없다고 확인된 뒤) | `POST …/pickups/{id}/resend` | `{"boxes":[…]}` |
+| 택배사에 접수되지 않음으로 닫기 | `POST …/pickups/{id}/not-booked` | `{"reasonDesc":"전화로 확인"}` |
+| 접수 취소 (집화 전. 요청은 접수 대기로) | `POST …/pickups/{id}/cancel` | `{"reasonDesc":"회수지 변경"}` |
+| 회수 요청 취소 | `POST …/pickup-requests/{id}/cancel` | `{"reasonDesc":"고객이 철회","rowVersion":2}` |
+| 박스 무게 | `POST …/pickup-waybills/{id}/weight` | `{"weightGram":700,"rowVersion":3}` 도착한 박스만. 회수 단가를 골라 운임을 함께 적는다. 상세의 박스에 `WEIGHT_GRAM_VAL`, `DECLARED_VALUE_AMT`, `BASE_FREIGHT_AMT`, `SURCHARGE_FREIGHT_AMT`, `FREIGHT_BEARER_CD`(CUSTOMER, COMPANY, MIXED)와 단추 `WEIGHT`를 더했다 |
+| 예외 처리 완료 | `POST …/pickup-requests/{id}/manual-check/resolve`, `POST …/pickup-waybills/{id}/manual-check/resolve` | `{"seenReasonCd":"OTHER","reasonDesc":"고객과 통화함","rowVersion":3}` 상태와 수량은 그대로. 상세의 단추 이름 `RESOLVE_CHECK` |
+| 가림 해제 | `POST …/pickup-requests/{id}/unmask` | `{"groups":["SENDER_CONTACT","PICKUP_ADDRESS","PICKUP_REQUEST_NOTE"]}` 권한 (`DLV_SHIPMENT`, `PII_UNMASK`), 열람 사유 필수. 고른 항목만 상세와 같은 칸 이름으로 준다. 파기되었으면 null |
+| 추적 다시 읽기 | `POST …/pickup-waybills/{id}/tracking-refresh` | 없음 |
+
+접수 응답: `{"pickupId":20,"resultPending":false,"courierBookingNo":"B68…","scheduledVisitDt":"2026-12-11","trackingNos":["68…"]}`. 택배사 답을 받지 못하면 `resultPending: true`이고 201이다. 이때 다시 접수하면 409.
+
+## 오류
+
+| 코드 | HTTP | 언제 |
+|---|---|---|
+| `PICKUP_NOT_FOUND` | 404 | 요청·접수·박스가 없음 |
+| `PICKUP_INPUT_INVALID` | 400 | 수량, 박스 구성, 일시, 까닭이 틀림 |
+| `PICKUP_STATE_CONFLICT` | 409 | 지금 상태에서 할 수 없음. 본문 `detail`에 까닭 |
+| `PICKUP_BOXES_REQUIRED` | 409 | 접수 결과 확인: 박스마다 담은 상품을 넣어 다시 보내야 함 |
+| `PICKUP_NOT_DECIDED` | 409 | 아직 열리지 않은 처리: 회수 실패 뒤 다시 접수(DC-267 A로 처음 포함 3회. 정책값이 DB에 들어온 뒤 엶) |
+| `PICKUP_AREA_NOT_SUPPORTED` | 409 | 회수할 수 없거나 확인되지 않은 지역 |
+| `CARRIER_ERROR` (1차와 같음) | 502 | 택배사가 취소를 거절하거나 답이 없음. 같은 요청을 다시 보내면 이어짐 |
+
+## 5. 사고
+
+경로의 `{kind}`는 `shipment`(출고)나 `pickup`(회수)이고 나머지는 같다. 권한 (`DLV_SHIPMENT`, `READ`·`WRITE`), 담당 창고의 박스만(아니면 403). 개인정보가 없어 열람 사유를 묻지 않는다.
+배상 결정, 이의, 받은 금액, "대사 완료"와 "거절 수용" 종결은 확정 권한(AD-57)이 정해진 뒤 더한다.
+
+| 하는 일 | 경로 | 본문과 응답 |
+|---|---|---|
+| 목록 | `GET /api/admin/accidents/{kind}` | 조건 `trackingNo`, `caseNo`, `status`, `type`, `responsibleAdminId`, `openOnly`, `followupDue`(오늘까지 확인할 것), `noticeDueDays`(통지 기한이 n일 안), `page`, `size`(100까지), `sort=DUE`(가까운 기한부터, 없으면 최근 등록부터). `{page,size,totalCnt,items}`. 줄마다 다음 기한 하나를 준다: `NEXT_DEADLINE_CD`(NOTICE 통지, SUPPLEMENT 서류 보완, COMPENSATION 배상, LIABILITY 책임 소멸), `NEXT_DEADLINE_DT`, `DAYS_LEFT`(지났으면 음수). 끝난 사고는 null |
+| 담당으로 고를 관리자 | `GET /api/admin/accidents/{kind}/admins` | `[{ADMIN_USER_ID, ADMIN_NM}]`. 상세에는 `responsibleAdminNm`, 이력에는 `CREATED_BY_ADMIN_NM`이 있다 |
+| 박스 보기 (등록 창) | `GET …/boxes/{운송장 ID}` | `{box, lines, accidents}`. `accidents`는 이 박스의 지난 사고 |
+| 상세 | `GET …/{id}` | `{accident, box, lines, pastAccidents, history, remainingLimitAmt, actions, closeReasons}` |
+| 등록 | `POST …` 201 | `{"waybillId":4,"type":"PARTIAL_LOSS","detection":"CUSTOMER_REPORT","detectedAt":"2026-12-05T10:00:00","description":null,"responsibleAdminId":7,"nextFollowupAt":null,"recoveredDt":null,"pastChecked":false}` |
+| 담당·일정 고치기 | `PUT …/{id}` | `{"description","responsibleAdminId","nextFollowupAt","rowVersion"}` |
+| 유형 바꾸기 | `PUT …/{id}/type` | `{"type","recoveredDt","rowVersion"}` 청구 전, 상품을 잇기 전에만 |
+| 상품 잇기 | `POST …/{id}/items` | `{"requestItemIds":[8],"rowVersion"}` 택배사 분실·훼손으로 확정한 상품만. 한 번 이으면 바꾸지 않음 |
+| 택배사 통지 | `POST …/{id}/notification` | `{"at","rowVersion"}` |
+| 접수 확인 | `POST …/{id}/acceptance` | `{"caseNo","at","rowVersion"}` |
+| 배상 청구 | `POST …/{id}/claim` | `{"amount":68000,"at","expectedMethodCd":"FREIGHT_OFFSET","rowVersion"}` 1원부터 `remainingLimitAmt`까지. 방식은 비워도 됨 |
+| 손해 서류 제출 | `POST …/{id}/proof` | `{"at","rowVersion"}` |
+| 보완 요청 받음 / 보완 제출 | `POST …/{id}/supplement-request` / `…/supplement` | `{"at","dueDt","rowVersion"}` / `{"at","rowVersion"}` |
+| 끝내기 | `POST …/{id}/close` | `{"reasonCd","reasonDesc","rowVersion"}` 상세의 `closeReasons`에 있는 것만 |
+
+- 처리의 응답은 `{"accidentId","statusCd","rowVersion"}`이다.
+- **1묶음과 달리 이 묶음의 상세는 칸 이름이 camelCase다**(`accidentTypeCd`, `courierNoticeDeadlineDt`, `rowVer`). 목록의 줄과 이력만 대문자 칸 이름이다.
+- 유형 `TOTAL_LOSS`, `PARTIAL_LOSS`, `DAMAGE`, `DELAY`, `MISDELIVERY` / 상태 `RECEIVED` → `COURIER_NOTIFIED` → `COURIER_ACCEPTED` → `COMPENSATION_CLAIMED`(→ `COMPENSATION_DECIDED`) → `CLOSED` / 발견 `COURIER_NOTICE`, `CUSTOMER_REPORT`, `RETURN_INSPECTION`(회수만), `INTERNAL_CHECK` / 배상 방식 `BANK_TRANSFER`, `FREIGHT_OFFSET`, `MIXED` / 끝내는 까닭 `CLAIM_WITHDRAWN`, `NO_LOSS`, `DUPLICATE_CASE`, `LIABILITY_EXPIRED`(책임 소멸일이 지난 뒤).
+- `actions`의 이름: `EDIT`, `CHANGE_TYPE`, `LINK_ITEMS`, `NOTIFY`, `ACCEPTED`, `CLAIM`, `PROOF`, `SUPPLEMENT_REQUEST`, `SUPPLEMENT_SUBMIT`, `CLOSE`. 값이 `null`이면 할 수 있고, 글자면 막힌 까닭이다.
+- 기한은 등록할 때 계산해 저장한다. 도착을 모르는 연착은 비어 있고, 도착한 뒤 사고를 고칠 때 채워진다. 세 기간(통지 14일, 배상 30일, 책임 12개월)은 계약으로 확인한 값이 아니라 가정이라 화면에도 그렇게 적는다.
+- 같은 박스에서 배상을 받은 적이 있으면 등록이 409 `ACCIDENT_CONFIRM_REQUIRED`다. 지난 사고를 보인 뒤 `pastChecked: true`로 다시 보낸다.
+
+| 코드 | HTTP | 언제 |
+|---|---|---|
+| `ACCIDENT_NOT_FOUND` | 404 | 사고나 박스가 없음 |
+| `ACCIDENT_INPUT_INVALID` | 400 | 금액, 날짜 순서, 담당이 틀림 |
+| `ACCIDENT_STATE_CONFLICT` | 409 | 지금 할 수 없음. `detail`에 까닭 |
+| `ACCIDENT_CONFIRM_REQUIRED` | 409 | 배상을 받은 적이 있는 박스 |
+| `ROW_VERSION_CONFLICT` | 409 | 다른 사람이 먼저 고침 |
+
+## 6. 운임표와 도서산간 기준
+
+회사 전체의 값이라 창고 범위가 없다. 응답은 camelCase. **값을 넣은 사람은 확인할 수 없다**(409 `COURIER_BASIS_SELF_VERIFY`).
+
+| 하는 일 | 운임표 `/api/admin/courier-rates` | 도서산간 `/api/admin/remote-areas` |
+|---|---|---|
+| 목록 `GET` | `type`(SHIP·PICKUP), `boxSize`, `area`, `date`, `unverifiedOnly`, `page`, `size` | `postalCode`, `area`, `source`, `date`, `unverifiedOnly`, `page`, `size` |
+| 등록 `POST` 201 `{id}` | `{"contractNo","shipPickupTypeCd","serviceTypeCd","boxSizeCd","remoteAreaCd","minWeightGram","maxWeightGram","baseFreightAmt","surchargeFreightAmt","returnFreightAmt","vatIncluded","startDt","endDt","previousRateId","reasonCd","reasonDesc","documentRef"}` | `{"postalCode","legalDongCd","remoteAreaCd","regionNm","startDt","endDt","deliveryAvailable","pickupAvailable","unavailableReasonCd","deliveryAdditionalDays","pickupAdditionalDays","guaranteedArrivalAvailable","basisSourceCd","basisDocumentRef","basisDesc","basisVerifiedDt"}` |
+| 고치기 `PUT /{id}` | `{"rate":{…},"rowVersion"}` 한 번도 쓰지 않은 행만 | `{"area":{…},"rowVersion"}` 확인 전이나 시작 전만 |
+| 확인 `POST /{id}/verify` | `{"rowVersion"}` | 같음. "확인 필요" 행은 못 함 |
+| 종료일 앞당기기 `POST /{id}/end` | `{"endDt","rowVersion"}` 넣은 사람이 아닌 관리자 | 같음 |
+| 지우기 `DELETE /{id}?rowVersion=` | 쓴 적 없고 가리키는 행이 없을 때 | 쓴 적 없을 때 |
+
+- 운임표만: `GET …/gaps?date=`는 무게 구간의 빈 곳이다. 무게는 "하한 초과, 상한 이하"이고 상한이 비면 제한이 없다. 반송 운임은 출고 단가에만, 할증은 일반 지역이 아닐 때만 넣는다.
+- 사유 `INITIAL`, `RENEWAL`, `RATE_ADJUSTMENT`, `INPUT_CORRECTION`(이미 쓴 단가가 틀렸을 때. 조건·무게·기간은 이전 단가와 같아야 함). `correctedByCourierRateId`가 있으면 정정된 옛 행이다.
+- 도서산간 "확인 필요"(`UNVERIFIED`)는 조건 칸을 모두 비운다. "가정"(`ASSUMPTION`)은 저장되지만 실제 업무에 쓰지 않는다. 일반 지역(`NONE`)은 법정동을 적은 예외에만 넣는다.
+- 오류 `COURIER_BASIS_NOT_FOUND` 404, `COURIER_BASIS_INVALID` 400, `COURIER_BASIS_CONFLICT` 409(겹침, 이미 씀), `COURIER_BASIS_SELF_VERIFY` 409.
+- 회수 박스는 무게를 잴 때 단가를 복사한다. 아직 연결하지 않은 것: 출고 운송장에 단가를 복사하는 것, 주문서와 도착 예정일이 도서산간 기준을 읽는 것.
+
+## 바뀐 것
+
+- 2026-12-25 처음 씀.
+- 2026-12-25 서버 코드에 맞춤: 목록 조건과 박스 수, `RESEND`·`NOT_BOOKED`·`REFRESH_TRACKING`, 회수 요청 만들기의 목표일.
+  상세에 더한 칸: 요청 `CLAIM_STATUS_CD`, `CLAIM_REQUESTED_AT`, `PICKUP_REASON_CD`, `REQUESTED_AT`, `DETAIL_ADDRESS`("***"), `PICKUP_REQUEST_NOTE_YN`, `MANUAL_CHECK_FLAGGED_AT`, `MANUAL_CHECK_RESOLVED_AT` /
+  접수 `RESULT_PENDING_YN`, `REMOTE_AREA_CD` / 박스 `DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL`, `MANUAL_DELIVERY_BASIS_CN`, `MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_NM` /
+  줄 `PICKUP_REQUEST_ID`, `OTHER_REQUEST_YN`(합친 박스의 다른 요청 상품), `COUNTED_BY_ADMIN_USER_NM` / 이력 `CREATED_BY_TYPE_CD`, `CREATED_BY_ADMIN_USER_NM`, `PICKUP_ID`(접수의 이력이면 값이 있음) / 이벤트 `EVENT_SOURCE_CD`, `PICKUP_FAILURE_REASON_CD`.
+- 2026-12-25 합친 박스의 줄에 `ITEM_NM`, `COLOR_NM`, `SIZE_NM`. 상세에 `mergedItems`(지금 접수에 묶인 다른 회수의 상품: `PICKUP_REQUEST_ITEM_ID`, `PICKUP_REQUEST_ID`, 이름 3칸, `BOOKABLE_QTY`). 오류 `PICKUP_BOXES_REQUIRED`.
+- 2026-12-25 회수 요청 만들기에서 목표일 칸을 뺐다(서버가 계산, DC-54 A). 한 박스에 두 반품이면 정정과 원인 확정은 그 상품의 회수가 끝났는지만 본다. 끝난 회수의 박스가 뒤늦게 오면 회수는 그대로이고 박스가 예외 처리함에 오른다. 5묶음(사고)과 6묶음(운임표·도서산간)을 더했다.
+- 2026-12-25 반품 확인(1차 API)은 택배로 회수한 신청이면 창고에서 센 수량까지만 받는다. 넘으면 409 `WITHDRAWAL_RETURN_NOT_ALLOWED`. 반품 확인을 저장한 상품은 센 수량을 고치지 못한다. 그 상품의 택배 회수가 있으면 본문에 `"sentByCustomer"`를 꼭 넣는다: `false` 택배로 회수한 상품, `true` 고객이 직접 부친 상품(회수로 오고 있는 수량은 빼고 확인할 수 있다). 비우면 409다. 회수가 없는 상품은 비워도 전과 같다.
+- 다음 묶음: 환급 기한과 세기 늦음, 반품 확인에 넘길 칸.
+
+## 한 박스로 접수한 반품 하나만 취소 (DC-271 A)
+
+- 요청 취소 API는 그대로입니다. 다른 반품과 함께 담기로 한 박스는 송장을 취소하지 않고, 취소한 상품만 접수 수량 0이 됩니다. 내 상품만 든 박스의 송장은 취소합니다. 화면은 "취소한 상품은 박스에서 빼 주세요"를 안내해 주세요.
+- 창고가 셀 때 취소한 상품의 줄도 함께 보내야 합니다. 없으면 0입니다. 0이면 까닭을 묻지 않고 "넣지 않음"으로 끝납니다.
+- 들어 있으면 취소한 요청의 상품에 `EXCESS_ARRIVED_QTY`가 생기고 그 요청이 예외 처리함에 오릅니다. `HANDLE_EXCESS`(돌려보냄 또는 새 반품)로 처리하면 예외도 함께 닫힙니다. 재고와 환불은 움직이지 않습니다.
+- 박스가 통째로 분실되면 취소한 상품이 들어 있었는지 알 수 없어 예외 처리함에 올립니다. 담당자가 회수 기록과 증거를 보고 부족 원인을 고르며 근거를 적습니다(2026-12-25 답). 넣었다고 고른 상품의 환불은 분실 환불(CL-219)과 함께 만듭니다.

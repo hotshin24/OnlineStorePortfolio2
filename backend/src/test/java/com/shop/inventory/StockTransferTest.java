@@ -181,6 +181,7 @@ class StockTransferTest {
         assertThat(t.statusCd()).isEqualTo("PLANNED");
         assertThat(t.roundNo()).isGreaterThanOrEqualTo(1);
         int bsnNormal = normal(BSN_STOCK), bsnAlloc = allocated(BSN_STOCK);
+        jdbc.update("UPDATE INV_STOCK SET LAST_OUTBOUND_AT = '2026-10-01 10:00:00', LAST_PRODUCTION_INBOUND_AT = '2026-09-01 10:00:00' WHERE STOCK_ID IN (?, ?)", BSN_STOCK, ICH_STOCK);
 
         DispatchResult d = as(() -> transfers.dispatch(t.inboundPlanId(), 4));
         assertThat(d.moved()).hasSize(1).first().satisfies(m -> assertThat(m.qty()).isEqualTo(2));
@@ -228,6 +229,10 @@ class StockTransferTest {
                 loss.stockExceptionId())).isEqualTo("ADJUSTED");
         assertError(() -> as(() -> transfers.settleLoss(t.inboundPlanId(), "다시")), ErrorCode.TRANSFER_STATE_CONFLICT);
 
+        // 이동의 출발·도착·분실 정리는 팔린 날과 생산 입고일이 아니다 (IC-1 A, STB-72). 두 창고 모두 처음 값 그대로
+        assertThat(jdbc.queryForList("SELECT CONCAT(DATE(LAST_OUTBOUND_AT), ' ', DATE(LAST_PRODUCTION_INBOUND_AT)) FROM INV_STOCK WHERE STOCK_ID IN (?, ?)", String.class, BSN_STOCK, ICH_STOCK))
+                .containsExactly("2026-10-01 2026-09-01", "2026-10-01 2026-09-01");
+
         // 출고 대기가 된 요청은 기존 흐름으로 출발 확정
         assertThat(as(() -> work.release(a.requestId())).done()).isTrue();
         ShipmentRow s = as(() -> work.createShipment(List.of(a.requestId())));
@@ -235,6 +240,7 @@ class StockTransferTest {
         as(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
         assertThat(as(() -> work.dispatch(s.shipmentId)).done()).isTrue();
         assertThat(allocated(ICH_STOCK)).isEqualTo(ichAlloc);
+        assertThat(jdbc.queryForObject("SELECT LAST_OUTBOUND_AT FROM INV_STOCK WHERE STOCK_ID = ?", LocalDateTime.class, ICH_STOCK)).as("판매 출고는 바꾼다").isAfter(LocalDateTime.of(2026, 12, 1, 0, 0));
     }
 
     @Test

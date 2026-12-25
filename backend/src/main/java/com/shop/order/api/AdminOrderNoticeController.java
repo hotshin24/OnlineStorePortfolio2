@@ -28,7 +28,7 @@ public class AdminOrderNoticeController {
     @PostMapping("/contract-document/resend")
     @ResponseStatus(HttpStatus.CREATED)
     @AdminPermission(menu = "SYS_NOTIFICATION", action = "WRITE")
-    public Map<String, Object> resend(@PathVariable String orderNo) {
-        return service.resendContract(orderNo);
+    public Map<String, Object> resend(@PathVariable String orderNo, @RequestParam int seenCnt) {
+        return service.resendContract(orderNo, seenCnt);
     }
 }

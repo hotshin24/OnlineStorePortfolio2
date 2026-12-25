@@ -1,0 +1,49 @@
+PDF (docs/pdf 아래)	갈래	원본 문서	담당 (대장)	묶음	테이블 수	테이블	다루는 법
+설계패턴/설계패턴/결제도메인_설계패턴_76.pdf	현재	2026-12-25 00:34	10번	결제 2차 10	10	PAY_CHARGEBACK, PAY_DEPOSIT_LEDGER, PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_PG_API_LOG, PAY_PG_INCIDENT, PAY_PG_METRIC_5MIN, PAY_POINT_LEDGER, PAY_RECONCILIATION_MISMATCH, PAY_RECONCILIATION_RUN, PAY_TAX_INVOICE	구현 반영 때 내용 검증
+설계패턴/설계패턴/공급정산_설계패턴_163.pdf	현재	2026-12-25 01:28	10번	결제 2차 10	2	PAY_RECONCILIATION_RUN, PAY_TAX_INVOICE	구현 반영 때 내용 검증
+설계패턴/설계패턴_축별/결제도메인_설계패턴_축별_76.pdf	현재	2026-12-25 01:19	10번	결제 2차 10	6	PAY_CHARGEBACK, PAY_DEPOSIT_LEDGER, PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_PG_API_LOG, PAY_POINT_LEDGER, PAY_TAX_INVOICE	구현 반영 때 내용 검증
+설계패턴/설계패턴_축별/공급정산_설계패턴_축별_163.pdf	현재	2026-12-24 21:30	10번	결제 2차 10	1	PAY_TAX_INVOICE	구현 반영 때 내용 검증
+용어집/DB용어집.pdf	현재	2026-12-25 00:27	2번	결제 2차 10	1	PAY_POINT_LEDGER	구현 반영 때 내용 검증
+용어집/업무용어집.pdf	현재	2026-12-25 00:01	8번	결제 2차 10	5	PAY_DEPOSIT_LEDGER, PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_POINT_LEDGER, PAY_RECONCILIATION_RUN, PAY_TAX_INVOICE	구현 반영 때 내용 검증
+정책명세/공급정산_정책명세.pdf	현재	2026-12-24 22:53	8번	결제 2차 10	1	PAY_RECONCILIATION_RUN	구현 반영 때 내용 검증
+정책명세/마케팅전시_정책명세.pdf	현재	2026-12-24 22:53	8번	결제 2차 10	2	PAY_DEPOSIT_LEDGER, PAY_POINT_LEDGER	구현 반영 때 내용 검증
+정책명세/회원도메인_정책명세.pdf	현재	2026-12-25 01:33	8번	결제 2차 10	2	PAY_DEPOSIT_LEDGER, PAY_POINT_LEDGER	구현 반영 때 내용 검증
+종합점검/테이블_컬럼_수.pdf	현재	2026-12-24 17:22	2번	결제 2차 10	7	PAY_CHARGEBACK, PAY_DEPOSIT_LEDGER, PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_POINT_LEDGER, PAY_RECONCILIATION_MISMATCH, PAY_RECONCILIATION_RUN, PAY_TAX_INVOICE	구현 반영 때 내용 검증
+테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	현재	2026-12-22 00:31	2번	결제 2차 10	1	PAY_TAX_INVOICE	구현 반영 때 내용 검증
+테이블_컬럼/04_결제/결제_컬럼정의서_검토용.pdf	현재	2026-12-21 23:08	2번	결제 2차 10	10	PAY_CHARGEBACK, PAY_DEPOSIT_LEDGER, PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_PG_API_LOG, PAY_PG_INCIDENT, PAY_PG_METRIC_5MIN, PAY_POINT_LEDGER, PAY_RECONCILIATION_MISMATCH, PAY_RECONCILIATION_RUN, PAY_TAX_INVOICE	구현 반영 때 내용 검증
+테이블_컬럼/04_결제/결제_테이블이름_검토.pdf	현재	2026-12-24 21:51	2번	결제 2차 10	8	PAY_CHARGEBACK, PAY_DEPOSIT_LEDGER, PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_PG_INCIDENT, PAY_POINT_LEDGER, PAY_RECONCILIATION_MISMATCH, PAY_RECONCILIATION_RUN, PAY_TAX_INVOICE	구현 반영 때 내용 검증
+테이블_컬럼/08_마케팅전시/마케팅전시_컬럼정의서_검토용.pdf	현재	2026-12-24 21:51	2번	결제 2차 10	1	PAY_POINT_LEDGER	구현 반영 때 내용 검증
+테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	현재	2026-12-24 21:51	2번	결제 2차 10	3	PAY_CHARGEBACK, PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_RECONCILIATION_RUN	구현 반영 때 내용 검증
+테이블_컬럼/09_공급정산/공급정산_테이블이름_검토.pdf	현재	2026-12-21 14:01	2번	결제 2차 10	1	PAY_RECONCILIATION_RUN	구현 반영 때 내용 검증
+테이블_컬럼/11_공통/공통코드_SYS_CODE_결제도메인.pdf	현재	2026-12-24 21:51	2번	결제 2차 10	10	PAY_CHARGEBACK, PAY_DEPOSIT_LEDGER, PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_PG_API_LOG, PAY_PG_INCIDENT, PAY_PG_METRIC_5MIN, PAY_POINT_LEDGER, PAY_RECONCILIATION_MISMATCH, PAY_RECONCILIATION_RUN, PAY_TAX_INVOICE	구현 반영 때 내용 검증
+테이블_컬럼/11_공통/공통코드_SYS_CODE_결제도메인_1차.pdf	현재	2026-12-24 21:51	2번	결제 2차 10	2	PAY_PG_INCIDENT, PAY_TAX_INVOICE	구현 반영 때 내용 검증
+테이블_컬럼/11_공통/공통코드_SYS_CODE_운영기반.pdf	현재	2026-12-24 21:51	2번	결제 2차 10	6	PAY_DEPOSIT_LEDGER, PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_PG_API_LOG, PAY_POINT_LEDGER, PAY_RECONCILIATION_MISMATCH, PAY_RECONCILIATION_RUN	구현 반영 때 내용 검증
+테이블_컬럼/11_공통/공통코드_SYS_CODE_운영기반_1차.pdf	현재	2026-12-24 18:24	2번	결제 2차 10	1	PAY_DEPOSIT_WITHDRAWAL_REQUEST	구현 반영 때 내용 검증
+화면/관리자/관리자_결제_화면.pdf	현재	2026-12-24 23:49	6번	결제 2차 10	5	PAY_PG_API_LOG, PAY_PG_INCIDENT, PAY_PG_METRIC_5MIN, PAY_RECONCILIATION_MISMATCH, PAY_RECONCILIATION_RUN	구현 반영 때 내용 검증
+화면/회원/결제_화면.pdf	현재	2026-12-24 23:58	6번	결제 2차 10	2	PAY_DEPOSIT_LEDGER, PAY_POINT_LEDGER	구현 반영 때 내용 검증
+화면/회원/주문상세_화면.pdf	현재	2026-12-24 23:58	6번	결제 2차 10	2	PAY_POINT_LEDGER, PAY_TAX_INVOICE	구현 반영 때 내용 검증
+화면/회원/주문서_화면.pdf	현재	2026-12-24 23:58	6번	결제 2차 10	1	PAY_TAX_INVOICE	구현 반영 때 내용 검증
+결정/결제결정/결제결정_07-04_적립금예치금대사.pdf	기록	2026-12-25 00:34	10번	결제 2차 10	1	PAY_RECONCILIATION_RUN	당시 기록, 본문 보존
+결정/결제결정/결제결정_07-05_PG장애대응과전환기록.pdf	기록	2026-12-02 02:32	10번	결제 2차 10	1	PAY_PG_INCIDENT	당시 기록, 본문 보존
+결정/결제결정/결제결정_07-06_결제감시지표.pdf	기록	2026-12-25 01:01	10번	결제 2차 10	1	PAY_PG_METRIC_5MIN	당시 기록, 본문 보존
+결정/결제결정/결제결정_09-03_차지백카드사이의제기.pdf	기록	2026-12-25 01:01	10번	결제 2차 10	1	PAY_CHARGEBACK	당시 기록, 본문 보존
+결정/결제결정/결제결정_11-01_결제테이블의파티션과행삭제.pdf	기록	2026-12-25 01:01	10번	결제 2차 10	1	PAY_CHARGEBACK	당시 기록, 본문 보존
+결정/결제결정/결제결정_11-03_시퀀스CACHE와고빈도테이블.pdf	기록	2026-12-25 01:01	10번	결제 2차 10	1	PAY_PG_API_LOG	당시 기록, 본문 보존
+결정/결제결정/결제결정_12-04_예치금출금요청과원장보관.pdf	기록	2026-12-25 00:34	10번	결제 2차 10	1	PAY_DEPOSIT_WITHDRAWAL_REQUEST	당시 기록, 본문 보존
+결정/공급정산결정/정산결정_WC-14_정산이맡는범위.pdf	기록	2026-12-12 15:47	10번	결제 2차 10	2	PAY_RECONCILIATION_RUN, PAY_TAX_INVOICE	당시 기록, 본문 보존
+결정/공급정산결정/정산결정_WC-15_1차에둘정산테이블.pdf	기록	2026-12-12 15:47	10번	결제 2차 10	1	PAY_RECONCILIATION_RUN	당시 기록, 본문 보존
+결정/공급정산결정/정산결정_WC-17_다른도메인기존테이블과의경계.pdf	기록	2026-12-12 15:47	10번	결제 2차 10	2	PAY_CHARGEBACK, PAY_DEPOSIT_WITHDRAWAL_REQUEST	당시 기록, 본문 보존
+결정/공급정산결정/정산결정_WC-24_대사테이블구조.pdf	기록	2026-12-12 15:47	10번	결제 2차 10	2	PAY_RECONCILIATION_MISMATCH, PAY_RECONCILIATION_RUN	당시 기록, 본문 보존
+결정/공급정산결정/정산결정_WC-27_대사실행기록.pdf	기록	2026-12-12 15:47	10번	결제 2차 10	1	PAY_RECONCILIATION_RUN	당시 기록, 본문 보존
+결정/마케팅전시결정/프로모션결정_PM-01_할인정책테이블구조.pdf	기록	2026-12-06 19:53	10번	결제 2차 10	2	PAY_DEPOSIT_LEDGER, PAY_POINT_LEDGER	당시 기록, 본문 보존
+결정/마케팅전시결정/프로모션결정_PM-26_이벤트적립정책.pdf	기록	2026-12-06 19:53	10번	결제 2차 10	1	PAY_POINT_LEDGER	당시 기록, 본문 보존
+결정/명명규칙결정/명명규칙_결정기록.pdf	기록	2026-12-24 16:48	1번	결제 2차 10	3	PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_PG_METRIC_5MIN, PAY_TAX_INVOICE	당시 기록, 본문 보존
+결정/운영기반결정/배치결정_BT-60_PG대사PAYRECON매일0400앱배치.pdf	기록	2026-12-13 20:17	2번	결제 2차 10	2	PAY_RECONCILIATION_MISMATCH, PAY_RECONCILIATION_RUN	당시 기록, 본문 보존
+결정/운영기반결정/배치결정_BT-61_PG호출5분집계PAYMETRIC5분마다DB이벤트.pdf	기록	2026-12-13 20:17	2번	결제 2차 10	1	PAY_PG_API_LOG	당시 기록, 본문 보존
+결정/차수결정/차수결정_1차-9_1차범위를얼마나줄일지.pdf	기록	2026-12-25 00:34	10번	결제 2차 10	1	PAY_PG_API_LOG	당시 기록, 본문 보존
+테이블_컬럼/01_회원/회원_컬럼검토_결정.pdf	기록	2026-12-25 00:34	2번	결제 2차 10	2	PAY_DEPOSIT_LEDGER, PAY_POINT_LEDGER	당시 기록, 본문 보존
+테이블_컬럼/04_결제/결제_컬럼검토_결정.pdf	기록	2026-12-25 00:49	2번	결제 2차 10	9	PAY_CHARGEBACK, PAY_DEPOSIT_LEDGER, PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_PG_API_LOG, PAY_PG_INCIDENT, PAY_PG_METRIC_5MIN, PAY_POINT_LEDGER, PAY_RECONCILIATION_RUN, PAY_TAX_INVOICE	당시 기록, 본문 보존
+테이블_컬럼/08_마케팅전시/마케팅전시_컬럼검토_결정.pdf	기록	2026-12-25 00:44	2번	결제 2차 10	2	PAY_DEPOSIT_LEDGER, PAY_POINT_LEDGER	당시 기록, 본문 보존
+테이블_컬럼/09_공급정산/공급정산_컬럼검토_결정.pdf	기록	2026-12-20 15:43	2번	결제 2차 10	5	PAY_CHARGEBACK, PAY_DEPOSIT_WITHDRAWAL_REQUEST, PAY_RECONCILIATION_MISMATCH, PAY_RECONCILIATION_RUN, PAY_TAX_INVOICE	당시 기록, 본문 보존
+테이블_컬럼/10_운영기반/운영기반_컬럼검토_결정.pdf	기록	2026-12-25 01:19	2번	결제 2차 10	3	PAY_PG_API_LOG, PAY_RECONCILIATION_MISMATCH, PAY_RECONCILIATION_RUN	당시 기록, 본문 보존
+테이블_컬럼/검토/도메인_테이블컬럼코드_뜻검토.pdf	기록	2026-12-20 01:34	2번	결제 2차 10	1	PAY_DEPOSIT_WITHDRAWAL_REQUEST	당시 기록, 본문 보존
