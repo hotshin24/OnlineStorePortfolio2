@@ -176,7 +176,7 @@ class AiMeeting {
 
         // 3. 모으기: 총괄은 차례만 고른다. 고를 것이 없으면 부르지 않는다
         List<MeetingConflicts.Seen> seen = good.stream().flatMap(p -> p.seen().stream()).toList();
-        AiAnswer.Meeting found = new AiAnswer.Meeting(MeetingConflicts.find(seen, lowStock.getAsInt()), MeetingConflicts.notCompared(seen), good.stream().flatMap(p -> p.basis().stream()).distinct().toList());
+        AiAnswer.Meeting found = new AiAnswer.Meeting(MeetingConflicts.find(seen, lowStock.getAsInt()), MeetingConflicts.notCompared(seen), good.stream().flatMap(p -> p.basis().stream()).distinct().toList(), List.of());
         good.forEach(p -> p.answer().missingParts().forEach(m -> missing.add(p.task().def().name() + ": " + m)));
         Order order = Order.NONE;
         if (good.size() > 1 || found.conflicts().size() > 1) {
