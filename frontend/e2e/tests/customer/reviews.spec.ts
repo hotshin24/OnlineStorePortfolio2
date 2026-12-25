@@ -71,7 +71,11 @@ test("쓰기 → 상품 상세 → 다른 회원의 도움돼요와 신고 → �
   await expect(mine).toContainText("MONOWAVE member"); // 닉네임이 없는 회원
   await expect(mine.getByRole("link", { name: /^Manage/ })).toBeVisible();
   await expect(mine.getByRole("button", { name: /^Helpful/ })).toHaveCount(0);
-  await expect.poll(async () => (await page.reload(), page.getByText(/^\d+ reviews?$/).count()), { timeout: 90_000, intervals: [3_000] }).toBeGreaterThan(0);
+  // 요약은 화면이 뜬 뒤에 읽으므로, 새로 고친 바로 그때가 아니라 잠시 기다려 본다
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByText(/^\d+ reviews?$/).first()).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 90_000 });
 
   // 사진: 누구나 여는 주소의 파일에 위치 정보가 없다
   const src = (await mine.getByRole("button", { name: "Open photo 1 of 1" }).locator("img").getAttribute("src"))!;
