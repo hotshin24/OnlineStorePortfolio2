@@ -590,6 +590,7 @@ public class AiRunService {
                 m.put("tables", a.tables());
                 m.put("checkPoints", a.checkPoints());
                 m.put("sources", a.sources());
+                m.put("fake", "FAKE".equals(c.modelVendorCd));
             }
             if ("FAILED".equals(c.aiRunStatusCd)) m.put("failure", message(c.failureReasonCd, true));
             if (c.endedAt != null) m.put("elapsedMs", java.time.Duration.between(c.startedAt, c.endedAt).toMillis());

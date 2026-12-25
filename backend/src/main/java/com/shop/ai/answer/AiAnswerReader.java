@@ -106,9 +106,7 @@ public class AiAnswerReader {
             tables.add(x);
             used.add(t.path("ref").asString());
         }
-        List<Link> links = new ArrayList<>();
-        for (JsonNode l : a.path("links")) for (AiScreen s : AiScreen.values())
-            if (s.name().equals(l.asString()) && rules.menus().contains(s.menu + ":READ")) links.add(new Link(s.label, s.path));
+        List<Link> links = links(a, rules);
         List<String> missing = new ArrayList<>(), points = new ArrayList<>();
         for (JsonNode c : a.path("checkPoints")) if (ok.text(c.asString()) && !over(c.asString(), evidence, rules)) points.add(c.asString().strip());
         if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
@@ -184,13 +182,100 @@ public class AiAnswerReader {
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
-        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null);
+        return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null);
     }
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
     private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
         return Overreach.in(text) || rules.forAdmin() && (Overreach.acted(text) || Overreach.judged(text)
                 || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
+    }
+
+    private static final Set<String> PICK_KEYS = Set.of("picks", "tables", "links"), PICK = Set.of("item", "styleNo", "ref"), PICK_TABLE = Set.of("ref", "columns", "rows");
+
+    /**
+     * 글을 쓰지 않는 도우미의 답 (AI-141 B). 정해 둔 모양이 아니면 null이고 그 실행은 형식 오류로 끝난다: 글이 든 칸이 하나라도 있으면 모양이 다른 것이다.
+     * 모르는 항목, 이번 실행에서 읽지 않은 자료, 그 자료에 없는 품번은 버린다. 화면의 글은 모두 {@link AiPhrases}가 쓴 것이다.
+     */
+    public static AiAnswer readPicks(String raw, Map<String, Outcome> evidence, Rules rules, AiPhrases phrases) {
+        JsonNode a;
+        try {
+            a = JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
+        } catch (JacksonException e) {
+            return null;
+        }
+        if (!a.isObject() || !a.path("picks").isArray() || !only(a, PICK_KEYS)) return null;
+        for (String k : List.of("tables", "links")) if (a.has(k) && !a.path(k).isArray()) return null;
+        for (JsonNode p : a.path("picks")) {
+            if (!p.isObject() || !only(p, PICK) || !p.path("item").isString()) return null;
+            for (String k : List.of("styleNo", "ref")) if (p.has(k) && !p.path(k).isNull() && !p.path(k).isString()) return null;
+        }
+        for (JsonNode t : a.path("tables")) if (!t.isObject() || !only(t, PICK_TABLE)) return null;
+        for (JsonNode l : a.path("links")) if (!l.isString()) return null;
+
+        Map<String, AiPhrases.Item> items = new java.util.LinkedHashMap<>();
+        phrases.items().forEach(i -> items.put(i.code(), i));
+        List<AiPhrases.Pick> picks = new ArrayList<>();
+        int unknown = 0;
+        for (JsonNode p : a.path("picks")) {
+            AiPhrases.Item i = items.get(p.path("item").asString());
+            String no = p.path("styleNo").asString(null), ref = p.path("ref").asString(null);
+            Outcome o = ref == null ? null : evidence.get(ref);
+            if (i == null || i.needsData() && (o == null || !o.ok() || no != null && !holds(o, no))) {
+                unknown++;
+                continue;
+            }
+            AiPhrases.Pick x = i.needsData() ? new AiPhrases.Pick(i.code(), no, ref) : new AiPhrases.Pick(i.code(), null, null);
+            if (picks.size() < AiPhrases.MAX && picks.stream().noneMatch(y -> y.item().equals(x.item()) && java.util.Objects.equals(y.styleNo(), x.styleNo()))) picks.add(x);
+        }
+        // 서버가 더하는 것은 개수의 한도를 받지 않는다: 많이 골라서 상태를 밀어내지 못하게
+        for (AiPhrases.Pick x : phrases.along(List.copyOf(picks), evidence)) if (picks.stream().noneMatch(y -> y.item().equals(x.item()) && java.util.Objects.equals(y.styleNo(), x.styleNo()) && java.util.Objects.equals(y.ref(), x.ref()))) picks.add(x);
+        List<String> order = List.copyOf(items.keySet()), said = new ArrayList<>(), missing = new ArrayList<>();
+        picks.sort(java.util.Comparator.comparingInt(x -> order.indexOf(x.item())));
+        List<AiPhrases.Pick> written = new ArrayList<>();
+        Set<String> used = new HashSet<>();
+        for (AiPhrases.Pick x : picks) {
+            String s = phrases.write(x, x.ref() == null ? null : evidence.get(x.ref()));
+            if (s == null || s.isBlank()) {
+                missing.add(items.get(x.item()).name());
+                continue;
+            }
+            if (!said.contains(s)) said.add(s);
+            written.add(x);
+            if (x.ref() != null) used.add(x.ref());
+        }
+        if (!missing.isEmpty() && !said.isEmpty()) said.add("답하지 못한 것: " + String.join(", ", missing.stream().distinct().toList()));
+        if (unknown > 0) missing.add("자료에서 확인되지 않은 항목 " + unknown + "개");
+
+        List<Table> tables = new ArrayList<>();
+        Allowed ok = new Allowed("", evidence.values());
+        for (JsonNode t : a.path("tables")) {
+            Table x = table(t, evidence, rules, ok);
+            if (x == null) continue;
+            String ref = t.path("ref").asString(), tool = evidence.get(ref).tool();
+            tables.add(new Table(rules.toolNames().getOrDefault(tool, tool), x.columns(), x.rows(), x.rowPaths()));
+            used.add(ref);
+        }
+        List<Source> sources = new ArrayList<>();
+        evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
+        if (said.isEmpty()) said.add(AiPhrases.CANNOT);
+        said.remove(AiPhrases.HUMAN);
+        said.add(AiPhrases.HUMAN);
+        return new AiAnswer(String.join("\n", said), tables, links(a, rules), phrases.checkPoints(evidence), List.of(), List.of(), sources, missing.stream().distinct().toList()).withPicks(written);
+    }
+
+    private static boolean only(JsonNode o, Set<String> keys) { return o.properties().stream().allMatch(e -> keys.contains(e.getKey())); }
+
+    /** 그 품번이 이 자료의 것인지: 줄에 있거나 그 품번으로 조회한 것 */
+    private static boolean holds(Outcome o, String styleNo) {
+        return styleNo.equals(o.conditions().get("styleNo")) || styleNo.equals(o.summary().get("styleNo")) || o.rows().stream().anyMatch(r -> styleNo.equals(r.get("styleNo")));
+    }
+
+    private static List<Link> links(JsonNode a, Rules rules) {
+        List<Link> out = new ArrayList<>();
+        for (JsonNode l : a.path("links")) for (AiScreen s : AiScreen.values())
+            if (s.name().equals(l.asString()) && rules.menus().contains(s.menu + ":READ")) out.add(new Link(s.label, s.path));
+        return out.stream().distinct().toList();
     }
 
     /** 마지막으로 성공한 상품 찾기. 도구를 여러 번 불렀으면 부른 차례로 뒤의 것 */
@@ -287,6 +372,20 @@ public class AiAnswerReader {
                 Map<String, Object> values = new java.util.LinkedHashMap<>();
                 for (JsonNode c : t.path("columns")) if (o.rows().get(i).containsKey(c.asString()) && !NOT_KEPT.getOrDefault(o.tool(), java.util.Set.of()).contains(c.asString())) values.put(c.asString(), o.rows().get(i).get(c.asString()));
                 out.computeIfAbsent(t.path("ref").asString(), k -> new ArrayList<>()).add(Map.of("row", i, "values", values));
+            }
+        }
+        // 고른 항목의 문장은 그 자료의 줄로 쓴 것이다 (AI-141 B)
+        for (JsonNode p : JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).path("picks")) {
+            String ref = p.path("ref").asString(null), no = p.path("styleNo").asString(null);
+            Outcome o = ref == null ? null : evidence.get(ref);
+            if (o == null || !o.ok()) continue;
+            List<Map<String, Object>> kept = out.computeIfAbsent(ref, k -> new ArrayList<>());
+            for (int i = 0; i < o.rows().size() && left > 0; i++) {
+                int at = i;
+                Map<String, Object> r = o.rows().get(i);
+                if (no != null && r.get("styleNo") != null && !no.equals(r.get("styleNo")) || kept.stream().anyMatch(x -> x.get("row").equals(at) && ((Map<?, ?>) x.get("values")).size() == r.size())) continue;
+                kept.add(Map.of("row", i, "values", new java.util.LinkedHashMap<>(r)));
+                left--;
             }
         }
         return out;
