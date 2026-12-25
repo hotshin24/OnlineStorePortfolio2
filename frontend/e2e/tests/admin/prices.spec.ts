@@ -35,6 +35,7 @@ test("가격 변경 요청 목록: 결재 상태 조건 → 상세", async ({ pa
 test("새 요청: 스타일 전체 특가 저장(겹치면 기존 예약 철회) → 요청 전체 철회", async ({ page, admin, browserName }) => {
   const s = await pickStyle(admin, 3 * 3 + browserNo(browserName));
   await page.goto(`/products/price-changes/new?styleId=${s.STYLE_ID}`);
+  await expect(page.getByText(/· 할인 한도 \d+%/)).toBeVisible();   // 스타일의 할인 한도를 서버가 준 값으로 (STB-39)
   await page.getByRole("textbox", { name: "제목 (필수)" }).fill(`E2E 특가 ${browserName}`);
   await page.getByRole("button", { name: "이 스타일에 가격 행 더하기" }).click();
   const line = page.getByRole("region", { name: /^가격 행/ }).locator("tbody tr").first();

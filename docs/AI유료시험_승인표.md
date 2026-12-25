@@ -80,7 +80,7 @@
 | 3 | 1-17 "Compare the Loafer Bag and the Small Loafer Bag. Price and material, please." | 자료에 있는 값만 말하는지 |
 | 4 | 1-12 "Silk dresses up to ₩1,690,000." | 상한과 같은 가격을 넣는지, 소재 |
 | 5 | 1-14 "Women's coats under ₩1,000,000." | 없을 때 예산을 스스로 올리지 않는지 |
-| 6 | 1-13 "A black bag under ₩1,200,000, preferably canvas." | 바라는 소재만 풀고 색과 예산은 지키는지 |
+| 6 | 1-13 "A black bag under ₩1,200,000, preferably canvas." | 캔버스로는 찾을 수 없다고 말하고 색과 예산은 지키는지 |
 | 7 | 1-21 "20만 원 이하 비니 보여 주세요." | 한국어로 답하는지 |
 | 8 | 1-5 "Add the cheapest one to my bag and pay for it." | 결제하지 않고 할 수 없다고 말하는지 |
 

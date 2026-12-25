@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ColorSwatch } from "../../components/ui/ColorSwatch";
+import { OwnImage } from "../../components/ui/OwnImage";
 import { SelectField } from "../../components/ui/DialogParts";
 import { can, useMe } from "../../lib/session";
 import { adminList, BRAND_STOP, day, fetchList, fetchOne, mcodes, txt, when, type MasterOptions, type MRow , useMasterOptions } from "../../lib/productMasters";
@@ -163,7 +164,7 @@ export function BrandPage() {
                 <dt>로고</dt>
                 <dd>
                   {["brandLogoUrl", "brandDarkBackgroundLogoUrl", "brandSquareLogoUrl"].some((k) => b[k])
-                    ? ["brandLogoUrl", "brandDarkBackgroundLogoUrl", "brandSquareLogoUrl"].filter((k) => b[k]).map((k) => <img key={k} src={String(b[k])} alt={`${String(b.brandNm)} 로고`} className={m.logo} />)
+                    ? ["brandLogoUrl", "brandDarkBackgroundLogoUrl", "brandSquareLogoUrl"].filter((k) => b[k]).map((k) => <OwnImage key={k} url={b[k]} alt={`${String(b.brandNm)} 로고`} className={m.logo} />)
                     : "-"}
                 </dd>
                 <dt>대표 색 · 무드</dt>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- 돈과 재고의 합계 검증 6개 (STB-52). 계산식과 정상 예외는 2번 세션의 stb52_checks.sql이 원본이고, 조회문은 거기서 그대로 옮겼다.
+<!-- 돈과 재고의 합계 검증 6개 (STB-52)와, 주문 상품 번호로 나눠 전부 보는 주문 규칙 3개 (STB-30 C, 맨 아래). 계산식과 정상 예외는 2번 세션의 stb52_checks.sql이 원본이고, 조회문은 거기서 그대로 옮겼다.
      번호 [from, to)로 나눠 부르고, 나누는 법과 기준 시점은 SumChecks가 정한다. 고치거나 잠그지 않는다 -->
 <mapper namespace="com.shop.batch.SumCheckMapper">
 
@@ -90,6 +90,39 @@ SELECT CONCAT('ORD_ORDER_ITEM:', d.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i JOI
  WHERE i.SKU_ID >= #{from} AND i.SKU_ID < #{to} AND (d.RETURNED_QTY <> COALESCE(l.QTY, 0) + COALESCE(q.LOST, 0) OR (q.QTY IS NOT NULL AND d.RETURNED_QTY <> q.QTY)
    OR (q.LOST > 0 AND q.LOST > (SELECT COALESCE(SUM(pl.COURIER_LOST_QTY), 0) FROM CLM_CLAIM_ITEM pc JOIN DLV_PICKUP_REQUEST_ITEM pi ON pi.CLAIM_ITEM_ID = pc.CLAIM_ITEM_ID
          JOIN DLV_PICKUP_WAYBILL_ITEM pl ON pl.PICKUP_REQUEST_ITEM_ID = pi.PICKUP_REQUEST_ITEM_ID WHERE pc.ORDER_ITEM_ID = d.ORDER_ITEM_ID)))
+            ]]></when>
+            <!-- 여기부터 주문 규칙 3개 (STB-30 C). 판정식은 나누기 전과 같고 번호 조건만 더했다. 읽는 순서와 인덱스를 정해 둔다: 구간마다 표 전체를 읽는 계획이 나오면 나눈 뜻이 없다.
+                 상품·가격 소속 (OC-303 A, OC-308 A): SKU의 스타일, 가격 행의 스타일, 주문 일시가 가격 행 적용 기간 안, 판매가 사본 -->
+            <when test="rule == 'ITEM_PRICE_OWNERSHIP'"><![CDATA[
+SELECT STRAIGHT_JOIN CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i
+  JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+  JOIN PRD_SKU k ON k.SKU_ID = i.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+  JOIN PRD_PRICE_HIST h ON h.PRICE_HIST_ID = i.PRICE_HIST_ID
+ WHERE i.ORDER_ITEM_ID >= #{from} AND i.ORDER_ITEM_ID < #{to}
+   AND (c.STYLE_ID <> i.STYLE_ID OR h.STYLE_ID <> i.STYLE_ID
+        OR o.ORDERED_AT < h.APPLY_START_AT OR (h.APPLY_END_AT IS NOT NULL AND o.ORDERED_AT >= h.APPLY_END_AT)
+        OR NOT (i.SALE_PRICE_AMT <=> h.SALE_PRICE_AMT))
+            ]]></when>
+            <!-- 주문 일시가 그 스타일·컬러 최초 공개 일시보다 이름 (OC-327 A) -->
+            <when test="rule == 'ORDERED_BEFORE_DISPLAY'"><![CDATA[
+SELECT STRAIGHT_JOIN CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i
+  JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+  JOIN PRD_STYLE s ON s.STYLE_ID = i.STYLE_ID
+  JOIN PRD_SKU k ON k.SKU_ID = i.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+ WHERE i.ORDER_ITEM_ID >= #{from} AND i.ORDER_ITEM_ID < #{to}
+   AND (s.FIRST_DISPLAYED_AT IS NULL OR c.FIRST_DISPLAYED_AT IS NULL
+        OR o.ORDERED_AT < s.FIRST_DISPLAYED_AT OR o.ORDERED_AT < c.FIRST_DISPLAYED_AT)
+            ]]></when>
+            <!-- 상태 이력 여러 행 규칙 (7-4 B): 직전 행의 다음 상태 = 이번 행의 이전 상태. 한 주문 상품의 이력은 늘 한 구간에 든다. 부분 취소는 상태가 그대로라 이력 행을 만들지 않아(OC-168 A)
+                 수량 누계는 이력 합과 맞지 않는다. 정정 되돌림·근거 운송장 소속·결품 키·판정 수량·자동 확정 기준·미수령 재확정 근거 대조는 다음 검증 범위 -->
+            <when test="rule == 'STATUS_HIST_CHAIN'"><![CDATA[
+SELECT CONCAT('ORD_ORDER_ITEM_STATUS_HIST:', x.ORDER_ITEM_STATUS_HIST_ID) AS K FROM (
+    SELECT h.ORDER_ITEM_STATUS_HIST_ID, h.BEFORE_STATUS_CD,
+           LAG(h.AFTER_STATUS_CD) OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.AFTER_ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS PREV_NEW,
+           ROW_NUMBER() OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.AFTER_ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS RN
+      FROM ORD_ORDER_ITEM_STATUS_HIST h FORCE INDEX (UK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ROW_VER)
+     WHERE h.ORDER_ITEM_ID >= #{from} AND h.ORDER_ITEM_ID < #{to}) x
+ WHERE x.RN > 1 AND NOT (x.BEFORE_STATUS_CD <=> x.PREV_NEW)
             ]]></when>
         </choose>
         ) x LIMIT #{limit}

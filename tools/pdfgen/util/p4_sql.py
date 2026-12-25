@@ -68,8 +68,7 @@ HAND.update({('SCM_SUPPLY_ITEM', 'BOX_SIZE'): "(SUPPLY_ITEM_TYPE_CD = 'BOX') = (
  ('SCM_SUPPLY_ITEM', 'STOP_REASON'): "(USE_YN = 'N' AND ITEM_STOP_REASON_CD IS NOT NULL) OR (USE_YN = 'Y' AND ITEM_STOP_REASON_CD IS NULL AND ITEM_STOP_REASON_CN IS NULL)",
  ('SCM_SUPPLY_ITEM', 'STOP_REASON_OTHER'): "ITEM_STOP_REASON_CD IS NULL OR ITEM_STOP_REASON_CD <> 'OTHER' OR ITEM_STOP_REASON_CN IS NOT NULL"})
 # 27번이 찾은 빈 곳 (원본 sou/phase4d.py)
-NAME.update({('SCM_SUPPLIER_PAYMENT', "NOT IN ('PAID', 'RECONCILED') OR PAYMENT_KRW_AMT"): 'FOREIGN_PAID_KRW', ('SCM_LANDED_COST_CHARGE', "`(LATE_CHARGE_YN"): 'LATE_CHARGE', ('SCM_CARGO_SHIPMENT', 'OR CUSTOMS_EXCHANGE_RATE_ID IS NOT NULL'): 'DECLARED_RATE',
- ('SCM_VENDOR_RETURN', 'DEDUCTION_NOTICE_FILE_URL IS NOT NULL'): 'DEDUCTION_NOTICE'})  # 28번이 찾음 (V150)
+NAME.update({('SCM_SUPPLIER_PAYMENT', "NOT IN ('PAID', 'RECONCILED') OR PAYMENT_KRW_AMT"): 'FOREIGN_PAID_KRW', ('SCM_LANDED_COST_CHARGE', "`(LATE_CHARGE_YN"): 'LATE_CHARGE', ('SCM_CARGO_SHIPMENT', 'OR CUSTOMS_EXCHANGE_RATE_ID IS NOT NULL'): 'DECLARED_RATE'})
 # 인덱스 이름이 문장에 없거나 여러 개를 한 문장에 적은 것
 _IL = 'INV_SUPPLY_LEDGER'
 IXHAND = {(_IL, '`BUSINESS_DT`)'): [('IX', 'IX_INV_SUPPLY_LEDGER_SUPPLY_STOCK_ID_BUSINESS_DT', 'SUPPLY_STOCK_ID, BUSINESS_DT')],
@@ -115,6 +114,8 @@ for f, names in TABLES.items():
                     y = G.nm(f'CK_{n}_{x[1]}' if x[0] == 'CK' else x[1], n); assert len(y) <= 64, y; assert y not in seen, y; seen[y] = 1; new.append((x[0], y) + x[2:])
                 txt = G.clean(s); out += ['    # ' + txt[j:j + 120] for j in range(0, len(txt), 120)]
                 out.append(f'    {(n, kind, G.H(str(s)))!r}: {pprint.pformat(new, width=200)},')
+    for k, v in cur.get('ROWS', {}).items():   # 다른 차수가 만든 테이블의 줄은 그대로 둔다 (p2_sql.py)
+        if k[0] not in names: out.append(f'    {k!r}: {pprint.pformat(v, width=200)},')
     out.append('}')
     for k in ('COL', 'GEN', 'TABLE'): out.append(f'{k} = {pprint.pformat(cur.get(k, {}), width=200)}')
     open(p, 'w', encoding='utf-8').write('\n'.join(out) + '\n'); print('씀', os.path.basename(p), len(seen), '제약')

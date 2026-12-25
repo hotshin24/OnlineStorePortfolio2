@@ -1,0 +1,27 @@
+%% 변경 하나가 지나는 길 (2026-12-25 기준, 24번 세션). 줄을 서는 곳은 [줄]로 표시
+sequenceDiagram
+  participant U as 사용자
+  participant S1 as 1번 총괄
+  participant D as 설계 세션
+  participant B as 만드는 세션
+  participant GH as GitHub Actions
+  participant V as 확인하는 세션
+  participant M as main 또는 next
+  D->>S1: 질문과 선택지
+  S1->>U: 묶어서 보임
+  Note over U: [줄] 결정은 한 사람
+  U-->>S1: 답과 조건
+  S1->>B: 배정
+  B->>B: 자기 폴더에서 고침
+  B->>GH: 커밋 번호로 시험을 부름
+  Note over GH: [줄] 한 번에 20개
+  GH-->>B: 결과
+  B->>V: 확인 부탁
+  V->>GH: 따로 만든 시험
+  GH-->>V: 결과
+  alt 틀림
+    V-->>B: 결함
+  else 맞음
+    V->>M: 합쳐도 됨
+    Note over M: [줄] 묶어서 한 번에
+  end
