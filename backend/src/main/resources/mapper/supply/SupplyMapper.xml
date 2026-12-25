@@ -297,6 +297,10 @@
          WHERE l.INBOUND_PLAN_ID = #{planId} AND l.RECEIPT_ID = #{receiptId} AND l.RECEIVED_QTY &gt; 0
            AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = l.RECEIPT_LINE_ID)
     </select>
+    <select id="findReceivedRange" resultType="com.shop.supply.mapper.SupplyMapper$ReceivedRange">
+        SELECT COUNT(*) AS RECEIPT_CNT, MIN(r.ARRIVED_AT) AS FIRST_AT, MAX(r.ARRIVED_AT) AS LAST_AT FROM SCM_RECEIPT_LINE l JOIN SCM_RECEIPT r ON r.RECEIPT_ID = l.RECEIPT_ID
+         WHERE l.INBOUND_PLAN_ID = #{planId} AND l.RECEIVED_QTY &gt; 0 AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = l.RECEIPT_LINE_ID)
+    </select>
     <select id="findWarehouseOfPurchase" resultType="long">
         SELECT s.WAREHOUSE_ID FROM INV_INBOUND_PLAN p JOIN INV_SUPPLY_STOCK s ON s.SUPPLY_STOCK_ID = p.SUPPLY_STOCK_ID WHERE p.INBOUND_PLAN_ID = #{planId}
     </select>

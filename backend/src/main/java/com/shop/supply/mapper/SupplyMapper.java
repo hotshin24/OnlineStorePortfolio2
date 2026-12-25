@@ -139,6 +139,15 @@ public interface SupplyMapper {
         public LocalDateTime arrivedAt;
     }
 
+    /** 살아 있는 입고의 첫 도착과 마지막 도착. 하나도 없으면 둘 다 NULL */
+    class ReceivedRange {
+        public int receiptCnt;
+        public LocalDateTime firstAt;
+        public LocalDateTime lastAt;
+    }
+
+    ReceivedRange findReceivedRange(@Param("planId") long planId);
+
     LiveReceipt findLiveReceipt(@Param("planId") long planId, @Param("receiptId") long receiptId);
 
     boolean itemInUse(@Param("itemId") long itemId);
