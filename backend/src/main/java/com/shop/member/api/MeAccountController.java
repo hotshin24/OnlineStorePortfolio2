@@ -102,7 +102,7 @@ public class MeAccountController {
     @PostMapping("/password")
     public ResponseEntity<MemberAuthController.TokenResponse> changePassword(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @AuthenticationPrincipal Jwt jwt,
                                                @Valid @RequestBody PasswordRequest body, HttpServletRequest req) {
-        AuthTokens t = service.changePassword(memberId(jwt), deviceId(jwt), body.currentPassword(), body.newPassword(), req.getRemoteAddr());
+        AuthTokens t = service.changePassword(memberId(jwt), deviceId(jwt), jwt.getClaimAsString(JwtService.SESSION), body.currentPassword(), body.newPassword(), req.getRemoteAddr());
         return t == null ? ResponseEntity.noContent().build() : MemberAuthController.tokens(t, channel == SalesChannel.APP, policy);
     }
 

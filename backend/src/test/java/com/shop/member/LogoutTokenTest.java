@@ -80,6 +80,7 @@ class LogoutTokenTest {
     @Autowired PaymentService payments;
     @Autowired PaymentBatchService batch;
     @Autowired AuthService auth;
+    @Autowired com.shop.member.service.MemberAccountService accounts;
 
     private String join() throws Exception {
         int n = SEQ.incrementAndGet();
@@ -192,6 +193,41 @@ class LogoutTokenTest {
         assertThat(List.of(me(pc), me(phone), me(fresh))).containsExactly(401, 401, 200);
         assertThat(List.of(refresh(pc.refresh()).getResponse().getStatus(), refresh(phone.refresh()).getResponse().getStatus())).containsOnly(401);
         assertThat(me(session(refresh(fresh.refresh())))).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("비밀번호 변경에서 틀린 횟수는 로그인과 합쳐 세고, 5번째에 잠긴다. 잠긴 뒤에는 맞는 비밀번호로도 바꿀 수 없고 새 토큰도 없다. 맞게 적으면 횟수가 0이 된다")
+    void passwordChangeLocks() throws Exception {
+        String email = join(), other = join();
+        Session pc = login(email, "pc-1"), ok = login(other, "pc-1");
+        String wrongLogin = "{\"email\":\"" + email + "\",\"password\":\"Wrong!2026pw\",\"deviceIdentifier\":\"pc-1\"}";
+        for (int i = 0; i < 2; i++) mvc.perform(post("/api/members/login").header(CH, "PC").contentType(MediaType.APPLICATION_JSON).content(wrongLogin)).andReturn();
+        for (int i = 0; i < 2; i++) assertThat(code(changePassword(pc, "Wrong!2026pw", "Next!2026pw"))).isEqualTo("PASSWORD_MISMATCH");
+        assertThat(code(changePassword(pc, "Wrong!2026pw", "Next!2026pw"))).as("로그인 2번 + 변경 3번").isEqualTo("LOGIN_LOCKED");
+        MvcResult right = changePassword(pc, PW, "Next!2026pw");
+        assertThat(code(right)).isEqualTo("LOGIN_LOCKED");
+        assertThat(right.getResponse().getCookie("SHOP_RT")).isNull();
+        assertThat(me(pc)).as("잠금은 이미 로그인한 기기를 끊지 않는다").isEqualTo(200);
+
+        for (int i = 0; i < 4; i++) changePassword(ok, "Wrong!2026pw", "Next!2026pw");
+        Session fresh = session(changePassword(ok, PW, "Next!2026pw"));
+        for (int i = 0; i < 4; i++) assertThat(code(changePassword(fresh, "Wrong!2026pw", "Other!2026pw"))).as("다시 0부터").isEqualTo("PASSWORD_MISMATCH");
+    }
+
+    private static String code(MvcResult r) throws Exception { return JsonPath.read(r.getResponse().getContentAsString(), "$.code"); }
+
+    @Test
+    @DisplayName("비밀번호 변경이 저장되기 바로 전에 같은 기기가 로그아웃했으면 바꾸지 않고 새 로그인도 만들지 않는다")
+    void logoutBeforePasswordChangeSaves() throws Exception {
+        String email = join();
+        Session pc = login(email, "pc-1");
+        long member = jdbc.queryForObject("SELECT MAX(MEMBER_ID) FROM MBR_MEMBER", Long.class);
+        String sid = jdbc.queryForObject("SELECT REFRESH_TOKEN_FAMILY_IDENTIFIER_VAL FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'", String.class, member);
+        long device = jdbc.queryForObject("SELECT PARENT_DEVICE_SESSION_ID FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'", Long.class, member);
+        auth.logout(pc.refresh().getValue());   // 요청은 이미 문을 지난 뒤
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> accounts.changePassword(member, device, sid, PW, "Next!2026pw", "127.0.0.1")).isInstanceOf(com.shop.common.web.BusinessException.class).hasMessageContaining("로그아웃된 기기");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REFRESH_TOKEN_REVOKED_AT IS NULL", Integer.class, member)).isZero();
+        assertThat(me(login(email, "pc-1"))).as("비밀번호는 그대로").isEqualTo(200);
     }
 
     @Test

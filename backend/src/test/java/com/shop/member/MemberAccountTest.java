@@ -477,7 +477,7 @@ class MemberAccountTest {
         Member m = newMember(false);
         com.shop.MapperPause.Race r = com.shop.MapperPause.race("touchActivity",
                 () -> auth.login(m.email(), PW, "APP", "dev-race", "127.0.0.1"),
-                () -> { accounts.changePassword(m.id(), null, PW, "Next!2026pw", "127.0.0.1"); return true; });
+                () -> { accounts.changePassword(m.id(), null, null, PW, "Next!2026pw", "127.0.0.1"); return true; });
         assertThat(r.holder().error()).isNull();
         assertThat(r.intruder().error()).isNull();
         assertThat(liveTokens(m.id())).isZero();   // 먼저 끝난 로그인의 토큰도 비밀번호 변경이 폐기한다
@@ -491,7 +491,7 @@ class MemberAccountTest {
         String token = auth.login(m.email(), PW, "APP", "dev-race", "127.0.0.1").refreshToken();
         com.shop.MapperPause.Race r = com.shop.MapperPause.race("touchActivity",
                 () -> auth.refresh(token, "127.0.0.1"),
-                () -> { accounts.changePassword(m.id(), null, PW, "Next!2026pw", "127.0.0.1"); return true; });
+                () -> { accounts.changePassword(m.id(), null, null, PW, "Next!2026pw", "127.0.0.1"); return true; });
         assertThat(r.holder().error()).isNull();
         assertThat(r.intruder().error()).isNull();
         assertThat(liveTokens(m.id())).isZero();
