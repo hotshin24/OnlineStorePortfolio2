@@ -844,7 +844,10 @@ DCT_LATE14 = [('SCM_PRODUCTION_PLAN', 'PLANNED_QTY', '생산 계획 · 계획 �
               # 업체 반품 감액 서면 3개 (2026-12-25 11:01 승인 "업체반품칸 A"의 조건: 증빙의 변경 이력)
               ('SCM_VENDOR_RETURN', 'DEDUCTION_CONDITION_KEY_VAL', '업체 반품 · 근거 감액 조건 키', 'Vendor Return · Deduction Condition Key', 'VALUE', '생산·소싱 WC-262 A, WC-411 A'),
               ('SCM_VENDOR_RETURN', 'DEDUCTION_NOTICE_ISSUED_AT', '업체 반품 · 감액 서면 발급 일시', 'Vendor Return · Deduction Notice Issued At', 'VALUE', '생산·소싱 WC-262 A, WC-411 A'),
-              ('SCM_VENDOR_RETURN', 'DEDUCTION_NOTICE_FILE_URL', '업체 반품 · 감액 서면 경로', 'Vendor Return · Deduction Notice File Path', 'VALUE', '생산·소싱 WC-262 A, WC-411 A')]
+              ('SCM_VENDOR_RETURN', 'DEDUCTION_NOTICE_FILE_URL', '업체 반품 · 감액 서면 경로', 'Vendor Return · Deduction Notice File Path', 'VALUE', '생산·소싱 WC-262 A, WC-411 A'),
+              # 부대비 청구의 증빙 번호와 줄 번호 (2026-12-25 11:18 승인 "부대비줄번호 A"의 조건: 중복 방지와 변경 이력)
+              ('SCM_LANDED_COST_CHARGE', 'EVIDENCE_NO', '부대비 청구 · 청구 증빙 번호', 'Landed Cost Charge · Evidence Number', 'VALUE', '생산·소싱 WC-414 A'),
+              ('SCM_LANDED_COST_CHARGE', 'EVIDENCE_LINE_SN', '부대비 청구 · 청구서 줄 번호', 'Landed Cost Charge · Evidence Line Sequence', 'VALUE', '생산·소싱 WC-414 A')]
 DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10 + DCT_LATE11 + DCT_LATE12 + DCT_LATE13 + DCT_LATE14
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)

@@ -48,6 +48,11 @@ BREAK = [
  ('상품 과세가격이 단가 × 수량 × 과세환율과 다름', "UPDATE SCM_CARGO_SHIPMENT_ITEM SET GOODS_CUSTOMS_AMT = GOODS_CUSTOMS_AMT - 1000, FREIGHT_CUSTOMS_AMT = FREIGHT_CUSTOMS_AMT + 1000 WHERE CARGO_SHIPMENT_ITEM_ID = 1;", 'NOTICE_CUSTOMS_GOODS'),
  ('상품과 선적의 관세가 함께 1만 원 작음', "UPDATE SCM_CARGO_SHIPMENT_ITEM SET CUSTOMS_DUTY_AMT = 379750 WHERE CARGO_SHIPMENT_ITEM_ID = 1; UPDATE SCM_CARGO_SHIPMENT SET CUSTOMS_DUTY_AMT = 379750 WHERE CARGO_SHIPMENT_ID = 1;", 'NOTICE_CUSTOMS_DUTY'),
 ]
+INS = "INSERT INTO SCM_LANDED_COST_CHARGE (BILLING_VENDOR_ID, LANDED_COST_TYPE_CD, PURCHASE_ORDER_ID, CURRENCY_CD, CHARGE_FOREIGN_AMT, CHARGE_KRW_AMT, EVIDENCE_NO, EVIDENCE_LINE_SN, BILLED_DT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (92, 'DOMESTIC_FREIGHT', 4, 'KRW', 10000, 10000, '20261105-HB-0031', %d, '2026-11-26', 'SYSTEM', 'TEST');"
+GOOD = [  # 받아야 하고 규칙에도 걸리지 않아야 하는 것
+ ('청구서 한 장의 둘째 줄을 다른 발주로', INS % 2),
+ ('취소한 청구를 같은 번호와 줄로 다시 넣음', INS % 2 + " UPDATE SCM_LANDED_COST_CHARGE SET CHARGE_STATUS_CD = 'CANCELED', CANCEL_REASON_CN = '금액 틀림' WHERE EVIDENCE_LINE_SN = 2; " + INS % 2),
+]
 GUARD = re.compile(r'FROM (\w+) WHERE (\w+) IS NOT NULL\) THEN SIGNAL')
 read = lambda f: open(f, encoding='utf-8').read()
 fail = []
@@ -139,6 +144,10 @@ def money(m, db, fs):
         if e: bad(f'{d}: 사례 문장이 실패 {e[0]}')
         elif not x.get(rule): bad(f'{d}: {rule}이 찾지 못함')
         else: print(f'   ○ {d} → {", ".join(k for k, v in x.items() if v)}')
+    for d, s in GOOD:
+        x, e = hits('SET NAMES utf8mb4; START TRANSACTION;\n' + s + '\n')
+        if e or any(x.values()): bad(f'{d}: 받아야 하는데 {e[:1]} {[k for k, v in x.items() if v]}')
+        else: print(f'   ○ 받음: {d}')
     for k in sorted(set(names) - {b[2] for b in BREAK}): bad(f'{k}을 시험하는 사례가 없음')
     r2, _e = hits()
     if r2 != r: bad('되돌린 뒤의 결과가 처음과 다름')
