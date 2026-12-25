@@ -201,6 +201,13 @@ class SupplierPaymentTest extends PayableTestSupport {
         assertThat(num(detail(p1, CLERK), "ledgerTotalKrwAmt") + num(detail(p2, CLERK), "ledgerTotalKrwAmt")).isEqualTo(3_799_999);
         assertThat(List.of(detail(p1, CLERK).get("legalDueDt"), detail(p2, CLERK).get("legalDueDt")).toString()).isEqualTo("[2027-02-04, 2027-02-04]");
         assertThat(unpaid(sp)).isEmpty();
+        // 한 장으로 받은 세금계산서를 나눈 두 지급이 함께 쓴다. 다른 납품의 지급은 쓰지 못한다
+        String bill = tax();
+        as(CLERK, () -> { payments.confirmBySupplier(p1, ver(p1), new Evidence("TAX_INVOICE", bill, NOW.toLocalDate(), dec(227_999), null)); return null; });
+        as(CLERK, () -> { payments.confirmBySupplier(p2, ver(p2), new Evidence("TAX_INVOICE", bill, NOW.toLocalDate(), dec(152_000), null)); return null; });
+        long other = supplier("LARGE");
+        String p3 = ready(other);
+        code(CLERK, () -> { payments.confirmBySupplier(p3, ver(p3), new Evidence("TAX_INVOICE", bill, NOW.toLocalDate(), dec(380_000), null)); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);
     }
 
     @Test
