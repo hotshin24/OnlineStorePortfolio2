@@ -174,3 +174,27 @@ test("접근성과 가로 넘침", async ({ page }) => {
   await expect(page.getByRole("row", { name: new RegExp(NO) })).toBeVisible();
   await check("목록");
 });
+
+test("종결: 남은 일을 하나씩 보이고, 확인해야 종결할 수 있다. 남은 일이 없으면 바로 종결한다", async ({ page }) => {
+  const sent = await open(page, { ...confirmed, delayReasonMissing: ["REPORT"] });
+  const close = async () => {
+    await page.getByRole("button", { name: "단계 기록" }).click();
+    const d = dialog(page, "단계 기록");
+    await d.getByRole("combobox", { name: "단계" }).click();
+    await page.getByRole("option", { name: "종결" }).click();
+    await d.getByRole("textbox", { name: /^내용/ }).fill("시험 종결");
+    return { d, ok: d.getByRole("button", { name: "기록", exact: true }) };
+  };
+  const { d, ok } = await close();
+  await expect(d.getByRole("listitem")).toHaveText(["확정 통지를 보내지 않음", "발송 결과를 기다리는 회원 2명", /^기관 신고 기록이 없음/, "기관 신고가 늦은 까닭이 없음"]);
+  await expect(d.getByText("남은 일 4개")).toBeVisible();
+  await expect(ok).toBeDisabled();
+  await d.getByRole("checkbox", { name: "남은 일을 확인했고 그대로 종결합니다" }).check();
+  await ok.click();
+  await expect.poll(() => sent.at(-1)?.url ?? "").toContain("/steps");
+  expect(JSON.parse(sent.at(-1)!.body)).toEqual({ step: "CLOSED", memo: "시험 종결" });
+  await open(page, { ...confirmed, dues: [], awaitingResultCnt: 0, reportDueAt: null });
+  const none = await close();
+  await expect(none.d.getByText(/^남은 일/)).toHaveCount(0);
+  await expect(none.ok).toBeEnabled();
+});

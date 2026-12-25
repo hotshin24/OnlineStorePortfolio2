@@ -232,17 +232,29 @@ export function StepDialog({ d, first = "", onClose, onDone }: { d: BreachDetail
   const late = step === "DELAY_REASON", found = step === "ADDITIONAL_FOUND";
   const reasons = delayFor ? delayReasonsOf(delayFor) : [];
   const picked = reasons.some(([r]) => r === reason);
-  const unsent = d.dues.some((x) => !x.sentAt);
+  // 종결을 막지는 않는다. 남은 일을 하나씩 보이고 확인을 받는다
+  const left = [
+    ...d.dues.filter((x) => !x.sentAt).map((x) => `${NOTICE_KIND[x.kind]}를 보내지 않음`),
+    ...(d.awaitingResultCnt > 0 ? [`발송 결과를 기다리는 회원 ${num(d.awaitingResultCnt)}명`] : []),
+    ...(d.reportDueAt && !d.reportedAt ? ["기관 신고 기록이 없음 (신고할 사고가 아니면 내용에 적어 주세요)"] : []),
+    ...d.delayReasonMissing.map((x) => `${DELAY_FOR[x]}가 늦은 까닭이 없음`),
+  ];
+  const [leftSeen, setLeftSeen] = useState(false);
   const m = useMutation({
     mutationFn: () => recordStep(d.incidentNo, { step, memo: memo.trim(), ...(late ? { delayFor: delayFor as DelayFor, delayReasonCd: reason as DelayReason } : {}), ...(found ? { foundAt } : {}) }),
     onSuccess: () => onDone(found ? "추가로 확인한 것을 남겼습니다. 추가 통지를 바로 보내 주세요." : "단계를 기록했습니다."),
   });
-  const ok = !!step && memo.trim() !== "" && (!late || picked) && (!found || !!foundAt);
+  const ok = !!step && memo.trim() !== "" && (!late || picked) && (!found || !!foundAt) && (step !== "CLOSED" || left.length === 0 || leftSeen);
   return (
     <Dialog title="단계 기록" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={ok} okText="기록" onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <SelectField label="단계" value={step} onChange={setStep} list={FREE_STEPS} empty="고르세요" />
-        {step === "CLOSED" && <p className={form.alert} role="note">종결하면 이 사고에는 더 기록하거나 보낼 수 없습니다.{unsent && " 아직 보내지 않은 통지가 있습니다."}</p>}
+        {step === "CLOSED" && <p className={form.alert} role="note">종결하면 이 사고에는 더 기록하거나 보낼 수 없습니다.</p>}
+        {step === "CLOSED" && left.length > 0 && <div className={form.alert} role="note">
+          <b>남은 일 {left.length}개</b>
+          <ul>{left.map((x) => <li key={x}>{x}</li>)}</ul>
+          <label className={form.check}><input type="checkbox" checked={leftSeen} onChange={(e) => setLeftSeen(e.target.checked)} /> 남은 일을 확인했고 그대로 종결합니다</label>
+        </div>}
         {late && <>
           <SelectField label="늦은 일" value={delayFor} onChange={(v) => setDelayFor(v as DelayFor)} list={Object.entries(DELAY_FOR) as [string, string][]} empty="고르세요" />
           {delayFor && <SelectField label="늦은 까닭" value={picked ? reason : ""} onChange={(v) => setReason(v as DelayReason)} list={reasons} empty="고르세요" />}
