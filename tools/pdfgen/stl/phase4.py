@@ -305,7 +305,7 @@ _add(_x, _x['cols'][0][0], [('CLOSING_VERSION_NO', '마감 버전 번호', 'Clos
 _x['check'].append("`SETTLEMENT_CLOSING_STATUS_CD = 'OPEN' OR CLOSING_VERSION_NO >= 1` (가마감한 달은 버전이 있음, WC-460 A)")
 _AM = [('NET_REVENUE', '순매출', 'Net Revenue'), ('COST_OF_SALES', '매출원가', 'Cost of Sales'), ('EXPENSE', '비용', 'Expense'), ('DEBIT_TOTAL', '차변 합계', 'Debit Total')]
 _am = lambda p, k, e, n: [(f'{p}_{c}_AMT', f'{k} {a}', f'{e} {b} Amount', 'DECIMAL(15,0)', n, '', '' if p == 'BEFORE' else 'CK (테이블 수준)', d) for (c, a, b), d in zip(_AM, (
-    '부가세 제외. 월 매출 집계의 합', '', '운임, 수수료, 손실·조정 등 매출원가가 아닌 비용의 합', '전기 자료의 차변 합. 대변 합과 같다') if p == 'BEFORE' else ('다시 가마감한 숫자. 바뀌지 않았어도 적는다', '', '', ''))]
+    '부가세 제외. 상품 매출 + 배송비 매출(`PRODUCT_SALES`, `DELIVERY_FEE_SALES`). 창고 일괄 매각은 넣지 않는다', '`COST_OF_GOODS_SOLD`', '아래 12개 계정의 차변 − 대변: `FREIGHT_EXPENSE`, `PAYMENT_FEE`, `NOTIFICATION_EXPENSE`, `AFFILIATE_COMMISSION`, `ADVERTISING_EXPENSE`, `SAMPLE_EXPENSE`, `CUSTOMER_COMPENSATION`, `SALES_PROMOTION_EXPENSE`, `REPAIR_EXPENSE`, `LOSS`, `INTEREST_EXPENSE`, `FOREIGN_EXCHANGE_LOSS`. 배상 수익과 외환차익은 빼지 않는다. 앞뒤를 견주는 숫자이고 회계의 비용 분류가 아니다', '전기 자료의 차변 합. 대변 합과 같다') if p == 'BEFORE' else ('다시 가마감한 숫자. 바뀌지 않았어도 적는다', '', '', ''))]
 _q = dict(t='SCM_SETTLEMENT_CLOSING_REOPENING', ko='정산 달 다시 열기', en='Settlement Closing Reopening',
  desc='가마감하거나 마감한 정산 달을 다시 열어 달라는 요청 1건 = 1행 (WC-460 A). 재무 담당이 요청하고 다른 사람이 승인해야 열린다. 승인하는 순간의 금액을 "앞"에, 다시 가마감한 순간의 금액을 "뒤"에 적으므로 여러 번 열어도 모든 버전의 숫자가 남는다. '
   '회계에 넘긴 달은 열 수 없다. 뒤의 달이 이미 가마감됐으면 뒤의 달부터 연다(월초 값은 앞 달의 월말과 같아야 하므로, WC-425 A). 예: 1월 버전 1을 가마감한 뒤 택배 청구서 17,050원이 와서 정재무가 요청하고 윤승인이 승인하면 1월이 열리고, 비용을 넣고 다시 가마감하면 버전 2가 된다.',

@@ -249,7 +249,7 @@ BREAK += [('승인만 하고 달을 열지 않음', f"UPDATE {RO} SET CLOSING_RE
  ('두 번째 요청의 앞 금액이 버전 2의 뒤 금액과 다름', CYCLE + AGAIN2(BEFORE_EXPENSE_AMT=101999) + APPROVE('@r', '2026-12-05 11:00:00'), 'CLOSING_VERSION_CHAIN'), ('두 번째 요청의 계정별 금액이 다름', CYCLE + AGAIN2(BEFORE_ACCOUNT_AMT_JSON="JSON_SET(AFTER_ACCOUNT_AMT_JSON, '$.INVENTORY', -199999)") + APPROVE('@r', '2026-12-05 11:00:00'), 'CLOSING_VERSION_CHAIN'),
  ('버전 1을 두 번 엶', CYCLE + AGAIN2(BEFORE_CLOSING_VERSION_NO=1) + APPROVE('@r', '2026-12-05 11:00:00'), 'CLOSING_VERSION_CHAIN'),
  ('다시 가마감한 뒤 전기 자료를 고침', CYCLE + X(JS, 'JOURNAL_AMT = 98001', 'JOURNAL_SUMMARY_ID = 6'), 'CLOSING_AFTER_JOURNAL'), ('뒤의 계정 하나를 빠뜨림', CYCLE + X(RO, "AFTER_ACCOUNT_AMT_JSON = JSON_REMOVE(AFTER_ACCOUNT_AMT_JSON, '$.INVENTORY')", 'CLOSING_REOPENING_ID = 2'), 'CLOSING_AFTER_JOURNAL'),
- ('전기 자료에 없는 계정을 적음', CYCLE + X(RO, "AFTER_ACCOUNT_AMT_JSON = JSON_SET(AFTER_ACCOUNT_AMT_JSON, '$.BULK_SALE_SALES', 1)", 'CLOSING_REOPENING_ID = 2'), 'CLOSING_AFTER_JOURNAL'), ('뒤의 순매출이 월 매출과 다름', CYCLE + X(RO, 'AFTER_NET_REVENUE_AMT = 303637', 'CLOSING_REOPENING_ID = 2'), 'CLOSING_AFTER_JOURNAL'),
+ ('전기 자료에 없는 계정을 적음', CYCLE + X(RO, "AFTER_ACCOUNT_AMT_JSON = JSON_SET(AFTER_ACCOUNT_AMT_JSON, '$.BULK_SALE_SALES', 1)", 'CLOSING_REOPENING_ID = 2'), 'CLOSING_AFTER_JOURNAL'), ('뒤의 비용에서 판매촉진비를 빠뜨림', CYCLE + X(RO, 'AFTER_EXPENSE_AMT = 98000', 'CLOSING_REOPENING_ID = 2'), 'CLOSING_AFTER_JOURNAL'), ('뒤의 순매출이 전기 자료의 매출과 다름', CYCLE + X(RO, 'AFTER_NET_REVENUE_AMT = 303637', 'CLOSING_REOPENING_ID = 2'), 'CLOSING_AFTER_JOURNAL'),
  ('회계에 넘긴 달을 엶', APPROVE() + X(RO, 'SETTLEMENT_CLOSING_ID = 1', 'CLOSING_REOPENING_ID = 2'), 'CLOSING_REOPEN_ALLOWED'),
  ('12월이 가마감인데 11월을 엶', APPROVE() + DEC, 'CLOSING_REOPEN_ALLOWED')]
 GOOD += [('11월을 승인받아 엶', APPROVE()), ('열었다가 다시 가마감해 버전 2', CYCLE), ('버전 2를 다시 열어 버전 3까지. 앞의 두 버전의 금액이 남음', CYCLE + AGAIN2() + APPROVE('@r', '2026-12-05 11:00:00') + RECLOSE('@r', 3, '2026-12-06 10:00:00'))]
@@ -641,7 +641,7 @@ def race4(m, db):
     left = one(f"SELECT GROUP_CONCAT(CONCAT_WS(':', BEFORE_CLOSING_VERSION_NO, BEFORE_NET_REVENUE_AMT, AFTER_CLOSING_VERSION_NO, AFTER_NET_REVENUE_AMT) ORDER BY REOPENING_SN) FROM {RO} WHERE CLOSING_REOPENING_STATUS_CD = 'RECLOSED';")
     o, e3 = m.run('SET NAMES utf8mb4;\n' + read(SQL), db=db); v = {x.split('\t')[0]: x.split('\t')[1] for x in o.splitlines()}
     hit = [k for k in v if k.startswith('CLOSING_') and v[k] != '0']
-    if e or e3 or left != '1:630000:2:303636,2:303636:3:303636' or not st().startswith('PRE_CLOSED 3') or hit: return bad(f'R-4 세 버전: {e[:1]} {e3[:1]} {left} {st()} {hit}')
+    if e or e3 or left != '1:303636:2:303636,2:303636:3:303636' or not st().startswith('PRE_CLOSED 3') or hit: return bad(f'R-4 세 버전: {e[:1]} {e3[:1]} {left} {st()} {hit}')
     print('   R-4 두 번 열고 다시 가마감 → 버전 1, 2, 3의 금액이 모두 남음')
 
 
