@@ -63,6 +63,11 @@ export const fetchOpsRun = (runNo: string) => adminCall<Reading<RunTree>>(`/api/
 export const fetchOpsSystem = (points: number) => adminCall<OpsSystem>(`/api/admin/ops/system?points=${points}`);
 export const fetchOpsIntegrity = () => adminCall<Reading<OpsIntegrity>>("/api/admin/ops/integrity");
 
+// ---- 장애 시험 (관제-1 A) ----
+/** 미리 잰 기록이고 지금 상태가 아니다. 시험마다 마지막 줄 하나이고, 시간을 앞당긴 시험은 따로 온다 */
+export type TestResult = { block: string; result: "PASS" | "FAIL" | "UNDECIDED"; accelerated: boolean; commit: string; at: string; env: string; model: string; runs: number; values: Record<string, number | boolean>; recordedCnt: number; failedCnt: number };
+export const fetchOpsTests = () => adminCall<{ enabled: boolean; items: TestResult[]; unreadableLineCnt: number }>("/api/admin/ops/test-results");
+
 export const fetchOpsStorage = () => adminCall<OpsStorage>("/api/admin/ops/storage");
 
 /** "20:15:03" */

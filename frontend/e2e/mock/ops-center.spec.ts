@@ -56,7 +56,9 @@ const storage = {
     { table: "INV_STOCK_LEDGER", domain: "STOCK", what: "재고 수불 원장", periodText: "1차에는 지우지 않음", periodValue: null, periodUnit: null, basis: "IC-548 A", jobCd: null, job: null }, { table: "MBR_CONSENT", domain: "MEMBER", what: "탈퇴한 회원의 동의 기록", periodText: "탈퇴부터 5년", periodValue: null, periodUnit: null, basis: "C-305 C", jobCd: "MBR_PII_PURGE", job: { jobNm: "회원 개인정보 파기", schedule: "매일 03:30", stopped: 1 } }],
 };
 
-const PATHS: [string, string, unknown][] = [["ai", "**/api/admin/ops/ai", ai], ["ai/AAAAAAAA-1", "**/api/admin/ops/ai/runs/*", tree], ["system", "**/api/admin/ops/system?*", system], ["integrity", "**/api/admin/ops/integrity", integrity], ["storage", "**/api/admin/ops/storage", storage]];
+const res = (block: string, o: object = {}) => ({ block, result: "PASS", passed: true, accelerated: false, commit: "3873aa7b", at: "2026-12-25 08:42", env: "격리 DB, 맥북 한 대", model: "가짜 모델", runs: 3, values: {}, recordedCnt: 1, failedCnt: 0, ...o });
+const tests = { enabled: true, unreadableLineCnt: 0, items: [res("DUPLICATE", { values: { together: 20, orders: 1, payments: 1 }, recordedCnt: 3, failedCnt: 1 }), res("MODEL_ERRORS", { result: "FAIL", values: { calls429: 2, calls529: 2, calls500: 1, callsCut: 1 } }), res("RESTART_TOOL", { values: { kills: 1, closedWithinMin: 5.43, modelCalledAgain: 0 } }), res("RESTART", { accelerated: true, values: { kills: 3 } }), res("RACE", { result: "UNDECIDED" }), res("CANCEL_POOL", { result: "FAIL" })] };
+const PATHS: [string, string, unknown][] = [["ai", "**/api/admin/ops/ai", ai], ["ai/AAAAAAAA-1", "**/api/admin/ops/ai/runs/*", tree], ["system", "**/api/admin/ops/system?*", system], ["integrity", "**/api/admin/ops/integrity", integrity], ["storage", "**/api/admin/ops/storage", storage], ["tests", "**/api/admin/ops/test-results", tests]];
 async function open(page: Page, path: string, over: Record<string, unknown> = {}) {
   await adminSession(page, PERMS, [], 200, true);
   for (const [k, url, body] of PATHS) await page.route(url, (r) => json(r, over[k] ?? body));
@@ -287,11 +289,31 @@ test("저장 공간: 홈서버가 끊기면 앞의 값을 지금 값처럼 보�
   await expect(page.getByRole("group", { name: "Docker" }).getByRole("row", { name: /홈서버/ })).toContainText("모름");
 });
 
+test("장애 시험: 지금 상태가 아니라고 맨 위에 적고, 두 시험이 다 있어야 통과, 앞당긴 시험은 판정에 쓰지 않고, 앞의 실패를 숨기지 않는다", async ({ page }) => {
+  await open(page, "tests");
+  await expect(page.getByRole("note").first()).toContainText("지금 서버의 상태가 아닙니다");
+  const t = page.getByRole("group", { name: "장애 시험" });
+  const line = (n: string) => t.getByRole("row", { name: new RegExp(`^${n}`) });
+  await expect(line("F7")).toContainText(/통과.*함께 보낸 요청 20, 주문 1, 결제 1, AI 실행 -.*기록 3번 가운데 1번 실패.*3873aa7b.*격리 DB, 맥북 한 대/);
+  await expect(line("F2, F3")).toContainText(/실패.*끊김 1/);
+  await expect(line("F6"), "RESTART는 앞당긴 기록뿐").toContainText("미검증");
+  await expect(line("F8")).toContainText("판정 불가");
+  await expect(line("F1")).toContainText("미검증");
+  await expect(page.getByRole("group", { name: "그 밖의 시험" }).getByRole("row", { name: /CANCEL_POOL/ })).toContainText("실패");
+  await expect(page.getByRole("list", { name: "장애 시험 요약" }).getByRole("listitem")).toContainText([/통과.*1줄/, /실패.*1줄/, /판정 불가.*1줄/, /미검증.*5줄/]);
+  await expect(page.locator("main").getByRole("button")).toHaveCount(0);
+  await open(page, "tests", { tests: { enabled: false, items: [], unreadableLineCnt: 0 } });
+  await expect(page.getByText("시험 기록을 읽지 않게 되어 있습니다.")).toBeVisible();
+  await expect(page.getByRole("group", { name: "장애 시험" })).toHaveCount(0);
+  await open(page, "tests", { tests: { ...tests, unreadableLineCnt: 2 } });
+  await expect(page.getByRole("alert")).toContainText("2줄");
+});
+
 test("권한: 최고 관리자 역할이 아니면 AI와 배치 조회 권한이 있어도 메뉴도 쪽도 없고, 서버가 거절하면 다시 묻지 않는다", async ({ page }) => {
   await adminSession(page, PERMS, []);
   let asked = 0;
   await page.route("**/api/admin/ops/**", (r) => (asked++, json(r, { code: "ADMIN_PERMISSION_DENIED" }, 403)));
-  for (const path of ["ai", "ai/AAAAAAAA-1", "system", "integrity", "storage"]) {
+  for (const path of ["ai", "ai/AAAAAAAA-1", "system", "integrity", "storage", "tests"]) {
     await page.goto(`${ADMIN}/ops-center/${path}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("권한");
   }
