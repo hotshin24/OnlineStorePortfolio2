@@ -101,12 +101,15 @@ public class AdminWarehouseController {
 
     public record MissingReshipRequest(@NotEmpty List<@Valid ReshipLineRequest> lines) {}
 
+    /** 받지 못한 수량의 환불 (구현 IM-979): 줄 하나, 수량, 화면에서 본 운송장 상품 행 버전과 환불 예정액 */
+    public record MissingRefundRequest(@NotNull Long shipmentRequestItemId, @Min(1) int qty, @NotNull Long rowVer, @NotNull @Min(0) Long expectedRefundAmt) {}
+
     /** 창고에서 찾은 상품 (DC-126 A, 구현 IM-896 A): 줄 하나, 수량, 찾은 내용, 화면에서 본 운송장 상품 행 버전 */
     public record FoundItemRequest(long shipmentRequestItemId, int qty, String note, long rowVer) {}
 
     /** 고객 철회 반품 확인 (OC-371 A, IM-390 A, 결제 PYC-219 B 창고 도착 일자) */
     public record WithdrawalReturnBody(@Min(1) int qty, @Min(0) int normalQty, @Min(0) int defectiveQty, @NotBlank String receiptChannelCd,
-                                       @NotNull LocalDateTime receivedAt, @NotNull LocalDate arrivedDt, String memo, @NotNull Long rowVersion) {}
+                                       @NotNull LocalDateTime receivedAt, @NotNull LocalDate arrivedDt, String memo, @NotNull Long rowVersion, Long expectedRefundAmt) {}
 
     @PostMapping("/shipment-requests/{id}/release")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
@@ -217,10 +220,39 @@ public class AdminWarehouseController {
         return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
+    /** 다시 보낼 재고가 없는 미수령을 환불하면 얼마인지 (구현 IM-979) */
+    @GetMapping("/waybills/{id}/missing-refunds/quote")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public WaybillShortageService.MissingRefundQuote quoteMissingRefund(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+                                                                        @RequestParam long shipmentRequestItemId, @RequestParam(required = false) Integer qty) {
+        authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
+        return shortages.quoteMissingRefund(id, shipmentRequestItemId, qty);
+    }
+
+    @PostMapping("/waybills/{id}/missing-refunds")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public WaybillShortageService.MissingRefundResult refundMissing(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
+                                                                    @Valid @RequestBody MissingRefundRequest body) {
+        authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
+        WaybillShortageService.MissingRefundResult r = shortages.refundMissing(id, new WaybillShortageService.MissingRefundInput(body.shipmentRequestItemId(), body.qty(), body.rowVer(), body.expectedRefundAmt()));
+        log(p, req, "DLV_SHIPMENT_WAYBILL", id, "못 받은 수량 환불", Map.of("출고요청상품ID", body.shipmentRequestItemId(), "수량", body.qty(), "환불액", r.refundAmt(), "환불배송비", r.deliveryFeeAmt()));
+        return r;
+    }
+
     /**
      * 고객 철회 반품 확인 (주문 OC-371 A·OC-372 A, 관리자 AD-51 A, 구현 IM-390 A·IM-391 A). 출고 권한과, 그 주문 상품을 내보낸 출고의 창고가
      * 담당 범위 안이어야 한다. 반품 재고도 그 창고에 넣는다.
      */
+    @PostMapping("/order-items/{id}/withdrawal-returns/preview")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public com.shop.order.service.ConsumerWithdrawalReturnService.ReturnPreview previewWithdrawalReturn(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+                                                                                                         @Valid @RequestBody WithdrawalReturnBody body) {
+        Long shipmentId = returns.shipmentOf(id);
+        if (shipmentId == null) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "출고되지 않은 주문 상품입니다.");
+        authz.requireWarehouses(p.adminUserId(), one(warehouses.ofShipment(shipmentId)));
+        return returns.preview(id, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(), body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion()));
+    }
+
     @PostMapping("/order-items/{id}/withdrawal-returns")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public ReturnResult confirmWithdrawalReturn(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
@@ -230,8 +262,9 @@ public class AdminWarehouseController {
         Long warehouseId = warehouses.ofShipment(shipmentId);
         authz.requireWarehouses(p.adminUserId(), one(warehouseId));
         ReturnResult r = returns.confirm(id, warehouseId, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(),
-                body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion()));
-        log(p, req, "ORD_ORDER_ITEM", id, "반품 도착 확인", Map.of("수량", body.qty(), "정상", body.normalQty(), "불량", body.defectiveQty()));
+                body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion(), body.expectedRefundAmt()));
+        log(p, req, "ORD_ORDER_ITEM", id, "반품 도착 확인", Map.of("수량", body.qty(), "정상", body.normalQty(), "불량", body.defectiveQty(),
+                "환불액", r.refundAmt() == null ? 0 : r.refundAmt(), "뺀면제배송비", r.waivedDeliveryFeeDeductedAmt(), "환불배송비", r.deliveryFeeRefundedAmt()));
         return r;
     }
 

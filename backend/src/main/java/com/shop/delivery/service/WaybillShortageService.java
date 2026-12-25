@@ -11,6 +11,10 @@ import com.shop.delivery.domain.*;
 import com.shop.delivery.mapper.DeliveryMapper;
 import com.shop.inventory.service.StockCommitmentService;
 import com.shop.inventory.service.StockCommitmentService.DirectLine;
+import com.shop.claim.service.ReturnRequestService;
+import com.shop.payment.domain.RefundRequestRow;
+import com.shop.payment.service.RefundRequestService;
+import com.shop.payment.service.RefundRequestService.MissingQuote;
 import com.shop.order.domain.OrderShipmentItem;
 import com.shop.order.domain.OrderShipmentOrder;
 import com.shop.order.service.OrderShipmentSupport;
@@ -66,6 +70,16 @@ public class WaybillShortageService {
     public record ReshipResult(long shipmentRequestId, String shipmentRequestKeyVal, String shipmentRequestStatusCd,
                                LocalDate internalShipTargetDt, List<Long> shipmentRequestItemIds) {}
 
+    /** 받지 못한 수량의 환불. expectedRefundAmt = 화면에서 확인한 환불 예정액 */
+    public record MissingRefundInput(long shipmentRequestItemId, int qty, long rowVer, long expectedRefundAmt) {}
+
+    /** qty = 계산한 수량, maxQty = 지금 환불할 수 있는 수량, reshippableQty = 재고가 있어 재발송해야 하는 수량 */
+    public record MissingRefundQuote(int qty, int maxQty, int reshippableQty, long refundAmt, long deliveryFeeAmt, long rowVer) {}
+
+    public record MissingRefundResult(long orderItemId, String orderItemStatusCd, int canceledQty, Long refundRequestId, long refundAmt, long deliveryFeeAmt) {}
+
+    private final RefundRequestService refunds;
+    private final ReturnRequestService claims;
     private final DeliveryMapper mapper;
     private final DeliveryHistory history;
     private final DeliveryJudge judge;
@@ -78,7 +92,9 @@ public class WaybillShortageService {
 
     public WaybillShortageService(DeliveryMapper mapper, DeliveryHistory history, DeliveryJudge judge, OrderShipmentSupport orders,
                                   StockCommitmentService commitments, DeliveryPolicy policy, Clock clock,
-                                  BusinessCalendar calendar) {
+                                  BusinessCalendar calendar, RefundRequestService refunds, ReturnRequestService claims) {
+        this.refunds = refunds;
+        this.claims = claims;
         this.calendar = calendar;
         this.mapper = mapper;
         this.history = history;
@@ -144,9 +160,9 @@ public class WaybillShortageService {
             if (l == null) throw invalid("운송장 " + waybillId + "에 요청 상품 " + in.shipmentRequestItemId() + " 줄이 없습니다.");
             if (in.shortageQty() + in.confirmedDamagedQty() > l.packedQty)
                 throw invalid("요청 상품 " + l.shipmentRequestItemId + "의 미수령 + 훼손이 담은 수량 " + l.packedQty + "을 넘습니다.");
-            if (in.shortageQty() < l.shortageReshipmentRequestQty || in.shortageQty() < l.shipmentReversedQty || in.confirmedDamagedQty() < l.damageReshipmentRequestQty)
-                throw new BusinessException(ErrorCode.SHORTAGE_BELOW_RESHIPPED, "요청 상품 " + l.shipmentRequestItemId + "은 이미 재발송한 수량(미수령 보충 "
-                        + l.shortageReshipmentRequestQty + ", 훼손 대체 " + l.damageReshipmentRequestQty + ")보다 작게 확정할 수 없습니다.",
+            if (in.shortageQty() < l.shortageReshipmentRequestQty + l.canceledInsteadOfReshipmentQty || in.shortageQty() < l.shipmentReversedQty || in.confirmedDamagedQty() < l.damageReshipmentRequestQty)
+                throw new BusinessException(ErrorCode.SHORTAGE_BELOW_RESHIPPED, "요청 상품 " + l.shipmentRequestItemId + "은 이미 재발송하거나 환불한 수량(미수령 보충 "
+                        + l.shortageReshipmentRequestQty + ", 환불 " + l.canceledInsteadOfReshipmentQty + ", 훼손 대체 " + l.damageReshipmentRequestQty + ")보다 작게 확정할 수 없습니다.",
                         Map.of("shortageReshipmentRequestQty", l.shortageReshipmentRequestQty, "damageReshipmentRequestQty", l.damageReshipmentRequestQty));
             if (l.shortageReshipmentRequestQty > 0 && !"WAREHOUSE_OMISSION".equals(in.shortageCauseCd()))
                 throw new BusinessException(ErrorCode.SHORTAGE_BELOW_RESHIPPED,
@@ -267,7 +283,7 @@ public class WaybillShortageService {
                 throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "화면을 연 뒤 이 상품의 수량이 바뀌었습니다. 이미 처리됐는지 다시 열어 확인하세요. 요청 상품 " + l.shipmentRequestItemId);
             if ("COURIER_PARTIAL_LOSS".equals(l.shortageCauseCd))
                 throw new BusinessException(ErrorCode.RESHIP_CAUSE_NOT_ALLOWED, "운송 중 일부 분실 줄은 사고 재발송(2차)으로 보냅니다. 요청 상품 " + l.shipmentRequestItemId);
-            int left = l.confirmedShortageQty - l.shortageReshipmentRequestQty;
+            int left = l.confirmedShortageQty - l.shortageReshipmentRequestQty - l.canceledInsteadOfReshipmentQty;
             if (l.shortageDamageConfirmedAt == null || in.qty() > left)
                 throw new BusinessException(ErrorCode.RESHIP_QTY_EXCEEDED, "요청 상품 " + l.shipmentRequestItemId + "의 재발송할 수 있는 수량은 " + Math.max(left, 0) + "입니다.",
                         Map.of("availableQty", Math.max(left, 0)));
@@ -325,5 +341,79 @@ public class WaybillShortageService {
         history.request(r, null, "REQUEST_CREATED", null, rows, now);
         return new ReshipResult(r.shipmentRequestId, r.shipmentRequestKeyVal, r.shipmentRequestStatusCd, r.internalShipTargetDt,
                 rows.stream().map(x -> x.shipmentRequestItemId).toList());
+    }
+
+    // ---------------------------------------------------------------- 재발송할 재고가 없을 때의 환불 (배송 DC-128 A, 결정 대기 28번 A, 구현 IM-979)
+
+    private record MissingPlan(Locked k, WaybillShortageLine line, OrderShipmentItem item, MissingRefundQuote quote) {}
+
+    /** 지금 환불하면 얼마인지. 아무것도 바꾸지 않는다. qty를 비우면 환불할 수 있는 최대 수량 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public MissingRefundQuote quoteMissingRefund(long waybillId, long shipmentRequestItemId, Integer qty) {
+        requireAdmin();
+        return plan(waybillId, shipmentRequestItemId, qty).quote();
+    }
+
+    /**
+     * 받지 못한 수량을 다시 보내지 않고 환불한다. 한 트랜잭션에서 주문 상품 취소 수량 → 원래 상자의 재발송 대신 취소한 수량 → 배송 완료 다시 판정 → 환불 요청.
+     * <ul>
+     *   <li>수량은 확정 미수령 − 재발송 − 이미 환불한 수량 안에서, 출고 센터에 재고가 있는 만큼은 뺀다(그만큼은 재발송).</li>
+     *   <li>재고는 바꾸지 않는다: 나간 것으로 적힌 상품이고, 창고에서 찾으면 "찾은 상품 되돌리기"가 넣는다.</li>
+     *   <li>재발송과 같은 잠금(주문 → 주문 상품 → 출고 → 운송장 → 운송장 상품)과 행 버전을 써서 같은 수량을 함께 쓰지 못한다.</li>
+     * </ul>
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public MissingRefundResult refundMissing(long waybillId, MissingRefundInput in) {
+        requireAdmin();
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        MissingPlan p = plan(waybillId, in.shipmentRequestItemId(), in.qty());
+        WaybillShortageLine l = p.line();
+        if (in.rowVer() != l.rowVer)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "화면을 연 뒤 이 상품의 수량이 바뀌었습니다. 이미 처리됐는지 다시 열어 확인하세요.");
+        MissingRefundQuote q = p.quote();
+        if (q.refundAmt() != in.expectedRefundAmt())
+            throw new BusinessException(ErrorCode.REFUND_AMOUNT_CHANGED, "환불할 금액이 " + q.refundAmt() + "원으로 바뀌었습니다. 확인하고 다시 저장하세요.", Map.of("refundAmt", q.refundAmt()));
+        OrderShipmentOrder o = p.k().orders().get(l.orderId);
+        List<OrderShipmentItem> items = p.k().items().get(l.orderId);
+        // 키의 끝은 이 줄에서 환불한 수량의 누계라 같은 줄을 나눠 환불해도 겹치지 않는다
+        String key = "MISSING_REFUND:" + waybillId + ":" + l.shipmentRequestItemId + ":" + (l.canceledInsteadOfReshipmentQty + in.qty());
+        orders.cancelMissing(o, items, l.orderItemId, in.qty(), l.shipmentRequestId, l.shipmentRequestItemId, key, now);
+        if (mapper.addCanceledInsteadOfReshipment(new ItemQtyChange(waybillId, l.shipmentRequestItemId, in.qty(), l.rowVer)) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "이 상품의 수량이 다른 처리에서 바뀌었습니다.");
+        OrderShipmentItem it = p.item();
+        if ("SHIPPED".equals(it.orderItemStatusCd))
+            judge.judge(it.orderItemId, OrderShipmentSupport.requiredQty(it), "CANCEL_QTY_INCREASED")
+                    .ifPresent(j -> orders.markDelivered(o, items, it.orderItemId, j, l.shipmentRequestItemId, key, in.qty(),
+                            "받지 못한 수량 환불로 다시 판정 (운송장 ID " + waybillId + ")", now));
+        RefundRequestRow r = refunds.createMissing(it.orderItemId, l.shipmentRequestItemId, key, new MissingQuote(q.refundAmt(), q.deliveryFeeAmt()), now);
+        return new MissingRefundResult(it.orderItemId, it.orderItemStatusCd, it.canceledQty, r == null ? null : r.refundRequestId, q.refundAmt(), q.deliveryFeeAmt());
+    }
+
+    private MissingPlan plan(long waybillId, long shipmentRequestItemId, Integer wanted) {
+        if (wanted != null && wanted < 1) throw new BusinessException(ErrorCode.INVALID_REQUEST, "환불 수량은 1 이상입니다.");
+        Locked k = lock(waybillId);
+        if (!"DELIVERED".equals(k.waybill().shipmentWaybillStatusCd))
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "배송 완료 운송장의 미수령만 환불합니다. 지금 " + k.waybill().shipmentWaybillStatusCd);
+        WaybillShortageLine l = k.lines().get(shipmentRequestItemId);
+        if (l == null || l.orderItemId == null)
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "운송장 " + waybillId + "에 주문 상품 줄 " + shipmentRequestItemId + "이 없습니다.");
+        List<OrderShipmentItem> items = k.items().get(l.orderId);
+        OrderShipmentItem it = items.stream().filter(i -> i.orderItemId == l.orderItemId).findFirst().orElseThrow();
+        if (!Set.of("SHIPPED", "PURCHASE_CONFIRMED").contains(it.orderItemStatusCd))   // 배송 완료면 다른 상자나 재발송으로 다 받은 것
+            throw new BusinessException(ErrorCode.MISSING_REFUND_NOT_ALLOWED, "주문 상품의 상태가 " + it.orderItemStatusCd + "라 환불할 미수령이 없습니다.");
+        int left = l.confirmedShortageQty - l.shortageReshipmentRequestQty - l.canceledInsteadOfReshipmentQty;
+        int stock = Math.min(Math.max(left, 0), commitments.directlyAllocatableQty(l.skuId));
+        int max = Math.max(0, Math.min(left - stock, it.orderQty - it.canceledQty - it.returnedQty - claims.openQty(it.orderItemId)));
+        int qty = wanted == null ? max : wanted;
+        if (qty > max)
+            throw new BusinessException(ErrorCode.MISSING_REFUND_NOT_ALLOWED, stock > 0
+                    ? "출고 센터에 재고가 " + stock + "개 있어 그만큼은 재발송해야 합니다. 환불할 수 있는 수량은 " + max + "입니다."
+                    : "환불할 수 있는 수량은 " + max + "입니다.", Map.of("maxQty", max, "reshippableQty", stock));
+        if (qty == 0) return new MissingPlan(k, l, it, new MissingRefundQuote(0, 0, stock, 0, 0, l.rowVer));
+        boolean canceled = it.canceledQty + qty == it.orderQty;
+        boolean finished = it.canceledQty + it.returnedQty + qty == it.orderQty;
+        boolean all = canceled && items.stream().allMatch(i -> i == it || "CANCELED".equals(i.orderItemStatusCd));
+        MissingQuote m = refunds.quoteMissing(it.orderItemId, qty, finished, all);
+        return new MissingPlan(k, l, it, new MissingRefundQuote(qty, max, stock, m.refundAmt(), m.deliveryFeeAmt(), l.rowVer));
     }
 }

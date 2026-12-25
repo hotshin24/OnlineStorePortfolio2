@@ -166,6 +166,44 @@ public class OrderShipmentSupport {
     }
 
     /**
+     * 받지 못한 수량을 다시 보내지 않고 취소 (배송 DC-128 A, 구현 IM-979). 호출자가 주문 행·주문 상품 상세를 잠근 뒤 부른다.
+     * 취소로 끝나면 결품 취소, 이미 반품된 수량과 합쳐 끝나면 반품, 남은 수량이 있으면 상태 그대로(배송 완료 여부는 배송이 다시 판정).
+     */
+    public void cancelMissing(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, int qty,
+                              long shipmentRequestId, long shipmentRequestItemId, String processKey, LocalDateTime now) {
+        OrderShipmentItem it = find(items, orderItemId);
+        if (!java.util.Set.of("SHIPPED", "PURCHASE_CONFIRMED").contains(it.orderItemStatusCd) || it.canceledQty + it.returnedQty + qty > it.orderQty)
+            throw new BusinessException(ErrorCode.MISSING_REFUND_NOT_ALLOWED, "주문 상품 " + orderItemId + "의 상태나 남은 수량이 달라 취소할 수 없습니다. 지금 " + it.orderItemStatusCd);
+        boolean finished = it.canceledQty + it.returnedQty + qty == it.orderQty;
+        OrderItemShortageChange c = new OrderItemShortageChange();
+        c.orderItemId = orderItemId;
+        c.qty = qty;
+        c.beforeStatusCd = it.orderItemStatusCd;
+        c.afterStatusCd = !finished ? it.orderItemStatusCd : it.returnedQty > 0 ? "RETURNED" : "CANCELED";
+        c.rowVer = it.rowVer;
+        c.supplyDifficultyReasonCd = "OUT_OF_STOCK";
+        if (mapper.addItemShortage(c) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + orderItemId + "이 다른 처리에서 바뀌었습니다.");
+        it.rowVer++;
+        it.canceledQty += qty;
+        if (finished) {
+            boolean canceled = "CANCELED".equals(c.afterStatusCd);
+            OrderItemStatusHistRow h = hist(it, c.afterStatusCd, canceled ? "OUT_OF_STOCK_CANCELED" : "ADMIN_ACTION", now);
+            h.statusChangeReasonCn = "받지 못한 수량 " + qty + "을 재발송 대신 환불";
+            if (canceled) {
+                h.shipmentRequestId = shipmentRequestId;
+                h.sourceShipmentRequestItemId = shipmentRequestItemId;
+                h.outOfStockProcessKeyVal = processKey;
+                h.changeCanceledQty = qty;
+            }
+            mapper.insertStatusHist(h);
+            it.orderItemStatusCd = c.afterStatusCd;
+        }
+        summary.resummarize(o, items);
+        notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);
+    }
+
+    /**
      * 배송 완료 판정 값 (IM-105 A). 배송이 그 주문 상품을 가리키는 요청 상품의 배송 완료 운송장 상품을 더해 만든다 (DC-68 A, DC-72 A).
      *
      * @param triggerCd        판정 계기 ADMIN_ENTRY(1차 관리자 배송 완료 입력) / CANCEL_QTY_INCREASED(결품으로 다시 판정)

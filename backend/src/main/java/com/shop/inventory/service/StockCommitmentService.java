@@ -157,6 +157,12 @@ public class StockCommitmentService {
         return allocate(lines, false);
     }
 
+    /** allocateDirect로 지금 잡을 수 있는 수량. 잠그지 않은 값이라 안내와 판단에만 쓴다 */
+    public int directlyAllocatableQty(long skuId) {
+        Integer q = mapper.findDirectlyAllocatableQty(skuId);
+        return q == null ? 0 : q;
+    }
+
     /** 비주문 출고 요청 상품의 확보 (IM-867 A): 위와 같되 안전 재고를 뺀 일반 주문 가능 수량 안에서만 잡는다. 안전 재고 사용 수량은 늘 0 */
     public List<CommitmentRow> allocateNonOrder(List<DirectLine> lines) {
         return allocate(lines, true);
