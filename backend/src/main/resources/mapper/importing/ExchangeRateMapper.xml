@@ -37,6 +37,13 @@
          ORDER BY r.EXCHANGE_RATE_ID DESC LIMIT 1
     </select>
 
+    <select id="findLatestBase" resultType="com.shop.importing.domain.ExchangeRateRow">
+        SELECT r.EXCHANGE_RATE_ID, r.CURRENCY_CD, r.RATE_NOTICE_DT, r.EXCHANGE_RATE_VAL, r.RATE_UNIT_QTY, r.APPLY_START_DT FROM SCM_EXCHANGE_RATE r
+         WHERE r.CURRENCY_CD = #{currencyCd} AND r.EXCHANGE_RATE_TYPE_CD = 'BASE_RATE' AND r.APPLY_START_DT BETWEEN #{from} AND #{to}
+           AND r.VERIFIED_AT IS NOT NULL AND NOT <include refid="superseded"/>
+         ORDER BY r.APPLY_START_DT DESC, r.EXCHANGE_RATE_ID DESC LIMIT 1
+    </select>
+
     <sql id="where">
           FROM SCM_EXCHANGE_RATE r
         <where>

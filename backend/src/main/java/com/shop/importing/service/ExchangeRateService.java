@@ -34,7 +34,8 @@ public class ExchangeRateService {
     /** 거래에 복사할 환율. perUnit은 통화 1단위당 원화(소수 6자리) */
     public record Applied(long exchangeRateId, BigDecimal perUnit, LocalDate noticeDt) {}
 
-    static final Set<String> CURRENCIES = Set.of("USD", "CNY", "VND", "EUR", "JPY");
+    static final int BASE_MAX_AGE_DAYS = 10;
+    public static final Set<String> CURRENCIES = Set.of("USD", "CNY", "VND", "EUR", "JPY");
     static final Set<String> PER_100 = Set.of("JPY", "VND");
 
     private final ExchangeRateMapper mapper;
@@ -117,7 +118,31 @@ public class ExchangeRateService {
     public Applied require(String currencyCd, String typeCd, LocalDate dt) {
         ExchangeRateRow r = mapper.findEffective(currencyCd, typeCd, dt);
         if (r == null) throw new BusinessException(ErrorCode.EXCHANGE_RATE_NOT_READY, dt + "에 쓸 " + currencyCd + ("CUSTOMS_RATE".equals(typeCd) ? " 과세환율" : " 매매기준율") + "이 없거나 아직 확인하지 않았습니다.");
-        return new Applied(r.exchangeRateId, r.exchangeRateVal.divide(BigDecimal.valueOf(r.rateUnitQty), 6, RoundingMode.HALF_UP), r.rateNoticeDt);
+        return new Applied(r.exchangeRateId, perUnit(r), r.rateNoticeDt);
+    }
+
+    /**
+     * 그날 쓸 매매기준율. 은행이 쉬는 날에는 고시가 없으므로 그 전의 가장 가까운 고시를 쓴다. 열흘보다 오래된 것은 쓰지 않는다(연휴보다 길면 넣는 일을 잊은 것이다).
+     * 발주 확정, 출항, 외화 입고, 부대비 청구가 쓴다. Applied.noticeDt가 쓴 고시 일자다
+     */
+    public Applied base(String currencyCd, LocalDate dt) {
+        ExchangeRateRow r = mapper.findLatestBase(currencyCd, dt.minusDays(BASE_MAX_AGE_DAYS), dt);
+        if (r == null) throw new BusinessException(ErrorCode.EXCHANGE_RATE_NOT_READY, dt + " 전 " + BASE_MAX_AGE_DAYS + "일 안에 확인한 " + currencyCd + " 매매기준율이 없습니다.");
+        return new Applied(r.exchangeRateId, perUnit(r), r.rateNoticeDt);
+    }
+
+    private static BigDecimal perUnit(ExchangeRateRow r) {
+        return r.exchangeRateVal.divide(BigDecimal.valueOf(r.rateUnitQty), 6, RoundingMode.HALF_UP);
+    }
+
+    /** 통화의 소수 자리: 원·엔·동은 0, 나머지는 2 (공통코드 SOURCING_CURRENCY) */
+    public static int digits(String currencyCd) {
+        return Set.of("KRW", "JPY", "VND").contains(currencyCd) ? 0 : 2;
+    }
+
+    /** 거래 통화 금액 = 단가 × 수량, 통화의 소수 자리로 반올림. 발주, 매입, 원가가 같은 식을 쓴다 */
+    public static BigDecimal amount(String currencyCd, BigDecimal unitPrice, BigDecimal qty) {
+        return unitPrice.multiply(qty).setScale(digits(currencyCd), RoundingMode.HALF_UP);
     }
 
     /** 원화 금액 = 외화 × 1단위당 환율, 원 미만 반올림 */

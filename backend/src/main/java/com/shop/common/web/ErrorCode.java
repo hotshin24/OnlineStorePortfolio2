@@ -351,6 +351,15 @@ public enum ErrorCode {
     EXCHANGE_RATE_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 환율 값이 틀림
     EXCHANGE_RATE_STATE_CONFLICT(HttpStatus.CONFLICT),     // 기간이 겹치거나, 이미 정정·확인했거나, 넣은 사람이 확인하려 함
     EXCHANGE_RATE_NOT_READY(HttpStatus.CONFLICT),          // 그날 쓸 확인된 환율이 없음
+    CARGO_SHIPMENT_NOT_FOUND(HttpStatus.NOT_FOUND),        // 선적이 없음 (4차 해외 조달)
+    CARGO_SHIPMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 선적·통관 입력이 틀림
+    CARGO_SHIPMENT_STATE_CONFLICT(HttpStatus.CONFLICT),    // 지금 할 수 없음 (통관을 끝냄, 같은 B/L, 확정 전 발주)
+    CARGO_SHIPMENT_QTY_EXCEEDED(HttpStatus.CONFLICT),      // 입고 예정보다 많이 실음
+    CARGO_CUSTOMS_MISMATCH(HttpStatus.CONFLICT),           // 상품별 관세 합계가 신고필증과 다름 (응답에 차이)
+    LANDED_COST_CHARGE_NOT_FOUND(HttpStatus.NOT_FOUND),    // 부대비 청구가 없음
+    LANDED_COST_CHARGE_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 부대비 청구 입력이 틀림
+    LANDED_COST_CHARGE_STATE_CONFLICT(HttpStatus.CONFLICT), // 이미 나눴거나 취소한 청구
+    LANDED_COST_CHARGE_DUPLICATE(HttpStatus.CONFLICT),     // 같은 업체·종류·증빙을 두 번 넣음
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

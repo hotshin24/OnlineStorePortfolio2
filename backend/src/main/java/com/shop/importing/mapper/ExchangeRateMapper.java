@@ -30,4 +30,8 @@ public interface ExchangeRateMapper {
                                         @Param("unverifiedOnly") boolean unverifiedOnly, @Param("limit") int limit, @Param("offset") long offset);
 
     long countRates(@Param("currencyCd") String currencyCd, @Param("typeCd") String typeCd, @Param("from") LocalDate from, @Param("to") LocalDate to, @Param("unverifiedOnly") boolean unverifiedOnly);
+
+    /** 기간 안에서 가장 늦은 확인된 매매기준율 */
+    ExchangeRateRow findLatestBase(@Param("currencyCd") String currencyCd, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
 }
