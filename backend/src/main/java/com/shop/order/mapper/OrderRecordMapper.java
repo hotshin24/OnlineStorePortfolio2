@@ -42,11 +42,24 @@ public interface OrderRecordMapper {
     int setPaymentRetention(@Param("orderId") long orderId, @Param("baseDt") LocalDate baseDt, @Param("endDt") LocalDate endDt,
                             @Param("row") Audited row);
 
-    /** 이미 분리 보관한 주문의 보유 기한이 바뀌면 보관 행도 같은 날로, 회원 이름·연락처 행은 더 늦은 날로 (구현 IM-863 A) */
+    /**
+     * 주문의 보유 기한이 바뀌면 이미 분리 보관한 그 주문의 행도 같은 날로 (구현 IM-863 A).
+     * 회원 이름·연락처 행은 결제된 주문 중 가장 늦은 날이라 이 주문이 더 늦을 때 그날로 고친다. 주문을 아직 옮기지 않았어도 고친다 (구현 IM-862 A·IM-860)
+     */
     int setArchiveRetention(@Param("orderId") long orderId, @Param("baseDt") LocalDate baseDt, @Param("endDt") LocalDate endDt,
                             @Param("row") Audited row);
 
-    /** 이 주문을 담은 출고마다 묶인 주문 수, 기산일이 비어 있는 주문 수, 가장 늦은 기산일·예정일 */
+    String findOrderStatusCd(@Param("orderId") long orderId);
+
+    /** 진행 중 클레임 수 (주문 10-9 B). 분리 보관 대상(OrderPiiArchiveMapper target)과 같은 조건 */
+    int countOpenClaims(@Param("orderId") long orderId);
+
+    /** 기산일·예정일만 비운다. 공동현관 출입·배송 요청은 진행 중 회수가 없을 때 지우므로 건드리지 않는다 (주문 5-8 B). 이미 비어 있으면 0 */
+    int clearOrderRetention(@Param("orderId") long orderId, @Param("row") Audited row);
+
+    int clearShipmentRetention(@Param("shipmentId") long shipmentId, @Param("row") Audited row);
+
+    /** 이 주문을 담은 출고마다 기산일이 비어 있는 주문 수, 묶인 주문의 가장 늦은 기산일·예정일, 출고에 지금 적힌 예정일 */
     List<Map<String, Object>> findShipmentRetention(@Param("orderId") long orderId);
 
     int setShipmentRetention(@Param("shipmentId") long shipmentId, @Param("baseDt") LocalDate baseDt, @Param("endDt") LocalDate endDt,

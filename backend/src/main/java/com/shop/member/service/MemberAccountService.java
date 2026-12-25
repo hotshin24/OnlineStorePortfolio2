@@ -26,6 +26,7 @@ import com.shop.payment.service.PaymentMemberSupport;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
@@ -35,8 +36,10 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * 회원 탈퇴 신청·철회와 내 정보 변경 (구현 IM-237 A, IM-238 A~IM-240 A, IM-244 A~IM-246 A).
@@ -408,29 +411,14 @@ public class MemberAccountService {
         LocalDateTime now = now();
         String ver = hasher.currentVersion();
         String phone = r.mobilePhone();
-        java.util.List<Long> others = phone == null ? java.util.List.of()
-                : mapper.findIdsByPhoneHashes(hasher.hmacAllVersions(phone)).stream().filter(id -> id != memberId).toList();
-        java.util.TreeSet<Long> order = new java.util.TreeSet<>(others);
-        order.add(memberId);
-        MemberState self = null;
-        for (long id : order) {
-            MemberState s = mapper.lockMember(id);
-            if (id == memberId) self = s;
-        }
+        java.util.List<Long> holders = lockPhoneHolders(phone, memberId);
+        MemberState self = mapper.lockMember(memberId);
         if (self == null || !"ACTIVE".equals(self.memberStatusCd))
             throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "정상 회원만 바꿀 수 있습니다.");
         if (!Arrays.equals(self.ciHash, row.getCiHash()))
             throw new BusinessException(ErrorCode.IDENTITY_MISMATCH, "본인인증 결과가 회원 정보와 다릅니다.");
         // 재할당 회원을 먼저 비운다: 휴대폰 해시 UK라 내 행을 먼저 바꾸면 중복 오류
-        try (ActorContext.Scope ignored = ActorContext.open(Actor.SYSTEM)) {
-            for (long other : others) {
-                mapper.clearReassignedPhone(other, new Write());
-                Map<String, Object[]> c = new LinkedHashMap<>();
-                c.put("MOBILE_PHONE_NUMBER_ENC", new Object[] {null, null});
-                c.put("IDENTITY_REVERIFICATION_REQUIRED_YN", new Object[] {"N", "Y"});
-                changes.record("MBR_MEMBER_DETAIL", other, c, "SCREEN", null, "휴대폰 번호 재할당 (회원 " + memberId + " 본인인증)", now);
-            }
-        }
+        clearReassignedPhones(holders, memberId, now);
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             idv.consume(row, IdentityVerificationService.UPDATE_IDENTITY_INFO, memberId);
             MemberDetailRow before = members.findDetail(memberId);
@@ -465,6 +453,47 @@ public class MemberAccountService {
             if (!java.util.Objects.equals(before.getGenderCd(), r.genderCd())) dc.put("GENDER_CD", new Object[] {null, null});
             if (!java.util.Objects.equals(before.getForeignerYn(), w.foreignerYn)) dc.put("FOREIGNER_YN", new Object[] {null, null});
             if (!dc.isEmpty()) changes.record("MBR_MEMBER_DETAIL", memberId, dc, "SCREEN", null, null, now);
+        }
+    }
+
+    // ------------------------------------------------------------------ 휴대폰 재할당 (C-15, 구현 IM-379 B). 본인 정보 갱신과 가입이 함께 쓴다
+
+    /**
+     * 이 번호를 가진 회원과 본인의 회원 행을 ID 순으로 잠근다. 기다리는 사이 보유자가 바뀔 수 있어 잠근 뒤 다시 읽는다.
+     * 새 보유자의 ID가 이미 잠근 회원보다 작으면 순서를 지킬 수 없어 409로 끝낸다(다시 하면 된다). 다른 회원은 회원 ID만 읽는다.
+     *
+     * @param selfId 본인 회원 ID. 가입이면 null이고, 새 회원의 ID는 늘 더 크므로 이 뒤에 넣으면 순서가 맞는다
+     * @return 잠근 뒤에도 이 번호를 가진 다른 회원
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Long> lockPhoneHolders(String phone, Long selfId) {
+        TreeSet<Long> locked = new TreeSet<>();
+        while (true) {
+            List<Long> holders = phone == null ? List.of() : mapper.findIdsByPhoneHashes(hasher.hmacAllVersions(phone));
+            TreeSet<Long> next = new TreeSet<>(holders);
+            if (selfId != null) next.add(selfId);
+            next.removeAll(locked);
+            if (next.isEmpty()) return holders.stream().filter(id -> !id.equals(selfId)).toList();
+            if (!locked.isEmpty() && next.first() < locked.last())
+                throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "같은 휴대폰 번호가 다른 처리에서 바뀌었습니다. 다시 시도하세요.");
+            for (Long id : next) {
+                mapper.lockMemberRow(id);
+                locked.add(id);
+            }
+        }
+    }
+
+    /** 잠근 이전 보유 회원의 휴대폰 값 4개를 비우고 재인증 요구를 Y로 (행위자 SYSTEM). 휴대폰 해시가 UK라 새 번호를 쓰기 전에 부른다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void clearReassignedPhones(List<Long> holders, long newOwnerId, LocalDateTime now) {
+        try (ActorContext.Scope ignored = ActorContext.open(Actor.SYSTEM)) {
+            for (long holder : holders) {
+                mapper.clearReassignedPhone(holder, new Write());
+                Map<String, Object[]> c = new LinkedHashMap<>();
+                c.put("MOBILE_PHONE_NUMBER_ENC", new Object[] {null, null});
+                c.put("IDENTITY_REVERIFICATION_REQUIRED_YN", new Object[] {"N", "Y"});
+                changes.record("MBR_MEMBER_DETAIL", holder, c, "SCREEN", null, "휴대폰 번호 재할당 (회원 " + newOwnerId + " 본인인증)", now);
+            }
         }
     }
 

@@ -276,10 +276,15 @@
 
     <!-- ===== 본인 정보 갱신·휴대폰 재할당 (C-14, C-15, C-18, 구현 IM-377 A·IM-379 B) ===== -->
 
-    <select id="findIdsByPhoneHashes" resultType="long">
+    <!-- flushCache: 회원 행을 잠근 뒤 같은 트랜잭션에서 다시 읽으므로 앞에서 읽은 결과를 쓰지 않게 한다 -->
+    <select id="findIdsByPhoneHashes" resultType="long" flushCache="true">
         SELECT MEMBER_ID FROM MBR_MEMBER_DETAIL
          WHERE MOBILE_PHONE_NUMBER_HASH IN <foreach collection="hashes" item="h" open="(" separator="," close=")">#{h}</foreach>
          ORDER BY MEMBER_ID
+    </select>
+
+    <select id="lockMemberRow" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR UPDATE
     </select>
 
     <update id="updateIdentityMember">
