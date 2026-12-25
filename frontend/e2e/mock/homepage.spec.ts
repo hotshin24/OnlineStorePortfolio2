@@ -10,8 +10,7 @@ async function clean(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 }
 
-test("[가짜 응답] 메인: 서버가 준 차례대로, 모르는 구역과 빈 구역은 건너뛰고, 타일은 맨 아래에 남는다", async ({ page }, info) => {
-  test.skip(phone(info.project.name), "PC의 답");
+test("[가짜 응답] 메인: 서버가 준 차례대로, 모르는 구역과 빈 구역은 건너뛰고, 타일은 맨 아래에 남는다", async ({ page }) => {
   await page.goto(CUSTOMER);
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Winter Sale");
@@ -33,8 +32,9 @@ test("[가짜 응답] 메인: 서버가 준 차례대로, 모르는 구역과 �
   await expect(header).toHaveCSS("position", "sticky");
 });
 
-test("[가짜 응답] 편성이 없는 날에는 고정된 메인", async ({ page }, info) => {
-  test.skip(!phone(info.project.name), "휴대전화의 답");
+test("[가짜 응답] 편성이 없는 날에는 고정된 메인", async ({ browser }) => {
+  // 폭만 좁은 창은 PC로 여겨진다. 휴대전화 브라우저의 이름으로 열어야 그 채널의 답이 온다
+  const page = await (await browser.newContext({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1" })).newPage();
   await page.goto(CUSTOMER);
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("The Mono Bag");
   await expect(page.getByRole("main").getByRole("heading", { level: 2, name: "Shop by Category" })).toBeVisible();
@@ -60,7 +60,7 @@ test("[가짜 응답] 옛 메뉴 주소는 새 주소로, 모르는 주소는 �
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Gifts");
   await page.goto(`${CUSTOMER}/category/NOWHERE`);
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).not.toHaveText("Gifts");
-  await expect(page.getByRole("main")).toContainText(/find/i);
+  await expect(page.getByRole("main")).toContainText("Page not found");
 });
 
 // 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만

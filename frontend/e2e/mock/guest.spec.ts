@@ -35,7 +35,7 @@ async function guest(page: Page, o: { fail?: (path: string, n: number) => Reply 
     if (path.endsWith("/codes")) return json(r, { codeId: `c${++codes}`, expiresInSec: 180, resendInSec: 60, ...o.code }, 202);
     if (path === "inquiries/guest") return json(r, { inquiryNo: NO }, 201);
     if (path === "privacy-requests") return json(r, { inquiryNo: NO, receivedAt: "2026-12-25T10:00:00", dueDate: "2027-01-04" }, 201);
-    if (path.endsWith("/access")) return r.fulfill({ status: 204 });
+    if (/\/access(\/recovery)?$/.test(path)) return r.fulfill({ status: 204 });
     if (path.endsWith("/version")) return json(r, { version: 1, status: "ANSWERED" });
     if (path.includes("guest/current")) return json(r, o.inquiry ?? { ...inquiries.answered, inquiryNo: NO });
     return json(r, { code: "NOT_MOCKED" }, 404);

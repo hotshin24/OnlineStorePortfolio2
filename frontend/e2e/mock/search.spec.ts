@@ -120,7 +120,7 @@ test("[가짜 응답] 결과의 성별·정렬, 넓힌 말, 없을 때의 비슷
   await expect(page).toHaveURL(/gender=MALE/);
   const n = calls.length;
   await at(page, `q=${encodeURIComponent("<b>wol</b>")}`);
-  expect(calls.length).toBeGreaterThan(n);
+  await expect.poll(() => calls.length).toBeGreaterThan(n);
   await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("Results for “<b>wol</b>”");
   await expect(main(page).getByRole("link", { name: "wool", exact: true })).toHaveAttribute("href", "/search?q=wool");
   await clean(page, "main");
