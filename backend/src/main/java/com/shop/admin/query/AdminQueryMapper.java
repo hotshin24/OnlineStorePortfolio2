@@ -63,6 +63,9 @@ public interface AdminQueryMapper {
 
     Map<String, Object> findShipmentRequest(long shipmentRequestId);
 
+    /** 발송 키가 이 글자로 시작하는 요청 수 (대체 발송은 빼고) */
+    int countSendRequests(@Param("prefix") String prefix);
+
     List<Map<String, Object>> findShipmentRequestItems(long shipmentRequestId);
 
     List<Map<String, Object>> findRequestShipments(long shipmentRequestId);
@@ -111,6 +114,8 @@ public interface AdminQueryMapper {
         public java.time.LocalDate overdueBefore;
         public java.time.LocalDate dueSoonFrom;
         public java.time.LocalDate dueSoonTo;
+        /** 배송 완료 박스에서 못 받은 것으로 확정했고 아직 재발송도 환불도 하지 않은 수량이 있는 요청 (IM-982) */
+        public boolean missingOpen;
         public boolean shortageOnly;
         /** 당일 출고 마감 지난 미지시 (IM-964 B): 오늘 출고 대상의 결제 완료 일시 범위 [from, to). 아직 마감 전이면 빈 범위 */
         public LocalDateTime cutoffPaidFrom;

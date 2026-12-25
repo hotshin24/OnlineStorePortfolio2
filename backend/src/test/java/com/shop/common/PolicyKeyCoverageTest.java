@@ -54,7 +54,9 @@ class PolicyKeyCoverageTest {
     }
 
     private static Set<String> later() throws IOException {
-        String tsv = new PathMatchingResourcePatternResolver().getResource("classpath:policy/policy_keys_later.tsv").getContentAsString(StandardCharsets.UTF_8);
+        PathMatchingResourcePatternResolver r = new PathMatchingResourcePatternResolver();
+        String tsv = r.getResource("classpath:policy/policy_keys_later.tsv").getContentAsString(StandardCharsets.UTF_8) + "\n"
+                + r.getResource("classpath:policy/policy_keys_next.tsv").getContentAsString(StandardCharsets.UTF_8);   // 2~4차
         return tsv.lines().filter(l -> !l.isBlank() && !l.startsWith("#")).map(l -> l.split("\t")).map(c -> c[0] + "." + c[1])
                 .collect(Collectors.toCollection(TreeSet::new));
     }

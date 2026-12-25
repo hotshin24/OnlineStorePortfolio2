@@ -73,6 +73,7 @@ DAY19 |= {'NT-70'}; LATE_FIRST['NT-70'] = '구현 결정 IM-866'  # 2026-12-19 �
 DAY19 |= {'AD-54', 'BT-78', 'NT-67', 'NT-68'}; LATE_FIRST.update({k: '시스템 결정 SY-80' for k in ('AD-54', 'BT-78', 'NT-67', 'NT-68')})  # 2026-12-19 1차 경계 질문 (handoff/orig_2026-12-19-p1close.md)
 DAY19 |= {'AD-55', 'NT-71'}; LATE_FIRST.update({'AD-55': '구현 결정 IM-882', 'NT-71': '결제 컬럼 검토 결정 PYC-228'})  # 2026-12-19 고객 요청 처리, 1차 결제 범위 (choineiu24)
 DAY19 |= {'WC-273'}; LATE_FIRST['WC-273'] = '상품 결정 PC-362'  # 2026-12-19 1차 물리명 8건 맞추기 (handoff/orig_2026-12-19-names.md)
+DAY25 = {'BT-81'}  # 2026-12-25 저장 용량 관제 (docs/아키텍처고도화/저장용량_관제_설계.md)
 DAY20 = {'CM-57'} | {f'CL-{n}' for n in range(107, 117)}; LATE_FIRST.update({f'CL-{n}': 'CL-107' for n in range(107, 117)})  # 2026-12-20 1차 고객 반품 신청 (handoff/orig_2026-12-20-return.md).
 # DAY20의 CM-57:  # 2026-12-20 배포 전 명명 표준화의 코드 문자열 변경 (handoff/orig_2026-12-20-cm57.md)
 DAY16 = {'CM-56'}; LATE_FIRST['CM-56'] = 'CM-56'  # 2026-12-16 공통코드·정책값 구현 (handoff/orig_2026-12-16-code.md, bellashoes24 계정 질문)
@@ -165,7 +166,7 @@ def main(dom, out):
     for c in m.C:
         no, ti = c[0], c[1]
         n = f"{pre}결정_{px}-{int(no.split('-')[1]):02d}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
-        day = '2026-12-20' if no in DAY20 else '2026-12-19' if no in DAY19 else '2026-12-18' if no in DAY18 else '2026-12-17' if no in DAY17 else '2026-12-16' if no in DAY16 else '2026-12-15' if no in DAY15 else '2026-12-13' if no in DAY13 else '2026-12-12' if no in DAY12 else '2026-12-10' if no in DAY10 else '2026-12-08' if no in DAY8 else '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
+        day = '2026-12-25' if no in DAY25 else '2026-12-20' if no in DAY20 else '2026-12-19' if no in DAY19 else '2026-12-18' if no in DAY18 else '2026-12-17' if no in DAY17 else '2026-12-16' if no in DAY16 else '2026-12-15' if no in DAY15 else '2026-12-13' if no in DAY13 else '2026-12-12' if no in DAY12 else '2026-12-10' if no in DAY10 else '2026-12-08' if no in DAY8 else '2026-12-07' if no in DAY7 else '2026-12-06' if no in late else '2026-12-05'
         if dom in ('stl', 'sou'): day = m.DAY[m.GROUP_OF[no]]
         meta = f'자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · {doc} 결정 · {day} 대화로 결정'
         f0 = LATE_FIRST.get(no, first)

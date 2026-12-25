@@ -189,6 +189,25 @@ public class PriceBatchService {
                 return;
             }
             apply(r, same);
+            if (r.styleColorId == null) supersedeRestores(r);
+        }
+
+        /**
+         * 새 스타일 전체 판매가가 옛 특가를 끝냈으면 그 특가의 복귀 예약을 대체로 철회한다 (STB-80, 결정 대기 36번 A). 두면 옛 종료일에 새 가격을 덮는다.
+         * 새 가격이 그 복귀 시각까지 이어질 때만이다. 긴 특가 안의 짧은 특가는 먼저 끝나고 긴 특가 가격으로 돌아가므로, 긴 특가의 복귀 예약이 있어야 한다.
+         */
+        void supersedeRestores(PriceRow r) {
+            for (PriceRow x : rows) {
+                if (!x.waiting() || x == r || !PriceTimeline.outlives(r, x)) continue;
+                PriceRow sale = PriceTimeline.saleOf(rows, x);
+                if (sale == null || sale == r || sale.endedAt == null) continue;   // 아직 시작하지 않은 다른 특가의 복귀 예약은 그대로
+                if (mapper.supersedeRestore(x.priceHistId, r.priceHistId, r.priceChangeRequestId, now, audit) != 1)
+                    throw new IllegalStateException("가격 이력 " + x.priceHistId + " 복귀 예약 철회 실패");
+                x.revokedAt = now;
+                x.priceRevocationReasonCd = "SUPERSEDED";
+                x.supersededByPriceHistId = r.priceHistId;
+                notes.count("superseded_restores");
+            }
         }
 
         /**

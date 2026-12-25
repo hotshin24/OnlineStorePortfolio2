@@ -70,8 +70,11 @@ class AdminPiiBreachTest {
         }
     }
 
+    private long maxCodeId;
+
     @BeforeEach
     void admins() {
+        maxCodeId = jdbc.queryForObject("SELECT COALESCE(MAX(VERIFICATION_CODE_ID), 0) FROM SYS_VERIFICATION_CODE", Long.class);
         savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, EMAIL_ENC, EMAIL_HASH, HASH_KEY_VER,"
                 + " CONSECUTIVE_AUTHENTICATION_FAILURE_CNT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 3, 7, 9)");
         for (long id : List.of(1L, 3L, 7L, 9L))
@@ -85,6 +88,7 @@ class AdminPiiBreachTest {
 
     @AfterEach
     void restore() {
+        jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCodeId);   // 남기면 1분 안에 같은 관리자로 로그인하는 다음 시험이 429가 됨
         jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ROLE_ID = ?", ROLE_ROW);
         for (Map<String, Object> a : savedAdmins)
             jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, MOBILE_PHONE_NUMBER_HASH = ?, EMAIL_ENC = ?, EMAIL_HASH = ?,"

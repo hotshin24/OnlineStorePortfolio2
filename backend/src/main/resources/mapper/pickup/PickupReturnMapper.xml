@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.pickup.mapper.PickupReturnMapper">
+    <select id="findArrived" resultType="com.shop.pickup.mapper.PickupReturnMapper$Arrived">
+        SELECT i.CLAIM_ITEM_ID, SUM(i.ARRIVED_QTY) AS ARRIVED_QTY
+          FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID
+         WHERE i.CLAIM_ITEM_ID IN <foreach collection="claimItemIds" item="x" open="(" separator="," close=")">#{x}</foreach> AND r.PICKUP_REQUEST_STATUS_CD &lt;&gt; 'CANCELED'
+         GROUP BY i.CLAIM_ITEM_ID
+    </select>
+
+    <!-- 택배사가 인정한 분실: 박스째 분실이라고 알렸거나, 이어진 회수 사고를 전부 또는 일부 승인했다 -->
+    <select id="findLosses" resultType="com.shop.pickup.mapper.PickupReturnMapper$Loss">
+        SELECT i.CLAIM_ITEM_ID, ci.APPROVED_QTY, i.ARRIVED_QTY, i.COURIER_LOST_QTY AS LOST_QTY,
+               LEAST(i.COURIER_LOST_QTY, COALESCE((SELECT SUM(l.COURIER_LOST_QTY) FROM DLV_PICKUP_WAYBILL_ITEM l JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = l.PICKUP_WAYBILL_ID
+                          LEFT JOIN DLV_PICKUP_WAYBILL_ACCIDENT a ON a.PICKUP_WAYBILL_ACCIDENT_ID = l.LOSS_PICKUP_WAYBILL_ACCIDENT_ID
+                         WHERE l.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID AND w.PICKUP_WAYBILL_STATUS_CD NOT IN ('PICKUP_FAILED', 'INVOICE_CANCELED')
+                           AND (w.PICKUP_WAYBILL_STATUS_CD = 'LOST' OR a.COMPENSATION_DECISION_CD IN ('APPROVED_FULL', 'APPROVED_PARTIAL'))), 0)) AS CONFIRMED_LOST_QTY
+          FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ITEM_ID = i.CLAIM_ITEM_ID
+         WHERE i.CLAIM_ITEM_ID IN <foreach collection="claimItemIds" item="x" open="(" separator="," close=")">#{x}</foreach> AND r.PICKUP_REQUEST_STATUS_CD = 'PICKUP_COMPLETED'
+         ORDER BY i.CLAIM_ITEM_ID
+    </select>
+</mapper>

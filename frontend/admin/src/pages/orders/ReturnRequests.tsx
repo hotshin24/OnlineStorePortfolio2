@@ -111,7 +111,7 @@ export function ProxyReturnDialog({ orderNo, items, onClose }: { orderNo: string
           <span>고객센터 접수 일시</span>
           <input type="datetime-local" required className={form.control} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
         </label>
-        <p className={form.small}>접수 일시는 배송 완료일부터 7일 안이어야 합니다.</p>
+        <p className={form.small}>접수 일시는 배송 완료일부터 7일 안이어야 합니다. 불량, 오배송, 설명과 다름은 3개월까지 받습니다.</p>
         <MemoField value={memo} onChange={setMemo} label="메모 (고객이 말한 내용)" maxLength={334} />
       </form>
     </Dialog>

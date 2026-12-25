@@ -24,7 +24,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 .tree pre { font-size: 5.9pt; line-height: 1.25; }
 </style></head><body>
 <h1>고객 06. 로그인·가입 태그 트리</h1>
-<div class="meta">확정 2026-12-13 · 구현 결정 IM-462~IM-467 (모두 추천안, IM-462~IM-466은 nif 계정 질문, ddh096200 계정 구현, IM-467 A로 팝업이 기본) · 참고: 시안 <code>jw-anderson/index.html</code>의 팝업 <code>#popupSignIn</code>·<code>#popupCreateAccount</code>(팝업이 기본, 주소로 바로 들어오면 같은 폼을 쪽으로), 화면 <code>로그인_가입_화면.pdf</code> ①②, 회원 인증 API(IM-20~IM-26, IM-366~IM-380)</div>
+<div class="meta">확정 2026-12-13 · 2026-12-25 해외 분석 동의 줄을 뺌(대기-48 B) · 구현 결정 IM-462~IM-467 (모두 추천안, IM-462~IM-466은 nif 계정 질문, ddh096200 계정 구현, IM-467 A로 팝업이 기본) · 참고: 시안 <code>jw-anderson/index.html</code>의 팝업 <code>#popupSignIn</code>·<code>#popupCreateAccount</code>(팝업이 기본, 주소로 바로 들어오면 같은 폼을 쪽으로), 화면 <code>로그인_가입_화면.pdf</code> ①②, 회원 인증 API(IM-20~IM-26, IM-366~IM-380)</div>
 
 <div class="wrap">
 <div class="tree">
@@ -92,10 +92,10 @@ app/join/page.tsx                              ← 메타 "Create an account"
    │  │  ├─ (Required) Collection and use of personal info  → /privacy
    │  │  ├─ (Optional) Marketing · Promotional messages by
    │  │  │     SMS · Email · App push · At night(다른 채널 고를 때만)
-   │  │  ├─ (Optional) Body · Ad platforms · Analytics abroad
+   │  │  ├─ (Optional) Body · Ad platforms
    │  │  └─ small  이용·제공 내역 통지는 받음
    │  └─ button.btnForm "Create account"
-   │        POST /api/members/signup (동의 12항목) → 201
+   │        POST /api/members/signup (동의 11항목, 해외 분석은 보내지 않음) → 201
    │        → POST /login (같은 값) → next
    └─ p "Already have an account?"  a "Sign in"
 
@@ -113,7 +113,7 @@ app/join/page.tsx                              ← 메타 "Create an account"
 <tr><td><code>POST /api/members/login</code></td><td>요청 email·password·deviceIdentifier(브라우저 <code>localStorage</code> <code>monowave.device</code> UUID), 응답 accessToken·identityReverificationRequired, 리프레시 토큰은 HttpOnly 쿠키 <code>SHOP_RT</code></td></tr>
 <tr><td><code>POST /api/members/identity-verifications</code>, <code>…/{txn}/complete</code></td><td>method·purpose → transactionNo, 완료 204 + 쿠키 <code>SHOP_JOIN</code>(30분)</td></tr>
 <tr><td><code>GET /api/members/signup/identity</code> (새, IM-463 A)</td><td>maskedName·birthDate·maskedMobilePhone·under14·alreadyMember·maskedEmail, 결과를 소비하지 않음</td></tr>
-<tr><td><code>POST /api/members/signup</code></td><td>email·password·nickname·consents[item, agreed] 12개(문서 버전은 서버 C-299 A) → 201 memberNo</td></tr>
+<tr><td><code>POST /api/members/signup</code></td><td>email·password·nickname·consents[item, agreed] 11개 = 화면의 9개 + 이용·제공 내역 통지 Y + 환불 계좌 보관 N(문서 버전은 서버 C-299 A). 해외 분석은 보내지 않고, 옛 화면이 보내도 서버가 행을 만들지 않음 → 201 memberNo</td></tr>
 <tr><td><code>POST /api/members/token/logout</code></td><td>쿠키 토큰 계열 폐기 → 204</td></tr>
 </table>
 <h2>정한 것</h2>
