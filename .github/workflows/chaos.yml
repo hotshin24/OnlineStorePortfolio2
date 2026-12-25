@@ -15,12 +15,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["MODEL_ERRORS"]
+        what: ["RESTART", "DB_CUT", "PG_SILENT", "RACE DUPLICATE"]
     env:
       TZ: Asia/Seoul
       CHAOS_WHERE: "GitHub 리눅스 한 대"
       CHAOS_DATA: /home/runner/chaos
       CHAOS_TURN_SH: ${{ github.workspace }}/tools/resilience/ci/turn.sh
+      CHAOS_KEEP: "1"
       CHAOS_MEM_OK: ${{ github.workspace }}/tools/resilience/ci/mem_ok.sh
     steps:
       - uses: actions/checkout@v4
@@ -42,6 +43,7 @@ jobs:
           path: |
             chaos.log
             /home/runner/chaos/*.json
+            /home/runner/chaos/keep/*
             /home/runner/chaos/server.log
             docs/아키텍처고도화/시험결과_14번.jsonl
             docs/아키텍처고도화/시험기록_14번.jsonl

@@ -44,6 +44,9 @@ start() {
 stop() { halt server com.shop.resilience.ChaosServer; }
 sums() { root mysql -uroot -N -B shop -e "SET SESSION group_concat_max_len=1000000; SELECT CONCAT('CHECKSUM TABLE ', GROUP_CONCAT(TABLE_NAME ORDER BY TABLE_NAME)) FROM information_schema.TABLES WHERE TABLE_SCHEMA='shop' AND TABLE_TYPE='BASE TABLE'" | root mysql -uroot -N -B shop; }
 save() { [ -z "$(port 8499)" ] || die "서버를 먼저 끄세요 (chaos.sh stop)"; root mysqldump -uroot --single-transaction --routines --events --triggers --hex-blob --no-tablespaces shop | gzip -1 >"$W/base.tmp"; gunzip -c "$W/base.tmp" | tail -1 | grep -q 'Dump completed' || die "저장이 끝까지 되지 않음"; mv "$W/base.tmp" "$W/base.sql.gz"; sums >"$W/base.sums"; echo "기준 저장: 표 $(wc -l <"$W/base.sums" | tr -d ' ')개"; }
+# 다른 세션이 우리 검사기를 믿지 않고 다시 셀 수 있게 시험 앞과 뒤의 자료를 남긴다 (CHAOS_KEEP=1). 회원과 배송지 표는 넣지 않는다
+KEEP="ORD_ORDER ORD_ORDER_ITEM ORD_ORDER_ITEM_DETAIL ORD_ORDER_ITEM_STATUS_HIST PAY_PAYMENT PAY_PAYMENT_PROCESSING PAY_PAYMENT_REFUND PAY_REFUND_REQUEST INV_STOCK INV_STOCK_COMMITMENT INV_STOCK_COMMITMENT_EVENT DLV_SHIPMENT_REQUEST SYS_AI_RUN SYS_AI_MODEL_CALL SYS_AI_TOOL_CALL"
+keep() { [ -n "${CHAOS_KEEP:-}" ] || return 0; mkdir -p "$W/keep"; root mysqldump -uroot --single-transaction --hex-blob --no-tablespaces --skip-triggers shop $KEEP | gzip >"$W/keep/$1_$2.sql.gz"; [ ! -f "$W/pg.db" ] || python3 -c "import sqlite3,sys; a=sqlite3.connect(sys.argv[1]); b=sqlite3.connect(sys.argv[2]); a.backup(b); b.close()" "$W/pg.db" "$W/keep/$1_$2_pg.db"; echo "자료 남김: $1 $2"; }
 restore() {
   stop; halt pg fake_pg.py; rm -f "$W/pg.db" "$W/pg.db-wal" "$W/pg.db-shm"      # 결제사 장부도 처음부터
   root mysql -uroot -e 'DROP DATABASE shop; CREATE DATABASE shop CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci'
@@ -87,7 +90,7 @@ case "${1:-}" in
     [ "$(docker inspect -f '{{.HostConfig.Memory}}' shop-chaos)" = 1610612736 ] || die "메모리 제한이 걸리지 않음"
     classpath; rm -f "$W"/pg.db* "$W/probe.jsonl"; start; python3 -B "$HERE/scenarios.py" prepare "$W"; stop; save; start; touch "$W/up_ok"; echo "준비 끝. 다음: chaos.sh run RACE" ;;
   run) turn; shift; [ -s "$W/base.sql.gz" ] || die "먼저 chaos.sh up"
-    for s in "$@"; do restore; start; python3 -B "$HERE/scenarios.py" "$s" "$W" || echo "★ $s: 기준에 못 미침 또는 중단 (기록은 남김)"; done; python3 -B "$HERE/report.py" "$W" ;;
+    for s in "$@"; do restore; keep "$s" before; start; python3 -B "$HERE/scenarios.py" "$s" "$W" || echo "★ $s: 기준에 못 미침 또는 중단 (기록은 남김)"; keep "$s" after || echo "★ $s: 자료를 남기지 못함"; done; python3 -B "$HERE/report.py" "$W" ;;
   demo) turn; [ -s "$W/base.sql.gz" ] || die "먼저 chaos.sh up"; restore; start; CHAOS_DEMO=1 python3 -B "$HERE/scenarios.py" "${2:-RACE}" "$W" ;;
   model) case "${2:-}" in normal) c='{"ttft_ms":800,"calls":1}' ;; slow) c='{"ttft_ms":30000,"sigma":0,"calls":1}' ;; silent) c='{"fault":{"hang":1}}' ;; *) die "model normal|slow|silent" ;; esac; curl -s -XPOST 127.0.0.1:8497/_config -d "$c" >/dev/null && echo "가짜 모델: $2" ;;
   start) start ;; stop) stop ;; save) save ;; restore) restore; start ;;
