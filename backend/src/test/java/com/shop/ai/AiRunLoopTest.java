@@ -395,6 +395,23 @@ class AiRunLoopTest {
     }
 
     @Test
+    @DisplayName("연결이 끊긴 뒤 다시 부를 몫이 모자라면 한 번만 부르고, 질문이 길다는 안내가 아니라 모델 오류로 끝난다. 과부하처럼 요금이 없는 오류는 같은 한도에서도 다시 부른다")
+    void retryWithoutAllowance() {
+        model.thenError(A, Kind.CONNECTION);
+        ask(budget(5, 5, 0));
+        long one = used.inputTokens();
+        Budget tight = new Budget(new Caps(5, 5, one * 3 / 2, 8_000, 90_000, 500, BigDecimal.ONE, PRICES), timing(1, 5000));
+        modelLog.clear();
+        model.thenError(A, Kind.CONNECTION);
+        assertThat(ask(tight).failure()).isEqualTo(Failure.MODEL_ERROR);
+        assertThat(modelLog).hasSize(1);
+        modelLog.clear();
+        model.thenError(A, Kind.OVERLOADED).thenText(A, "답");
+        assertThat(ask(tight).end()).isEqualTo(End.SUCCEEDED);
+        assertThat(modelLog).hasSize(2);
+    }
+
+    @Test
     @DisplayName("업체가 기다리라고 한 시간이 남은 시간보다 길면 기다리지 않고 끝난다. 짧으면 그만큼 기다린다")
     void retryAfter() {
         model.then(A, r -> { throw new AiModelException(Kind.RATE_LIMIT, Duration.ofSeconds(60), "429"); });

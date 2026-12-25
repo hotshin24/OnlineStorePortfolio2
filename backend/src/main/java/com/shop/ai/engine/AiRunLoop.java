@@ -132,7 +132,14 @@ public class AiRunLoop {
                     Duration left = Duration.ofNanos(end - System.nanoTime());
                     if (left.isNegative() || left.isZero()) return Result.failed(Failure.TIMEOUT);
                     List<Message> soFar = List.copyOf(messages);
-                    AiRunAllowance.Hold hold = allowance.reserveModel(inputUpper(agent, soFar, specs));
+                    AiRunAllowance.Hold hold;
+                    try {
+                        hold = allowance.reserveModel(inputUpper(agent, soFar, specs));
+                    } catch (AiRunAllowance.ExhaustedException e) {
+                        // 끊긴 호출은 요금이 나갔을 수 있어 상한만큼 쓴 것으로 남는다. 다시 부를 몫이 모자라면 질문이 길어서가 아니라 모델 오류로 끝낸다 (14번이 실제 서버에서 찾음)
+                        if (attempt > 1) return Result.failed(Failure.MODEL_ERROR);
+                        throw e;
+                    }
                     modelSeq = ++seq;
                     recorder.modelStarted(new ModelStart(modelSeq, turn, attempt, retryOf, hold.upper()));
                     long asked = System.nanoTime();
