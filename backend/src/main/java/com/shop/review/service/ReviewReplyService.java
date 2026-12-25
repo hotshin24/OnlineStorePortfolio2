@@ -5,6 +5,7 @@ import com.shop.common.persistence.RowVersionConflictException;
 import com.shop.common.persistence.RowVersions;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.display.service.BannedWordChecker;
 import com.shop.review.domain.PersonalInfoPatterns;
 import com.shop.review.domain.ReviewRows;
 import com.shop.review.domain.ReviewRows.Report;
@@ -34,9 +35,11 @@ public class ReviewReplyService {
     private final ReviewAdminMapper admin;
     private final ReviewStateService states;
     private final DataChangeLog changes;
+    private final BannedWordChecker bannedWords;
     private final Clock clock;
 
-    public ReviewReplyService(ReviewMapper mapper, ReviewAdminMapper admin, ReviewStateService states, DataChangeLog changes, Clock clock) {
+    public ReviewReplyService(ReviewMapper mapper, ReviewAdminMapper admin, ReviewStateService states, DataChangeLog changes, BannedWordChecker bannedWords, Clock clock) {
+        this.bannedWords = bannedWords;
         this.mapper = mapper;
         this.admin = admin;
         this.states = states;
@@ -49,6 +52,7 @@ public class ReviewReplyService {
     public void write(long reviewId, int rowVersion, String content, String reason, List<Long> seenReportIds, long adminUserId) {
         String text = text(content, CONTENT_MAX, "답글");
         if (PersonalInfoPatterns.found(text)) throw invalid("답글에 전화번호나 이메일 같은 개인정보를 적을 수 없습니다.");
+        bannedWords.requireClean(BannedWordChecker.Use.REVIEW, text);
         LocalDateTime now = now();
         Review r = lock(reviewId, rowVersion);
         if (r.sellerReplyCn == null) {

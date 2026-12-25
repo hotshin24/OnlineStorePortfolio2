@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.display.mapper.SearchDictionaryMapper">
+
+    <sql id="row">
+        SELECT d.*, a.ADMIN_NM AS REGISTERED_BY_ADMIN_NM, b.ADMIN_NM AS REVIEWED_BY_ADMIN_NM
+          FROM PRM_SEARCH_DICTIONARY d
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = d.REGISTERED_BY_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER b ON b.ADMIN_USER_ID = d.REVIEWED_BY_ADMIN_USER_ID
+    </sql>
+    <select id="find" resultType="com.shop.display.domain.DictionaryRow"><include refid="row"/> WHERE d.SEARCH_DICTIONARY_ID = #{id}</select>
+    <select id="lock" resultType="com.shop.display.domain.DictionaryRow">SELECT * FROM PRM_SEARCH_DICTIONARY WHERE SEARCH_DICTIONARY_ID = #{id} FOR UPDATE</select>
+    <select id="findSameWord" resultType="com.shop.display.domain.DictionaryRow">
+        SELECT * FROM PRM_SEARCH_DICTIONARY WHERE ACTIVE_KEYWORD_KEY_VAL IN (CONCAT(#{type}, ':ACTIVE:', #{normalized}), CONCAT(#{type}, ':REVIEW_REQUESTED:', #{normalized}))
+    </select>
+
+    <sql id="filter">
+        <where>
+            <if test="type != null">AND d.DICTIONARY_TYPE_CD = #{type}</if>
+            <if test="status != null">AND d.DICTIONARY_STATUS_CD = #{status}</if>
+            <if test="use == 'SEARCH'">AND d.SEARCH_APPLIED_YN = 'Y'</if>
+            <if test="use == 'REVIEW'">AND d.REVIEW_APPLIED_YN = 'Y'</if>
+            <if test="use == 'QNA'">AND d.QNA_APPLIED_YN = 'Y'</if>
+            <if test="use == 'INQUIRY'">AND d.INQUIRY_APPLIED_YN = 'Y'</if>
+            <if test="keyword != null">AND INSTR(d.NORMALIZED_KEYWORD_VAL, #{keyword}) > 0</if>
+        </where>
+    </sql>
+    <select id="search" resultType="com.shop.display.domain.DictionaryRow">
+        <include refid="row"/><include refid="filter"/>
+         ORDER BY FIELD(d.DICTIONARY_STATUS_CD, 'REVIEW_REQUESTED', 'ACTIVE', 'REJECTED', 'ENDED'), d.SORT_SN, d.SEARCH_DICTIONARY_ID DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countSearch" resultType="int">SELECT COUNT(*) FROM PRM_SEARCH_DICTIONARY d <include refid="filter"/></select>
+    <select id="findActiveBlocked" resultType="com.shop.display.domain.DictionaryRow">
+        <bind name="type" value="'BLOCKED'"/><bind name="status" value="'ACTIVE'"/><bind name="keyword" value="null"/>
+        SELECT d.* FROM PRM_SEARCH_DICTIONARY d <include refid="filter"/> ORDER BY d.SEARCH_DICTIONARY_ID
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="searchDictionaryId">
+        INSERT INTO PRM_SEARCH_DICTIONARY (DICTIONARY_TYPE_CD, KEYWORD_VAL, NORMALIZED_KEYWORD_VAL, TARGET_KEYWORD_JSON, BIDIRECTIONAL_YN, BLOCKED_REASON_CD, MATCH_METHOD_CD, EXCEPTION_KEYWORD_JSON,
+               SEARCH_APPLIED_YN, REVIEW_APPLIED_YN, QNA_APPLIED_YN, INQUIRY_APPLIED_YN, SORT_SN, DISPLAY_START_AT, DISPLAY_END_AT, DICTIONARY_STATUS_CD, STATUS_CHANGED_AT, REGISTRATION_REASON_CN,
+               REGISTERED_BY_ADMIN_USER_ID, IMPACT_CHECKED_AT, IMPACT_CHECKED_CNT, IMPACT_MATCHED_CNT, PREVIOUS_SEARCH_DICTIONARY_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{dictionaryTypeCd}, #{keywordVal}, #{normalizedKeywordVal}, #{targetKeywordJson}, #{bidirectionalYn}, #{blockedReasonCd}, #{matchMethodCd}, #{exceptionKeywordJson},
+               #{searchAppliedYn}, #{reviewAppliedYn}, #{qnaAppliedYn}, #{inquiryAppliedYn}, #{sortSn}, #{displayStartAt}, #{displayEndAt}, #{dictionaryStatusCd}, #{statusChangedAt}, #{registrationReasonCn},
+               #{registeredByAdminUserId}, #{impactCheckedAt}, #{impactCheckedCnt}, #{impactMatchedCnt}, #{previousSearchDictionaryId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="changeStatus">
+        UPDATE PRM_SEARCH_DICTIONARY
+           SET DICTIONARY_STATUS_CD = #{r.dictionaryStatusCd}, STATUS_CHANGED_AT = #{r.statusChangedAt}, REVIEWED_BY_ADMIN_USER_ID = #{r.reviewedByAdminUserId}, REVIEWED_AT = #{r.reviewedAt},
+               REJECTION_REASON_CN = #{r.rejectionReasonCn}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{r.updatedByTypeCd}, UPDATED_BY = #{r.updatedBy}, UPDATED_AT = #{r.updatedAt}
+         WHERE SEARCH_DICTIONARY_ID = #{r.searchDictionaryId} AND DICTIONARY_STATUS_CD = #{from} AND ROW_VER = #{r.rowVer}
+    </update>
+
+    <select id="findRecentReviewTexts" resultType="map">
+        SELECT REVIEW_BODY_CN AS BODY, SELLER_REPLY_CN AS REPLY FROM PRM_REVIEW WHERE REVIEW_BODY_CN IS NOT NULL ORDER BY REVIEW_ID DESC LIMIT #{limit}
+    </select>
+    <select id="findRecentQnaTexts" resultType="map">
+        SELECT QUESTION_BODY_CN AS BODY, ANSWER_BODY_CN AS REPLY FROM CLM_PRODUCT_QNA WHERE QUESTION_BODY_CN IS NOT NULL ORDER BY PRODUCT_QNA_ID DESC LIMIT #{limit}
+    </select>
+</mapper>

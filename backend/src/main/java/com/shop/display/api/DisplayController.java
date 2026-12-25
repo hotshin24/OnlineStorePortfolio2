@@ -3,6 +3,8 @@ package com.shop.display.api;
 import com.shop.common.web.SalesChannel;
 import com.shop.display.service.DisplayQueryService;
 import com.shop.display.service.DisplayQueryService.*;
+import com.shop.display.service.HomeQueryService;
+import com.shop.display.service.MenuService;
 import com.shop.display.service.StoryQueryService;
 import org.springframework.web.bind.annotation.*;
 

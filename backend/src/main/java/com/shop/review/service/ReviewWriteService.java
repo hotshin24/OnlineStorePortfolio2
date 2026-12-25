@@ -8,6 +8,7 @@ import com.shop.common.web.ErrorCode;
 import com.shop.member.sanction.SanctionGuard;
 import com.shop.member.sanction.SanctionRules;
 import com.shop.review.ReviewPolicy;
+import com.shop.display.service.BannedWordChecker;
 import com.shop.review.domain.DetailRatings;
 import com.shop.review.domain.PersonalInfoPatterns;
 import com.shop.review.domain.ReviewRows;
@@ -53,9 +54,11 @@ public class ReviewWriteService {
     private final ReviewPolicy policy;
     private final DetailRatings details;
     private final ReviewBodyInfoService bodies;
+    private final BannedWordChecker bannedWords;
     private final Clock clock;
 
-    public ReviewWriteService(ReviewMapper mapper, ReviewStateService states, ReviewRewardService rewards, SanctionGuard sanctions, ReviewPolicy policy, DetailRatings details, ReviewBodyInfoService bodies, Clock clock) {
+    public ReviewWriteService(ReviewMapper mapper, ReviewStateService states, ReviewRewardService rewards, SanctionGuard sanctions, ReviewPolicy policy, DetailRatings details, ReviewBodyInfoService bodies, BannedWordChecker bannedWords, Clock clock) {
+        this.bannedWords = bannedWords;
         this.bodies = bodies;
         this.mapper = mapper;
         this.states = states;
@@ -232,6 +235,7 @@ public class ReviewWriteService {
         int len = body.codePointCount(0, body.length()), min = policy.bodyMin();
         if (len < min || len > BODY_MAX) throw invalid("body", "글은 " + min + "자에서 " + BODY_MAX + "자까지입니다. 지금 " + len + "자입니다.");
         if (in.sizeFeedback() != null && !SIZE_FEEDBACK.contains(in.sizeFeedback())) throw invalid("sizeFeedback", "사이즈 체감 값이 올바르지 않습니다.");
+        bannedWords.requireClean(BannedWordChecker.Use.REVIEW, body);
         return body;
     }
 
