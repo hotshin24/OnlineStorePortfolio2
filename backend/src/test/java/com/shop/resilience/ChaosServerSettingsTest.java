@@ -2,12 +2,14 @@ package com.shop.resilience;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** DB 없이 설정값만 본다 */
+/** DB 없이 설정값만 본다. 장애 시험 도구의 자체 시험이라 전체 시험에서는 돌지 않는다: CHAOS_TOOLS_TEST=1일 때만 */
+@EnabledIfEnvironmentVariable(named = "CHAOS_TOOLS_TEST", matches = "1")
 class ChaosServerSettingsTest {
 
     static class Nothing {}
