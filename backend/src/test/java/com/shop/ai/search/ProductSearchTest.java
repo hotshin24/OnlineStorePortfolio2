@@ -44,7 +44,9 @@ class ProductSearchTest {
 
     private static final Map<Long, String> MATERIALS = Map.of(1L, "Main: 90% Wool | 10% Cashmere; Lining: 100% Cupro", 2L, "Main: 100% Cotton; Lining: 100% Wool", 3L, "100% Lambswool");
 
-    private static ProductSearch over(List<ProductCard> cards) {
+    private static ProductSearch over(List<ProductCard> cards) { return over(cards, null); }
+
+    private static ProductSearch over(List<ProductCard> cards, HitOrder order) {
         return new ProductSearch(new ProductQueryService(null, null, null, null) {
             @Override public Page list(SalesChannel ch, String category, Gender g, Sort s, String cursor, int size) {
                 if (g != null) return new Page(List.of(), null, 0);   // 모두 공용인 분류
@@ -54,7 +56,7 @@ class ProductSearchTest {
             @Override public List<com.shop.product.domain.CategoryNode> categories(SalesChannel ch) { return List.of(); }
             @Override public Map<String, String> colorFamilies() { return Map.of("BK", "BLACK", "WH", "WHITE", "NV", "NAVY"); }
             @Override public List<SearchText> searchTexts(List<Long> ids) { return ids.stream().filter(i -> i != 5).map(i -> new SearchText(i, MATERIALS.get(i), "about " + i)).toList(); }
-        });
+        }, order);
     }
 
     private static final ProductSearch SEARCH = over(List.of(card(1, "COAT0001", "BK", 300_000, "M -L", "WH", 280_000, "L"), card(2, "COAT0002", "BK", 150_000, "M"),
@@ -158,5 +160,23 @@ class ProductSearchTest {
         assertThat(nos(over(many).search(SearchState.EMPTY.sort(Sort.PRICE_ASC), false, false, 1).hits())).containsExactly("LAST0001");
         for (int i = 651; i <= ProductSearch.MAX_CARDS + 100; i++) many.add(card(i + 100_000, "MANY%05d".formatted(i), "BK", 1_000 + i, "M"));
         assertThat(over(many).search(SearchState.EMPTY, false, false, 20).exact()).isFalse();
+    }
+
+    @Test
+    @DisplayName("상황 말은 차례만 바꾼다: 상품의 수, 건수, 품절은 그대로. 정렬을 골랐거나 말이 없거나 점수를 못 구하면 지금 차례 (STB-131)")
+    void ranked() {
+        List<ProductCard> cards = List.of(card(1, "COAT0001", "BK", 300_000, "M"), card(2, "COAT0002", "BK", 150_000, "M"), card(3, "COAT0003", "BK", 200_000, "M"), card(4, "COAT0004", "BK", 100_000, "-M"));
+        HitOrder third = (w, d) -> d.stream().mapToDouble(x -> x.styleNo().equals("COAT0003") ? 2 : 0).toArray();
+        ProductSearch on = over(cards, third), off = over(cards);
+        SearchState wish = SearchState.EMPTY.wish("job interview");
+        Result r = on.search(wish, false, false, 20), now = off.search(wish, false, false, 20);
+        assertThat(r.hits()).extracting(Hit::styleNo).containsExactly("COAT0003", "COAT0001", "COAT0002");
+        assertThat(now.hits()).extracting(Hit::styleNo).containsExactly("COAT0001", "COAT0002", "COAT0003");
+        assertThat(r.hits()).containsExactlyInAnyOrderElementsOf(now.hits());
+        assertThat(List.of(r.total(), r.remaining(), r.soldOut())).isEqualTo(List.of(now.total(), now.remaining(), now.soldOut()));
+        assertThat(on.search(wish.show(List.of("COAT0003")), true, false, 20).hits()).as("더 보기").extracting(Hit::styleNo).containsExactly("COAT0001", "COAT0002");
+        assertThat(on.search(SearchState.EMPTY, false, false, 20)).isEqualTo(off.search(SearchState.EMPTY, false, false, 20));
+        assertThat(on.search(wish.sort(Sort.PRICE_ASC), false, false, 20).hits().getFirst().styleNo()).isEqualTo("COAT0002");
+        for (HitOrder bad : List.<HitOrder>of((w, d) -> { throw new IllegalStateException(); }, (w, d) -> new double[1])) assertThat(over(cards, bad).search(wish, false, false, 20)).isEqualTo(now);
     }
 }
