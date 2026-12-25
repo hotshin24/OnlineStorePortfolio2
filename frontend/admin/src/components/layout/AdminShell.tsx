@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { adminCall } from "../../lib/api";
 import { SIGNED_IN } from "../../lib/queryClient";
 import { can, serverDown, useMe } from "../../lib/session";
-import { DASHBOARDS, MENU_GROUPS, menuActive, RETURNS_PAGE } from "../../config/menu";
+import { DASHBOARDS, MENU_GROUPS, menuActive, RETURNS_PAGE, shownItems } from "../../config/menu";
 import styles from "./AdminShell.module.css";
 import { Loading } from "../ui/Loading";
 import { StatePage } from "../ui/StatePage";
@@ -78,7 +78,7 @@ export function AdminShell() {
   const groups = MENU_GROUPS.map((g) => ({
     ...g,
     dashboards: (DASHBOARDS[g.name] ?? []).filter((d) => d.anyOf.some((m) => can(me, m))),
-    items: g.items.filter((m) => can(me, m.code)),
+    items: shownItems(g.items, (c) => can(me, c)),
   })).filter((g) => (g.name === "운영" && aiPages.length > 0) || g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns));
 
   return (

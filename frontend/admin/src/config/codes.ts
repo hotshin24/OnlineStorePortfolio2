@@ -1081,6 +1081,20 @@ export const COUPON_EVENT_REASON: CodeList = [
   ["PAYMENT_EXPIRED", "결제 기한 지남"], ["PAYMENT_FAILED", "결제 실패"], ["CANCELED_BEFORE_PAYMENT", "결제 전 취소"], ["ORDER_CANCELED", "주문 취소"], ["ORDER_RETURNED", "반품"], ["MERGE_LIMIT", "병합 뒤 한도 넘음"], ["POLICY_STOPPED", "정책 중지"], ["ADMIN_REVOKED", "관리자가 거둠"],
 ];
 
+// 고객센터 (22번, 서버 18번 V96·V97)
+export const INQUIRY_STATUS: CodeList = [["RECEIVED", "접수"], ["IN_PROGRESS", "처리 중"], ["WAITING_CUSTOMER", "고객 답변 대기"], ["ANSWERED", "답변 완료"], ["CLOSED", "종료"], ["WITHDRAWN", "철회"]];
+export const INQUIRY_CLOSE_REASON: CodeList = [["AGENT_CLOSED", "상담원 종료"], ["DUPLICATE_SPAM", "중복·스팸"], ["ANSWER_PERIOD_PASSED", "답변 뒤 기간 지남"], ["NO_CUSTOMER_RESPONSE", "고객 무응답"], ["MEMBER_WITHDRAWN", "회원 탈퇴"]];
+export const INQUIRY_KIND: CodeList = [["GENERAL", "일반"], ["RIGHTS_INFRINGEMENT", "권리침해 요청"], ["AFTER_SERVICE", "A/S 접수"], ["PRIVACY_REQUEST", "개인정보 요구"]];
+export const INQUIRY_TYPE: CodeList = [
+  ["DELIVERY_STATUS", "배송 조회·지연"], ["DELIVERY_ADDRESS_CHANGE", "배송지 변경"], ["DELIVERY_SHORTAGE_DAMAGE", "미수령·훼손 신고"], ["ORDER_CHANGE", "주문 변경·취소"], ["PAYMENT_REFUND", "결제·환불"], ["RETURN", "반품"], ["EXCHANGE", "교환"],
+  ["PRODUCT_INFO", "상품 정보·사이즈"], ["AFTER_SERVICE", "A/S·수선"], ["ACCOUNT", "회원 정보·탈퇴"], ["BENEFIT", "등급·혜택"], ["PRIVACY_REQUEST", "개인정보 요구"], ["RIGHTS_INFRINGEMENT", "권리침해 요청"], ["OTHER_INQUIRY", "기타 문의"],
+];
+/** 문의 유형의 대분류. 자주 묻는 질문의 분류로도 쓴다 */
+export const INQUIRY_GROUP: CodeList = [["DELIVERY", "배송"], ["ORDER_PAYMENT", "주문·결제"], ["CLAIM", "교환·반품"], ["PRODUCT", "상품"], ["MEMBER", "회원·혜택"], ["PRIVACY_RIGHTS", "개인정보·권리침해"], ["ETC", "기타"]];
+export const INQUIRY_WRITER: CodeList = [["CUSTOMER", "고객"], ["AGENT", "상담원"], ["SYSTEM", "시스템"]];
+export const QUESTION_TYPE: CodeList = [["SIZE", "사이즈"], ["MATERIAL", "소재"], ["CARE", "세탁·관리"], ["DELIVERY", "배송"], ["RESTOCK", "재입고"], ["OTHER", "기타"]];
+export const QUESTION_HIDDEN_REASON: CodeList = [["ABUSIVE", "욕설·비방"], ["ADVERTISEMENT", "광고"], ["PERSONAL_INFO_EXPOSED", "개인정보 노출"], ["OTHER", "기타"], ["WRITER_REQUEST", "작성자가 지움"]];
+
 /** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석). 목록에 없는 코드는 코드 그대로 보인다 */
 export const COUNTRY: CodeList = [
   ["KR", "대한민국"], ["CN", "중국"], ["VN", "베트남"], ["IT", "이탈리아"], ["PT", "포르투갈"], ["IN", "인도"],

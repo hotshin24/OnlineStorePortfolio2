@@ -1,0 +1,175 @@
+/* 고객센터 화면의 배치만 (22번). 모양은 공용 Page·Table·Form */
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  margin-bottom: var(--sp20);
+}
+
+.view {
+  padding: var(--sp10) var(--sp15);
+  font: inherit;
+  font-size: var(--fs13);
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  cursor: pointer;
+}
+
+.view b {
+  margin-left: var(--sp10);
+}
+
+.view[aria-pressed="true"] {
+  border-color: var(--c-text);
+  font-weight: 500;
+}
+
+.title {
+  min-width: 180px;
+  overflow-wrap: anywhere;
+}
+
+/* 1280px부터 왼쪽 주고받은 글, 오른쪽 정보 */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+}
+
+@media (min-width: 1280px) {
+  .columns {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+.talk,
+.side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+}
+
+.messages {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  padding: var(--sp15) var(--sp20);
+  background: var(--c-surface);
+  border-left: 3px solid var(--c-line);
+}
+
+/* 상담원 글은 굵은 선, 내부 메모는 바탕까지 달리해 고객 글과 헷갈리지 않게 */
+.agent {
+  border-left-color: var(--c-text);
+}
+
+.memo {
+  background: var(--c-surface-alt);
+  border-left: 3px dashed var(--c-text-sub);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp10);
+  align-items: center;
+  margin: 0;
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.meta b {
+  color: var(--c-text);
+  font-weight: 500;
+}
+
+/* 고객이 쓴 글: 줄바꿈을 지키고 긴 낱말은 끊음 */
+.text,
+.quote {
+  margin: var(--sp10) 0 0;
+  font-size: var(--fs14);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.quote {
+  max-height: 200px;
+  margin: 0;
+  padding: var(--sp10) var(--sp15);
+  overflow: auto;
+  background: var(--c-surface-alt);
+}
+
+.files {
+  display: grid;
+  gap: var(--sp10);
+  margin: var(--sp15) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files li,
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp15);
+  align-items: center;
+}
+
+.acts:not(:empty) {
+  margin-top: var(--sp10);
+}
+
+.answer {
+  display: grid;
+  gap: var(--sp15);
+}
+
+.answer textarea {
+  width: 100%;
+}
+
+.answer fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp20);
+}
+
+.others {
+  display: grid;
+  gap: var(--sp10);
+  margin: var(--sp10) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs13);
+}
+
+.others li {
+  display: grid;
+  gap: var(--sp05);
+  overflow-wrap: anywhere;
+}
+
+.big {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 0 auto;
+}
+
+.form {
+  display: grid;
+  gap: var(--sp15);
+}
+
+.form textarea {
+  width: 100%;
+}

@@ -52,6 +52,10 @@ import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
 import { ShipmentListPage } from "./pages/shipments/ShipmentListPage";
 import { NonOrderNewPage } from "./pages/shipments/NonOrderNewPage";
 import { ShipmentDetailPage } from "./pages/shipments/ShipmentDetailPage";
+import { InquiryListPage } from "./pages/inquiries/InquiryListPage";
+import { InquiryDetailPage } from "./pages/inquiries/InquiryDetailPage";
+import { ProductQuestionPage } from "./pages/inquiries/ProductQuestionPage";
+import { FaqPage } from "./pages/inquiries/FaqPage";
 import { DiscountPolicyListPage } from "./pages/discounts/DiscountPolicyListPage";
 import { DiscountPolicyDetailPage } from "./pages/discounts/DiscountPolicyDetailPage";
 import { MemberCouponPage } from "./pages/discounts/MemberCouponPage";
@@ -148,6 +152,12 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "discounts/:policyNo", element: <DiscountPolicyDetailPage /> },
     { path: "discounts/:policyNo/edit", element: <DiscountPolicyEditPage /> },
   ],
+  CLM_INQUIRY: [
+    { path: "inquiries", element: <InquiryListPage /> },
+    { path: "inquiries/:id", element: <InquiryDetailPage /> },
+  ],
+  CLM_PRODUCT_QNA: [{ path: "product-questions", element: <ProductQuestionPage /> }],
+  CLM_FAQ: [{ path: "faqs", element: <FaqPage /> }],
   PRM_REVIEW: [
     { path: "reviews", element: <ReviewListPage key="all" mode="all" /> },
     { path: "reviews/reports", element: <ReviewListPage key="reports" mode="reports" /> },

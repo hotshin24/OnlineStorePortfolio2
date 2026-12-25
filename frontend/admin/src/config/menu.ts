@@ -1,7 +1,8 @@
 // 1차 관리자 메뉴 22개 (관리자 AD-36 A~AD-45 A, tools/pdfgen/adm/data.py MENUS와 같은 코드·이름). 그룹 6개로 묶어 왼쪽에 보인다 (IM-540 A).
 // screen은 설계 화면 PDF(docs/pdf/화면/관리자/) 이름, 아직 화면이 없는 메뉴는 "준비 중" 쪽에 보인다 (IM-541 A).
+/** tabOf: 권한은 따로지만 왼쪽 메뉴에는 없고 그 메뉴의 탭으로 여는 것 (고객센터, IM-1411 A) */
 /** also: 이 메뉴에 딸린 다른 경로(사이드바가 함께 켜짐, 관리자 03 결제 탭 IM-561 A) */
-export type MenuItem = { code: string; name: string; path: string; screen: string; also?: string[] };
+export type MenuItem = { code: string; name: string; path: string; screen: string; also?: string[]; tabOf?: string };
 export type MenuGroup = { name: string; items: MenuItem[] };
 
 export const MENU_GROUPS: MenuGroup[] = [
@@ -21,6 +22,9 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "MBR_MEMBER", name: "회원 관리", path: "/members", screen: "관리자_회원_화면.pdf" },
       { code: "ORD_ORDER", name: "주문 목록·상세", path: "/orders", screen: "관리자_주문_화면.pdf" },
       { code: "PAY_PAYMENT", name: "결제·환불·예외 처리", path: "/payments", screen: "관리자_결제_화면.pdf", also: ["/refund-requests", "/payment-exceptions", "/payment-webhooks"] },
+      { code: "CLM_INQUIRY", name: "고객센터", path: "/inquiries", screen: "관리자_고객센터_화면.pdf", also: ["/product-questions", "/faqs"] },   // 22번 (IM-1411 A)
+      { code: "CLM_PRODUCT_QNA", name: "상품 Q&A", path: "/product-questions", screen: "관리자_고객센터_화면.pdf", tabOf: "CLM_INQUIRY" },
+      { code: "CLM_FAQ", name: "자주 묻는 질문", path: "/faqs", screen: "관리자_고객센터_화면.pdf", tabOf: "CLM_INQUIRY" },
       { code: "PAY_PG_SETTING", name: "PG 라우팅·카드사 계약", path: "/pg-settings", screen: "관리자_결제_화면.pdf" },   // 관리자 25 (AD-54 A, IM-886 A)
     ],
   },
@@ -87,10 +91,19 @@ export const DASHBOARDS: Record<string, DashboardItem[]> = {
 };
 export const ALL_DASHBOARDS: DashboardItem[] = Object.values(DASHBOARDS).flat();
 
+/** 왼쪽 메뉴에 보일 것. 탭으로 여는 메뉴의 권한만 있어도 부모를 보이고, 그때는 볼 수 있는 첫 탭으로 간다 */
+export function shownItems(items: MenuItem[], allow: (code: string) => boolean): MenuItem[] {
+  return items.flatMap((m) => {
+    if (m.tabOf) return [];
+    const first = [m, ...items.filter((x) => x.tabOf === m.code)].find((x) => allow(x.code));
+    return first ? [{ ...m, path: first.path, also: [m.path, ...(m.also ?? [])] }] : [];
+  });
+}
+
 /** 지금 경로가 이 메뉴(또는 그 상세·딸린 경로)인지 */
 export function menuActive(m: MenuItem, pathname: string): boolean {
   const on = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
   // 다른 메뉴의 경로가 이 메뉴 경로 아래에 있으면(/stocks 아래 /stocks/grade-standards) 그쪽만 켠다
-  if (MENUS.some((o) => o !== m && o.path.startsWith(`${m.path}/`) && on(o.path))) return false;
+  if (MENUS.some((o) => o.code !== m.code && o.path.startsWith(`${m.path}/`) && on(o.path))) return false;
   return [m.path, ...(m.also ?? [])].some(on);
 }

@@ -125,16 +125,19 @@ test("반려: 사유와 설명이 모두 있어야 보내고, 화면에서 본 �
   expect(sent).toEqual([{ method: "POST", path: `/${NO}/reject`, body: { rowVer: 4, reasonCd: "COST_TOO_HIGH", comment: "발급 수를 정해 주세요" } }]);
 });
 
-test("승인: 409면 창과 쓴 글이 남고, 다시 읽은 행 버전으로 보낸다", async ({ page }) => {
+test("승인: 연 사이 정책이 바뀌었으면 달라진 칸을 보이고, 확인한 뒤에만 다시 읽은 행 버전으로 보낸다", async ({ page }) => {
   let ver = 4;
-  const { sent } = await setup(page, APPROVE, () => ({ ...base, policy: { ...policy, rowVer: ver }, actions: { approve: null, reject: null } }), (s, n) => (n === 1 ? ((ver = 5), { status: 409, body: { code: "ROW_VERSION_CONFLICT", detail: "x" } }) : undefined));
+  const { sent } = await setup(page, APPROVE, () => ({ ...base, policy: { ...policy, rowVer: ver, minPurchaseAmt: ver === 4 ? 50000 : 10000 }, actions: { approve: null, reject: null } }), (s, n) => (n === 1 ? ((ver = 5), { status: 409, body: { code: "ROW_VERSION_CONFLICT", detail: "x" } }) : undefined));
   await go(page, `/${NO}`);
   await btn(page, "승인").click();
   await box(page, /^의견/).fill("확인함");
   const ok = dialog(page).getByRole("button", { name: "승인", exact: true });
   await ok.click();
-  await expect(dialog(page).getByRole("alert")).toContainText("다른 사람이 먼저 바꿨습니다");
+  await expect(dialog(page).getByText("달라진 칸: 최소 구매 금액.")).toBeVisible();
+  await expect(dialog(page)).toContainText("10,000원");
   await expect(box(page, /^의견/)).toHaveValue("확인함");
+  await expect(ok).toBeDisabled();
+  await btn(page, "확인했습니다").click();
   await ok.click();
   await expect(dialog(page)).toHaveCount(0);
   expect(sent.map((s) => s.body.rowVer)).toEqual([4, 5]);
@@ -283,7 +286,9 @@ test("지급: 끊긴 뒤 다시 보내도 같은 요청 키이고, 회원마다 
   await box(page, /^회원번호/).fill("M1\nM2\nM1");
   await box(page, /^까닭/).fill("배송 지연 사과");
   await btn(page, "2명에게 지급").click();
-  await expect(dialog(page).getByRole("alert")).toBeVisible();
+  await expect(dialog(page).getByText("일부 회원은 이미 받았을 수 있습니다.")).toBeVisible();
+  await btn(page, "취소").click();   // 처음 누르면 닫지 않고 한 번 더 묻는다
+  await expect(dialog(page)).toContainText("한 번 더 누르세요");
   await btn(page, "2명에게 지급").click();
   await expect(page.getByRole("region", { name: "지급 결과" })).toContainText("1인 한도만큼 받음");
   expect(sent).toHaveLength(2);

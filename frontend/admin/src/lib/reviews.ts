@@ -1,6 +1,7 @@
 import { reasonHeaders, type AccessReason } from "./accessReason";
-import { adminCall, type ApiError } from "./api";
+import { adminCall } from "./api";
 import { label, REVIEW_HIDDEN_REASON } from "../config/codes";
+import { fetchPrivateImage } from "./privateImage";
 import { useSafeAction } from "./useSafeAction";
 
 // 관리자 상품평 API (22번, 예시 docs/db/2-4차구현/18번_상품평/04_관리자_응답예시.md, 18번).
@@ -57,21 +58,8 @@ export const fetchReviewCounts = (): Promise<ReviewCounts> => adminCall(`${BASE}
 export const fetchReview = (id: string, reason: AccessReason): Promise<ReviewDetail> => adminCall(`${BASE}/${encodeURIComponent(id)}`, { headers: reasonHeaders(reason) });
 /** 고객에게도 보이는 사진의 공개 주소. 접속 기록을 남기지 않는다 */
 export const publicPhotoSrc = (reviewId: number, mediaId: number) => `/api/reviews/${reviewId}/media/${mediaId}`;
-/** 가린 사진 한 장. 볼 때마다 접속 기록이 남는다. <img>로는 머리글을 보낼 수 없어 읽어서 글자 주소로 바꾼다 */
-export async function fetchPhoto(reviewId: number, mediaId: number, reason: AccessReason): Promise<string> {
-  const res = await fetch(`${BASE}/${reviewId}/media/${mediaId}`, { credentials: "same-origin", headers: reasonHeaders(reason) });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { code?: string; detail?: string } & Record<string, unknown>;
-    throw { status: res.status, code: body.code, detail: body.detail, body } satisfies ApiError;
-  }
-  const blob = await res.blob();
-  return new Promise((ok, no) => {
-    const r = new FileReader();
-    r.onload = () => ok(String(r.result));
-    r.onerror = () => no(r.error);
-    r.readAsDataURL(blob);
-  });
-}
+/** 가린 사진 한 장. 볼 때마다 접속 기록이 남는다 */
+export const fetchPhoto = (reviewId: number, mediaId: number, reason: AccessReason) => fetchPrivateImage(`${BASE}/${reviewId}/media/${mediaId}`, reason);
 /** 상품평 처리: 모두 상세와 같은 모양을 돌려준다. 그래서 화면이 고른 열람 사유도 함께 보낸다 */
 export const reviewCall = (id: number, path: string, body: Record<string, unknown>, reason: AccessReason) => adminCall<ReviewDetail>(`${BASE}/${id}/${path}`, { method: "POST", headers: reasonHeaders(reason), body: JSON.stringify(body) });
 

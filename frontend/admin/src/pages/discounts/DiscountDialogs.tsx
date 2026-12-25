@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { MemoField, SelectField } from "../../components/ui/DialogParts";
 import { FormDialog } from "../../components/ui/FormDialog";
 import { InfoList } from "../../components/ui/InfoList";
-import { COUPON_GRANT_RESULT, DISCOUNT_APPROVAL_TRIGGER, DISCOUNT_REJECTION_REASON, DISCOUNT_STOP_REASON, label } from "../../config/codes";
-import { approvePolicy, benefitText, changedLabels, changePolicy, costText, formOf, grantCoupon, rejectPolicy, revokeRequest, runningInputOf, stopPolicy, useDiscountAction, type Approval, type Granted, type PolicyDetail, type PolicyForm } from "../../lib/discounts";
-import { num, shortDateTime } from "../../lib/format";
+import { COUPON_GRANT_RESULT, COUPON_LIMIT_PERIOD, DISCOUNT_APPROVAL_TRIGGER, DISCOUNT_INCLUSION, DISCOUNT_REJECTION_REASON, DISCOUNT_STOP_REASON, label } from "../../config/codes";
+import { isApiError } from "../../lib/api";
+import { approvePolicy, benefitText, changedLabels, changePolicy, costText, formOf, grantCoupon, rejectPolicy, revokeRequest, runningInputOf, stopPolicy, targetName, useDiscountAction, type Approval, type Granted, type PolicyDetail, type PolicyForm } from "../../lib/discounts";
+import { num, shortDateTime, won } from "../../lib/format";
 import { TargetEditor } from "./TargetEditor";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -14,21 +16,41 @@ import table from "../../components/ui/Table.module.css";
 type Props = { d: PolicyDetail; onClose: () => void; onDone: (text: string) => void };
 const MAX = 334;
 
+/** 창을 연 사이 정책이 바뀌었는지. 바뀌었으면 달라진 칸을 보이고 확인을 받은 뒤에만 보낸다 (D23-36) */
+function useSeen(d: PolicyDetail) {
+  const [seen, setSeen] = useState(d);
+  const stale = seen.policy.rowVer !== d.policy.rowVer;
+  return { rowVer: seen.policy.rowVer, stale, diff: stale ? changedLabels(formOf(seen), formOf(d)) : [], confirm: () => setSeen(d) };
+}
+function StaleNotice({ s, okText }: { s: ReturnType<typeof useSeen>; okText: string }) {
+  if (!s.stale) return null;
+  return (
+    <div className={form.alert} role="alert">
+      <p>다른 관리자가 먼저 고쳤습니다. {s.diff.length > 0 ? `달라진 칸: ${s.diff.join(", ")}.` : "이 창의 칸은 달라지지 않았습니다."}</p>
+      <button type="button" className={styles.toolSmall} onClick={s.confirm}>{okText}</button>
+    </div>
+  );
+}
+
 /** 승인·반려. 반려는 사유와 설명이 모두 필수 (PM-187 B) */
 export function DecideDialog({ d, pending, reject, onClose, onDone }: Props & { pending: Approval; reject: boolean }) {
   const p = d.policy;
+  const seen = useSeen(d);
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
   const m = useDiscountAction(
-    () => (reject ? rejectPolicy(p.discountPolicyNo, p.rowVer, reason, comment) : approvePolicy(p.discountPolicyNo, p.rowVer, comment)),
+    () => (reject ? rejectPolicy(p.discountPolicyNo, seen.rowVer, reason, comment) : approvePolicy(p.discountPolicyNo, seen.rowVer, comment)),
     () => onDone(reject ? "반려했습니다." : "승인했습니다. 발급 시작 일시에 시작합니다."),
   );
   return (
-    <FormDialog id="discount-decide" title={reject ? "결재 반려" : "결재 승인"} okText={reject ? "반려" : "승인"} ok={!reject || (reason !== "" && comment.trim() !== "")} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <FormDialog id="discount-decide" title={reject ? "결재 반려" : "결재 승인"} okText={reject ? "반려" : "승인"} ok={!seen.stale && (!reject || (reason !== "" && comment.trim() !== ""))} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <InfoList rows={[
         ["정책", `${p.discountPolicyNo} ${p.managementNm}`], ["혜택", benefitText(p)], ["발급 기간", `${shortDateTime(p.policyStartAt)} ~ ${shortDateTime(p.policyEndAt)}`],
+        ["최소 구매 금액", p.minPurchaseAmt ? won(p.minPurchaseAmt) : "없음"], ["대상", d.targets.length === 0 ? "모든 상품" : d.targets.map((t) => `${label(DISCOUNT_INCLUSION, t.inclusionTypeCd)} ${targetName(t)}`).join(", ")],
+        ["총 발급 수", p.maxIssueQty === null ? "한도 없음" : `${num(p.maxIssueQty)}장`], ["1인 한도", p.perMemberIssueLimitQty ? `${label(COUPON_LIMIT_PERIOD, p.perMemberLimitPeriodCd)} ${num(p.perMemberIssueLimitQty)}장` : "없음"],
         ["결재 까닭", label(DISCOUNT_APPROVAL_TRIGGER, pending.approvalTriggerCd)], ["최대 할인 비용", costText(pending.maxDiscountCostAmt, pending.discountCostBasisCd)],
       ]} />
+      <StaleNotice s={seen} okText="확인했습니다" />
       {reject && <SelectField label="반려 사유 (필수)" value={reason} onChange={setReason} list={DISCOUNT_REJECTION_REASON} empty="고르세요" />}
       <MemoField label={reject ? "설명 (필수)" : "의견"} value={comment} onChange={setComment} maxLength={MAX} />
     </FormDialog>
@@ -86,27 +108,20 @@ export function StopDialog({ d, onClose, onDone }: Props) {
  */
 export function ChangeDialog({ d, onClose, onDone }: Props) {
   const p = d.policy;
-  const [seen, setSeen] = useState(d);
+  const seen = useSeen(d);
   const [f, setF] = useState<PolicyForm>(() => formOf(d));
   const [withTargets, setWithTargets] = useState(false);
-  const m = useDiscountAction(() => changePolicy(p.discountPolicyNo, seen.policy.rowVer, runningInputOf(f, withTargets)), () => onDone("고쳤습니다. 고객에게 바로 적용됩니다."));
+  const m = useDiscountAction(() => changePolicy(p.discountPolicyNo, seen.rowVer, runningInputOf(f, withTargets)), () => onDone("고쳤습니다. 고객에게 바로 적용됩니다."));
   const set = (k: keyof PolicyForm) => (v: string) => setF({ ...f, [k]: v });
   const line = (k: "managementNm" | "customerDisplayNm" | "maxIssueQty" | "budgetAmt", text: string, maxLength: number) => (
     <label className={form.field}><span>{text}</span><input className={form.control} value={f[k]} maxLength={maxLength} onChange={(e) => set(k)(e.target.value)} autoComplete="off" inputMode={k === "maxIssueQty" || k === "budgetAmt" ? "numeric" : undefined} /></label>
   );
-  const stale = seen.policy.rowVer !== p.rowVer;
-  const diff = stale ? changedLabels(formOf(seen), formOf(d)) : [];
   const whole = (v: string) => /^[\d,]+$/.test(v.trim());
-  const ok = !stale && f.managementNm.trim() !== "" && f.customerDisplayNm.trim() !== "" && f.endAt !== "" && (p.maxIssueQty === null || whole(f.maxIssueQty)) && (p.budgetAmt === null || whole(f.budgetAmt));
+  const ok = !seen.stale && f.managementNm.trim() !== "" && f.customerDisplayNm.trim() !== "" && f.endAt !== "" && (p.maxIssueQty === null || whole(f.maxIssueQty)) && (p.budgetAmt === null || whole(f.budgetAmt));
   return (
     <FormDialog id="discount-change" title="시작한 할인 고치기" okText="고치기" ok={ok} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>할인 내용과 회원 조건은 바꿀 수 없습니다. 결재가 필요한 변경이면 저장되지 않습니다.</p>
-      {stale && (
-        <div className={form.alert} role="alert">
-          <p>다른 관리자가 먼저 고쳤습니다. {diff.length > 0 ? `달라진 칸: ${diff.join(", ")}.` : "이 창의 칸은 달라지지 않았습니다."}</p>
-          <button type="button" className={styles.toolSmall} onClick={() => setSeen(d)}>확인했고, 내가 쓴 값으로 저장하겠습니다</button>
-        </div>
-      )}
+      <StaleNotice s={seen} okText="확인했고, 내가 쓴 값으로 저장하겠습니다" />
       {line("managementNm", "관리 이름 (필수)", 100)}
       {line("customerDisplayNm", "고객 표시 이름 (필수)", 50)}
       <MemoField label="유의 사항" value={f.noticeDesc} onChange={set("noticeDesc")} maxLength={667} />
@@ -129,7 +144,10 @@ export function GrantDialog({ d, onClose, onDone }: Props) {
   const nos = [...new Set(text.split(/[\s,]+/).filter(Boolean))];
   const m = useDiscountAction(() => grantCoupon(p.discountPolicyNo, { requestKey: key, memberNos: nos, reason: reason.trim() }), setResult);
   const issued = result?.filter((r) => r.resultCd === "ISSUED" || r.resultCd === "ALREADY_ISSUED").length ?? 0;
-  const close = () => (result ? onDone(`쿠폰을 ${num(issued)}명에게 지급했습니다.${issued < result.length ? ` ${num(result.length - issued)}명은 받지 못했습니다.` : ""}`) : onClose());
+  // 답을 받지 못했으면 일부는 이미 받았을 수 있다. 창을 닫으면 요청 키를 잃어 같은 회원에게 또 갈 수 있으므로 한 번 더 묻는다 (D23-37)
+  const unsure = !result && !!m.error && (!isApiError(m.error) || m.error.status >= 500);
+  const [leaving, setLeaving] = useState(false);
+  const close = () => (result ? onDone(`쿠폰을 ${num(issued)}명에게 지급했습니다.${issued < result.length ? ` ${num(result.length - issued)}명은 받지 못했습니다.` : ""}`) : unsure && !leaving ? setLeaving(true) : onClose());
   return (
     <FormDialog id="discount-grant" title="쿠폰 지급" okText={result ? "닫기" : `${num(nos.length)}명에게 지급`} ok={result !== null || (nos.length > 0 && nos.length <= 100 && reason.trim() !== "")} busy={m.isPending} error={m.error} onClose={close} onSubmit={() => (result ? close() : m.mutate(undefined))}>
       {result ? (
@@ -141,6 +159,12 @@ export function GrantDialog({ d, onClose, onDone }: Props) {
         </div>
       ) : (
         <>
+          {unsure && (
+            <div className={form.alert} role="alert">
+              <p>일부 회원은 이미 받았을 수 있습니다. 이 창에서 다시 보내면 같은 회원에게 두 번 주지 않습니다.</p>
+              <p>창을 닫고 새로 지급하면 또 갈 수 있으니, 닫기 전에 <Link to={`/discounts/member-coupons?policyNo=${p.discountPolicyNo}`} target="_blank">회원 쿠폰에서 확인</Link>하세요.{leaving && " 그래도 닫으려면 한 번 더 누르세요."}</p>
+            </div>
+          )}
           <p className={styles.lead}>{p.customerDisplayNm}을(를) 회원마다 한 장씩 줍니다. 회원 조건과 한도는 고객이 스스로 받을 때와 같습니다.</p>
           <label className={form.field}>
             <span>회원번호 (한 줄에 하나, 100명까지)</span>

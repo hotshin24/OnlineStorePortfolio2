@@ -104,13 +104,15 @@ export const EMPTY_FORM: PolicyForm = {
   startAt: "", endAt: "", gradeStackable: true, employeeStackable: true, newMemberJoinDayCnt: "", firstPurchaseOnly: false, rejoinRestrictionApplied: false,
   usagePeriodMethodCd: "DAYS_AFTER_ISSUE", usageEndAt: "", usageDayCnt: "", issueMethodCd: "CODE_ENTRY", publicCouponCd: "", maxIssueQty: "", perMemberLimitQty: "", perMemberLimitPeriodCd: "", budgetAmt: "", targets: [],
 };
+/** 초가 0이면 분까지만. 23:59:59처럼 초가 있는 값은 그대로 두어, 다른 칸만 고쳐도 시각이 짧아지지 않게 */
+const time = (v: string) => (v.slice(17, 19) === "00" || v.length < 19 ? v.slice(0, 16) : v.slice(0, 19));
 const str = (v: number | string | null) => (v === null ? "" : String(v));
 export function formOf(d: PolicyDetail): PolicyForm {
   const p = d.policy;
   return {
     typeCd: p.discountPolicyTypeCd, managementNm: p.managementNm, customerDisplayNm: p.customerDisplayNm, noticeDesc: str(p.noticeDesc), benefitMethodCd: p.benefitMethodCd, discountAmt: str(p.discountAmt), discountRt: str(p.discountRt), maxDiscountAmt: str(p.maxDiscountAmt),
-    minPurchaseAmt: p.minPurchaseAmt ? String(p.minPurchaseAmt) : "", startAt: p.policyStartAt.slice(0, 16), endAt: p.policyEndAt.slice(0, 16), gradeStackable: p.gradeDiscountStackableYn === "Y", employeeStackable: p.employeeDiscountStackableYn === "Y",
-    newMemberJoinDayCnt: str(p.newMemberJoinDayCnt), firstPurchaseOnly: p.firstPurchaseOnlyYn === "Y", rejoinRestrictionApplied: p.rejoinRestrictionAppliedYn === "Y", usagePeriodMethodCd: p.usagePeriodMethodCd, usageEndAt: p.usageEndAt?.slice(0, 16) ?? "", usageDayCnt: str(p.usageDayCnt),
+    minPurchaseAmt: p.minPurchaseAmt ? String(p.minPurchaseAmt) : "", startAt: time(p.policyStartAt), endAt: time(p.policyEndAt), gradeStackable: p.gradeDiscountStackableYn === "Y", employeeStackable: p.employeeDiscountStackableYn === "Y",
+    newMemberJoinDayCnt: str(p.newMemberJoinDayCnt), firstPurchaseOnly: p.firstPurchaseOnlyYn === "Y", rejoinRestrictionApplied: p.rejoinRestrictionAppliedYn === "Y", usagePeriodMethodCd: p.usagePeriodMethodCd, usageEndAt: p.usageEndAt ? time(p.usageEndAt) : "", usageDayCnt: str(p.usageDayCnt),
     issueMethodCd: p.defaultIssueMethodCd, publicCouponCd: str(p.publicCouponCd), maxIssueQty: str(p.maxIssueQty), perMemberLimitQty: str(p.perMemberIssueLimitQty), perMemberLimitPeriodCd: str(p.perMemberLimitPeriodCd), budgetAmt: str(p.budgetAmt),
     targets: d.targets.map((t) => ({ targetTypeCd: t.targetTypeCd, inclusionTypeCd: t.inclusionTypeCd, targetId: targetId(t), exclusionReasonCd: t.exclusionReasonCd, name: targetName(t) })),
   };
