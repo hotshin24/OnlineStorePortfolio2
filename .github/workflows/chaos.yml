@@ -5,7 +5,7 @@
 name: chaos
 on:
   push:
-    branches: [s14-chaos-ci]
+    branches: ["s14-chaos-ci*"]
 permissions:
   contents: read
 jobs:
