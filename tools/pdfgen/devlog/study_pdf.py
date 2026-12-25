@@ -28,7 +28,7 @@ def inline(s):
 
 def mono(s):
     """그림은 한글을 두 칸으로 보고 맞춰 그렸으므로 글자마다 폭을 정한다."""
-    f = lambda c: html.escape(c) if ord(c) < 128 or 0x2500 <= ord(c) < 0x2580 else f'<i class="w">{c}</i>' if unicodedata.east_asian_width(c) in 'WF' else f'<i>{c}</i>'
+    f = lambda c: html.escape(c) if ord(c) < 128 or 0x2500 <= ord(c) < 0x2580 else f'<i class="w">{c}</i>' if unicodedata.east_asian_width(c) in 'WF' or 0x2460 <= ord(c) < 0x2500 or 0x2776 <= ord(c) < 0x2794 else f'<i>{c}</i>'
     return ''.join(map(f, s))
 
 
@@ -69,7 +69,7 @@ def convert(md):
         i += 1
     s = '\n'.join(o)
     # 제목과 바로 뒤 한 덩이를 붙여 둔다 (WebKit은 break-after를 무시함)
-    return re.sub(r'(<h[23]>.*?</h[23]>)\n(<p>.*?</p>|<pre>.*?</pre>)', r'<div class="sec">\1\n\2</div>', s, flags=re.S)
+    return re.sub(r'(<h[23]>[^\n]*</h[23]>)\n(<p>[^\n]*</p>|<pre>.*?</pre>)', r'<div class="sec">\1\n\2</div>', s, flags=re.S)
 
 
 if __name__ == '__main__':

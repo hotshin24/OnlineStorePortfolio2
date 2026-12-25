@@ -1,3 +1,4 @@
+import { LeaveReset } from "@/components/ui/LeaveReset";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthPageForm } from "@/components/auth/AuthPageForm";
@@ -15,7 +16,7 @@ export default function Page() {
           Sign in
         </h1>
         <Suspense fallback={null}>
-          <AuthPageForm mode="login" />
+          <LeaveReset><AuthPageForm mode="login" /></LeaveReset>
         </Suspense>
       </section>
     </div>
