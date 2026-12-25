@@ -78,3 +78,16 @@ _CS['check'].append("`IMPORT_DECLARATION_NO IS NULL OR CUSTOMS_EXCHANGE_RATE_ID 
 _ER['idx'] += ['UK `UK_SCM_EXCHANGE_RATE_ID_CURRENCY_TYPE` (`EXCHANGE_RATE_ID`, `CURRENCY_CD`, `EXCHANGE_RATE_TYPE_CD`) (정정 행 복합 FK의 부모)',
  'FK `FK_SCM_EXCHANGE_RATE_CORRECTED_EXCHANGE_RATE_ID` (`CORRECTED_EXCHANGE_RATE_ID`, `CURRENCY_CD`, `EXCHANGE_RATE_TYPE_CD`) → `SCM_EXCHANGE_RATE` (`EXCHANGE_RATE_ID`, `CURRENCY_CD`, `EXCHANGE_RATE_TYPE_CD`) (복합 FK. 다른 통화나 다른 유형의 환율을 정정 대상으로 가리키지 못함, WC-413 A)']
 _ER['desc'] += (' 매일 검증: 다른 표에 복사한 환율이 고시 ÷ 고시 단위와 같고(100엔 920.5원이면 9.205), 통화가 같고, 과세환율은 과세환율 유형, 원가와 매입 원장은 매매기준율이며, 기준일이 적용 기간 안인지 본다. 서버는 화면이 보낸 환율을 쓰지 않고 이 행에서 계산해 복사한다.')
+# --- 환율 정정 FK는 세 칸짜리 하나와 유일 키 하나로 (27번 요청)
+_P4.edit(_ER, 'CORRECTED_EXCHANGE_RATE_ID', cons='복합 FK → `SCM_EXCHANGE_RATE` (통화, 유형과 함께), UK')
+_P4.swap(_ER, 'idx', 'UK `UK_SCM_EXCHANGE_RATE_CORRECTED_EXCHANGE_RATE_ID`', 'UK `UK_SCM_EXCHANGE_RATE_CORRECTED_EXCHANGE_RATE_ID` (`CORRECTED_EXCHANGE_RATE_ID`, `CURRENCY_CD`, `EXCHANGE_RATE_TYPE_CD`) (한 행은 한 번만 정정. 통화와 유형은 복합 FK가 원래 행과 같게 묶으므로 세 칸이어도 뜻이 같고, FK 인덱스를 겸함)')
+# --- 업체 반품: 하도급 감액 서면 (28번이 찾음). 원장은 창고가 내보낼 때 생기므로 승인할 때 적어 둘 자리가 있어야 한다 (WC-262 A, 하도급법 11조 3항 "미리 주어야 한다")
+_VR4 = _B4['SCM_VENDOR_RETURN']
+_VR4['cols'].append(('감액 서면', [
+  ('DEDUCTION_CONDITION_KEY_VAL', '근거 감액 조건 키', 'Deduction Condition Key', 'VARCHAR(30)', 'Y', '', 'CK (테이블 수준)', '발주서의 감액 조건 목록에 있는 키. 매입 원장 차감 행에 복사한다 (WC-262 A, 하도급법 11조 2항 1호).'),
+  ts('DEDUCTION_NOTICE_ISSUED_AT', '감액 서면 발급 일시', 'Deduction Notice Issued At', '차감 행이 생기는 때보다 앞서야 한다(서버 검사 + 매일 검증). 매입 원장 차감 행에 복사한다 (WC-262 A, 하도급법 11조 3항).', ck='CK (테이블 수준)'),
+  ('DEDUCTION_NOTICE_FILE_URL', '감액 서면 경로', 'Deduction Notice File Path', 'VARCHAR(500)', 'Y', '', 'CK (테이블 수준)', '사유와 기준, 물량, 금액, 방법, 정당성 (하도급법 시행령 7조의2).')]))
+_VR4['check'].append("`SUBCONTRACT_ACT_APPLIED_YN = 'N' OR DEDUCTION_AMT = 0 OR VENDOR_RETURN_STATUS_CD NOT IN ('APPROVED', 'CARRIED_OUT', 'COMPLETED') OR (DEDUCTION_CONDITION_KEY_VAL IS NOT NULL AND DEDUCTION_NOTICE_ISSUED_AT IS NOT NULL AND DEDUCTION_NOTICE_FILE_URL IS NOT NULL)` (하도급 차감은 서면 없이 승인하지 못함, WC-262 A)")
+_VR4['basis'] += ', WC-262 A'
+P4_COUNT2['SCM_VENDOR_RETURN'] = 35
+assert _P4.count(_VR4) == 35, _P4.count(_VR4)
