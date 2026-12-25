@@ -236,7 +236,7 @@ public class OrderCreateService {
     public record BetterPayment(PaymentChoice condition, String name, long paymentAmt, long saveAmt) {}
 
     public record QuoteLine(long skuId, int qty, long unitPriceAmt, long productAmt, long gradeDiscountAmt, long itemPaymentAmt,
-                            long promotionDiscountAmt, String promotionNm, long productCouponDiscountAmt, long cartCouponDiscountAmt, long pointUsedAmt, long employeeDiscountAmt) {}
+                            long promotionDiscountAmt, String promotionNm, long productCouponDiscountAmt, long cartCouponDiscountAmt, long pointUsedAmt, long employeeDiscountAmt, long paymentMethodDiscountAmt) {}
 
     /**
      * 주문 생성의 ①회원 확인 ③판매 조건 ④구매 대상·한도 ⑤금액을 저장 없이 한다 (구현 IM-490 A, 화면 금액 = 서버 금액, IM-50 A).
@@ -265,7 +265,7 @@ public class OrderCreateService {
                 .map(o -> new BetterPayment(o.condition, o.name, o.paymentAmt, a.paymentAmt - o.paymentAmt)).orElse(null);
         List<QuoteLine> lines = a.items.stream()
                 .map(i -> new QuoteLine(i.sku().skuId, i.qty(), i.unitPriceAmt(), i.productAmt(), i.gradeDiscountAmt(), i.itemPaymentAmt(),
-                        i.promotionDiscountAmt(), discount.name(i.discountPolicyId()), i.productCouponAmt(), i.cartCouponAmt(), i.pointUsedAmt(), i.employeeDiscountAmt())).toList();
+                        i.promotionDiscountAmt(), discount.name(i.discountPolicyId()), i.productCouponAmt(), i.cartCouponAmt(), i.pointUsedAmt(), i.employeeDiscountAmt(), i.paymentMethodAmt())).toList();
         return new Quote(lines, a.productTotalAmt, a.gradeDiscountAmt, a.baseDeliveryFeeAmt, a.deliveryFeeDiscountAmt,
                 a.deliveryFeeDiscountReasonCd, a.baseDeliveryFeeAmt - a.deliveryFeeDiscountAmt, a.paymentAmt, a.expectedPointTotal,
                 a.freeDeliveryThresholdAmt, members.termsOfServiceVersion(), a.promotionDiscountAmt, a.couponDiscountAmt, discount.unused(), discounts.available(m, skus, now, employee.employee()),

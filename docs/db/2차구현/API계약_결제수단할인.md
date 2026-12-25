@@ -12,6 +12,7 @@
 | 칸 | 뜻 |
 |---|---|
 | `paymentMethodDiscountAmt`, `paymentMethodDiscountNm` | 고른 수단으로 받은 할인. `promotionDiscountAmt`에 **이미 들어 있다**. 둘을 더하지 않는다 |
+| `lines[].paymentMethodDiscountAmt` | 상품 줄의 결제 수단 할인. 줄에서는 `promotionDiscountAmt`와 **따로**다(합계만 합쳐져 있다). 주문 상세의 `itemPromotionDiscountAmt`와 `itemPaymentMethodDiscountAmt`도 같다 |
 | `paymentOffers[]` | 열린 할인을 조건마다 하나: `condition`(payment와 같은 모양), `name`, `benefit {method, value, maxAmt}`, `minPurchaseAmt`, `stateCd`, `shortAmt`(최소 금액까지 모자란 금액), `paymentAmt`(그 수단이면 낼 금액) |
 | `stateCd` | `APPLIED` 걸 수 있음(그 수단을 골랐을 때), `MIN_PURCHASE`, `BUDGET_EXHAUSTED`, `LESS_BENEFICIAL` 다른 할인이 더 커서 안 씀 |
 | `betterPayment` | 지금보다 덜 내는 다른 수단 하나: `condition`, `name`, `paymentAmt`, `saveAmt`. 없으면 null. 서버는 수단을 바꾸지 않는다 |

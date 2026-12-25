@@ -1214,6 +1214,7 @@ class OrderDiscountFlowTest {
             assertThat(best.paymentMethodDiscountAmt()).isEqualTo(5_000);   // (109,000 − 9,000) × 5%. 두 할인을 더하지 않는다
             assertThat(best.paymentAmt()).isEqualTo(95_000);
             assertThat(best.promotionDiscountAmt()).isEqualTo(5_000);
+            assertThat(best.lines()).singleElement().satisfies(x -> { assertThat(x.promotionDiscountAmt()).isZero(); assertThat(x.paymentMethodDiscountAmt()).isEqualTo(5_000); });
             assertThat(best.betterPayment()).isNull();
             assertThat(any.betterPayment()).satisfies(b -> { assertThat(b.condition()).isEqualTo(SHINHAN); assertThat(b.saveAmt()).isEqualTo(4_000); });
             assertThat(none.paymentOffers()).filteredOn(o -> o.condition().equals(KAKAO)).singleElement()
