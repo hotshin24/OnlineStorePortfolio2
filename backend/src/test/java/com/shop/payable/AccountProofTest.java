@@ -63,7 +63,7 @@ class AccountProofTest extends PayableTestSupport {
         swap(p, acc, "MASKED_ACCOUNT_NO = '**********2345'", "MASKED_ACCOUNT_NO = '**********1234'");   // 사람이 화면에서 보는 끝자리만
         swap(p, acc, "ACCOUNT_VER = 9", "ACCOUNT_VER = 1");
         swap(p, acc, "APPROVED_BY_ADMIN_USER_ID = 22", "APPROVED_BY_ADMIN_USER_ID = 1");
-        swap(p, pay, "PAYMENT_FOREIGN_AMT = 4180001, PAYMENT_KRW_AMT = 4180001", "PAYMENT_FOREIGN_AMT = 4180000, PAYMENT_KRW_AMT = 4180000");
+        swap(p, pay, "PAYMENT_FOREIGN_AMT = 4180001, PAYMENT_KRW_AMT = 4180001, VAT_AMT = 380001, VAT_BASIS_CN = '시험'", "PAYMENT_FOREIGN_AMT = 4180000, PAYMENT_KRW_AMT = 4180000, VAT_AMT = 380000, VAT_BASIS_CN = NULL");
         swap(p, pay, "SUPPLIER_BANK_ACCOUNT_ID = " + second, "SUPPLIER_BANK_ACCOUNT_ID = " + a);
         swap(p, pay, "REQUESTED_BY_ADMIN_USER_ID = 7", "REQUESTED_BY_ADMIN_USER_ID = 21");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + LOG + " WHERE TARGET_ROW_ID IN (?, ?, ?) AND TARGET_TABLE_NM LIKE 'SCM_SUPPLIER_%' AND RESULT_CD = 'FAILED' AND JSON_EXTRACT(REFERENCE_JSON, '$.\"까닭\"') IS NOT NULL", Integer.class, a, second, pid(p)))
@@ -142,14 +142,16 @@ class AccountProofTest extends PayableTestSupport {
 
         as(BOSS, () -> { accounts.suspend(a, aver(a), "승인한 값과 다름"); return null; });   // 막힌 계좌는 멈추고 새 버전을 등록한다
         long v2 = account(sp, 1, "KRW", B);
-        jdbc.update(revive.replace("= 'APPROVED'", "= 'SUSPENDED'"), a);
+        String end = "UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'ENDED', APPLY_END_AT = '" + NOW.plusDays(1) + "', PII_RETENTION_END_DT = '" + NOW.toLocalDate().plusYears(1) + "', STATUS_CHANGE_REASON_CN = '시험' WHERE SUPPLIER_BANK_ACCOUNT_ID = ?";
+        jdbc.update(end, v2);   // 한 계좌에서 승인이나 중지인 버전은 하나뿐이다
+        jdbc.update(revive, a);
         jdbc.update("UPDATE " + LOG + " SET TARGET_ROW_ID = -TARGET_ROW_ID WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER_BANK_ACCOUNT' AND TARGET_ROW_ID = ? AND JSON_UNQUOTE(JSON_EXTRACT(REFERENCE_JSON, '$.proof.kind')) <> 'ACCOUNT_APPROVED'", a);
-        jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'APPROVED' WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", a);
         code(CLERK, () -> { payments.request(CLERK, p, ver(p), a); return null; }, ErrorCode.SUPPLIER_ACCOUNT_PROOF_MISMATCH);   // 새 버전이 승인된 적이 있다
+        jdbc.update(end, a);
+        jdbc.update(revive, v2);
         as(CLERK, () -> { payments.request(CLERK, p, ver(p), v2); return null; });
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); payments.startTransfer(BOSS, p, ver(p)); return null; });
         assertThat(state(p)).isEqualTo("SENDING");
-        jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'SUSPENDED' WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", a);
     }
 
     @Test
