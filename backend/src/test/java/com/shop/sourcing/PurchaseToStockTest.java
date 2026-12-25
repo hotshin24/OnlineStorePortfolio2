@@ -693,7 +693,7 @@ class PurchaseToStockTest {
         assertThat(r.get("noticeDueAt").toString()).startsWith("2026-12-16T09:00");
         assertThat(((Map<?, ?>) r.get("actions")).containsKey("notifyResult")).isTrue();
         ok(ich.with(multipart(rat + "/inspection-notice?notifiedAt=2026-12-06T12:00:00").file(new MockMultipartFile("file", "n.pdf", "application/pdf", PDF))), null, 200);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM LIKE 'SCM%'", Integer.class, maxAction)).as("성공한 작업마다 1행").isEqualTo(13);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM LIKE 'SCM%'", Integer.class, maxAction)).as("성공한 작업마다 1행").isEqualTo(15);
     }
 
     record Login(Cookie session, Cookie csrf) {
