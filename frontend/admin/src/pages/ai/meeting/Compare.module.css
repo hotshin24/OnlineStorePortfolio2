@@ -11,6 +11,14 @@
   font-size: var(--fs28);
 }
 
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp20);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
 .box h2 span {
   margin-left: var(--sp10);
   font-size: var(--fs18);

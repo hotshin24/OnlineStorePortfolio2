@@ -256,6 +256,7 @@ for (const [name, path, items, media, title, unit, img] of [
 
 // 서버가 조회 상태를 주면 다섯 상태를 다른 말로 보인다 (HX-32, STB-158). 카드, 막대, 보고서, 다시 연 화면이 같다
 const READING: [string, object, string, RegExp | null][] = [
+  ["모르는 상태", { state: "SOMETHING_NEW", writing: "DONE", reasons: [] }, "조회 여부 알 수 없음", null],
   ["조회 미실행", { state: "NOT_READ", writing: "DONE", reasons: [] }, "조회하지 않음", null],
   ["조회 실패", { state: "FAILED", writing: "DONE", reasons: ["상품 통계 (조회 실패)"] }, "조회 실패", null],
   ["성공 0건", { state: "EMPTY", writing: "DONE", reasons: [] }, "조회 완료 · 0건", /그 기간의 판매/],
@@ -384,7 +385,7 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   const { log, decide } = await hacds(page);
   const follow = page.getByRole("form", { name: "이어 묻기" }), r1 = page.getByRole("listitem", { name: "1차", exact: true }), r2 = page.getByRole("listitem", { name: "2차", exact: true });
   await expect(page.getByText("AI 에이전트 4개가 조사했습니다")).toBeVisible();
-  await expect(page.getByRole("region", { name: /^대안 비교/ }), "대안은 이어 물은 뒤에").toHaveCount(0);
+  await expect(page.getByRole("region", { name: /^대안 비교/ }).getByRole("listitem"), "대안은 사람이 단추를 누를 때").toHaveCount(0);
   await expect(follow).toContainText(`이 회의의 상품: Messenger Loafer Bag ${SB}`);
   await page.waitForTimeout(1200);
   await shot(page, "HACDS_1차끝");
@@ -403,15 +404,17 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   await expect(r2).toContainText("Black의 주문 가능 재고는 2개입니다.");
   await expect(r2.getByText("10:07:30에 조회")).toBeVisible();
   await expect(r1, "1차의 값은 바뀌지 않는다").toContainText("Black의 주문 가능 재고는 3개입니다.");
-  await expect(r2).toContainText("승인할지는 관리자가 정합니다. 판단에 필요한 사실과 대안을 다시 확인했습니다.");
+  await expect(r2).toContainText("승인할지는 관리자가 정합니다. 판단에 필요한 사실을 다시 확인했습니다.");
   await expect(r2.getByRole("region", { name: `Messenger Loafer Bag ${SB}`, exact: true })).toContainText("Black 주문 가능 재고안전 재고 제외 · 모든 옵션 45개");
   await expect(r2, "보고서에도 옛 이름과 세는 말이 없다").not.toContainText(/가격 결재 도우미|운영 도우미|\d장|확인하지 못한 부분/);
   // 대안 셋: 서버의 값만. 결론과 같은 옵션을 크게, 전체를 작게
   const box = page.getByRole("region", { name: /^대안 비교/ }), cards = box.getByRole("listitem");
+  await expect(box).toContainText("세 가지만 비교합니다. 다른 할인율은 지금 비교할 수 없습니다.");
+  await box.getByRole("button", { name: "대안 비교하기" }).click();
   await expect(cards).toHaveCount(3);
-  await expect(cards.nth(0)).toContainText("요청대로60%새 판매가540,000원할인 한도한도 50%를 10%p 초과");
-  await expect(cards.nth(1)).toContainText("한도 안에서50%새 판매가675,000원할인 한도한도 50% 이내");
-  await expect(cards.nth(2)).toContainText("할인하지 않고 다시 검토0%새 판매가1,350,000원");
+  await expect(cards.nth(0)).toContainText("요청대로 60%60%새 판매가540,000원할인 한도한도 50%를 10%p 초과");
+  await expect(cards.nth(1)).toContainText("한도까지 50%50%새 판매가675,000원할인 한도한도 50% 이내");
+  await expect(cards.nth(2)).toContainText("할인하지 않음0%새 판매가1,350,000원");
   await expect(cards.nth(0)).toContainText("1,620,000원Black 3개모든 옵션 45개이면 24,300,000원");
   await expect(box).not.toContainText(/추천|권장|승인하세요|반려하세요|매출 예측/);
   await expect(page.getByText(/토론|반론/)).toHaveCount(0);
@@ -442,6 +445,20 @@ test("HACDS: 앞 회차를 이어 볼 수 없으면 알리고, 2차가 실패해
   await expect(follow, "다시 물을 수 있다").toBeVisible();
 });
 
+test("HACDS: 판단이 갈린 상품이 없는 회차에서도, 앞에서 찾은 가격 요청의 대안을 볼 수 있다", async ({ page }) => {
+  const only = (st: string) => [part(FOUR[0][0], FOUR[0][1], st, st === "SUCCEEDED" ? done("", "조회했습니다.") : undefined)];
+  await hacds(page, [{ status: "RUNNING", children: only("RUNNING") }, { ...ok({ ...REPORT, meeting: { conflicts: [], notCompared: ["재고가 없어 견주지 못했습니다."], order: [], basis: [{ agent: "가격 결재 도우미", what: "자료", period: null, scope: null, readAt: "2026-12-25T10:09:00", whole: true }] } }, { missingParts: [], children: only("SUCCEEDED") }), status: "SUCCEEDED" }] as { status: string }[]);
+  const follow = page.getByRole("form", { name: "이어 묻기" }), r2 = page.getByRole("listitem", { name: "2차", exact: true }), box = r2.getByRole("region", { name: /^대안 비교/ });
+  await follow.getByRole("textbox").fill("할인율을 낮추거나 유지하는 경우를 비교해 주세요.");
+  await follow.getByRole("button", { name: "보내기" }).click();
+  await expect(box).toBeVisible();
+  await box.getByRole("button", { name: "대안 비교하기" }).click();
+  await expect(box.getByRole("listitem")).toHaveCount(3);
+  await expect(box.getByRole("listitem").first()).toContainText("요청대로 60%");
+  await box.getByRole("button", { name: "대안 비교 접기" }).click();
+  await expect(box.getByRole("listitem")).toHaveCount(0);
+});
+
 test("HACDS: 이미 할인 중이거나 볼 수 없는 상품은 정가 대비로 견주지 않는다", async ({ page }) => {
   await hacds(page);
   let mode = 0;
@@ -449,9 +466,11 @@ test("HACDS: 이미 할인 중이거나 볼 수 없는 상품은 정가 대비�
   const follow = page.getByRole("form", { name: "이어 묻기" });
   await follow.getByRole("textbox").fill(AGAIN);
   await follow.getByRole("button", { name: "보내기" }).click();
+  await page.getByRole("listitem", { name: "2차", exact: true }).getByRole("button", { name: "대안 비교하기" }).click();
   await expect(page.getByText("지금 이미 할인 중인 상품이라 정가 대비로 비교할 수 없습니다.")).toBeVisible();
   mode = 1;
   await page.reload();
+  await page.getByRole("listitem", { name: "2차", exact: true }).getByRole("button", { name: "대안 비교하기" }).click();
   await expect(page.getByRole("region", { name: /^대안 비교/ })).toContainText("요청한 정보를 찾지 못했습니다 (없거나 담당 범위 밖)");
 });
 
@@ -495,6 +514,8 @@ for (const [name, basis, has, not] of [
   ["한 상품 초과", [[1, "60.00", "50", "Y"]], ["요청 할인율60%", "적용 한도50%", "한도를 넘은 폭10%p"], "상품 1개"],
   ["상품 여럿", [[1, "30", "40", "N"], [2, "55.5", "40", "Y"], [3, "60", "50", "Y"]], ["MW26FWKN002", "상품 3개 가운데 한도를 가장 많이 넘은 것", "한도를 넘은 폭15.5%p", "MW26FWKN003요청 60% · 한도 50%10%p 초과", "MW26FWKN001요청 30% · 한도 40%한도까지 10%p"], "10% 초과"],
   ["한도 안", [[1, "30", "40", "N"]], ["한도와의 차이10%p"], "넘은 폭"],
+  ["근거가 빠진 상품", [[1, "30", "40", "N"], [2, "55", "", "Y"]], ["한도와의 차이10%p", "비교하지 못한 상품: MW26FWKN002"], "한도 0%"],
+  ["모두 근거 없음", [[1, "30", "", "N"]], ["비교하지 못한 상품: MW26FWKN001"], "요청 할인율"],
 ] as [string, [number, string, string, string][], string[], string][])
   test(`가격 결재: 할인율, 한도, 넘은 폭: ${name}`, async ({ page }) => {
     await adminSession(page, ["PRD_PRICE_CHANGE:READ", "PRD_PRICE_CHANGE:APPROVE"], []);

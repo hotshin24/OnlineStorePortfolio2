@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { TEXT } from "../../../config/meetingText";
@@ -8,6 +9,7 @@ import { fetchPriceRequest } from "../../../lib/prices";
 import { can, useMe } from "../../../lib/session";
 import type { Scenario, Simulation } from "../../../lib/simulator";
 import form from "../../../components/ui/Form.module.css";
+import page from "../../../components/ui/Page.module.css";
 import styles from "./Compare.module.css";
 
 // 대안 비교 (HACDS-1 A). 값은 모두 서버의 할인 계산(AI를 부르지 않는 조회)에서 온다. 어느 하나를 권하거나 판정하지 않고, 결정은 가격 결재 화면에서 사람이 한다.
@@ -20,19 +22,25 @@ export function useTotalStock(no: string | undefined): number | null {
 }
 const STATUS: Record<string, string> = { PENDING: "결재 대기", APPROVED: "승인", REJECTED: "반려", EXPIRED: "결재 기한 경과" };
 
+/** 상품과 요청이 정해진 회차의 끝에 늘 있다. 사람이 누를 때 펼치고 그때 조회한다 (질문의 글로 가르지 않는다) */
 export function Compare({ m, unit }: { m: Metrics; unit: string }) {
+  const [open, setOpen] = useState(false);
   const { data: me } = useMe(), rate = m.discount && /^\d{1,2}$/.test(m.discount) && Number(m.discount) <= 90 ? Number(m.discount) : null, allowed = can(me, "SYS_STAT_PRODUCT");
   // 한도를 먼저 알아야 가운데 안을 정할 수 있어 두 번 묻는다. 카드에는 한 번에 받은 값만 쓴다
-  const first = useQuery({ queryKey: ["compare", m.styleNo, rate], queryFn: () => simulate(m.styleNo, [rate!, 0]), enabled: allowed && rate !== null, retry: false });
+  const first = useQuery({ queryKey: ["compare", m.styleNo, rate], queryFn: () => simulate(m.styleNo, [rate!, 0]), enabled: open && allowed && rate !== null, retry: false });
   const limit = first.data?.actual.discountLimitRt ?? null, mid = rate !== null && limit !== null && Number.isInteger(limit) && limit > 0 && limit < rate ? limit : null;
-  const second = useQuery({ queryKey: ["compare", m.styleNo, rate, mid], queryFn: () => simulate(m.styleNo, [rate!, mid!, 0]), enabled: mid !== null, retry: false });
-  if (!m.discount || !allowed) return null;
+  const second = useQuery({ queryKey: ["compare", m.styleNo, rate, mid], queryFn: () => simulate(m.styleNo, [rate!, mid!, 0]), enabled: open && mid !== null, retry: false });
+  if (!m.discount) return null;
   const v = mid !== null ? second.data : first.data, error = first.error ?? second.error;
   return (
     <section className={styles.box} aria-labelledby="compare-h">
-      <h2 id="compare-h">{TEXT.compare} <span>할인율은 정가 대비</span></h2>
-      {rate === null ? <p>할인율이 정수가 아니어서 비교할 수 없습니다.</p> : error ? <p>{TEXT.notFound}</p> : !v ? <p>계산하는 중입니다.</p> : <Cards v={v} m={m} rate={rate} limit={limit} unit={unit} />}
-      <p className={styles.note}>{TEXT.compareNote}</p>
+      <div className={styles.head}>
+        <h2 id="compare-h">{TEXT.compare} <span>할인율은 정가 대비</span></h2>
+        {allowed && <button type="button" className={page.search} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? TEXT.compareClose : TEXT.compareOpen}</button>}
+      </div>
+      <p className={styles.note}>{allowed ? TEXT.compareOnly : "대안의 금액은 상품 통계를 볼 수 있는 관리자에게만 보입니다."}</p>
+      {!open ? null : rate === null ? <p>할인율이 정수가 아니어서 비교할 수 없습니다.</p> : error ? <p>{TEXT.notFound}</p> : !v ? <p>계산하는 중입니다.</p> : <Cards v={v} m={m} rate={rate} limit={limit} unit={unit} />}
+      {open && <p className={styles.note}>{TEXT.compareNote}</p>}
       <Decide m={m} />
     </section>
   );
@@ -54,7 +62,7 @@ function Card({ s, m, rate, limit, unit }: { s: Scenario; m: Metrics; rate: numb
   const total = seen ? { qty: all.reduce((a, x) => a + x.qty!, 0), amt: all.reduce((a, x) => a + x.amt!, 0) } : null, main = one ?? total;
   return (
     <li className={over ? styles.over : ""}>
-      <h3>{s.discountRt === 0 ? TEXT.noDiscount : s.discountRt === rate ? TEXT.asRequested : TEXT.inLimit}</h3>
+      <h3>{s.discountRt === 0 ? TEXT.noDiscount : `${s.discountRt === rate ? TEXT.asRequested : TEXT.inLimit} ${s.discountRt}%`}</h3>
       <p className={styles.rate}>{s.discountRt}<small>%</small></p>
       <dl>
         <dt>{TEXT.price}</dt><dd>{num(price)}원</dd>
