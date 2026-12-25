@@ -68,7 +68,7 @@ export function AdminShell() {
     </li>
   );
 
-  // AI 세 그룹은 "운영" 다음에 (AI메뉴-4 A, config/aiMenu.ts)
+  // AI 세 그룹은 맨 아래에 (AI메뉴-4 A, config/aiMenu.ts)
   const reviewMode = review.data?.screens.SUMMARY;
   const aiGroups = aiMenuGroups(me, agents, !!reviewMode && reviewMode !== "OFF");
 

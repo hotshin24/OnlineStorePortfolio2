@@ -10,7 +10,7 @@ const open = async (page: Page, path = "/ai/agents") => {
   const b = page.getByRole("button", { name: "메뉴", exact: true });
   if (await b.isVisible()) await b.click();
 };
-const group = (page: Page, name: string) => nav(page).locator("section").filter({ has: page.getByRole("button", { name, exact: true }) }).getByRole("link");
+const group = (page: Page, name: string) => nav(page).locator("section").filter({ has: page.getByRole("button", { name: new RegExp(`^${name}`) }) }).getByRole("link");
 const AGENTS = [["OPERATIONS_ASSISTANT", "운영 도우미"], ["PRICE_REVIEW", "가격 결재 도우미"], ["OPERATIONS_MEETING", "운영 회의실"], ["DESIGN_DOC", "설계 문서 도우미"]].map(([agentCd, agentNm]) => ({ agentCd, agentNm }));
 
 test("최고 관리자: 세 그룹에 나뉘고, 운영 그룹에는 AI 화면이 없으며, 지금 쪽만 켜진다. 접근성 위반 0, 넘침 0", async ({ page }) => {

@@ -60,6 +60,8 @@ test("서버 목록을 읽지 못하면 알리고 AI 단추를 모두 뺀다", a
 });
 
 test("카드마다 맞는 화면이 열리고, 닫으면 누른 단추로 초점이 돌아온다", async ({ page }) => {
+  // 시험용 Chromium은 음성 언어 묶음을 물으면 스스로 꺼진다. 음성은 voice-ui 시험이 따로 본다
+  await page.addInitScript(() => { for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(window, k, { configurable: true, value: undefined }); });
   await memberSession(page);
   await page.goto(`${CUSTOMER}/ai-studio`);
   const d = page.getByRole("dialog", { name: "AI Studio" });
