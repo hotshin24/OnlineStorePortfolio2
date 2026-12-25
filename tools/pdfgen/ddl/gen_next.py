@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 sys.path.insert(0, HERE)
 import gen as G, model as M
 
-RANGE = {'2': (50, 89), '3': (90, 129), '4': (130, 169), '2 ': (200, 229)}   # V200~V219는 15번, V220~V229는 8번의 2차 뒤 묶음
+RANGE = {'2': (50, 89), '3': (90, 129), '4': (130, 169), '2 ': (200, 249)}   # V200~V219는 15번, V220~V229는 8번의 2차 뒤 묶음
 # 1차 때부터 있던 표시 (제약이 아니라 설명)
 KNOWN = {('SYS_STATUS_HIST', 'TARGET_TABLE_NM'), ('SYS_DATA_CHANGE_LOG', 'CHANGED_COLUMN_JSON'), ('SYS_ADMIN_ACTION_LOG', 'ACTION_TYPE_CD')}
 FK_RE = re.compile(r'ALTER TABLE (\w+) ADD CONSTRAINT (\w+) FOREIGN KEY \(([^)]*)\) REFERENCES (\w+) \(([^)]*)\)')
