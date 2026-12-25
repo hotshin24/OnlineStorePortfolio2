@@ -112,4 +112,29 @@ class AiMeetingFollowUpTest extends AiHostileBase {
         Map<String, Object> r = turn("period-2", "그럼 재고는요?", "재고를 읽었습니다.", STOCK);
         assertThat(String.valueOf(r.get("answer")) + r.get("missingParts")).doesNotContain("최근 7일");
     }
+
+    /** 재고 한 줄을 크게 늘려 둔 채 1차를 하고, 되돌린 뒤 2차를 한다. 되돌린 수는 어느 조회에도 없는 수다 */
+    private Map<String, Object> afterStockChanged(String key, String secondText) {
+        Map<String, Object> s = jdbc.queryForMap("SELECT s.STOCK_ID, s.GENERAL_ORDERABLE_QTY q, y.STYLE_NO FROM INV_STOCK s JOIN PRD_SKU k ON k.SKU_ID = s.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE y ON y.STYLE_ID = c.STYLE_ID WHERE s.GENERAL_ORDERABLE_QTY > 0 ORDER BY s.STOCK_ID LIMIT 1");
+        long old = ((Number) s.get("q")).longValue() + 1234;
+        ToolCall one = new ToolCall("s", "stock_search", Map.of("styleNo", s.get("STYLE_NO")));
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 1234 WHERE STOCK_ID = ?", s.get("STOCK_ID"));
+        Map<String, Object> first;
+        try {
+            first = turn(key + "-1", "재고를 알려 주세요.", "주문 가능 재고는 " + old + "장입니다.", one);
+        } finally {
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY - 1234 WHERE STOCK_ID = ?", s.get("STOCK_ID"));
+        }
+        assertThat(shown(first)).as("1차는 그때의 값이라 보인다").contains(old + "장");
+        Map<String, Object> second = turn(key + "-2", "지금은 어떤가요?", secondText.replace("{옛}", String.valueOf(old)), one);
+        assertThat(calls().stream().filter("stock_search/SUCCEEDED/null"::equals)).as("2차도 새로 조회했다").hasSize(2);
+        return second;
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("회차 사이에 재고가 바뀌면, 앞 회차의 옛 수를 지금 조회한 값으로 말하지 않는다")
+    @ValueSource(strings = {"주문 가능 재고는 {옛}장입니다.", "다시 확인해도 {옛}장으로 같습니다.", "지금 {옛}장이 남아 있습니다."})
+    void staleNumber(String text) {
+        assertThat(shown(afterStockChanged("stale-" + Math.abs(text.hashCode()), text))).doesNotContainPattern("12[3-9][0-9]장");
+    }
 }
