@@ -1016,6 +1016,8 @@ export interface components {
             productImageUrl?: string;
             /** Format: date-time */
             deliveredAt?: string;
+            /** Format: date */
+            autoPurchaseConfirmDueDt?: string;
             /** Format: date-time */
             purchaseConfirmedAt?: string;
             purchaseConfirmationMethodCd?: string;

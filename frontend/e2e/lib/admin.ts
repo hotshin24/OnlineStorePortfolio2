@@ -40,7 +40,7 @@ export class Admin {
     return (r.status() === 204 ? undefined : await r.json()) as T;
   }
 
-  private reason = { "X-Access-Reason": "ORDER_DELIVERY" };
+  readonly reason = { "X-Access-Reason": "ORDER_DELIVERY" };
 
   /** 주문의 출고 요청 ID (출고 목록을 주문번호로) */
   async requestIdOf(orderNo: string): Promise<number> {
@@ -88,7 +88,7 @@ export class Admin {
    * 작업 지시 → 출고 생성 → 송장·포장 확인 → 출발 확정.
    * perUnit이면 상품 1개마다 박스 하나 (여러 박스 출고: 부분 배송·박스 하나만 무효 시험용)
    */
-  async ship(orderNo: string, opt: { perUnit?: boolean } = {}): Promise<void> {
+  async ship(orderNo: string, opt: { perUnit?: boolean; firstOnly?: boolean } = {}): Promise<void> {
     await this.issueContract(orderNo);
     const req = await this.requestIdOf(orderNo);
     const rel = await this.call<{ done: boolean; blockedReasonCd: string }>("POST", `/api/admin/shipment-requests/${req}/release`);
@@ -96,7 +96,7 @@ export class Admin {
     const s = await this.call<{ shipmentId: number }>("POST", "/api/admin/shipments", { shipmentRequestIds: [req] });
     const d = await this.call<{ items: { SHIPMENT_REQUEST_ITEM_ID: number; REQUEST_QTY: number; BUNDLE_DELIVERY_YN: string; ROW_VER: number }[] }>(
       "GET", `/api/admin/shipments/${req}`, undefined, this.reason);
-    for (const it of d.items) {
+    for (const it of opt.firstOnly ? d.items.slice(0, 1) : d.items) {   // firstOnly: 첫 상품만 출고 (나눠 배송)
       const boxes = opt.perUnit ? Array<number>(it.REQUEST_QTY).fill(1) : [it.REQUEST_QTY];
       for (const [n, qty] of boxes.entries()) {
         const w = await this.call<{ waybillId: number }>("POST", `/api/admin/shipments/${s.shipmentId}/waybills`, {
