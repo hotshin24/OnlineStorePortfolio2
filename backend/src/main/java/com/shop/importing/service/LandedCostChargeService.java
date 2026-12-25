@@ -90,7 +90,7 @@ public class LandedCostChargeService {
         }
         Long same = mapper.findDuplicateCharge(c);
         if (same != null) throw new BusinessException(ErrorCode.LANDED_COST_CHARGE_DUPLICATE, "이미 넣은 청구입니다. 청구서 한 장을 둘로 나눠 적는 것이면 줄 번호를 2로 해 주세요.", Map.of("landedCostChargeId", same));
-        c.lateChargeYn = mapper.existsConfirmedCost(c.cargoShipmentId, c.purchaseOrderId) ? "Y" : "N";
+        c.lateChargeYn = mapper.lockReceiptCosts(c.cargoShipmentId, c.purchaseOrderId).contains("Y") ? "Y" : "N";
         mapper.insertLandedCostCharge(c);
         for (CargoOutcomeHandler h : outcomes) h.chargesChanged(c.cargoShipmentId, c.purchaseOrderId, now);
         return c.landedCostChargeId;
