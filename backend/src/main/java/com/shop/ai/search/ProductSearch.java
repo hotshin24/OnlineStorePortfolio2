@@ -88,9 +88,11 @@ public class ProductSearch {
         return ranked(hits, s.wish(), order.get());
     }
 
+    static List<HitOrder.Doc> docs(List<Hit> hits) { return hits.stream().map(h -> new HitOrder.Doc(h.styleNo, h.styleNm, h.materials, h.summary)).toList(); }
+
     static List<Hit> ranked(List<Hit> hits, String wish, HitOrder order) {
         try {
-            double[] score = order.scores(wish, hits.stream().map(h -> new HitOrder.Doc(h.styleNo, h.styleNm, h.materials, h.summary)).toList());
+            double[] score = order.scores(wish, docs(hits));
             return java.util.stream.IntStream.range(0, hits.size()).boxed().sorted(Comparator.comparingDouble((Integer i) -> score[i]).reversed()).map(hits::get).toList();
         } catch (RuntimeException e) {
             log.warn("검색 차례를 바꾸지 못함: {}", e.getClass().getSimpleName());   // 고객의 말은 적지 않는다

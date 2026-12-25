@@ -11,6 +11,7 @@ on:
       ref: { description: "브랜치나 커밋", required: true, type: string }
       tests: { description: "시험 클래스 이름(공백으로 나눔), all, none", required: true, default: "all", type: string }
       verify: { description: "DDL 적재 검증", required: true, default: "none", type: choice, options: ["none", "main", "next"] }
+      models: { description: "받을 무료 모델 이름(공백으로 나눔, ai/local-models.tsv). 비우면 받지 않음", required: false, type: string }
 
 permissions:
   contents: read
@@ -52,6 +53,15 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "25" }
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        if: inputs.models != ''
+        with: { path: ~/ai-models, key: "ai-models-${{ inputs.models }}-${{ hashFiles('backend/src/main/resources/ai/local-models.tsv') }}" }
+      - name: 무료 모델 받기 (지문 확인)
+        if: inputs.models != ''
+        env: { MODELS: "${{ inputs.models }}" }
+        run: |
+          python3 tools/ai_models/fetch.py ~/ai-models $MODELS
+          echo "SHOP_AI_MODELS_DIR=$HOME/ai-models" >> "$GITHUB_ENV"
       - name: DB 시험
         env:
           TESTS: "${{ inputs.tests }}"

@@ -28,6 +28,9 @@ dependencies {
     implementation("org.mybatis.spring.boot:mybatis-spring-boot-starter:4.1.0")
     // 통계 엑셀 내려받기 (구현 IM-223 A, 스트리밍 SXSSF)
     implementation("com.anthropic:anthropic-java:3.24.0")   // AI 모델 호출 (기본은 꺼짐)
+    // 상품 찾기의 의미 점수 (STB-131, 검색임베딩-1 A): 무료 모델을 서버 안에서 셈한다. 모델 파일은 저장소에 없고 기본은 꺼짐
+    implementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
+    implementation("ai.djl.huggingface:tokenizers:0.41.0")
     implementation("org.apache.poi:poi-ooxml:5.4.1")
     runtimeOnly("com.mysql:mysql-connector-j")
     // API 문서 (구현 IM-342 A): OpenAPI 명세 → 화면 앱의 openapi-typescript 타입. 로컬에서만 켬 (shop.openapi.enabled)

@@ -60,6 +60,7 @@ class SearchEvalTest {
         Map<String, HitOrder> methods = new LinkedHashMap<>();
         methods.put("newest", (w, d) -> new double[d.size()]);
         methods.put("words", new WordOrder());
+        meaning(methods, ProductSearch.docs(search.search(SearchState.EMPTY, false, false, Integer.MAX_VALUE).hits()));
         Map<String, Map<String, List<String>>> out = new LinkedHashMap<>();
         Map<String, double[]> took = new LinkedHashMap<>();
         methods.keySet().forEach(m -> { out.put(m, new LinkedHashMap<>()); took.put(m, new double[0]); });
@@ -89,8 +90,51 @@ class SearchEvalTest {
         }
         Path dir = Files.createDirectories(Path.of("build/test-results/test"));
         for (Map.Entry<String, Map<String, List<String>>> e : out.entrySet()) Files.writeString(dir.resolve("search_eval_" + e.getKey() + ".json"), json.writeValueAsString(e.getValue()));
+        open.forEach(MeaningOrder::close);
         System.out.println("EVAL_MS 조건 거르기와 DB 읽기 " + spread(read));
         took.forEach((m, t) -> System.out.println("EVAL_MS 차례 " + m + " " + spread(t)));
+    }
+
+    private final List<MeaningOrder> open = new java.util.ArrayList<>();
+
+    /** SHOP_AI_MODELS_DIR에 받아 둔 모델마다 의미 점수만 쓰는 방법과 낱말 점수를 합친 방법을 더하고, 여는 시간·벡터 만드는 시간·메모리·CPU·파일 크기를 찍는다. 폴더가 없으면 아무것도 더하지 않는다 */
+    private void meaning(Map<String, HitOrder> methods, List<HitOrder.Doc> docs) throws Exception {
+        String dir = System.getenv("SHOP_AI_MODELS_DIR");
+        if (dir == null || dir.isBlank()) return;
+        try (var list = Files.list(Path.of(dir))) {
+            for (Path p : list.filter(Files::isDirectory).sorted().toList()) {
+                String name = p.getFileName().toString();
+                long rss = rssKb(), t = System.nanoTime();
+                TextEmbedder e = TextEmbedder.open(Path.of(dir), name, 2);
+                double openMs = (System.nanoTime() - t) / 1e6;
+                double[] doc = {}, query = {};
+                for (HitOrder.Doc d : docs) { t = System.nanoTime(); e.passage(d.text()); doc = add(doc, t); }
+                long cpu = cpuNanos(), wall = System.nanoTime();
+                for (int i = 0; i < 200; i++) { t = System.nanoTime(); e.query("비 오는 날 입을 가벼운 겉옷 " + i); query = add(query, t); }
+                double cores = (double) (cpuNanos() - cpu) / (System.nanoTime() - wall);
+                Path file = Files.createTempFile("vec", ".bin");
+                Files.delete(file);
+                MeaningOrder m = new MeaningOrder(() -> e, new FileVectorStore(file), 0);
+                assertThat(m.prepare(docs)).isEqualTo(docs.size());
+                assertThat(m.prepare(docs)).as("글이 그대로면 다시 만들지 않는다").isZero();
+                System.out.printf("EVAL_MODEL %s 열기 %.0fms 메모리 +%dMB 상품 %d개 벡터 파일 %dKB CPU 코어 %.2f개%n", name, openMs, (rssKb() - rss) / 1024, docs.size(), Files.size(file) / 1024, cores);
+                System.out.println("EVAL_MS 상품 글 하나 " + name + " " + spread(doc));
+                System.out.println("EVAL_MS 고객 글 하나 " + name + " " + spread(query));
+                open.add(m);
+                methods.put("meaning_" + name, m);
+                methods.put("hybrid_" + name, new RankFusion(List.of(new WordOrder(), m)));
+            }
+        }
+    }
+
+    /** 서버 프로세스가 실제로 쓰는 메모리 (리눅스). 자바 힙 바깥의 모델도 들어 있다 */
+    private static long rssKb() throws java.io.IOException {
+        Path p = Path.of("/proc/self/status");
+        return Files.exists(p) ? Files.readAllLines(p).stream().filter(l -> l.startsWith("VmRSS:")).mapToLong(l -> Long.parseLong(l.replaceAll("\\D", ""))).sum() : 0;
+    }
+
+    private static long cpuNanos() {
+        return java.lang.management.ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean b ? b.getProcessCpuTime() : 0;
     }
 
     /** 데모 상품을 넣는다. 테스트 데이터가 없는 빈 DB여야 한다 */
@@ -123,6 +167,6 @@ class SearchEvalTest {
     private static String spread(double[] ms) {
         double[] s = ms.clone();
         Arrays.sort(s);
-        return String.format("p50 %.2fms p95 %.2fms (%d번)", s[s.length / 2], s[(int) (s.length * 0.95)], s.length);
+        return String.format("평균 %.2fms p50 %.2fms p95 %.2fms p99 %.2fms (%d번)", Arrays.stream(s).average().orElse(0), s[s.length / 2], s[(int) (s.length * 0.95)], s[(int) (s.length * 0.99)], s.length);
     }
 }

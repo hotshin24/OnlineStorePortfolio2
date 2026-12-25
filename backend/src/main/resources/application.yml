@@ -115,6 +115,10 @@ shop:
     photo-external-enabled: ${SHOP_AI_PHOTO_EXTERNAL_ENABLED:false}
     search:
       mode: ${SHOP_AI_SEARCH_MODE:CONDITION}    # 상품 찾기의 차례. HYBRID만 새 방법(STB-131)이고 비었거나 다른 값이면 지금 방법
+      embed-model: ${SHOP_AI_SEARCH_EMBED_MODEL:}    # 의미 점수의 모델 이름 (ai/local-models.tsv). HYBRID이고 이것과 폴더가 있을 때만 모델을 연다
+      models-dir: ${SHOP_AI_MODELS_DIR:}
+      vector-file: ${SHOP_AI_SEARCH_VECTOR_FILE:}    # 다시 만들 수 있는 캐시. 비우면 메모리에만
+      least: ${SHOP_AI_SEARCH_LEAST:0}    # 이보다 먼 상품은 의미의 근거가 없다고 본다 [조율용 질문으로 정함]
   # 개인정보 암호화 키 (공통 결정 5번, IM-23 A). 로컬은 .env, 운영은 KMS 구현으로 바꾼다. 키는 Base64 32바이트: openssl rand -base64 32
   crypto:
     encryption-keys:
