@@ -33,7 +33,7 @@ public class CargoQueryService {
     public Map<String, Object> shipment(long id) {
         Map<String, Object> row = mapper.findShipment(id);
         if (row == null) throw new BusinessException(ErrorCode.CARGO_SHIPMENT_NOT_FOUND, "선적이 없습니다.");
-        Map<String, Object> d = CamelRows.of(row);
+        Map<String, Object> d = CamelRows.one(row);
         d.put("items", CamelRows.all(mapper.findShipmentItems(id)));
         d.put("charges", CamelRows.all(mapper.findCharges(id, null)));
         return d;
