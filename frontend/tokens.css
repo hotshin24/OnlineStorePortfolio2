@@ -74,6 +74,14 @@
   --c-ink-2: #b34a12;
   --c-ink-3: #007a62;
   --c-ink-4: #8a5e00;
+  /* 둥근 카드와 옅은 그림자 (운영 회의실의 관제실 화면) */
+  --radius-card: 14px;
+  --radius-small: 8px;
+  --shadow-card: 0 10px 30px rgb(15 28 63 / 9%);
+  --c-listen: #f2a600; /* 듣는 중 */
+  --c-listen-bg: #fff6df;
+  --c-talk: #257de0; /* 음성 응답 중 */
+  --c-talk-bg: #e6f0fd;
   --c-series-other: #a7adb5; /* 원 그래프 "기타" (계열 아님) */
 
   /* 간격: 시안 css/module.css의 --sp 단계 (5px 단위) + 시안 쪽 CSS에 숫자로 있던 80·95·100·145px.
