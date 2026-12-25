@@ -11,7 +11,7 @@ import java.util.TreeMap;
 
 /**
  * 한 달의 원천 금액을 두 계정에 나눠 적고 계정마다 순액으로 모은다. DB를 부르지 않는다.
- * 짝이 정해지지 않은 금액은 어느 계정에도 넣지 않고 problems로 알린다. 그런 달은 마감할 수 없다.
+ * 짝이 정해지지 않은 금액은 어느 계정에도 넣지 않고 problems로 알린다. 그런 달은 가마감할 수 없다.
  */
 public record JournalBook(List<Line> lines, List<String> problems) {
 

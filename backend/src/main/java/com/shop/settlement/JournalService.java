@@ -1,7 +1,10 @@
 package com.shop.settlement;
 
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
 import com.shop.settlement.JournalBook.Amount;
 import com.shop.settlement.JournalMapper.Row;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,14 +28,18 @@ public class JournalService {
     private final JournalMapper mapper;
     private final Clock clock;
 
-    public JournalService(JournalMapper mapper, Clock clock) {
+    private final boolean temporaryAllowed;
+
+    /** @param temporaryAllowed 회계 검토 전 정책으로 전기 자료를 만들어도 되는 곳인가. 시험 환경에서만 켠다 (WC-473 A) */
+    public JournalService(JournalMapper mapper, Clock clock, @Value("${shop.settlement.temporary-policy-enabled:false}") boolean temporaryAllowed) {
+        this.temporaryAllowed = temporaryAllowed;
         this.mapper = mapper;
         this.clock = clock;
     }
 
     /** 원천에서 다시 센다. 저장하지 않는다 */
     @Transactional(readOnly = true)
-    public JournalBook compute(YearMonth month, int policyVersion) {
+    public JournalBook compute(YearMonth month, String policyVersion) {
         String ym = ItemCostService.ym(month);
         LocalDate first = month.atDay(1), next = first.plusMonths(1);
         List<Amount> all = new ArrayList<>(mapper.findRevenue(ym));
@@ -48,10 +55,12 @@ public class JournalService {
         return JournalBook.of(JournalPolicy.load(policyVersion), all);
     }
 
-    /** 부르는 쪽이 그 달을 잠근 뒤에. 짝이 없는 금액이 있어도 만든다. 그런 달은 마감이 막힌다 */
+    /** 부르는 쪽이 그 달을 잠근 뒤에. 짝이 정해지지 않은 금액이 하나라도 있으면 만들지 않고 멈춘다 */
     @Transactional(propagation = Propagation.MANDATORY)
     public JournalBook build(YearMonth month, long closingId) {
+        if (!temporaryAllowed && !JournalPolicy.reviewed(JournalPolicy.CURRENT)) throw new BusinessException(ErrorCode.SETTLEMENT_STATE, "계정 기준이 회계 검토 전이라 이 서버에서는 전기 자료를 만들 수 없습니다.");
         JournalBook b = compute(month, JournalPolicy.CURRENT);
+        if (!b.problems().isEmpty()) throw new BusinessException(ErrorCode.SETTLEMENT_STATE, "계정이 정해지지 않은 금액이 있습니다: " + String.join(", ", b.problems()));
         if (b.difference() != 0) throw new IllegalStateException("차변과 대변이 다름: " + b.difference());
         mapper.deleteMonth(closingId);
         Map<String, String> numbers = new HashMap<>();

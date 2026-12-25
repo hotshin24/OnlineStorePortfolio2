@@ -71,7 +71,7 @@ public final class SettlementViews {
     }
 
     /** @param actions 권한이 있는 일마다 null(지금 할 수 있음) 또는 막힌 까닭. 권한이 없으면 열쇠가 없다 */
-    public record ClosingDetail(String dataSourceCd, String fakeVendorYn, String closingYm, String settlementClosingStatusCd, LocalDateTime preClosedAt, String preClosedByAdminNm,
+    public record ClosingDetail(String dataSourceCd, String fakeVendorYn, String accountingPolicyVer, String accountingReviewedYn, String closingYm, String settlementClosingStatusCd, LocalDateTime preClosedAt, String preClosedByAdminNm,
                                 LocalDateTime closedAt, String closedByAdminNm, LocalDateTime handedOverAt, String handedOverByAdminNm, LocalDateTime finalizedAt, String finalizedByAdminNm,
                                 int openDifferenceCnt, int blockCnt, int closeCancelCnt, long rowVer, String closingNoteCn, String closeCancelReasonCn, LocalDateTime calculatedAt,
                                 long openDifferenceAmt, int unknownCostItemCnt, int provisionalReceiptCnt, int estimatedCostItemCnt, int pendingAdjustmentCnt, int pendingOpeningBalanceCnt,

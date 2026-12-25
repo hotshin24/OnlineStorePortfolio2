@@ -4,6 +4,7 @@ import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.admin.web.AdminWorkLog;
+import com.shop.settlement.JournalPolicy;
 import com.shop.settlement.SettlementClosingService;
 import com.shop.settlement.SettlementQueryService;
 import com.shop.settlement.SettlementViews.*;
@@ -84,7 +85,7 @@ public class AdminSettlementController {
     }
 
     private ClosingDetail closed(AdminPrincipal p, HttpServletRequest req, YearMonth ym, long id, String work) {
-        workLog.done(p, req, "SCM_SETTLEMENT_CLOSING", "SCM_SETTLEMENT_MONTHLY_CLOSING", id, work, Map.of("정산 달", ym.toString()));
+        workLog.done(p, req, "SCM_SETTLEMENT_CLOSING", "SCM_SETTLEMENT_MONTHLY_CLOSING", id, work, Map.of("정산 달", ym.toString(), "회계 기준", JournalPolicy.CURRENT));
         return closing(p, ym.toString());
     }
 

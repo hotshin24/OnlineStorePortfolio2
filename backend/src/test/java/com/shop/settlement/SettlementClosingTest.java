@@ -55,7 +55,6 @@ class SettlementClosingTest {
         clear();
         inventoryClosed = true;
         for (String ym : List.of("202609", "202610")) jdbc.update("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'TEST')", ym);
-        for (YearMonth m : List.of(SEP, OCT)) for (String side : List.of("DEBIT", "CREDIT")) journal(m, side, "1000");
     }
 
     @AfterEach
@@ -108,7 +107,9 @@ class SettlementClosingTest {
         assertThat(status(SEP)).isEqualTo("PRE_CLOSED");
         close(SEP);
         refused(() -> as(APPROVER, () -> service.finalizeMonth(SEP, APPROVER, ver(SEP))), "회계에 넘긴 달만");
-        as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP)));
+        refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP))), "회계 검토 전");
+        // 검토가 끝난 정책은 아직 없다. 넘긴 뒤의 규칙만 보려고 넘긴 것으로 적는다
+        jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET HANDED_OVER_AT = NOW(6), HANDED_OVER_BY_ADMIN_USER_ID = ? WHERE CLOSING_YM = '202609'", APPROVER);
         refused(() -> as(APPROVER, () -> service.cancelClose(SEP, APPROVER, "늦음", ver(SEP))), "회계에 넘긴 달은");
         refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP))), "이미");
         as(APPROVER, () -> service.finalizeMonth(SEP, APPROVER, ver(SEP)));
@@ -135,9 +136,10 @@ class SettlementClosingTest {
     }
 
     @Test
-    @DisplayName("막는 것: 재고 월 마감 전, 차변과 대변이 다름. 남은 차이는 까닭을 적어야 하고 건수가 남음. 회계 계정 번호가 미정이면 넘기지 못함")
+    @DisplayName("막는 것: 재고 월 마감 전, 차변과 대변이 다름. 남은 차이는 까닭을 적어야 하고 건수가 남음. 까닭 없이는 그대로 가마감")
     void blocks() throws Exception {
         preClose(SEP);
+        for (String side : List.of("DEBIT", "CREDIT")) journal(SEP, side, "1000");
         inventoryClosed = false;
         refused(() -> close(SEP), "재고 월 마감을 먼저");
         inventoryClosed = true;
@@ -149,7 +151,6 @@ class SettlementClosingTest {
         assertThat(status(SEP)).isEqualTo("PRE_CLOSED");
         as(APPROVER, () -> service.close(SEP, APPROVER, "5원은 다음 달에 확인", ver(SEP)));
         assertThat(jdbc.queryForObject("SELECT CONCAT(OPEN_DIFFERENCE_CNT, CLOSING_NOTE_CN) FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202609'", String.class)).isEqualTo("15원은 다음 달에 확인");
-        refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP))), "계정 번호가 정해지지 않은 줄이 1개");
     }
 
     @Test

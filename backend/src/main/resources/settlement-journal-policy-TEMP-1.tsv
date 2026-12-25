@@ -1,7 +1,7 @@
-# 임시 회계 정책 1판 (2026-12-25). 회계 검토 전이다. 시험에만 쓰고 회계 시스템으로 넘기지 않는다 (WC-473 A)
-# 고치지 않는다. 기준이 바뀌면 다음 번호의 파일을 더하고 옛 파일은 남긴다. 어느 달을 어느 판으로 만들었는지 다시 만들 수 있어야 한다
+# 임시 회계 정책 TEMP-1 (2026-12-25). 회계 검토 전이다. 시험에만 쓰고 회계 시스템으로 넘기지 않는다 (WC-473 A)
+# 고치지 않는다. 기준이 바뀌면 새 이름의 파일을 더하고 옛 파일은 남긴다. 어느 달을 어느 판으로 만들었는지 다시 만들 수 있어야 한다
+# 이름이 V와 숫자(V1)인 파일만 회계 검토를 마친 것으로 본다
 # 원천	종류	차변	대변	근거.  0보다 큰 금액의 자리이고, 0보다 작으면 차변과 대변이 바뀐다.  ROW 그 줄에 적힌 계정, ROW_COUNTER 그 줄에 적힌 상대 계정
-STATUS	DRAFT
 REVENUE	PRODUCT_SUPPLY	ADVANCE_RECEIVED	PRODUCT_SALES	WC-458 A, S-9
 REVENUE	PRODUCT_VAT	ADVANCE_RECEIVED	VAT_PAYABLE	WC-458 A, S-9
 REVENUE	DELIVERY_SUPPLY	ADVANCE_RECEIVED	DELIVERY_FEE_SALES	WC-458 A, S-9. 반품과 교환 배송비는 WC-473 A

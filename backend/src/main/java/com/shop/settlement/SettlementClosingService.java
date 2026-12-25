@@ -95,7 +95,7 @@ public class SettlementClosingService {
     public long handOver(YearMonth ym, long adminId, long rowVer) {
         Month m = find(mapper.lockMonths(), ym, "CLOSED", rowVer);
         if (m.handedOverAt != null) throw state("이미 회계에 넘긴 달입니다.");
-        if (JournalPolicy.load(JournalPolicy.CURRENT).draft()) throw state("계정 기준이 회계 검토 전이라 회계에 넘길 수 없습니다.");
+        if (!JournalPolicy.reviewed(JournalPolicy.CURRENT)) throw state("계정 기준이 회계 검토 전이라 회계에 넘길 수 없습니다.");
         int unmapped = mapper.countUnmappedAccounts(m.settlementClosingId);
         if (unmapped > 0) throw state("회계 시스템의 계정 번호가 정해지지 않은 줄이 " + unmapped + "개 있습니다.");
         RowVersions.requireUpdated(mapper.handOver(change(m, adminId, null)), TABLE, m.settlementClosingId);
