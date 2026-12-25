@@ -614,7 +614,7 @@ for (const cut of [1, 3, 4])
     await page.evaluate(() => { const w = window as unknown as { most: number }; w.most = 0; new MutationObserver(() => { for (const m of document.body.innerText.matchAll(/전체\s+([\d.]+)초/g)) w.most = Math.max(w.most, Number(m[1])); }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
     await page.getByRole("button", { name: "회의 시작" }).click();
     const now = page.getByRole("listitem", { name: "1차", exact: true });
-    await expect(now.getByText(cut === 4 ? "종합하지 못함" : `확인된 ${4 - cut}개로 종합`, { exact: true })).toBeVisible();
+    await expect(now.getByText(cut === 4 ? /종합하지 못함$/ : new RegExp(`확인된 ${4 - cut}개로 종합$`))).toBeVisible();
     await expect(now.getByText(cut === 4 ? "조사를 마친 AI 에이전트가 없습니다" : `AI 에이전트 4개 중 ${4 - cut}개가 조사했습니다`)).toBeVisible();
     await expect(now.getByText(/^조회 전에 중단됨/)).toHaveCount(cut);
     await expect(now).not.toContainText("종합 완료");
@@ -623,6 +623,20 @@ for (const cut of [1, 3, 4])
     if (cut === 4) await expect(page.getByRole("heading", { name: "종합 보고서" })).toHaveCount(0);
     await noOverflow(page);
   });
+
+test("회의실: 상품이 둘이고 갈린 판단이 없으면 상품마다 서버의 결론과 고르는 단추를 보인다 (HX-43)", async ({ page }) => {
+  await adminSession(page, [], ROOM);
+  const kids = [FOUR[0], FOUR[1]].map(([cd, nm]) => ({ ...part(cd, nm, "SUCCEEDED", done("", "조회했습니다.")), reading: { state: "COMPLETE", writing: "DONE", reasons: [] } }));
+  const products = [{ styleNo: "MW26FWSB103", conclusion: "주문 가능 재고는 38개입니다." }, { styleNo: "MW26FWJK103", conclusion: "주문 가능 재고는 254장입니다." }];
+  await fakeAi(page, "admin", [ok({ ...REPORT, meeting: { ...EMPTY, compared: true, products } }, { children: kids, missingParts: [] })]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  const box = page.getByRole("region", { name: "상품 2개를 확인했습니다" });
+  for (const x of products) await expect(box.getByRole("listitem").filter({ hasText: x.styleNo })).toContainText(x.conclusion);
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await noOverflow(page);
+});
 
 test("회의실: 끝난 에이전트의 값은 종합을 기다리지 않고 바로 지표가 된다. 옵션이 셋만 와도 전체 재고는 서버의 합계다", async ({ page }) => {
   await adminSession(page, [], ROOM);
