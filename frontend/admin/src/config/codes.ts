@@ -1056,5 +1056,11 @@ export const ACCIDENT_METHOD: CodeList = [["BANK_TRANSFER", "계좌 이체"], ["
 export const ACCIDENT_DECISION: CodeList = [["APPROVED_FULL", "전액 승인"], ["APPROVED_PARTIAL", "일부 승인"], ["REJECTED", "거절"]];
 export const ACCIDENT_CLOSE_REASON: CodeList = [
   ["CLAIM_WITHDRAWN", "청구 철회"], ["NO_LOSS", "손해 없음"], ["DUPLICATE_CASE", "중복 접수"], ["LIABILITY_EXPIRED", "책임 기간 지남"],
+  ["SETTLEMENT_CONFIRMED", "승인액을 모두 받음"], ["REJECTION_ACCEPTED", "거절을 받아들임"],
+];
+/** 상태 이력에 남는 배상 처리 (서버 CompensationService의 까닭 코드) */
+export const ACCIDENT_EVENT: CodeList = [
+  ["COMPENSATION_CLAIMED", "배상 청구"], ["COURIER_DECIDED", "택배사 결정"], ["DECISION_CORRECTED", "결정 고침"], ["OBJECTION_FILED", "이의 제기"], ["REDUCTION_APPROVED", "덜 받기로 승인"], ["DUPLICATE_CLAIM_APPROVED", "다시 청구 승인"],
+  ["COMPENSATION_REPAYMENT_APPROVED", "배상금 반환 승인"],
 ];
 export const ACCIDENT_DEADLINE: CodeList = [["NOTICE", "통지"], ["SUPPLEMENT", "서류 보완"], ["COMPENSATION", "배상"], ["LIABILITY", "책임 소멸"]];

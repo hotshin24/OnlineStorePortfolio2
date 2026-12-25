@@ -24,7 +24,7 @@ export type AccidentLine = {
 };
 /** 값이 null이면 지금 할 수 있고 글이면 막힌 까닭. 칸이 없으면 모르는 처리라 단추를 두지 않는다 */
 export type AccidentActions = Record<string, string | null>;
-export type AccidentDetail = { accident: Accident; box: AccidentBox; lines: AccidentLine[]; pastAccidents: Accident[]; history: Row[]; remainingLimitAmt: number; actions: AccidentActions; closeReasons: string[] };
+export type AccidentDetail = { accident: Accident; box: AccidentBox; lines: AccidentLine[]; pastAccidents: Accident[]; history: Row[]; remainingLimitAmt: number; actions: AccidentActions; closeReasons: string[]; pickupRequestIds?: number[] };
 export type AccidentBoxView = { box: AccidentBox; lines: AccidentLine[]; accidents: Accident[] };
 export type AccidentPage = { page: number; size: number; totalCnt: number; items: Row[] };
 export type Done = { accidentId: number; statusCd: string; rowVersion: number };
@@ -64,6 +64,11 @@ export const claimAccident = (kind: AccidentKind, id: number, b: { amount: numbe
 export const requestSupplement = (kind: AccidentKind, id: number, b: { at: string; dueDt: string | null; rowVersion: number }) => send(kind, `/${id}/supplement-request`, b);
 /** 일시 하나만 받는 처리 셋 */
 export const stampAccident = (kind: AccidentKind, id: number, step: "notification" | "proof" | "supplement", b: { at: string; rowVersion: number }) => send(kind, `/${id}/${step}`, b);
+export type DecisionInput = { decisionCd: string; approvedAmt: number; rejectionReason: string | null; at: string; rowVersion: number };
+export const decideAccident = (kind: AccidentKind, id: number, b: DecisionInput, correct: boolean) => send(kind, `/${id}/decision`, b, correct ? "PUT" : "POST");
+export const objectAccident = (kind: AccidentKind, id: number, b: { ground: string; at: string; rowVersion: number }) => send(kind, `/${id}/objection`, b);
+/** totalAmt는 이번에 받은 돈이 아니라 지금까지 받은 합계다 */
+export const receiveAccident = (kind: AccidentKind, id: number, b: { totalAmt: number; at: string; rowVersion: number }) => send(kind, `/${id}/received`, b, "PUT");
 export const closeAccident = (kind: AccidentKind, id: number, b: { reasonCd: string; reasonDesc: string; rowVersion: number }) => send(kind, `/${id}/close`, b);
 
 // 상품을 이으면 박스 줄의 행 버전도 바뀌어 출고·회수 상세를 함께 다시 읽는다
@@ -81,6 +86,23 @@ export const isLinked = (l: AccidentLine, accidentId: number) => l.lossAccidentI
 
 /** 원 단위 정수만. 쉼표는 빼고 읽는다 */
 export const wonOf = (s: string): number | null => (/^\d{1,12}$/.test(s.replace(/[,\s]/g, "")) ? Number(s.replace(/[,\s]/g, "")) : null);
+
+const UNKNOWN_REASON = "자세한 내용을 표시할 수 없음";
+/** 상태 이력의 상세 까닭. 배상 처리는 서버가 정한 모양의 JSON으로 남기므로 칸을 골라 글로 푼다. 모르는 모양은 원문을 보이지 않는다 */
+export function historyText(cn: unknown, wonText: (n: unknown) => string, dateTimeText: (s: unknown) => string, adminName: (id: unknown) => string): string {
+  const s = typeof cn === "string" ? cn.trim() : "";
+  if (!s.startsWith("{")) return s;
+  let j: Row;
+  try { j = JSON.parse(s) as Row; } catch { return UNKNOWN_REASON; }
+  switch (j.f) {
+    case "ACCIDENT_CLAIM/1": return j.before === null || j.before === undefined ? `청구액 ${wonText(j.amount)}` : `청구액 ${wonText(j.before)} → ${wonText(j.amount)}`;
+    case "ACCIDENT_DECISION/1": return `청구 ${wonText(j.claim)} 가운데 ${wonText(j.approved)} 승인, 결정 ${dateTimeText(j.at)}`;
+    case "ACCIDENT_OBJECTION/1": return `근거: ${String(j.ground ?? "")}`;
+    case "ACCIDENT_APPROVAL/1": return `${wonText(j.claimMax)} → ${wonText(j.accepted)}, 승인 ${adminName(j.approvedBy)} (요청 ${adminName(j.requestedBy)}): ${String(j.reason ?? "")}`;
+    case "ACCIDENT_REPAYMENT/1": return `${wonText(j.repay)} 반환, 승인 ${adminName(j.approvedBy)} (요청 ${adminName(j.requestedBy)}): ${String(j.reason ?? "")}`;
+    default: return UNKNOWN_REASON;
+  }
+}
 
 /** 서버가 센 남은 날을 글로 */
 export const daysLeftText = (n: unknown) => (typeof n !== "number" ? "" : n < 0 ? `${-n}일 지남` : n === 0 ? "오늘까지" : `${n}일 남음`);

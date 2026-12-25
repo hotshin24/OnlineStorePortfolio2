@@ -83,7 +83,7 @@ test("목록: 읽지 못하면 없다고 하지 않고 오류로 알린다", asy
   await expect(page.getByText("조건에 맞는 사고가 없습니다.")).toHaveCount(0);
 });
 
-test("상세: 막힌 단추에는 서버가 준 까닭이 붙고, 결정과 받은 금액은 넣는 단추가 없다", async ({ page }) => {
+test("상세: 막힌 단추에는 서버가 준 까닭이 붙고, 결정을 받기 전에는 고치기·이의·받은 금액 단추가 없다", async ({ page }) => {
   await setup(page);
   await open(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("훼손");
@@ -93,7 +93,7 @@ test("상세: 막힌 단추에는 서버가 준 까닭이 붙고, 결정과 받�
   await expect(btn(page, "보완 제출")).toHaveAccessibleDescription(/답할 보완 요청이 없습니다/);
   await expect(btn(page, "배상 청구")).toBeEnabled();
   await expect(page.getByText("아직 택배사의 결정이 없습니다.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /결정|이의|받은 금액/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /결정 고치기|이의|받은 금액/ })).toHaveCount(0);
   await expect(page.getByText("가정입니다")).toBeVisible();
   await expect(page.getByRole("cell", { name: "사은품" })).toBeVisible();
 });
@@ -210,6 +210,93 @@ test("등록: 배상받은 적이 있는 박스는 지난 사고를 확인해야
   await ok.click();
   await expect(page).toHaveURL(/\/delivery-accidents\/pickup\/5$/);
   expect(sent[0]).toEqual({ method: "POST", path: "/pickup", body: { waybillId: 71, type: "MISDELIVERY", detection: "RETURN_INSPECTION", detectedAt: "2026-12-24T10:00:00", description: null, responsibleAdminId: null, nextFollowupAt: null, recoveredDt: null, pastChecked: true } });
+});
+
+const decided = { ...base, accident: { ...accident, accidentStatusCd: "COMPENSATION_DECIDED", compensationClaimAmt: 68000, compensationClaimedAt: "2026-12-21T10:00:00", compensationDecisionCd: "APPROVED_PARTIAL", compensationApprovedAmt: 50000, compensationDecidedAt: "2026-12-23T10:00:30", compensationReceivedAmt: 30000, compensationReceivedAt: "2026-12-24T09:00:00" },
+  actions: { ...base.actions, DECIDE: "이미 한 단계입니다.", CORRECT_DECISION: null, OBJECT: null, RECEIVE: null } };
+const claimed = { ...base, accident: { ...accident, accidentStatusCd: "COMPENSATION_CLAIMED", compensationClaimAmt: 68000, compensationClaimedAt: "2026-12-21T10:00:00" }, actions: { ...base.actions, CLAIM: "이미 한 단계입니다.", DECIDE: null } };
+
+test("택배사 결정: 전액은 청구액, 거절은 0원과 까닭, 일부는 청구액보다 적어야 저장된다", async ({ page }) => {
+  const { sent } = await setup(page, WRITE, () => claimed);
+  await open(page);
+  await btn(page, "택배사 결정").click();
+  const d = dialog(page), ok = d.getByRole("button", { name: "저장" });
+  await d.getByLabel("결정을 받은 일시 (필수)").fill("2026-12-23T10:00");
+  await choose(page, "결정 (필수)", "일부 승인");
+  await d.getByRole("textbox", { name: "승인액 (필수, 원)" }).fill("68,000");
+  await expect(d.getByRole("status")).toContainText("청구한 금액보다 적은 금액까지");
+  await expect(ok).toBeDisabled();
+  await choose(page, "결정 (필수)", "거절");
+  await expect(d.getByRole("textbox", { name: "승인액 (필수, 원)" })).toHaveCount(0);
+  await expect(ok, "거절 까닭이 없음").toBeDisabled();
+  await d.getByRole("textbox", { name: /^거절 까닭/ }).fill("포장 불량");
+  await ok.click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toEqual({ method: "POST", path: "/shipment/5/decision", body: { decisionCd: "REJECTED", approvedAmt: 0, rejectionReason: "포장 불량", at: "2026-12-23T10:00:00", rowVersion: 3 } });
+  await btn(page, "택배사 결정").click();
+  await choose(page, "결정 (필수)", "전액 승인");
+  await dialog(page).getByLabel("결정을 받은 일시 (필수)").fill("2026-12-23T10:00");
+  await dialog(page).getByRole("button", { name: "저장" }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1].body).toEqual({ decisionCd: "APPROVED_FULL", approvedAmt: 68000, rejectionReason: null, at: "2026-12-23T10:00:00", rowVersion: 3 });
+});
+
+test("결정 고치기·이의·받은 금액: 이미 받은 돈보다 적은 승인액을 막고, 받은 금액은 합계로 보낸다", async ({ page }) => {
+  const { sent } = await setup(page, WRITE, () => decided);
+  await open(page);
+  await expect(page.getByText("아직 받지 못한 금액")).toBeVisible();
+  await btn(page, "결정 고치기").click();
+  const d = dialog(page);
+  await d.getByRole("textbox", { name: "승인액 (필수, 원)" }).fill("20000");
+  await expect(d.getByText("이미 받은 30,000원보다 적은 승인액은 적을 수 없습니다.")).toBeVisible();
+  await expect(d.getByRole("button", { name: "저장" })).toBeDisabled();
+  await d.getByRole("textbox", { name: "승인액 (필수, 원)" }).fill("45000");
+  await d.getByRole("button", { name: "저장" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0], "손대지 않은 일시는 초까지 그대로").toEqual({ method: "PUT", path: "/shipment/5/decision", body: { decisionCd: "APPROVED_PARTIAL", approvedAmt: 45000, rejectionReason: null, at: "2026-12-23T10:00:30", rowVersion: 3 } });
+  await btn(page, "이의 제기").click();
+  await d.getByRole("textbox", { name: /^이의의 근거/ }).fill("신고 가액 증빙");
+  await d.getByLabel("이의를 낸 일시 (필수)").fill("2026-12-24T11:00");
+  await d.getByRole("button", { name: "저장" }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toEqual({ method: "POST", path: "/shipment/5/objection", body: { ground: "신고 가액 증빙", at: "2026-12-24T11:00:00", rowVersion: 3 } });
+  await btn(page, "받은 금액").click();
+  const sum = d.getByRole("textbox", { name: "받은 합계 (필수, 원)" });
+  await d.getByLabel("받은 것을 확인한 일시 (필수)").fill("2026-12-25T09:00");
+  await sum.fill("60000");
+  await expect(d.getByRole("status")).toHaveText("승인액보다 많습니다.");
+  await expect(d.getByRole("button", { name: "저장" })).toBeDisabled();
+  await sum.fill("20000");
+  await expect(d.getByRole("status")).toContainText("앞서 적은 합계보다 적습니다.");
+  await sum.fill("50000");
+  await expect(d.getByRole("status")).toHaveText("이번에 더해지는 금액 20,000원 · 아직 받지 못한 금액 0원");
+  await d.getByRole("button", { name: "저장" }).click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2]).toEqual({ method: "PUT", path: "/shipment/5/received", body: { totalAmt: 50000, at: "2026-12-25T09:00:00", rowVersion: 3 } });
+});
+
+test("이력: 배상 처리의 JSON을 글로 풀고, 모르는 모양은 원문을 보이지 않는다", async ({ page }) => {
+  const h = (code: string, cn: string) => ({ BEFORE_STATUS_CD: null, AFTER_STATUS_CD: "COMPENSATION_CLAIMED", CHANGED_AT: "2026-12-24T10:00:00", CREATED_BY_TYPE_CD: "ADMIN", CREATED_BY_ADMIN_NM: "김물류", STATUS_CHANGE_REASON_CD: code, STATUS_CHANGE_REASON_CN: cn });
+  await setup(page, WRITE, () => ({ ...decided, history: [h("COMPENSATION_CLAIMED", '{"f":"ACCIDENT_CLAIM/1","seq":2,"before":68000,"amount":50000,"by":7}'), h("REDUCTION_APPROVED", '{"f":"ACCIDENT_APPROVAL/1","claimMax":68000,"accepted":50000,"requestedBy":7,"approvedBy":99,"reason":"신고 가액을 잘못 봄"}'), h("COURIER_DECIDED", '{"f":"NEW/9","secret":"원문"}'), h("COURIER_DECIDED", '{"f":"ACC')] }));
+  await open(page);
+  const t = page.getByRole("region", { name: "상태 이력 표" });
+  await expect(t).toContainText("배상 청구 · 청구액 68,000원 → 50,000원");
+  await expect(t).toContainText("덜 받기로 승인 · 68,000원 → 50,000원, 승인 관리자 #99 (요청 김물류): 신고 가액을 잘못 봄");
+  await expect(t.getByText("자세한 내용을 표시할 수 없음")).toHaveCount(2);
+  await expect(t).not.toContainText("원문");
+  await expect(t).not.toContainText('{"f"');
+});
+
+test("회수 사고: 분실을 인정받으면 고객 환불까지 이어진다고 저장하기 전에 알린다", async ({ page }) => {
+  await setup(page, WRITE, () => ({ ...claimed, pickupRequestIds: [12] }));
+  await page.goto(`${ADMIN}/delivery-accidents/pickup/5`);
+  await expect(page.getByRole("link", { name: "#12" })).toHaveAttribute("href", "/pickups/12");
+  await btn(page, "택배사 결정").click();
+  await choose(page, "결정 (필수)", "거절");
+  await expect(dialog(page).getByText(/고객 환불까지/)).toHaveCount(0);
+  await choose(page, "결정 (필수)", "전액 승인");
+  await expect(dialog(page).getByText(/고객 환불까지/)).toBeVisible();
+  expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations.map((v) => v.id)).toEqual([]);
 });
 
 for (const [name, path] of [["목록", "/delivery-accidents"], ["상세", "/delivery-accidents/shipment/5"]] as const)
