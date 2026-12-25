@@ -368,7 +368,7 @@ class InquiryFlowTest {
         admin.assign(id(working), ver(working), ROOT);
         admin.hold(id(held), ver(held), "택배사와 다투는 중");
         clone("PAY_REFUND_REQUEST", "REFUND_REQUEST_ID = 1", Map.of("REFUND_REQUEST_ID", "" + (BASE + 3), "ORDER_ID", "" + i.orderItemId, "REFUND_REQUEST_KEY_VAL", "'NQ:" + BASE + "'",
-                "REFUND_REQUEST_STATUS_CD", "'REQUESTED'", "COMPLETED_AT", "NULL", "PAYMENT_REFUND_COMPLETED_AMT", "0", "POINT_RESTORE_COMPLETED_AMT", "0", "DEPOSIT_RESTORE_COMPLETED_AMT", "0"));
+                "REFUND_REQUEST_STATUS_CD", "'REQUESTED'", "NEXT_PROCESS_AT", "NOW(6)", "COMPLETED_AT", "NULL", "PAYMENT_REFUND_COMPLETED_AMT", "0", "POINT_RESTORE_COMPLETED_AMT", "0", "DEPOSIT_RESTORE_COMPLETED_AMT", "0"));
         clock.set(NOW.plusDays(7).minusHours(12));
         ran(jobs.autoClose());
         assertThat(state(answered)).isEqualTo("ANSWERED");
