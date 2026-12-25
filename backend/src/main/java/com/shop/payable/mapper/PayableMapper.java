@@ -14,7 +14,7 @@ import java.util.Map;
 public interface PayableMapper {
 
     // 매입 원장
-    Long findConfirmIdOfLine(@Param("receiptLineId") long receiptLineId);
+    List<Long> findLiveConfirmIdsOfLine(@Param("receiptLineId") long receiptLineId);
 
     /** 이 입고 줄의 물건에 걸린, 취소하지 않은 업체 반품 번호 */
     List<String> findLiveReturnsOfLine(@Param("receiptLineId") long receiptLineId);
@@ -22,8 +22,13 @@ public interface PayableMapper {
     /** 짝(원래 줄과 되돌린 줄)이 아직 지급에 담기지 않았는데 ids에 없는 행 */
     List<Long> findUnpairedIds(@Param("ids") Collection<Long> ids);
 
-    /** 검수가 덜 끝난 행: PURCHASE_LEDGER_ID, UNINSPECTED_QTY */
-    List<Map<String, Object>> findUninspected(@Param("ids") Collection<Long> ids);
+    List<Long> findIdsToLock(@Param("ids") Collection<Long> ids);
+
+    List<Map<String, Object>> findDeliveries(@Param("ids") Collection<Long> ids);
+
+    List<Long> findLeftOutMinusIds(@Param("ids") Collection<Long> ids);
+
+    List<Map<String, Object>> findSettlement(@Param("supplierId") long supplierId, @Param("orderNo") String orderNo);
 
     int attachToPayment(PurchaseLedgerRow row);
 

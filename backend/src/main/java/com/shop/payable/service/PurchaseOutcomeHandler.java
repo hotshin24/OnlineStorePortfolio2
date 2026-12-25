@@ -37,7 +37,7 @@ public class PurchaseOutcomeHandler implements ReceiptOutcomeHandler {
         costs.inspectionChanged(rootReceiptId, remaining, now);
     }
 
-    /** 대체 납품은 값을 이미 치른 물건이라 매입을 만들지 않는다 (사용자 확인 대기, 답 전에는 막는 쪽) */
+    /** 대체 납품은 값을 이미 치른 물건이라 매입을 만들지 않는다 (2026-12-25 사용자 답) */
     private void take(Line l, LocalDateTime arrivedAt) {
         if (!l.replacement()) ledger.confirm(l, arrivedAt);
         costs.open(l);

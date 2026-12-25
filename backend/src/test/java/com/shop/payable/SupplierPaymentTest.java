@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SupplierPaymentTest extends PayableTestSupport {
 
     @org.springframework.beans.factory.annotation.Autowired com.shop.landedcost.service.ReceiptCostQueryService costQueries;
+    @org.springframework.beans.factory.annotation.Autowired com.shop.payable.service.PurchaseLedgerService ledgerService;
 
     // ---------------------------------------------------------------- 원가와 갚을 돈
 
@@ -78,7 +79,7 @@ class SupplierPaymentTest extends PayableTestSupport {
     }
 
     @Test
-    @DisplayName("지급에 담은 뒤 입고를 정정하면 그 지급은 그대로이고, 되돌린 줄과 새 줄은 다음 지급에 담긴다. 검수가 다시 남으면 요청하지 못한다")
+    @DisplayName("지급에 담은 뒤 입고를 정정하면 그 지급은 그대로이고, 되돌린 줄과 새 줄은 다음 지급에 담긴다. 검수한 20장의 지급은 늘어난 5장을 기다리지 않는다")
     void correctionAfterAttach() {
         long sp = supplier("LARGE");
         String no = confirmed(sp), rc = receive(no, 60);
@@ -96,7 +97,8 @@ class SupplierPaymentTest extends PayableTestSupport {
         assertThat(d.get("correctedLedgerCnt")).isEqualTo(1L);
         assertThat(unpaid(sp)).containsExactly(-760_000L, 950_000L);
         confirm(p2, 760_000);
-        code(CLERK, () -> { payments.request(CLERK, p2, ver(p2)); return null; }, ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 5장이 검수 전
+        as(CLERK, () -> { payments.request(CLERK, p2, ver(p2)); return null; });
+        code(CLERK, () -> payments.create(form(sp, 190_000, unpaidIds(sp))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 5장이 검수 전
         assertThat(state(p)).isEqualTo("DRAFT");
     }
 
@@ -164,6 +166,90 @@ class SupplierPaymentTest extends PayableTestSupport {
         assertThat(num(detail(p2, CLERK), "ledgerTotalKrwAmt")).isEqualTo(3_800_000);
         assertThat(unpaid(sp)).isEmpty();
     }
+
+    @Test
+    @DisplayName("부분 지급: 100장 가운데 검수한 60장만 먼저 치르고 나머지 40장을 뒤에 치른다. 두 지급의 합이 처음 금액과 1원까지 같고, 법정 기한은 둘 다 받은 날부터다")
+    void partialPayment() {
+        long sp = supplier("SME");
+        String no = confirmed(sp), rc = receive(no, 100);
+        long first = ledgers(sp).getFirst();
+        jdbc.update("UPDATE SCM_PURCHASE_LEDGER SET KRW_AMT = 3799999, FOREIGN_AMT = 3799999 WHERE PURCHASE_LEDGER_ID = ?", first);   // 나누어떨어지지 않는 금액
+        code(CLERK, () -> ledgerService.split(first, 60), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 검수 전
+        inspect(rc, no, 60);
+        code(CLERK, () -> payments.create(form(sp, 3_799_999, List.of(first))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        Map<?, ?> row = (Map<?, ?>) ((List<?>) queries.payable(sp).get("ledgers")).getFirst();
+        assertThat(((Number) row.get("payableQty")).intValue()).isEqualTo(60);
+        assertThat(row.get("legalDueDt")).as("검수가 늦어도 받은 12-06부터 60일").isEqualTo(LocalDate.of(2027, 2, 4));
+        code(CLERK, () -> ledgerService.split(first, 61), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        code(CLERK, () -> ledgerService.split(first, 100), ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);
+        assertThat(amounts(sp)).as("막힌 나누기는 아무것도 남기지 않는다").containsExactly(3_799_999L);
+
+        List<Long> now = as(CLERK, () -> ledgerService.split(first, 60));
+        assertThat(amounts(sp)).containsExactly(3_799_999L, -3_799_999L, 2_279_999L, 1_520_000L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT OCCURRED_AT) FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ?", Integer.class, sp)).as("산 날은 그대로").isEqualTo(1);
+        code(CLERK, () -> ledgerService.split(first, 60), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        String p1 = as(CLERK, () -> payments.create(form(sp, 2_279_999, now)));
+        List<Long> rest = unpaidIds(sp);
+        code(CLERK, () -> payments.create(form(sp, 1_520_000, rest)), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 40장은 검수 전
+        Map<String, Object> s = queries.settlement(sp, no).getFirst();
+        assertThat(List.of(num(s, "receivedQty"), num(s, "inspectedQty"), num(s, "uninspectedQty"), num(s, "defectiveQty"), num(s, "netAmt"), num(s, "inProgressAmt"), num(s, "paidAmt"), num(s, "unpaidAmt")))
+                .containsExactly(100L, 60L, 40L, 0L, 3_799_999L, 2_279_999L, 0L, 3_799_999L);
+        inspect(rc, no, 40);
+        String p2 = as(CLERK, () -> payments.create(form(sp, 1_520_000, rest)));
+        assertThat(num(detail(p1, CLERK), "ledgerTotalKrwAmt") + num(detail(p2, CLERK), "ledgerTotalKrwAmt")).isEqualTo(3_799_999);
+        assertThat(List.of(detail(p1, CLERK).get("legalDueDt"), detail(p2, CLERK).get("legalDueDt")).toString()).isEqualTo("[2027-02-04, 2027-02-04]");
+        assertThat(unpaid(sp)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("나눈 뒤 입고를 정정하면 나눈 행을 모두 처음 금액 그대로 뒤집고 맞는 수량을 한 번 적는다. 이미 담은 60장 값은 그대로이고 35장 값만 더 치른다")
+    void correctionAfterSplit() {
+        long sp = supplier("LARGE");
+        String no = confirmed(sp), rc = receive(no, 100);
+        inspect(rc, no, 60);
+        List<Long> now = as(CLERK, () -> ledgerService.split(ledgers(sp).getFirst(), 60));
+        String p1 = as(CLERK, () -> payments.create(form(sp, 2_280_000, now)));
+        as(CLERK, () -> receipts.correct(rc, "95장이었음", List.of(new Corrected(plan(no), 95))));
+        assertThat(amounts(sp)).containsExactly(3_800_000L, -3_800_000L, 2_280_000L, 1_520_000L, -2_280_000L, -1_520_000L, 3_610_000L);
+        List<Long> rest = unpaidIds(sp);
+        code(CLERK, () -> payments.create(form(sp, 3_610_000, rest.subList(3, 4))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 새 줄만 골라 더 치를 수 없다
+        inspect(rc, no, 35);
+        code(CLERK, () -> payments.create(form(sp, 3_610_000, rest.subList(3, 4))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        String p2 = as(CLERK, () -> payments.create(form(sp, 1_330_000, rest)));
+        assertThat(num(detail(p1, CLERK), "ledgerTotalKrwAmt") + num(detail(p2, CLERK), "ledgerTotalKrwAmt")).isEqualTo(95 * 38_000);
+    }
+
+    @Test
+    @DisplayName("부분 지급 동시에: 같은 대금을 두 사람이 나누면 하나만. 나눈 두 줄을 두 사람이 따로 담아도 검수한 수량을 넘지 못한다. 검수 정정과 겹치면 송금 전에 막힌다")
+    void concurrentPartial() throws Exception {
+        long sp = supplier("LARGE");
+        String no = confirmed(sp), rc = receive(no, 100);
+        inspect(rc, no, 60);
+        long first = ledgers(sp).getFirst();
+        List<Object> r = both(CLERK, () -> ledgerService.split(first, 60), OTHER, () -> ledgerService.split(first, 50));
+        assertThat(r).filteredOn(x -> x == ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT).hasSize(1);
+        assertThat(amounts(sp).stream().mapToLong(Long::longValue).sum()).isEqualTo(3_800_000);
+        List<Long> ids = ledgers(sp);
+        long a = amounts(sp).get(2), b = amounts(sp).get(3);
+        r = both(CLERK, () -> payments.create(form(sp, a, ids.subList(0, 3))), OTHER, () -> payments.create(form(sp, b, ids.subList(3, 4))));
+        assertThat(r).filteredOn(x -> x == ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT).as("60장만 검수했는데 두 지급의 합은 100장").hasSize(1);
+
+        // 담는 순간 검수가 60장에서 30장으로 줄어든다. 어느 쪽이 먼저든 30장보다 많은 지급은 요청할 수 없다
+        long sp2 = supplier("LARGE");
+        String no2 = confirmed(sp2), rc2 = receive(no2, 60);
+        inspect(rc2, no2, 60);
+        String in = jdbc.queryForObject("SELECT i.INSPECTION_NO FROM SCM_RECEIPT_INSPECTION i JOIN SCM_RECEIPT q ON q.RECEIPT_ID = i.RECEIPT_ID WHERE q.RECEIPT_NO = ?", String.class, rc2);
+        long line = jdbc.queryForObject("SELECT il.RECEIPT_INSPECTION_LINE_ID FROM SCM_RECEIPT_INSPECTION_LINE il JOIN SCM_RECEIPT_INSPECTION i ON i.RECEIPT_INSPECTION_ID = il.RECEIPT_INSPECTION_ID WHERE i.INSPECTION_NO = ?", Long.class, in);
+        both(CLERK, () -> payments.create(form(sp2, 2_280_000, ledgers(sp2))), OTHER, () -> inspections.correct(in, "30장만 봤음", List.of(new com.shop.warehouse.service.ReceiptInspectionService.Corrected(line, 30, 0, null))));
+        List<String> made = jdbc.queryForList("SELECT SUPPLIER_PAYMENT_NO FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_VENDOR_ID = ?", String.class, sp2);
+        for (String p : made) {
+            confirm(p, 2_280_000);
+            code(CLERK, () -> { payments.request(CLERK, p, ver(p)); return null; }, ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        }
+        if (made.isEmpty()) code(CLERK, () -> payments.create(form(sp2, 2_280_000, ledgers(sp2))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+    }
+
+    private List<Long> unpaidIds(long sp) { return jdbc.queryForList("SELECT PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ? AND SUPPLIER_PAYMENT_ID IS NULL ORDER BY PURCHASE_LEDGER_ID", Long.class, sp); }
 
     @Test
     @DisplayName("7: 같은 대금을 두 지급에 동시에 담으면 하나만 된다")

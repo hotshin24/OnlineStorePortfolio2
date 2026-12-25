@@ -133,8 +133,10 @@ abstract class PayableTestSupport {
         return no;
     }
 
-    String receive(String no, int qty) {
-        String rc = as(CLERK, () -> receipts.register(ICH, List.of(plan(no)), null, null, null));
+    String receive(String no, int qty) { return receivePlan(plan(no), qty); }
+
+    String receivePlan(long planId, int qty) {
+        String rc = as(CLERK, () -> receipts.register(ICH, List.of(planId), null, null, null));
         as(CLERK, () -> { receipts.arrive(rc, rver(rc), NOW.minusHours(1), null, null); return null; });
         long line = jdbc.queryForObject("SELECT l.RECEIPT_LINE_ID FROM SCM_RECEIPT_LINE l JOIN SCM_RECEIPT r ON r.RECEIPT_ID = l.RECEIPT_ID WHERE r.RECEIPT_NO = ?", Long.class, rc);
         as(CLERK, () -> { receipts.count(rc, rver(rc), List.of(new Counted(line, qty)), null); return null; });

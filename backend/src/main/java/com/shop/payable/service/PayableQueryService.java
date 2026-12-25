@@ -12,6 +12,10 @@ import com.shop.payable.mapper.PayableMapper.PaymentFilter;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,38 +42,65 @@ public class PayableQueryService {
         this.clock = clock;
     }
 
-    /** 협력사마다 담을 수 있는 금액과 검수 전이라 담지 못하는 금액, 가장 가까운 법정 기한 */
+    /** 협력사마다 지금 담을 수 있는 금액, 검수 전이라 담지 못하는 금액, 가장 가까운 법정 기한. 기한은 검수와 상관없이 받은 날부터 센다 */
     public List<Map<String, Object>> payableSuppliers() {
         List<Map<String, Object>> all = CamelRows.all(mapper.findPayableSuppliers());
         for (Map<String, Object> s : all) {
-            long id = ((Number) s.get("supplierVendorId")).longValue();
-            s.put("nearestLegalDueDt", due(id, mapper.findPayable(id)));
+            Map<String, Object> p = payable(((Number) s.get("supplierVendorId")).longValue());
+            for (String k : List.of("payableAmt", "uninspectedAmt", "nearestLegalDueDt", "legalOverdue")) s.put(k, p.get(k));
         }
         return all;
     }
 
-    /** 이 협력사의 아직 지급에 담지 않은 대금. blockedReason이 null이면 담을 수 있다 */
+    /**
+     * 이 협력사의 아직 지급에 담지 않은 대금. 줄마다 payableQty(지금 담을 수 있는 수량), blockedReason(null이면 그대로 담음), legalDueDt.
+     * deliveries는 납품마다 받은 수량, 검수한 수량, 불량(undecided는 아직 정하지 않은 것), 이미 담긴 수량, noticeOverdue(검사 결과 통지가 늦음)
+     */
     public Map<String, Object> payable(long supplierId) {
-        List<Map<String, Object>> raw = mapper.findPayable(supplierId), ls = CamelRows.all(raw);
-        for (Map<String, Object> l : ls) l.put("blockedReason", blockedReason(l));
+        List<Map<String, Object>> ls = CamelRows.all(mapper.findPayable(supplierId));
+        Integer day = mapper.findAgreedInvoiceDay(supplierId);
+        int days = policy.number(PolicyKey.SOURCING_SUBCONTRACT_PAYMENT_DUE_DAYS), noticeDays = policy.number(PolicyKey.SOURCING_INSPECTION_NOTICE_DUE_DAYS);
+        LocalDate today = LocalDate.now(clock), nearest = null;
+        Map<Object, DeliveryQty> ds = new LinkedHashMap<>();
+        if (!ls.isEmpty()) for (Map<String, Object> m : mapper.findDeliveries(ls.stream().map(l -> ((Number) l.get("purchaseLedgerId")).longValue()).toList())) ds.put(m.get("DELIVERY_KEY"), DeliveryQty.of(m, today, noticeDays));
+        Map<Object, BigDecimal> left = new HashMap<>();
+        ds.forEach((k, d) -> left.put(k, BigDecimal.valueOf(d.payable() - d.inPayment())));
+        for (Map<String, Object> l : ls)   // 이미 담긴 대금을 되돌린 줄을 함께 담으면 그만큼 자리가 난다
+            if (l.get("originalPaymentNo") != null && l.get("deliveryKey") != null) left.merge(l.get("deliveryKey"), dec(l, "ledgerQty").negate(), BigDecimal::add);
+        BigDecimal can = BigDecimal.ZERO, wait = BigDecimal.ZERO;
+        for (Map<String, Object> l : ls) {
+            BigDecimal qty = dec(l, "ledgerQty"), amt = dec(l, "krwAmt"), ok = qty;
+            boolean live = "CONFIRM".equals(l.get("purchaseLedgerEventCd")) && l.get("correctedByLedgerId") == null && l.get("deliveryKey") != null;
+            if (live) {
+                ok = qty.min(left.get(l.get("deliveryKey"))).max(BigDecimal.ZERO);
+                left.merge(l.get("deliveryKey"), ok.negate(), BigDecimal::add);
+            }
+            BigDecimal part = ok.compareTo(qty) == 0 ? amt : amt.multiply(ok).divide(qty, 0, RoundingMode.HALF_UP);
+            can = can.add(part);
+            wait = wait.add(amt.subtract(part));
+            l.put("payableQty", ok);
+            l.put("blockedReason", ok.compareTo(qty) == 0 ? null : n(qty) + "장 가운데 " + n(ok) + "장을 담을 수 있습니다. 나머지는 검수 전이거나 정하지 않은 불량입니다.");
+            LocalDate due = "CONFIRM".equals(l.get("purchaseLedgerEventCd")) && "Y".equals(l.get("subcontractActAppliedYn")) && l.get("arrivedAt") instanceof LocalDateTime at
+                    ? PaymentDue.of(List.of(at.toLocalDate()), day, days).legalDueDt() : null;
+            l.put("legalDueDt", due);
+            if (due != null && live && (nearest == null || due.isBefore(nearest))) nearest = due;
+        }
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("nearestLegalDueDt", due(supplierId, raw));
+        out.put("nearestLegalDueDt", nearest);
+        out.put("legalOverdue", nearest != null && nearest.isBefore(today));
+        out.put("payableAmt", can);
+        out.put("uninspectedAmt", wait);
+        out.put("deliveries", ds);
         out.put("ledgers", ls);
         return out;
     }
 
-    /** 검수 전 규칙은 사용자 확인 대기. 답이 바뀌면 PurchaseLedgerService.requireInspected와 함께 고친다 */
-    private static String blockedReason(Map<String, Object> l) {
-        long left = ((Number) l.get("uninspectedQty")).longValue();
-        return left > 0 ? "검수 전 " + left + "장. 검수를 마치면 담을 수 있습니다." : null;
-    }
+    /** 발주 줄마다 받은 수량, 검수한 수량, 검수 전, 불량, 대체 납품 수량과 매입, 차감, 치른 금액, 처리 중, 남은 금액 (세금 제외) */
+    public List<Map<String, Object>> settlement(long supplierId, String orderNo) { return CamelRows.all(mapper.findSettlement(supplierId, orderNo)); }
 
-    private LocalDate due(long supplierId, List<Map<String, Object>> ledgers) {
-        List<Long> ids = ledgers.stream().map(l -> ((Number) l.get("PURCHASE_LEDGER_ID")).longValue()).toList();
-        if (ids.isEmpty()) return null;
-        PaymentDue d = PaymentDue.of(mapper.findSubcontractReceiptDates(ids), mapper.findAgreedInvoiceDay(supplierId), policy.number(PolicyKey.SOURCING_SUBCONTRACT_PAYMENT_DUE_DAYS));
-        return d == null ? null : d.legalDueDt();
-    }
+    private static BigDecimal dec(Map<String, Object> m, String k) { return new BigDecimal(m.get(k).toString()); }
+
+    private static String n(BigDecimal q) { return q.stripTrailingZeros().toPlainString(); }
 
     /** @param dueWithinDays 법정 기한이 며칠 안이거나 지난 것만. 없으면 null */
     public Page payments(String no, Long supplierId, String status, LocalDate from, LocalDate to, Long approver, Integer dueWithinDays, int page, int size) {

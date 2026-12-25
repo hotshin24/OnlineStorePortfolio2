@@ -58,4 +58,9 @@ public interface VendorReturnMapper {
 
     /** @param status OPEN(끝나지 않은 것) | ALL | 상태 값. approver 내가 승인할 것만이면 내 번호. brands 담당 브랜드, 전체면 null */
     record Filter(String no, Long supplierId, String purchaseOrderNo, String status, Long approver, List<Long> brands) {}
+
+    List<Map<String, Object>> findDefectiveLocations(@Param("warehouseId") long warehouseId);
+
+    /** 승인됐고 아직 내보내지 않은 반품. warehouseIds는 담당 창고, 전체면 null */
+    List<Map<String, Object>> findCarryOutWaiting(@Param("warehouseIds") java.util.Collection<Long> warehouseIds);
 }

@@ -5,6 +5,7 @@ import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.payable.service.PayableQueryService;
+import com.shop.payable.service.PurchaseLedgerService;
 import com.shop.payable.service.PayableQueryService.Page;
 import com.shop.payable.service.SupplierPaymentService;
 import com.shop.payable.service.SupplierPaymentService.Evidence;
@@ -41,6 +42,8 @@ public class AdminSupplierPaymentController {
 
     public record Ver(long rowVer) {}
 
+    public record Split(int qty) {}
+
     public record VerReason(long rowVer, String reason) {}
 
     /** checkedAtBank: 은행 거래 내역을 직접 봤다는 표시. 참이 아니면 거절 */
@@ -48,13 +51,15 @@ public class AdminSupplierPaymentController {
 
     private final SupplierPaymentService payments;
     private final PayableQueryService queries;
+    private final PurchaseLedgerService ledger;
     private final AdminAuthorization authz;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
-    public AdminSupplierPaymentController(SupplierPaymentService payments, PayableQueryService queries, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+    public AdminSupplierPaymentController(SupplierPaymentService payments, PayableQueryService queries, PurchaseLedgerService ledger, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
         this.payments = payments;
         this.queries = queries;
+        this.ledger = ledger;
         this.authz = authz;
         this.actionLog = actionLog;
         this.clock = clock;
@@ -70,6 +75,22 @@ public class AdminSupplierPaymentController {
     @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "READ")
     public Map<String, Object> payable(@RequestParam long supplierId) {
         return queries.payable(supplierId);
+    }
+
+    /** 발주 줄마다 받은 수량, 검수, 불량, 대체 납품과 치른 금액, 남은 금액 */
+    @GetMapping("/purchase-ledger/settlement")
+    @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "READ")
+    public List<Map<String, Object>> settlement(@RequestParam long supplierId, @RequestParam(required = false) String purchaseOrderNo) {
+        return queries.settlement(supplierId, purchaseOrderNo);
+    }
+
+    /** 검수한 수량만 먼저 치르려고 대금을 나눈다. 돌려주는 purchaseLedgerIds 셋을 함께 담는다 */
+    @PostMapping("/purchase-ledger/{ledgerId}/split")
+    @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "WRITE")
+    public ResponseEntity<Map<String, Object>> split(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long ledgerId, @RequestBody Split b) {
+        List<Long> ids = ledger.split(ledgerId, b.qty());
+        actionLog.write(p.adminUserId(), "CREATE", MENU, req.getRemoteAddr(), JSON.writeValueAsString(Map.of("작업", "대금 나누기", "수량", b.qty(), "원장", ids)), LocalDateTime.now(clock), "SCM_PURCHASE_LEDGER", ledgerId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("purchaseLedgerIds", ids));
     }
 
     /** status: OPEN(처음 값) | ALL | 상태 값. dueWithinDays: 법정 기한이 며칠 안이거나 지난 것 */

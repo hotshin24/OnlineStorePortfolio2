@@ -7,6 +7,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.CamelRows;
 import com.shop.common.web.ErrorCode;
 import com.shop.inventory.service.ProductionInboundService;
+import com.shop.inventory.service.ProductionInboundService.NewPlan;
 import com.shop.payable.domain.DisposalWorkLineRow;
 import com.shop.payable.domain.DisposalWorkRow;
 import com.shop.payable.domain.VendorReturnRow;
@@ -23,9 +24,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -36,14 +39,14 @@ import java.util.Set;
 
 /**
  * 협력사에 불량을 돌려보내고 값을 깎는 일 (4차, WC-411 A). 승인하기 전에는 재고도 갚을 돈도 줄지 않는다. 물건이 나가는 트랜잭션에서 재고 원장과 매입 원장을 함께 쓴다.
- * 지금 만드는 것은 반품 후 차감과 반품 없이 차감뿐이다. 대체 납품은 사용자 답을 기다리고, 미입고 반송은 아직 없다.
+ * 만드는 것은 반품 후 차감, 반품 후 대체 납품, 반품 없이 차감이다. 미입고 반송은 아직 없다.
  */
 @Service
 @Transactional
 public class VendorReturnService {
 
     /** @param deliveryReceiptId 검사 결과를 알렸고 불합격이 있는 납품. 알린 뒤에는 입고와 검수를 고칠 수 없어 수량이 어긋나지 않는다. returnQty는 반품 없이 차감이면 0 */
-    public record ReturnForm(Long deliveryReceiptId, String vendorReturnTypeCd, String faultCd, String returnReasonCn, Integer returnQty, BigDecimal deductionAmt) {}
+    public record ReturnForm(Long deliveryReceiptId, String vendorReturnTypeCd, String faultCd, String returnReasonCn, Integer returnQty, BigDecimal deductionAmt, LocalDate replacementDueDt) {}
 
     /** 하도급 발주의 감액 서면 (하도급법 11조). 하도급이 아니면 null */
     public record Notice(LocalDateTime issuedAt, String conditionKey, byte[] pdf) {}
@@ -51,7 +54,8 @@ public class VendorReturnService {
     public record LotOut(long stockLotId, long fromWarehouseLocationId, int qty) {}
 
     private static final String TABLE = "SCM_VENDOR_RETURN", STATUS = "VENDOR_RETURN_STATUS_CD";
-    private static final Set<String> TYPES = Set.of("RETURN_DEDUCT", "DEDUCT_ONLY"), FAULTS = Set.of("SUPPLIER", "COMPANY_MATERIAL_DEFECT", "COMPANY_MATERIAL_DELAY", "OTHER");
+    private static final Set<String> CARRY = Set.of("vendorReturnNo", "vendorReturnStatusCd", "vendorReturnTypeCd", "supplierNm", "purchaseOrderNo", "receiptNo", "skuNo", "sizeCd", "colorNm", "styleNm", "returnQty", "returnReasonCn", "rowVer");
+    private static final Set<String> TYPES = Set.of("RETURN_DEDUCT", "DEDUCT_ONLY", "RETURN_REPLACE"), FAULTS = Set.of("SUPPLIER", "COMPANY_MATERIAL_DEFECT", "COMPANY_MATERIAL_DELAY", "OTHER");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final VendorReturnMapper mapper;
@@ -84,7 +88,7 @@ public class VendorReturnService {
     // ---------------------------------------------------------------- 작성, 합의, 승인
 
     public String create(long adminUserId, ReturnForm f) {
-        if (f == null || f.deliveryReceiptId() == null || !TYPES.contains(Objects.toString(f.vendorReturnTypeCd(), ""))) throw invalid("반품 후 차감이나 반품 없이 차감만 만들 수 있습니다.");
+        if (f == null || f.deliveryReceiptId() == null || !TYPES.contains(Objects.toString(f.vendorReturnTypeCd(), ""))) throw invalid("반품 후 차감, 반품 후 대체 납품, 반품 없이 차감 가운데 고르세요.");
         if (!FAULTS.contains(Objects.toString(f.faultCd(), ""))) throw invalid("누구 탓인지 고르세요.");
         LocalDateTime now = now();
         String prefix = "VR" + now.format(DateTimeFormatter.ofPattern("yyMM")) + "-";
@@ -94,14 +98,16 @@ public class VendorReturnService {
         v.subcontractActAppliedYn = (String) b.get("SUBCONTRACT_ACT_APPLIED_YN");
         if ("Y".equals(v.subcontractActAppliedYn) && f.faultCd().startsWith("COMPANY_")) throw invalid("우리가 준 원재료 탓이면 하도급 발주에서는 돌려보내거나 깎을 수 없습니다 (하도급법 10조 2항).");
         if (!"KRW".equals(b.get("CURRENCY_CD"))) throw invalid("지금은 원화 발주만 깎을 수 있습니다.");
-        boolean goods = "RETURN_DEDUCT".equals(f.vendorReturnTypeCd());
+        boolean goods = !"DEDUCT_ONLY".equals(f.vendorReturnTypeCd()), replace = "RETURN_REPLACE".equals(f.vendorReturnTypeCd());
         int qty = f.returnQty() == null ? 0 : f.returnQty();
         long left = num(b, "FAILED_QTY") - num(b, "RETURNED_QTY");
         if (goods ? qty < 1 : qty != 0) throw invalid(goods ? "돌려보낼 수량은 1 이상입니다." : "반품 없이 차감이면 수량은 0입니다.");
         if (num(b, "FAILED_QTY") < 1) throw conflict("불합격으로 알린 물건이 없는 납품입니다. 입고 화면에서 검사 결과를 협력사에 먼저 알려 주세요.", null);
         if (qty > left) throw new BusinessException(ErrorCode.VENDOR_RETURN_STATE_CONFLICT, "돌려보낼 수 있는 수량은 " + left + "장입니다.", Map.of("returnableQty", left));
         BigDecimal amt = won(f.deductionAmt()), max = dec(b, "PURCHASED_AMT").subtract(dec(b, "DEDUCTED_AMT"));
-        if (amt.signum() <= 0) throw invalid("깎을 금액은 1원 이상입니다.");
+        if (replace ? amt.signum() != 0 : amt.signum() <= 0) throw invalid(replace ? "다시 받는 건은 대금을 깎지 않습니다." : "깎을 금액은 1원 이상입니다.");
+        if (replace != (f.replacementDueDt() != null)) throw invalid(replace ? "다시 받을 날을 적으세요." : "다시 받을 날은 대체 납품에만 적습니다.");
+        if (replace && f.replacementDueDt().isBefore(now.toLocalDate())) throw invalid("다시 받을 날은 오늘 이후여야 합니다.");
         if (amt.compareTo(max) > 0) throw new BusinessException(ErrorCode.VENDOR_RETURN_STATE_CONFLICT, "이 납품의 남은 대금보다 많이 깎을 수 없습니다.", Map.of("deductibleAmt", max));
         v.vendorReturnNo = prefix + next(mapper.maxReturnNo(prefix), prefix);
         v.vendorReturnStatusCd = "DRAFT";
@@ -116,6 +122,8 @@ public class VendorReturnService {
         v.deductionAmt = amt;
         v.processedByAdminUserId = adminUserId;
         v.rowVer = 0L;
+        // 다시 받을 예정을 먼저 만들어 이 건과 원래 발주 줄에 잇는다. 창고는 이 건이 승인된 뒤에만 받고, 받아도 매입 원장은 생기지 않는다 (2026-12-25 사용자 답)
+        if (replace) v.replacementInboundPlanId = stock.createPlans(List.of(new NewPlan(v.purchaseOrderLineId, num(b, "SKU_ID"), qty)), num(b, "WAREHOUSE_ID"), f.replacementDueDt(), adminUserId, now).getFirst();
         rows.insertVendorReturn(v);
         statusHistory.record(TABLE, v.vendorReturnId, STATUS, null, "DRAFT", null, now);
         return v.vendorReturnNo;
@@ -135,11 +143,11 @@ public class VendorReturnService {
         VendorReturnRow v = lock(no, rowVer, "DRAFT");
         if (v.processedByAdminUserId == adminUserId) throw new BusinessException(ErrorCode.VENDOR_RETURN_SELF_APPROVAL, "작성한 사람은 승인할 수 없습니다.");
         if (v.supplierAgreedAt == null) throw conflict("협력사와 합의한 일시를 먼저 적으세요.", v.vendorReturnStatusCd);
-        boolean subcontract = "Y".equals(v.subcontractActAppliedYn), goods = "RETURN_DEDUCT".equals(v.vendorReturnTypeCd);
+        boolean subcontract = "Y".equals(v.subcontractActAppliedYn), goods = !"DEDUCT_ONLY".equals(v.vendorReturnTypeCd), cut = v.deductionAmt.signum() > 0;
         LocalDateTime now = now();
         String proof = null;
-        if (subcontract) proof = attach(v, notice, now);
-        else if (notice != null) throw invalid("하도급 발주가 아니면 감액 서면을 받지 않습니다.");
+        if (subcontract && cut) proof = attach(v, notice, now);
+        else if (notice != null) throw invalid("하도급 발주에서 대금을 깎을 때만 감액 서면을 받습니다.");
         v.approvedByAdminUserId = adminUserId;
         v.approvedAt = now;
         move(v, "APPROVED", proof, now);
@@ -151,6 +159,7 @@ public class VendorReturnService {
     public void cancel(String no, long rowVer, String reason) {
         VendorReturnRow v = lock(no, rowVer, "DRAFT", "APPROVED");
         v.cancelReasonCn = text(reason, "취소 사유", 167);
+        if (v.replacementInboundPlanId != null) stock.changeQty(stock.lockPlans(List.of(v.replacementInboundPlanId)).getFirst(), 0, false, now());   // 이미 받았으면 취소할 수 없다
         move(v, "CANCELED", v.cancelReasonCn, now());
     }
 
@@ -158,14 +167,14 @@ public class VendorReturnService {
 
     /**
      * 창고가 물건을 내보낸다: 처분 작업, 불량 재고 감소, 대금 차감, 반품 상태를 한 번에. 한 번만 된다.
-     * 누가 이 일을 하는지 사용자 답을 기다려 부르는 API는 아직 없다. 돌려주는 값은 처분 번호뿐이고 금액은 없다.
+     * 물류가 한다 (AdminVendorReturnCarryOutController). 돌려주는 값은 처분 번호뿐이고 금액은 없다.
      */
     public String carryOut(long adminUserId, String no, long rowVer, List<LotOut> lots, byte[] evidencePdf) {
         LocalDateTime now = now();
         String prefix = "DP" + now.format(DateTimeFormatter.ofPattern("yyMMdd")) + "-";
         names.lock(List.of("disposal-no:" + prefix));
         VendorReturnRow v = lock(no, rowVer, "APPROVED");
-        if (!"RETURN_DEDUCT".equals(v.vendorReturnTypeCd)) throw conflict("내보낼 물건이 없는 건입니다.", v.vendorReturnStatusCd);
+        if ("DEDUCT_ONLY".equals(v.vendorReturnTypeCd)) throw conflict("내보낼 물건이 없는 건입니다.", v.vendorReturnStatusCd);
         Map<String, Object> b = mapper.findBasis(v.deliveryReceiptId);
         long warehouse = num(b, "WAREHOUSE_ID");
         Map<Long, Long> left = new HashMap<>();
@@ -206,7 +215,7 @@ public class VendorReturnService {
             r.stockLedgerKeyVal = v.stockLedgerKeyVal;
             rows.insertDisposalWorkLine(r);
         }
-        ledger.deduct(v, num(b, "INBOUND_PLAN_ID"), 1, v.deductionAmt, now);
+        if (v.deductionAmt.signum() > 0) ledger.deduct(v, num(b, "INBOUND_PLAN_ID"), 1, v.deductionAmt, now);
         move(v, "CARRIED_OUT", null, now);
         return w.disposalNo;
     }
@@ -237,6 +246,7 @@ public class VendorReturnService {
         LocalDateTime now = now();
         BigDecimal amt = finalAmt == null ? v.deductionAmt : won(finalAmt), max = dec(b, "PURCHASED_AMT").subtract(dec(b, "DEDUCTED_AMT")).add(v.deductionAmt);
         if (amt.signum() < 0) throw invalid("최종 금액은 0원 이상입니다.");
+        if ("RETURN_REPLACE".equals(v.vendorReturnTypeCd) && amt.signum() != 0) throw invalid("다시 받는 건은 대금을 깎지 않습니다.");
         if (amt.compareTo(max) > 0) throw new BusinessException(ErrorCode.VENDOR_RETURN_STATE_CONFLICT, "이 납품의 남은 대금보다 많이 깎을 수 없습니다.", Map.of("deductibleAmt", max));
         boolean more = amt.compareTo(v.deductionAmt) > 0;
         String why = v.qtyDifferenceResolutionCn;
@@ -333,6 +343,24 @@ public class VendorReturnService {
         if (id == null) throw new BusinessException(ErrorCode.VENDOR_RETURN_NOT_FOUND, "업체 반품을 찾을 수 없습니다.");
         return id;
     }
+
+    /** 내보내는 창고. 담당 창고를 확인할 때 쓴다 */
+    @Transactional(readOnly = true)
+    public long warehouseOf(String no) { return num(mapper.findBasis(((Number) mapper.findOne(id(no)).get("DELIVERY_RECEIPT_ID")).longValue()), "WAREHOUSE_ID"); }
+
+    /** 창고가 내보낼 것: 승인된 반품과, 검사에서 불량이 나온 로트, 불량 로케이션. 금액은 보이지 않는다 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> carryOutView(String no) {
+        Map<String, Object> r = mapper.findOne(id(no)), m = new LinkedHashMap<>();
+        CamelRows.one(r).forEach((k, v) -> { if (CARRY.contains(k)) m.put(k, v); });
+        m.put("lots", CamelRows.all(mapper.findDefectiveLots(num(r, "DELIVERY_RECEIPT_ID"))));
+        m.put("defectiveLocations", CamelRows.all(mapper.findDefectiveLocations(warehouseOf(no))));
+        return m;
+    }
+
+    /** @param warehouseIds 담당 창고. 전체면 null */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> carryOutWaiting(Collection<Long> warehouseIds) { return CamelRows.all(mapper.findCarryOutWaiting(warehouseIds)); }
 
     private long planOf(VendorReturnRow v) { return num(mapper.findBasis(v.deliveryReceiptId), "INBOUND_PLAN_ID"); }
 

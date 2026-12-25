@@ -97,8 +97,8 @@ class VendorReturnTest extends PayableTestSupport {
     @DisplayName("하도급 발주: 우리 원재료 탓이면 만들 수 없고, 반품 없이 차감은 발주서의 조건과 미리 준 감액 서면이 있어야 승인된다. 금액이 늘면 서면을 다시 준다")
     void subcontract() {
         Setup s = setup("SME");
-        code(CLERK, () -> returns.create(CLERK, new ReturnForm(s.delivery, "DEDUCT_ONLY", "COMPANY_MATERIAL_DEFECT", "원단 얼룩", 0, dec(38_000))), ErrorCode.VENDOR_RETURN_INPUT_INVALID);
-        String v = as(CLERK, () -> returns.create(CLERK, new ReturnForm(s.delivery, "DEDUCT_ONLY", "SUPPLIER", "봉제 불량 1장", 0, dec(38_000))));
+        code(CLERK, () -> returns.create(CLERK, new ReturnForm(s.delivery, "DEDUCT_ONLY", "COMPANY_MATERIAL_DEFECT", "원단 얼룩", 0, dec(38_000), null)), ErrorCode.VENDOR_RETURN_INPUT_INVALID);
+        String v = as(CLERK, () -> returns.create(CLERK, new ReturnForm(s.delivery, "DEDUCT_ONLY", "SUPPLIER", "봉제 불량 1장", 0, dec(38_000), null)));
         as(CLERK, () -> { returns.agree(v, rv(v), NOW.minusHours(1)); return null; });
         code(BOSS, () -> { returns.approve(BOSS, v, rv(v), null); return null; }, ErrorCode.VENDOR_RETURN_INPUT_INVALID);
         code(BOSS, () -> { returns.approve(BOSS, v, rv(v), new Notice(NOW.minusMinutes(5), "NOT_AGREED", PDF)); return null; }, ErrorCode.VENDOR_RETURN_INPUT_INVALID);
@@ -163,12 +163,40 @@ class VendorReturnTest extends PayableTestSupport {
         String no = confirmed(sp), rc = receive(no, 100);
         inspect(rc, no, 97, 3);
         long d = jdbc.queryForObject("SELECT d.DELIVERY_RECEIPT_ID FROM SCM_DELIVERY_RECEIPT d JOIN SCM_RECEIPT r ON r.RECEIPT_ID = d.RECEIPT_ID WHERE r.RECEIPT_NO = ?", Long.class, rc);
-        code(CLERK, () -> returns.create(CLERK, new ReturnForm(d, "RETURN_DEDUCT", "SUPPLIER", "얼룩", 1, dec(38_000))), ErrorCode.VENDOR_RETURN_STATE_CONFLICT);   // 검사 결과를 알리기 전
+        code(CLERK, () -> returns.create(CLERK, new ReturnForm(d, "RETURN_DEDUCT", "SUPPLIER", "얼룩", 1, dec(38_000), null)), ErrorCode.VENDOR_RETURN_STATE_CONFLICT);   // 검사 결과를 알리기 전
         as(CLERK, () -> { inspections.notifyResult(rc, NOW, PDF); return null; });
         return new Setup(sp, no, rc, d);
     }
 
-    private static ReturnForm form(Setup s, int qty, long amt) { return new ReturnForm(s.delivery, "RETURN_DEDUCT", "SUPPLIER", "얼룩", qty, dec(amt)); }
+    @Test
+    @DisplayName("대체 납품: 불량 3장을 돌려보내고 3장을 다시 받으면 재고와 입고 이력은 남지만 대금은 한 번뿐이다. 승인 전에는 받을 수 없고, 받은 뒤에는 취소할 수 없다")
+    void replacement() {
+        Setup s = setup("LARGE");
+        code(CLERK, () -> returns.create(CLERK, new ReturnForm(s.delivery, "RETURN_REPLACE", "SUPPLIER", "얼룩", 3, dec(1), NOW.toLocalDate().plusDays(5))), ErrorCode.VENDOR_RETURN_INPUT_INVALID);
+        code(CLERK, () -> returns.create(CLERK, new ReturnForm(s.delivery, "RETURN_REPLACE", "SUPPLIER", "얼룩", 3, dec(0), null)), ErrorCode.VENDOR_RETURN_INPUT_INVALID);
+        ReturnForm f = new ReturnForm(s.delivery, "RETURN_REPLACE", "SUPPLIER", "얼룩", 3, dec(0), NOW.toLocalDate().plusDays(5));
+        String x = as(CLERK, () -> returns.create(CLERK, f));
+        as(CLERK, () -> { returns.cancel(x, rv(x), "다시 작성"); return null; });   // 다시 받을 예정도 함께 취소된다
+        assertThat(jdbc.queryForObject("SELECT INBOUND_PLAN_STATUS_CD FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = ?", String.class, again(x))).isEqualTo("CANCELED");
+        String v = as(CLERK, () -> returns.create(CLERK, f));
+        long plan = again(v);
+        code(OTHER, () -> receipts.register(ICH, List.of(plan), null, null, null), ErrorCode.RECEIPT_STATE_CONFLICT);
+        code(CLERK, () -> payments.create(form(s.supplier, 3_800_000, ledgers(s.supplier))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 불량을 어떻게 할지 아직 정하지 않음
+        as(CLERK, () -> { returns.agree(v, rv(v), NOW.minusHours(1)); return null; });
+        as(BOSS, () -> { returns.approve(BOSS, v, rv(v), null); return null; });
+        as(OTHER, () -> returns.carryOut(OTHER, v, rv(v), lots(s, 3), PDF));
+        String rc = receivePlan(plan, 3);
+        assertThat(rc).isNotNull();
+        assertThat(amounts(s.supplier)).as("다시 받은 3장의 대금은 생기지 않는다").containsExactly(3_800_000L);
+        Map<String, Object> d = queries.settlement(s.supplier, s.orderNo).getFirst();
+        assertThat(List.of(num(d, "receivedQty"), num(d, "replacementQty"), num(d, "defectiveQty"), num(d, "netAmt"), num(d, "paidAmt"), num(d, "unpaidAmt"))).containsExactly(100L, 3L, 3L, 3_800_000L, 0L, 3_800_000L);
+        as(CLERK, () -> payments.create(form(s.supplier, 3_800_000, ledgers(s.supplier))));
+        code(CLERK, () -> { returns.cancel(v, rv(v), "취소"); return null; }, ErrorCode.VENDOR_RETURN_STATE_CONFLICT);
+    }
+
+    private long again(String v) { return jdbc.queryForObject("SELECT REPLACEMENT_INBOUND_PLAN_ID FROM SCM_VENDOR_RETURN WHERE VENDOR_RETURN_NO = ?", Long.class, v); }
+
+    private static ReturnForm form(Setup s, int qty, long amt) { return new ReturnForm(s.delivery, "RETURN_DEDUCT", "SUPPLIER", "얼룩", qty, dec(amt), null); }
 
     private String draft(Setup s, int qty, long amt) { return as(CLERK, () -> returns.create(CLERK, form(s, qty, amt))); }
 

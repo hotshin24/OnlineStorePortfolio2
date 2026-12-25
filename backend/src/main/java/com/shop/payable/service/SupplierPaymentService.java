@@ -196,7 +196,7 @@ public class SupplierPaymentService {
         List<PurchaseLedgerRow> ls = ledger.lockOfPayment(id);
         SupplierPaymentRow p = lock(id, rowVer, "SUPPLIER_CONFIRMED");
         if (total(ls).compareTo(p.ledgerTotalKrwAmt) != 0) throw new IllegalStateException("담은 대금의 합계가 다름: " + paymentNo);
-        ledger.requireInspected(ls.stream().map(r -> r.purchaseLedgerId).toList());   // 담은 뒤 검수를 정정해 다시 남을 수 있다
+        ledger.requirePayable(ls.stream().map(r -> r.purchaseLedgerId).toList());   // 담은 뒤 검수를 정정해 다시 남을 수 있다
         LocalDateTime now = now();
         p.requestedByAdminUserId = adminUserId;
         p.requestedAt = now;
@@ -205,8 +205,11 @@ public class SupplierPaymentService {
 
     @Transactional
     public void approve(long adminUserId, String paymentNo, long rowVer) {
-        SupplierPaymentRow p = lock(id(paymentNo), rowVer, "REQUESTED");
+        long id = id(paymentNo);
+        List<PurchaseLedgerRow> ls = ledger.lockOfPayment(id);
+        SupplierPaymentRow p = lock(id, rowVer, "REQUESTED");
         requireOther(p, adminUserId);
+        ledger.requirePayable(ls.stream().map(r -> r.purchaseLedgerId).toList());   // 담은 뒤 검수를 정정해 수량이 줄었을 수 있다
         LocalDateTime now = now();
         p.approvedByAdminUserId = adminUserId;
         p.approvedAt = now;
@@ -236,8 +239,11 @@ public class SupplierPaymentService {
     /** 이체 번호를 정한다. 두 사람이 함께 눌러도 한 사람만 되고, 번호는 시작한 사람에게만 보인다 */
     @Transactional
     public void startTransfer(long adminUserId, String paymentNo, long rowVer) {
-        SupplierPaymentRow p = lock(id(paymentNo), rowVer, "APPROVED");
+        long id = id(paymentNo);
+        List<PurchaseLedgerRow> ls = ledger.lockOfPayment(id);
+        SupplierPaymentRow p = lock(id, rowVer, "APPROVED");
         requireOther(p, adminUserId);
+        ledger.requirePayable(ls.stream().map(r -> r.purchaseLedgerId).toList());   // 담은 뒤 검수를 정정해 수량이 줄었을 수 있다
         int tried = attempts(p).size();
         if (tried >= 99) throw conflict("송금 시도가 너무 많습니다. 이 지급을 취소하고 새로 작성하세요.");
         p.transferReferenceNo = tried == 0 ? p.supplierPaymentNo : p.supplierPaymentNo + "-" + (tried + 1);

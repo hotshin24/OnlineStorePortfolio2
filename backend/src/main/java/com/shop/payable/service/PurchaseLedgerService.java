@@ -1,5 +1,7 @@
 package com.shop.payable.service;
 
+import com.shop.common.code.PolicyKey;
+import com.shop.common.code.PolicyValues;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.CamelRows;
 import com.shop.common.web.ErrorCode;
@@ -14,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -30,10 +34,14 @@ public class PurchaseLedgerService {
 
     private final PayableMapper mapper;
     private final PayableRowMapper rows;
+    private final PolicyValues policy;
+    private final Clock clock;
 
-    public PurchaseLedgerService(PayableMapper mapper, PayableRowMapper rows) {
+    public PurchaseLedgerService(PayableMapper mapper, PayableRowMapper rows, PolicyValues policy, Clock clock) {
         this.mapper = mapper;
         this.rows = rows;
+        this.policy = policy;
+        this.clock = clock;
     }
 
     /** 매입 확정. 원장 키가 하나뿐이라 같은 입고 줄이 두 번 들어가지 않는다 */
@@ -59,8 +67,8 @@ public class PurchaseLedgerService {
         List<String> returns = mapper.findLiveReturnsOfLine(receiptLineId);
         if (!returns.isEmpty())
             throw new BusinessException(ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT, "이 물건에 걸린 업체 반품이 있어 정정할 수 없습니다. 먼저 취소하세요: " + String.join(", ", returns));
-        Long id = mapper.findConfirmIdOfLine(receiptLineId);
-        if (id != null) reverse(rows.lockPurchaseLedgers(List.of(id)).getFirst(), now);
+        List<Long> ids = mapper.findLiveConfirmIdsOfLine(receiptLineId);   // 나눠 담으려고 쪼갠 줄이면 여러 행
+        if (!ids.isEmpty()) for (PurchaseLedgerRow r : rows.lockPurchaseLedgers(ids)) reverse(r, now);
     }
 
     static String deductKey(long vendorReturnId, int sn) { return "DEDUCT:RETURN:" + vendorReturnId + ":" + sn; }
@@ -89,7 +97,7 @@ public class PurchaseLedgerService {
     }
 
     /** 금액과 수량을 다시 계산하지 않고 그대로 뒤집는다. 원래 행이 이미 지급에 담겼어도 그 지급은 건드리지 않고, 뒤집은 행이 다음 지급에 담긴다 */
-    void reverse(PurchaseLedgerRow o, LocalDateTime now) {
+    long reverse(PurchaseLedgerRow o, LocalDateTime now) {
         PurchaseLedgerRow r = new PurchaseLedgerRow();
         r.ledgerKeyVal = "CORRECTION:" + o.purchaseLedgerId;
         r.purchaseLedgerEventCd = "CORRECTION";
@@ -105,6 +113,48 @@ public class PurchaseLedgerService {
         r.occurredAt = now;
         r.subcontractActAppliedYn = o.subcontractActAppliedYn;
         rows.insertPurchaseLedger(r);
+        return r.purchaseLedgerId;
+    }
+
+    /**
+     * 검수한 수량만 먼저 치르려고 대금 한 줄을 둘로 나눈다 (부분 지급, 2026-12-25 사용자 답). 원래 행을 뒤집고 [나눈 수량, 나머지] 두 행을 같은 입고 줄로 다시 적는다.
+     * 나머지 금액은 원래 금액에서 뺀 값이라 합계가 1원도 달라지지 않는다. 물건을 산 날은 그대로이므로 세 행 모두 원래 일시로 적는다.
+     *
+     * @return 이번 지급에 함께 담을 행 번호: 원래 행, 뒤집은 행, 나눈 행
+     */
+    @Transactional
+    public List<Long> split(long purchaseLedgerId, int qty) {
+        List<PurchaseLedgerRow> found = rows.lockPurchaseLedgers(List.of(purchaseLedgerId));
+        if (found.isEmpty() || !"CONFIRM".equals(found.getFirst().purchaseLedgerEventCd) || found.getFirst().receiptLineId == null) throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "나눌 수 있는 대금이 아닙니다.");
+        PurchaseLedgerRow o = found.getFirst();
+        if (o.supplierPaymentId != null) throw blocked("이미 지급에 담긴 대금입니다.", List.of(o.purchaseLedgerId));
+        if (!mapper.findLiveConfirmIdsOfLine(o.receiptLineId).contains(o.purchaseLedgerId)) throw blocked("이미 나눴거나 정정된 대금입니다. 목록을 다시 열어 주세요.", List.of(o.purchaseLedgerId));
+        BigDecimal part = BigDecimal.valueOf(qty), rest = o.ledgerQty.subtract(part);
+        if (!"KRW".equals(o.currencyCd)) throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "지금은 원화 대금만 나눌 수 있습니다.");   // 외화는 처음 금액의 누계로 나눠야 해서 외화 원장과 함께 연다
+        if (qty < 1 || rest.signum() <= 0) throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "나눌 수량은 1장 이상이고 전체 " + o.ledgerQty.stripTrailingZeros().toPlainString() + "장보다 적어야 합니다.");
+        BigDecimal amt = o.krwAmt.multiply(part).divide(o.ledgerQty, 0, RoundingMode.HALF_UP);
+        long back = reverse(o, o.occurredAt), first = piece(o, 1, part, amt);
+        piece(o, 2, rest, o.krwAmt.subtract(amt));
+        requirePayable(List.of(o.purchaseLedgerId, back, first));   // 담을 수 있는 수량보다 많이 나누면 모두 되돌린다
+        return List.of(o.purchaseLedgerId, back, first);
+    }
+
+    private long piece(PurchaseLedgerRow o, int sn, BigDecimal qty, BigDecimal amt) {
+        PurchaseLedgerRow r = new PurchaseLedgerRow();
+        r.ledgerKeyVal = "CONFIRM:RECEIPT:" + o.receiptLineId + ":" + o.purchaseLedgerId + ":" + sn;
+        r.purchaseLedgerEventCd = "CONFIRM";
+        r.supplierVendorId = o.supplierVendorId;
+        r.purchaseOrderLineId = o.purchaseOrderLineId;
+        r.inboundPlanId = o.inboundPlanId;
+        r.receiptLineId = o.receiptLineId;
+        r.ledgerQty = qty;
+        r.currencyCd = o.currencyCd;
+        r.krwAmt = amt;
+        r.foreignAmt = amt;
+        r.occurredAt = o.occurredAt;
+        r.subcontractActAppliedYn = o.subcontractActAppliedYn;
+        rows.insertPurchaseLedger(r);
+        return r.purchaseLedgerId;
     }
 
     // ---------------------------------------------------------------- 지급에 담기
@@ -112,27 +162,32 @@ public class PurchaseLedgerService {
     /** 번호 순으로 잠그고 이 협력사의 지급에 담을 수 있는지 본다. 하나라도 안 되면 409와 그 줄들 */
     List<PurchaseLedgerRow> lockForPayment(long supplierVendorId, Collection<Long> ledgerIds) {
         TreeSet<Long> ids = new TreeSet<>(ledgerIds);
-        List<PurchaseLedgerRow> locked = rows.lockPurchaseLedgers(ids);
+        TreeSet<Long> all = ids.isEmpty() ? ids : new TreeSet<>(mapper.findIdsToLock(ids));
+        List<PurchaseLedgerRow> locked = all.isEmpty() ? List.of() : rows.lockPurchaseLedgers(all).stream().filter(r -> ids.contains(r.purchaseLedgerId)).toList();
         if (locked.size() != ids.size() || locked.stream().anyMatch(r -> r.supplierVendorId != supplierVendorId))
             throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "이 협력사의 대금이 아닌 것이 있습니다.");
         if (locked.stream().anyMatch(r -> !"KRW".equals(r.currencyCd))) throw new BusinessException(ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "지금은 원화 대금만 지급할 수 있습니다.");
         List<Long> taken = locked.stream().filter(r -> r.supplierPaymentId != null).map(r -> r.purchaseLedgerId).toList();
         if (!taken.isEmpty()) throw blocked("다른 지급에 이미 담긴 대금이 있습니다.", taken);
-        requireInspected(ids);
+        requirePayable(ids);
         List<Long> alone = mapper.findUnpairedIds(ids);
         if (!alone.isEmpty()) throw blocked("정정된 대금은 원래 줄과 되돌린 줄을 함께 담아야 합니다.", alone);
+        List<Long> minus = mapper.findLeftOutMinusIds(ids);
+        if (!minus.isEmpty()) throw blocked("같은 발주 줄에 깎거나 되돌릴 금액이 남아 있습니다. 함께 담아 주세요.", minus);
         return locked;
     }
 
     /**
-     * 검수가 덜 끝난 물건의 대금은 담지 못한다. 사용자 확인 대기 중인 규칙이라 이 검사 하나로 떼어 두었다. 답이 "담아도 됨"이면 이 메서드와
-     * PayableMapper.xml의 blockedReason만 고친다.
+     * 납품마다 지급에 담는 수량(이미 담긴 것 포함)이 담을 수 있는 수량(DeliveryQty.payable)을 넘지 못한다. 정정으로 줄어든 납품에서 새 줄만 골라 더 치르는 것도 여기서 막힌다.
+     * 입고 한 줄이 원장 여러 행으로 나뉠 수 있어 행이 아니라 납품으로 센다.
      */
-    void requireInspected(Collection<Long> ledgerIds) {
-        List<Map<String, Object>> open = mapper.findUninspected(ledgerIds);
-        if (open.isEmpty()) return;
-        long left = open.stream().mapToLong(m -> ((Number) m.get("UNINSPECTED_QTY")).longValue()).sum();
-        throw new BusinessException(ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT, "검수가 끝나지 않은 물건이 있습니다. 검수 전 " + left + "장", Map.of("ledgers", CamelRows.all(open)));
+    void requirePayable(Collection<Long> ledgerIds) {
+        LocalDate today = LocalDate.now(clock);
+        int days = policy.number(PolicyKey.SOURCING_INSPECTION_NOTICE_DUE_DAYS);
+        List<DeliveryQty> over = mapper.findDeliveries(ledgerIds).stream().map(m -> DeliveryQty.of(m, today, days)).filter(d -> d.after() > d.payable()).toList();
+        if (!over.isEmpty())
+            throw new BusinessException(ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT, "담을 수 있는 수량보다 " + over.stream().mapToLong(d -> d.after() - d.payable()).sum() + "장 많습니다. 검수한 수량만 나눠 담고, 불량은 업체 반품으로 먼저 정해 주세요.",
+                    Map.of("deliveries", over));
     }
 
     void attach(Collection<PurchaseLedgerRow> ledgers, long supplierPaymentId) {

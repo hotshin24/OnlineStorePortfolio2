@@ -31,7 +31,7 @@ import java.util.Set;
 
 /**
  * 업체 반품·차감 관리자 API (4차, WC-411 A). 발주 메뉴 SCM_PURCHASE_ORDER를 함께 쓰고 담당 브랜드만 다룬다.
- * 창고가 내보내는 API는 아직 없다: 누가 하는지 사용자 답을 기다린다 (서비스는 VendorReturnService.carryOut).
+ * 창고가 내보내는 일은 물류가 한다: AdminVendorReturnCarryOutController.
  */
 @RestController
 @RequestMapping("/api/admin/vendor-returns")
