@@ -169,7 +169,7 @@ function OnePhoto({ reviewId, mediaId }: { reviewId: number; mediaId: number }) 
 }
 
 /** 이의의 진행과 결과 한 줄 */
-function Appeal({ o }: { o?: Objection }) {
+function Appeal({ o }: { o: Objection | null }) {
   if (!o?.at) return null;
   return (
     <p className={styles.sub}>
@@ -270,7 +270,7 @@ function Mine({ r, onChanged, onDelete, onAsk }: { r: MyReview; onChanged: (r: M
                 Edit<span className={styles.srOnly}> your review of {r.productName}</span>
               </Link>
             )}
-            {hidden && r.objection.allowed && (
+            {hidden && r.objection?.allowed && (
               <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), onAsk(null))}>
                 Ask for a review<span className={styles.srOnly}> of this decision</span>
               </button>

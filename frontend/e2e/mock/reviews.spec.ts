@@ -388,8 +388,8 @@ test.describe("내 상품평", () => {
   test("이의는 사진에도 한 번, 지우면 목록에서 빠지고, 활용 동의는 끌 수 있다", async ({ page }) => {
     await mine(page, list);
     const sent: string[] = [];
-    await page.route("**/api/members/me/reviews/*/media/*/objection", (r) => {
-      sent.push(`${r.request().url().split("/me/reviews/")[1]} ${r.request().postDataJSON().content}`);
+    await page.route("**/api/members/me/reviews/*/objection", (r) => {
+      sent.push(`${r.request().url().split("/me/reviews/")[1]} ${JSON.stringify(r.request().postDataJSON())}`);
       return json(r, { ...list[names.indexOf("photoHidden")], photos: [{ ...d.myReviews.photoHidden.photos[0], objection: { allowed: false, at: "2026-12-25T08:00:00", result: null, resultReason: null } }] });
     });
     await page.route("**/api/members/me/reviews/*/media/*/marketing-consent", (r) => (sent.push(`consent ${r.request().postDataJSON().consent}`), json(r, { ...list[0], photos: list[0].photos.map((p) => ({ ...p, marketingUse: false })) })));
@@ -410,7 +410,7 @@ test.describe("내 상품평", () => {
     await page.getByRole("dialog", { name: "Delete this review?" }).getByRole("button", { name: "Delete" }).click();
     await expect(page.getByText("Your review is deleted.")).toBeVisible();
     await expect(page.getByRole("tab", { name: `Reviewed (${list.length - 1})` })).toBeVisible();
-    expect(sent).toEqual(["104/media/601/objection I took it myself.", "consent false", "DELETE"]);
+    expect(sent).toEqual(['104/objection {"mediaId":601,"content":"I took it myself."}', "consent false", "DELETE"]);
   });
 
   test("쓸 것 탭과 운영 정책 쪽", async ({ page }) => {

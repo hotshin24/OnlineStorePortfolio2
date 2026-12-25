@@ -75,11 +75,11 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
       asked.current = new Set();
       return;
     }
-    const ids = items.filter((r) => r.notice === undefined && !asked.current.has(r.reviewId)).map((r) => r.reviewId).slice(0, 30);
+    const ids = items.filter((r) => r.notice === null && !asked.current.has(r.reviewId)).map((r) => r.reviewId).slice(0, 30);
     if (ids.length === 0) return;
     ids.forEach((i) => asked.current.add(i));
     getReactions(ids)
-      .then((r) => setMine((m) => ({ ...m, ...Object.fromEntries(r.items.map((x) => [x.reviewId, x])) })))
+      .then((r) => setMine((m) => ({ ...m, ...Object.fromEntries(r.map((x) => [x.reviewId, x])) })))
       .catch(() => ids.forEach((i) => asked.current.delete(i)));
   }, [items, signedIn]);
 
@@ -125,7 +125,7 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
       const was = mine[id]?.helpfulByMe ?? false;
       setMine((m) => ({ ...m, [id]: { reviewId: id, mine: false, reportedByMe: m[id]?.reportedByMe ?? false, helpfulByMe: on } }));
       if (was !== on)
-        setData((d) => d && { ...d, items: d.items.map((r) => (r.reviewId === id && r.notice === undefined ? { ...r, helpfulCount: Math.max(0, r.helpfulCount + (on ? 1 : -1)) } : r)) });
+        setData((d) => d && { ...d, items: d.items.map((r) => (r.reviewId === id && r.notice === null ? { ...r, helpfulCount: Math.max(0, r.helpfulCount + (on ? 1 : -1)) } : r)) });
     } catch (e) {
       const err = e as ReviewError;
       if (err.status === 404) drop(id);
@@ -214,7 +214,7 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
         <ol className={styles.list} aria-busy={loading || more === "busy"}>
           {items.map((r) => (
             <li key={r.reviewId}>
-              {r.notice !== undefined ? (
+              {r.notice !== null ? (
                 <article id={`rv-${r.reviewId}`} tabIndex={-1} className={styles.notice}>
                   <p>This review is temporarily hidden following a rights infringement request.</p>
                 </article>
@@ -244,7 +244,7 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
       )}
 
       <PhotoViewer viewing={viewing} onChange={setViewing} />
-      {reporting && reporting.notice === undefined && (
+      {reporting && reporting.notice === null && (
         <ReportDialog
           review={reporting}
           onClose={() => setReport(null)}
@@ -271,7 +271,7 @@ function unique(have: ReviewRow[], page: ReviewPage): ReviewRow[] {
 }
 
 function SummaryBox({ s }: { s: Summary }) {
-  const n = { SMALL: s.sizeFeedback.small, TRUE_TO_SIZE: s.sizeFeedback.trueToSize, LARGE: s.sizeFeedback.large };
+  const n = { SMALL: s.sizeSmall, TRUE_TO_SIZE: s.sizeTrueToSize, LARGE: s.sizeLarge };
   const total = n.SMALL + n.TRUE_TO_SIZE + n.LARGE;
   return (
     <div className={styles.summary}>
