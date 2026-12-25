@@ -169,7 +169,7 @@ function OnePhoto({ reviewId, mediaId }: { reviewId: number; mediaId: number }) 
 }
 
 /** 이의의 진행과 결과 한 줄 */
-function Appeal({ o }: { o?: Objection }) {
+function Appeal({ o }: { o: Objection | null }) {
   if (!o?.at) return null;
   return (
     <p className={styles.sub}>
