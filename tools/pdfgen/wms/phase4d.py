@@ -45,7 +45,7 @@ _l['idx'] += ['UK `UK_SCM_LOCATION_STOCK_COUNTING_STOCKTAKE_LINE_ID` (`COUNTING_
 
 # 선반 이동 기록 22 → 23 (WC-401 A)
 _m4 = _t4('STOCK_MOVEMENT')
-_more(_m4, '근거 작업', [_c('CLAIM_ITEM_ID', '수선 클레임 상품 식별 번호', 'Repair Claim Item Identifier', 'BIGINT', 'Y', 'IX (값 참조, FK 없음), CK (테이블 수준)', '부자재를 쓴 수선 클레임 상품. 운영자재 원장의 같은 칸과 값이 같다. 원장 행, 현재고, 선반 재고, 이 행을 한 트랜잭션에서 고친다 (WC-401 A).')])
+_more(_m4, '근거 작업', [_c('CLAIM_ITEM_ID', '수선 클레임 상품 식별 번호', 'Repair Claim Item Identifier', 'BIGINT', 'Y', '값 참조 (FK 없음), CK (테이블 수준)', '부자재를 쓴 수선 클레임 상품. 운영자재 원장의 같은 칸과 값이 같다. 원장 행, 현재고, 선반 재고, 이 행을 한 트랜잭션에서 고친다 (WC-401 A).')])
 _BASIS = ('RECEIPT_LINE_ID', 'RELOCATION_LINE_ID', 'PICKING_LINE_ID', 'STOCKTAKE_LINE_ID', 'DISPOSAL_WORK_LINE_ID', 'SET_WORK_ID', 'CLAIM_ITEM_ID')
 _IN, _OUT, _INNER = "('RECEIVING', 'INITIAL', 'SET_BREAKDOWN', 'SET_ASSEMBLY')", "('DEPARTURE', 'DISPOSAL', 'PACKAGING_USE', 'REPAIR_MATERIAL_USE')", "('PUTAWAY', 'REPLENISHMENT', 'REARRANGEMENT', 'PICK_RETURN', 'PICKING')"
 _m4['check'] = [

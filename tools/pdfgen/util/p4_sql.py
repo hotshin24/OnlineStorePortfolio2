@@ -4,12 +4,14 @@
 import os, pprint, re, sys
 H = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(os.path.dirname(H), 'ddl'); sys.path.insert(0, D)
 import gen as G, model as M
+sys.path.insert(0, H)
+from p4_shelf import SHELF   # 선반 창고 12개의 CHECK 이름
 TABLES = {'sou': ('SCM_SUPPLIER', 'SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_PURCHASE_ORDER_DOCUMENT', 'SCM_DELIVERY_RECEIPT', 'SCM_VENDOR_RETURN', 'SCM_RECEIPT_COST', 'SCM_SUPPLIER_PAYMENT', 'SCM_PURCHASE_LEDGER',
                   'SCM_EXCHANGE_RATE', 'SCM_SEASON_PLAN', 'SCM_STYLE_TARGET_COST', 'SCM_PRODUCTION_PLAN', 'SCM_CARGO_SHIPMENT', 'SCM_CARGO_SHIPMENT_ITEM', 'SCM_LANDED_COST_CHARGE', 'SCM_DELIVERY_CONFIRMATION', 'SCM_FACTORY_INSPECTION', 'SCM_PRODUCTION_SCHEDULE', 'SCM_COLOR_SWATCH', 'SCM_MATERIAL'),
           'wms': ('SCM_RECEIPT', 'SCM_RECEIPT_LINE', 'SCM_RECEIPT_INSPECTION', 'SCM_RECEIPT_INSPECTION_LINE', 'SCM_STOCK_LOT', 'SCM_DISPOSAL_WORK', 'SCM_DISPOSAL_WORK_LINE', 'SCM_SUPPLY_ITEM'),
           'inv': ('INV_SUPPLY_STOCK', 'INV_SUPPLY_LEDGER', 'INV_SUPPLY_MONTHLY_SNAPSHOT')}
 # (테이블, 문장에 든 표시): CHECK 이름. 이름은 무엇을 막는지로 짓는다
-NAME = {('SCM_PURCHASE_ORDER', "'PRODUCTION') = (STYLE_ID"): 'PRODUCTION', ('SCM_PURCHASE_ORDER', '`PRODUCTION_PLAN_ID IS NULL OR'): 'PLAN_PRODUCTION_ONLY', ('SCM_PURCHASE_ORDER', 'OR PRODUCTION_PLAN_ID IS NOT NULL'): 'PLAN_REQUIRED',
+NAME = {('SCM_DISPOSAL_WORK', '매각 정정 작업의 매각 금액'): 'APP', ('SCM_PURCHASE_ORDER', "'PRODUCTION') = (STYLE_ID"): 'PRODUCTION', ('SCM_PURCHASE_ORDER', '`PRODUCTION_PLAN_ID IS NULL OR'): 'PLAN_PRODUCTION_ONLY', ('SCM_PURCHASE_ORDER', 'OR PRODUCTION_PLAN_ID IS NOT NULL'): 'PLAN_REQUIRED',
  ('SCM_SUPPLIER', 'SEWING_ROLE_YN'): 'ROLE', ('SCM_SUPPLIER', 'TAX_INVOICE_DAY'): 'TAX_INVOICE_DAY', ('SCM_SUPPLIER', 'TERMINATED'): 'TRADE_END_DT', ('SCM_SUPPLIER', 'EVALUATION_GRADE'): 'EVALUATION', ('SCM_SUPPLIER', 'PREPAID_BALANCE'): 'PREPAYMENT',
  ('SCM_PURCHASE_ORDER', '^PO'): 'PURCHASE_ORDER_NO', ('SCM_PURCHASE_ORDER', 'DELIVERY_WAREHOUSE_ID'): 'DELIVERY_PLACE', ('SCM_PURCHASE_ORDER', 'PLAN_EXCHANGE'): 'PLAN_EXCHANGE_RATE', ('SCM_PURCHASE_ORDER', 'WRITTEN_BY'): 'APPROVED_BY_OTHER', ('SCM_PURCHASE_ORDER', "NOT IN ('CONFIRMED'"): 'CONFIRMED', ('SCM_PURCHASE_ORDER', "'CANCELED') ="): 'CANCELED',
  ('SCM_PURCHASE_ORDER_DOCUMENT', "'CHANGE') ="): 'CHANGE', ('SCM_PURCHASE_ORDER_DOCUMENT', "`DOCUMENT_STATUS_CD = 'DRAFT'"): 'ISSUED', ('SCM_PURCHASE_ORDER_DOCUMENT', '`SUBCONTRACT'): 'SUBCONTRACT_TERM', ('SCM_PURCHASE_ORDER_DOCUMENT', '`(PRICE_LINKAGE'): 'PRICE_LINKAGE',
@@ -78,8 +80,12 @@ IXHAND = {(_IL, '`BUSINESS_DT`)'): [('IX', 'IX_INV_SUPPLY_LEDGER_SUPPLY_STOCK_ID
  (_IL, '`LEDGER_KEY_VAL`'): [('UK', 'UK_INV_SUPPLY_LEDGER_LEDGER_KEY_VAL', 'LEDGER_KEY_VAL'), ('UK', 'UK_INV_SUPPLY_LEDGER_REVERSED_SUPPLY_LEDGER_ID', 'REVERSED_SUPPLY_LEDGER_ID')],
  (_IL, '`REQUESTED_BY_ADMIN_USER_ID`'): [('IX', 'IX_INV_SUPPLY_LEDGER_REQUESTED_BY_ADMIN_USER_ID', 'REQUESTED_BY_ADMIN_USER_ID'), ('IX', 'IX_INV_SUPPLY_LEDGER_APPROVED_BY_ADMIN_USER_ID', 'APPROVED_BY_ADMIN_USER_ID')],
  ('INV_SUPPLY_MONTHLY_SNAPSHOT', '`SNAPSHOT_YM`)'): [('UK', 'UK_INV_SUPPLY_MONTHLY_SNAPSHOT_SUPPLY_STOCK_ID_SNAPSHOT_YM', 'SUPPLY_STOCK_ID, SNAPSHOT_YM')]}
-used = set()
+used = set(); ONLY = sys.argv[1:]   # 폴더를 주면 그 폴더만 (다른 세션이 고치는 중인 폴더를 건드리지 않게)
+TABLES['wms'] += tuple(SHELF); _LEFT = {t: list(v) for t, v in SHELF.items()}
 def ck(t, s):
+    if t in SHELF:
+        if not s.startswith('`'): return [('APP', s.replace('`', '')), ('BATCH', '위 조건을 매일 검증이 대조한다')]
+        return [('CK', _LEFT[t].pop(0), s[1:s.index('`', 1)])]
     hit = [v for (tt, mark), v in NAME.items() if tt == t and mark in s]; assert len(hit) == 1, (t, s, hit); k = (t, hit[0]); assert k not in used, k; used.add(k)
     if hit[0] == 'APP': return [('APP', s.replace('`', '')), ('BATCH', '위 조건을 매일 검증이 대조한다')]
     if k in HAND: return [('CK', hit[0], HAND[k])]
@@ -102,7 +108,7 @@ def ix(t, s):
             if d == 0: break
         return [(kind, name, re.sub(r'\((\w+)\)(?=,|$)', r'\1', rest[1:i].replace('`', '')))]
     body = rest[1:rest.index(')')]; cols = re.findall(r'`(\w+)`', body); assert cols, (t, s); return [(kind, name, ', '.join(cols))]
-for f, names in TABLES.items():
+for f, names in ((f, n) for f, n in TABLES.items() if not ONLY or f in ONLY):
     T = {t['t']: t for t in M._load(f).T}; p = os.path.join(D, 'next', f'sql_{f}.py'); cur = {}; seen = {}
     if os.path.exists(p): exec(open(p, encoding='utf-8').read(), cur)
     out = [f'# {f} 4차 DDL 대응 파일. ROWS는 util/p4_sql.py가 만든다. 손으로 고치지 않는다.', 'ROWS = {']
@@ -118,4 +124,6 @@ for f, names in TABLES.items():
     out.append('}')
     for k in ('COL', 'GEN', 'TABLE'): out.append(f'{k} = {pprint.pformat(cur.get(k, {}), width=200)}')
     open(p, 'w', encoding='utf-8').write('\n'.join(out) + '\n'); print('씀', os.path.basename(p), len(seen), '제약')
-left = {(t, v) for (t, _m), v in NAME.items()} - used; assert not left, ('원본에서 사라진 문장', left); assert set(HAND) <= used
+_did = {t for f, n in TABLES.items() if not ONLY or f in ONLY for t in n}
+left = {(t, v) for (t, _m), v in NAME.items() if t in _did} - used; assert not left, ('원본에서 사라진 문장', left); assert {k for k in HAND if k[0] in _did} <= used
+assert 'SCM_ZONE' not in _did or not any(_LEFT.values()), ('선반 창고의 문장 수가 다름', _LEFT)

@@ -56,6 +56,11 @@ UNITS = [
     {'file': 'V139__scm_supply.sql', 'basis': 'WC-415 A, WC-416 A, WC-427 A, IC-601 A, IC-602 A (2026-12-25 09:47 승인)',
      'tables': [('sou', 'SCM_MATERIAL'), ('wms', 'SCM_SUPPLY_ITEM'), ('inv', 'INV_SUPPLY_STOCK'), ('inv', 'INV_SUPPLY_LEDGER'), ('inv', 'INV_SUPPLY_MONTHLY_SNAPSHOT')]},
     {'file': 'V140__code_scm_supply.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    # 17번: 선반 창고 12개. 원본은 10번의 wms/phase4d.py. 선반 이동 기록은 WC-448의 답으로 칸이 늘 수 있어 파일을 나눔. 입고·처분 작업의 새 유일 키 3개는 27번의 V156
+    {'file': 'V143__scm_shelf.sql', 'basis': 'WC-401 A~WC-405 A, WC-442 A, WC-427 A (사용자 승인 2026-12-25 11:20, 11:54, 09:57)',
+     'tables': [('wms', x) for x in ('SCM_ZONE', 'SCM_SET_WORK_STANDARD', 'SCM_PICKING', 'SCM_PICKING_LINE', 'SCM_RELOCATION', 'SCM_RELOCATION_LINE', 'SCM_STOCKTAKE', 'SCM_STOCKTAKE_LINE', 'SCM_SET_WORK', 'SCM_LOCATION_STOCK', 'SCM_PACK_VERIFICATION')]},
+    {'file': 'V144__scm_stock_movement.sql', 'basis': 'WC-401 A, WC-427 A (위와 같음)', 'tables': [('wms', 'SCM_STOCK_MOVEMENT')]},
+    {'file': 'V145__code_scm_shelf.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 27번: 하도급 감액 서면을 승인할 때 적는 칸 3개. 앞 파일과 따로 넣고 뺄 수 있게 나눔
     {'file': 'V150__scm_vendor_return_deduction_notice.sql', 'basis': 'WC-262 A (하도급 감액은 서면을 미리 줌)',
      'changes': [('SCM_VENDOR_RETURN', '*')]},
