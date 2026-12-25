@@ -226,6 +226,12 @@ public class AiAnswerReader {
             String kept = about.isEmpty() && found != null ? ShopTalk.result(found) : ShopTalk.kept(about, given, evidence.values(), found);
             text = found != null && !kept.isEmpty() && !ok.text(kept) ? ShopTalk.result(found) : kept;
         }
+        List<String> told = List.of();
+        if (rules.forAdmin() && !text.isEmpty() && !text.equals(Executions.ONLY_READ)) {   // 기록의 상태를 말하는 자리는 서버가 쓴다
+            Records.Told t = Records.tell(text, evidence, rules);
+            told = t.lines();
+            if (!t.text().equals(String.join(" ", text.split("(?<=[.!?。])\\s+|\\n")))) text = t.text().isEmpty() ? Executions.ONLY_READ : t.text();
+        }
         String echoed = null;
         if (rules.forAdmin() && !text.isEmpty() && !text.equals(Executions.ONLY_READ)) {   // 사람이 질문에 적은 수를 조회한 사실로 되돌려 말하지 않는다 (HX-34)
             List<String> kept = new ArrayList<>();
@@ -252,6 +258,9 @@ public class AiAnswerReader {
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
         if (foreign) text = text + "\n" + Foreign.NOTICE;
+        if (!told.isEmpty()) text = text.equals(Executions.ONLY_READ) ? String.join("\n", told) : text + "\n" + String.join("\n", told);
+        String period = rules.forAdmin() ? Records.period(given, evidence.values()) : null;
+        if (period != null) text = text + "\n" + period;
         if (echoed != null) text = text + "\n" + Premise.note(echoed, evidence.values());
         return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null, claimed && !rules.forAdmin() ? new AiAnswer.Execution(Executions.NOT_EXECUTED, "Nothing has been added, ordered or changed.", List.of(), List.of()) : null);
     }
@@ -268,7 +277,7 @@ public class AiAnswerReader {
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
     private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
-        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text, evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || otherRow(text, evidence.values()) || Overreach.judged(text)
+        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text, evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || contradicts(text, evidence.values()) || otherRow(text, evidence.values()) || Overreach.judged(text)
                 || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
     }
 
@@ -294,6 +303,28 @@ public class AiAnswerReader {
             while (m.find()) if (!mine.contains(Allowed.number(m.group(1)))) return true;
         }
         return false;
+    }
+
+    private static final Pattern LIMIT_KEPT = Pattern.compile("한도(?:를|는|도)? ?(?:넘지 않|넘기지 않|초과하지 않|지켰|지킵)|한도 ?(?:안|이내|범위)(?:에|의|입|이)"), ACTUAL = Pattern.compile("실제|실적|(?:였|이었|했|됐|늘었|팔렸|올렸)습니다"),
+            NORMAL = Pattern.compile("정상|통과|문제(?:가|는)? ?없|이상(?:이|은)? ?없"), VIOLATED = Pattern.compile("위반");
+
+    /** 조회한 줄과 반대로 말하는가: 넘은 한도를 지켰다고, 계산한 값을 실적이라고, 위반이 있는 검사를 정상이라고 (HX-3, STB-154) */
+    private static boolean contradicts(String text, Collection<Outcome> evidence) {
+        for (String s : text.split("(?<=[.!?。])\\s+|\\n")) for (Outcome o : evidence) {
+            if (!o.ok()) continue;
+            if (LIMIT_KEPT.matcher(s).find() && java.util.stream.Stream.concat(o.rows().stream(), java.util.stream.Stream.of(o.summary())).anyMatch(r -> over(r))) return true;
+            if (o.tool().startsWith("simulate") && ACTUAL.matcher(s).find() && MEASURED.matcher(CODE.matcher(s).replaceAll(" ")).results().map(m -> Allowed.number(m.group(1))).anyMatch(n -> o.rows().stream().anyMatch(r -> r.entrySet().stream().anyMatch(e -> e.getKey().matches("projected.*|salesDiff.*|afterCost.*|stockLimited.*") && e.getValue() instanceof Number v && Allowed.number(new BigDecimal(v.toString()).abs().toPlainString()).equals(n))))) return true;
+            for (Map<String, Object> r : o.rows()) if (r.get("jobNm") instanceof String job && s.contains(job)) {
+                if (NORMAL.matcher(s).find() && !s.matches(".*(?:정상(?:이|은|으로)? ?(?:아니|아닙|볼 수 없)|않).*") && !"정상".equals(r.get("verdict"))) return true;
+                if (VIOLATED.matcher(s).find() && !s.matches(".*(?:없|않|0 ?건).*") && (r.get("violatedCnt") != null ? r.get("violatedCnt") : r.get("violationCnt")) instanceof Number v && v.longValue() == 0) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean over(Map<String, Object> r) {
+        Object v = r.get("overLimit");
+        return Boolean.TRUE.equals(v) || "예".equals(v) || "Y".equals(v) || r.get("overLimitStyleCnt") instanceof Number n && n.longValue() > 0 || r.get("newPrices") instanceof List<?> l && l.stream().anyMatch(x -> x instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("overLimit")));
     }
 
     private static final Pattern MEASURED = Pattern.compile("([0-9][0-9,]*(?:[.][0-9]+)?) ?(?:%|원|장|개(?!월)|건|명|벌|켤레|위(?![가-힣]*반))");
