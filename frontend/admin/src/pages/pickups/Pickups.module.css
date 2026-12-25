@@ -65,3 +65,38 @@
 .card {
   margin-bottom: var(--sp30);
 }
+
+/* 보기 단추 (오지 않은 상품 심사, 고객센터 목록과 같은 모양) */
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  margin-bottom: var(--sp20);
+}
+
+.view {
+  padding: var(--sp10) var(--sp15);
+  font: inherit;
+  font-size: var(--fs13);
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  cursor: pointer;
+}
+
+.view b {
+  margin-left: var(--sp10);
+}
+
+.view[aria-pressed="true"] {
+  border-color: var(--c-text);
+  font-weight: 500;
+}
+
+.steps {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

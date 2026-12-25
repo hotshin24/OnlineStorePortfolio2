@@ -1127,3 +1127,8 @@ export const COUNTRY: CodeList = [
   ["KR", "대한민국"], ["CN", "중국"], ["VN", "베트남"], ["IT", "이탈리아"], ["PT", "포르투갈"], ["IN", "인도"],
   ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"],
 ];
+
+// 오지 않은 반품 상품의 심사 (22번, CL-220). 단계는 목록의 STAGE, 한 일은 이력의 사유 코드
+export const LOST_CLAIM_STAGE: CodeList = [["START", "심사 시작 전"], ["REVIEW", "결정 대기"], ["REJECTED", "거절함"], ["APPROVED", "승인함"]];
+export const LOST_CLAIM_STEP: CodeList = [["LOST_CLAIM_REVIEW_REQUESTED", "심사 요청"], ["LOST_CLAIM_APPROVED", "승인"], ["LOST_CLAIM_REJECTED", "거절"], ["LOST_CLAIM_OBJECTED", "고객의 이의"]];
+export const LOST_CLAIM_OPINION: CodeList = [["ACCEPT", "환불해 주는 것이 맞음"], ["REJECT", "환불하지 않는 것이 맞음"]];
