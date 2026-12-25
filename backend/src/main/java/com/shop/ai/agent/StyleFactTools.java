@@ -35,6 +35,7 @@ class StyleFactTools {
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
             Facts f = lookup.id(ToolKit.admin(c), c.code("styleNo")) == null ? null : simulation.facts(ToolKit.admin(c), c.code("styleNo"));
             if (f == null) return Found.none(cond);
+            if (f.soldQty() == null && f.orderableQty() == null) throw new AiTool.NotPermitted();   // 둘 다 볼 수 없으면 0건이 아니라 권한 거절
             List<String> notes = new ArrayList<>();
             notes.add(f.soldQty() == null ? "판매량은 볼 권한이 없음." : "판매량은 " + f.from() + "~" + f.to() + "에 결제된 수량이고 취소와 반품을 빼지 않았다."
                     + (f.unconfirmedDays() > 0 ? " 집계를 확인하지 못한 날이 " + f.unconfirmedDays() + "일 있어 적게 잡혔을 수 있다." : ""));
@@ -42,7 +43,6 @@ class StyleFactTools {
             cond.put("note", String.join(" ", notes));
             if (f.soldQty() != null) cond.putAll(row("from", f.from(), "to", f.to()));
             Map<String, Object> sum = row("styleNo", c.code("styleNo"), "styleNm", f.styleNm(), "soldQty", f.soldQty(), "orderableQty", f.orderableQty(), "unconfirmedDays", f.unconfirmedDays());
-            if (f.soldQty() == null && f.orderableQty() == null) return new Found(List.of(), 0, sum, cond);
             List<Map<String, Object>> rows = f.sizes().stream().map(s -> {
                 Map<String, Object> m = new LinkedHashMap<>(row("color", s.color(), "size", s.size()));
                 if (f.soldQty() != null) m.put("soldQty", s.soldQty());
