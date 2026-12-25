@@ -190,7 +190,7 @@ public class PickupCountService {
             l.countMethodCd = "BOX_LOST";
             l.countedAt = now;
             l.countedByAdminUserId = adminId;
-            if (k.withdrawn(l.pickupRequestItemId)) l.notPackedQty = l.bookedQty;   // 철회한 상품은 넣지 않은 것으로 본다. 배상 청구에도 들어가지 않는다
+            if (k.withdrawn(l.pickupRequestItemId)) l.notPackedQty = l.bookedQty;   // 철회한 상품은 넣지 않은 것으로 본다 [제안, 사용자 답 대기]. 답이 다르면 이 줄만 바꾼다
             else l.courierLostQty = l.bookedQty;
             l.differenceResolvedAt = now;
             l.differenceResolvedByAdminUserId = adminId;
