@@ -214,8 +214,7 @@ class HomeMenuTest {
     @DisplayName("조건: 없거나 모두 꺼지면 빈 메뉴, 같은 종류는 또는, 다른 종류는 그리고, 빼기가 앞선다. 시즌은 정한 시각에 바뀐다")
     void conditions() {
         assertThat(in("test-new")).isEmpty();
-        List<Long> seasons = jdbc.queryForList("SELECT DISTINCT SEASON_ID FROM PRD_STYLE ORDER BY 1", Long.class);
-        long season = jdbc.queryForObject("SELECT SEASON_ID FROM PRD_STYLE WHERE STYLE_ID = ?", Long.class, coat), other = seasons.stream().filter(s -> s != season).findFirst().orElseThrow();
+        long season = jdbc.queryForObject("SELECT SEASON_ID FROM PRD_STYLE WHERE STYLE_ID = ?", Long.class, coat), other = jdbc.queryForObject("SELECT MIN(SEASON_ID) FROM PRD_SEASON WHERE SEASON_ID <> ?", Long.class, season);
         LocalDateTime turn = NOW.plusDays(1);
         rules(menu, rule("SEASON", "INCLUDE", season, null, turn), rule("SEASON", "INCLUDE", other, turn, null));
         assertThat(in("test-new")).containsExactlyInAnyOrderElementsOf(where("SEASON_ID = " + season)).contains(COAT);
