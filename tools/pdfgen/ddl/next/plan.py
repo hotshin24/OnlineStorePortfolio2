@@ -117,7 +117,6 @@ UNITS = [
     {'file': 'V211__mbr_merge_evidence.sql', 'basis': 'C-338 A (2026-12-25 13:03 승인), 확정설계_회원.md 3장', 'changes': [('MBR_ACCOUNT_MERGE_HIST', '*')]},
     {'file': 'V213__pay_withdrawal_forfeiture.sql', 'basis': 'PYC-244 B (2026-12-25 13:03 승인), 확정설계_결제.md 끝', 'changes': [('PAY_POINT_LEDGER', '*')]},
     {'file': 'V214__code_merge_forfeiture.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
-    {'file': 'V215__prd_stat_canceled_comment.sql', 'basis': '3번의 STB-111(V42)이 단일 출처의 설명만 고친 것을 표에도 반영', 'changes': [('PRD_SKU_SALES_DAILY_STAT', 'CANCELED_QTY')]},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}
