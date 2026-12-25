@@ -134,4 +134,19 @@ class MeetingFactsTest {
         assertThat(MeetingConflicts.Focus.EVERYTHING.narrow(price())).isNotNull();
         assertThat(MeetingConflicts.Focus.EVERYTHING.has(A)).isTrue();
     }
+
+    @Test
+    @DisplayName("부르는 도우미가 줄어도 앞 회차의 할인 요청 상품이 이어진다. 사람이 다른 상품을 말하거나 전체라고 할 때만 바뀐다. 여럿이면 모르는 것이다")
+    void carriesOver() {
+        String pcr = "PCR-20261220-001", boots = "MW26FWBT101";
+        Map<String, Object> jacket = Map.of("styleNo", A, "discounts", List.of(Map.of("requestNo", pcr))), other = Map.of("styleNo", boots), more = Map.of("styleNo", "MW26FWCT109", "discounts", List.of(Map.of("requestNo", "PCR-20261220-002")));
+        JsonNode first = AiRunStore.JSON.valueToTree(Map.of("products", List.of(other, jacket))), all = AiRunStore.JSON.valueToTree(Map.of("subject", new Subject("ALL", List.of(), List.of()), "products", List.of(other, jacket))), two = AiRunStore.JSON.valueToTree(Map.of("products", List.of(jacket, more)));
+        String q = "판매 실적과 재고 상황을 고려하면 지금 할인이 꼭 필요할까요?";
+        for (JsonNode was : List.of(first, all)) for (String s : List.of("ONE", "UNKNOWN", "", "ALL"))
+            assertThat(AiMeeting.subject(AiMeeting.carried(s, q, was), NOW + q, was, List.of())).as(s).isEqualTo(new Subject("REQUEST", List.of(pcr), List.of(A)));
+        assertThat(AiMeeting.carried("ALL", "전체 상품으로 다시 정리해 주세요", first)).isEqualTo("ALL");
+        assertThat(AiMeeting.carried("ALL", q, null)).as("첫 회차").isEqualTo("ALL");
+        assertThat(AiMeeting.subject("ONE", NOW + boots + "는 어때요?", first, List.of()).styleNos()).containsExactly(boots);
+        assertThat(AiMeeting.subject(AiMeeting.carried("ALL", q, two), NOW + q, two, List.of()).scope()).isEqualTo("UNCLEAR");
+    }
 }
