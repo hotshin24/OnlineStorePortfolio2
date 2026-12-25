@@ -85,6 +85,7 @@ export function PhotoSearch({ file, onSend, onCancel }: { file: File; onSend: (q
       <h3 id="photo-h" ref={heading} tabIndex={-1}>
         Choose one item to search
       </h3>
+      <div className={styles.cropSide}>
       {src && (
         <PhotoCropper
           src={src}
@@ -102,6 +103,8 @@ export function PhotoSearch({ file, onSend, onCancel }: { file: File; onSend: (q
         {!crop && <p>Move or resize the box to cover just one item.</p>}
         {whole && <p className={form.alert}>Please select just the item, not the whole photo.</p>}
       </div>
+      </div>
+      <div className={styles.sendSide}>
       {out && (
         <figure className={styles.preview}>
           {/* eslint-disable-next-line @next/next/no-img-element -- 브라우저 메모리의 사진(blob:) */}
@@ -133,6 +136,7 @@ export function PhotoSearch({ file, onSend, onCancel }: { file: File; onSend: (q
       <button type="button" className={ai.link} onClick={onCancel}>
         Cancel
       </button>
+      </div>
     </section>
   );
 }

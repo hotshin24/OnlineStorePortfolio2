@@ -32,6 +32,22 @@ export const SEARCH_SORTS: { value: SearchSort; label: string }[] = [
 export const isBudget = (kind: string) => kind === "MAX_PRICE" || kind === "PRICE_BELOW";
 export const MAX_COMPARE = 4;
 
+export type Check = { label: string; met: boolean };
+/**
+ * 상품 하나가 조건을 채우는지. 가격은 카드에 보이는 DB의 판매가와 여기서 견주고, 나머지는 서버가 DB에서 그 조건으로 거른 결과다. AI의 말은 쓰지 않는다.
+ * relaxed: 맞는 상품이 없어 서버가 뺀 희망 조건. 채웠다고 보이지 않는다. sameColor: 서버가 고른 색을 보고 있는지 (색 조건은 그 색에만 맞다)
+ */
+export function checksOf(s: SearchView, price: number | undefined, sameColor: boolean): Check[] {
+  const met = (c: Condition) => {
+    if (c.kind === "COLOR") return sameColor;
+    if (c.kind !== "MAX_PRICE" && c.kind !== "PRICE_BELOW" && c.kind !== "MIN_PRICE") return true;
+    const v = Number(c.value);
+    if (price == null || !Number.isFinite(v)) return false;
+    return c.kind === "MAX_PRICE" ? price <= v : c.kind === "PRICE_BELOW" ? price < v : price >= v;
+  };
+  return [...s.conditions.map((c) => ({ label: c.label, met: met(c) })), ...s.relaxed.map((c) => ({ label: c.label, met: false }))];
+}
+
 type Row = Record<string, unknown>;
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter((x): x is Row => typeof x === "object" && x !== null) : []);
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);

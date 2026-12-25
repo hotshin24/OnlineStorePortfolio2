@@ -73,7 +73,8 @@ export function FindPanel({ photoFirst = false }: { photoFirst?: boolean }) {
     requestAnimationFrame(() => opener.current?.focus());
   };
   return (
-    <>
+    // data-wide: 넓은 화면에서 서랍을 넓힌다 (BagDrawer.module.css)
+    <div data-wide="">
       {picker}
       {!file && (
         <div className={styles.entry}>
@@ -110,7 +111,7 @@ export function FindPanel({ photoFirst = false }: { photoFirst?: boolean }) {
         }
         lead={(t) => <PhotoLead turn={t} url={sent} />}
       />
-    </>
+    </div>
   );
 }
 
@@ -141,7 +142,8 @@ function PhotoLead({ turn: t, url }: { turn: AiTurn; url: string | null }) {
   return (
     <div className={styles.lead}>
       {/* eslint-disable-next-line @next/next/no-img-element -- 브라우저 메모리의 사진(blob:)은 next/image가 다루지 못한다 */}
-      {url ? <img src={url} alt="Your photo, selected area" /> : <p>Photo not kept.</p>}
+      {url ? <img src={url} alt="Your photo, selected area" /> : <p className={styles.gone}>Photo not kept.</p>}
+      <h3>Your photo</h3>
       {seen && (
         <dl aria-label="What we saw">
           {line("Type", seen.type)}
@@ -150,7 +152,6 @@ function PhotoLead({ turn: t, url }: { turn: AiTurn; url: string | null }) {
           {line("Pattern", seen.pattern, true)}
         </dl>
       )}
-      <p>Similar items from our store. They may not be the item in your photo.</p>
     </div>
   );
 }

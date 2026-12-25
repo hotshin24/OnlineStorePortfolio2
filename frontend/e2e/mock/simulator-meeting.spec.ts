@@ -52,7 +52,7 @@ const REPORT = {
   text: "가격 결재 도우미, 운영 도우미의 답을 모았습니다. 판단이 갈린 상품이 1개 있습니다.\n확인하지 못한 부분: 매일 검증 해설 (실패), 매출 분석 (권한 없음). 문제가 없다는 뜻이 아닙니다.\n최종 판단과 승인은 사람이 합니다.", tables: [], drafts: [], products: [], fake: true,
   checkPoints: ["기한이 지난 주문 상품 3건", "MW26FWKN103의 입고 예정"], links: [{ label: "공급 기한", path: "/orders/supply-deadlines" }], sources: [{ label: "가격 변경 요청 목록", readAt: "2026-12-25T10:00:00" }],
   meeting: {
-    conflicts: [{ styleNo: "MW26FWKN103", pair: "할인 요청과 적은 재고", sides: [{ agent: "가격 결재 도우미", fact: "할인 요청 PCR-20261225-001 (결재 대기, 최대 60%)" }, { agent: "운영 도우미", fact: "Navy / M 재고 2장" }] }],
+    conflicts: [{ styleNo: "MW26FWKN103", pair: "할인 요청이 있는데 재고가 적음", sides: [{ agent: "가격 결재 도우미", fact: "가격 변경 요청 PCR-20261225-001, 최대 할인율 60%, 결재 대기" }, { agent: "운영 도우미", fact: "재고 Navy / M 2장" }] }],
     notCompared: ["상품 판매 순위가 답에 없어 잘 팔리는 상품과는 견주지 못했습니다."],
     basis: [{ agent: "운영 도우미", what: "재고 조회", period: null, scope: "모든 창고", readAt: "2026-12-25T10:00:00", whole: true }, { agent: "가격 결재 도우미", what: "가격 변경 요청 목록", period: null, scope: "담당 브랜드", readAt: "2026-12-25T10:00:02", whole: false }],
     order: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"],
@@ -68,22 +68,22 @@ test("회의실: 도우미마다 성공·실패·권한 없음을 구분하고, 
   await page.getByRole("button", { name: "아침 회의" }).click();
   expect(log.starts).toHaveLength(0);   // 고르기만 하고 시작은 사람이 누른다
   await page.getByRole("button", { name: "회의 시작" }).click();
-  await expect(page.getByText("1개 가운데 0개 끝남 · 참여하지 않음 1개")).toBeVisible();
+  await expect(page.getByText("1개 중 0개 완료 · 참여하지 않음 1개")).toBeVisible();
   await shot(page, "회의실_조회중");
   await expect(page.getByRole("heading", { name: "종합 보고서" })).toBeVisible();
-  await expect(page.getByText("3개 가운데 3개 끝남 · 참여하지 않음 1개")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /매일 검증 해설\s*실패/ })).toBeVisible();
+  await expect(page.getByText("3개 중 3개 완료 · 참여하지 않음 1개")).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "시스템 검증 에이전트" })).toContainText(/조회 실패.*데이터 조회 실패해당 항목은 정상으로 판정되지 않았습니다/s);
   await expect(page.getByText("승인해도 되니"), "총괄이 쓴 질문은 보이지 않는다").toHaveCount(0);
-  await expect(page.getByRole("heading", { name: /매출 분석\s*권한 없음/ })).toBeVisible();
+  await expect(page.getByRole("listitem", { name: "매출 분석 에이전트" })).toContainText("권한 없음");
   await expect(page.getByRole("note").filter({ hasText: "확인하지 못한 부분" })).toContainText("매출 분석 (권한 없음)");
-  await expect(page.getByRole("heading", { name: "MW26FWKN103 · 할인 요청과 적은 재고" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "재고 보기" })).toHaveAttribute("href", "/stocks?styleNo=MW26FWKN103");
-  await expect(page.getByRole("link", { name: "시뮬레이터에서 계산" })).toHaveCount(0);   // 상품 통계 권한이 없음
+  await expect(page.getByRole("heading", { name: "MW26FWKN103 · 할인 요청이 있는데 재고가 적음" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "재고 상세" }).first()).toHaveAttribute("href", "/stocks?styleNo=MW26FWKN103");
+  await expect(page.getByRole("link", { name: "할인 시뮬레이션" })).toHaveCount(0);   // 상품 통계 권한이 없음
   // 가격 결재 부분의 표지 (AI-표지 B)와 가짜 모델 표시
-  const price = page.getByRole("listitem", { name: /가격 결재 도우미/ });
-  await price.getByText("답과 근거").click();
+  const price = page.getByRole("listitem", { name: "가격 심사 에이전트" });
+  await price.getByText("분석 내용 및 근거").click();
   await expect(price.getByRole("article", { name: "AI 답" })).toContainText("시스템 검증 결과 및 AI 분석 참고 정보 · 가짜 모델 답 · 시험용");
-  await expect(page.getByText("가격 결재 도우미 · 시스템 검증 결과 및 AI 분석 참고 정보")).toBeVisible();
+  await expect(page.getByText("가격 심사 에이전트 · 시스템 검증 결과 및 AI 분석 참고 정보")).toBeVisible();
   // 총괄이 고른 차례, 부분마다의 근거와 읽은 시각 (AI-142 B)
   const told = page.getByRole("heading", { name: "부분별 정리" }).locator("..").getByRole("listitem");
   await expect(told).toHaveCount(2);
@@ -91,7 +91,7 @@ test("회의실: 도우미마다 성공·실패·권한 없음을 구분하고, 
   await expect(told.first()).toContainText(/근거: 가격 변경 요청 목록 · 담당 브랜드 · .+ 기준 · 일부만 읽음/);
   await expect(told.last()).toContainText(/근거: 재고 조회 · 모든 창고 · .+ 기준/);
   await page.getByText("기준 (근거 2개)").click();
-  await expect(page.getByText("담당 범위가 달라 숫자를 직접 견줄 수 없습니다.")).toBeVisible();
+  await expect(page.getByText("담당 범위가 달라 숫자를 직접 비교할 수 없습니다.")).toBeVisible();
   await noOverflow(page);
   await shot(page, "회의실_보고서");
 });
@@ -106,8 +106,67 @@ test("회의실: 도우미 목록에 없으면 메뉴도 쪽도 열리지 않고
   await page.goto(`${ADMIN}/ai/meeting`);
   await page.getByRole("button", { name: "아침 회의" }).click();
   await page.getByRole("button", { name: "회의 시작" }).click();
-  await expect(page.getByText("갈린 판단을 읽지 못했습니다.")).toBeVisible();
-  await expect(page.getByText("갈린 판단을 찾지 못했습니다")).toHaveCount(0);
+  await expect(page.getByText("교차 분석 결과를 읽지 못했습니다.")).toBeVisible();
+  await expect(page.getByText("겹치는 상품이 없습니다")).toHaveCount(0);
+});
+
+// 결론의 값은 그 실행이 조회한 것이다: 재고, 순위, 할인율, 기간이 바뀐 자료면 문장도 바뀐다 (재고문구-1 A)
+const cross = (no: string, rt: string, rank: number | null, stock: string | null, period: string) => {
+  const d = { agent: "가격 결재 도우미", fact: `가격 변경 요청 PCR-20261225-001, 최대 할인율 ${rt}%, 결재 대기` };
+  const r = rank && { agent: "매출 분석", fact: `판매 순위 ${rank}위, 7장` }, q = stock && { agent: "운영 도우미", fact: `재고 ${stock}` };
+  return { ...REPORT, meeting: { ...REPORT.meeting, notCompared: [], order: [],
+    conflicts: [q && { styleNo: no, pair: "할인 요청이 있는데 재고가 적음", sides: [d, q] }, r && { styleNo: no, pair: "할인 요청이 있는데 이미 잘 팔림", sides: [d, r] }].filter(Boolean),
+    basis: [{ agent: "매출 분석", what: "상품 통계", period, scope: null, readAt: "2026-12-25T10:00:00", whole: true }] } };
+};
+const FOUR = [["PRICE_REVIEW", "가격 결재 도우미"], ["SALES_ANALYST", "매출 분석"], ["OPERATIONS_ASSISTANT", "운영 도우미"], ["DAILY_CHECK_EXPLAINER", "매일 검증 해설"]];
+for (const [name, args, want] of [
+  ["재고 3장", ["MW26FWSB103", "60", 1, "Black / M 3장", "2026-12-18 ~ 2026-12-24"], "최근 7일간 판매 금액 1위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 3장입니다."],
+  ["재고와 순위, 할인율, 기간이 다른 자료", ["MW26FWSB103", "35.5", 4, "Black / M 5장", "2026-12-11 ~ 2026-12-24"], "최근 14일간 판매 금액 4위인 상품에 35.5% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 5장입니다."],
+  ["지난 기간", ["MW26FWSB103", "60", 2, "Black / M 1장", "2026-11-01 ~ 2026-11-30"], "2026-11-01 ~ 2026-11-30간 판매 금액 2위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 1장입니다."],
+  ["순위 없음", ["MW26FWSB103", "60", null, "Black / M 2장", "2026-12-18 ~ 2026-12-24"], "할인 요청이 있는데 재고가 적음. 현재 주문 가능 재고는 2장입니다."],
+  ["재고 없음", ["MW26FWSB103", "60", 1, null, "2026-12-18 ~ 2026-12-24"], "최근 7일간 판매 금액 1위인 상품에 60% 할인 요청이 접수되었습니다."],
+] as [string, Parameters<typeof cross>, string][])
+  test(`회의실의 결론은 조회한 값으로 쓴다: ${name}`, async ({ page }) => {
+    await adminSession(page, ["INV_STOCK:READ"], ROOM);
+    const all = FOUR.map(([cd, nm]) => part(cd, nm, "SUCCEEDED", done("", "조회했습니다.")));
+    await fakeAi(page, "admin", [{ status: "RUNNING", children: FOUR.map(([cd, nm]) => part(cd, nm, "RUNNING")) }, { status: "RUNNING", children: all.map((c, i) => (i < 2 ? c : part(c.agentCd, c.name, "RUNNING"))) }, { ...ok(cross(...args), { children: all }), status: "SUCCEEDED" }]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    await expect(page.getByText("4개 중 2개 완료")).toBeVisible();
+    if (name === "재고 3장") await shot(page, "회의실_둘끝남");
+    const card = page.getByRole("region", { name: args[0], exact: true });
+    await expect(card.getByRole("status")).toHaveText(want);
+    await expect(card).toContainText("가짜 모델 답 · 시험용");
+    await expect(card).toContainText("최종 승인 권한은 관리자에게 있습니다.");
+    await expect(page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }), "관제 권한이 없으면 나오지 않는다").toHaveCount(0);
+    if (name === "재고 3장") { await page.waitForTimeout(1200); await shot(page, "회의실_종합"); }
+    await noOverflow(page);
+  });
+
+test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실행의 내역이 펼쳐진다", async ({ page }) => {
+  await adminSession(page, ["INV_STOCK:READ", "SYS_AI:READ"], ROOM, 200, true);
+  const used = { modelCallCnt: 1, toolCallCnt: 1, inputTokens: 900, outputTokens: 80, costUsd: 0.002 };
+  const node = (runNo: string, agentCd: string, childSn: number, from: number, to: number) => {
+    const at = (s: number) => `2026-12-25T10:00:${String(s).padStart(2, "0")}`;
+    const call = (sn: number, kind: string, a: number, b: number) => ({ kind, sn, turn: sn, attempt: 1, toolCd: "stock_search", askedBySn: 1, menuCd: null, rejectionCd: null, resultCnt: 3, truncated: false, stopCd: "END_TURN", vendorResult: null, waitMs: 0, inputTokens: 900, outputTokens: 80, usageVerified: true, costUsd: 0.002, status: "SUCCEEDED", failureCd: null, startedAt: at(a), endedAt: at(b), durationMs: (b - a) * 1000 });
+    return { runNo, parentRunNo: childSn ? "R1" : null, childSn, agentCd, agentVer: "1", modelNm: "fake", fake: true, budgetCd: "SERVICE", status: "SUCCEEDED", failureCd: null, stepCd: null, acceptedAt: at(0), startedAt: at(from), endedAt: at(to), cancelRequestedAt: null, expiresAt: null, expectedUsd: 0.01, actualUsd: 0.002, queueMs: 0, durationMs: (to - from) * 1000, times: { permitWaitMs: 0, modelMs: 2000, toolMs: 100, openCallCnt: 0 }, usage: used, calls: childSn ? [call(1, "MODEL", from, to)] : [call(1, "MODEL", 0, 2), call(2, "MODEL", 11, 13)] };
+  };
+  const [run, ...children] = [node("R1", "OPERATIONS_MEETING", 0, 0, 13), ...FOUR.map(([cd], i) => node(`R1-${i}`, cd, i + 1, 2, 7 + i))];
+  await page.route("**/api/admin/ops/ai/runs/*", (r) => json(r, { value: { run, children, total: { ...used, modelCallCnt: 6 } }, readAt: "2026-12-25T10:00:20", stale: false }));
+  await fakeAi(page, "admin", [{ ...ok(cross("MW26FWSB103", "60", 1, "Black / M 3장", "2026-12-18 ~ 2026-12-24"), { children: FOUR.map(([cd, nm]) => part(cd, nm, "SUCCEEDED", done("", "조회했습니다."))) }), status: "SUCCEEDED" }]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
+  const ops = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
+  await expect(ops).toContainText("실행 R1");
+  await expect(ops).toContainText("모델 호출");
+  await expect(ops.getByRole("link", { name: "관제센터에서 열기" })).toHaveAttribute("href", "/ops-center/ai/R1");
+  await expect(page).toHaveURL(/\/ai\/meeting$/);
+  await expect(page.getByRole("region", { name: "MW26FWSB103" })).toBeVisible();
+  await shot(page, "회의실_관제펼침");
+  await noOverflow(page);
 });
 
 test("홈의 [오늘 급한 일 정리]: 누를 때만 묻고, 표의 줄마다 상세 화면으로 간다", async ({ page }) => {
