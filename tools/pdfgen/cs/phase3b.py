@@ -38,8 +38,8 @@ _put3(AP, '회원 계정에서 읽을 수 없는 신청인의 이름과 연락�
    ('HASH_KEY_VER', '해시 키 버전', 'Hash Key Version', 'INT', 'Y', '', '', '해시가 있으면 필수 (CK, 회원 C-25).'), _cd3('RESULT_NOTIFICATION_CHANNEL_CD', '결과 통지 수단 코드', 'Result Notification Channel Code', '고른 수단의 연락처가 있어야 한다. 회원 본인은 계정의 연락처로 보낸다 (CK).', n=20),
    _ts3('MOBILE_PHONE_VERIFIED_AT', '휴대폰 확인 일시', 'Mobile Phone Verified At', '화면 접수 때 인증번호를 확인한 시각. **번호가 그 사람의 것이라는 뜻일 뿐, 개인정보 요구의 본인 확인이 아니다** (CL-222 A 조건). 상담원이 대신 적은 번호는 NULL.')]),
   ('수집 동의', [_ts3('PRIVACY_CONSENTED_AT', '개인정보 수집 동의 일시', 'Privacy Consented At', '화면에서 낸 비회원·대리인은 접수 때 필수(서버). 전화로 받으면 안내한 시각.'), _vc3('PRIVACY_NOTICE_VER', '동의한 수집 고지 버전', 'Privacy Notice Version', 20, '법정 문서 `PRIVACY_NOTICE`의 버전. 동의 일시와 짝 (CK). 문구는 [확인 필요: 법무].')]),
-  ('다시 보기', [('LOOKUP_FAILURE_CNT', '다시 보기 실패 횟수', 'Lookup Failure Count', 'INT', 'N', '0', 'CK (0 이상)', '인증번호를 여러 번 다시 받아도 이어서 센다. 성공하거나 잠금이 풀리면 0. 이 두 칸만 고칠 때는 수정 일시를 바꾸지 않는다 (주문 OC-85 A와 같음).'),
-   _ts3('LOOKUP_LOCKED_AT', '다시 보기 잠금 일시', 'Lookup Locked At', '실패가 한도에 닿은 시각. 잠긴 동안은 인증번호도 보내지 않는다.')])],
+  ('다시 보기', [('LOOKUP_FAILURE_CNT', '다시 보기 실패 횟수', 'Lookup Failure Count', 'INT', 'N', '0', 'CK (0 이상)', '인증번호를 여러 번 다시 받거나 브라우저와 접속 주소를 바꿔도 이어서 센다 (CL-227 수정 A). 성공하거나 잠금이 풀리면 0. 이 두 칸만 고칠 때는 수정 일시를 바꾸지 않는다 (주문 OC-85 A와 같음).'),
+   _ts3('LOOKUP_LOCKED_AT', '다시 보기 잠금 일시', 'Lookup Locked At', '실패가 한도에 닿은 시각. 잠긴 동안은 인증번호도 보내지 않는다. 주인은 본인인증(이름과 휴대폰이 신청인과 같음)이나 상담원의 확인 전화로 기다리지 않고 연다 (CL-227 수정 A).')])],
  [('NAME', '이름은 회원 본인이면 NULL, 나머지는 파기 전까지 NOT NULL (CL-79 A)', "(APPLICANT_NM IS NULL) = (APPLICANT_TYPE_CD = 'MEMBER_SELF' OR PII_PURGED_AT IS NOT NULL)"),
   ('RELATIONSHIP', '관계는 대리인만 (CL-87 A)', "RELATIONSHIP_CN IS NULL OR APPLICANT_TYPE_CD IN ('LEGAL_REPRESENTATIVE', 'DELEGATE')"),
   ('CONTACT_PAIR', '암호문과 해시는 짝이고 해시가 있으면 키 버전 NOT NULL (회원 C-25)', "(MOBILE_PHONE_NUMBER_ENC IS NULL) = (MOBILE_PHONE_NUMBER_HASH IS NULL) AND (EMAIL_ENC IS NULL) = (EMAIL_HASH IS NULL) AND (HASH_KEY_VER IS NULL) = (MOBILE_PHONE_NUMBER_HASH IS NULL AND EMAIL_HASH IS NULL)"),
@@ -136,8 +136,13 @@ CODES['IDENTITY_VERIFICATION_METHOD_CD'] = vals(('MEMBER_LOGIN', '회원 로그�
 CODES['REVIEW_STATUS_CD'] = vals(('DRAFT', '작성 중', 'Draft', ''), ('REVIEW_REQUESTED', '검수 요청', 'Review Requested', ''), ('APPROVED', '승인', 'Approved', ''), ('REJECTED', '반려', 'Rejected', '의견 필수'))
 _LP = {r[0]: r for r in LATER_POLICY}; _r = _LP['PRIVACY_REQUEST_LEGAL_DAYS']
 POLICY.append((_r[0], _r[1], _r[2], '10', _r[4], 'CL-82 A, CL-222 A', '접수한 날부터 세는 달력일 (개인정보 보호법 시행령 41조 5항 등). 고객의 답을 기다려도 멈추지 않는다'))
+_OK = '사용자 승인 2026-12-25 12:08'
+POLICY += [('GUEST_VERIFICATION_VALID_PERIOD', '비회원 인증번호 유효 시간', 'Guest Verification Valid Period', '3', 'MINUTE', 'CL-221 A, ' + _OK, '보낼 때 만료 시각을 행에 적는다. 값을 바꿔도 이미 보낸 번호는 그대로'),
+ ('GUEST_VERIFICATION_ATTEMPT_LIMIT', '비회원 인증 실패 한도', 'Guest Verification Attempt Limit', '5', 'COUNT', 'CL-221 A, ' + _OK, '인증번호를 틀릴 수 있는 횟수. 다시 받아도 이어서 센다'),
+ ('GUEST_LOOKUP_LOCK_PERIOD', '비회원 다시 보기 잠금 시간', 'Guest Lookup Lock Period', '30', 'MINUTE', 'CL-221 A, ' + _OK, '한도만큼 틀리면 잠그고, 지나면 저절로 풀린다. 문의와 휴대폰 번호에 걸리고, 주인은 본인인증으로 바로 연다 (CL-227 수정 A)'),
+ ('GUEST_ACCESS_VALID_PERIOD', '비회원 확인 뒤 볼 수 있는 시간', 'Guest Access Valid Period', '30', 'MINUTE', 'CL-221 A, ' + _OK, '확인한 그 문의 하나만. 끝나는 때를 쿠키에 적어 값을 바꿔도 이미 연 화면은 그대로'),
+ ('GUEST_INQUIRY_DAILY_LIMIT', '비회원 하루 문의 한도', 'Guest Inquiry Daily Limit', '5', 'PIECE', 'CL-221 A, ' + _OK, '휴대폰 번호 하나가 하루에 낼 수 있는 문의')]
 CONFIRM = [c for c in CONFIRM if c[0] not in ('정책값', '테이블 이름')] + [
- ('비회원 문의의 기준값', '인증번호 유효 시간, 잠금이 풀리는 시간, 성공한 뒤 볼 수 있는 시간, 하루 접수 수 (사용자 답 대기). 답이 오면 `INQUIRY_POLICY`에 넣는다.', '`CLM_INQUIRY_APPLICANT`'),
  ('법률 검토', '비회원 수집 고지 문구, 보완 동안 법정 기한이 멈추는지, 권리침해 요청의 "지체 없이"를 며칠로 볼지(지금 접수 + 1일 [제안]), 약관 공지 일수.', '`CLM_INQUIRY_APPLICANT`, `CLM_INQUIRY_LEGAL_REQUEST`, `CLM_POLICY_DOCUMENT`'),
  ('평가와 상담 통화', '만족도와 악성 표시(CL-224), 채팅과 전화 연결(CL-226)은 답 대기.', '테이블 없음')]
 _ORD4 = [Q, AP, LR, M_, A_, N_, F_, AT_, PD_]; T.sort(key=lambda t: _ORD4.index(t['t']))
