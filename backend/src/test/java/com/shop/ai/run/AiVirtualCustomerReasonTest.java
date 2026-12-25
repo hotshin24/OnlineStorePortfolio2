@@ -36,7 +36,7 @@ class AiVirtualCustomerReasonTest extends AiHostileBase {
         try {
             assertThat(catchThrowableOfType(BusinessException.class, () -> as(root, () -> customers.start(root, parent, new AiVirtualCustomers.Customer("P2", "S02", false)))).code()).isEqualTo(ErrorCode.AI_LIMITED);
             assertThat(jdbc.queryForObject("SELECT AI_RUN_STATUS_CD FROM SYS_AI_RUN WHERE RUN_NO = ?", String.class, parent)).as("시험은 열려 있다").isEqualTo("RUNNING");
-            assertThat(((List<?>) tests.get(parent).get("notStarted"))).extracting(x -> ((Map<?, ?>) x).get("reasonCd")).containsExactly("CUSTOMER_LIMIT");
+            assertThat(((List<?>) tests.get(parent).get("notStarted")).stream().map(x -> String.valueOf(((Map<?, ?>) x).get("reasonCd"))).toList()).containsExactly("CUSTOMER_LIMIT");
         } finally {
             nos.forEach(no -> as(root, () -> customers.cancel(root, no)));
             as(root, () -> runs.cancel(root, parent));
