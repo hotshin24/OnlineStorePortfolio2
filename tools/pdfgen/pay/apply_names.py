@@ -16,6 +16,12 @@ for i, x in enumerate(L):   # 새 결제 표의 행만. 1차 결제 표(결제 �
     elif on == 'all' and x.startswith('# ') and '결제 2차' not in x: on = False
     if on: L[i] = rn(x)
 open(p, 'w', encoding='utf-8').write('\n'.join(L))
+if N == 'B':   # 다른 도메인 원본이 이 표를 부르는 곳 (정책값, 상태 이력 대상, 통계, 정산, 차수 계획표)
+    import glob
+    for p in glob.glob(os.path.join(G, '*', '*.py')):
+        if os.path.basename(p) not in ('data.py', 'phase_plan.py', 'core.py', 'erd_pay.py', 'erd_stl.py', 'code_names.py', 'policy_range.py', 'purge.py') or p.startswith(H): continue
+        s = open(p, encoding='utf-8').read(); t = s.replace('PAY_DEPOSIT_WITHDRAWAL_REQUEST', 'PAY_DEPOSIT_PAYOUT_REQUEST').replace('DEPOSIT_WITHDRAWAL_REQUEST_ID', 'DEPOSIT_PAYOUT_REQUEST_ID')
+        if t != s: open(p, 'w', encoding='utf-8').write(t); print('  고침', os.path.relpath(p, G))
 p = os.path.join(H, 'phase2.py'); s = open(p, encoding='utf-8').read(); a = "os.environ.get('P2_PAY_NAMES', '')"; assert s.count(a) == 1
 open(p, 'w', encoding='utf-8').write(s.replace(a, repr(N) + '  # NS-119의 답'))
 print('이름', N, '적용. p2_sql.py pay를 다시 돌린다')
