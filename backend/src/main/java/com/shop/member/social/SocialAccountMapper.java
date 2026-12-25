@@ -39,6 +39,9 @@ public interface SocialAccountMapper {
     /** 이메일 행 포함 회원의 로그인 수단 (해제 대기 행 포함, 화면은 시도 횟수 0인 행만 연결됨으로) */
     record Method(String loginTypeCd, LocalDateTime connectedAt, LocalDateTime lastLoginAt, int revokeAttemptCnt) {}
 
+    /** 잠그지 않고 계정의 주인만 (회원 행을 먼저 잠그려고) */
+    Long findMemberIdByExternal(@Param("type") String type, @Param("externalId") String externalId);
+
     Row lockByExternal(@Param("type") String type, @Param("externalId") String externalId);
 
     Row lockByMemberAndType(@Param("memberId") long memberId, @Param("type") String type);
