@@ -87,8 +87,8 @@ class SizeBoundaryDbTest {
 
     private void measured(String json) { jdbc.update("UPDATE PRD_STYLE_CONTENT SET SIZE_MEASUREMENT_JSON = ? WHERE STYLE_ID = (SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = ?)", json, COAT); }
 
-    /** 로그의 글. 줄 앞의 시각은 뺀다: 15:07:59.760이 치수 59.7과 겹쳐 실패한 적이 있다 */
-    private static String logged(CapturedOutput log) { return log.getAll().replaceAll("(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(?=[Z+-])", ""); }
+    /** 로그의 글. 줄 앞의 시각은 뺀다: 15:07:59.760이 치수 59.7과 겹쳐 실패한 적이 있다. 서버가 켜진 시간(24.722초)도 같다 */
+    private static String logged(CapturedOutput log) { return log.getAll().replaceAll("(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(?=[Z+-])", "").replaceAll("(?m)(Started \\w+ in )[0-9.]+( seconds \\(process running for )[0-9.]+", "$1$2"); }
 
     @Test
     @DisplayName("치수를 비교한 회원이 정해진 물음 넷을 모두 눌러도, 모델이 받은 요청 전체와 AI 테이블 전체와 로그에 그 치수와 셈한 값이 없다. 비교는 모델을 부르지 않는다")
