@@ -17,10 +17,11 @@ import java.util.Map;
  * @param anyGender 성별을 가리지 않기로 고객이 누른 부위
  * @param maxTotal  총액의 상한(이하), 없으면 null. below면 화면에 "Under 1을 더한 값"으로 보인다
  * @param now       지금 코디. 부위의 차례
+ * @param refused   싫다고 한 색과 소재. "COLOR=BLACK"은 모든 부위, "SHOES:COLOR=BLACK"은 그 부위 (STB-160)
  * @param current   이 답에서 새로 고른 코디인가. 아니면 앞의 것을 이어 적은 것이라 화면에 다시 보이지 않는다
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record OutfitState(String gender, List<String> anyGender, List<String> parts, Long maxTotal, boolean below, List<Want> wants, List<Item> now, List<String> excluded, boolean current) {
+public record OutfitState(String gender, List<String> anyGender, List<String> parts, Long maxTotal, boolean below, List<Want> wants, List<Item> now, List<String> excluded, boolean current, List<String> refused) {
 
     /** 부위 → 상품 분류. 모자와 스카프는 같은 분류에 있어 따로 둔다 */
     public static final Map<String, String> PARTS = new LinkedHashMap<>();
@@ -35,7 +36,7 @@ public record OutfitState(String gender, List<String> anyGender, List<String> pa
         PARTS.put("BAG", "BAG");
     }
 
-    public static final OutfitState EMPTY = new OutfitState(null, List.of(), List.of(), null, false, List.of(), List.of(), List.of(), false);
+    public static final OutfitState EMPTY = new OutfitState(null, List.of(), List.of(), null, false, List.of(), List.of(), List.of(), false, List.of());
     private static final int MAX_EXCLUDED = 50;
 
     /** @param must 고객이 말한 것이면 true. 아니면 모델이 고른 것이라 상품이 없을 때 서버가 푼다 */
@@ -54,6 +55,7 @@ public record OutfitState(String gender, List<String> anyGender, List<String> pa
         parts = parts == null ? List.of() : List.copyOf(parts);
         wants = wants == null ? List.of() : List.copyOf(wants);
         now = now == null ? List.of() : List.copyOf(now);
+        refused = refused == null ? List.of() : List.copyOf(new LinkedHashSet<>(refused));
         List<String> x = excluded == null ? List.of() : List.copyOf(new LinkedHashSet<>(excluded));
         excluded = x.size() <= MAX_EXCLUDED ? x : x.subList(x.size() - MAX_EXCLUDED, x.size());
     }
@@ -66,32 +68,36 @@ public record OutfitState(String gender, List<String> anyGender, List<String> pa
         return parts;
     }
 
-    OutfitState gender(String g) { return new OutfitState(g, anyGender, parts, maxTotal, below, wants, now, excluded, current); }
-    OutfitState anyGender(String part) { return new OutfitState(gender, plus(anyGender, part), parts, maxTotal, below, wants, now, excluded, current); }
-    OutfitState parts(List<String> p) { return new OutfitState(gender, anyGender, checked(p), maxTotal, below, wants.stream().filter(w -> p.contains(w.part)).toList(), now, excluded, current); }
-    OutfitState budget(Long max, boolean under) { return new OutfitState(gender, anyGender, parts, max, under, wants, now, excluded, current); }
-    OutfitState wants(List<Want> w) { return new OutfitState(gender, anyGender, parts, maxTotal, below, w, now, excluded, current); }
+    OutfitState gender(String g) { return new OutfitState(g, anyGender, parts, maxTotal, below, wants, now, excluded, current, refused); }
+    OutfitState anyGender(String part) { return new OutfitState(gender, plus(anyGender, part), parts, maxTotal, below, wants, now, excluded, current, refused); }
+    OutfitState parts(List<String> p) { return new OutfitState(gender, anyGender, checked(p), maxTotal, below, wants.stream().filter(w -> p.contains(w.part)).toList(), now, excluded, current, refused); }
+    OutfitState budget(Long max, boolean under) { return new OutfitState(gender, anyGender, parts, max, under, wants, now, excluded, current, refused); }
+    OutfitState wants(List<Want> w) { return new OutfitState(gender, anyGender, parts, maxTotal, below, w, now, excluded, current, refused); }
     OutfitState exclude(List<String> nos) {
         List<String> all = new ArrayList<>(excluded);
         all.addAll(nos);
-        return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, all, current);
+        return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, all, current, refused);
     }
+
+    OutfitState refused(List<String> all) { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, excluded, current, all); }
+
+    boolean refuses(String part, Kind k, String v) { return refused.contains(k + "=" + v) || refused.contains(part + ":" + k + "=" + v); }
 
     /** 상품 상세에서 시작한 코디: 보고 있던 상품을 그 부위에 둔다 */
     OutfitState start(Item item) {
         List<Item> all = new ArrayList<>(now.stream().filter(i -> !i.part.equals(item.part)).toList());
         all.add(item);
-        return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, all, excluded, current);
+        return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, all, excluded, current, refused);
     }
 
     /** 분류 경로가 속한 부위, 없으면 null (벨트, 장갑) */
     static String partOf(String path) { return PARTS.entrySet().stream().filter(e -> path != null && (path.equals(e.getValue()) || path.startsWith(e.getValue() + "/"))).map(Map.Entry::getKey).findFirst().orElse(null); }
 
     /** 새로 고른 코디 */
-    public OutfitState pick(List<Item> items) { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, items, excluded, true); }
+    public OutfitState pick(List<Item> items) { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, items, excluded, true, refused); }
 
     /** 이어 적기 */
-    public OutfitState carried() { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, excluded, false); }
+    public OutfitState carried() { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, excluded, false, refused); }
 
     private static List<String> plus(List<String> l, String x) {
         List<String> all = new ArrayList<>(l);
@@ -123,6 +129,7 @@ public record OutfitState(String gender, List<String> anyGender, List<String> pa
         if (maxTotal != null) out.add(below ? "Total below " + (maxTotal + 1) : "Total up to " + maxTotal);
         if (!wants.isEmpty()) out.add("Wanted: " + String.join(", ", wants.stream().map(w -> w.part + ":" + w.kind + "=" + w.value).toList()));
         if (!now.isEmpty()) out.add("Current outfit: " + String.join(", ", now.stream().map(i -> i.part + " " + i.styleNo).toList()));
+        if (!refused.isEmpty()) out.add("Dislikes: " + String.join(", ", refused));
         if (!excluded.isEmpty()) out.add("Not wanted: " + String.join(", ", excluded));
         return "[" + String.join(". ", out) + "]";
     }
