@@ -1900,6 +1900,21 @@ class CustomerCancelReturnTest {
         clock.set(LocalDateTime.of(2026, 12, 10, 9, 0));
         unhold(q, "REVIEW_CLEARED");
         assertThat(dueAndBasis(q)).as("12-07부터 3일").isEqualTo("2026-12-18 HOLD_EXTENDED");
+
+        clock.set(NOW);
+        Paid x = deliveredTwo();
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = '2027-01-07', AUTO_PURCHASE_CONFIRM_BASIS_CD = 'MAX_PERIOD_EXCEPTION' WHERE ORDER_ITEM_ID = ?", x.orderItemId());
+        heldSince(x, "2026-12-10 09:00:00");
+        clock.set(LocalDateTime.of(2026, 12, 12, 9, 0));
+        unhold(x, "REVIEW_CLEARED");
+        assertThat(dueAndBasis(x)).as("기준을 몰라 채운 상품은 미뤄져도 근거가 남는다").isEqualTo("2027-01-09 MAX_PERIOD_EXCEPTION");
+        clock.set(LocalDateTime.of(2027, 1, 9, 2, 0));
+        confirm.autoConfirm();
+        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_REASON_CN FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? AND AFTER_STATUS_CD = 'PURCHASE_CONFIRMED'", String.class, x.orderItemId())).contains("OC-397 A");
+        confirm.autoConfirm();
+        clock.set(LocalDateTime.of(2027, 1, 10, 2, 0));
+        confirm.autoConfirm();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? AND AFTER_STATUS_CD = 'PURCHASE_CONFIRMED'", Integer.class, x.orderItemId())).as("같은 날 두 번, 다음 날 또 돌려도 확정은 한 번").isEqualTo(1);
     }
 
     @Test
