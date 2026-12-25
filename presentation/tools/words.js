@@ -15,8 +15,8 @@ const ref = process.argv[2] || "origin/s11-demo-ui", at = path.join(__dirname, "
   same("총괄", s.lead, AGENT_FACE.OPERATIONS_MEETING.name);
   s.helpers.forEach((h, i) => same(`에이전트 ${i + 1}`, `${h.name} 에이전트`, AGENT_FACE[faces[i]].name));
   same("상태", s.working, TEXT.status.RUNNING); same("상태", s.done, TEXT.status.SUCCEEDED); same("배정", s.leadSplit, TEXT.assign); same("교차 분석", s.leadGather, TEXT.ruleLong);
-  same("지표", s.found[0].t, TEXT.discount); same("지표", s.found[1].t, TEXT.rank("최근 7일")); same("지표", s.found[2].t, TEXT.stock);
-  same("결론", s.meaning, `${TEXT.rankAndDiscount("최근 7일", STAGE.rank, STAGE.rate)} ${TEXT.stockNow(STAGE.left)}`);
+  same("지표", s.found[0].t, TEXT.discount); same("지표", s.found[1].t, TEXT.rank("최근 7일간")); same("지표", s.found[2].t, TEXT.stock);
+  same("결론", s.meaning, `${TEXT.rankAndDiscount("최근 7일간", STAGE.rank, STAGE.rate)} ${TEXT.stockNow(STAGE.left)}`);
   if (!s.small.includes(TEXT.dbValue) || !s.small.includes(TEXT.rule)) bad.push(`표지: "${TEXT.dbValue}", "${TEXT.rule}"가 없음`);
   if (!s.notes[2].includes(TEXT.authority)) bad.push(`대본: "${TEXT.authority}"가 없음`);
   if (/부족/.test(JSON.stringify(s))) bad.push('재고를 "부족"이라 씀');
