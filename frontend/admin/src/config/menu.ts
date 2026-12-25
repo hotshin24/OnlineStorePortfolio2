@@ -1,3 +1,5 @@
+import { READY } from "./ready";
+
 // 1차 관리자 메뉴 22개 (관리자 AD-36 A~AD-45 A, tools/pdfgen/adm/data.py MENUS와 같은 코드·이름). 그룹 6개로 묶어 왼쪽에 보인다 (IM-540 A).
 // screen은 설계 화면 PDF(docs/pdf/화면/관리자/) 이름, 아직 화면이 없는 메뉴는 "준비 중" 쪽에 보인다 (IM-541 A).
 /** tabOf: 권한은 따로지만 왼쪽 메뉴에는 없고 그 메뉴의 탭으로 여는 것 (고객센터, IM-1411 A) */
@@ -15,7 +17,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "PRM_DISCOUNT_POLICY", name: "할인·쿠폰", path: "/discounts", screen: "관리자_프로모션_화면.pdf", also: ["/campaigns", "/coupon-packs"] },   // 22번 (AD-59 A, IM-1405 A)
       { code: "PRM_MEMBER_COUPON", name: "회원 쿠폰", path: "/discounts/member-coupons", screen: "관리자_프로모션_화면.pdf", tabOf: "PRM_DISCOUNT_POLICY" },   // 22번 (AD-61 A)
       { code: "PRM_EXHIBITION", name: "기획전", path: "/exhibitions", screen: "관리자_전시_화면.pdf" },   // 22번 (PM-406 A, IM-1413 A)
-      { code: "PRM_DISPLAY_CONTENT", name: "매거진·룩북", path: "/contents", screen: "관리자_전시_화면.pdf" },   // 22번 (PM-404 B, IM-1418 A)
+      ...(READY.contents ? [{ code: "PRM_DISPLAY_CONTENT", name: "매거진·룩북", path: "/contents", screen: "관리자_전시_화면.pdf" }] : []),   // 22번 (PM-404 B, IM-1418 A)
       { code: "PRM_REVIEW", name: "상품평", path: "/reviews", screen: "관리자_리뷰_화면.pdf" },   // 22번 (AD-56 A, IM-1400 A)
     ],
   },
