@@ -295,7 +295,7 @@ class AiMeeting {
         AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList());
         String text = String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다. "
                 + (meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다." : "판단이 갈린 상품이 " + meeting.conflicts().stream().map(AiAnswer.Conflict::styleNo).distinct().count() + "개 있습니다.")
-                + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.");
+                + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.") + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
         List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows(), t.rowPaths()))).toList();
         return new AiAnswer(text, tables, parts.stream().flatMap(p -> p.answer().links().stream()).distinct().toList(), parts.stream().flatMap(p -> p.answer().checkPoints().stream().map(c -> p.task().def().name() + ": " + c)).toList(), List.of(), List.of(),
                 parts.stream().flatMap(p -> p.answer().sources().stream()).filter(Objects::nonNull).distinct().toList(), missing.stream().distinct().toList(), null, null, meeting);

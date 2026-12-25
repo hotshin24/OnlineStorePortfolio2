@@ -49,7 +49,7 @@ const MEETING = {
   children: CHILDREN, missingParts: ["매일 검증 해설 (실패)", "매출 분석 (권한 없음)"],
 };
 const REPORT = {
-  text: "가격 결재 도우미, 운영 도우미의 답을 모았습니다. 판단이 갈린 상품이 1개 있습니다.\n확인하지 못한 부분: 매일 검증 해설 (실패), 매출 분석 (권한 없음). 문제가 없다는 뜻이 아닙니다.", tables: [], drafts: [], products: [], fake: true,
+  text: "가격 결재 도우미, 운영 도우미의 답을 모았습니다. 판단이 갈린 상품이 1개 있습니다.\n확인하지 못한 부분: 매일 검증 해설 (실패), 매출 분석 (권한 없음). 문제가 없다는 뜻이 아닙니다.\n최종 판단과 승인은 사람이 합니다.", tables: [], drafts: [], products: [], fake: true,
   checkPoints: ["기한이 지난 주문 상품 3건", "MW26FWKN103의 입고 예정"], links: [{ label: "공급 기한", path: "/orders/supply-deadlines" }], sources: [{ label: "가격 변경 요청 목록", readAt: "2026-12-25T10:00:00" }],
   meeting: {
     conflicts: [{ styleNo: "MW26FWKN103", pair: "할인 요청과 적은 재고", sides: [{ agent: "가격 결재 도우미", fact: "할인 요청 PCR-20261225-001 (결재 대기, 최대 60%)" }, { agent: "운영 도우미", fact: "Navy / M 재고 2장" }] }],
