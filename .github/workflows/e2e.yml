@@ -19,13 +19,19 @@ jobs:
       - run: for a in customer admin e2e; do npm ci --prefix frontend/$a; done
       - run: npx playwright install --with-deps chromium
         working-directory: frontend/e2e
+      # agents=SHOW: 띄워 보기 명령(show.sh)이 되는지
+      - if: inputs.agents == 'SHOW'
+        run: |
+          bash frontend/e2e/scripts/show.sh up && curl -sf http://127.0.0.1:5199/ -o /dev/null && curl -sf http://127.0.0.1:3199/ -o /dev/null
+          cp frontend/e2e/.logs/show-script.json /tmp/before.json; node -e 'const l=JSON.parse(require("fs").readFileSync("/tmp/before.json"));console.log("대본",l.length,l.slice(0,8).map(x=>x.agent).join(" "))'
+          bash frontend/e2e/scripts/show.sh down; sleep 3; docker ps -a --format '{{.Names}}'; ! curl -s http://127.0.0.1:5199/ -o /dev/null
       # agents=MOCK: DB 없이 정해 둔 응답으로 화면만
       - if: inputs.agents == 'MOCK'
         env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e", SHOTS: "${{ github.workspace }}/frontend/e2e/test-results/shots" }
         run: cd frontend/e2e && npx playwright test -c playwright.mock.config.ts ${{ inputs.args }}
-      - if: inputs.agents != 'MOCK'
+      - if: inputs.agents != 'MOCK' && inputs.agents != 'SHOW'
         run: bash frontend/e2e/scripts/l2.sh up vc
-      - if: inputs.agents != 'MOCK'
+      - if: inputs.agents != 'MOCK' && inputs.agents != 'SHOW'
         env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e", L2_FILES: stage-ai-l2 }
         run: bash frontend/e2e/scripts/l2.sh test "${{ inputs.agents }}" ${{ inputs.args }}
       - uses: actions/upload-artifact@v4
