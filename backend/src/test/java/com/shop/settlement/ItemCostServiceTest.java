@@ -62,12 +62,29 @@ class ItemCostServiceTest {
         jdbc.update("UPDATE SCM_SETTLEMENT_OPENING_BALANCE b JOIN (" + skuQty + ") x ON x.SKU_ID = b.SKU_ID SET b.OPENING_AMT = (b.OPENING_QTY + x.Q) * 20000, b.OPENING_QTY = b.OPENING_QTY + x.Q", a);
     }
 
+    /** 있는 줄을 본떠 몇 칸만 바꾼 줄을 넣는다 */
+    void copy(String table, String where, Map<String, String> change) {
+        List<String> cols = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND EXTRA NOT LIKE '%GENERATED%' AND EXTRA NOT LIKE '%auto_increment%'", String.class, table)
+                .stream().toList();
+        jdbc.update("INSERT INTO " + table + " (" + String.join(", ", cols) + ") SELECT " + String.join(", ", cols.stream().map(c -> change.getOrDefault(c, c)).toList()) + " FROM " + table + " WHERE " + where);
+    }
+
     /** 있는 원장 줄을 본떠 다른 날의 줄을 넣는다 */
     void ledger(long like, String key, String day) {
-        List<String> cols = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'INV_STOCK_LEDGER' AND EXTRA NOT LIKE '%GENERATED%'"
-                + " AND EXTRA NOT LIKE '%auto_increment%'", String.class);
-        String from = String.join(", ", cols.stream().map(c -> switch (c) { case "LEDGER_KEY_VAL" -> "'" + key + "'"; case "BUSINESS_DT", "CREATED_AT" -> "'" + day + "'"; default -> c; }).toList());
-        jdbc.update("INSERT INTO INV_STOCK_LEDGER (" + String.join(", ", cols) + ") SELECT " + from + " FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", like);
+        copy("INV_STOCK_LEDGER", "STOCK_LEDGER_ID = " + like, Map.of("LEDGER_KEY_VAL", "'" + key + "'", "BUSINESS_DT", "'" + day + "'", "CREATED_AT", "'" + day + "'"));
+    }
+
+    /** 한 상품만 든 상자 하나. 11월에 배송 완료된 것 */
+    Map<String, Object> box() {
+        return jdbc.queryForMap("SELECT w.SHIPMENT_WAYBILL_ID W, r.SKU_ID S, i.NET_SHIPPED_QTY Q, r.ORDER_ITEM_ID I FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID"
+                + " JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST q ON q.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID"
+                + " WHERE q.SHIPMENT_REQUEST_REASON_CD = 'ORDER' AND r.SKU_ID IS NOT NULL AND i.NET_SHIPPED_QTY > 0 AND EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST t WHERE t.ORDER_ITEM_ID = r.ORDER_ITEM_ID"
+                + " AND t.AFTER_STATUS_CD = 'DELIVERED' AND t.CREATED_AT < '2026-12-01') ORDER BY w.SHIPMENT_WAYBILL_ID LIMIT 1");
+    }
+
+    void lose(Object waybillId) {
+        jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET SHIPMENT_WAYBILL_STATUS_CD = 'LOST', STATUS_EVENT_OCCURRED_AT = '2026-12-05', DELIVERED_AT = NULL, MANUAL_DELIVERY_INPUT_AT = NULL,"
+                + " MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID = NULL, MANUAL_DELIVERY_BASIS_CN = NULL WHERE SHIPMENT_WAYBILL_ID = ?", waybillId);
     }
 
     long sale(String key, String ym, long skuId, int qty, Long original) {
@@ -149,17 +166,35 @@ class ItemCostServiceTest {
     @Test
     @DisplayName("배송 완료 전에 잃어버린 상자는 배송 중에서 빠져 기타가 되고 창고 수량과 맞음")
     void lost() {
-        Map<String, Object> w = jdbc.queryForMap("SELECT w.SHIPMENT_WAYBILL_ID W, r.SKU_ID S, i.NET_SHIPPED_QTY Q FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID"
-                + " JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST q ON q.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID"
-                + " WHERE q.SHIPMENT_REQUEST_REASON_CD = 'ORDER' AND r.SKU_ID IS NOT NULL AND i.NET_SHIPPED_QTY > 0 AND EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST t WHERE t.ORDER_ITEM_ID = r.ORDER_ITEM_ID AND t.AFTER_STATUS_CD = 'DELIVERED' AND t.CREATED_AT < '2026-12-01') ORDER BY w.SHIPMENT_WAYBILL_ID LIMIT 1");
+        Map<String, Object> w = box();
         opening(0, 0);
         // 한 상자에 여러 상품이 있을 수 있어 그 상자의 상품마다 배송 중을 더한다
         add("SELECT r.SKU_ID, SUM(i.NET_SHIPPED_QTY) Q FROM DLV_SHIPMENT_WAYBILL_ITEM i JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID WHERE i.SHIPMENT_WAYBILL_ID = ? GROUP BY r.SKU_ID", w.get("W"));
-        jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET SHIPMENT_WAYBILL_STATUS_CD = 'LOST', STATUS_EVENT_OCCURRED_AT = '2026-12-05', DELIVERED_AT = NULL, MANUAL_DELIVERY_INPUT_AT = NULL,"
-                + " MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID = NULL, MANUAL_DELIVERY_BASIS_CN = NULL WHERE SHIPMENT_WAYBILL_ID = ?", w.get("W"));
+        lose(w.get("W"));
         service.prepare(DEC);
         Map<String, Object> c = cost("202612", n(w, "S"));
         assertThat(n(c, "OTHER_OUT_QTY")).isEqualTo(n(w, "Q"));
+        physicalMatches("202612", "2027-01-01");
+    }
+
+    @Test
+    @DisplayName("같은 주문 상품을 두 상자로 보내 한 상자만 잃어버림(23번의 예): 나머지 한 상자는 계속 배송 중")
+    void oneOfTwoLost() {
+        Map<String, Object> w = box();
+        // 배송 완료를 정산을 연 뒤에 적은 것으로 바꾼다. 매출 줄이 아직 없으니 배송 중이다
+        jdbc.update("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET CREATED_AT = '2026-12-20' WHERE ORDER_ITEM_ID = ? AND AFTER_STATUS_CD = 'DELIVERED'", w.get("I"));
+        copy("DLV_SHIPMENT_WAYBILL", "SHIPMENT_WAYBILL_ID = " + w.get("W"), Map.of("TRACKING_NO", "'S20TWO'", "REISSUED_FROM_SHIPMENT_WAYBILL_ID", "NULL"));
+        long second = one("SELECT LAST_INSERT_ID()");
+        copy("DLV_SHIPMENT_WAYBILL_ITEM", "SHIPMENT_WAYBILL_ID = " + w.get("W") + " AND SHIPMENT_REQUEST_ITEM_ID IN (SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE ORDER_ITEM_ID = " + w.get("I") + ")",
+                Map.of("SHIPMENT_WAYBILL_ID", String.valueOf(second)));
+        opening(0, 0);   // 두 상자가 모두 배송 중으로 들어간다
+        service.prepare(DEC);
+        long both = n(cost("202612", n(w, "S")), "IN_TRANSIT_QTY");
+        lose(second);
+        service.prepare(DEC);
+        Map<String, Object> c = cost("202612", n(w, "S"));
+        assertThat(both).isGreaterThanOrEqualTo(2 * n(w, "Q"));
+        assertThat(List.of(n(c, "IN_TRANSIT_QTY"), n(c, "OTHER_OUT_QTY"))).containsExactly(both - n(w, "Q"), n(w, "Q"));
         physicalMatches("202612", "2027-01-01");
     }
 }
