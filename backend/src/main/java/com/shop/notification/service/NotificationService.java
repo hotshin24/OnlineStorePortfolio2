@@ -213,6 +213,28 @@ public class NotificationService {
         return new int[] {canceled, cleared};
     }
 
+    /**
+     * 유출 통지를 지금 쓰는 문구로 보내면 생기는 문제, 채널마다 (STB-99): 빠진 법정 항목, 쓰는 문구 없음, 완성된 글이 한도를 넘음(잘리면 법정 항목이 빠진다).
+     * 비었으면 보내도 된다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<String> legalNoticeProblems(NotificationType type, Map<String, String> variables) {
+        LocalDateTime now = now();
+        List<String> out = new java.util.ArrayList<>();
+        for (String channel : type.channels) {
+            NotificationTemplateRow t = mapper.findCurrentTemplate(type.name(), channel, now);
+            if (t == null) out.add(channel + " 문구 없음");
+            else {
+                for (String item : TemplateRules.missingLegalItems(type, t.titleCn, t.bodyCn)) out.add(channel + " 문구에 빠진 항목: " + item);
+                String body = t.bodyCn;
+                for (Map.Entry<String, String> v : variables.entrySet()) body = body.replace("#{" + v.getKey() + "}", v.getValue());
+                String over = TemplateRules.tooLong(channel, body);
+                if (over != null) out.add(over);
+            }
+        }
+        return out;
+    }
+
     /** 템플릿 버전 번호 (계약 서면 교부 템플릿 버전 사본, OC-118 A) */
     public int templateVersion(long notificationTemplateId) {
         return mapper.findTemplate(notificationTemplateId).templateVer;

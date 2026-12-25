@@ -289,7 +289,8 @@ export const NOTIFICATION_TYPE: CodeList = [
   ["SYS_VERIFICATION_CODE", "인증번호 문자"],
   ["MBR_PASSWORD_RESET_LINK", "비밀번호 재설정 링크"],
   ["MBR_AD_CONSENT_RESULT", "광고 수신 동의·철회 처리 결과 통지"],
-  ["SYS_PII_BREACH_NOTICE", "개인정보 유출 통지"],
+  ["SYS_PII_BREACH_NOTICE", "개인정보 유출 통지"], ["SYS_PII_BREACH_SUSPECTED", "개인정보 유출 의심 통지"],
+  ["SYS_PII_BREACH_ADDITIONAL", "개인정보 유출 추가 통지"], ["SYS_PII_BREACH_NOT_LEAKED", "개인정보 유출 아님 통지"],
   ["DLV_DISPATCH_VOIDED", "출고 취소 안내"],
   ["ORD_RESALE_HOLD_ALERT", "재판매 의심 보류 관리자 알림"],
 ];

@@ -45,4 +45,23 @@
         SELECT MEMBER_NO AS memberNo, MEMBER_ID AS memberId FROM MBR_MEMBER
          WHERE MEMBER_NO IN <foreach collection="memberNos" item="n" open="(" separator="," close=")">#{n}</foreach>
     </select>
+
+    <select id="unreachableMembers" resultType="int">
+        SELECT COUNT(*) FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'WITHDRAWN'
+           AND MEMBER_ID IN <foreach collection="memberIds" item="m" open="(" separator="," close=")">#{m}</foreach>
+    </select>
+
+    <select id="adminName" resultType="string">
+        SELECT ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId}
+    </select>
+
+    <!-- 이메일은 접수가 마지막 결과라 접수 + 결과 확인 일시를 도달로 센다. 접두어로 시작하는 발송 키는 UK (SEND_KEY_VAL, SEND_ATTEMPT_SN)로 찾는다. 사고 번호에는 LIKE 기호가 없고, 종류 이름의 밑줄은 이스케이프한다 -->
+    <select id="noticeResults" resultType="java.util.LinkedHashMap">
+        SELECT SUM(s.NOTIFICATION_SEND_STATUS_CD = 'DELIVERED' OR (s.NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED' AND s.RESULT_CONFIRMED_AT IS NOT NULL)) AS delivered,
+               SUM(s.NOTIFICATION_SEND_STATUS_CD IN ('PENDING', 'SENDING') OR (s.NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED' AND s.RESULT_CONFIRMED_AT IS NULL)) AS waiting,
+               SUM(s.NOTIFICATION_SEND_STATUS_CD IN ('FAILED', 'SUPPRESSED', 'CANCELED')) AS failed
+          FROM SYS_NOTIFICATION_SEND s
+          LEFT JOIN SYS_NOTIFICATION_SEND n ON n.SEND_KEY_VAL = s.SEND_KEY_VAL AND n.SEND_ATTEMPT_SN = s.SEND_ATTEMPT_SN + 1
+         WHERE s.SEND_KEY_VAL LIKE CONCAT(REPLACE(#{prefix}, '_', '\\_'), '%') AND n.NOTIFICATION_SEND_ID IS NULL
+    </select>
 </mapper>

@@ -55,12 +55,15 @@ test("개인정보 유출 대응: 사고 등록 → 단계 기록, 대상 창의
   await page.getByRole("button", { name: "사고 등록" }).click();
   const r = dialog(page, "유출 사고 등록");
   await r.getByRole("textbox", { name: /^사고 제목/ }).fill(`화면 테스트 사고 ${browserName}`);
-  await r.getByRole("textbox", { name: /^유출된 개인정보 항목/ }).fill("이름, 휴대폰");
+  await r.getByRole("radio", { name: /^유출 확정/ }).check();
+  await r.getByRole("textbox", { name: /^유출 항목/ }).fill("이름, 휴대폰");
   await r.getByRole("textbox", { name: /^유출 시점/ }).fill("2026-12-19 오전");
   await r.getByRole("textbox", { name: /^유출 경위/ }).fill("화면 테스트 경위");
   await r.getByRole("textbox", { name: /^대응 조치/ }).fill("화면 테스트 조치");
   await r.getByRole("textbox", { name: /^피해 구제 절차/ }).fill("화면 테스트 구제 절차");
-  await r.getByRole("textbox", { name: /^신고·상담 연락처/ }).fill("고객센터 1588-0000");
+  await r.getByRole("textbox", { name: /^고객이 피해를 줄이는 방법/ }).fill("화면 테스트 방법");
+  await r.getByRole("button", { name: "권리 안내 예시 넣기" }).click();
+  await r.getByRole("textbox", { name: /^신고·상담 부서와 연락처/ }).fill("고객센터 1588-0000");
   await ok(page, "유출 사고 등록", "등록");
   await expect(page).toHaveURL(/\/pii-breaches\/PIB\d{8}-\d{2}$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`화면 테스트 사고 ${browserName}`);
