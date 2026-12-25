@@ -3,7 +3,7 @@ import { howToRead } from "../../admin/src/lib/readAloud";
 import { ADMIN, adminSession, fakeAi, ok, running } from "./lib";
 
 // 회의를 말로 하는 흐름 (HACDS-1 A, HACDS-2 A). 음성 인식, 읽어 주기, AI가 모두 가짜다: 화면의 규칙만 본다. 실제 마이크와 실제 인식률은 보지 않았다.
-type Win = Window & { asked?: number; say: (t: string, final?: boolean) => void; fail: (e: string) => void; micOn: () => boolean; local: boolean[]; spoken: string[]; both: number; hold: boolean };
+type Win = Window & { asked?: number; say: (t: string, final?: boolean) => void; fail: (e: string) => void; micOn: () => boolean; local: boolean[]; spoken: string[]; both: number; hold: boolean; slow?: boolean; late?: () => void };
 async function voice(page: Page, mode: "ready" | "none" = "ready") {
   await page.addInitScript((mode) => {
     const w = window as unknown as Win;
@@ -13,7 +13,7 @@ async function voice(page: Page, mode: "ready" | "none" = "ready") {
     Object.defineProperty(Rec.prototype, "processLocally", { value: false, writable: true });
     for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(w, k, { configurable: true, value: mode === "ready" ? Rec : undefined });
     Object.assign(w, { local: [], spoken: [], both: 0, hold: false, micOn: () => !!live });
-    w.say = (t, final = true) => { const l = live; l?.onresult?.({ results: [Object.assign([{ transcript: t }], { isFinal: final })] }); if (final) { live = null; l?.onend?.(); } };
+    w.say = (t, final = true) => { const l = live; l?.onresult?.({ results: [Object.assign([{ transcript: t }], { isFinal: final })] }); if (final) { live = null; if (w.slow) w.late = () => l?.onend?.(); else l?.onend?.(); } };
     w.fail = (error) => { const l = live; l?.onerror?.({ error }); };
     Object.defineProperty(w, "SpeechSynthesisUtterance", { configurable: true, value: class { constructor(public text: string) {} } });
     Object.defineProperty(w, "speechSynthesis", { configurable: true, value: { getVoices: () => [{ name: "Yuna", lang: "ko-KR", localService: true }], cancel() { talking = false; },
@@ -107,6 +107,21 @@ test("읽는 중에 말하기를 누르면 읽기가 먼저 멈추고, 소리를
   await expect(box(page).getByRole("button", { name: "누르고 말하기" })).toBeEnabled();
   await page.waitForTimeout(1_500);
   expect(await win(page, (w) => w.spoken.length)).toBe(n);
+});
+
+test("앞의 듣기가 늦게 끝났다고 알려도 새로 듣는 것이 꺼지지 않는다 (HX-40)", async ({ page }) => {
+  await room(page);
+  await win(page, (w) => { w.slow = true; });
+  await press(page, "누르고 말하기");
+  await win(page, (w) => w.say("첫 문장"));
+  await expect(box(page)).toHaveAttribute("data-voice", "confirm");
+  await press(page, "다시 말하기");
+  await win(page, (w) => w.late!());
+  await page.waitForTimeout(200);
+  await expect(box(page)).toHaveAttribute("data-voice", "listening");
+  await press(page, "그만 듣기");
+  await expect(box(page)).not.toHaveAttribute("data-voice", "listening");
+  expect(await win(page, (w) => w.micOn())).toBe(false);
 });
 
 test("답을 기다리는 동안에는 분석 중이고 마이크를 켤 수 없다", async ({ page }) => {

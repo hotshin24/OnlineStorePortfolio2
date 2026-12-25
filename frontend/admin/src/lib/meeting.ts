@@ -231,7 +231,7 @@ export const optionOf = (what: string) => what.replace(/ 외 \d+개$/, "").repla
 /** 서버의 글에 남은 도우미 이름을 화면의 이름으로. 뜻은 바꾸지 않는다 */
 export const renamed = (s: string, l: Child[], name: (c: Child) => string) => l.reduce((x, c) => x.split(c.name).join(name(c)), s);
 
-/** 이어 물을 때 함께 보낼 품번의 후보: 앞 회차에서 서버가 견준 상품. 가까운 회차부터, 겹치지 않게 */
-export const followStyles = (answers: unknown[]): string[] => [...new Set([...answers].reverse().flatMap((a) => (readMeeting(a)?.conflicts ?? []).map((c) => c.styleNo)))];
+/** 이어 물을 때 함께 보낼 품번의 후보: 앞 회차에서 서버가 견준 상품. 가까운 회차부터, 결론 카드와 같은 차례로, 겹치지 않게 */
+export const followStyles = (answers: unknown[]): string[] => [...new Set([...answers].reverse().flatMap((a) => metricsOf(readMeeting(a)?.conflicts ?? [], []).map((m) => m.styleNo)))];
 /** 그 회차가 자료를 조회한 때 (가장 늦은 것) */
 export const readTime = (m: Meeting | null): string | null => (m?.basis ?? []).reduce<string | null>((a, b) => (b.readAt && (!a || b.readAt > a) ? b.readAt : a), null);

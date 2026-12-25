@@ -60,6 +60,7 @@ export function useMeetingVoice({ busy, accepted = true, perAgent = false, onSen
   const [saying, setSaying] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const off = useRef<(() => void) | null>(null);
+  const hearing = useRef(0);   // 듣기의 차례. 끝난 듣기가 늦게 보낸 알림이 새로 듣는 것을 끄지 않게 (HX-40)
   const silence = useRef<ReturnType<typeof setTimeout>>(undefined);
   const gone = useRef(false), asking = useRef(false);
   const turn = useRef(0);   // 읽기의 차례. 멈추면 올라가고, 옛 차례의 다음 문장은 읽지 않는다
@@ -68,6 +69,7 @@ export function useMeetingVoice({ busy, accepted = true, perAgent = false, onSen
   useEffect(() => { waiting.current = busy; }, [busy]);
 
   const micOff = useCallback(() => {
+    hearing.current++;
     clearTimeout(silence.current);
     off.current?.();
     off.current = null;
@@ -123,25 +125,24 @@ export function useMeetingVoice({ busy, accepted = true, perAgent = false, onSen
       silence.current = setTimeout(() => fail("no-speech"), SILENCE_MS);
     };
     rest();
+    const me = ++hearing.current, mine = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (hearing.current === me) f(...a); };
     off.current = listen("ko-KR", {
-      onInterim: (t) => (rest(), setSound(true), setInterim(t)),
-      onSpeech: () => setSound(true),
-      onQuiet: () => setSound(false),
-      onFinal: (t) => {
-        off.current = null;
-        clearTimeout(silence.current);
-        setInterim("");
+      onInterim: mine((t: string) => { rest(); setSound(true); setInterim(t); }),
+      onSpeech: mine(() => setSound(true)),
+      onQuiet: mine(() => setSound(false)),
+      onFinal: mine((t: string) => {
+        micOff();   // 한마디가 끝났다. 끝 알림을 기다리지 않고 바로 끈다
         if (isStopWord(t)) return setPhase("idle");
         setDraft(t.slice(0, 1000));
         setPhase("confirm");
-      },
-      onError: fail,
-      onEnd: () => {
+      }),
+      onError: mine(fail),
+      onEnd: mine(() => {
         off.current = null;
         clearTimeout(silence.current);
         setInterim("");
         setPhase((p) => (p === "listening" ? "idle" : p));
-      },
+      }),
     });
   }
 
