@@ -279,16 +279,24 @@ def FEE1(kind, amt, vat, key=None):   # 반품에 딸린 돈 한 줄
 def CUT(ship=0, short=0, waive=0):   # 배송비, 적립 부족분, 무료배송비를 빼고 환불
     back = 109000 - ship - short - waive
     return X(RAD, f'RETURN_DELIVERY_FEE_DEDUCTION_AMT = {ship}, POINT_SHORTAGE_DEDUCTION_AMT = {short}, WAIVED_DELIVERY_FEE_DEDUCTION_AMT = {waive}, PAYMENT_REFUND_AMT = {back}', D1) + X('PAY_REFUND_REQUEST', f'REFUND_TOTAL_AMT = {back}, PAYMENT_REFUND_AMT = {back}, PAYMENT_REFUND_COMPLETED_AMT = {back}', 'REFUND_REQUEST_ID = 1') + ' '
+# 쿠폰 몫 3,000원을 빠뜨렸던 것을 바로 적음: 상품 환불액 109,000 → 106,000원(돌려준 처음 배송비 3,000원), 실제 환불액은 그대로
+FIX3 = FIXD(COUPON_DISCOUNT_AMT=3000, ITEM_REFUND_AMT=106000, ORIGINAL_DELIVERY_FEE_REFUND_AMT=3000)
+def COR3(key="'CORRECT:3:1'"):   # 정산에는 차이만: +3,000원
+    return CP(RL, 'REVENUE_LEDGER_ID', 3, LEDGER_KEY_VAL=key, REVENUE_EVENT_CD="'CORRECTION'", RECOGNITION_YM="'202612'", OCCURRED_AT="'2026-12-01 10:00:00'", RECOGNIZED_QTY=0, GROSS_SALES_AMT=0, DISCOUNT_AMT=-3000, NET_REVENUE_AMT=3000, VAT_AMT=273, SUPPLY_REVENUE_AMT=2727, UNIT_COST_AMT='NULL', COST_AMT='NULL', FREIGHT_COST_AMT='NULL', ORIGINAL_REVENUE_LEDGER_ID=3, CREATED_AT="'2026-12-02 02:30:00'") + ' '
+LATER = X(RL, "CREATED_AT = '2026-11-30 02:30:00'", R3)   # 정정한 뒤에 정산이 돌았음
 BREAK += [('상세의 환불액이 환불 요청과 다름', X(RAD, 'RETURN_DELIVERY_FEE_DEDUCTION_AMT = 3000, PAYMENT_REFUND_AMT = 106000', D1), 'RETURN_AMOUNT_REFUND'), ('다른 환불 요청의 키를 적음', X(RAD, "RETURN_PROCESS_KEY_VAL = 'WITHDRAW:2:1'", D1), 'RETURN_AMOUNT_REFUND'),
  ('정정하면서 실제 환불액을 바꿈', FIXD(RETURN_DELIVERY_FEE_DEDUCTION_AMT=3000, PAYMENT_REFUND_AMT=106000), 'RETURN_AMOUNT_REFUND'),
  ('판매 금액이 주문 단가와 다름', X(RAD, 'GROSS_SALES_AMT = 119000, COUPON_DISCOUNT_AMT = 10000', D1), 'RETURN_AMOUNT_ITEM'), ('1벌을 사고 2벌을 반품', X(RAD, 'RETURNED_QTY = 2, GROSS_SALES_AMT = 218000, OTHER_DISCOUNT_AMT = 109000', D1), 'RETURN_AMOUNT_ITEM'),
  ('다 반품했는데 끝수가 남음', X(RAD, 'ROUNDING_DIFF_AMT = 1, ITEM_REFUND_AMT = 108999, ORIGINAL_DELIVERY_FEE_REFUND_AMT = 1', D1), 'RETURN_AMOUNT_ITEM'), ('다른 주문 상품의 신청을 가리킴', X(RAD, 'CLAIM_ITEM_ID = 2', D1), 'RETURN_AMOUNT_ITEM'),
- ('정정 순번을 건너뜀', FIXD(CORRECTION_SN=2), 'RETURN_AMOUNT_CHAIN'), ('정정 줄이 다른 반품의 키', FIXD(RETURN_PROCESS_KEY_VAL="'WITHDRAW:2:9'"), 'RETURN_AMOUNT_CHAIN'),
+ ('정정 순번을 건너뜀', FIXD(CORRECTION_SN=2), 'RETURN_AMOUNT_CHAIN'), ('정정 줄의 처리 유형이 다름', FIXD(RETURN_PROCESS_TYPE_CD="'LOSS_REVIEWED'", ARRIVED_DT='NULL', RETURN_SN=0), 'RETURN_AMOUNT_CHAIN'), ('관리 계정이 두 줄을 서로 가리키게 함', FIXD() + "SET @f = LAST_INSERT_ID(); " + X(RAD, "CORRECTION_SN = 2, PREVIOUS_RETURN_AMOUNT_DETAIL_ID = @f, CORRECTION_REASON_CN = '순환'", D1), 'RETURN_AMOUNT_CHAIN'),
+ ('정정했는데 정산이 처음 값 그대로', FIX3 + ' ' + LATER, 'RETURN_AMOUNT_LEDGER'), ('정정 줄의 전체 금액을 반품으로 한 번 더 넣음', FIX3 + ' SET @f = (SELECT MAX(RETURN_AMOUNT_DETAIL_ID) FROM ' + RAD + '); ' + CP(RL, 'REVENUE_LEDGER_ID', 3, LEDGER_KEY_VAL="CONCAT('RETURN:', @f)", CREATED_AT="'2026-11-26 02:30:00'"), 'RETURN_AMOUNT_LEDGER'),
+ ('정정의 차이를 두 번 넣음', FIX3 + COR3() + COR3("'CORRECT:3:2'"), 'RETURN_AMOUNT_LEDGER'),
  ('반품 배송비를 상품 매출에서 덜 뺌', CUT(ship=3000) + X(RL, 'GROSS_SALES_AMT = -106000, NET_REVENUE_AMT = -106000, SUPPLY_REVENUE_AMT = -96091', R3), 'RETURN_AMOUNT_LEDGER'), ('반품 배송비 줄이 없음', CUT(ship=3000), 'RETURN_AMOUNT_LEDGER'),
  ('거두지 못한 적립금 줄이 없음', CUT(short=1100), 'RETURN_AMOUNT_LEDGER'), ('거두지 못한 적립금을 두 배로 적음', CUT(short=1100) + FEE1('POINT_SHORTAGE', 2200, 200), 'RETURN_AMOUNT_LEDGER'), ('다시 받은 무료배송비 줄이 없음', CUT(waive=3000), 'RETURN_AMOUNT_LEDGER'),
  ('뺀 돈이 없는데 반품 배송비 줄이 있음', FEE1('RETURN_DELIVERY', 3300, 300), 'RETURN_AMOUNT_LEDGER')]
 GOOD += [('반품 배송비, 적립 부족분, 무료배송비를 빼고 줄마다 따로 적음', CUT(3300, 1100, 3300) + FEE1('RETURN_DELIVERY', 3300, 300) + FEE1('POINT_SHORTAGE', 1100, 100) + FEE1('WAIVED_REBILL', 3300, 300, 'DELIVERY_FEE:WAIVED:1')),
  ('나눈 할인만 바로 적는 정정. 앞 줄은 그대로', FIXD()),
+ ('정정한 뒤 정산에 차이 3,000원만 넣음', FIX3 + COR3()), ('정정했지만 정산은 아직 돌지 않음', FIX3),
  ('배송비가 상품값과 같아 0원 환불, 환불 요청 없음', X(RAD, 'RETURN_DELIVERY_FEE_DEDUCTION_AMT = 109000, PAYMENT_REFUND_AMT = 0, REFUND_REQUEST_ID = NULL', D1) + ' ' + FEE1('RETURN_DELIVERY', 109000, 9909))]
 
 
@@ -664,6 +672,9 @@ def race5(m, db):
         was = one(f'SELECT * FROM {RAD} WHERE {D1};'); a, b = two(q); n = one(f'SELECT COUNT(*) FROM {RAD} WHERE {cond};')
         if a or not b or '1062' not in b[0] or n != '1' or one(f'SELECT * FROM {RAD} WHERE {D1};') != was: return bad(f'{what}: {a[:1]} {b[:1]} {n}줄')
         print(('아. ' if q is new else '   ') + what)
+    e = m.run(FIXD(CORRECTION_SN=1, RETURN_PROCESS_KEY_VAL="'WITHDRAW:2:2'"), db=db)[1]
+    if not e or '1452' not in e[0]: return bad(f'다른 반품의 줄을 정정 대상으로 가리킬 수 있음: {e[:1]}')
+    print('   다른 반품의 줄을 정정 대상으로 → 복합 FK가 막음')
     e = m.run(FIXD(CORRECTION_SN=2), db=db)[1]
     if not e or 'PREVIOUS' not in e[0]: return bad(f'한 줄을 두 번 정정할 수 있음: {e[:1]}')
     print('   이미 정정한 줄을 순번만 바꿔 다시 정정 → 막힘')
