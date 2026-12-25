@@ -1055,6 +1055,10 @@ export const VENDOR_RETURN_STATUS: CodeList = [["DRAFT", "작성"], ["APPROVED",
 export const VENDOR_RETURN_TYPE: CodeList = [["RETURN_DEDUCT", "반품 후 차감"], ["RETURN_REPLACE", "반품 후 대체 납품"], ["DEDUCT_ONLY", "반품 없이 차감"]];
 export const VENDOR_RETURN_FAULT: CodeList = [["SUPPLIER", "협력사"], ["COMPANY_MATERIAL_DEFECT", "회사가 준 원재료 불량"], ["COMPANY_MATERIAL_DELAY", "회사의 원재료 공급 지연"], ["OTHER", "기타"]];
 export const RECEIPT_COST_STATUS: CodeList = [["PROVISIONAL", "임시"], ["CONFIRMED", "확정"]];
+// 해외 운송 손실 청구 (4차, 30번, IM-1607 A)
+export const LOSS_CLAIM_TYPE: CodeList = [["INSURANCE", "보험금"], ["DUTY_REFUND", "관세 환급"], ["CARRIER_COMPENSATION", "운송사 배상"]];
+export const LOSS_CLAIM_STATUS: CodeList = [["DRAFT", "작성 중"], ["SUBMITTED", "청구함"], ["DECIDED", "답 받음"], ["PARTIALLY_RECEIVED", "일부 받음"], ["RECEIVED", "모두 받음"], ["OVER_RECEIVED", "더 받음"], ["CLOSED_SHORT", "덜 받고 끝냄"], ["CANCELED", "취소"]];
+export const LOSS_EVIDENCE_KIND: CodeList = [["LOSS_REPORT", "손실 보고서"], ["INSURANCE_POLICY", "보험 증권"], ["TRANSPORT_DOCUMENT", "운송 서류"], ["CUSTOMS_DOCUMENT", "통관 서류"], ["DECISION", "상대의 답"], ["OTHER", "그 밖"]];
 // 협력사 지급 계좌 (4차, 30번, IM-1599 A). 은행은 시드 BANK 그룹(금융결제원 표준 코드)
 export const SUPPLIER_ACCOUNT_STATUS: CodeList = [["REGISTERED", "확인 대기"], ["VERIFIED", "승인 대기"], ["APPROVED", "사용 중"], ["SUSPENDED", "멈춤"], ["ENDED", "끝남"], ["REJECTED", "반려"]];
 export const ACCOUNT_VERIFY_METHOD: CodeList = [["PHONE", "전화"], ["VISIT", "방문"], ["VIDEO_CALL", "화상 통화"]];

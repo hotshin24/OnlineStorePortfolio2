@@ -9,6 +9,7 @@ import { dateTime, num, won } from "../../lib/format";
 import { COST_KEYS, fetchCostSummary, fetchReceiptCosts } from "../../lib/receiptCosts";
 import { can, useMe } from "../../lib/session";
 import { useSearchForm } from "../../lib/useSearchForm";
+import { ImportCostTabs } from "../cargo-loss/ImportCostTabs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -30,6 +31,7 @@ export function ReceiptCostListPage() {
   return (
     <>
       <h1 className={styles.title}>입고 원가</h1>
+      <ImportCostTabs />
       <p className={form.small}>원가는 입고와 검수를 마치면 저절로 생깁니다. 이 화면에서 고칠 수 없습니다. 부가세는 원가에 넣지 않습니다.</p>
       <form className={styles.filters} aria-label="입고 원가 검색" onSubmit={sf.submit(refetch)}>
         {text("purchaseOrderNo", "발주 번호")}{text("styleNo", "품번")}

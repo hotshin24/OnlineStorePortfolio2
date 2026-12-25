@@ -79,6 +79,9 @@ import { SupplierPaymentDetailPage } from "./pages/payables/SupplierPaymentDetai
 import { SupplierPaymentEditPage, SupplierPaymentNewPage } from "./pages/payables/SupplierPaymentFormPage";
 import { SupplierPaymentListPage } from "./pages/payables/SupplierPaymentListPage";
 import { ReceiptCostListPage } from "./pages/receipt-costs/ReceiptCostListPage";
+import { CargoLossListPage } from "./pages/cargo-loss/CargoLossListPage";
+import { CargoLossDetailPage } from "./pages/cargo-loss/CargoLossDetailPage";
+import { CargoLossFormPage } from "./pages/cargo-loss/CargoLossFormPage";
 import { VendorReturnCarryOutListPage, VendorReturnCarryOutPage } from "./pages/vendor-returns/VendorReturnCarryOutPages";
 import { VendorReturnDetailPage } from "./pages/vendor-returns/VendorReturnDetailPage";
 import { VendorReturnListPage } from "./pages/vendor-returns/VendorReturnListPage";
@@ -247,7 +250,13 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "settlement-files", element: <FilePage /> },
     { path: "bank-transactions", element: <BankPage /> },
   ],
-  SCM_IMPORT_COST: [{ path: "receipt-costs", element: <ReceiptCostListPage /> }],
+  SCM_IMPORT_COST: [
+    { path: "receipt-costs", element: <ReceiptCostListPage /> },
+    { path: "cargo-loss-claims", element: <CargoLossListPage /> },
+    { path: "cargo-loss-claims/new", element: <CargoLossFormPage key="new" /> },
+    { path: "cargo-loss-claims/:claimNo", element: <CargoLossDetailPage /> },
+    { path: "cargo-loss-claims/:claimNo/edit", element: <CargoLossFormPage key="edit" /> },
+  ],
   SCM_WAREHOUSE_WORK: [
     { path: "receipts", element: <ReceiptListPage /> },
     { path: "receipts/new", element: <ReceiptNewPage /> },
