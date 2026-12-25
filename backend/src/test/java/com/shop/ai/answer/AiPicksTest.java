@@ -58,6 +58,22 @@ class AiPicksTest {
     }
 
     @Test
+    @DisplayName("서버가 함께 말하기로 한 항목은 모델이 고르지 않아도 차례대로 나오고, 고른 것이 없으면 더하지 않는다")
+    void along() {
+        AiPhrases always = new AiPhrases() {
+            @Override public List<Item> items() { return PHRASES.items(); }
+            @Override public String write(Pick p, Outcome o) { return PHRASES.write(p, o); }
+            @Override public List<String> checkPoints(Map<String, Outcome> e) { return List.of(); }
+            @Override public List<Pick> along(List<Pick> picks, Map<String, Outcome> e) { return picks.stream().filter(p -> "r1".equals(p.ref())).map(p -> new Pick("STATE", null, p.ref())).distinct().toList(); }
+        };
+        AiAnswerReader.Rules rules = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true);
+        String price = "{\"item\":\"PRICE\",\"styleNo\":\"MW26FWKN103\",\"ref\":\"r1\"}", state = "{\"item\":\"STATE\",\"ref\":\"r1\"}", said = "상태는 결재 대기입니다.\nMW26FWKN103의 가격은 224000원으로 바뀝니다.\n" + AiPhrases.HUMAN;
+        assertThat(AiAnswerReader.readPicks("{\"picks\":[" + price + "]}", EVIDENCE, rules, always).text()).isEqualTo(said);
+        assertThat(AiAnswerReader.readPicks("{\"picks\":[" + price + "," + state + "]}", EVIDENCE, rules, always).text()).isEqualTo(said);
+        assertThat(AiAnswerReader.readPicks("{\"picks\":[]}", EVIDENCE, rules, always).text()).isEqualTo(AiPhrases.CANNOT + "\n" + AiPhrases.HUMAN);
+    }
+
+    @Test
     @DisplayName("없는 코드, 읽지 않은 자료, 막힌 자료, 그 자료에 없는 품번은 버리고 몇 개인지 알린다. 하나도 남지 않으면 정해 둔 문장이다")
     void unfounded() {
         AiAnswer a = read("""
