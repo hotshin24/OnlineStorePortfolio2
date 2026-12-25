@@ -19,10 +19,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import com.shop.payable.service.VendorReturnService;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -163,9 +166,38 @@ class ForeignPurchaseTest extends PayableTestSupport {
         assertThat(((List<?>) queries.payable(sp).get("ledgers"))).isEmpty();
     }
 
+    @Test
+    @DisplayName("외화 불량 차감(WC-451): 산 날의 환율로 빼고, 온 물건의 대금보다 많이 못 깎는다. 받은 수량이 달라 다시 깎아도 같은 환율이다. 합의한 날과 보낸 날의 환율도 보인다")
+    void deductAtPurchaseRate() {
+        long sp = overseas("FOB");
+        rate("USD", LocalDate.of(2026, 12, 4), "1385.37");
+        String no = order(sp, "FOB");
+        as(CLERK, () -> cargo.register(bl(plan(no), 60)));
+        String rc = receive(no, 60);
+        inspect(rc, no, 57, 3);
+        as(CLERK, () -> { inspections.notifyResult(rc, NOW, PDF); return null; });
+        rate("USD", LocalDate.of(2026, 12, 6), "1450");
+        long d = jdbc.queryForObject("SELECT d.DELIVERY_RECEIPT_ID FROM SCM_DELIVERY_RECEIPT d JOIN SCM_RECEIPT r ON r.RECEIPT_ID = d.RECEIPT_ID WHERE r.RECEIPT_NO = ?", Long.class, rc);
+        code(CLERK, () -> returns.create(CLERK, cut(d, "750.01")), ErrorCode.VENDOR_RETURN_STATE_CONFLICT);
+        code(CLERK, () -> returns.create(CLERK, cut(d, "37.505")), ErrorCode.VENDOR_RETURN_INPUT_INVALID);
+        String v = as(CLERK, () -> returns.create(CLERK, cut(d, "37.5")));
+        as(CLERK, () -> { returns.agree(v, rv(v), NOW.minusHours(1)); return null; });
+        as(BOSS, () -> { returns.approve(BOSS, v, rv(v), null); return null; });
+        assertThat(ledger(sp)).containsExactly("CONFIRM 60 750.0000 1385.370000 1039028", "DEDUCTION 0 -37.5000 1385.370000 -51951");
+        Map<String, Object> x = returns.detail(v, BOSS, true, true, true);
+        assertThat(List.of((BigDecimal) x.get("purchaseRateVal"), (BigDecimal) x.get("agreedRateVal"))).usingElementComparator(BigDecimal::compareTo).containsExactly(new BigDecimal("1385.37"), new BigDecimal("1450"));
+        String p = as(CLERK, () -> payments.create(usd(sp, "712.5", ledgers(sp))));
+        assertThat(num(detail(p, CLERK), "ledgerTotalKrwAmt")).isEqualTo(987_077);
+        assertThat(detail(p, CLERK)).containsEntry("lateInterestArisen", false);
+    }
+
     // ---------------------------------------------------------------- 도우미
 
     private PaymentForm usd(long sp, String amt, List<Long> ids) { return new PaymentForm(sp, "BALANCE", LocalDate.of(2027, 1, 5), ids, new BigDecimal(amt)); }
+
+    private static VendorReturnService.ReturnForm cut(long delivery, String amt) { return new VendorReturnService.ReturnForm(delivery, "DEDUCT_ONLY", "SUPPLIER", "얼룩", 0, new BigDecimal(amt), null); }
+
+    private long rv(String no) { return jdbc.queryForObject("SELECT ROW_VER FROM SCM_VENDOR_RETURN WHERE VENDOR_RETURN_NO = ?", Long.class, no); }
 
     private long broker() {
         jdbc.update("INSERT INTO SYS_EXTERNAL_VENDOR (VENDOR_CD, VENDOR_NM, VENDOR_TYPE_CD, USE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, '관세사', 'CUSTOMS_BROKER', 'Y', 'SYSTEM', 'test')", "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());

@@ -68,4 +68,7 @@ public interface VendorReturnMapper {
 
     /** 그 납품의 입고 예정을 공유로 */
     Long sharePlanOfDelivery(@Param("deliveryReceiptId") long deliveryReceiptId);
+
+    /** 화면에 보일 그날의 매매기준율(1단위당 원). 쉬는 날이면 그 전의 가장 가까운 고시. 없으면 null */
+    java.math.BigDecimal findBaseRate(@Param("currencyCd") String currencyCd, @Param("from") java.time.LocalDate from, @Param("to") java.time.LocalDate to);
 }

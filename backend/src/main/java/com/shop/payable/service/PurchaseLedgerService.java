@@ -103,7 +103,7 @@ public class PurchaseLedgerService {
     static String deductKey(long vendorReturnId, int sn) { return "DEDUCT:RETURN:" + vendorReturnId + ":" + sn; }
 
     /** 협력사와 합의한 차감. 원장에는 음수로 넣는다. 키가 하나뿐이라 같은 반품을 두 번 깎지 않는다. 감액 서면은 그때의 것을 복사해 남긴다 */
-    void deduct(VendorReturnRow v, long inboundPlanId, int sn, BigDecimal amt, LocalDateTime now) {
+    void deduct(VendorReturnRow v, long inboundPlanId, int sn, BigDecimal amt, BigDecimal purchaseRate, LocalDateTime now) {
         PurchaseLedgerRow r = new PurchaseLedgerRow();
         r.ledgerKeyVal = deductKey(v.vendorReturnId, sn);
         r.purchaseLedgerEventCd = "DEDUCTION";
@@ -112,8 +112,13 @@ public class PurchaseLedgerService {
         r.inboundPlanId = inboundPlanId;
         r.ledgerQty = BigDecimal.valueOf(-v.returnQty);
         r.currencyCd = v.currencyCd;
-        r.krwAmt = amt.negate();
-        r.foreignAmt = r.krwAmt;
+        r.foreignAmt = amt.negate();
+        if ("KRW".equals(v.currencyCd)) r.krwAmt = r.foreignAmt;
+        else {   // 산 날의 환율로 원가를 바로잡는다. 치른 날과의 차이(환차손익)는 정산의 다른 줄이다 (WC-451 조건부 A)
+            if (purchaseRate == null) throw new IllegalStateException("매입 환율이 없음: 반품 " + v.vendorReturnId);
+            r.exchangeRateVal = purchaseRate;
+            r.krwAmt = ExchangeRateService.krw(amt, purchaseRate).negate();
+        }
         r.occurredAt = now;
         r.deductionReasonCd = "DEFECT";
         r.vendorReturnId = v.vendorReturnId;

@@ -189,5 +189,11 @@ public class PayableQueryService {
         Object due = p.get("legalDueDt");
         boolean open = !Set.of("PAID", "RECONCILED", "CANCELED").contains((String) p.get("supplierPaymentStatusCd"));
         p.put("legalDueRemainingDays", due == null || !open ? null : java.time.temporal.ChronoUnit.DAYS.between(today, LocalDate.parse(due.toString())));
+        // 법정 기한을 넘기면 지연 이자가 생긴다. 이자율은 공식 고시를 확인하기 전이라 금액은 계산하지 않고, 원금 지급은 막지 않는다 (기준값-4차 조건부 A)
+        LocalDate until = p.get("paidAt") instanceof LocalDateTime at ? at.toLocalDate() : today;
+        p.put("lateInterestArisen", "Y".equals(p.get("subcontractActAppliedYn")) && due != null && !"CANCELED".equals(p.get("supplierPaymentStatusCd")) && LocalDate.parse(due.toString()).isBefore(until));
+        // 외화를 보낸 날의 환율: 실제 나간 원화 ÷ 외화 (WC-451 조건부 A)
+        if (!"KRW".equals(p.get("currencyCd")) && p.get("paidAt") != null && p.get("paymentKrwAmt") != null)
+            p.put("paidRateVal", dec(p, "paymentKrwAmt").divide(dec(p, "paymentForeignAmt"), 6, RoundingMode.HALF_UP));
     }
 }
