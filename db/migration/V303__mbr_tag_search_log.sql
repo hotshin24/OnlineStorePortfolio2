@@ -42,7 +42,7 @@ CREATE TABLE MBR_TAG (
   CONSTRAINT CK_MBR_TAG_STOP_REASON CHECK ((USE_YN = 'N') = (STOP_REASON_CN IS NOT NULL)),
   UNIQUE KEY UK_MBR_TAG_TAG_CD (TAG_CD),
   KEY IX_MBR_TAG_RESPONSIBLE_ADMIN_USER_ID (RESPONSIBLE_ADMIN_USER_ID)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 마케팅 분류 태그 마스터 | Member Marketing Classification Tag Master | 회원을 나누는 태그의 이름과 붙이는 기준 (C-401 A). 구매로 붙는 태그는 개인화를 켠 회원에게만 붙고, 거두면 바로 떨어진다 (C-408 A). 손으로 붙이거나, 정한 조건으로 매일 붙인다. 기획전을 보일 회원을 고르는 데 쓰고 가격을 다르게 하는 데는 쓰지 않는다. 불리한 대우를 하려고 나누지 않는다. 예: 아우터 관심, 최근 365일 아우터 주문 3건, 조건 버전 2.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='회원 마케팅 분류 태그 마스터 | Member Marketing Classification Tag Master | 회원을 나누는 태그의 이름과 붙이는 기준 (C-401 A). 구매로 붙는 태그는 맞춤 기획전에 동의한 회원에게만 붙고, 거두면 바로 떨어진다 (C-408 A, 개인화글 조건 2). 손으로 붙이거나, 정한 조건으로 매일 붙인다. 기획전을 보일 회원을 고르는 데 쓰고 가격을 다르게 하는 데는 쓰지 않는다. 불리한 대우를 하려고 나누지 않는다. 예: 아우터 관심, 최근 365일 아우터 주문 3건, 조건 버전 2.';
 
 CREATE TABLE MBR_MEMBER_TAG (
   MEMBER_TAG_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '회원 태그 부여 고유 식별 번호 | Member Tag Assignment Unique Identifier | 떼었다가 다시 붙이면 새 행이다.',
