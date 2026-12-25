@@ -75,8 +75,8 @@ export function RulesDialog({ menu, onClose, onDone }: Props & { menu: MenuDetai
       <p className={form.small}>같은 종류끼리는 하나만 맞아도 되고, 다른 종류는 모두 맞아야 합니다.</p>
       {rules.length === 0 && <p className={styles.muted}>조건이 없습니다.</p>}
       <ol className={own.blocks}>{rules.map((r, n) => (
-        <li key={r.key} className={own.tab} aria-label={`조건 ${n + 1}`}>
-          <div className={own.head}><h3>조건 {n + 1}</h3><button type="button" className={styles.toolSmall} aria-label={`조건 ${n + 1} 지우기`} onClick={() => { setSure(false); setRules((o) => o.filter((x) => x.key !== r.key)); }}>지우기</button></div>
+        <li key={r.key} className={`${own.tab} ${own.part}`} aria-label={`조건 ${n + 1}`}>
+          <div className={own.line}><h3>조건 {n + 1}</h3><button type="button" className={styles.toolSmall} aria-label={`조건 ${n + 1} 지우기`} onClick={() => { setSure(false); setRules((o) => o.filter((x) => x.key !== r.key)); }}>지우기</button></div>
           <div className={sec.row}>
             <SelectField label="넣기·빼기" value={r.inclusion} onChange={(inclusion) => put(r.key, { inclusion })} list={MENU_INCLUSION} />
             <SelectField label="무엇으로" value={r.type} onChange={(type) => put(r.key, { type, target: "" })} list={MENU_RULE} />
@@ -118,8 +118,8 @@ export function ItemsDialog({ menu, onClose, onDone }: Props & { menu: MenuDetai
       <StyleSearch kind="display-menus" label="상품 찾기" anyColor onlyStyle taken={(h) => items.some((i) => i.styleId === h.styleId)} onPick={(h) => setItems((o) => [...o, { styleId: h.styleId, styleNo: h.styleNo, styleName: h.styleName, inclusion: "INCLUDE", pin: "", pinStartAt: "", pinEndAt: "", endAt: "", reason: "" }])} />
       {items.length === 0 && <p className={styles.muted}>직접 고른 상품이 없습니다.</p>}
       <ul className={own.blocks}>{items.map((i) => (
-        <li key={i.styleId} className={own.tab} aria-label={i.styleNo}>
-          <div className={own.head}><h3>{i.styleName} <span className={styles.muted}>{i.styleNo}</span></h3><button type="button" className={styles.toolSmall} aria-label={`${i.styleNo} 지우기`} onClick={() => setItems((o) => o.filter((x) => x.styleId !== i.styleId))}>지우기</button></div>
+        <li key={i.styleId} className={`${own.tab} ${own.part}`} aria-label={i.styleNo}>
+          <div className={own.line}><h3>{i.styleName} <span className={styles.muted}>{i.styleNo}</span></h3><button type="button" className={styles.toolSmall} aria-label={`${i.styleNo} 지우기`} onClick={() => setItems((o) => o.filter((x) => x.styleId !== i.styleId))}>지우기</button></div>
           <div className={sec.row}>
             <SelectField label="넣기·빼기" value={i.inclusion} onChange={(inclusion) => put(i.styleId, { inclusion })} list={MENU_INCLUSION} />
             {i.inclusion === "INCLUDE" && <label className={form.field}><span>맨 앞 고정 자리 (1~20, 비우면 안 함)</span><input className={form.control} inputMode="numeric" value={i.pin} maxLength={2} onChange={(e) => put(i.styleId, { pin: e.target.value })} /></label>}

@@ -69,10 +69,10 @@ export function DisplayMenuPage() {
 function MenuLine({ m, on, onPick }: { m: MenuRow; on: boolean; onPick: () => void }) {
   return (
     <tr className={on ? split.selected : undefined} aria-current={on || undefined}>
-      <td className={m.level === 2 ? own.level2 : m.level === 3 ? own.level3 : undefined}>
+      <td><div className={m.level === 2 ? own.level2 : m.level === 3 ? own.level3 : undefined}>
         <button type="button" className={styles.toolSmall} onClick={onPick}>{m.name}</button> {!m.used && <span className={table.badge}>중지</span>}
         <div className={styles.muted}>{m.nameEn} · {m.path}</div>
-      </td>
+      </div></td>
       <td className={table.nowrap}>{num(m.productCnt)}개{m.used && m.productCnt === 0 && <div><span className={table.badgeStrong}>빈 메뉴</span></div>}</td>
       <td className={table.nowrap}>{num(m.liveRuleCnt)}개</td>
     </tr>

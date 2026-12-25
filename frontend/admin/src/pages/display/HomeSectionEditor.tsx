@@ -52,14 +52,14 @@ export function HomeSectionEditor({ s, no, count, onChange, onMove, onRemove, on
   const items = (fn: (o: HomeItemForm[]) => HomeItemForm[]) => onChange({ items: fn(s.items) });
   const full = s.items.length >= ITEM_MAX;
   return (
-    <li className={own.tab} aria-label={name}>
-      <div className={own.head}><h2>{name}</h2><MoveButtons name={name} first={no === 0} last={no === count - 1} onMove={(by) => onMove(no + by)} onRemove={onRemove} /></div>
+    <li className={`${own.tab} ${own.part}`} aria-label={name}>
+      <div className={own.line}><h2>{name}</h2><MoveButtons name={name} first={no === 0} last={no === count - 1} onMove={(by) => onMove(no + by)} onRemove={onRemove} /></div>
       <div className={sec.row}>
         {banner && <SelectField label="배너의 모양" value={s.layout} onChange={(layout) => onChange({ layout })} list={BANNER_LAYOUT} />}
         <label className={`${form.field} ${sec.wide}`}><span>구역 제목 (고객에게 보임, 비우면 없음)</span><input className={form.control} value={s.title} maxLength={50} autoComplete="off" onChange={(e) => onChange({ title: e.target.value })} /></label>
         {s.type !== "TEXT" && <label className={form.field}><span>전체 보기 주소 (/로 시작)</span><input className={form.control} value={s.moreUrl} maxLength={500} autoComplete="off" onChange={(e) => onChange({ moreUrl: e.target.value })} /></label>}
       </div>
-      <div className={styles.gapTop}><MemoField label={s.type === "TEXT" ? "글 (필수)" : "구역의 글"} value={s.text} onChange={(text) => onChange({ text })} maxLength={667} /></div>
+      <div><MemoField label={s.type === "TEXT" ? "글 (필수)" : "구역의 글"} value={s.text} onChange={(text) => onChange({ text })} maxLength={667} /></div>
       {s.type === "AUTO" && (
         <>
           <div className={sec.row}>
@@ -98,8 +98,8 @@ function ItemEditor({ i, type, onChange, onBusy, ...moves }: { i: HomeItemForm; 
   const [pick, setPick] = useState(false);
   const chosen = i.target === "URL" ? i.url.trim() !== "" : i.target === "PRODUCT" ? i.styleId !== null : i.refId !== null;
   return (
-    <li className={own.tab} aria-label={name}>
-      <div className={own.head}><h3>{name.slice(name.lastIndexOf("칸"))} <span className={styles.muted}>{i.name || i.url || "여는 곳을 정하지 않음"}</span></h3><MoveButtons {...moves} /></div>
+    <li className={`${own.tab} ${own.part}`} aria-label={name}>
+      <div className={own.line}><h3>{name.slice(name.lastIndexOf("칸"))} <span className={styles.muted}>{i.name || i.url || "여는 곳을 정하지 않음"}</span></h3><MoveButtons {...moves} /></div>
       {banner && (
         <>
           <div className={sec.row}>
@@ -118,7 +118,7 @@ function ItemEditor({ i, type, onChange, onBusy, ...moves }: { i: HomeItemForm; 
       {!product && <label className={form.field}><span>제목 (비우면 {banner ? "여는 곳의 이름" : "기획전의 이름"})</span><input className={form.control} value={i.title} maxLength={100} autoComplete="off" onChange={(e) => onChange({ title: e.target.value })} /></label>}
       {banner && (
         <>
-          <div className={styles.gapTop}><MemoField label="글" value={i.text} onChange={(text) => onChange({ text })} maxLength={667} /></div>
+          <div><MemoField label="글" value={i.text} onChange={(text) => onChange({ text })} maxLength={667} /></div>
           <label className={form.field}><span>단추 글자 (예: Shop now)</span><input className={form.control} value={i.button} maxLength={50} autoComplete="off" onChange={(e) => onChange({ button: e.target.value })} /></label>
         </>
       )}
