@@ -104,7 +104,8 @@ class FabricClaimTest {
         for (String t : List.of("PRD_STYLE_FABRIC", "PRD_STYLE_FUNCTIONAL_CLAIM"))
             for (Map<String, Object> r : kept.get(t))
                 jdbc.update("INSERT INTO " + t + " (" + String.join(", ", r.keySet()) + ") VALUES (" + String.join(", ", Collections.nCopies(r.size(), "?")) + ")", r.values().toArray());
-        jdbc.update("UPDATE PRD_STYLE_DISPLAY_CONTENT_HIST SET REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID = NULL WHERE REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID > ?", maxHist);
+        // 새 버전을 가리키는 것을 먼저 떼고(까닭과 함께만 바꿀 수 있다), 새 버전을 앞에서부터 지운 뒤, 옛 버전을 다시 연다
+        jdbc.update("UPDATE PRD_STYLE_DISPLAY_CONTENT_HIST SET DISPLAY_END_REASON_CD = 'UNPUBLISHED', REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID = NULL WHERE REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID > ?", maxHist);
         jdbc.update("DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID > ?", maxHist);
         for (long id : openHist) jdbc.update("UPDATE PRD_STYLE_DISPLAY_CONTENT_HIST SET DISPLAY_END_AT = NULL, DISPLAY_END_REASON_CD = NULL, RETAIN_UNTIL_AT = NULL WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", id);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", maxSend);
