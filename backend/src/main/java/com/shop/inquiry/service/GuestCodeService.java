@@ -362,7 +362,7 @@ public class GuestCodeService {
     }
 
     private static BusinessException locked() {
-        return new BusinessException(ErrorCode.CODE_LOCKED, "여러 번 틀려 잠시 잠겼습니다.");
+        return new BusinessException(ErrorCode.GUEST_CODE_LOCKED, "여러 번 틀려 잠시 잠겼습니다.");
     }
 
     private static void sleepUntil(long nano) {

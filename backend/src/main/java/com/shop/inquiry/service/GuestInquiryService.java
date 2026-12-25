@@ -29,7 +29,7 @@ import java.util.Set;
 @Service
 public class GuestInquiryService {
 
-    static final int NAME_MAX = 34;   // 신청인 이름 칸의 길이
+    public static final int NAME_MAX = 34;   // 신청인 이름 칸의 길이
     /** 산 주문을 골라야 하는 유형. 비회원 주문이 없는 동안에는 회원만 낸다 */
     private static final Set<String> NEEDS_ORDER = Set.of("DELIVERY_SHORTAGE_DAMAGE", "AFTER_SERVICE");
 

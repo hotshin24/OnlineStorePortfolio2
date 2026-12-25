@@ -366,7 +366,7 @@ public enum ErrorCode {
     INQUIRY_STATE_CONFLICT(HttpStatus.CONFLICT),
     CODE_INVALID(HttpStatus.BAD_REQUEST),                  // 비회원 문의: 인증번호가 틀림 (CL-221 A)
     CODE_EXPIRED(HttpStatus.GONE),                         // 끝났거나 새 번호로 바뀜, 다른 브라우저에서 받은 번호
-    CODE_LOCKED(HttpStatus.LOCKED),                        // 여러 번 틀려 잠김. 주인은 본인인증으로 연다 (CL-227 수정 A)
+    GUEST_CODE_LOCKED(HttpStatus.LOCKED),                        // 여러 번 틀려 잠김. 주인은 본인인증으로 연다 (CL-227 수정 A)
     CODE_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS),        // 하루 문자나 접수 수를 넘음
     GUEST_TRY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS), // 한 접속 주소에서 너무 많이 시도함
     GUEST_ACCESS_EXPIRED(HttpStatus.UNAUTHORIZED),         // 비회원이 문의를 볼 수 있는 시간이 끝남

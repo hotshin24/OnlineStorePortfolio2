@@ -190,9 +190,9 @@ class GuestInquiryTest {
         assertThat(texts("01066660001")).isZero();
         refused(ErrorCode.VERIFICATION_TOO_SOON, () -> codes.sendForView("01077770004", "Q20261228-000000", ip()));
         for (int i = 0; i < 4; i++) refused(ErrorCode.CODE_INVALID, () -> codes.open(noSuch.cookie(), "Q20261228-000000", noSuch.codeId(), "000000", ip()));
-        refused(ErrorCode.CODE_LOCKED, () -> codes.open(noSuch.cookie(), "Q20261228-000000", noSuch.codeId(), "000000", ip()));
+        refused(ErrorCode.GUEST_CODE_LOCKED, () -> codes.open(noSuch.cookie(), "Q20261228-000000", noSuch.codeId(), "000000", ip()));
         tick();
-        refused(ErrorCode.CODE_LOCKED, () -> codes.sendForView("01077770004", "Q20261228-000000", ip()));
+        refused(ErrorCode.GUEST_CODE_LOCKED, () -> codes.sendForView("01077770004", "Q20261228-000000", ip()));
         assertThat(failures(a)).isZero();
         refused(ErrorCode.INQUIRY_NOT_FOUND, () -> queries.guestOne(id(member)));
     }
@@ -259,11 +259,11 @@ class GuestInquiryTest {
         String code = sent(phone, 4);
         refused(ErrorCode.CODE_EXPIRED, () -> codes.open(b.cookie(), no, b.codeId(), old, ip()));
         refused(ErrorCode.CODE_INVALID, () -> codes.open(c.cookie(), no, c.codeId(), "abc", ip()));
-        refused(ErrorCode.CODE_LOCKED, () -> codes.open(c.cookie(), no, c.codeId(), "abc", ip()));
-        refused(ErrorCode.CODE_LOCKED, () -> codes.open(c.cookie(), no, c.codeId(), code, ip()));
+        refused(ErrorCode.GUEST_CODE_LOCKED, () -> codes.open(c.cookie(), no, c.codeId(), "abc", ip()));
+        refused(ErrorCode.GUEST_CODE_LOCKED, () -> codes.open(c.cookie(), no, c.codeId(), code, ip()));
         int texts = texts(phone);
         tick();
-        refused(ErrorCode.CODE_LOCKED, () -> codes.sendForView(phone, no, ip()));
+        refused(ErrorCode.GUEST_CODE_LOCKED, () -> codes.sendForView(phone, no, ip()));
         assertThat(texts(phone)).as("잠긴 동안은 문자를 보내지 않는다").isEqualTo(texts);
         assertThat(queries.guestOne(codes.opened(screen.cookie()).inquiryId())).containsEntry("inquiryNo", no);
         clock.plus(Duration.ofMinutes(30));
@@ -280,7 +280,7 @@ class GuestInquiryTest {
             tick();
             Issued c = codes.sendForView(phone, no, ip());
             sent(phone, i + 1);
-            refused(i < 5 ? ErrorCode.CODE_INVALID : ErrorCode.CODE_LOCKED, () -> codes.open(c.cookie(), no, c.codeId(), "abc", ip()));
+            refused(i < 5 ? ErrorCode.CODE_INVALID : ErrorCode.GUEST_CODE_LOCKED, () -> codes.open(c.cookie(), no, c.codeId(), "abc", ip()));
         }
         String one = ip();
         for (int i = 0; i < 10; i++) refused(ErrorCode.CODE_EXPIRED, () -> codes.open(null, no, "x", "000000", one));
@@ -303,7 +303,7 @@ class GuestInquiryTest {
         for (int i = 0; i < 6; i++) tries.add(() -> codes.open(y.cookie(), b, y.codeId(), "abc", ip()));
         List<Object> out = atOnce(tries.toArray(Callable[]::new));
         assertThat(out.stream().filter(ErrorCode.CODE_INVALID::equals)).as(out.toString()).hasSize(1);
-        assertThat(out.stream().filter(ErrorCode.CODE_LOCKED::equals)).hasSize(5);
+        assertThat(out.stream().filter(ErrorCode.GUEST_CODE_LOCKED::equals)).hasSize(5);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_INQUIRY_APPLICANT WHERE LOOKUP_LOCKED_AT IS NOT NULL AND INQUIRY_ID IN (?, ?)", Integer.class, id(a), id(b))).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT SUM(FAILED_ATTEMPT_CNT) FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_PURPOSE_CD = 'GUEST_INQUIRY_LOOKUP'", Integer.class)).isEqualTo(5);
     }
@@ -562,7 +562,7 @@ class GuestInquiryTest {
         tick();
         Issued c = codes.sendForView(phone, no, ip());
         for (int i = 0; i < 4; i++) refused(ErrorCode.CODE_INVALID, () -> codes.open(c.cookie(), no, c.codeId(), "abc", ip()));
-        refused(ErrorCode.CODE_LOCKED, () -> codes.open(c.cookie(), no, c.codeId(), "abc", ip()));
+        refused(ErrorCode.GUEST_CODE_LOCKED, () -> codes.open(c.cookie(), no, c.codeId(), "abc", ip()));
         assertThat(locked(no)).isTrue();
     }
 
