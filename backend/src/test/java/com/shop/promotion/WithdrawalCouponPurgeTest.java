@@ -132,7 +132,8 @@ class WithdrawalCouponPurgeTest {
     @DisplayName("주문을 취소해 돌려받은 쿠폰은 쓰지 않은 상태여도 주문 행이 가리키므로 남는다: 상품·장바구니·배송비 쿠폰, 그 뒤 만료된 것도. 함께 있던 다른 쿠폰만 지워진다")
     void couponsPointedByOrdersStay() {
         long m = copyMember("이취소");
-        long product = issued(m, policy(101, 3_000, null, 0, "Y", 3)), cart = issued(m, policy(102, 2_000, null, 0, "Y")), fee = issued(m, policy(103, null, null, 0, "Y"));
+        long pajama = jdbc.queryForObject("SELECT c.STYLE_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE k.SKU_ID = 7", Long.class);
+        long product = issued(m, policy(101, 3_000, null, 0, "Y", pajama)), cart = issued(m, policy(102, 2_000, null, 0, "Y")), fee = issued(m, policy(103, null, null, 0, "Y"));
         long order = order(m, List.of(new OrderCreateRequest.Line(7L, 1, product)), cart, fee);
         pay(m, order);
         ActorContext.callAs(Actor.member(m), () -> { cancel.cancelByCustomer(m, no(order)); return null; });
