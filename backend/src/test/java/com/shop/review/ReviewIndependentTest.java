@@ -475,6 +475,8 @@ class ReviewIndependentTest {
     void redeliveredWithReports() {
         Map<String, String> ends = new TreeMap<>();
         for (String order : List.of("취소 먼저", "신고 먼저", "신고 두 명")) {
+            clean();   // 같은 주문 번호로 다시 산다
+            rows();
             Item i = buy(1);
             long id = write(i);
             Runnable revert = () -> {
