@@ -164,6 +164,7 @@ class PaymentBatchTest {
         String pk = "pk-" + key();
         pg.prepare(pk, r -> { throw new PgUnknownResultException("read timeout"); });
         assertThat(payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest(pk, AMOUNT)).paymentStatusCd).isEqualTo("UNKNOWN");
+        jdbc.update("UPDATE PAY_PAYMENT SET APPROVAL_REQUESTED_AT = ? WHERE PAYMENT_NO = ?", NOW.minusMinutes(5), paymentNo);   // 요청이 가는 중인 시간(2분)은 지남
         return pk;
     }
 

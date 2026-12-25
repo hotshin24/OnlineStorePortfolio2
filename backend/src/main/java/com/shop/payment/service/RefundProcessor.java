@@ -196,7 +196,7 @@ public class RefundProcessor {
         PaymentRefundRow c = mapper.lockCancel(cancelId);
         if (!"REQUESTED".equals(c.paymentRefundProcessStatusCd) && !"UNKNOWN".equals(c.paymentRefundProcessStatusCd)) return Result.SKIPPED;   // 다른 경로가 먼저 확정
         c.expectStatusCd = c.paymentRefundProcessStatusCd;
-        if (res.cancel() != null && res.cancel().done()) {
+        if (confirmed(res.cancel(), c.refundAmt)) {
             completed(c, res.cancel(), now);
             return Result.COMPLETED;
         }
@@ -204,10 +204,15 @@ public class RefundProcessor {
         // 응답 없음, 또는 DONE이 아닌 취소 상태: 결과 불명으로 두고 조회한다 (PYC-175 A)
         c.paymentRefundProcessStatusCd = "UNKNOWN";
         c.nextInquiryAt = now.plus(props.inquiryInterval());
-        c.pgResultCodeRawVal = res.cancel() != null ? PaymentService.cut(res.cancel().cancelStatus(), 50) : res.unknown();
+        c.pgResultCodeRawVal = res.cancel() == null ? res.unknown() : res.cancel().done() ? "CANCEL_MISMATCH" : PaymentService.cut(res.cancel().cancelStatus(), 50);
         writeCancel(c);
         mapper.updateCancelDetail(c);
         return Result.UNKNOWN;
+    }
+
+    /** PG의 답이 이 취소가 끝났다는 증거인가: 상태가 완료이고 금액이 같고 거래 번호가 있다. 아니면 결과 불명으로 두고 다시 묻다가 한도에서 예외로 넘긴다 */
+    private static boolean confirmed(PgCancel f, long refundAmt) {
+        return f != null && f.done() && f.cancelAmount() == refundAmt && f.transactionKey() != null && !f.transactionKey().isBlank();
     }
 
     private void completed(PaymentRefundRow c, PgCancel pc, LocalDateTime now) {
@@ -331,7 +336,9 @@ public class RefundProcessor {
             return sendAndApply(new Send(q.cancelId(), q.pgCd(), q.paymentKey(), q.cancelNo(), q.amount(), q.taxFree(), q.reason()));
         }
         PgCancel f = found;
-        if (f != null && f.done()) {
+        if (f == null && error == null) error = "PG_EMPTY_RESPONSE";
+        if (f != null && f.done() && !confirmed(f, q.amount())) error = "CANCEL_MISMATCH";
+        if (confirmed(f, q.amount())) {
             try {
                 return tx.execute(s -> apply(cancelId, new PgResult(f, null, null)));
             } catch (RuntimeException e) {
@@ -476,7 +483,7 @@ public class RefundProcessor {
         String why;
         try {
             PgCancel f = pg(c.pgCd).inquireCancel(c.pgCd, c.pgTransactionNo, c.cancelNo);
-            if (f != null && f.done() && f.cancelAmount() == c.refundAmt && f.transactionKey() != null && !f.transactionKey().isBlank()) return f;
+            if (confirmed(f, c.refundAmt)) return f;
             why = f != null && f.done() ? "PG의 취소 금액이나 거래 번호가 우리 취소와 맞지 않습니다" : "PG가 아직 끝나지 않은 상태로 답했습니다";
         } catch (PgNotFoundException e) {
             return null;

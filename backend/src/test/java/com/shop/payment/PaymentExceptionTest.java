@@ -468,7 +468,7 @@ class PaymentExceptionTest {
         pg.prepare(pk, r -> { throw new PgUnknownResultException("timeout"); });
         payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest(pk, amount));
         assertThat(jdbc.queryForObject("SELECT PAYMENT_STATUS_CD FROM PAY_PAYMENT WHERE PAYMENT_NO = ?", String.class, paymentNo)).isEqualTo("UNKNOWN");
-        jdbc.update("UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = NULL, INQUIRY_CNT = 10 WHERE PAYMENT_NO = ?", paymentNo);
+        jdbc.update("UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = NULL, INQUIRY_CNT = 10, APPROVAL_REQUESTED_AT = ? WHERE PAYMENT_NO = ?", NOW.minusMinutes(20), paymentNo);
         jdbc.update("UPDATE PAY_PAYMENT_PROCESSING pr JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID SET pr.MANUAL_CHECK_REQUIRED_YN = 'Y',"
                 + " pr.MANUAL_CHECK_REASON_CD = 'INQUIRY_LIMIT_EXCEEDED' WHERE p.PAYMENT_NO = ?", paymentNo);
         return paymentNo;
@@ -541,6 +541,63 @@ class PaymentExceptionTest {
         assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("ORDER_STATUS_CD", "SHIPMENT_REQUESTED");
         long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM PAY_PAYMENT WHERE PAYMENT_NO = ?", Long.class, a);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Integer.class, orderId)).isEqualTo(1);
+    }
+
+    /** 승인 요청이 PG에서 멈춰 있는 동안 관리자가 다시 조회해 "거래 없음"을 받고, 그 뒤 승인이 성공으로 돌아온다 */
+    private String approvalArrivesAfterNotFound(boolean longAgo, String statusAfterInquiry) throws Exception {
+        String pk = "pk-" + key();
+        String a = unknownPayment(pk);   // 금액과 주문을 만드는 데만 쓰고, 아래에서 승인 요청 전으로 되돌려 다시 보낸다
+        long amt = jdbc.queryForObject("SELECT REQUEST_AMT FROM PAY_PAYMENT WHERE PAYMENT_NO = ?", Long.class, a);
+        jdbc.update("UPDATE PAY_PAYMENT SET PAYMENT_STATUS_CD = 'AUTHENTICATED', APPROVAL_REQUESTED_AT = NULL, UNKNOWN_OCCURRED_AT = NULL, INQUIRY_CNT = 0 WHERE PAYMENT_NO = ?", a);
+        jdbc.update("UPDATE PAY_PAYMENT_PROCESSING pr JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID SET pr.MANUAL_CHECK_REQUIRED_YN = 'N', pr.MANUAL_CHECK_REASON_CD = NULL WHERE p.PAYMENT_NO = ?", a);
+        CountDownLatch inPg = new CountDownLatch(1), release = new CountDownLatch(1);
+        pg.prepare(pk, r -> {
+            inPg.countDown();
+            try {
+                release.await(20, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return FakePgClient.cardApproval(r, OffsetDateTime.now());
+        });
+        pg.prepareInquiry(pk, r -> { throw new com.shop.payment.pg.PgNotFoundException("아직 닿지 않음"); });
+        ExecutorService ex = Executors.newFixedThreadPool(1);
+        try {
+            Future<?> f = ex.submit(() -> payments.confirm(MEMBER, a, new PaymentConfirmRequest(pk, amt)));
+            assertThat(inPg.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            if (longAgo) jdbc.update("UPDATE PAY_PAYMENT SET APPROVAL_REQUESTED_AT = ? WHERE PAYMENT_NO = ?", NOW.minusMinutes(3), a);
+            exceptions.inquire(ROOT, a);
+            assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", statusAfterInquiry);
+            release.countDown();
+            f.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            release.countDown();
+            ex.shutdown();
+        }
+        return a;
+    }
+
+    private int abnormalRefunds(String paymentNo) {
+        return count("SELECT COUNT(*) FROM PAY_REFUND_REQUEST r JOIN PAY_PAYMENT p ON p.PAYMENT_ID = r.TARGET_PAYMENT_ID WHERE p.PAYMENT_NO = ?"
+                + " AND r.PAYMENT_REFUND_REASON_CD = 'ABNORMAL_APPROVAL_AUTO_CANCEL'", paymentNo);
+    }
+
+    @Test
+    @DisplayName("승인 요청이 가는 중에 PG가 거래 없음으로 답해도 실패로 정하지 않고, 바로 뒤 승인이 오면 정상 결제 (STB-105)")
+    void notFoundWhileApprovalInFlight() throws Exception {
+        String a = approvalArrivesAfterNotFound(false, "AUTHENTICATED");
+        assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("ORDER_STATUS_CD", "SHIPMENT_REQUESTED");
+        assertThat(abnormalRefunds(a)).isZero();
+    }
+
+    @Test
+    @DisplayName("거래 없음으로 실패가 된 뒤에 승인이 성공으로 돌아오면 버리지 않고 늦은 승인으로 받아 전액 자동 취소, 주문은 결제 대기 그대로 (STB-105)")
+    void approvalAfterFailedByNotFound() throws Exception {
+        String a = approvalArrivesAfterNotFound(true, "FAILED");
+        assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("ORDER_STATUS_CD", "PAYMENT_PENDING");
+        assertThat(jdbc.queryForObject("SELECT ABNORMAL_APPROVAL_YN FROM PAY_PAYMENT WHERE PAYMENT_NO = ?", String.class, a)).isEqualTo("Y");
+        assertThat(abnormalRefunds(a)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST r JOIN PAY_PAYMENT p ON p.ORDER_ID = r.ORDER_ID WHERE p.PAYMENT_NO = ?", a)).isZero();
     }
 
     private void reopen(String paymentNo) {
