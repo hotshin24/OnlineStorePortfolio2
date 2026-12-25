@@ -67,7 +67,7 @@ public class ExhibitionService {
         Exhibition e = row(in);
         String prefix = "EXH" + now.format(DateTimeFormatter.ofPattern("yyMM")) + "-";
         locks.lock(List.of("EXHIBITION_NO:" + prefix));
-        Integer max = mapper.maxNo(prefix);
+        Integer max = mapper.maxNo(KIND, prefix);
         if (max != null && max >= 9999) throw DisplayFlowService.state("이달의 기획전 번호를 모두 썼습니다.");
         e.exhibitionNo = prefix + String.format("%04d", max == null ? 1 : max + 1);
         e.exhibitionTypeCd = in.type();
@@ -205,7 +205,7 @@ public class ExhibitionService {
         if (pc != null && (!IMAGE.matcher(pc).matches() || !IMAGE.matcher(mobile).matches())) throw DisplayFlowService.invalid("올린 이미지를 골라 주세요.");
     }
 
-    private static String channels(List<String> channels) {
+    static String channels(List<String> channels) {
         if (channels == null) return null;
         Set<String> all = Arrays.stream(SalesChannel.values()).map(Enum::name).collect(Collectors.toSet());
         if (channels.isEmpty() || new HashSet<>(channels).size() != channels.size() || !all.containsAll(channels)) throw DisplayFlowService.invalid("보일 채널을 골라 주세요.");
@@ -214,9 +214,14 @@ public class ExhibitionService {
 
     /** 받은 그림을 저장하지 않고 다시 만든 JPEG만 둔다 */
     public String image(byte[] bytes) {
+        return image(bytes, "exhibitions", p -> "");
+    }
+
+    String image(byte[] bytes, String folder, Function<PhotoSanitizer.Photo, String> suffix) {
         try {
             String name = UUID.randomUUID().toString().replace("-", "");
-            return storage.put("exhibitions/" + name.substring(0, 2) + "/" + name + ".jpg", sanitizer.sanitize(bytes).jpeg()).path();
+            PhotoSanitizer.Photo p = sanitizer.sanitize(bytes);
+            return storage.put(folder + "/" + name.substring(0, 2) + "/" + name + suffix.apply(p) + ".jpg", p.jpeg()).path();
         } catch (PhotoException e) {
             throw new BusinessException(ErrorCode.DISPLAY_IMAGE_INVALID, "JPG나 PNG 이미지를 10MB까지 올릴 수 있습니다.", Map.of("reason", e.reason.name()));
         }
@@ -392,7 +397,7 @@ public class ExhibitionService {
         return m;
     }
 
-    private static Object tree(String json) {
+    static Object tree(String json) {
         return json == null ? null : DisplayFlowService.JSON.readValue(json, Object.class);
     }
 
