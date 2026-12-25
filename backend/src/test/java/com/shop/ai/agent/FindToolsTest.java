@@ -235,6 +235,14 @@ class FindToolsTest {
     }
 
     @Test
+    @DisplayName("STB-159: 빼 달라고 한 값의 금액과 지난 이야기의 세일은 모델이 넣어도 쓰지 않는다")
+    void notAsked() {
+        for (String said : List.of("30만 원짜리 상품은 빼 주세요", "no 300,000 won items please")) for (String arg : List.of("maxPrice", "priceBelow", "minPrice"))
+            assertThat(run(SearchState.EMPTY, said, arg, 300_000).conditions()).as(said + arg).doesNotContainKeys("MAX_PRICE", "PRICE_BELOW", "MIN_PRICE");
+        assertThat(run(SearchState.EMPTY, "세일 때 산 니트는 있어요. 코트요", "onSale", "Y").conditions()).doesNotContainKeys("ON_SALE", "ON_SALE (preferred)");
+    }
+
+    @Test
     @DisplayName("HX-25: 붙여 쓴 소재도 필수다. 모델이 빠뜨리거나 넣거나 같다")
     void joined() {
         for (String said : List.of("검정색 울코트 찾아 줘", "검은색울코트 찾아 줘")) for (Object[] given : new Object[][]{{}, {"materials", "WOOL"}, {"materials", "WOOL", "colors", "BLACK"}, {"materials", "COTTON"}})

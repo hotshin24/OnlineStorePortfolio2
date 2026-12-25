@@ -60,12 +60,12 @@ public final class Said {
     public Said(String said, java.util.function.Supplier<List<CategoryNode>> tree) {
         said = said == null ? "" : java.text.Normalizer.normalize(said, java.text.Normalizer.Form.NFKC).replaceAll("↓|⬇", " 이하 ").replaceAll("[\\p{So}\\p{Cs}\\p{Cn}\\x{1F3FB}-\\x{1F3FF}\\uFE0F\\u200D]", " ");   // 전각 숫자, 나뉜 한글
         this.original = said.replace('’', '\'').strip();
-        this.text = JOINED.matcher(figures(said.toLowerCase(Locale.ROOT).replace('’', '\'').strip())).replaceAll(m -> (m.group(1) == null ? "" : m.group(1) + " ") + m.group(2) + " ");
+        this.text = JOINED.matcher(figures(said.toLowerCase(Locale.ROOT).replace('’', '\'').strip())).replaceAll(m -> (m.start() > 0 ? " " : "") + (m.group(1) == null ? "" : m.group(1) + " ") + m.group(2) + " ").replaceAll("(?<=\\s) +", "");
         this.tree = tree;
     }
 
     /** 붙여 쓴 소재: "울코트", "검은색울니트". 소재와 옷의 이름이 바로 이어지고 앞에 다른 글자가 없거나 색일 때만 뗀다("서울코트", "겨울코트"는 아니다) */
-    private static final Pattern JOINED = Pattern.compile("(?<![가-힣])((?:검정|검은|까만|블랙|흰|하얀|화이트|아이보리|회색|그레이|차콜|베이지|크림|카멜|갈색|브라운|네이비|남색|파란|블루|초록|그린|카키|빨간|레드|버건디|분홍|핑크|보라|노란|주황)(?:색)?)?(울|양모|면|코튼|실크|캐시미어|린넨|리넨|모헤어|알파카|가죽|스웨이드|나일론|폴리에스터)(?=(?:롱|숏|하프|오버|브이넥|라운드|반팔|긴팔)?(?:코트|니트|재킷|자켓|점퍼|패딩|셔츠|티셔츠|바지|팬츠|슬랙스|스커트|치마|원피스|스웨터|카디건|가디건|조끼|베스트|머플러|목도리|스카프|모자|비니|장갑|가방|블라우스|후드|양말|블레이저|트렌치|블루종))");
+    private static final Pattern JOINED = Pattern.compile("(?:(?<![가-힣])|(?<=이하|미만|까지|이내|여성|남성|여자|남자))((?:검정|검은|까만|블랙|흰|하얀|화이트|아이보리|회색|그레이|차콜|베이지|크림|카멜|갈색|브라운|네이비|남색|파란|블루|초록|그린|카키|빨간|레드|버건디|분홍|핑크|보라|노란|주황)(?:색)?)?(울|양모|면|코튼|실크|캐시미어|린넨|리넨|모헤어|알파카|가죽|스웨이드|나일론|폴리에스터)(?=(?:롱|숏|하프|오버|브이넥|라운드|반팔|긴팔)?(?:코트|니트|재킷|자켓|점퍼|패딩|셔츠|티셔츠|바지|팬츠|슬랙스|스커트|치마|원피스|스웨터|카디건|가디건|조끼|베스트|머플러|목도리|스카프|모자|비니|장갑|가방|블라우스|후드|양말|블레이저|트렌치|블루종))");
 
     /** "삼십만 원", "오십만 이하": 금액을 우리말로 쓴 것(음성)을 숫자로. "이만하면"은 두지 않는다 */
     private static final Pattern KOREAN_MAN = Pattern.compile("(?<![가-힣0-9])([일이삼사오육칠팔구]?천)?\\s*([일이삼사오육칠팔구]?백)?\\s*([일이삼사오육칠팔구]?십)?\\s*([일이삼사오육칠팔구])?\\s*만(?=\\s*(?:원|이하|미만|이내|이상|까지|대(?![가-힣])|아래|안쪽|안으로|정도|짜리|넘|[일이삼사오육칠팔구]?천\\s*(?:원|이하|미만|이내)))");

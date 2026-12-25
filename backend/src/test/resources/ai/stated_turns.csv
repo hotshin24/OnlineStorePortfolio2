@@ -27,6 +27,11 @@ could you drop the wool requirement?|-MATERIAL
 사이즈 조건은 이제 없애 주세요|-SIZE
 사이즈 조건 빼 줘요|-SIZE
 사이즈 조건은 빼면 돼요|-SIZE
+take off the black filter|-COLOR
+the black filter can go|-COLOR
+switch off the wool filter|-MATERIAL
+정가 상품도 괜찮아요|-ON_SALE
+정가 제품도 상관없어요|-ON_SALE
 # 바꾼다
 검정 말고 네이비로|>COLOR=NAVY
 change black to navy|>COLOR=NAVY
@@ -45,6 +50,10 @@ up to 400,000 won|>MAX_PRICE=400000
 how many are there if I drop the budget?|?MAX_PRICE
 relax the filters a bit|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
 start over|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
+scratch everything I said before|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
+ignore what I just told you|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
+let's start from scratch|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
+내가 앞에서 한 말은 다 잊어 주세요|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
 300,000 won is fine now|?MAX_PRICE
 여성용도 있나요?|?GENDER
 여자 것도 있어요?|?GENDER
