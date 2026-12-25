@@ -1,4 +1,4 @@
--- V220__phase2_policy_values.sql: 2차 기능이 읽는 기준값 26개
+-- V220__phase2_policy_values.sql: 2차 기능이 읽는 기준값 28개
 -- tools/pdfgen/common/sysvals_p2.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 공통코드 CM-58 A (2026-12-25 12:08 승인), 장바구니 줄 수는 주문 OC-369 A
 
@@ -37,14 +37,16 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 -- MEMBER_POLICY 2개
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (100520, 1055, 'MEMBER_POLICY', 'RETURN_ABUSE_RATE', '반품 남용 검토 반품률', 'Return Abuse Review Rate', '고객 귀책이 확인된 반품만 센다. 화면에 표시만 하고 자동으로 제재하지 않는다 (CM-58 A) ().', 80, 'Y', '50', 'PERCENT', 'DECIMAL', '20', '100', 'SYSTEM', 'FLYWAY:V220'),
-(102982, 1055, 'MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD', '수신거부 링크 유효 기간', 'Unsubscribe Link Valid Period', '광고 메시지의 로그인 없는 수신거부 링크(서명 토큰)를 받는 기간. 지난 뒤에도 로그인 없이 거부할 수 있는 다른 길을 둔다 (C-268 A, CM-58 A, 2차).', 210, 'Y', '90', 'DAY', 'INTEGER', '30', '365', 'SYSTEM', 'FLYWAY:V220');
+(102982, 1055, 'MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD', '수신거부 링크 유효 기간', 'Unsubscribe Link Valid Period', '광고 메시지의 로그인 없는 수신거부 링크(서명 토큰)를 받는 기간. 지난 뒤에도 로그인 없이 거부할 수 있는 다른 길을 둔다 (C-268 A, CM-58 A, 2차) ().', 210, 'Y', '90', 'DAY', 'INTEGER', '30', '365', 'SYSTEM', 'FLYWAY:V220');
 
--- SYSTEM_POLICY 4개
+-- SYSTEM_POLICY 6개
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102648, 1602, 'SYSTEM_POLICY', 'VERIFICATION_VALID_PERIOD_REFUND_ACCOUNT_ONE_WON', '인증번호 유효 시간 (환불 계좌 1원 인증)', 'Verification Expiry (Refund Account One-Won)', '발급 일시 + 이 값 = 만료 일시. 허용 범위 3 ~ 30 (공통코드 CM-56 A). (SY-16 A, CM-58 A).', 20, 'Y', '10', 'MINUTE', 'INTEGER', '3', '30', 'SYSTEM', 'FLYWAY:V220'),
 (102649, 1602, 'SYSTEM_POLICY', 'VERIFICATION_VALID_PERIOD_GIFT_RECIPIENT', '인증번호 유효 시간 (선물 받는 사람 확인)', 'Verification Expiry (Gift Recipient)', '발급 일시 + 이 값 = 만료 일시. 허용 범위 3 ~ 30 (공통코드 CM-56 A). (SY-16 A, CM-58 A).', 30, 'Y', '5', 'MINUTE', 'INTEGER', '3', '30', 'SYSTEM', 'FLYWAY:V220'),
+(102651, 1602, 'SYSTEM_POLICY', 'VERIFICATION_VALID_PERIOD_GUEST_ORDER_PASSWORD', '인증번호 유효 시간 (비회원 조회 비밀번호 재설정)', 'Verification Expiry (Guest Order Password Reset)', '발급 일시 + 이 값 = 만료 일시. 허용 범위 3 ~ 30 (공통코드 CM-56 A). (SY-16 A, CM-58 A).', 50, 'Y', '5', 'MINUTE', 'INTEGER', '3', '30', 'SYSTEM', 'FLYWAY:V220'),
 (102653, 1602, 'SYSTEM_POLICY', 'VERIFICATION_ATTEMPT_LIMIT_REFUND_ACCOUNT_ONE_WON', '인증 시도 한도 (환불 계좌 1원 인증)', 'Verification Attempt Limit (Refund Account One-Won)', '발급 때 행에 복사. 다시 받아도 틀린 횟수를 0으로 되돌리지 않는다. 허용 범위 3 ~ 10 (공통코드 CM-56 A). (SY-16 A, SY-17 A, CM-58 A).', 70, 'Y', '5', 'COUNT', 'INTEGER', '3', '10', 'SYSTEM', 'FLYWAY:V220'),
-(102654, 1602, 'SYSTEM_POLICY', 'VERIFICATION_ATTEMPT_LIMIT_GIFT_RECIPIENT', '인증 시도 한도 (선물 받는 사람 확인)', 'Verification Attempt Limit (Gift Recipient)', '발급 때 행에 복사. 다시 받아도 틀린 횟수를 0으로 되돌리지 않는다. 허용 범위 3 ~ 10 (공통코드 CM-56 A). (SY-16 A, SY-17 A, CM-58 A).', 80, 'Y', '5', 'COUNT', 'INTEGER', '3', '10', 'SYSTEM', 'FLYWAY:V220');
+(102654, 1602, 'SYSTEM_POLICY', 'VERIFICATION_ATTEMPT_LIMIT_GIFT_RECIPIENT', '인증 시도 한도 (선물 받는 사람 확인)', 'Verification Attempt Limit (Gift Recipient)', '발급 때 행에 복사. 다시 받아도 틀린 횟수를 0으로 되돌리지 않는다. 허용 범위 3 ~ 10 (공통코드 CM-56 A). (SY-16 A, SY-17 A, CM-58 A).', 80, 'Y', '5', 'COUNT', 'INTEGER', '3', '10', 'SYSTEM', 'FLYWAY:V220'),
+(102656, 1602, 'SYSTEM_POLICY', 'VERIFICATION_ATTEMPT_LIMIT_GUEST_ORDER_PASSWORD', '인증 시도 한도 (비회원 조회 비밀번호 재설정)', 'Verification Attempt Limit (Guest Order Password Reset)', '발급 때 행에 복사. 다시 받아도 틀린 횟수를 0으로 되돌리지 않는다. 허용 범위 3 ~ 10 (공통코드 CM-56 A). (SY-16 A, SY-17 A, CM-58 A).', 100, 'Y', '5', 'COUNT', 'INTEGER', '3', '10', 'SYSTEM', 'FLYWAY:V220');
 
 -- CLAIM_POLICY 2개
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES

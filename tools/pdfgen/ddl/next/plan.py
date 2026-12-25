@@ -74,12 +74,12 @@ UNITS = [
     {'file': 'V105__clm_inquiry_rules.sql', 'merged': True, 'basis': '고객센터 CL-211 A(답변 뒤 7일), CL-48 A(상품 Q&A의 대상). 칸은 그대로',
      'changes': [('CLM_INQUIRY', '*'), ('CLM_PRODUCT_QNA', '*')]},
     # 17번: 4차 핵심 11개 (협력사 → 발주 → 입고·검수 → 로트). 설계 원본은 10번의 sou/phase4.py, wms/phase4.py. 사용자 승인 2026-12-25 08:18
-    {'file': 'V130__scm_core.sql', 'merged': True, 'basis': 'WC-435 A, WC-406 A, WC-415 A, WC-427 A + 대기-50 조건부 A (2026-12-25 승인)',
+    {'file': 'V130__scm_core.sql', 'basis': 'WC-435 A, WC-406 A, WC-415 A, WC-427 A + 대기-50 조건부 A (2026-12-25 승인)',
      'tables': [('sou', x) for x in ('SCM_SUPPLIER', 'SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_PURCHASE_ORDER_DOCUMENT')]
                + [('wms', x) for x in ('SCM_RECEIPT', 'SCM_RECEIPT_LINE', 'SCM_STOCK_LOT', 'SCM_RECEIPT_INSPECTION', 'SCM_RECEIPT_INSPECTION_LINE')] + [('sou', 'SCM_DELIVERY_RECEIPT')]},
-    {'file': 'V131__code_scm_core.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V131__code_scm_core.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 다음 줄 6개 (업체 반품 → 처분 → 원가 → 지급 → 매입 원장). 원본은 10번의 sou/phase4b.py, wms/phase4b.py
-    {'file': 'V133__scm_cost_payment.sql', 'merged': True, 'basis': 'WC-436 조건부 A, WC-407 A, WC-408 A, WC-411 A, WC-404 A (2026-12-25 08:26), WC-437 A (09:50)',
+    {'file': 'V133__scm_cost_payment.sql', 'basis': 'WC-436 조건부 A, WC-407 A, WC-408 A, WC-411 A, WC-404 A (2026-12-25 08:26), WC-437 A (09:50)',
      'tables': [('sou', 'SCM_VENDOR_RETURN'), ('wms', 'SCM_DISPOSAL_WORK'), ('wms', 'SCM_DISPOSAL_WORK_LINE'), ('sou', 'SCM_RECEIPT_COST'), ('sou', 'SCM_SUPPLIER_PAYMENT'), ('sou', 'SCM_PURCHASE_LEDGER')]},
     {'file': 'V134__code_scm_cost_payment.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 해외 조달과 생산 관리 11개. 원본은 10번의 sou/phase4c.py
@@ -198,6 +198,11 @@ UNITS = [
  {'file': 'V330__mbr_employee_eligibility_termination.sql', 'basis': '회원 C-351 A, NS-132 A (사용자 승인 2026-12-25 15:13), 확정설계_회원.md 끝', 'tables': [('cols', 'MBR_EMPLOYEE_ELIGIBILITY_TERMINATION')],
   'changes': [('MBR_CONSENT', '*'), ('CLM_POLICY_DOCUMENT', '*'), ('ORD_ORDER', '*')]},
  {'file': 'V331__code_employee_eligibility_termination.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 8번: 분실 의심 반품의 먼저 환불. 값과 문구는 V334 (common/sysvals_p2.py)
+ {'file': 'V333__clm_loss_refund.sql', 'basis': '클레임 CL-234 A (2026-12-25 15:31 승인, docs/db/2차구현/질문_분실환불과_택배사배상_CL-234.md)',
+  'changes': [('CLM_CLAIM_STATUS_HIST', 'STATUS_CHANGE_REASON_CD'), ('CLM_CLAIM_STATUS_HIST', 'CK_CLM_CLAIM_STATUS_HIST_STATUS_CHANGE_REASON_CD'), ('CLM_CLAIM_ITEM', 'CONFIRMED_COURIER_LOST_QTY'),
+              ('CLM_CLAIM_ITEM', 'INSPECTED_BY_ADMIN_USER_ID'), ('CLM_CLAIM_ITEM', 'CK_CLM_CLAIM_ITEM_INSPECT_INBOUND_PAIR'),
+              ('SYS_NOTIFICATION_TEMPLATE', 'CK_SYS_NOTIFICATION_TEMPLATE_NOTIFICATION_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_NOTIFICATION_TYPE_CD')]},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

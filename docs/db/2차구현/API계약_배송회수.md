@@ -172,7 +172,7 @@
   줄 `PICKUP_REQUEST_ID`, `OTHER_REQUEST_YN`(합친 박스의 다른 요청 상품), `COUNTED_BY_ADMIN_USER_NM` / 이력 `CREATED_BY_TYPE_CD`, `CREATED_BY_ADMIN_USER_NM`, `PICKUP_ID`(접수의 이력이면 값이 있음) / 이벤트 `EVENT_SOURCE_CD`, `PICKUP_FAILURE_REASON_CD`.
 - 2026-12-25 합친 박스의 줄에 `ITEM_NM`, `COLOR_NM`, `SIZE_NM`. 상세에 `mergedItems`(지금 접수에 묶인 다른 회수의 상품: `PICKUP_REQUEST_ITEM_ID`, `PICKUP_REQUEST_ID`, 이름 3칸, `BOOKABLE_QTY`). 오류 `PICKUP_BOXES_REQUIRED`.
 - 2026-12-25 회수 요청 만들기에서 목표일 칸을 뺐다(서버가 계산, DC-54 A). 한 박스에 두 반품이면 정정과 원인 확정은 그 상품의 회수가 끝났는지만 본다. 끝난 회수의 박스가 뒤늦게 오면 회수는 그대로이고 박스가 예외 처리함에 오른다. 5묶음(사고)과 6묶음(운임표·도서산간)을 더했다.
-- 2026-12-25 반품 확인(1차 API)은 택배로 회수한 신청이면 창고에서 센 수량까지만 받는다. 넘으면 409 `WITHDRAWAL_RETURN_NOT_ALLOWED`. 반품 확인을 저장한 상품은 센 수량을 고치지 못한다. 그 상품의 택배 회수가 있으면 본문에 `"sentByCustomer"`를 꼭 넣는다: `false` 택배로 회수한 상품, `true` 고객이 직접 부친 상품(회수로 오고 있는 수량은 빼고 확인할 수 있다). 비우면 409다. 회수가 없는 상품은 비워도 전과 같다.
+- 2026-12-25 반품 확인(1차 API)은 택배로 회수한 신청이면 창고에서 센 수량까지만 받는다. 넘으면 409 `WITHDRAWAL_RETURN_NOT_ALLOWED`. 반품 확인을 저장한 상품은 센 수량을 고치지 못한다. 그 상품의 택배 회수가 있으면 본문에 `"sentByCustomer"`를 꼭 넣는다: `false` 택배로 회수한 상품, `true` 고객이 직접 부친 상품(회수로 오고 있는 수량은 빼고 확인할 수 있다). 비우면 409다. 회수가 없는 상품은 비워도 전과 같다. **고르는 칸을 보일지는 상세의 값으로 정한다:** 관리자 주문 상세의 상품과 출고 상세의 요청 상품에 `RETURN_PICKUP_YN`(Y면 꼭 골라야 함), `RETURN_PICKUP_CONFIRMABLE_QTY`(택배로 와서 지금 확인할 수 있는 수량), `RETURN_PICKUP_OPEN_QTY`(택배로 받기로 했고 아직 확인하지 않은 수량)가 있다.
 - 다음 묶음: 환급 기한과 세기 늦음, 반품 확인에 넘길 칸.
 
 ## 한 박스로 접수한 반품 하나만 취소 (DC-271 A)
@@ -185,7 +185,7 @@
 ## 분실 환불 (CL-219 A)
 
 - 따로 부르는 API는 없습니다. 회수가 끝났고, 온 상품의 반품 확인도 끝났고, 분실로 나눈 수량을 택배사가 모두 인정했을 때 서버가 그 자리에서 환불을 만듭니다. 인정은 "박스 분실" 통보이거나, 이어진 회수 사고의 전부·일부 승인입니다. 사고를 등록한 것만으로는 환불하지 않습니다.
-- 신청 상품마다 한 번이고 환불 키는 `WITHDRAW_LOST:{클레임 상품 번호}`입니다. 온 상품의 환불(`WITHDRAW:...`)과 따로 한 건입니다. 재고 기록은 만들지 않습니다.
+- 신청 상품마다 까닭별로 한 번이고 환불 키는 택배사가 인정한 것 `WITHDRAW_LOST:{클레임 상품 번호}`, 심사로 받아들인 것 `WITHDRAW_LOST:{클레임 상품 번호}:REVIEW`입니다. 온 상품의 환불(`WITHDRAW:...`)과 따로 한 건입니다. 재고 기록은 만들지 않습니다.
 - 신청의 상품에 `courierLostQty`(분실로 환불한 수량)가 생겼습니다. 승인 수량에 이 수량이 들어 있습니다. 상자에 없던 상품이 있으면 `itemResultCd`가 `PARTIALLY_APPROVED`입니다.
 - 철회한 상품을 분실로 정하면(차이 확정에서 `courierLostQty`를 1 이상, 근거 필수) 관리자 대리 신청이 하나 생기고 그 신청으로 환불됩니다. 같은 상품을 이미 다시 신청했거나 반품했으면 409입니다.
 
@@ -247,7 +247,7 @@
 
 ### 되찾은 상품의 배상 반환 (DC-280 A)
 
-사고 승인 요청의 유형 `COMPENSATION_REPAYMENT`로 요청한다(아래). 끝난 사고이고 받은 배상금이 있어야 한다. 되찾은 날은 사고를 확인한 날부터 오늘까지다. 상품을 먼저 찾고 배상이 나중에 들어온 경우도 받는다(DC-283 A). 사고 상세의 `approvals.repaidAmt`가 이미 돌려주기로 한 합계다. 사고와 고객 환불은 바뀌지 않는다.
+사고 승인 요청의 유형 `COMPENSATION_REPAYMENT`로 요청한다(아래). 끝난 사고이고 받은 배상금이 있어야 한다. 되찾은 날은 사고를 등록한 날부터 오늘까지다. 상품을 먼저 찾고 배상이 나중에 들어온 경우도 받는다(DC-283 A). 사고 상세의 `approvals.repaidAmt`가 이미 돌려주기로 한 합계다. 사고와 고객 환불은 바뀌지 않는다.
 
 ### 고객 화면
 
@@ -291,3 +291,30 @@
 3. 한 회수에 한 번이다. 번호가 가장 작은 살아 있는 반품이 낸다. 다른 반품이 이미 냈거나 무료 횟수를 썼거나 환불액이 없어 못 냈으면 나머지는 면제(`SAME_PICKUP_CHARGED`)다.
 4. 환불액보다 배송비가 크면 같은 반품의 다음 환불에서 나머지를 뺀다.
 5. **이미 환불한 반품의 면제는 다시 매기지 않는다.** 한 상자의 둘째를 "첫째가 낼 것"이라는 까닭으로 면제한 뒤 첫째가 철회, 판매자 잘못, 분실로 끝나면 그 회수의 배송비는 아무도 내지 않는다. 환불을 끝낸 고객에게 나중에 다시 청구하지 않으려는 것이다. 반대로 아직 환불하지 않은 반품은 철회된 것을 빼고 다시 셈한다.
+
+## 출고 박스의 무게와 운임 (배송 DC-252 A, 시험 전)
+
+- `POST /api/admin/waybills/{id}/pack-verification` 본문에 `"weightGram": 1200`(1~100000, 비워도 됨)을 더한다. 그날의 출고 운임표에서 맞는 단가를 골라 운송장에 복사한다. 무게를 비우면 무게 구간이 하나뿐인 단가만 고른다. 맞는 단가가 없어도 포장 확인과 출발은 그대로 된다.
+- 출고 상세의 운송장에 `WEIGHT_GRAM_VAL`, `BASE_FREIGHT_AMT`, `SURCHARGE_FREIGHT_AMT`(택배사에 낼 금액, 없으면 null)가 있다. 고객이 낸 배송비가 아니다.
+
+## 오지 않은 반품 상품의 심사 (클레임 CL-220 A, 시험 전)
+
+고객은 보냈다는데 창고에 오지 않았고 택배사도 분실을 인정하지 않은 상품을 담당자가 근거를 적어 올리고, **다른** 관리자가 승인하거나 거절한다. 메뉴 `DLV_SHIPMENT`, 담당 창고만. 신청 상품 번호(`claimItemId`)로 부르고 `rowVersion`은 상세의 `item.claimRowVer`다.
+
+| 하는 일 | API | 본문 | 권한 |
+|---|---|---|---|
+| 목록 | `GET /api/admin/lost-claims?stage=&page=&size=` | - | READ |
+| 상세 | `GET /api/admin/lost-claims/{claimItemId}` | - | READ |
+| 심사 요청 | `POST …/{claimItemId}/review-requests` | `{"basis":"상자 무게가 두 벌과 같음","evidence":"저울 사진","opinion":"ACCEPT","rowVersion":3}` `opinion`은 ACCEPT, REJECT | WRITE |
+| 승인 | `POST …/approve` | `{"reason":"…","rowVersion":4}` 내부 글. 고객에게 가지 않는다 | APPROVE |
+| 거절 | `POST …/reject` | `{"internalOpinion":"…","customerReason":"…","rowVersion":4}` | APPROVE |
+| 이의 적기 | `POST …/objections` | `{"content":"…","rowVersion":6}` | WRITE |
+
+- 목록의 `STAGE`: `START` 심사를 시작해야 함(이의를 받은 것도), `REVIEW` 결정을 기다림, `REJECTED`, `APPROVED`. `TARGET_DT`는 회사 안의 심사 목표일이고 `OVERDUE_YN = Y`가 맨 위에 온다. 넘겨도 저절로 거절하지 않는다. `MISSING_QTY`는 오지 않은 수량.
+- 상세의 `actions`: `REQUEST`, `DECIDE`, `OBJECT`마다 지금 할 수 없는 까닭(할 수 있으면 null). `steps`는 지금까지의 단계이고 `detail`은 JSON 글(`qty`, `opinion`, `why`, `evidence`, 거절이면 `customerReason`)이다. 단계마다 한 사람(`adminNm`)과 때(`occurredAt`)가 있다. `review`는 심사 목표일 `targetDt`, 요청한 때 `requestedAt`, 결정한 때 `decidedAt`, 걸린 날수 `days`(결정 전이면 오늘까지)이고, 이의를 받으면 새로 센다.
+- 409 `PICKUP_STATE_CONFLICT`: 스스로 요청한 것을 결정, 앞서 거절한 사람이 이의를 다시 결정, 온 상품의 반품 확인이 먼저, 오지 않은 상품이 없음. 409 `ROW_VERSION_CONFLICT`: 그사이 바뀜. 글자 수: 판단 근거 120, 확인한 자료 80, 승인한 까닭 200, 내부 심사 의견 120, 고객에게 알릴 까닭 140, 이의 200. 빈 글이나 넘는 글은 400.
+- **`customerReason`은 고객에게 그대로 간다.** 입력 칸 옆에 그렇게 적어 주세요. `internalOpinion`은 관리자 상세(`steps`의 `why`)에만 있고 고객이 읽는 응답과 알림에는 없다. 승인하면 그 자리에서 환불 요청이 만들어지고 재고는 바뀌지 않는다.
+- 회수 기한이 지난 반품은 1시간마다 배치가 정리한다(CL-216 A). 고객 책임이 확인된 것만 끝내고, 나머지는 회수 예외 처리함에 사유 `OTHER`로 올라온다. 회수 상세의 `request`에 `PICKUP_DUE_AT`(회수 기한)과 `PICKUP_OVERDUE_YN`(지났으면 Y)이 있다.
+- 회수 상세의 `items`마다 `LOST_CLAIM_ITEM_ID`: 심사가 있거나 시작해야 하면 심사 화면으로 가는 신청 상품 번호, 아니면 null.
+- 택배사가 일부만 인정했으면 그만큼은 바로 환불하고 나머지만 심사한다. 거절한 뒤라도 택배사가 인정하면 그 수량은 저절로 환불한다.
+- 거절 안내는 끄는 스위치가 없다. 거절은 이 화면(API)에서만 할 수 있어, 화면이 없으면 나갈 일이 없다.

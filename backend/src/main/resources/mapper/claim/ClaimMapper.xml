@@ -79,7 +79,7 @@
     <update id="withdraw">
         UPDATE CLM_CLAIM
            SET CLAIM_STATUS_CD = 'WITHDRAWN', STATUS_CHANGED_AT = #{at}, COMPLETED_AT = #{at}, WITHDRAWN_AT = #{at},
-               WITHDRAWAL_REASON_CD = 'CUSTOMER_REQUEST', WITHDRAWAL_ACTOR_TYPE_CD = #{actorTypeCd}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
+               WITHDRAWAL_REASON_CD = #{reasonCd}, WITHDRAWAL_ACTOR_TYPE_CD = #{actorTypeCd}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
          WHERE CLAIM_ID = #{claimId} AND ROW_VER = #{rowVer} AND CLAIM_STATUS_CD = 'APPROVED'
     </update>
 
@@ -88,6 +88,15 @@
           FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
          WHERE ci.ORDER_ITEM_ID = #{orderItemId} AND c.CLAIM_STATUS_CD = 'APPROVED' AND ci.APPROVED_QTY &lt; ci.REQUESTED_QTY
          ORDER BY ci.CLAIM_ID, ci.CLAIM_ITEM_ID
+           FOR UPDATE OF ci
+    </select>
+
+    <!-- 심사에서 거절했지만 나중에 택배사가 분실을 인정할 수 있는 상품. 택배사 몫으로 이미 환불했으면 빼고 본다 (CL-219 A, CL-220 A) -->
+    <select id="lockRejectedLosses" resultType="long">
+        SELECT ci.CLAIM_ITEM_ID FROM CLM_CLAIM_ITEM ci
+         WHERE ci.ORDER_ITEM_ID = #{orderItemId} AND ci.INSPECTED_AT IS NOT NULL AND ci.CONFIRMED_COURIER_LOST_QTY = 0 AND ci.INSPECTED_NOT_ARRIVED_QTY &gt; 0
+           AND EXISTS (SELECT 1 FROM CLM_CLAIM_STATUS_HIST h WHERE h.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID AND h.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_REJECTED')
+         ORDER BY ci.CLAIM_ITEM_ID
            FOR UPDATE OF ci
     </select>
 
@@ -128,7 +137,7 @@
                   FROM CLM_CLAIM_ITEM x WHERE x.CLAIM_ITEM_ID = #{claimItemId}) t ON t.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID
            SET ci.INSPECTED_NORMAL_QTY = t.ARRIVED - t.DEFECT, ci.INSPECTED_SELLER_DEFECT_QTY = t.DEFECT, ci.CONFIRMED_COURIER_LOST_QTY = #{qty},
                ci.INSPECTED_NOT_ARRIVED_QTY = ci.REQUESTED_QTY - t.ARRIVED - #{qty}, ci.REJECTED_QTY = ci.REQUESTED_QTY - t.ARRIVED - #{qty}, ci.APPROVED_QTY = t.ARRIVED + #{qty},
-               ci.ITEM_RESULT_CD = CASE WHEN ci.REQUESTED_QTY = t.ARRIVED + #{qty} THEN 'APPROVED' ELSE 'PARTIALLY_APPROVED' END, ci.CONFIRMED_REASON_CD = COALESCE(ci.CONFIRMED_REASON_CD, ci.CUSTOMER_REASON_CD),
+               ci.ITEM_RESULT_CD = CASE WHEN ci.REQUESTED_QTY = t.ARRIVED + #{qty} THEN 'APPROVED' WHEN t.ARRIVED + #{qty} = 0 THEN 'REJECTED' ELSE 'PARTIALLY_APPROVED' END, ci.CONFIRMED_REASON_CD = COALESCE(ci.CONFIRMED_REASON_CD, ci.CUSTOMER_REASON_CD),
                ci.INSPECTED_AT = #{at}, ci.INSPECTED_BY_ADMIN_USER_ID = #{adminId}, ci.UPDATED_BY_TYPE_CD = #{ut}, ci.UPDATED_BY = #{ub}, ci.UPDATED_AT = #{at}
          WHERE ci.CLAIM_ITEM_ID = #{claimItemId} AND ci.INSPECTED_AT IS NULL AND ci.ITEM_RESULT_CD = 'PENDING' AND ci.APPROVED_QTY + #{qty} &lt;= ci.REQUESTED_QTY
     </update>
@@ -146,6 +155,15 @@
     <select id="findOrder" resultType="map">
         SELECT ORDER_ID, ORDER_NO, MEMBER_ID FROM ORD_ORDER WHERE ORDER_NO = #{orderNo}
     </select>
+
+    <!-- SET은 왼쪽부터 바뀐 값으로 계산되므로 결과 코드를 먼저 정한다 -->
+    <update id="recordLossAfterRejection">
+        UPDATE CLM_CLAIM_ITEM
+           SET ITEM_RESULT_CD = CASE WHEN REJECTED_QTY = #{qty} THEN 'APPROVED' ELSE 'PARTIALLY_APPROVED' END, CONFIRMED_COURIER_LOST_QTY = CONFIRMED_COURIER_LOST_QTY + #{qty},
+               INSPECTED_NOT_ARRIVED_QTY = INSPECTED_NOT_ARRIVED_QTY - #{qty}, REJECTED_QTY = REJECTED_QTY - #{qty}, APPROVED_QTY = APPROVED_QTY + #{qty},
+               INSPECTED_AT = #{at}, INSPECTED_BY_ADMIN_USER_ID = #{adminId}, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
+         WHERE CLAIM_ITEM_ID = #{claimItemId} AND INSPECTED_AT IS NOT NULL AND REJECTED_QTY &gt;= #{qty} AND INSPECTED_NOT_ARRIVED_QTY &gt;= #{qty}
+    </update>
 
     <select id="countPendingItems" resultType="int">
         SELECT COUNT(*) FROM CLM_CLAIM_ITEM WHERE CLAIM_ID = #{claimId} AND ITEM_RESULT_CD = 'PENDING'

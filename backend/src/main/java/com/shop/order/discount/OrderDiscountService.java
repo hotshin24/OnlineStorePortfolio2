@@ -67,7 +67,7 @@ public class OrderDiscountService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public Prepared prepare(OrderMemberSnapshot m, List<OrderableSku> skus, Selection sel, LocalDateTime now, boolean lock) {
+    public Prepared prepare(OrderMemberSnapshot m, List<OrderableSku> skus, Selection sel, LocalDateTime now, boolean lock, EmployeeLimits.State employee) {
         List<Long> chosen = sel.all();
         if (new HashSet<>(chosen).size() != chosen.size()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "같은 쿠폰을 두 번 넣었습니다.");
         Set<Long> skuIds = skus.stream().map(k -> k.skuId).collect(Collectors.toSet());
@@ -75,7 +75,7 @@ public class OrderDiscountService {
 
         MemberFacts who = mapper.findMemberFacts(m.memberId, now);
         boolean test = "Y".equals(m.testAccountYn);   // 테스트 계정은 할인 정책의 대상이 아니다 (PM-19 A)
-        List<PolicyRow> instants = test ? List.of() : mapper.findOpenPolicies(now).stream().filter(p -> memberOk(p, who, now)).toList();
+        List<PolicyRow> instants = test ? List.of() : mapper.findOpenPolicies(now, employee.judged() && !employee.employee()).stream().filter(p -> memberOk(p, who, now)).toList();
         Map<Long, PromotionRows.Coupon> coupons = new HashMap<>();
         Map<Long, PromotionRows.Policy> policies = new HashMap<>();
         if (!chosen.isEmpty()) {
@@ -105,7 +105,7 @@ public class OrderDiscountService {
             p.names.put(r.discountPolicyId, r.customerDisplayNm);
             if (r.budgeted) budgeted.add(r.discountPolicyId);
             Policy policy = new Policy(r.discountPolicyId, r.discountPolicyNo, benefit(r.benefitMethodCd, r.discountAmt, r.discountRt, r.maxDiscountAmt), r.minPurchaseAmt,
-                    "Y".equals(r.gradeDiscountStackableYn), r.policyEndAt);
+                    "Y".equals(r.gradeDiscountStackableYn), "Y".equals(r.employeeDiscountStackableYn), r.policyEndAt);
             if ("BUNDLE_DISCOUNT".equals(r.discountPolicyTypeCd)) {
                 p.bundles.add(bundle(policy, rows.stream().filter(t -> t.discountPolicyId == r.discountPolicyId).toList(), products));
                 continue;
@@ -117,14 +117,14 @@ public class OrderDiscountService {
             PromotionRows.Coupon c = coupons.get(id);
             PromotionRows.Policy q = c == null ? null : policies.get(c.discountPolicyId);
             List<Target> ts = c == null ? List.of() : targets.getOrDefault(c.discountPolicyId, List.of());
-            if (c == null || c.memberId != m.memberId || test || !couponOk(c, q, who, now)) p.unused.put(id, Unused.NOT_USABLE);
+            if (c == null || c.memberId != m.memberId || test || employee.employee() && "Y".equals(q.employeeExcludedYn) || !couponOk(c, q, who, now)) p.unused.put(id, Unused.NOT_USABLE);
             else if (!PolicyMatcher.matchesGrade(ts, m.gradeCd)) p.unused.put(id, Unused.NOT_TARGET);
             else {
                 boolean free = "FREE_SHIPPING".equals(q.benefitMethodCd);
                 Set<Integer> at = targetsOf(ts, products, p.couponAllowed);
                 if (q.budgetAmt != null) budgeted.add(q.discountPolicyId);
                 p.chosen.put(id, new Chosen(new Coupon(id, new Policy(q.discountPolicyId, q.discountPolicyNo, free ? null : benefit(q.benefitMethodCd, q.discountAmt, q.discountRt, q.maxDiscountAmt),
-                        q.minPurchaseAmt, "Y".equals(q.gradeDiscountStackableYn), q.policyEndAt)), q.discountPolicyTypeCd, at));
+                        q.minPurchaseAmt, "Y".equals(q.gradeDiscountStackableYn), "Y".equals(q.employeeDiscountStackableYn), q.policyEndAt)), q.discountPolicyTypeCd, at));
             }
         }
         // 정의 → 쿠폰 → 규칙(예산) → 재고. 예산은 여러 주문이 함께 쓰는 행이라 주문이 끝날 때까지 줄을 선다
@@ -142,7 +142,7 @@ public class OrderDiscountService {
      * 다른 할인을 뺀 금액으로 셈하므로, 골라서 미리 보기를 부르면 까닭과 함께 알려 준다.
      */
     @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
-    public List<AvailableCoupon> available(OrderMemberSnapshot m, List<OrderableSku> skus, LocalDateTime now) {
+    public List<AvailableCoupon> available(OrderMemberSnapshot m, List<OrderableSku> skus, LocalDateTime now, boolean employee) {
         List<Long> ids = "Y".equals(m.testAccountYn) ? List.of() : mapper.findUsableCouponIds(m.memberId, now, AVAILABLE_MAX);
         if (ids.isEmpty()) return List.of();
         MemberFacts who = mapper.findMemberFacts(m.memberId, now);
@@ -162,7 +162,7 @@ public class OrderDiscountService {
         for (long id : ids) {
             PromotionRows.Coupon c = coupons.get(id);
             PromotionRows.Policy q = c == null ? null : policies.get(c.discountPolicyId);
-            if (c == null || !couponOk(c, q, who, now)) continue;
+            if (c == null || employee && "Y".equals(q.employeeExcludedYn) || !couponOk(c, q, who, now)) continue;
             List<Target> ts = targets.getOrDefault(c.discountPolicyId, List.of());
             Set<Integer> at = PolicyMatcher.matchesGrade(ts, m.gradeCd) ? targetsOf(ts, products, allowed) : Set.of();
             if (at.isEmpty()) continue;
@@ -250,6 +250,7 @@ public class OrderDiscountService {
         private final Map<Long, Unused> unused = new LinkedHashMap<>();
         private final Map<Long, Long> left = new HashMap<>();   // 예산이 있는 정책 → 남은 예산
         private final Map<Long, Used> used = new java.util.TreeMap<>();
+        private Map<Long, Unused> before;   // items를 부르기 전에 이미 쓰지 못한 것
         private long[] sale;
 
         private Prepared(List<OrderableSku> skus, Selection sel) {
@@ -265,14 +266,21 @@ public class OrderDiscountService {
         /** 고른 쿠폰 가운데 쓰지 못한 것과 까닭 */
         public Map<Long, Unused> unused() { return unused; }
 
-        /** 상품 할인. 세 배열은 SKU 순서 그대로 */
-        public Resolved items(long[] saleAmts, int[] qty, long[] gradeAmts) {
+        /**
+         * 상품 할인. 배열은 SKU 순서 그대로. 등급과 임직원 할인을 바꿔 가며 여러 번 불러도 되고 마지막 결과가 남는다.
+         *
+         * @param gradeAmts 상품마다 준 등급이나 임직원 할인 @param employee 그것이 임직원 할인인가
+         */
+        public Resolved items(long[] saleAmts, int[] qty, long[] gradeAmts, boolean[] employee) {
             sale = saleAmts;
+            if (before == null) before = new LinkedHashMap<>(unused);
+            unused.clear();
+            unused.putAll(before);
             List<Line> lines = new ArrayList<>();
             for (int i = 0; i < skus.size(); i++) {
                 Chosen c = take(sel.productCouponBySku.get(skus.get(i).skuId), "PRODUCT_COUPON");
                 if (c != null && !c.targets.contains(i)) c = drop(c, Unused.NOT_TARGET);
-                lines.add(new Line(saleAmts[i], qty[i], gradeAmts[i], instants.get(i), c == null ? null : c.coupon, couponAllowed[i]));
+                lines.add(new Line(saleAmts[i], qty[i], gradeAmts[i], instants.get(i), c == null ? null : c.coupon, couponAllowed[i], employee[i]));
             }
             Chosen cart = take(sel.cartCouponId, "CART_COUPON");
             Resolved r = withinBudget(lines, cart == null ? null : new CartCoupon(cart.coupon, cart.targets));
@@ -287,7 +295,7 @@ public class OrderDiscountService {
             Map<Long, Unused> short_ = new LinkedHashMap<>();
             while (true) {
                 List<Line> now = lines.stream().map(l -> new Line(l.saleAmt(), l.qty(), l.gradeAmt(), l.instants().stream().filter(p -> !out.contains(p.policyId())).toList(),
-                        l.coupon() != null && out.contains(l.coupon().policy().policyId()) ? null : l.coupon(), l.couponAllowed())).toList();
+                        l.coupon() != null && out.contains(l.coupon().policy().policyId()) ? null : l.coupon(), l.couponAllowed(), l.employee())).toList();
                 CartCoupon c = cart != null && out.contains(cart.coupon().policy().policyId()) ? null : cart;
                 Resolved r = DiscountResolver.resolve(now, c, bundles.stream().filter(b -> !out.contains(b.policy().policyId())).toList());
                 used.clear();

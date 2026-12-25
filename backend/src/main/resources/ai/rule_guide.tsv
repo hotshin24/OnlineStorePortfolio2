@@ -115,3 +115,8 @@ PAY_DAILY_CHECK	DEPOSIT_BALANCE_SUM	회원의 예치금 거래를 모두 더한 
 PAY_DAILY_CHECK	DEPOSIT_RESTORE_SUM	주문이나 출금에 쓴 예치금을 쓴 것보다 많이 되돌렸거나, 되돌린 거래의 합과 다르거나, 계정을 합치며 예치금의 유형이 바뀜	-	결제 담당 개발자가 그 주문이나 출금의 예치금 원장 확인
 ORD_DAILY_CHECK	WAIVED_FEE_REFUND	반품한 상품의 낸 금액과 실제로 돌려준 금액의 차이가 그 주문의 배송비 규칙(면제받은 배송비를 한 번 뺌, 모두 판매자 잘못이면 처음 낸 배송비를 돌려줌)으로 설명되지 않음	REFUNDS	그 반품의 환불 금액과 주문의 배송비를 비교
 ORD_DAILY_CHECK	RETURN_THREE_WAY	반품된 상품의 주문 기록, 재고로 돌아온 수량, 반품 신청의 승인 수량이 서로 다름. 신청 기록이 없는 옛 반품은 재고 기록과만 비교함	ORDERS	주문 상세의 반품 수량과 재고 기록을 비교
+ORD_DAILY_CHECK	ORDER_POINT_USE	주문에 쓴 적립금이 주문 상품의 합이나 적립금 원장의 사용 기록과 다름	ORDERS	돈이 다를 수 있으므로 주문 상세를 확인하고 개발 담당에게 전달
+ORD_DAILY_CHECK	ORDER_POINT_RESTORE	취소나 반품한 수량의 몫과 적립금으로 되돌린 금액이 다름	ORDERS	돈이 다를 수 있으므로 주문 상세를 확인하고 개발 담당에게 전달
+ORD_DAILY_CHECK	ORDER_POINT_EARN	구매가 확정되거나 끝난 상품에 예정 적립이 남았거나, 한 상품에 적립이 둘임	ORDERS	돈이 다를 수 있으므로 주문 상세를 확인하고 개발 담당에게 전달
+ORD_DAILY_CHECK	EMPLOYEE_DISCOUNT_SUM	주문의 임직원 할인액이 주문 상품의 임직원 할인 합과 다름	ORDERS	돈이 다를 수 있으므로 주문 상세를 확인하고 개발 담당에게 전달
+ORD_DAILY_CHECK	EMPLOYEE_LIMIT_BALANCE	임직원 할인 한도에서 쓴 금액이 그 한도로 산 상품의 합과 다름	ORDERS	돈이 다를 수 있으므로 주문 상세를 확인하고 개발 담당에게 전달

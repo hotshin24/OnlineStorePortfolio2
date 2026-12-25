@@ -15,6 +15,12 @@ public class ShipmentWaybillRow extends Audited {
     public String shipmentWaybillStatusCd;
     public LocalDateTime waybillIssuedAt;
     public String boxSizeCd;
+    /** 포장할 때 잰 무게(g)와 그날 운임표에서 복사한 금액. 맞는 운임이 없으면 운임 네 칸이 모두 NULL (DC-252 A) */
+    public Integer weightGramVal;
+    public Long courierRateId;
+    public Long baseFreightAmt;
+    public Long surchargeFreightAmt;
+    public String freightBearerCd;
     /** 신고 가액. 기준 금액을 넘는 박스만, 아니면 NULL (DC-10 B) */
     public Long declaredValueAmt;
     public LocalDateTime packVerifiedAt;

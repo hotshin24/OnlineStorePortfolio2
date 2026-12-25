@@ -304,10 +304,12 @@
     <insert id="insertWaybill" useGeneratedKeys="true" keyProperty="shipmentWaybillId">
         INSERT INTO DLV_SHIPMENT_WAYBILL (SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, COURIER_CUSTOMER_CD, SHIPMENT_WAYBILL_STATUS_CD,
                                  WAYBILL_ISSUED_AT, BOX_SIZE_CD, DECLARED_VALUE_AMT, REISSUED_FROM_SHIPMENT_WAYBILL_ID,
-                                 PACK_VERIFIED_AT, PACK_VERIFIED_BY_ADMIN_USER_ID, PACK_VERIFICATION_METHOD_CD, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                 PACK_VERIFIED_AT, PACK_VERIFIED_BY_ADMIN_USER_ID, PACK_VERIFICATION_METHOD_CD,
+                                 WEIGHT_GRAM_VAL, COURIER_RATE_ID, BASE_FREIGHT_AMT, SURCHARGE_FREIGHT_AMT, FREIGHT_BEARER_CD, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{shipmentId}, #{labelAddressVer}, #{trackingNo}, #{externalVendorId}, #{courierCustomerCd}, 'WAYBILL_ISSUED',
                 #{waybillIssuedAt}, #{boxSizeCd}, #{declaredValueAmt}, #{reissuedFromShipmentWaybillId},
-                #{packVerifiedAt}, #{packVerifiedByAdminUserId}, #{packVerificationMethodCd}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{packVerifiedAt}, #{packVerifiedByAdminUserId}, #{packVerificationMethodCd},
+                #{weightGramVal}, #{courierRateId}, #{baseFreightAmt}, #{surchargeFreightAmt}, #{freightBearerCd}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertWaybillItem">
@@ -326,7 +328,8 @@
 
     <sql id="waybillCols">
         SHIPMENT_WAYBILL_ID, SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, COURIER_CUSTOMER_CD, SHIPMENT_WAYBILL_STATUS_CD, WAYBILL_ISSUED_AT,
-        BOX_SIZE_CD, PACK_VERIFIED_AT, PACK_VERIFIED_BY_ADMIN_USER_ID, PACK_VERIFICATION_METHOD_CD, DELIVERED_AT, MANUAL_DELIVERY_BASIS_CN,
+        BOX_SIZE_CD, WEIGHT_GRAM_VAL, COURIER_RATE_ID, BASE_FREIGHT_AMT, SURCHARGE_FREIGHT_AMT, FREIGHT_BEARER_CD,
+        PACK_VERIFIED_AT, PACK_VERIFIED_BY_ADMIN_USER_ID, PACK_VERIFICATION_METHOD_CD, DELIVERED_AT, MANUAL_DELIVERY_BASIS_CN,
         MANUAL_DELIVERY_INPUT_AT, MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID, SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT,
         REISSUED_FROM_SHIPMENT_WAYBILL_ID, ROW_VER, STATUS_EVENT_OCCURRED_AT, PICKED_UP_AT, OUT_FOR_DELIVERY_AT, EXPECTED_DELIVERY_DT,
         DELIVERY_HANDOVER_METHOD_CD, DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL, DELIVERY_EVIDENCE_LOCATION_NM, DELIVERY_EVIDENCE_PROOF_REF_VAL
@@ -354,7 +357,8 @@
     <update id="updatePackVerified">
         UPDATE DLV_SHIPMENT_WAYBILL
            SET PACK_VERIFIED_AT = #{packVerifiedAt}, PACK_VERIFIED_BY_ADMIN_USER_ID = #{packVerifiedByAdminUserId},
-               PACK_VERIFICATION_METHOD_CD = #{packVerificationMethodCd}, ROW_VER = ROW_VER + 1,
+               PACK_VERIFICATION_METHOD_CD = #{packVerificationMethodCd}, WEIGHT_GRAM_VAL = #{weightGramVal}, COURIER_RATE_ID = #{courierRateId},
+               BASE_FREIGHT_AMT = #{baseFreightAmt}, SURCHARGE_FREIGHT_AMT = #{surchargeFreightAmt}, FREIGHT_BEARER_CD = #{freightBearerCd}, ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE SHIPMENT_WAYBILL_ID = #{shipmentWaybillId} AND SHIPMENT_WAYBILL_STATUS_CD = 'WAYBILL_ISSUED' AND ROW_VER = #{rowVer}
     </update>

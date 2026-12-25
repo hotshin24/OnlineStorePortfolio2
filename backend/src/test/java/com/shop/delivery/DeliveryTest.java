@@ -642,6 +642,53 @@ class DeliveryTest {
         assertThat(count("SELECT SUM(SHIPPED_QTY) FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", x[1])).isEqualTo(1);
     }
 
+    @Autowired com.shop.courier.service.CourierRateService rates;
+
+    private long shipRate(String box, int min, Integer max, long base) {
+        long id = asWorker(() -> rates.create(new com.shop.courier.service.CourierRateService.Input("SHIP-T", "SHIP", "STANDARD", box, "NONE", min, max, base, 0, 3000L, false,
+                java.time.LocalDate.of(2026, 12, 1), null, null, "INITIAL", null, null), 7));
+        ActorContext.callAs(Actor.admin(1), () -> { rates.verify(id, 0, 1); return null; });
+        return id;
+    }
+
+    @Test
+    @DisplayName("운임 (DC-252 A): 포장 확인 때 그날의 단가를 복사한다. 무게를 모르거나 맞는 단가가 없으면 비우고 출고는 된다. 같은 상자의 재발번은 운임을 잇고, 두 상자를 동시에 확인해도 막히지 않는다")
+    void freight() throws Exception {
+        long[] a = readyShipment(), b = readyShipment();
+        long wa = ((Number) validWaybill(a[2]).get("SHIPMENT_WAYBILL_ID")).longValue(), wb = ((Number) validWaybill(b[2]).get("SHIPMENT_WAYBILL_ID")).longValue();
+        assertThat(validWaybill(a[2]).get("COURIER_RATE_ID")).as("단가가 없을 때").isNull();
+        List<Long> made = List.of(shipRate("MEDIUM", 0, 5000, 2300), shipRate("MEDIUM", 5000, null, 4100));
+        try {
+            run(() -> work.verifyPack(wa, "BARCODE_SCAN"));
+            assertThat(validWaybill(a[2]).get("COURIER_RATE_ID")).as("무게를 모르면 어느 구간인지 정하지 못한다").isNull();
+
+            var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+            var gate = new java.util.concurrent.CountDownLatch(1);
+            try {
+                var f = java.util.stream.Stream.of(wa, wb).map(w -> pool.submit(() -> { gate.await(); run(() -> work.verifyPack(w, "BARCODE_SCAN", 1200)); return null; })).toList();
+                gate.countDown();
+                for (var x : f) x.get(30, java.util.concurrent.TimeUnit.SECONDS);   // 같은 단가를 처음 쓰는 두 사람
+            } finally {
+                pool.shutdownNow();
+            }
+            Map<String, Object> w = validWaybill(a[2]);
+            assertThat(((Number) w.get("COURIER_RATE_ID")).longValue()).isEqualTo(made.get(0));
+            assertThat(((Number) w.get("BASE_FREIGHT_AMT")).longValue()).isEqualTo(2300);
+            assertThat(((Number) w.get("SURCHARGE_FREIGHT_AMT")).longValue()).isZero();
+            assertThat(w).containsEntry("FREIGHT_BEARER_CD", "COMPANY").containsEntry("WEIGHT_GRAM_VAL", 1200);
+            assertThat(((Number) validWaybill(b[2]).get("BASE_FREIGHT_AMT")).longValue()).isEqualTo(2300);
+
+            asWorker(() -> undo.reissue(wa, null, "송장 훼손"));
+            assertThat(((Number) validWaybill(a[2]).get("BASE_FREIGHT_AMT")).longValue()).isEqualTo(2300);
+            asWorker(() -> undo.reissue(wb, "LARGE", "상자 터짐"));
+            assertThat(validWaybill(b[2])).containsEntry("COURIER_RATE_ID", null).containsEntry("WEIGHT_GRAM_VAL", null);
+            assertThat(asWorker(() -> work.dispatch(a[2])).done()).isTrue();
+        } finally {
+            jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET COURIER_RATE_ID = NULL, BASE_FREIGHT_AMT = NULL, SURCHARGE_FREIGHT_AMT = NULL, FREIGHT_BEARER_CD = NULL WHERE COURIER_RATE_ID IN (?, ?)", made.toArray());
+            jdbc.update("DELETE FROM DLV_COURIER_RATE WHERE COURIER_RATE_ID IN (?, ?)", made.toArray());
+        }
+    }
+
     @Test
     @DisplayName("출고 목록 정체 조건: 취소 요청 4시간·출발 대기 24시간이 지난 출고만 (IM-800 A)")
     void stalledFilters() {
