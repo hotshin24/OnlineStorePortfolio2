@@ -63,13 +63,12 @@ function Card({ s, m, rate, limit, unit }: { s: Scenario; m: Metrics; rate: numb
 function Decide({ m }: { m: Metrics }) {
   const { data: me } = useMe(), ok = can(me, "PRD_PRICE_CHANGE") && !!m.requestNo;
   const q = useQuery({ queryKey: ["priceRequest", m.requestNo], queryFn: () => fetchPriceRequest(m.requestNo!), enabled: ok, retry: false, staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always" });
-  if (!ok) return <p className={styles.decide}><b data-say>{TEXT.authority}</b></p>;
+  if (!ok) return null;
   const r = q.data;
   return (
     <div className={styles.decide}>
       <p role="status">{TEXT.request}: <b>{q.error ? TEXT.notFound : !r ? "읽는 중" : r.revokedAt ? "철회" : (STATUS[String(r.approvalStatusCd)] ?? "확인하지 못함")}</b>{r?.approvalDecidedAt ? ` · ${dateTime(r.approvalDecidedAt)}` : ""} <span className={form.small}>{m.requestNo}</span></p>
       <Link to={`/products/price-changes/${m.requestNo}`}>{TEXT.decide}</Link>
-      <b data-say>{TEXT.authority}</b>
     </div>
   );
 }
