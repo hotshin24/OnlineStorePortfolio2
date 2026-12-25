@@ -78,7 +78,7 @@ test("결품 예외라도 조회 권한만 있으면 닫을 수 없다", async (
 
 const policy = (codeId: number, codeCd: string, o: object = {}) => ({
   codeId, codeCd, codeNm: codeCd, codeEnglishNm: codeCd, codeDesc: null, sortSn: 10, useYn: "Y", adminValueEditYn: "Y", rowVer: 2, editLockReasonCd: null,
-  attr1Val: "3000", attr2Val: "KRW", attr3Val: "NUMBER", attr4Val: "0", attr5Val: "100000", ...o,
+  attr1Val: "3000", attr2Val: "KRW", attr3Val: "INTEGER", attr4Val: "0", attr5Val: "100000", ...o,
 });
 const group = { codeGroupId: 1, codeGroupCd: "ORDER_POLICY", codeGroupNm: "주문 정책값", codeGroupEnglishNm: "Order policy", ownerDomainCd: "ORD", useYn: "Y", codeGroupDesc: null, valueCnt: 3, checkColumnCnt: 0, policyGroupYn: "Y", rowVer: 1 };
 test("정책값: 까닭 없이는 저장하지 못하고, 승인 기준 값은 바꾸는 단추 대신 까닭을 보인다", async ({ page }) => {
