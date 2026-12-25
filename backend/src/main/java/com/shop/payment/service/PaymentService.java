@@ -63,6 +63,7 @@ public class PaymentService {
     private final NotificationService notifications;
     private final com.shop.product.service.ProductOrderService products;
     private final PaymentFailureGuard guard;
+    private final com.shop.member.sanction.SanctionGuard sanctions;
     private final List<PgClient> pgClients;
     private final PaymentPolicy props;
     private final TransactionTemplate tx;
@@ -72,7 +73,9 @@ public class PaymentService {
     public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, RefundRequestService refunds,
                           List<PgClient> pgClients, PaymentPolicy props, PlatformTransactionManager tm, Clock clock, NotificationService notifications,
                           com.shop.product.service.ProductOrderService products,
-                          com.shop.order.service.ResaleCheckService resale, PaymentFailureGuard guard, com.shop.delivery.service.DeliveryAreas areas) {
+                          com.shop.order.service.ResaleCheckService resale, PaymentFailureGuard guard, com.shop.delivery.service.DeliveryAreas areas,
+                          com.shop.member.sanction.SanctionGuard sanctions) {
+        this.sanctions = sanctions;
         this.areas = areas;
         this.guard = guard;
         this.resale = resale;
@@ -112,6 +115,7 @@ public class PaymentService {
                 if (existing.orderId == o.orderId && "ORDER".equals(existing.paymentPurposeCd)) return new StartResult(existing.paymentNo, false);
                 throw keyReused();
             }
+            sanctions.require(memberId, com.shop.member.sanction.SanctionRules.Type.PAYMENT);   // 결제 제한 (2차 제재). 이미 시작한 결제의 승인은 막지 않는다
             if (!"PAYMENT_PENDING".equals(o.orderStatusCd))
                 throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE, "결제할 수 없는 주문입니다. (" + o.orderStatusCd + ")");
             // 기한은 주문 일시 + 고른 수단의 기한 (구현 IM-963 A). 거부하면 주문의 기한은 그대로라 기한이 더 긴 다른 수단은 고를 수 있다

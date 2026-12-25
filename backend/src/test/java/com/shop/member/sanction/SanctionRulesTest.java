@@ -96,4 +96,25 @@ class SanctionRulesTest {
         assertThat(replaced).isPositive();
         assertThat(late).isPositive();
     }
+
+    @Test
+    @DisplayName("합계 30일: 딱 30일은 넘지 않고 1초라도 더하면 넘는다. 겹친 시간은 한 번, 90일보다 앞은 세지 않고, 앞으로 막을 시간도 더한다 (C-316 A)")
+    void sum() {
+        LocalDateTime t = LocalDateTime.of(2026, 12, 1, 0, 0);
+        assertThat(over(t, 30)).isFalse();
+        assertThat(SanctionRules.exceedsSum(java.util.List.of(), new SanctionRules.Span(t, t.plusDays(30).plusSeconds(1)))).isTrue();
+        assertThat(over(t, 10, span(t, -40, -20))).isFalse();
+        assertThat(over(t, 11, span(t, -40, -20))).isTrue();
+        assertThat(over(t, 20, span(t, 0, 20), span(t, 5, 15), span(t, 10, 30))).as("겹치면 0~30일의 30일").isFalse();
+        assertThat(over(t, 20, span(t, -100, -80))).as("90일 앞은 잘라 10일만").isFalse();
+        assertThat(over(t, 21, span(t, -100, -80))).isTrue();
+        assertThat(over(t, 20, span(t, 40, 51))).as("미리 걸어 둔 11일").isTrue();
+        assertThat(over(t, 30, span(t, 5, -5))).as("시작하기 전에 푼 것은 막은 시간이 없다").isFalse();
+        assertThat(SanctionRules.exceedsSum(java.util.List.of(), new SanctionRules.Span(t, null))).isTrue();
+    }
+
+    private static SanctionRules.Span span(LocalDateTime t, int from, int to) { return new SanctionRules.Span(t.plusDays(from), t.plusDays(to)); }
+    private static boolean over(LocalDateTime t, int days, SanctionRules.Span... others) {
+        return SanctionRules.exceedsSum(java.util.List.of(others), span(t, 0, days));
+    }
 }

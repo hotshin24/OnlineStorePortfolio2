@@ -271,6 +271,33 @@ public class ProductQueryService {
         return rows;
     }
 
+    /** 스타일 컬러 ID → 지금 모습. 보이지 않는 컬러도 {@code visible = false}로 담는다 (찜 목록에서 이름만 보임). 없는 ID는 빠진다 */
+    public Map<Long, com.shop.product.domain.ColorItem> colorItems(SalesChannel channel, java.util.Collection<Long> styleColorIds) {
+        if (styleColorIds.isEmpty()) return Map.of();
+        LocalDateTime now = LocalDateTime.now(clock);
+        Map<Long, com.shop.product.domain.ColorItem> out = mapper.findColorItems(now, channel.name(), styleColorIds).stream()
+                .collect(Collectors.toMap(c -> c.styleColorId, Function.identity()));
+        if (out.isEmpty()) return out;
+        List<ProductDetail.Sku> skus = mapper.findSkus(List.copyOf(out.keySet()));
+        Map<Long, Availability> av = stock.availability(skus.stream().map(k -> k.skuId).collect(Collectors.toSet()));
+        for (ProductDetail.Sku k : skus) {
+            var c = out.get(k.styleColorId);
+            judge(now, k, c.salePriceAmt, av.get(k.skuId), worst(c.styleSaleStatusCd, c.colorSaleStatusCd, k.saleStatusCd),
+                    SalePeriod.start(k.saleStartAt, c.colorSaleStartAt, c.styleSaleStartAt), SalePeriod.end(k.saleEndAt, c.colorSaleEndAt, c.styleSaleEndAt));
+            c.skus.add(k);
+        }
+        for (var c : out.values()) {
+            c.discountRt = PriceBatchService.rate(c.comparisonBasePriceAmt, c.salePriceAmt);
+            c.saleStartAt = SalePeriod.start(c.colorSaleStartAt, c.styleSaleStartAt);
+            c.saleState = state(now, worst(c.styleSaleStatusCd, c.colorSaleStatusCd), c.saleStartAt, SalePeriod.end(c.colorSaleEndAt, c.styleSaleEndAt));
+            c.soldOut = c.skus.stream().allMatch(k -> k.soldOut);
+        }
+        return out;
+    }
+
+    /** 고객에게 보이는 사이즈의 컬러 ID. 숨긴 사이즈나 없는 번호면 null */
+    public Long styleColorIdOf(long skuId) { return mapper.findStyleColorIdOfSku(skuId); }
+
     /**
      * SKU 한 줄의 최종가·판매 상태·품절·구매 가능 (상세와 카드가 같이 씀).
      * 판매 기간 = 스타일 ∩ 컬러 ∩ SKU (NULL이면 상위를 따름, PC-126 A, PC-139 A), 상위가 중지면 판매하지 않는다
