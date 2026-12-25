@@ -945,14 +945,14 @@ class CustomerCancelReturnTest {
 
     // ---------------------------------------------------------------- 반품과 결품이 섞인 주문의 처음 배송비 (STB-141)
 
-    /** 코트(SKU 1)와 니트(SKU 4)를 한 벌씩 산 주문. a = 코트, bItem = 니트의 출고 요청 상품 */
+    /** 코트 M(SKU 1)과 L(SKU 2)을 한 벌씩 산 주문. a = M, bItem = L의 출고 요청 상품 */
     private record Mixed(Paid a, long bItem, long fee) {}
 
     private Mixed mixed(boolean chargeFee) {
         clock.set(NOW);
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
                 "101동 " + key().substring(0, 8), "DOOR", null, null, null, null);
-        List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, 1), new OrderCreateRequest.Line(4L, 1));
+        List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, 1), new OrderCreateRequest.Line(2L, 1));
         long amount;
         try {
             orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("CART", "IOS", lines, 1L, ad, "TERMS-2026-11"));
@@ -976,7 +976,7 @@ class CustomerCancelReturnTest {
                 l(a.get("SHIPMENT_REQUEST_ITEM_ID")), payId, amount + fee), l(its.get(1).get("SHIPMENT_REQUEST_ITEM_ID")), fee);
     }
 
-    /** 코트만 먼저 나가 12-07 10:00에 배송 완료 */
+    /** M만 먼저 나가 12-07 10:00에 배송 완료 */
     private void deliverA(Mixed m) {
         long w = ship(m.a(), 1, NOW);
         clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
@@ -998,7 +998,7 @@ class CustomerCancelReturnTest {
         return jdbc.queryForObject("SELECT COALESCE(SUM(REFUND_TOTAL_AMT), 0) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Long.class, m.a().orderId());
     }
 
-    /** 코트를 그 사유로 반품하고 니트는 결품. 차례만 바꿔 두 번 한 환불 합계 */
+    /** M을 그 사유로 반품하고 L은 결품. 차례만 바꿔 두 번 한 환불 합계 */
     private long[] bothOrders(boolean chargeFee, String reason, long[] paid) {
         Mixed first = mixed(chargeFee);
         deliverA(first);
