@@ -54,6 +54,12 @@ public class VendorReturnRow extends Audited {
     public java.math.BigDecimal agreedDeductionAmt;
     /** 수량 차이 승인 관리자 식별 번호 */
     public Long differenceApprovedByAdminUserId;
+    /** 근거 감액 조건 키 (하도급) */
+    public String deductionConditionKeyVal;
+    /** 감액 서면 발급 일시 (하도급) */
+    public java.time.LocalDateTime deductionNoticeIssuedAt;
+    /** 감액 서면 경로 (하도급) */
+    public String deductionNoticeFileUrl;
     /** 행 버전 */
     public Long rowVer;
 }

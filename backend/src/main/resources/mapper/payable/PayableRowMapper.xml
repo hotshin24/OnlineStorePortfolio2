@@ -7,11 +7,11 @@
         INSERT INTO SCM_VENDOR_RETURN (VENDOR_RETURN_NO, VENDOR_RETURN_STATUS_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, VENDOR_RETURN_TYPE_CD, DELIVERY_RECEIPT_ID, FAULT_CD,
             SUBCONTRACT_ACT_APPLIED_YN, RETURN_REASON_CN, RETURN_QTY, CURRENCY_CD, DEDUCTION_AMT, STOCK_LEDGER_KEY_VAL, REPLACEMENT_INBOUND_PLAN_ID,
             SUPPLIER_AGREED_AT, PROCESSED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CANCEL_REASON_CN, SUPPLIER_RECEIVED_QTY, SUPPLIER_RECEIVED_AT,
-            QTY_DIFFERENCE_RESOLUTION_CN, AGREED_DEDUCTION_AMT, DIFFERENCE_APPROVED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+            QTY_DIFFERENCE_RESOLUTION_CN, AGREED_DEDUCTION_AMT, DIFFERENCE_APPROVED_BY_ADMIN_USER_ID, DEDUCTION_CONDITION_KEY_VAL, DEDUCTION_NOTICE_ISSUED_AT, DEDUCTION_NOTICE_FILE_URL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{vendorReturnNo}, #{vendorReturnStatusCd}, #{supplierVendorId}, #{purchaseOrderLineId}, #{vendorReturnTypeCd}, #{deliveryReceiptId}, #{faultCd},
             #{subcontractActAppliedYn}, #{returnReasonCn}, #{returnQty}, #{currencyCd}, #{deductionAmt}, #{stockLedgerKeyVal}, #{replacementInboundPlanId},
             #{supplierAgreedAt}, #{processedByAdminUserId}, #{approvedByAdminUserId}, #{approvedAt}, #{cancelReasonCn}, #{supplierReceivedQty},
-            #{supplierReceivedAt}, #{qtyDifferenceResolutionCn}, #{agreedDeductionAmt}, #{differenceApprovedByAdminUserId}, #{createdByTypeCd}, #{createdBy},
+            #{supplierReceivedAt}, #{qtyDifferenceResolutionCn}, #{agreedDeductionAmt}, #{differenceApprovedByAdminUserId}, #{deductionConditionKeyVal}, #{deductionNoticeIssuedAt}, #{deductionNoticeFileUrl}, #{createdByTypeCd}, #{createdBy},
             #{createdAt})
     </insert>
 
@@ -25,7 +25,8 @@
                PROCESSED_BY_ADMIN_USER_ID = #{processedByAdminUserId}, APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt},
                CANCEL_REASON_CN = #{cancelReasonCn}, SUPPLIER_RECEIVED_QTY = #{supplierReceivedQty}, SUPPLIER_RECEIVED_AT = #{supplierReceivedAt},
                QTY_DIFFERENCE_RESOLUTION_CN = #{qtyDifferenceResolutionCn}, AGREED_DEDUCTION_AMT = #{agreedDeductionAmt},
-               DIFFERENCE_APPROVED_BY_ADMIN_USER_ID = #{differenceApprovedByAdminUserId}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd},
+               DIFFERENCE_APPROVED_BY_ADMIN_USER_ID = #{differenceApprovedByAdminUserId}, DEDUCTION_CONDITION_KEY_VAL = #{deductionConditionKeyVal},
+               DEDUCTION_NOTICE_ISSUED_AT = #{deductionNoticeIssuedAt}, DEDUCTION_NOTICE_FILE_URL = #{deductionNoticeFileUrl}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd},
                UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE VENDOR_RETURN_ID = #{vendorReturnId}
     </update>
@@ -34,7 +35,7 @@
         SELECT VENDOR_RETURN_ID, VENDOR_RETURN_NO, VENDOR_RETURN_STATUS_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, VENDOR_RETURN_TYPE_CD, DELIVERY_RECEIPT_ID,
                FAULT_CD, SUBCONTRACT_ACT_APPLIED_YN, RETURN_REASON_CN, RETURN_QTY, CURRENCY_CD, DEDUCTION_AMT, STOCK_LEDGER_KEY_VAL, REPLACEMENT_INBOUND_PLAN_ID,
                SUPPLIER_AGREED_AT, PROCESSED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CANCEL_REASON_CN, SUPPLIER_RECEIVED_QTY, SUPPLIER_RECEIVED_AT,
-               QTY_DIFFERENCE_RESOLUTION_CN, AGREED_DEDUCTION_AMT, DIFFERENCE_APPROVED_BY_ADMIN_USER_ID, ROW_VER
+               QTY_DIFFERENCE_RESOLUTION_CN, AGREED_DEDUCTION_AMT, DIFFERENCE_APPROVED_BY_ADMIN_USER_ID, DEDUCTION_CONDITION_KEY_VAL, DEDUCTION_NOTICE_ISSUED_AT, DEDUCTION_NOTICE_FILE_URL, ROW_VER
           FROM SCM_VENDOR_RETURN
          WHERE VENDOR_RETURN_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
          ORDER BY VENDOR_RETURN_ID FOR UPDATE

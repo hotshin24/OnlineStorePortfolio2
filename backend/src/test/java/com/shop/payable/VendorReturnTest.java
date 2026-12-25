@@ -46,7 +46,7 @@ class VendorReturnTest extends PayableTestSupport {
         code(OTHER, () -> returns.carryOut(OTHER, v, rv(v), lots(s, 3), PDF), ErrorCode.VENDOR_RETURN_STATE_CONFLICT);
         code(CLERK, () -> { returns.cancel(v, rv(v), "취소"); return null; }, ErrorCode.VENDOR_RETURN_STATE_CONFLICT);
         as(CLERK, () -> { returns.received(v, rv(v), 3, NOW, null); return null; });
-        Map<String, Object> d = returns.detail(v, CLERK, true, false);
+        Map<String, Object> d = returns.detail(v, CLERK, true, false, true);
         assertThat(d).containsEntry("vendorReturnStatusCd", "COMPLETED");
         assertThat(d.get("disposal").toString()).contains("VENDOR_RETURN:");
         // 차감이 지급에 그대로 들어간다
@@ -64,12 +64,12 @@ class VendorReturnTest extends PayableTestSupport {
         code(CLERK, () -> { returns.received(v, rv(v), 4, NOW, "더 받음"); return null; }, ErrorCode.VENDOR_RETURN_INPUT_INVALID);
         code(CLERK, () -> { returns.received(v, rv(v), 2, NOW, "  "); return null; }, ErrorCode.VENDOR_RETURN_INPUT_INVALID);
         code(CLERK, () -> { returns.received(v, rv(v), 2, NOW.minusDays(1), "운송 중 1장 분실"); return null; }, ErrorCode.VENDOR_RETURN_INPUT_INVALID);   // 내보내기 전
-        code(BOSS, () -> { returns.settle(BOSS, v, rv(v), dec(76_000)); return null; }, ErrorCode.VENDOR_RETURN_STATE_CONFLICT);
+        code(BOSS, () -> { returns.settle(BOSS, v, rv(v), dec(76_000), null); return null; }, ErrorCode.VENDOR_RETURN_STATE_CONFLICT);
         as(CLERK, () -> { returns.received(v, rv(v), 2, NOW, "운송 중 1장 분실, 2장 값만 깎기로 합의"); return null; });
-        assertThat(returns.detail(v, CLERK, true, false)).containsEntry("vendorReturnStatusCd", "CARRIED_OUT");
-        code(CLERK, () -> { returns.settle(CLERK, v, rv(v), dec(76_000)); return null; }, ErrorCode.VENDOR_RETURN_SELF_APPROVAL);
-        as(BOSS, () -> { returns.settle(BOSS, v, rv(v), dec(76_000)); return null; });
-        Map<String, Object> d = returns.detail(v, BOSS, true, true);
+        assertThat(returns.detail(v, CLERK, true, false, true)).containsEntry("vendorReturnStatusCd", "CARRIED_OUT");
+        code(CLERK, () -> { returns.settle(CLERK, v, rv(v), dec(76_000), null); return null; }, ErrorCode.VENDOR_RETURN_SELF_APPROVAL);
+        as(BOSS, () -> { returns.settle(BOSS, v, rv(v), dec(76_000), null); return null; });
+        Map<String, Object> d = returns.detail(v, BOSS, true, true, true);
         assertThat(List.of(num(d, "returnQty"), num(d, "supplierReceivedQty"), num(d, "agreedDeductionAmt"))).containsExactly(3L, 2L, 76_000L);
         assertThat(d).containsEntry("vendorReturnStatusCd", "COMPLETED");
         assertThat(amounts(s.supplier)).containsExactly(3_800_000L, -114_000L, 114_000L, -76_000L);
@@ -94,7 +94,7 @@ class VendorReturnTest extends PayableTestSupport {
     }
 
     @Test
-    @DisplayName("하도급 발주: 우리 원재료 탓이면 만들 수 없고, 반품 없이 차감은 발주서의 조건과 감액 서면이 있어야 승인된다. 반품 후 차감은 아직 막혀 있다")
+    @DisplayName("하도급 발주: 우리 원재료 탓이면 만들 수 없고, 반품 없이 차감은 발주서의 조건과 미리 준 감액 서면이 있어야 승인된다. 금액이 늘면 서면을 다시 준다")
     void subcontract() {
         Setup s = setup("SME");
         code(CLERK, () -> returns.create(CLERK, new ReturnForm(s.delivery, "DEDUCT_ONLY", "COMPANY_MATERIAL_DEFECT", "원단 얼룩", 0, dec(38_000))), ErrorCode.VENDOR_RETURN_INPUT_INVALID);
@@ -103,12 +103,28 @@ class VendorReturnTest extends PayableTestSupport {
         code(BOSS, () -> { returns.approve(BOSS, v, rv(v), null); return null; }, ErrorCode.VENDOR_RETURN_INPUT_INVALID);
         code(BOSS, () -> { returns.approve(BOSS, v, rv(v), new Notice(NOW.minusMinutes(5), "NOT_AGREED", PDF)); return null; }, ErrorCode.VENDOR_RETURN_INPUT_INVALID);
         as(BOSS, () -> { returns.approve(BOSS, v, rv(v), new Notice(NOW.minusMinutes(5), "DEFECT", PDF)); return null; });
-        assertThat(returns.detail(v, BOSS, true, true)).containsEntry("vendorReturnStatusCd", "COMPLETED");
+        assertThat(returns.detail(v, BOSS, true, true, true)).containsEntry("vendorReturnStatusCd", "COMPLETED");
         assertThat(amounts(s.supplier)).containsExactly(3_800_000L, -38_000L);
 
-        String w = draft(s, 1, 38_000);
+        // 반품 후 차감: 승인할 때 받은 서면이 내보낼 때 차감 행에 복사된다. 물류는 서면을 다루지 않는다
+        String w = draft(s, 2, 76_000);
         as(CLERK, () -> { returns.agree(w, rv(w), NOW.minusHours(1)); return null; });
-        code(BOSS, () -> { returns.approve(BOSS, w, rv(w), null); return null; }, ErrorCode.VENDOR_RETURN_STATE_CONFLICT);
+        code(BOSS, () -> { returns.approve(BOSS, w, rv(w), null); return null; }, ErrorCode.VENDOR_RETURN_INPUT_INVALID);
+        code(BOSS, () -> { returns.approve(BOSS, w, rv(w), new Notice(NOW, "DEFECT", PDF)); return null; }, ErrorCode.VENDOR_RETURN_INPUT_INVALID);   // 지금과 같으면 미리 준 것이 아니다
+        as(BOSS, () -> { returns.approve(BOSS, w, rv(w), new Notice(NOW.minusMinutes(5), "DEFECT", PDF)); return null; });
+        assertThat(returns.noticeFile(w)).isEqualTo(PDF);
+        assertThat(returns.detail(w, BOSS, true, true, true).get("statusHistory").toString()).contains("감액 서면 SHA-256 ");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'SCM_VENDOR_RETURN' AND TARGET_ROW_ID = ?", Integer.class, returns.returnId(w))).isEqualTo(1);
+        assertThat(returns.detail(w, OTHER, true, false, false)).as("서면을 볼 수 없는 사람의 응답에는 칸이 없다").doesNotContainKeys("deductionNoticeIssuedAt", "deductionConditionKeyVal", "deductionNoticeFileYn");
+        as(OTHER, () -> returns.carryOut(OTHER, w, rv(w), lots(s, 2), PDF));
+        as(CLERK, () -> { returns.received(w, rv(w), 1, NOW, "1장은 못 받았고 다시 만드는 값까지 깎기로 합의"); return null; });
+        // 금액이 늘면 새 서면이 필요하고, 처음 서면은 처음 차감 행에 남는다
+        code(BOSS, () -> { returns.settle(BOSS, w, rv(w), dec(90_000), null); return null; }, ErrorCode.VENDOR_RETURN_INPUT_INVALID);
+        code(BOSS, () -> { returns.settle(BOSS, w, rv(w), dec(3_800_000), new Notice(NOW.minusMinutes(1), "DEFECT", PDF)); return null; }, ErrorCode.VENDOR_RETURN_STATE_CONFLICT);
+        as(BOSS, () -> { returns.settle(BOSS, w, rv(w), dec(90_000), new Notice(NOW.minusMinutes(1), "DEFECT", PDF)); return null; });
+        assertThat(amounts(s.supplier)).containsExactly(3_800_000L, -38_000L, -76_000L, 76_000L, -90_000L);
+        assertThat(jdbc.queryForList("SELECT g.DEDUCTION_NOTICE_ISSUED_AT FROM SCM_PURCHASE_LEDGER g JOIN SCM_VENDOR_RETURN v ON v.VENDOR_RETURN_ID = g.VENDOR_RETURN_ID WHERE v.VENDOR_RETURN_NO = ? ORDER BY g.PURCHASE_LEDGER_ID", java.time.LocalDateTime.class, w))
+                .containsExactly(NOW.minusMinutes(5), NOW.minusMinutes(1));
     }
 
     @Test
@@ -135,7 +151,7 @@ class VendorReturnTest extends PayableTestSupport {
         List<LotOut> tl = lots(t, 3);
         assertThat(both(OTHER, () -> returns.carryOut(OTHER, w, wv, tl, PDF), CLERK, () -> { returns.cancel(w, wv, "취소"); return "CANCEL"; }))
                 .filteredOn(x -> x == ErrorCode.VENDOR_RETURN_STATE_CONFLICT).hasSize(1);
-        boolean out = "CARRIED_OUT".equals(returns.detail(w, CLERK, true, true).get("vendorReturnStatusCd"));
+        boolean out = "CARRIED_OUT".equals(returns.detail(w, CLERK, true, true, true).get("vendorReturnStatusCd"));
         assertThat(defective()).isEqualTo(out ? before - 3 : before);
         assertThat(amounts(t.supplier)).hasSize(out ? 2 : 1);
     }

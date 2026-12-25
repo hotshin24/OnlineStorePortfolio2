@@ -40,6 +40,8 @@
          WHERE l.PURCHASE_ORDER_LINE_ID = #{orderLineId} AND d.DOCUMENT_VER = 1
     </select>
 
+    <select id="findNoticePath" resultType="string">SELECT DEDUCTION_NOTICE_FILE_URL FROM SCM_VENDOR_RETURN WHERE VENDOR_RETURN_ID = #{returnId}</select>
+
     <sql id="brandJoin"> JOIN SCM_PURCHASE_ORDER_LINE ol ON ol.PURCHASE_ORDER_LINE_ID = x.PURCHASE_ORDER_LINE_ID JOIN PRD_SKU k ON k.SKU_ID = ol.SKU_ID
           JOIN PRD_STYLE_COLOR yc ON yc.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE st ON st.STYLE_ID = yc.STYLE_ID</sql>
     <select id="findBrandOfReturn" resultType="long">SELECT st.BRAND_ID FROM SCM_VENDOR_RETURN x <include refid="brandJoin"/> WHERE x.VENDOR_RETURN_NO = #{returnNo}</select>
@@ -74,7 +76,8 @@
     <select id="count" resultType="long">SELECT COUNT(*) <include refid="from"/> <include refid="where"/></select>
     <select id="find" resultType="map"><include refid="cols"/> <include refid="from"/> <include refid="where"/> ORDER BY v.VENDOR_RETURN_ID DESC LIMIT #{limit} OFFSET #{offset}</select>
     <select id="findOne" resultType="map">
-        <include refid="cols"/>, v.FAULT_CD, v.RETURN_REASON_CN, v.SUPPLIER_AGREED_AT, v.STOCK_LEDGER_KEY_VAL, v.CANCEL_REASON_CN, v.SUPPLIER_RECEIVED_AT, v.QTY_DIFFERENCE_RESOLUTION_CN,
+        <include refid="cols"/>, v.FAULT_CD, v.RETURN_REASON_CN, v.SUPPLIER_AGREED_AT, v.STOCK_LEDGER_KEY_VAL, v.CANCEL_REASON_CN, v.SUPPLIER_RECEIVED_AT, v.QTY_DIFFERENCE_RESOLUTION_CN, v.DEDUCTION_CONDITION_KEY_VAL,
+               v.DEDUCTION_NOTICE_ISSUED_AT, IF(v.DEDUCTION_NOTICE_FILE_URL IS NULL, 'N', 'Y') AS DEDUCTION_NOTICE_FILE_YN,
                (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = v.DIFFERENCE_APPROVED_BY_ADMIN_USER_ID) AS DIFFERENCE_APPROVED_BY_ADMIN_NM
         <include refid="from"/> WHERE v.VENDOR_RETURN_ID = #{returnId}
     </select>
@@ -86,7 +89,7 @@
     </select>
 
     <select id="findLedgers" resultType="map">
-        SELECT g.PURCHASE_LEDGER_ID, g.PURCHASE_LEDGER_EVENT_CD, g.KRW_AMT, g.OCCURRED_AT, p.SUPPLIER_PAYMENT_NO FROM SCM_PURCHASE_LEDGER g LEFT JOIN SCM_PURCHASE_LEDGER x ON x.PURCHASE_LEDGER_ID = g.ORIGINAL_PURCHASE_LEDGER_ID
+        SELECT g.PURCHASE_LEDGER_ID, g.PURCHASE_LEDGER_EVENT_CD, g.KRW_AMT, g.OCCURRED_AT, g.DEDUCTION_CONDITION_KEY_VAL, g.DEDUCTION_NOTICE_ISSUED_AT, p.SUPPLIER_PAYMENT_NO FROM SCM_PURCHASE_LEDGER g LEFT JOIN SCM_PURCHASE_LEDGER x ON x.PURCHASE_LEDGER_ID = g.ORIGINAL_PURCHASE_LEDGER_ID
           LEFT JOIN SCM_SUPPLIER_PAYMENT p ON p.SUPPLIER_PAYMENT_ID = g.SUPPLIER_PAYMENT_ID WHERE g.VENDOR_RETURN_ID = #{returnId} OR x.VENDOR_RETURN_ID = #{returnId} ORDER BY g.PURCHASE_LEDGER_ID
     </select>
 

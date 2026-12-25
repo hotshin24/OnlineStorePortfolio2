@@ -65,8 +65,8 @@ public class PurchaseLedgerService {
 
     static String deductKey(long vendorReturnId, int sn) { return "DEDUCT:RETURN:" + vendorReturnId + ":" + sn; }
 
-    /** 협력사와 합의한 차감. 원장에는 음수로 넣는다. 키가 하나뿐이라 같은 반품을 두 번 깎지 않는다 */
-    void deduct(VendorReturnRow v, long inboundPlanId, int sn, BigDecimal amt, LocalDateTime noticeIssuedAt, String conditionKey, String noticeFile, LocalDateTime now) {
+    /** 협력사와 합의한 차감. 원장에는 음수로 넣는다. 키가 하나뿐이라 같은 반품을 두 번 깎지 않는다. 감액 서면은 그때의 것을 복사해 남긴다 */
+    void deduct(VendorReturnRow v, long inboundPlanId, int sn, BigDecimal amt, LocalDateTime now) {
         PurchaseLedgerRow r = new PurchaseLedgerRow();
         r.ledgerKeyVal = deductKey(v.vendorReturnId, sn);
         r.purchaseLedgerEventCd = "DEDUCTION";
@@ -82,9 +82,9 @@ public class PurchaseLedgerService {
         r.vendorReturnId = v.vendorReturnId;
         r.supplierAgreedAt = v.supplierAgreedAt;
         r.subcontractActAppliedYn = v.subcontractActAppliedYn;
-        r.deductionNoticeIssuedAt = noticeIssuedAt;
-        r.deductionConditionKeyVal = conditionKey;
-        r.deductionNoticeFileUrl = noticeFile;
+        r.deductionNoticeIssuedAt = v.deductionNoticeIssuedAt;
+        r.deductionConditionKeyVal = v.deductionConditionKeyVal;
+        r.deductionNoticeFileUrl = v.deductionNoticeFileUrl;
         rows.insertPurchaseLedger(r);
     }
 

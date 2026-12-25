@@ -30,6 +30,8 @@ public interface VendorReturnMapper {
     /** 발주서에 적은 감액 조건 (JSON) */
     String findDeductionConditions(@Param("orderLineId") long orderLineId);
 
+    String findNoticePath(@Param("returnId") long returnId);
+
     /** 이 반품의 상품 브랜드. 자재 발주면 null */
     Long findBrandOfReturn(@Param("returnNo") String returnNo);
 

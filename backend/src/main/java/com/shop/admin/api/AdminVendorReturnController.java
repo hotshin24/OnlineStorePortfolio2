@@ -13,6 +13,7 @@ import com.shop.payable.service.VendorReturnService.ReturnForm;
 import com.shop.sourcing.service.SourcingQueryService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -37,7 +38,7 @@ import java.util.Set;
 public class AdminVendorReturnController {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final String MENU = "SCM_PURCHASE_ORDER";
+    private static final String MENU = "SCM_PURCHASE_ORDER", PAYMENT_READ = "SCM_SUPPLIER_PAYMENT:READ";
     private static final Set<String> STATUSES = Set.of("OPEN", "ALL", "DRAFT", "APPROVED", "CARRIED_OUT", "COMPLETED", "CANCELED");
 
     public record Agree(long rowVer, LocalDateTime agreedAt) {}
@@ -45,9 +46,6 @@ public class AdminVendorReturnController {
     public record VerReason(long rowVer, String reason) {}
 
     public record Received(long rowVer, Integer receivedQty, LocalDateTime receivedAt, String resolution) {}
-
-    /** finalDeductionAmt가 없으면 금액은 그대로 */
-    public record Settle(long rowVer, BigDecimal finalDeductionAmt) {}
 
     private final VendorReturnService returns;
     private final SourcingQueryService orders;
@@ -110,8 +108,7 @@ public class AdminVendorReturnController {
                                        @RequestParam(required = false) LocalDateTime noticeIssuedAt, @RequestParam(required = false) String conditionKey,
                                        @RequestPart(name = "noticeFile", required = false) MultipartFile noticeFile) throws IOException {
         brand(p, returns.brandOfReturn(returnNo));
-        boolean none = noticeIssuedAt == null && conditionKey == null && noticeFile == null;
-        returns.approve(p.adminUserId(), returnNo, rowVer, none ? null : new Notice(noticeIssuedAt, conditionKey, noticeFile == null ? null : noticeFile.getBytes()));
+        returns.approve(p.adminUserId(), returnNo, rowVer, notice(noticeIssuedAt, conditionKey, noticeFile));
         return done(p, req, "STATUS_CHANGE", returnNo, "업체 반품 승인");
     }
 
@@ -131,12 +128,36 @@ public class AdminVendorReturnController {
         return done(p, req, "UPDATE", returnNo, "협력사가 받은 수량");
     }
 
+    /** finalDeductionAmt가 없으면 금액은 그대로. 하도급 발주의 금액이 늘면 새 감액 서면도 함께 */
     @PostMapping("/{returnNo}/settle")
     @AdminPermission(menu = "SCM_PURCHASE_ORDER", action = "APPROVE")
-    public Map<String, Object> settle(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String returnNo, @RequestBody Settle b) {
+    public Map<String, Object> settle(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String returnNo, @RequestParam long rowVer,
+                                      @RequestParam(required = false) BigDecimal finalDeductionAmt, @RequestParam(required = false) LocalDateTime noticeIssuedAt,
+                                      @RequestParam(required = false) String conditionKey, @RequestPart(name = "noticeFile", required = false) MultipartFile noticeFile) throws IOException {
         brand(p, returns.brandOfReturn(returnNo));
-        returns.settle(p.adminUserId(), returnNo, b.rowVer(), b.finalDeductionAmt());
+        returns.settle(p.adminUserId(), returnNo, rowVer, finalDeductionAmt, notice(noticeIssuedAt, conditionKey, noticeFile));
         return done(p, req, "STATUS_CHANGE", returnNo, "수량 차이 승인");
+    }
+
+    /**
+     * 금액이 든 서면이라 대금 조회 권한이 있거나 업체 반품을 승인하는 사람만 연다. 권한이 둘 중 하나라 주석 대신 여기서 확인한다.
+     * 열 때마다 작업 로그가 남는다. 대금을 보는 사람은 브랜드 담당이 아니어도 되고, 승인하는 사람은 담당 브랜드만
+     */
+    @GetMapping("/{returnNo}/deduction-notice")
+    public ResponseEntity<byte[]> noticeFile(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String returnNo) {
+        List<String> can = authz.permissions(p.adminUserId());
+        if (!seesNotice(can)) throw new BusinessException(ErrorCode.ADMIN_PERMISSION_DENIED, "감액 서면은 대금 담당과 반품 승인자만 열 수 있습니다.");
+        if (!can.contains(PAYMENT_READ)) brand(p, returns.brandOfReturn(returnNo));
+        byte[] body = returns.noticeFile(returnNo);
+        log(p, req, "DATA_EXPORT", returnNo, "감액 서면 열람");
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header("Content-Disposition", "attachment; filename=\"" + returnNo + "_notice.pdf\"")
+                .header("X-Content-Type-Options", "nosniff").header("Cache-Control", "no-store").body(body);
+    }
+
+    private static boolean seesNotice(List<String> can) { return can.contains(PAYMENT_READ) || can.contains(MENU + ":APPROVE"); }
+
+    private static Notice notice(LocalDateTime issuedAt, String conditionKey, MultipartFile file) throws IOException {
+        return issuedAt == null && conditionKey == null && file == null ? null : new Notice(issuedAt, conditionKey, file == null ? null : file.getBytes());
     }
 
     /** 전체 담당이면 null. 담당이 없으면 아무것도 맞지 않는 번호라 목록이 빈다 */
@@ -151,14 +172,18 @@ public class AdminVendorReturnController {
 
     private Map<String, Object> view(AdminPrincipal p, String no) {
         var mine = authz.permissions(p.adminUserId());
-        return returns.detail(no, p.adminUserId(), mine.contains(MENU + ":WRITE"), mine.contains(MENU + ":APPROVE"));
+        return returns.detail(no, p.adminUserId(), mine.contains(MENU + ":WRITE"), mine.contains(MENU + ":APPROVE"), seesNotice(mine));
     }
 
     private Map<String, Object> done(AdminPrincipal p, HttpServletRequest req, String type, String no, String what) {
+        log(p, req, type, no, what);
+        return view(p, no);
+    }
+
+    private void log(AdminPrincipal p, HttpServletRequest req, String type, String no, String what) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("작업", what);
         m.put("반품", no);
         actionLog.write(p.adminUserId(), type, MENU, req.getRemoteAddr(), JSON.writeValueAsString(m), LocalDateTime.now(clock), "SCM_VENDOR_RETURN", returns.returnId(no));
-        return view(p, no);
     }
 }
