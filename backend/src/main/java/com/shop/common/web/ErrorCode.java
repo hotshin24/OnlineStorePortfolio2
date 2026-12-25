@@ -362,6 +362,9 @@ public enum ErrorCode {
     REVIEW_HOLD_REMAINS(HttpStatus.CONFLICT),              // 숨길 까닭이 남아 다시 보일 수 없음. holds에 까닭
     REVIEW_ALREADY_REPORTED(HttpStatus.CONFLICT),          // 같은 내용을 이미 신고함 (PM-410 A)
     REVIEW_SELF_REACTION(HttpStatus.CONFLICT),             // 자기 상품평에 신고·도움돼요
+    PRODUCT_ALERT_NOT_SOLD_OUT(HttpStatus.CONFLICT),       // 재입고 알림: 지금 살 수 있거나 아직 팔지 않는 사이즈 (3차)
+    PRODUCT_ALERT_ALREADY_ON_SALE(HttpStatus.CONFLICT),    // 발매 알림: 이미 판매를 시작한 컬러 (3차)
+    PRODUCT_ALERT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),     // 재입고 신청이 회원당 한도에 닿음. limit 칸에 한도 (3차)
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;
