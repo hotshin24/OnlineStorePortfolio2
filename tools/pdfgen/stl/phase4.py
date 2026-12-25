@@ -293,8 +293,15 @@ CODES['ADJUSTMENT_REQUEST_STATUS_CD'] = vals(('REQUESTED', '승인 대기', 'Req
 _x = _t('BANK_TRANSACTION')
 _P4.swap(_x, 'check', "`(MATCHED_TABLE_NM IS NULL) = ", _x['check'][0].replace("'SUPPLIER_PAYMENT', 'SUPPLIER_REFUND') OR MATCHED_ROW_ID", "'SUPPLIER_PAYMENT', 'SUPPLIER_REFUND', 'CARGO_LOSS_CLAIM') OR MATCHED_ROW_ID"))
 _x['check'].append("`MATCH_STATUS_CD <> 'MATCHED' OR ((BANK_MATCH_TARGET_CD NOT IN ('DEPOSIT_WITHDRAWAL', 'REFUND_TRANSFER', 'AFFILIATE_PAYOUT', 'VENDOR_BILL', 'SUPPLIER_PAYMENT') OR BANK_DIRECTION_CD = 'WITHDRAWAL') AND (BANK_MATCH_TARGET_CD NOT IN ('COURIER_COMPENSATION', 'SUPPLIER_REFUND', 'CARGO_LOSS_CLAIM') OR BANK_DIRECTION_CD = 'DEPOSIT'))` (보낸 돈은 출금과, 받은 돈은 입금과만 맞음)")
+# 짝이 되는 계정 셋 (WC-458 A, 2026-12-25 15:13). 실제 계정과목과 처리 기준은 회계 검토 전이라 미확정
+_acc = next(k for k, x in enumerate(EXTRA_GROUPS) if x[0] == 'SETTLEMENT_ACCOUNT'); _ag = EXTRA_GROUPS[_acc]
+EXTRA_GROUPS[_acc] = _ag[:5] + (vals(*[v[:4] for v in _ag[5]],
+    ('ADVANCE_RECEIVED', '선수금', 'Advance Received', '대변. 결제는 받았지만 아직 매출로 인식하지 않은 돈. 배송 완료되면 매출로, 환불하면 줄어듦 [확인 필요: 회계] (WC-458 A)'),
+    ('PREPAID_EXPENSE', '선급비용', 'Prepaid Expense', '차변. 상자는 나갔지만 아직 비용으로 넣지 않은 운임(월 잔액의 미인식 운임과 같은 금액) [확인 필요: 회계] (WC-458 A)'),
+    ('OTHER_PAYABLE', '미지급금', 'Other Payable', '대변. 택배사, 알림 업체처럼 물건값이 아닌 청구의 줄 돈. 물건값은 외상매입금 [확인 필요: 회계] (WC-458 A)')),)
 P4_LATE_VALS2 = [('ADJUSTMENT_TYPE', 'TRANSIT_LOSS'), ('BANK_MATCH_TARGET', 'CARGO_LOSS_CLAIM'), ('ADJUSTMENT_TYPE', 'RECOVERY_FEE')]  # 번호는 맨 뒤
 P4_LATE_GROUPS = ('FEE_TYPE_CD', 'OPENING_BASIS_CD', 'JOURNAL_SOURCE_CD', 'OPENING_BALANCE_TYPE_CD', 'OPENING_BALANCE_BASIS_CD', 'OPENING_BALANCE_STATUS_CD', 'COST_BASIS_STATUS_CD', 'NEGATIVE_SETTLEMENT_METHOD_CD')
+P4_LATE_VALS3 = [('SETTLEMENT_ACCOUNT', c) for c in ('ADVANCE_RECEIVED', 'PREPAID_EXPENSE', 'OTHER_PAYABLE')]  # 번호는 맨 뒤
 P4_LATE_GROUPS2 = ('ADJUSTMENT_REQUEST_STATUS_CD',)  # 번호는 맨 뒤
 P4_LATE_VALS = [('PG_PAYOUT_STATUS', 'CARRIED_OVER'), ('MATCH_STATUS', 'RETURNED'), ('BANK_MATCH_TARGET', 'SUPPLIER_REFUND'), ('DIFFERENCE_TYPE', 'DUPLICATE_BILLED'), ('DIFFERENCE_TYPE', 'PAYEE_ACCOUNT_MISMATCH'), ('VAT_LINE_KIND', 'EXPENSE_PURCHASE')]
 PHASE = {t['t']: '4차' for t in T}
