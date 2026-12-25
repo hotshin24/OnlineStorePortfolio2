@@ -31,13 +31,24 @@ async function member(page: Page, on: Record<string, (r: Route) => unknown> = {}
 /** 접수를 받아 보낸 JSON을 모은다. 조회(GET)는 목록 */
 async function form(page: Page, answer: (r: Route, n: number) => unknown = (r) => json(r, inquiries.received, 201), query = "") {
   const sent: string[] = [];
-  await member(page, { "/api/members/me/inquiries": (r) => (r.request().method() === "POST" ? (sent.push(r.request().postDataBuffer()!.toString("latin1")), answer(r, sent.length)) : json(r, inquiryPage)) });
+  await member(page, { "/api/members/me/inquiries": (r) => (r.request().method() === "POST" ? (sent.push(decodeURIComponent(r.request().headers()["x-test-inquiry"])), answer(r, sent.length)) : json(r, inquiryPage)) });
   await page.route(`**/api/members/me/inquiries/${inquiries.received.inquiryNo}`, (r) => json(r, inquiries.received));
+  // Playwright의 WebKit은 파일 조각(Blob)의 내용을 비운 채 보여 준다(실제로는 다 보냄, reviews.spec.ts). 보내기 직전의 내용을 머리글로 받아 본다
+  await page.addInitScript(() => {
+    const go = window.fetch;
+    window.fetch = async (u, o) => {
+      const f = o?.body instanceof FormData && (o.body.get("inquiry") as Blob | null);
+      if (!f) return go(u, o);
+      const headers = new Headers(o!.headers);
+      headers.set("x-test-inquiry", encodeURIComponent(await f.text()));
+      return go(u, { ...o, headers });
+    };
+  });
   await page.goto(`${CUSTOMER}/account/inquiries/new${query}`);
   await expect(page.getByRole("combobox", { name: /Topic/ })).toBeVisible();
   return sent;
 }
-const body = (raw: string) => JSON.parse(raw.match(/name="inquiry"[\s\S]*?\r\n\r\n([\s\S]*?)\r\n--/)![1]);
+const body = (raw: string) => JSON.parse(raw);
 async function pick(page: Page, box: RegExp, option: string | RegExp) {
   await page.getByRole("combobox", { name: box }).click();
   await page.getByRole("option", { name: option }).click();

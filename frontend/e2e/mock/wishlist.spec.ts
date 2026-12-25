@@ -249,9 +249,9 @@ test("화면 사진", async ({ page }, info) => {
   for (const [name, path, ready] of [["찜목록", "account/wishlist", "9 items"], ["내알림", "account/alerts", "Sending your message"]]) {
     await page.goto(`${CUSTOMER}/${path}`);
     await expect(page.getByText(ready)).toBeVisible();
-    await page.screenshot({ path: `${dir}/29_${name}_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
+    await page.screenshot({ path: `${dir}/29_${name}_${info.project.name}.jpg`, type: "jpeg", quality: 75, animations: "disabled", fullPage: true });
   }
   await page.goto(`${CUSTOMER}/products/MOCK002`);
   await page.getByRole("button", { name: "XXL (sold out)" }).click();
-  await page.screenshot({ path: `${dir}/29_상세_재입고_${info.project.name}.jpg`, type: "jpeg", quality: 75 });
+  await page.screenshot({ path: `${dir}/29_상세_재입고_${info.project.name}.jpg`, type: "jpeg", quality: 75, animations: "disabled" });
 });

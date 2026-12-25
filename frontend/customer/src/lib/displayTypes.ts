@@ -10,6 +10,16 @@ export type FeaturedCard = ProductCardData & { featuredStyleColorId?: number | n
 export type FeaturedPage = Omit<ProductPage, "items"> & { items?: FeaturedCard[] };
 export type Notice = { noticeId: number; type: string; title: string; topFixed: boolean; postedAt: string };
 export type NoticeDetail = Notice & { body: string; version: number; updatedAt: string | null };
+export type StoryType = "LOOK" | "LOOKBOOK" | "MAGAZINE";
+/** disclosure: 경제적 대가를 받은 글의 표시 문구. 담당자가 쓴 그대로 */
+export type Story = { contentNo: string; type: string; title: string; summary: string | null; imageUrl: string | null; disclosure: string | null; postedAt: string };
+export type StoryPage = DisplayPage<Story> & { types: string[] };
+/** x, y: 사진 왼쪽 위에서 잰 비율(0~100%). 사진의 크기와 상관없다. 이름과 가격은 products의 같은 컬러에서 읽는다 */
+export type StoryTag = { styleColorId: number; x: number; y: number; wornSize: string | null; similarStyleNo: string | null };
+export type StoryImage = { url: string; width: number; height: number; alt: string; caption: string | null; tags: StoryTag[] };
+export type StoryBlock = { kind: "TEXT" | "HEADING"; text: string } | { kind: "IMAGE"; images: [StoryImage] } | { kind: "PAIR"; images: [StoryImage, StoryImage] };
+export type StoryProduct = FeaturedCard & { wornSize: string | null };
+export type StoryDetail = Story & { blocks: StoryBlock[]; products: StoryProduct[] };
 export type DisplayPage<T> = { items: T[]; nextCursor: string | null; totalCount: number | null };
 
 /** 기간. 끝이 자정이면 그날은 이미 닫힌 날이라 전날을 마지막 날로 보인다 */

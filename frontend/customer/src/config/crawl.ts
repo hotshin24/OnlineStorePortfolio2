@@ -3,6 +3,7 @@
 
 import { EXHIBITIONS_ENABLED, NOTICES_ENABLED } from "./display";
 import { INQUIRY_ENABLED } from "./inquiry";
+import { STORIES_ENABLED } from "./stories";
 
 /** 사이트 주소. next.config.ts가 빌드할 때 검사해 넣은 값이라 실행할 때 환경 변수가 달라도 바뀌지 않는다 (siteUrl.ts) */
 export const siteUrl = process.env.CHECKED_SITE_URL ?? "http://localhost:3001";
@@ -11,4 +12,4 @@ export const siteUrl = process.env.CHECKED_SITE_URL ?? "http://localhost:3001";
 export const PRIVATE_PATHS = ["/account", "/bag", "/checkout", "/login", "/join", "/find-account", "/reset-password", "/auth", "/track-order"];
 
 /** 상품·분류 말고 색인할 고객 쪽 */
-export const PUBLIC_PAGES = ["/", "/category", "/shipping-returns", "/customer-service", "/terms", "/privacy", ...(INQUIRY_ENABLED ? ["/faq"] : []), ...(EXHIBITIONS_ENABLED ? ["/exhibition"] : []), ...(NOTICES_ENABLED ? ["/notices"] : [])];
+export const PUBLIC_PAGES = ["/", "/category", "/shipping-returns", "/customer-service", "/terms", "/privacy", ...(INQUIRY_ENABLED ? ["/faq"] : []), ...(EXHIBITIONS_ENABLED ? ["/exhibition"] : []), ...(STORIES_ENABLED ? ["/stories"] : []), ...(NOTICES_ENABLED ? ["/notices"] : [])];

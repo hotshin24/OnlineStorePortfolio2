@@ -1,0 +1,139 @@
+/* 상품이 표시된 사진: 점의 자리는 사진에 대한 비율이라 사진을 자르지 않는다 */
+.figure {
+  margin: 0;
+}
+
+.photo {
+  position: relative;
+}
+
+.frame {
+  position: relative;
+}
+
+.frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--c-surface);
+}
+
+.dots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 누르는 자리 44px, 보이는 점 14px. 가운데가 (x, y)에 온다 */
+.dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.dot::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: var(--c-paper);
+  border: 3px solid var(--c-text);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--c-paper);
+}
+
+.dot[aria-expanded="true"]::before {
+  background: var(--c-text);
+}
+
+.dot:focus-visible {
+  outline: 2px solid var(--c-text-strong);
+  outline-offset: -4px;
+  box-shadow: 0 0 0 2px var(--c-paper);
+}
+
+/* 모바일은 사진 바로 아래에 붙어 사진을 가리지 않는다 */
+.tag {
+  position: relative;
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  gap: var(--sp10);
+  padding: var(--sp10) var(--sp50) var(--sp10) var(--sp10);
+  font-size: var(--fs14);
+  line-height: 20px;
+  color: var(--c-text);
+  background: var(--c-paper);
+  border: 1px solid var(--c-text);
+}
+
+.tag:focus {
+  outline: none;
+}
+
+.tag img {
+  width: 60px;
+  height: 60px;
+  object-fit: cover;
+}
+
+.tag p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tag a {
+  color: inherit;
+}
+
+.sub {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.price s {
+  color: var(--c-text-sub);
+}
+
+.price em {
+  font-style: normal;
+  color: var(--c-accent);
+}
+
+.close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  font-size: var(--fs20);
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.caption {
+  margin-top: var(--sp10);
+  font-size: var(--fs13);
+  line-height: 20px;
+  color: var(--c-text-sub);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .tag {
+    position: absolute;
+    z-index: 2;
+    top: var(--top);
+    bottom: var(--bottom);
+    left: var(--left);
+    right: var(--right);
+    width: min(280px, 60%);
+  }
+}

@@ -316,7 +316,7 @@ export function ProductView({
             </button>
           </div>}
           {AI_ENABLED && (
-            <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("size", product.styleNo!))}>
+            <button type="button" className={`${form.textLink} ${styles.sizeHelp}`} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("size", product.styleNo!))}>
               Find my size
             </button>
           )}

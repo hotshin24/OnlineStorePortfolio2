@@ -1,9 +1,10 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import { EXHIBITIONS_ENABLED } from "@/config/display";
+import { STORIES_ENABLED } from "@/config/stories";
 import { BackendError } from "./catalog";
 import type { SalesChannel } from "./channel";
-import type { DisplayPage, Exhibition, ExhibitionDetail, FeaturedPage, Notice, NoticeDetail } from "./displayTypes";
+import type { DisplayPage, Exhibition, ExhibitionDetail, FeaturedPage, Notice, NoticeDetail, Story, StoryDetail, StoryPage } from "./displayTypes";
 
 // 기획전과 공지를 서버가 읽는다. 게시 승인과 기간은 백엔드가 판단하고, 보이지 않는 것은 까닭 없이 404다.
 // 긴급 숨김이 바로 보여야 해서 저장해 두는 시간은 상품과 같은 초 단위다.
@@ -33,3 +34,8 @@ const quiet = async <T>(v: Promise<T | null>, none: T): Promise<T> => (await v.c
 export const hasExhibitions = async (ch: SalesChannel) => EXHIBITIONS_ENABLED && (await quiet(read<DisplayPage<Exhibition>>("/exhibitions?size=12", ch), { items: [], nextCursor: null, totalCount: 0 })).items.length > 0;
 export const getProductExhibitions = (ch: SalesChannel, styleNo: string) => quiet(read<{ exhibitionNo: string; name: string }[]>(`/products/${encodeURIComponent(styleNo)}/exhibitions`, ch), []);
 export const getImportantNotices = (ch: SalesChannel) => quiet(read<{ noticeId: number; title: string }[]>("/notices/important", ch), []);
+
+export const getStories = (ch: SalesChannel, type: string | null) => must<StoryPage>(`/stories?size=12${type ? `&type=${type}` : ""}`, ch);
+export const getStory = (ch: SalesChannel, no: string) => read<StoryDetail>(`/stories/${no}`, ch);
+export const hasStories = async (ch: SalesChannel) => STORIES_ENABLED && (await quiet(read<StoryPage>("/stories?size=12", ch), { items: [], nextCursor: null, totalCount: 0, types: [] })).items.length > 0;
+export const getProductStories = (ch: SalesChannel, styleNo: string) => quiet(read<Pick<Story, "contentNo" | "title" | "imageUrl">[]>(`/products/${encodeURIComponent(styleNo)}/stories`, ch), []);

@@ -146,3 +146,140 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 이야기 (룩북·매거진·코디) */
+.stories {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+  gap: var(--sp45) var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 목록과 상품 상세의 대표 이미지: 세로 4:5로 맞춰 줄이 어긋나지 않게 */
+.storyMedia {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+}
+
+.storyMedia img {
+  height: 100%;
+  object-fit: cover;
+}
+
+.storyTabs {
+  margin-bottom: var(--sp30);
+}
+
+.disclosure {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs15);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.blocks,
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp25);
+}
+
+.words {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+p.words {
+  font-size: var(--fs15);
+  line-height: 24px;
+}
+
+.shop {
+  margin-top: var(--sp60);
+}
+
+.worn {
+  text-align: center;
+}
+
+.styledIn {
+  margin-top: var(--sp60);
+}
+
+.styledIn ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 45%;
+  gap: var(--sp15);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.styledIn a {
+  display: block;
+  font-size: var(--fs14);
+  line-height: 20px;
+  color: var(--c-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.styledIn a:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 768px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .magazine .words {
+    width: 100%;
+    max-width: 720px;
+    margin-inline: auto;
+  }
+
+  .magazine .blocks > figure,
+  .magazine .pair {
+    width: 100%;
+    max-width: 960px;
+    margin-inline: auto;
+  }
+
+  .styledIn ul {
+    grid-auto-columns: calc((100% - 3 * var(--sp15)) / 4);
+  }
+}
+
+@media (min-width: 1024px) {
+  .lookbook .blocks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .lookbook .blocks > .words,
+  .lookbook .blocks > .pair {
+    grid-column: 1 / -1;
+  }
+
+  /* 코디 한 장: 사진 옆에 상품 */
+  .look {
+    display: grid;
+    grid-template-columns: 55fr 45fr;
+    gap: var(--sp35);
+    align-items: start;
+  }
+
+  .look .shop {
+    margin-top: 0;
+  }
+
+  .look .shop ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

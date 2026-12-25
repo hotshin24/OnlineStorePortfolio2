@@ -3,19 +3,23 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { NOTICE_TYPE } from "@/config/display";
+import { STORY_TYPE } from "@/config/stories";
 import { channelFromUserAgent } from "@/lib/channel";
 import { day } from "@/lib/day";
-import { period, type DisplayPage, type Exhibition, type Notice } from "@/lib/displayTypes";
+import { period, type DisplayPage, type Exhibition, type Notice, type Story, type StoryPage } from "@/lib/displayTypes";
 import more from "@/components/listing/ProductGrid.module.css";
 import { DisplayImage } from "./DisplayImage";
 import styles from "./Display.module.css";
 
-// 기획전 목록(E1)과 공지 목록(N1). 첫 쪽은 서버가 그리고 "Load more"만 브라우저가 읽는다. 순서는 서버가 준 그대로다.
-type Props = { kind: "exhibition"; first: DisplayPage<Exhibition> } | { kind: "notice"; first: DisplayPage<Notice> };
-const idOf = (x: Exhibition | Notice) => ("exhibitionNo" in x ? x.exhibitionNo : String(x.noticeId));
+// 기획전 목록(E1), 공지 목록(N1), 이야기 목록(S1). 첫 쪽은 서버가 그리고 "Load more"만 브라우저가 읽는다. 순서는 서버가 준 그대로다.
+type Props = { kind: "exhibition"; first: DisplayPage<Exhibition> } | { kind: "notice"; first: DisplayPage<Notice> } | { kind: "story"; first: StoryPage; type: string | null };
+type Item = Exhibition | Notice | Story;
+const idOf = (x: Item) => ("exhibitionNo" in x ? x.exhibitionNo : "contentNo" in x ? x.contentNo : String(x.noticeId));
 
-export function DisplayList({ kind, first }: Props) {
-  const [items, setItems] = useState<(Exhibition | Notice)[]>(first.items);
+export function DisplayList(props: Props) {
+  const { kind, first } = props;
+  const path = props.kind === "story" ? `stories?size=12${props.type ? `&type=${props.type}` : ""}` : kind === "notice" ? "notices?size=20" : "exhibitions?size=12";
+  const [items, setItems] = useState<Item[]>(first.items);
   const [cursor, setCursor] = useState(first.nextCursor);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -33,9 +37,9 @@ export function DisplayList({ kind, first }: Props) {
     setBusy(true);
     setError(false);
     try {
-      const res = await fetch(`/api/${kind}s?size=${kind === "notice" ? 20 : 12}&cursor=${encodeURIComponent(cursor)}`, { headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) } });
+      const res = await fetch(`/api/${path}&cursor=${encodeURIComponent(cursor)}`, { headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) } });
       if (!res.ok) throw new Error(String(res.status));
-      const page = (await res.json()) as DisplayPage<Exhibition | Notice>;
+      const page = (await res.json()) as DisplayPage<Item>;
       const seen = new Set(items.map(idOf));
       const added = page.items.filter((x) => !seen.has(idOf(x)));
       if (added.length) focusAt.current = items.length;
@@ -50,9 +54,9 @@ export function DisplayList({ kind, first }: Props) {
 
   return (
     <>
-      <ul ref={list} className={kind === "notice" ? styles.notices : styles.exhibitions}>
+      <ul ref={list} className={kind === "notice" ? styles.notices : kind === "story" ? styles.stories : styles.exhibitions}>
         {items.map((x) => (
-          <li key={idOf(x)}>{"exhibitionNo" in x ? <ExhibitionRow e={x} /> : <NoticeRow n={x} />}</li>
+          <li key={idOf(x)}>{"exhibitionNo" in x ? <ExhibitionRow e={x} /> : "contentNo" in x ? <StoryRow s={x} /> : <NoticeRow n={x} />}</li>
         ))}
       </ul>
       {(cursor || error) && (
@@ -87,6 +91,25 @@ function ExhibitionRow({ e }: { e: Exhibition }) {
       </h2>
       {e.summary && <p className={styles.lead}>{e.summary}</p>}
       <p className={styles.sub}>{period(e)}</p>
+    </article>
+  );
+}
+
+function StoryRow({ s }: { s: Story }) {
+  const href = `/stories/${s.contentNo}`;
+  return (
+    <article>
+      <Link href={href} className={`${styles.media} ${styles.storyMedia}`} tabIndex={-1} aria-hidden="true">
+        {s.imageUrl && <DisplayImage image={{ pcImageUrl: null, mobileImageUrl: s.imageUrl }} />}
+      </Link>
+      <p className={styles.sub}>
+        {STORY_TYPE[s.type]?.one ?? "Story"}
+        {s.disclosure && ` · ${s.disclosure}`}
+      </p>
+      <h2 className={styles.name}>
+        <Link href={href}>{s.title}</Link>
+      </h2>
+      {s.summary && <p className={styles.lead}>{s.summary}</p>}
     </article>
   );
 }

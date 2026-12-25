@@ -245,3 +245,9 @@
     line-height: 34px;
   }
 }
+
+/* 수량 칸이 없는 품절·발매 전에도 아래 큰 단추와 붙지 않게 */
+.sizeHelp {
+  display: block;
+  margin-block: var(--sp10) var(--sp15);
+}

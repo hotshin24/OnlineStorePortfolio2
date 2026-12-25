@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Suspense } from "react";
-import { getProductExhibitions } from "@/lib/display";
+import { getProductExhibitions, getProductStories } from "@/lib/display";
 import { EXHIBITIONS_ENABLED } from "@/config/display";
+import { STORIES_ENABLED } from "@/config/stories";
+import { ProductStories } from "@/components/display/ProductStories";
 import { getCategories, getProductDetail, getProducts } from "@/lib/catalog";
 import { categoryHref, categoryTrail } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
@@ -80,7 +82,7 @@ async function Detail({ params, searchParams }: Props) {
 
   const product = await getProductDetail(channel, decodeURIComponent(styleNo));
   if (!product) notFound();
-  const exhibitions = EXHIBITIONS_ENABLED ? await getProductExhibitions(channel, product.styleNo!) : [];
+  const [exhibitions, stories] = await Promise.all([EXHIBITIONS_ENABLED ? getProductExhibitions(channel, product.styleNo!) : [], STORIES_ENABLED ? getProductStories(channel, product.styleNo!) : []]);
   // 경로 표시는 카테고리 트리의 영문 이름 (상세 API의 분류 이름은 한글)
   const trail = categoryTrail(
     await getCategories(channel),
@@ -102,6 +104,7 @@ async function Detail({ params, searchParams }: Props) {
         />
 
         <ProductView product={product} initialColorCd={color ?? null} exhibition={exhibitions[0]} />
+        <ProductStories stories={stories} />
         {REVIEWS_ENABLED && <ProductReviews key={product.styleNo} styleNo={product.styleNo!} colors={product.colors ?? []} />}
         {INQUIRY_ENABLED && <ProductQuestions key={`q-${product.styleNo}`} styleNo={product.styleNo!} colors={product.colors ?? []} />}
       </div>
