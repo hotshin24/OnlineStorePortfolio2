@@ -30,6 +30,10 @@ public class InquiryPolicy {
     public int photoMaxBytes() { return number("INQUIRY_ATTACHMENT_MAX_SIZE") * 1024 * 1024; }
     /** 사진을 모두 담은 요청 하나의 크기 (글과 머리글 몫 256KB) */
     public long requestMaxBytes() { return (long) photoMax() * photoMaxBytes() + 256 * 1024; }
+    /** 끝난 뒤 만족도를 남길 수 있는 날 (CL-224 A). 끝날 때 기한을 적어 두므로 바꿔도 이미 물은 문의는 그대로다 */
+    public int satisfactionDays() { return number("SATISFACTION_PERIOD"); }
+    /** 응답이 이보다 적은 달은 "표본이 적음"으로 알린다 (IM-1419 B). */
+    public int satisfactionSmallSample() { return number("SATISFACTION_MIN_SAMPLE"); }
     public int questionDailyLimit() { return number("PRODUCT_QNA_DAILY_LIMIT"); }
 
     /** 종료 뒤 보관 개월 수. 법정 기간이라 화면에서 바꾸지 않는다 (전자상거래법 시행령 6조, CL-80 A) */

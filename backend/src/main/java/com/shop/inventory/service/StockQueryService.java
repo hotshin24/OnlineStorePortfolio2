@@ -45,5 +45,9 @@ public class StockQueryService {
     public record Increase(long stockLedgerId, int qty, java.time.LocalDateTime createdAt) {}
 
     /** 이 사이즈의 정상 수량이 after 뒤에 늘어난 원장, 오래된 것부터. 정정 행과 나중에 정정된 행은 뺀다 (재입고 알림의 근거) */
+    /** 원장이 만들어진 때 */
+    @Transactional(readOnly = true)
+    public java.time.LocalDateTime ledgerCreatedAt(long stockLedgerId) { return mapper.findLedgerCreatedAt(stockLedgerId); }
+
     public java.util.List<Increase> normalIncreases(long skuId, java.time.LocalDateTime after) { return mapper.findNormalIncreases(skuId, after); }
 }

@@ -14,13 +14,13 @@ import java.util.List;
 public interface ProductMapper {
 
     int countCards(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("categoryPath") String categoryPath,
-                   @Param("gender") String gender);
+                   @Param("gender") String gender, @Param("styleIds") List<Long> styleIds);
 
     List<ProductCard> findCards(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("categoryPath") String categoryPath,
                                 @Param("gender") String gender,
                                 @Param("sort") String sort, @Param("afterTime") LocalDateTime afterTime, @Param("afterPrice") BigDecimal afterPrice,
                                 @Param("afterId") Long afterId, @Param("limit") int limit,
-                                @Param("styleNos") List<String> styleNos);
+                                @Param("styleNos") List<String> styleNos, @Param("styleIds") List<Long> styleIds);
 
     /** 자연어 찾기에 쓸 상품 글 (AI-103 B). 고시 JSON은 문자열 그대로 */
     List<StyleText> findStyleTexts(@Param("styleIds") List<Long> styleIds);

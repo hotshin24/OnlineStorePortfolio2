@@ -53,9 +53,12 @@ public class PickupRequestService {
     private final BusinessCalendar calendar;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final boolean createEnabled;
 
     public PickupRequestService(PickupMapper mapper, PickupLocks locks, PickupSync sync, CourierLogs logs, ReturnCourierClient courier, FieldCipher cipher,
-                                CodeCache codes, BusinessCalendar calendar, PlatformTransactionManager tm, Clock clock) {
+                                CodeCache codes, BusinessCalendar calendar, PlatformTransactionManager tm, Clock clock,
+                                @org.springframework.beans.factory.annotation.Value("${shop.pickup.create-enabled:false}") boolean createEnabled) {
+        this.createEnabled = createEnabled;
         this.mapper = mapper;
         this.locks = locks;
         this.sync = sync;
@@ -74,6 +77,8 @@ public class PickupRequestService {
      */
     @Transactional
     public long create(String claimNo, LocalDate desiredDt, String requestNote) {
+        // 새 회수를 만드는 자리는 여기 하나다. 끄면 새 회수만 막고, 이미 시작한 회수는 끝까지 처리한다
+        if (!createEnabled) throw new BusinessException(ErrorCode.PICKUP_DISABLED, "택배 회수는 아직 열지 않은 기능입니다. 고객이 직접 보내는 반품으로 처리해 주세요.");
         LocalDateTime now = LocalDateTime.now(clock);
         Long orderId = mapper.findOrderIdOfClaim(claimNo);
         if (orderId == null) throw PickupLocks.notFound();

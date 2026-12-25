@@ -11,7 +11,7 @@ import java.util.Map;
 @Mapper
 public interface DisplayMapper {
 
-    // ---- 상태와 승인 (기획전과 공지)
+    // ---- 상태와 승인 (기획전, 공지, 콘텐츠)
     Flow lockFlow(@Param("kind") Kind kind, @Param("id") long id);
     Flow findFlow(@Param("kind") Kind kind, @Param("id") long id);
     int saveFlow(@Param("kind") Kind kind, @Param("f") Flow f, @Param("byType") String byType, @Param("by") String by, @Param("now") LocalDateTime now);
@@ -30,14 +30,14 @@ public interface DisplayMapper {
     /** 지금 보이는 버전. withContent가 아니면 본문을 빼고 읽는다 */
     /** 마지막 승인 뒤에 등록·수정하거나 검수를 요청한 적이 있는가 */
     boolean tookPart(@Param("table") String table, @Param("id") long id, @Param("adminUserId") long adminUserId, @Param("actor") String actor);
-    /** 진행 중인 기획전 게시 버전의 번호. 내용은 읽지 않는다 */
-    List<Long> findOpenExhibitionVersionIds();
+    /** 진행 중인 게시 버전의 번호. 내용은 읽지 않는다 */
+    List<Long> findOpenVersionIds(@Param("kind") Kind kind);
     List<Version> findVersionsById(@Param("ids") java.util.Collection<Long> ids);
     List<Version> findOpenAll(@Param("kind") Kind kind, @Param("now") LocalDateTime now);
-    Version findOpenExhibition(@Param("exhibitionNo") String exhibitionNo, @Param("now") LocalDateTime now);
+    Version findOpenByNo(@Param("kind") Kind kind, @Param("no") String no, @Param("now") LocalDateTime now);
 
     // ---- 기획전
-    Integer maxNo(@Param("prefix") String prefix);
+    Integer maxNo(@Param("kind") Kind kind, @Param("prefix") String prefix);
     int insertExhibition(Exhibition e);
     int updateExhibition(Exhibition e);
     Exhibition findExhibition(@Param("exhibitionId") long exhibitionId);
@@ -61,13 +61,24 @@ public interface DisplayMapper {
     int updateNotice(Notice n);
     Notice findNotice(@Param("noticeId") long noticeId);
 
+    // ---- 콘텐츠
+    int insertContent(Content c);
+    int updateContent(Content c);
+    /** 고치는 중이라 비어 있는 필수 칸을 게시했던 값으로 채운다. 숨기거나 철회한 행은 비울 수 없다 */
+    int fillContent(@Param("id") long id, @Param("image") String image, @Param("alt") String alt, @Param("startAt") LocalDateTime startAt);
+    Content findContent(@Param("id") long id);
+    List<ContentProduct> findContentProducts(@Param("id") long id);
+    int deleteContentProducts(@Param("id") long id);
+    int insertContentProducts(@Param("id") long id, @Param("items") List<ContentProduct> items, @Param("byType") String byType, @Param("by") String by, @Param("now") LocalDateTime now);
+    List<Map<String, Object>> findSkusOf(@Param("styleColorIds") java.util.Collection<Long> styleColorIds);
+
     // ---- 배치
     List<Long> findDue(@Param("kind") Kind kind, @Param("status") String status, @Param("column") String column, @Param("now") LocalDateTime now, @Param("after") long after, @Param("limit") int limit);
     /** 고치는 중이거나 검수 중인데 앞 버전의 기간이 끝난 것 */
     List<Long> findExpiredOpen(@Param("kind") Kind kind, @Param("now") LocalDateTime now, @Param("after") long after, @Param("limit") int limit);
     int purgeVersions(@Param("now") LocalDateTime now, @Param("limit") int limit);
     List<Long> findPurgeTargets(@Param("kind") Kind kind, @Param("before") LocalDateTime before, @Param("after") long after, @Param("limit") int limit);
-    int retireNo(@Param("exhibitionId") long exhibitionId);
+    int retireNo(@Param("kind") Kind kind, @Param("id") long id);
     int deleteSections(@Param("exhibitionId") long exhibitionId);
     int deleteHistory(@Param("table") String table, @Param("id") long id);
     int delete(@Param("kind") Kind kind, @Param("id") long id);

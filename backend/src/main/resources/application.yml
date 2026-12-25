@@ -146,6 +146,8 @@ shop:
       default-days: 30
       max-days: 92
       max-page-size: 100
+  pickup:
+    create-enabled: ${SHOP_PICKUP_CREATE_ENABLED:false}  # 새 회수 요청. 회수 중 분실의 환불(D23-15)이 확인되고 관리자 반품 확인 창이 갖춰질 때까지 끈다 (2차)
   order:
     point-use-enabled: ${SHOP_POINT_USE_ENABLED:false}   # 적립금 쓰기. 화면과 검증이 끝날 때까지 끈다 (2차)
     point-earn-enabled: ${SHOP_POINT_EARN_ENABLED:false} # 구매 적립. 화면과 검증이 갖춰질 때까지 끈다 (2차)
@@ -229,6 +231,8 @@ shop:
       root: ${SHOP_MEDIA_ROOT:./build/media}
       max-image-bytes: 20971520         # 20MB
       max-video-bytes: 209715200        # 200MB
+  inquiry:
+    pdf-renderer-url: ${SHOP_INQUIRY_PDF_RENDERER_URL:}   # PDF를 그림으로 바꾸는 격리 컨테이너 (CL-225 B, infra/pdf-render). 비우면 PDF를 받지 않는다
   member:
     cookie-secure: ${SHOP_MEMBER_COOKIE_SECURE:true}   # 회원 리프레시·본인인증 쿠키 Secure (IM-25 A, 화면 테스트만 false)
     identity-vendor-cd: DEMO_MOBILE_AUTH   # 본인인증 업체 코드 (시드 업체 21, 구현 IM-549 A)

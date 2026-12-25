@@ -26,6 +26,13 @@
          ORDER BY WISHLISTED_AT DESC, WISHLIST_ITEM_ID DESC LIMIT #{limit}
     </select>
 
+    <select id="dropped" resultType="com.shop.member.wishlist.WishlistMapper$Row">
+        SELECT <include refid="cols"/> FROM MBR_WISHLIST_ITEM w
+         WHERE MEMBER_ID = #{memberId}
+           AND WISHLISTED_SALE_PRICE_AMT &gt; (SELECT c.CURRENT_SALE_PRICE_AMT FROM PRD_STYLE_COLOR c WHERE c.STYLE_COLOR_ID = w.STYLE_COLOR_ID)
+         ORDER BY WISHLISTED_AT DESC, WISHLIST_ITEM_ID DESC
+    </select>
+
     <select id="count" resultType="int">SELECT COUNT(*) FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{memberId}</select>
 
     <select id="keys" resultType="long">SELECT STYLE_COLOR_ID FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{memberId} ORDER BY STYLE_COLOR_ID</select>

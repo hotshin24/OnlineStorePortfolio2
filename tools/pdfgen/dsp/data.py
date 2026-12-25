@@ -733,9 +733,9 @@ LATE_VALS = [('NOTICE_TYPE_CD', 'REVIEW_POLICY')]
 # 전시 정책값 (공통코드 정책 그룹 `DISPLAY_POLICY`, CM-15 A·CM-17 A 형식). (코드, 한글, 영문, 값, 단위, 근거, 설명)
 POLICY = [
  ('PUBLISH_RETENTION_PERIOD', '게시 버전 최소 보존 기간', 'Publish Version Retention Period', '6', 'MONTH', 'PM-86 A', '게시 종료 + 이 기간. 전자상거래법 시행령 6조 1항 1호의 6개월보다 짧게 둘 수 없다(최소값 6)'),
- ('USAGE_EXPIRY_NOTICE_DAYS', '사용 허용 종료 사전 알림 일수', 'Usage Expiry Notice Days', '7', 'DAY', 'PM-72 A', '콘텐츠 사용 허용 종료 이 일수 전에 담당에게 알림. 질문 표의 값'),
+ ('USAGE_EXPIRY_NOTICE_DAYS', '사용 허용 종료 사전 알림 일수', 'Usage Expiry Notice Days', '30', 'DAY', 'PM-72 A, PC-405 A', '사진 사용 권리가 끝나기 이 일수 전에 담당 관리자에게 알림. 매거진·룩북과 외부 게시 건이 함께 쓴다. 이미 알린 것은 값을 바꿔도 다시 알리지 않는다'),
  ('PREVIEW_LINK_VALID_PERIOD', '미리보기 링크 유효 기간', 'Preview Link Valid Period', '48', 'HOUR', 'PM-79 A', '서명 토큰 미리보기 링크 유효 시간. 질문 예시의 값 [예]'),
- ('NEW_MEMBER_DAYS', '신규 회원 노출 기준 일수', 'New Member Audience Days', '', 'DAY', 'PM-77 A', '노출 대상 신규 회원 = 가입 뒤 이 일수 안. [미정]'),
+ ('NEW_MEMBER_DAYS', '신규 회원 노출 기준 일수', 'New Member Audience Days', '30', 'DAY', 'PM-77 A, 사용자 승인 2026-12-25 12:08', '노출 대상 신규 회원 = 가입 뒤 이 일수 안. 값을 바꾸면 이미 가입한 회원에게도 새 기준으로 보인다'),
  ('MAPPING_OUTBOX_RETENTION', '편입 아웃박스 보관 기간', 'Mapping Outbox Retention', '', 'DAY', 'PM-94 A', '처리 완료 뒤 이 기간이 지나면 삭제. [미정]'),
 ]
 

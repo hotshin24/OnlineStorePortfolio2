@@ -70,7 +70,9 @@
     <select id="findWaitingBySku" resultType="long">
         SELECT r.PRODUCT_NOTIFICATION_REQUEST_ID FROM MBR_PRODUCT_NOTIFICATION_REQUEST r
           JOIN MBR_MEMBER m ON m.MEMBER_ID = r.MEMBER_ID AND m.MEMBER_STATUS_CD = 'ACTIVE'   <!-- 정지나 탈퇴 유예 중인 앞 신청자가 뒤를 막지 않게 (23번이 찾음) -->
-         WHERE r.SKU_ID = #{skuId} AND r.REQUEST_STATUS_CD = 'WAITING' AND r.REQUESTED_AT &lt; #{before}
+          LEFT JOIN MBR_MEMBER_SETTING s ON s.MEMBER_ID = r.MEMBER_ID
+         WHERE COALESCE(s.RESTOCK_NOTIFICATION_YN, 'Y') = 'Y'   <!-- 수신을 끈 회원도 건너뛴다. 신청은 남는다 (C-250 A) -->
+           AND r.SKU_ID = #{skuId} AND r.REQUEST_STATUS_CD = 'WAITING' AND r.REQUESTED_AT &lt; #{before} AND r.STATUS_CHANGED_AT &lt; #{before}   <!-- 수신을 다시 켠 회원은 켠 뒤의 입고부터 (IM-1578 A) -->
          ORDER BY r.REQUESTED_AT, r.PRODUCT_NOTIFICATION_REQUEST_ID LIMIT #{limit}
     </select>
 
@@ -87,6 +89,21 @@
            AND PRODUCT_NOTIFICATION_REQUEST_ID &gt; #{after} ORDER BY PRODUCT_NOTIFICATION_REQUEST_ID LIMIT #{limit}
     </select>
 
+    <!-- 수신을 다시 켰다. 꺼 둔 동안 지나간 입고와 판매 시작을 한꺼번에 보내지 않게 기다리기 시작한 때를 지금으로 (IM-1578 A). 신청 일시와 순서는 그대로 -->
+    <update id="resumeRestock">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST SET STATUS_CHANGED_AT = #{now}, UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
+         WHERE MEMBER_ID = #{memberId} AND NOTIFICATION_REQUEST_TYPE_CD = 'RESTOCK' AND REQUEST_STATUS_CD = 'WAITING'
+    </update>
+    <!-- 발매는 이미 판매를 시작한 컬러만. 아직이면 판매를 시작할 때 받는다 -->
+    <update id="resumeLaunch">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST r
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = r.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+           SET r.STATUS_CHANGED_AT = #{now}, r.UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, r.UPDATED_BY = #{w.updatedBy}, r.UPDATED_AT = #{w.updatedAt}
+         WHERE r.MEMBER_ID = #{memberId} AND r.NOTIFICATION_REQUEST_TYPE_CD = 'LAUNCH' AND r.REQUEST_STATUS_CD = 'WAITING'
+           AND COALESCE(COALESCE(GREATEST(c.SALE_START_AT, s.SALE_START_AT), c.SALE_START_AT, s.SALE_START_AT) &lt;= #{now}, c.SALE_STATUS_CD &lt;&gt; 'READY' AND s.SALE_STATUS_CD &lt;&gt; 'READY')
+    </update>
+
     <select id="lockWaiting" resultType="long">
         SELECT PRODUCT_NOTIFICATION_REQUEST_ID FROM MBR_PRODUCT_NOTIFICATION_REQUEST
          WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{id} AND REQUEST_STATUS_CD = 'WAITING' AND REQUESTED_AT = #{requestedAt} FOR UPDATE SKIP LOCKED
@@ -102,6 +119,13 @@
     <update id="markSent">
         UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST
            SET REQUEST_STATUS_CD = 'SENT', STATUS_CHANGED_AT = #{statusChangedAt}, NOTIFICATION_SENT_AT = #{notificationSentAt}, DELETE_DUE_AT = #{deleteDueAt}, <include refid="by"/>
+         WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{productNotificationRequestId} AND NOTIFICATION_SEND_ID = #{notificationSendId} AND REQUEST_STATUS_CD = 'SEND_REQUESTED'
+    </update>
+
+    <update id="backToWaiting">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST
+           SET REQUEST_STATUS_CD = 'WAITING', STATUS_CHANGED_AT = #{statusChangedAt}, NOTIFICATION_SEND_ID = NULL, SOURCE_STOCK_LEDGER_ID = NULL,
+               DELETE_DUE_AT = #{deleteDueAt}, <include refid="by"/>
          WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{productNotificationRequestId} AND NOTIFICATION_SEND_ID = #{notificationSendId} AND REQUEST_STATUS_CD = 'SEND_REQUESTED'
     </update>
 

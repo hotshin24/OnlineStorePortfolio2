@@ -2,6 +2,8 @@ package com.shop.inquiry.service;
 
 import com.shop.inquiry.domain.InquiryRows.*;
 import com.shop.inquiry.domain.QuestionRow;
+import com.shop.inquiry.domain.Evaluation;
+import com.shop.inquiry.mapper.EvaluationMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
 import com.shop.inquiry.mapper.QuestionMapper;
 import com.shop.member.service.MemberWithdrawalListener;
@@ -39,13 +41,15 @@ public class InquiryWithdrawalService implements MemberWithdrawalListener {
     private final InquiryService inquiries;
     private final InquiryJobs jobs;
     private final PiiArchive archive;
+    private final EvaluationMapper evaluations;
 
-    public InquiryWithdrawalService(InquiryMapper mapper, QuestionMapper questions, InquiryService inquiries, InquiryJobs jobs, PiiArchive archive) {
+    public InquiryWithdrawalService(InquiryMapper mapper, QuestionMapper questions, InquiryService inquiries, InquiryJobs jobs, PiiArchive archive, EvaluationMapper evaluations) {
         this.mapper = mapper;
         this.questions = questions;
         this.inquiries = inquiries;
         this.jobs = jobs;
         this.archive = archive;
+        this.evaluations = evaluations;
     }
 
     @Override
@@ -96,12 +100,18 @@ public class InquiryWithdrawalService implements MemberWithdrawalListener {
         values.put("INQUIRY_TITLE_NM", q.inquiryTitleNm);
         values.put("DELIVERY_REPORT_JSON", q.deliveryReportJson);
         values.put("AUTO_CLOSE_HOLD_REASON_CN", q.autoCloseHoldReasonCn);
+        Evaluation e = evaluations.find(q.inquiryId);
+        if (e != null) {
+            values.put("SATISFACTION_COMMENT_CN", e.satisfactionCommentCn);
+            values.put("ABUSE_DETAIL_CN", e.abuseDetailCn);
+        }
         values.put("MESSAGES", messages.isEmpty() ? null : JSON.writeValueAsString(messages));
         store(memberId, InquiryService.TABLE, q.inquiryId, values, q.piiRetentionBaseDt, q.piiRetentionEndDt, now);
         q.piiArchivedAt = day;
         mapper.archive(q);
+        if (e != null) evaluations.archive(e);
         mapper.purgeMessages(q.inquiryId, day);
-        for (String t : List.of("CLM_INQUIRY", "CLM_INQUIRY_MESSAGE", "CLM_INQUIRY_ATTACHMENT")) mapper.maskActor(t, q.inquiryId, memberId);
+        for (String t : List.of("CLM_INQUIRY", "CLM_INQUIRY_EVALUATION", "CLM_INQUIRY_MESSAGE", "CLM_INQUIRY_ATTACHMENT")) mapper.maskActor(t, q.inquiryId, memberId);
         mapper.maskHistory(q.inquiryId, memberId);
     }
 

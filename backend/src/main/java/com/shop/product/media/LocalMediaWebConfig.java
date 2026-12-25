@@ -19,7 +19,7 @@ import java.util.List;
 public class LocalMediaWebConfig implements WebMvcConfigurer {
 
     /** 공개하는 폴더: 상품 사진·영상(StyleMediaService), 데모 상품 사진, 데모 메인 사진, 기획전 이미지 */
-    static final List<String> PUBLIC_FOLDERS = List.of("styles", "demo", "editorial", "exhibitions");
+    static final List<String> PUBLIC_FOLDERS = List.of("styles", "demo", "editorial", "exhibitions", "contents");
 
     private final MediaProperties props;
 
