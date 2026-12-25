@@ -40,6 +40,8 @@ public class StyleLifecycleService {
 
     /** 판매 중지 사유 (구현 상수, IM-266 A, 상품 PC-346 A로 LEGAL_ISSUE, 구현 IM-323 A) */
     public static final Set<String> SUSPEND_REASONS = Set.of("QUALITY_ISSUE", "CONTENT_ERROR", "PRICE_ERROR", "STOCK_ISSUE", "LEGAL_ISSUE", "OTHER");
+    /** 화면에서 빼고 나면 지울 수 있는 것. 이것만 걸렸을 때는 무엇을 빼야 하는지 알린다 */
+    private static final Map<String, String> FIRST_REMOVE = Map.of("STYLE_RELATION", "연관 상품", "WAITING_FABRIC", "확인을 기다리는 원단", "DRAFT_CLAIM", "승인 전의 기능성 표시");
     /** 단종 사유 (PRD DISCONTINUATION_REASON, REPLACED는 연관 상품 2차라 받지 않음) */
     public static final Set<String> DISCONTINUE_REASONS = Set.of("SEASON_END", "LOW_SALES", "QUALITY_ISSUE", "MATERIAL_UNAVAILABLE");
     /** 출시 전 취소 사유 (PRE_LAUNCH_CANCEL_REASON) */
@@ -234,8 +236,9 @@ public class StyleLifecycleService {
         Map<String, Object> refs = mapper.countBlockingRefs(styleId);
         List<String> blocking = refs.entrySet().stream().filter(e -> ((Number) e.getValue()).longValue() > 0).map(Map.Entry::getKey).sorted().toList();
         if (!blocking.isEmpty())
-            throw new BusinessException(ErrorCode.STYLE_DELETE_BLOCKED, "다른 업무 행이 가리켜 지울 수 없습니다. 출시 전 취소를 쓰세요: " + String.join(", ", blocking),
-                    Map.of("references", blocking));
+            throw new BusinessException(ErrorCode.STYLE_DELETE_BLOCKED, FIRST_REMOVE.keySet().containsAll(blocking)
+                    ? "먼저 빼 주세요: " + String.join(", ", blocking.stream().map(FIRST_REMOVE::get).toList())
+                    : "다른 업무 행이 가리켜 지울 수 없습니다. 출시 전 취소를 쓰세요: " + String.join(", ", blocking), Map.of("references", blocking));
         List<String> paths = mapper.findMediaPaths(styleId);
         mapper.deleteSetComponentsOfStyle(styleId);
         stockRows.deleteUntouched(styleId);   // SKU 등록 때 생긴 수량 0 현재고 행 (구현 IM-620 A)
