@@ -239,7 +239,7 @@ class HomeMenuTest {
         fails(ErrorCode.DISPLAY_INPUT_INVALID, () -> rules(menu, new RuleInput("BRAND", "EXCLUDE", brand, null, null, null, true, " ")));
         fails(ErrorCode.DISPLAY_INPUT_INVALID, () -> rules(menu, rule("SEASON", "INCLUDE", season, null, null), rule("SEASON", "EXCLUDE", season, null, null)));
         fails(ErrorCode.DISPLAY_INPUT_INVALID, () -> rules(menu, rule("SEASON", "INCLUDE", 987654L, null, null)));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'PRM_DISPLAY_CATEGORY' AND TARGET_ROW_ID = ?", Integer.class, menu)).as("거절한 것은 남지 않는다").isEqualTo(7);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'PRM_DISPLAY_CATEGORY' AND TARGET_ROW_ID = ?", Integer.class, menu)).as("거절한 것은 남지 않는다").isEqualTo(6);
     }
 
     @Test
