@@ -310,7 +310,7 @@ JOBS = [
  ('CLM_DAILY_CHECK', '클레임 매일 검증 (값 참조 대상, 보상 원인 사고의 존재와 주문 일치 등, 3차 문의 단계: 처리 시각 캐시·대상 소속·통지 누락)', 'CLM', _M, '매일 06:00', 1440, 60, 10, 'Y', 0, None, None, '클레임 CL-39 A, 고객센터 CL-96 A, 배송 DC-219 A, BT-37 A, 고객센터 CL-63 A·CL-83 A, BT-48 A, BT-51 A'),
  # 프로모션 작업 (BT-42 A, 2026-12-06, 모두 2차): 테스트 데이터 실행 행의 작업 ID를 지키려고 끝에 더한다
  ('PRM_COUPON_EXPIRE', '회원 쿠폰 만료 (사용 기간이 끝난 발급 쿠폰을 만료로)', 'PRM', _M, '매일 00:10', 1440, 30, 10, 'Y', 0, None, None, '프로모션 PM-5 A, PM-7 A, PM-8 A, BT-42 A'),
- ('PRM_COUPON_PACK_ISSUE', '등급 월 쿠폰팩 발급', 'PRM', _M, '매월 1일 00:30', 44640, 120, 10, 'Y', 0, None, None, '프로모션 PM-9 A, PM-11 B, 회원 등급 월 산정 뒤, BT-42 A'),
+ ('PRM_COUPON_PACK_ISSUE', '쿠폰팩 발급', 'PRM', _M, '매일 00:30', 1440, 60, 10, 'Y', 0, None, None, '프로모션 PM-9 A, PM-11 B, PM-183 A, 등급 월 팩은 회원 등급 월 산정 뒤 그 달 1일분만, BT-42 A'),
  ('PRM_BUDGET_AGGREGATE', '할인 정책 예산 사용 금액 집계·초과 정책 사용 중지 (주기는 정책값 `BUDGET_AGGREGATION_INTERVAL`)', 'PRM', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '프로모션 PM-36 B, 알림 NT-42 A, BT-42 A'),
  ('PRM_DAILY_CHECK', '프로모션 매일 검증 (발급 누계, 대상 칸별 유형, 예약·사용 주문)', 'PRM', _M, '매일 06:10', 1440, 60, 10, 'Y', 0, None, None, '프로모션 PM-12 A, PM-16 A, PM-34 A, BT-42 A'),
  ('PRM_RETENTION_PURGE', '프로모션 보관 정리 (미사용 쿠폰 1년, 끝난 정책 마스터 1년)', 'PRM', _M, '매일 04:40', 1440, 60, 10, 'Y', 0, None, None, '프로모션 PM-40 A, PM-47 A, PM-48 A, BT-42 A'),
