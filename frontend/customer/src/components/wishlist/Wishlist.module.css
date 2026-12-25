@@ -95,6 +95,17 @@
   color: var(--c-text-sub);
 }
 
+.alert {
+  display: grid;
+  gap: var(--sp05);
+  justify-items: center;
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs13);
+  line-height: 19px;
+  text-align: center;
+  color: var(--c-text-sub);
+}
+
 .drop b {
   display: block;
   color: var(--c-text);

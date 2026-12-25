@@ -14,7 +14,7 @@ export const wishes = {
   buyable: wish,
   preferredSoldOut: { ...wish, wishlistItemId: 32, styleColorId: 1205, styleNm: "Wool Coat", preferredSkuId: 5530 },
   soldOut: { ...wish, wishlistItemId: 33, styleColorId: 1206, styleNm: "Loafer Bag", soldOut: true, sizes: [size(5540, "FREE", true)] },
-  discounted: { ...wish, wishlistItemId: 34, styleColorId: 1207, styleNm: "Pleated Skirt", salePriceAmt: 89000, compareBasePriceAmt: 109000, discountRt: 18, savedPriceAmt: 129000, savedAt: "2026-12-01T10:00:00", droppedAmt: 40000 },
+  discounted: { ...wish, wishlistItemId: 34, styleColorId: 1207, styleNm: "Pleated Skirt", salePriceAmt: 89000, compareBasePriceAmt: 109000, discountRt: 18, savedPriceAmt: 129000, savedAt: "2026-12-01T10:00:00", droppedAmt: 40000, priceAlert: false },
   launchDated: { ...wish, wishlistItemId: 35, styleColorId: 1208, styleNm: "Linen Shirt", saleState: "COMING_SOON", saleStartAt: "2099-01-05T10:00:00", sizes: [{ ...size(5550, "M"), purchasable: false, saleState: "COMING_SOON" }] },
   launchUndated: { ...wish, wishlistItemId: 36, styleColorId: 1209, styleNm: "Linen Trousers", saleState: "COMING_SOON", sizes: [{ ...size(5551, "M"), purchasable: false, saleState: "COMING_SOON" }] },
   ended: { ...wish, wishlistItemId: 39, styleColorId: 1212, styleNm: "Checked Scarf", saleState: "ENDED", soldOut: true, sizes: [{ ...size(5552, "FREE", true), saleState: "ENDED" }] },

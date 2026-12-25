@@ -19,6 +19,14 @@ const missing = async (page: Page, path: string) => {
   await expect(main(page).getByText("404")).toBeVisible();
 };
 
+// WebKit PC에서 드물게(20번에 1번쯤) 쪽이 "Loading…"에 멈춘다. 그때의 기록에는 옮긴 뒤 8초 동안 그려진 화면이 한 장도 없었다(51735735654).
+// React는 도착한 조각을 requestAnimationFrame에 맞춰 끼우므로, 브라우저가 그리지 않으면 멈춘다. 또 나오면 그 신호가 오는지를 남긴다
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus || page.isClosed()) return;
+  const state = await page.evaluate(async () => ({ visible: document.visibilityState, waiting: document.querySelectorAll('div[hidden][id^="S:"]').length, drawn: await Promise.race([new Promise((f) => requestAnimationFrame(() => f(true))), new Promise((f) => setTimeout(() => f(false), 2000))]) })).catch(String);
+  console.log("STALL", info.project.name, page.url(), JSON.stringify(state));
+});
+
 test("[가짜 응답] 기획전 목록: 이미지가 없어도 되고, 자정에 끝나면 전날까지로 보이고, 더 읽어도 겹치지 않는다", async ({ page }) => {
   await page.route("**/api/exhibitions?**", (r) => r.fallback());
   await page.goto(`${CUSTOMER}/exhibition`);

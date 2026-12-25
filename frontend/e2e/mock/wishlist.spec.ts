@@ -270,6 +270,44 @@ test("[가짜 응답] 찜한 뒤 내린 금액: 할인율과 따로 글로, 내�
   expect(asked.at(-1)).toBe("?dropped=true");
 });
 
+test("[가짜 응답] 찜한 상품의 가격 인하 알림: 처음은 꺼짐, 아직 보내지 않는다고 알리고, 상품마다 켜고 끈다", async ({ page }) => {
+  await member(page);
+  const sent: string[] = [];
+  let bad: Reply | undefined;
+  await page.route("**/api/members/me/wishlist/*/price-alert", (r) => (sent.push(`${r.request().method()} ${new URL(r.request().url()).pathname.split("/")[5]}`), bad ? json(r, bad[1], bad[0]) : r.fulfill({ status: 204 })));
+  await page.goto(`${CUSTOMER}/account/wishlist`);
+  const skirt = row(page, "Pleated Skirt");
+  // 서버가 켤 수 있다고 한 줄에만 단추가 있다 (찜할 때의 값을 모르는 줄에는 없다)
+  await expect(page.getByRole("button", { name: /^Email me if the price drops/ })).toHaveCount(1);
+  const ask = skirt.getByRole("button", { name: /^Email me if the price drops/ });
+  const dialog = page.getByRole("dialog", { name: "Email me if the price drops" });
+  // 동의가 없으면 켜지지 않고 동의 자리로 안내한다
+  bad = [409, { code: "MARKETING_CONSENT_REQUIRED" }];
+  await ask.click();
+  await expect(dialog).toContainText("We aren't sending these emails yet.");
+  await clean(page);
+  await dialog.getByRole("button", { name: "Turn on alert" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Turn on marketing by email");
+  await expect(dialog.getByRole("button", { name: "Communication Preferences" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(ask).toBeVisible();
+  // 실패하면 꺼진 그대로
+  bad = [500, {}];
+  await ask.click();
+  await dialog.getByRole("button", { name: "Turn on alert" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  bad = undefined;
+  await dialog.getByRole("button", { name: "Turn on alert" }).click();
+  const off = skirt.getByRole("button", { name: /^Price drop alert is on · Turn off/ });
+  await expect(off).toBeVisible();
+  await expect(skirt).toContainText("Your request is saved for when we start.");
+  await off.click();
+  await expect(ask).toBeVisible();
+  await expect(skirt).toContainText("Price drop alert is off.");
+  const id = String(wishes.discounted.styleColorId);
+  expect(sent).toEqual([`PUT ${id}`, `PUT ${id}`, `PUT ${id}`, `DELETE ${id}`]);
+});
+
 test("[가짜 응답] 알림을 종류마다 쉰다: 신청은 남고, 다시 켤 때 지난 알림은 오지 않는다고 알린다", async ({ page }) => {
   let bad: Reply | undefined;
   const log = await member(page, { fail: () => bad });

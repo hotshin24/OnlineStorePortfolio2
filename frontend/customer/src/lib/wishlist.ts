@@ -31,15 +31,22 @@ export type Wish = {
   savedPriceAmt?: number | null;
   savedAt?: string | null;
   droppedAmt?: number | null;
+  /** 이 상품의 가격 인하 알림을 켰는지. 켤 수 없는 줄(찜할 때의 값을 모름)과 서버가 아직 모르는 판은 오지 않고, 그때는 단추를 두지 않는다 */
+  priceAlert?: boolean | null;
+  /** 그 이메일을 지금 실제로 보내는지. 서버는 쪽마다 한 번 준다 */
+  priceAlertSending?: boolean;
   sizes: WishSize[];
 };
-export type WishPage = { items: Wish[]; nextCursor: string | null; totalCount?: number | null };
+export type WishPage = { items: Wish[]; nextCursor: string | null; totalCount?: number | null; /** 가격 인하 이메일을 지금 실제로 보내는지 (WISH_PRICE_DROP_SEND_YN) */ priceAlertSending?: boolean };
 
 const ME = "/api/members/me/wishlist";
 export const getWishlist = (c: string | null, dropped = false): Promise<WishPage> => {
   const q = new URLSearchParams({ ...(dropped ? { dropped: "true" } : {}), ...(c ? { cursor: c } : {}) }).toString();
-  return call(ME + (q ? `?${q}` : ""));
+  return call<WishPage>(ME + (q ? `?${q}` : "")).then((p) => ({ ...p, items: p.items.map((w) => ({ ...w, priceAlertSending: !!p.priceAlertSending })) }));
 };
+
+/** 켜기와 끄기. 광고 이메일에 동의하지 않았으면 409 MARKETING_CONSENT_REQUIRED */
+export const setPriceAlert = (styleColorId: number, on: boolean): Promise<void> => call(`${ME}/${styleColorId}/price-alert`, { method: on ? "PUT" : "DELETE" });
 
 export const wished = memberStore<ReadonlySet<number>>("wishlist", async () => new Set((await call<{ styleColorIds: number[] }>(`${ME}/keys`)).styleColorIds), new Set());
 

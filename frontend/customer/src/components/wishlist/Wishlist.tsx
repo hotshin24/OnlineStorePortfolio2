@@ -20,6 +20,7 @@ import form from "@/components/ui/Form.module.css";
 import account from "@/components/account/Account.module.css";
 import card from "@/components/product/ProductCard.module.css";
 import { WishButton } from "./WishButton";
+import { PriceAlert } from "./PriceAlert";
 import styles from "./Wishlist.module.css";
 
 // 찜 목록 (W4, IM-1561 A). 찜했을 때보다 내린 금액(W5, IM-1570 A)은 글로만 적는다: 할인율(이전 20일 최저가와 견줌)과 다른 숫자다.
@@ -161,6 +162,7 @@ function Card({ w, onRemoved }: { w: Wish; onRemoved: () => void }) {
           Saved at {formatPrice(w.savedPriceAmt)} on {day(w.savedAt)}
         </p>
       )}
+      {PRICE_DROP_ENABLED && !ended && !launch && w.priceAlert != null && <PriceAlert styleColorId={w.styleColorId} name={name} on={w.priceAlert} sending={!!w.priceAlertSending} onMessage={setMessage} />}
       {ended ? (
         <p className={styles.ended}>No longer on sale</p>
       ) : launch ? (
