@@ -335,6 +335,45 @@ class MergeConcurrencyJudgeTest {
         }
     }
 
+    @Test
+    @DisplayName("STB-152 독립 확인: 두 계정의 주문 6건이 번호로 뒤섞여 있고 회원 번호의 앞뒤가 바뀌어도, 번호 순으로 잠그는 출고와 병합이 10번 모두 교착 없이 끝난다")
+    void combinedShipmentManyOrders() throws Exception {
+        List<String> seen = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            if (i > 0) members();
+            if (i % 2 == 1) {   // 없어지는 회원의 번호가 뒤인 경우
+                long x = s;
+                s = t;
+                t = x;
+            }
+            List<Long> all = new ArrayList<>();
+            for (int k = 0; k < 6; k++) all.add(paidOrder((k + i / 2) % 2 == 0 ? t : s, null));
+            long id = ask();
+            String fp = merges.preview(id).fingerprint(), hash = opened(id);
+            int stop = i % 5;   // 몇 번째까지 잠그고 병합을 기다릴지
+            CountDownLatch some = new CountDownLatch(1);
+            try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+                Future<String> shipping = pool.submit(() -> outcome(() -> tx.execute(x -> {
+                    for (int k = 0; k < all.size(); k++) {
+                        shipments.lockOrder(all.get(k));
+                        if (k == stop) {
+                            some.countDown();
+                            sleep(700);
+                        }
+                    }
+                    return "잠금";
+                })));
+                assertThat(some.await(20, TimeUnit.SECONDS)).isTrue();
+                Future<String> merging = pool.submit(() -> outcome(() -> merges.approve(id, APPROVER, fp, hash).mergeStatusCd));
+                seen.add(shipping.get(60, TimeUnit.SECONDS) + "/" + merging.get(60, TimeUnit.SECONDS));
+            }
+            assertThat(count("SELECT COUNT(*) FROM ORD_ORDER WHERE MEMBER_ID = ?", s)).as("%s", seen).isZero();
+            assertThat(count("SELECT COUNT(*) FROM ORD_ORDER WHERE MEMBER_ID = ?", t)).as("%s", seen).isEqualTo(6);
+        }
+        System.out.println("판정 합포장 여러 건: " + seen);
+        assertThat(seen).allMatch(x -> x.equals("잠금/COMPLETED"));
+    }
+
     private static void sleep(long ms) {
         try {
             Thread.sleep(ms);
