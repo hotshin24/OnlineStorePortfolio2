@@ -277,6 +277,7 @@ public class PickupQueryService {
         m.put("PICKUP_REQUEST_ID", owner);
         for (String c : List.of("ITEM_NM", "COLOR_NM", "SIZE_NM")) m.put(c, names.get(c));
         m.put("OTHER_REQUEST_YN", owner == requestId ? "N" : "Y");
+        m.put("WITHDRAWN_YN", k.withdrawn(l.pickupRequestItemId) ? "Y" : "N");
         m.put("BOOKED_QTY", l.bookedQty);
         m.put("COUNTED_QTY", l.countedQty);
         m.put("COUNT_METHOD_CD", l.countMethodCd);

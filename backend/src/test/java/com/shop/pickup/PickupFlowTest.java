@@ -113,6 +113,7 @@ class PickupFlowTest {
     @Autowired PickupBookingService bookings;
     @Autowired PickupTrackingService tracking;
     @Autowired PickupCountService counts;
+    @Autowired com.shop.batch.SumCheckMapper sums;
     @Autowired PickupQueryService queries;
     @Autowired FakeReturnCourierClient courier;
 
@@ -414,6 +415,86 @@ class PickupFlowTest {
         assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_COMPLETED");
     }
 
+    // ---------------------------------------------------------------- 분실 환불 (CL-219 A)
+
+    @Test
+    @DisplayName("분실 환불: 두 벌이 모두 분실되면 회수가 끝날 때 한 번 환불한다. 재고 기록은 없고 신청은 승인 2로 끝나며, 같은 분실을 다시 확정해도 환불이 늘지 않는다")
+    void allLostIsRefundedOnce() {
+        Made m = made(2);
+        String no = book(m, 2).trackingNos().get(0);
+        lose(no);
+        long b = boxId(no);
+        admin(() -> counts.confirmLoss(b, ver(box(b)), ADMIN));
+        assertThat(claimItem(m)).containsEntry("APPROVED_QTY", 2).containsEntry("REJECTED_QTY", 0).containsEntry("CONFIRMED_COURIER_LOST_QTY", 2).containsEntry("ITEM_RESULT_CD", "APPROVED");
+        assertThat(jdbc.queryForObject("SELECT CLAIM_STATUS_CD FROM CLM_CLAIM WHERE CLAIM_NO = ?", String.class, m.claimNo())).isEqualTo("COMPLETED");
+        assertThat(orderItem(m)).containsEntry("RETURNED_QTY", 2).containsEntry("ORDER_ITEM_STATUS_CD", "RETURNED");
+        assertThat(refunds(m)).containsExactly(paid(m));
+        assertThat(ledgers(m)).isZero();
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> counts.confirmLoss(b, ver(box(b)), ADMIN));
+        assertThat(refunds(m)).hasSize(1);
+        noThreeWayViolation();
+    }
+
+    @Test
+    @DisplayName("분실 환불: 한 벌만 오고 한 벌이 분실되면 온 상품의 반품 확인을 기다렸다가 이어서 환불한다. 두 환불의 합은 낸 금액과 같고 재고는 온 한 벌만 는다")
+    void oneArrivedOneLost() {
+        Made m = made(2);
+        List<String> nos = book(m, 1, 1).trackingNos();
+        lose(nos.get(1));
+        event(nos.get(0), "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+        event(nos.get(0), "ARRIVE", LocalDateTime.of(2026, 12, 11, 10, 0));
+        track(nos.get(0));
+        count(m, nos.get(0), 1);
+        long b = boxId(nos.get(1));
+        admin(() -> counts.confirmLoss(b, ver(box(b)), ADMIN));
+        assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_COMPLETED");
+        assertThat(refunds(m)).isEmpty();
+        inspect(m, 1);
+        assertThat(refunds(m)).hasSize(2);
+        assertThat(refunds(m).stream().mapToLong(x -> x).sum()).isEqualTo(paid(m));
+        assertThat(claimItem(m)).containsEntry("APPROVED_QTY", 2).containsEntry("INSPECTED_NORMAL_QTY", 1).containsEntry("CONFIRMED_COURIER_LOST_QTY", 1).containsEntry("INSPECTED_NOT_ARRIVED_QTY", 0);
+        assertThat(orderItem(m)).containsEntry("RETURNED_QTY", 2).containsEntry("ORDER_ITEM_STATUS_CD", "RETURNED");
+        assertThat(ledgers(m)).isEqualTo(1);
+        noThreeWayViolation();
+    }
+
+    @Test
+    @DisplayName("분실 환불: 상자는 왔는데 한 벌이 모자라 분실로 나눠도 택배사가 인정하기 전에는 환불하지 않는다. 온 한 벌의 환불은 기다리지 않는다")
+    void notAdmittedIsNotRefunded() {
+        Made m = made(2);
+        String no = book(m, 2).trackingNos().get(0);
+        arrived(no);
+        count(m, no, 1);
+        long b = boxId(no);
+        admin(() -> counts.resolve(b, m.itemId(), 1, 0, 0, null, lineVer(b, m.itemId()), ADMIN));
+        inspect(m, 1);
+        assertThat(refunds(m)).hasSize(1);
+        assertThat(claimItem(m)).containsEntry("APPROVED_QTY", 1).containsEntry("CONFIRMED_COURIER_LOST_QTY", 0).containsEntry("ITEM_RESULT_CD", "PENDING");
+        assertThat(orderItem(m)).containsEntry("RETURNED_QTY", 1);
+    }
+
+    private void lose(String no) {
+        clock.set(LocalDateTime.of(2026, 12, 15, 12, 0));
+        event(no, "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+        event(no, "LOST", LocalDateTime.of(2026, 12, 15, 10, 0));
+        track(no);
+    }
+
+    private void inspect(Made m, int qty) { confirmReturn(l(orderItem(m).get("ORDER_ITEM_ID")), qty); }
+
+    private Map<String, Object> claimItem(Made m) { return jdbc.queryForMap("SELECT ci.* FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID WHERE c.CLAIM_NO = ?", m.claimNo()); }
+    private Map<String, Object> orderItem(Made m) { return jdbc.queryForMap("SELECT d.* FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo()); }
+    private List<Long> refunds(Made m) { return jdbc.queryForList("SELECT r.REFUND_TOTAL_AMT FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID WHERE o.ORDER_NO = ? ORDER BY r.REFUND_REQUEST_ID", Long.class, m.orderNo()); }
+    private long ledgers(Made m) { return num("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', ?, ':%')", orderItem(m).get("ORDER_ITEM_ID")); }
+    /** 모두 반품했을 때 돌려받을 금액: 상품에 낸 금액에서, 무료배송 기준으로 면제받은 배송비를 한 번 뺀 것 (OC-373 B) */
+    private long paid(Made m) {
+        return num("SELECT i.ITEM_PAYMENT_AMT - IF(o.DELIVERY_FEE_DISCOUNT_REASON_CD = 'FREE_THRESHOLD', o.BASE_DELIVERY_FEE_AMT, 0) FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
+    }
+    private static long l(Object v) { return ((Number) v).longValue(); }
+    private void noThreeWayViolation() {
+        assertThat(sums.find("RETURN_THREE_WAY", 1, 2, LocalDateTime.of(2026, 1, 1, 0, 0), 100)).isEmpty();
+    }
+
     @Test
     @DisplayName("일부만 접수해 받으면 끝나지 않고, 남은 수량을 다시 접수해 받아야 끝난다 (DC-268 A)")
     void remainderBookedLater() {
@@ -606,6 +687,23 @@ class PickupFlowTest {
         admin(() -> counts.resolve(box, a.itemId(), 0, 1, 0, "집화 무게 0.8kg으로 한 벌만 들었고, 고객도 넣지 않았다고 함", lineVer(box, a.itemId()), ADMIN));
         assertThat(request(a).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
         fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> counts.resolve(box, a.itemId(), 1, 0, 0, "다시", lineVer(box, a.itemId()), ADMIN));
+        assertThat(refunds(a)).isEmpty();
+        assertThat(refunds(b)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("철회한 상품도 분실된 박스에 들어 있었다고 근거를 적어 정하면 대리 신청으로 환불한다. 앞 신청은 철회로 남는다")
+    void withdrawnButLostIsRefunded() {
+        Made a = made(1), b = made(1);
+        String no = withdrawOne(a, b);
+        lose(no);
+        long box = boxId(no);
+        admin(() -> counts.confirmLoss(box, ver(box(box)), ADMIN));
+        admin(() -> counts.resolve(box, a.itemId(), 1, 0, 0, "집화 무게 1.6kg으로 두 벌이 들었다고 봄", lineVer(box, a.itemId()), ADMIN));
+        assertThat(refunds(a)).containsExactly(paid(a));
+        assertThat(orderItem(a)).containsEntry("RETURNED_QTY", 1).containsEntry("ORDER_ITEM_STATUS_CD", "RETURNED");
+        assertThat(jdbc.queryForList("SELECT c.CLAIM_STATUS_CD FROM CLM_CLAIM c JOIN ORD_ORDER o ON o.ORDER_ID = c.ORDER_ID WHERE o.ORDER_NO = ? ORDER BY c.CLAIM_ID", String.class, a.orderNo())).containsExactly("WITHDRAWN", "COMPLETED");
+        noThreeWayViolation();
     }
 
     // ---------------------------------------------------------------- 조회

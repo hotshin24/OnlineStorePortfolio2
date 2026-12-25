@@ -1,6 +1,7 @@
 package com.shop.pickup.service;
 
 import com.shop.common.web.BusinessException;
+import com.shop.order.service.ConsumerWithdrawalReturnService;
 import com.shop.pickup.domain.PickupRows.Item;
 import com.shop.pickup.domain.PickupRows.Line;
 import com.shop.pickup.domain.PickupRows.Request;
@@ -22,7 +23,7 @@ import java.util.Set;
 
 /**
  * 창고에서 하는 일: 박스 도착 입력, 수량 세기, 정정, 부족 원인 나누기, 분실 확정, 초과 상품 처리 (배송 DC-245 A~DC-251 A, DC-268 A).
- * 모든 박스를 세고 차이를 나누면 회수가 끝난다. 재고와 환불은 여기서 움직이지 않고 반품 확인이 한다.
+ * 모든 박스를 세고 차이를 나누면 회수가 끝난다. 창고에 온 상품의 재고와 환불은 반품 확인이 한다. 택배사가 잃어버린 상품만 회수가 끝날 때 환불한다(CL-219 A).
  */
 @Service
 public class PickupCountService {
@@ -35,9 +36,13 @@ public class PickupCountService {
     private final PickupLocks locks;
     private final PickupSync sync;
     private final PickupMapper mapper;
+    private final ConsumerWithdrawalReturnService returns;
+    private final com.shop.claim.service.ReturnRequestService claims;
     private final Clock clock;
 
-    public PickupCountService(PickupLocks locks, PickupSync sync, PickupMapper mapper, Clock clock) {
+    public PickupCountService(PickupLocks locks, PickupSync sync, PickupMapper mapper, ConsumerWithdrawalReturnService returns, com.shop.claim.service.ReturnRequestService claims, Clock clock) {
+        this.returns = returns;
+        this.claims = claims;
         this.locks = locks;
         this.sync = sync;
         this.mapper = mapper;
@@ -65,6 +70,7 @@ public class PickupCountService {
         else if (w.pickupWaybillManualCheckReasonCd != null && w.manualCheckResolvedAt == null) w.manualCheckResolvedAt = now;
         sync.write(w);
         sync.apply(k, now, Cause.admin(basis.strip(), waybillId));
+        settle(k);
         return PickupResult.of(k, w.pickupId);
     }
 
@@ -101,6 +107,7 @@ public class PickupCountService {
         }
         sync.write(w);   // 같은 화면을 두 사람이 저장하면 나중 것을 거절하도록 박스의 행 버전도 올린다
         sync.apply(k, now, Cause.admin(null, waybillId));
+        settle(k);
         return PickupResult.of(k, w.pickupId);
     }
 
@@ -137,6 +144,7 @@ public class PickupCountService {
         resolveIfEven(k, l, now, adminId);
         sync.write(l);
         sync.apply(k, now, Cause.admin(reason.strip(), waybillId));
+        settle(k);
         return PickupResult.of(k, w.pickupId);
     }
 
@@ -170,6 +178,8 @@ public class PickupCountService {
         sync.write(l);
         if (withdrawn) closeCheck(k, k.request(k.item(itemId).pickupRequestId), now);
         sync.apply(k, now, Cause.admin(basis == null || basis.isBlank() ? null : basis.strip(), waybillId));
+        if (withdrawn && courierLostQty > 0) returns.refundWithdrawnLoss(k.item(itemId).claimItemId, courierLostQty, basis);   // 박스째 분실은 택배사가 이미 인정한 것이다
+        settle(k);
         return PickupResult.of(k, w.pickupId);
     }
 
@@ -204,6 +214,7 @@ public class PickupCountService {
         }
         sync.write(w);
         sync.apply(k, now, Cause.admin(null, waybillId));
+        settle(k);
         return PickupResult.of(k, w.pickupId);
     }
 
@@ -230,7 +241,14 @@ public class PickupCountService {
         Request r = k.request(requestId);
         if (r.pickupRequestStatusCd.equals("CANCELED")) closeCheck(k, r, now);
         sync.apply(k, now, Cause.NONE);
+        settle(k);
         return PickupResult.of(k, k.request(requestId).currentPickupId);
+    }
+
+    /** 이번에 끝난 회수에 택배사가 잃어버린 상품이 있으면 환불한다 (CL-219 A) */
+    private void settle(Locked k) {
+        k.items.values().stream().filter(i -> i.courierLostQty > 0 && k.request(i.pickupRequestId).pickupRequestStatusCd.equals("PICKUP_COMPLETED"))
+                .map(i -> claims.orderItemOf(i.claimItemId)).distinct().sorted().forEach(returns::settleLosses);
     }
 
     /** 철회한 상품에 남은 일이 없으면 예외를 닫는다 */
