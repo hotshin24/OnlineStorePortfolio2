@@ -60,8 +60,11 @@ public class TasteService implements MemberWithdrawalListener, MemberMergeListen
     private final Clock clock;
     private final TransactionTemplate tx;
 
+    private final org.springframework.beans.factory.ObjectProvider<PersonalizationListener> derived;
+
     public TasteService(TasteMapper mapper, MemberLockSupport locks, MemberSettingService settings, ConsentMapper consents, MemberPolicy policy, com.shop.common.code.CodeCache codes,
-                        DataChangeLog changes, Clock clock, PlatformTransactionManager tm) {
+                        DataChangeLog changes, org.springframework.beans.factory.ObjectProvider<PersonalizationListener> derived, Clock clock, PlatformTransactionManager tm) {
+        this.derived = derived;
         this.mapper = mapper;
         this.locks = locks;
         this.settings = settings;
@@ -113,7 +116,7 @@ public class TasteService implements MemberWithdrawalListener, MemberMergeListen
             mapper.setEnabledAt(memberId, on ? now : null, new Audited() {});
             consent(memberId, on, on ? current : null, "MY_PAGE", channel, ip, now);
             if (on) calculate(memberId, st.preferenceResetAt, now);
-            else mapper.deleteCalculated(memberId);
+            else clearDerived(memberId, now);
         });
     }
 
@@ -121,7 +124,7 @@ public class TasteService implements MemberWithdrawalListener, MemberMergeListen
     public Taste reset(long memberId) {
         return change(memberId, (st, now) -> {
             mapper.setResetAt(memberId, now, new Audited() {});
-            mapper.deleteCalculated(memberId);
+            clearDerived(memberId, now);
             changes.record("MBR_MEMBER_SETTING", memberId, Map.of("PREFERENCE_RESET_AT", new Object[] {st.preferenceResetAt == null ? null : st.preferenceResetAt.toString(), now.toString()}),
                     "SCREEN", null, null, now);
         });
@@ -158,6 +161,26 @@ public class TasteService implements MemberWithdrawalListener, MemberMergeListen
             work.accept(st, now());
         })));
         return mine(memberId);
+    }
+
+    /**
+     * 구매 기록에서 무엇을 만들어 저장하기 바로 전에 부른다. 개인 설정 행을 잡으므로, true를 받은 트랜잭션이 끝날 때까지 회원은 끄지 못하고 기다린다.
+     * 잠그는 차례는 회원(공유) → 개인 설정(배타)이다. 그 뒤에 자기 행을 잡는다.
+     */
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public boolean lockIfOn(long memberId) {
+        locks.lockShared(memberId);
+        State st = mapper.lockState(memberId);
+        return st != null && st.personalizationEnabledAt != null && mapper.isActive(memberId);
+    }
+
+    /** 켜 둔 회원만, 번호 순으로. 잠그지 않으므로 저장하기 전에 {@link #lockIfOn}으로 다시 본다 */
+    public List<Long> findOn(long afterMemberId, int limit) { return mapper.findOn(afterMemberId, limit); }
+
+    /** 구매 기록에서 만든 것을 모두 지운다. 하나라도 못 지우면 끄기나 초기화도 되지 않는다 (C-408 A) */
+    private void clearDerived(long memberId, LocalDateTime now) {
+        mapper.deleteCalculated(memberId);
+        derived.forEach(l -> l.onDerivedDataCleared(memberId, now));
     }
 
     private State lock(long memberId) {
@@ -229,6 +252,7 @@ public class TasteService implements MemberWithdrawalListener, MemberMergeListen
         } else {
             mapper.setEnabledAt(t, null, new Audited() {});
             consent(t, false, null, "MERGE", null, null, now);
+            clearDerived(t, now);
         }
         return out;
     }

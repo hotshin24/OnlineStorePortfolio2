@@ -37,9 +37,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** 회원 취향 점수 (3차, C-404 B, C-407 A). 켤 때 보일 글의 버전은 시험용이다. 끝나면 DB를 버린다 */
 @SpringBootTest(properties = "shop.member.terms-versions.PURCHASE_PERSONALIZATION=" + TasteServiceTest.VER)
 @ActiveProfiles("testdata")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, TasteServiceTest.Derived.class})
 @DirtiesContext
 class TasteServiceTest {
+
+    /** 구매 기록으로 만든 것을 가진 다른 모듈 */
+    @org.springframework.boot.test.context.TestConfiguration
+    static class Derived implements PersonalizationListener {
+        final List<Long> cleared = new java.util.concurrent.CopyOnWriteArrayList<>();
+        volatile boolean broken;
+        @Override public void onDerivedDataCleared(long memberId, LocalDateTime now) {
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            if (broken) throw new IllegalStateException("태그를 떼지 못함");
+            cleared.add(memberId);
+        }
+    }
+
+    @Autowired Derived derived;
 
     static final String VER = "2026-01-01";
     static final int COAT = 1, KNIT = 2;   // 본뜰 주문 상품: 코트 블랙, 니트 네이비
@@ -243,6 +257,33 @@ class TasteServiceTest {
 
         tx.executeWithoutResult(s -> taste.onWithdrawn(m, LocalDateTime.now(clock)));
         assertThat(rows(m, "INFERRED")).isZero();
+    }
+
+    @Test
+    @DisplayName("함께 지우기: 끄거나 초기화하면 다른 모듈의 것도 지운다. 지우지 못하면 끄기도 되지 않는다. 만드는 중이면 끄기가 기다린다. 탈퇴를 기다리는 회원의 점수는 쓰지 않는다")
+    void clearsDerived() throws Exception {
+        buy(order(m), COAT, 1, false, null);
+        taste.personalize(m, true, VER, "PC", null);
+        assertThat(taste.findOn(m - 1, 1)).containsExactly(m);
+        derived.broken = true;
+        assertThatThrownBy(() -> taste.personalize(m, false, null, "PC", null)).hasMessage("태그를 떼지 못함");
+        derived.broken = false;
+        assertThat(taste.forRanking(m).items()).as("끄지 못했으니 그대로").isNotEmpty();
+        CompletableFuture<Void> off = tx.execute(s -> {
+            assertThat(taste.lockIfOn(m)).isTrue();
+            CompletableFuture<Void> f = CompletableFuture.runAsync(() -> taste.personalize(m, false, null, "PC", null));
+            assertThatThrownBy(() -> f.get(1, java.util.concurrent.TimeUnit.SECONDS)).isInstanceOf(java.util.concurrent.TimeoutException.class);
+            return f;
+        });
+        off.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        assertThat(derived.cleared).contains(m);
+        assertThat(tx.<Boolean>execute(s -> taste.lockIfOn(m))).isFalse();
+        assertThatThrownBy(() -> taste.lockIfOn(m)).isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+
+        taste.personalize(m, true, VER, "PC", null);
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_REQUESTED_AT = NOW(6), WITHDRAWAL_SCHEDULED_AT = NOW(6) + INTERVAL 7 DAY, WITHDRAWAL_TYPE_CD = 'SELF' WHERE MEMBER_ID = ?", m);
+        assertThat(taste.forRanking(m).items()).isEmpty();
+        assertThat(taste.findOn(m - 1, 1)).doesNotContain(m);
     }
 
     @Test

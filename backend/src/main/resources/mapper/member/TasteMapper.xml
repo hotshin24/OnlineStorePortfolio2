@@ -5,6 +5,10 @@
     <sql id="by">UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}</sql>
 
     <select id="lockState" resultType="com.shop.member.taste.TasteMapper$State">SELECT PERSONALIZATION_ENABLED_AT, PREFERENCE_RESET_AT, MEMBER_ID FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = #{memberId} FOR UPDATE</select>
+    <select id="findOn" resultType="long">
+        SELECT s.MEMBER_ID FROM MBR_MEMBER_SETTING s JOIN MBR_MEMBER m ON m.MEMBER_ID = s.MEMBER_ID
+         WHERE s.PERSONALIZATION_ENABLED_AT IS NOT NULL AND m.MEMBER_STATUS_CD = 'ACTIVE' AND s.MEMBER_ID &gt; #{after} ORDER BY s.MEMBER_ID LIMIT #{limit}
+    </select>
     <select id="isActive" resultType="boolean">SELECT EXISTS (SELECT 1 FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} AND MEMBER_STATUS_CD = 'ACTIVE')</select>
     <select id="findState" resultType="com.shop.member.taste.TasteMapper$State">SELECT PERSONALIZATION_ENABLED_AT, PREFERENCE_RESET_AT, MEMBER_ID FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = #{memberId}</select>
     <update id="setEnabledAt">UPDATE MBR_MEMBER_SETTING SET PERSONALIZATION_ENABLED_AT = #{at}, <include refid="by"/> WHERE MEMBER_ID = #{memberId}</update>

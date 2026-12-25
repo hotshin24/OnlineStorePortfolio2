@@ -53,6 +53,7 @@ public interface TasteMapper {
     }
 
     State lockState(@Param("memberId") long memberId);
+    List<Long> findOn(@Param("after") long after, @Param("limit") int limit);
     boolean isActive(@Param("memberId") long memberId);
     State findState(@Param("memberId") long memberId);
     int setEnabledAt(@Param("memberId") long memberId, @Param("at") LocalDateTime at, @Param("w") Audited w);

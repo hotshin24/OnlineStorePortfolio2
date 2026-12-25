@@ -17,7 +17,10 @@ public class ProductController {
 
     private final ProductQueryService service;
 
-    public ProductController(ProductQueryService service) {
+    private final com.shop.product.relation.RelationService relations;
+
+    public ProductController(ProductQueryService service, com.shop.product.relation.RelationService relations) {
+        this.relations = relations;
         this.service = service;
     }
 
@@ -49,6 +52,12 @@ public class ProductController {
     @GetMapping("/cards")
     public java.util.List<com.shop.product.domain.FeaturedCard> cards(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestParam String items) {
         return service.featuredCards(channel, items);
+    }
+
+    /** 담당자가 고른 어울리는 상품. 고른 것이 없거나 지금 살 수 없으면 빈 목록이고, 화면이 같은 분류의 신상품을 대신 보인다 (PC-403 A, PC-406 A) */
+    @GetMapping("/{styleNo}/pairings")
+    public java.util.List<com.shop.product.relation.RelationService.Group> pairings(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo) {
+        return relations.pairings(channel, styleNo);
     }
 
     @GetMapping("/{styleNo}")

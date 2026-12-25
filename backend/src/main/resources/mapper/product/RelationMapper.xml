@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.product.relation.RelationMapper">
+
+    <sql id="open">r.USE_YN = 'Y' AND (r.DISPLAY_START_AT IS NULL OR r.DISPLAY_START_AT &lt;= #{now}) AND (r.DISPLAY_END_AT IS NULL OR r.DISPLAY_END_AT &gt; #{now})
+        AND r.RELATION_TYPE_CD IN <foreach collection="types" item="t" open="(" separator="," close=")">#{t}</foreach></sql>
+    <sql id="cols">STYLE_RELATION_ID, STYLE_ID, STYLE_COLOR_ID, RELATED_STYLE_ID, RELATED_STYLE_COLOR_ID, RELATION_TYPE_CD, RELATION_TITLE_NM, SORT_SN, DISPLAY_START_AT, DISPLAY_END_AT, USE_YN,
+        REGISTERED_BY_ADMIN_USER_ID, ROW_VER</sql>
+
+    <select id="findPicks" resultType="com.shop.product.relation.RelationMapper$Pick">
+        SELECT STYLE_COLOR_ID, STYLE_NO, RELATED_STYLE_COLOR_ID, RELATION_TYPE_CD, RELATION_TITLE_NM FROM (
+            SELECT r.STYLE_COLOR_ID, o.STYLE_NO, r.RELATED_STYLE_COLOR_ID, r.RELATION_TYPE_CD, r.RELATION_TITLE_NM, r.SORT_SN, r.STYLE_RELATION_ID
+              FROM PRD_STYLE b JOIN PRD_STYLE_RELATION r ON r.STYLE_ID = b.STYLE_ID JOIN PRD_STYLE o ON o.STYLE_ID = r.RELATED_STYLE_ID
+             WHERE b.STYLE_NO = #{styleNo} AND <include refid="open"/>
+            UNION ALL
+            SELECT r.RELATED_STYLE_COLOR_ID, o.STYLE_NO, r.STYLE_COLOR_ID, r.RELATION_TYPE_CD, r.RELATION_TITLE_NM, r.SORT_SN, r.STYLE_RELATION_ID
+              FROM PRD_STYLE b JOIN PRD_STYLE_RELATION r ON r.RELATED_STYLE_ID = b.STYLE_ID AND r.RELATION_TYPE_CD = 'SETUP_PAIR' JOIN PRD_STYLE o ON o.STYLE_ID = r.STYLE_ID
+             WHERE b.STYLE_NO = #{styleNo} AND <include refid="open"/>
+        ) p ORDER BY SORT_SN, STYLE_RELATION_ID
+    </select>
+
+    <select id="findForAdmin" resultType="com.shop.product.relation.RelationMapper$AdminRow">
+        SELECT r.STYLE_RELATION_ID, r.STYLE_ID, r.STYLE_COLOR_ID, c.COLOR_DISPLAY_NM, r.RELATED_STYLE_ID, o.STYLE_NO AS RELATED_STYLE_NO, o.STYLE_NM AS RELATED_STYLE_NM, r.RELATED_STYLE_COLOR_ID,
+               oc.COLOR_DISPLAY_NM AS RELATED_COLOR_DISPLAY_NM, COALESCE(NULLIF(o.SALE_STATUS_CD, 'ON_SALE'), oc.SALE_STATUS_CD, o.SALE_STATUS_CD) AS RELATED_SALE_STATUS_CD, r.RELATION_TYPE_CD,
+               r.RELATION_TITLE_NM, r.SORT_SN, r.DISPLAY_START_AT, r.DISPLAY_END_AT, r.USE_YN, a.ADMIN_NM AS REGISTERED_BY_ADMIN_NM, r.ROW_VER
+          FROM PRD_STYLE_RELATION r JOIN PRD_STYLE o ON o.STYLE_ID = r.RELATED_STYLE_ID
+          LEFT JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = r.STYLE_COLOR_ID LEFT JOIN PRD_STYLE_COLOR oc ON oc.STYLE_COLOR_ID = r.RELATED_STYLE_COLOR_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = r.REGISTERED_BY_ADMIN_USER_ID
+         WHERE r.STYLE_ID = #{styleId} ORDER BY r.RELATION_TYPE_CD, r.SORT_SN, r.STYLE_RELATION_ID
+    </select>
+
+    <select id="find" resultType="com.shop.product.relation.RelationMapper$Row">SELECT <include refid="cols"/> FROM PRD_STYLE_RELATION WHERE STYLE_RELATION_ID = #{id}</select>
+    <select id="lock" resultType="com.shop.product.relation.RelationMapper$Row">SELECT <include refid="cols"/> FROM PRD_STYLE_RELATION WHERE STYLE_RELATION_ID = #{id} FOR UPDATE</select>
+    <select id="lockStyle" resultType="long">SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_ID = #{styleId} FOR UPDATE</select>
+    <select id="findStyleByNo" resultType="com.shop.product.relation.RelationMapper$Ref">SELECT STYLE_ID, STYLE_STAGE_CD, SALE_STATUS_CD FROM PRD_STYLE WHERE STYLE_NO = #{styleNo}</select>
+    <select id="countColor" resultType="int">SELECT COUNT(*) FROM PRD_STYLE_COLOR WHERE STYLE_ID = #{styleId} AND STYLE_COLOR_ID = #{styleColorId}</select>
+    <select id="countOfStyle" resultType="int">SELECT COUNT(*) FROM PRD_STYLE_RELATION WHERE STYLE_ID = #{styleId}</select>
+    <select id="countReversed" resultType="int">
+        SELECT COUNT(*) FROM PRD_STYLE_RELATION WHERE STYLE_ID = #{relatedStyleId} AND RELATED_STYLE_ID = #{styleId} AND RELATION_TYPE_CD = #{relationTypeCd}
+           AND STYLE_COLOR_ID &lt;=&gt; #{relatedStyleColorId} AND RELATED_STYLE_COLOR_ID &lt;=&gt; #{styleColorId} <if test="styleRelationId != null">AND STYLE_RELATION_ID &lt;&gt; #{styleRelationId}</if>
+    </select>
+    <select id="reaches" resultType="boolean">
+        WITH RECURSIVE CHAIN (STYLE_ID) AS (
+            SELECT CAST(#{from} AS SIGNED)
+            UNION
+            SELECT r.RELATED_STYLE_ID FROM CHAIN h JOIN PRD_STYLE_RELATION r ON r.STYLE_ID = h.STYLE_ID AND r.RELATION_TYPE_CD = 'SUCCESSOR' <if test="except != null">AND r.STYLE_RELATION_ID &lt;&gt; #{except}</if>
+        ) SELECT EXISTS (SELECT 1 FROM CHAIN WHERE STYLE_ID = #{to})
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="styleRelationId">
+        INSERT INTO PRD_STYLE_RELATION (STYLE_ID, STYLE_COLOR_ID, RELATED_STYLE_ID, RELATED_STYLE_COLOR_ID, RELATION_TYPE_CD, RELATION_TITLE_NM, SORT_SN, DISPLAY_START_AT, DISPLAY_END_AT, USE_YN,
+               REGISTERED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{styleColorId}, #{relatedStyleId}, #{relatedStyleColorId}, #{relationTypeCd}, #{relationTitleNm}, #{sortSn}, #{displayStartAt}, #{displayEndAt}, #{useYn},
+               #{registeredByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="update">
+        UPDATE PRD_STYLE_RELATION SET STYLE_COLOR_ID = #{styleColorId}, RELATED_STYLE_ID = #{relatedStyleId}, RELATED_STYLE_COLOR_ID = #{relatedStyleColorId}, RELATION_TYPE_CD = #{relationTypeCd},
+               RELATION_TITLE_NM = #{relationTitleNm}, SORT_SN = #{sortSn}, DISPLAY_START_AT = #{displayStartAt}, DISPLAY_END_AT = #{displayEndAt}, USE_YN = #{useYn}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STYLE_RELATION_ID = #{styleRelationId} AND ROW_VER = #{rowVer}
+    </update>
+    <delete id="delete">DELETE FROM PRD_STYLE_RELATION WHERE STYLE_RELATION_ID = #{id} AND ROW_VER = #{rowVer}</delete>
+    <delete id="deleteOfStyle">DELETE FROM PRD_STYLE_RELATION WHERE STYLE_ID = #{styleId} OR RELATED_STYLE_ID = #{styleId}</delete>
+</mapper>

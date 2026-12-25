@@ -178,6 +178,7 @@ public enum ErrorCode {
     PRICE_LIST_WITHDRAW_BLOCKED(HttpStatus.CONFLICT),      // 정가 행을 철회하면 판매가가 남은 정가보다 높아짐 (PC-287 A)
     PRICE_EXTENSION_TARGET_CHANGED(HttpStatus.CONFLICT),   // 스타일 전체 특가 연장 승인 때 특가·기존 복귀 행이 바뀜 (PC-277 A, PC-283 A, IM-158 A)
     STYLE_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 관리자 스타일·컬러·SKU가 없음 (IM-187 A)
+    STYLE_RELATION_DUPLICATE(HttpStatus.CONFLICT),         // 이미 이어 둔 연관 상품 (PC-406 A)
     STYLE_INPUT_INVALID(HttpStatus.BAD_REQUEST),           // 입력 값이 규칙에 맞지 않음 (사용 중지 브랜드·시즌·분류·컬러, 사이즈 체계, 바코드 등)
     STYLE_NO_ISSUE_CLOSED(HttpStatus.CONFLICT),            // 시즌 신규 품번 발급 마감이 지남 (PC-239 A, IM-181 A)
     STYLE_NO_EXHAUSTED(HttpStatus.CONFLICT),               // 같은 접두어 일련번호 999를 넘음 (IM-181 A)
