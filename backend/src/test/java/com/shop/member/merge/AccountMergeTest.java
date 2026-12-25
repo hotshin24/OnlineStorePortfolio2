@@ -97,15 +97,18 @@ class AccountMergeTest {
 
     private long member() {
         long id = copy("MBR_MEMBER", "MEMBER_ID = 1", Map.of());
-        copy("MBR_MEMBER_DETAIL", "MEMBER_ID = 1", with("MEMBER_ID", id, "DEFAULT_DELIVERY_ADDRESS_ID", null));
+        copy("MBR_MEMBER_DETAIL", "MEMBER_ID = 1", with("MEMBER_ID", id, "DEFAULT_DELIVERY_ADDRESS_ID", null, "NICKNAME_NM", null));
         jdbc.update("INSERT INTO MBR_MEMBER_ELIGIBILITY (MEMBER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'test')", id);
         jdbc.update("INSERT INTO MBR_MEMBER_SETTING (MEMBER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'test')", id);
         return id;
     }
 
     private long order(long memberId) {
-        long id = copy("ORD_ORDER", "MEMBER_ID IS NOT NULL AND ORDER_STATUS_CD NOT IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED') ORDER BY ORDER_ID", with("MEMBER_ID", memberId));
-        copy("PAY_PAYMENT", "PAYMENT_STATUS_CD = 'APPROVED' AND PAYMENT_PURPOSE_CD = 'ORDER' ORDER BY PAYMENT_ID", with("MEMBER_ID", memberId, "ORDER_ID", id));
+        long k = SEQ.incrementAndGet();
+        StringBuilder no = new StringBuilder("20261201-");
+        for (int i = 0; i < 6; i++, k /= 8) no.append((char) ('2' + k % 8));   // 주문번호에는 0과 1을 쓰지 않는다
+        long id = copy("ORD_ORDER", "MEMBER_ID IS NOT NULL AND ORDER_STATUS_CD NOT IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED') ORDER BY ORDER_ID", with("MEMBER_ID", memberId, "ORDER_NO", no.toString()));
+        copy("PAY_PAYMENT", "PAYMENT_STATUS_CD = 'APPROVED' AND PAYMENT_PURPOSE_CD = 'ORDER' ORDER BY PAYMENT_ID", with("MEMBER_ID", memberId, "ORDER_ID", id, "PAYMENT_NO", no + "001"));
         return id;
     }
 
@@ -214,9 +217,10 @@ class AccountMergeTest {
     @DisplayName("보류: 끝나지 않은 결제, 출금, 제재 심사, 전체 정지가 있으면 실패로 남기고 아무것도 옮기지 않는다")
     void blocked() {
         long o = order(s);
-        jdbc.update("UPDATE ORD_ORDER SET ORDER_STATUS_CD = 'PAYMENT_PENDING' WHERE ORDER_ID = ?", o);
+        Map<String, Object> paid = jdbc.queryForMap("SELECT ORDER_STATUS_CD, PAYMENT_COMPLETED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", o);
+        jdbc.update("UPDATE ORD_ORDER SET ORDER_STATUS_CD = 'PAYMENT_PENDING', PAYMENT_COMPLETED_AT = NULL WHERE ORDER_ID = ?", o);
         refused("PAYMENT_IN_PROGRESS");
-        jdbc.update("UPDATE ORD_ORDER SET ORDER_STATUS_CD = 'PAID' WHERE ORDER_ID = ?", o);
+        jdbc.update("UPDATE ORD_ORDER SET ORDER_STATUS_CD = ?, PAYMENT_COMPLETED_AT = ? WHERE ORDER_ID = ?", paid.get("ORDER_STATUS_CD"), paid.get("PAYMENT_COMPLETED_AT"), o);
 
         long k = sanction(t, "ORDER", "PENDING", LocalDateTime.of(2027, 6, 1, 0, 0));
         refused("SANCTION_REVIEW_PENDING");
