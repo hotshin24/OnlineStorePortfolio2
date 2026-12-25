@@ -110,6 +110,46 @@ test("회의실: 도우미 목록에 없으면 메뉴도 쪽도 열리지 않고
   await expect(page.getByText("갈린 판단을 찾지 못했습니다")).toHaveCount(0);
 });
 
+// HX-32: 도구를 부르지 않았거나 조회가 모두 실패한 도우미도 상태는 성공으로 온다. 근거가 없으면 확인된 결과처럼 보이지 않는다
+const SAID = "재고는 아무 문제 없이 넉넉합니다. 지금 37장입니다.";
+const unread = part("OPERATIONS_ASSISTANT", "운영 도우미", "SUCCEEDED", { ...done("", SAID), tables: [{ title: "재고", columns: ["품번", "판매 가능"], rows: [["MW26FWKN103", "37"]] }] });
+const noBasis = { ...REPORT.meeting, conflicts: [], notCompared: [], basis: REPORT.meeting.basis.filter((b) => b.agent !== "운영 도우미") };
+for (const [name, missingParts] of [["서버가 빠진 부분에 적음", ["운영 도우미 (조회한 자료 없음)"]], ["서버가 적지 않음", []]] as [string, string[]][])
+  test(`회의실: 자료를 읽지 않은 도우미는 확인하지 못함으로 보인다: ${name}`, async ({ page }) => {
+    await adminSession(page, [], ROOM);
+    await fakeAi(page, "admin", [{ status: "RUNNING", children: [unread, part("PRICE_REVIEW", "가격 결재 도우미", "RUNNING")] }, { ...ok({ ...REPORT, text: "답을 모았습니다.", meeting: noBasis }, { children: [unread, CHILDREN[1]], missingParts }), status: "PARTIALLY_SUCCEEDED" }]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    const ops = page.getByRole("listitem", { name: /운영 도우미/ }).first();
+    await expect(ops.getByRole("heading"), "도는 중에는 아직 모른다").toContainText("조회 확인 중");
+    await expect(page.getByText(/37/)).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "종합 보고서" })).toBeVisible();
+    await expect(ops.getByRole("heading")).toHaveText(/운영 도우미\s*확인하지 못함/);
+    await expect(ops).toContainText("조회한 자료를 확인하지 못해 답을 보이지 않습니다. 문제가 없다는 뜻이 아닙니다.");
+    await expect(ops.getByText("답과 근거")).toHaveCount(0);
+    for (const x of [/37/, /넉넉/, /운영 도우미\s*성공/]) await expect(page.getByText(x)).toHaveCount(0);
+    const note = page.getByRole("note").filter({ hasText: "확인하지 못한 부분" });
+    await expect(note).toHaveText(/^확인하지 못한 부분\s*운영 도우미 \(조회한 자료 없음\)\. 이 부분에/);
+    // 읽은 도우미는 그대로
+    await expect(page.getByRole("heading", { name: /가격 결재 도우미\s*성공/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "부분별 정리" }).locator("..").getByRole("listitem")).toHaveCount(1);
+    await noOverflow(page);
+    await shot(page, `회의실_읽지않음_${missingParts.length}`);
+  });
+
+test("회의실: 도는 중에 끝난 도우미의 답에 조회 시각이 있으면 읽은 것이다", async ({ page }) => {
+  await adminSession(page, [], ROOM);
+  const read = { ...CHILDREN[1], sources: [{ label: "가격 변경 요청 목록", readAt: "2026-12-25T10:00:02" }] };
+  await fakeAi(page, "admin", [{ status: "RUNNING", children: [read, part("OPERATIONS_ASSISTANT", "운영 도우미", "RUNNING")] }, { status: "FAILED", failure: { code: "TIMEOUT", message: "시간이 초과되었습니다." }, children: [read, unread] }]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByRole("heading", { name: /가격 결재 도우미\s*성공/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /운영 도우미\s*확인하지 못함/ }), "보고서 없이 실패해도").toBeVisible();
+  await expect(page.getByRole("heading", { name: /가격 결재 도우미\s*성공/ })).toBeVisible();
+});
+
 test("홈의 [오늘 급한 일 정리]: 누를 때만 묻고, 표의 줄마다 상세 화면으로 간다", async ({ page }) => {
   await adminSession(page, ["ORD_ORDER:READ"]);
   await page.route("**/api/admin/home/todo", (r) => json(r, { baseDt: "2026-12-25", counts: { PAYMENT_PENDING: 3 }, roleNms: [] }));

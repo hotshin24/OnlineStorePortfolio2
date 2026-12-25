@@ -34,3 +34,17 @@ export const CHILD_STATUS: Record<Child["status"], string> = {
 };
 export const isSkipped = (c: Child) => c.status === "NOT_PERMITTED" || c.status === "NOT_AVAILABLE";
 export const isEnded = (c: Child) => !["ACCEPTED", "RUNNING"].includes(c.status);
+
+/**
+ * 답을 낸 도우미가 자료를 정말 읽었는가 (HX-32). 도구를 부르지 않았거나 조회가 모두 실패해도 상태는 성공으로 온다.
+ * 보고서가 있으면 서버가 적은 근거(basis)로, 없으면(도는 중, 실패, 취소) 답에 서버가 적은 조회 시각으로 본다. 도는 중에 둘 다 없으면 아직 모르는 것이다.
+ */
+export function readOf(c: Child, m: Meeting | null, done: boolean): "yes" | "no" | "unknown" {
+  if (m ? m.basis.some((b) => b.agent === c.name) : (c.answer.sources ?? []).some((s) => !!s.readAt)) return "yes";
+  return m || done ? "no" : "unknown";
+}
+export const answered = (c: Child) => c.status === "SUCCEEDED" || c.status === "PARTIALLY_SUCCEEDED";
+export const isUnread = (c: Child, m: Meeting | null, done: boolean) => answered(c) && readOf(c, m, done) === "no";
+/** 서버가 준 "확인하지 못한 부분"에 빠진 도우미가 있으면 같은 말로 더한다 */
+export const missingWith = (missing: string[], unread: Child[], m: Meeting | null) => [...missing, ...unread.filter((c) => !missing.some((x) => x.startsWith(c.name))).map((c) => `${c.name} (${m ? "조회한 자료 없음" : "조회를 확인하지 못함"})`)];
+export const UNREAD = "확인하지 못함", READ_LATER = "조회 확인 중", UNREAD_NOTE = "조회한 자료를 확인하지 못해 답을 보이지 않습니다. 문제가 없다는 뜻이 아닙니다.";
