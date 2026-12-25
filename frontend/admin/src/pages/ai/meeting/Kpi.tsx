@@ -141,7 +141,7 @@ export function Kpis({ m, facts, check, waiting, rankings, unit, before, spots, 
   });
   const was = (now: string | undefined, old: string | undefined, u: string) => (before && now !== undefined && old !== undefined ? (now !== old ? { text: `${before.round}차 ${old}${u} → 지금 ${now}${u}`, changed: true } : { text: `${before.round}차와 같음`, changed: false }) : null);
   const hot = m?.stock ? optionOf(m.stock.what) : "", same = before?.m?.stock && optionOf(before.m.stock.what) === hot ? before.m.stock.qty : undefined;
-  const list = m?.options?.options ?? facts.options, total = m?.options?.totalQty ?? facts.total, sold = m?.rank ? Number(m.rank.qty.replace(/,/g, "")) : NaN;
+  const list = m?.options?.whole ? m.options.options : facts.options, total = m?.options?.totalQty ?? facts.total, sold = m?.rank ? Number(m.rank.qty.replace(/,/g, "")) : NaN;
   const asked = m && rankings.find((x) => x.rows.some((r) => r.styleNo === m.styleNo));
   const pace = !waiting.length && !m?.discount && m?.stock && m.rank && total !== null && Number.isFinite(sold);
   const have: Record<string, unknown> = { PRICE_REVIEW: m?.discount, SALES_ANALYST: m?.rank, OPERATIONS_ASSISTANT: m?.stock, DAILY_CHECK_EXPLAINER: check }, slot = (cd: string) => { const w = waiting.find((x) => x.cd === cd); return w && !have[cd] && <Slot agentCd={cd} ended={w.ended} />; };

@@ -556,9 +556,9 @@ test("홈의 [오늘 급한 일 정리]: 누를 때만 묻고, 표의 줄마다 
 test("회의실: 할인 요청이 여럿이면 목록을 보이고, 고른 요청을 처음 질문과 함께 보낸다", async ({ page }) => {
   await adminSession(page, ["PRD_PRICE_CHANGE:READ"], ROOM);
   const requests = [[SB, "Messenger Loafer Bag", 60], ["MW26FWCT104", "Padded Trench Coat", 30]].map(([styleNo, styleNm, maxDiscountRt], i) => ({ requestNo: `PCR-20261225-00${i + 1}`, styleNo, styleNm, maxDiscountRt }));
-  const log = await fakeAi(page, "admin", [ok({ ...REPORT, meeting: { conflicts: [], notCompared: [], basis: [], order: [], ask: { question: "어느 요청을 볼까요?", totalCnt: 5, requests } } }, { children: [], missingParts: [] })]);
+  const log = await fakeAi(page, "admin", [ok({ ...REPORT, text: "고르신 요청 PCR-20261224-009번은 결재를 기다리지 않습니다. 지금 상태는 '승인'입니다. 결재를 기다리는 할인 요청이 5건 있습니다. 어느 요청을 볼까요?", meeting: { conflicts: [], notCompared: [], basis: [], order: [], ask: { question: "어느 요청을 볼까요?", totalCnt: 5, requests } } }, { children: [], missingParts: [] })]);
   await page.goto(`${ADMIN}/ai/meeting`);
-  const box = page.getByRole("region", { name: "말이나 글로 묻기" }), list = page.getByRole("group", { name: "결재를 기다리는 할인 요청이 5건입니다. 어느 요청을 볼까요?" });
+  const box = page.getByRole("region", { name: "말이나 글로 묻기" }), list = page.getByRole("group", { name: /지금 상태는 '승인'입니다. 결재를 기다리는 할인 요청이 5건 있습니다. 어느 요청을 볼까요/ });
   await box.getByRole("textbox").fill("결재 대기 중인 할인 요청을 검토해 주세요.");
   await box.getByRole("button", { name: "회의 시작" }).click();
   await expect(list.getByRole("radio")).toHaveCount(2);
@@ -573,6 +573,7 @@ test("회의실: 할인 요청이 여럿이면 목록을 보이고, 고른 요�
   await box.getByRole("button", { name: "보내기" }).click();
   await expect.poll(() => log.starts.length).toBe(2);
   expect(log.starts[1].body).toMatchObject({ conversationNo: "C1", question: "결재 대기 중인 할인 요청을 검토해 주세요.", context: { screenCd: "PRICE_REQUEST", targetNo: "PCR-20261225-002" } });
+  await expect(page.getByRole("listitem", { name: "확인", exact: true }), "되묻기만 한 차례는 회차로 세지 않는다").toHaveCount(1);
 });
 
 // HX-39: 갈린 상품이 없는 회의가 이 화면 앞에서 끝나는 여러 모양. 지표 카드가 하나도 없어도 화면이 멈추지 않는다
@@ -598,3 +599,17 @@ for (const [name, status, statuses, reading] of [
     expect(broken).toEqual([]);
     await noOverflow(page);
   });
+
+test("회의실: 끝난 에이전트의 값은 종합을 기다리지 않고 바로 지표가 된다. 옵션이 셋만 와도 전체 재고는 서버의 합계다", async ({ page }) => {
+  await adminSession(page, [], ROOM);
+  const facts = [{ styleNo: SB, styleNm: "Loafer Bag", unit: "개", stock: { options: [{ color: "Brown", size: "L", qty: 3 }, { color: "Navy", size: "S", qty: 20 }, { color: "Khaki", size: "S", qty: 38 }], totalQty: 254, optionCnt: 10, readAt: "2026-12-26T10:00:00" } }];
+  await fakeAi(page, "admin", [{ status: "RUNNING", children: [part("PRICE_REVIEW", "가격 결재 도우미", "RUNNING"), { ...part("OPERATIONS_ASSISTANT", "운영 도우미", "SUCCEEDED", done("", "조회했습니다.")), reading: { state: "COMPLETE", writing: "DONE", reasons: [] }, facts }] }]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByRole("listitem", { name: "재고·운영 에이전트" })).toContainText("3개Brown L 주문 가능 재고");
+  const kpi = page.getByRole("region", { name: "핵심 지표" });
+  await expect(kpi).toContainText("모든 옵션 254개");
+  await expect(kpi, "아직 오지 않은 부분").toContainText("가격 변경 요청결과를 기다리는 중");
+  await expect(page.getByRole("heading", { name: "종합 보고서" })).toHaveCount(0);
+});

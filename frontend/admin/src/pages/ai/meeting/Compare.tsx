@@ -56,14 +56,16 @@ function Cards({ v, m, rate, limit, unit }: { v: Simulation; m: Metrics; rate: n
   if (list === null) return <p>정가를 볼 수 없어 정가 대비로 비교할 수 없습니다.</p>;
   if (!prices.length || prices.some((p) => p.currentAmt !== list)) return <p>지금 이미 할인 중인 상품이라 정가 대비로 비교할 수 없습니다.</p>;
   const all = v.scenarios.map((s) => { const l = s.sellOut ?? []; return { rt: s.discountRt, amt: l.length && l.every((x) => x.amt !== null) ? l.reduce((a, x) => a + x.amt!, 0) : null, over: s.prices.some((p) => p.overLimit) }; });
-  return <div className={styles.pair}>{all.every((x) => x.amt !== null) && <PlanMap l={all as Plan[]} limit={limit} rate={rate} />}<ul className={styles.cards}>{v.scenarios.map((s) => <Card key={s.discountRt} s={s} m={m} rate={rate} limit={limit} unit={unit} />)}</ul></div>;
+  const sum = v.scenarios[0].sellOut?.reduce((a, x) => a + (x.qty ?? 0), 0) ?? 0;
+  return <div className={styles.pair}>{all.every((x) => x.amt !== null) && <div><p className={styles.assume}>{TEXT.assume(sum, unit)}</p><PlanMap l={all as Plan[]} limit={limit} rate={rate} /></div>}<ul className={styles.cards}>{v.scenarios.map((s) => <Card key={s.discountRt} s={s} m={m} rate={rate} limit={limit} unit={unit} />)}</ul></div>;
 }
 
 type Plan = { rt: number; amt: number; over: boolean };
 /** 가로 자리가 할인율, 높이가 예상 판매 금액. 한도를 넘는 구간을 칠하고, 할인하지 않을 때와의 차이를 적는다. 자는 하나씩이고 0에서 시작한다 */
 function PlanMap({ l, limit, rate }: { l: Plan[]; limit: number | null; rate: number }) {
   const top = Math.max(1, ...l.map((x) => x.amt)), none = l.find((x) => x.rt === 0), end = Math.min(100, Math.max(rate, limit ?? 0) + 12), W = 660, x = (v: number) => 74 + (v / end) * (W - 110), y = (v: number) => 268 - (v / top) * 196;
-  const won = (n: number) => (Math.abs(n) >= 10_000 && n % 1_000 === 0 ? `${(n / 10_000).toLocaleString("ko-KR")}만 원` : `${num(n)}원`);
+  // 그래프에는 만 원까지. 원까지의 값은 옆의 카드에 있다
+  const won = (n: number) => { const m = Math.round(Math.abs(n) / 10_000), eok = Math.floor(m / 10_000), sign = n < 0 ? "-" : ""; return Math.abs(n) < 10_000 ? `${num(n)}원` : `${sign}${eok ? `${num(eok)}억${m % 10_000 ? " " : ""}` : ""}${m % 10_000 ? `${num(m % 10_000)}만` : ""} 원`; };
   // 두 막대가 가까우면(한도와 요청) 글이 겹친다: 폭을 좁히고 바깥쪽으로 민다
   const near = limit !== null && limit !== rate && x(Math.max(rate, limit)) - x(Math.min(rate, limit)) < 104, shift = (v: Plan) => (!near || v.rt === 0 ? 0 : v.rt === Math.min(rate, limit!) ? -1 : 1);
   return (

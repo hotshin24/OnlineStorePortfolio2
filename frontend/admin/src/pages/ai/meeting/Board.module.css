@@ -430,14 +430,14 @@
 
 @container room (min-width: 1140px) {
   .board {
-    grid-template-columns: 200px minmax(0, 1fr) minmax(280px, 24%);
-    gap: 0 70px;
+    grid-template-columns: 200px minmax(0, 1fr) minmax(280px, 28%);
+    gap: 0 55px;
   }
 
   .host {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-    padding: 34px 0 34px;
+    padding: 34px 0 var(--sp10);
   }
 
   .person {
@@ -451,7 +451,7 @@
   }
 
   .result {
-    padding: 34px 0 34px;
+    padding: 34px 0 var(--sp10);
   }
 }
 
