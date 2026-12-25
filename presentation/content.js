@@ -47,13 +47,13 @@ window.DECK = {
       question: "오늘 아침 회의를 준비해 주세요.",
       lead: "총괄",
       leadSplit: "넷에게 나눠 맡깁니다",
-      leadGather: "모읍니다",
-      // looks: 그 도우미가 실제로 조회하는 것의 이름. seconds: 그림이 도는 시간이며 잰 값이 아닙니다
+      leadGather: "토론이 아니라, 함께 조사한 것을 모읍니다",
+      // looks: 그 도우미가 실제로 조회하는 것을 쉬운 말로. seconds: 그림이 도는 시간이며 잰 값이 아닙니다
       helpers: [
         { name: "운영", looks: ["오늘 할 일", "공급 기한", "출고 지연", "재고"], seconds: 7 },
-        { name: "매일 검증", looks: ["배치 실행 이력", "배치 실행 결과"], seconds: 5 },
+        { name: "매일 검증", looks: ["밤사이 검증 결과"], seconds: 5 },
         { name: "매출", looks: ["매출 통계", "상품 통계"], seconds: 6 },
-        { name: "가격 결재", looks: ["가격 변경 요청 목록", "가격 변경 요청"], seconds: 9 },
+        { name: "가격 결재", looks: ["가격 변경 요청"], seconds: 9 },
       ],
       working: "조사 중", done: "끝남",
       reportNumber: "3",
