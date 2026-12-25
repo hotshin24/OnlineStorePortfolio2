@@ -378,6 +378,145 @@ class SupplyStockTest {
 
     // ---------------------------------------------------------------- 23번 독립 시험 (합치지 않는 가지)
 
+    // ---------------------------------------------------------------- 23번 독립 시험: 구매 입고
+
+    private java.util.Map<String, Object> planRow(long id) { return jdbc.queryForMap("SELECT * FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = ?", id); }
+
+    private static int n(Object v) { return v == null ? 0 : ((Number) v).intValue(); }
+
+    private long lastReceipt(long planId) {
+        return jdbc.queryForObject("SELECT MAX(RECEIPT_ID) FROM SCM_RECEIPT_LINE WHERE INBOUND_PLAN_ID = ?", Long.class, planId);
+    }
+
+    @Test
+    @DisplayName("[23] 구매 입고를 아무 차례로나: 나눠 받기, 앞뒤 입고의 정정, 예정 늘리기, 닫기. 따로 센 받은 수량, 상태, 못 받은 수량, 현재고, 도착 일시가 늘 같다")
+    void purchaseAnyOrder() {
+        LocalDate day = LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).plusDays(3);
+        java.util.List<String> dates = new java.util.ArrayList<>();
+        for (int seed = 0; seed < 25; seed++) {
+            java.util.Random r = new java.util.Random(seed);
+            long s = stock(started("LABEL", null), 10);
+            int planned = 20 + r.nextInt(60), stock = 10;
+            long id = ((Number) as(21, () -> purchases.plan(s, new SupplyPurchaseService.Plan(planned, day))).get("inboundPlanId")).longValue();
+            int want = planned;
+            String state = "PLANNED";
+            java.util.TreeMap<Long, Integer> live = new java.util.TreeMap<>();
+            java.util.Map<Long, java.time.LocalDateTime> arrived = new java.util.HashMap<>();
+            StringBuilder did = new StringBuilder("차례 " + seed);
+            for (int step = 0; step < 22; step++) {
+                int got = live.values().stream().mapToInt(x -> x).sum(), q = 1 + r.nextInt(25), pick = r.nextInt(10);
+                boolean open = java.util.Set.of("PLANNED", "PARTIALLY_RECEIVED").contains(state);
+                if (pick < 4) {
+                    java.time.LocalDateTime at = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul")).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).minusHours(1 + r.nextInt(200));
+                    String a = tell(21, () -> purchases.receive(id, new SupplyPurchaseService.Receipt(got, q, at, null)));
+                    boolean ok = open && got + q <= want;
+                    assertThat(a.equals("OK")).as(did + " 받기 " + q + " " + a).isEqualTo(ok);
+                    if (ok) { long k = lastReceipt(id); live.put(k, q); arrived.put(k, at); stock += q; state = got + q == want ? "COMPLETED" : "PARTIALLY_RECEIVED"; did.append(" +" + q); }
+                } else if (pick < 7 && !live.isEmpty()) {
+                    long k = new java.util.ArrayList<>(live.keySet()).get(r.nextInt(live.size()));
+                    int old = live.get(k), to = r.nextInt(old + 8), total = got - old + to;
+                    boolean closedShort = state.equals("SHORT");
+                    String a = tell(21, () -> purchases.correct(id, k, to, "[23] 다시 셈"));
+                    boolean ok = to != old && total <= want && stock - old + to >= 0 && !(closedShort && total == 0);
+                    assertThat(a.equals("OK")).as(did + " 정정 " + old + "→" + to + " " + a).isEqualTo(ok);
+                    if (ok) {
+                        live.remove(k);
+                        if (to > 0) { long fixed = lastReceipt(id); live.put(fixed, to); arrived.put(fixed, arrived.get(k)); }
+                        stock += to - old;
+                        state = total == want ? "COMPLETED" : closedShort ? "SHORT" : total == 0 ? "PLANNED" : "PARTIALLY_RECEIVED";
+                        did.append(" " + old + "→" + to);
+                        String again = tell(21, () -> purchases.correct(id, k, to + 1, "[23] 이미 고친 입고"));
+                        assertThat(again).as(did + " 고친 입고를 또 고침").isEqualTo("SUPPLY_STATE_CONFLICT");
+                    }
+                } else if (pick == 7) {
+                    long ver = version(id);
+                    int to = want + r.nextInt(20) - 6;
+                    String a = tell(21, () -> purchases.change(id, new SupplyPurchaseService.Change(ver, to, day, null)));
+                    boolean ok = open && to > got && to >= 1;
+                    assertThat(a.equals("OK")).as(did + " 예정 " + to + " " + a).isEqualTo(ok);
+                    if (ok) { want = to; did.append(" 예정" + to); }
+                } else if (pick == 8 && step > 8) {
+                    long ver = version(id);
+                    String a = tell(21, () -> purchases.stop(id, ver, "[23] 더 안 받음"));
+                    assertThat(a.equals("OK")).as(did + " 닫기 " + a).isEqualTo(open);
+                    if (open) { state = got == 0 ? "CANCELED" : "SHORT"; did.append(" 닫음"); }
+                } else if (pick == 9 && stock > 0) {
+                    int seen = stock, use = 1 + r.nextInt(Math.min(stock, 10));
+                    if (tell(21, () -> stocks.count(s, new SupplyStockService.Count(seen, seen - use, "LOSS", "[23] 씀", null))).equals("OK")) { stock -= use; did.append(" −" + use); }
+                }
+                int now = live.values().stream().mapToInt(x -> x).sum();
+                var p = planRow(id);
+                assertThat(qty(s)).as(did + " 현재고").isEqualTo(stock);
+                assertThat(n(p.get("RECEIVED_QTY"))).as(did + " 받은 수량").isEqualTo(now);
+                assertThat(n(p.get("PLANNED_QTY"))).as(did + " 예정").isEqualTo(want);
+                assertThat(p.get("INBOUND_PLAN_STATUS_CD")).as(did + " 상태").isEqualTo(state.equals("SHORT") ? "COMPLETED" : state);
+                boolean closed = java.util.Set.of("COMPLETED", "SHORT", "CANCELED").contains(state);
+                assertThat(p.get("CLOSED_AT") != null).as(did + " 닫힌 때").isEqualTo(closed);
+                assertThat(p.get("UNRECEIVED_CANCELED_QTY")).as(did + " 못 받은 수량").isEqualTo(closed ? want - now : null);
+                java.time.LocalDateTime first = live.keySet().stream().map(arrived::get).min(java.util.Comparator.naturalOrder()).orElse(null), last = live.keySet().stream().map(arrived::get).max(java.util.Comparator.naturalOrder()).orElse(null);
+                if (!java.util.Objects.equals(at(p.get("FIRST_RECEIVED_AT")), first) || !java.util.Objects.equals(at(p.get("LAST_RECEIVED_AT")), last))
+                    dates.add(did + ": 처음 " + p.get("FIRST_RECEIVED_AT") + " 기대 " + first + ", 마지막 " + p.get("LAST_RECEIVED_AT") + " 기대 " + last);
+            }
+            if (seed < 5) System.out.println("[23] 구매 " + did + " = " + state + " " + planRow(id).get("RECEIVED_QTY") + "/" + want + ", 현재고 " + stock);
+        }
+        assertChecks();
+        System.out.println("[23] 구매 도착 일시가 남은 입고와 다름 " + dates.size() + "번. 처음: " + (dates.isEmpty() ? "없음" : dates.getFirst()));
+        assertThat(dates).as("도착 일시 = 남아 있는 입고의 처음과 마지막").isEmpty();
+    }
+
+    private static java.time.LocalDateTime at(Object v) { return v == null ? null : v instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (java.time.LocalDateTime) v; }
+
+    @Test
+    @DisplayName("[23] 구매 입고가 겹칠 때: 남은 수량을 둘이, 같은 입고를 둘이 정정, 받기와 정정, 받기와 닫기, 받기와 예정 줄이기. 하나씩 차례로 한 것과 같고 교착이 없다")
+    void purchaseTogether() throws Exception {
+        LocalDate day = LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).plusDays(3);
+        java.util.Map<String, Integer> seen = new java.util.TreeMap<>();
+        for (int i = 0; i < 30; i++) {
+            int kind = i % 5;
+            long s = stock(started("LABEL", null), 5);
+            long id = ((Number) as(21, () -> purchases.plan(s, new SupplyPurchaseService.Plan(100, day))).get("inboundPlanId")).longValue();
+            get(id, 0, 60);
+            long first = lastReceipt(id), ver = version(id);
+            Callable<?> take40 = () -> purchases.receive(id, new SupplyPurchaseService.Receipt(60, 40, null, null));
+            Callable<?> other = switch (kind) {
+                case 0 -> take40;
+                case 1 -> () -> purchases.correct(id, first, 50, "[23] 둘째");
+                case 2 -> () -> purchases.correct(id, first, 50, "[23] 정정");
+                case 3 -> () -> purchases.stop(id, ver, "[23] 닫기");
+                default -> () -> purchases.change(id, new SupplyPurchaseService.Change(ver, 70, day, null));
+            };
+            List<String> r = all(kind == 1 ? () -> purchases.correct(id, first, 55, "[23] 첫째") : take40, other);
+            var p = planRow(id);
+            int got = n(p.get("RECEIVED_QTY"));
+            String name = List.of("받기·받기", "정정·정정", "받기·정정", "받기·닫기", "받기·줄이기").get(kind) + " " + r + " → " + got + "/" + p.get("PLANNED_QTY") + " " + p.get("INBOUND_PLAN_STATUS_CD");
+            seen.merge(name, 1, Integer::sum);
+            assertThat(r).as(name).contains("OK").allMatch(x -> java.util.Set.of("OK", "SUPPLY_STATE_CONFLICT", "ROW_VERSION_CONFLICT", "SUPPLY_INPUT_INVALID").contains(x));
+            boolean a = r.get(0).equals("OK"), b = r.get(1).equals("OK");
+            int expect = switch (kind) { case 0 -> 100; case 1 -> a ? 55 : 50; case 2 -> a && b ? 90 : a ? 100 : 50; case 3, 4 -> a ? 100 : 60; default -> -1; };
+            if (kind == 0 || kind == 1 || kind == 3 || kind == 4) assertThat(a && b).as(name + " 하나만").isFalse();
+            assertThat(got).as(name).isEqualTo(expect);
+            assertThat(qty(s)).as(name + " 현재고").isEqualTo(5 + got);
+        }
+        seen.forEach((k, v) -> System.out.println("[23] 구매 겹침 " + k + " × " + v));
+        assertChecks();
+    }
+
+    @Test
+    @DisplayName("[23] 선반 재고를 켠 뒤에는 앞서 받은 구매 입고의 정정도 막는다: 받기와 이동처럼 선반을 함께 고치지 못하기 때문이다")
+    void purchaseCorrectionOnShelfWarehouse() {
+        LocalDate day = LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).plusDays(3);
+        long s = stock(started("LABEL", null), 5);
+        long id = ((Number) as(21, () -> purchases.plan(s, new SupplyPurchaseService.Plan(50, day))).get("inboundPlanId")).longValue();
+        get(id, 0, 30);
+        long first = lastReceipt(id);
+        jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NOW(6)");
+        assertThat(tell(21, () -> purchases.receive(id, new SupplyPurchaseService.Receipt(30, 5, null, null)))).isEqualTo("SUPPLY_STATE_CONFLICT");
+        String a = tell(21, () -> purchases.correct(id, first, 20, "[23] 선반 켠 뒤"));
+        System.out.println("[23] 구매 선반을 켠 뒤의 정정: " + a + ", 현재고 " + qty(s));
+        assertThat(a).isEqualTo("SUPPLY_STATE_CONFLICT");
+        assertThat(qty(s)).isEqualTo(35);
+    }
+
     private String tell(long who, Callable<?> c) {
         try { as(who, c); return "OK"; }
         catch (BusinessException e) { return e.code().name(); }
