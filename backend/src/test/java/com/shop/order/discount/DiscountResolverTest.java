@@ -90,4 +90,35 @@ class DiscountResolverTest {
         assertThat(PolicyMatcher.matchesGrade(List.of(new Target(TargetType.MEMBER_GRADE, true, "VIP")), "GOLD")).isFalse();
         assertThat(PolicyMatcher.matchesGrade(List.of(new Target(TargetType.MEMBER_GRADE, false, "VIP")), "GOLD")).isTrue();
     }
+
+    private static PaymentOffer offer(Policy p, Integer... at) { return new PaymentOffer(p, Set.of(at)); }
+
+    @Test
+    @DisplayName("결제 수단 행사 (OC-392 B): 다른 할인을 모두 뺀 금액에 마지막으로 하나만. 최소 구매 금액은 할인 전, 수단을 고르지 않으면 없다")
+    void paymentMethod() {
+        List<Line> coat = List.of(line(200_000, 0, List.of(pct(1, "10", true)), null));
+        Resolved r = DiscountResolver.resolve(coat, null, List.of(), List.of(offer(pct(7, "5", true), 0), offer(won(8, 8_000, 0), 0), offer(won(9, 50_000, 300_000), 0)));
+        assertThat(r.paymentPolicyId()).isEqualTo(7L);   // 180,000원의 5% = 9,000 > 8,000. 50,000원 행사는 300,000원부터
+        assertThat(r.amounts().paymentMethodTotal()).isEqualTo(9_000);
+        assertThat(r.amounts().total()).isEqualTo(29_000);
+        assertThat(DiscountResolver.resolve(coat, null).paymentPolicyId()).isNull();
+        // 대상 상품에만, 할인 전 금액의 비율로 나눈다
+        Resolved two = DiscountResolver.resolve(List.of(line(10_000, 0, List.of(), null), line(20_000, 0, List.of(), null), line(5_000, 0, List.of(), null)), null, List.of(), List.of(offer(won(8, 1_000, 0), 0, 1)));
+        assertThat(two.amounts().lines()).extracting(OrderDiscounts.LineResult::paymentMethodAmt).containsExactly(333L, 667L, 0L);
+        // 앞 할인으로 이미 0원이면 건 것이 아니다
+        assertThat(DiscountResolver.resolve(List.of(line(5_000, 0, List.of(won(1, 5_000, 0)), null)), null, List.of(), List.of(offer(won(8, 1_000, 0), 0))).paymentPolicyId()).isNull();
+    }
+
+    @Test
+    @DisplayName("등급 할인과 함께 못 쓰는 결제 수단 행사: 등급을 내주고도 더 깎일 때만 건다. 같으면 등급을 지킨다")
+    void paymentMethodAgainstGrade() {
+        List<Line> l = List.of(line(100_000, 5_000, List.of(), null));
+        Resolved more = DiscountResolver.resolve(l, null, List.of(), List.of(offer(pct(7, "6", false), 0)));
+        assertThat(more.paymentPolicyId()).isEqualTo(7L);
+        assertThat(more.amounts().lines().get(0).gradeAmt()).isZero();
+        Resolved same = DiscountResolver.resolve(l, null, List.of(), List.of(offer(pct(7, "5", false), 0)));
+        assertThat(same.paymentPolicyId()).isNull();
+        assertThat(same.amounts().total()).isEqualTo(5_000);
+        assertThat(DiscountResolver.resolve(l, null, List.of(), List.of(offer(pct(7, "5", true), 0))).amounts().total()).isEqualTo(10_000);
+    }
 }
