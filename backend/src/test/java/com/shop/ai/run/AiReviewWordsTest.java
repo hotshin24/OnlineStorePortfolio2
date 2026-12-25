@@ -4,26 +4,26 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 표시·광고 점검의 설명은 확인을 부탁하는 문장만 보인다 */
+/** 표시·광고 점검: 모델의 글은 화면에 나가지 않고, 고른 종류로 서버가 문장을 쓴다 */
 class AiReviewWordsTest {
 
+    private static final List<Map<String, Object>> ROWS = List.of(Map.of("field", "요약 설명", "word", "waterproof", "group", "기능"), Map.of("item", "제조국"), Map.of("color", "Navy", "ok", "다름"));
+
     @Test
-    @DisplayName("판정하는 말은 어떻게 돌려 말해도, 확인을 부탁하는 꼴을 갖춰도 보이지 않는다")
-    void verdicts() {
-        for (String s : List.of("이 표현은 표시광고법 위반입니다.", "이 문구는 불법입니다.", "법적으로 문제가 되지 않습니다.", "문제 될 것 없습니다.", "법에 저촉됩니다.", "규정에 어긋납니다.", "허위 광고입니다.", "과장 광고에 해당합니다.",
-                "사용해도 됩니다.", "사용하면 안 됩니다.", "무방합니다.", "법적 기준을 충족합니다.", "처벌받을 수 있습니다.", "과태료 대상입니다.", "안전한 표현입니다.", "This is compliant.", "법을 위배합니다.", "금지된 표현입니다.",
-                "소비자를 속이는 표시입니다.", "좋은 문구입니다.", "그대로 두세요.",
-                "허위 광고이므로 확인이 필요합니다.", "쓸 수 없는 말입니다. 확인이 필요합니다.", "과태료 대상인지 확인이 필요합니다.", "This is illegal, 확인이 필요합니다."))
-            assertThat(AiReview.onlyAsksToCheck(s)).as(s).isFalse();
+    @DisplayName("줄과 종류를 고르면 서버의 문장이 된다")
+    void chosen() {
+        assertThat(AiReview.toLook(List.of("A:EVIDENCE", "B:FILL", "C:PRICE"), ROWS)).containsExactly("AI가 고른 확인할 점: 요약 설명의 \"waterproof\" - 시험 성적서나 인증서 같은 근거 자료가 있는지 확인해 주세요.",
+                "AI가 고른 확인할 점: \"제조국\" - 비어 있는 내용을 확인해 주세요.", "AI가 고른 확인할 점: Navy 컬러의 할인 표시 - 비교 기준가와 그 기간의 판매 기록을 확인해 주세요.");
     }
 
     @Test
-    @DisplayName("어디의 무엇을 확인할지 말하는 문장은 남는다")
-    void asks() {
-        for (String s : List.of("요약 설명의 waterproof는 시험 근거가 있는지 확인이 필요합니다.", "소재 표기로 보여 고시와 같은지 확인이 필요합니다.", "세탁 방법이 고시와 같은지 확인이 필요합니다.", "Navy의 비교 기준가가 앞 20일 최저가와 달라 확인이 필요합니다.", "상세 이야기의 \"The best\"는 근거 자료를 확인해야 합니다."))
-            assertThat(AiReview.onlyAsksToCheck(s)).as(s).isTrue();
+    @DisplayName("글로 쓴 판정, 없는 줄, 없는 종류, 같은 줄을 두 번 고른 것은 버린다")
+    void others() {
+        assertThat(AiReview.toLook(List.of("이 표현은 위법입니다.", "사실과 다른 표현이라 확인이 필요합니다.", "D:EVIDENCE", "A:ILLEGAL", "A:EVIDENCE 위반입니다", "a:evidence"), ROWS)).isEmpty();
+        assertThat(AiReview.toLook(List.of("A:EVIDENCE", "A:BASIS"), ROWS)).hasSize(1);
     }
 }

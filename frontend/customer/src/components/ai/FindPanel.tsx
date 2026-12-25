@@ -13,11 +13,11 @@ import ai from "./Ai.module.css";
 import styles from "./PhotoSearch.module.css";
 
 /** "Find products" 탭. 사진 검색(사용자 승인 2026-12-25)은 서버가 그 도우미를 열어 두었을 때만 단추가 보인다 */
-export function FindPanel() {
+export function FindPanel({ photoFirst = false }: { photoFirst?: boolean }) {
   const agents = useAgents();
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const [view, setView] = useState<"words" | "photo">("words");
+  const [view, setView] = useState<"words" | "photo">(photoFirst ? "photo" : "words");
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<PhotoProblem | null>(null);
   // 보낸 사진의 주소. 이 화면의 메모리에만 있고 서랍을 닫거나 새로고침하면 사라진다
@@ -47,7 +47,7 @@ export function FindPanel() {
       {PHOTO_PROBLEMS[problem]}
     </p>
   );
-  if (view === "words")
+  if (view === "words" || !agents.includes(PHOTO_AGENT))   // 서버가 사진 검색을 열지 않았으면 글로 찾는다
     return (
       <>
         {agents.includes(PHOTO_AGENT) && (
@@ -78,7 +78,7 @@ export function FindPanel() {
       {!file && (
         <div className={styles.entry}>
           <button type="button" className={`${button.btn} ${button.line}`} onClick={choose}>
-            Choose another photo
+            {photoFirst && !sent && !hasPhotoSearch() ? "Choose a photo" : "Choose another photo"}
           </button>
           <button type="button" className={ai.link} onClick={() => setView("words")}>
             Search with words

@@ -26,6 +26,7 @@ export function AiAnswerView({ answer, missing, drafts }: { answer: AiAnswer; mi
           </table>
         </div>
       ))}
+      {answer.drafts.length > 0 && <p className={form.notice}>확인할 말은 정해 둔 낱말로 찾아 빠지는 것이 있습니다. 알림이 없어도 소재, 제조국, 기능을 상품 정보와 직접 맞춰 본 뒤 저장해 주세요.</p>}
       {answer.drafts.length > 0 && (
         <dl className={styles.draft}>
           {answer.drafts.map((d) => (

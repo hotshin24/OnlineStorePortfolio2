@@ -85,7 +85,21 @@ final class DraftFacts {
             boolean registered = known.contains(en.toLowerCase(Locale.ROOT)) || known.contains(l.getDisplayCountry(Locale.KOREAN)) || o != null && has(known, o.known() + "|(?<![a-z])(?:" + o.words() + ")(?![a-z])");
             if (!registered) do out.add(m.group()); while (m.find());
         }
+        for (Matcher m = MADE_IN.matcher(draft); m.find(); ) {   // 목록에 없는 도시와 지방: "Hand-stitched in Naples"
+            String place = m.group(1);
+            if (!known.contains(place.toLowerCase(Locale.ROOT)) && !(registeredOrigin(known, place)) && out.stream().noneMatch(x -> x.contains(place))) out.add(place);
+        }
         return new ArrayList<>(out);
+    }
+
+    private static final Pattern MADE_IN = Pattern.compile("\\b(?i:made|crafted|stitched|handmade|woven|knit|knitted|spun|sewn|tailored|milled|sourced|dyed|finished|produced|designed|wool|cotton|silk|linen|leather|fabric|cloth)(?i: by hand)? (?:in|from)(?i: the)? ([A-Z][a-z]+)");
+
+    /** "Made in Korea"의 Korea처럼 위에서 이미 등록된 나라로 본 말 */
+    private static boolean registeredOrigin(String known, String place) {
+        String p = place.toLowerCase(Locale.ROOT);
+        for (Origin o : ORIGINS) if (Pattern.compile("(?:" + o.words() + ")(?![a-z])").matcher(p).lookingAt()) return has(known, o.known()) || known.contains(Locale.of("", o.iso()).getDisplayCountry(Locale.KOREAN));
+        for (String iso : Locale.getISOCountries()) if (Locale.of("", iso).getDisplayCountry(Locale.ENGLISH).equals(place)) return known.contains(Locale.of("", iso).getDisplayCountry(Locale.KOREAN));
+        return place.equals("South") || place.equals("Black") || place.equals("White") || place.equals("Navy");
     }
 
     private static boolean has(String text, String regex) { return Pattern.compile(regex).matcher(text).find(); }

@@ -20,7 +20,7 @@ class AiContestServiceTest {
     @TempDir
     Path dir;
 
-    private AiContestService service() { return new AiContestService(new AiProperties(null, "t", "시험", dir.toString(), null, false)); }
+    private AiContestService service() { return new AiContestService(new AiProperties(null, "t", "시험", dir.toString(), null, null, false)); }
 
     private static String customer(String persona, boolean fake, String model, String commit, boolean success) {
         return "{\"personaCd\":\"%s\",\"personaNm\":\"고객\",\"goalNm\":\"과제\",\"fake\":%s,\"modelNm\":\"%s\",\"commit\":\"%s\",\"started\":true,\"success\":%s,\"steps\":[],\"route\":[],\"problems\":[]}".formatted(persona, fake, model, commit, success);
@@ -61,6 +61,6 @@ class AiContestServiceTest {
         write("r11_20261227-100000.json", customer("P1", false, "m", "abc", true));
         Files.writeString(dir.resolve("secret.json"), "{}");
         for (String id : List.of("../secret", "r11_20261227-100000.json", "r99_20261227-100000", "")) assertThatThrownBy(() -> service().get(id)).isInstanceOf(BusinessException.class);
-        assertThat(new AiContestService(new AiProperties(null, "t", "시험", null, null, false)).list()).containsEntry("items", List.of());
+        assertThat(new AiContestService(new AiProperties(null, "t", "시험", null, null, null, false)).list()).containsEntry("items", List.of());
     }
 }

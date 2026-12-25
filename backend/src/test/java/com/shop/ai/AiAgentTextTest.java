@@ -38,7 +38,7 @@ class AiAgentTextTest {
     void customersNeverGetAdminText() {
         String admin = AgentTexts.system("PRICE_REVIEW").lines().findFirst().orElseThrow(), customer = AgentTexts.system("PRODUCT_FINDER").lines().findFirst().orElseThrow();
         assertThat(admin).contains("관리자");
-        new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE").values().forEach(d -> {
+        new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE").values().forEach(d -> {
             assertThat(d.instruction().contains(admin)).as(d.code()).isEqualTo(d.forAdmin());
             if (d.forAdmin()) return;
             assertThat(d.instruction()).as(d.code()).contains("JSON").contains("choices", "products");

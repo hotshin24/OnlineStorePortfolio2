@@ -72,7 +72,7 @@ export function AiDrawer() {
               {ai.tab === "voice" ? (
                 <VoiceStart />
               ) : ai.tab === "find" ? (
-                <FindPanel />
+                <FindPanel key={ai.photo ? "photo" : "words"} photoFirst={ai.photo} />
               ) : ai.tab === "style" ? (
                 <StylistPanel key={`style.${ai.styleNo ?? ""}`} styleNo={ai.styleNo} styleNm={ai.styleNm} onRemove={() => openAi("style")} />
               ) : (

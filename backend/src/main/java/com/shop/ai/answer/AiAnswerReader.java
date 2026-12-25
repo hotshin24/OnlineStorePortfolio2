@@ -125,6 +125,7 @@ public class AiAnswerReader {
         if (drafts.size() < a.path("drafts").size()) missing.add(rules.say("초안 일부", "Some drafts"));
         boolean noFacts = facts != null && facts.notReady != null && !drafts.isEmpty();
         if (noFacts) drafts.clear();   // 쓸 사실이 없으면 지어낼 위험이 가장 크다 (상품등록-4)
+        ImageFeatures features = rules.photoSent() ? PhotoWords.features(a.path("imageFeatures")) : null;
         List<Product> products = new ArrayList<>();
         Result found = found(evidence);
         for (JsonNode p : a.path("products")) {
@@ -133,9 +134,8 @@ public class AiAnswerReader {
             // 찾은 답이면 마지막 조건으로 찾은 것만, 4개까지: 앞의 넓은 검색에서 고른 상품은 조건에 맞지 않을 수 있다 (AI-107 B)
             Hit hit = found == null ? null : SearchAnswer.hit(found, no);
             if (found != null && (hit == null || products.size() == ProductSearch.SHOWN)) continue;
-            products.add(new Product(no, reason(no, why, evidence) && !(rules.photo() && PhotoWords.forbiddenReason(why)) && !(rules.voice() && VoiceClaims.claims(why)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
+            products.add(new Product(no, rules.photo() ? PhotoWords.reason(features, hit == null ? null : hit.colorCd(), found) : reason(no, why, evidence) && !(rules.voice() && VoiceClaims.claims(why)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
         }
-        ImageFeatures features = rules.photoSent() ? PhotoWords.features(a.path("imageFeatures")) : null;
         boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
         if (unclear) products.clear();
         List<Source> sources = new ArrayList<>();
@@ -145,8 +145,8 @@ public class AiAnswerReader {
         Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
         OutfitTurn outfits = last(evidence, OutfitTurn.class);
         List<Item> chosen = outfits == null ? null : outfits.sets().get(a.path("outfitSet").asString(""));
-        Choices choices = outfits != null && chosen == null && outfits.offer() != null ? outfits.offer() : found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : asked(a.path("choices"), ok, found, search);
-        if (choices != null && (rules.photo() && PhotoWords.forbidden(choices.question()) || rules.voice() && VoiceClaims.claims(choices.question()))) choices = null;
+        Choices choices = outfits != null && chosen == null && outfits.offer() != null ? outfits.offer() : found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : rules.photo() ? PhotoWords.plain(asked(a.path("choices"), ok, found, search)) : asked(a.path("choices"), ok, found, search);
+        if (choices != null && rules.voice() && VoiceClaims.claims(choices.question())) choices = null;
         BagPick pick = rules.voice() ? picked(evidence) : null;
         List<Action> actions = rules.voice() ? actions(a.path("actions"), ok, found, pick) : null;
         if (actions == null && rules.voice()) {
@@ -155,13 +155,19 @@ public class AiAnswerReader {
             text = "그 일은 말로 할 수 없어요. 화면에서 직접 눌러 주세요.";   // 하지 않은 일을 했다고 읽지 않게
         }
         if (noFacts) text = facts.notReady;
+        if (rules.photo()) {   // 모델이 쓴 표 제목과 확인할 점도 보이지 않는다
+            tables.replaceAll(t -> new Table("", t.columns(), t.rows()));
+            points.clear();
+        }
+        if (unclear) tables.clear();
         if (unclear) {   // 다시 찍어 달라는 말 아래에 조건 줄과 단추를 두지 않는다
             text = PhotoWords.UNCLEAR;
             search = null;
             choices = null;
         }
-        else if (rules.photoSent()) text = products.isEmpty() ? PhotoWords.NONE : PhotoWords.SIMILAR;   // 사진에 대한 말은 언제나 서버의 문장이다. 모델의 말은 상품마다의 까닭만 남는다
-        else if (rules.photo() && PhotoWords.forbidden(text)) text = products.isEmpty() ? "Please try another photo, or crop closer to one item." : PhotoWords.SIMILAR;
+        else if (rules.photo()) {   // 사진 도우미의 글은 모두 서버의 문장이다: 같은 상품이라거나 사람을 말할 자리를 두지 않는다. 표의 값은 도구의 것이고 제목만 지운다
+            text = products.isEmpty() ? tables.isEmpty() ? PhotoWords.NONE : PhotoWords.TABLE : rules.photoSent() ? PhotoWords.SIMILAR : PhotoWords.FOUND;
+        }
         if (rules.voice() && !text.isEmpty()) text = VoiceClaims.honest(text, actions.stream().map(Action::type).toList());
         if (chosen != null) {
             products.clear();   // 코디가 곧 상품이다

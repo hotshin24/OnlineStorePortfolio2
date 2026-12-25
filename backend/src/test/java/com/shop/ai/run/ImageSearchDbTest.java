@@ -182,7 +182,7 @@ class ImageSearchDbTest {
         for (String said : List.of("This is the exact same coat.", "I found it!", "She looks great in this coat.")) {
             model.thenTools(AGENT, new ToolCall("t1", "find_products", Map.of("categories", "OUTER/COAT")));
             model.thenText(AGENT, reply(said, no, BLACK_COAT));
-            assertThat(answer(run(null, "", photo(Color.BLACK), true)).path("text").asString()).as(said).startsWith("Here are similar items");
+            assertThat(answer(run(null, "", photo(Color.BLACK), true)).toString()).as(said).contains("Here are similar items").doesNotContain(said);
         }
         model.thenTools(AGENT, new ToolCall("t1", "find_products", Map.of("categories", "OUTER/COAT")));
         model.thenText(AGENT, reply("Here are some coats.", no, "null"));   // 옷을 못 읽었는데 모델이 상품을 냈다

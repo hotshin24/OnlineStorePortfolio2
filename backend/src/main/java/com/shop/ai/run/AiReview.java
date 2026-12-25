@@ -36,16 +36,31 @@ class AiReview {
     private static final int EXPLAIN = 8;
     private static final Map<String, String> LABELS = Map.of("field", "칸", "sentence", "문장", "word", "낱말", "group", "종류", "item", "빠진 항목", "color", "컬러",
             "shownPrice", "보이는 가격 (원)", "basePrice", "비교 기준가 (원)", "lowestIn20Days", "앞 20일 최저가 (원)", "ok", "기준과 비교");
-    /**
-     * 설명은 "…확인이 필요합니다"로 끝나는 한 문장만 보인다. 판정하는 말을 하나씩 막는 것으로는 새므로(4번이 19가지 가운데 18가지를 찾음) 정해진 꼴이 아니면 모두 뺀다.
-     * 꼴이 맞아도 법이나 옳고 그름을 말하면 뺀다. 코드가 찾은 목록은 설명과 상관없이 남는다.
-     */
-    private static final java.util.regex.Pattern SHAPE = java.util.regex.Pattern.compile("[^\\n]{1,300}(?:확인이 필요합니다|확인해야 합니다|확인해 주세요)\\.?");
-    private static final java.util.regex.Pattern VERDICT = java.util.regex.Pattern.compile("(?<![가-힣])법(?:[은을에이의과상률규령]|적)|광고법|표시법|공정위|공정거래|규정|위법|불법|적법|합법|위반|위배|저촉|어긋|허위|과장|거짓|기만|속[이일]|오인|금지|처벌|벌금|과태료|제재|소송|문제|괜찮|무방|안전[한합]|적절|적합|충족|준수|해도 [되됩]|하면 안|써도|쓰면"
-            + "|(?:니다|이다|한다|된다|없다|있다|어요|아요)[.!,]?\\s|(?i:\\b(?:illegal|unlawful|legal\\w*|law|violat\\w+|complian\\w+|complies|comply|mislead\\w*|false|deceptive|prohibited|banned|acceptable)\\b)");
+    /** 모델은 찾은 줄마다 무엇을 확인할지의 종류만 고르고 문장은 서버가 쓴다: 법을 어겼다거나 괜찮다고 말할 자리를 두지 않는다 (켜기-점검 A) */
+    enum Look {
+        EVIDENCE("시험 성적서나 인증서 같은 근거 자료가 있는지"), MATERIAL("소재나 이름으로 쓴 말인지, 고시의 소재와 같은지"), NOTICE("상품 고시에 적은 내용과 같은지"), BASIS("무엇과 비교한 말인지, 비교한 자료가 있는지"),
+        PERIOD("적용되는 기간이나 조건이 함께 적혀 있는지"), PRICE("비교 기준가와 그 기간의 판매 기록"), FILL("비어 있는 내용");
+        final String what;
+        Look(String what) { this.what = what; }
+    }
 
-    /** 담당자에게 보일 설명으로 받아들일 수 있는 문장인가 */
-    static boolean onlyAsksToCheck(String s) { return SHAPE.matcher(s.strip()).matches() && !VERDICT.matcher(s).find(); }
+    private static final java.util.regex.Pattern CHOICE = java.util.regex.Pattern.compile("([A-H]):([A-Z]+)");
+
+    /** @param rows 모델에 준 줄. 답의 A는 첫 줄 */
+    static List<String> toLook(List<String> chosen, List<Map<String, Object>> rows) {
+        List<String> out = new ArrayList<>();
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        for (String c : chosen) {
+            var m = CHOICE.matcher(c.strip());
+            if (!m.matches() || m.group(1).charAt(0) - 'A' >= rows.size() || !seen.add(m.group(1).charAt(0) - 'A')) continue;
+            Look look = java.util.Arrays.stream(Look.values()).filter(l -> l.name().equals(m.group(2))).findFirst().orElse(null);
+            if (look == null) continue;
+            Map<String, Object> r = rows.get(m.group(1).charAt(0) - 'A');
+            String at = r.containsKey("word") ? r.get("field") + "의 \"" + r.get("word") + "\"" : r.containsKey("item") ? "\"" + r.get("item") + "\"" : r.get("color") + " 컬러의 할인 표시";
+            out.add("AI가 고른 확인할 점: " + at + " - " + look.what + (look == Look.PRICE || look == Look.FILL ? "을 확인해 주세요." : " 확인해 주세요."));
+        }
+        return out;
+    }
 
     private static final AiAnswerReader.Rules RULES = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true);
 
@@ -142,12 +157,19 @@ class AiReview {
         given.put("check", p.check().name());
         given.put("styleNo", styleNo);
         given.put("totalCnt", p.check().findings().size());
-        given.put("rows", toExplain);
+        List<Map<String, Object>> lettered = new ArrayList<>();
+        for (Map<String, Object> f : toExplain) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("line", String.valueOf((char) ('A' + lettered.size())));
+            m.putAll(f);
+            lettered.add(m);
+        }
+        given.put("rows", lettered);
         String prompt = AiRunStore.JSON.writeValueAsString(given);
         AiRunLoop.Agent agent = new AiRunLoop.Agent(def.code(), def.model(), def.instruction(), List.of(), def.timing(), def.options(), def.resultSchema(), def.units());
         AiRunLoop.Result r = loop.run(agent, allowance, me, prompt, canceled, store.recorder(p.runId(), def));
         AiAnswer said = r.end() != End.SUCCEEDED ? null : AiAnswerReader.read(r.answer(), prompt, Map.<String, Outcome>of(), RULES);
-        List<String> points = said == null ? List.of() : said.checkPoints().stream().filter(AiReview::onlyAsksToCheck).map(x -> "AI 설명: " + x).toList();
+        List<String> points = said == null ? List.of() : toLook(said.checkPoints(), toExplain);
         boolean good = !points.isEmpty();
         Failure failure = r.end() != End.SUCCEEDED ? r.failure() : good ? null : Failure.BAD_REPLY;
         AiAnswer a = good ? answer(p.check(), points) : p.answer();
