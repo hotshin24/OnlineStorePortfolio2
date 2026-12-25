@@ -55,7 +55,7 @@ async function asWarehouse(page: Page, path: string) {
   return list.map((a) => a.agentCd);
 }
 
-if (ON.some((x) => ["PRODUCT_DRAFT", "AD_LABEL_REVIEW", "PRICE_REVIEW", "SALES_ANALYST", "BUSINESS_SIMULATOR"].includes(x))) {
+if (ON.some((x) => ["PRODUCT_DRAFT", "AD_LABEL_REVIEW", "PRICE_REVIEW", "SALES_ANALYST", "BUSINESS_SIMULATOR", "OPERATIONS_MEETING"].includes(x))) {
   test.describe.configure({ mode: "default", timeout: 180_000 });
   test.beforeAll(async () => {
     const root = await request.newContext({ storageState: ADMIN_STATE });
@@ -267,3 +267,75 @@ if (["PRICE_REVIEW", "PRODUCT_DRAFT", "AD_LABEL_REVIEW", "SALES_ANALYST", "BUSIN
       await expect(page.getByRole("heading", { name: /^AI / })).toHaveCount(0);
     }
   });
+
+if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER"].every((x) => ON.includes(x))) {
+  // 총괄은 한 실행에서 두 번 부른다: 나누기와 모으기. 대본은 물음에 든 단계 이름으로 가른다
+  const chief = (contains: string, reply: object) => {
+    script("OPERATIONS_MEETING", [], reply);
+    const all = JSON.parse(readFileSync(SCRIPT, "utf8")) as object[];
+    writeFileSync(SCRIPT, JSON.stringify([{ ...all[0], contains }, ...all.slice(1)]));
+  };
+  const plan = (...agents: string[]) => chief("[단계: 나누기]", { parts: agents.map((agent) => ({ agent, question: "맡은 자료를 정리해 주세요." })) });
+  const member = (page: Page, name: string) => card(page, "참여한 도우미").getByRole("listitem").filter({ has: page.getByRole("heading", { name: new RegExp(`^${name}`) }) });
+  async function meet(page: Page): Promise<Locator> {
+    const posts: string[] = [];
+    page.on("request", (r) => { if (r.method() !== "GET") posts.push(`${r.method()} ${new URL(r.url()).pathname}`); });
+    await page.getByRole("list", { name: "회의 고르기" }).getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    const report = card(page, "종합 보고서");
+    await expect(report.or(page.getByRole("main").getByRole("alert")).first()).toBeVisible({ timeout: 130_000 });
+    await expect(report, await page.getByRole("main").innerText()).toContainText(FAKE);
+    await expect(report).toContainText(HUMAN);
+    expect(posts).toEqual(["POST /api/admin/ai/runs"]);
+    return report;
+  }
+  const names = (report: Locator) => report.locator("section", { hasText: "부분별 정리" }).getByRole("listitem");
+
+  test("운영 회의실: 총괄이 고른 차례로 부분이 나오고, 매출의 수가 DB와 같으며, 회의가 자료를 바꾸지 않는다", async ({ page, admin }) => {
+    await aggregate(admin);
+    const from = day(7), to = day(1);
+    plan("SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER");
+    chief("[단계: 모으기]", { order: ["DAILY_CHECK_EXPLAINER", "SALES_ANALYST"], conflicts: [] });   // 고르지 않은 운영은 뒤에 남아야 한다
+    script("SALES_ANALYST", [{ name: "product_stat", args: { from, to, limit: 5 } }], answer({ tables: [{ ref: "r2", title: "", columns: ["styleNo", "soldQty", "salesAmt"], rows: [0, 1, 2] }] }));
+    await page.goto(`${ADMIN}/ai/meeting`);
+    const before = snapshot(), report = await meet(page), parts = names(report);
+    await expect(parts).toHaveCount(3);
+    for (const [i, n] of ["매일 검증 해설", "매출 분석", "운영 도우미"].entries()) await expect(parts.nth(i)).toContainText(n);
+    await expect(parts.nth(1)).toContainText(new RegExp(`근거: 상품 통계 · ${from} ~ ${to} · .*기준`));
+    for (const n of ["매출 분석", "운영 도우미", "매일 검증 해설"]) await expect(member(page, n)).toContainText(/성공/);
+    const sales = member(page, "매출 분석");
+    await sales.getByText("답과 근거").click();
+    const { head, rows } = await read(sales.getByRole("table").first());
+    expect(rows).toHaveLength(3);
+    for (const r of rows) {
+      const no = r[head.indexOf("품번")], got = ["판매 수량", "판매 금액"].map((n) => digits(r[head.findIndex((h) => h.startsWith(n))]));
+      expect(got, no).toEqual(sql(`SELECT SUM(d.ORDER_QTY), SUM(d.ORDER_AMT) FROM PRD_SKU_SALES_DAILY_STAT d JOIN PRD_STYLE s USING (STYLE_ID) WHERE s.STYLE_NO = '${no}' AND d.SALES_DT BETWEEN '${from}' AND '${to}'`)[0].map(Number));
+    }
+    expect(snapshot()).toEqual(before);
+  });
+
+  test("운영 회의실: 한 도우미가 실패하고 총괄이 권유를 적어도, 나머지 부분은 나오고 그 권유는 어디에도 없다", async ({ page }) => {
+    plan("OPERATIONS_ASSISTANT", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER");
+    chief("[단계: 모으기]", { order: ["OPERATIONS_ASSISTANT"], conflicts: [], opinion: "가격 요청을 승인하세요" });   // 정한 칸 밖의 글: 차례째로 버린다
+    script("DAILY_CHECK_EXPLAINER", [{ name: "batch_runs" }], "정한 모양이 아닌 글");
+    await page.goto(`${ADMIN}/ai/meeting`);
+    const report = await meet(page);
+    await expect(member(page, "매일 검증 해설")).toContainText("실패");
+    await expect(report.getByRole("note")).toContainText("매일 검증 해설 (답을 만들지 못함)");
+    await expect(report.getByRole("note")).toContainText("급한 차례 정하기");
+    await expect(names(report).filter({ hasText: "운영 도우미" })).toHaveCount(1);
+    await expect(names(report).filter({ hasText: "매출 분석" })).toHaveCount(1);
+    await expect(names(report).filter({ hasText: "매일 검증 해설" })).toHaveCount(0);
+    await expect(page.getByRole("main")).not.toContainText("승인하세요");
+  });
+
+  test("운영 회의실: 물류 담당에게는 매출이 실패가 아니라 권한 없음으로 빠지고 운영만 나온다", async ({ page }) => {
+    plan("SALES_ANALYST", "OPERATIONS_ASSISTANT");
+    expect(await asWarehouse(page, "/ai/meeting")).toContain("OPERATIONS_MEETING");
+    const report = await meet(page);
+    await expect(member(page, "매출 분석")).toContainText("이 자료를 볼 권한이 없어 시작하지 않았습니다.");
+    await expect(report.getByRole("note")).toContainText("매출 분석 (권한 없음)");
+    await expect(names(report)).toHaveCount(1);
+    await expect(names(report)).toContainText("운영 도우미");
+  });
+}
