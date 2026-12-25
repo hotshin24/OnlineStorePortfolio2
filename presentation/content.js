@@ -287,7 +287,7 @@ window.DECK = {
       closing: "최종 승인은 관리자",
       demo: ["aiAdmin"], thenGo: "trace",   // 시연 창에서 관제까지 이어 보고 오므로, D를 누르면 이 화면은 관제 장으로 옮겨 가 기다린다
       // 임시 녹화(13번, 12-26). 질문이 ASK1과 다르므로 "같은 질문"이라고 말하지 않는다. marks: 녹화가 나온 뒤 1~5를 누르면 그 초로 (1차, 2차, 3차 비교, "승인해 줘", 관제). 녹화를 바꾸면 이 초도 바꾼다
-      backup: [{ file: "meeting.mp4", label: "가짜 AI를 쓴 시연 · 12-26 녹화", marks: [21.5, 75.2, 122.5, 183.5, 251] }, { file: "meeting.png", label: "저장한 화면" }],
+      backup: [{ file: "meeting.mp4", label: "가짜 AI를 쓴 시연 · 12-26 녹화", marks: [21.5, 75.1, 122.4, 183.3, 206] }, { file: "meeting.png", label: "저장한 화면" }],
       ifStuck: "20초 넘게 아무 칸도 움직이지 않거나 모두 90초를 넘으면 B를 누르고 \"다른 할인 요청을 검토한 녹화입니다. 서버는 실제이고 AI는 가짜입니다.\" (2는 2차, 3은 3차, 4는 \"승인해 줘\", 5는 관제로)",
       bridge: { "8": "(사진 장을 뺐으면) 이제 쇼핑몰에서 일하는 AI입니다. [첫 말]" },   // 앞 장이 빠지는 판에서 먼저 하는 말
       notes: [
@@ -340,7 +340,7 @@ window.DECK = {
       sumLabel: "순차 실행", sideLabel: "병렬 실행",
       cap: "$0.019", capLabel: "실행당 상한 (계산값)",
       demo: ["aiControl"],
-      backup: [{ file: "trace.mp4", label: "녹화 · [ ]" }, { file: "meeting.mp4", label: "가짜 AI를 쓴 시연 · 12-26 녹화", marks: [251] }, { file: "trace.png", label: "저장한 화면" }],
+      backup: [{ file: "trace.mp4", label: "녹화 · [ ]" }, { file: "meeting.mp4", label: "가짜 AI를 쓴 시연 · 12-26 녹화", marks: [206] }, { file: "trace.png", label: "저장한 화면" }],
       ifStuck: "\"같은 실행을 녹화한 화면입니다.\"",
       headline: "에이전트별 실행 시간과 비용",
       notes: [
