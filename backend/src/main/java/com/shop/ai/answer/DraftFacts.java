@@ -29,6 +29,9 @@ final class DraftFacts {
         this.notReady = notReady;
     }
 
+    /** 상품 하나에 대해 읽은 글을 근거로 (고객 도우미의 약속을 볼 때, HX-12) */
+    static DraftFacts about(String facts) { return new DraftFacts(facts, null); }
+
     static DraftFacts of(Collection<Outcome> outcomes) {
         StringBuilder facts = new StringBuilder();
         boolean read = false, material = false;

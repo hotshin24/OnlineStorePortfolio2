@@ -9,6 +9,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /** 사진 검색의 답에서 서버가 지키는 것: 정해진 낱말로만 생김새를 받고, 글은 모두 서버가 쓴다. 모델이 고르는 것은 상품과 생김새뿐이다 (AI-251) */
@@ -30,6 +31,23 @@ public final class PhotoWords {
     static String reason(ImageFeatures seen, String colorCd, ProductSearch.Result found) {
         if (seen == null || seen.color() == null || seen.color().equals("MULTI") || colorCd == null || found == null || !found.state().values(SearchState.Kind.COLOR).equals(List.of(seen.color()))) return "";
         return "Available in " + seen.color().toLowerCase(Locale.ROOT) + ".";
+    }
+
+    static final String DIFFERENT = "These match your filters, but they may look different from the item in your photo.";
+    /** 사진에서 읽은 종류 → 우리 분류. 하위 분류로 찾은 것도 같은 종류다 */
+    private static final Map<String, String> CATEGORY = Map.ofEntries(Map.entry("COAT", "OUTER/COAT"), Map.entry("JACKET", "OUTER/JACKET"), Map.entry("JUMPER", "OUTER/JUMPER"), Map.entry("VEST", "OUTER/VEST"), Map.entry("TSHIRT", "TOP/TSHIRT"), Map.entry("SHIRT", "TOP/SHIRT"),
+            Map.entry("KNIT", "TOP/KNIT"), Map.entry("SWEAT", "TOP/SWEAT"), Map.entry("PANTS", "BOTTOM/PANTS"), Map.entry("DENIM", "BOTTOM/DENIM"), Map.entry("SKIRT", "BOTTOM/SKIRT"), Map.entry("ONEPIECE", "DRESS/ONEPIECE"), Map.entry("JUMPSUIT", "DRESS/JUMPSUIT"),
+            Map.entry("SNEAKERS", "SHOES/SNEAKERS"), Map.entry("FORMAL", "SHOES/FORMAL"), Map.entry("BOOTS", "SHOES/BOOTS"), Map.entry("SANDALS", "SHOES/SANDALS"), Map.entry("SHOULDER", "BAG/SHOULDER"), Map.entry("TOTE", "BAG/TOTE"), Map.entry("BACKPACK", "BAG/BACKPACK"),
+            Map.entry("HAT", "ACC/HAT"), Map.entry("BELT", "ACC/BELT"), Map.entry("SCARF", "ACC/SCARF"), Map.entry("GLOVES", "ACC/GLOVES"));
+
+    /** 사진을 보낸 답의 글 (HX-14). 읽은 종류나 색과 다른 조건으로 찾았으면 비슷하다고 하지 않는다: 고객이 글로 바꿔 달라고 했을 수도, 모델이 어긋났을 수도 있어 까닭은 말하지 않는다 */
+    static String line(ImageFeatures seen, ProductSearch.Result found) {
+        if (seen == null || found == null) return SIMILAR;
+        List<String> types = found.state().values(SearchState.Kind.CATEGORY), colors = found.state().values(SearchState.Kind.COLOR);
+        String path = seen.type() == null ? null : CATEGORY.get(seen.type());
+        boolean type = path == null || types.isEmpty() || types.stream().anyMatch(t -> t.equals(path) || t.startsWith(path + "/") || path.startsWith(t + "/"));
+        boolean color = seen.color() == null || seen.color().equals("MULTI") || colors.isEmpty() || colors.contains(seen.color());
+        return type && color ? SIMILAR : DIFFERENT;
     }
 
     /** 모델이 고른 단추에서 서버가 이름을 붙인 것만 남기고 묻는 글은 서버의 문장으로 */
