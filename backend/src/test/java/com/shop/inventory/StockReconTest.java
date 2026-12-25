@@ -96,7 +96,7 @@ class StockReconTest {
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
 
-    long maxRecon, maxExc, maxPlan, maxLedger, maxSend, maxRun, maxSession, maxCode, maxLog;
+    long maxRecon, maxExc, maxPlan, maxLedger, maxSend, maxRun, maxSession, maxCode, maxLog, maxAction;
     List<Map<String, Object>> savedStocks, savedAdmins, savedJobs;
 
     @BeforeEach
@@ -107,6 +107,7 @@ class StockReconTest {
         maxExc = max("STOCK_EXCEPTION_ID", "INV_STOCK_EXCEPTION");
         maxPlan = max("INBOUND_PLAN_ID", "INV_INBOUND_PLAN");
         maxLedger = max("STOCK_LEDGER_ID", "INV_STOCK_LEDGER");
+        maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         maxRun = max("BATCH_RUN_ID", "SYS_BATCH_RUN");
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
@@ -122,6 +123,7 @@ class StockReconTest {
 
     @AfterEach
     void restore() {
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
         reconService.setCompareHook(null);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? ORDER BY NOTIFICATION_SEND_ID DESC", maxSend);
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxExc);
@@ -296,6 +298,8 @@ class StockReconTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.stockExceptionStatusCd").value("NO_ADJUSTMENT"));
         mvc.perform(ich.with(get("/api/admin/stock-reconciliation-runs?from=2026-12-05&to=2026-12-05")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
+        // 끝난 작업만 1행씩: 403·400과 같은 키의 재전송은 남지 않는다
+        assertThat(works()).containsExactly("재고 예외 조정 없음:INV_STOCK_EXCEPTION");
     }
 
     // ---------------------------------------------------------------- 도우미
@@ -377,6 +381,12 @@ class StockReconTest {
 
     private static String phone(long id) {
         return String.format("0109000%04d", id);
+    }
+
+    /** 이 시험이 남긴 작업 로그: 작업:대상 테이블 (SY-7 A, STB-85) */
+    private List<String> works() {
+        return jdbc.queryForList("SELECT CONCAT(REFERENCE_JSON ->> '$.\"작업\"', ':', TARGET_TABLE_NM) FROM SYS_ADMIN_ACTION_LOG"
+                + " WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxAction);
     }
 
     private long max(String col, String table) {

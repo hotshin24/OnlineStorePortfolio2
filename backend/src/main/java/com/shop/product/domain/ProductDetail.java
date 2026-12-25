@@ -153,6 +153,8 @@ public class ProductDetail {
         public Integer fittingModelWeightKgVal;
         public String fittingSizeCd;
         public String saleState;
+        /** 이 컬러만의 실측표: 스타일 실측에 사이즈별 예외를 합친 전체. 예외가 없으면 null이고 스타일의 sizeMeasurementJson을 쓴다 (PC-148 A, STB-74) */
+        @JsonRawValue public String sizeMeasurementJson;
         /** 보이는 모든 사이즈가 품절 */
         public boolean soldOut;
         public List<Sku> skus = new ArrayList<>();
@@ -167,7 +169,9 @@ public class ProductDetail {
         @JsonIgnore public LocalDateTime saleEndAt;
         public BigDecimal extraPriceAmt;
         public Integer perOrderLimitQty;
+        /** 이 사이즈를 골랐을 때만 보이는 안내 (PC-148 A) */
         public String sizeNoticeCn;
+        @JsonIgnore public String sizeMeasurementOverrideJson;
         /** 최종가 = 컬러 판매가 + SKU 추가 금액 (상품 결정 8 B, PC-65 A) */
         public BigDecimal salePriceAmt;
         public String saleState;

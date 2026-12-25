@@ -20,7 +20,7 @@ _P4.rename(_PD, {'DOCUMENT_VER_NO': 'DOCUMENT_VER', 'FILE_PATH_VAL': 'FILE_URL',
 for _n in ('FILE_URL', 'FILE_HASH', 'ISSUED_AT', 'ISSUE_METHOD_CD', 'ISSUED_BY_ADMIN_USER_ID', 'SIGN_METHOD_CD'): _P4.edit(_PD, _n, null='Y', dflt='', add='작성 중에는 비운다. 발급한 뒤에는 고치지 않는다 (WC-406 A).')
 _PD['cols'][0][1].append(cd('DOCUMENT_STATUS_CD', '발주서 상태 코드', 'Purchase Order Document Status Code', d="'DRAFT'", ck='CK (값 목록), CK (테이블 수준)', desc='작성 중, 발급, 대체됨. 발주를 결재하는 사람은 작성 중인 이 버전의 조건을 보고 결재하고, 확정 트랜잭션이 발급으로 바꾼다. 새 버전을 발급하면 앞 버전은 대체됨이 된다 (WC-406 A).'))
 _PD['cols'].append(('서면 조건', [c if c[0] not in ('INSPECTION_METHOD_DESC', 'PAYMENT_METHOD_DESC', 'PRICE_LINKAGE_REASON_DESC') else (c[0][:-4] + 'CN',) + c[1:] for c in _MV]))
-_PD['cols'][-1][1].append(yn('SUBCONTRACT_ACT_APPLIED_YN', '하도급법 적용 여부', 'Subcontract Act Applied Flag', "'N'", '발주 행의 사본. 조건이 필수인지를 이 행의 CHECK로 지키려고 둔다 (WC-406 A).', ck='CK (Y/N), CK (테이블 수준)'))
+_PD['cols'][-1][1].append(yn('SUBCONTRACT_ACT_APPLIED_YN', '하도급법 적용 여부', 'Subcontract Act Applied Flag', 'N', '발주 행의 사본. 조건이 필수인지를 이 행의 CHECK로 지키려고 둔다 (WC-406 A).', ck='CK (Y/N), CK (테이블 수준)'))
 _PD['cols'].append(('동시 수정', [rowver()]))
 _PD['check'] += [
  "`DOCUMENT_STATUS_CD = 'DRAFT' OR (ISSUED_AT IS NOT NULL AND FILE_URL IS NOT NULL AND FILE_HASH IS NOT NULL AND ISSUE_METHOD_CD IS NOT NULL AND ISSUED_BY_ADMIN_USER_ID IS NOT NULL AND SIGN_METHOD_CD IS NOT NULL)` (발급하면 파일과 발급 정보 필수, WC-406 A)",
