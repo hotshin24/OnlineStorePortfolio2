@@ -78,7 +78,7 @@ def main():
         print(f'   시드 행 {len(match)}개 중 테스트 행과 다른 행 {len(bad)}, 오류 {len(err)}'); fail += bool(bad or err)
         for x in (bad + err)[:20]: print('    ', x)
         q, nfk = V.orphan_sql(m); o, err = m.run(q); bad = [x for x in o.splitlines() if not x.endswith('\t0')]
-        print(f'③ 고아 행: FK {nfk}개 중 {len(bad)}개에 있음, 오류 {len(err)}'); fail += bool(bad or err)
+        print(f'③ 고아 행이 있는 FK {len(bad)}개 (본 FK {nfk}개, 조회 오류 {len(err)}): ' + ('실패' if bad or err else '통과')); fail += bool(bad or err)
         for x in bad: print('    ', x)
         tot = ok = 0
         for k, (d, cases) in neg.items():
