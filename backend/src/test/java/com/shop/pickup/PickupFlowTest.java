@@ -595,7 +595,7 @@ class PickupFlowTest {
             boolean company = aSeller && !bSeller && !aFirst;   // 둘째를 면제한 뒤 첫째가 판매자 잘못이 됐다
             assertThat(returnFeePaid(a)).as(at).isEqualTo(aSeller ? 0 : 3000);
             assertThat(returnFeePaid(b)).as(at).isEqualTo(aSeller && !bSeller && aFirst ? 3000 : 0);
-            if (company) assertThat(borne(a)).as(at).singleElement().satisfies(x -> { assertThat(x.claimNo).isEqualTo(b.claimNo()); assertThat(x.feeAmt).isEqualTo(3000); assertThat(x.reasonCd).isEqualTo("SELLER_FAULT"); });
+            if (company) assertThat(borne(a)).as(at).singleElement().satisfies(x -> { assertThat(x.claimNo).isEqualTo(b.claimNo()); assertThat(x.payerClaimNo).isEqualTo(a.claimNo()); assertThat(x.feeAmt).isEqualTo(3000); assertThat(x.reasonCd).isEqualTo("SELLER_FAULT"); });
             else assertThat(borne(a)).as(at).isEmpty();
             feesExplained(a, b);
         }

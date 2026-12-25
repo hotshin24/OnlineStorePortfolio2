@@ -52,6 +52,8 @@ public interface ReturnShippingFeeMapper {
         public long pickupId;
         /** 배송비를 내지 않고 끝난 고객 부담 반품 */
         public String claimNo;
+        /** 배송비를 낼 예정이던 반품 */
+        public String payerClaimNo;
         public long feeAmt;
         /** 낼 예정이던 반품이 내지 않은 까닭: SELLER_FAULT 판매자 잘못, COURIER_LOSS 택배사 분실, CLAIM_ENDED 철회나 거절, REFUND_TOO_SMALL 환불액이 배송비보다 적음 */
         public String reasonCd;
