@@ -208,7 +208,7 @@ class ExhibitionAudienceTest {
         assertThat(customer.ofProduct(PC, COAT, member)).extracting(Link::exhibitionNo).doesNotContain(no);
     }
 
-    private void agree(boolean yes) { consents.change(ME, List.of(new Change("PERSONALIZED_EXHIBITION", yes, null)), "PC", null); }
+    private void agree(boolean yes) { consents.change(ME, List.of(new Change("PERSONALIZED_EXHIBITION", yes, null, "2026-12-25")), "PC", null); }
 
     private void attach(long tag) {
         jdbc.update("INSERT INTO MBR_MEMBER_TAG (MEMBER_ID, TAG_ID, TAG_ASSIGNMENT_METHOD_CD, ASSIGNED_AT, ASSIGNMENT_RULE_VER, ASSIGNMENT_BASIS_JSON, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, 'RULE', NOW(6), 1, '{\"orderCnt\":1}', 'BATCH', 'MBR_TAG_APPLY')",

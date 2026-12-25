@@ -70,6 +70,8 @@ class MemberTagTest {
     void consentIsSeparate() {
         assertThat(consents.list(1).stream().filter(v -> v.item().equals(ITEM)).findFirst().orElseThrow().agreed()).isFalse();
         List<Map<String, Object>> others = others();
+        for (String seen : new String[]{null, "2026-12-01"})
+            code(() -> consents.change(1, List.of(new Change(ITEM, true, null, seen)), "PC", null), "CONSENT_TERMS_CHANGED");
         agree(true);
         Map<String, Object> row = jdbc.queryForMap("SELECT AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT FROM MBR_CONSENT WHERE MEMBER_ID = 1 AND CONSENT_ITEM_CD = ? AND CURRENT_YN = 'Y'", ITEM);
         assertThat(row).containsEntry("AGREED_YN", "Y").containsEntry("TERMS_VER", "2026-12-25");
@@ -312,7 +314,7 @@ class MemberTagTest {
         assertThatThrownBy(c).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code().name()).isEqualTo(code));
     }
 
-    private void agree(boolean yes) { consents.change(1, List.of(new Change(ITEM, yes, null)), "PC", null); }
+    private void agree(boolean yes) { consents.change(1, List.of(new Change(ITEM, yes, null, "2026-12-25")), "PC", null); }
 
     private boolean agreed(String item) { return consents.list(1).stream().anyMatch(v -> v.item().equals(item) && v.agreed()); }
 
