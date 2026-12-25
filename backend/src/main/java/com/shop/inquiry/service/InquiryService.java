@@ -1,0 +1,306 @@
+package com.shop.inquiry.service;
+
+import com.shop.common.history.StatusHistory;
+import com.shop.common.time.BusinessCalendar;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.common.web.SalesChannel;
+import com.shop.inquiry.InquiryPolicy;
+import com.shop.inquiry.domain.InquiryRows.*;
+import com.shop.inquiry.mapper.InquiryMapper;
+import com.shop.member.service.MemberLockSupport;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+
+/**
+ * 회원의 1:1 문의: 접수, 이어 묻기, 철회 (고객센터 확정표 4장).
+ * 잠금 순서는 주문(공유) → 회원(공유) → 문의다. 답변과 탈퇴 확정도 회원을 문의보다 먼저 잡는다.
+ */
+@Service
+public class InquiryService {
+
+    static final String TABLE = "CLM_INQUIRY";
+    static final int TITLE_MAX = 67, BODY_MAX = 5000;   // 본문 길이는 구현 상수
+    private static final String SHORTAGE_TYPE = "DELIVERY_SHORTAGE_DAMAGE", AFTER_SERVICE = "AFTER_SERVICE";
+    private static final Set<String> REPORT_KINDS = Set.of("SHORTAGE", "DAMAGE");
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    /** 미수령·훼손 신고 한 줄 */
+    public record Report(String orderItemNo, String kind, Integer qty) {}
+    public record Input(String type, String title, String body, String orderNo, String orderItemNo, String claimNo, String styleNo, List<Report> deliveryReport, String parentInquiryNo) {}
+
+    private final InquiryMapper mapper;
+    private final InquiryPolicy policy;
+    private final InquiryFiles files;
+    private final MemberLockSupport memberLocks;
+    private final StatusHistory history;
+    private final BusinessCalendar calendar;
+    private final TransactionTemplate tx;
+    private final Clock clock;
+
+    public InquiryService(InquiryMapper mapper, InquiryPolicy policy, InquiryFiles files, MemberLockSupport memberLocks, StatusHistory history, BusinessCalendar calendar,
+                          PlatformTransactionManager tm, Clock clock) {
+        this.mapper = mapper;
+        this.policy = policy;
+        this.files = files;
+        this.memberLocks = memberLocks;
+        this.history = history;
+        this.calendar = calendar;
+        this.tx = new TransactionTemplate(tm);
+        this.clock = clock;
+    }
+
+    // ---------------------------------------------------------------- 접수
+
+    public String open(long memberId, Input in, List<MultipartFile> photos, SalesChannel channel) {
+        InquiryPolicy.Type type = policy.type(in.type());
+        if (type == null || !type.open()) throw invalid("문의 유형을 골라 주세요.");
+        String title = text(in.title(), TITLE_MAX, "제목"), body = text(in.body(), BODY_MAX, "내용");
+        if (AFTER_SERVICE.equals(type.code()) && in.orderItemNo() == null && in.styleNo() == null) throw invalid("A/S는 상품을 골라 주세요.");
+        requireWritable(memberId);
+        return withFiles(photos, saved -> {
+            LocalDateTime now = now();
+            Inquiry q = new Inquiry();
+            q.inquiryKindCd = AFTER_SERVICE.equals(type.code()) ? AFTER_SERVICE : "GENERAL";
+            q.inquiryTypeCd = type.code();
+            target(q, memberId, in, type.code());
+            memberLocks.lockShared(memberId);
+            requireWritable(memberId);
+            if (in.parentInquiryNo() != null) q.parentInquiryId = own(memberId, in.parentInquiryNo()).inquiryId;
+            q.memberId = memberId;
+            q.requestChannelCd = "CUSTOMER_SCREEN";
+            q.salesChannelCd = channel.name();
+            q.receivedAt = now;
+            q.inquiryTitleNm = title;
+            q.inquiryStatusCd = "RECEIVED";
+            q.statusChangedAt = now;
+            q.dueAt = due(type, now);
+            q.lastMessageAt = now;
+            q.lastMessageWriterTypeCd = "CUSTOMER";
+            insert(q, now);
+            history.record(TABLE, q.inquiryId, "INQUIRY_STATUS_CD", null, "RECEIVED", null, now);
+            message(q.inquiryId, body, saved, now);
+            return q.inquiryNo;
+        });
+    }
+
+    /** 고른 주문, 주문 상품, 클레임이 그 회원의 것인지. 남의 것이면 없는 것과 같이 답한다 */
+    private void target(Inquiry q, long memberId, Input in, String type) {
+        if (in.orderNo() == null) {
+            if (in.orderItemNo() != null || in.claimNo() != null || (in.deliveryReport() != null && !in.deliveryReport().isEmpty())) throw invalid("주문을 먼저 골라 주세요.");
+            if (SHORTAGE_TYPE.equals(type)) throw invalid("받지 못했거나 훼손된 주문을 골라 주세요.");
+            if (in.styleNo() != null && (q.styleId = mapper.findStyle(in.styleNo())) == null) throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "상품이 없습니다.");
+            return;
+        }
+        q.orderId = mapper.lockOrderShared(memberId, in.orderNo());
+        if (q.orderId == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다.");
+        if (in.orderItemNo() != null) {
+            OrderTarget t = item(q.orderId, in.orderItemNo());
+            q.orderItemId = t.orderItemId;
+            q.styleId = t.styleId;
+        }
+        if (in.claimNo() != null && (q.claimId = mapper.findClaim(q.orderId, in.claimNo())) == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "그 주문의 반품 신청이 아닙니다.");
+        if (!SHORTAGE_TYPE.equals(type)) return;
+        if (in.deliveryReport() == null || in.deliveryReport().isEmpty() || in.deliveryReport().size() > 50) throw invalid("받지 못했거나 훼손된 상품과 수량을 적어 주세요.");
+        List<Map<String, Object>> lines = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Report r : in.deliveryReport()) {
+            if (r.kind() == null || !REPORT_KINDS.contains(r.kind()) || r.qty() == null || r.orderItemNo() == null || !seen.add(r.orderItemNo() + ":" + r.kind())) throw invalid("신고 내용을 확인해 주세요.");
+            OrderTarget t = item(q.orderId, r.orderItemNo());
+            if (r.qty() < 1 || r.qty() > t.orderQty) throw invalid("신고 수량이 주문 수량과 맞지 않습니다.");
+            lines.add(Map.of("orderItemId", t.orderItemId, "kind", r.kind(), "qty", r.qty()));
+        }
+        q.deliveryReportJson = JSON.writeValueAsString(lines);
+    }
+
+    private OrderTarget item(long orderId, String orderItemNo) {
+        OrderTarget t = mapper.findOrderItem(orderId, orderItemNo);
+        if (t == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다.");
+        return t;
+    }
+
+    /** 무작위 번호가 겹치면 다시 뽑는다 */
+    private void insert(Inquiry q, LocalDateTime now) {
+        for (int i = 0; ; i++) {
+            q.inquiryNo = "Q" + now.format(DateTimeFormatter.BASIC_ISO_DATE).substring(0, 8) + "-" + String.format("%06d", RANDOM.nextInt(1_000_000));
+            try {
+                mapper.insert(q);
+                return;
+            } catch (DuplicateKeyException e) {
+                if (i == 9) throw e;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 이어 묻기, 철회
+
+    /** 답변 뒤 이어 묻기 기간 안이면 같은 문의에 쓰고 처리 중으로 돌아간다. 끝난 문의에는 새 문의를 쓰게 한다 (CL-57 A) */
+    public void reply(long memberId, String inquiryNo, String rawBody, List<MultipartFile> photos) {
+        String body = text(rawBody, BODY_MAX, "내용");
+        requireOpen(own(memberId, inquiryNo));
+        requireWritable(memberId);
+        withFiles(photos, saved -> {
+            LocalDateTime now = now();
+            Inquiry q = lock(memberId, inquiryNo);
+            requireWritable(memberId);
+            requireOpen(q);
+            boolean answered = "ANSWERED".equals(q.inquiryStatusCd) || "WAITING_CUSTOMER".equals(q.inquiryStatusCd);
+            message(q.inquiryId, body, saved, now);
+            q.lastMessageAt = now;
+            q.lastMessageWriterTypeCd = "CUSTOMER";
+            if (answered) {
+                q.dueAt = due(policy.type(q.inquiryTypeCd), now);
+                change(q, "IN_PROGRESS", null, now);
+            } else save(q);   // 이미 상담원 차례면 처음 정한 목표를 늦추지 않는다
+            return null;
+        });
+    }
+
+    /** 첫 답변을 받기 전에만 거둘 수 있다 */
+    public void withdraw(long memberId, String inquiryNo) {
+        tx.executeWithoutResult(s -> {
+            LocalDateTime now = now();
+            Inquiry q = lock(memberId, inquiryNo);
+            if ("WITHDRAWN".equals(q.inquiryStatusCd)) return;
+            if (q.ended() || q.firstRespondedAt != null) throw new BusinessException(ErrorCode.INQUIRY_STATE_CONFLICT, "답변을 받은 문의는 철회할 수 없습니다.");
+            end(q, "WITHDRAWN", null, null, now);
+        });
+    }
+
+    // ---------------------------------------------------------------- 함께 쓰는 것 (답변과 배치도 씀)
+
+    /** 회원을 공유로 잡은 뒤 문의를 잠근다 */
+    private Inquiry lock(long memberId, String inquiryNo) {
+        long id = own(memberId, inquiryNo).inquiryId;
+        memberLocks.lockShared(memberId);
+        Inquiry q = mapper.lock(id);
+        if (q == null || q.memberId == null || q.memberId != memberId) throw notFound();
+        return q;
+    }
+
+    Inquiry own(long memberId, String inquiryNo) {
+        Inquiry q = inquiryNo == null ? null : mapper.findOwn(memberId, inquiryNo);
+        if (q == null) throw notFound();
+        return q;
+    }
+
+    private void requireOpen(Inquiry q) {
+        if (q.ended()) throw new BusinessException(ErrorCode.INQUIRY_CLOSED, "끝난 문의입니다. 새 문의로 이어서 물어봐 주세요.", Map.of("inquiryNo", q.inquiryNo));
+        if ("ANSWERED".equals(q.inquiryStatusCd) && !now().isBefore(q.answeredAt.plusDays(policy.reopenDays())))
+            throw new BusinessException(ErrorCode.INQUIRY_CLOSED, "이어서 물을 수 있는 기간이 지났습니다. 새 문의로 물어봐 주세요.", Map.of("inquiryNo", q.inquiryNo));
+    }
+
+    void requireWritable(long memberId) {
+        if (!"ACTIVE".equals(mapper.findMemberStatus(memberId))) throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "문의할 수 없는 회원 상태입니다.");
+        if (mapper.countActiveSanction(memberId, now()) > 0) throw new BusinessException(ErrorCode.INQUIRY_RESTRICTED, "문의 쓰기가 제한된 계정입니다. 고객센터로 전화나 이메일을 주세요.");
+    }
+
+    private void message(long inquiryId, String body, List<Attachment> saved, LocalDateTime now) {
+        Message m = new Message();
+        m.inquiryId = inquiryId;
+        m.writerTypeCd = "CUSTOMER";
+        m.customerVisibleYn = "Y";
+        m.messageBodyCn = body;
+        m.sentAt = now;
+        mapper.insertMessage(m);
+        for (Attachment a : saved) {
+            a.inquiryMessageId = m.inquiryMessageId;
+            mapper.insertAttachment(a);
+        }
+    }
+
+    /** 고객과 상담원에게 같은 문구로 보이는 안내. json에 개인정보를 넣지 않는다 */
+    void systemMessage(long inquiryId, String event, Map<String, ?> json, LocalDateTime now) {
+        Message m = new Message();
+        m.inquiryId = inquiryId;
+        m.writerTypeCd = "SYSTEM";
+        m.customerVisibleYn = "Y";
+        m.systemEventCd = event;
+        m.systemEventJson = json == null ? null : JSON.writeValueAsString(json);
+        m.sentAt = now;
+        mapper.insertMessage(m);
+    }
+
+    void change(Inquiry q, String status, String reason, LocalDateTime now) {
+        String before = q.inquiryStatusCd;
+        q.inquiryStatusCd = status;
+        q.statusChangedAt = now;
+        if (!"RECEIVED".equals(status) && !"IN_PROGRESS".equals(status)) q.dueAt = null;
+        save(q);
+        history.record(TABLE, q.inquiryId, "INQUIRY_STATUS_CD", before, status, reason, now);
+    }
+
+    /** 끝낸다. 끝난 날부터 3년 보관한다 (CL-80 A) */
+    void end(Inquiry q, String status, String closeReason, String note, LocalDateTime now) {
+        q.closeReasonCd = closeReason;
+        q.closedAt = now;
+        retain(q, now.toLocalDate());
+        change(q, status, note, now);
+    }
+
+    /** 탈퇴 확정이 닫은 것의 이력. 행은 보관 UPDATE가 함께 고친다 */
+    void recordClosed(Inquiry q, String before) {
+        history.record(TABLE, q.inquiryId, "INQUIRY_STATUS_CD", before, q.inquiryStatusCd, null, q.closedAt);
+    }
+
+    void retain(Inquiry q, LocalDate base) {
+        q.piiRetentionReasonCd = "INQUIRY_RECORD";
+        q.piiRetentionBaseDt = base;
+        q.piiRetentionEndDt = base.plusMonths(policy.retentionMonths());
+    }
+
+    void save(Inquiry q) {
+        if (mapper.save(q) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "문의가 다른 처리에서 바뀌었습니다. 다시 불러와 주세요.");
+        q.rowVer++;
+        q.expectStatusCd = q.inquiryStatusCd;
+    }
+
+    /** 답변 목표: 받은 시각에 유형의 영업일을 더한다. 관리자가 유형을 끄더라도 이미 받은 문의의 목표는 정한다 */
+    LocalDateTime due(InquiryPolicy.Type type, LocalDateTime from) {
+        int days = type == null ? 1 : type.targetBusinessDays();
+        return calendar.plus(from.toLocalDate(), days, BusinessCalendar.Kind.BUSINESS).atTime(from.toLocalTime());
+    }
+
+    /** 사진 검사와 저장은 트랜잭션 밖에서 하고, 저장이 되돌려지면 파일을 지운다 */
+    private <T> T withFiles(List<MultipartFile> photos, java.util.function.Function<List<Attachment>, T> work) {
+        List<Attachment> saved = files.save(photos == null ? List.of() : photos);
+        try {
+            return tx.execute(s -> work.apply(saved));
+        } catch (RuntimeException e) {
+            files.discard(saved);
+            throw e;
+        }
+    }
+
+    static String text(String raw, int max, String name) {
+        String t = raw == null ? "" : raw.strip();
+        if (t.isEmpty()) throw invalid(name + "을 적어 주세요.");
+        if (t.codePointCount(0, t.length()) > max) throw invalid(name + "은 " + max + "자까지입니다.");
+        return t;
+    }
+
+    LocalDateTime now() {
+        return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+    }
+
+    static BusinessException notFound() {
+        return new BusinessException(ErrorCode.INQUIRY_NOT_FOUND, "문의가 없습니다.");
+    }
+
+    static BusinessException invalid(String message) {
+        return new BusinessException(ErrorCode.INQUIRY_INPUT_INVALID, message);
+    }
+}
