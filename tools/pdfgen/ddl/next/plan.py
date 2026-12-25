@@ -90,7 +90,7 @@ UNITS = [
     # 부자재 마스터와 운영자재. 원본은 10번의 sou/phase4d.py, wms/phase4c.py, inv/phase4.py. 창고 이동(IC-603)은 답 대기라 없음. 자재 명세·단가·원장·현재고·로트 판정은 3차 원단 표 뒤
     {'file': 'V139__scm_supply.sql', 'merged': True, 'basis': 'WC-415 A, WC-416 A, WC-427 A, IC-601 A, IC-602 A (2026-12-25 09:47 승인)',
      'tables': [('sou', 'SCM_MATERIAL'), ('wms', 'SCM_SUPPLY_ITEM'), ('inv', 'INV_SUPPLY_STOCK'), ('inv', 'INV_SUPPLY_LEDGER'), ('inv', 'INV_SUPPLY_MONTHLY_SNAPSHOT')]},
-    {'file': 'V140__code_scm_supply.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V140__code_scm_supply.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 27번: 하도급 감액 서면을 승인할 때 적는 칸 3개. 앞 파일과 따로 넣고 뺄 수 있게 나눔
     {'file': 'V150__scm_vendor_return_deduction_notice.sql', 'merged': True, 'basis': 'WC-262 A (하도급 감액은 서면을 미리 줌)',
      'changes': [('SCM_VENDOR_RETURN', '*')]},
