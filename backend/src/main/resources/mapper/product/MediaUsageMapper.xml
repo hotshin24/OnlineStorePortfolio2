@@ -4,7 +4,7 @@
 <mapper namespace="com.shop.product.mapper.MediaUsageMapper">
 
     <!-- 쓸 수 있는 마지막 때: 이 매체의 계약과 상품 사진 자체의 기한 가운데 먼저 끝나는 것. 없으면 9999년 -->
-    <sql id="until">LEAST(COALESCE(u.RIGHTS_END_AT, '9999-12-31'), COALESCE(m.USAGE_VALID_TO_AT, '9999-12-31'))</sql>
+    <sql id="until">LEAST(COALESCE(u.RIGHTS_END_AT, TIMESTAMP '9999-12-31 00:00:00'), COALESCE(m.USAGE_VALID_TO_AT, TIMESTAMP '9999-12-31 00:00:00'))</sql>
     <sql id="from">
           FROM PRD_STYLE_MEDIA_USAGE u
           LEFT JOIN PRD_STYLE_MEDIA m ON m.STYLE_MEDIA_ID = u.STYLE_MEDIA_ID
