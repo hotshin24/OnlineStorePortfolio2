@@ -1,3 +1,4 @@
+import { NOTICES_ENABLED } from "./display";
 import { INQUIRY_ENABLED } from "./inquiry";
 
 // 고객 10 정적 쪽 내용 한 곳 (고객센터 CL-103~CL-106, 회원 C-299~C-300, 구현 결정은 결정 기록 고객 10).
@@ -29,6 +30,7 @@ export const infoMenu = [
   ...(INQUIRY_ENABLED ? [{ href: "/faq", label: "FAQ" }] : []),
   { href: "/shipping-returns", label: "Shipping & Returns" },
   { href: "/track-order", label: "Track Your Order" },
+  ...(NOTICES_ENABLED ? [{ href: "/notices", label: "Notices" }] : []),
   { href: "/customer-service", label: "Contact Us" },
   { href: "/terms", label: "Terms & Conditions" },
   { href: "/privacy", label: "Privacy & Cookies Policy" },

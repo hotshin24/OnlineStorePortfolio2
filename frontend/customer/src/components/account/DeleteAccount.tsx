@@ -7,6 +7,7 @@ import { loginMethods, PROVIDER_NAME, runSocial, socialErrorText, type LoginMeth
 import { requestWithdrawal, WITHDRAWAL_REASONS, type WithdrawalView } from "@/lib/account";
 import type { ApiError } from "@/lib/auth";
 import { INQUIRY_ENABLED } from "@/config/inquiry";
+import { ALERTS_ENABLED, WISHLIST_ENABLED } from "@/config/wishlist";
 import { getInquirySummary } from "@/lib/inquiries";
 import { ymd } from "@/lib/orderStatus";
 import { Field } from "@/components/ui/Field";
@@ -125,6 +126,7 @@ export function DeleteAccount() {
         <li>Your account is deleted after a grace period. Until then you can cancel the deletion from My Profile.</li>
         <li>If you have orders or refunds still in progress, the deletion waits until they are finished.</li>
         <li>Order and payment records are kept for the period required by law, then destroyed.</li>
+        {(WISHLIST_ENABLED || ALERTS_ENABLED) && <li>Your {[WISHLIST_ENABLED && "wishlist", ALERTS_ENABLED && "product alerts"].filter(Boolean).join(" and ")} will be deleted.</li>}
         {waiting > 0 && (
           <li>
             You have {waiting} {waiting === 1 ? "question" : "questions"} waiting for a reply. You won&apos;t be able to read our replies online after you ask to delete your account.

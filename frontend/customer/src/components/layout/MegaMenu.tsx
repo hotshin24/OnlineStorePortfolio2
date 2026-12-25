@@ -10,7 +10,7 @@ import styles from "./MegaMenu.module.css";
 
 // 시안 헤더의 부서별 메가 메뉴 (IM-336 A). 메뉴 축은 관리 분류 대분류 (IM-347 A).
 // 시안의 체크박스 토글 대신 button + aria-expanded라 키보드로 열고 Esc로 닫는다.
-export function MegaMenu({ tree }: { tree: CategoryNode[] }) {
+export function MegaMenu({ tree, exhibitions = false }: { tree: CategoryNode[]; exhibitions?: boolean }) {
   const { menuOpen, setMenuOpen } = useShell();
   const [open, setOpen] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -123,6 +123,14 @@ export function MegaMenu({ tree }: { tree: CategoryNode[] }) {
             </li>
           );
         })}
+        {/* 진행 중인 기획전이 있을 때만 (3차, IM-1564 A) */}
+        {exhibitions && (
+          <li className={styles.navItem} onMouseEnter={() => setOpen(null)}>
+            <Link className={`${styles.trigger} ${styles.plain}`} href="/exhibition" onClick={close}>
+              Exhibitions
+            </Link>
+          </li>
+        )}
       </ul>
     </nav>
   );

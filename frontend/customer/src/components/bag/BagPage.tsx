@@ -2,12 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { components } from "@/api/schema";
 import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import { productHref } from "@/lib/product";
 import { mediaSrc } from "@/config/site";
+import { ALERTS_ENABLED } from "@/config/wishlist";
+import { alertable } from "@/lib/productAlerts";
+import { AlertButton } from "@/components/alerts/AlertButton";
 import { BAG_MAX_QTY, removeFromBag, replaceBagSku, setBagQty, useBagLines } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
@@ -25,6 +28,7 @@ export function BagPage() {
   const [skus, setSkus] = useState<Record<number, BagSku>>({});
   const [loaded, setLoaded] = useState(false);
   const [policy, setPolicy] = useState<DeliveryPolicy | null>(null);
+  const [notes, setNotes] = useState<Record<number, ReactNode>>({}); // 줄마다 알림 신청의 결과
   const idKey = lines.map((l) => l.skuId).join(",");
 
   // 담긴 SKU가 바뀔 때마다 지금 가격·품절·사이즈를 다시 읽는다 (OC-369 A, IM-450 A)
@@ -153,6 +157,12 @@ export function BagPage() {
                         <strong className={styles.price}>{k?.salePriceAmt != null ? formatPrice(k.salePriceAmt * l.qty) : ""}</strong>
                       )}
                     </div>
+                    {ALERTS_ENABLED && off && k && alertable(k) && (
+                      <div className={styles.alert}>
+                        <AlertButton link target={{ type: "RESTOCK", skuId: l.skuId }} name={`${k.styleNm}, ${k.colorDisplayNm}, ${k.sizeCd}`} source="CART" onMessage={(m) => setNotes((n) => ({ ...n, [l.skuId]: m }))} />
+                        <span role="status">{notes[l.skuId]}</span>
+                      </div>
+                    )}
                   </div>
                 </li>
               );

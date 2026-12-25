@@ -14,6 +14,7 @@ import form from "@/components/ui/Form.module.css";
 import { COUPONS_ENABLED } from "@/config/coupons";
 import { INQUIRY_ENABLED } from "@/config/inquiry";
 import { REVIEWS_ENABLED } from "@/config/reviews";
+import { ALERTS_ENABLED, WISHLIST_ENABLED } from "@/config/wishlist";
 import styles from "./Account.module.css";
 
 // 고객 08 내 계정 공통 틀 (시안 .accountContainer, 구현 IM-510 A): 로그인이 필요하고(로그아웃 상태면 로그인 팝업 뒤 이 쪽으로, IM-467 A),
@@ -35,6 +36,8 @@ function trail(path: string): Crumb[] {
   if (path.startsWith("/account/reviews/")) return [...base, { label: "My Reviews", href: "/account/reviews" }, { label: path.endsWith("/edit") ? "Edit Review" : "Write a Review" }];
   if (path.startsWith("/account/reviews")) return [...base, { label: "My Reviews" }];
   if (path.startsWith("/account/coupons")) return [...base, { label: "My Coupons" }];
+  if (path.startsWith("/account/wishlist")) return [...base, { label: "Wishlist" }];
+  if (path.startsWith("/account/alerts")) return [...base, { label: "Product Alerts" }];
   // 문의 (3차, IM-1360 A)
   if (path.startsWith("/account/inquiries/")) return [...base, { label: "My Inquiries", href: "/account/inquiries" }, { label: path.endsWith("/new") ? "Ask a Question" : decodeURIComponent(path.split("/")[3]) }];
   if (path.startsWith("/account/inquiries")) return [...base, { label: "My Inquiries" }];
@@ -45,8 +48,10 @@ function trail(path: string): Crumb[] {
 }
 
 const MENU = [
-  { href: "/account", label: "My Profile", match: (p: string) => !p.startsWith("/account/orders") && !p.startsWith("/account/reviews") && !p.startsWith("/account/coupons") && !p.startsWith("/account/inquiries") && !p.startsWith("/account/addresses") },
+  { href: "/account", label: "My Profile", match: (p: string) => !/^\/account\/(orders|wishlist|alerts|reviews|coupons|inquiries|addresses)/.test(p) },
   { href: "/account/orders", label: "Order and Returns", match: (p: string) => p.startsWith("/account/orders") },
+  ...(WISHLIST_ENABLED ? [{ href: "/account/wishlist", label: "Wishlist", match: (p: string) => p.startsWith("/account/wishlist") }] : []),
+  ...(ALERTS_ENABLED ? [{ href: "/account/alerts", label: "Product Alerts", match: (p: string) => p.startsWith("/account/alerts") }] : []),
   ...(REVIEWS_ENABLED ? [{ href: "/account/reviews", label: "My Reviews", match: (p: string) => p.startsWith("/account/reviews") }] : []),
   ...(COUPONS_ENABLED ? [{ href: "/account/coupons", label: "My Coupons", match: (p: string) => p.startsWith("/account/coupons") }] : []),
   ...(INQUIRY_ENABLED ? [{ href: "/account/inquiries", label: "My Inquiries", match: (p: string) => p.startsWith("/account/inquiries") }] : []),

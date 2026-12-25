@@ -1,3 +1,4 @@
+import { NOTICES_ENABLED } from "./display";
 // 고객 앱 설정 한 곳 (구현 IM-345 B 영문, IM-349 A 푸터 사업자 정보). 사업자 정보는 포트폴리오용 데모 값이다.
 export const site = {
   name: "MONOWAVE",
@@ -19,6 +20,7 @@ export const site = {
   customerService: [
     { label: "Track Your Order", href: "/track-order" },
     { label: "Shipping & Returns", href: "/shipping-returns" },
+    ...(NOTICES_ENABLED ? [{ label: "Notices", href: "/notices" }] : []),
     { label: "Contact", href: "/customer-service" },
   ],
   // Follow us on (시안 푸터 넷째 열): 만든 사람 링크

@@ -148,7 +148,7 @@ function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCard
           {a.products.map((p, i) => (
             <li key={p.styleNo}>
               {numbered && <span className={styles.badge}>No. {i + 1}</span>}
-              <ProductCard product={p} sizeOpen="float" />
+              <ProductCard product={p} sizeOpen="float" from={{ source: "RECOMMENDATION" }} />
             </li>
           ))}
         </ul>

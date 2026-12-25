@@ -1,0 +1,35 @@
+import "server-only";
+import { cacheLife } from "next/cache";
+import { EXHIBITIONS_ENABLED } from "@/config/display";
+import { BackendError } from "./catalog";
+import type { SalesChannel } from "./channel";
+import type { DisplayPage, Exhibition, ExhibitionDetail, FeaturedPage, Notice, NoticeDetail } from "./displayTypes";
+
+// 기획전과 공지를 서버가 읽는다. 게시 승인과 기간은 백엔드가 판단하고, 보이지 않는 것은 까닭 없이 404다.
+// 긴급 숨김이 바로 보여야 해서 저장해 두는 시간은 상품과 같은 초 단위다.
+async function read<T>(path: string, channel: SalesChannel): Promise<T | null> {
+  "use cache";
+  cacheLife("seconds");
+  const res = await fetch(`${process.env.BACKEND_URL ?? "http://localhost:8089"}/api${path}`, { headers: { "X-Sales-Channel": channel } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new BackendError(`${path} ${res.status}`);
+  return (await res.json()) as T;
+}
+const must = async <T>(path: string, channel: SalesChannel): Promise<T> => {
+  const v = await read<T>(path, channel);
+  if (v === null) throw new BackendError(`${path} 404`);
+  return v;
+};
+
+export const getExhibitions = (ch: SalesChannel) => must<DisplayPage<Exhibition>>("/exhibitions?size=12", ch);
+export const getExhibition = (ch: SalesChannel, no: string) => read<ExhibitionDetail>(`/exhibitions/${no}`, ch);
+export const getSectionProducts = (ch: SalesChannel, no: string, sectionId: number, sort: string | null, size: number) =>
+  read<FeaturedPage>(`/exhibitions/${no}/sections/${sectionId}/products?size=${size}${sort ? `&sort=${sort}` : ""}`, ch);
+export const getNotices = (ch: SalesChannel) => must<DisplayPage<Notice>>("/notices?size=20", ch);
+export const getNotice = (ch: SalesChannel, id: string) => read<NoticeDetail>(`/notices/${id}`, ch);
+
+/** 곁들이는 것(메뉴, 상세의 링크, 유출 공지 띠): 읽지 못하면 없는 것으로 보고 쪽은 그대로 */
+const quiet = async <T>(v: Promise<T | null>, none: T): Promise<T> => (await v.catch(() => null)) ?? none;
+export const hasExhibitions = async (ch: SalesChannel) => EXHIBITIONS_ENABLED && (await quiet(read<DisplayPage<Exhibition>>("/exhibitions?size=12", ch), { items: [], nextCursor: null, totalCount: 0 })).items.length > 0;
+export const getProductExhibitions = (ch: SalesChannel, styleNo: string) => quiet(read<{ exhibitionNo: string; name: string }[]>(`/products/${encodeURIComponent(styleNo)}/exhibitions`, ch), []);
+export const getImportantNotices = (ch: SalesChannel) => quiet(read<{ noticeId: number; title: string }[]>("/notices/important", ch), []);

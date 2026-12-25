@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import Link from "next/link";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
 import { WITHDRAWAL_LABEL } from "@/lib/detailLabels";
@@ -16,6 +17,10 @@ import { ProductInfo } from "./ProductInfo";
 import { parseStory, ProductStory, storyMediaIds } from "./ProductStory";
 import { AI_ENABLED } from "@/lib/ai";
 import { REVIEWS_ENABLED } from "@/config/reviews";
+import { ALERTS_ENABLED, WISHLIST_ENABLED } from "@/config/wishlist";
+import { alertable } from "@/lib/productAlerts";
+import { AlertButton } from "@/components/alerts/AlertButton";
+import { WishButton } from "@/components/wishlist/WishButton";
 import { RatingLine } from "@/components/review/ProductReviews";
 import form from "@/components/ui/Form.module.css";
 import { PartOfSets, SetIncludes } from "./SetLinks";
@@ -76,9 +81,12 @@ function galleryFor(
 export function ProductView({
   product,
   initialColorCd,
+  exhibition,
 }: {
   product: ProductDetailData;
   initialColorCd: string | null;
+  /** 상세에 보이기를 켠 기획전 중 맨 앞 하나 (3차, IM-1564 A) */
+  exhibition?: { exhibitionNo: string; name: string };
 }) {
   const { setBagOpen, openAi } = useShell();
   const colors = useMemo(() => product.colors ?? [], [product.colors]);
@@ -90,7 +98,7 @@ export function ProductView({
   );
   const [skuId, setSkuId] = useState<number | null>(null);
   const [qty, setQty] = useState(1);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<ReactNode>("");
   const sizeGroup = useId();
   const color = colors[colorIdx];
   const skus = color?.skus ?? [];
@@ -113,6 +121,13 @@ export function ProductView({
   const withdrawal =
     product.withdrawalRestrictionCd &&
     product.withdrawalRestrictionCd !== "NONE";
+
+  // 알림 (3차, IM-1562 A): 품절 사이즈도 고를 수 있고, 그때 아래 단추가 알림 신청으로 바뀐다. 판매 전 컬러는 사이즈 없이 신청한다
+  const canAlert = (k: { soldOut?: boolean; saleState?: string }) => ALERTS_ENABLED && !preorder && alertable(k);
+  const launch = ALERTS_ENABLED && color?.saleState === "COMING_SOON";
+  const restock = !!sku && canAlert(sku);
+  const label = `${product.styleNm}, ${color?.colorDisplayNm}`;
+  const closed = product.soldOut && !skus.some(canAlert);
 
   function chooseColor(i: number) {
     setColorIdx(i);
@@ -250,7 +265,8 @@ export function ProductView({
                     type="button"
                     id={i === 0 ? `${sizeGroup}-first` : undefined}
                     aria-pressed={k.skuId === skuId}
-                    disabled={!k.purchasable}
+                    disabled={!k.purchasable && !canAlert(k)}
+                    className={canAlert(k) ? styles.sizeSoldOut : undefined}
                     onClick={() => {
                       setSkuId(k.skuId ?? null);
                       setQty(1);
@@ -269,7 +285,7 @@ export function ProductView({
               <p className={styles.left}>Only {sku.remainingQty} left</p>
             )}
             {sku && !sku.purchasable && (
-              <p className={styles.left}>This size is currently unavailable</p>
+              <p className={styles.left}>{restock ? "This size is sold out" : "This size is currently unavailable"}</p>
             )}
           </div>
 
@@ -280,7 +296,7 @@ export function ProductView({
           )}
 
           {/* 수량 (⑩) · 버튼 (IM-415 A) */}
-          <div className={styles.qty} role="group" aria-label="Quantity">
+          {!launch && !restock && <div className={styles.qty} role="group" aria-label="Quantity">
             <button
               type="button"
               onClick={() => setQty(qty - 1)}
@@ -298,21 +314,29 @@ export function ProductView({
             >
               +
             </button>
-          </div>
+          </div>}
           {AI_ENABLED && (
             <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("size", product.styleNo!))}>
               Find my size
             </button>
           )}
           {/* 버튼 하나 (시안 chooseBox: 사이즈 전 btnSelectSize 회색 "Select size" → 고르면 btnAddToCart, IM-415 A [변경]) */}
-          <button
+          {launch ? (
+            <AlertButton key={`c${color.styleColorId}`} target={{ type: "LAUNCH", styleColorId: color.styleColorId! }} name={label} source="PRODUCT_DETAIL" onMessage={setMessage} />
+          ) : restock ? (
+            <AlertButton key={`s${sku.skuId}`} target={{ type: "RESTOCK", skuId: sku.skuId! }} name={`${label}, ${sku.sizeCd}`} source="PRODUCT_DETAIL" onMessage={setMessage} />
+          ) : <button
             type="button"
             className={sku?.purchasable ? styles.addButton : styles.selectButton}
             onClick={sku?.purchasable ? add : () => ready()}
-            disabled={product.soldOut || preorder}
+            disabled={closed || preorder}
           >
-            {product.soldOut ? "Sold out" : sku?.purchasable ? "Add to Bag" : "Select size"}
-          </button>
+            {closed ? "Sold out" : sku?.purchasable ? "Add to Bag" : "Select size"}
+          </button>}
+          {launch && <p className={styles.note}>Coming soon</p>}
+          {WISHLIST_ENABLED && color?.styleColorId != null && (
+            <WishButton label styleColorId={color.styleColorId} name={label} from={{ source: "PRODUCT_DETAIL", preferredSkuId: skuId }} onMessage={setMessage} />
+          )}
           <p className={styles.message} aria-live="polite">
             {message}
           </p>
@@ -336,6 +360,11 @@ export function ProductView({
                 .filter(Boolean)
                 .join(" · ")}{" "}
               for this item.
+            </p>
+          )}
+          {exhibition && (
+            <p className={styles.note}>
+              Part of <Link href={`/exhibition/${exhibition.exhibitionNo}`}>{exhibition.name}</Link>
             </p>
           )}
           <SetIncludes components={product.setComponents ?? []} setSkuId={skuId ?? skus[0]?.skuId ?? null} />

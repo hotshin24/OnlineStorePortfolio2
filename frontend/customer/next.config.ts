@@ -19,6 +19,10 @@ const nextConfig = (phase: string): NextConfig => ({
       NEXT_PUBLIC_REVIEWS: process.env.NEXT_PUBLIC_REVIEWS || "off",
       NEXT_PUBLIC_COUPONS: process.env.NEXT_PUBLIC_COUPONS || "off", // 고객 쿠폰함 (IM-1358 A)
       NEXT_PUBLIC_INQUIRY: process.env.NEXT_PUBLIC_INQUIRY || "off", // 고객센터 (IM-1360 A)
+      NEXT_PUBLIC_EXHIBITIONS: process.env.NEXT_PUBLIC_EXHIBITIONS || "off", // 기획전 (IM-1564 A)
+      NEXT_PUBLIC_NOTICES: process.env.NEXT_PUBLIC_NOTICES || "off", // 공지와 유출 공지 띠 (IM-1566 A)
+      NEXT_PUBLIC_WISHLIST: process.env.NEXT_PUBLIC_WISHLIST || "off", // 찜 (IM-1560 A)
+      NEXT_PUBLIC_PRODUCT_ALERTS: process.env.NEXT_PUBLIC_PRODUCT_ALERTS || "off", // 재입고·발매 알림 (IM-1562 A)
     },
   }),
   // 화면 테스트(frontend/e2e)는 다른 폴더에 빌드한다: 같은 앱 폴더의 개발 서버(.next)와 겹치지 않게 (구현 IM-840 A)

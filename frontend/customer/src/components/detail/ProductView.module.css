@@ -148,6 +148,12 @@
   border-color: var(--c-text);
 }
 
+/* 품절이지만 알림을 신청하려고 고를 수 있는 사이즈 */
+.sizes .sizeSoldOut {
+  color: var(--c-text-muted);
+  text-decoration: line-through;
+}
+
 .sizes button[aria-pressed="true"] {
   color: var(--c-paper);
   background: var(--c-text);

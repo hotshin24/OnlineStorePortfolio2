@@ -1,5 +1,6 @@
 // 가짜 백엔드 (DB 없이 화면만 보는 시험용). 고객 앱이 서버에서 읽는 주소만 답하고, 나머지는 시험이 브라우저 요청을 가로채 답한다.
 import { createServer } from "node:http";
+import { displayRoutes } from "./display.mjs";
 import { faqs } from "./faqs.mjs";
 
 const color = { styleColorId: 1, colorCd: "BK", colorDisplayNm: "Black", salePriceAmt: 199000, saleState: "ON_SALE", soldOut: false,
@@ -13,8 +14,14 @@ const sale = { ...detail, styleId: 2, styleNo: "MOCK002", styleNm: "Knit </scrip
   { ...color, styleColorId: 2, colorCd: "BL", colorDisplayNm: "Blue", salePriceAmt: 80000, discountRt: 20, compareBasePriceAmt: 100000, compareBaseFromAt: "2026-12-01T00:00:00", priceApplyEndAt: "2026-12-31T23:59:59", skus: [sku(21, "M", 80000, false), sku(22, "XXL", 85000, true)] },
   { ...color, styleColorId: 3, colorCd: "RD", colorDisplayNm: "Red", salePriceAmt: 100000, preorderYn: "Y", skus: [sku(23, "M", 100000, false)] }] };
 const ended = { ...detail, styleId: 3, styleNo: "MOCK003", saleState: "ENDED", colors: [{ ...color, saleState: "ENDED", skus: [sku(31, "M", 199000, false, "ENDED")] }] };
+// 판매 전 상품 (발매 알림)
+const soon = { ...detail, styleId: 4, styleNo: "MOCK004", styleNm: "Linen Shirt", saleState: "COMING_SOON", colors: [{ ...color, styleColorId: 1208, saleState: "COMING_SOON", skus: [sku(41, "M", 99000, false, "COMING_SOON")] }] };
 const cat = (pathKey, name, styleCnt, children = []) => ({ categoryId: 1, level: 1, pathKey, name, styleCnt, children });
+// 목록의 카드 (찜 상태가 상세와 이어지는지): MOCK002의 파란색
+const listed = { styleId: 2, styleNo: "MOCK002", styleNm: "Blue Knit", salePriceAmt: 80000, discountRt: 0, soldOut: false, colors: [{ styleId: 2, styleColorId: 2, colorCd: "BL", colorDisplayNm: "Blue", salePriceAmt: 80000, discountRt: 0, sizes: [sku(21, "M", 80000, false), sku(22, "XXL", 85000, true)] }] };
 const routes = [
+  ...displayRoutes,
+  [/^\/api\/products\?sort=PRICE_ASC&size=40$/, { items: [listed], nextCursor: null, totalCnt: 1 }], [/^\/api\/products\/MOCK004/, soon],
   [/^\/api\/faqs$/, faqs],
   [/^\/api\/products\/MOCK002/, sale], [/^\/api\/products\/MOCK003/, ended],
   [/^\/api\/products\?.*size=100.*cursor=next/, { items: [{ styleNo: "MOCK002" }], nextCursor: null }],
@@ -30,5 +37,5 @@ createServer((req, res) => {
     return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ items, nextCursor: "next", totalCnt: items.length + 1 }));
   }
   const hit = req.url === "/ready" ? [null, {}] : routes.find(([re]) => re.test(req.url));
-  res.writeHead(hit ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(hit ? hit[1] : { code: "NOT_MOCKED" }));
+  res.writeHead(hit ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(hit ? (req.headers["x-sales-channel"] === "MOBILE_WEB" ? (hit[2] ?? hit[1]) : hit[1]) : { code: "NOT_MOCKED" }));
 }).listen(Number(process.env.MOCK_PORT ?? 8199), "127.0.0.1");

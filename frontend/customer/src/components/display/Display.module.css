@@ -1,0 +1,148 @@
+/* 기획전과 공지의 배치 */
+.exhibitions,
+.notices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exhibitions {
+  display: grid;
+  gap: var(--sp45) var(--sp25);
+}
+
+.media {
+  display: block;
+  margin-bottom: var(--sp15);
+  background: var(--c-surface);
+}
+
+/* 등록한 이미지를 자르지 않고 다 보인다. 비율은 등록 화면이 정한다 */
+.media img,
+.hero img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.name {
+  margin: 0 0 var(--sp05);
+  font-family: var(--font-serif);
+  font-size: var(--fs21);
+  font-weight: 400;
+  line-height: 27px;
+  overflow-wrap: anywhere;
+}
+
+.name a,
+.notices h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.name a:hover,
+.notices h2 a:hover {
+  text-decoration: underline;
+}
+
+.lead,
+.sub {
+  margin: 0 0 var(--sp05);
+  font-size: var(--fs14);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.hero {
+  margin: 0;
+}
+
+.benefit {
+  max-width: 720px;
+  margin: var(--sp20) 0 var(--sp25);
+  padding: var(--sp15) var(--sp20);
+  border: 1px solid var(--c-line);
+}
+
+.benefit h2 {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs15);
+  font-weight: 700;
+}
+
+.benefit p,
+.body {
+  margin: 0;
+  font-size: var(--fs14);
+  line-height: 20px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  margin: var(--sp30) 0;
+}
+
+.sectionImage {
+  margin-bottom: var(--sp25);
+}
+
+.notices > li {
+  padding-block: var(--sp20);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.notices h2 {
+  margin: 0 0 var(--sp05);
+  font-size: var(--fs16);
+  font-weight: 500;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+/* 유출 공지 띠: 헤더 안의 맨 위. 메인에서 헤더가 사진 위에 투명하게 겹쳐도 제 바탕과 글자색을 쓴다 */
+.band {
+  padding: var(--sp10) var(--sp15);
+  font-size: var(--fs14);
+  line-height: 20px;
+  text-align: center;
+  color: var(--c-paper);
+  background: var(--c-text);
+  text-shadow: none;
+}
+
+.band p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.band .bandLink {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.band .bandLink:focus-visible {
+  outline: 2px solid var(--c-paper);
+  outline-offset: 2px;
+}
+
+/* 탭이 많으면 쪽이 아니라 탭 줄만 옆으로 민다 */
+.tabs {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.tabs a {
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .exhibitions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

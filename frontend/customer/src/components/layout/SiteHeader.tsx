@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { site } from "@/config/site";
+import { ImportantNotice } from "@/components/display/ImportantNotice";
 import { AccountLink, AskButton, BagButton, MenuToggle } from "./HeaderActions";
 import { HeaderFrame } from "./HeaderFrame";
 import { PrimaryNav } from "./PrimaryNav";
@@ -21,6 +22,9 @@ export function SiteHeader() {
 function HeaderInner() {
   return (
     <>
+      <Suspense fallback={null}>
+        <ImportantNotice />
+      </Suspense>
       <div className={`container ${styles.utilityBar}`}>
         <nav className={styles.utilityLeft} aria-label="Help">
           <Link href="/customer-service">Customer Service</Link>

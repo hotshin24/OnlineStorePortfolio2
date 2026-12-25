@@ -44,6 +44,12 @@
   text-transform: uppercase;
 }
 
+/* 찜 단추가 왼쪽 위에 있을 때 */
+.badgeRight {
+  left: auto;
+  right: var(--sp10);
+}
+
 .name {
   height: 46px;
   margin: 0 0 var(--sp10);

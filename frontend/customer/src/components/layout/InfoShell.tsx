@@ -11,18 +11,21 @@ export function InfoShell({
   active,
   title,
   effectiveDate,
+  parent,
   children,
 }: {
   active: string;
   title: string;
   effectiveDate?: string;
+  /** 경로 표시의 가운데 칸 (공지 한 건) */
+  parent?: { label: string; href: string };
   children: ReactNode;
 }) {
   return (
     <div className={`container ${styles.page}`}>
       <Breadcrumb
         className={styles.breadcrumb}
-        items={[{ label: "Home", href: "/" }, { label: "Customer Service", href: "/customer-service" }, { label: title }]}
+        items={[{ label: "Home", href: "/" }, { label: "Customer Service", href: "/customer-service" }, ...(parent ? [parent] : []), { label: title }]}
       />
       <div className={side.layout}>
         <SideMenu
