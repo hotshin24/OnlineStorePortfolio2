@@ -1711,8 +1711,36 @@ class CustomerCancelReturnTest {
     }
 
     @Test
-    @DisplayName("한 주문의 두 줄 가운데 한 줄만 반품 신청하면 다른 줄은 확정되고, 1개 반품이 끝나면 남은 것도 다음 배치에서 확정된다 (STB-59)")
-    void autoConfirmPerItem() {
+    @DisplayName("교환이 진행 중이면 자동 구매 확정하지 않는다: 예정일이 있는 상품도, 기준을 몰라 31일을 기다린 옛 상품도. 신청이 끝나면 확정한다 (OC-397 A)")
+    void autoConfirmWaitsForExchange() {
+        Paid p = deliveredTwo();
+        clock.set(NOW);
+        Paid old = deliveredTwo();
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = '2027-01-07', AUTO_PURCHASE_CONFIRM_BASIS_CD = 'MAX_PERIOD_EXCEPTION' WHERE ORDER_ITEM_ID = ?", old.orderItemId());
+        clock.set(LocalDateTime.of(2026, 12, 13, 9, 0));
+        requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND");
+        requestReturn(old, 1, "SIMPLE_CHANGE_OF_MIND");
+        // 교환 신청 화면은 2차라, 반품 신청으로 만든 행을 교환으로 바꿔 본다. 배치는 유형을 가리지 않는다
+        assertThat(jdbc.update("UPDATE CLM_CLAIM SET CLAIM_TYPE_CD = 'EXCHANGE' WHERE ORDER_ID IN (?, ?) AND CLAIM_TYPE_CD = 'RETURN'", p.orderId(), old.orderId())).isEqualTo(2);
+        clock.set(LocalDateTime.of(2027, 1, 20, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(p)).isEqualTo("DELIVERED");
+        assertThat(status(old)).isEqualTo("DELIVERED");
+        jdbc.update("UPDATE CLM_CLAIM SET CLAIM_TYPE_CD = 'RETURN' WHERE ORDER_ID IN (?, ?)", p.orderId(), old.orderId());
+        for (Paid x : List.of(p, old)) {
+            String no = jdbc.queryForObject("SELECT CLAIM_NO FROM CLM_CLAIM WHERE ORDER_ID = ?", String.class, x.orderId());
+            ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, x.orderNo(), no));
+        }
+        clock.set(LocalDateTime.of(2027, 1, 21, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(p)).isEqualTo("PURCHASE_CONFIRMED");
+        assertThat(status(old)).isEqualTo("PURCHASE_CONFIRMED");
+    }
+
+    /** 코트 M 2벌과 L 1벌을 한 주문으로 결제한 뒤. items는 SKU 순 출고 요청 상품 */
+    record TwoLines(String orderNo, long orderId, long req, List<Map<String, Object>> items) {}
+
+    private TwoLines paidTwoLines() {
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null, "101동 1001호", "DOOR", null, null, null, null);
         List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, 2), new OrderCreateRequest.Line(2L, 1));
         long amount = orders.quote(MEMBER, SalesChannel.APP, new OrderCreateService.QuoteRequest("BUY_NOW", lines)).paymentAmt();
@@ -1724,6 +1752,54 @@ class CustomerCancelReturnTest {
         long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, orderId);
         List<Map<String, Object>> ris = jdbc.queryForList("SELECT ri.SHIPMENT_REQUEST_ITEM_ID, ri.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.ORDER_QTY FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = ri.ORDER_ITEM_ID"
                 + " WHERE ri.SHIPMENT_REQUEST_ID = ? ORDER BY i.SKU_ID", req);
+        return new TwoLines(orderNo, orderId, req, ris);
+    }
+
+    @Test
+    @DisplayName("나눠 배송: 먼저 도착한 상품만 보류 날수만큼 미뤄지고, 뒤에 도착한 상품은 도착한 날부터 새로 센다. 앞의 보류 날수는 붙지 않는다 (OC-400 A)")
+    void holdOnSplitDelivery() {
+        TwoLines o = paidTwoLines();
+        long first = l(o.items().get(0).get("ORDER_ITEM_ID")), second = l(o.items().get(1).get("ORDER_ITEM_ID"));
+        assertThat(asWorker(() -> work.release(o.req())).done()).isTrue();
+        boxAndSend(o, 0);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliverLast(o, LocalDateTime.of(2026, 12, 7, 10, 0));
+        assertThat(item(first)).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        assertThat(item(second)).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPMENT_REQUESTED").containsEntry("AUTO_PURCHASE_CONFIRM_DUE_DT", null);
+        clock.set(LocalDateTime.of(2026, 12, 8, 9, 0));
+        asWorker(() -> holds.hold(o.orderNo(), "CUSTOMER_REQUEST", null, null, orderVer(o.orderId())));   // 출고 전 상품이 남아 실제 보류 화면으로 걸 수 있다
+        clock.set(LocalDateTime.of(2026, 12, 12, 9, 0));
+        asWorker(() -> holds.release(o.orderNo(), "REVIEW_CLEARED", null, null, orderVer(o.orderId()), 21));
+        assertThat(String.valueOf(item(first).get("AUTO_PURCHASE_CONFIRM_DUE_DT"))).as("12-15 + 4일").isEqualTo("2026-12-19");
+        assertThat(item(second)).containsEntry("AUTO_PURCHASE_CONFIRM_DUE_DT", null);
+        boxAndSend(o, 1);
+        clock.set(LocalDateTime.of(2026, 12, 14, 12, 0));
+        deliverLast(o, LocalDateTime.of(2026, 12, 14, 10, 0));
+        assertThat(String.valueOf(item(second).get("AUTO_PURCHASE_CONFIRM_DUE_DT"))).isEqualTo("2026-12-22");
+        assertThat(item(second)).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "POLICY_AT_DELIVERY");
+        assertThat(String.valueOf(item(first).get("AUTO_PURCHASE_CONFIRM_DUE_DT"))).isEqualTo("2026-12-19");
+    }
+
+    /** 한 줄만 담아 출발시킨다 */
+    private void boxAndSend(TwoLines o, int line) {
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(o.req())));
+        IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(l(o.items().get(line).get("SHIPMENT_REQUEST_ITEM_ID")), ((Number) o.items().get(line).get("ORDER_QTY")).intValue())), "LARGE"));
+        asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+    }
+
+    private void deliverLast(TwoLines o, LocalDateTime at) {
+        long w = jdbc.queryForObject("SELECT MAX(wi.SHIPMENT_WAYBILL_ID) FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID WHERE ri.SHIPMENT_REQUEST_ID = ?", Long.class, o.req());
+        asWorker(() -> completion.markDelivered(w, at, "문 앞 배달"));
+    }
+
+    @Test
+    @DisplayName("한 주문의 두 줄 가운데 한 줄만 반품 신청하면 다른 줄은 확정되고, 1개 반품이 끝나면 남은 것도 다음 배치에서 확정된다 (STB-59)")
+    void autoConfirmPerItem() {
+        TwoLines o = paidTwoLines();
+        String orderNo = o.orderNo();
+        long req = o.req();
+        List<Map<String, Object>> ris = o.items();
         assertThat(asWorker(() -> work.release(req)).done()).isTrue();
         ShipmentRow s = asWorker(() -> work.createShipment(List.of(req)));
         IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, ris.stream().map(r -> new PackLine(l(r.get("SHIPMENT_REQUEST_ITEM_ID")), ((Number) r.get("ORDER_QTY")).intValue())).toList(), "LARGE"));
@@ -1765,6 +1841,121 @@ class CustomerCancelReturnTest {
             BatchRunRow r = run.get(60, TimeUnit.SECONDS);
             assertThat(r.failureCnt).isZero();
             assertThat(status(p)).isEqualTo("DELIVERED");
+        } finally {
+            ex.shutdown();
+        }
+    }
+
+    /** 배송이 끝난 주문을 보류된 모습으로 만든다. 보류 화면은 출고 전 상품이 남은 주문만 받으므로 주문 칸만 채운다. 푸는 것은 실제 화면의 처리로 한다 */
+    private void heldSince(Paid p, String at) {
+        jdbc.update("UPDATE ORD_ORDER SET HELD_AT = ?, HOLD_REASON_CD = 'CUSTOMER_REQUEST', HOLD_RELEASED_AT = NULL, HOLD_RELEASE_REASON_CD = NULL, HOLD_RELEASED_BY_ADMIN_USER_ID = NULL WHERE ORDER_ID = ?", at, p.orderId());
+    }
+
+    private String dueAndBasis(Paid p) {
+        return jdbc.queryForObject("SELECT CONCAT(AUTO_PURCHASE_CONFIRM_DUE_DT, ' ', AUTO_PURCHASE_CONFIRM_BASIS_CD) FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", String.class, p.orderItemId());
+    }
+
+    @Test
+    @DisplayName("보류를 풀면 보류됐던 날수만큼 예정일이 미뤄진다: 두 번 보류하면 두 구간만 더하고, 같은 날 풀면 그대로, 보류 중에 도착했으면 도착한 날부터. 푼 다음 날 바로 확정되지 않고 반품 기한은 그대로 (OC-400 A)")
+    void holdExtendsDue() {
+        Paid p = deliveredTwo();   // 12-07 도착
+        assertThat(dueAndBasis(p)).isEqualTo("2026-12-15 POLICY_AT_DELIVERY");
+        heldSince(p, "2026-12-09 23:00:00");
+        clock.set(LocalDateTime.of(2026, 12, 9, 23, 30));
+        unhold(p, "REVIEW_CLEARED");
+        assertThat(dueAndBasis(p)).as("같은 날").isEqualTo("2026-12-15 POLICY_AT_DELIVERY");
+        heldSince(p, "2026-12-10 09:00:00");
+        clock.set(LocalDateTime.of(2026, 12, 12, 9, 0));
+        unhold(p, "REVIEW_CLEARED");
+        assertThat(dueAndBasis(p)).isEqualTo("2026-12-17 HOLD_EXTENDED");
+        code(() -> unhold(p, "REVIEW_CLEARED"), ErrorCode.ORDER_NOT_HELD);
+        assertThat(dueAndBasis(p)).as("두 번 눌러도 한 번").isEqualTo("2026-12-17 HOLD_EXTENDED");
+        heldSince(p, "2026-12-12 10:00:00");
+        clock.set(LocalDateTime.of(2026, 12, 22, 9, 0));
+        unhold(p, "REVIEW_CLEARED");
+        assertThat(dueAndBasis(p)).as("2일 + 10일").isEqualTo("2026-12-27 HOLD_EXTENDED");
+        clock.set(LocalDateTime.of(2026, 12, 23, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(p)).as("푼 다음 날 새벽").isEqualTo("DELIVERED");
+        code(() -> requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND"), ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED);   // 도착 12-07 + 7일이 지남
+        clock.set(LocalDateTime.of(2026, 12, 27, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(p)).isEqualTo("PURCHASE_CONFIRMED");
+
+        clock.set(NOW);
+        Paid q = deliveredTwo();
+        heldSince(q, "2026-12-03 09:00:00");   // 도착보다 먼저 걸린 보류
+        clock.set(LocalDateTime.of(2026, 12, 10, 9, 0));
+        unhold(q, "REVIEW_CLEARED");
+        assertThat(dueAndBasis(q)).as("12-07부터 3일").isEqualTo("2026-12-18 HOLD_EXTENDED");
+    }
+
+    @Test
+    @DisplayName("동시성: 두 관리자가 같은 보류를 동시에 풀어도 예정일은 한 번만 미뤄진다 (OC-400 A)")
+    void concurrentRelease() throws Exception {
+        Paid p = deliveredTwo();
+        heldSince(p, "2026-12-08 09:00:00");
+        clock.set(LocalDateTime.of(2026, 12, 13, 9, 0));
+        long ver = orderVer(p.orderId());
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<String>> f = java.util.stream.IntStream.range(0, 2).mapToObj(n -> ex.submit(() -> {
+                go.await();
+                try { asWorker(() -> holds.release(p.orderNo(), "REVIEW_CLEARED", null, null, ver, 21)); return "OK"; } catch (BusinessException e) { return e.code().name(); }
+            })).toList();
+            go.countDown();
+            assertThat(List.of(f.get(0).get(60, TimeUnit.SECONDS), f.get(1).get(60, TimeUnit.SECONDS))).containsExactlyInAnyOrder("OK", "ROW_VERSION_CONFLICT");
+        } finally {
+            ex.shutdown();
+        }
+        assertThat(dueAndBasis(p)).isEqualTo("2026-12-20 HOLD_EXTENDED");
+    }
+
+    @Test
+    @DisplayName("동시성: 배치가 대상을 고른 뒤 주문 보류가 저장돼도, 주문을 잠그고 다시 읽어 확정하지 않는다 (OC-399 A)")
+    void autoConfirmVersusHold() throws Exception {
+        Paid p = deliveredTwo();
+        clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+        ExecutorService ex = Executors.newFixedThreadPool(1);
+        try {
+            Future<BatchRunRow> run = new org.springframework.transaction.support.TransactionTemplate(txm).execute(t -> {
+                // 보류 화면은 출고 전 상품이 남은 주문만 받는다. 같은 주문 행을 잠그고 같은 칸을 바꾸는 것만 흉내 낸다
+                jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", p.orderId());
+                jdbc.update("UPDATE ORD_ORDER SET HELD_AT = '2026-12-15 01:59:59', HOLD_REASON_CD = 'CUSTOMER_REQUEST', HOLD_RELEASED_AT = NULL, HOLD_RELEASE_REASON_CD = NULL WHERE ORDER_ID = ?", p.orderId());
+                Future<BatchRunRow> f = ex.submit(() -> confirm.autoConfirm());
+                boolean waited = false;
+                for (int i = 0; i < 100 && !(waited = waiting() > 0); i++) sleep(150);
+                assertThat(waited).as("배치가 주문 행을 기다림").isTrue();
+                return f;
+            });
+            assertThat(run.get(60, TimeUnit.SECONDS).failureCnt).isZero();
+            assertThat(status(p)).isEqualTo("DELIVERED");
+        } finally {
+            ex.shutdown();
+        }
+    }
+
+    @Test
+    @DisplayName("동시성: 구매 확정이 먼저 저장되는 동안 들어온 반품 신청은 기다렸다가 확정된 상품의 신청으로 저장된다. 둘 다 잃지 않는다 (OC-372 A)")
+    void requestWaitsForConfirm() throws Exception {
+        Paid p = deliveredTwo();
+        clock.set(LocalDateTime.of(2026, 12, 14, 10, 0));
+        ExecutorService ex = Executors.newFixedThreadPool(1);
+        try {
+            Future<String> req = new org.springframework.transaction.support.TransactionTemplate(txm).execute(t -> {
+                jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", p.orderId());
+                jdbc.queryForList("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ? FOR UPDATE", p.orderItemId());
+                Future<String> f = ex.submit(() -> requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND"));
+                boolean waited = false;
+                for (int i = 0; i < 100 && !(waited = waiting() > 0); i++) sleep(150);
+                assertThat(waited).as("신청이 확정이 잠근 행을 기다림").isTrue();
+                ActorContext.runAs(Actor.member(MEMBER), () -> confirm.confirmByCustomer(MEMBER, p.orderNo(), p.orderItemNo()));
+                return f;
+            });
+            req.get(60, TimeUnit.SECONDS);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_CLAIM WHERE ORDER_ID = ?", Integer.class, p.orderId())).isEqualTo(1);
+            assertThat(status(p)).isEqualTo("PURCHASE_CONFIRMED");
         } finally {
             ex.shutdown();
         }
@@ -1865,7 +2056,7 @@ class CustomerCancelReturnTest {
         assertThat(jdbc.queryForMap("SELECT i.* FROM CLM_CLAIM_ITEM i JOIN CLM_CLAIM c ON c.CLAIM_ID = i.CLAIM_ID WHERE c.CLAIM_NO = ?", no))
                 .containsEntry("APPROVED_QTY", 1).containsEntry("REJECTED_QTY", 1).containsEntry("ITEM_RESULT_CD", "PARTIALLY_APPROVED");
         // 배송 완료를 늦춰 철회 기간이 남은 모양으로 만든다
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = '2026-12-20 10:00:00' WHERE ORDER_ITEM_ID = ?", p.orderItemId());
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = '2026-12-20 10:00:00', AUTO_PURCHASE_CONFIRM_DUE_DT = '2026-12-28' WHERE ORDER_ITEM_ID = ?", p.orderItemId());
         assertThat(requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND")).startsWith("C");
         jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = '2026-12-07 10:00:00' WHERE ORDER_ITEM_ID = ?", p.orderItemId());
     }

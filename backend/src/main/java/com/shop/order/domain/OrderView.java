@@ -105,6 +105,8 @@ public class OrderView {
         public String consumerWithdrawalRestrictionNoticeCn;
         /** 배송 완료 일시(청약철회 기산점)·구매 확정 일시와 방식 (IM-112 A) */
         public java.time.LocalDateTime deliveredAt;
+        /** 이날 새벽에 자동으로 구매 확정된다. 배송 완료 상태일 때만 뜻이 있고, 모르면 NULL (OC-396 A) */
+        public java.time.LocalDate autoPurchaseConfirmDueDt;
         public java.time.LocalDateTime purchaseConfirmedAt;
         public String purchaseConfirmationMethodCd;
     }
