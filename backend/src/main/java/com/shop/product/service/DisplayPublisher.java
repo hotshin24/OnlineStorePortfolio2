@@ -79,6 +79,7 @@ public class DisplayPublisher {
      */
     public Published publish(Locked l) {
         DisplaySource.Style s = l.style;
+        if (s.discontinued()) return new Published(false, List.of(), List.of(), 0);   // STB-122
         boolean styleNew = s.firstDisplayedAt == null && s.publishable(l.at);
         if (s.firstDisplayedAt == null && !styleNew) return new Published(false, List.of(), List.of(), 0);
         List<DisplaySource.Media> media = mapper.findVisibleMedia(s.styleId, l.at);
@@ -143,7 +144,7 @@ public class DisplayPublisher {
 
     /** 노출 SKU의 출고 예정 고지 시작 (SKU 예외 일정이 있고 아직 시작 전일 때, PC-305 A). 컬러가 공개된 뒤에만 부른다 */
     public boolean startSkuSchedule(Locked l, DisplaySource.Sku k) {
-        if (!"Y".equals(k.displayYn) || k.shipmentExpectedStartDt == null || k.shipmentScheduleDisplayStartAt != null) return false;
+        if (l.style.discontinued() || !"Y".equals(k.displayYn) || k.shipmentExpectedStartDt == null || k.shipmentScheduleDisplayStartAt != null) return false;
         write(l, List.of(DisplayContents.skuSchedule(k)));
         mapper.markSkuSchedule(k.skuId, l.at, new DisplayAudit());
         k.shipmentScheduleDisplayStartAt = l.at;
@@ -156,6 +157,11 @@ public class DisplayPublisher {
         Long approver = ap != null && "ADMIN".equals(String.valueOf(ap.getCreatedByTypeCd())) ? Long.valueOf(ap.getCreatedBy()) : null;
         return versioner.refreshSizeGuide(l, new DisplayVersioner.Meta("SOURCE_VALUE_CHANGED", "컬러나 사이즈를 공개해 실측표가 달라짐",
                 l.style.responsibleMdAdminUserId, approver, ap == null ? null : ap.statusHistId));
+    }
+
+    /** 단종한 상품의 진행 중 표시 기록을 끝낸다 (STB-122) */
+    int closeDiscontinued(Locked l, LocalDateTime at) {
+        return versioner.closeDiscontinued(l.style.styleId, at);
     }
 
     private int write(Locked l, List<DisplayContents.Entry> entries) {
