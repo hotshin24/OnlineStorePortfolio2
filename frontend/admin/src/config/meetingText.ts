@@ -12,6 +12,12 @@ export const AGENT_FACE: Record<string, AgentFace> = {
 };
 export const faceOf = (agentCd: string, name: string): AgentFace => AGENT_FACE[agentCd] ?? { ...AGENT_FACE.OPERATIONS_MEETING, name, target: "맡은 자료", done: "조회 완료" };
 
+/** 관제에 남은 도구 이름 → 무엇을 조회했는지 */
+const TOOL_NAME: Record<string, string> = {
+  price_requests: "가격 요청 목록", price_request: "가격 요청 상세", product_stat: "상품 판매 통계", sales_stat: "매출 통계", stock_search: "재고", stock_exceptions: "재고 예외",
+  supply_deadlines: "공급 기한", shipment_stalls: "출고 정체", batch_runs: "배치 실행 이력", batch_run: "배치 실행 상세",
+};
+
 export const TEXT = {
   title: "AI 운영 회의실",
   note: "전문 에이전트가 자료를 나누어 조회하고 하나의 보고서로 정리합니다. 조회만 하며 승인이나 재실행은 하지 않습니다.",
@@ -52,5 +58,6 @@ export const TEXT = {
   links: { stock: "재고 상세", price: "가격 요청 상세", simulate: "할인 시뮬레이션" },
   others: "다른 교차 분석",
   ops: "AI 관제에서 실행 내역 보기", opsClose: "실행 내역 접기", opsTitle: "AI 관제 · 이 실행의 내역", opsOpen: "관제센터에서 열기",
+  call: { model: (turn: number) => `AI 모델 ${turn}번째 호출`, tool: (cd: string) => `조회: ${TOOL_NAME[cd] ?? cd}` },
   wide: "넓게 보기", narrow: "메뉴 보기",
 } as const;
