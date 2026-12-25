@@ -211,7 +211,8 @@ class SupplyStockTest {
         code(() -> as(21, () -> purchases.change(id, new SupplyPurchaseService.Change(ver, 120, day.plusDays(1), null))), ErrorCode.SUPPLY_INPUT_INVALID);
         as(21, () -> purchases.change(id, new SupplyPurchaseService.Change(ver, 120, day.plusDays(1), "PRODUCTION_DELAY")));
         code(() -> as(21, () -> purchases.stop(id, ver, "옛 화면")), ErrorCode.ROW_VERSION_CONFLICT);
-        assertThat(get(id, 60, 60)).containsEntry("statusCd", "COMPLETED").containsEntry("closeReasonCd", "FULL_RECEIPT");
+        java.time.LocalDateTime earlier = java.time.LocalDateTime.now().minusDays(1).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        assertThat(as(21, () -> purchases.receive(id, new SupplyPurchaseService.Receipt(60, 60, earlier, "7001")))).as("어제 온 것을 오늘 적음").containsEntry("statusCd", "COMPLETED").containsEntry("closeReasonCd", "FULL_RECEIPT");
         assertThat(qty(s)).isEqualTo(130);
         code(() -> get(id, 120, 1), ErrorCode.SUPPLY_STATE_CONFLICT);
 

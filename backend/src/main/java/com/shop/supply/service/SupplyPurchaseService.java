@@ -104,18 +104,18 @@ public class SupplyPurchaseService {
     public Map<String, Object> receive(long planId, Receipt f) {
         admin();
         qty(f.qty());
-        LocalDateTime now = now();
-        LocalDateTime at = f.arrivedAt() == null ? now : f.arrivedAt();
         String waybill = f.incomingWaybillNo() == null || f.incomingWaybillNo().isBlank() ? null : f.incomingWaybillNo().strip();
         if (waybill != null && waybill.length() > 30) throw invalid("송장번호는 30자까지입니다.");
-        String prefix = "RC" + now.format(DateTimeFormatter.ofPattern("yyMMdd")) + "-";
+        String prefix = "RC" + now().format(DateTimeFormatter.ofPattern("yyMMdd")) + "-";
         names.lock(List.of("RECEIPT_NO:" + prefix));   // 생산 입고와 같은 번호를 쓴다
         SupplyPurchaseRow p = lock(planId);
+        LocalDateTime now = now();   // 잠근 뒤에 읽는다: 기다리는 동안 다른 입고가 먼저 들어왔을 수 있다
+        LocalDateTime at = f.arrivedAt() == null ? now : f.arrivedAt();
         SupplyStockRow s = mapper.lockStock(p.supplyStockId);
         if (mapper.usesShelf(p.supplyStockId, p.supplyStockId)) throw conflict("선반 재고를 쓰는 창고의 운영자재 입고는 아직 할 수 없습니다.");
-        if (at.isAfter(now) || at.toLocalDate().isBefore(now.toLocalDate().minusDays(31)) || p.lastReceivedAt != null && at.isBefore(p.lastReceivedAt)) throw invalid("도착 일시는 앞의 입고 뒤부터 지금까지이고 31일 안이어야 합니다.");
         if (p.receivedQty != f.seenReceivedQty())
             throw new BusinessException(ErrorCode.SUPPLY_STATE_CONFLICT, "그 사이 받은 수량이 " + p.receivedQty + "로 바뀌었습니다. 다시 보고 넣어 주세요.", Map.of("receivedQty", p.receivedQty));
+        if (at.isAfter(now) || at.toLocalDate().isBefore(now.toLocalDate().minusDays(31))) throw invalid("도착 일시는 지난 31일부터 지금까지여야 합니다.");
         if (p.receivedQty + f.qty() > p.plannedQty) throw conflict("예정 " + p.plannedQty + "개보다 많습니다. 더 왔으면 예정 수량을 먼저 늘려 주세요.");
 
         ReceiptRow r = new ReceiptRow();
@@ -138,8 +138,8 @@ public class SupplyPurchaseService {
         stocks.post(s, l, null, null);
 
         p.receivedQty += f.qty();
-        if (p.firstReceivedAt == null) p.firstReceivedAt = at;
-        p.lastReceivedAt = at;
+        if (p.firstReceivedAt == null || at.isBefore(p.firstReceivedAt)) p.firstReceivedAt = at;   // 먼저 온 것을 나중에 적을 수도 있다
+        if (p.lastReceivedAt == null || at.isAfter(p.lastReceivedAt)) p.lastReceivedAt = at;
         String before = p.inboundPlanStatusCd;
         if (p.receivedQty == p.plannedQty) close(p, "COMPLETED", "FULL_RECEIPT", now);
         else p.inboundPlanStatusCd = "PARTIALLY_RECEIVED";
