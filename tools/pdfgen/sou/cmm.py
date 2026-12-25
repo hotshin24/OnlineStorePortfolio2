@@ -5,7 +5,7 @@
 # 이름이 다른 컬럼이 같은 값 목록을 쓰면 data.py의 ALIAS로 같은 그룹 하나 (협력사 거래 통화 → 통화, 기본 생산 방식 → 생산 방식).
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, POLICY, EXTRA_GROUPS, REUSE, PII_NEW, LATE_VALS, ALIAS, P4_LATE_GROUPS, P4_LATE_VALS2, P4_LATE_GROUPS2, P4_LATE_GROUPS3, P4_LATE_VALS3, P4_LATE_VALS4, P4_LATE_GROUPS4
+from data import T, CODES, TABLE_GROUPS, PHASE, POLICY, EXTRA_GROUPS, REUSE, PII_NEW, LATE_VALS, ALIAS, P4_LATE_GROUPS, P4_LATE_VALS2, P4_LATE_GROUPS2, P4_LATE_GROUPS3, P4_LATE_VALS3, P4_LATE_VALS4, P4_LATE_GROUPS4, P4_LATE_VALS6
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 _J = [json.load(open(p, encoding='utf-8')) for p in sys.argv[3:21]]
@@ -71,7 +71,7 @@ for x in G:
     if x[0] in _LG or x[0] in _LG2 or x[0] in _LG3 or x[0] in _LG4: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[0], v[0]) not in LATE_VALS and (x[0], v[0]) not in P4_LATE_VALS2 and (x[0], v[0]) not in P4_LATE_VALS3: CODEID[(x[0], v[0])] = c; c += 1
+        if (x[0], v[0]) not in LATE_VALS and (x[0], v[0]) not in P4_LATE_VALS2 and (x[0], v[0]) not in P4_LATE_VALS3 + P4_LATE_VALS6: CODEID[(x[0], v[0])] = c; c += 1
 PGID = g; g += 1
 for r in POLICY:
     if ('SOURCING_POLICY', r[0]) not in LATE_VALS and ('SOURCING_POLICY', r[0]) not in P4_LATE_VALS3 + P4_LATE_VALS4: CODEID[('SOURCING_POLICY', r[0])] = c; c += 1
@@ -94,6 +94,7 @@ for k in P4_LATE_VALS4: CODEID[k] = c; c += 1  # NS-123 A
 for n in _LG4:  # WC-412 A
     x = next(y for y in G if y[0] == n); GID[n] = g; g += 1
     for v in x[7]: CODEID[(n, v[0])] = c; c += 1
+for k in P4_LATE_VALS6: CODEID[k] = c; c += 1  # WC-446 A
 assert c - 1 <= LAST_C and g - 1 <= LAST_G, '생산·소싱 블록을 넘음'
 LG, LC = g - 1, c - 1
 COLMAP = {x[1]: {v[0]: CODEID[(x[0], v[0])] for v in x[7]} for x in G if x[1]}

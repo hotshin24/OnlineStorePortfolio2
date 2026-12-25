@@ -59,6 +59,11 @@ _add(_x, '평균 단가', [cd('OPENING_BASIS_CD', '월초 값 근거 코드', 'O
 for _n in ('INBOUND_QTY', 'INBOUND_AMT'): _P4.edit(_x, _n, cons='', add='앞 달 입고를 이번 달에 정정하면 0보다 작을 수 있다. 그때는 원래 달이 다른 정정 행이 원장에 있어야 한다(매일 검증). 월초와 월말은 0 아래로 내려가지 않는다 (WC-425 A).')
 _P4.edit(_x, 'AVERAGE_UNIT_COST_AMT', add='월초 수량 + 입고 수량이 0 이하이면 앞 달 단가를 쓴다 (WC-425 A).')
 _x['check'].append("`CLOSING_QTY > 0 OR CLOSING_AMT = 0` (남은 물건이 없으면 금액도 없음, WC-425 A)")
+_add(_x, '평균 단가', [cd('COST_BASIS_STATUS_CD', '원가 확인 상태 코드', 'Cost Basis Status Code', 'N', n=20, desc='미확인이면 단가와 금액을 비우고 0으로 적지 않는다. 추정 승인은 처음 값 표에서 다른 관리자가 근거를 보고 승인한 단가를 쓴 품목이다. 미확인이 하나라도 있으면 그달은 가마감까지만 된다: 확정 마감 트랜잭션이 이 달의 행을 잠그고 센다 (WC-443 A).')])
+_P4.edit(_x, 'AVERAGE_UNIT_COST_AMT', null='Y', dflt='', cons='CK (0 이상), CK (테이블 수준)', add='미확인이면 비운다 (WC-443 A).')
+for _c in ('OPENING_AMT', 'COST_OF_GOODS_SOLD_AMT', 'OTHER_OUT_AMT', 'CLOSING_AMT'): _P4.edit(_x, _c, null='Y', dflt='', add='미확인이면 비운다 (WC-443 A).')
+_x['check'].append("`(COST_BASIS_STATUS_CD = 'UNKNOWN') = (AVERAGE_UNIT_COST_AMT IS NULL) AND (AVERAGE_UNIT_COST_AMT IS NULL) = (OPENING_AMT IS NULL) AND (AVERAGE_UNIT_COST_AMT IS NULL) = (COST_OF_GOODS_SOLD_AMT IS NULL) AND (AVERAGE_UNIT_COST_AMT IS NULL) = (OTHER_OUT_AMT IS NULL) AND (AVERAGE_UNIT_COST_AMT IS NULL) = (CLOSING_AMT IS NULL)` (모르는 원가는 0이 아니라 비움, WC-443 A)")
+CODES['COST_BASIS_STATUS_CD'] = vals(('CONFIRMED', '확인됨', 'Confirmed', '입고 원가나 서류로 확인'), ('ESTIMATED', '추정 승인', 'Approved Estimate', '근거 있는 추정값을 다른 관리자가 승인'), ('UNKNOWN', '미확인', 'Unknown', '단가와 금액을 비움. 확정 마감 불가'))
 CODES['OPENING_BASIS_CD'] = vals(('PREVIOUS_MONTH', '앞 달 월말', 'Previous Month Closing', ''), ('OPENING_BALANCE', '처음 넣은 값', 'Opening Balance', '정산을 처음 여는 달. 처음 값 표의 승인한 줄'), ('NEW_ITEM', '새 품목', 'New Item', '월초 0'))
 # --- 5. 손실·조정 원장 (WC-405 A, 23 → 24)
 _x = _t('ADJUSTMENT_LEDGER')
@@ -87,12 +92,19 @@ REUSE['EASY_PAY_PROVIDER_CD'] = ('PAY', 'EASY_PAY_PROVIDER')
 _x = _t('PG_PAYOUT')
 _add(_x, '금액', [won('FEE_VAT_TOTAL_AMT', '수수료 부가세 합계', 'Fee Value Added Tax Total', '수수료 합계 안에 든 부가세. 세금계산서와 대조 (WC-419 A).'),
   won('CARRIED_IN_AMT', '앞 지급일에서 넘어온 금액', 'Carried In Amount', '취소가 더 많던 날의 모자란 돈. 앞 지급일의 "넘길 금액"과 같다(매일 검증).', ck='CK (0 이하)'),
-  won('CARRIED_OUT_AMT', '다음 지급일로 넘길 금액', 'Carried Out Amount', '이날 받을 돈이 없을 때의 모자란 돈. 넘기는 방식은 PG 계약마다 다르고 이 값은 예시 계약의 것이다 [확인 필요: PG 계약].', ck='CK (0 이하), CK (테이블 수준)'),
-  won('HELD_AMT', '지급 보류 금액', 'Held Amount', 'PG가 붙잡으면 +, 풀어 주면 −. 업체와 상점마다 더한 값이 0보다 작아지지 않는다(매일 검증).')])
+  won('SHORTFALL_AMT', '모자란 금액', 'Shortfall Amount', '취소가 더 많아 PG에 돌려줘야 하는 돈. 어떻게 갚는지는 마이너스 정산 처리 방식이 말한다 (WC-419 A, WC-444 A).', ck='CK (0 이하), CK (테이블 수준)'),
+  cd('NEGATIVE_SETTLEMENT_METHOD_CD', '마이너스 정산 처리 방식 코드', 'Negative Settlement Method Code', 'Y', n=30, ck='CK (값 목록), CK (테이블 수준)', desc='모자란 금액이 있는 날만. 다음 지급에서 뺌이면 다음 지급일의 "넘어온 금액"이 이 금액과 같아야 하고, 따로 청구면 다음 지급일의 넘어온 금액은 0이고 보낸 출금을 계좌 거래에서 맞춘다. 둘 다 하면 두 번 빼는 것이라 매일 검증이 잡고, 서버는 앞 지급 행을 잠그고 정한다. 실제 방식은 [확인 필요: PG 계약] (WC-444 A).'),
+  ('NEGATIVE_SETTLEMENT_BASIS_JSON', '마이너스 정산 계약 근거', 'Negative Settlement Contract Basis JSON', 'JSON', 'Y', '', 'CK (테이블 수준)', '처리 방식을 정한 근거. 정할 때의 계약을 옮겨 적은 사본이라 계약이 바뀌어도 그대로다. 키: `contractNo`(계약 번호), `contractVersion`(버전), `clauseNo`(조항), `effectiveFrom`(그 버전의 시행일), `documentUrl`(계약 문서 경로), `documentSha256`(지문). 앞의 셋은 필수다 (WC-450 A).'),
+  won('HELD_CHANGE_AMT', '지급 보류 변동 금액', 'Held Change Amount', '이날 PG가 붙잡으면 +, 풀어 주면 −. 잔액이 아니다 (WC-447 A).'),
+  won('HELD_BALANCE_AMT', '지급 보류 잔액', 'Held Balance Amount', '이날까지 붙잡혀 있는 돈 = 앞 지급일의 잔액 + 이날 변동. 같은 업체와 상점의 마지막 지급 행을 잠그고 변동과 한 트랜잭션에서 적는다. 0보다 작아질 수 없어 붙잡은 것보다 많이 풀 수 없다. 앞날을 고치면 뒤 행의 잔액도 같은 트랜잭션에서 다시 적는다 (WC-447 A).', ck='CK (0 이상)')])
 _P4.edit(_x, 'EXPECTED_PAYOUT_AMT', cons='CK (0 이상), CK (테이블 수준)', add='받을 돈이 음수인 날은 0으로 두고 모자란 돈을 넘긴다 (WC-419 A).')
-_P4.swap(_x, 'check', '`EXPECTED_PAYOUT_AMT = APPROVED_AMT', '`EXPECTED_PAYOUT_AMT + CARRIED_OUT_AMT = APPROVED_AMT - CANCELED_AMT - FEE_TOTAL_AMT + CARRIED_IN_AMT - HELD_AMT AND (EXPECTED_PAYOUT_AMT = 0 OR CARRIED_OUT_AMT = 0)` (WC-419 A)')
+_P4.swap(_x, 'check', '`EXPECTED_PAYOUT_AMT = APPROVED_AMT', '`EXPECTED_PAYOUT_AMT + SHORTFALL_AMT = APPROVED_AMT - CANCELED_AMT - FEE_TOTAL_AMT + CARRIED_IN_AMT - HELD_CHANGE_AMT AND (EXPECTED_PAYOUT_AMT = 0 OR SHORTFALL_AMT = 0)` (WC-419 A)')
 _P4.swap(_x, 'check', "`(PG_PAYOUT_STATUS_CD = 'EXPECTED') = (DEPOSITED_AMT IS NULL)", "`(PG_PAYOUT_STATUS_CD IN ('EXPECTED', 'CARRIED_OVER')) = (DEPOSITED_AMT IS NULL) AND (PG_PAYOUT_STATUS_CD <> 'MATCHED' OR DEPOSITED_AMT = EXPECTED_PAYOUT_AMT) AND (PG_PAYOUT_STATUS_CD <> 'CARRIED_OVER' OR EXPECTED_PAYOUT_AMT = 0)` (이월은 받을 돈이 없는 날만, WC-419 A)")
 def _val(c, *v): CODES[c] = list(CODES[c]) + [(a, b, e, d, len(CODES[c]) + i) for i, (a, b, e, d) in enumerate(v, 1)]
+_x['check'].append('`(SHORTFALL_AMT < 0) = (NEGATIVE_SETTLEMENT_METHOD_CD IS NOT NULL)` (WC-444 A)')
+_K450 = lambda k: f"JSON_TYPE(JSON_EXTRACT(NEGATIVE_SETTLEMENT_BASIS_JSON, '$.{k}')) = 'STRING' AND JSON_UNQUOTE(JSON_EXTRACT(NEGATIVE_SETTLEMENT_BASIS_JSON, '$.{k}')) <> ''"
+_x['check'].append("`(NEGATIVE_SETTLEMENT_METHOD_CD IS NOT NULL AND NEGATIVE_SETTLEMENT_METHOD_CD <> 'UNDECIDED') = (NEGATIVE_SETTLEMENT_BASIS_JSON IS NOT NULL) AND (NEGATIVE_SETTLEMENT_BASIS_JSON IS NULL OR COALESCE(" + ' AND '.join(map(_K450, ('contractNo', 'contractVersion', 'clauseNo'))) + ", FALSE))` (방식을 정했으면 계약 번호, 버전, 조항이 모두 있어야 함, WC-450 A)")
+CODES['NEGATIVE_SETTLEMENT_METHOD_CD'] = vals(('CARRY_OVER', '다음 지급에서 뺌', 'Carry Over', ''), ('SEPARATE_BILLING', '따로 청구', 'Separate Billing', '우리가 PG에 따로 보냄'), ('UNDECIDED', '정하지 않음', 'Undecided', '계약을 확인하기 전. 다음 지급일을 맞추지 못한 채 남아 매일 알림에 나온다'))
 _val('PG_PAYOUT_STATUS_CD', ('CARRIED_OVER', '이월', 'Carried Over', '받을 돈이 0이라 입금 없이 끝남 (WC-419 A)'))
 # --- 11. 회사 계좌 거래 (WC-422 A, WC-428 C, WC-429 A, WC-432 A, 23 → 24)
 _x = _t('BANK_TRANSACTION')
@@ -194,10 +206,12 @@ T.append(_O); _B4[_O['t']] = _O; next(ns for g, ns in TABLE_GROUPS if g == '마�
 CODES['OPENING_BALANCE_TYPE_CD'] = vals(('ITEM_COST', '품목 원가', 'Item Cost', ''), ('DEPOSIT', '예치금', 'Deposit', ''), ('POINT_CONFIRMED', '확정 적립금', 'Confirmed Point', ''), ('POINT_EXPECTED', '예정 적립금', 'Expected Point', ''), ('UNRECOGNIZED_FREIGHT', '미인식 운임', 'Unrecognized Freight', ''), ('PG_RECEIVABLE', 'PG 미입금', 'PG Receivable', ''))
 CODES['OPENING_BALANCE_BASIS_CD'] = vals(('PURCHASE_EVIDENCE', '매입 증빙', 'Purchase Evidence', ''), ('ACCOUNTING_BOOK', '회계 장부', 'Accounting Book', ''), ('LEDGER_TOTAL', '원장 합계', 'Ledger Total', ''), ('ESTIMATE', '추정', 'Estimate', '승인 화면에 건수와 금액을 따로 보임'), ('UNKNOWN', '미확인', 'Unknown', '단가와 금액을 비움'))
 CODES['OPENING_BALANCE_STATUS_CD'] = vals(('DRAFT', '작성', 'Draft', ''), ('APPROVED', '승인', 'Approved', ''), ('SUPERSEDED', '대체됨', 'Superseded', ''))
-P4_LATE_GROUPS = ('FEE_TYPE_CD', 'OPENING_BASIS_CD', 'JOURNAL_SOURCE_CD', 'OPENING_BALANCE_TYPE_CD', 'OPENING_BALANCE_BASIS_CD', 'OPENING_BALANCE_STATUS_CD')
+_val('ADJUSTMENT_TYPE_CD', ('TRANSIT_LOSS', '운송 중 분실 손실', 'Transit Loss', '배에서 사라진 물건. 물건값, 운임, 관세를 줄마다 나눠 적는다. 키 `TRANSIT_LOSS:{선적 상품 ID}:{GOODS 또는 FREIGHT 또는 DUTY}`. 돌려받은 관세, 보험금, 배상금은 손실 회수 줄이 이 줄을 가리킨다. 회계 처리를 검토하기 전에는 서버가 막는다 [확인 필요: 회계] (WC-445 조건부 A)'))
+P4_LATE_VALS2 = [('ADJUSTMENT_TYPE', 'TRANSIT_LOSS')]  # 번호는 맨 뒤
+P4_LATE_GROUPS = ('FEE_TYPE_CD', 'OPENING_BASIS_CD', 'JOURNAL_SOURCE_CD', 'OPENING_BALANCE_TYPE_CD', 'OPENING_BALANCE_BASIS_CD', 'OPENING_BALANCE_STATUS_CD', 'COST_BASIS_STATUS_CD', 'NEGATIVE_SETTLEMENT_METHOD_CD')
 P4_LATE_VALS = [('PG_PAYOUT_STATUS', 'CARRIED_OVER'), ('MATCH_STATUS', 'RETURNED'), ('BANK_MATCH_TARGET', 'SUPPLIER_REFUND'), ('DIFFERENCE_TYPE', 'DUPLICATE_BILLED'), ('DIFFERENCE_TYPE', 'PAYEE_ACCOUNT_MISMATCH'), ('VAT_LINE_KIND', 'EXPENSE_PURCHASE')]
 PHASE = {t['t']: '4차' for t in T}
-P4_COUNT = {'REVENUE_LEDGER': 37, 'MONTHLY_REVENUE': 23, 'FREIGHT_COST_ALLOCATION': 22, 'ITEM_MONTHLY_COST': 25, 'ADJUSTMENT_LEDGER': 24, 'EXTERNAL_FILE': 27, 'EXTERNAL_FILE_LINE': 20, 'PG_TRANSACTION': 33, 'PG_PAYOUT': 22, 'PG_FEE_CONTRACT': 21, 'BANK_TRANSACTION': 24,
+P4_COUNT = {'REVENUE_LEDGER': 37, 'MONTHLY_REVENUE': 23, 'FREIGHT_COST_ALLOCATION': 22, 'ITEM_MONTHLY_COST': 26, 'ADJUSTMENT_LEDGER': 24, 'EXTERNAL_FILE': 27, 'EXTERNAL_FILE_LINE': 20, 'PG_TRANSACTION': 33, 'PG_PAYOUT': 25, 'PG_FEE_CONTRACT': 21, 'BANK_TRANSACTION': 24,
   'RECONCILIATION_RUN': 25, 'RECONCILIATION_DIFFERENCE': 31, 'AFFILIATE': 36, 'AFFILIATE_PAYOUT': 36, 'MONTHLY_CLOSING': 22, 'MONTHLY_BALANCE': 23, 'MONTHLY_VAT': 23, 'JOURNAL_SUMMARY': 22, 'OPENING_BALANCE': 25}
 assert len(T) == 20
 _bad = {n: (_P4.count(_t(n)), k) for n, k in P4_COUNT.items() if _P4.count(_t(n)) != k}
