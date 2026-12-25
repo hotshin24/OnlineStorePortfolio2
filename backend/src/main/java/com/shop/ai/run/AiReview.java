@@ -33,7 +33,7 @@ class AiReview {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AiReview.class);
 
     private static final int EXPLAIN = 8;
-    static final String NOT_JUDGED = "법을 어겼는지는 판단하지 않습니다. 결정은 사람이 합니다.";
+    static final String NOT_JUDGED = "법을 어겼는지는 판단하지 않습니다. " + com.shop.ai.answer.AiPhrases.HUMAN;
     private static final Map<String, String> LABELS = Map.of("field", "칸", "sentence", "문장", "word", "낱말", "group", "종류", "item", "빠진 항목", "color", "컬러",
             "shownPrice", "보이는 가격 (원)", "basePrice", "비교 기준가 (원)", "lowestIn20Days", "앞 20일 최저가 (원)", "ok", "기준과 비교");
     private final AiRunStore store;
