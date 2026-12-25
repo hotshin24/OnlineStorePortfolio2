@@ -26,8 +26,8 @@ export type AccidentLine = {
 export type AccidentActions = Record<string, string | null>;
 export type AccidentDetail = { accident: Accident; box: AccidentBox; lines: AccidentLine[]; pastAccidents: Accident[]; history: Row[]; remainingLimitAmt: number; actions: AccidentActions; closeReasons: string[]; pickupRequestIds?: number[];
   approvals?: Approvals };
-/** 승인이 드는지와 기다리는 요청 (DC-281 A). claim이면 청구에, close면 끝내기에 승인이 든다. stale이면 이미 사고가 바뀌어 승인할 수 없는 요청이다 */
-export type Approvals = { claimMaxAmt: number; claim: boolean; close: boolean; pending?: PendingApproval | null };
+/** 승인이 드는지와 기다리는 요청 (DC-281 A). claim이면 청구에, close면 끝내기에 승인이 든다. repaidAmt는 이미 돌려주기로 승인한 합. stale이면 이미 사고가 바뀌어 승인할 수 없는 요청이다 */
+export type Approvals = { claimMaxAmt: number; claim: boolean; close: boolean; repaidAmt?: number; pending?: PendingApproval | null };
 export type PendingApproval = { approvalRequestId: number; typeCd: string; agreedAmt: number; requestedByNm?: string | null; requestedAt: string; stale: boolean };
 export type AccidentBoxView = { box: AccidentBox; lines: AccidentLine[]; accidents: Accident[] };
 export type AccidentPage = { page: number; size: number; totalCnt: number; items: Row[] };

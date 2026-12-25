@@ -393,6 +393,23 @@ test("청구액 고치기: 가장 크게 청구한 금액보다 낮을 때만 �
   expect(sent).toEqual([{ method: "PUT", path: "/shipment/5/claim", body: { amount: 80000, rowVersion: 3 } }]);
 });
 
+test("배상금 돌려주기: 끝난 사고에서 이미 돌려주기로 한 금액을 뺀 만큼만 요청한다", async ({ page }) => {
+  await setup(page, WRITE, () => ({ ...decided, accident: { ...decided.accident, accidentStatusCd: "CLOSED", compensationReceivedAmt: 50000 }, approvals: { ...need, close: false, repaidAmt: 20000 } }));
+  await open(page);
+  await btn(page, "되찾은 상품: 배상금 돌려주기 요청").click();
+  const d = dialog(page), ok = d.getByRole("button", { name: "승인 요청", exact: true });
+  await expect(d.getByText("더 돌려줄 수 있는 금액")).toContainText("30,000원");
+  await d.getByLabel(/^상품을 되찾은 날/).fill("2026-12-24");
+  await d.getByRole("textbox", { name: /되찾은 상품의 상태/ }).fill("새것과 같음");
+  await d.getByRole("textbox", { name: /요청 사유/ }).fill("택배사가 상품을 찾음");
+  await d.getByLabel("증빙 파일").setInputFiles(pdf());
+  await d.getByRole("textbox", { name: /돌려줄 금액/ }).fill("30,001");
+  await expect(d.getByText("더 돌려줄 수 있는 금액보다 많습니다.")).toBeVisible();
+  await expect(ok).toBeDisabled();
+  await d.getByRole("textbox", { name: /돌려줄 금액/ }).fill("30,000");
+  await expect(ok).toBeEnabled();
+});
+
 test("승인 목록: 배송 화면의 탭이고 기다리는 것부터 묻는다. 고르면 옆에 상세가 열린다", async ({ page }) => {
   const { asked } = await approvals(page, APPROVER);
   await page.goto(`${ADMIN}/delivery-accidents/approvals`);
