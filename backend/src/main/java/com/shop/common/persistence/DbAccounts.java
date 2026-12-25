@@ -32,6 +32,7 @@ public class DbAccounts implements Callback {
     /** 운영 조회 계정이 읽지 못하는 칸 */
     static final Pattern HIDDEN = Pattern.compile("(_ENC|_HASH|_HASH_JSON|_ADDR|_IP|_CN|_JSON)$|TOKEN\\w*_VAL$|^BIRTH_DT$|^GENDER_CD$"
             + "|(^|_)(MEMBER|RECIPIENT|HOLDER|DEPOSITOR|ADMIN|NICKNAME|SENDER|ORDERER|APPLICANT|GUARDIAN|WRITER)_NM$");
+    private static final List<String> TABLE_RIGHTS = List.of("SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "REFERENCES", "INDEX", "ALTER", "CREATE VIEW", "SHOW VIEW", "TRIGGER");
     private static final String GRANTS = "/db/accounts/job_grants.tsv", LOCK = "shop-db-accounts";
 
     /** 계정 하나. 이름이 비어 있으면 그 계정을 쓰지 않는다 */
@@ -151,8 +152,16 @@ public class DbAccounts implements Callback {
         for (String t : grants.keySet()) if (!tables.contains(t)) throw new SQLException("권한 파일의 표가 DB에 없음: " + t + " (priv.py --tsv로 다시 만든다)");
         for (String t : tables) {
             String on = " ON `" + db + "`.`" + t + "` ";
-            run(owner, "REVOKE IF EXISTS ALL PRIVILEGES" + on + "FROM " + name(user));
-            if (grants.containsKey(t)) run(owner, "GRANT " + grants.get(t) + on + "TO " + name(user));
+            String give = grants.get(t);
+            if (give == null || give.contains("(")) {   // 칸 단위 권한(조회 계정)은 표 권한을 거두면 함께 없어지므로 먼저 거둔다. 사람만 쓰는 계정이다
+                run(owner, "REVOKE IF EXISTS ALL PRIVILEGES" + on + "FROM " + name(user));
+                if (give != null) run(owner, "GRANT " + give + on + "TO " + name(user));
+                continue;
+            }
+            // 먼저 주고 남는 것만 거둔다. 거꾸로 하면 그 사이에 돌던 작업이 권한 오류로 실패한다 (5번이 찾음)
+            run(owner, "GRANT " + give + on + "TO " + name(user));
+            List<String> keep = List.of(give.split(", "));
+            run(owner, "REVOKE IF EXISTS " + String.join(", ", TABLE_RIGHTS.stream().filter(r -> !keep.contains(r)).toList()) + on + "FROM " + name(user));
         }
     }
 
