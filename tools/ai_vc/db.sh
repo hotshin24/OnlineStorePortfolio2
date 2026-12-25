@@ -1,5 +1,5 @@
 #!/bin/bash
-# 가상 고객 시험 DB. 사용: db.sh up <커밋> | save | restore | stop | start [paid] | front | down   (1번 세션의 시작 확인 뒤에만)
+# 가상 고객 시험 DB. 사용: db.sh up <커밋> | save | restore | stop | start [paid|rehearsal] | front | down   (1번 세션의 시작 확인 뒤에만)
 set -euo pipefail; . "$(dirname "$0")/env.sh"; BASE="$VC/out/base.sql.gz"; COMMIT_F="$VC/src/COMMIT"
 root() { docker exec -i -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" shop-vc "$@"; }
 # 컨테이너와 그 컨테이너가 만든 이름 없는 볼륨을 함께 지운다
@@ -17,6 +17,10 @@ for l in subprocess.run(['git', '-C', repo, 'ls-tree', '-r', '-z', c, 'backend',
 print(f'커밋 {c}, 파일 {n}개, 다른 파일 {len(bad)}개', *bad[:5]); sys.exit(bool(bad))
 P
   export SHOP_AI_APPLICATION_VERSION="$C"; echo "$(date '+%F %T') $C 바뀐 파일 없음" >> "$VC/out/version.txt"; }
+# 유료 방식으로 켜기 전에 하루 비용 한도 넷을 승인 금액으로 낮추고, 낮아졌는지 다시 읽는다 (shop-vc만)
+cap() { local k="'DAILY_COST_LIMIT','CUSTOMER_DAILY_COST_LIMIT','ADMIN_DAILY_COST_LIMIT','TEST_DAILY_COST_LIMIT'" u="${VC_CAP_USD:-0.0416}"
+  root mysql -uroot shop -e "UPDATE SYS_CODE SET ATTR1_VAL = '$u' WHERE CODE_GROUP_CD = 'AI_POLICY' AND CODE_CD IN ($k)"
+  [ "$(root mysql -uroot -N shop -e "SELECT COUNT(*) FROM SYS_CODE WHERE CODE_GROUP_CD = 'AI_POLICY' AND CODE_CD IN ($k) AND ATTR1_VAL = '$u'")" = 4 ] || { echo "하루 비용 한도를 낮추지 못함" >&2; exit 1; }; echo "하루 비용 한도 넷 = \$$u"; }
 case "${1:-}" in
   up) C="${2:?커밋}"; [ -f "$VC/GO" ] || { echo "1번 시작 확인 기록($VC/GO)이 없음" >&2; exit 1; }
     docker stats --no-stream --format '{{.MemUsage}}' | awk '{v=$1; if (v ~ /GiB/) m+=v*1024; else m+=v} END{exit !(m < 5120)}' || { echo "Docker 메모리 합계가 5GB 이상" >&2; exit 1; }
@@ -39,18 +43,18 @@ case "${1:-}" in
     gunzip -c "$BASE" | root mysql -uroot --default-character-set=utf8mb4 shop; echo "기준으로 되돌림" ;;
   stop) # 되돌리기 전에 이 폴더에서 띄운 8289 백엔드만 끈다
     for p in $(lsof -nP -t -iTCP:"$E2E_BACKEND_PORT" -sTCP:LISTEN 2>/dev/null || true); do { lsof -a -p "$p" -d cwd -Fn | grep -q "$VC/src"; } && kill "$p" || { echo "이 폴더의 백엔드가 아님 $p" >&2; exit 1; }; done ;;
-  start) # start = 가짜 모델, start paid = 유료(1번 허가 기록 PAID_OK와 환경변수 키가 있어야 함. 키 값은 찍지 않는다)
+  start) # start = 가짜 모델, rehearsal = 유료 방식 그대로 가짜 업체로, paid = 유료(1번 허가 기록 PAID_OK와 환경변수 키가 있어야 함. 키 값은 찍지 않는다). 둘 다 paid_gate.mjs를 지난다
     bash "$VC_CODE/guard.sh"; version; lsof -nP -t -iTCP:"$E2E_BACKEND_PORT" -sTCP:LISTEN >/dev/null 2>&1 && { echo "8289가 이미 켜져 있음" >&2; exit 1; }
-    if [ "${2:-}" = paid ]; then [ -s "$VC/PAID_OK" ] && [ -n "${SHOP_AI_ANTHROPIC_API_KEY:-}" ] || { echo "유료 허가나 키가 없음" >&2; exit 1; }; export SHOP_AI_MODEL_MODE=ANTHROPIC SHOP_AI_PAID_ENABLED=true; else unset SHOP_AI_ANTHROPIC_API_KEY; fi
+    if [ "${2:-}" = rehearsal ]; then export SHOP_AI_MODEL_MODE=ANTHROPIC SHOP_AI_PAID_ENABLED=true SHOP_AI_ANTHROPIC_API_KEY=rehearsal-not-a-key SHOP_AI_BASE_URL=http://127.0.0.1:8398; cap; elif [ "${2:-}" = paid ]; then [ -s "$VC/PAID_OK" ] && [ -n "${SHOP_AI_ANTHROPIC_API_KEY:-}" ] || { echo "유료 허가나 키가 없음" >&2; exit 1; }; export SHOP_AI_MODEL_MODE=ANTHROPIC SHOP_AI_PAID_ENABLED=true SHOP_AI_BASE_URL=http://127.0.0.1:8398; cap; else unset SHOP_AI_ANTHROPIC_API_KEY; fi
     (cd "$E2E_BACKEND_DIR" && nohup bash ./gradlew -q bootRun --args="--server.port=$E2E_BACKEND_PORT --shop.batch.scheduling.enabled=false" >"$VC/out/backend.log" 2>&1 &)
     for i in $(seq 1 90); do curl -s -o /dev/null "http://127.0.0.1:$E2E_BACKEND_PORT/" && { echo "백엔드 8289 켜짐"; exit 0; }; sleep 2; done; echo "백엔드가 뜨지 않음, $VC/out/backend.log" >&2; exit 1 ;;
   front) # 고객 앱 운영 빌드 3289 (복사본 폴더에서만)
-    bash "$VC_CODE/guard.sh"; cd "$VC/src/frontend/customer"; [ -d node_modules ] || npm ci --no-audit --no-fund; NEXT_DIST_DIR=.next-vc BACKEND_URL="$BACKEND_URL" SITE_ENV=test SITE_URL="http://127.0.0.1:3289" npm run build
+    bash "$VC_CODE/guard.sh"; cd "$VC/src/frontend/customer"; [ -d node_modules ] || npm ci --no-audit --no-fund; NEXT_DIST_DIR=.next-vc BACKEND_URL="$BACKEND_URL" SITE_ENV=test SITE_URL="http://127.0.0.1:3289" NEXT_PUBLIC_AI_ASSISTANT=off npm run build   # 가상 고객은 메뉴와 목록만 쓴다 (AI-272 A). 도우미 단추를 끔
     (NEXT_DIST_DIR=.next-vc BACKEND_URL="$BACKEND_URL" nohup npm start -- -p "$E2E_CUSTOMER_PORT" -H 127.0.0.1 >"$VC/out/front.log" 2>&1 &); for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$E2E_CUSTOMER_PORT/" && { echo "고객 앱 3289 켜짐"; exit 0; }; sleep 1; done; exit 1 ;;
   down) [ "$E2E_DB_CONTAINER" = shop-vc ]; drop; for p in $(lsof -nP -t -iTCP:"$E2E_CUSTOMER_PORT" -sTCP:LISTEN 2>/dev/null || true); do lsof -a -p "$p" -d cwd -Fn | grep -q "$VC/src" && kill "$p"; done; bash "$VC/src/frontend/e2e/scripts/db.sh" down; rm -f "$VC/out/admin.json" "$VC/out/"admin_*.json "$VC/out/backend.log" "$VC/src/frontend/e2e/.logs/"* ;;   # 세션 쿠키와 가짜 문자 번호가 든 로그도 지움
   version) version ;;
   envcheck) # 켜진 백엔드가 기준 커밋 번호를 실제로 받았는지. 그 변수 하나만 읽는다
     C="$(cat "$COMMIT_F")"; p="$(lsof -nP -t -iTCP:"$E2E_BACKEND_PORT" -sTCP:LISTEN | head -1)"; [ -n "$p" ] || { echo "백엔드가 꺼져 있음" >&2; exit 1; }
     v="$(ps eww -o command= -p "$p" | tr ' ' '\n' | sed -n 's/^SHOP_AI_APPLICATION_VERSION=//p' | head -1)"; [ "$v" = "$C" ] && echo "백엔드 버전 = $C" || { echo "백엔드 버전이 다름: '$v' (기준 $C)" >&2; exit 1; } ;;
-  *) echo "사용: db.sh up <커밋>|save|restore|stop|start [paid]|front|down" >&2; exit 2 ;;
+  *) echo "사용: db.sh up <커밋>|save|restore|stop|start [paid|rehearsal]|front|down" >&2; exit 2 ;;
 esac

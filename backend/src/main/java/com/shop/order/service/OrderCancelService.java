@@ -43,8 +43,14 @@ public class OrderCancelService {
     private final RefundRequestService refunds;
     private final Clock clock;
 
+    private final com.shop.order.discount.OrderCoupons coupons;
+    private final com.shop.member.service.MemberLockSupport memberLocks;
+
     public OrderCancelService(OrderMapper mapper, OrderSummaryWriter summary, ShipmentRequestService requests,
-                              StockCommitmentService commitments, RefundRequestService refunds, Clock clock) {
+                              StockCommitmentService commitments, RefundRequestService refunds, Clock clock,
+            com.shop.order.discount.OrderCoupons coupons, com.shop.member.service.MemberLockSupport memberLocks) {
+        this.memberLocks = memberLocks;
+        this.coupons = coupons;
         this.mapper = mapper;
         this.summary = summary;
         this.requests = requests;
@@ -70,6 +76,8 @@ public class OrderCancelService {
                 throw new BusinessException(ErrorCode.ORDER_NOT_CANCELABLE, "출고 전 결제 완료 주문만 취소할 수 있습니다. 주문 상품 " + it.orderItemNo + " " + it.orderItemStatusCd);
         // 출고 요청 (작업 지시 뒤면 409)
         List<CanceledLine> lines = requests.cancelForOrder(orderId, now);
+        memberLocks.lockSharedBeforeStock(o.memberId);   // 회원 → 재고 순서
+        coupons.lockBeforeStock(List.of(orderId));
         // 재고 확보 해제: 주문 상품마다 남은 확보 전부
         Map<Long, String> keyByItem = new LinkedHashMap<>();
         for (CanceledLine l : lines) keyByItem.putIfAbsent(l.orderItemId(), l.releaseKey());
@@ -98,6 +106,7 @@ public class OrderCancelService {
             it.orderItemStatusCd = "CANCELED";
             it.canceledQty = it.orderQty;
         }
+        coupons.ended(orderId, o.memberId, items, false, now);   // 이 주문에 쓴 쿠폰을 돌려준다 (PM-13 A). 회원 공유 잠금은 재고 앞에서 잡았다
         summary.resummarize(o, items);
         refunds.createCustomerCancel(orderId, now);
     }

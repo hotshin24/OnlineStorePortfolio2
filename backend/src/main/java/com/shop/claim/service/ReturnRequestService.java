@@ -33,6 +33,8 @@ import java.util.*;
 @Service
 public class ReturnRequestService {
     public static final int WITHDRAWAL_DAYS = 7;   // 정책값 CLAIM_POLICY.SIMPLE_CHANGE_WITHDRAWAL_DAYS, 주문 철회 반품과 같은 값
+    /** 표시·광고나 계약과 다른 상품의 청약철회 기간 (전자상거래법 17조 3항) */
+    public static final int SELLER_FAULT_MONTHS = 3;
     /** 판매자 귀책 사유: 반송비를 우리가 낸다. 나머지는 고객 귀책 (CL-110 A, 공통코드 CLAIM_REASON의 기본 귀책) */
     private static final Set<String> SELLER_REASONS = Set.of("DEFECTIVE", "WRONG_DELIVERY", "MISREPRESENTATION");
     private static final Set<String> CUSTOMER_REASONS = Set.of("SIMPLE_CHANGE_OF_MIND", "SIZE_TOO_SMALL", "SIZE_TOO_LARGE", "COLOR_DESIGN_DIFFERENT", "OTHER");
@@ -45,13 +47,16 @@ public class ReturnRequestService {
     public record ItemView(long orderItemId, String orderItemNo, String styleNm, String colorNm, String sizeNm, int requestedQty,
                            int approvedQty, String itemResultCd, String reasonCd, String reasonDetail) {}
     public record ClaimView(String claimNo, String claimStatusCd, String applicantTypeCd, String faultPartyCd, LocalDateTime requestedAt,
-                            LocalDateTime completedAt, LocalDateTime withdrawnAt, boolean withdrawable, List<ItemView> items) {}
+                            LocalDateTime completedAt, LocalDateTime withdrawnAt, boolean withdrawable, List<ItemView> items, String rejectionReasonCd) {}
 
     private final ClaimMapper mapper;
     private final Clock clock;
 
-    public ReturnRequestService(ClaimMapper mapper, Clock clock) {
+    private final com.shop.pickup.mapper.PickupReturnMapper pickups;
+
+    public ReturnRequestService(ClaimMapper mapper, com.shop.pickup.mapper.PickupReturnMapper pickups, Clock clock) {
         this.mapper = mapper;
+        this.pickups = pickups;
         this.clock = clock;
     }
 
@@ -76,6 +81,29 @@ public class ReturnRequestService {
         return create(((Number) o.get("ORDER_ID")).longValue(), mid == null ? null : ((Number) mid).longValue(), adminUserId, lines, reasonDetail, at);
     }
 
+    /** 신청할 수 있는 마지막 날. sellerFault: 관리자가 대신 접수한 판매자 잘못 */
+    public static java.time.LocalDate lastDay(LocalDateTime deliveredAt, boolean sellerFault) {
+        return sellerFault ? deliveredAt.toLocalDate().plusMonths(SELLER_FAULT_MONTHS) : deliveredAt.toLocalDate().plusDays(WITHDRAWAL_DAYS);
+    }
+
+    /** 이번에 도착한 qty 가운데 판매자 잘못으로 신청한 수량. onArrival이 신청을 채우는 순서와 같다 (STB-73) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int sellerFaultQty(long orderItemId, int qty) {
+        int left = qty, seller = 0;
+        for (ClaimRows.Item i : mapper.lockOpenItems(orderItemId)) {
+            int take = Math.min(left, i.requestedQty - i.approvedQty);
+            if (SELLER_REASONS.contains(i.customerReasonCd)) seller += take;
+            left -= take;
+        }
+        return seller;
+    }
+
+    /** 이 주문에서 판매자 잘못으로 돌려받은 수량 합계 (onArrival 뒤에 부르면 이번 수량도 든다) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int sellerFaultReturned(long orderId) {
+        return mapper.sumSellerFaultReturned(orderId);
+    }
+
     private Map<String, Object> lockOrder(String orderNo) {
         Map<String, Object> o = mapper.lockOrder(orderNo);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다.");
@@ -97,8 +125,11 @@ public class ReturnRequestService {
             if (t == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "이 주문의 상품이 아닙니다.");
             if (!Set.of("DELIVERED", "PURCHASE_CONFIRMED").contains(t.orderItemStatusCd) || t.deliveredAt == null)
                 throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "배송이 끝난 상품만 반품 신청을 받습니다.");
-            if (at.toLocalDate().isAfter(t.deliveredAt.toLocalDate().plusDays(WITHDRAWAL_DAYS)))
-                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "반품 신청은 배송 완료(" + t.deliveredAt.toLocalDate() + ")부터 " + WITHDRAWAL_DAYS + "일 안에 할 수 있습니다.");
+            // 관리자 대신 접수만, 판매자 잘못이면 3개월까지 (결정 대기 35번 A, 전자상거래법 17조 3항). 고객 화면은 7일 그대로
+            boolean longer = proxyAdmin != null && SELLER_REASONS.contains(l.reasonCd());
+            if (at.toLocalDate().isAfter(lastDay(t.deliveredAt, longer)))
+                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "반품 신청은 배송 완료(" + t.deliveredAt.toLocalDate() + ")부터 "
+                        + (longer ? SELLER_FAULT_MONTHS + "개월" : WITHDRAWAL_DAYS + "일") + " 안에 할 수 있습니다.");
             boolean restricted = t.consumerWithdrawalRestrictionCd != null && !"NONE".equals(t.consumerWithdrawalRestrictionCd);
             if (restricted && !SELLER_REASONS.contains(l.reasonCd()))
                 throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "불량·오배송·설명과 다른 경우에만 반품할 수 있는 상품입니다.");
@@ -132,7 +163,7 @@ public class ReturnRequestService {
             i.customerReasonCd = l.reasonCd();
             i.reasonDetailDesc = detail;
             i.withdrawalBaseAt = t.deliveredAt;
-            i.requestDeadlineAt = t.deliveredAt.toLocalDate().plusDays(WITHDRAWAL_DAYS + 1L).atStartOfDay();
+            i.requestDeadlineAt = lastDay(t.deliveredAt, proxyAdmin != null && SELLER_REASONS.contains(l.reasonCd())).plusDays(1).atStartOfDay();
             i.withdrawalBasisCd = SELLER_REASONS.contains(l.reasonCd()) ? "MISREPRESENTATION_3M" : "SIMPLE_CHANGE_7D";
             i.taxationTypeCd = t.taxationTypeCd;
             mapper.insertItem(i);
@@ -174,20 +205,43 @@ public class ReturnRequestService {
 
     /**
      * 관리자 반품 확인(도착 확인)이 같은 트랜잭션에서 부른다 (CL-115 A). 그 주문 상품의 진행 중 신청 상품에 먼저 신청한 것부터 수량을 채우고,
+     * 택배로 회수한 신청 상품에는 창고에서 센 수량까지만 담는다(D23-16). 센 것보다 많으면 거절해 없는 상품이 재고에 들어가거나 환불되지 않게 한다. 고객이 직접 부친 상품(sentByCustomer)은 센 기록이 없어 회수 중인 신청을 건너뛴다.
      * 신청 상품이 모두 끝나면 클레임을 완료한다. 진행 중 신청이 모자라면 관리자 대리 신청을 만들어 남는 수량을 담는다(CL-114 A).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void onArrival(long orderId, Long memberId, long orderItemId, int qty, LocalDateTime receivedAt, LocalDateTime now) {
+    public void onArrival(long orderId, Long memberId, long orderItemId, int qty, Boolean sent, int returnableQty, LocalDateTime receivedAt, LocalDateTime now) {
         Actor a = ActorContext.current();
         int left = qty;
         Set<Long> touched = new LinkedHashSet<>();
-        for (ClaimRows.Item i : mapper.lockOpenItems(orderItemId)) {
+        List<ClaimRows.Item> open = mapper.lockOpenItems(orderItemId);
+        Map<Long, Integer> arrived = new HashMap<>();   // 회수도 주문을 먼저 잠그고 세므로 여기서 읽은 수량은 끝날 때까지 바뀌지 않는다
+        if (!open.isEmpty()) pickups.findArrived(open.stream().map(i -> i.claimItemId).toList()).forEach(x -> arrived.put(x.claimItemId, x.arrivedQty));
+        if (sent == null && !arrived.isEmpty())
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "이 상품은 택배 회수가 있습니다. 택배로 회수한 상품인지 고객이 직접 부친 상품인지 골라 주세요.");
+        boolean sentByCustomer = Boolean.TRUE.equals(sent);
+        if (sentByCustomer && !arrived.isEmpty()) {   // 회수로 오고 있는 수량은 남겨 둔다. 아니면 같은 상품을 두 번 반품 처리한다
+            int coming = open.stream().filter(i -> arrived.containsKey(i.claimItemId)).mapToInt(i -> i.requestedQty - i.approvedQty).sum();
+            if (qty > returnableQty - coming)
+                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "이 상품은 택배로 " + coming + "개를 회수하고 있습니다. 고객이 회수를 기다리지 않고 부쳤다면 회수 요청을 먼저 취소해 주세요.");
+        }
+        for (ClaimRows.Item i : open) {
             if (left == 0) break;
+            if (sentByCustomer && arrived.containsKey(i.claimItemId)) continue;
             int take = Math.min(left, i.requestedQty - i.approvedQty);
+            if (arrived.containsKey(i.claimItemId)) take = Math.min(take, arrived.get(i.claimItemId) - i.approvedQty);
+            if (take <= 0) continue;
             if (mapper.approveItem(i.claimItemId, take, now, a.type().name(), a.id()) == 0)
                 throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
             left -= take;
             touched.add(i.claimId);
+        }
+        if (left > 0 && !sentByCustomer && !arrived.isEmpty())
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "택배로 회수한 반품은 창고에서 센 수량까지만 확인할 수 있습니다. 고객이 직접 부친 상품이면 그렇게 골라 주세요.");
+        if (left > 0) {
+            ClaimRows.Claim closed = mapper.findClosedNotArrived(orderItemId);
+            if (closed != null)   // 처음 신청한 사유(반송비 부담)와 신청 일시를 잃지 않게 사람이 보고 다시 접수한다 (STB-103)
+                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "오지 않아 닫은 반품 신청 " + closed.claimNo + "(신청 " + closed.requestedAt.withNano(0).toString().replace('T', ' ')
+                        + ")의 상품일 수 있습니다. 그 신청 일시와 사유로 반품을 대신 접수한 뒤 확인하세요.");
         }
         if (left > 0) {   // 신청 없이 들어온 반품: 관리자 대리 신청 (사유 단순 변심, 접수 일시 = 고객센터 접수 일시)
             ClaimRows.Target t = mapper.findTarget(orderItemId);
@@ -240,7 +294,7 @@ public class ReturnRequestService {
             boolean open = "APPROVED".equals(r.get("CLAIM_STATUS_CD"));
             boolean anyArrived = is.stream().anyMatch(x -> x.approvedQty() > 0);
             out.add(new ClaimView(str(r.get("CLAIM_NO")), str(r.get("CLAIM_STATUS_CD")), str(r.get("APPLICANT_TYPE_CD")), str(r.get("FAULT_PARTY_CD")),
-                    (LocalDateTime) r.get("REQUESTED_AT"), (LocalDateTime) r.get("COMPLETED_AT"), (LocalDateTime) r.get("WITHDRAWN_AT"), open && !anyArrived, is));
+                    (LocalDateTime) r.get("REQUESTED_AT"), (LocalDateTime) r.get("COMPLETED_AT"), (LocalDateTime) r.get("WITHDRAWN_AT"), open && !anyArrived, is, str(r.get("REJECTION_REASON_CD"))));
         }
         return out;
     }

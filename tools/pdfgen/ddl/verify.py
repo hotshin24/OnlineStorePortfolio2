@@ -56,11 +56,13 @@ def start():
                     '-v', os.path.join(ROOT, 'db', 'conf', 'my.cnf') + ':/etc/mysql/conf.d/shop.cnf:ro', IMAGE], check=True, capture_output=True)
     m = My(pw)
     for _ in range(90):
-        out, err = m.run('SELECT 1;', db=None)
+        # 이미지가 초기화하며 잠깐 띄우는 서버는 skip_networking이 켜져 있다. 거기에 닿으면 다시 켜지며 만든 DB를 잃는다 (17번이 찾음)
+        out, err = m.run('SELECT 1 FROM DUAL WHERE @@skip_networking = 0;', db=None)
         if out.strip() == '1': break
         time.sleep(2)
     else: sys.exit('컨테이너가 준비되지 않음: docker logs ' + NAME)
-    m.run(f'CREATE DATABASE {DB};', db=None)
+    _o, err = m.run(f'CREATE DATABASE {DB};', db=None)
+    if err: sys.exit(f'검증 DB를 만들지 못함: {err[:2]}')
     return m
 
 
@@ -176,7 +178,9 @@ def main():
     files += list(CODES.ai_files(_cg).items())  # AI 공통코드 V29
     _cg = CODES.ai_collect(_cg)[3]
     tail_sql, ntail = SEED.build_tail(); files.append((SEED.TAIL_FILE, tail_sql)); nseed += ntail
-    hand_sql = open(os.path.join(ROOT, 'db', 'migration', SEED.HAND_FILE), encoding='utf-8').read(); nseed += SEED.hand_check(hand_sql); files.append((SEED.HAND_FILE, hand_sql)); files.append(('V32__code_remote_area.sql', open(os.path.join(ROOT, 'db', 'migration', 'V32__code_remote_area.sql'), encoding='utf-8').read()))  # 손으로 쓴 V31: 작업 행 때문에 넣는다(프로시저는 여기서 부르지 않음)
+    for hf in SEED.HAND_FILES:  # 손으로 쓴 V31, V37: 작업 행 때문에 넣는다(프로시저는 여기서 부르지 않음)
+        hand_sql = open(os.path.join(ROOT, 'db', 'migration', hf), encoding='utf-8').read(); nseed += SEED.hand_check(hand_sql, hf); files.append((hf, hand_sql))
+    files.append(('V32__code_remote_area.sql', open(os.path.join(ROOT, 'db', 'migration', 'V32__code_remote_area.sql'), encoding='utf-8').read()))
     files.sort(key=lambda f: int(re.match(r'V(\d+)', f[0]).group(1)))
     differ = 0
     for name, sql in files:  # 저장소 파일이 생성기 출력과 같은지
@@ -211,7 +215,7 @@ def main():
         fail += bool(err)
         out, err = m.run('\n'.join(match))
         diff = [l for l in out.splitlines() if not l.endswith('\t1')]
-        print(f'   시드 행 {len(match)}개 (V13·V30·V31 {nseed}행) 중 테스트 행과 다른 행 {len(diff)}' + (f', 오류 {len(err)}' if err else ''))
+        print(f'   시드 행 {len(match)}개 (V13·V30·V31·V37 {nseed}행) 중 테스트 행과 다른 행 {len(diff)}' + (f', 오류 {len(err)}' if err else ''))
         for l in diff[:10]: print('   ', l)
         fail += bool(diff or err or len(match) != nseed)
         # ③ 고아 행

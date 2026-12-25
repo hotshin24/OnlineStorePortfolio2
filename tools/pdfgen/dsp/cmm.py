@@ -5,7 +5,7 @@
 # 전시 정책 그룹 DISPLAY_POLICY(CM-15 A~CM-17 A 형식)도 같은 블록에서 받는다.
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, LATE_VALS
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, LATE_VALS, LATE_VALS3
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
@@ -72,10 +72,12 @@ PRM_LAST_G, PRM_LAST_C = 1720, 103360
 g, c = PRM_FIRST_G, PRM_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
+NEW3 = ('PUBLISH_CHANGE_REASON', 'PUBLISH_END_REASON')  # 2026-12-25 PM-406 A로 새로 생긴 그룹. 기존 번호를 지키려고 3차 새 블록에서 받는다
 for x in G:
+    if x[0] in NEW3: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[1], v[0]) in LATE_VALS: continue
+        if (x[1], v[0]) in LATE_VALS + LATE_VALS3: continue
         CODEID[(x[0], v[0])] = c; c += 1
 PGID = g; g += 1
 for r in POLICY:
@@ -87,6 +89,15 @@ LATE_FIRST_C = 103361  # 리뷰 블록 첫 값 자리 (리뷰 PM-142 A, rvw/cmm.
 for k, (col, v) in enumerate(LATE_VALS):
     gname = next(x[0] for x in G if x[1] == col)
     CODEID[(gname, v)] = LATE_FIRST_C + k
+# 3차 새 블록 (2026-12-25, 2번이 나눔: 그룹 2071~2100, 값 105401~105560 가운데 전시가 2076~2080, 105421~105440을 쓴다)
+_g3, _c3 = 2076, 105421
+for (col, v) in LATE_VALS3:
+    CODEID[(next(x[0] for x in G if x[1] == col), v)] = _c3; _c3 += 1
+for x in G:
+    if x[0] in NEW3:
+        GID[x[0]] = _g3; _g3 += 1
+        for v in x[7]: CODEID[(x[0], v[0])] = _c3; _c3 += 1
+assert _g3 - 1 <= 2080 and _c3 - 1 <= 105440, '전시 3차 블록을 넘음'
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= PRM_LAST_G)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= PRM_LAST_C or LATE_FIRST_C <= x < LATE_FIRST_C + len(LATE_VALS))
 assert not _og and not _oc, f'다른 도메인 번호가 전시 블록(그룹 {G0}~{PRM_LAST_G}, 값 {C0}~{PRM_LAST_C})과 겹침: 그룹 {_og}, 값 {_oc}'
@@ -107,7 +118,7 @@ def pn(p): return html.escape(p).replace('_', '_<wbr>')
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
-NV = LC - C0 + 1 + len(LATE_VALS)
+NV = len(CODEID)
 NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이고, 다른 도메인과 겹치기 쉬운 이름은 `DISPLAY_`·`EXHIBITION_`·`SEARCH_` 접두어를 붙였다(`GROUP_NAME`, 생성기가 14개 도메인 그룹 이름과 겹치지 않는지 검사).'),

@@ -50,20 +50,27 @@ test("예외 처리함: 브라우저마다 데모 예외 하나를 처리 창으
   if (browserName === "chromium") {
     const row = page.getByRole("region", { name: "결제 행" }).getByRole("row", { name: /조회 한도 초과/ }).first();
     test.skip(!(await row.count()), "데모 결과 불명 결제가 이미 처리됨 (재시도)");
-    await row.getByRole("button", { name: "처리", exact: true }).click();
-    const d = dialog(page, "결제 예외 처리");
-    await d.getByRole("radio", { name: /수동 확정/ }).check();
-    await d.getByRole("textbox", { name: /처리 사유·메모/ }).fill(memo);
-    await d.getByRole("button", { name: "실패로 확정" }).click();
+    // 결과를 모르는 결제는 PG 조회로만 정해진다 (STB-105). 다시 켠 가짜 PG는 앞 거래를 잊어 "거래 없음" → 실패로 확정
+    await expect(row.getByRole("button", { name: "예외 완료" })).toHaveCount(0);
+    await row.getByRole("button", { name: "PG에 다시 조회" }).click();
+    const d = dialog(page, "PG에 다시 조회");
+    await d.getByRole("textbox", { name: "메모 (선택)" }).fill(memo);
+    await d.getByRole("button", { name: "조회", exact: true }).click();
     await expect(d).toBeHidden();
   } else if (browserName === "firefox") {
-    const row = page.getByRole("region", { name: "취소 행" }).getByRole("row").filter({ has: page.getByRole("button", { name: "완료 확정" }) }).first();
+    const row = page.getByRole("region", { name: "취소 행" }).getByRole("row").filter({ has: page.getByRole("button", { name: "완료 확정" }) }).first();   // 완료 확정 단추는 결과 불명 취소에만 있다
     test.skip(!(await row.count()), "데모 결과 불명 취소가 이미 처리됨 (재시도)");
+    // 다시 켠 가짜 PG에는 이 취소가 없다. 완료 확정은 거절되고 실패 확정만 된다 (STB-105)
     await row.getByRole("button", { name: "완료 확정" }).click();
-    const d = dialog(page, "취소 완료 확정");
-    await d.getByRole("textbox", { name: "PG 취소 거래번호" }).fill(`E2E-CANCEL-${Date.now()}`);
+    const no = dialog(page, "취소 완료 확정");
+    await no.getByRole("textbox", { name: /처리 사유·메모/ }).fill(memo);
+    await no.getByRole("button", { name: "완료로 확정" }).click();
+    await expect(no.getByRole("alert")).toBeVisible();
+    await no.getByRole("button", { name: "취소", exact: true }).click();
+    await row.getByRole("button", { name: "실패 확정" }).click();
+    const d = dialog(page, "취소 실패 확정");
     await d.getByRole("textbox", { name: /처리 사유·메모/ }).fill(memo);
-    await d.getByRole("button", { name: "완료로 확정" }).click();
+    await d.getByRole("button", { name: "실패로 확정" }).click();
     await expect(d).toBeHidden();
   } else {
     const row = page.getByRole("region", { name: "취소 행" }).getByRole("row").filter({ has: page.getByRole("button", { name: "재전송" }) }).first();

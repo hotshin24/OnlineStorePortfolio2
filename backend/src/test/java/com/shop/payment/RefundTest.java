@@ -521,7 +521,7 @@ class RefundTest {
         pg.prepare(pk, r -> {   // PG가 1,000원 적게 승인
             PgPayment ok = FakePgClient.cardApproval(r, OffsetDateTime.now());
             return new PgPayment(ok.status(), ok.paymentKey(), ok.lastTransactionKey(), ok.method(), ok.approvedAt(), amount - 1000, amount - 1000,
-                    null, true, ok.card(), null, ok.receiptUrl());
+                    null, true, ok.card(), null, ok.receiptUrl(), ok.orderId());
         });
         payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest(pk, amount));
 

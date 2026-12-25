@@ -77,10 +77,13 @@ class DailyCheckMonitorTest {
     @Autowired InventoryCheckMapper inv;
     @Autowired MemberAccountMapper mbr;
     @Autowired OrderDailyCheckService ordBatch;
+    @Autowired SumChecks sums;
+    private final BatchRunner.BatchContext quiet = org.mockito.Mockito.mock(BatchRunner.BatchContext.class, i -> i.getMethod().getName().equals("now") ? java.time.LocalDateTime.of(2026, 12, 6, 12, 0) : org.mockito.Mockito.RETURNS_DEFAULTS.answer(i));
     @Autowired PaymentDailyCheckService payBatch;
     @Autowired DeliveryDailyCheckService dlvBatch;
     @Autowired InventoryReconService invBatch;
     @Autowired MemberWithdrawalBatchService mbrBatch;
+    @Autowired com.shop.member.sanction.SanctionChecks sanctionChecks;
     @Autowired BatchMonitorService monitor;
 
     static final String JOB_COLS = "LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT, LAST_ALERT_REASON_CD, RESPONSIBLE_ADMIN_USER_ID, USE_YN,"
@@ -123,6 +126,7 @@ class DailyCheckMonitorTest {
     // ---------------------------------------------------------------- 규칙마다 위반 1건 (되돌리는 트랜잭션)
 
     /** 규칙 → 위반 행을 만드는 SQL. 다른 규칙·DB 제약에 걸리지 않게 테스트 데이터 행을 고른다 */
+    static final String SANCTION_COLS = "SANCTION_ID, MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, RELEASE_REQUESTED_BY_ADMIN_USER_ID, RELEASE_REQUESTED_AT, RELEASE_APPROVED_BY_ADMIN_USER_ID, RELEASED_AT, RELEASED_BY_TYPE_CD, RELEASED_BY, RELEASE_REASON_CD, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT";
     static final Map<String, List<String>> CASES = new LinkedHashMap<>();
 
     static {
@@ -140,12 +144,25 @@ class DailyCheckMonitorTest {
                 "DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = 5"));
         CASES.put("ITEM_PRICE_OWNERSHIP", List.of("UPDATE PRD_PRICE_HIST SET APPLY_START_AT = '2026-11-30 00:00:00' WHERE PRICE_HIST_ID = 3"));
         CASES.put("ORDERED_BEFORE_DISPLAY", List.of("UPDATE PRD_STYLE_COLOR c JOIN PRD_SKU k ON k.STYLE_COLOR_ID = c.STYLE_COLOR_ID SET c.FIRST_DISPLAYED_AT = '2026-12-31 00:00:00' WHERE k.SKU_ID = 5"));
-        CASES.put("CART_COUPON_SAME", List.of("UPDATE ORD_ORDER_ITEM_DETAIL SET CART_MEMBER_COUPON_ID = (SELECT IF(ORDER_ITEM_ID = 1, MIN(m.MEMBER_COUPON_ID), MAX(m.MEMBER_COUPON_ID)) FROM PRM_MEMBER_COUPON m), ITEM_CART_COUPON_DISCOUNT_AMT = 1 WHERE ORDER_ITEM_ID IN (1, 2)",
-                "UPDATE ORD_ORDER_ITEM SET ITEM_PAYMENT_AMT = ITEM_PAYMENT_AMT - 1 WHERE ORDER_ITEM_ID IN (1, 2)"));
+        CASES.put("CART_COUPON_SAME", List.of("UPDATE PRM_MEMBER_COUPON SET COUPON_STATUS_CD = 'USED', USED_ORDER_ID = 1, USED_AT = '2026-11-10 14:02:00' WHERE MEMBER_COUPON_ID = 8804",   // 쿠폰 상태 규칙에는 걸리지 않게
+                "UPDATE ORD_ORDER_ITEM_DETAIL SET CART_MEMBER_COUPON_ID = IF(ORDER_ITEM_ID = 1, 8801, 8804), ITEM_CART_COUPON_DISCOUNT_AMT = 1 WHERE ORDER_ITEM_ID IN (1, 2)",
+                "UPDATE ORD_ORDER_ITEM_DETAIL SET ITEM_PRODUCT_COUPON_DISCOUNT_AMT = ITEM_PRODUCT_COUPON_DISCOUNT_AMT - 2 WHERE ORDER_ITEM_ID = 1",   // 주문의 할인 합계는 그대로 둔다
+                "UPDATE ORD_ORDER_ITEM SET ITEM_PAYMENT_AMT = ITEM_PAYMENT_AMT + IF(ORDER_ITEM_ID = 1, 1, -1) WHERE ORDER_ITEM_ID IN (1, 2)"));
+        CASES.put("DISCOUNT_SUM", List.of("UPDATE ORD_ORDER_ITEM_DETAIL SET ITEM_PRODUCT_COUPON_DISCOUNT_AMT = ITEM_PRODUCT_COUPON_DISCOUNT_AMT + 1000 WHERE ORDER_ITEM_ID = 1",
+                "UPDATE ORD_ORDER_ITEM SET ITEM_PAYMENT_AMT = ITEM_PAYMENT_AMT - 1000 WHERE ORDER_ITEM_ID = 1"));
+        CASES.put("COUPON_STATE", List.of("UPDATE PRM_MEMBER_COUPON SET COUPON_STATUS_CD = 'AVAILABLE', USED_ORDER_ID = NULL, USED_AT = NULL WHERE MEMBER_COUPON_ID = 8801"));
         CASES.put("STATUS_HIST_CHAIN", List.of("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET BEFORE_STATUS_CD = 'PAID' WHERE ORDER_ITEM_ID = 1 AND AFTER_ORDER_ITEM_ROW_VER = 3"));
         // 탈퇴 회원 5의 끝난 주문에 수령인 정보가 남음 (구현 IM-865 A)
         CASES.put("WITHDRAWN_ORDER_PII", List.of("UPDATE ORD_ORDER SET MEMBER_ID = 5 WHERE ORDER_ID = 6", "UPDATE PAY_PAYMENT SET MEMBER_ID = 5 WHERE ORDER_ID = 6",
                 "UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = '2026-11-28', PII_RETENTION_END_DT = '2031-11-28' WHERE ORDER_ID = 6"));
+        // 자동 확정(이력 39)보다 먼저 만들어지고 끝나지 않은 반품 신청 (STB-59)
+        CASES.put("CONFIRMED_WITH_OPEN_CLAIM", List.of("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET STATUS_CHANGED_AT = CURDATE() - INTERVAL 1 HOUR WHERE ORDER_ITEM_STATUS_HIST_ID = 39",
+                "INSERT INTO CLM_CLAIM (CLAIM_NO, REQUEST_GROUP_NO, ORDER_ID, CLAIM_TYPE_CD, APPLICANT_TYPE_CD, REQUESTED_AT, CLAIM_STATUS_CD, STATUS_CHANGED_AT, AUTO_APPROVAL_YN, APPROVED_AT,"
+                        + " PICKUP_METHOD_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) SELECT 'C20261201-999999', 'C20261201-999999', ORDER_ID, 'RETURN', 'MEMBER', '2026-12-01', 'APPROVED', '2026-12-01', 'Y',"
+                        + " '2026-12-01', 'CUSTOMER_SEND', 'SYSTEM', 'test', CURDATE() - INTERVAL 2 DAY FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = 9",
+                "INSERT INTO CLM_CLAIM_ITEM (CLAIM_ID, CLAIM_ITEM_KIND_CD, ORDER_ITEM_ID, SKU_ID, REQUESTED_QTY, ITEM_RESULT_CD, CUSTOMER_REASON_CD, WITHDRAWAL_BASIS_CD, DEADLINE_JUDGMENT_CD,"
+                        + " RESTRICTION_JUDGMENT_CD, TAXATION_TYPE_CD, CREATED_BY_TYPE_CD, CREATED_BY) SELECT LAST_INSERT_ID(), 'ORDER_ITEM', 9, SKU_ID, 1, 'PENDING', 'SIMPLE_CHANGE_OF_MIND', 'SIMPLE_CHANGE_7D',"
+                        + " 'WITHIN_DEADLINE', 'NOT_APPLICABLE', 'TAXABLE', 'SYSTEM', 'test' FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = 9"));
         CASES.put("STATUS_CURRENT", List.of("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED' WHERE ORDER_ITEM_ID = 1"));
         CASES.put("ONE_CLICK_SAVED_METHOD", List.of("UPDATE PAY_PAYMENT SET PAYMENT_METHOD_CD = 'ONE_CLICK' WHERE PAYMENT_ID = 1",
                 "UPDATE PAY_PAYMENT_PROCESSING SET PAYMENT_WINDOW_TYPE_CD = 'BILLING', MID_PURPOSE_CD = 'BILLING' WHERE PAYMENT_ID = 1"));
@@ -167,7 +184,7 @@ class DailyCheckMonitorTest {
                 "UPDATE PAY_PAYMENT_PROCESSING SET PAYMENT_WINDOW_TYPE_CD = 'BILLING', MID_PURPOSE_CD = 'BILLING', SAVED_PAYMENT_METHOD_ID = 1 WHERE PAYMENT_ID = 6"));
         CASES.put("EASY_PAY_IDENTITY", List.of("UPDATE PAY_PAYMENT_METHOD_DETAIL SET PAYMENT_AUTHENTICATION_PROVIDER_CD = 'ISSUER' WHERE PAYMENT_ID = 4"));
         CASES.put("CANCEL_REASON_BASIS", List.of("UPDATE PAY_PAYMENT_REFUND SET REFUND_EXECUTION_REASON_CD = 'LATE_DEPOSIT_REFUND' WHERE PAYMENT_REFUND_ID = 3"));
-        CASES.put("TRANSFER_METHOD", List.of("UPDATE PAY_PAYMENT_REFUND_DETAIL SET TRANSFER_REFERENCE_NO = 'TRF-T-1', TRANSFER_STARTED_AT = '2026-12-01 10:00:00' WHERE PAYMENT_REFUND_ID = 1"));
+        CASES.put("TRANSFER_METHOD", List.of("UPDATE PAY_PAYMENT_REFUND_DETAIL SET TRANSFER_REFERENCE_NO = 'RT2612-1', TRANSFER_STARTED_AT = '2026-12-01 10:00:00' WHERE PAYMENT_REFUND_ID = 1"));
         CASES.put("REFUND_ACCOUNT", List.of("UPDATE PAY_PAYMENT_REFUND SET REFUND_METHOD_CD = 'DEPOSIT_CREDIT' WHERE PAYMENT_REFUND_ID = 1"));
         CASES.put("TRANSFER_HOLDER_MATCHED", List.of("UPDATE PAY_PAYMENT_REFUND SET REFUND_METHOD_CD = 'BANK_TRANSFER' WHERE PAYMENT_REFUND_ID = 1",
                 "UPDATE PAY_PAYMENT_REFUND_DETAIL SET REFUND_BANK_CD = '004', REFUND_ACCOUNT_NUMBER_ENC = X'01', REFUND_ACCOUNT_HOLDER_NM = '홍길동', ACCOUNT_HOLDER_VERIFICATION_RESULT_CD = 'MISMATCHED' WHERE PAYMENT_REFUND_ID = 1"));
@@ -181,16 +198,23 @@ class DailyCheckMonitorTest {
         CASES.put("GRADE_STANDARD_APPLY", List.of("UPDATE INV_STOCK_GRADE_STANDARD SET DEFAULTS_APPLIED_AT = NULL, DEFAULTS_APPLIED_STOCK_CNT = NULL WHERE STOCK_GRADE_STANDARD_ID = 4"));   // 적용되지 않은 채 하루 지남 (구현 IM-634 A)
         CASES.put("STOCK_ROW_MISSING", List.of("DELETE FROM INV_STOCK WHERE STOCK_ID = 22"));   // SKU 11 부산 행 (구현 IM-620 A)
         CASES.put("STOCK_LOCATION", List.of("UPDATE INV_STOCK SET WAREHOUSE_LOCATION_ID = 10 WHERE STOCK_ID = 17"));   // 이천 현재고가 부산 로케이션을 가리킴 (창고 WC-10 A)
+        CASES.put("SANCTION_MEMBER_STATUS", List.of("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'SUSPENDED' WHERE MEMBER_ID = 1"));   // 정지 제재 없이 상태만 바꿈
+        CASES.put("SANCTION_SUM_APPROVAL", List.of("INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9001, 1, 'REVIEW', 'ADMIN', 'REVIEW_ABUSE', 'ENDED', '2026-10-21 00:00:00', '2026-10-01 00:00:00', '2026-10-21 00:00:00', 7, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'ADMIN', '7', '2026-10-01 00:00:00')",
+                "INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9002, 1, 'REVIEW', 'ADMIN', 'REVIEW_ABUSE', 'ENDED', '2026-11-10 00:00:00', '2026-10-21 00:00:00', '2026-11-10 00:00:00', 9, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, 'ADMIN', '9', '2026-10-21 00:00:00')"));   // 20일 + 20일, 담당자는 다름
+        CASES.put("SANCTION_REPLACED_APPROVAL", List.of("INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9001, 1, 'ORDER', 'ADMIN', 'RETURN_ABUSE', 'RELEASED', '2026-11-01 00:00:00', '2026-10-01 00:00:00', NULL, 7, 1, '2026-10-01 00:00:00', 7, '2026-11-01 00:00:00', 1, '2026-11-01 00:00:00', 'ADMIN', '1', 'REPLACED', 1, 'ADMIN', '7', '2026-10-01 00:00:00')"));
+        CASES.put("SANCTION_RELEASE_HIST", List.of("INSERT INTO MBR_SANCTION (" + SANCTION_COLS + ") VALUES (9001, 1, 'ORDER', 'ADMIN', 'RETURN_ABUSE', 'ACTIVE', '2026-10-01 00:00:00', '2026-10-01 00:00:00', NULL, 7, 1, '2026-10-01 00:00:00', 7, '2026-11-01 00:00:00', NULL, NULL, NULL, NULL, NULL, 1, 'ADMIN', '7', '2026-10-01 00:00:00')"));
         CASES.put("WITHDRAWN_DETAIL_REMAINS", List.of("INSERT INTO MBR_MEMBER_DETAIL (MEMBER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (5, 'SYSTEM', 'test', NOW(6))"));
     }
 
     private Map<String, Long> allCounts() {
         Map<String, Long> all = new LinkedHashMap<>();
         all.putAll(counts(OrderDailyCheckService.RULES, ord::countCheck));
+        for (SumChecks.Rule r : SumChecks.ORDER) if (CASES.containsKey(r.code())) all.put(r.code(), sums.check(quiet, new SumChecks.Rule(r.code(), r.table(), r.idCol(), 2), new LinkedHashMap<>()));   // 번호로 나눠 보는 규칙 (STB-30 C)
         all.putAll(counts(PaymentDailyCheckService.RULES, pay::countCheck));
         all.putAll(counts(DeliveryDailyCheckService.RULES, dlv::countCheck));
         all.putAll(counts(InventoryReconService.RULES, inv::countCheck));
         all.putAll(counts(MemberWithdrawalBatchService.CHECK_RULES, mbr::countCheck));
+        all.putAll(counts(com.shop.member.sanction.SanctionChecks.RULES, sanctionChecks::count));
         return all;
     }
 
@@ -257,7 +281,7 @@ class DailyCheckMonitorTest {
         Map<String, Object> pp = jdbc.queryForMap("SELECT PG_APPROVAL_TRANSACTION_NO, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID = 2");
         Map<String, Object> cd = jdbc.queryForMap("SELECT UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PAY_PAYMENT_REFUND_DETAIL WHERE PAYMENT_REFUND_ID = 1");
         jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET PG_APPROVAL_TRANSACTION_NO = NULL WHERE PAYMENT_ID = 2");
-        jdbc.update("UPDATE PAY_PAYMENT_REFUND_DETAIL SET TRANSFER_REFERENCE_NO = 'TRF-T-1', TRANSFER_STARTED_AT = '2026-12-01 10:00:00' WHERE PAYMENT_REFUND_ID = 1");
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND_DETAIL SET TRANSFER_REFERENCE_NO = 'RT2612-1', TRANSFER_STARTED_AT = '2026-12-01 10:00:00' WHERE PAYMENT_REFUND_ID = 1");
         jdbc.update("UPDATE PAY_PAYMENT_REFUND SET REFUND_EXECUTION_REASON_CD = 'LATE_DEPOSIT_REFUND' WHERE PAYMENT_REFUND_ID = 3");
         try {
             BatchRunRow r = payBatch.dailyCheck();
@@ -363,7 +387,8 @@ class DailyCheckMonitorTest {
     @DisplayName("실행기: 진행을 적을 때 잠금 만료도 늘어, 한도를 넘겨 도는 멀쩡한 실행을 다음 실행이 넘겨받지 못한다 (BT-3 A, BT-8 A, STB-83)")
     void progressExtendsLock() {
         String jobCd = "PAY_MONITOR";
-        int limit = lockMinutes(jobCd);
+        int limit = stallMinutes(jobCd);
+        assertThat(limit * 3 - 1).as("세 번째 대상이면 시작한 때의 잠금은 지났다").isGreaterThan(lockMinutes(jobCd));
         List<Integer> done = new ArrayList<>();
         BatchRunRow r = runner.run(jobCd, ctx -> ctx.each(List.of(1, 2, 3), String::valueOf, i -> {
             clock.set(LocalDateTime.now(clock).plusMinutes(limit).minusSeconds(5));
@@ -374,6 +399,40 @@ class DailyCheckMonitorTest {
         assertThat(done).containsExactly(1, 2, 3);
         assertThat(r.batchRunStatusCd).isEqualTo("SUCCEEDED");
         assertThat(jdbc.queryForMap("SELECT CURRENT_BATCH_RUN_ID R, LOCK_EXPIRES_AT L FROM SYS_BATCH_JOB WHERE JOB_CD = ?", jobCd)).containsEntry("R", null).containsEntry("L", null);
+    }
+
+    private int stallMinutes(String jobCd) {
+        return jdbc.queryForObject("SELECT NO_PROGRESS_LIMIT_MINUTE_CNT FROM SYS_BATCH_JOB WHERE JOB_CD = ?", Integer.class, jobCd);
+    }
+
+    @Test
+    @DisplayName("실행기: 진행을 적은 뒤의 잠금은 지금 + 진행 없음 한도다. 한도 안에는 다음 실행이 넘겨받지 못하고, 1초라도 넘으면 실행 한도 전이어도 넘겨받는다 (STB-90)")
+    void lockAfterProgressIsStallLimit() {
+        String jobCd = "PAY_MONITOR";
+        int stall = stallMinutes(jobCd);
+        jdbc.update("UPDATE SYS_BATCH_JOB SET EXECUTION_LIMIT_MINUTE_CNT = 60 WHERE JOB_CD = ?", jobCd);   // 실행 한도로 늘렸다면 1시간 뒤까지 막힌다
+        List<String> done = new ArrayList<>();
+        try {
+            BatchRunRow old = runner.run(jobCd, ctx -> {
+                LocalDateTime start = LocalDateTime.now(clock);
+                assertThat(expires(jobCd)).as("시작할 때는 실행 한도").isEqualTo(start.plusMinutes(60));
+                clock.set(start.plusSeconds(30));
+                ctx.progress();
+                assertThat(expires(jobCd)).as("진행을 적은 뒤").isEqualTo(start.plusSeconds(30).plusMinutes(stall));
+                clock.set(start.plusSeconds(30).plusMinutes(stall));
+                assertThat(runner.run(jobCd, c -> done.add("한도 안"))).isNull();
+                clock.set(start.plusSeconds(31).plusMinutes(stall));
+                assertThat(runner.run(jobCd, c -> done.add("한도 밖")).batchRunStatusCd).isEqualTo("SUCCEEDED");
+            });
+            assertThat(done).containsExactly("한도 밖");
+            assertThat(status(old.batchRunId)).as("넘겨받을 때 앞 실행을 중단으로 적는다").isEqualTo("ABORTED");
+        } finally {
+            jdbc.update("UPDATE SYS_BATCH_JOB SET EXECUTION_LIMIT_MINUTE_CNT = 5 WHERE JOB_CD = ?", jobCd);
+        }
+    }
+
+    private LocalDateTime expires(String jobCd) {
+        return jdbc.queryForObject("SELECT LOCK_EXPIRES_AT FROM SYS_BATCH_JOB WHERE JOB_CD = ?", LocalDateTime.class, jobCd);
     }
 
     @Test

@@ -77,4 +77,10 @@ public interface ProductMapper {
     /** 주문 줄의 가격·고시 사본이 가리키는 원본과 같으면 1 (OC-303 A, OC-328 A, STB-69) */
     int countMatchingOrderLine(@Param("l") com.shop.product.domain.OrderedLine line, @Param("styleColorId") long styleColorId,
                                @Param("orderedAt") java.time.LocalDateTime orderedAt);
+
+    /** 숨기지 않은 사이즈의 컬러 */
+    Long findStyleColorIdOfSku(@Param("skuId") long skuId);
+
+    List<com.shop.product.domain.ColorItem> findColorItems(@Param("now") LocalDateTime now, @Param("channel") String channel,
+                                                           @Param("styleColorIds") java.util.Collection<Long> styleColorIds);
 }

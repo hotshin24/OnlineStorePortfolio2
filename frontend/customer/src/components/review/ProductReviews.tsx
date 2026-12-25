@@ -70,19 +70,28 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
   // 내가 누른 것: 아직 묻지 않은 상품평만, 한 번에 30개까지. 실패해도 목록은 그대로다
   const items = useMemo(() => data?.items ?? [], [data]);
   const signedIn = session.status === "signedIn";
+  // 회원이 바뀌면 앞 사람이 누른 것과 신고 창을 바로 버린다
+  const owner = session.owner ?? "";
+  const [mineOf, setMineOf] = useState(owner);
+  if (mineOf !== owner) {
+    setMineOf(owner);
+    setMine({});
+    setReport(null);
+    setCanceling(null);
+  }
   const asked = useRef<Set<number>>(new Set());
+  const askedBy = useRef("");
   useEffect(() => {
-    if (!signedIn) {
-      asked.current = new Set();
-      return;
-    }
+    if (!signedIn || askedBy.current !== owner) asked.current = new Set();
+    askedBy.current = owner;
+    if (!signedIn) return;
     const ids = items.filter((r) => r.notice === null && !asked.current.has(r.reviewId)).map((r) => r.reviewId).slice(0, 30);
     if (ids.length === 0) return;
     ids.forEach((i) => asked.current.add(i));
     getReactions(ids)
-      .then((r) => setMine((m) => ({ ...m, ...Object.fromEntries(r.map((x) => [x.reviewId, x])) })))
+      .then((r) => askedBy.current === owner && setMine((m) => ({ ...m, ...Object.fromEntries(r.map((x) => [x.reviewId, x])) })))
       .catch(() => ids.forEach((i) => asked.current.delete(i)));
-  }, [items, signedIn]);
+  }, [items, signedIn, owner]);
 
   // Load more 뒤 새로 온 첫 상품평으로 초점
   useEffect(() => {

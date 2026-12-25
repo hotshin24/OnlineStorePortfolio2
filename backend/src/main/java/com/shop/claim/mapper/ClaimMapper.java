@@ -27,11 +27,19 @@ public interface ClaimMapper {
     int approveItem(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("at") LocalDateTime at,
                     @Param("ut") String ut, @Param("ub") String ub);
     int sumApproved(@Param("claimId") long claimId);
+
+    int sumSellerFaultReturned(long orderId);
     Map<String, Object> findOrder(@Param("orderNo") String orderNo);
     int countPendingItems(@Param("claimId") long claimId);
     ClaimRows.Claim lockClaimById(@Param("claimId") long claimId);
     int complete(@Param("claimId") long claimId, @Param("rowVer") long rowVer, @Param("at") LocalDateTime at,
                  @Param("ut") String ut, @Param("ub") String ub);
+    /** 오지 않은 반품 닫기 (STB-103) */
+    int rejectNotArrivedItems(@Param("claimId") long claimId, @Param("at") LocalDateTime at, @Param("ut") String ut, @Param("ub") String ub);
+    int rejectNotArrived(@Param("claimId") long claimId, @Param("rowVer") long rowVer, @Param("evidence") String evidence, @Param("at") LocalDateTime at,
+                         @Param("ut") String ut, @Param("ub") String ub);
+    ClaimRows.Claim findClosedNotArrived(@Param("orderItemId") long orderItemId);
+    List<Map<String, Object>> listNotArrivedChecks(@Param("claimId") long claimId);
     List<Map<String, Object>> listClaims(@Param("orderId") long orderId);
     List<Map<String, Object>> listItems(@Param("orderId") long orderId);
     /** 관리자 반품 목록 (IM-958 A) */

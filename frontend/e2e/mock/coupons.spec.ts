@@ -145,6 +145,21 @@ test("더 보기와 목록 오류: 겹친 쿠폰은 한 번만, 목록이 실패
   await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
 });
 
+test("다른 회원으로 바뀌면, 그 회원의 쿠폰을 읽지 못해도 앞 사람의 쿠폰은 남지 않는다 (STB-97)", async ({ page }) => {
+  const tok = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString("base64url")}.s`;
+  let who = "1";
+  await open(page, { list: (_u, r) => (r.request().headers().authorization === `Bearer ${tok("2")}` ? json(r, {}, 500) : json(r, { items: available, nextCursor: null, totalCount: 5 })), code: (r) => json(r, { code: "UNAUTHORIZED" }, 401) });
+  await page.route("**/api/members/token/refresh", (r) => json(r, { accessToken: tok(who), identityReverificationRequired: false }));
+  await page.reload();
+  await expect(item(page, "Knitwear 10%")).toBeVisible();
+  who = "2"; // 다른 탭에서 다른 회원이 로그인했다
+  await page.getByLabel("Coupon code").fill("WELCOME26");
+  await page.getByRole("button", { name: "Add coupon" }).click();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await expect(page.getByLabel("Coupon code")).toHaveValue("");
+});
+
 // 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만
 test("화면 사진", async ({ page }, info) => {
   const dir = process.env.SHOTS;

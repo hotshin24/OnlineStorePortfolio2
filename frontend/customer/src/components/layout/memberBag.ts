@@ -38,7 +38,7 @@ function set(next: State | null): void {
 }
 const patch = (p: Partial<State>) => state && set({ ...state, ...p });
 
-/** 토큰의 회원 번호. 읽지 못하면 null (session.ts와 같은 셈. 6번의 회원 나누기와 합친 뒤에는 session의 owner를 쓴다) */
+/** 토큰의 회원 번호. 읽지 못하면 null (session.ts와 같은 셈). 보내기 직전의 토큰을 확인할 때 쓴다 */
 function memberOf(token: string | undefined): string | null {
   try {
     return JSON.parse(atob(token!.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub ?? null;
@@ -47,7 +47,7 @@ function memberOf(token: string | undefined): string | null {
   }
 }
 /** 지금 로그인한 회원의 번호 */
-const ownerOf = (s: Session): string | null => (s.status === "signedIn" ? memberOf(s.accessToken) : null);
+const ownerOf = (s: Session): string | null => (s.status === "signedIn" ? (s.owner ?? null) : null);
 /** 화면의 주인과 보낼 토큰의 회원이 모두 이 회원인가 */
 const mine = (owner: string) => state?.owner === owner && memberOf(accessToken() ?? undefined) === owner;
 

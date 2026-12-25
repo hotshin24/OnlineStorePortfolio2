@@ -74,7 +74,7 @@ table(t='SUPPLIER', ko='생산 협력사 상세 (외부 업체와 1:1)', en='Pro
  keep='외부 업체 행을 따름. 담당자 연락처 JSON은 거래 종료 + 정책값 `SUPPLIER_CONTACT_RETENTION`(12개월) 뒤 NULL', pii=True,
  cols=[
  ('식별', [
-  fk('EXTERNAL_VENDOR_ID', '외부 업체 식별 번호', 'External Vendor Identifier', 'SYS_EXTERNAL_VENDOR', desc='PK. 외부 업체 유형이 생산 협력사 `PRODUCTION_SUPPLIER`인 행만 (앱 검사 + 매일 검증, WC-203 A, 시스템 SY-66 A).'),
+  fk('EXTERNAL_VENDOR_ID', '외부 업체 식별 번호', 'External Vendor Identifier', 'SYS_EXTERNAL_VENDOR', extra='PK', desc='PK. 외부 업체 유형이 생산 협력사 `PRODUCTION_SUPPLIER`인 행만 (앱 검사 + 매일 검증, WC-203 A, 시스템 SY-66 A).'),
  ]),
  ('역할', [
   yn('SEWING_ROLE_YN', '봉제 역할 여부', 'Sewing Role', 'N', '임가공(CMT) 봉제 공장 (WC-203 A).'),
@@ -667,7 +667,7 @@ table(t='EXCHANGE_RATE', ko='환율', en='Exchange Rate',
  check=['`CURRENCY_CD <> \'KRW\'`', '`APPLY_START_DT <= APPLY_END_DT`'])
 
 # =========================================================== 19. 선적 (통관 포함)
-table(t='SHIPMENT', ko='선적 (통관 포함)', en='Import Shipment',
+table(t='CARGO_SHIPMENT', ko='선적 (통관 포함)', en='Import Shipment',
  desc='해외 생산품의 B/L 1건 = 1행. 포워더, 운송 수단, 출항·도착, 그리고 수입신고(관세·수입 부가세)를 같은 행에 둔다 (WC-233 A, WC-234 A). 한 B/L을 나눠 신고하면 선적 행을 나눈다. '
       '과세가격 구성(상품 대가, 수입항까지 운임·보험료, 해외 공장에 무상 지급한 사급 자재, 기타 가산)은 JSON으로 남긴다 (관세법 30조 1항, WC-265 A). '
       '예: B/L HCMBSN26100801, 10-08 호찌민 출항, 10-15 부산 도착, 신고 10-16, 과세가격 13,570,344원, 관세 1,764,144원, 수입 부가세 1,533,448원.',
@@ -705,24 +705,24 @@ table(t='SHIPMENT', ko='선적 (통관 포함)', en='Import Shipment',
      '선적 상품 행별 상품 대가·운임·보험료·사급 자재 가산액(근거 자재 원장 행 ID)·기타 가산·과세가격. 합계 = 신고 과세가격 (앱 검사, 관세법 30조 1항 3·6호, WC-265 A).'),
  ]),
  ],
- idx=['UK `UK_SCM_SHIPMENT_BL_NO` (`BL_NO`)', 'UK `UK_SCM_SHIPMENT_IMPORT_DECLARATION_NO` (`IMPORT_DECLARATION_NO`)', 'IX `IX_SCM_SHIPMENT_FORWARDER_VENDOR_ID` (`FORWARDER_VENDOR_ID`, FK)',
-      'IX `IX_SCM_SHIPMENT_CUSTOMS_EXCHANGE_RATE_ID` (`CUSTOMS_EXCHANGE_RATE_ID`, FK)', 'IX `IX_SCM_SHIPMENT_CUSTOMS_BROKER_VENDOR_ID` (`CUSTOMS_BROKER_VENDOR_ID`, FK)'],
+ idx=['UK `UK_SCM_CARGO_SHIPMENT_BL_NO` (`BL_NO`)', 'UK `UK_SCM_CARGO_SHIPMENT_IMPORT_DECLARATION_NO` (`IMPORT_DECLARATION_NO`)', 'IX `IX_SCM_CARGO_SHIPMENT_FORWARDER_VENDOR_ID` (`FORWARDER_VENDOR_ID`, FK)',
+      'IX `IX_SCM_CARGO_SHIPMENT_CUSTOMS_EXCHANGE_RATE_ID` (`CUSTOMS_EXCHANGE_RATE_ID`, FK)', 'IX `IX_SCM_CARGO_SHIPMENT_CUSTOMS_BROKER_VENDOR_ID` (`CUSTOMS_BROKER_VENDOR_ID`, FK)'],
  check=['`IMPORT_DECLARATION_NO IS NULL OR (DECLARED_DT IS NOT NULL AND CUSTOMS_EXCHANGE_RATE_VAL IS NOT NULL AND CUSTOMS_VALUE_KRW_AMT IS NOT NULL AND CUSTOMS_DUTY_AMT IS NOT NULL AND IMPORT_VAT_AMT IS NOT NULL AND CUSTOMS_BROKER_VENDOR_ID IS NOT NULL)` (신고하면 통관 칸 필수)'])
 
 # =========================================================== 20. 선적 상품
-table(t='SHIPMENT_ITEM', ko='선적 상품', en='Import Shipment Item',
+table(t='CARGO_SHIPMENT_ITEM', ko='선적 상품', en='Import Shipment Item',
  desc='선적 × 입고 예정(납품 차수) 1행: 실린 수량. 한 선적에 여러 발주 납품이, 한 납품이 여러 선적에 나뉘어 실린다 (N:M, WC-233 A). FOB·CIF 매입 확정과 부대비 배분이 이 행을 기준으로 한다. 예: 코트 60장(입고 예정 #31), 니트 120장(#35).',
  basis='WC-233 A, WC-237 A, WC-240 A', pk='대리 PK `SHIPMENT_ITEM_ID` `AUTO_INCREMENT`', delete='지우지 않는다', part='없음', keep='선적과 같다',
  cols=[
  ('식별', [
   ('SHIPMENT_ITEM_ID', '선적 상품 고유 식별 번호', 'Shipment Item Unique Identifier', ID, 'N', '', 'PK', ''),
-  fk('SHIPMENT_ID', '선적 식별 번호', 'Shipment Identifier', P + 'SHIPMENT'),
+  fk('SHIPMENT_ID', '선적 식별 번호', 'Shipment Identifier', P + 'CARGO_SHIPMENT'),
   fk('INBOUND_PLAN_ID', '입고 예정 식별 번호', 'Inbound Plan Identifier', 'INV_INBOUND_PLAN'),
   fk('PURCHASE_ORDER_LINE_ID', '발주 라인 식별 번호', 'Purchase Order Line Identifier', P + 'PURCHASE_ORDER_LINE', desc='입고 예정의 발주 라인과 같다 (매일 검증).'),
  ]),
  ('수량', [cnt('SHIPPED_QTY', '선적 수량', 'Shipped Quantity', '0 초과. 입고 예정별 합계 ≤ 예정 수량 (앱 검사).')]),
  ],
- idx=['UK `UK_SCM_SHIPMENT_ITEM_SHIPMENT_PLAN` (`SHIPMENT_ID`, `INBOUND_PLAN_ID`)', 'IX `IX_SCM_SHIPMENT_ITEM_INBOUND_PLAN_ID` (`INBOUND_PLAN_ID`, FK)', 'IX `IX_SCM_SHIPMENT_ITEM_ORDER_LINE_ID` (`PURCHASE_ORDER_LINE_ID`, FK)'],
+ idx=['UK `UK_SCM_CARGO_SHIPMENT_ITEM_SHIPMENT_PLAN` (`SHIPMENT_ID`, `INBOUND_PLAN_ID`)', 'IX `IX_SCM_CARGO_SHIPMENT_ITEM_INBOUND_PLAN_ID` (`INBOUND_PLAN_ID`, FK)', 'IX `IX_SCM_CARGO_SHIPMENT_ITEM_ORDER_LINE_ID` (`PURCHASE_ORDER_LINE_ID`, FK)'],
  check=['`SHIPPED_QTY > 0`'])
 
 # =========================================================== 21. 입고 원가
@@ -772,7 +772,7 @@ table(t='LANDED_COST_CHARGE', ko='부대비 청구', en='Landed Cost Charge',
   ('LANDED_COST_CHARGE_ID', '부대비 청구 고유 식별 번호', 'Landed Cost Charge Unique Identifier', ID, 'N', '', 'PK', ''),
   fk('BILLING_VENDOR_ID', '청구 업체 식별 번호', 'Billing Vendor Identifier', 'SYS_EXTERNAL_VENDOR', desc='포워더·관세사·검사 업체·협력사. 관세는 관세사 대납 청구.'),
   cd('LANDED_COST_TYPE_CD', '부대비 유형 코드', 'Landed Cost Type Code', n=20, desc='`ATTR1` 배분 기준 (WC-237 A).'),
-  fk('SHIPMENT_ID', '선적 식별 번호', 'Shipment Identifier', P + 'SHIPMENT', 'Y', extra='CK (테이블 수준)', desc='발주와 ' + _ONE),
+  fk('SHIPMENT_ID', '선적 식별 번호', 'Shipment Identifier', P + 'CARGO_SHIPMENT', 'Y', extra='CK (테이블 수준)', desc='발주와 ' + _ONE),
   fk('PURCHASE_ORDER_ID', '발주 식별 번호', 'Purchase Order Identifier', P + 'PURCHASE_ORDER', 'Y'),
  ]),
  ('금액', [
@@ -809,7 +809,7 @@ table(t='PURCHASE_LEDGER', ko='매입 확정 원장', en='Purchase Ledger',
  ]),
  ('확정 대상', [
   fk('INBOUND_PLAN_ID', '입고 예정 식별 번호', 'Inbound Plan Identifier', 'INV_INBOUND_PLAN', 'Y', extra='CK (테이블 수준)', desc='국내·DDP 판매 상품·사은품·운영자재. 확정 행은 세 대상 중 ' + _ONE),
-  fk('SHIPMENT_ITEM_ID', '선적 상품 식별 번호', 'Shipment Item Identifier', P + 'SHIPMENT_ITEM', 'Y', desc='FOB·CIF.'),
+  fk('SHIPMENT_ITEM_ID', '선적 상품 식별 번호', 'Shipment Item Identifier', P + 'CARGO_SHIPMENT_ITEM', 'Y', desc='FOB·CIF.'),
   fk('MATERIAL_LEDGER_ID', '자재 원장 입고 행 식별 번호', 'Material Ledger Inbound Identifier', P + 'MATERIAL_LEDGER', 'Y', desc='원단·부자재.'),
  ]),
  ('금액', [
@@ -1020,7 +1020,7 @@ TABLE_GROUPS = [
  ('원가 기획', [P + x for x in ('STYLE_TARGET_COST', 'SET_COST_ALLOCATION')]),
  ('발주', [P + x for x in ('PRODUCTION_PLAN', 'PURCHASE_ORDER', 'PURCHASE_ORDER_LINE', 'PURCHASE_ORDER_CHANGE', 'PURCHASE_ORDER_DOCUMENT')]),
  ('입고·검품', [P + x for x in ('DELIVERY_CONFIRMATION', 'DELIVERY_RECEIPT', 'FACTORY_INSPECTION', 'VENDOR_RETURN')]),
- ('외화·수입', [P + x for x in ('EXCHANGE_RATE', 'SHIPMENT', 'SHIPMENT_ITEM')]),
+ ('외화·수입', [P + x for x in ('EXCHANGE_RATE', 'CARGO_SHIPMENT', 'CARGO_SHIPMENT_ITEM')]),
  ('원가·대금', [P + x for x in ('RECEIPT_COST', 'LANDED_COST_CHARGE', 'PURCHASE_LEDGER', 'SUPPLIER_PAYMENT')]),
  ('일정·품질·시즌', [P + x for x in ('PRODUCTION_SCHEDULE', 'COLOR_LOT_INSPECTION', 'COLOR_SWATCH', 'SEASON_PLAN')]),
 ]
@@ -1128,9 +1128,9 @@ CONFIRMED_TABLES = set()
 CONFIRM = [
  ('테이블 이름', '28개 모두 후보 (WC-252 A). 본체만 써서 운영자재 `SCM_SUPPLY_ITEM`과 협력사 `SCM_SUPPLIER`가 비슷하다.', '테이블 28개'),
  ('회계 확인', '상품 대가 환산 환율(선적일·입고일 매매기준율, WC-236 A), 매입 확정 시점(인도 조건, WC-240 A), 사급 자재 사용 원가 배분(발주 수량 비율, 반영 해석) [확인 필요: 회계].', '`SCM_RECEIPT_COST`, `SCM_PURCHASE_LEDGER`'),
- ('세무 확인', '역외거래 범위와 7년 보관(WC-264 A), 수입 부가세 공제 자료(WC-234 A) [확인 필요: 세무].', '`TRADE_DOCUMENT_RETENTION_OVERSEAS`, `SCM_SHIPMENT`'),
+ ('세무 확인', '역외거래 범위와 7년 보관(WC-264 A), 수입 부가세 공제 자료(WC-234 A) [확인 필요: 세무].', '`TRADE_DOCUMENT_RETENTION_OVERSEAS`, `SCM_CARGO_SHIPMENT`'),
  ('법무 확인', '하도급 적용 판정 기준(중견기업 매출액, WC-258 A), 대금 연동 기재 예외의 실제 적용(WC-260 A), 지연 이자 고시 이율(WC-263 A) [확인 필요: 법무].', '`SCM_PURCHASE_ORDER`, `SCM_SUPPLIER_PAYMENT`'),
- ('외부 자료', '환율 수집 출처(은행·관세청, WC-231 A), 관세사 수입신고필증 자료 형식(WC-265 A), 외부 검사 업체 보고서 형식(WC-227 A) [확인 필요].', '`SCM_EXCHANGE_RATE`, `SCM_SHIPMENT`'),
+ ('외부 자료', '환율 수집 출처(은행·관세청, WC-231 A), 관세사 수입신고필증 자료 형식(WC-265 A), 외부 검사 업체 보고서 형식(WC-227 A) [확인 필요].', '`SCM_EXCHANGE_RATE`, `SCM_CARGO_SHIPMENT`'),
  ('정책값', '`SOURCING_POLICY` 12개 중 4개가 [미정] (CM-26 A).', '`SOURCING_POLICY`'),
  ('코드 값 [제안]', '부자재 종류, 공정 단계, 원단 가공 유형의 허용 색차, 지연 사유는 예시 값이다.', '공통코드'),
  ('다른 도메인 반영 [닫힘]', '2026-12-20 닫음: 넘긴 일이 모두 반영됐다: 재고 IC-530~IC-532, 상품 PC-340~PC-341, 정산 WC-67~WC-72, 시스템 SY-66~SY-67, 관리자 AD-34, 배치 BT-52, 알림 NT-50, 회원 C-290, 통계 ST-39.', '정책명세 넘김 사항'),
@@ -1139,3 +1139,10 @@ CONFIRM = [
 
 PHASE = {t['t']: '4차' for t in T}  # 차수-2 A
 PHASE_COL = {}
+
+# 4차 첫 줄 표 (WC-435 조건부 A, 2026-12-25)
+import os as _os4, sys as _sys4
+_sys4.path.insert(0, _os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), '..', 'util'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4.py'), encoding='utf-8').read(), 'phase4.py', 'exec'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4b.py'), encoding='utf-8').read(), 'phase4b.py', 'exec'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4c.py'), encoding='utf-8').read(), 'phase4c.py', 'exec'))

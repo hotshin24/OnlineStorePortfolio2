@@ -105,7 +105,9 @@ add('REFRESH_TOKEN_REVOCATION_REASON','리프레시 토큰 폐기 사유','Refre
 add('EXTERNAL_IDENTITY_LOG_TYPE','외부 인증 연동 유형','External Authentication Type','`MBR_EXTERNAL_IDENTITY_LOG.EXTERNAL_IDENTITY_LOG_TYPE_CD`','Y',[],from_codes('EXTERNAL_IDENTITY_LOG_TYPE_CD'),'컬럼 검토 C-193 B, C-197 A')
 add('DEVICE_SESSION_TYPE','기기·세션 행 유형','Device Session Row Type','`MBR_DEVICE_SESSION.DEVICE_SESSION_TYPE_CD`, `MBR_DEVICE_SESSION.PARENT_DEVICE_SESSION_TYPE_CD`','Y',[],from_codes('DEVICE_SESSION_TYPE_CD'),'컬럼 검토 C-205 A, C-207 A')
 add('WISHLIST_SOURCE','찜 등록 화면','Wishlist Source Screen','`MBR_WISHLIST_ITEM.WISHLIST_SOURCE_CD`','Y',[],from_codes('WISHLIST_SOURCE_CD'),'컬럼 검토 C-214 A')
-add('RESTOCK_REQUEST_SOURCE','재입고 알림 신청 경로','Restock Notification Request Source','`MBR_RESTOCK_NOTIFICATION_REQUEST.REQUEST_SOURCE_CD`','Y',[],from_codes('REQUEST_SOURCE_CD'),'주문 OC-51 B')
+add('RESTOCK_REQUEST_SOURCE','재입고 알림 신청 경로','Restock Notification Request Source','`MBR_PRODUCT_NOTIFICATION_REQUEST.REQUEST_SOURCE_CD`','Y',[],from_codes('REQUEST_SOURCE_CD'),'주문 OC-51 B')
+add('PRODUCT_NOTIFICATION_REQUEST_TYPE','상품 알림 신청 유형','Product Notification Request Type','`MBR_PRODUCT_NOTIFICATION_REQUEST.NOTIFICATION_REQUEST_TYPE_CD`','Y',[],from_codes('NOTIFICATION_REQUEST_TYPE_CD'),'C-402 A')
+add('PRODUCT_NOTIFICATION_REQUEST_STATUS','상품 알림 신청 처리 상태','Product Notification Request Status','`MBR_PRODUCT_NOTIFICATION_REQUEST.REQUEST_STATUS_CD`','Y',[],from_codes('REQUEST_STATUS_CD'),'C-402 A')
 add('IDENTITY_VERIFICATION_PURPOSE','본인인증 요청 목적','Identity Verification Purpose','`MBR_EXTERNAL_IDENTITY_LOG.VERIFICATION_PURPOSE_CD`','Y',[],from_codes('VERIFICATION_PURPOSE_CD'),'4-2, 30')
 add('IDENTITY_VERIFICATION_METHOD','본인인증 수단','Identity Verification Method','`MBR_EXTERNAL_IDENTITY_LOG.VERIFICATION_METHOD_CD`','Y',[],from_codes('VERIFICATION_METHOD_CD'),'선행 13-2')
 add('IDENTITY_VERIFICATION_RESULT','본인인증 결과','Identity Verification Result','`MBR_EXTERNAL_IDENTITY_LOG.VERIFICATION_RESULT_CD`','Y',[],from_codes('VERIFICATION_RESULT_CD'),'')
@@ -206,7 +208,7 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('DELIVERY_ADDRESS_MAX_COUNT','회원당 배송지 최대 개수','Max Delivery Addresses per Member','애플리케이션이 등록 때 검사 (C-64) [확정 2026-11-23]',['20','개']),
      ('PAYMENT_FAILURE_WINDOW','결제 실패 집계 시간','Payment Failure Window','',['1','시간']),('PAYMENT_FAILURE_LIMIT','결제 실패 허용 횟수','Payment Failure Limit','',['5','회']),
      ('PAYMENT_RESTRICTION_PERIOD','결제 자동 제한 기간','Payment Restriction Period','',['24','시간']),
-     ('RETURN_ABUSE_RATE','반품 남용 검토 반품률','Return Abuse Review Rate','',['[미정]','%']),
+     ('RETURN_ABUSE_RATE','반품 남용 검토 반품률','Return Abuse Review Rate','고객 귀책이 확인된 반품만 센다. 화면에 표시만 하고 자동으로 제재하지 않는다 (CM-58 A)',['50','%']),
      ('EMPLOYEE_REVERIFICATION_CYCLE','임직원 재인증 주기','Employee Reverification Cycle','',['12','개월']),
      ('RECENTLY_VIEWED_DISPLAY_LIMIT','최근 본 상품 표시 개수','Recently Viewed Display Limit','',['50','개']),('RECENTLY_VIEWED_RETENTION','최근 본 상품 보관 기간','Recently Viewed Retention','',['30','일']),
      ('RESTOCK_SENT_RETENTION','재입고 알림 발송 뒤 보관 기간','Restock Notification Retention After Sending','발송한 신청 행을 지우기까지 (R-1 B)',['30','일']),
@@ -218,7 +220,7 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('REFRESH_TOKEN_VALID_PERIOD','리프레시 토큰 유효 기간','Refresh Token Valid Period','발급 때 기기·세션 행 토큰 만료 일시 = 발급 일시 + 이 기간 (C-277 A). 값은 구현 IM-25 A 설정값 14일을 C-293 A로 확정',['14','일']),
      ('REFRESH_TOKEN_REUSE_GRACE_PERIOD','리프레시 토큰 동시 재발급 허용 간격','Refresh Token Reuse Grace Period','회전 뒤 이 시간 안에 같은 토큰이 다시 오면 계열을 폐기하지 않고 재시도 오류만 준다 (C-111 B). 값은 가정 [확인 필요]',['10','초']),
      ('REFRESH_TOKEN_FAMILY_RETENTION_PERIOD','리프레시 토큰 계열 보관 기간','Refresh Token Family Retention Period','계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 30일 확정, 지우는 작업은 `MBR_RETENTION_PURGE` (C-305 C)',['30','일']),
-     ('UNSUBSCRIBE_LINK_VALID_PERIOD','수신거부 링크 유효 기간','Unsubscribe Link Valid Period','광고 메시지의 로그인 없는 수신거부 링크(서명 토큰)를 받는 기간. 제안 90일 (C-268 A, 2차)',['[미정]','일']),
+     ('UNSUBSCRIBE_LINK_VALID_PERIOD','수신거부 링크 유효 기간','Unsubscribe Link Valid Period','광고 메시지의 로그인 없는 수신거부 링크(서명 토큰)를 받는 기간. 지난 뒤에도 로그인 없이 거부할 수 있는 다른 길을 둔다 (C-268 A, CM-58 A, 2차)',['90','일']),
      ('PASSWORD_MIN_LENGTH','회원 비밀번호 최소 길이','Member Password Minimum Length','가입·비밀번호 변경·재설정 때 이 글자 수보다 짧은 새 비밀번호는 거부 (C-294 A). 관리자 기준(10자, AD-24 A)과 따로',['8','개']),
      ('PASSWORD_MIN_CHAR_TYPES','회원 비밀번호 최소 문자 종류 수','Member Password Minimum Character Types','영문·숫자·특수문자 중 이 수 이상을 섞어야 한다. 로그인 이메일과 같은 문자열은 앱이 막는다 (C-294 A)',['2','개']),
      ('PASSWORD_RESET_LINK_VALID_PERIOD','비밀번호 재설정 링크 유효 시간','Password Reset Link Valid Period','재설정 토큰 만료 일시 = 발급 일시 + 이 시간. 다시 요청하면 이전 토큰을 덮어쓴다 (C-295 A)',['30','분'])],
@@ -319,10 +321,15 @@ LATE_GROUPS6 = ['EXTERNAL_IDENTITY_LOG_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST_S
 LATE_GROUPS7 = ['MEMBER_GRADE', 'MEMBER_TAG', 'ACTOR_TYPE']  # ACTOR_TYPE: 2026-12-03 C-227 A, 같은 V7 블록 뒤 번호  # 2026-12-03 C-224 재확인 A: V6 값 블록이 다 차서 V7 블록  # DEVICE_SESSION_TYPE: 2026-12-02 컬럼 검토 C-205 A, 같은 V6 블록 뒤 번호
 LATE_GROUPS9 = ['RESTOCK_REQUEST_SOURCE']  # 2026-12-20 주문 OC-51 B: V9 블록
 LATE_GROUPS10 = ['EMPLOYEE_LIMIT_STATUS', 'EMPLOYEE_LIMIT_ADJUST_REASON', 'SANCTION_SOURCE', 'SANCTION_STATUS', 'SANCTION_EVIDENCE_TARGET_TYPE', 'SANCTION_APPEAL_RESULT', 'SANCTION_RELEASE_REASON']  # 2026-12-25 2차 확정 2개 (C-312 A~C-315 A): V10 블록
+LATE_GROUPS11 = ['PRODUCT_NOTIFICATION_REQUEST_TYPE', 'PRODUCT_NOTIFICATION_REQUEST_STATUS']  # 2026-12-25 3차에서 먼저 여는 상품 알림 신청 (C-402 A)
 ID_ORDER = {'MEMBER_WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 # 2026-12-06 컬럼 검토 C-268 A: 수신거부 링크 동의 경로와 링크 유효 기간 정책값. V7 뒤 자리는 다른 도메인 블록이라 클레임 블록(값 102980까지) 뒤 V8 블록
 LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD'), ('MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD'), ('MEMBER_POLICY', 'PASSWORD_MIN_LENGTH'), ('MEMBER_POLICY', 'PASSWORD_MIN_CHAR_TYPES'), ('MEMBER_POLICY', 'PASSWORD_RESET_LINK_VALID_PERIOD'), ('REFRESH_TOKEN_REVOCATION_REASON', 'PASSWORD_RESET')]  # 102983은 2026-12-07 C-277 A, 102984~102987은 2026-12-13 C-294~C-296 A
-LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7 + LATE_FINAL8
+LATE_FINAL12 = [('PROFILE_IMAGE_INSPECTION_STATUS', 'BLOCKED'), ('SAVED_PAYMENT_METHOD_STATUS', 'UNAVAILABLE'), ('CONSENT_ITEM', 'PAYMENT_METHOD_STORAGE')]
+from data import _NEW2 as _N2   # 2026-12-25 회원 4개 (C-318 A, C-320 A~C-322 A, NS-125 A)
+for _c, (_g, _k, _e, _t, _v) in _N2.items(): add(_g, _k, _e, f'`{_t}.{_c}`', 'Y', [], from_codes(_c), '컬럼 검토 ' + {'MBR_ACCOUNT_MERGE_HIST': 'C-318 A', 'MBR_PROFILE_IMAGE': 'C-320 A', 'MBR_SAVED_PAYMENT_METHOD': 'C-319 A'}.get(_t, 'C-321 A') + ', NS-125 A')
+LATE_GROUPS12 = [x[0] for x in _N2.values()]
+LATE = LATE + LATE_FINAL12 + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7 + LATE_FINAL8
 CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT', 'STYLE_MOOD', 'PAYMENT_METHOD', 'ACTOR_TYPE'}  # PAYMENT_METHOD: 결제와 함께 씀 (C-225 B)
 CMM_SHARED |= {'MOBILE_CARRIER', 'DELIVERY_PLACE', 'ENTRANCE_ACCESS_METHOD'}  # 2026-12-07 C-275 A: 결제·주문·배송이 함께 씀 (공통 CM-3 B). 번호는 그대로
 # ATTR 칸 형식 (2026-12-07 C-275 A, 공통 CM-8 A): 그룹마다 칸 순서대로 `ATTR_VALUE_TYPE` 값, 코드 형식이면 'CODE:참조 그룹'
@@ -336,7 +343,7 @@ def attr_fmt(gc, i):
 # 사이즈·핏·무드는 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 SYS이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
 import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 1)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
-order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS9 + LATE_GROUPS10]
+order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS9 + LATE_GROUPS10 + LATE_GROUPS11 + LATE_GROUPS12]
 for k, x in enumerate(order):
     if k == len([y for y in G if y[0] in CMM_OWNED]):
         g = nxt_block(g - 1, 1001); c = nxt_block(c - 1, 100001)
@@ -351,7 +358,7 @@ V3_START = nxt_block(c - 1, 100001)
 c = V3_START
 LATE_AFTER_GROUPS = [('QUALIFICATION_APPROVAL_STATUS', 'REVOKED'), ('QUALIFICATION_APPROVAL_STATUS', 'CANCELED')]  # C-43: C-40 그룹보다 나중에 추가
 for key in LATE:
-    if key in LATE_AFTER_GROUPS or key in LATE_LAST or key in LATE_FINAL or key in LATE_FINAL2 or key in LATE_FINAL3 or key in LATE_FINAL4 or key in LATE_FINAL5 or key in LATE_FINAL6 or key in LATE_FINAL7 or key in LATE_FINAL8: continue
+    if key in LATE_AFTER_GROUPS or key in LATE_LAST or key in LATE_FINAL or key in LATE_FINAL2 or key in LATE_FINAL3 or key in LATE_FINAL4 or key in LATE_FINAL5 or key in LATE_FINAL6 or key in LATE_FINAL7 or key in LATE_FINAL8 or key in LATE_FINAL12: continue
     CODEID[key] = c; c += 1
 for x in G:
     if x[0] not in LATE_GROUPS: continue
@@ -467,6 +474,21 @@ for gc10 in LATE_GROUPS10:
     GID[x[0]] = _g10; _g10 += 1; CID[x[0]] = _c10
     for v in x[6]: CODEID[(x[0], v[0])] = _c10; _c10 += 1
 assert _g10 - 1 <= 2050 and _c10 - 1 <= 105230, '회원 V10 블록을 넘음'
+# 3차 새 블록 (2026-12-25, 2번이 나눔: 그룹 2071~2100, 값 105401~105560 가운데 회원이 2071~2075, 105401~105420을 쓴다)
+_g11, _c11 = 2071, 105401
+for gc11 in LATE_GROUPS11:
+    x = next(y for y in G if y[0] == gc11)
+    GID[x[0]] = _g11; _g11 += 1; CID[x[0]] = _c11
+    for v in x[6]: CODEID[(x[0], v[0])] = _c11; _c11 += 1
+assert _g11 - 1 <= 2075 and _c11 - 1 <= 105420, '회원 3차 블록을 넘음'
+# 회원 2차 뒤 묶음 (2026-12-25, 2번이 나눔: 그룹 2221~2250, 값 106401~106600)
+_g12, _c12 = 2221, 106401
+for gc12 in LATE_GROUPS12:
+    x = next(y for y in G if y[0] == gc12)
+    GID[x[0]] = _g12; _g12 += 1; CID[x[0]] = _c12
+    for v in x[6]: CODEID[(x[0], v[0])] = _c12; _c12 += 1
+for key in LATE_FINAL12: CODEID[key] = _c12; _c12 += 1
+assert _g12 - 1 <= 2250 and _c12 - 1 <= 106600, '회원 2차 뒤 묶음 블록을 넘음'
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 body += '<h2 class="g t">2. 회원 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'

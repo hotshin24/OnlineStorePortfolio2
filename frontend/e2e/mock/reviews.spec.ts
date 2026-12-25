@@ -567,6 +567,22 @@ test.describe("판매자 답글과 키·평소 사이즈", () => {
     expect(sent).toEqual(["DELETE ?target=BODY", "DELETE ?target=MEDIA&mediaId=77", "DELETE ?target=SELLER_REPLY"]);
   });
 
+  test("회원이 바뀌면 앞 사람이 신고하고 누른 표시가 남지 않는다 (STB-97)", async ({ page }) => {
+    await memberSession(page);
+    const tok = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString("base64url")}.s`;
+    let who = "1";
+    await page.route("**/api/members/token/refresh", (r) => json(r, { accessToken: tok(who), identityReverificationRequired: false }));
+    await open(page);
+    await page.route("**/api/members/me/review-reactions?**", (r) => (r.request().headers().authorization === `Bearer ${tok("1")}` ? json(r, d.reactions) : json(r, {}, 500)));
+    await page.route("**/api/members/reviews/*/helpful", (r) => json(r, { code: "UNAUTHORIZED" }, 401));
+    await page.goto(`${CUSTOMER}/products/MOCK001`);
+    await expect(page.locator("#rv-9002").getByText("Reported")).toBeVisible();
+    who = "2";
+    await page.locator("#rv-9001").getByRole("button", { name: /Helpful/ }).click();
+    await expect(page.locator("#rv-9002").getByText("Reported")).toHaveCount(0);
+    await expect(page.locator("#rv-9009").getByText("Your review")).toHaveCount(0);
+  });
+
   test("서버가 받지 않으면 칸이 없고 보내지도 않는다", async ({ page }) => {
     await mine(page);
     await page.goto(NEW);

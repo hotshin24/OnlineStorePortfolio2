@@ -9,6 +9,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * 쿠폰 코드를 알아맞히는 시도의 제한: 회원마다 30분에 10번 틀리면 막는다. 로그인 없는 주문 조회(IM-954 A)와 같은 값이다.
@@ -22,33 +23,51 @@ public class CouponCodeLimiter {
     private static final int CLEAN_SIZE = 10_000;
 
     private final Map<String, Deque<Instant>> attempts = new ConcurrentHashMap<>();
+    private final Object[] locks = java.util.stream.Stream.generate(Object::new).limit(64).toArray();
     private final Clock clock;
 
     public CouponCodeLimiter(Clock clock) {
         this.clock = clock;
     }
 
-    /** 먼저 한 번으로 세고, 코드가 맞았으면 release로 뺀다. 그래야 동시에 여러 번 보내도 상한을 넘지 못한다 */
-    boolean acquire(String key) {
-        Instant now = clock.instant();
-        if (attempts.size() > CLEAN_SIZE) attempts.keySet().forEach(k -> attempts.computeIfPresent(k, (x, q) -> drop(q, now).isEmpty() ? null : q));
-        boolean[] ok = {false};
-        attempts.compute(key, (k, q) -> {
-            Deque<Instant> d = drop(q == null ? new ArrayDeque<>() : q, now);
-            if (d.size() < MAX_FAILURES) {
-                d.addLast(now);
-                ok[0] = true;
-            }
-            return d;
-        });
-        return ok[0];
+    /**
+     * 코드를 찾는다. 틀린 코드만 한 번으로 센다. 같은 회원의 찾기는 한 번에 하나씩 해서, 한꺼번에 보내도 상한보다 많이 알아맞힐 수 없다.
+     * 맞는 코드를 여러 번 함께 눌러도 틀린 것으로 세지 않는다.
+     * @param lookup 없는 코드면 null
+     * @return 찾은 값. 틀렸으면 null
+     * @throws Blocked 이미 상한만큼 틀렸다
+     */
+    <T> T find(String key, Supplier<T> lookup) {
+        synchronized (locks[Math.floorMod(key.hashCode(), locks.length)]) {
+            if (failures(key) >= MAX_FAILURES) throw new Blocked();
+            T found = lookup.get();
+            if (found == null) failed(key);
+            return found;
+        }
     }
 
-    void release(String key) {
+    /** 찾기는 했지만 쓸 수 없는 코드(멈춤, 결재 전, 기간 밖)도 고객에게는 틀린 코드라 같이 센다 */
+    void failed(String key) {
+        Instant now = clock.instant();
+        if (attempts.size() > CLEAN_SIZE) attempts.keySet().forEach(k -> attempts.computeIfPresent(k, (x, q) -> drop(q, now).isEmpty() ? null : q));
+        attempts.compute(key, (k, q) -> {
+            Deque<Instant> d = drop(q == null ? new ArrayDeque<>() : q, now);
+            d.addLast(now);
+            return d;
+        });
+    }
+
+    private int failures(String key) {
+        int[] n = {0};
         attempts.computeIfPresent(key, (k, q) -> {
-            q.pollLast();
+            n[0] = drop(q, clock.instant()).size();
             return q.isEmpty() ? null : q;
         });
+        return n[0];
+    }
+
+    static class Blocked extends RuntimeException {
+        Blocked() { super(null, null, false, false); }
     }
 
     private static Deque<Instant> drop(Deque<Instant> q, Instant now) {

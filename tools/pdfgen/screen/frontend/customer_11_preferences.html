@@ -25,7 +25,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 </style>
 <body>
 <h1>고객 11. 내 계정 수신 동의 구역 (Communication Preferences) 태그 트리</h1>
-<div class="meta">확정 2026-12-16 · 구현 결정 IM-534~IM-537 (모두 추천안, wyffashion 계정) · 참고: 시안 <code>accountMyprofile.html</code>의 Communication Preferences(Email·SMS 체크), 회원 동의 관리 조(C-198, C-201, C-203, C-267, C-301), 알림 NT-36·NT-62·NT-63, 배치 BT-69, 고객 08 내 계정(IM-514 A로 미룬 일)</div>
+<div class="meta">확정 2026-12-16 · 2026-12-25 해외 분석 동의는 전에 동의한 회원에게만 보이고 거둘 수만 있음(대기-48 B) · 구현 결정 IM-534~IM-537 (모두 추천안, wyffashion 계정) · 참고: 시안 <code>accountMyprofile.html</code>의 Communication Preferences(Email·SMS 체크), 회원 동의 관리 조(C-198, C-201, C-203, C-267, C-301), 알림 NT-36·NT-62·NT-63, 배치 BT-69, 고객 08 내 계정(IM-514 A로 미룬 일)</div>
 <div class="wrap">
 <div class="tree"><pre>app/account/page.tsx  (My Profile, 고객 08 그대로)
 └─ MyProfile
@@ -44,10 +44,13 @@ ul.note { padding-left: 14px; margin: 2px 0; }
    │     │           + span.prefDate "Agreed · updated 2026/12/16"
    │     │    At night: SMS·App push가 모두 꺼지면 disabled·해제  (IM-537 A)
    │     ├─ fieldset.fieldset &gt; legend "Use of personal information"
-   │     │    label.check.prefRow × 5  (IM-535 C)
+   │     │    label.check.prefRow × 4, 해외 분석에 동의한 적이 있으면 5  (IM-535 C)
    │     │      Marketing use · Body measurements (coming soon) ·
    │     │      Sharing with ad platforms (coming soon) ·
-   │     │      Transfer abroad for analytics · Yearly notice
+   │     │      Yearly notice ·
+   │     │      [예전에 동의한 회원만] Transfer abroad for analytics (맨 아래)
+   │     │        "We do not send this data now. Clear this box to withdraw…"
+   │     │        거두고 저장하면 다음부터 줄이 없어짐 (12-25, 대기-48 B)
    │     ├─ p.notice[role=status] "Saved. We'll send you a confirmation…"
    │     │  / p.alert[role=alert] 409 "changed elsewhere, reload"
    │     └─ button.btnDark "Save preferences"  (바뀐 것 없으면 disabled,
@@ -57,10 +60,12 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 lib/account.ts  getConsents() · saveConsents(items)
 
 백엔드 (IM-534 A)
-GET /api/members/me/consents   → {items: [{item, agreed, changedAt}] × 9}
+GET /api/members/me/consents   → {items: [{item, agreed, changedAt}] × 8}
+                                  해외 분석은 지금 동의한 회원에게만 (× 9)
 PUT /api/members/me/consents   ← {items: [{item, agreed, seenChangedAt}]}
   ConsentService.change
   ├─ 항목 검사 (EDITABLE 9개, 중복 없음) → 400 CONSENT_ITEM_INVALID
+  │    해외 분석을 새로 동의하려 해도 400 (거두는 것만 됨)
   ├─ 회원 행 FOR UPDATE · 정상 회원만 → 현재 행 다시 읽기
   ├─ seenChangedAt ≠ 지금 값 → 409 CONSENT_CHANGED
   ├─ 야간 = 문자·앱 푸시 중 하나가 Y일 때만               (IM-537 A)
@@ -81,7 +86,7 @@ PUT /api/members/me/consents   ← {items: [{item, agreed, seenChangedAt}]}
 <table><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
 <tr><th>번호</th><th>내용</th></tr>
 <tr><td>IM-534 A</td><td>조회·변경 API, 가입 통지 요청, 결과 반영, 템플릿 변수, 14일 감시 작업, 화면까지 모두</td></tr>
-<tr><td>IM-535 C</td><td>가입 때 받은 선택 동의 8개 + 이용·제공 내역 통지 (철회는 동의만큼 쉽게, 개인정보 보호법 37조)</td></tr>
+<tr><td>IM-535 C</td><td>가입 때 받은 선택 동의 8개 + 이용·제공 내역 통지 (철회는 동의만큼 쉽게, 개인정보 보호법 37조). 12-25부터 해외 분석은 새로 받지 않아 보통 8줄이고, 예전에 동의한 회원만 9줄 (대기-48 B)</td></tr>
 <tr><td>IM-536 A</td><td>Save preferences 버튼, 저장 한 번 = 통지 1건 (C-301 A)</td></tr>
 <tr><td>IM-537 A</td><td>야간 광고는 문자·앱 푸시가 하나라도 동의일 때만, 서버도 막음</td></tr>
 </table>
@@ -111,4 +116,5 @@ PUT /api/members/me/consents   ← {items: [{item, agreed, seenChangedAt}]}
 <div class="shot"><img src="img/customer_11_saved.png" style="height:120mm">SMS 끄고 저장 뒤 (야간 비활성, 저장 안내)</div>
 <div class="shot"><img src="img/customer_11_mobile.png" style="height:150mm">모바일 390px</div>
 </div>
+<ul><li>사진은 2026-12-16 모양이라 "Transfer abroad for analytics" 줄이 모두에게 보인다. 지금은 예전에 동의한 회원에게만 보인다.</li></ul>
 </body></html>

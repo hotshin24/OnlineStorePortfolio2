@@ -13,6 +13,7 @@ import form from "@/components/ui/Form.module.css";
 import { useAccount } from "./AccountShell";
 import styles from "./Account.module.css";
 import { Loading } from "@/components/ui/Loading";
+import { orLockText } from "@/lib/lockRetry";
 
 // ② Edit Information (시안 .editInformation, 구현 IM-513 A): 폼 4개. 이름·휴대폰은 본인인증 값이라 읽기만 하고 다시 인증으로 바꾼다.
 // 성별 칸은 회원 칸이 없어 두지 않음. 각 폼은 따로 저장한다.
@@ -42,7 +43,7 @@ function errorText(e: unknown, fallback: string): string {
     case "VERIFICATION_DAILY_LIMIT":
       return "You've requested too many codes today. Please try again tomorrow.";
     default:
-      return (e as ApiError)?.status === 400 ? ((e as ApiError).detail ?? fallback) : fallback;
+      return (e as ApiError)?.status === 400 ? ((e as ApiError).detail ?? fallback) : orLockText((e as ApiError)?.code, fallback);
   }
 }
 

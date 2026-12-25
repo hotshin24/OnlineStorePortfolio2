@@ -1,5 +1,6 @@
 package com.shop.payment.service;
 
+import com.shop.common.persistence.AfterRelease;
 import com.shop.common.time.BusinessCalendar;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
@@ -10,8 +11,6 @@ import com.shop.payment.mapper.RefundMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -89,10 +88,10 @@ public class RefundRequestService {
 
     /**
      * 고객 철회 반품 환불 (주문 OC-371 A, 구현 IM-392 A). 금액 = 상품 결제 분담액 × 반품 수량 ÷ 주문 수량(버림), 이번 반품으로 주문 상품이 모두 끝나면
-     * (취소 + 반품 = 주문 수량) 분담액 − 그 상품의 앞 환불(결품·반품) 합계. 처음 낸 배송비는 돌려주지 않는다(단순 변심 [확인 필요: 법무]).
+     * (취소 + 반품 = 주문 수량) 분담액 − 그 상품의 앞 환불(결품·반품) 합계. 처음 낸 배송비는 돌려주지 않는다(단순 변심 [확인 필요: 법무]). 주문 전체가 판매자 잘못이면 돌려준다.
      * 키 WITHDRAW:{주문 상품 ID}:{순번}, 기산일 = 관리자가 넣은 창고 도착 일자(재화를 반환받은 날, 결제 PYC-219 B). 금액이 0이면 null.
      */
-    public RefundRequestRow createWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt,
+    public RefundRequestRow createWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee,
                                              LocalDate arrivedDt, LocalDateTime now) {
         String key = "WITHDRAW:" + orderItemId + ":" + seq;
         RefundRequestRow same = mapper.findRefundByKey(key);
@@ -112,9 +111,13 @@ public class RefundRequestService {
         // 면제 배송비는 이번 환불 금액을 넘지 않게 뺀다 (주문 OC-373 B, 구현 IM-460 A)
         long deducted = Math.min(Math.max(waivedDeliveryFeeAmt, 0), Math.max(amount, 0));
         amount -= deducted;
+        // 주문 전체를 판매자 잘못으로 돌려받은 마지막 반품에만 처음 낸 배송비를 더한다 (결정 대기 34번 A). 이 뒤로는 환불할 상품이 없다
+        long fee = refundDeliveryFee ? Math.max(0, b.netDeliveryFeeAmt) : 0;
+        amount += fee;
         if (amount <= 0) return null;
         RefundRequestRow r = new RefundRequestRow();
         r.waivedDeliveryFeeDeductedAmt = deducted;
+        r.deliveryFeeRefundedAmt = fee;
         r.orderId = b.orderId;
         r.refundRequestKeyVal = key;
         r.paymentRefundReasonCd = "CUSTOMER_WITHDRAWAL_REFUND";
@@ -149,13 +152,8 @@ public class RefundRequestService {
         r.refundDueDt = calendar.plusBusinessDays(baseDt, 3);   // 전자상거래법 18조 3영업일, 영업일 달력 (IM-87 A, IM-544 A)
         mapper.insertRefund(r);
         long id = r.refundRequestId;
-        if (TransactionSynchronizationManager.isSynchronizationActive())
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    processor.processAfterCommit(id);
-                }
-            });
+        // 커밋하고 연결을 돌려준 다음 바로 한 번 (STB-113). 그 사이 앱이 꺼지거나 실패하면 환불 요청 처리 배치가 이어받는다
+        AfterRelease.run(() -> processor.processAfterCommit(id));
         return r;
     }
 }

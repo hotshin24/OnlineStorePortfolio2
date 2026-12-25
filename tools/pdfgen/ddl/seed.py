@@ -3,7 +3,7 @@
 # 관리 분류 88행(prd/data.py CATEGORY_SEED, 사례 3행 89~91은 테스트 데이터에만, PC-221 A), 배치 작업 45행(IM-73 A, 처음 모양 IM-80 B), 관리자 역할 7·권한 1·역할별 권한 2행(IM-120 A). 공통코드는 공통코드 DDL 대응 보류가 풀릴 때(IM-27 B).
 # ddl/verify.py는 V1~V13을 넣고, 시드가 넣은 행은 테스트 데이터 INSERT에서 건너뛰며 DB 행이 테스트 행과 같은지 대조한다.
 # 정식 배포 전까지는 다시 만들어 덮어쓴다(IM-4 A): python3 tools/pdfgen/ddl/seed.py db/migration
-import os, sys, json
+import os, re, sys, json
 HERE = os.path.dirname(os.path.abspath(__file__))
 import importlib.util
 _spec = importlib.util.spec_from_file_location('td_gen_seed', os.path.join(os.path.dirname(HERE), 'testdata', 'gen.py'))
@@ -14,8 +14,9 @@ _pspec = importlib.util.spec_from_file_location('prd_data_seed2', os.path.join(o
 _pd = importlib.util.module_from_spec(_pspec); _pspec.loader.exec_module(_pd)
 
 TAIL_FILE = 'V30__seed_ai.sql'  # V13을 만든 뒤에 더한 행. 기존 V13을 바꾸지 않게 따로 둔다 (2026-12-24 AI)
-HAND_FILE = 'V31__sys_ai_batch_events.sql'  # 손으로 쓴 파일. 작업 행을 프로시저·이벤트와 함께 넣는다. 아래 행의 INSERT 문장이 그대로 있어야 한다 (hand_check)
-HAND_SEED = {'SYS_BATCH_JOB': lambda r: r['JOB_CD'] == 'SYS_AI_RETENTION_PURGE'}
+HAND_JOB = {'SYS_AI_RETENTION_PURGE': 'V31__sys_ai_batch_events.sql', 'SYS_STORAGE_DAILY_RECORD': 'V37__sys_storage_daily_record.sql'}  # 손으로 쓴 파일이 넣는 작업 행. 아래 행의 INSERT 문장이 그대로 있어야 한다 (hand_check)
+HAND_FILES = list(HAND_JOB.values())
+HAND_SEED = {'SYS_BATCH_JOB': lambda r: r['JOB_CD'] in HAND_JOB}
 TAIL_SEED = {'SYS_ADMIN_PERMISSION': lambda r: r['MENU_CD'] == 'SYS_AI',
              'SYS_ADMIN_ROLE_PERMISSION': lambda r: r['ADMIN_PERMISSION_ID'] == 66}
 FILE = 'V13__seed.sql'  # 배치를 V3(IM-72 A), 시스템 2개를 V4(IM-116 A·IM-118 A)에 더해 V12는 역방향 FK
@@ -27,7 +28,7 @@ SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, 
         ('SYS_ADMIN_ROLE', None, '관리자 역할 8개 (AD-12 A, AD-41 A, 구현 IM-120 A·IM-313 A)'),
         ('SYS_ADMIN_PERMISSION', None, '관리자 권한: 1차 메뉴 22개의 권한 54행 + 늦은 권한 4행(재고 조정 승인, 상품 마스터 승인 PC-354 A, 알림 템플릿 승인 NT-58 A, 주문 쓰기 AD-50 A) + 늦은 메뉴 PG 설정 2행(AD-54 A) (AD-38 A·AD-45 A, 구현 IM-313 A·IM-314 A·IM-387 A)'),
         ('SYS_ADMIN_ROLE_PERMISSION', None, '역할별 권한: 1차 전부 (AD-40 B·AD-45 A, 구현 IM-313 A)'),
-        ('SYS_EXTERNAL_VENDOR', lambda r: r['EXTERNAL_VENDOR_ID'] != 72, '외부 업체 6행: 1차가 쓰는 업체, 데모 이름 (구현 IM-546 A). 알림 템플릿·운송장 FK보다 먼저'),
+        ('SYS_EXTERNAL_VENDOR', lambda r: r['EXTERNAL_VENDOR_ID'] < 72, '외부 업체 6행: 1차가 쓰는 업체, 데모 이름 (구현 IM-546 A). 알림 템플릿·운송장 FK보다 먼저'),
         ('INV_STOCK_GRADE_STANDARD', lambda r: r['STANDARD_GRADE_CD'] == 'NONE', '재고 등급 기준: 등급 없음 1행, 안전 재고 0·리오더 감시 안 함 (재고 IC-309 A·IC-312 A, 구현 IM-621 A). 새 현재고 행의 기본값'),
         ('SYS_BUSINESS_CALENDAR', None, '영업일 달력 2024-01-01 ~ 2027-12-31 (구현 IM-545 A, 시스템 SY-21 A·SY-32 A)'),
         ('SYS_NOTIFICATION_TEMPLATE', lambda r: r['NOTIFICATION_TEMPLATE_ID'] in SEED_TEMPLATES, '알림 템플릿: 이번 범위 종류의 사용 중인 행 (구현 IM-228 A)')]
@@ -118,12 +119,12 @@ def match_sql(t, row):
     return f"SELECT '{t['t']}', {lit(row.get(cs[0][0]), cs[0][2])}, COUNT(*) FROM {t['t']} WHERE {cond};"
 
 
-def hand_check(sql):
-    """손으로 쓴 V31에 HAND_SEED 행의 INSERT가 그대로 있는지 보고 행 수를 돌려준다"""
+def hand_check(sql, file):
+    """손으로 쓴 file에 그 파일이 맡은 HAND_SEED 행의 INSERT가 그대로 있는지(값이 NULL인 칸은 빼고 적어도 됨) 보고 행 수를 돌려준다"""
     n = 0
     for t, rows, _d in seed_rows(TD.build()[0])[0]:
         for r in rows:
-            if t['t'] in HAND_SEED and HAND_SEED[t['t']](r): assert insert(t, r) in sql, '작업 행이 rows.py와 다름:\n' + insert(t, r); n += 1
+            if t['t'] in HAND_SEED and HAND_JOB.get(r['JOB_CD']) == file: assert any(re.sub(r'\s+', ' ', x) in re.sub(r'\s+', ' ', sql) for x in (insert(t, r), insert(dict(t, cols=[c for c in t['cols'] if r.get(c[0]) is not None]), r))), '작업 행이 rows.py와 다름:\n' + insert(t, r); n += 1
     return n
 
 

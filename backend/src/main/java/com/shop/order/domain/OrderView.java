@@ -22,6 +22,8 @@ public class OrderView {
 
     public long productTotalAmt;
     public long gradeDiscountAmt;
+    public long promotionDiscountAmt;
+    public long couponDiscountAmt;
     public long baseDeliveryFeeAmt;
     public long remoteAreaDeliveryFeeAmt;
     public long deliveryFeeDiscountAmt;
@@ -91,6 +93,10 @@ public class OrderView {
         public long unitPriceAmt;
         public long productAmt;
         public long itemGradeDiscountAmt;
+        public long itemPromotionDiscountAmt;
+        public String promotionNm;
+        public long itemProductCouponDiscountAmt;
+        public long itemCartCouponDiscountAmt;
         public long itemPaymentAmt;
         @JsonProperty("expectedPointAmt")
         public long expectedPointEarnAmt;

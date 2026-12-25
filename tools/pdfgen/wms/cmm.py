@@ -34,8 +34,10 @@ PRD_REUSE = {'BOX_SIZE_CD': 'BOX_SIZE', 'RECOMMENDED_BOX_SIZE_CD': 'BOX_SIZE'}  
 WMS_SAME = {c: g + '_CD' for c, g in REUSE.items() if c not in PRD_REUSE}  # WMS 안 재사용 (지금 없음)
 GROUP_NAME = {}
 GROUP_NAME.update({'LOCATION_STOP_REASON_CD': 'WAREHOUSE_LOCATION_STOP_REASON', 'LOCATION_USAGE_CD': 'WAREHOUSE_LOCATION_USAGE'})  # 공통 명명 정책 (2026-12-21 승인 목록 NS-96~NS-109): 컬럼 이름은 그대로, 그룹 코드만
+INV_REUSE = {'DEFECT_REASON_CD': 'DEFECT_REASON'}  # 처분 작업 줄의 불량 사유는 재고 그룹 원래 번호 (WC-404 A)
 DLV_REUSE = {'PACK_VERIFICATION_METHOD_CD': 'PACK_VERIFICATION_METHOD'}  # 포장 확인 방식은 배송 그룹 원래 번호 (WC-164 A)
 for c, g in DLV_REUSE.items(): assert list(DLV[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
+for c, g in INV_REUSE.items(): assert list(INV[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, g in PRD_REUSE.items(): assert list(PRD[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, s in WMS_SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 
@@ -45,7 +47,7 @@ def vph(col, code):  # 값 차수: 정의서와 같은 기준(CODE_PHASE가 있�
 # 새 그룹 (문서 순서 = 컬럼이 처음 나오는 순서)
 G = []
 for col in USES:
-    if col in PRD_REUSE or col in DLV_REUSE or col in WMS_SAME: continue
+    if col in PRD_REUSE or col in INV_REUSE or col in DLV_REUSE or col in WMS_SAME: continue
     gc = GROUP_NAME.get(col, col[:-3])
     uses = USES[col]
     ko = re.sub(r'\s*코드(?=\s*\(|$)', '', uses[0][1][1]); en = re.sub(r'\s*Code(?=\s*\(|$)', '', uses[0][1][2])
@@ -69,16 +71,18 @@ WMS_LATE_LAST_C = 102300
 # 늦은 값 블록 2 (2026-12-12 WC-101~WC-128): 창고 값 자리(102300까지)가 9개만 남아, 사은품·운영자재 마스터의 새 그룹 값 16개는 통계 블록(103721~103760) 뒤 103761~103780에서 받는다.
 # 그룹 번호는 창고 그룹 블록(1521~1540) 안에서 이어 받는다. 이 컬럼들의 값은 아래 목록 순서(컬럼이 처음 나오는 순서)대로 번호를 준다.
 WMS_LATE2_COLS = ['ITEM_STOP_REASON_CD', 'SUPPLY_ITEM_TYPE_CD', 'STOCK_UNIT_CD']
+P2_COLS = ['KC_CERTIFICATION_TARGET_CD']  # WC-274 A (2026-12-25): 앞 번호가 밀리지 않게 그룹 1527, 값 103777부터
 WMS_LATE2_FIRST_C, WMS_LATE2_LAST_C = 103761, 103780
 # 늦은 블록 3 (2026-12-12 WC-129~WC-194 창고 본 설계): 새 그룹과 정책 그룹은 생산·소싱 블록(그룹 1841~1900, 값 104081~104400) 다음 그룹 1901~1940, 값 104401~104600에서 받는다.
 from data import _core
 WMS_LATE3_COLS = [c for c in _core.CODES if c not in PRD_REUSE and c not in DLV_REUSE]
 WMS_LATE3_FIRST_G, WMS_LATE3_LAST_G, WMS_LATE3_FIRST_C, WMS_LATE3_LAST_C = 1901, 1940, 104401, 104600
+P4_COLS = ['DISPOSED_STOCK_STATUS_CD']  # 2026-12-25 4차 다음 줄. 번호는 늦은 블록 3의 정책값 뒤
 g, c = WMS_FIRST_G, WMS_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
 for x in G:
-    if x[1] in WMS_LATE3_COLS: continue
+    if x[1] in WMS_LATE3_COLS or x[1] in P4_COLS or x[1] in P2_COLS: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
         if (x[1], v[0]) in WMS_LATE_VALS or x[1] in WMS_LATE2_COLS: continue
@@ -94,6 +98,10 @@ c2 = WMS_LATE2_FIRST_C
 for x in G:
     if x[1] not in WMS_LATE2_COLS: continue
     for v in x[7]: CODEID[(x[0], v[0])] = c2; c2 += 1
+for x in G:
+    if x[1] not in P2_COLS: continue
+    GID[x[0]] = g; g += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = c2; c2 += 1
 assert set(WMS_LATE2_COLS) <= {x[1] for x in G}
 assert c2 - 1 <= WMS_LATE2_LAST_C, f'창고 늦은 값 블록 2({WMS_LATE2_FIRST_C}~{WMS_LATE2_LAST_C})를 넘음'
 _oc2 = sorted(x for v in ALL for x in v['codes'].values() if WMS_LATE2_FIRST_C <= x <= WMS_LATE2_LAST_C)
@@ -108,6 +116,9 @@ for col in WMS_LATE3_COLS:  # core.py CODES 순서
 PGID = g3; g3 += 1
 PID = {}
 for rr in POLICY: PID[rr[0]] = c3; c3 += 1
+for col in P4_COLS:
+    x = _gx[col]; GID[x[0]] = g3; g3 += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = c3; c3 += 1
 LG3, LC3 = g3 - 1, c3 - 1
 assert LG3 <= WMS_LATE3_LAST_G and LC3 <= WMS_LATE3_LAST_C, '창고 늦은 블록 3을 넘음'
 assert not [v['gid'] for v in ALL if WMS_LATE3_FIRST_G <= v['gid'] <= WMS_LATE3_LAST_G] and not [x for v in ALL for x in v['codes'].values() if WMS_LATE3_FIRST_C <= x <= WMS_LATE3_LAST_C], '다른 도메인 번호가 창고 늦은 블록 3과 겹침'
@@ -118,6 +129,7 @@ assert not _og and not _oc, f'다른 도메인 번호가 WMS 블록(그룹 {G0}~
 COLMAP = {}
 for x in G: COLMAP[x[1]] = {v[0]: CODEID[(x[0], v[0])] for v in x[7]}
 for col, gname in PRD_REUSE.items(): COLMAP[col] = dict(PRD[gname]['codes'])
+for col, gname in INV_REUSE.items(): COLMAP[col] = dict(INV[gname]['codes'])
 for col, gname in DLV_REUSE.items(): COLMAP[col] = dict(DLV[gname]['codes'])
 for col, src in WMS_SAME.items(): COLMAP[col] = dict(COLMAP[src])
 assert set(COLMAP) == set(CODES), set(CODES) ^ set(COLMAP)

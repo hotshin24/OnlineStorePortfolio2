@@ -94,13 +94,13 @@ export class Admin {
     const rel = await this.call<{ done: boolean; blockedReasonCd: string }>("POST", `/api/admin/shipment-requests/${req}/release`);
     if (!rel.done) throw new Error(`작업 지시 막힘 ${rel.blockedReasonCd}`);
     const s = await this.call<{ shipmentId: number }>("POST", "/api/admin/shipments", { shipmentRequestIds: [req] });
-    const d = await this.call<{ items: { SHIPMENT_REQUEST_ITEM_ID: number; REQUEST_QTY: number; BUNDLE_DELIVERY_YN: string }[] }>(
+    const d = await this.call<{ items: { SHIPMENT_REQUEST_ITEM_ID: number; REQUEST_QTY: number; BUNDLE_DELIVERY_YN: string; ROW_VER: number }[] }>(
       "GET", `/api/admin/shipments/${req}`, undefined, this.reason);
     for (const it of d.items) {
       const boxes = opt.perUnit ? Array<number>(it.REQUEST_QTY).fill(1) : [it.REQUEST_QTY];
-      for (const qty of boxes) {
+      for (const [n, qty] of boxes.entries()) {
         const w = await this.call<{ waybillId: number }>("POST", `/api/admin/shipments/${s.shipmentId}/waybills`, {
-          lines: [{ shipmentRequestItemId: it.SHIPMENT_REQUEST_ITEM_ID, qty }], boxSizeCd: "MEDIUM",
+          lines: [{ shipmentRequestItemId: it.SHIPMENT_REQUEST_ITEM_ID, qty, rowVer: it.ROW_VER + n }], boxSizeCd: "MEDIUM",
         });
         await this.call("POST", `/api/admin/waybills/${w.waybillId}/pack-verification`, { methodCd: "BARCODE_SCAN" });
       }

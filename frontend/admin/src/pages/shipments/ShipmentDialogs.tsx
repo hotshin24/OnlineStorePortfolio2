@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
-import { errorText } from "../../lib/errors";
+import { errorText, seenErrorText } from "../../lib/errors";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import type { Row } from "../../lib/orders";
 import {
@@ -117,8 +117,21 @@ function firstQty(items: Row[]): Record<number, string> {
   return Object.fromEntries(items.map((i) => [Number(i.SHIPMENT_REQUEST_ITEM_ID), solo ? (i === solo ? String(toPack(i)) : "0") : String(toPack(i))]));
 }
 
+/**
+ * 창에서 처음 본 요청 상품을 그대로 쓴다 (STB-94). 답이 끊기면 상세를 다시 읽는데, 그때 새 행 버전을 받아 다시 누르면 같은 박스가 한 번 더 생긴다.
+ * 처음 본 행 버전으로 보내야 서버가 "이미 처리됨"으로 거절한다.
+ */
+function useFirstSeen(items: Row[]): Row[] {
+  const [seen] = useState(() => new Map<number, Row>());
+  return items.map((i) => {
+    const id = Number(i.SHIPMENT_REQUEST_ITEM_ID);
+    if (!seen.has(id)) seen.set(id, i);
+    return seen.get(id)!;
+  });
+}
+
 function linesOf(items: Row[], qty: Record<number, string>) {
-  return items.map((i) => ({ shipmentRequestItemId: Number(i.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(i.SHIPMENT_REQUEST_ITEM_ID)] || 0) })).filter((l) => l.qty > 0);
+  return items.map((i) => ({ shipmentRequestItemId: Number(i.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(i.SHIPMENT_REQUEST_ITEM_ID)] || 0), rowVer: Number(i.ROW_VER) })).filter((l) => l.qty > 0);
 }
 
 /**
@@ -142,7 +155,7 @@ export function CreateShipmentDialog({ request, items, onClose }: { request: Row
   const pickedDetails = useQueries({
     queries: picked.map((id) => ({ queryKey: ["shipment", String(id)], queryFn: () => fetchShipment(String(id), reason!), enabled: reasonReady(reason) })),
   });
-  const all = [...items, ...pickedDetails.flatMap((q) => q.data?.items ?? [])].filter((i) => toPack(i) > 0);
+  const all = useFirstSeen([...items, ...pickedDetails.flatMap((q) => q.data?.items ?? [])]).filter((i) => toPack(i) > 0);
   const [qty, setQty] = useState<Record<number, string>>(() => firstQty(items.filter((i) => toPack(i) > 0)));
   const [box, setBox] = useState("MEDIUM");
   const [created, setCreated] = useState<{ shipmentId: number; shipmentNo: string } | null>(null);
@@ -172,8 +185,8 @@ export function CreateShipmentDialog({ request, items, onClose }: { request: Row
       ok={lines.length > 0 && !tooMany && missing.length === 0} okText={created ? "다시 발번" : "출고 생성 · 송장 발번"} wide>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={styles.lead}>출고 요청 #{self}로 출고(출발 대기)를 만들고 첫 박스 송장을 발번합니다. 출고 번호는 서버가 매깁니다.</p>
-        {created && <p className={form.notice}>출고 {created.shipmentNo}는 만들어졌고 송장 발번만 실패했습니다. 같은 출고로 다시 발번합니다.</p>}
-        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        {created && <p className={form.notice}>출고 {created.shipmentNo}는 만들어졌고 송장 발번은 끝난 것을 확인하지 못했습니다. 같은 출고로 다시 발번합니다. 박스가 이미 생겼으면 거절되니, 창을 닫고 확인하세요.</p>}
+        {m.error && <p className={form.alert} role="alert">{seenErrorText(m.error)}</p>}
         {candidates.length > 0 && !created && (
           <fieldset className={form.fieldset}>
             <legend className={form.legend}>같은 주문의 창고 작업 중 요청을 한 출고로 (합포장)</legend>
@@ -204,7 +217,7 @@ export function CreateShipmentDialog({ request, items, onClose }: { request: Row
 /** ③ 다음 박스 송장 발번 (IM-580 A): 박스 하나씩, 이미 이어진 출고(출발 대기)에 */
 export function BoxDialog({ shipment, items, onClose }: { shipment: Row; items: Row[]; onClose: () => void }) {
   const refresh = useRefresh();
-  const open = items.filter((i) => toPack(i) > 0);
+  const open = useFirstSeen(items).filter((i) => toPack(i) > 0);
   const [qty, setQty] = useState<Record<number, string>>(() => firstQty(open));
   const [box, setBox] = useState("MEDIUM");
   const lines = linesOf(open, qty);
@@ -215,11 +228,11 @@ export function BoxDialog({ shipment, items, onClose }: { shipment: Row; items: 
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={styles.lead}>출고 {String(shipment.SHIPMENT_NO)} · 다음 박스에 담을 줄과 수량</p>
         {open.find((i) => i.BUNDLE_DELIVERY_YN === "N") && <p className={form.notice}>묶음 배송 불가 상품은 그 줄 하나만 한 박스에 담습니다.</p>}
-        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        {m.error && <p className={form.alert} role="alert">{seenErrorText(m.error)}</p>}
         <BoxLines items={open} qty={qty} setQty={setQty} />
         {tooMany && <p className={form.alert}>담을 수 있는 수량보다 많습니다.</p>}
         <SelectField label="박스 크기 (실제 쓴 박스)" value={box} onChange={setBox} list={BOX_SIZE} />
-        <p className={form.small}>택배사 송장 발번은 박스마다 한 번 부릅니다. 실패하면 같은 박스를 다시 발번하면 같은 송장이 돌아옵니다.</p>
+        <p className={form.small}>택배사 송장 발번은 박스마다 한 번 부릅니다. 택배사 발번에 실패했으면 다시 눌러도 같은 송장을 받습니다. 답을 받지 못했으면 창을 닫고 박스가 생겼는지 먼저 확인하세요.</p>
       </form>
     </Shell>
   );
@@ -429,7 +442,7 @@ export function ReshipDialog({ waybill, lines, items, onClose }: { waybill: Row;
   const avail = (l: Row) => Math.max(0, Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHORTAGE_RESHIPMENT_REQUEST_QTY ?? 0));
   const open = lines.filter((l) => avail(l) > 0);
   const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries(open.map((l) => [Number(l.SHIPMENT_REQUEST_ITEM_ID), String(avail(l))])));
-  const body = open.map((l) => ({ shipmentRequestItemId: Number(l.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0) })).filter((x) => x.qty > 0);
+  const body = open.map((l) => ({ shipmentRequestItemId: Number(l.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0), rowVer: Number(l.ROW_VER) })).filter((x) => x.qty > 0);
   const over = open.some((l) => Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0) > avail(l));
   const [done, setDone] = useState<number | null>(null);
   const m = useMutation({ mutationFn: () => requestMissingReship(Number(waybill.SHIPMENT_WAYBILL_ID), body), onSuccess: (r) => (refresh(), setDone(r.shipmentRequestId)), onError: refresh });
@@ -444,7 +457,7 @@ export function ReshipDialog({ waybill, lines, items, onClose }: { waybill: Row;
     >
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={styles.lead}>송장 {String(waybill.TRACKING_NO)} · 창고 포장 누락으로 확정한 수량을 다시 보냅니다</p>
-        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        {m.error && <p className={form.alert} role="alert">{seenErrorText(m.error)}</p>}
         {done ? (
           <p className={form.notice}>
             새 출고 요청 #{done}을 만들었습니다. <Link to={`/shipments/${done}`} onClick={onClose}>새 요청 열기</Link>
@@ -556,7 +569,8 @@ export function NonOrderCancelDialog({ request, onClose }: { request: Row; onClo
 /** 배송 지연 안내 보내기 (배송 DC-232 B, 문구 IM-870 A): 자동 안내는 기한 당일 09:00에 한 번, 여기서는 몇 번이든 */
 export function DelayNoticeDialog({ request, onClose }: { request: Row; onClose: () => void }) {
   const refresh = useRefresh();
-  const m = useMutation({ mutationFn: () => sendDelayNotice(Number(request.SHIPMENT_REQUEST_ID)), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  const [seen] = useState(() => Number(request.DELAY_NOTICE_CNT));   // 창을 열 때 본 안내 수 (STB-94)
+  const m = useMutation({ mutationFn: () => sendDelayNotice(Number(request.SHIPMENT_REQUEST_ID), seen), onSuccess: () => (refresh(), onClose()), onError: refresh });
   return (
     <Shell title="배송 지연 안내" onClose={onClose} busy={m.isPending} ok okText="보내기">
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
@@ -565,7 +579,7 @@ export function DelayNoticeDialog({ request, onClose }: { request: Row; onClose:
         </p>
         <p className={form.notice}>출고가 늦어지고 있다는 것과 출고 기한 {String(request.SHIP_DUE_DT).slice(0, 10)}만 적습니다. 새 예정일과 보류 이유는 적지 않습니다.</p>
         <p className={form.small}>마지막 안내: {request.LAST_DELAY_NOTIFIED_AT ? dateTime(request.LAST_DELAY_NOTIFIED_AT) : "아직 없음"}</p>
-        {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
+        {m.error && <p className={form.alert} role="alert">{seenErrorText(m.error)}</p>}
       </form>
     </Shell>
   );
@@ -811,7 +825,7 @@ export function ShippedAtDialog({ shipment, onClose, onDone }: { shipment: Row; 
     <Shell title="출고 일시 정정" onClose={onClose} busy={m.isPending} ok={!!at && !same && reasonOk(reason)} okText="정정">
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={styles.lead}>출고 {String(shipment.SHIPMENT_NO)} · 지금 출고 일시 {dateTime(shipment.SHIPPED_AT)}</p>
-        <p className={form.small}>출발 확정 뒤 다음 집화에 실제로 떠났을 때 씁니다. 송장 발급 뒤부터 지금까지만 넣을 수 있고, 주문 상품의 첫 출고 일시도 함께 고칩니다(주문 처리 기록).</p>
+        <p className={form.small}>출발 확정 뒤 다음 집화에 실제로 떠났을 때 씁니다. 송장 발급 뒤부터 지금까지만 넣을 수 있고(택배사의 첫 기록이 있으면 그때까지), 주문 상품의 첫 출고 일시도 함께 고칩니다(주문 처리 기록).</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <label className={form.field}><span>실제 출고 일시</span>
           <input type="datetime-local" step={1} className={form.control} value={at} onChange={(e) => setAt(e.target.value)} /></label>

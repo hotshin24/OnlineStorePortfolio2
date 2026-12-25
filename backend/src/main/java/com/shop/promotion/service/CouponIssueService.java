@@ -4,10 +4,13 @@ import com.shop.admin.service.ActionLogWriter;
 import com.shop.common.persistence.LockConflictRetry;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.promotion.domain.PackRows.Candidate;
+import com.shop.promotion.domain.PackRows.Item;
 import com.shop.promotion.domain.PromotionRows.Coupon;
 import com.shop.promotion.domain.PromotionRows.Member;
 import com.shop.promotion.domain.PromotionRows.Policy;
 import com.shop.promotion.domain.PromotionRows.Target;
+import com.shop.promotion.mapper.CouponPackMapper;
 import com.shop.promotion.mapper.PromotionMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,14 +36,16 @@ public class CouponIssueService {
 
     private final PromotionMapper mapper;
     private final CouponRecorder recorder;
+    private final CouponPackMapper packs;
     private final CouponCodeLimiter limiter;
     private final ActionLogWriter actions;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public CouponIssueService(PromotionMapper mapper, CouponRecorder recorder, CouponCodeLimiter limiter, ActionLogWriter actions, TransactionTemplate tx, Clock clock) {
+    public CouponIssueService(PromotionMapper mapper, CouponPackMapper packs, CouponRecorder recorder, CouponCodeLimiter limiter, ActionLogWriter actions, TransactionTemplate tx, Clock clock) {
         this.mapper = mapper;
         this.recorder = recorder;
+        this.packs = packs;
         this.limiter = limiter;
         this.actions = actions;
         this.tx = tx;
@@ -69,17 +74,19 @@ public class CouponIssueService {
     public Entered enterCode(long memberId, String rawCode, int ownedCnt) {
         String code = normalize(rawCode);
         String key = Long.toString(memberId);
-        if (!limiter.acquire(key)) throw new BusinessException(ErrorCode.COUPON_CODE_TOO_MANY_ATTEMPTS, "코드를 여러 번 틀렸습니다. 잠시 뒤 다시 하세요.");
-        Long policyId = code.matches("[A-Z0-9]{4,30}") ? mapper.findPolicyIdByCode(code) : null;
+        Long policyId;
+        try {
+            policyId = limiter.find(key, () -> code.matches("[A-Z0-9]{4,30}") ? mapper.findPolicyIdByCode(code) : null);
+        } catch (CouponCodeLimiter.Blocked e) {
+            throw new BusinessException(ErrorCode.COUPON_CODE_TOO_MANY_ATTEMPTS, "코드를 여러 번 틀렸습니다. 잠시 뒤 다시 하세요.");
+        }
         if (policyId == null) throw badCode();
         try {
-            Entered id = selfIssue(memberId, policyId, "CODE_ENTRY", "CODE", ownedCnt);
-            limiter.release(key);
-            return id;
+            return selfIssue(memberId, policyId, "CODE_ENTRY", "CODE", ownedCnt);
         } catch (BusinessException e) {
-            if (e.code() == ErrorCode.COUPON_NOT_ISSUABLE) throw badCode();
-            limiter.release(key);   // 코드는 맞았다
-            throw e;
+            if (e.code() != ErrorCode.COUPON_NOT_ISSUABLE) throw e;   // 코드는 맞았다
+            limiter.failed(key);
+            throw badCode();
         }
     }
 
@@ -93,7 +100,7 @@ public class CouponIssueService {
             if (actual > ownedCnt) return new Entered(mapper.findLatestCouponId(policyId, memberId), false, actual, more(p, actual));
             String prefix = keyRoute + ":" + policyId + ":" + memberId + ":" + periodKey(p, now) + ":";
             check(m, p, now);
-            return new Entered(insert(m, p, route, prefix + (mapper.findMaxIssueSerial(prefix) + 1), null, null, now), true, actual + 1, more(p, actual + 1));
+            return new Entered(insert(new Coupon(), m, p, route, prefix + (mapper.findMaxIssueSerial(prefix) + 1), null, null, now), true, actual + 1, more(p, actual + 1));
         })));
     }
 
@@ -107,7 +114,7 @@ public class CouponIssueService {
         List<Granted> out = new ArrayList<>();
         for (String no : new LinkedHashSet<>(memberNos)) out.add(grantOne(adminId, policyId, requestKey, no, reason.strip()));
         long issued = out.stream().filter(g -> "ISSUED".equals(g.resultCd())).count();
-        actions.writeWithReason(adminId, "CREATE", DiscountPolicyService.MENU, ip,
+        actions.writeWithReason(adminId, "CREATE", DiscountPolicyService.COUPON_MENU, ip,
                 "{\"policyNo\":\"" + policyNo + "\",\"requestKey\":\"" + requestKey + "\",\"requested\":" + out.size() + ",\"issued\":" + issued + "}", reason.strip(), now());
         return out;
     }
@@ -128,11 +135,54 @@ public class CouponIssueService {
                 }
                 Policy p = openPolicy(policyId, now);
                 check(m, p, now);
-                return new Granted(memberNo, "ISSUED", insert(m, p, "ADMIN_GRANT", key, adminId, reason, now));
+                return new Granted(memberNo, "ISSUED", insert(new Coupon(), m, p, "ADMIN_GRANT", key, adminId, reason, now));
             }));
         } catch (BusinessException e) {
             return new Granted(memberNo, e.code().name(), null);
         }
+    }
+
+    /**
+     * 쿠폰팩 한 구성을 회원 한 명에게 (확정설계 9-1, 13-2). 없는 순번만 채우고, 한 장이라도 줄 수 없으면 모두 주지 않는다.
+     * 잠금: 회원 → 구성 → 정의 → 쿠폰 → 규칙 → 실적 변경 기록
+     * @param keyPeriod 등급 월 팩은 연월, 가입·첫 구매는 ONCE
+     * @return 새로 준 장수. 이미 다 받았으면 0
+     */
+    public int issuePack(Item item, Candidate who, String route, String keyRoute, String keyPeriod, long batchRunId) {
+        return LockConflictRetry.run("쿠폰팩 발급", () -> Objects.requireNonNull(tx.execute(s -> {
+            LocalDateTime now = now();
+            Member m = mapper.lockMember(who.memberId);
+            Item i = packs.lockIssuableItem(item.couponPackItemId, item.firstIssuedAt == null);
+            if (i == null) throw new BusinessException(ErrorCode.COUPON_PACK_STATE, "발급할 수 없는 쿠폰팩입니다.");
+            if (!"GRADE_COUPON_PACK".equals(route) && packs.existsOtherPackCoupon(who.memberId, route, i.couponPackId))
+                throw new BusinessException(ErrorCode.COUPON_LIMIT_REACHED, "다른 쿠폰팩으로 이미 받았습니다.");
+            if (who.orderId != null && !packs.existsKeptItem(who.orderId))
+                throw new BusinessException(ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE, "근거 주문이 모두 취소되거나 반품됐습니다.");
+            // 가입·첫 구매 팩은 정책에 적지 않아도 신규 혜택 제한 기간이면 주지 않는다 (13-2)
+            if (!"GRADE_COUPON_PACK".equals(route) && m != null && m.newMemberBenefitRestrictionEndDt != null && !m.newMemberBenefitRestrictionEndDt.isBefore(now.toLocalDate()))
+                throw new BusinessException(ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE, "신규 혜택 제한 기간입니다.");
+            Policy p = openPolicy(i.discountPolicyId, now);
+            int n = 0;
+            for (int serial = 1; serial <= i.issueQty; serial++) {
+                String key = keyRoute + ":" + i.couponPackId + ":" + i.discountPolicyId + ":" + who.memberId + ":" + keyPeriod + ":" + serial;
+                Coupon had = mapper.findCouponByIssueKey(key);
+                if (had != null) {
+                    if (had.memberId != who.memberId || had.discountPolicyId != i.discountPolicyId || !route.equals(had.issueRouteCd))
+                        throw new BusinessException(ErrorCode.COUPON_ISSUE_CONFLICT, "같은 발급 키로 다른 쿠폰이 있습니다.");
+                    continue;
+                }
+                check(m, p, now);
+                Coupon c = new Coupon();
+                c.couponPackItemId = i.couponPackItemId;
+                c.issueSourceOccurredAt = who.occurredAt;
+                c.issueSourceOrderId = who.orderId;
+                c.batchRunId = batchRunId;
+                insert(c, m, p, route, key, null, null, now);
+                n++;
+            }
+            if (n > 0 && i.firstIssuedAt == null) packs.markFirstIssued(i.couponPackItemId, now);
+            return n;
+        })));
     }
 
     // ---------------------------------------------------------------- 공통
@@ -178,8 +228,7 @@ public class CouponIssueService {
         return !anyInclude || included;
     }
 
-    private long insert(Member m, Policy p, String route, String key, Long adminId, String detail, LocalDateTime now) {
-        Coupon c = new Coupon();
+    private long insert(Coupon c, Member m, Policy p, String route, String key, Long adminId, String detail, LocalDateTime now) {
         c.discountPolicyId = p.discountPolicyId;
         c.discountPolicyTypeCd = p.discountPolicyTypeCd;
         c.memberId = m.memberId;

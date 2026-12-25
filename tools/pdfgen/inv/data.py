@@ -2139,3 +2139,6 @@ for _k in _COL4:
     assert '2차' in PHASE_COL[_k], _k
     PHASE_COL[_k] = PHASE_COL[_k].replace('2차 사용', '4차 사용').replace('FK 2차', 'FK 4차')
 
+# 2차 7개 (IC-550~IC-555)는 phase2.py가 위 정의를 고쳐 만든다 (2026-12-25)
+import os
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))

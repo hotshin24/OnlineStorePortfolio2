@@ -25,11 +25,13 @@ public class BatchAlerts {
     public static final String CHECK_VIOLATION = "CHECK_VIOLATION";
     /** 멈춘 지 24시간이 지난 작업 (구현 상수, 구현 IM-655 A) */
     public static final String STOPPED_TOO_LONG = "STOPPED_TOO_LONG";
+    /** 승인 뒤에 할인율 문구가 거짓이 된 기획전 (구현 상수) */
+    public static final String OPENING_REFUSED = "OPENING_REFUSED";
     public static final String MENU = "SYS_BATCH";
 
     static final Map<String, String> LABEL = Map.of(
             "STALLED_RUN", "멈춘 실행", "MISSED_RUN", "빠진 실행", "CONSECUTIVE_FAILURE", "연속 실패", STOPPED_TOO_LONG, "멈춘 채 24시간 지남",
-            CHECK_VIOLATION, "매일 검증 위반");
+            CHECK_VIOLATION, "매일 검증 위반", OPENING_REFUSED, "예약한 기획전을 공개하지 않음");
 
     private static final Logger log = LoggerFactory.getLogger(BatchAlerts.class);
 

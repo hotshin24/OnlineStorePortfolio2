@@ -83,6 +83,20 @@
          WHERE DISCOUNT_POLICY_ID = #{discountPolicyId} AND ISSUED_QTY = 0
     </update>
 
+    <!-- 시작 뒤 수정. 발급 누계보다 작아지는 것은 DB CHECK도 막는다 -->
+    <update id="updateMaxIssue">
+        UPDATE PRM_DISCOUNT_POLICY_RULE SET MAX_ISSUE_QTY = #{maxIssueQty}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DISCOUNT_POLICY_ID = #{discountPolicyId}
+    </update>
+
+    <update id="updateBudgetAmt">UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = #{amt} WHERE DISCOUNT_POLICY_ID = #{policyId}</update>
+
+    <!-- 지난 주문이 어느 대상으로 할인받았는지 알 수 있게 지우지 않고 끝 시각을 적는다 (PM-169 A) -->
+    <update id="closeTarget">
+        UPDATE PRM_DISCOUNT_POLICY_TARGET SET TARGET_APPLY_END_AT = #{targetApplyEndAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DISCOUNT_POLICY_TARGET_ID = #{discountPolicyTargetId} AND TARGET_APPLY_END_AT IS NULL
+    </update>
+
     <update id="updateApprovalStatus">
         UPDATE PRM_DISCOUNT_POLICY
            SET APPROVAL_STATUS_CD = #{approvalStatusCd}, ROW_VER = ROW_VER + 1,
@@ -121,7 +135,8 @@
     <sql id="policyWhere">
         WHERE p.DELETED_AT IS NULL
         <if test="q.typeCd != null">AND p.DISCOUNT_POLICY_TYPE_CD = #{q.typeCd}</if>
-        <if test="q.approvalStatusCd != null">AND p.APPROVAL_STATUS_CD = #{q.approvalStatusCd}</if>
+        <if test="q.approvalStatusCd == 'PENDING'">AND EXISTS (SELECT 1 FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST h WHERE h.DISCOUNT_POLICY_ID = p.DISCOUNT_POLICY_ID AND h.APPROVAL_STATUS_CD = 'PENDING')</if>
+        <if test="q.approvalStatusCd != null and q.approvalStatusCd != 'PENDING'">AND p.APPROVAL_STATUS_CD = #{q.approvalStatusCd}</if>
         <if test="q.displayStatusCd != null">AND <include refid="displayStatus"/> = #{q.displayStatusCd}</if>
         <if test="q.keyword != null">AND (INSTR(p.DISCOUNT_POLICY_NO, #{q.keyword}) &gt; 0 OR INSTR(p.MANAGEMENT_NM, #{q.keyword}) &gt; 0 OR INSTR(p.CUSTOMER_DISPLAY_NM, #{q.keyword}) &gt; 0)</if>
         <if test="q.from != null">AND p.POLICY_END_AT &gt; #{q.from}</if>
@@ -136,16 +151,19 @@
 
     <insert id="insertTarget">
         INSERT INTO PRM_DISCOUNT_POLICY_TARGET (DISCOUNT_POLICY_ID, TARGET_TYPE_CD, INCLUSION_TYPE_CD, STYLE_ID, STYLE_COLOR_ID, CATEGORY_ID, BRAND_ID, SEASON_ID, GRADE_ID,
-               EXCLUSION_REASON_CD, TARGET_APPLY_START_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+               EXCLUSION_REASON_CD, DEFINED_BUNDLE_GROUP_NO, BUNDLE_GROUP_NM, BUNDLE_MIN_QTY, BUNDLE_GROUP_NO, TARGET_APPLY_START_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{discountPolicyId}, #{targetTypeCd}, #{inclusionTypeCd}, #{styleId}, #{styleColorId}, #{categoryId}, #{brandId}, #{seasonId}, #{gradeId},
-               #{exclusionReasonCd}, #{targetApplyStartAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+               #{exclusionReasonCd}, #{definedBundleGroupNo}, #{bundleGroupNm}, #{bundleMinQty}, #{bundleGroupNo}, #{targetApplyStartAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
-    <delete id="deleteTargets">DELETE FROM PRM_DISCOUNT_POLICY_TARGET WHERE DISCOUNT_POLICY_ID = #{policyId}</delete>
+    <!-- 상품 행이 같은 표의 묶음 정의 행을 가리키므로(자기 FK) 상품 행부터 지운다 -->
+    <delete id="deleteTargets">DELETE FROM PRM_DISCOUNT_POLICY_TARGET WHERE DISCOUNT_POLICY_ID = #{policyId} AND TARGET_TYPE_CD &lt;&gt; 'BUNDLE_GROUP'</delete>
+
+    <delete id="deleteBundleGroups">DELETE FROM PRM_DISCOUNT_POLICY_TARGET WHERE DISCOUNT_POLICY_ID = #{policyId} AND TARGET_TYPE_CD = 'BUNDLE_GROUP'</delete>
 
     <select id="findTargets" resultType="com.shop.promotion.domain.PromotionRows$Target">
         SELECT t.DISCOUNT_POLICY_TARGET_ID, t.DISCOUNT_POLICY_ID, t.TARGET_TYPE_CD, t.INCLUSION_TYPE_CD, t.STYLE_ID, t.STYLE_COLOR_ID, t.CATEGORY_ID, t.BRAND_ID,
-               t.SEASON_ID, t.GRADE_ID, t.EXCLUSION_REASON_CD, t.TARGET_APPLY_START_AT, g.GRADE_CD,
+               t.SEASON_ID, t.GRADE_ID, t.EXCLUSION_REASON_CD, t.DEFINED_BUNDLE_GROUP_NO, t.BUNDLE_GROUP_NM, t.BUNDLE_MIN_QTY, t.BUNDLE_GROUP_NO, t.TARGET_APPLY_START_AT, g.GRADE_CD,
                COALESCE(g.GRADE_CD, st.STYLE_NO, CONCAT(cst.STYLE_NO, '/', col.COLOR_CD), ca.CATEGORY_PATH_KEY_VAL, br.BRAND_CD, se.SEASON_CD) TARGET_CODE,
                COALESCE(g.GRADE_NM, st.STYLE_NM, CONCAT(cst.STYLE_NM, ' ', sc.COLOR_DISPLAY_NM), ca.CATEGORY_NM, br.BRAND_NM, se.SEASON_NM) TARGET_NM
           FROM PRM_DISCOUNT_POLICY_TARGET t LEFT JOIN MBR_GRADE g ON g.GRADE_ID = t.GRADE_ID
@@ -160,12 +178,38 @@
          ORDER BY t.DISCOUNT_POLICY_TARGET_ID
     </select>
 
+    <!-- 아직 저장되지 않은 대상의 코드와 이름. 묶음 줄(BUNDLE_GROUP)은 넣지 않는다 -->
+    <select id="findTargetNames" resultType="com.shop.promotion.mapper.PromotionMapper$TargetName">
+        SELECT q.TARGET_TYPE_CD, q.TARGET_ID,
+               COALESCE(g.GRADE_CD, st.STYLE_NO, CONCAT(cst.STYLE_NO, '/', col.COLOR_CD), ca.CATEGORY_PATH_KEY_VAL, br.BRAND_CD, se.SEASON_CD) TARGET_CODE,
+               COALESCE(g.GRADE_NM, st.STYLE_NM, CONCAT(cst.STYLE_NM, ' ', sc.COLOR_DISPLAY_NM), ca.CATEGORY_NM, br.BRAND_NM, se.SEASON_NM) TARGET_NM
+          FROM (<foreach collection="targets" item="t" separator=" UNION ">SELECT CAST(#{t.targetTypeCd} AS CHAR(30)) TARGET_TYPE_CD, CAST(#{t.targetId} AS SIGNED) TARGET_ID</foreach>) q
+          LEFT JOIN MBR_GRADE g ON q.TARGET_TYPE_CD = 'MEMBER_GRADE' AND g.GRADE_ID = q.TARGET_ID
+          LEFT JOIN PRD_STYLE st ON q.TARGET_TYPE_CD = 'STYLE' AND st.STYLE_ID = q.TARGET_ID
+          LEFT JOIN PRD_STYLE_COLOR sc ON q.TARGET_TYPE_CD = 'STYLE_COLOR' AND sc.STYLE_COLOR_ID = q.TARGET_ID
+          LEFT JOIN PRD_STYLE cst ON cst.STYLE_ID = sc.STYLE_ID
+          LEFT JOIN PRD_COLOR col ON col.COLOR_ID = sc.COLOR_ID
+          LEFT JOIN PRD_CATEGORY ca ON q.TARGET_TYPE_CD = 'CATEGORY' AND ca.CATEGORY_ID = q.TARGET_ID
+          LEFT JOIN PRD_BRAND br ON q.TARGET_TYPE_CD = 'BRAND' AND br.BRAND_ID = q.TARGET_ID
+          LEFT JOIN PRD_SEASON se ON q.TARGET_TYPE_CD = 'SEASON' AND se.SEASON_ID = q.TARGET_ID
+    </select>
+
     <select id="findLastRound" resultType="int">
         SELECT COALESCE(MAX(APPROVAL_ROUND_SN), 0) FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST WHERE DISCOUNT_POLICY_ID = #{policyId}
     </select>
 
     <select id="findLastApproved" resultType="com.shop.promotion.domain.PromotionRows$Approval">
         SELECT * FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST WHERE DISCOUNT_POLICY_ID = #{policyId} AND APPROVAL_STATUS_CD = 'APPROVED' ORDER BY APPROVAL_ROUND_SN DESC LIMIT 1
+    </select>
+
+    <select id="findInvolvedAdmins" resultType="long">
+        SELECT h.REQUESTED_BY_ADMIN_USER_ID FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST h
+         WHERE h.DISCOUNT_POLICY_ID = #{policyId}
+           AND h.APPROVAL_ROUND_SN &gt; COALESCE((SELECT MAX(a.APPROVAL_ROUND_SN) FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST a WHERE a.DISCOUNT_POLICY_ID = #{policyId} AND a.APPROVAL_STATUS_CD = 'APPROVED'), 0)
+        UNION
+        SELECT l.ADMIN_USER_ID FROM SYS_ADMIN_ACTION_LOG l
+         WHERE l.TARGET_TABLE_NM = 'PRM_DISCOUNT_POLICY' AND l.TARGET_ROW_ID = #{policyId} AND l.ACTION_TYPE_CD = 'UPDATE' AND JSON_EXTRACT(l.REFERENCE_JSON, '$.enlarged') = TRUE
+           AND l.LOGGED_AT &gt;= COALESCE((SELECT MAX(a.DECIDED_AT) FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST a WHERE a.DISCOUNT_POLICY_ID = #{policyId} AND a.APPROVAL_STATUS_CD = 'APPROVED'), '2000-01-01')
     </select>
 
     <insert id="insertApproval" useGeneratedKeys="true" keyProperty="discountPolicyApprovalHistId">
@@ -237,9 +281,10 @@
 
     <insert id="insertCoupon" useGeneratedKeys="true" keyProperty="memberCouponId">
         INSERT INTO PRM_MEMBER_COUPON (DISCOUNT_POLICY_ID, DISCOUNT_POLICY_TYPE_CD, MEMBER_ID, COUPON_STATUS_CD, STATUS_CHANGED_AT, USAGE_START_AT, EXPIRES_AT,
-               ISSUE_ROUTE_CD, ISSUE_KEY_VAL, ISSUED_AT, ISSUED_BY_ADMIN_USER_ID, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+               ISSUE_ROUTE_CD, ISSUE_KEY_VAL, ISSUED_AT, ISSUED_BY_ADMIN_USER_ID, COUPON_PACK_ITEM_ID, ISSUE_SOURCE_OCCURRED_AT, ISSUE_SOURCE_ORDER_ID,
+               ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{discountPolicyId}, #{discountPolicyTypeCd}, #{memberId}, 'AVAILABLE', #{statusChangedAt}, #{usageStartAt}, #{expiresAt},
-               #{issueRouteCd}, #{issueKeyVal}, #{issuedAt}, #{issuedByAdminUserId}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+               #{issueRouteCd}, #{issueKeyVal}, #{issuedAt}, #{issuedByAdminUserId}, #{couponPackItemId}, #{issueSourceOccurredAt}, #{issueSourceOrderId}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertCouponHist" useGeneratedKeys="true" keyProperty="memberCouponHistId">
@@ -261,9 +306,9 @@
     </insert>
 
     <!-- ================================ 회수 -->
-    <select id="lockAvailableCoupons" resultType="com.shop.promotion.domain.PromotionRows$Coupon">
-        SELECT MEMBER_COUPON_ID, DISCOUNT_POLICY_ID, ROW_VER FROM PRM_MEMBER_COUPON
-         WHERE DISCOUNT_POLICY_ID = #{policyId} AND COUPON_STATUS_CD = 'AVAILABLE' ORDER BY MEMBER_COUPON_ID LIMIT #{size} FOR UPDATE
+    <!-- 잠그지 않고 번호만 읽는다. 상태 색인을 거쳐 잠그면, 쿠폰 행을 먼저 잡고 상태를 바꾸는 주문과 순서가 엇갈린다 -->
+    <select id="findAvailableCouponIds" resultType="long">
+        SELECT MEMBER_COUPON_ID FROM PRM_MEMBER_COUPON WHERE DISCOUNT_POLICY_ID = #{policyId} AND COUPON_STATUS_CD = 'AVAILABLE' ORDER BY MEMBER_COUPON_ID LIMIT #{size}
     </select>
 
     <select id="countAvailable" resultType="int">

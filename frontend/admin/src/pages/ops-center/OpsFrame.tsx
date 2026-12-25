@@ -43,7 +43,7 @@ export function OpsFrame({ q, children }: { q: { data?: unknown; error: unknown 
   return (
     <>
       <h1 className={page.title}>관제센터</h1>
-      <LinkTabs label="관제센터" tabs={[{ to: "/ops-center/ai", text: "AI" }, { to: "/ops-center/system", text: "시스템" }, { to: "/ops-center/integrity", text: "무결성" }]} />
+      <LinkTabs label="관제센터" tabs={[{ to: "/ops-center/ai", text: "AI" }, { to: "/ops-center/system", text: "시스템" }, { to: "/ops-center/integrity", text: "무결성" }, { to: "/ops-center/storage", text: "저장 공간" }]} />
       {q.data ? children : q.error ? <p className={form.alert} role="alert">{errorText(q.error)}</p> : <Loading />}
     </>
   );
