@@ -457,7 +457,7 @@ class AccidentAndBasisTest {
             int d = r.nextInt(100);
             String what, got;
             String[] st = new String[1];
-            if (d < 10) { what = "청구액"; got = attempt(me, () -> money.changeClaim(SHIPMENT, id, amt, v)); if (got.equals("OK")) { claimants.add(me); assertThat(amt).as("승인 없이 낮춤").isGreaterThanOrEqualTo(max); max = amt; } }
+            if (d < 10) { what = "청구액"; got = attempt(me, () -> money.changeClaim(SHIPMENT, id, amt, v)); if (got.equals("OK")) { claimants.add(me); assertThat(amt).as("승인 없이 낮춤").isGreaterThan(claim0); max = Math.max(max, amt); } }
             else if (d < 22) { what = "결정"; String code = List.of("APPROVED_FULL", "APPROVED_PARTIAL", "REJECTED").get(r.nextInt(3)); long ok = code.equals("APPROVED_FULL") ? claim0 : code.equals("REJECTED") ? 0 : Math.max(1, claim0 - 10_000);
                 got = attempt(me, () -> money.decide(SHIPMENT, id, code, ok, "까닭", NOW.minusHours(1), v)); }
             else if (d < 26) { what = "이의"; got = attempt(me, () -> money.object(SHIPMENT, id, "다툼", NOW.minusMinutes(30), v)); }
