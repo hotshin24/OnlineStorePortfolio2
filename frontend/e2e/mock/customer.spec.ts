@@ -213,7 +213,9 @@ test("저장하는 순간 다른 탭의 로그인이 다른 회원으로 바뀌�
 
 test("새로 받지 못하면(로그인이 풀림) 다시 보내지 않고 로그인 창을 연다", async ({ page }) => {
   const { n, old } = await expired(page, (r) => json(r, { code: "REFRESH_TOKEN_INVALID" }, 401));
-  expect(n.quote).toEqual([`Bearer ${old}`]);
+  // 다른 요청이 먼저 로그인이 풀린 것을 알면 이 요청은 토큰 없이 나갈 수 있다(서버가 401). 볼 것은 다시 보내지 않는 것이다
+  expect(n.quote).toHaveLength(1);
+  expect([`Bearer ${old}`, undefined]).toContain(n.quote[0]);
   await expect(page.getByRole("dialog", { name: "Sign In" })).toBeVisible();
 });
 
