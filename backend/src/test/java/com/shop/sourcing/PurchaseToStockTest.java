@@ -95,6 +95,7 @@ class PurchaseToStockTest {
     @Autowired ReceiptInspectionService inspections;
     @Autowired ReceiptQueryService receiptQueries;
     @Autowired OrderCreateService sales;
+    @Autowired com.shop.sourcing.mapper.SourcingCheckMapper checks;
 
     long maxVendor, maxOrder, maxPlan, maxLedger, maxReceipt, maxLot, maxHist, maxChangeLog, maxSale;
     List<Map<String, Object>> savedStocks;
@@ -508,6 +509,8 @@ class PurchaseToStockTest {
 
     /** 발주 = 예정 + 취소, 예정의 입고 = 입고 줄 = 원장, 발주 줄의 입고 = 예정의 입고, 현재고의 변화 = 이번 원장 합계 */
     private void assertConsistent(String no) {
+        for (String rule : com.shop.sourcing.service.SourcingDailyCheckService.RULES)
+            assertThat(checks.check(rule, 10, NOW.minusDays(10))).as("매일 검증 %s", rule).isEmpty();
         for (Map<String, Object> r : jdbc.queryForList("""
                 SELECT l.ORDER_QTY - l.CANCELED_QTY AS EFFECTIVE, l.RECEIVED_QTY AS LINE_RECEIVED, p.PLANNED_QTY, p.INBOUND_PLAN_STATUS_CD, p.RECEIVED_QTY, p.INSPECTED_NORMAL_QTY + p.INSPECTED_DEFECTIVE_QTY AS INSPECTED,
                        (SELECT COALESCE(SUM(x.RECEIVED_QTY), 0) FROM SCM_RECEIPT_LINE x JOIN SCM_RECEIPT r ON r.RECEIPT_ID = x.RECEIPT_ID WHERE x.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID AND r.WORK_STATUS_CD = 'COMPLETED') AS RECEIPT_LINES,
