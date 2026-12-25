@@ -34,7 +34,7 @@ import java.util.stream.Stream;
  * 운영 회의실(#15). 총괄이 정해진 네 도우미 가운데 필요한 것을 고르고 질문을 나눈다 → 고른 도우미가 자식 실행으로 각자의 도구를 써서 답한다 → 총괄이 모은다.
  * 호출 수, 토큰, 비용, 시간은 한 몫이다. 자식은 요청한 관리자의 권한으로 돌고, 볼 수 없는 부분은 실행하지 않고 빠진 부분에 적는다.
  * 결과를 낸 부분 = 답이 검사를 통과했고 성공한 도구 조회가 하나 이상인 자식. 조회가 0건이어도 결과다. 하나도 없으면 회의는 실패다(일부 성공이 아니다).
- * 보고서의 숫자는 자식의 답과 질문에 있는 것만 통과한다. 표와 출처는 자식의 것을 서버가 그대로 옮긴다. 하나가 실패해도 보고서는 나온다.
+ * 총괄은 부분의 차례와 갈린 판단의 번호만 고르고, 보고서의 글, 표, 출처는 자식의 것을 서버가 그대로 옮긴다 (AI-142 B). 하나가 실패하거나 총괄이 답하지 못해도 나머지는 모두 나온다.
  */
 class AiMeeting {
 
@@ -63,6 +63,11 @@ class AiMeeting {
 
     static final Map<String, Object> PLAN_SCHEMA = Map.of("type", "object", "additionalProperties", false, "required", List.of("parts"), "properties", Map.of("parts", Map.of("type", "array", "items",
             Map.of("type", "object", "additionalProperties", false, "required", List.of("agent", "question"), "properties", Map.of("agent", Map.of("type", "string", "enum", MEMBERS), "question", Map.of("type", "string"))))));
+
+    /** 모으기의 답: 부분의 차례와 갈린 판단의 번호뿐이다. 글을 쓸 칸이 없어 승인·반려의 권유나 근거 없는 결론이 나올 수 없다 (AI-142 B) */
+    static final Map<String, Object> ORDER_SCHEMA = Map.of("type", "object", "additionalProperties", false, "required", List.of("order", "conflicts"), "properties", Map.of(
+            "order", Map.of("type", "array", "items", Map.of("type", "string", "enum", MEMBERS)), "conflicts", Map.of("type", "array", "items", Map.of("type", "integer"))));
+    static final String NOT_ORDERED = "급한 차례 정하기 (정해 둔 차례로 보임)";
 
     private final AiRunStore store;
     private final AiRunLoop loop;
@@ -169,39 +174,60 @@ class AiMeeting {
         List<Part> good = parts.stream().filter(Part::produced).toList();
         if (good.isEmpty()) return new Outcome(End.FAILED, most(parts), null);
 
-        // 3. 모으기
-        // 서버가 글을 쓰는 부분(가격 결재)은 총괄에게 주지 않는다: 총괄이 다시 쓰면 권하는 말이 섞일 수 있다 (AI-141 B). 그 부분의 문장은 화면에 그대로 나온다
-        List<Part> fixed = good.stream().filter(AiMeeting::fixed).toList(), told = good.stream().filter(p -> !fixed(p)).toList();
-        List<String> names = fixed.stream().map(p -> p.task().def().name()).toList();
+        // 3. 모으기: 총괄은 차례만 고른다. 고를 것이 없으면 부르지 않는다
         List<MeetingConflicts.Seen> seen = good.stream().flatMap(p -> p.seen().stream()).toList();
-        AiAnswer.Meeting found = new AiAnswer.Meeting(MeetingConflicts.find(seen, lowStock.getAsInt()), MeetingConflicts.notCompared(seen), good.stream().flatMap(p -> p.basis().stream()).distinct().toList());
-        if (told.isEmpty()) return new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, whole(null, good, missing, found));   // 모을 글이 없다
-        String given = REPORT + prompt + "\n[부분별 답]\n" + AiRunStore.JSON.writeValueAsString(Map.of("parts", told.stream().map(AiMeeting::told).toList(), "missing", missing, "writtenByServer", names,
-                "conflicts", found.conflicts().stream().filter(c -> c.sides().stream().noneMatch(s -> names.contains(s.agent()))).toList(), "notCompared", found.notCompared(),
-                "basis", found.basis().stream().filter(b -> !names.contains(b.agent())).toList()));
-        AiRunLoop.Result r = loop.run(chief(def, def.resultSchema()), allowance, me, given, canceled, own);
-        if (r.end() == End.CANCELED || r.failure() == Failure.SUBJECT_REVOKED || r.failure() == Failure.SERVER_STOPPED) return new Outcome(r.end(), r.failure(), null);
-        AiAnswer report = r.end() != End.SUCCEEDED ? null
-                : AiAnswerReader.read(r.answer(), given, Map.of(), new AiAnswerReader.Rules(store.menus(me), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true));
-        if (report == null) missing.add("종합 보고");
-        else missing.addAll(report.missingParts());
-        return new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, whole(report, good, missing, found));
+        AiAnswer.Meeting found = new AiAnswer.Meeting(MeetingConflicts.find(seen, lowStock.getAsInt()), MeetingConflicts.notCompared(seen), good.stream().flatMap(p -> p.basis().stream()).distinct().toList(), List.of());
+        good.forEach(p -> p.answer().missingParts().forEach(m -> missing.add(p.task().def().name() + ": " + m)));
+        Order order = Order.NONE;
+        if (good.size() > 1 || found.conflicts().size() > 1) {
+            List<Map<String, Object>> numbered = new ArrayList<>();
+            for (int i = 0; i < found.conflicts().size(); i++) numbered.add(Map.of("no", i, "conflict", found.conflicts().get(i)));
+            String given = REPORT + prompt + "\n[부분별 답]\n" + AiRunStore.JSON.writeValueAsString(Map.of("parts", good.stream().map(AiMeeting::told).toList(), "conflicts", numbered));
+            AiRunLoop.Result r = loop.run(chief(def, ORDER_SCHEMA), allowance, me, given, canceled, own);
+            if (r.end() == End.CANCELED || r.failure() == Failure.SUBJECT_REVOKED || r.failure() == Failure.SERVER_STOPPED) return new Outcome(r.end(), r.failure(), null);
+            order = r.end() != End.SUCCEEDED ? null : order(r.answer());
+            if (order == null) {
+                missing.add(NOT_ORDERED);
+                order = Order.NONE;
+            }
+        }
+        return new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, report(good, order, missing, found));
     }
 
-    private static boolean fixed(Part p) { return AiCatalog.phrases(p.task().def().code()) != null; }
-
-    /** 가격 결재를 가리키는 말과 결정을 말하는 말이 한 문장에 함께 있을 때만 가격 결재에 대한 판단으로 본다. 배송 사고나 템플릿의 승인은 관리자가 할 일이라 남긴다 */
-    private static final java.util.regex.Pattern PRICE = java.util.regex.Pattern.compile("(?i)PCR-|가격|할인|인하|인상|특가|세일|마크다운|한도|\\b(?:price|discount|markdown|sale)\\b"),
-            THAT = java.util.regex.Pattern.compile("(?<![가-힣])(?:그|이|해당|위|저) ?(?:요청|건|안|품번|상품)(?![가-힣]{2,}\\S)|[A-Z]{2,4}[0-9]{2}[A-Z]{2,4}[0-9]{3}"),
-            DECIDE = java.util.regex.Pattern.compile("(?i)승인|반려(?!견|동물|묘)|결재|허가|허락|수락|거절|동의|통과|받아들|받아 들|문제(?:가|는|될 것이|될 게)? ?없|\\bOK\\b|오케이|\\b(?:approv|reject|accept|recommend)"),
-            GO = java.util.regex.Pattern.compile("(?:진행|시작|적용|반영|처리|실행)(?:하|해|시|을|를)|괜찮|무방|낫습|좋겠|좋습|적절|타당|합리");
-
-    static boolean judgesPrice(String s) {
-        boolean decide = DECIDE.matcher(s).find();
-        return PRICE.matcher(s).find() && (decide || GO.matcher(s).find()) || THAT.matcher(s).find() && (decide || GO.matcher(s).find() && s.matches("(?s).*(?:해도|셔도|하세요|하십시오|시면 됩|하면 됩|편이|좋겠|괜찮|무방).*"));
+    /** 총괄이 고른 차례 */
+    record Order(List<String> agents, List<Integer> conflicts) {
+        static final Order NONE = new Order(List.of(), List.of());
     }
 
-    static List<String> sentences(String text) { return List.of(text.split("(?<=[.!?] )|(?<=\n)")); }
+    /** 정해 둔 모양이 아니면(글이 든 칸이 하나라도 있으면) null. 모르는 이름과 번호는 쓰는 쪽에서 버린다 */
+    static Order order(String raw) {
+        JsonNode a;
+        try {
+            a = AiRunStore.JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
+        } catch (JacksonException e) {
+            return null;
+        }
+        if (!a.isObject() || !a.path("order").isArray() || a.has("conflicts") && !a.path("conflicts").isArray() || a.properties().stream().anyMatch(e -> !Set.of("order", "conflicts").contains(e.getKey()))) return null;
+        List<String> agents = new ArrayList<>();
+        List<Integer> nos = new ArrayList<>();
+        for (JsonNode x : a.path("order")) {
+            if (!x.isString()) return null;
+            agents.add(x.asString());
+        }
+        for (JsonNode x : a.path("conflicts")) {
+            if (!x.isInt()) return null;
+            nos.add(x.asInt());
+        }
+        return new Order(agents, nos);
+    }
+
+    /** 고른 것을 앞에, 고르지 않은 것은 지금 차례대로 뒤에. 하나도 사라지지 않고 두 번 나오지 않는다 */
+    static <T> List<T> arrange(List<T> all, List<T> first) {
+        LinkedHashSet<T> out = new LinkedHashSet<>(first);
+        out.retainAll(all);
+        out.addAll(all);
+        return List.copyOf(out);
+    }
 
     private static AiRunLoop.Agent chief(AiDefinition def, Map<String, Object> schema) {
         return new AiRunLoop.Agent(def.code(), def.model(), def.instruction(), List.of(), def.timing(), def.options(), schema, def.units());
@@ -253,34 +279,26 @@ class AiMeeting {
 
     private static Map<String, Object> told(Part p) {
         Map<String, Object> m = new LinkedHashMap<>();
+        m.put("agent", p.task().def().code());
         m.put("name", p.task().def().name());
         m.put("text", p.answer().text());
-        m.put("tables", p.answer().tables());
         m.put("checkPoints", p.answer().checkPoints());
-        m.put("missing", p.answer().missingParts());
         return m;
     }
 
     private static AiAnswer text(String t, List<String> missing) { return new AiAnswer(t, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.copyOf(missing)); }
 
-    /** 총괄이 모으지 못했으면 부분별 답을 이어 붙인다 */
-    private static AiAnswer whole(AiAnswer report, List<Part> parts, List<String> missing, AiAnswer.Meeting found) {
-        List<Part> fixed = parts.stream().filter(AiMeeting::fixed).toList();
-        // 총괄은 가격 결재의 글을 받지 않았으므로, 그것을 판단한 문장은 근거가 없다. 빼고 몇 개를 뺐는지 밝힌다. 가격 결재가 없는 회의에서는 빼지 않는다
-        java.util.function.Predicate<String> drop = x -> !fixed.isEmpty() && judgesPrice(x);
-        List<String> all = report == null ? List.of() : sentences(report.text()), checks = report == null ? List.of() : report.checkPoints();
-        long out = Stream.concat(all.stream(), checks.stream()).filter(drop).count();
-        String said = String.join("", all.stream().filter(drop.negate()).toList()).strip();
-        if (said.isEmpty()) said = String.join("\n\n", parts.stream().filter(p -> !fixed(p)).map(p -> "[" + p.task().def().name() + "]\n" + p.answer().text()).toList());
-        // 화면은 부분마다의 글을 아래에 그대로 보이므로 여기서는 어디에 있는지만 적는다. 다른 부분이 없으면 그 글이 보고서다
-        String text = said.isEmpty() ? String.join("\n\n", fixed.stream().map(p -> "[" + p.task().def().name() + "]\n" + p.answer().text()).toList())
-                : fixed.isEmpty() ? said : said + "\n" + String.join(", ", fixed.stream().map(p -> p.task().def().name()).toList()) + "의 답은 부분별 정리에 그대로 있습니다.";
-        if (out > 0) text += "\n총괄의 문장 " + out + "개를 뺐습니다. 부분별 정리를 보세요.";
+    /** 모두 서버가 쓴다. 부분마다의 글은 자식 행의 것을 화면이 meeting.order의 차례로 그대로 보인다 */
+    private static AiAnswer report(List<Part> good, Order order, List<String> missing, AiAnswer.Meeting found) {
+        List<Part> parts = arrange(good.stream().map(p -> p.task().def().code()).toList(), order.agents).stream().map(c -> good.stream().filter(p -> p.task().def().code().equals(c)).findFirst().orElseThrow()).toList();
+        List<Integer> nos = java.util.stream.IntStream.range(0, found.conflicts().size()).boxed().toList();
+        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList());
+        String text = String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다. "
+                + (meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다." : "판단이 갈린 상품이 " + meeting.conflicts().stream().map(AiAnswer.Conflict::styleNo).distinct().count() + "개 있습니다.")
+                + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.") + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
         List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows(), t.rowPaths()))).toList();
-        List<String> points = Stream.concat(report != null ? checks.stream().filter(drop.negate()) : parts.stream().filter(p -> !fixed(p)).flatMap(p -> p.answer().checkPoints().stream()),
-                fixed.stream().flatMap(p -> p.answer().checkPoints().stream().map(c -> p.task().def().name() + ": " + c))).toList();
-        return new AiAnswer(text, tables, Stream.concat(report == null ? Stream.of() : report.links().stream(), parts.stream().flatMap(p -> p.answer().links().stream())).distinct().toList(), points, List.of(), List.of(),
-                parts.stream().flatMap(p -> p.answer().sources().stream()).filter(Objects::nonNull).distinct().toList(), missing.stream().distinct().toList(), null, null, found);
+        return new AiAnswer(text, tables, parts.stream().flatMap(p -> p.answer().links().stream()).distinct().toList(), parts.stream().flatMap(p -> p.answer().checkPoints().stream().map(c -> p.task().def().name() + ": " + c)).toList(), List.of(), List.of(),
+                parts.stream().flatMap(p -> p.answer().sources().stream()).filter(Objects::nonNull).distinct().toList(), missing.stream().distinct().toList(), null, null, meeting);
     }
 
     /** 총괄은 한 실행 행에 두 번(나누기, 모으기) 적는다. 순번이 이어지게 뒤의 것을 민다 */

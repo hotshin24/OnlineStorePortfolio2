@@ -210,7 +210,7 @@ public class AiCatalog {
         List<String> start = List.of("SALES_ANALYST", "OPERATIONS_ASSISTANT", "PRICE_REVIEW", "DAILY_CHECK_EXPLAINER").stream().flatMap(c -> all.get(c).startPermissions().stream()).distinct().sorted().toList();
         Caps full = new Caps(12, 12, 120_000, 8_000, 60_000, 1_200, BigDecimal.ZERO, PRICES);
         return new AiDefinition("OPERATIONS_MEETING", "운영 회의실", List.of("오늘 아침 회의를 준비해 주세요. 급한 일, 밤사이 검증 결과, 최근 7일 매출을 정리해 주세요.", "지난주 매출을 앞 주와 비교하고 확인할 상품을 정리해 주세요.", "결재할 가격 변경 요청과 그 상품의 재고, 판매 순위를 함께 정리해 주세요."),
-                true, Lane.REALTIME, "ADMIN", AgentTexts.system("OPERATIONS_MEETING") + FORMAT, List.of(), start, LABELS, UNITS, Map.of(),
+                true, Lane.REALTIME, "ADMIN", AgentTexts.system("OPERATIONS_MEETING"), List.of(), start, LABELS, UNITS, Map.of(),
                 new Caps(12, 12, 120_000, 8_000, 60_000, 1_200, full.fullCost(), PRICES), 4, vendor, MODEL, Options.DEFAULT, RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 
