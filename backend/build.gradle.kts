@@ -46,6 +46,7 @@ dependencies {
 tasks.processResources {
     from("../db/migration") { into("db/migration") }
     from("../db/callback") { into("db/callback") }   // 마이그레이션 뒤 앱 계정 권한 (SY-29 A)
+    from("../db/accounts") { into("db/accounts") }   // 작업 계정의 표 권한 (STB-117)
 }
 // 테스트 DB 서버 설정: 로컬 DB와 같은 db/conf/my.cnf. Testcontainers MySQL은 /etc/mysql/conf.d를 통째로 덮으므로 설정 폴더로 넘긴다
 tasks.processTestResources {
@@ -63,6 +64,12 @@ tasks.withType<Test> {
 tasks.register<JavaExec>("adminSecrets") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.shop.admin.tool.AdminSecrets")
+}
+
+// 마이그레이션만 하고 끝남 (STB-117): 소유 계정의 비밀번호를 서버에 주지 않으려고 따로 돌린다 (com.shop.DbMigrate)
+tasks.register<JavaExec>("dbMigrate") {
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.shop.DbMigrate")
 }
 
 // 로컬 화면용 데모 데이터 (구현 IM-337 A, IM-344 A): db/demo/demo.sql + 시안 이미지 복사 + 데모 회원·관리자 비밀번호. 빈 로컬 DB에 한 번

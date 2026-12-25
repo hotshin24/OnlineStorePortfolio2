@@ -16,6 +16,11 @@ services:
       MYSQL_PASSWORD: ${MYSQL_OWNER_PASSWORD:?.env에 MYSQL_OWNER_PASSWORD를 적는다}
       SHOP_APP_USER: ${MYSQL_USER:-shop_app}
       SHOP_APP_PASSWORD: ${MYSQL_PASSWORD:?.env에 MYSQL_PASSWORD를 적는다}
+      # 작업 계정과 운영 조회 계정 (STB-117). 이름이 있을 때만 db/init이 만든다
+      SHOP_JOB_USER: ${MYSQL_JOB_USER:-}
+      SHOP_JOB_PASSWORD: ${MYSQL_JOB_PASSWORD:-}
+      SHOP_READER_USER: ${MYSQL_READER_USER:-}
+      SHOP_READER_PASSWORD: ${MYSQL_READER_PASSWORD:-}
       TZ: Asia/Seoul
     ports:
       - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
