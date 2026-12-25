@@ -1,107 +1,42 @@
-# 화면 테스트 (Playwright, 구현 IM-840~IM-849): 코드(backend·frontend·db)가 바뀐 main 푸시마다 전체(IM-881 B, IM-848 B 변경), 브라우저 3개(IM-847 B).
-# 여섯 대로 나눠 돈다(고객·관리자 × 브라우저 3개). 대마다 테스트 DB를 따로 만들어 서로 자료를 건드리지 않는다. 마지막 job이 빠진 시험이 없는지 수를 견준다.
-# 테스트 DB(MySQL 8.4 컨테이너)·백엔드(Flyway, 데모 데이터)·두 앱을 띄우고 frontend/e2e의 테스트를 돌린다. 시안 이미지는 저장소에 없어 회색 대체 이미지를 쓴다.
+# 시험 전용(합치지 않음): 유료-2 실행기를 실제 서버와 잇는 연습. 업체는 이 기계 안의 가짜이고 밖으로 나가지 않는다 (7번)
 name: e2e
-
 on:
-  push:
-    branches: [main]
-    # 문서만 바꾼 푸시는 건너뜀 (IM-881 B)
-    paths:
-      - "backend/**"
-      - "frontend/**"
-      - "db/**"
-      - ".github/workflows/e2e.yml"
   workflow_dispatch:
-
-concurrency:
-  group: e2e-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  e2e:
-    name: ${{ matrix.app }}-${{ matrix.browser }}
+  rehearse:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false   # 하나가 떨어져도 나머지는 끝까지
-      matrix:
-        app: [customer, admin]
-        browser: [chromium, firefox, webkit]
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "25"
-
+        with: { distribution: temurin, java-version: "25" }
       - uses: gradle/actions/setup-gradle@v4
-
       - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: |
-            frontend/customer/package-lock.json
-            frontend/admin/package-lock.json
-            frontend/e2e/package-lock.json
-
-      - name: 앱·테스트 패키지 설치
+        with: { node-version: "24" }
+      - name: 서버와 데모 자료
+        run: bash frontend/e2e/scripts/db.sh up
+      - name: 유료 방식으로 다시 켜고 연습
         run: |
-          npm ci --prefix frontend/customer
-          npm ci --prefix frontend/admin
-          npm ci --prefix frontend/e2e
-
-      - name: 브라우저 설치
-        working-directory: frontend/e2e
-        run: npx playwright install --with-deps ${{ matrix.browser == 'chromium' && 'chromium' || format('chromium {0}', matrix.browser) }}
-
-      - name: 화면 테스트
-        env:
-          CI: "true"
-          APP: ${{ matrix.app }}
-          BROWSER: ${{ matrix.browser }}
-        run: |
-          if [ "$APP" = customer ]; then
-            bash frontend/e2e/scripts/run.sh --project="customer-pc-$BROWSER" --project="customer-mobile-$BROWSER"
-          else
-            bash frontend/e2e/scripts/run.sh --project="admin-$BROWSER"
-          fi
-
-      - name: 결과 올리기
-        if: always()
+          . frontend/e2e/scripts/env.sh
+          kill "$(cat frontend/e2e/.backend.pid)" || true
+          for p in $(lsof -nP -t -iTCP:8189 -sTCP:LISTEN); do kill "$p"; done
+          for i in $(seq 1 60); do lsof -nP -t -iTCP:8189 -sTCP:LISTEN >/dev/null || break; sleep 1; done
+          export SHOP_AI_MODEL_MODE=ANTHROPIC SHOP_AI_PAID_ENABLED=true SHOP_AI_BASE_URL=http://127.0.0.1:8398 SHOP_AI_ANTHROPIC_API_KEY=rehearsal-not-a-key SHOP_AI_CUSTOMER_OPEN=true SHOP_AI_PHOTO_EXTERNAL_ENABLED=true
+          (cd backend && nohup bash ./gradlew -q bootRun --args="--server.port=8189 --shop.batch.scheduling.enabled=false" > ../frontend/e2e/.logs/backend-paid.log 2>&1 &)
+          for i in $(seq 1 150); do curl -s -o /dev/null http://127.0.0.1:8189/ && break; sleep 2; done
+          cat > "$RUNNER_TEMP/sql.sh" <<'S'
+          #!/bin/bash
+          docker exec -i shop-e2e mysql --default-character-set=utf8mb4 -N -ushop_owner -pe2e-owner -h127.0.0.1 shop -e "$1" 2>/dev/null
+          S
+          export SQL="bash $RUNNER_TEMP/sql.sh" VC_DATA="$RUNNER_TEMP/vc" VC_BACKEND=http://127.0.0.1:8189
+          mkdir -p "$VC_DATA"; cp "tools/pdfgen/screen/ai_review/img/01_답.jpg" "$VC_DATA/photo.jpg"
+          export PRICE_NO="$($SQL "SELECT PRICE_CHANGE_REQUEST_NO FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_APPROVAL_STATUS_CD='PENDING' AND PRICE_CHANGE_REQUEST_STATUS_CD='REQUESTED' ORDER BY 1 LIMIT 1")"
+          echo "결재 대기 $PRICE_NO"
+          bash tools/ai_vc/rehearse2.sh
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-report-${{ matrix.app }}-${{ matrix.browser }}
+          name: paid2
           path: |
-            frontend/e2e/playwright-report
-            frontend/e2e/test-results
+            ${{ runner.temp }}/vc
             frontend/e2e/.logs
-            frontend/e2e/e2e-result.json
-          retention-days: 14
-
-  # 나눈 여섯이 전체 시험을 하나도 빠뜨리지 않았는지: 시험 목록의 수 = 여섯 대에서 돈 수
-  count:
-    name: 시험 수 확인
-    needs: e2e
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - name: 패키지 설치 (시험이 두 앱의 코드를 불러 쓴다)
-        run: |
-          npm ci --prefix frontend/customer
-          npm ci --prefix frontend/admin
-          npm ci --prefix frontend/e2e
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: e2e-report-*
-          path: reports
-      - name: 수 견주기
-        working-directory: frontend/e2e
-        run: node scripts/count.mjs ../../reports
