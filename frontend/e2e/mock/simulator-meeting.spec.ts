@@ -5,7 +5,11 @@ import { ADMIN, adminSession, fakeAi, json, ok } from "./lib";
 // 사진: SHOTS=<폴더> MOCK_ONLY=admin npx playwright test -c playwright.mock.config.ts simulator-meeting --project chromium-pc --project chromium-mobile
 const DIR = process.env.SHOTS;
 const shot = async (page: Page, name: string) => { if (DIR) await page.screenshot({ path: `${DIR}/${name}_${page.viewportSize()!.width}.png`, fullPage: true }); };
-const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+const noOverflow = async (page: Page) => expect(await page.evaluate(() => {
+  if (document.documentElement.scrollWidth <= innerWidth) return [];
+  // 넘치게 하는 것을 이름으로 알린다
+  return [...document.querySelectorAll("main *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map((e) => `${e.tagName}.${String(e.className)} ${Math.round(e.getBoundingClientRect().right)} ${(e.textContent ?? "").slice(0, 30)}`).concat("넘침");
+})).toEqual([]);
 
 const scenario = (discountRt: number, qtyChangeRt: number, projectedQty: number, newAmt: number, breakEvenRt: number, overLimit: boolean, dt: string) => ({
   discountRt, qtyChangeRt, projectedQty, projectedAmt: projectedQty * newAmt, diffAmt: projectedQty * newAmt - 7_960_000, diffRt: Math.round((projectedQty * newAmt - 7_960_000) / 7960) / 10, discountGivenAmt: projectedQty * (199_000 - newAmt),
