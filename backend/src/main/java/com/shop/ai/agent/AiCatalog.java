@@ -155,8 +155,10 @@ public class AiCatalog {
 
     private static AiDefinition define(String code, String name, List<String> examples, boolean forAdmin, String budget, List<AiTool> tools, List<String> start, Map<String, DraftField> drafts, long input, long output, String vendor) {
         int reply = (int) Math.min(output, 3_000);
-        Caps full = new Caps(8, 12, input, output, input, reply, BigDecimal.ZERO, PRICES);
-        Caps caps = new Caps(8, 12, input, output, input, reply, full.fullCost(), PRICES);   // 비용 상한 = 토큰을 끝까지 쓸 때의 금액
+        // 끊긴 호출은 요금이 나갔을 수 있어 답 몫이 그대로 묶인다. 고객 도우미는 답 하나가 몫을 다 잡으므로 한 번 더 둔다: 끊기면 한 번 다시 부른다 (AI-85 B, STB-96, 결정 대기 52번)
+        long total = forAdmin ? output : output + reply;
+        Caps full = new Caps(8, 12, input, total, input, reply, BigDecimal.ZERO, PRICES);
+        Caps caps = new Caps(8, 12, input, total, input, reply, full.fullCost(), PRICES);   // 비용 상한 = 토큰을 끝까지 쓸 때의 금액
         return new AiDefinition(code, name, examples, forAdmin, Lane.REALTIME, budget, AgentTexts.system(code) + (forAdmin ? FORMAT : CUSTOMER_FORMAT), tools, start, forAdmin ? LABELS : CUSTOMER_LABELS, UNITS, drafts, caps, 0,
                 vendor, MODEL, Options.DEFAULT, forAdmin ? RESULT : CUSTOMER_RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
