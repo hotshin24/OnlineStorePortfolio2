@@ -106,6 +106,8 @@ BEGIN
       CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
       SET v_day = v_day + INTERVAL 1 DAY;
     END WHILE;
+    -- 일부 실패는 실패 건수가 1 이상이어야 남는다 (CK_SYS_BATCH_RUN_PARTIAL_FAILED). 대상 건수에도 함께 센다 (CK_SYS_BATCH_RUN_COUNTS)
+    UPDATE SYS_BATCH_RUN SET TARGET_CNT = TARGET_CNT + v_skipped, FAILURE_CNT = v_skipped WHERE BATCH_RUN_ID = v_run AND v_skipped > 0;
     CALL SYS_BATCH_RUN_END(v_run, IF(v_skipped > 0, 'PARTIALLY_FAILED', 'SUCCEEDED'), IF(v_skipped > 0, CONCAT('negative stock on a past date: ', v_sample), NULL),
          JSON_OBJECT('to', DATE_FORMAT(v_to, '%Y-%m-%d'), 'days', v_days, 'rows', v_rows, 'recalculated', v_fixed, 'negativeSkipped', v_skipped));
   END IF;
