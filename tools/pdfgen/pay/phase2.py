@@ -173,6 +173,13 @@ _mod(X, 22, 'PYC-235 A',
   _ck(X, 'RESPONDED_CNT_LIMIT', '응답을 받은 호출 수 <= 호출 수', 'RESPONDED_CNT <= CALL_CNT'), _ck(X, 'ELAPSED', '응답 수가 0 ⇔ 가장 긴 시간 NULL. 가장 긴 시간 <= 합계', '(RESPONDED_CNT = 0) = (MAX_ELAPSED_MILLISECOND_CNT IS NULL) AND (MAX_ELAPSED_MILLISECOND_CNT IS NULL OR MAX_ELAPSED_MILLISECOND_CNT <= TOTAL_ELAPSED_MILLISECOND_CNT)')])
 P2_COUNT['PAY_PAYMENT_SUPPLEMENT'] = 38
 
+# 칸의 제약 글을 도구가 읽는 말로. 규칙은 위의 테이블 수준 CHECK에 있다
+_CONS = {'CK (유형별 부호)': 'CK (테이블 수준)', 'CK (0 ~ POINT_AMT)': 'CK (테이블 수준)', 'CK (0 ~ DEPOSIT_AMT)': 'CK (테이블 수준)', 'CK (차감 행만 NOT NULL)': 'CK (테이블 수준)', 'CK (부호: 당초 > 0)': 'CK (테이블 수준)',
+         'CK (`PAYMENT_METHOD_CD` 값 목록)': 'CK (값 목록)', 'CK (`EASY_PAY_PROVIDER_CD` 값 목록)': 'CK (값 목록)', 'CK (일부일 때만 NOT NULL)': 'CK (테이블 수준)', 'CK (자동 감지면 NOT NULL)': 'CK (테이블 수준)', 'CK (<= CALL_CNT)': 'CK (>= 0)'}
+for t in T:
+    if t['t'] in P2_COUNT:
+        for _, cs in t['cols']: cs[:] = [c[:6] + (_CONS.get(c[6], c[6]),) + c[7:] for c in cs]
+
 # ---------------------------------------------------------------- 코드 값
 def _addv(col, v, ko, en, desc): CODES[col] = list(CODES[col]) + [(v, ko, en, desc, len(CODES[col]) + 1)]
 _addv('TAX_INVOICE_STATUS_CD', 'UNKNOWN', '결과 불명', 'Unknown', '업체의 응답을 받지 못해 발급됐는지 모름. 발급 요청 번호로 조회한다 (PYC-232 A)')
