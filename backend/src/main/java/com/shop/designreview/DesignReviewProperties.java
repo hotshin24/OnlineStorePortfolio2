@@ -21,8 +21,8 @@ public record DesignReviewProperties(@DefaultValue("false") boolean enabled, Pat
 
     public enum State { ON, TRIAL, OFF }
 
-    /** 검증하지 않은 화면이 켜진 것처럼 보이지 않게 기본은 시험용, 자료가 아직 없는 영향도는 꺼짐 */
-    public State state(Screen s) { return screens.getOrDefault(s, s == Screen.IMPACT ? State.OFF : State.TRIAL); }
+    /** 검증하지 않은 화면이 켜진 것처럼 보이지 않게 기본은 시험용 */
+    public State state(Screen s) { return screens.getOrDefault(s, State.TRIAL); }
 
     public Map<Screen, State> all() {
         Map<Screen, State> m = new EnumMap<>(Screen.class);

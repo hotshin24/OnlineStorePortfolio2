@@ -182,6 +182,28 @@ class DesignReviewTest {
     }
 
     @Test
+    @DisplayName("영향도: 이름이 나오는 자리와 찾지 못하는 범위를 함께 준다. 큰 파일이 없으면 없다고 말하고, 찾지 못한 칸의 수는 0이 아니라 모름이다")
+    void impact() throws Exception {
+        String usages = "{\"table\":\"PAY_PAYMENT\",\"column\":\"REQUEST_AMT\",\"kind\":\"MAPPER\",\"path\":\"backend/src/main/resources/mapper/payment/PaymentMapper.xml\",\"lines\":[7,9],\"how\":\"EXACT\"}\n"
+                + "{\"table\":\"PAY_PAYMENT\",\"column\":\"REQUEST_AMT\",\"kind\":\"ADMIN_SCREEN\",\"path\":\"frontend/admin/src/x.tsx\",\"lines\":[1],\"how\":\"NAME\"}\n", locks = "{\"kind\":\"OPPOSITE_ORDER\",\"tables\":[\"ORD_ORDER\",\"PAY_PAYMENT\"]}\n";
+        String r = run("aaaaaaaa", c(40, 1, 1), GOOD, BAD, UNSEEN);
+        add(r.substring(0, r.length() - 1) + ",\"usagesFile\":\"usages-aaaaaaaa.jsonl\",\"usagesHash\":\"" + sha(usages) + "\",\"locksFile\":\"locks-aaaaaaaa.jsonl\",\"locksHash\":\"" + sha(locks) + "\",\"blind\":{\"usages\":[\"SELECT * 로 읽는 곳\"]}}");
+        DesignReviewService s = service(Map.of());
+        assertThat((List<?>) s.impact("PAY_PAYMENT", "REQUEST_AMT").get("usages")).isEmpty();
+        assertThat(s.impact("PAY_PAYMENT", "REQUEST_AMT").get("limits").toString()).contains("자료가 없습니다");
+
+        Files.writeString(dir.resolve("usages-aaaaaaaa.jsonl"), usages);
+        Files.writeString(dir.resolve("locks-aaaaaaaa.jsonl"), locks);
+        s = service(Map.of());
+        assertThat(((List<?>) s.impact("PAY_PAYMENT", "REQUEST_AMT").get("usages")).stream().map(x -> at(x, "kind") + ":" + at(x, "match")).toList()).isEqualTo(List.of("SERVER:EXACT", "SERVER:EXACT", "SCREEN:SIMILAR"));
+        assertThat(s.impact("PAY_PAYMENT", null).get("limits")).isEqualTo(List.of("SELECT * 로 읽는 곳"));
+        assertThat(((List<?>) s.table("PAY_PAYMENT").get("columns")).stream().filter(x -> at(x, "usageCnt") != null).map(x -> at(x, "column") + "=" + at(x, "usageCnt")).toList()).isEqualTo(List.of("REQUEST_AMT=3"));
+        assertThat(s.table("PAY_PAYMENT").get("areas").toString()).contains("엇갈린 후보가 1쌍", "교착이 있다는 뜻이 아니며");
+        DesignReviewService now = s;
+        assertThatThrownBy(() -> now.impact("PAY_PAYMENT", "NO_SUCH")).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
     @DisplayName("14번이 만든 실제 결과 파일을 그대로 읽는다")
     void realFile() {
         DesignReviewProperties p = new DesignReviewProperties(true, Path.of("../docs/검토기록"), "", Map.of());

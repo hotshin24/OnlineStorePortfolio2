@@ -44,8 +44,11 @@ public class ReviewFiles {
 
     public record TableRow(String table, String label, String domain, Integer phase, String designStatus) {}
 
-    /** 실행 한 번. raw는 파일의 줄 그대로 */
-    public record Run(JsonNode raw, List<Finding> findings, List<TableRow> tables) {
+    /** 칸의 이름이 나오는 자리. exact가 아니면 이름만 보고 이은 것이라 다른 칸일 수 있다 */
+    public record Usage(String table, String column, String kind, String path, List<Integer> lines, boolean exact) {}
+
+    /** 실행 한 번. raw는 파일의 줄 그대로. usages가 null이면 이 실행에 쓰는 곳 자료가 없다. crossed는 표마다 잠금 차례가 엇갈린 후보의 수, 자료가 없으면 null */
+    public record Run(JsonNode raw, List<Finding> findings, List<TableRow> tables, List<Usage> usages, Map<String, Integer> crossed) {
         String id() { return raw.path("runId").asString(); }
     }
 
@@ -53,7 +56,7 @@ public class ReviewFiles {
     public record Loaded(Run latest, List<JsonNode> runs, String rejectedWhy) {}
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Pattern NAME = Pattern.compile("(?:findings|tables)-[0-9a-f]{8}\\.jsonl"), COMMIT = Pattern.compile("[0-9a-f]{40}");
+    private static final Pattern NAME = Pattern.compile("(?:findings|tables|usages|locks)-[0-9a-f]{8}\\.jsonl"), COMMIT = Pattern.compile("[0-9a-f]{40}");
     private static final long MAX_BYTES = 30_000_000;
     /** 근거로 보일 수 있는 자리. 막을 것이 아니라 보일 것을 적는다 */
     private static final List<String> ALLOWED = List.of("db/migration/", "backend/src/", "frontend/", "tools/pdfgen/", "docs/");
@@ -105,7 +108,7 @@ public class ReviewFiles {
 
     private Run open(JsonNode run) throws IOException {
         if (!COMMIT.matcher(run.path("commit").asString("")).matches()) throw new Broken("커밋 번호가 아님");
-        if (!Set.of("DONE", "PARTIAL").contains(run.path("status").asString(""))) throw new Broken("끝나지 않은 실행");
+        if (!Set.of("DONE", "PARTIAL", "ERROR").contains(run.path("status").asString(""))) throw new Broken("끝나지 않은 실행");
         List<Finding> findings = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         Map<Result, Long> sum = new EnumMap<>(Result.class);
@@ -120,7 +123,44 @@ public class ReviewFiles {
         List<TableRow> tables = new ArrayList<>();
         if (run.hasNonNull("tablesFile")) for (JsonNode n : lines(file(run, "tablesFile", "tablesHash")))
             tables.add(new TableRow(text(n, "table"), blank(n, "label"), blank(n, "domain"), n.hasNonNull("phase") ? n.path("phase").asInt() : null, one(Status.class, n, "designStatus").name()));
-        return new Run(run, List.copyOf(findings), List.copyOf(tables));
+        return new Run(run, List.copyOf(findings), List.copyOf(tables), usages(run), crossed(run));
+    }
+
+    /** 저장소에 올리지 않는 큰 파일이라 없을 수 있다. 있는데 해시가 다르면 그 실행을 버린다 */
+    private List<Usage> usages(JsonNode run) throws IOException {
+        if (absent(run, "usagesFile")) return null;
+        List<Usage> out = new ArrayList<>();
+        for (JsonNode n : lines(file(run, "usagesFile", "usagesHash"))) {
+            String path = shown(text(n, "path")), kind = switch (text(n, "kind")) {
+                case "PROCEDURE" -> "DB";
+                case "MAPPER", "JAVA" -> "SERVER";
+                case "ADMIN_SCREEN", "CUSTOMER_SCREEN" -> "SCREEN";
+                case "POLICY" -> "DOC";
+                default -> throw new Broken("모르는 쓰는 곳: " + n.path("kind").asString(""));
+            };
+            List<Integer> at = new ArrayList<>();
+            for (JsonNode l : n.path("lines")) at.add(l.asInt());
+            out.add(new Usage(text(n, "table"), blank(n, "column"), kind, path, List.copyOf(at), n.path("how").asString("").equals("EXACT")));
+        }
+        return List.copyOf(out);
+    }
+
+    private Map<String, Integer> crossed(JsonNode run) throws IOException {
+        if (absent(run, "locksFile")) return null;
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (JsonNode n : lines(file(run, "locksFile", "locksHash")))
+            if (n.path("kind").asString("").equals("OPPOSITE_ORDER")) for (JsonNode t : n.path("tables")) out.merge(t.asString(), 1, Integer::sum);
+        return out;
+    }
+
+    private boolean absent(JsonNode run, String name) {
+        String s = run.path(name).asString("");
+        return s.isEmpty() || NAME.matcher(s).matches() && !Files.exists(dir.resolve(s));
+    }
+
+    private static String shown(String path) {
+        if (path.contains("..") || ALLOWED.stream().noneMatch(path::startsWith) || NEVER.stream().anyMatch(path::startsWith)) throw new Broken("보일 수 없는 자리의 근거");
+        return path;
     }
 
     private Path file(JsonNode run, String name, String hash) throws IOException {
@@ -145,8 +185,7 @@ public class ReviewFiles {
         if (count < 1 || count > 1 && result != Result.MATCH) throw new Broken("맞음이 아닌 줄의 수가 1이 아님");
         List<Map<String, Object>> evidence = new ArrayList<>();
         for (JsonNode e : n.path("evidence")) {
-            String path = text(e, "path");
-            if (path.contains("..") || ALLOWED.stream().noneMatch(path::startsWith) || NEVER.stream().anyMatch(path::startsWith)) throw new Broken("보일 수 없는 자리의 근거");
+            String path = shown(text(e, "path"));
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("side", side(e.path("side").asString("")));
             m.put("path", path);

@@ -111,7 +111,7 @@ public class DesignReviewService {
         m.put("columns", columns.getOrDefault(name, Map.of()).entrySet().stream().map(c -> {
             List<Finding> at = own.stream().filter(f -> c.getKey().equals(f.column()) && !f.foundBy().equals("AI")).toList();
             Result worst = worst(at);
-            return row("column", c.getKey(), "doc", at.isEmpty() ? seen ? c.getValue() : null : value(at, "DOC"), "file", c.getValue(), "db", null, "usageCnt", null,
+            return row("column", c.getKey(), "doc", at.isEmpty() ? seen ? c.getValue() : null : value(at, "DOC"), "file", c.getValue(), "db", null, "usageCnt", used(l, name, c.getKey()),
                     "result", worst != null ? worst : seen ? Result.MATCH : Result.NOT_CHECKED, "evidence", at.stream().flatMap(f -> f.evidence().stream()).toList());
         }).toList());
         List<Map<String, Object>> areas = new ArrayList<>();
@@ -120,6 +120,9 @@ public class DesignReviewService {
             if (!x.isEmpty()) areas.add(row("area", a, "result", worst(x), "foundBy", by, "designStatus", x.getFirst().designStatus(), "evidence", x.stream().filter(Finding::problem).flatMap(f -> f.evidence().stream()).limit(5).toList(),
                     "note", x.stream().filter(Finding::problem).map(Finding::note).filter(Objects::nonNull).findFirst().orElse(null)));
         }
+        Integer crossed = l.latest().crossed() == null ? null : l.latest().crossed().get(name);
+        if (crossed != null) areas.add(row("area", "LOCK_ORDER", "result", Result.NOT_CHECKED, "foundBy", "RULE", "designStatus", "UNKNOWN", "evidence", List.of(),
+                "note", "잠금 차례가 엇갈린 후보가 " + crossed + "쌍 있습니다. 교착이 있다는 뜻이 아니며, 동시에 돌려 보는 시험으로만 알 수 있습니다."));
         m.put("areas", areas);
         m.put("decisions", List.of());   // 결정 색인과 이으면 채운다
         m.put("findings", own.stream().filter(f -> f.result() != Result.MATCH).map(this::view).toList());
@@ -177,6 +180,34 @@ public class DesignReviewService {
         return m;
     }
 
+    /** 칸의 이름이 나오는 자리. 찾지 못한 것은 쓰지 않는다는 뜻이 아니다 */
+    Map<String, Object> impact(String table, String column) {
+        Loaded l = open(Screen.IMPACT);
+        Map<String, Object> m = head(l);
+        List<Map<String, Object>> at = new ArrayList<>();
+        List<String> limits = new ArrayList<>();
+        if (table != null && !columns.containsKey(table) || column != null && !columns.getOrDefault(table, Map.of()).containsKey(column)) throw notFound();
+        if (l.latest() == null || l.latest().usages() == null) limits.add("이 실행에는 쓰는 곳을 찾은 자료가 없습니다.");
+        else {
+            for (JsonNode b : l.latest().raw().path("blind").path("usages")) limits.add(b.asString());
+            for (ReviewFiles.Usage u : l.latest().usages()) if (u.table().equals(table) && Objects.equals(u.column(), column))
+                for (Integer line : u.lines()) at.add(row("kind", u.kind(), "path", u.path(), "line", line, "how", "UNKNOWN", "match", u.exact() ? "EXACT" : "SIMILAR"));
+        }
+        m.put("table", table);
+        m.put("column", column);
+        m.put("columns", List.copyOf(columns.getOrDefault(table == null ? "" : table, Map.of()).keySet()));
+        m.put("usages", at);
+        m.put("limits", limits);
+        return m;
+    }
+
+    /** 찾은 자리의 수. 못 찾았으면 0이 아니라 모름 */
+    private static Integer used(Loaded l, String table, String column) {
+        if (l.latest().usages() == null) return null;
+        int n = l.latest().usages().stream().filter(u -> u.table().equals(table) && column.equals(u.column())).mapToInt(u -> u.lines().size()).sum();
+        return n == 0 ? null : n;
+    }
+
     /** 지금 이 서버가 쓰는 DB의 구조. 부를 때마다 DB를 읽으므로 사람이 단추를 눌렀을 때만 */
     Map<String, Object> schemaCheck() {
         Loaded l = open(Screen.COMPARE);
@@ -208,7 +239,7 @@ public class DesignReviewService {
             List<Integer> phases = new ArrayList<>();
             for (JsonNode p : s.path("phases")) phases.add(p.asInt());
             run = row("runId", l.latest().id(), "commit", r.path("commit").asString(""), "endedAt", r.path("endedAt").asString(""), "checkVersion", r.path("checkVersion").asString(""), "environment", r.path("environment").asString(null),
-                    "status", r.path("status").asString(""), "scope", row("tableCnt", s.hasNonNull("tables") ? s.path("tables").asInt() : null, "phases", phases, "areas", l.latest().findings().stream().map(Finding::area).distinct().sorted().toList(),
+                    "status", r.path("status").asString("").equals("ERROR") ? "PARTIAL" : r.path("status").asString(""), "scope", row("tableCnt", s.hasNonNull("tables") ? s.path("tables").asInt() : null, "phases", phases, "areas", l.latest().findings().stream().map(Finding::area).distinct().sorted().toList(),
                             "notComparedWhy", s.path("note").asString(null)));
         }
         m.put("run", run);

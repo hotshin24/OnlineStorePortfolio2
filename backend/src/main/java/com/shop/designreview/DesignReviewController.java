@@ -88,6 +88,13 @@ public class DesignReviewController {
         return review.history();
     }
 
+    @GetMapping("/impact")
+    @AdminPermission(menu = "SYS_AI", action = "READ")
+    public Map<String, Object> impact(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(required = false) String table, @RequestParam(required = false) String column) {
+        requireSuper(p);
+        return review.impact(table == null || table.isBlank() ? null : table, column == null || column.isBlank() ? null : column);
+    }
+
     @GetMapping("/schema-check")
     @AdminPermission(menu = "SYS_AI", action = "READ")
     public Map<String, Object> schemaCheck(@AuthenticationPrincipal AdminPrincipal p) {
