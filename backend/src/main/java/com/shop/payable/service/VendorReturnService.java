@@ -42,7 +42,7 @@ import java.util.Set;
 @Transactional
 public class VendorReturnService {
 
-    /** @param deliveryReceiptId 검사에서 떨어진 납품. returnQty는 반품 없이 차감이면 0 */
+    /** @param deliveryReceiptId 검사 결과를 알렸고 불합격이 있는 납품. 알린 뒤에는 입고와 검수를 고칠 수 없어 수량이 어긋나지 않는다. returnQty는 반품 없이 차감이면 0 */
     public record ReturnForm(Long deliveryReceiptId, String vendorReturnTypeCd, String faultCd, String returnReasonCn, Integer returnQty, BigDecimal deductionAmt) {}
 
     /** 하도급 발주의 감액 서면 (하도급법 11조). 하도급이 아니면 null */
@@ -98,7 +98,7 @@ public class VendorReturnService {
         int qty = f.returnQty() == null ? 0 : f.returnQty();
         long left = num(b, "FAILED_QTY") - num(b, "RETURNED_QTY");
         if (goods ? qty < 1 : qty != 0) throw invalid(goods ? "돌려보낼 수량은 1 이상입니다." : "반품 없이 차감이면 수량은 0입니다.");
-        if (num(b, "FAILED_QTY") < 1) throw conflict("검사에서 떨어진 물건이 없는 납품입니다.", null);
+        if (num(b, "FAILED_QTY") < 1) throw conflict("불합격으로 알린 물건이 없는 납품입니다. 입고 화면에서 검사 결과를 협력사에 먼저 알려 주세요.", null);
         if (qty > left) throw new BusinessException(ErrorCode.VENDOR_RETURN_STATE_CONFLICT, "돌려보낼 수 있는 수량은 " + left + "장입니다.", Map.of("returnableQty", left));
         BigDecimal amt = won(f.deductionAmt()), max = dec(b, "PURCHASED_AMT").subtract(dec(b, "DEDUCTED_AMT"));
         if (amt.signum() <= 0) throw invalid("깎을 금액은 1원 이상입니다.");

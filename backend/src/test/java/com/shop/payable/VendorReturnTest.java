@@ -87,7 +87,7 @@ class VendorReturnTest extends PayableTestSupport {
         code(CLERK, () -> returns.create(CLERK, form(s, 2, 76_000)), ErrorCode.VENDOR_RETURN_STATE_CONFLICT);
         BusinessException e = code(BUYER, () -> { suppliers.changeTradeStatus(s.supplier, sver(s.supplier), "TERMINATED", "끝", NOW.toLocalDate()); return null; }, ErrorCode.SUPPLIER_STATE_CONFLICT);
         assertThat(e.properties().toString()).contains("VENDOR_RETURN", v);
-        code(CLERK, () -> receipts.correct(s.receiptNo, "99장이었음", List.of(new Corrected(plan(s.orderNo), 99))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+        code(CLERK, () -> receipts.correct(s.receiptNo, "99장이었음", List.of(new Corrected(plan(s.orderNo), 99))), ErrorCode.RECEIPT_STATE_CONFLICT);   // 검사 결과를 알린 입고
         assertThat(amounts(s.supplier)).as("막힌 정정은 아무것도 남기지 않는다").containsExactly(3_800_000L);
         as(CLERK, () -> { returns.cancel(v, rv(v), "다시 작성"); return null; });
         assertThat(num(returns.returnable(s.orderNo).getFirst(), "returnableQty")).isEqualTo(3);
@@ -162,7 +162,10 @@ class VendorReturnTest extends PayableTestSupport {
         long sp = supplier(size);
         String no = confirmed(sp), rc = receive(no, 100);
         inspect(rc, no, 97, 3);
-        return new Setup(sp, no, rc, jdbc.queryForObject("SELECT d.DELIVERY_RECEIPT_ID FROM SCM_DELIVERY_RECEIPT d JOIN SCM_RECEIPT r ON r.RECEIPT_ID = d.RECEIPT_ID WHERE r.RECEIPT_NO = ?", Long.class, rc));
+        long d = jdbc.queryForObject("SELECT d.DELIVERY_RECEIPT_ID FROM SCM_DELIVERY_RECEIPT d JOIN SCM_RECEIPT r ON r.RECEIPT_ID = d.RECEIPT_ID WHERE r.RECEIPT_NO = ?", Long.class, rc);
+        code(CLERK, () -> returns.create(CLERK, new ReturnForm(d, "RETURN_DEDUCT", "SUPPLIER", "얼룩", 1, dec(38_000))), ErrorCode.VENDOR_RETURN_STATE_CONFLICT);   // 검사 결과를 알리기 전
+        as(CLERK, () -> { inspections.notifyResult(rc, NOW, PDF); return null; });
+        return new Setup(sp, no, rc, d);
     }
 
     private static ReturnForm form(Setup s, int qty, long amt) { return new ReturnForm(s.delivery, "RETURN_DEDUCT", "SUPPLIER", "얼룩", qty, dec(amt)); }
