@@ -3567,4 +3567,4 @@
 16:24	PYC-256	B	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/member_account.html	화면/회원/회원계정_화면.pdf	6번
 16:24	PYC-256	B	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 16:24	PYC-256	B	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
-18:09	시연설정-1	A	1차		main에 오른 뒤에 넣음	과제 번호 없음, 확인 필요	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
+18:09	시연설정-1	A	1차		main에 오른 뒤에 넣음	과제 번호 없음, 확인 필요	-		고칠 현재 문서 없음 (결정 기록만)	
