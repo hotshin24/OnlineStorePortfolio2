@@ -270,6 +270,12 @@
     grid-row: 2;
   }
 
+  .cards dd small {
+    display: inline;
+    margin-left: 6px;
+    font-size: var(--fs14);
+  }
+
   .item[data-open] .decide {
     margin-top: var(--sp05);
   }

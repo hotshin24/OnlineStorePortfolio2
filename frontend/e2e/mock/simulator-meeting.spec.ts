@@ -419,7 +419,7 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   await expect(cards.nth(0)).toContainText("요청대로 60%새 판매가540,000원할인 한도한도 50%를 10%p 초과");
   await expect(cards.nth(1)).toContainText("한도까지 50%새 판매가675,000원할인 한도한도 50% 이내");
   await expect(cards.nth(2)).toContainText("할인하지 않음새 판매가1,350,000원");
-  await expect(cards.nth(0)).toContainText("1,620,000원Black 3개모든 옵션 45개이면 24,300,000원");
+  await expect(cards.nth(0)).toContainText("24,300,000원모든 옵션 45개 · Black 3개만 1,620,000원");
   await expect(box).not.toContainText(/추천|권장|승인하세요|반려하세요|매출 예측/);
   await expect(page.getByText(/토론|반론/)).toHaveCount(0);
   await expect(box.getByText("요청의 지금 상태: 결재 대기")).toBeVisible();

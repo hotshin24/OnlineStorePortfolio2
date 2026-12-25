@@ -448,6 +448,7 @@
   }
 
   .chart {
+    align-content: center;
     padding: var(--sp10) var(--sp20);
   }
 

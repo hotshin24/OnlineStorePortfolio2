@@ -119,12 +119,12 @@ function Pace({ sold, period, left, option, unit }: { sold: number; period: stri
 }
 
 /** 맡긴 부분의 자리. 값이 도착하면 이 자리에 카드가 들어선다 */
-const Slot = ({ agentCd }: { agentCd: string }) => {
+const Slot = ({ agentCd, ended }: { agentCd: string; ended: boolean }) => {
   const f = faceOf(agentCd, "");
-  return <li className={styles.slot} style={{ "--ink": f.ink, "--c": f.color, order: 1 } as CSSProperties}><Icon name={f.icon} /><p>{f.target}<small>{TEXT.slot}</small></p></li>;
+  return <li className={styles.slot} style={{ "--ink": f.ink, "--c": f.color, order: 1 } as CSSProperties}><Icon name={f.icon} /><p>{f.target}<small>{ended ? TEXT.slotEnded : TEXT.slot}</small></p></li>;
 };
 
-export function Kpis({ m, facts, check, waiting, rankings, unit, before, spots, move, children }: { m?: Metrics; facts: StyleFacts; rankings: Ranking[]; check: Meeting["systemCheck"]; /** 도는 동안 맡긴 에이전트. 끝나면 빈 목록 */ waiting: string[]; unit: string; before?: Before; spots: RefObject<Map<string, DOMRect>>; move: boolean; children?: ReactNode }) {
+export function Kpis({ m, facts, check, waiting, rankings, unit, before, spots, move, children }: { m?: Metrics; facts: StyleFacts; rankings: Ranking[]; check: Meeting["systemCheck"]; /** 도는 동안 맡긴 에이전트. 끝나면 빈 목록 */ waiting: { cd: string; ended: boolean }[]; unit: string; before?: Before; spots: RefObject<Map<string, DOMRect>>; move: boolean; children?: ReactNode }) {
   const box = useRef<HTMLElement>(null), seen = useRef(new Set<string>());
   useLayoutEffect(() => {   // 줄에 도착한 수가 카드로 날아온다. 도는 것을 이 화면이 보았을 때, 카드마다 한 번만
     const fresh = [...(box.current?.querySelectorAll<HTMLElement>("[data-fly]") ?? [])].filter((n) => !seen.current.has(n.dataset.fly!));
@@ -144,8 +144,8 @@ export function Kpis({ m, facts, check, waiting, rankings, unit, before, spots, 
   const list = m?.options?.options ?? facts.options, total = m?.options?.totalQty ?? facts.total, sold = m?.rank ? Number(m.rank.qty.replace(/,/g, "")) : NaN;
   const asked = m && rankings.find((x) => x.rows.some((r) => r.styleNo === m.styleNo));
   const pace = !waiting.length && !m?.discount && m?.stock && m.rank && total !== null && Number.isFinite(sold);
-  const have: Record<string, unknown> = { PRICE_REVIEW: m?.discount, SALES_ANALYST: m?.rank, OPERATIONS_ASSISTANT: m?.stock, DAILY_CHECK_EXPLAINER: check }, slot = (cd: string) => waiting.includes(cd) && !have[cd] && <Slot agentCd={cd} />;
-  const cols = [m?.discount, m?.rank, m?.stock, check].filter(Boolean).length + waiting.filter((cd) => !have[cd]).length + (pace ? 2 : 0);
+  const have: Record<string, unknown> = { PRICE_REVIEW: m?.discount, SALES_ANALYST: m?.rank, OPERATIONS_ASSISTANT: m?.stock, DAILY_CHECK_EXPLAINER: check }, slot = (cd: string) => { const w = waiting.find((x) => x.cd === cd); return w && !have[cd] && <Slot agentCd={cd} ended={w.ended} />; };
+  const cols = [m?.discount, m?.rank, m?.stock, check].filter(Boolean).length + waiting.filter((x) => !have[x.cd]).length + (pace ? 2 : 0);
   if (!m && !check && !waiting.length) return <>{children}</>;
   return (
     <section ref={box} className={styles.kpis} aria-label="핵심 지표">

@@ -34,7 +34,9 @@ export const TEXT = {
   assign: "업무 배정",
   merge: "종합",
   dbValue: "DB 조회값",
-  slot: "결과를 기다리는 중", detail: "분석 내용 및 근거", basisOpen: "근거",
+  askTitle: (n: number) => `결재를 기다리는 할인 요청이 ${n}건입니다. 어느 요청을 볼까요?`, askHow: "번호나 할인율을 말하거나 줄을 고른 뒤 보내기를 누르세요.",
+  askPicked: (n: number, name: string) => `${n}번 ${name}을(를) 골랐습니다. 보내기를 누르면 조사합니다.`, askMany: (l: number[]) => `${l.join("번, ")}번이 해당합니다. 어느 것인가요?`, askNone: "목록에 없는 말입니다. 번호로 말하거나 줄을 골라 주세요.",
+  slot: "결과를 기다리는 중", slotEnded: "조회를 마쳤습니다. 종합할 때 보입니다", detail: "분석 내용 및 근거", basisOpen: "근거",
   /** 에이전트가 쓴 글은 조회한 값과 어긋날 수 있어 접어 두고 표시한다 (STB-154). 가격 심사의 문장은 서버가 쓴다 */
   aiWritten: "AI 작성",
   answers: "에이전트별 답변",
