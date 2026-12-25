@@ -60,6 +60,9 @@ public interface ReceiptMapper {
     /** 검수 묶음의 살아 있는 줄 */
     List<Map<String, Object>> findLiveInspectionLines(@Param("rootId") long rootId);
 
+    /** 살아 있는 불량 줄 가운데 사진이 없는 검수 번호 */
+    List<String> findDefectsWithoutPhoto(@Param("rootId") long rootId);
+
     Long findLotId(@Param("planId") long planId, @Param("ym") String ym);
 
     List<Long> findDeliveryReceiptIds(@Param("rootId") long rootId);
