@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { howToRead } from "../../../admin/src/lib/readAloud";
 import { expect, test } from "../../lib/adminFixtures";
+import type { Admin } from "../../lib/admin";
 import { ADMIN, ADMIN_STATE } from "../../lib/env";
 import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
@@ -46,11 +47,12 @@ const fakeVoice = () => {
   });
 };
 
-/** 1차는 넷, 이어 물으면(앞선 질문이 있으면) 가격과 재고 둘만 다시 부르는 가짜 총괄. 물은 글이 무엇이든 같다 */
-const twoRounds = (styleNo: string, lines: object[]) => [lines[0], { agent: "OPERATIONS_MEETING", contains: "앞선 질문", delayMs: 1500, tools: [], reply: { parts: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"].map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }, ...lines.slice(1)];
+/** 1차는 넷, 이어 물은 말(AGAIN_WORDS가 든 질문)이면 가격과 재고 둘만 다시 부르는 가짜 총괄. 가짜 모델은 이번 질문의 글만 본다. 진짜 모델이 이렇게 고르는지는 이 시험이 보지 않는다 */
+const AGAIN_WORDS = ["꼭 필요", "판매 실적", "비교해"];
+const twoRounds = (styleNo: string, lines: object[]) => [lines[0], ...AGAIN_WORDS.map((contains) => ({ agent: "OPERATIONS_MEETING", contains, delayMs: 1500, tools: [], reply: { parts: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"].map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } })), ...lines.slice(1)];
 
 /** 판매 순위는 매일 도는 집계에서 나온다. 갓 만든 DB에는 없으므로 먼저 돌린다 */
-async function fillStats(admin: { call: (method: string, path: string, body?: unknown) => Promise<unknown> }) {
+async function fillStats(admin: Admin) {
   for (const [job, t] of [["SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_MEMBER"], ["PRD_SALES_AGGREGATE", "PRD_SKU_SALES_DAILY_STAT"]] as const) {
     if (sql(`SELECT COUNT(*) FROM ${t}`)[0][0] === "0") await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, {});
     await expect.poll(() => sql(`SELECT COUNT(*) > 0 FROM ${t}`)[0][0], { timeout: 60_000 }).toBe("1");
