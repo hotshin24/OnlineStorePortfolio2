@@ -93,7 +93,18 @@ public class RefundRequestService {
      */
     public RefundRequestRow createWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee,
                                              LocalDate arrivedDt, LocalDateTime now) {
-        String key = "WITHDRAW:" + orderItemId + ":" + seq;
+        return withdrawal("WITHDRAW:" + orderItemId + ":" + seq, orderItemId, seq, qty, itemFinished, waivedDeliveryFeeAmt, refundDeliveryFee, arrivedDt, now);
+    }
+
+    /** 회수 중 택배사가 잃어버린 수량의 환불 (클레임 CL-219 A). 신청 상품마다 한 번이고 셈은 보통 반품과 같다. 기산일은 분실을 확정한 날(회사의 처리 기준, [확인 필요: 법무]) */
+    public RefundRequestRow createLostWithdrawal(long orderItemId, long claimItemId, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee, LocalDateTime now) {
+        return withdrawal(LOST_KEY + claimItemId, orderItemId, 0, qty, itemFinished, waivedDeliveryFeeAmt, refundDeliveryFee, now.toLocalDate(), now);
+    }
+
+    static final String LOST_KEY = "WITHDRAW_LOST:";
+
+    private RefundRequestRow withdrawal(String key, long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee,
+                                        LocalDate arrivedDt, LocalDateTime now) {
         RefundRequestRow same = mapper.findRefundByKey(key);
         if (same != null) return same;
         OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);

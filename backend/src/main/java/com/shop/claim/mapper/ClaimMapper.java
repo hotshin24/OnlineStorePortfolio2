@@ -26,6 +26,10 @@ public interface ClaimMapper {
     List<ClaimRows.Item> lockOpenItems(@Param("orderItemId") long orderItemId);
     int approveItem(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("at") LocalDateTime at,
                     @Param("ut") String ut, @Param("ub") String ub);
+    long findOrderItemId(@Param("claimItemId") long claimItemId);
+    long findClaimId(@Param("claimItemId") long claimItemId);
+    int recordLoss(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("adminId") long adminId, @Param("at") LocalDateTime at,
+                   @Param("ut") String ut, @Param("ub") String ub);
     int sumApproved(@Param("claimId") long claimId);
 
     int sumSellerFaultReturned(long orderId);
@@ -34,6 +38,8 @@ public interface ClaimMapper {
     ClaimRows.Claim lockClaimById(@Param("claimId") long claimId);
     int complete(@Param("claimId") long claimId, @Param("rowVer") long rowVer, @Param("at") LocalDateTime at,
                  @Param("ut") String ut, @Param("ub") String ub);
+    int sumLostRefunded(@Param("orderItemId") long orderItemId);
+    String findCustomerReason(@Param("claimItemId") long claimItemId);
     /** 오지 않은 반품 닫기 (STB-103) */
     int rejectNotArrivedItems(@Param("claimId") long claimId, @Param("at") LocalDateTime at, @Param("ut") String ut, @Param("ub") String ub);
     int rejectNotArrived(@Param("claimId") long claimId, @Param("rowVer") long rowVer, @Param("evidence") String evidence, @Param("at") LocalDateTime at,

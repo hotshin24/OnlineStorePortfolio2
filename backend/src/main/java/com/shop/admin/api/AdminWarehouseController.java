@@ -106,7 +106,8 @@ public class AdminWarehouseController {
 
     /** 고객 철회 반품 확인 (OC-371 A, IM-390 A, 결제 PYC-219 B 창고 도착 일자) */
     public record WithdrawalReturnBody(@Min(1) int qty, @Min(0) int normalQty, @Min(0) int defectiveQty, @NotBlank String receiptChannelCd,
-                                       @NotNull LocalDateTime receivedAt, @NotNull LocalDate arrivedDt, String memo, @NotNull Long rowVersion, Boolean sentByCustomer) {}
+                                       @NotNull LocalDateTime receivedAt, @NotNull LocalDate arrivedDt, String memo, @NotNull Long rowVersion, Boolean sentByCustomer,
+                                       Integer lostRefundedQty) {}
 
     @PostMapping("/shipment-requests/{id}/release")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
@@ -230,8 +231,10 @@ public class AdminWarehouseController {
         Long warehouseId = warehouses.ofShipment(shipmentId);
         authz.requireWarehouses(p.adminUserId(), one(warehouseId));
         ReturnResult r = returns.confirm(id, warehouseId, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(),
-                body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion(), body.sentByCustomer()));
-        log(p, req, "ORD_ORDER_ITEM", id, "반품 도착 확인", Map.of("수량", body.qty(), "정상", body.normalQty(), "불량", body.defectiveQty()));
+                body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion(), body.sentByCustomer(), body.lostRefundedQty()));
+        Map<String, Object> more = new LinkedHashMap<>(Map.of("수량", body.qty(), "정상", body.normalQty(), "불량", body.defectiveQty()));
+        if (body.lostRefundedQty() != null && body.lostRefundedQty() > 0) more.put("분실환불과다른상품임을확인", body.lostRefundedQty());
+        log(p, req, "ORD_ORDER_ITEM", id, "반품 도착 확인", more);
         return r;
     }
 

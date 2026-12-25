@@ -87,6 +87,7 @@ public enum ErrorCode {
     ORDER_ITEM_NOT_CONFIRMABLE(HttpStatus.CONFLICT),       // 배송 완료가 아닌 주문 상품의 고객 구매 확정 (IM-112 A)
     ORDER_NOT_CANCELABLE(HttpStatus.CONFLICT),             // 고객 주문 취소: 결제 완료 전이거나 창고 작업이 시작된 주문 (OC-370 A, IM-389 B)
     WITHDRAWAL_RETURN_INVALID(HttpStatus.BAD_REQUEST),      // 반품 확인 입력 오류: 수량·정상·불량 합, 접수 경로·일시, 도착 일자 (IM-390 A, 결제 PYC-219 B)
+    RETURN_LOST_REFUNDED(HttpStatus.CONFLICT),             // 분실로 이미 환불한 수량이 있는 상품의 반품 확인. 속성 lostRefundedQty를 확인 표시로 다시 보내면 저장 (D23-40)
     WITHDRAWAL_RETURN_NOT_ALLOWED(HttpStatus.CONFLICT),    // 반품 확인을 받지 않는 주문 상품: 배송 완료·구매 확정이 아니거나 접수가 배송 완료 + 7일 뒤, 남은 수량 초과 (OC-371 A, OC-372 A)
     WITHDRAWAL_STOCK_ROW_MISSING(HttpStatus.CONFLICT),     // 반품을 넣을 출고 창고에 그 SKU 현재고 행이 없음 (IM-391 A)
     ORDER_NOT_HOLDABLE(HttpStatus.CONFLICT),               // 결제가 끝났고 출고 전 주문 상품이 남은 주문만 보류 (주문 OC-74 B, 구현 IM-401 A)

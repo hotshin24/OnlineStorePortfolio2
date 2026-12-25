@@ -684,6 +684,8 @@ public class RefundProcessor {
         if ("OUT_OF_STOCK_REFUND".equals(r.paymentRefundReasonCd)) b = mapper.findOutOfStockBasis(r.sourceShipmentRequestItemId);
         else if (r.refundRequestKeyVal != null && r.refundRequestKeyVal.startsWith("WITHDRAW:"))   // 반품 환불은 그 주문 상품 몫 (구현 IM-392 A)
             b = mapper.findItemRefundBasis(Long.parseLong(r.refundRequestKeyVal.split(":")[1]));
+        else if (r.refundRequestKeyVal != null && r.refundRequestKeyVal.startsWith(RefundRequestService.LOST_KEY))   // 회수 중 분실 환불 (CL-219 A)
+            b = mapper.findItemRefundBasis(mapper.findOrderItemOfClaimItem(Long.parseLong(r.refundRequestKeyVal.substring(RefundRequestService.LOST_KEY.length()))));
         else return Long.MAX_VALUE;   // 자동 전액 취소·고객 출고 전 취소는 남은 면세 전부
         if (b == null || !"TAX_EXEMPT".equals(b.taxationTypeCd)) return 0;
         long itemPart = Math.min(r.refundTotalAmt, b.itemPaymentAmt - mapper.sumItemOutOfStockRefunds(b.orderItemId, r.refundRequestId));
