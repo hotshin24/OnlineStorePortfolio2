@@ -30,7 +30,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <h1>관리자 08. 상품 이미지·수정 심사·판매 상태·세트 구성 태그 트리</h1>
 <div class="meta">태그 트리 보강 2026-12-17 (코드와 대조, 태그·권한·API 경로·창 칸) · 확정 2026-12-17 · 구현 결정 IM-611~IM-617 (답 "a, a, a, a, a, a, b", 모두 추천안, hotshin24 계정), IM-618 A · 참고: 설계 화면 <code>관리자_상품_화면.pdf</code> ⑧·⑩·⑬~⑱, 수정 심사·미디어 IM-190~IM-200, 판매 상태·삭제·세트 구성 IM-265~IM-276. 관리자 07(IM-593~IM-599) 상세 쪽에 더함. 가격 화면은 관리자 09</div>
 <div class="treeFull"><pre>/products/styles/:styleId  StyleDetailPage (관리자 07 + 아래)            (설계 ⑧ · ⑩ · ⑬~⑱)
-├─ section.card 검수
+├─ section.card 심사
 │   status = MODIFICATION_REQUESTED → div.revision
 │     b "수정 심사 진행 중" · table 칸 (REV_LABEL 물리명 → 한글 46개) | 지금 | 수정안(굵게, JSON은 글자로)
 │       revRows = pendingRevision.style · content · saleDetail 마다 지금 값과 짝
@@ -119,7 +119,7 @@ Products.module.css + mediaGroup · mediaGrid · mediaCard · mediaThumb · medi
 <h2>바꾼 곳</h2>
 <ul class="note">
 <li>백엔드: 고를 값 API에 미디어·세트 구성 컬럼 코드와 <code>SALE_SUSPENSION_REASON</code>, 상세 미디어 칸 4개, 수정 심사 요청자, 세트 구성 줄에 구성품 품번·이름·컬러·사이즈 (<code>StyleLifecycleMapper.xml</code> <code>findComponents</code>)</li>
-<li>데모: <code>demo_sql.py</code> 국외 제조 수입자·소분류 필수 상세 속성 데모 값 (수정안이 검수 필수 조건에 걸리던 것), <code>DemoProducts</code></li>
+<li>데모: <code>demo_sql.py</code> 국외 제조 수입자·소분류 필수 상세 속성 데모 값 (수정안이 심사 필수 조건에 걸리던 것), <code>DemoProducts</code></li>
 <li>관리자 07 결함: 상세 썸네일 주소에 <code>/media/</code>가 빠짐 → <code>mediaSrc</code></li>
 <li>로컬 DB 순서: down -v → bootRun → demoSeed → demoOrders → <b>demoProducts</b> → bootRun</li>
 </ul>
@@ -127,7 +127,7 @@ Products.module.css + mediaGroup · mediaGrid · mediaCard · mediaThumb · medi
 <ul class="note">
 <li>tsc·oxlint·vite build, <code>StyleAdminTest</code>(고를 값 확인 더함)·<code>StyleLifecycleTest</code>·<code>StyleRevisionMediaTest</code>·<code>SetConversionTest</code> 28개 통과</li>
 <li>브라우저: 박서준(승인)으로 사진 2장 선택 통과, 수정안 승인(상품명 바뀜), 세트 구성 열기·자세히, 반려 스타일 출시 전 취소, 심사 요청 스타일 삭제(품번 보관). 김하늘(MD)로 판매 재개, 상세 콘텐츠 수정 요청(본인 승인 단추 없음·철회 있음), 사진 올리기. 390px 넘침 없음</li>
-<li>이어서 IM-618 A: 소분류에 측정 부위가 없으면(잡화 FREE) 검수 필수 조건에서 실측을 요구하지 않음 (<code>StyleAdminService.missing</code>), 로컬 데모 53개 스타일의 빠진 항목 0</li>
+<li>이어서 IM-618 A: 소분류에 측정 부위가 없으면(잡화 FREE) 심사 필수 조건에서 실측을 요구하지 않음 (<code>StyleAdminService.missing</code>), 로컬 데모 53개 스타일의 빠진 항목 0</li>
 </ul>
 </div>
 </div>
