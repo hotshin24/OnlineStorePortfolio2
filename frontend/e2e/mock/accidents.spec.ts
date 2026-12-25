@@ -379,18 +379,18 @@ test("승인 요청: 덜 받고 끝내면 사유와 증빙을 붙여 요청만 �
   expect(j.requestKey).toMatch(/^[0-9a-f-]{36}$/);
 });
 
-test("청구액 고치기: 가장 크게 청구한 금액보다 낮을 때만 승인을 요청하고, 아니면 바로 저장한다", async ({ page }) => {
+test("청구액 고치기: 지금 청구액보다 낮출 때만 승인을 요청하고, 낮췄던 것을 다시 올리는 것은 바로 저장한다", async ({ page }) => {
   const { sent } = await setup(page, WRITE, () => ({ ...claimed, actions: { ...claimed.actions, CHANGE_CLAIM: null }, approvals: { ...need, close: false } }));
   await open(page);
   await btn(page, "청구액 고치기").click();
   const amount = dialog(page).getByRole("textbox", { name: "새 청구액 (필수, 원)" });
-  await amount.fill("79,999");
+  await amount.fill("67,999");
   await expect(dialog(page).getByRole("button", { name: "승인 요청", exact: true })).toBeDisabled();
-  await expect(dialog(page).getByText("청구한 80,000원보다 낮추려면 다른 관리자의 승인이 필요합니다.")).toBeVisible();
-  await amount.fill("80,000");
+  await expect(dialog(page).getByText("지금 청구액 68,000원보다 낮추려면 다른 관리자의 승인이 필요합니다.")).toBeVisible();
+  await amount.fill("79,999");   // 전에 가장 크게 청구한 80,000원보다 적어도 올리는 것이다
   await dialog(page).getByRole("button", { name: "저장", exact: true }).click();
-  await expect(page.getByText("청구액을 80,000원으로 고쳤습니다.")).toBeVisible();
-  expect(sent).toEqual([{ method: "PUT", path: "/shipment/5/claim", body: { amount: 80000, rowVersion: 3 } }]);
+  await expect(page.getByText("청구액을 79,999원으로 고쳤습니다.")).toBeVisible();
+  expect(sent).toEqual([{ method: "PUT", path: "/shipment/5/claim", body: { amount: 79999, rowVersion: 3 } }]);
 });
 
 test("승인 요청: 끊긴 사이 이미 반려된 요청이면 새로 요청했다고 하지 않는다", async ({ page }) => {
