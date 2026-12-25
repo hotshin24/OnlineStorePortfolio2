@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { INQUIRY_EVENT, INQUIRY_STATUS, TOPIC } from "@/config/inquiry";
+import { INQUIRY_EVENT, INQUIRY_STATUS, RIGHTS_REQUESTS, RIGHTS_RESULT, TOPIC } from "@/config/inquiry";
 import { day } from "@/lib/day";
-import { getInquiry, getInquiryPhoto, getInquiryVersion, getOptions, inquiryErrorText, postReply, withdrawInquiry, type Inquiry, type InquiryError, type Message, type Options } from "@/lib/inquiries";
+import { getOptions, inquiryErrorText, memberDesk, type Desk, type Inquiry, type InquiryError, type Message, type Options } from "@/lib/inquiries";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Loading } from "@/components/ui/Loading";
 import form from "@/components/ui/Form.module.css";
@@ -20,7 +20,8 @@ import styles from "./Inquiry.module.css";
 const LIST = "/account/inquiries";
 const time = (at: string) => `${day(at)}, ${at.slice(11, 16)}`;
 
-export function InquiryDetail({ no, sent }: { no: string; sent: boolean }) {
+/** desk: 비회원이면 그 문의 하나만 여는 길. onLost: 그 권한이 끝났을 때 */
+export function InquiryDetail({ no, sent, desk = memberDesk, onLost }: { no: string; sent: boolean; desk?: Desk; onLost?: () => void }) {
   const [q, setQ] = useState<Inquiry | null>(null);
   const [failed, setFailed] = useState<InquiryError | null>(null);
   const [tries, setTries] = useState(0);
@@ -31,13 +32,14 @@ export function InquiryDetail({ no, sent }: { no: string; sent: boolean }) {
   const reload = () => (setFailed(null), setTries((n) => n + 1));
   useEffect(() => {
     let on = true;
-    getInquiry(no)
+    desk
+      .get(no)
       .then((v) => on && setQ(v))
       .catch((e) => on && setFailed(e));
     return () => {
       on = false;
     };
-  }, [no, tries]);
+  }, [no, tries, desk]);
 
   // 보이는 동안 5초마다 새 답을 확인한다 (CL-226 A). 상담원과 실시간으로 이어진 것이 아니므로 그렇게 말하지 않는다
   const live = !!q && q.status !== "CLOSED" && q.status !== "WITHDRAWN";
@@ -53,10 +55,10 @@ export function InquiryDetail({ no, sent }: { no: string; sent: boolean }) {
       clearTimeout(timer);
       if (!on || document.hidden) return; // 다시 보이면 visibilitychange가 잇는다
       try {
-        const now = await getInquiryVersion(no);
+        const now = await desk.version(no);
         const before = shown.current;
         if (on && (seen === null ? now.status !== before?.status : now.version !== seen)) {
-          const v = await getInquiry(no);
+          const v = await desk.get(no);
           if (!on) return;
           setQ(v);
           if (agents(v) > agents(before)) setMessage("There's a new reply.");
@@ -65,7 +67,7 @@ export function InquiryDetail({ no, sent }: { no: string; sent: boolean }) {
         wait = 5_000;
       } catch (e) {
         const s = (e as InquiryError).status;
-        if (s === 401 || s === 404) return;
+        if (s === 401 || s === 404) return void (s === 401 && onLost?.());
         wait = 30_000;
       }
       if (on) timer = setTimeout(ask, wait);
@@ -78,9 +80,10 @@ export function InquiryDetail({ no, sent }: { no: string; sent: boolean }) {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", back);
     };
-  }, [no, live]);
+  }, [no, live, desk, onLost]);
 
-  const back = (
+  const member = desk === memberDesk;
+  const back = member && (
     <Link href={LIST} className={account.back}>
       Back
     </Link>
@@ -105,7 +108,7 @@ export function InquiryDetail({ no, sent }: { no: string; sent: boolean }) {
     setBusy(true);
     setError(null);
     try {
-      setQ(await withdrawInquiry(no));
+      setQ(await desk.withdraw(no));
       setMessage("You've withdrawn this question.");
       setAsking(false);
     } catch (e) {
@@ -145,7 +148,7 @@ export function InquiryDetail({ no, sent }: { no: string; sent: boolean }) {
         {(q.orderNo || orderGone) && (
           <div>
             <dt>Order</dt>
-            <dd>{q.orderNo ? <Link href={`/account/orders/${encodeURIComponent(q.orderNo)}`}>{q.orderNo}</Link> : "This unpaid order has been deleted."}</dd>
+            <dd>{q.orderNo ? member ? <Link href={`/account/orders/${encodeURIComponent(q.orderNo)}`}>{q.orderNo}</Link> : q.orderNo : "This unpaid order has been deleted."}</dd>
           </div>
         )}
         {q.productName && (
@@ -154,16 +157,36 @@ export function InquiryDetail({ no, sent }: { no: string; sent: boolean }) {
             <dd>{q.styleNo ? <Link href={`/products/${encodeURIComponent(q.styleNo)}`}>{q.productName}</Link> : q.productName}</dd>
           </div>
         )}
+        {q.rights && (
+          <>
+            <div>
+              <dt>Request</dt>
+              <dd>{RIGHTS_REQUESTS.find((r) => r.value === q.rights!.request)?.label ?? "Privacy request"}</dd>
+            </div>
+            <div>
+              <dt>We&apos;ll reply by</dt>
+              <dd>{day(q.rights.dueDate)}</dd>
+            </div>
+            <div>
+              <dt>Result</dt>
+              <dd>
+                {q.rights.result ? (RIGHTS_RESULT[q.rights.result] ?? "Decided") : "Not decided yet"}
+                {q.rights.resultAt && ` · ${day(q.rights.resultAt)}`}
+              </dd>
+            </div>
+          </>
+        )}
       </dl>
+      {q.rights?.resultReason && <p className={styles.body}>{q.rights.resultReason}</p>}
 
-      <Thread no={q.inquiryNo} messages={q.messages} />
+      <Thread no={q.inquiryNo} messages={q.messages} photo={desk.photo} />
 
       {ended ? (
         <p className={styles.tip}>
-          {q.status === "WITHDRAWN" ? "You withdrew this question." : "This inquiry is closed."} <Link href={`${LIST}/new?${again}`}>Ask a new question about this</Link>
+          {q.status === "WITHDRAWN" ? "You withdrew this question." : "This inquiry is closed."} <Link href={member ? `${LIST}/new?${again}` : "/inquiry"}>Ask a new question about this</Link>
         </p>
       ) : (
-        <Reply q={q} onSent={(v) => (setQ(v), setMessage("Your reply was sent."))} onClosed={reload} />
+        <Reply q={q} desk={desk} onLost={onLost} onSent={(v) => (setQ(v), setMessage("Your reply was sent."))} onClosed={reload} />
       )}
       {q.canWithdraw && (
         <button type="button" className={`${form.textLink} ${styles.withdraw}`} onClick={() => (setError(null), setAsking(true))}>
@@ -177,8 +200,8 @@ export function InquiryDetail({ no, sent }: { no: string; sent: boolean }) {
   );
 }
 
-function Thread({ no, messages }: { no: string; messages: Message[] }) {
-  const urls = useOwnPhotos(no, messages.flatMap((m) => m.photos.filter((p) => !p.deleted).map((p) => p.attachmentId)), getInquiryPhoto);
+function Thread({ no, messages, photo }: { no: string; messages: Message[]; photo: Desk["photo"] }) {
+  const urls = useOwnPhotos(no, messages.flatMap((m) => m.photos.filter((p) => !p.deleted).map((p) => p.attachmentId)), photo);
   const [open, setOpen] = useState<string | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -247,7 +270,7 @@ function Thread({ no, messages }: { no: string; messages: Message[] }) {
 
 const FALLBACK = { bodyMax: 2000, photoMax: 5, photoMaxBytes: 10 * 1024 * 1024, requestMaxBytes: 50 * 1024 * 1024 };
 
-function Reply({ q, onSent, onClosed }: { q: Inquiry; onSent: (v: Inquiry) => void; onClosed: () => void }) {
+function Reply({ q, desk, onLost, onSent, onClosed }: { q: Inquiry; desk: Desk; onLost?: () => void; onSent: (v: Inquiry) => void; onClosed: () => void }) {
   const [limits, setLimits] = useState<Pick<Options, "bodyMax" | "photoMax" | "photoMaxBytes" | "requestMaxBytes">>(FALLBACK);
   const [body, setBody] = useState("");
   const [empty, setEmpty] = useState(false);
@@ -255,8 +278,8 @@ function Reply({ q, onSent, onClosed }: { q: Inquiry; onSent: (v: Inquiry) => vo
   const [error, setError] = useState<InquiryError | null>(null);
   const pics = usePhotos(limits.photoMax, limits.photoMaxBytes);
   useEffect(() => {
-    getOptions().then(setLimits).catch(() => {});
-  }, []);
+    if (desk === memberDesk) getOptions().then(setLimits).catch(() => {});
+  }, [desk]);
 
   async function send(e: FormEvent) {
     e.preventDefault();
@@ -268,13 +291,14 @@ function Reply({ q, onSent, onClosed }: { q: Inquiry; onSent: (v: Inquiry) => vo
     pics.mark();
     setBusy(true);
     try {
-      const v = await postReply(q.inquiryNo, body.trim(), pics.blobs);
+      const v = await desk.reply(q.inquiryNo, body.trim(), pics.blobs);
       setBody("");
       pics.clear();
       onSent(v);
     } catch (x) {
       const err = x as InquiryError;
       if (err.code === "INQUIRY_PHOTO_INVALID") pics.mark(err.photoIndex, err.reason);
+      if (err.status === 401) onLost?.();
       setError(err);
     } finally {
       setBusy(false);

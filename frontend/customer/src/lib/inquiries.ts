@@ -31,6 +31,8 @@ export type Inquiry = {
   replyUntil: string | null;
   canWithdraw: boolean;
   messages: Message[];
+  /** 개인정보·권리 요청일 때만. 기한은 서버가 정한 날짜 그대로다 */
+  rights?: { request: string; dueDate: string; result: string | null; resultReason: string | null; resultAt: string | null } | null;
 };
 export type NewInquiry = {
   type: string;
@@ -62,6 +64,30 @@ export const postReply = (no: string, body: string, photos: Blob[]): Promise<Inq
 /** 본인 사진은 토큰이 필요해 <img src>로 열리지 않는다 */
 export const getInquiryPhoto = async (no: string | number, id: number): Promise<Blob> => (await request(`${ME}/${enc(no)}/attachments/${id}`)).blob();
 
+/** 문의 한 건을 읽고 답하는 길. 회원은 토큰, 비회원은 그 문의 하나만 여는 쿠키(30분)로 */
+export type Desk = { get: (no: string) => Promise<Inquiry>; version: typeof getInquiryVersion; reply: typeof postReply; withdraw: typeof withdrawInquiry; photo: typeof getInquiryPhoto };
+export const memberDesk: Desk = { get: getInquiry, version: getInquiryVersion, reply: postReply, withdraw: withdrawInquiry, photo: getInquiryPhoto };
+
+const GUEST = "/api/inquiries/guest";
+export const guestDesk: Desk = {
+  get: () => call(`${GUEST}/current`, { open: true }),
+  version: () => call(`${GUEST}/current/version`, { open: true }),
+  reply: (_, body, photos) => call(`${GUEST}/current/messages`, { method: "POST", body: parts("message", { body }, photos), open: true }),
+  withdraw: () => call(`${GUEST}/current/withdraw`, { method: "POST", open: true }),
+  photo: async (_, id) => (await request(`${GUEST}/current/attachments/${id}`, { open: true })).blob(),
+};
+/** 휴대폰 확인. 서버에는 번호만 간다: 쓴 글과 이름은 확인이 끝난 뒤에 한 번에 보낸다 (승인 조건 1). 남은 시간은 초로 받는다(고객 시계가 틀려도 되게) */
+export type Code = { codeId: string; expiresInSec: number; resendInSec: number };
+export type Proof = { codeId: string; code: string };
+export const sendCode = (v: { purpose: "SUBMIT" | "VIEW"; mobile: string; inquiryNo?: string }): Promise<Code> => call(`${GUEST}/codes`, { method: "POST", body: JSON.stringify(v), open: true });
+export const getGuestOptions = (): Promise<Options & { agreementVersion: string }> => call(`${GUEST}/options`, { open: true });
+export type Contact = { name: string; mobile: string; agreementVersion: string };
+export const postGuestInquiry = (v: Pick<NewInquiry, "type" | "title" | "body"> & Contact & Proof, photos: Blob[]): Promise<{ inquiryNo: string }> => call(GUEST, { method: "POST", body: parts("inquiry", v, photos), open: true });
+export const openGuestInquiry = (v: Proof & { inquiryNo: string }): Promise<void> => call(`${GUEST}/access`, { method: "POST", body: JSON.stringify(v), open: true });
+export const closeGuestInquiry = (): Promise<void> => call(`${GUEST}/access`, { method: "DELETE", open: true });
+export type RightsRequest = { request: string; requester: "SELF" | "LEGAL_REPRESENTATIVE" | "DELEGATE"; subjectName?: string; pageUrl?: string; body: string };
+export const postRights = (v: RightsRequest & Partial<Contact & Proof>, guest: boolean): Promise<{ inquiryNo: string; receivedAt: string; dueDate: string }> => call("/api/privacy-requests", { method: "POST", body: JSON.stringify(v), open: guest });
+
 function parts(name: string, json: object, photos: Blob[]): FormData {
   const f = new FormData();
   f.append(name, new Blob([JSON.stringify(json)], { type: "application/json" }));
@@ -89,6 +115,14 @@ export function inquiryErrorText(e: InquiryError): string {
     case "INQUIRY_PHOTO_BUSY":
     case "INQUIRY_NOT_OPEN":
       return "We can't take questions right now. Please try again shortly.";
+    case "CODE_INVALID":
+      return "That code isn't right. Check it and try again.";
+    case "CODE_EXPIRED":
+      return "This code has expired. Send a new one.";
+    case "CODE_LOCKED":
+      return "Too many tries. Please try again later, or call us.";
+    case "CODE_DAILY_LIMIT":
+      return "You've reached today's limit. Please try again tomorrow, or call us.";
     case "INQUIRY_NOT_FOUND":
       return "We couldn't find this inquiry.";
     case "ORDER_NOT_FOUND":

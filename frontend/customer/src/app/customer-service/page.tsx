@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { site } from "@/config/site";
-import { INQUIRY_ENABLED } from "@/config/inquiry";
+import { GUEST_INQUIRY_ENABLED, INQUIRY_ENABLED, PRIVACY_REQUESTS_ENABLED } from "@/config/inquiry";
 import { contact } from "@/config/legal";
 import { InfoShell } from "@/components/layout/InfoShell";
 import { InfoSections } from "@/components/info/InfoSections";
@@ -35,9 +35,19 @@ export default function Page() {
             <p>
               <Link href="/account/inquiries">My Inquiries</Link> · <Link href="/faq">Read the FAQ</Link>
             </p>
+            {GUEST_INQUIRY_ENABLED && (
+              <p>
+                No account? <Link href="/inquiry">Ask without signing in</Link> or <Link href="/inquiry/check">check your inquiry</Link>.
+              </p>
+            )}
           </section>
           <section className={styles.section}>
             <h2>Privacy and rights requests</h2>
+            {PRIVACY_REQUESTS_ENABLED && (
+              <p>
+                <Link href="/privacy-request">Make a request online</Link>, or call or email us.
+              </p>
+            )}
             <p>
               To see, correct or delete your personal data, or to report content that violates your rights, please call or email us. We&apos;ll explain what to do.
               Please don&apos;t email copies of ID documents.
