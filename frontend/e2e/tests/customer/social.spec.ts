@@ -10,11 +10,14 @@ async function consent(page: Page, button: Locator, provider: string, who: "new"
   const opened = page.waitForEvent("popup");
   await button.click();
   const win = await opened;
+  const refreshed: string[] = [];   // 작은 창이 로그인을 연장하다 닫히면 원래 창의 로그인이 풀린다
+  win.on("request", (r) => r.url().endsWith("/token/refresh") && refreshed.push(r.url()));
   await expect(win.getByRole("heading", { name: `Continue with ${provider}` })).toBeVisible();
   const name =
     who === "new" ? `Continue as a new ${provider} user` : who === "last" ? `Continue as the ${provider} user you used last time` : "Cancel";
   await win.getByRole("link", { name }).click();
   await win.waitForEvent("close");
+  expect(refreshed).toEqual([]);
 }
 
 const authPopup = (page: Page) => page.locator("dialog[open]").filter({ has: page.locator("#auth-popup-title") });
