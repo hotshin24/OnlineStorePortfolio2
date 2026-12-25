@@ -108,6 +108,37 @@ class SettlementClosingTest {
     }
 
     @Test
+    @DisplayName("다시 열기 승인 때 앞 전기 금액을 확인하고 다음 가마감까지 보존한다")
+    void reopening() throws Exception {
+        preClose(SEP);
+        long month = id(SEP);
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_JOURNAL_SUMMARY WHERE SETTLEMENT_CLOSING_ID = ?", month);
+        journal(SEP, "DEBIT", "1000");
+        journal(SEP, "CREDIT", "1000");
+        jdbc.update("""
+                INSERT INTO SCM_SETTLEMENT_CLOSING_REOPENING
+                (SETTLEMENT_CLOSING_ID, REOPENING_SN, CLOSING_REOPENING_STATUS_CD, BEFORE_CLOSING_STATUS_CD,
+                 BEFORE_CLOSING_VERSION_NO, BEFORE_ACCOUNTING_POLICY_VER, REQUEST_REASON_CN, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT,
+                 BEFORE_NET_REVENUE_AMT, BEFORE_COST_OF_SALES_AMT, BEFORE_EXPENSE_AMT, BEFORE_DEBIT_TOTAL_AMT,
+                 BEFORE_ACCOUNT_AMT_JSON, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                VALUES (?, 1, 'REQUESTED', 'PRE_CLOSED', 1, 'TEMP-1', '누락 확인', ?, '2026-10-02',
+                        0, 0, 0, 500, JSON_OBJECT('LOSS', 0), 'SYSTEM', 'TEST', NOW(6))
+                """, month, STAFF);
+        long request = jdbc.queryForObject("SELECT CLOSING_REOPENING_ID FROM SCM_SETTLEMENT_CLOSING_REOPENING WHERE SETTLEMENT_CLOSING_ID = ?", Long.class, month);
+        refused(() -> service.approveReopening(SEP, request, STAFF, 0), "요청한 사람");
+        String change = "UPDATE SCM_SETTLEMENT_JOURNAL_SUMMARY SET JOURNAL_AMT = ? WHERE SETTLEMENT_CLOSING_ID = ? AND DEBIT_CREDIT_CD = 'CREDIT'";
+        jdbc.update(change, 499, month);
+        refused(() -> service.approveReopening(SEP, request, APPROVER, 0), "전기 금액");
+        jdbc.update(change, 500, month);
+        as(APPROVER, () -> { service.approveReopening(SEP, request, APPROVER, 0); return null; });
+        assertThat(status(SEP)).isEqualTo("OPEN");
+        assertThat(jdbc.queryForObject("SELECT ACCOUNTING_POLICY_VER FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE SETTLEMENT_CLOSING_ID = ?", String.class, month)).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_SETTLEMENT_JOURNAL_SUMMARY WHERE SETTLEMENT_CLOSING_ID = ?", Integer.class, month)).isEqualTo(2);
+        preClose(SEP);
+        assertThat(jdbc.queryForObject("SELECT CONCAT(CLOSING_REOPENING_STATUS_CD, ':', AFTER_CLOSING_VERSION_NO, ':', AFTER_ACCOUNTING_POLICY_VER) FROM SCM_SETTLEMENT_CLOSING_REOPENING WHERE CLOSING_REOPENING_ID = ?", String.class, request)).isEqualTo("RECLOSED:2:TEMP-1");
+    }
+
+    @Test
     @DisplayName("가마감 → 마감 → 취소 → 마감. 상태 이력이 모두 남음. 회계 검토 전 기준이면 회계 전달도 결산 확정도 못 하고, 넘긴 달은 취소하지 못함")
     void wholeWay() throws Exception {
         preClose(SEP);
@@ -118,11 +149,11 @@ class SettlementClosingTest {
         assertThat(jdbc.queryForObject("SELECT ACCOUNTING_POLICY_VER FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202609'", String.class)).isEqualTo("TEMP-1");
         close(SEP);
         refused(() -> as(APPROVER, () -> service.finalizeMonth(SEP, APPROVER, ver(SEP))), "회계에 넘긴 달만");
-        refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP))), "회계 검토 전");
+        refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP), "127.0.0.1")), "회계 검토 전");
         // 검토가 끝난 정책은 아직 없다. 넘긴 뒤의 규칙만 보려고 넘긴 것으로 적는다
         jdbc.update("UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET ACCOUNTING_POLICY_VER = 'V1', HANDED_OVER_AT = NOW(6), HANDED_OVER_BY_ADMIN_USER_ID = ? WHERE CLOSING_YM = '202609'", APPROVER);
         refused(() -> as(APPROVER, () -> service.cancelClose(SEP, APPROVER, "늦음", ver(SEP))), "회계에 넘긴 달은");
-        refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP))), "이미");
+        refused(() -> as(APPROVER, () -> service.handOver(SEP, APPROVER, ver(SEP), "127.0.0.1")), "이미");
         refused(() -> as(APPROVER, () -> service.finalizeMonth(SEP, APPROVER, ver(SEP))), "회계 검토 전");
         assertThat(jdbc.queryForList("SELECT CONCAT(BEFORE_STATUS_CD, '>', AFTER_STATUS_CD) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_SETTLEMENT_MONTHLY_CLOSING' ORDER BY STATUS_HIST_ID", String.class))
                 .containsExactly("OPEN>PRE_CLOSED", "PRE_CLOSED>CLOSED", "CLOSED>PRE_CLOSED", "PRE_CLOSED>CLOSED");

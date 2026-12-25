@@ -17,6 +17,22 @@ public interface SettlementClosingMapper {
 
     int preClose(Change c);
 
+    Reopening lockReopening(@Param("id") long id);
+
+    boolean sameJournal(@Param("id") long id, @Param("settlementClosingId") long settlementClosingId);
+
+    int approveReopening(Change c);
+
+    int reopen(Change c);
+
+    int finishReopening(Change c);
+
+    class Reopening {
+        public long closingReopeningId, requestedByAdminUserId, rowVer;
+        public int beforeClosingVersionNo;
+        public String beforeClosingStatusCd, beforeAccountingPolicyVer, closingReopeningStatusCd, requestReasonCn;
+    }
+
     int close(Change c);
 
     int cancelClose(Change c);
@@ -31,11 +47,12 @@ public interface SettlementClosingMapper {
     /** 회계 시스템 계정 번호를 아직 모르는 전기 자료 줄 */
     int countUnmappedAccounts(@Param("closingId") long closingId);
 
-    class Month { public long settlementClosingId, rowVer; public String closingYm, settlementClosingStatusCd; public Long preClosedByAdminUserId; public LocalDateTime handedOverAt; }
+    class Month { public int closingVersionNo; public String accountingPolicyVer; public long settlementClosingId, rowVer; public String closingYm, settlementClosingStatusCd; public Long preClosedByAdminUserId; public LocalDateTime handedOverAt; }
 
     class UnbookedRefund { public int cnt; public long amt; }
 
     class Change extends Audited {
+        public long reopeningId, reopeningVer;
         public long settlementClosingId, rowVer;
         public Long adminUserId;
         public int openDifferenceCnt;

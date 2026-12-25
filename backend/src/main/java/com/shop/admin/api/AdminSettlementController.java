@@ -75,7 +75,8 @@ public class AdminSettlementController {
     @PostMapping("/settlement-closings/{ym}/hand-over")
     @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "APPROVE")
     public ClosingDetail handOver(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable YearMonth ym, @Valid @RequestBody ClosingRequest b) {
-        return closed(p, req, ym, closing.handOver(ym, p.adminUserId(), b.rowVer()), "전기 자료 회계 전달");
+        closing.handOver(ym, p.adminUserId(), b.rowVer(), req.getRemoteAddr());
+        return closing(p, ym.toString());
     }
 
     @PostMapping("/settlement-closings/{ym}/finalize")

@@ -1,5 +1,9 @@
 package com.shop.settlement;
 
+import com.shop.admin.service.ActionLogWriter;
+import com.shop.settlement.SettlementClosingMapper.Reopening;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import com.shop.common.history.StatusHistory;
 import com.shop.common.persistence.RowVersions;
 import com.shop.common.web.BusinessException;
@@ -21,7 +25,7 @@ import java.util.stream.Collectors;
 
 /**
  * 정산 달의 상태를 바꾼다: 가마감, 마감, 마감 취소, 회계 전달, 결산 확정 (WC-47 A, WC-48 A, WC-51 A). 막는 까닭은 조회 화면과 같은 checks를 쓴다.
- * 달을 다시 열어 줄을 넣는 것은 요청과 독립 승인이 따로 있고(WC-460 A) 여기서 하지 않는다. 마감 취소는 가마감으로만 돌아간다.
+ * 다시 열기는 이미 접수한 요청을 다른 사람이 승인할 때만 허용한다(WC-460 A). 마감 취소는 가마감으로만 돌아간다.
  */
 @Service
 public class SettlementClosingService {
@@ -36,8 +40,10 @@ public class SettlementClosingService {
     private final BalanceService balances;
     private final StatusHistory history;
     private final Clock clock;
+    private final ActionLogWriter actions;
 
-    public SettlementClosingService(SettlementClosingMapper mapper, SettlementQueryService query, ItemCostService costs, RevenueService revenue, JournalService journals, BalanceService balances, StatusHistory history, Clock clock) {
+    public SettlementClosingService(SettlementClosingMapper mapper, SettlementQueryService query, ItemCostService costs, RevenueService revenue, JournalService journals, BalanceService balances, StatusHistory history, Clock clock, ActionLogWriter actions) {
+        this.actions = actions;
         this.mapper = mapper;
         this.query = query;
         this.costs = costs;
@@ -58,13 +64,48 @@ public class SettlementClosingService {
         if (before != null && "OPEN".equals(before.settlementClosingStatusCd)) throw state("앞 달(" + before.closingYm + ")을 먼저 가마감하세요.");
         UnbookedRefund u = mapper.findUnbookedMissingRefunds(m.closingYm, next);
         if (u.cnt > 0) throw state("받지 못한 상품을 환불했는데 매출에서 빼지 않은 주문 상품이 " + u.cnt + "건, " + String.format("%,d", u.amt) + "원 있습니다. 이 환불을 적는 방법이 정해진 뒤에 가마감할 수 있습니다.");
+        Reopening request = mapper.lockReopening(m.settlementClosingId);
+        if (m.closingVersionNo > 0 || request != null) {
+            if (request == null || !"APPROVED".equals(request.closingReopeningStatusCd)
+                    || request.beforeClosingVersionNo != m.closingVersionNo || !mapper.sameJournal(request.closingReopeningId, m.settlementClosingId))
+                throw state("다시 열기 승인 내역과 앞 전기 자료가 맞지 않습니다.");
+        }
         costs.prepare(ym);
         revenue.aggregate(m.closingYm);   // 원가를 채운 뒤에 더해야 월 매출의 원가가 맞다
         balances.prepare(ym, m.settlementClosingId, before == null);
         journals.build(ym, m.settlementClosingId);
         Change c = change(m, adminId, null);
         c.accountingPolicyVer = JournalPolicy.CURRENT;
-        return done(mapper.preClose(c), m, "PRE_CLOSED", null, c.at);
+        long id = done(mapper.preClose(c), m, "PRE_CLOSED", null, c.at);
+        if (request != null) {
+            c.reopeningId = request.closingReopeningId;
+            c.reopeningVer = request.rowVer;
+            if (mapper.finishReopening(c) != 1) throw state("다시 가마감할 요청이 바뀌었습니다.");
+        }
+        return id;
+    }
+
+    /** 요청 당시 전기 자료는 다음 가마감 때까지 그대로 둔다. */
+    @Transactional
+    public void approveReopening(YearMonth ym, long requestId, long adminId, long rowVer) {
+        List<Month> all = mapper.lockMonths();
+        Month m = all.stream().filter(x -> x.closingYm.equals(ItemCostService.ym(ym))).findFirst()
+                .orElseThrow(() -> state("정산 달이 없습니다."));
+        Reopening r = mapper.lockReopening(m.settlementClosingId);
+        if (r == null || r.closingReopeningId != requestId || r.rowVer != rowVer || !"REQUESTED".equals(r.closingReopeningStatusCd))
+            throw state("다시 열기 요청이 바뀌었습니다.");
+        if (adminId == r.requestedByAdminUserId) throw state("다시 열기를 요청한 사람은 승인할 수 없습니다.");
+        if (m.handedOverAt != null || !m.settlementClosingStatusCd.equals(r.beforeClosingStatusCd)
+                || m.closingVersionNo != r.beforeClosingVersionNo || !Objects.equals(m.accountingPolicyVer, r.beforeAccountingPolicyVer))
+            throw state("회계에 넘겼거나 마감 상태 또는 기준이 바뀌었습니다.");
+        if (all.stream().anyMatch(x -> x.closingYm.compareTo(m.closingYm) > 0 && !"OPEN".equals(x.settlementClosingStatusCd)))
+            throw state("뒤의 달부터 열어야 합니다.");
+        if (!mapper.sameJournal(requestId, m.settlementClosingId)) throw state("다시 열기를 요청할 때와 전기 금액이 다릅니다.");
+        Change c = change(m, adminId, null);
+        c.reopeningId = requestId;
+        c.reopeningVer = rowVer;
+        done(mapper.reopen(c), m, "OPEN", r.requestReasonCn, c.at);
+        if (mapper.approveReopening(c) != 1) throw state("다시 열기 요청이 바뀌었습니다.");
     }
 
     /** 가마감한 사람이 아닌 재무 승인자가 마감한다. 남은 차이나 승인 대기가 있으면 까닭을 적어야 한다 */
@@ -96,13 +137,19 @@ public class SettlementClosingService {
 
     /** 전기 자료를 회계에 넘겼다고 적는다. 이 뒤로는 되돌리지 못한다 */
     @Transactional
-    public long handOver(YearMonth ym, long adminId, long rowVer) {
+    public long handOver(YearMonth ym, long adminId, long rowVer, String ip) {
         Month m = find(mapper.lockMonths(), ym, "CLOSED", rowVer);
         if (m.handedOverAt != null) throw state("이미 회계에 넘긴 달입니다.");
         requireReviewed();
         int unmapped = mapper.countUnmappedAccounts(m.settlementClosingId);
         if (unmapped > 0) throw state("회계 시스템의 계정 번호가 정해지지 않은 줄이 " + unmapped + "개 있습니다.");
-        RowVersions.requireUpdated(mapper.handOver(change(m, adminId, null)), TABLE, m.settlementClosingId);
+        Change c = change(m, adminId, null);
+        c.at = c.at.truncatedTo(ChronoUnit.MICROS);
+        RowVersions.requireUpdated(mapper.handOver(c), TABLE, m.settlementClosingId);
+        String at = c.at.format(DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSSSSS", java.util.Locale.ROOT));
+        String ref = "{\"handOver\":{\"at\":\"" + at + "\",\"version\":" + m.closingVersionNo + "}}";
+        actions.writeWithReasonTogether(adminId, "STATUS_CHANGE", "SCM_SETTLEMENT_CLOSING", ip, ref,
+                "전기 자료 회계 전달", c.at, TABLE, m.settlementClosingId);
         return m.settlementClosingId;
     }
 
@@ -138,8 +185,8 @@ public class SettlementClosingService {
     }
 
     private static Month neighbor(List<Month> all, Month m, int step) {
-        int i = all.indexOf(m) + step;
-        return i < 0 || i >= all.size() ? null : all.get(i);
+        return all.stream().filter(x -> Integer.signum(x.closingYm.compareTo(m.closingYm)) == step)
+                .min((a, b) -> step * a.closingYm.compareTo(b.closingYm)).orElse(null);
     }
 
     private static boolean closed(Month m) { return "CLOSED".equals(m.settlementClosingStatusCd) || "FINALIZED".equals(m.settlementClosingStatusCd); }
