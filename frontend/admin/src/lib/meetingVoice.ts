@@ -157,8 +157,8 @@ export function useMeetingVoice({ busy, accepted = true, perAgent = false, onSen
     setPhase("idle");
   }
 
-  /** 화면의 글을 차례로 읽는다. answered: 이번에 답한 에이전트(에이전트별 목소리를 켰을 때만 쓴다). 소리를 껐거나, 듣는 중이거나, 확인할 문장이 있으면 읽지 않는다 */
-  function read(root: Element | null, answered: string[] = []) {
+  /** 화면의 글을 차례로 읽는다. answered: 이번에 답한 에이전트(에이전트별 목소리를 켰을 때만 쓴다). all: 화면의 글을 모두 읽는다("전체 듣기"). 없으면 핵심만(toRead). 소리를 껐거나, 듣는 중이거나, 확인할 문장이 있으면 읽지 않는다 */
+  function read(root: Element | null, answered: string[] = [], all = false) {
     const { names, tone } = perAgent ? voiceOf(answered, localVoices("ko-KR").map((x) => x.name)) : HOST_VOICE;
     if (muted || off.current || phase === "confirm" || !sayLines(root).length) return;
     stop();
@@ -166,7 +166,7 @@ export function useMeetingVoice({ busy, accepted = true, perAgent = false, onSen
     let lines: string[] = [];
     const still = (tries: number) => {
       if (turn.current !== mine) return;
-      const now = toRead(sayLines(root));
+      const now = all ? sayLines(root) : toRead(sayLines(root));
       if (tries && now.join("\n") !== lines.join("\n")) {
         lines = now;
         return void setTimeout(() => still(tries - 1), STILL_MS);
