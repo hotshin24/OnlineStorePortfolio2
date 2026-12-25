@@ -22,7 +22,8 @@ MVCC|씀|3|43|backend/src/main/resources/application.yml
 이력 테이블|씀|2|01 33|{J}common/history/StatusHistory.java
 파티셔닝|일부|3|43|db/migration/V4__sys_system.sql
 마이그레이션|씀|3|40 39|db/migration/V13__seed.sql
-백업과 복구|일부|2|39 40|tools/db_archive
+백업과 복구|일부|2|39 40 46|tools/db_archive
+마이그레이션 중단과 복구 (Atomic DDL, Crash Recovery)|개발에만|3|46|docs/개발기록/학습/46_마이그레이션_장애대응과_데이터무결성.md
 대용량 데이터 처리|씀|2|연05 05 40|tools/scale_db
 DB 계정과 권한 분리|씀|2|33 35|db/callback/afterMigrate__app_grants.sql''',
 'Java·Spring': f'''객체지향 (캡슐화·추상화)|씀|1|12 13 14|{J}common/persistence/Audited.java
@@ -94,8 +95,8 @@ Nginx와 Reverse Proxy|목표만|2|39 41|docs/db/2-4차구현/배포구조_검�
 CI/CD|일부|2|04 27 41|.github/workflows/db-test.yml
 Health Check|일부|2|39|compose.yaml
 무중단 배포|목표만|3|39|docs/db/2-4차구현/배포구조_검토_2026-12-25.md
-Blue-Green Deployment|목표만|3|39|docs/db/2-4차구현/배포구조_검토_2026-12-25.md
-Rollback|목표만|2|39 40|docs/개발기록/학습/39_배포_10초와_2분.md
+Blue-Green Deployment|목표만|3|39 46|docs/db/2-4차구현/배포구조_검토_2026-12-25.md
+Rollback|목표만|2|39 40 46|docs/개발기록/학습/39_배포_10초와_2분.md
 모니터링과 관제|일부|2|11|docs/아키텍처고도화/구성도.md''',
 }
 
