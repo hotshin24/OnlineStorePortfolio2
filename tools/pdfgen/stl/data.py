@@ -61,7 +61,7 @@ table(t='REVENUE_LEDGER', ko='매출 인식 원장', en='Settlement Revenue Ledg
   cd('REVENUE_EVENT_CD', '매출 사건 코드', 'Revenue Event Code', ck='CK (값 목록), CK (테이블 수준)', desc='무슨 일로 생긴 행인지 (WC-19 C). 배송비는 그 주문의 첫 배송 완료 때, 클레임 비용은 클레임 완료 때 인식한다 (WC-62 A).'),
   ym('RECOGNITION_YM', '인식 연월', 'Recognition Year Month', '이 금액이 들어가는 정산 달. 보통 사건이 생긴 달이고, 그 달이 이미 마감됐으면 열린 달 (WC-21 A, WC-48 A).'),
   ts('OCCURRED_AT', '사건 발생 일시', 'Occurred At', '배송 완료 일시(WC-18 B), 반품 완료 일시 등 원천 시각.', null='N'),
-  ym('ORIGINAL_RECOGNITION_YM', '원래 인식 연월', 'Original Recognition Year Month', '되돌림·정정이면 처음 인식한 달. 처음 인식 행은 인식 연월과 같다. 원래 달 기준 반품률과 수정 신고 대상을 찾는다 (WC-21 A, WC-48 A).'),
+  ym('ORIGINAL_RECOGNITION_YM', '원래 인식 연월', 'Original Recognition Year Month', '되돌림·정정이면 처음 인식한 달. 처음 인식 행은 배송 완료된 달이다. 보통 인식 연월과 같고, 가마감한 달의 일을 다음 열린 달에 넣으면 앞 달이다. 원래 달 기준 반품률과 수정 신고 대상을 찾는다 (WC-21 A, WC-48 A).'),
   fk('ORIGINAL_REVENUE_LEDGER_ID', '원래 원장 식별 번호', 'Original Revenue Ledger Identifier', P + 'REVENUE_LEDGER', 'Y', extra='CK (테이블 수준)', desc='되돌림·반품·정정·재발송 운임·회수 운임 행이면 처음 인식 행 (CHECK).'),
  ]),
  ('금액', [
@@ -70,7 +70,7 @@ table(t='REVENUE_LEDGER', ko='매출 인식 원장', en='Settlement Revenue Ledg
   won('DISCOUNT_AMT', '할인 차감 금액', 'Discount Amount', '쿠폰·프로모션·결제 수단 행사·등급·임직원 할인 합계. 주문 상품 상세 금액을 인식 수량만큼 나눈다(버림, 마지막 수량에서 나머지 보정) (WC-20 A).'),
   won('POINT_USED_AMT', '적립금 사용 차감 금액', 'Point Used Amount', '구매 적립분 + 기타 적립분 사용액. 회계 매출에서는 둘 다 뺀다 (WC-20 A). 부가세 신고는 다르게 계산한다 (WC-42 A).'),
   won('NET_REVENUE_AMT', '순매출 (부가세 포함)', 'Net Revenue Amount including VAT', '판매 금액 − 할인 − 적립금 (CHECK, WC-20 A). 예치금 사용분은 결제 수단이라 빼지 않는다. 제휴 수수료 대상 금액이다.', ck='CK (테이블 수준)'),
-  won('VAT_AMT', '순매출 안의 부가세', 'Value Added Tax within Net Revenue', '과세 상품이면 순매출 ÷ 11 (반올림 방식 [확인 필요: 회계]), 면세면 0. 회계 매출용 분리이고 신고 금액은 부가세 신고 집계가 기준이다.', ck='CK (테이블 수준)'),
+  won('VAT_AMT', '순매출 안의 부가세', 'Value Added Tax within Net Revenue', '과세 상품이면 순매출 ÷ 11, 원 미만의 처리(버림, 반올림)는 정책값이고 회계 검토 뒤 확정 (미확정, WC-459 B), 면세면 0. 회계 매출용 분리이고 신고 금액은 부가세 신고 집계가 기준이다.', ck='CK (테이블 수준)'),
   won('SUPPLY_REVENUE_AMT', '순매출 (부가세 제외)', 'Net Revenue Amount excluding VAT', '순매출 − 부가세 (CHECK). 마진 계산과 회계 전기에 쓴다. 예: 88,000원이면 80,000원 (WC-46 A).', ck='CK (테이블 수준)'),
  ]),
  ('원가·운임', [
@@ -682,7 +682,7 @@ table(t='MONTHLY_CLOSING', ko='월 정산 마감', en='Settlement Monthly Closin
  ('회계 전달·취소', [
   ts('HANDED_OVER_AT', '회계 전달 일시', 'Handed Over At', '전기 자료를 처음 회계에 넘긴 시각. 이 뒤에는 마감을 취소할 수 없다 (WC-48 A).', ck='CK (테이블 수준)'),
   fk('HAND_OVER_ADMIN_USER_ID', '회계 전달 관리자 식별 번호', 'Hand Over Administrator Identifier', 'SYS_ADMIN_USER', 'Y', extra='CK (테이블 수준)', desc=''),
-  cnt('CLOSE_CANCEL_CNT', '마감 취소 횟수', 'Close Cancel Count', '취소하면 미마감으로 돌아가고 마감 칸을 비운다. 이전 값은 범용 상태 이력에 남는다.'),
+  cnt('CLOSE_CANCEL_CNT', '마감 취소 횟수', 'Close Cancel Count', '취소하면 가마감으로 돌아가고 마감 칸을 비운다. 이전 값은 범용 상태 이력에 남는다.'),
   ('CLOSE_CANCEL_REASON_CN', '마지막 마감 취소 사유', 'Last Close Cancel Reason Content', 'VARCHAR(334)', 'Y', '', 'CK (테이블 수준)', '취소 횟수가 1 이상이면 필수 (CHECK).'),
  ]),
  ('결산 확정', [

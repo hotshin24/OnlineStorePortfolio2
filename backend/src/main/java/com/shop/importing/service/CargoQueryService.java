@@ -41,6 +41,14 @@ public class CargoQueryService {
 
     public List<Map<String, Object>> chargesOfOrder(String orderNo) { return CamelRows.all(mapper.findCharges(null, orderNo)); }
 
+    public Page charges(CargoShipmentMapper.ChargeFilter f, int page, int size) {
+        if (page < 1 || size < 1 || size > 200) throw CargoShipmentService.invalid("쪽 번호는 1부터, 한 쪽은 200개까지입니다.");
+        if (f.typeCd() != null && !LandedCostChargeService.TYPES.contains(f.typeCd())) throw CargoShipmentService.invalid("비용 종류가 아닙니다: " + f.typeCd());
+        if (f.statusCd() != null && !Set.of("RECEIVED", "ALLOCATED", "CANCELED").contains(f.statusCd())) throw CargoShipmentService.invalid("청구 상태가 아닙니다: " + f.statusCd());
+        if (f.brands() != null && f.brands().isEmpty()) return new Page(page, size, 0, List.of());
+        return new Page(page, size, mapper.countCharges(f), CamelRows.all(mapper.searchCharges(f, size, (long) (page - 1) * size)));
+    }
+
     /** 등록 창의 고를 값: 아직 다 싣지 않은 예정 */
     public List<Map<String, Object>> shippable(List<Long> brands, String orderNo) {
         return brands != null && brands.isEmpty() ? List.of() : CamelRows.all(mapper.findShippable(brands, orderNo));

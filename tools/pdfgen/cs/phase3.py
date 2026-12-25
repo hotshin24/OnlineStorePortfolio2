@@ -1,5 +1,5 @@
 # 고객센터 3차에서 먼저 여는 테이블 5개의 확정 설계 (CL-209 A 조건부, CL-201 A, CL-211 A, CL-215 A, 고객-임시 A 조건부, 사용자 승인 2026-12-25 08:26, 1번 창). data.py 끝에서 이 파일을 실행한다.
-# 앞쪽의 정의(2026-12-08)에서 칸을 이름으로 가져와 순서와 바뀐 칸만 여기에 적는다. 답변 템플릿과 법정 문서는 앞쪽 정의 그대로 두고 아직 만들지 않는다.
+# 앞쪽의 정의(2026-12-08)에서 칸을 이름으로 가져와 순서와 바뀐 칸만 여기에 적는다. 그다음 네 테이블(신청인, 법정 요구, 답변 템플릿, 법정 문서)은 phase3b.py가 이어서 만든다 (CL-221 A, CL-222 A, CL-204 A, CL-206 A, 2026-12-25 11:33).
 # 칸 수를 맞추려고 두는 칸은 없다 (CL-201 A 조건). 지금 쓰는 곳이 없는 칸은 그 기능을 여는 V 파일에서 더한다. 뺀 칸과 까닭은 docs/db/3차재설계/고객센터_확정표_2026-12-25.md
 # CHECK·인덱스 문장과 SQL을 한 자리에 적는다. `python3 tools/pdfgen/util/p2_sql.py cs`가 SQL을 ddl/next/sql_cs.py로 옮긴다.
 _BY3 = {t['t']: t for t in T}
@@ -173,3 +173,5 @@ _NEW3 = [Q, M_, A_, N_, F_]
 CONFIRM = [c for c in CONFIRM if c[0] not in ('문의 유형 값',)]
 CONFIRM = [('정책값', '`INQUIRY_POLICY` 6개를 정했다 (CL-211 A, 고객-임시 A). 만족도 기간, 민감 증빙 보관, 개인정보 요구 기한은 그 기능을 열 때 넣는다.', '`INQUIRY_POLICY`') if c[0] == '정책값' else
            ('테이블 이름', '먼저 여는 5개는 확정했다 (CL-209 A, 2026-12-25). 답변 템플릿과 법정 문서는 여는 때 정한다.', '테이블 2개') if c[0] == '테이블 이름' else c for c in CONFIRM]
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3b.py'), encoding='utf-8').read(), 'phase3b.py', 'exec'))
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3c.py'), encoding='utf-8').read(), 'phase3c.py', 'exec'))

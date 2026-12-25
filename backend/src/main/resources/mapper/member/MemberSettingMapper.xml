@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.member.setting.MemberSettingMapper">
+
+    <insert id="insertDefault">
+        INSERT INTO MBR_MEMBER_SETTING (MEMBER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (#{memberId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        ON DUPLICATE KEY UPDATE MEMBER_ID = MEMBER_ID
+    </insert>
+
+    <select id="find" resultType="com.shop.member.setting.MemberSettingMapper$Row">
+        SELECT MEMBER_ID, RESTOCK_NOTIFICATION_YN, LAUNCH_NOTIFICATION_YN, ROW_VER FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = #{memberId}
+    </select>
+
+    <update id="updateNotifications">
+        UPDATE MBR_MEMBER_SETTING
+           SET RESTOCK_NOTIFICATION_YN = #{restockNotificationYn}, LAUNCH_NOTIFICATION_YN = #{launchNotificationYn}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_ID = #{memberId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <delete id="delete">DELETE FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = #{memberId}</delete>
+</mapper>

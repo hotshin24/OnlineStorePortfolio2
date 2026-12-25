@@ -93,6 +93,7 @@ class ExchangeRateTest {
         code(() -> as(3, () -> rates.correct(id, new BigDecimal("1000"), null, "또")), ErrorCode.EXCHANGE_RATE_STATE_CONFLICT);
         code(() -> as(3, () -> rates.correct(fix, new BigDecimal("1000"), null, "   ")), ErrorCode.EXCHANGE_RATE_INPUT_INVALID);
         assertThat(rates.list("USD", null, D, D, false, 1, 50).items()).extracting(m -> m.get("stateCd")).containsExactly("IN_USE", "CORRECTED");
+        assertThat(rates.list("USD", null, D, D, false, 1, 50).items()).extracting(m -> m.get("createdByAdminUserId")).as("넣은 사람").containsOnly(3L);
     }
 
     @Test

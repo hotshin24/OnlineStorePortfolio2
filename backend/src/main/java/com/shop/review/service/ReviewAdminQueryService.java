@@ -149,15 +149,21 @@ public class ReviewAdminQueryService {
         Set<String> counted = new HashSet<>();
         List<Map<String, Object>> oldestFirst = new ArrayList<>(reports);
         Collections.reverse(oldestFirst);
-        oldestFirst.forEach(x -> x.put("notCountedReason", notCounted(x, r.editCnt, counted)));
-        out.put("reports", reports.stream().map(x -> report(x, r.editCnt)).toList());
-        out.put("sellerReply", r.sellerReplyCn == null ? null : map("text", r.sellerReplyCn, "writerName", name(r.sellerRepliedByAdminUserId), "repliedAt", r.sellerRepliedAt, "editedAt", r.sellerReplyUpdatedAt));
+        oldestFirst.forEach(x -> x.put("notCountedReason", notCounted(x, r, counted, now)));
+        out.put("reports", reports.stream().map(x -> report(x, r)).toList());
+        out.put("sellerReply", r.sellerReplyCn == null ? null : map("text", r.sellerReplyCn, "writerName", name(r.sellerRepliedByAdminUserId), "repliedAt", r.sellerRepliedAt, "editedAt", r.sellerReplyUpdatedAt,
+                "hiddenAt", replyHiddenAt(reviewId)));
         out.put("replyHistory", admin.findReplyHistory(reviewId));
         out.put("history", admin.findHistory(reviewId).stream().map(this::history).toList());
         out.put("preservedViews", r.memberId == null ? List.of() : preservedViews(r, media));
         out.put("remainingHoldReasons", holds);
         out.put("actions", actions(r, current, holds, mods, reports, media, adminUserId, permissions, alive));
         return new Detail(r.memberId, out);
+    }
+
+    private LocalDateTime replyHiddenAt(long reviewId) {
+        Long open = mapper.findActiveReplyModeration(reviewId);
+        return open == null ? null : mapper.findModeration(open).hiddenAt;
     }
 
     private Map<String, Object> photo(Review r, Media m, List<Moderation> mods, List<Map<String, Object>> reports, LocalDateTime now) {
@@ -195,19 +201,29 @@ public class ReviewAdminQueryService {
                 "applicantNotifiedAt", m.rightsApplicantNotifiedAt, "writerNotifiedAt", m.writerNotifiedAt);
     }
 
-    /** 자동 숨김에 세지 않은 까닭. 센 것은 null. 매퍼의 countReporters와 같은 규칙이다 */
-    private static String notCounted(Map<String, Object> x, int editCnt, Set<String> counted) {
+    /** 자동 숨김에 세지 않은 까닭. 센 것은 null. 매퍼의 countReporters, countReplyReporters와 같은 규칙이다 */
+    private String notCounted(Map<String, Object> x, Review r, Set<String> counted, LocalDateTime now) {
         if (!pending(x)) return "PROCESSED";
-        if ("SELLER_REPLY".equals(x.get("target"))) return "NOT_CUSTOMER_CONTENT";
-        if ("BODY".equals(x.get("target")) && ((Number) x.get("reportedEditCount")).intValue() != editCnt) return "OLD_VERSION";
+        if (old(x, r)) return "OLD_VERSION";
+        if (reply(x) && time(x.get("joinedAt")).isAfter(now.minusDays(policy.replyReportMinJoinDays()))) return "NEW_MEMBER";
         if (yes(x.get("restricted"))) return "FALSE_REPORTER";
         return counted.add(x.get("target") + "/" + x.get("mediaId") + "/" + x.get("reporterMemberId")) ? null : "DUPLICATE";
     }
 
-    private static Map<String, Object> report(Map<String, Object> x, int editCnt) {
+    /** 신고한 뒤에 글이나 답글이 바뀌었는가. 사진은 바뀌지 않는다 */
+    private static boolean old(Map<String, Object> x, Review r) {
+        if (reply(x)) return r.sellerReplyCn == null || !time(x.get("reportedReplyWrittenAt")).equals(ReviewStateService.replyWrittenAt(r));
+        return "BODY".equals(x.get("target")) && ((Number) x.get("reportedEditCount")).intValue() != r.editCnt;
+    }
+
+    private static LocalDateTime time(Object v) {
+        return v instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (LocalDateTime) v;
+    }
+
+    private static Map<String, Object> report(Map<String, Object> x, Review r) {
         Map<String, Object> out = pick(x, "reportId", "target", "mediaId", "reason", "detail", "reporterMemberNo", "reportedAt", "result", "comment", "processedAt", "processedByAdminName", "moderationId", "notCountedReason");
         out.put("counted", x.get("notCountedReason") == null);
-        out.put("beforeLastEdit", ((Number) x.get("reportedEditCount")).intValue() != editCnt);
+        out.put("beforeLastEdit", reply(x) ? old(x, r) : ((Number) x.get("reportedEditCount")).intValue() != r.editCnt);
         out.put("falseReport", "Y".equals(x.get("falseReport")));
         return out;
     }
@@ -240,8 +256,8 @@ public class ReviewAdminQueryService {
         List<Moderation> objections = mods.stream().filter(m -> "ACTIVE".equals(m.moderationStatusCd) && openObjection(m)).toList();
         boolean allSame = !objections.isEmpty() && objections.stream().allMatch(m -> commands.sameAdmin(m, adminUserId));
         boolean rightsOpen = mods.stream().anyMatch(m -> "ACTIVE".equals(m.moderationStatusCd) && RIGHTS.equals(m.hiddenReasonCd));
-        boolean hasReply = r.sellerReplyCn != null, replyReported = hasReply && reports.stream().anyMatch(x -> pending(x) && reply(x));
-        String replyBlocked = replyReported && replies.wrote(r, adminUserId) ? "REPLY_SAME_ADMIN" : null;
+        boolean hasReply = r.sellerReplyCn != null, replyReported = reports.stream().anyMatch(x -> pending(x) && reply(x));
+        String replyBlocked = (replyReported || replyHiddenAt(r.reviewId) != null) && replies.wrote(r, adminUserId) ? "REPLY_SAME_ADMIN" : null;
         return List.of(
                 action("HIDE", first(write ? null : "NO_PERMISSION", busy, rights)),
                 action("REPUBLISH", first(write ? null : "NO_PERMISSION", busy, hidden ? null : "STATE", rights, holds.isEmpty() ? null : "HOLD_REMAINS")),
@@ -253,7 +269,7 @@ public class ReviewAdminQueryService {
                 action("RIGHTS_JUDGE", first(approve ? null : "NO_PERMISSION", rightsOpen ? null : "STATE", objections.stream().anyMatch(m -> RIGHTS.equals(m.hiddenReasonCd)) ? "OBJECTION_PENDING" : null)),
                 action("REPLY_WRITE", first(write ? null : "NO_PERMISSION", alive && (hasReply || !hidden) ? null : "STATE", replyBlocked)),
                 action("REPLY_REMOVE", first(write ? null : "NO_PERMISSION", alive ? null : "STATE", hasReply ? null : "NO_REPLY", replyBlocked)),
-                action("REPLY_REPORT_DISMISS", first(write ? null : "NO_PERMISSION", alive ? null : "STATE", replyReported ? null : "NO_OPEN_REPORT", replyBlocked)),
+                action("REPLY_REPORT_DISMISS", first(write ? null : "NO_PERMISSION", replyReported || replyHiddenAt(r.reviewId) != null ? null : "NO_OPEN_REPORT", replyBlocked)),
                 action("PRESERVED_VIEW", first(approve ? null : "NO_PERMISSION")));
     }
 

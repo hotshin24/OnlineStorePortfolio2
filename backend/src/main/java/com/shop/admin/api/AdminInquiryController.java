@@ -10,6 +10,7 @@ import com.shop.admin.web.AdminWorkLog;
 import com.shop.admin.web.PiiQuery;
 import com.shop.inquiry.domain.InquiryRows.Attachment;
 import com.shop.inquiry.service.InquiryAdminService;
+import com.shop.inquiry.service.InquiryEvaluationService;
 import com.shop.inquiry.service.InquiryQueryService;
 import com.shop.inquiry.service.InquiryQueryService.*;
 import com.shop.common.web.BusinessException;
@@ -40,14 +41,18 @@ public class AdminInquiryController {
     /** 종료 사유, 자동 종료 보류의 까닭(비우면 풂), 글을 숨기는 까닭 */
     public record ReasonBody(String reason, Integer rowVersion) {}
 
+    public record AbuseBody(Long messageId, String reason, String detail, Integer rowVersion) {}
+
     private final InquiryQueryService queries;
+    private final InquiryEvaluationService evaluations;
     private final InquiryAdminService commands;
     private final PiiAccessLogger access;
     private final AdminWorkLog workLog;
     private final AdminAuthorization auth;
 
-    public AdminInquiryController(InquiryQueryService queries, InquiryAdminService commands, PiiAccessLogger access, AdminWorkLog workLog, AdminAuthorization auth) {
+    public AdminInquiryController(InquiryQueryService queries, InquiryEvaluationService evaluations, InquiryAdminService commands, PiiAccessLogger access, AdminWorkLog workLog, AdminAuthorization auth) {
         this.queries = queries;
+        this.evaluations = evaluations;
         this.commands = commands;
         this.access = access;
         this.workLog = workLog;
@@ -59,13 +64,13 @@ public class AdminInquiryController {
     @PiiQuery(type = "BULK_VIEW")
     public AdminPage list(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @RequestParam(required = false) String status, @RequestParam(required = false) String type,
                           @RequestParam(defaultValue = "false") boolean mine, @RequestParam(defaultValue = "false") boolean unassigned, @RequestParam(defaultValue = "false") boolean overdue,
-                          @RequestParam(defaultValue = "false") boolean openOnly, @RequestParam(required = false) String inquiryNo, @RequestParam(required = false) String memberNo,
+                          @RequestParam(defaultValue = "false") boolean openOnly, @RequestParam(defaultValue = "false") boolean abuseOnly, @RequestParam(required = false) String inquiryNo, @RequestParam(required = false) String memberNo,
                           @RequestParam(required = false) String orderNo, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, @RequestParam(required = false) String sort,
                           @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        AdminPage r = queries.search(blank(status), blank(type), mine ? p.adminUserId() : null, unassigned, overdue, openOnly, blank(inquiryNo), blank(memberNo), blank(orderNo), from, to, blank(sort),
+        AdminPage r = queries.search(blank(status), blank(type), mine ? p.adminUserId() : null, unassigned, overdue, openOnly, abuseOnly, blank(inquiryNo), blank(memberNo), blank(orderNo), from, to, blank(sort),
                 page, size);
-        String condition = "status=" + status + ", type=" + type + ", mine=" + mine + ", unassigned=" + unassigned + ", overdue=" + overdue + ", openOnly=" + openOnly + ", inquiry=" + inquiryNo
+        String condition = "status=" + status + ", type=" + type + ", mine=" + mine + ", unassigned=" + unassigned + ", overdue=" + overdue + ", openOnly=" + openOnly + ", abuseOnly=" + abuseOnly + ", inquiry=" + inquiryNo
                 + ", member=" + memberNo + ", order=" + orderNo + ", from=" + from + ", to=" + to;
         access.success(req, p.adminUserId(), p.adminSessionId(), "BULK_VIEW", MENU, Subject.NONE, condition, r.totalCnt());
         return r;
@@ -85,8 +90,10 @@ public class AdminInquiryController {
         access.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", MENU, Subject.member(d.memberId()), "inquiry=" + id, null);
         String write = auth.permissions(p.adminUserId()).contains(MENU + ":WRITE") ? null : "NO_PERMISSION";
         String open = InquiryQueryService.ended(d) ? "STATE" : null;
+        boolean marked = d.body().get("abuse") != null;
         d.body().put("actions", List.of(ActionView.of("ASSIGN", write, open), ActionView.of("ANSWER", write, open), ActionView.of("ASK_BACK", write, open), ActionView.of("MEMO", write),
-                ActionView.of("CLOSE", write, open), ActionView.of("AUTO_CLOSE_HOLD", write, open), ActionView.of("HIDE_MESSAGE", write), ActionView.of("DELETE_FILE", write)));
+                ActionView.of("CLOSE", write, open), ActionView.of("AUTO_CLOSE_HOLD", write, open), ActionView.of("HIDE_MESSAGE", write), ActionView.of("DELETE_FILE", write),
+                ActionView.of("ABUSE_MARK", write, marked ? "STATE" : null), ActionView.of("ABUSE_UNMARK", write, marked ? null : "STATE")));
         return d.body();
     }
 
@@ -157,6 +164,23 @@ public class AdminInquiryController {
     public Map<String, Object> hide(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @PathVariable long messageId, @RequestBody ReasonBody b, HttpServletRequest req) {
         commands.hideMessage(id, version(b.rowVersion()), messageId, b.reason(), p.adminUserId());
         return done(p, req, id, "문의 글 숨김", Map.of("메시지", messageId));
+    }
+
+    /** 이 문의에만 남는 표시. 회원의 이용을 막지 않는다 (CL-224 A). 작업 로그는 서비스가 함께 커밋한다 */
+    @PostMapping("/{id}/abuse")
+    @AdminPermission(menu = "CLM_INQUIRY", action = "WRITE")
+    @PiiQuery(type = "VIEW")
+    public Map<String, Object> markAbuse(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody AbuseBody b, HttpServletRequest req) {
+        evaluations.mark(id, version(b.rowVersion()), b.messageId(), b.reason(), b.detail(), p.adminUserId());
+        return detail(p, id, req);
+    }
+
+    @PostMapping("/{id}/abuse/remove")
+    @AdminPermission(menu = "CLM_INQUIRY", action = "WRITE")
+    @PiiQuery(type = "VIEW")
+    public Map<String, Object> unmarkAbuse(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody ReasonBody b, HttpServletRequest req) {
+        evaluations.unmark(id, version(b.rowVersion()), b.reason(), p.adminUserId());
+        return detail(p, id, req);
     }
 
     /** 신분증처럼 받지 않는 서류를 지운다. 되돌릴 수 없다 */

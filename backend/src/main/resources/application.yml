@@ -113,6 +113,11 @@ shop:
       "1": ${SHOP_CRYPTO_HMAC_KEY_1}
     hmac-version: "1"
     ci-hmac-key: ${SHOP_CRYPTO_CI_HMAC_KEY}
+  # 승인한 협력사 계좌와 지급이 뒤에 바뀌지 않았는지 확인하는 키 (4차, WC-457 A). 비면 서버는 뜨지만 계좌 승인과 지급 요청, 승인, 송금 시작은 503
+  proof:
+    keys:
+      "1": ${SHOP_CRYPTO_PROOF_KEY_1:}
+    version: "1"
   # 회원 액세스 토큰 (IM-7 A 짧은 JWT, IM-21 A HS256). 관리자는 JWT 대신 DB 세션이라 관리자 키 없음 (IM-115 A)
   jwt:
     issuer: shop
@@ -233,6 +238,8 @@ shop:
       root: ${SHOP_MEDIA_ROOT:./build/media}
       max-image-bytes: 20971520         # 20MB
       max-video-bytes: 209715200        # 200MB
+  inquiry:
+    pdf-renderer-url: ${SHOP_INQUIRY_PDF_RENDERER_URL:}   # PDF를 그림으로 바꾸는 격리 컨테이너 (CL-225 B, infra/pdf-render). 비우면 PDF를 받지 않는다
   member:
     cookie-secure: ${SHOP_MEMBER_COOKIE_SECURE:true}   # 회원 리프레시·본인인증 쿠키 Secure (IM-25 A, 화면 테스트만 false)
     identity-vendor-cd: DEMO_MOBILE_AUTH   # 본인인증 업체 코드 (시드 업체 21, 구현 IM-549 A)

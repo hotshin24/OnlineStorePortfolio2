@@ -61,6 +61,10 @@ public class MemberPolicy {
     public int restockRequestMaxCount() { return p.number(PolicyKey.MEMBER_RESTOCK_REQUEST_MAX_COUNT); }
     public int restockSendMultiplier() { return p.number(PolicyKey.MEMBER_RESTOCK_SEND_MULTIPLIER); }
 
+    /** 회원 태그 (3차 C-401 A, V305): 뗀 기록을 두는 일수, 조건이 돌아보는 구매 기간의 최대 일수 */
+    public int tagReleasedRetentionDays() { return p.number(PolicyKey.MEMBER_TAG_RELEASED_RETENTION); }
+    public int tagRuleMaxDays() { return p.number(PolicyKey.MEMBER_TAG_RULE_MAX_PERIOD); }
+
     /** 회원당 배송지 최대 개수 (C-64, 주소록 1차 C-311 A) */
     public int deliveryAddressMaxCount() { return p.number(PolicyKey.MEMBER_DELIVERY_ADDRESS_MAX_COUNT); }
 

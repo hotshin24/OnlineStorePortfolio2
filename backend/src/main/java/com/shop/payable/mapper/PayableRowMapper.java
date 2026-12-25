@@ -31,6 +31,8 @@ public interface PayableRowMapper {
 
     int updateSupplierPayment(com.shop.payable.domain.SupplierPaymentRow row);
 
+    com.shop.payable.domain.SupplierPaymentRow findSupplierPayment(@org.apache.ibatis.annotations.Param("id") long id);
+
     List<com.shop.payable.domain.SupplierPaymentRow> lockSupplierPayments(@org.apache.ibatis.annotations.Param("ids") Collection<Long> ids);
 
     int insertPurchaseLedger(com.shop.payable.domain.PurchaseLedgerRow row);

@@ -86,7 +86,9 @@ public class OrderCoupons {
     public void ended(long orderId, Long memberId, List<OrderShipmentItem> items, boolean returned, LocalDateTime now) {
         String reason = returned ? "ORDER_RETURNED" : "ORDER_CANCELED";
         if (!locked(orderId, memberId)) return;
-        Set<Long> ids = restorable(mapper.findUsedCoupons(orderId), items);
+        Set<Long> ids = new java.util.HashSet<>(restorable(mapper.findUsedCoupons(orderId), items));
+        // 탈퇴가 확정된 회원의 쿠폰은 살리지 않고 쓴 상태로 둔다. 탈퇴 때 쓰지 않은 쿠폰을 지우는 규칙(PM-46 A)과 같게. 예산은 아래에서 돌려놓는다
+        if (!ids.isEmpty()) mapper.findWithdrawnOwnersCoupons(ids).forEach(ids::remove);
         if (!ids.isEmpty()) coupons.restore(orderId, ids, reason, now);
         // 예산은 취소·반품이 끝난 수량의 할인만큼 돌려놓는다. 쿠폰은 돌려주지 않는 일부 취소에서도 같다 (PM-166)
         boolean allCanceled = items.stream().allMatch(i -> i.canceledQty == i.orderQty);

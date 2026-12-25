@@ -69,6 +69,7 @@ class InquiryFlowTest {
     @Autowired InquiryQueryService queries;
     @Autowired InquiryAdminService admin;
     @Autowired InquiryJobs jobs;
+    @Autowired InquiryEvaluationService evaluations;
     @Autowired InquiryWithdrawalService withdrawals;
     @Autowired QuestionService questions;
     @Autowired FaqService faqs;
@@ -102,6 +103,7 @@ class InquiryFlowTest {
         for (long id : mine) {
             jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'CLM_INQUIRY' AND TARGET_ROW_ID = ?", id);
             jdbc.update("DELETE f FROM CLM_INQUIRY_ATTACHMENT f JOIN CLM_INQUIRY_MESSAGE m ON m.INQUIRY_MESSAGE_ID = f.INQUIRY_MESSAGE_ID WHERE m.INQUIRY_ID = ?", id);
+            jdbc.update("DELETE FROM CLM_INQUIRY_EVALUATION WHERE INQUIRY_ID = ?", id);
             jdbc.update("UPDATE CLM_INQUIRY_MESSAGE SET CORRECTED_INQUIRY_MESSAGE_ID = NULL WHERE INQUIRY_ID = ?", id);
             jdbc.update("DELETE FROM CLM_INQUIRY_MESSAGE WHERE INQUIRY_ID = ?", id);
             jdbc.update("UPDATE CLM_INQUIRY SET PARENT_INQUIRY_ID = NULL WHERE PARENT_INQUIRY_ID = ?", id);
@@ -352,8 +354,8 @@ class InquiryFlowTest {
         admin.close(id(no), ver(no), "AGENT_CLOSED");
         refused(ErrorCode.INQUIRY_STATE_CONFLICT, () -> admin.answer(id(no), ver(no), "끝난 뒤", false, null, ROOT));
         admin.memo(id(no), "끝난 뒤의 메모", ROOT);
-        assertThat(queries.search("CLOSED", null, null, false, false, false, no, null, null, null, null, null, null, null).totalCnt()).isEqualTo(1);
-        assertThat(queries.search(null, "DELIVERY_STATUS", ROOT, false, true, true, null, "M1", "20261209-XXXXXX", NOW.toLocalDate(), NOW.toLocalDate(), "NEW", 1, 10).totalCnt()).isZero();
+        assertThat(queries.search("CLOSED", null, null, false, false, false, false, no, null, null, null, null, null, null, null).totalCnt()).isEqualTo(1);
+        assertThat(queries.search(null, "DELIVERY_STATUS", ROOT, false, true, true, false, null, "M1", "20261209-XXXXXX", NOW.toLocalDate(), NOW.toLocalDate(), "NEW", 1, 10).totalCnt()).isZero();
         assertThat(queries.counts(ROOT)).containsKeys("unassigned", "mine", "overdue", "open");
     }
 
@@ -484,6 +486,114 @@ class InquiryFlowTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = 'INQUIRY_NO' AND RETIRED_KEY_VAL = ?", Integer.class, no)).isEqualTo(1);
     }
 
+    // ---------------------------------------------------------------- 만족도와 악성 표시 (CL-224 A, IM-1419 B)
+
+    private void close(String no) {
+        admin.close(id(no), ver(no), "AGENT_CLOSED");
+    }
+
+    private long customerMessage(String no) {
+        return jdbc.queryForObject("SELECT MIN(INQUIRY_MESSAGE_ID) FROM CLM_INQUIRY_MESSAGE WHERE INQUIRY_ID = ? AND WRITER_TYPE_CD = 'CUSTOMER'", Long.class, id(no));
+    }
+
+    @Test
+    @DisplayName("만족도: 상담원이 답하고 끝난 문의에 한 번, 7일 안에만. 답 없이 닫거나 철회한 문의에는 묻지 않는다. 남의 문의에는 남기지 못한다. 낮은 점수로 악성 표시가 생기지 않는다")
+    @SuppressWarnings("unchecked")
+    void satisfaction() {
+        String no = open(1), silent = open(1), gone = open(1);
+        refused(ErrorCode.INQUIRY_STATE_CONFLICT, () -> evaluations.submit(BASE + 1, no, 5, null));
+        answer(no, false);
+        refused(ErrorCode.INQUIRY_STATE_CONFLICT, () -> evaluations.submit(BASE + 1, no, 5, null));
+        close(no);
+        close(silent);
+        inquiries.withdraw(BASE + 1, gone);
+        for (String x : List.of(silent, gone)) {
+            assertThat(queries.mineOne(BASE + 1, x)).containsEntry("satisfaction", null).containsEntry("canRate", false);
+            refused(ErrorCode.INQUIRY_STATE_CONFLICT, () -> evaluations.submit(BASE + 1, x, 5, null));
+        }
+        assertThat(queries.mineOne(BASE + 1, no)).containsEntry("canRate", true);
+        for (Integer bad : Arrays.asList(null, 0, 6)) refused(ErrorCode.INQUIRY_INPUT_INVALID, () -> evaluations.submit(BASE + 1, no, bad, null));
+        refused(ErrorCode.INQUIRY_NOT_FOUND, () -> evaluations.submit(BASE + 2, no, 1, null));
+        evaluations.submit(BASE + 1, no, 1, " 답이 늦었어요 ");
+        refused(ErrorCode.INQUIRY_STATE_CONFLICT, () -> evaluations.submit(BASE + 1, no, 5, null));
+        assertThat((Map<String, Object>) queries.detail(id(no)).body().get("satisfaction")).containsEntry("score", 1).containsEntry("comment", "답이 늦었어요").containsEntry("until", NOW.plusDays(7));
+        assertThat(queries.detail(id(no)).body()).containsEntry("abuse", null);
+
+        String late = open(2);
+        answer(late, false);
+        close(late);
+        clock.set(NOW.plusDays(7));
+        assertThat(queries.mineOne(BASE + 2, late)).containsEntry("canRate", false);
+        refused(ErrorCode.INQUIRY_STATE_CONFLICT, () -> evaluations.submit(BASE + 2, late, 5, null));
+    }
+
+    @Test
+    @DisplayName("만족도의 달별 합계: 물은 문의만 분모에 넣고, 문의가 없는 달은 0이다. 응답이 적으면 표본이 적다고 알린다")
+    void satisfactionMonthly() {
+        var before = evaluations.monthly(1).getFirst();
+        for (int n = 1; n <= 3; n++) {
+            String no = open(n);
+            answer(no, false);
+            close(no);
+            if (n < 3) evaluations.submit(BASE + n, no, n == 1 ? 5 : 2, null);
+        }
+        close(open(4));
+        var after = evaluations.monthly(6);
+        assertThat(after).hasSize(6);
+        assertThat(after.getLast().month()).isEqualTo("2026-12");
+        assertThat(after.getLast().closedCnt() - before.closedCnt()).isEqualTo(3);
+        assertThat(after.getLast().ratedCnt() - before.ratedCnt()).isEqualTo(2);
+        assertThat(after.getLast().smallSample()).isTrue();
+        if (before.closedCnt() == 0) assertThat(after.getLast()).satisfies(m -> {
+            assertThat(m.responsePercent()).isEqualTo(67);
+            assertThat(m.averageScore()).isEqualByComparingTo("3.5");
+        });
+        assertThat(after.getFirst()).satisfies(m -> assertThat(m.closedCnt()).isZero()).satisfies(m -> assertThat(m.averageScore()).isNull());
+        refused(ErrorCode.INQUIRY_INPUT_INVALID, () -> evaluations.monthly(25));
+    }
+
+    @Test
+    @DisplayName("악성 표시: 고객이 쓴 글 하나에만, 기타면 자세한 글을 꼭. 고객에게 보이지 않고 회원은 계속 문의한다. 거두면 비우고 무엇이었는지는 작업 로그에 남는다")
+    @SuppressWarnings("unchecked")
+    void abuse() {
+        String no = open(1), other = open(2);
+        answer(no, true);
+        long id = id(no), mine = customerMessage(no), theirs = customerMessage(other);
+        long agent = jdbc.queryForObject("SELECT MIN(INQUIRY_MESSAGE_ID) FROM CLM_INQUIRY_MESSAGE WHERE INQUIRY_ID = ? AND WRITER_TYPE_CD = 'AGENT'", Long.class, id);
+        for (Long bad : Arrays.asList(null, theirs, agent)) refused(ErrorCode.INQUIRY_INPUT_INVALID, () -> evaluations.mark(id, ver(no), bad, "INSULT", null, ROOT));
+        refused(ErrorCode.INQUIRY_INPUT_INVALID, () -> evaluations.mark(id, ver(no), mine, "OTHER", " ", ROOT));
+        refused(ErrorCode.INQUIRY_INPUT_INVALID, () -> evaluations.mark(id, ver(no), mine, "LOW_SCORE", null, ROOT));
+        int seen = ver(no);
+        evaluations.mark(id, seen, mine, "INSULT", "김민수 님이 욕설", ROOT);
+        assertThatThrownBy(() -> evaluations.unmark(id, seen, "잘못 봄", ROOT)).isInstanceOf(com.shop.common.persistence.RowVersionConflictException.class);
+        refused(ErrorCode.INQUIRY_STATE_CONFLICT, () -> evaluations.mark(id, ver(no), mine, "THREAT", null, ROOT));
+        assertThat((Map<String, Object>) queries.detail(id).body().get("abuse")).containsEntry("messageId", mine).containsEntry("reason", "INSULT").containsEntry("markedAt", NOW);
+        assertThat(queries.mineOne(BASE + 1, no)).doesNotContainKey("abuse");
+        assertThat(queries.mineOne(BASE + 1, no).toString()).doesNotContain("INSULT").doesNotContain("김민수");
+        assertThat(queries.search(null, null, null, false, false, false, true, no, null, null, null, null, null, null, null).items()).singleElement().satisfies(x -> assertThat(x).containsEntry("abuse", true));
+        assertThat(open(1)).isNotBlank();
+
+        evaluations.unmark(id, ver(no), "잘못 표시함", ROOT);
+        assertThat(queries.detail(id).body()).containsEntry("abuse", null);
+        refused(ErrorCode.INQUIRY_STATE_CONFLICT, () -> evaluations.unmark(id, ver(no), "또", ROOT));
+        List<Map<String, Object>> log = jdbc.queryForList("SELECT * FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'CLM_INQUIRY' AND TARGET_ROW_ID = ?", id);
+        assertThat(log.toString()).contains("문의 악성 표시 거둠").contains("잘못 표시함").contains("INSULT").doesNotContain("김민수");
+
+        // 표시만 있던 행에도 만족도를 이어서 묻고, 탈퇴하면 사람이 쓴 글만 빠진다
+        evaluations.mark(id, ver(no), mine, "OTHER", "김민수 님 글", ROOT);
+        close(no);
+        evaluations.submit(BASE + 1, no, 2, "김민수입니다");
+        inTx(() -> withdrawals.onWithdrawn(BASE + 1, NOW.plusHours(5)));
+        assertThat(jdbc.queryForMap("SELECT * FROM CLM_INQUIRY_EVALUATION WHERE INQUIRY_ID = ?", id)).containsEntry("ABUSE_REASON_CD", "OTHER").satisfies(e -> {
+            assertThat(((Number) e.get("SATISFACTION_SCORE_VAL")).intValue()).isEqualTo(2);
+            assertThat(e.toString()).doesNotContain("김민수");
+            assertThat(e.toString()).doesNotContain("" + (BASE + 1));
+        });
+        clock.set(LocalDateTime.of(2029, 12, 7, 3, 55));
+        ran(jobs.purge());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_INQUIRY_EVALUATION WHERE INQUIRY_ID = ?", Integer.class, id)).isZero();
+    }
+
     // ---------------------------------------------------------------- 상품 Q&A, 자주 묻는 질문
 
     @Test
@@ -508,6 +618,35 @@ class InquiryFlowTest {
         assertThat(questions.search("HIDDEN", null, styleNo, null, null).items()).anySatisfy(x -> assertThat(x).containsEntry("hiddenReason", "WRITER_REQUEST"));
         assertThat(questions.detail(id).body()).containsEntry("question", "고쳤어요");
         refused(ErrorCode.PRODUCT_NOT_FOUND, () -> questions.list(SalesChannel.PC, "NONE000", null, null));
+    }
+
+    @Autowired com.shop.display.service.SearchDictionaryService dictionary;
+
+    @Test
+    @DisplayName("금칙어: 상품 Q&A의 질문과 답변은 저장하지 않고 걸린 말을 알려 준다. 1:1 문의는 받고 상담원에게만 표시하며 고객에게는 보이지 않는다 (IM-1422 A)")
+    void bannedWords() {
+        long max = jdbc.queryForObject("SELECT MAX(SEARCH_DICTIONARY_ID) FROM PRM_SEARCH_DICTIONARY", Long.class);
+        try {
+            com.shop.common.actor.ActorContext.callAs(com.shop.common.actor.Actor.admin(7), () -> {
+                long w = dictionary.create(new com.shop.display.service.SearchDictionaryService.Input("BLOCKED", "멍텅구리", null, null, "PROFANITY", "CONTAINS", List.of(), List.of("QNA", "INQUIRY"), "시험", null, null, null, null, null), 7);
+                com.shop.common.actor.ActorContext.callAs(com.shop.common.actor.Actor.admin(9), () -> {
+                    dictionary.approve(w, jdbc.queryForObject("SELECT ROW_VER FROM PRM_SEARCH_DICTIONARY WHERE SEARCH_DICTIONARY_ID = ?", Integer.class, w), 9);
+                    return null;
+                });
+                return null;
+            });
+            refused(ErrorCode.BANNED_WORD_FOUND, () -> questions.ask(BASE + 1, SalesChannel.PC, styleNo, new QuestionService.Input("SIZE", "멍텅구리 같은 옷", false, null, null)));
+            long id = questions.ask(BASE + 1, SalesChannel.PC, styleNo, new QuestionService.Input("SIZE", "불량이 왔어요. 최악이에요", false, null, null));
+            refused(ErrorCode.BANNED_WORD_FOUND, () -> questions.edit(BASE + 1, id, new QuestionService.Input("SIZE", "멍텅구리", false, null, 0)));
+            refused(ErrorCode.BANNED_WORD_FOUND, () -> questions.answer(id, 0, "멍텅구리", ROOT));
+            String no = inquiries.open(BASE + 1, input("OTHER_INQUIRY", null), List.of(), SalesChannel.PC);
+            inquiries.reply(BASE + 1, no, "멍텅구리 환불해 주세요", List.of());
+            assertThat(list(queries.detail(id(no)).body(), "messages")).last().satisfies(x -> assertThat((List<?>) x.get("roughWords")).hasSize(1));
+            assertThat(list(queries.mineOne(BASE + 1, no), "messages")).allSatisfy(x -> assertThat(x).doesNotContainKey("roughWords"));
+        } finally {
+            jdbc.update("DELETE FROM PRM_SEARCH_DICTIONARY WHERE SEARCH_DICTIONARY_ID > ?", max);
+            jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'PRM_SEARCH_DICTIONARY'");
+        }
     }
 
     @Test

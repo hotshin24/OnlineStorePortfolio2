@@ -7,6 +7,7 @@ import com.shop.notification.domain.Recipient;
 import com.shop.notification.service.NotificationService;
 import com.shop.review.ReviewPolicy;
 import com.shop.review.mapper.ReviewJobMapper;
+import com.shop.review.mapper.ReviewRewardMapper;
 import com.shop.review.mapper.ReviewJobMapper.OpenRights;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -24,7 +25,7 @@ public class ReviewMonitorService {
 
     public static final String TEMP_JOB = "PRM_REVIEW_TEMP_MEASURE_MONITOR", CHECK_JOB = "PRM_REVIEW_DAILY_CHECK";
     public static final List<String> RULES = List.of("PHOTO_YN", "OPEN_REPORT_CNT", "HELPFUL_CNT", "GROUP_STYLE", "SKU_STYLE", "SNAPSHOT_MISSING", "CURRENT_MODERATION",
-            "PHOTO_MODERATION", "DELIVERY_FACT", "OBJECTION_SAME_ADMIN", "RIGHTS_NOT_NOTIFIED", "RIGHTS_OVERDUE", "PURGE_OVERDUE", "WITHDRAWN_ACTOR");
+            "PHOTO_MODERATION", "REPLY_MODERATION", "REWARD_LEDGER", "REWARD_NOT_SETTLED", "REWARD_SHORTAGE", "DELIVERY_FACT", "OBJECTION_SAME_ADMIN", "RIGHTS_NOT_NOTIFIED", "RIGHTS_OVERDUE", "PURGE_OVERDUE", "WITHDRAWN_ACTOR");
     private static final NotificationType ALERT = NotificationType.PRM_REVIEW_TEMP_MEASURE_EXPIRING;
 
     private final BatchRunner runner;
@@ -33,8 +34,10 @@ public class ReviewMonitorService {
     private final NotificationService notifications;
     private final DailyChecks checks;
     private final TransactionTemplate tx;
+    private final ReviewRewardMapper rewards;
 
-    public ReviewMonitorService(BatchRunner runner, ReviewJobMapper jobs, ReviewPolicy policy, NotificationService notifications, DailyChecks checks, PlatformTransactionManager tm) {
+    public ReviewMonitorService(BatchRunner runner, ReviewJobMapper jobs, ReviewPolicy policy, NotificationService notifications, DailyChecks checks, PlatformTransactionManager tm, ReviewRewardMapper rewards) {
+        this.rewards = rewards;
         this.runner = runner;
         this.jobs = jobs;
         this.policy = policy;
@@ -75,8 +78,19 @@ public class ReviewMonitorService {
     @Scheduled(cron = "${shop.batch.schedule.prm-review-daily-check:0 30 6 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(CHECK_JOB)
     public BatchRunRow dailyCheck() {
-        return runner.runCheck(CHECK_JOB, ctx -> checks.run(ctx, CHECK_JOB, "상품평 매일 검증", RULES,
+        return runner.runCheck(CHECK_JOB, ctx -> {
+            verifyRewards(ctx);
+            checks.run(ctx, CHECK_JOB, "상품평 매일 검증", RULES,
                 rule -> jobs.countCheck(rule, ctx.now(), policy.falseReportsSince(ctx.now()), policy.falseReportLimit()),
-                (rule, n) -> jobs.check(rule, ctx.now(), policy.falseReportsSince(ctx.now()), policy.falseReportLimit(), n), null));
+                (rule, n) -> jobs.check(rule, ctx.now(), policy.falseReportsSince(ctx.now()), policy.falseReportLimit(), n), null);
+        });
+    }
+
+    /** 적립 행을 원장과 견줘 결과만 적는다. 다른 것은 REWARD_LEDGER 규칙이 알린다 (PM-408 A) */
+    private void verifyRewards(BatchContext ctx) {
+        for (Long after = 0L, last; (last = rewards.lastIdOfPage(after, 500)) != null; after = last) {
+            long from = after, to = last;
+            tx.executeWithoutResult(s -> rewards.verify(from, to, ctx.now()));
+        }
     }
 }

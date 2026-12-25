@@ -12,15 +12,24 @@ public final class DisplayRows {
 
     private DisplayRows() {}
 
-    /** 상태가 바뀌는 길을 함께 쓰는 두 테이블 (확정표 3장). 이름은 SQL에 그대로 들어가므로 여기 적은 것만 쓴다 */
+    /** 상태가 바뀌는 길을 함께 쓰는 네 테이블 (확정표 3장). 이름은 SQL에 그대로 들어가므로 여기 적은 것만 쓴다 */
     public enum Kind {
-        EXHIBITION("PRM_EXHIBITION", "EXHIBITION_ID", "DISPLAY_START_AT", "DISPLAY_END_AT", "E:", ErrorCode.EXHIBITION_NOT_FOUND, "기획전이 없습니다."),
-        NOTICE("PRM_NOTICE", "NOTICE_ID", "POST_START_AT", "POST_END_AT", "N:", ErrorCode.NOTICE_NOT_FOUND, "공지가 없습니다.");
+        EXHIBITION("PRM_EXHIBITION", "EXHIBITION_ID", "EXHIBITION_NO", "EXHIBITION_TYPE_CD", "DISPLAY_START_AT", "DISPLAY_END_AT", "E:", "기획전", ErrorCode.EXHIBITION_NOT_FOUND, "기획전이 없습니다."),
+        NOTICE("PRM_NOTICE", "NOTICE_ID", null, "NOTICE_TYPE_CD", "POST_START_AT", "POST_END_AT", "N:", "공지", ErrorCode.NOTICE_NOT_FOUND, "공지가 없습니다."),
+        CONTENT("PRM_DISPLAY_CONTENT", "DISPLAY_CONTENT_ID", "CONTENT_NO", "CONTENT_TYPE_CD", "DISPLAY_START_AT", "DISPLAY_END_AT", "C:", "콘텐츠", ErrorCode.STORY_NOT_FOUND, "콘텐츠가 없습니다."),
+        /** 메인 화면의 판. 승인한 행을 고치지 않으므로 게시 버전이 없다 */
+        PAGE("PRM_DISPLAY_PAGE", "DISPLAY_PAGE_ID", null, "PAGE_TYPE_CD", "DISPLAY_START_AT", "DISPLAY_END_AT", "P:", "메인", ErrorCode.HOME_PAGE_NOT_FOUND, "메인 화면의 판이 없습니다.");
 
-        public final String table, idColumn, startColumn, endColumn, keyPrefix, notFoundMessage;
+        /** 게시 버전을 만드는 것 */
+        public static final List<Kind> VERSIONED = List.of(EXHIBITION, NOTICE, CONTENT);
+
+        public final String table, idColumn, noColumn, typeColumn, startColumn, endColumn, keyPrefix, label, notFoundMessage;
         public final ErrorCode notFound;
 
-        Kind(String table, String idColumn, String startColumn, String endColumn, String keyPrefix, ErrorCode notFound, String notFoundMessage) {
+        Kind(String table, String idColumn, String noColumn, String typeColumn, String startColumn, String endColumn, String keyPrefix, String label, ErrorCode notFound, String notFoundMessage) {
+            this.noColumn = noColumn;
+            this.typeColumn = typeColumn;
+            this.label = label;
             this.table = table;
             this.idColumn = idColumn;
             this.startColumn = startColumn;
@@ -33,11 +42,14 @@ public final class DisplayRows {
         /** MyBatis가 읽는 이름 */
         public String getTable() { return table; }
         public String getIdColumn() { return idColumn; }
+        public String getNoColumn() { return noColumn; }
+        public String getTypeColumn() { return typeColumn; }
+        public String getKeyPrefix() { return keyPrefix; }
         public String getStartColumn() { return startColumn; }
         public String getEndColumn() { return endColumn; }
     }
 
-    /** 상태와 승인 칸. 기획전과 공지가 같다 */
+    /** 상태와 승인 칸. 셋이 같다 */
     public static class Flow extends Audited {
         public Long id;
         public String status;
@@ -51,7 +63,7 @@ public final class DisplayRows {
         public Long approvedBy;
         public LocalDateTime approvedAt;
         public int rowVer;
-        /** 공지 유형. 기획전이면 기획전 유형 */
+        /** 공지, 기획전, 콘텐츠의 유형 */
         public String typeCd;
         /** 읽었을 때의 상태. UPDATE의 조건 */
         public String expectStatus;
@@ -78,6 +90,7 @@ public final class DisplayRows {
         public Integer detailPagePrioritySn;
         public Long writtenByAdminUserId;
         public int rowVer;
+        public List<com.shop.display.audience.AudienceMapper.TargetRow> targets = List.of();
         public List<Section> sections = new ArrayList<>();
     }
 
@@ -127,11 +140,49 @@ public final class DisplayRows {
         public int rowVer;
     }
 
+    /** 코디, 룩북, 매거진 (PM-404 B) */
+    public static class Content extends Audited {
+        public Long displayContentId;
+        public String contentNo;
+        public String contentTypeCd;
+        public Long campaignId;
+        public String contentTitleNm;
+        public String summaryDesc;
+        public String thumbnailImageUrl;
+        public String thumbnailAlternativeTextCn;
+        public String bodyBlockJson;
+        public LocalDateTime usageAllowedUntilAt;
+        public String usageConditionMemoCn;
+        public String sponsoredYn;
+        public String sponsorshipDisclosureDesc;
+        public LocalDateTime displayStartAt;
+        public LocalDateTime displayEndAt;
+        public String displayChannelJson;
+        public Long writtenByAdminUserId;
+        public int rowVer;
+    }
+
+    /** 본문 블록에 나온 상품. 사진 위 자리는 사진 크기에 대한 % */
+    public static class ContentProduct extends Audited {
+        public String bodyBlockKeyVal;
+        public long styleId;
+        public long styleColorId;
+        public Long wornSkuId;
+        public BigDecimal tagPositionXRt;
+        public BigDecimal tagPositionYRt;
+        public int sortSn;
+        public String styleNo;
+        public String styleNm;
+        public String colorNm;
+        public String wornSizeCd;
+    }
+
     /** 게시 버전 */
     public static class Version extends Audited {
         public Long displayPublishHistId;
         public Long exhibitionId;
         public Long noticeId;
+        public Long displayContentId;
         public int publishVer;
         public LocalDateTime publishStartAt;
         public LocalDateTime publishEndAt;

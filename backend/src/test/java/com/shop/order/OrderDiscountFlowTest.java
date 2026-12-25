@@ -443,30 +443,109 @@ class OrderDiscountFlowTest {
 
     @Autowired com.shop.delivery.service.WaybillShortageService shortages;
 
-    @Test
-    @DisplayName("보낸 두 벌을 모두 못 받아 한 벌씩 환불: 첫 벌에는 할인 예산만 절반 돌아오고, 둘째 벌에 쿠폰과 나머지 예산이 돌아온다. 환불 합계는 낸 금액과 같다")
-    void missingRefundReturnsCoupon() {
+    /** 쿠폰을 쓴 두 벌을 보냈는데 둘 다 오지 않은 주문. 예산이 있는 5,000원 쿠폰 */
+    private record Lost(long policyId, long couponId, long orderId, long paid, long waybillId, long requestItemId) {}
+
+    private Lost lostBoth(long member, boolean confirmed) {
         long p = policy(102, 5_000, null, 0, "Y");
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 15000 WHERE DISCOUNT_POLICY_ID = ?", p);
-        long cc = coupon(MEMBER, p);
+        long cc = coupon(member, p);
         List<OrderCreateRequest.Line> lines = List.of(line(4, 2, null));
-        long amount = quote(MEMBER, lines, cc, null).paymentAmt(), id = order(MEMBER, lines, cc, null, amount);
-        pay(MEMBER, id);
+        long amount = quote(member, lines, cc, null).paymentAmt(), id = order(member, lines, cc, null, amount);
+        pay(member, id);
         deliver(id, 2, 0);
+        if (confirmed) confirmPurchase(member, id);
         Map<String, Object> box = jdbc.queryForMap("SELECT i.SHIPMENT_WAYBILL_ID, i.SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_WAYBILL_ITEM i JOIN DLV_SHIPMENT_REQUEST_ITEM q ON q.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID"
                 + " JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = q.SHIPMENT_REQUEST_ID WHERE r.ORDER_ID = ?", id);
         long w = l(box.get("SHIPMENT_WAYBILL_ID")), it = l(box.get("SHIPMENT_REQUEST_ITEM_ID"));
         asWorker(() -> shortages.confirm(w, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(it, 2, "COURIER_PARTIAL_LOSS", 0, null)), "고객 전화: 상자가 비어 있음"));
         assertThat(state(cc)).isEqualTo("USED");
-        var asked = new com.shop.delivery.service.WaybillShortageService.CustomerRequest("PHONE", LocalDateTime.of(2026, 12, 7, 11, 0), "다시 받지 않고 환불");
-        for (int n = 1; n <= 2; n++) {
-            var q = asWorker(() -> shortages.quoteMissingRefund(w, it, 1));
-            asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(it, 1, q.rowVer(), q.refundAmt(), "문의 전화 12-07", asked), r -> {}));
-            assertThat(state(cc)).as(n + "벌째").isEqualTo(n == 1 ? "USED" : "AVAILABLE");
-            assertThat(money(p)).as(n + "벌째 예산").containsExactly(0L, n == 1 ? 2_500L : 0L);
-        }
-        assertThat(refunded(id)).isEqualTo(amount);
+        assertThat(money(p)).containsExactly(0L, 5_000L);
+        return new Lost(p, cc, id, amount, w, it);
+    }
+
+    private com.shop.delivery.service.WaybillShortageService.MissingRefundInput missing(Lost x, int qty) {
+        var q = asWorker(() -> shortages.quoteMissingRefund(x.waybillId(), x.requestItemId(), qty));
+        return new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(x.requestItemId(), qty, q.rowVer(), q.refundAmt(), "문의 전화 12-07",
+                new com.shop.delivery.service.WaybillShortageService.CustomerRequest("PHONE", LocalDateTime.of(2026, 12, 7, 11, 0), "다시 받지 않고 환불"));
+    }
+
+    private void refundMissing(Lost x, com.shop.delivery.service.WaybillShortageService.MissingRefundInput in) {
+        asWorker(() -> shortages.refundMissing(x.waybillId(), in, r -> {}));
+    }
+
+    /** 쿠폰의 이력에 남은 사건의 수 */
+    private int events(long couponId, String event) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID = ? AND COUPON_EVENT_TYPE_CD = ?", Integer.class, couponId, event);
+    }
+
+    /** 끝난 주문: 환불 합계 = 낸 금액, 예산은 모두 돌아옴 */
+    private void allBack(Lost x, String couponState, int restored) {
+        assertThat(refunded(x.orderId())).isEqualTo(x.paid());
+        assertThat(money(x.policyId())).as("예산").containsExactly(0L, 0L);
+        assertThat(state(x.couponId())).isEqualTo(couponState);
+        assertThat(events(x.couponId(), "RESTORED")).as("복원 이력").isEqualTo(restored);
         assertThat(checks.countCheck("COUPON_STATE")).isZero();
+    }
+
+    @Test
+    @DisplayName("보낸 두 벌을 모두 못 받아 한 벌씩 환불: 첫 벌에는 할인 예산만 절반 돌아오고, 둘째 벌에 쿠폰과 나머지 예산이 돌아온다. 환불 합계는 낸 금액과 같다")
+    void missingRefundInTwo() {
+        Lost x = lostBoth(MEMBER, false);
+        refundMissing(x, missing(x, 1));
+        assertThat(state(x.couponId())).as("한 벌은 아직 올 수 있다").isEqualTo("USED");
+        assertThat(events(x.couponId(), "RESTORED")).isZero();
+        assertThat(money(x.policyId())).containsExactly(0L, 2_500L);
+        refundMissing(x, missing(x, 1));
+        allBack(x, "AVAILABLE", 1);
+    }
+
+    @Test
+    @DisplayName("모두 못 받은 두 벌을 한 번에 환불: 같은 요청을 다시 보내거나 두 사람이 함께 눌러도 환불, 쿠폰, 예산이 한 번만 돌아온다")
+    void missingRefundOnce() throws Exception {
+        Lost x = lostBoth(MEMBER, false);
+        var in = missing(x, 2);
+        List<String> got = together(3, n -> { refundMissing(x, in); return n; });
+        assertThat(got).filteredOn(r -> Character.isDigit(r.charAt(0))).as("%s", got).hasSize(1);
+        allBack(x, "AVAILABLE", 1);
+        assertThatThrownBy(() -> refundMissing(x, in)).isInstanceOf(BusinessException.class);
+        allBack(x, "AVAILABLE", 1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Integer.class, x.orderId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("미수령 환불과 쓸 수 없는 쿠폰: 기한이 지났으면 쓴 상태 그대로, 정책이 끝났어도 쿠폰 기한이 남았으면 돌려주고, 회수한 정책이면 회수된다. 예산은 언제나 돌아온다 (PM-13 A)")
+    void missingRefundDeadCoupon() {
+        Lost expired = lostBoth(MEMBER, false);
+        jdbc.update("UPDATE PRM_MEMBER_COUPON SET EXPIRES_AT = ? WHERE MEMBER_COUPON_ID = ?", LocalDateTime.now(clock), expired.couponId());   // 이 순간 끝남
+        refundMissing(expired, missing(expired, 2));
+        allBack(expired, "USED", 0);
+
+        Lost ended = lostBoth(MEMBER, false);
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY SET USE_YN = 'N', STOP_REASON_CD = 'PLANNED_END', STOPPED_AT = ? WHERE DISCOUNT_POLICY_ID = ?", NOW, ended.policyId());
+        refundMissing(ended, missing(ended, 2));
+        allBack(ended, "AVAILABLE", 1);
+
+        Lost revoked = lostBoth(MEMBER, false);
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY SET USE_YN = 'N', STOP_REASON_CD = 'INPUT_ERROR', STOPPED_AT = ?, ISSUED_COUPON_REVOKED_YN = 'Y' WHERE DISCOUNT_POLICY_ID = ?", NOW, revoked.policyId());
+        refundMissing(revoked, missing(revoked, 2));
+        allBack(revoked, "REVOKED", 1);
+        assertThat(events(revoked.couponId(), "REVOKED")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("미수령 환불과 탈퇴: 구매 확정 뒤 탈퇴한 회원의 주문을 환불해도 쿠폰은 살아나지 않고, 돈과 예산은 돌아온다. 탈퇴 유예는 철회할 수 있으므로 돌려준다")
+    void missingRefundWithdrawn() {
+        for (boolean gone : new boolean[]{true, false}) {
+            long m = copyMember("김탈퇴");
+            Lost x = lostBoth(m, true);
+            jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', MEMBER_STATUS_CHANGED_AT = ?, WITHDRAWAL_TYPE_CD = 'SELF', WITHDRAWAL_REQUESTED_AT = ?, WITHDRAWAL_SCHEDULED_AT = ? WHERE MEMBER_ID = ?",
+                    NOW, NOW.minusDays(8), NOW.minusDays(1), m);
+            if (gone) jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWN', WITHDRAWN_AT = ?, CI_HASH = NULL, MEMBER_NM = NULL, BIRTH_DT = NULL, LAST_ACTIVITY_AT = NULL, REJOIN_BENEFIT_RESTRICTION_END_DT = ?,"
+                    + " ANALYTICS_DATA_DELETION_STATUS_CD = 'NOT_TRANSFERRED', ANALYTICS_IDENTIFIER_VAL = NULL WHERE MEMBER_ID = ?", NOW, NOW.toLocalDate().plusDays(30), m);
+            refundMissing(x, missing(x, 2));
+            allBack(x, gone ? "USED" : "AVAILABLE", gone ? 0 : 1);
+        }
     }
 
     @Test

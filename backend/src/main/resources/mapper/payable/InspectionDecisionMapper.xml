@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 검수 대금 판단 기록 (WC-440 A) -->
+<mapper namespace="com.shop.payable.mapper.InspectionDecisionMapper">
+
+    <select id="findDelivery" resultType="map">
+        SELECT d.DELIVERY_RECEIPT_ID, d.RECEIPT_ID, d.INBOUND_PLAN_ID, ol.PURCHASE_ORDER_ID, r.RECEIPT_NO, d.INSPECTION_DECISION_JSON,
+               (SELECT COALESCE(SUM(l.RECEIVED_QTY), 0) FROM SCM_RECEIPT_LINE l JOIN SCM_RECEIPT q ON q.RECEIPT_ID = l.RECEIPT_ID
+                 WHERE COALESCE(q.ORIGINAL_RECEIPT_ID, q.RECEIPT_ID) = d.RECEIPT_ID AND q.WORK_STATUS_CD = 'COMPLETED' AND l.INBOUND_PLAN_ID = d.INBOUND_PLAN_ID AND l.RECEIPT_LINE_HANDLING_CD = 'RECEIVE') AS RECEIVED_QTY,
+               (SELECT COALESCE(SUM(il.NORMAL_QTY + il.DEFECTIVE_QTY), 0) <include refid="inspected"/>) AS INSPECTED_QTY,
+               (SELECT COALESCE(SUM(il.DEFECTIVE_QTY), 0) <include refid="inspected"/>) AS DEFECTIVE_QTY,
+               (SELECT COALESCE(SUM(IF(v.VENDOR_RETURN_TYPE_CD = 'DEDUCT_ONLY', d.RECEIVED_QTY, v.RETURN_QTY)), 0) FROM SCM_VENDOR_RETURN v
+                 WHERE v.DELIVERY_RECEIPT_ID = d.DELIVERY_RECEIPT_ID AND v.VENDOR_RETURN_STATUS_CD &lt;&gt; 'CANCELED') AS RETURNED_QTY
+          FROM SCM_DELIVERY_RECEIPT d JOIN SCM_PURCHASE_ORDER_LINE ol ON ol.PURCHASE_ORDER_LINE_ID = d.PURCHASE_ORDER_LINE_ID JOIN SCM_RECEIPT r ON r.RECEIPT_ID = d.RECEIPT_ID
+         WHERE d.DELIVERY_RECEIPT_ID = #{id}
+    </select>
+    <sql id="inspected">FROM SCM_RECEIPT_INSPECTION i JOIN SCM_RECEIPT_INSPECTION_LINE il ON il.RECEIPT_INSPECTION_ID = i.RECEIPT_INSPECTION_ID JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = il.RECEIPT_LINE_ID
+                 WHERE i.RECEIPT_ID = d.RECEIPT_ID AND i.WORK_STATUS_CD = 'COMPLETED' AND l.INBOUND_PLAN_ID = d.INBOUND_PLAN_ID</sql>
+
+    <select id="lockDelivery" resultType="long">SELECT DELIVERY_RECEIPT_ID FROM SCM_DELIVERY_RECEIPT WHERE DELIVERY_RECEIPT_ID = #{id} FOR UPDATE</select>
+    <select id="sharePlan" resultType="long">SELECT INBOUND_PLAN_ID FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = #{id} FOR SHARE</select>
+
+    <select id="findLedgerIds" resultType="long">
+        SELECT g.PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER g WHERE g.INBOUND_PLAN_ID = #{planId} AND g.RECEIPT_LINE_ID IS NOT NULL
+         UNION SELECT g.PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER g WHERE g.CARGO_SHIPMENT_ITEM_ID IN (SELECT c.CARGO_SHIPMENT_ITEM_ID FROM SCM_RECEIPT_COST c JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = c.RECEIPT_LINE_ID
+                WHERE l.RECEIPT_ID = #{receiptId} AND l.INBOUND_PLAN_ID = #{planId} AND c.CARGO_SHIPMENT_ITEM_ID IS NOT NULL)
+    </select>
+
+    <update id="append">
+        UPDATE SCM_DELIVERY_RECEIPT SET INSPECTION_DECISION_JSON = JSON_ARRAY_APPEND(COALESCE(INSPECTION_DECISION_JSON, JSON_ARRAY()), '$', CAST(#{entryJson} AS JSON)),
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DELIVERY_RECEIPT_ID = #{deliveryReceiptId}
+    </update>
+
+    <select id="findAdminNames" resultType="map">SELECT ADMIN_USER_ID, ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach></select>
+</mapper>

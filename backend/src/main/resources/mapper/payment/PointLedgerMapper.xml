@@ -46,6 +46,17 @@
     <select id="findMembersToExpire" resultType="long">
         SELECT DISTINCT MEMBER_ID FROM PAY_POINT_LEDGER WHERE MEMBER_ID &gt; #{afterMemberId} AND <include refid="liveExpires"/> &lt; #{today} ORDER BY MEMBER_ID LIMIT #{limit}
     </select>
+    <!-- 회원 단위로 끊어 읽는다. 한 회원의 날짜가 여러 개여도 갈라지지 않게 회원 번호로 먼저 자른다 -->
+    <select id="findExpiring" resultType="com.shop.payment.point.PointLedgerMapper$Expiring">
+        SELECT DISTINCT l.MEMBER_ID, l.EXPIRES_DT FROM PAY_POINT_LEDGER l
+          JOIN (SELECT DISTINCT p.MEMBER_ID FROM PAY_POINT_LEDGER p JOIN MBR_MEMBER m ON m.MEMBER_ID = p.MEMBER_ID AND m.MEMBER_STATUS_CD = 'ACTIVE'
+                 WHERE p.MEMBER_ID &gt; #{afterMemberId} AND p.POINT_LEDGER_STATUS_CD = 'CONFIRMED' AND p.REMAINING_AMT &gt; 0 AND p.EXPIRES_DT BETWEEN #{from} AND #{until} ORDER BY p.MEMBER_ID LIMIT #{limit}) t ON t.MEMBER_ID = l.MEMBER_ID
+         WHERE l.POINT_LEDGER_STATUS_CD = 'CONFIRMED' AND l.REMAINING_AMT &gt; 0 AND l.EXPIRES_DT BETWEEN #{from} AND #{until} ORDER BY l.MEMBER_ID, l.EXPIRES_DT
+    </select>
+    <select id="sumExpiringOn" resultType="long">
+        SELECT COALESCE(SUM(l.REMAINING_AMT), 0) FROM PAY_POINT_LEDGER l JOIN MBR_MEMBER m ON m.MEMBER_ID = l.MEMBER_ID AND m.MEMBER_STATUS_CD = 'ACTIVE'
+         WHERE l.MEMBER_ID = #{memberId} AND l.POINT_LEDGER_STATUS_CD = 'CONFIRMED' AND l.EXPIRES_DT = #{expiresDt}
+    </select>
     <select id="sumSpendable" resultType="long">SELECT COALESCE(SUM(REMAINING_AMT), 0) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId} AND <include refid="liveExpires"/> &gt;= #{today}</select>
 
     <select id="sumClawedBack" resultType="long">
@@ -53,6 +64,9 @@
     </select>
     <select id="sumReissued" resultType="long">
         SELECT COALESCE(SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE RESTORED_FROM_POINT_LEDGER_ID = #{accrualId} AND ORDER_ID = #{orderId} AND POINT_TRANSACTION_TYPE_CD = 'RESTORE_REISSUE'
+    </select>
+    <select id="givenBeforeDamageReason" resultType="boolean">
+        SELECT COALESCE(l.CREATED_AT &lt; (SELECT MIN(h.installed_on) FROM flyway_schema_history h WHERE h.version = '215' AND h.success = 1), TRUE) FROM PAY_POINT_LEDGER l WHERE l.POINT_LEDGER_ID = #{id}
     </select>
     <select id="findReissuedOfRefund" resultType="com.shop.payment.point.PointLedgerRow">SELECT <include refid="cols"/> FROM PAY_POINT_LEDGER WHERE REFUND_REQUEST_ID = #{refundRequestId} AND POINT_TRANSACTION_TYPE_CD = 'RESTORE_REISSUE' ORDER BY POINT_LEDGER_ID</select>
     <!-- 준 금액의 합으로 센다. 취소하거나 거둔 금액을 빼면 줬다 뺐다 하며 기준을 피할 수 있다 -->
@@ -65,9 +79,9 @@
           FROM PAY_POINT_LEDGER l LEFT JOIN ORD_ORDER o ON o.ORDER_ID = l.ORDER_ID
          WHERE l.MEMBER_ID = #{memberId}<if test="before != null"> AND l.POINT_LEDGER_ID &lt; #{before}</if>
         <choose>
-            <when test="group == 'USED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('USE', 'USE_CANCEL')</when>
-            <when test="group == 'EXPIRED'">AND l.POINT_TRANSACTION_TYPE_CD = 'EXPIRATION'</when>
-            <when test="group == 'EARNED'">AND l.POINT_TRANSACTION_TYPE_CD NOT IN ('USE', 'USE_CANCEL', 'EXPIRATION')</when>
+            <when test="group == 'USED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('USE', 'USE_CANCEL', 'RETURN_SHIPPING_FEE_DEDUCTION')</when>
+            <when test="group == 'EXPIRED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('EXPIRATION', 'WITHDRAWAL_FORFEITURE')</when>
+            <when test="group == 'EARNED'">AND l.POINT_TRANSACTION_TYPE_CD NOT IN ('USE', 'USE_CANCEL', 'RETURN_SHIPPING_FEE_DEDUCTION', 'EXPIRATION', 'WITHDRAWAL_FORFEITURE')</when>
         </choose>
          ORDER BY l.POINT_LEDGER_ID DESC LIMIT #{limit}
     </select>

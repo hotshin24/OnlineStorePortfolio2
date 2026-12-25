@@ -8,6 +8,7 @@ import com.shop.common.photo.PhotoSanitizer;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
+import com.shop.display.audience.AudienceService;
 import com.shop.display.domain.DisplayRows.*;
 import com.shop.display.mapper.DisplayMapper;
 import com.shop.product.domain.ProductCard;
@@ -48,14 +49,16 @@ public class ExhibitionService {
     private final ProductQueryService products;
     private final PhotoSanitizer sanitizer;
     private final MediaStorage storage;
+    private final AudienceService audience;
 
-    public ExhibitionService(DisplayMapper mapper, DisplayFlowService flow, NamedLock locks, ProductQueryService products, PhotoSanitizer sanitizer, MediaStorage storage) {
+    public ExhibitionService(DisplayMapper mapper, DisplayFlowService flow, NamedLock locks, ProductQueryService products, PhotoSanitizer sanitizer, MediaStorage storage, AudienceService audience) {
         this.mapper = mapper;
         this.flow = flow;
         this.locks = locks;
         this.products = products;
         this.sanitizer = sanitizer;
         this.storage = storage;
+        this.audience = audience;
     }
 
     // ---------------------------------------------------------------- 저장
@@ -67,7 +70,7 @@ public class ExhibitionService {
         Exhibition e = row(in);
         String prefix = "EXH" + now.format(DateTimeFormatter.ofPattern("yyMM")) + "-";
         locks.lock(List.of("EXHIBITION_NO:" + prefix));
-        Integer max = mapper.maxNo(prefix);
+        Integer max = mapper.maxNo(KIND, prefix);
         if (max != null && max >= 9999) throw DisplayFlowService.state("이달의 기획전 번호를 모두 썼습니다.");
         e.exhibitionNo = prefix + String.format("%04d", max == null ? 1 : max + 1);
         e.exhibitionTypeCd = in.type();
@@ -91,6 +94,16 @@ public class ExhibitionService {
         sections(e, mapper.findSections(id), now);
         f.startAt = e.displayStartAt;
         f.endAt = e.displayEndAt;
+        flow.saved(KIND, f, adminUserId, now);
+    }
+
+    /** 누구에게 보일지만 고친다. 내용과 같이 승인받아야 고객에게 쓰인다: 공개 중이면 검수 대기로 가고, 그동안은 앞서 승인한 대상이 쓰인다 */
+    @Transactional
+    public void targets(long id, List<AudienceService.TargetInput> targets, Integer rowVersion, long adminUserId) {
+        LocalDateTime now = flow.now();
+        Flow f = flow.lock(KIND, id, rowVersion);
+        DisplayFlowService.requireEditable(f);
+        audience.replace(id, targets, adminUserId, now);
         flow.saved(KIND, f, adminUserId, now);
     }
 
@@ -205,7 +218,7 @@ public class ExhibitionService {
         if (pc != null && (!IMAGE.matcher(pc).matches() || !IMAGE.matcher(mobile).matches())) throw DisplayFlowService.invalid("올린 이미지를 골라 주세요.");
     }
 
-    private static String channels(List<String> channels) {
+    static String channels(List<String> channels) {
         if (channels == null) return null;
         Set<String> all = Arrays.stream(SalesChannel.values()).map(Enum::name).collect(Collectors.toSet());
         if (channels.isEmpty() || new HashSet<>(channels).size() != channels.size() || !all.containsAll(channels)) throw DisplayFlowService.invalid("보일 채널을 골라 주세요.");
@@ -214,9 +227,14 @@ public class ExhibitionService {
 
     /** 받은 그림을 저장하지 않고 다시 만든 JPEG만 둔다 */
     public String image(byte[] bytes) {
+        return image(bytes, "exhibitions", p -> "");
+    }
+
+    String image(byte[] bytes, String folder, Function<PhotoSanitizer.Photo, String> suffix) {
         try {
             String name = UUID.randomUUID().toString().replace("-", "");
-            return storage.put("exhibitions/" + name.substring(0, 2) + "/" + name + ".jpg", sanitizer.sanitize(bytes).jpeg()).path();
+            PhotoSanitizer.Photo p = sanitizer.sanitize(bytes);
+            return storage.put(folder + "/" + name.substring(0, 2) + "/" + name + suffix.apply(p) + ".jpg", p.jpeg()).path();
         } catch (PhotoException e) {
             throw new BusinessException(ErrorCode.DISPLAY_IMAGE_INVALID, "JPG나 PNG 이미지를 10MB까지 올릴 수 있습니다.", Map.of("reason", e.reason.name()));
         }
@@ -235,6 +253,7 @@ public class ExhibitionService {
     public void approve(long id, Integer rowVersion, String reason, String detail, long adminUserId) {
         Flow f = flow.lock(KIND, id, rowVersion);
         flow.requireApprovable(KIND, f, adminUserId);
+        audience.requireNoTagDiscount(id, flow.now());
         Exhibition e = load(id);
         Discount d = discount(channels(e), styleNos(e));
         if (e.benefitMaxDiscountRt != null && e.benefitMaxDiscountRt.compareTo(BigDecimal.valueOf(d.maxRt)) > 0)
@@ -277,6 +296,7 @@ public class ExhibitionService {
         e.sections = mapper.findSections(id);
         Map<Long, List<Item>> items = mapper.findItems(id).stream().collect(Collectors.groupingBy(i -> i.exhibitionSectionId));
         for (Section s : e.sections) s.items = items.getOrDefault(s.exhibitionSectionId, List.of());
+        e.targets = audience.targets(id);
         return e;
     }
 
@@ -349,6 +369,7 @@ public class ExhibitionService {
         out.put("endAt", e.displayEndAt == null ? null : e.displayEndAt.toString());
         out.put("channels", tree(e.displayChannelJson));
         out.put("detailPriority", e.detailPagePrioritySn);
+        if (!e.targets.isEmpty()) out.put("targets", AudienceService.content(e.targets));
         List<Map<String, Object>> sections = new ArrayList<>();
         for (Section s : e.sections) {
             if (!"Y".equals(s.useYn)) continue;
@@ -392,7 +413,7 @@ public class ExhibitionService {
         return m;
     }
 
-    private static Object tree(String json) {
+    static Object tree(String json) {
         return json == null ? null : DisplayFlowService.JSON.readValue(json, Object.class);
     }
 
@@ -426,6 +447,7 @@ public class ExhibitionService {
         out.put("channels", tree(e.displayChannelJson));
         out.put("detailPage", "Y".equals(e.detailPageDisplayYn));
         out.put("detailPriority", e.detailPagePrioritySn);
+        out.put("targets", e.targets);
         out.putAll(flow.head(KIND, f, adminUserId, permissions));
         Map<String, ProductCard> cards = cards(e, e.sections.stream().flatMap(s -> s.items.stream()).map(i -> i.styleNo).distinct().toList()).stream().collect(Collectors.toMap(c -> c.styleNo, Function.identity()));
         List<Map<String, Object>> sections = new ArrayList<>();
