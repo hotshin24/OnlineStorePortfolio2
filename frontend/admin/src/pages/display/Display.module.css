@@ -60,6 +60,7 @@
 
 .moves {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp05);
 }
 
@@ -231,11 +232,50 @@
   gap: var(--sp15);
 }
 
+/* 구역과 칸, 조건: 줄 사이를 띄우고 제목과 단추를 한 줄에 */
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp15);
+}
+
+.part.part > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.part .part {
+  padding: var(--sp15);
+  background: var(--c-surface-alt);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp10);
+}
+
+.part .line h2,
+.part .line h3 {
+  flex: 1 1 200px;
+  width: auto;
+  margin: 0;
+  font-size: var(--fs15);
+}
+
+/* 고른 단추 */
+.moves button[aria-pressed="true"] {
+  color: var(--c-paper);
+  background: var(--c-text);
+}
+
 /* 고객 메뉴의 나무: 깊이만큼 들여 쓴다 */
 .level2 {
-  padding-left: var(--sp20);
+  margin-left: var(--sp20);
 }
 
 .level3 {
-  padding-left: var(--sp40);
+  margin-left: var(--sp40);
 }
