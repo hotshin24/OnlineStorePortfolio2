@@ -923,6 +923,60 @@ class CustomerCancelReturnTest {
         assertThat(breakdown.violations()).as("배송비를 두 번 뺌").contains("PAY_REFUND_REQUEST:" + r1, "PAY_REFUND_REQUEST:" + r2);
     }
 
+    /** 상품 판매 집계의 계산 프로시저가 그날의 SKU에 준 값: 판매 수량·금액, 취소 수량·금액, 반품 수량·금액 */
+    private List<Long> sold(LocalDate day, long sku) {
+        return new org.springframework.transaction.support.TransactionTemplate(new org.springframework.jdbc.support.JdbcTransactionManager(jdbc.getDataSource())).execute(st -> {
+            jdbc.execute("CALL PRD_SALES_CALC('" + day.minusDays(7) + "', '" + day + "', '2027-01-01 00:00:00', 0)");
+            return jdbc.query("SELECT ORDER_QTY, ORDER_AMT, CANCELED_QTY, CANCELED_AMT, RETURNED_QTY, RETURNED_AMT FROM tmp_prd_sales WHERE SALES_DT = ? AND SKU_ID = ?",
+                    (rs, i) -> List.of(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getLong(6)), day, sku).stream().findFirst().orElse(List.of(0L, 0L, 0L, 0L, 0L, 0L));
+        });
+    }
+
+    private static List<Long> plus(List<Long> b, long cq, long ca, long rq, long ra) {
+        return List.of(b.get(0), b.get(1), b.get(2) + cq, b.get(3) + ca, b.get(4) + rq, b.get(5) + ra);
+    }
+
+    @Test
+    @DisplayName("판매 집계의 반품 (STB-111): 4벌 가운데 3벌을 나눠 반품하면 환불이 끝난 날의 반품에만 들고, 환불이 하루 늦게 끝나면 그날에 든다. 남은 1벌의 못 받은 환불은 취소에만 들어 두 번 빠지지 않는다")
+    void returnsInSalesStat(@Autowired com.shop.delivery.service.WaybillShortageService shortages, @Autowired com.shop.payment.pg.FakePgClient pg,
+                            @Autowired com.shop.payment.service.RefundProcessor processor) {
+        Paid p = paid(4);
+        long w = ship(p, 4, NOW);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w, LocalDateTime.of(2026, 12, 7, 10, 0), "택배사 조회 화면 문 앞 배달"));
+        long sku = jdbc.queryForObject("SELECT SKU_ID FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, p.orderItemId());
+        long unit = jdbc.queryForObject("SELECT UNIT_PRICE_AMT FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, p.orderItemId());
+        LocalDate paidDt = jdbc.queryForObject("SELECT DATE(PAYMENT_COMPLETED_AT) FROM ORD_ORDER WHERE ORDER_ID = ?", LocalDate.class, p.orderId());
+        LocalDate d1 = LocalDate.of(2026, 12, 8), d2 = d1.plusDays(1), d3 = d1.plusDays(2), d4 = d1.plusDays(3);
+        List<Long> b0 = sold(paidDt, sku), b1 = sold(d1, sku), b2 = sold(d2, sku), b3 = sold(d3, sku), b4 = sold(d4, sku);
+
+        clock.set(d1.atTime(11, 0));
+        giveBack(p, 1, 0, 1, LocalDateTime.of(2026, 12, 7, 11, 0), d1);   // 불량으로 받은 것도 반품 수량
+        assertThat(sold(d1, sku)).isEqualTo(plus(b1, 0, 0, 1, unit));
+
+        String cno = jdbc.queryForObject("SELECT PAYMENT_NO FROM PAY_PAYMENT WHERE ORDER_ID = ? AND PAYMENT_STATUS_CD = 'APPROVED'", String.class, p.orderId()) + "-C002";
+        pg.prepareCancel(cno, x -> { throw new com.shop.payment.pg.PgUnknownResultException("read timeout"); });
+        clock.set(d2.atTime(11, 0));
+        ReturnResult r = giveBack(p, 2, 2, 0, LocalDateTime.of(2026, 12, 7, 11, 0), d2);
+        assertThat(sold(d2, sku)).as("환불 결과를 모르는 동안은 순매출에서도 빠지지 않는다").isEqualTo(b2);
+        clock.set(d3.atTime(9, 0));
+        pg.prepareCancelInquiry(cno, x -> com.shop.payment.pg.FakePgClient.doneCancel(new com.shop.payment.pg.FakePgClient.CancelRequest(x.pgCd(), x.paymentKey(), cno, r.refundAmt(), 0, null, 1),
+                java.time.OffsetDateTime.now()));
+        processor.inquireCancel(jdbc.queryForObject("SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND WHERE CANCEL_NO = ?", Long.class, cno));
+        assertThat(sold(d2, sku)).isEqualTo(b2);
+        assertThat(sold(d3, sku)).as("환불이 끝난 날, 이번 수량 2").isEqualTo(plus(b3, 0, 0, 2, 2 * unit));
+
+        clock.set(d4.atTime(9, 0));
+        long it = p.requestItemId();
+        asWorker(() -> shortages.confirm(w, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(it, 1, "COURIER_PARTIAL_LOSS", 0, null)), "고객 전화"));
+        var q = asWorker(() -> shortages.quoteMissingRefund(w, it, 1));
+        asWorker(() -> shortages.refundMissing(w, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(it, 1, q.rowVer(), q.refundAmt(), "문의 전화", null), x -> {}));
+        assertThat(sold(d4, sku)).isEqualTo(plus(b4, 1, unit, 0, 0));
+        assertThat(sold(d1, sku)).isEqualTo(plus(b1, 0, 0, 1, unit));
+        assertThat(sold(d3, sku)).isEqualTo(plus(b3, 0, 0, 2, 2 * unit));
+        assertThat(sold(paidDt, sku)).as("처음 판매한 날의 수량과 금액은 그대로").isEqualTo(b0);
+    }
+
     @Test
     @DisplayName("한 벌은 반품하고 한 벌은 못 받음 (IM-979): 반품 완료로 끝나고, 앞 반품에서 뺀 면제 배송비는 되돌아가지 않는다")
     void returnThenMissingRefund(@Autowired com.shop.delivery.service.WaybillShortageService shortages) {
