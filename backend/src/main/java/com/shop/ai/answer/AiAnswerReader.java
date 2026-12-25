@@ -228,6 +228,8 @@ public class AiAnswerReader {
             AiPhrases.Pick x = i.needsData() ? new AiPhrases.Pick(i.code(), no, ref) : new AiPhrases.Pick(i.code(), null, null);
             if (picks.size() < AiPhrases.MAX && picks.stream().noneMatch(y -> y.item().equals(x.item()) && java.util.Objects.equals(y.styleNo(), x.styleNo()))) picks.add(x);
         }
+        // 서버가 더하는 것은 개수의 한도를 받지 않는다: 많이 골라서 상태를 밀어내지 못하게
+        for (AiPhrases.Pick x : phrases.along(List.copyOf(picks), evidence)) if (picks.stream().noneMatch(y -> y.item().equals(x.item()) && java.util.Objects.equals(y.styleNo(), x.styleNo()) && java.util.Objects.equals(y.ref(), x.ref()))) picks.add(x);
         List<String> order = List.copyOf(items.keySet()), said = new ArrayList<>(), missing = new ArrayList<>();
         picks.sort(java.util.Comparator.comparingInt(x -> order.indexOf(x.item())));
         List<AiPhrases.Pick> written = new ArrayList<>();
