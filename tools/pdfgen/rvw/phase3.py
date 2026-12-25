@@ -103,7 +103,7 @@ _put3(M_, '리뷰 노출 제한', 'Review Moderation',
    _vc3('HIDDEN_REASON_CN', '숨김 사유 상세', 'Hidden Reason Content', 167, '기타와 권리침해 임시조치면 필수 (CK). 신청인의 이름과 연락처는 적지 않는다 (PM-416 A).'),
    _ts3('HIDDEN_AT', '숨김 일시', 'Hidden At', '임시조치 30일을 세는 시작.', 'N'), _adm3('HIDDEN_BY_ADMIN_USER_ID', '숨김 처리 관리자 식별 번호', 'Hidden By Administrator Identifier', '자동으로 숨겼으면 NULL. 이 관리자는 이의를 심사하지 못한다 (AD-56 A, CK).'),
    qty('REPORT_CNT', '숨길 때 신고 회원 수', 'Report Count When Hidden', '숨긴 순간의 서로 다른 신고 회원 수. 기준값이 바뀐 뒤에도 남는다.'), _ts3('WRITER_NOTIFIED_AT', '작성자 통지 일시', 'Writer Notified At', '작성자에게 알린 시각 (정보통신망법 44조의2 2항, PM-416 A).')]),
-  ('권리침해', [ref('RIGHTS_REQUEST_INQUIRY_ID', '권리침해 요청 문의 식별 번호', 'Rights Infringement Request Inquiry Identifier', desc='고객센터를 열 때 `CLM_INQUIRY` FK를 건다. 그 전에는 전화·이메일로 받고 비운다 (PM-416 A).'),
+  ('권리침해', [fk('RIGHTS_REQUEST_INQUIRY_ID', '권리침해 요청 문의 식별 번호', 'Rights Infringement Request Inquiry Identifier', 'CLM_INQUIRY', 'Y', desc='이 숨김을 부른 권리침해 요청 (CL-222 A). 고객센터를 열기 전에 전화·이메일로 받은 것은 NULL (PM-416 A). 문의를 3년 뒤 파기할 때 먼저 비운다.'),
    _ts3('RIGHTS_REQUEST_RECEIVED_AT', '권리침해 요청 접수 일시', 'Rights Infringement Request Received At', '전화나 이메일로 받은 시각. 계기가 권리침해 요청이면 늘 필수이고, 문의로 받은 요청은 문의의 접수 일시를 복사한다. 문의를 파기해도 접수 시각이 남는다 (CK, PM-416 A 조건).'),
    _ts3('RIGHTS_APPLICANT_NOTIFIED_AT', '권리침해 신청인 통지 일시', 'Rights Infringement Applicant Notified At', '담당자가 신청인에게 직접 답한 시각 (CK, PM-416 A 조건). 비어 있는 요청은 매일 검증이 다음 날 알린다.'),
    _ts3('TEMP_MEASURE_END_AT', '임시조치 종료 일시', 'Temporary Measure End At', '권리침해 임시조치면 필수이고 숨김 일시 + 30일을 넘지 못한다 (CK, PM-143 A). 기한까지 판단하지 못한 때의 처리는 PM-432의 답을 기다린다.')]),
@@ -124,7 +124,7 @@ _put3(M_, '리뷰 노출 제한', 'Review Moderation',
   _ck3('CLOSED', '상태가 진행 중 ⇔ `CLOSED_AT` NULL. 종료 일시는 숨김 일시 이후', "(MODERATION_STATUS_CD = 'ACTIVE') = (CLOSED_AT IS NULL) AND (CLOSED_AT IS NULL OR CLOSED_AT >= HIDDEN_AT)")],
  [('UK', 'REVIEW_ID_MODERATION_SN', 'REVIEW_ID, MODERATION_SN', ''), ('UK', 'REVIEW_MODERATION_ID_REVIEW_ID', 'REVIEW_MODERATION_ID, REVIEW_ID', '(리뷰가 복합 FK로 가리킴)'),
   ('UK', 'ACTIVE', "(CASE WHEN MODERATION_STATUS_CD = 'ACTIVE' THEN REVIEW_ID END), (COALESCE(REVIEW_MEDIA_ID, 0))", '(함수 UK, 진행 중은 리뷰 전체에 하나·사진마다 하나, PM-430 A)'), ('IX', 'STATUS_TEMP_MEASURE_END_AT', 'MODERATION_STATUS_CD, TEMP_MEASURE_END_AT', '(임시조치 만료)'),
-  ('IX', 'RIGHTS_REQUEST_INQUIRY_ID', 'RIGHTS_REQUEST_INQUIRY_ID', '(값 참조)'), ('IX', 'HIDDEN_BY_ADMIN_USER_ID', 'HIDDEN_BY_ADMIN_USER_ID', '(FK)'), ('IX', 'OBJECTION_PROCESSED_BY', 'OBJECTION_PROCESSED_BY_ADMIN_USER_ID', '(FK)')])
+  ('IX', 'RIGHTS_REQUEST_INQUIRY_ID', 'RIGHTS_REQUEST_INQUIRY_ID', '(FK, 문의 파기)'), ('IX', 'HIDDEN_BY_ADMIN_USER_ID', 'HIDDEN_BY_ADMIN_USER_ID', '(FK)'), ('IX', 'OBJECTION_PROCESSED_BY', 'OBJECTION_PROCESSED_BY_ADMIN_USER_ID', '(FK)')])
 
 # =========================================================== 4. 미디어
 _put3(D, '리뷰 미디어', 'Review Media',
