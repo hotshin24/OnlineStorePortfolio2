@@ -34,6 +34,7 @@ public interface ClaimMapper {
 
     String findCustomerReason(@Param("claimItemId") long claimItemId);
     int sumSellerFaultReturned(long orderId);
+    int sumLostRefunded(@Param("orderItemId") long orderItemId);
     Map<String, Object> findOrder(@Param("orderNo") String orderNo);
     int countPendingItems(@Param("claimId") long claimId);
     ClaimRows.Claim lockClaimById(@Param("claimId") long claimId);

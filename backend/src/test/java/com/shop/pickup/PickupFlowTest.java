@@ -457,6 +457,24 @@ class PickupFlowTest {
     }
 
     @Test
+    @DisplayName("분실로 환불한 뒤 찾은 상품을 반품 확인으로 다시 환불하지 못한다. 따로 보낸 다른 상품이라고 지금의 분실 수량으로 확인하면 받는다 (D23-40)")
+    void foundAfterLossRefund() {
+        Made m = made(3, 1);
+        long item = num("SELECT oi.ORDER_ITEM_ID FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
+        String no = book(m, 1).trackingNos().get(0);
+        lose(no);
+        long b = boxId(no);
+        admin(() -> counts.confirmLoss(b, ver(box(b)), ADMIN));
+        assertThat(refunds(m)).hasSize(1);
+        fails(ErrorCode.RETURN_LOST_REFUNDED, () -> confirmReturn(item, 1, true));
+        fails(ErrorCode.RETURN_LOST_REFUNDED, () -> confirmReturn(item, 1, true, 2));   // 화면이 본 수량이 지금과 다르다
+        assertThat(refunds(m)).hasSize(1);
+        assertThat(ledgers(m)).isZero();
+        assertThat(confirmReturn(item, 1, true, 1).returnedQty()).isEqualTo(2);
+        assertThat(refunds(m)).hasSize(2);
+    }
+
+    @Test
     @DisplayName("분실 환불: 한 벌만 오고 한 벌이 분실되면 온 상품의 반품 확인을 기다렸다가 이어서 환불한다. 두 환불의 합은 낸 금액과 같고 재고는 온 한 벌만 는다")
     void oneArrivedOneLost() {
         Made m = made(2);
@@ -1051,9 +1069,11 @@ class PickupFlowTest {
 
     private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty) { return confirmReturn(orderItemId, qty, false); }
 
-    private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty, Boolean sentByCustomer) {
+    private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty, Boolean sentByCustomer) { return confirmReturn(orderItemId, qty, sentByCustomer, null); }
+
+    private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty, Boolean sentByCustomer, Integer lostSeen) {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 12, 0);
         return admin(() -> returns.confirm(orderItemId, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(qty, qty, 0, "PHONE", at,
-                java.time.LocalDate.of(2026, 12, 11), null, num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId), sentByCustomer)));
+                java.time.LocalDate.of(2026, 12, 11), null, num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId), null, null, sentByCustomer, lostSeen)));
     }
 }

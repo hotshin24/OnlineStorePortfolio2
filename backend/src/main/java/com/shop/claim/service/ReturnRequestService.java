@@ -118,6 +118,16 @@ public class ReturnRequestService {
         return out;
     }
 
+    /** 접수됐고 아직 창고에 도착하지 않은 반품 신청 수량 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int openQty(long orderItemId) {
+        return mapper.lockOpenItems(orderItemId).stream().mapToInt(i -> i.requestedQty - i.approvedQty).sum();
+    }
+
+    /** 회수 중 택배사가 잃어버려 이미 환불한 수량 (CL-219 A). 주문 행을 잠근 뒤에 읽는다 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int lostRefundedQty(long orderItemId) { return mapper.sumLostRefunded(orderItemId); }
+
     /** 이 주문에서 판매자 잘못으로 돌려받은 수량 합계 (onArrival 뒤에 부르면 이번 수량도 든다) */
     @Transactional(propagation = Propagation.MANDATORY)
     public int sellerFaultReturned(long orderId) {

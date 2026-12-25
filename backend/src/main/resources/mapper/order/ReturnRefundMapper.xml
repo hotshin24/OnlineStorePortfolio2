@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.order.mapper.ReturnRefundMapper">
+
+    <select id="findItems" resultType="map">
+        SELECT i.ORDER_ITEM_ID, i.ITEM_PAYMENT_AMT, d.ORDER_QTY, d.CANCELED_QTY, d.RETURNED_QTY,
+               o.DELIVERY_FEE_DISCOUNT_REASON_CD, o.BASE_DELIVERY_FEE_AMT,
+               o.BASE_DELIVERY_FEE_AMT + o.REMOTE_AREA_DELIVERY_FEE_AMT - o.DELIVERY_FEE_DISCOUNT_AMT AS NET_DELIVERY_FEE_AMT
+          FROM ORD_ORDER o
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE o.ORDER_ID = #{orderId} AND d.RETURNED_QTY &gt; 0
+         ORDER BY i.ORDER_ITEM_ID
+    </select>
+
+    <!-- 키 WITHDRAW_RETURN:{주문 상품 ID}:{순번}:{현재고 ID} (재고 IC-544 A) -->
+    <select id="findReturns" resultType="map">
+        SELECT CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(LEDGER_KEY_VAL, ':', 3), ':', -1) AS SIGNED) AS SEQ, PHYSICAL_TOTAL_DELTA_QTY AS QTY, CREATED_AT
+          FROM INV_STOCK_LEDGER
+         WHERE LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW\\_RETURN:', #{orderItemId}, ':%') AND REVERSED_STOCK_LEDGER_ID IS NULL
+         ORDER BY SEQ
+    </select>
+
+    <select id="findRefunds" resultType="map">
+        SELECT r.REFUND_REQUEST_ID, r.REFUND_REQUEST_KEY_VAL, r.REFUND_TOTAL_AMT, r.REQUESTED_AT
+          FROM PAY_REFUND_REQUEST r
+         WHERE r.REFUND_REQUEST_KEY_VAL LIKE CONCAT('WITHDRAW:', #{orderItemId}, ':%')
+        UNION ALL
+        SELECT r.REFUND_REQUEST_ID, r.REFUND_REQUEST_KEY_VAL, r.REFUND_TOTAL_AMT, r.REQUESTED_AT
+          FROM DLV_SHIPMENT_REQUEST_ITEM ri
+          JOIN PAY_REFUND_REQUEST r ON r.SOURCE_SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+         WHERE ri.ORDER_ITEM_ID = #{orderItemId}
+    </select>
+
+    <select id="findOrdersReturnedSince" resultType="long">
+        SELECT DISTINCT i.ORDER_ID
+          FROM INV_STOCK_LEDGER l
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(l.LEDGER_KEY_VAL, ':', 2), ':', -1) AS SIGNED)
+         WHERE l.BUSINESS_DT &gt;= #{since} AND l.STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN'
+           AND l.LEDGER_KEY_VAL LIKE 'WITHDRAW\\_RETURN:%' AND l.REVERSED_STOCK_LEDGER_ID IS NULL
+         ORDER BY i.ORDER_ID
+    </select>
+</mapper>
