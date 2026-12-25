@@ -19,3 +19,5 @@ tools/pdfgen/interview/
 
 # 파이썬 임시 파일
 __pycache__/
+/docs/검토기록/usages-*.jsonl
+/docs/검토기록/locks-*.jsonl

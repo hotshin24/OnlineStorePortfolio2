@@ -38,7 +38,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 .b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .b3 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#fbf3ea; color:#8a4b08; border:1px solid #d9b48a; margin-left:2px; } .b4 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f3effa; color:#6f42c1; border:1px solid #c5b3e6; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 </style></head><body>
 <h1>고객센터 화면 · 1:1 문의·상품 Q&amp;A·FAQ (와이어프레임) · 화면 요소별 저장 컬럼 <span class="b3">3차</span></h1>
-<div class="meta"><b>3차 설계 (승인된 설계, 아직 만들지 않음).</b> 지금 고객 앱에는 1:1 문의, 상품 문의, FAQ 화면이 없다 · 자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 고객 지원 묶음 고객센터 도메인 컬럼 정의서(제안), 고객센터 결정 CL-43~CL-91 기준 · 모두 3차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
+<div class="meta"><b>3차 설계.</b> 운영 중인 고객 앱에는 1:1 문의, 상품 문의, FAQ 화면이 없다. 2026-12-25에 승인되어 바뀐 것은 맨 뒤 쪽에 있다 · 자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 고객 지원 묶음 고객센터 도메인 컬럼 정의서(제안), 고객센터 결정 CL-43~CL-91 기준 · 모두 3차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
 <div class="wrap"><div class="screen">
  <div class="bar"><span>OUR BRAND</span><span class="steps">고객센터 · <b>1:1 문의</b> · FAQ · 내 문의</span></div>
  <div class="cols">
@@ -126,4 +126,21 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <tr><td class="k">12</td><td>Q&amp;A 쓰기</td><td>회원만, <code>STYLE_COLOR_ID</code>·<code>SKU_ID</code> 선택. 1:1 문의로 넘어갈 내용(배송·주문)은 안내 문구로 1:1 문의 링크</td><td>CL-43 A, CL-48 A</td></tr>
 <tr><td class="k">13</td><td>법정 문서</td><td><code>CLM_POLICY_DOCUMENT</code> 종류별 지금 시행 중인 버전(<code>EFFECTIVE_AT</code> ≤ 지금 중 최신), 이전 버전도 보기. 변경 공지는 전시 공지 <code>PRIOR_NOTICE_ID</code>. 처리방침에 열람 등 요구 방법·절차(시행령 41조 2항 3호)</td><td>CL-78 A, CL-82 A</td></tr>
 </table></div></div></div>
+
+<div class="pg"><h1>2026-12-25 승인으로 바뀐 고객센터 화면 <span class="b3">3차에서</span></h1>
+<div class="meta">앞 두 쪽은 12월 8일의 와이어프레임이다. 아래와 다른 곳은 이 표가 맞다 · 화면 코드는 통합 가지(next)로 가는 중이고 <b>main과 운영에는 없다.</b> 화면만 가짜 응답으로 시험했고, 실제 서버와 이은 시험은 아직 하지 않았다</div>
+<div class="map" style="width:100%"><table style="table-layout:fixed;width:100%"><colgroup><col style="width:21%"><col style="width:61%"><col style="width:18%"></colgroup>
+<tr><th>무엇</th><th>3차에서 바뀌는 것</th><th>근거</th></tr>
+<tr><td class="k">화면의 말</td><td>고객에게 보이는 고정 글은 영어. 앞 쪽의 한글은 설명용이다</td><td>고객 앱 영문 결정</td></tr>
+<tr><td class="k">여는 차례</td><td>회원의 1:1 문의, 상품 문의, FAQ를 먼저 열고 비회원 문의와 개인정보 요구를 이어서 연다. 전화와 이메일은 그대로 받는다</td><td>CL-209 조건부 A</td></tr>
+<tr><td class="k">② 문의 쓰기</td><td>내 계정 안의 쪽에서 쓴다. 업무 구분을 고르는 칸은 없다: 개인정보 요구와 권리침해 신고는 따로 만든 쪽에서 받는다. 유형 14개와 답변 목표 기한은 정책값이다. 이용이 제한된 회원도 제한에 대한 이의, 개인정보 요구, 권리침해 신고, 이미 산 주문의 취소·환불·반품·배송은 물을 수 있다</td><td>CL-201 A, CL-211 A, CL-223 A, IM-1360~1362 A</td></tr>
+<tr><td class="k">③ 첨부</td><td>사진(JPG, PNG, WebP)만. PDF(1개, 10MB, 20쪽)는 서버가 쪽을 그림으로 바꾸는 안전한 도구가 생긴 뒤에 받는다. 위임장과 신분증은 화면에서 받지 않는다</td><td>CL-225 조건부 B, CL-222 A</td></tr>
+<tr><td class="k">④⑤ 개인정보와 권리 요청</td><td>한 쪽에서 받는다: 열람, 정정, 삭제, 처리 정지, 동의 철회, 권리침해 신고. 본인, 자녀나 피후견인, 부탁받은 사람 가운데 고른다. 화면은 접수까지만 하고 본인과 대리권은 담당자가 확인한다. 접수일, 답할 날짜(서버가 정한 것), 진행, 결과와 까닭을 보인다</td><td>CL-222 A, IM-1574 A</td></tr>
+<tr><td class="k">⑥⑦ 내 문의와 대화</td><td>답을 기다리는 동안 열어 둔 화면은 5초마다 새 글이 있는지 본다. 상담원과의 실시간 채팅이나 전화 연결이 아니며 그렇게 보이게 적지 않는다. 처리 중이거나 다툼이 남은 문의는 7일이 지났다는 까닭만으로 닫지 않는다</td><td>CL-226 A, CL-211 A</td></tr>
+<tr><td class="k">⑧ 만족도</td><td>묻기로 했다. 점수와 의견은 따로 둔 표에 남긴다. 낮은 점수로 고객을 악성으로 나누지 않는다. 화면은 아직 만들지 않았다</td><td>CL-224 A</td></tr>
+<tr><td class="k">⑩ 비회원 문의</td><td>글을 다 쓴 뒤 휴대폰 번호를 확인한다. 확인 전에는 번호만 서버로 가고 글과 이름은 화면에만 있다. 다시 볼 때는 문의 번호와 휴대폰 번호가 모두 맞아야 문자가 가고, 그 문의 하나만 30분 열린다. 맞는 문의가 없어도 같은 말을 한다</td><td>CL-221 A, IM-1573 A</td></tr>
+<tr><td class="k">⑩ 잠겼을 때</td><td>인증번호를 5번 틀리면 30분 잠긴다. 주인은 기다리지 않고 본인인증으로 열 수 있다. 이름이나 휴대폰이 다르면 "맞지 않습니다"라고만 한다. 본인인증을 못 쓰면 전화로 푼다</td><td>CL-227 수정 A</td></tr>
+<tr><td class="k">⑬ 법정 문서</td><td>올릴 때 승인과 공지 기간을 DB가 지킨다. 상담원이 쓴 답변 문구의 버전도 남긴다(고객 화면에는 보이지 않음)</td><td>CL-204 A, CL-206 A</td></tr>
+</table>
+<div class="note">스위치가 꺼진 빌드에는 이 화면들의 단추와 주소가 없다. 실제 문자 발송은 별도 승인 전에는 하지 않는다.</div></div></div>
 </body></html>
