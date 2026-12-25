@@ -53,7 +53,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 1차 도착 예정일 (배송 DC-231 A, 구현 IM-393 A). 회원 1이 코트 블랙 M(SKU 1)을 산다. 시각은 2026-12-06(일) 12:00부터 테스트가 옮긴다.
  * 모두 커밋되므로 끝나면 이번 행을 지우고 현재고·작업 행을 되돌린다.
  */
-@SpringBootTest(properties = "shop.claim.reason-change-notice-enabled=true")
+// 택배 회수를 끈 채로 돈다: 회수를 열기 전의 반품 확인이 그대로 되는지 이 시험이 본다 (실제 기본값도 꺼짐)
+@SpringBootTest(properties = {"shop.claim.reason-change-notice-enabled=true", "shop.pickup.create-enabled=false"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, CustomerCancelReturnTest.Clocks.class, com.shop.NotificationInsertHook.class})
 class CustomerCancelReturnTest {

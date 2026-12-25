@@ -146,6 +146,8 @@ shop:
       default-days: 30
       max-days: 92
       max-page-size: 100
+  pickup:
+    create-enabled: ${SHOP_PICKUP_CREATE_ENABLED:false}  # 새 회수 요청. 회수 중 분실의 환불(D23-15)이 확인되고 관리자 반품 확인 창이 갖춰질 때까지 끈다 (2차)
   order:
     point-use-enabled: ${SHOP_POINT_USE_ENABLED:false}   # 적립금 쓰기. 화면과 검증이 끝날 때까지 끈다 (2차)
     employee-discount-enabled: ${SHOP_EMPLOYEE_DISCOUNT_ENABLED:false}   # 임직원 할인. 회사 이메일 인증과 검증이 갖춰질 때까지 끈다 (2차)
