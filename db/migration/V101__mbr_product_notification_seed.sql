@@ -20,5 +20,5 @@ INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_
 
 -- 알림 문구. 업체 코드는 1차 시드와 같은 예시이고 카카오 검수는 [확인 필요: 알림 업체 계약]
 INSERT INTO SYS_NOTIFICATION_TEMPLATE (NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VER, TEMPLATE_APPROVAL_STATUS_CD, APPROVED_AT, USE_START_AT, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD, TITLE_CN, BODY_CN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(118, 'MBR_RESTOCK', 'ALIMTALK', 1, 'APPROVED', '2026-09-01 09:00:00', '2026-09-01 09:00:00', 5, 'restock_v1', NULL, '[예시몰] 기다리시던 #{상품명} #{옵션명}이(가) 다시 들어왔습니다. 수량이 적어 곧 품절될 수 있습니다. 내 계정에서 신청을 취소할 수 있습니다.', 'SYSTEM', 'FLYWAY:V101'),
+(118, 'MBR_RESTOCK', 'ALIMTALK', 1, 'APPROVED', '2026-09-01 09:00:00', '2026-09-01 09:00:00', 5, 'restock_v1', NULL, '[예시몰] 재입고 알림을 신청하신 #{상품명} #{옵션명}이(가) 다시 들어왔습니다. 신청은 내 계정에서 취소할 수 있습니다.', 'SYSTEM', 'FLYWAY:V101'),
 (119, 'MBR_LAUNCH', 'ALIMTALK', 1, 'APPROVED', '2026-09-01 09:00:00', '2026-09-01 09:00:00', 5, 'launch_v1', NULL, '[예시몰] 신청하신 #{상품명} #{컬러명}의 판매가 시작되었습니다. 내 계정에서 신청을 취소할 수 있습니다.', 'SYSTEM', 'FLYWAY:V101');
