@@ -172,21 +172,21 @@ test("다른 도우미에서 치수로 보여 보내지 않은 글은 다시 보
 for (const [code, text, notice] of [["AI_MEASUREMENT_NOT_SENT", "A coat for a 101 cm chest", "body measurement"], ["AI_NAME_NOT_SENT", "I'm Hong Gildong, find me a coat", "leave names out"]])
   test(`보내지 않은 글은 브라우저에 남지 않고, 서랍을 다시 열어도 또 보내지 않는다: ${code}`, async ({ page }) => {
     await memberSession(page);
-    await page.route("**/api/members/ai/agents", (r) => json(r, []));
+    await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "PRODUCT_FINDER" }]));
     const log = await fakeAi(page, "members", [], async (_, r) => (await json(r, { code }, 400), true));
     await page.goto(CUSTOMER);
-    const ask = page.getByRole("button", { name: "Ask", exact: true }), d = page.getByRole("dialog", { name: "Shopping assistant" });
-    await ask.click();
+    const d = page.getByRole("dialog", { name: "AI Studio" });
+    await openStudio(page);
     await d.getByLabel("Your question").fill(text);
     await d.getByRole("button", { name: "Send", exact: true }).click();
     await expect(d.getByRole("alert")).toContainText(notice);
     expect(await left(page)).not.toContain(text);
     await d.getByRole("button", { name: "Close" }).click();
-    await ask.click();
+    await openStudio(page);
     await expect(d.getByLabel("Your question")).toBeVisible();
     await expect(d.getByText(text)).toHaveCount(0);
     await page.reload();
-    await ask.click();
+    await openStudio(page);
     await expect(d.getByLabel("Your question")).toBeVisible();
     await page.waitForTimeout(500);   // 또 보낸다면 여는 순간 나간다
     expect(log.starts).toHaveLength(1);
