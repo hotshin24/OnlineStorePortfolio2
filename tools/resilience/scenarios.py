@@ -341,7 +341,7 @@ def ops_burden(w, sec=40):
     v |= dict(p95Pct=max(v[k] for k in ('browseP95PctOne', 'browseP95PctMany', 'orderP95PctOne', 'orderP95PctMany')), droppedRounds=sum(r not in calm for r in rounds) if enough else len(rounds), noisePct=max(spread([r['none'][k] for r in calm]) for k in ('browseP95', 'orderP95')))
     clear = judge5(v['p95Pct'], v['noisePct']) if enough else None; wrong = v['failed'] or v['opsErrors'] or v['brokenRules'] or not all(x['samples'] >= 5 for r in rounds for x in r.values())
     ok = False if wrong else clear
-    return save(w, 'OPS_BURDEN', rounds, v, ok, '가짜 모델', '관제 화면 0개와 견줌. 지표 코드 자체의 부담(넣기 전 커밋과의 비교)은 따로', [])
+    return save(w, 'OPS_BURDEN', rounds, v, ok, '가짜 모델', '관제 화면 0개와 견줌. 저장 공간 탭은 main에 없어 제외. 업무는 1초 80번으로 정한 빠르기라 부담은 p95로 봄. 지표 코드 자체의 부담은 따로', [])
 
 
 def unsure(b): return one(f"SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_ID>{b['p']} AND PAYMENT_STATUS_CD IN ('AUTHENTICATED','UNKNOWN') AND APPROVAL_REQUESTED_AT IS NOT NULL")
