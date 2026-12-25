@@ -5,9 +5,12 @@
 --  2 DELETE … WHERE 번호 IN (임시 테이블) ORDER BY는 표를 처음부터 훑어, 지울 대상이 아닌 행이 잠겨 있어도 기다렸고 한도(50초)를 넘으면 실행 전체가 실패했다.
 -- 고친 방법 (V17과 같은 생각):
 --  · 맨 앞에서 READ COMMITTED로 바꾼다. 대상 번호를 고를 때는 잠그지 않는다.
+--    READ COMMITTED에서도 SET 변수 = (SELECT …), 임시 테이블을 원본과 이어 지우는 DELETE … JOIN은 읽은 원본 행을 잠근다(시험에서 확인).
+--    그래서 원본은 INSERT … SELECT나 SELECT … INTO로만 읽고, 빼는 것은 임시 테이블끼리 한다.
 --  · 묶음마다 고른 번호만 기본 키로 잠그고(FOR UPDATE SKIP LOCKED), 잠긴 행은 건너뛴다. 지울 때도 잠근 번호로만 찾아간다.
 --  · 묶음에서 잠금 대기(1205), 교착(1213), 그 사이 생긴 참조(1451)가 나면 그 묶음만 되돌리고 계속한다. 주문 10년 삭제는 주문 1건이 묶음이다.
---  · 건너뛴 수는 결과 요약 lockedSkipped와 실패 건수에 적고 실행은 PARTIALLY_FAILED로 끝난다(감시가 알린다). 다음 실행이 다시 고르므로 빠지지 않는다.
+--  · 1451로 되돌린 수는 referencedRolledBack에 따로 적는다. 날마다 되풀이되면 고르는 조건이 막지 못하는 새 참조가 생긴 것이다.
+--  · 건너뛴 수(되돌린 수 포함)는 결과 요약 lockedSkipped와 실패 건수에 적고 실행은 PARTIALLY_FAILED로 끝난다(감시가 알린다). 다음 실행이 다시 고르므로 빠지지 않는다.
 -- 바탕: DLV_NON_ORDER_PURGE는 V36, ORD_TEN_YEAR_PURGE·BATCH_RUN_PURGE는 V38, 알림은 V14, 나머지는 V26. "끝나지 않은 일이면 남김" 조건은 그대로 옮겼다.
 -- 비주문 출고의 행 삭제(④)는 전에는 표마다 따로 커밋했다. 중간에 멈추면 출고가 요청과 끊긴 채 남으므로 한 트랜잭션으로 묶었다.
 
@@ -33,7 +36,9 @@ BEGIN
     UPDATE SYS_BATCH_RUN SET FAILURE_CNT = FAILURE_CNT + p_locked, TARGET_CNT = TARGET_CNT + p_locked WHERE BATCH_RUN_ID = p_run_id AND BATCH_RUN_STATUS_CD = 'RUNNING';
   END IF;
   CALL SYS_BATCH_RUN_END(p_run_id, IF(p_locked > 0, 'PARTIALLY_FAILED', 'SUCCEEDED'),
-       IF(p_locked > 0, CONCAT('다른 처리가 쓰고 있어 건너뜀 ', p_locked, '건. 다음 실행에서 다시 처리'), NULL), JSON_SET(p_summary, '$.lockedSkipped', p_locked));
+       IF(p_locked > 0, CONCAT('다른 처리가 쓰고 있어 건너뜀 ', p_locked - @purge_refs, '건. 다음 실행에서 다시 처리',
+                               IF(@purge_refs > 0, CONCAT('; 가리키는 행이 남아 묶음을 되돌림 ', @purge_refs, '건. 되풀이되면 확인 필요'), '')), NULL),
+       JSON_SET(p_summary, '$.lockedSkipped', p_locked, '$.referencedRolledBack', @purge_refs));
 END$$
 
 -- 알림 발송 보관 기한 정리 (매일 04:50): 같은 발송 키의 행이 모두 보관 기한을 넘었을 때 함께 지운다. 한 행이라도 잠겨 있으면 그 키는 통째로 다음에
@@ -55,6 +60,7 @@ BEGIN
     DROP TEMPORARY TABLE IF EXISTS TMP_PURGE_PICK, TMP_PURGE_LOCK, TMP_NTF_KEY, TMP_NTF_OK;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), JSON_OBJECT('sendKeys', v_keys, 'sendRows', v_rows));
   END;
+  SET @purge_refs = 0;
   SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 고르는 동안 원본 행을 잠그지 않게 (머리 주석)
   CALL SYS_BATCH_RUN_START('SYS_NOTIFICATION_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
@@ -78,7 +84,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET m = 0;
         END;
         START TRANSACTION;
@@ -133,6 +141,7 @@ BEGIN
     DROP TEMPORARY TABLE IF EXISTS TMP_PURGE_PICK, TMP_PURGE_LOCK;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), JSON_OBJECT('orders', v_orders, 'orderRecords', v_records, 'payments', v_payments));
   END;
+  SET @purge_refs = 0;
   SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 고르는 동안 원본 행을 잠그지 않게 (머리 주석)
   CALL SYS_BATCH_RUN_START('ORD_REQUEST_IP_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
@@ -155,7 +164,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET v_locked = v_locked + v_n;
         END;
         START TRANSACTION;
@@ -187,7 +198,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET v_locked = v_locked + v_n;
         END;
         START TRANSACTION;
@@ -219,7 +232,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET v_locked = v_locked + v_n;
         END;
         START TRANSACTION;
@@ -261,6 +276,7 @@ BEGIN
     DROP TEMPORARY TABLE IF EXISTS TMP_PURGE_PICK, TMP_PURGE_LOCK;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), JSON_OBJECT('deletedWebhooks', v_deleted));
   END;
+  SET @purge_refs = 0;
   SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 고르는 동안 원본 행을 잠그지 않게 (머리 주석)
   CALL SYS_BATCH_RUN_START('PAY_WEBHOOK_INBOX_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
@@ -282,7 +298,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET v_locked = v_locked + v_n;
         END;
         START TRANSACTION;
@@ -323,6 +341,7 @@ BEGIN
     DROP TEMPORARY TABLE IF EXISTS TMP_PURGE_PICK, TMP_PURGE_LOCK, TMP_DLV_HIST;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), JSON_OBJECT('deletedRequests', v_deleted));
   END;
+  SET @purge_refs = 0;
   SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 고르는 동안 원본 행을 잠그지 않게 (머리 주석)
   CALL SYS_BATCH_RUN_START('DLV_CANCELED_REQUEST_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
@@ -349,7 +368,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET v_locked = v_locked + v_n;
         END;
         START TRANSACTION;
@@ -398,6 +419,7 @@ BEGIN
     DROP TEMPORARY TABLE IF EXISTS TMP_PURGE_PICK, TMP_PURGE_LOCK;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), JSON_OBJECT('deletedCommitments', v_deleted));
   END;
+  SET @purge_refs = 0;
   SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 고르는 동안 원본 행을 잠그지 않게 (머리 주석)
   CALL SYS_BATCH_RUN_START('INV_COMMITMENT_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
@@ -418,7 +440,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET v_locked = v_locked + v_n;
         END;
         START TRANSACTION;
@@ -467,6 +491,7 @@ BEGIN
     DROP TEMPORARY TABLE IF EXISTS TMP_PURGE_PICK, TMP_PURGE_LOCK;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), JSON_OBJECT('deletedExceptions', v_exceptions, 'deletedReconciliationRuns', v_runs, 'deletedInboundPlans', v_plans, 'deletedStatusHists', v_hists));
   END;
+  SET @purge_refs = 0;
   SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 고르는 동안 원본 행을 잠그지 않게 (머리 주석)
   CALL SYS_BATCH_RUN_START('INV_RETENTION_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
@@ -489,7 +514,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET v_locked = v_locked + v_n;
         END;
         START TRANSACTION;
@@ -522,7 +549,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET v_locked = v_locked + v_n;
         END;
         START TRANSACTION;
@@ -563,7 +592,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET v_plan_locked = v_plan_locked + v_n;
         END;
         START TRANSACTION;
@@ -616,6 +647,7 @@ BEGIN
     DROP TEMPORARY TABLE IF EXISTS TMP_PURGE_PICK, TMP_PURGE_LOCK, TMP_MBR_FAMILY, TMP_MBR_OK;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), JSON_OBJECT('tokenFamilies', v_families, 'tokens', v_tokens, 'webDevices', v_devices));
   END;
+  SET @purge_refs = 0;
   SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 고르는 동안 원본 행을 잠그지 않게 (머리 주석)
   CALL SYS_BATCH_RUN_START('MBR_RETENTION_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
@@ -643,7 +675,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET m = 0;
         END;
         START TRANSACTION;
@@ -684,7 +718,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET v_locked = v_locked + v_n;
         END;
         START TRANSACTION;
@@ -724,6 +760,7 @@ BEGIN
     DROP TEMPORARY TABLE IF EXISTS TMP_PURGE_PICK, TMP_PURGE_LOCK, TMP_BATCH_RUN, TMP_BATCH_KEEP;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), JSON_OBJECT('deletedRuns', v_deleted));
   END;
+  SET @purge_refs = 0;
   SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 고르는 동안 원본 행을 잠그지 않게 (머리 주석)
   CALL SYS_BATCH_RUN_START('BATCH_RUN_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
@@ -759,7 +796,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET n = 0; SET m = v_n;
         END;
         START TRANSACTION;
@@ -816,6 +855,7 @@ BEGIN
     DROP TEMPORARY TABLE IF EXISTS TMP_ORD10_SHIPMENT;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), JSON_OBJECT('deletedOrders', v_orders, 'deletedShipments', v_ships));
   END;
+  SET @purge_refs = 0;
   SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 고르는 동안 원본 행을 잠그지 않게 (머리 주석)
   CALL SYS_BATCH_RUN_START('ORD_TEN_YEAR_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
@@ -823,7 +863,7 @@ BEGIN
     CREATE TEMPORARY TABLE TMP_ORD10_SHIPMENT (SHIPMENT_ID BIGINT PRIMARY KEY) ENGINE = InnoDB;
     each_order: LOOP
       -- 10년이 지난 다음 주문 (건너뛴 주문을 다시 잡지 않게 번호 순으로 나아간다)
-      SET v_id = (SELECT MIN(ORDER_ID) FROM ORD_ORDER WHERE ORDER_ID > v_last AND ORDERED_AT < CURDATE() - INTERVAL 10 YEAR);
+      SELECT MIN(ORDER_ID) INTO v_id FROM ORD_ORDER WHERE ORDER_ID > v_last AND ORDERED_AT < CURDATE() - INTERVAL 10 YEAR;
       IF v_id IS NULL THEN LEAVE each_order; END IF;
       SET v_last = v_id;
       BEGIN
@@ -890,16 +930,18 @@ BEGIN
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
     ROLLBACK;
-    DROP TEMPORARY TABLE IF EXISTS TMP_DLV_NO_SHIP, TMP_DLV_NO_DEL, TMP_DLV_NO_REQ, TMP_DLV_HIST, TMP_PURGE_PICK, TMP_PURGE_LOCK;
+    DROP TEMPORARY TABLE IF EXISTS TMP_DLV_NO_SHIP, TMP_DLV_NO_DEL, TMP_DLV_NO_REQ, TMP_DLV_HIST, TMP_DLV_OUT, TMP_PURGE_PICK, TMP_PURGE_LOCK;
     CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), NULL);
   END;
+  SET @purge_refs = 0;
   SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;  -- 이벤트 세션의 기본은 REPEATABLE READ라 고르는 동안 원본 행을 잠근다 (V17·V31과 같음)
   CALL SYS_BATCH_RUN_START('DLV_NON_ORDER_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
     CALL SYS_POLICY_TEXT('STOCK_POLICY', 'CORPORATE_TAX_FILING_DUE', k_tax);  -- 'MM-DD'
     -- ① 비주문 요청만 담긴 출고 (운송장 상품 → 출고 요청 상품 → 출고 요청)
-    DROP TEMPORARY TABLE IF EXISTS TMP_DLV_NO_SHIP, TMP_DLV_NO_DEL, TMP_DLV_NO_REQ, TMP_DLV_HIST, TMP_PURGE_PICK, TMP_PURGE_LOCK;
+    DROP TEMPORARY TABLE IF EXISTS TMP_DLV_NO_SHIP, TMP_DLV_NO_DEL, TMP_DLV_NO_REQ, TMP_DLV_HIST, TMP_DLV_OUT, TMP_PURGE_PICK, TMP_PURGE_LOCK;
     CREATE TEMPORARY TABLE TMP_DLV_HIST (ID BIGINT PRIMARY KEY) ENGINE = InnoDB;
+    CREATE TEMPORARY TABLE TMP_DLV_OUT (ID BIGINT PRIMARY KEY) ENGINE = InnoDB;
     CREATE TEMPORARY TABLE TMP_PURGE_PICK (ID BIGINT PRIMARY KEY) ENGINE = InnoDB;
     CREATE TEMPORARY TABLE TMP_PURGE_LOCK (ID BIGINT PRIMARY KEY, GRP VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL) ENGINE = InnoDB;
     CREATE TEMPORARY TABLE TMP_DLV_NO_SHIP (SHIPMENT_ID BIGINT PRIMARY KEY) ENGINE = InnoDB;
@@ -926,12 +968,14 @@ BEGIN
          OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
                       JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
                      WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND (r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED') OR (r.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND r.MANUAL_CHECK_RESOLVED_AT IS NULL))));
-    DELETE t FROM TMP_DLV_NO_SHIP t JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = t.SHIPMENT_ID
+    DELETE FROM TMP_DLV_OUT;
+    INSERT IGNORE INTO TMP_DLV_OUT SELECT t.SHIPMENT_ID FROM TMP_DLV_NO_SHIP t JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = t.SHIPMENT_ID
      WHERE (s.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND s.MANUAL_CHECK_RESOLVED_AT IS NULL)
         OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND w.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND w.MANUAL_CHECK_RESOLVED_AT IS NULL)
         OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
                      JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
                     WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND (r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED') OR (r.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND r.MANUAL_CHECK_RESOLVED_AT IS NULL)));
+    DELETE t FROM TMP_DLV_NO_SHIP t JOIN TMP_DLV_OUT x ON x.ID = t.SHIPMENT_ID;
 
     -- ② 개인정보: 종결 + 1년 (DC-41 A, DC-229 A)
     DELETE FROM TMP_PURGE_PICK;
@@ -950,6 +994,15 @@ BEGIN
       INSERT INTO TMP_PURGE_LOCK (ID)
         SELECT r.SHIPMENT_ID FROM TMP_PURGE_PICK k STRAIGHT_JOIN DLV_SHIPMENT r FORCE INDEX (PRIMARY) ON r.SHIPMENT_ID = k.ID FOR UPDATE OF r SKIP LOCKED;
       SET m = ROW_COUNT();
+      -- 고른 뒤 예외 처리가 열렸으면 뺀다 (①-2와 같은 조건)
+      DELETE FROM TMP_DLV_OUT;
+      INSERT IGNORE INTO TMP_DLV_OUT SELECT l.ID FROM TMP_PURGE_LOCK l JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = l.ID
+     WHERE (s.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND s.MANUAL_CHECK_RESOLVED_AT IS NULL)
+        OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND w.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND w.MANUAL_CHECK_RESOLVED_AT IS NULL)
+        OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
+                     JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
+                    WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND (r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED') OR (r.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND r.MANUAL_CHECK_RESOLVED_AT IS NULL)));
+      DELETE l FROM TMP_PURGE_LOCK l JOIN TMP_DLV_OUT x ON x.ID = l.ID;
       UPDATE TMP_PURGE_LOCK l STRAIGHT_JOIN DLV_SHIPMENT s FORCE INDEX (PRIMARY) ON s.SHIPMENT_ID = l.ID
        SET s.RECIPIENT_NM = NULL, s.RECIPIENT_MOBILE_PHONE_NUMBER_ENC = NULL, s.POSTAL_CODE_VAL = NULL, s.ROAD_ADDR = NULL,
            s.LOT_NUMBER_ADDR = NULL, s.DETAIL_ADDRESS_ENC = NULL, s.DELIVERY_REQUEST_ENC = NULL, s.PII_PURGED_AT = NOW(6),
@@ -983,6 +1036,11 @@ BEGIN
       INSERT INTO TMP_PURGE_LOCK (ID)
         SELECT r.SHIPMENT_ID FROM TMP_PURGE_PICK k STRAIGHT_JOIN DLV_SHIPMENT r FORCE INDEX (PRIMARY) ON r.SHIPMENT_ID = k.ID FOR UPDATE OF r SKIP LOCKED;
       SET m = ROW_COUNT();
+      -- 고른 뒤 상품이 담겼으면 뺀다
+      DELETE FROM TMP_DLV_OUT;
+      INSERT IGNORE INTO TMP_DLV_OUT
+        SELECT l.ID FROM TMP_PURGE_LOCK l JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_ID = l.ID JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID;
+      DELETE l FROM TMP_PURGE_LOCK l JOIN TMP_DLV_OUT x ON x.ID = l.ID;
       UPDATE TMP_PURGE_LOCK l STRAIGHT_JOIN DLV_SHIPMENT s FORCE INDEX (PRIMARY) ON s.SHIPMENT_ID = l.ID
        SET s.RECIPIENT_NM = NULL, s.RECIPIENT_MOBILE_PHONE_NUMBER_ENC = NULL, s.POSTAL_CODE_VAL = NULL, s.ROAD_ADDR = NULL,
            s.LOT_NUMBER_ADDR = NULL, s.DETAIL_ADDRESS_ENC = NULL, s.DELIVERY_REQUEST_ENC = NULL, s.PII_PURGED_AT = NOW(6),
@@ -991,8 +1049,7 @@ BEGIN
      WHERE s.SHIPMENT_STATUS_CD IN ('AWAITING_DISPATCH', 'CANCELED_BEFORE_DISPATCH') AND s.STATUS_CHANGED_AT < CURDATE() - INTERVAL 7 DAY AND s.PII_PURGED_AT IS NULL
        AND s.VALID_WAYBILL_CNT = 0
        AND NOT (s.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND s.MANUAL_CHECK_RESOLVED_AT IS NULL)
-       AND NOT (s.SHIPMENT_STATUS_CD = 'AWAITING_DISPATCH' AND s.CANCEL_REQUESTED_AT IS NOT NULL)
-       AND NOT EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID = s.SHIPMENT_ID);
+       AND NOT (s.SHIPMENT_STATUS_CD = 'AWAITING_DISPATCH' AND s.CANCEL_REQUESTED_AT IS NOT NULL);
       SET v_empty = ROW_COUNT();
       COMMIT;
       SET v_locked = v_locked + (v_n - m);
@@ -1017,27 +1074,35 @@ BEGIN
       HAVING SUM(w.SHIPMENT_ID NOT IN (SELECT SHIPMENT_ID FROM TMP_DLV_NO_DEL)) = 0;
     -- 건너뜀: 요청이 지울 대상이 아니거나, 다른 요청·이력이 이 출고의 운송장·줄·출고를 가리킴
     -- (임시 테이블은 한 문장에서 두 번 열 수 없어 조건마다 따로 지운다)
-    DELETE d FROM TMP_DLV_NO_DEL d
+    DELETE FROM TMP_DLV_OUT;
+    INSERT IGNORE INTO TMP_DLV_OUT SELECT d.SHIPMENT_ID FROM TMP_DLV_NO_DEL d
      WHERE EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
                     JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
                    WHERE w.SHIPMENT_ID = d.SHIPMENT_ID AND ri.SHIPMENT_REQUEST_ID NOT IN (SELECT SHIPMENT_REQUEST_ID FROM TMP_DLV_NO_REQ));
-    DELETE d FROM TMP_DLV_NO_DEL d
+    DELETE d FROM TMP_DLV_NO_DEL d JOIN TMP_DLV_OUT x ON x.ID = d.SHIPMENT_ID;
+    DELETE FROM TMP_DLV_OUT;
+    INSERT IGNORE INTO TMP_DLV_OUT SELECT d.SHIPMENT_ID FROM TMP_DLV_NO_DEL d
      WHERE EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST r JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = r.SOURCE_SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID = d.SHIPMENT_ID)
         OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM o JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = o.ORIGINAL_SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID = d.SHIPMENT_ID);
-    DELETE d FROM TMP_DLV_NO_DEL d
+    DELETE d FROM TMP_DLV_NO_DEL d JOIN TMP_DLV_OUT x ON x.ID = d.SHIPMENT_ID;
+    DELETE FROM TMP_DLV_OUT;
+    INSERT IGNORE INTO TMP_DLV_OUT SELECT d.SHIPMENT_ID FROM TMP_DLV_NO_DEL d
      WHERE EXISTS (SELECT 1 FROM DLV_SHIPMENT_STATUS_HIST h
                    WHERE (h.SOURCE_SHIPMENT_ID = d.SHIPMENT_ID OR h.SOURCE_SHIPMENT_WAYBILL_ID IN (SELECT SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = d.SHIPMENT_ID))
                      AND NOT (h.SHIPMENT_ID <=> d.SHIPMENT_ID)
                      AND (h.SHIPMENT_REQUEST_ID IS NULL OR h.SHIPMENT_REQUEST_ID NOT IN (SELECT SHIPMENT_REQUEST_ID FROM TMP_DLV_NO_REQ)));
-    SET v_skip = (SELECT COUNT(*) FROM DLV_SHIPMENT s JOIN TMP_DLV_NO_SHIP t ON t.SHIPMENT_ID = s.SHIPMENT_ID
+    DELETE d FROM TMP_DLV_NO_DEL d JOIN TMP_DLV_OUT x ON x.ID = d.SHIPMENT_ID;
+    SELECT COUNT(*) INTO v_skip FROM DLV_SHIPMENT s JOIN TMP_DLV_NO_SHIP t ON t.SHIPMENT_ID = s.SHIPMENT_ID
                    WHERE COALESCE(s.SHIPPED_AT, s.CLOSED_AT) IS NOT NULL
-                     AND STR_TO_DATE(CONCAT(YEAR(COALESCE(s.SHIPPED_AT, s.CLOSED_AT)) + 1, '-', k_tax), '%Y-%m-%d') + INTERVAL 5 YEAR < CURDATE())
-                 - (SELECT COUNT(*) FROM TMP_DLV_NO_DEL);
+                     AND STR_TO_DATE(CONCAT(YEAR(COALESCE(s.SHIPPED_AT, s.CLOSED_AT)) + 1, '-', k_tax), '%Y-%m-%d') + INTERVAL 5 YEAR < CURDATE();
+    SET v_skip = v_skip - (SELECT COUNT(*) FROM TMP_DLV_NO_DEL);
     -- 남은 출고에 담긴 요청만 지운다
-    DELETE q FROM TMP_DLV_NO_REQ q
+    DELETE FROM TMP_DLV_OUT;
+    INSERT IGNORE INTO TMP_DLV_OUT SELECT q.SHIPMENT_REQUEST_ID FROM TMP_DLV_NO_REQ q
      WHERE EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
                     JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
                    WHERE ri.SHIPMENT_REQUEST_ID = q.SHIPMENT_REQUEST_ID AND w.SHIPMENT_ID NOT IN (SELECT SHIPMENT_ID FROM TMP_DLV_NO_DEL));
+    DELETE q FROM TMP_DLV_NO_REQ q JOIN TMP_DLV_OUT x ON x.ID = q.SHIPMENT_REQUEST_ID;
 
     -- ④ 자식부터: 상태 이력(자기 참조는 늦은 행부터) → 운송장 상품 → 운송장(재발행은 늦은 행부터) → 요청 상품 → 요청 → 출고
     -- 출고가 하나라도 잠겨 있으면 이번에는 하지 않고 다음 실행으로 넘긴다 (출고와 요청이 서로 이어져 일부만 지울 수 없다. 개인정보는 ②에서 이미 비웠다)
@@ -1048,7 +1113,9 @@ BEGIN
       BEGIN
         DECLARE EXIT HANDLER FOR 1205, 1213, 1451
         BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
           ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
           SET v_req = 0; SET v_ship = 0; SET v_locked = v_locked + v_n;
         END;
         START TRANSACTION;
@@ -1090,7 +1157,7 @@ BEGIN
     END IF;
     CALL SYS_BATCH_RUN_PROGRESS(v_run, v_ship);
 
-    DROP TEMPORARY TABLE IF EXISTS TMP_DLV_NO_SHIP, TMP_DLV_NO_DEL, TMP_DLV_NO_REQ, TMP_DLV_HIST, TMP_PURGE_PICK, TMP_PURGE_LOCK;
+    DROP TEMPORARY TABLE IF EXISTS TMP_DLV_NO_SHIP, TMP_DLV_NO_DEL, TMP_DLV_NO_REQ, TMP_DLV_HIST, TMP_DLV_OUT, TMP_PURGE_PICK, TMP_PURGE_LOCK;
     CALL SYS_BATCH_RUN_END_LOCKED(v_run, v_locked,
          JSON_OBJECT('piiPurgedShipments', v_pii, 'piiPurgedEmptyShipments', v_empty, 'keptUnfinishedShipments', v_kept, 'deletedShipments', v_ship, 'deletedRequests', v_req,
                      'skippedReferencedShipments', v_skip, 'mergedWithOrderShipments', v_merged));
