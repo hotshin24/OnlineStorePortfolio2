@@ -109,6 +109,7 @@ public class AdminQueryService {
 
     private final AdminExcelExporter exporter;
     private final com.shop.member.service.MemberGradeService grades;
+    private final com.shop.member.service.GuardianConsentService guardians;
     private final AdminQueryMapper mapper;
     private final AdminQueryProperties props;
     private final FieldCipher cipher;
@@ -124,13 +125,14 @@ public class AdminQueryService {
     private final AdminAuthorization authz;
 
     public AdminQueryService(AdminQueryMapper mapper, AdminQueryProperties props, FieldCipher cipher, Hasher hasher, Clock clock,
-                             BusinessCalendar calendar, AdminExcelExporter exporter, com.shop.member.service.MemberGradeService grades,
+                             BusinessCalendar calendar, AdminExcelExporter exporter, com.shop.member.service.MemberGradeService grades, com.shop.member.service.GuardianConsentService guardians,
                              PolicyValues policies, com.shop.order.service.ResaleCheckService resale, PiiArchive archive, AdminAuthorization authz) {
         this.archive = archive;
         this.authz = authz;
         this.resale = resale;
         this.policies = policies;
         this.grades = grades;
+        this.guardians = guardians;
         this.exporter = exporter;
         this.calendar = calendar;
         this.mapper = mapper;
@@ -298,6 +300,7 @@ public class AdminQueryService {
         m.put("BASE_GRADE_CD", grades.baseGradeCd(memberId, (String) m.get("MANUAL_GRADE_YN"), ((Number) m.get("GRADE_ID")).longValue()));   // 수동 지정 전 등급 (IM-671 A)
         body.put("gradeHists", mapper.findMemberGradeHists(memberId, RECENT_GRADE_HISTS));
         body.put("consents", mapper.findMemberConsents(memberId));
+        body.put("guardianConsent", guardians.view(memberId));   // 법정대리인 동의의 마지막 상태. 대리인 이름은 가림
         body.put("activeDeviceCnt", mapper.countActiveDevices(memberId, LocalDateTime.now(clock)));
         body.put("recentOrders", mapper.findMemberRecentOrders(memberId, RECENT_ORDERS));
         return new Result(body, PiiAccessLogger.Subject.member(memberId), null);

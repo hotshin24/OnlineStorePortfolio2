@@ -363,7 +363,8 @@ class AdminQueryTest {
                 .andExpect(jsonPath("$.member.EMAIL_MASKED").value(org.hamcrest.Matchers.startsWith(email.substring(0, 2) + "*")))
                 .andExpect(jsonPath("$.member.BIRTH_DT").value(org.hamcrest.Matchers.endsWith("-**-**")))
                 .andExpect(jsonPath("$.consents").isArray()).andExpect(jsonPath("$.recentOrders").isArray())
-                .andExpect(jsonPath("$.activeDeviceCnt").isNumber()).andReturn();
+                .andExpect(jsonPath("$.activeDeviceCnt").isNumber())
+                .andExpect(jsonPath("$.guardianConsent.active").isBoolean()).andExpect(jsonPath("$.guardianConsent.open").value(false)).andReturn();
         assertThat(d.getResponse().getContentAsString()).doesNotContain(email).doesNotContain(mobile);
         mvc.perform(reason(kim.with(post("/api/admin/members/" + no + "/unmask")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"groups\": [\"CONTACT\", \"IDENTITY\"]}")))
