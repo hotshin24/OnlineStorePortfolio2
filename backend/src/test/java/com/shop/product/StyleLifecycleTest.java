@@ -54,6 +54,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -130,7 +131,7 @@ class StyleLifecycleTest {
         maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
         savedStyles = jdbc.queryForList("SELECT STYLE_ID, " + STATUS_COLS + " FROM PRD_STYLE");
         savedColors = jdbc.queryForList("SELECT STYLE_COLOR_ID, SALE_STATUS_CHANGED_AT, " + STATUS_COLS + " FROM PRD_STYLE_COLOR");
-        savedSkus = jdbc.queryForList("SELECT SKU_ID, SALE_STATUS_CHANGED_AT, " + STATUS_COLS + " FROM PRD_SKU");
+        savedSkus = jdbc.queryForList("SELECT SKU_ID, SIZE_NOTICE_CN, SALE_STATUS_CHANGED_AT, " + STATUS_COLS + " FROM PRD_SKU");
         savedSet = jdbc.queryForList("SELECT * FROM PRD_SET_COMPONENT");
         savedColorMaster = jdbc.queryForList("SELECT COLOR_ID, FIRST_USED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PRD_COLOR");
         savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
@@ -411,6 +412,52 @@ class StyleLifecycleTest {
         assertThat(max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG")).isEqualTo(after1);
     }
 
+    // ---------------------------------------------------------------- 파는 상품의 사이즈 안내 (사이즈수정 A)
+
+    @Test
+    @DisplayName("사이즈 안내 수정: 문구 한 칸만 바뀌고 앞뒤 문구와 고친 사람, 시각이 변경 기록에 남는다. 같은 문구는 기록하지 않고, 167자를 넘거나 옛 행 버전이면 거절")
+    void sizeNotice() {
+        String rest = "SELECT JSON_OBJECT('m', SIZE_MEASUREMENT_OVERRIDE_JSON, 'd', DISPLAY_YN, 's', SORT_SN, 'b', BARCODE_NO, 'e', EXTRA_PRICE_AMT, 'x', BOX_SIZE_CD) FROM PRD_SKU WHERE SKU_ID = 9";
+        String before = jdbc.queryForObject("SELECT SIZE_NOTICE_CN FROM PRD_SKU WHERE SKU_ID = 9", String.class), others = jdbc.queryForObject(rest, String.class);
+        long v = skuVer(9);
+        assertThat(as(MD, () -> styles.updateSizeNotice(9, v, "  Runs 2cm shorter.  ")).rowVer()).isEqualTo(v + 1);
+        assertThat(jdbc.queryForObject("SELECT CONCAT(SIZE_NOTICE_CN, '/', ROW_VER, '/', UPDATED_BY) FROM PRD_SKU WHERE SKU_ID = 9", String.class)).isEqualTo("Runs 2cm shorter./" + (v + 1) + "/7");
+        assertThat(jdbc.queryForObject(rest, String.class)).isEqualTo(others);
+        Map<String, Object> log = jdbc.queryForMap("SELECT * FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", maxChange);   // 한 행뿐
+        assertThat(log).containsEntry("TARGET_TABLE_NM", "PRD_SKU").containsEntry("TARGET_ROW_ID", 9L).containsEntry("CREATED_BY", "7");
+        assertThat(log.toString()).contains(before, "Runs 2cm shorter.", "SIZE_NOTICE_CN").doesNotContain("SIZE_MEASUREMENT_OVERRIDE_JSON");
+        assertThat(log.get("LOGGED_AT").toString()).startsWith(NOW.toLocalDate().toString());
+
+        assertThat(as(MD, () -> styles.updateSizeNotice(9, v + 1, "Runs 2cm shorter.")).rowVer()).isEqualTo(v + 1);
+        assertThatThrownBy(() -> as(MD, () -> styles.updateSizeNotice(9, v, "Old"))).isInstanceOf(com.shop.common.persistence.RowVersionConflictException.class);
+        assertError(() -> as(MD, () -> styles.updateSizeNotice(9, v + 1, "a".repeat(168))), ErrorCode.STYLE_INPUT_INVALID);
+        as(MD, () -> styles.updateSizeNotice(9, v + 1, " "));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_SKU WHERE SKU_ID = 9 AND SIZE_NOTICE_CN IS NULL", Integer.class)).isEqualTo(1);
+        long draftSku = jdbc.queryForObject("SELECT MAX(k.SKU_ID) FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = ?", Long.class, draft(null));
+        assertError(() -> as(MD, () -> styles.updateSizeNotice(draftSku, 0, "New")), ErrorCode.STYLE_NOT_EDITABLE);   // 승인 전은 SKU 편집에서
+    }
+
+    @Test
+    @DisplayName("동시성: 두 관리자가 같은 SKU의 사이즈 안내를 함께 고치면 한 명만 되고 다른 한 명은 행 버전 충돌. 변경 기록도 하나")
+    void sizeNoticeTogether() throws Exception {
+        long v = skuVer(9);
+        List<String> r = run2(() -> noticeOutcome(MD, v, "First"), () -> noticeOutcome(12, v, "Second"));
+        assertThat(r).containsExactlyInAnyOrder("OK", "CONFLICT");
+        assertThat(skuVer(9)).isEqualTo(v + 1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", Integer.class, maxChange)).isEqualTo(1);
+    }
+
+    private String noticeOutcome(long admin, long rowVer, String text) {
+        try {
+            as(admin, () -> styles.updateSizeNotice(9, rowVer, text));
+            return "OK";
+        } catch (com.shop.common.persistence.RowVersionConflictException e) {
+            return "CONFLICT";
+        }
+    }
+
+    private long skuVer(long id) { return jdbc.queryForObject("SELECT ROW_VER FROM PRD_SKU WHERE SKU_ID = ?", Long.class, id); }
+
     // ---------------------------------------------------------------- HTTP (IM-275 A)
 
     @Test
@@ -435,11 +482,23 @@ class StyleLifecycleTest {
         mvc.perform(choi.with(post("/api/admin/skus/7/sale-status")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"action\": \"SUSPEND\", \"reasonCd\": \"QUALITY_ISSUE\"}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+        // 사이즈 안내 (사이즈수정 A): 담당 브랜드 밖 403, 다른 칸을 함께 보내면 400이고 아무것도 바뀌지 않음
+        String notice = "/api/admin/skus/9/size-notice", old = jdbc.queryForObject("SELECT SIZE_NOTICE_CN FROM PRD_SKU WHERE SKU_ID = 9", String.class);
+        long ver = skuVer(9);
+        mvc.perform(choi.with(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(notice)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rowVer\": " + ver + ", \"sizeNotice\": \"x\"}")).andExpect(status().isForbidden());
+        for (String extra : List.of("\"sizeMeasurementOverride\": {}", "\"displayYn\": \"N\"", "\"itemNotice\": {}", "\"countryOfOriginCd\": \"KR\""))
+            mvc.perform(kim.with(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(notice)).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"rowVer\": " + ver + ", \"sizeNotice\": \"x\", " + extra + "}")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("STYLE_INPUT_INVALID"));
+        assertThat(jdbc.queryForObject("SELECT SIZE_NOTICE_CN FROM PRD_SKU WHERE SKU_ID = 9", String.class)).isEqualTo(old);
         assertThat(saleStatus("PRD_SKU", "SKU_ID", 7)).isEqualTo("ON_SALE");
         // 된 작업만 1행씩, 거절된 요청은 남지 않음 (STB-85)
         assertThat(actionLogs()).containsExactly("STATUS_CHANGE PRD_STYLE 판매 상태 변경");
         assertThat(jdbc.queryForObject("SELECT CONCAT(TARGET_ROW_ID, ' ', REFERENCE_JSON->>'$.\"동작\"', ' ', REFERENCE_JSON->>'$.\"사유코드\"') FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?",
                 String.class, maxAction)).isEqualTo("4 SUSPEND QUALITY_ISSUE");
+        mvc.perform(kim.with(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(notice)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rowVer\": " + ver + ", \"sizeNotice\": \"Runs short.\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.rowVer").value(ver + 1));
+        assertThat(actionLogs()).hasSize(2).last().asString().contains("사이즈 안내 수정");
     }
 
     /** 이 시험이 남긴 관리자 작업 로그: 유형, 대상 테이블, 작업 (STB-85) */
