@@ -34,6 +34,9 @@ public interface PromotionMapper {
     Long findPolicyIdByCode(@Param("code") String code);
     Policy findPolicy(@Param("id") long id, @Param("now") LocalDateTime now);
     /** 정의 행 배타 잠금 (관리자 수정·결정·중지) */
+    int updateMaxIssue(Policy p);
+    int updateBudgetAmt(@Param("policyId") long policyId, @Param("amt") long amt);
+    int closeTarget(Target t);
     Policy lockPolicy(@Param("id") long id);
     /** 정의 행 공유 잠금 (발급). 중지와 줄을 선다 */
     Policy lockPolicyShared(@Param("id") long id);

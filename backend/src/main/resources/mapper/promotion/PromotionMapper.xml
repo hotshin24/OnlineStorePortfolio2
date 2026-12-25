@@ -83,6 +83,20 @@
          WHERE DISCOUNT_POLICY_ID = #{discountPolicyId} AND ISSUED_QTY = 0
     </update>
 
+    <!-- 시작 뒤 수정. 발급 누계보다 작아지는 것은 DB CHECK도 막는다 -->
+    <update id="updateMaxIssue">
+        UPDATE PRM_DISCOUNT_POLICY_RULE SET MAX_ISSUE_QTY = #{maxIssueQty}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DISCOUNT_POLICY_ID = #{discountPolicyId}
+    </update>
+
+    <update id="updateBudgetAmt">UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = #{amt} WHERE DISCOUNT_POLICY_ID = #{policyId}</update>
+
+    <!-- 지난 주문이 어느 대상으로 할인받았는지 알 수 있게 지우지 않고 끝 시각을 적는다 (PM-169 A) -->
+    <update id="closeTarget">
+        UPDATE PRM_DISCOUNT_POLICY_TARGET SET TARGET_APPLY_END_AT = #{targetApplyEndAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DISCOUNT_POLICY_TARGET_ID = #{discountPolicyTargetId} AND TARGET_APPLY_END_AT IS NULL
+    </update>
+
     <update id="updateApprovalStatus">
         UPDATE PRM_DISCOUNT_POLICY
            SET APPROVAL_STATUS_CD = #{approvalStatusCd}, ROW_VER = ROW_VER + 1,

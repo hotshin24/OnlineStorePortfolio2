@@ -20,6 +20,7 @@ import com.shop.promotion.service.DiscountBudgetService;
 import com.shop.promotion.service.DiscountPolicyService;
 import com.shop.promotion.service.DiscountPolicyService.Detail;
 import com.shop.promotion.service.DiscountPolicyService.PolicyInput;
+import com.shop.promotion.service.DiscountPolicyService.RunningInput;
 import com.shop.promotion.service.DiscountPolicyService.TargetInput;
 import com.shop.promotion.service.MemberCouponAdminService;
 import org.junit.jupiter.api.AfterEach;
@@ -532,6 +533,57 @@ class CouponPolicyTest {
         enter(3, "FIRSTA", 1);
         enter(3, "FIRSTB");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE MEMBER_ID = 3 AND COUPON_STATUS_CD = 'AVAILABLE' AND MEMBER_COUPON_ID > ?", Integer.class, maxCoupon)).isEqualTo(3);
+    }
+
+    // ---------------------------------------------------------------- 시작 뒤 수정
+
+    private static RunningInput running(LocalDateTime end, Integer max, Long budget, List<TargetInput> targets) {
+        return new RunningInput("관리", "고객 이름", "유의", end, max, budget, targets);
+    }
+
+    @Test
+    @DisplayName("시작 뒤 수정: 종료일, 발급 수 늘리기, 예산, 이름, 상품 대상 추가는 되고 변경 기록이 남는다. 줄이기·결재가 필요한 변경·등급 조건은 거절")
+    void changeRunning() {
+        TargetInput coat = new TargetInput("STYLE", "EXCLUDE", 1, "NEW_ARRIVAL"), grade = new TargetInput("MEMBER_GRADE", "EXCLUDE", 1, "OTHER");
+        Detail d = create(code("RUNA").max(10).budget(5_000_000).targets(coat).build());
+        String no = d.policy().discountPolicyNo;
+        long id = d.policy().discountPolicyId;
+        assertError(() -> as(1, () -> policies.change(1, no, 0, running(END, 20, 5_000_000L, null), null)), ErrorCode.DISCOUNT_POLICY_STATE);   // 시작 전
+        LocalDateTime at = START.plusHours(2), shorter = END.minusDays(3);
+        clock.set(at);
+        enter(3, "RUNA");
+        ok(() -> budget.reserve(id, 1, 3_000_000, null, at));
+        for (RunningInput bad : List.of(running(END, 9, 5_000_000L, null), running(END, 10, null, null), running(at, 10, 5_000_000L, null), running(END, 10, 2_999_999L, null),
+                running(END, 10, 5_000_000L, List.of(coat, grade)), running(END, 10, 5_000_000L, List.of(coat, coat))))
+            assertError(() -> as(1, () -> policies.change(1, no, 0, bad, null)), ErrorCode.DISCOUNT_POLICY_INVALID);
+        assertError(() -> as(1, () -> policies.change(1, no, 0, running(END, 10, 10_000_001L, null), null)), ErrorCode.DISCOUNT_POLICY_STATE);
+        assertThat(policies.detail(no).policy().rowVer).isZero();
+
+        Detail c = as(1, () -> policies.change(1, no, 0, running(shorter, 20, 3_000_000L, List.of(new TargetInput("STYLE", "EXCLUDE", 2, "LOW_MARGIN"))), null));
+        assertThat(c.policy().policyEndAt + "/" + c.policy().maxIssueQty + "/" + c.policy().budgetAmt + "/" + c.policy().customerDisplayNm + "/" + c.policy().rowVer)
+                .isEqualTo(shorter + "/20/3000000/고객 이름/1");
+        assertThat(c.targets()).singleElement().satisfies(t -> assertThat(t.styleId + ":" + t.targetApplyStartAt).isEqualTo("2:" + at));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_DISCOUNT_POLICY_TARGET WHERE DISCOUNT_POLICY_ID = ? AND STYLE_ID = 1 AND TARGET_APPLY_END_AT = ?", Integer.class, id, at)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", Integer.class, maxChange)).isEqualTo(2);   // 정의 1행, 규칙 1행
+        run(() -> budget.settle(1, 77, at));
+        assertThat(sums(id)).isEqualTo("0/3000000/Y");
+        as(1, () -> policies.change(1, no, 1, running(shorter, 20, 3_000_001L, null), null));
+        assertThat(sums(id)).isEqualTo("0/3000000/N");   // 예산을 늘리면 소진이 풀린다
+        assertThatThrownBy(() -> as(1, () -> policies.change(1, no, 1, running(shorter, 20, 3_000_001L, null), null))).isInstanceOf(RowVersionConflictException.class);
+    }
+
+    @Test
+    @DisplayName("시작 뒤 수정: 결재받은 할인은 승인값 안에서만 바뀐다. 제외를 더하면 그대로 승인, 제외를 풀거나 종료를 늘리면 거절")
+    void changeRunningApproved() {
+        TargetInput one = new TargetInput("STYLE", "EXCLUDE", 1, "NEW_ARRIVAL"), two = new TargetInput("STYLE", "EXCLUDE", 2, "NEW_ARRIVAL");
+        String no = create(code("RUNB").max(3_000).targets(one).reason("연말").build()).policy().discountPolicyNo;
+        as(7, () -> policies.approve(7, no, 0, null, null));
+        clock.set(START.plusHours(1));
+        assertThat(as(1, () -> policies.change(1, no, 1, running(END, 3_000, null, List.of(one, two)), null)).policy().approvalStatusCd).isEqualTo("APPROVED");
+        assertError(() -> as(1, () -> policies.change(1, no, 2, running(END, 3_000, null, List.of(two)), null)), ErrorCode.DISCOUNT_POLICY_STATE);
+        assertError(() -> as(1, () -> policies.change(1, no, 2, running(END.plusDays(1), 3_000, null, null), null)), ErrorCode.DISCOUNT_POLICY_INVALID);   // 쿠폰 사용 종료를 넘김
+        assertError(() -> as(1, () -> policies.change(1, no, 2, running(END, 3_001, null, null), null)), ErrorCode.DISCOUNT_POLICY_STATE);
+        assertThat(as(1, () -> policies.change(1, no, 2, running(END, 3_000, null, List.of(one)), null)).targets()).hasSize(1);   // 승인받은 처음 대상까지는 되돌릴 수 있다
     }
 
     // ---------------------------------------------------------------- 만료 배치와 매일 검증

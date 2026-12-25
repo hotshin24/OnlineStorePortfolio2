@@ -73,6 +73,7 @@ public final class PromotionRows {
         public Long gradeId;
         public String exclusionReasonCd;
         public LocalDateTime targetApplyStartAt;
+        public LocalDateTime targetApplyEndAt;
         /** 읽을 때만: 회원 등급 대상의 등급 코드 (등급 버전이 바뀌어도 코드로 판정, PM-19 A) */
         public String gradeCd;
         /** 읽을 때만: 화면에 보일 코드와 이름 */
