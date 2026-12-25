@@ -7,7 +7,7 @@ import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT, type AgentFace } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { isDone, readAnswer, type AiRun } from "../../../lib/aiRun";
-import { childrenOf, earlyDiscount, isEnded, isSkipped, metricsOf, rankRead, type Child, type Meeting, type Metrics } from "../../../lib/meeting";
+import { checksRead, childrenOf, earlyDiscount, isEnded, isSkipped, metricsOf, rankRead, type Child, type Meeting, type Metrics } from "../../../lib/meeting";
 import { canOps, clock, fetchOpsRun, ms, type Reading, type RunTree } from "../../../lib/opsCenter";
 import { can, useMe } from "../../../lib/session";
 import { RunLanes } from "../../ops-center/AiRunOpsPage";
@@ -117,8 +117,9 @@ function AgentCard({ c, question, basis: b, m, short }: { c: Child; question?: s
   const f = faceOf(c.agentCd, c.name), id = `agent-${c.agentCd}`, live = c.status === "RUNNING" || c.status === "ACCEPTED", ok = c.status === "SUCCEEDED" || c.status === "PARTIALLY_SUCCEEDED";
   const answer = c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
   const early = ok ? earlyDiscount(c, question) : null;
+  const k = ok ? checksRead(c) : null, found = k ? [k.violated && TEXT.violated(k.violated), k.failed && TEXT.runFailed(k.failed), k.unverified && TEXT.unverified(k.unverified)].filter((x) => !!x) : [];
   // 종합된 값이 있으면 그것을, 아니면 끝난 순간 표에서 읽은 수
-  const line = !ok ? null : c.agentCd === "PRICE_REVIEW" && m?.discount ? `${TEXT.discount} ${m.discount}%` : c.agentCd === "SALES_ANALYST" && m?.rank ? `${TEXT.rank(m.rank.period)} ${m.rank.rank}위` : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? `${TEXT.stock} ${m.stock.qty}장` : early ? `${TEXT.discount} ${early}%` : f.done;
+  const line = !ok ? null : c.agentCd === "PRICE_REVIEW" && m?.discount ? `${TEXT.discount} ${m.discount}%` : c.agentCd === "SALES_ANALYST" && m?.rank ? `${TEXT.rank(m.rank.period)} ${m.rank.rank}위` : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? `${TEXT.stock} ${m.stock.qty}장` : early ? `${TEXT.discount} ${early}%` : found.join(" · ") || f.done;
   return (
     <li className={`${styles.card} ${live ? styles.cardLive : ""} ${c.status === "FAILED" ? styles.cardBad : ""} ${isSkipped(c) ? styles.cardSkip : ""}`} style={colors(f)} data-agent={c.agentCd} aria-labelledby={id}>
       <h3 id={id}><Icon name={f.icon} />{f.name}</h3>
@@ -128,6 +129,7 @@ function AgentCard({ c, question, basis: b, m, short }: { c: Child; question?: s
       {isSkipped(c) && <p>{c.status === "NOT_PERMITTED" ? "이 자료를 볼 권한이 없어 분석하지 않았습니다." : "지금 사용할 수 없어 분석하지 않았습니다."} {TEXT.notNormal}</p>}
       {ok && (short ? <p className={styles.oneLine}>{line}</p>
         : early ? <><p className={styles.num} data-num>{early}<small>%</small></p><p className={styles.what}>{TEXT.discount}</p></>
+          : found.length ? found.map((x, i) => <p key={x} className={i === 0 ? styles.plain : styles.oneLine}>{x}</p>)
           : rankRead(c, question) ? <><p className={styles.plain} data-num>{TEXT.rankRead}</p><p>{TEXT.periodLater}</p></>
             : <p className={styles.plain} data-num>{f.done}</p>)}
       {ok && <p className={styles.from}><b>{TEXT.dbValue}</b> {b ? [b.what, b.period, b.scope, b.readAt && `${clock(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ") : f.target}</p>}
