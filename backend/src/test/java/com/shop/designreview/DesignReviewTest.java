@@ -161,6 +161,12 @@ class DesignReviewTest {
         assertThat(at(m, "items", 0, "left")).isEqualTo("BIGINT");
         assertThat(at(m, "items", 0, "right")).isEqualTo("DECIMAL(15,0)");
         assertThat(review.compare("FILE", "DB", null, null, 1, 50).get("comparedCnt")).isNull();
+        // 세 쪽을 함께 센 맞음만 있으면 이 두 쪽의 같음은 0이 아니라 모름이고, 다름은 그대로 보인다
+        add(run("bbbbbbbb", c(40, 1, 0), GOOD.replace("[\"DOC\",\"FILE\"]", "[\"ALL\"]"), BAD));
+        Map<String, Object> all = review.compare("DOC", "FILE", null, null, 1, 50);
+        assertThat(all.get("comparedCnt")).isNull();
+        assertThat(at(all, "counts", "MATCH")).isNull();
+        assertThat(at(all, "counts", "MISMATCH")).isEqualTo(1L);
     }
 
     @Test
