@@ -21,12 +21,12 @@ export function ClosingStepDialog({ c, step, onClose, onDone }: { c: ClosingDeta
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState("");
   const s = STEP[step];
-  const m = useSafeAction(["settlementClosing", "settlementClosings", "settlementItemCosts"], (v: { rowVer: number; reasonCn?: string }) => closingStep(c.closingYm, step, v), () => onDone(s.done));
-  const memo = step === "cancel-close" ? "취소하는 까닭 (필수)" : step === "close" && c.openDifferenceCnt > 0 ? "차이를 남기고 마감하는 까닭 (필수)" : null;
+  const m = useSafeAction(["settlementClosing", "settlementClosings", "settlementItemCosts"], (v: { rowVer: number; noteCn?: string }) => closingStep(c.closingYm, step, v), () => onDone(s.done));
+  const memo = step === "cancel-close" ? "취소하는 까닭 (필수)" : step === "close" && c.checks.some((k) => k.levelCd === "MEMO") ? "남은 것이 있는 채 마감하는 까닭 (필수)" : null;
   const ok = (!memo || reason.trim() !== "") && (step !== "finalize" || typed.trim() === c.closingYm);
   return (
     <FormDialog id="closing-form" title={`${ymText(c.closingYm)} ${s.title}`} okText={s.title} ok={ok} busy={m.isPending} error={m.error} onClose={onClose}
-      onSubmit={() => m.mutate({ rowVer: c.rowVer, ...(memo ? { reasonCn: reason.trim() } : {}) })}>
+      onSubmit={() => m.mutate({ rowVer: c.rowVer, ...(memo ? { noteCn: reason.trim() } : {}) })}>
       {step !== "pre-close" && <InfoList rows={[["풀리지 않은 차이", `${num(c.openDifferenceCnt)}건, ${won(c.openDifferenceAmt)}`], ["차변 합계", won(c.debitTotalAmt)], ["대변 합계", won(c.creditTotalAmt)]]} />}
       <p className={form.alert}>{s.warn}</p>
       {memo && <MemoField label={memo} value={reason} onChange={setReason} maxLength={300} />}

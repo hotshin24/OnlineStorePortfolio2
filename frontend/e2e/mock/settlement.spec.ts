@@ -85,18 +85,18 @@ test("마감: 차이가 남으면 까닭을 적어야 하고, 두 번 눌러도 
   await page.getByRole("button", { name: "마감", exact: true }).click();
   const d = page.getByRole("dialog", { name: "2026년 11월 마감" }), go = d.getByRole("button", { name: "마감", exact: true });
   await expect(go).toBeDisabled();
-  await d.getByLabel("차이를 남기고 마감하는 까닭 (필수)").fill("택배사가 12월에 고침");
+  await d.getByLabel("남은 것이 있는 채 마감하는 까닭 (필수)").fill("택배사가 12월에 고침");
   await clean(page);
   s.fail = { code: "SETTLEMENT_SAME_ADMIN", detail: "가마감한 사람은 마감할 수 없습니다." };
   await go.click();
   await expect(d.getByRole("alert")).toContainText("가마감한 사람은 마감할 수 없습니다.");
-  await expect(d.getByLabel("차이를 남기고 마감하는 까닭 (필수)")).toHaveValue("택배사가 12월에 고침");
+  await expect(d.getByLabel("남은 것이 있는 채 마감하는 까닭 (필수)")).toHaveValue("택배사가 12월에 고침");
   s.fail = null;
   s.d = detail({ settlementClosingStatusCd: "CLOSED", closedAt: "2026-12-05T10:00:00", closedByAdminNm: "윤승인" });
   await go.evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
   await expect(page.getByRole("status").filter({ hasText: "마감했습니다." })).toBeVisible();
   expect(s.sent).toHaveLength(2);
-  expect(s.sent[1]).toEqual({ step: "close", body: { rowVer: 3, reasonCn: "택배사가 12월에 고침" } });
+  expect(s.sent[1]).toEqual({ step: "close", body: { rowVer: 3, noteCn: "택배사가 12월에 고침" } });
 });
 
 test("결산 확정: 달을 적어야 하고, 마감 취소는 까닭을 적어야 한다", async ({ page }) => {
@@ -153,6 +153,23 @@ test("차이 처리: 그사이 금액이 바뀌면 새 금액을 확인해야 �
   await go.click();
   await expect(page.getByRole("status").filter({ hasText: "차이를 처리했습니다." })).toBeVisible();
   expect(s.sent).toEqual([1, 2].map((rowVer) => ({ differenceResolutionCd: "ACCEPTED", handlingMemoCn: "규격을 다시 재니 중형이 맞음", rowVer })));
+});
+
+test("끝난 차이는 까닭을 적어 다시 올리고, 응답으로 온 새 건이 열린다", async ({ page }) => {
+  const sent: unknown[] = [];
+  await differences(page, FINANCE, one({ differenceStatusCd: "RESOLVED", differenceResolutionCd: "ACCEPTED", resolvedAt: "2026-12-06T10:00:00", handlingMemoCn: "인정함", actions: { assign: "이미 끝난 차이입니다.", resolve: "이미 끝난 차이입니다.", reraise: null } }));
+  const next = one({ reconciliationDifferenceId: 42, recurrenceSn: 3, previousReconciliationDifferenceId: 41, handlingMemoCn: null });
+  await page.route("**/api/admin/settlement-differences/41/reraise", (r) => { sent.push(r.request().postDataJSON()); return json(r, next); });
+  await page.route("**/api/admin/settlement-differences/42", (r) => json(r, next));
+  const d = page.getByRole("dialog", { name: "차이 건" });
+  await expect(d.getByRole("button", { name: "내가 맡기" })).toHaveCount(0);
+  await expect(d.getByRole("button", { name: "다시 올리기" })).toBeDisabled();
+  await d.getByLabel("다시 올리는 까닭").fill("택배사가 다시 청구함");
+  await clean(page);
+  await d.getByRole("button", { name: "다시 올리기" }).click();
+  await expect(d).toContainText("해결 뒤 다시 나옴, 3번째");
+  await expect(d.getByRole("button", { name: "앞서 해결한 건 보기" })).toBeVisible();
+  expect(sent).toEqual([{ reasonCn: "택배사가 다시 청구함", rowVer: 1 }]);
 });
 
 test("조회 권한만 있으면 처리 칸이 없고, 월 마감 권한이 없으면 메뉴도 없다", async ({ page }) => {

@@ -8,7 +8,7 @@ import { DIFFERENCE_RESOLUTION, DIFFERENCE_STATUS, DIFFERENCE_TYPE, label, RECON
 import { errorText } from "../../lib/errors";
 import { date, dateTime, num } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
-import { assignDifference, fetchDifference, resolveDifference, type DifferenceDetail, side, signed } from "../../lib/settlement";
+import { assignDifference, fetchDifference, reraiseDifference, resolveDifference, type DifferenceDetail, side, signed } from "../../lib/settlement";
 import { useSafeAction } from "../../lib/useSafeAction";
 import { Again, NotReady, SourceNote } from "./SettlementParts";
 import form from "../../components/ui/Form.module.css";
@@ -20,7 +20,7 @@ const KEYS = ["settlementDifference", "settlementDifferences", "settlementClosin
 export function DifferenceDialog({ id, onOpen, onClose, onDone }: { id: number; onOpen: (id: number) => void; onClose: () => void; onDone: (t: string) => void }) {
   const { data: d, error, isLoading, refetch } = useQuery({ queryKey: ["settlementDifference", id], queryFn: () => fetchDifference(id) });
   if (!d) return <Dialog title="차이 건" open onClose={onClose} actions={<button type="button" className={styles.cancel} onClick={onClose}>닫기</button>}><NotReady loading={isLoading} error={error} retry={() => void refetch()} /></Dialog>;
-  return <Body d={d} onOpen={onOpen} onClose={onClose} onDone={onDone} />;
+  return <Body key={id} d={d} onOpen={onOpen} onClose={onClose} onDone={onDone} />;
 }
 
 function Body({ d, onOpen, onClose, onDone }: { d: DifferenceDetail; onOpen: (id: number) => void; onClose: () => void; onDone: (t: string) => void }) {
@@ -31,11 +31,13 @@ function Body({ d, onOpen, onClose, onDone }: { d: DifferenceDetail; onOpen: (id
   const id = d.reconciliationDifferenceId;
   const assign = useSafeAction(KEYS, () => assignDifference(id, d.rowVer), () => {});
   const m = useSafeAction(KEYS, () => resolveDifference(id, { differenceResolutionCd: how, handlingMemoCn: memo.trim(), rowVer: seen.rowVer }), () => onDone("차이를 처리했습니다."));
+  const again = useSafeAction(KEYS, () => reraiseDifference(id, { reasonCn: memo.trim(), rowVer: d.rowVer }), (n: DifferenceDetail) => { setMemo(""); onOpen(n.reconciliationDifferenceId); });
+  const ended = d.differenceStatusCd === "RESOLVED", raisable = ended && "reraise" in d.actions && d.actions.reraise === null;
   const moved = seen.differenceAmt !== d.differenceAmt || seen.ourAmt !== d.ourAmt || seen.counterpartAmt !== d.counterpartAmt;
   if (!moved && seen.rowVer !== d.rowVer) setSeen(d);   // 금액은 그대로고 담당만 바뀐 것
-  const editable = "resolve" in d.actions && d.actions.resolve === null, blocked = [...new Set([d.actions.assign, d.actions.resolve].filter((x): x is string => !!x))];
+  const editable = "resolve" in d.actions && d.actions.resolve === null, blocked = [...new Set((ended ? [d.actions.reraise] : [d.actions.assign, d.actions.resolve]).filter((x): x is string => !!x))];
   const submit = (e: FormEvent) => { e.preventDefault(); if (how && memo.trim() && !moved) m.mutate(undefined); };
-  const err = m.error ?? assign.error;
+  const err = m.error ?? assign.error ?? again.error;
   return (
     <Dialog title="차이 건" open wide onClose={onClose} actions={editable ? <DialogActions busy={m.isPending} ok={!!how && memo.trim() !== "" && !moved} okText="처리" onCancel={onClose} formId="difference-form" /> : <button type="button" className={styles.cancel} onClick={onClose}>닫기</button>}>
       <form id="difference-form" className={styles.dialogForm} onSubmit={submit}>
@@ -53,8 +55,15 @@ function Body({ d, onOpen, onClose, onDone }: { d: DifferenceDetail; onOpen: (id
           ...(d.differenceResolutionCd ? [["처리", `${label(DIFFERENCE_RESOLUTION, d.differenceResolutionCd)}, ${dateTime(d.resolvedAt)}`], ["처리 내용", d.handlingMemoCn ?? "-"]] as [string, string][] : []),
         ]} />
         {d.previousReconciliationDifferenceId != null && <button type="button" className={styles.toolSmall} onClick={() => onOpen(d.previousReconciliationDifferenceId!)}>앞서 해결한 건 보기</button>}
-        {"assign" in d.actions && <button type="button" className={styles.toolSmall} disabled={d.actions.assign !== null || assign.isPending} onClick={() => assign.mutate(undefined)}>내가 맡기</button>}
+        {!ended && "assign" in d.actions && <button type="button" className={styles.toolSmall} disabled={d.actions.assign !== null || assign.isPending} onClick={() => assign.mutate(undefined)}>내가 맡기</button>}
         {blocked.map((b) => <p key={b} className={form.small}>{b}</p>)}
+        {raisable && (
+          <>
+            <MemoField label="다시 올리는 까닭" value={memo} onChange={setMemo} maxLength={320} />
+            <button type="button" className={styles.toolSmall} disabled={memo.trim() === "" || again.isPending} onClick={() => again.mutate(undefined)}>다시 올리기</button>
+            <p className={form.small}>앞 건의 처리와 내용은 그대로 남고, 같은 차이가 새 건으로 올라갑니다.</p>
+          </>
+        )}
         {editable && (
           <>
             {!d.resolutionCds.includes("LOSS_POSTED") && can(me, "SCM_SETTLEMENT_ADJUSTMENT", "WRITE") && <p className={form.small}>손실로 처리하려면 먼저 요청하고 다른 사람의 승인을 받아야 합니다. <Link className={form.textLink} to={`/settlement-adjustments?differenceId=${id}`}>이 차이로 조정 요청하기</Link></p>}

@@ -60,11 +60,13 @@ export const fetchClosing = (ym: string): Promise<ClosingDetail> => adminCall(`$
 export const fetchItemCosts = (ym: string, status: string, page: number, size: number): Promise<ItemCostPage> =>
   adminCall(`${CLOSING}/${encodeURIComponent(ym)}/item-costs?${new URLSearchParams({ ...(status ? { costBasisStatusCd: status } : {}), page: String(page), size: String(size) })}`);
 export type ClosingStep = "pre-close" | "close" | "hand-over" | "cancel-close" | "finalize";
-export const closingStep = (ym: string, step: ClosingStep, body: { rowVer: number; reasonCn?: string }) => post(`${CLOSING}/${encodeURIComponent(ym)}/${step}`, body);
+export const closingStep = (ym: string, step: ClosingStep, body: { rowVer: number; noteCn?: string }) => post(`${CLOSING}/${encodeURIComponent(ym)}/${step}`, body);
 
 export const fetchDifferences = (q: URLSearchParams): Promise<DifferenceListPage> => adminCall(`${DIFF}?${q}`);
 export const fetchDifference = (id: number): Promise<DifferenceDetail> => adminCall(`${DIFF}/${id}`);
 export const assignDifference = (id: number, rowVer: number) => post(`${DIFF}/${id}/assign`, { rowVer });
+/** 닫은 차이를 새 건으로 올린다. 응답은 새 건 */
+export const reraiseDifference = (id: number, body: { reasonCn: string; rowVer: number }): Promise<DifferenceDetail> => adminCall(`${DIFF}/${id}/reraise`, { method: "POST", body: JSON.stringify(body) });
 export const resolveDifference = (id: number, body: { differenceResolutionCd: string; handlingMemoCn: string; rowVer: number }) => post(`${DIFF}/${id}/resolve`, body);
 
 /** "2026-11" → "2026년 11월" */
