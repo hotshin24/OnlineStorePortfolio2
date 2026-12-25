@@ -112,7 +112,7 @@ test("승인한 뒤 바뀐 계좌: 값은 보이지 않고, 멈춘 뒤 같은 �
   await expect(page.getByRole("region", { name: "지급 계좌 목록" })).toContainText("승인한 내용과 다름");
   await expect(page.getByRole("button", { name: /새 버전 등록$/ })).toHaveCount(0);   // 먼저 멈춘다
   await clean(page);
-  s.rows = [row({ ...bad, supplierBankAccountStatusCd: "SUSPENDED" })];
+  s.rows = [row({ ...bad, supplierBankAccountStatusCd: "SUSPENDED", proofFailed: false })];
   await page.reload();
   await page.getByRole("button", { name: "한빛어패럴 계좌 1 버전 1 새 버전 등록" }).click();
   const d = dialog(page, "계좌 등록");

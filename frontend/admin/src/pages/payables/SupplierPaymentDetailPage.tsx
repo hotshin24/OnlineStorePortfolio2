@@ -60,10 +60,11 @@ export function SupplierPaymentDetailPage() {
       {unknown && <p className={form.alert} role="alert">나갔는지 모르는 송금입니다. 은행에서 먼저 확인하세요. 다시 보내지 마세요.</p>}
       {p.accountProofFailed && (
         <p className={form.alert} role="alert">
-          <strong>승인한 계좌와 다릅니다. 지급을 멈췄습니다.</strong> 은행에서 보내지 마세요. 다시 확인하고 승인받아야 합니다.{" "}
+          <strong>승인한 계좌와 다릅니다. 지급을 멈췄습니다.</strong> 은행에서 보내지 마세요. 이 지급은 되살릴 수 없습니다. 취소하고, 계좌의 새 버전을 확인하고 승인받은 뒤 새 지급을 만드세요.{" "}
           <Link className={form.textLink} to={`/supplier-bank-accounts?supplierId=${p.supplierVendorId}`}>지급 계좌에서 다시 확인하기</Link>
         </p>
       )}
+      {p.accountProofFailed === null && <p className={form.alert} role="alert">승인한 계좌와 같은지 지금은 확인할 수 없어 승인과 송금을 막았습니다. 서버 설정(비밀키)을 확인해야 하니 시스템 담당자에게 알리세요.</p>}
       {!p.accountProofFailed && p.accountSn != null && p.supplierBankAccountStatusCd !== "APPROVED" && ["REQUESTED", "APPROVED"].includes(st) && <p className={form.alert} role="alert">이 지급의 계좌가 지금은 사용 중이 아니어서 승인과 송금을 할 수 없습니다. 돌려보내 새 계좌로 다시 요청하세요.</p>}
       {p.lateInterestArisen && <p className={form.alert}>법정 기한을 넘겨 지연 이자가 생겼습니다. 이자 금액은 아직 계산하지 않습니다. 재무 승인자에게 알리세요.</p>}
       {p.correctedLedgerCnt > 0 && <p className={form.alert}>담은 대금 {num(p.correctedLedgerCnt)}건이 뒤에 정정됐습니다. 이 지급의 금액은 그대로이고 차이는 다음 지급에 담깁니다.</p>}

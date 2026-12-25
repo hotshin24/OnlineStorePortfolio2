@@ -343,7 +343,18 @@ test("승인한 계좌가 바뀌면 송금 시작이 막히고, 번호를 받지
   await expect(d).not.toContainText(/SP2612-0001-/);
   await d.getByRole("button", { name: "취소" }).click();
   await expect(page.getByText("지급을 멈췄습니다.")).toBeVisible();
+  await expect(page.getByText("취소하고, 계좌의 새 버전을 확인하고 승인받은 뒤 새 지급을 만드세요.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^송금 시작/ })).toBeDisabled();
   await expect(page.getByRole("link", { name: "지급 계좌에서 다시 확인하기" })).toHaveAttribute("href", "/supplier-bank-accounts?supplierId=7");
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+});
+
+test("계좌를 견줄 수 없으면 바뀌었다고 하지 않고, 승인과 송금만 막혔다고 알린다 (WC-457 A)", async ({ page }) => {
+  await base(page, APPROVER);
+  const why = "승인한 계좌와 같은지 확인할 수 없습니다.";
+  await page.route("**/api/admin/supplier-payments/SP2612-0001", (r) => json(r, payment("APPROVED", { startTransfer: why }, { accountProofFailed: null })));
+  await page.goto(`${ADMIN}/supplier-payments/SP2612-0001`);
+  await expect(page.getByRole("alert").filter({ hasText: "지금은 확인할 수 없어 승인과 송금을 막았습니다." })).toBeVisible();
+  await expect(page.getByText("지급을 멈췄습니다.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^송금 시작/ })).toBeDisabled();
 });

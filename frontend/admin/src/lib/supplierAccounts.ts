@@ -12,7 +12,7 @@ export type SupplierAccount = {
   verificationMethodCd?: Opt<string>; verificationContactSourceCd?: Opt<string>; verificationContactConfirmedAt?: Opt<string>; maskedVerificationContactNo?: Opt<string>; verifiedAt?: Opt<string>; verificationResultCn?: Opt<string>;
   approvedAt?: Opt<string>; statusChangeReasonCn?: Opt<string>; registeredByAdminUserId: number; registeredByAdminNm: string; verifiedByAdminUserId?: Opt<number>; verifiedByAdminNm?: Opt<string>; approvedByAdminNm?: Opt<string>;
   createdAt: string; rowVer: number; sharedYn: string;
-  /** 승인할 때 남긴 확인 값과 지금 계좌가 다름 (WC-457 A). 어느 칸이 다른지는 서버도 화면도 알 수 없다 */ proofFailed?: boolean;
+  /** 승인할 때 남긴 확인 값과 지금 계좌가 다름 (WC-457 A). 어느 칸이 다른지는 서버도 화면도 알 수 없다 */ /* null = 서버에 비밀키가 없어 볼 수 없음 */ proofFailed?: boolean | null;
 };
 export type AccountForm = {
   supplierVendorId: number; accountSn: Opt<number>; currencyCd: string; bankCd: Opt<string>; bankIdentifierCd: Opt<string>; accountNumber: string; accountHolderNm: string; accountHolderDifferenceReasonCn: Opt<string>;

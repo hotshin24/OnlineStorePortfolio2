@@ -53,10 +53,11 @@ export function SupplierAccountListPage() {
             <li>계좌를 멈춥니다. 왜 바뀌었는지 모르면 까닭에 "침입 의심"이라고 적고 바로 알리세요.</li>
             <li>바뀐 내용을 되돌려 쓰지 않습니다. 새 버전을 등록합니다.</li>
             <li>다른 사람이 전부터 알던 번호로 협력사에 전화해 확인합니다.</li>
-            <li>또 다른 사람이 승인한 뒤 지급을 다시 요청합니다.</li>
+            <li>또 다른 사람이 승인합니다. 막힌 지급은 취소하고 새 지급을 만들어 다시 요청합니다.</li>
           </ol>
         </div>
       )}
+      {data?.some((a) => a.proofFailed === null) && <p className={form.alert} role="alert">계좌가 승인한 내용 그대로인지 지금은 확인할 수 없어 지급을 막았습니다. 서버 설정(비밀키)을 확인해야 하니 시스템 담당자에게 알리세요.</p>}
       {error && data && <p className={form.alert} role="alert">{errorText(error)} 아래는 앞서 읽은 목록입니다.</p>}
       <div className={styles.countRow}>
         <p className={styles.count}>{data && <>목록 <span>{num(data.length)}</span>건</>}</p>
@@ -84,7 +85,7 @@ export function SupplierAccountListPage() {
                       {approve && st === "VERIFIED" && btn("approve", "승인", mine(a))}
                       {approve && (st === "REGISTERED" || st === "VERIFIED") && btn("reject", "반려")}
                       {(write || approve) && st === "APPROVED" && btn("suspend", "멈추기")}
-                      {write && a.proofFailed && st !== "APPROVED" && <button type="button" className={styles.toolSmall} aria-label={`${name} 새 버전 등록`} onClick={show({ how: "register", a })}>새 버전 등록</button>}
+                      {write && st === "SUSPENDED" && <button type="button" className={styles.toolSmall} aria-label={`${name} 새 버전 등록`} onClick={show({ how: "register", a })}>새 버전 등록</button>}
                       {approve && (st === "APPROVED" || st === "SUSPENDED") && btn("end", "끝내기")}
                     </span>
                     {approve && st === "VERIFIED" && mine(a) && <p className={form.small}>내가 등록하거나 확인한 계좌입니다.</p>}
