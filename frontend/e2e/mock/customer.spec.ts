@@ -339,7 +339,8 @@ test("체크아웃에서 로그인이 풀린 뒤 다른 회원이 로그인하�
   await page.goto(`${CUSTOMER}/checkout`);
   await expect(page.getByLabel("Phone number*")).toHaveValue(/9876/);
   alive = false;
-  await page.getByRole("button", { name: "Continue" }).click();
+  // 누르기 전에 다른 요청이 먼저 로그인이 풀린 것을 알아 로그인 창이 뜰 수도 있다. 어느 쪽이든 로그인 창이 떠야 한다
+  await page.getByRole("button", { name: "Continue", exact: true }).click({ timeout: 3000 }).catch(() => undefined);
   await expect(page.getByRole("dialog", { name: "Sign In" })).toBeVisible();
   token = tok("2", 1); alive = true;
   await me(page, "M2");
