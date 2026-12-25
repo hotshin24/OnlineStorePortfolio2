@@ -5,6 +5,7 @@ import com.shop.common.web.ErrorCode;
 import com.shop.payable.service.SupplierBankAccountService.VerifyForm;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -18,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** 협력사 지급 계좌 (WC-428 C, 확정판 8장의 A-2~A-8, A-10 일부, A-11) */
 class SupplierBankAccountTest extends PayableTestSupport {
+
+    @Autowired com.shop.payable.service.SupplierBankAccountPurgeBatchService purgeBatch;
 
     static final String A = "00000000101234", B = "00000000202345";
 
@@ -169,7 +172,13 @@ class SupplierBankAccountTest extends PayableTestSupport {
         jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET PII_RETENTION_END_DT = ? WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", NOW.toLocalDate(), a);
         assertThat(as(BOSS, () -> accounts.purge(a))).as("요청된 지급이 있음").isFalse();
         as(CLERK, () -> { payments.cancel(p, ver(p), "계좌를 끝냄"); return null; });
-        assertThat(as(BOSS, () -> accounts.purge(a))).isTrue();
+        long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
+        try {
+            purgeBatch.purge();   // 매일 04:15의 작업
+            assertThat(jdbc.queryForList("SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", String.class, run)).containsExactly("SUCCEEDED");
+        } finally {
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", run);
+        }
         assertThat(as(BOSS, () -> accounts.purge(a))).isFalse();
         var d = as(BOSS, () -> accounts.detail(a));
         assertThat(d.get("maskedAccountNo")).isNull();

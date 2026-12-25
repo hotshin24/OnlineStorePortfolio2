@@ -44,7 +44,7 @@ class InspectionDecisionTest extends PayableTestSupport {
         assertThat(stock()).isEqualTo(stock);
         Map<String, Object> l = decisions.list(d);
         assertThat(l.get("available")).isEqualTo(Map.of("DEFECT_PAYMENT", 2L, "DEEMED_PASSED", 0L, "NOTICE", 100L));
-        assertThat(((List<?>) l.get("decisions")).stream().map(x -> ((Map<?, ?>) x).get("reversed"))).containsExactly(true, true, false, false, false);
+        assertThat(((List<?>) l.get("decisions")).stream().map(x -> (Object) ((Map<?, ?>) x).get("reversed")).toList()).isEqualTo(List.of(true, true, false, false, false));
         assertThat(decisions.evidence(d, 1)).isEqualTo(PDF);
     }
 
