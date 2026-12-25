@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.closing.ClosingMapper">
+
+    <sql id="cols">MONTHLY_CLOSING_ID, CLOSING_YM, MONTHLY_CLOSING_STATUS_CD, CLOSED_AT, FIRST_CLOSED_AT, CLOSED_BY_ADMIN_USER_ID, CLOSED_LEDGER_ROW_CNT, CLOSED_LEDGER_NET_QTY, OPEN_EXCEPTION_CNT, CLOSING_NOTE_CN, PRE_CLOSED_AT, PRE_CLOSED_BY_ADMIN_USER_ID, FINALIZED_AT, FINALIZED_BY_ADMIN_USER_ID, CLOSING_REVISION_CNT, CLOSING_REVISION_REASON_CN, CLOSING_REVISION_REQUESTED_BY_ADMIN_USER_ID, CLOSING_REVISION_APPROVED_BY_ADMIN_USER_ID, REVISION_ALLOWED_AT, SNAPSHOT_RECALCULATED_AT</sql>
+
+    <select id="lockStatusForLedger" resultType="string">SELECT MONTHLY_CLOSING_STATUS_CD FROM INV_MONTHLY_CLOSING WHERE CLOSING_YM = #{ym} FOR SHARE</select>
+    <select id="lockAll" resultType="com.shop.closing.ClosingMapper$Row">SELECT <include refid="cols"/> FROM INV_MONTHLY_CLOSING ORDER BY CLOSING_YM FOR UPDATE</select>
+    <select id="findAll" resultType="com.shop.closing.ClosingMapper$Row">SELECT <include refid="cols"/> FROM INV_MONTHLY_CLOSING ORDER BY CLOSING_YM DESC</select>
+    <insert id="insertOpen">
+        INSERT INTO INV_MONTHLY_CLOSING (CLOSING_YM, MONTHLY_CLOSING_STATUS_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT #{closingYm}, 'OPEN', #{createdByTypeCd}, #{createdBy}, #{createdAt} FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM INV_MONTHLY_CLOSING WHERE CLOSING_YM = #{closingYm})
+    </insert>
+    <update id="update">
+        UPDATE INV_MONTHLY_CLOSING
+           SET MONTHLY_CLOSING_STATUS_CD = #{monthlyClosingStatusCd}, CLOSED_AT = #{closedAt}, FIRST_CLOSED_AT = #{firstClosedAt}, CLOSED_BY_ADMIN_USER_ID = #{closedByAdminUserId}, CLOSED_LEDGER_ROW_CNT = #{closedLedgerRowCnt}, CLOSED_LEDGER_NET_QTY = #{closedLedgerNetQty}, OPEN_EXCEPTION_CNT = #{openExceptionCnt}, CLOSING_NOTE_CN = #{closingNoteCn}, PRE_CLOSED_AT = #{preClosedAt}, PRE_CLOSED_BY_ADMIN_USER_ID = #{preClosedByAdminUserId}, FINALIZED_AT = #{finalizedAt}, FINALIZED_BY_ADMIN_USER_ID = #{finalizedByAdminUserId}, CLOSING_REVISION_CNT = #{closingRevisionCnt}, CLOSING_REVISION_REASON_CN = #{closingRevisionReasonCn}, CLOSING_REVISION_REQUESTED_BY_ADMIN_USER_ID = #{closingRevisionRequestedByAdminUserId}, CLOSING_REVISION_APPROVED_BY_ADMIN_USER_ID = #{closingRevisionApprovedByAdminUserId}, REVISION_ALLOWED_AT = #{revisionAllowedAt}, SNAPSHOT_RECALCULATED_AT = #{snapshotRecalculatedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MONTHLY_CLOSING_ID = #{monthlyClosingId}
+    </update>
+
+    <select id="findFirstLedgerDate" resultType="java.time.LocalDate">SELECT MIN(BUSINESS_DT) FROM INV_STOCK_LEDGER</select>
+    <select id="sumLedger" resultType="com.shop.closing.ClosingMapper$Sum">
+        SELECT COUNT(*) AS ROW_CNT, COALESCE(SUM(NORMAL_DELTA_QTY + INSPECTION_PENDING_DELTA_QTY + DEFECTIVE_DELTA_QTY + HOLD_DELTA_QTY), 0) AS NET_QTY
+          FROM INV_STOCK_LEDGER WHERE BUSINESS_DT BETWEEN #{from} AND #{to}
+    </select>
+    <select id="countOpenExceptions" resultType="int">SELECT COUNT(*) FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_STATUS_CD = 'CHECKING' AND DETECTED_AT &lt; #{before}</select>
+</mapper>
