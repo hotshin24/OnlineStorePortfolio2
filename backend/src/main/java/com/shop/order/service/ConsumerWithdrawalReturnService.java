@@ -316,8 +316,9 @@ public class ConsumerWithdrawalReturnService {
         apply(o, items, it, qty, q, (reviewed ? "오지 않은 반품 상품을 심사에서 받아들여 환불 (수량 " : "회수 중 택배사 분실 환불 (수량 ") + qty + ")", basis == null ? "" : " 판단 근거: " + basis.strip(), now);
         summary.resummarize(o, items);
         refunds.createLostWithdrawal(orderItemId, claimItemId, reviewed, loss == null ? 0 : loss.refundedLostQty, q, now);
-        claims.recordLoss(claimItemId, qty, loss == null ? null : loss.resolvedByAdminUserId, now);
         if (freebies != null) freebies.record(orderId, orderItemId, 0, giftPlan, "WITHDRAW_LOST:" + claimItemId + (reviewed ? ":REVIEW" : loss != null && loss.refundedLostQty > 0 ? ":" + loss.refundedLostQty : ""), now);
+        // 사은품 심사 대기 행을 먼저 남겨 본품 처리만으로 신청 전체가 종료되지 않게 한다.
+        claims.recordLoss(claimItemId, qty, loss == null ? null : loss.resolvedByAdminUserId, now);
         if (giftReservations != null) giftReservations.releaseIfAllEnded(orderId, now);   // 환불 금액이 앞 회차를 이 표에서도 읽으므로 환불 뒤에 적는다
         shipments.itemsChanged(List.of(orderItemId), now);   // 클레임에 적은 뒤에: 상품평 적립이 회사 잘못의 반품인지를 클레임에서 읽는다 (D23-61)
     }
