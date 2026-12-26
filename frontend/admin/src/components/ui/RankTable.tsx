@@ -32,8 +32,8 @@ export function RankTable({ rows, valueLabel, format, empty, extraLabel, label, 
           {rows.map((r, i) => (
             <tr key={r.key}>
               <td className={table.num}>{i + 1}</td>
-              <td>
-                {r.to ? <Link to={r.to}>{r.name}</Link> : r.name}
+              <td className={styles.name}>
+                {r.to ? <Link to={r.to} title={r.name}>{r.name}</Link> : r.name}
                 {r.sub && <div className={styles.sub}>{r.sub}</div>}
               </td>
               {extraLabel && <td className={table.nowrap}>{r.extra ?? "-"}</td>}
