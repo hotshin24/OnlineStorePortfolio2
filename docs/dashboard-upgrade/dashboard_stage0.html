@@ -27,8 +27,9 @@ main &gt; OpsFrame
  │    고르기  runs.active, 없으면 runs.ended에서 agentCd = OPERATIONS_MEETING인 첫 줄 → B를 부름
  │    OpsLanes dense[tree][readAt]       새로: dense. 에이전트마다 한 줄에 그 호출을 모두 놓음
  │      ul.legend  AI 모델 · DB 조회 ▼ · 차례 대기 · 실패 ✕(있을 때) · 함께 돈 구간 최대 n개 · &quot;길이는 실제 시간&quot;
+ │      줄 이름 옆은 &quot;성공 · 8.9초 · 모델 2 · 조회 1&quot;. 그림의 &quot;호출 3번&quot;은 쓰지 않음 (위의 &quot;모델 호출&quot;은 모델만 세므로)
  │      div.chart[aria-hidden=true] &gt; div.back(눈금선, 함께 돈 구간) + div.row×(부모 1 + 자식) + div.ticks &quot;0초 2초 …&quot;
- │      ul.srOnly  &quot;가격 심사 에이전트, 성공, 2.0초에 시작해 8.9초, 호출 3번&quot;      그림을 읽지 못해도 같은 내용. 2초마다 읽어 주지 않게 aria-live 없음
+ │      ul.srOnly  &quot;가격 심사 에이전트, 성공, 2.0초에 시작해 8.9초, 모델 2 · 조회 1&quot;      그림을 읽지 못해도 같은 내용. 2초마다 읽어 주지 않게 aria-live 없음
  │    빈 때 &quot;최근 하루에 함께 돈 실행이 없습니다.&quot; · B를 읽는 중 Loading(inline) · B 실패 &quot;이 실행의 기록을 읽지 못했습니다. 기록이 없다는 뜻이 아닙니다.&quot; (다른 칸은 그대로)
  ├ section.card#ai-active  h2 &quot;실행 중과 대기&quot; + small &quot;막대는 만료까지 쓴 시간. 진행률이 아님&quot;
  │    div.wrap[role=group][aria-label][tabIndex=0] &gt; table &gt; thead th[scope=col] 실행 · 도우미 · 상태 · 만료까지 쓴 시간 · 접수 뒤 · 접수 · 예약 비용
