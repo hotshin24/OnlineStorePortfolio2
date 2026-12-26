@@ -65,6 +65,7 @@ test("영업일 달력: 평일 하루를 회사 휴무로 → 평일로 되돌�
   await expect(page.getByTitle(originalTitle, { exact: true })).toBeVisible();
 });
 
+// 근거: 시스템 정책명세 sys_content.py 외부 업체(SY-20 A) — 업체 코드는 보존하고 중지 사유·사용 상태를 저장한다.
 test("외부 업체: 등록 → 편집 → 사용 중지 → 다시 사용", async ({ page }) => {
   const code = `E2E_${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 100)}`;
   await page.goto("/vendors");
@@ -79,11 +80,17 @@ test("외부 업체: 등록 → 편집 → 사용 중지 → 다시 사용", asy
   const e = dialog(page, `업체 ${code} 편집`);
   await e.getByRole("textbox", { name: "고객센터 전화 (20자)" }).fill("02-1234-5678");
   await ok(page, `업체 ${code} 편집`, "저장");
+  await page.reload();
+  await expect(card(page, "업체 정보")).toContainText(code);
   await expect(card(page, "업체 정보")).toContainText("02-1234-5678");
   await card(page, "사용 상태").getByRole("button", { name: "사용 중지" }).click();
   await dialog(page, `${code} 사용 중지`).getByRole("textbox", { name: "중지 사유 (필수)" }).fill("계약 종료 (화면 테스트)");
   await ok(page, `${code} 사용 중지`, "사용 중지");
+  await page.reload();
+  await expect(card(page, "사용 상태")).toContainText("계약 종료 (화면 테스트)");
   await card(page, "사용 상태").getByRole("button", { name: "다시 사용" }).click();
   await ok(page, `${code} 다시 사용`, "다시 사용");
+  await page.reload();
+  await expect(card(page, "업체 정보")).toContainText("02-1234-5678");
   await expect(card(page, "사용 상태").getByRole("button", { name: "사용 중지" })).toBeVisible();
 });
