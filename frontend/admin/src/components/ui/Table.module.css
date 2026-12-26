@@ -159,3 +159,9 @@
   background: var(--c-surface-alt);
   border-bottom: 0;
 }
+
+/* 상위 grid/flex의 최소 너비가 표 너비까지 늘어나지 않게 한다. */
+.scrollFrame { min-width: 0; max-width: 100%; }
+.scrollHint { margin: 0 0 var(--sp10); font-size: var(--fs12); color: var(--c-text-sub); }
+.wrap { min-width: 0; max-width: 100%; overscroll-behavior-x: contain; }
+.wrap:focus-visible { outline: 2px solid var(--c-ink-1); outline-offset: -2px; }

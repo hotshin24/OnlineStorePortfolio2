@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { ScrollTable } from "./ScrollTable";
 import table from "./Table.module.css";
 import styles from "./RankTable.module.css";
 
@@ -11,7 +12,7 @@ export function RankTable({ rows, valueLabel, format, empty, extraLabel, label, 
   // 막대 기준: max를 주면 그 값(예: 품절 임박 5개), 아니면 가장 큰 값
   const max = fixedMax ?? Math.max(1, ...rows.map((r) => r.value));
   return (
-    <div className={`${table.wrap} ${styles.full}`}>
+    <ScrollTable label={label} className={styles.full}>
       <table className={`${table.table} ${styles.rank}`} aria-label={label}>
         <thead>
           <tr>
@@ -44,6 +45,6 @@ export function RankTable({ rows, valueLabel, format, empty, extraLabel, label, 
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollTable>
   );
 }

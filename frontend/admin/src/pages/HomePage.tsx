@@ -1,3 +1,4 @@
+import { PanelFailed } from "../components/ui/Panel";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { can, useMe } from "../lib/session";
@@ -11,7 +12,6 @@ import { useReviewScreens } from "../lib/designReview";
 import styles from "./Pages.module.css";
 import tabs from "../components/ui/LinkTabs.module.css";
 import { Loading } from "../components/ui/Loading";
-import { errorText } from "../lib/errors";
 import { HomeTab } from "./home/HomeTab";
 
 // 관리자 홈 (관리자 01, 관리자 29 IM-938~IM-942): [홈] 탭은 오늘 요약(관리자 28 IM-933 A) · 오늘의 할 일 · 현황 + 오른쪽 칸(pages/home/HomeTab),
@@ -20,8 +20,8 @@ import { HomeTab } from "./home/HomeTab";
 // 요약 카드는 권한별로 응답에 들어온 것만 보임(매출 = SYS_STAT_SALES, 가입 = SYS_STAT_MEMBER 조회)
 
 function StatCards() {
-  const { data, error, isLoading, isFetching, refetch } = useQuery({ queryKey: ["statSummary"], queryFn: fetchSummary, staleTime: 60_000 });
-  const failure = error && <p role="alert">오늘 요약: {errorText(error)} <button type="button" disabled={isFetching} onClick={() => void refetch()}>다시 불러오기</button></p>;
+  const { data, error, isLoading, refetch } = useQuery({ queryKey: ["statSummary"], queryFn: fetchSummary, staleTime: 60_000 });
+  const failure = error && <PanelFailed retry={refetch} />;
   if (!data) return <section aria-label="오늘 요약">{failure}{isLoading && <Loading />}</section>;
   if (!data.sales && !data.members) return <>{failure}</>;
   const d = data.today;

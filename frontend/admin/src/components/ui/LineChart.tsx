@@ -47,7 +47,9 @@ export function LineChart({ title, labels, series, format, tick, bars, empty = "
   const x = (i: number) => L + (labels.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (labels.length - 1));
   const ticks: number[] = [];
   for (let v = min; v <= max + step / 2; v += step) ticks.push(v);
-  const every = Math.ceil(labels.length / Math.max(2, Math.floor(W / 70)));
+  // 실제 표시 폭과 글자 길이로 간격을 정하고 마지막 눈금과 가까운 눈금은 생략한다.
+  const labelGap = Math.max(56, ...labels.map((label) => label.length * 7 + 16));
+  const every = Math.max(1, Math.ceil(labelGap / Math.max(1, (W - L - R) / Math.max(1, n - 1))));
   const colW = (W - L - R) / Math.max(1, labels.length - 1);
   const shortTick = tick ?? format;
   const shown = (v: number | null) => (v === null ? empty : format(v));
@@ -71,7 +73,7 @@ export function LineChart({ title, labels, series, format, tick, bars, empty = "
             <text x={L - 8} y={y(v) + 4} className={styles.yTick}>{shortTick(v)}</text>
           </g>
         ))}
-        {labels.map((l, i) => i % every === 0 || i === labels.length - 1 ? <text key={i} x={x(i)} y={H - 6} className={styles.tick}>{l}</text> : null)}
+        {labels.map((l, i) => (i === n - 1 || (i % every === 0 && (n === 1 || x(n - 1) - x(i) >= labelGap))) ? <text key={i} x={x(i)} y={H - 6} className={styles.tick} style={{ textAnchor: n === 1 ? "middle" : i === n - 1 ? "end" : i === 0 ? "start" : "middle" }}>{l}</text> : null)}
         {at !== null && <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} className={styles.cross} />}
         {bars && bars.values.map((v, i) => v !== null && <rect key={`bar-${i}`} x={x(i) - Math.min(16, colW * .6) / 2} y={Math.min(y(v), y(0))} width={Math.min(16, colW * .6)} height={Math.abs(y(v) - y(0))} fill={COLOR(series.length)}><title>{labels[i]} · {bars.name} {format(v)}</title></rect>)}
         {series.map((s, si) => (

@@ -1,4 +1,4 @@
-import { errorText } from "../../lib/errors";
+import { PanelFailed } from "../../components/ui/Panel";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -42,7 +42,7 @@ function UrgentAi() {
 
 /** 오늘의 할 일: 묶음마다 한 줄, 권한 있는 칸만 (서버가 그 칸만 돌려줌) */
 function TodoPanel() {
-  const { data, isLoading, error, refetch, isFetching } = useQuery({ queryKey: ["homeTodo"], queryFn: fetchTodo, staleTime: 60_000 });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ["homeTodo"], queryFn: fetchTodo, staleTime: 60_000 });
   const today = data?.baseDt ?? daysAgo(0);
   const weekday = new Date(`${today}T00:00:00`).toLocaleDateString("ko-KR", { weekday: "short" });
   const groups = TODO_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => data && i.key in data.counts) })).filter((g) => g.items.length > 0);
@@ -54,7 +54,7 @@ function TodoPanel() {
       </div>
       {data && groups.length > 0 && <UrgentAi />}
       {isLoading && <Loading />}
-      {error && <p role="alert">{errorText(error)} <button type="button" disabled={isFetching} onClick={() => void refetch()}>다시 불러오기</button></p>}
+      {error && <PanelFailed retry={refetch} />}
       {data && groups.length > 0 && <p className={page.muted}>각 묶음에서 공급 기한 지남·오늘 환불 기한을 먼저, 나머지는 미처리 건수가 많은 순서입니다.</p>}
       {data && groups.length === 0 && <p className={page.muted}>볼 수 있는 할 일이 없습니다.</p>}
       {groups.map((g) => (
@@ -149,7 +149,7 @@ function FlowPanel({ me }: { me: Me }) {
       </div>
       <div id="flow-panel" role="tabpanel" aria-labelledby={`flow-tab-${tab.id}`}>
         {tab.loading && <Loading />}
-        {current.error && <p role="alert">{errorText(current.error)} <button type="button" disabled={current.isFetching} onClick={() => void current.refetch()}>다시 불러오기</button></p>}
+        {current.error && <PanelFailed retry={current.refetch} />}
         {tab.rows && (
           <div className={h.flow}>
             <LineChart title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
@@ -180,7 +180,7 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
         </ul>
       </SectionCard>
       {[supply, stall, runs, sends].map((query, i) => query.error && (
-        <p key={i} role="alert">{["공급 기한", "출고 정체", "최근 실패 배치", "최근 발송 실패"][i]}: {errorText(query.error)} <button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>다시 불러오기</button></p>
+        <SectionCard key={i} title={["공급 기한", "출고 정체", "최근 실패 배치", "최근 발송 실패"][i]}><PanelFailed retry={query.refetch} /></SectionCard>
       ))}
       {supply.data && (
         <SectionCard title="공급 기한" tools={<Link className={form.textLink} to="/orders/supply-deadlines">목록</Link>}>
