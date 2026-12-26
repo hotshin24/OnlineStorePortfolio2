@@ -29,11 +29,11 @@ export function RefreshLine({ seconds, asked, measured, stale, error, note, paus
 }) {
   return (
     <div className={styles.refresh}>
-      <span>{paused ? "멈춤" : `${seconds}초마다 다시 물음`}{asked && ` · 서버가 답한 때 ${asked}`}</span>
+      <span>{paused ? "자동 갱신 일시 정지" : `${seconds}초 간격 자동 갱신`}{asked && ` · 서버 응답 ${asked}`}</span>
       <span>{measured}</span>
       <span>{note}</span>
-      <button type="button" className={page.toolSmall} onClick={onPause}>{paused ? "다시" : "멈춤"}</button>
-      <span role="status" className={styles.stale}>{error ? "연결이 끊겨 마지막으로 받은 값을 보이고 있습니다." : stale ? "서버가 새로 읽지 못해 옛 값을 보이고 있습니다." : ""}</span>
+      <button type="button" className={page.toolSmall} onClick={onPause}>{paused ? "갱신 재개" : "일시 정지"}</button>
+      <span role="status" className={styles.stale}>{error ? "연결이 끊겨 마지막으로 수신한 값을 표시하고 있습니다." : stale ? "서버가 최신 값을 읽지 못해 이전 값을 표시하고 있습니다." : ""}</span>
     </div>
   );
 }

@@ -105,6 +105,20 @@
   gap: var(--sp20);
 }
 
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: var(--sp20);
+}
+
+/* 도넛 옆에 범례 */
+.split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--sp20);
+  align-items: center;
+}
+
 .live {
   padding: 2px var(--sp10);
   color: var(--c-on-hero);

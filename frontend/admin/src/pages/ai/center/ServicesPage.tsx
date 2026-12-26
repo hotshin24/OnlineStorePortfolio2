@@ -19,6 +19,8 @@ import styles from "./Services.module.css";
 const VERIFY: Record<VerifyState, [string, string]> = {
   VERIFIED_REAL: ["✓✓", "검증 완료 (실제 AI)"], VERIFIED_TEST: ["✓", "검증 완료 (테스트 모델)"], RECHECK: ["↻", "재검증 대기"], UNVERIFIED: ["!", "미검증"],
 };
+/** 조회는 되었는데 기록이 없는 서비스는 확인 불가가 아니라 미검증이다 */
+const NOT_LISTED = (agentCd: string): Verification => ({ agentCd, state: "UNVERIFIED", agentVer: null, commit: null, modelNm: null, promptVer: null, fake: null, result: null, verifiedDt: null, verifiedBy: null, unverifiedItems: [], limits: [], recheckReason: null });
 const OPEN_PARTS: Record<string, string> = { SIZE_HELPER: "치수 계산 기능은 계속 제공됩니다.", BUSINESS_SIMULATOR: "할인 계산 기능은 계속 제공됩니다." };
 
 export function ServicesPage() {
@@ -32,7 +34,7 @@ export function ServicesPage() {
   const now = useQuery({ queryKey: ["ops", "ai"], queryFn: fetchOpsAi, enabled: ops, refetchInterval: 5000 });
   const list = states.data?.services, meeting = agents.some((a) => a.agentCd === AGENT.MEETING);
   const card = (s: AiService, group: string) => {
-    const st = list?.find((x) => x.agentCd === s.agentCd), v = verified.data?.items.find((x) => x.agentCd === s.agentCd), active = now.data?.runs.value?.active;
+    const st = list?.find((x) => x.agentCd === s.agentCd), v = verified.data?.items.find((x) => x.agentCd === s.agentCd) ?? (verified.data ? NOT_LISTED(s.agentCd) : undefined), active = now.data?.runs.value?.active;
     const cnt = usage.data ? (usage.data.agents.find((a) => a.agentCd === s.agentCd)?.runCnt ?? 0) : null;
     return <Service key={s.agentCd} s={s} st={st} v={v} running={active ? active.filter((r) => r.agentCd === s.agentCd && r.status === "RUNNING").length : null} cnt={cnt} customer={group === "고객 화면"} spent={spent(group === "고객 화면" ? "CUSTOMER" : group === "시험" ? "TEST" : "ADMIN")} meeting={meeting} />;
   };
@@ -56,8 +58,9 @@ export function ServicesPage() {
       {["MODEL_OFF", "SPEND_LIMIT"].filter((r) => list?.length && list.every((x) => x.reasons.includes(r))).map((r) => <p key={r} className={form.notice} role="note">전체 서비스가 신규 요청을 받지 않습니다: {label(STOP_REASON, r)}</p>)}
       <dl className={styles.how}>
         <div><dt>운영 상태</dt><dd>신규 요청을 받고 있는지 여부. 서버 설정값 기준이며 개인 권한은 반영하지 않음</dd></div>
-        <div><dt>검증 상태</dt><dd>개발에 참여하지 않은 담당자의 독립 검증 결과. 테스트 모델과 실제 AI를 구분</dd></div>
+        <div><dt>검증 상태</dt><dd>개발에 참여하지 않은 담당자의 독립 검증 결과. 테스트 모델과 실제 AI를 구분하며, 미검증은 검증 기록이 없거나 기준을 통과하지 못한 상태</dd></div>
         <div><dt>현재 실행</dt><dd>지금 처리 중인 요청 수</dd></div>
+        <div><dt>확인 불가</dt><dd>서버에서 상태를 불러오지 못한 경우에만 표시하며, 중지나 미검증을 뜻하지 않음</dd></div>
       </dl>
       <p className={styles.fake} role="note">테스트 모델은 외부 AI를 호출하지 않는 시험용 응답입니다.</p>
       {AI_SERVICES.map((g) => (
@@ -72,7 +75,8 @@ export function ServicesPage() {
 
 function Service({ s, st, v, running, cnt, customer, spent, meeting }: { s: AiService; st?: ServiceState; v?: Verification; running: number | null; cnt: number | null; customer: boolean; spent: boolean; meeting: boolean }) {
   const inMeeting = MEETING_AGENTS.includes(s.agentCd) && s.agentCd !== AGENT.MEETING, enter = s.agentCd === AGENT.MEETING;
-  const [mark, text] = v ? VERIFY[v.state] : ["?", "확인 불가"];
+  const done = v?.state.startsWith("VERIFIED"), paused = !!st && !st.running && done;   // 중지된 서비스는 "검증 완료"로 적지 않는다 (사용 중인 것으로 읽힌다)
+  const [mark, text] = !v ? ["?", "확인 불가"] : paused ? ["–", "검증 기록 있음 (중지 상태)"] : VERIFY[v.state];
   return (
     <li className={`${styles.card} ${st?.running ? styles.on : ""}`}>
       <div className={styles.name}>
@@ -81,7 +85,7 @@ function Service({ s, st, v, running, cnt, customer, spent, meeting }: { s: AiSe
       </div>
       <dl className={styles.states}>
         <div><dt>운영 상태</dt><dd className={!st ? styles.unknown : st.running ? (spent ? styles.spent : styles.run) : styles.stop}>{!st ? "? 확인 불가" : st.running ? `● 운영 중${spent ? " · 오늘 예산 소진" : ""}` : "❚❚ 중지"}</dd></div>
-        <div><dt>검증 상태</dt><dd className={v ? styles[v.state] : styles.unknown}>{mark} {text}</dd></div>
+        <div><dt>검증 상태</dt><dd className={v && !paused ? styles[v.state] : styles.unknown}>{mark} {text}</dd></div>
         <div><dt>현재 실행</dt><dd>{running === null ? "? 확인 불가" : running > 0 ? <b>▶ {num(running)}건 처리 중</b> : "대기 중"}</dd></div>
       </dl>
       {st?.running && spent && <p className={styles.why}>오늘 예산이 소진되어 신규 요청이 거절됩니다. 예산은 다음 날 초기화됩니다.</p>}

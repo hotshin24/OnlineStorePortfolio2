@@ -67,21 +67,21 @@ async function open(page: Page, path: string, over: Record<string, unknown> = {}
 
 test("AI: 자식은 부모 바로 아래, 물은 때와 읽은 때가 따로, 없는 값은 0이 아니다", async ({ page }) => {
   await open(page, "ai");
-  await expect(page.getByText("서버가 답한 때 20:00:10")).toBeVisible();
-  await expect(page.getByText("실행 목록을 읽은 때 20:00:08 · 오늘 합계를 읽은 때 20:00:03")).toBeVisible();
+  await expect(page.getByText("서버 응답 20:00:10")).toBeVisible();
+  await expect(page.getByText("실행 목록 20:00:08 기준 · 오늘 합계 20:00:03 기준")).toBeVisible();
   const rows = page.locator("section", { has: page.getByRole("heading", { name: "현재 진행 중인 실행" }) }).locator("tbody tr");
   await expect(rows.nth(0)).toContainText("AAAAAAAA");
-  await expect(rows.nth(1)).toContainText("자식 1 · 부모 AAAAAAAA");
-  await expect(rows.nth(1)).toContainText("부모가 예약");
+  await expect(rows.nth(1)).toContainText("하위 실행 1 · 상위 AAAAAAAA");
+  await expect(rows.nth(1)).toContainText("상위 실행에 포함");
   await expect(rows.nth(2)).toContainText("대기");
-  const today = page.getByRole("list", { name: "오늘의 실행과 호출" });
-  await expect(today.getByRole("listitem").filter({ hasText: "출력 토큰" })).toContainText("0");
-  await expect(today.getByRole("listitem").filter({ hasText: "가장 오래 기다린 허가" })).toContainText("호출 없음");
+  const today = page.getByRole("region", { name: "오늘의 실행 결과" }), used = page.getByRole("region", { name: "오늘의 사용량" });
+  await expect(used.locator("dl > div").filter({ hasText: "출력 토큰" })).toContainText("0");
+  await expect(used.locator("dl > div").filter({ hasText: "최대 호출 대기 시간" })).toContainText("호출 없음");
   await expect(page.getByRole("row", { name: /CCCCCCCC/ })).toContainText("시간 초과");
-  await expect(today.getByRole("listitem").filter({ hasText: "부분 성공" })).toContainText("2");
-  await expect(today.getByRole("listitem").filter({ hasText: "회의에 참여하지 못한 도우미" })).toContainText(/3.*권한 없음 2, 쓸 수 있는 설정 없음 1/);
-  await expect(today.getByRole("listitem").first()).toContainText("3");
-  await expect(page.getByText("가상 고객 시험 4명: 성공 4")).toBeVisible();
+  await expect(today.locator("dl > div").filter({ hasText: "부분 성공" })).toContainText("2");
+  await expect(today).toContainText(/회의에 참여하지 않은 에이전트 3건.*권한 없음 2, 쓸 수 있는 설정 없음 1/);
+  await expect(today.locator("dl > div").first()).toContainText("3");
+  await expect(page.getByText("가상 고객 시험 4명은")).toBeVisible();
 });
 
 test("AI: 읽지 못하면 0건이 아니라 읽을 수 없다고, 끊기면 옛 값과 함께 알린다", async ({ page }) => {
@@ -90,12 +90,12 @@ test("AI: 읽지 못하면 0건이 아니라 읽을 수 없다고, 끊기면 옛
   await page.route("**/api/admin/ops/ai", (r) => (gets++, down ? r.abort() : json(r, { ...ai, runs: { value: null, readAt: null, stale: true } })));
   await page.goto(`${ADMIN}/ops-center/ai`);
   await expect(page.getByText("지금 읽을 수 없습니다. 0건이라는 뜻이 아닙니다.").first()).toBeVisible();
-  await expect(page.getByText("지금 도는 실행이 없습니다.")).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "지금 쓰는 자리" })).toContainText("읽지 못함");
+  await expect(page.getByText("현재 진행 중인 실행이 없습니다.")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "현재 처리 현황 (이 서버)" })).toContainText("불러오지 못함");
   down = true;
-  await expect(page.getByText("연결이 끊겨 마지막으로 받은 값을 보이고 있습니다.")).toBeVisible();
-  await expect(page.getByRole("list", { name: "오늘의 비용" })).toContainText("$0.2000");
-  await page.getByRole("button", { name: "멈춤" }).click();
+  await expect(page.getByText("연결이 끊겨 마지막으로 수신한 값을 표시하고 있습니다.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "오늘의 비용" })).toContainText("$0.2000");
+  await page.getByRole("button", { name: "일시 정지" }).click();
   await page.waitForTimeout(300);
   const n = gets;
   await page.waitForTimeout(2600);
@@ -107,12 +107,12 @@ test("실행 한 건: 시간 넷이 따로, 합계는 한 번씩, 부모와 자�
   page.on("request", (r) => r.url().includes("/ops/ai/runs/") && gets++);
   await open(page, "ai/AAAAAAAA-1");
   const time = page.getByRole("list", { name: "시간", exact: true });
-  for (const [k, v] of [["전체 실행 시간", "5.0초"], ["모델 호출 시간", "1.7초"], ["도구 호출 시간", "40ms"], ["허가 대기 시간", "300ms"]]) await expect(time.getByRole("listitem").filter({ hasText: k })).toContainText(v);
+  for (const [k, v] of [["전체 실행 시간", "5.0초"], ["모델 호출 시간", "1.7초"], ["도구 호출 시간", "40ms"], ["호출 대기 시간", "300ms"]]) await expect(time.getByRole("listitem").filter({ hasText: k })).toContainText(v);
   const cost = page.getByRole("list", { name: "사용량" });
   await expect(cost).toContainText("$0.0030");
   await expect(cost).toContainText("추정 포함");
-  await expect(page.getByText("부모만: 모델 1번, $0.0010")).toBeVisible();
-  await expect(page.locator("summary").filter({ hasText: "자식 2" })).toContainText("참여하지 않음 (권한 없음)");
+  await expect(page.getByText("상위 실행만: 모델 1번, $0.0010")).toBeVisible();
+  await expect(page.locator("summary").filter({ hasText: "하위 실행 2" })).toContainText("참여하지 않음 (권한 없음)");
   await expect(page.locator("main")).not.toContainText("NOT_PERMITTED");
   await expect(page.getByRole("row", { name: /orders_count/ })).toContainText("거절: 권한 없음");
   await expect(page.locator("summary"), "부모, 호출한 자식, 참여하지 못한 자식").toHaveCount(3);
@@ -125,14 +125,14 @@ test("실행 한 건: 시간 넷이 따로, 합계는 한 번씩, 부모와 자�
 test("이어 물은 회차: 차례와 지금 보는 실행이 보이고, 하나뿐이거나 옛 서버면 구역이 없다", async ({ page }) => {
   await open(page, "ai/AAAAAAAA-1");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "이어 물은 회차" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "후속 질문 회차" })).toHaveCount(0);
   const v = (tree as { value: { run: { runNo: string } } }).value, turn = (runNo: string, childCnt: number, durationMs: number | null) => ({ runNo, status: durationMs === null ? "RUNNING" : "SUCCEEDED", acceptedAt: "2026-12-24T10:00:00", durationMs, childCnt, fake: true });
   await page.route("**/api/admin/ops/ai/runs/*", (r) => json(r, { ...(tree as object), value: { ...v, turns: [turn("FIRST-1", 4, 8200), turn(v.run.runNo, 2, null)] } }));
   await page.reload();
-  const l = page.getByRole("region", { name: "이어 물은 회차" });
-  await expect(l.getByRole("listitem").nth(0)).toContainText(/1회차.*자식 4개/);
+  const l = page.getByRole("region", { name: "후속 질문 회차" });
+  await expect(l.getByRole("listitem").nth(0)).toContainText(/1회차.*하위 실행 4개/);
   await expect(l.getByRole("link", { name: "실행 보기" })).toHaveAttribute("href", "/ops-center/ai/FIRST-1");
-  await expect(l.getByRole("listitem").nth(1)).toContainText(/2회차.*끝나지 않음.*지금 보는 실행/);
+  await expect(l.getByRole("listitem").nth(1)).toContainText(/2회차.*진행 중.*현재 실행/);
 });
 
 test("없는 실행 번호는 404 쪽", async ({ page }) => {
@@ -148,7 +148,7 @@ test("시스템: 0, 잴 수 없음, 요청 없음이 모두 다르게 보이고,
   await expect(now.getByRole("listitem").filter({ hasText: "컴퓨터 전체 CPU" })).toContainText("잴 수 없음");
   await expect(now.getByRole("listitem").filter({ hasText: "쓰는 DB 연결" }).locator("b")).toHaveText("0");
   await expect(page.getByText("서버가 값을 잰 때 20:14:55 (서버는 5초마다 잼)")).toBeVisible();
-  await expect(page.getByText("서버가 답한 때 20:15:09")).toBeVisible();
+  await expect(page.getByText("서버 응답 20:15:09")).toBeVisible();
   const area = page.getByRole("group", { name: "업무와 AI" });
   await expect(area.getByRole("row", { name: /^고객 10/ })).toContainText("90ms");
   await expect(area.getByRole("row", { name: /^결제 웹훅 0/ })).toContainText("요청 없음");
