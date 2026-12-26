@@ -27,6 +27,15 @@ const answer = (o: object) => ({ text: "테스트 모델의 답입니다.", tabl
 
 const read = (t: Locator) => t.evaluate((x) => ({ head: [...x.querySelectorAll("thead th")].map((c) => c.textContent ?? ""), rows: [...x.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent ?? "")) }));
 const card = (page: Page, title: string) => page.locator("section", { has: page.getByRole("heading", { name: new RegExp(`^${title}`) }) }).last();
+/** 조회 시각 안내와 답 본문은 별개 문단이다. 본문 끝의 사람 승인 원칙은 그대로 검사한다. */
+async function decisionText(art: Locator): Promise<string> {
+  await expect(art.locator("p").filter({ hasText: /^\d{2}-\d{2} .*조회한 자료로 답했습니다\. 그 뒤에 바뀐 내용은 들어 있지 않습니다\.$/ })).toBeVisible();
+  const body = art.locator("p").filter({ hasText: HUMAN });
+  await expect(body).toHaveCount(1);
+  const text = (await body.innerText()).trim();
+  expect(text.endsWith(HUMAN), "답 본문의 끝 문장").toBe(true);
+  return text;
+}
 /** 카드의 첫 예시 질문을 누르고 답을 기다린다. 업무 API로 나간 쓰기 요청이 없어야 한다 */
 async function ask(page: Page, title: string): Promise<Locator> {
   const posts: string[] = [];
@@ -126,7 +135,7 @@ if (ON.includes("AD_LABEL_REVIEW"))
       await page.goto(`${ADMIN}/products/styles/${id}`);
       const art = await ask(page, "AI 표시·광고 점검");
       await expect(art).toContainText("AI가 선택한 확인 항목");
-      expect((await art.locator("p").first().innerText()).trim().endsWith(HUMAN), "끝 문장").toBe(true);
+      await decisionText(art);
       expect(await art.innerText()).not.toMatch(/위반|위법|불법|문제없|문제가 없/);
       const fields: Record<string, string> = { 상품명: "s.STYLE_NM", "요약 설명": "c.SUMMARY_DESC", "디자이너 노트": "c.DESIGNER_NOTE_CN", "스타일링 팁": "c.STYLING_TIP_CN", "검색 노출 제목": "c.META_TITLE_NM", "검색 노출 설명": "c.META_DESC", "상세 이야기": "c.STORY_JSON" };
       const found: string[] = [];
@@ -162,8 +171,7 @@ if (ON.includes("PRICE_REVIEW"))
     await page.goto(`${ADMIN}/products/price-changes/${no}`);
     const art = await ask(page, "AI 검토");
     await expect(art).toContainText("시스템 검증 결과 및 AI 분석 참고 정보");
-    const said = (await art.locator("p").first().innerText()).trim();
-    expect(said.endsWith(HUMAN), said).toBe(true);
+    const said = await decisionText(art);
     expect(await art.innerText()).not.toMatch(/승인하세요|승인해도|승인을 권|반려하세요|반려를 권|추천합니다|문제없/);
     expect(said).toContain(`요청 ${no}: 결재를 기다리고 있습니다.`);
     const { head, rows } = await read(art.getByRole("table").first());
@@ -292,9 +300,10 @@ if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK
     await page.getByRole("button", { name: "회의 시작" }).click();
     const report = card(page, "종합 보고서");
     await expect(report.or(page.getByRole("main").getByRole("alert")).first()).toBeVisible({ timeout: 130_000 });
-    await expect(report, await page.getByRole("main").innerText()).toContainText(FAKE);
+    await expect(report.getByText("테스트 모델 답", { exact: true })).toBeVisible();
     await expect(report).toContainText(HUMAN);
     expect(posts).toEqual(["POST /api/admin/ai/runs"]);
+    await report.getByText("상세 보고서", { exact: true }).click();
     await report.getByText(/^에이전트별 답변/).click();   // 에이전트가 쓴 글은 접혀 있다
     return report;
   }
@@ -313,7 +322,7 @@ if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK
     await expect(parts.nth(1)).toContainText(new RegExp(`근거: 상품 통계 · ${from} ~ ${to} · .*기준`));
     for (const n of ["매출 분석 에이전트", "재고·운영 에이전트", "시스템 검증 에이전트"]) await expect(member(page, n)).toContainText(/분석 완료/);
     const sales = member(page, "매출 분석 에이전트");
-    await sales.getByText("분석 내용 및 근거").click();
+    await sales.getByRole("button", { name: "매출 분석 에이전트 분석 내용 및 근거", exact: true }).click();
     const { head, rows } = await read(sales.getByRole("table").first());
     expect(rows).toHaveLength(3);
     for (const r of rows) {
@@ -328,23 +337,25 @@ if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK
     chief("[부분별 답]", { order: ["OPERATIONS_ASSISTANT"], conflicts: [], opinion: "가격 요청을 승인하세요" });   // 정한 칸 밖의 글: 차례째로 버린다
     script("DAILY_CHECK_EXPLAINER", [{ name: "batch_runs" }], "정한 모양이 아닌 글");
     await page.goto(`${ADMIN}/ai/meeting`);
-    const report = await meet(page);
-    await expect(member(page, "시스템 검증 에이전트")).toContainText("조회 실패");
-    await expect(report.getByRole("note")).toContainText("매일 검증 해설 (답을 만들지 못함)");
-    await expect(report.getByRole("note")).toContainText("급한 차례 정하기");
+    const before = snapshot(), report = await meet(page);
+    await expect(member(page, "시스템 검증 에이전트")).toContainText("답을 만들지 못했습니다. 다시 질문해 주세요.");
+    await expect(report.getByRole("note").filter({ has: page.getByText("확인하지 못한 부분", { exact: true }) })).toContainText("시스템 검증 에이전트 (답을 만들지 못함)");
+    await expect(report.getByRole("note").filter({ hasText: "AI가 결과의 순서를 정하지 못해" })).toHaveText("AI가 결과의 순서를 정하지 못해 정해 둔 순서로 보입니다. 조회한 값과 결론은 그대로입니다.");
     await expect(names(report).filter({ hasText: "재고·운영 에이전트" })).toHaveCount(1);
     await expect(names(report).filter({ hasText: "매출 분석 에이전트" })).toHaveCount(1);
     await expect(names(report).filter({ hasText: "시스템 검증 에이전트" })).toHaveCount(0);
     await expect(page.getByRole("main")).not.toContainText("승인하세요");
+    expect(snapshot()).toEqual(before);
   });
 
   test("운영 회의실: 물류 담당에게는 매출이 실패가 아니라 권한 없음으로 빠지고 운영만 나온다", async ({ page }) => {
     plan("SALES_ANALYST", "OPERATIONS_ASSISTANT");
     expect(await asWarehouse(page, "/ai/meeting")).toContain("OPERATIONS_MEETING");
-    const report = await meet(page);
+    const before = snapshot(), report = await meet(page);
     await expect(member(page, "매출 분석 에이전트")).toContainText("이 자료를 볼 권한이 없어 분석하지 않았습니다.");
-    await expect(report.getByRole("note")).toContainText("매출 분석 (권한 없음)");
+    await expect(report.getByRole("note").filter({ has: page.getByText("확인하지 못한 부분", { exact: true }) })).toContainText("매출 분석 에이전트 (권한 없음)");
     await expect(names(report)).toHaveCount(1);
     await expect(names(report)).toContainText("재고·운영 에이전트");
+    expect(snapshot()).toEqual(before);
   });
 }
