@@ -1,3 +1,4 @@
+import { seedAccessReason } from "../lib/accessReason.mjs";
 import { expect, test } from "@playwright/test";
 import { ADMIN, CUSTOMER, adminSession, json } from "./lib";
 
@@ -5,7 +6,7 @@ for (const width of [1280, 390]) {
   test(`STB-76 기타 배송 장소는 요청 문구를 먼저 안내한다 (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await adminSession(page, ["ORD_ORDER:READ", "ORD_ORDER:WRITE"], []);
-    await page.addInitScript(() => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "CUSTOMER_INQUIRY", desc: "" })));
+    await seedAccessReason(page, 1, "CUSTOMER_INQUIRY");
     let writes = 0;
     await page.route("**/api/admin/orders/TESTORDER*", r => {
       if (r.request().method() !== "GET") { writes++; return json(r, {}); }

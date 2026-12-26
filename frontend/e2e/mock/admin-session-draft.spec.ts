@@ -1,3 +1,4 @@
+import { seedAccessReason } from "../lib/accessReason.mjs";
 import { expect, test } from "@playwright/test";
 import { ADMIN, adminSession, json } from "./lib";
 
@@ -32,13 +33,15 @@ for (const other of [false, true]) test(`관리자 재로그인 후 미전송 �
 
 for (const held of [false, true]) test(`처리 창의 401 위에 재로그인 창이 뜬다 (${held ? "보류 해제" : "보류 걸기"})`, async ({ page }) => {
   await adminSession(page, ["ORD_ORDER:READ", "ORD_ORDER:WRITE"], []);
-  await page.addInitScript(() => { localStorage.setItem("adminAccessReasonOwner", "1"); sessionStorage.setItem("adminAccessReason", JSON.stringify({ code:"CUSTOMER_INQUIRY",desc:"",adminUserId:1 })); });
+  await seedAccessReason(page, 1, "CUSTOMER_INQUIRY");
   await page.route("**/api/admin/orders/SESSIONTEST**", r => r.request().method() === "GET" ? json(r, {
     order:{ ORDER_ID:1, ORDER_NO:"SESSIONTEST",ORDER_STATUS_CD:"PAID",ROW_VER:1,HOLD_YN:held?"Y":"N" },items:[],payments:[],refunds:[],shipmentRequests:[],shipments:[],waybills:[],itemStatusHists:[],
   }) : json(r,{code:"UNAUTHORIZED"},401));
   await page.goto(`${ADMIN}/orders/SESSIONTEST`);
+  const action = page.getByRole("button", { name: held ? "보류 해제" : "보류 걸기", exact: true });
+  await expect(action).toBeVisible();
   await page.route("**/api/admin/me",r=>json(r,{code:"UNAUTHORIZED"},401));
-  await page.getByRole("button",{name:held?"보류 해제":"보류 걸기",exact:true}).click();
+  await action.click();
   const work=page.getByRole("dialog").first();
   await work.getByLabel(/메모/).fill("작성 중 메모");
   const combo=work.getByRole("combobox").first(); await combo.click();
@@ -67,7 +70,7 @@ for (const held of [false, true]) test(`처리 창의 401 위에 재로그인 �
 
 test("조회 사유는 다른 관리자 로그인 후 머리글에 남지 않는다",async({page})=>{
   await adminSession(page, ["ORD_ORDER:READ"], []);
-  await page.addInitScript(()=>{localStorage.setItem("adminAccessReasonOwner","2");sessionStorage.setItem("adminAccessReason",JSON.stringify({code:"OTHER",desc:"앞 관리자 사유",adminUserId:2}));});
+  await seedAccessReason(page, 2, "OTHER", "앞 관리자 사유");
   const headers:Record<string,string>[]=[];
   await page.route("**/api/admin/orders?*",r=>{headers.push(r.request().headers());return json(r,{items:[],page:1,size:50,totalCnt:0});});
   await page.goto(`${ADMIN}/orders`);
@@ -95,7 +98,7 @@ test("좁은 화면 AI 도우미의 직접 요청 401도 최상위 재로그인�
 
 test("로그아웃을 시작하면 조회 사유를 즉시 지운다",async({page})=>{
   await adminSession(page,[],[]);
-  await page.addInitScript(()=>{localStorage.setItem("adminAccessReasonOwner","1");sessionStorage.setItem("adminAccessReason",JSON.stringify({code:"OTHER",desc:"현재 계정 사유",adminUserId:1}));});
+  await seedAccessReason(page, 1, "OTHER", "현재 계정 사유");
   await page.route("**/api/admin/auth/logout",r=>json(r,{},204));
   await page.goto(ADMIN);
   await page.getByRole("button",{name:"로그아웃"}).click();

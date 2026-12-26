@@ -1,3 +1,4 @@
+import { seedAccessReason } from "../lib/accessReason.mjs";
 import { expect, test } from "@playwright/test";
 import { ADMIN, adminSession, fakeAi, json, ok, running } from "./lib";
 
@@ -190,7 +191,7 @@ for (const [name, cutoff, home] of [
 ] as const)
   test(`출고 마감 ${name}`, async ({ page }) => {
     await adminSession(page, ["DLV_SHIPMENT:READ"], []);
-    await page.addInitScript(() => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "ORDER_DELIVERY", desc: "" })));
+    await seedAccessReason(page, 1, "ORDER_DELIVERY");
     await page.route("**/api/admin/shipments/stall-counts", (r) => json(r, { cancelStalledCnt: 0, dispatchStalledCnt: 0, cancelStalledHours: 5, dispatchStalledHours: 30, cutoffMissedCnt: 7, cutoff, dueSoonHours: 36 }));
     await page.goto(ADMIN);
     await expect(page.getByText(home)).toBeVisible();

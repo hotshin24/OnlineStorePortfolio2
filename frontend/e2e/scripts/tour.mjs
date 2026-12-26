@@ -1,3 +1,4 @@
+import { seedAccessReason } from "../lib/accessReason.mjs";
 // 사이트 한 바퀴: 고객·관리자 화면을 PC와 모바일로 차례로 열어 사진을 찍고, 넘침·콘솔 오류·실패한 요청·오류 쪽을 표로 적는다.
 // 누르는 것은 로그인, 장바구니 담기(브라우저에만 남음), 상세 링크뿐이다. 주문·결제·저장·처리 단추는 누르지 않는다.
 // 다만 로그인 기록, 관리자 접속 기록(열람 사유 "시스템 운영")은 그 서버의 DB에 남는다. 함께 쓰는 서버에서는 주인에게 먼저 묻는다.
@@ -91,6 +92,7 @@ if (ONLY !== "customer") {
   for (let i = 0; i < 20 && !code; i++) { const c = await r0.get(`${A}/api/admin/auth/mfa/demo-code`); code = c.ok() ? Object.values(await c.json()).find((v) => /^\d{6}$/.test(String(v))) : undefined; if (!code) await wait(1000); }
   const csrf = decodeURIComponent((await x0.cookies()).find((c) => c.name === "SHOP_ADMIN_CSRF")?.value ?? "");
   await need(await r0.post(`${A}/api/admin/auth/mfa`, { data: { code: String(code) }, headers: { "X-CSRF-Token": csrf } }), "2차 인증");
+  const me = await (await need(await r0.get(`${A}/api/admin/me`), "관리자 확인")).json();
   const state = await x0.storageState();
   // [번호, 이름, 주소, 첫 줄에서 열 상세의 앞머리]
   const PAGES = [["A01", "홈", "/"], ["A02", "홈 메뉴 탭", "/?tab=menu"],
@@ -107,7 +109,7 @@ if (ONLY !== "customer") {
     ["A91", "관제센터", "/ops-center"], ["A92", "AI 관제", "/ops-center/ai"], ["A93", "시스템 관제", "/ops-center/system"], ["A94", "무결성 관제", "/ops-center/integrity"], ["A95", "AI 사용량", "/ai/usage"], ["A96", "가상 고객 시험", "/ai/test-runs", "/ai/test-runs/"], ["A97", "설계 문서 도우미", "/ai/docs"]];
   for (const [size, viewport] of SIZES) {
     const x = await b.newContext({ viewport, storageState: state, locale: "ko-KR", timezoneId: "Asia/Seoul" }), p = await x.newPage();
-    await p.addInitScript(() => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "SYSTEM_OPERATION", desc: "" })));
+    await seedAccessReason(p, me.adminUserId, "SYSTEM_OPERATION");
     for (const [no, name, u, prefix] of PAGES) {
       await visit(p, size, no, name, A + u);
       if (!prefix) continue;

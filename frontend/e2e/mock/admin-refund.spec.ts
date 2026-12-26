@@ -1,3 +1,4 @@
+import { seedAccessReason } from "../lib/accessReason.mjs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ADMIN, adminSession, json } from "./lib";
 import { saveReturn } from "../lib/returnDialog";
@@ -128,7 +129,7 @@ for (const [name, state, texts] of LOST)
 
 const line = { SHIPMENT_WAYBILL_ID: 5, SHIPMENT_REQUEST_ITEM_ID: 9, PACKED_QTY: 3, CONFIRMED_SHORTAGE_QTY: 3, SHORTAGE_CAUSE_CD: "WAREHOUSE_OMISSION", SHORTAGE_RESHIPMENT_REQUEST_QTY: 0, NET_DELIVERED_QTY: 0, ROW_VER: 2 };
 async function shipment(page: Page, l: Record<string, unknown> = line) {
-  await page.addInitScript(() => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "ORDER_DELIVERY", desc: "" })));
+  await seedAccessReason(page, 1, "ORDER_DELIVERY");
   await page.route("**/api/admin/shipments/1", (r) => json(r, {
     request: { SHIPMENT_REQUEST_ID: 1, SHIPMENT_REQUEST_STATUS_CD: "SHIPPED", SHIPMENT_REQUEST_REASON_CD: "ORDER", WAREHOUSE_ID: 1, ORDER_ID: 1, ORDER_NO: "O1" },
     items: [{ SHIPMENT_REQUEST_ITEM_ID: 9, STYLE_NM: "니트", COLOR_DISPLAY_NM: "Navy", SIZE_CD: "M", REQUEST_QTY: 3, SHIPPED_QTY: 3 }],
