@@ -55,6 +55,26 @@ class SumChecksTest {
         checks = new SumChecks(mapper, tm, policy);
     }
 
+    @Test
+    @DisplayName("재고 번호가 10억 떨어져도 실제 행 두 개는 한 구간으로 모두 비교한다")
+    void sparseStockIdsUseOneSlice() {
+        SumChecks.Head h = new SumChecks.Head();
+        h.baseAt = LocalDateTime.of(2026, 12, 25, 5, 30);
+        h.connectionId = 7;
+        h.minId = 1L;
+        h.maxId = 1_000_000_001L;
+        h.total = 2;
+        when(mapper.head("INV_STOCK", "STOCK_ID")).thenReturn(h);
+        when(mapper.stockSliceLast(1L, h.maxId, 1_000L)).thenReturn(h.maxId);
+        when(mapper.seen(eq("INV_STOCK"), eq("STOCK_ID"), anyLong(), anyLong())).thenReturn(2L);
+        // 이전 번호 폭 방식이 계속 빈 구간을 돌면 세 번째 시도에서 중단한다.
+        when(ctx.stopReason()).thenReturn(null, null, "시험 구간 한도");
+        checks.check(ctx, SumChecks.INVENTORY.getFirst(), item);
+        assertThat(item).containsEntry("status", DailyChecks.PASSED).containsEntry("slices", 1)
+                .containsEntry("rowsSeen", 2L).containsEntry("rowsTotal", 2L);
+        verify(mapper).find(eq("STOCK_LEDGER_SUM"), eq(1L), eq(1_000_000_002L), any(), anyInt());
+    }
+
     private void found(long from, List<String> rows) {
         when(mapper.find(anyString(), eq(from), anyLong(), any(), anyInt())).thenReturn(rows);
     }

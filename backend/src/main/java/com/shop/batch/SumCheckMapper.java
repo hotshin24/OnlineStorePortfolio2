@@ -13,6 +13,8 @@ public interface SumCheckMapper {
 
     long connectionId();
 
+    Long stockSliceLast(@Param("from") long from, @Param("max") long max, @Param("limit") long limit);
+
     long seen(@Param("table") String table, @Param("idCol") String idCol, @Param("from") long from, @Param("to") long to);
 
     List<String> find(@Param("rule") String rule, @Param("from") long from, @Param("to") long to, @Param("since") LocalDateTime since, @Param("limit") int limit);

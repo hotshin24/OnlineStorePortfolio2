@@ -9,6 +9,15 @@
         SELECT NOW(6) AS BASE_AT, CONNECTION_ID() AS CONNECTION_ID, MIN(${idCol}) AS MIN_ID, MAX(${idCol}) AS MAX_ID, COUNT(*) AS TOTAL FROM ${table}
     </select>
 
+    <!-- 재고 PK를 실제 행 수로 자른다. 번호가 멀리 떨어져도 빈 구간을 반복하지 않는다. -->
+    <select id="stockSliceLast" resultType="long">
+        SELECT MAX(STOCK_ID) FROM (
+            SELECT STOCK_ID FROM INV_STOCK
+             WHERE STOCK_ID &gt;= #{from} AND STOCK_ID &lt;= #{max}
+             ORDER BY STOCK_ID LIMIT #{limit}
+        ) s
+    </select>
+
     <select id="connectionId" resultType="long">SELECT CONNECTION_ID()</select>
 
     <select id="seen" resultType="long">
