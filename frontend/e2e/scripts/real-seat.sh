@@ -30,8 +30,15 @@ serve() { # <방식>
     # 한도에 닿은 뒤에도 테스트 모델로는 이어서 물을 수 있게: 지출 한도의 기록을 여기서만 지난 일로 본다. 실제 AI로 켤 때는 넣지 않는다
     else unset SHOP_AI_ANTHROPIC_API_KEY SHOP_AI_PAID_ENABLED; export SHOP_AI_SPEND_LIMIT_CLEARED_AT="$(TZ=Asia/Seoul date +%Y-%m-%dT%H:%M:%S)" SHOP_AI_MODEL_MODE=FAKE SHOP_AI_FAKE_SCRIPT="$L/show-script.json"; fi
     exec nohup "$(cat "$L/seat.java")" -Xmx768m -jar "$JAR" --server.port=8199 --shop.batch.scheduling.enabled=false >"$L/seat-server.log" 2>&1 ) &
-  for _ in $(seq 1 120); do curl -s -o /dev/null -m 2 http://127.0.0.1:8199/ && return 0; sleep 1; done; return 1; }
+  local me=$!; echo $me >"$L/seat.server.pid"   # 답하는 것이 방금 띄운 그 서버일 때만 떴다고 한다. 먼저 뜨던 다른 방식의 서버일 수 있다 (HX-58)
+  for _ in $(seq 1 120); do curl -s -o /dev/null -m 2 http://127.0.0.1:8199/ && { [ "$(listen 8199 | head -1)" = "$me" ]; return; }; kill -0 $me 2>/dev/null || return 1; sleep 1; done; return 1; }
+# 서버를 끈다: 아직 포트를 열지 않은 것도 적어 둔 번호로 끈다. 서버라 끝내 듣지 않으면 강제로 끈다 (문에는 쓰지 않는다)
+stop_server() { local s; s="$(cat "$L/seat.server.pid" 2>/dev/null)"
+  if [ -n "$s" ] && ps -o command= -p "$s" 2>/dev/null | grep -q -e "$JAR" -e real-seat.sh; then kill "$s" 2>/dev/null; for _ in $(seq 1 40); do kill -0 "$s" 2>/dev/null || break; sleep 0.5; done; kill -9 "$s" 2>/dev/null; fi
+  rm -f "$L/seat.server.pid"; stop_port 8199; }
 agents() { (cd "$E" && CI= SEAT_VENDOR="$1" AI_L2=HACDSREAL npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line </dev/null >"$L/seat-agents.log" 2>&1); }
+# 되돌린 뒤 테스트 모델로 짧은 질문 하나에 정말 답하는지. 한도에 닿았던 뒤에도 회의가 다시 되는지까지 본다
+answers() { (cd "$E" && CI= AI_L2=HACDSPING npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line </dev/null >"$L/seat-ping.log" 2>&1) && grep -q "1 passed" "$L/seat-ping.log"; }
 # 회의실 말고는 관리자도 고객도 부를 수 없는지 이 서버를 불러 본다. 하나라도 열려 있거나 확인하지 못하면 켜지 않는다. 돈이 들지 않는 글로만 부른다
 hidden_ok() { (cd "$E" && CI= SEAT_REHEARSAL="$REH" AI_L2=HACDSHIDDEN npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line </dev/null >"$L/seat-hidden.log" 2>&1) && grep -q "1 passed" "$L/seat-hidden.log"; }
 # 12번의 판정에 줄 기록 (읽기만). 시작 직전과 끝난 뒤에 같은 SQL을 돌리고, 질문한 차례대로 회의의 응답을 남긴다. 저장소 밖
@@ -80,14 +87,15 @@ STUCK="문이 아직 닫히지 않았습니다. 실제 AI로 나갈 수 있으�
 back() {
   quiet || bye "회의가 아직 돌고 있어 끄지 않았습니다. 끝난 뒤에 다시 하세요"
   close_door || { echo "$STUCK" >&2; return 1; }
-  local ok=0; stop_port 8199 || ok=1; [ -f "$L/seat.pids" ] && stop_port 5197; rm -f "$L/seat.pids"; [ -f "$HTML.fake" ] && page off
-  [ $ok = 0 ] && serve FAKE && agents FAKE || { ok=1; echo "문은 닫혔습니다. 돈은 더 나가지 않습니다. 다만 서버가 테스트 모델로 돌아오지 않았으니, 화면을 쓰지 말고 13번에 알려 주세요" >&2; }
+  local ok=0; stop_server || ok=1; [ -f "$L/seat.pids" ] && stop_port 5197; rm -f "$L/seat.pids"; [ -f "$HTML.fake" ] && page off
+  [ $ok = 0 ] && serve FAKE && agents FAKE && answers || { ok=1; echo "문은 닫혔습니다. 돈은 더 나가지 않습니다. 다만 서버가 테스트 모델로 돌아오지 않았으니, 화면을 쓰지 말고 13번에 알려 주세요" >&2; }
   rm -f "$L/seat.starting"; return $ok
 }
 # 켜는 도중에 Ctrl-C, 창 닫기, 오류로 끝나면: 문부터 닫고 가짜 모델로 되돌린다. 이 프로그램이 강제로 꺼져도(kill -9) guard가 같은 일을 한다
 undo() {
   local c=$?; [ -f "$L/seat.starting" ] && [ "$(cat "$L/seat.starting")" = $$ ] || return $c
   trap : INT TERM HUP   # 무시('')로 두면 여기서 띄우는 서버까지 끄는 신호를 듣지 않게 된다
+  echo "켜기를 멈췄습니다. 문을 닫고 테스트 모델로 되돌립니다. 1분쯤 걸립니다. 창을 닫아도 이어집니다" 2>/dev/null >&2
   exec >>"$L/seat-undo.log" 2>&1; echo "$(date '+%F %T') 켜는 도중에 끝남($c)"
   if close_door; then echo "$(date +%T) 문 닫힘"; else echo "$(date +%T) $STUCK"; fi
   back; echo "$(date +%T) 되돌림 $? 8398=[$(listen 8398)]"; return $c
@@ -141,7 +149,7 @@ case "${1:-}" in
     nohup node "$DIR/seat-side.mjs" "$L/seat-times.jsonl" >"$L/seat-side.log" 2>&1 &
     for _ in $(seq 1 120); do curl -s -m 1 http://127.0.0.1:8398/health | grep -q '"seat"' && break; sleep 0.5; done
     curl -s -m 1 http://127.0.0.1:8398/health | grep -q '"seat"' || { M="$(grep -m1 "Error:" "$L/seat-gate.log" | cut -c1-200)"; back; echo "$M" >&2; case "$M" in *"처음이 아님"*) bye "앞서 쓴 기록이 있습니다. --first를 빼고 다시 켜세요" ;; *셈*) bye "앞서 쓴 돈의 기록을 확인할 수 없어 켜지 않았습니다. 파일을 만들거나 지우지 말고 13번에 알려 주세요" ;; esac; bye "문이 열리지 않아 가짜 모델로 되돌렸습니다"; }
-    stop_port 8199; serve ANTHROPIC; OK=$?
+    stop_server; serve ANTHROPIC; OK=$?
     [ $OK = 0 ] && agents ANTHROPIC && { hidden_ok || { back; bye "회의실 말고도 부를 수 있는 AI가 있거나 확인하지 못해 켜지 않았습니다. 13번에 알려 주세요 ($L/seat-hidden.log)"; }; } && page "$KIND" || { grep -E "IllegalState|Caused by|문이 아니라" "$L/seat-server.log" | head -2 | cut -c1-200; back; bye "서버를 바꾸지 못해 가짜 모델로 되돌렸습니다"; }
     rm -f "$L/seat-times.jsonl"; record before || { back; bye "시작하는 때의 기록을 남기지 못해 켜지 않았습니다. 13번에 알려 주세요"; }
     door_shut && { back; bye "문이 도중에 꺼져 켜지 않았습니다. 13번에 알려 주세요"; }
@@ -153,7 +161,7 @@ case "${1:-}" in
     [ ! -f "$L/seat.pids" ] || quiet || bye "회의가 아직 돌고 있어 끄지 않았습니다. 끝난 뒤에 다시 하세요"
     [ ! -f "$L/seat.pids" ] || close_door || { echo "$STUCK" >&2; exit 1; }   # 돈이 나가는 문을 먼저 닫고, 닫힌 것을 본 다음에만 이어 간다
     [ -f "$L/seat.pids" ] && record after
-    stop_port 8199; stop_port 5197; [ -f "$L/admin.pid" ] && stop_port 5199
+    stop_server; stop_port 5197; [ -f "$L/admin.pid" ] && stop_port 5199
     M=; for p in 8199 5199; do [ -z "$(listen $p)" ] || M="$M $p"; done
     docker stop "$SEAT_DB" >/dev/null 2>&1; [ "$(docker inspect -f '{{.State.Running}}' "$SEAT_DB" 2>/dev/null)" = false ] || M="$M DB($SEAT_DB)"
     door_shut && [ -z "$(listen 8398)" ] || { echo "$STUCK" >&2; exit 1; }

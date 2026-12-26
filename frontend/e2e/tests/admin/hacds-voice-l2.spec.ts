@@ -155,6 +155,18 @@ if (process.env.AI_L2 === "HACDSHIDDEN")
     expect(await door(), "확인하는 동안 문도 실행 기록도 그대로다").toEqual(was);
     await root.dispose(); await guest.dispose();
   });
+/** 테스트 모델로 되돌린 뒤 회의실이 짧은 질문 하나에 답하는가 (scripts/real-seat.sh). 문이 열려 있으면 묻지 않는다 */
+if (process.env.AI_L2 === "HACDSPING")
+  test("되돌린 뒤 회의가 다시 된다", async () => {
+    expect(await fetch("http://127.0.0.1:8398/health").then(() => "열림", () => "닫힘"), "비용의 문").toBe("닫힘");
+    const root = await request.newContext({ baseURL: BACKEND, storageState: ADMIN_STATE }), csrf = decodeURIComponent((await root.storageState()).cookies.find((c) => c.name === "SHOP_ADMIN_CSRF")?.value ?? "");
+    const r = await root.post("/api/admin/ai/runs", { headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() }, data: { agentCd: "OPERATIONS_MEETING", question: "결재 대기 중인 할인 요청이 있나요?" } });
+    expect(r.ok(), `받음 ${r.status()} ${(await r.text()).slice(0, 200)}`).toBe(true);
+    const { runNo } = (await r.json()) as { runNo: string }; let v: { finishedAt?: string; status?: string; failure?: unknown } = {};
+    await expect.poll(async () => { v = await (await root.get(`/api/admin/ai/runs/${runNo}`)).json(); return !!v.finishedAt; }, { timeout: 60_000 }).toBe(true);
+    console.log("FACT|되돌린 뒤", runNo, v.status); expect(v.status, JSON.stringify(v.failure ?? null)).toMatch(/^(SUCCEEDED|PARTIALLY_SUCCEEDED)$/);
+    await root.dispose();
+  });
 /** 실제 모델 자리가 끝난 뒤, 질문한 차례대로 회의의 응답을 저장소 밖에 남긴다 (12번의 판정용) */
 if (process.env.AI_L2 === "HACDSRUNS")
   test("회의의 응답 남기기", async () => {
