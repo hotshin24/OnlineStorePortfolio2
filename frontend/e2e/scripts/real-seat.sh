@@ -15,7 +15,7 @@ export SEAT_DB="${SEAT_DB:-shop-ai-seat}"   # 맥북의 연습은 shop-ai-seat-d
 export E2E_DB_CONTAINER="$SEAT_DB" E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199
 . "$DIR/env.sh"; set +u
 # 14번이 통과시킨 문의 커밋만 여기에 적는다(공백으로 나눔). 비어 있으면 실제 AI는 켜지지 않는다. bde3932c6은 통과가 거두어졌다(STB-166)
-GATE_OK=""
+GATE_OK="44baf61f5"
 gate_ok() { local c; for c in $GATE_OK; do (cd "$R" && git cat-file -e "$c^{commit}" 2>/dev/null && git diff --quiet "$c" -- tools/ai_vc) && { echo "통과한 문: $c"; return 0; }; done; return 1; }
 # 고객 앱의 npm run build는 공용 파일을 관리자 앱에도 덮는다. 파일이 커밋과 다르거나 빌드에 시스템 검증의 결과(systemCheck)가 없으면 자리를 쓰지 않는다
 clean_src() { git -C "$R" diff --quiet HEAD -- frontend/admin frontend/shared backend/src tools/ai_vc; }
@@ -95,7 +95,7 @@ back() {
 undo() {
   local c=$?; [ -f "$L/seat.starting" ] && [ "$(cat "$L/seat.starting")" = $$ ] || return $c
   trap : INT TERM HUP   # 무시('')로 두면 여기서 띄우는 서버까지 끄는 신호를 듣지 않게 된다
-  echo "켜기를 멈췄습니다. 문을 닫고 테스트 모델로 되돌립니다. 1분쯤 걸립니다. 창을 닫아도 이어집니다" 2>/dev/null >&2
+  echo "켜기를 멈췄습니다. 문을 닫고 테스트 모델로 되돌립니다. 1분쯤 걸립니다. 창을 닫아도 이어집니다" >&2 2>/dev/null
   exec >>"$L/seat-undo.log" 2>&1; echo "$(date '+%F %T') 켜는 도중에 끝남($c)"
   if close_door; then echo "$(date +%T) 문 닫힘"; else echo "$(date +%T) $STUCK"; fi
   back; echo "$(date +%T) 되돌림 $? 8398=[$(listen 8398)]"; return $c
