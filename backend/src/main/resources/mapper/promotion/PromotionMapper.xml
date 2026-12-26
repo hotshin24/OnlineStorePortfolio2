@@ -396,6 +396,8 @@
         UPDATE PRM_DISCOUNT_POLICY_RULE
            SET BUDGET_RESERVED_AMT = #{reservedAmt}, BUDGET_USED_AMT = #{usedAmt}, BUDGET_EXHAUSTED_AT = #{exhaustedAt}, BUDGET_STATUS_CHANGED_AT = #{statusChangedAt}
          WHERE DISCOUNT_POLICY_ID = #{discountPolicyId}
+           AND #{reservedAmt} &gt;= 0 AND #{usedAmt} &gt;= 0
+           AND (BUDGET_AMT IS NULL OR #{reservedAmt} + #{usedAmt} &lt;= BUDGET_AMT)
     </update>
 
     <sql id="ledger">

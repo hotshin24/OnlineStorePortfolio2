@@ -118,6 +118,7 @@ class CouponPolicyTest {
     @Autowired TransactionTemplate tx;
     @Autowired com.shop.promotion.service.PromotionBatchService batches;
     @Autowired com.shop.promotion.mapper.PromotionCheckMapper checks;
+    @Autowired com.shop.promotion.mapper.PromotionMapper promotionMapper;
     @Autowired com.shop.promotion.service.CouponCodeLimiter limiter;
     @Autowired com.shop.promotion.service.CampaignService campaigns;
 
@@ -459,6 +460,22 @@ class CouponPolicyTest {
         assertThat(jdbc.queryForObject("SELECT CONCAT(CHANGE_SOURCE_TYPE_CD, ':', CREATED_BY_TYPE_CD) FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE WHERE DISCOUNT_POLICY_ID = ?", String.class, id))
                 .isEqualTo("BUDGET_EVENT:SYSTEM");
         assertThat(policies.detail(policyNo(id)).policy().rowVer).isZero();   // 누계는 관리자의 저장과 부딪치지 않는다
+    }
+
+    @Test
+    @DisplayName("예산 누계 SQL은 음수와 예산 초과를 0행으로 거절한다")
+    void budgetUpdateRejectsInvalidTotals() {
+        long id = create(code("BUDGUARD").budget(10_000).build()).policy().discountPolicyId;
+        tx.executeWithoutResult(s -> {
+            var b = promotionMapper.lockBudget(id);
+            b.reservedAmt = 10_001;
+            assertThat(promotionMapper.updateBudget(b)).isZero();
+            b.reservedAmt = -1;
+            assertThat(promotionMapper.updateBudget(b)).isZero();
+            b.reservedAmt = 0; b.usedAmt = -1;
+            assertThat(promotionMapper.updateBudget(b)).isZero();
+        });
+        assertThat(sums(id)).isEqualTo("0/0/N");
     }
 
     @Test
