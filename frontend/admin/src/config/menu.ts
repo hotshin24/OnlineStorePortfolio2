@@ -14,7 +14,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "PRD_STYLE", name: "상품 등록·심사", path: "/products/styles", also: ["/products/functional-claims"], screen: "관리자_상품_화면.pdf" },
       { code: "PRD_PRICE_CHANGE", name: "가격 변경 요청·결재", path: "/products/price-changes", screen: "관리자_가격_화면.pdf" },
       { code: "PRD_MASTER", name: "브랜드·시즌·컬러·관리 분류", path: "/products/masters", also: ["/products/fabrics"], screen: "관리자_상품마스터_화면.pdf" },
-      { code: "PRM_DISCOUNT_POLICY", name: "할인·쿠폰", path: "/discounts", screen: "관리자_프로모션_화면.pdf", also: ["/campaigns", "/coupon-packs"] },   // 22번 (AD-59 A, IM-1405 A)
+      { code: "PRM_DISCOUNT_POLICY", name: "할인·쿠폰", path: "/discounts", screen: "관리자_프로모션_화면.pdf", also: ["/discount-policies", "/campaigns", "/coupon-packs"] },   // 22번 (AD-59 A, IM-1405 A)
       { code: "PRM_MEMBER_COUPON", name: "회원 쿠폰", path: "/discounts/member-coupons", screen: "관리자_프로모션_화면.pdf", tabOf: "PRM_DISCOUNT_POLICY" },   // 22번 (AD-61 A)
       { code: "PRM_EXHIBITION", name: "기획전", path: "/exhibitions", screen: "관리자_전시_화면.pdf" },   // 22번 (PM-406 A, IM-1413 A)
       ...(READY.contents ? [{ code: "PRM_DISPLAY_CONTENT", name: "매거진·룩북", path: "/contents", screen: "관리자_전시_화면.pdf" }] : []),   // 22번 (PM-404 B, IM-1418 A)

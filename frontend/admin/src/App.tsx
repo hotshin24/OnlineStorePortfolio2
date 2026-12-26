@@ -242,6 +242,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "products/styles/:styleId", element: <StyleDetailPage /> },
   ],
   PRM_DISCOUNT_POLICY: [
+    { path: "discount-policies", element: <Navigate to="/discounts" replace /> },
     { path: "discounts", element: <DiscountPolicyListPage key="all" mode="all" /> },
     { path: "discounts/approvals", element: <DiscountPolicyListPage key="approvals" mode="approvals" /> },
     { path: "discounts/new", element: <DiscountPolicyNewPage /> },
