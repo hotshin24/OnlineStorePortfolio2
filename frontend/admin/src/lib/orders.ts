@@ -108,7 +108,7 @@ export function changeAddress(orderNo: string, b: Requester & { address: Address
 /** 반품 확인을 받는 주문 상품 상태 (OC-372 A) */
 export const RETURNABLE = ["DELIVERED", "PURCHASE_CONFIRMED"];
 
-export type ReturnInput = { qty: number; normalQty: number; defectiveQty: number; receiptChannelCd: string; receivedAt: string; arrivedDt: string; memo: string; rowVersion: number };
+export type ReturnInput = { sentByCustomer: boolean; qty: number; normalQty: number; defectiveQty: number; receiptChannelCd: string; receivedAt: string; arrivedDt: string; memo: string; rowVersion: number };
 
 export type ReturnResult = { orderItemStatusCd: string; returnedQty: number; seq: number; refundRequestId: number | null; refundAmt: number | null; waivedDeliveryFeeDeductedAmt: number; deliveryFeeRefundedAmt: number };
 

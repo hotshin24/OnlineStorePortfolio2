@@ -34,6 +34,8 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
   const { remain } = target;
   const [qty, setQty] = useState("");
   const [normal, setNormal] = useState("");
+  // 회수 접수 상품은 택배 회수를 처음 값으로 둔다. 실제 상자가 고객 발송분이면 바꾼다.
+  const [sentByCustomer, setSentByCustomer] = useState(false);
   const [channel, setChannel] = useState("PHONE");
   const [receivedAt, setReceivedAt] = useState(target.requestedAt ? target.requestedAt.slice(0, 16) : "");
   const [arrivedDt, setArrivedDt] = useState(today());
@@ -46,7 +48,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
   const [seen, setSeen] = useState<{ body: ReturnInput; p: ReturnPreview } | null>(null);
   const [notice, setNotice] = useState("");
   const [stale, setStale] = useState(false);   // 이 창이 연 때의 수량이 이미 옛것: 닫고 다시 열어야 한다
-  const body: ReturnInput = { qty: q, normalQty: n, defectiveQty: q - n, receiptChannelCd: channel, receivedAt: exactAt, arrivedDt, memo: memo.trim(), rowVersion: target.rowVersion };
+  const body: ReturnInput = { sentByCustomer, qty: q, normalQty: n, defectiveQty: q - n, receiptChannelCd: channel, receivedAt: exactAt, arrivedDt, memo: memo.trim(), rowVersion: target.rowVersion };
   const preview = useMutation({
     mutationFn: (b: ReturnInput) => previewReturn(target.orderItemId, b),
     onMutate: () => setNotice(""),   // 앞의 안내가 이번 오류를 가리지 않게
@@ -68,7 +70,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
         setStale(true);
         reload();
       }
-      restart(seenErrorText(e));
+      restart(isApiError(e) && e.detail ? e.detail : seenErrorText(e));
     },
   });
   // 응답을 못 받았을 때: 요청 키로 서버의 처리 상태를 읽는다. 저장된 것이 없을 때만 처음부터 다시 확인하게 한다
@@ -123,6 +125,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
             <dt>컬러 / 사이즈</dt><dd>{p.colorNm} / {p.sizeNm}</dd>
             <dt>주문 수량</dt><dd>{num(p.orderQty)}개{p.canceledQty > 0 && ` (취소 ${num(p.canceledQty)}개)`}</dd>
             <dt>기존 반품</dt><dd>{num(p.previousReturnedQty)}개</dd>
+            <dt>상품이 온 방법</dt><dd>{seen.body.sentByCustomer ? "고객이 직접 부침" : "택배로 회수함"}</dd>
             <dt>이번 반품</dt><dd><b>{num(p.qty)}개</b> (정상 {num(p.normalQty)} · 불량 {num(p.defectiveQty)})</dd>
             <dt>남은 수량</dt><dd>{num(p.remainAfterQty)}개</dd>
           </dl>
@@ -150,7 +153,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
         <p className={form.small}>
           {target.name} · 남은 수량 {remain}개 · 배송 완료 {dateTime(target.deliveredAt)}. 다음에서 환불 예정액을 확인한 뒤 저장합니다.
         </p>
-        {(preview.error || notice) && <p className={form.alert} role="alert">{preview.error ? (stale ? seenErrorText : errorText)(preview.error) : notice}</p>}
+        {(preview.error || notice) && <p className={form.alert} role="alert">{preview.error ? (isApiError(preview.error) && preview.error.detail ? preview.error.detail : (stale ? seenErrorText : errorText)(preview.error)) : notice}</p>}
         {target.appliedQty !== undefined && <p className={form.small}>고객이 신청한 수량은 {target.appliedQty}개입니다. 신청 수량이 아니라 실제로 도착한 수량을 세어 넣으세요.</p>}
         <div className={styles.pair}>
           <label className={form.field}>
@@ -162,6 +165,8 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
             <input type="number" required min={0} max={q || 0} className={form.control} value={normal} onChange={(e) => setNormal(e.target.value)} />
           </label>
         </div>
+        <SelectField label="상품이 온 방법" value={sentByCustomer ? "CUSTOMER" : "PICKUP"} onChange={(value) => setSentByCustomer(value === "CUSTOMER")} list={[["PICKUP", "택배로 회수함"], ["CUSTOMER", "고객이 직접 부침"]]} />
+        <p className={form.small}>택배 회수를 처음 값으로 표시합니다. 실제로 도착한 상자가 고객이 직접 부친 상품이면 선택을 바꾸세요.</p>
         <div className={styles.pair}>
           <SelectField label="접수 경로" value={channel} onChange={setChannel} list={CHANNELS} />
           <label className={form.field}>
