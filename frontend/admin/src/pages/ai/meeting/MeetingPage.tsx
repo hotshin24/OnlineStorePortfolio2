@@ -206,6 +206,8 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
   const good = (c: Child) => complete(c, reads.get(c.agentCd) ?? null), found1 = over.filter((c) => usable(reads.get(c.agentCd) ?? null));
   const chief = !started.length && ok ? "답변 완료" : TEXT.chiefDone(run?.status === "CANCELED", ok ? found1.length : 0, started.length, over.every(good), run?.status === "PARTIALLY_SUCCEEDED");
   const status = started.length ? TEXT.progress(started.length, over.filter(good).length, over.filter((c) => !good(c)).map((c) => labels.get(c.agentCd) ?? TEXT.status[c.status]), l.length - started.length, merging) : done ? "" : TEXT.assigning;
+  // 물은 기간과 조회한 기간이 다르면 결론보다 먼저 보이고 먼저 읽는다: 뒤에 나오면 앞의 값이 물은 기간의 것처럼 들린다
+  const otherPeriod = found?.asked?.matched === false ? <p className={form.notice} role="note" data-say>{TEXT.otherPeriod(found.asked.label, found.asked.from, found.asked.to)}</p> : null;
   const read = readTime(found), came = (cd: string) => l.some((c) => c.agentCd === cd && usable(reads.get(cd) ?? null));
   return (
     <div className={stage.stage} ref={top}>
@@ -215,14 +217,14 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
         <p className={stage.timer} title={runNo && `실행 ${runNo.slice(0, 8)}`}>전체 <b>{(clock.elapsed / 1000).toFixed(1)}초</b></p>
       </div>
       <Board list={l} agents={AGENTS} clock={clock} status={status} ended={chief} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
-        {ok && first ? <Insight m={first} told={found!.compareText ?? found!.conclusions.get(first.styleNo)} card={card} others={others} answer={again && done && over.every(good)} fake={readAnswer(run!.answer)?.fake === true} />
+        {ok && first ? <Insight lead={otherPeriod} m={first} told={found!.compareText ?? found!.conclusions.get(first.styleNo)} card={card} others={others} answer={again && done && over.every(good)} fake={readAnswer(run!.answer)?.fake === true} />
           : ok && found && found.conclusions.size > 0 ? (   /* 상품이 여럿이고 갈린 판단이 없음: 서버가 상품마다 쓴 결론 (HX-43) */
-            <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="many-h"><h2 id="many-h">{TEXT.many(found.conclusions.size)}</h2><ul>{[...found.conclusions].map(([no, x]) => <li key={no}><b>{no}</b><span data-say>{x}</span></li>)}</ul>{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
+            <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="many-h">{otherPeriod}<h2 id="many-h">{TEXT.many(found.conclusions.size)}</h2><ul>{[...found.conclusions].map(([no, x]) => <li key={no}><b>{no}</b><span data-say>{x}</span></li>)}</ul>{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
           : ok && found && found.keyLines.length > 0 ? (   /* 견줄 상품이 없는 질문: 서버가 조회한 값으로 쓴 핵심 줄 (HX-49) */
-            <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="keys-h"><h2 id="keys-h">{TEXT.keyLines}</h2>{readAnswer(run!.answer)?.fake === true && <p><span className={table.badge}>가짜 모델 답 · 시험용</span></p>}
+            <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="keys-h">{otherPeriod}<h2 id="keys-h">{TEXT.keyLines}</h2>{readAnswer(run!.answer)?.fake === true && <p><span className={table.badge}>가짜 모델 답 · 시험용</span></p>}
               <ul>{found.keyLines.map((x) => <li key={x.agentCd + x.text}><b>{faceOf(x.agentCd, x.agentCd).name}</b><span data-say>{x.text}</span></li>)}</ul>
               {over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
-          : ok && l.length > 0 ? <section className={stage.incomplete}>{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
+          : ok && l.length > 0 ? <section className={stage.incomplete}>{otherPeriod}{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
             : <div className={stage.pending} data-merging={merging || undefined}><h2>종합 결과</h2>{ok && !l.length && readAnswer(run!.answer)?.text && <p data-say>{readAnswer(run!.answer)!.text}</p>}{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{ok && !l.length ? "이번에는 에이전트를 부르지 않았습니다." : done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}
       </Board>
       <Kpis m={first} facts={facts} rankings={found?.rankings ?? []} check={(came("DAILY_CHECK_EXPLAINER") && found?.systemCheck) || null} waiting={done ? [] : started.map((c) => ({ cd: c.agentCd, ended: isEnded(c) }))} unit={card.unit} before={before && { round: before.round, m: before.list.find((x) => x.styleNo === first?.styleNo) }} spots={spots} move={live}>
@@ -257,7 +259,6 @@ function Report({ run }: { run: AiRun }) {
         {unordered && <p className={form.notice} role="note">{TEXT.noOrder}</p>}
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(withoutOrder(answer.text))}</span></p>
         {answer.execution && <Execution e={answer.execution} />}
-        {found?.asked?.matched === false && <p className={form.notice} role="note"><strong>조회 기간이 질문과 다릅니다</strong> 질문한 기간은 {found.asked.label} ({found.asked.from} ~ {found.asked.to})입니다. 아래 기준의 기간으로 읽으세요.</p>}
         {!found && all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
         <details>
         <summary>상세 보고서</summary>
