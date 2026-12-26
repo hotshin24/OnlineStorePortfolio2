@@ -82,7 +82,7 @@ const result = (page: Page) => page.locator("#insight-h").last();
 /** 판매 순위와 매출은 매일 도는 집계에서 나온다. 한 번 돌리면 기준일까지 8일만 채우므로, 지난주와 그 앞 주, 지난달까지 견줄 수 있게 거슬러 돌린다 */
 async function fillStats(admin: Admin) {
   for (const back of [1, 9, 17, 25, 33, 41, 49, 57]) for (const job of ["SYS_STAT_DAILY_AGGREGATE", "PRD_SALES_AGGREGATE"]) {
-    const base = day(back), ran = () => sql(`SELECT COUNT(*) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE j.BATCH_JOB_CD = '${job}' AND r.BASE_DT = '${base}' AND r.BATCH_RUN_STATUS_CD = 'SUCCEEDED'`)[0][0];
+    const base = day(back), ran = () => sql(`SELECT COUNT(*) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE j.JOB_CD = '${job}' AND r.BASE_DT = '${base}' AND r.BATCH_RUN_STATUS_CD = 'SUCCEEDED'`)[0][0];
     if (ran() === "0") { await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, { baseDt: base }); await expect.poll(ran, { timeout: 60_000 }).not.toBe("0"); }
   }
 }
