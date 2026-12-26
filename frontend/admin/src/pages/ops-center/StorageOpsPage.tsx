@@ -131,7 +131,7 @@ function DiskCard({ x, d }: { x: StorageDisk; d: OpsStorage }) {
   return (
     <li>
       <b>{name} {level ? <Badge level={level} /> : <span className={table.badge}><span aria-hidden="true">✓ </span>기준 안</span>}</b>
-      <RatioGauge used={used} limit={x.totalBytes} label={`${name} 사용률`} description={`${bytes(used)} / ${bytes(x.totalBytes)}`} />
+      <RatioGauge status={level} used={used} limit={x.totalBytes} label={`${name} 사용률`} description={`${bytes(used)} / ${bytes(x.totalBytes)}`} />
       <p>{bytes(used)} 씀 / {bytes(x.totalBytes)} · 남은 것 {bytes(x.freeBytes)} ({pct}%)</p>
       {mine.length > 0 && <p>걸린 기준: {mine.map((a) => reason(a, d)).join(", ")}</p>}
       <p className={page.muted}>절대 기준: {least ? `남은 양 ${gib(least)} 이하면 위험` : d.limits.warnFreeBytes[x.code] ? `남은 양 ${gib(d.limits.warnFreeBytes[x.code])} 이하면 주의` : "기준 없음 (비율만 봄)"}</p>

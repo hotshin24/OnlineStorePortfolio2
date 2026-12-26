@@ -27,8 +27,8 @@ export function MembersDashboard() {
         const monthFrom = `${today.slice(0, 8)}01`;
         return (
           <>
-            <Section id="mbr-status" title="회원 현황" note="테스트 계정 제외" link={<Link to="/members">회원 목록 ›</Link>}>
-              <div className={d.memberStatus}><KpiGrid colored label="회원 현황" items={[
+            <Section id="mbr-status" title="회원 현황" note="테스트 계정 제외 · 오늘은 현재 조회, 과거는 일별 집계 · 탈퇴 확정 원장과 집계의 대조가 진행 중입니다" link={<Link to="/members">회원 목록 ›</Link>}>
+              <div className={d.memberStatus}>{Object.values(st).every(v => typeof v !== "number" || v === 0) ? <p>회원 현황 집계가 모두 0명입니다. 가입·탈퇴 추이와 조회 기준을 함께 확인하세요.</p> : <KpiGrid colored label="회원 현황" items={[
                 { key: "join", label: "오늘 가입", value: n(st.joinToday), unit: "명", delta: n(st.joinDelta), deltaLabel: "어제 대비", to: `/members?from=${today}&to=${today}` },
                 { key: "month", label: "이번 달 가입", value: n(st.joinMonth), unit: "명", to: `/members?from=${monthFrom}&to=${today}` },
                 { key: "login", label: "오늘 로그인", value: n(st.loginToday), unit: "명", help: "오늘 마지막으로 로그인한 회원 수" },
@@ -36,7 +36,7 @@ export function MembersDashboard() {
                 { key: "wdp", label: "탈퇴 유예 중", value: n(st.withdrawalPending), unit: "명", to: "/members?status=WITHDRAWAL_PENDING" },
                 { key: "dor", label: "휴면", value: n(st.dormant), unit: "명", to: "/members?status=DORMANT" },
                 { key: "all", label: "전체 회원", value: n(st.total), unit: "명", sub: "정상·휴면·탈퇴 유예·정지" },
-              ]} /></div>
+              ]} />}</div>
             </Section>
             <div className={d.two}>
               <Section id="mbr-trend" title="최근 14일 가입·탈퇴" note="일 회원 통계 (오늘은 바로 센 값)">
