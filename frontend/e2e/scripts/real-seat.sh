@@ -97,7 +97,8 @@ trap undo EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
 case "${1:-}" in
   guard)   # <켜는 프로그램의 번호>
     trap : INT TERM HUP; trap - EXIT; N=0
-    while kill -0 "$2" 2>/dev/null; do [ -f "$L/seat.starting" ] || exit 0; N=$((N + 1)); [ $N -gt "${SEAT_START_MAX:-300}" ] && { echo "$(date +%T) 켜기가 너무 오래 걸려 멈춤"; close_door; kill -9 "$2"; }; sleep 1; done
+    alive() { case "$(ps -o stat= -p "$1" 2>/dev/null)" in ""|Z*) return 1 ;; esac; }   # 죽었는데 거두어지지 않은 것도 죽은 것
+    while alive "$2"; do [ -f "$L/seat.starting" ] || exit 0; N=$((N + 1)); [ $N -gt "${SEAT_START_MAX:-300}" ] && { echo "$(date +%T) 켜기가 너무 오래 걸려 멈춤"; close_door; kill -9 "$2"; }; sleep 1; done
     sleep 1; [ "$(cat "$L/seat.starting" 2>/dev/null)" = "$2" ] || exit 0; echo "$(date '+%F %T') 켜던 프로그램이 없어져 guard가 되돌림"
     if close_door; then echo "$(date +%T) 문 닫힘"; else echo "$(date +%T) $STUCK"; fi; back; echo "$(date +%T) 되돌림 $? 8398=[$(listen 8398)]" ;;
   seal)    # 13번만: 준비한 뒤 통과한 문의 번호를 적었을 때. 실행 파일과 코드는 그대로여야 한다
