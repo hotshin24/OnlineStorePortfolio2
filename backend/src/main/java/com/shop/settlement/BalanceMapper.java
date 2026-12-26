@@ -15,17 +15,21 @@ public interface BalanceMapper {
     /** 그 달에 움직인 금액을 까닭별로. from이 null이면 그 달 1일 앞의 모두 */
     List<Move> findMoves(@Param("ym") String ym, @Param("from") LocalDate from, @Param("next") LocalDate next);
 
+    /** 그 달에 움직인 원장의 줄 수. 한 줄이 두 번 움직여도 하나다 */
+    List<Closing> countRows(@Param("ym") String ym, @Param("from") LocalDate from, @Param("next") LocalDate next);
+
     /** 앞 달의 월말 */
     List<Closing> findClosings(@Param("ym") String ym);
 
     /** 정산을 열 때 승인한 처음 값 */
     List<Closing> findOpenings(@Param("day") LocalDate day);
 
-    int deleteMonth(@Param("ym") String ym);
+    /** 그 달과 뒤의 달. 뒤의 달은 다시 가마감할 때 새로 만든다 */
+    int deleteFrom(@Param("ym") String ym);
 
     int insert(Row r);
 
-    class Move { public String typeCd, reasonCd; public long amt; public int rowCnt; }
+    class Move { public String typeCd, reasonCd; public long amt; }
 
     class Closing { public String typeCd; public long amt; }
 
