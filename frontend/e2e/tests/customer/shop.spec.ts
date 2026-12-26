@@ -16,7 +16,7 @@ test("장바구니 쪽: 수량 늘리고 줄이기, 지우면 빈 장바구니",
   expect(unit).toBeGreaterThan(0);
   await qty.getByRole("button", { name: "Increase quantity" }).click();
   await expect(qty.getByRole("status").or(qty.locator("output"))).toHaveText("2");
-  // 근거: ord_content.py 1차 브라우저 장바구니(OC-29 B), C34-003 1항 — 수량과 판매가 합계는 브라우저에 보존된다.
+  // 근거: ord_content.py 1차 브라우저 장바구니(OC-366 A·OC-369 A), C34-003 1항 — 수량과 판매가 합계는 브라우저에 보존된다.
   await expect(subtotal).toHaveText(`₩${(unit * 2).toLocaleString("en-US")}`);
   await page.reload();
   await expect(qty.getByRole("status").or(qty.locator("output"))).toHaveText("2");

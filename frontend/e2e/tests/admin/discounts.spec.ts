@@ -198,7 +198,7 @@ test("쿠폰팩: 등록한 사람은 구성을 확인하지 못하고 다른 관
   expect(started.pack.useYn).toBe("Y");
   expect(started.items).toHaveLength(1);
   expect(started.items[0].discountPolicyNo).toBe(no);
-  expect(started.items[0].verifiedAt).not.toBeNull();
+  expect(started.items[0].verifiedAt).toEqual(expect.any(String));
   await page.reload();
   await expect(detail.getByRole("button", { name: "사용 중지", exact: true })).toBeVisible();
   await shot(page, "쿠폰팩");

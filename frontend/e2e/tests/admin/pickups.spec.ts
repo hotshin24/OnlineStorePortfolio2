@@ -68,7 +68,7 @@ test("회수: 요청 → 접수 → 도착 → 하나 덜 셈 → 정정, 송장
   await fix.getByRole("button", { name: "정정", exact: true }).click();
   await expect(box.getByText("차이 확인 전")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "반품 목록에서 확인" })).toBeVisible();
-  // 근거: 배송 회수 API계약 4묶음, C34-003 1항 — 센 수량 정정 0→1은 재조회한 박스 품목에도 1로 남는다.
+  // 근거: 배송 회수 API계약 4묶음, C34-003 1항(수량 정정 정책 결정 번호는 근거 없음; 31번 확인 요청) — 센 수량 정정 0→1은 재조회한 박스 품목에도 1로 남는다.
   await page.reload();
   const reread = await admin.call<{ boxes: { lines: { COUNTED_QTY: number; PREVIOUS_COUNTED_QTY: number; COUNT_CORRECTION_REASON_CN: string }[] }[] }>("GET", `/api/admin/pickup-requests/${url.split("/").at(-1)}`, undefined, { "X-Access-Reason": "ORDER_DELIVERY" });
   expect(reread.boxes).toHaveLength(1);
