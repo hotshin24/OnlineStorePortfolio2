@@ -20,7 +20,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,9 +33,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /** 설계 검토 주소: 개발 환경에서 켰을 때만, 최고 관리자만, 읽기만. 저장소의 실제 결과 파일과 시험 DB로 본다 */
 @SpringBootTest(properties = {"shop.design-review.enabled=true", "shop.design-review.dir=../docs/검토기록", "shop.design-review.commit=abc", "shop.batch.scheduling.enabled=false", "shop.test.db.event-scheduler=OFF"})
-// 읽기 전후 CHECKSUM에는 DB 이벤트의 포인트·예치금 정리도 섞이면 안 된다.
+// 읽기 전후 행 내용에는 DB 이벤트의 포인트·예치금 정리도 섞이면 안 된다.
 // 이 읽기 전용 시험의 전용 DB만 이벤트를 끄며, 다른 시험은 기본 ON을 유지한다.
-// 전후 CHECKSUM 비교는 각 메서드가 새 컨텍스트와 전용 DB에서 수행한다.
+// 전후 행 내용 비교는 각 메서드가 새 컨텍스트와 전용 DB에서 수행한다.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 @AutoConfigureMockMvc
 @ActiveProfiles("testdata")
@@ -54,7 +57,8 @@ class DesignReviewHttpTest {
     void access() throws Exception {
         // 근거: C34-044 읽기 전후 대사 — 전용 DB의 이벤트 OFF를 실제 서버 변수로 확인한 뒤 비교한다.
         assertThat(jdbc.queryForObject("SELECT @@GLOBAL.event_scheduler", String.class)).isEqualTo("OFF");
-        String root = login(1), md = login(3), ich = login(21), before = tables();
+        String root = login(1), md = login(3), ich = login(21);
+        Map<String, List<String>> before = tables();
         for (String path : PATHS) {
             assertThat(status(null, get(BASE + path))).as(path).isEqualTo(401);
             assertThat(status(md, get(BASE + path))).as(path).isEqualTo(403);
@@ -111,11 +115,28 @@ class DesignReviewHttpTest {
         return JSON.readTree(s);
     }
 
-    /** 관리자 세션 말고 모든 테이블 */
-    private String tables() {
-        StringBuilder b = new StringBuilder();
-        for (String t : jdbc.queryForList("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME NOT LIKE 'SYS_ADMIN_SESSION' ORDER BY 1", String.class))
-            b.append(t).append('=').append(jdbc.queryForMap("CHECKSUM TABLE `" + t + "`").get("Checksum")).append('\n');
-        return b.toString();
+    /** 근거: 검토-5 수정 B / C34-051 — 조회는 읽기 전용. 세션 외 모든 표의 모든 칸과 중복 행까지 대사한다. */
+    private Map<String, List<String>> tables() {
+        Map<String, List<String>> snapshot = new LinkedHashMap<>();
+        for (String table : jdbc.queryForList("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> 'SYS_ADMIN_SESSION' ORDER BY TABLE_NAME", String.class)) {
+            List<String> columns = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION", String.class, table);
+            assertThat(columns).as(table + " columns").isNotEmpty();
+            // HEX는 이진 값·구분자를 손실 없이 보존한다. NULL은 빈 문자열과 구별하며 생성 칸도 빼지 않는다.
+            String select = columns.stream().map(c -> "HEX(CAST(" + quoted(c) + " AS BINARY))").collect(java.util.stream.Collectors.joining(","));
+            List<String> rows = jdbc.query("SELECT " + select + " FROM " + quoted(table), (rs, rowNum) -> {
+                List<String> values = new ArrayList<>();
+                for (int i = 1; i <= columns.size(); i++) {
+                    String value = rs.getString(i);
+                    values.add(value == null ? "NULL" : value);
+                }
+                return String.join(":", values);
+            });
+            // PK가 없는 표도 행 순서의 영향을 받지 않고, 같은 행 여러 개의 개수는 유지한다.
+            rows.sort(String::compareTo);
+            snapshot.put(table + columns, rows);
+        }
+        return snapshot;
     }
+
+    private static String quoted(String identifier) { return "`" + identifier.replace("`", "``") + "`"; }
 }

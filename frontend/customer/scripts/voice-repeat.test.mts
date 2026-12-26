@@ -5,7 +5,7 @@ import { RepeatBag } from '../src/lib/voiceRepeat.ts';
 test('추가 표현은 성공한 상품 한 개로 이어진다', () => {
   const repeat = new RepeatBag();
   repeat.succeeded(123);
-  for (const text of ['하나 더', '하나 더 추가해 줘', '한 개 더', '한 개 더 추가해 주세요', '추가해', '추가해 줘', '더 담아', '더 담아 줘', '네']) {
+  for (const text of ['하나 더', '하나 더 담아 줘', '한 개 더 담아 주세요', '하나 더 추가해 줘', '한 개 더', '한 개 더 추가해 주세요', '추가해', '추가해 줘', '더 담아', '더 담아 줘', '네']) {
     assert.equal(repeat.request(text), 123, text);
   }
 });

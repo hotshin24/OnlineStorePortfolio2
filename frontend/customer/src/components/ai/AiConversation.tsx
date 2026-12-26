@@ -10,7 +10,7 @@ import type { ProductCardData } from "@/lib/product";
 import { readImageFeatures } from "@/lib/aiExtras";
 import { readFound } from "@/lib/productSearch";
 import { failureKo, progressKo, sendErrorKo } from "@/lib/voiceText";
-import { voiceAnswerText } from "@/lib/voiceAnswer";
+import { voiceAnswerText, voiceBagAnswer } from "@/lib/voiceAnswer";
 import { AnswerNotes, AnswerTables } from "./AnswerParts";
 import { FindAnswer } from "./FindAnswer";
 import styles from "./Ai.module.css";
@@ -128,8 +128,8 @@ function GoToSize({ styleNo, label }: { styleNo?: string; label: string }) {
 
 /** numbered: 음성 쇼핑. "두 번째 거"라고 말할 수 있게 상품에 번호를 붙이고, 안내를 한국어로 한다 (AI-261 B) */
 /** found: 상품 찾기 답이면 조건 줄이 있는 화면을 돌려준다. null이면 보통 답으로 그린다 */
-export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, found }: {
-  turn: AiTurn; busy: boolean; numbered?: boolean; onRetry: () => void; onCancel: () => void; found?: (answer: AiAnswer<ProductCardData>, partial: boolean) => ReactNode;
+export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, found, bagReceipt }: {
+  turn: AiTurn; busy: boolean; numbered?: boolean; onRetry: () => void; onCancel: () => void; found?: (answer: AiAnswer<ProductCardData>, partial: boolean) => ReactNode; bagReceipt?: string;
 }) {
   const say = (en: string, ko: string) => (numbered ? ko : en);
   const fail = (text: string, action = say("Try again", "다시 시도")) => (
@@ -157,7 +157,7 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
     if (r.status === "FAILED") return fail(numbered ? failureKo(r.failure?.code) : failureText(r.failure?.code), say("Ask again", "다시 묻기"));
     if (r.status === "CANCELED") return fail(say("Canceled.", "멈췄어요."), say("Ask again", "다시 묻기"));
     const parsed = readAnswer<ProductCardData>(r.answer);
-    const answer = parsed && numbered ? { ...parsed, text: voiceAnswerText(parsed.text, r.answer) } : parsed;
+    const answer = parsed && numbered ? voiceBagAnswer({ ...parsed, text: voiceAnswerText(parsed.text, r.answer) }, r.answer, bagReceipt) : parsed;
     const partial = r.status === "PARTIALLY_SUCCEEDED";
     return answer ? (found?.(answer, partial) ?? <Answer answer={answer} numbered={numbered} partial={partial} />) : fail(say("We couldn't read this answer.", "답을 읽지 못했어요."), say("Ask again", "다시 묻기"));
   }

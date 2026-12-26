@@ -14,7 +14,7 @@ import { formatPrice } from "@/lib/format";
 import { productHref, type ProductCardData } from "@/lib/product";
 import { hasLongNumber, isStopWord, listen, micAllowed, micName, readCommand, speak, stopSpeaking, type VoiceError } from "@/lib/voice";
 import { closeDock, markVoiceCheckout, readChosen, setAiFocus, useAiFocus, useDock } from "@/lib/voiceStore";
-import { voiceAnswerText } from "@/lib/voiceAnswer";
+import { voiceAnswerText, voiceBagAnswer } from "@/lib/voiceAnswer";
 import { MIC_ERRORS } from "@/lib/voiceText";
 import { RepeatBag } from "@/lib/voiceRepeat";
 import { TurnState } from "./AiConversation";
@@ -24,7 +24,7 @@ import styles from "./VoiceDock.module.css";
 // 지키는 것: 마이크는 단추를 누를 때만 켜짐 · 막는 화면에서는 단추가 없음 · 담기는 상품·색·사이즈·수량이 모두 확실할 때만 바로, 나머지는 단추로(AI-100 A) · 주문과 결제는 이 막대에 없음
 const SILENCE_MS = 15_000, MAX_SPOKEN = 300, READ_AT_ONCE = 3;
 type Sku = { skuId: number; styleNo: string; styleNm: string; colorCd: string; colorDisplayNm: string; sizeCd: string; salePriceAmt: number | null; purchasable: boolean; perOrderLimitQty?: number };
-type Done = { text: string; undo?: { skuId: number; qty: number } };
+type Done = { text: string; undo?: { skuId: number; qty: number; turnKey?: string } };
 const LIMIT = "한 번에 살 수 있는 수량을 넘어요.", GONE = "지금은 살 수 없는 사이즈예요.";
 const cardsOf = (t?: AiTurn) => readAnswer<ProductCardData>(t?.run?.answer)?.products ?? [];
 
@@ -56,6 +56,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const [gate] = useState(createActionGate);
   const [repeatBag] = useState(() => new RepeatBag());
   const adding = useRef(false);
+  const offerRequest = useRef(0);
   const [text, setText] = useState("");
   const [interim, setInterim] = useState("");
   const [listening, setListening] = useState(false);
@@ -65,6 +66,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const [error, setError] = useState<string | null>(null);
   const [offer, setOffer] = useState<{ sku: Sku; qty: number } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+  const [bagReceipts, setBagReceipts] = useState<Record<string, string>>({});
   const [mic, setMic] = useState<string | null>(null);   // 소리가 들어오지 않았을 때만: 지금 골라진 마이크 이름
   const off = useRef<(() => void) | null>(null);
   const heard = useRef(false);
@@ -148,6 +150,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     async (skuId: number, qty: number) => {
       if (adding.current) return;
       adding.current = true;
+      const turnKey = last?.key;
       repeatBag.clear();
       try {
         const now = await readSku(skuId), before = inBag(skuId);
@@ -161,7 +164,8 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         }
         setAiFocus({ styleNo: now!.styleNo, skuId });
         const text = `${now!.styleNm}, ${now!.colorDisplayNm}, ${now!.sizeCd} 사이즈 ${qty}개를 담았어요.`;
-        setDone({ text, undo: { skuId, qty } });
+        setDone({ text, undo: { skuId, qty, turnKey } });
+        if (turnKey) setBagReceipts((receipts) => ({ ...receipts, [turnKey]: text }));
         repeatBag.succeeded(skuId);
         read(text);
       } catch {
@@ -171,7 +175,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         adding.current = false;
       }
     },
-    [read, repeatBag],
+    [read, repeatBag, last?.key],
   );
 
   const perform = useCallback(
@@ -216,7 +220,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       if (fresh && stopped.current !== last.key && last.run?.status !== "CANCELED") {
         if (cardsOf(last).length) readUpTo.current = 1;   // 서버의 답이 첫 상품까지 말한다 (AI-264 A)
         // 바로 담을 때는 "담을게요"가 아니라 담은 결과를 읽는다
-        if (!actions.some((a) => a.type === "ADD_TO_BAG" && !a.needs.length)) read(voiceAnswerText(readAnswer(last.run?.answer)?.text ?? "", last.run?.answer));
+        if (!actions.some((a) => a.type === "ADD_TO_BAG" && !a.needs.length)) read(voiceAnswerText(voiceBagAnswer({ text: readAnswer(last.run?.answer)?.text ?? "" }, last.run?.answer).text, last.run?.answer));
       }
       return perform(actions);
     });
@@ -229,6 +233,8 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
 
   /** 도는 답을 멈춘다. 늦게 와도 읽거나 동작하지 않는다 */
   function stop() {
+    offerRequest.current++;
+    repeatBag.clear();
     quiet();
     setOffer(null);
     gate.disarm();
@@ -287,6 +293,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       setText(q);
       return;
     }
+    const request = ++offerRequest.current;
     const repeatSku = repeatBag.request(q);
     if (repeatSku !== undefined) {
       setText("");
@@ -297,7 +304,20 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         const question = "어떤 상품을 더 담을까요? 상품과 색, 사이즈를 골라 주세요.";
         setDone({ text: question });
         read(question);
-      } else void add(repeatSku, 1);
+      } else void (async () => {
+        const sku = await readSku(repeatSku);
+        if (request !== offerRequest.current) return;
+        const bad = addProblem(sku, 1, inBag(repeatSku));
+        if (bad) {
+          repeatBag.clear();
+          const why = bad === "limit" ? LIMIT : GONE;
+          setError(why);
+          read(why);
+        } else {
+          setOffer({ sku: sku!, qty: 1 });
+          read(`${sku!.styleNm}, ${sku!.colorDisplayNm}, ${sku!.sizeCd} 사이즈 1개 더 담을까요?`);
+        }
+      })();
       return;
     }
     repeatBag.clear();
@@ -363,11 +383,15 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
 
   /** 담은 만큼만 뺀다. 그사이 고객이 수량을 바꿨으면 바꾼 것을 지키지 않고 옛 수량으로 돌리지 않게 */
   function undo(u: NonNullable<Done["undo"]>) {
+    offerRequest.current++;
     repeatBag.clear();
     const left = inBag(u.skuId) - u.qty;
     if (left > 0) setBagQty(u.skuId, left);
     else removeFromBag(u.skuId);
-    setDone({ text: "담은 것을 되돌렸어요." });
+    const text = "담은 것을 되돌렸어요.";
+    if (u.turnKey) setBagReceipts((receipts) => ({ ...receipts, [u.turnKey!]: text }));
+    setOffer(null);
+    setDone({ text });
   }
 
   const endButton = (
@@ -423,7 +447,11 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
               turn={t}
               busy={c.busy}
               numbered
+              bagReceipt={bagReceipts[t.key]}
               onRetry={() => {
+                offerRequest.current++;
+                repeatBag.clear();
+                setOffer(null);
                 seen.current = readChosen()?.skuId ?? null;
                 const key = c.retry(t);
                 if (key) gate.arm(key);

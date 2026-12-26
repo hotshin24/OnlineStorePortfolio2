@@ -10,3 +10,13 @@ export function voiceAnswerText(text: string, raw: unknown): string {
   return blocked || /주문|결제|구매|지불|\b(order(?:ed|ing|s)?|pay(?:ment|ments|ing)?|paid|purchas(?:e|ed|ing))\b/i.test(text.normalize("NFKC"))
     ? VOICE_CHECKOUT_NOTICE : text;
 }
+
+/** 서버의 조회 근거를 보존하면서 현재 화면에서 확인한 담기 결과만 안내에 반영한다. */
+export function voiceBagAnswer<T extends { text: string; execution?: { text: string } }>(answer: T, raw: unknown, receipt?: string): T {
+  const actions = raw && typeof raw === "object" ? (raw as { actions?: unknown }).actions : undefined;
+  const adds = Array.isArray(actions) ? actions.filter((a: unknown) => a !== null && typeof a === "object" && (a as { type?: unknown }).type === "ADD_TO_BAG") : [];
+  const qty = adds.length === 1 ? adds[0].qty : undefined;
+  const text = answer.text === "몇 개 담을까요?" && Number.isInteger(qty) && qty > 0
+    ? `${qty}개 담을까요?` : answer.text;
+  return { ...answer, text, ...(receipt && answer.execution ? { execution: { ...answer.execution, text: receipt } } : {}) };
+}
