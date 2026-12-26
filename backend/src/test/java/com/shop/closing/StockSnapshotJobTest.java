@@ -142,7 +142,8 @@ class StockSnapshotJobTest {
         jdbc.update("UPDATE INV_SUPPLY_LEDGER SET BUSINESS_DT = ?, CREATED_AT = GREATEST(CREATED_AT, ?) WHERE BUSINESS_DT < ?", last.atDay(1), last.atDay(2), last.atDay(1));
         jdbc.update("UPDATE INV_STOCK_EXCEPTION SET STOCK_EXCEPTION_STATUS_CD = 'NO_ADJUSTMENT', PROCESSED_AT = NOW(6), PROCESSED_BY_ADMIN_USER_ID = 1, HANDLING_CN = 'test' WHERE STOCK_EXCEPTION_STATUS_CD = 'CHECKING'");
         closing.prepareMonths(today);
-        assertThat(closing.months().getFirst().closingYm)
+        // 근거: inv_content.py IC-276 A — 첫 원장의 달부터 월 마감 행을 만든다(목록 정렬과 무관).
+        assertThat(closing.months().stream().map(m -> m.closingYm).min(String::compareTo).orElseThrow())
                 .as("세 종류 원장 모두 지난달부터 시작하여 앞 달 미마감이 없어야 한다")
                 .isEqualTo(ClosingLedgerGuard.YM.format(last));
         run(last.atDay(1));               // 앞 달 말일
