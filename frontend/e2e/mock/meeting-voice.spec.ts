@@ -208,3 +208,14 @@ test("탭이 죽었다가 다시 열려도 1차 회의가 남고, 같은 대화�
   await expect.poll(() => log.starts.length).toBe(2);
   expect(log.starts[1].body).toMatchObject({ conversationNo: "C1", question: "재고는 어때" });
 });
+
+test("갈린 상품이 둘이면 어느 상품의 결론인지 이름과 갈린 상품의 수를 읽는다. 하나면 이름을 더 읽지 않는다 (HX-48)", async ({ page }) => {
+  const two = report("MW26FWSB103", "MW26FWKN103");
+  await room(page, [ok({ ...two, text: "두 도우미의 답을 모았습니다. 판단이 갈린 상품이 2개 있습니다.\n최종 판단과 승인은 사람이 합니다." }, EXTRA)]);
+  await ask(page, "오늘 결재할 할인 요청을 봐 줘");
+  await expect.poll(() => win(page, (w) => w.spoken.length)).toBeGreaterThan(2);
+  await expect(box(page).getByRole("status")).not.toContainText("음성 응답 중");
+  const spoken = await win(page, (w) => w.spoken);
+  expect(spoken[0], "상품부터").toBe(howToRead("MW26FWSB103"));
+  expect(spoken.join(" ")).toContain(howToRead("판단이 갈린 상품이 2개 있습니다."));
+});

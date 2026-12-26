@@ -448,7 +448,9 @@ test("HACDS: 앞 회차를 이어 볼 수 없으면 알리고, 2차가 실패해
   await follow.getByRole("textbox").fill(AGAIN);
   await follow.getByRole("button", { name: "보내기" }).click();
   await expect(page.getByText("앞 회차를 이어 볼 수 없어 새 회의로 물었습니다.")).toBeVisible();
-  await expect(page.getByRole("listitem", { name: "1차", exact: true })).toContainText("Black의 주문 가능 재고는 3개입니다.");
+  await expect(page.getByRole("listitem", { name: "앞 회의 1차", exact: true })).toContainText("Black의 주문 가능 재고는 3개입니다.");
+  await expect(page.getByRole("listitem", { name: "1차", exact: true }), "새 회의는 1차부터 (HX-47)").toContainText(AGAIN);
+  await expect(page.getByRole("region", { name: "말이나 글로 묻기" })).toContainText("이어지는 회의 · 다음은 2차");
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(follow, "다시 물을 수 있다").toBeVisible();
 });
@@ -805,6 +807,17 @@ for (const [name, end, wants] of [
     if (name === "마지막 AI 호출만 실패") await expect(page.getByRole("main")).not.toContainText("확인하지 못한 부분");
     if (name === "사용 한도") await expect(page.getByRole("button", { name: "다시 시작" })).toHaveCount(0);
   });
+
+test("회의실: 접수된 뒤 진행을 읽지 못하면 접수되지 않았다고 하지 않는다 (HX-46)", async ({ page }) => {
+  await adminSession(page, [], ROOM);
+  await fakeAi(page, "admin", [{ status: "RUNNING" }]);
+  await page.route("**/api/admin/ai/runs/R1", (r) => json(r, { code: "AI_UNAVAILABLE" }, 503));
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByRole("alert")).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByRole("alert")).not.toContainText("접수되지 않았습니다");
+});
 
 test("회의실: 첫 질문이 접수되지 않으면 이어지는 회의라고 하지 않는다", async ({ page }) => {
   await adminSession(page, [], ROOM);
