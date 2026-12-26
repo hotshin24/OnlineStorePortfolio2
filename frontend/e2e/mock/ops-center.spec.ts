@@ -161,7 +161,7 @@ test("시스템: 0, 잴 수 없음, 요청 없음이 모두 다르게 보이고,
   await open(page, "system");
   const now = page.getByRole("list", { name: "서버 상태" });
   await expect(now.getByRole("listitem").filter({ hasText: "컴퓨터 전체 CPU" })).toContainText("잴 수 없음");
-  await expect(now.getByRole("listitem").filter({ hasText: "쓰는 DB 연결" }).locator("b")).toHaveText("0");
+  await expect(now.getByRole("listitem").filter({ hasText: "쓰는 DB 연결" }).locator("b")).toHaveText("0개");
   await expect(page.getByText("서버가 값을 잰 때 20:14:55 (서버는 5초마다 잼)")).toBeVisible();
   await expect(page.getByText("서버 응답 20:15:09")).toBeVisible();
   const area = page.getByRole("group", { name: "업무와 AI" });
@@ -228,7 +228,7 @@ test("저장 공간: 디스크는 가장 심한 단계와 걸린 기준을 모�
   await expect(disks.nth(1)).toContainText("기준 안");
   await expect(disks.nth(1)).toContainText("기준 없음 (비율만 봄)");
   await expect(disks.nth(1)).toContainText("약 120일 (하루 3.5GB씩");
-  await expect(page.getByRole("meter", { name: "내장 디스크 쓴 비율" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^내장 디스크 사용률 81\.0%/ })).toBeVisible();
   await expect(page.locator("main").getByRole("button", { name: /삭제|지우기|정리|비우기|최적화/ })).toHaveCount(0);
 });
 
