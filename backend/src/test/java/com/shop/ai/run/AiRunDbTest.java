@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 /** 접수, 저장, 정산, 취소, 서버 중단을 실제 DB로 (인계 10장 3·5·8·11번, 12-7의 15·16·17·19·20번). 모델은 가짜 */
 @SpringBootTest
 @ActiveProfiles("testdata")
-@Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
+@Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class, AiRunSaveFailureHook.class})
 class AiRunDbTest {
 
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
@@ -85,6 +85,7 @@ class AiRunDbTest {
 
     @AfterEach
     void clean() {
+        AiRunSaveFailureHook.reset();
         latches.forEach(CountDownLatch::countDown);
         waitUntil(() -> jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_STATUS_CD IN ('ACCEPTED','RUNNING')", Integer.class) == 0);
         model.clear();
@@ -391,6 +392,55 @@ class AiRunDbTest {
         assertThat(((Map<?, ?>) done(root, no(a)).get("failure")).get("code")).isEqualTo("INTERNAL");
         BigDecimal upper = money("SELECT COST_AMT FROM SYS_AI_MODEL_CALL WHERE FAILURE_REASON_CD='INTERRUPTED' AND USAGE_VERIFIED_YN='N'");
         assertThat(upper).isPositive().isEqualByComparingTo(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN")).isEqualByComparingTo(mapper.sumSpentSince(NOW.toLocalDate().atStartOfDay()).getFirst().amount);
+    }
+
+    @Test
+    @DisplayName("호출 전 기록 저장 실패: 모델은 부르지 않고 실행 비용은 0으로 닫힌다")
+    void modelStartRecordFailsBeforeCalling() throws Exception {
+        AiRunSaveFailureHook.arm(-1, "insertModelCall");
+        model.thenText(OPS, "{\"text\":\"답\"}");
+        AiRunService.Accepted accepted = ask(root, "key-start-db-failure", "질문");
+        assertThat(AiRunSaveFailureHook.awaitFailure()).isTrue();
+        assertThat(((Map<?, ?>) done(root, no(accepted)).get("failure")).get("code")).isEqualTo("INTERNAL");
+        assertThat(model.requests()).isEmpty();
+        assertThat(count("SYS_AI_MODEL_CALL")).isZero();
+        assertThat(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN")).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    @DisplayName("답 UPDATE 뒤 DB 오류: 저장은 롤백돼도 먼저 커밋한 호출·사용량은 남고 만료 정리가 비용과 상태를 닫는다")
+    void answerSaveRollsBackButCallRemains() throws Exception {
+        CountDownLatch go = blockModel(1, "{\"text\":\"답\"}");
+        AiRunService.Accepted accepted = ask(root, "key-answer-db-failure", "질문");
+        waitUntil(() -> count("SYS_AI_MODEL_CALL") == 1);
+        long id = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, no(accepted));
+        AiRunSaveFailureHook.arm(id, "endRun");
+        try {
+            go.countDown();
+            assertThat(AiRunSaveFailureHook.awaitFailure()).isTrue();
+            waitUntil(() -> engine.load().runs() == 0);
+            assertThat(runs.get(root, no(accepted))).containsEntry("status", "RUNNING").doesNotContainKey("answer");
+            assertThat(count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='SUCCEEDED' AND USAGE_VERIFIED_YN='Y'")).isEqualTo(1);
+            assertThat(model.requests()).hasSize(1);
+            BigDecimal used = money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL");
+            assertThat(used).isPositive();
+            BigDecimal reserved = money("SELECT EXPECTED_COST_AMT FROM SYS_AI_RUN WHERE AI_RUN_ID=" + id);
+            assertThat(reserved).isGreaterThanOrEqualTo(used);
+            assertThat(mapper.sumSpentSince(NOW.toLocalDate().atStartOfDay()).getFirst().amount).isEqualByComparingTo(reserved);
+            jdbc.update("UPDATE SYS_AI_RUN SET EXPIRES_AT=? WHERE AI_RUN_ID=?", NOW.minusSeconds(1), id);
+            assertThat(engine.closeExpired()).isEqualTo(1);
+            assertThat(((Map<?, ?>) runs.get(root, no(accepted)).get("failure")).get("code")).isEqualTo("SERVER_STOPPED");
+            assertThat(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN WHERE AI_RUN_ID=" + id)).isEqualByComparingTo(used);
+            assertThat(mapper.sumSpentSince(NOW.toLocalDate().atStartOfDay()).getFirst().amount).isEqualByComparingTo(used);
+            assertThat(engine.closeExpired()).isZero();
+            assertThat(model.requests()).hasSize(1);
+        } finally {
+            go.countDown();
+            AiRunSaveFailureHook.reset();
+            waitUntil(() -> engine.load().runs() == 0);
+            jdbc.update("UPDATE SYS_AI_RUN SET EXPIRES_AT=? WHERE AI_RUN_ID=? AND AI_RUN_STATUS_CD IN ('ACCEPTED','RUNNING')", NOW.minusSeconds(1), id);
+            engine.closeExpired();
+        }
     }
 
     @Test

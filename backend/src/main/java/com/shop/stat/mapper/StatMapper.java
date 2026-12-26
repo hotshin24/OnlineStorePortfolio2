@@ -38,6 +38,15 @@ public interface StatMapper {
     List<Map<String, Object>> attribution(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("basis") String basis,
                                           @Param("groupBy") String groupBy);
 
+    /** 채널을 고르기 전, 저장된 집계 자체가 존재하는 날짜. 0건인 날도 포함한다. */
+    List<LocalDate> salesDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** 날짜별 가장 늦은 최초 생성 날짜. 재집계 일시와 구분한다. */
+    List<Map<String, Object>> memberDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** 매출 집계가 있고, 결제 주문이 없거나 상품 집계가 있는 날짜. */
+    List<LocalDate> productDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
     /** 상품별 판매 금액의 합계가 그날 매출 집계의 상품 금액과 같은 날. 매출 집계는 안 팔린 날에도 줄이 있어 줄이 없으면 집계가 안 된 날이다 */
     List<LocalDate> confirmedProductDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
 

@@ -88,8 +88,12 @@ public record AiTool(String name, String description, List<Param> params, String
      * @param styleNo 열려 있는 상품의 품번, 없으면 null
      * @param sku     화면에서 고른 SKU. 접수에서 이 대화에 보인 상품인지 확인한 것만, 없으면 null
      * @param pending 앞에서 담아 달라고 했지만 다 정해지지 않은 것, 없으면 null
+     * @param channel 요청 헤더로 받은 판매 채널. 상품 찾기의 목록과 건수에 같은 노출 판정을 쓴다
      */
-    public record Screen(String styleNo, Sku sku, com.shop.ai.search.BagPick.Pending pending) {
+    public record Screen(String styleNo, Sku sku, com.shop.ai.search.BagPick.Pending pending, com.shop.common.web.SalesChannel channel) {
+        public Screen(String styleNo, Sku sku, com.shop.ai.search.BagPick.Pending pending) {
+            this(styleNo, sku, pending, com.shop.common.web.SalesChannel.PC);
+        }
         public static final Screen NONE = new Screen(null, null, null);
 
         public record Sku(String styleNo, String colorCd, String sizeCd) {}

@@ -37,7 +37,7 @@ public final class AiRows {
         public BigDecimal expectedCostAmt, actualCostAmt;
         public LocalDate piiRetentionBaseDt, piiRetentionEndDt;
         /** 조회할 때만 */
-        public String conversationNo, aiAgentCd, modelVendorCd;
+        public String conversationNo, aiAgentCd, modelVendorCd, salesChannelCd;
         public Integer toolCallCnt;
         public Long inputTokens, outputTokens;
     }

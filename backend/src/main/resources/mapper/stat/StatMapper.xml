@@ -91,6 +91,25 @@
         </choose>
     </sql>
 
+    <select id="salesDates" resultType="java.time.LocalDate">
+        SELECT DISTINCT SALES_DT FROM SYS_STAT_DAILY_SALES
+         WHERE SALES_DT BETWEEN #{from} AND #{to} ORDER BY SALES_DT
+    </select>
+
+    <select id="memberDates" resultType="map">
+        SELECT STAT_DT, DATE(MAX(CREATED_AT)) AS CREATED_DT FROM SYS_STAT_DAILY_MEMBER
+         WHERE STAT_DT BETWEEN #{from} AND #{to} GROUP BY STAT_DT ORDER BY STAT_DT
+    </select>
+
+    <select id="productDates" resultType="java.time.LocalDate">
+        SELECT d.SALES_DT FROM SYS_STAT_DAILY_SALES d
+         WHERE d.SALES_DT BETWEEN #{from} AND #{to}
+         GROUP BY d.SALES_DT
+        HAVING SUM(d.PAID_ORDER_CNT) = 0
+            OR EXISTS (SELECT 1 FROM PRD_SKU_SALES_DAILY_STAT p WHERE p.SALES_DT = d.SALES_DT)
+         ORDER BY d.SALES_DT
+    </select>
+
     <select id="confirmedProductDates" resultType="java.time.LocalDate">
         SELECT d.SALES_DT
           FROM (SELECT SALES_DT, SUM(PRODUCT_SALES_AMT) AS AMT FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN #{from} AND #{to} GROUP BY SALES_DT) d

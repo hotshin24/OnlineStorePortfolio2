@@ -207,6 +207,28 @@ class StatTest {
     // ---------------------------------------------------------------- 시험
 
     @Test
+    @DisplayName("누락 계약: 7일 중 4일 삭제, 0건인 날, 상품 집계 누락과 늦은 회원 집계를 구분한다")
+    void coverageMissingDatesAndLateMembers() {
+        run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
+        run("PRD_SALES_AGGREGATE_RUN", TO);
+        LocalDate from = TO.minusDays(6);
+        List<LocalDate> missing = from.datesUntil(from.plusDays(4)).toList();
+        jdbc.update("DELETE FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN ? AND ?", from, from.plusDays(3));
+        assertThat(stats.salesReport(from, TO, null).coverage().missingDates()).containsExactlyElementsOf(missing);
+        assertThat(stats.salesReport(from, TO, "APP").coverage().missingDates()).containsExactlyElementsOf(missing);
+        assertThat(stats.productsReport(from, TO, "STYLE", 100).coverage().missingDates()).containsExactlyElementsOf(missing);
+        LocalDate zero = TO.minusDays(1);
+        jdbc.update("UPDATE SYS_STAT_DAILY_SALES SET PAID_ORDER_CNT=0 WHERE SALES_DT=?", zero);
+        jdbc.update("DELETE FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT=?", zero);
+        assertThat(stats.productCoverage(zero, zero).missingDates()).isEmpty();
+        jdbc.update("UPDATE SYS_STAT_DAILY_SALES SET PAID_ORDER_CNT=1 WHERE SALES_DT=? AND SALES_CHANNEL_CD='PC'", zero);
+        assertThat(stats.productCoverage(zero, zero).missingDates()).containsExactly(zero);
+        jdbc.update("UPDATE SYS_STAT_DAILY_MEMBER SET CREATED_AT=? WHERE STAT_DT=?", zero.plusDays(1).atStartOfDay(), zero);
+        jdbc.update("UPDATE SYS_STAT_DAILY_MEMBER SET CREATED_AT=? WHERE STAT_DT=? AND JOIN_CHANNEL_CD='APP'", TO.plusDays(3).atStartOfDay(), zero);
+        assertThat(stats.membersReport(zero, zero, "PC").lateDates()).containsExactly(new StatService.LateDate(zero, TO.plusDays(3)));
+    }
+
+    @Test
     @DisplayName("집계 프로시저: 일 매출·상품 판매·일 회원 행이 원천을 따로 더한 값과 같고, 채널마다 0 행이 있다")
     void aggregatesMatchSources() {
         for (LocalDate base : List.of(LocalDate.of(2026, 11, 20), TO)) {
@@ -409,7 +431,9 @@ class StatTest {
 
         String body = mvc.perform(l.with(get("/api/admin/stats/sales").param("from", "2026-12-01").param("to", "2026-12-06")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        int rows = JsonPath.read(body, "$.length()");
+        int rows = JsonPath.read(body, "$.rows.length()");
+        assertThat((Object) JsonPath.read(body, "$.coverage.missingDates")).isInstanceOf(List.class);
+        assertThat((Object) JsonPath.read(body, "$.lateDates")).isEqualTo(List.of());
         MvcResult x = mvc.perform(l.with(get("/api/admin/stats/sales/export").param("from", "2026-12-01").param("to", "2026-12-06")))
                 .andExpect(status().isOk()).andReturn();
         assertThat(x.getResponse().getContentType()).startsWith("application/vnd.openxmlformats");

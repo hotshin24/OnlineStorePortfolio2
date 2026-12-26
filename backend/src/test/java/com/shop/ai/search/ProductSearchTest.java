@@ -71,6 +71,30 @@ class ProductSearchTest {
     private static List<String> nos(List<Hit> hits) { return hits.stream().map(Hit::styleNo).toList(); }
 
     @Test
+    @DisplayName("성별 조건을 풀어 다시 셀 때도 고객 채널을 유지한다")
+    void recountKeepsCustomerChannel() {
+        List<SalesChannel> channels = new ArrayList<>();
+        ProductCard hiddenOnMobile = card(9, "COAT0009", "BK", 100_000, "M");
+        ProductSearch search = new ProductSearch(new ProductQueryService(null, null, null, null) {
+            @Override public Page list(SalesChannel channel, String category, Gender gender, Sort sort, String cursor, int size) {
+                channels.add(channel);
+                return new Page(channel == SalesChannel.PC && gender == null ? List.of(hiddenOnMobile) : List.of(), null, null);
+            }
+            @Override public List<com.shop.product.domain.CategoryNode> categories(SalesChannel channel) { return List.of(); }
+            @Override public Map<String, String> colorFamilies() { return Map.of("BK", "BLACK"); }
+            @Override public List<SearchText> searchTexts(List<Long> ids) { return List.of(); }
+        });
+        SearchState state = with(Kind.GENDER, "MALE", true);
+        Result mobile = search.search(SalesChannel.MOBILE_WEB, state, false, false, 20);
+        assertThat(channels).hasSize(2).containsOnly(SalesChannel.MOBILE_WEB);
+        assertThat(mobile.options()).isEmpty();
+        channels.clear();
+        Result pc = search.search(SalesChannel.PC, state, false, false, 20);
+        assertThat(channels).hasSize(2).containsOnly(SalesChannel.PC);
+        assertThat(pc.options()).containsExactly(new Option("REMOVE", Kind.GENDER, null, 1));
+    }
+
+    @Test
     @DisplayName("살 수 있는 상품만: 품절은 수만 알리고, 달라고 할 때만 따로 준다. 품절된 사이즈의 값은 가격 조건에 쓰지 않는다")
     void buyableOnly() {
         assertThat(nos(run(SearchState.EMPTY).hits())).containsExactly("COAT0001", "COAT0002", "KNIT0003", "NOTE0005");
