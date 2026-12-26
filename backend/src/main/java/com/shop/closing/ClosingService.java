@@ -52,17 +52,20 @@ public class ClosingService {
 
     /**
      * 첫 원장의 달부터 이번 달까지, 20일부터는 다음 달까지 없는 달의 행을 미마감으로 만든다 (IC-276 A). 지난달도 사람이 확인하고 마감한다 (IC-555 A).
-     * 여러 번 불러도 된다. 월 마감을 켜기 전에 이 작업을 한 번 돌린다. @return 만든 수
+     * 기동 시와 매일 호출하며, 기존 달의 마감 상태는 바꾸지 않는다. @return 만든 수
      */
     @Transactional
     public int prepareMonths(LocalDate today) {
         YearMonth now = YearMonth.from(today), last = today.getDayOfMonth() >= 20 ? now.plusMonths(1) : now;
         LocalDate first = mapper.findFirstLedgerDate();
+        Set<String> existing = mapper.findAll().stream().map(r -> r.closingYm).collect(java.util.stream.Collectors.toSet());
         int n = 0;
         for (YearMonth m = first == null ? now : YearMonth.from(first); !m.isAfter(last); m = m.plusMonths(1)) {
             Row r = new Row();
             r.closingYm = ClosingLedgerGuard.YM.format(m);
-            n += mapper.insertOpen(r);
+            // MySQL 연결 설정에 따라 기존 행도 1건으로 반환되므로 이미 있던 달은 세지 않는다.
+            int inserted = mapper.insertOpen(r);
+            if (!existing.contains(r.closingYm)) n += inserted > 0 ? 1 : 0;
         }
         return n;
     }
