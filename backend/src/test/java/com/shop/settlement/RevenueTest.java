@@ -158,9 +158,10 @@ class RevenueTest {
 
     @Test
     @DisplayName("고객이 낸 배송비는 첫 배송 완료 때 한 번. 모두 되돌리면 함께 되돌리고, 다시 배송 완료되면 새로 넣음")
+    // 근거: ord_content.py OC-396 A·OC-398 A, V47 — 배송 완료 준비 자료에도 예정일과 근거를 함께 둔다(고정 자료 정책 7일).
     void deliveryFeeAndReversal() {
         // 배송 완료를 되돌리는 시나리오에는 반품이 없다.
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED', RETURNED_QTY = 0, FINAL_STATUS_REACHED_AT = NULL,"
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = DATE(DELIVERED_AT) + INTERVAL 8 DAY, AUTO_PURCHASE_CONFIRM_BASIS_CD = 'POLICY_AT_DELIVERY', ORDER_ITEM_STATUS_CD = 'DELIVERED', RETURNED_QTY = 0, FINAL_STATUS_REACHED_AT = NULL,"
                 + " UPDATED_BY_TYPE_CD = 'SYSTEM', UPDATED_BY = 'TEST', UPDATED_AT = NOW(6), ROW_VER = ROW_VER + 1 WHERE ORDER_ITEM_ID = 8");
         paidFee(7);
         service.recognize(7, NOV, w -> { });
