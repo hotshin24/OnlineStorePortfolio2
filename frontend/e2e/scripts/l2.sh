@@ -4,8 +4,13 @@
 set -uo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 unset SHOP_AI_ANTHROPIC_API_KEY SHOP_AI_PAID_ENABLED
+<<<<<<< HEAD
 export SHOP_AI_FAKE_SCRIPT="${SHOP_AI_FAKE_SCRIPT:-$DIR/fake-l2.json}"   # 상품 찾기는 도구에 조건이 있어야 상품을 고르므로 대본으로 답한다
 export SHOP_AI_MODEL_MODE=FAKE NEXT_PUBLIC_AI_ASSISTANT=on NEXT_PUBLIC_AI_VOICE=on SHOP_AI_APPLICATION_VERSION="$(git -C "$DIR" rev-parse --short HEAD)"
+=======
+export SHOP_AI_FAKE_SCRIPT="$DIR/fake-l2.json"   # 상품 찾기는 도구에 조건이 있어야 상품을 고르므로 대본으로 답한다
+export SHOP_AI_MODEL_MODE=FAKE NEXT_PUBLIC_AI_ASSISTANT=on NEXT_PUBLIC_AI_VOICE=on NEXT_PUBLIC_AI_SIZE=on SHOP_AI_APPLICATION_VERSION="$(git -C "$DIR" rev-parse --short HEAD)"
+>>>>>>> 7ee65cff6eeeadefdd5bb4a3924982fc5a0b04f4
 export E2E_DB_CONTAINER=shop-l2 E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199
 export SHOP_AI_TEST_RECORDS_DIR="$DIR/../.ai-records" SHOP_AI_ENVIRONMENT_NM="shop-l2"   # 쇼핑 대회와 가상 고객 시험의 기록 (records-ai-l2)
 export E2E_OUTPUT_DIR="${E2E_OUTPUT_DIR:-${TMPDIR:-/tmp}/monowave-l2}"
