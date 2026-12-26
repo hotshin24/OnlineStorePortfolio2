@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.freebie.FreebieStockMapper">
+    <select id="usesShelf" resultType="boolean">SELECT EXISTS (SELECT 1 FROM INV_FREEBIE_STOCK s JOIN SCM_WAREHOUSE w USING (WAREHOUSE_ID) WHERE s.FREEBIE_STOCK_ID = #{id} AND w.LOCATION_STOCK_STARTED_AT IS NOT NULL)</select>
+    <select id="findItemId" resultType="long">SELECT FREEBIE_ITEM_ID FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = #{id}</select>
+    <sql id="stock">SELECT FREEBIE_STOCK_ID, WAREHOUSE_ID, FREEBIE_ITEM_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, SAFETY_STOCK_QTY FROM INV_FREEBIE_STOCK</sql>
+    <select id="lockStock" resultType="com.shop.freebie.FreebieStockMapper$Stock"><include refid="stock"/> WHERE FREEBIE_STOCK_ID = #{id} FOR UPDATE</select>
+    <select id="warehouseOf" resultType="long">SELECT WAREHOUSE_ID FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = #{id}</select>
+    <select id="findStocks" resultType="com.shop.freebie.FreebieStockMapper$Stock">
+        <include refid="stock"/>
+        <if test="warehouses != null">WHERE WAREHOUSE_ID IN <foreach collection="warehouses" item="w" open="(" close=")" separator=",">#{w}</foreach></if>
+        ORDER BY FREEBIE_STOCK_ID LIMIT 500
+    </select>
+    <insert id="insertStock" useGeneratedKeys="true" keyProperty="freebieStockId">
+        INSERT INTO INV_FREEBIE_STOCK (WAREHOUSE_ID, FREEBIE_ITEM_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT #{warehouseId}, #{freebieItemId}, #{createdByTypeCd}, #{createdBy}, #{createdAt}
+        FROM SCM_FREEBIE_ITEM i JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = #{warehouseId}
+        WHERE i.FREEBIE_ITEM_ID = #{freebieItemId} AND i.USE_YN = 'Y' AND i.DELETED_AT IS NULL AND w.USE_YN = 'Y' AND w.DELETED_AT IS NULL AND w.LOCATION_STOCK_STARTED_AT IS NULL
+    </insert>
+    <sql id="stockTimes">
+        STOCK_QUANTITY_CHANGED_AT = #{updatedAt},
+        FIRST_ISSUABLE_AT = CASE WHEN NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY &gt; 0 THEN COALESCE(FIRST_ISSUABLE_AT, #{updatedAt}) ELSE FIRST_ISSUABLE_AT END,
+        DEPLETED_AT = CASE WHEN FIRST_ISSUABLE_AT IS NOT NULL AND NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY &lt;= 0 THEN COALESCE(DEPLETED_AT, #{updatedAt}) ELSE NULL END,
+        DEFECTIVE_SINCE_AT = CASE WHEN DEFECTIVE_QTY &gt; 0 THEN COALESCE(DEFECTIVE_SINCE_AT, #{updatedAt}) ELSE NULL END,
+        UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+    </sql>
+    <update id="addQty">
+        UPDATE INV_FREEBIE_STOCK SET NORMAL_QTY = NORMAL_QTY + #{normalDelta}, DEFECTIVE_QTY = DEFECTIVE_QTY + #{defectiveDelta},
+        RESERVED_QTY = RESERVED_QTY + #{reservedDelta},
+        LAST_INBOUND_AT = CASE WHEN #{lastInboundAt} IS NULL THEN LAST_INBOUND_AT ELSE GREATEST(COALESCE(LAST_INBOUND_AT, #{lastInboundAt}), #{lastInboundAt}) END, LAST_OUTBOUND_AT = COALESCE(#{lastOutboundAt}, LAST_OUTBOUND_AT),
+        <include refid="stockTimes"/>
+        WHERE FREEBIE_STOCK_ID = #{freebieStockId} AND NORMAL_QTY + #{normalDelta} &gt;= RESERVED_QTY + #{reservedDelta}
+        AND RESERVED_QTY + #{reservedDelta} &gt;= 0 AND DEFECTIVE_QTY + #{defectiveDelta} &gt;= 0
+    </update>
+    <update id="reserve">
+        UPDATE INV_FREEBIE_STOCK SET RESERVED_QTY = RESERVED_QTY + #{qty}, STOCK_QUANTITY_CHANGED_AT = #{w.updatedAt},
+        DEPLETED_AT = CASE WHEN NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY &lt;= 0 THEN COALESCE(DEPLETED_AT, #{w.updatedAt}) ELSE NULL END,
+        UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
+        WHERE FREEBIE_STOCK_ID = #{id} AND FREEBIE_ISSUE_STATUS_CD = 'ACTIVE' AND #{qty} &gt; 0
+        AND NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY &gt;= #{qty}
+    </update>
+    <insert id="insertException" useGeneratedKeys="true" keyProperty="stockExceptionId">
+        INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, FREEBIE_STOCK_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, HANDLING_CN,
+        PROCESSED_BY_ADMIN_USER_ID, PROCESSED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('FIELD_DISCOVERY', #{freebieStockId}, 'ADJUSTED', #{at}, #{note}, #{adminUserId}, #{at}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <insert id="insertLedger" useGeneratedKeys="true" keyProperty="freebieLedgerId">
+        INSERT INTO INV_FREEBIE_LEDGER (FREEBIE_STOCK_ID, FREEBIE_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, DEFECTIVE_DELTA_QTY,
+        SHIPMENT_ID, WAYBILL_ID, CLAIM_ITEM_ID, INBOUND_PLAN_ID, RECEIPT_ID, STOCK_EXCEPTION_ID, ADJUSTMENT_DETAIL_REASON_CD, REQUESTED_BY_ADMIN_USER_ID,
+        APPROVED_BY_ADMIN_USER_ID, APPROVAL_THRESHOLD_QTY, REASON_NOTE_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{freebieStockId}, #{freebieLedgerReasonCd}, #{ledgerKeyVal}, #{businessDt}, #{normalDeltaQty}, #{defectiveDeltaQty},
+        #{shipmentId}, #{waybillId}, #{claimItemId}, #{inboundPlanId}, #{receiptId}, #{stockExceptionId}, #{adjustmentDetailReasonCd}, #{requestedByAdminUserId},
+        #{approvedByAdminUserId}, #{approvalThresholdQty}, #{reasonNoteCn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+</mapper>
