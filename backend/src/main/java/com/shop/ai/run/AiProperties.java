@@ -43,10 +43,14 @@ public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("l
     /** 숨김 목록이 비었을 때 숨기는 것. application.yml의 기본값과 같다 */
     public static final java.util.List<String> HIDDEN = java.util.List.of("OPERATIONS_ASSISTANT", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER", "BUSINESS_SIMULATOR", "PRODUCT_DRAFT", "STYLIST", "VOICE_SHOPPING", "SIZE_HELPER");
 
-    /** 서버가 실제로 쓰는 숨김. 비었거나 하나를 빠뜨린 배포 설정이 도우미를 열지 않는다. 모두 여는 것은 "NONE" 한 낱말을 적은 시험 자리뿐이다 */
-    AiProperties closed() {
-        java.util.List<String> hide = hiddenChats.equals(java.util.List.of("NONE")) ? java.util.List.of() : hiddenChats.isEmpty() ? HIDDEN
-                : java.util.stream.Stream.concat(hiddenChats.stream(), NOT_READY.stream()).distinct().toList();
+    /**
+     * 서버가 실제로 쓰는 숨김. 비었거나 하나를 빠뜨린 배포 설정이 도우미를 열지 않는다. 모르는 이름이 있으면(철자가 틀림, "none") 잘못 적은 것으로 보고 기본값도 함께 숨긴다.
+     * 모두 여는 것은 "NONE" 한 낱말을 적은 시험 자리뿐이다
+     * @param known 이 서버가 아는 도우미의 코드
+     */
+    AiProperties closed(java.util.Set<String> known) {
+        java.util.List<String> hide = hiddenChats.equals(java.util.List.of("NONE")) ? java.util.List.of() 
+                : java.util.stream.Stream.concat(hiddenChats.stream(), (hiddenChats.isEmpty() || !known.containsAll(hiddenChats) ? HIDDEN : NOT_READY).stream()).distinct().toList();
         return new AiProperties(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, finderServerText, hide, limitNotice, photoOpen);
     }
 

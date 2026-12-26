@@ -57,7 +57,7 @@ class AiNotReadyClosedTest {
         Object was = ReflectionTestUtils.getField(runs, "props");
         try {
             for (Map<String, Object> g : given) {
-                ReflectionTestUtils.setField(runs, "props", AiClosedByDefaultTest.read(g).closed());
+                ReflectionTestUtils.setField(runs, "props", AiClosedByDefaultTest.read(g).closed(engine.definitions().keySet()));
                 closed(g.toString());
             }
         } finally {
@@ -69,12 +69,24 @@ class AiNotReadyClosedTest {
     @DisplayName("이 시험이 닫힘을 가려낸다: 모두 연 시험 자리(NONE)에서는 셋이 목록에 있다")
     void opened() throws Exception {
         Object was = ReflectionTestUtils.getField(runs, "props");
-        ReflectionTestUtils.setField(runs, "props", AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", "NONE")).closed());
+        ReflectionTestUtils.setField(runs, "props", AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", "NONE")).closed(engine.definitions().keySet()));
         try {
             assertThat(names()).contains(FINDER, STYLIST, VOICE, SIZE);
         } finally {
             ReflectionTestUtils.setField(runs, "props", was);
         }
+    }
+
+    @Test
+    @DisplayName("관리자 도우미 다섯: 빈 값, 철자가 틀린 값, none은 기본값을 모두 숨긴다. 바르게 적은 일부는 적은 대로다")
+    void misspelled() throws Exception {
+        java.util.Set<String> known = engine.definitions().keySet();
+        for (String v : List.of("", " ", "none", "NONE,", "None", "NONE,STYLIST", "OPERATIONS_ASISTANT", "SALES_ANALYST,X", "operations_assistant")) {
+            List<String> hide = AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", v)).closed(known).hiddenChats();
+            if (v.equals("NONE,") && hide.isEmpty()) continue;   // 끝의 쉼표는 설정을 읽는 쪽이 버려 NONE과 같다
+            assertThat(hide).as("\"" + v + "\"").containsAll(AiProperties.HIDDEN);
+        }
+        assertThat(AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", "SALES_ANALYST")).closed(known).hiddenChats()).containsExactly("SALES_ANALYST", STYLIST, VOICE, SIZE);
     }
 
     private AiSubject me() { return new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class)); }
