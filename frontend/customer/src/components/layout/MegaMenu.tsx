@@ -5,14 +5,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AI_STUDIO_ON } from "@/config/aiStudio";
 import { mediaSrc, navTiles } from "@/config/site";
-import { categoryHref, type CategoryNode } from "@/lib/category";
+import { assetKey, categoryHref, type CategoryNode } from "@/lib/category";
 import { AiStudioLink } from "./AiStudioLink";
 import { useShell } from "./ShellProvider";
 import styles from "./MegaMenu.module.css";
 
 // 시안 헤더의 부서별 메가 메뉴 (IM-336 A). 메뉴 축은 관리 분류 대분류 (IM-347 A).
 // 시안의 체크박스 토글 대신 button + aria-expanded라 키보드로 열고 Esc로 닫는다.
-export function MegaMenu({ tree }: { tree: CategoryNode[] }) {
+export function MegaMenu({ tree, links = [] }: { tree: CategoryNode[]; links?: { href: string; label: string }[] }) {
   const { menuOpen, setMenuOpen } = useShell();
   const [open, setOpen] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -54,7 +54,7 @@ export function MegaMenu({ tree }: { tree: CategoryNode[] }) {
       >
         {tree.map((top) => {
           const expanded = open === top.pathKey;
-          const tiles = navTiles[top.pathKey ?? ""];
+          const tiles = navTiles[assetKey(top.pathKey)];
           return (
             <li
               key={top.pathKey}
@@ -130,6 +130,14 @@ export function MegaMenu({ tree }: { tree: CategoryNode[] }) {
             <AiStudioLink className={styles.trigger} onClick={close} />
           </li>
         )}
+        {/* 진행 중인 기획전과 게시 중인 이야기가 있을 때만 (3차, IM-1564 A·1568 A) */}
+        {links.map((l) => (
+          <li key={l.href} className={styles.navItem} onMouseEnter={() => setOpen(null)}>
+            <Link className={`${styles.trigger} ${styles.plain}`} href={l.href} onClick={close}>
+              {l.label}
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
   );

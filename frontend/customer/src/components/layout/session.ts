@@ -144,7 +144,7 @@ async function refresh(retry: boolean): Promise<void> {
 let renewing: Promise<void> | null = null;
 
 /** 토큰의 회원 번호. 읽지 못하면 null */
-function memberOf(token: string | undefined): string | null {
+export function memberOf(token: string | undefined): string | null {
   try {
     return JSON.parse(atob(token!.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub ?? null;
   } catch {

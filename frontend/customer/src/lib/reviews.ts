@@ -111,7 +111,7 @@ export type ReviewError = ApiError & { reviewId?: number; photoIndex?: number; r
 type Init = { method?: string; body?: BodyInit; signal?: AbortSignal; open?: boolean };
 
 /** open: 회원 토큰을 읽지 않는 공개 API. 연결이 끊기면 status 0으로 던진다 */
-async function request(path: string, { method, body, signal, open }: Init = {}): Promise<Response> {
+export async function request(path: string, { method, body, signal, open }: Init = {}): Promise<Response> {
   const go = (t: string | null) =>
     fetch(path, {
       method,
@@ -145,7 +145,7 @@ async function request(path: string, { method, body, signal, open }: Init = {}):
   return res;
 }
 
-async function call<T>(path: string, init?: Init): Promise<T> {
+export async function call<T>(path: string, init?: Init): Promise<T> {
   const text = await (await request(path, init)).text();
   return (text ? JSON.parse(text) : undefined) as T;
 }

@@ -2,15 +2,24 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { Suspense } from "react";
+import { getRelations, getProductExhibitions, getProductStories } from "@/lib/display";
+import { RECENT_ENABLED } from "@/config/recent";
+import { Pairings } from "@/components/detail/Pairings";
+import { RecentRail } from "@/components/product/RecentlyViewed";
+import { DISPLAY_MENU_ENABLED, EXHIBITIONS_ENABLED, PAIRINGS_ENABLED } from "@/config/display";
+import { STORIES_ENABLED } from "@/config/stories";
+import { ProductStories } from "@/components/display/ProductStories";
 import { getCategories, getProductDetail, getProducts } from "@/lib/catalog";
 import { categoryHref, categoryTrail } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
 import { productJsonLd } from "@/lib/productJsonLd";
 import type { Gender, ProductDetailData } from "@/lib/product";
 import { mediaSrc } from "@/config/site";
+import { INQUIRY_ENABLED } from "@/config/inquiry";
 import { REVIEWS_ENABLED } from "@/config/reviews";
 import { ProductView } from "@/components/detail/ProductView";
 import { ProductReviews } from "@/components/review/ProductReviews";
+import { ProductQuestions } from "@/components/inquiry/ProductQuestions";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { DetailSkeleton } from "@/components/detail/DetailSkeleton";
@@ -76,10 +85,12 @@ async function Detail({ params, searchParams }: Props) {
 
   const product = await getProductDetail(channel, decodeURIComponent(styleNo));
   if (!product) notFound();
+  const [exhibitions, stories, relations] = await Promise.all([EXHIBITIONS_ENABLED ? getProductExhibitions(channel, product.styleNo!) : [], STORIES_ENABLED ? getProductStories(channel, product.styleNo!) : [], PAIRINGS_ENABLED ? getRelations(channel, product.styleNo!) : {}]);
   // 경로 표시는 카테고리 트리의 영문 이름 (상세 API의 분류 이름은 한글)
   const trail = categoryTrail(
     await getCategories(channel),
-    product.categoryPathKeyVal ?? "",
+    // 전시 메뉴를 켰으면 그 상품이 든 메뉴 가운데 서버가 고른 하나. 관리 분류는 고객에게 보이지 않는다
+    (DISPLAY_MENU_ENABLED ? (product as { menuPathKey?: string | null }).menuPathKey : product.categoryPathKeyVal) ?? "",
   );
 
   return (
@@ -96,16 +107,19 @@ async function Detail({ params, searchParams }: Props) {
           ]}
         />
 
-        <ProductView product={product} initialColorCd={color ?? null} />
+        <ProductView product={product} initialColorCd={color ?? null} exhibition={exhibitions[0]} />
+        <ProductStories stories={stories} />
         {REVIEWS_ENABLED && <ProductReviews key={product.styleNo} styleNo={product.styleNo!} colors={product.colors ?? []} />}
+        {INQUIRY_ENABLED && <ProductQuestions key={`q-${product.styleNo}`} styleNo={product.styleNo!} colors={product.colors ?? []} />}
       </div>
 
+      {Object.keys(relations).length > 0 && <Pairings relations={relations} colors={(product.colors ?? []).map(({ colorCd, colorDisplayNm }) => ({ colorCd, colorDisplayNm }))} first={color ?? null} />}
       {/* 추천 줄은 화면 폭 전체 베이지 띠 (시안 .detailPageContainer > div:nth-of-type(4) background --be02) */}
       <Suspense fallback={null}>
         <Related
           channel={channel}
           styleNo={product.styleNo!}
-          category={trail[0]?.pathKey ?? null}
+          category={(DISPLAY_MENU_ENABLED ? product.categoryPathKeyVal?.split("/")[0] : trail[0]?.pathKey) ?? null}
           gender={
             product.targetGenderCd === "MALE" ||
             product.targetGenderCd === "FEMALE"
@@ -114,6 +128,7 @@ async function Detail({ params, searchParams }: Props) {
           }
         />
       </Suspense>
+      {RECENT_ENABLED && <RecentRail key={product.styleNo} styleNo={product.styleNo!} colorCd={color ?? null} />}
     </>
   );
 }
@@ -143,7 +158,7 @@ async function Related(props: {
         <ul className={styles.relatedGrid} aria-label="You may also like">
           {items.map((p) => (
             <li key={p.styleId}>
-              <ProductCard product={p} sizeOpen="down" />
+              <ProductCard product={p} sizeOpen="down" from={{ source: "RECOMMENDATION" }} />
             </li>
           ))}
         </ul>

@@ -14,6 +14,10 @@ const BROWSERS = [
   ["webkit", devices["Desktop Safari"]],
 ] as const;
 
+// 꺼 둔 3차 고객 화면의 시험 파일을 골라 돌리면 그 화면을 켜서 빌드한다 (29번). 전체를 돌릴 때는 꺼진 채라 건너뛴다
+for (const [spec, flags] of [["inquiries", ["INQUIRY"]], ["wishlist", ["WISHLIST", "PRODUCT_ALERTS"]], ["display", ["EXHIBITIONS", "NOTICES"]]] as const)
+  if (process.argv.some((v) => v.includes(`customer/${spec}.spec`))) for (const f of flags) process.env[`NEXT_PUBLIC_${f}`] ??= "on";
+
 const PC = { width: 1280, height: 800 };
 const MOBILE = { width: 390, height: 844 };
 

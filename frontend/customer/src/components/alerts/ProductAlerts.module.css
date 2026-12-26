@@ -1,0 +1,101 @@
+/* 내 상품 알림의 배치 */
+.quiet {
+  margin: 0;
+}
+
+.list {
+  margin: 0 0 var(--sp30);
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  border-bottom: 1px solid var(--c-line);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: var(--sp15);
+  padding-block: var(--sp20);
+}
+
+.thumb {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  background: var(--c-surface);
+}
+
+.thumb img {
+  object-fit: cover;
+}
+
+.side {
+  display: grid;
+  gap: var(--sp05);
+  font-size: var(--fs14);
+  line-height: 20px;
+}
+
+.side p,
+.sub {
+  margin: 0;
+}
+
+.side h2 {
+  margin: 0;
+  font-size: var(--fs15);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.side h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sub {
+  font-size: var(--fs13);
+  line-height: 18px;
+  color: var(--c-text-sub);
+}
+
+.sub a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp25);
+}
+
+.buttons button {
+  min-height: 44px;
+}
+
+/* 신청 단추: 카드가 좁으면 글이 두 줄이 되므로 높이가 늘어난다 (공용 단추는 한 줄 50px) */
+button.wrap {
+  height: auto;
+  min-height: 50px;
+  padding: var(--sp05) var(--sp10);
+  line-height: 20px;
+}
+
+/* 종류별 설정 (IM-1578 A) */
+.settings {
+  margin-bottom: var(--sp30);
+}
+
+.settings .switch {
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  margin: 0;
+}
+
+.settings .switch input {
+  margin: 0;
+}

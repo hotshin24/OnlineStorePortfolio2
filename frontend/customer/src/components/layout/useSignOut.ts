@@ -3,6 +3,8 @@
 import { useCallback } from "react";
 import { logout } from "@/lib/auth";
 import { clearAiStorage } from "@/lib/aiRun";
+import { clearRecent } from "@/lib/recent";
+import { clearWords } from "@/lib/search";
 import { clearBag } from "./bag";
 import { signedOut } from "./session";
 
@@ -19,6 +21,8 @@ export function useSignOut(): () => Promise<void> {
     }
     clearBag();
     clearAiStorage();
+    clearRecent();
+    clearWords();
     signedOut();
     window.location.assign("/");
   }, []);

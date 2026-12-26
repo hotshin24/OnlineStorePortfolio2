@@ -10,6 +10,7 @@ export default async function globalSetup() {
   await login("admin.root", ADMIN_STATE);
   // 요청자 ≠ 승인자인 처리(검수·가격 결재·컬러 승인)의 요청 쪽 (4단계)
   await login("md.kim", MD_STATE);
+  if (process.env.NEXT_PUBLIC_EXHIBITIONS === "on") await login("admin.second", SECOND_STATE);
   // 알림 결과 조회 대기를 최소 1분으로 (계약 서면 교부를 기다리는 테스트가 짧아지게, 허용 범위 1~60분)
   const a = await Admin.open();
   await a.setPolicy("NOTIFICATION_POLICY", "RESULT_INQUIRY_WAIT", "1");

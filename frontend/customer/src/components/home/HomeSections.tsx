@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { mediaSrc, navTiles } from "@/config/site";
 import { categoryTiles, collections, type Banner, type Rail } from "@/config/home";
 import { getCategories, getProducts } from "@/lib/catalog";
-import { categoryHref, visibleTree } from "@/lib/category";
+import { assetKey, categoryHref, visibleTree } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
 import { ProductRail } from "@/components/product/ProductRail";
 import { CardSkeleton } from "@/components/product/CardSkeleton";
@@ -78,8 +78,8 @@ export async function ShopByCategory() {
       <p className={styles.lead}>From outerwear to accessories, find every piece of the season in one place.</p>
       <ul className={styles.tiles}>
         {tree.map((n) => {
-          const tile = categoryTiles[n.pathKey ?? ""];
-          const nav = navTiles[n.pathKey ?? ""]?.[0];
+          const tile = categoryTiles[assetKey(n.pathKey)];
+          const nav = navTiles[assetKey(n.pathKey)]?.[0];
           const img = tile?.image ?? nav?.image;
           const alt = (tile?.image ? tile.alt : nav?.alt) ?? "";
           return (

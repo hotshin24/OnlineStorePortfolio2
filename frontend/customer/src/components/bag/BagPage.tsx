@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { components } from "@/api/schema";
 import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
@@ -12,6 +12,9 @@ import { BAG_MAX_QTY, reloadBag, removeFromBag, replaceBagSku, setBagQty, useBag
 import { BagNotes, BagWaiting, PriceDrop } from "@/components/layout/BagNotes";
 import { useBagSkus } from "@/components/layout/useBagSkus";
 import { useAiFocus } from "@/lib/voiceStore";
+import { ALERTS_ENABLED } from "@/config/wishlist";
+import { alertable } from "@/lib/productAlerts";
+import { AlertButton } from "@/components/alerts/AlertButton";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import styles from "./BagPage.module.css";
@@ -27,6 +30,8 @@ export function BagPage() {
   const session = useSession();
   const { openAuth } = useShell();
   const [policy, setPolicy] = useState<DeliveryPolicy | null>(null);
+  const [notes, setNotes] = useState<Record<number, ReactNode>>({}); // 줄마다 알림 신청의 결과
+  const idKey = lines.map((l) => l.skuId).join(",");
 
   useEffect(() => reloadBag(), []); // 다른 기기에서 바꾼 것까지
 
@@ -146,6 +151,12 @@ export function BagPage() {
                         <strong className={styles.price}>{k?.salePriceAmt != null ? formatPrice(k.salePriceAmt * l.qty) : ""}</strong>
                       )}
                     </div>
+                    {ALERTS_ENABLED && off && k && alertable(k) && (
+                      <div className={styles.alert}>
+                        <AlertButton link target={{ type: "RESTOCK", skuId: l.skuId }} name={`${k.styleNm}, ${k.colorDisplayNm}, ${k.sizeCd}`} source="CART" onMessage={(m) => setNotes((n) => ({ ...n, [l.skuId]: m }))} />
+                        <span role="status">{notes[l.skuId]}</span>
+                      </div>
+                    )}
                   </div>
                 </li>
               );

@@ -111,3 +111,21 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* 폼 조각을 위아래로 */
+.stack {
+  display: grid;
+  gap: var(--sp15);
+  justify-items: start;
+  max-width: 480px;
+}
+
+.stack > :is(div, p, span):not(.srOnly) {
+  width: 100%;
+  margin: 0;
+}
+
+.hint {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}

@@ -386,3 +386,16 @@
     top: var(--sp20);
   }
 }
+
+/* 품절 줄의 재입고 알림 (3차) */
+.alert {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp05);
+  margin-top: var(--sp10);
+  font-size: var(--fs13);
+}
+
+.alert button {
+  min-height: 44px;
+}

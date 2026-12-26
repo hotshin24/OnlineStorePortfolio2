@@ -72,6 +72,18 @@
   margin-top: var(--sp05);
 }
 
+/* 문의하기 단추. 글 안 링크의 밑줄·색보다 앞서게 부모와 함께 적는다 */
+.ask {
+  composes: btn dark large from "../ui/Button.module.css";
+}
+
+.section .ask {
+  max-width: 280px;
+  margin-bottom: var(--sp15);
+  color: var(--c-bg);
+  text-decoration: none;
+}
+
 .tableBox {
   margin-bottom: var(--sp15);
 }

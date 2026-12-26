@@ -15,7 +15,11 @@
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.clear:not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) {
+:global(body:has([data-plain-home])) .overlay {
+  position: sticky; /* 메인의 첫 구역이 사진이 아니면 겹치지 않는다 (3차) */
+}
+
+:global(body:not(:has([data-plain-home]))) .clear:not(:hover):not(:focus-within):not(:has([aria-expanded="true"])) {
   --c-text: var(--gs00);
   --c-text-strong: var(--gs00);
   --c-text-sub: var(--gs00);

@@ -1,3 +1,6 @@
+import { NOTICES_ENABLED } from "./display";
+import { INQUIRY_ENABLED, PRIVACY_REQUESTS_ENABLED } from "./inquiry";
+
 // 고객 10 정적 쪽 내용 한 곳 (고객센터 CL-103~CL-106, 회원 C-299~C-300, 구현 결정은 결정 기록 고객 10).
 // 본문 문안은 설계 대조표(개인정보처리방침_화면.pdf, 배송반품안내_화면.pdf)의 항목 순서대로 영문으로 쓴 데모 문안이다(법률 문안 아님).
 // 업체 이름·담당자·이메일은 포트폴리오 데모 값이다(CL-106 A). 글 안의 [글자](주소)는 링크로 그린다(components/info/InfoSections).
@@ -24,8 +27,10 @@ export const contact = {
 
 // 정적 쪽 왼쪽 메뉴 하나 (구현 결정 고객 10 질문 1 A)
 export const infoMenu = [
+  ...(INQUIRY_ENABLED ? [{ href: "/faq", label: "FAQ" }] : []),
   { href: "/shipping-returns", label: "Shipping & Returns" },
   { href: "/track-order", label: "Track Your Order" },
+  ...(NOTICES_ENABLED ? [{ href: "/notices", label: "Notices" }] : []),
   { href: "/customer-service", label: "Contact Us" },
   { href: "/terms", label: "Terms & Conditions" },
   { href: "/privacy", label: "Privacy & Cookies Policy" },
@@ -250,6 +255,7 @@ export const privacySections: InfoSection[] = [
         "Where we are processing personal data relating to you on the basis of your prior consent to that processing, you may withdraw your consent at any time, after which we shall stop the processing concerned.",
         "If you have a complaint about any processing of your personal data being conducted by us, you can contact us or ask the authorities listed at the end of this policy for help.",
       ] },
+      ...(PRIVACY_REQUESTS_ENABLED ? ["You can [make a request online](/privacy-request), with or without an account."] : []),
       { sub: "What you can do yourself" },
       "You can do most of this in [My Account](/account) without contacting us:",
       { list: [

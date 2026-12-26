@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
+import { DISPLAY_MENU_ENABLED, LIST_PATH_PARAM } from "@/config/display";
 import { visibleTree, type CategoryNode } from "./category";
 import type { Gender, ProductCardData, ProductDetailData, ProductPage, ProductSort } from "./product";
 import type { SalesChannel } from "./channel";
@@ -25,10 +26,15 @@ export async function getCategories(channel: SalesChannel): Promise<CategoryNode
   }
 }
 
-async function fetchCategories(channel: SalesChannel): Promise<CategoryNode[]> {
+/** 전시 메뉴를 켜도 언제나 관리 분류. 취향은 관리 분류로 셈한다 (3차) */
+export async function getManagedCategories(channel: SalesChannel): Promise<CategoryNode[]> {
+  return fetchCategories(channel, "categories").catch(() => []);
+}
+
+async function fetchCategories(channel: SalesChannel, from: "menus" | "categories" = DISPLAY_MENU_ENABLED ? "menus" : "categories"): Promise<CategoryNode[]> {
   "use cache";
   cacheLife("minutes");
-  const res = await fetch(`${backendUrl}/api/categories`, { headers: { "X-Sales-Channel": channel } });
+  const res = await fetch(`${backendUrl}/api/${from}`, { headers: { "X-Sales-Channel": channel } });
   if (!res.ok) throw new BackendError(`categories ${res.status}`);
   return (await res.json()) as CategoryNode[];
 }
@@ -56,7 +62,7 @@ async function fetchProducts(
   cacheLife("seconds");
   const params = new URLSearchParams({ sort: q.sort ?? "NEW", size: String(q.size ?? 8) });
   if (q.gender) params.set("gender", q.gender);
-  if (q.category) params.set("category", q.category);
+  if (q.category) params.set("category", q.category); // 상세의 "You may also like": 메뉴를 켜도 관리 분류로 고른다
   const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });
   if (!res.ok) throw new BackendError(`products ${res.status}`);
   return ((await res.json()).items ?? []) as ProductCardData[];
@@ -68,13 +74,13 @@ async function fetchProducts(
  */
 export async function getProductPage(
   channel: SalesChannel,
-  q: { category?: string; gender?: Gender; sort: ProductSort; size: number },
+  q: { category?: string; gender?: Gender; sort: ProductSort | null; size: number },
 ): Promise<ProductPage> {
   "use cache";
   cacheLife("seconds");
-  const params = new URLSearchParams({ sort: q.sort, size: String(q.size) });
+  const params = new URLSearchParams({ ...(q.sort ? { sort: q.sort } : {}), size: String(q.size) });
   if (q.gender) params.set("gender", q.gender);
-  if (q.category) params.set("category", q.category);
+  if (q.category) params.set(LIST_PATH_PARAM, q.category);
   const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });
   if (!res.ok) throw new BackendError(`product list ${res.status}`);
   return (await res.json()) as ProductPage;

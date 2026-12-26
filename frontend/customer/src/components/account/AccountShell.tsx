@@ -16,7 +16,11 @@ import { Breadcrumb, type Crumb } from "@/components/ui/Breadcrumb";
 import form from "@/components/ui/Form.module.css";
 import { COUPONS_ENABLED } from "@/config/coupons";
 import { POINTS } from "@/config/points";
+import { INQUIRY_ENABLED } from "@/config/inquiry";
+import { RECENT_ENABLED } from "@/config/recent";
 import { REVIEWS_ENABLED } from "@/config/reviews";
+import { TASTE_ENABLED } from "@/config/taste";
+import { ALERTS_ENABLED, WISHLIST_ENABLED } from "@/config/wishlist";
 import styles from "./Account.module.css";
 
 // 고객 08 내 계정 공통 틀 (시안 .accountContainer, 구현 IM-510 A): 로그인이 필요하고(로그아웃 상태면 로그인 팝업 뒤 이 쪽으로, IM-467 A),
@@ -40,6 +44,12 @@ function trail(path: string): Crumb[] {
   if (path.startsWith("/account/reviews")) return [...base, { label: "My Reviews" }];
   if (path.startsWith("/account/coupons")) return [...base, { label: "My Coupons" }];
   if (path.startsWith("/account/points")) return [...base, { label: "Points & Credit" }];
+  if (path.startsWith("/account/wishlist")) return [...base, { label: "Wishlist" }];
+  if (path.startsWith("/account/taste")) return [...base, { label: "My Style" }];
+  if (path.startsWith("/account/alerts")) return [...base, { label: "Product Alerts" }];
+  // 문의 (3차, IM-1360 A)
+  if (path.startsWith("/account/inquiries/")) return [...base, { label: "My Inquiries", href: "/account/inquiries" }, { label: path.endsWith("/new") ? "Ask a Question" : decodeURIComponent(path.split("/")[3]) }];
+  if (path.startsWith("/account/inquiries")) return [...base, { label: "My Inquiries" }];
   if (path.startsWith("/account/addresses")) return [...base, { label: "Address Book" }];
   if (path.startsWith("/account/edit")) return [...base, { label: "My Profile", href: "/account" }, { label: "Edit Information" }];
   if (path.startsWith("/account/delete")) return [...base, { label: "My Profile", href: "/account" }, { label: "Delete Account" }];
@@ -47,11 +57,15 @@ function trail(path: string): Crumb[] {
 }
 
 const MENU = [
-  { href: "/account", label: "My Profile", match: (p: string) => !p.startsWith("/account/orders") && !p.startsWith("/account/reviews") && !p.startsWith("/account/coupons") && !p.startsWith("/account/points") && !p.startsWith("/account/addresses") },
+  { href: "/account", label: "My Profile", match: (p: string) => !/^\/account\/(orders|points|taste|wishlist|alerts|reviews|coupons|inquiries|addresses)/.test(p) },
+  ...(TASTE_ENABLED ? [{ href: "/account/taste", label: "My Style", match: (p: string) => p.startsWith("/account/taste") }] : []),
   { href: "/account/orders", label: "Order and Returns", match: (p: string) => p.startsWith("/account/orders") },
+  ...(WISHLIST_ENABLED ? [{ href: "/account/wishlist", label: "Wishlist", match: (p: string) => p.startsWith("/account/wishlist") }] : []),
+  ...(RECENT_ENABLED ? [{ href: "/recent", label: "Recently Viewed", match: () => false }] : []),
+  ...(ALERTS_ENABLED ? [{ href: "/account/alerts", label: "Product Alerts", match: (p: string) => p.startsWith("/account/alerts") }] : []),
   ...(REVIEWS_ENABLED ? [{ href: "/account/reviews", label: "My Reviews", match: (p: string) => p.startsWith("/account/reviews") }] : []),
   ...(COUPONS_ENABLED ? [{ href: "/account/coupons", label: "My Coupons", match: (p: string) => p.startsWith("/account/coupons") }] : []),
-  ...(POINTS === "off" ? [] : [{ href: "/account/points", label: "Points & Credit", match: (p: string) => p.startsWith("/account/points") }]),
+  ...(INQUIRY_ENABLED ? [{ href: "/account/inquiries", label: "My Inquiries", match: (p: string) => p.startsWith("/account/inquiries") }] : []),
   { href: "/account/addresses", label: "Address Book", match: (p: string) => p.startsWith("/account/addresses") },
 ];
 

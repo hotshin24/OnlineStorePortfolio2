@@ -4,6 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { mediaSrc } from "@/config/site";
+import { WISHLIST_ENABLED } from "@/config/wishlist";
+import type { WishFrom } from "@/lib/wishlist";
+import { WishButton } from "@/components/wishlist/WishButton";
+import wish from "@/components/wishlist/Wishlist.module.css";
 import { formatPrice } from "@/lib/format";
 import { productHref, type ProductCardData } from "@/lib/product";
 import { addToBag } from "@/components/layout/bag";
@@ -16,9 +20,10 @@ import styles from "./ProductCard.module.css";
 // 컬러는 시안처럼 "Black | Beige" 글자이고, 누르면 그 컬러의 사이즈로 바뀐다. 판정(품절·구매 가능)은 서버 응답 그대로.
 // eager: 목록 첫 줄처럼 화면 위에 바로 보이는 카드는 썸네일을 미루지 않고 읽는다 (LCP)
 // sizeOpen: 사이즈 목록이 열리는 쪽 — 목록 격자는 아래(down), 가로 줄 카드도 아래로 열되 스크롤 상자에 잘리지 않게 화면 기준으로 띄움(float, 2026-12-20 사용자 지시로 위 → 아래)
-export function ProductCard({ product, eager = false, sizeOpen = "down" }: { product: ProductCardData; eager?: boolean; sizeOpen?: "up" | "down" | "float" }) {
+// from: 찜했을 때 남길 화면, firstColorId: 기획전 담당자가 정한 컬러 (3차)
+export function ProductCard({ product, eager = false, sizeOpen = "down", from = { source: "PRODUCT_LIST" }, firstColorId }: { product: ProductCardData; eager?: boolean; sizeOpen?: "up" | "down" | "float"; from?: WishFrom; firstColorId?: number | null }) {
   const colors = product.colors ?? [];
-  const [colorIdx, setColorIdx] = useState(0);
+  const [colorIdx, setColorIdx] = useState(() => Math.max(0, firstColorId == null ? 0 : colors.findIndex((c) => c.styleColorId === firstColorId)));
   const [skuId, setSkuId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const selectRef = useRef<HTMLButtonElement>(null);
@@ -71,8 +76,11 @@ export function ProductCard({ product, eager = false, sizeOpen = "down" }: { pro
             unoptimized
           />
         )}
-        {product.soldOut && <span className={styles.badge}>Sold out</span>}
+        {product.soldOut && <span className={`${styles.badge} ${WISHLIST_ENABLED ? styles.badgeRight : ""}`}>Sold out</span>}
       </Link>
+      {WISHLIST_ENABLED && color?.styleColorId != null && (
+        <WishButton className={wish.onCard} styleColorId={color.styleColorId} name={`${product.styleNm}, ${color.colorDisplayNm}`} from={{ ...from, preferredSkuId: skuId }} onMessage={setMessage} />
+      )}
       <h3 className={styles.name}>
         <Link href={href}>{product.styleNm}</Link>
       </h3>

@@ -1,0 +1,301 @@
+/* 기획전과 공지의 배치 */
+.exhibitions,
+.notices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exhibitions {
+  display: grid;
+  gap: var(--sp45) var(--sp25);
+}
+
+.media {
+  display: block;
+  margin-bottom: var(--sp15);
+  background: var(--c-surface);
+}
+
+/* 등록한 이미지를 자르지 않고 다 보인다. 비율은 등록 화면이 정한다 */
+.media img,
+.hero img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.name {
+  margin: 0 0 var(--sp05);
+  font-family: var(--font-serif);
+  font-size: var(--fs21);
+  font-weight: 400;
+  line-height: 27px;
+  overflow-wrap: anywhere;
+}
+
+.name a,
+.notices h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.name a:hover,
+.notices h2 a:hover {
+  text-decoration: underline;
+}
+
+.lead,
+.sub {
+  margin: 0 0 var(--sp05);
+  font-size: var(--fs14);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.hero {
+  margin: 0;
+}
+
+.benefit {
+  max-width: 720px;
+  margin: var(--sp20) 0 var(--sp25);
+  padding: var(--sp15) var(--sp20);
+  border: 1px solid var(--c-line);
+}
+
+.benefit h2 {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs15);
+  font-weight: 700;
+}
+
+.benefit p,
+.body {
+  margin: 0;
+  font-size: var(--fs14);
+  line-height: 20px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  margin: var(--sp30) 0;
+}
+
+.sectionImage {
+  margin-bottom: var(--sp25);
+}
+
+.notices > li {
+  padding-block: var(--sp20);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.notices h2 {
+  margin: 0 0 var(--sp05);
+  font-size: var(--fs16);
+  font-weight: 500;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+/* 유출 공지 띠: 헤더 안의 맨 위. 메인에서 헤더가 사진 위에 투명하게 겹쳐도 제 바탕과 글자색을 쓴다 */
+.band {
+  padding: var(--sp10) var(--sp15);
+  font-size: var(--fs14);
+  line-height: 20px;
+  text-align: center;
+  color: var(--c-paper);
+  background: var(--gs06); /* 푸터와 같은 바탕. --c-text는 메인에서 헤더가 흰색으로 바꿔 쓸 수 없다 */
+  text-shadow: none;
+}
+
+.band p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.band .bandLink {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.band .bandLink:focus-visible {
+  outline: 2px solid var(--c-paper);
+  outline-offset: 2px;
+}
+
+/* 탭이 많으면 쪽이 아니라 탭 줄만 옆으로 민다 */
+.tabs {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.tabs a {
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .exhibitions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 이야기 (룩북·매거진·코디) */
+.stories {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+  gap: var(--sp45) var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 목록과 상품 상세의 대표 이미지: 세로 4:5로 맞춰 줄이 어긋나지 않게 */
+.storyMedia {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+}
+
+.storyMedia img {
+  height: 100%;
+  object-fit: cover;
+}
+
+.storyTabs {
+  margin-bottom: var(--sp30);
+}
+
+.disclosure {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs15);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.blocks,
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp25);
+}
+
+.words {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+p.words {
+  font-size: var(--fs15);
+  line-height: 24px;
+}
+
+.shop {
+  margin-top: var(--sp60);
+}
+
+.worn {
+  text-align: center;
+}
+
+.styledIn {
+  margin-top: var(--sp60);
+}
+
+.styledIn ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 45%;
+  gap: var(--sp15);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.styledIn a {
+  display: block;
+  font-size: var(--fs14);
+  line-height: 20px;
+  color: var(--c-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.styledIn a:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 768px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .magazine .words {
+    width: 100%;
+    max-width: 720px;
+    margin-inline: auto;
+  }
+
+  .magazine .blocks > figure,
+  .magazine .pair {
+    width: 100%;
+    max-width: 960px;
+    margin-inline: auto;
+  }
+
+  .styledIn ul {
+    grid-auto-columns: calc((100% - 3 * var(--sp15)) / 4);
+  }
+}
+
+@media (min-width: 1024px) {
+  .lookbook .blocks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .lookbook .blocks > .words,
+  .lookbook .blocks > .pair {
+    grid-column: 1 / -1;
+  }
+
+  /* 코디 한 장: 사진 옆에 상품 */
+  .look {
+    display: grid;
+    grid-template-columns: 55fr 45fr;
+    gap: var(--sp35);
+    align-items: start;
+  }
+
+  .look .shop {
+    margin-top: 0;
+  }
+
+  .look .shop ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 이야기 글 사이의 상품 묶음 */
+.inlineItems {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0;
+  padding: var(--sp15) 0;
+  font-size: var(--fs14);
+  list-style: none;
+  border-block: 1px solid var(--c-line);
+}
+
+.inlineItems a {
+  color: inherit;
+  text-decoration: underline;
+}
