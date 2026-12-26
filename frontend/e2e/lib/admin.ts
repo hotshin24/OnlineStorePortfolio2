@@ -152,15 +152,21 @@ export class Admin {
     const rel = await this.call<{ done: boolean; blockedReasonCd: string }>("POST", `/api/admin/shipment-requests/${req}/release`);
     if (!rel.done) throw new Error(`작업 지시 막힘 ${rel.blockedReasonCd}`);
     const s = await this.call<{ shipmentId: number }>("POST", "/api/admin/shipments", { shipmentRequestIds: [req] });
-    const d = await this.call<{ items: { SHIPMENT_REQUEST_ITEM_ID: number; REQUEST_QTY: number; BUNDLE_DELIVERY_YN: string; ROW_VER: number }[] }>(
+    const d = await this.call<{ items: { SHIPMENT_REQUEST_ITEM_ID: number; REQUEST_QTY: number; BUNDLE_DELIVERY_YN: string; FREEBIE_ITEM_ID?: number | null; TARGET_TYPE_CD?: string; ROW_VER: number }[] }>(
       "GET", `/api/admin/shipments/${req}`, undefined, this.reason);
-    for (const it of opt.firstOnly ? d.items.slice(0, 1) : d.items) {   // firstOnly: 첫 상품만 출고 (나눠 배송)
+    const gifts = d.items.filter(it => it.FREEBIE_ITEM_ID != null || it.TARGET_TYPE_CD === "FREEBIE");
+    const products = d.items.filter(it => !gifts.includes(it));
+    let firstBox = true;
+    for (const it of opt.firstOnly ? products.slice(0, 1) : products) {   // firstOnly: 첫 상품만 출고 (나눠 배송)
       const boxes = opt.perUnit ? Array<number>(it.REQUEST_QTY).fill(1) : [it.REQUEST_QTY];
       for (const [n, qty] of boxes.entries()) {
+        const packedGifts = firstBox ? gifts : [];
         const w = await this.call<{ waybillId: number }>("POST", `/api/admin/shipments/${s.shipmentId}/waybills`, {
-          lines: [{ shipmentRequestItemId: it.SHIPMENT_REQUEST_ITEM_ID, qty, rowVer: it.ROW_VER + n }], boxSizeCd: "MEDIUM",
+          lines: [{ shipmentRequestItemId: it.SHIPMENT_REQUEST_ITEM_ID, qty, rowVer: it.ROW_VER + n },
+            ...packedGifts.map(g => ({ shipmentRequestItemId: g.SHIPMENT_REQUEST_ITEM_ID, qty: g.REQUEST_QTY, rowVer: g.ROW_VER }))], boxSizeCd: "MEDIUM",
         });
-        await this.call("POST", `/api/admin/waybills/${w.waybillId}/pack-verification`, { methodCd: "BARCODE_SCAN" });
+        await this.call("POST", `/api/admin/waybills/${w.waybillId}/pack-verification`, { methodCd: packedGifts.length ? "MANUAL_COUNT" : "BARCODE_SCAN" });
+        firstBox = false;
       }
     }
     const r = await this.call<{ done: boolean; blockedReasonCd: string }>("POST", `/api/admin/shipments/${s.shipmentId}/dispatch`);

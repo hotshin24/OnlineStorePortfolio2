@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 // 고객·관리자 앱 화면 테스트 (구현 IM-840~IM-849).
 // 테스트 DB·백엔드는 scripts/db.sh up이 띄우고(IM-841 A), 두 앱은 여기 webServer가 띄운다(IM-845 B).
@@ -17,6 +18,13 @@ const BROWSERS = [
 // 꺼 둔 3차 고객 화면의 시험 파일을 골라 돌리면 그 화면을 켜서 빌드한다 (29번). 전체를 돌릴 때는 꺼진 채라 건너뛴다
 for (const [spec, flags] of [["inquiries", ["INQUIRY"]], ["wishlist", ["WISHLIST", "PRODUCT_ALERTS"]], ["display", ["EXHIBITIONS", "NOTICES"]]] as const)
   if (process.argv.some((v) => v.includes(`customer/${spec}.spec`))) for (const f of flags) process.env[`NEXT_PUBLIC_${f}`] ??= "on";
+
+// 외부 사이트는 그 빌드에서 보관한 공개 플래그 JSON을 전달한다 (비밀 환경 파일을 읽지 않는다).
+const buildFlags = process.env.E2E_ADMIN_BUILD_FLAGS_JSON
+  ? JSON.parse(readFileSync(process.env.E2E_ADMIN_BUILD_FLAGS_JSON, "utf8")) as { VITE_DESIGN_REVIEW?: string }
+  : { VITE_DESIGN_REVIEW: process.env.VITE_DESIGN_REVIEW ?? "off" };
+if (!["on", "off"].includes(buildFlags.VITE_DESIGN_REVIEW ?? "")) throw new Error("관리자 빌드의 VITE_DESIGN_REVIEW 값이 필요합니다.");
+process.env.E2E_ADMIN_DESIGN_REVIEW = buildFlags.VITE_DESIGN_REVIEW;
 
 const PC = { width: 1280, height: 800 };
 const MOBILE = { width: 390, height: 844 };
@@ -56,7 +64,7 @@ export default defineConfig({
       url: admin,
       timeout: 300_000,
       reuseExistingServer: !process.env.CI,
-      env: { BACKEND_URL: backend, VITE_DESIGN_REVIEW: process.env.VITE_DESIGN_REVIEW ?? "off" },
+      env: { BACKEND_URL: backend, VITE_DESIGN_REVIEW: process.env.E2E_ADMIN_DESIGN_REVIEW! },
     },
   ],
 });

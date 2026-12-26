@@ -9,11 +9,11 @@ test("일곱 화면이 실제 결과 파일로 열리고, 기준 커밋과 환�
   page.on("request", r => { if (r.url().includes("/api/admin/design-review/")) screenRequests.push(r.url()); });
   test.setTimeout(120_000);
   const on = await admin.call<{ screens: Record<string, string> }>("GET", "/api/admin/design-review/screens").catch((e: Error) => { if (e.message.includes(" 404 ") || /: 404/.test(e.message)) return null; throw e; });
-  if (process.env.VITE_DESIGN_REVIEW !== "on" || on === null || on.screens.SUMMARY === "OFF") {
+  if (process.env.E2E_ADMIN_DESIGN_REVIEW !== "on" || on === null || on.screens.SUMMARY === "OFF") {
     await page.goto("/design-review");
     await expect(page.getByRole("list", { name: "검토 요약" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "실제 DB와 지금 견주기" })).toHaveCount(0);
-    if (process.env.VITE_DESIGN_REVIEW !== "on") {
+    if (process.env.E2E_ADMIN_DESIGN_REVIEW !== "on") {
       await expect(page.getByRole("navigation", { name: "설계 검토" })).toHaveCount(0);
       expect(screenRequests).toEqual([]);
     } else await expect(page.getByRole("note").filter({ hasText: "이 서버에서는 이 화면을 켜지 않았습니다." })).toBeVisible();
