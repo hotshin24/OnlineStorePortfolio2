@@ -256,7 +256,9 @@ class AiMeeting {
         // 정한 상품의 재고는 요청이나 순위에 없는 상품이어도 다 읽는다: 도우미가 일부만 읽었으면 결론에서 그 상품이 빠진다 (12번이 찾음)
         Set<String> toCheck = new LinkedHashSet<>();
         if (focused.styleNos() != null && good.stream().anyMatch(p -> p.task().def().code().equals("OPERATIONS_ASSISTANT"))) focused.styleNos().stream().limit(MeetingFacts.PRODUCTS).forEach(toCheck::add);
-        AiAnswer.SystemCheck check = readMore(me, own, toCheck, seen, basis, skipped, good.stream().anyMatch(p -> p.task().def().code().equals("DAILY_CHECK_EXPLAINER")), end - forReport / 2, canceled);
+        // 상품을 정하지 않았고 가격도 재고도 맡기지 않은 물음(매출이 어땠는지)에는 순위의 상품마다 재고를 찾아 견주지 않는다: 묻지 않은 상품이 결론이 된다 (13번이 찾음)
+        boolean byProduct = about != null || good.stream().map(p -> p.task().def().code()).anyMatch(c -> c.equals("PRICE_REVIEW") || c.equals("OPERATIONS_ASSISTANT"));
+        AiAnswer.SystemCheck check = readMore(me, own, byProduct, toCheck, seen, basis, skipped, good.stream().anyMatch(p -> p.task().def().code().equals("DAILY_CHECK_EXPLAINER")), end - forReport / 2, canceled);
         List<String> notCompared = new ArrayList<>(MeetingConflicts.notCompared(seen));
         notCompared.addAll(skipped);
         // 할인 요청의 상품은 갈린 판단이 없어도 싣는다: 다음 회차가 그것을 이어받는다
@@ -299,7 +301,7 @@ class AiMeeting {
      * 부분들이 읽지 않은 것을 서버가 직접 읽어 견줄 줄을 채운다: 결재를 기다리는 요청마다의 상품과 할인 한도(HX-22), 요청과 순위에 나온 품번의 재고 모두(HX-17), 오늘의 검사.
      * 도우미와 같은 관문을 지나므로 묻는 관리자의 권한과 담당 창고만큼만 읽고, 읽은 것은 이 실행의 도구 호출로 남는다. 읽지 못하면 견주지 못했다고 적힌다.
      */
-    private AiAnswer.SystemCheck readMore(AiSubject.Admin me, Numbered own, Set<String> toCheck, List<MeetingConflicts.Seen> seen, List<AiAnswer.Basis> basis, List<String> skipped, boolean daily, long until, BooleanSupplier canceled) throws InterruptedException {
+    private AiAnswer.SystemCheck readMore(AiSubject.Admin me, Numbered own, boolean byProduct, Set<String> toCheck, List<MeetingConflicts.Seen> seen, List<AiAnswer.Basis> basis, List<String> skipped, boolean daily, long until, BooleanSupplier canceled) throws InterruptedException {
         for (String no : MeetingConflicts.waiting(seen).stream().limit(MOST_REQUESTS).toList()) {
             if (seen.stream().anyMatch(s -> no.equals(s.head().get("requestNo")))) continue;
             com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "price_request", Map.of("requestNo", no), until, canceled);
@@ -309,7 +311,7 @@ class AiMeeting {
         int stocks = 0;
         com.shop.ai.tool.AiToolGate.Outcome last = null;
         boolean whole = true;
-        toCheck.addAll(MeetingConflicts.toCheck(seen));
+        if (byProduct) toCheck.addAll(MeetingConflicts.toCheck(seen));
         for (String no : toCheck) {
             if (stocks == MOST_STYLES || last != null && last.denial() == com.shop.ai.tool.AiToolGate.Denial.PERMISSION) break;
             if (seen.stream().anyMatch(s -> s.tool().equals("stock_search") && s.complete() && s.rows().stream().anyMatch(r -> no.equals(r.get("styleNo"))))) continue;

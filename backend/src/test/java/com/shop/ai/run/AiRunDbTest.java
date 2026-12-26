@@ -1160,6 +1160,28 @@ class AiRunDbTest {
         assertThat(parts(root, r)).extracting(p -> ((AiReading) p.get("reading")).state()).containsExactly("COMPLETE", "COMPLETE");
     }
 
+    @Test
+    @DisplayName("회의실: 매출만 물으면 잘 팔린 상품의 재고를 찾아 견주지 않고, 기간과 순매출이 결론의 첫 줄이다. 재고까지 물으면 견준다 (13번이 찾음)")
+    void meetingAboutSales() {
+        for (boolean stock : List.of(false, true)) {
+            model.clear();
+            model.thenText(OPS, said("빈 실행")).thenText(MEETING, stock ? plan(SALES, OPS) : plan(SALES));
+            model.thenTools(SALES, new ToolCall("c1", "sales_stat", Map.of("from", "2026-11-01", "to", "2026-11-30")), new ToolCall("c2", "product_stat", Map.of("from", "2026-11-01", "to", "2026-11-30"))).thenText(SALES, said("매출 정리"));
+            if (stock) model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of())).thenText(OPS, STALLS).thenText(MEETING, order(SALES, OPS));
+            Map<String, Object> r = meetAfterBlank("key-sales-" + stock, 60);
+            Map<?, ?> m = AiRunStore.JSON.convertValue(((Map<?, ?>) r.get("answer")).get("meeting"), Map.class);
+            assertThat((List<?>) m.get("rankings")).as("순위에 상품이 있다: " + r).isNotEmpty();
+            long read = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_TOOL_CALL t JOIN SYS_AI_RUN r USING (AI_RUN_ID) WHERE r.RUN_NO=? AND t.TOOL_CD='stock_search'", Long.class, r.get("runNo"));
+            if (stock) assertThat(read).as("재고를 맡겼으면 순위의 상품과 견준다").isPositive();
+            else {
+                assertThat(read).isZero();
+                assertThat(m.get("conflicts")).isEqualTo(List.of());
+                assertThat(m.get("products")).isNull();
+                assertThat(((Map<?, ?>) ((List<?>) m.get("keyLines")).getFirst()).get("text").toString()).startsWith("11월 1일~30일 순매출은 ");
+            }
+        }
+    }
+
     private String texts(AiSubject who, Map<String, Object> run) { return String.join("|", parts(who, run).stream().map(p -> String.valueOf(p.get("text"))).toList()); }
 
     /** 회의실 정의가 등록되기 전이라 조회 결과의 children 자리를 직접 읽는다 */
