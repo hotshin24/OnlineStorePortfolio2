@@ -289,11 +289,16 @@ class VoiceShoppingDbTest {
         assertThat(added.path("skuId").asLong()).isEqualTo(sku.skuId);
         assertThat(added.path("qty").asInt()).isEqualTo(1);
         assertThat(added.path("needs")).isEmpty();
-        JsonNode more = answer(demoSay(addedRun, "하나 더", sku.styleNo));
-        assertThat(more.path("actions")).hasSize(1);
-        assertThat(more.path("actions").get(0).path("type").asString()).isEqualTo("ADD_TO_BAG");
-        assertThat(more.path("actions").get(0).path("skuId").asLong()).isEqualTo(sku.skuId);
-        assertThat(more.path("actions").get(0).path("qty").asInt()).isEqualTo(1);
+        for (String text : List.of("하나 더", "하나 더 추가해 줘")) {
+            for (String target : new String[]{sku.styleNo, null}) {
+                JsonNode more = answer(demoSay(addedRun, text, target));
+                assertThat(more.path("actions")).hasSize(1);
+                assertThat(more.path("actions").get(0).path("type").asString()).isEqualTo("ADD_TO_BAG");
+                assertThat(more.path("actions").get(0).path("skuId").asLong()).isEqualTo(sku.skuId);
+                assertThat(more.path("actions").get(0).path("qty").asInt()).isEqualTo(1);
+                assertThat(more.path("actions").get(0).path("needs")).isEmpty();
+            }
+        }
         assertThat(answer(demoSay(shown, "담지 마", sku.styleNo)).path("actions")).isEmpty();
         assertThat(business()).isEqualTo(before);
     }
