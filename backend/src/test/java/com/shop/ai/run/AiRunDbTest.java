@@ -1067,7 +1067,9 @@ class AiRunDbTest {
         assertThat(r).containsEntry("status", "SUCCEEDED").containsEntry("missingParts", List.of());
         assertThat(children()).isEqualTo("1:" + OPS + ":SUCCEEDED 2:" + SALES + ":SUCCEEDED 3:" + DAILY + ":SUCCEEDED 4:" + PRICE + ":SUCCEEDED");
         String names = String.join(", ", List.of(PRICE, DAILY, OPS, SALES).stream().map(c -> engine.definitions().get(c).name()).toList());
-        assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).as("글은 서버가 쓰고, 고른 차례가 앞이며 고르지 않은 부분도 뒤에 남는다").startsWith(names + COLLECTED).contains("교차 분석은 마치지 못했습니다").endsWith(HUMAN);
+        assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).as("글은 서버가 쓰고, 고른 차례가 앞이며 고르지 않은 부분도 뒤에 남는다").startsWith(names + COLLECTED).contains("상품끼리 견준 결과가 없습니다").endsWith(HUMAN);
+        assertThat(((Map<?, ?>) ((Map<?, ?>) r.get("answer")).get("meeting")).get("keyLines").toString()).as("상품의 결론이 없는 회의: 고른 차례대로 핵심 셋 (HX-49)")
+                .containsSubsequence("agent=" + PRICE, "agent=" + DAILY, "오늘의 검사 작업 ", "agent=" + OPS, "출고").doesNotContain("정리").doesNotContain("agent=" + SALES);
         assertThat(((List<?>) ((Map<?, ?>) r.get("answer")).get("tables")).getFirst().toString()).contains("운영 도우미: ");
         // 갈린 판단과 기준, 읽은 시각은 서버가 만든다. 견주지 못한 것이 있으면 "갈등 없음"으로 두지 않고 밝힌다 (AI-222)
         Map<?, ?> found = AiRunStore.JSON.convertValue(((Map<?, ?>) r.get("answer")).get("meeting"), Map.class);
@@ -1274,12 +1276,16 @@ class AiRunDbTest {
     @Test
     @DisplayName("관리자글-1 A 숨긴 도우미는 목록에 없고 1:1로 부를 수 없다. 회의실은 그 도우미를 그대로 부른다")
     void hiddenChats() {
+        model.thenText(OPS, said("모델이 쓴 글"));
+        String before = ran(root, OPS, "key-hidden-0", "오늘 급한 일은?").get("runNo").toString();
+        assertThat(runs.get(root, before).get("answer")).as("숨기기 전에는 열림").isNotNull();
         Object was = org.springframework.test.util.ReflectionTestUtils.getField(runs, "props");
         AiProperties p = (AiProperties) was;
         org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", new AiProperties(p.model(), p.applicationVersion(), p.environmentNm(), p.testRecordsDir(), p.spendLimitClearedAt(), p.customerOpen(), p.photoExternalEnabled(), true, List.of(OPS, SALES, DAILY, "BUSINESS_SIMULATOR", "PRODUCT_DRAFT"), null));
         try {
             assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).containsExactly(PRICE, "AD_LABEL_REVIEW", MEETING);
             assertThat(catchThrowableOfType(BusinessException.class, () -> ask(root, "key-hidden-1", "오늘 급한 일은?")).code()).isEqualTo(ErrorCode.AI_UNAVAILABLE);
+            assertThat(runs.get(root, before)).as("숨기기 전에 받은 답 (HX-45)").doesNotContainKey("answer").containsEntry("failure", Map.of("code", "CHAT_CLOSED", "message", "지금은 이 도우미의 답을 열지 않습니다."));
             model.thenText(MEETING, plan(DAILY));
             reads(DAILY, "검증 정리");
             assertThat(ran(root, MEETING, "key-hidden-2", "밤사이 검증을 정리해 주세요.")).containsEntry("status", "SUCCEEDED");

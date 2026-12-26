@@ -10,7 +10,7 @@ import { Loading } from "../ui/Loading";
 import { StatePage } from "../ui/StatePage";
 import state from "../ui/StatePage.module.css";
 import { AiPanel } from "../ai/AiPanel";
-import { AGENT, useAgents } from "../../lib/ai";
+import { AGENT, hasChat, useAgents } from "../../lib/ai";
 import { AI_MENU } from "../../lib/aiAdmin";
 import { useReviewScreens } from "../../lib/designReview";
 import { canOps } from "../../lib/opsCenter";
@@ -24,7 +24,7 @@ export function AdminShell() {
   const qc = useQueryClient();
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
-  const agents = useAgents(), helpers = agents.filter((a) => a.agentCd !== AGENT.MEETING);   // 회의실만 열려 있으면 묻는 칸의 단추를 두지 않는다: 열면 고를 도우미가 없다
+  const agents = useAgents(), helpers = hasChat(agents) ? agents.filter((a) => a.agentCd !== AGENT.MEETING) : [];   // 1:1로 물을 도우미가 없으면 단추도 두지 않는다
   const review = useReviewScreens(me);   // 켜지 않은 서버에서는 메뉴가 없다
   const [aiOpen, setAiOpen] = useState(false);
   const aiButton = useRef<HTMLButtonElement>(null);

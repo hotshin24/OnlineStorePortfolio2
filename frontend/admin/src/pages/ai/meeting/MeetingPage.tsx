@@ -52,7 +52,7 @@ function Room({ agent }: { agent: AiAgent }) {
   const waitingFor = told ? readMeeting(run!.answer)?.ask ?? null : null;
   const [choice, setChoice] = useState<{ at?: string; no: string | null; hint: string; near: string[] }>({ no: null, hint: "", near: [] }), now1 = choice.at === turn?.key ? choice : { no: null, hint: "", near: [] };
   // 회의의 번호를 아직 모르면(앞 회의를 읽지 못함) 보내지 않는다: 그대로 보내면 사람 모르게 새 회의가 된다
-  const lost = !!turn && !c.busy && c.turns.some((t) => t.runNo) && !c.turns.some((t) => t.run?.conversationNo), asks = c.turns.filter((t) => t.runNo && !isAsk(t)).length;
+  const lost = !!turn && !c.busy && c.turns.some((t) => t.runNo) && !c.turns.some((t) => t.run?.conversationNo), start = startOf(c.turns), asks = c.turns.slice(start).filter((t) => t.runNo && !isAsk(t)).length;
   const [ending, setEnding] = useState(false);
   const context = !turn ? undefined : waitingFor && now1.no ? { screenCd: "PRICE_REQUEST", targetNo: now1.no } : styleNo ? { screenCd: "STYLE_DETAIL", targetNo: styleNo } : undefined;
   const v = useMeetingVoice({ busy: c.busy, accepted: !!turn?.runNo, onSend: (t) => { const ok = !lost && !!c.ask(t, context); if (ok) setEnding(false); waiting.current = ok && spoke.current; return ok; } });
@@ -107,9 +107,10 @@ function Room({ agent }: { agent: AiAgent }) {
       {turn && (
         <ol className={stage.rounds} aria-label="회차">
           {/* 되묻기만 한 차례는 회차로 세지 않는다: 조사한 것부터 1차 */}
-          {c.turns.map((t, i) => { const before = c.turns.slice(0, i).filter((x) => !isAsk(x)), no = before.length + 1, label = isAsk(t) ? TEXT.askRound : TEXT.round(no); return (
+          {/* 이어 묻지 못해 새로 시작했으면 거기서부터 다시 1차. 앞 회의의 값을 "1차와 같음"처럼 견주지 않는다 (HX-47) */}
+          {c.turns.map((t, i) => { const old = i < start, before = c.turns.slice(old ? 0 : start, i).filter((x) => !isAsk(x)), no = before.length + 1, label = (old ? TEXT.oldMeeting : "") + (isAsk(t) ? TEXT.askRound : TEXT.round(no)); return (
             <li key={t.key} aria-label={label}>
-              {i < c.turns.length - 1 ? <Past turn={t} label={label} no={no}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now c={c} turn={t} label={label} no={no} box={now} ask={box()} list={waitingFor && <AskList ask={waitingFor} text={readAnswer(run!.answer)?.text} picked={now1.no} hint={now1.hint} near={now1.near} onPick={pick} />} before={before} voice={v.state} />}
+              {i < c.turns.length - 1 ? <Past turn={t} label={label} no={no}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now renewed={start > 0 && i === start} c={c} turn={t} label={label} no={no} box={now} ask={box()} list={waitingFor && <AskList ask={waitingFor} text={readAnswer(run!.answer)?.text} picked={now1.no} hint={now1.hint} near={now1.near} onPick={pick} />} before={before} voice={v.state} />}
             </li>
           ); })}
         </ol>
@@ -119,6 +120,12 @@ function Room({ agent }: { agent: AiAgent }) {
   );
 }
 
+/** 지금 회의가 시작한 차례. 이어 묻지 못해 새 회의로 물었으면 그 차례부터다. 새로고침 뒤에는 회의의 번호가 바뀐 자리로 안다 */
+function startOf(turns: AiTurn[]): number {
+  let at = 0, no: string | undefined;
+  turns.forEach((t, i) => { const n = t.run?.conversationNo; if (i && (t.fresh || (n && no && n !== no))) at = i; no = n ?? no; });
+  return at;
+}
 const isAsk = (t: AiTurn) => !!readMeeting(t.run?.answer)?.ask;
 
 /** 앞 회차에서 이 상품의 가격 요청을 찾은 것. 어느 요청의 어느 옵션인지만 쓰고, 재고와 요청의 상태는 비교할 때 다시 읽는다 */
@@ -149,7 +156,7 @@ function Changed({ before, turn }: { before: AiTurn[]; turn: AiTurn }) {
 }
 
 /** 지금 회차: 사람의 질문을 크게, 그 아래에 조사와 결론 */
-function Now({ c, turn, label, no, box, ask, list, before, voice }: { label: string; list: ReactNode; c: ReturnType<typeof useAiConversation>; turn: AiTurn; no: number; box: RefObject<HTMLDivElement | null>; ask: ReactNode; before: AiTurn[]; voice: VoiceState }) {
+function Now({ renewed, c, turn, label, no, box, ask, list, before, voice }: { /** 이어 물었는데 서버가 새 회의로 시작함 */ renewed: boolean; label: string; list: ReactNode; c: ReturnType<typeof useAiConversation>; turn: AiTurn; no: number; box: RefObject<HTMLDivElement | null>; ask: ReactNode; before: AiTurn[]; voice: VoiceState }) {
   const run = turn.run, done = isDone(run);
   useEffect(() => {
     if (no > 1) box.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -157,9 +164,9 @@ function Now({ c, turn, label, no, box, ask, list, before, voice }: { label: str
   return (
     <div className={`${styles.body} ${stage.now}`} ref={box}>
       {turn.error && <Asked label={label} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />}
-      {no > 1 && !turn.fresh && <Changed before={before} turn={turn} />}
-      {no > 1 && turn.fresh && <p className={form.notice} role="note">{TEXT.fresh}</p>}
-      {turn.error && <Fail text={turn.error.status === 403 || turn.error.status === 404 ? TEXT.notFound : turn.error.status === 503 ? TEXT.notAccepted : sendErrorText(turn.error)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} />}
+      {no > 1 && <Changed before={before} turn={turn} />}
+      {renewed && <p className={form.notice} role="note">{TEXT.fresh}</p>}
+      {turn.error && <Fail text={turn.error.status === 403 || turn.error.status === 404 ? TEXT.notFound : turn.error.status === 503 && !turn.runNo ? TEXT.notAccepted : sendErrorText(turn.error.status === 503 ? { ...turn.error, status: 502 } : turn.error)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} />}
       {turn.stalled && <Fail text="결과가 늦어지고 있습니다. 회의는 아직 끝나지 않았습니다. 계속 확인을 누르면 이어서 기다립니다." retry={() => c.retry(turn)} action="계속 확인" />}
       {done && run!.status === "FAILED" && <Fail text={run!.failure?.code === "SPEND_LIMIT" ? `${failureText(run!.failure)} 다시 보내도 같습니다. 담당자에게 알려 주세요.` : TEXT.stopped[run!.failure?.code ?? ""] ?? failureText(run!.failure)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} action="다시 시작" />}
       {done && run!.status === "CANCELED" && <p className={form.notice}>회의를 취소했습니다.</p>}
@@ -211,6 +218,10 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
         {ok && first ? <Insight m={first} told={found!.compareText ?? found!.conclusions.get(first.styleNo)} card={card} others={others} answer={again && done && over.every(good)} fake={readAnswer(run!.answer)?.fake === true} />
           : ok && found && found.conclusions.size > 0 ? (   /* 상품이 여럿이고 갈린 판단이 없음: 서버가 상품마다 쓴 결론 (HX-43) */
             <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="many-h"><h2 id="many-h">{TEXT.many(found.conclusions.size)}</h2><ul>{[...found.conclusions].map(([no, x]) => <li key={no}><b>{no}</b><span data-say>{x}</span></li>)}</ul>{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
+          : ok && found && found.keyLines.length > 0 ? (   /* 견줄 상품이 없는 질문: 서버가 조회한 값으로 쓴 핵심 줄 (HX-49) */
+            <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="keys-h"><h2 id="keys-h">{TEXT.keyLines}</h2>{readAnswer(run!.answer)?.fake === true && <p><span className={table.badge}>가짜 모델 답 · 시험용</span></p>}
+              <ul>{found.keyLines.map((x) => <li key={x.agentCd + x.text}><b>{faceOf(x.agentCd, x.agentCd).name}</b><span data-say>{x.text}</span></li>)}</ul>
+              {over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
           : ok && l.length > 0 ? <section className={stage.incomplete}>{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
             : <div className={stage.pending} data-merging={merging || undefined}><h2>종합 결과</h2>{ok && !l.length && readAnswer(run!.answer)?.text && <p data-say>{readAnswer(run!.answer)!.text}</p>}{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{ok && !l.length ? "이번에는 에이전트를 부르지 않았습니다." : done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}
       </Board>

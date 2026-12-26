@@ -72,7 +72,7 @@ export const TEXT = {
   ops: "AI 관제에서 실행 내역 보기", opsClose: "실행 내역 접기", opsTitle: "AI 관제 · 이 실행의 내역", fakeOps: "가짜 모델 · 토큰과 비용은 시험용 값", opsOpen: "관제센터에서 열기",
   call: { model: (turn: number) => `AI 모델 ${turn}번째 호출`, tool: (cd: string) => `조회: ${TOOL_NAME[cd] ?? cd}` },
   /** 회차 (HACDS). 에이전트는 서로의 답을 보지 않으므로 토론이나 반론이라고 하지 않는다 */
-  round: (n: number) => `${n}차`, human: "회의 진행자의 질문", earlier: "이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.", readAt: (t: string) => `${t}에 조회`,
+  keyLines: "조회한 결과", round: (n: number) => `${n}차`, oldMeeting: "앞 회의 ", human: "회의 진행자의 질문", earlier: "이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.", readAt: (t: string) => `${t}에 조회`,
   phase: (again: boolean, n: number, merging: boolean) => (merging ? "총괄 에이전트가 결과를 모으고 있습니다" : n ? `AI 에이전트 ${n}개가 ${again ? "다시 " : ""}조사하고 있습니다` : "총괄 에이전트가 맡길 업무를 정하고 있습니다"),
   phaseDone: (again: boolean, n: number, sent: number) => (n === 0 ? "조사를 마친 AI 에이전트가 없습니다" : `AI 에이전트 ${n < sent ? `${sent}개 중 ` : ""}${n}개가 ${again ? "다시 " : ""}조사했습니다`),
   /** 총괄의 끝난 상태. 근거를 확보한 에이전트의 수에서만 나온다 */

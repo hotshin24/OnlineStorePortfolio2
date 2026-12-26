@@ -601,12 +601,20 @@ class AiMeeting {
     private static AiAnswer text(String t, List<String> missing) { return new AiAnswer(t, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.copyOf(missing)); }
 
     /** 모두 서버가 쓴다. 부분마다의 글은 자식 행의 것을 화면이 meeting.order의 차례로 그대로 보인다 */
+    /** 상품의 결론이 없는 회의에서만: 도우미마다의 핵심 한 줄, 고른 차례대로 셋까지 (HX-49) */
+    private static List<AiAnswer.KeyLine> keyLines(List<Part> parts, AiAnswer.Meeting found) {
+        if (!found.conflicts().isEmpty() || !found.products().isEmpty()) return List.of();
+        return parts.stream().flatMap(p -> p.task().def().code().equals("DAILY_CHECK_EXPLAINER") && found.systemCheck() != null
+                ? java.util.stream.Stream.of(new AiAnswer.KeyLine(p.task().def().code(), com.shop.ai.answer.MeetingWords.key(found.systemCheck())))
+                : p.answer().meeting() == null ? java.util.stream.Stream.empty() : p.answer().meeting().keyLines().stream()).limit(3).toList();
+    }
+
     private static AiAnswer report(List<Part> good, Order order, List<String> missing, AiAnswer.Meeting found, List<String> notices) {
         List<Part> parts = arrange(good.stream().map(p -> p.task().def().code()).toList(), order.agents).stream().map(c -> good.stream().filter(p -> p.task().def().code().equals(c)).findFirst().orElseThrow()).toList();
         List<Integer> nos = java.util.stream.IntStream.range(0, found.conflicts().size()).boxed().toList();
-        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products(), found.compareText());
+        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck(), found.compared(), found.rankings(), found.subject(), null, found.products(), found.compareText()).withKeyLines(keyLines(parts, found));
         String text = (notices.isEmpty() ? "" : String.join(" ", notices) + "\n") + String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다. "
-                + (!Boolean.TRUE.equals(meeting.compared()) ? "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다." : meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다." : "판단이 갈린 상품이 " + meeting.conflicts().stream().map(AiAnswer.Conflict::styleNo).distinct().count() + "개 있습니다.")
+                + (!Boolean.TRUE.equals(meeting.compared()) ? missing.isEmpty() ? "이번 답에는 상품끼리 견준 결과가 없습니다." : "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다." : meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다." : "판단이 갈린 상품이 " + meeting.conflicts().stream().map(AiAnswer.Conflict::styleNo).distinct().count() + "개 있습니다.")
                 + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.") + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
         List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows(), t.rowPaths(), t.note()))).toList();
         return new AiAnswer(text, tables, parts.stream().flatMap(p -> p.answer().links().stream()).distinct().toList(), parts.stream().flatMap(p -> p.answer().checkPoints().stream().map(c -> p.task().def().name() + ": " + c)).toList(), List.of(), List.of(),
