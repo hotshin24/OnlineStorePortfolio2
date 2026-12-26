@@ -5,10 +5,14 @@ import { MD_STATE } from "../../lib/env";
 const shot = (n: string) => ({ path: `test-results/review-${n}.png`, fullPage: true });
 
 test("일곱 화면이 실제 결과 파일로 열리고, 기준 커밋과 환경과 범위를 보인다", async ({ page, admin }) => {
+  // 근거 없음: 일곱 화면 정책 번호는 1번·31번 확인 필요. 비활성 분기는 일곱 화면 검증이 아니다.
+  expect(process.env.E2E_ADMIN_DESIGN_REVIEW, "환경: 본문 실행에는 E2E_ADMIN_DESIGN_REVIEW=on 필요").toBe("on");
   const screenRequests: string[] = [];
   page.on("request", r => { if (r.url().includes("/api/admin/design-review/")) screenRequests.push(r.url()); });
   test.setTimeout(120_000);
+  // 시험 자체의 사전 조회는 화면이 보낸 요청 수에 포함하지 않는다.
   const on = await admin.call<{ screens: Record<string, string> }>("GET", "/api/admin/design-review/screens").catch((e: Error) => { if (e.message.includes(" 404 ") || /: 404/.test(e.message)) return null; throw e; });
+  screenRequests.length = 0;
   if (process.env.E2E_ADMIN_DESIGN_REVIEW !== "on" || on === null || on.screens.SUMMARY === "OFF") {
     await page.goto("/design-review");
     await expect(page.getByRole("list", { name: "검토 요약" })).toHaveCount(0);
@@ -17,7 +21,7 @@ test("일곱 화면이 실제 결과 파일로 열리고, 기준 커밋과 환�
       await expect(page.getByRole("navigation", { name: "설계 검토" })).toHaveCount(0);
       expect(screenRequests).toEqual([]);
     } else await expect(page.getByRole("note").filter({ hasText: "이 서버에서는 이 화면을 켜지 않았습니다." })).toBeVisible();
-    return;
+    throw new Error("환경: 설계 검토 비활성 — 일곱 화면 본문 미실행");
   }
   type S = { run: { commit: string; environment: string }; counts: Record<string, number>; domains: { domain: string; counts: Record<string, number | null> }[] };
   const sum = await admin.call<S>("GET", "/api/admin/design-review/summary");

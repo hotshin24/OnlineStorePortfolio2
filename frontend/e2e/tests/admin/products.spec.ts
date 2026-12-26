@@ -183,21 +183,24 @@ test("사진 올리기 → 검수 대기 → 삭제", async ({ page, admin, brow
 });
 
 // 심사 결정은 데모 사례를 브라우저마다 하나씩 (요청은 김하늘이 해 둔 것): chromium 심사 승인, firefox 다시 요청 → 반려, webkit 수정안 승인.
-// 앞선 실행이 이미 처리했으면 건너뜀.
+// 소비된 자료는 자료 실패로 드러내며 심사 실행으로 집계하지 않는다.
+// 근거: prd_content.py 최초 판매 등록 검수·수정 검수 — 요청자와 다른 검수자가 심사한다.
 test("심사 결정: 승인·반려·수정안 승인 (요청자 ≠ 승인자)", async ({ page, admin, browserName }) => {
   const find = async (no: string) => (await admin.call<{ items: { STYLE_ID: number; ROW_VER: number; REGISTRATION_STATUS_CD: string }[] }>(
     "GET", `/api/admin/styles?keyword=${no}`)).items[0];
   const flow = page.getByRole("region", { name: "심사" });
   if (browserName === "chromium") {
     const s = await find("MW27SSKN002");
-    test.skip(s?.REGISTRATION_STATUS_CD !== "REVIEW_REQUESTED", "이미 처리됨");
+    expect(s?.REGISTRATION_STATUS_CD, "자료의 잘못: MW27SSKN002에 REVIEW_REQUESTED 전용 자료 필요").toBe("REVIEW_REQUESTED");
     await page.goto(`/products/styles/${s.STYLE_ID}`);
     await flow.getByRole("button", { name: "승인", exact: true }).click();
     await ok(page, /승인$/, "승인");
+    expect((await find("MW27SSKN002"))?.REGISTRATION_STATUS_CD).toBe("APPROVED");
+    await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("승인");
   } else if (browserName === "firefox") {
     const s = await find("MW27SSKN003");
-    test.skip(s?.REGISTRATION_STATUS_CD !== "REJECTED", "이미 처리됨");
+    expect(s?.REGISTRATION_STATUS_CD, "자료의 잘못: MW27SSKN003에 REJECTED 전용 자료 필요").toBe("REJECTED");
     const md = await mdAdmin();
     await md.call("POST", `/api/admin/styles/${s.STYLE_ID}/inspection-request`, { rowVer: s.ROW_VER });
     await md.close();
@@ -206,13 +209,16 @@ test("심사 결정: 승인·반려·수정안 승인 (요청자 ≠ 승인자)"
     const d = dialog(page, /반려$/);
     await d.getByRole("textbox", { name: "반려 사유 (필수)" }).fill("소재 혼용률 표기를 다시 확인해 주세요 (화면 테스트)");
     await ok(page, /반려$/, "반려");
+    expect((await find("MW27SSKN003"))?.REGISTRATION_STATUS_CD).toBe("REJECTED");
+    await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("반려");
   } else {
     const s = await find("MW26FWJK104");
-    test.skip(s?.REGISTRATION_STATUS_CD !== "MODIFICATION_REQUESTED", "이미 처리됨");
+    expect(s?.REGISTRATION_STATUS_CD, "자료의 잘못: MW26FWJK104에 MODIFICATION_REQUESTED 전용 자료 필요").toBe("MODIFICATION_REQUESTED");
     await page.goto(`/products/styles/${s.STYLE_ID}`);
     await flow.getByRole("button", { name: "수정안 승인" }).click();
     await ok(page, /수정안 승인/, "승인");
+    await page.reload();
     await expect(flow.getByText("수정 심사 진행 중")).toBeHidden();
   }
 });
