@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.freebie.FreebieReturnMapper">
+    <select id="receivingStock" resultType="long">
+        SELECT FREEBIE_STOCK_ID FROM INV_FREEBIE_STOCK WHERE FREEBIE_ITEM_ID = #{itemId} AND WAREHOUSE_ID = #{warehouseId}
+    </select>
+    <select id="returnedQty" resultType="int">
+        SELECT COALESCE(SUM(APPROVED_QTY), 0) FROM CLM_CLAIM_ITEM WHERE FREEBIE_ORDER_ID = #{orderId} AND CLAIM_ITEM_KIND_CD = 'FREEBIE_RETURN'
+    </select>
+    <insert id="insertReturn" useGeneratedKeys="true" keyProperty="claimItemId">
+        INSERT INTO CLM_CLAIM_ITEM (CLAIM_ID, CLAIM_ITEM_KIND_CD, FREEBIE_ORDER_ID, REQUESTED_QTY, APPROVED_QTY, REJECTED_QTY,
+            ITEM_RESULT_CD, CUSTOMER_REASON_CD, CONFIRMED_REASON_CD, INSPECTED_NORMAL_QTY, INSPECTED_SELLER_DEFECT_QTY,
+            INSPECTED_NOT_ARRIVED_QTY, INSPECTED_AT, INSPECTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{claimId}, 'FREEBIE_RETURN', #{orderId}, #{qty}, #{normal} + #{defective}, #{qty} - #{normal} - #{defective},
+            CASE WHEN #{normal} + #{defective} = #{qty} THEN 'APPROVED' WHEN #{normal} + #{defective} = 0 THEN 'REJECTED' ELSE 'PARTIALLY_APPROVED' END,
+            'OTHER', 'OTHER', #{normal}, #{defective}, CASE WHEN #{normal} + #{defective} > 0 THEN #{qty} - #{normal} - #{defective} ELSE 0 END,
+            CASE WHEN #{normal} + #{defective} > 0 THEN #{now} ELSE NULL END,
+            CASE WHEN #{normal} + #{defective} > 0 THEN CAST(#{createdBy} AS UNSIGNED) ELSE NULL END,
+            #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <!-- 기존 반품 배송비·적립 부족분과 같은 환불 사건 이력에 별도 사유로 남긴다. 과세 금액에는 합치지 않는다. -->
+    <insert id="recordDeduction">
+        INSERT INTO CLM_CLAIM_STATUS_HIST (CLAIM_ID, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD,
+            STATUS_CHANGE_DETAIL_DESC, OCCURRED_AT, CLAIM_ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT c.CLAIM_ID, c.CLAIM_STATUS_CD, c.CLAIM_STATUS_CD, 'REFUND_REQUESTED',
+            JSON_OBJECT('refund', #{refundKey}, 'freebieUnreturned', #{row.deduction}), #{row.now}, c.ROW_VER,
+            #{row.createdByTypeCd}, #{row.createdBy}, #{row.createdAt}
+        FROM CLM_CLAIM c WHERE c.CLAIM_ID = #{row.claimId}
+    </insert>
+</mapper>

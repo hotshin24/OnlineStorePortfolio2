@@ -145,7 +145,7 @@ public class LegalRequestService implements NotificationBusinessApplier {
         r.inquiryKindCd = d.kind;
         r.privacyRequestTypeCd = d.request;
         r.requestScopeCn = d.scope;
-        r.legalDueAt = d.request == null ? now.plusDays(1) : now.plusDays(policy.privacyLegalDays());   // 권리침해는 "지체 없이": 하루 [제안]
+        r.legalDueAt = d.request == null ? now.plusDays(1) : q.dueAt;   // 개인정보는 관리자 목표와 같은 접수 기한. 권리침해는 "지체 없이": 하루 [제안]
         if (loggedInSelf) {
             r.identityVerificationMethodCd = "MEMBER_LOGIN";
             r.identityVerifiedAt = now;
@@ -263,7 +263,10 @@ public class LegalRequestService implements NotificationBusinessApplier {
             q.answeredAt = now;
             inquiries.change(q, "ANSWERED", null, now);
             inquiries.systemMessage(id, "STATUS_CHANGED", Map.of("status", "ANSWERED"), now);
-        } else mapper.bumpVersion(id);   // 열어 둔 화면이 바뀐 것을 안다
+        } else {
+            q.dueAt = deferredUntil.atStartOfDay();
+            inquiries.save(q);
+        }
         notify(q, r);
     }
 

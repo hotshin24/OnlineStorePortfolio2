@@ -20,7 +20,7 @@ import ai from "./Ai.module.css";
 import styles from "./Stylist.module.css";
 
 const STATE: Record<BagResult["state"], string> = {
-  added: "Added", ready: "Available, not added", soldOut: "Sold out, not added", limit: "You already have the most we sell per order, not added", full: "Your bag is full, not added",
+  failed: "Could not add", added: "Added", ready: "Available, not added", soldOut: "Sold out, not added", limit: "You already have the most we sell per order, not added", full: "Your bag is full, not added",
 };
 const toPick = (p: Piece): Pick => ({ part: p.part, styleNo: p.styleNo, colorCd: p.colorCd, skuId: p.skuId, include: p.included });
 const chip = (p: ProductCardData | null, colorCd: string | null) => p?.colors?.find((c) => c.colorCd === colorCd) ?? p?.colors?.[0];
@@ -61,7 +61,7 @@ function OutfitBox({ view: v, start }: { view: AnswerView; start: Outfit }) {
   const [note, setNote] = useState("");
   const no = useRef(0);
   const sizeRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const off = !v.active || ended;
+  const off = !v.active || ended || adding;
 
   /** 바꾼 것을 서버에 보내고 돌려받은 값만 보인다. 실패하면 바꾸기 전으로 돌린다 */
   async function send(next: Pick[], look?: { part: string; skip: string[] }) {
@@ -105,15 +105,31 @@ function OutfitBox({ view: v, start }: { view: AnswerView; start: Outfit }) {
       sizeRefs.current[empty.part]?.focus();
       return;
     }
+    if (adding) return;
     const shown = outfit;
     setAdding(true);
-    const now = await send(picks);   // 담기 직전에 가격과 재고를 다시 확인한다
-    setAdding(false);
-    if (!now) return;
-    if (now.totalAmt !== null && now.totalAmt !== shown.totalAmt) return setProblem(`Prices just changed, so nothing was added. The new total is ${formatPrice(now.totalAmt)}. Please check and add again.`);
-    const r = addOutfit(now);
-    setResults(r);
-    if (r.every((x) => x.state === "added")) setUndo(now.pieces.filter((p) => p.included).map((p) => p.skuId!));
+    try {
+      const now = await send(picks);
+      if (!now) return;
+      if (now.totalAmt !== null && now.totalAmt !== shown.totalAmt) return setProblem(`Prices just changed, so nothing was added. The new total is ${formatPrice(now.totalAmt)}. Please check and add again.`);
+      const r = await addOutfit(now);
+      setResults(r);
+      const added = now.pieces.filter((p) => p.included).filter((_, i) => r[i]?.state === "added").map((p) => p.skuId!);
+      setUndo(added.length ? added : null);
+    } catch {
+      setProblem("We couldn't update your bag. Please check your bag before trying again.");
+    } finally { setAdding(false); }
+  }
+
+  async function undoAdded() {
+    if (!undo || adding) return;
+    setAdding(true);
+    try {
+      const remaining = await undoOutfit(undo);
+      setUndo(remaining.length ? remaining : null);
+      setResults(null);
+      setNote(remaining.length ? "Some items couldn't be removed. Please check your bag before trying again." : "Removed from your bag.");
+    } finally { setAdding(false); }
   }
 
   const missing = outfit.pieces.find((p) => p.included && !p.inStock);
@@ -230,22 +246,22 @@ function OutfitBox({ view: v, start }: { view: AnswerView; start: Outfit }) {
       </button>
       {results && (
         <div role="status" className={styles.results}>
-          <p>{allAdded ? `Added ${items(results.length)} to your bag.` : "Nothing was added, because one of the items can't be bought now."}</p>
+          <p>{allAdded ? `Added ${items(results.length)} to your bag.` : results.some((r) => r.state === "added") ? "Some items were added. Please check the results below before adding again." : "Nothing was added. Please check the results below."}</p>
           <ul>
             {results.map((r) => (
               <li key={r.styleNo}>
-                {r.name}: {STATE[r.state]}
+                {r.name}: {r.error || STATE[r.state]}
               </li>
             ))}
           </ul>
         </div>
       )}
-      {allAdded && undo && (
+      {undo && (
         <p className={styles.links}>
           <button type="button" className={ai.link} onClick={() => setBagOpen(true)}>
             View bag
           </button>
-          <button type="button" className={ai.link} onClick={() => (undoOutfit(undo), setUndo(null), setResults(null), setNote("Removed from your bag."))}>
+          <button type="button" className={ai.link} disabled={adding} onClick={() => void undoAdded()}>
             Undo
           </button>
         </p>

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { execFileSync } from "node:child_process";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { PRIVATE_PATHS } from "./src/config/crawl";
 import { resolveSiteUrl } from "./src/config/siteUrl";
@@ -11,6 +12,7 @@ const nextConfig = (phase: string): NextConfig => ({
   // 빌드할 때 코드에 박아 넣는다. 운영 빌드에 SITE_URL이 없거나 localhost면 여기서 멈춘다 (이 빌드 결과를 띄울 때는 다시 묻지 않는다)
   ...(phase === "phase-production-server" ? {} : {
     env: {
+      NEXT_PUBLIC_BUILD_COMMIT: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
       CHECKED_SITE_URL: resolveSiteUrl(process.env, phase === PHASE_PRODUCTION_BUILD),
       // 값이 없을 때도 "off"를 박아 넣는다. 비워 두면 서버는 띄울 때의 값, 브라우저는 빌드할 때의 값으로 그려 화면이 어긋난다 (React 오류 418)
       NEXT_PUBLIC_PREVIEW_NOTE: process.env.NEXT_PUBLIC_PREVIEW_NOTE || "",

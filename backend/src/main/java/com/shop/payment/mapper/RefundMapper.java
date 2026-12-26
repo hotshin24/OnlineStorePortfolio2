@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 환불 요청 → 결제 취소 (1-3 A, 5-1 B, 5-9 A, IM-81 A). 잠그는 순서는 결제 행 → 환불 요청 → 취소 행이다
+ * 환불 요청 → 결제 취소 (1-3 A, 5-1 B, 5-9 A, IM-81 A). 잠그는 순서는 회원 행 → 결제 행 → 환불 요청 → 취소 행이다
  * (예외 완료 트랜잭션의 취소 행 → 환불 요청 순서(PYC-170 A)는 운영자 재전송과 함께 뒤 범위).
  */
 @Mapper
@@ -59,6 +59,9 @@ public interface RefundMapper {
     List<RefundView> findOrderRefunds(@Param("orderId") long orderId, @Param("today") java.time.LocalDate today);
 
     // ---- 결제 행 금액
+
+    /** 완료 알림의 회원 FK 잠금보다 먼저, 결제 잠금 전에 같은 회원을 공유 잠금한다. 비회원은 없음 */
+    Long lockMemberBeforePayment(@Param("paymentId") long paymentId);
 
     CancelBalance lockBalance(@Param("paymentId") long paymentId);
 

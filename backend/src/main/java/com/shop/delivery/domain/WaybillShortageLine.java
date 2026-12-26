@@ -28,6 +28,7 @@ public class WaybillShortageLine extends Audited {
     public long rowVer;
     /** 요청 상품·요청에서 함께 읽는 값 */
     public Long orderItemId;
+    public Long freebieOrderId;
     public Long orderId;
     public Long skuId;
     public String bundleDeliveryYn;

@@ -41,7 +41,11 @@ class InquiryPdfTest {
     @BeforeAll
     static void start() {
         net = Network.builder().createNetworkCmdModifier(c -> c.withInternal(true)).build();
-        box = new GenericContainer<>(new ImageFromDockerfile("shop-pdf-render-test", false).withFileFromPath(".", Path.of("../infra/pdf-render"))).withNetwork(net)
+        // 저장소 루트와 backend 어느 자리에서 실행해도 같은 이미지 자료를 쓴다.
+        Path context = Path.of("infra/pdf-render");
+        if (!java.nio.file.Files.isRegularFile(context.resolve("Dockerfile"))) context = Path.of("../infra/pdf-render");
+        assertThat(context.resolve("Dockerfile")).isRegularFile();
+        box = new GenericContainer<>(new ImageFromDockerfile("shop-pdf-render-test", false).withFileFromPath(".", context)).withNetwork(net)
                 .withCreateContainerCmdModifier(c -> c.getHostConfig().withReadonlyRootfs(true).withCapDrop(com.github.dockerjava.api.model.Capability.ALL)
                         .withSecurityOpts(List.of("no-new-privileges:true")).withMemory(900L << 20).withMemorySwap(900L << 20).withPidsLimit(40L))
                 .waitingFor(Wait.forLogMessage("ready\\n", 1));

@@ -11,11 +11,11 @@ import { mediaSrc } from "@/config/site";
 import type { ApiError } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { paying, payingPayment, setPaying } from "@/lib/paying";
-import { cancelOrder, confirmPurchase, getOrder, getPayment, saleOnly, type OrderView } from "@/lib/order";
+import { cancelOrder, confirmPurchase, getOrder, getPayment, type OrderView } from "@/lib/order";
 import { POINTS } from "@/config/points";
 import { TRACKING_ENABLED } from "@/config/tracking";
 import { ParcelCard } from "@/components/delivery/ParcelCard";
-import { MinusRow } from "@/components/checkout/MinusRow";
+import { OrderDiscountRows } from "@/components/checkout/OrderDiscountRows";
 import { DELIVERY_PLACES, ITEM_STATUS, ORDER_STATUS, REFUND_STATUS, ymd, ymdHm } from "@/lib/orderStatus";
 import { PayNowDialog, type PayTarget } from "@/components/payment/PayNowDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -44,7 +44,8 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
   const onReturns = useCallback((v: ReturnsView) => setReturns(v), []);
 
   const reviews = useOrderReviews(orderNo);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
+  useEffect(() => { setNow(Date.now()); }, []);
 
   const load = useCallback(
     () =>
@@ -68,7 +69,8 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
 
   // 결제를 보내는 사이 로그인이 바뀌었다 돌아옴 (STB-118): 결과가 정해질 때까지 묻고, 그 전에는 다시 결제하는 단추를 두지 않는다
   const asked = useSearchParams().get("payment");
-  const [own] = useState(() => (paying() === orderNo ? payingPayment() : null));
+  const [own, setOwn] = useState<string | null>(null);
+  useEffect(() => { setOwn(paying() === orderNo ? payingPayment() : null); }, [orderNo]);
   const [settled, setSettled] = useState<string | null>(null);
   // 같은 쪽에 있던 채 로그인하면 결제번호가 주소에 나중에 붙으므로 그릴 때마다 본다
   const waiting = asked ?? own;
@@ -131,7 +133,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
 
   const items = order.items ?? [];
   const waybills = order.waybills ?? [];
-  const shipping = (order.baseDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);
+  const shipping = (order.baseDeliveryFeeAmt ?? 0) + (order.remoteAreaDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);
   const itemName = new Map(items.map((i) => [i.orderItemNo!, i.styleNm ?? ""]));
   // 결과 불명 결제가 있으면 새 결제가 막히므로 결제 기한 안내와 결제 단추를 함께 숨긴다 (PYC-243)
   const payable = !confirming && order.orderStatusCd === "PAYMENT_PENDING" && !order.paymentRetryBlocked && order.paymentDueAt && Date.parse(order.paymentDueAt) > now;
@@ -280,10 +282,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
           <dl className={styles.totals}>
             <dt>Subtotal</dt>
             <dd>{formatPrice(order.productTotalAmt)}</dd>
-            <MinusRow label="Sale discount" amt={saleOnly(order.promotionDiscountAmt, order.paymentCondition?.discountAmt)} />
-            <MinusRow label="Payment discount" amt={order.paymentCondition?.discountAmt} />
-            <MinusRow label="Member discount" amt={order.gradeDiscountAmt} />
-            <MinusRow label="Coupons" amt={order.couponDiscountAmt} />
+            <OrderDiscountRows amounts={order} paymentDiscount={order.paymentCondition?.discountAmt} />
             <dt>Shipping</dt>
             <dd>{shipping === 0 ? (order.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(shipping)}</dd>
             <dt className={styles.total}>Total</dt>

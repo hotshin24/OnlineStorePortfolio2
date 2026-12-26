@@ -51,6 +51,7 @@ jobs:
       NEXT_PUBLIC_WISHLIST: 'on'
       NEXT_PUBLIC_PREVIEW_NOTE: '1'
       VITE_PREVIEW_NOTE: '1'
+      VITE_DESIGN_REVIEW: 'on'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

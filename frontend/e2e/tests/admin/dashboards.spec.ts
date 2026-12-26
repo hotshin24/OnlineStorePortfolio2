@@ -16,11 +16,40 @@ const DASHBOARDS: [string, string, RegExp][] = [
 test("왼쪽 메뉴 그룹 맨 위 대시보드 8개가 열리고 첫 구역이 보인다", async ({ page }) => {
   for (const [label, name, first] of DASHBOARDS) {
     await page.goto("/");
+    const response = page.waitForResponse(r => new URL(r.url()).pathname === `/api/admin/dashboards/${name}` && r.request().method() === "GET");
     await page.getByRole("navigation", { name: "관리자 메뉴" }).getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/dashboards/${name}$`));
     await expect(page.getByRole("heading", { level: 1 })).toContainText(label.replace(" 대시보드", ""));
     await expect(page.getByRole("region", { name: first }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/^기준 \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toBeVisible();
+    const api = await response;
+    expect(api.ok()).toBe(true);
+    const data = await api.json() as { sections: Record<string, unknown> };
+    // 근거: 관리자 대시보드 IM-951~IM-953, C34-003 4항 — 각 화면의 대표 숫자를 실제 조회 응답과 대조한다.
+    const fields: Record<string, [string, string, string, string, string]> = {
+      products: ["상품 현황", "전체 등록", "status", "ALL", "개"],
+      members: ["회원 현황", "전체 회원", "status", "total", "명"],
+      notifications: ["오늘 채널별 발송", "대체 발송", "today", "fallback", "건"],
+      analytics: ["매출 요약", "총 매출 (순매출)", "sales", "totalAmt", "원"],
+      security: ["관리자 계정", "사용 중", "accounts", "activeCnt", "명"],
+    };
+    if (name in fields) {
+      const [group, field, section, key, unit] = fields[name];
+      const value = (data.sections[section] as Record<string, number>)[key];
+      expect(Number.isFinite(value), `${name}.${section}.${key}`).toBe(true);
+      await expect(page.getByRole("list", { name: group, exact: true }).getByRole("listitem").filter({ hasText: field }).locator("b").first()).toHaveText(`${value.toLocaleString("ko-KR")}${unit}`);
+    } else if (name === "orders") {
+      const sales = data.sections.sales as { today: { orderAmt: number } };
+      await expect(page.getByRole("list", { name: "오늘 주문 요약" }).getByRole("listitem").filter({ hasText: "오늘 주문 금액" }).locator("b").first()).toHaveText(`${sales.today.orderAmt.toLocaleString("ko-KR")}원`);
+    } else if (name === "inventory") {
+      const stocks = data.sections.stocks as { available: number }[];
+      expect(stocks.length).toBeGreaterThan(0);
+      const total = stocks.reduce((n, row) => n + row.available, 0);
+      await expect(page.getByRole("list", { name: "재고와 출고의 지금" }).getByRole("listitem").filter({ hasText: "판매 가능 합계" }).locator("b")).toHaveText(`${total.toLocaleString("ko-KR")}개`);
+    } else if (name === "stats") {
+      const today = data.sections.today as { paidAmt: number };
+      await expect(page.getByRole("region", { name: /오늘의 순매출 현황/ }).locator("dl div").filter({ has: page.getByText("결제 금액", { exact: true }) }).locator("dd")).toHaveText(`${today.paidAmt.toLocaleString("ko-KR")}원`);
+    }
   }
 });
 

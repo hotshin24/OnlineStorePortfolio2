@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errors";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -98,6 +99,7 @@ export function ColorPage() {
         notice={notice}
         list={
           <>
+            {list.error && <p className={form.alert} role="alert">{errorText(list.error)} <button type="button" disabled={list.isFetching} onClick={() => void list.refetch()}>다시 불러오기</button></p>}
             <form className={styles.filters} onSubmit={(e) => { e.preventDefault(); set("q", word.trim()); }}>
               <div className={styles.filterRow}>
                 <SelectField label="사용" value={useYn} onChange={(v) => set("useYn", v)} list={USE} empty="전체" />
@@ -125,7 +127,7 @@ export function ColorPage() {
                 <thead><tr><th>코드</th><th>이름</th><th>계열</th><th>상태</th><th>첫 사용</th></tr></thead>
                 <tbody>
                   {list.isPending && <LoadingRow cols={5} />}
-                  {!list.isPending && rows.length === 0 && <tr><td colSpan={5} className={table.empty}>맞는 컬러가 없습니다.</td></tr>}
+                  {!list.isPending && !list.error && rows.length === 0 && <tr><td colSpan={5} className={table.empty}>맞는 컬러가 없습니다.</td></tr>}
                   {rows.map((r) => (
                     <tr key={String(r.colorId)} className={`${table.clickable} ${Number(r.colorId) === id ? m.selected : ""}`} onClick={() => pick(Number(r.colorId))}
                       aria-selected={Number(r.colorId) === id}>
@@ -142,7 +144,7 @@ export function ColorPage() {
           </>
         }
         detail={
-          !id ? <EmptyDetail text="목록에서 컬러를 고르세요." /> : !c ? (one.isError ? <EmptyDetail text="불러오지 못했습니다." /> : <Loading />) : (
+          !id ? <EmptyDetail text="목록에서 컬러를 고르세요." /> : !c ? (one.isError ? <p className={form.alert} role="alert">{errorText(one.error)} <button type="button" disabled={one.isFetching} onClick={() => void one.refetch()}>다시 불러오기</button></p> : <Loading />) : (
             <>
               <div className={styles.head}>
                 <h2 className={styles.title}>

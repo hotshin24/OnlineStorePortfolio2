@@ -42,11 +42,12 @@ import static org.mockito.Mockito.when;
 /** 매일 검증 해설의 batch_run: 결과를 빠뜨리거나 돌지 않은 것을 통과로 보이지 않는다 (STB-58, IM-1091). DB 없음 */
 class BatchToolsTest {
 
-    /** 2026-12-24 01:00 데모 DB의 재고 대사 결과와 같은 모양 */
+    /** 사은품 대사까지 포함한 현재 재고 대사 결과의 모양 */
     private static final String RECONS = """
             "recons": [{"new": 1, "type": "INTERNAL_RECONCILIATION_COMMITMENT", "runId": 10, "compared": 4964, "differences": 1},
                        {"new": 0, "type": "INTERNAL_RECONCILIATION_INBOUND_PLAN", "runId": 11, "compared": 2, "differences": 0},
-                       {"new": 0, "type": "INTERNAL_RECONCILIATION_TRANSFER", "runId": 12, "compared": 2, "differences": 0}]""";
+                       {"new": 0, "type": "INTERNAL_RECONCILIATION_TRANSFER", "runId": 12, "compared": 2, "differences": 0},
+                       {"new": 0, "type": "INTERNAL_RECONCILIATION_FREEBIE", "runId": 13, "compared": 1, "differences": 0}]""";
 
     /** 합계 규칙(STB-52)까지 든 재고 대사의 규칙 */
     private static final List<String> INVENTORY = all(InventoryReconService.RULES, SumChecks.INVENTORY);
@@ -110,7 +111,7 @@ class BatchToolsTest {
         Rows r = run("INV_RECON", "SUCCEEDED", "{" + checks(INVENTORY) + ", " + RECONS + ", \"signals\": [{\"new\": 2, \"type\": \"OVERDUE_INBOUND_PLAN\"}]}");
         assertThat(r.rows()).extracting(x -> x.get("ruleCd") + "=" + x.get("count")).containsExactly("INTERNAL_RECONCILIATION_COMMITMENT=1", "OVERDUE_INBOUND_PLAN=2");
         assertThat(r.rows()).allSatisfy(x -> assertThat(x).containsEntry("screen", "STOCK_EXCEPTIONS").doesNotContainEntry("meaning", BatchTools.NO_MEANING));
-        assertThat(note(r)).contains("재고 대사 3종을 비교해 차이 1건, 그 가운데 새로 찾은 것 1건").doesNotContain("돌지 않았다");
+        assertThat(note(r)).contains("재고 대사 4종을 비교해 차이 1건, 그 가운데 새로 찾은 것 1건").doesNotContain("돌지 않았다");
         assertThat(r.summary()).containsEntry("checkedRuleCnt", INVENTORY.size());
     }
 
@@ -118,7 +119,7 @@ class BatchToolsTest {
     @DisplayName("판정은 서버가 낸다 (AI-213): 위반 확인, 미검증, 정상을 구분하고 도는 중이나 건너뜀, 검사하지 않는 작업은 판정하지 않는다. 할 일은 사람이 적어 둔 글이다")
     void verdict() {
         String clean = "{" + checks(INVENTORY) + ", \"recons\": [{\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_COMMITMENT\", \"compared\": 5, \"differences\": 0}, {\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_INBOUND_PLAN\","
-                + " \"compared\": 2, \"differences\": 0}, {\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_TRANSFER\", \"compared\": 2, \"differences\": 0}]}";
+                + " \"compared\": 2, \"differences\": 0}, {\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_TRANSFER\", \"compared\": 2, \"differences\": 0}, {\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_FREEBIE\", \"compared\": 1, \"differences\": 0}]}";
         assertThat(run("INV_RECON", "SUCCEEDED", clean).summary()).containsEntry("verdict", "정상");
         Rows bad = run("INV_RECON", "SUCCEEDED", "{" + checks(INVENTORY) + ", " + RECONS + "}");
         assertThat(bad.summary()).containsEntry("verdict", "위반 확인");
@@ -145,7 +146,7 @@ class BatchToolsTest {
         int all = INVENTORY.size();
         assertThat(note(run("INV_RECON", "FAILED", "{" + checks(INVENTORY.subList(0, 2)) + "}"))).contains("규칙 " + all + "개 가운데 " + (all - 2) + "개는 이 실행에서 확인하지 못했다. 통과한 것이 아니다.");
         assertThat(note(run("INV_RECON", "RUNNING", null))).contains("아직 도는 중", all + "개는 이 실행에서 확인하지 못했다");
-        assertThat(note(run("INV_RECON", "SUCCEEDED", "{" + checks(INVENTORY) + "}"))).isEqualTo("rows에는 위반이 있는 규칙만 있다. 재고 대사 3종은 이 실행에서 돌지 않았다. 차이가 없는 것이 아니다.");
+        assertThat(note(run("INV_RECON", "SUCCEEDED", "{" + checks(INVENTORY) + "}"))).isEqualTo("rows에는 위반이 있는 규칙만 있다. 재고 대사 4종은 이 실행에서 돌지 않았다. 차이가 없는 것이 아니다.");
         // 규칙마다 상태가 있는 결과(STB-56): 목록에 있어도 미검증은 확인하지 못한 것이다
         Rows part = run("ORD_DAILY_CHECK", "FAILED", "{\"checks\": [{\"rule\": \"REMOTE_AREA_FEE\", \"status\": \"PASSED\", \"violations\": 0}, {\"rule\": \"GRADE_DISCOUNT_SUM\", \"status\": \"UNVERIFIED\"}]}");
         assertThat(part.rows()).isEmpty();
@@ -158,7 +159,7 @@ class BatchToolsTest {
     @DisplayName("규칙은 다 돌고 재고 대사 앞이나 도중에 멈췄으면 돌지 않은 대사 수를 알린다. 대사의 종류는 대사 서비스의 목록과 같다")
     void reconciliationNotRun() {
         String one = ", \"recons\": [{\"new\": 0, \"type\": \"INTERNAL_RECONCILIATION_COMMITMENT\", \"runId\": 10, \"compared\": 5, \"differences\": 0}]";
-        assertThat(note(run("INV_RECON", "ABORTED", "{" + checks(INVENTORY) + one + "}"))).contains("재고 대사 1종을 비교해", "재고 대사 2종은 이 실행에서 돌지 않았다");
+        assertThat(note(run("INV_RECON", "ABORTED", "{" + checks(INVENTORY) + one + "}"))).contains("재고 대사 1종을 비교해", "재고 대사 3종은 이 실행에서 돌지 않았다");
         InventoryReconService service = new InventoryReconService(null, null, null, mock(ReconMapper.class), null, null, null, mock(PlatformTransactionManager.class));
         List<?> specs = (List<?>) ReflectionTestUtils.getField(service, "specs");
         assertThat(specs).extracting(x -> (Object) ReflectionTestUtils.invokeMethod(x, "typeCd")).containsExactlyInAnyOrderElementsOf(BatchTools.RECON_TYPES);

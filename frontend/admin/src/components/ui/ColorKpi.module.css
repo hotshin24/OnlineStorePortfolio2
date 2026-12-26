@@ -10,6 +10,7 @@
 
 .kpi li > * {
   min-width: 0;
+  container-type: inline-size;
   overflow-wrap: anywhere;
   position: relative;
   display: grid;
@@ -39,7 +40,8 @@
 }
 
 .kpi b {
-  font-size: var(--fs32);
+  font-size: clamp(1rem, 12cqi, 2rem);
+  white-space: nowrap;
   line-height: 1.15;
 }
 
@@ -88,7 +90,4 @@
     gap: var(--sp10);
   }
 
-  .kpi b {
-    font-size: var(--fs28);
-  }
 }

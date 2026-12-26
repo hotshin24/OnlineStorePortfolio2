@@ -264,3 +264,7 @@
   color: var(--c-text);
 }
 .relogin::backdrop { background: var(--c-bg); }
+
+@media (max-width: 600px) {
+  .content { padding: var(--sp20) var(--sp15); }
+}

@@ -97,12 +97,18 @@ export function CorrectReceiptDialog({ r, onClose, onDone }: Base) {
 
 export function NotifyDialog({ r, onClose, onDone }: Base) {
   // 서버가 검수를 마친 일시와 초까지 견준다. 분까지만 보내면 마친 그 분에는 적을 수 없다
+  const latest = r.inspections.filter((i) => i.workStatusCd === "COMPLETED" && i.completedAt)
+    .map((i) => i.completedAt!).sort().at(-1);
   const [at, setAt] = useState(nowLocal(19));
+  // 같은 초를 입력하면 서버 완료 시각의 소수 초까지 보존한다.
+  const notifiedAt = at.length === 16 ? `${at}:00` : at;
+  const exactAt = latest && notifiedAt === latest.slice(0, 19) ? latest : notifiedAt;
   const [file, setFile] = useState<File | null>(null);
-  const a = useReceiptAction((f: File) => notifyInspection(r.receiptNo, at.length === 16 ? `${at}:00` : at, f), () => onDone("검사 결과를 알린 것을 적었습니다."));
+  const a = useReceiptAction((f: File) => notifyInspection(r.receiptNo, exactAt, f), () => onDone("검사 결과를 알린 것을 적었습니다."));
   return (
     <FormDialog id="receipt-notify" title="검사 결과 통지 적기" okText="저장" ok={!!at && !!file} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => file && a.mutate(file)}>
       <p className={form.notice}>이미 협력사에 알린 것을 적는 창입니다. 이 화면이 통지를 보내지는 않습니다. 적은 뒤에는 입고와 검수를 정정할 수 없습니다.</p>
+      {latest && <InfoList rows={[["검수 완료 일시", latest.replace("T", " ")]]} />}
       {r.noticeDueAt && <InfoList rows={[["통지 기한", dateTime(r.noticeDueAt)]]} />}
       <DateTime label="알린 일시 (필수)" value={at} onChange={setAt} seconds />
       <Pdf label="보낸 통지서 PDF (필수)" onChange={setFile} />

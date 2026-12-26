@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
@@ -87,6 +89,7 @@ public class AdminProductionPlanController {
         return ResponseEntity.status(HttpStatus.CREATED).body(done(p, req, "CREATE", plans.create(p.adminUserId(), b.styleNo(), b.plan()), "생산 계획 작성"));
     }
 
+    @Transactional
     @PutMapping("/production-plans/{id}")
     @AdminPermission(menu = "SCM_PURCHASE_ORDER", action = "WRITE")
     public Map<String, Object> edit(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody EditPlan b) {
@@ -136,6 +139,7 @@ public class AdminProductionPlanController {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("seasonPlanId", id));
     }
 
+    @Transactional
     @PutMapping("/season-plans/{id}")
     @AdminPermission(menu = "SCM_PURCHASE_ORDER", action = "WRITE")
     public void editSeason(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody EditSeason b) {

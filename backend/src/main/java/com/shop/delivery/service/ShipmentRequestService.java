@@ -43,6 +43,8 @@ public class ShipmentRequestService {
 
     private static final DateTimeFormatter YMD = DateTimeFormatter.ofPattern("yyyyMMdd");
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.shop.freebie.FreebieFulfillmentService freebies;
     private final DeliveryMapper mapper;
     private final DeliveryHistory history;
     private final OrderShipmentSupport orders;
@@ -116,6 +118,10 @@ public class ShipmentRequestService {
                 mapper.insertRequestItem(ri);
                 rows.add(ri);
                 requestByItem.put(it.orderItemId, r.shipmentRequestId);
+            }
+            if (freebies != null && created.isEmpty()) {
+                freebies.attach(orderId, r.shipmentRequestId);
+                rows = mapper.findRequestItems(List.of(r.shipmentRequestId));
             }
             history.request(r, null, "REQUEST_CREATED", null, rows, now);
             created.add(r.shipmentRequestId);

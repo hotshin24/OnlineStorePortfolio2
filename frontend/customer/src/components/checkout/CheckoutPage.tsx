@@ -1,5 +1,7 @@
 "use client";
 
+import { POINTS } from "@/config/points";
+import { PointsPicker } from "./PointsPicker";
 import { OrderFreebies } from "./OrderFreebies";
 
 import Image from "next/image";
@@ -11,7 +13,7 @@ import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
 import { paying } from "@/lib/paying";
 import { PayingNotice } from "@/components/payment/PayingNotice";
-import { createOrder, getMe, NO_COUPONS, pickedIds, quote as fetchQuote, rememberPlaced, saleOnly, startPayment, type Address, type CouponPicks, type OrderLine, type PaymentView, type Quote } from "@/lib/order";
+import { createOrder, getMe, NO_COUPONS, pickedIds, quote as fetchQuote, rememberPlaced, startPayment, type Address, type CouponPicks, type OrderLine, type PaymentView, type Quote } from "@/lib/order";
 import type { OrderCoupon } from "@/lib/coupons";
 import { COUPONS_ENABLED } from "@/config/coupons";
 import { PAYMENT_DISCOUNT } from "@/config/paymentDiscount";
@@ -34,14 +36,14 @@ import { getAddress, listAddresses, type AddressItem } from "@/lib/addresses";
 import { CouponPicker, totalStatus } from "./CouponPicker";
 import { PaymentMethods } from "@/components/checkout/PaymentMethods";
 import { CardMismatch } from "@/components/payment/CardMismatch";
-import { MinusRow } from "./MinusRow";
+import { OrderDiscountRows } from "@/components/checkout/OrderDiscountRows";
 import styles from "./Checkout.module.css";
 import { Loading } from "@/components/ui/Loading";
 
 
 // 고객 07 체크아웃 (시안 checkout.html, 설계 주문서 화면, 구현 IM-490~IM-494).
 // 시안처럼 1/2 배송지 → Continue → 2/2 결제 수단·동의 → Pay now, 오른쪽에 My bag 요약.
-// 금액은 서버 미리 보기(IM-490 A)로 보이고 같은 금액으로 주문을 만든다(IM-50 A). 쿠폰(2차, IM-1363 A)은 NEXT_PUBLIC_COUPONS=on일 때만 고를 수 있다. 적립금·선물하기·도서산간 추가 배송비는 없다.
+// 금액은 서버 미리 보기(IM-490 A)로 보이고 같은 금액으로 주문을 만든다(IM-50 A). 쿠폰(2차, IM-1363 A)은 NEXT_PUBLIC_COUPONS=on일 때만 고를 수 있다. 적립금은 NEXT_PUBLIC_POINTS=on일 때 서버 한도로 사용한다. 선물하기는 없다.
 
 type Draft = AddressDraft;
 const EMPTY: Draft = EMPTY_ADDRESS;
@@ -63,7 +65,7 @@ const ERROR_TEXT: Record<string, string> = {
   PAYMENT_IN_PROGRESS: "A payment for this order is already in progress. Please check again in a moment.",
   PG_ROUTING_NOT_FOUND: "Payment is temporarily unavailable. Please try again later.",
 };
-const errorText = (e: unknown) => ERROR_TEXT[(e as ApiError).code ?? ""] ?? "Something went wrong. Please try again in a moment.";
+const errorText = (e: unknown) => (((e as ApiError).code?.startsWith("POINT_") || (e as ApiError).code === "ORDER_AMOUNT_BELOW_MIN") ? (e as ApiError).detail : undefined) ?? ERROR_TEXT[(e as ApiError).code ?? ""] ?? "Something went wrong. Please try again in a moment.";
 
 /** 주문 요청 키: 같은 내용으로 다시 누르면 같은 키 → 같은 주문 (IM-51 A) */
 const newKey = () => crypto.randomUUID();
@@ -77,6 +79,8 @@ export function CheckoutPage() {
   const skus = read.loaded || bag.length === 0 ? read.skus : null; // 빈 장바구니는 읽을 것이 없다
   const [q, setQ] = useState<Quote | null>(null);
   // 쿠폰: 고른 것, 고를 수 있는 것, 결제를 끝내지 않은 주문이 잡고 있는 것
+  const [pointUseAmt, setPointUseAmt] = useState(0);
+  const [pointMax, setPointMax] = useState<number>();
   const [picks, setPicks] = useState<CouponPicks>(NO_COUPONS);
   const [coupons, setCoupons] = useState<OrderCoupon[]>([]);
   const [held, setHeld] = useState<{ orderNo: string; ids: number[] } | null>(null);
@@ -98,6 +102,7 @@ export function CheckoutPage() {
   const [agreeOrder, setAgreeOrder] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [freebieNotice, setFreebieNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [payment, setPayment] = useState<PendingPayment | null>(null);
   const [review, setReview] = useState(false);   // 음성으로 온 주문만: 주문을 만들기 전에 한 번 더 보여 주고 손으로 누르게 한다 (AI-97 A 모양)
@@ -125,15 +130,17 @@ export function CheckoutPage() {
     [bag, skus],
   );
   const linesKey = JSON.stringify(lines);
-  const askKey = linesKey + JSON.stringify(picks) + (choice ? JSON.stringify(choice) : "");
+  const askKey = linesKey + pointUseAmt + JSON.stringify(picks) + (choice ? JSON.stringify(choice) : "");
   const ready = !!q && qKey === askKey;
+  const pointsInvalid = POINTS === "on" && ready && pointMax != null && pointUseAmt > pointMax;
 
   function applyQuote(r: Quote, key: string) {
     setQ(r);
+    setPointMax(r.maxPointUseAmt);
     setQKey(key);
     // 금액이 달라지면 앞의 동의는 무효다. 새 금액을 알리고 다시 받는다 (IM-1367 A)
     const to = r.paymentAmt!;
-    if (PAYMENT_DISCOUNT && step === 2 && shownAmt.current !== null && shownAmt.current !== to) {
+    if (step === 2 && shownAmt.current !== null && shownAmt.current !== to) {
       setChanged({ from: shownAmt.current, to });
       setAgreeOrder(false);
     }
@@ -146,7 +153,7 @@ export function CheckoutPage() {
   useEffect(() => {
     if (session.status !== "signedIn" || !skus || lines.length === 0) return;
     let alive = true;
-    fetchQuote(lines, undefined, picks, choice)
+    fetchQuote(lines, undefined, picks, choice, POINTS === "on" ? pointUseAmt : undefined)
       .then((r) => alive && (applyQuote(r, askKey), setQuoteError(null)))
       .catch((e) => alive && (setQ(null), setQuoteError(errorText(e))));
     return () => {
@@ -252,9 +259,14 @@ export function CheckoutPage() {
     setAreaError(null);
     setChecking(true);
     try {
-      applyQuote(await fetchQuote(lines, d.postalCode, picks, choice), askKey);
+      applyQuote(await fetchQuote(lines, d.postalCode, picks, choice, POINTS === "on" ? pointUseAmt : undefined), askKey);
     } catch (e) {
       if ((e as ApiError).code?.startsWith("DELIVERY_AREA_")) return setAreaError(errorText(e));
+      if ((e as ApiError).code?.startsWith("POINT_") || (e as ApiError).code === "ORDER_AMOUNT_BELOW_MIN") {
+        setQ(null);
+        setQuoteError(errorText(e));
+        return;
+      }
     } finally {
       setChecking(false);
     }
@@ -262,7 +274,7 @@ export function CheckoutPage() {
   }
 
   async function payNow() {
-    if (!q || !ready || busy) return;
+    if (!q || !ready || pointsInvalid || busy) return;
     setError(null);
     if (!agreeOrder || !agreeTerms) {
       setError("Please agree to the required items.");
@@ -277,7 +289,7 @@ export function CheckoutPage() {
     const addr = address();
     // 할인을 받은 때만 고른 수단을 주문에 넣는다. 할인이 없으면 수단을 바꿔도 같은 주문이다
     const paid = choice && q.paymentMethodDiscountAmt ? choice : undefined;
-    const sig = JSON.stringify([lines, addr, q.paymentAmt, picks, paid]);
+    const sig = JSON.stringify([lines, addr, q.paymentAmt, picks, paid, pointUseAmt]);
     try {
       if (pending.current?.sig !== sig) pending.current = { sig, orderNo: "", key: newKey() };
       if (!pending.current.orderNo) {
@@ -285,7 +297,8 @@ export function CheckoutPage() {
           deliveryAddressId: chosen,
           saveAddress: chosen == null && saveAddr && !bookFull,
           makeDefaultAddress: chosen == null && saveAddr && saveDefault,
-        }, paid);
+        }, paid, POINTS === "on" ? pointUseAmt : undefined);
+        setFreebieNotice(o.freebieNotice ?? null);
         pending.current.orderNo = o.orderNo!;
         setHeld({ orderNo: o.orderNo!, ids: pickedIds(picks) });
       }
@@ -299,7 +312,7 @@ export function CheckoutPage() {
       const code = (e as ApiError).code;
       if (code === "ORDER_AMOUNT_CHANGED" || code === "COUPON_NOT_USABLE") {
         pending.current = null;
-        const r = await fetchQuote(lines, undefined, picks, choice).catch(() => null);
+        const r = await fetchQuote(lines, undefined, picks, choice, POINTS === "on" ? pointUseAmt : undefined).catch(() => null);
         if (r) applyQuote(r, askKey);
         else setQ(null);
       }
@@ -466,7 +479,7 @@ export function CheckoutPage() {
                   </p>
                 )}
                 {mismatch && <CardMismatch key={mismatch.paymentNo} paymentNo={mismatch.paymentNo} first={mismatch.view} condition={mismatch.condition} onPayAgain={payNow} busy={busy} />}
-                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={busy || !ready || !!mismatch}>
+                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={busy || !ready || pointsInvalid || !!mismatch}>
                   {busy ? "Placing order…" : q && !ready && !quoteError ? "Updating total…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
                 </button>
               </>
@@ -501,7 +514,9 @@ export function CheckoutPage() {
               );
             })}
           </ul>
+          {freebieNotice && <p className={form.notice} role="status">{freebieNotice}</p>}
           {q && <OrderFreebies item={ready && !quoteError ? q.freebie : undefined} preview />}
+          {POINTS === "on" && <PointsPicker value={pointUseAmt} max={pointMax} busy={!ready} onChange={(n) => { setPointUseAmt(n); setAgreeOrder(false); setError(null); }} status={quoteError ?? totalStatus(ready, q?.paymentAmt)} />}
           {quoteError && (
             <p className={form.alert} role="alert">
               {quoteError}{" "}
@@ -516,10 +531,7 @@ export function CheckoutPage() {
             <dl className={styles.totals}>
               <dt>Subtotal</dt>
               <dd>{formatPrice(q.productTotalAmt!)}</dd>
-              <MinusRow label="Sale discount" amt={saleOnly(q.promotionDiscountAmt, q.paymentMethodDiscountAmt)} />
-              <MinusRow label="Member discount" amt={q.gradeDiscountAmt} />
-              <MinusRow label="Coupons" amt={q.couponDiscountAmt} />
-              <MinusRow label="Payment discount" amt={q.paymentMethodDiscountAmt} />
+            <OrderDiscountRows amounts={q} paymentDiscount={q.paymentMethodDiscountAmt} />
               <dt>Shipping</dt>
               <dd>{q.deliveryFeeAmt === 0 ? (q.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(q.deliveryFeeAmt!)}</dd>
               <dt className={styles.total}>Total</dt>

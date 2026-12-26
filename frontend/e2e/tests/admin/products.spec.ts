@@ -53,37 +53,43 @@ test("상품 목록: 조건 검색 → 상세", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 2, name: /^컬러 \d+개/ })).toBeVisible();
 });
 
+// 근거: prd_content.py PC-8 A·PC-22 A — 생성·편집 결과를 재조회하고 승인 전 시험 상품을 삭제한다.
 test("스타일 등록(품번 발급) → 컬러·SKU 추가 → 기본 정보 편집 → 승인 전 삭제", async ({ page, browserName }) => {
   const styleNo = await register(page, `E2E Test Cardigan ${browserName}`);
+  const styleUrl = page.url();
+  try {
 
-  // 컬러 추가: 표준 컬러 첫 선택지
-  await page.getByRole("button", { name: "컬러 추가" }).click();
-  const col = dialog(page, "컬러 추가");
-  await choose(col.getByRole("combobox", { name: "표준 컬러" }), { index: 1 });
-  await ok(page, "컬러 추가", "저장");
-  await expect(page.getByRole("heading", { level: 2, name: /^컬러 1개/ })).toBeVisible();
+    // 컬러 추가: 표준 컬러 첫 선택지
+    await page.getByRole("button", { name: "컬러 추가" }).click();
+    const col = dialog(page, "컬러 추가");
+    await choose(col.getByRole("combobox", { name: "표준 컬러" }), { index: 1 });
+    await ok(page, "컬러 추가", "저장");
+    await expect(page.getByRole("heading", { level: 2, name: /^컬러 1개/ })).toBeVisible();
 
-  // SKU 추가: 사이즈 첫 선택지
-  await page.getByRole("button", { name: "SKU 추가" }).click();
-  const sku = dialog(page, /^SKU 추가/);
-  await choose(sku.getByRole("combobox", { name: /^사이즈/ }), { index: 1 });
-  await ok(page, /^SKU 추가/, "저장");
-  await expect(page.getByRole("heading", { level: 2, name: /SKU 1개/ })).toBeVisible();
+    // SKU 추가: 사이즈 첫 선택지
+    await page.getByRole("button", { name: "SKU 추가" }).click();
+    const sku = dialog(page, /^SKU 추가/);
+    await choose(sku.getByRole("combobox", { name: /^사이즈/ }), { index: 1 });
+    await ok(page, /^SKU 추가/, "저장");
+    await expect(page.getByRole("heading", { level: 2, name: /SKU 1개/ })).toBeVisible();
 
-  // 기본 정보 편집 (승인 전이라 상품명도 바로 바뀜)
-  await page.getByRole("region", { name: "기본 정보·판매 기간" }).getByRole("button", { name: "편집" }).click();
-  const b = dialog(page, "기본 정보·판매 기간");
-  await b.getByRole("textbox", { name: "상품명" }).fill(`E2E Test Cardigan ${browserName} v2`);
-  await ok(page, "기본 정보·판매 기간", "저장");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("v2");
+    // 기본 정보 편집 (승인 전이라 상품명도 바로 바뀜)
+    await page.getByRole("region", { name: "기본 정보·판매 기간" }).getByRole("button", { name: "편집" }).click();
+    const b = dialog(page, "기본 정보·판매 기간");
+    await b.getByRole("textbox", { name: "상품명" }).fill(`E2E Test Cardigan ${browserName} v2`);
+    await ok(page, "기본 정보·판매 기간", "저장");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("v2");
 
-  // 근거: prd_content.py 상품 기본 정보, C34-003 1항 — 생성한 컬러·SKU와 편집한 상품명은 재조회에도 남는다.
-  await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(`E2E Test Cardigan ${browserName} v2`);
-  await expect(page.getByRole("heading", { level: 2, name: /^컬러 1개/ })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: /SKU 1개/ })).toBeVisible();
-  // 승인 전 삭제: 품번을 따라 써야 실행
-  await removeStyle(page, styleNo);
+    // 근거: prd_content.py 상품 기본 정보, C34-003 1항 — 생성한 컬러·SKU와 편집한 상품명은 재조회에도 남는다.
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(`E2E Test Cardigan ${browserName} v2`);
+    await expect(page.getByRole("heading", { level: 2, name: /^컬러 1개/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: /SKU 1개/ })).toBeVisible();
+    // 승인 전 삭제: 품번을 따라 써야 실행
+  } finally {
+    await page.goto(styleUrl);
+    await removeStyle(page, styleNo);
+  }
 });
 
 test("글 칸의 상한 글자 수가 실제로 저장된다: 상품명 67, 사이즈 안내 167, 디자이너 노트·스타일링 팁 667 (STB-46)", async ({ page, admin, browserName }) => {

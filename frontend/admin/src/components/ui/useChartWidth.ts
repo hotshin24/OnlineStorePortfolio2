@@ -1,13 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
-// 그래프 너비 (공용, 관리자 30 IM-946): SVG를 실제 칸 너비로 그려 글자 크기가 화면 폭에 따라 커지거나 작아지지 않게.
+// 그래프가 빈 상태에서 생기거나 카드 폭이 바뀌어도 실제 칸 너비로 그린다.
 export function useChartWidth(fallback = 720) {
-  const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(fallback);
-  useLayoutEffect(() => {
-    const el = ref.current;
+  const ref = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
-    const set = () => setWidth(Math.max(240, Math.round(el.clientWidth)));
+    const set = () => setWidth(Math.max(1, Math.round(el.clientWidth)));
     set();
     const ro = new ResizeObserver(set);
     ro.observe(el);

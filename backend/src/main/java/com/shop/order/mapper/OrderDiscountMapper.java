@@ -94,6 +94,7 @@ public interface OrderDiscountMapper {
 
     /** 예산이 있는 정책의 남은 예산. lock이면 규칙 행을 번호 순으로 잠근다 */
     List<BudgetLeft> findBudgets(@Param("policyIds") Collection<Long> policyIds, @Param("lock") boolean lock);
+    Long findGiftPolicy(@Param("orderId") long orderId);
     List<AppliedDiscount> findApplied(@Param("orderId") long orderId);
     List<StyleKeys> findStyleKeys(@Param("styleIds") Collection<Long> styleIds);
     List<PolicyRow> findOpenPolicies(@Param("now") LocalDateTime now, @Param("notEmployee") boolean notEmployee, @Param("paymentMethod") boolean paymentMethod);

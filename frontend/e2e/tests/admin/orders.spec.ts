@@ -20,7 +20,8 @@ test.describe("열람 사유 없이", () => {
   });
 });
 
-test("주문 보류 걸기 → 해제: 출고 요청도 함께 보류", async ({ page, shop }) => {
+// 근거: ord_content.py OC-376 A·OC-377 A·OC-239 A — 주문 보류와 해제는 출고 요청에도 함께 적용된다.
+test("주문 보류 걸기 → 해제: 출고 요청도 함께 보류", async ({ page, shop, admin }) => {
   const no = await shop.order();
   await page.goto(`/orders/${no}`);
   await page.getByRole("button", { name: "보류 걸기" }).click();
@@ -30,7 +31,13 @@ test("주문 보류 걸기 → 해제: 출고 요청도 함께 보류", async ({
   await d.getByRole("button", { name: "보류 걸기" }).click();
   await expect(d).toBeHidden();
   const hold = page.getByRole("region", { name: "보류" });
+  await page.reload();
   await expect(page.getByRole("button", { name: "보류 해제" })).toBeVisible();
+  const read = () => admin.call<{ order: { HOLD_YN: string }; shipmentRequests: { ACTIVE_HOLD_CNT: number }[] }>("GET", `/api/admin/orders/${no}`, undefined, admin.reason);
+  const held = await read();
+  expect(held.order.HOLD_YN).toBe("Y");
+  expect(held.shipmentRequests.length).toBeGreaterThan(0);
+  for (const request of held.shipmentRequests) expect(request.ACTIVE_HOLD_CNT).toBe(1);
   await expect(page.getByRole("region", { name: "출고" }).getByRole("row").nth(1)).toContainText(/1$/);
   await page.getByRole("button", { name: "보류 해제" }).click();
   const r = dialog(page, "주문 보류 해제");
@@ -39,6 +46,12 @@ test("주문 보류 걸기 → 해제: 출고 요청도 함께 보류", async ({
   await expect(r).toBeHidden();
   await expect(page.getByRole("button", { name: "보류 걸기" })).toBeVisible();
   await expect(hold).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "보류 걸기" })).toBeVisible();
+  const released = await read();
+  expect(released.order.HOLD_YN).toBe("N");
+  expect(released.shipmentRequests.length).toBe(held.shipmentRequests.length);
+  for (const request of released.shipmentRequests) expect(request.ACTIVE_HOLD_CNT).toBe(0);
 });
 
 test("배송지 변경: 우편번호 찾기로 바꾸고, 바뀐 주소가 보임", async ({ page, shop }) => {
@@ -98,8 +111,16 @@ test("고객 청약철회 반품 확인: 배송 완료 상품을 반품, 환불 
 });
 
 test("공급 기한 탭: 요약 3칸과 막힌 이유 거르기", async ({ page }) => {
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/orders/supply-deadlines" && r.request().method() === "GET");
   await page.goto("/orders/supply-deadlines");
   await expect(page.getByRole("region", { name: "공급 기한 요약" })).toContainText("기한 지남");
+  const api = await response;
+  expect(api.ok()).toBe(true);
+  const data = await api.json() as { overdueCnt: number; dueTodayCnt: number; upcomingCnt: number };
+  // 근거: C34-003 4항 — 공급 기한 요약 세 칸은 같은 API의 기한별 건수와 일치한다.
+  const summary = page.getByRole("region", { name: "공급 기한 요약" });
+  for (const [label, value] of [["기한 지남", data.overdueCnt], ["오늘 기한", data.dueTodayCnt], ["다음 영업일 (재고 입고 대기)", data.upcomingCnt]] as const)
+    await expect(summary.getByRole("listitem").filter({ hasText: label }).locator("strong")).toHaveText(value.toLocaleString("ko-KR"));
   const filters = page.getByRole("group", { name: "막힌 이유로 거르기" });
   await expect(filters.getByRole("button", { name: /^전체/ })).toHaveAttribute("aria-pressed", "true");
   // 건수가 있는 막힌 이유 하나로 거름 (건수 0인 이유는 막혀 있음)

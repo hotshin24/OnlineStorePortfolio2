@@ -51,7 +51,7 @@ public class InventoryReconService {
     public static final List<String> RULES = List.of(PICK_RULE, "GRADE_STANDARD_SET", "GRADE_STANDARD_OVERLAP", "GRADE_STANDARD_APPLY", "LEDGER_WAYBILL",   // 원장 운송장 대조 (IC-539 A, 구현 IM-334 A)
             "STOCK_ROW_MISSING", "STOCK_LOCATION");   // 현재고 행이 빠진 SKU, 대표 로케이션 조건 (구현 IM-620 A, 창고 WC-10 A)
     /** 비교 규칙 버전 (IC-342 A). 비교 대상·식을 바꾸면 올린다 */
-    public static final String RULE_VER = "2026.12-1";
+    public static final String RULE_VER = "2026.12-2";
     public static final String OVERDUE = "OVERDUE_INBOUND_PLAN";
     private static final DateTimeFormatter KEY_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSSSSS");
 
@@ -81,7 +81,8 @@ public class InventoryReconService {
         this.specs = List.of(
                 new Spec("INTERNAL_RECONCILIATION_COMMITMENT", "STOCK", dt -> recon.commitmentDiffs()),
                 new Spec("INTERNAL_RECONCILIATION_INBOUND_PLAN", "INBOUND_PLAN", recon::inboundPlanDiffs),
-                new Spec("INTERNAL_RECONCILIATION_TRANSFER", "INBOUND_PLAN", recon::transferDiffs));
+                new Spec("INTERNAL_RECONCILIATION_TRANSFER", "INBOUND_PLAN", recon::transferDiffs),
+                new Spec("INTERNAL_RECONCILIATION_FREEBIE", "FREEBIE_STOCK", dt -> recon.freebieDiffs()));
     }
 
     /** 테스트 전용: 비교 트랜잭션 시작 직후 유형 코드를 받아 부르는 동작 (대사 하나의 실패를 만들 때) */
@@ -224,10 +225,12 @@ public class InventoryReconService {
             long abs = Math.abs((long) d.firstComparedQty - d.firstBookQty);
             max = Math.max(max, abs);
             total += abs;
-            StockExceptionView ex = recon.lockChecking(s.typeCd(), d.stockId, d.inboundPlanId, d.bucketCd);
+            StockExceptionView ex = d.freebieStockId == null ? recon.lockChecking(s.typeCd(), d.stockId, d.inboundPlanId, d.bucketCd)
+                    : recon.lockCheckingFreebie(s.typeCd(), d.freebieStockId, d.bucketCd);
             ReconExceptionWrite w = new ReconExceptionWrite();
             w.typeCd = s.typeCd();
             w.stockId = d.stockId;
+            w.freebieStockId = d.freebieStockId;
             w.inboundPlanId = d.inboundPlanId;
             w.bucketCd = d.bucketCd;
             w.reconciliationDt = run.reconciliationDt;

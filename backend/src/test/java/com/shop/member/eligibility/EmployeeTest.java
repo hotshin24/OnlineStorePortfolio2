@@ -98,6 +98,21 @@ class EmployeeTest {
         at(NOW);
     }
 
+    @Autowired FakeEmployeeDemoController demo;
+
+    @Test
+    void demoCodeCompletesEmployeeVerification() {
+        long first = member(), second = member();
+        employees.requestCode(first, email());
+        assertThat(demo.code(FakeEmployeeDemoControllerTest.jwt(second)).getBody().code()).isNull();
+        String shown = demo.code(FakeEmployeeDemoControllerTest.jwt(first)).getBody().code();
+        assertThat(shown).matches("[0-9]{6}");
+        assertThat(verify(first, shown)).isEqualTo(Result.VERIFIED);
+        assertThat(employees.view(first).employee()).isTrue();
+        assertThat(employees.view(second).employee()).isFalse();
+        assertThat(demo.code(FakeEmployeeDemoControllerTest.jwt(first)).getBody().code()).isNull();
+    }
+
     // ---------------------------------------------------------------- 준비
 
     /** 하루 한 번 작업이라 앞 시험의 실행을 지우고 돌린다. 건너뛰면 아무것도 확인하지 못하므로 끝까지 돌았는지 본다 */
@@ -133,6 +148,7 @@ class EmployeeTest {
     }
     private int sends(long m, String type) { return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID = ? AND NOTIFICATION_TYPE_CD = ?", Integer.class, m, type); }
 
+    // 근거: ord_content.py 주문 6-9 A, C34-004 5항 — 결제 전 임직원 할인은 주문 한도 참조와 예약 금액을 함께 갖춘다.
     /** 회원 1의 코트 한 벌. 등급 할인을 임직원 할인으로 바꿔 적는다(할인 계산은 이 시험의 대상이 아니다) */
     private long discountedOrder() {
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null, "101동 1001호", "DOOR", null, null, null, null);
@@ -142,6 +158,8 @@ class EmployeeTest {
         assertThat(jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID SET d.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = ?, d.ITEM_EMPLOYEE_DISCOUNT_AMT = d.ITEM_GRADE_DISCOUNT_AMT, d.ITEM_GRADE_DISCOUNT_AMT = 0"
                 + " WHERE i.ORDER_ID = ? AND d.ITEM_GRADE_DISCOUNT_AMT > 0", limit, id)).isEqualTo(1);
         jdbc.update("UPDATE ORD_ORDER SET EMPLOYEE_DISCOUNT_AMT = GRADE_DISCOUNT_AMT, GRADE_DISCOUNT_AMT = 0 WHERE ORDER_ID = ?", id);
+        assertThat(jdbc.update("UPDATE ORD_MEMBER_ORDER_DETAIL d JOIN MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT l ON l.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = ? SET d.ORDER_EMPLOYEE_YN = 'Y', d.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = l.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID, d.ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT = l.ANNUAL_DISCOUNT_LIMIT_AMT, d.EMPLOYEE_USED_BEFORE_ORDER_AMT = l.USED_DISCOUNT_AMT, d.EMPLOYEE_DISCOUNT_RESULT_CD = 'APPLIED' WHERE d.ORDER_ID = ?", limit, id)).isEqualTo(1);
+        assertThat(jdbc.update("UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT l JOIN ORD_ORDER o ON o.ORDER_ID = ? SET l.RESERVED_DISCOUNT_AMT = l.RESERVED_DISCOUNT_AMT + o.EMPLOYEE_DISCOUNT_AMT WHERE l.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = ?", id, limit)).isEqualTo(1);
         return id;
     }
     private Map<String, Object> order(long id) { return row("SELECT * FROM ORD_ORDER WHERE ORDER_ID = ?", id); }

@@ -8,6 +8,7 @@ import form from "@/components/ui/Form.module.css";
 import table from "@/components/ui/Table.module.css";
 import { formatPrice } from "@/lib/format";
 import { speak, stopSpeaking } from "@/lib/voice";
+import { OrderDiscountRows } from "./OrderDiscountRows";
 import type { Quote } from "@/lib/order";
 import styles from "./CheckoutReview.module.css";
 
@@ -59,12 +60,7 @@ export function OrderReview({ open, quote: q, items, to, busy, onConfirm, onClos
       <dl className={styles.list}>
         <dt>Subtotal</dt>
         <dd>{formatPrice(q.productTotalAmt!)}</dd>
-        {q.gradeDiscountAmt! > 0 && (
-          <>
-            <dt>Member discount</dt>
-            <dd>−{formatPrice(q.gradeDiscountAmt!)}</dd>
-          </>
-        )}
+        <OrderDiscountRows amounts={q} paymentDiscount={q.paymentMethodDiscountAmt} />
         <dt>Shipping</dt>
         <dd>{q.deliveryFeeAmt === 0 ? "Free" : formatPrice(q.deliveryFeeAmt!)}</dd>
         <dt>Total to pay</dt>

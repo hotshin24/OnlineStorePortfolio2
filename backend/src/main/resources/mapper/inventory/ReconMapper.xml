@@ -137,6 +137,19 @@
           LEFT JOIN PRD_STYLE st ON st.STYLE_ID = sc.STYLE_ID
     </sql>
 
+    <select id="freebieDiffs" resultType="com.shop.inventory.domain.ReconDiff">
+        SELECT s.FREEBIE_STOCK_ID, 'RESERVED' AS bucketCd, s.RESERVED_QTY AS firstBookQty,
+               COALESCE(SUM(CASE WHEN o.FREEBIE_RESERVATION_STATUS_CD = 'RESERVED' THEN o.FREEBIE_QTY ELSE 0 END), 0) AS firstComparedQty
+        FROM INV_FREEBIE_STOCK s LEFT JOIN ORD_ORDER_SUPPLEMENT o ON o.FREEBIE_STOCK_ID = s.FREEBIE_STOCK_ID
+        GROUP BY s.FREEBIE_STOCK_ID ORDER BY s.FREEBIE_STOCK_ID
+    </select>
+    <select id="lockCheckingFreebie" resultType="com.shop.inventory.domain.StockExceptionView">
+        SELECT e.STOCK_EXCEPTION_ID, e.STOCK_EXCEPTION_TYPE_CD, e.LAST_RECONCILIATION_RUN_ID, e.ROW_VER
+        FROM INV_STOCK_EXCEPTION e
+        WHERE e.STOCK_EXCEPTION_STATUS_CD = 'CHECKING' AND e.STOCK_EXCEPTION_TYPE_CD = #{typeCd}
+          AND e.FREEBIE_STOCK_ID = #{freebieStockId} AND e.RECONCILIATION_BUCKET_CD = #{bucketCd}
+        FOR UPDATE
+    </select>
     <select id="lockChecking" resultType="com.shop.inventory.domain.StockExceptionView">
         SELECT e.STOCK_EXCEPTION_ID, e.STOCK_EXCEPTION_TYPE_CD, e.LAST_RECONCILIATION_RUN_ID, e.ROW_VER
           FROM INV_STOCK_EXCEPTION e
@@ -148,10 +161,10 @@
     </select>
 
     <insert id="insertReconException" useGeneratedKeys="true" keyProperty="stockExceptionId">
-        INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, STOCK_ID, INBOUND_PLAN_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT,
+        INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, STOCK_ID, INBOUND_PLAN_ID, FREEBIE_STOCK_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT,
                                          FIRST_RECONCILIATION_RUN_ID, LAST_RECONCILIATION_RUN_ID, RECONCILIATION_BUCKET_CD, RECONCILIATION_DT,
                                          FIRST_BOOK_QTY, FIRST_COMPARED_QTY, LAST_BOOK_QTY, LAST_COMPARED_QTY, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{typeCd}, #{stockId}, #{inboundPlanId}, 'CHECKING', #{now}, #{runId}, #{runId}, #{bucketCd}, #{reconciliationDt},
+        VALUES (#{typeCd}, #{stockId}, #{inboundPlanId}, #{freebieStockId}, 'CHECKING', #{now}, #{runId}, #{runId}, #{bucketCd}, #{reconciliationDt},
                 #{firstBookQty}, #{firstComparedQty}, #{firstBookQty}, #{firstComparedQty}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 

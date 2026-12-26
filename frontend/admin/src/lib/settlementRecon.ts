@@ -1,7 +1,8 @@
 import { adminCall } from "./api";
 import type { Sourced } from "./settlement";
 
-// 정산 대사의 재료: 받은 파일, 대사 실행, 은행 거래 (4차, 30번). 서버가 아직 없어 이 모양이 제안이다(20번과 맞춘다).
+// 정산 대사 공통 조회와 PG·은행 파일 적재는 AdminSettlementReconController에 연결한다.
+// 실행·후보·맞춤·해제는 후속 계약 확정 전까지 화면에서 숨긴다(C42-001 인계).
 // 맞출 후보와 막힌 까닭은 서버가 고른다. 화면은 고른 후보의 열쇠만 돌려보낸다.
 
 type Opt<T> = T | null;
@@ -21,7 +22,7 @@ export type BankTransaction = {
 };
 /** candidateKey: 서버가 정한 열쇠. blockedReason이 있으면 고를 수 없다(이미 다른 출금이 맞춰진 지급 등) */
 export type MatchCandidate = { candidateKey: string; targetNm: string; targetText: string; amt: number; blockedReason?: Opt<string> };
-export type ReconOptions = { /** 파일 종류마다의 업체 */ vendors: { externalVendorId: number; vendorNm: string; fileTypeCds: string[] }[] };
+export type ReconOptions = { /** 현재 서버가 적재할 수 있는 종류만 노출한다 */ uploadFileTypeCds: string[]; /** 파일 종류마다의 업체 */ vendors: { externalVendorId: number; vendorNm: string; fileTypeCds: string[] }[] };
 
 export const FILE_KEYS = ["type", "status", "page", "size"] as const;
 export const RUN_KEYS = ["kind", "status", "from", "to", "page", "size"] as const;

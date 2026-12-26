@@ -51,7 +51,7 @@ public class BatchTools {
     /** 재고 대사의 종류. 대사 서비스의 목록과 같은지 시험한다 */
     static final Set<String> RECON_TYPES = RULES.get("재고 예외").stream().filter(t -> t.startsWith("INTERNAL_RECONCILIATION_")).collect(Collectors.toSet());
     /** 1차에 생기는 유형 */
-    private static final Set<String> EXCEPTION_TYPE = Set.of("INTERNAL_RECONCILIATION_COMMITMENT", "INTERNAL_RECONCILIATION_INBOUND_PLAN", "INTERNAL_RECONCILIATION_TRANSFER",
+    private static final Set<String> EXCEPTION_TYPE = Set.of("INTERNAL_RECONCILIATION_COMMITMENT", "INTERNAL_RECONCILIATION_INBOUND_PLAN", "INTERNAL_RECONCILIATION_TRANSFER", "INTERNAL_RECONCILIATION_FREEBIE",
             "FIELD_DISCOVERY", "OVERDUE_INBOUND_PLAN");
 
     /** 규칙이나 유형의 뜻과 확인할 화면. 문구는 7번 세션이 채운다. 없으면 이름만 보인다 */
@@ -258,7 +258,7 @@ public class BatchTools {
 
     private AiTool stockExceptions() {
         return new AiTool("stock_exceptions", "담당 창고의 재고 예외. bookQty는 장부, comparedQty는 비교한 수량", List.of(Param.code("status", "처리 상태: CHECKING 확인 중, ADJUSTED 조정 완료, NO_ADJUSTMENT 조정 없음, RESOLVED 처리 완료", false, EXCEPTION_STATUS),
-                Param.code("type", "예외 유형: INTERNAL_RECONCILIATION_COMMITMENT 내부 대사 확보, INTERNAL_RECONCILIATION_INBOUND_PLAN 내부 대사 입고 예정, INTERNAL_RECONCILIATION_TRANSFER 내부 대사 창고 이동, FIELD_DISCOVERY 현장 발견, OVERDUE_INBOUND_PLAN 예정일 지난 미입고", false, EXCEPTION_TYPE), limit()),
+                Param.code("type", "예외 유형: INTERNAL_RECONCILIATION_COMMITMENT 내부 대사 확보, INTERNAL_RECONCILIATION_INBOUND_PLAN 내부 대사 입고 예정, INTERNAL_RECONCILIATION_TRANSFER 내부 대사 창고 이동, INTERNAL_RECONCILIATION_FREEBIE 내부 대사 사은품, FIELD_DISCOVERY 현장 발견, OVERDUE_INBOUND_PLAN 예정일 지난 미입고", false, EXCEPTION_TYPE), limit()),
                 "INV_STOCK", Scope.WAREHOUSE, true, Set.of("exceptionId", "type", "meaning", "warehouse", "sku", "styleNm", "bookQty", "comparedQty", "differenceQty", "status", "detectedAt"), MAX_ROWS, c -> {
             List<StockExceptionView> l = exceptions.list(c.code("type"), c.code("status"), c.warehouses().forService(), null, null);
             return new Rows(l.stream().limit(c.number("limit", MAX_ROWS)).map(e -> {

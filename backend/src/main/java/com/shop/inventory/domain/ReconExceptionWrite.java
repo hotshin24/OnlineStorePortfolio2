@@ -10,6 +10,7 @@ public class ReconExceptionWrite extends Audited {
     public Long stockExceptionId;
     public String typeCd;
     public Long stockId;
+    public Long freebieStockId;
     public Long inboundPlanId;
     public String bucketCd;
     public LocalDate reconciliationDt;

@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
@@ -77,6 +79,7 @@ public class AdminPriceController {
 
     public record WithdrawRequest(@NotBlank String reasonCd, String reasonCn) {}
 
+    @Transactional
     @PostMapping("/price-change-requests")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
     public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @Valid @RequestBody CreateRequest body) {
@@ -112,6 +115,7 @@ public class AdminPriceController {
     }
 
     /** 저장 (IM-778 A, IM-779 A): 겹치면 409 + overlaps(품번), 다시 보낼 때 overlapChoices */
+    @Transactional
     @PostMapping("/price-change-requests/excel")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
     public ResponseEntity<PriceUploadService.Saved> excelSave(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @RequestPart("file") MultipartFile file,
@@ -172,6 +176,7 @@ public class AdminPriceController {
         return prices.detail(requestNo);
     }
 
+    @Transactional
     @PostMapping("/price-change-requests/{requestNo}/approve")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "APPROVE")
     public Decided approve(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String requestNo, @RequestBody(required = false) CommentRequest body) {

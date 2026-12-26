@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
@@ -64,6 +66,7 @@ public class AdminMemberGradeController {
         return service.state(memberNo);
     }
 
+    @Transactional
     @PutMapping("/{memberNo}/manual-grade")
     @AdminPermission(menu = "MBR_MEMBER", action = "WRITE")
     public Result assign(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String memberNo, @RequestBody AssignRequest b) {
@@ -72,6 +75,7 @@ public class AdminMemberGradeController {
         return r;
     }
 
+    @Transactional
     @PostMapping("/{memberNo}/manual-grade/end")
     @AdminPermission(menu = "MBR_MEMBER", action = "WRITE")
     public Result end(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String memberNo, @RequestBody EndRequest b) {

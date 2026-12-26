@@ -75,12 +75,14 @@ class AiRunDbTest {
 
     private final List<CountDownLatch> latches = new ArrayList<>();
     private AiSubject root;
+    private int modelRequestsBefore;
 
     @BeforeEach
     void setUp() {
         clean();
         root = login(1);
         for (AiRows.Version v : versions.list(1)) if (v.agentVersionStatusCd.equals("REGISTERED")) as(root, () -> { versions.start(1, "127.0.0.1", v.aiAgentVersionId, engine.definitions()); return null; });
+        modelRequestsBefore = model.requests().size(); // 버전 자가 검증과 앞선 시험의 요청은 본문 호출 수에서 제외
     }
 
     @AfterEach
@@ -402,7 +404,7 @@ class AiRunDbTest {
         AiRunService.Accepted accepted = ask(root, "key-start-db-failure", "질문");
         assertThat(AiRunSaveFailureHook.awaitFailure()).isTrue();
         assertThat(((Map<?, ?>) done(root, no(accepted)).get("failure")).get("code")).isEqualTo("INTERNAL");
-        assertThat(model.requests()).isEmpty();
+        assertThat(model.requests().size() - modelRequestsBefore).isZero();
         assertThat(count("SYS_AI_MODEL_CALL")).isZero();
         assertThat(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN")).isEqualByComparingTo(BigDecimal.ZERO);
     }
@@ -421,7 +423,7 @@ class AiRunDbTest {
             waitUntil(() -> engine.load().runs() == 0);
             assertThat(runs.get(root, no(accepted))).containsEntry("status", "RUNNING").doesNotContainKey("answer");
             assertThat(count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='SUCCEEDED' AND USAGE_VERIFIED_YN='Y'")).isEqualTo(1);
-            assertThat(model.requests()).hasSize(1);
+            assertThat(model.requests().size() - modelRequestsBefore).isEqualTo(1);
             BigDecimal used = money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL");
             assertThat(used).isPositive();
             BigDecimal reserved = money("SELECT EXPECTED_COST_AMT FROM SYS_AI_RUN WHERE AI_RUN_ID=" + id);
@@ -433,7 +435,7 @@ class AiRunDbTest {
             assertThat(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN WHERE AI_RUN_ID=" + id)).isEqualByComparingTo(used);
             assertThat(mapper.sumSpentSince(NOW.toLocalDate().atStartOfDay()).getFirst().amount).isEqualByComparingTo(used);
             assertThat(engine.closeExpired()).isZero();
-            assertThat(model.requests()).hasSize(1);
+            assertThat(model.requests().size() - modelRequestsBefore).isEqualTo(1);
         } finally {
             go.countDown();
             AiRunSaveFailureHook.reset();

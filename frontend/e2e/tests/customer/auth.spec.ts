@@ -1,5 +1,5 @@
 import { test, expect } from "../../lib/fixtures";
-import { H, login, newMember } from "../../lib/member";
+import { H, newMember } from "../../lib/member";
 import { accountMenu, ready, submitLogin, verifyIdentity } from "../../lib/ui";
 
 // 고객 06 로그인·가입, 09 계정 찾기 (IM-842 C: 쪽과 처리 모두)
@@ -18,6 +18,7 @@ test("가입 쪽: 데모 본인인증(새 사람) → 이메일·비밀번호·�
   await page.getByText("Agree to all").click();
   const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/members/signup"));
   const joined = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/members/signup"));
+  const automaticLogin = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/members/login"));
   await page.getByRole("button", { name: "Create account" }).click();
   expect((await sent).postData()).not.toContain("ANALYTICS_OVERSEAS_TRANSFER");
   await expect(page.getByRole("link", { name: "Account" }).first()).toBeAttached();
@@ -31,9 +32,13 @@ test("가입 쪽: 데모 본인인증(새 사람) → 이메일·비밀번호·�
     expect(r.ok()).toBe(true);
     expect((await r.json()).memberNo).toBe(memberNo);
   };
-  const refreshed = await page.request.post("/api/members/token/refresh", { headers: H });
-  expect(refreshed.ok()).toBe(true);
-  await readMember((await refreshed.json()).accessToken);
+  const firstLogin = await automaticLogin;
+  expect(firstLogin.ok()).toBe(true);
+  await readMember((await firstLogin.json()).accessToken);
+  // 근거: IM-467 A — 가입 쪽은 기본적으로 메인으로 이동하므로 계정 메뉴는 /account에서 연다.
+  await page.waitForURL(u => !u.pathname.startsWith("/join"));
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: /My Profile/ })).toBeVisible();
   await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
   await page.goto("/login");
@@ -45,6 +50,7 @@ test("가입 쪽: 데모 본인인증(새 사람) → 이메일·비밀번호·�
   await readMember((await response.json()).accessToken);
 });
 
+// 근거: content.py 30-3·IM-984 A — 로그아웃은 해당 기기의 리프레시 세션도 폐기한다.
 test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로그아웃", async ({ page, browser }) => {
   const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const m = await newMember(ctx.request);
@@ -53,11 +59,14 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
   await ready(page);
   await submitLogin(page, m.email, "Wrong9999!");
   await expect(page.getByText("The email address or password is incorrect.", { exact: false })).toBeVisible();
+  const loggedIn = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/members/login"));
   await submitLogin(page, m.email, m.password);
   const signOut = page.getByRole("button", { name: "Sign out" }).first();
   await expect(signOut).toBeAttached();
   // 근거: 회원 정책 content.py(1-B, 2-A) — 이메일 로그인은 준비한 회원을 가리킨다.
-  const token = await login(page.request, m.email, m.password);
+  const response = await loggedIn;
+  expect(response.ok()).toBe(true);
+  const token = (await response.json()).accessToken as string;
   const me = await page.request.get("/api/members/me", { headers: { ...H, Authorization: `Bearer ${token}` } });
   expect(me.ok()).toBe(true);
   expect((await me.json()).memberNo).toBe(m.memberNo);
@@ -68,6 +77,10 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
     await expect(page.getByRole("heading", { name: /My Profile/ })).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 30_000 });
   await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
+  const refresh = await page.request.post("/api/members/token/refresh", { headers: H });
+  expect(refresh.status()).toBe(401);
+  await page.reload();
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
 });
 

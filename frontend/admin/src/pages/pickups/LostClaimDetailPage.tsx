@@ -46,6 +46,7 @@ export function LostClaimDetailPage() {
       {notice && <p className={form.notice} role="status">{notice}</p>}
       {error && <p className={form.alert} role="alert">{errorText(error)}</p>}
       {data.steps.some((s) => s.reasonCd === "LOST_CLAIM_OBJECTED") && !decided && <p className={form.alert}>고객이 다시 봐 달라고 했습니다. 앞서 거절한 사람은 이번 결정을 할 수 없습니다.</p>}
+      {can(me, "PAY_PAYMENT") && <p><Link to={`/refund-requests?orderNo=${encodeURIComponent(item.orderNo)}`}>이 주문의 환불 요청·처리 결과 확인</Link></p>}
       <div className={styles.grid}>
         <SectionCard title="신청과 회수">
           <InfoList rows={[

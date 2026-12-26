@@ -50,7 +50,7 @@ export function MyCoupons() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || more !== null) return;
     if (!/^[A-Z0-9]{4,30}$/.test(code.trim().toUpperCase())) {
       setMessage("");
       setError("Enter a code of 4 to 30 letters and numbers.");
@@ -65,8 +65,8 @@ export function MyCoupons() {
         <strong>My Coupons</strong>
       </h1>
       <form ref={formRef} className={styles.code} noValidate onSubmit={submit}>
-        <Field label="Coupon code" name="coupon-code" maxLength={30} autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} error={error} onChange={(e) => setCode(e.target.value)} />
-        <button type="submit" className={styles.add} disabled={busy}>
+        <Field label="Coupon code" name="coupon-code" disabled={busy || more !== null} maxLength={30} autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} error={error} onChange={(e) => setCode(e.target.value)} />
+        <button type="submit" className={styles.add} disabled={busy || more !== null}>
           {busy ? "Adding…" : "Add coupon"}
         </button>
       </form>

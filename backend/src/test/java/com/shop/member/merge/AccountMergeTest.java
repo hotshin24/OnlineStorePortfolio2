@@ -446,11 +446,13 @@ class AccountMergeTest {
 
     /** 끝난 임직원 자격의 기록. 만료는 사람이 정하지 않는다 */
     private void ended(long m, String why) {
-        boolean decided = !why.equals("EXPIRED");
+        // 근거: C34-004 5항·33번 C33-026, V330 DECIDER — 퇴사와 만료는 타 관리자 결정 대상이 아니다.
+        boolean requested = !why.equals("EXPIRED");
+        boolean decided = List.of("FALSE_VERIFICATION", "ADMIN_REVOKED").contains(why);
         jdbc.update("INSERT INTO MBR_EMPLOYEE_ELIGIBILITY_TERMINATION (MEMBER_ID, TERMINATION_REASON_CD, TERMINATION_STATUS_CD, EMPLOYEE_VERIFIED_AT, EMPLOYEE_REVERIFICATION_DUE_DT, TERMINATION_REASON_CN, EVIDENCE_CN,"
                 + " DISCOUNT_BLOCKED_AT, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, DECIDED_BY_ADMIN_USER_ID, DECIDED_AT, TERMINATED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
                 + " VALUES (?, ?, 'TERMINATED', '2026-01-01', '2027-01-01', '시험', '확인 기록', '2026-02-01', ?, ?, ?, ?, '2026-02-02', 'SYSTEM', 'test')",
-                m, why, decided ? ASKER : null, decided ? "2026-02-01" : null, decided ? APPROVER : null, decided ? "2026-02-02" : null);
+                m, why, requested ? ASKER : null, requested ? "2026-02-01" : null, decided ? APPROVER : null, decided ? "2026-02-02" : null);
     }
 
     /** 자격이 살아 있는 s를, 자격이 why로 끝난 t에 합친 뒤 t의 자격 */
@@ -475,6 +477,7 @@ class AccountMergeTest {
 
     @Test
     @DisplayName("거짓 인증이나 강제 취소로 끝난 계정은 병합으로도 임직원 자격을 얻지 못한다. 한도는 닫힌 채이고 쓴 금액과 취소 기록은 남는다 (C-352 A)")
+    // 근거: 인계 원본 C-352 A. 현 정책명세에 해당 결정 본문이 없어 근거 없음으로 1번·31번 확인 요청(기대값 유지).
     void revokedCannotRegainByMerge() {
         for (String why : List.of("FALSE_VERIFICATION", "ADMIN_REVOKED")) {
             Map<String, Object> r = mergedInto(why);
@@ -489,6 +492,7 @@ class AccountMergeTest {
 
     @Test
     @DisplayName("기한이 지났거나 퇴사로 끝난 계정에는 살아 있는 임직원 자격이 전처럼 옮겨진다. 강제 취소와 구분한다 (C-352 A)")
+    // 근거: 인계 원본 C-352 A. 현 정책명세에 해당 결정 본문이 없어 근거 없음으로 1번·31번 확인 요청(기대값 유지).
     void normallyEndedStillReceives() {
         for (String why : List.of("EXPIRED", "RESIGNED")) {
             Map<String, Object> r = mergedInto(why);

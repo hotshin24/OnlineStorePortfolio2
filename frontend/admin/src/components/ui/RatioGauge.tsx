@@ -1,10 +1,11 @@
+import { EmptyChart } from "./EmptyChart";
 import { useId } from "react";
 import styles from "../../pages/ai/center/Charts.module.css";
 
 /** 분모가 확인된 사용률과 성공률. 분모가 없으면 그리지 않는다. */
 export function RatioGauge({ used, reserved = 0, limit, label, description }: { used: number; reserved?: number; limit: number; label: string; description: string }) {
   const gradient = useId();
-  if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(used) || !Number.isFinite(reserved)) return null;
+  if (!Number.isFinite(limit) || limit <= 0 || !Number.isFinite(used) || !Number.isFinite(reserved)) return <EmptyChart title={label} message="비율을 계산할 자료가 없습니다." />;
   const r = 70, half = Math.PI * r, of = (n: number) => (limit > 0 ? Math.max(0, Math.min(1, n / limit)) : 0), a = of(used), b = of(used + reserved), arc = `M 20 90 A ${r} ${r} 0 0 1 160 90`;
   const pct = limit > 0 ? `${(((used + reserved) / limit) * 100).toFixed(1)}%` : "-";
   return (

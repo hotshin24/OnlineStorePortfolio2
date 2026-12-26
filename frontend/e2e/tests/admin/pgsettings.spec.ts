@@ -35,28 +35,36 @@ test("라우팅: 예정 행 등록 → 우선순위 편집 → 삭제", async ({
   await d.getByRole("textbox", { name: /^우선순위/ }).fill(String(prio));
   await d.getByLabel("적용 시작").fill(kstAt(day));
   await d.getByLabel(/^적용 종료/).fill(kstAt(day + 1));
-  await ok(page, "새 라우팅", "등록");
-  await expect(page.getByRole("status").filter({ hasText: "등록했습니다" })).toBeVisible();
-  const set = card(page, "설정");
-  await page.reload();
-  await expect(set).toContainText(mid);
-  const id = new URL(page.url()).searchParams.get("id");
-  expect(id).toMatch(/^\d+$/);
-  await set.getByRole("button", { name: "편집" }).click();
-  await dialog(page, /편집$/).getByRole("textbox", { name: /^우선순위/ }).fill(String(prio + 1));
-  await ok(page, /편집$/, "저장");
-  await page.reload();
-  await expect(set).toContainText(mid);
-  await expect(set).toContainText(String(prio + 1));
-  const saved = await admin.call<{ pgMidVal: string; prioritySn: number }>("GET", `/api/admin/pg-settings/${id}`);
-  expect(saved).toMatchObject({ pgMidVal: mid, prioritySn: prio + 1 });
-  await set.getByRole("button", { name: "삭제" }).click();
-  await ok(page, /삭제$/, "삭제");
-  await expect(page.getByRole("status").filter({ hasText: "지웠습니다" })).toBeVisible();
-  await page.reload();
-  const remaining = await admin.call<{ pgSettingId: number }[]>("GET", "/api/admin/pg-settings?type=ROUTING");
-  expect(remaining.map(row => row.pgSettingId)).not.toContain(Number(id));
-  await expect(page.locator("main")).not.toContainText(mid);
+  try {
+    await ok(page, "새 라우팅", "등록");
+    await expect(page.getByRole("status").filter({ hasText: "등록했습니다" })).toBeVisible();
+    const set = card(page, "설정");
+    await page.reload();
+    await expect(set).toContainText(mid);
+    const id = new URL(page.url()).searchParams.get("id");
+    expect(id).toMatch(/^\d+$/);
+    await set.getByRole("button", { name: "편집" }).click();
+    await dialog(page, /편집$/).getByRole("textbox", { name: /^우선순위/ }).fill(String(prio + 1));
+    await ok(page, /편집$/, "저장");
+    await page.reload();
+    await expect(set).toContainText(mid);
+    await expect(set).toContainText(String(prio + 1));
+    const saved = await admin.call<{ pgMidVal: string; prioritySn: number }>("GET", `/api/admin/pg-settings/${id}`);
+    expect(saved).toMatchObject({ pgMidVal: mid, prioritySn: prio + 1 });
+    await set.getByRole("button", { name: "삭제" }).click();
+    await ok(page, /삭제$/, "삭제");
+    await expect(page.getByRole("status").filter({ hasText: "지웠습니다" })).toBeVisible();
+    await page.reload();
+    const remaining = await admin.call<{ pgSettingId: number }[]>("GET", "/api/admin/pg-settings?type=ROUTING");
+    expect(remaining.map(row => row.pgSettingId)).not.toContain(Number(id));
+    await expect(page.locator("main")).not.toContainText(mid);
+  } finally {
+    const rows = await admin.call<{ pgSettingId: number; pgMidVal?: string; pgCodeRawVal?: string; updatedAt: string | null }[]>("GET", "/api/admin/pg-settings?type=ROUTING");
+    const own = rows.find(x => x.pgMidVal === mid);
+    if (own) await admin.call("POST", `/api/admin/pg-settings/${own.pgSettingId}/delete`, { expectUpdatedAt: own.updatedAt });
+    const remaining = await admin.call<{ pgMidVal: string }[]>("GET", "/api/admin/pg-settings?type=ROUTING");
+    expect(remaining.some(x => x.pgMidVal === mid)).toBe(false);
+  }
 });
 
 // 근거: 결제 정책명세 pay_content.py PG 선택(PYC-99 B, 1-5 A) — 코드 대응은 별도 설정 행으로 저장하고 논리 삭제한다.
@@ -69,19 +77,27 @@ test("코드 대응: 등록 → 삭제", async ({ page, admin, browserName }) =>
   await pickOption(d.getByRole("combobox", { name: "대응 코드 그룹" }), /카드/);
   await d.getByRole("textbox", { name: "PG 쪽 값 (20자)" }).fill(val);
   await choose(d.getByRole("combobox", { name: "표준 코드" }), { index: 1 });
-  await ok(page, "새 코드 대응", "등록");
-  const set = card(page, "설정");
-  await page.reload();
-  await expect(set).toContainText(val);
-  const id = new URL(page.url()).searchParams.get("id");
-  expect(id).toMatch(/^\d+$/);
-  const saved = await admin.call<{ pgCodeRawVal: string }>("GET", `/api/admin/pg-settings/${id}`);
-  expect(saved.pgCodeRawVal).toBe(val);
-  await set.getByRole("button", { name: "삭제" }).click();
-  await ok(page, /삭제$/, "삭제");
-  await expect(page.getByRole("status").filter({ hasText: "지웠습니다" })).toBeVisible();
-  await page.reload();
-  const remaining = await admin.call<{ pgSettingId: number }[]>("GET", "/api/admin/pg-settings?type=CODE_MAPPING");
-  expect(remaining.map(row => row.pgSettingId)).not.toContain(Number(id));
-  await expect(page.locator("main")).not.toContainText(val);
+  try {
+    await ok(page, "새 코드 대응", "등록");
+    const set = card(page, "설정");
+    await page.reload();
+    await expect(set).toContainText(val);
+    const id = new URL(page.url()).searchParams.get("id");
+    expect(id).toMatch(/^\d+$/);
+    const saved = await admin.call<{ pgCodeRawVal: string }>("GET", `/api/admin/pg-settings/${id}`);
+    expect(saved.pgCodeRawVal).toBe(val);
+    await set.getByRole("button", { name: "삭제" }).click();
+    await ok(page, /삭제$/, "삭제");
+    await expect(page.getByRole("status").filter({ hasText: "지웠습니다" })).toBeVisible();
+    await page.reload();
+    const remaining = await admin.call<{ pgSettingId: number }[]>("GET", "/api/admin/pg-settings?type=CODE_MAPPING");
+    expect(remaining.map(row => row.pgSettingId)).not.toContain(Number(id));
+    await expect(page.locator("main")).not.toContainText(val);
+  } finally {
+    const rows = await admin.call<{ pgSettingId: number; pgMidVal?: string; pgCodeRawVal?: string; updatedAt: string | null }[]>("GET", "/api/admin/pg-settings?type=CODE_MAPPING");
+    const own = rows.find(x => x.pgCodeRawVal === val);
+    if (own) await admin.call("POST", `/api/admin/pg-settings/${own.pgSettingId}/delete`, { expectUpdatedAt: own.updatedAt });
+    const remaining = await admin.call<{ pgCodeRawVal: string }[]>("GET", "/api/admin/pg-settings?type=CODE_MAPPING");
+    expect(remaining.some(x => x.pgCodeRawVal === val)).toBe(false);
+  }
 });

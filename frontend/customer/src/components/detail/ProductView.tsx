@@ -290,7 +290,7 @@ export function ProductView({
                     id={i === 0 ? `${sizeGroup}-first` : undefined}
                     aria-pressed={k.skuId === skuId}
                     data-ai-focus={(picked?.skuId === k.skuId && k.skuId === skuId) || undefined}
-                    disabled={!k.purchasable && !canAlert(k)}
+                    disabled={preorder || (!k.purchasable && !canAlert(k))}
                     className={canAlert(k) ? styles.sizeSoldOut : undefined}
                     onClick={() => {
                       setAiFocus(null);
@@ -368,7 +368,7 @@ export function ProductView({
             onClick={sku?.purchasable ? add : () => ready()}
             disabled={closed || preorder}
           >
-            {closed ? "Sold out" : sku?.purchasable ? "Add to Bag" : "Select size"}
+            {preorder ? "Pre-orders unavailable" : closed ? "Sold out" : sku?.purchasable ? "Add to Bag" : "Select size"}
           </button>}
           {launch && <p className={styles.note}>Coming soon</p>}
           {WISHLIST_ENABLED && color?.styleColorId != null && (

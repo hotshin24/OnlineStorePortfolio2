@@ -257,6 +257,7 @@ class AccountRecoveryTest {
     }
 
     @Test
+    // 근거: 회원 정책 content.py 30-3·C-296·IM-984 A — 재설정은 이전 세션을 폐기하고 새 비밀번호로 같은 회원을 연다.
     @DisplayName("본인인증 재설정: 잠금도 풀리고 새 비밀번호로 로그인. 잠금 해제만 하는 API는 비밀번호를 그대로 둔다")
     void resetByIdentityAndUnlock() throws Exception {
         Member m = newMember();
@@ -264,7 +265,15 @@ class AccountRecoveryTest {
         assertThat(postJson("/api/members/account/password-reset/identity", "{\"newPassword\":\"Wool#2026\"}",
                 verify("RESET_PASSWORD", person(m.ci(), m.phone(), "박지민"), null)).getResponse().getStatus()).isEqualTo(204);
         assertThat(emailAccount(m.id()).get("LOGIN_LOCKED_AT")).isNull();
-        assertThat(login(m.email(), "Wool#2026").getResponse().getStatus()).isEqualTo(200);
+        assertThat(call(get("/api/members/me"), m.access(), null).getResponse().getStatus()).isEqualTo(401);
+        assertThat(login(m.email(), PW).getResponse().getStatus()).isEqualTo(401);
+        MvcResult signedIn = login(m.email(), "Wool#2026");
+        assertThat(signedIn.getResponse().getStatus()).isEqualTo(200);
+        String access = JsonPath.read(signedIn.getResponse().getContentAsString(), "$.accessToken");
+        MvcResult reread = call(get("/api/members/me"), access, null);
+        assertThat(reread.getResponse().getStatus()).isEqualTo(200);
+        String memberNo = jdbc.queryForObject("SELECT MEMBER_NO FROM MBR_MEMBER WHERE MEMBER_ID = ?", String.class, m.id());
+        assertThat((String) JsonPath.read(reread.getResponse().getContentAsString(), "$.memberNo")).isEqualTo(memberNo);
 
         lock(m);
         assertThat(postJson("/api/members/account/unlock", null, verify("UNLOCK_LOGIN", person(m.ci(), m.phone(), "박지민"), null))

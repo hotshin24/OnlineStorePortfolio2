@@ -50,7 +50,7 @@ import java.util.function.Function;
  *   <li>운영자 처리 (구현 IM-498 A): 실패 행 재전송(PYC-166 A·PYC-169 A·PYC-171 A), 결과 불명 행 완료 확정, 실패·결과 불명 행 실패 확정.
  *       처리한 트랜잭션에서 환불 요청을 다시 판정한다 (PYC-170 A). 대사 필요 보류도 운영자가 다시 판정한다 (IM-500 A).</li>
  * </ul>
- * 잠그는 순서: 결제 행 → 환불 요청 / 결제 행 → 취소 행 → 환불 요청. 트랜잭션은 늘 새로 연다(커밋 뒤 콜백에서도 부르므로).
+ * 잠그는 순서: 회원 행 → 결제 행 → 환불 요청 / 회원 행 → 결제 행 → 취소 행 → 환불 요청. 트랜잭션은 늘 새로 연다(커밋 뒤 콜백에서도 부르므로).
  * PG 밖 환불(계좌 송금·예치금)은 뒤 범위다 (IM-81 A, IM-495 A).
  */
 @Service
@@ -90,6 +90,12 @@ public class RefundProcessor {
         this.clock = clock;
     }
 
+    /** 완료 알림의 회원 FK도 고려해 반품·결품과 같은 회원 → 결제 순서로 잠근다. */
+    private CancelBalance lockBalanceAfterMember(long paymentId) {
+        mapper.lockMemberBeforePayment(paymentId);
+        return mapper.lockBalance(paymentId);
+    }
+
     /** 처리 결과 (테스트·배치 집계용) */
     public enum Result { SKIPPED, NOTHING_TO_SEND, HELD, COMPLETED, FAILED_RETRY, FAILED_LIMIT, UNKNOWN, STILL_UNKNOWN, INQUIRY_LIMIT }
 
@@ -119,7 +125,7 @@ public class RefundProcessor {
         LocalDateTime now = now();
         RefundRequestRow r0 = mapper.findRefund(id);
         if (r0 == null || r0.targetPaymentId == null) return Result.SKIPPED;
-        CancelBalance bal = mapper.lockBalance(r0.targetPaymentId);
+        CancelBalance bal = lockBalanceAfterMember(r0.targetPaymentId);
         RefundRequestRow r = mapper.lockRefund(id);
         boolean open = "REQUESTED".equals(r.refundRequestStatusCd) || "PROCESSING".equals(r.refundRequestStatusCd);
         if (!open || r.nextProcessAt == null || r.nextProcessAt.isAfter(now)) return Result.SKIPPED;
@@ -192,7 +198,7 @@ public class RefundProcessor {
     private Result apply(long cancelId, PgResult res) {
         LocalDateTime now = now();
         PaymentRefundRow c0 = mapper.findCancel(cancelId);
-        mapper.lockBalance(c0.paymentId);
+        lockBalanceAfterMember(c0.paymentId);
         PaymentRefundRow c = mapper.lockCancel(cancelId);
         if (!"REQUESTED".equals(c.paymentRefundProcessStatusCd) && !"UNKNOWN".equals(c.paymentRefundProcessStatusCd)) return Result.SKIPPED;   // 다른 경로가 먼저 확정
         c.expectStatusCd = c.paymentRefundProcessStatusCd;
@@ -251,6 +257,7 @@ public class RefundProcessor {
     /** PG에서 이미 끝난 취소를 환불 행으로 옮기고 환불 요청을 완료로 (PYC-242). PG에 보내지 않는다. 호출자 트랜잭션 */
     void importCompleted(RefundRequestRow r0, List<RefundRequestService.PgCanceled> cancels, LocalDateTime now) {
         for (RefundRequestService.PgCanceled pc : cancels) {
+            // 결제 승인 트랜잭션이 이미 결제를 잠근 경로. PG_CONSOLE_CANCEL은 완료 안내 대상이 아니다.
             CancelBalance bal = mapper.lockBalance(r0.targetPaymentId);
             TaxSplit split = split(bal, pc.amount(), Long.MAX_VALUE);
             PaymentRefundRow c = new PaymentRefundRow();
@@ -335,7 +342,7 @@ public class RefundProcessor {
         Inquiry q = tx.execute(s -> {
             LocalDateTime now = now();
             PaymentRefundRow c0 = mapper.findCancel(cancelId);
-            mapper.lockBalance(c0.paymentId);
+            lockBalanceAfterMember(c0.paymentId);
             PaymentRefundRow c = mapper.lockCancel(cancelId);
             boolean open = "REQUESTED".equals(c.paymentRefundProcessStatusCd) || "UNKNOWN".equals(c.paymentRefundProcessStatusCd);
             if (!open || c.nextInquiryAt == null || c.nextInquiryAt.isAfter(now)) return null;
@@ -384,7 +391,7 @@ public class RefundProcessor {
         return tx.execute(s -> {
             LocalDateTime now = now();
             PaymentRefundRow c0 = mapper.findCancel(cancelId);
-            mapper.lockBalance(c0.paymentId);
+            lockBalanceAfterMember(c0.paymentId);
             PaymentRefundRow c = mapper.lockCancel(cancelId);
             if (!"UNKNOWN".equals(c.paymentRefundProcessStatusCd)) return Result.SKIPPED;
             c.pgResultCodeRawVal = err != null ? PaymentService.cut(err, 50) : PaymentService.cut(f.cancelStatus(), 50);
@@ -415,7 +422,7 @@ public class RefundProcessor {
     private Result resendNotFound(long cancelId, LocalDateTime inquiredAt) {
         LocalDateTime now = now();
         PaymentRefundRow c0 = mapper.findCancel(cancelId);
-        mapper.lockBalance(c0.paymentId);
+        lockBalanceAfterMember(c0.paymentId);
         PaymentRefundRow c = mapper.lockCancel(cancelId);
         if (!"UNKNOWN".equals(c.paymentRefundProcessStatusCd) || !inquiredAt.equals(c.lastInquiryAt)) return Result.SKIPPED;
         if (c.inquiryCnt >= props.inquiryMaxCount()) return inquiryLimit(c, ", PG에 거래 없음", now);
@@ -438,7 +445,7 @@ public class RefundProcessor {
     private boolean resendClaim(long cancelId, String expect) {
         LocalDateTime now = now();
         PaymentRefundRow c0 = mapper.findCancel(cancelId);
-        mapper.lockBalance(c0.paymentId);
+        lockBalanceAfterMember(c0.paymentId);
         PaymentRefundRow c = mapper.lockCancel(cancelId);
         if (!expect.equals(c.paymentRefundProcessStatusCd) || openException(c)) return false;
         if ("FAILED".equals(expect)) {
@@ -468,7 +475,7 @@ public class RefundProcessor {
         Send send = tx.execute(st -> {
             LocalDateTime now = now();
             PaymentRefundRow c0 = mapper.findCancel(paymentRefundId);
-            CancelBalance bal = mapper.lockBalance(c0.paymentId);
+            CancelBalance bal = lockBalanceAfterMember(c0.paymentId);
             PaymentRefundRow c = mapper.lockCancel(paymentRefundId);
             seen(c, seenStatusCd);
             if (!"FAILED".equals(c.paymentRefundProcessStatusCd) || !openException(c))
@@ -539,7 +546,7 @@ public class RefundProcessor {
         return tx.execute(st -> {
             LocalDateTime now = now();
             PaymentRefundRow c0 = mapper.findCancel(paymentRefundId);
-            mapper.lockBalance(c0.paymentId);
+            lockBalanceAfterMember(c0.paymentId);
             PaymentRefundRow c = mapper.lockCancel(paymentRefundId);
             seen(c, seenStatusCd);
             if (!"UNKNOWN".equals(c.paymentRefundProcessStatusCd) || !openException(c))
@@ -563,7 +570,7 @@ public class RefundProcessor {
         return tx.execute(st -> {
             LocalDateTime now = now();
             PaymentRefundRow c0 = mapper.findCancel(paymentRefundId);
-            mapper.lockBalance(c0.paymentId);
+            lockBalanceAfterMember(c0.paymentId);
             PaymentRefundRow c = mapper.lockCancel(paymentRefundId);
             seen(c, seenStatusCd);
             boolean unknown = "UNKNOWN".equals(c.paymentRefundProcessStatusCd);
@@ -589,7 +596,7 @@ public class RefundProcessor {
         return tx.execute(st -> {
             RefundRequestRow r0 = mapper.findRefund(refundRequestId);
             if (r0 == null) throw new BusinessException(ErrorCode.REFUND_REQUEST_NOT_FOUND, "환불 요청이 없습니다.");
-            if (r0.targetPaymentId != null) mapper.lockBalance(r0.targetPaymentId);
+            if (r0.targetPaymentId != null) lockBalanceAfterMember(r0.targetPaymentId);
             RefundRequestRow r = mapper.lockRefund(refundRequestId);
             if (seenStatusCd != null && !seenStatusCd.equals(r.refundRequestStatusCd))
                 throw new BusinessException(ErrorCode.PAYMENT_STATE_CHANGED, "환불 요청이 다른 처리에서 바뀌었습니다. 지금 " + r.refundRequestStatusCd);
@@ -626,7 +633,7 @@ public class RefundProcessor {
             r.nextProcessAt = now.plus(props.refundRequestClaimTimeout());
         } else {
             long remaining = r.paymentRefundAmt - r.paymentRefundCompletedAmt;
-            CancelBalance bal = r.targetPaymentId == null ? null : mapper.lockBalance(r.targetPaymentId);
+            CancelBalance bal = r.targetPaymentId == null ? null : lockBalanceAfterMember(r.targetPaymentId);
             if (bal != null && "APPROVED".equals(bal.paymentStatusCd) && bal.refundableAmt >= remaining) {
                 r.status("REQUESTED", now);
                 clearHold(r);

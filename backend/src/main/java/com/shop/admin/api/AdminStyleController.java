@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
@@ -175,6 +177,7 @@ public class AdminStyleController {
         return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
+    @Transactional
     @PutMapping("/styles/{styleId}/basic")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public Saved updateBasic(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody BasicRequest body) {
@@ -196,6 +199,7 @@ public class AdminStyleController {
         return r;
     }
 
+    @Transactional
     @PutMapping("/styles/{styleId}/content")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public Saved updateContent(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody ContentRequest b) {
@@ -209,6 +213,7 @@ public class AdminStyleController {
         return r;
     }
 
+    @Transactional
     @PutMapping("/styles/{styleId}/sale-detail")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public Saved updateSaleDetail(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody SaleDetailRequest b) {
@@ -304,6 +309,7 @@ public class AdminStyleController {
         return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
+    @Transactional
     @PutMapping("/skus/{skuId}")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public Saved updateSku(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long skuId, @RequestBody SkuRequest body) {
@@ -314,6 +320,7 @@ public class AdminStyleController {
     }
 
     /** 이미 파는 SKU의 사이즈 안내 문구 하나만 고친다 (사이즈수정 A). rowVer와 sizeNotice 밖의 칸이 있으면 400 */
+    @Transactional
     @PutMapping("/skus/{skuId}/size-notice")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public Saved updateSizeNotice(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long skuId, @RequestBody JsonNode body) {
@@ -338,6 +345,7 @@ public class AdminStyleController {
         return r;
     }
 
+    @Transactional
     @PostMapping("/styles/{styleId}/revision/approve")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
     public StyleRevisionService.Result approveRevision(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId,
@@ -416,6 +424,7 @@ public class AdminStyleController {
         return r;
     }
 
+    @Transactional
     @PostMapping("/style-media/{mediaId}/stop")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public StyleMediaService.Result stopMedia(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long mediaId, @Valid @RequestBody StopRequest body) {
@@ -425,6 +434,7 @@ public class AdminStyleController {
         return r;
     }
 
+    @Transactional
     @PostMapping("/style-media/{mediaId}/resume")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public StyleMediaService.Result resumeMedia(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long mediaId) {
@@ -512,6 +522,7 @@ public class AdminStyleController {
         return sets.list(skuId);
     }
 
+    @Transactional
     @PutMapping("/skus/{skuId}/set-components")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public SetComponentService.Saved saveSetComponents(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long skuId,

@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
@@ -67,6 +69,7 @@ public class AdminSupplyController {
         return item(p, req, id, "운영자재 품목 수정", Map.of());
     }
 
+    @Transactional
     @PostMapping("/supply-items/{id}/start")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> start(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody RowVer b) {
@@ -74,6 +77,7 @@ public class AdminSupplyController {
         return item(p, req, id, "운영자재 품목 사용 시작", Map.of());
     }
 
+    @Transactional
     @PostMapping("/supply-items/{id}/stop")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> stop(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody Stop b) {

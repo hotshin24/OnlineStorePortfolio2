@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
@@ -13,6 +13,7 @@ import { errorText } from "../../lib/errors";
 import { dateTime, num } from "../../lib/format";
 import { eventText, fetchInquiry, inquiryCall, useDetailAction, type InquiryDetail, type InquiryMessage } from "../../lib/inquiries";
 import { can, useMe } from "../../lib/session";
+import { LegalRequestPanel } from "./LegalRequestPanel";
 import { AbuseMarkDialog, AbuseUnmarkDialog, AssignDialog, CloseDialog, DeleteFileDialog, HideMessageDialog, HoldDialog, PhotoDialog } from "./InquiryDialogs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -89,13 +90,14 @@ function Body({ d, queryKey, reason }: { d: InquiryDetail; queryKey: unknown[]; 
             {d.abuse ? button("ABUSE_UNMARK", "악성 표시 거두기", "abuseRemove") : button("ABUSE_MARK", "악성 표시", "abuse")}</>}>
             {blocked && <p className={form.small}>{blocked.why}</p>}
             <InfoList rows={[
-              ["문의 번호", d.inquiryNo], ["유형", `${label(INQUIRY_TYPE, d.type)}${d.kind === "GENERAL" ? "" : ` · ${label(INQUIRY_KIND, d.kind)}`}`], ["접수", dateTime(d.receivedAt)], ["답변 목표", dateTime(d.dueAt)], ["첫 답변", d.firstRespondedAt ? dateTime(d.firstRespondedAt) : "아직 없음"],
+              ["문의 번호", d.inquiryNo], ["유형", `${label(INQUIRY_TYPE, d.type)}${d.kind === "GENERAL" ? "" : ` · ${label(INQUIRY_KIND, d.kind)}`}`], ["접수", dateTime(d.receivedAt)], [d.legalRequest ? "법정 답변 기한" : "답변 목표", dateTime(d.legalRequest ? d.legalRequest.legalDueAt : d.dueAt)], ["첫 답변", d.firstRespondedAt ? dateTime(d.firstRespondedAt) : "아직 없음"],
               ["담당", d.assignedAdminName ? `${d.assignedAdminName}${d.assignedAt ? ` (${dateTime(d.assignedAt)})` : ""}` : "없음"],
               ...(d.closedAt ? [["끝난 때", `${dateTime(d.closedAt)}${d.closeReason ? ` · ${label(INQUIRY_CLOSE_REASON, d.closeReason)}` : ""}`] as [string, string]] : []),
               ...(d.autoCloseHoldReason ? [["자동 종료", `보류: ${d.autoCloseHoldReason}`] as [string, string]] : []),
               ...(d.abuse ? [["악성 표시", <>{label(INQUIRY_ABUSE_REASON, d.abuse.reason)}{d.abuse.detail && ` · ${d.abuse.detail}`}<div className={styles.muted}><a href={`#message-${d.abuse.messageId}`}>그 글 보기</a> · {d.abuse.markedByName ?? "-"} · {dateTime(d.abuse.markedAt)}</div></>] as [string, ReactNode]] : []),
             ]} />
           </SectionCard>
+          <LegalRequestPanel d={d} queryKey={queryKey} reason={reason} />
           <SectionCard title="고객과 주문">
             <InfoList rows={[
               ["회원번호", d.memberNo ? link("MBR_MEMBER", `/members/${d.memberNo}`, d.memberNo) : "-"], ["주문번호", d.orderNo ? link("ORD_ORDER", `/orders/${d.orderNo}`, d.orderNo) : "-"], ...(d.claimNo ? [["반품 번호", d.claimNo] as [string, string]] : []),
@@ -185,9 +187,13 @@ function AnswerForm({ d, queryKey, reason, seen, onSeen, fixing, onFixEnd, onDon
   const [picked, setMode] = useState<Mode>("answer");
   const mode: Mode = can[picked].allowed ? picked : "memo";   // 끝난 문의면 메모만 남길 수 있다
   const [text, setText] = useState("");
-  const m = useDetailAction(queryKey, LISTS, () => (mode === "memo" ? inquiryCall(d.inquiryId, "memos", { body: text.trim() }, reason)
-    : inquiryCall(d.inquiryId, "answer", { body: text.trim(), askBack: mode === "ask", correctedMessageId: fixing, rowVersion: seen }, reason)), (r) => {
-    onDone(MODES[mode][2])(r);
+  const submittedMode = useRef<Mode>("memo");
+  const m = useDetailAction(queryKey, LISTS, () => {
+    submittedMode.current = mode;
+    return mode === "memo" ? inquiryCall(d.inquiryId, "memos", { body: text.trim() }, reason)
+    : inquiryCall(d.inquiryId, "answer", { body: text.trim(), askBack: mode === "ask", correctedMessageId: fixing, rowVersion: seen }, reason);
+  }, (r) => {
+    onDone(MODES[submittedMode.current][2])(r);
     setText("");
     onFixEnd();
   });
@@ -198,12 +204,12 @@ function AnswerForm({ d, queryKey, reason, seen, onSeen, fixing, onFixEnd, onDon
       {!can.answer.allowed && <p className={form.small}>{can.answer.why} 내부 메모만 남길 수 있습니다.</p>}
       <fieldset className={form.fieldset}>
         <legend className={form.legend}>무엇을 쓸까요</legend>
-        {(Object.keys(MODES) as Mode[]).map((k) => <label key={k} className={form.check}><input type="radio" name="mode" checked={mode === k} disabled={!can[k].allowed} onChange={() => { setMode(k); if (k === "memo") onFixEnd(); }} />{MODES[k][0]}</label>)}
+        {(Object.keys(MODES) as Mode[]).map((k) => <label key={k} className={form.check}><input type="radio" name="mode" checked={mode === k} disabled={m.isPending || !can[k].allowed} onChange={() => { setMode(k); if (k === "memo") onFixEnd(); }} />{MODES[k][0]}</label>)}
       </fieldset>
-      {fixing !== null && <p className={form.small}>앞의 답변을 바로잡는 글로 보냅니다. <button type="button" className={form.textLink} onClick={onFixEnd}>그냥 답변으로 쓰기</button></p>}
+      {fixing !== null && <p className={form.small}>앞의 답변을 바로잡는 글로 보냅니다. <button type="button" className={form.textLink} disabled={m.isPending} onClick={onFixEnd}>그냥 답변으로 쓰기</button></p>}
       <label className={form.field}>
         <span>{mode === "memo" ? "메모" : "고객에게 보낼 글"}</span>
-        <textarea id="inquiry-answer" className={form.control} rows={6} maxLength={5000} value={text} onChange={(e) => { if (text === "") onSeen(); setText(e.target.value); }} />
+        <textarea disabled={m.isPending} id="inquiry-answer" className={form.control} rows={6} maxLength={5000} value={text} onChange={(e) => { if (text === "") onSeen(); setText(e.target.value); }} />
       </label>
       {mode !== "memo" && <p className={form.small}>신분증 같은 서류를 이메일이나 사진으로 보내 달라고 적지 마세요.</p>}
       {m.error ? <p className={form.alert} role="alert">{errorText(m.error)}{!isApiError(m.error) || m.error.status >= 500 ? " 보내졌는지 위의 글에서 먼저 확인하세요." : ""}</p> : null}

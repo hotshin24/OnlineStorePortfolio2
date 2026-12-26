@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
@@ -64,6 +66,7 @@ public class AdminDiscountLimitController {
     }
 
     /** 늘리면 201과 승인 대기, 줄이면 201과 적용 */
+    @Transactional
     @PostMapping("/styles/{styleId}/discount-limit")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "READ")
     public ResponseEntity<Changed> change(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @RequestBody ChangeInput body) {
@@ -78,6 +81,7 @@ public class AdminDiscountLimitController {
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "READ")
     public List<Map<String, Object>> pending(@AuthenticationPrincipal AdminPrincipal p) { return limits.pending(p.adminUserId()); }
 
+    @Transactional
     @PostMapping("/discount-limit-changes/{id}/approve")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "APPROVE")
     public Changed approve(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody(required = false) DecisionRequest body) {

@@ -1,6 +1,7 @@
 package com.shop.admin.service;
 
 import com.shop.admin.domain.ActionLogRow;
+import com.shop.common.history.DataChangeLog;
 import com.shop.admin.mapper.AdminMapper;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -9,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 /**
- * 관리자 작업 로그 1행 (SY-8 A, 구현 IM-215 A). 작업 자체와 따로 커밋한다(REQUIRES_NEW, 접속 기록 AccessLogWriter와 같음).
+ * 관리자 작업 로그 1행 (SY-8 A, 구현 IM-215 A). 성공 기록은 업무 트랜잭션에 참여해 변경 로그와 함께 커밋한다. 거절 기록은 따로 커밋한다.
  * 작업 유형 값은 CHECK 없이 공통코드 값 목록이다 (시스템 정의서). 대상이 없는 작업은 대상 테이블·ID 둘 다 NULL (CK_SYS_ADMIN_ACTION_LOG_TARGET).
  */
 @Component
@@ -21,7 +22,7 @@ public class ActionLogWriter {
         this.mapper = mapper;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRED)
     public void write(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson, LocalDateTime at) {
         ActionLogRow r = new ActionLogRow();
         r.loggedAt = at;
@@ -32,10 +33,11 @@ public class ActionLogWriter {
         r.resultCd = "SUCCESS";
         r.referenceJson = referenceJson;
         mapper.insertActionLog(r);
+        DataChangeLog.actionWritten(r);
     }
 
     /** 대상 행이 있는 작업 (예: 주문 보류·해제·배송지 변경, 구현 IM-403 A·IM-405 A). 대상은 테이블 물리명 + 행 ID 값 참조 (SY-1 B) */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRED)
     public void write(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson, LocalDateTime at,
                       String targetTableNm, long targetId) {
         ActionLogRow r = new ActionLogRow();
@@ -49,6 +51,7 @@ public class ActionLogWriter {
         r.resultCd = "SUCCESS";
         r.referenceJson = referenceJson;
         mapper.insertActionLog(r);
+        DataChangeLog.actionWritten(r);
     }
 
     /** 대상 없는 작업 + 사유 상세 (접속 기록 점검 완료 PII_ACCESS_REVIEW, SY-34 A, 구현 IM-529 A). 새 작업 로그 ID를 돌려준다 */
@@ -88,6 +91,7 @@ public class ActionLogWriter {
         r.referenceJson = referenceJson;
         r.actionReasonCn = reasonDesc;
         mapper.insertActionLog(r);
+        DataChangeLog.actionWritten(r);
     }
 
     /** 막힌 일. 업무는 되돌려지므로 따로 커밋한다 (승인한 계좌와 달라 지급을 막음, WC-457 A) */
@@ -104,6 +108,7 @@ public class ActionLogWriter {
         r.resultCd = "FAILED";
         r.referenceJson = referenceJson;
         mapper.insertActionLog(r);
+        DataChangeLog.actionWritten(r);
     }
 
     private long insertWithReason(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
@@ -120,6 +125,7 @@ public class ActionLogWriter {
         r.referenceJson = referenceJson;
         r.actionReasonCn = reasonDesc;
         mapper.insertActionLog(r);
+        DataChangeLog.actionWritten(r);
         return r.adminActionLogId;
     }
 }

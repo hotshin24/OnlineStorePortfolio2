@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
@@ -102,6 +104,7 @@ public class AdminVendorReturnController {
     }
 
     /** 하도급 발주면 감액 서면(PDF)과 준 일시, 발주서의 조건 키를 함께 보낸다 */
+    @Transactional
     @PostMapping("/{returnNo}/approve")
     @AdminPermission(menu = "SCM_PURCHASE_ORDER", action = "APPROVE")
     public Map<String, Object> approve(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String returnNo, @RequestParam long rowVer,
@@ -129,6 +132,7 @@ public class AdminVendorReturnController {
     }
 
     /** finalDeductionAmt가 없으면 금액은 그대로. 하도급 발주의 금액이 늘면 새 감액 서면도 함께 */
+    @Transactional
     @PostMapping("/{returnNo}/settle")
     @AdminPermission(menu = "SCM_PURCHASE_ORDER", action = "APPROVE")
     public Map<String, Object> settle(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String returnNo, @RequestParam long rowVer,

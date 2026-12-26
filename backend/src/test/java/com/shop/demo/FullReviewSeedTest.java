@@ -140,7 +140,7 @@ class FullReviewSeedTest {
     private void assertDeductionJsonReferences(Connection c) throws Exception {
         for (String[] spec : List.of(
                 new String[]{"PAY_POINT_LEDGER", "POINT_DEDUCTION_JSON", "accrualLedgerId", "POINT_LEDGER_ID"},
-                new String[]{"PAY_DEPOSIT_LEDGER", "DEDUCTION_JSON", "creditLedgerId", "DEPOSIT_LEDGER_ID"})) {
+                new String[]{"PAY_DEPOSIT_LEDGER", "DEPOSIT_DEDUCTION_JSON", "creditLedgerId", "DEPOSIT_LEDGER_ID"})) {
             String sql = "SELECT COUNT(*) FROM `" + spec[0] + "` u JOIN JSON_TABLE(COALESCE(u.`" + spec[1]
                     + "`,JSON_ARRAY()), '$[*]' COLUMNS(ref_id BIGINT PATH '$." + spec[2] + "')) j ON TRUE LEFT JOIN `"
                     + spec[0] + "` p ON p.`" + spec[3] + "`=j.ref_id WHERE u.CREATED_BY='C33-018' AND (p.`"

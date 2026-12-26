@@ -171,6 +171,14 @@
 
     <!-- ================================================================ 결제 행 금액 (5-1 B) -->
 
+    <select id="lockMemberBeforePayment" resultType="java.lang.Long">
+        SELECT m.MEMBER_ID FROM PAY_PAYMENT p
+          JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
+          JOIN MBR_MEMBER m ON m.MEMBER_ID = o.MEMBER_ID
+         WHERE p.PAYMENT_ID = #{paymentId}
+         FOR SHARE OF m
+    </select>
+
     <select id="lockBalance" resultType="com.shop.payment.domain.CancelBalance">
         SELECT <include refid="balanceCols"/> FROM PAY_PAYMENT WHERE PAYMENT_ID = #{paymentId} FOR UPDATE
     </select>

@@ -370,6 +370,8 @@ class GuestInquiryTest {
         Received r = request(null, phone, "VIEW", "SELF", null);
         long id = id(r.inquiryNo());
         assertThat(r.dueDate()).isEqualTo(NOW.toLocalDate().plusDays(10));
+        assertThat(jdbc.queryForObject("SELECT DUE_AT FROM CLM_INQUIRY WHERE INQUIRY_ID = ?", LocalDateTime.class, id))
+                .isEqualTo(NOW.plusDays(10));
         codes.recover(identity(NAME, phone), r.inquiryNo(), ip());
         refused(ErrorCode.LEGAL_IDENTITY_REQUIRED, () -> legals.decide(id, 0, "ACCEPTED", null, null, ROOT));
         refused(ErrorCode.LEGAL_IDENTITY_REQUIRED, () -> legals.decide(id, 0, "PARTIALLY_LIMITED", "일부", null, ROOT));
@@ -381,6 +383,8 @@ class GuestInquiryTest {
         LocalDate later = NOW.toLocalDate().plusDays(20);
         legals.decide(id, 0, "DEFERRED", "자료를 모으는 중", later, ROOT);
         assertThat(rights(id)).containsEntry("result", "DEFERRED").containsEntry("dueDate", later).containsEntry("request", "VIEW");
+        assertThat(jdbc.queryForObject("SELECT DUE_AT FROM CLM_INQUIRY WHERE INQUIRY_ID = ?", LocalDateTime.class, id))
+                .isEqualTo(later.atStartOfDay());
         assertThat(state(r.inquiryNo())).isEqualTo("RECEIVED");
         deliver(id, 1);
         assertThat(jdbc.queryForObject("SELECT DEFERRAL_NOTIFIED_AT IS NOT NULL FROM CLM_INQUIRY_LEGAL_REQUEST WHERE INQUIRY_ID = ?", Boolean.class, id)).isTrue();
