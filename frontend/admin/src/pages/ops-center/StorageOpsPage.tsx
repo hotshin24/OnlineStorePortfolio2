@@ -105,7 +105,7 @@ function Collect({ d }: { d: OpsStorage }) {
   return (
     <section className={page.block} aria-labelledby="st-collect">
       <h2 id="st-collect">수집 상태</h2>
-      <div className={table.wrap} role="group" aria-label="수집 상태" tabIndex={0}>
+      <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="수집 상태" tabIndex={0}>
         <table className={table.table}>
           <thead><tr><th scope="col">무엇을</th><th scope="col">상태</th><th scope="col">마지막으로 성공한 때</th><th scope="col">재지 못한 것</th></tr></thead>
           <tbody>
@@ -117,7 +117,7 @@ function Collect({ d }: { d: OpsStorage }) {
             <ConnectionRow d={d} />
           </tbody>
         </table>
-      </div>
+      </div></details>
     </section>
   );
 }
@@ -166,14 +166,14 @@ function Disks({ d }: { d: OpsStorage }) {
       <h2 id="st-disk">디스크</h2>
       <DiskList name="맥북" v={d.outside} d={d} />
       <DiskList name="홈서버" v={d.home} d={d} />
-      <div className={`${table.wrap} ${page.gapTop}`} role="group" aria-label="Docker" tabIndex={0}>
+      <details><summary>표로 보기</summary><div className={`${table.wrap} ${page.gapTop}`} role="group" aria-label="Docker" tabIndex={0}>
         <table className={table.table}>
           <thead><tr><th scope="col">장비</th><th scope="col">Docker</th><th scope="col" className={table.num}>개수</th><th scope="col" className={table.num}>크기</th><th scope="col" className={table.num}>안 쓰는 것</th></tr></thead>
           <tbody>{docker.filter(([, v]) => v.state !== "OFF").flatMap(([name, v]) => (v.docker ? KINDS.filter((k) => v.docker!.some((x) => x.type === k)).map((k) => v.docker!.find((x) => x.type === k)!).map((x) => (
             <tr key={name + x.type}><td>{name}</td><th scope="row">{label(DOCKER, x.type)}</th><td className={table.num}>{num(x.count)}</td><td className={table.num}>약 {bytes(x.bytes)}</td><td className={table.num}>약 {bytes(x.reclaimableBytes)}</td></tr>
           )) : [<tr key={name}><td>{name}</td><td colSpan={4}>모름 (꺼져 있거나 재지 못함)</td></tr>]))}</tbody>
         </table>
-      </div>
+      </div></details>
       <p className={form.small}>안 쓰는 것이 지워도 된다는 뜻은 아닙니다. Docker가 반올림한 값이라 "약"을 붙였습니다.</p>
     </section>
   );
@@ -198,23 +198,23 @@ function Sizes({ d }: { d: OpsStorage }) {
         <KpiGrid colored label="DB 전체 크기" items={[["total", "전체", total.totalBytes], ["data", "데이터", total.dataBytes], ["index", "인덱스", total.indexBytes], ["free", "파일 안의 빈 곳", total.freeBytes]].map(([key, name, v]) => ({ key: key as string, label: name as string, value: v as number, format: bytes }))
           .concat([{ key: "cnt", label: "표", value: total.tableCnt ?? 0, format: (n) => `${num(n)}개` }])} />
         <HBarChart title="도메인마다 전체 크기" bars={domains.map((x) => ({ label: label(STORAGE_DOMAIN, x.domain), value: x.totalBytes }))} format={bytes} />
-        <div className={table.wrap} role="group" aria-label="도메인별 크기" tabIndex={0}>
+        <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="도메인별 크기" tabIndex={0}>
           <table className={table.table}>
             <thead><tr><th scope="col">도메인 (누르면 아래 표를 거름)</th><th scope="col" className={table.num}>표</th><th scope="col" className={table.num}>데이터</th><th scope="col" className={table.num}>인덱스</th><th scope="col" className={table.num}>전체</th><th scope="col" className={table.num}>예상 행 수</th></tr></thead>
             <tbody>{domains.map((x) => <tr key={x.domain}><th scope="row"><button type="button" className={page.toolSmall} aria-pressed={domain === x.domain} onClick={() => pick("domain", x.domain)}>{label(STORAGE_DOMAIN, x.domain)}</button></th><td className={table.num}>{num(x.tableCnt)}</td><td className={table.num}>{bytes(x.dataBytes)}</td><td className={table.num}>{bytes(x.indexBytes)}</td><td className={table.num}>{bytes(x.totalBytes)}</td><td className={table.num}>약 {num(x.estimatedRows)}</td></tr>)}</tbody>
           </table>
-        </div>
+        </div></details>
       </section>
       <section className={page.block} aria-labelledby="st-table">
         <h2 id="st-table">표별 크기 · {domain ? label(STORAGE_DOMAIN, domain) : "전체"}</h2>
         <p className={page.muted}>예상 행 수는 MySQL의 어림값입니다. 센 값이 아니고 크게 다를 수 있습니다.</p>
         <div className={styles.filter} role="group" aria-label="정렬">{SORTS.map(([k, n]) => <button key={k} type="button" className={page.toolSmall} aria-pressed={sort[0] === k} onClick={() => pick("sort", k)}>{n}</button>)}</div>
-        <div className={table.wrap} role="group" aria-label="표별 크기" tabIndex={0}>
+        <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="표별 크기" tabIndex={0}>
           <table className={table.table}>
             <thead><tr><th scope="col">표</th><th scope="col">도메인</th><th scope="col" className={table.num}>데이터</th><th scope="col" className={table.num}>인덱스</th><th scope="col" className={table.num}>전체</th><th scope="col" className={table.num}>파일 안의 빈 곳</th><th scope="col" className={table.num}>예상 행 수</th></tr></thead>
             <tbody>{shown.map((t) => <tr key={t.name}><th scope="row"><code>{t.name}</code></th><td className={table.nowrap}>{label(STORAGE_DOMAIN, t.domain)}</td><td className={table.num}>{bytes(t.dataBytes)}</td><td className={table.num}>{bytes(t.indexBytes)}</td><td className={table.num}>{bytes(t.totalBytes)}</td><td className={table.num}>{bytes(t.freeBytes)}</td><td className={table.num}>약 {num(t.estimatedRows)}</td></tr>)}</tbody>
           </table>
-        </div>
+        </div></details>
         {rows.length > FIRST && <p><button type="button" className={page.toolSmall} aria-expanded={all} onClick={() => setAll(!all)}>{all ? "접기" : `나머지 ${num(rows.length - FIRST)}개 펼치기`}</button></p>}
       </section>
     </>
@@ -227,7 +227,7 @@ function Files({ d }: { d: OpsStorage }) {
     <section className={page.block} aria-labelledby="st-file">
       <h2 id="st-file">실제 파일 크기와 로그</h2>
       {!f ? <p className={form.notice} role="note">DB 폴더의 파일 크기를 재지 못했습니다. 위의 크기는 MySQL이 계산한 논리 크기이고, 디스크의 파일은 이보다 큽니다.</p> : (
-        <div className={table.wrap} role="group" aria-label="파일 크기" tabIndex={0}>
+        <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="파일 크기" tabIndex={0}>
           <table className={table.table}>
             <thead><tr><th scope="col">DB</th>{["표 파일", "변경 기록 (binlog)", "redo", "undo", "임시 파일", "시스템 파일", "합"].map((n) => <th key={n} scope="col" className={table.num}>{n}</th>)}</tr></thead>
             <tbody>{f.map((x) => {
@@ -235,7 +235,7 @@ function Files({ d }: { d: OpsStorage }) {
               return <tr key={x.db}><th scope="row">{x.db}</th>{x.available ? [...v, v.reduce<number>((a, n) => a + (n ?? 0), 0)].map((n, i) => <td key={i} className={table.num}>{bytes(n)}</td>) : <td colSpan={7}>확인할 수 없음 (꺼져 있거나 읽지 못함)</td>}</tr>;
             })}</tbody>
           </table>
-        </div>
+        </div></details>
       )}
       <p className={form.small}>바깥에서 잰 때 {shortDateTime(d.outside.collectedAt)}. 파일은 위의 논리 크기보다 큽니다. 표 파일은 미리 넉넉히 잡아 두고, redo와 undo는 정해진 크기만큼 늘 자리를 차지합니다. binlog는 30일 지난 것을 MySQL이 지웁니다.</p>
     </section>
@@ -255,12 +255,12 @@ function DiskTrend({ d }: { d: OpsStorage }) {
   return (
     <>
       {days.length > 1 && <LineChart title="하루마다 디스크 쓴 양" labels={days.map((s) => s.slice(5))} format={bytes} empty="기록 없음" series={codes.map((k) => ({ name: label(DISK, k), values: days.map((s) => at(s, k)) }))} />}
-      <div className={table.wrap} role="group" aria-label="하루마다 디스크 쓴 양" tabIndex={0}>
+      <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="하루마다 디스크 쓴 양" tabIndex={0}>
         <table className={table.table}>
           <thead><tr><th scope="col">날짜</th>{codes.map((k) => <th key={k} scope="col" className={table.num}>{label(DISK, k)}</th>)}</tr></thead>
           <tbody>{[...days].reverse().map((s) => <tr key={s}><th scope="row" className={table.nowrap}>{s}</th>{codes.map((k) => <td key={k} className={table.num}>{at(s, k) == null ? "기록 없음" : bytes(at(s, k))}</td>)}</tr>)}</tbody>
         </table>
-      </div>
+      </div></details>
     </>
   );
 }
@@ -282,7 +282,7 @@ function Trend({ d }: { d: OpsStorage }) {
           {days.length > 1 && <LineChart title="하루마다 DB 크기 (논리 크기)" labels={days.map((s) => s.slice(5))} format={bytes} empty="기록 없음"
             series={[{ name: "전체", values: days.map((s) => at(s)?.totalBytes ?? null) }, ...big.map((k) => ({ name: label(STORAGE_DOMAIN, k), values: days.map((s) => at(s)?.domains[k] ?? null) }))]} />}
           <DiskTrend d={d} />
-          <div className={table.wrap} role="group" aria-label="하루마다 크기" tabIndex={0}>
+          <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="하루마다 크기" tabIndex={0}>
             <table className={table.table}>
               <thead><tr><th scope="col">날짜</th><th scope="col" className={table.num}>전체</th><th scope="col" className={table.num}>전날보다</th><th scope="col">가장 많이 는 도메인</th></tr></thead>
               <tbody>{[...days].reverse().map((s) => {
@@ -291,14 +291,14 @@ function Trend({ d }: { d: OpsStorage }) {
                 return <tr key={s}><th scope="row" className={table.nowrap}>{s}</th>{x ? <><td className={table.num}>{bytes(x.totalBytes)}</td><td className={table.num}>{y ? plus(x.totalBytes - y.totalBytes) : "전날 기록 없음"}</td><td>{top && top[1] > 0 ? `${label(STORAGE_DOMAIN, top[0])} ${plus(top[1])}` : "-"}</td></> : <td colSpan={3}>기록 없음</td>}</tr>;
               })}</tbody>
             </table>
-          </div>
+          </div></details>
           {months.length > 1 && (
-            <div className={`${table.wrap} ${page.gapTop}`} role="group" aria-label="달마다 크기" tabIndex={0}>
+            <details><summary>표로 보기</summary><div className={`${table.wrap} ${page.gapTop}`} role="group" aria-label="달마다 크기" tabIndex={0}>
               <table className={table.table}>
                 <thead><tr><th scope="col">달의 마지막 기록</th><th scope="col" className={table.num}>전체</th><th scope="col" className={table.num}>앞 달 기록보다</th></tr></thead>
                 <tbody>{months.map((x, i) => <tr key={x.date}><th scope="row" className={table.nowrap}>{x.date}</th><td className={table.num}>{bytes(x.totalBytes)}</td><td className={table.num}>{months[i + 1] ? plus(x.totalBytes - months[i + 1].totalBytes) : "-"}</td></tr>)}</tbody>
               </table>
-            </div>
+            </div></details>
           )}
           <p className={form.small}>표 크기는 MySQL의 통계라 날마다 고르게 늘지 않고 계단처럼 뜁니다. 하루치보다 몇 주의 흐름을 보세요. 디스크가 며칠 뒤 찰지는 이 값이 아니라 디스크의 하루 기록으로 계산합니다.</p>
         </>
@@ -311,7 +311,7 @@ function Keep({ d }: { d: OpsStorage }) {
   return (
     <section className={page.block} aria-labelledby="st-keep">
       <h2 id="st-keep">보관 기간과 파기</h2>
-      <div className={table.wrap} role="group" aria-label="보관 기간과 파기" tabIndex={0}>
+      <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="보관 기간과 파기" tabIndex={0}>
         <table className={table.table}>
           <thead><tr><th scope="col">표와 대상</th><th scope="col">보관 기간</th><th scope="col">지우는 작업</th><th scope="col">마지막 실행</th><th scope="col">근거</th></tr></thead>
           <tbody>{d.retention.map((r) => (
@@ -324,7 +324,7 @@ function Keep({ d }: { d: OpsStorage }) {
             </tr>
           ))}</tbody>
         </table>
-      </div>
+      </div></details>
       <p className={form.small}>기간이 지난 행이 몇 개 남았는지는 아직 세지 않습니다. 처리 건수는 작업 하나가 여러 표를 함께 다룬 합입니다.</p>
     </section>
   );
@@ -345,7 +345,7 @@ function Backup({ d }: { d: OpsStorage }) {
       {!places ? <p>백업 상태를 읽지 못했습니다. 백업이 없다는 뜻이 아닙니다.</p> : (
         <>
           <p>{places.map((p) => `${p.device} ${p.name} ${p.available ? `확인함${p.unfinishedCnt > 0 ? `, 복사하다 멈춘 파일 ${p.unfinishedCnt}개` : ""}` : "확인할 수 없음"}`).join(" · ")}</p>
-          <div className={table.wrap} role="group" aria-label="백업" tabIndex={0}>
+          <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="백업" tabIndex={0}>
             <table className={table.table}>
               <thead><tr><th scope="col">복사본</th><th scope="col">방법</th><th scope="col">복사한 때</th><th scope="col" className={table.num}>크기</th><th scope="col">검사값</th><th scope="col">복원 시험과 마지막 검증</th><th scope="col" className={table.num}>재고와 원장이 다른 행</th></tr></thead>
               <tbody>
@@ -358,7 +358,7 @@ function Backup({ d }: { d: OpsStorage }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </div></details>
         </>
       )}
       {d.home.state === "OK" && !d.home.places && <p className={form.notice} role="note">홈서버의 중앙 저장소는 아직 재지 않습니다. 백업이 없다는 뜻도 있다는 뜻도 아닙니다.</p>}
