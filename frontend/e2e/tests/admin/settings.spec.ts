@@ -15,13 +15,15 @@ const card = (page: Page, title: string | RegExp) =>
   page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: title, exact: typeof title === "string" }) }).last();
 
 // 근거: 공통코드 정책명세 common_content.py(CM-16 A, CM-20 A) — 정책값 변경은 값 행을 덮어쓰므로 재조회에도 변경·복원 값이 남는다.
-test("정책값: 수정 → 되돌림, 까닭 필수, 삭제 기간·승인 기준 값은 화면에서 못 바꿈", async ({ page, browserName }) => {
+test("정책값: 수정 → 되돌림, 까닭 필수, 삭제 기간·승인 기준 값은 화면에서 못 바꿈", async ({ page, browserName, admin }) => {
   // 접속 기록 점검 기준값 (다른 화면 테스트가 쓰지 않는 값)
   const key = ["PII_ACCESS_REVIEW_BULK_DOWNLOAD_SUBJECT_COUNT", "PII_ACCESS_LOG_REVIEW_CYCLE", "PII_ACCESS_REVIEW_AUTHENTICATION_FAILURE_COUNT"][browserNo(browserName)];
   await page.goto("/codes?policy=Y&group=SYSTEM_POLICY");
   const row = (k: string) => page.locator("main tbody tr").filter({ hasText: k });
   await expect(row("PII_ACCESS_LOG_RETENTION_PERIOD")).toContainText("화면에서 바꿀 수 없음");
   const before = (await row(key).locator("b").textContent())!.trim();
+  const group = await admin.call<{ values: { codeId: number; codeCd: string }[] }>("GET", "/api/admin/codes/groups/SYSTEM_POLICY");
+  const codeId = group.values.find(x => x.codeCd === key)!.codeId;
   const change = async (to: string) => {
     await row(key).getByRole("button", { name: "수정" }).click();
     const d = dialog(page, `정책값 ${key}`);
@@ -33,7 +35,21 @@ test("정책값: 수정 → 되돌림, 까닭 필수, 삭제 기간·승인 기�
     await expect(row(key).locator("b")).toHaveText(to);
   };
   try {
-    await change(String(Number(before) + 1));
+    const changed = String(Number(before) + 1);
+    await change(changed);
+    // 근거: common_content.py CM-20 A·sys_content.py SY-5 A — 정책값의 이전·이후 값이 같은 변경 로그에 기록된다.
+    const logs = await admin.call<{ items: { dataChangeLogId: number }[] }>("GET", `/api/admin/data-change-logs?targetTableNm=SYS_CODE&targetId=${codeId}&changedColumn=ATTR1_VAL`);
+    expect(logs.items.length).toBeGreaterThan(0);
+    const logId = logs.items[0].dataChangeLogId;
+    const saved = await admin.call<{ beforeValueJson: string; afterValueJson: string }>("GET", `/api/admin/data-change-logs/${logId}`);
+    expect(JSON.parse(saved.beforeValueJson)).toMatchObject({ ATTR1_VAL: before });
+    expect(JSON.parse(saved.afterValueJson)).toMatchObject({ ATTR1_VAL: changed });
+    await page.goto(`/action-logs/data-changes?id=${logId}`);
+    const values = card(page, "바뀐 값").getByRole("row").filter({ hasText: "ATTR1_VAL" });
+    await expect(values.locator("td").nth(1)).toHaveText(before);
+    await expect(values.locator("td").nth(2)).toHaveText(changed);
+    await page.reload();
+    await expect(values.locator("td").nth(2)).toHaveText(changed);
   } finally {
     await page.goto("/codes?policy=Y&group=SYSTEM_POLICY");
     await change(before);

@@ -72,6 +72,7 @@ test("관리자 계정: 발급 → 역할 부여 → 회수 → 정지 → 잠�
   await expect(card(page, "계정 상태")).toContainText("퇴사");
 });
 
+// 근거: adm_content.py AD-25 A·sys_content.py SY-41 A — 지정한 역할의 조회 권한은 재조회한 편집 표에 보존된다.
 test("역할: 만들기 → 권한 표 바꾸기 → 사용 중지 → 다시 사용", async ({ page }) => {
   const code = `E2E_${uid().toUpperCase()}`;
   const nm = `화면테스트 ${code.slice(-6)}`;
@@ -92,7 +93,9 @@ test("역할: 만들기 → 권한 표 바꾸기 → 사용 중지 → 다시 �
   await ok(page, `${nm} 권한 표 저장`, "저장");
   // 근거: adm_content.py 역할·권한, C34-003 1항 — 저장한 역할 권한을 새로 읽는다.
   await page.reload();
-  await expect(card(page, "권한 표")).toContainText("●");   // 저장하면 보기 모드, 가진 권한은 ●
+  await card(page, "권한 표").getByRole("button", { name: "권한 바꾸기" }).click();
+  await expect(card(page, "권한 표").getByRole("checkbox", { name: /조회$/ }).first()).toBeChecked();
+  await page.reload();
 
   await card(page, "역할 정보").getByRole("button", { name: "사용 중지" }).click();
   await reason(dialog(page, `${nm} 사용 중지`));
