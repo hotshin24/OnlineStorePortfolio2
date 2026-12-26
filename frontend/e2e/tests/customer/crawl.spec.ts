@@ -37,8 +37,17 @@ test("구조화 데이터의 가격·품절이 화면의 사이즈 단추와 같
     const buy = page.getByRole("region", { name: "Purchase options" }).filter({ has: page.getByRole("group", { name: "Size" }) });
     for (const v of mine) {
       const b = buy.getByRole("group", { name: "Size" }).getByRole("button", { name: new RegExp(`^${v.size}( \\(sold out\\))?$`) });
-      expect(await b.isEnabled(), v.sku).toBe(v.offers.availability.endsWith("/InStock"));
-      if (!v.offers.availability.endsWith("/InStock")) continue;
+      // 근거: prd_content.py 재입고 알림(42 세부 B), 32번 C32-036 — 품절 선택은 알림용이며 구매 가능과 다르다.
+      if (!v.offers.availability.endsWith("/InStock")) {
+        await expect(b).toContainText("sold out");
+        if (await b.isEnabled()) {
+          await b.click();
+          await expect(buy.getByRole("button", { name: "Add to Bag", exact: true })).toHaveCount(0);
+          await expect(buy.getByRole("button", { name: "Notify me when it's back", exact: true })).toBeVisible();
+        }
+        continue;
+      }
+      await expect(b).toBeEnabled();
       await b.click();
       await expect(buy.locator("strong").first()).toHaveText(`₩${Number(v.offers.price).toLocaleString("en-US")}`);
     }
