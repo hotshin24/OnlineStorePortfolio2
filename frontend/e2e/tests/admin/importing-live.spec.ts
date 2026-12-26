@@ -1,0 +1,78 @@
+import { randomUUID } from "node:crypto";
+import { pickStyle } from "../../lib/admin";
+import { expect, mdAdmin, test } from "../../lib/adminFixtures";
+
+const day = (n = 0) => new Date(Date.now() + 9 * 3600_000 + n * 86400_000).toISOString().slice(0, 10);
+const at = (n = 0) => new Date(Date.now() + 9 * 3600_000 + n * 86400_000).toISOString().slice(0, 19);
+const pdf = { name: "proof.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") };
+type Order = { purchaseOrderNo: string; rowVer: number };
+type Shipment = { cargoShipmentId: number; updatedAt: string | null; stageCd: string; items: { cargoShipmentItemId: number }[] };
+
+test("해외 조달: 외화 발주 → 선적 → 도착 → 통관, 부분 입고와 운송 손실 청구를 재조회", async ({ admin, page, browserName }) => {
+  test.setTimeout(180_000);
+  const md = await mdAdmin();
+  try {
+    const code = `E${randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase()}`;
+    const s = await pickStyle(admin, 50 + ["chromium", "firefox", "webkit"].indexOf(browserName));
+    const style = await admin.call<{ manufacturingCountry: string[]; skus: { skuId: number }[] }>("GET", `/api/admin/purchase-orders/styles/${s.STYLE_NO}`);
+    expect(style.manufacturingCountry.length).toBeGreaterThan(0);
+    const supplier = await md.call<{ externalVendorId: number; rowVer: number }>("POST", "/api/admin/suppliers", {
+      externalVendorId: null, vendor: { vendorCd: code, vendorNm: `해외시험 ${code}`, businessRegistrationNo: null, contractStartDt: null, contractEndDt: null },
+      terms: { sewing: false, fabric: false, trim: false, fullPackage: true, productionCountryCd: style.manufacturingCountry[0], paymentTermCd: "MONTH_END", paymentDayCnt: 30, defaultProductionMethodCd: "FOB", representativeNm: null, taxInvoiceAgreedDayNo: null, companySizeCd: "LARGE", companySizeConfirmedDt: day(), priorYearRevenueAmt: 1000000000000, agreedLeadDayCnt: null, defaultMoqPerColorQty: null, defaultMoqPerOrderQty: null, tradeCurrencyCd: "USD", incotermsCd: "FOB" }, contacts: [],
+    });
+    await md.call("POST", `/api/admin/suppliers/${supplier.externalVendorId}/trade-status`, { rowVer: supplier.rowVer, tradeStatusCd: "ACTIVE", reason: "실서버 시험", tradeEndDt: null });
+    const warehouses = await admin.call<{ warehouseId: number; warehouseNm: string }[]>("GET", "/api/admin/warehouses");
+    const warehouse = warehouses.find(x => x.warehouseNm.includes("이천"))!;
+    expect(warehouse).toBeTruthy();
+    let order = await md.call<Order>("POST", "/api/admin/purchase-orders", {
+      supplierVendorId: supplier.externalVendorId, styleNo: s.STYLE_NO, productionMethodCd: "FOB", manufacturingCountryCd: style.manufacturingCountry[0], supplierStyleNo: null, dueDt: day(20), deliveryWarehouseId: warehouse.warehouseId, paymentTermCd: "MONTH_END", paymentDayCnt: 30, currencyCd: "USD", incotermsCd: "FOB",
+      lines: [{ skuId: style.skus[0].skuId, supplierItemNo: null, orderQty: 10, unitPriceAmt: 20 }],
+      terms: { inspectionMethodCn: "입고 전수 검사", paymentMethodCn: "월말 계좌 이체", deductions: [], priceLinkageCd: "NOT_LINKED_AGREED", priceLinkageReasonCn: "시험 계약 미연동 합의", priceLinkage: null, issueMethodCd: "EMAIL", signMethodCd: "SEAL" },
+    });
+    const op = `/api/admin/purchase-orders/${order.purchaseOrderNo}`;
+    order = await md.upload<Order>(`${op}/document`, { file: pdf });
+    order = await md.call<Order>("POST", `${op}/submit`, { rowVer: order.rowVer });
+    await admin.call("POST", `${op}/confirm`, { rowVer: order.rowVer });
+    const options = await admin.call<{ plans: { inboundPlanId: number; purchaseOrderNo: string }[]; vendors: { externalVendorId: number; vendorTypeCd: string }[] }>("GET", `/api/admin/cargo-shipments/options?orderNo=${order.purchaseOrderNo}`);
+    const plan = options.plans.find(x => x.purchaseOrderNo === order.purchaseOrderNo)!;
+    const forwarder = options.vendors.find(x => x.vendorTypeCd === "FORWARDER")!;
+    const broker = options.vendors.find(x => x.vendorTypeCd === "CUSTOMS_BROKER")!;
+    expect(plan).toBeTruthy(); expect(forwarder).toBeTruthy(); expect(broker).toBeTruthy();
+    let ship = await admin.call<Shipment>("POST", "/api/admin/cargo-shipments", { billOfLadingNo: code, forwarderVendorId: forwarder.externalVendorId, transportModeCd: "SEA", loadingPortNm: "상하이", dischargePortNm: "부산", departedAt: at(-1), expectedArrivalAt: at(), containerCnt: 1, boxCnt: 1, items: [{ inboundPlanId: plan.inboundPlanId, shippedQty: 10 }] });
+    const sp = `/api/admin/cargo-shipments/${ship.cargoShipmentId}`;
+    await admin.call("POST", `${sp}/arrive`, { updatedAt: ship.updatedAt, arrivedAt: at() });
+    ship = await admin.call<Shipment>("GET", sp);
+    expect(ship.stageCd).toBe("ARRIVED");
+    await page.goto(`/cargo-shipments/${ship.cargoShipmentId}`);
+    await expect(page.locator("main")).toContainText(code);
+    // 통관 환율은 전역 시험 DB의 고시값을 읽는다. 없으면 시험을 실패시켜 준비 누락을 드러낸다.
+    await admin.call("PUT", `${sp}/customs`, { updatedAt: ship.updatedAt, customs: { importDeclarationNo: code, declaredDt: day(), customsBrokerVendorId: broker.externalVendorId, customsValueKrwAmt: 280000, customsDutyAmt: 0, importVatAmt: 28000, items: [{ cargoShipmentItemId: ship.items[0].cargoShipmentItemId, hsCodeNo: "6109100000", customsDutyRt: 0, dutyRateEvidenceCn: "시험 세율 증빙", goodsCustomsAmt: 280000, freightCustomsAmt: 0, insuranceCustomsAmt: 0, providedMaterialCustomsAmt: 0, otherCustomsAmt: 0, customsDutyAmt: 0, importVatAmt: 28000 }] } });
+    ship = await admin.call<Shipment>("GET", sp);
+    expect(ship.stageCd).toBe("DECLARED");
+    await admin.call("POST", `${sp}/clear`, { updatedAt: ship.updatedAt, clearedDt: day(), importTaxInvoiceNo: code });
+    expect((await admin.call<Shipment>("GET", sp)).stageCd).toBe("CLEARED");
+    await page.reload(); await expect(page.locator("main")).toContainText("통관");
+
+    // 열 장 중 여섯 장만 입고: 남은 네 장은 다음 입고 대상에 남아야 한다.
+    type Receipt = { receiptNo: string; rowVer: number; lines: { receiptLineId: number; receivedQty: number }[] };
+    let receipt = await admin.call<Receipt>("POST", "/api/admin/receipts", { warehouseId: warehouse.warehouseId, inboundPlanIds: [plan.inboundPlanId], expectedArrivalDt: day(), targetAt: null, responsibleAdminUserId: null });
+    const rp = `/api/admin/receipts/${receipt.receiptNo}`;
+    receipt = await admin.call<Receipt>("POST", `${rp}/arrive`, { rowVer: receipt.rowVer, arrivedAt: at(), arrivedBoxCnt: 1, incomingWaybillNo: null });
+    receipt = await admin.call<Receipt>("PUT", `${rp}/count`, { rowVer: receipt.rowVer, lines: [{ receiptLineId: receipt.lines[0].receiptLineId, countedQty: 6 }], extras: [] });
+    await admin.upload(`${rp}/complete?rowVer=${receipt.rowVer}&certificateIssuedAt=${encodeURIComponent(at())}`, { certificate: pdf });
+    const received = await admin.call<Receipt>("GET", rp);
+    expect(received.lines.reduce((n,x) => n+x.receivedQty,0)).toBe(6);
+    const expected = await admin.call<{ inboundPlanId: number; remainingQty: number }[]>("GET", `/api/admin/receipts/expected?orderNo=${order.purchaseOrderNo}`);
+    expect(expected.find(x => x.inboundPlanId === plan.inboundPlanId)?.remainingQty).toBe(4);
+    await page.goto(`/receipts/${receipt.receiptNo}`); await expect(page.locator("main")).toContainText(receipt.receiptNo);
+
+    const me = await md.call<{ adminUserId: number }>("GET", "/api/admin/me");
+    const claim = await md.call<{ cargoLossClaimNo: string; rowVer: number }>("POST", "/api/admin/cargo-loss-claims", { cargoShipmentId: ship.cargoShipmentId, lossClaimTypeCd: "CARRIER_COMPENSATION", counterpartyVendorId: forwarder.externalVendorId, lossConfirmedDt: day(), currencyCd: "USD", claimDueDt: day(20), claimDueBasis: "운송 계약 기한", responsibleAdminUserId: me.adminUserId, items: [{ cargoShipmentItemId: ship.items[0].cargoShipmentItemId, lostQty: 4, claimForeignAmt: 80 }] });
+    const cp = `/api/admin/cargo-loss-claims/${claim.cargoLossClaimNo}`;
+    const read = await admin.call<{ items: { lostQty: number }[]; claimForeignAmt: number }>("GET", cp);
+    expect(read.items[0].lostQty).toBe(4); expect(read.claimForeignAmt).toBe(80);
+    await page.goto(`/cargo-loss-claims/${claim.cargoLossClaimNo}`);
+    await expect(page.locator("main")).toContainText(claim.cargoLossClaimNo);
+    await page.reload(); await expect(page.locator("main")).toContainText("80");
+  } finally { await md.close(); }
+});

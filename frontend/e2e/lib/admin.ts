@@ -64,6 +64,12 @@ export class Admin {
     return (r.status() === 204 ? undefined : await r.json()) as T;
   }
 
+  async upload<T>(path: string, multipart: Record<string, string | { name: string; mimeType: string; buffer: Buffer }>): Promise<T> {
+    const r = await this.ctx.post(`${BACKEND}${path}`, { multipart, headers: await csrf(this.ctx) });
+    if (!r.ok()) throw new Error(`POST ${path}: ${r.status()} ${await r.text()}`);
+    return (r.status() === 204 ? undefined : await r.json()) as T;
+  }
+
   readonly reason = { "X-Access-Reason": "ORDER_DELIVERY" };
 
   /** 주문의 출고 요청 ID (출고 목록을 주문번호로) */
