@@ -76,19 +76,23 @@ public class AiAnswerReader {
      * @param forAdmin   관리자 화면이면 한국어, 고객 화면이면 영어로 안내한다
      * @param photo      사진 검색이면 사진에서 읽은 생김새를 받고, 같은 상품이라거나 사람을 말하는 글을 뺀다
      * @param photoSent  이번 말에 사진이 있었는가. 없으면 사진에서 읽었다는 것을 받지 않는다
+     * @param finder     상품 찾기의 글을 서버의 문장으로만 쓴다
      * @param voice      음성 쇼핑이면 한국어로 안내하고 화면 동작을 받는다
      */
-    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent, boolean meeting) {
-        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, false); }
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent, boolean meeting, boolean finder) {
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, false, false); }
+
+        /** 상품 찾기: 서버의 문장과 카드로만 ({@link FinderWords}, 찾기글-1 A) */
+        public Rules forFinder() { return new Rules(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, meeting, true); }
 
         /** 회의실의 부분: 모델의 글을 쓰지 않고 서버가 쓴다 (회의글-1 A) */
-        public Rules forMeeting() { return new Rules(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, true); }
+        public Rules forMeeting() { return new Rules(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, true, false); }
 
         public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) { this(menus, labels, draftFields, toolNames, forAdmin, false); }
 
-        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general) { this(menus, labels, draftFields, toolNames, forAdmin, general, false, false, false, false); }
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general) { this(menus, labels, draftFields, toolNames, forAdmin, general, false, false, false); }
 
-        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, false, voice, photo, photoSent, false); }
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, false, voice, photo, photoSent); }
 
         String say(String korean, String english) { return forAdmin || voice ? korean : english; }
     }
@@ -170,6 +174,13 @@ public class AiAnswerReader {
             Hit hit = found == null ? null : SearchAnswer.hit(found, no);
             if (found != null && (hit == null || products.size() == ProductSearch.SHOWN)) continue;
             products.add(new Product(no, rules.photo() ? PhotoWords.reason(features, hit == null ? null : hit.colorCd(), found) : reason(no, why, evidence) && !(rules.voice() ? VoiceClaims.claims(why) : over(why, evidence, rules)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
+        }
+        if (rules.finder()) {
+            products = FinderWords.cards(products, found);
+            Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
+            FinderWords.Said said = FinderWords.say(given, found, lastOf(evidence, "compare_products"), lastOf(evidence, "product_info"), rules.labels());
+            Choices choices = found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : PhotoWords.plain(asked(a.path("choices"), ok, found, search));
+            return new AiAnswer(said.text(), said.table() == null ? List.of() : List.of(said.table()), List.of(), List.of(), List.of(), products, List.of(), List.of(), search, choices);
         }
         boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
         if (unclear) products.clear();
@@ -469,6 +480,10 @@ public class AiAnswerReader {
     private static Result found(Map<String, Outcome> evidence) {
         SearchAnswer.Turn t = last(evidence, SearchAnswer.Turn.class);
         return t == null ? null : t.result();
+    }
+
+    private static Outcome lastOf(Map<String, Outcome> evidence, String tool) {
+        return evidence.entrySet().stream().filter(e -> e.getValue().ok() && e.getValue().tool().equals(tool)).max(java.util.Comparator.comparingInt(e -> Integer.parseInt(e.getKey().replaceAll("[^0-9]", "")))).map(Map.Entry::getValue).orElse(null);
     }
 
     private static BagPick picked(Map<String, Outcome> evidence) { return last(evidence, BagPick.class); }

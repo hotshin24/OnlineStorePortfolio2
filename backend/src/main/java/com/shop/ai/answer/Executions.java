@@ -100,7 +100,7 @@ public final class Executions {
     private static AiAnswer honest(AiAnswer a, List<String> names, boolean any, boolean korean, AiAnswerReader.Rules rules, boolean picks) {
         String said = korean ? (any ? "확인하지 못한 자료: " : "자료를 조회하지 못해 답하지 못했습니다: ") + String.join(", ", names) + ". " + NOT_FINE : "We couldn't check everything just now, so this answer may be incomplete. Please try again.";
         // 서버가 이미 쓴 글(고른 항목, 사진, 담기를 확인한 음성)은 그대로 두고 덧붙인다
-        boolean ours = picks || rules.photo() || rules.voice() && a.actions() != null && !a.actions().isEmpty();
+        boolean ours = picks || rules.photo() || rules.finder() || rules.voice() && a.actions() != null && !a.actions().isEmpty();
         String kept = !any && !picks ? "" : ours ? a.text() : Completion.anchored(a.text());
         List<Table> tables = picks ? a.tables() : a.tables().stream().map(t -> Completion.negative(t.title()) ? new Table("", t.columns(), t.rows(), t.rowPaths()) : t).toList();
         List<String> points = picks ? a.checkPoints() : a.checkPoints().stream().filter(p -> !Completion.negative(p)).toList();
