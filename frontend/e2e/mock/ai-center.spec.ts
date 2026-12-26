@@ -32,7 +32,7 @@ const tree = { readAt: T(14000), stale: false, value: { run: node({ runNo: "R1",
 const ops = (on: boolean) => ({ respondedAt: T(14000), enabled: true, engine: { running: on ? 2 : 0, runningMax: 8, modelCalls: 0, modelCallsMax: 8, dbAccesses: 0, dbAccessesMax: 2 },
   runs: { readAt: T(14000), stale: false, value: { active: on ? [run({ runNo: "A1", agentCd: "PRODUCT_FINDER", status: "RUNNING", endedAt: null, fake: true }), run({ runNo: "A2", agentCd: "PRICE_REVIEW", status: "ACCEPTED", startedAt: null, endedAt: null, fake: true })] : [], ended: on ? [run({})] : [] } },
   today: { readAt: T(14000), stale: false, value: { statuses: [], notJoined: [], calls: { modelCallCnt: 0, retryCnt: 0, failedCallCnt: 0, inputTokens: 0, outputTokens: 0, maxPermitWaitMs: null }, limitUsd: 1, settledUsd: 0, reservedUsd: 0, remainingUsd: 1 } } });
-const st = (agentCd: string, reasons: string[] = [], worksInMeeting = false) => ({ agentCd, running: reasons.length === 0, reasons, worksInMeeting, fake: true });
+const st = (agentCd: string, reasons: string[] = [], worksInMeeting: boolean | null = null) => ({ agentCd, use: "ADMIN", agentVer: 3, useStartedAt: null, running: reasons.length === 0, reasons, worksInMeeting, fake: true });
 const services = { readAt: T(14000), modelMode: "FAKE", services: [st("PRODUCT_FINDER"), st("IMAGE_PRODUCT_FINDER"), st("SIZE_HELPER", ["HIDDEN"]), st("STYLIST", ["HIDDEN"]), st("VOICE_SHOPPING", ["HIDDEN"]), st("OPERATIONS_MEETING"), st("PRICE_REVIEW", [], true), st("AD_LABEL_REVIEW"), st("SALES_ANALYST", ["HIDDEN"], true), st("OPERATIONS_ASSISTANT", ["HIDDEN"], true), st("DAILY_CHECK_EXPLAINER", ["HIDDEN"], true), st("BUSINESS_SIMULATOR", ["HIDDEN"]), st("PRODUCT_DRAFT", ["HIDDEN", "VERSION_NOT_STARTED"]), st("DESIGN_DOC", ["NOT_REGISTERED"]), st("VIRTUAL_CUSTOMER", ["NOT_REGISTERED"])] };
 const vf = (agentCd: string, state: string, o: object = {}) => ({ agentCd, state, agentVer: 3, commit: "0123456789ab", modelNm: "fake-1", promptVer: 3, fake: true, result: "정상", verifiedDt: "2026-12-26", verifiedBy: "시험 담당", unverifiedItems: ["실제 AI 응답"], limits: [], recheckReason: null, ...o });
 const verifications = { readAt: T(14000), items: [vf("PRODUCT_FINDER", "VERIFIED_TEST"), vf("PRICE_REVIEW", "VERIFIED_REAL", { fake: false, modelNm: "claude-haiku" }), vf("OPERATIONS_MEETING", "RECHECK", { recheckReason: "검증 이후 설정이 변경됨" }), vf("STYLIST", "UNVERIFIED")] };
@@ -122,6 +122,13 @@ test("서비스 상태 조회가 없는 서버에서는 중지가 아니라 확�
   await open(page, "/ai/services", true, { services: NONE, verifications: NONE });
   await expect(page.getByRole("status")).toContainText("확인 불가");
   await expect(page.locator("main")).not.toContainText(/❚❚ 중지|● 운영 중|검증 완료 \(/);
+});
+
+test("서버 전체가 요청을 받지 않으면 한 번 크게 알리고, 회의실도 멈췄으면 그렇다고 적는다", async ({ page }) => {
+  const all = services.services.map((x) => ({ ...x, running: false, reasons: ["SPEND_LIMIT"], worksInMeeting: x.worksInMeeting === null ? null : false }));
+  await open(page, "/ai/services", true, { services: [{ ...services, services: all }, 200] });
+  await expect(page.getByText("전체 서비스가 신규 요청을 받지 않습니다: AI 업체 지출 한도 도달")).toBeVisible();
+  await expect(page.getByText("HACDS 운영 회의실에서도 현재 사용할 수 없습니다.")).toHaveCount(4);
 });
 
 test("메뉴: 맨 위 한 묶음의 일곱 항목이 열리고, 지금 화면 하나만 켜진다", async ({ page }) => {

@@ -9,6 +9,7 @@ import { fetchAiUsage, fetchServices, fetchVerifications, STOP_REASON, type Serv
 import { daysAgo, num } from "../../../lib/format";
 import { canOps, clock, fetchOpsAi } from "../../../lib/opsCenter";
 import { useMe } from "../../../lib/session";
+import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
 import styles from "./Services.module.css";
 
@@ -47,6 +48,7 @@ export function ServicesPage() {
             : states.error ? "서비스 운영 상태를 불러오지 못했습니다. 중지를 뜻하지 않습니다." : "이 서버는 서비스 운영 상태를 제공하지 않아 '확인 불가'로 표시합니다."}
         </p>
       )}
+      {["MODEL_OFF", "SPEND_LIMIT"].filter((r) => list?.length && list.every((x) => x.reasons.includes(r))).map((r) => <p key={r} className={form.notice} role="note">전체 서비스가 신규 요청을 받지 않습니다: {label(STOP_REASON, r)}</p>)}
       <dl className={styles.how}>
         <div><dt>운영 상태</dt><dd>신규 요청을 받고 있는지 여부. 서버 설정값 기준</dd></div>
         <div><dt>검증 상태</dt><dd>개발에 참여하지 않은 담당자의 독립 검증 결과. 테스트 모델과 실제 AI를 구분</dd></div>
@@ -80,7 +82,7 @@ function Service({ s, st, v, running, cnt, customer, meeting }: { s: AiService; 
       {st && !st.running && <p className={styles.why}>중지 사유: {st.reasons.length ? st.reasons.map((r) => label(STOP_REASON, r)).join(", ") : "확인 불가"}</p>}
       {st && !st.running && OPEN_PARTS[s.agentCd] && <p className={styles.inside}>{OPEN_PARTS[s.agentCd]}</p>}
       {inMeeting && (st && !st.running && st.worksInMeeting ? <p className={styles.inside}><b>HACDS에서 사용 가능</b> 단독 실행은 중지되었으나 운영 회의실에서는 참여 에이전트로 동작합니다.</p>
-        : <p className={styles.inside}>HACDS 운영 회의실의 참여 에이전트입니다.</p>)}
+        : st?.worksInMeeting === false ? <p className={styles.inside}>HACDS 운영 회의실에서도 현재 사용할 수 없습니다.</p> : <p className={styles.inside}>HACDS 운영 회의실의 참여 에이전트입니다.</p>)}
       <p className={styles.place}>연동 기능: {s.place}</p>
       {customer && <p className={styles.place}>쇼핑몰 노출 여부는 쇼핑몰 배포 설정에 따르며 이 화면에서 확인할 수 없습니다.</p>}
       {v && v.state !== "UNVERIFIED" && <Detail v={v} />}
