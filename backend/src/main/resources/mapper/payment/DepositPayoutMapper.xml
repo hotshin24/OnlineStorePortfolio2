@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.payment.deposit.DepositPayoutMapper">
+    <sql id="cols">DEPOSIT_PAYOUT_REQUEST_ID AS ID, MEMBER_ID, REQUEST_KEY_VAL AS REQUEST_KEY, PAYOUT_STATUS_CD AS STATUS, PAYOUT_AMT AS AMOUNT, REQUESTED_AT, CANCELED_AT, COMPLETED_AT, FAILED_AT</sql>
+    <select id="findByKey" resultType="com.shop.payment.deposit.DepositPayoutMapper$Row">SELECT <include refid="cols"/> FROM PAY_DEPOSIT_PAYOUT_REQUEST WHERE REQUEST_KEY_VAL = #{key}</select>
+    <select id="find" resultType="com.shop.payment.deposit.DepositPayoutMapper$Row">SELECT <include refid="cols"/> FROM PAY_DEPOSIT_PAYOUT_REQUEST WHERE DEPOSIT_PAYOUT_REQUEST_ID = #{id}</select>
+    <select id="lock" resultType="com.shop.payment.deposit.DepositPayoutMapper$Row">SELECT <include refid="cols"/> FROM PAY_DEPOSIT_PAYOUT_REQUEST WHERE DEPOSIT_PAYOUT_REQUEST_ID = #{id} FOR UPDATE</select>
+    <select id="search" resultType="com.shop.payment.deposit.DepositPayoutMapper$Row">
+        SELECT <include refid="cols"/> FROM PAY_DEPOSIT_PAYOUT_REQUEST
+        <where>
+            <if test="memberId != null">MEMBER_ID = #{memberId}</if>
+            <if test="beforeId != null">AND DEPOSIT_PAYOUT_REQUEST_ID &lt; #{beforeId}</if>
+        </where>
+        ORDER BY DEPOSIT_PAYOUT_REQUEST_ID DESC LIMIT #{size}
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="DEPOSIT_PAYOUT_REQUEST_ID">
+        INSERT INTO PAY_DEPOSIT_PAYOUT_REQUEST (MEMBER_ID, PAYOUT_REQUEST_TYPE_CD, REQUEST_KEY_VAL, PAYOUT_STATUS_CD, PAYOUT_AMT, REQUESTED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, 'CUSTOMER_REQUEST', #{requestKey}, 'REQUESTED', #{amount}, #{requestedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="cancel">
+        UPDATE PAY_DEPOSIT_PAYOUT_REQUEST SET PAYOUT_STATUS_CD = 'CANCELED', CANCELED_AT = #{canceledAt},
+            UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+        WHERE DEPOSIT_PAYOUT_REQUEST_ID = #{id} AND MEMBER_ID = #{memberId} AND PAYOUT_STATUS_CD = 'REQUESTED'
+    </update>
+</mapper>

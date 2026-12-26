@@ -4,7 +4,7 @@ import { Dialog } from "./Dialog";
 import { DialogActions, MemoField } from "./DialogParts";
 import { Field } from "./Field";
 import { errorText } from "../../lib/errors";
-import { useAccessReason, type AccessReason } from "../../lib/accessReason";
+import { reasonReady, useAccessReason, type AccessReason } from "../../lib/accessReason";
 import { ACCESS_REASON, label } from "../../config/codes";
 import { num } from "../../lib/format";
 import { filePasswordProblem, PII_DOWNLOAD_MAX_ROWS, type PiiDownloadResult } from "../../lib/piiDownload";
@@ -40,10 +40,10 @@ export function PiiDownloadDialog({ title, groups, totalCnt, condition, marketin
   const pw2Problem = pw2 !== "" && pw2 !== pw ? "두 암호가 다릅니다." : null;
   const tooMany = totalCnt > PII_DOWNLOAD_MAX_ROWS;
   const marketing = pageReason?.code === "MARKETING";
-  const ok = !!pageReason && pageReason.code !== "" && !(marketing && marketingBlocked) && !tooMany && totalCnt > 0 && picked.length > 0
+  const ok = reasonReady(pageReason) && !(marketing && marketingBlocked) && !tooMany && totalCnt > 0 && picked.length > 0
     && desc.trim().length >= DESC_MIN && pw !== "" && !pwProblem && pw2 === pw;
   const m = useMutation({
-    mutationFn: () => onDownload(picked, { code: pageReason!.code, desc: desc.trim() }, pw),
+    mutationFn: () => onDownload(picked, { ...pageReason!, desc: desc.trim() }, pw),
     onSuccess: (fileName) => {
       setPw("");
       setPw2("");

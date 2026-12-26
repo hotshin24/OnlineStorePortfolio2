@@ -227,6 +227,57 @@ class ClosingServiceTest {
         jdbc.update("DELETE FROM INV_STOCK_SNAPSHOT WHERE CREATED_BY = 'TEST'");
     }
 
+    @Test
+    @DisplayName("정산이 확정된 달은 재고를 따로 확정하며 동시 두 확정 가운데 하나만 반영한다")
+    void finalizeAfterSettlementRace() throws Exception {
+        closing.close(last, NOTE, ADMIN);
+        String ym = ClosingLedgerGuard.YM.format(last);
+        var previous = jdbc.queryForList("SELECT * FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = ?", ym);
+        try {
+            // 승인된 정산 최종 상태를 시험 자료로 준비한다. 회계 검토를 우회하는 운영 코드는 만들지 않는다.
+            jdbc.update("""
+                    INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING
+                    (CLOSING_YM, SETTLEMENT_CLOSING_STATUS_CD, PRE_CLOSED_AT, CLOSED_AT, CLOSED_BY_ADMIN_USER_ID,
+                     OPEN_DIFFERENCE_CNT, HANDED_OVER_AT, HANDED_OVER_BY_ADMIN_USER_ID, FINALIZED_AT,
+                     FINALIZED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY)
+                    VALUES (?, 'FINALIZED', NOW(6), NOW(6), ?, 0, NOW(6), ?, NOW(6), ?, 'SYSTEM', 'TEST')
+                    ON DUPLICATE KEY UPDATE SETTLEMENT_CLOSING_STATUS_CD = 'FINALIZED',
+                    PRE_CLOSED_AT = NOW(6), PRE_CLOSED_BY_ADMIN_USER_ID = NULL,
+                    CLOSED_AT = NOW(6), CLOSED_BY_ADMIN_USER_ID = ?, OPEN_DIFFERENCE_CNT = 0,
+                    HANDED_OVER_AT = NOW(6), HANDED_OVER_BY_ADMIN_USER_ID = ?, FINALIZED_AT = NOW(6), FINALIZED_BY_ADMIN_USER_ID = ?
+                    """, ym, ADMIN, ADMIN, ADMIN, ADMIN, ADMIN, ADMIN);
+            var go = new java.util.concurrent.CyclicBarrier(2);
+            java.util.function.Supplier<String> attempt = () -> {
+                try {
+                    go.await(10, TimeUnit.SECONDS);
+                    return closing.finalizeMonth(last, ADMIN).monthlyClosingStatusCd;
+                } catch (BusinessException e) { return e.code().name(); }
+                catch (Exception e) { throw new IllegalStateException(e); }
+            };
+            var a = CompletableFuture.supplyAsync(attempt);
+            var b = CompletableFuture.supplyAsync(attempt);
+            assertThat(List.of(a.get(20, TimeUnit.SECONDS), b.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder("FINALIZED", "STOCK_CLOSING_NOT_ALLOWED");
+            var row = closing.months().stream().filter(r -> r.closingYm.equals(ym)).findFirst().orElseThrow();
+            assertThat(row.finalizedAt).isNotNull();
+            assertThat(row.finalizedByAdminUserId).isEqualTo(ADMIN);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'INV_MONTHLY_CLOSING' AND TARGET_ROW_ID = ? AND AFTER_STATUS_CD = 'FINALIZED'", Integer.class, row.monthlyClosingId)).isEqualTo(1);
+        } finally {
+            if (previous.isEmpty()) jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = ?", ym);
+            else {
+                var old = previous.getFirst();
+                jdbc.update("""
+                        UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = ?,
+                        PRE_CLOSED_AT = ?, PRE_CLOSED_BY_ADMIN_USER_ID = ?, CLOSED_AT = ?, CLOSED_BY_ADMIN_USER_ID = ?,
+                        OPEN_DIFFERENCE_CNT = ?, HANDED_OVER_AT = ?, HANDED_OVER_BY_ADMIN_USER_ID = ?,
+                        FINALIZED_AT = ?, FINALIZED_BY_ADMIN_USER_ID = ? WHERE CLOSING_YM = ?
+                        """, old.get("SETTLEMENT_CLOSING_STATUS_CD"), old.get("PRE_CLOSED_AT"), old.get("PRE_CLOSED_BY_ADMIN_USER_ID"),
+                        old.get("CLOSED_AT"), old.get("CLOSED_BY_ADMIN_USER_ID"), old.get("OPEN_DIFFERENCE_CNT"),
+                        old.get("HANDED_OVER_AT"), old.get("HANDED_OVER_BY_ADMIN_USER_ID"), old.get("FINALIZED_AT"), old.get("FINALIZED_BY_ADMIN_USER_ID"), ym);
+            }
+        }
+    }
+
     private boolean off() { return closing.reconcile(last).mismatches().stream().anyMatch(m -> m.stockId == 1); }
 
     @Test

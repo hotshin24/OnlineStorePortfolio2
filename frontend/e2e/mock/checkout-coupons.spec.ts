@@ -101,7 +101,7 @@ test("접근성과 넘침", async ({ page }) => {
 });
 
 test("못 쓰는 쿠폰은 까닭을 보이고, 빼기 전에는 주문하지 않는다", async ({ page }) => {
-  const { orders } = await open(page, { unused: (b) => (b.cartMemberCouponId ? { "2": "MIN_PURCHASE" } : {}) });
+  const { orders } = await open(page, { unused: (b): Record<string, string> => (b.cartMemberCouponId ? { "2": "MIN_PURCHASE" } : {}) });
   await pick(page, "Bag coupon", /for you/);
   await expect(slot(page, "Bag coupon").getByRole("alert")).toContainText("Your order doesn't reach the minimum for this coupon.");
   await agree(page);
@@ -118,7 +118,7 @@ test("못 쓰는 쿠폰은 까닭을 보이고, 빼기 전에는 주문하지 �
 test("주문할 때 거절되면 금액과 까닭을 다시 보인다 (목록에서 빠진 쿠폰의 이름도 남는다)", async ({ page }) => {
   let gone = false;
   const { orders } = await open(page, {
-    unused: (b) => (gone && b.cartMemberCouponId ? { "2": "BUDGET_EXHAUSTED" } : {}),
+    unused: (b): Record<string, string> => (gone && b.cartMemberCouponId ? { "2": "BUDGET_EXHAUSTED" } : {}),
     order: () => ((gone = true), [{ code: "COUPON_NOT_USABLE", unusedCoupons: { "2": "BUDGET_EXHAUSTED" } }, 409]),
   });
   await pick(page, "Bag coupon", /for you/);
@@ -134,7 +134,7 @@ test("주문할 때 거절되면 금액과 까닭을 다시 보인다 (목록에
 
 test("결제를 끝내지 않은 주문이 잡은 쿠폰: 그 주문으로 가는 길을 알린다", async ({ page }) => {
   let held = false;
-  await open(page, { unused: (b) => (held && b.cartMemberCouponId ? { "2": "NOT_USABLE" } : {}), order: () => ((held = true), [{ orderNo: "O1" }, 201]) });
+  await open(page, { unused: (b): Record<string, string> => (held && b.cartMemberCouponId ? { "2": "NOT_USABLE" } : {}), order: () => ((held = true), [{ orderNo: "O1" }, 201]) });
   await pick(page, "Bag coupon", /for you/);
   await expect(pay(page)).toHaveText("Pay now · ₩188,000");
   await agree(page);
@@ -181,7 +181,7 @@ test("주문 상세의 할인 줄과 취소 안내", async ({ page }) => {
 test("화면 사진", async ({ page }, info) => {
   const dir = process.env.SHOTS;
   test.skip(!dir);
-  await open(page, { unused: (b) => (b.cartMemberCouponId ? { "2": "MIN_PURCHASE" } : {}) });
+  await open(page, { unused: (b): Record<string, string> => (b.cartMemberCouponId ? { "2": "MIN_PURCHASE" } : {}) });
   await pick(page, "Lambswool Crewneck", /Knitwear 10%/);
   await pick(page, "Shipping coupon", /Free delivery/);
   await expect(pay(page)).toHaveText("Pay now · ₩180,000");

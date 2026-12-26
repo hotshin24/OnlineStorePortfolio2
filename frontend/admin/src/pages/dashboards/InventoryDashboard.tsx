@@ -62,7 +62,7 @@ function Body({ data }: { data: Dashboard }) {
     ] as const : []),
     ...(ships ? [
       { key: "overdue", color: "orange", name: "출고 기한 지남", value: count("OVERDUE"), unit: "건", sub: "OVERDUE" in todo ? "아직 나가지 않은 요청" : "제공하지 않는 서버", to: "OVERDUE" in todo ? "/shipments?overdue=true" : undefined },
-      { key: "dueSoon", color: "purple", name: "출고 기한 임박", value: count("DUE_SOON"), unit: "건", sub: soon === undefined ? undefined : `${n(soon)}시간 안`, to: "/shipments?dueSoon=true" },
+      { key: "dueSoon", color: "purple", name: `출고 기한 임박${soon === undefined ? "" : ` (${n(soon)}시간)`}`, value: count("DUE_SOON"), unit: "건", sub: soon === undefined ? undefined : `${n(soon)}시간 안`, to: "/shipments?dueSoon=true" },
     ] as const : []),
   ];
   return (

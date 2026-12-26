@@ -8,7 +8,7 @@ import { memberCall } from "@/lib/order";
 /** 둘은 서버가 따로다. 하나를 읽지 못하면 그쪽만 null */
 export type Balance = {
   points: { balanceAmt: number; scheduledAmt: number; /** 30일 안에 끝나는 합계와 그중 가장 이른 날 */ expiringAmt: number; firstExpiresDt: string | null; hasHistory: boolean } | null;
-  storeCredit: { balanceAmt: number; hasHistory?: boolean } | null;
+  storeCredit: { balanceAmt: number; payoutableAmt?: number; hasHistory?: boolean } | null;
 };
 export type Entry = {
   ledgerId: number;

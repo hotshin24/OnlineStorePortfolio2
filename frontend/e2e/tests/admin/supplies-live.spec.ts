@@ -10,7 +10,7 @@ const said = (page: Page, text: string | RegExp) => expect(page.getByRole("statu
 
 test("운영자재: 등록부터 폐기까지 이어지고 화면의 수량이 원장의 합계와 같다", async ({ page, admin }) => {
   test.setTimeout(240_000);
-  const name = `화면시험 테이프 ${Date.now().toString(36).slice(-5)}`;
+  const name = `화면시험 테이프 ${`${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`}`;
   await page.goto("/supply-items");
   await btn(page, "품목 등록").click();
   let d = dialog(page, "품목 등록");

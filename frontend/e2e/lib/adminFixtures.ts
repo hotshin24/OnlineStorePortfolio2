@@ -101,3 +101,12 @@ export async function raiseLimit(styleId: number, rt: number): Promise<void> {
 }
 /** 할인 한도를 승인하는 쪽 (이정민). 두 번째 최고 관리자와 같은 세션을 쓴다: 한 사람이 두 번 로그인하지 않게 */
 export const planAdmin = secondAdmin;
+
+/** 전역 준비가 만든 MD 권한을 확인한다. 병렬 시험 중 역할을 바꾸면 다른 시험의 세션이 끝나므로 여기서 부여하지 않는다. */
+export async function letMdWrite(_admin: Admin, menus: string[]): Promise<void> {
+  const md = await mdAdmin();
+  try {
+    const me = await md.call<{ permissions: string[] }>("GET", "/api/admin/me");
+    for (const menu of menus) expect(me.permissions, `전역 준비에 MD의 ${menu}:WRITE 권한이 필요함`).toContain(`${menu}:WRITE`);
+  } finally { await md.close(); }
+}

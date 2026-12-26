@@ -230,6 +230,29 @@ class MediaUsageTest {
     }
 
     @Test
+    @DisplayName("같은 행 버전으로 내림 요청 두 건이 겹치면 한 건만 반영하고 나머지는 버전 충돌이다")
+    void concurrentTakedownRequests() throws Exception {
+        long id = posted(media, null, null, null);
+        int version = ver(id);
+        CyclicBarrier go = new CyclicBarrier(2);
+        java.util.concurrent.Callable<String> request = () -> {
+            go.await(10, TimeUnit.SECONDS);
+            try {
+                run(() -> service.requestTakedown(id, version, "SCHEDULE_END", A));
+                return "OK";
+            } catch (com.shop.common.persistence.RowVersionConflictException e) { return "CONFLICT"; }
+        };
+        try (ExecutorService ex = Executors.newFixedThreadPool(2)) {
+            var first = ex.submit(request);
+            var second = ex.submit(request);
+            assertThat(List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder("OK", "CONFLICT");
+        }
+        assertThat(state(id)).isEqualTo("TAKEDOWN_REQUESTED");
+        assertThat(ver(id)).isEqualTo(version + 1);
+    }
+
+    @Test
     @DisplayName("매일 작업: 끝난 것은 내림 요청, 곧 끝나는 것은 한 번만 알림. 계약을 늘리면 끝나기 전에 다시 알린다")
     void daily() {
         long rights = posted(media, null, NOW.plusDays(40), null), plan = posted(media, null, NOW.plusDays(200), NOW.plusDays(3)), far = posted(media, null, null, null);

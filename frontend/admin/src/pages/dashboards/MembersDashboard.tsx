@@ -28,7 +28,7 @@ export function MembersDashboard() {
         return (
           <>
             <Section id="mbr-status" title="회원 현황" note="테스트 계정 제외" link={<Link to="/members">회원 목록 ›</Link>}>
-              <KpiGrid colored label="회원 현황" items={[
+              <div className={d.memberStatus}><KpiGrid colored label="회원 현황" items={[
                 { key: "join", label: "오늘 가입", value: n(st.joinToday), unit: "명", delta: n(st.joinDelta), deltaLabel: "어제 대비", to: `/members?from=${today}&to=${today}` },
                 { key: "month", label: "이번 달 가입", value: n(st.joinMonth), unit: "명", to: `/members?from=${monthFrom}&to=${today}` },
                 { key: "login", label: "오늘 로그인", value: n(st.loginToday), unit: "명", help: "오늘 마지막으로 로그인한 회원 수" },
@@ -36,17 +36,17 @@ export function MembersDashboard() {
                 { key: "wdp", label: "탈퇴 유예 중", value: n(st.withdrawalPending), unit: "명", to: "/members?status=WITHDRAWAL_PENDING" },
                 { key: "dor", label: "휴면", value: n(st.dormant), unit: "명", to: "/members?status=DORMANT" },
                 { key: "all", label: "전체 회원", value: n(st.total), unit: "명", sub: "정상·휴면·탈퇴 유예·정지" },
-              ]} />
+              ]} /></div>
             </Section>
             <div className={d.two}>
               <Section id="mbr-trend" title="최근 14일 가입·탈퇴" note="일 회원 통계 (오늘은 바로 센 값)">
                 <div className={d.stack}>
-                  <LineChart title="최근 14일 가입·탈퇴·휴면 전환" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}명`}
+                  {trend.every((r) => n(r.joinCnt) === 0 && n(r.withdrawalConfirmedCnt) === 0) ? <p className={form.small}>이 기간에는 없습니다</p> : <LineChart title="최근 14일 가입·탈퇴·휴면 전환" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}명`}
                     series={[
                       { name: "가입", values: trend.map((r) => n(r.joinCnt)) },
                       { name: "탈퇴 확정", values: trend.map((r) => n(r.withdrawalConfirmedCnt)) },
                       { name: "휴면 전환", values: trend.map((r) => n(r.dormantConvertedCnt)) },
-                    ]} />
+                    ]} />}
                   <details><summary>표로 보기</summary><div className={table.wrap}>
                     <table className={table.table}>
                       <thead><tr><th>날짜</th><th className={table.num}>가입</th><th className={table.num}>탈퇴 확정</th><th className={table.num}>휴면 전환</th></tr></thead>
