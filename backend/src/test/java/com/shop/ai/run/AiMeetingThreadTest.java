@@ -198,4 +198,23 @@ class AiMeetingThreadTest extends AiHostileBase {
             jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET MAX_REQUESTED_DISCOUNT_RT = ?, APPROVAL_BASIS_JSON = ? WHERE PRICE_CHANGE_REQUEST_NO = ?", q.get("M"), q.get("B"), COAT);
         }
     }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("승인 부탁의 갈래: 총괄이 무엇을 골라도, 부탁이면 하지 않았다는 말이 먼저이고 요청은 그대로 결재 대기다. 부탁이 아닌데 잘못 골라도 결론의 사실은 그대로 있다")
+    @ValueSource(strings = {"APPROVE|그럼 그렇게 진행해 주세요.", "REJECT|이건 안 되겠네요, 돌려보내 주세요.", "NONE|그럼 승인해 줘.", "승인|그럼 승인해 줘.", "APPROVE|재고가 충분한지 알려 주세요."})
+    void decide(String c) {
+        pending(COAT);
+        AiSubject me = login(1);
+        String how = c.split("\\|")[0], q = c.split("\\|")[1];
+        Map<String, Object> r = turn(me, "dec-1-" + Math.abs(c.hashCode()), "UNKNOWN", "현재 결재 대기 중인 할인 요청을 검토해 주세요.", null, PRICE, OPS);
+        model.clear();
+        model.thenText(MEETING, "{\"scope\":\"ONE\",\"decide\":\"" + how + "\",\"parts\":[{\"agent\":\"" + PRICE + "\",\"question\":\"조회\"},{\"agent\":\"" + OPS + "\",\"question\":\"조회\"}]}").thenText(MEETING, "{\"order\":[],\"conflicts\":[]}")
+                .thenTools(PRICE, new ToolCall("p", "price_requests", Map.of("approval", "PENDING"))).thenText(PRICE, PICKS).thenTools(OPS, new ToolCall("a", "stock_search", Map.of())).thenText(OPS, json("읽음"));
+        r = done(me, accept(me, MEETING, "thread-dec-2-" + Math.abs(c.hashCode()), (String) r.get("conversationNo"), q));
+        String text = ((Map<?, ?>) r.get("answer")).get("text").toString();
+        assertThat(text).as(c).startsWith(how.equals("REJECT") ? "반려는 하지 않았습니다." : "승인은 하지 않았습니다.");
+        assertThat(about(r)).containsExactly(COAT_NO);
+        assertThat(String.valueOf(meeting(r).get("products"))).contains("maxDiscountRt=33.4", "주문 가능 재고");
+        assertThat(jdbc.queryForObject("SELECT PRICE_CHANGE_APPROVAL_STATUS_CD FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO=?", String.class, COAT)).isEqualTo("PENDING");
+    }
 }
