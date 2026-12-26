@@ -1,0 +1,50 @@
+import { browserNo, pickStyle } from "../../lib/admin";
+import { expect, mdAdmin, planAdmin, test } from "../../lib/adminFixtures";
+import { H } from "../../lib/member";
+
+test("연관 상품: 등록 → 고객에게 노출 → 숨기기 → 재조회해 제외", async ({ admin, page, shop, browserName }) => {
+  const base = await pickStyle(admin, 60 + browserNo(browserName) * 2);
+  const target = await pickStyle(admin, 61 + browserNo(browserName) * 2);
+  const path = `/api/admin/styles/${base.STYLE_ID}/relations`;
+  const title = `함께 입기 ${Date.now()}`;
+  await admin.call("POST", path, { baseColorId: null, type: "COORDINATION", styleId: target.STYLE_ID, colorId: null, title, startAt: null, endAt: null });
+  type Relation = { relationId: number; rowVersion: number; title: string; on: boolean };
+  const read = async () => (await admin.call<{ items: Relation[] }>("GET", path)).items.find(x => x.title === title)!;
+  const row = await read();
+  expect(row).toBeTruthy(); expect(row.on).toBe(true);
+  const seen = async () => {
+    const r = await shop.customer.get(`/api/products/${base.STYLE_NO}/related`, { headers: H });
+    expect(r.ok(), await r.text()).toBe(true);
+    return (await r.text()).includes(title);
+  };
+  expect(await seen()).toBe(true);
+  await page.goto(`/products/styles/${base.STYLE_ID}`);
+  await expect(page.locator("main")).toContainText(title);
+  await admin.call("PUT", `${path}/${row.relationId}/on`, { rowVersion: row.rowVersion, on: false });
+  expect((await read()).on).toBe(false); expect(await seen()).toBe(false);
+  await page.reload();
+  await expect(page.getByRole("row").filter({ hasText: title })).toContainText("숨김");
+});
+
+test("할인 한도: MD 요청 → 다른 관리자 승인 → 재조회, 원래 한도로 복원", async ({ admin, page, browserName }) => {
+  const style = await pickStyle(admin, 70 + browserNo(browserName));
+  const path = `/api/admin/styles/${style.STYLE_ID}/discount-limit`;
+  type Limit = { limitRt: number | null; endAt: string | null; effectiveRt: number; history: { id: number; statusCd: string }[] };
+  const md = await mdAdmin(), plan = await planAdmin();
+  try {
+    const before = await admin.call<Limit>("GET", path);
+    const rt = Math.min(100, before.effectiveRt + 1);
+    expect(rt).toBeGreaterThan(before.effectiveRt);
+    const pending = await md.call<{ id: number; statusCd: string }>("POST", path, { limitRt: rt, endAt: null, reasonCd: "SEASON_OFF", reasonCn: "한도 실서버 시험", seenLimitRt: before.limitRt, seenEndAt: before.endAt });
+    expect(pending.statusCd).toBe("PENDING");
+    expect((await admin.call<Limit>("GET", path)).effectiveRt).toBe(before.effectiveRt);
+    await plan.call("POST", `/api/admin/discount-limit-changes/${pending.id}/approve`, { comment: "분리 승인 시험" });
+    expect((await admin.call<Limit>("GET", path)).effectiveRt).toBe(rt);
+    await page.goto(`/products/styles/${style.STYLE_ID}`);
+    await expect(page.locator("main")).toContainText("한도 실서버 시험");
+    const current = await admin.call<Limit>("GET", path);
+    await md.call("POST", path, { limitRt: before.limitRt, endAt: before.endAt, reasonCd: "INPUT_CORRECTION", reasonCn: "시험 전 한도 복원", seenLimitRt: current.limitRt, seenEndAt: current.endAt });
+    expect((await admin.call<Limit>("GET", path)).effectiveRt).toBe(before.effectiveRt);
+    await page.reload(); await expect(page.locator("main")).toContainText("시험 전 한도 복원");
+  } finally { await md.close(); await plan.close(); }
+});
