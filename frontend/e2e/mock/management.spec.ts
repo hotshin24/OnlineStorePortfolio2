@@ -169,6 +169,7 @@ test("분류 칸을 누르면 같은 기간의 상품 통계로. 음수인 분�
   expect(tiles.reduce((a, x) => a + Number(/([\d.]+)억원/.exec(x.title)![1]) * 10, 0)).toBe(CATS.reduce((a, c) => a + Math.max(0, c[2]) * 10, 0));
   await expect(box.getByRole("link", { name: /머플러/ })).toHaveCount(0);
   await expect(box).toContainText("분류 1개는 표에만 있습니다");
+  await expect(box).toContainText(`기타에 묶인 것까지 ${CATS.filter((c) => c[2] > 0 && c[2] < c[3]).length}개`);
   await box.getByText("표로 보기").click();
   await expect(box.getByRole("row", { name: /머플러/ })).toContainText("-100,000,000원");
   await expect(box.getByRole("row", { name: /미디/ })).toContainText("비교 없음");
