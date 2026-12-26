@@ -59,7 +59,7 @@ export function ProductsDashboard() {
               </Section>
             </div>
             <Section id="prd-todo" title="처리할 일" note="지금 남은 건">
-              <TodoGrid label="상품 처리할 일" cells={cells} />
+              <TodoGrid label="상품 처리할 일 · 반려와 검수 우선" cells={[...cells].sort((a, b) => ["REJECTED", "MODIFICATION_REQUESTED", "REVIEW_REQUESTED", "MEDIA_PENDING", "PRICE_APPROVAL", "PRICE_SCHEDULED", "DRAFT"].indexOf(a.key) - ["REJECTED", "MODIFICATION_REQUESTED", "REVIEW_REQUESTED", "MEDIA_PENDING", "PRICE_APPROVAL", "PRICE_SCHEDULED", "DRAFT"].indexOf(b.key))} />
             </Section>
             <div className={d.two}>
               <Section id="prd-season" title="시즌별 상품" note="최근 시즌 8개">

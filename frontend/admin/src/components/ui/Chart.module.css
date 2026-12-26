@@ -4,6 +4,7 @@
  * 그리드·축은 옅게, 선 2px, 점 8px, 막대 끝 4px 둥글게. 그래프 아래(또는 옆)에 늘 같은 숫자의 표가 있다.
  */
 .chart {
+  container-type: inline-size;
   margin: 0 0 var(--sp20);
   padding: var(--sp15) var(--sp20);
   background: var(--c-surface);
@@ -221,3 +222,5 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+@container (max-width: 420px) { .donut { grid-template-columns: minmax(0, 1fr); } .donut > svg { width: 180px; max-width: 100%; margin-inline: auto; } }

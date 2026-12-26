@@ -45,7 +45,8 @@
 
 .late a,
 .late span {
-  outline: 2px solid var(--c-text);
+  outline: 2px solid var(--c-series-2);
+  background: color-mix(in srgb, var(--c-series-2) 10%, var(--c-paper));
   outline-offset: -2px;
 }
 
