@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { AiRunBadge } from "../../../components/ai/AiRunBadge";
 import { BriefLanes } from "../../../components/ai/BriefLanes";
 import { ServiceIcon } from "../../../components/ai/ServiceIcon";
+import { KpiGrid } from "../../../components/ui/KpiGrid";
 import { HBarChart } from "../../../components/ui/HBarChart";
 import { ColorKpi, type ColorKpiItem } from "../../../components/ui/ColorKpi";
 import { Panel, PanelEmpty, PanelFailed, PanelNote, StaleNote, type PanelQuery } from "../../../components/ui/Panel";
@@ -131,10 +132,15 @@ export function CenterPage() {
 
         <Panel title="품질 검증" sub={tests.data?.items[0] && `최근 시험 ${shortDateTime(tests.data.items[0].openedAt)}`} to="/ai/test-runs" link="검증 결과" q={tests} className={styles.wide}>
           {tests.data && (tests.data.items.length === 0 ? <PanelEmpty>이 데이터베이스에 가상 고객 시험 기록이 없습니다.</PanelEmpty> : tests.data.items.slice(0, 1).map((t) => (
-            <dl key={t.runNo} className={styles.quality}>
-              <div><dt>가상 고객</dt><dd>{num(t.customerCnt)}명</dd></div><div><dt>통과</dt><dd>{num(t.passedCnt)}</dd></div><div><dt>한도 도달로 중단</dt><dd>{num(t.limitedCnt)}</dd></div><div><dt>결함 발견</dt><dd>{num(t.defectCnt)}</dd></div>
-              <div><dt>사용 모델</dt><dd>{t.fake ? "테스트 모델" : "실제 모델"}</dd></div>
-            </dl>
+            <div key={t.runNo}>
+              <KpiGrid colored label="최근 품질 검증" items={[
+                { key: "customers", label: "가상 고객", value: t.customerCnt, unit: "명" },
+                { key: "passed", label: "통과", value: t.passedCnt, unit: "명" },
+                { key: "limited", label: "한도 도달로 중단", value: t.limitedCnt, unit: "명" },
+                { key: "defect", label: "결함 발견", value: t.defectCnt, unit: "명" },
+              ]} />
+              <PanelNote>사용 모델: {t.fake ? "테스트 모델" : "실제 모델"}. 최신 시험 기록의 결과이며 현재 운영 상태를 뜻하지 않습니다.</PanelNote>
+            </div>
           )))}
         </Panel>
       </div>

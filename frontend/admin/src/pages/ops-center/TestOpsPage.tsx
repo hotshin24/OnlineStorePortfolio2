@@ -1,4 +1,6 @@
-import { StackBars } from "../../components/ui/StackBars";
+import { DonutChart } from "../../components/ui/DonutChart";
+import { KpiGrid } from "../../components/ui/KpiGrid";
+import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { fetchOpsTests, type TestResult } from "../../lib/opsCenter";
 import { num } from "../../lib/format";
@@ -77,7 +79,7 @@ function Body({ d }: { d: NonNullable<Awaited<ReturnType<typeof fetchOpsTests>>>
       <p>장애를 일부러 낸 시험용 DB에서 쟀고 운영 규모가 아닙니다. 지금 상태는 시스템과 무결성 탭에서 봅니다.</p>
     </div>
   );
-  if (!d.enabled) return <>{note}<p className={form.notice} role="note">이 서버는 시험 기록을 읽지 않게 되어 있습니다. 시험을 하지 않았다는 뜻도, 통과했다는 뜻도 아닙니다.</p></>;
+  if (!d.enabled) return <>{note}<p className={form.notice} role="note">이 서버는 시험 기록을 읽지 않게 되어 있습니다. 시험을 하지 않았다는 뜻도, 통과했다는 뜻도 아닙니다.</p><p><Link to="/ops-center/system">현재 시스템 상태 보기</Link> · <Link to="/ops-center/integrity">마지막 무결성 검증 보기</Link></p></>;
   // 실제 시간으로 잰 것만 F의 판정에 쓴다. 앞당겨 잰 것은 줄로만 보인다
   const faults = FAULTS.map(([no, what, need]) => {
     const rows = d.items.filter((r) => need.includes(r.block)), real = rows.filter((r) => !r.accelerated);
@@ -91,7 +93,9 @@ function Body({ d }: { d: NonNullable<Awaited<ReturnType<typeof fetchOpsTests>>>
       {d.unreadableLineCnt > 0 && <p className={form.alert} role="alert">읽지 못한 기록이 {num(d.unreadableLineCnt)}줄 있습니다. 아래 결과가 전부가 아닐 수 있습니다.</p>}
       <section className={page.block} aria-labelledby="test-sum">
         <h2 id="test-sum">시험 기록 요약</h2>
-        <StackBars label="장애 시험 판정 구성" unit="줄" empty="기록 없음" bars={[{ key: "faults", name: "장애 시험 F1~F9", parts: (["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ name: OUTCOME[o], value: count(o) })) }]} />
+        <KpiGrid colored label="장애 시험 판정 수" items={(["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ key: o, label: OUTCOME[o], value: count(o), unit: "묶음" }))} />
+        <DonutChart title="장애 시험 판정 구성" totalLabel="시험 묶음" format={(v) => `${num(v)}묶음`} parts={(["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ label: OUTCOME[o], value: count(o) }))} />
+        <p className={form.small}>번호가 함께 묶인 시험은 하나의 판정으로 셉니다. 필요한 실제 시간 시험 기록이 모두 있어야 통과로 판정합니다.</p>
       </section>
       <section className={page.block} aria-labelledby="test-fault">
         <h2 id="test-fault">장애 시험 F1~F9</h2>

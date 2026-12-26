@@ -1,5 +1,5 @@
 import { request, type Page } from "@playwright/test";
-import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test, expect, choose } from "../../lib/adminFixtures";
 import { seedAccessReason } from "../../lib/accessReason.mjs";
 import { newMember } from "../../lib/member";
@@ -17,7 +17,7 @@ async function submitRequest(page: Page, source: string, target: string): Promis
   await d.getByLabel("없어지는 계정 확인 시각").fill(at);
   await choose(d.getByRole("combobox", { name: "합치는 사유" }), "DUPLICATE_SIGNUP");
   await choose(d.getByRole("combobox", { name: "서류 종류" }), "OTHER");
-  await d.getByLabel("확인 서류", { exact: false }).setInputFiles(path.join(__dirname, "../../mock/stage-jacket.jpg"));
+  await d.getByLabel("확인 서류", { exact: false }).setInputFiles(fileURLToPath(new URL("../../mock/stage-jacket.jpg", import.meta.url)));
   await d.getByLabel("주민등록번호 뒷자리가 가려진 서류임을 확인했습니다.").check();
   await d.getByLabel("처리 사유", { exact: true }).fill("서버 연동 시험: 중복 가입 확인");
   await d.getByLabel("대상과 처리 내용을 확인했습니다.").check();

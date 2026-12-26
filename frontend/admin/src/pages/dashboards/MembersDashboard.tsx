@@ -41,7 +41,7 @@ export function MembersDashboard() {
             <div className={d.two}>
               <Section id="mbr-trend" title="최근 14일 가입·탈퇴" note="일 회원 통계 (오늘은 바로 센 값)">
                 <div className={d.stack}>
-                  {trend.every((r) => n(r.joinCnt) === 0 && n(r.withdrawalConfirmedCnt) === 0) ? <p className={form.small}>이 기간에는 없습니다</p> : <LineChart title="최근 14일 가입·탈퇴·휴면 전환" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}명`}
+                  {trend.every((r) => n(r.joinCnt) === 0 && n(r.withdrawalConfirmedCnt) === 0 && n(r.dormantConvertedCnt) === 0) ? <p className={form.small}>이 기간에는 가입·탈퇴 확정·휴면 전환 기록이 없습니다.</p> : <LineChart title="최근 14일 가입·탈퇴·휴면 전환" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}명`}
                     series={[
                       { name: "가입", values: trend.map((r) => n(r.joinCnt)) },
                       { name: "탈퇴 확정", values: trend.map((r) => n(r.withdrawalConfirmedCnt)) },
@@ -65,7 +65,7 @@ export function MembersDashboard() {
               </Section>
               <Section id="mbr-grade" title="등급 분포" note="최근 일 회원 통계 기준">
                 {grades.length === 0 ? <p className={form.small}>등급 분포 자료가 없습니다.</p> : (
-                  <HBarChart title="회원 등급 비교" format={(v) => `${num(v)}명`} bars={grades.map((g) => ({ label: String(g.gradeNm), value: n(g.cnt) }))} />
+                  <DonutChart title="회원 등급 구성비" totalLabel="회원" format={(v) => `${num(v)}명`} parts={grades.map((g) => ({ label: String(g.gradeNm), value: n(g.cnt) }))} />
                 )}
               </Section>
             </div>

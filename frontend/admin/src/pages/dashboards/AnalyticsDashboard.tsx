@@ -5,7 +5,7 @@ import { num, shortWon, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
 import { BarChart } from "../../components/ui/BarChart";
 import { DonutChart } from "../../components/ui/DonutChart";
-import { HBarChart } from "../../components/ui/HBarChart";
+import { RatioGauge } from "../../components/ui/RatioGauge";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { RankTable } from "../../components/ui/RankTable";
 import { Select } from "../../components/ui/Select";
@@ -44,7 +44,7 @@ export function AnalyticsDashboard() {
         const src = (r: Row | null | undefined) => (r ? String(r.sourceVal ?? "(direct)") : "-");
         const totalPct = pct(n(s.totalAmt), n(s.prevTotalAmt));
         const sources = utm ? rows(utm.sources) : [];
-        const share = (v: number) => (buyers === 0 ? "0%" : `${Math.round((v * 1000) / buyers) / 10}%`);
+
         return (
           <>
             <Section id="an-sales" title="매출 요약" note={`${String(p.from)}~${String(p.to)} · 앞 기간 ${String(p.prevFrom)}~${String(p.prevTo)} · 결제 완료일 기준 순매출`}
@@ -82,7 +82,7 @@ export function AnalyticsDashboard() {
             {utm && (
               <Section id="an-utm" title="유입 요약 (가입 기준)" note="이 기간 가입 회원 · 가입 직전 출처 · 주문 기준 유입은 2차(주문 UTM)"
                 link={<Link to="/stats/members/attribution">유입 경로 통계 ›</Link>}>
-                <div className={d.two}>
+                <div className={sources.length === 0 ? d.stack : d.two}>
                   {sources.length === 0 ? <p className={d.cellSub}>이 기간 가입이 없습니다.</p> : (
                     <DonutChart title="가입 유입 출처 (위 5 + 기타)" format={(v) => `${num(v)}명`} totalLabel="가입"
                       parts={sources.map((r) => ({ label: src(r), value: n(r.joinCnt) }))} />
@@ -102,19 +102,19 @@ export function AnalyticsDashboard() {
                   <p>방문 · 상세 조회 · 장바구니 기록은 외부 분석 도구에서 봅니다.</p>
                   <p className={d.cellSub}>DB에는 주문 작성 이후만 있어 퍼널을 그리지 않습니다.</p>
                 </div>
+                {n(f.orderCreatedCnt) > 0 ? <RatioGauge label="주문 결제 전환율" used={n(f.paidCnt)} limit={n(f.orderCreatedCnt)} description="작성 주문 중 결제 완료 비율" /> : <p className={d.cellSub}>작성된 주문이 없어 결제 전환율을 계산하지 않습니다.</p>}
                 <dl className={d.kv}>
                   <div><dt>주문 작성</dt><dd>{num(n(f.orderCreatedCnt))}건</dd></div>
                   <div><dt>결제 완료</dt><dd>{num(n(f.paidCnt))}건</dd></div>
-                  <div><dt>결제 전환율</dt><dd>{n(f.paidRt).toFixed(1)}%</dd></div>
+                  <div><dt>결제 전환율</dt><dd>{n(f.orderCreatedCnt) > 0 ? `${n(f.paidRt).toFixed(1)}%` : "계산할 주문 없음"}</dd></div>
                   <div><dt>결제까지 중앙값</dt><dd>{pay == null ? "-" : `${num(pay)}분`}</dd></div>
                 </dl>
                 </div>
               </Section>
               <Section id="an-customer" title="고객 비교" note="이 기간에 결제한 회원 · 그 전 결제 이력 유무">
                 <div className={d.stack}>
-                <HBarChart title="첫 구매자 vs 재구매자" format={(v) => `${num(v)}명`}
-                  bars={[{ label: "첫 구매자", value: first, note: `${share(first)} · 앞 기간 ${num(n(cu.prevFirst))}명` },
-                    { label: "재구매자", value: repeat, note: `${share(repeat)} · 앞 기간 ${num(n(cu.prevRepeat))}명` }]} />
+                {buyers > 0 ? <DonutChart title="첫 구매자·재구매자 구성비" totalLabel="구매자" format={(v) => `${num(v)}명`} parts={[{ label: "첫 구매자", value: first }, { label: "재구매자", value: repeat }]} /> : <p className={d.cellSub}>이 기간에 결제한 회원이 없어 구매자 구성비를 계산하지 않습니다.</p>}
+                <p className={d.cellSub}>앞 기간: 첫 구매자 {num(n(cu.prevFirst))}명 · 재구매자 {num(n(cu.prevRepeat))}명</p>
                 <div className={d.emptyBox}><p>첫 방문자 vs 재방문자: 외부 분석 도구</p></div>
                 </div>
               </Section>
