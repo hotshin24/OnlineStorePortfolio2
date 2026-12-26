@@ -26,8 +26,9 @@ stop_port() { local p; for p in $(listen "$1"); do kill "$p" 2>/dev/null; done; 
 DOOR=http://127.0.0.1:8398   # 서버의 AI 주소는 언제나 문이다. 다른 곳이면 켜지 않는다
 serve() { # <방식>
   ( cd "$R/backend"; export SHOP_AI_APPLICATION_VERSION="$(git -C "$R" rev-parse --short HEAD)" SHOP_AI_ENVIRONMENT_NM=shop-l2
-    if [ "$1" = ANTHROPIC ]; then [ "$DOOR" = http://127.0.0.1:8398 ] && curl -s -m 2 "$DOOR/health" | grep -q '"seat":{' || { echo "서버의 AI 주소가 문이 아니라 띄우지 않음" >"$L/seat-server.log"; exit 1; }; unset SHOP_AI_FAKE_SCRIPT; export SHOP_AI_MODEL_MODE=ANTHROPIC SHOP_AI_PAID_ENABLED=true SHOP_AI_BASE_URL="$DOOR" SHOP_AI_ANTHROPIC_API_KEY=not-a-key SHOP_AI_HIDDEN_CHATS=OPERATIONS_ASSISTANT,SALES_ANALYST,DAILY_CHECK_EXPLAINER,BUSINESS_SIMULATOR,PRODUCT_DRAFT,PRICE_REVIEW,AD_LABEL_REVIEW SHOP_AI_LIMIT_NOTICE="이 시험의 한도에 닿아 멈췄습니다."
-    else unset SHOP_AI_ANTHROPIC_API_KEY SHOP_AI_PAID_ENABLED; export SHOP_AI_MODEL_MODE=FAKE SHOP_AI_FAKE_SCRIPT="$L/show-script.json"; fi
+    if [ "$1" = ANTHROPIC ]; then [ "$DOOR" = http://127.0.0.1:8398 ] && curl -s -m 2 "$DOOR/health" | grep -q '"seat":{' || { echo "서버의 AI 주소가 문이 아니라 띄우지 않음" >"$L/seat-server.log"; exit 1; }; unset SHOP_AI_FAKE_SCRIPT SHOP_AI_SPEND_LIMIT_CLEARED_AT; export SHOP_AI_MODEL_MODE=ANTHROPIC SHOP_AI_PAID_ENABLED=true SHOP_AI_BASE_URL="$DOOR" SHOP_AI_ANTHROPIC_API_KEY=not-a-key SHOP_AI_HIDDEN_CHATS=OPERATIONS_ASSISTANT,SALES_ANALYST,DAILY_CHECK_EXPLAINER,BUSINESS_SIMULATOR,PRODUCT_DRAFT,PRICE_REVIEW,AD_LABEL_REVIEW SHOP_AI_LIMIT_NOTICE="이 시험의 한도에 닿아 멈췄습니다."
+    # 한도에 닿은 뒤에도 테스트 모델로는 이어서 물을 수 있게: 지출 한도의 기록을 여기서만 지난 일로 본다. 실제 AI로 켤 때는 넣지 않는다
+    else unset SHOP_AI_ANTHROPIC_API_KEY SHOP_AI_PAID_ENABLED; export SHOP_AI_SPEND_LIMIT_CLEARED_AT="$(date +%Y-%m-%dT%H:%M:%S+09:00)" SHOP_AI_MODEL_MODE=FAKE SHOP_AI_FAKE_SCRIPT="$L/show-script.json"; fi
     exec nohup "$(cat "$L/seat.java")" -Xmx768m -jar "$JAR" --server.port=8199 --shop.batch.scheduling.enabled=false >"$L/seat-server.log" 2>&1 ) &
   for _ in $(seq 1 120); do curl -s -o /dev/null -m 2 http://127.0.0.1:8199/ && return 0; sleep 1; done; return 1; }
 agents() { (cd "$E" && CI= SEAT_VENDOR="$1" AI_L2=HACDSREAL npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line </dev/null >"$L/seat-agents.log" 2>&1); }
