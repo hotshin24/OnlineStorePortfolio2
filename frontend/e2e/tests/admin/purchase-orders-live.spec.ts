@@ -1,7 +1,7 @@
-import { request, type Page } from "@playwright/test";
-import { adminLogin, pickStyle, type Admin } from "../../lib/admin";
+import { type Page } from "@playwright/test";
+import { pickStyle, type Admin } from "../../lib/admin";
 import { choose, dialog, expect, test, mdAdmin } from "../../lib/adminFixtures";
-import { ADMIN, ADMIN_PASSWORD, MD_STATE } from "../../lib/env";
+import { ADMIN, MD_STATE, QA_STATE } from "../../lib/env";
 
 // 4차 핵심 흐름을 실제 서버로 잇는다 (30번): 협력사 등록 → 거래 시작 → 발주 작성과 결재 올리기(김하늘) → 확정(최고 관리자) → 입고 → 세기 → 완료 → 검수 → 통지 → 대금 지급(김하늘이 만들고 요청, 최고 관리자가 승인).
 // 올린 사람과 결재하는 사람이 달라야 해서 김하늘에게 시험 DB 안에서 생산 담당과 재무 담당 역할을 준다. 은행 이체는 하지 않고 증거 PDF도 시험용이다.
@@ -115,7 +115,7 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   await admin.upload(`${trackPath}/factory-inspections`, { inspection: { name: "inspection.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ kindCd: "FINAL", inspectedAt: kst(0, 19), placeCn: "시험 공장", inspectionAgencyVendorId: null, aqlLevelVal: "2.5", sampleQty: 10, defectQty: 0, judgmentCd: "PASSED", defectTypes: {}, memoCn: "품질 실서버 시험" })) } });
   const quality = await admin.call<Tracking>("GET", trackPath);
   expect(quality.inspections.some(x => x.sampleQty === 10 && x.defectQty === 0)).toBe(true);
-  await page.goto(`/production-tracking/${orderNo}`);
+  await page.goto(`/purchase-orders/${orderNo}`);
   await expect(page.locator("main")).toContainText("품질 실서버 시험");
 
   await page.goto("/receipts/new");
@@ -197,10 +197,7 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   await expect(fin.getByRole("button", { name: new RegExp(`${vendor}.*승인$`) })).toHaveCount(0);
 
 
-  const qaApi = await request.newContext();
-  await adminLogin(qaApi, "qa.park", ADMIN_PASSWORD);
-  const qaCtx = await browser.newContext({ storageState: await qaApi.storageState(), baseURL: ADMIN });
-  await qaApi.dispose();
+  const qaCtx = await browser.newContext({ storageState: QA_STATE, baseURL: ADMIN });
   const qa = await qaCtx.newPage();
   await qa.goto("/supplier-account-checks");
   await expect(qa.getByRole("row").filter({ hasText: vendor })).not.toContainText("2345");   // 등록한 번호는 가린 값도 보이지 않음

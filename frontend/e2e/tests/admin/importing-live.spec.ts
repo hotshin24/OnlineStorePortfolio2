@@ -13,19 +13,26 @@ test("해외 조달: 외화 발주 → 선적 → 도착 → 통관, 부분 입�
   const md = await mdAdmin();
   try {
     const code = `E${randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase()}`;
-    const s = await pickStyle(admin, 50 + ["chromium", "firefox", "webkit"].indexOf(browserName));
-    const style = await admin.call<{ manufacturingCountry: string[]; skus: { skuId: number }[] }>("GET", `/api/admin/purchase-orders/styles/${s.STYLE_NO}`);
-    expect(style.manufacturingCountry.length).toBeGreaterThan(0);
+    type Candidate = { styleNo: string; manufacturingCountry: string[]; skus: { skuId: number }[] };
+    let style: Candidate | undefined;
+    for (let slot = 50 + ["chromium", "firefox", "webkit"].indexOf(browserName); slot < 90 && !style; slot += 3) {
+      const candidate = await pickStyle(admin, slot);
+      const detail = await admin.call<Candidate>("GET", `/api/admin/purchase-orders/styles/${candidate.STYLE_NO}`);
+      if (detail.manufacturingCountry?.length && detail.skus.length) style = detail;
+    }
+    if (!style) throw new Error("제조국이 있는 해외 발주용 상품이 필요함");
     const supplier = await md.call<{ externalVendorId: number; rowVer: number }>("POST", "/api/admin/suppliers", {
       externalVendorId: null, vendor: { vendorCd: code, vendorNm: `해외시험 ${code}`, businessRegistrationNo: null, contractStartDt: null, contractEndDt: null },
-      terms: { sewing: false, fabric: false, trim: false, fullPackage: true, productionCountryCd: style.manufacturingCountry[0], paymentTermCd: "MONTH_END", paymentDayCnt: 30, defaultProductionMethodCd: "FOB", representativeNm: null, taxInvoiceAgreedDayNo: null, companySizeCd: "LARGE", companySizeConfirmedDt: day(), priorYearRevenueAmt: 1000000000000, agreedLeadDayCnt: null, defaultMoqPerColorQty: null, defaultMoqPerOrderQty: null, tradeCurrencyCd: "USD", incotermsCd: "FOB" }, contacts: [],
+      terms: { sewing: false, fabric: false, trim: false, fullPackage: true, productionCountryCd: style.manufacturingCountry[0], paymentTermCd: "MONTH_END", paymentDayCnt: 30, defaultProductionMethodCd: "FOB", representativeNm: null, taxInvoiceAgreedDayNo: null, companySizeCd: "OVERSEAS", companySizeConfirmedDt: day(), priorYearRevenueAmt: 1000000000000, agreedLeadDayCnt: null, defaultMoqPerColorQty: null, defaultMoqPerOrderQty: null, tradeCurrencyCd: "USD", incotermsCd: "FOB" }, contacts: [],
     });
     await md.call("POST", `/api/admin/suppliers/${supplier.externalVendorId}/trade-status`, { rowVer: supplier.rowVer, tradeStatusCd: "ACTIVE", reason: "실서버 시험", tradeEndDt: null });
     const warehouses = await admin.call<{ warehouseId: number; warehouseNm: string }[]>("GET", "/api/admin/warehouses");
     const warehouse = warehouses.find(x => x.warehouseNm.includes("이천"))!;
     expect(warehouse).toBeTruthy();
+    const production = await md.call<{ productionPlanId: number; rowVer: number }>("POST", "/api/admin/production-plans", { styleNo: style.styleNo, plan: { plannedQty: 10, targetInboundDt: day(20), reorder: false, planReasonCn: "해외 조달 시험 계획" } });
+    await admin.call("POST", `/api/admin/production-plans/${production.productionPlanId}/approve`, { rowVer: production.rowVer });
     let order = await md.call<Order>("POST", "/api/admin/purchase-orders", {
-      supplierVendorId: supplier.externalVendorId, styleNo: s.STYLE_NO, productionMethodCd: "FOB", manufacturingCountryCd: style.manufacturingCountry[0], supplierStyleNo: null, dueDt: day(20), deliveryWarehouseId: warehouse.warehouseId, paymentTermCd: "MONTH_END", paymentDayCnt: 30, currencyCd: "USD", incotermsCd: "FOB",
+      supplierVendorId: supplier.externalVendorId, styleNo: style.styleNo, productionMethodCd: "FOB", manufacturingCountryCd: style.manufacturingCountry[0], supplierStyleNo: null, dueDt: day(20), deliveryWarehouseId: warehouse.warehouseId, paymentTermCd: "MONTH_END", paymentDayCnt: 30, currencyCd: "USD", incotermsCd: "FOB", productionPlanId: production.productionPlanId,
       lines: [{ skuId: style.skus[0].skuId, supplierItemNo: null, orderQty: 10, unitPriceAmt: 20 }],
       terms: { inspectionMethodCn: "입고 전수 검사", paymentMethodCn: "월말 계좌 이체", deductions: [], priceLinkageCd: "NOT_LINKED_AGREED", priceLinkageReasonCn: "시험 계약 미연동 합의", priceLinkage: null, issueMethodCd: "EMAIL", signMethodCd: "SEAL" },
     });
@@ -35,9 +42,10 @@ test("해외 조달: 외화 발주 → 선적 → 도착 → 통관, 부분 입�
     await admin.call("POST", `${op}/confirm`, { rowVer: order.rowVer });
     const options = await admin.call<{ plans: { inboundPlanId: number; purchaseOrderNo: string }[]; vendors: { externalVendorId: number; vendorTypeCd: string }[] }>("GET", `/api/admin/cargo-shipments/options?orderNo=${order.purchaseOrderNo}`);
     const plan = options.plans.find(x => x.purchaseOrderNo === order.purchaseOrderNo)!;
-    const forwarder = options.vendors.find(x => x.vendorTypeCd === "FORWARDER")!;
-    const broker = options.vendors.find(x => x.vendorTypeCd === "CUSTOMS_BROKER")!;
-    expect(plan).toBeTruthy(); expect(forwarder).toBeTruthy(); expect(broker).toBeTruthy();
+    const vendor = async (vendorTypeCd: string, suffix: string) => admin.call<{ externalVendorId: number }>("POST", "/api/admin/external-vendors", { vendorTypeCd, vendorCd: `${code}_${suffix}`, vendorNm: `해외시험 ${suffix} ${code}`, businessRegistrationNo: null, contractStartDt: null, contractEndDt: null, responsibleAdminUserId: null, customerServicePhoneNo: null, memoCn: "실서버 시험 자료" });
+    const forwarder = await vendor("FORWARDER", "FW");
+    const broker = await vendor("CUSTOMS_BROKER", "CB");
+    expect(plan).toBeTruthy();
     let ship = await admin.call<Shipment>("POST", "/api/admin/cargo-shipments", { billOfLadingNo: code, forwarderVendorId: forwarder.externalVendorId, transportModeCd: "SEA", loadingPortNm: "상하이", dischargePortNm: "부산", departedAt: at(-1), expectedArrivalAt: at(), containerCnt: 1, boxCnt: 1, items: [{ inboundPlanId: plan.inboundPlanId, shippedQty: 10 }] });
     const sp = `/api/admin/cargo-shipments/${ship.cargoShipmentId}`;
     await admin.call("POST", `${sp}/arrive`, { updatedAt: ship.updatedAt, arrivedAt: at() });
