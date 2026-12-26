@@ -305,7 +305,7 @@ public class ConsumerWithdrawalReturnService {
         WithdrawalQuote q;
         com.shop.freebie.FreebieReturnService.Plan giftPlan;
         try {
-            giftPlan = freebies == null ? new com.shop.freebie.FreebieReturnService.Plan(0, 0, 0, 0) : freebies.plan(orderId, items, orderItemId, qty, 0, 0);
+            giftPlan = freebies == null ? new com.shop.freebie.FreebieReturnService.Plan(0, 0, 0, 0) : freebies.planLost(orderId, items, orderItemId, qty, claimItemId);
             q = quote(o, items, it, 0, qty, claims.sellerFault(claimItemId) ? qty : 0, 0);
             if (freebies != null) q = freebies.deduct(q, giftPlan);
         } catch (BusinessException e) {   // 결제에 남은 금액이 모자라는 등. 아직 아무것도 쓰지 않았다

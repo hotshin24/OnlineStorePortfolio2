@@ -33,6 +33,7 @@ class FreebiePickupLossTest {
         var gift = new FreebieFulfillmentMapper.Gift(); gift.orderId = 1; gift.freebieQty = 2;
         gift.freebieUnitValueAmt = 5000; gift.freebieReservationStatusCd = "SHIPPED"; gift.displayNm = "에코백";
         when(gifts.findGift(1)).thenReturn(gift);
+        when(mapper.claimIdOf(7)).thenReturn(7L);
     }
     private FreebieReturnMapper.PickupReturn loss(int confirmed) {
         var row = new FreebieReturnMapper.PickupReturn(); row.orderId = 1; row.claimId = 7; row.claimItemId = 8L;
@@ -56,6 +57,24 @@ class FreebiePickupLossTest {
         assertThat(service.notice(1, 7).returnQty()).isZero();
         assertThat(service.notice(1, 7)).extracting(FreebiePickupService.Notice::name, FreebiePickupService.Notice::qty,
                 FreebiePickupService.Notice::unitValueAmt).containsExactly("에코백", 2, 5000L);
+    }
+    @Test void omittedIntakeDuringProductLossDefersGiftWithoutDeducting() {
+        var feeClaims = mock(com.shop.claim.mapper.ReturnShippingFeeMapper.class);
+        when(feeClaims.findLastClaim(9)).thenReturn(7L);
+        var r = new FreebieReturnService(gifts, mapper, null, null, feeClaims);
+        var item = new OrderShipmentItem(); item.orderItemId = 9; item.orderQty = 1;
+        var plan = r.planLost(1, List.of(item), 9, 1, 7);
+        assertThat(plan.deduction()).isZero();
+        r.record(1, 9, 0, plan, "WITHDRAW_LOST:8", now);
+        verify(mapper).insertRequested(argThat(row -> row.claimId == 7 && row.qty == 2));
+        verify(mapper, never()).insertReturn(any());
+        verify(mapper, never()).finishRequested(any());
+    }
+    @Test void explicitZeroIntakeDuringProductLossStillDeducts() {
+        when(mapper.intakeQty(7)).thenReturn(0);
+        var r = new FreebieReturnService(gifts, mapper, null, null, null);
+        var item = new OrderShipmentItem(); item.orderItemId = 9; item.orderQty = 1;
+        assertThat(r.planLost(1, List.of(item), 9, 1, 7).deduction()).isEqualTo(10000);
     }
     @Test void confirmedLossExemptsValueBeforeCompensationAndNeverRestocks() {
         when(mapper.pickupReturn(8)).thenReturn(loss(0));
