@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addToBag, readBag, removeFromBag, setBagQty } from "@/components/layout/bag";
+import { addToBag, qtyInBag, removeFromBag, setBagQty } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
@@ -36,7 +36,7 @@ async function readSku(skuId: number): Promise<Sku | undefined> {
     return undefined;
   }
 }
-const inBag = (skuId: number) => readBag().find((l) => l.skuId === skuId)?.qty ?? 0;
+const inBag = qtyInBag;
 
 export function VoiceDock() {
   const dock = useDock();
