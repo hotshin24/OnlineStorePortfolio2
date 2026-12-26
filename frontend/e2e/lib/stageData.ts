@@ -38,3 +38,11 @@ export function crossScripts(styleNo: string) {
       { agent: "DAILY_CHECK_EXPLAINER", delayMs: 1500, tools: [{ name: "batch_runs" }], reply: answer("밤사이 돈 매일 검증의 결과를 모았습니다.") }];
   return { rank, lines };
 }
+
+/** 판매 통계가 비어 있으면 집계를 한 번 돌린다. 시연 자료(material)는 최근 7일 판매 순위에서 상품을 고른다 */
+export async function stats(admin: { call: (m: "POST", path: string, body: object) => Promise<unknown> }) {
+  for (const [job, t] of [["SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_MEMBER"], ["PRD_SALES_AGGREGATE", "PRD_SKU_SALES_DAILY_STAT"]] as const) {
+    if (sql(`SELECT COUNT(*) FROM ${t}`)[0][0] === "0") await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, {});
+    for (let i = 0; i < 60 && sql(`SELECT COUNT(*) > 0 FROM ${t}`)[0][0] !== "1"; i++) await new Promise((r) => setTimeout(r, 1000));
+  }
+}

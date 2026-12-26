@@ -3,7 +3,7 @@ import { adminLogin } from "../../lib/admin";
 import { ADMIN, ADMIN_PASSWORD, ADMIN_STATE, BACKEND } from "../../lib/env";
 import { expect, test } from "../../lib/adminFixtures";
 import { startAgents } from "../../lib/l2agents";
-import { crossScripts, material } from "../../lib/stageData";
+import { crossScripts, material, stats } from "../../lib/stageData";
 import { restore, scripts } from "../../lib/stage";
 
 // 회의실의 권한 (11번): 실제 서버와 DB, 가짜 모델. 메뉴 권한이 없거나 담당 브랜드·창고가 다른 관리자에게 남의 자료가 나오지 않는다
@@ -26,7 +26,7 @@ if ((process.env.AI_L2 ?? "").includes("PERM")) {
 
   for (const [who, name] of [["wh.ich", "물류 (이천 창고, 가격 권한 없음)"], ["plan.lee", "MD (다른 브랜드 담당)"]])
     test(`권한 회의실: ${name}`, async ({ browser, admin }) => {
-      void admin;
+      await stats(admin);
       const { styleNo, requestNo } = await material(true);
       scripts(...crossScripts(styleNo).lines);
       const ctx = await request.newContext({ storageState: NOBODY });
