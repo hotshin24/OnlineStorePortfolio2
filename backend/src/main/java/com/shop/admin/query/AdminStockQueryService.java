@@ -103,7 +103,8 @@ public class AdminStockQueryService {
         return new Options(mapper.findBrandOptions(), mapper.findSeasonOptions(), mapper.findCategoryOptions(), policy.stocktakeApprovalQty());
     }
 
-    /** 엑셀 (IM-504 A, IM-509 A). 작업 로그는 따로 커밋 (ActionLogWriter REQUIRES_NEW) */
+    /** 엑셀 (IM-504 A, IM-509 A). 작업 로그를 넣으므로 쓰기 가능한 트랜잭션을 쓴다. */
+    @Transactional(readOnly = false)
     public Export export(Search s, List<Long> scopes, long adminUserId, String ip) {
         Filter f = filter(s, scopes);
         long total = f == null ? 0 : mapper.countStocks(f);
