@@ -73,7 +73,6 @@ import { SimulatorPage } from "./pages/ai/simulator/SimulatorPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
 import { OrderListPage } from "./pages/orders/OrderListPage";
 import { OrderDetailPage } from "./pages/orders/OrderDetailPage";
-import { DepositPayoutPage } from "./pages/payments/DepositPayoutPage";
 import { PaymentListPage } from "./pages/payments/PaymentListPage";
 import { PaymentDetailPage } from "./pages/payments/PaymentDetailPage";
 import { RefundListPage } from "./pages/payments/RefundListPage";
@@ -344,7 +343,6 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "payment-environment", element: <PaymentEnvironmentPage /> },
     { path: "payment-webhooks", element: <WebhookReviewPage /> },   // 운영 검토 웹훅 (IM-904 A)
   ],
-  PAY_DEPOSIT: [{ path: "deposit-payouts", element: <DepositPayoutPage /> }],
   PAY_PG_SETTING: [
     { path: "pg-settings", element: <PgSettingPage /> },
     { path: "pg-settings/card-contracts", element: <PgSettingPage /> },
