@@ -52,7 +52,7 @@ public final class Stated {
             Pattern.compile("(?:" + PEOPLE + ")(?:이|가|은|는|께서)\\s+\\S+(?:\\s*사이즈)?(?:를|을)?\\s*(?:입|신)(?:는데|어요|거든|습니다|으세요|으시)\\S*"),
             Pattern.compile("\\S+(?:\\s*사이즈)?(?:인|이신)\\s+(?:" + PEOPLE + ")\\S*"));
     /** 앞의 말까지 함께 지울 자리: "흰 셔츠랑 입을", "검정 코트보다", "캐시미어 같은" */
-    private static final Pattern BEFORE = Pattern.compile("\\S*(?:이랑|랑|와|과|하고|에|위에|안에|밑에|아래)\\s*(?:잘 |같이 |함께 )*(?:어울|매치|코디|받쳐|입을|입기|입고|입는|신을|맞는|맞춰|걸칠)[가-힣]*|\\S+보다(?=\\s|$)|\\S*(?:처럼|(?<=\\S)같은|\\s같은)(?=\\s|$)");
+    private static final Pattern BEFORE = Pattern.compile("\\S*(?:이랑|랑|와|과|하고|에|위에|안에|밑에|아래)\\s*(?:잘 |같이 |함께 )*(?:어울|매치|코디|받쳐|입을|입기|입고|입는|신을|맞는|맞춰|걸칠)[가-힣]*|\\S+보다(?=\\s|$)(?!\\s*(?:더\\s*)?(?:싼|저렴))|\\S*(?:처럼|(?<=\\S)같은|\\s같은)(?=\\s|$)");
     private static final Pattern OWNED = Pattern.compile("(?:있는데|있고|있어서|있으니|있으니까|샀으니|샀으니까|샀는데|샀고|샀어요|샀습니다|산 적|입어 ?봤\\S*|주문했\\S*)\\s*$");
 
     private static final Pattern NOT = Pattern.compile("\\b(?:not (?:really )?(?:a fan of|into|keen on|fond of)|no more|not (?:looking for|searching for|after|interested in|have|get|see|wear|buy|pick|want|go for)(?! to\\b)|not|nothing|none|no|nor|without|except(?: for)?|avoid|hate|dislike|(?:tired|sick|bored|weary) (?:of|with)|fed up with|can't stand|enough(?: of)?|steer clear of|stay away from|anti|exclude|skip|hide|forget(?: about)?|ditch|no longer|remove|other than|anything but|instead of|rather than|allergic to|\\w+n'?t (?:want|like|need|wear|do|show(?: me)?)|(?:is|are|was|were)n'?t)(?=\\s|$)");
@@ -73,7 +73,7 @@ public final class Stated {
     private static final Pattern ANY_PRICE = Pattern.compile("상관 ?없|무관|상관 ?안|(?:doesn't|does not|don't|do not) (?:matter|care|mind(?! (?:paying|spending|going) (?:up to|as much as|under|around|about|at most)))|no (?:limit|budget)|any price|whatever|money is no object");
     private static final Pattern RANGE = Pattern.compile("(?:between |from )?(" + NUM + ")\\s*(?:to|and|-|–|~|부터|에서)\\s*(" + NUM + ")");
     private static final Pattern BELOW_BEFORE = Pattern.compile("\\b(?:under|below|less than|cheaper than|lower than)\\s*(?:about |around )?$"), CAP_BEFORE = Pattern.compile("(?:\\b(?:up to|within|at most|max(?:imum)?(?: of)?|limit(?: of| is)?|budget(?: is| of|:|'s)?(?: about| around)?|(?:stretch|go|up|bump|raise|increase|push|bring|move|extend)\\b(?: \\w+){0,3}? (?:up |as high as )?to|as high as)|(?:예산|budget|버젯)(?:은|는|이|을)?(?: 약| 한| 최대| 총)?|최대|맥스|맥시멈)\\s*$");
-    private static final Pattern CAP_AFTER = Pattern.compile("^\\s*(?:으로|로|정도)?\\s*(?:이하|까지|이내|안쪽|안으로|안에서|내에서|한도|예산|맥스)|^\\s*budget\\b|^\\s*(?:or (?:less|under|below)|max\\b|maximum|at most|tops\\b)"), BELOW_AFTER = Pattern.compile("^\\s*(?:미만|아래|밑|언더|under\\b(?!\\s*₩?[0-9]))");
+    private static final Pattern CAP_AFTER = Pattern.compile("^\\s*(?:으로|로|정도)?\\s*(?:이하|까지|이내|안쪽|안으로|안에서|내에서|한도|예산|맥스)|^\\s*budget\\b|^\\s*(?:or (?:less|under|below)|max\\b|maximum|at most|tops\\b)"), BELOW_AFTER = Pattern.compile("^\\s*(?:보다\\s*(?:더\\s*)?(?:싼|저렴)|미만|아래|밑|언더|under\\b(?!\\s*₩?[0-9]))");
     private static final Pattern FLOOR_BEFORE = Pattern.compile("(?:\\b(?:over|above|more than|at least|from|starting(?: at| from)?|min(?:imum)?(?: of)?)|최소)\\s*$"), FLOOR_AFTER = Pattern.compile("^\\s*(?:이상|부터|초과|넘는|or (?:more|above|over)|and up|\\+)"), BAND = Pattern.compile("^\\s*대(?=\\s|$|의|로|에|인|이|면|\\p{Punct})");
 
     private static final Pattern LETTER = Pattern.compile("(?<![a-z0-9'’&./-])(?<!(?<![0-9,])[0-9]{1,3} )(xs|s|m|l|xl|xxl|2xl)(?![a-z0-9'’&-])(?!\\.[a-z])");

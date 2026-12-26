@@ -141,6 +141,7 @@ public class StatedTest {
             assertThat(read(said).notes(SearchState.EMPTY, Map.of()))
                     .as(said).contains("Lower price (comparison price unknown)");
         }
+        assertThat(read("30만 원보다 더 싼 코트").values(Kind.PRICE_BELOW)).containsExactly("300000");
         assertThat(read("30만 원보다 더 싼 코트").notes(SearchState.EMPTY, Map.of()))
                 .doesNotContain("Lower price (comparison price unknown)");
     }
