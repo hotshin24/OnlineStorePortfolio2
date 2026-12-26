@@ -157,7 +157,7 @@ class MeetingCallCapTest {
         enqueue("OPERATIONS_MEETING", null, mode, 2);
         enqueue("OPERATIONS_MEETING", null, mode, 3);
         for (int k=0;k<4;k++) for(int t=0;t<4;t++) enqueue(KIDS[k], t<3 ? TOOLS[k] : null, mode, t);
-        String id = no(as(root, () -> runs.accept(root, null, "cap-"+mode,
+        String id = no(as(root, () -> runs.accept(root, null, "meeting-cap-"+mode,
             new AiRunService.Start("OPERATIONS_MEETING", null, "모든 담당자의 운영 현황을 조회해 주세요", null))));
         Map<String,Object> result = done(root,id);
         int rows = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_MODEL_CALL", Integer.class);
