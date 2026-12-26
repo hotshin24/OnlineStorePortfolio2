@@ -60,6 +60,8 @@ class ClosingServiceTest {
         last = YearMonth.now(clock).minusMonths(1);
         jdbc.update("DELETE FROM INV_MONTHLY_CLOSING");
         jdbc.update("UPDATE INV_STOCK_LEDGER SET BUSINESS_DT = ?, CREATED_AT = GREATEST(CREATED_AT, ?) WHERE BUSINESS_DT < ?", last.atDay(1), last.atDay(2), last.atDay(1));
+        jdbc.update("UPDATE INV_FREEBIE_LEDGER SET BUSINESS_DT = ?, CREATED_AT = GREATEST(CREATED_AT, ?) WHERE BUSINESS_DT < ?", last.atDay(1), last.atDay(2), last.atDay(1));
+        jdbc.update("UPDATE INV_SUPPLY_LEDGER SET BUSINESS_DT = ?, CREATED_AT = GREATEST(CREATED_AT, ?) WHERE BUSINESS_DT < ?", last.atDay(1), last.atDay(2), last.atDay(1));
         jdbc.update("UPDATE INV_STOCK_EXCEPTION SET STOCK_EXCEPTION_STATUS_CD = 'NO_ADJUSTMENT', PROCESSED_AT = NOW(6), PROCESSED_BY_ADMIN_USER_ID = 1, HANDLING_CN = 'test' WHERE STOCK_EXCEPTION_STATUS_CD = 'CHECKING'");
         closing.prepareMonths(LocalDate.now(clock));
     }

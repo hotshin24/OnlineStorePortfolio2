@@ -10,6 +10,7 @@ export function StockTabs() {
       label="재고 메뉴"
       tabs={[
         { to: "/stocks", text: "재고" },
+        { to: "/freebie-stocks", text: "사은품" },
         { to: "/stock-exceptions", text: "재고 예외", count: ex.data?.length },
         { to: "/stock-transfers", text: "창고 이동" },
         { to: "/set-conversions", text: "세트 풀기·되묶기" },

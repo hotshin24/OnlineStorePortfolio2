@@ -24,6 +24,25 @@ async function csrf(ctx: APIRequestContext): Promise<Record<string, string>> {
   return c ? { "X-CSRF-Token": decodeURIComponent(c.value) } : {};
 }
 
+/** 고정 계정의 용도. SUPER_ADMIN을 무권한 검사에 재사용하지 않는다. */
+export const ADMIN_PERSONAS: Record<string, { superAdmin: boolean; required?: string[]; forbidden?: string[] }> = {
+  "admin.root": { superAdmin: true },
+  "admin.second": { superAdmin: true },
+  "plan.lee": { superAdmin: false, forbidden: ["CLM_INQUIRY:READ", "PRM_REVIEW:APPROVE"] },
+  "md.kim": { superAdmin: false, required: ["PRD_STYLE:WRITE"] },
+  "wh.ich": { superAdmin: false, required: ["INV_STOCK:READ"] },
+  "qa.park": { superAdmin: false },
+};
+export function assertAdminPersona(loginId: string, me: { loginId: string; superAdmin: boolean; permissions: string[] }): void {
+  const expected = ADMIN_PERSONAS[loginId];
+  if (me.loginId !== loginId) throw new Error(`시험 세션 계정 불일치 ${loginId}`);
+  if (!expected) return;
+  if (me.superAdmin !== expected.superAdmin ||
+      expected.required?.some(p => !me.permissions.includes(p)) ||
+      expected.forbidden?.some(p => me.permissions.includes(p)))
+    throw new Error(`시험 세션 권한 불일치 ${loginId}`);
+}
+
 export class Admin {
   private constructor(private ctx: APIRequestContext) {}
 
@@ -38,12 +57,19 @@ export class Admin {
     for (let i = 0; ; i++) {
       if (existsSync(file)) {
         const ctx = await request.newContext({ storageState: file });
-        if ((await ctx.get(`${BACKEND}/api/admin/me`)).ok()) return new Admin(ctx);
+        const me = await ctx.get(`${BACKEND}/api/admin/me`);
+        if (me.ok()) {
+          try { assertAdminPersona(loginId, await me.json()); } catch (e) { await ctx.dispose(); throw e; }
+          return new Admin(ctx);
+        }
         await ctx.dispose();
       }
       const ctx = await request.newContext();
       try {
         await adminLogin(ctx, loginId, ADMIN_PASSWORD);
+        const me = await ctx.get(`${BACKEND}/api/admin/me`);
+        if (!me.ok()) throw new Error(`시험 관리자 확인 실패 ${loginId}: ${me.status()}`);
+        assertAdminPersona(loginId, await me.json());
         await ctx.storageState({ path: file });
         return new Admin(ctx);
       } catch (e) {

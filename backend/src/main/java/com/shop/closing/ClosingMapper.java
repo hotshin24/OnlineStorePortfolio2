@@ -59,6 +59,9 @@ public interface ClosingMapper {
     String settlementStatus(@Param("ym") String ym);
     List<Row> findAll();
     int insertOpen(Row row);
+    List<Long> findNegativeFreebieMonthEnd(@Param("to") LocalDate to);
+    int fillFreebieSnapshot(@Param("ym") String ym, @Param("from") LocalDate from, @Param("to") LocalDate to, @Param("w") Audited w);
+    List<String> findFreebieSnapshotMonths(@Param("from") String from);
     int update(Row row);
     LocalDate findFirstLedgerDate();
     Sum sumLedger(@Param("from") LocalDate from, @Param("to") LocalDate to);

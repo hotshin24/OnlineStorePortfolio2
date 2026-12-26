@@ -14,6 +14,7 @@ const ok = async (page: Page, title: string | RegExp, okText: string) => {
 const card = (page: Page, title: string | RegExp) =>
   page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: title, exact: typeof title === "string" }) }).last();
 
+// 근거: 공통코드 정책명세 common_content.py(CM-16 A, CM-20 A) — 정책값 변경은 값 행을 덮어쓰므로 재조회에도 변경·복원 값이 남는다.
 test("정책값: 수정 → 되돌림, 까닭 필수, 삭제 기간·승인 기준 값은 화면에서 못 바꿈", async ({ page, browserName }) => {
   // 접속 기록 점검 기준값 (다른 화면 테스트가 쓰지 않는 값)
   const key = ["PII_ACCESS_REVIEW_BULK_DOWNLOAD_SUBJECT_COUNT", "PII_ACCESS_LOG_REVIEW_CYCLE", "PII_ACCESS_REVIEW_AUTHENTICATION_FAILURE_COUNT"][browserNo(browserName)];
@@ -28,6 +29,7 @@ test("정책값: 수정 → 되돌림, 까닭 필수, 삭제 기간·승인 기�
     await expect(d.getByRole("button", { name: "저장", exact: true })).toBeDisabled();   // 까닭이 없으면 저장할 수 없음 (CM-61 A)
     await d.getByLabel("바꾸는 까닭 (필수)").fill("화면 시험");
     await ok(page, `정책값 ${key}`, "저장");
+    await page.reload();
     await expect(row(key).locator("b")).toHaveText(to);
   };
   await change(String(Number(before) + 1));
@@ -37,25 +39,33 @@ test("정책값: 수정 → 되돌림, 까닭 필수, 삭제 기간·승인 기�
   await expect(row("STOCKTAKE_APPROVAL_QTY").getByRole("button", { name: "수정" })).toHaveCount(0);
 });
 
+// 근거: 시스템 정책명세 sys_content.py 영업일 달력(SY-21 A, SY-32 A) — 회사 휴무에도 법정 영업일은 보존하고 평일 복원이 저장된다.
 test("영업일 달력: 평일 하루를 회사 휴무로 → 평일로 되돌리기", async ({ page, browserName }) => {
   const d = new Date(Date.now() + 9 * 3600_000);
   const month = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 3, 1)).toISOString().slice(0, 7);
   await page.goto(`/business-calendar?month=${month}`);
   const day = page.locator("button[title*='평일 · 법정 Y']").nth(browserNo(browserName) * 3);
-  const date = (await day.getAttribute("title"))!.slice(0, 10);
+  const originalTitle = (await day.getAttribute("title"))!;
+  const date = originalTitle.slice(0, 10);
   await day.click();
   let w = dialog(page, new RegExp(`^${date}`));
   await w.getByRole("radio", { name: /^회사 휴무/ }).check();
   await w.getByRole("textbox", { name: "휴일 이름 (30자)" }).fill("E2E 휴무");
   await ok(page, new RegExp(`^${date}`), "저장");
   await expect(page.getByRole("status")).toContainText(`${date}을 회사 휴무(으)로 저장했습니다`);
-  await page.locator(`button[title^='${date} E2E 휴무']`).click();
+  await page.reload();
+  const holiday = page.locator(`button[title^='${date} E2E 휴무']`);
+  await expect(holiday).toHaveAttribute("title", /법정 Y/);
+  await holiday.click();
   w = dialog(page, new RegExp(`^${date}`));
   await w.getByRole("radio", { name: /^평일로 되돌리기/ }).check();
   await ok(page, new RegExp(`^${date}`), "저장");
   await expect(page.getByRole("status")).toContainText(`${date}을 평일로 되돌렸습니다`);
+  await page.reload();
+  await expect(page.getByTitle(originalTitle, { exact: true })).toBeVisible();
 });
 
+// 근거: 시스템 정책명세 sys_content.py 외부 업체(SY-20 A) — 업체 코드는 보존하고 중지 사유·사용 상태를 저장한다.
 test("외부 업체: 등록 → 편집 → 사용 중지 → 다시 사용", async ({ page }) => {
   const code = `E2E_${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 100)}`;
   await page.goto("/vendors");
@@ -70,11 +80,17 @@ test("외부 업체: 등록 → 편집 → 사용 중지 → 다시 사용", asy
   const e = dialog(page, `업체 ${code} 편집`);
   await e.getByRole("textbox", { name: "고객센터 전화 (20자)" }).fill("02-1234-5678");
   await ok(page, `업체 ${code} 편집`, "저장");
+  await page.reload();
+  await expect(card(page, "업체 정보")).toContainText(code);
   await expect(card(page, "업체 정보")).toContainText("02-1234-5678");
   await card(page, "사용 상태").getByRole("button", { name: "사용 중지" }).click();
   await dialog(page, `${code} 사용 중지`).getByRole("textbox", { name: "중지 사유 (필수)" }).fill("계약 종료 (화면 테스트)");
   await ok(page, `${code} 사용 중지`, "사용 중지");
+  await page.reload();
+  await expect(card(page, "사용 상태")).toContainText("계약 종료 (화면 테스트)");
   await card(page, "사용 상태").getByRole("button", { name: "다시 사용" }).click();
   await ok(page, `${code} 다시 사용`, "다시 사용");
+  await page.reload();
+  await expect(card(page, "업체 정보")).toContainText("02-1234-5678");
   await expect(card(page, "사용 상태").getByRole("button", { name: "사용 중지" })).toBeVisible();
 });

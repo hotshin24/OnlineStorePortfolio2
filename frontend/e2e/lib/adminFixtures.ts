@@ -83,7 +83,7 @@ export async function pickOther(box: import("@playwright/test").Locator): Promis
 
 /** 두 번째 관리자 (김하늘, MD) API: 요청자 ≠ 승인자인 처리의 요청 쪽 */
 export const mdAdmin = async (): Promise<Admin> => Admin.open(MD_STATE);
-/** 두 번째 최고 관리자 (이정민) API. 시험 안에서 다른 관리자의 역할을 바꾸지 않는다: 역할을 거두면 서버가 그 계정의 세션을 끝내(IM-208 A) 같은 세션을 쓰는 다른 시험이 401이 된다 */
+/** 두 번째 최고 관리자 (한지원) API. 시험 안에서 다른 관리자의 역할을 바꾸지 않는다: 역할을 거두면 서버가 그 계정의 세션을 끝내(IM-208 A) 같은 세션을 쓰는 다른 시험이 401이 된다 */
 export const secondAdmin = async (): Promise<Admin> => Admin.open(SECOND_STATE);
 
 type Limit = { limitRt: number | null; endAt: string | null; effectiveRt: number };
@@ -99,7 +99,7 @@ export async function raiseLimit(styleId: number, rt: number): Promise<void> {
   await md.close();
   await plan.close();
 }
-/** 할인 한도를 승인하는 쪽 (이정민). 두 번째 최고 관리자와 같은 세션을 쓴다: 한 사람이 두 번 로그인하지 않게 */
+/** 할인 한도를 승인하는 쪽 (한지원). 두 번째 최고 관리자와 같은 세션을 쓴다: 한 사람이 두 번 로그인하지 않게 */
 export const planAdmin = secondAdmin;
 
 /** 전역 준비가 만든 MD 권한을 확인한다. 병렬 시험 중 역할을 바꾸면 다른 시험의 세션이 끝나므로 여기서 부여하지 않는다. */
@@ -110,3 +110,10 @@ export async function letMdWrite(_admin: Admin, menus: string[]): Promise<void> 
     for (const menu of menus) expect(me.permissions, `전역 준비에 MD의 ${menu}:WRITE 권한이 필요함`).toContain(`${menu}:WRITE`);
   } finally { await md.close(); }
 }
+
+/** 문의 조회·상품평 승인 권한이 없는 기획 관리자. 전역 준비와 재사용 때 /me로 검증한다. */
+export const unprivilegedAdmin = (): Promise<Admin> => Admin.as("plan.lee");
+/** 이천 물류 담당 */
+export const logisticsAdmin = (): Promise<Admin> => Admin.as("wh.ich");
+/** 고객 응대 역할을 겸하는 MD (순수 MD 권한 거부 검사용으로 쓰지 않는다). */
+export const customerServiceAdmin = (): Promise<Admin> => Admin.as("md.kim");

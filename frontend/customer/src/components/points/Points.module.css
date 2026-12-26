@@ -82,3 +82,14 @@
   color: inherit;
   text-decoration: underline;
 }
+
+.payout {
+  margin-block: var(--sp30);
+  padding-block: var(--sp20);
+  border-block: 1px solid var(--c-line);
+}
+
+.payout > p {
+  font-size: var(--fs14);
+  line-height: 20px;
+}

@@ -28,7 +28,7 @@ import java.util.function.Function;
 
 /**
  * 재고 월 마감 (8-2 C, IC-250 A~IC-287 A, IC-407 A). 상태를 바꾸는 일은 모든 달의 행을 배타로 잠그고 하므로, 원장을 넣는 트랜잭션이 끝나야 마감하고 마감이 끝나야 원장이 들어간다.
- * <p>사은품과 운영자재의 월말 스냅샷은 그 배치가 만들어진 뒤에 잇는다.</p>
+ * <p>사은품 월말 스냅샷은 마감과 다시 마감 때 원장으로 계산한다. 운영자재 월말 스냅샷은 후속 연결 대상이다.</p>
  */
 @Service
 public class ClosingService {
@@ -130,6 +130,7 @@ public class ClosingService {
             int open = mapper.countOpenExceptions(ym.plusMonths(1).atDay(1).atStartOfDay());
             if (open > 0 && memo == null) throw new BusinessException(ErrorCode.STOCK_CLOSING_NOT_ALLOWED, "확인 중인 재고 예외가 " + open + "건 있습니다. 그대로 마감하는 까닭을 적어 주세요.",
                     Map.of("problems", List.of("NOTE_REQUIRED"), "openExceptionCnt", open));
+            fillFreebieSnapshot(ym);
             ClosingMapper.Sum sum = mapper.sumLedger(ym.atDay(1), ym.atEndOfMonth());
             r.monthlyClosingStatusCd = "CLOSED";
             r.closedAt = now;
@@ -143,7 +144,18 @@ public class ClosingService {
     }
 
     private void refresh(YearMonth from) {
-        tx.executeWithoutResult(s -> mapper.findSnapshotDates(from.atDay(1)).forEach(d -> mapper.refillSnapshot(new java.util.HashMap<>(Map.of("dt", d)))));
+        tx.executeWithoutResult(s -> {
+            mapper.findSnapshotDates(from.atDay(1)).forEach(d -> mapper.refillSnapshot(new java.util.HashMap<>(Map.of("dt", d))));
+            mapper.findFreebieSnapshotMonths(ClosingLedgerGuard.YM.format(from)).forEach(m -> fillFreebieSnapshot(YearMonth.parse(m, ClosingLedgerGuard.YM)));
+        });
+    }
+
+    private void fillFreebieSnapshot(YearMonth ym) {
+        List<Long> negatives = new java.util.ArrayList<>(mapper.findNegativeFreebieMonthEnd(ym.atDay(1).minusDays(1)));
+        negatives.addAll(mapper.findNegativeFreebieMonthEnd(ym.atEndOfMonth()));
+        if (!negatives.isEmpty()) throw new BusinessException(ErrorCode.STOCK_CLOSING_NOT_ALLOWED, "월말 사은품 수량이 음수입니다. 원장을 바로잡아 주세요.",
+                Map.of("problems", List.of("NEGATIVE_MONTH_END"), "freebieStockIds", negatives));
+        mapper.fillFreebieSnapshot(ClosingLedgerGuard.YM.format(ym), ym.atDay(1), ym.atEndOfMonth(), new com.shop.common.persistence.Audited() {});
     }
 
     /**
@@ -157,6 +169,7 @@ public class ClosingService {
             if (!pending) continue;
             n += Boolean.TRUE.equals(tx.execute(s -> ActorContext.callAs(new Actor(com.shop.common.actor.ActorType.BATCH, "INV_CLOSING"), () -> {
                 mapper.findSnapshotDates(YearMonth.parse(r.closingYm, ClosingLedgerGuard.YM).atDay(1)).forEach(d -> mapper.refillSnapshot(new java.util.HashMap<>(Map.of("dt", d))));
+                mapper.findFreebieSnapshotMonths(r.closingYm).forEach(m -> fillFreebieSnapshot(YearMonth.parse(m, ClosingLedgerGuard.YM)));
                 boolean same = mapper.markRecalculated(r.monthlyClosingId, r.closingRevisionCnt, r.closedAt, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS), new com.shop.common.persistence.Audited() {}) == 1;
                 if (!same) s.setRollbackOnly();
                 return same;
