@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 회사 계좌 거래 (WC-36 A). 거래의 금액, 방향, 일시는 넣은 뒤 고치지 않는다. 고치는 것은 맞춤 칸뿐이다 -->
+<mapper namespace="com.shop.settlement.BankMapper">
+
+    <select id="findAccounts" resultType="string">SELECT CODE_CD FROM SYS_CODE WHERE CODE_GROUP_CD = 'COMPANY_BANK_ACCOUNT' AND USE_YN = 'Y' ORDER BY SORT_SN</select>
+
+    <select id="findFileByHash" resultType="com.shop.settlement.PgSettlementMapper$ExternalFile">
+        SELECT EXTERNAL_FILE_ID, FILE_NM, PERIOD_START_DT FROM SCM_SETTLEMENT_EXTERNAL_FILE WHERE EXTERNAL_FILE_TYPE_CD = 'BANK_STATEMENT' AND FILE_HASH = #{hash}
+    </select>
+
+    <select id="nextFileSn" resultType="int">
+        SELECT COALESCE(MAX(FILE_SN), 0) + 1 FROM SCM_SETTLEMENT_EXTERNAL_FILE WHERE EXTERNAL_FILE_TYPE_CD = 'BANK_STATEMENT' AND PERIOD_START_DT = #{start}
+    </select>
+
+    <sql id="cols">
+        SELECT BANK_TRANSACTION_ID, COMPANY_ACCOUNT_CD, BANK_TRANSACTION_NO, TRANSACTED_AT, BANK_DIRECTION_CD, TRANSACTION_AMT, BALANCE_AFTER_AMT, COUNTERPART_ACCOUNT_MASKED_VAL, TRANSFER_REFERENCE_NO,
+               MATCH_STATUS_CD, BANK_MATCH_TARGET_CD, MATCHED_TABLE_NM, MATCHED_ROW_ID, MATCHED_AT, EXTERNAL_FILE_ID, PAIRED_BANK_TRANSACTION_ID
+          FROM SCM_SETTLEMENT_BANK_TRANSACTION
+    </sql>
+
+    <select id="findSame" resultType="com.shop.settlement.BankMapper$BankTx"><include refid="cols"/> WHERE COMPANY_ACCOUNT_CD = #{account} AND BANK_TRANSACTION_NO = #{no}</select>
+
+    <insert id="insert">
+        INSERT INTO SCM_SETTLEMENT_BANK_TRANSACTION (COMPANY_ACCOUNT_CD, BANK_TRANSACTION_NO, TRANSACTED_AT, BANK_DIRECTION_CD, TRANSACTION_AMT, BALANCE_AFTER_AMT, BANK_SUMMARY_CN, COUNTERPART_ACCOUNT_MASKED_VAL,
+               TRANSFER_REFERENCE_NO, COLLECTION_ROUTE_CD, EXTERNAL_FILE_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{companyAccountCd}, #{bankTransactionNo}, #{transactedAt}, #{bankDirectionCd}, #{transactionAmt}, #{balanceAfterAmt}, #{bankSummaryCn}, #{counterpartAccountMaskedVal},
+               #{transferReferenceNo}, 'ADMIN_UPLOAD', #{externalFileId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findUnmatched" resultType="com.shop.settlement.BankMapper$BankTx">
+        <include refid="cols"/> WHERE BANK_DIRECTION_CD = #{direction} AND MATCH_STATUS_CD IN ('UNMATCHED', 'DIFFERENT') ORDER BY BANK_TRANSACTION_ID
+    </select>
+
+    <select id="lock" resultType="com.shop.settlement.BankMapper$BankTx"><include refid="cols"/> WHERE BANK_TRANSACTION_ID = #{id} FOR UPDATE</select>
+
+    <update id="updateMatch">
+        UPDATE SCM_SETTLEMENT_BANK_TRANSACTION
+           SET MATCH_STATUS_CD = #{matchStatusCd}, BANK_MATCH_TARGET_CD = #{bankMatchTargetCd}, MATCHED_TABLE_NM = #{matchedTableNm}, MATCHED_ROW_ID = #{matchedRowId}, MATCHED_AT = #{matchedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BANK_TRANSACTION_ID = #{bankTransactionId} AND MATCH_STATUS_CD = #{beforeStatusCd}
+    </update>
+
+    <select id="existsOut" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SCM_SETTLEMENT_BANK_TRANSACTION WHERE TRANSFER_REFERENCE_NO = #{no} AND BANK_DIRECTION_CD = 'WITHDRAWAL' AND MATCH_STATUS_CD &lt;&gt; 'RETURNED')
+    </select>
+
+    <update id="pairReturned">
+        UPDATE SCM_SETTLEMENT_BANK_TRANSACTION SET MATCH_STATUS_CD = 'RETURNED', PAIRED_BANK_TRANSACTION_ID = #{pairedBankTransactionId}, MATCHED_AT = #{matchedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BANK_TRANSACTION_ID = #{bankTransactionId} AND MATCH_STATUS_CD = #{beforeStatusCd}
+    </update>
+
+    <select id="existsWithdrawal" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SCM_SETTLEMENT_BANK_TRANSACTION WHERE MATCHED_TABLE_NM = #{table} AND MATCHED_ROW_ID = #{rowId} AND BANK_DIRECTION_CD = 'WITHDRAWAL' AND MATCH_STATUS_CD = 'MATCHED')
+    </select>
+
+    <sql id="payoutCols">SELECT PG_PAYOUT_ID, EXTERNAL_VENDOR_ID, PG_MID_VAL, PAYOUT_DT, PG_PAYOUT_STATUS_CD, EXPECTED_PAYOUT_AMT, DEPOSITED_AMT FROM SCM_SETTLEMENT_PG_PAYOUT</sql>
+
+    <select id="lockExpectedPayouts" resultType="com.shop.settlement.PgSettlementMapper$Payout">
+        <include refid="payoutCols"/> WHERE PG_PAYOUT_STATUS_CD = 'EXPECTED' AND EXPECTED_PAYOUT_AMT &gt; 0 AND PAYOUT_DT &lt;= #{until} ORDER BY PG_PAYOUT_ID FOR UPDATE
+    </select>
+
+    <select id="lockPayout" resultType="com.shop.settlement.PgSettlementMapper$Payout"><include refid="payoutCols"/> WHERE PG_PAYOUT_ID = #{id} FOR UPDATE</select>
+
+    <update id="depositPayout">
+        UPDATE SCM_SETTLEMENT_PG_PAYOUT SET PG_PAYOUT_STATUS_CD = #{pgPayoutStatusCd}, DEPOSITED_AMT = #{depositedAmt}, MATCHED_AT = #{matchedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PG_PAYOUT_ID = #{pgPayoutId} AND PG_PAYOUT_STATUS_CD = 'EXPECTED'
+    </update>
+
+    <sql id="where">
+        <where>
+            <if test="account != null">COMPANY_ACCOUNT_CD = #{account}</if>
+            <if test="status != null">AND MATCH_STATUS_CD = #{status}</if>
+            <if test="direction != null">AND BANK_DIRECTION_CD = #{direction}</if>
+            <if test="from != null">AND TRANSACTED_AT &gt;= #{from}</if>
+            <if test="next != null">AND TRANSACTED_AT &lt; #{next}</if>
+        </where>
+    </sql>
+
+    <select id="count" resultType="long">SELECT COUNT(*) FROM SCM_SETTLEMENT_BANK_TRANSACTION <include refid="where"/></select>
+
+    <select id="find" resultType="com.shop.settlement.BankMapper$BankTx"><include refid="cols"/> <include refid="where"/> ORDER BY TRANSACTED_AT DESC, BANK_TRANSACTION_ID DESC LIMIT #{size} OFFSET #{offset}</select>
+</mapper>

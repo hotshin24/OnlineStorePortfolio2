@@ -144,9 +144,10 @@ class Next(G.Gen):
 
     def desired(self):
         self.want, self.sql, self.wfk, self.notes_of = {}, {}, {}, {}
+        keep = {n for x in state(getattr(self, 'vdir', 'db/migration'), upto=50)[0].values() for n in x.cks}
         for name, t in self.tables.items():
             if t['dom'].startswith('next:'): self.side[t['dom']]['TABLE'] = self.nside.get(self.folder[name], {}).get('TABLE', {})
-            sql, fks, _ = self.table(t); self.sql[name] = sql
+            sql, fks, _ = self.table(t); sql = strict_end(strict_space(name, sql, keep), keep); self.sql[name] = sql
             parse_create(strip_comments(sql), self.want)
             for f in fks:
                 nmx, cols, ref, refcols, _x = f
@@ -154,10 +155,32 @@ class Next(G.Gen):
                 else: self.wfk[nmx] = (name, cols, ref, None)   # 부모가 아직 plan에 없음
 
 
+# 돈의 갈래를 정하는 값 목록. utf8mb4_bin은 뒤 빈칸을 무시하고 견주어 'DEBIT '도 목록을 지난다. LIKE는 빈칸도 견준다
+MONEY = re.compile(r'(?:SCM_SETTLEMENT_\w+|SCM_SUPPLIER_PAYMENT|SCM_PURCHASE_LEDGER|CLM_POST_SALE_REFUND_DETAIL)$')
+
+
+def strict_space(name, sql, keep):
+    if not MONEY.match(name): return sql
+    return re.sub(r"CONSTRAINT (CK_\w+) CHECK \((\w+) IN (\('[^()]*'\))\)(?=,?$)",
+                  lambda m: m[0] if m[1] in keep or m[2] in ('CREATED_BY_TYPE_CD', 'UPDATED_BY_TYPE_CD') else f"CONSTRAINT {m[1]} CHECK ({m[2]} IN {m[3]} AND {m[2]} NOT LIKE '% ')", sql, flags=re.M)
+
+
+def strict_end(sql, keep):
+    """정규식 끝의 $는 맨 끝 줄바꿈 앞도 끝으로 본다('V1'+줄바꿈이 통과). next에서 새로 만드는 검사는 글자의 진짜 끝(\\z)으로 바꾼다. keep = 1차 파일이 만든 검사(STB-137)"""
+    out = []
+    for l in sql.split('\n'):
+        m = re.match(r'\s*CONSTRAINT (CK_\w+) CHECK', l)
+        out.append(re.sub(r"(?<!')\$'", lambda _: "\\\\z'", l) if m and m[1] not in keep else l)
+    return '\n'.join(out)
+
+
 def diff(now, want):
     """{(종류, 이름): ALTER 동작 줄 목록}. 종류 col, col설명, ck, key, 설명, 막음"""
     out = {}
     cut = lambda l: re.sub(r" COMMENT '(?:[^'\\]|''|\\.)*'$", '', l)
+    # 값 목록의 순서만 다른 것은 같은 검사다. 큰 표를 다시 만들지 않는다
+    norm = lambda x: re.sub(r"\(('[^()]*')\)", lambda m: str(sorted(m[1].split(', '))), x)
+    same = lambda x, y: x == y or norm(x) == norm(y)
     prev = None
     for n, l in want.cols.items():
         if n not in now.cols: out['col', n] = [f"ADD COLUMN {l} {'AFTER ' + prev if prev else 'FIRST'}"]
@@ -170,7 +193,7 @@ def diff(now, want):
             if n not in b: out[kind, n] = [f'{drop} {n}']
         for n, l in b.items():
             if n not in a: out[kind, n] = [f'ADD {l}']
-            elif a[n] != l: out[kind, n] = [f'{drop} {n}', f'ADD {l}']
+            elif not same(a[n], l): out[kind, n] = [f'{drop} {n}', f'ADD {l}']
     if now.pk != want.pk: out['막음', 'PRIMARY KEY'] = ['PK가 다름']
     if now.comment != want.comment: out['설명', '(테이블 설명)'] = [f"COMMENT='{want.comment}'"]
     return out
@@ -240,7 +263,7 @@ def build(g, units, folder):
     nums = [vno(u['file']) for u in units]
     if nums != sorted(set(nums)): bad.append('plan.py의 번호가 순서대로가 아니거나 겹침')
     # 손으로 쓴 파일이 뒤 번호에 있으면 모양이 어긋날 수 있어, 파일마다 그 앞까지의 모양에서 다시 시작한다
-    g.desired(); used = set()
+    g.vdir = folder; g.desired(); used = set()
     phase = {n: '1' for n in g.p1}
     made = {}
     for u in units:

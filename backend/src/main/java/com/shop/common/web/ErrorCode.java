@@ -362,6 +362,9 @@ public enum ErrorCode {
     AI_STATE_CHANGED(HttpStatus.CONFLICT),                 // 고른 단추, 대화 상태, 고른 상품이 이 대화의 마지막 답의 것이 아님 (까닭은 가르지 않음)
     AI_LIMITED(HttpStatus.TOO_MANY_REQUESTS),              // 동시 1건, 하루 횟수, 금액, 대기 수
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),        // 모델이 꺼짐, 사용 중인 설정이 없거나 코드와 다름, 업체 지출 한도
+    SETTLEMENT_INVALID(HttpStatus.BAD_REQUEST),            // 정산 조회·처리 입력 오류
+    SETTLEMENT_NOT_FOUND(HttpStatus.NOT_FOUND),            // 열지 않은 정산 달, 없는 차이 건
+    SETTLEMENT_STATE(HttpStatus.CONFLICT),                 // 지금 상태에서 할 수 없는 정산 처리
     PICKUP_NOT_FOUND(HttpStatus.NOT_FOUND),                // 회수 요청·접수·운송장·요청 상품이 없음 (2차 배송)
     PICKUP_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 회수 수량·박스 구성·일시·까닭이 틀림
     PICKUP_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 회수 상태에서 할 수 없음

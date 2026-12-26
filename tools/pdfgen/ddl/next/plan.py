@@ -157,7 +157,7 @@ UNITS = [
   'changes': [('CLM_INQUIRY', '*'), ('CLM_INQUIRY_MESSAGE', '*'), ('PRM_REVIEW_MODERATION', 'RIGHTS_REQUEST_INQUIRY_ID'), ('SYS_VERIFICATION_CODE', '*'), ('MBR_EXTERNAL_IDENTITY_LOG', '*'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT'), ('SYS_NOTIFICATION_SEND', 'RECIPIENT_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT_TYPE_CD')]},
  {'file': 'V279__code_clm_applicant_legal_document.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 매거진·룩북, 검색 사전, 상담 평가와 상품평의 새 칸. V283(기준 행)은 손으로 쓰는 파일이라 여기에 적지 않는다
- {'file': 'V281__prm_content_dictionary_evaluation.sql', 'basis': '전시 PM-404 B, PM-419 A, 검색-임시 A, 고객센터 CL-224 A, 리뷰 PM-417 B (사용자 승인 2026-12-25 11:33, 11:57), 답글-숨김 조건부 B (12:20)',
+ {'file': 'V281__prm_content_dictionary_evaluation.sql', 'merged': True, 'basis': '전시 PM-404 B, PM-419 A, 검색-임시 A, 고객센터 CL-224 A, 리뷰 PM-417 B (사용자 승인 2026-12-25 11:33, 11:57), 답글-숨김 조건부 B (12:20)',
   'tables': [('dsp', 'PRM_DISPLAY_CONTENT'), ('dsp', 'PRM_DISPLAY_CONTENT_PRODUCT'), ('dsp', 'PRM_SEARCH_DICTIONARY'), ('cs', 'CLM_INQUIRY_EVALUATION')],
   'changes': [('CLM_INQUIRY_MESSAGE', '*'), ('SYS_PII_ACCESS_LOG', 'CK_SYS_PII_ACCESS_LOG_SUBJECT_TYPE_CD'), ('SYS_PII_ACCESS_LOG_SUBJECT', 'CK_SYS_PII_ACCESS_LOG_SUBJECT_SUBJECT_TYPE_CD'), ('PRM_REVIEW_WRITER_SNAPSHOT', '*'), ('PRM_REVIEW_MODERATION', '*'), ('PRM_REVIEW_REPORT', '*')],
   'stop': [('SELECT 1 FROM PRM_REVIEW_WRITER_SNAPSHOT WHERE WEIGHT_KG_VAL IS NOT NULL', 'Reviews keep no weight. Clear PRM_REVIEW_WRITER_SNAPSHOT.WEIGHT_KG_VAL first'),
@@ -173,22 +173,22 @@ UNITS = [
  {'file': 'V287__prd_style_relation.sql', 'basis': '상품 PC-403 A (사용자 승인 2026-12-25 11:57), PC-406 A (19칸 예외)', 'tables': [('prd', 'PRD_STYLE_RELATION')]},
  {'file': 'V288__code_prd_style_relation.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 메인 편성, 전시 메뉴. V292(기준 행)는 여기에 적지 않는다
- {'file': 'V290__prm_main_menu.sql', 'basis': '전시 PM-199 A, PM-401 A (사용자 승인 2026-12-25 11:33)',
+ {'file': 'V290__prm_main_menu.sql', 'merged': True, 'basis': '전시 PM-199 A, PM-401 A (사용자 승인 2026-12-25 11:33)',
    'tables': [('dsp', 'PRM_DISPLAY_CATEGORY'), ('dsp', 'PRM_DISPLAY_RULE'), ('dsp', 'PRM_DISPLAY_PAGE'), ('dsp', 'PRM_DISPLAY_SECTION'), ('dsp', 'PRM_DISPLAY_SECTION_ITEM')]},
  {'file': 'V291__code_prm_main_menu.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 취향 점수. 개인 설정의 칸 셋(C-407 A)은 아직 합치지 않은 V270이 처음부터 최종 모양으로 만든다. V295(기준 행)는 여기에 적지 않는다
- {'file': 'V293__mbr_preference.sql', 'basis': '회원 C-404 B (사용자 승인 2026-12-25 11:57), IM-1572 A (12:13), C-407 A와 조건 (14시대)', 'tables': [('cols', 'MBR_PREFERENCE')],
+ {'file': 'V293__mbr_preference.sql', 'merged': True, 'basis': '회원 C-404 B (사용자 승인 2026-12-25 11:57), IM-1572 A (12:13), C-407 A와 조건 (14시대)', 'tables': [('cols', 'MBR_PREFERENCE')],
   'changes': [('MBR_CONSENT', '*'), ('CLM_POLICY_DOCUMENT', '*')]},
- {'file': 'V294__code_mbr_preference.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V294__code_mbr_preference.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 원단과 기능성 표시. V298(기준 행)은 여기에 적지 않는다
- {'file': 'V296__prd_fabric_claim.sql', 'basis': '상품 PC-401 A와 조건 (사용자 승인 2026-12-25 11:33)', 'tables': [('prd', 'PRD_FABRIC'), ('prd', 'PRD_STYLE_FABRIC'), ('prd', 'PRD_STYLE_FUNCTIONAL_CLAIM')]},
+ {'file': 'V296__prd_fabric_claim.sql', 'merged': True, 'basis': '상품 PC-401 A와 조건 (사용자 승인 2026-12-25 11:33)', 'tables': [('prd', 'PRD_FABRIC'), ('prd', 'PRD_STYLE_FABRIC'), ('prd', 'PRD_STYLE_FUNCTIONAL_CLAIM')]},
  {'file': 'V297__code_prd_fabric_claim.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # V162 뒤에 원본에서만 바뀐 설명 하나 (17번이 합치다 찾음. 27번의 표)
  {'file': 'V299__comment_scm_bank_matched_table.sql', 'basis': '정산 WC-455 A의 설명', 'changes': [('SCM_SETTLEMENT_BANK_TRANSACTION', 'MATCHED_TABLE_NM')]},
  # 9번: 본인인증을 못 하는 비회원의 개인정보 요구. 법률과 보안 검증 전에는 켜지 않는다. V302(기준 행)는 여기에 적지 않는다
- {'file': 'V300__clm_guest_privacy_alternative.sql', 'basis': '고객센터 CL-229 A, CL-231 A, CL-232 B와 조건 (사용자 승인 2026-12-25). 법률과 보안 검증 전에는 켜지 않음', 'tables': [],
+ {'file': 'V300__clm_guest_privacy_alternative.sql', 'merged': True, 'basis': '고객센터 CL-229 A, CL-231 A, CL-232 B와 조건 (사용자 승인 2026-12-25). 법률과 보안 검증 전에는 켜지 않음', 'tables': [],
   'changes': [('CLM_INQUIRY_LEGAL_REQUEST', '*'), ('SYS_VERIFICATION_CODE', '*'), ('SYS_NOTIFICATION_SEND', '*'), ('SYS_NOTIFICATION_TEMPLATE', '*')]},
- {'file': 'V301__code_clm_guest_privacy_alternative.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V301__code_clm_guest_privacy_alternative.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 회원 태그와 노출 대상, 검색어 기록. V305(기준 행)는 여기에 적지 않는다
  {'file': 'V303__mbr_tag_search_log.sql', 'basis': '회원 C-401 A, 검색-임시 A와 조건 (사용자 승인 2026-12-25 11:33)', 'tables': [('cols', 'MBR_TAG'), ('cols', 'MBR_MEMBER_TAG'), ('dsp', 'PRM_DISPLAY_TARGET'), ('sys', 'SYS_SEARCH_KEYWORD_LOG')]},
  {'file': 'V304__code_mbr_tag_search_log.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
@@ -200,14 +200,32 @@ UNITS = [
     {'file': 'V311__scm_stock_movement.sql', 'basis': 'WC-401 A, WC-427 A (위와 같음)', 'tables': [('wms', 'SCM_STOCK_MOVEMENT')]},
     {'file': 'V312__code_scm_shelf.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 27번: 정산 달 다시 열기와 정산 전 판매의 반품. 원본은 10번의 stl/phase4.py. 계정(V314), 정책값과 값 하나(V319 뒤쪽)는 sou/seed_p4.py가 만든다
- {'file': 'V316__scm_settlement_closing_reopening.sql', 'basis': 'WC-460 A (2026-12-25 15:31 승인, docs/db/4차재설계/확정_다시열기와결제구분.md 1장)', 'tables': [('stl', 'SCM_SETTLEMENT_CLOSING_REOPENING')], 'changes': [('SCM_SETTLEMENT_MONTHLY_CLOSING', '*')],
+ {'file': 'V316__scm_settlement_closing_reopening.sql', 'merged': True, 'basis': 'WC-460 A (2026-12-25 15:31 승인, docs/db/4차재설계/확정_다시열기와결제구분.md 1장)', 'tables': [('stl', 'SCM_SETTLEMENT_CLOSING_REOPENING')], 'changes': [('SCM_SETTLEMENT_MONTHLY_CLOSING', '*')],
   'fill': {'SCM_SETTLEMENT_MONTHLY_CLOSING': "UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET CLOSING_VERSION_NO = 1 WHERE SETTLEMENT_CLOSING_STATUS_CD <> 'OPEN'"}},
- {'file': 'V317__scm_settlement_pre_opening_return.sql', 'basis': 'WC-461 A (2026-12-25 15:31 승인, 같은 문서 2장), 부가세 끝수와 원래 연월의 설명은 WC-459 B', 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*')]},   # 은행 거래는 설명만
- {'file': 'V319__code_scm_settlement_closing_reopening.sql', 'basis': 'WC-460 A, WC-461 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V317__scm_settlement_pre_opening_return.sql', 'merged': True, 'basis': 'WC-461 A (2026-12-25 15:31 승인, 같은 문서 2장), 부가세 끝수와 원래 연월의 설명은 WC-459 B', 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*')]},   # 은행 거래는 설명만
+ {'file': 'V318__pay_pg_environment.sql', 'basis': 'WC-462 A (2026-12-25 15:31 승인, docs/db/4차재설계/확정_다시열기와결제구분.md 3장). 20번의 서버와 같은 판에만 넣는다', 'changes': [('PAY_PAYMENT_PROCESSING', '*')],
+  'stop': [("SELECT 1 FROM PAY_PAYMENT_PROCESSING WHERE PG_RECEIPT_URL <> '' AND PG_RECEIPT_URL NOT LIKE 'https://fake-pg.local/%'", 'Some payments have receipt addresses that need checking before they can be classified')],
+  'fill': {'PAY_PAYMENT_PROCESSING': "UPDATE PAY_PAYMENT_PROCESSING SET PG_ENVIRONMENT_CD = 'FAKE'"}},
+ {'file': 'V319__code_scm_settlement_closing_reopening.sql', 'merged': True, 'basis': 'WC-460 A, WC-461 A, 공통코드 CM-9 A·CM-13 A', 'codes': True, 'later': ['PAY_PAYMENT_PROCESSING']},
+ {'file': 'V320__code_pay_pg_environment.sql', 'basis': 'WC-462 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 27번: 판매 후 환불 상세와 조정의 상대 계정. 원본은 10번의 clm/post_sale_refund.py, stl/phase4.py. V324는 2번의 10년 삭제, V325(정책값과 계정)는 sou/seed_p4.py
+ # V321은 1차 표에 키를 더해 큰 DB에서 오래 걸릴 수 있으므로 혼자 둔다. 실패하면 이 파일만 다시 돌린다
+ {'file': 'V321__dlv_shipment_request_item_order_key.sql', 'basis': 'WC-471 A (2026-12-25 16:13 승인, docs/db/4차재설계/확정_반품금액상세.md)', 'changes': [('DLV_SHIPMENT_REQUEST_ITEM', '*')]},
+ {'file': 'V322__clm_post_sale_refund_detail.sql', 'basis': 'WC-466 A~WC-471 A (2026-12-25 15:48, 16:06, 16:13 승인, docs/db/4차재설계/확정_반품금액상세.md)', 'tables': [('clm', 'CLM_POST_SALE_REFUND_DETAIL')], 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*')]},
+ {'file': 'V323__code_clm_post_sale_refund_detail.sql', 'basis': 'WC-466 A, WC-468 A, WC-469 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V326__scm_settlement_adjustment_counter_account.sql', 'basis': 'WC-472 A (2026-12-25 16:13 승인)', 'changes': [('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', '*'), ('SCM_SETTLEMENT_ADJUSTMENT_REQUEST', '*')],
+  'stop': [('SELECT 1 FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'Adjustment rows need a counter account chosen by finance first'), ('SELECT 1 FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST', 'Adjustment requests need a counter account chosen by finance first')]},   # 이미 있는 줄의 상대 계정은 짐작해 채우지 않는다
+ {'file': 'V327__scm_settlement_accounting_policy_version.sql', 'basis': 'WC-474 A (2026-12-25 16:20 승인, 칸 3개는 16:23 확인)', 'changes': [('SCM_SETTLEMENT_MONTHLY_CLOSING', '*'), ('SCM_SETTLEMENT_CLOSING_REOPENING', '*')],
+  'stop': [("SELECT 1 FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE SETTLEMENT_CLOSING_STATUS_CD <> 'OPEN'", 'Closed months need the accounting policy version they were made with'), ('SELECT 1 FROM SCM_SETTLEMENT_CLOSING_REOPENING', 'Reopening rows need the accounting policy version of the closed amounts')]},   # 이미 마감한 달의 기준은 짐작해 채우지 않는다
+ # 27번: 31번의 독립 시험(51758143022)이 찾은 것. 검사만 다시 건다. V329는 1차 표라 큰 DB에서 오래 걸릴 수 있어 혼자 둔다
+ {'file': 'V328__strict_format_checks.sql', 'basis': '형식 검사가 끝 줄바꿈을, 값 목록이 뒤 빈칸을 지나게 하던 결함 (31번 2026-12-25, 1번 지시, STB-137). 새 규칙이 아니라 이미 승인된 검사의 뜻대로', 'changes': [('DLV_REMOTE_AREA_POSTCODE', '*'), ('DLV_PICKUP_REQUEST', '*'), ('DLV_PICKUP', '*'), ('PRM_CAMPAIGN', '*'), ('PRM_DISCOUNT_POLICY', '*'), ('PRM_DISCOUNT_POLICY_RULE', '*'), ('PRM_COUPON_PACK', '*'), ('PAY_DEPOSIT_PAYOUT_REQUEST', '*'), ('SCM_FREEBIE_ITEM', '*'), ('INV_FREEBIE_MONTHLY_SNAPSHOT', '*'), ('INV_SAFETY_STOCK_HIST', '*'), ('INV_MONTHLY_CLOSING', '*'), ('CLM_INQUIRY', '*'), ('PRM_EXHIBITION', '*'), ('PRM_NOTICE', '*'), ('SCM_PURCHASE_ORDER', '*'), ('SCM_RECEIPT', '*'), ('SCM_RECEIPT_LINE', '*'), ('SCM_STOCK_LOT', '*'), ('SCM_RECEIPT_INSPECTION', '*'), ('SCM_VENDOR_RETURN', '*'), ('SCM_DISPOSAL_WORK', '*'), ('SCM_SUPPLIER_PAYMENT', '*'), ('SCM_PURCHASE_LEDGER', '*'), ('SCM_MATERIAL', '*'), ('SCM_SUPPLY_ITEM', '*'), ('INV_SUPPLY_LEDGER', '*'), ('INV_SUPPLY_MONTHLY_SNAPSHOT', '*'), ('SCM_SUPPLIER_BANK_ACCOUNT', '*'), ('SCM_SETTLEMENT_AFFILIATE', '*'), ('SCM_SETTLEMENT_EXTERNAL_FILE', '*'), ('SCM_SETTLEMENT_PG_FEE_CONTRACT', '*'), ('SCM_SETTLEMENT_PG_PAYOUT', '*'), ('SCM_SETTLEMENT_PG_TRANSACTION', '*'), ('SCM_SETTLEMENT_FREIGHT_COST_ALLOCATION', '*'), ('SCM_SETTLEMENT_EXTERNAL_FILE_LINE', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*'), ('SCM_SETTLEMENT_RECONCILIATION_RUN', '*'), ('SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE', '*'), ('SCM_SETTLEMENT_ITEM_MONTHLY_COST', '*'), ('SCM_SETTLEMENT_MONTHLY_REVENUE', '*'), ('SCM_SETTLEMENT_MONTHLY_BALANCE', '*'), ('SCM_SETTLEMENT_MONTHLY_VAT', '*'), ('SCM_SETTLEMENT_JOURNAL_SUMMARY', '*'), ('SCM_SETTLEMENT_AFFILIATE_PAYOUT', '*'), ('SCM_SETTLEMENT_OPENING_BALANCE', '*'), ('SCM_CARGO_LOSS_CLAIM', '*')]},
+ {'file': 'V329__strict_format_checks_pay_payment_refund_detail.sql', 'basis': '위와 같음', 'changes': [('PAY_PAYMENT_REFUND_DETAIL', '*')]},
  # 15번: 임직원 자격 종료
- {'file': 'V330__mbr_employee_eligibility_termination.sql', 'basis': '회원 C-351 A, NS-132 A (사용자 승인 2026-12-25 15:13), 확정설계_회원.md 끝', 'tables': [('cols', 'MBR_EMPLOYEE_ELIGIBILITY_TERMINATION')],
+ {'file': 'V330__mbr_employee_eligibility_termination.sql', 'merged': True, 'basis': '회원 C-351 A, NS-132 A (사용자 승인 2026-12-25 15:13), 확정설계_회원.md 끝', 'tables': [('cols', 'MBR_EMPLOYEE_ELIGIBILITY_TERMINATION')],
   'changes': [('MBR_CONSENT', '*'), ('CLM_POLICY_DOCUMENT', '*'), ('ORD_ORDER', '*')]},
- {'file': 'V331__code_employee_eligibility_termination.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V331__code_employee_eligibility_termination.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 27번: V328과 같은 일. 3차 표라 V170~V313 뒤에 둔다
+ {'file': 'V335__strict_format_checks_phase3_tables.sql', 'basis': 'V328과 같음', 'changes': [('CLM_ANSWER_TEMPLATE', '*'), ('CLM_POLICY_DOCUMENT', 'CK_CLM_POLICY_DOCUMENT_DOCUMENT_VER'), ('PRM_DISPLAY_CONTENT', '*'), ('PRM_DISPLAY_CATEGORY', '*'), ('PRM_DISPLAY_PAGE', '*'), ('PRM_DISPLAY_SECTION', '*'), ('PRM_DISPLAY_SECTION_ITEM', '*'), ('PRD_STYLE_FABRIC', '*')]},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

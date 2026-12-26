@@ -42,7 +42,7 @@
     </select>
 
     <select id="lockProcessing" resultType="com.shop.payment.domain.PaymentProcessingRow">
-        SELECT PAYMENT_ID, PG_PAYMENT_STATUS_RAW_VAL, PG_RESULT_CODE_RAW_VAL, PG_RESULT_MESSAGE_CN, RESULT_CONFIRM_REASON_CN, MANUAL_CHECK_REQUIRED_YN,
+        SELECT PAYMENT_ID, PG_ENVIRONMENT_CD, PG_PAYMENT_STATUS_RAW_VAL, PG_RESULT_CODE_RAW_VAL, PG_RESULT_MESSAGE_CN, RESULT_CONFIRM_REASON_CN, MANUAL_CHECK_REQUIRED_YN,
                MANUAL_CHECK_REASON_CD, PAYMENT_WINDOW_TYPE_CD, EASY_PAY_PROVIDER_CD, PG_EASY_PAY_PROVIDER_RAW_VAL, EASY_PAY_INNER_METHOD_CD,
                EASY_PAY_INNER_CARD_AMT, EASY_PAY_INNER_CASH_AMT, PG_MID_VAL, MID_PURPOSE_CD, SETTLEMENT_METHOD_CD, MERCHANT_DISPLAY_NM,
                PG_APPROVAL_TRANSACTION_NO, PG_RECEIPT_URL, CASH_RECEIPT_TARGET_AMT, AUTHENTICATED_AT, MANUAL_CHECK_RESOLVED_AT
@@ -85,10 +85,10 @@
     </insert>
 
     <insert id="insertProcessing">
-        INSERT INTO PAY_PAYMENT_PROCESSING (PAYMENT_ID, MANUAL_CHECK_REQUIRED_YN, PAYMENT_WINDOW_TYPE_CD, EASY_PAY_PROVIDER_CD,
+        INSERT INTO PAY_PAYMENT_PROCESSING (PAYMENT_ID, PG_ENVIRONMENT_CD, MANUAL_CHECK_REQUIRED_YN, PAYMENT_WINDOW_TYPE_CD, EASY_PAY_PROVIDER_CD,
                                             PG_MID_VAL, MID_PURPOSE_CD, SETTLEMENT_METHOD_CD, MERCHANT_DISPLAY_NM, CASH_RECEIPT_TARGET_AMT,
                                             CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{paymentId}, #{manualCheckRequiredYn}, #{paymentWindowTypeCd}, #{easyPayProviderCd},
+        VALUES (#{paymentId}, #{pgEnvironmentCd}, #{manualCheckRequiredYn}, #{paymentWindowTypeCd}, #{easyPayProviderCd},
                 #{pgMidVal}, #{midPurposeCd}, #{settlementMethodCd}, #{merchantDisplayNm}, #{cashReceiptTargetAmt},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>

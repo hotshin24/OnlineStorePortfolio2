@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 정산 달의 상태 (WC-48 A). 미마감 → 가마감 → 마감 → 결산 확정 -->
+<mapper namespace="com.shop.settlement.SettlementClosingMapper">
+
+    <select id="lockMonths" resultType="com.shop.settlement.SettlementClosingMapper$Month">
+        SELECT SETTLEMENT_CLOSING_ID, CLOSING_VERSION_NO, ACCOUNTING_POLICY_VER, CLOSING_YM, SETTLEMENT_CLOSING_STATUS_CD, PRE_CLOSED_BY_ADMIN_USER_ID, HANDED_OVER_AT, ROW_VER FROM SCM_SETTLEMENT_MONTHLY_CLOSING ORDER BY SETTLEMENT_CLOSING_ID FOR UPDATE
+    </select>
+
+    <sql id="audit">ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE SETTLEMENT_CLOSING_ID = #{settlementClosingId} AND ROW_VER = #{rowVer}</sql>
+
+    <select id="lockReopening" resultType="com.shop.settlement.SettlementClosingMapper$Reopening">
+        SELECT CLOSING_REOPENING_ID, REQUESTED_BY_ADMIN_USER_ID, BEFORE_CLOSING_STATUS_CD, BEFORE_CLOSING_VERSION_NO,
+               BEFORE_ACCOUNTING_POLICY_VER, CLOSING_REOPENING_STATUS_CD, REQUEST_REASON_CN, ROW_VER
+          FROM SCM_SETTLEMENT_CLOSING_REOPENING
+         WHERE SETTLEMENT_CLOSING_ID = #{id} AND CLOSING_REOPENING_STATUS_CD IN ('REQUESTED', 'APPROVED') FOR UPDATE
+    </select>
+
+    <!-- 전기 자료의 계정별 차변에서 대변을 뺀다. 계정별 금액이 0이면 없는 계정과 같다. -->
+    <sql id="journalTotals">
+        SELECT COALESCE(SUM(debit), 0) debitTotal,
+               COALESCE(SUM(IF(acc IN ('PRODUCT_SALES','DELIVERY_FEE_SALES','OTHER_INCOME'), -amt, 0)), 0) revenue,
+               COALESCE(SUM(IF(acc = 'COST_OF_GOODS_SOLD', amt, 0)), 0) cost,
+               COALESCE(SUM(IF(acc IN ('FREIGHT_EXPENSE','PAYMENT_FEE','NOTIFICATION_EXPENSE','AFFILIATE_COMMISSION',
+                  'ADVERTISING_EXPENSE','SAMPLE_EXPENSE','CUSTOMER_COMPENSATION','SALES_PROMOTION_EXPENSE',
+                  'REPAIR_EXPENSE','LOSS','INTEREST_EXPENSE','FOREIGN_EXCHANGE_LOSS'), amt, 0)), 0) expense,
+               COALESCE(JSON_OBJECTAGG(acc, amt), JSON_OBJECT()) amounts
+          FROM (SELECT j.ACCOUNT_CD acc, SUM(IF(j.DEBIT_CREDIT_CD = 'DEBIT', j.JOURNAL_AMT, 0)) debit,
+                       SUM(IF(j.DEBIT_CREDIT_CD = 'DEBIT', j.JOURNAL_AMT, -j.JOURNAL_AMT)) amt
+                  FROM SCM_SETTLEMENT_JOURNAL_SUMMARY j
+                 WHERE j.SETTLEMENT_CLOSING_ID = #{settlementClosingId} GROUP BY j.ACCOUNT_CD) a
+    </sql>
+
+    <select id="sameJournal" resultType="boolean">
+        SELECT r.BEFORE_DEBIT_TOTAL_AMT = s.debitTotal AND r.BEFORE_NET_REVENUE_AMT = s.revenue
+           AND r.BEFORE_COST_OF_SALES_AMT = s.cost AND r.BEFORE_EXPENSE_AMT = s.expense
+           AND NOT EXISTS (
+               SELECT 1 FROM JSON_TABLE(JSON_KEYS(JSON_MERGE_PATCH(s.amounts, r.BEFORE_ACCOUNT_AMT_JSON)),
+                                        '$[*]' COLUMNS (acc VARCHAR(50) PATH '$')) k
+                WHERE COALESCE(JSON_EXTRACT(s.amounts, CONCAT('$.', k.acc)), 0)
+                   != COALESCE(JSON_EXTRACT(r.BEFORE_ACCOUNT_AMT_JSON, CONCAT('$.', k.acc)), 0))
+          FROM SCM_SETTLEMENT_CLOSING_REOPENING r CROSS JOIN (<include refid="journalTotals"/>) s
+         WHERE r.CLOSING_REOPENING_ID = #{id} AND r.SETTLEMENT_CLOSING_ID = #{settlementClosingId}
+    </select>
+
+    <update id="reopen">
+        UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'OPEN', ACCOUNTING_POLICY_VER = NULL,
+               PRE_CLOSED_AT = NULL, PRE_CLOSED_BY_ADMIN_USER_ID = NULL, CLOSED_AT = NULL, CLOSED_BY_ADMIN_USER_ID = NULL,
+               OPEN_DIFFERENCE_CNT = NULL, CLOSING_NOTE_CN = NULL,
+               <include refid="audit"/> AND SETTLEMENT_CLOSING_STATUS_CD IN ('CLOSED','PRE_CLOSED') AND HANDED_OVER_AT IS NULL
+    </update>
+
+    <sql id="reopeningAudit">
+        r.ROW_VER = r.ROW_VER + 1, r.UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, r.UPDATED_BY = #{updatedBy}, r.UPDATED_AT = #{updatedAt}
+        WHERE r.CLOSING_REOPENING_ID = #{reopeningId} AND r.SETTLEMENT_CLOSING_ID = #{settlementClosingId} AND r.ROW_VER = #{reopeningVer}
+    </sql>
+
+    <update id="approveReopening">
+        UPDATE SCM_SETTLEMENT_CLOSING_REOPENING r SET r.CLOSING_REOPENING_STATUS_CD = 'APPROVED',
+               r.DECIDED_BY_ADMIN_USER_ID = #{adminUserId}, r.DECIDED_AT = #{at},
+               <include refid="reopeningAudit"/> AND r.CLOSING_REOPENING_STATUS_CD = 'REQUESTED'
+    </update>
+
+    <update id="finishReopening">
+        UPDATE SCM_SETTLEMENT_CLOSING_REOPENING r CROSS JOIN (<include refid="journalTotals"/>) s
+           SET r.CLOSING_REOPENING_STATUS_CD = 'RECLOSED', r.AFTER_CLOSING_VERSION_NO = r.BEFORE_CLOSING_VERSION_NO + 1,
+               r.AFTER_ACCOUNTING_POLICY_VER = #{accountingPolicyVer}, r.RECLOSED_AT = #{at}, r.RECLOSED_BY_ADMIN_USER_ID = #{adminUserId},
+               r.AFTER_DEBIT_TOTAL_AMT = s.debitTotal, r.AFTER_NET_REVENUE_AMT = s.revenue,
+               r.AFTER_COST_OF_SALES_AMT = s.cost, r.AFTER_EXPENSE_AMT = s.expense, r.AFTER_ACCOUNT_AMT_JSON = s.amounts,
+               <include refid="reopeningAudit"/> AND r.CLOSING_REOPENING_STATUS_CD = 'APPROVED'
+    </update>
+
+    <update id="preClose">
+        UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED',
+               CLOSING_VERSION_NO = CLOSING_VERSION_NO + 1, ACCOUNTING_POLICY_VER = #{accountingPolicyVer}, PRE_CLOSED_AT = #{at}, PRE_CLOSED_BY_ADMIN_USER_ID = #{adminUserId},
+               <include refid="audit"/> AND SETTLEMENT_CLOSING_STATUS_CD = 'OPEN'
+    </update>
+
+    <update id="close">
+        UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'CLOSED', CLOSED_AT = #{at}, CLOSED_BY_ADMIN_USER_ID = #{adminUserId}, OPEN_DIFFERENCE_CNT = #{openDifferenceCnt}, CLOSING_NOTE_CN = #{noteCn},
+               <include refid="audit"/> AND SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED'
+    </update>
+
+    <!-- 가마감으로 돌아간다. 달을 다시 열어 줄을 넣는 것은 요청과 승인이 따로 있다 (WC-460 A) -->
+    <update id="cancelClose">
+        UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', CLOSED_AT = NULL, CLOSED_BY_ADMIN_USER_ID = NULL, OPEN_DIFFERENCE_CNT = NULL, CLOSING_NOTE_CN = NULL,
+               CLOSE_CANCEL_CNT = CLOSE_CANCEL_CNT + 1, CLOSE_CANCEL_REASON_CN = #{noteCn},
+               <include refid="audit"/> AND SETTLEMENT_CLOSING_STATUS_CD = 'CLOSED' AND HANDED_OVER_AT IS NULL
+    </update>
+
+    <update id="handOver">
+        UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET HANDED_OVER_AT = #{at}, HANDED_OVER_BY_ADMIN_USER_ID = #{adminUserId},
+               <include refid="audit"/> AND SETTLEMENT_CLOSING_STATUS_CD = 'CLOSED' AND HANDED_OVER_AT IS NULL
+    </update>
+
+    <update id="finalizeMonth">
+        UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = 'FINALIZED', FINALIZED_AT = #{at}, FINALIZED_BY_ADMIN_USER_ID = #{adminUserId},
+               <include refid="audit"/> AND SETTLEMENT_CLOSING_STATUS_CD = 'CLOSED' AND HANDED_OVER_AT IS NOT NULL
+    </update>
+
+    <!-- 그때까지 매출로 남은 수량이 줄 수량(주문 - 취소 - 반품)보다 많으면 환불이 매출에 닿지 않은 것이다. 이 달 뒤에 한 환불은 취소 수량에서 도로 더한다 -->
+    <select id="findUnbookedMissingRefunds" resultType="com.shop.settlement.SettlementClosingMapper$UnbookedRefund">
+        SELECT COUNT(*) CNT, COALESCE(SUM(x.AMT), 0) AMT
+          FROM (SELECT r.ORDER_ITEM_ID, SUM(k.AMT) AMT, SUM(k.BY_THEN) BY_THEN, SUM(k.QTY - k.BY_THEN) LATER
+                  FROM (SELECT SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', 3) LINE_KEY, MAX(CAST(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED)) QTY,
+                               COALESCE(MAX(CASE WHEN CREATED_AT &lt; #{next} THEN CAST(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED) END), 0) BY_THEN,
+                               SUM(CASE WHEN CREATED_AT &lt; #{next} THEN PAYMENT_REFUND_AMT ELSE 0 END) AMT
+                          FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL LIKE 'MISSING\_REFUND:%' GROUP BY LINE_KEY) k
+                  JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = CAST(SUBSTRING_INDEX(k.LINE_KEY, ':', -1) AS UNSIGNED)
+                 WHERE r.ORDER_ITEM_ID IS NOT NULL GROUP BY r.ORDER_ITEM_ID) x
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = x.ORDER_ITEM_ID
+         WHERE x.BY_THEN &gt; 0
+           AND (SELECT COALESCE(SUM(l.RECOGNIZED_QTY), 0) - COALESCE(SUM(IF((l.REVENUE_EVENT_CD = 'RETURN' AND l.LEDGER_KEY_VAL NOT LIKE 'MISSING\_REFUND:%' OR l.REVENUE_EVENT_CD = 'CORRECTION'), l.RECOGNIZED_QTY, 0)), 0) FROM SCM_SETTLEMENT_REVENUE_LEDGER l
+                 WHERE l.ORDER_ITEM_ID = x.ORDER_ITEM_ID AND l.RECOGNITION_YM &lt;= #{ym}) &gt; d.ORDER_QTY - d.CANCELED_QTY + x.LATER
+    </select>
+
+    <select id="countUnmappedAccounts" resultType="int">SELECT COUNT(*) FROM SCM_SETTLEMENT_JOURNAL_SUMMARY WHERE SETTLEMENT_CLOSING_ID = #{closingId} AND EXTERNAL_ACCOUNT_NO = '미정'</select>
+</mapper>

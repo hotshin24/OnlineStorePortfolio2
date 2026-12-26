@@ -29,7 +29,10 @@ if fix: open(T, 'w', encoding='utf-8').write(s)
 B = os.path.join(ROOT, 'backend/src/test/java/com/shop/batch/admin/BatchAdminTest.java'); jobs = 0
 for d, _, names in os.walk(os.path.join(ROOT, 'backend/src/main/java')):
     for x in names:
-        if x.endswith('.java') and not x.startswith('._'): jobs += len(re.findall(r'(?m)^(?! *(?:\*|//)).*@BatchJob\(', open(os.path.join(d, x), encoding='utf-8').read()))
+        if not x.endswith('.java') or x.startswith('._'): continue
+        q = open(os.path.join(d, x), encoding='utf-8').read()
+        if '@ConditionalOnProperty' in q: continue   # 설정으로 켤 때만 만들어지는 배치(정산의 RevenueBatch)는 기본 서버에 없다
+        jobs += len(re.findall(r'(?m)^(?! *(?:\*|//)).*@BatchJob\(', q))
 s = open(B, encoding='utf-8').read()
 if fix: s = re.sub(r'<<<<<<< [^\n]*\n(.*?)=======\n.*?>>>>>>> [^\n]*\n', r'\1', s, flags=re.S)
 for p in (r'(jobs\.codes\(\)\)\.hasSize\()(\d+)', r'(앱 배치 )(\d+)'):

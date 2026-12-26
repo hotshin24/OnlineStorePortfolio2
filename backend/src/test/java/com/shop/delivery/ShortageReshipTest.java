@@ -821,6 +821,72 @@ class ShortageReshipTest {
         shortageSumsMatch(s);
     }
 
+    // ---------------------------------------------------------------- 매출 인식과 미수령 환불의 차례 (STB-140 의심, 11번)
+
+    /** 이력에서 배송 완료와 되돌림만: 뒤 상태와 판정한 필요 수량 */
+    private List<String> judged(Shipped s) {
+        return itemHist(s.orderItemId()).stream().filter(h -> "DELIVERED".equals(h.get("AFTER_STATUS_CD")) || "DELIVERED".equals(h.get("BEFORE_STATUS_CD")))
+                .map(h -> h.get("AFTER_STATUS_CD") + " " + h.get("JUDGMENT_REQUIRED_QTY")).toList();
+    }
+
+    private void refundOne(Shipped s, long w) {
+        confirmLine(w, s.requestItemId(), 1, "WAREHOUSE_OMISSION", 0, null);
+        leaveStock(0);
+        var q = quote(w, s.requestItemId(), 1);
+        refund(w, s.requestItemId(), 1, q.rowVer(), q.refundAmt());
+    }
+
+    @Test
+    @DisplayName("STB-140 의심 ②, 구매 확정 전: 3벌 배송, 1벌 미수령 환불, 배송 완료 되돌림, 다시 배송 완료면 매출은 2벌과 낸 돈의 3분의 2. 단계마다 돌려도 한 번에 돌려도 같음")
+    void revenueAfterMissingRefundAndRedelivery(@Autowired com.shop.settlement.RevenueMapper revenue) {
+        java.time.YearMonth dec = java.time.YearMonth.of(2026, 12);
+        var daily = new com.shop.settlement.RevenueProbe(revenue);
+        Shipped s = shipped(3, 3);
+        long w = s.waybillIds().getFirst(), pay = jdbc.queryForObject("SELECT ITEM_PAYMENT_AMT FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, s.orderItemId());
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        daily.run(s.orderId(), dec);
+        assertThat(daily.qty(s.orderItemId())).isEqualTo(3);
+
+        clock.set(LocalDateTime.of(2026, 12, 7, 13, 0));
+        refundOne(s, w);
+        daily.run(s.orderId(), dec);
+        assertThat(daily.qty(s.orderItemId())).as("환불 뒤 " + daily.events()).isEqualTo(2);
+
+        clock.set(LocalDateTime.of(2026, 12, 7, 14, 0));
+        assertThat(asWorker(() -> completion.revertDelivered(w, "다른 상자를 잘못 입력")).done()).isTrue();
+        daily.run(s.orderId(), dec);
+        assertThat(daily.qty(s.orderItemId())).as("되돌린 뒤 " + daily.events()).isZero();
+
+        clock.set(LocalDateTime.of(2026, 12, 7, 15, 0));
+        deliver(w, LocalDateTime.of(2026, 12, 7, 14, 30));
+        daily.run(s.orderId(), dec);
+        var once = new com.shop.settlement.RevenueProbe(revenue);
+        once.run(s.orderId(), dec);
+        assertThat(judged(s)).containsExactly("DELIVERED 3", "SHIPPED null", "DELIVERED 2", "SHIPPED null", "DELIVERED 2");
+        assertThat(daily.qty(s.orderItemId())).as("다시 배송 완료 " + daily.events()).isEqualTo(2);
+        assertThat(once.events()).isEqualTo(daily.events());
+        assertThat(daily.net(s.orderItemId())).isEqualTo(once.net(s.orderItemId())).isBetween(pay * 2 / 3 - 1, pay * 2 / 3 + 1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID = ?", Integer.class, s.orderItemId())).as("구매 확정 전의 미수령은 상세를 적지 않는다").isZero();
+    }
+
+    @Test
+    @DisplayName("STB-140 의심 ②, 구매 확정 뒤: 1벌을 미수령 환불한 상품은 배송 완료를 되돌릴 수 없어 이력에 되돌림도 재배송도 생기지 않음")
+    void noRedeliveryAfterConfirmedMissingRefund() {
+        Shipped s = shipped(3, 3);
+        long w = s.waybillIds().getFirst();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        ActorContext.callAs(Actor.member(MEMBER), () -> { confirm.confirmByCustomer(MEMBER, s.orderNo(), s.orderItemNo()); return null; });
+        refundOne(s, w);
+        assertThat(item(s.orderItemId())).containsEntry("CANCELED_QTY", 1).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
+        CompletionResult r = asWorker(() -> completion.revertDelivered(w, "다른 상자를 잘못 입력"));
+        assertThat(r).extracting("done", "blockedReasonCd").containsExactly(false, "PURCHASE_CONFIRMED");
+        code(() -> deliver(w, LocalDateTime.of(2026, 12, 7, 11, 0)), ErrorCode.SHIPMENT_STATE_CONFLICT);
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
+        assertThat(judged(s)).containsExactly("DELIVERED 3", "PURCHASE_CONFIRMED null");
+    }
+
     /** 결품, 재고 해제, 환불의 합계 검증에 이 시험이 만든 줄이 걸리지 않는다 */
     private void shortageSumsMatch(Shipped s, long... reshipItemIds) {
         var rule = com.shop.batch.SumCheckProbe.ALL.stream().filter(r -> r.code().equals("SHORTAGE_THREE_WAY")).findFirst().orElseThrow();

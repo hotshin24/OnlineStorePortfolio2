@@ -61,6 +61,15 @@ try:
               + _L + "(902, 104, 'SETTLED', 'SETTLE:1', 143600, -143600, 143600, 0, 215400, 30000000, NOW(6), 1, NULL, @pay, 901, NULL, 'SYSTEM', 't');"
               + _L + "(903, 104, 'RESTORED', 'RESTORE:1:1', 71800, 0, -71800, 0, 143600, 30000000, NOW(6), 1, 1, NULL, 902, 'ORDER_RETURNED', 'SYSTEM', 't');"
               + 'UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_USED_AMT = 143600 WHERE DISCOUNT_POLICY_ID = 104;')[1]; say('주문 1의 예산 원장 세 줄', not e, e)
+    # 판매 후 환불 상세: 주문 1의 도착한 반품에 정정 두 줄, 구매가 확정된 주문 7의 상자에 미수령 한 줄. 정정은 앞 줄을, 미수령은 상자의 상품 줄을 가리킨다 (V324)
+    _D = [c for c in m.run("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY ORDINAL_POSITION) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'CLM_POST_SALE_REFUND_DETAIL';")[0].strip().split(',')]
+    def detail(src, **v): return f"INSERT INTO CLM_POST_SALE_REFUND_DETAIL ({', '.join(_D)}) SELECT {', '.join(v.get(c, 'd.' + c) for c in _D)} FROM CLM_POST_SALE_REFUND_DETAIL d {src};"
+    _e = m.run('SET NAMES utf8mb4;' + ''.join(detail(f"WHERE d.POST_SALE_REFUND_DETAIL_ID = {p}", POST_SALE_REFUND_DETAIL_ID=str(p + 900 if p == 1 else 902), CORRECTION_SN=str(n), PREVIOUS_POST_SALE_REFUND_DETAIL_ID=str(p), CORRECTION_REASON_CN="'시험'") for p, n in ((1, 1), (901, 2)))
+               + detail("JOIN DLV_SHIPMENT_WAYBILL_ITEM w ON w.SHIPMENT_WAYBILL_ID = 4 JOIN DLV_SHIPMENT_REQUEST_ITEM q ON q.SHIPMENT_REQUEST_ITEM_ID = w.SHIPMENT_REQUEST_ITEM_ID JOIN PAY_REFUND_REQUEST r ON r.ORDER_ID = 7 WHERE d.POST_SALE_REFUND_DETAIL_ID = 1 ORDER BY q.SHIPMENT_REQUEST_ITEM_ID DESC LIMIT 1",
+                        POST_SALE_REFUND_DETAIL_ID='903', REFUND_PROCESS_KEY_VAL="CONCAT('MISSING_REFUND:4:', q.SHIPMENT_REQUEST_ITEM_ID, ':1')", REFUND_PROCESS_TYPE_CD="'MISSING_AFTER_PURCHASE_CONFIRM'", ORDER_ITEM_ID='q.ORDER_ITEM_ID', CLAIM_ITEM_ID='NULL', RETURN_SN='0',
+                        SOURCE_SHIPMENT_WAYBILL_ID='4', SOURCE_SHIPMENT_REQUEST_ITEM_ID='q.SHIPMENT_REQUEST_ITEM_ID', REFUND_REQUEST_ID='r.REFUND_REQUEST_ID', ARRIVED_DT='NULL', CONFIRMED_REASON_CD='NULL'))[1]
+    o = m.run('SELECT GROUP_CONCAT(CONCAT_WS(\':\', d.POST_SALE_REFUND_DETAIL_ID, i.ORDER_ID, d.CORRECTION_SN) ORDER BY 1) FROM CLM_POST_SALE_REFUND_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID;')[0].strip()
+    say('판매 후 환불 상세 네 줄(처음, 정정 두 번, 미수령)', not _e and sorted(o.split(',')) == ['1:1:0', '901:1:1', '902:1:2', '903:7:0'], (o, _e))
     for i in ids:
         o, e = m.run('SET NAMES utf8mb4;' + TMP + 'START TRANSACTION;' + CLEAN + f'CALL ORD_TEN_YEAR_PURGE_ONE({i}, @r, @n); SELECT @r;' + dangling() + 'ROLLBACK;')
         say(f'주문 {i} 하나만: {o.strip()}', not e and o.strip() in ('DELETED', 'REFERENCED'), (o, e))
