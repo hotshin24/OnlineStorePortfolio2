@@ -27,6 +27,8 @@ public final class ExpoOrders {
     public record Entry(String day, int sequence, String key, String outcome) {}
 
     public static void main(String[] args) throws Exception {
+        if (args.length > 0 && args[0].equals("today")) { ExpoToday.main(java.util.Arrays.copyOfRange(args, 1, args.length)); return; }
+        if (args.length > 0 && args[0].equals("backlog")) { ExpoBacklog.main(java.util.Arrays.copyOfRange(args, 1, args.length)); return; }
         if ((args.length != 4 && args.length != 5) || !args[3].equals("OWNER_APPROVED_SHOP_EXPO"))
             throw new IllegalArgumentException("manifest.json offset limit OWNER_APPROVED_SHOP_EXPO [workers:1~4] 필요");
         var mapper = new ObjectMapper();
@@ -36,6 +38,10 @@ public final class ExpoOrders {
         validate(entries, offset, limit);
         int workers = args.length == 5 ? Integer.parseInt(args[4]) : 1;
         if (workers < 1 || workers > 4) throw new IllegalArgumentException("workers 1~4 필요");
+        execute(entries, offset, limit, workers, null);
+    }
+
+    static void execute(List<Entry> entries, int offset, int limit, int workers, LocalDateTime backlogAt) throws Exception {
         // 외부 업체를 사용하는 설정은 명령행으로도 받지 않는다. DB 접속 설정은 1번의 격리 환경에서 공급.
         try (var ctx = new SpringApplicationBuilder(ShopApplication.class, Config.class)
                 .properties("spring.config.location=classpath:/application.yml", "server.port=0",
@@ -46,12 +52,18 @@ public final class ExpoOrders {
             var s = new DemoOrders.Scenario(ctx);
             if (!"shop_big".equals(s.jdbc.queryForObject("SELECT DATABASE()", String.class)))
                 throw new IllegalStateException("shop_big DB만 허용 (옛 사본 shop_expo에는 쓰지 않음)");
-            if (ctx.getBeansOfType(PgClient.class).values().stream().anyMatch(p -> !"FAKE".equals(p.environmentCode())))
+            if (ctx.getBeansOfType(PgClient.class).isEmpty() || ctx.getBeansOfType(PgClient.class).values().stream().anyMatch(p -> !"FAKE".equals(p.environmentCode())))
                 throw new IllegalStateException("FAKE PG만 허용");
             if (s.jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version REGEXP '^[0-9]+$' AND CAST(version AS UNSIGNED) >= 344 AND success = 1", Integer.class) < 1)
                 throw new IllegalStateException("V344 이상 적용 확인 필요 (실행기는 마이그레이션하지 않음)");
             if (s.jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 0", Integer.class) != 0)
                 throw new IllegalStateException("실패한 마이그레이션 확인 필요");
+            if (ctx.getBeansOfType(com.shop.delivery.carrier.CourierClient.class).isEmpty()
+                    || ctx.getBeansOfType(com.shop.delivery.carrier.CourierClient.class).values().stream().anyMatch(p -> !(p instanceof com.shop.delivery.carrier.FakeCourierClient))
+                    || ctx.getBeansOfType(com.shop.notification.vendor.NotificationVendorClient.class).isEmpty()
+                    || ctx.getBeansOfType(com.shop.notification.vendor.NotificationVendorClient.class).values().stream().anyMatch(p -> !(p instanceof com.shop.notification.vendor.FakeNotificationVendorClient)))
+                throw new IllegalStateException("FAKE 택배·알림만 허용");
+            if (backlogAt != null) { ExpoBacklog.run(ctx, backlogAt, limit, workers); return; }
             var channels = SalesChannel.values();
             long[] weights = new long[channels.length];
             for (int i = 0; i < channels.length; i++)
@@ -62,7 +74,7 @@ public final class ExpoOrders {
             var members = s.jdbc.queryForList("SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'ACTIVE'"
                     + " AND TEST_ACCOUNT_YN = 'N' AND BIRTH_DT <= ? ORDER BY MEMBER_ID LIMIT 500000",
                     Long.class, LocalDate.of(2026, 12, 20).minusYears(19));
-            if (members.size() < entries.size()) throw new IllegalStateException("겹치지 않는 정상 성인 회원 부족: " + members.size());
+            if (members.size() < entries.stream().mapToInt(ExpoOrders::ordinal).max().orElseThrow() + 1) throw new IllegalStateException("겹치지 않는 정상 성인 회원 부족: " + members.size());
             var pool = products(s);
             var failed = new AtomicInteger();
             var done = new AtomicInteger();
@@ -122,12 +134,14 @@ public final class ExpoOrders {
         return offset + next;
     }
 
-    static int dayCount(Entry e) { return e.day().equals("2026-12-20") ? 2400 : e.day().equals("2026-12-26") ? 2596 : 2000; }
+    static int dayCount(Entry e) { if (ExpoToday.isToday(e)) return 2150; return e.day().equals("2026-12-20") ? 2400 : e.day().equals("2026-12-26") ? 2596 : 2000; }
     static int ordinal(Entry e) {
+        if (ExpoToday.isToday(e)) return 14996 + e.sequence();
         int day = (int) java.time.temporal.ChronoUnit.DAYS.between(LocalDate.of(2026, 12, 20), LocalDate.parse(e.day()));
         return (day == 0 ? 0 : 2400 + (day - 1) * 2000) + e.sequence();
     }
     static LocalDateTime orderedAt(Entry e) {
+        if (ExpoToday.isToday(e)) return LocalDate.parse(e.day()).atStartOfDay().plusSeconds((e.sequence() + 1L) * 86400 / 2150);
         // 마지막 주문의 40분 후 처리도 그날 안에 둔다.
         return LocalDate.parse(e.day()).atStartOfDay().plusSeconds(e.sequence() * (86400L - 2400) / dayCount(e));
     }
@@ -225,6 +239,18 @@ public final class ExpoOrders {
     }
 
     /** 결제했는데 알림 행이 없으면 같은 서비스로 다시 요청한다. 지워진 옛 주문의 알림 키가 남아 처음 요청이 건너뛰어진 경우를 되살린다 (12-27 첫 50건). */
+    static void deliverNotices(DemoOrders.Scenario s, DemoOrders.Order o) {
+        for (String type : List.of("ORD_ORDER_RECEIPT", "ORD_CONTRACT_DOCUMENT")) {
+            String key = type + ":" + o.orderId;
+            for (int round = 0; round < 5; round++) {
+                var claims = s.sender.claim(20, key);
+                for (var claim : claims) s.sender.send(claim);
+                for (long id : s.jdbc.queryForList("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE (SEND_KEY_VAL=? OR SEND_KEY_VAL LIKE CONCAT(?,':%')) AND NOTIFICATION_SEND_STATUS_CD='ACCEPTED' AND RESULT_CONFIRMED_AT IS NULL", Long.class, key, key)) s.sender.inquire(id);
+                if (claims.isEmpty()) break;
+            }
+        }
+    }
+
     static void notices(DemoOrders.Scenario s, TransactionTemplate tx, com.shop.order.service.OrderNotices notices, DemoOrders.Order o) {
         if (s.jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class, "ORD_CONTRACT_DOCUMENT:" + o.orderId) > 0) return;
         var r = s.jdbc.queryForMap("SELECT ORDER_NO, MEMBER_ID, REPRESENTATIVE_PRODUCT_NM, PAYMENT_AMT FROM ORD_ORDER WHERE ORDER_ID = ?", o.orderId);
@@ -282,15 +308,16 @@ public final class ExpoOrders {
             });
         }
         notices(s, tx, notices, o);
+        if (ExpoToday.isToday(e)) deliverNotices(s, o);
         if (e.outcome().equals("CANCELED")) {
             if (!itemStatus(s, o).equals("CANCELED")) s.cancel(o);
-        } else if (!itemStatus(s, o).equals("RETURNED")) {
-            s.deliverNotifications(); // 별도 트랜잭션: 계약 서면 교부가 출고의 선행 조건
+        } else if (!e.outcome().equals("PAID") && !itemStatus(s, o).equals("RETURNED")) {
+            deliverNotices(s, o); // 별도 트랜잭션: 이 주문의 계약 서면만 발송
             if (List.of("PAID", "SHIPMENT_REQUESTED").contains(itemStatus(s, o))) {
                 s.clock.set(at.plusMinutes(10));
                 tx.executeWithoutResult(status -> s.ship(o));
             }
-            if (itemStatus(s, o).equals("SHIPPED")) {
+            if (!e.outcome().equals("SHIPPED") && itemStatus(s, o).equals("SHIPPED")) {
                 s.clock.set(at.plusMinutes(20));
                 tx.executeWithoutResult(status -> s.deliver(o));
             }
@@ -300,7 +327,7 @@ public final class ExpoOrders {
                 s.withdraw(o, at.plusMinutes(25));
             }
         }
-        if (!itemStatus(s, o).equals(e.outcome())) throw new IllegalStateException("예상 상태 미도달: " + e.key());
+        if (!(e.outcome().equals("PAID") && itemStatus(s, o).equals("SHIPMENT_REQUESTED")) && !itemStatus(s, o).equals(e.outcome())) throw new IllegalStateException("예상 상태 미도달: " + e.key());
         long id = o.orderId;
         // 커밋 뒤 환불 콜백 실패도 같은 offset 재실행으로 다시 처리. 미완료를 성공으로 넘기지 않는다.
         s.clock.set(at.plusMinutes(40));
