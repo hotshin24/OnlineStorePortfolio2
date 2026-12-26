@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { pickStyle, type Admin } from "../../lib/admin";
-import { choose, dialog, expect, test, mdAdmin } from "../../lib/adminFixtures";
+import { choose, dialog, expect, test } from "../../lib/adminFixtures";
 import { ADMIN, MD_STATE, QA_STATE } from "../../lib/env";
 
 // 4차 핵심 흐름을 실제 서버로 잇는다 (30번): 협력사 등록 → 거래 시작 → 발주 작성과 결재 올리기(김하늘) → 확정(최고 관리자) → 입고 → 세기 → 완료 → 검수 → 통지 → 대금 지급(김하늘이 만들고 요청, 최고 관리자가 승인).
@@ -42,16 +42,33 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   const contexts: import("@playwright/test").BrowserContext[] = [];
   try {
   // 생산 계획: 요청한 사람과 승인한 사람을 분리하고 승인 결과를 다시 읽는다.
-  const mdApi = await mdAdmin();
-  const plan = await mdApi.call<{ productionPlanId: number; rowVer: number }>("POST", "/api/admin/production-plans", {
-    styleNo: style.styleNo, plan: { plannedQty: 10, targetInboundDt: kst(20), reorder: false, planReasonCn: "실서버 시험" },
-  });
-  await admin.call("POST", `/api/admin/production-plans/${plan.productionPlanId}/approve`, { rowVer: plan.rowVer });
-  const reread = await admin.call<{ approvedAt: string; plannedQty: number }>("GET", `/api/admin/production-plans/${plan.productionPlanId}`);
-  expect(reread.approvedAt).toBeTruthy(); expect(reread.plannedQty).toBe(10);
-  await page.goto(`/production-plans/${plan.productionPlanId}`);
+  // 근거: sou_content.py WC-215 A·WC-221 A·C34-014 F092 — 생산 담당 화면 작성과 다른 관리자 화면 승인 후 수량·날짜를 재조회한다.
+  const planningCtx = await browser.newContext({ storageState: MD_STATE, baseURL: ADMIN });
+  contexts.push(planningCtx);
+  const planning = await planningCtx.newPage();
+  await planning.goto("/production-plans");
+  await btn(planning, "계획 작성").click();
+  const form = dialog(planning, "생산 계획 작성");
+  await expect(form.getByRole("button", { name: "저장", exact: true })).toBeDisabled();
+  await form.getByLabel("품번", { exact: true }).fill(style.styleNo);
+  await form.getByLabel("계획 수량 (장)").fill("10");
+  await form.getByLabel("목표 입고일").fill(kst(20));
+  await form.getByLabel("계획 사유", { exact: true }).fill("실서버 시험");
+  await form.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(form).toBeHidden();
+  await expect(planning).toHaveURL(/production-plans\/\d+$/);
+  const planId = new URL(planning.url()).pathname.split("/").pop()!;
+  await page.goto(`/production-plans/${planId}`);
+  await btn(page, "승인").click();
+  const approval = dialog(page, "생산 계획 승인");
+  await approval.getByRole("button", { name: "승인", exact: true }).click();
+  await expect(approval).toBeHidden();
+  await page.reload();
   await expect(page.locator("main")).toContainText(style.styleNo);
-  await mdApi.close();
+  const reread = await admin.call<{ approvedAt: string; plannedQty: number; targetInboundDt: string }>("GET", `/api/admin/production-plans/${planId}`);
+  expect(reread.approvedAt).toBeTruthy(); expect(reread.plannedQty).toBe(10);
+  expect(reread.targetInboundDt.slice(0, 10)).toBe(kst(20));
+  await planningCtx.close();
 
   // 김하늘: 협력사 등록, 거래 시작, 발주 작성
   const mdCtx = await browser.newContext({ storageState: MD_STATE, baseURL: ADMIN });
@@ -113,15 +130,59 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   const trackPath = `/api/admin/production-tracking/${orderNo}`;
   const tracking = await admin.call<Tracking>("GET", trackPath);
   expect(tracking.defaultSteps.length).toBeGreaterThan(0);
-  await admin.call("PUT", `${trackPath}/schedule`, { scheduleVer: tracking.scheduleVer, steps: tracking.defaultSteps.map(productionStepCd => ({ productionStepCd, stepSupplierVendorId: null, plannedDt: kst(10), actualDt: null, completedQty: null, delayReasonCd: null, memoCn: "공정 실서버 시험" })) });
+  // 근거: sou_content.py WC-246 A·WC-227 A — 공정과 공장 검품을 화면에 저장한 뒤 원문을 다시 읽는다.
+  await btn(page, tracking.schedule.length ? "진행 적기" : "일정 만들기").click();
+  const schedule = dialog(page, tracking.schedule.length ? "진행 적기" : "공정 일정 만들기");
+  const steps = schedule.locator("fieldset");
+  await expect(steps).toHaveCount(tracking.defaultSteps.length);
+  for (let i = 0; i < tracking.defaultSteps.length; i++) {
+    await steps.nth(i).getByLabel("예정일", { exact: true }).fill(kst(10));
+    await steps.nth(i).getByLabel("메모", { exact: true }).fill("공정 실서버 시험");
+  }
+  await schedule.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(schedule).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "공정 일정", exact: true })).toContainText("공정 실서버 시험");
   const savedTrack = await admin.call<Tracking>("GET", trackPath);
   expect(savedTrack.schedule).toHaveLength(tracking.defaultSteps.length);
   expect(savedTrack.schedule.every(x => x.memoCn === "공정 실서버 시험")).toBe(true);
-  await admin.upload(`${trackPath}/factory-inspections`, { inspection: { name: "inspection.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ kindCd: "FINAL", inspectedAt: kst(0, 19), placeCn: "시험 공장", inspectionAgencyVendorId: null, aqlLevelVal: "2.5", sampleQty: 10, defectQty: 0, judgmentCd: "PASSED", defectTypes: {}, memoCn: "품질 실서버 시험" })) } });
+  await btn(page, "검품 적기").click();
+  const inspection = dialog(page, "공장 검품 적기");
+  await choose(inspection.getByRole("combobox", { name: "언제 본 것인가" }), "FINAL");
+  await inspection.getByLabel("장소 (있으면)").fill("시험 공장");
+  await inspection.getByLabel("검사 수량", { exact: true }).fill("10");
+  await inspection.getByLabel("불량 수량", { exact: true }).fill("11");
+  await choose(inspection.getByRole("combobox", { name: "판정", exact: true }), "PASSED");
+  await expect(inspection.getByRole("button", { name: "저장", exact: true })).toBeDisabled();
+  await expect(inspection.getByRole("alert")).toContainText("불량 수량이 검사 수량보다 많습니다");
+  await inspection.getByLabel("불량 수량", { exact: true }).fill("0");
+  await inspection.getByLabel("AQL 기준 (있으면, 예 2.5)").fill("2.5");
+  await inspection.getByLabel("메모", { exact: true }).fill("품질 실서버 시험");
+  await inspection.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(inspection).toBeHidden();
+  await page.reload();
   const quality = await admin.call<Tracking>("GET", trackPath);
   expect(quality.inspections.some(x => x.sampleQty === 10 && x.defectQty === 0)).toBe(true);
   await page.goto(`/purchase-orders/${orderNo}`);
   await expect(page.locator("main")).toContainText("품질 실서버 시험");
+
+  // 근거: sou_content.py WC-237 A·WC-414 A — 한 SKU 10장에 운임 10,000원을 전액 배분하며 부가세 1,000원은 원가에서 뺀다.
+  const chargeNo = `운임${Date.now()}`;
+  await page.goto("/landed-cost-charges");
+  await btn(page, "발주에 청구 등록").click();
+  const which = dialog(page, "어느 발주");
+  await which.getByLabel("발주 번호", { exact: true }).fill(orderNo);
+  await which.getByRole("button", { name: "다음", exact: true }).click();
+  const charge = dialog(page, "부대비 청구 등록");
+  await choose(charge.getByRole("combobox", { name: "청구한 업체" }), new RegExp(vendor));
+  await choose(charge.getByRole("combobox", { name: "비용 종류" }), "DOMESTIC_FREIGHT");
+  await charge.getByLabel(/^청구 금액/).fill("10000");
+  await charge.getByLabel("부가세 (원)").fill("1000");
+  await charge.getByLabel("청구서 번호", { exact: true }).fill(chargeNo);
+  await charge.getByRole("button", { name: "등록", exact: true }).click();
+  await expect(charge).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("row").filter({ hasText: chargeNo })).toContainText("10,000");
 
   await page.goto("/receipts/new");
   await page.getByRole("checkbox", { name: `${orderNo} ${sku.skuNo}` }).check();
@@ -300,13 +361,22 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   await expect(page.getByRole("heading", { level: 1 })).toContainText("지급 완료");
   await expect(page.getByText(/undefined|NaN/)).toHaveCount(0);
 
-  // 입고 원가: 이 발주의 10장, 한 장 38,000원
+  // 근거: sou_content.py WC-236 A·WC-237 A·WC-414 A — (38,000 × 10 + 10,000) / 10 = 39,000원, VAT 제외。
   await page.goto(`/receipt-costs?purchaseOrderNo=${orderNo}`);
-  await expect(page.getByRole("region", { name: "평균 원가" })).toContainText("38,000원");
+  await expect(page.getByRole("region", { name: "평균 원가" })).toContainText("39,000원");
   const costs = await admin.call<{ skuNo: string; receiptQty: number; totalCostAmt: number; averageUnitCostAmt: number }[]>("GET", `/api/admin/receipt-costs/summary?purchaseOrderNo=${orderNo}`);
-  expect(costs.find(c => c.skuNo === sku.skuNo)).toMatchObject({ receiptQty: 10, totalCostAmt: 380000, averageUnitCostAmt: 38000 });
+  expect(costs.find(c => c.skuNo === sku.skuNo)).toMatchObject({ receiptQty: 10, totalCostAmt: 390000, averageUnitCostAmt: 39000 });
   await page.reload();
-  await expect(page.getByRole("region", { name: "평균 원가" })).toContainText("38,000원");
+  await expect(page.getByRole("region", { name: "평균 원가" })).toContainText("39,000원");
+  const costRows = await admin.call<{ items: { landedCostAmt: number; totalCostAmt: number; confirmedUnitCostAmt: number }[] }>("GET", `/api/admin/receipt-costs?purchaseOrderNo=${orderNo}`);
+  expect(costRows.items).toHaveLength(1);
+  expect(costRows.items[0]).toMatchObject({ landedCostAmt: 10000, totalCostAmt: 390000, confirmedUnitCostAmt: 39000 });
+  const costRow = page.getByRole("region", { name: "입고 원가 목록", exact: true }).getByRole("row").filter({ hasText: orderNo });
+  await expect(costRow).toContainText("10,000원");
+  await expect(costRow).toContainText("390,000원");
+  await page.goto("/landed-cost-charges");
+  await page.reload();
+  await expect(page.getByRole("row").filter({ hasText: chargeNo })).toContainText("배분");
   } finally {
     try {
       if (cleanupReceipt) {
