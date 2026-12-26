@@ -34,6 +34,7 @@ abstract class SupplyShop extends PickupShop {
             "ACCOUNT_PROOF[\"SCM_SUPPLIER_BANK_ACCOUNT:1\",\"SCM_SUPPLIER_BANK_ACCOUNT:3\",\"SCM_SUPPLIER_BANK_ACCOUNT:4\"]", "SUPPLY_PURCHASE_QTY[\"INV_INBOUND_PLAN:4\"]");
 
     @Autowired SourcingDailyCheckService sourcingCheck;
+    @Autowired com.shop.common.upload.EvidenceDocumentSanitizer diagnosticDocuments;
 
     /** 매입 확정까지 끝난 입고. 금액은 원장과 원가 표에 남은 값 */
     record Received(String orderNo, String receiptNo, long ledgerId, long ledgerAmt, long costAmt) {}
@@ -148,7 +149,21 @@ abstract class SupplyShop extends PickupShop {
         out.writeBytes(("--" + b + "\r\nContent-Disposition: form-data; name=\"" + part + "\"; filename=\"a.pdf\"\r\nContent-Type: application/pdf\r\n\r\n").getBytes(StandardCharsets.UTF_8));
         out.writeBytes(PDF);
         out.writeBytes(("\r\n--" + b + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        return send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/admin" + path)).header("Content-Type", "multipart/form-data; boundary=" + b).header("Cookie", s.cookie())
-                .header("X-CSRF-Token", s.csrf()).POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())), 200).body();
+        // C34-053: 정상 PDF의 기존 200 기대값을 유지하고, 실패 원인 관측만 추가한다. 재시도하지 않는다.
+        long started = System.nanoTime();
+        try {
+            return send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/admin" + path)).header("Content-Type", "multipart/form-data; boundary=" + b).header("Cookie", s.cookie())
+                    .header("X-CSRF-Token", s.csrf()).POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())), 200).body();
+        } catch (AssertionError | RuntimeException failure) {
+            org.slf4j.LoggerFactory.getLogger(SupplyShop.class).warn(
+                    "PDF_DIAG upload_failed elapsed_ms={} fixture_sha256={}",
+                    (System.nanoTime() - started) / 1_000_000,
+                    com.shop.EvidencePdfTestConfiguration.fingerprint(PDF));
+            try { com.shop.EvidencePdfTestConfiguration.diagnoseFailure(diagnosticDocuments); }
+            catch (RuntimeException | LinkageError diagnosticFailure) {
+                failure.addSuppressed(diagnosticFailure);
+            }
+            throw failure;
+        }
     }
 }

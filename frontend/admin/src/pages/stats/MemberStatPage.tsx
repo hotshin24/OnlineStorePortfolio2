@@ -1,3 +1,4 @@
+import { chartValues } from "../../lib/statReadability";
 import { StatCoverage } from "./StatCoverage";
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -42,7 +43,8 @@ export function MemberStatPage() {
   const last = days.at(-1);
   const lastRows = last?.channels ?? [];
   const late = q.data?.lateDates?.find((d) => d.statDt === last?.date);
-  const snapshot = last?.live ? "집계 전" : late ? `나중에 채운 값(${late.createdDt} 집계)` : "";
+  const isLive = !!last && (last.live || last.date === q.data?.coverage?.liveDate);
+  const snapshot = isLive ? "집계 전" : late ? `나중에 채운 값(${late.createdDt} 집계)` : "";
   const state = sum(lastRows, STATE_KEYS.map(([k]) => k));
   const grade: Record<string, number> = {};
   for (const r of lastRows) for (const [k, v] of Object.entries((r.gradeMemberCount as Record<string, number>) ?? {})) grade[k] = (grade[k] ?? 0) + n0(v);
@@ -62,9 +64,10 @@ export function MemberStatPage() {
         <>
           <StatCoverage coverage={q.data.coverage} />
           {/* 그래프 (관리자 30 IM-946): 일별은 꺾은선, 상태는 원, 등급은 막대(등급 순서) */}
-          <LineChart title="일별 가입·탈퇴·휴면 (명)" format={(n) => `${num(n)}명`} tick={num} labels={days.map((d) => d.date.slice(5))}
-            series={[["joinCnt", "가입"], ["withdrawalConfirmedCnt", "탈퇴 확정"], ["dormantConvertedCnt", "휴면 전환"]].map(([k, n]) => ({ name: n, values: days.map((d) => n0(d.total[k])) }))} />
-          {last && (
+          <LineChart empty="집계 전·자료 없음" title="일별 가입·탈퇴·휴면 (명)" format={(n) => `${num(n)}명`} tick={num} labels={days.map((d) => `${d.date.slice(5)}${d.live || d.date === q.data?.coverage?.liveDate ? " 집계 전" : ""}`)}
+            series={[["joinCnt", "가입"], ["withdrawalConfirmedCnt", "탈퇴 확정"], ["dormantConvertedCnt", "휴면 전환"]].map(([k, n]) => ({ name: n, values: chartValues(days, k, q.data?.coverage?.liveDate) }))} />
+          {last && <>
+            <p className={form.small}>상태·등급 기준일: {last.date} · {isLive ? "집계 전 원천 조회 값" : "처음 집계한 때의 값"}</p>
             <div className={styles.grid2}>
               <div>{snapshot && <p className={form.small}>{snapshot}</p>}
               <DonutChart title={`회원 상태 (${last.date})`} format={(n) => `${num(n)}명`} totalLabel="회원"
@@ -73,7 +76,7 @@ export function MemberStatPage() {
               <BarChart showValues wrapLabels title={`등급 분포 (${last.date}, 정상 회원)`} format={(n) => `${num(n)}명`}
                 bars={[...GRADES, ...Object.keys(grade).filter((k) => !GRADES.includes(k))].filter((k) => k in grade).map((k) => ({ label: k, value: grade[k] }))} /></div>
             </div>
-          )}
+          </>}
           <StatAiCard title="AI 회원 통계 분석" screenCd="MEMBER_STAT" from={query.get("from")!} to={query.get("to")!} option={query.get("channel")} optionLabel={oneChannel ? label(SALES_CHANNEL, query.get("channel")) : "가입 채널 전체"} examples={["가장 많이 가입한 날을 알려 주세요."]} />
           <div className={table.wrap}>
             <table className={table.table}>

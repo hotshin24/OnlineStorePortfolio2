@@ -1,3 +1,4 @@
+import { ScrollTable } from "../../components/ui/ScrollTable";
 import { StatCoverage } from "./StatCoverage";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -65,7 +66,7 @@ export function ProductStatPage() {
             )}
           </div>
           <StatAiCard title="AI 상품 판매 분석" screenCd="PRODUCT_STAT" from={query.get("from")!} to={query.get("to")!} option={g} optionLabel={`${label(GROUP_BY, g)} 기준`} examples={["앞 기간보다 많이 달라진 상품을 알려 주세요."]} />
-          <div className={table.wrap}>
+          <ScrollTable label="상품 판매 통계 전체 열">
             <table className={table.table}>
               <thead><tr><th>주문 금액 순위</th><th>코드</th><th>이름</th><th>주문 수량</th><th>주문 금액</th><th>취소 수량</th><th>취소 금액</th><th>반품 수량</th><th>반품 금액</th><th>순수량</th><th>순금액</th></tr></thead>
               <tbody>
@@ -87,7 +88,7 @@ export function ProductStatPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollTable>
         </>
       )}
     </>

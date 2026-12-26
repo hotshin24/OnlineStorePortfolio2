@@ -145,6 +145,16 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     [router],
   );
 
+  const checkedQty = useCallback((skuId: number): number | null => {
+    try {
+      return inBag(skuId);
+    } catch {
+      setError("장바구니를 확인하지 못했어요");
+      read("장바구니를 확인하지 못했어요");
+      return null;
+    }
+  }, [read]);
+
   /** 담는 순간의 판매 가능과 한도를 다시 보고 담는다 */
   const add = useCallback(
     async (skuId: number, qty: number) => {
@@ -153,7 +163,8 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       const turnKey = last?.key;
       repeatBag.clear();
       try {
-        const now = await readSku(skuId), before = inBag(skuId);
+        const now = await readSku(skuId), before = checkedQty(skuId);
+        if (before === null) return;
         const bad = addProblem(now, qty, before);
         const problem = bad ? "" : await addToBag(skuId, qty);
         if (bad || problem) {
@@ -175,7 +186,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         adding.current = false;
       }
     },
-    [read, repeatBag, last?.key],
+    [read, repeatBag, last?.key, checkedQty],
   );
 
   const perform = useCallback(
@@ -190,7 +201,9 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
           if (!window.location.pathname.endsWith(`/products/${a.styleNo}`)) go(productHref(a.styleNo));
         } else if (a.type === "ADD_TO_BAG") {
           const sku = await readSku(a.skuId);
-          const bad = addProblem(sku, a.qty, inBag(a.skuId)), now = readChosen()?.skuId ?? null;
+          const before = checkedQty(a.skuId);
+          if (before === null) continue;
+          const bad = addProblem(sku, a.qty, before), now = readChosen()?.skuId ?? null;
           if (bad) {
             setError(bad === "limit" ? LIMIT : GONE);
             read(bad === "limit" ? LIMIT : GONE);
@@ -206,7 +219,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         }
       }
     },
-    [go, add, read],
+    [go, add, read, checkedQty],
   );
 
   // 끝난 답: 읽어 주고, 동작은 한 번만 (createActionGate)
@@ -299,7 +312,9 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       setText("");
       setOffer(null);
       setDone(null);
-      if (repeatSku === null || !inBag(repeatSku)) {
+      const before = repeatSku === null ? 0 : checkedQty(repeatSku);
+      if (before === null) return;
+      if (repeatSku === null || !before) {
         repeatBag.clear();
         const question = "어떤 상품을 더 담을까요? 상품과 색, 사이즈를 골라 주세요.";
         setDone({ text: question });
@@ -307,7 +322,9 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       } else void (async () => {
         const sku = await readSku(repeatSku);
         if (request !== offerRequest.current) return;
-        const bad = addProblem(sku, 1, inBag(repeatSku));
+        const current = checkedQty(repeatSku);
+        if (current === null) return;
+        const bad = addProblem(sku, 1, current);
         if (bad) {
           repeatBag.clear();
           const why = bad === "limit" ? LIMIT : GONE;
@@ -383,15 +400,35 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
 
   /** 담은 만큼만 뺀다. 그사이 고객이 수량을 바꿨으면 바꾼 것을 지키지 않고 옛 수량으로 돌리지 않게 */
   function undo(u: NonNullable<Done["undo"]>) {
+    if (adding.current) return;
+    const before = checkedQty(u.skuId);
+    if (before === null) return;
+    adding.current = true;
     offerRequest.current++;
     repeatBag.clear();
-    const left = inBag(u.skuId) - u.qty;
-    if (left > 0) setBagQty(u.skuId, left);
-    else removeFromBag(u.skuId);
-    const text = "담은 것을 되돌렸어요.";
-    if (u.turnKey) setBagReceipts((receipts) => ({ ...receipts, [u.turnKey!]: text }));
-    setOffer(null);
-    setDone({ text });
+    setError(null);
+    void (async () => {
+      try {
+        const left = before - u.qty;
+        const problem = await (left > 0 ? setBagQty(u.skuId, left) : removeFromBag(u.skuId));
+        if (problem) {
+          setError(problem);
+          read(problem);
+          return;
+        }
+        const text = "담은 것을 되돌렸어요.";
+        if (u.turnKey) setBagReceipts((receipts) => ({ ...receipts, [u.turnKey!]: text }));
+        setOffer(null);
+        setDone({ text });
+        read(text);
+      } catch {
+        const text = "되돌리지 못했어요. 다시 시도해 주세요.";
+        setError(text);
+        read(text);
+      } finally {
+        adding.current = false;
+      }
+    })();
   }
 
   const endButton = (
