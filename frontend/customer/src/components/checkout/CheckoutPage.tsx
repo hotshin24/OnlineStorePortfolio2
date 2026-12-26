@@ -30,6 +30,8 @@ import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import form from "@/components/ui/Form.module.css";
 import { cameByVoice, markVoiceCheckout } from "@/lib/voiceStore";
 import { OrderReview } from "./OrderReview";
+import { TossPaymentDialog, type TossTarget } from "@/components/payment/TossPaymentDialog";
+import { paymentPg } from "@/lib/toss";
 import { PaymentDialog, type PendingPayment } from "@/components/payment/PaymentDialog";
 import { AddressFields, EMPTY_ADDRESS, addressOk as draftOk, draftFrom, needsCode as draftNeedsCode, type AddressDraft } from "@/components/address/AddressFields";
 import { getAddress, listAddresses, type AddressItem } from "@/lib/addresses";
@@ -77,6 +79,7 @@ export function CheckoutPage() {
   const { lines: bag, status: bagStatus } = useBagState();
   const read = useBagSkus(bag);
   const skus = read.loaded || bag.length === 0 ? read.skus : null; // 빈 장바구니는 읽을 것이 없다
+  const [toss, setToss] = useState<TossTarget | null>(null);
   const [q, setQ] = useState<Quote | null>(null);
   // 쿠폰: 고른 것, 고를 수 있는 것, 결제를 끝내지 않은 주문이 잡고 있는 것
   const [pointUseAmt, setPointUseAmt] = useState(0);
@@ -291,6 +294,7 @@ export function CheckoutPage() {
     const paid = choice && q.paymentMethodDiscountAmt ? choice : undefined;
     const sig = JSON.stringify([lines, addr, q.paymentAmt, picks, paid, pointUseAmt]);
     try {
+      const pg = await paymentPg();
       if (pending.current?.sig !== sig) pending.current = { sig, orderNo: "", key: newKey() };
       if (!pending.current.orderNo) {
         const o = await createOrder(pending.current.key, lines, q.paymentAmt!, addr, q.appliedTermsVer!, picks, {
@@ -301,6 +305,11 @@ export function CheckoutPage() {
         setFreebieNotice(o.freebieNotice ?? null);
         pending.current.orderNo = o.orderNo!;
         setHeld({ orderNo: o.orderNo!, ids: pickedIds(picks) });
+      }
+      if (pg === "TOSS_TEST") {
+        rememberPlaced(pending.current.orderNo, lines.map((line) => line.skuId));
+        setToss({ orderNo: pending.current.orderNo, amount: q.paymentAmt!, orderName: skus?.[lines[0]?.skuId]?.styleNm || "MONOWAVE products" });
+        return;
       }
       startKey.current = startKeyFor(startKey.current, pending.current.orderNo, pay.code);
       const p = await startPayment(startKey.current.key, pending.current.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd, PAYMENT_DISCOUNT ? q.paymentAmt : undefined);
@@ -554,6 +563,7 @@ export function CheckoutPage() {
           onConfirm={() => void payNow()}
         />
       )}
+      {toss && <TossPaymentDialog key={toss.orderNo} target={toss} onClose={() => setToss(null)} onUnresolved={finish} />}
       <PaymentDialog
         payment={payment}
         onClose={() => setPayment(null)}

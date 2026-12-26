@@ -12,6 +12,8 @@ import { completeHref, LOCK_RETRY, LOCK_RETRY_TEXT, PAY_METHODS, startKeyFor, ty
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import form from "@/components/ui/Form.module.css";
 import { CardMismatch } from "./CardMismatch";
+import { TossPaymentDialog, type TossTarget } from "./TossPaymentDialog";
+import { paymentPg } from "@/lib/toss";
 import { PaymentDialog, type PendingPayment } from "./PaymentDialog";
 
 // 결제 대기 주문 다시 결제 (구현 IM-516 A): 결제 수단을 고르고 → 결제 시작 API(주문번호로) → 체크아웃과 같은 데모 PG 창.
@@ -22,6 +24,7 @@ type Props = { target: PayTarget | null; onClose: () => void; onPaid: (orderNo: 
 
 export function PayNowDialog({ target, onClose, onPaid }: Props) {
   const router = useRouter();
+  const [toss, setToss] = useState<TossTarget | null>(null);
   const [method, setMethod] = useState("CARD");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +58,11 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
     setBusy(true);
     setError(null);
     try {
+      if (await paymentPg() === "TOSS_TEST") {
+        const order = await getOrder(target.orderNo);
+        setToss({ orderNo: target.orderNo, amount: target.amount, orderName: order.items?.[0]?.styleNm || "MONOWAVE products" });
+        return;
+      }
       startKey.current = startKeyFor(startKey.current, target.orderNo, pay.code);
       const p = await startPayment(startKey.current.key, target.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd, PAYMENT_DISCOUNT ? target.amount : undefined);
       startKey.current = null;
@@ -87,6 +95,7 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
 
   function close() {
     setError(null);
+    setToss(null);
     setPayment(null);
     setMismatch(null);
     setTerms(null);
@@ -96,7 +105,7 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
   return (
     <>
       <ConfirmDialog
-        open={target !== null && payment === null}
+        open={target !== null && payment === null && toss === null}
         title="Pay for your order"
         confirmLabel={target ? `Continue to pay ${formatPrice(target.amount)}` : "Continue"}
         busy={busy}
@@ -122,6 +131,7 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
           ))}
         </fieldset>
       </ConfirmDialog>
+      {toss && <TossPaymentDialog key={toss.orderNo} target={toss} onClose={() => setToss(null)} onUnresolved={(orderNo, paymentNo) => { close(); router.push(completeHref(orderNo, paymentNo)); }} />}
       <PaymentDialog
         payment={payment}
         onClose={close}
