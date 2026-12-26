@@ -53,6 +53,28 @@ class MeetingWordsTest {
     }
 
     @Test
+    @DisplayName("종합에 올릴 한 줄: 급한 것부터 고르고 카드에 있는 글의 앞 문장만 쓴다. 남은 것이 없어도 없다고 말하고, 읽지 못한 것은 고르지 않는다 (HX-49)")
+    void keys() {
+        Map<String, Object> cond = row("from", "2026-12-19", "to", "2026-12-25", "channel", "전체");
+        Outcome sales = out("sales_stat", row("netSales", 1_234_000L, "orderCnt", 12, "canceled", 50_000), cond, 1, List.of(row("date", "2026-12-24"))),
+                stock = out("stock_search", row("orderableQty", 85), row(), 22, List.of(row("styleNo", "MW26FWCT001", "orderableQty", 1), row("styleNo", "MW26FWCT002", "orderableQty", 1))),
+                todo = out("today_todo", row(), row(), 2, List.of(row("code", "출고 준비", "count", 4, "order", 1), row("code", "환불 확인", "count", 1, "order", 2))),
+                none = out("today_todo", row(), row(), 2, List.of(row("code", "출고 준비", "count", 0), row("code", "환불 확인", "count", 0)));
+        assertThat(key(sales)).isEqualTo("12월 19일~25일 순매출은 1,234,000원, 결제된 주문은 12건입니다.");
+        assertThat(key(stock, todo)).isEqualTo("오늘 처리할 일이 남은 항목은 2가지입니다. 가장 먼저 볼 것은 출고 준비 4건입니다.");
+        assertThat(key(stock, none)).isEqualTo("조회한 할 일 2가지에 남은 건이 없습니다.");
+        assertThat(key(stock)).isEqualTo("재고를 창고별 옵션으로 22건 조회했습니다. 주문 가능 재고를 모두 더하면 85개입니다.");
+        for (Outcome o : List.of(sales, stock, todo, none)) assertThat(text(o)).as("카드에 없는 말은 쓰지 않는다").startsWith(key(o));
+        assertThat(key(Outcome.denied("today_todo", com.shop.ai.tool.AiToolGate.Denial.PERMISSION), sales)).startsWith("12월 19일");
+        assertThat(key(Outcome.denied("today_todo", com.shop.ai.tool.AiToolGate.Denial.PERMISSION))).isNull();
+        for (int n : List.of(0, 3)) assertThat(key(new Outcome("price_requests", null, Map.of("approval", "PENDING"), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), n == 0 ? List.of() : List.of(row("requestNo", "PCR-20261226-001")), row(), row(), n, false)))
+                .isEqualTo(n == 0 ? "결재를 기다리는 가격 변경 요청이 없습니다." : "결재를 기다리는 가격 변경 요청이 3건 있습니다.");
+        assertThat(MeetingWords.key(new AiAnswer.SystemCheck(false, 9, 7, 0, 2, "2026-12-26T09:00"))).isEqualTo("오늘의 검사 작업 9개 가운데 7개가 끝났고, 찾은 위반은 0건입니다. 확인하지 못한 검사가 2개 있습니다.");
+    }
+
+    private static String key(Outcome... o) { return MeetingWords.key(List.of(o), GOODS); }
+
+    @Test
     @DisplayName("운영: 있는 것만 쓰고, 없으면 없다고 쓴다. 조사는 앞말을 따른다")
     void operations() {
         assertThat(text(out("shipment_stalls", row(), row(), 1, List.of(row("cancelStalled", 0, "dispatchStalled", 2, "cutoffMissed", 0))))).isEqualTo("출발을 기다리며 멈춘 출고 2건이 있습니다.");

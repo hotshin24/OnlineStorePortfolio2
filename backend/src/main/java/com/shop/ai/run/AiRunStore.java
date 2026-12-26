@@ -225,13 +225,16 @@ class AiRunStore {
     /** 회의실의 부분에는 모델이 쓴 글이 없다 (회의글-1 A). 여기서 바꿔 저장하므로 카드, 보고서, 음성, 다음 회차, 다시 열기가 모두 서버의 글을 읽는다 */
     private AiAnswer meetingPart(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules, MeetingConflicts.Focus focus) {
         Map<String, Goods> goods = goods(result.evidence().values().stream().filter(Outcome::ok).flatMap(o -> o.rows().stream()).map(r -> r.get("styleNo")).filter(java.util.Objects::nonNull).map(Object::toString).collect(java.util.stream.Collectors.toSet()));
+        String key = MeetingWords.key(result.evidence().values(), no -> goods.getOrDefault(no, Goods.UNKNOWN));
+        AiAnswer.Meeting own = new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, null, facts(def, result, goods, focus), null)
+                .withKeyLines(key == null ? List.of() : List.of(new AiAnswer.KeyLine(def.code(), key)));
         if (AiCatalog.phrases(def.code()) != null) {   // 고르기만 하는 도우미의 글은 이미 서버의 것이다
             AiAnswer p = read(def, given, result, rules);
-            return p == null ? null : p.withMeeting(new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, null, facts(def, result, goods, focus), null));
+            return p == null ? null : p.withMeeting(own);
         }
         AiAnswer a = AiAnswerReader.readRows(result.answer(), result.evidence(), rules, MeetingWords.text(result.evidence().values(), no -> goods.getOrDefault(no, Goods.UNKNOWN)));
         AiAnswer done = com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, true);
-        return done == null ? null : done.withMeeting(new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, null, facts(def, result, goods, focus), null));
+        return done == null ? null : done.withMeeting(own);
     }
 
     /** 이 도우미가 읽은 상품의 값. 종합을 기다리지 않고 도우미가 끝난 때에 화면이 읽는다 */
