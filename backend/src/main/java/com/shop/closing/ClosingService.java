@@ -192,10 +192,11 @@ public class ClosingService {
         });
     }
 
-    /** 결산 확정. 같은 달 정산 마감(4차)이 확정되어야 하는데 그 기능이 아직 없어, 지금은 언제나 까닭을 알리고 거절한다 (IC-528 A) */
+    /** 결산 확정. 재고 마감 행을 잠근 뒤 같은 달 정산 확정을 확인한다. 정산 확정은 해제되지 않는다 (IC-528 A). */
     @Transactional
     public Row finalizeMonth(YearMonth ym, long adminId) {
-        return change(ym, adminId, "결산 확정", all -> ClosingRules.finalizeMonth(all, ym, false), (r, now) -> {
+        return change(ym, adminId, "결산 확정", all -> ClosingRules.finalizeMonth(all, ym,
+                "FINALIZED".equals(mapper.settlementStatus(ClosingLedgerGuard.YM.format(ym)))), (r, now) -> {
             r.monthlyClosingStatusCd = "FINALIZED";
             r.finalizedAt = now;
             r.finalizedByAdminUserId = adminId;

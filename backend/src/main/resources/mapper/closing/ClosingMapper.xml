@@ -7,6 +7,7 @@
     <select id="lockStatusForLedger" resultType="string">SELECT MONTHLY_CLOSING_STATUS_CD FROM INV_MONTHLY_CLOSING WHERE CLOSING_YM = #{ym} FOR SHARE</select>
     <select id="lockAll" resultType="com.shop.closing.ClosingMapper$Row">SELECT <include refid="cols"/> FROM INV_MONTHLY_CLOSING ORDER BY CLOSING_YM FOR UPDATE</select>
     <select id="findAll" resultType="com.shop.closing.ClosingMapper$Row">SELECT <include refid="cols"/> FROM INV_MONTHLY_CLOSING ORDER BY CLOSING_YM DESC</select>
+    <select id="settlementStatus" resultType="string">SELECT SETTLEMENT_CLOSING_STATUS_CD FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = #{ym}</select>
     <insert id="insertOpen">
         INSERT INTO INV_MONTHLY_CLOSING (CLOSING_YM, MONTHLY_CLOSING_STATUS_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{closingYm}, 'OPEN', #{createdByTypeCd}, #{createdBy}, #{createdAt})

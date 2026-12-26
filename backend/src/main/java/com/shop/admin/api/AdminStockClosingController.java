@@ -26,7 +26,7 @@ import java.util.Map;
 /**
  * 재고 월 마감 (AD-63 A). 가마감과 마감은 WRITE, 마감 수정(다시 열기)의 승인은 APPROVE이고 요청한 관리자는 승인하지 못한다.
  * 회사 전체의 재고를 묶는 일이라 창고 하나만 맡은 관리자는 볼 수만 있다.
- * <p>결산 확정은 따로 된 권한으로 나누며 그 이름(NS-131)이 정해질 때까지 열지 않는다.</p>
+ * <p>결산 확정은 C33-022에 따라 기존 APPROVE 권한으로 연다. 별도 권한명(NS-131)은 확정 대기다.</p>
  */
 @RestController
 @RequestMapping("/api/admin/stock-closings")
@@ -90,6 +90,13 @@ public class AdminStockClosingController {
         if (!authz.permissions(b.requestedByAdminUserId()).contains(MENU + ":WRITE") || !authz.warehouseScopes(b.requestedByAdminUserId()).contains(-1L))
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "요청한 관리자에게 월 마감 권한이 없습니다.");
         return logged(p, req, service.allowRevision(parse(ym), b.reason(), b.requestedByAdminUserId(), p.adminUserId()), "마감 수정 승인", b.reason(), b.requestedByAdminUserId());
+    }
+
+    @PostMapping("/{ym}/finalize")
+    @AdminPermission(menu = MENU, action = "APPROVE")
+    public Row finalizeMonth(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String ym) {
+        requireAllWarehouses(p.adminUserId());
+        return logged(p, req, service.finalizeMonth(parse(ym), p.adminUserId()), "결산 확정", null, null);
     }
 
     private void requireAllWarehouses(long adminId) {
