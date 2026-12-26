@@ -191,6 +191,7 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
                 : <Link to="/shipments?cutoffMissed=true&sort=DUE">당일 마감 넘김 {num(stall.data.cutoffMissedCnt)}건</Link>}
               {" "}<small>{stall.data.cutoff.shipmentWorkDay ? `${stall.data.cutoff.time}까지 결제한 오늘 출고분` : "영업일 달력 기준"}</small>
             </li>
+            <li><Link to="/shipments?dueSoon=true">출고 기한 임박 ({stall.data.dueSoonHours}시간)</Link></li>
             <li><Link to="/shipments?cancelStalled=true&sort=DUE">출발 전 취소 확인 지연 {num(stall.data.cancelStalledCnt)}건</Link> <small>요청 후 {stall.data.cancelStalledHours}시간</small></li>
             <li><Link to="/shipments?dispatchStalled=true&sort=DUE">출발 대기 정체 {num(stall.data.dispatchStalledCnt)}건</Link> <small>{stall.data.dispatchStalledHours}시간</small></li>
             <li><Link to="/shipments?missingOpen=true">못 받은 수량 처리 대기 {num(stall.data.missingOpenCnt)}건</Link> <small>재발송이나 환불을 정하지 않음</small></li>
