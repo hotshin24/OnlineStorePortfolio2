@@ -1,7 +1,7 @@
 /* 색 KPI 카드 (AI Control Center에서 시작). 흰 글자의 대비는 모두 4.5 이상인 글자용 색만 쓴다 */
 .kpi {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: var(--sp15);
   margin: var(--sp25) 0 0;
   padding: 0;

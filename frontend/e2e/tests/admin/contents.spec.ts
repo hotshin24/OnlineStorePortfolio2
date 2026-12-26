@@ -1,5 +1,5 @@
 import { choose, dialog, expect, letMdWrite, test } from "../../lib/adminFixtures";
-import { MD_STATE } from "../../lib/env";
+import { CUSTOMER, MD_STATE } from "../../lib/env";
 import { H } from "../../lib/member";
 import type { Page } from "@playwright/test";
 
@@ -15,6 +15,7 @@ async function handle(page: Page, action: string, fill?: (d: ReturnType<typeof d
   await expect(d).toHaveCount(0);
 }
 
+// 근거: dsp_content.py PM-78 A·PM-85 A — 승인한 사진 덩이가 고객 이야기에서 공개되고 실제 이미지 바이트로 열린다.
 test("매거진: 임시저장은 새지 않고, 다른 사람이 승인해야 보이며, 점과 상품이 고객 응답에 그대로 간다", async ({ page, browser, shop, admin, baseURL }) => {
   test.setTimeout(240_000);
   const c = shop.customer, title = `E2E ${Math.random().toString(36).slice(2, 8)}`, next = `${title} v2`;
@@ -65,6 +66,24 @@ test("매거진: 임시저장은 새지 않고, 다른 사람이 승인해야 �
   const tag = story.blocks.find((b: { kind: string }) => b.kind === "IMAGE").images[0].tags[0];
   expect([tag.x, tag.y]).toEqual([25.5, 40]);
   expect(JSON.stringify(story.products)).toContain(styleNo);
+  const reader = await browser.newContext({ baseURL: CUSTOMER });
+  try {
+    const customerPage = await reader.newPage();
+    await customerPage.goto(`/stories/${no}`);
+    await expect(customerPage.getByRole("heading", { level: 1 })).toHaveText(title);
+    const image = customerPage.getByRole("img", { name: "거리의 모델", exact: true });
+    await image.scrollIntoViewIfNeeded();
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    const src = await image.getAttribute("src");
+    expect(src).toBeTruthy();
+    const bytes = await customerPage.request.get(new URL(src!, customerPage.url()).href);
+    expect(bytes.ok()).toBe(true);
+    expect(bytes.headers()["content-type"]).toMatch(/^image\//);
+    expect((await bytes.body()).length).toBeGreaterThan(0);
+    await customerPage.reload();
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  } finally { await reader.close(); }
   await shot(page, "상세");
 
   // 보이는 글을 고치면 다시 승인하기 전까지 고객은 앞의 글을 본다

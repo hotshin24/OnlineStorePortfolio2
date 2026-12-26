@@ -19,6 +19,10 @@ public interface SettlementClosingMapper {
 
     Reopening lockReopening(@Param("id") long id);
 
+    int requestReopening(Change c);
+
+    int decideReopening(Change c);
+
     boolean sameJournal(@Param("id") long id, @Param("settlementClosingId") long settlementClosingId);
 
     int approveReopening(Change c);
@@ -56,7 +60,7 @@ public interface SettlementClosingMapper {
         public long settlementClosingId, rowVer;
         public Long adminUserId;
         public int openDifferenceCnt;
-        public String noteCn, accountingPolicyVer;
+        public String noteCn, accountingPolicyVer, decisionCd;
         public LocalDateTime at;
     }
 }

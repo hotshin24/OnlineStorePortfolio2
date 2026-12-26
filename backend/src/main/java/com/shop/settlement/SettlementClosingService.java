@@ -86,6 +86,45 @@ public class SettlementClosingService {
         return id;
     }
 
+    /** 요청만 만들며 달이나 전기 자료를 바꾸지 않는다. 기존 WC-460 승인 경로가 이 요청을 사용한다. */
+    @Transactional
+    public void requestReopening(YearMonth ym, long adminId, String reason, long rowVer) {
+        List<Month> all = mapper.lockMonths();
+        Month m = all.stream().filter(x -> x.closingYm.equals(ItemCostService.ym(ym))).findFirst()
+                .orElseThrow(() -> state("정산 달이 없습니다."));
+        RowVersions.requireUpdated(m.rowVer == rowVer ? 1 : 0, TABLE, m.settlementClosingId);
+        if (!("PRE_CLOSED".equals(m.settlementClosingStatusCd) || "CLOSED".equals(m.settlementClosingStatusCd))
+                || m.handedOverAt != null || m.closingVersionNo < 1)
+            throw state("회계에 넘기기 전 가마감 또는 마감한 달만 다시 열 수 있습니다.");
+        if (all.stream().anyMatch(x -> x.closingYm.compareTo(m.closingYm) > 0 && !"OPEN".equals(x.settlementClosingStatusCd)))
+            throw state("뒤의 달부터 열어야 합니다.");
+        if (mapper.lockReopening(m.settlementClosingId) != null) throw state("진행 중인 다시 열기 요청이 있습니다.");
+        RowVersions.requireUpdated(mapper.requestReopening(change(m, adminId, text(reason, true, "다시 여는 까닭을 적으세요."))), TABLE, m.settlementClosingId);
+    }
+
+    @Transactional
+    public Reopening reopening(YearMonth ym) {
+        Month m = mapper.lockMonths().stream().filter(x -> x.closingYm.equals(ItemCostService.ym(ym))).findFirst()
+                .orElseThrow(() -> state("정산 달이 없습니다."));
+        return mapper.lockReopening(m.settlementClosingId);
+    }
+
+    /** 아직 승인하지 않은 요청만 거두거나 반려한다. 달이나 전기 자료는 바꾸지 않는다. */
+    @Transactional
+    public void decideReopening(YearMonth ym, long requestId, long adminId, long rowVer, String reason, boolean withdraw) {
+        Month m = mapper.lockMonths().stream().filter(x -> x.closingYm.equals(ItemCostService.ym(ym))).findFirst()
+                .orElseThrow(() -> state("정산 달이 없습니다."));
+        Reopening r = mapper.lockReopening(m.settlementClosingId);
+        if (r == null || r.closingReopeningId != requestId || r.rowVer != rowVer || !"REQUESTED".equals(r.closingReopeningStatusCd))
+            throw state("다시 열기 요청이 바뀌었습니다.");
+        if (withdraw != (adminId == r.requestedByAdminUserId))
+            throw state(withdraw ? "요청한 사람만 거둘 수 있습니다." : "요청한 사람은 반려할 수 없습니다.");
+        Change c = change(m, adminId, text(reason, true, "판단 사유를 적으세요."));
+        c.reopeningId = requestId; c.reopeningVer = rowVer;
+        c.decisionCd = withdraw ? "WITHDRAWN" : "REJECTED";
+        RowVersions.requireUpdated(mapper.decideReopening(c), "SCM_SETTLEMENT_CLOSING_REOPENING", requestId);
+    }
+
     /** 요청 당시 전기 자료는 다음 가마감 때까지 그대로 둔다. */
     @Transactional
     public void approveReopening(YearMonth ym, long requestId, long adminId, long rowVer) {

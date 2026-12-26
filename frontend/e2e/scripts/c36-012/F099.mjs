@@ -1,0 +1,21 @@
+import {run,need,today} from './common.mjs';
+await run('F099',async({request:q,event})=>{
+ const list=await q('writer','GET','/api/admin/settlement-closings');
+ const rows=list.items; need(Array.isArray(rows),'정산 목록 계약 불일치');
+ const ym=process.env.SETTLEMENT_YM;
+ need(/^\d{4}-\d{2}$/.test(ym||''),'SETTLEMENT_YM=별도 종료 월(yyyy-MM) 필요');
+ const key=ym.replace('-','');
+ const r=rows.find(x=>x.closingYm.replace('-','')===key);
+ need(r,'자료 차단: 정산 월 없음. 생성 정식 API 없음');
+ need(key<today().slice(0,7).replace('-',''),'자료 차단: 아직 끝나지 않은 정산 달');
+ need(r.settlementClosingStatusCd==='OPEN','자료 차단: 기존 마감 상태 변경 금지');
+ const later=rows.filter(x=>x.closingYm.replace('-','')>key && x.settlementClosingStatusCd!=='OPEN');
+ event({phase:'LATER_MONTH_CHECK',blocking:later.map(x=>({ym:x.closingYm,status:x.settlementClosingStatusCd}))});
+ need(!later.length,'자료 차단: 뒤의 달부터 열어야 합니다. 회계전달/보호 월은 원복 불가하므로 변경하지 않음');
+ const d=await q('writer','GET',`/api/admin/settlement-closings/${ym}`);
+ const stock=await q('writer','GET','/api/admin/stock-closings');
+ need(stock.some(x=>x.closingYm===key && ['CLOSED','FINALIZED'].includes(x.monthlyClosingStatusCd)),'자료 차단: 같은 달 재고마감 필요');
+ need(d.pendingOpeningBalanceCnt===0 && d.pendingAdjustmentCnt===0 && d.unknownCostItemCnt===0 && d.blockCnt===0,'기초잔액 승인·조정·원가·차단항목 해결 필요');
+ event({phase:'PREFLIGHT_ONLY',ym,actions:d.actions});
+ need(false,'준비 미완료: 전체 정산 흐름은 별도 종료 월·승인 기초잔액·손실조정 자료의 운영 담당 인계 후 실행. 이 스크립트는 회계전달/결산확정을 하지 않음');
+});

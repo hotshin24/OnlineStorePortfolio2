@@ -21,6 +21,8 @@
 }
 
 .kpi {
+  min-width: 0;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--sp05);
@@ -44,7 +46,8 @@ a.value:focus-visible .num {
 }
 
 .num {
-  font-size: var(--fs28);
+  font-size: clamp(1rem, 8cqi, var(--fs28));
+  white-space: nowrap;
   font-weight: 500;
   line-height: 1.3;
 }

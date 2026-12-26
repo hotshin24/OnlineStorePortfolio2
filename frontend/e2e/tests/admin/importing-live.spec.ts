@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { pickStyle } from "../../lib/admin";
-import { expect, mdAdmin, test } from "../../lib/adminFixtures";
+import { expect, mdAdmin, test, dialog, choose } from "../../lib/adminFixtures";
 
 const day = (n = 0) => new Date(Date.now() + 9 * 3600_000 + n * 86400_000).toISOString().slice(0, 10);
 const at = (n = 0) => new Date(Date.now() + 9 * 3600_000 + n * 86400_000).toISOString().slice(0, 19);
@@ -8,6 +8,7 @@ const pdf = { name: "proof.pdf", mimeType: "application/pdf", buffer: Buffer.fro
 type Order = { purchaseOrderNo: string; rowVer: number };
 type Shipment = { cargoShipmentId: number; updatedAt: string | null; stageCd: string; items: { cargoShipmentItemId: number }[] };
 
+// 근거: sou_content.py WC-234 A·WC-456 A 및 C34-010 F094·F097 — 통관 완료와 타인 청구 승인 뒤 저장 상태를 화면·서버에서 다시 읽는다.
 test("해외 조달: 외화 발주 → 선적 → 도착 → 통관, 부분 입고와 운송 손실 청구를 재조회", async ({ admin, page, browserName }) => {
   test.setTimeout(180_000);
   const md = await mdAdmin();
@@ -59,7 +60,13 @@ test("해외 조달: 외화 발주 → 선적 → 도착 → 통관, 부분 입�
     await admin.call("PUT", `${sp}/customs`, { updatedAt: ship.updatedAt, customs: { importDeclarationNo: code, declaredDt: day(), customsBrokerVendorId: broker.externalVendorId, customsValueKrwAmt: 280000, customsDutyAmt: 0, importVatAmt: 28000, items: [{ cargoShipmentItemId: ship.items[0].cargoShipmentItemId, hsCodeNo: "6109100000", customsDutyRt: 0, dutyRateEvidenceCn: "시험 세율 증빙", goodsCustomsAmt: 280000, freightCustomsAmt: 0, insuranceCustomsAmt: 0, providedMaterialCustomsAmt: 0, otherCustomsAmt: 0, customsDutyAmt: 0, importVatAmt: 28000 }] } });
     ship = await admin.call<Shipment>("GET", sp);
     expect(ship.stageCd).toBe("DECLARED");
-    await admin.call("POST", `${sp}/clear`, { updatedAt: ship.updatedAt, clearedDt: day(), importTaxInvoiceNo: code });
+    await page.reload();
+    await page.getByRole("button", { name: "통관 완료", exact: true }).click();
+    const clear = dialog(page, "통관 완료");
+    await clear.getByLabel("수입신고 수리일", { exact: true }).fill(day());
+    await clear.getByLabel("수입세금계산서 번호 (있으면)").fill(code);
+    await clear.getByRole("button", { name: "통관 완료", exact: true }).click();
+    await expect(clear).toBeHidden();
     expect((await admin.call<Shipment>("GET", sp)).stageCd).toBe("CLEARED");
     await page.reload(); await expect(page.locator("main")).toContainText("통관");
 
@@ -84,5 +91,37 @@ test("해외 조달: 외화 발주 → 선적 → 도착 → 통관, 부분 입�
     await page.goto(`/cargo-loss-claims/${claim.cargoLossClaimNo}`);
     await expect(page.locator("main")).toContainText(claim.cargoLossClaimNo);
     await page.reload(); await expect(page.locator("main")).toContainText("80");
+    type Claim = { rowVer: number; lossClaimStatusCd: string; requestedAt: string | null; approvedAt: string | null };
+    const readClaim = () => admin.call<Claim>("GET", cp);
+    try {
+      await page.getByRole("button", { name: "증빙 올리기", exact: true }).click();
+      const evidence = dialog(page, "증빙 올리기");
+      await choose(evidence.getByRole("combobox", { name: "종류", exact: true }), "LOSS_REPORT");
+      await evidence.getByLabel("PDF (10MB까지)").setInputFiles(pdf);
+      await evidence.getByRole("button", { name: "올리기", exact: true }).click();
+      await expect(evidence).toBeHidden();
+      await md.call("POST", `${cp}/request`, { rowVer: (await readClaim()).rowVer });
+      expect((await readClaim()).requestedAt).toBeTruthy();
+      await page.reload();
+      await page.getByRole("button", { name: "승인", exact: true }).click();
+      const approve = dialog(page, "청구 승인");
+      await expect(approve).toContainText("80");
+      await approve.getByRole("button", { name: "승인", exact: true }).click();
+      await expect(approve).toBeHidden();
+      await page.reload();
+      expect((await readClaim()).approvedAt).toBeTruthy();
+      await expect(page.getByRole("button", { name: "청구한 것으로 적기", exact: true })).toBeVisible();
+    } finally {
+      const current = await readClaim();
+      if (current.lossClaimStatusCd !== "CANCELED") {
+        await admin.call("POST", `${cp}/cancel`, { rowVer: current.rowVer, reason: "시험 종료·실제 청구하지 않음" });
+        expect((await readClaim()).lossClaimStatusCd).toBe("CANCELED");
+      }
+      // 근거: C34-010 반복 실행·sou_content.py 입고 정정 — 미검수 부분입고를 0으로 정정해 시험이 더한 검수대기 재고를 돌린다.
+      await admin.call("POST", `${rp}/correct`, { reason: "시험 부분입고 원복", lines: [{ inboundPlanId: plan.inboundPlanId, receivedQty: 0 }] });
+      const restored = await admin.call<{ inboundPlanId: number; remainingQty: number }[]>("GET", `/api/admin/receipts/expected?orderNo=${order.purchaseOrderNo}`);
+      expect(restored.find(x => x.inboundPlanId === plan.inboundPlanId)?.remainingQty).toBe(10);
+    }
+
   } finally { await md.close(); }
 });

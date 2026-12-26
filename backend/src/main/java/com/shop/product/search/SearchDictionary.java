@@ -1,12 +1,16 @@
 package com.shop.product.search;
 
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.shop.display.mapper.SearchDictionaryMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -17,13 +21,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** 고객이 쓰는 말 → 상품 이름의 낱말, 분류, 컬러. 붙여 쓴 한글과 오타도 여기서 본다. 자료는 search/dictionary.tsv */
+/** 고객이 쓰는 말 → 상품 이름의 낱말, 분류, 컬러. 파일 사전에 관리자 동의어를 함께 쓴다. */
 @Component
 public class SearchDictionary {
 
     /** 뜻 하나 */
     record Concept(List<String> words, List<String> names, List<String> categories, List<String> colors, boolean modifier) {}
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Pattern GAPS = Pattern.compile("[\\s\\-_/·.'’]+"), SPLIT = Pattern.compile("[^\\p{L}\\p{N}\\-_'’]+");
 
     private final List<Concept> concepts = new ArrayList<>();
@@ -32,6 +37,18 @@ public class SearchDictionary {
     private final Set<String> stop = new HashSet<>();
     private final List<String[]> typo = new ArrayList<>();   // {낱말, 자모로 푼 것}
     private int longest;
+
+    private SearchDictionaryMapper mapper;
+    private Clock clock;
+    private volatile Map<String, List<Concept>> synonyms = Map.of();
+    private long refreshAt;
+
+    @Autowired
+    public SearchDictionary(SearchDictionaryMapper mapper, Clock clock) {
+        this();
+        this.mapper = mapper;
+        this.clock = clock;
+    }
 
     public SearchDictionary() {
         try (InputStream in = SearchDictionary.class.getResourceAsStream("/search/dictionary.tsv")) {
@@ -62,16 +79,46 @@ public class SearchDictionary {
 
     private static boolean ascii(String s) { return s.chars().allMatch(ch -> ch < 128); }
 
-    List<Concept> of(String word) { return byWord.getOrDefault(word, List.of()).stream().map(concepts::get).toList(); }
+    private List<Concept> base(String word) { return byWord.getOrDefault(word, List.of()).stream().map(concepts::get).toList(); }
+
+    List<Concept> of(String word) {
+        refresh();
+        List<Concept> out = new ArrayList<>(base(word));
+        out.addAll(synonyms.getOrDefault(word, List.of()));
+        return out.stream().distinct().toList();
+    }
+
+    /** 사용 중인 관리자 동의어만 30초마다 다시 읽는다. 완성된 사전을 한 번에 교체하여 종료·되돌리기도 반영한다. */
+    private synchronized void refresh() {
+        if (mapper == null || clock.millis() < refreshAt) return;
+        Map<String, List<Concept>> next = new HashMap<>();
+        for (var row : mapper.search("SYNONYM", null, "ACTIVE", null, 0, Integer.MAX_VALUE)) {
+            for (String target : JSON.readValue(row.targetKeywordJson, String[].class)) {
+                alias(next, row.keywordVal, target);
+                if ("Y".equals(row.bidirectionalYn)) alias(next, target, row.keywordVal);
+            }
+        }
+        next.replaceAll((key, value) -> List.copyOf(value));
+        synonyms = Map.copyOf(next);
+        refreshAt = clock.millis() + 30_000;
+    }
+
+    /** 순환 동의어도 한 단계만 확장한다. 파일에 있는 말은 분류·컬러 해석을 보존하고, 새 말은 상품명에서 찾는다. */
+    private void alias(Map<String, List<Concept>> next, String source, String target) {
+        List<Concept> meanings = base(squeeze(target));
+        if (meanings.isEmpty()) meanings = List.of(new Concept(List.of(target), List.of(target), List.of(), List.of(), false));
+        next.computeIfAbsent(squeeze(source), key -> new ArrayList<>()).addAll(meanings);
+    }
 
     String gender(String word) { return genders.get(word); }
 
     boolean ignored(String word) { return stop.contains(word); }
 
-    private boolean known(String w) { return byWord.containsKey(w) || genders.containsKey(w) || stop.contains(w); }
+    private boolean known(String w) { return synonyms.containsKey(w) || byWord.containsKey(w) || genders.containsKey(w) || stop.contains(w); }
 
     /** 낱말로 나눈다. 두세 낱말로 된 말("숄더 백")을 먼저 보고, 붙여 쓴 한글("검정코트")은 아는 말 가운데 가장 긴 것부터 뗀다 */
     List<String> split(String query) {
+        refresh();
         List<String> raw = Arrays.stream(SPLIT.split(plain(query))).filter(w -> !squeeze(w).isEmpty()).toList(), out = new ArrayList<>();
         for (int i = 0; i < raw.size(); ) {
             int used = 0;
@@ -96,7 +143,7 @@ public class SearchDictionary {
         StringBuilder rest = new StringBuilder();
         for (int k = 0; k < w.length(); ) {
             int end = 0;
-            for (int e = Math.min(w.length(), k + longest); e > k + 1 && end == 0; e--) if (glued(w.substring(k, e))) end = e;
+            for (int e = Math.min(w.length(), k + Math.max(longest, 34)); e > k + 1 && end == 0; e--) if (glued(w.substring(k, e))) end = e;
             if (end == 0) { rest.append(w.charAt(k++)); continue; }
             if (!rest.isEmpty()) { out.add(rest.toString()); rest.setLength(0); }
             out.add(w.substring(k, end));
@@ -110,7 +157,7 @@ public class SearchDictionary {
     private List<String> whole(String w, int from, Set<Integer> dead) {
         if (from == w.length()) return new ArrayList<>();
         if (!dead.add(from)) return null;
-        for (int e = Math.min(w.length(), from + longest); e > from; e--) {
+        for (int e = Math.min(w.length(), from + Math.max(longest, 34)); e > from; e--) {
             if (!glued(w.substring(from, e))) continue;
             List<String> next = whole(w, e, dead);
             if (next != null) { next.addFirst(w.substring(from, e)); return next; }

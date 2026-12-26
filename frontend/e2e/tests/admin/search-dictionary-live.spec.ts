@@ -18,6 +18,7 @@ test("검색 사전: 추천 낱말 찾기 → 종료 → 서버 상태 확인", 
   expect(saved.status).toBe("ENDED");
 });
 
+// 근거: dsp_content.py PM-83 A·C34-011 F087 — 등록한 동의어의 원문·대상 낱말이 다시 읽어도 보존된다.
 test("검색 사전: 화면에서 동의어 등록 → 서버 값 확인", async ({ page, admin }) => {
   const keyword = `동의${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   await page.goto("/search-dictionary");
@@ -32,7 +33,17 @@ test("검색 사전: 화면에서 동의어 등록 → 서버 값 확인", async
   await expect(d).toBeHidden();
   const id = new URL(page.url()).searchParams.get("id");
   expect(id).toBeTruthy();
-  const saved = await admin.call<{ keyword: string; targets: string[] }>("GET", `/api/admin/search-dictionary/${id}`);
-  expect(saved.keyword).toBe(keyword);
-  expect(saved.targets).toEqual(["상의"]);
+  try {
+    const saved = await admin.call<{ keyword: string; targets: string[] }>("GET", `/api/admin/search-dictionary/${id}`);
+    expect(saved.keyword).toBe(keyword);
+    expect(saved.targets).toEqual(["상의"]);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "상세" })).toContainText(keyword);
+    await expect(page.getByRole("region", { name: "상세" })).toContainText("상의");
+  } finally {
+    // 정리도 행 버전을 다시 읽어 자신의 시험 낱말만 종료한다.
+    const current = await admin.call<{ rowVersion: number }>("GET", `/api/admin/search-dictionary/${id}`);
+    await admin.call("POST", `/api/admin/search-dictionary/${id}/end`, { rowVersion: current.rowVersion, reason: "동의어 화면 시험 종료" });
+    expect((await admin.call<{ status: string }>("GET", `/api/admin/search-dictionary/${id}`)).status).toBe("ENDED");
+  }
 });

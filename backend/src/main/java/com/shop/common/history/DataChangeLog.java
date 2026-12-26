@@ -252,10 +252,9 @@ public class DataChangeLog {
                                 && Long.valueOf(change.row.targetRowId).equals(a.targetRowId)).toList();
                 // 작업 대상과 변경 대상이 다를 수 있다(스타일의 콘텐츠, 할인 정책의 규칙 등).
                 List<ActionLogRow> matched = exact.isEmpty() ? candidates : exact;
-                if (matched.size() != 1 || matched.getFirst().adminActionLogId == null) {
-                    throw new IllegalStateException("관리자 변경과 같은 트랜잭션의 작업 로그가 하나로 정해지지 않았습니다.");
-                }
-                change.row.adminActionLogId = matched.getFirst().adminActionLogId;
+                // 작업 로그를 남기지 않거나 여러 건 남기는 경로도 변경 기록은 보존한다.
+                change.row.adminActionLogId = matched.size() == 1
+                        ? matched.getFirst().adminActionLogId : null;
                 try (var ignored = ActorContext.open(Actor.admin(Long.parseLong(change.adminId)))) {
                     change.mapper.insert(change.row);
                 }

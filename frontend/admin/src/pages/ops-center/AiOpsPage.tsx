@@ -1,3 +1,4 @@
+import { ScrollTable } from "../../components/ui/ScrollTable";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -147,7 +148,7 @@ function Why({ t }: { t: OpsToday }) {
 function Ended({ runs }: { runs: OpsRun[] }) {
   if (runs.length === 0) return <PanelEmpty>최근 24시간 동안 종료된 실행이 없습니다.</PanelEmpty>;
   return (
-    <div className={table.wrap} role="group" aria-label="최근 종료된 실행" tabIndex={0}>
+    <ScrollTable label="최근 종료된 실행">
       <table className={table.table}>
         <thead><tr><th scope="col">실행 번호</th><th scope="col">서비스</th><th scope="col">결과</th><th scope="col">접수</th><th scope="col" className={table.num}>실행 시간</th><th scope="col" className={table.num}>비용</th></tr></thead>
         <tbody>
@@ -163,6 +164,6 @@ function Ended({ runs }: { runs: OpsRun[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollTable>
   );
 }
