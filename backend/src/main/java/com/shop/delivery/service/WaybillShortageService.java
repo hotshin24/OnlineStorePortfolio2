@@ -86,6 +86,7 @@ public class WaybillShortageService {
 
     public record MissingRefundResult(long orderItemId, String orderItemStatusCd, int canceledQty, Long refundRequestId, long refundAmt, long deliveryFeeAmt) {}
 
+    private final com.shop.payment.service.PostSaleRefundDetails refundDetails;
     private final RefundRequestService refunds;
     private final com.shop.order.service.DeliveryFeeRefundRule feeRule;
     private final ReturnRequestService claims;
@@ -102,7 +103,8 @@ public class WaybillShortageService {
     public WaybillShortageService(DeliveryMapper mapper, DeliveryHistory history, DeliveryJudge judge, OrderShipmentSupport orders,
                                   StockCommitmentService commitments, DeliveryPolicy policy, Clock clock,
                                   BusinessCalendar calendar, RefundRequestService refunds, ReturnRequestService claims,
-                                  com.shop.order.service.DeliveryFeeRefundRule feeRule) {
+                                  com.shop.order.service.DeliveryFeeRefundRule feeRule, com.shop.payment.service.PostSaleRefundDetails refundDetails) {
+        this.refundDetails = refundDetails;
         this.feeRule = feeRule;
         this.refunds = refunds;
         this.claims = claims;
@@ -400,6 +402,7 @@ public class WaybillShortageService {
         if (in.requestKey() != null && !in.requestKey().equals(key))
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "확인한 뒤 이 상품이 다른 처리에서 바뀌었습니다. 다시 확인하세요.");
         orders.lockMemberForPoints(o);   // 적립금 되돌림이 회원을 배타로 잡는다. 알림(회원 FK)보다 앞에서
+        boolean afterPurchaseConfirm = "PURCHASE_CONFIRMED".equals(p.item().orderItemStatusCd);
         orders.cancelMissing(o, items, l.orderItemId, in.qty(), l.shipmentRequestId, l.shipmentRequestItemId, key, in.qty() <= q.maxQty(), now);
         if (mapper.addCanceledInsteadOfReshipment(new ItemQtyChange(waybillId, l.shipmentRequestItemId, in.qty(), l.rowVer)) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "이 상품의 수량이 다른 처리에서 바뀌었습니다.");
@@ -409,6 +412,7 @@ public class WaybillShortageService {
                     .ifPresent(j -> orders.markDelivered(o, items, it.orderItemId, j, l.shipmentRequestItemId, key, in.qty(),
                             "받지 못한 수량 환불로 다시 판정 (운송장 ID " + waybillId + ")", now));
         RefundRequestRow r = refunds.createMissing(it.orderItemId, l.shipmentRequestItemId, key, p.money(), now);
+        if (afterPurchaseConfirm) refundDetails.missing(it.orderItemId, waybillId, l.shipmentRequestItemId, key, p.money(), r, now);
         MissingRefundResult done = new MissingRefundResult(it.orderItemId, it.orderItemStatusCd, it.canceledQty, r == null ? null : r.refundRequestId, q.refundAmt(), q.deliveryFeeAmt());
         audit.accept(done);   // 처리 기록은 환불과 함께 남거나 함께 되돌려진다
         orders.itemsChanged(List.of(it.orderItemId), now);   // 다시 배송 완료가 됐으면 기다리던 분실 환불을 이어서 한다
