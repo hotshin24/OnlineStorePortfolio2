@@ -243,7 +243,8 @@ public class InquiryService {
             q.lastMessageAt = now;
             q.lastMessageWriterTypeCd = "CUSTOMER";
             if (answered) {
-                q.dueAt = due(policy.type(q.inquiryTypeCd), now);
+                if (!LegalRequestService.PRIVACY.equals(q.inquiryTypeCd)) q.dueAt = due(policy.type(q.inquiryTypeCd), now);
+                else if (q.dueAt == null) q.dueAt = due(policy.type(q.inquiryTypeCd), q.receivedAt);
                 change(q, "IN_PROGRESS", null, now);
             } else save(q);   // 이미 상담원 차례면 처음 정한 목표를 늦추지 않는다
             return null;
@@ -409,6 +410,8 @@ public class InquiryService {
 
     /** 답변 목표: 받은 시각에 유형의 영업일을 더한다. 관리자가 유형을 끄더라도 이미 받은 문의의 목표는 정한다 */
     LocalDateTime due(InquiryPolicy.Type type, LocalDateTime from) {
+        // CL-82 A: 개인정보 요구는 유형의 영업일 목표보다 법정 달력일 기한이 우선한다.
+        if (type != null && LegalRequestService.PRIVACY.equals(type.code())) return from.plusDays(policy.privacyLegalDays());
         int days = type == null ? 1 : type.targetBusinessDays();
         return calendar.plus(from.toLocalDate(), days, BusinessCalendar.Kind.BUSINESS).atTime(from.toLocalTime());
     }

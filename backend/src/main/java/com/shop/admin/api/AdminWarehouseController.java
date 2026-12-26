@@ -116,7 +116,13 @@ public class AdminWarehouseController {
     /** 고객 철회 반품 확인 (OC-371 A, IM-390 A, 결제 PYC-219 B 창고 도착 일자) */
     public record WithdrawalReturnBody(@Min(1) int qty, @Min(0) int normalQty, @Min(0) int defectiveQty, @NotBlank String receiptChannelCd,
                                        @NotNull LocalDateTime receivedAt, @NotNull LocalDate arrivedDt, String memo, @NotNull Long rowVersion, @Min(0) Long expectedRefundAmt, String requestKey, Boolean sentByCustomer,
-                                       Integer lostRefundedQty, String confirmedReasonCd, String reasonChangeDesc, String inspectionEvidenceDesc) {
+                                       Integer lostRefundedQty, String confirmedReasonCd, String reasonChangeDesc, String inspectionEvidenceDesc,
+                                       @Min(0) Integer freebieNormalQty, @Min(0) Integer freebieDefectiveQty) {
+        ReturnRequest toRequest(boolean preview) {
+            return new ReturnRequest(qty, normalQty, defectiveQty, receiptChannelCd, receivedAt, arrivedDt, memo, rowVersion,
+                    preview ? null : expectedRefundAmt, preview ? null : requestKey, sentByCustomer, preview ? null : lostRefundedQty,
+                    decision(), freebieNormalQty, freebieDefectiveQty);
+        }
         /** 확정 사유를 고르지 않으면 신청 사유 그대로 처리하고, 귀책은 확정하지 않은 것으로 남는다 (대기-53) */
         com.shop.claim.service.ReturnRequestService.Decision decision() {
             return confirmedReasonCd == null ? null : new com.shop.claim.service.ReturnRequestService.Decision(confirmedReasonCd, reasonChangeDesc, inspectionEvidenceDesc);
@@ -322,8 +328,7 @@ public class AdminWarehouseController {
         Long shipmentId = returns.shipmentOf(id);
         if (shipmentId == null) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "출고되지 않은 주문 상품입니다.");
         authz.requireWarehouses(p.adminUserId(), one(warehouses.ofShipment(shipmentId)));
-        return returns.preview(id, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(), body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion(),
-                null, null, body.sentByCustomer(), null, body.decision()));
+        return returns.preview(id, body.toRequest(true));
     }
 
     /**
@@ -341,8 +346,7 @@ public class AdminWarehouseController {
         if (body.expectedRefundAmt() == null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "확인한 환불 금액(expectedRefundAmt)이 필요합니다. 환불 예정액을 먼저 확인하세요.");
         if ((body.memo() == null || body.memo().isBlank()) && returns.requestedQty(id) == 0)
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "고객의 반품 신청이 없으면 접수한 근거(문의 번호, 까닭)를 적어야 합니다.");
-        ReturnResult r = returns.confirm(id, warehouseId, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(),
-                body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion(), body.expectedRefundAmt(), body.requestKey(), body.sentByCustomer(), body.lostRefundedQty(), body.decision()));
+        ReturnResult r = returns.confirm(id, warehouseId, body.toRequest(false));
         Map<String, Object> more = new LinkedHashMap<>(Map.of("수량", body.qty(), "정상", body.normalQty(), "불량", body.defectiveQty(),
                 "환불액", r.refundAmt() == null ? 0 : r.refundAmt(), "뺀면제배송비", r.waivedDeliveryFeeDeductedAmt(), "환불배송비", r.deliveryFeeRefundedAmt(), "뺀반품배송비", r.returnShippingFeeDeductedAmt()));
         if (body.lostRefundedQty() != null && body.lostRefundedQty() > 0) more.put("분실환불과다른상품임을확인", body.lostRefundedQty());
