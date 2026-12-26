@@ -55,6 +55,11 @@ test("문의 한 건의 길: 답변과 되묻기는 고객에게, 내부 메모�
 
   // 문의 권한이 없는 관리자(데모의 이정민)는 화면을 거치지 않아도 막힌다. 김하늘은 고객 응대 역할도 있어 쓸 수 없다
   const other = await Admin.as("plan.lee");
+  // 근거: 36번 인계 C36-001 — plan.lee는 최고 관리자가 아니며 INQUIRY:READ 권한이 없어야 한다.
+  const me = await other.call<{ loginId: string; superAdmin: boolean; permissions: string[] }>("GET", "/api/admin/me");
+  expect(me.loginId).toBe("plan.lee");
+  expect(me.superAdmin).toBe(false);
+  expect(me.permissions).not.toContain("INQUIRY:READ");
   await expect(other.call("GET", "/api/admin/inquiries", undefined, { "X-Access-Reason": "CUSTOMER_INQUIRY" })).rejects.toThrow(/: 403/);
   await other.close();
   await expect(admin.call("GET", "/api/admin/inquiries")).rejects.toThrow(/ACCESS_REASON_REQUIRED/);
