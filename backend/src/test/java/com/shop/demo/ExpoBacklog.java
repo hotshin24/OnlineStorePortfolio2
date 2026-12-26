@@ -135,6 +135,11 @@ public final class ExpoBacklog {
                             synchronized (ExpoBacklog.class) {
                                 ExpoOrders.notices(local,tx,ctx.getBean(com.shop.order.service.OrderNotices.class),order);
                                 ExpoOrders.deliverNotices(local,order);
+                                if (local.jdbc.queryForObject("SELECT CONTRACT_DOCUMENT_ISSUED_AT FROM ORD_ORDER_DETAIL WHERE ORDER_ID=?",java.sql.Timestamp.class,id)==null) {
+                                    com.shop.common.actor.ActorContext.runAs(DemoOrders.WORKER, () ->
+                                        ctx.getBean(com.shop.order.service.OrderNoticeAdminService.class).resendContract(order.orderNo));
+                                    ExpoOrders.deliverNotices(local,order);
+                                }
                             }
                             var issued=local.jdbc.queryForObject("SELECT CONTRACT_DOCUMENT_ISSUED_AT FROM ORD_ORDER_DETAIL WHERE ORDER_ID=?",java.sql.Timestamp.class,id);
                             if (issued==null || issued.toLocalDateTime().isAfter(ship)) throw new IllegalStateException("CONTRACT_NOT_ISSUED_BEFORE_SHIP");
