@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.query.PiiAccessLogger;
 import com.shop.admin.query.PiiAccessLogger.Subject;
 import com.shop.admin.service.AdminAuthorization;
@@ -242,6 +244,7 @@ public class AdminReviewController {
 
     // ---- 판매자 답글 (PM-431 A)
 
+    @Transactional
     @PutMapping("/{id}/reply")
     @AdminPermission(menu = "PRM_REVIEW", action = "WRITE")
     @PiiQuery(type = "VIEW")
@@ -251,6 +254,7 @@ public class AdminReviewController {
         return done(p, req, id, "판매자 답글 저장", Map.of());
     }
 
+    @Transactional
     @PostMapping("/{id}/reply/remove")
     @AdminPermission(menu = "PRM_REVIEW", action = "WRITE")
     @PiiQuery(type = "VIEW")

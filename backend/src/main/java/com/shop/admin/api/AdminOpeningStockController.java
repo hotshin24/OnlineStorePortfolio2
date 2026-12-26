@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
@@ -132,6 +134,7 @@ public class AdminOpeningStockController {
         return c;
     }
 
+    @Transactional
     @PutMapping("/stocks/{stockId}/location")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> assignLocation(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long stockId, @RequestBody LocationRequest b) {

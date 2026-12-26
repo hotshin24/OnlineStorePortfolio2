@@ -1,6 +1,13 @@
 package com.shop.common.history;
 
 import com.shop.common.persistence.Audited;
+import com.shop.common.actor.ActorContext;
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorType;
+import com.shop.admin.domain.ActionLogRow;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.util.ArrayList;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -202,7 +209,55 @@ public class DataChangeLog {
         r.changeChannelCd = channelCd;
         r.adminActionLogId = adminActionLogId;
         r.changeReasonCn = reasonDesc;
-        mapper.insert(r);
+        if (adminActionLogId == null && ActorContext.current().type() == ActorType.ADMIN
+                && TransactionSynchronizationManager.isSynchronizationActive()) {
+            pending().changes.add(new PendingChange(mapper, r, ActorContext.current().id()));
+        } else {
+            mapper.insert(r);
+        }
+    }
+
+    /** 같은 트랜잭션의 작업 로그만 연결한다. 다른 요청이나 REQUIRES_NEW의 로그를 가져오지 않는다. */
+    public static void actionWritten(ActionLogRow action) {
+        if ("SUCCESS".equals(action.resultCd) && TransactionSynchronizationManager.isSynchronizationActive()) {
+            pending().actions.add(action);
+        }
+    }
+
+    private static Pending pending() {
+        for (var synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+            if (synchronization instanceof Pending p) return p;
+        }
+        Pending p = new Pending();
+        TransactionSynchronizationManager.registerSynchronization(p);
+        return p;
+    }
+
+    private record PendingChange(DataChangeLogMapper mapper, Row row, String adminId) {}
+
+    /** INSERT 전까지 행을 보관하므로 로그 UPDATE 권한이 필요 없고 업무 롤백도 그대로 따른다. */
+    private static final class Pending implements TransactionSynchronization {
+        final List<PendingChange> changes = new ArrayList<>();
+        final List<ActionLogRow> actions = new ArrayList<>();
+
+        @Override public void beforeCommit(boolean readOnly) {
+            for (PendingChange change : changes) {
+                List<ActionLogRow> candidates = actions.stream()
+                        .filter(a -> change.adminId.equals(String.valueOf(a.adminUserId))).toList();
+                List<ActionLogRow> exact = candidates.stream().filter(a ->
+                        change.row.targetTableNm.equals(a.targetTableNm)
+                                && Long.valueOf(change.row.targetRowId).equals(a.targetRowId)).toList();
+                // 작업 대상과 변경 대상이 다를 수 있다(스타일의 콘텐츠, 할인 정책의 규칙 등).
+                List<ActionLogRow> matched = exact.isEmpty() ? candidates : exact;
+                if (matched.size() != 1 || matched.getFirst().adminActionLogId == null) {
+                    throw new IllegalStateException("관리자 변경과 같은 트랜잭션의 작업 로그가 하나로 정해지지 않았습니다.");
+                }
+                change.row.adminActionLogId = matched.getFirst().adminActionLogId;
+                try (var ignored = ActorContext.open(Actor.admin(Long.parseLong(change.adminId)))) {
+                    change.mapper.insert(change.row);
+                }
+            }
+        }
     }
 
     public static class Row extends Audited {

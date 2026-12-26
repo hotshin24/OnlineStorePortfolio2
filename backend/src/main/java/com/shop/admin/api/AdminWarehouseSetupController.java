@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
@@ -89,6 +91,7 @@ public class AdminWarehouseSetupController {
         return setup.warehouse(id);
     }
 
+    @Transactional
     @PutMapping("/warehouses/{id}")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> update(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody WarehouseInput body) {
@@ -98,6 +101,7 @@ public class AdminWarehouseSetupController {
         return setup.warehouse(id);
     }
 
+    @Transactional
     @PostMapping("/warehouses/{id}/stop")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> stop(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody Expect body) {
@@ -107,6 +111,7 @@ public class AdminWarehouseSetupController {
         return setup.warehouse(id);
     }
 
+    @Transactional
     @PostMapping("/warehouses/{id}/resume")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> resume(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody Expect body) {

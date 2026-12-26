@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.query.PiiAccessLogger;
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
@@ -123,6 +125,7 @@ public class AdminSourcingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(suppliers.detail(id));
     }
 
+    @Transactional
     @PutMapping("/suppliers/{id}")
     @AdminPermission(menu = "SCM_SUPPLIER", action = "WRITE")
     public Map<String, Object> editSupplier(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody SupplierEdit b) {

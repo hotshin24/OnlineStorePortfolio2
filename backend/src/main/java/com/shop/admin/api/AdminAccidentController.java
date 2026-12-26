@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
@@ -107,6 +109,7 @@ public class AdminAccidentController {
         return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
+    @Transactional
     @PutMapping("/{id}")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public Result edit(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody EditRequest b) {
@@ -156,6 +159,7 @@ public class AdminAccidentController {
         return log(p, req, k, "청구액 고치기 " + b.amount() + "원", null, money.changeClaim(k, id, b.amount(), b.rowVersion()));
     }
 
+    @Transactional
     @PostMapping("/{id}/decision")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public Result decide(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody DecisionRequest b) {
@@ -163,6 +167,7 @@ public class AdminAccidentController {
         return log(p, req, k, "택배사 결정 " + b.decisionCd() + " " + b.approvedAmt() + "원", null, money.decide(k, id, b.decisionCd(), b.approvedAmt(), b.rejectionReason(), b.at(), b.rowVersion()));
     }
 
+    @Transactional
     @PutMapping("/{id}/decision")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public Result correctDecision(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody DecisionRequest b) {
@@ -177,6 +182,7 @@ public class AdminAccidentController {
         return log(p, req, k, "결정에 이의", b.ground(), money.object(k, id, b.ground(), b.at(), b.rowVersion()));
     }
 
+    @Transactional
     @PutMapping("/{id}/received")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public Result received(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody ReceivedRequest b) {
@@ -191,6 +197,7 @@ public class AdminAccidentController {
         return log(p, req, k, "손해 서류 제출", null, service.proofSubmitted(k, id, b.at(), b.rowVersion()));
     }
 
+    @Transactional
     @PostMapping("/{id}/supplement-request")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public Result supplementRequested(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody SupplementRequest b) {

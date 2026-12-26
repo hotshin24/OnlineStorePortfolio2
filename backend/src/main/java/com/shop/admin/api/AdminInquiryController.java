@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.query.PiiAccessLogger;
 import com.shop.admin.query.PiiAccessLogger.Subject;
 import com.shop.admin.service.AdminAuthorization;
@@ -117,6 +119,7 @@ public class AdminInquiryController {
     // ---- 처리. 모두 상세와 같은 모양을 돌려주므로 열람 사유 머리글도 함께 받는다
 
     /** 담당을 비우면 자기가 맡는다 */
+    @Transactional
     @PostMapping("/{id}/assign")
     @AdminPermission(menu = "CLM_INQUIRY", action = "WRITE")
     @PiiQuery(type = "VIEW")

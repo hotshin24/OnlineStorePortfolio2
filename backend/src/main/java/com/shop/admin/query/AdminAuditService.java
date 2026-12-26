@@ -191,7 +191,7 @@ public class AdminAuditService {
         Map<String, Object> basis = new LinkedHashMap<>();
         basis.put("workStartTime", props.workStartTime().toString());
         basis.put("workEndTime", props.workEndTime().toString());
-        basis.put("nonBusinessDayRule", "토·일 (영업일 달력 SYS_BUSINESS_CALENDAR 전이라 공휴일은 빠짐)");
+        basis.put("nonBusinessDayRule", "영업일 달력 SYS_BUSINESS_CALENDAR의 비영업일 (주말·공휴일 포함)");
         basis.put("bulkDownloadCnt", props.bulkDownloadCnt());
         basis.put("loginFailureCnt", props.loginFailureCnt());
         basis.put("reviewCycleMonths", props.reviewCycleMonths());

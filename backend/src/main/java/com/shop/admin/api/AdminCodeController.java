@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
@@ -64,6 +66,7 @@ public class AdminCodeController {
         return codes.group(groupCd);
     }
 
+    @Transactional
     @PutMapping("/groups/{groupCd}")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> updateGroup(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String groupCd,
@@ -83,6 +86,7 @@ public class AdminCodeController {
         return ResponseEntity.status(HttpStatus.CREATED).body(codes.group(groupCd));
     }
 
+    @Transactional
     @PutMapping("/values/{codeId}")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> updateValue(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long codeId,
@@ -93,6 +97,7 @@ public class AdminCodeController {
         return codes.group(v.codeGroupCd);
     }
 
+    @Transactional
     @PutMapping("/policies/{codeId}")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> updatePolicy(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long codeId,

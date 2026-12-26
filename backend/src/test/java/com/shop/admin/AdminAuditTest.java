@@ -193,6 +193,7 @@ class AdminAuditTest {
         assertThat(r.piiAccessCnt()).isEqualTo(6);
         // 10-05(월)은 개천절 대체공휴일이라 영업일 달력으로는 10:00 조회도 업무 시간 밖 (구현 IM-544 A)
         assertThat(r.offHoursCnt()).isEqualTo(3);
+        assertThat(r.basis().get("nonBusinessDayRule")).isEqualTo("영업일 달력 SYS_BUSINESS_CALENDAR의 비영업일 (주말·공휴일 포함)");
         assertThat(r.offHours()).extracting(x -> x.get("accessTypeCd")).containsExactlyInAnyOrder("VIEW", "UNMASK", "VIEW");
         assertThat(r.loginFailureStreakCnt()).isEqualTo(2);
         assertThat(r.loginFailureStreaks()).extracting(x -> x.get("loginId")).containsExactly("ghost", "audit.a");

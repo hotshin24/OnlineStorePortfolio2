@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
@@ -79,6 +81,7 @@ public class AdminProductMasterController {
         return ResponseEntity.status(HttpStatus.CREATED).body(masters.brand(id));
     }
 
+    @Transactional
     @PutMapping("/brands/{id}")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> updateBrand(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -86,6 +89,7 @@ public class AdminProductMasterController {
         return masters.brand(id);
     }
 
+    @Transactional
     @PostMapping("/brands/{id}/stop")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> stopBrand(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -94,6 +98,7 @@ public class AdminProductMasterController {
         return masters.brand(id);
     }
 
+    @Transactional
     @PostMapping("/brands/{id}/resume")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> resumeBrand(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -124,6 +129,7 @@ public class AdminProductMasterController {
         return ResponseEntity.status(HttpStatus.CREATED).body(masters.season(id));
     }
 
+    @Transactional
     @PutMapping("/seasons/{id}")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> updateSeason(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -131,6 +137,7 @@ public class AdminProductMasterController {
         return masters.season(id);
     }
 
+    @Transactional
     @PostMapping("/seasons/{id}/status")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> transitSeason(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -142,6 +149,7 @@ public class AdminProductMasterController {
         return masters.season(id);
     }
 
+    @Transactional
     @PostMapping("/seasons/{id}/plan-confirmation")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> confirmSeasonPlan(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -163,6 +171,7 @@ public class AdminProductMasterController {
         return masters.category(id);
     }
 
+    @Transactional
     @PutMapping("/categories/{id}")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> updateCategory(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -170,6 +179,7 @@ public class AdminProductMasterController {
         return masters.category(id);
     }
 
+    @Transactional
     @PostMapping("/categories/{id}/stop")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> stopCategory(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -178,6 +188,7 @@ public class AdminProductMasterController {
         return masters.category(id);
     }
 
+    @Transactional
     @PostMapping("/categories/{id}/resume")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> resumeCategory(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -186,6 +197,7 @@ public class AdminProductMasterController {
         return masters.category(id);
     }
 
+    @Transactional
     @PostMapping("/categories/{id}/review")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> reviewCategory(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -216,6 +228,7 @@ public class AdminProductMasterController {
         return ResponseEntity.status(HttpStatus.CREATED).body(masters.color(id));
     }
 
+    @Transactional
     @PutMapping("/colors/{id}")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> updateColor(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -223,6 +236,7 @@ public class AdminProductMasterController {
         return masters.color(id);
     }
 
+    @Transactional
     @PostMapping("/colors/{id}/approve")
     @AdminPermission(menu = MENU, action = "APPROVE")
     public Map<String, Object> approveColor(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -242,6 +256,7 @@ public class AdminProductMasterController {
         return ResponseEntity.noContent().build();
     }
 
+    @Transactional
     @PostMapping("/colors/{id}/stop")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> stopColor(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody Map<String, Object> b) {
@@ -250,6 +265,7 @@ public class AdminProductMasterController {
         return masters.color(id);
     }
 
+    @Transactional
     @PostMapping("/colors/{id}/resume")
     @AdminPermission(menu = MENU, action = "WRITE")
     public Map<String, Object> resumeColor(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody Map<String, Object> b) {

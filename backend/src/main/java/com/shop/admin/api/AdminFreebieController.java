@@ -1,5 +1,7 @@
 package com.shop.admin.api;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.admin.web.AdminWorkLog;
@@ -31,10 +33,12 @@ public class AdminFreebieController {
     public Item register(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @RequestBody FreebieItemService.NewItem b) {
         Item r = items.register(b, p.adminUserId()); done(p, req, r.freebieItemId, "사은품 품목 등록"); return r;
     }
+    @Transactional
     @PostMapping("/{id}/start") @AdminPermission(menu = MENU, action = "WRITE")
     public Item start(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody Version b) {
         Item r = items.start(id, b.rowVer()); done(p, req, id, "사은품 사용 시작"); return r;
     }
+    @Transactional
     @PostMapping("/{id}/stop") @AdminPermission(menu = MENU, action = "WRITE")
     public FreebieItemService.Stopped stop(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody Stop b) {
         var r = items.stop(id, b.rowVer(), b.reasonCd(), b.reason()); done(p, req, id, "사은품 사용 중지"); return r;
