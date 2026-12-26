@@ -24,5 +24,15 @@ for (const name of ['LineChart', 'CompareChart']) {
   assert(html.includes('height="300"'), `${name}: 대표 그래프 높이`);
   assert(!/NaN|Infinity/.test(html), `${name}: 누락과 0`);
 }
+// 실제 시각 없는 접수와 대기시간 합계를 실행 구간으로 만들지 않는다.
+const {BriefLanes} = await server.ssrLoadModule('/src/components/ai/BriefLanes.tsx');
+const node = {runNo:'run',agentCd:'OPERATIONS_MEETING',acceptedAt:'2026-12-26T10:00:00Z',startedAt:null,endedAt:null,status:'ACCEPTED',failureCd:null,durationMs:null,usage:{modelCallCnt:0,toolCallCnt:0},calls:[]};
+const lanes = (run, children=[]) => renderToStaticMarkup(React.createElement(BriefLanes,{tree:{run,children},readAt:'2026-12-26T10:00:10Z',large:true,dense:true}));
+assert(lanes(node).includes('아직 실제로 시작한 실행이 없어'));
+const actual=lanes({...node,startedAt:'2026-12-26T10:00:02Z',endedAt:'2026-12-26T10:00:06Z',status:'SUCCEEDED',calls:[{kind:'MODEL',sn:1,startedAt:'2026-12-26T10:00:02Z',endedAt:'2026-12-26T10:00:06Z',waitMs:3000}]});
+assert(!/NaN|Infinity/.test(actual));
+assert(actual.includes('left:0%;width:100%'), '호출 시작·끝 그대로 사용');
+assert(actual.includes('대기 시간은 합계만 제공되어'));
+console.log('PASS: AI 접수만 있음/실제 호출구간/대기 위치 추정 금지');
 console.log('PASS: 15 렌더링 사례, 빈 자료/0/음수/168시간 칸/6단계/누계/표 보기');
 } finally {await server.close();}

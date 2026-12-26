@@ -28,6 +28,31 @@ export function NotificationsDashboard() {
         const fails = rows(data.sections.failures);
         return (
           <>
+            <KpiGrid colored label="오늘 메시지 요약" items={[
+              ...([['sent', '접수·도달'], ['failed', '실패'], ['waiting', '대기']] as const).map(([key, label]) => ({ key, label, unit: '건', value: complete.length === channelRows.length && complete.length > 0 ? complete.reduce((sum, c) => sum + n(ch[c][key]), 0) : null })),
+              { key: 'fallback', label: '대체 발송', value: typeof t.fallback === 'number' ? t.fallback : null, unit: '건' },
+            ]} />
+            <Section id="ntf-trend" title="최근 14일 발송">
+              <div className={d.stack}>
+                <LineChart height={300} title="최근 14일 채널별 발송·실패" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}건`}
+                  series={[...CHANNELS.map((c) => ({ name: label(NOTIFICATION_CHANNEL, c), values: trend.map((r) => n(r[c])) })),
+                    { name: "실패", values: trend.map((r) => n(r.failed)) }]} />
+                <details><summary>표로 보기</summary><div className={table.wrap}>
+                  <table className={table.table}>
+                    <thead><tr><th>날짜</th>{CHANNELS.map((c) => <th key={c} className={table.num}>{label(NOTIFICATION_CHANNEL, c)}</th>)}<th className={table.num}>실패</th></tr></thead>
+                    <tbody>
+                      {[...trend].reverse().map((r) => (
+                        <tr key={String(r.dt)}>
+                          <td className={table.nowrap}>{String(r.dt)}</td>
+                          {CHANNELS.map((c) => <td key={c} className={table.num}>{num(n(r[c]))}</td>)}
+                          <td className={table.num}>{num(n(r.failed))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div></details>
+              </div>
+            </Section>
             <div className={d.insights}>
             <Section id="ntf-today" title="오늘 발송 현황" note="오늘 0시~지금 · 보낸 수 = 접수·도달">
               <div className={d.stack}>
@@ -64,27 +89,7 @@ export function NotificationsDashboard() {
               </Section>
             )}
             </div>
-            <Section id="ntf-trend" title="최근 14일 발송">
-              <div className={d.stack}>
-                <LineChart title="최근 14일 채널별 발송·실패" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}건`}
-                  series={[...CHANNELS.map((c) => ({ name: label(NOTIFICATION_CHANNEL, c), values: trend.map((r) => n(r[c])) })),
-                    { name: "실패", values: trend.map((r) => n(r.failed)) }]} />
-                <details><summary>표로 보기</summary><div className={table.wrap}>
-                  <table className={table.table}>
-                    <thead><tr><th>날짜</th>{CHANNELS.map((c) => <th key={c} className={table.num}>{label(NOTIFICATION_CHANNEL, c)}</th>)}<th className={table.num}>실패</th></tr></thead>
-                    <tbody>
-                      {[...trend].reverse().map((r) => (
-                        <tr key={String(r.dt)}>
-                          <td className={table.nowrap}>{String(r.dt)}</td>
-                          {CHANNELS.map((c) => <td key={c} className={table.num}>{num(n(r[c]))}</td>)}
-                          <td className={table.num}>{num(n(r.failed))}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div></details>
-              </div>
-            </Section>
+
             <>
               <Section id="ntf-types" title="알림 종류" link={<Link to="/notifications/templates">템플릿 관리 ›</Link>}>
                 <details><summary>표로 보기</summary><div className={table.wrap}>
