@@ -24,6 +24,15 @@ class UploadContentTest {
         assertThatThrownBy(() -> content.image(image(), "image/jpeg")).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> content.image(new byte[12], "image/png")).isInstanceOf(BusinessException.class);
     }
+    @Test void imageFormats() throws Exception {
+        for (String format : java.util.List.of("jpeg", "gif")) {
+            var out = new ByteArrayOutputStream();
+            ImageIO.write(new BufferedImage(4, 3, BufferedImage.TYPE_INT_RGB), format, out);
+            var image = new UploadContent().image(out.toByteArray(), "image/" + format);
+            assertThat(image.width()).isEqualTo(4);
+            assertThat(ImageIO.read(new java.io.ByteArrayInputStream(image.bytes())).getHeight()).isEqualTo(3);
+        }
+    }
     @Test void imageDimensions() throws Exception {
         var out = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(12001, 1, BufferedImage.TYPE_INT_RGB), "png", out);
