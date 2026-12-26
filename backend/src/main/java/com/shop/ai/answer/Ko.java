@@ -39,8 +39,13 @@ public final class Ko {
 
     public static long num(Object v) { return v instanceof Number x ? new java.math.BigDecimal(x.toString()).longValue() : 0; }
 
+    /** 조회한 날의 해와 다르면 해를 붙인다: "2025년 12월 19일~25일". 붙이지 않으면 올해로 들린다 (HX-52) @param read 조회한 날, 모르면 null */
+    public static String period(LocalDate from, LocalDate to, LocalDate read) {
+        return (read == null || from.getYear() != to.getYear() || from.getYear() == read.getYear() ? "" : from.getYear() + "년 ") + period(from, to);
+    }
+
     /** "12월 19일~25일", 해가 다르면 해까지 */
-    public static String period(LocalDate from, LocalDate to) {
+    private static String period(LocalDate from, LocalDate to) {
         String a = from.getMonthValue() + "월 " + from.getDayOfMonth() + "일";
         if (from.equals(to)) return a;
         if (from.getYear() != to.getYear()) return from.getYear() + "년 " + a + "~" + to.getYear() + "년 " + to.getMonthValue() + "월 " + to.getDayOfMonth() + "일";
