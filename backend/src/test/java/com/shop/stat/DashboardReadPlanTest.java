@@ -44,7 +44,8 @@ class DashboardReadPlanTest {
         Map<String, Object> all = seasons.seasons(1, 12);
         assertThat(all).containsEntry("targetVisible", true).containsEntry("targetBasis", "UNDECIDED");
         assertThat((List<Map<String, Object>>) all.get("seasons")).isNotEmpty().allSatisfy(s -> {
-            assertThat((long) s.get("actualAmt")).isEqualTo((long) s.get("orderAmt") - (long) s.get("canceledAmt") - (long) s.get("returnedAmt"));
+            if (s.get("orderAmt") == null) assertThat(s).as("판매 자료가 없는 시즌").containsEntry("canceledAmt", null).containsEntry("returnedAmt", null).containsEntry("actualAmt", null).containsEntry("firstSalesDt", null);
+            else assertThat((long) s.get("actualAmt")).isEqualTo((long) s.get("orderAmt") - (long) s.get("canceledAmt") - (long) s.get("returnedAmt"));
             assertThat(s.keySet()).noneMatch(k -> k.toLowerCase().contains("rate") || k.endsWith("Rt"));
         });
         assertThat((List<Map<String, Object>>) seasons.seasons(21, 12).get("seasons")).as("상품 마스터 권한이 없는 관리자").allSatisfy(s -> assertThat(s.get("targetAmt")).isNull());

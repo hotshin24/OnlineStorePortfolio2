@@ -23,6 +23,7 @@ import java.util.Map;
  *   <li>실적 = 할인 전 판매 금액 − 취소 − 반품. 그 시즌의 상품이 지금까지 판 것 전부이고 시즌의 날짜로 자르지 않는다.</li>
  *   <li>목표가 할인 전인지 뒤인지 정해지지 않았다. 그래서 달성률과 차이는 계산하지도 주지도 않는다 (targetBasis = UNDECIDED).</li>
  *   <li>반품은 V42를 올린 뒤에 집계한 날부터 들어 있다. 빠진 날이 있으면 그 마지막 날을 returnsMissingToDt로 알린다.</li>
+ *   <li>판매 집계가 한 줄도 없는 시즌은 금액 넷이 모두 null이다. 0원은 자료가 있고 그 합이 0이라는 뜻이다.</li>
  *   <li>목표는 상품 마스터를 볼 권한도 있어야 보인다. 없으면 null이고 targetVisible = false (목표가 정해지지 않은 null과 구별).</li>
  * </ul>
  */
@@ -66,11 +67,12 @@ public class SeasonStatService {
             r.put("seasonStartDt", date(r.get("seasonStartDt")));
             r.put("seasonEndDt", date(r.get("seasonEndDt")));
             r.put("targetAmt", target && goal != null ? num(goal) : null);
+            boolean data = !a.isEmpty() || !b.isEmpty();
             long order = num(a.get("orderAmt")) + num(b.get("orderAmt")), canceled = num(a.get("canceledAmt")) + num(b.get("canceledAmt")), returned = num(a.get("returnedAmt")) + num(b.get("returnedAmt"));
-            r.put("orderAmt", order);
-            r.put("canceledAmt", canceled);
-            r.put("returnedAmt", returned);
-            r.put("actualAmt", order - canceled - returned);
+            r.put("orderAmt", data ? order : null);
+            r.put("canceledAmt", data ? canceled : null);
+            r.put("returnedAmt", data ? returned : null);
+            r.put("actualAmt", data ? order - canceled - returned : null);
             LocalDate first = date(a.get("firstSalesDt")), last = date(b.get("lastSalesDt")), missing = date(b.get("returnsMissingToDt"));
             r.put("firstSalesDt", first != null ? first : date(b.get("firstSalesDt")));
             r.put("lastSalesDt", last != null ? last : date(a.get("lastSalesDt")));
