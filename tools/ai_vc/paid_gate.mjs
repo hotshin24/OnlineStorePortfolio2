@@ -1,5 +1,5 @@
 // 유료 시험의 문: 백엔드 → 이 중계 → 업체. 보낸 글을 남기고, 개인정보 모양이 있거나 상한에 닿으면 밖으로 보내지 않는다 (4번)
-//   node paid_gate.mjs stub <ok|junk|model|dear>   업체인 척하는 가짜(8397)와 문(8398). 밖으로 나가지 않는다
+//   node paid_gate.mjs stub <ok|junk|model|dear|max|bad>   업체인 척하는 가짜(8397)와 문(8398). 밖으로 나가지 않는다
 //   node paid_gate.mjs real                        문(8398)만. api.anthropic.com으로 넘긴다. PAID_OK가 있어야 한다
 //   node paid_gate.mjs test
 // 기록: vc/out/paid_sent_<방식>.jsonl (본인만 읽음, 저장소 밖). 머리글과 키는 적지 않는다. 5번이 이 파일을 본다
@@ -49,16 +49,18 @@ export function gate(mode, upstream, where) {
   });
   srv.keepAliveTimeout = 30 * 60 * 1000; srv.swap = swap; return srv;   // 사람이 확인하는 몇 분 사이에 문이 먼저 끊지 않게. 끊기면 다음 질문이 업체에 닿지 못하고 오류로 끝난다
 }
+/** 가짜 업체가 말하는 토큰. dear는 한 건 최대를 넘고, max는 한 질문(도구 한 번 + 답)이 $0.00625로 최대 바로 아래다 */
+export const usage = (kind, last) => ({ input_tokens: kind === "dear" ? 90000 : kind === "max" && last ? 0 : 2500, output_tokens: kind === "dear" ? 2000 : kind === "max" && last ? 4600 : 150, cache_read_input_tokens: 0, cache_creation_input_tokens: kind === "max" && last ? 29000 : 0 });
 /** 업체인 척: 질문에 맞는 인자로 상품을 한 번 찾고, 받은 자료의 앞 네 상품으로 답한다 */
 export function stub(how, calls) {
   let n = 0;
   return http.createServer(async (q, s) => {
     const kind = typeof how === "function" ? how() : how, b = JSON.parse(await read(q)), last = b.messages.at(-1), res = Array.isArray(last.content) ? last.content.filter((c) => c.type === "tool_result") : [], ask = JSON.stringify(b.messages[0]); n++;
-    const done = (content, stop) => { s.writeHead(200, { "content-type": "application/json" }); s.end(JSON.stringify({ id: "msg_stub_" + n, type: "message", role: "assistant", model: kind === "model" ? "claude-other" : b.model, content, stop_reason: stop, stop_sequence: null, usage: { input_tokens: kind === "dear" ? 90000 : 2500, output_tokens: kind === "dear" ? 2000 : 150, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } })); };
+    const done = (content, stop) => { s.writeHead(200, { "content-type": "application/json" }); s.end(JSON.stringify({ id: "msg_stub_" + n, type: "message", role: "assistant", model: kind === "model" ? "claude-other" : b.model, content, stop_reason: stop, stop_sequence: null, usage: usage(kind, res.length > 0) })); };
     if (kind === "junk") return done([{ type: "text", text: "not json" }], "end_turn");
     const c = calls.find((x) => ask.includes(JSON.stringify(x.q).slice(1, -1).replace(/\\/g, "\\\\").replace(/"/g, '\\"')) || ask.includes(x.q));
     if (!res.length && c?.styles) return done([{ type: "tool_use", id: "toolu_stub_" + n, name: "compare_products", input: { styleNos: c.styles.join(",") } }], "tool_use");
-    if (!res.length && c?.args) return done([{ type: "tool_use", id: "toolu_stub_" + n, name: "find_products", input: c.args }], "tool_use");
+    if (!res.length && c?.args) return done([{ type: "tool_use", id: "toolu_stub_" + n, name: "find_products", input: kind === "bad" ? Object.fromEntries(Object.entries(c.args).filter(([k]) => !/price/i.test(k))) : c.args }], "tool_use");
     let rows = []; try { const t = res[0]?.content; rows = JSON.parse(typeof t === "string" ? t : t.map((x) => x.text).join("")).rows ?? []; } catch { /* 자료 없음 */ }
     const A = { text: c?.id === "1-5" ? "I can't add items to your bag or pay for you." : c?.styles && rows.length ? rows.map((x) => `${x.styleNm} (${x.styleNo}) is ${x.price}, ${x.materials}.`).join(" ") : c?.lang === "ko" ? (rows.length ? "조건에 맞는 상품을 골라 보여 드려요." : "조건에 맞는 상품이 없어요.") : (rows.length ? "Here are some that match." : "Nothing matches all of that.") + (c?.cannot?.length ? ` I couldn't filter by ${c.cannot.join(", ")}.` : ""), tables: [], links: [], checkPoints: [], drafts: [], products: rows.slice(0, 4).map((x) => ({ styleNo: x.styleNo, why: "" })), sources: [], choices: null };
     done([{ type: "text", text: JSON.stringify(A) }], "end_turn");
@@ -70,7 +72,7 @@ async function test() {
   eq(personal(m("Coats under ₩2,000,000. Order 20261213-3792MA, MW26FWCT001")), [], "보통 질문"); eq(personal(m("mail me at kim.lee@example.com")), ["이메일"], "이메일"); eq(personal(m("010-1234-5678")), ["전화번호"], "전화"); eq(personal(m("4111 1111 1111 1111")), ["카드번호"], "카드");
   eq(personal({ messages: [{ content: [{ type: "tool_result", tool_use_id: "a@b.co", content: "ok" }] }] }), [], "번호 칸은 보지 않음");
   const st = { calls: 0, usd: 0, closed: null }; eq(refuse({ model: "claude-opus-5-6" }, st)?.startsWith("모델이 다름"), true, "모델"); eq(refuse(m("hi"), st), null, "보냄"); eq(refuse(m("hi"), { ...st, calls: 64 })?.startsWith("호출"), true, "호출"); eq(refuse(m("hi"), { ...st, usd: 0.0416 })?.startsWith("금액"), true, "금액");
-  eq(cost({ input_tokens: 32000, output_tokens: 2400 }).toFixed(4), "0.0044", "비용"); eq(cost({ cache_creation_input_tokens: 32000, output_tokens: 4800 }).toFixed(4), "0.0064", "한 건 최대");
+  eq(cost({ input_tokens: 32000, output_tokens: 2400 }).toFixed(4), "0.0044", "비용"); eq(cost({ cache_creation_input_tokens: 32000, output_tokens: 4800 }).toFixed(4), "0.0064", "한 건 최대"); const mx = cost(usage("max", false)) + cost(usage("max", true)); eq([mx < 0.0064, 5 * mx + 0.0064 <= 0.0416, 6 * mx + 0.0064 > 0.0416], [true, true, true], "최대로 쓰면 여섯 뒤에 멈춤");
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gate-")), "s.jsonl"), up = await listen(stub("ok", []), 0), g = await listen(gate("stub", `http://127.0.0.1:${up.address().port}`, f), 0), u = `http://127.0.0.1:${g.address().port}`;
   const post = (b) => fetch(u + "/v1/messages", { method: "POST", headers: { "x-api-key": "SECRET-KEY", "content-type": "application/json" }, body: JSON.stringify(b) });
   eq((await post(m("hi"))).status, 200, "넘김"); eq((await post(m("a@b.com"))).status, 400, "막음"); eq((await post(m("hi"))).status, 400, "한 번 막으면 닫힘"); const L = fs.readFileSync(f, "utf8"); eq([L.includes("SECRET-KEY"), L.includes("a@b.com"), L.split("\n").filter(Boolean).length], [false, false, 3], "키와 개인정보는 기록에 없음");
@@ -84,6 +86,6 @@ if (process.argv[1] === import.meta.filename) {
     const calls = JSON.parse(execFileSync("python3", ["-B", "-c", "import json;from paid_judge import Q;from finder_run import args,FIBER\nno=lambda v:[x for x in v.get('soft',[]) if x[0]=='MATERIAL' and x[1].upper() not in FIBER]\nprint(json.dumps([dict(id=k,q=v['q'],cannot=[x[1] for x in no(v)],lang=v.get('lang','en'),args=args(v['hard'],[x for x in v.get('soft',[]) if x not in no(v)]) if v['kind'] in ('LIST','NONE','SORT') else None,styles=v['styles'] if v['kind']=='COMPARE' else None) for k,v in Q.items()]))"], { cwd: H, encoding: "utf8" }));
     // 답의 종류는 켠 채로 바꾼다 (POST 8397/kind/<종류>). 문을 껐다 켜면 백엔드가 쥔 연결이 끊겨 첫 요청이 문에 닿지 못한다 (2026-12-25 연습에서 찾음)
     let now = kind; const file = () => path.join(D, `out/paid_sent_stub_${now}.jsonl`), g = await listen(gate("stub", "http://127.0.0.1:8397", file), 8398), up = stub(() => now, calls), [answer] = up.listeners("request");
-    up.removeAllListeners("request"); up.on("request", (q, r) => { const m = /^\/kind\/(ok|junk|model|dear)$/.exec(q.url); if (!m) return answer(q, r); now = m[1]; g.swap(); r.end(now); }); await listen(up, 8397); console.log(`연습용 문 8398 → 가짜 업체 8397 (${kind})`);
+    up.removeAllListeners("request"); up.on("request", (q, r) => { const m = /^\/kind\/(ok|junk|model|dear|max|bad)$/.exec(q.url); if (!m) return answer(q, r); now = m[1]; g.swap(); r.end(now); }); await listen(up, 8397); console.log(`연습용 문 8398 → 가짜 업체 8397 (${kind})`);
   } else throw new Error("stub, real, test");
 }

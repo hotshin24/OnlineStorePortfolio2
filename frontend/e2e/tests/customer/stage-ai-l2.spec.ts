@@ -6,7 +6,7 @@ import { signedIn } from "../../lib/member";
 import { sql } from "../../lib/l2db";
 import { hideNames, restore, scripts, STAGE, Stage } from "../../lib/stage";
 
-// 발표 시연 (11번): 사진 검색과 예비 스타일리스트. 실제 서버와 DB, 가짜 모델. 사진을 알아보는 힘은 보지 않는다
+// 발표 시연 (11번): 사진 검색과 예비 스타일리스트. 실제 서버와 DB, 테스트 모델. 사진을 알아보는 힘은 보지 않는다
 if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   test.use({ viewport: STAGE, deviceScaleFactor: 1, video: { mode: "on", size: STAGE } });
   test.describe.configure({ mode: "default", timeout: 240_000 });
@@ -26,7 +26,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   const flat = (t: string) => t.replace(/\s+/g, " ");
 
   for (const [i, [what, args, photo]] of ([["재킷", { categories: "OUTER/JACKET", colors: "BLACK" }, "stage-jacket.jpg"], ["니트", { categories: "TOP/KNIT", colors: "BEIGE", priceBelow: 600000 }, "stage-knit.jpg"],
-    // 가방 사진은 상표가 있는 그림이라 저장소에 넣지 않는다. 가짜 모델은 사진을 보지 않으므로 자리만 채운다
+    // 가방 사진은 상표가 있는 그림이라 저장소에 넣지 않는다. 테스트 모델은 사진을 보지 않으므로 자리만 채운다
     ["검은 숄더백", { categories: SHOULDER, colors: "BLACK" }, "stage-placeholder.jpg"], ["검은 숄더백 가격", { categories: SHOULDER, colors: "BLACK", priceBelow: 1400000 }, "stage-placeholder.jpg"]] as const).entries())
     test(`무대 사진 검색 ${i + 1}: ${what}`, async ({ page }) => {
       const more = ["", "But under ₩600,000.", "", "But under ₩1,400,000."][i], bag = i > 1;

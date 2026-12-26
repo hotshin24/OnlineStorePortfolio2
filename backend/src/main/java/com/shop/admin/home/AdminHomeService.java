@@ -49,11 +49,12 @@ public class AdminHomeService {
     private final StyleAdminService styles;
     private final PriceChangeService prices;
     private final ReturnListService returns;
+    private final com.shop.admin.query.AdminStockMoveQueryService moves;
     private final Clock clock;
 
     public AdminHomeService(AdminHomeMapper mapper, AdminAuthorization authz, AdminQueryService queries, AdminPaymentQueryService payments,
                             SupplyDeadlineService supply, StockExceptionService stockExceptions, StyleAdminService styles,
-                            PriceChangeService prices, ReturnListService returns, Clock clock) {
+                            PriceChangeService prices, ReturnListService returns, com.shop.admin.query.AdminStockMoveQueryService moves, Clock clock) {
         this.mapper = mapper;
         this.authz = authz;
         this.queries = queries;
@@ -63,6 +64,7 @@ public class AdminHomeService {
         this.styles = styles;
         this.prices = prices;
         this.returns = returns;
+        this.moves = moves;
         this.clock = clock;
     }
 
@@ -86,6 +88,8 @@ public class AdminHomeService {
             List<Long> scopes = authz.warehouseScopes(adminUserId);
             c.put("RETURN_WAITING", returns.waitingCount(scopes.contains(-1L) ? null : scopes));
         }
+        // 창고 이동에서 모자라 취소할지 정해야 하는 이동 (STB-109)
+        if (perms.contains("ORD_ORDER:READ")) c.put("TRANSFER_SHORTAGE", moves.shortages(1, 1).totalCnt());
         if (perms.contains("DLV_SHIPMENT:READ")) {
             List<Long> scopes = authz.warehouseScopes(adminUserId);
             List<Long> ws = scopes.contains(-1L) ? null : scopes;

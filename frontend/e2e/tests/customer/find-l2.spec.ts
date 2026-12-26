@@ -4,7 +4,7 @@ import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
 import { signedIn } from "../../lib/member";
 
-// 상품 찾기 화면 L2 (실제 백엔드·DB + 가짜 모델): 조건 빼기, 더 보기, 정렬, 예산, 0건 단추, 비교, 이어 묻기.
+// 상품 찾기 화면 L2 (실제 백엔드·DB + 테스트 모델): 조건 빼기, 더 보기, 정렬, 예산, 0건 단추, 비교, 이어 묻기.
 // 기대값은 상품 목록 API와 DB에서 따로 읽는다. AI_L2에 PRODUCT_FINDER가 있을 때만 등록. 주요 브라우저 셋 × PC·모바일
 type Size = { purchasable: boolean; salePriceAmt: number };
 type Card = { styleNo: string; colors: { salePriceAmt: number; sizes: Size[] }[] };

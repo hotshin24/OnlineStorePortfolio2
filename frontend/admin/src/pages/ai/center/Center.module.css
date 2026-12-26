@@ -224,6 +224,16 @@
   color: var(--c-text-sub);
 }
 
+.guess {
+  display: block;
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.band > [role="status"] {
+  margin: var(--sp15) 0 0;
+}
+
 .table {
   margin-top: var(--sp10);
   font-size: var(--fs13);

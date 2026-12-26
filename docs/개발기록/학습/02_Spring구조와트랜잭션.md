@@ -378,7 +378,7 @@ public class AuditInterceptor implements Interceptor {
 
 한계: 인자가 `Audited`를 물려받은 객체일 때만 채운다. 숫자나 글자만 넘기는 UPDATE는 채워지지 않는다. 또 `ThreadLocal`은 다른 스레드로 따라가지 않아, AI 실행처럼 스레드를 넘길 때는 직접 옮긴다(`ActorContext.runAs`).
 
-JPA를 쓰지 않고 MyBatis를 고른 것은 결정 IM-3 A다. 비교한 내용은 `docs/pdf/결정/구현결정/`의 IM-3 PDF에 있다.
+JPA 대신 MyBatis를 쓴 처음 이유는 교육과정에 들어 있고 SQL을 직접 쓰며 원리를 알고 싶어서다(사용자 12-25). JPA와의 장단점 비교는 `45`에 있다. 12-05에 MyBatis, jOOQ, `JdbcClient`를 견준 것은 결정 IM-3 A다.
 
 ---
 

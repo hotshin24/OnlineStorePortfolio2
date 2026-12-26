@@ -7,7 +7,7 @@ import type { Row } from "./orders";
 export type MovePage = { page: number; size: number; totalCnt: number; items: Row[] };
 
 export const TRANSFER_KEYS = [
-  "status", "fromWarehouseId", "toWarehouseId", "plannedFrom", "plannedTo", "styleNo", "skuNo", "overdue", "lossPending", "page", "size",
+  "status", "fromWarehouseId", "toWarehouseId", "plannedFrom", "plannedTo", "styleNo", "skuNo", "overdue", "decisionPending", "lossPending", "page", "size",
 ] as const;
 
 export function fetchTransfers(p: URLSearchParams): Promise<MovePage> {
@@ -41,11 +41,12 @@ export function dispatchTransfer(id: number, shippedQty: number): Promise<{ move
   return post(`/api/admin/stock-transfers/${id}/dispatch`, { shippedQty });
 }
 
-export function arriveTransfer(id: number, goodQty: number, defectiveQty: number, key: string): Promise<{ converted: QtyItem[]; shortages: QtyItem[] }> {
+export function arriveTransfer(id: number, goodQty: number, defectiveQty: number, key: string): Promise<{ transfer: { inspectionPendingQty?: number; shortageQty?: number }; converted: QtyItem[]; shortages: QtyItem[] }> {
   return post(`/api/admin/stock-transfers/${id}/arrivals`, { goodQty, defectiveQty }, key);
 }
 
-export function closeTransfer(id: number): Promise<{ shortages: QtyItem[] }> {
+/** 취소될 주문이 남아 있으면 409 TRANSFER_SHORTAGE_UNCONFIRMED. 취소는 주문 담당이 확정한다 (STB-109, 이동불량 B) */
+export function closeTransfer(id: number): Promise<{ converted: QtyItem[]; shortages: QtyItem[] }> {
   return post(`/api/admin/stock-transfers/${id}/close`);
 }
 

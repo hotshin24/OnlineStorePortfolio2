@@ -52,11 +52,11 @@ export const fetchTestRun = (runNo: string) => adminCall<TestRun>(`/api/admin/ai
 export const fetchTestSteps = (runNo: string, customerNo: string) =>
   adminCall<TestStep[]>(`/api/admin/ai/test-runs/${encodeURIComponent(runNo)}/customers/${encodeURIComponent(customerNo)}/steps`);
 
-/** 기록이 가짜 모델의 것인지: 실제 모델 성적·비용으로 읽히지 않게 쪽마다 맨 위에 적는다 */
+/** 기록이 테스트 모델의 것인지: 실제 모델 성적·비용으로 읽히지 않게 쪽마다 맨 위에 적는다 */
 export function modelNotice(fakes: boolean[]): string | null {
   if (fakes.length === 0) return null;
-  if (fakes.every(Boolean)) return "모두 테스트 모델의 기록입니다. 청구되는 요금이 없으며 실제 AI의 성능을 나타내지 않습니다.";
-  return fakes.some(Boolean) ? "실제 모델과 테스트 모델의 기록이 함께 있습니다. '테스트 모델' 표지가 있는 실행은 실제 AI의 성능을 나타내지 않습니다." : "실제 모델의 기록입니다.";
+  if (fakes.every(Boolean)) return "모두 테스트 모델의 기록입니다. 외부 AI를 호출하지 않는 시험용 응답이라 요금이 나가지 않았고 실제 AI의 성적이 아닙니다.";
+  return fakes.some(Boolean) ? "실제 모델과 테스트 모델의 기록이 섞여 있습니다. \"테스트 모델\" 표지가 있는 줄은 외부 AI를 호출하지 않는 시험용 응답이고 실제 AI의 성적이 아닙니다." : "실제 모델의 기록입니다.";
 }
 
 /** 달러 소수 4자리. 0보다 크지만 더 작으면 "<$0.0001" */
@@ -92,8 +92,8 @@ export const TEST_REJECT: CodeList = [["BUDGET", "남은 예산 부족"], ["CUST
 /** 날마다의 집계 (센터-1 A, 18번). runCnt = 성공 + 부분 성공 + 실패 + 취소 + 진행 중. openDt는 아직 집계 중인 날(기간에 오늘이 없으면 null). 자정을 걸친 실행은 접수한 날에 들어가므로 activeCnt가 남은 지난 날의 수도 더 바뀔 수 있다 */
 export type DayCount = { runCnt: number; succeededCnt: number; partialCnt: number; failedCnt: number; canceledCnt: number; activeCnt: number; modelCallCnt: number; retryCnt: number; actualUsd: number; estimatedUsd: number; reservedUsd: number };
 export type Daily = { readAt: string; openDt: string | null; days: { dt: string; real: DayCount; fake: DayCount }[]; total: { real: DayCount; fake: DayCount }; agents: ({ dt: string; fake: boolean; agentCd: string } & DayCount)[] };
-/** 서비스마다의 운영 상태 (7번이 만들 조회). running은 서버가 접수 때 쓰는 판단 그대로, reasons는 받지 않는 까닭 */
-export type ServiceState = { agentCd: string; running: boolean; reasons: string[]; worksInMeeting: boolean; fake: boolean | null };
+/** 서비스마다의 운영 상태 (7번의 조회, 늘 15개). running은 새 요청을 받는가이고 보는 사람의 권한이나 하루 한도와 다르다. worksInMeeting은 회의에 참여하는 넷만 참·거짓, 나머지는 null */
+export type ServiceState = { agentCd: string; use: "CUSTOMER" | "ADMIN" | "TEST"; running: boolean; reasons: string[]; worksInMeeting: boolean | null; fake: boolean | null; agentVer: number | null; useStartedAt: string | null };
 /** 독립 검증의 결과 (센터-2 A, 20번의 조회). 테스트 모델의 통과와 실제 AI의 통과는 다른 상태다 */
 export type VerifyState = "VERIFIED_TEST" | "VERIFIED_REAL" | "RECHECK" | "UNVERIFIED";
 export type Verification = {
@@ -107,6 +107,6 @@ export const fetchDaily = (from: string, to: string) => orNull(adminCall<Daily>(
 export const fetchVerifications = () => orNull(adminCall<{ readAt: string; items: Verification[] }>("/api/admin/ai/verifications"));
 export const fetchServices = () => orNull(adminCall<Services>("/api/admin/ai/services"));
 export const STOP_REASON: CodeList = [
-  ["MODEL_OFF", "AI 모델 사용 안 함"], ["NOT_REGISTERED", "이 서버에 등록되지 않음"], ["VERSION_NOT_STARTED", "설정 버전 사용 시작 전"], ["VERSION_CHANGED", "설정 변경 후 재시작 필요"], ["HIDDEN", "단독 사용 중지 설정"],
+  ["MODEL_OFF", "AI 모델 사용 안 함"], ["SPEND_LIMIT", "AI 업체 지출 한도 도달"], ["NOT_REGISTERED", "이 서버에 등록되지 않음"], ["VERSION_NOT_STARTED", "설정 버전 사용 시작 전"], ["VERSION_CHANGED", "설정 변경 후 재시작 필요"], ["HIDDEN", "단독 사용 중지 설정"],
   ["PHOTO_CLOSED", "사진 접수 중지 설정"], ["PHOTO_NOT_EXTERNAL", "외부 모델로 사진 전송 안 함"], ["CUSTOMER_CLOSED", "고객 공개 전"],
 ];

@@ -50,6 +50,17 @@
   color: var(--c-text-sub);
 }
 
+.stale {
+  margin: 0 0 var(--sp10);
+  padding: var(--sp05) var(--sp10);
+  font-size: var(--fs13);
+  font-weight: 700;
+  color: var(--c-ink-2);
+  background: var(--c-surface);
+  border: 1px dashed var(--c-ink-2);
+  border-radius: var(--sp05);
+}
+
 .note {
   margin: var(--sp15) 0 0;
   font-size: var(--fs12);
