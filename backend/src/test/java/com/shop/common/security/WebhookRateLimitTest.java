@@ -45,6 +45,8 @@ class WebhookRateLimitTest {
         }
         assertEquals(1, accepted.get());
         assertEquals(1, registry.get("shop.webhook.rejected").counter().count());
+        assertEquals(1, filter.rejectedSinceStartup());
+        assertEquals(1, filter.limitPerMinute());
         var req = new MockHttpServletRequest("POST", "/api/pg/webhooks-other");
         filter.doFilter(req, new MockHttpServletResponse(), (a, b) -> accepted.incrementAndGet());
         assertEquals(2, accepted.get());

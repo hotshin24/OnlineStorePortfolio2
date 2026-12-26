@@ -34,6 +34,11 @@ public class WebhookRateLimitFilter extends OncePerRequestFilter {
         this.rejected = Counter.builder("shop.webhook.rejected").register(registry);
     }
 
+    /** 60초가 아닌 창의 한도를 분당 값으로 잘못 표시하지 않는다. */
+    public Integer limitPerMinute() { return limiter.limitPerMinute(); }
+
+    public long rejectedSinceStartup() { return (long) rejected.count(); }
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest req) {
         String path = req.getRequestURI().substring(req.getContextPath().length());
