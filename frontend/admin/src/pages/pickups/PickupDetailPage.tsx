@@ -216,6 +216,10 @@ export function PickupDetailPage() {
         </SectionCard>
       </div>
 
+      <SectionCard title="회수 분실과 고객 환불">
+        <p>택배사가 인정한 분실은 회수 완료와 도착 상품의 반품 확인 뒤 서버가 환불을 요청합니다. 고객 환불은 택배사 배상금 수령을 기다리지 않습니다. 택배사가 인정하지 않은 상품은 별도 심사를 거칩니다.</p>
+        {r.ORDER_NO && can(me, "PAY_PAYMENT") && <Link to={`/refund-requests?orderNo=${encodeURIComponent(String(r.ORDER_NO))}`}>이 주문의 환불 요청·처리 결과 확인</Link>}
+      </SectionCard>
       <section className={styles.block} aria-labelledby="pickup-items">
         <h2 id="pickup-items">상품</h2>
         <div className={table.wrap} tabIndex={0} role="region" aria-label="회수 상품">

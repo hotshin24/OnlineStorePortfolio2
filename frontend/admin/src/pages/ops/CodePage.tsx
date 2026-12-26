@@ -47,6 +47,7 @@ export function CodePage() {
         업무 CHECK에 쓰는 그룹과 정책 그룹은 값 추가·코드·사용 여부를 Flyway로만 바꾸고, 화면에서는 이름·설명·정렬과 정책값만 고칩니다 (CM-19 A).
         바꾼 값은 데이터 변경 로그에 남고, 앱은 1분 안에 다시 읽습니다 (CM-21 A).
       </p>
+      {groupCd === "PAYMENT_POLICY" && <p className={form.notice}>결제 승인·조회·실패 한도와 웹훅 재시도·처리 시간·중복 판정·보관 기간입니다. 현재 서버에 등록된 값과 허용 범위만 표시합니다.</p>}
       {notice && <p className={form.notice} role="status">{notice}</p>}
       <SplitView
         list={

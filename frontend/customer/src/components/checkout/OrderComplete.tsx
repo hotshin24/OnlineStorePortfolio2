@@ -37,6 +37,7 @@ export function OrderComplete() {
   const session = useSession();
   const { openAuth } = useShell();
   const [order, setOrder] = useState<OrderView | null>(null);
+  const [freebieNotice, setFreebieNotice] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [payStatus, setPayStatus] = useState<string | null>(null);
   const [wrongCard, setWrongCard] = useState(false); // 다른 카드로 낸 결제 (PYC-254 A)
@@ -48,6 +49,7 @@ export function OrderComplete() {
     () =>
       getOrder(orderNo)
         .then((o) => {
+          try { setFreebieNotice(sessionStorage.getItem(`monowave.freebie-notice:${orderNo}`)); } catch { setFreebieNotice(null); }
           setOrder(o);
           if (isPaid(o)) takeOrdered(takePlaced(orderNo)); // 결제가 확정된 주문만 장바구니에서 뺀다 (OC-367 A)
         })
@@ -164,6 +166,7 @@ export function OrderComplete() {
         </p>
       )}
 
+      {freebieNotice && <p className={form.notice} role="status">{freebieNotice}</p>}
       <OrderFreebies item={order.freebie} />
       <h2 className={styles.sectionTitle}>Order confirmation</h2>
       <div className={styles.meta}>

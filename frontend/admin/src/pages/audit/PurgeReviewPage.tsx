@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField } from "../../components/ui/DialogParts";
@@ -31,11 +31,11 @@ export function PurgeReviewPage() {
     <>
       <div className={styles.pageHead}>
         <h1 className={styles.title}>개인정보 접속 기록 점검</h1>
-        {can(me, "SYS_PII_ACCESS_LOG", "WRITE") && <div className={styles.buttons}><button type="button" className={styles.toolSmall} disabled={!r} onClick={() => setOpen(true)}>파기 확인 완료</button></div>}
+        {can(me, "SYS_PII_ACCESS_LOG", "WRITE") && <div className={styles.buttons}><button type="button" className={styles.toolSmall} disabled={!r || q.isFetching || q.isError} onClick={() => setOpen(true)}>파기 확인 완료</button></div>}
       </div>
       <AccessTabs />
       <p className={form.small}>개인정보 보호책임자가 파기 작업이 제대로 돌았는지 정기적으로 확인합니다(주기 {String(r?.reviewCycleMonths ?? "-")}개월). 완료하면 작업 로그에 남습니다.</p>
-      <form className={styles.filters} onSubmit={(e) => { e.preventDefault(); setSp({ from: draft.from, to: draft.to }); }}>
+      <form className={styles.filters} onSubmit={(e) => { e.preventDefault(); if (from === draft.from && to === draft.to) void q.refetch(); else setSp({ from: draft.from, to: draft.to }); }}>
         <div className={styles.filterRow}>
           <PeriodField from={draft.from} to={draft.to} set={(k, v) => setDraft((d) => ({ ...d, [k]: v }))} hint="최대 366일, 기본 지난 달" />
           <button type="submit" className={styles.search}>{q.isFetching ? "읽는 중…" : "요약 보기"}</button>
@@ -58,7 +58,7 @@ export function PurgeReviewPage() {
                 <tbody>
                   {r.jobs.map((j) => (
                     <tr key={String(j.jobCd)}>
-                      <td><b>{String(j.jobNm)}</b><div className={form.small}>{String(j.jobCd)}</div></td>
+                      <td><b>{can(me, "SYS_BATCH") ? <Link to={`/batches/runs?${new URLSearchParams({ jobCd: String(j.jobCd), from: r.from, to: r.to })}`}>{String(j.jobNm)}</Link> : String(j.jobNm)}</b><div className={form.small}>{String(j.jobCd)}</div></td>
                       <td className={table.nowrap}>{j.useYn === "Y" ? "사용" : "중지"}</td>
                       <td className={table.num}>{Number(j.runCnt) === 0 ? <span className={table.badgeStrong}>0</span> : n(j.runCnt)}</td>
                       <td className={table.num}>{n(j.succeededCnt)}</td>
@@ -73,7 +73,7 @@ export function PurgeReviewPage() {
           </SectionCard>
         </>
       )}
-      {open && r && <CompleteDialog from={r.from} to={r.to} onClose={() => setOpen(false)} onDone={(t) => { setOpen(false); setNotice(t); }} />}
+      {open && r && !q.isFetching && !q.isError && <CompleteDialog from={r.from} to={r.to} onClose={() => setOpen(false)} onDone={(t) => { setOpen(false); setNotice(t); }} />}
     </>
   );
 }

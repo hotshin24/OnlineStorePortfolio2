@@ -57,7 +57,7 @@ export function ReceiveDialog({ p, onClose, onDone }: Close & { p: SupplyPurchas
   const left = p.plannedQty - seen;
   const [qty, setQty] = useState(""), [at, setAt] = useState(nowLocal()), [bill, setBill] = useState("");
   const over = POS.test(qty) && Number(qty) > left;
-  const m = useSupplyAction(() => receiveSupplyPurchase(p.inboundPlanId, { seenReceivedQty: seen, qty: Number(qty), arrivedAt: at, incomingWaybillNo: bill.trim() || null }), () => onDone(`${num(qty)}개를 받아 재고에 더했습니다.`));
+  const m = useSupplyAction(() => receiveSupplyPurchase(p.inboundPlanId, { seenReceivedQty: seen, qty: Number(qty), arrivedAt: at, incomingWaybillNo: bill.trim() || null }), () => onDone(`${num(Number(qty))}개를 받아 재고에 더했습니다.`));
   return (
     <FormDialog id="supply-receive" title="받은 수량 적기" okText="받기" ok={POS.test(qty) && !over && !!at} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p>예정 {num(p.plannedQty)}, 이미 받음 {num(seen)}, 남음 {num(left)}</p>
@@ -124,7 +124,7 @@ export function ArriveDialog({ t, onClose, onDone }: Close & { t: SupplyTransfer
   const [key] = useState(() => crypto.randomUUID());   // 끊겨서 다시 눌러도 한 번만 받는다
   const [qty, setQty] = useState(""), [note, setNote] = useState("");
   const over = POS.test(qty) && Number(qty) > t.inTransitQty;
-  const m = useSupplyAction(() => receiveSupply(t.stockTransferNo, { qty: Number(qty), note: note.trim() || null }, key), () => onDone(`${num(qty)}개를 받았습니다.`));
+  const m = useSupplyAction(() => receiveSupply(t.stockTransferNo, { qty: Number(qty), note: note.trim() || null }, key), () => onDone(`${num(Number(qty))}개를 받았습니다.`));
   return (
     <FormDialog id="supply-arrive" title="도착 받기" okText="받기" ok={POS.test(qty) && !over} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p>이동 중 {num(t.inTransitQty)}{label(SUPPLY_UNIT, t.stockUnitCd)}</p>

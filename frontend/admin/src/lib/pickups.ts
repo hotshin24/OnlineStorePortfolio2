@@ -59,7 +59,7 @@ export const checkBooking = (pickup: number, boxes?: BoxInput[]) => send<BookRes
 export const closeNotBooked = (pickup: number, reasonDesc: string) => send(`${BOOK}/${pickup}/not-booked`, { reasonDesc });
 export const cancelBooking = (pickup: number, reasonCd: string, reasonDesc: string) => send(`${BOOK}/${pickup}/cancel`, { reasonCd, reasonDesc });
 
-const KEYS = ["pickup", "pickups", "pickupCounts", "returns", "shipment", "order"];
+const KEYS = ["pickup", "pickups", "pickupCounts", "returns", "shipment", "order", "refunds", "refund", "lostClaims", "lostClaim"];
 export const usePickupAction = <V, R = unknown>(fn: (v: V) => Promise<R>, onDone: (r: R) => void) => useSafeAction(KEYS, fn, onDone);
 
 /** 0 이상 정수만. 빈칸은 null (빈칸과 0을 구분, 세기 창) */

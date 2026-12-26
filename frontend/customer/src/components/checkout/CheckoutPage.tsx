@@ -102,6 +102,7 @@ export function CheckoutPage() {
   const [agreeOrder, setAgreeOrder] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [freebieNotice, setFreebieNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [payment, setPayment] = useState<PendingPayment | null>(null);
   const [review, setReview] = useState(false);   // 음성으로 온 주문만: 주문을 만들기 전에 한 번 더 보여 주고 손으로 누르게 한다 (AI-97 A 모양)
@@ -297,6 +298,7 @@ export function CheckoutPage() {
           saveAddress: chosen == null && saveAddr && !bookFull,
           makeDefaultAddress: chosen == null && saveAddr && saveDefault,
         }, paid, POINTS === "on" ? pointUseAmt : undefined);
+        setFreebieNotice(o.freebieNotice ?? null);
         pending.current.orderNo = o.orderNo!;
         setHeld({ orderNo: o.orderNo!, ids: pickedIds(picks) });
       }
@@ -512,6 +514,7 @@ export function CheckoutPage() {
               );
             })}
           </ul>
+          {freebieNotice && <p className={form.notice} role="status">{freebieNotice}</p>}
           {q && <OrderFreebies item={ready && !quoteError ? q.freebie : undefined} preview />}
           {POINTS === "on" && <PointsPicker value={pointUseAmt} max={pointMax} busy={!ready} onChange={(n) => { setPointUseAmt(n); setAgreeOrder(false); setError(null); }} status={quoteError ?? totalStatus(ready, q?.paymentAmt)} />}
           {quoteError && (
