@@ -10,7 +10,7 @@ export function WorkDialog({ title, children, onClose, onSave, refresh }: {
 }) {
   const [busy, setBusy] = useState(false), [confirmed, setConfirmed] = useState(false), [error, setError] = useState("");
   const [stale, setStale] = useState(false);
-  return <Dialog title={title} open onClose={() => { if (!busy) onClose(); }} actions={<DialogActions busy={busy} ok={confirmed && !stale} okText="확인 처리" onCancel={onClose} formId="member-work" />}>
+  return <Dialog title={title} open onClose={() => { if (!busy) onClose(); }} actions={<DialogActions busy={busy} ok={confirmed && !stale} okText="확인 처리" onCancel={() => { if (!busy) onClose(); }} formId="member-work" />}>
     <form id="member-work" onSubmit={async e => {
       e.preventDefault(); if (!confirmed || busy || stale) return; setBusy(true); setError("");
       try { await onSave(); await refresh(); onClose(); }
@@ -23,6 +23,6 @@ export function WorkDialog({ title, children, onClose, onSave, refresh }: {
     </form>
   </Dialog>;
 }
-export function Field({ label, value, set, type = "text", required = true, maxLength = 167 }: {
-  label: string; value: string; set: (s: string) => void; type?: string; required?: boolean; maxLength?: number;
-}) { return <label className={form.field}><span>{label}</span><input className={form.control} type={type} value={value} required={required} maxLength={maxLength} onChange={e => set(e.target.value)} /></label>; }
+export function Field({ label, value, set, type = "text", required = true, maxLength = 167, disabled = false }: {
+  label: string; value: string; set: (s: string) => void; type?: string; required?: boolean; maxLength?: number; disabled?: boolean;
+}) { return <label className={form.field}><span>{label}</span><input className={form.control} type={type} value={value} disabled={disabled} required={required} maxLength={maxLength} onChange={e => set(e.target.value)} /></label>; }
