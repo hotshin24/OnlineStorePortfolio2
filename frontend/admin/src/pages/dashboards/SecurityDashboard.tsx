@@ -1,4 +1,3 @@
-import { HBarChart } from "../../components/ui/HBarChart";
 import { Link } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num, shortDateTime } from "../../lib/format";
@@ -54,7 +53,6 @@ export function SecurityDashboard() {
             )}
             {t && (
               <Section id="sec-today" title="오늘 보안" note="오늘 0시~지금 · 개인정보 접속 기록" link={<Link to="/pii-access-logs">접속 기록 ›</Link>}>
-                <HBarChart title="오늘 보안 유형별 건수 (중복 가능)" format={(v) => `${num(v)}건`} bars={[["loginFailure", "로그인 실패"], ["offHours", "업무 시간 밖 조회"], ["download", "다운로드"], ["unmask", "가림 해제"]].filter(([k]) => typeof t[k] === "number").map(([k, label]) => ({ label, value: n(t[k]) }))} />
                 <KpiGrid colored label="오늘 개인정보 처리" items={[
                   { key: "f", label: "로그인 실패", value: n(t.loginFailure), unit: "건", to: log("resultCd=FAILED"), help: "로그인·2차 인증 실패" },
                   { key: "o", label: "업무 시간 밖 조회", value: n(t.offHours), unit: "건", help: "법정 영업일이 아니거나 08:00~20:00 밖의 개인정보 처리" },
@@ -65,7 +63,7 @@ export function SecurityDashboard() {
             )}
             <div className={d.two}>
               <Section id="sec-due" title="점검 기한" note="권한 있는 점검만">
-                <TodoGrid label="점검 기한" cells={dueCells} />
+                <TodoGrid label="점검 기한" cells={[...dueCells].sort((a, b) => Number(!!b.late) - Number(!!a.late))} />
               </Section>
               {trend && (
                 <Section id="sec-trend" title="최근 14일 로그인 실패·개인정보 조회">
@@ -73,7 +71,7 @@ export function SecurityDashboard() {
                     series={[{ name: "로그인 실패", values: trend.map((r) => n(r.loginFailureCnt)) },
                       { name: "대량 조회", values: trend.map((r) => n(r.bulkViewCnt)) },
                       { name: "다운로드·가림 해제", values: trend.map((r) => n(r.downloadUnmaskCnt)) }]} />
-                  <div className={`${table.wrap} ${d.gapTop}`}>
+                  <details><summary>표로 보기</summary><div className={`${table.wrap} ${d.gapTop}`}>
                     <table className={table.table}>
                       <thead><tr><th>날짜</th><th className={table.num}>로그인 실패</th><th className={table.num}>대량 조회</th><th className={table.num}>다운로드·가림 해제</th></tr></thead>
                       <tbody>{[...trend].reverse().slice(0, 7).map((r) => (
@@ -81,7 +79,7 @@ export function SecurityDashboard() {
                           <td className={table.num}>{num(n(r.bulkViewCnt))}</td><td className={table.num}>{num(n(r.downloadUnmaskCnt))}</td></tr>
                       ))}</tbody>
                     </table>
-                  </div>
+                  </div></details>
                 </Section>
               )}
             </div>
