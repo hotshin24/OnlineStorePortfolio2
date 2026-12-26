@@ -236,21 +236,40 @@
          GROUP BY DATE(CREATED_AT), NOTIFICATION_CHANNEL_CD
     </select>
 
-    <!-- 광고 수신 동의: 지금 동의(현재 행 Y)와 오늘 바뀐 행 -->
+    <!-- 회원별 기간 끝/시작 직전 마지막 의사를 비교한다. 같은 시각은 CONSENT_ID 큰 행 우선.
+         todayAgreed/Revoked는 이벤트 수가 아닌 N→Y/Y→N 인원. 최초 N·반복 동의는 감소/증가가 아니다.
+         현재 유효 회원(테스트 제외)을 양쪽에 동일 적용하므로 탈퇴·상태 변화는 동의 철회로 세지 않는다. -->
     <select id="consents" resultType="java.util.LinkedHashMap">
-        <!-- 현재 행 동의 수는 함수 인덱스 IX_MBR_CONSENT_CONSENT_ITEM_CD_AGREED_YN 식 그대로 써서 인덱스를 탄다 -->
-        SELECT a.itemCd, a.agreedCnt, COALESCE(b.todayAgreedCnt, 0) AS todayAgreedCnt, COALESCE(b.todayRevokedCnt, 0) AS todayRevokedCnt
-          FROM (SELECT (CASE WHEN c.CURRENT_YN = 'Y' THEN c.CONSENT_ITEM_CD END) AS itemCd, COUNT(*) AS agreedCnt
-                  FROM MBR_CONSENT c
-                  JOIN MBR_MEMBER m ON m.MEMBER_ID = c.MEMBER_ID AND m.MEMBER_STATUS_CD IN ('ACTIVE', 'DORMANT', 'WITHDRAWAL_PENDING', 'SUSPENDED')
-                 WHERE (CASE WHEN c.CURRENT_YN = 'Y' THEN c.CONSENT_ITEM_CD END) IN ('ADVERTISING_SMS', 'ADVERTISING_EMAIL', 'NIGHT_ADVERTISING')
-                   AND (CASE WHEN c.CURRENT_YN = 'Y' THEN c.AGREED_YN END) = 'Y'
-                 GROUP BY (CASE WHEN c.CURRENT_YN = 'Y' THEN c.CONSENT_ITEM_CD END)) a
-          LEFT JOIN (SELECT c.CONSENT_ITEM_CD AS itemCd, SUM(c.AGREED_YN = 'Y') AS todayAgreedCnt, SUM(c.AGREED_YN = 'N') AS todayRevokedCnt
-                       FROM MBR_CONSENT c
-                      WHERE c.CONSENT_CHANGED_AT &gt;= #{from} AND c.CONSENT_CHANGED_AT &lt; #{to}
-                        AND c.CONSENT_ITEM_CD IN ('ADVERTISING_SMS', 'ADVERTISING_EMAIL', 'NIGHT_ADVERTISING')
-                      GROUP BY c.CONSENT_ITEM_CD) b ON b.itemCd = a.itemCd
+        WITH eligible AS (
+            SELECT c.MEMBER_ID, c.CONSENT_ITEM_CD, c.AGREED_YN, c.CONSENT_CHANGED_AT, c.CONSENT_ID
+              FROM MBR_CONSENT c
+              JOIN MBR_MEMBER m ON m.MEMBER_ID = c.MEMBER_ID
+             WHERE m.MEMBER_STATUS_CD IN ('ACTIVE', 'DORMANT', 'WITHDRAWAL_PENDING', 'SUSPENDED')
+               AND m.TEST_ACCOUNT_YN = 'N'
+               AND c.CONSENT_ITEM_CD IN ('ADVERTISING_SMS', 'ADVERTISING_EMAIL', 'NIGHT_ADVERTISING')
+               AND c.CONSENT_CHANGED_AT &lt; #{to}
+        ), latestChoice AS (
+            SELECT c.*, ROW_NUMBER() OVER (PARTITION BY c.MEMBER_ID, c.CONSENT_ITEM_CD
+                       ORDER BY c.CONSENT_CHANGED_AT DESC, c.CONSENT_ID DESC) AS rn
+              FROM eligible c
+        ), previousChoice AS (
+            SELECT c.*, ROW_NUMBER() OVER (PARTITION BY c.MEMBER_ID, c.CONSENT_ITEM_CD
+                       ORDER BY c.CONSENT_CHANGED_AT DESC, c.CONSENT_ID DESC) AS rn
+              FROM eligible c WHERE c.CONSENT_CHANGED_AT &lt; #{from}
+        ), totals AS (
+            SELECT e.CONSENT_ITEM_CD AS itemCd, SUM(e.AGREED_YN = 'Y') AS agreedCnt,
+                   SUM(e.AGREED_YN = 'Y' AND COALESCE(p.AGREED_YN, 'N') = 'N') AS todayAgreedCnt,
+                   SUM(e.AGREED_YN = 'N' AND COALESCE(p.AGREED_YN, 'N') = 'Y') AS todayRevokedCnt
+              FROM latestChoice e
+              LEFT JOIN previousChoice p ON p.MEMBER_ID = e.MEMBER_ID
+               AND p.CONSENT_ITEM_CD = e.CONSENT_ITEM_CD AND p.rn = 1
+             WHERE e.rn = 1 GROUP BY e.CONSENT_ITEM_CD
+        )
+        SELECT codes.itemCd, COALESCE(t.agreedCnt, 0) AS agreedCnt,
+               COALESCE(t.todayAgreedCnt, 0) AS todayAgreedCnt, COALESCE(t.todayRevokedCnt, 0) AS todayRevokedCnt
+          FROM (SELECT 'ADVERTISING_SMS' AS itemCd UNION ALL SELECT 'ADVERTISING_EMAIL'
+                UNION ALL SELECT 'NIGHT_ADVERTISING') codes
+          LEFT JOIN totals t ON t.itemCd = codes.itemCd
     </select>
 
     <!-- 알림 종류 × 채널: 지금 쓰는 버전, 검수 대기 버전 수, 오늘 발송·실패 -->
