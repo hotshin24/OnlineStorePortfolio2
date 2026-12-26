@@ -108,7 +108,7 @@ test("한 조회가 실패하거나 아직 없어도 나머지는 보이고, 실
 });
 
 test("다시 읽기에 실패하면 앞의 값을 지우지 않고, 언제 것인지 적는다", async ({ page }) => {
-  await page.clock.install({ time: new Date("2026-12-26T14:20:31") });
+  await page.clock.install({ time: new Date("2026-12-26T14:20:31+09:00") });
   await open(page, "/ai");
   await expect(card(page, "실행 결과")).toContainText("201건");
   await expect(page.getByText("새로 읽지 못했습니다", { exact: false })).toHaveCount(0);
@@ -134,7 +134,7 @@ test("서비스: 운영, 검증, 현재 실행이 따로이고 HACDS 안에서 �
   await of("스타일리스트").getByText("검증 내역").click();
   await expect(of("스타일리스트")).toContainText("기준을 통과하지 못함");
   await expect(of("표시·광고 점검").getByRole("link", { name: /실행 이력/ })).toHaveAttribute("href", "/ai/runs?agentCd=AD_LABEL_REVIEW");
-  if (DIR) await page.screenshot({ path: `${DIR}/services-1440.png`, fullPage: true });
+  if (DIR) await page.screenshot({ path: `${DIR}/services-${page.viewportSize()!.width}.png`, fullPage: true });
   expect((await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
 });
 
@@ -160,10 +160,14 @@ test("고객 예산이 소진되면 운영 중인 고객 서비스에만 따로 
 
 test("메뉴: 맨 위 한 묶음의 일곱 항목이 열리고, 지금 화면 하나만 켜진다", async ({ page }) => {
   await open(page, "/ai");
-  const nav = page.getByRole("navigation", { name: "관리자 메뉴" });
+  const nav = page.getByRole("navigation", { name: "관리자 메뉴" }), menu = page.getByRole("button", { name: "메뉴", exact: true });
+  const show = async () => { if (await menu.isVisible() && !(await nav.isVisible())) await menu.click(); };
+  await show();
   await expect(nav.locator("section").first().getByRole("link")).toHaveText(["통합 대시보드", "HACDS 운영 회의실", "AI 실행 관제", "AI 서비스", "모델·비용", "품질 검증", "실행 이력"]);
   for (const n of ["AI 실행 관제", "AI 서비스", "모델·비용", "품질 검증", "실행 이력", "통합 대시보드"]) {
+    await show();
     await nav.getByRole("link", { name: n, exact: true }).click();
+    await show();
     await expect(nav.locator("[aria-current=page]")).toHaveText([n]);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   }
@@ -177,8 +181,8 @@ test("실행 이력: 결과 칸이 넘긴 조건으로 찾고 실행 상세로 �
   await page.goto(`${ADMIN}/ops-center/ai`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("AI 실행 관제");
   await expect(page.getByRole("heading", { name: "멀티에이전트 실행 현황" })).toBeVisible();
-  if (DIR) await page.screenshot({ path: `${DIR}/ops-1440.png`, fullPage: true });
+  if (DIR) await page.screenshot({ path: `${DIR}/ops-${page.viewportSize()!.width}.png`, fullPage: true });
   await page.getByRole("link", { name: "실행 상세 ›" }).click();
   await expect(page.getByText("동시에 조사한 구간 · 최대 4개")).toBeVisible();
-  if (DIR) await page.screenshot({ path: `${DIR}/run-1440.png`, fullPage: true });
+  if (DIR) await page.screenshot({ path: `${DIR}/run-${page.viewportSize()!.width}.png`, fullPage: true });
 });

@@ -108,7 +108,7 @@ test("실행 한 건: 시간 넷이 따로, 합계는 한 번씩, 부모와 자�
   await open(page, "ai/AAAAAAAA-1");
   const time = page.getByRole("list", { name: "시간", exact: true });
   for (const [k, v] of [["전체 실행 시간", "5.0초"], ["모델 호출 시간", "1.7초"], ["도구 호출 시간", "40ms"], ["허가 대기 시간", "300ms"]]) await expect(time.getByRole("listitem").filter({ hasText: k })).toContainText(v);
-  const cost = page.getByRole("list", { name: "쓴 양" });
+  const cost = page.getByRole("list", { name: "사용량" });
   await expect(cost).toContainText("$0.0030");
   await expect(cost).toContainText("추정 포함");
   await expect(page.getByText("부모만: 모델 1번, $0.0010")).toBeVisible();

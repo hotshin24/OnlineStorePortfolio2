@@ -246,7 +246,7 @@
 .people,
 .quality {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
   gap: var(--sp15);
   margin: 0;
   padding: 0;
@@ -314,5 +314,26 @@
 
   .basis a {
     margin-left: 0;
+  }
+
+  .people {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp10);
+  }
+
+  .people li {
+    display: grid;
+    grid-template-columns: 38px 1fr;
+    column-gap: var(--sp15);
+    border-top: 0;
+    border-left: 4px solid var(--c);
+  }
+
+  .people svg {
+    grid-row: 1 / 3;
+  }
+
+  .people h3 {
+    margin: 0 0 3px;
   }
 }

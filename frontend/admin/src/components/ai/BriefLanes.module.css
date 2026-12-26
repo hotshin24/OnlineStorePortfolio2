@@ -26,6 +26,25 @@
   grid-template-columns: var(--name) minmax(0, 1fr) var(--end);
 }
 
+.large .track {
+  height: 48px;
+}
+
+.large .track em {
+  top: -4px;
+  font-size: var(--fs14);
+}
+
+.large .name {
+  font-size: var(--fs15);
+}
+
+.large .name svg {
+  padding: 7px;
+  width: 38px;
+  height: 38px;
+}
+
 .back {
   position: absolute;
   inset: 0;
@@ -169,16 +188,24 @@
   }
 
   .did {
+    position: relative;
     display: flex;
-    grid-column: 2;
+    grid-column: 1 / -1;
     gap: var(--sp10);
+    padding: 2px 0;
+    background: var(--c-surface);
+  }
+
+  .large .track {
+    height: 38px;
   }
 
   .dense .back span:last-child {
     display: none;
   }
 
-  .name svg {
+  .name svg,
+  .large .name svg {
     padding: 4px;
     width: 26px;
     height: 26px;

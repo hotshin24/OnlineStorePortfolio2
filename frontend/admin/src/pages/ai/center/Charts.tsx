@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useChartWidth } from "../../../components/ui/useChartWidth";
 import { num } from "../../../lib/format";
 import { usd, type Daily } from "../../../lib/aiAdmin";
 import styles from "./Charts.module.css";
@@ -50,12 +51,13 @@ const day = (dt: string) => `${Number(dt.slice(5, 7))}/${Number(dt.slice(8))}`;
 /** 일별 모델 호출 추이: 실제 모델과 테스트 모델을 쌓는다. 오늘과, 진행 중인 실행이 남은 날은 점선 테두리로 나눈다 */
 export function CallTrend({ days, openDt }: { days: Daily["days"]; openDt: string | null }) {
   const [on, setOn] = useState<number | null>(null);
-  const W = 560, H = 210, L = 34, B = 26, T = 22, max = Math.max(1, ...days.map((d) => d.real.modelCallCnt + d.fake.modelCallCnt)), pow = 10 ** Math.floor(Math.log10(max));
-  const top = [1, 2, 4, 5, 10].map((x) => x * pow).find((x) => x >= max)!, y = (n: number) => T + (H - T - B) * (1 - n / top), slot = (W - L) / days.length, w = Math.min(46, slot * 0.55);
+  const { ref: box, width: W } = useChartWidth();
+  const H = W < 480 ? 230 : 330, L = 34, B = 26, T = 22, max = Math.max(1, ...days.map((d) => d.real.modelCallCnt + d.fake.modelCallCnt)), pow = 10 ** Math.floor(Math.log10(max));
+  const top = [1, 2, 4, 5, 10].map((x) => x * pow).find((x) => x >= max)!, y = (n: number) => T + (H - T - B) * (1 - n / top), slot = (W - L) / days.length, w = Math.min(58, slot * 0.55);
   const pick = on === null ? null : days[on];
   return (
-    <>
-      <svg className={styles.trend} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="일별 모델 호출 추이. 값은 아래 표에 있습니다">
+    <div ref={box}>
+      <svg className={styles.trend} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="일별 모델 호출 추이. 값은 아래 표에 있습니다">
         <defs>
           <linearGradient id="ct-real" x1="0" x2="0" y1="0" y2="1"><stop offset="0" className={styles.from} /><stop offset="1" className={styles.to} /></linearGradient>
           <pattern id="ct-fake" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" className={styles.fakeBack} /><rect width="3.500" height="7" className={styles.fakeFront} /></pattern>
@@ -75,7 +77,7 @@ export function CallTrend({ days, openDt }: { days: Daily["days"]; openDt: strin
           );
         })}
       </svg>
-      <p className={styles.tip}>{pick ? `${day(pick.dt)}${dayState(pick, openDt) ? ` (${dayState(pick, openDt)})` : ""} · 실제 모델 ${num(pick.real.modelCallCnt)}회 · 테스트 모델 ${num(pick.fake.modelCallCnt)}회 · 재시도 ${num(pick.real.retryCnt + pick.fake.retryCnt)}회` : "막대에 마우스를 올리면 그날의 내역이 나옵니다."}</p>
-    </>
+      <p className={styles.tip}>{pick ? `${day(pick.dt)}${dayState(pick, openDt) ? ` (${dayState(pick, openDt)})` : ""} · 실제 모델 ${num(pick.real.modelCallCnt)}회 · 테스트 모델 ${num(pick.fake.modelCallCnt)}회 · 재시도 ${num(pick.real.retryCnt + pick.fake.retryCnt)}회` : "막대에 마우스를 올리면 해당 일자의 내역이 표시됩니다."}</p>
+    </div>
   );
 }

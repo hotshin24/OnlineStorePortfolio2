@@ -35,7 +35,7 @@ export function CenterPage() {
   const services = useQuery({ queryKey: ["aiServices"], queryFn: fetchServices, refetchInterval: EVERY });
   const now = useQuery({ queryKey: ["ops", "ai"], queryFn: fetchOpsAi, enabled: ops, refetchInterval: 5000 });
   const u = usage.data, r = u?.runs, total = r?.totalCnt ?? 0;
-  const mix = u ? (u.models.length === 0 ? null : u.models.every((m) => m.fake) ? "모두 테스트 모델" : u.models.some((m) => m.fake) ? "실제 모델과 테스트 모델 합계" : "모두 실제 모델") : null;
+  const mix = u ? (u.models.length === 0 ? null : u.models.every((m) => m.fake) ? "모두 테스트 모델" : u.models.some((m) => m.fake) ? "실제·테스트 모델 합계" : "모두 실제 모델") : null;
   const active = now.data?.runs.value?.active.filter((x) => !x.parentRunNo).length;
   const tiles: { key: string; color: ColorKpiItem["color"]; name: string; value: number | undefined; icon: ServiceIconName; sub: string; to: string }[] = [
     { key: "all", color: "purple", name: "전체 실행", value: r?.totalCnt, icon: "chief", sub: mix ?? "최근 7일 접수 기준", to: "/ai/runs" },
@@ -118,7 +118,7 @@ export function CenterPage() {
               </table>
             </div>
           ))}
-          <PanelNote>소요 시간은 접수부터 종료까지이며 대기 시간을 포함합니다.</PanelNote>
+          {!!recent.data?.items.length && <PanelNote>소요 시간은 접수부터 종료까지이며 대기 시간을 포함합니다.</PanelNote>}
         </Panel>
 
         <Panel title="서비스별 실행 비중" sub="최근 7일" to="/ai/services" link="AI 서비스" q={usage}>
@@ -148,7 +148,7 @@ function Together({ q, runs, meeting }: { q: Q; runs: { active: { runNo: string;
   return (
     <Panel title="멀티에이전트 실행 현황" q={last ? tree : q} to={last ? `/ops-center/ai/${encodeURIComponent(last.runNo)}` : undefined} link="실행 상세"
       sub={v && <>{live ? <b className={styles.live}>진행 중</b> : "최근 운영 회의"} · {clock(v.run.acceptedAt)} 접수 · {v.run.fake ? "테스트 모델" : "실제 모델"}</>}>
-      {v ? <BriefLanes tree={v} readAt={tree.data!.readAt ?? v.run.acceptedAt} dense />
+      {v ? <BriefLanes tree={v} readAt={tree.data!.readAt ?? v.run.acceptedAt} dense large />
         : last || runs === null ? <PanelFailed retry={last ? tree.refetch : q.refetch} />
           : <PanelEmpty action={meeting && <Link className={styles.start} to="/ai/meeting">운영 회의 시작하기</Link>}>최근 24시간 동안 진행된 운영 회의가 없습니다. 회의를 시작하면 에이전트별 실행 구간이 실제 시간 기준으로 표시됩니다.</PanelEmpty>}
     </Panel>
@@ -182,7 +182,7 @@ function Costs({ q }: { q: Q & { data?: Awaited<ReturnType<typeof fetchAiUsage>>
 
 function Share({ agents, total }: { agents: { agentCd: string; runCnt: number }[]; total: number }) {
   const list = agents.filter((a) => a.runCnt > 0).sort((a, b) => b.runCnt - a.runCnt), top = list.slice(0, 6), rest = list.slice(6), pct = (n: number) => `${((n / Math.max(1, total)) * 100).toFixed(1)}%`;
-  const bars = top.map((a) => ({ label: label(AI_AGENT, a.agentCd), value: a.runCnt, note: pct(a.runCnt) }));
+  const bars = top.map((a) => ({ label: label(AI_AGENT, a.agentCd).replace(/^HACDS | \(고객\)$/g, ""), value: a.runCnt, note: pct(a.runCnt) }));
   const more = rest.reduce((a, x) => a + x.runCnt, 0);
   return (
     <>

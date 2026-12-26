@@ -61,8 +61,8 @@ export function ServicesPage() {
       </dl>
       <p className={styles.fake} role="note">테스트 모델은 외부 AI를 호출하지 않는 시험용 응답입니다.</p>
       {AI_SERVICES.map((g) => (
-        <section key={g.title} className={styles.group} aria-labelledby={`sv-${g.title}`}>
-          <h2 id={`sv-${g.title}`}>{g.title} <small>{g.items.length}개</small></h2>
+        <section key={g.title} className={styles.group} aria-labelledby={`sv-${g.items[0].agentCd}`}>
+          <h2 id={`sv-${g.items[0].agentCd}`}>{g.title} <small>{g.items.length}개</small></h2>
           <ul>{g.items.map((s) => card(s, g.title))}</ul>
         </section>
       ))}

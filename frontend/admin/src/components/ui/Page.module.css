@@ -323,3 +323,8 @@
   align-items: center;
   gap: var(--sp05);
 }
+
+/* 좁은 화면에서 오른쪽 끝의 글이 쪽을 넓히지 않게 가둔다 */
+.clip {
+  overflow-x: clip;
+}

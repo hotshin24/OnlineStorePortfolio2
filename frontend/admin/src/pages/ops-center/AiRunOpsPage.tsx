@@ -76,8 +76,8 @@ export function AiRunOpsPage() {
         <p className={form.small}>끝난 호출만 더했습니다{run.times.openCallCnt > 0 && ` (아직 부르는 중 ${run.times.openCallCnt}개)`}. 호출이 함께 돌거나 저장·검사 시간이 있어 셋의 합과 전체 시간은 같지 않습니다.</p>
       </section>
       <section className={page.block} aria-labelledby="run-cost">
-        <h2 id="run-cost">쓴 양</h2>
-        <KpiGrid label="쓴 양" items={[
+        <h2 id="run-cost">사용량</h2>
+        <KpiGrid label="사용량" items={[
           { key: "model", label: "모델 호출", value: total.modelCallCnt }, { key: "tool", label: "도구 호출", value: total.toolCallCnt },
           { key: "in", label: "입력 토큰", value: total.inputTokens }, { key: "out", label: "출력 토큰", value: total.outputTokens },
           { key: "cost", label: "비용", value: total.costUsd, format: usd, sub: all.some((r) => r.calls.some((c) => c.kind === "MODEL" && !c.usageVerified)) ? "업체가 확인하지 않은 추정 포함" : undefined },
@@ -86,7 +86,7 @@ export function AiRunOpsPage() {
       </section>
       <section className={page.block} aria-labelledby="run-line">
         <h2 id="run-line">호출 순서</h2>
-        <OpsLanes tree={v} readAt={readAt} labels={new Map()} icon={(cd) => <ServiceIcon name={faceOf(cd, cd).icon} />} />
+        <div className={page.clip}><OpsLanes tree={v} readAt={readAt} labels={new Map()} icon={(cd) => <ServiceIcon name={faceOf(cd, cd).icon} />} /></div>
         {all.map((r, i) => (
           <details key={r.runNo} open={i === 0} className={page.gapTop}>
             <summary>{r === run ? (children.length > 0 ? "부모" : "이 실행") : `자식 ${r.childSn}`} · {label(AI_AGENT, r.agentCd)} · {absent(r) ?? `호출 ${r.calls.length}개 · ${usd(r.usage.costUsd)}`}</summary>

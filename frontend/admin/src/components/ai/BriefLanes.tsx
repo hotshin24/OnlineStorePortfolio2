@@ -15,13 +15,13 @@ const did = (r: RunNode) => `모델 ${r.usage.modelCallCnt} · 조회 ${r.usage.
 const took = (r: RunNode) => (notJoined(r.failureCd) ? `참여하지 않음 (${notJoined(r.failureCd)})` : r.durationMs !== null ? ms(r.durationMs) : r.startedAt ? "진행 중" : "시작 전");
 
 /** @param dense 줄 끝에 상태와 부른 수를 붙인다 (관제 현황) */
-export function BriefLanes({ tree, readAt, dense }: { tree: RunTree; readAt: string; dense?: boolean }) {
+export function BriefLanes({ tree, readAt, dense, large }: { tree: RunTree; readAt: string; dense?: boolean; /** 통합 대시보드의 큰 막대 */ large?: boolean }) {
   const { run, children } = tree, all = [run, ...children], from = run.startedAt ?? run.acceptedAt;
   const span = Math.max(1, ...all.map((r) => (r.startedAt ? gap(from, r.endedAt ?? readAt) : 0)));
   const pct = (n: number) => `${Math.max(0, Math.min(100, (n / span) * 100))}%`, both = together(from, children, readAt), most = Math.max(0, ...both.map((x) => x.most));
   const calls = all.flatMap((r) => r.calls);
   return (
-    <figure className={`${styles.box} ${dense ? styles.dense : ""}`}>
+    <figure className={`${styles.box} ${dense ? styles.dense : ""} ${large ? styles.large : ""}`}>
       <div className={styles.chart} aria-hidden="true">
         <div className={`${styles.row} ${styles.back}`}><span /><div>{both.map((x) => <i key={x.from} className={styles.both} style={{ left: pct(x.from), width: pct(x.to - x.from) }} />)}</div>{dense && <span />}</div>
         {all.map((r) => {
