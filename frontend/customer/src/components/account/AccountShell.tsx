@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { getMe, type MyInfo } from "@/lib/order";
+import { getBalance, hasAny, type Balance } from "@/lib/points";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import { useSignOut } from "@/components/layout/useSignOut";
@@ -13,12 +14,16 @@ import { SideMenu } from "@/components/layout/SideMenu";
 import side from "@/components/layout/SideMenu.module.css";
 import { Breadcrumb, type Crumb } from "@/components/ui/Breadcrumb";
 import form from "@/components/ui/Form.module.css";
+import { COUPONS_ENABLED } from "@/config/coupons";
+import { POINTS } from "@/config/points";
+import { REVIEWS_ENABLED } from "@/config/reviews";
 import styles from "./Account.module.css";
 
 // 고객 08 내 계정 공통 틀 (시안 .accountContainer, 구현 IM-510 A): 로그인이 필요하고(로그아웃 상태면 로그인 팝업 뒤 이 쪽으로, IM-467 A),
 // 왼쪽 메뉴(공용 SideMenu, My Profile · Order and Returns · Address Book, 주소록은 C-311 A로 1차, 구현 IM-955 A)와 쪽 내용. 내 정보(GET /api/members/me)는 쪽들이 context로 함께 쓴다.
-type Account = { me: MyInfo | null; reloadMe: () => Promise<void> };
-const AccountContext = createContext<Account>({ me: null, reloadMe: async () => {} });
+// 적립금·예치금 잔액은 메뉴를 보일지(IM-1365 A)와 Points & Credit 쪽이 함께 쓴다.
+type Account = { me: MyInfo | null; reloadMe: () => Promise<void>; balance: Balance | "error" | null; reloadBalance: () => void };
+const AccountContext = createContext<Account>({ me: null, reloadMe: async () => {}, balance: null, reloadBalance: () => {} });
 export const useAccount = () => useContext(AccountContext);
 
 /** 주소마다 경로 표시의 쪽 이름 */
@@ -30,6 +35,11 @@ function trail(path: string): Crumb[] {
     return [...base, { label: "Order and Returns", href: "/account/orders" }, { label: "Order Details", href: `/account/orders/${ret[1]}` }, { label: "Request a Return" }];
   if (path.startsWith("/account/orders/")) return [...base, { label: "Order and Returns", href: "/account/orders" }, { label: "Order Details" }];
   if (path.startsWith("/account/orders")) return [...base, { label: "Order and Returns" }];
+  // 상품평 (3차, IM-1351 A·1352 A)
+  if (path.startsWith("/account/reviews/")) return [...base, { label: "My Reviews", href: "/account/reviews" }, { label: path.endsWith("/edit") ? "Edit Review" : "Write a Review" }];
+  if (path.startsWith("/account/reviews")) return [...base, { label: "My Reviews" }];
+  if (path.startsWith("/account/coupons")) return [...base, { label: "My Coupons" }];
+  if (path.startsWith("/account/points")) return [...base, { label: "Points & Credit" }];
   if (path.startsWith("/account/addresses")) return [...base, { label: "Address Book" }];
   if (path.startsWith("/account/edit")) return [...base, { label: "My Profile", href: "/account" }, { label: "Edit Information" }];
   if (path.startsWith("/account/delete")) return [...base, { label: "My Profile", href: "/account" }, { label: "Delete Account" }];
@@ -37,8 +47,11 @@ function trail(path: string): Crumb[] {
 }
 
 const MENU = [
-  { href: "/account", label: "My Profile", match: (p: string) => !p.startsWith("/account/orders") && !p.startsWith("/account/addresses") },
+  { href: "/account", label: "My Profile", match: (p: string) => !p.startsWith("/account/orders") && !p.startsWith("/account/reviews") && !p.startsWith("/account/coupons") && !p.startsWith("/account/points") && !p.startsWith("/account/addresses") },
   { href: "/account/orders", label: "Order and Returns", match: (p: string) => p.startsWith("/account/orders") },
+  ...(REVIEWS_ENABLED ? [{ href: "/account/reviews", label: "My Reviews", match: (p: string) => p.startsWith("/account/reviews") }] : []),
+  ...(COUPONS_ENABLED ? [{ href: "/account/coupons", label: "My Coupons", match: (p: string) => p.startsWith("/account/coupons") }] : []),
+  ...(POINTS === "off" ? [] : [{ href: "/account/points", label: "Points & Credit", match: (p: string) => p.startsWith("/account/points") }]),
   { href: "/account/addresses", label: "Address Book", match: (p: string) => p.startsWith("/account/addresses") },
 ];
 
@@ -61,6 +74,18 @@ export function AccountShell({ children }: { children: ReactNode }) {
       setMe(null);
     }
   }, []);
+
+  const [balance, setBalance] = useState<Balance | "error" | null>(null);
+  const reloadBalance = useCallback(() => {
+    getBalance()
+      .then(setBalance)
+      .catch(() => setBalance("error"));
+  }, []);
+  useEffect(() => {
+    if (POINTS !== "off" && session.status === "signedIn") reloadBalance();
+  }, [session.status, reloadBalance]);
+  // 쓰는 기능을 열기 전(view)에는 잔액이나 내역이 있는 회원에게만. 확인하지 못했으면 숨기지 않는다
+  const menu = MENU.filter((m) => m.href !== "/account/points" || POINTS === "on" || balance === "error" || (balance && hasAny(balance)));
 
   useEffect(() => {
     if (session.status === "signedOut") openAuth("login", path);
@@ -102,7 +127,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
                 <span>Your Account</span>
               </h2>
             }
-            items={MENU.map((m) => ({ href: m.href, label: m.label, active: m.match(path) }))}
+            items={menu.map((m) => ({ href: m.href, label: m.label, active: m.match(path) }))}
           >
             <button type="button" className={styles.btnDarkFull} onClick={signOut}>
               Sign out
@@ -116,7 +141,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
                 <Link href="/account/edit#identity">Verify now</Link>
               </div>
             )}
-            <AccountContext value={{ me, reloadMe }}>{children}</AccountContext>
+            <AccountContext value={{ me, reloadMe, balance, reloadBalance }}>{children}</AccountContext>
           </section>
         </div>
       )}

@@ -1,0 +1,134 @@
+/* 택배 칸과 회수 칸의 배치. 색과 글자 크기는 토큰, 안내 상자와 단추는 공용 */
+.parcel {
+  margin-top: var(--sp15);
+  padding-top: var(--sp15);
+  border-top: 1px solid var(--c-line);
+}
+
+.parcel h3,
+.pickup h3 {
+  margin: 0 0 var(--sp05);
+  font-family: var(--font-sans);
+  font-size: var(--fs14);
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.parcel .status,
+.pickup .status {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs15);
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.parcel dl,
+.pickup > dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp05) var(--sp15);
+  margin: 0;
+  font-size: var(--fs14);
+  line-height: 20px;
+}
+
+.parcel dt,
+.pickup > dl > dt {
+  color: var(--c-text-sub);
+}
+
+.parcel dd,
+.pickup > dl > dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.parcel a {
+  color: var(--c-text);
+  text-decoration: underline;
+}
+
+/* 3단계: 끝난 단계는 굵은 글자와 진한 윗줄 (색만으로 나누지 않음) */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp05);
+  margin: 0 0 var(--sp15);
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  padding-top: var(--sp05);
+  font-size: var(--fs13);
+  line-height: 18px;
+  color: var(--c-text-sub);
+  border-top: 3px solid var(--c-line);
+}
+
+.steps .done {
+  font-weight: 700;
+  color: var(--c-text);
+  border-top-color: var(--c-text);
+}
+
+.parcel .sub,
+.pickup .sub {
+  margin: var(--sp10) 0 0;
+  font-size: var(--fs13);
+  line-height: 18px;
+  color: var(--c-text-sub);
+}
+
+.history {
+  margin-top: var(--sp10);
+  font-size: var(--fs14);
+}
+
+.history summary {
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+}
+
+.events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.events li {
+  display: grid;
+  grid-template-columns: 125px minmax(0, 1fr);
+  gap: 0 var(--sp10);
+  padding-block: var(--sp10);
+  font-size: var(--fs13);
+  line-height: 18px;
+  border-top: 1px solid var(--c-line);
+}
+
+.events b {
+  font-weight: 500;
+}
+
+.events span {
+  grid-column: 2;
+  color: var(--c-text-sub);
+}
+
+.pickup {
+  padding: var(--sp15);
+  background: var(--c-surface);
+}
+
+.pickup > p {
+  margin: 0 0 var(--sp10);
+}
+
+.pickup .change {
+  margin-top: var(--sp15);
+}
+
+.change {
+  composes: btn line from "../ui/Button.module.css";
+}

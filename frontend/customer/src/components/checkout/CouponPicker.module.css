@@ -1,0 +1,44 @@
+/* 체크아웃 2단계의 쿠폰 고르기: 배치만. 상자는 공용 ListboxSelect */
+.discounts {
+  margin-bottom: var(--sp30);
+}
+
+.discounts h3 {
+  margin: 0 0 var(--sp10);
+  font-family: var(--font-sans);
+  font-size: var(--fs15);
+  font-weight: 500;
+}
+
+.slot {
+  margin-top: var(--sp25);
+}
+
+/* 고른 쿠폰이 길면 상자 안에서는 한 줄로 줄인다 (온전한 혜택은 바로 아래에 보임) */
+.slot [role="combobox"] {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sub,
+.why {
+  margin: var(--sp05) 0 0;
+  font-size: var(--fs13);
+  line-height: 18px;
+  color: var(--c-text-sub);
+}
+
+.sub a,
+.why a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.why {
+  color: var(--c-error);
+}
+
+.why button {
+  margin-left: var(--sp10);
+}

@@ -9,13 +9,15 @@ import type {
   DetailMedia,
   ProductDetailData,
 } from "@/lib/product";
-import { addToBag, BAG_MAX_LINES, BAG_MAX_QTY } from "@/components/layout/bag";
+import { addToBag, BAG_MAX_QTY } from "@/components/layout/bag";
 import { useShell } from "@/components/layout/ShellProvider";
 import { Gallery } from "./Gallery";
 import { ProductInfo } from "./ProductInfo";
 import { parseStory, ProductStory, storyMediaIds } from "./ProductStory";
 import { AGENT, SIZE_ENABLED, useAgents } from "@/lib/ai";
 import { setAiFocus, setChosen, useAiFocus } from "@/lib/voiceStore";
+import { REVIEWS_ENABLED } from "@/config/reviews";
+import { RatingLine } from "@/components/review/ProductReviews";
 import form from "@/components/ui/Form.module.css";
 import { PartOfSets, SetIncludes } from "./SetLinks";
 import styles from "./ProductView.module.css";
@@ -154,13 +156,11 @@ export function ProductView({
     return true;
   }
 
-  function add() {
+  async function add() {
     if (!ready()) return;
-    if (addToBag(sku!.skuId!, qty) === "full") {
-      setMessage(`Your bag can hold up to ${BAG_MAX_LINES} items.`);
-      return;
-    }
-    setMessage("");
+    const problem = await addToBag(sku!.skuId!, qty);
+    setMessage(problem);
+    if (problem) return;
     setBagOpen(true);
   }
 
@@ -180,6 +180,7 @@ export function ProductView({
           <h1 id="product-title" className={styles.name}>
             {product.styleNm}
           </h1>
+          {REVIEWS_ENABLED && <RatingLine styleNo={product.styleNo!} />}
           <p className={styles.styleNo}>{product.styleNo}</p>
 
           {/* 가격 (④): 줄 그은 값은 컬러 비교 기준가(이전 20일 최저가), 할인율은 그 대비 (PC-320 A) */}

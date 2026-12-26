@@ -8,6 +8,7 @@ import { AiDrawer } from "@/components/ai/AiDrawer";
 import { VoiceDock } from "@/components/ai/VoiceDock";
 import { BagDrawer } from "@/components/layout/BagDrawer";
 import { MemberBoundary } from "@/components/layout/MemberBoundary";
+import { MemberBagSync } from "@/components/layout/memberBag";
 import { ShellProvider } from "@/components/layout/ShellProvider";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             Skip to content
           </a>
           <SiteHeader />
+          <MemberBagSync />
           <BagDrawer />
           <Suspense>
             <MemberBoundary>

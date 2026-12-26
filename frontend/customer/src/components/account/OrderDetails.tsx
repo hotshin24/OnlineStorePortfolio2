@@ -8,10 +8,15 @@ import { mediaSrc } from "@/config/site";
 import type { ApiError } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { paying, payingPayment, setPaying } from "@/lib/paying";
-import { cancelOrder, confirmPurchase, getOrder, getPayment, type OrderView } from "@/lib/order";
+import { cancelOrder, confirmPurchase, getOrder, getPayment, saleOnly, type OrderView } from "@/lib/order";
+import { POINTS } from "@/config/points";
+import { TRACKING_ENABLED } from "@/config/tracking";
+import { ParcelCard } from "@/components/delivery/ParcelCard";
+import { MinusRow } from "@/components/checkout/MinusRow";
 import { DELIVERY_PLACES, ITEM_STATUS, ORDER_STATUS, REFUND_STATUS, ymd, ymdHm } from "@/lib/orderStatus";
 import { PayNowDialog, type PayTarget } from "@/components/payment/PayNowDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { OrderItemReview, useOrderReviews } from "@/components/review/OrderItemReview";
 import { OrderReturns } from "./OrderReturns";
 import type { ReturnsView } from "@/lib/returns";
 import form from "@/components/ui/Form.module.css";
@@ -35,6 +40,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
   const [returns, setReturns] = useState<ReturnsView | null>(null);
   const onReturns = useCallback((v: ReturnsView) => setReturns(v), []);
 
+  const reviews = useOrderReviews(orderNo);
   const [now] = useState(() => Date.now());
 
   const load = useCallback(
@@ -186,6 +192,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
                     {i.canceledQty} canceled{i.cancelReasonCd === "OUT_OF_STOCK" ? " (out of stock)" : ""}
                   </dd>
                 )}
+                {i.itemPromotionDiscountAmt ? <dd>{i.promotionNm ?? "Sale"} −{formatPrice(i.itemPromotionDiscountAmt)}</dd> : null}
                 <dd className={styles.price}>Total price : {formatPrice(i.itemPaymentAmt)}</dd>
                 {i.orderItemStatusCd === "DELIVERED" && i.autoPurchaseConfirmDueDt && !returning.has(i.orderItemNo!) && Date.parse(`${i.autoPurchaseConfirmDueDt}T23:59:59+09:00`) >= now && (
                   <dd className={styles.status}>This purchase will be confirmed automatically on {ymd(i.autoPurchaseConfirmDueDt)}.</dd>
@@ -197,6 +204,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
                     </button>
                   </dd>
                 )}
+                <OrderItemReview page={reviews} orderNo={orderNo} orderItemNo={i.orderItemNo!} name={i.styleNm ?? ""} />
               </dl>
             </li>
           ))}
@@ -222,22 +230,32 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
             </li>
             <li>
               <h2>2. Shipping method</h2>
-              <p>{waybills[0]?.carrierNm ?? "Parcel delivery"} : {shipping === 0 ? "Free" : formatPrice(shipping)}</p>
-              {waybills.map((w) => (
-                <p key={w.trackingNo} className={styles.waybill}>
-                  Tracking number{" "}
-                  {w.trackingUrl ? (
-                    <a href={w.trackingUrl} target="_blank" rel="noopener noreferrer">
-                      {w.trackingNo}
-                    </a>
-                  ) : (
-                    w.trackingNo
-                  )}
-                  <br />
-                  {w.deliveredAt ? `Delivered ${ymd(w.deliveredAt)}` : w.expectedDeliveryDt ? `Expected by ${ymd(w.expectedDeliveryDt)}` : ""}
-                  {waybills.length > 1 && w.orderItemNos!.length > 0 && <> · {w.orderItemNos!.map((n) => itemName.get(n)).join(", ")}</>}
-                </p>
-              ))}
+              <p>{waybills[0]?.carrierNm ?? "Parcel delivery"} : {shipping === 0 ? (order.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(shipping)}</p>
+              {TRACKING_ENABLED
+                ? waybills.map((w, i) => (
+                    <ParcelCard
+                      key={w.trackingNo}
+                      parcel={w}
+                      title={waybills.length > 1 ? `Parcel ${i + 1} of ${waybills.length}` : "Your parcel"}
+                      items={waybills.length > 1 ? w.orderItemNos?.map((n) => itemName.get(n)).join(", ") : undefined}
+                      historyOf={orderNo}
+                    />
+                  ))
+                : waybills.map((w) => (
+                    <p key={w.trackingNo} className={styles.waybill}>
+                      Tracking number{" "}
+                      {w.trackingUrl ? (
+                        <a href={w.trackingUrl} target="_blank" rel="noopener noreferrer">
+                          {w.trackingNo}
+                        </a>
+                      ) : (
+                        w.trackingNo
+                      )}
+                      <br />
+                      {w.deliveredAt ? `Delivered ${ymd(w.deliveredAt)}` : w.expectedDeliveryDt ? `Expected by ${ymd(w.expectedDeliveryDt)}` : ""}
+                      {waybills.length > 1 && w.orderItemNos!.length > 0 && <> · {w.orderItemNos!.map((n) => itemName.get(n)).join(", ")}</>}
+                    </p>
+                  ))}
             </li>
             <li>
               <h2>3. Payment</h2>
@@ -257,17 +275,20 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
           <dl className={styles.totals}>
             <dt>Subtotal</dt>
             <dd>{formatPrice(order.productTotalAmt)}</dd>
-            {order.gradeDiscountAmt! > 0 && (
-              <>
-                <dt>Member discount</dt>
-                <dd>−{formatPrice(order.gradeDiscountAmt)}</dd>
-              </>
-            )}
+            <MinusRow label="Sale discount" amt={saleOnly(order.promotionDiscountAmt, order.paymentCondition?.discountAmt)} />
+            <MinusRow label="Payment discount" amt={order.paymentCondition?.discountAmt} />
+            <MinusRow label="Member discount" amt={order.gradeDiscountAmt} />
+            <MinusRow label="Coupons" amt={order.couponDiscountAmt} />
             <dt>Shipping</dt>
-            <dd>{shipping === 0 ? "Free" : formatPrice(shipping)}</dd>
+            <dd>{shipping === 0 ? (order.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(shipping)}</dd>
             <dt className={styles.total}>Total</dt>
             <dd className={styles.total}>{formatPrice(order.paymentAmt)}</dd>
           </dl>
+          {POINTS !== "off" && !!order.expectedPointAmt && !["PAYMENT_EXPIRED", "ALL_CANCELED", "ALL_RETURNED", "CANCELED_RETURNED"].includes(order.orderStatusCd ?? "") && (
+            <p className={styles.waybill}>
+              {order.orderStatusCd === "COMPLETED" ? `You earned ${formatPrice(order.expectedPointAmt)} in points.` : `You'll earn ${formatPrice(order.expectedPointAmt)} in points when you confirm your purchase.`}
+            </p>
+          )}
         </div>
       </div>
 
@@ -339,7 +360,9 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
         }}
       >
         {pending?.kind === "cancel" ? (
-          <p>All items in this order will be canceled and {formatPrice(order.paymentAmt)} will be refunded to your original payment method.</p>
+          <p>All items in this order will be canceled and {formatPrice(order.paymentAmt)} will be refunded to your original payment method.
+            {(order.couponDiscountAmt || order.deliveryFeeDiscountReasonCd === "COUPON") && " Coupons you used are returned unless they have expired."}
+          </p>
         ) : (
           <p>
             Confirm that you received {pending?.kind === "confirm" ? pending.name : ""}. This can&apos;t be undone. You can still request a return

@@ -73,3 +73,10 @@
   color: var(--c-text);
   text-decoration: underline;
 }
+
+/* 택배 칸(ParcelCard)이 줄 하나를 채울 때: 위의 구분선과 여백을 겹치지 않게 */
+.parcels article {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}

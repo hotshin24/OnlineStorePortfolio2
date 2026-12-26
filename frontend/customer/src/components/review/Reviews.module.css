@@ -1,0 +1,178 @@
+/* 내 상품평과 쓰기 화면의 배치만 (모양은 Account.module.css·ui 공용) */
+.srOnly {
+  composes: srOnly from "../ui/Form.module.css";
+}
+
+.hidden {
+  margin: 0;
+}
+
+.form {
+  display: grid;
+  gap: var(--sp30);
+  max-width: 770px;
+}
+
+.form fieldset {
+  margin: 0;
+}
+
+.more {
+  display: grid;
+  gap: var(--sp20);
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: var(--sp15);
+}
+
+.thumb,
+.photo {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  background: var(--c-surface);
+}
+
+.thumb img {
+  object-fit: cover;
+}
+
+.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.name {
+  margin: 0 0 var(--sp05);
+  font-size: var(--fs15);
+  font-weight: 700;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.name a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sub {
+  margin: 0 0 var(--sp05);
+  font-size: var(--fs13);
+  line-height: 18px;
+  color: var(--c-text-sub);
+}
+
+.sub a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.state {
+  margin: 0;
+  font-size: var(--fs14);
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.label {
+  display: block;
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs14);
+  font-weight: 500;
+}
+
+.consent {
+  margin-top: var(--sp15);
+}
+.error {
+  margin: 0 0 var(--sp05);
+  font-size: var(--fs13);
+  line-height: 18px;
+  color: var(--c-error);
+}
+
+.list {
+  margin: 0 0 var(--sp30);
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  padding-block: var(--sp20);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.list > li:first-child {
+  padding-top: 0;
+}
+
+.write {
+  composes: btn dark from "../ui/Button.module.css";
+  max-width: 240px;
+  margin-top: var(--sp10);
+}
+
+.mine {
+  display: grid;
+  gap: var(--sp10);
+}
+
+.mine > .name,
+.mine > .sub {
+  margin: 0;
+}
+
+.photos {
+  display: grid;
+  gap: var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photos > li {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: var(--sp15);
+}
+
+/* 글 쪽 칸만. 사진 칸(.photo)에 걸면 큰 사진이 80px 밖으로 넘쳐 아래 단추를 덮는다 */
+.photos > li > div:not(.photo) {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--sp05);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp25);
+}
+
+.buttons > * {
+  min-height: 44px;
+  line-height: 44px;
+}
+
+/* 키와 평소 사이즈 (선택): 접어 둔다 */
+.bodyInfo {
+  display: grid;
+  gap: var(--sp15);
+}
+
+.bodyInfo summary {
+  min-height: 44px;
+  font-size: var(--fs14);
+  line-height: 44px;
+  cursor: pointer;
+}
+
+.bodyInfo fieldset {
+  margin-top: var(--sp20);
+}

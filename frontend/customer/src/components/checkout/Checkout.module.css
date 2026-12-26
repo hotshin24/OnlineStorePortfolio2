@@ -14,8 +14,10 @@
   font-weight: 500;
 }
 
+/* 칸 너비를 화면에 묶는다: auto면 한 줄로 줄인 긴 쿠폰 이름이 모바일 Safari에서 쪽을 넓힌다 */
 .layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp35);
 }
 
@@ -28,6 +30,7 @@
 
 .main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp20);
 }
 

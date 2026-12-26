@@ -87,9 +87,11 @@ type Props = {
   touched: boolean;
   /** 창처럼 좁은 곳은 한 칸 (체크아웃은 768px부터 두 칸) */
   single?: boolean;
+  /** 택배 회수지: 공동현관 칸을 빼고 말을 바꾼다 (배송 회수, 21번) */
+  pickup?: boolean;
 };
 
-export function AddressFields({ d, onChange, touched, single }: Props) {
+export function AddressFields({ d, onChange, touched, single, pickup }: Props) {
   const [postcodeOpen, setPostcodeOpen] = useState(false);
   const p = addressProblems(d);
   const err = (k: keyof typeof p) => (touched ? (p[k] ?? undefined) : undefined);
@@ -97,7 +99,7 @@ export function AddressFields({ d, onChange, touched, single }: Props) {
   return (
     <>
       <div className={single ? undefined : styles.grid2}>
-        <Field label="Recipient*" autoComplete="name" maxLength={50} value={d.recipientNm} onChange={(e) => set("recipientNm")(e.target.value)} error={err("recipientNm")} />
+        <Field label={pickup ? "Name*" : "Recipient*"} autoComplete="name" maxLength={50} value={d.recipientNm} onChange={(e) => set("recipientNm")(e.target.value)} error={err("recipientNm")} />
         <Field
           label="Phone number*"
           type="tel"
@@ -123,11 +125,13 @@ export function AddressFields({ d, onChange, touched, single }: Props) {
           error={err("detailAddress")}
         />
         <div className={styles.select}>
-          <ListboxSelect size="form" label="Delivery place" options={PLACE} value={d.deliveryPlaceCd} onChange={set("deliveryPlaceCd")} />
+          <ListboxSelect size="form" label={pickup ? "Where should we collect it?" : "Delivery place"} options={PLACE} value={d.deliveryPlaceCd} onChange={set("deliveryPlaceCd")} />
         </div>
-        <div className={styles.select}>
-          <ListboxSelect size="form" label="Building entrance" options={ENTRANCE} value={d.entranceAccessMethodCd} onChange={set("entranceAccessMethodCd")} />
-        </div>
+        {!pickup && (
+          <div className={styles.select}>
+            <ListboxSelect size="form" label="Building entrance" options={ENTRANCE} value={d.entranceAccessMethodCd} onChange={set("entranceAccessMethodCd")} />
+          </div>
+        )}
         {needsCode(d) && (
           <Field
             label="Door code or entrance details*"
@@ -139,7 +143,7 @@ export function AddressFields({ d, onChange, touched, single }: Props) {
         )}
       </div>
       <Field
-        label={d.deliveryPlaceCd === "OTHER" ? "Delivery request*" : "Delivery request (optional)"}
+        label={`${pickup ? "Pickup notes" : "Delivery request"}${d.deliveryPlaceCd === "OTHER" ? "*" : " (optional)"}`}
         maxLength={300}
         value={d.deliveryRequest}
         onChange={(e) => set("deliveryRequest")(e.target.value)}

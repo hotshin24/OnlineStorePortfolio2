@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
 import { productHref, type ProductCardData } from "@/lib/product";
-import { addToBag, BAG_MAX_LINES } from "@/components/layout/bag";
+import { addToBag } from "@/components/layout/bag";
 import { useShell } from "@/components/layout/ShellProvider";
 import { useAiFocus } from "@/lib/voiceStore";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
@@ -35,17 +35,15 @@ export function ProductCard({ product, eager = false, sizeOpen = "down" }: { pro
   const discount = color?.discountRt ?? 0;
   const soldOut = product.soldOut || sizes.length === 0;
 
-  function add() {
+  async function add() {
     if (!size?.purchasable || size.skuId == null) {
       setMessage("Please select a size");
       selectRef.current?.focus();
       return;
     }
-    if (addToBag(size.skuId) === "full") {
-      setMessage(`Your bag can hold up to ${BAG_MAX_LINES} items.`);
-      return;
-    }
-    setMessage("");
+    const problem = await addToBag(size.skuId);
+    setMessage(problem);
+    if (problem) return;
     setBagOpen(true);
   }
 

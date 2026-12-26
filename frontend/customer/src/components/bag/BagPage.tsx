@@ -8,43 +8,27 @@ import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import { productHref } from "@/lib/product";
 import { mediaSrc } from "@/config/site";
-import { BAG_MAX_QTY, removeFromBag, replaceBagSku, setBagQty, useBagLines } from "@/components/layout/bag";
+import { BAG_MAX_QTY, reloadBag, removeFromBag, replaceBagSku, setBagQty, useBagState } from "@/components/layout/bag";
+import { BagNotes, BagWaiting, PriceDrop } from "@/components/layout/BagNotes";
+import { useBagSkus } from "@/components/layout/useBagSkus";
 import { useAiFocus } from "@/lib/voiceStore";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import styles from "./BagPage.module.css";
 
-type BagSku = components["schemas"]["BagSku"];
 type DeliveryPolicy = components["schemas"]["DeliveryPolicy"];
 
 // 고객 05 장바구니 쪽 (시안 cartContainer cartFull): 왼쪽 상품 줄, 오른쪽 주문 요약과 안내 2칸.
 // 2차 항목(위시리스트, 쿠폰, 담았을 때보다 할인, 셋업 할인, 발송 예정일 지연)은 뺐다.
 export function BagPage() {
-  const lines = useBagLines();
+  const { lines, status, busy } = useBagState();
+  const { skus, loaded } = useBagSkus(lines);
   const aiSku = useAiFocus()?.skuId;
   const session = useSession();
   const { openAuth } = useShell();
-  const [skus, setSkus] = useState<Record<number, BagSku>>({});
-  const [loaded, setLoaded] = useState(false);
   const [policy, setPolicy] = useState<DeliveryPolicy | null>(null);
-  const idKey = lines.map((l) => l.skuId).join(",");
 
-  // 담긴 SKU가 바뀔 때마다 지금 가격·품절·사이즈를 다시 읽는다 (OC-369 A, IM-450 A)
-  useEffect(() => {
-    if (!idKey) return;
-    let alive = true;
-    fetch(`/api/products/skus?ids=${idKey}`, { headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) } })
-      .then((r) => (r.ok ? r.json() : []))
-      .catch(() => [])
-      .then((rows: BagSku[]) => {
-        if (!alive) return;
-        setSkus(Object.fromEntries(rows.map((r) => [r.skuId!, r])));
-        setLoaded(true);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [idKey]);
+  useEffect(() => reloadBag(), []); // 다른 기기에서 바꾼 것까지
 
   // 배송비·반품 안내 값: 주문 생성과 같은 설정값 (IM-451 A, IM-453 A)
   useEffect(() => {
@@ -75,7 +59,10 @@ export function BagPage() {
         {lines.length > 0 && <span className={styles.count}>({itemCount} {itemCount === 1 ? "item" : "items"})</span>}
       </div>
 
-      {lines.length === 0 ? (
+      <BagNotes />
+      {status !== "ready" ? (
+        <BagWaiting />
+      ) : lines.length === 0 ? (
         <div className={styles.empty}>
           <p>Your bag is empty.</p>
           <Link href="/category" className={styles.btnLine}>
@@ -89,15 +76,18 @@ export function BagPage() {
               const k = skus[l.skuId];
               const href = k ? productHref(k.styleNo!, k.colorCd) : null;
               const off = loaded && !usable(l.skuId);
+              const wait = busy.includes(l.skuId);
               const max = Math.min(BAG_MAX_QTY, k?.perOrderLimitQty ?? BAG_MAX_QTY);
               return (
-                <li key={l.skuId} className={`${styles.line} ${off ? styles.off : ""}`} data-ai-focus={aiSku === l.skuId || undefined}>
+                <li key={l.skuId} className={`${styles.line} ${off ? styles.off : ""}`} aria-busy={wait} data-ai-focus={aiSku === l.skuId || undefined}>
                   {href && k?.thumbnailUrl ? (
                     <Link href={href} className={styles.thumb} tabIndex={-1} aria-hidden="true">
                       <Image src={mediaSrc(k.thumbnailUrl)!} alt="" fill sizes="170px" unoptimized />
                     </Link>
                   ) : (
-                    <span className={styles.thumb} aria-hidden="true" />
+                    <span className={styles.thumb} aria-hidden="true">
+                      {l.addedThumbnailUrl && <Image src={mediaSrc(l.addedThumbnailUrl)!} alt="" fill sizes="170px" unoptimized />}
+                    </span>
                   )}
                   <div className={styles.info}>
                     <div className={styles.top}>
@@ -110,8 +100,9 @@ export function BagPage() {
                           <span className={styles.name}>{loaded ? "This item is no longer available" : " "}</span>
                         )}
                         {k && <small className={styles.option}>{k.colorDisplayNm}</small>}
+                        <PriceDrop line={l} />
                       </div>
-                      <button type="button" className={styles.remove} onClick={() => removeFromBag(l.skuId)} aria-label={`Remove ${k?.styleNm ?? "item"}`}>
+                      <button type="button" className={styles.remove} disabled={wait} onClick={() => removeFromBag(l.skuId)} aria-label={`Remove ${k?.styleNm ?? "item"}`}>
                         <TrashIcon />
                       </button>
                     </div>
@@ -127,7 +118,7 @@ export function BagPage() {
                                   type="button"
                                   role="radio"
                                   aria-checked={on}
-                                  disabled={!can}
+                                  disabled={wait || !can}
                                   className={`${on ? styles.sizeOn : ""} ${z.soldOut ? styles.soldOut : ""}`}
                                   onClick={() => replaceBagSku(l.skuId, z.skuId!)}
                                   title={z.soldOut ? `${z.sizeCd} — sold out` : undefined}
@@ -141,11 +132,11 @@ export function BagPage() {
                       )}
                       <span className={styles.qty} role="group" aria-label={`Quantity of ${k?.styleNm ?? "item"}`}>
                         <i>Quantity</i>
-                        <button type="button" onClick={() => setBagQty(l.skuId, l.qty - 1)} disabled={l.qty <= 1} aria-label="Decrease quantity">
+                        <button type="button" onClick={() => setBagQty(l.skuId, l.qty - 1)} disabled={wait || l.qty <= 1} aria-label="Decrease quantity">
                           −
                         </button>
                         <output aria-live="polite">{l.qty}</output>
-                        <button type="button" onClick={() => setBagQty(l.skuId, Math.min(l.qty + 1, max))} disabled={l.qty >= max || off} aria-label="Increase quantity">
+                        <button type="button" onClick={() => setBagQty(l.skuId, Math.min(l.qty + 1, max))} disabled={wait || l.qty >= max || off} aria-label="Increase quantity">
                           +
                         </button>
                       </span>
@@ -184,7 +175,7 @@ export function BagPage() {
               {unavailable.length > 0 && (
                 <div className={styles.unavailableBox}>
                   <p>Unavailable items are not included.</p>
-                  <button type="button" onClick={() => unavailable.forEach((l) => removeFromBag(l.skuId))}>
+                  <button type="button" onClick={() => removeFromBag(...unavailable.map((l) => l.skuId))}>
                     Remove unavailable items
                   </button>
                 </div>

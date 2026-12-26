@@ -11,6 +11,8 @@ import { useMemberSeq, useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import { Field } from "@/components/ui/Field";
 import account from "@/components/account/Account.module.css";
+import { TRACKING_ENABLED } from "@/config/tracking";
+import { ParcelCard } from "@/components/delivery/ParcelCard";
 import form from "@/components/ui/Form.module.css";
 import styles from "./TrackOrder.module.css";
 
@@ -167,7 +169,13 @@ function Result({ order }: { order: OrderLookup }) {
       </div>
       {waybills.length > 0 ? (
         <ul className={styles.parcels} aria-label="Parcels">
-          {waybills.map((w) => (
+          {TRACKING_ENABLED && // 상태와 3단계만. 기록과 위치는 로그인한 주문 상세에서 (IM-1357 A)
+            waybills.map((w, i) => (
+              <li key={w.trackingNo}>
+                <ParcelCard parcel={w} title={waybills.length > 1 ? `Parcel ${i + 1} of ${waybills.length}` : "Your parcel"} items={waybills.length > 1 ? (w.orderItemNos ?? []).map((n) => names.get(n)).join(", ") : undefined} />
+              </li>
+            ))}
+          {!TRACKING_ENABLED && waybills.map((w) => (
             <li key={w.trackingNo}>
               <p>
                 {w.carrierNm} · Tracking number{" "}

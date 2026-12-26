@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { loginMethods, PROVIDER_NAME, runSocial, socialErrorText, type LoginMethod, type Provider } from "@/lib/social";
 import { requestWithdrawal, WITHDRAWAL_REASONS, type WithdrawalView } from "@/lib/account";
 import type { ApiError } from "@/lib/auth";
+import { formatPrice } from "@/lib/format";
 import { ymd } from "@/lib/orderStatus";
 import { Field } from "@/components/ui/Field";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
@@ -19,7 +20,8 @@ import { orLockText } from "@/lib/lockRetry";
 // 끝나지 않은 주문·환불이 있으면 확정이 미뤄진다는 안내(C-297 A)와 유예 기간 중 철회를 알린다.
 // 소셜만 쓰는 회원은 비밀번호 대신 연결된 제공자로 다시 로그인한다 (고객 15, 구현 IM-925 A): 돌아오면 ?reauth=1, 재확인 쿠키 5분.
 export function DeleteAccount() {
-  const { me, reloadMe } = useAccount();
+  const { me, reloadMe, balance } = useAccount();
+  const money = balance === "error" ? null : balance;
   const [reason, setReason] = useState<string | null>(null);
   const [other, setOther] = useState("");
   const [password, setPassword] = useState("");
@@ -119,6 +121,12 @@ export function DeleteAccount() {
         <li>Your account is deleted after a grace period. Until then you can cancel the deletion from My Profile.</li>
         <li>If you have orders or refunds still in progress, the deletion waits until they are finished.</li>
         <li>Order and payment records are kept for the period required by law, then destroyed.</li>
+        {money?.points && money.points.balanceAmt > 0 && <li>{formatPrice(money.points.balanceAmt)} in points will be removed when your account is deleted.</li>}
+        {money?.storeCredit && money.storeCredit.balanceAmt > 0 && (
+          <li>
+            You have {formatPrice(money.storeCredit.balanceAmt)} in store credit. Please <Link href="/customer-service">contact Customer Service</Link> to withdraw it first.
+          </li>
+        )}
         <li>If you sign up again with the same identity, new member benefits may be limited for a while.</li>
       </ul>
       <form className={styles.form} onSubmit={submit}>

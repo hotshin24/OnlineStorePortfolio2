@@ -4,18 +4,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { components } from "@/api/schema";
 import { mediaSrc } from "@/config/site";
-import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
 import { paying } from "@/lib/paying";
 import { PayingNotice } from "@/components/payment/PayingNotice";
+import { createOrder, getMe, NO_COUPONS, pickedIds, quote as fetchQuote, rememberPlaced, saleOnly, startPayment, type Address, type CouponPicks, type OrderLine, type PaymentView, type Quote } from "@/lib/order";
+import type { OrderCoupon } from "@/lib/coupons";
+import { COUPONS_ENABLED } from "@/config/coupons";
+import { PAYMENT_DISCOUNT } from "@/config/paymentDiscount";
+import { choiceOf, type PayCondition } from "@/lib/paymentDiscount";
 import { AREA_UNVERIFIED, ISLAND_NOTE } from "@/config/delivery";
-import { createOrder, getMe, quote as fetchQuote, rememberPlaced, startPayment, type Address, type OrderLine, type Quote } from "@/lib/order";
 import { completeHref, LOCK_RETRY_TEXT, PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
 import { DELIVERY_PLACES as PLACE } from "@/lib/orderStatus";
-import { useBagLines } from "@/components/layout/bag";
+import { useBagState } from "@/components/layout/bag";
+import { BagWaiting } from "@/components/layout/BagNotes";
+import { useBagSkus } from "@/components/layout/useBagSkus";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
@@ -25,14 +29,17 @@ import { OrderReview } from "./OrderReview";
 import { PaymentDialog, type PendingPayment } from "@/components/payment/PaymentDialog";
 import { AddressFields, EMPTY_ADDRESS, addressOk as draftOk, draftFrom, needsCode as draftNeedsCode, type AddressDraft } from "@/components/address/AddressFields";
 import { getAddress, listAddresses, type AddressItem } from "@/lib/addresses";
+import { CouponPicker, totalStatus } from "./CouponPicker";
+import { PaymentMethods } from "@/components/checkout/PaymentMethods";
+import { CardMismatch } from "@/components/payment/CardMismatch";
+import { MinusRow } from "./MinusRow";
 import styles from "./Checkout.module.css";
 import { Loading } from "@/components/ui/Loading";
 
-type BagSku = components["schemas"]["BagSku"];
 
 // 고객 07 체크아웃 (시안 checkout.html, 설계 주문서 화면, 구현 IM-490~IM-494).
 // 시안처럼 1/2 배송지 → Continue → 2/2 결제 수단·동의 → Pay now, 오른쪽에 My bag 요약.
-// 금액은 서버 미리 보기(IM-490 A)로 보이고 같은 금액으로 주문을 만든다(IM-50 A). 1차라 쿠폰·적립금·선물하기·도서산간 추가 배송비는 없다.
+// 금액은 서버 미리 보기(IM-490 A)로 보이고 같은 금액으로 주문을 만든다(IM-50 A). 쿠폰(2차, IM-1363 A)은 NEXT_PUBLIC_COUPONS=on일 때만 고를 수 있다. 적립금·선물하기·도서산간 추가 배송비는 없다.
 
 type Draft = AddressDraft;
 const EMPTY: Draft = EMPTY_ADDRESS;
@@ -47,6 +54,7 @@ const ERROR_TEXT: Record<string, string> = {
   MINOR_ORDER_NOT_ALLOWED: "Members under 19 can't place orders yet.",
   MEMBER_NOT_ACTIVE: "This account can't place orders. Please contact Customer Service.",
   IDENTITY_REVERIFICATION_REQUIRED: "Please verify your mobile number in My Account before ordering.",
+  COUPON_NOT_USABLE: "One of your coupons can't be used anymore. Please check your discounts.",
   ORDER_AMOUNT_CHANGED: "The total has changed. Please check the new amount and try again.",
   PAYMENT_ATTEMPT_LIMIT_EXCEEDED: "Too many payment attempts for this order. Please start again from your bag.",
   LOCK_CONFLICT_RETRY: LOCK_RETRY_TEXT,
@@ -62,9 +70,16 @@ export function CheckoutPage() {
   const router = useRouter();
   const session = useSession();
   const { openAuth } = useShell();
-  const bag = useBagLines();
-  const [loadedSkus, setSkus] = useState<Record<number, BagSku> | null>(null);
+  const { lines: bag, status: bagStatus } = useBagState();
+  const read = useBagSkus(bag);
+  const skus = read.loaded || bag.length === 0 ? read.skus : null; // 빈 장바구니는 읽을 것이 없다
   const [q, setQ] = useState<Quote | null>(null);
+  // 쿠폰: 고른 것, 고를 수 있는 것, 결제를 끝내지 않은 주문이 잡고 있는 것
+  const [picks, setPicks] = useState<CouponPicks>(NO_COUPONS);
+  const [coupons, setCoupons] = useState<OrderCoupon[]>([]);
+  const [held, setHeld] = useState<{ orderNo: string; ids: number[] } | null>(null);
+  const [qKey, setQKey] = useState(""); // q가 어떤 줄과 쿠폰의 금액인지. 지금 것과 다르면 다시 세는 중
+  const [again, setAgain] = useState(0);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const [d, setD] = useState<Draft>(EMPTY);
@@ -72,6 +87,12 @@ export function CheckoutPage() {
   const [areaError, setAreaError] = useState<string | null>(null);   // 배송할 수 없는 지역 (STB-47 A)
   const [checking, setChecking] = useState(false);
   const [method, setMethod] = useState("CARD");
+  // 결제 수단 할인 (IM-1367 A): 고른 카드사, 달라진 금액, 다른 카드로 낸 결제
+  const [card, setCard] = useState("");
+  const [changed, setChanged] = useState<{ from: number; to: number } | null>(null);
+  const [mismatch, setMismatch] = useState<{ paymentNo: string; view: PaymentView | null; condition: PayCondition } | null>(null);
+  const shownAmt = useRef<number | null>(null);
+  const choice = PAYMENT_DISCOUNT ? choiceOf(method, card) : undefined;
   const [agreeOrder, setAgreeOrder] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -96,39 +117,42 @@ export function CheckoutPage() {
     }
   }, [session.status, openAuth]);
 
-  const idKey = bag.map((l) => l.skuId).join(",");
-  const skus = useMemo(() => (idKey ? loadedSkus : {}), [idKey, loadedSkus]); // 빈 장바구니는 읽을 것이 없다
-  useEffect(() => {
-    if (!idKey) return;
-    let alive = true;
-    fetch(`/api/products/skus?ids=${idKey}`, { headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) } })
-      .then((r) => (r.ok ? r.json() : []))
-      .catch(() => [])
-      .then((rows: BagSku[]) => alive && setSkus(Object.fromEntries(rows.map((r) => [r.skuId!, r]))));
-    return () => {
-      alive = false;
-    };
-  }, [idKey]);
-
   // 구매할 수 있는 줄만 주문한다 (OC-369 A)
   const lines: OrderLine[] = useMemo(
     () => (skus ? bag.filter((l) => skus[l.skuId]?.purchasable).map((l) => ({ skuId: l.skuId, qty: l.qty })) : []),
     [bag, skus],
   );
   const linesKey = JSON.stringify(lines);
+  const askKey = linesKey + JSON.stringify(picks) + (choice ? JSON.stringify(choice) : "");
+  const ready = !!q && qKey === askKey;
+
+  function applyQuote(r: Quote, key: string) {
+    setQ(r);
+    setQKey(key);
+    // 금액이 달라지면 앞의 동의는 무효다. 새 금액을 알리고 다시 받는다 (IM-1367 A)
+    const to = r.paymentAmt!;
+    if (PAYMENT_DISCOUNT && step === 2 && shownAmt.current !== null && shownAmt.current !== to) {
+      setChanged({ from: shownAmt.current, to });
+      setAgreeOrder(false);
+    }
+    shownAmt.current = to;
+    const fresh = r.availableCoupons ?? [];
+    // 고른 쿠폰이 목록에서 빠져도 이름과 까닭을 보이도록 남긴다
+    setCoupons((old) => [...fresh, ...old.filter((c) => pickedIds(picks).includes(c.memberCouponId) && !fresh.some((f) => f.memberCouponId === c.memberCouponId))]);
+  }
 
   useEffect(() => {
     if (session.status !== "signedIn" || !skus || lines.length === 0) return;
     let alive = true;
-    fetchQuote(lines)
-      .then((r) => alive && (setQ(r), setQuoteError(null)))
+    fetchQuote(lines, undefined, picks, choice)
+      .then((r) => alive && (applyQuote(r, askKey), setQuoteError(null)))
       .catch((e) => alive && (setQ(null), setQuoteError(errorText(e))));
     return () => {
       alive = false;
     };
-    // linesKey가 줄 내용을 대신한다
+    // askKey가 줄과 고른 쿠폰을 대신한다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.status, skus, linesKey]);
+  }, [session.status, skus, askKey, again]);
 
   // 주소록에 기본 배송지가 있으면 그것으로 채우고, 없으면 받는 사람 이름만 회원 이름으로 (IM-494 A, 주소록 IM-956 A)
   useEffect(() => {
@@ -173,6 +197,7 @@ export function CheckoutPage() {
 
   const needsCode = draftNeedsCode(d);
   const addressOk = draftOk(d);
+  const unusable = Object.keys(q?.unusedCoupons ?? {}).length > 0;
   const bookFull = !!book && book.items.length >= book.max;
 
   function finish(orderNo: string, paymentNo?: string) {
@@ -195,6 +220,7 @@ export function CheckoutPage() {
         </button>
       </div>
     );
+  if (bagStatus !== "ready") return <BagWaiting />;
   if (skus && lines.length === 0)
     return (
       <div className={styles.state}>
@@ -224,7 +250,7 @@ export function CheckoutPage() {
     setAreaError(null);
     setChecking(true);
     try {
-      setQ(await fetchQuote(lines, d.postalCode));
+      applyQuote(await fetchQuote(lines, d.postalCode, picks, choice), askKey);
     } catch (e) {
       if ((e as ApiError).code?.startsWith("DELIVERY_AREA_")) return setAreaError(errorText(e));
     } finally {
@@ -234,36 +260,49 @@ export function CheckoutPage() {
   }
 
   async function payNow() {
-    if (!q || busy) return;
+    if (!q || !ready || busy) return;
     setError(null);
     if (!agreeOrder || !agreeTerms) {
       setError("Please agree to the required items.");
       return;
     }
+    if (unusable) {
+      setError("Remove the coupons that can't be used.");
+      return;
+    }
     setBusy(true);
     const pay = PAY_METHODS.find((m) => m.code === method)!;
     const addr = address();
-    const sig = JSON.stringify([lines, addr, q.paymentAmt]);
+    // 할인을 받은 때만 고른 수단을 주문에 넣는다. 할인이 없으면 수단을 바꿔도 같은 주문이다
+    const paid = choice && q.paymentMethodDiscountAmt ? choice : undefined;
+    const sig = JSON.stringify([lines, addr, q.paymentAmt, picks, paid]);
     try {
       if (pending.current?.sig !== sig) pending.current = { sig, orderNo: "", key: newKey() };
       if (!pending.current.orderNo) {
-        const o = await createOrder(pending.current.key, lines, q.paymentAmt!, addr, q.appliedTermsVer!, {
+        const o = await createOrder(pending.current.key, lines, q.paymentAmt!, addr, q.appliedTermsVer!, picks, {
           deliveryAddressId: chosen,
           saveAddress: chosen == null && saveAddr && !bookFull,
           makeDefaultAddress: chosen == null && saveAddr && saveDefault,
-        });
+        }, paid);
         pending.current.orderNo = o.orderNo!;
+        setHeld({ orderNo: o.orderNo!, ids: pickedIds(picks) });
       }
       startKey.current = startKeyFor(startKey.current, pending.current.orderNo, pay.code);
-      const p = await startPayment(startKey.current.key, pending.current.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd);
+      const p = await startPayment(startKey.current.key, pending.current.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd, PAYMENT_DISCOUNT ? q.paymentAmt : undefined);
       startKey.current = null;
+      if (PAYMENT_DISCOUNT && p.requestAmt !== q.paymentAmt) throw { status: 409, code: "ORDER_AMOUNT_CHANGED" } as ApiError; // 보인 금액과 다르면 결제창을 열지 않는다
+      setMismatch(null);
       setPayment({ paymentNo: p.paymentNo!, orderNo: pending.current.orderNo, amount: p.requestAmt!, methodLabel: pay.label });
     } catch (e) {
       const code = (e as ApiError).code;
-      if (code === "ORDER_AMOUNT_CHANGED") {
+      if (code === "ORDER_AMOUNT_CHANGED" || code === "COUPON_NOT_USABLE") {
         pending.current = null;
-        setQ(await fetchQuote(lines).catch(() => null));
+        const r = await fetchQuote(lines, undefined, picks, choice).catch(() => null);
+        if (r) applyQuote(r, askKey);
+        else setQ(null);
       }
+      const canceling = (e as { paymentNo?: string }).paymentNo;
+      if (code === "PAYMENT_CANCEL_UNCONFIRMED" && canceling && choice) return setMismatch({ paymentNo: canceling, view: null, condition: choice });
       if (code === "ORDER_NOT_PAYABLE") pending.current = null; // 기한이 지난 주문은 새로 만든다
       setError(errorText(e));
     } finally {
@@ -358,6 +397,37 @@ export function CheckoutPage() {
             </div>
             {step === 2 && (
               <>
+                {COUPONS_ENABLED && (
+                  <CouponPicker
+                    coupons={coupons}
+                    lines={lines.map((l) => ({ skuId: l.skuId, name: skus?.[l.skuId]?.styleNm ?? "" }))}
+                    picks={picks}
+                    onChange={(next) => {
+                      setPicks(next);
+                      setError(null);
+                    }}
+                    unused={ready ? (q.unusedCoupons ?? {}) : {}}
+                    freeAlready={q?.deliveryFeeAmt === 0 && q.deliveryFeeDiscountReasonCd !== "COUPON"}
+                    held={held}
+                    status={quoteError || picks === NO_COUPONS ? "" : totalStatus(ready, q?.paymentAmt)}
+                  />
+                )}
+                {PAYMENT_DISCOUNT ? (
+                  <PaymentMethods
+                    method={method}
+                    card={card}
+                    onChange={(m, c) => {
+                      setMethod(m);
+                      setCard(c);
+                      setError(null);
+                    }}
+                    offers={q?.paymentOffers ?? []}
+                    applied={ready && q.paymentMethodDiscountAmt ? { name: q.paymentMethodDiscountNm ?? "Payment discount", amt: q.paymentMethodDiscountAmt } : null}
+                    better={ready ? (q.betterPayment ?? null) : null}
+                    changed={ready ? changed : null}
+                    locked={!!mismatch}
+                  />
+                ) : (
                 <fieldset className={styles.methods}>
                   <legend className={styles.srOnly}>Payment method</legend>
                   {PAY_METHODS.map((m) => (
@@ -367,10 +437,11 @@ export function CheckoutPage() {
                     </label>
                   ))}
                 </fieldset>
+                )}
                 <fieldset className={styles.agree}>
                   <legend className={styles.srOnly}>Agreements</legend>
                   <label className={form.check}>
-                    <input type="checkbox" checked={agreeOrder} onChange={(e) => setAgreeOrder(e.target.checked)} />
+                    <input type="checkbox" checked={agreeOrder} onChange={(e) => (setAgreeOrder(e.target.checked), setChanged(null))} />
                     (Required) I have checked the items, prices, delivery fee, delivery date and cancellation terms of this order.
                   </label>
                   <label className={form.check}>
@@ -392,8 +463,9 @@ export function CheckoutPage() {
                     {error}
                   </p>
                 )}
-                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={busy || !q}>
-                  {busy ? "Placing order…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
+                {mismatch && <CardMismatch key={mismatch.paymentNo} paymentNo={mismatch.paymentNo} first={mismatch.view} condition={mismatch.condition} onPayAgain={payNow} busy={busy} />}
+                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={busy || !ready || !!mismatch}>
+                  {busy ? "Placing order…" : q && !ready && !quoteError ? "Updating total…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
                 </button>
               </>
             )}
@@ -420,6 +492,7 @@ export function CheckoutPage() {
                       {k?.colorDisplayNm} · Size {k?.sizeCd}
                     </span>
                     <span>Quantity: {l.qty}</span>
+                    {ql?.promotionDiscountAmt ? <span>{ql.promotionNm ?? "Sale"} −{formatPrice(ql.promotionDiscountAmt)}</span> : null}
                   </span>
                   <span className={styles.itemPrice}>{ql ? formatPrice(ql.productAmt!) : k?.salePriceAmt != null ? formatPrice(k.salePriceAmt * l.qty) : ""}</span>
                 </li>
@@ -428,21 +501,24 @@ export function CheckoutPage() {
           </ul>
           {quoteError && (
             <p className={form.alert} role="alert">
-              {quoteError}
+              {quoteError}{" "}
+              {pickedIds(picks).length > 0 && (
+                <button type="button" className={styles.textLink} onClick={() => setAgain((n) => n + 1)}>
+                  Try again
+                </button>
+              )}
             </p>
           )}
           {q && (
             <dl className={styles.totals}>
               <dt>Subtotal</dt>
               <dd>{formatPrice(q.productTotalAmt!)}</dd>
-              {q.gradeDiscountAmt! > 0 && (
-                <>
-                  <dt>Member discount</dt>
-                  <dd>−{formatPrice(q.gradeDiscountAmt!)}</dd>
-                </>
-              )}
+              <MinusRow label="Sale discount" amt={saleOnly(q.promotionDiscountAmt, q.paymentMethodDiscountAmt)} />
+              <MinusRow label="Member discount" amt={q.gradeDiscountAmt} />
+              <MinusRow label="Coupons" amt={q.couponDiscountAmt} />
+              <MinusRow label="Payment discount" amt={q.paymentMethodDiscountAmt} />
               <dt>Shipping</dt>
-              <dd>{q.deliveryFeeAmt === 0 ? "Free" : formatPrice(q.deliveryFeeAmt!)}</dd>
+              <dd>{q.deliveryFeeAmt === 0 ? (q.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(q.deliveryFeeAmt!)}</dd>
               <dt className={styles.total}>Total</dt>
               <dd className={styles.total}>{formatPrice(q.paymentAmt!)}</dd>
             </dl>
@@ -471,6 +547,10 @@ export function CheckoutPage() {
         onFailed={(message) => {
           setPayment(null);
           setError(message);
+        }}
+        onMismatch={(p, view) => {
+          setPayment(null);
+          setMismatch({ paymentNo: p.paymentNo, view, condition: choice ?? choiceOf(method, "") });
         }}
       />
     </div>

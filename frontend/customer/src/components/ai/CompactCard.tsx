@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { addToBag, BAG_MAX_LINES } from "@/components/layout/bag";
+import { addToBag } from "@/components/layout/bag";
 import { useShell } from "@/components/layout/ShellProvider";
 import { mediaSrc } from "@/config/site";
 import { AGENT, SIZE_ENABLED, useAgents } from "@/lib/ai";
@@ -43,14 +43,15 @@ export function CompactCard({ product: p, colorCd, why, focus = false, pick, tal
     if (focus) name.current?.focus();
   }, [focus]);
 
-  function add() {
+  async function add() {
     if (!size?.purchasable || size.skuId == null) {
       setMessage("Please select a size");
       sizeBox.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
       return;
     }
-    if (addToBag(size.skuId) === "full") return setMessage(`Your bag can hold up to ${BAG_MAX_LINES} items.`);
-    setMessage("");
+    const problem = await addToBag(size.skuId);
+    setMessage(problem);
+    if (problem) return;
     setBagOpen(true);
   }
 

@@ -6,6 +6,8 @@ import type { ApiError } from "@/lib/auth";
 import { ymd } from "@/lib/orderStatus";
 import { getReturns, returnErrorText, RETURN_ADDRESS, RETURN_REASON, RETURN_STATUS, withdrawReturn, type ReturnClaim, type ReturnsView } from "@/lib/returns";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { TRACKING_ENABLED } from "@/config/tracking";
+import { PickupPanel } from "@/components/delivery/PickupPanel";
 import form from "@/components/ui/Form.module.css";
 import styles from "./Account.module.css";
 import r from "./Returns.module.css";
@@ -68,7 +70,8 @@ export function OrderReturns({ orderNo, onView }: { orderNo: string; onView: (v:
                 </li>
               ))}
             </ul>
-            {c.claimStatusCd === "APPROVED" && (
+            {TRACKING_ENABLED && c.pickup && <PickupPanel pickup={c.pickup} orderNo={orderNo} claimNo={c.claimNo} onChanged={() => void getReturns(orderNo).then(show).catch(() => {})} />}
+            {c.claimStatusCd === "APPROVED" && !c.pickup && (
               <p className={r.sub}>
                 Please send the items to {RETURN_ADDRESS}.{" "}
                 {c.faultPartyCd === "SELLER" ? "Send them cash on delivery; we pay the return cost." : "You pay the cost of sending them back."}

@@ -1,0 +1,89 @@
+import { Admin } from "../../lib/admin";
+import { MD_STATE } from "../../lib/env";
+import { test, expect } from "../../lib/fixtures";
+import { buyableSku, H, newMember, uniqueDetail } from "../../lib/member";
+import { seedBag } from "../../lib/ui";
+
+// 쿠폰함과 주문서 쿠폰 (21번, IM-1358 A, IM-1363 A): 실제 서버와 DB. 코드로 받기 → 주문서에서 고르기 → 결제 → 사용한 쿠폰.
+test.skip(process.env.NEXT_PUBLIC_COUPONS !== "on", "쿠폰 스위치가 꺼져 있음");
+test.describe.configure({ timeout: 300_000 });
+
+const code = () => `E2E${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+/** 한국 시각. 서버는 시작이 지금보다 뒤여야 받는다 */
+const at = (ms: number) => new Date(Date.now() + ms + 9 * 3600_000).toISOString().slice(0, 19);
+
+/** MD가 등록하고, 결재가 필요하면 최고 관리자가 승인한 뒤, 시작할 때까지 기다린다 */
+async function coupon(root: Admin, md: Admin, typeCd: string, name: string, benefit: object, minPurchaseAmt = 0): Promise<string> {
+  const publicCouponCd = code();
+  type Detail = { policy: { discountPolicyNo: string; approvalStatusCd: string | null; displayStatusCd: string; rowVer: number } };
+  const d = await md.call<Detail>("POST", "/api/admin/discount-policies", {
+    typeCd, managementNm: `화면 시험 ${publicCouponCd}`, customerDisplayNm: name, noticeDesc: null, ...benefit, minPurchaseAmt, startAt: at(15_000), endAt: at(3 * 86400_000),
+    gradeStackable: true, employeeStackable: true, newMemberJoinDayCnt: null, firstPurchaseOnly: false, employeeExcluded: false, rejoinRestrictionApplied: false,
+    usagePeriodMethodCd: "DAYS_AFTER_ISSUE", usageEndAt: null, usageDayCnt: 7, issueMethodCd: "CODE_ENTRY", publicCouponCd, maxIssueQty: 10, perMemberLimitQty: null, perMemberLimitPeriodCd: null,
+    budgetAmt: null, targets: [], requestReason: "화면 시험",
+  });
+  const no = d.policy.discountPolicyNo;
+  const read = async () => (await root.call<Detail>("GET", `/api/admin/discount-policies/${no}`)).policy;
+  if (d.policy.approvalStatusCd === "PENDING") await root.call("POST", `/api/admin/discount-policies/${no}/approve`, { rowVer: (await read()).rowVer, comment: null });
+  await expect.poll(async () => (await read()).displayStatusCd, { timeout: 90_000, intervals: [3_000] }).toBe("RUNNING");
+  return publicCouponCd;
+}
+
+const won = (t: string | null) => Number((t ?? "").replace(/[^0-9]/g, ""));
+
+test("코드로 받은 쿠폰을 주문서에서 고르면 서버가 셈한 금액으로 결제되고, 쿠폰함에 사용한 것으로 남는다", async ({ page }) => {
+  const root = await Admin.open(), md = await Admin.open(MD_STATE);
+  const cart = await coupon(root, md, "CART_COUPON", "E2E five thousand", { benefitMethodCd: "FIXED_AMOUNT", discountAmt: 5000, discountRt: null, maxDiscountAmt: null });
+  const big = await coupon(root, md, "CART_COUPON", "E2E big order", { benefitMethodCd: "FIXED_AMOUNT", discountAmt: 1000, discountRt: null, maxDiscountAmt: null }, 90_000_000);
+  const m = await newMember(page.request);
+
+  // 쿠폰함에서 코드로 받기
+  await page.goto("/account/coupons");
+  await page.getByLabel("Coupon code").fill(cart);
+  await page.getByRole("button", { name: "Add coupon" }).click();
+  const mine = page.getByRole("article", { name: "E2E five thousand", exact: true });
+  await expect(mine).toBeVisible();
+  const r = await page.request.post("/api/members/me/coupons/code", { headers: { ...H, Authorization: `Bearer ${m.token}` }, data: { code: big } });
+  expect(r.status(), await r.text()).toBe(201);
+
+  // 주문서
+  const sku = await buyableSku(page.request);
+  await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
+  await page.goto("/checkout");
+  await page.getByLabel("Recipient*").fill("테스트 받는 사람");
+  await page.getByLabel("Phone number*").fill("010-1234-5678");
+  await page.getByLabel("Street address*").click();
+  await page.locator("dialog[open]").getByRole("button", { name: "테스트 주소 고르기" }).click();
+  await page.getByLabel("Apt, suite or floor*").fill(uniqueDetail());
+  await page.getByRole("button", { name: "Continue" }).click();
+  const pay = page.getByRole("button", { name: /^Pay now/ });
+  await expect(pay).toBeVisible();
+  const before = won(await pay.textContent());
+  const slot = page.getByRole("group", { name: "Bag coupon", exact: true });
+  await slot.getByRole("combobox").click();
+  await slot.getByRole("option", { name: /E2E big order/ }).click(); // 최소 금액이 모자라면 까닭을 알리고 깎지 않는다
+  await expect(slot.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("button", { name: `Pay now · ₩${before.toLocaleString("en-US")}` })).toBeVisible();
+  await slot.getByRole("combobox").click();
+  await slot.getByRole("option", { name: /E2E five thousand/ }).click();
+  await expect(page.getByRole("button", { name: `Pay now · ₩${(before - 5000).toLocaleString("en-US")}` })).toBeVisible();
+  await page.getByLabel(/I have checked the items/).check();
+  await page.getByLabel(/I agree to the Terms of Service/).check();
+  await pay.click();
+  const pg = page.locator("dialog[open]").filter({ hasText: "Demo PG" });
+  await pg.getByRole("button", { name: /^Pay / }).click();
+  await expect(page.getByText("Thank you!")).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("−₩5,000");
+
+  // 주문 상세와 쿠폰함
+  const no = (await page.getByText(/\d{8}-[A-Z0-9]{6}/).first().textContent())!.match(/\d{8}-[A-Z0-9]{6}/)![0];
+  await page.goto(`/account/orders/${no}`);
+  await expect(page.getByRole("main")).toContainText("Coupons");
+  await expect(page.getByRole("main")).toContainText("−₩5,000");
+  await page.goto("/account/coupons");
+  await expect(page.getByRole("tab", { name: "Available (1)" })).toBeVisible();
+  await page.getByRole("tab", { name: "Used and expired" }).click();
+  await expect(mine.getByRole("link", { name: `Order ${no}` })).toBeVisible();
+  await root.close();
+  await md.close();
+});

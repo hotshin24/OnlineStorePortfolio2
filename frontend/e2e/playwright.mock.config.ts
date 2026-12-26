@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 // 여기서 통과해도 실제 연동이 된 것이 아니다. 실제 DB 시험은 tests/ (playwright.config.ts).
 // 실행: npx playwright test -c playwright.mock.config.ts
 // 여러 세션이 함께 돌릴 때는 자기 포트를 준다: MOCK_PORT_ADMIN(mock/lib.ts와 같은 이름), MOCK_PORT_SERVER
-const MOCK = Number(process.env.MOCK_PORT_SERVER ?? 8199), CUSTOMER = 3199, ADMIN = Number(process.env.MOCK_PORT_ADMIN ?? 5198);
+const MOCK = Number(process.env.MOCK_PORT_SERVER ?? 8199), CUSTOMER = Number(process.env.MOCK_CUSTOMER_PORT ?? 3199), ADMIN = Number(process.env.MOCK_PORT_ADMIN ?? 5198);
 const out = process.env.E2E_OUTPUT_DIR ?? "/tmp/monowave-e2e-mock";
 
 export default defineConfig({
@@ -27,8 +27,7 @@ export default defineConfig({
       // 앞 실행의 조회 결과(가짜 응답 포함)가 빌드 캐시에 남아 섞이지 않게 먼저 지운다
       command: `rm -rf ../customer/.next-e2e/cache/fetch-cache && npm --prefix ../customer run build && npm --prefix ../customer start -- -p ${CUSTOMER} -H 127.0.0.1`,
       url: `http://127.0.0.1:${CUSTOMER}`, timeout: 600_000, reuseExistingServer: false,
-      env: { NEXT_DIST_DIR: ".next-e2e", BACKEND_URL: `http://127.0.0.1:${MOCK}`, NEXT_PUBLIC_AI_ASSISTANT: "on", NEXT_PUBLIC_AI_VOICE: process.env.MOCK_VOICE ?? "on",
-        NEXT_PUBLIC_AI_SIZE: process.env.MOCK_SIZE ?? "on", NEXT_PUBLIC_AI_STUDIO: process.env.MOCK_AI_STUDIO ?? "find=demo,size=demo,style=demo,photo=demo,voice=demo", SITE_URL: "https://shop.example" },
+      env: { NEXT_DIST_DIR: ".next-e2e", BACKEND_URL: `http://127.0.0.1:${MOCK}`, NEXT_PUBLIC_AI_ASSISTANT: "on", NEXT_PUBLIC_AI_VOICE: process.env.MOCK_VOICE ?? "on", NEXT_PUBLIC_AI_SIZE: process.env.MOCK_SIZE ?? "on", NEXT_PUBLIC_AI_STUDIO: process.env.MOCK_AI_STUDIO ?? "find=demo,size=demo,style=demo,photo=demo,voice=demo", SITE_URL: "https://shop.example", NEXT_PUBLIC_REVIEWS: process.env.MOCK_REVIEWS ?? "", NEXT_PUBLIC_COUPONS: process.env.MOCK_COUPONS ?? "", NEXT_PUBLIC_TRACKING: process.env.MOCK_TRACKING ?? "", NEXT_PUBLIC_PAYMENT_DISCOUNT: process.env.MOCK_PAYMENT_DISCOUNT ?? "", NEXT_PUBLIC_POINTS: process.env.MOCK_POINTS ?? "", NEXT_PUBLIC_MEMBER_CART: process.env.MOCK_CART ?? "" },
     }]),
     // MOCK_ONLY=customer: 고객 화면만 돌릴 때 관리자 앱을 띄우지 않는다 (다른 세션이 5198을 쓰는 동안에도 돌릴 수 있게)
     ...(process.env.MOCK_ONLY === "customer" ? [] : [{

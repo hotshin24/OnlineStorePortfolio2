@@ -1,14 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ApiError } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
-import { startPayment } from "@/lib/order";
+import { getOrder, startPayment, type PaymentView } from "@/lib/order";
+import { PAYMENT_DISCOUNT } from "@/config/paymentDiscount";
+import { fits, payName, pickOf, type OrderPayCondition } from "@/lib/paymentDiscount";
 import { AREA_UNVERIFIED } from "@/config/delivery";
 import { completeHref, LOCK_RETRY, LOCK_RETRY_TEXT, PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import form from "@/components/ui/Form.module.css";
+import { CardMismatch } from "./CardMismatch";
 import { PaymentDialog, type PendingPayment } from "./PaymentDialog";
 
 // 결제 대기 주문 다시 결제 (구현 IM-516 A): 결제 수단을 고르고 → 결제 시작 API(주문번호로) → 체크아웃과 같은 데모 PG 창.
@@ -24,6 +27,27 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [payment, setPayment] = useState<PendingPayment | null>(null);
   const startKey = useRef<StartKey>(null); // 결제 시작 요청 키 (STB-37)
+  // 결제 수단 할인을 받은 주문은 그 수단으로만 낸다 (M6). 취소를 기다리는 앞 결제가 있으면 그것부터 (M5)
+  const [terms, setTerms] = useState<{ orderNo: string; condition: OrderPayCondition | null; dueAt: string | null } | null>(null);
+  const [mismatch, setMismatch] = useState<{ paymentNo: string; view: PaymentView | null } | null>(null);
+  const orderNo = target?.orderNo;
+  useEffect(() => {
+    if (!PAYMENT_DISCOUNT || !orderNo) return;
+    let on = true;
+    getOrder(orderNo)
+      .then((o) => {
+        if (!on) return;
+        setTerms({ orderNo, condition: o.paymentCondition ?? null, dueAt: o.paymentDueAt ?? null });
+        if (o.paymentCondition) setMethod(pickOf(o.paymentCondition).method);
+        if (o.cancelingPaymentNo) setMismatch({ paymentNo: o.cancelingPaymentNo, view: null });
+      })
+      .catch(() => on && setError("We couldn't load this order. Please close this window and try again."));
+    return () => {
+      on = false;
+    };
+  }, [orderNo]);
+  const known = !PAYMENT_DISCOUNT || terms?.orderNo === orderNo;
+  const condition = known ? (terms?.condition ?? null) : null;
 
   async function start() {
     if (!target) return;
@@ -32,11 +56,17 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
     setError(null);
     try {
       startKey.current = startKeyFor(startKey.current, target.orderNo, pay.code);
-      const p = await startPayment(startKey.current.key, target.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd);
+      const p = await startPayment(startKey.current.key, target.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd, PAYMENT_DISCOUNT ? target.amount : undefined);
       startKey.current = null;
+      if (PAYMENT_DISCOUNT && p.requestAmt !== target.amount) throw { status: 409, code: "ORDER_AMOUNT_CHANGED" } as ApiError;
+      setMismatch(null);
       setPayment({ paymentNo: p.paymentNo!, orderNo: target.orderNo, amount: p.requestAmt!, methodLabel: pay.label });
     } catch (e) {
       const code = (e as ApiError)?.code;
+      const canceling = (e as { paymentNo?: string }).paymentNo;
+      if (code === "PAYMENT_CANCEL_UNCONFIRMED" && canceling) return setMismatch({ paymentNo: canceling, view: null });
+      if (code === "ORDER_AMOUNT_CHANGED") return setError("The total for this order has changed. Please close this window and check the new amount.");
+      if (code === "PAYMENT_METHOD_NOT_ALLOWED") return setError("This order can only be paid with the method its discount is for.");
       setError(
         code === "ORDER_NOT_PAYABLE"
           ? "This order can no longer be paid. The payment deadline may have passed."
@@ -58,6 +88,8 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
   function close() {
     setError(null);
     setPayment(null);
+    setMismatch(null);
+    setTerms(null);
     onClose();
   }
 
@@ -69,15 +101,22 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
         confirmLabel={target ? `Continue to pay ${formatPrice(target.amount)}` : "Continue"}
         busy={busy}
         error={error}
+        confirmDisabled={!known || !!mismatch}
         onConfirm={start}
         onClose={close}
       >
         <p>Order {target?.orderNo}</p>
+        {mismatch && known && <CardMismatch key={mismatch.paymentNo} paymentNo={mismatch.paymentNo} first={mismatch.view} condition={condition} dueAt={terms?.dueAt} onPayAgain={start} busy={busy} />}
+        {condition && (
+          <p>
+            This order includes a payment discount of {formatPrice(condition.discountAmt)}, so it can only be paid with {payName(condition, true)}. To pay another way, cancel this order and place a new one.
+          </p>
+        )}
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>Payment method</legend>
           {PAY_METHODS.map((m) => (
             <label key={m.code} className={form.check}>
-              <input type="radio" name="paynow" value={m.code} checked={method === m.code} onChange={() => setMethod(m.code)} />
+              <input type="radio" name="paynow" value={m.code} checked={method === m.code} disabled={!!condition && !fits(condition, m)} onChange={() => setMethod(m.code)} />
               {m.label}
             </label>
           ))}
@@ -97,6 +136,10 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
         onFailed={(message) => {
           setPayment(null);
           setError(message);
+        }}
+        onMismatch={(p, view) => {
+          setPayment(null);
+          setMismatch({ paymentNo: p.paymentNo, view });
         }}
       />
     </>
