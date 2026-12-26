@@ -413,18 +413,38 @@ class MeetingAccessTest {
     }
 
     @Test
-    void warehouseScope() {
+    void warehouseScope() throws Exception {
         long id = newAdmin(9571);
         AiSubject user = login(id);
-        String knit = "MW26FWKN002";
+        String style = "MW26FWCT001";
         String stock = "SELECT COALESCE(SUM(t.GENERAL_ORDERABLE_QTY),0) FROM INV_STOCK t JOIN PRD_SKU k USING(SKU_ID) JOIN PRD_STYLE_COLOR c USING(STYLE_COLOR_ID) JOIN PRD_STYLE s ON s.STYLE_ID=c.STYLE_ID WHERE s.STYLE_NO=?";
-        long qty = jdbc.queryForObject(stock + " AND t.WAREHOUSE_ID=1", Long.class, knit);
+        long qty = jdbc.queryForObject(stock + " AND t.WAREHOUSE_ID=1", Long.class, style);
+        assertThat(jdbc.queryForObject(stock, Long.class, style)).isGreaterThan(qty);
+        String allowed = jdbc.queryForObject("SELECT WAREHOUSE_NM FROM SCM_WAREHOUSE WHERE WAREHOUSE_ID=1", String.class);
+        String outside = jdbc.queryForObject("SELECT WAREHOUSE_NM FROM SCM_WAREHOUSE WHERE WAREHOUSE_ID=2", String.class);
         duty(id, "SUPER_ADMIN", 1, -1);
-        model.thenText(MEETING, scoped("ONE", OPS)).thenTools(OPS, new ToolCall("k", "stock_search", Map.of("styleNo", knit))).thenText(OPS, said("읽음")).thenText(MEETING, order());
-        var result = meet(user, "meeting-stock", null, knit + "의 재고를 봐 주세요");
+        int from = model.requests().size();
+        model.thenText(MEETING, scoped("ONE", OPS)).thenTools(OPS, new ToolCall("k", "stock_search", Map.of("styleNo", style))).thenText(OPS, said("읽음")).thenText(MEETING, order());
+        var result = meet(user, "meeting-stock", null, style + "의 재고를 봐 주세요");
+        var calls = model.requests().stream().skip(from).toList();
+        assertThat(calls.toString()).doesNotContain(outside);
+        var data = calls.stream().filter(q -> OPS.equals(q.agent())).flatMap(q -> q.messages().stream())
+                .filter(m -> m.results() != null).flatMap(m -> m.results().stream())
+                .filter(t -> "k".equals(t.callId())).findFirst().orElseThrow();
+        var payload = AiRunStore.JSON.readValue(data.json(), Map.class);
+        assertThat(((Number) ((Map<?,?>) payload.get("summary")).get("orderableQty")).longValue()).isEqualTo(qty);
+        assertThat((List<?>) payload.get("rows")).isNotEmpty().allSatisfy(row ->
+                assertThat(((Map<?,?>) row).get("warehouse")).isEqualTo(allowed));
         for (var r : List.of(result, runs.get(user, (String) result.get("runNo")))) {
-            var product = (Map<?,?>) ((List<?>) meetingOf(r).get("products")).getFirst();
-            assertThat(((Number) ((Map<?,?>) product.get("stock")).get("totalQty")).longValue()).isEqualTo(qty);
+            assertThat(r.toString()).doesNotContain(outside);
+            assertThat(r.get("answer")).isNotNull();
+            // AI-76: 담당 창고의 값만 허용한다. 전체 창고 비교 카드의 생성 여부는 미확정이다.
+            if (meetingOf(r).get("products") instanceof List<?> products) {
+                for (Object product : products) {
+                    if (((Map<?,?>) product).get("stock") instanceof Map<?,?> shown)
+                        assertThat(((Number) shown.get("totalQty")).longValue()).isEqualTo(qty);
+                }
+            }
         }
         assertThat(jdbc.queryForList("SELECT CAST(APPLIED_SCOPE_JSON AS CHAR) FROM SYS_AI_TOOL_CALL WHERE TOOL_CD='stock_search' AND TOOL_CALL_STATUS_CD='SUCCEEDED'", String.class))
                 .isNotEmpty().allSatisfy(scope -> assertThat(scope).contains("[1]").doesNotContain("[2]"));
