@@ -640,6 +640,25 @@ test("회의실: 상품이 둘이고 갈린 판단이 없으면 상품마다 서
   await noOverflow(page);
 });
 
+for (const [name, state, more] of [["모두 읽음", "COMPLETE", ""], ["일부만 읽음", "PARTIAL", "해당 항목은 정상으로 판정되지 않았습니다."]] as const)
+  test(`회의실: 견줄 상품이 없는 질문이면 서버가 쓴 핵심 줄을 종합 결과에 보인다: ${name} (HX-49)`, async ({ page }) => {
+    await adminSession(page, [], ROOM);
+    const kids = [{ ...part("SALES_ANALYST", "매출 분석", "SUCCEEDED", done("", "조회했습니다.")), reading: { state, writing: "DONE", reasons: [] } }];
+    const keyLines = [{ agent: "SALES_ANALYST", text: "12월 19일부터 25일까지 순매출은 3,636,900원입니다." }, { agent: "OPERATIONS_ASSISTANT", text: "오늘 기한인 출고는 2건입니다." }, { agent: 3, text: "모양이 틀린 줄" }];
+    await fakeAi(page, "admin", [ok({ ...REPORT, meeting: { ...EMPTY, compared: false, keyLines } }, { children: kids, missingParts: [] })]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    const box = page.getByRole("region", { name: "조회한 결과" });
+    await expect(box.getByRole("listitem")).toHaveText(["매출 분석 에이전트" + keyLines[0].text, "재고·운영 에이전트" + keyLines[1].text]);
+    await expect(box).toContainText("가짜 모델 답 · 시험용");
+    if (more) await expect(box).toContainText(more);
+    else await expect(box).not.toContainText("정상으로 판정되지");
+    await expect(page.getByRole("heading", { name: "종합 분석 미완료" })).toHaveCount(0);
+    await noOverflow(page);
+    await shot(page, `핵심줄_${name}`);
+  });
+
 test("회의실: 끝난 에이전트의 값은 종합을 기다리지 않고 바로 지표가 된다. 옵션이 셋만 와도 전체 재고는 서버의 합계다", async ({ page }) => {
   await adminSession(page, [], ROOM);
   const facts = [{ styleNo: SB, styleNm: "Loafer Bag", unit: "개", stock: { options: [{ color: "Brown", size: "L", qty: 3 }, { color: "Navy", size: "S", qty: 20 }, { color: "Khaki", size: "S", qty: 38 }], totalQty: 254, optionCnt: 10, readAt: "2026-12-26T10:00:00" } }];

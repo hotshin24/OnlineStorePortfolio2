@@ -37,6 +37,8 @@ test("저절로 읽는 것은 핵심만: 화면의 문장에서 고르기만 하
   expect(toRead(three), "가정과 예측이 아니라는 말은 남는다").toEqual([three[0], three[2]]);
   expect(toRead(["할인 한도 50%를 넘는 요청입니다.", "최종 승인 권한은 관리자에게 있습니다.", lead])).toEqual(["할인 한도 50%를 넘는 요청입니다.", "최종 승인 권한은 관리자에게 있습니다."]);
   // 실패나 부족이 섞인 덩어리는 다 읽는다
+  const keys = "12월 19일부터 25일까지 순매출은 3,636,900원입니다.", none = lead.replace("판단이 갈린 상품이 1개 있습니다.", "이번 답에는 상품끼리 견준 결과가 없습니다.");
+  expect(toRead([keys, none]), "핵심 줄만 (HX-49)").toEqual([keys]);
   const two = lead.replace("1개", "2개");
   expect(toRead(["할인 한도 50%를 넘는 요청입니다.", two]), "갈린 상품이 둘이면 그 수를 읽는다 (HX-48)").toEqual(["할인 한도 50%를 넘는 요청입니다.", two]);
   for (const bad of ["매출 분석 에이전트가 자료를 읽지 못했습니다. " + lead, lead.replace("판단이 갈린 상품이 1개 있습니다.", "교차 분석은 마치지 못했습니다. 견줄 자료가 부족합니다.")]) expect(toRead(["하나입니다.", bad])).toEqual(["하나입니다.", bad]);
