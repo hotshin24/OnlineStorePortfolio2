@@ -1,3 +1,4 @@
+import { BiDataTable } from "./BiDataTable";
 import { useState } from "react";
 import styles from "./Chart.module.css";
 
@@ -9,8 +10,8 @@ const COLOR = (i: number) => `var(--c-series-${i + 1})`;
 const MAX = 5;
 
 /** centerFormat: 가운데 큰 글자용 짧은 표기(예: 348.9억원). 없으면 format */
-export function DonutChart({ title, parts, format, centerFormat, totalLabel = "합계" }: {
-  title: string; parts: Part[]; format: (n: number) => string; centerFormat?: (n: number) => string; totalLabel?: string;
+export function DonutChart({ title, parts, format, centerFormat, totalLabel = "합계", change, comparisonLabel }: {
+  change?: number | null; comparisonLabel?: string; title: string; parts: Part[]; format: (n: number) => string; centerFormat?: (n: number) => string; totalLabel?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const pos = parts.filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
@@ -33,7 +34,8 @@ export function DonutChart({ title, parts, format, centerFormat, totalLabel = "�
   return (
     <figure className={styles.chart}>
       <figcaption className={styles.caption}>{title}</figcaption>
-      {total === 0 ? <p className={styles.value}>값이 없습니다.</p> : (
+      {(change !== undefined || comparisonLabel) && <p>{comparisonLabel ?? "비교 기준 미지정"}: {change == null ? "비교 자료 없음" : `${change > 0 ? "↑ +" : change < 0 ? "↓ " : "→ "}${change}%`}</p>}
+      {total === 0 ? <p className={styles.value}>{parts.length ? "합계 0 (양수 자료 없음)" : "자료 없음"}</p> : (
         <div className={styles.donut}>
           <svg viewBox="0 0 180 180" className={styles.svg} role="img" aria-label={`${title}: ${shown.map((p) => `${p.label} ${pct(p.value)}`).join(", ")}`}>
             {shown.map((p, i) => (
@@ -44,6 +46,7 @@ export function DonutChart({ title, parts, format, centerFormat, totalLabel = "�
               </path>
             ))}
             <text x={C} y={C - 2} className={styles.center}>{(centerFormat ?? format)(hover === null || !shown[hover] ? total : shown[hover].value)}</text>
+            {change !== undefined && <text x={C} y={C + 31} className={styles.centerSub}>{change == null ? "비교 없음" : `${change > 0 ? "↑ +" : change < 0 ? "↓ " : "→ "}${change}%`}</text>}
             <text x={C} y={C + 16} className={styles.centerSub}>{hover === null || !shown[hover] ? totalLabel : shown[hover].label}</text>
           </svg>
           <table className={styles.parts}>
@@ -59,6 +62,7 @@ export function DonutChart({ title, parts, format, centerFormat, totalLabel = "�
           </table>
         </div>
       )}
+      <BiDataTable label={title} heads={["항목","값","비중"]} rows={parts.map(p=>[p.label,format(p.value),pct(p.value)])}/>
     </figure>
   );
 }

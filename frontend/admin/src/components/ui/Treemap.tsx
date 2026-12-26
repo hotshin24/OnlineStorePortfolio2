@@ -1,3 +1,4 @@
+import { BiDataTable } from "./BiDataTable";
 import { EmptyChart } from "./EmptyChart";
 import { Link } from "react-router";
 import { useChartWidth } from "./useChartWidth";
@@ -5,7 +6,7 @@ import styles from "./CompareCharts.module.css";
 
 // 트리맵 (새 공용, 경영 통계와 재고). 칸의 크기가 값이다. 색은 하나이고, soft만 옅은 칸으로 가른다(뜻은 부르는 쪽이 글로 적음).
 // 0과 음수는 크기로 그릴 수 없어 뺀다: 부르는 쪽이 몇 개를 뺐는지 적고 표에 모두 둔다. 이름이 들어가지 않는 작은 칸은 "기타 n개"로 합친다(무엇인지는 title에). 표에는 모두 있어야 한다
-export type TreeItem = { key: string; label: string; value: number; group?: string; note?: string; to?: string; soft?: boolean };
+export type TreeItem = { key: string; label: string; value: number; group?: string; note?: string; to?: string; soft?: boolean; change?: number | null };
 type Box = { x: number; y: number; w: number; h: number };
 
 /** 정사각형에 가깝게 나누기 (squarified). items는 큰 것부터 */
@@ -56,7 +57,7 @@ function fold(items: TreeItem[], W: number, H: number): Placed[] {
     const rest = cur.filter((l) => l.key !== small.key).sort((a, b) => a.value - b.value), mates = rest.filter((l) => l.group === small.group);
     const mate = mates.find((l) => l.of.length > 1) ?? mates[0] ?? rest.find((l) => l.group === OTHER) ?? rest[0], of = [...mate.of, ...small.of];
     cur = [...rest.filter((l) => l.key !== mate.key), {
-      key: `other-${of[0].key}`, label: `기타 ${of.length}개`, group: mate.group === small.group ? small.group : OTHER, value: mate.value + small.value, of, to: of.every((x) => x.to === of[0].to) ? of[0].to : undefined,
+      key: `other-${of[0].key}`, label: `기타 ${of.length}개`, group: mate.group === small.group ? small.group : OTHER, value: mate.value + small.value, change: undefined, of, to: of.every((x) => x.to === of[0].to) ? of[0].to : undefined,
     }];
   }
 }
@@ -64,22 +65,22 @@ function fold(items: TreeItem[], W: number, H: number): Placed[] {
 export function Treemap({ label, items, format, height = 320 }: { label: string; items: TreeItem[]; format: (n: number) => string; height?: number }) {
   const { ref, width } = useChartWidth();
   const shown = items.filter((i) => i.value > 0);
-  if (shown.length === 0) return <EmptyChart title={label} />;
+  if (shown.length === 0) return <><EmptyChart title={items.length ? `${label}: 모두 0 이하` : label} /><BiDataTable label={label} heads={["이름","값","증감"]} rows={items.map(i=>[i.label,format(i.value),i.change==null?"비교 없음":`${i.change}%`])}/></>;
   const H = width < 480 ? height * 1.25 : height;
   return (
-    <div ref={ref} className={styles.map} role="group" aria-label={label} style={{ height: H }}>
+    <><div ref={ref} className={styles.map} role="group" aria-label={label} style={{ height: H }}>
       {fold(shown, width, H).map((g) => (
         <div key={g.name} style={{ position: "absolute", left: g.box.x, top: g.box.y, width: g.box.w, height: g.box.h }}>
           {g.head > 0 && <strong className={styles.groupName}>{g.name}</strong>}
           {g.leaves.map((i) => {
-            const at = { left: i.x + 1, top: i.y + 1, width: Math.max(1, i.w - 2), height: Math.max(1, i.h - 2) }, cls = `${styles.leaf} ${i.soft ? styles.soft : ""}`;
-            const words = i.of.length > 1 ? `${i.of.map((x) => x.label).join(", ")} 합계 ${format(i.value)}` : `${g.name ? `${g.name} ` : ""}${i.label} ${format(i.value)}${i.note ? ` ${i.note}` : ""}`;
+            const at = { background: i.change == null ? "var(--c-bi-neutral)" : i.change > 0 ? "var(--c-bi-up)" : i.change < 0 ? "var(--c-bi-down)" : "var(--c-bi-neutral)", color: "var(--c-bi-on)", left: i.x + 1, top: i.y + 1, width: Math.max(1, i.w - 2), height: Math.max(1, i.h - 2) }, cls = `${styles.leaf} ${i.soft ? styles.soft : ""}`;
+            const words = i.of.length > 1 ? `${i.of.map((x) => x.label).join(", ")} 합계 ${format(i.value)}` : `${g.name ? `${g.name} ` : ""}${i.label} ${format(i.value)}${i.note ? ` ${i.note}` : ""}${i.change == null ? " 비교 없음" : ` 증감 ${i.change}%`}`;
             // 둘째 줄은 달라진 정도(옅은 칸의 까닭), 셋째 줄이 값. 들어가지 않는 셋째 줄은 눈에만 숨긴다
-            const body = <>{g.name && <span className={styles.srOnly}>{g.name}</span>}<b>{i.label}</b>{i.note && <span>{i.note}</span>}<span className={i.note && i.h <= 66 ? styles.srOnly : undefined}>{format(i.value)}</span></>;
-            return i.to ? <Link key={i.key} to={i.to} className={cls} style={at} title={words}>{body}</Link> : <div key={i.key} className={cls} style={at} title={words}>{body}</div>;
+            const body = <>{g.name && <span className={styles.srOnly}>{g.name}</span>}<b>{i.label}</b>{i.change != null && <span>{i.change > 0 ? "↑ +" : i.change < 0 ? "↓ " : "→ "}{i.change}%</span>}{i.note && <span>{i.note}</span>}<span className={i.note && i.h <= 66 ? styles.srOnly : undefined}>{format(i.value)}</span></>;
+            return i.to ? <Link key={i.key} to={i.to} className={cls} style={at} title={words}>{body}</Link> : <div key={i.key} tabIndex={0} className={cls} style={at} title={words}>{body}</div>;
           })}
         </div>
       ))}
-    </div>
+    </div><BiDataTable label={label} heads={["이름","값","증감"]} rows={items.map(i=>[i.label,format(i.value),i.change==null?"비교 없음":`${i.change}%`])}/></>
   );
 }

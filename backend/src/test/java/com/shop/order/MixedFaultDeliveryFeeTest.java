@@ -168,6 +168,8 @@ class MixedFaultDeliveryFeeTest {
 
     @AfterEach
     void cleanRows() {
+        // 근거: V322 FK·V340 정리 순서 — 정정 자식부터 지워 환불·반품·출고 부모를 보호한다.
+        jdbc.update("DELETE FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID IN (SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?) ORDER BY CORRECTION_SN DESC", maxOrderId);
         clock.set(NOW);
         // C42-008에서 서비스가 만든 원장·상세를 참조 순서대로 정리한다.
         jdbc.update("DELETE FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID > ? ORDER BY REVENUE_LEDGER_ID DESC", maxOrderId);

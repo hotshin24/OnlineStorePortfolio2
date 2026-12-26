@@ -53,6 +53,7 @@ test("환불 요청: 고객이 출고 전 취소하면 목록에 생기고 상�
 
 // 예외 처리함: 데모 데이터의 예외 행 3건(결과 불명 결제, 결과 불명 취소, 재시도 한도 넘은 실패 취소)을 브라우저마다 하나씩 처리한다.
 // (가짜 PG의 응답 없음·실패는 백엔드 안에서만 준비할 수 있어 화면 테스트가 새로 만들 수 없음, IM-564 A 데모 사례)
+// 근거: pay_content.py 3-7 A·PYC-48 A·PYC-169 A·PYC-171 A — 결과 불명은 PG 확인, 실패 취소만 재전송한다.
 test("예외 처리함: 브라우저마다 데모 예외 하나를 처리 창으로 끝냄", async ({ page, browserName }) => {
   await page.goto("/payment-exceptions");
   await expect(page.getByRole("navigation", { name: "결제 메뉴" }).getByRole("link", { name: /예외 처리함/ })).toBeVisible();
@@ -61,7 +62,7 @@ test("예외 처리함: 브라우저마다 데모 예외 하나를 처리 창으
   const memo = "화면 테스트 처리";
   if (browserName === "chromium") {
     const row = page.getByRole("region", { name: "결제 행" }).getByRole("row", { name: /조회 한도 초과/ }).first();
-    test.skip(!(await row.count()), "데모 결과 불명 결제가 이미 처리됨 (재시도)");
+    expect(await row.count(), "자료의 잘못: 데모 결과 불명 결제가 이미 처리됨 (재시도) — 전용 미처리 데모 필요").toBeGreaterThan(0);
     // 결과를 모르는 결제는 PG 조회로만 정해진다 (STB-105). 다시 켠 가짜 PG는 앞 거래를 잊어 "거래 없음" → 실패로 확정
     await expect(row.getByRole("button", { name: "예외 완료" })).toHaveCount(0);
     await row.getByRole("button", { name: "PG에 다시 조회" }).click();
@@ -71,7 +72,7 @@ test("예외 처리함: 브라우저마다 데모 예외 하나를 처리 창으
     await expect(d).toBeHidden();
   } else if (browserName === "firefox") {
     const row = page.getByRole("region", { name: "취소 행" }).getByRole("row").filter({ has: page.getByRole("button", { name: "완료 확정" }) }).first();   // 완료 확정 단추는 결과 불명 취소에만 있다
-    test.skip(!(await row.count()), "데모 결과 불명 취소가 이미 처리됨 (재시도)");
+    expect(await row.count(), "자료의 잘못: 데모 결과 불명 취소가 이미 처리됨 (재시도) — 전용 미처리 데모 필요").toBeGreaterThan(0);
     // 다시 켠 가짜 PG에는 이 취소가 없다. 완료 확정은 거절되고 실패 확정만 된다 (STB-105)
     await row.getByRole("button", { name: "완료 확정" }).click();
     const no = dialog(page, "취소 완료 확정");
@@ -86,7 +87,7 @@ test("예외 처리함: 브라우저마다 데모 예외 하나를 처리 창으
     await expect(d).toBeHidden();
   } else {
     const row = page.getByRole("region", { name: "취소 행" }).getByRole("row").filter({ has: page.getByRole("button", { name: "재전송" }) }).first();
-    test.skip(!(await row.count()), "데모 실패 취소가 이미 처리됨 (재시도)");
+    expect(await row.count(), "자료의 잘못: 데모 실패 취소가 이미 처리됨 (재시도) — 전용 미처리 데모 필요").toBeGreaterThan(0);
     await row.getByRole("button", { name: "재전송" }).click();
     const d = dialog(page, "취소 재전송");
     await d.getByRole("textbox", { name: /처리 사유·메모/ }).fill(memo);

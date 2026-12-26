@@ -99,6 +99,8 @@ class InquiryFlowTest {
 
     @AfterEach
     void clean() {
+        // 근거: V322 FK·V340 정리 순서 — 정정 자식부터 지워 환불·반품·출고 부모를 보호한다.
+        jdbc.update("DELETE FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID IN (SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?) ORDER BY CORRECTION_SN DESC", BASE);
         List<Long> mine = jdbc.queryForList("SELECT INQUIRY_ID FROM CLM_INQUIRY WHERE CREATED_AT >= '2026-12-06' AND INQUIRY_NO LIKE 'Q202612%'", Long.class);
         for (long id : mine) {
             jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'CLM_INQUIRY' AND TARGET_ROW_ID = ?", id);
