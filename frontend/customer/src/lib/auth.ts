@@ -113,7 +113,10 @@ export function joinIdentity(): Promise<JoinIdentity> {
   return call<JoinIdentity>("/api/members/signup/identity");
 }
 
+/** 이 사이트 안의 경로인지 (정해진 모양만 받음) */
+const inside = (next: string) => next.startsWith("/") && !/[\\\u0000-\u001f\u007f]/.test(next) && !next.split(/[?#]/)[0].includes("//");
+
 /** 안전한 돌아갈 주소: 이 사이트 안의 경로만 (열린 리다이렉트 막기) */
 export function safeNext(next: string | null | undefined): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  return next && inside(next) ? next : "/";
 }

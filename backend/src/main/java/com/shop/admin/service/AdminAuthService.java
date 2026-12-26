@@ -171,9 +171,20 @@ public class AdminAuthService {
     /** 비밀번호 변경 (AD-5 A, AD-24 A): 지금 비밀번호 확인, 작성 규칙, 지금 + 최근 n개 재사용 금지. 대기 계정은 사용으로 */
     @Transactional
     public void changePassword(long adminUserId, String current, String next) {
+        changePassword(adminUserId, null, current, next);
+    }
+
+    @Transactional
+    public String changePassword(long adminUserId, Long adminSessionId, String current, String next) {
         LocalDateTime now = now();
         AdminUserRow u = mapper.lockUser(adminUserId);
         if (u == null || !LOGIN_ALLOWED.contains(u.adminUserStatusCd)) throw locked();
+        AdminSessionRow currentSession = adminSessionId == null ? null : mapper.lockSession(adminSessionId);
+        if (adminSessionId != null && (currentSession == null || currentSession.adminUserId != adminUserId
+                || currentSession.endedAt != null || currentSession.secondFactorVerifiedAt == null
+                || !currentSession.absoluteExpiresAt.isAfter(now)
+                || !currentSession.lastActivityAt.plus(props.sessionIdleTimeout()).isAfter(now)))
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "다시 로그인하세요.");
         if (current == null || !passwords.matches(current, u.passwordHash))
             throw new BusinessException(ErrorCode.ADMIN_PASSWORD_MISMATCH, "지금 비밀번호가 맞지 않습니다.");
         List<String> v = PasswordRules.violations(next, u.loginId, props);
@@ -199,6 +210,23 @@ public class AdminAuthService {
         w.statusChangedAt = "PENDING".equals(u.adminUserStatusCd) ? now : u.statusChangedAt;
         try (ActorContext.Scope ignored = ActorContext.open(Actor.admin(adminUserId))) {
             if (mapper.changePassword(w) != 1) throw locked();
+            mapper.endOpenSessions(adminUserId, "FORCED_TERMINATION", now, new AdminSessionRow());
+            if (currentSession == null) return null;
+            byte[] raw = new byte[32];
+            random.nextBytes(raw);
+            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+            AdminSessionRow renewed = new AdminSessionRow();
+            renewed.adminUserId = adminUserId;
+            renewed.sessionTokenHash = Hasher.sha256(token);
+            renewed.issuedAt = now;
+            renewed.absoluteExpiresAt = currentSession.absoluteExpiresAt;
+            renewed.lastActivityAt = now;
+            renewed.loginIp = currentSession.loginIp;
+            renewed.userAgentVal = currentSession.userAgentVal;
+            mapper.insertSession(renewed);
+            renewed.secondFactorVerifiedAt = now;
+            mapper.verifySessionSecondFactor(renewed);
+            return token;
         }
     }
 

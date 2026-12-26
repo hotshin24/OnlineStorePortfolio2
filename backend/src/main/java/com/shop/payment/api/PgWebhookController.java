@@ -4,6 +4,7 @@ import com.shop.common.web.BodyLimit;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.payment.pg.TossWebhookSignature;
+import com.shop.payment.mapper.PgSettingMapper;
 import com.shop.payment.service.PgWebhookService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,9 +38,11 @@ public class PgWebhookController {
     private final PgWebhookService service;
     @Value("${SHOP_TOSS_WEBHOOK_SECURITY_KEY:}") private String webhookSecurityKey = "";
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private final PgSettingMapper vendors;
 
-    public PgWebhookController(PgWebhookService service) {
+    public PgWebhookController(PgWebhookService service, PgSettingMapper vendors) {
         this.service = service;
+        this.vendors = vendors;
     }
 
     @PostMapping("/{pgCd}")
@@ -50,6 +53,8 @@ public class PgWebhookController {
                                         @RequestHeader(value = "tosspayments-webhook-transmission-id", required = false) String transmissionId,
                                         @RequestHeader(value = "tosspayments-webhook-transmission-retried-count", required = false) Integer retried,
                                         HttpServletRequest http) {
+        if (pgCd == null || !vendors.existsPgVendor(pgCd))
+            throw new BusinessException(ErrorCode.PG_WEBHOOK_INVALID, "수신 가능한 PG 업체가 아닙니다.");
         if ("TOSS_PAYMENTS".equals(pgCd) && !TossWebhookSignature.valid(webhookSecurityKey, rawBody, transmissionTime, signature, Clock.systemUTC()))
             throw new BusinessException(ErrorCode.PG_WEBHOOK_INVALID, "웹훅 서명을 확인할 수 없습니다.");
         Map<String, Object> body;

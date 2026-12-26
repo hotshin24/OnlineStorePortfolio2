@@ -731,14 +731,33 @@ class AdminAuthTest {
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ADMIN_PASSWORD_RULE"));
         mvc.perform(l.with(post("/api/admin/auth/password")).contentType(MediaType.APPLICATION_JSON).content(json("currentPassword", "Wrong!9x", "newPassword", "New#Secret2026")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ADMIN_PASSWORD_MISMATCH"));
-        mvc.perform(l.with(post("/api/admin/auth/password")).contentType(MediaType.APPLICATION_JSON).content(json("currentPassword", PW, "newPassword", "New#Secret2026")))
-                .andExpect(status().isNoContent());
+        MvcResult changed = mvc.perform(l.with(post("/api/admin/auth/password")).contentType(MediaType.APPLICATION_JSON).content(json("currentPassword", PW, "newPassword", "New#Secret2026")))
+                .andExpect(status().isNoContent()).andReturn();
+        mvc.perform(get("/api/admin/me").cookie(l.session())).andExpect(status().isUnauthorized());
+        l = new Login(changed.getResponse().getCookie("SHOP_ADMIN_SESSION"), l.csrf());
         assertThat(jdbc.queryForObject("SELECT CONCAT(ADMIN_USER_STATUS_CD, ':', PASSWORD_CHANGED_AT = ?, ':', JSON_LENGTH(PREVIOUS_PASSWORD_HASH_JSON))"
                 + " FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 16", String.class, NOW)).isEqualTo("ACTIVE:1:1");
         mvc.perform(get("/api/admin/me").cookie(l.session())).andExpect(status().isOk()).andExpect(jsonPath("$.stage").value("ACTIVE"));
         // 방금 쓴 비밀번호로 되돌릴 수 없다
         mvc.perform(l.with(post("/api/admin/auth/password")).contentType(MediaType.APPLICATION_JSON).content(json("currentPassword", "New#Secret2026", "newPassword", PW)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ADMIN_PASSWORD_RULE"));
+    }
+
+    @Test
+    void passwordSessionLifecycle() throws Exception {
+        Login first = fullLogin("wh.ich", 21);
+        clock.plusSeconds(61);
+        Login second = fullLogin("wh.ich", 21);
+        MvcResult changed = mvc.perform(first.with(post("/api/admin/auth/password"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json("currentPassword", PW, "newPassword", "New#Secret2026")))
+                .andExpect(status().isNoContent()).andReturn();
+        Cookie renewed = changed.getResponse().getCookie("SHOP_ADMIN_SESSION");
+        assertThat(renewed).isNotNull();
+        assertThat(renewed.getValue()).isNotEqualTo(first.session().getValue());
+        mvc.perform(get("/api/admin/me").cookie(first.session())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/me").cookie(second.session())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/me").cookie(renewed)).andExpect(status().isOk());
     }
 
     @Test

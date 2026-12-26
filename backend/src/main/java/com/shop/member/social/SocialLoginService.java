@@ -318,7 +318,9 @@ public class SocialLoginService {
 
     /** 돌아갈 쪽은 사이트 안 경로만 (열린 리다이렉트 막기) */
     static String safeNext(String next) {
-        return next != null && next.startsWith("/") && !next.startsWith("//") && next.length() <= 300 ? next : null;
+        if (next == null || !next.startsWith("/") || next.length() > 300) return null;
+        if (next.indexOf('\\') >= 0 || next.chars().anyMatch(Character::isISOControl)) return null;
+        return next.split("[?#]", 2)[0].contains("//") ? null : next;
     }
 
     private LocalDateTime now() {

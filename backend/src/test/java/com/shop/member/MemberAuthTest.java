@@ -314,6 +314,9 @@ class MemberAuthTest {
         String t2 = JsonPath.read(r2.getResponse().getContentAsString(), "$.refreshToken");
         assertThat(t2).isNotEqualTo(t1);
 
+        String access = JsonPath.read(r2.getResponse().getContentAsString(), "$.accessToken");
+        mvc.perform(get("/api/members/me").header("Authorization", "Bearer " + access).header(CH, "APP"))
+                .andExpect(status().isOk());
         assertThat(code(refreshApp(t1))).isEqualTo("REFRESH_RETRY"); // 10초 안 (C-111 B)
 
         jdbc.update("UPDATE MBR_DEVICE_SESSION SET REFRESH_TOKEN_ROTATED_AT = REFRESH_TOKEN_ROTATED_AT - INTERVAL 1 MINUTE, REFRESH_TOKEN_ISSUED_AT = REFRESH_TOKEN_ISSUED_AT - INTERVAL 1 MINUTE "
@@ -321,6 +324,8 @@ class MemberAuthTest {
                 + "WHERE REFRESH_TOKEN_HASH = UNHEX(SHA2(?, 256))) x)", t1);
         assertThat(code(refreshApp(t1))).isEqualTo("REFRESH_TOKEN_INVALID"); // 재사용 → 계열 폐기 (7-3)
         assertThat(code(refreshApp(t2))).isEqualTo("REFRESH_TOKEN_INVALID");
+        mvc.perform(get("/api/members/me").header("Authorization", "Bearer " + access).header(CH, "APP"))
+                .andExpect(status().isUnauthorized());
         assertThat(jdbc.queryForObject("SELECT REFRESH_TOKEN_REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION WHERE REFRESH_TOKEN_HASH = UNHEX(SHA2(?, 256))", String.class, t2))
                 .isEqualTo("REUSE_DETECTED");
     }
