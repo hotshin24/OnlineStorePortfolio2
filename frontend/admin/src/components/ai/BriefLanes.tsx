@@ -42,7 +42,7 @@ export function BriefLanes({ tree, readAt, dense, large }: { tree: RunTree; /** 
                   );
                 })}
               </div>
-              {dense && <span className={styles.did}><b>{notJoined(r.failureCd) ? "참여하지 않음" : label(AI_RUN_STATUS, r.status)}</b><small>{did(r)}</small></span>}
+              {dense && <span className={styles.did}><b>{notJoined(r.failureCd) ? "참여하지 않음" : label(AI_RUN_STATUS, r.status)}</b><small>{did(r)} · {took(r)}</small></span>}
             </div>
           );
         })}

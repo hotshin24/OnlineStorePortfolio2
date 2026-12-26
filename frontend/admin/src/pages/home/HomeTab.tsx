@@ -155,7 +155,7 @@ function FlowPanel({ me }: { me: Me }) {
         {tab.rows && (
           <div className={h.flow}>
             <div className={h.charts}>
-            {tab.id === "sales" ? <HistoryTrend title={tab.chartLabel} rows={tab.rows.slice(-14)} today={today} dateKey={tab.dateKey} fields={tab.lines} format={tab.chartFmt} tick={tab.tick} separate /> : <LineChart height={300} title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
+            {tab.id === "sales" ? <HistoryTrend height={160} title={tab.chartLabel} rows={tab.rows.slice(-14)} today={today} dateKey={tab.dateKey} fields={tab.lines} format={tab.chartFmt} tick={tab.tick} separate /> : <LineChart height={300} title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
               labels={tab.rows.slice(-14).map((r) => String(r[tab.dateKey]).slice(5))}
               series={tab.lines.map(([k, name]) => ({ name, values: tab.rows!.slice(-14).map((r) => typeof r[k] === "number" ? r[k] as number : null) }))} />}
             {flow.data && flow.data.length > 0 && <BarChart showValues wrapLabels title="최근 집계일 처리량 · 독립 단위" format={num} bars={[

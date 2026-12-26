@@ -1,7 +1,7 @@
 -- C33-075: 창고 WC-123 A·WC-126 A. 이미 기록하는 세 칸의 변경 대상 시드 누락 보정.
--- USE_YN·ITEM_STOP_REASON_CD는 sys/data.py DCT_LATE6의 기존 번호, 설명은 DCT_LATE12 끝에 추가.
+-- USE_YN·ITEM_STOP_REASON_CD는 sys/data.py DCT_LATE6의 기존 번호, 설명 DCT_0193은 V67의 DCT_0166과 겹치지 않는 다음 번호.
 SET NAMES utf8mb4;
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (103689, 1601, 'DATA_CHANGE_TARGET', 'DCT_0087', '사은품 품목 · 사용 여부', 'Free Gift Item · Use Flag', '창고 WC-123 A, WC-126 A', 870, 'N', 'SCM_FREEBIE_ITEM', 'USE_YN', 'VALUE', '2차', NULL, 'SYSTEM', 'FLYWAY:V344'),
 (103690, 1601, 'DATA_CHANGE_TARGET', 'DCT_0088', '사은품 품목 · 사용 중지 사유', 'Free Gift Item · Stop Reason', '창고 WC-123 A, WC-126 A', 880, 'N', 'SCM_FREEBIE_ITEM', 'ITEM_STOP_REASON_CD', 'VALUE', '2차', NULL, 'SYSTEM', 'FLYWAY:V344'),
-(104730, 1601, 'DATA_CHANGE_TARGET', 'DCT_0166', '사은품 품목 · 사용 중지 사유 설명', 'Free Gift Item · Stop Reason Description', '창고 WC-123 A, WC-126 A', 1660, 'N', 'SCM_FREEBIE_ITEM', 'ITEM_STOP_REASON_CN', 'VALUE', '2차', NULL, 'SYSTEM', 'FLYWAY:V344');
+(104730, 1601, 'DATA_CHANGE_TARGET', 'DCT_0193', '사은품 품목 · 사용 중지 사유 설명', 'Free Gift Item · Stop Reason Description', '창고 WC-123 A, WC-126 A', 1930, 'N', 'SCM_FREEBIE_ITEM', 'ITEM_STOP_REASON_CN', 'VALUE', '2차', NULL, 'SYSTEM', 'FLYWAY:V344');
