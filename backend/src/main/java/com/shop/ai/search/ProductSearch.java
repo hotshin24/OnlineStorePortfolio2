@@ -73,7 +73,7 @@ public class ProductSearch {
     public ProductSearch(ProductQueryService products) { this.products = products; }
 
     /** 한 번 읽은 것. 조건을 바꿔 가며 세는 동안 다시 읽지 않는다 */
-    private record Read(List<ProductCard> cards, Map<String, String> families, Map<Long, SearchText> texts, boolean cut) {}
+    private record Read(List<ProductCard> cards, Map<String, String> families, Map<Long, SearchText> texts, boolean cut, SalesChannel channel) {}
 
     public Result search(SearchState asked, boolean more, boolean withSoldOut, int limit) { return search(asked, more, withSoldOut, limit, List.of(), List.of()); }
 
@@ -133,7 +133,7 @@ public class ProductSearch {
         cards.removeIf(p -> not.contains(p.styleNo));
         Map<Long, SearchText> texts = new HashMap<>();
         products.searchTexts(cards.stream().map(p -> p.styleId).toList()).forEach(t -> texts.put(t.styleId(), t));
-        return new Read(cards, products.colorFamilies(), texts, cut[0]);
+        return new Read(cards, products.colorFamilies(), texts, cut[0], channel);
     }
 
     private Map<String, String> categories(SalesChannel channel) {
@@ -252,6 +252,6 @@ public class ProductSearch {
 
     /** 이미 읽은 카드로 센다. 분류와 성별은 읽을 때 거르는 조건이라 다시 읽는다: 모자처럼 모두 공용이면 성별을 고른 목록에 없다 */
     private int count(Read read, SearchState to, Kind changed) {
-        return match(changed == Kind.CATEGORY || changed == Kind.GENDER ? read(to) : read, to, true).size();
+        return match(changed == Kind.CATEGORY || changed == Kind.GENDER ? read(read.channel(), to) : read, to, true).size();
     }
 }
