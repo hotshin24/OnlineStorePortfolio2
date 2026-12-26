@@ -43,14 +43,15 @@ test("할인 한도: MD 요청 → 다른 관리자 승인 → 재조회, 원래
     const style = await pickStyle(admin, slot);
     const path = `/api/admin/styles/${style.STYLE_ID}/discount-limit`;
     const before = await admin.call<Limit>("GET", path);
-    if (before.effectiveRt < 100 && !before.history.some(x => x.statusCd === "PENDING")) { selection = { style, path, before }; break; }
+    if (before.effectiveRt < 99 && !before.history.some(x => x.statusCd === "PENDING")) { selection = { style, path, before }; break; }
   }
   if (!selection) throw new Error("자료의 잘못: 인상 가능한 할인 한도 후보 없음");
   const { style, path, before } = selection;
   const md = await mdAdmin(), plan = await planAdmin();
   let requestedId: number | undefined;
   try {
-    const rt = Math.min(100, before.effectiveRt + 1);
+    // 근거: tools/pdfgen/prd/col_review.py 정책 한도 0~99 — 상한 안에서 현재 값보다 1 올린다.
+    const rt = before.effectiveRt + 1;
     expect(rt).toBeGreaterThan(before.effectiveRt);
     const pending = await md.call<{ id: number; statusCd: string }>("POST", path, { limitRt: rt, endAt: null, reasonCd: "SEASON_OFF", reasonCn: "한도 실서버 시험", seenLimitRt: before.limitRt, seenEndAt: before.endAt });
     requestedId = pending.id;
