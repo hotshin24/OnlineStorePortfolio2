@@ -45,7 +45,7 @@ public class AiVerificationService {
                   List<String> madeBy, String evidence, String result, List<String> unverified, List<String> limits) {}
 
     /** 지문에 들지 않는 것. 통과한 기록이 있는 서비스의 제한에 늘 붙인다 */
-    static final List<String> BLIND = List.of("화면 코드의 변경은 재검증 대기에 반영되지 않음", "DB에 저장된 AI 정책값의 변경은 재검증 대기에 반영되지 않음");
+    static final List<String> BLIND = List.of("화면 코드의 변경은 재검증 대기에 반영되지 않음", "DB에 저장된 정책값, 권한 설정, 통계 계산의 변경은 재검증 대기에 반영되지 않음");
 
     /** 표가 없거나 깨져도 한 줄씩은 보인다 */
     static final List<String> CODES = List.of("PRODUCT_FINDER", "IMAGE_PRODUCT_FINDER", "SIZE_HELPER", "STYLIST", "VOICE_SHOPPING", "OPERATIONS_MEETING", "PRICE_REVIEW", "AD_LABEL_REVIEW", "SALES_ANALYST",

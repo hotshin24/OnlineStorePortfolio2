@@ -8,12 +8,17 @@ import com.shop.ai.verify.AiVerificationService.State;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -134,6 +139,32 @@ class AiVerificationTest {
         assertThat(touched("java/com/shop/ai/run/AiEngine.java")).hasSize(15);
         assertThat(touched("java/com/shop/ai/answer/Brandnew.java")).hasSize(15);
         assertThat(touched("java/com/shop/order/service/Other.java")).isEmpty();
+    }
+
+    @Test @DisplayName("권한과 도구의 자료를 읽는 SQL만 바뀌어도 그것을 쓰는 서비스가 바뀐다")
+    void sqlAndPermission() {
+        assertThat(touched("resources/mapper/admin/AdminMapper.xml")).contains(M, P, "SALES_ANALYST", "VIRTUAL_CUSTOMER").doesNotContain(F);
+        assertThat(touched("java/com/shop/common/security/Any.java")).hasSize(15);
+        assertThat(touched("resources/mapper/stat/StatMapper.xml")).contains(M, "SALES_ANALYST", "OPERATIONS_ASSISTANT").doesNotContain(F);
+        assertThat(touched("resources/mapper/inventory/StockAdminMapper.xml")).containsExactlyInAnyOrder("OPERATIONS_ASSISTANT", M);
+        assertThat(touched("resources/mapper/product/PriceChangeMapper.xml")).contains(P, M).doesNotContain(F);
+        assertThat(touched("resources/mapper/product/ProductMapper.xml")).contains(F, "STYLIST").doesNotContain(M);
+    }
+
+    @Test @DisplayName("ai 폴더의 코드가 부르는 다른 폴더의 서비스는 모두 지문에 든다")
+    void toolServicesAreCounted() throws Exception {
+        Set<String> counted = new HashSet<>(), missing = new java.util.TreeSet<>();
+        AiVerificationService.read("/ai/source_files.tsv").forEach(f -> counted.add(f[0]));
+        try (Stream<Path> all = Files.walk(Path.of("src/main/java/com/shop/ai"))) {
+            for (Path p : all.filter(f -> f.toString().endsWith(".java") && !f.getFileName().toString().startsWith("._")).toList()) {
+                Matcher m = Pattern.compile("com\\.shop\\.(?!ai\\.|common\\.)[a-z.]+\\.[A-Z]\\w*(?:Service|Authorization|Support|Guard)\\b").matcher(Files.readString(p));
+                while (m.find()) {
+                    String path = "java/" + m.group().replace('.', '/') + ".java";
+                    if (!counted.contains(path)) missing.add(path + " <- " + p.getFileName());
+                }
+            }
+        }
+        assertThat(missing).isEmpty();
     }
 
     @Test @DisplayName("설정 지문은 몇 번을 세어도 같고, 답에 영향을 주는 서버 설정이 바뀌면 그 서비스만 달라진다")
