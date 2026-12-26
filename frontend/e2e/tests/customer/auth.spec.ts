@@ -45,6 +45,7 @@ test("가입 쪽: 데모 본인인증(새 사람) → 이메일·비밀번호·�
   await readMember((await response.json()).accessToken);
 });
 
+// 근거: content.py 30-3·IM-984 A — 로그아웃은 해당 기기의 리프레시 세션도 폐기한다.
 test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로그아웃", async ({ page, browser }) => {
   const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const m = await newMember(ctx.request);
@@ -71,6 +72,10 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
     await expect(page.getByRole("heading", { name: /My Profile/ })).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 30_000 });
   await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
+  const refresh = await page.request.post("/api/members/token/refresh", { headers: H });
+  expect(refresh.status()).toBe(401);
+  await page.reload();
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
 });
 
