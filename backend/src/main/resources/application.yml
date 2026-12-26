@@ -117,7 +117,8 @@ shop:
     # 고객 상품 찾기는 서버의 문장과 카드로만 답한다 (찾기글-1 A)
     finder-server-text: ${SHOP_AI_FINDER_SERVER_TEXT:true}
     # 1:1로 부를 수 없는 도우미 (관리자글-1 A). 비우면 모두 보인다. 회의실, 가격 결재 심사, 표와 그래프, 검사 결과는 그대로다
-    hidden-chats: ${SHOP_AI_HIDDEN_CHATS:OPERATIONS_ASSISTANT,SALES_ANALYST,DAILY_CHECK_EXPLAINER,BUSINESS_SIMULATOR,PRODUCT_DRAFT}
+    # 고객의 스타일리스트, 음성 쇼핑, Find my size의 AI 설명도 모델의 글이 그대로 나와 숨긴다. 치수로 사이즈를 고르는 계산은 AI가 아니라 그대로다
+    hidden-chats: ${SHOP_AI_HIDDEN_CHATS:OPERATIONS_ASSISTANT,SALES_ANALYST,DAILY_CHECK_EXPLAINER,BUSINESS_SIMULATOR,PRODUCT_DRAFT,STYLIST,VOICE_SHOPPING,SIZE_HELPER}
     # 금액이나 횟수의 한도에 닿았을 때 관리자에게 보일 말. 보통은 비운다(까닭을 말하지 않음). 한도를 정해 두고 실제 모델을 시험하는 자리에서만 적는다
     limit-notice: ${SHOP_AI_LIMIT_NOTICE:}
   # 개인정보 암호화 키 (공통 결정 5번, IM-23 A). 로컬은 .env, 운영은 KMS 구현으로 바꾼다. 키는 Base64 32바이트: openssl rand -base64 32
