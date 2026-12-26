@@ -23,7 +23,7 @@ class MigrationTest {
     @DisplayName("후보판 마이그레이션이 모두 적용되고 시드 행이 들어간다")
     void appliesAllMigrations() {
         // 근거: IM-4 A·backend/build.gradle.kts processResources — 후보 4b630c82f의 db/migration/V*.sql 249개를 모두 적용한다.
-        assertThat(flyway.info().applied()).hasSize(254);
+        assertThat(flyway.info().applied()).hasSize(260);
         assertThat(flyway.info().pending()).isEmpty();
         // 하루에 여러 번 도는 작업이 "기준 일자당 한 번만"이면 첫 실행 말고는 모두 건너뛴다. 하루 한 번 이하인 작업은 반대로 켜져 있어야 한다
         assertThat(jdbc.queryForList("SELECT JOB_CD FROM SYS_BATCH_JOB WHERE (ONCE_PER_BASE_DATE_YN = 'Y') <> (COALESCE(EXPECTED_INTERVAL_MINUTE_CNT, 0) >= 1440)", String.class)).isEmpty();
