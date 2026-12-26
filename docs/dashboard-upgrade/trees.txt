@@ -1,3 +1,94 @@
+## 가. AI 관제 현황 /ops-center/ai
+```
+파일   pages/ops-center/AiOpsPage.tsx (다시 씀) · OpsCenter.module.css (배치만) · lib/opsCenter.ts (fetchOpsAi, fetchOpsRun 그대로. OpsToday에 budgets를 더해 적음: API는 이미 주고 있음)
+바탕   가지는 s11-demo-ui를 합친 뒤에 시작. OpsLanes, faceOf, 둥근 카드와 남색 토큰이 거기에만 있음
+옮김   pages/ai/meeting/OpsLanes.tsx + .module.css → components/ai/OpsLanes.*   회의실과 관제가 한 부품을 씀. 회의실의 모양은 바뀌지 않음
+권한   최고 관리자 역할만: OpsOnly(me.superAdmin && SYS_AI READ), 서버도 역할을 확인. 아니면 Forbidden. 지금과 같음
+API    A  GET /api/admin/ops/ai                2초마다 (지금과 같음). 가려진 탭에서는 멈춤, 401·403이면 묻지 않음
+       B  GET /api/admin/ops/ai/runs/{runNo}   "함께 돈 실행" 칸에서만. 도는 동안 2초, 끝났으면 다시 묻지 않음. 이미 있는 API
+
+main > OpsFrame
+ ├ h1.title "관제센터" + LinkTabs[aria-label="관제센터"] AI · 시스템 · 무결성 · 저장 공간 · 장애 시험
+ ├ RefreshLine  div.refresh > span "2초마다 다시 물음 · 서버가 답한 때" + span "실행 목록을 읽은 때 · 오늘 합계를 읽은 때" + button.toolSmall "멈춤"|"다시" + span[role=status] 끊김·옛 값
+ ├ p.notice[role=note]  enabled=false일 때만 "AI 모델이 꺼져 있습니다. 새 실행은 받지 않습니다."
+ ├ div.heroRow                                                          1280px부터 330px + 1fr + 1fr · 768px 두 칸 · 390px 한 칸
+ │   ├ HeroCard#ai-now  h2 "지금 도는 실행 (이 서버)" · 값 engine.running / runningMax
+ │   │    small "기다리는 실행" = runs.active 가운데 status ACCEPTED 수 (runs가 비면 "읽지 못함")
+ │   │    dl 모델 호출 modelCalls/Max · DB 조회 dbAccesses/Max · AI 모델 켜짐|꺼짐
+ │   ├ section.card#ai-today[aria-labelledby]  h2 "오늘의 실행" + small "{합}건 · 회의 하나는 도우미가 넷이어도 1건"
+ │   │    StackBar 성공 · 일부 성공 · 실패(빗금 + 테두리) · 취소 · 실행 중 · 대기(점선)    today.statuses에서 test=false만. 실행 중과 대기는 성공·실패에 넣지 않음
+ │   │    ul.states > li×6 > i[aria-hidden] + 이름 + b 건수      0도 "0"으로
+ │   │    p.note "성공은 끝까지 돌았다는 뜻이고 답이 맞다는 뜻은 아닙니다." · 가상 고객 시험이 있으면 "넣지 않은 가상 고객 시험 n명"
+ │   └ section.card#ai-budget  h2 "오늘의 예산" + small "하루 한도 {limitUsd}" + Link "사용량·비용 ›" /ai/usage
+ │        b 쓴 것 + 예약 = limitUsd − remainingUsd (서버의 두 값을 뺌) + small "한도의 n%"
+ │        div.meter[role=img][aria-label="하루 한도 1달러 가운데 쓴 비용 0.0231달러, 예약 0.0020달러"] > i.used + i.held(빗금)
+ │        dl 쓴 비용 settledUsd · 예약 reservedUsd · 남은 한도 remainingUsd      한도 0이면 막대 없이 "한도가 0입니다. 새 실행을 받지 않습니다."
+ │        남은 한도가 음수면 그대로 적고 앞에 "한도를 넘음"      금액은 usd() 소수 4자리, 더 작으면 "<$0.0001" (지금 규칙)
+ ├ KpiGrid[aria-label="오늘의 호출"]  모델 호출 modelCallCnt (다시 부름, 실패) · 입력 토큰(캐시 포함) · 출력 토큰 · 가장 오래 기다린 허가 maxPermitWaitMs(없으면 "호출 없음") · 참여하지 못한 도우미 notJoined
+ ├ section.card#ai-together  h2 "함께 돈 실행" + small "{도는 중|가장 최근}의 운영 회의 · 접수 때 · 실행 번호 앞 8자" + Link "실행 상세 ›"
+ │    고르기  runs.active, 없으면 runs.ended에서 agentCd = OPERATIONS_MEETING인 첫 줄 → B를 부름
+ │    OpsLanes dense[tree][readAt]       새로: dense. 에이전트마다 한 줄에 그 호출을 모두 놓음
+ │      ul.legend  AI 모델 · DB 조회 ▼ · 차례 대기 · 실패 ✕(있을 때) · 함께 돈 구간 최대 n개 · "길이는 실제 시간"
+ │      div.chart[aria-hidden=true] > div.back(눈금선, 함께 돈 구간) + div.row×(부모 1 + 자식) + div.ticks "0초 2초 …"
+ │      ul.srOnly  "가격 심사 에이전트, 성공, 2.0초에 시작해 8.9초, 호출 3번"      그림을 읽지 못해도 같은 내용. 2초마다 읽어 주지 않게 aria-live 없음
+ │    빈 때 "최근 하루에 함께 돈 실행이 없습니다." · B를 읽는 중 Loading(inline) · B 실패 "이 실행의 기록을 읽지 못했습니다. 기록이 없다는 뜻이 아닙니다." (다른 칸은 그대로)
+ ├ section.card#ai-active  h2 "실행 중과 대기" + small "막대는 만료까지 쓴 시간. 진행률이 아님"
+ │    div.wrap[role=group][aria-label][tabIndex=0] > table > thead th[scope=col] 실행 · 도우미 · 상태 · 만료까지 쓴 시간 · 접수 뒤 · 접수 · 예약 비용
+ │      tr  Link 앞 8자[title=전체 번호] (자식은 "└ ", 부모 바로 아래) · AiRunBadge(가짜 모델 표시) + "취소 요청됨" + "만료 지남" · span.track[aria-hidden] > i · 시간 · usd | "부모가 예약"
+ │    0건 "지금 도는 실행이 없습니다." · 읽지 못함 Unread
+ └ div.two
+     ├ section.card#ai-ended  h2 "끝난 실행의 처리 시간" + small "최근 하루, 20건까지 · 왼쪽이 최근"
+     │    ol.columns > li > a[href=/ops-center/ai/{runNo}][aria-label="운영 도우미, 실패(시간 초과), 30.0초, 14:02 접수"] > b "30.0초" + i 막대 + span 도우미
+     │      성공 = 꽉 찬 막대, 일부 성공 = 빗금, 실패 = 빈 막대 + ✕, 취소 = 옅은 막대. 시작하지 못한 실행은 막대 없이 "시작 안 함"
+     │    ChartTable 지금 표 그대로 (실행 번호, 도우미, 상태와 까닭, 접수, 전체 실행 시간, 비용)
+     └ section.card#ai-why  h2 "오늘 실패한 까닭"  RankTable (그대로). 0건 "오늘 실패한 실행이 없습니다."
+390px   카드 한 줄씩. OpsLanes는 이름 위, 막대 아래로 두 줄. columns는 5건만 보이고 나머지는 표. table은 표 안에서만 가로로 구름
+오류    처음부터 못 읽음 p.alert[role=alert] · 읽다가 끊기면 앞 값 유지 + RefreshLine이 알림
+```
+
+## 나. AI 실행 상세 /ops-center/ai/:runNo
+```
+파일   pages/ops-center/AiRunOpsPage.tsx (Lane을 지우고 OpsLanes를 씀)
+API    GET /api/admin/ops/ai/runs/{runNo}   하나. 도는 동안만 2초마다 (지금과 같음)
+
+main
+ ├ Link.back "← AI 관제"
+ ├ div.head > h1 도우미 이름 + AiRunBadge(상태, 까닭, 가짜 모델) · p.sub 실행 번호 · "부모, 자식 n개" | "자식 n (부모 실행 보기)" | "혼자 돈 실행"
+ ├ RefreshLine | p.muted "끝난 실행이라 다시 묻지 않습니다. 기록을 읽은 때 …"
+ ├ section#run-turns "이어 물은 회차"  회차가 둘 이상일 때 (s11-demo-ui에 이미 있음. 그대로)
+ ├ div.heroRow
+ │   ├ HeroCard#run-time  h2 "처리 시간 (시작부터 끝까지)" · 값 ms(run.durationMs) | "도는 중" | "시작 안 함" · small "시작 전에 기다림 {queueMs}"
+ │   └ section.card#run-used  h2 "쓴 양" + KpiGrid 모델 호출 · DB 조회(도구) · 입력 토큰 · 출력 토큰 · 비용(업체가 확인하지 않은 것이 있으면 "추정 포함")      total = 부모와 자식을 한 번씩
+ │        p.note "에이전트마다의 시간을 더하면 처리 시간보다 깁니다. 함께 돌았기 때문이고, 더해서 보이지 않습니다."
+ ├ section.card#run-lanes  h2 "언제 무엇을 했나"
+ │    OpsLanes[tree][readAt]              호출마다 한 줄 (회의실에서 펼친 것과 같은 모양). 도는 호출은 끝이 점선
+ │    참여하지 않은 도우미는 막대 없이 "참여하지 않음 (권한 없음)" · 실패와 거절은 빈 막대 + ✕ + 글
+ │    혼자 돈 실행은 한 묶음만, "함께 돈 구간" 범례는 나오지 않음
+ ├ section.card#run-calls  details×(부모 1 + 자식 n), 첫째만 open
+ │    summary 이름 · 상태 · 처리 시간 · 모델 n, 조회 n · 토큰 · 비용      table 지금의 Calls 그대로 (순서, 부른 것, 시작 뒤, 허가 대기, 걸린 시간, 토큰, 비용, 결과)
+ └ section.card#run-info "설정"  dl 모델 · 설정 버전 · 예산 몫 · 접수 · 시작 · 끝 (그대로) + p.small "질문과 답의 글, 도구에 넘긴 값, 이용자는 이 화면에 나오지 않습니다."
+404 StatePage "없는 AI 실행입니다" · 403 Forbidden · 읽지 못함 p.alert "지금 읽을 수 없습니다. 기록이 없다는 뜻이 아닙니다." · 처음 Loading
+```
+
+## 다. 숫자: 어디서 오고, 이미 있는 시험과 어떻게 맞나
+```
+시험은 새로 쓰지 않고 AiOpsNumbersTest(가지 s1-api-dashboard-test) 10개를 그대로 통과시킴. 서버를 바꾸지 않으므로 화면은 "서버 값을 그대로 적는지"만 가짜 응답으로 더 시험함
+
+화면의 칸                 서버 값                         시험이 지키는 뜻
+오늘의 실행 n건           today.statuses 합 (test 제외)    회의 하나와 도우미 넷 = 1건
+상태 여섯                 status별 cnt                     실행 중과 대기는 성공·실패에 들지 않음
+모델 호출, 토큰           today.calls                      다시 부른 것도 셈. 입력에 캐시 포함. 회의는 부모와 도우미를 한 번씩
+쓴 비용, 예약, 남은 한도  settled, reserved, remaining     끝난 것은 실제, 도는 것은 예약. 비용은 소수 6자리로 더하고 화면만 4자리
+처리 시간, 기다림         run.durationMs, queueMs          시작부터 끝까지. 도우미의 시간을 더하지 않음
+자정을 넘긴 실행          접수한 날에만                    "오늘"은 접수한 날. 화면에 "오늘 접수한 실행"이라고 title에 적음
+없는 날                   0                                빈칸으로 두지 않음
+
+지금 API로 되는 것        위의 모두, 함께 돈 막대, 끝난 20건의 처리 시간, 실패한 까닭
+이미 있는 다른 API로      오늘 도우미마다의 호출·토큰·비용, 실행마다의 호출 수와 토큰 (/api/admin/ai/usage, /usage/runs). 사용량 화면이 이미 보이므로 링크로만 잇고 겹쳐 그리지 않음
+지금 API로 안 되는 것     오늘의 평균 처리 시간과 가장 느린 실행(20건 밖) · 시간대별 호출의 모양 · 어제와 견줌 · 예산 몫(고객, 관리자, 시험)마다의 한도 · 여러 서버를 합친 "지금 도는 실행"
+                          → 그리지 않음. 20건만으로 "평균"이라고 적지 않음. 필요하면 28일 뒤 조회를 더하는 일로 따로
+```
+
 ## 0. 세 화면이 함께 쓰는 것
 ```
 [지금 있는 것을 그대로]  DashboardFrame · Section · KpiGrid · TodoGrid · RankTable · LineChart · Loading · AiRunBadge · SortHead · Table.module.css · LinkTabs(.tabButton) · Button · Form.alert/notice · Page
@@ -25,13 +116,13 @@ StepBars.tsx                               순매출이 되기까지 (가로 워
 Treemap.tsx                                div.map[role=group][aria-label] > div.group×n > strong + a.leaf[href][aria-label="코트 78억원, 앞 기간보다 14.2% 늘어남"]
   줄어든 칸은 옅은 바탕 + ▼. 390px에서는 그림 대신 표를 엶. 음수나 0인 분류는 그림에서 빼고 "그림에 없는 분류 n개"를 적음
 StackBar.tsx                               한 줄 누적 막대. div.bar[role=img][aria-label="이름 값 몫, …"] > span.part×n (사이 2px, 좁으면 안쪽 글자를 뺌) + ul.legend
-Ring.tsx                                   svg[role=img][aria-label="하루 한도 5달러 가운데 쓴 비용 1.2달러, 예약 0.3달러"] > circle.track + circle.used + circle.held(빗금) + text 가운데
 Spark.tsx                                  svg[aria-hidden=true] 96×28. 숫자는 옆에 늘 있음
 ChartTable.tsx                             details.table > summary "표로 보기" + div.wrap[tabIndex=0][role=group] > table   그림마다 하나. 지금의 표가 모두 여기로 들어가므로 없어지는 값이 없음
+TableToggle.tsx                            button[aria-pressed] "표 모두 펼치기"|"표 모두 접기"   쪽 안의 ChartTable을 함께 열고 닫음
 PeriodButtons.tsx                          div.periods[role=group][aria-label="기간"] > button[aria-pressed]×3. 고른 기간은 주소 ?weeks=1|4|13
 
 [새 토큰]  frontend/tokens.css
-  --c-hero-from #14305c (흰 글자 대비 13.1) · --c-hero-to #1d63b8 (5.95)   --c-series-1에서 끝내면 4.13이라 작은 흰 글자가 기준 4.5에 못 미침
+  남색 카드, 둥근 카드, 그림자, 글자용 계열 색(--c-ink-n)은 s11-demo-ui에 이미 있는 것을 씀
   --c-series-1-soft #dbe7f6 · --c-good #00805f · --c-warn #a64b00 (▲▼ 기호) · --fs52 52px
 [움직임]   처음 한 번 0.3초(막대가 자람). prefers-reduced-motion이면 없음. 다시 읽을 때는 움직이지 않음
 [상태]     읽는 중 Loading · 다시 읽는 중 aria-busy, 앞 그림 유지 · 오류 p.alert[role=alert] + 다시 시도 · 권한 없는 구역은 서버가 빼므로 그리지 않음 · 자료 0은 "이 기간에 결제가 없습니다."
@@ -52,23 +143,24 @@ API    A, B, C는 지금 있는 것. D만 새 조회
 main (AdminShell)
  ├ div.head
  │   ├ h1.title "통계 대시보드"
- │   ├ span.updated "기준 2026-12-25 16:20 · 테스트 계정 제외"      (A.baseAt)
- │   └ div.headTools > PeriodButtons [1주][4주][13주] + button "새로 고침"      (A, B, C, D를 함께 다시 읽음)
+ │   ├ span.updated "집계 기준 2026-12-25 16:20의 값. 이후 취소·반품에 따라 바뀔 수 있음 · 테스트 계정 제외"      (A.baseAt)
+ │   └ div.headTools > PeriodButtons [1주][4주][13주] (어제까지 끝난 7·28·91일, 앞 기간은 바로 앞 같은 일수, KST) + TableToggle + button "새로 고침"      (A, B, C, D를 함께 다시 읽음)
  └ div.body[aria-busy]
     ├ div.heroRow                                                        1280px부터 420px + 1fr + 1fr
     │   ├ HeroCard#st-hero                                               (B)
-    │   │    이름 "최근 4주 순매출 (11-27 ~ 12-24, 오늘은 넣지 않음)" · 값 shortWon(Σ netSalesAmt) + "원" (title에 1원까지)
-    │   │    견줌 "12.3% · 앞 4주보다 33.9억원 많음"   앞 기간이 0이면 "앞 4주에는 매출이 없습니다"
+    │   │    이름 "4주 순매출 · 11월 27일 ~ 12월 24일" · 값 shortWon(Σ netSalesAmt) + "원" (title에 1원까지)
+    │   │    견줌 "12.3% · 앞 4주보다 33.9억원 많음"   앞 기간이 0이거나 음수면 "비교할 매출 없음" (0%, 100%로 적지 않음)
+    │    │    가운데 Spark(날짜별 순매출)
     │   │    dl 결제 금액 paidAmt · 취소·환불 refundTotalAmt · 결제 완료 주문 paidOrderCnt
     │   ├ Section#st-today "오늘" + span.pill "진행 중 · 16:20까지"      (A.today)
     │   │    b.big won(netSalesAmt) + small ▲|▼ deltaAmt · "어제 16:20까지는 {yesterdaySameTimeAmt}"
     │   │    dl.kv 결제 금액 paidAmt → /stats/sales · 환불 refundAmt · 결제 주문 paidCnt → /orders?paidFrom=오늘&paidTo=오늘&excludeTest=true
     │   │          취소·반품 cancelReturnQty개 · 출고 shippedCnt · 배송 완료 deliveredCnt      (그림에는 넷, 화면에는 지금처럼 여섯)
-    │   └ Section#st-season "시즌 목표와 실적" + small "할인 전 금액 − 취소·반품"      (D)
-    │        Ring 달성률 = netAmt ÷ targetNetSalesAmt, 가운데 "75.7%"와 시즌 약어. 100%를 넘으면 고리는 가득, 글자는 그대로 "104.2%"
-    │          눈금 하나 = 시즌 기간이 지난 만큼(periodPct). 달성을 예측하지 않고, 빠르다·늦다고 판정하지 않음
-    │        dl 실적 · 목표 · 시즌 기간      고리는 운영 중인 시즌 가운데 시작이 가장 늦은 것
-    │        table 나머지 시즌 · 목표 · 실적 · 달성 → /products/masters/seasons?id=      목표가 비면 "목표 없음", 0이면 달성 "-"
+    │   └ Section#st-season "시즌 목표와 판매" + small "어제까지, 기준이 서로 다름"      (D)
+    │        table 시즌(기간이 지난 만큼) · 목표 금액 · 판매 금액 → /products/masters/seasons?id=      목표가 비면 "목표 없음"
+    │        p "목표: 기준 미확정" · "판매 금액: 할인 전 금액 − 취소·반품" · "기준이 같은지 확인되지 않아 견주지 않습니다."
+    │        달성률, 고리, 차이는 만들지 않음. "순매출"이라는 말도 쓰지 않음 (10장)
+    │        반품은 V42부터 집계됨. 시연 DB를 다시 집계했는지 확인하지 못하면 판매 금액 칸을 뺌
     │        권한이 없으면 칸을 빼고 앞의 둘이 넓어짐
     ├ section.card[aria-label="앞 4주와 달라진 것"]                       (B)
     │        ul.changes > li×3 > span 이름 + b 값 + small 견줌 + Spark
@@ -113,7 +205,7 @@ GET /api/admin/stats/season-targets        조건 없음
                         "startDt": "2026-08-01", "endDt": "2027-01-31", "periodPct": 79.3,      지난 날 ÷ 전체 날, 0~100
                         "targetNetSalesAmt": 230000000000 | null,
                         "orderAmt": 정수, "canceledAmt": 정수, "returnedAmt": 정수, "netAmt": 정수 } ] }
-         달성률은 서버가 주지 않고 화면이 나눔 (목표 없음과 0을 화면이 구분)
+         달성률은 서버도 화면도 만들지 않음
 
 SQL    SELECT se.SEASON_ID, …, COALESCE(SUM(x.ORDER_AMT), 0), COALESCE(SUM(x.CANCELED_AMT), 0), COALESCE(SUM(x.RETURNED_AMT), 0)
          FROM PRD_SEASON se
@@ -126,65 +218,6 @@ SQL    SELECT se.SEASON_ID, …, COALESCE(SUM(x.ORDER_AMT), 0), COALESCE(SUM(x.C
 시험   목표 없음 · 목표 0 · 팔린 것이 없는 시즌 · 취소가 판매보다 많은 시즌 · 권한 하나만 있을 때 403 · 시즌 합계 = 상품 통계의 같은 상품 합계
 ```
 
-## 2-1. AI 관제 /ops-center/ai
-```
-파일   pages/ops-center/AiOpsPage.tsx · OpsCenter.module.css · lib/opsCenter.ts(그대로)
-권한   최고 관리자만 (OpsOnly, 서버도 확인). 지금과 같음
-API    GET /api/admin/ops/ai   2초마다. 멈춤 단추, 권한이 없으면 묻지 않음. 지금과 같음
-
-main > OpsFrame (h1 "관제센터" + LinkTabs 5개)
- ├ RefreshLine                                                           그대로 (물은 때와 잰 때, 멈춤, 끊김 role=status)
- ├ p.notice[role=note]  enabled=false일 때 "AI 모델이 꺼져 있습니다."
- ├ div.heroRow
- │   ├ HeroCard#ai-hero "지금 도는 실행"  engine.running / runningMax
- │   │    dl 기다리는 실행(status=ACCEPTED 수) · 모델 호출 modelCalls/modelCallsMax · AI의 DB 조회 dbAccesses/dbAccessesMax
- │   │    읽지 못한 값은 "읽지 못함". 0으로 적지 않음
- │   ├ Section#ai-budget "오늘 쓴 비용"                                   (today.value, 없으면 Unread)
- │   │    Ring 쓴 비용 settledUsd + 예약 reservedUsd(빗금) / 하루 한도 limitUsd   한도가 0이면 고리 대신 "한도가 정해지지 않았습니다"
- │   │    dl 쓴 비용 · 예약 · 남은 한도 remainingUsd + Link "기간별 사용량·비용 ›" /ai/usage
- │   └ Section#ai-result "오늘 끝난 실행"
- │        StackBar 성공 · 일부 성공 · 실패 · 취소 (test=false)            실패는 빗금 바탕과 글자를 함께
- │        dl 모델 호출(다시 부름, 실패) · 입력 토큰 · 출력 토큰 · 가장 오래 기다린 허가
- │        p.note "성공은 끝까지 돌았다는 뜻이고 답이 맞다는 뜻은 아닙니다." · 회의에 참여하지 못한 도우미 · 가상 고객 시험은 따로 적음 (지금 글 그대로)
- ├ Section#ai-active "실행 중과 대기"                                     (runs.active)
- │    ul.runs[aria-label="실행 중과 대기"] > li (자식은 부모 아래로 들여 씀)
- │      Link 실행 번호 앞 8자 · 도우미 · AiRunBadge(가짜 모델 표시 포함) · span.track > i (접수부터 지금까지 ÷ 접수부터 만료까지) · b "12.4초" · 예약 비용
- │      만료가 없으면 막대 없이 시간만. 만료가 지나면 "만료 지남" 표지. 진행률이 아니라 "만료까지 쓴 시간"이라고 범례에 적음
- │    비면 "지금 도는 실행이 없습니다."
- ├ div.two
- │   ├ Section#ai-recent "방금 끝난 실행" + small "최근 하루, 20건까지"    (runs.ended)
- │   │    ol.durations > li > Link + 도우미 + AiRunBadge + span.track > i 걸린 시간(startedAt~endedAt, 가장 긴 것이 100%) + b "8.2초" + 비용
- │   │    시작하지 못한 실행은 막대 없이 "시작 안 함"
- │   └ Section#ai-why "오늘 실패한 까닭" RankTable (그대로)
- └ 그림 넷의 값은 모두 글자로도 있으므로 ChartTable은 두지 않음. 읽어 주기는 RefreshLine 한 곳만 (2초마다 다시 읽어 주지 않게)
-```
-
-## 2-2. AI 실행 상세 /ops-center/ai/:runNo
-```
-파일   pages/ops-center/AiRunOpsPage.tsx (Lane을 고침)
-API    GET /api/admin/ops/ai/runs/{runNo}   도는 동안만 2초마다. 그대로
-지금   호출마다 한 줄인 시간 막대가 이미 있다(aria-hidden). 부모와 자식 넷이 함께 돈 모습은 긴 목록을 내려야 보인다
-
-main
- ├ Link.back "← AI 관제" · div.head > h1 도우미 이름 + AiRunBadge · p.sub 실행 번호, 부모·자식
- ├ RefreshLine | p.muted "끝난 실행이라 다시 묻지 않습니다."
- ├ div.heroRow
- │   ├ HeroCard#run-hero "전체 실행 시간" ms(durationMs)   dl 시작 전 대기 queueMs · 모델 modelMs · 도구 toolMs
- │   ├ Section#run-cost "쓴 양"  KpiGrid 비용(추정 포함 표시) · 모델 호출 · 도구 호출 · 입력 토큰 · 출력 토큰      (total)
- │   └ Section#run-share "시간을 쓴 곳"  StackBar 모델 · 도구 · 허가 대기
- │        p.note "호출이 함께 돌 수 있어 셋의 합은 전체 시간과 같지 않습니다."
- ├ Section#run-lanes "함께 돈 시간"
- │   ├ ul.legend 모델(--c-series-1) · 도구(--c-series-3) · 허가 대기(빗금) · 부르는 중(옅게)
- │   ├ div.axis[aria-hidden] 0초 · 2초 · 4초 …                          새로: 눈금과 세로 줄
- │   └ ol.lanes > li.lane[aria-label="자식 2 매출 분석, 1.2초에 시작, 5.4초 동안, 호출 6번"]      도우미마다 한 줄 (부모, 자식 1~4)
- │        div.laneName + div.track > i.span(실행 전체, 옅은 바탕) > i.model|tool|wait|open×n[title]
- │        참여하지 못한 도우미는 막대 없이 "참여하지 못함 (권한 없음)"
- │        겹친 호출은 줄 안에서 두 층까지, 넘으면 "+n"
- ├ details×n  도우미마다 호출 표 (지금의 Calls 그대로. 첫째만 열림)
- └ Section#run-info "설정" (그대로) · p.small "질문과 답의 글, 도구에 넘긴 값, 이용자는 이 화면에 나오지 않습니다."
-404 StatePage · 403 Forbidden · 읽지 못함 p.alert   모두 그대로
-```
-
 ## 3. 재고·물류 대시보드 /dashboards/inventory
 ```
 파일   pages/dashboards/InventoryDashboard.tsx
@@ -194,7 +227,7 @@ API    GET /api/admin/dashboards/inventory   하나. 그대로
 DashboardFrame "재고·물류 대시보드"
  ├ div.heroRow
  │   ├ HeroCard#inv-hero                                                 권한에 따라 하나만
- │   │    재고 권한: "지금 판매 가능" Σ available개   dl 정상 Σ normal · 품절 SKU Σ soldOut · 품절 임박 Σ low
+ │   │    재고 권한: "지금 판매 가능" Σ available개 (정상 − 예약 − 할당. 안전 재고까지 뺀 것은 "일반 주문 가능"이라 부르고, 품절과 품절 임박은 이것으로 셈)   dl 정상 Σ normal · 품절 SKU Σ soldOut · 품절 임박 Σ low
  │   │    출고 권한만: "작업 지시 전 출고 요청" SHIPMENT_READY건   dl 창고 작업 중 · 기한 임박 · 마감 넘김
  │   │    견줌은 없음 (API에 어제 재고가 없음). 꾸며 넣지 않음
  │   └ Section#inv-stage "출고, 지금 머문 곳"                             (todo, 퍼널이라고 부르지 않음)
@@ -217,8 +250,9 @@ DashboardFrame "재고·물류 대시보드"
 ## 4. 만드는 순서와 시험
 ```
 1  LineChart openLast → 오늘을 마지막 점으로 그리는 화면 모두: 홈, 주문, 회원, 메시지, 보안, 재고, 애널리틱스, 매출 통계, 회원 통계. 세 화면보다 먼저
-2  토큰 6개 → 새 공용 10개 → 통계 → AI 관제 → 실행 상세 → 재고·물류
-시험   lib/salesSteps.ts: 맞는 줄, 1원 다른 줄, 결제 수단 할인이 있는 줄, 0원 할인, 환불이 결제보다 많은 날
+2  s11-demo-ui 합침 → 토큰 → OpsLanes 옮김(dense) → 공용(HeroCard, StackBar, ChartTable) → AI 관제 → 실행 상세 → 통계 → 재고·물류
+시험   숫자는 이미 있는 것을 씀: AI 관제 10개(s1-api-dashboard-test), 경영 통계 11개(s14-management-numbers), 재고·물류 9개(s13-inventory-numbers)
+       lib/salesSteps.ts: 맞는 줄, 1원 다른 줄, 결제 수단 할인이 있는 줄, 0원 할인, 환불이 결제보다 많은 날
        화면끼리: 통계 대시보드의 4주 순매출 = 매출 통계의 같은 기간 합계 · 오늘 순매출 = 홈의 오늘 순매출 (같은 시각의 가짜 응답)
        Playwright 기존 dashboards.spec, stats.spec 고침 + axe + 390 · 1280 · 1920px + 화살표 키 + 움직임 줄이기
 ```
