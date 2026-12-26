@@ -303,3 +303,11 @@
 
 .primarySnapshot { min-height: 300px; display: grid; align-items: center; }
 @media (min-width: 1024px) { .memberStatus > ul { grid-template-columns: repeat(7, minmax(0, 1fr)); } .memberStatus > ul > li, .memberStatus > ul > li:nth-child(n + 5) { grid-column: auto; } }
+
+.runningValues { display:flex; flex-wrap:wrap; gap:12px 24px; padding:16px; border-left:3px dotted var(--c-series-1); background:var(--c-surface); }
+.runningValues strong { color:var(--c-series-1); }
+
+.hourMap { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:4px; }
+.hourMap > div { display:grid; gap:8px; padding:12px 4px; text-align:center; border:1px solid var(--c-line); color:var(--c-text); }
+.hourMap > div:focus-visible { outline:2px solid var(--c-series-1); }
+@media(max-width:600px) { .hourMap { grid-template-columns:repeat(6,minmax(0,1fr)); } }

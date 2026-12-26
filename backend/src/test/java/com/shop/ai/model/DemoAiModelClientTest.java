@@ -139,4 +139,26 @@ class DemoAiModelClientTest {
         assertThat(DemoVoiceShopping.call(voice(pending, Message.model(first), Message.tools(List.of(result))), FakeAiModelClient.USAGE).text()).contains("ADD_TO_BAG");
     }
 
+    @Test
+    void voiceContinuesSelectedQuestion() {
+        for (String answer : List.of("", "몇 개 담을까요?")) {
+            String prompt = "[앞선 질문] [고른 상품 테스트 상품 M]\n이거 담아 줘\n[앞선 답] " + answer
+                    + "\n[앞선 답에 보인 상품] 1) ABCD1234\n[지금 오늘, 화면 VOICE_PRODUCT ABCD1234]\n하나";
+            Reply first = DemoVoiceShopping.call(voice(prompt), FakeAiModelClient.USAGE);
+            assertThat(first.calls()).singleElement().satisfies(c -> assertThat(c.args())
+                    .containsEntry("styleNo", "ABCD1234").containsEntry("qty", 1));
+            var result = new ToolResult(first.calls().getFirst().id(), false,
+                    "{\"rows\":[{\"styleNo\":\"ABCD1234\",\"needs\":[],\"ready\":true}]}");
+            assertThat(DemoVoiceShopping.call(voice(prompt, Message.model(first), Message.tools(List.of(result))),
+                    FakeAiModelClient.USAGE).text()).contains("ADD_TO_BAG");
+        }
+        String prompt = "[앞선 질문] [고른 상품 테스트 상품 M]\n어떤 옷이야?\n[앞선 답] \n"
+                + "[앞선 답에 보인 상품] 1) ABCD1234\n[지금 오늘, 화면 VOICE_PRODUCT ABCD1234]\n하나";
+        Reply first = DemoVoiceShopping.call(voice(prompt), FakeAiModelClient.USAGE);
+        var result = new ToolResult(first.calls().getFirst().id(), false,
+                "{\"rows\":[{\"styleNo\":\"ABCD1234\",\"needs\":[],\"ready\":true}]}");
+        assertThat(DemoVoiceShopping.call(voice(prompt, Message.model(first), Message.tools(List.of(result))),
+                FakeAiModelClient.USAGE).text()).doesNotContain("ADD_TO_BAG");
+    }
+
 }

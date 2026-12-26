@@ -167,16 +167,22 @@ final class DemoVoiceShopping {
         int at = prompt.lastIndexOf("[앞선 질문] ");
         if (at < 0) return false;
         String previous = prompt.substring(at);
-        return new SpokenBag(previous.lines().findFirst().orElse("")).asks()
+        return new SpokenBag(previousQuestion(prompt)).asks()
                 || previous.contains("[앞선 답] 사이즈는 무엇으로 할까요?")
                 || previous.contains("[앞선 답] 색은 무엇으로 할까요?")
                 || previous.contains("[앞선 답] 몇 개 담을까요?");
     }
 
     private static String previousSelection(String prompt, List<String> shown) {
-        int at = prompt.lastIndexOf("[앞선 질문] ");
-        if (at < 0) return null;
-        String previous = prompt.substring(at).lines().findFirst().orElse("");
-        return new SpokenBag(previous).nth(shown);
+        return new SpokenBag(previousQuestion(prompt)).nth(shown);
+    }
+
+    /** 화면 선택 설명 다음 줄에 있는 고객의 말까지 읽고, 답과 이번 질문은 제외한다. */
+    private static String previousQuestion(String prompt) {
+        String marker = "[앞선 질문] ";
+        int at = prompt.lastIndexOf(marker);
+        if (at < 0) return "";
+        int end = prompt.indexOf("\n[앞선 답]", at);
+        return end < 0 ? "" : prompt.substring(at + marker.length(), end);
     }
 }

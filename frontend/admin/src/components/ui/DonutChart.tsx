@@ -10,7 +10,7 @@ const COLOR = (i: number) => `var(--c-series-${i + 1})`;
 const MAX = 5;
 
 /** centerFormat: 가운데 큰 글자용 짧은 표기(예: 348.9억원). 없으면 format */
-export function DonutChart({ title, parts, format, centerFormat, totalLabel = "합계", change, comparisonLabel }: {
+export function DonutChart({ showTable = true, title, parts, format, centerFormat, totalLabel = "합계", change, comparisonLabel }: { showTable?: boolean;
   change?: number | null; comparisonLabel?: string; title: string; parts: Part[]; format: (n: number) => string; centerFormat?: (n: number) => string; totalLabel?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -62,7 +62,7 @@ export function DonutChart({ title, parts, format, centerFormat, totalLabel = "�
           </table>
         </div>
       )}
-      <BiDataTable label={title} heads={["항목","값","비중"]} rows={parts.map(p=>[p.label,format(p.value),pct(p.value)])}/>
+      {showTable && <BiDataTable label={title} heads={["항목","값","비중"]} rows={parts.map(p=>[p.label,format(p.value),pct(p.value)])}/>}
     </figure>
   );
 }

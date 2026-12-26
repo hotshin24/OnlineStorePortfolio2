@@ -1,4 +1,7 @@
-import { DonutChart } from "../../components/ui/DonutChart";
+import { useQuery } from "@tanstack/react-query";
+import { fetchProductsResult } from "../../lib/stats";
+import { Treemap } from "../../components/ui/Treemap";
+import { won } from "../../lib/format";
 import { RatioGauge } from "../../components/ui/RatioGauge";
 import { StackBars } from "../../components/ui/StackBars";
 import { Link } from "react-router";
@@ -39,7 +42,7 @@ export function ProductsDashboard() {
         return (
           <>
             <Section id="prd-status" title="상품 현황" note="담당 브랜드 범위" link={<Link to="/products/styles">상품 목록 ›</Link>}>
-              <KpiGrid colored label="상품 현황" items={[
+              <KpiGrid showTable={false} colored label="상품 현황" items={[
                 { key: "all", label: "전체 등록", value: n(st.ALL), unit: "개", to: "/products/styles" },
                 { key: "on", label: "판매 중", value: n(st.ON_SALE), unit: "개", to: go("saleStatus=ON_SALE") },
                 { key: "ready", label: "판매 예정", value: n(st.READY), unit: "개", to: go("saleStatus=READY") },
@@ -50,10 +53,7 @@ export function ProductsDashboard() {
               ]} />
             </Section>
             <div className={d.insights}>
-              <Section id="prd-mix" title="판매 상태 구성" note="전체 등록 상품 중 판매 상태의 몫">
-                <div className={d.primarySnapshot}><StackBars label="상품 판매 상태" unit="개" empty="판매 상태 자료 없음" bars={[["ON_SALE", "판매 중"], ["READY", "판매 예정"], ["SUSPENDED", "판매 중지"], ["DISCONTINUED", "단종"]].filter(([k]) => typeof st[k] === "number").map(([k, name]) => ({ key: k, name, parts: [{ name, value: n(st[k]) }] }))} /></div>
-                <details><summary>구성비 보기</summary><DonutChart title="상품 판매 상태" format={(v) => `${num(v)}개`} parts={[["ON_SALE", "판매 중"], ["READY", "판매 예정"], ["SUSPENDED", "판매 중지"], ["DISCONTINUED", "단종"]].filter(([k]) => typeof st[k] === "number").map(([k, label]) => ({ label, value: n(st[k]) }))} /></details>
-              </Section>
+              <CategoryMap today={data.baseAt.slice(0,10)} baseAt={data.baseAt} allowed={can(me, "SYS_STAT_PRODUCT")} />
               <Section id="prd-ratio" title="품절 비율" note="판매 중 SKU · 두 창고 주문 가능 합계 0">
                 <RatioGauge used={n(st.SOLD_OUT_SKU)} limit={n(st.ON_SALE_SKU)} label="품절 SKU 비율" description={`${num(n(st.SOLD_OUT_SKU))} / ${num(n(st.ON_SALE_SKU))}개`} />
                 <p>{num(n(st.SOLD_OUT_SKU))} / {num(n(st.ON_SALE_SKU))}개</p>
@@ -101,4 +101,21 @@ export function ProductsDashboard() {
       }}
     </DashboardFrame>
   );
+}
+
+/** 기존 상품 통계의 분류별 순판매 금액. 재고 수량이나 상품 등록 수와 섞지 않는다. */
+function CategoryMap({ today, baseAt, allowed }: { today: string; baseAt: string; allowed: boolean }) {
+  const from = `${today.slice(0,8)}01`;
+  const q = useQuery({ queryKey:["productDashboardCategories",from,today,baseAt], enabled:allowed,
+    queryFn:() => fetchProductsResult(new URLSearchParams({from,to:today,groupBy:"CATEGORY",limit:"500"})),
+    staleTime:60_000, refetchOnWindowFocus:false });
+  const list = q.data?.rows ?? [], hidden = list.filter(r => typeof r.netAmt !== "number" || r.netAmt <= 0).length;
+  return <Section id="prd-category" title="상품 분류별 판매 트리맵" note={`${from}~${today} · 순판매 금액 · 등록 상품 수가 아님`}>
+    {!allowed ? <p>상품 판매 통계 조회 권한이 필요합니다.</p> : q.isPending ? <p>분류별 판매 자료를 불러오는 중입니다.</p> : q.isError ? <p role="alert">분류별 판매 자료를 읽지 못했습니다. <button type="button" onClick={() => q.refetch()}>다시 시도</button></p> : <>
+      <Treemap showTable={false} label="관리 분류별 순판매 금액" format={won} items={list.filter(r=>typeof r.netAmt === "number" && r.netAmt>0).map(r=>({key:String(r.keyId),label:String(r.keyNm),value:r.netAmt as number}))} />
+      <p className={d.cellSub}>상품 통계 조회 범위의 판매 금액입니다. 위 담당 브랜드의 등록 상품 수와 기준이 다릅니다. 할인 전 금액에서 취소·반품을 뺀 기존 상품 판매 집계입니다. 오늘은 진행 중이며 원장 대조 전입니다. 0 이하 또는 미집계 {hidden}개는 표에만 표시합니다.{list.length >= 500 && " 최대 500개 분류입니다."}</p>
+      {!!q.data?.coverage?.missingDates.length && <p>일 집계가 없는 날짜 {q.data.coverage.missingDates.length}일이 있습니다.</p>}
+      <details><summary>표로 보기</summary><div className={table.wrap}><table className={table.table}><thead><tr><th>분류</th><th>순판매 금액</th></tr></thead><tbody>{list.map(r=><tr key={String(r.keyId)}><td>{String(r.keyNm)}</td><td>{typeof r.netAmt === "number" ? won(r.netAmt) : "미집계"}</td></tr>)}</tbody></table></div></details>
+    </>}
+  </Section>;
 }
