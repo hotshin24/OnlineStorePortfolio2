@@ -59,8 +59,8 @@ export async function addToBag(skuId: number, qty = 1, maxQty = BAG_MAX_QTY): Pr
   return "";
 }
 
-export function setBagQty(skuId: number, qty: number): void {
-  if (usesMemberBag()) return void setMemberQty(skuId, qty);
+export function setBagQty(skuId: number, qty: number): Promise<string> | void {
+  if (usesMemberBag()) return setMemberQty(skuId, qty);
   writeBag(readBag().map((l) => (l.skuId === skuId ? { ...l, qty: clampQty(qty) } : l)));
 }
 
@@ -80,8 +80,8 @@ export function replaceBagSku(fromSkuId: number, toSkuId: number): void {
   }
 }
 
-export function removeFromBag(...skuIds: number[]): void {
-  if (usesMemberBag()) return void removeMember(skuIds);
+export function removeFromBag(...skuIds: number[]): Promise<string> | void {
+  if (usesMemberBag()) return removeMember(skuIds);
   writeBag(readBag().filter((l) => !skuIds.includes(l.skuId)));
 }
 
