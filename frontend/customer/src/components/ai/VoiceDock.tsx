@@ -16,6 +16,7 @@ import { hasLongNumber, isStopWord, listen, micAllowed, micName, readCommand, sp
 import { closeDock, markVoiceCheckout, readChosen, setAiFocus, useAiFocus, useDock } from "@/lib/voiceStore";
 import { voiceAnswerText } from "@/lib/voiceAnswer";
 import { MIC_ERRORS } from "@/lib/voiceText";
+import { RepeatBag } from "@/lib/voiceRepeat";
 import { TurnState } from "./AiConversation";
 import styles from "./VoiceDock.module.css";
 
@@ -53,6 +54,8 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const allowed = micAllowed(path);
   const c = useAiConversation(aiApi, AGENT.voice, AGENT.voice);
   const [gate] = useState(createActionGate);
+  const [repeatBag] = useState(() => new RepeatBag());
+  const adding = useRef(false);
   const [text, setText] = useState("");
   const [interim, setInterim] = useState("");
   const [listening, setListening] = useState(false);
@@ -143,21 +146,32 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   /** 담는 순간의 판매 가능과 한도를 다시 보고 담는다 */
   const add = useCallback(
     async (skuId: number, qty: number) => {
-      const now = await readSku(skuId), before = inBag(skuId);
-      const bad = addProblem(now, qty, before);
-      const problem = bad ? "" : await addToBag(skuId, qty);
-      if (bad || problem) {
-        const why = bad === "limit" ? LIMIT : bad ? GONE : problem;
-        setError(why);
-        read(why);
-        return;
+      if (adding.current) return;
+      adding.current = true;
+      repeatBag.clear();
+      try {
+        const now = await readSku(skuId), before = inBag(skuId);
+        const bad = addProblem(now, qty, before);
+        const problem = bad ? "" : await addToBag(skuId, qty);
+        if (bad || problem) {
+          const why = bad === "limit" ? LIMIT : bad ? GONE : problem;
+          setError(why);
+          read(why);
+          return;
+        }
+        setAiFocus({ styleNo: now!.styleNo, skuId });
+        const text = `${now!.styleNm}, ${now!.colorDisplayNm}, ${now!.sizeCd} 사이즈 ${qty}개를 담았어요.`;
+        setDone({ text, undo: { skuId, qty } });
+        repeatBag.succeeded(skuId);
+        read(text);
+      } catch {
+        setError("담지 못했어요. 다시 시도해 주세요.");
+        read("담지 못했어요. 다시 시도해 주세요.");
+      } finally {
+        adding.current = false;
       }
-      setAiFocus({ styleNo: now!.styleNo, skuId });
-      const text = `${now!.styleNm}, ${now!.colorDisplayNm}, ${now!.sizeCd} 사이즈 ${qty}개를 담았어요.`;
-      setDone({ text, undo: { skuId, qty } });
-      read(text);
     },
-    [read],
+    [read, repeatBag],
   );
 
   const perform = useCallback(
@@ -269,10 +283,24 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       else read(said.current);
       return;
     }
-    if (c.busy) {
+    if (c.busy || adding.current) {
       setText(q);
       return;
     }
+    const repeatSku = repeatBag.request(q);
+    if (repeatSku !== undefined) {
+      setText("");
+      setOffer(null);
+      setDone(null);
+      if (repeatSku === null || !inBag(repeatSku)) {
+        repeatBag.clear();
+        const question = "어떤 상품을 더 담을까요? 상품과 색, 사이즈를 골라 주세요.";
+        setDone({ text: question });
+        read(question);
+      } else void add(repeatSku, 1);
+      return;
+    }
+    repeatBag.clear();
     setDone(null);
     setOffer(null);
     seen.current = readChosen()?.skuId ?? null;
@@ -335,6 +363,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
 
   /** 담은 만큼만 뺀다. 그사이 고객이 수량을 바꿨으면 바꾼 것을 지키지 않고 옛 수량으로 돌리지 않게 */
   function undo(u: NonNullable<Done["undo"]>) {
+    repeatBag.clear();
     const left = inBag(u.skuId) - u.qty;
     if (left > 0) setBagQty(u.skuId, left);
     else removeFromBag(u.skuId);
