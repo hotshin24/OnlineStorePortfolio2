@@ -62,7 +62,7 @@ public final class ExpoBacklog {
         return "READY";
     }
     static LocalDateTime shipAt(BusinessCalendar calendar, Map<String,Object> r) {
-        var paid = ((java.sql.Timestamp)r.get("PAYMENT_COMPLETED_AT")).toLocalDateTime();
+        var paid = (LocalDateTime) r.get("PAYMENT_COMPLETED_AT");
         var due = ((java.sql.Date)r.get("DUE")).toLocalDate();
         int days = (int)(1 + n(r,"ORDER_ID") % 2);
         var day = calendar.plusBusinessDays(paid.toLocalDate(), days);
@@ -126,7 +126,7 @@ public final class ExpoBacklog {
                             var row=local.jdbc.queryForMap(ROW,id);
                             if (!reason(row).equals("READY")) throw new IllegalStateException("선정 뒤 상태 변경: "+reason(row));
                             var ship=shipAt(calendar,row);
-                            if (((java.sql.Timestamp)row.get("REQUESTED_AT")).toLocalDateTime().isAfter(ship))
+                            if (((LocalDateTime) row.get("REQUESTED_AT")).isAfter(ship))
                                 throw new IllegalStateException("REQUEST_AFTER_SHIP");
                             local.clock.set(ship.minusMinutes(1));
                             var order=new DemoOrders.Order(ExpoOrders.member(n(row,"MEMBER_ID"),0),SalesChannel.valueOf((String)row.get("SALES_CHANNEL_CD")));
