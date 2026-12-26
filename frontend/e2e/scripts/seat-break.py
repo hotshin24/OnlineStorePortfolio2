@@ -1,0 +1,44 @@
+"""실제 AI 자리를 켜는 도중에 끊어 본다 (13번, 가짜 업체). 문이 곧 닫히고 가짜 모델로 돌아와야 한다.  python3 seat-break.py [ctrlc|close|kill9|stuck ...]"""
+import os, pty, signal, subprocess, sys, time
+D = os.path.dirname(os.path.abspath(__file__)); L = os.path.join(D, "../.logs"); SEAT = os.path.join(D, "real-seat.sh"); bad = 0
+def ports(*ps): return [p for p in ps if subprocess.run(["lsof", "-nP", "-t", f"-iTCP:{p}", "-sTCP:LISTEN"], capture_output=True).stdout]
+def wait(what, sec, f):
+    t = time.time()
+    while time.time() - t < sec:
+        if f(): return time.time() - t
+        time.sleep(.2)
+    raise SystemExit(f"FAIL {what}: {sec}초 안에 되지 않음")
+def row(ok, text):
+    global bad; bad += not ok; print("통과" if ok else "틀림", text, flush=True)
+def fresh(name, since): p = os.path.join(L, name); return os.path.exists(p) and os.path.getmtime(p) >= since
+def on():
+    pid, fd = pty.fork()
+    if pid == 0: os.execvp("bash", ["bash", SEAT, "on", "--rehearsal"])
+    os.set_blocking(fd, False); return pid, fd
+def drain(fd):
+    try:
+        while os.read(fd, 65536): pass
+    except OSError: pass
+WHEN = {"ctrlc": ("문만 열렸을 때 Ctrl-C", lambda s: ports(8398)), "close": ("서버를 바꾸는 중에 창 닫기", lambda s: fresh("seat-server.log", s) and ports(8398) and not ports(8199)), "kill9": ("1:1을 확인하는 중에 강제로 꺼짐", lambda s: fresh("seat-hidden.log", s))}
+for k in sys.argv[1:] or [*WHEN, "stuck"]:
+    if k == "stuck":   # 문이 끄라는 신호를 듣지 않으면 "더는 돈이 나가지 않습니다"라고 말하지 않는다
+        p = subprocess.Popen([sys.executable, "-c", "import signal,time;signal.signal(signal.SIGTERM,signal.SIG_IGN);time.sleep(600)"]); time.sleep(1)
+        open(os.path.join(L, "seat.gate.pid"), "w").write(str(p.pid)); open(os.path.join(L, "seat.pids"), "a").close()
+        r = subprocess.run(["bash", SEAT, "off"], capture_output=True, text=True); o = r.stdout + r.stderr
+        row(r.returncode != 0 and "더는 돈이" not in o and "닫히지 않았습니다" in o and bool(ports(8199)), f"문이 꺼지지 않을 때의 끄기: 끝값 {r.returncode}, {o.strip()[-90:]}"); p.kill(); p.wait(); os.remove(os.path.join(L, "seat.gate.pid")); os.remove(os.path.join(L, "seat.pids")); continue
+    name, ready = WHEN[k]; since = time.time(); pid, fd = on()
+    def step():
+        drain(fd); done, st = os.waitpid(pid, os.WNOHANG)
+        if done: raise SystemExit(f"FAIL {name}: 끊기 전에 끝남 {st}")
+        return ready(since)
+    wait(name, 240, step); t = time.time()
+    if k == "ctrlc": os.write(fd, b"\x03")
+    elif k == "close": os.close(fd)
+    else: os.kill(pid, signal.SIGKILL)
+    shut = wait(name + ": 문 닫힘", 60, lambda: not ports(8398)); again = wait(name + ": 되돌림", 300, lambda: not os.path.exists(os.path.join(L, "seat.starting")) and ports(8199))
+    try: os.waitpid(pid, 0)
+    except ChildProcessError: pass
+    if k != "close": os.close(fd)
+    left = ports(8397, 8398, 5197); marks = [f for f in ("seat.pids", "seat.gate.pid", "seat.starting") if os.path.exists(os.path.join(L, f))]; bar = os.path.exists(os.path.join(D, "../../admin/dist-show/index.html.fake"))
+    row(shut < 15 and not left and not marks and not bar, f"{name}: 문이 닫히기까지 {shut:.1f}초, 테스트 모델로 돌아오기까지 {again:.0f}초, 남은 포트 {left}, 남은 표식 {marks}")
+sys.exit(bool(bad))

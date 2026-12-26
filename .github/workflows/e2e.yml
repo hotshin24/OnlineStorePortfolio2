@@ -36,7 +36,10 @@ jobs:
           NO() { if "$@" >/dev/null 2>&1; then echo "되면 안 되는 것이 됨: $*"; exit 1; fi; }
           NO bash $S/real-seat.sh on
           bash $S/real-seat.sh ready
+          python3 $S/seat-break.py; cat frontend/e2e/.logs/seat-undo.log frontend/e2e/.logs/seat-guard.log
+          printf x >> frontend/e2e/.logs/seat.jar; NO bash $S/real-seat.sh on --rehearsal; truncate -s -1 frontend/e2e/.logs/seat.jar
           date +%T; bash $S/real-seat.sh on --rehearsal; date +%T; T HACDSSEAT; bash $S/real-seat.sh times
+          grep -a "FACT|숨김" frontend/e2e/.logs/seat-hidden.log
           curl -s http://127.0.0.1:8398/health
           date +%T; bash $S/real-seat.sh fake; date +%T; NO curl -s -m 2 http://127.0.0.1:8398/health -o /dev/null; NO grep -q seat-bar frontend/admin/dist-show/index.html; curl -sf http://127.0.0.1:5199/ -o /dev/null
           mv frontend/e2e/.logs/rehearsal-vc /tmp/vc1; bash $S/real-seat.sh on --rehearsal; T HACDSSEAT; NO bash $S/show-hacds.sh down; bash $S/real-seat.sh off; ls frontend/e2e/.logs/evidence; cat frontend/e2e/.logs/evidence/*.tsv; head -c 300 frontend/e2e/.logs/evidence/01.json; echo; docker ps -a --format '{{.Names}} {{.Status}}'; for p in 5199 8199 8398 8397 5197; do NO curl -s -m 2 http://127.0.0.1:$p/ -o /dev/null; done; NO bash $S/real-seat.sh ready

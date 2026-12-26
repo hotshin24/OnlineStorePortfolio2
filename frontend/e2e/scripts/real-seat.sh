@@ -72,8 +72,33 @@ quiet() {
     [ "$i" = 8 ] && echo "회의가 끝나기를 기다립니다"; sleep 1
   done; return 1
 }
-back() { quiet || bye "회의가 아직 돌고 있어 끄지 않았습니다. 끝난 뒤에 다시 하세요"; stop_port 8199; for p in 8398 8397 5197; do [ -f "$L/seat.pids" ] && stop_port $p; done; rm -f "$L/seat.pids"; [ -f "$HTML.fake" ] && page off; serve FAKE && agents FAKE; }
+# 문이 정말 닫혔나: 띄운 프로그램이 없고 포트도 비었을 때만 0. 이 자리가 띄운 문만 닫는다
+door_shut() { local g; g="$(cat "$L/seat.gate.pid" 2>/dev/null)"; [ -z "$g" ] || ! kill -0 "$g" 2>/dev/null || return 1; [ ! -f "$L/seat.pids" ] || [ -z "$(listen 8398)" ]; }
+close_door() { local g; g="$(cat "$L/seat.gate.pid" 2>/dev/null)"; [ -n "$g" ] && kill "$g" 2>/dev/null; [ -f "$L/seat.pids" ] && stop_port 8398; for _ in $(seq 1 20); do door_shut && break; sleep 0.5; done; door_shut || return 1; rm -f "$L/seat.gate.pid"; [ -f "$L/seat.pids" ] && stop_port 8397; return 0; }
+STUCK="문이 아직 닫히지 않았습니다. 실제 AI로 나갈 수 있으니 더 묻지 말고 13번에 알려 주세요"
+back() {
+  quiet || bye "회의가 아직 돌고 있어 끄지 않았습니다. 끝난 뒤에 다시 하세요"
+  close_door || { echo "$STUCK" >&2; return 1; }
+  stop_port 8199; [ -f "$L/seat.pids" ] && stop_port 5197; rm -f "$L/seat.pids"; [ -f "$HTML.fake" ] && page off; serve FAKE && agents FAKE; local ok=$?; rm -f "$L/seat.starting"; return $ok
+}
+# 켜는 도중에 Ctrl-C, 창 닫기, 오류로 끝나면: 문부터 닫고 가짜 모델로 되돌린다. 이 프로그램이 강제로 꺼져도(kill -9) guard가 같은 일을 한다
+undo() {
+  local c=$?; [ -f "$L/seat.starting" ] && [ "$(cat "$L/seat.starting")" = $$ ] || return $c
+  trap '' INT TERM HUP; exec >>"$L/seat-undo.log" 2>&1; echo "$(date '+%F %T') 켜는 도중에 끝남($c)"
+  if close_door; then echo "$(date +%T) 문 닫힘"; else echo "$(date +%T) $STUCK"; fi
+  back; echo "$(date +%T) 되돌림 $? 8398=[$(listen 8398)]"; return $c
+}
+# 준비한 뒤로 실행 파일, 화면, 스크립트, 코드가 하나도 바뀌지 않았나
+seal() { { shasum -a 256 "$JAR" "$DIR/real-seat.sh" "$DIR/seat-side.mjs" "$DIR/seat-page.js" "$DIR/show-hacds.sh"; find "$R/frontend/admin/dist-show/assets" -type f ! -name '._*' | LC_ALL=C sort | tr '\n' '\0' | xargs -0 cat | shasum -a 256; for d in backend frontend/admin frontend/shared tools/ai_vc; do git -C "$R" rev-parse "HEAD:$d"; done; } 2>&1; }
+trap undo EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
 case "${1:-}" in
+  guard)   # <켜는 프로그램의 번호>
+    trap '' INT TERM HUP; trap - EXIT; while kill -0 "$2" 2>/dev/null; do [ -f "$L/seat.starting" ] || exit 0; sleep 1; done
+    sleep 1; [ "$(cat "$L/seat.starting" 2>/dev/null)" = "$2" ] || exit 0; echo "$(date '+%F %T') 켜던 프로그램이 없어져 guard가 되돌림"
+    if close_door; then echo "$(date +%T) 문 닫힘"; else echo "$(date +%T) $STUCK"; fi; back; echo "$(date +%T) 되돌림 $? 8398=[$(listen 8398)]" ;;
+  seal)    # 13번만: 준비한 뒤 통과한 문의 번호를 적었을 때. 실행 파일과 코드는 그대로여야 한다
+    clean_src && [ "$(seal | grep -v 'real-seat.sh$')" = "$(grep -v 'real-seat.sh$' "$L/seat.seal")" ] || bye "준비한 뒤로 스크립트 말고도 바뀐 것이 있습니다. 새로 준비해야 합니다"
+    seal >"$L/seat.seal"; echo "다시 봉함" ;;
   ready)
     docker ps -a --format '{{.Names}}' | grep -qx "$SEAT_DB" && bye "${SEAT_DB}가 이미 있습니다. 쓴 DB는 다시 쓰지 않습니다"
     clean_src || bye "폴더의 파일이 커밋과 다릅니다. git status를 보세요"
@@ -84,10 +109,11 @@ case "${1:-}" in
     (cd "$R/backend" && nice -n 10 bash ./gradlew -q --no-daemon bootJar) || bye "실행 파일을 짓지 못했습니다"
     cp "$(ls "$R"/backend/build/libs/*.jar | grep -v plain | head -1)" "$JAR" || bye "실행 파일을 옮기지 못했습니다"
     [ "$SEAT_DB" != shop-ai-seat ] || case "$(ledgers)" in 0) echo "실제로 켠 기록: 아직 없음 (다음은 --first)" ;; 3) echo "실제로 켠 기록: 있음 (다음은 --first 없이)" ;; *) bye "실제로 켠 기록이 일부만 있습니다. 13번에 알려 주세요" ;; esac
-    echo "준비됨: $(git -C "$R" rev-parse --short HEAD)" ;;
+    seal >"$L/seat.seal"; echo "준비됨: $(git -C "$R" rev-parse --short HEAD)" ;;
   on)
     REH=; FIRST=; [ "${2:-}" = --rehearsal ] && REH=1; [ "${2:-}" = --first ] && FIRST=--first
     [ -f "$JAR" ] && [ -f "$HTML" ] && [ -n "$(listen 5199)" ] || bye "준비가 끝나지 않았습니다 (real-seat.sh ready)"
+    clean_src && [ "$(seal)" = "$(cat "$L/seat.seal" 2>/dev/null)" ] || bye "준비한 뒤로 실행 파일이나 화면, 스크립트가 바뀌었습니다. 13번에 알려 주세요"
     for p in 8398 8397 5197; do [ -z "$(listen $p)" ] || bye "$p 자리를 다른 프로그램이 쓰고 있습니다"; done
     rm -f "$L/seat.rehearsal"; if [ -n "$REH" ]; then touch "$L/seat.rehearsal"; export VC_DATA="$L/rehearsal-vc" PAID2_MIRROR="$L/rehearsal-vc/mirror"; mkdir -p "$VC_DATA/out"; printf '유료2-자리 %s 0.10 %s 96\n' "$NAME" "${SEAT_DRY_RUNS:-8}" >"$VC_DATA/PAID_OK"; KIND="연습 · 가짜 업체"
     else
@@ -101,24 +127,32 @@ case "${1:-}" in
       grep -E "^유료2-자리 $NAME " "$VC_DATA/PAID_OK" | awk '{print "실제 AI를 켭니다. 돈이 나갑니다: 최대 $" $3 ", 질문 " $4 "번까지."; print "알아 두실 것: 답을 받지 못하고 끊긴 질문도 한 번으로 셉니다. 끊김이 여러 번이면 금액에 닿기 전에 닫힐 수 있고, 고장이 아닙니다."}'; printf '켜려면 네 라고 쓰고 Enter: '; read -r A; [ "$A" = 네 ] || bye "\"네\"가 아니어서 그만두었습니다"
       KIND="실제 AI"
     fi
+    echo $$ >"$L/seat.starting"; nohup bash "$DIR/real-seat.sh" guard $$ >>"$L/seat-guard.log" 2>&1 &
     touch "$L/seat.pids"; MODE="real $FIRST"; [ -n "$REH" ] && MODE="stub ok-1"
     GH="$HOME"; [ -n "$REH" ] && { GH="$L/rehearsal-home"; mkdir -p "$GH"; }   # 연습은 실제 홈에 아무것도 남기지 않는다
     HOME="$GH" nohup node "$GATE" $MODE --seat "$NAME" >"$L/seat-gate.log" 2>&1 &
+    echo $! >"$L/seat.gate.pid"
     nohup node "$DIR/seat-side.mjs" "$L/seat-times.jsonl" >"$L/seat-side.log" 2>&1 &
     for _ in $(seq 1 120); do curl -s -m 1 http://127.0.0.1:8398/health | grep -q '"seat"' && break; sleep 0.5; done
     curl -s -m 1 http://127.0.0.1:8398/health | grep -q '"seat"' || { M="$(grep -m1 "Error:" "$L/seat-gate.log" | cut -c1-200)"; back; echo "$M" >&2; case "$M" in *"처음이 아님"*) bye "앞서 쓴 기록이 있습니다. --first를 빼고 다시 켜세요" ;; *셈*) bye "앞서 쓴 돈의 기록을 확인할 수 없어 켜지 않았습니다. 파일을 만들거나 지우지 말고 13번에 알려 주세요" ;; esac; bye "문이 열리지 않아 가짜 모델로 되돌렸습니다"; }
     stop_port 8199; serve ANTHROPIC; OK=$?
     [ $OK = 0 ] && agents ANTHROPIC && { hidden_ok || { back; bye "회의실 말고도 부를 수 있는 AI가 있거나 확인하지 못해 켜지 않았습니다. 13번에 알려 주세요 ($L/seat-hidden.log)"; }; } && page "$KIND" || { grep -E "IllegalState|Caused by|문이 아니라" "$L/seat-server.log" | head -2 | cut -c1-200; back; bye "서버를 바꾸지 못해 가짜 모델로 되돌렸습니다"; }
-    rm -f "$L/seat-times.jsonl"; record before || echo "기록 없이 켜졌습니다. 13번에 알려 주세요" >&2
+    rm -f "$L/seat-times.jsonl"; record before || { back; bye "시작하는 때의 기록을 남기지 못해 켜지 않았습니다. 13번에 알려 주세요"; }
+    door_shut && { back; bye "문이 도중에 꺼져 켜지 않았습니다. 13번에 알려 주세요"; }
+    rm -f "$L/seat.starting"   # 여기까지 와야 켜진 것이다. 이 뒤에는 창을 닫아도 그대로 켜져 있다
     echo "$KIND 켜짐. Chrome에서 http://127.0.0.1:5199/ai/meeting 을 새로고침하세요. 이제 물어도 됩니다. 끝나면: bash $DIR/real-seat.sh off" ;;
-  fake) back && echo "실제 AI를 껐습니다. 지금은 가짜 모델입니다. 화면을 새로고침하세요" ;;
+  fake) back && echo "문이 닫힌 것을 확인했습니다. 지금은 테스트 모델입니다. 화면을 새로고침하세요" ;;
   off)
     docker ps -a --format '{{.Names}}' | grep -qx "$SEAT_DB" || bye "실제 모델 자리가 없습니다. 아무것도 끄지 않았습니다"
     [ ! -f "$L/seat.pids" ] || quiet || bye "회의가 아직 돌고 있어 끄지 않았습니다. 끝난 뒤에 다시 하세요"
-    for p in 8398 8397; do [ -f "$L/seat.pids" ] && stop_port $p; done   # 돈이 나가는 문을 먼저 닫는다
+    [ ! -f "$L/seat.pids" ] || close_door || { echo "$STUCK" >&2; exit 1; }   # 돈이 나가는 문을 먼저 닫고, 닫힌 것을 본 다음에만 이어 간다
     [ -f "$L/seat.pids" ] && record after
     stop_port 8199; stop_port 5197; [ -f "$L/admin.pid" ] && stop_port 5199
-    docker stop "$SEAT_DB" >/dev/null; rm -f "$L/seat.pids" "$L/admin.pid" "$L/show-hacds.mine"; echo "모두 껐습니다. 더는 돈이 나가지 않습니다. DB($SEAT_DB)와 기록은 남아 있습니다" ;;
+    M=; for p in 8199 5199; do [ -z "$(listen $p)" ] || M="$M $p"; done
+    docker stop "$SEAT_DB" >/dev/null 2>&1; [ "$(docker inspect -f '{{.State.Running}}' "$SEAT_DB" 2>/dev/null)" = false ] || M="$M DB($SEAT_DB)"
+    door_shut && [ -z "$(listen 8398)" ] || { echo "$STUCK" >&2; exit 1; }
+    rm -f "$L/seat.pids" "$L/seat.starting" "$L/admin.pid" "$L/show-hacds.mine"; echo "문이 닫힌 것을 확인했습니다. 더는 돈이 나가지 않습니다. DB($SEAT_DB)와 기록은 남아 있습니다"
+    [ -z "$M" ] || { echo "다만 끄지 못한 것이 있습니다(돈과는 상관없음):$M. 13번에 알려 주세요" >&2; exit 1; } ;;
   ledgers) ledgers ;;
   gate) gate_ok || { echo "통과한 문이 아닙니다: 실제 AI는 켜지지 않습니다"; exit 1; } ;;
   times) python3 - "$L/seat-times.jsonl" <<'P'
