@@ -1,4 +1,4 @@
-import { StackBars } from "../../components/ui/StackBars";
+import { DonutChart } from "../../components/ui/DonutChart";
 import { RatioGauge } from "../../components/ui/RatioGauge";
 import { Link } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
@@ -32,7 +32,16 @@ export function NotificationsDashboard() {
             <Section id="ntf-today" title="오늘 발송 현황" note="오늘 0시~지금 · 보낸 수 = 접수·도달">
               <div className={d.stack}>
                 {measured && <RatioGauge label="발송 성공률" used={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent), 0)} limit={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent) + n(ch[c]?.failed), 0)} description="접수·도달 / (접수·도달 + 실패), 대기·발송 안 함 제외" />}
-                {complete.length > 0 && <StackBars label="오늘 채널별 구성" unit="건" empty="채널 집계 없음" bars={complete.map((c) => ({ key: c, name: label(NOTIFICATION_CHANNEL, c), parts: [{ name: "접수·도달", value: n(ch[c].sent) }, { name: "실패", value: n(ch[c].failed) }, { name: "대기", value: n(ch[c].waiting) }] }))} />}
+                {complete.length > 0 ? <>
+                  <DonutChart title="오늘 채널별 발송 비중" totalLabel="발송" format={(v) => `${num(v)}건`} parts={complete.map((c) => ({ label: label(NOTIFICATION_CHANNEL, c), value: n(ch[c].sent) + n(ch[c].failed) + n(ch[c].waiting) }))} />
+                  <div className={table.wrap}><table className={table.table}>
+                    <thead><tr><th>채널</th><th>접수·도달</th><th>실패</th><th>대기</th></tr></thead>
+                    <tbody>{complete.map((c) => <tr key={c}><th>{label(NOTIFICATION_CHANNEL, c)}</th><td>{num(n(ch[c].sent))}</td><td>{num(n(ch[c].failed))}</td><td>{num(n(ch[c].waiting))}</td></tr>)}</tbody>
+                  </table></div>
+                  <p className={d.cellSub}>접수·도달 + 실패 + 대기의 채널별 비중입니다. 대체 발송은 각 채널의 발송으로 집계합니다.</p>
+                </> : <p className={d.cellSub}>채널별 집계를 읽지 못해 구성비를 표시하지 않습니다.</p>}
+                {complete.length > 0 && complete.length < channelRows.length && <p className={d.cellSub}>집계 항목이 누락된 채널은 구성비에서 제외했습니다.</p>}
+
               </div>
               <KpiGrid colored label="오늘 채널별 발송" items={[
                 { key: "fb", label: "대체 발송", value: n(t.fallback), unit: "건", help: "알림톡 실패 뒤 문자로 다시 보낸 건" },
