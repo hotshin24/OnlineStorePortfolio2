@@ -30,12 +30,12 @@ export function CostGauge({ used, reserved, limit }: { used: number; reserved: n
   const r = 70, half = Math.PI * r, of = (n: number) => (limit > 0 ? Math.max(0, Math.min(1, n / limit)) : 0), a = of(used), b = of(used + reserved), arc = `M 20 90 A ${r} ${r} 0 0 1 160 90`;
   const pct = limit > 0 ? `${(((used + reserved) / limit) * 100).toFixed(1)}%` : "-";
   return (
-    <svg className={styles.gauge} viewBox="0 0 180 104" role="img" aria-label={`하루 한도 ${usd(limit)} 가운데 ${pct} 사용. 실제와 추정 ${usd(used)}, 예약 ${usd(reserved)}`}>
+    <svg className={styles.gauge} viewBox="0 0 180 104" role="img" aria-label={`오늘 하루 한도 ${usd(limit)} 가운데 ${pct} 사용. 실제와 추정 ${usd(used)}, 예약 ${usd(reserved)}`}>
       <defs><linearGradient id="ct-gauge" x1="0" x2="1" y1="0" y2="0"><stop offset="0" className={styles.from} /><stop offset="1" className={styles.to} /></linearGradient></defs>
       <path d={arc} className={styles.gaugeBack} />
       {b > a && <path d={arc} className={styles.gaugeHold} strokeDasharray={`${b * half} ${half}`} />}
       {a > 0 && <path d={arc} className={styles.gaugeUsed} strokeDasharray={`${a * half} ${half}`} />}
-      <text x="90" y="76" className={styles.gaugeNum}>{pct}</text><text x="90" y="96" className={styles.donutSub}>하루 한도 사용률</text>
+      <text x="90" y="76" className={styles.gaugeNum}>{pct}</text><text x="90" y="96" className={styles.donutSub}>오늘 한도 사용률</text>
     </svg>
   );
 }

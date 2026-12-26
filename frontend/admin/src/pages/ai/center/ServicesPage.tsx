@@ -26,12 +26,15 @@ export function ServicesPage() {
   const states = useQuery({ queryKey: ["aiServices"], queryFn: fetchServices, refetchInterval: 30_000 });
   const verified = useQuery({ queryKey: ["aiVerifications"], queryFn: fetchVerifications, refetchInterval: 60_000 });
   const usage = useQuery({ queryKey: ["aiUsage", daysAgo(6), daysAgo(0)], queryFn: () => fetchAiUsage(daysAgo(6), daysAgo(0)) });
+  const today = useQuery({ queryKey: ["aiUsage", daysAgo(0), daysAgo(0)], queryFn: () => fetchAiUsage(daysAgo(0), daysAgo(0)), refetchInterval: 30_000 });
+  // 운영 상태(running)는 예산을 빼고 센 값이다. 오늘 예산이 다 되면 새 요청이 거절되므로 따로 적는다
+  const spent = (use: string) => !!today.data?.budgets.some((b) => (b.code === "TOTAL" || b.code === use) && b.remainingUsd <= 0);
   const now = useQuery({ queryKey: ["ops", "ai"], queryFn: fetchOpsAi, enabled: ops, refetchInterval: 5000 });
   const list = states.data?.services, meeting = agents.some((a) => a.agentCd === AGENT.MEETING);
   const card = (s: AiService, group: string) => {
     const st = list?.find((x) => x.agentCd === s.agentCd), v = verified.data?.items.find((x) => x.agentCd === s.agentCd), active = now.data?.runs.value?.active;
     const cnt = usage.data ? (usage.data.agents.find((a) => a.agentCd === s.agentCd)?.runCnt ?? 0) : null;
-    return <Service key={s.agentCd} s={s} st={st} v={v} running={active ? active.filter((r) => r.agentCd === s.agentCd && r.status === "RUNNING").length : null} cnt={cnt} customer={group === "고객 화면"} meeting={meeting} />;
+    return <Service key={s.agentCd} s={s} st={st} v={v} running={active ? active.filter((r) => r.agentCd === s.agentCd && r.status === "RUNNING").length : null} cnt={cnt} customer={group === "고객 화면"} spent={spent(group === "고객 화면" ? "CUSTOMER" : group === "시험" ? "TEST" : "ADMIN")} meeting={meeting} />;
   };
   return (
     <>
@@ -52,7 +55,7 @@ export function ServicesPage() {
       <StaleNote q={states} /><StaleNote q={verified} />
       {["MODEL_OFF", "SPEND_LIMIT"].filter((r) => list?.length && list.every((x) => x.reasons.includes(r))).map((r) => <p key={r} className={form.notice} role="note">전체 서비스가 신규 요청을 받지 않습니다: {label(STOP_REASON, r)}</p>)}
       <dl className={styles.how}>
-        <div><dt>운영 상태</dt><dd>신규 요청을 받고 있는지 여부. 서버 설정값 기준</dd></div>
+        <div><dt>운영 상태</dt><dd>신규 요청을 받고 있는지 여부. 서버 설정값 기준이며 개인 권한은 반영하지 않음</dd></div>
         <div><dt>검증 상태</dt><dd>개발에 참여하지 않은 담당자의 독립 검증 결과. 테스트 모델과 실제 AI를 구분</dd></div>
         <div><dt>현재 실행</dt><dd>지금 처리 중인 요청 수</dd></div>
       </dl>
@@ -67,7 +70,7 @@ export function ServicesPage() {
   );
 }
 
-function Service({ s, st, v, running, cnt, customer, meeting }: { s: AiService; st?: ServiceState; v?: Verification; running: number | null; cnt: number | null; customer: boolean; meeting: boolean }) {
+function Service({ s, st, v, running, cnt, customer, spent, meeting }: { s: AiService; st?: ServiceState; v?: Verification; running: number | null; cnt: number | null; customer: boolean; spent: boolean; meeting: boolean }) {
   const inMeeting = MEETING_AGENTS.includes(s.agentCd) && s.agentCd !== AGENT.MEETING, enter = s.agentCd === AGENT.MEETING;
   const [mark, text] = v ? VERIFY[v.state] : ["?", "확인 불가"];
   return (
@@ -77,10 +80,11 @@ function Service({ s, st, v, running, cnt, customer, meeting }: { s: AiService; 
         <h3>{s.name}{s.en && <small lang="en">{s.en}</small>}</h3>
       </div>
       <dl className={styles.states}>
-        <div><dt>운영 상태</dt><dd className={!st ? styles.unknown : st.running ? styles.run : styles.stop}>{!st ? "? 확인 불가" : st.running ? "● 운영 중" : "❚❚ 중지"}</dd></div>
+        <div><dt>운영 상태</dt><dd className={!st ? styles.unknown : st.running ? (spent ? styles.spent : styles.run) : styles.stop}>{!st ? "? 확인 불가" : st.running ? `● 운영 중${spent ? " · 오늘 예산 소진" : ""}` : "❚❚ 중지"}</dd></div>
         <div><dt>검증 상태</dt><dd className={v ? styles[v.state] : styles.unknown}>{mark} {text}</dd></div>
         <div><dt>현재 실행</dt><dd>{running === null ? "? 확인 불가" : running > 0 ? <b>▶ {num(running)}건 처리 중</b> : "대기 중"}</dd></div>
       </dl>
+      {st?.running && spent && <p className={styles.why}>오늘 예산이 소진되어 신규 요청이 거절됩니다. 예산은 다음 날 초기화됩니다.</p>}
       {st && !st.running && <p className={styles.why}>중지 사유: {st.reasons.length ? st.reasons.map((r) => label(STOP_REASON, r)).join(", ") : "확인 불가"}</p>}
       {st && !st.running && OPEN_PARTS[s.agentCd] && <p className={styles.inside}>{OPEN_PARTS[s.agentCd]}</p>}
       {inMeeting && (st && !st.running && st.worksInMeeting ? <p className={styles.inside}><b>HACDS에서 사용 가능</b> 단독 실행은 중지되었으나 운영 회의실에서는 참여 에이전트로 동작합니다.</p>

@@ -151,6 +151,13 @@ test("서버 전체가 요청을 받지 않으면 한 번 크게 알리고, 회�
   await expect(page.getByText("HACDS 운영 회의실에서도 현재 사용할 수 없습니다.")).toHaveCount(4);
 });
 
+test("고객 예산이 소진되면 운영 중인 고객 서비스에만 따로 표시한다", async ({ page }) => {
+  const u = usage(true);
+  await open(page, "/ai/services", true, { usage: [{ ...u, budgets: u.budgets.map((b) => (b.code === "CUSTOMER" ? { ...b, remainingUsd: 0 } : b)) }, 200] });
+  await expect(page.getByText("● 운영 중 · 오늘 예산 소진")).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "관리자 화면 9개" })).not.toContainText("오늘 예산 소진");
+});
+
 test("메뉴: 맨 위 한 묶음의 일곱 항목이 열리고, 지금 화면 하나만 켜진다", async ({ page }) => {
   await open(page, "/ai");
   const nav = page.getByRole("navigation", { name: "관리자 메뉴" });
