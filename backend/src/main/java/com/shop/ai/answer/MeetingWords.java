@@ -48,10 +48,12 @@ public final class MeetingWords {
     public static String key(Collection<Outcome> evidence, Function<String, Goods> goods) {
         Outcome o = evidence.stream().filter(com.shop.ai.tool.AiSeen::read).min(Comparator.comparingInt(x -> KEYS.contains(x.tool()) ? KEYS.indexOf(x.tool()) : KEYS.size())).orElse(null);
         if (o == null) return null;
-        if (o.tool().equals("price_requests") && o.args() != null && "PENDING".equals(o.args().get("approval")))
+        if (o.tool().equals("price_requests") && o.args() != null && "PENDING".equals(o.args().get("approval")) && o.args().get("styleNo") == null && o.args().get("waitingForMe") == null)
             return (o.brands() == null || o.brands().all() ? "" : "담당 브랜드에 ") + (o.totalCnt() == 0 ? "결재를 기다리는 가격 변경 요청이 없습니다." : "결재를 기다리는 가격 변경 요청이 " + Ko.n(o.totalCnt()) + "건 있습니다.");
-        String[] said = line(o, goods).split("(?<=다\\.) ");
-        return said.length > 1 && (o.tool().equals("today_todo") || o.tool().equals("stock_search")) ? said[0] + " " + said[1] : said[0];
+        String all = line(o, goods);
+        if (o.tool().equals("payment_exceptions")) return all;   // 더 있을 수 있다는 말과 조회하지 않은 것까지 한 뜻이다 (HX-51)
+        String[] said = all.split("(?<=다\\.) ");
+        return said.length > 1 && (o.tool().equals("today_todo") || o.tool().equals("stock_search")) ? said[0] + " " + said[1] : said[0] + (o.tool().equals("sales_stat") || o.tool().equals("product_stat") ? today(o) : "");   // 오늘이 든 기간은 아직 늘어난다 (HX-51)
     }
 
     /** 매일 검증은 조회한 줄 수가 아니라 서버가 센 오늘의 검사로 */
