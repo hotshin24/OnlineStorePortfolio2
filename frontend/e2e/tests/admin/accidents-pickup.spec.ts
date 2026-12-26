@@ -26,11 +26,17 @@ test("회수 사고: 반품 상품이 회수 중 분실 → 청구액 낮추기�
   const claimNo = (await returns([{ orderItemNo, qty: 1, reasonCd: "SIZE_TOO_SMALL" }])).claims[0].claimNo;
 
   const { pickupRequestId } = await admin.call<{ pickupRequestId: number }>("POST", "/api/admin/pickup-requests", { claimNo, desiredPickupDt: null, requestNote: null });
-  type Pickup = { items: { PICKUP_REQUEST_ITEM_ID: number; BOOKABLE_QTY: number }[]; boxes: { PICKUP_WAYBILL_ID: number }[] };
+  type Pickup = { items: { PICKUP_REQUEST_ITEM_ID: number; BOOKABLE_QTY: number }[]; boxes: { PICKUP_WAYBILL_ID: number; TRACKING_NO: string; EXPECTED_DELIVERY_DT: string | null }[] };
   const pickup = () => admin.call<Pickup>("GET", `/api/admin/pickup-requests/${pickupRequestId}`, undefined, { "X-Access-Reason": "ORDER_DELIVERY" });
   const item = (await pickup()).items[0];
   await admin.call("POST", "/api/admin/pickups", { pickupRequestIds: [pickupRequestId], boxes: [{ boxSizeCd: "SMALL", lines: [{ pickupRequestItemId: item.PICKUP_REQUEST_ITEM_ID, qty: item.BOOKABLE_QTY }] }], overLimitReason: null });
-  const waybillId = (await pickup()).boxes[0].PICKUP_WAYBILL_ID;
+  const booked = (await pickup()).boxes[0];
+  const waybillId = booked.PICKUP_WAYBILL_ID;
+  // 근거: dlv_content.py DC-26 A·DC-269 A, 33번 C33-023 — 회수 도착 예정일은 집화 소식 뒤 생긴다.
+  await page.waitForTimeout(1100);
+  await admin.call("POST", "/api/admin/demo/tracking-events", { trackingNo: booked.TRACKING_NO, code: "PICKUP", name: "집화", occurredAt: now(), location: "시험 영업소", failureCode: null });
+  await admin.runJob("DLV_TRACKING_POLL");
+  await expect.poll(async () => (await pickup()).boxes[0].EXPECTED_DELIVERY_DT, { timeout: 60_000 }).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
   const base = "/api/admin/accidents/pickup";
   const { accidentId } = await admin.call<{ accidentId: number }>("POST", base, { waybillId, type: "TOTAL_LOSS", detection: "COURIER_NOTICE", detectedAt: now(), description: `시험 회수 분실 ${browserName}`, responsibleAdminId: null, nextFollowupAt: null, recoveredDt: null, pastChecked: false });
