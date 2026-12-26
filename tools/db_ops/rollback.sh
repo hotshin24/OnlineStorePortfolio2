@@ -32,6 +32,8 @@ SHAPE="SELECT CONCAT_WS(',', (SELECT COUNT(*) FROM information_schema.ROUTINES W
  (SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CHECK_CLAUSE LIKE '%SYS_PII_BREACH_SUSPECTED%'),
  (SELECT COUNT(*) FROM SYS_CODE WHERE CODE_ID IN (104653, 104654, 104655)),
  (SELECT CHECK_CLAUSE LIKE '%TRANSFER%' FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'CK_INV_INBOUND_PLAN_COMMITTED_QTY'))"
+# V45: 검사에 새 사유가 있으면 1, 새 코드 2개. 끝났으면 3, 규칙만 바뀌고 멈췄으면 1
+SHAPE45="SELECT (SELECT CHECK_CLAUSE LIKE '%NOT_AVAILABLE%' FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'CK_SYS_AI_RUN_FAILURE_REASON_CD') + (SELECT COUNT(*) FROM SYS_CODE WHERE CODE_ID IN (104967, 104968))"
 admin_id(){
  local a; case "$1" in ''|*[!A-Za-z0-9._-]*) echo "최고 관리자의 로그인 ID를 적는다" >&2; return 1;; esac
  a=$(root -e "SELECT a.ADMIN_USER_ID FROM SYS_ADMIN_USER a JOIN SYS_ADMIN_USER_ROLE u ON u.ADMIN_USER_ID = a.ADMIN_USER_ID AND u.REVOKED_AT IS NULL JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = u.ADMIN_ROLE_ID AND r.ROLE_CD = 'SUPER_ADMIN' WHERE a.LOGIN_ID = '$1' LIMIT 1")
@@ -40,8 +42,9 @@ sessions(){ root -e "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE U
 
 check(){
  local v s n; v=$(V); s=$(root -e "$SHAPE")
- [ "$v" = 44 ] && ok "DB 버전 44" || no "DB 버전 $v (44에서만 시험함)"
+ case "$v" in 44|45) ok "DB 버전 $v";; *) no "DB 버전 $v (44와 45에서만 시험함)";; esac
  [ "$(root -e "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 0")" = 0 ] && ok "실패한 기록 없음" || no "실패한 기록이 있음. 복구 문서 1장으로"
+ [ "$v" != 45 ] || { [ "$(root -e "$SHAPE45")" = 3 ] && ok "V45가 끝까지 들어감" || no "V45가 끝까지 들어가지 않음. 복구 문서 1장으로"; }
  [ "$s" = 2,1,2,3,1 ] && ok "V42~V44가 끝까지 들어감" || no "V42~V44가 끝까지 들어가지 않음 ($s). 복구 문서 1장으로"
  n=$(root -e "SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD IN ($NEWKIND) AND (NOTIFICATION_SEND_STATUS_CD IN ('PENDING', 'SENDING') OR (NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED' AND RESULT_CONFIRMED_AT IS NULL))")
  [ "$n" = 0 ] && ok "옛 서버가 모르는 종류의 통지 가운데 끝나지 않은 것 없음" || no "옛 서버가 모르는 종류의 통지 ${n}건이 끝나지 않음. 새 서버에서 끝낸 뒤에"
