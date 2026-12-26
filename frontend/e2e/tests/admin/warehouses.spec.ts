@@ -41,3 +41,25 @@ test("로케이션 등록 → 용도 변경 → 사용 중지 → 다시 사용"
   await expect(loc.getByRole("button", { name: "사용 중지", exact: true })).toBeVisible();
   await expect(loc.getByRole("button", { name: "다시 사용", exact: true })).toHaveCount(0);
 });
+
+// 근거: wms_content.py WC-2 A·WC-3 A — 송장 표시 이름 변경은 저장·재조회되며 공용 창고 값은 반드시 복원한다.
+test("창고 자체 편집: 송장 이름 변경 → 새로고침 → 원복", async ({ page, admin, browserName }) => {
+  const warehouses = await admin.call<{ warehouseId: number; warehouseCd: string }[]>("GET", "/api/admin/warehouses");
+  const w = warehouses[["chromium", "firefox", "webkit"].indexOf(browserName)];
+  expect(w, "브라우저별로 분리할 창고가 필요함").toBeTruthy();
+  const read = () => admin.call<{ waybillDisplayNm: string | null }>("GET", `/api/admin/warehouses/${w.warehouseId}`);
+  const before = (await read()).waybillDisplayNm;
+  const name = `화면시험 ${Date.now().toString(36)}`;
+  const change = async (value: string) => {
+    await page.goto(`/warehouses/${w.warehouseId}`);
+    await page.getByRole("button", { name: "편집", exact: true }).click();
+    const d = dialog(page, `${w.warehouseCd} 송장·택배·담당 편집`);
+    await d.getByLabel("송장 보내는 곳 이름", { exact: true }).fill(value);
+    await d.getByRole("button", { name: "저장", exact: true }).click();
+    await expect(d).toBeHidden();
+    await page.reload();
+    expect((await read()).waybillDisplayNm).toBe(value || null);
+    if (value) await expect(page.locator("main")).toContainText(value);
+  };
+  try { await change(name); } finally { await change(before ?? ""); }
+});

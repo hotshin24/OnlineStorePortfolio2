@@ -120,3 +120,46 @@ test("외부 업체: 등록 → 편집 → 사용 중지 → 다시 사용", asy
   await expect(card(page, "업체 정보")).toContainText("02-1234-5678");
   await expect(card(page, "사용 상태").getByRole("button", { name: "사용 중지" })).toBeVisible();
 });
+
+// 근거: common_content.py CM-19 A·CM-22 A — CHECK 없는 일반 그룹은 값 추가·이름 변경·사용 중지가 가능하고 행은 보존한다.
+test("공통코드 값: 새 값 생성 → 이름 변경 → 재조회 → 사용 중지", async ({ page, admin }) => {
+  type Value = { codeId: number; codeCd: string; codeNm: string; useYn: string; rowVer: number };
+  type Group = { codeGroupCd: string; checkColumnCnt: number; policyGroupYn: string; attrs: unknown[]; values: Value[] };
+  const groups = await admin.call<Group[]>("GET", "/api/admin/codes/groups");
+  let group: Group | undefined;
+  for (const g of groups.filter(g => g.checkColumnCnt === 0 && g.policyGroupYn !== "Y")) {
+    const detail = await admin.call<Group>("GET", `/api/admin/codes/groups/${g.codeGroupCd}`);
+    if (detail.attrs.length === 0) { group = detail; break; }
+  }
+  expect(group, "필수 속성이 없는 편집 가능 그룹 필요").toBeTruthy();
+  const path = `/api/admin/codes/groups/${group!.codeGroupCd}`;
+  const code = `E2E_${Date.now().toString(36).toUpperCase()}_${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  const read = async () => (await admin.call<Group>("GET", path)).values.find(v => v.codeCd === code);
+  const row = () => page.locator("main tbody tr").filter({ hasText: code });
+  try {
+    await page.goto(`/codes?group=${group!.codeGroupCd}`);
+    await page.getByRole("button", { name: "값 추가", exact: true }).click();
+    const d = dialog(page, `${group!.codeGroupCd}에 값 추가`);
+    await expect(d.getByRole("button", { name: "더하기", exact: true })).toBeDisabled();
+    await d.getByLabel(/^코드 /).fill(code);
+    await d.getByLabel("이름", { exact: true }).fill(code);
+    await d.getByLabel("영문 이름", { exact: true }).fill(code);
+    await d.getByRole("button", { name: "더하기", exact: true }).click();
+    await expect(d).toBeHidden();
+    await page.reload();
+    await expect(row()).toContainText(code);
+    expect(await read()).toMatchObject({ codeNm: code, useYn: "Y" });
+    await row().getByRole("button", { name: "수정", exact: true }).click();
+    const edit = dialog(page, `${group!.codeGroupCd}.${code} 수정`);
+    await edit.getByLabel("이름", { exact: true }).fill(`${code} 수정`);
+    await edit.getByRole("button", { name: "저장", exact: true }).click();
+    await expect(edit).toBeHidden();
+    await page.reload();
+    await expect(row()).toContainText(`${code} 수정`);
+    expect((await read())?.codeNm).toBe(`${code} 수정`);
+  } finally {
+    const value = await read();
+    if (value?.useYn === "Y") await admin.call("PUT", `/api/admin/codes/values/${value.codeId}`, { codeNm: value.codeNm, codeEnglishNm: code, useYn: "N", rowVer: value.rowVer });
+    if (value) { expect((await read())?.useYn).toBe("N"); await page.reload(); await expect(row()).toContainText("N"); }
+  }
+});

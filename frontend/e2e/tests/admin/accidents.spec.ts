@@ -128,8 +128,11 @@ test("배송 사고: 청구액 낮추기의 반려·철회·무효·승인, 청�
     await page.goto(`/delivery-accidents/shipment/${a}`);
     await page.getByRole("button", { name: "청구액 고치기", exact: true }).click();
     await dialog(page, "청구액 고치기").getByRole("textbox", { name: /^새 청구액/ }).fill(String(half + 1));
+    // 근거: D23-57 — 증액 저장이 커밋된 뒤 읽어야 하며 고정 안내 문구는 완료 신호가 아니다.
+    const savedClaim = page.waitForResponse(r => r.request().method() === "PUT" && new URL(r.url()).pathname === `${base}/${a}/claim`);
     await dialog(page, "청구액 고치기").getByRole("button", { name: "저장", exact: true }).click();
-    await expect(page.getByText("청구액을").first()).toBeVisible();
+    expect((await savedClaim).ok()).toBe(true);
+    await expect(dialog(page, "청구액 고치기")).toBeHidden();
     expect((await read(a)).accident.compensationClaimAmt).toBe(half + 1);
 
     const r5 = await ask(a, "끝내기", "끝내기", (d) => choose(d.getByRole("combobox", { name: "끝내는 까닭 (필수)" }), "CLAIM_WITHDRAWN"));

@@ -11,7 +11,7 @@ test("장바구니 쪽: 수량 늘리고 줄이기, 지우면 빈 장바구니",
   await page.goto("/bag");
   const qty = page.getByRole("group", { name: `Quantity of ${sku.name}` }).first();
   const subtotal = page.locator("dl").filter({ has: page.getByText("Subtotal", { exact: true }) }).locator("dd").first();
-  await expect(subtotal).toContainText("₩");
+  await expect(subtotal).toHaveText(/₩[1-9]/); // C34-010·12번: 초기 ₩0이 아니라 가격 조회 완료를 기다린다.
   const unit = Number((await subtotal.innerText()).replace(/[^0-9]/g, ""));
   expect(unit).toBeGreaterThan(0);
   await qty.getByRole("button", { name: "Increase quantity" }).click();
