@@ -18,6 +18,7 @@ test("가입 쪽: 데모 본인인증(새 사람) → 이메일·비밀번호·�
   await page.getByText("Agree to all").click();
   const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/members/signup"));
   const joined = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/members/signup"));
+  const automaticLogin = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/members/login"));
   await page.getByRole("button", { name: "Create account" }).click();
   expect((await sent).postData()).not.toContain("ANALYTICS_OVERSEAS_TRANSFER");
   await expect(page.getByRole("link", { name: "Account" }).first()).toBeAttached();
@@ -31,9 +32,13 @@ test("가입 쪽: 데모 본인인증(새 사람) → 이메일·비밀번호·�
     expect(r.ok()).toBe(true);
     expect((await r.json()).memberNo).toBe(memberNo);
   };
-  const refreshed = await page.request.post("/api/members/token/refresh", { headers: H });
-  expect(refreshed.ok()).toBe(true);
-  await readMember((await refreshed.json()).accessToken);
+  const firstLogin = await automaticLogin;
+  expect(firstLogin.ok()).toBe(true);
+  await readMember((await firstLogin.json()).accessToken);
+  // 근거: IM-467 A — 가입 쪽은 기본적으로 메인으로 이동하므로 계정 메뉴는 /account에서 연다.
+  await page.waitForURL(u => !u.pathname.startsWith("/join"));
+  await page.goto("/account");
+  await expect(page.getByRole("heading", { name: /My Profile/ })).toBeVisible();
   await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
   await page.goto("/login");
