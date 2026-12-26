@@ -14,6 +14,7 @@ const ok = async (page: Page, title: string | RegExp, okText: string) => {
 const card = (page: Page, title: string | RegExp) =>
   page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: title, exact: typeof title === "string" }) }).last();
 
+// 근거: 공통코드 정책명세 common_content.py(CM-16 A, CM-20 A) — 정책값 변경은 값 행을 덮어쓰므로 재조회에도 변경·복원 값이 남는다.
 test("정책값: 수정 → 되돌림, 까닭 필수, 삭제 기간·승인 기준 값은 화면에서 못 바꿈", async ({ page, browserName }) => {
   // 접속 기록 점검 기준값 (다른 화면 테스트가 쓰지 않는 값)
   const key = ["PII_ACCESS_REVIEW_BULK_DOWNLOAD_SUBJECT_COUNT", "PII_ACCESS_LOG_REVIEW_CYCLE", "PII_ACCESS_REVIEW_AUTHENTICATION_FAILURE_COUNT"][browserNo(browserName)];
@@ -28,6 +29,7 @@ test("정책값: 수정 → 되돌림, 까닭 필수, 삭제 기간·승인 기�
     await expect(d.getByRole("button", { name: "저장", exact: true })).toBeDisabled();   // 까닭이 없으면 저장할 수 없음 (CM-61 A)
     await d.getByLabel("바꾸는 까닭 (필수)").fill("화면 시험");
     await ok(page, `정책값 ${key}`, "저장");
+    await page.reload();
     await expect(row(key).locator("b")).toHaveText(to);
   };
   await change(String(Number(before) + 1));
