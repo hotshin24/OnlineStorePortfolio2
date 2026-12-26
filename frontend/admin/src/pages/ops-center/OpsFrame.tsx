@@ -39,13 +39,14 @@ export function RefreshLine({ seconds, asked, measured, stale, error, note, paus
 }
 
 /** @param ai AI 실행 관제. AI Control Center의 화면이라 관제센터의 탭을 두지 않는다 (센터-3 A) */
-export function OpsFrame({ q, ai, children }: { q: { data?: unknown; error: unknown }; ai?: boolean; children: ReactNode }) {
+export function OpsFrame({ q, ai, children }: { q: { data?: unknown; error: unknown; isFetching?: boolean; refetch: () => unknown }; ai?: boolean; children: ReactNode }) {
   if (q.error && denied(q.error)) return <Forbidden />;
   return (
     <>
       <h1 className={page.title}>{ai ? "AI 실행 관제" : "관제센터"}</h1>
       {!ai && <LinkTabs label="관제센터" tabs={[{ to: "/ops-center/system", text: "시스템" }, { to: "/ops-center/integrity", text: "무결성" }, { to: "/ops-center/storage", text: "저장 공간" }, { to: "/ops-center/tests", text: "장애 시험" }]} />}
-      {q.data ? <div className={styles.layout}>{children}</div> : q.error ? <p className={form.alert} role="alert">{errorText(q.error)}</p> : <Loading />}
+      {q.error && <p className={form.alert} role="alert">{errorText(q.error)} <button type="button" className={page.toolSmall} disabled={q.isFetching} onClick={() => { void q.refetch(); }}>다시 불러오기</button></p>}
+      {q.data ? <div className={styles.layout}>{children}</div> : q.error ? null : <Loading />}
     </>
   );
 }
