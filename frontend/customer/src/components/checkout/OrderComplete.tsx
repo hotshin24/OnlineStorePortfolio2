@@ -1,5 +1,6 @@
 "use client";
 
+import { readTossAttempt, TEST_PAYMENT_NOTICE } from "@/lib/toss";
 import { OrderFreebies } from "./OrderFreebies";
 
 import Image from "next/image";
@@ -38,6 +39,7 @@ export function OrderComplete() {
   const { openAuth } = useShell();
   const [order, setOrder] = useState<OrderView | null>(null);
   const [freebieNotice, setFreebieNotice] = useState<string | null>(null);
+  const [testPayment, setTestPayment] = useState(false);
   const [failed, setFailed] = useState(false);
   const [payStatus, setPayStatus] = useState<string | null>(null);
   const [wrongCard, setWrongCard] = useState(false); // 다른 카드로 낸 결제 (PYC-254 A)
@@ -50,6 +52,7 @@ export function OrderComplete() {
       getOrder(orderNo)
         .then((o) => {
           try { setFreebieNotice(sessionStorage.getItem(`monowave.freebie-notice:${orderNo}`)); } catch { setFreebieNotice(null); }
+          setTestPayment(readTossAttempt()?.orderNo === orderNo);
           setOrder(o);
           if (isPaid(o)) takeOrdered(takePlaced(orderNo)); // 결제가 확정된 주문만 장바구니에서 뺀다 (OC-367 A)
         })
@@ -125,6 +128,7 @@ export function OrderComplete() {
   const shipping = (order.baseDeliveryFeeAmt ?? 0) + (order.remoteAreaDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);
   return (
     <div className={`container ${styles.page}`}>
+      {testPayment && <p className={form.notice}>{TEST_PAYMENT_NOTICE}</p>}
       <h1 className={styles.thanks}>{paid ? "Thank you!" : unresolved ? "We're confirming your payment" : declined ? "Your payment didn't go through" : "Your order is waiting for payment"}</h1>
       <p className={styles.lead}>
         Your order #{order.orderNo} {paid ? "has been placed successfully." : "has been created."}

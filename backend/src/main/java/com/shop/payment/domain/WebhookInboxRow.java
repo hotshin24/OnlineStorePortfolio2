@@ -20,6 +20,7 @@ public class WebhookInboxRow extends Audited {
     public LocalDateTime lastAttemptAt;
     public String webhookVerificationMethodCd;
     public String signatureVerificationResultCd;
+    public LocalDateTime verifiedAt;
     public String paymentNo;
     public String pgTransactionNo;
     public Long matchedPaymentId;

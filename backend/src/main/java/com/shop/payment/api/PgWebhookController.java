@@ -1,8 +1,12 @@
 package com.shop.payment.api;
 
 import com.shop.common.web.BodyLimit;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.payment.pg.TossWebhookSignature;
 import com.shop.payment.service.PgWebhookService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -10,7 +14,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Clock;
 import java.util.Map;
 
 /**
@@ -28,6 +35,8 @@ public class PgWebhookController {
     private static final int MAX_BYTES = 256 * 1024;
 
     private final PgWebhookService service;
+    @Value("${SHOP_TOSS_WEBHOOK_SECURITY_KEY:}") private String webhookSecurityKey = "";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     public PgWebhookController(PgWebhookService service) {
         this.service = service;
@@ -35,11 +44,18 @@ public class PgWebhookController {
 
     @PostMapping("/{pgCd}")
     @BodyLimit(MAX_BYTES)
-    public ResponseEntity<Void> receive(@PathVariable String pgCd, @RequestBody(required = false) Map<String, Object> body,
+    public ResponseEntity<Void> receive(@PathVariable String pgCd, @RequestBody(required = false) String rawBody,
+                                        @RequestHeader(value = "tosspayments-webhook-signature", required = false) String signature,
+                                        @RequestHeader(value = "tosspayments-webhook-transmission-time", required = false) String transmissionTime,
                                         @RequestHeader(value = "tosspayments-webhook-transmission-id", required = false) String transmissionId,
                                         @RequestHeader(value = "tosspayments-webhook-transmission-retried-count", required = false) Integer retried,
                                         HttpServletRequest http) {
-        service.receive(pgCd, body, new PgWebhookService.Transmission(transmissionId, retried, http.getRemoteAddr()));
+        if ("TOSS_PAYMENTS".equals(pgCd) && !TossWebhookSignature.valid(webhookSecurityKey, rawBody, transmissionTime, signature, Clock.systemUTC()))
+            throw new BusinessException(ErrorCode.PG_WEBHOOK_INVALID, "웹훅 서명을 확인할 수 없습니다.");
+        Map<String, Object> body;
+        try { body = rawBody == null ? null : JSON.readValue(rawBody, new TypeReference<Map<String, Object>>() {}); }
+        catch (RuntimeException e) { throw new BusinessException(ErrorCode.PG_WEBHOOK_INVALID, "웹훅 형식이 올바르지 않습니다."); }
+        service.receive(pgCd, body, new PgWebhookService.Transmission(transmissionId, retried, http.getRemoteAddr(), "TOSS_PAYMENTS".equals(pgCd) && !webhookSecurityKey.isBlank()));
         return ResponseEntity.ok().build();
     }
 }
