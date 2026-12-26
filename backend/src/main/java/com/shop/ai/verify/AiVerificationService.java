@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * AI 서비스의 검증 상태 (센터-2 A). 검증한 기록은 코드와 함께 두는 표(ai/verification.tsv)이고, 여기서는 지금 서버가 그 기록과 같은지만 본다.
@@ -51,6 +52,7 @@ public class AiVerificationService {
     static final List<String> CODES = List.of("PRODUCT_FINDER", "IMAGE_PRODUCT_FINDER", "SIZE_HELPER", "STYLIST", "VOICE_SHOPPING", "OPERATIONS_MEETING", "PRICE_REVIEW", "AD_LABEL_REVIEW", "SALES_ANALYST",
             "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "BUSINESS_SIMULATOR", "PRODUCT_DRAFT", "DESIGN_DOC", "VIRTUAL_CUSTOMER");
 
+    private static final Pattern SESSION = Pattern.compile("[1-9][0-9]?번 세션");
     private static final Logger log = LoggerFactory.getLogger(AiVerificationService.class);
 
     private final List<Item> items;
@@ -149,12 +151,14 @@ public class AiVerificationService {
     /** 줄 하나. 규칙에 어긋나면 까닭과 함께 던진다: 통과로 적으려면 판정한 커밋과 시험 번호가 있어야 하고, 만든 사람이 자기 서비스를 판정할 수 없다 */
     static Record record(String[] line) {
         if (line.length != 16) throw new IllegalArgumentException("검증 기록의 칸 수가 맞지 않음");
-        String[] c = Arrays.stream(line).map(v -> v.equals("-") || v.isBlank() ? null : v).toArray(String[]::new);
+        String[] c = Arrays.stream(line).map(v -> v.strip().equals("-") || v.isBlank() ? null : v.strip()).toArray(String[]::new);
         if (!"PASS".equals(c[1]) && !"NONE".equals(c[1])) throw new IllegalArgumentException("검증 기록의 결과 구분이 잘못됨");
         if (c[2] != null && !c[2].equals("REAL") && !c[2].equals("TEST")) throw new IllegalArgumentException("검증 기록의 모델 구분이 잘못됨");
-        List<String> madeBy = c[11] == null ? List.of() : List.of(c[11].split(","));
+        List<String> madeBy = c[11] == null ? List.of() : Arrays.stream(c[11].split(",")).map(String::strip).toList();
         if (c[1].equals("PASS")) {
             for (int i : new int[]{2, 3, 4, 5, 9, 10, 11, 12, 13}) if (c[i] == null) throw new IllegalArgumentException("검증 근거가 빠져 있음");
+            // 이름을 글자로 견주므로 쓰는 법이 하나여야 한다: "12번 세션"
+            if (!SESSION.matcher(c[10]).matches() || !madeBy.stream().allMatch(b -> SESSION.matcher(b).matches())) throw new IllegalArgumentException("담당자 표기가 형식에 맞지 않음");
             if (madeBy.contains(c[10])) throw new IllegalArgumentException("개발에 참여한 담당자의 판정이라 독립 검증이 필요함");
         }
         return new Record(c[0], c[1].equals("PASS"), c[2] == null ? null : c[2].equals("REAL"), c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], madeBy, c[12], c[13], list(c[14]), list(c[15]));
@@ -167,9 +171,16 @@ public class AiVerificationService {
     static List<String[]> read(String name) {
         try (InputStream in = AiVerificationService.class.getResourceAsStream(name)) {
             if (in == null) throw new IllegalStateException("없는 파일: " + name);
-            return Arrays.stream(new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")).filter(l -> !l.isBlank() && !l.startsWith("#")).map(l -> l.split("\t", -1)).toList();
+            return lines(name, new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** 빈 파일은 읽지 못한 것과 같다: 견줄 것이 없는데 "변경됨"이라고 하지 않는다 */
+    static List<String[]> lines(String name, String text) {
+        List<String[]> all = Arrays.stream(text.split("\n")).filter(l -> !l.isBlank() && !l.startsWith("#")).map(l -> l.split("\t", -1)).toList();
+        if (all.isEmpty()) throw new IllegalStateException("빈 파일: " + name);
+        return all;
     }
 }

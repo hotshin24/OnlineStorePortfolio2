@@ -112,6 +112,27 @@ class AiVerificationTest {
         }
     }
 
+    @Test @DisplayName("파일이 비었거나 설명 줄만 있으면 재검증 대기가 아니라 모두 미검증이다")
+    void emptyFile() {
+        for (String text : List.of("", "\n\n", "# 설명만\n")) {
+            Supplier<List<String[]>> empty = () -> AiVerificationService.lines("비었음", text);
+            Supplier<List<String[]>> good = () -> List.<String[]>of(line(M, "12번 세션", "518"));
+            for (AiVerificationService s : List.of(new AiVerificationService(empty, () -> Map.of(M, "src"), () -> Map.of(M, "cfg"), false),
+                    new AiVerificationService(good, () -> AiVerificationService.sources(rules, empty.get(), codes), () -> Map.of(M, "cfg"), false)))
+                assertThat(s.all()).hasSize(15).allMatch(i -> i.state() == State.UNVERIFIED && i.recheckReason() == null);
+        }
+    }
+
+    @Test @DisplayName("이름의 빈칸이 달라도 만든 사람의 판정은 통과하지 못한다. 정한 표기가 아니면 받지 않는다")
+    void sameName() {
+        for (String by : List.of("11번 세션 ", " 11번 세션", "11 번 세션", "11번세션", "11번", "11번  세션", "열한번째", "011번 세션"))
+            assertThat(of(shown(() -> List.<String[]>of(line(M, by, "518"))), M).state()).as("[" + by + "]").isEqualTo(State.UNVERIFIED);
+        String[] spaced = line(M, "11번 세션", "518");
+        spaced[11] = "7번 세션 , 11번 세션 ";
+        assertThat(of(shown(() -> List.<String[]>of(spaced)), M).state()).isEqualTo(State.UNVERIFIED);
+        assertThat(of(shown(() -> List.<String[]>of(line(M, "12번 세션 ", "518"))), M).state()).as("다른 사람은 빈칸이 있어도 그대로").isEqualTo(State.VERIFIED_TEST);
+    }
+
     @Test @DisplayName("지문이 알아채지 못하는 것은 통과한 서비스의 제한에 늘 나온다")
     void blind() { assertThat(AiVerificationService.item(passed(false), "src", "cfg", false).limits()).containsAll(AiVerificationService.BLIND); }
 
