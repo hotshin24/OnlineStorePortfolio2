@@ -1,24 +1,9 @@
-import styles from "./CompareCharts.module.css";
-
-// 워터폴 (새 공용, 경영 통계): 처음 값에서 더하고 빼며 마지막 값까지. 이름이 길고 값을 1원까지 적으므로 옆으로 눕혔다.
-// 부호와 글자가 늘 있어 색만으로 읽지 않는다. 값이 맞는지는 부르는 쪽이 먼저 확인한다
+import { BiDataTable } from "./BiDataTable";
+import s from "./BiCharts.module.css";
 export type WaterStep = { key: string; name: string; value: number; total?: boolean };
-
-export function WaterfallChart({ label, steps, format }: { label: string; steps: WaterStep[]; format: (n: number) => string }) {
-  const bars = steps.reduce<(WaterStep & { a: number; b: number; end: number })[]>((out, s) => {
-    const from = s.total ? 0 : (out.at(-1)?.end ?? 0), end = from + s.value;
-    return [...out, { ...s, end, a: Math.min(from, end), b: Math.max(from, end) }];
-  }, []);
-  const lo = Math.min(0, ...bars.map((b) => b.a)), hi = Math.max(1, ...bars.map((b) => b.b)), pct = (v: number) => ((v - lo) / (hi - lo)) * 100;
-  return (
-    <ol className={styles.steps} aria-label={label}>
-      {bars.map((b) => (
-        <li key={b.key} className={b.total ? styles.sum : undefined}>
-          <span>{b.name}</span>
-          <span className={styles.track} aria-hidden="true"><i className={b.total ? styles.total : b.value < 0 ? styles.minus : styles.plus} style={{ left: `min(${pct(b.a)}%, 100% - 3px)`, width: `max(3px, ${pct(b.b) - pct(b.a)}%)` }} /></span>
-          <b>{b.total ? "" : b.value < 0 ? "−" : "+"}{b.total ? format(b.value) : format(Math.abs(b.value))}</b>
-        </li>
-      ))}
-    </ol>
-  );
+export function WaterfallChart({label,steps,format}:{label:string;steps:WaterStep[];format:(n:number)=>string}) {
+ const bars=steps.reduce<(WaterStep & {start:number;end:number})[]>((out,step)=>{const start=step.total?0:(out.at(-1)?.end??0); return [...out,{...step,start,end:start+step.value}];},[]);
+ const lo=Math.min(0,...bars.flatMap(b=>[b.start,b.end])),hi=Math.max(1,...bars.flatMap(b=>[b.start,b.end]));
+ const y=(n:number)=>330-(n-lo)/(hi-lo)*280, w=680/Math.max(1,bars.length);
+ return <figure className={s.chart}><figcaption>{label}</figcaption>{!steps.length?<p>자료 없음</p>:<svg className={s.plot} viewBox="0 0 760 400" role="img" aria-label={label}><line x1="40" x2="740" y1={y(0)} y2={y(0)} stroke="var(--c-line)"/>{bars.map((b,i)=><g key={b.key} tabIndex={0}><title>{`${b.name}: ${format(b.value)}, 누계 ${format(b.end)}`}</title><rect x={50+i*w} y={Math.min(y(b.start),y(b.end))} width={w*.65} height={Math.max(1,Math.abs(y(b.start)-y(b.end)))} fill={b.total?"var(--c-bi-neutral)":b.value<0?"var(--c-bi-down)":"var(--c-bi-up)"}/>{i<bars.length-1&&<line x1={50+i*w+w*.65} x2={50+(i+1)*w} y1={y(b.end)} y2={y(b.end)} stroke="var(--c-text-muted)" strokeDasharray="4 3"/>}<text x={50+i*w} y={Math.min(y(b.start),y(b.end))-8}>{format(b.value)}</text><text x={50+i*w} y="365">{b.name}</text></g>)}</svg>}<BiDataTable label={label} heads={["단계","증감/합계","누계"]} rows={bars.map(b=>[b.name,format(b.value),format(b.end)])}/></figure>;
 }
