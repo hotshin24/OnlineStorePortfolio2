@@ -38,9 +38,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 일별 AI 사용량(GET /api/admin/ai/usage/daily)의 독립 확인 (13번). 서버 코드를 보기 전에 2026-12-26에 썼다. 기대값은 모두 손으로 셌다.
- * 응답의 모양은 화면 쪽 약속(docs/dashboard-upgrade/center_trees.txt 5장)을 따르고, 사용자 기준에 있는데 약속에 없던 둘을 더했다.
- *  - reservedUsd: 끝나지 않은 실행이 잡아 둔 금액 가운데 아직 쓰지 않은 몫 (실제·추정·예약의 구분)
- *  - openDt: 아직 집계가 끝나지 않은 날. 조회 기간에 오늘이 있으면 오늘, 없으면 null
+ * 응답: { readAt, days: [{ dt, counting, real, fake }], total: { real, fake }, agents: [{ dt, fake, agentCd, 수 }] }. 18번이 글로 알려 준 모양에 읽는 곳만 맞췄고 기대값은 고치지 않았다.
+ * 모든 시험이 agents의 합과 days, total이 같은지 함께 본다.
  * 시계는 다른 자료가 없는 2027-03-10 12:00(한국)이고, HTTP로만 확인해 안쪽 구조에 기대지 않는다. 모델은 부르지 않는다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "shop.ai.model.mode=FAKE")
@@ -53,7 +52,7 @@ class AiUsageDailyTest {
     static final LocalDate DAY = LocalDate.of(2027, 3, 10);
     static final LocalDateTime T = DAY.atTime(10, 0);
     static final String BY = "aud-test", PATH = "/api/admin/ai/usage/daily";
-    static final List<String> COUNTS = List.of("runCnt", "succeededCnt", "partialCnt", "failedCnt", "canceledCnt", "activeCnt", "modelCallCnt");
+    static final List<String> COUNTS = List.of("runCnt", "succeededCnt", "partialCnt", "failedCnt", "canceledCnt", "activeCnt", "modelCallCnt", "retryCnt");
     static final List<String> COSTS = List.of("actualUsd", "estimatedUsd", "reservedUsd");
 
     static class NoonClock extends Clock {
@@ -145,16 +144,43 @@ class AiUsageDailyTest {
 
     private List<JsonNode> rows(LocalDate from, LocalDate to) throws Exception {
         List<JsonNode> out = new ArrayList<>();
-        JsonNode days = get(PATH, from, to).path("days");
-        assertThat(days.isArray()).as("days는 목록").isTrue();
+        JsonNode body = get(PATH, from, to), agents = body.path("agents");
+        assertThat(agents.isArray()).as("agents는 목록").isTrue();
         Set<String> keys = new HashSet<>();
-        for (JsonNode d : days) {
+        for (JsonNode d : agents) {
             for (String k : COUNTS) assertThat(d.path(k).isIntegralNumber()).as(k + "는 비지 않은 정수: " + d).isTrue();
             for (String k : COSTS) assertThat(d.path(k).isNumber() || d.path(k).isString()).as(k + "는 비지 않은 금액: " + d).isTrue();
             assertThat(keys.add(d.path("dt").asString() + d.path("fake") + d.path("agentCd").asString())).as("날, 모델 구분, 에이전트마다 한 줄: " + d).isTrue();
             // 다섯 상태의 합이 실행 수다. 어느 것도 다른 칸에 숨지 않는다
             assertThat(n(d, "succeededCnt") + n(d, "partialCnt") + n(d, "failedCnt") + n(d, "canceledCnt") + n(d, "activeCnt")).as("상태의 합 = 실행 수: " + d).isEqualTo(n(d, "runCnt"));
             out.add(d);
+        }
+        // days는 기간의 모든 날을 하나씩 차례로, 빈 날은 0. 날마다의 값은 그날 에이전트의 합이고 total은 날의 합이다
+        List<String> want = from.datesUntil(to.plusDays(1)).map(LocalDate::toString).toList(), got = new ArrayList<>();
+        for (JsonNode d : body.path("days")) got.add(d.path("dt").asString());
+        assertThat(got).containsExactlyElementsOf(want);
+        for (JsonNode d : body.path("days")) same(d, out.stream().filter(a -> a.path("dt").asString().equals(d.path("dt").asString())).toList());
+        same(body.path("total"), out);
+        return out;
+    }
+
+    private static void same(JsonNode sum, List<JsonNode> parts) {
+        for (boolean fake : new boolean[]{false, true}) {
+            JsonNode s = sum.path(fake ? "fake" : "real");
+            List<JsonNode> mine = parts.stream().filter(a -> a.path("fake").asBoolean() == fake).toList();
+            for (String k : COUNTS) {
+                assertThat(s.path(k).isIntegralNumber()).as(k + " " + sum).isTrue();
+                assertThat(n(s, k)).as(k + " fake=" + fake + " " + sum).isEqualTo(mine.stream().mapToLong(a -> n(a, k)).sum());
+            }
+            for (String k : COSTS) assertThat(usd(s, k)).as(k + " fake=" + fake + " " + sum).isEqualByComparingTo(mine.stream().map(a -> usd(a, k)).reduce(BigDecimal.ZERO, BigDecimal::add));
+        }
+    }
+
+    private List<String> counting(LocalDate from, LocalDate to) throws Exception {
+        List<String> out = new ArrayList<>();
+        for (JsonNode d : get(PATH, from, to).path("days")) {
+            assertThat(d.path("counting").isBoolean()).as("모르는 것이 아니라 참/거짓: " + d).isTrue();
+            if (d.path("counting").asBoolean()) out.add(d.path("dt").asString());
         }
         return out;
     }
@@ -232,6 +258,20 @@ class AiUsageDailyTest {
     }
 
     @Test
+    @DisplayName("다시 부른 호출은 호출 수와 재시도 수에 함께 들고, 앞의 추정 비용도 남는다")
+    void retry() throws Exception {
+        long id = done("aud-retry", realVer, T);
+        call(id, 1, T, false, "0.0004");
+        call(id, 2, T.plusSeconds(2), true, "0.0003");
+        jdbc.update("UPDATE SYS_AI_MODEL_CALL SET MODEL_TURN_SN = 1, ATTEMPT_SN = 2, RETRY_OF_AI_MODEL_CALL_ID = ? WHERE AI_RUN_ID = ? AND CALL_SN = 2",
+                jdbc.queryForObject("SELECT AI_MODEL_CALL_ID FROM SYS_AI_MODEL_CALL WHERE AI_RUN_ID = ? AND CALL_SN = 1", Long.class, id), id);
+        // 실행 1, 호출 2, 재시도 1, 실제 0.0003, 추정 0.0004
+        assertThat(List.of(cnt(DAY, false, "runCnt"), cnt(DAY, false, "modelCallCnt"), cnt(DAY, false, "retryCnt"))).containsExactly(1L, 2L, 1L);
+        assertThat(cost(DAY, false, "actualUsd")).isEqualByComparingTo("0.0003");
+        assertThat(cost(DAY, false, "estimatedUsd")).isEqualByComparingTo("0.0004");
+    }
+
+    @Test
     @DisplayName("상태 다섯을 나눈다. 일부 성공은 성공에 들지 않고, 접수와 실행 중은 진행 중이다")
     void statuses() throws Exception {
         done("aud-s1", realVer, T);
@@ -244,7 +284,7 @@ class AiUsageDailyTest {
         List<Long> got = new ArrayList<>();
         for (String k : COUNTS) got.add(cnt(DAY, false, k));
         // 실행 7 = 성공 2 + 일부 1 + 실패 1 + 취소 1 + 진행 중 2, 호출 0
-        assertThat(got).containsExactly(7L, 2L, 1L, 1L, 1L, 2L, 0L);
+        assertThat(got).containsExactly(7L, 2L, 1L, 1L, 1L, 2L, 0L, 0L);
     }
 
     @Test
@@ -284,10 +324,9 @@ class AiUsageDailyTest {
     @Test
     @DisplayName("오늘은 집계 중이라고 알린다. 지난 날만 조회하면 알리지 않는다")
     void todayIsOpen() throws Exception {
-        assertThat(get(PATH, DAY.minusDays(6), DAY).path("openDt").asString()).as("오늘이 든 기간").isEqualTo(DAY.toString());
-        assertThat(get(PATH, DAY, DAY).path("openDt").asString()).as("실행이 하나도 없는 오늘도").isEqualTo(DAY.toString());
-        JsonNode past = get(PATH, DAY.minusDays(6), DAY.minusDays(1));
-        assertThat(past.has("openDt") && past.path("openDt").isNull()).as("칸은 있고 값은 null: 모르는 것과 구분한다").isTrue();
+        assertThat(counting(DAY.minusDays(6), DAY)).as("오늘이 든 기간").containsExactly(DAY.toString());
+        assertThat(counting(DAY, DAY)).as("실행이 하나도 없는 오늘도").containsExactly(DAY.toString());
+        assertThat(counting(DAY.minusDays(6), DAY.minusDays(1))).as("지난 날만").isEmpty();
     }
 
     @Test
@@ -316,7 +355,7 @@ class AiUsageDailyTest {
         assertThat(u.path("models").size()).isEqualTo(2);
         for (JsonNode m : u.path("models")) {
             boolean fake = m.path("fake").asBoolean();
-            assertThat(cnt(null, fake, "modelCallCnt")).as("호출 fake=" + fake).isEqualTo(m.path("modelCallCnt").asLong());
+            for (String k : List.of("modelCallCnt", "retryCnt")) assertThat(cnt(null, fake, k)).as(k + " fake=" + fake).isEqualTo(m.path(k).asLong());
             for (String k : List.of("actualUsd", "estimatedUsd")) assertThat(cost(null, fake, k)).as(k + " fake=" + fake).isEqualByComparingTo(usd(m, k));
         }
         for (JsonNode a : u.path("agents")) {
@@ -342,7 +381,7 @@ class AiUsageDailyTest {
         for (String m : List.of("POST", "PUT", "DELETE")) assertThat(send(root, m, q).statusCode()).as(m).isEqualTo(405);
         call(done("aud-secret-run-no", realVer, T), 1, T, true, "0.001");
         assertThat(send(root, "GET", q).body()).doesNotContain("aud-secret-run-no").doesNotContain(BY);
-        Set<String> allowed = new HashSet<>(List.of("dt", "fake", "agentCd", "retryCnt", "inputTokens", "outputTokens"));
+        Set<String> allowed = new HashSet<>(List.of("dt", "fake", "agentCd"));
         allowed.addAll(COUNTS);
         allowed.addAll(COSTS);
         for (JsonNode d : rows(DAY, DAY)) assertThat(allowed).as("약속에 없는 칸: " + d).containsAll(d.propertyNames());
