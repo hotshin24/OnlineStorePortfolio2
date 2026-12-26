@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("testdata")
-@Import({TestcontainersConfiguration.class, Phase2Shop.Clocks.class})
+@Import({com.shop.EvidencePdfTestConfiguration.class, TestcontainersConfiguration.class, Phase2Shop.Clocks.class})
 @TestPropertySource(properties = "shop.admin.cookie-secure=false")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DirtiesContext

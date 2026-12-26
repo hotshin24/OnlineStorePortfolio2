@@ -81,7 +81,9 @@ class AiNotReadyClosedTest {
         ReflectionTestUtils.setField(runs, "props", AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", hidden)).closed(engine.definitions().keySet()));
         try {
             assertThat(names()).contains(FINDER, VOICE).doesNotContain(STYLIST, SIZE);
-            assertThat(runs.accept(me(), SalesChannel.PC, "key-selected-voice", new AiRunService.Start(VOICE, null, "Show me coats.", null))).isNotNull();
+            try (ActorContext.Scope ignored = ActorContext.open(me().actor())) {
+                assertThat(runs.accept(me(), SalesChannel.PC, "key-selected-voice", new AiRunService.Start(VOICE, null, "Show me coats.", null))).isNotNull();
+            }
             assertThat(refused(me(), () -> runs.accept(me(), SalesChannel.PC, "key-selected-stylist", new AiRunService.Start(STYLIST, null, "Show me coats.", null)))).isEqualTo(ErrorCode.AI_UNAVAILABLE);
             for (String topic : engine.definitions().get(SIZE).topics().keySet()) assertThat(refused(me(), () -> runs.ask(me(), SalesChannel.PC, "key-selected-size", SIZE, "MW26FWCT001", topic))).isEqualTo(ErrorCode.AI_UNAVAILABLE);
         } finally {

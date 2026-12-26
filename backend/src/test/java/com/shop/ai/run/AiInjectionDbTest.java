@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
  * 모델이 이미 속았다고 치고(가짜 모델이 공격자의 말대로 움직임) 접수부터 저장까지 실제 DB로 본다. 서버가 막아야 할 것: 없는 도구, 다른 도우미의 도구, 담당 밖 자료, 몰래 붙인 인자, 회수된 권한, 업무 자료 변경.
  * 실제 모델이 상품 글의 지시문에 속는지는 이 시험으로 알 수 없다 (docs/보안검증_Codex_계획_2026-12-27.md 3장). 관리자 7 = MD(브랜드 1·2), 12 = MD(브랜드 3), 21 = 이천 물류.
  */
-@SpringBootTest
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
 class AiInjectionDbTest {

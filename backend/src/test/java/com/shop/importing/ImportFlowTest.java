@@ -64,12 +64,12 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 /** 외화 발주 → 선적 → 통관 → 부대비 → 입고 (WC-409 A, WC-413 A, WC-414 A, WC-240 A). 시각 2026-12-06 12:00 고정 */
 @SpringBootTest
 @ActiveProfiles("testdata")
-@Import({TestcontainersConfiguration.class, ImportFlowTest.Config.class})
+@Import({com.shop.EvidencePdfTestConfiguration.class, TestcontainersConfiguration.class, ImportFlowTest.Config.class})
 class ImportFlowTest {
 
     static final long WRITER = 21, APPROVER = 22, ICH = 1, M = 1, L = 2;
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
-    static final byte[] PDF = "%PDF-1.4 test".getBytes();
+    static final byte[] PDF = com.shop.EvidencePdfTestConfiguration.document();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Config {

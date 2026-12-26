@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /** 밤 배포 판에서 끈 도우미가 서버에서 막히는가 (12번, 12-26). 화면을 거치지 않고 서비스를 직접 부른다. 가짜 모델, 실제 DB */
-@SpringBootTest
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
 class AiNightClosedTest extends AiHostileBase {
