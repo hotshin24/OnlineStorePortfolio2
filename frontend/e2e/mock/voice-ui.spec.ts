@@ -103,7 +103,7 @@ test("말로 찾고, 고르고, 단추로 담고, 체크아웃에서 손으로 �
   steps[0] = ok({ text: "장바구니에 담았습니다.", actions: [add] });
   await say(page, "이거 담아 줘");
   const offer = dock(page).getByRole("group", { name: "담을까요?" });
-  await expect(dock(page).getByText(/Mock Wool Coat, Black, M 사이즈 1개를 담았어요/)).toBeVisible();
+  await expect(dock(page).getByRole("status").filter({ hasText: /Mock Wool Coat, Black, M 사이즈 1개를 담았어요/ })).toBeVisible();
   expect(await bagQty(page)).toBe(1);
   await dock(page).getByRole("button", { name: "되돌리기" }).click();
   expect(await bagQty(page)).toBe(0);
@@ -438,4 +438,54 @@ test("다른 도우미로 넘어가기: 상품이 하나로 분명할 때만 단
   await dock(page).getByRole("button", { name: "이 상품으로 코디 보기" }).click();
   await expect(page.getByRole("dialog", { name: "AI Studio" }).getByText("Starting with Mock Wool Coat.")).toBeVisible();
   expect(await micOn(page)).toBe(0);
+});
+
+test("추가 한 개는 같은 상품을 보여 주고 확인 뒤 담으며 되돌리면 다시 묻는다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  const steps = [ok({ text: "몇 개 담을까요?", actions: [{ ...add, needs: ["QTY"] }], execution: { state: "NOT_EXECUTED", text: "아직 담거나 주문한 것은 없어요. 담기는 화면에서 확인할 때 돼요.", missed: [], records: [] } })];
+  const log = await fakeAi(page, "members", steps);
+  await onProduct(page);
+  await say(page, "M으로 담아 줘");
+  const offer = dock(page).getByRole("group", { name: "담을까요?" });
+  await expect(dock(page).getByRole("article")).toContainText("1개 담을까요?");
+  await expect(offer).toContainText("Mock Wool Coat · Black · M · 1개");
+  await expect.poll(async () => (await spoken(page)).at(-1)).toBe("1개 담을까요?");
+  expect(await bagQty(page)).toBe(0);
+  await offer.getByRole("button", { name: "담기", exact: true }).click();
+  await expect.poll(() => bagQty(page)).toBe(1);
+  await expect(dock(page).getByRole("note")).toContainText("M 사이즈 1개를 담았어요.");
+  await expect(dock(page)).not.toContainText("아직 담거나 주문한 것은 없어요");
+  await say(page, "하나 더 담아 줘");
+  await expect(offer).toContainText("Mock Wool Coat · Black · M · 1개");
+  expect(await bagQty(page)).toBe(1);
+  expect(log.starts).toHaveLength(1);
+  await offer.getByRole("button", { name: "담기", exact: true }).click();
+  await expect.poll(() => bagQty(page)).toBe(2);
+  await dock(page).getByRole("button", { name: "되돌리기" }).click();
+  await expect.poll(() => bagQty(page)).toBe(1);
+  await expect(dock(page).getByRole("note")).toHaveText("담은 것을 되돌렸어요.");
+  await say(page, "하나 더 담아 줘");
+  await expect(dock(page)).toContainText("어떤 상품을 더 담을까요?");
+  await expect(offer).toHaveCount(0);
+  expect(await bagQty(page)).toBe(1);
+  expect(log.starts).toHaveLength(1);
+});
+
+test("다른 검색 뒤 추가 요청은 앞서 담은 상품으로 이어지지 않는다", async ({ page }) => {
+  await memberSession(page);
+  await voice(page);
+  const steps = [ok({ text: "담을게요.", actions: [add] })];
+  const log = await fakeAi(page, "members", steps);
+  await onProduct(page);
+  await say(page, "M으로 한 개 담아 줘");
+  await expect.poll(() => bagQty(page)).toBe(1);
+  steps[0] = ok({ text: "가방을 찾아봤어요.", products: [] });
+  await say(page, "가방 보여 줘");
+  await expect(dock(page)).toContainText("가방을 찾아봤어요.");
+  await say(page, "하나 더 담아 줘");
+  await expect(dock(page)).toContainText("어떤 상품을 더 담을까요?");
+  await expect(dock(page).getByRole("group", { name: "담을까요?" })).toHaveCount(0);
+  expect(await bagQty(page)).toBe(1);
+  expect(log.starts).toHaveLength(2);
 });
