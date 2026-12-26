@@ -32,7 +32,7 @@ class FreebieLifecycleConcurrencyTest {
 
     private record Fixture(long stock, long item, long order) {}
     private Fixture fixture(int qty, boolean reserve) {
-        var item = items.register(new FreebieItemService.NewItem("C33 지급 경합 " + UUID.randomUUID(), null, "사은품", null, null, 1000L, "NOT_TARGET", null), 1);
+        var item = items.register(new FreebieItemService.NewItem("경합 " + UUID.randomUUID().toString().substring(0, 30), null, "사은품", null, null, 1000L, "NOT_TARGET", null), 1);
         items.start(item.freebieItemId, item.rowVer);
         long stock = stocks.open(1, item.freebieItemId, qty, 0, null);
         long order = cloneOrder();

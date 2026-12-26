@@ -292,6 +292,7 @@ class TransferArrivalOrderRaceTest {
                 // 근거: inv_content.py IC-110 A·IC-111 A — 실사 조정에는 요청자와 적용 승인 기준을 기록한다.
                 ledger.requestedByAdminUserId = 21L;
                 ledger.approvalThresholdQty = inventoryPolicy.stocktakeApprovalQty();
+                if (Math.abs((long) gap) > ledger.approvalThresholdQty) ledger.approvedByAdminUserId = 22L;
                 ledger.businessDt = StockTransferTest.NOW.toLocalDate(); ledger.reasonNoteCn = "시험 시작 자료의 원장 맞춤"; stocks.insertLedger(ledger);
                 return null;
             });
