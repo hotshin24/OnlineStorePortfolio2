@@ -4,6 +4,7 @@ import com.shop.ai.answer.AiAnswerReader.Rules;
 import com.shop.ai.search.ProductSearch;
 import com.shop.ai.search.SearchState;
 import com.shop.ai.search.SearchState.Kind;
+import com.shop.ai.search.SearchState.Source;
 import com.shop.ai.tool.AiToolGate.Outcome;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,5 +55,17 @@ class PhotoWordsTest {
                 line("COAT", "MULTI", "OUTER/COAT", "RED"), line("COAT", "NAVY", "OUTER/COAT", "BLACK", "NAVY"))) assertThat(l).isEqualTo(PhotoWords.SIMILAR);
         for (String l : List.of(line("HAT", "BLACK", "OUTER/COAT", "BLACK"), line("SNEAKERS", null, "SHOES/BOOTS"), line("COAT", "RED", "OUTER/COAT", "BLACK"))) assertThat(l).isEqualTo(PhotoWords.DIFFERENT).doesNotContain("similar");
         for (String type : PhotoWords.TYPES) assertThat(line(type, null, "OUTER/NONE")).as(type + "의 분류").isEqualTo(PhotoWords.DIFFERENT);
+    }
+
+    @Test
+    @DisplayName("HX-50: 고객이 말한 조건을 빼고 찾았으면 조건에 맞는 상품이라고 하지 않는다. 사진에서 읽은 조건만 뺐으면 비슷한 상품이라고 한다")
+    void relaxedIsNotAMatch() {
+        for (Source from : Source.values()) {
+            ProductSearch.Result r = new ProductSearch.Result(SearchState.EMPTY, List.of(new SearchState.Condition(Kind.SIZE, "XXL", false, from)), 1, 0, List.of(), true, 0, List.of(), List.of(), Map.of(), List.of(), null, List.of());
+            assertThat(PhotoWords.found(r)).as("이어 물음 " + from).isEqualTo(PhotoWords.CLOSEST).doesNotContain("match your filters");
+            boolean said = from == Source.MESSAGE || from == Source.CHOICE;
+            assertThat(PhotoWords.line(new AiAnswer.ImageFeatures("COAT", "BLACK", null, null), r)).as("사진과 함께 " + from).isEqualTo(said ? PhotoWords.CLOSEST : PhotoWords.SIMILAR);
+        }
+        assertThat(PhotoWords.found(null)).isEqualTo(PhotoWords.FOUND);
     }
 }
