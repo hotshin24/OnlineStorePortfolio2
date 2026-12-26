@@ -1,5 +1,5 @@
-import { choose, dialog, expect, letMdWrite, test } from "../../lib/adminFixtures";
-import { MD_STATE } from "../../lib/env";
+import { choose, dialog, expect, assertDisplayActors, test } from "../../lib/adminFixtures";
+import { SECOND_STATE } from "../../lib/env";
 import { H } from "../../lib/member";
 import type { Page } from "@playwright/test";
 
@@ -19,11 +19,11 @@ async function handle(page: Page, action: string, fill?: (d: ReturnType<typeof d
 test("메인: 쓴 판은 승인하기 전까지 새지 않고, 승인하면 정한 순서로 보이며, 단종한 상품은 빠지고, 숨기면 앞 판으로 돌아간다", async ({ page, browser, shop, admin, baseURL }) => {
   test.setTimeout(240_000);
   const c = shop.customer, title = `Home ${tag()}`, note = `Note ${tag()}`;
-  await letMdWrite(admin, ["PRM_DISPLAY_PAGE"]);
+  await assertDisplayActors(admin, ["PRM_DISPLAY_PAGE"]);
   const home = async () => { const r = await c.get("/api/home", { headers: H }); expect(r.ok()).toBe(true); return r.json() as Promise<{ version: number | null; sections: { kind: string; title?: string; text?: string; products?: { styleNo: string }[] }[] }>; };
   const before = (await home()).version;
   const { styleNo } = (await (await c.get("/api/products?size=1", { headers: H })).json()).items[0];
-  const other = await browser.newContext({ storageState: MD_STATE, baseURL });
+  const other = await browser.newContext({ storageState: SECOND_STATE, baseURL });
   const md = await other.newPage();
   await md.goto("/home-pages");
   await press(md, "새 판 만들기");
@@ -76,9 +76,9 @@ test("메인: 쓴 판은 승인하기 전까지 새지 않고, 승인하면 정�
 });
 
 test("메인: 자기가 쓴 판은 승인할 수 없고, 예약한 판은 때가 되기 전에 보이지 않으며, 같은 때의 판을 알려 준다", async ({ page, browser, shop, admin, baseURL }) => {
-  await letMdWrite(admin, ["PRM_DISPLAY_PAGE"]);
+  await assertDisplayActors(admin, ["PRM_DISPLAY_PAGE"]);
   type Saved = { pageId: number; rowVersion: number; name: string; version: number };
-  const other = await browser.newContext({ storageState: MD_STATE, baseURL });
+  const other = await browser.newContext({ storageState: SECOND_STATE, baseURL });
   const md = await other.newPage();
   const start = kst(24 * 60 * (30 + Math.floor(Math.random() * 300)));   // 앞선 시험과 같은 시각에 시작하지 않게
   await md.goto("/home-pages");
@@ -134,7 +134,9 @@ test("고객 메뉴: 만들고 조건을 정하면 미리 본 수만큼 바로 �
   await choose(one.getByRole("combobox", { name: "무엇으로" }), "GENDER");
   await choose(one.getByRole("combobox", { name: "대상 (필수)" }), "FEMALE");
   await d.getByRole("button", { name: "상품 수 미리 보기" }).click();
-  const seen = Number(/저장하면 ([\d,]+)개/.exec(await d.getByRole("status").innerText())![1].replace(",", ""));
+  // 근거: C34-015 acc7:160537191625 — 미리 보기 응답 전 안내문은 수량이 아니다.
+  await expect(d.getByRole("status")).toContainText(/저장하면 [\d,]+개/);
+  const seen = Number(/저장하면 ([\d,]+)개/.exec(await d.getByRole("status").innerText())![1].replaceAll(",", ""));
   expect(seen).toBeGreaterThan(0);
   await shot(page, "메뉴-조건");
 

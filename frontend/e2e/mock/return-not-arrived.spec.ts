@@ -68,12 +68,11 @@ test("고객 귀책으로 닫음: 서버가 거절하면 쓴 근거가 남는다
   await expect(d.getByRole("textbox")).toHaveValue("고객과 통화, 보내지 않기로 했다고 함");
 });
 
-test("닫은 신청: 거절이 아니라 오지 않아 닫음으로 보이고, 확인 기록과 처음 신청 일시 넣기가 있다", async ({ page }) => {
+test("닫은 신청: 미도착 거절과 환불 없음을 보이고, 확인 기록과 처음 신청 일시 넣기가 있다", async ({ page }) => {
   await open(page, [claim({ claimStatusCd: "REJECTED", rejectionReasonCd: "NOT_ARRIVED", checks: [
     { loggedAt: "2026-12-16T09:00:00", adminNm: "이응대", causeCd: "UNKNOWN", evidence: "전화 받지 않음", resultCd: "KEPT" }, { loggedAt: "2026-12-20T09:00:00", adminNm: "이응대", causeCd: "CUSTOMER", evidence: "보내지 않기로 함", resultCd: "CLOSED" }] })]);
   const s = page.getByRole("region", { name: "반품 신청" });
-  await expect(s).toContainText("오지 않아 닫음");
-  await expect(s).not.toContainText("거절");
+  await expect(s).toContainText("미도착 거절 (환불 없음)");
   await expect(s.getByRole("button", { name: /오지 않은 반품 확인/ })).toHaveCount(0);
   await expect(s.getByRole("row", { name: /전화 받지 않음/ })).toContainText("기록만, 계속 기다림");
   await expect(s.getByRole("row", { name: /보내지 않기로 함/ })).toContainText("신청을 닫음");
@@ -86,4 +85,15 @@ test("권한: 주문 조회만 있으면 확인 단추가 없다", async ({ page
   await open(page, [claim()], ["ORD_ORDER:READ"]);
   await expect(page.getByText("C20261201-111111")).toBeVisible();
   await expect(page.getByRole("button", { name: /오지 않은 반품 확인/ })).toHaveCount(0);
+});
+
+
+test("일부 받은 뒤 미도착 종료: 완료 대신 일부 접수와 거절 수량을 표시한다", async ({ page }) => {
+  const c = claim();
+  await open(page, [claim({ claimStatusCd: "COMPLETED", items: [
+    { ...c.items[0], requestedQty: 3, approvedQty: 1, itemResultCd: "PARTIALLY_APPROVED" },
+  ] })]);
+  const s = page.getByRole("region", { name: "반품 신청" });
+  await expect(s).toContainText("일부 접수 · 나머지 미도착 거절");
+  await expect(s).toContainText("미도착 거절 2개 · 해당 수량 환불 없음");
 });

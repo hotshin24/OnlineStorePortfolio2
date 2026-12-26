@@ -118,7 +118,7 @@ class CouponScenarioTest extends PickupShop {
         statusIs(m, o, null, "DELIVERED");
         moneyIs(o, 51_000, 24_000);
         stockIs(0, 0);
-        finish(m, o); // 뒤 시나리오로 시각을 넘기기 전에 남은 한 벌의 구매를 확정한다
+        finish(m, o); // 뒤 시나리오의 시각 이동 전에 구매 확정을 완료한다.
     }
 
     @Test

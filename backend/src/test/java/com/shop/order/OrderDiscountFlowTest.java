@@ -772,7 +772,7 @@ class OrderDiscountFlowTest {
         assertThat(quote(3, List.of(line(7, 2, null)), null, null).promotionDiscountAmt()).isZero();
     }
 
-    /** 할인이 셋 겹친 주문을 하나씩 결품·반품한다. 나눠 적은 할인은 처음 그대로이고, 환불 합계는 낸 금액에서 면제 배송비 한 번을 뺀 금액이다 (PM-197 A) */
+    /** 할인이 셋 겹친 주문을 하나씩 결품·반품한다. 나눠 적은 할인은 처음 그대로이고, 결품이 섞인 주문의 환불 합계는 낸 금액이다 (PM-197 A, 배송비-2 B) */
     @Test
     @DisplayName("할인이 겹친 주문을 결품 1벌, 반품 4번으로 나눠 돌려받아도 나눠 적은 할인은 바뀌지 않고 환불 합계가 낸 금액과 원까지 맞는다. 쿠폰은 마지막에만 돌아온다")
     void allocationStaysThroughPartialRefunds() {
@@ -811,7 +811,8 @@ class OrderDiscountFlowTest {
         asWorker(() -> completion.markDelivered(w.waybillId(), LocalDateTime.of(2026, 12, 7, 10, 0), "문 앞 배달"));
 
         long[] items = {top, bottom, bottom, top};
-        long[] amounts = {topPay / 3, bottomPay / 2, bottomPay - bottomPay / 2 - 3_000, topPay - topPay / 3 * 2};   // 세 번째에 무료배송 기준 아래로 내려감
+        // docs/db/2-4차구현/01_승인묶음.md:1519~1522, 배송비-2 B: 결품이 섞이면 기준 아래여도 면제 배송비를 빼지 않는다.
+        long[] amounts = {topPay / 3, bottomPay / 2, bottomPay - bottomPay / 2, topPay - topPay / 3 * 2};
         for (int n = 0; n < 4; n++) {
             long item = items[n], ver = l(item(item).get("ROW_VER"));
             asWorker(() -> returns.confirm(item, 1L, new ReturnRequest(1, 1, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7), "단순 변심", ver)));
@@ -820,7 +821,7 @@ class OrderDiscountFlowTest {
             assertThat(state(cc)).isEqualTo(n < 3 ? "USED" : "AVAILABLE");
             assertThat(jdbc.queryForList(basis)).isEqualTo(first);
         }
-        assertThat(expected).isEqualTo(150_001 - 3_000);
+        assertThat(expected).isEqualTo(150_001);
     }
 
     // ---------------------------------------------------------------- 적립금
@@ -901,7 +902,7 @@ class OrderDiscountFlowTest {
     }
 
     @Test
-    @DisplayName("적립금: 하나씩 결품과 반품이 섞여도 되돌린 합이 쓴 금액과 1원까지 같고, 면제 배송비는 결제 금액에서만 뺀다")
+    @DisplayName("적립금: 하나씩 결품과 반품이 섞여도 되돌린 합이 쓴 금액과 1원까지 같고, 결품이 섞이면 면제 배송비를 빼지 않는다")
     void pointsPartial() {
         long m = rich(2_000, 9_000);
         long id = pointOrder(m, List.of(line(4, 4, null)), 10_001, 436_000 - 10_001);
@@ -927,7 +928,8 @@ class OrderDiscountFlowTest {
         // 구매분 2,000은 500씩, 그 밖의 8,001은 누계 2,000 · 4,000 · 6,000 · 8,001
         assertThat(restored(id)).containsExactly(2_500L, 2_500L, 2_500L, 2_501L);
         assertThat(points.balance(m)).isEqualTo(11_000);
-        assertThat(refunded(id)).isEqualTo(436_000 - 10_001 - 3_000);
+        // docs/db/2-4차구현/01_승인묶음.md 배송비-2 B, 1519~1522: 결품이 섞인 주문은 면제 배송비를 빼지 않는다.
+        assertThat(refunded(id)).isEqualTo(436_000 - 10_001);
     }
 
     @Test
@@ -1083,7 +1085,8 @@ class OrderDiscountFlowTest {
             pointChecks();
         }
         assertThat(checks.countCheck("ORDER_POINT_EARN")).isZero();
-        assertThat(refunded(id)).isEqualTo(436_000 - 3_000);
+        // docs/db/2-4차구현/01_승인묶음.md 배송비-2 B, 1519~1522: 결품이 섞인 주문은 면제 배송비를 빼지 않는다.
+        assertThat(refunded(id)).isEqualTo(436_000);
         assertThat(breakdown.violations()).isEmpty();
     }
 
@@ -1178,7 +1181,8 @@ class OrderDiscountFlowTest {
 
         assertThat(asWorker(() -> returns.preview(it, one(it))).pointShortageDeductedAmt()).as("마지막 반품은 그 1벌의 몫만").isEqualTo(one);
         assertThat(asWorker(() -> returns.confirm(it, 1L, one(it))).pointShortageDeductedAmt()).isEqualTo(one);
-        assertThat(refunded(id)).isEqualTo(436_000 - 3_000 - one);
+        // docs/db/2-4차구현/01_승인묶음.md 배송비-3 A, 1561~1563: 미수령 환불이 확정된 주문은 면제 배송비를 빼지 않는다.
+        assertThat(refunded(id)).isEqualTo(436_000 - one);
         assertThat(breakdown.violations()).isEmpty();
         pointChecks();
     }

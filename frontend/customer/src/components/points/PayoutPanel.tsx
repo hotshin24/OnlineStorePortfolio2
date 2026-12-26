@@ -54,11 +54,11 @@ export function PayoutPanel({ onChanged }: { onChanged: () => void }) {
       <button className={`${button.btn} ${button.dark}`} type="submit" disabled={busy || cash === undefined || !amount}>Request withdrawal</button>
       {attempt && <p>A pending request will be retried with the same amount to avoid duplicate withdrawals.</p>}
     </form>
-    <p>처리 기준이 정해지면 열립니다 · Processing will open once the policy is agreed.</p>
+    <p>Processing will open once the policy is agreed.</p>
     {error && <p role="alert" className={form.alert}>{error}</p>}{notice && <p role="status">{notice}</p>}
     <button className={form.textLink} disabled={busy} onClick={() => { setError(""); void load().catch(e => setError(failure(e))); }}>Refresh withdrawals</button>
     {!loaded && <p>Loading withdrawals…</p>}{loaded && !error && rows.length === 0 && <p>You have no withdrawal requests.</p>}
-    <ul className={styles.list}>{rows.map(row => <li key={row.id}>#{row.id} · {formatPrice(row.amount)} · {states[row.status] ?? row.status} · {row.requestedAt}{row.status === "REQUESTED" && <button className={form.textLink} disabled={busy} onClick={() => void run(row.id)} aria-label={`Cancel withdrawal ${row.id}`}>Cancel withdrawal</button>}</li>)}</ul>
+    <ul className={styles.list}>{rows.map(row => <li key={row.id}>#{row.id} · {formatPrice(row.amount)} · {states[row.status] ?? row.status} · <time dateTime={row.requestedAt}>{row.requestedAt.replace("T", " ")}</time>{row.status === "REQUESTED" && <button className={form.textLink} disabled={busy} onClick={() => void run(row.id)} aria-label={`Cancel withdrawal ${row.id}`}>Cancel withdrawal</button>}</li>)}</ul>
     {!end && rows.length > 0 && <button className={form.textLink} disabled={busy} onClick={async () => { if (lock.current) return; lock.current = true; setBusy(true); try { await load(cursor); } catch (e) { setError(failure(e)); } finally { lock.current = false; setBusy(false); } }}>More withdrawals</button>}
   </section>;
 }

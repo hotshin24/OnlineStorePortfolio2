@@ -43,11 +43,16 @@ test("취향: 관심 색 저장·재조회, 개인화 동의와 철회 또는 �
     return;
   }
   await personalize.click();
-  await page.getByRole("dialog", { name: "Personalize my shopping", exact: true }).getByRole("button", { name: "Turn on", exact: true }).click();
+  // 근거: C-404 조건부 B·IM-1572 A — 동의 저장 완료 뒤 서버 값을 다시 읽는다.
+  const onDialog = page.getByRole("dialog", { name: "Personalize my shopping", exact: true });
+  await onDialog.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(onDialog).toBeHidden();
   expect((await read()).enabledAt).toBeTruthy();
   await page.reload(); await expect(personalize).toBeChecked();
   await personalize.click();
-  await page.getByRole("dialog", { name: "Turn off personalization?" }).getByRole("button", { name: "Turn off", exact: true }).click();
+  const offDialog = page.getByRole("dialog", { name: "Turn off personalization?" });
+  await offDialog.getByRole("button", { name: "Turn off", exact: true }).click();
+  await expect(offDialog).toBeHidden();
   const off = await read();
   expect(off.enabledAt).toBeNull();
   expect(off.items.filter(x => x.source === "INFERRED")).toHaveLength(0);

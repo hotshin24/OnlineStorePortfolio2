@@ -9,6 +9,7 @@ import { CourierBasisPage } from "./pages/courier-basis/CourierBasisPage";
 import { EmployeePage } from "./pages/member-ops/EmployeePage";
 import { MemberTagPage } from "./pages/member-ops/MemberTagPage";
 import { SanctionPage } from "./pages/member-ops/SanctionPage";
+import { PaymentEnvironmentPage } from "./pages/payments/PaymentEnvironmentPage";
 import { TransferShortagePage } from "./pages/orders/TransferShortagePage";
 import { SupplyDeadlinePage } from "./pages/orders/SupplyDeadlinePage";
 import { StyleListPage } from "./pages/products/StyleListPage";
@@ -72,6 +73,7 @@ import { SimulatorPage } from "./pages/ai/simulator/SimulatorPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
 import { OrderListPage } from "./pages/orders/OrderListPage";
 import { OrderDetailPage } from "./pages/orders/OrderDetailPage";
+import { DepositPayoutPage } from "./pages/payments/DepositPayoutPage";
 import { PaymentListPage } from "./pages/payments/PaymentListPage";
 import { PaymentDetailPage } from "./pages/payments/PaymentDetailPage";
 import { RefundListPage } from "./pages/payments/RefundListPage";
@@ -339,8 +341,10 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "refund-requests", element: <RefundListPage /> },
     { path: "refund-requests/:id", element: <RefundDetailPage /> },
     { path: "payment-exceptions", element: <PaymentExceptionPage /> },
+    { path: "payment-environment", element: <PaymentEnvironmentPage /> },
     { path: "payment-webhooks", element: <WebhookReviewPage /> },   // 운영 검토 웹훅 (IM-904 A)
   ],
+  PAY_DEPOSIT: [{ path: "deposit-payouts", element: <DepositPayoutPage /> }],
   PAY_PG_SETTING: [
     { path: "pg-settings", element: <PgSettingPage /> },
     { path: "pg-settings/card-contracts", element: <PgSettingPage /> },

@@ -1,41 +1,78 @@
 import { browserNo, pickStyle } from "../../lib/admin";
-import { expect, mdAdmin, planAdmin, test } from "../../lib/adminFixtures";
+import { expect, mdAdmin, planAdmin, test, dialog, choose } from "../../lib/adminFixtures";
 import { H } from "../../lib/member";
 
+// 근거: prd_content.py 14 B 및 C34-014 F090 — 화면에서 등록·숨김 뒤 관리자와 고객 응답을 다시 읽는다.
 test("연관 상품: 등록 → 고객에게 노출 → 숨기기 → 재조회해 제외", async ({ admin, page, shop, browserName }) => {
   const base = await pickStyle(admin, 60 + browserNo(browserName) * 2);
-  const target = await pickStyle(admin, 61 + browserNo(browserName) * 2);
   const path = `/api/admin/styles/${base.STYLE_ID}/relations`;
+  const existing = await admin.call<{ items: { styleId: number }[] }>("GET", path);
+  const used = new Set([base.STYLE_ID, ...existing.items.map(x => x.styleId)]);
+  let target: Awaited<ReturnType<typeof pickStyle>> | undefined;
+  for (let slot = 61 + browserNo(browserName) * 2; slot >= 0; slot--) {
+    const candidate = await pickStyle(admin, slot);
+    if (!used.has(candidate.STYLE_ID)) { target = candidate; break; }
+  }
+  if (!target) throw new Error("자료의 잘못: 중복이 아닌 연관 상품 후보 없음");
   const title = `함께 입기 ${Date.now()}`;
-  await admin.call("POST", path, { baseColorId: null, type: "COORDINATION", styleId: target.STYLE_ID, colorId: null, title, startAt: null, endAt: null });
+  await page.goto(`/products/styles/${base.STYLE_ID}`);
+  await page.getByRole("button", { name: "어울리는 상품 넣기", exact: true }).click();
+  const d = dialog(page, "어울리는 상품 넣기");
+  await expect(d.getByRole("button", { name: "넣기", exact: true })).toBeDisabled();
+  await choose(d.getByRole("combobox", { name: "관계 (필수)", exact: true }), "COORDINATION");
+  await d.getByLabel("상품 찾기 (품번이나 이름, 두 글자부터)").fill(target.STYLE_NO);
+  await d.getByRole("button", { name: "찾기", exact: true }).click();
+  await d.getByRole("list", { name: "찾은 상품" }).getByRole("button", { name: new RegExp(target.STYLE_NO) }).click();
+  await d.getByLabel("고객에게 보일 문구 (예: 같은 원단의 바지)").fill(title);
+  await d.getByRole("button", { name: "넣기", exact: true }).click();
+  await expect(d).toBeHidden();
   type Relation = { relationId: number; rowVersion: number; title: string; on: boolean };
   const read = async () => (await admin.call<{ items: Relation[] }>("GET", path)).items.find(x => x.title === title)!;
-  const row = await read();
-  expect(row).toBeTruthy(); expect(row.on).toBe(true);
-  const seen = async () => {
-    const r = await shop.customer.get(`/api/products/${base.STYLE_NO}/related`, { headers: H });
-    expect(r.ok(), await r.text()).toBe(true);
-    return (await r.text()).includes(title);
-  };
-  expect(await seen()).toBe(true);
-  await page.goto(`/products/styles/${base.STYLE_ID}`);
-  await expect(page.locator("main")).toContainText(title);
-  await admin.call("PUT", `${path}/${row.relationId}/on`, { rowVersion: row.rowVersion, on: false });
-  expect((await read()).on).toBe(false); expect(await seen()).toBe(false);
-  await page.reload();
-  await expect(page.getByRole("row").filter({ hasText: title })).toContainText("숨김");
+  try {
+    const row = await read();
+    expect(row).toBeTruthy(); expect(row.on).toBe(true);
+    const seen = async () => {
+      const r = await shop.customer.get(`/api/products/${base.STYLE_NO}/related`, { headers: H });
+      expect(r.ok(), await r.text()).toBe(true);
+      return (await r.text()).includes(title);
+    };
+    expect(await seen()).toBe(true);
+    await page.goto(`/products/styles/${base.STYLE_ID}`);
+    await expect(page.locator("main")).toContainText(title);
+    await page.reload();
+    const selected = page.getByRole("row").filter({ hasText: title });
+    await expect(selected).toContainText(target.STYLE_NO);
+    await selected.getByRole("button", { name: /숨기기$/ }).click();
+    await expect(selected).toContainText("숨김");
+    expect((await read()).on).toBe(false); expect(await seen()).toBe(false);
+    await page.reload();
+    await expect(page.getByRole("row").filter({ hasText: title })).toContainText("숨김");
+  } finally {
+    // 근거: C34-014 반복 가능 — 실패한 실행의 신규 연관도 제거하고 다시 읽는다.
+    const current = await read();
+    if (current) await admin.call("DELETE", `${path}/${current.relationId}?rowVersion=${current.rowVersion}`);
+    expect((await admin.call<{ items: Relation[] }>("GET", path)).items.some(x => x.title === title)).toBe(false);
+  }
 });
 
 // 근거: prd_content.py PC-48 재확인 A·할인한도-5 수정 B — 인상은 다른 결재자 승인 뒤 효력이 생긴다.
 test("할인 한도: MD 요청 → 다른 관리자 승인 → 재조회, 원래 한도로 복원", async ({ admin, page, browserName }) => {
-  const style = await pickStyle(admin, 70 + browserNo(browserName));
-  const path = `/api/admin/styles/${style.STYLE_ID}/discount-limit`;
   type Limit = { limitRt: number | null; endAt: string | null; effectiveRt: number; history: { id: number; statusCd: string }[] };
+  // 근거: C34-013 2항·PC-48 재확인 A — 현재 한도를 읽고 인상 여지가 있는 상품으로 요청한다.
+  let selection: { style: Awaited<ReturnType<typeof pickStyle>>; path: string; before: Limit } | undefined;
+  for (let slot = 70 + browserNo(browserName); slot >= 0; slot--) {
+    const style = await pickStyle(admin, slot);
+    const path = `/api/admin/styles/${style.STYLE_ID}/discount-limit`;
+    const before = await admin.call<Limit>("GET", path);
+    if (before.effectiveRt < 99 && !before.history.some(x => x.statusCd === "PENDING")) { selection = { style, path, before }; break; }
+  }
+  if (!selection) throw new Error("자료의 잘못: 인상 가능한 할인 한도 후보 없음");
+  const { style, path, before } = selection;
   const md = await mdAdmin(), plan = await planAdmin();
-  const before = await admin.call<Limit>("GET", path);
   let requestedId: number | undefined;
   try {
-    const rt = Math.min(100, before.effectiveRt + 1);
+    // 근거: tools/pdfgen/prd/col_review.py 정책 한도 0~99 — 상한 안에서 현재 값보다 1 올린다.
+    const rt = before.effectiveRt + 1;
     expect(rt).toBeGreaterThan(before.effectiveRt);
     const pending = await md.call<{ id: number; statusCd: string }>("POST", path, { limitRt: rt, endAt: null, reasonCd: "SEASON_OFF", reasonCn: "한도 실서버 시험", seenLimitRt: before.limitRt, seenEndAt: before.endAt });
     requestedId = pending.id;

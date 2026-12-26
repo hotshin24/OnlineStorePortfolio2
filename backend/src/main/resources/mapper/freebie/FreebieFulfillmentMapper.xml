@@ -55,8 +55,8 @@
     </insert>
     <select id="findGift" resultType="com.shop.freebie.FreebieFulfillmentMapper$Gift">
         SELECT s.ORDER_ID, s.FREEBIE_ITEM_ID, s.FREEBIE_STOCK_ID, s.FREEBIE_QTY, s.FREEBIE_UNIT_VALUE_AMT, s.PROMOTION_ID,
-               s.FREEBIE_RESERVATION_STATUS_CD, st.WAREHOUSE_ID
-        FROM ORD_ORDER_SUPPLEMENT s JOIN INV_FREEBIE_STOCK st USING (FREEBIE_STOCK_ID)
+               s.FREEBIE_RESERVATION_STATUS_CD, st.WAREHOUSE_ID, f.DISPLAY_NM
+        FROM ORD_ORDER_SUPPLEMENT s JOIN INV_FREEBIE_STOCK st USING (FREEBIE_STOCK_ID) JOIN SCM_FREEBIE_ITEM f ON f.FREEBIE_ITEM_ID = s.FREEBIE_ITEM_ID
         WHERE s.ORDER_ID = #{orderId}
     </select>
     <!-- 주문 행을 가진 호출자가 판매 상품 현재고 뒤에 사은품 현재고를 잠그고 호출한다. -->

@@ -45,7 +45,8 @@ test("구조화 데이터의 가격·품절이 화면의 사이즈 단추와 같
         if (await b.isEnabled()) {
           await b.click();
           await expect(buy.getByRole("button", { name: "Add to Bag", exact: true })).toHaveCount(0);
-          await expect(buy.getByRole("button", { name: "Notify me when it's back", exact: true })).toBeVisible();
+          // 근거: C34-015·IM-1562 A — 알림 단추의 접근 이름에는 대상 상품·사이즈가 붙는다.
+          await expect(buy.getByRole("button", { name: /^Notify me when it's back, / })).toBeVisible();
         }
         continue;
       }

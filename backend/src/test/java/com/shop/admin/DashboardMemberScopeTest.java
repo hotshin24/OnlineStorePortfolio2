@@ -39,8 +39,8 @@ class DashboardMemberScopeTest {
                 + "WITHDRAWAL_SCHEDULED_AT = ?, WITHDRAWAL_TYPE_CD = 'SELF', WITHDRAWAL_REASON_CD = 'OTHER', WITHDRAWAL_REASON_CN = '시험' WHERE MEMBER_ID = ?",
                 from, from.plusDays(7), id);
         assertThat(count(mapper.memberCounts(from, to), "withdrawalPendingCnt")).isEqualTo(count(before, "withdrawalPendingCnt"));
-        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'DORMANT', DORMANT_CONVERTED_AT = ?, DORMANT_RELEASED_AT = NULL, WITHDRAWAL_TYPE_CD = NULL, WITHDRAWAL_REQUESTED_AT = NULL, "
-                + "WITHDRAWAL_SCHEDULED_AT = NULL, WITHDRAWAL_REASON_CD = NULL, WITHDRAWAL_REASON_CN = NULL WHERE MEMBER_ID = ?", from, id);
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'DORMANT', DORMANT_CONVERTED_AT = ?, LAST_ACTIVITY_AT = ?, DORMANT_NOTICE_PROCESSED_AT = ?, DORMANT_RELEASED_AT = NULL, WITHDRAWAL_TYPE_CD = NULL, WITHDRAWAL_REQUESTED_AT = NULL, "
+                + "WITHDRAWAL_SCHEDULED_AT = NULL, WITHDRAWAL_REASON_CD = NULL, WITHDRAWAL_REASON_CN = NULL WHERE MEMBER_ID = ?", from, from.minusDays(366), from.minusDays(30), id);
         assertThat(count(mapper.memberCounts(from, to), "dormantCnt")).isEqualTo(count(before, "dormantCnt"));
     }
 

@@ -303,8 +303,9 @@ public class ConsumerWithdrawalReturnService {
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "분실한 " + qty + "개를 환불할 수 없는 주문 상품입니다. 이미 반품되었는지 확인해 주세요.");
         }
         WithdrawalQuote q;
-        var giftPlan = freebies == null ? new com.shop.freebie.FreebieReturnService.Plan(0, 0, 0, 0) : freebies.plan(orderId, items, orderItemId, qty, 0, 0);
+        com.shop.freebie.FreebieReturnService.Plan giftPlan;
         try {
+            giftPlan = freebies == null ? new com.shop.freebie.FreebieReturnService.Plan(0, 0, 0, 0) : freebies.plan(orderId, items, orderItemId, qty, 0, 0);
             q = quote(o, items, it, 0, qty, claims.sellerFault(claimItemId) ? qty : 0, 0);
             if (freebies != null) q = freebies.deduct(q, giftPlan);
         } catch (BusinessException e) {   // 결제에 남은 금액이 모자라는 등. 아직 아무것도 쓰지 않았다

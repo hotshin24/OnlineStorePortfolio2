@@ -996,14 +996,14 @@ export const CLAIM_STATUS: CodeList = [
   ["APPROVED", "진행 중 (도착 대기)"],
   ["COMPLETED", "완료"],
   ["WITHDRAWN", "철회"],
-  ["REJECTED", "오지 않아 닫음"],   // 반품에서 거절은 물건이 오지 않은 경우뿐이다 (STB-103)
+  ["REJECTED", "미도착 거절 (환불 없음)"],   // 반품에서 거절은 물건이 오지 않은 경우뿐이다 (STB-103)
 ];
 export const CLAIM_APPLICANT: CodeList = [
   ["MEMBER", "회원"],
   ["ADMIN_PROXY", "관리자 대리"],
 ];
 /** 반품 목록의 상품 상태·반송비 (관리자 35 IM-958 A, 클레임 귀책 CLAIM_FAULT_PARTY) */
-export const RETURN_STATUS: CodeList = [["WAITING", "도착 대기"], ["COMPLETED", "완료"], ["WITHDRAWN", "철회"], ["NOT_ARRIVED", "오지 않아 닫음"]];
+export const RETURN_STATUS: CodeList = [["WAITING", "도착 대기"], ["COMPLETED", "완료"], ["WITHDRAWN", "철회"], ["NOT_ARRIVED", "미도착 거절 (미도착 수량 환불 없음)"]];
 /** 반품이 오지 않은 까닭 (STB-103). 고객이 보내지 않은 것이 확인된 때만 신청이 닫힌다 */
 export const NOT_ARRIVED_CAUSE: CodeList = [["CUSTOMER", "고객이 보내지 않음"], ["CARRIER", "택배사 (분실, 지연)"], ["SELLER", "회사 (접수나 창고 확인 누락)"], ["UNKNOWN", "아직 모름"]];
 export const RETURN_FAULT: CodeList = [["CUSTOMER", "고객 부담"], ["SELLER", "판매자 부담"], ["UNDECIDED", "확정 전"]];

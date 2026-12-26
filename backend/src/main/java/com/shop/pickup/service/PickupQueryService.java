@@ -197,7 +197,7 @@ public class PickupQueryService {
     private static Map<String, Object> item(Locked k, Item i, Map<String, Object> names) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("PICKUP_REQUEST_ITEM_ID", i.pickupRequestItemId);
-        for (String c : List.of("ORDER_ITEM_ID", "ITEM_NM", "COLOR_NM", "SIZE_NM")) m.put(c, names.get(c));
+        for (String c : List.of("ORDER_ITEM_ID", "FREEBIE_ITEM_ID", "ITEM_NM", "COLOR_NM", "SIZE_NM")) m.put(c, names.get(c));
         m.put("LOST_CLAIM_ITEM_ID", names.get("LOST_CLAIM_ITEM_ID"));   // 오지 않은 상품의 심사가 있거나 시작해야 하면 그 신청 상품 (CL-220 A)
         m.put("PICKUP_REQUEST_ITEM_STATUS_CD", i.pickupRequestItemStatusCd);
         m.put("REQUEST_QTY", i.requestQty);

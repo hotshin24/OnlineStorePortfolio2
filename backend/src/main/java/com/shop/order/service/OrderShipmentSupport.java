@@ -46,11 +46,13 @@ public class OrderShipmentSupport {
 
     private final com.shop.order.OrderPolicy policy;
     private final DeliveryFeeRefundRule feeRule;
+    private final com.shop.freebie.FreebieFulfillmentService freebies;
 
     public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices, OrderRecords records,
                                 com.shop.member.service.MemberLockSupport memberLocks,
                                 org.springframework.beans.factory.ObjectProvider<OrderItemChangeListener> listeners,
-                                com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points, com.shop.order.OrderPolicy policy, DeliveryFeeRefundRule feeRule) {
+                                com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points, com.shop.order.OrderPolicy policy, DeliveryFeeRefundRule feeRule, com.shop.freebie.FreebieFulfillmentService freebies) {
+        this.freebies = freebies;
         this.points = points;
         this.listeners = listeners;
         this.coupons = coupons;
@@ -191,6 +193,7 @@ public class OrderShipmentSupport {
             it.orderItemStatusCd = "CANCELED";
         }
         coupons.ended(o.orderId, o.memberId, items, false, now);   // 쿠폰이 걸린 상품이 모두 취소됐으면 돌려준다. 회원 공유 잠금은 재고 앞에서 이미 잡았다
+        freebies.releaseIfAllEnded(o.orderId, now);
         summary.resummarize(o, items);
         notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);   // 공급 곤란 통지 (OC-324 A, IM-225 A)
         return new ShortageApplied(all, feeRule.refundable(o.orderId, items));
@@ -235,6 +238,7 @@ public class OrderShipmentSupport {
             it.orderItemStatusCd = c.afterStatusCd;
         }
         coupons.ended(o.orderId, o.memberId, items, it.returnedQty > 0, now);   // 결품과 같다: 쿠폰이 걸린 상품이 모두 끝났으면 쿠폰을, 끝난 수량만큼 할인 예산을 돌려놓는다. 회원은 부르는 쪽이 이미 잠갔다
+        freebies.releaseIfAllEnded(o.orderId, now);
         summary.resummarize(o, items);
         if (supplyDifficulty) notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);
     }

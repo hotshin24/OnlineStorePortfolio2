@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { components } from "@/api/schema";
-import { addMember, forgetMove, reloadMemberBag, removeMember, replaceMemberSku, setMemberQty, useMemberBag, usesMemberBag, type BagState } from "./memberBag";
+import { addMember, readMemberBag, forgetMove, reloadMemberBag, removeMember, replaceMemberSku, setMemberQty, useMemberBag, usesMemberBag, type BagState } from "./memberBag";
 
 // 1차 브라우저 장바구니 (주문 OC-366 A, 구현 IM-339 A): localStorage에 SKU ID·수량·담은 시각만 담고 (OC-369 A, 구현 IM-385 A)
 // 열 때마다 상품 API로 다시 읽는다. 50줄, 줄마다 수량 1~99. 체크아웃 때 주문 생성 API가 다시 확인한다.
@@ -43,7 +43,9 @@ function writeBag(lines: BagLine[]): void {
 }
 
 /** 담기: 같은 SKU면 수량을 더하되 99까지, 새 줄은 50줄까지. 담지 못하면 고객에게 보일 까닭, 담았으면 빈 글 */
-export async function addToBag(skuId: number, qty = 1): Promise<string> {
+export async function addToBag(skuId: number, qty = 1, maxQty = BAG_MAX_QTY): Promise<string> {
+  const existing = (usesMemberBag() ? readMemberBag() : readBag()).find(l => l.skuId === skuId)?.qty ?? 0;
+  if (existing + qty > maxQty) return `You can have up to ${maxQty} of this item in your bag.`;
   if (usesMemberBag()) return addMember(skuId, qty);
   const lines = readBag();
   const hit = lines.find((l) => l.skuId === skuId);

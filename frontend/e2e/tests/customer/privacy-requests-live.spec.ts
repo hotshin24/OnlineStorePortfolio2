@@ -41,7 +41,8 @@ test("비회원 문의: 빈 입력과 잘못된 휴대폰은 인증번호 요청
   await page.goto("/inquiry");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("alert").first()).toBeVisible();
-  await page.getByRole("combobox", { name: "Topic (required)", exact: true }).click();
+  // 근거: C34-013 3항·n3c 접근 트리 — 레이블과 현재 선택값을 합친 접근 이름이다.
+  await page.getByRole("combobox", { name: "Topic (required) Choose a topic", exact: true }).click();
   await page.getByRole("option", { name: "Something else", exact: true }).click();
   await page.getByLabel("Title (required)").fill("상품 문의");
   await page.getByLabel("Your question (required)").fill("소재가 무엇인가요?");

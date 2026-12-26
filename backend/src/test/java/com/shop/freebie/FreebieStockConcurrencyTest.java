@@ -34,7 +34,7 @@ class FreebieStockConcurrencyTest {
     @Test void purchaseReceiptIsAtomicAndRejectsDuplicateSeenQuantity() {
         var item = items.register(new FreebieItemService.NewItem("구매 입고 시험", null, "사은품", null, null, 0L, "NOT_TARGET", null), 1);
         items.start(item.freebieItemId, item.rowVer);
-        long id = stocks.open(1, item.freebieItemId, 0, 0, null);
+        long id = stocks.open(com.shop.fixtures.WarehouseFixture.create(jdbc, clock), item.freebieItemId, 0, 0, null);
         var plan = purchases.plan(id, new FreebiePurchaseService.NewPlan(2, java.time.LocalDate.now(clock)));
         assertThat(purchases.receive(plan.inboundPlanId, new FreebiePurchaseService.Receive(0, 1, null, null)).receivedQty).isEqualTo(1);
         assertThatThrownBy(() -> purchases.receive(plan.inboundPlanId, new FreebiePurchaseService.Receive(0, 1, null, null))).hasMessageContaining("받은 수량");
@@ -47,7 +47,7 @@ class FreebieStockConcurrencyTest {
         var item = items.register(new FreebieItemService.NewItem("월말 시험", null, "사은품", null, null, 0L, "NOT_TARGET", null), 1);
         items.start(item.freebieItemId, item.rowVer);
         YearMonth now = YearMonth.now(clock);
-        long id = stocks.open(1, item.freebieItemId, 5, 1, now.minusMonths(1).atDay(1));
+        long id = stocks.open(com.shop.fixtures.WarehouseFixture.create(jdbc, clock), item.freebieItemId, 5, 1, now.minusMonths(1).atDay(1));
         stocks.count(id, new FreebieStockService.Count(5, 1, 7, 1, "FOUND", "실사 초과 발견", null), 1);
         tx.executeWithoutResult(s -> closing.fillFreebieSnapshot(now.toString().replace("-", ""), now.atDay(1), now.atEndOfMonth(), new Audited() {}));
         var row = jdbc.queryForMap("SELECT NORMAL_QTY, OPENING_NORMAL_QTY, MONTH_ADJUST_NORMAL_QTY FROM INV_FREEBIE_MONTHLY_SNAPSHOT WHERE FREEBIE_STOCK_ID = ?", id);
@@ -63,7 +63,7 @@ class FreebieStockConcurrencyTest {
     @Test void onlyOneOfTwoOrdersCanReserveLastGift() throws Exception {
         var item = items.register(new FreebieItemService.NewItem("동시성 시험", null, "사은품", null, null, 0L, "NOT_TARGET", null), 1);
         items.start(item.freebieItemId, item.rowVer);
-        long id = stocks.open(1, item.freebieItemId, 1, 0, null);
+        long id = stocks.open(com.shop.fixtures.WarehouseFixture.create(jdbc, clock), item.freebieItemId, 1, 0, null);
         CountDownLatch start = new CountDownLatch(1);
         java.util.function.Supplier<Integer> reserve = () -> {
             try { start.await(5, TimeUnit.SECONDS); }

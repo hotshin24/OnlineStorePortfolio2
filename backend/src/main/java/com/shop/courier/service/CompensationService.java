@@ -285,7 +285,7 @@ public class CompensationService {
         j.put("requestedBy", r.requestedByAdminUserId);
         j.put("approvedBy", approvedBy);
         if (r.previousAccidentId() != null) j.put("previousAccidentId", r.previousAccidentId());
-        long hist = record(k, a.accidentStatusCd, repay ? REPAYMENT : r.approvalTypeCd.equals(AGAIN) ? "DUPLICATE_CLAIM_APPROVED" : "REDUCTION_APPROVED", write(j));
+        long hist = record(k, a.accidentStatusCd, repay ? REPAYMENT : r.approvalTypeCd.equals(AccidentApprovalService.TOTAL_LOSS) ? "TOTAL_LOSS_CONFIRMED" : r.approvalTypeCd.equals(AGAIN) ? "DUPLICATE_CLAIM_APPROVED" : "REDUCTION_APPROVED", write(j));
         switch (r.approvalTypeCd) {
             case AGAIN -> claimNow(k, r.agreedAmt, k.now(), null, r.requestedByAdminUserId);   // 승인 전에는 청구하지 않으므로 청구한 때는 지금이다
             case LOWERED -> changeNow(k, r.agreedAmt, r.requestedByAdminUserId);

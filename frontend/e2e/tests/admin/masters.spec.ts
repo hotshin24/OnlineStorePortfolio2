@@ -85,19 +85,45 @@ test("시즌: 운영 중·기획 중 시즌 고르기 → 시즌 목표 편집",
   }
 });
 
+// 근거: prd_content.py PC-216 A·PC-217 A·PC-218 A — 분류 기준과 검토 예정일을 저장하고 재조회한다.
 test("관리 분류: 이름 찾기 → 고르기 → 검토 완료", async ({ page, browserName }) => {
   const name = ["재킷", "코트", "니트"][browserNo(browserName)];
   await page.goto("/products/masters/categories");
   await page.getByRole("textbox", { name: "이름 찾기" }).fill(name);
   await page.getByRole("tree", { name: "관리 분류" }).getByRole("button", { name, exact: true }).first().click();
   await expect(page).toHaveURL(/id=\d+/);
+  const criteria = card(page, /^분류 기준/);
+  await criteria.getByRole("button", { name: "편집", exact: true }).click();
+  // 근거: C34-015 n4 접근 트리 — 값이 채워진 textarea도 접근 이름은 포함 기준이다.
+  const edit = dialog(page, /분류 기준 편집$/);
+  const original = await edit.getByRole("textbox", { name: "포함 기준", exact: true }).inputValue();
+  const value = `분류 포함 기준 확인 ${Date.now()}`;
+  try {
+    await edit.getByRole("textbox", { name: "포함 기준", exact: true }).fill(value);
+    await edit.getByRole("button", { name: "저장", exact: true }).click();
+    await expect(edit).toBeHidden();
+    await page.reload();
+    await expect(criteria).toContainText(value);
+  } finally {
+    await criteria.getByRole("button", { name: "편집", exact: true }).click();
+    await edit.getByRole("textbox", { name: "포함 기준", exact: true }).fill(original);
+    await edit.getByRole("button", { name: "저장", exact: true }).click();
+    await expect(edit).toBeHidden();
+    await page.reload();
+    await criteria.getByRole("button", { name: "편집", exact: true }).click();
+    await expect(edit.getByRole("textbox", { name: "포함 기준", exact: true })).toHaveValue(original);
+    await edit.getByRole("button", { name: "취소", exact: true }).click();
+  }
   await card(page, /^기준 검토/).getByRole("button", { name: "검토 완료" }).click();
   const d = dialog(page, `검토 완료: ${name}`);
   await d.getByLabel("다음 검토 예정일 (오늘 뒤)").fill(kst(180));
   await ok(page, `검토 완료: ${name}`, "검토 완료");
   await expect(page.getByRole("status")).toContainText("검토 완료를 남겼습니다");
+  await page.reload();
+  await expect(card(page, /^기준 검토/)).toContainText(kst(180));
 });
 
+// 근거: prd_content.py PC-250 A·PC-255 A·PC-354 A — 화면 초안의 저장값은 재조회 후 남고 자기 승인은 금지된다.
 test("컬러: 내가 만든 초안은 승인 못 함, MD 초안은 승인(firefox는 반려)", async ({ page, browserName }) => {
   // 화면에서 새 컬러 초안 (최고 관리자가 등록)
   const mine = `Q${rand()}`;
@@ -109,8 +135,18 @@ test("컬러: 내가 만든 초안은 승인 못 함, MD 초안은 승인(firefo
   await n.getByLabel(/^영문 이름/).fill(`E2E ${mine}`);
   await choose(n.getByRole("combobox", { name: /^계열/ }), { index: 1 });
   await ok(page, "새 컬러", "만들기");
+  await page.reload();
   await page.getByRole("region", { name: "목록" }).locator("tbody tr").filter({ hasText: mine }).click();
   await expect(card(page, /^승인/)).toContainText("등록한 관리자는 승인·반려할 수 없습니다");
+  const naming = card(page, /^이름·분류/);
+  await naming.getByRole("button", { name: "편집", exact: true }).click();
+  const edit = dialog(page, new RegExp(`^${mine} 이름·분류 편집$`));
+  const english = `Saved color ${mine}`;
+  await edit.getByLabel("영문 이름", { exact: true }).fill(english);
+  await edit.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(edit).toBeHidden();
+  await page.reload();
+  await expect(naming).toContainText(english);
 
   // MD가 등록한 초안을 최고 관리자가 결정
   const code = `Z${rand()}`;

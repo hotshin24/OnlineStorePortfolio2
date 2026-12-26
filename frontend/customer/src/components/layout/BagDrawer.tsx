@@ -83,12 +83,13 @@ export function BagDrawer() {
                     </small>
                   )}
                   <PriceDrop line={l} />
+                  {k?.remainingQty != null && <p role="status">Only {k.remainingQty} left{l.qty > k.remainingQty ? ". Please reduce the quantity." : ""}</p>}
                   <span className={styles.qty} role="group" aria-label={`Quantity of ${k?.styleNm ?? "item"}`}>
                     <button type="button" onClick={() => setBagQty(l.skuId, l.qty - 1)} disabled={wait || l.qty <= 1} aria-label="Decrease quantity">
                       −
                     </button>
                     <output aria-live="polite">{l.qty}</output>
-                    <button type="button" onClick={() => setBagQty(l.skuId, l.qty + 1)} disabled={wait || l.qty >= BAG_MAX_QTY || unavailable} aria-label="Increase quantity">
+                    <button type="button" onClick={() => setBagQty(l.skuId, l.qty + 1)} disabled={wait || l.qty >= Math.min(BAG_MAX_QTY, k?.perOrderLimitQty ?? BAG_MAX_QTY, k?.remainingQty ?? BAG_MAX_QTY) || unavailable} aria-label="Increase quantity">
                       +
                     </button>
                   </span>

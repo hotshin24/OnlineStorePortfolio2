@@ -9,17 +9,23 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class DepositPayoutServiceTest {
-    @Test void adminReadRequiresExistingDepositPermission() {
+    @Test void adminEndpointsRequireExistingDepositPermissions() {
         var permissions = mock(com.shop.admin.mapper.AdminMapper.class);
         when(permissions.findEffectivePermissions(eq(9L), any())).thenReturn(java.util.List.of());
         var authz = new com.shop.admin.service.AdminAuthorization(permissions, mock(com.shop.admin.mapper.AdminAccountMapper.class), Clock.systemUTC());
         var interceptor = new com.shop.admin.web.AdminPermissionInterceptor(authz, mock(com.shop.admin.query.PiiAccessLogger.class));
-        var api = new com.shop.admin.api.AdminDepositPayoutController(service);
+        var api = new com.shop.admin.api.AdminDepositPayoutController(service, mock(DepositTransferService.class));
         for (var method : api.getClass().getDeclaredMethods()) {
             var rule = method.getAnnotation(com.shop.admin.web.AdminPermission.class);
             assertThat(rule).isNotNull();
             assertThat(rule.menu()).isEqualTo("PAY_DEPOSIT");
-            assertThat(rule.action()).isEqualTo("READ");
+            String expected = switch (method.getName()) {
+                case "list", "detail" -> "READ";
+                case "requestTransfer" -> "WRITE";
+                case "approve", "reject", "inquire" -> "APPROVE";
+                default -> throw new AssertionError("권한 검사가 없는 관리자 진입점: " + method.getName());
+            };
+            assertThat(rule.action()).isEqualTo(expected);
             var handler = new org.springframework.web.method.HandlerMethod(api, method);
             assertThatThrownBy(() -> com.shop.common.actor.ActorContext.callAs(com.shop.common.actor.Actor.admin(9),
                     () -> interceptor.preHandle(new org.springframework.mock.web.MockHttpServletRequest(), new org.springframework.mock.web.MockHttpServletResponse(), handler)))

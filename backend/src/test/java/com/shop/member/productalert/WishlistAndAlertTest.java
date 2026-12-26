@@ -68,6 +68,7 @@ class WishlistAndAlertTest {
     @Autowired MemberWithdrawalBatchService withdrawals;
     @Autowired NotificationSender sender;
     @Autowired FieldCipher cipher;
+    @Autowired com.shop.member.service.UnsubscribeService unsubscribeLinks;
     @Autowired CodeCache codes;
     @Autowired Clock clock;
     @Autowired com.shop.member.setting.MemberSettingService settings;
@@ -866,7 +867,9 @@ class WishlistAndAlertTest {
         priceDownBy(1000);
         drops.send();
         long future = clock.instant().getEpochSecond() + 3600;
-        String good = token(m.id(), "ADVERTISING_EMAIL", future);
+        // 근거: C34-012 F075·C-268 A·NT-37 A — 광고 발송 없이 정식 서비스가 만든 링크로 거부하고 다시 읽는다.
+        String link = unsubscribeLinks.link(m.id());
+        String good = java.net.URI.create(link).getFragment().substring("token=".length());
         String agreed = "SELECT AGREED_YN FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CONSENT_ITEM_CD = ? AND CURRENT_YN = 'Y'";
         assertThat(mvc.perform(get("/api/members/unsubscribe?token=" + good)).andReturn().getResponse().getStatus()).isNotEqualTo(204);
         assertThat(unsubscribe(token(m.id(), "ADVERTISING_EMAIL", future - 7200))).as("끝난 링크").isEqualTo(400);
@@ -879,6 +882,10 @@ class WishlistAndAlertTest {
         Map<String, Object> last = jdbc.queryForMap("SELECT * FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CONSENT_ITEM_CD = 'ADVERTISING_EMAIL' AND AGREED_YN = 'N' AND CONSENT_PATH_CD = 'UNSUBSCRIBE_LINK'", m.id());
         assertThat(last).containsEntry("CURRENT_YN", "Y").containsEntry("CREATED_BY", Long.toString(m.id()));
         assertThat(last.get("CONSENT_CHANGED_AT")).isNotNull();
+        assertThat(jdbc.queryForObject(agreed, String.class, m.id(), "ADVERTISING_EMAIL")).isEqualTo("N");
+        assertThat(unsubscribe(good)).as("같은 링크 두 번째 처리").isEqualTo(204);
+        assertThat(jdbc.queryForObject(agreed, String.class, m.id(), "ADVERTISING_EMAIL")).isEqualTo("N");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CONSENT_ITEM_CD = 'ADVERTISING_EMAIL' AND CONSENT_PATH_CD = 'UNSUBSCRIBE_LINK'", Integer.class, m.id())).isEqualTo(1);
         assertThat(jdbc.queryForObject(agreed, String.class, m.id(), "ADVERTISING_SMS")).isEqualTo("Y");
         assertThat(jdbc.queryForObject("SELECT PRICE_DROP_NOTIFICATION_YN FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = ?", String.class, m.id())).isEqualTo("Y");
         assertThat(state(priceSends(m).getFirst())).isEqualTo("CANCELED");

@@ -18,7 +18,7 @@ class WithdrawalReturnBodyTest {
         }
     }
     @Test void omittedGiftInspectionKeepsExistingZeroDefault() {
-        var body = JsonMapper.builder().build().readValue("{\"qty\":1,\"rowVersion\":0}", AdminWarehouseController.WithdrawalReturnBody.class);
+        var body = JsonMapper.builder().build().readValue("{\"qty\":1,\"normalQty\":1,\"defectiveQty\":0,\"rowVersion\":0}", AdminWarehouseController.WithdrawalReturnBody.class);
         assertThat(body.toRequest(true).freebieNormalQty()).isNull();
         assertThat(body.toRequest(false).freebieDefectiveQty()).isNull();
     }

@@ -30,7 +30,7 @@ export function BatchRunDetailPage() {
   const [notice, setNotice] = useState("");
   const { data: r, error } = useQuery({ queryKey: ["batchRun", id], queryFn: () => fetchRun(id) });
   const back = <Link className={styles.back} to="/batches/runs">← 실행 이력</Link>;
-  if (!r) return <>{back}(error ? <p className={styles.muted}>{errorText(error)}</p> : <Loading />)</>;
+  if (!r) return <>{back}{error ? <p className={styles.muted}>{errorText(error)}</p> : <Loading />}</>;
   const ended = r.batchRunStatusCd !== "RUNNING";
   const last = (r.reruns ?? []).length === 0;
   return (

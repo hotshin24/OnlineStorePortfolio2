@@ -252,6 +252,20 @@ public class RefundRequestService {
         return withdrawal("WITHDRAW:" + orderItemId + ":" + seq, orderItemId, quote, arrivedDt, now);
     }
 
+    /** 이미 차감한 사은품 가액 중 뒤늦게 분실로 확정된 부분만 반환한다. 주문 잠금과 같은 키로 중복을 막는다. */
+    public RefundRequestRow createFreebieLossRefund(long orderId, String key, long amount, LocalDateTime now) {
+        RefundRequestRow same = mapper.findRefundByKey(key);
+        if (same != null) return same;
+        if (amount <= 0) return null;
+        var pay = mapper.findApprovedOrderPayment(orderId);
+        if (pay == null) throw new BusinessException(ErrorCode.PAYMENT_NOT_FOUND, "주문의 승인된 결제가 없습니다.");
+        if (amount > pay.approvedAmt - mapper.sumPaymentRefunds(pay.paymentId))
+            throw new BusinessException(ErrorCode.PAYMENT_BALANCE_SHORT, "사은품 차감 반환액이 결제의 남은 환불 가능액을 넘습니다.");
+        RefundRequestRow r = new RefundRequestRow(); r.orderId = orderId; r.refundRequestKeyVal = key;
+        r.paymentRefundReasonCd = "CUSTOMER_WITHDRAWAL_REFUND";
+        return insert(r, pay, amount, PointShare.NONE, now.toLocalDate(), now);
+    }
+
     static final String LOST_KEY = "WITHDRAW_LOST:";
 
     /**

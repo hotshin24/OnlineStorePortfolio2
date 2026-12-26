@@ -42,7 +42,7 @@
     </select>
 
     <select id="lockItems" resultType="com.shop.pickup.domain.PickupRows$Item">
-        SELECT i.PICKUP_REQUEST_ITEM_ID, i.PICKUP_REQUEST_ID, i.CLAIM_ITEM_ID, i.SKU_ID, i.PICKUP_REQUEST_ITEM_STATUS_CD, i.STATUS_CHANGED_AT, i.REQUEST_QTY,
+        SELECT i.PICKUP_REQUEST_ITEM_ID, i.PICKUP_REQUEST_ID, i.CLAIM_ITEM_ID, i.SKU_ID, i.FREEBIE_ITEM_ID, i.PICKUP_REQUEST_ITEM_STATUS_CD, i.STATUS_CHANGED_AT, i.REQUEST_QTY,
                i.CANCELED_QTY, i.BOOKED_QTY, i.PICKED_UP_QTY, i.ARRIVED_QTY, i.NOT_ARRIVED_QTY, i.EXCESS_ARRIVED_QTY, i.COURIER_LOST_QTY, i.COURIER_DAMAGED_QTY,
                i.FIRST_ARRIVED_AT, i.LAST_ARRIVED_AT, i.LAST_CANCELED_AT, i.LAST_CANCEL_REASON_CD, i.EXCESS_HANDLING_CD, i.EXCESS_HANDLED_AT,
                i.EXCESS_HANDLED_BY_ADMIN_USER_ID, i.ROW_VER,
@@ -99,12 +99,14 @@
 
     <!-- 창고는 그 상품을 마지막으로 보낸 창고 (1차 반품 확인과 같은 기준) -->
     <select id="findSourceItems" resultType="com.shop.pickup.domain.PickupRows$SourceItem">
-        SELECT ci.CLAIM_ITEM_ID, oi.SKU_ID, ci.REQUESTED_QTY - ci.APPROVED_QTY - ci.REJECTED_QTY AS OPEN_QTY,
-               (SELECT s.WAREHOUSE_ID FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
-                         JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID
-                 WHERE ri.ORDER_ITEM_ID = ci.ORDER_ITEM_ID AND s.SHIPPED_AT IS NOT NULL ORDER BY s.SHIPMENT_ID DESC LIMIT 1) AS WAREHOUSE_ID
-          FROM CLM_CLAIM_ITEM ci JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ci.ORDER_ITEM_ID
-         WHERE ci.CLAIM_ID = #{claimId} AND ci.CLAIM_ITEM_KIND_CD = 'ORDER_ITEM'
+        SELECT ci.CLAIM_ITEM_ID, ci.SKU_ID, s.FREEBIE_ITEM_ID, ci.REQUESTED_QTY - ci.APPROVED_QTY - ci.REJECTED_QTY AS OPEN_QTY,
+               CASE WHEN ci.CLAIM_ITEM_KIND_CD = 'FREEBIE_RETURN' THEN fs.WAREHOUSE_ID ELSE
+               (SELECT sh.WAREHOUSE_ID FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+                         JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID JOIN DLV_SHIPMENT sh ON sh.SHIPMENT_ID = w.SHIPMENT_ID
+                 WHERE ri.ORDER_ITEM_ID = ci.ORDER_ITEM_ID AND sh.SHIPPED_AT IS NOT NULL ORDER BY sh.SHIPMENT_ID DESC LIMIT 1) END AS WAREHOUSE_ID
+          FROM CLM_CLAIM_ITEM ci LEFT JOIN ORD_ORDER_SUPPLEMENT s ON s.ORDER_ID = ci.FREEBIE_ORDER_ID
+          LEFT JOIN INV_FREEBIE_STOCK fs ON fs.FREEBIE_STOCK_ID = s.FREEBIE_STOCK_ID
+         WHERE ci.CLAIM_ID = #{claimId} AND ci.CLAIM_ITEM_KIND_CD IN ('ORDER_ITEM', 'FREEBIE_RETURN')
          ORDER BY ci.CLAIM_ITEM_ID
     </select>
 
@@ -140,10 +142,10 @@
     </insert>
 
     <insert id="insertItem" useGeneratedKeys="true" keyProperty="pickupRequestItemId">
-        INSERT INTO DLV_PICKUP_REQUEST_ITEM (PICKUP_REQUEST_ID, CLAIM_ITEM_ID, SKU_ID, PICKUP_REQUEST_ITEM_STATUS_CD, STATUS_CHANGED_AT, REQUEST_QTY, CANCELED_QTY, BOOKED_QTY, PICKED_UP_QTY,
+        INSERT INTO DLV_PICKUP_REQUEST_ITEM (PICKUP_REQUEST_ID, CLAIM_ITEM_ID, SKU_ID, FREEBIE_ITEM_ID, PICKUP_REQUEST_ITEM_STATUS_CD, STATUS_CHANGED_AT, REQUEST_QTY, CANCELED_QTY, BOOKED_QTY, PICKED_UP_QTY,
             ARRIVED_QTY, NOT_ARRIVED_QTY, EXCESS_ARRIVED_QTY, COURIER_LOST_QTY, COURIER_DAMAGED_QTY, FIRST_ARRIVED_AT, LAST_ARRIVED_AT, LAST_CANCELED_AT,
             LAST_CANCEL_REASON_CD, EXCESS_HANDLING_CD, EXCESS_HANDLED_AT, EXCESS_HANDLED_BY_ADMIN_USER_ID, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{pickupRequestId}, #{claimItemId}, #{skuId}, #{pickupRequestItemStatusCd}, #{statusChangedAt}, #{requestQty}, #{canceledQty}, #{bookedQty},
+        VALUES (#{pickupRequestId}, #{claimItemId}, #{skuId}, #{freebieItemId}, #{pickupRequestItemStatusCd}, #{statusChangedAt}, #{requestQty}, #{canceledQty}, #{bookedQty},
             #{pickedUpQty}, #{arrivedQty}, #{notArrivedQty}, #{excessArrivedQty}, #{courierLostQty}, #{courierDamagedQty}, #{firstArrivedAt}, #{lastArrivedAt},
             #{lastCanceledAt}, #{lastCancelReasonCd}, #{excessHandlingCd}, #{excessHandledAt}, #{excessHandledByAdminUserId}, #{rowVer}, #{createdByTypeCd},
             #{createdBy}, #{createdAt})
@@ -267,6 +269,7 @@
            SET COUNTED_QTY = #{countedQty}, COUNT_METHOD_CD = #{countMethodCd}, COUNTED_AT = #{countedAt}, COUNTED_BY_ADMIN_USER_ID = #{countedByAdminUserId},
                COURIER_LOST_QTY = #{courierLostQty}, NOT_PACKED_QTY = #{notPackedQty}, OTHER_BOX_QTY = #{otherBoxQty}, COURIER_DAMAGED_QTY = #{courierDamagedQty},
                DIFFERENCE_RESOLVED_AT = #{differenceResolvedAt}, DIFFERENCE_RESOLVED_BY_ADMIN_USER_ID = #{differenceResolvedByAdminUserId},
+               LOSS_PICKUP_WAYBILL_ACCIDENT_ID = #{lossPickupWaybillAccidentId},
                PREVIOUS_COUNTED_QTY = #{previousCountedQty}, COUNT_CORRECTED_AT = #{countCorrectedAt},
                COUNT_CORRECTED_BY_ADMIN_USER_ID = #{countCorrectedByAdminUserId}, COUNT_CORRECTION_REASON_CN = #{countCorrectionReasonCn}, ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}

@@ -347,6 +347,7 @@ class PointLedgerServiceTest {
         assertThat(points.balance(m)).isEqualTo(110_000);
     }
 
+    // 근거: pay_content.py 12-5 C·12-3 A — 유효 건만 잔액, 지난 건 복원은 유예. 날짜 포함 경계의 직접 결정은 근거 없음(1번 확인 필요).
     @Test
     @DisplayName("소멸: 오늘까지인 건은 남고 어제까지인 건만 사라진다. 두 번 돌려도 한 번이다. 잡아 둔 사이 기한이 지난 건은 풀 때 30일을 더 준다")
     void expire() {
@@ -495,6 +496,7 @@ class PointLedgerServiceTest {
         }
     }
 
+    // 근거: pay_content.py 12-1 A·12-5 C — 소멸 원장과 잔액 재조회. 같은 날 재실행 건너뛰기의 직접 결정은 근거 없음(1번 확인 필요).
     @Test
     @DisplayName("소멸 배치: 기한이 지난 회원만 처리하고, 같은 날 두 번째는 건너뛴다")
     void expireBatch() {

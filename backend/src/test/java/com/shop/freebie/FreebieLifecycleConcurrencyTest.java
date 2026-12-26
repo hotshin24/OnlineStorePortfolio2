@@ -30,15 +30,17 @@ class FreebieLifecycleConcurrencyTest {
     @Autowired TransactionTemplate tx;
     @Autowired Clock clock;
 
-    private record Fixture(long stock, long item, long order) {}
+    private record Fixture(long stock, long item, long order, long warehouse) {}
     private Fixture fixture(int qty, boolean reserve) {
         var item = items.register(new FreebieItemService.NewItem("경합 " + UUID.randomUUID().toString().substring(0, 30), null, "사은품", null, null, 1000L, "NOT_TARGET", null), 1);
         items.start(item.freebieItemId, item.rowVer);
-        long stock = stocks.open(1, item.freebieItemId, qty, 0, null);
+        long warehouse = warehouse();
+        long stock = stocks.open(warehouse, item.freebieItemId, qty, 0, null);
         long order = cloneOrder();
         if (reserve) tx.executeWithoutResult(s -> { lock(order); reserve(stock, item.freebieItemId, order); });
-        return new Fixture(stock, item.freebieItemId, order);
+        return new Fixture(stock, item.freebieItemId, order, warehouse);
     }
+    private long warehouse() { return com.shop.fixtures.WarehouseFixture.create(jdbc, clock); }
     private long cloneOrder() {
         // 기존 테스트 주문의 필수 사본을 복제하고 중복 방지 값만 새로 만든다. 운영 자료에는 실행하지 않는다.
         var columns = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ORD_ORDER' AND EXTRA NOT LIKE '%GENERATED%' AND EXTRA NOT LIKE '%auto_increment%' ORDER BY ORDINAL_POSITION", String.class);
@@ -79,7 +81,7 @@ class FreebieLifecycleConcurrencyTest {
     }
     @Test void sameDispatchTwicePostsOneLedger() throws Exception {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
-        Callable<Object> ship = () -> tx.execute(s -> { lock(f.order); lifecycle.ship(f.order, 1, 770001, 770002, 1, now); return true; });
+        Callable<Object> ship = () -> tx.execute(s -> { lock(f.order); lifecycle.ship(f.order, f.warehouse, 770001, 770002, 1, now); return true; });
         race(ship, ship);
         assertThat(status(f.order)).isEqualTo("SHIPPED");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_FREEBIE_LEDGER WHERE FREEBIE_STOCK_ID = ? AND FREEBIE_LEDGER_REASON_CD = 'ORDER_SHIPMENT'", Integer.class, f.stock)).isEqualTo(1);
@@ -88,7 +90,7 @@ class FreebieLifecycleConcurrencyTest {
     @Test void cancelAndDispatchSerializeAndNeverConsumeReleasedStock() throws Exception {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
         race(() -> tx.execute(s -> { lock(f.order); lifecycle.release(f.order, now); return true; }),
-             () -> { try { return tx.execute(s -> { lock(f.order); lifecycle.ship(f.order, 1, 770011, 770012, 1, now); return true; }); }
+             () -> { try { return tx.execute(s -> { lock(f.order); lifecycle.ship(f.order, f.warehouse, 770011, 770012, 1, now); return true; }); }
                      catch (com.shop.common.web.BusinessException ex) { return false; } });
         assertThat(status(f.order)).isIn("RELEASED", "SHIPPED"); balanced(f.stock);
         assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = ?", Integer.class, f.stock)).isZero();

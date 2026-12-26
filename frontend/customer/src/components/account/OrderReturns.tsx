@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { ApiError } from "@/lib/auth";
 import { ymd } from "@/lib/orderStatus";
-import { getReturns, returnErrorText, RETURN_ADDRESS, RETURN_REASON, RETURN_STATUS, withdrawReturn, type ReturnClaim, type ReturnsView } from "@/lib/returns";
+import { getReturns, returnErrorText, RETURN_ADDRESS, RETURN_REASON, hasRejectedReturnItems, returnStatusText, withdrawReturn, type ReturnClaim, type ReturnsView } from "@/lib/returns";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { TRACKING_ENABLED } from "@/config/tracking";
 import { PickupPanel } from "@/components/delivery/PickupPanel";
@@ -61,12 +61,13 @@ export function OrderReturns({ orderNo, onView }: { orderNo: string; onView: (v:
               <span>
                 Return {c.claimNo} · Requested {ymd(c.requestedAt)}
               </span>
-              <span>{RETURN_STATUS[c.claimStatusCd] ?? c.claimStatusCd}</span>
+              <span>{returnStatusText(c)}</span>
             </div>
             <ul className={r.claimItems}>
               {c.items.map((i) => (
                 <li key={i.orderItemNo}>
                   {i.styleNm} ({i.colorNm} / {i.sizeNm}) · Qty {i.requestedQty} · {RETURN_REASON[i.reasonCd] ?? i.reasonCd} · Received {i.approvedQty}/{i.requestedQty}
+                  {(i.itemResultCd === "REJECTED" || i.itemResultCd === "PARTIALLY_APPROVED") && ` · Rejected ${i.requestedQty - i.approvedQty} – item not received`}
                 </li>
               ))}
             </ul>
@@ -77,9 +78,9 @@ export function OrderReturns({ orderNo, onView }: { orderNo: string; onView: (v:
                 {c.faultPartyCd === "SELLER" ? "Send them cash on delivery; we pay the return cost." : "You pay the cost of sending them back."}
               </p>
             )}
-            {c.claimStatusCd === "REJECTED" && (
+            {hasRejectedReturnItems(c) && (
               <p className={r.sub}>
-                We closed this request because the item hasn&apos;t reached us. If you&apos;ve already sent it, or would like to request a return again, please contact <Link href="/customer-service" className={form.textLink}>Customer Service</Link>.
+                The items not received were rejected and will not be refunded. Any refund for received items is handled separately. If you have already sent the rejected items or disagree with this decision, ask for a review through <Link href="/customer-service" className={form.textLink}>Customer Service</Link> and provide your order number, return number and tracking details.
               </p>
             )}
             {c.withdrawable && (

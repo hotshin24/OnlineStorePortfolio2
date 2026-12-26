@@ -54,6 +54,7 @@ public class LostClaimService {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int DETAIL_MAX = 334;
 
+    @org.springframework.beans.factory.annotation.Autowired private com.shop.freebie.FreebiePickupService freebies;
     private final LostClaimMapper mapper;
     private final ClaimMapper claims;
     private final OrderMapper orders;
@@ -117,7 +118,8 @@ public class LostClaimService {
         int qty = missing(c);
         LocalDateTime now = now();
         Map<String, Object> body = Map.of("qty", qty, "why", text(reason, "결정한 까닭", 200));
-        refunds.refundReviewedLoss(c.orderItemId, claimItemId, qty, now);   // 환불 금액이 앞 회차를 이력에서도 읽으므로 이력은 환불 뒤에 적는다
+        if ("FREEBIE_RETURN".equals(c.claimItemKindCd)) freebies.settle(claimItemId, qty, now);
+        else refunds.refundReviewedLoss(c.orderItemId, claimItemId, qty, now);   // 환불 금액이 앞 회차를 이력에서도 읽으므로 이력은 환불 뒤에 적는다
         c = found(claimItemId);
         step(c, APPROVED, body, c.approvedQty, c.rejectedQty, now);
         return result(claimItemId, APPROVED);
@@ -139,8 +141,8 @@ public class LostClaimService {
         body.put("customerReason", told);
         LocalDateTime now = now();
         boolean again = !"PENDING".equals(c.itemResultCd);   // 이의를 다시 심사해 또 거절하면 수량은 그대로다
-        step(c, REJECTED, body, c.approvedQty, again ? c.rejectedQty : c.rejectedQty + qty, now);
-        if (!again) returns.recordLoss(claimItemId, 0, now);
+        step(c, REJECTED, body, c.approvedQty, "FREEBIE_RETURN".equals(c.claimItemKindCd) ? Math.max(c.rejectedQty, qty) : again ? c.rejectedQty : c.rejectedQty + qty, now);
+        if (!again && !"FREEBIE_RETURN".equals(c.claimItemKindCd)) returns.recordLoss(claimItemId, 0, now);
         if (c.memberId != null)
             notifications.request(NotificationType.CLM_REJECTED, Recipient.member(c.memberId), NotificationType.CLM_REJECTED.name() + ":" + claimItemId + ":" + mapper.steps(claimItemId).stream().filter(s -> s.reasonCd.equals(REJECTED)).count(),
                     "CLM_CLAIM", c.claimId, Map.of("주문번호", c.orderNo, "상품명", c.itemNm, "거절수량", Integer.toString(qty), "거절사유", told));
@@ -159,6 +161,7 @@ public class LostClaimService {
 
     /** 오지 않았고 아직 환불하지 않은 수량. 택배사가 인정한 것은 심사 없이 환불하므로 뺀다 */
     static int missing(Case c) {
+        if ("FREEBIE_RETURN".equals(c.claimItemKindCd)) return Math.max(0, c.requestedQty - c.arrivedQty - c.confirmedLostQty - c.notPackedQty);
         if ("PENDING".equals(c.itemResultCd)) return c.approvedQty >= c.arrivedQty ? c.requestedQty - c.approvedQty - c.waitingLostQty : 0;
         return c.notArrivedQty - c.waitingLostQty;
     }
@@ -185,7 +188,7 @@ public class LostClaimService {
     private static String missingBlocked(Case c) {
         if (!"PICKUP_COMPLETED".equals(c.pickupRequestStatusCd)) return "회수가 끝난 뒤에 심사합니다.";
         if ("WITHDRAWN".equals(c.claimStatusCd)) return "철회한 반품입니다.";
-        if ("PENDING".equals(c.itemResultCd) && c.approvedQty < c.arrivedQty) return "도착한 상품의 반품 확인을 먼저 해 주세요.";
+        if (!"FREEBIE_RETURN".equals(c.claimItemKindCd) && "PENDING".equals(c.itemResultCd) && c.approvedQty < c.arrivedQty) return "도착한 상품의 반품 확인을 먼저 해 주세요.";
         // 신청 상품의 결과는 한 번에 정해지므로 인정된 수량의 환불이 끝난 뒤에 나머지를 심사한다
         if (c.waitingLostQty > 0) return "택배사가 인정한 " + c.waitingLostQty + "개를 아직 환불하지 못했습니다. 주문 상품이 배송 완료가 되면 저절로 환불하고, 그 뒤에 나머지를 심사합니다.";
         return missing(c) > 0 ? null : "오지 않은 상품이 없습니다.";

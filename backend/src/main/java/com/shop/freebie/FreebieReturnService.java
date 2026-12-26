@@ -19,11 +19,14 @@ public class FreebieReturnService {
     private final FreebieStockMapper stocks;
     private final FreebieStockService ledger;
     private final ReturnShippingFeeMapper claims;
+    @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy
+    private com.shop.claim.service.ReturnRequestService claimRequests;
     @org.springframework.beans.factory.annotation.Autowired private com.shop.promotion.service.DiscountBudgetService budget;
     public FreebieReturnService(FreebieFulfillmentMapper gifts, FreebieReturnMapper mapper, FreebieStockMapper stocks, FreebieStockService ledger, ReturnShippingFeeMapper claims) {
         this.gifts = gifts; this.mapper = mapper; this.stocks = stocks; this.ledger = ledger; this.claims = claims;
     }
     public record Plan(int qty, int normal, int defective, long deduction) {}
+    @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = BusinessException.class)
     public Plan plan(long orderId, List<OrderShipmentItem> items, long itemId, int returned, Integer normal, Integer defective) {
         int n = normal == null ? 0 : normal, d = defective == null ? 0 : defective;
         if (n < 0 || d < 0) throw FreebieItemService.invalid("사은품 반품 수량은 음수일 수 없습니다.");
@@ -34,11 +37,26 @@ public class FreebieReturnService {
             return new Plan(0, 0, 0, 0);
         }
         int left = gift.freebieQty - mapper.returnedQty(orderId);
+        var pickups = mapper.pickupReturns(orderId);
+        long counted = 0, pickupOutstanding = 0;
+        boolean hasPickup = false;
+        for (var row : pickups) {
+            if (row.pickupRequestId == null || "CANCELED".equals(row.pickupStatus)) continue;
+            hasPickup = true;
+            if (!"PICKUP_COMPLETED".equals(row.pickupStatus)) throw FreebieItemService.invalid("사은품 회수 수량을 먼저 확인하세요.");
+            counted += row.arrived - row.normal - row.defective;
+            pickupOutstanding += row.qty - row.confirmed - row.normal - row.defective;
+        }
+        if (hasPickup && ((long) n + d < counted || (long) n + d > counted + left - pickupOutstanding))
+            throw FreebieItemService.invalid("사은품 검수 수량은 회수에서 센 미입고 수량과 직접 반송 가능한 나머지 수량 범위여야 합니다.");
         if ((long) n + d > left) throw FreebieItemService.invalid("사은품 반환 수량이 지급 수량을 넘습니다.");
         return new Plan(left, n, d, Math.multiplyExact((long) left - n - d, gift.freebieUnitValueAmt));
     }
+    @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = BusinessException.class)
     public WithdrawalQuote deduct(WithdrawalQuote q, Plan p) {
-        if (p.deduction > q.refundAmt()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "사은품 미반환 가액이 남은 환불액을 넘습니다. 추가 정산 정책 결정이 필요합니다.");
+        if (p.deduction > q.refundAmt()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "사은품 미반환 가액 " + p.deduction + "원이 남은 환불액 " + q.refundAmt()
+                + "원을 넘어 부족분 " + (p.deduction - q.refundAmt())
+                + "원의 추가 결제가 필요합니다. 현재 추가 결제 접수가 연결되지 않아 반품 확인을 저장할 수 없습니다.");
         return new WithdrawalQuote(q.productRefundAmt(), q.waivedDeliveryFeeDeductedAmt(), q.deliveryFeeRefundedAmt(), q.refundAmt() - p.deduction,
                 q.paidAmt(), q.alreadyRefundedAmt(), q.returnShippingFeeDeductedAmt(), q.points(), q.pointShortageDeductedAmt(), q.qty(), p.deduction);
     }
@@ -46,9 +64,27 @@ public class FreebieReturnService {
     public void record(long orderId, long orderItemId, long warehouseId, Plan p, String refundKey, LocalDateTime now) {
         if (p.qty == 0) return;
         var gift = gifts.findGift(orderId);
+        var rows = mapper.pickupReturns(orderId);
+        int normalLeft = p.normal, defectiveLeft = p.defective, pending = 0;
+        java.util.List<FreebieReturnMapper.Returned> inbound = new java.util.ArrayList<>();
+        for (var source : rows) {
+            int open = source.qty - source.confirmed - source.normal - source.defective;
+            if (open <= 0) continue;
+            int physical = source.pickupRequestId != null && !"CANCELED".equals(source.pickupStatus) ? source.arrived - source.normal - source.defective : open;
+            var part = new FreebieReturnMapper.Returned(); part.claimItemId = source.claimItemId; part.orderId = orderId; part.claimId = source.claimId; part.now = now;
+            int n = Math.min(normalLeft, physical), d = Math.min(defectiveLeft, physical - n);
+            normalLeft -= n; defectiveLeft -= d; pending += open;
+            part.normal = source.normal + n; part.defective = source.defective + d;
+            if (mapper.finishRequested(part) != 1) throw FreebieItemService.invalid("사은품 접수 수량이 바뀌었습니다.");
+            part.normal = n; part.defective = d; inbound.add(part);
+            if (claimRequests != null) claimRequests.completeIfDone(source.claimId, now);
+        }
         var row = new FreebieReturnMapper.Returned(); row.orderId = orderId; row.claimId = claims.findLastClaim(orderItemId);
-        row.qty = p.qty; row.normal = p.normal; row.defective = p.defective; row.deduction = p.deduction; row.now = now;
-        mapper.insertReturn(row); mapper.recordDeduction(row, refundKey);
+        row.qty = p.qty - pending; row.normal = normalLeft; row.defective = defectiveLeft; row.deduction = p.deduction; row.now = now;
+        if (row.qty < 0 || (long) row.normal + row.defective > row.qty)
+            throw FreebieItemService.invalid("사은품 접수별 검수 수량을 다시 확인하세요.");
+        if (row.qty > 0) { mapper.insertReturn(row); inbound.add(row); }
+        mapper.advanceClaim(row); mapper.recordDeduction(row, refundKey);
         if (p.normal + p.defective == 0) return;
         if (gift.promotionId != null) budget.restore(gift.promotionId, orderId, orderItemId, p.normal + p.defective,
                 Math.multiplyExact(gift.freebieUnitValueAmt, p.normal + p.defective), "ORDER_RETURNED", now);
@@ -58,8 +94,10 @@ public class FreebieReturnService {
         if (stockId == null) throw FreebieItemService.invalid("반품 도착 창고에 사은품 현재고 행을 먼저 등록하세요.");
         if (stocks.usesShelf(stockId)) throw FreebieItemService.invalid("선반 재고 창고의 사은품 반품은 선반 입고 경로 연결이 필요합니다.");
         var stock = stocks.lockStock(stockId);
-        if (p.normal > 0) post(stock, row, p.normal, 0, "RETURN_INBOUND_NORMAL");
-        if (p.defective > 0) post(stock, row, 0, p.defective, "RETURN_INBOUND_DEFECTIVE");
+        for (var part : inbound) {
+            if (part.normal > 0) post(stock, part, part.normal, 0, "RETURN_INBOUND_NORMAL");
+            if (part.defective > 0) post(stock, part, 0, part.defective, "RETURN_INBOUND_DEFECTIVE");
+        }
     }
     private void post(FreebieStockMapper.Stock stock, FreebieReturnMapper.Returned source, int n, int d, String reason) {
         var row = new FreebieStockMapper.Ledger(); row.freebieStockId = stock.freebieStockId; row.claimItemId = source.claimItemId;

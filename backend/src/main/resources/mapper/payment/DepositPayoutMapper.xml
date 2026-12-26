@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.shop.payment.deposit.DepositPayoutMapper">
-    <sql id="cols">DEPOSIT_PAYOUT_REQUEST_ID AS ID, MEMBER_ID, REQUEST_KEY_VAL AS REQUEST_KEY, PAYOUT_STATUS_CD AS STATUS, PAYOUT_AMT AS AMOUNT, REQUESTED_AT, CANCELED_AT, COMPLETED_AT, FAILED_AT</sql>
+    <sql id="cols">DEPOSIT_PAYOUT_REQUEST_ID AS ID, MEMBER_ID, REQUEST_KEY_VAL AS REQUEST_KEY, PAYOUT_STATUS_CD AS STATUS, PAYOUT_AMT AS AMOUNT, REQUESTED_AT, CANCELED_AT, COMPLETED_AT, FAILED_AT,
+        TRANSFER_REQUESTED_BY_ADMIN_USER_ID, TRANSFER_REQUESTED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT,
+        REJECTION_REASON_CN AS REJECTION_REASON, TRANSFER_REFERENCE_NO, TRANSFER_STARTED_AT, NEXT_INQUIRY_AT,
+        INQUIRY_CNT AS INQUIRY_COUNT, RETRY_CNT AS RETRY_COUNT,
+        (MANUAL_CHECK_REQUIRED_YN = 'Y') AS MANUAL_CHECK_REQUIRED,
+        PAYOUT_MANUAL_CHECK_REASON_CD AS MANUAL_CHECK_REASON, FAILURE_REASON_CN AS FAILURE_REASON</sql>
     <select id="findByKey" resultType="com.shop.payment.deposit.DepositPayoutMapper$Row">SELECT <include refid="cols"/> FROM PAY_DEPOSIT_PAYOUT_REQUEST WHERE REQUEST_KEY_VAL = #{key}</select>
     <select id="find" resultType="com.shop.payment.deposit.DepositPayoutMapper$Row">SELECT <include refid="cols"/> FROM PAY_DEPOSIT_PAYOUT_REQUEST WHERE DEPOSIT_PAYOUT_REQUEST_ID = #{id}</select>
     <select id="lock" resultType="com.shop.payment.deposit.DepositPayoutMapper$Row">SELECT <include refid="cols"/> FROM PAY_DEPOSIT_PAYOUT_REQUEST WHERE DEPOSIT_PAYOUT_REQUEST_ID = #{id} FOR UPDATE</select>
@@ -21,5 +26,18 @@
         UPDATE PAY_DEPOSIT_PAYOUT_REQUEST SET PAYOUT_STATUS_CD = 'CANCELED', CANCELED_AT = #{canceledAt},
             UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
         WHERE DEPOSIT_PAYOUT_REQUEST_ID = #{id} AND MEMBER_ID = #{memberId} AND PAYOUT_STATUS_CD = 'REQUESTED'
+    </update>
+    <update id="updateTransfer">
+        UPDATE PAY_DEPOSIT_PAYOUT_REQUEST SET
+            PAYOUT_STATUS_CD = #{status}, TRANSFER_REQUESTED_BY_ADMIN_USER_ID = #{transferRequestedByAdminUserId},
+            TRANSFER_REQUESTED_AT = #{transferRequestedAt}, APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt},
+            REJECTION_REASON_CN = #{rejectionReason}, TRANSFER_REFERENCE_NO = #{transferReferenceNo},
+            TRANSFER_STARTED_AT = #{transferStartedAt}, NEXT_INQUIRY_AT = #{nextInquiryAt},
+            INQUIRY_CNT = #{inquiryCount}, RETRY_CNT = #{retryCount},
+            MANUAL_CHECK_REQUIRED_YN = CASE WHEN #{manualCheckRequired} THEN 'Y' ELSE 'N' END,
+            PAYOUT_MANUAL_CHECK_REASON_CD = #{manualCheckReason}, FAILURE_REASON_CN = #{failureReason},
+            COMPLETED_AT = #{completedAt}, FAILED_AT = #{failedAt},
+            UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+        WHERE DEPOSIT_PAYOUT_REQUEST_ID = #{id}
     </update>
 </mapper>

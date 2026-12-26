@@ -1,8 +1,9 @@
+import { prepareAcceptFixtures } from "./acceptFixtures";
 import { request } from "@playwright/test";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { Admin, adminLogin, ADMIN_PERSONAS, assertAdminPersona } from "./admin";
-import { prepareDisplayWriter, assertDisplayWriter } from "./displayWriter";
+import { prepareEmployeeFixtures } from "./employeeFixtures";
 import { ADMIN_PASSWORD, ADMIN_STATE, BACKEND, MD_STATE, QA_STATE, SECOND_STATE } from "./env";
 
 // 전역 준비: 최고 관리자 세션을 한 번 만들어 둔다 (데이터 만들기·관리자 화면 테스트가 함께 씀, IM-849 A).
@@ -11,7 +12,6 @@ export default async function globalSetup() {
   await login("admin.root", ADMIN_STATE);
   const setup = await Admin.open();
   await prepareLiveRoles(setup);
-  await prepareDisplayWriter(setup);
   await setup.close();
   // 요청자 ≠ 승인자인 처리(검수·가격 결재·컬러 승인)의 요청 쪽 (4단계)
   await login("md.kim", MD_STATE);
@@ -26,11 +26,12 @@ export default async function globalSetup() {
   }
   await prepareImportRates(a);
   await a.close();
+  await prepareAcceptFixtures();
+  await prepareEmployeeFixtures();
 }
 
 function assertPreparedAdmin(loginId: string, me: { loginId: string; superAdmin: boolean; permissions: string[] }) {
   assertAdminPersona(loginId, me);
-  if (loginId === "md.kim") assertDisplayWriter(me);
 }
 
 async function login(loginId: string, state: string) {

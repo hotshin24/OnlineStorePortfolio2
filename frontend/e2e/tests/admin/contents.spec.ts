@@ -1,5 +1,5 @@
-import { choose, dialog, expect, letMdWrite, test } from "../../lib/adminFixtures";
-import { CUSTOMER, MD_STATE } from "../../lib/env";
+import { choose, dialog, expect, assertDisplayActors, test } from "../../lib/adminFixtures";
+import { CUSTOMER, SECOND_STATE } from "../../lib/env";
 import { H } from "../../lib/member";
 import type { Page } from "@playwright/test";
 
@@ -19,9 +19,9 @@ async function handle(page: Page, action: string, fill?: (d: ReturnType<typeof d
 test("매거진: 임시저장은 새지 않고, 다른 사람이 승인해야 보이며, 점과 상품이 고객 응답에 그대로 간다", async ({ page, browser, shop, admin, baseURL }) => {
   test.setTimeout(240_000);
   const c = shop.customer, title = `E2E ${Math.random().toString(36).slice(2, 8)}`, next = `${title} v2`;
-  await letMdWrite(admin, ["PRM_DISPLAY_CONTENT"]);
+  await assertDisplayActors(admin, ["PRM_DISPLAY_CONTENT"]);
   const { styleNo } = (await (await c.get("/api/products?size=1", { headers: H })).json()).items[0];
-  const other = await browser.newContext({ storageState: MD_STATE, baseURL });
+  const other = await browser.newContext({ storageState: SECOND_STATE, baseURL });
   const md = await other.newPage();
   await md.goto("/contents/new");
   const jpg = { name: "a.jpg", mimeType: "image/jpeg", buffer: await md.screenshot({ type: "jpeg" }) };
