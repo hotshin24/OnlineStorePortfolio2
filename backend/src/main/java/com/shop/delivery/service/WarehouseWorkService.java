@@ -535,8 +535,8 @@ public class WarehouseWorkService {
             checkPackable(s, lines, its);
             Map<Long, ShipmentRequestItemRow> byId = new HashMap<>();
             its.forEach(i -> byId.put(i.shipmentRequestItemId, i));
-            Long declared = declaredValues.forNewBox(lines.stream().filter(l -> byId.get(l.shipmentRequestItemId()).freebieOrderId == null).map(l -> new DeclaredValues.Line(byId.get(l.shipmentRequestItemId()).orderItemId,
-                    byId.get(l.shipmentRequestItemId()).skuId, l.qty())).toList());
+            Long declared = declaredValues.forNewBox(lines.stream().map(l -> new DeclaredValues.Line(byId.get(l.shipmentRequestItemId()).orderItemId,
+                    byId.get(l.shipmentRequestItemId()).skuId, l.qty(), byId.get(l.shipmentRequestItemId()).freebieOrderId)).toList());
             String key = "ISSUE:" + s.shipmentNo + ":" + boxNo;
             return new Prep(key, issueRequest(s, key, boxSizeCd, lines.stream().mapToInt(PackLine::qty).sum(), declared, its.stream().map(i -> i.orderId).toList()));
         });
@@ -618,6 +618,9 @@ public class WarehouseWorkService {
                 throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "창고 작업 중인 요청의 상품만 담을 수 있습니다. 요청 상품 " + i.shipmentRequestItemId);
             if (i.warehouseId != s.warehouseId)
                 throw new BusinessException(ErrorCode.SHIPMENT_MERGE_NOT_ALLOWED, "출고 창고와 요청 창고가 다릅니다.");
+            if (i.freebieOrderId != null && "ORDER".equals(i.shipmentRequestReasonCd)
+                    && items.stream().noneMatch(x -> x.orderItemId != null && java.util.Objects.equals(x.orderId, i.orderId)))
+                throw new BusinessException(ErrorCode.PACK_QTY_EXCEEDED, "첫 사은품은 구매 상품과 같은 박스에 담으세요. 결품이면 사은품 후속 발송으로 처리하세요.");
             if (i.freebieOrderId != null && l.qty() != i.requestQty)
                 throw new BusinessException(ErrorCode.PACK_QTY_EXCEEDED, "사은품은 전량을 한 박스에 함께 담으세요.");
             if (i.packableQty() < l.qty())
@@ -645,7 +648,7 @@ public class WarehouseWorkService {
         if (w == null) throw new BusinessException(ErrorCode.WAYBILL_NOT_FOUND, "운송장이 없습니다. " + waybillId);
         if (!"WAYBILL_ISSUED".equals(w.shipmentWaybillStatusCd))
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "송장 발번 상태의 운송장만 포장 확인합니다. 지금 " + w.shipmentWaybillStatusCd);
-        if ("BARCODE_SCAN".equals(methodCd) && freebies.manualPackRequired(waybillId))
+        if ("BARCODE_SCAN".equals(methodCd) && freebies != null && freebies.manualPackRequired(waybillId))
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "바코드가 없는 사은품은 수기 실물 확인으로 확인하세요.");
         w.packVerifiedAt = now();
         w.packVerifiedByAdminUserId = adminId;
@@ -748,7 +751,7 @@ public class WarehouseWorkService {
         mapper.setExpectedDeliveryDt(shipmentId, expectedDeliveryDt(now.toLocalDate(), s.remoteAreaCd), new ShipmentRow());
 
         lines.stream().filter(l -> l.orderItemId != null && "ORDER".equals(l.shipmentRequestReasonCd)).map(l -> l.orderId).distinct()
-                .forEach(id -> freebies.markMissingAtProductDispatch(id, now));
+                .forEach(id -> { if (freebies != null) freebies.markMissingAtProductDispatch(id, now); });
         // 요청: 완료 = 모든 줄 출고 + 결품 + 확정 취소 = 요청 수량, 취소 대기 없음, 출고 합계 1 이상 (DC-50 A, DC-150 A)
         Map<Long, List<ShipmentRequestItemRow>> itemsByRequest = new TreeMap<>();
         for (ShipmentRequestItemRow i : mapper.findRequestItems(requestIds))
@@ -770,7 +773,7 @@ public class WarehouseWorkService {
             List<OrderShipmentItem> items = orders.lockItems(orderId);
             orders.markShipped(byOrder.get(orderId), items, q, shipmentId, now);
         });
-        qtyByOrder.keySet().forEach(id -> freebies.ensureFollowUp(id, now));
+        qtyByOrder.keySet().forEach(id -> { if (freebies != null) freebies.ensureFollowUp(id, now); });
         // 출고 안내 (구현 IM-259 A): 같은 트랜잭션에서 대기 행
         notices.shipped(shipmentId, byOrder.values(), waybills.stream().map(w -> w.trackingNo).toList());
         return WorkResult.ok();

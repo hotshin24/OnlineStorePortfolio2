@@ -119,10 +119,13 @@ public class ShipmentRequestService {
                 rows.add(ri);
                 requestByItem.put(it.orderItemId, r.shipmentRequestId);
             }
+            if (freebies != null && created.isEmpty()) {
+                freebies.attach(orderId, r.shipmentRequestId);
+                rows = mapper.findRequestItems(List.of(r.shipmentRequestId));
+            }
             history.request(r, null, "REQUEST_CREATED", null, rows, now);
             created.add(r.shipmentRequestId);
         }
-        if (!created.isEmpty()) freebies.attach(orderId, created.getFirst());
         orders.markShipmentRequested(o, items, requestByItem, now);
         return created;
     }

@@ -32,7 +32,7 @@
 
     <!-- 이 환불에서 뺀, 거두지 못한 구매 적립 -->
     <select id="findFreebieDeduction" resultType="long">
-        SELECT COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.freebieUnreturned')) AS UNSIGNED)), 0)
+        SELECT COALESCE(SUM(CASE WHEN JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC) THEN CAST(JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.freebieUnreturned')) AS UNSIGNED) END), 0)
         FROM CLM_CLAIM_STATUS_HIST h
         WHERE h.STATUS_CHANGE_REASON_CD = 'REFUND_REQUESTED' AND <include refid="keyOf"/> = #{refundKey}
     </select>
@@ -71,7 +71,7 @@
 
     <!-- 재고에 들어오지 않은 반품 회차. 돌려줄 금액이 없어 환불 요청이 없으면 확정한 때로 본다 -->
     <select id="findLostReturns" resultType="map">
-        SELECT x.QTY, COALESCE(r.REQUESTED_AT, x.INSPECTED_AT) AS CREATED_AT, r.REFUND_REQUEST_ID, r.PAYMENT_REFUND_AMT AS REFUND_TOTAL_AMT
+        SELECT x.QTY, x.KEY_VAL AS REFUND_REQUEST_KEY_VAL, COALESCE(r.REQUESTED_AT, x.INSPECTED_AT) AS CREATED_AT, r.REFUND_REQUEST_ID, r.PAYMENT_REFUND_AMT AS REFUND_TOTAL_AMT
           FROM (<include refid="lostRounds"/>) x LEFT JOIN PAY_REFUND_REQUEST r ON r.REFUND_REQUEST_KEY_VAL = x.KEY_VAL
          WHERE x.QTY &gt; 0
          ORDER BY CREATED_AT, x.KEY_VAL

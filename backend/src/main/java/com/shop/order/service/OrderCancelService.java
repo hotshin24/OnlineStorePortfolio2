@@ -141,9 +141,9 @@ public class OrderCancelService {
             it.orderItemStatusCd = "CANCELED";
             it.canceledQty = it.orderQty;
         }
-        freebies.releaseIfAllEnded(orderId, now);
         employees.canceled(orderId, employeeBack);
-        coupons.ended(orderId, o.memberId, items, false, now);   // 이 주문에 쓴 쿠폰을 돌려준다 (PM-13 A). 회원 공유 잠금은 재고 앞에서 잡았다
+        coupons.ended(orderId, o.memberId, items, false, now);   // 쿠폰과 사은품 행사 예산을 돌린 뒤 예약 상태를 해제한다.
+        if (freebies != null) freebies.releaseIfAllEnded(orderId, now);
         summary.resummarize(o, items);
         refunds.createCustomerCancel(orderId, back, now);
         return true;

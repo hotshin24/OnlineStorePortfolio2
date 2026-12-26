@@ -153,7 +153,7 @@ public class OrderCreateService {
 
             // ⑥ 행 INSERT
             OrderRow order = orderRow(m, channel, requestKey, contentHash, req, skus, a, now);
-            var giftPlan = freebies.prepare(m, skus, a.items.stream().collect(Collectors.toMap(i -> i.sku.skuId, i -> i.itemPaymentAmt + i.pointUsedAmt)), now);
+            var giftPlan = freebies == null ? null : freebies.prepare(m, skus, a.items.stream().collect(Collectors.toMap(i -> i.sku.skuId, i -> i.itemPaymentAmt + i.pointUsedAmt)), now);
             insertWithOrderNo(order, now);
             coupons.reserve(memberId, order.orderId, sel.all(), discount.used(), now);   // 회원 → 주문 → 쿠폰 → 재고. 주문 상품이 쿠폰을 FK로 가리키기 전에
             OrderPoints.Split point = points.reserve(memberId, order.orderId, a.items.stream().mapToLong(ItemAmounts::pointUsedAmt).toArray());   // 회원은 이미 배타로 잡았다
@@ -203,7 +203,7 @@ public class OrderCreateService {
 
             // ⑦ 재고 예약은 마지막 (8-2 A). 품절이면 예외로 주문 전체가 되돌아간다
             stock.reserve(reserve);
-            String giftNotice = freebies.reserve(giftPlan, order.orderId, now);
+            String giftNotice = freebies == null ? null : freebies.reserve(giftPlan, order.orderId, now);
             return new Result(order.orderNo, true, giftNotice);
         })));
     }

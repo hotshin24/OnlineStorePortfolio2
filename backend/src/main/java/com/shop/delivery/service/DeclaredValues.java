@@ -25,7 +25,10 @@ public class DeclaredValues {
     static final long CARRIER_LIMIT = 3_000_000;
 
     /** 박스 한 줄. orderItemId가 NULL이면 비주문 출고 */
-    public record Line(Long orderItemId, long skuId, int qty) {}
+    public record Line(Long orderItemId, Long skuId, int qty, Long freebieOrderId) {
+        public Line(Long orderItemId, long skuId, int qty) { this(orderItemId, skuId, qty, null); }
+    }
+    @org.springframework.beans.factory.annotation.Autowired private com.shop.freebie.FreebieFulfillmentMapper gifts;
 
     private final OrderShipmentSupport orders;
     private final ProductOrderService products;
@@ -58,8 +61,8 @@ public class DeclaredValues {
 
     private long total(List<Line> lines) {
         Map<Long, Long> ordered = orders.unitPrices(lines.stream().map(Line::orderItemId).filter(Objects::nonNull).distinct().toList());
-        List<Long> skus = lines.stream().filter(l -> l.orderItemId() == null).map(Line::skuId).distinct().toList();
+        List<Long> skus = lines.stream().filter(l -> l.orderItemId() == null && l.freebieOrderId() == null).map(Line::skuId).distinct().toList();
         Map<Long, Long> now = skus.isEmpty() ? Map.of() : products.unitPrices(skus);
-        return lines.stream().mapToLong(l -> l.qty() * (l.orderItemId() != null ? ordered.get(l.orderItemId()) : now.getOrDefault(l.skuId(), 0L))).sum();
+        return lines.stream().mapToLong(l -> l.qty() * (l.orderItemId() != null ? ordered.get(l.orderItemId()) : l.freebieOrderId() != null ? gifts.findGift(l.freebieOrderId()).freebieUnitValueAmt : now.getOrDefault(l.skuId(), 0L))).sum();
     }
 }

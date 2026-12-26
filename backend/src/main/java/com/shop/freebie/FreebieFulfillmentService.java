@@ -19,6 +19,10 @@ public class FreebieFulfillmentService {
     public void release(long orderId, LocalDateTime now) {
         var gift = mapper.findGift(orderId);
         if (gift == null || !"RESERVED".equals(gift.freebieReservationStatusCd)) return;
+        if (mapper.giftWorkStarted(orderId)) throw FreebieItemService.invalid("사은품 창고 작업을 먼저 취소한 뒤 주문의 취소·반품을 확인하세요.");
+        mapper.cancelGiftLines(orderId, now, new Audited() {});
+        mapper.canceledGiftHistory(orderId, now, new Audited() {});
+        mapper.cancelGiftRequests(orderId, now, new Audited() {});
         var stock = stocks.lockStock(gift.freebieStockId);
         if (mapper.changeStatus(orderId, "RELEASED", now, new Audited() {}) != 1) return;
         stock.normalDelta = 0; stock.defectiveDelta = 0; stock.reservedDelta = -gift.freebieQty;
@@ -28,7 +32,8 @@ public class FreebieFulfillmentService {
     public void attach(long orderId, long requestId) { mapper.insertGiftLine(orderId, requestId, new Audited() {}); }
     public void ship(long orderId, long warehouseId, long shipmentId, long waybillId, int qty, LocalDateTime now) {
         var gift = mapper.findGift(orderId);
-        if (gift == null || !"RESERVED".equals(gift.freebieReservationStatusCd)) return;
+        if (gift == null || "RELEASED".equals(gift.freebieReservationStatusCd)) throw FreebieItemService.invalid("지급할 사은품 예약이 없습니다.");
+        if ("SHIPPED".equals(gift.freebieReservationStatusCd)) return;
         if (qty != gift.freebieQty || warehouseId != gift.warehouseId) throw FreebieItemService.invalid("사은품은 예약 창고에서 전량 함께 출고해야 합니다.");
         ledger.requireOpen(now.toLocalDate(), "ORDER_SHIPMENT");
         var stock = stocks.lockStock(gift.freebieStockId);

@@ -33,7 +33,9 @@ public class FreebieAwardService {
     /** 상품을 읽은 뒤 주문 INSERT 전에 품목 사본을 공유 잠금으로 확보한다(OC-359). */
     public Plan prepare(OrderMemberSnapshot member, List<OrderableSku> skus, Map<Long, Long> netBySku, LocalDateTime now) {
         if ("Y".equals(member.testAccountYn)) return new Plan(List.of());
-        List<Policy> open = mapper.findOpen(now);
+        List<Policy> open = mapper.findOpen(now).stream().map(p -> promotions.lockPolicyShared(p.discountPolicyId))
+                .filter(p -> p != null && "Y".equals(p.useYn) && p.deletedAt == null && !now.isBefore(p.policyStartAt) && now.isBefore(p.policyEndAt)
+                     && (!"Y".equals(p.approvalRequiredYn) || "APPROVED".equals(p.approvalStatusCd))).toList();
         if (open.isEmpty()) return new Plan(List.of());
         var facts = discounts.findMemberFacts(member.memberId, now);
         Map<Long, OrderDiscountMapper.StyleKeys> keys = discounts.findStyleKeys(skus.stream().map(k -> k.styleId).distinct().toList())

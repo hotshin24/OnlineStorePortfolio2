@@ -13,6 +13,10 @@ public interface FreebieFulfillmentMapper {
         public int freebieQty;
         public String freebieReservationStatusCd;
     }
+    boolean giftWorkStarted(@Param("orderId") long orderId);
+    int cancelGiftLines(@Param("orderId") long orderId, @Param("now") LocalDateTime now, @Param("w") Audited w);
+    int canceledGiftHistory(@Param("orderId") long orderId, @Param("now") LocalDateTime now, @Param("w") Audited w);
+    int cancelGiftRequests(@Param("orderId") long orderId, @Param("now") LocalDateTime now, @Param("w") Audited w);
     boolean manualPackRequired(@Param("waybillId") long waybillId);
     Long originalLedger(@Param("stockId") long stockId, @Param("shipmentId") long shipmentId);
     int undoStatus(@Param("orderId") long orderId, @Param("now") LocalDateTime now, @Param("w") Audited w);

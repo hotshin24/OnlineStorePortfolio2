@@ -164,7 +164,7 @@ public class OrderPaymentSupport {
         employees.expired(o.orderId);
         coupons.expired(o.orderId, o.memberId, failed, now);   // 예약한 쿠폰을 돌려준다. 재고보다 먼저
         stock.release(release, failed ? ReleaseReason.PAYMENT_FAILED : ReleaseReason.PAYMENT_EXPIRED);
-        freebies.release(o.orderId, now);
+        if (freebies != null) freebies.release(o.orderId, now);
         records.retainExpired(o.orderId, now);   // 만료일 + 30일 (주문 3-5 A, 구현 IM-457 A)
     }
 

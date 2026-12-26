@@ -141,7 +141,7 @@ public class WaybillShortageService {
         ShipmentRow s = mapper.lockShipment(w0.shipmentId);
         ShipmentWaybillRow w = mapper.lockWaybill(waybillId);
         Map<Long, WaybillShortageLine> lines = new LinkedHashMap<>();
-        for (WaybillShortageLine l : mapper.lockWaybillShortageLines(waybillId)) lines.put(l.shipmentRequestItemId, l);
+        for (WaybillShortageLine l : mapper.lockWaybillShortageLines(waybillId)) if (l.freebieOrderId == null) lines.put(l.shipmentRequestItemId, l);
         return new Locked(os, items, s, w, lines);
     }
 
