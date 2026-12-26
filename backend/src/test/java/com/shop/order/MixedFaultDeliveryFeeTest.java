@@ -812,9 +812,18 @@ class MixedFaultDeliveryFeeTest {
         // 배송비-2 B 승인 5항, 배송비-3 A 승인 3항 및 ord_content.py 혼합 귀책 규칙: 환불 합계는 낸 돈을 넘지 않는다.
         assertThat(refunded(o)).as("혼합 귀책 환불 상한: DB에서 다시 읽은 요청 합계").isBetween(0L, o.paid());
         assertThat(refunded(o)).as("환불 합계").isEqualTo(expected);
-        assertThat(jdbc.queryForObject("SELECT PG_CANCELED_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Long.class, o.paymentId())).as("결제사에서 나간 돈").isEqualTo(expected);
+        assertThat(jdbc.queryForObject("SELECT PG_CANCELED_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Long.class, o.paymentId()))
+                .as(() -> "결제사에서 나간 돈; " + refundState(o)).isEqualTo(expected);
         assertThat(jdbc.queryForObject("SELECT REFUND_PENDING_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Long.class, o.paymentId())).as("환불 대기").isZero();
         assertThat(daily.violations()).as("면제 배송비 매일 검증").isEmpty();
+    }
+
+    /** C34-021: 대기나 재처리로 실패를 숨기지 않고, 요청 누락·미전송·완료 반영 실패를 구별할 상태만 남긴다. */
+    private String refundState(Order o) {
+        return "payment=" + jdbc.queryForMap("SELECT PG_CANCELED_AMT, REFUND_PENDING_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", o.paymentId())
+                + "; requests=" + jdbc.queryForList("SELECT REFUND_REQUEST_ID, REFUND_TOTAL_AMT, PAYMENT_REFUND_COMPLETED_AMT, REFUND_REQUEST_STATUS_CD, REFUND_HOLD_REASON_CD, NEXT_PROCESS_AT FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ? ORDER BY REFUND_REQUEST_ID", o.id())
+                + "; cancels=" + jdbc.queryForList("SELECT REFUND_REQUEST_ID, REFUND_AMT, PAYMENT_REFUND_PROCESS_STATUS_CD FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID = ? ORDER BY PAYMENT_REFUND_ID", o.paymentId())
+                + "; fakePgCalls=" + List.of(pg.cancelCalls(o.paymentNo() + "-C001"), pg.cancelCalls(o.paymentNo() + "-C002"));
     }
 
     private long version(Order o, int item) {
