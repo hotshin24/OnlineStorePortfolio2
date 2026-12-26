@@ -1,5 +1,6 @@
 "use client";
 
+import { PayoutPanel } from "./PayoutPanel";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -26,6 +27,7 @@ const GROUPS: { value: Group; label: string }[] = [
 export function PointsPage() {
   const router = useRouter();
   const tab = useSearchParams().get("tab") === "credit" ? "credit" : "points";
+  const [creditVersion, setCreditVersion] = useState(0);
   const [group, setGroup] = useState<Group>("ALL");
   return (
     <>
@@ -52,9 +54,10 @@ export function PointsPage() {
       </TabPanel>
       <TabPanel id="credit" idPrefix="pt" active={tab === "credit"}>
         <BalanceBox of="credit" />
-        <CreditHistory />
+        <PayoutPanel onChanged={() => setCreditVersion(v => v + 1)} />
+        <CreditHistory key={creditVersion} />
         <p className={styles.sub}>
-          Store credit comes from refunds you chose to keep with us. <Link href="/customer-service">Contact Customer Service</Link> to withdraw it.
+          Store credit comes from refunds you chose to keep with us. Withdraw the available cash portion using the form above.
         </p>
       </TabPanel>
     </>

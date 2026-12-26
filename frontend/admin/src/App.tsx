@@ -1,3 +1,4 @@
+import { DepositPayoutPage } from "./pages/payments/DepositPayoutPage";
 import { AccountMergePage } from "./pages/account-merges/AccountMergePage";
 import { StockClosingPage } from "./pages/stock-closings/StockClosingPage";
 import { SearchDictionaryPage } from "./pages/search-dictionary/SearchDictionaryPage";
@@ -329,6 +330,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "orders/:orderNo", element: <OrderDetailPage /> },
   ],
   // 관리자 03 결제 메뉴: 경로 3개 + 상세 2개, 쪽 위 탭 (IM-561 A)
+  PAY_DEPOSIT: [{ path: "deposit-payouts", element: <DepositPayoutPage /> }],
   PAY_PAYMENT: [
     { path: "payments", element: <PaymentListPage /> },
     { path: "payments/:paymentNo", element: <PaymentDetailPage /> },
