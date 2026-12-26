@@ -28,14 +28,13 @@ export function NotificationsDashboard() {
         const fails = rows(data.sections.failures);
         return (
           <>
+            <div className={d.insights}>
             <Section id="ntf-today" title="오늘 발송 현황" note="오늘 0시~지금 · 보낸 수 = 접수·도달">
-              <div className={d.two}>
+              <div className={d.stack}>
                 {measured && <RatioGauge label="발송 성공률" used={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent), 0)} limit={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent) + n(ch[c]?.failed), 0)} description="접수·도달 / (접수·도달 + 실패), 대기·발송 안 함 제외" />}
                 {complete.length > 0 && <StackBars label="오늘 채널별 구성" unit="건" empty="채널 집계 없음" bars={complete.map((c) => ({ key: c, name: label(NOTIFICATION_CHANNEL, c), parts: [{ name: "접수·도달", value: n(ch[c].sent) }, { name: "실패", value: n(ch[c].failed) }, { name: "대기", value: n(ch[c].waiting) }] }))} />}
               </div>
               <KpiGrid colored label="오늘 채널별 발송" items={[
-                ...CHANNELS.map((c) => ({ key: c, label: label(NOTIFICATION_CHANNEL, c), value: n(ch[c]?.sent), unit: "건",
-                  sub: `실패 ${num(n(ch[c]?.failed))} · 대기 ${num(n(ch[c]?.waiting))}` })),
                 { key: "fb", label: "대체 발송", value: n(t.fallback), unit: "건", help: "알림톡 실패 뒤 문자로 다시 보낸 건" },
                 { key: "sup", label: "발송 안 함", value: n(t.suppressed), unit: "건", help: "수신 거부·야간 제한 등으로 보내지 않은 건" },
               ]} />
@@ -54,12 +53,13 @@ export function NotificationsDashboard() {
                 ]} />
               </Section>
             )}
+            </div>
             <Section id="ntf-trend" title="최근 14일 발송">
               <div className={d.stack}>
                 <LineChart title="최근 14일 채널별 발송·실패" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}건`}
                   series={[...CHANNELS.map((c) => ({ name: label(NOTIFICATION_CHANNEL, c), values: trend.map((r) => n(r[c])) })),
                     { name: "실패", values: trend.map((r) => n(r.failed)) }]} />
-                <div className={table.wrap}>
+                <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
                     <thead><tr><th>날짜</th>{CHANNELS.map((c) => <th key={c} className={table.num}>{label(NOTIFICATION_CHANNEL, c)}</th>)}<th className={table.num}>실패</th></tr></thead>
                     <tbody>
@@ -72,12 +72,12 @@ export function NotificationsDashboard() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </div></details>
               </div>
             </Section>
             <>
               <Section id="ntf-types" title="알림 종류" link={<Link to="/notifications/templates">템플릿 관리 ›</Link>}>
-                <div className={table.wrap}>
+                <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
                     <thead><tr><th>알림 종류</th><th>채널</th><th className={table.num}>사용 중 버전</th><th className={table.num}>검수 대기</th>
                       <th className={table.num}>오늘 보냄</th><th className={table.num}>오늘 실패</th></tr></thead>
@@ -95,10 +95,10 @@ export function NotificationsDashboard() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </div></details>
               </Section>
               <Section id="ntf-fail" title="최근 실패 10건" note="받는 사람은 보이지 않음 · 대체 발송 여부">
-                <div className={table.wrap}>
+                <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
                     <thead><tr><th>시각</th><th>알림 종류</th><th>채널</th><th>실패 사유</th><th>대체 발송</th></tr></thead>
                     <tbody>
@@ -114,7 +114,7 @@ export function NotificationsDashboard() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </div></details>
               </Section>
             </>
           </>
