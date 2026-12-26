@@ -83,7 +83,7 @@ export function BagPage() {
               const href = k ? productHref(k.styleNo!, k.colorCd) : null;
               const off = loaded && !usable(l.skuId);
               const wait = busy.includes(l.skuId);
-              const max = Math.min(BAG_MAX_QTY, k?.perOrderLimitQty ?? BAG_MAX_QTY);
+              const max = Math.min(BAG_MAX_QTY, k?.perOrderLimitQty ?? BAG_MAX_QTY, k?.remainingQty ?? BAG_MAX_QTY);
               return (
                 <li key={l.skuId} className={`${styles.line} ${off ? styles.off : ""}`} aria-busy={wait} data-ai-focus={aiSku === l.skuId || undefined}>
                   {href && k?.thumbnailUrl ? (
@@ -152,6 +152,7 @@ export function BagPage() {
                         <strong className={styles.price}>{k?.salePriceAmt != null ? formatPrice(k.salePriceAmt * l.qty) : ""}</strong>
                       )}
                     </div>
+                    {k?.remainingQty != null && <p role="status">Only {k.remainingQty} left{l.qty > k.remainingQty ? ". Please reduce the quantity before checkout." : ""}</p>}
                     {ALERTS_ENABLED && off && k && alertable(k) && (
                       <div className={styles.alert}>
                         <AlertButton link target={{ type: "RESTOCK", skuId: l.skuId }} name={`${k.styleNm}, ${k.colorDisplayNm}, ${k.sizeCd}`} source="CART" onMessage={(m) => setNotes((n) => ({ ...n, [l.skuId]: m }))} />

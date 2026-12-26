@@ -12,6 +12,7 @@ import { dateTime, num, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
 import { fetchClosing, fetchItemCosts, lastDay, ymText, type ClosingCheck, type ClosingDetail, type ClosingStep } from "../../lib/settlement";
 import { ActionButtons } from "../purchase-orders/PurchaseOrderDetailPage";
+import { ReopeningPanel } from "./ReopeningPanel";
 import { ClosingStepDialog } from "./ClosingDialogs";
 import { Cost, DataTable, EmptyRow, NotReady, SourceNote } from "./SettlementParts";
 import form from "../../components/ui/Form.module.css";
@@ -72,6 +73,7 @@ export function ClosingDetailPage() {
         {c.calculatedAt && <p className={form.small}>아래 숫자는 {dateTime(c.calculatedAt)}에 계산했습니다.</p>}
       </SectionCard>
 
+      <ReopeningPanel c={c} />
       <SectionCard title="매출과 원가">
         <DataTable label="매출과 원가" heads={[["판매 채널"], ["브랜드"], ["과세"], ["판매 금액", n], ["할인", n], ["적립금", n], ["순매출", n], ["부가세", n], ["반품", n], ["매출원가", n], ["운임", n]]}>
           {c.revenues.length === 0 ? <EmptyRow cols={11}>가마감 전이라 계산한 매출이 없습니다.</EmptyRow> : c.revenues.map((r) => (

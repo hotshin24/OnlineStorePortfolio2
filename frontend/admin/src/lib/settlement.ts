@@ -77,3 +77,14 @@ export const lastDay = (ym: string) => `${ym}-${new Date(Date.UTC(Number(ym.slic
 /** 금액이 아닌 것(박스 규격 등)은 글로 견준다 */
 export const side = (amt?: number | null, val?: string | null) => [val, amt == null ? null : won(amt)].filter(Boolean).join(", ") || "기록 없음";
 export const signed = (v: number) => `${v > 0 ? "+" : ""}${won(v)}`;
+
+// C42-002: 월 버전은 요청 생성, 요청 버전은 승인·거두기·반려에만 쓴다.
+export type Reopening = {
+  closingReopeningId: number; requestedByAdminUserId: number; rowVer: number; beforeClosingVersionNo: number;
+  beforeClosingStatusCd: string; closingReopeningStatusCd: string; requestReasonCn: string; beforeAccountingPolicyVer: string | null;
+};
+const reopeningUrl = (ym: string) => `/api/admin/settlement-closings/${encodeURIComponent(ym)}/reopening`;
+export const fetchReopening = (ym: string): Promise<{ request: Reopening | null }> => adminCall(reopeningUrl(ym));
+export const requestReopening = (ym: string, body: { rowVer: number; reasonCn: string }): Promise<{ request: Reopening | null }> => adminCall(reopeningUrl(ym), { method: "POST", body: JSON.stringify(body) });
+export const approveReopening = (ym: string, id: number, rowVer: number): Promise<ClosingDetail> => adminCall(`${reopeningUrl(ym)}/${id}/approve`, { method: "POST", body: JSON.stringify({ rowVer }) });
+export const decideReopening = (ym: string, id: number, decision: "withdraw" | "reject", body: { rowVer: number; reasonCn: string }): Promise<{ request: null }> => adminCall(`${reopeningUrl(ym)}/${id}/${decision}`, { method: "POST", body: JSON.stringify(body) });
