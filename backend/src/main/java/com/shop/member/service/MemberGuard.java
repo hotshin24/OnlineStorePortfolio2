@@ -20,7 +20,7 @@ import java.util.Set;
 public class MemberGuard implements MemberAccessGuard {
 
     static final Set<String> PENDING_ALLOWED = Set.of("GET /api/members/me", "GET /api/members/me/withdrawal",
-            "POST /api/members/me/withdrawal/revoke");
+            "POST /api/members/me/withdrawal/revoke", "POST /api/privacy-requests");   // 개인정보와 권리 요청은 언제나 받는다 (고객센터 CL-222 A)
 
     private final MemberAccountMapper mapper;
 
@@ -30,7 +30,7 @@ public class MemberGuard implements MemberAccessGuard {
 
     /** 본인인증 재요구 회원이 쓸 수 있는 경로 (C-15, 구현 IM-379 B): 내 정보, 본인 정보 갱신, 본인인증 시작·완료. 로그아웃은 이 필터 밖 */
     static final Set<String> REVERIFY_ALLOWED = Set.of("GET /api/members/me", "POST /api/members/me/identity-update",
-            "POST /api/members/identity-verifications");
+            "POST /api/members/identity-verifications", "POST /api/privacy-requests");
 
     @Override
     public Denial check(long memberId, Long deviceId, String method, String path) {

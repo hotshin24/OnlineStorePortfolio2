@@ -46,6 +46,10 @@
     </insert>
 
     <select id="findOwn" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">SELECT <include refid="columns"/> FROM CLM_INQUIRY q WHERE q.INQUIRY_NO = #{inquiryNo} AND q.MEMBER_ID = #{memberId}</select>
+    <select id="findByNo" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">SELECT <include refid="columns"/> FROM CLM_INQUIRY q WHERE q.INQUIRY_NO = #{inquiryNo}</select>
+    <select id="findMemberContact" resultType="map">
+        SELECT m.MEMBER_NM AS name, d.MOBILE_PHONE_NUMBER_ENC AS phone FROM MBR_MEMBER m JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = m.MEMBER_ID WHERE m.MEMBER_ID = #{memberId}
+    </select>
     <select id="find" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">SELECT <include refid="columns"/> FROM CLM_INQUIRY q WHERE q.INQUIRY_ID = #{inquiryId}</select>
     <select id="lock" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">SELECT <include refid="columns"/> FROM CLM_INQUIRY q WHERE q.INQUIRY_ID = #{inquiryId} FOR UPDATE</select>
 
@@ -203,7 +207,14 @@
     <select id="countOpenRefunds" resultType="int">SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = #{orderId} AND REFUND_REQUEST_STATUS_CD != 'COMPLETED'</select>
 
     <select id="findDue" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">
-        SELECT <include refid="columns"/> FROM CLM_INQUIRY q WHERE q.INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS') AND q.DUE_AT &lt;= #{until} ORDER BY q.DUE_AT
+        SELECT x.INQUIRY_ID, x.ASSIGNED_ADMIN_USER_ID, MIN(x.D) AS DUE_AT FROM (
+            SELECT q.INQUIRY_ID, q.ASSIGNED_ADMIN_USER_ID, q.DUE_AT AS D FROM CLM_INQUIRY q WHERE q.INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS') AND q.DUE_AT &lt;= #{until}
+            UNION ALL
+            SELECT q.INQUIRY_ID, q.ASSIGNED_ADMIN_USER_ID, IF(l.PRIVACY_RESULT_CD = 'DEFERRED', CAST(l.DEFERRED_UNTIL_DT AS DATETIME(6)), l.LEGAL_DUE_AT)
+              FROM CLM_INQUIRY_LEGAL_REQUEST l JOIN CLM_INQUIRY q ON q.INQUIRY_ID = l.INQUIRY_ID
+             WHERE l.RIGHTS_ACTION_CD IS NULL AND (l.PRIVACY_RESULT_CD IS NULL OR l.PRIVACY_RESULT_CD = 'DEFERRED') AND q.INQUIRY_STATUS_CD NOT IN ('CLOSED', 'WITHDRAWN')
+               AND IF(l.PRIVACY_RESULT_CD = 'DEFERRED', CAST(l.DEFERRED_UNTIL_DT AS DATETIME(6)), l.LEGAL_DUE_AT) &lt;= #{legalUntil}
+        ) x GROUP BY x.INQUIRY_ID, x.ASSIGNED_ADMIN_USER_ID ORDER BY DUE_AT, x.INQUIRY_ID
     </select>
 
     <select id="findIdsOfMember" resultType="long">SELECT INQUIRY_ID FROM CLM_INQUIRY WHERE MEMBER_ID = #{memberId} ORDER BY INQUIRY_ID</select>

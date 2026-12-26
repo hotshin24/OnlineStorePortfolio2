@@ -30,7 +30,7 @@ public class InquiryUploadLimit implements WebMvcConfigurer {
             @Override
             public boolean preHandle(HttpServletRequest q, HttpServletResponse s, Object handler) {
                 String type = q.getContentType();
-                if (handler instanceof HandlerMethod h && h.getBeanType() == MemberInquiryController.class && type != null && type.toLowerCase().startsWith("multipart/")) {
+                if (handler instanceof HandlerMethod h && (h.getBeanType() == MemberInquiryController.class || h.getBeanType() == GuestInquiryController.class) && type != null && type.toLowerCase().startsWith("multipart/")) {
                     long length = q.getContentLengthLong();
                     if (length < 0 || length > policy.requestMaxBytes())
                         throw new BusinessException(ErrorCode.INQUIRY_REQUEST_TOO_LARGE, "사진을 합한 크기가 한도를 넘습니다. 사진을 줄이거나 나눠 올려 주세요.");

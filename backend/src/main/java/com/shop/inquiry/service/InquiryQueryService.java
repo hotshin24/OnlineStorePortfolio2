@@ -4,6 +4,9 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.inquiry.InquiryPolicy;
 import com.shop.inquiry.domain.InquiryRows.*;
+import com.shop.inquiry.domain.GuestRows.Applicant;
+import com.shop.inquiry.domain.GuestRows.LegalRequest;
+import com.shop.inquiry.mapper.GuestInquiryMapper;
 import com.shop.inquiry.domain.Evaluation;
 import com.shop.inquiry.mapper.EvaluationMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
@@ -29,24 +32,37 @@ public class InquiryQueryService {
     public record Detail(Map<String, Object> body, Long memberId) {}
 
     private final InquiryMapper mapper;
+    private final GuestInquiryMapper guests;
     private final InquiryPolicy policy;
     private final InquiryService inquiries;
     private final InquiryFiles files;
     private final EvaluationMapper evaluations;
     private final com.shop.display.service.BannedWordChecker bannedWords;
 
-    public InquiryQueryService(InquiryMapper mapper, InquiryPolicy policy, InquiryService inquiries, InquiryFiles files, EvaluationMapper evaluations, com.shop.display.service.BannedWordChecker bannedWords) {
+    public InquiryQueryService(InquiryMapper mapper, GuestInquiryMapper guests, InquiryPolicy policy, InquiryService inquiries, InquiryFiles files, EvaluationMapper evaluations, com.shop.display.service.BannedWordChecker bannedWords) {
         this.bannedWords = bannedWords;
         this.mapper = mapper;
+        this.guests = guests;
         this.policy = policy;
         this.inquiries = inquiries;
         this.files = files;
         this.evaluations = evaluations;
     }
 
+    /** 회원이 고르는 유형. 권리 요청은 따로 받는다 (CL-222 A) */
     public Options options() {
-        return new Options(policy.groups().stream().filter(g -> InquiryPolicy.open(g) && !InquiryService.RIGHTS_GROUP.equals(g.codeCd)).map(g -> new GroupView(g.codeCd, g.codeNm, g.codeEnglishNm)).toList(),
-                policy.types().stream().filter(t -> t.open() && !InquiryService.RIGHTS_GROUP.equals(t.groupCd())).map(t -> new TypeView(t.code(), t.name(), t.englishName(), t.groupCd())).toList(),
+        return options(t -> t.open() && !InquiryService.RIGHTS_GROUP.equals(t.groupCd()));
+    }
+
+    public Options guestOptions() {
+        return options(GuestInquiryService::guestType);
+    }
+
+    private Options options(java.util.function.Predicate<InquiryPolicy.Type> shown) {
+        List<InquiryPolicy.Type> types = policy.types().stream().filter(shown).toList();
+        return new Options(policy.groups().stream().filter(g -> InquiryPolicy.open(g) && types.stream().anyMatch(t -> t.groupCd().equals(g.codeCd)))
+                .map(g -> new GroupView(g.codeCd, g.codeNm, g.codeEnglishNm)).toList(),
+                types.stream().map(t -> new TypeView(t.code(), t.name(), t.englishName(), t.groupCd())).toList(),
                 InquiryService.TITLE_MAX, InquiryService.BODY_MAX, policy.photoMax(), policy.photoMaxBytes(), files.pdfAllowed(), com.shop.common.pdf.PdfRenderer.MAX_PAGES, policy.requestMaxBytes(), policy.reopenDays());
     }
 
@@ -88,10 +104,32 @@ public class InquiryQueryService {
         return new Version(q.rowVer, q.inquiryStatusCd);
     }
 
+    @Transactional(readOnly = true)
+    public Version guestVersion(long inquiryId) {
+        Inquiry q = inquiries.guest(inquiryId);
+        return new Version(q.rowVer, q.inquiryStatusCd);
+    }
+
+    /** 비회원이 확인하고 연 문의 하나. 회원의 상세와 같은 모양이다 */
+    @Transactional
+    public Map<String, Object> guestOne(long inquiryId) {
+        return customer(inquiries.guest(inquiryId));
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] guestFile(long inquiryId, long attachmentId) {
+        Attachment a = mapper.findAttachment(inquiries.guest(inquiryId).inquiryId, attachmentId, true);
+        if (a == null) throw InquiryService.notFound();
+        return files.read(a);
+    }
+
     /** 여는 순간 답변을 읽은 것으로 적는다 */
     @Transactional
     public Map<String, Object> mineOne(long memberId, String inquiryNo) {
-        Inquiry q = inquiries.own(memberId, inquiryNo);
+        return customer(inquiries.own(memberId, inquiryNo));
+    }
+
+    private Map<String, Object> customer(Inquiry q) {
         LocalDateTime now = inquiries.now();
         mapper.markRead(q.inquiryId, now);
         Map<String, Object> out = head(q);
@@ -100,9 +138,10 @@ public class InquiryQueryService {
         out.put("replyUntil", until);
         out.put("canReply", !q.ended() && (until == null || now.isBefore(until)));
         out.put("canWithdraw", !q.ended() && q.firstRespondedAt == null);
+        out.put("rights", rights(q, guests.findLegal(q.inquiryId), guests.findApplicant(q.inquiryId)));
         Evaluation e = evaluations.find(q.inquiryId);
         out.put("satisfaction", InquiryEvaluationService.satisfaction(e));   // 악성 표시는 고객에게 주지 않는다
-        out.put("canRate", e != null && e.satisfactionDueAt != null && e.satisfactionSubmittedAt == null && now.isBefore(e.satisfactionDueAt));
+        out.put("canRate", q.memberId != null && e != null && e.satisfactionDueAt != null && e.satisfactionSubmittedAt == null && now.isBefore(e.satisfactionDueAt));
         out.put("messages", messages(q, true));
         return out;
     }
@@ -166,7 +205,9 @@ public class InquiryQueryService {
         out.put("abuse", InquiryEvaluationService.abuse(e));
         out.put("messages", messages(q, false));
         out.put("history", mapper.findHistory(id));
-        out.put("otherInquiries", mapper.findRelated(id, q.memberId));
+        out.put("otherInquiries", q.memberId == null ? List.of() : mapper.findRelated(id, q.memberId));
+        out.put("applicant", applicant(guests.findApplicant(id)));
+        out.put("legalRequest", legal(guests.findLegal(id)));
         return new Detail(out, q.memberId);
     }
 
@@ -182,6 +223,51 @@ public class InquiryQueryService {
     }
 
     // ----------------------------------------------------------------
+
+    /** 고객에게 보이는 권리 요청. 권리침해의 조치는 개인정보 요구와 같은 네 가지 말로 바꾼다 */
+    private static Map<String, Object> rights(Inquiry q, LegalRequest r, Applicant a) {
+        if (r == null) return null;
+        String result = r.privacy() ? r.privacyResultCd : r.rightsActionCd == null ? null : "NO_ACTION".equals(r.rightsActionCd) ? "REFUSED" : "ACCEPTED";
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("request", r.privacy() ? r.privacyRequestTypeCd : r.inquiryKindCd);
+        out.put("dueDate", "DEFERRED".equals(r.privacyResultCd) ? r.deferredUntilDt : r.legalDueAt.toLocalDate());
+        out.put("result", result);
+        out.put("resultReason", r.resultReasonCn);
+        out.put("resultAt", r.resultDecidedAt);
+        out.put("identityRequired", r.privacy() && !r.settled() && !q.ended() && r.identityVerifiedAt == null && a != null && !a.representative());   // 비회원 본인이 본인인증을 해야 들어줄 수 있다
+        return out;
+    }
+
+    /** 이름과 번호는 가려서 준다. 원문은 가림 해제로만 */
+    private Map<String, Object> applicant(Applicant a) {
+        if (a == null) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("type", a.applicantTypeCd);
+        out.put("nameMasked", a.applicantNm == null ? null : a.applicantNm.substring(0, a.applicantNm.offsetByCodePoints(0, 1)) + "*".repeat(Math.max(1, a.applicantNm.codePointCount(0, a.applicantNm.length()) - 1)));
+        out.put("hasMobile", a.mobilePhoneNumberEnc != null);
+        out.put("mobileVerifiedAt", a.mobilePhoneVerifiedAt);
+        out.put("lookupLocked", a.lookupLockedAt != null && a.lookupLockedAt.isAfter(inquiries.now().minusMinutes(policy.guestLockMinutes())));
+        return out;
+    }
+
+    private static Map<String, Object> legal(LegalRequest r) {
+        if (r == null) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("rowVersion", r.rowVer);
+        out.put("request", r.privacy() ? r.privacyRequestTypeCd : r.inquiryKindCd);
+        out.put("scope", r.requestScopeCn);
+        out.put("legalDueAt", r.legalDueAt);
+        out.put("identityMethod", r.identityVerificationMethodCd);
+        out.put("identityVerifiedAt", r.identityVerifiedAt);
+        out.put("representationBasis", r.representationBasisCn);
+        out.put("result", r.privacy() ? r.privacyResultCd : r.rightsActionCd);
+        out.put("resultReason", r.resultReasonCn);
+        out.put("resultAt", r.resultDecidedAt);
+        out.put("notifiedAt", r.resultNotifiedAt);
+        out.put("deferredUntil", r.deferredUntilDt);
+        out.put("settled", r.settled());
+        return out;
+    }
 
     private static Map<String, Object> head(Inquiry q) {
         Map<String, Object> out = new LinkedHashMap<>();

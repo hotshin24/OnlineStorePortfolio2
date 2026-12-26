@@ -38,6 +38,8 @@ public enum NotificationType {
     SYS_NOTIFICATION_FINAL_FAILURE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_VERIFICATION_CODE(false, List.of("SMS", "EMAIL"), 1, null, false, false),
     CLM_INQUIRY_ANSWERED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),   // 문의 답변 (고객센터 CL-65 A). 내용은 넣지 않는다
+    CLM_PRIVACY_REQUEST_RESULT(false, List.of("ALIMTALK", "LMS"), 3, null, true, true),   // 개인정보 요구의 결과와 연기 (고객센터 CL-86 A, CL-222 A). 결과 반영: 통지한 때
+    CLM_RIGHTS_ACTION_NOTICE(false, List.of("LMS"), 3, null, true, true),   // 권리침해 신청인에게 (CL-83 A, 알림 NT-46 A: 고른 수단 하나)
     CLM_INQUIRY_DEADLINE_ALERT(false, List.of("EMAIL"), 5, null, false, false),   // 관리자: 답변 목표 임박과 경과
     PRM_REVIEW_OBJECTION_RESULT(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),   // 이의 결과 (리뷰 PM-126 A)
     PRM_REVIEW_RIGHTS_ACTION(false, List.of("ALIMTALK", "LMS"), 3, null, true, true),   // 권리침해 임시조치 통지. 결과 반영: 작성자 통지 일시 (PM-416 A)

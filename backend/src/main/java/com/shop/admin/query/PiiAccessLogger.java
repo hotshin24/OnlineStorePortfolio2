@@ -41,6 +41,11 @@ public class PiiAccessLogger {
             return new Subject("ADMIN_SELF", String.valueOf(adminUserId));
         }
 
+        /** 문의: 회원이면 그 회원, 아니면 문의에 적힌 신청인 (고객센터 V181) */
+        public static Subject inquiry(Long memberId, long inquiryId) {
+            return memberId != null ? member(memberId) : new Subject("INQUIRY_APPLICANT", String.valueOf(inquiryId));
+        }
+
         public static Subject order(Long memberId, String orderNo) {
             return memberId != null ? member(memberId) : orderNo == null ? NONE : new Subject("GUEST_ORDER", orderNo);
         }

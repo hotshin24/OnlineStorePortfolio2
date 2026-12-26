@@ -8,6 +8,8 @@ import com.shop.batch.BatchRunner.Outcome;
 import com.shop.inquiry.InquiryPolicy;
 import com.shop.inquiry.domain.InquiryRows.Attachment;
 import com.shop.inquiry.domain.InquiryRows.Inquiry;
+import com.shop.inquiry.domain.GuestRows.LegalRequest;
+import com.shop.inquiry.mapper.GuestInquiryMapper;
 import com.shop.inquiry.mapper.EvaluationMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
 import com.shop.inquiry.mapper.QuestionMapper;
@@ -33,10 +35,12 @@ public class InquiryJobs {
     private static final List<String[]> REFERENCES = List.of(new String[]{"CLM_INQUIRY", "PARENT_INQUIRY_ID"}, new String[]{"ORD_ORDER_ITEM_STATUS_HIST", "SOURCE_INQUIRY_ID"},
             new String[]{"ORD_ORDER_RECORD", "SOURCE_INQUIRY_ID"}, new String[]{"DLV_WAYBILL_ACCIDENT", "SOURCE_INQUIRY_ID"}, new String[]{"DLV_PICKUP_WAYBILL_ACCIDENT", "SOURCE_INQUIRY_ID"},
             new String[]{"PRM_REVIEW_MODERATION", "RIGHTS_REQUEST_INQUIRY_ID"});
+    private static final int LEGAL_ALERT_DAYS = 3;   // 구현 상수: 개인정보 요구의 법정 기한은 쉬는 날이 끼어도 처리할 수 있게 사흘 전부터
     private static final int ALERT_FROM_HOUR = 9, ALERT_TO_HOUR = 18;   // 구현 상수: 밤에는 알리지 않는다
 
     private final BatchRunner runner;
     private final InquiryMapper mapper;
+    private final GuestInquiryMapper guests;
     private final EvaluationMapper evaluations;
     private final QuestionMapper questions;
     private final InquiryService inquiries;
@@ -45,10 +49,11 @@ public class InquiryJobs {
     private final NotificationService notifications;
     private final TransactionTemplate tx;
 
-    public InquiryJobs(BatchRunner runner, InquiryMapper mapper, EvaluationMapper evaluations, QuestionMapper questions, InquiryService inquiries, InquiryFiles files, InquiryPolicy policy, NotificationService notifications,
+    public InquiryJobs(BatchRunner runner, InquiryMapper mapper, GuestInquiryMapper guests, EvaluationMapper evaluations, QuestionMapper questions, InquiryService inquiries, InquiryFiles files, InquiryPolicy policy, NotificationService notifications,
                        PlatformTransactionManager tm) {
         this.runner = runner;
         this.mapper = mapper;
+        this.guests = guests;
         this.evaluations = evaluations;
         this.questions = questions;
         this.inquiries = inquiries;
@@ -69,7 +74,7 @@ public class InquiryJobs {
             if (now.getHour() < ALERT_FROM_HOUR || now.getHour() >= ALERT_TO_HOUR) return;
             Map<Long, List<Inquiry>> to = new TreeMap<>();
             List<Long> team = notifications.activeAdminsWithPermission("CLM_INQUIRY", "WRITE");
-            for (Inquiry q : mapper.findDue(now.plusHours(policy.alertHours())))
+            for (Inquiry q : mapper.findDue(now.plusDays(LEGAL_ALERT_DAYS), now.plusHours(policy.alertHours())))
                 for (long a : q.assignedAdminUserId != null && team.contains(q.assignedAdminUserId) ? List.of(q.assignedAdminUserId) : team) to.computeIfAbsent(a, x -> new ArrayList<>()).add(q);
             NotificationType type = NotificationType.CLM_INQUIRY_DEADLINE_ALERT;
             tx.executeWithoutResult(s -> to.forEach((admin, list) -> {
@@ -98,6 +103,11 @@ public class InquiryJobs {
                     ctx.count("held_by_claim_or_refund");
                     return Outcome.SKIPPED;
                 }
+                LegalRequest legal = guests.findLegal(id);   // 되물은 채 답이 없어도 법정 요구의 결과는 정해야 한다
+                if (legal != null && !legal.settled()) {
+                    ctx.count("held_by_legal_request");
+                    return Outcome.SKIPPED;
+                }
                 inquiries.end(q, "CLOSED", isAnswered ? "ANSWER_PERIOD_PASSED" : "NO_CUSTOMER_RESPONSE", null, inquiries.now());
                 inquiries.systemMessage(id, "AUTO_CLOSED", null, inquiries.now());
                 return Outcome.SUCCESS;
@@ -123,6 +133,8 @@ public class InquiryJobs {
                     if (mapper.lock(id) == null) return Outcome.SKIPPED;
                     if (!mapper.findFilesToDelete(id, 1).isEmpty()) return Outcome.failed("FILE_REMAINS");
                     for (String[] r : REFERENCES) mapper.clearReference(r[0], r[1], id);
+                    guests.deleteLegal(id);
+                    guests.deleteApplicant(id);
                     mapper.deleteAttachments(id);
                     evaluations.delete(id);   // 표시한 글을 가리키므로 글보다 먼저
                     mapper.deleteMessages(id);

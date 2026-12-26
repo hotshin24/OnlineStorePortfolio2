@@ -28,6 +28,9 @@ public interface InquiryMapper {
     // ---- 읽기
     Inquiry findOwn(@Param("memberId") long memberId, @Param("inquiryNo") String inquiryNo);
     Inquiry find(@Param("inquiryId") long inquiryId);
+    Inquiry findByNo(@Param("inquiryNo") String inquiryNo);
+    /** name과 phone(암호문). 회원이 남을 대신해 낸 요청의 신청인을 적을 때 */
+    Map<String, Object> findMemberContact(@Param("memberId") long memberId);
     Inquiry lock(@Param("inquiryId") long inquiryId);
     List<Map<String, Object>> findOwnList(@Param("memberId") long memberId, @Param("before") Long before, @Param("limit") int limit);
     /** 신고 내역의 주문 상품을 번호와 이름으로 */
@@ -56,13 +59,14 @@ public interface InquiryMapper {
     int countSearch(Search s);
     Map<String, Object> counts(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
     List<Map<String, Object>> findHistory(@Param("inquiryId") long inquiryId);
-    List<Map<String, Object>> findRelated(@Param("inquiryId") long inquiryId, @Param("memberId") long memberId);
+    List<Map<String, Object>> findRelated(@Param("inquiryId") long inquiryId, @Param("memberId") Long memberId);
 
     // ---- 자동 종료, 기한 감시
     List<Long> findAutoCloseTargets(@Param("answeredBefore") LocalDateTime answeredBefore, @Param("waitingBefore") LocalDateTime waitingBefore, @Param("after") long after, @Param("limit") int limit);
     int countOpenClaims(@Param("claimId") Long claimId, @Param("orderId") Long orderId);
     int countOpenRefunds(@Param("orderId") long orderId);
-    List<Inquiry> findDue(@Param("until") LocalDateTime until);
+    /** 답변 목표가 until 안이거나 법정 기한이 legalUntil 안인 것. dueAt에는 둘 중 이른 것 */
+    List<Inquiry> findDue(@Param("legalUntil") LocalDateTime legalUntil, @Param("until") LocalDateTime until);
 
     // ---- 탈퇴와 파기
     List<Long> findIdsOfMember(@Param("memberId") long memberId);

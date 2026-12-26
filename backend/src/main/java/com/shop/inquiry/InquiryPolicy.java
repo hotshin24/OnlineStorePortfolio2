@@ -36,6 +36,15 @@ public class InquiryPolicy {
     public int satisfactionSmallSample() { return number("SATISFACTION_MIN_SAMPLE"); }
     public int questionDailyLimit() { return number("PRODUCT_QNA_DAILY_LIMIT"); }
 
+    // 비회원 문의와 개인정보 요구 (CL-221 A, CL-222 A)
+    public int guestCodeMinutes() { return number("GUEST_VERIFICATION_VALID_PERIOD"); }
+    public int guestAttemptLimit() { return number("GUEST_VERIFICATION_ATTEMPT_LIMIT"); }
+    public int guestLockMinutes() { return number("GUEST_LOOKUP_LOCK_PERIOD"); }
+    public int guestAccessMinutes() { return number("GUEST_ACCESS_VALID_PERIOD"); }
+    public int guestDailyLimit() { return number("GUEST_INQUIRY_DAILY_LIMIT"); }
+    /** 법정 상한이 10일이라 더 늘릴 수 없다 */
+    public int privacyLegalDays() { return number("PRIVACY_REQUEST_LEGAL_DAYS"); }
+
     /** 종료 뒤 보관 개월 수. 법정 기간이라 화면에서 바꾸지 않는다 (전자상거래법 시행령 6조, CL-80 A) */
     public int retentionMonths() {
         CodeRows.Value v = cache.find("PII_RETENTION_REASON", "INQUIRY_RECORD");

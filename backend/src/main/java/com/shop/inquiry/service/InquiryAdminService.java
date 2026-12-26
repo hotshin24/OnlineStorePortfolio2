@@ -5,6 +5,8 @@ import com.shop.common.persistence.RowVersionConflictException;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.inquiry.domain.InquiryRows.*;
+import com.shop.inquiry.domain.GuestRows.LegalRequest;
+import com.shop.inquiry.mapper.GuestInquiryMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
 import com.shop.member.service.MemberLockSupport;
 import com.shop.notification.domain.NotificationType;
@@ -27,14 +29,16 @@ public class InquiryAdminService {
     private static final int REASON_MAX = 167;
 
     private final InquiryMapper mapper;
+    private final GuestInquiryMapper guests;
     private final InquiryService inquiries;
     private final InquiryFiles files;
     private final MemberLockSupport memberLocks;
     private final NotificationService notifications;
     private final DataChangeLog changes;
 
-    public InquiryAdminService(InquiryMapper mapper, InquiryService inquiries, InquiryFiles files, MemberLockSupport memberLocks, NotificationService notifications, DataChangeLog changes) {
+    public InquiryAdminService(InquiryMapper mapper, GuestInquiryMapper guests, InquiryService inquiries, InquiryFiles files, MemberLockSupport memberLocks, NotificationService notifications, DataChangeLog changes) {
         this.mapper = mapper;
+        this.guests = guests;
         this.inquiries = inquiries;
         this.files = files;
         this.memberLocks = memberLocks;
@@ -71,6 +75,7 @@ public class InquiryAdminService {
         LocalDateTime now = inquiries.now();
         Inquiry q = lock(id, rowVersion);
         requireNotEnded(q);
+        if (!askBack) requireSettled(id);
         if (correctedMessageId != null) {
             Message old = mapper.findMessage(id, correctedMessageId);
             if (old == null || !"AGENT".equals(old.writerTypeCd) || !"Y".equals(old.customerVisibleYn)) throw InquiryService.invalid("바로잡을 답변을 확인해 주세요.");
@@ -84,7 +89,7 @@ public class InquiryAdminService {
         q.lastMessageWriterTypeCd = "AGENT";
         if (!askBack) q.answeredAt = now;
         inquiries.change(q, askBack ? "WAITING_CUSTOMER" : "ANSWERED", null, now);
-        notifications.request(NotificationType.CLM_INQUIRY_ANSWERED, Recipient.member(q.memberId), NotificationType.CLM_INQUIRY_ANSWERED.name() + ":" + m.inquiryMessageId, "CLM_INQUIRY", id,
+        notifications.request(NotificationType.CLM_INQUIRY_ANSWERED, recipient(q), NotificationType.CLM_INQUIRY_ANSWERED.name() + ":" + m.inquiryMessageId, "CLM_INQUIRY", id,
                 Map.of("문의번호", q.inquiryNo));
     }
 
@@ -102,6 +107,7 @@ public class InquiryAdminService {
         LocalDateTime now = inquiries.now();
         Inquiry q = lock(id, rowVersion);
         requireNotEnded(q);
+        requireSettled(id);
         inquiries.end(q, "CLOSED", reason, null, now);
         inquiries.systemMessage(id, "STATUS_CHANGED", Map.of("status", "CLOSED"), now);
     }
@@ -159,16 +165,26 @@ public class InquiryAdminService {
     /** 회원 → 문의 순서. 답변 알림이 회원을 가리키므로 문의를 먼저 잡으면 탈퇴 확정과 서로 기다린다 */
     Inquiry lock(long id, int rowVersion) {
         Long member = require(mapper.find(id)).memberId;
-        memberLocks.lockShared(member);
+        if (member != null) memberLocks.lockShared(member);
         Inquiry q = require(mapper.lock(id));
         if (q.rowVer != rowVersion) throw conflict(id);
         return q;
     }
 
-    /** 탈퇴로 옮긴 문의는 화면에서 다루지 않는다 */
+    /** 탈퇴로 옮긴 문의는 화면에서 다루지 않는다. 비회원의 문의는 회원이 없다 */
     static Inquiry require(Inquiry q) {
-        if (q == null || q.piiArchivedAt != null || q.memberId == null) throw InquiryService.notFound();
+        if (q == null || q.piiArchivedAt != null) throw InquiryService.notFound();
         return q;
+    }
+
+    static Recipient recipient(Inquiry q) {
+        return q.memberId != null ? Recipient.member(q.memberId) : Recipient.guestInquirer();
+    }
+
+    /** 법정 요구는 결과를 정해야 끝난다. 답변만 하고 닫혀 기한을 놓치지 않게 (CL-222 A) */
+    private void requireSettled(long id) {
+        LegalRequest r = guests.findLegal(id);
+        if (r != null && !r.settled()) throw new BusinessException(ErrorCode.INQUIRY_STATE_CONFLICT, "요청의 결과를 먼저 정해 주세요. 더 물을 것이 있으면 되묻기로 보냅니다.");
     }
 
     private static void requireNotEnded(Inquiry q) {

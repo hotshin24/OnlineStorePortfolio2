@@ -145,6 +145,10 @@
         SELECT MOBILE_PHONE_NUMBER_ENC, EMAIL_ENC FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId}
     </select>
 
+    <select id="findInquirerContact" resultType="com.shop.notification.domain.RecipientContact">
+        SELECT MOBILE_PHONE_NUMBER_ENC, EMAIL_ENC FROM CLM_INQUIRY_APPLICANT WHERE INQUIRY_ID = #{inquiryId}
+    </select>
+
     <!-- 효력 있는 권한을 가진 사용 중 관리자 (관리자 AdminMapper.findEffectivePermissions와 같은 조건, 최종 실패 알림 받는 사람 IM-232 A) -->
     <select id="findActiveAdminsWithRole" resultType="long">
         SELECT DISTINCT u.ADMIN_USER_ID

@@ -476,6 +476,7 @@ public class NotificationSender {
         RecipientContact c = switch (r.recipientTypeCd) {
             case "MEMBER" -> mapper.findMemberContact(r.memberId);
             case "ADMIN" -> mapper.findAdminContact(r.adminUserId);
+            case "GUEST_INQUIRER" -> "CLM_INQUIRY".equals(r.businessRefTypeCd) ? mapper.findInquirerContact(r.businessRefId) : null;
             default -> null;
         };
         if (c == null) return null;

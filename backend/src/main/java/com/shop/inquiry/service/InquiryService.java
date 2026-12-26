@@ -1,5 +1,7 @@
 package com.shop.inquiry.service;
 
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
 import com.shop.common.history.StatusHistory;
 import com.shop.common.time.BusinessCalendar;
 import com.shop.common.web.BusinessException;
@@ -7,6 +9,7 @@ import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
 import com.shop.inquiry.InquiryPolicy;
 import com.shop.inquiry.domain.InquiryRows.*;
+import com.shop.inquiry.mapper.GuestInquiryMapper;
 import com.shop.inquiry.domain.Evaluation;
 import com.shop.inquiry.mapper.EvaluationMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
@@ -37,11 +40,11 @@ public class InquiryService {
 
     static final String TABLE = "CLM_INQUIRY";
     /** 구현 상수: 같은 내용을 이 시간 안에 다시 보내면 새로 만들지 않고 처음 것을 돌려준다 */
-    /** 개인정보와 권리침해: 법정 요구 행을 함께 만들어야 해서 따로 받는다 (LegalRequestService, 14번) */
-    static final String RIGHTS_GROUP = "PRIVACY_RIGHTS";
-    private static final int RESEND_MINUTES = 10;
+    static final int RESEND_MINUTES = 10;
     static final int TITLE_MAX = 67, BODY_MAX = 5000;   // 본문 길이는 구현 상수
     private static final String SHORTAGE_TYPE = "DELIVERY_SHORTAGE_DAMAGE", AFTER_SERVICE = "AFTER_SERVICE";
+    /** 개인정보와 권리침해: 법정 요구 행을 함께 만들어야 해서 따로 받는다 (LegalRequestService) */
+    static final String RIGHTS_GROUP = "PRIVACY_RIGHTS";
     private static final Set<String> REPORT_KINDS = Set.of("SHORTAGE", "DAMAGE");
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -60,6 +63,7 @@ public class InquiryService {
     }
 
     private final InquiryMapper mapper;
+    private final GuestInquiryMapper guests;
     private final EvaluationMapper evaluations;
     private final InquiryPolicy policy;
     private final InquiryFiles files;
@@ -70,9 +74,10 @@ public class InquiryService {
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public InquiryService(InquiryMapper mapper, EvaluationMapper evaluations, InquiryPolicy policy, InquiryFiles files, MemberLockSupport memberLocks, SanctionGuard sanctions, StatusHistory history, BusinessCalendar calendar,
+    public InquiryService(InquiryMapper mapper, GuestInquiryMapper guests, EvaluationMapper evaluations, InquiryPolicy policy, InquiryFiles files, MemberLockSupport memberLocks, SanctionGuard sanctions, StatusHistory history, BusinessCalendar calendar,
                           PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
+        this.guests = guests;
         this.evaluations = evaluations;
         this.policy = policy;
         this.files = files;
@@ -190,7 +195,7 @@ public class InquiryService {
     }
 
     /** 무작위 번호가 겹치면 다시 뽑는다 */
-    private void insert(Inquiry q, LocalDateTime now) {
+    void insert(Inquiry q, LocalDateTime now) {
         for (int i = 0; ; i++) {
             q.inquiryNo = "Q" + now.format(DateTimeFormatter.BASIC_ISO_DATE).substring(0, 8) + "-" + String.format("%06d", RANDOM.nextInt(1_000_000));
             try {
@@ -206,22 +211,31 @@ public class InquiryService {
 
     /** 답변 뒤 이어 묻기 기간 안이면 같은 문의에 쓰고 처리 중으로 돌아간다. 끝난 문의에는 새 문의를 쓰게 한다 (CL-57 A) */
     public void reply(long memberId, String inquiryNo, String rawBody, List<MultipartFile> photos) {
+        reply(new Caller(memberId, inquiryNo, 0), rawBody, photos);
+    }
+
+    /** 비회원: 휴대폰을 확인해 연 그 문의에만 (GuestTickets) */
+    public void replyAsGuest(long inquiryId, String inquiryNo, String rawBody, List<MultipartFile> photos) {
+        ActorContext.runAs(Actor.guest(inquiryNo), () -> reply(new Caller(null, inquiryNo, inquiryId), rawBody, photos));
+    }
+
+    private void reply(Caller who, String rawBody, List<MultipartFile> photos) {
         String body = text(rawBody, BODY_MAX, "내용");
-        Inquiry seen = own(memberId, inquiryNo);
+        Inquiry seen = own(who);
         requireOpen(seen);
-        requireWritable(memberId, policy.type(seen.inquiryTypeCd), seen.orderId != null);
+        requireWritable(who, seen);
         try {
-            append(memberId, inquiryNo, body, photos);
+            append(who, body, photos);
         } catch (Resent e) {
             // 앞선 요청이 이미 저장됐다
         }
     }
 
-    private void append(long memberId, String inquiryNo, String body, List<MultipartFile> photos) {
+    private void append(Caller who, String body, List<MultipartFile> photos) {
         withFiles(photos, saved -> {
             LocalDateTime now = now();
-            Inquiry q = lock(memberId, inquiryNo);
-            requireWritable(memberId, policy.type(q.inquiryTypeCd), q.orderId != null);
+            Inquiry q = lock(who);
+            requireWritable(who, q);
             requireOpen(q);
             if (!q.lastMessageAt.isBefore(now.minusMinutes(RESEND_MINUTES)) && sameMessage(q.inquiryId, false, body, saved)) throw new Resent(q.inquiryNo);
             boolean answered = "ANSWERED".equals(q.inquiryStatusCd) || "WAITING_CUSTOMER".equals(q.inquiryStatusCd);
@@ -238,9 +252,17 @@ public class InquiryService {
 
     /** 첫 답변을 받기 전에만 거둘 수 있다 */
     public void withdraw(long memberId, String inquiryNo) {
+        withdraw(new Caller(memberId, inquiryNo, 0));
+    }
+
+    public void withdrawAsGuest(long inquiryId, String inquiryNo) {
+        ActorContext.runAs(Actor.guest(inquiryNo), () -> withdraw(new Caller(null, inquiryNo, inquiryId)));
+    }
+
+    private void withdraw(Caller who) {
         tx.executeWithoutResult(s -> {
             LocalDateTime now = now();
-            Inquiry q = lock(memberId, inquiryNo);
+            Inquiry q = lock(who);
             if ("WITHDRAWN".equals(q.inquiryStatusCd)) return;
             if (q.ended() || q.firstRespondedAt != null) throw new BusinessException(ErrorCode.INQUIRY_STATE_CONFLICT, "답변을 받은 문의는 철회할 수 없습니다.");
             end(q, "WITHDRAWN", null, null, now);
@@ -249,12 +271,34 @@ public class InquiryService {
 
     // ---------------------------------------------------------------- 함께 쓰는 것 (답변과 배치도 씀)
 
+    /** 부른 고객. 회원이면 그 회원의 문의 번호로, 비회원이면 확인하고 연 문의 하나(inquiryId)로만 찾는다 */
+    private record Caller(Long memberId, String inquiryNo, long inquiryId) {}
+
+    private Inquiry own(Caller who) {
+        return who.memberId != null ? own(who.memberId, who.inquiryNo) : guest(who.inquiryId);
+    }
+
+    private void requireWritable(Caller who, Inquiry q) {
+        if (who.memberId != null) requireWritable(who.memberId, policy.type(q.inquiryTypeCd), q.orderId != null);
+    }
+
     /** 회원을 공유로 잡은 뒤 문의를 잠근다 */
     Inquiry lock(long memberId, String inquiryNo) {
-        long id = own(memberId, inquiryNo).inquiryId;
-        memberLocks.lockShared(memberId);
+        return lock(new Caller(memberId, inquiryNo, 0));
+    }
+
+    private Inquiry lock(Caller who) {
+        long id = own(who).inquiryId;
+        if (who.memberId != null) memberLocks.lockShared(who.memberId);
         Inquiry q = mapper.lock(id);
-        if (q == null || q.memberId == null || q.memberId != memberId) throw notFound();
+        if (q == null || !Objects.equals(q.memberId, who.memberId) || q.piiArchivedAt != null) throw notFound();
+        return q;
+    }
+
+    /** 비회원의 문의. 회원의 문의와 보관한 문의는 없는 것과 같다 */
+    Inquiry guest(long inquiryId) {
+        Inquiry q = mapper.find(inquiryId);
+        if (q == null || q.memberId != null || q.piiArchivedAt != null) throw notFound();
         return q;
     }
 
@@ -295,7 +339,7 @@ public class InquiryService {
         requireWritable(memberId, null, false);
     }
 
-    private void message(long inquiryId, String body, List<Attachment> saved, LocalDateTime now) {
+    void message(long inquiryId, String body, List<Attachment> saved, LocalDateTime now) {
         Message m = new Message();
         m.inquiryId = inquiryId;
         m.writerTypeCd = "CUSTOMER";
@@ -336,8 +380,9 @@ public class InquiryService {
         q.closedAt = now;
         retain(q, now.toLocalDate());
         change(q, status, note, now);
-        // 만족도는 상담원이 답한 문의에만 묻는다. 개인정보 요구와 권리침해 신고는 상담이 아니다 (CL-224 A)
-        if ("CLOSED".equals(status) && q.firstRespondedAt != null && !"PRIVACY_REQUEST".equals(q.inquiryKindCd) && !"RIGHTS_INFRINGEMENT".equals(q.inquiryKindCd)) {
+        guests.saveRetention(q.inquiryId, q.piiRetentionReasonCd, q.piiRetentionBaseDt, q.piiRetentionEndDt);   // 신청인이 없으면 0행
+        // 만족도는 상담원이 답한 회원의 문의에만 묻는다. 개인정보 요구와 권리침해 신고는 상담이 아니다 (CL-224 A)
+        if ("CLOSED".equals(status) && q.memberId != null && q.firstRespondedAt != null && !"PRIVACY_REQUEST".equals(q.inquiryKindCd) && !"RIGHTS_INFRINGEMENT".equals(q.inquiryKindCd)) {
             Evaluation e = new Evaluation();
             e.inquiryId = q.inquiryId;
             e.satisfactionDueAt = now.plusDays(policy.satisfactionDays());
@@ -369,7 +414,7 @@ public class InquiryService {
     }
 
     /** 사진 검사와 저장은 트랜잭션 밖에서 하고, 저장이 되돌려지면 파일을 지운다 */
-    private <T> T withFiles(List<MultipartFile> photos, java.util.function.Function<List<Attachment>, T> work) {
+    <T> T withFiles(List<MultipartFile> photos, java.util.function.Function<List<Attachment>, T> work) {
         List<Attachment> saved = files.save(photos == null ? List.of() : photos);
         try {
             return tx.execute(s -> work.apply(saved));

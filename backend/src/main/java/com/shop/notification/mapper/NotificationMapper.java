@@ -54,6 +54,8 @@ public interface NotificationMapper {
     RecipientContact findMemberContact(@Param("memberId") long memberId);
 
     RecipientContact findAdminContact(@Param("adminUserId") long adminUserId);
+    /** 비회원 문의의 신청인. 파기한 뒤에는 연락처가 비어 있다 */
+    RecipientContact findInquirerContact(@Param("inquiryId") long inquiryId);
 
     List<Long> findActiveAdminsWithRole(@Param("roleCd") String roleCd, @Param("now") LocalDateTime now);
 

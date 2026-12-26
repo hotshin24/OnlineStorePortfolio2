@@ -43,6 +43,8 @@ public final class TemplateRules {
         VARIABLES.put(NotificationType.ORD_RESALE_HOLD_ALERT, Set.of("기준일자", "보류건수", "새보류건수", "주문번호요약"));   // 구현 IM-853 C
         VARIABLES.put(NotificationType.ORD_SUPPLY_DEADLINE_ALERT, Set.of("기준일자", "지난건수", "오늘건수", "입고대기건수", "사유요약"));   // 구현 IM-603 A
         VARIABLES.put(NotificationType.CLM_INQUIRY_ANSWERED, Set.of("문의번호"));
+        VARIABLES.put(NotificationType.CLM_PRIVACY_REQUEST_RESULT, Set.of("요구종류", "문의번호", "처리결과", "사유", "문의처"));
+        VARIABLES.put(NotificationType.CLM_RIGHTS_ACTION_NOTICE, Set.of("문의번호", "처리결과", "사유", "문의처"));
         VARIABLES.put(NotificationType.CLM_INQUIRY_DEADLINE_ALERT, Set.of("임박건수", "경과건수", "가장이른목표시각"));
         VARIABLES.put(NotificationType.PRM_REVIEW_OBJECTION_RESULT, Set.of("상품명", "처리결과", "처리사유"));
         VARIABLES.put(NotificationType.PRM_REVIEW_RIGHTS_ACTION, Set.of("상품명", "종료일"));

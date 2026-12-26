@@ -32,11 +32,12 @@ public class SecurityConfig {
     @Order(1)
     SecurityFilterChain memberChain(HttpSecurity http, JwtService jwt,
                                     org.springframework.beans.factory.ObjectProvider<MemberAccessGuard> guard) throws Exception {
-        http.securityMatcher("/api/members/**")
+        // 권리 요청은 회원이면 토큰으로, 비회원이면 토큰 없이 받는다 (고객센터 CL-222 A)
+        http.securityMatcher("/api/members/**", "/api/privacy-requests")
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/members/identity-verifications/**", "/api/members/signup", "/api/members/signup/identity",
                                 "/api/members/login", "/api/members/token/**", "/api/members/account/**",
-                                "/api/members/social/**", "/api/members/signup/social", "/api/members/unsubscribe").permitAll()
+                                "/api/privacy-requests", "/api/members/social/**", "/api/members/signup/social", "/api/members/unsubscribe").permitAll()
                         .anyRequest().authenticated());
         http.addFilterAfter(new MemberGuardFilter(guard.getIfAvailable()), BearerTokenAuthenticationFilter.class);   // 탈퇴 유예 차단 (IM-240 A)
         return common(http, jwt, TokenAudience.MEMBER);

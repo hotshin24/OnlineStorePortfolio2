@@ -26,6 +26,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/members/identity-verifications")
 public class IdentityVerificationController {
 
+    /** 비회원 문의를 여는 본인인증의 결과. 문의 API에만 보낸다 */
+    public static final String GUEST_COOKIE = "SHOP_GIDV", GUEST_PATH = "/api/inquiries/guest";
+
     private final IdentityVerificationService service;
     private final JoinTicketCodec codec;
     private final MemberPolicy props;
@@ -37,7 +40,7 @@ public class IdentityVerificationController {
     }
 
     public record StartRequest(@Pattern(regexp = "MOBILE_PHONE|SIMPLE_AUTHENTICATION") String method,
-                               @Pattern(regexp = "JOIN|FIND_EMAIL|RESET_PASSWORD|UNLOCK_LOGIN|UPDATE_IDENTITY_INFO") String purpose) {}
+                               @Pattern(regexp = "JOIN|FIND_EMAIL|RESET_PASSWORD|UNLOCK_LOGIN|UPDATE_IDENTITY_INFO|GUEST_INQUIRY_RECOVERY|PRIVACY_REQUEST") String purpose) {}
 
     public record StartResponse(String transactionNo) {}
 
@@ -55,6 +58,8 @@ public class IdentityVerificationController {
         IdentityTicket t = service.complete(transactionNo);
         ResponseCookie c = IdentityVerificationService.JOIN.equals(t.purposeCd())
                 ? AuthCookies.set(AuthCookies.JOIN, AuthCookies.JOIN_PATH, codec.encode(t.result()), props.identityResultValidity())
+                : IdentityVerificationService.GUEST_INQUIRY_RECOVERY.equals(t.purposeCd()) || IdentityVerificationService.PRIVACY_REQUEST.equals(t.purposeCd())
+                ? AuthCookies.set(GUEST_COOKIE, GUEST_PATH, codec.encode(t), props.identityResultValidity())
                 : AuthCookies.set(AuthCookies.IDV, AuthCookies.IDV_PATH, codec.encode(t), props.identityResultValidity());
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, c.toString()).build();
     }

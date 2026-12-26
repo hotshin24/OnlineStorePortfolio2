@@ -404,6 +404,14 @@ public enum ErrorCode {
     INQUIRY_REQUEST_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE),
     INQUIRY_CLOSED(HttpStatus.CONFLICT),                   // 끝났거나 이어 묻기 기간이 지남. 새 문의로 (CL-57 A)
     INQUIRY_STATE_CONFLICT(HttpStatus.CONFLICT),
+    CODE_INVALID(HttpStatus.BAD_REQUEST),                  // 비회원 문의: 인증번호가 틀림 (CL-221 A)
+    CODE_EXPIRED(HttpStatus.GONE),                         // 끝났거나 새 번호로 바뀜, 다른 브라우저에서 받은 번호
+    GUEST_CODE_LOCKED(HttpStatus.LOCKED),                        // 여러 번 틀려 잠김. 주인은 본인인증으로 연다 (CL-227 수정 A)
+    CODE_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS),        // 하루 문자나 접수 수를 넘음
+    GUEST_TRY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS), // 한 접속 주소에서 너무 많이 시도함
+    GUEST_ACCESS_EXPIRED(HttpStatus.UNAUTHORIZED),         // 비회원이 문의를 볼 수 있는 시간이 끝남
+    RECOVERY_MISMATCH(HttpStatus.BAD_REQUEST),             // 본인인증이 신청인과 다름. 무엇이 다른지 알리지 않음
+    LEGAL_IDENTITY_REQUIRED(HttpStatus.CONFLICT),          // 본인이나 대리권을 확인하기 전에 요구를 들어주려 함 (CL-222 A)
     INQUIRY_RESTRICTED(HttpStatus.FORBIDDEN),              // 문의 쓰기 제재
     QUESTION_NOT_FOUND(HttpStatus.NOT_FOUND),              // 상품 Q&A
     QUESTION_ANSWERED(HttpStatus.CONFLICT),                // 답변이 달려 고칠 수 없음
