@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { howToRead, toRead } from "../../../admin/src/lib/readAloud";
-import type { Page } from "@playwright/test";
+import { type Page, request } from "@playwright/test";
 import { expect, test } from "../../lib/adminFixtures";
 import type { Admin } from "../../lib/admin";
-import { ADMIN, ADMIN_STATE } from "../../lib/env";
+import { ADMIN, ADMIN_STATE, BACKEND } from "../../lib/env";
 import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
 import { crossScripts, material } from "../../lib/stageData";
@@ -97,6 +97,34 @@ if ((process.env.AI_L2 ?? "").includes("HACDSREADY"))
     const { styleNo } = await material(), file = process.env.SHOP_AI_FAKE_SCRIPT!;
     writeFileSync(file, JSON.stringify([...talk(styleNo, crossScripts(styleNo).lines), ...JSON.parse(readFileSync(file, "utf8"))]));
     writeFileSync(resolve(__dirname, "../../.logs/show-hacds.txt"), [`Chrome에서 ${ADMIN}/ai/meeting (로그인은 데모 최고 관리자)`, `1. 말하기: ${FIRST}`, `2. 이어 말하기: ${AGAIN}`, "3. 이어 말하기: 할인율을 낮추거나 유지하는 경우를 비교해 주세요.", `볼 상품: ${styleNo}. 모델은 가짜라 다른 것을 물어도 답의 상품과 자료는 같습니다`].join("\n") + "\n");
+  });
+
+/** 서버의 모델이 바뀐 뒤 회의실과 네 에이전트의 설정을 그 업체의 것으로 사용 시작 (scripts/real-seat.sh) */
+if (process.env.AI_L2 === "HACDSREAL")
+  test("모델을 바꾼 뒤 사용 시작", async () => {
+    const root = await request.newContext({ storageState: ADMIN_STATE }), path = `${BACKEND}/api/admin/ai/agent-versions`, list = await root.get(path); expect(list.status()).toBe(200);
+    const all = ((await list.json()) as { aiAgentVersionId: number; agentCd: string; status: string; modelVendorCd: string }[]).sort((a, b) => b.aiAgentVersionId - a.aiAgentVersionId), csrf = decodeURIComponent((await root.storageState()).cookies.find((c) => c.name === "SHOP_ADMIN_CSRF")?.value ?? "");
+    console.log("FACT|설정", JSON.stringify(all.map((v) => [v.aiAgentVersionId, v.agentCd, v.status, v.modelVendorCd])));
+    for (const cd of ["PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "OPERATIONS_MEETING"]) {
+      const v = all.find((x) => x.agentCd === cd && x.modelVendorCd === process.env.SEAT_VENDOR); expect(v, `${cd}: ${process.env.SEAT_VENDOR} 설정이 없음`).toBeTruthy();
+      if (v!.status !== "IN_USE") expect((await root.post(`${path}/${v!.aiAgentVersionId}/start`, { headers: { "X-CSRF-Token": csrf } })).status(), `${cd} 사용 시작 (지금 ${v!.status})`).toBeLessThan(300);
+    }
+  });
+/** 실제 모델 자리의 연습: 업체는 7번의 가짜(8397). 띠의 남은 횟수, 글 없는 시간 기록, 말하는 회의 한 번 */
+if (process.env.AI_L2 === "HACDSSEAT")
+  test("실제 모델 자리의 연습: 말로 묻고 답을 듣고, 남은 횟수가 줄고, 시간만 적힌다", async ({ browser }) => {
+    test.setTimeout(240_000);
+    const cx = await browser.newContext({ viewport: STAGE, storageState: ADMIN_STATE }); await cx.addInitScript(fakeVoice);
+    const page = await cx.newPage(), bar = page.locator("#seat-bar"), out: string[] = []; page.on("request", (r) => out.push(new URL(r.url()).host));
+    await page.goto(`${ADMIN}/ai/meeting`); await expect(bar).toContainText("남은 질문 8 / 8번", { timeout: 15_000 });
+    const box = page.getByRole("region", { name: "말이나 글로 묻기" }), at = (v: string, timeout = 60_000) => expect(box).toHaveAttribute("data-voice", v, { timeout }); await at("idle");
+    const said = "현재 결재 대기 중인 할인 요청을 검토해 주세요.";
+    await box.getByRole("button", { name: "누르고 말하기" }).click(); await at("listening"); await page.evaluate((t) => (window as unknown as { hear: (t: string) => unknown }).hear(t), said); await at("confirm");
+    await box.getByRole("button", { name: /^(회의 시작|보내기)$/ }).click(); await expect(box).toHaveAttribute("data-voice", /reading|idle/, { timeout: 90_000 }); await page.screenshot({ path: test.info().outputPath("자리_답.png") });
+    await expect(bar).toContainText("남은 질문 7 / 8번", { timeout: 15_000 }); await expect(bar).toContainText("연습"); await page.waitForTimeout(8000);
+    const times = readFileSync(resolve(__dirname, "../../.logs/seat-times.jsonl"), "utf8"); console.log("FACT|때", times.replaceAll("\n", " "));
+    for (const n of ["말하기 누름", "글이 됨", "보냄"]) expect(times).toContain(n); expect(times, "답이 온 때").toMatch(/되물음|답 도착/); expect(times, "말한 글은 적지 않는다").not.toContain("할인 요청");
+    expect([...new Set(out)].filter((h) => h && !/^127\.0\.0\.1:(5199|5197)$/.test(h)), "바깥 요청").toEqual([]); await cx.close();
   });
 
 if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {

@@ -3,8 +3,8 @@
 (() => {
   const AT = "http://127.0.0.1:5197", put = (name) => void fetch(`${AT}/t`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, at: Date.now() }) }).catch(() => {});
   for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) if (window[k]) { const real = window[k];
-    window[k] = new Proxy(real, { construct(t, a) { const r = new t(...a); r.addEventListener("speechend", () => put("말한 끝")); r.addEventListener("error", () => put("실패")); return r; }, get(t, p) { const v = Reflect.get(t, p); return typeof v === "function" && p !== "prototype" ? v.bind(t) : v; } }); }
-  if (window.speechSynthesis) { const s = window.speechSynthesis, speak = s.speak.bind(s); s.speak = (u) => { u.addEventListener("start", () => put("소리 시작")); u.addEventListener("end", () => put("소리 끝")); speak(u); }; }
+    window[k] = new Proxy(real, { construct(t, a) { const r = new t(...a); r.addEventListener?.("speechend", () => put("말한 끝")); r.addEventListener?.("error", () => put("실패")); return r; }, get(t, p) { const v = Reflect.get(t, p); return typeof v === "function" && p !== "prototype" ? v.bind(t) : v; } }); }
+  if (window.speechSynthesis) { const s = window.speechSynthesis, speak = s.speak.bind(s); s.speak = (u) => { u.addEventListener?.("start", () => put("소리 시작")); u.addEventListener?.("end", () => put("소리 끝")); speak(u); }; }
   let was = "", edited = false;
   const step = (to) => { if (to === was) return; const from = was; was = to;
     if (to === "listening") { edited = false; put("말하기 누름"); } else if (to === "confirm") put("글이 됨"); else if (to === "sending" || (to === "waiting" && from !== "sending")) put("보냄");

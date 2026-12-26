@@ -29,9 +29,18 @@ jobs:
       - if: inputs.agents == 'MOCK'
         env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e", SHOTS: "${{ github.workspace }}/frontend/e2e/test-results/shots" }
         run: cd frontend/e2e && npx playwright test -c playwright.mock.config.ts ${{ inputs.args }}
-      - if: inputs.agents != 'MOCK' && inputs.agents != 'SHOW'
+      # agents=SEAT: 실제 모델 자리를 켜고 되돌리는 차례를 가짜 업체로 (키 없음, 돈 0원)
+      - if: inputs.agents == 'SEAT'
+        run: |
+          S=frontend/e2e/scripts; T() { (cd frontend/e2e && CI= AI_L2=$1 npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line); }
+          bash $S/show-hacds.sh up; bash $S/real-seat.sh on && { echo "허가 없이 켜짐"; exit 1; }
+          bash $S/real-seat.sh ready
+          date +%T; bash $S/real-seat.sh on --rehearsal; date +%T; T HACDSSEAT; bash $S/real-seat.sh times
+          ps -eo args | grep -c "rehearsal-not-a-ke[y]" || true; ! grep -rl "rehearsal-not-a-key" frontend/e2e/.logs
+          date +%T; bash $S/real-seat.sh off; date +%T; ! curl -s -m 2 http://127.0.0.1:8398/health -o /dev/null; ! grep -q seat-bar frontend/admin/dist-show/index.html; curl -sf http://127.0.0.1:5199/ -o /dev/null
+      - if: inputs.agents != 'MOCK' && inputs.agents != 'SHOW' && inputs.agents != 'SEAT'
         run: bash frontend/e2e/scripts/l2.sh up vc
-      - if: inputs.agents != 'MOCK' && inputs.agents != 'SHOW'
+      - if: inputs.agents != 'MOCK' && inputs.agents != 'SHOW' && inputs.agents != 'SEAT'
         env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e", L2_FILES: hacds-voice-l2 }
         run: bash frontend/e2e/scripts/l2.sh test "${{ inputs.agents }}" ${{ inputs.args }}
       - uses: actions/upload-artifact@v4
