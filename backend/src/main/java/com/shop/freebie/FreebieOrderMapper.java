@@ -8,7 +8,7 @@ import java.util.List;
 @Mapper
 public interface FreebieOrderMapper {
     class Row {
-        public long orderId;
+        public long orderId, unitValueAmt;
         public String name, reservationStatusCd;
         public int qty;
         public boolean preparing, followUpPending;

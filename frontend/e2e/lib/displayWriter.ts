@@ -37,6 +37,6 @@ export async function prepareDisplayWriter(a: Pick<Admin, "call">): Promise<void
 }
 
 export function assertDisplayWriter(me: { superAdmin: boolean; permissions: string[] }): void {
-  if (me.superAdmin || REQUIRED.some(key => !me.permissions.includes(key)))
+  if (me.superAdmin || REQUIRED.some(key => !me.permissions.includes(key)) || me.permissions.some(key => !REQUIRED.includes(key)))
     throw new Error("전역 준비의 전시 작성자 권한 불일치 md.kim");
 }

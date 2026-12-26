@@ -111,6 +111,9 @@ async function refresh(retry: boolean): Promise<void> {
     const res = await fetch("/api/members/token/refresh", {
       method: "POST",
       credentials: "same-origin",
+      // 서버가 토큰을 회전한 뒤 이동·새로고침으로 응답이 끊기면 새 쿠키를 잃는다.
+      // 문서가 닫혀도 이 작은 요청은 끝내도록 브라우저에 알린다.
+      keepalive: true,
       headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) },
     });
     if (res.ok) {

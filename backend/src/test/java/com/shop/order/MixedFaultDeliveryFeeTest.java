@@ -80,7 +80,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 셈: 환불 합계 = 끝난 수량의 상품 결제 금액 − (단순 변심만 있고 남은 금액이 기준보다 적으면 3,000). 판매자 귀책이 하나라도 확정되면 빼는 금액은 0이다.
  * 모두 커밋되므로 끝나면 이번 행을 지우고 현재고를 되돌린다.
  */
-@SpringBootTest
+@SpringBootTest(properties = "shop.settlement.temporary-policy-enabled=false")
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, MixedFaultDeliveryFeeTest.Clocks.class, com.shop.NotificationInsertHook.class})
 class MixedFaultDeliveryFeeTest {
@@ -141,6 +141,9 @@ class MixedFaultDeliveryFeeTest {
     @Autowired SumChecks sumChecks;
     @Autowired FakePgClient pg;
     @Autowired RefundProcessor processor;
+    @Autowired com.shop.settlement.RevenueService revenue;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
+    boolean auditMonthCreated;
 
     final Map<Long, Long> boxes = new HashMap<>();   // 주문 ID → 배송 완료된 운송장 ID
     long maxOrderId, maxShipmentId, maxExceptionId, maxLedgerId, maxRunId;
@@ -165,6 +168,11 @@ class MixedFaultDeliveryFeeTest {
     @AfterEach
     void cleanRows() {
         clock.set(NOW);
+        // C42-008에서 서비스가 만든 원장·상세를 참조 순서대로 정리한다.
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID > ? ORDER BY REVENUE_LEDGER_ID DESC", maxOrderId);
+        jdbc.update("DELETE d FROM CLM_POST_SALE_REFUND_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID WHERE i.ORDER_ID > ?", maxOrderId);
+        if (auditMonthCreated) jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202612'");
+        auditMonthCreated = false;
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
@@ -206,6 +214,109 @@ class MixedFaultDeliveryFeeTest {
                     r.get("NORMAL_QTY"), r.get("DEFECTIVE_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"),
                     r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
         boxes.clear();
+    }
+
+    // ---------------------------------------------------------------- C42-008: 실제 서비스 → 환불 → 정산 대사
+
+    /**
+     * 승인 원문: docs/db/2-4차구현/01_승인묶음.md 배송비-2 B 1~3항, 배송비-3 A 1~5항.
+     * 시험 자료: 코트 359,000원, 회원 1 등급 할인 2% = 7,180원, 한 벌 결제 351,820원.
+     * 쿠폰·적립금·예치금 사용 0원, 회수비 별도 수납(환불 차감 0원). 세 벌 결제 1,055,460원.
+     * 변심만 먼저 확정되면 최초 배송비 3,000원을 빼서 348,820원, 뒤 판매자 귀책에서
+     * 351,820 + 3,000 = 354,820원 반환. 판매자 귀책이 먼저면 매회 351,820원.
+     * 결품은 배송 전 취소라 상품 매출 반대 행을 만들지 않는다. 판매 후 환불과 구분하여
+     * 원장 잔액 = 배송한 상품 결제액 - (누적 환불 - 배송 전 결품 상품액)으로 대사한다.
+     * 아래 숫자는 제품 환불 함수나 실제 조회 결과에서 계산하지 않은 손계산 상수다.
+     */
+    static Stream<Arguments> moneyAuditCases() {
+        Step c = new Step(CHANGE, 0), s = new Step(SHORT, 1),
+                d = new Step(DEFECT, 0), m = new Step(MISSING, 1), last = new Step(CHANGE, 1);
+        return Stream.of(
+                Arguments.of("부분 반품 뒤 결품", List.of(c, s, c),
+                        List.of(348820L, 354820L, 351820L), List.of(354820L, 351820L, 0L)),
+                Arguments.of("결품 뒤 반품", List.of(s, c, c),
+                        List.of(351820L, 351820L, 351820L), List.of(0L, 351820L, 0L)),
+                Arguments.of("불량과 변심", List.of(d, c, last),
+                        List.of(351820L, 351820L, 351820L), List.of(703640L, 351820L, 0L)),
+                Arguments.of("변심 뒤 미수령", List.of(c, m, c),
+                        List.of(348820L, 354820L, 351820L), List.of(706640L, 351820L, 0L)),
+                Arguments.of("불량과 변심 순서 바꿈", List.of(c, d, last),
+                        List.of(348820L, 354820L, 351820L), List.of(706640L, 351820L, 0L)));
+    }
+
+    @ParameterizedTest(name = "C42-008 {0}")
+    @MethodSource("moneyAuditCases")
+    @DisplayName("혼합 귀책 다섯 흐름: 회차별 손계산 환불·결제 취소·복원·매출 원장·월 정산을 실제 MySQL로 대사")
+    void mixedFaultMoneyAudit(String scenario, List<Step> steps, List<Long> refunds, List<Long> balances) {
+        auditMonthCreated = jdbc.update("""
+                INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, CREATED_BY_TYPE_CD, CREATED_BY)
+                SELECT '202612', 'SYSTEM', 'C42-008' WHERE NOT EXISTS
+                (SELECT 1 FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202612')
+                """) == 1;
+        assertThat(jdbc.queryForObject("SELECT SETTLEMENT_CLOSING_STATUS_CD FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202612'", String.class))
+                .as("대사할 시험 월은 열려 있어야 함").isEqualTo("OPEN");
+        Order o = order(false, 2, 1);
+        assertThat(o.paid()).as("손계산 시험 자료의 결제액").isEqualTo(1055460L);
+        assertThat(o.items()).extracting(Item::pay).containsExactly(703640L, 351820L);
+        assertThat(auditSum("ORD_ORDER", "POINT_USED_AMT + DEPOSIT_USED_AMT", "ORDER_ID", o.id())).isZero();
+        threshold(o, false, steps);
+        long cumulative = 0;
+        for (int n = 0; n < steps.size(); n++) {
+            Step step = steps.get(n);
+            if (step.kind() != SHORT && !boxes.containsKey(o.id())) {
+                ship(o, steps);
+                revenue.recognize(o.id(), java.time.YearMonth.of(2026, 12), note -> {
+                    throw new AssertionError(scenario + " 매출 알림: " + note);
+                });
+            }
+            long before = refunded(o);
+            act(o, step);
+            cumulative += refunds.get(n);
+            assertThat(refunded(o) - before).as(scenario + " 회차 " + (n + 1)).isEqualTo(refunds.get(n));
+            assertThat(refundCount(o)).as("회차마다 환불 요청 하나").isEqualTo(n + 1);
+            assertThat(auditSum("PAY_REFUND_REQUEST", "REFUND_TOTAL_AMT", "ORDER_ID", o.id())).isEqualTo(cumulative);
+            assertThat(auditSum("PAY_REFUND_REQUEST", "PAYMENT_REFUND_AMT", "ORDER_ID", o.id())).isEqualTo(cumulative);
+            assertThat(auditSum("PAY_REFUND_REQUEST", "PAYMENT_REFUND_COMPLETED_AMT", "ORDER_ID", o.id())).isEqualTo(cumulative);
+            assertThat(auditSum("PAY_PAYMENT_REFUND", "REFUND_AMT", "PAYMENT_ID", o.paymentId())).isEqualTo(cumulative);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ? AND REFUND_REQUEST_STATUS_CD <> 'COMPLETED'", Long.class, o.id())).isZero();
+            assertThat(auditSum("PAY_REFUND_REQUEST", "POINT_RESTORE_AMT + POINT_RESTORE_COMPLETED_AMT + DEPOSIT_RESTORE_AMT + DEPOSIT_RESTORE_COMPLETED_AMT", "ORDER_ID", o.id()))
+                    .as("사용하지 않은 적립금·예치금은 복원도 0원").isZero();
+            settled(o, cumulative);
+            revenue.recognize(o.id(), java.time.YearMonth.of(2026, 12), note -> {
+                throw new AssertionError(scenario + " 환불 후 매출 알림: " + note);
+            });
+            if (step.kind() == SHORT) {
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID = ? AND ORDER_ITEM_ID = ?", Long.class,
+                        o.id(), o.items().get(step.item()).id())).as("배송 전 결품 상품에 가상의 매출·반대 행을 만들지 않음").isZero();
+            }
+            long expectedBalance = balances.get(n);
+            assertThat(auditSum("SCM_SETTLEMENT_REVENUE_LEDGER", "NET_REVENUE_AMT", "ORDER_ID", o.id()))
+                    .as(scenario + " 회차 " + (n + 1) + " 매출 원장 잔액").isEqualTo(expectedBalance);
+            assertThat(auditSum("SCM_SETTLEMENT_REVENUE_LEDGER", "SUPPLY_REVENUE_AMT + VAT_AMT", "ORDER_ID", o.id()))
+                    .as("공급가액 + 부가세 = 순매출").isEqualTo(expectedBalance);
+            assertThat(revenue.recognize(o.id(), java.time.YearMonth.of(2026, 12), note -> {
+                throw new AssertionError(note);
+            })).as("원장 재실행 중복 없음").isZero();
+            auditMonthly(expectedBalance, o);
+        }
+        assertThat(cumulative).isEqualTo(1055460L);
+        assertThat(auditSum("SCM_SETTLEMENT_REVENUE_LEDGER", "VAT_AMT", "ORDER_ID", o.id())).as("전량 종료 뒤 부가세도 0원").isZero();
+    }
+
+    private long auditSum(String table, String amount, String keyColumn, long id) {
+        return jdbc.queryForObject("SELECT COALESCE(SUM(" + amount + "), 0) FROM " + table + " WHERE " + keyColumn + " = ?", Long.class, id);
+    }
+
+    /** 실제 월 집계 SQL도 호출한다. 이번 주문 이외의 원장은 시험 트랜잭션 안에서만 제외하고 모두 롤백한다. */
+    private void auditMonthly(long expectedBalance, Order o) {
+        new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            jdbc.update("DELETE FROM SCM_SETTLEMENT_FREIGHT_COST_ALLOCATION");
+            jdbc.update("DELETE FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID IS NULL OR ORDER_ID <> ? ORDER BY REVENUE_LEDGER_ID DESC", o.id());
+            revenue.aggregate("202612");
+            assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(NET_REVENUE_AMT), 0) FROM SCM_SETTLEMENT_MONTHLY_REVENUE WHERE RECOGNITION_YM = '202612'", Long.class))
+                    .as("월 정산 줄의 합").isEqualTo(expectedBalance);
+            status.setRollbackOnly();
+        });
     }
 
     // ---------------------------------------------------------------- 무료배송으로 면제받은 주문 (배송비-3 A 1·2·3항)
@@ -698,10 +809,21 @@ class MixedFaultDeliveryFeeTest {
 
     /** 환불 요청의 합, 결제사에서 실제로 나간 돈이 기대 금액과 같고 면제 배송비 매일 검증에 위반이 없다 */
     private void settled(Order o, long expected) {
+        // 배송비-2 B 승인 5항, 배송비-3 A 승인 3항 및 ord_content.py 혼합 귀책 규칙: 환불 합계는 낸 돈을 넘지 않는다.
+        assertThat(refunded(o)).as("혼합 귀책 환불 상한: DB에서 다시 읽은 요청 합계").isBetween(0L, o.paid());
         assertThat(refunded(o)).as("환불 합계").isEqualTo(expected);
-        assertThat(jdbc.queryForObject("SELECT PG_CANCELED_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Long.class, o.paymentId())).as("결제사에서 나간 돈").isEqualTo(expected);
+        assertThat(jdbc.queryForObject("SELECT PG_CANCELED_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Long.class, o.paymentId()))
+                .as(() -> "결제사에서 나간 돈; " + refundState(o)).isEqualTo(expected);
         assertThat(jdbc.queryForObject("SELECT REFUND_PENDING_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Long.class, o.paymentId())).as("환불 대기").isZero();
         assertThat(daily.violations()).as("면제 배송비 매일 검증").isEmpty();
+    }
+
+    /** C34-021: 대기나 재처리로 실패를 숨기지 않고, 요청 누락·미전송·완료 반영 실패를 구별할 상태만 남긴다. */
+    private String refundState(Order o) {
+        return "payment=" + jdbc.queryForMap("SELECT PG_CANCELED_AMT, REFUND_PENDING_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", o.paymentId())
+                + "; requests=" + jdbc.queryForList("SELECT REFUND_REQUEST_ID, REFUND_TOTAL_AMT, PAYMENT_REFUND_COMPLETED_AMT, REFUND_REQUEST_STATUS_CD, REFUND_HOLD_REASON_CD, NEXT_PROCESS_AT FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ? ORDER BY REFUND_REQUEST_ID", o.id())
+                + "; cancels=" + jdbc.queryForList("SELECT REFUND_REQUEST_ID, REFUND_AMT, PAYMENT_REFUND_PROCESS_STATUS_CD FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID = ? ORDER BY PAYMENT_REFUND_ID", o.paymentId())
+                + "; fakePgCalls=" + List.of(pg.cancelCalls(o.paymentNo() + "-C001"), pg.cancelCalls(o.paymentNo() + "-C002"));
     }
 
     private long version(Order o, int item) {

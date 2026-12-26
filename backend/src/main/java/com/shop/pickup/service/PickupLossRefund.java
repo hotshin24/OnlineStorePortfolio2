@@ -12,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation = Propagation.MANDATORY)
 public class PickupLossRefund {
 
+    @org.springframework.beans.factory.annotation.Autowired private com.shop.freebie.FreebiePickupService freebies;
+    @org.springframework.beans.factory.annotation.Autowired private java.time.Clock clock;
     private final PickupLocks locks;
     private final ReturnRequestService claims;
     private final ConsumerWithdrawalReturnService returns;
@@ -29,7 +31,10 @@ public class PickupLossRefund {
     public void settle(long pickupWaybillId) { settle(locks.byWaybill(pickupWaybillId, true)); }
 
     void settle(Locked k) {
-        k.items.values().stream().filter(i -> i.courierLostQty > 0 && k.request(i.pickupRequestId).pickupRequestStatusCd.equals("PICKUP_COMPLETED"))
+        k.items.values().stream().filter(i -> i.freebieItemId != null && i.courierLostQty > 0
+                && k.request(i.pickupRequestId).pickupRequestStatusCd.equals("PICKUP_COMPLETED"))
+                .forEach(i -> freebies.settle(i.claimItemId, null, java.time.LocalDateTime.now(clock)));
+        k.items.values().stream().filter(i -> i.freebieItemId == null && i.courierLostQty > 0 && k.request(i.pickupRequestId).pickupRequestStatusCd.equals("PICKUP_COMPLETED"))
                 .map(i -> claims.orderItemOf(i.claimItemId)).distinct().sorted().forEach(returns::settleLosses);
     }
 

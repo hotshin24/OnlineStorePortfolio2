@@ -47,7 +47,8 @@ export function ReturnRequestsSection({ claims, canProxy, onProxy, onNotArrived 
                       <td className={table.nowrap} rowSpan={c.items.length}>{c.claimNo}</td>
                       <td className={table.nowrap} rowSpan={c.items.length}>{label(CLAIM_APPLICANT, c.applicantTypeCd)}</td>
                       <td className={table.nowrap} rowSpan={c.items.length}>
-                        {label(CLAIM_STATUS, c.claimStatusCd)}
+                        {c.claimStatusCd === "COMPLETED" && c.items.some((item) => item.itemResultCd === "REJECTED" || item.itemResultCd === "PARTIALLY_APPROVED")
+                          ? "일부 접수 · 나머지 미도착 거절" : label(CLAIM_STATUS, c.claimStatusCd)}
                         {onNotArrived && c.claimStatusCd === "APPROVED" && (
                           <><br /><button type="button" className={styles.toolSmall} onClick={() => onNotArrived(c)} aria-label={`${c.claimNo} 오지 않은 반품 확인`}>오지 않은 반품 확인</button></>
                         )}
@@ -56,6 +57,7 @@ export function ReturnRequestsSection({ claims, canProxy, onProxy, onNotArrived 
                   )}
                   <td>
                     {i.styleNm} <span className={styles.muted}>{i.colorNm}/{i.sizeNm} · {label(RETURN_REASON, i.reasonCd)}</span>
+                    {(i.itemResultCd === "REJECTED" || i.itemResultCd === "PARTIALLY_APPROVED") && <><br /><span className={styles.muted}>미도착 거절 {i.requestedQty - i.approvedQty}개 · 해당 수량 환불 없음</span></>}
                     {i.reasonDetail && <><br /><span className={styles.muted}>{i.reasonDetail}</span></>}
                   </td>
                   <td className={table.num}>{i.requestedQty} · {i.approvedQty}</td>

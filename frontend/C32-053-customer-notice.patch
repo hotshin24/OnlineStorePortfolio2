@@ -1,0 +1,11 @@
+--- a/frontend/customer/src/components/points/PayoutPanel.tsx
++++ b/frontend/customer/src/components/points/PayoutPanel.tsx
+@@ -54,7 +54,7 @@
+       <button className={`${button.btn} ${button.dark}`} type="submit" disabled={busy || cash === undefined || !amount}>Request withdrawal</button>
+       {attempt && <p>A pending request will be retried with the same amount to avoid duplicate withdrawals.</p>}
+     </form>
+-    <p>Processing will open once the policy is agreed.</p>
++    <p>Withdrawal requests can be submitted and canceled before processing starts. This review environment uses a test bank; real bank transfers are not connected. Transfer processing is not available yet.</p>
+     {error && <p role="alert" className={form.alert}>{error}</p>}{notice && <p role="status">{notice}</p>}
+     <button className={form.textLink} disabled={busy} onClick={() => { setError(""); void load().catch(e => setError(failure(e))); }}>Refresh withdrawals</button>
+     {!loaded && <p>Loading withdrawals…</p>}{loaded && !error && rows.length === 0 && <p>You have no withdrawal requests.</p>}

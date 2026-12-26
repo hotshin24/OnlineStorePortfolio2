@@ -11,7 +11,7 @@
         <if test="requestId != null">AND r.SHIPMENT_REQUEST_ID = #{requestId}</if>
     </sql>
     <sql id="gift">
-        SELECT s.ORDER_ID, f.DISPLAY_NM AS name, s.FREEBIE_QTY AS qty,
+        SELECT s.ORDER_ID, f.DISPLAY_NM AS name, s.FREEBIE_QTY AS qty, s.FREEBIE_UNIT_VALUE_AMT AS unitValueAmt,
                s.FREEBIE_RESERVATION_STATUS_CD AS reservationStatusCd,
                EXISTS (SELECT 1 <include refid="openGiftRequest"/>) AS preparing,
                EXISTS (SELECT 1 <include refid="openGiftRequest"/>

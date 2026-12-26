@@ -236,14 +236,16 @@ class ClosingServiceTest {
         String ym = ClosingLedgerGuard.YM.format(last);
         var previous = jdbc.queryForList("SELECT * FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = ?", ym);
         try {
-            // 재고 확정의 선행 상태만 시험 자료로 준비한다. V1은 이 행 전용 가상 버전이며 운영 회계 기준을 승인하거나 켜지 않는다.
+            // 재고 확정의 선행 상태만 준비하며 이 시험 행으로 운영 회계 기준을 승인하거나 켜지 않는다.
+            // V316(WC-460 A)의 마감 버전 >= 1, V327(WC-474 A)의 검토 완료 기준 V1을 함께 준비한다.
             jdbc.update("""
                     INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING
-                    (CLOSING_YM, SETTLEMENT_CLOSING_STATUS_CD, ACCOUNTING_POLICY_VER, PRE_CLOSED_AT, CLOSED_AT, CLOSED_BY_ADMIN_USER_ID,
+                    (CLOSING_YM, SETTLEMENT_CLOSING_STATUS_CD, CLOSING_VERSION_NO, ACCOUNTING_POLICY_VER, PRE_CLOSED_AT, CLOSED_AT, CLOSED_BY_ADMIN_USER_ID,
                      OPEN_DIFFERENCE_CNT, HANDED_OVER_AT, HANDED_OVER_BY_ADMIN_USER_ID, FINALIZED_AT,
                      FINALIZED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY)
-                    VALUES (?, 'FINALIZED', 'V1', NOW(6), NOW(6), ?, 0, NOW(6), ?, NOW(6), ?, 'SYSTEM', 'TEST')
-                    ON DUPLICATE KEY UPDATE SETTLEMENT_CLOSING_STATUS_CD = 'FINALIZED', ACCOUNTING_POLICY_VER = 'V1',
+                    VALUES (?, 'FINALIZED', 1, 'V1', NOW(6), NOW(6), ?, 0, NOW(6), ?, NOW(6), ?, 'SYSTEM', 'TEST')
+                    ON DUPLICATE KEY UPDATE SETTLEMENT_CLOSING_STATUS_CD = 'FINALIZED',
+                    CLOSING_VERSION_NO = GREATEST(CLOSING_VERSION_NO, 1), ACCOUNTING_POLICY_VER = 'V1',
                     PRE_CLOSED_AT = NOW(6), PRE_CLOSED_BY_ADMIN_USER_ID = NULL,
                     CLOSED_AT = NOW(6), CLOSED_BY_ADMIN_USER_ID = ?, OPEN_DIFFERENCE_CNT = 0,
                     HANDED_OVER_AT = NOW(6), HANDED_OVER_BY_ADMIN_USER_ID = ?, FINALIZED_AT = NOW(6), FINALIZED_BY_ADMIN_USER_ID = ?
@@ -272,11 +274,12 @@ class ClosingServiceTest {
             else {
                 var old = previous.getFirst();
                 jdbc.update("""
-                        UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = ?, ACCOUNTING_POLICY_VER = ?,
+                        UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET SETTLEMENT_CLOSING_STATUS_CD = ?,
+                        CLOSING_VERSION_NO = ?, ACCOUNTING_POLICY_VER = ?,
                         PRE_CLOSED_AT = ?, PRE_CLOSED_BY_ADMIN_USER_ID = ?, CLOSED_AT = ?, CLOSED_BY_ADMIN_USER_ID = ?,
                         OPEN_DIFFERENCE_CNT = ?, HANDED_OVER_AT = ?, HANDED_OVER_BY_ADMIN_USER_ID = ?,
                         FINALIZED_AT = ?, FINALIZED_BY_ADMIN_USER_ID = ? WHERE CLOSING_YM = ?
-                        """, old.get("SETTLEMENT_CLOSING_STATUS_CD"), old.get("ACCOUNTING_POLICY_VER"), old.get("PRE_CLOSED_AT"), old.get("PRE_CLOSED_BY_ADMIN_USER_ID"),
+                        """, old.get("SETTLEMENT_CLOSING_STATUS_CD"), old.get("CLOSING_VERSION_NO"), old.get("ACCOUNTING_POLICY_VER"), old.get("PRE_CLOSED_AT"), old.get("PRE_CLOSED_BY_ADMIN_USER_ID"),
                         old.get("CLOSED_AT"), old.get("CLOSED_BY_ADMIN_USER_ID"), old.get("OPEN_DIFFERENCE_CNT"),
                         old.get("HANDED_OVER_AT"), old.get("HANDED_OVER_BY_ADMIN_USER_ID"), old.get("FINALIZED_AT"), old.get("FINALIZED_BY_ADMIN_USER_ID"), ym);
             }

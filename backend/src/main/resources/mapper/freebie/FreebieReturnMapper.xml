@@ -21,10 +21,87 @@
     <!-- 기존 반품 배송비·적립 부족분과 같은 환불 사건 이력에 별도 사유로 남긴다. 과세 금액에는 합치지 않는다. -->
     <insert id="recordDeduction">
         INSERT INTO CLM_CLAIM_STATUS_HIST (CLAIM_ID, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD,
-            STATUS_CHANGE_DETAIL_DESC, OCCURRED_AT, CLAIM_ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+            STATUS_CHANGE_DETAIL_DESC, OCCURRED_AT, CLAIM_ROW_VER, CLAIM_ITEM_ID, ITEM_APPROVED_QTY, ITEM_REJECTED_QTY, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         SELECT c.CLAIM_ID, c.CLAIM_STATUS_CD, c.CLAIM_STATUS_CD, 'REFUND_REQUESTED',
-            JSON_OBJECT('refund', #{refundKey}, 'freebieUnreturned', #{row.deduction}), #{row.now}, c.ROW_VER,
+            JSON_OBJECT('refund', #{refundKey}, 'freebieUnreturned', #{row.deduction}, 'freebieConfirmedLost', ci.CONFIRMED_COURIER_LOST_QTY), #{row.now}, c.ROW_VER,
+            ci.CLAIM_ITEM_ID, ci.APPROVED_QTY, ci.REJECTED_QTY,
             #{row.createdByTypeCd}, #{row.createdBy}, #{row.createdAt}
-        FROM CLM_CLAIM c WHERE c.CLAIM_ID = #{row.claimId}
+        FROM CLM_CLAIM c LEFT JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ITEM_ID = #{row.claimItemId}
+        WHERE c.CLAIM_ID = #{row.claimId}
     </insert>
+    <select id="allocatedQty" resultType="int">
+        SELECT COALESCE(SUM(ci.REQUESTED_QTY), 0) FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c USING (CLAIM_ID)
+         WHERE ci.FREEBIE_ORDER_ID = #{orderId} AND ci.CLAIM_ITEM_KIND_CD = 'FREEBIE_RETURN' AND c.CLAIM_STATUS_CD &lt;&gt; 'WITHDRAWN'
+    </select>
+    <select id="intakeQty" resultType="java.lang.Integer">
+        SELECT CAST(JSON_UNQUOTE(JSON_EXTRACT(STATUS_CHANGE_DETAIL_DESC, '$.freebieReturnQty')) AS SIGNED)
+          FROM CLM_CLAIM_STATUS_HIST WHERE CLAIM_ID = #{claimId} AND STATUS_CHANGE_REASON_CD = 'REQUESTED'
+           AND JSON_VALID(STATUS_CHANGE_DETAIL_DESC) AND JSON_CONTAINS_PATH(STATUS_CHANGE_DETAIL_DESC, 'one', '$.freebieReturnQty')
+         ORDER BY CLAIM_STATUS_HIST_ID DESC LIMIT 1
+    </select>
+    <update id="recordIntake">
+        UPDATE CLM_CLAIM_STATUS_HIST SET STATUS_CHANGE_DETAIL_DESC = JSON_OBJECT('freebieReturnQty', #{qty})
+         WHERE CLAIM_ID = #{claimId} AND CLAIM_ROW_VER = 1 AND STATUS_CHANGE_REASON_CD = 'REQUESTED'
+    </update>
+    <insert id="insertRequested" useGeneratedKeys="true" keyProperty="claimItemId">
+        INSERT INTO CLM_CLAIM_ITEM (CLAIM_ID, CLAIM_ITEM_KIND_CD, FREEBIE_ORDER_ID, REQUESTED_QTY, ITEM_RESULT_CD,
+            CUSTOMER_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{claimId}, 'FREEBIE_RETURN', #{orderId}, #{qty}, 'PENDING', 'OTHER', #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <sql id="pickupRows">
+        SELECT ci.CLAIM_ITEM_ID, ci.CLAIM_ID, ci.FREEBIE_ORDER_ID AS ORDER_ID, ci.REQUESTED_QTY AS QTY,
+               ci.INSPECTED_NORMAL_QTY AS NORMAL, ci.INSPECTED_SELLER_DEFECT_QTY AS DEFECTIVE,
+               ci.CONFIRMED_COURIER_LOST_QTY AS CONFIRMED, ci.ITEM_RESULT_CD,
+               COALESCE(ci.INSPECTED_BY_ADMIN_USER_ID, (SELECT MAX(l.DIFFERENCE_RESOLVED_BY_ADMIN_USER_ID)
+                 FROM DLV_PICKUP_WAYBILL_ITEM l WHERE l.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID)) AS INSPECTED_BY, i.ARRIVED_QTY AS ARRIVED,
+               r.PICKUP_REQUEST_ID, r.PICKUP_REQUEST_STATUS_CD AS PICKUP_STATUS,
+               COALESCE((SELECT SUM(l.NOT_PACKED_QTY) FROM DLV_PICKUP_WAYBILL_ITEM l JOIN DLV_PICKUP_WAYBILL w USING (PICKUP_WAYBILL_ID)
+                 WHERE l.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID AND w.PICKUP_WAYBILL_STATUS_CD NOT IN ('PICKUP_FAILED', 'INVOICE_CANCELED')), 0) AS NOT_PACKED,
+               LEAST(i.COURIER_LOST_QTY, COALESCE((SELECT SUM(l.COURIER_LOST_QTY) FROM DLV_PICKUP_WAYBILL_ITEM l
+                   JOIN DLV_PICKUP_WAYBILL w USING (PICKUP_WAYBILL_ID)
+                 WHERE l.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID AND w.PICKUP_WAYBILL_STATUS_CD NOT IN ('PICKUP_FAILED', 'INVOICE_CANCELED')
+                   AND l.DIFFERENCE_RESOLVED_AT IS NOT NULL AND w.PICKED_UP_AT IS NOT NULL), 0)) AS CONFIRMABLE
+          FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
+          LEFT JOIN DLV_PICKUP_REQUEST_ITEM i ON i.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID
+          LEFT JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID AND r.PICKUP_REQUEST_STATUS_CD &lt;&gt; 'CANCELED'
+         WHERE ci.CLAIM_ITEM_KIND_CD = 'FREEBIE_RETURN' AND c.CLAIM_STATUS_CD &lt;&gt; 'WITHDRAWN'
+    </sql>
+    <select id="pickupReturns" resultType="com.shop.freebie.FreebieReturnMapper$PickupReturn">
+        <include refid="pickupRows"/> AND ci.FREEBIE_ORDER_ID = #{orderId} ORDER BY r.PICKUP_REQUEST_ID IS NULL, ci.CLAIM_ITEM_ID
+    </select>
+    <select id="pickupReturn" resultType="com.shop.freebie.FreebieReturnMapper$PickupReturn">
+        <include refid="pickupRows"/> AND ci.CLAIM_ITEM_ID = #{claimItemId}
+    </select>
+    <update id="acceptLoss">
+        UPDATE CLM_CLAIM_ITEM
+           SET ITEM_RESULT_CD = CASE WHEN INSPECTED_NORMAL_QTY + INSPECTED_SELLER_DEFECT_QTY + CONFIRMED_COURIER_LOST_QTY + #{qty} = REQUESTED_QTY THEN 'APPROVED'
+                                     WHEN ITEM_RESULT_CD = 'PENDING' THEN 'PENDING' ELSE 'PARTIALLY_APPROVED' END,
+               CONFIRMED_COURIER_LOST_QTY = CONFIRMED_COURIER_LOST_QTY + #{qty},
+               APPROVED_QTY = INSPECTED_NORMAL_QTY + INSPECTED_SELLER_DEFECT_QTY + CONFIRMED_COURIER_LOST_QTY,
+               REJECTED_QTY = REQUESTED_QTY - APPROVED_QTY, INSPECTED_NOT_ARRIVED_QTY = REJECTED_QTY,
+               INSPECTED_AT = #{now}, INSPECTED_BY_ADMIN_USER_ID = #{row.inspectedBy},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{now}
+         WHERE CLAIM_ITEM_ID = #{row.claimItemId} AND CONFIRMED_COURIER_LOST_QTY = #{row.confirmed}
+           AND CONFIRMED_COURIER_LOST_QTY + INSPECTED_NORMAL_QTY + INSPECTED_SELLER_DEFECT_QTY + #{qty} &lt;= REQUESTED_QTY
+    </update>
+    <update id="finishRequested">
+        UPDATE CLM_CLAIM_ITEM
+           SET INSPECTED_NORMAL_QTY = #{normal}, INSPECTED_SELLER_DEFECT_QTY = #{defective},
+               APPROVED_QTY = #{normal} + #{defective} + CONFIRMED_COURIER_LOST_QTY,
+               REJECTED_QTY = REQUESTED_QTY - APPROVED_QTY, INSPECTED_NOT_ARRIVED_QTY = REJECTED_QTY,
+               ITEM_RESULT_CD = CASE WHEN REJECTED_QTY = 0 THEN 'APPROVED' WHEN APPROVED_QTY = 0 THEN 'REJECTED' ELSE 'PARTIALLY_APPROVED' END,
+               INSPECTED_AT = #{now}, INSPECTED_BY_ADMIN_USER_ID = CAST(#{updatedBy} AS UNSIGNED),
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{now}
+         WHERE CLAIM_ITEM_ID = #{claimItemId} AND #{normal} + #{defective} + CONFIRMED_COURIER_LOST_QTY &lt;= REQUESTED_QTY
+    </update>
+    <select id="outstandingDeduction" resultType="long">
+        SELECT GREATEST(0, COALESCE(SUM(CASE WHEN JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC) THEN
+                   CAST(JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.freebieUnreturned')) AS SIGNED) ELSE 0 END), 0))
+          FROM CLM_CLAIM_STATUS_HIST h JOIN CLM_CLAIM c ON c.CLAIM_ID = h.CLAIM_ID
+         WHERE c.ORDER_ID = #{orderId} AND h.STATUS_CHANGE_REASON_CD = 'REFUND_REQUESTED'
+    </select>
+    <update id="advanceClaim">
+        UPDATE CLM_CLAIM SET ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{now}
+         WHERE CLAIM_ID = #{claimId}
+    </update>
 </mapper>

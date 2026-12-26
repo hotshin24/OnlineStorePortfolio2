@@ -49,7 +49,7 @@ public class ReturnRequestService {
                            int approvedQty, String itemResultCd, String reasonCd, String reasonDetail, int courierLostQty, String confirmedReasonCd) {}
     public record ClaimView(String claimNo, String claimStatusCd, String applicantTypeCd, String faultPartyCd, LocalDateTime requestedAt,
                             LocalDateTime completedAt, LocalDateTime withdrawnAt, boolean withdrawable, List<ItemView> items, String rejectionReasonCd,
-                            /* 택배 회수가 있을 때만 */ com.shop.pickup.service.CustomerPickupQuery.View pickup) {}
+                            /* 택배 회수가 있을 때만 */ com.shop.pickup.service.CustomerPickupQuery.View pickup, com.shop.freebie.FreebiePickupService.Notice freebieReturn) {}
 
     /**
      * 관리자가 검수하고 확정한 반품 사유 (대기-53). 고객이 고른 사유는 그대로 두고 따로 적는다.
@@ -65,6 +65,7 @@ public class ReturnRequestService {
 
     private static final tools.jackson.databind.json.JsonMapper JSON = tools.jackson.databind.json.JsonMapper.builder().build();
 
+    @org.springframework.beans.factory.annotation.Autowired private com.shop.freebie.FreebiePickupService freebiePickups;
     private final ClaimMapper mapper;
     private final OrderSummaryWriter orderSummary;
     private final Clock clock;
@@ -85,20 +86,30 @@ public class ReturnRequestService {
     /** 회원 신청 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public String requestByMember(long memberId, String orderNo, List<Line> lines, String reasonDetail) {
+        return requestByMember(memberId, orderNo, lines, reasonDetail, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public String requestByMember(long memberId, String orderNo, List<Line> lines, String reasonDetail, Integer freebieReturnQty) {
         Map<String, Object> o = lockOrder(orderNo);
         Object mid = o.get("MEMBER_ID");
         if (mid == null || ((Number) mid).longValue() != memberId) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다.");
-        return create(((Number) o.get("ORDER_ID")).longValue(), memberId, null, lines, reasonDetail, now());
+        return create(((Number) o.get("ORDER_ID")).longValue(), memberId, null, lines, reasonDetail, now(), freebieReturnQty);
     }
 
     /** 관리자 대리 신청 (CL-114 A). 접수 일시가 철회 기한의 기준이다 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public String requestByAdmin(long adminUserId, String orderNo, List<Line> lines, String reasonDetail, LocalDateTime receivedAt) {
+        return requestByAdmin(adminUserId, orderNo, lines, reasonDetail, receivedAt, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public String requestByAdmin(long adminUserId, String orderNo, List<Line> lines, String reasonDetail, LocalDateTime receivedAt, Integer freebieReturnQty) {
         Map<String, Object> o = lockOrder(orderNo);
         LocalDateTime at = receivedAt == null ? now() : receivedAt.truncatedTo(ChronoUnit.MICROS);
         if (at.isAfter(now())) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "접수 일시는 지금보다 늦을 수 없습니다.");
         Object mid = o.get("MEMBER_ID");
-        return create(((Number) o.get("ORDER_ID")).longValue(), mid == null ? null : ((Number) mid).longValue(), adminUserId, lines, reasonDetail, at);
+        return create(((Number) o.get("ORDER_ID")).longValue(), mid == null ? null : ((Number) mid).longValue(), adminUserId, lines, reasonDetail, at, freebieReturnQty);
     }
 
     /** 신청할 수 있는 마지막 날. sellerFault: 관리자가 대신 접수한 판매자 잘못 */
@@ -207,7 +218,7 @@ public class ReturnRequestService {
         return o;
     }
 
-    private String create(long orderId, Long memberId, Long proxyAdmin, List<Line> lines, String reasonDetail, LocalDateTime at) {
+    private String create(long orderId, Long memberId, Long proxyAdmin, List<Line> lines, String reasonDetail, LocalDateTime at, Integer freebieReturnQty) {
         if (lines == null || lines.isEmpty()) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "반품할 상품을 고르세요.");
         String detail = reasonDetail == null || reasonDetail.isBlank() ? null : reasonDetail.strip();
         if (detail != null && detail.length() > 334) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "사유 설명은 334자까지입니다.");
@@ -266,6 +277,7 @@ public class ReturnRequestService {
             mapper.insertItem(i);
         }
         hist(c.claimId, null, "REQUESTED", "REQUESTED", 1, at, null);
+        if (freebiePickups != null) freebiePickups.request(orderId, c.claimId, freebieReturnQty, at);
         hist(c.claimId, "REQUESTED", "APPROVED", "AUTO_APPROVED", 2, at, null);
         orderSummary.claimChanged(orderId, now());   // 끝난 주문이면 보존 기산일을 비운다 (주문 10-9 B)
         return c.claimNo;
@@ -435,7 +447,8 @@ public class ReturnRequestService {
         return i;
     }
 
-    private void completeIfDone(long claimId, LocalDateTime now) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void completeIfDone(long claimId, LocalDateTime now) {
         if (mapper.countPendingItems(claimId) > 0) return;
         Actor a = ActorContext.current();
         ClaimRows.Claim c = mapper.lockClaimById(claimId);
@@ -496,9 +509,9 @@ public class ReturnRequestService {
         for (Map<String, Object> r : mapper.listClaims(orderId)) {  // 신청 목록
             List<ItemView> is = items.getOrDefault(num(r.get("CLAIM_ID")), List.of());
             boolean open = "APPROVED".equals(r.get("CLAIM_STATUS_CD"));
-            boolean anyArrived = is.stream().anyMatch(x -> x.approvedQty() > 0);
+            boolean anyArrived = mapper.sumApproved(num(r.get("CLAIM_ID"))) > 0;
             out.add(new ClaimView(str(r.get("CLAIM_NO")), str(r.get("CLAIM_STATUS_CD")), str(r.get("APPLICANT_TYPE_CD")), str(r.get("FAULT_PARTY_CD")),
-                    (LocalDateTime) r.get("REQUESTED_AT"), (LocalDateTime) r.get("COMPLETED_AT"), (LocalDateTime) r.get("WITHDRAWN_AT"), open && !anyArrived, is, str(r.get("REJECTION_REASON_CD")), pv.get(num(r.get("CLAIM_ID")))));
+                    (LocalDateTime) r.get("REQUESTED_AT"), (LocalDateTime) r.get("COMPLETED_AT"), (LocalDateTime) r.get("WITHDRAWN_AT"), open && !anyArrived, is, str(r.get("REJECTION_REASON_CD")), pv.get(num(r.get("CLAIM_ID"))), freebiePickups == null ? null : freebiePickups.notice(orderId, num(r.get("CLAIM_ID")))));
         }
         return out;
     }

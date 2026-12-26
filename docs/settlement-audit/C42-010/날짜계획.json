@@ -1,0 +1,71 @@
+{
+  "stage": "DRAFT_BLOCKED_V342_AND_SERVICE_ADAPTER",
+  "timezone": "Asia/Seoul",
+  "net_definition": "PG+deposit+point at payment completion minus completed total refunds",
+  "days": [
+    {
+      "day": "2026-12-21",
+      "until_exclusive": "2026-12-22T00:00:00",
+      "orders": 2004,
+      "net_target_won": 1202400000,
+      "key_first": "expo-202612-v1:2026-12-21:000000",
+      "event_weight": 100
+    },
+    {
+      "day": "2026-12-22",
+      "until_exclusive": "2026-12-23T00:00:00",
+      "orders": 1904,
+      "net_target_won": 1142400000,
+      "key_first": "expo-202612-v1:2026-12-22:000000",
+      "event_weight": 100
+    },
+    {
+      "day": "2026-12-23",
+      "until_exclusive": "2026-12-24T00:00:00",
+      "orders": 1904,
+      "net_target_won": 1142400000,
+      "key_first": "expo-202612-v1:2026-12-23:000000",
+      "event_weight": 100
+    },
+    {
+      "day": "2026-12-24",
+      "until_exclusive": "2026-12-25T00:00:00",
+      "orders": 2204,
+      "net_target_won": 1322400000,
+      "key_first": "expo-202612-v1:2026-12-24:000000",
+      "event_weight": 110
+    },
+    {
+      "day": "2026-12-25",
+      "until_exclusive": "2026-12-26T00:00:00",
+      "orders": 2525,
+      "net_target_won": 1515000000,
+      "key_first": "expo-202612-v1:2026-12-25:000000",
+      "event_weight": 120
+    },
+    {
+      "day": "2026-12-26",
+      "until_exclusive": "2026-12-27T00:00:00",
+      "orders": 2305,
+      "net_target_won": 1383000000,
+      "key_first": "expo-202612-v1:2026-12-26:000000",
+      "event_weight": 100
+    },
+    {
+      "day": "2026-12-27",
+      "until_exclusive": "2026-12-28T00:00:00",
+      "orders": 2204,
+      "net_target_won": 1322400000,
+      "key_first": "expo-202612-v1:2026-12-27:000000",
+      "event_weight": 100
+    },
+    {
+      "day": "2026-12-28",
+      "until_exclusive": "2026-12-28T09:00:00",
+      "orders": 806,
+      "net_target_won": 483600000,
+      "key_first": "expo-202612-v1:2026-12-28:000000",
+      "event_weight": 100
+    }
+  ]
+}

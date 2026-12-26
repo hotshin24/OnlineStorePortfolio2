@@ -299,7 +299,7 @@ class StockReconTest {
         mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.stockExceptionStatusCd").value("NO_ADJUSTMENT"));
         mvc.perform(ich.with(get("/api/admin/stock-reconciliation-runs?from=2026-12-05&to=2026-12-05")))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4)); // 밤 판 32281cdac: 기존 3종 + 사은품 대사
         // 끝난 작업만 1행씩: 403·400과 같은 키의 재전송은 남지 않는다
         assertThat(works()).containsExactly("재고 예외 조정 없음:INV_STOCK_EXCEPTION");
     }

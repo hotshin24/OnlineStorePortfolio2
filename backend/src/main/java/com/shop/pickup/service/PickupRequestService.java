@@ -128,6 +128,7 @@ public class PickupRequestService {
             i.pickupRequestId = r.pickupRequestId;
             i.claimItemId = x.claimItemId;
             i.skuId = x.skuId;
+            i.freebieItemId = x.freebieItemId;
             i.pickupRequestItemStatusCd = "WAITING";
             i.statusChangedAt = now;
             i.requestQty = x.openQty;
