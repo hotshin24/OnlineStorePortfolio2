@@ -297,3 +297,6 @@
   .periodBar { flex-wrap: wrap; }
   .periodBar small { flex-basis: 100%; font-size: var(--fs14); }
 }
+
+/* BI 요약은 모바일에서도 두 열로 압축해 대표 그래프를 앞에 둔다. */
+@media (max-width: 767px) { .bi > ul, .bi > section > ul, .bi > section > div > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

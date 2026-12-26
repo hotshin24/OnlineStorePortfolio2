@@ -22,8 +22,8 @@ function runs(values: (number | null)[]): number[][] {
 
 const COLOR = (i: number) => `var(--c-series-${(i % 5) + 1})`;
 
-export function LineChart({ title, labels, series, format, tick, bars, empty = "자료 없음", hint = "날짜를 터치하거나 마우스를 올리면 값이 보입니다. 키보드는 ←/→로 이동합니다" }: {
-  bars?: LineSeries; title: string; labels: string[]; series: LineSeries[]; format: (n: number) => string; tick?: (n: number) => string; empty?: string; hint?: string;
+export function LineChart({ title, labels, series, format, tick, bars, empty = "자료 없음", height = 220, hint = "날짜를 터치하거나 마우스를 올리면 값이 보입니다. 키보드는 ←/→로 이동합니다" }: {
+  height?: number; bars?: LineSeries; title: string; labels: string[]; series: LineSeries[]; format: (n: number) => string; tick?: (n: number) => string; empty?: string; hint?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const { ref, width } = useChartWidth();
@@ -38,7 +38,7 @@ export function LineChart({ title, labels, series, format, tick, bars, empty = "
     e.preventDefault();
     setHover(Math.max(0, Math.min(n - 1, to)));
   };
-  const W = width, H = 220, L = 64, R = 12, T = 12, B = 26;
+  const W = width, H = height, L = 64, R = 12, T = 12, B = 26;
   const all = [...series, ...(bars ? [bars] : [])].flatMap((s) => s.values).filter((v) => v !== null);
   const lo = Math.min(0, ...all), hi = Math.max(0, ...all);
   const step = niceStep(hi - lo || 1, 4);

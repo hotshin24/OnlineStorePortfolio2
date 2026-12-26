@@ -36,6 +36,7 @@ export function OrdersDashboard() {
         return (
           <>
             <KpiGrid colored label="오늘 주문 요약" items={[
+              { key: "count", label: "오늘 주문", value: n(t.orderCnt), unit: "건", sub: `${today} · 진행 중` },
               { key: "order", label: "오늘 주문 금액", value: n(t.orderAmt), format: won, sub: `${num(n(t.orderCnt))}건 · 이번 달 ${won(n(m.orderAmt))} / ${num(n(m.orderCnt))}건`, to: `/orders?from=${monthFrom}&to=${today}` },
               { key: "paid", label: "오늘 실결제", value: n(t.paidAmt), format: won, sub: `${num(n(t.paidCnt))}건 · 이번 달 ${won(n(m.paidAmt))} / ${num(n(m.paidCnt))}건`, to: `/orders?paidFrom=${monthFrom}&paidTo=${today}&excludeTest=true` },
               ...(pay ? [{ key: "refund", label: "오늘 환불", value: n(t.refundAmt), format: won, sub: `이번 달 ${won(n(m.refundAmt))} / ${num(n(m.refundRequestCompletedCnt))}건`, to: `/refund-requests?status=COMPLETED&from=${monthFrom}&to=${today}` }] : []),
@@ -43,10 +44,10 @@ export function OrdersDashboard() {
             <div className={d.insights}>
             <Section id="ord-trend" title="최근 14일 결제·환불" note="주문 금액과 건수는 표로 보기에서 확인">
               <div className={d.stack}>
-                <LineChart title="최근 14일 실결제 (선)·환불 (막대)" labels={trend.map((r) => String(r.dt).slice(5))} format={won} tick={shortWon}
+                <LineChart height={300} title="최근 14일 실결제 (선)·환불 (막대)" labels={trend.map((r) => String(r.dt).slice(5))} format={won} tick={shortWon}
                   series={[
-                    { name: "실결제", values: trend.map((r) => n(r.paidAmt)) },
-                  ]} bars={pay ? { name: "환불 (막대)", values: trend.map((r) => n(r.refundAmt)) } : undefined} />
+                    { name: "실결제", values: trend.map((r) => typeof r.paidAmt === "number" ? r.paidAmt : null) },
+                  ]} bars={pay ? { name: "환불 (막대)", values: trend.map((r) => typeof r.refundAmt === "number" ? r.refundAmt : null) } : undefined} />
                 <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
                     <thead>
