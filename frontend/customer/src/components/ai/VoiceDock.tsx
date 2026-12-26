@@ -144,8 +144,9 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     async (skuId: number, qty: number) => {
       const now = await readSku(skuId), before = inBag(skuId);
       const bad = addProblem(now, qty, before);
-      if (bad || addToBag(skuId, qty) === "full") {
-        const why = bad === "limit" ? LIMIT : bad ? GONE : "장바구니가 가득 찼어요.";
+      const problem = bad ? "" : await addToBag(skuId, qty);
+      if (bad || problem) {
+        const why = bad === "limit" ? LIMIT : bad ? GONE : problem;
         setError(why);
         read(why);
         return;

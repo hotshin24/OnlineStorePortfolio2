@@ -18,7 +18,7 @@ import { AGENT, hasChat, useAgents } from "../../lib/ai";
 import { useReviewScreens } from "../../lib/designReview";
 import { clearAiStorage } from "../../lib/aiRun";
 
-// 관리자 공통 틀 (관리자 01, 구현 IM-540 A): 위쪽 이름·로그아웃, 왼쪽 메뉴 그룹 6개와 AI 세 그룹(펼치기·접기),
+// 관리자 공통 틀 (관리자 01, 구현 IM-540 A): 위쪽 이름·로그아웃, 업무 메뉴 그룹과 맨 위 AI Control Center(펼치기·접기),
 // 메뉴는 권한 "메뉴:READ"이 있을 때만 보인다. /me를 읽기 전에는 틀을 그리지 않고, 401·2차 인증 전이면 lib/queryClient가 로그인 쪽으로 보낸다.
 export function AdminShell() {
   const { data: me, isPending, error, refetch, isFetching } = useMe();

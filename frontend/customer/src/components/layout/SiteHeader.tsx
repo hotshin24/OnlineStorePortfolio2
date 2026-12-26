@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { site } from "@/config/site";
 import { SearchButton } from "@/components/search/SearchButton";
 import { ImportantNotice } from "@/components/display/ImportantNotice";
-import { AccountLink, AskButton, BagButton, MenuToggle } from "./HeaderActions";
+import { AccountLink, BagButton, MenuToggle } from "./HeaderActions";
 import { PreviewNote } from "./PreviewNote";
 import { AiStudioLink } from "./AiStudioLink";
 import { HeaderFrame } from "./HeaderFrame";
@@ -36,7 +36,6 @@ function HeaderInner() {
         <nav className={styles.utilityRight} aria-label="Account and bag">
           <AiStudioLink className={styles.studio} />
           <SearchButton />
-          <AskButton />
           <AccountLink />
           <BagButton />
         </nav>
