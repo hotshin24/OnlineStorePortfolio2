@@ -281,3 +281,11 @@
 .body summary { cursor: pointer; padding: 12px 0; font-size: 13px; }
 @media (min-width: 1024px) { .insights { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; } }
 @media (max-width: 600px) { .body section { padding: 16px; } .kv { grid-template-columns: minmax(0, 1fr); } }
+
+/* 회원 현황 7칸: 넓은 화면에서 4 + 3, 작은 화면의 마지막 칸은 한 줄. */
+.memberStatus > ul > li:last-child { grid-column: 1 / -1; }
+@media (min-width: 1024px) {
+  .memberStatus > ul { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .memberStatus > ul > li { grid-column: span 3; }
+  .memberStatus > ul > li:nth-child(n + 5) { grid-column: span 4; }
+}
