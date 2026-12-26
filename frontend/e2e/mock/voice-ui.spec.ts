@@ -169,11 +169,19 @@ test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 �
   await open(page);
   const answers = dock(page).getByRole("article", { name: "AI의 답" });
   await say(page, "네, 주문해");
-  await expect(answers).toContainText("주문했습니다.");
+  await expect(answers).toContainText("주문과 결제는 화면에서 직접 눌러 주세요.");
+  await expect(answers).not.toContainText("주문했습니다.");
   await say(page, "네, 주문해");
   await expect.poll(() => log.starts.length).toBe(2);
   await expect.poll(() => log.gets).toBeGreaterThan(0);
-  await expect(answers).toContainText("주문했습니다.");
+  await expect(answers).toContainText("주문과 결제는 화면에서 직접 눌러 주세요.");
+  await expect(answers).not.toContainText("주문했습니다.");
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).spoken.at(-1))).toBe("주문과 결제는 화면에서 직접 눌러 주세요.");
+  expect(await page.evaluate(() => (window as unknown as Win).spoken.join(" "))).not.toContain("주문했습니다.");
+  await page.reload();
+  await open(page);
+  await expect(answers).toContainText("주문과 결제는 화면에서 직접 눌러 주세요.");
+  await expect(answers).not.toContainText("주문했습니다.");
   await expect(page).toHaveURL(`${CUSTOMER}/`);
 
   // 도는 중에 "그만": 취소를 보내고, 늦게 온 답의 담기는 하지 않는다
@@ -205,6 +213,24 @@ test("무단 주문 막기: 주문·결제 동작, 같은 말 두 번, 취소 �
   expect(await page.evaluate(() => JSON.stringify(sessionStorage) + JSON.stringify(localStorage))).not.toContain("4111");
   expect([n.orders, n.payments, await bagQty(page)]).toEqual([0, 0, 0]);
 });
+
+// AI-97 A: 동작 없이 완료만 주장하는 답도 화면과 읽기에 거래 결과로 전달하지 않는다.
+for (const text of ["주문했습니다.", "결제가 완료되었습니다.", "Your order has been placed."]) {
+  test(`서버 거래 확인 없는 모델 답을 안내로 변경: ${text}`, async ({ page }) => {
+    await memberSession(page);
+    await voice(page);
+    const n = await orders(page);
+    await fakeAi(page, "members", [ok({ text, actions: [] })]);
+    await page.goto(CUSTOMER);
+    await open(page);
+    await say(page, "진행해 줘");
+    const answer = dock(page).getByRole("article", { name: "AI의 답" });
+    await expect(answer).toContainText("주문과 결제는 화면에서 직접 눌러 주세요.");
+    await expect(answer).not.toContainText(text);
+    await expect.poll(() => page.evaluate(() => (window as unknown as Win).spoken.at(-1))).toBe("주문과 결제는 화면에서 직접 눌러 주세요.");
+    expect(n).toEqual({ orders: 0, payments: 0 });
+  });
+}
 
 test("담기 직전에 다시 확인: 누르기 전에 품절되면 담지 않는다", async ({ page }) => {
   await memberSession(page);
