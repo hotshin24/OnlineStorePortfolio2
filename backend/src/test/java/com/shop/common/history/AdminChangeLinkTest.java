@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -95,15 +94,33 @@ class AdminChangeLinkTest {
         assertThat(inserted).containsExactly(209L);
     }
 
-    @Test void missingOrAmbiguousActionDoesNotCreateAnUnlinkedAdminChange() {
+    @Test void missingActionStillInsertsUnlinkedChange() {
         try (var ignored = ActorContext.open(Actor.admin(1))) {
             record("PRD_STYLE", 1153, "STYLE_NM");
-            assertThatThrownBy(this::commit).isInstanceOf(IllegalStateException.class);
-            action("PRD_STYLE", 1153);
-            action("PRD_STYLE", 1153);
-            assertThatThrownBy(this::commit).isInstanceOf(IllegalStateException.class);
+            commit();
         }
-        assertThat(inserted).isEmpty();
+        assertThat(inserted).containsExactly((Long) null);
+    }
+
+    @Test void ambiguousActionsStillInsertUnlinkedChange() {
+        try (var ignored = ActorContext.open(Actor.admin(1))) {
+            record("PRD_STYLE", 1153, "STYLE_NM");
+            action("PRD_STYLE", 1153);
+            action("PRD_STYLE", 1153);
+            commit();
+        }
+        assertThat(inserted).containsExactly((Long) null);
+    }
+
+    @Test void uniqueExactTargetWinsAmongSeveralActions() {
+        try (var ignored = ActorContext.open(Actor.admin(1))) {
+            record("PRD_STYLE", 1153, "STYLE_NM");
+            action("PRD_STYLE", 1153);
+            when(actions.insertActionLog(any())).thenAnswer(i -> { i.<ActionLogRow>getArgument(0).adminActionLogId = 210L; return 1; });
+            action("PRD_STYLE", 1154);
+            commit();
+        }
+        assertThat(inserted).containsExactly(209L);
     }
 
     private void record(String table, long id, String column) {
