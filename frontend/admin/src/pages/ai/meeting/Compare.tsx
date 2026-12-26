@@ -5,7 +5,7 @@ import { TEXT } from "../../../config/meetingText";
 import { adminCall } from "../../../lib/api";
 import { dateTime, num } from "../../../lib/format";
 import { optionOf, type Metrics } from "../../../lib/meeting";
-import { fetchPriceRequest } from "../../../lib/prices";
+import { fetchPriceRequest, type PriceRequestDetail } from "../../../lib/prices";
 import { can, useMe } from "../../../lib/session";
 import type { Scenario, Simulation } from "../../../lib/simulator";
 import form from "../../../components/ui/Form.module.css";
@@ -25,27 +25,39 @@ export function useStyleFacts(no: string | undefined): StyleFacts {
 }
 const STATUS: Record<string, string> = { PENDING: "결재 대기", APPROVED: "승인", REJECTED: "반려", EXPIRED: "결재 기한 경과" };
 
+/**
+ * 다시 읽은 요청에서 이 상품의 할인율. 결재 대기가 아니면 견주지 않는다 (HX-53).
+ * 저장한 요청은 고칠 수 없고 가격 행을 철회할 수만 있는데, 그때 이 할인율은 옛 값으로 남으므로 철회한 행이 있으면 모르는 것으로 둔다
+ */
+function rateNow(r: PriceRequestDetail, no: string): number | "CLOSED" | null {
+  if (r.revokedAt || r.approvalStatusCd !== "PENDING") return "CLOSED";
+  const l = (r.rows ?? []).filter((x) => x.styleNo === no), b = (r.approvalBasis ?? []).find((x) => String(x["스타일 ID"]) === String(l[0]?.styleId));
+  const v = b && b["최대 할인율"] !== null && !l.some((x) => x.revokedAt) ? Number(b["최대 할인율"]) : NaN;
+  return Number.isFinite(v) ? Math.round(v * 10) / 10 : null;
+}
+
 /** 상품과 요청이 정해진 회차의 끝에 늘 있다. 사람이 누를 때 펼치고 그때 조회한다 (질문의 글로 가르지 않는다) */
-export function Compare({ m, carried, unit, start }: { m: Metrics; /** 할인율이 앞 회차의 값이면 그것을 조회한 때 */ carried?: { at: string | null }; unit: string; /** 이 회차에 돌아온 자료가 가격뿐이거나 가격과 재고뿐이면 펼친 채로 */ start: boolean }) {
-  const [wanted, setOpen] = useState(start), { ok: reads, q } = useRequest(m), r = q.data;
-  // 끝났거나 읽지 못한 요청은 견주지 않는다: 철회된 요청이 "요청대로"로 보이지 않게 (HX-53). 볼 권한이 없으면 이번 회차에 조회한 값만 견준다
-  const known = !reads ? !carried : q.error ? false : !q.isFetchedAfterMount ? null : !!r && !r.revokedAt && r.approvalStatusCd === "PENDING", open = wanted && known === true;
-  const { data: me } = useMe(), rate = m.discount && /^\d{1,2}$/.test(m.discount) && Number(m.discount) <= 90 ? Number(m.discount) : null, allowed = can(me, "SYS_STAT_PRODUCT");
+export function Compare({ m, unit, start }: { m: Metrics; unit: string; /** 이 회차에 돌아온 자료가 가격뿐이거나 가격과 재고뿐이면 펼친 채로 */ start: boolean }) {
+  const [wanted, setOpen] = useState(start);
+  // 요청과 재고를 모두 지금 다시 읽어 셈한다. 회의에서 본 할인율은 다를 때 알리는 데만 쓴다. 읽는 동안과 읽지 못한 때에는 표가 없다
+  const { data: me } = useMe(), { ok: reads, q } = useRequest(m), fresh = reads && !q.error && q.isFetchedAfterMount && q.data ? rateNow(q.data, m.styleNo) : null, waiting = reads && !q.error && !q.isFetchedAfterMount;
+  const known = typeof fresh === "number", open = wanted && known, rate = known && Number.isInteger(fresh) && fresh <= 90 ? fresh : null, allowed = can(me, "SYS_STAT_PRODUCT"), old = Number(m.discount), differs = known && fresh !== old && Math.ceil(fresh) !== old;
   // 한도를 먼저 알아야 가운데 안을 정할 수 있어 두 번 묻는다. 카드에는 한 번에 받은 값만 쓴다
-  const first = useQuery({ queryKey: ["compare", m.styleNo, rate], queryFn: () => simulate(m.styleNo, [rate!, 0]), enabled: open && allowed && rate !== null, retry: false });
+  const first = useQuery({ queryKey: ["compare", m.styleNo, rate], queryFn: () => simulate(m.styleNo, [rate!, 0]), enabled: open && allowed && rate !== null, retry: false, staleTime: 0, refetchOnMount: "always" });
   const limit = first.data?.actual.discountLimitRt ?? null, mid = rate !== null && limit !== null && Number.isInteger(limit) && limit > 0 && limit < rate ? limit : null;
-  const second = useQuery({ queryKey: ["compare", m.styleNo, rate, mid], queryFn: () => simulate(m.styleNo, [rate!, mid!, 0]), enabled: open && mid !== null, retry: false });
+  const second = useQuery({ queryKey: ["compare", m.styleNo, rate, mid], queryFn: () => simulate(m.styleNo, [rate!, mid!, 0]), enabled: open && mid !== null, retry: false, staleTime: 0, refetchOnMount: "always" });
   if (!m.discount) return null;
   const v = mid !== null ? second.data : first.data, error = first.error ?? second.error;
   return (
     <li className={styles.item} style={{ order: open ? -1 : 2 }} data-open={open || undefined}><section className={styles.box} aria-labelledby="compare-h">
       <div className={styles.head}>
-        <h2 id="compare-h">{TEXT.compare} <span>할인율은 정가 대비{carried && known && ` · ${TEXT.carried(carried.at?.slice(11, 19))}`}</span></h2>
+        <h2 id="compare-h">{TEXT.compare} <span>할인율은 정가 대비</span></h2>
         {allowed && known && <button type="button" className={page.search} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? TEXT.compareClose : TEXT.compareOpen}</button>}
       </div>
-      <p className={styles.note}>{known === false ? TEXT.compareClosed : allowed ? TEXT.compareOnly : "대안의 금액은 상품 통계를 볼 수 있는 관리자에게만 보입니다."}</p>
+      <p className={styles.note}>{fresh === "CLOSED" ? TEXT.compareClosed : !known && !waiting ? TEXT.compareUnknown : allowed ? TEXT.compareOnly : "대안의 금액은 상품 통계를 볼 수 있는 관리자에게만 보입니다."}</p>
+      {open && differs && <p className={form.notice} role="note">{TEXT.rateChanged(old, fresh)}</p>}
       {!open ? null : rate === null ? <p>할인율이 정수가 아니어서 비교할 수 없습니다.</p> : error ? <p>{TEXT.notFound}</p> : !v ? <p>계산하는 중입니다.</p> : <Cards v={v} m={m} rate={rate} limit={limit} unit={unit} />}
-      {open && <p className={styles.note}>{TEXT.compareNote}{v && ` 재고와 가격은 ${v.readAt.slice(11, 19)}에 다시 조회했습니다.`}</p>}
+      {open && <p className={styles.note}>{TEXT.compareNote}{v && ` 할인 요청은 ${new Date(q.dataUpdatedAt).toLocaleTimeString("sv-SE", { timeZone: "Asia/Seoul" })}, 재고와 가격은 ${v.readAt.slice(11, 19)}에 다시 조회했습니다.`}</p>}
       <Decide m={m} />
     </section></li>
   );
