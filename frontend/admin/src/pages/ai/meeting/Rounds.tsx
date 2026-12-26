@@ -1,7 +1,7 @@
 import type { FormEvent, ReactNode } from "react";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { isDone, type AiTurn } from "../../../lib/aiRun";
-import { styleOf, childrenOf, readLabel, readMeeting, readOf, readTime } from "../../../lib/meeting";
+import { refusedTurn, styleOf, childrenOf, readLabel, readMeeting, readOf, readTime } from "../../../lib/meeting";
 import { VOICE_STATE, type MeetingVoice } from "../../../lib/meetingVoice";
 import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
@@ -28,7 +28,7 @@ export function Asked({ label, question, styleNo, requestNo }: { label: string; 
 export function Past({ turn, label, no, children }: { turn: AiTurn; label: string; no: number; children: ReactNode }) {
   const run = turn.run, found = run?.answer ? readMeeting(run.answer) : null, { first } = pickMetrics(found, `${turn.question} ${styleOf(turn) ?? ""}`);
   const card = useStyleCard(first?.styleNo, first?.stock?.what), l = childrenOf(run) ?? [], read = readTime(found);
-  const gist = found?.ask ? `결재를 기다리는 요청이 ${found.ask.totalCnt}건이라 고르기를 물었습니다.` : first ? `${card.name ? `${card.name} · ` : ""}${found!.compareText ?? found!.conclusions.get(first.styleNo) ?? conclusion(first, card.unit)}` : turn.error ? "이 회차의 기록을 읽지 못했습니다." : !isDone(run) ? "기록을 읽는 중입니다." : run?.status === "FAILED" ? "이 회차는 끝까지 조사하지 못했습니다." : run?.status === "CANCELED" ? "취소한 회차입니다." : TEXT.none;
+  const gist = found?.ask ? `결재를 기다리는 요청이 ${found.ask.totalCnt}건이라 고르기를 물었습니다.` : first ? `${card.name ? `${card.name} · ` : ""}${found!.compareText ?? found!.conclusions.get(first.styleNo) ?? conclusion(first, card.unit)}` : refusedTurn(turn) ? "접수되지 않은 질문입니다. 조사하지 않았습니다." : turn.error ? "이 회차의 기록을 읽지 못했습니다." : !isDone(run) ? "기록을 읽는 중입니다." : run?.status === "FAILED" ? "이 회차는 끝까지 조사하지 못했습니다." : run?.status === "CANCELED" ? "취소한 회차입니다." : TEXT.none;
   return (
     <details className={styles.past}>
       <summary><span className={styles.no}>{label}</span><span className={styles.ask}>{turn.question || "(질문을 불러오는 중)"}</span><span className={styles.gist}>{read && `${TEXT.readAt(read.slice(11, 19))} · `}{gist}</span></summary>
