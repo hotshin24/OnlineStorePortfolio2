@@ -81,12 +81,13 @@ export const conclusion = (m: Metrics, unit: string) =>
   [m.discount && m.rank ? TEXT.rankAndDiscount(m.rank.period, m.rank.rank, m.discount) : m.discount ? TEXT.onlyDiscount(m.discount) : m.rank ? TEXT.onlyRank(m.rank.period, m.rank.rank, m.rank.qty, unit) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(optionOf(m.stock.what), m.stock.qty, unit)].filter(Boolean).join(" ");
 
 /** 결론: 같은 품번의 값을 서버의 규칙이 모은 문장. 수는 아래 지표 카드에 있다. fake: 가짜 모델이면 표지를 함께 */
-export function Insight({ m, card, others, told, answer, fake }: { m: Metrics; /** 서버가 쓴 결론. 없으면 값으로 만든 문장 */ told?: string; card: StyleCard; others: Metrics[]; /** 이어 물은 회차의 끝: 물음에 답하는 고정 문장 */ answer: boolean; fake: boolean }) {
+export function Insight({ lead, m, card, others, told, answer, fake }: { /** 결론보다 먼저 볼 말 */ lead?: ReactNode; m: Metrics; /** 서버가 쓴 결론. 없으면 값으로 만든 문장 */ told?: string; card: StyleCard; others: Metrics[]; /** 이어 물은 회차의 끝: 물음에 답하는 고정 문장 */ answer: boolean; fake: boolean }) {
   const { data: me } = useMe(), [broken, setBroken] = useState(false);
   const say = others.length > 0 && !/^(승인|반려|결재|철회)[은는] 하지 않았습니다/.test(told ?? "") ? "" : undefined;   // 갈린 상품이 여럿이면 어느 상품의 결론인지 이름부터 읽는다 (HX-48)
   return (
     <section className={styles.insight} aria-labelledby="insight-h">
       <p className={styles.top}><span>{TEXT.rule}</span>{fake && <span>가짜 모델 답 · 시험용</span>}</p>
+      {lead}
       <p className={styles.goods}>{card.img && !broken && <img src={card.img} alt="" onError={() => setBroken(true)} />}<strong id="insight-h">{card.name ? <><span data-say={say}>{card.name}</span> <small>{m.styleNo}</small></> : <span data-say={say}>{m.styleNo}</span>}</strong></p>
       <p className={styles.say} role="status" data-long={(told?.length ?? 0) > 95 || undefined}>{(told ?? conclusion(m, card.unit)).split(/(?<=\.) (?=\S)/).map((x, i) => <span key={i} data-say>{i > 0 && " "}{x}</span>)}</p>
       {/* 이어 물은 회차의 고정 문장도 결정은 사람이 한다는 말이라 둘을 함께 쓰지 않는다 */}
