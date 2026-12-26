@@ -110,7 +110,7 @@ test("실행 한 건: 시간 넷이 따로, 합계는 한 번씩, 부모와 자�
   for (const [k, v] of [["전체 실행 시간", "5.0초"], ["모델 호출 시간", "1.7초"], ["도구 호출 시간", "40ms"], ["호출 대기 시간", "300ms"]]) await expect(time.getByRole("listitem").filter({ hasText: k })).toContainText(v);
   const cost = page.getByRole("list", { name: "사용량" });
   await expect(cost).toContainText("$0.0030");
-  await expect(cost).toContainText("추정 포함");
+  await expect(cost).toContainText("추정 금액 포함");
   await expect(page.getByText("상위 실행만: 모델 1번, $0.0010")).toBeVisible();
   await expect(page.locator("summary").filter({ hasText: "하위 실행 2" })).toContainText("참여하지 않음 (권한 없음)");
   await expect(page.locator("main")).not.toContainText("NOT_PERMITTED");
