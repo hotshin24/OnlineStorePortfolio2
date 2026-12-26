@@ -4,7 +4,7 @@ import { fetchRecentMembers, n, rows, sec, type Row } from "../../lib/dashboards
 import { useAccessReason, reasonReady } from "../../lib/accessReason";
 import { errorText } from "../../lib/errors";
 import { num, shortDateTime } from "../../lib/format";
-import { HBarChart } from "../../components/ui/HBarChart";
+import { DonutChart } from "../../components/ui/DonutChart";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { LineChart } from "../../components/ui/LineChart";
 import { Loading } from "../../components/ui/Loading";
