@@ -11,6 +11,7 @@ import java.util.List;
 public interface FreebieStockMapper {
     class Stock extends Audited {
         public Long freebieStockId;
+        public String freebieIssueStatusCd;
         public long warehouseId, freebieItemId;
         public int normalQty, defectiveQty, reservedQty, safetyStockQty;
         public int normalDelta, defectiveDelta, reservedDelta;

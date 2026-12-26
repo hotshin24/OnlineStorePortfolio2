@@ -58,6 +58,8 @@ public class OrderCreateService {
     private final OrderMapper mapper;
     private final MemberOrderSupport members;
     private final ProductOrderService products;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.shop.freebie.FreebieAwardService freebies;
     private final StockCommitmentService stock;
     private final FieldCipher cipher;
     private final Hasher hasher;
@@ -94,7 +96,9 @@ public class OrderCreateService {
     }
 
     /** 만든 주문(created=true) 또는 같은 요청 키로 이미 만든 주문(created=false)의 주문번호 */
-    public record Result(String orderNo, boolean created) {}
+    public record Result(String orderNo, boolean created, String freebieNotice) {
+        public Result(String orderNo, boolean created) { this(orderNo, created, null); }
+    }
 
     /**
      * 트랜잭션은 안에서 연다: 교착·잠금 대기 초과면 트랜잭션 전체를 다시 실행한다 (구현 IM-973 A). 같은 요청 키라 다시 실행해도 주문은 하나.
@@ -149,6 +153,7 @@ public class OrderCreateService {
 
             // ⑥ 행 INSERT
             OrderRow order = orderRow(m, channel, requestKey, contentHash, req, skus, a, now);
+            var giftPlan = freebies.prepare(m, skus, a.items.stream().collect(Collectors.toMap(i -> i.sku.skuId, i -> i.itemPaymentAmt + i.pointUsedAmt)), now);
             insertWithOrderNo(order, now);
             coupons.reserve(memberId, order.orderId, sel.all(), discount.used(), now);   // 회원 → 주문 → 쿠폰 → 재고. 주문 상품이 쿠폰을 FK로 가리키기 전에
             OrderPoints.Split point = points.reserve(memberId, order.orderId, a.items.stream().mapToLong(ItemAmounts::pointUsedAmt).toArray());   // 회원은 이미 배타로 잡았다
@@ -198,7 +203,8 @@ public class OrderCreateService {
 
             // ⑦ 재고 예약은 마지막 (8-2 A). 품절이면 예외로 주문 전체가 되돌아간다
             stock.reserve(reserve);
-            return new Result(order.orderNo, true);
+            String giftNotice = freebies.reserve(giftPlan, order.orderId, now);
+            return new Result(order.orderNo, true, giftNotice);
         })));
     }
 

@@ -3,7 +3,7 @@
 <mapper namespace="com.shop.freebie.FreebieStockMapper">
     <select id="usesShelf" resultType="boolean">SELECT EXISTS (SELECT 1 FROM INV_FREEBIE_STOCK s JOIN SCM_WAREHOUSE w USING (WAREHOUSE_ID) WHERE s.FREEBIE_STOCK_ID = #{id} AND w.LOCATION_STOCK_STARTED_AT IS NOT NULL)</select>
     <select id="findItemId" resultType="long">SELECT FREEBIE_ITEM_ID FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = #{id}</select>
-    <sql id="stock">SELECT FREEBIE_STOCK_ID, WAREHOUSE_ID, FREEBIE_ITEM_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, SAFETY_STOCK_QTY FROM INV_FREEBIE_STOCK</sql>
+    <sql id="stock">SELECT FREEBIE_STOCK_ID, WAREHOUSE_ID, FREEBIE_ITEM_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, SAFETY_STOCK_QTY, FREEBIE_ISSUE_STATUS_CD FROM INV_FREEBIE_STOCK</sql>
     <select id="lockStock" resultType="com.shop.freebie.FreebieStockMapper$Stock"><include refid="stock"/> WHERE FREEBIE_STOCK_ID = #{id} FOR UPDATE</select>
     <select id="warehouseOf" resultType="long">SELECT WAREHOUSE_ID FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = #{id}</select>
     <select id="findStocks" resultType="com.shop.freebie.FreebieStockMapper$Stock">
