@@ -146,3 +146,105 @@ export function AdminShell() {
   const groups = MENU_GROUPS.map((g) => ({
     ...g,
     dashboards: (DASHBOARDS[g.name] ?? []).filter((d) => d.anyOf.some((m) => can(me, m))),
+    items: shownItems(g.items, (c) => can(me, c)),
+  })).filter((g) => g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns) || (g.name === "운영" && aiPages.length > 0));
+
+  const head = (name: string) => (
+    <h2>
+      <button type="button" aria-expanded={!closed[name]} onClick={() => setClosed((c) => ({ ...c, [name]: !c[name] }))}>
+        {name}
+      </button>
+    </h2>
+  );
+
+  return (
+    <>
+    {expired && <dialog ref={loginRegion} onCancel={(event) => event.preventDefault()} className={styles.relogin} tabIndex={-1} role="dialog" aria-modal="true" aria-label="다시 로그인" onKeyDown={(event) => {
+      if (event.key !== "Tab") return;
+      const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input:not([disabled]), button:not([disabled]), a[href], select:not([disabled]), textarea:not([disabled])")].filter(e => e.getClientRects().length > 0);
+      const first = controls[0], last = controls.at(-1);
+      if (!first) { event.preventDefault(); return; }
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }}>
+      <p>로그인이 만료되었습니다. 같은 계정으로 로그인하면 작성 중인 내용을 이어 쓸 수 있습니다. 다른 계정으로 로그인하면 작성 중인 내용은 버립니다.</p>
+      <LoginPage onAuthenticated={authenticated} />
+    </dialog>}
+    <div inert={expired} className={`${styles.shell} ${aiOpen && helpers.length > 0 ? styles.withAi : ""}`}>
+      <header className={styles.top}>
+        <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(!menuOpen)}>
+          메뉴
+        </button>
+        <Link to="/" className={styles.brand}>
+          MONOWAVE <span>관리자</span>
+        </Link>
+        <span className={styles.who}>
+          {me.adminNm} <span>({me.loginId})</span>
+        </span>
+        {helpers.length > 0 && (
+          <button ref={aiButton} type="button" className={styles.aiButton} aria-label="AI 도우미" aria-expanded={aiOpen} aria-controls="ai-panel" onClick={() => setAiOpen(!aiOpen)}>
+            AI<span className={styles.wideOnly}> 도우미</span>
+          </button>
+        )}
+        <button type="button" className={styles.logout} onClick={logout}>
+          로그아웃
+        </button>
+      </header>
+      <nav id="admin-nav" className={`${styles.side} ${menuOpen ? styles.sideOpen : ""}`} aria-label="관리자 메뉴">
+        {centerPages.length > 0 && (
+          <section className={`${styles.group} ${styles.center}`}>
+            <h2><button type="button" aria-expanded={!closed.AI} onClick={() => setClosed((c) => ({ ...c, AI: !c.AI }))}>AI Control Center</button></h2>
+            {!closed.AI && <ul>{centerPages.map(aiLink)}</ul>}
+          </section>
+        )}
+        {groups.map((g) => {
+          const isClosed = !!closed[g.name];
+          return (
+            <section key={g.name} className={styles.group}>
+              {head(g.name)}
+              {!isClosed && (
+                <ul>
+                  {g.dashboards.map((d) => (
+                    <li key={d.name}>
+                      <Link
+                        to={d.path}
+                        className={location.pathname === d.path ? styles.active : undefined}
+                        aria-current={location.pathname === d.path ? "page" : undefined}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        {d.label}
+                      </Link>
+                    </li>
+                  ))}
+                  {g.name === "운영" && aiPages.map(aiLink)}
+                  {g.items.map((m) => (
+                    <Fragment key={m.code}>
+                    <li>
+                      <Link
+                        to={m.path}
+                        className={menuActive(m, location.pathname) ? styles.active : undefined}
+                        aria-current={menuActive(m, location.pathname) ? "page" : undefined}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        {m.name}
+                      </Link>
+                    </li>
+                    {m.code === RETURNS_PAGE.after && showReturns && returnsLink}
+                    </Fragment>
+                  ))}
+                  {g.name === RETURNS_PAGE.group && showReturns && !g.items.some((m) => m.code === RETURNS_PAGE.after) && returnsLink}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+        {groups.length === 0 && centerPages.length === 0 && <p className={styles.empty}>쓸 수 있는 메뉴가 없습니다. 계정·권한 관리자에게 역할을 요청하세요.</p>}
+      </nav>
+      <main className={styles.content}>
+        <Outlet />
+      </main>
+      {aiOpen && helpers.length > 0 && <AiPanel agents={helpers} opener={aiButton} onClose={closeAi} />}
+    </div>
+    </>
+  );
+}

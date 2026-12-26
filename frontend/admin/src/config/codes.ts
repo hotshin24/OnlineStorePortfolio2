@@ -1171,6 +1171,18 @@ export const COUNTRY: CodeList = [
   ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"],
 ];
 
+/** 나라 이름: 목록에 없는 나라도 코드 대신 이름으로 (STB-107). ISO가 나라에 주지 않는 코드(ZZ, XA 등)와 코드가 아닌 값은 그대로 */
+const REGION = new Intl.DisplayNames(["ko"], { type: "region", fallback: "none" });
+export function countryName(c: string): string {
+  const own = COUNTRY.find(([k]) => k === c)?.[1];
+  return own ?? (/^(?!AA|ZZ|Q[M-Z]|X[A-JL-Z])[A-Z]{2}$/.test(c) ? REGION.of(c) ?? c : c);
+}
+
+/** 글을 AI가 쓰지 않는 도우미의 표지 (AI-141 B, AI-표지 B): AI가 한 일이 무엇인지 그대로 적는다. 나머지는 "AI 제안 · 확정 전" */
+export const AI_BADGE: Record<string, string> = {
+  AD_LABEL_REVIEW: "AI가 선택한 확인 항목",
+  PRICE_REVIEW: "시스템 검증 결과 및 AI 분석 참고 정보",
+};
 // 오지 않은 반품 상품의 심사 (22번, CL-220). 단계는 목록의 STAGE, 한 일은 이력의 사유 코드
 export const LOST_CLAIM_STAGE: CodeList = [["START", "심사 시작 전"], ["REVIEW", "결정 대기"], ["REJECTED", "거절함"], ["APPROVED", "승인함"]];
 export const LOST_CLAIM_STEP: CodeList = [["LOST_CLAIM_REVIEW_REQUESTED", "심사 요청"], ["LOST_CLAIM_APPROVED", "승인"], ["LOST_CLAIM_REJECTED", "거절"], ["LOST_CLAIM_OBJECTED", "고객의 이의"]];
