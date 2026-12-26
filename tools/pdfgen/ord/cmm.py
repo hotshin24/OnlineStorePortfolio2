@@ -53,7 +53,8 @@ G0, C0 = g, c
 GROUPS, COLMAP = {}, {}
 # 다른 도메인 블록에서 번호를 받은 주문 그룹 값 (2026-12-10 OC-356 A): 접수 경로 `EMAIL`은 고객센터가 더한 값이라 번호는 고객센터 블록(cs/cmm.py LATE_ADD)이고,
 # 주문 블록 번호를 밀지 않게 여기서는 매기지 않는다. 다른 도메인이 읽는 그룹 번호(groups)에도 넣지 않고 주문 정의서용 col_codes에만 넣는다.
-OTHER_BLOCK_VALS = {('REQUEST_CHANNEL_CD', 'EMAIL'): 103569, ('HOLD_REASON_CD', 'EMPLOYEE_ELIGIBILITY_REVIEW'): 106673}
+OTHER_BLOCK_VALS = {('REQUEST_CHANNEL_CD', 'EMAIL'): 103569, ('HOLD_REASON_CD', 'EMPLOYEE_ELIGIBILITY_REVIEW'): 106673,
+                     ('CHANGE_REASON_CD', 'EMPLOYEE_ELIGIBILITY_REVIEW'): 106693}
 # 주문 블록(값 101660까지)이 차서 나중에 더한 그룹은 다른 도메인 블록 뒤 새 블록에서 받는다 (2026-12-13 OC-363 A: 그룹 1941, 값 104701~. 값 104661~104700은 시스템 늦은 블록 9가 먼저 잡아 그 뒤 20 단위 블록 104701~104720에서 받는다)
 ORD_LATE_GROUPS = {'FREEBIE_RESERVATION_STATUS_CD': (1941, 104701)}
 for col in G:
