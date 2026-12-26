@@ -108,30 +108,97 @@ async function createOutsideBrandStyle(admin: Admin, limited: Admin): Promise<vo
   expect(await total(limited, path), "담당 밖 신규 자료는 담당 목록에 없어야 함").toBe(0);
 }
 
-// 근거: C34-017 1항·adm_content.py AD-44 B — 담당 브랜드·창고 관리자는 전체 관리자보다 범위가 작고 각자 목록 합계와 같아야 한다.
-for (const kind of ["brand", "warehouse"] as const) {
-  test(`대시보드 담당 ${kind}: 범위 축소와 목록 합계`, async ({ admin, browser, baseURL }) => {
-    const limited = kind === "brand" ? await mdAdmin() : await Admin.as("wh.ich");
+// 근거: C34-017 1항·adm_content.py AD-44 B — 담당 브랜드 관리자는 전체 관리자보다 범위가 작고 각자 목록 합계와 같아야 한다.
+test("대시보드 담당 brand: 범위 축소와 목록 합계", async ({ admin, browser, baseURL }) => {
+  const limited = await mdAdmin();
+  try {
+    await createOutsideBrandStyle(admin, limited);
+    const name = "products";
+    const listPath = "/api/admin/styles?page=1&size=1";
+    const full = await total(admin, listPath), scoped = await total(limited, listPath);
+    expect(full, `자료 또는 권한 확인 필요: 범위 밖 자료가 있어야 축소를 검증할 수 있음 (brand, 전체=${full}, 담당=${scoped})`).toBeGreaterThan(scoped);
+    const d = await limited.call<Dashboard>("GET", `/api/admin/dashboards/${name}`);
+    expect((d.sections.status as Row).ALL).toBe(scoped);
+    const context = await browser.newContext({ baseURL, storageState: MD_STATE });
     try {
-      if (kind === "brand") await createOutsideBrandStyle(admin, limited);
-      const name = kind === "brand" ? "products" : "inventory";
-      const listPath = kind === "brand" ? "/api/admin/styles?page=1&size=1" : "/api/admin/shipments?overdue=true&page=1&size=1";
-      const full = await total(admin, listPath), scoped = await total(limited, listPath);
-      expect(full, `자료 또는 권한 확인 필요: 범위 밖 자료가 있어야 축소를 검증할 수 있음 (${kind}, 전체=${full}, 담당=${scoped})`).toBeGreaterThan(scoped);
-      const d = await limited.call<Dashboard>("GET", `/api/admin/dashboards/${name}`);
-      expect(kind === "brand" ? (d.sections.status as Row).ALL : (d.sections.todo as Row).OVERDUE).toBe(scoped);
-      const context = await browser.newContext({ baseURL, storageState: kind === "brand" ? MD_STATE : ADMIN_STATE.replace(/[^/]+$/, "as-wh.ich.json") });
+      const page = await context.newPage();
+      await page.goto(`/dashboards/${name}`);
+      const label = "전체 등록";
+      const group = "상품 현황";
+      await expect(page.getByRole("list", { name: group, exact: true }).getByRole("listitem").filter({ has: page.getByText(label, { exact: true }) }).locator("b").first()).toHaveText(`${scoped.toLocaleString("ko-KR")}개`);
+      await page.reload();
+      await expect(page.getByRole("list", { name: group, exact: true }).getByRole("listitem").filter({ has: page.getByText(label, { exact: true }) }).locator("b").first()).toHaveText(`${scoped.toLocaleString("ko-KR")}개`);
+    } finally { await context.close(); }
+    expect(await total(limited, listPath), "범위 조회 도중 자료 변경").toBe(scoped);
+    expect(await total(admin, listPath), "전체 조회 도중 자료 변경").toBe(full);
+  } finally { await limited.close(); }
+});
+
+// 근거: adm_content.py AD-44 B·C34-040 — 부산에도 존재하는 재고로 담당 범위를 검증한다.
+// 출고 기한 초과의 기대값 완화가 아니다. 전체는 이천+부산, 부산 담당은 부산만이어야 한다.
+test("대시보드 담당 warehouse: 부산 재고 합계·품절 임박·이동을 목록과 새로고침 전후 대조", async ({ admin, browser, baseURL }) => {
+  const login = process.env.E2E_BUSAN_ADMIN;
+  expect(login, "자료: 부산만 담당하는 사전 준비 계정 E2E_BUSAN_ADMIN 필요; 공용 계정 범위는 변경하지 않음").toBeTruthy();
+  const limited = await Admin.as(login!);
+  try {
+    const warehouses = await admin.call<{ warehouseId: number; warehouseCd: string }[]>("GET", "/api/admin/warehouses");
+    const ids = ["ICH01", "BSN01"].map(code => {
+      const w = warehouses.find(w => w.warehouseCd === code);
+      expect(w, `자료: ${code} 창고 필요`).toBeDefined();
+      return w!.warehouseId;
+    });
+    const read = (a: Admin, id?: number) => a.call<{ totalCnt: number; totals: Row; items: Row[] }>("GET", `/api/admin/stocks?page=1&size=500${id === undefined ? "" : `&warehouseId=${id}`}`);
+    const before = await read(limited);
+    expect(before.totalCnt, "자료: 부산 재고 필요").toBeGreaterThan(0);
+    for (const [a, state, expectedIds] of [[admin, ADMIN_STATE, ids], [limited, ADMIN_STATE.replace(/[^/]+$/, `as-${login}.json`), [ids[1]]]] as const) {
+      const c = await browser.newContext({ baseURL, storageState: state });
       try {
-        const page = await context.newPage();
-        await page.goto(`/dashboards/${name}`);
-        const label = kind === "brand" ? "전체 등록" : "출고 기한 지남";
-        const group = kind === "brand" ? "상품 현황" : "재고와 출고의 지금";
-        await expect(page.getByRole("list", { name: group, exact: true }).getByRole("listitem").filter({ has: page.getByText(label, { exact: true }) }).locator("b").first()).toHaveText(`${scoped.toLocaleString("ko-KR")}${kind === "brand" ? "개" : "건"}`);
-        await page.reload();
-        await expect(page.getByRole("list", { name: group, exact: true }).getByRole("listitem").filter({ has: page.getByText(label, { exact: true }) }).locator("b").first()).toHaveText(`${scoped.toLocaleString("ko-KR")}${kind === "brand" ? "개" : "건"}`);
-      } finally { await context.close(); }
-      expect(await total(limited, listPath), "범위 조회 도중 자료 변경").toBe(scoped);
-      expect(await total(admin, listPath), "전체 조회 도중 자료 변경").toBe(full);
-    } finally { await limited.close(); }
-  });
-}
+        const view = await c.newPage();
+        for (let pass = 0; pass < 2; pass++) {
+          const expected = await Promise.all(expectedIds.map(async id => {
+            const list = await read(a, id);
+            // 전체 행을 확보하지 못하면 품절 임박 합계를 추정하지 않고 자료 오류로 실패한다.
+            expect(list.totalCnt, "자료: 500행 이내 고정 자료 필요").toBe(list.items.length);
+            expect(list.totalCnt).toBeGreaterThan(0);
+            return { warehouseId: id, available: list.totals.AVAILABLE_QTY,
+              low: list.items.filter(r => r.GENERAL_ORDERABLE_QTY >= 1 && r.GENERAL_ORDERABLE_QTY <= 5).length };
+          }));
+          const transferSpecs = [
+            ["TRANSFER_PLANNED", "출발 전 창고 이동", "status=PLANNED"],
+            ["TRANSFER_OVERDUE", "도착 기한 지난 이동", "overdue=true"],
+            ["TRANSFER_LOSS_PENDING", "분실 정리 대기", "lossPending=true"],
+          ] as const;
+          const transfers = await Promise.all(transferSpecs.map(async ([key, label, query]) => ({ key, label, query,
+            count: await total(a, `/api/admin/stock-transfers?${query}&page=1&size=1`) })));
+          const pending = view.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/dashboards/inventory");
+          if (pass === 0) await view.goto("/dashboards/inventory"); else await view.reload();
+          const response = await pending;
+          expect(response.ok()).toBe(true);
+          const d = await response.json() as Dashboard;
+          const stock = d.sections.stocks as Row[];
+          for (const t of transfers) {
+            expect((d.sections.todo as Row)[t.key]).toBe(t.count);
+            const link = view.getByRole("list", { name: "재고·물류 처리할 일" }).getByRole("link").filter({ hasText: t.label });
+            await expect(link).toHaveAttribute("href", `/stock-transfers?${t.query}`);
+            await expect(link.locator("b")).toHaveText(new RegExp(`^${t.count.toLocaleString("ko-KR")}(건)?$`));
+            expect(await total(a, `/api/admin/stock-transfers?${t.query}&page=1&size=1`), "자료: 이동 동시 변경").toBe(t.count);
+          }
+          expect(stock.map(r => r.warehouseId).sort()).toEqual([...expectedIds].sort());
+          for (const e of expected) {
+            expect(stock.find(r => r.warehouseId === e.warehouseId)).toMatchObject(e);
+            const row = view.getByRole("region", { name: "재고 현황", exact: true }).locator("tbody tr").filter({ has: view.locator(`a[href="/stocks?warehouseId=${e.warehouseId}"]`) });
+            await expect(row.locator("td").nth(2)).toHaveText(e.available.toLocaleString("ko-KR"));
+            await expect(row.locator("td").nth(9)).toHaveText(e.low.toLocaleString("ko-KR"));
+            const after = await read(a, e.warehouseId);
+            expect(after.totals.AVAILABLE_QTY, "자료: 조회 도중 재고 변경").toBe(e.available);
+            expect(after.items.filter(r => r.GENERAL_ORDERABLE_QTY >= 1 && r.GENERAL_ORDERABLE_QTY <= 5).length).toBe(e.low);
+          }
+          await expect(view.getByRole("list", { name: "재고와 출고의 지금" }).getByRole("listitem").filter({ has: view.getByText("판매 가능 합계", { exact: true }) }).locator("b")).toHaveText(`${sum(expected, "available").toLocaleString("ko-KR")}개`);
+        }
+      } finally { await c.close(); }
+    }
+    // 근거: AD-44 B — 담당 밖 이천을 명시해도 조회할 수 없다.
+    await expect(limited.call("GET", `/api/admin/stocks?warehouseId=${ids[0]}&page=1&size=1`)).rejects.toThrow(/403.*ADMIN_SCOPE_DENIED/);
+    expect((await read(limited)).totals).toEqual(before.totals);
+  } finally { await limited.close(); }
+});
