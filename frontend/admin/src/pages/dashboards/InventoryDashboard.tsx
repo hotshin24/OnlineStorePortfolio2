@@ -203,14 +203,23 @@ function Share({ share }: { share?: Row }) {
 }
 
 function Shortage({ list, total, low }: { list: unknown; total: unknown; low: number }) {
-  const items = rows(list).slice(0, 6);
+  const items = [...rows(list)].sort((a, b) => n(a.orderable) - n(b.orderable)).slice(0, 6);
   return (
-    <Panel title="곧 품절될 상품" sub={list === undefined ? undefined : `적은 순서로 ${num(items.length)}건${n(total) > items.length ? ` (모두 ${num(n(total))}건)` : ""}`} to="/stocks?saleStatus=ON_SALE&sort=ORDERABLE" link="적은 순서 목록">
-      {list === undefined ? <PanelEmpty>{NONE}</PanelEmpty> : (
-        <RankTable label="곧 품절될 상품" valueLabel="주문 가능" format={(v) => `${num(v)}개`} max={5} empty="지금 주문 가능 수량이 1~5개인 판매 중 상품이 없습니다."
-          rows={items.map((r) => ({ key: String(r.stockId), name: String(r.styleNm), sub: `${r.colorNm} / ${r.sizeCd} · ${r.warehouseNm}`, to: `/stocks/${r.stockId}`, value: n(r.orderable) }))} />
+    <Panel title="곧 품절될 상품" sub={list === undefined ? undefined : `남은 수량이 적은 순서로 ${num(items.length)}건${n(total) > items.length ? ` (모두 ${num(n(total))}건)` : ""}`} to="/stocks?saleStatus=ON_SALE&sort=ORDERABLE" link="적은 순서 목록">
+      {list === undefined ? <PanelEmpty>{NONE}</PanelEmpty> : items.length === 0 ? <PanelEmpty>지금 주문 가능 수량이 1~5개인 판매 중 상품이 없습니다.</PanelEmpty> : (
+        <ol className={s.urgent} aria-label="곧 품절될 상품, 남은 수량이 적은 순서">
+          {items.map((r) => {
+            const left = n(r.orderable);
+            return (
+              <li key={String(r.stockId)}>
+                <span><Link to={`/stocks/${r.stockId}`}>{String(r.styleNm)}</Link><small>{String(r.colorNm)} / {String(r.sizeCd)} · {String(r.warehouseNm)}</small></span>
+                <b className={left === 1 ? s.last : left <= 3 ? s.few : s.some}>{left === 1 ? "마지막 1개" : `${num(left)}개 남음`}</b>
+              </li>
+            );
+          })}
+        </ol>
       )}
-      <PanelNote>주문 가능 = 판매 가능 − 안전 재고. 여기는 판매 중인 상품만이라, 판매 중이 아닌 것도 세는 위의 품절 임박 {num(low)}건과 다를 수 있습니다.</PanelNote>
+      <PanelNote>남은 수량은 판매 가능에서 안전 재고를 뺀, 지금 주문받을 수 있는 수입니다. 팔리는 속도는 넣지 않았습니다. 판매 중인 상품만이라 위의 품절 임박 {num(low)}건과 다를 수 있습니다.</PanelNote>
     </Panel>
   );
 }

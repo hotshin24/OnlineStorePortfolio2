@@ -72,3 +72,54 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* 곧 품절될 상품: 적게 남은 것일수록 진하고 굵다. 글("마지막 1개", "2개 남음")이 먼저이고 색은 거든다 */
+.urgent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.urgent li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp10);
+  padding: var(--sp10) 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.urgent a {
+  color: var(--c-ink-1);
+}
+
+.urgent small {
+  display: block;
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.urgent b {
+  flex: none;
+  padding: var(--sp05) var(--sp10);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: var(--fs13);
+  white-space: nowrap;
+}
+
+.urgent .last {
+  background: var(--c-error);
+  color: var(--c-bg);
+  font-size: var(--fs15);
+}
+
+.urgent .few {
+  border-color: var(--c-error);
+  color: var(--c-error);
+}
+
+.urgent .some {
+  background: var(--c-surface-alt);
+  font-weight: 500;
+}
