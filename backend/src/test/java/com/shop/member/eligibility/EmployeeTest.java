@@ -98,6 +98,21 @@ class EmployeeTest {
         at(NOW);
     }
 
+    @Autowired FakeEmployeeDemoController demo;
+
+    @Test
+    void demoCodeCompletesEmployeeVerification() {
+        long first = member(), second = member();
+        employees.requestCode(first, email());
+        assertThat(demo.code(FakeEmployeeDemoControllerTest.jwt(second)).getBody().code()).isNull();
+        String shown = demo.code(FakeEmployeeDemoControllerTest.jwt(first)).getBody().code();
+        assertThat(shown).matches("[0-9]{6}");
+        assertThat(verify(first, shown)).isEqualTo(Result.VERIFIED);
+        assertThat(employees.view(first).employee()).isTrue();
+        assertThat(employees.view(second).employee()).isFalse();
+        assertThat(demo.code(FakeEmployeeDemoControllerTest.jwt(first)).getBody().code()).isNull();
+    }
+
     // ---------------------------------------------------------------- 준비
 
     /** 하루 한 번 작업이라 앞 시험의 실행을 지우고 돌린다. 건너뛰면 아무것도 확인하지 못하므로 끝까지 돌았는지 본다 */
