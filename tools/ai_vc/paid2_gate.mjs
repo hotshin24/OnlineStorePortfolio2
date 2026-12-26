@@ -61,7 +61,7 @@ export function load(text) {
 const sum = (t, pick = () => true) => [...t.calls.values()].filter(pick).reduce((a, c) => ({ runs: a.runs + (c.run ? 1 : 0), calls: a.calls + 1, usd: a.usd + (c.usd ?? c.max) }), { runs: 0, calls: 0, usd: 0 });
 /** 업체의 답에서 실제 금액. 셈을 읽을 수 없으면 null이고 최대로 센다. 입력이 10만 토큰을 넘으면 긴 글의 단가 */
 export function paid(status, j) {
-  if ([400, 401, 403, 404, 413].includes(status) && j?.type === "error") return 0;   // 업체가 처리하기 전에 거절했다고 답한 것만. 408, 429, 5xx는 모르는 것이라 최대로 센다
+  // 거절한 답(4xx)도 0원으로 세지 않는다: 요금이 없다는 공식 문장을 찾지 못했다(오류 문서, 12-26 확인)
   const u = j?.usage, n = (k, need) => u?.[k] === undefined || u?.[k] === null ? !need : Number.isInteger(u[k]) && u[k] >= 0;
   if (status !== 200 || !n("input_tokens", true) || !n("output_tokens", true) || !n("cache_read_input_tokens") || !n("cache_creation_input_tokens")) return null;
   return cost(u) * ((u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)) > 100000 ? 5 : 1);
