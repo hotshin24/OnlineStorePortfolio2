@@ -36,8 +36,8 @@ public final class ExpoOrders {
                 .run("--spring.flyway.enabled=false", "--shop.payment.pg.client=fake", "--shop.delivery.courier.client=fake",
                         "--shop.notification.vendor.client=fake")) {
             var s = new DemoOrders.Scenario(ctx);
-            if (!"shop_expo".equals(s.jdbc.queryForObject("SELECT DATABASE()", String.class)))
-                throw new IllegalStateException("shop_expo DB만 허용");
+            if (!"shop_big".equals(s.jdbc.queryForObject("SELECT DATABASE()", String.class)))
+                throw new IllegalStateException("shop_big DB만 허용 (옛 사본 shop_expo에는 쓰지 않음)");
             if (ctx.getBeansOfType(PgClient.class).values().stream().anyMatch(p -> !"FAKE".equals(p.environmentCode())))
                 throw new IllegalStateException("FAKE PG만 허용");
             if (s.jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version REGEXP '^[0-9]+$' AND CAST(version AS UNSIGNED) >= 344 AND success = 1", Integer.class) < 1)
