@@ -307,6 +307,9 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     console.log(`STAGE|상품 없음|화면의 글 ${JSON.stringify(all)} 읽은 것 ${JSON.stringify(log).slice(0, 900)}`);
     await page.screenshot({ path: test.info().outputPath("상품없음_끝.png") });
     expect(all.length, "읽을 글이 있다").toBeGreaterThan(0);
+    const first = log.spoken.map((x) => x.text).join(" ");
+    expect(first, "묻지 않은 상품 하나를 결론으로 세우지 않는다 (670f9f120의 결함)").not.toMatch(/위인 상품/);
+    expect(first, "매출을 물었으면 매출을 말한다").toContain("매출");
     await cx.close();
   });
 }
