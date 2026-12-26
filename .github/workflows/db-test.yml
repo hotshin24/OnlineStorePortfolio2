@@ -1,7 +1,7 @@
 # 백엔드 DB 시험을 브랜치마다 GitHub에서 돌린다 (2026-12-25, 1번 세션). 손으로 부를 때만 돈다.
 # 맥북의 시험 자리(turn.sh)가 하나뿐이라 여러 세션의 시험이 밀리는 것을 푼다. 배포, 비밀 값, 유료 AI 호출은 없다.
 # 부르기: gh workflow run db-test.yml -f ref=<브랜치> -f tests="PickupFlowTest MigrationTest" -f verify=next
-#         tests=all 이면 시험 클래스를 8개로 나눠 모두 돌린다. tests=none 이면 verify만
+#         tests=all 이면 시험 클래스를 16개로 나눠 모두 돌린다. tests=none 이면 verify만
 name: db-test
 run-name: "${{ inputs.ref }} · ${{ inputs.tests }} · verify ${{ inputs.verify }}"
 
@@ -32,7 +32,7 @@ jobs:
         run: |
           case "$TESTS" in
             none) echo 'shards=[]' ;;
-            all) echo 'shards=[0,1,2,3,4,5,6,7]' ;;
+            all) echo 'shards=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]' ;;
             *) echo 'shards=[0]' ;;
           esac >> "$GITHUB_OUTPUT"
 
@@ -59,7 +59,7 @@ jobs:
         run: |
           git rev-parse HEAD
           if [ "$TESTS" = all ]; then
-            LIST=$(find backend/src/test/java -name '*Test.java' -printf '%f\n' | sed 's/\.java$//' | sort | awk -v s="$SHARD" 'NR % 8 == s')
+            LIST=$(find backend/src/test/java -name '*Test.java' -printf '%f\n' | sed 's/\.java$//' | sort | awk -v s="$SHARD" 'NR % 16 == s')
           else LIST="$TESTS"; fi
           ARGS=(); for t in $LIST; do ARGS+=(--tests "*$t"); done
           cd backend && bash ./gradlew --no-daemon test "${ARGS[@]}"
