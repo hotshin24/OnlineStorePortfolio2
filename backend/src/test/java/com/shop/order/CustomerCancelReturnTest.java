@@ -156,6 +156,8 @@ class CustomerCancelReturnTest {
     }
 
     private void cleanRows() {
+        // 근거: V322 FK·V340 정리 순서 — 정정 자식부터 지워 환불·반품·출고 부모를 보호한다.
+        jdbc.update("DELETE FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID IN (SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?) ORDER BY CORRECTION_SN DESC", maxOrderId);
         clock.set(NOW);
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
@@ -2148,6 +2150,8 @@ class CustomerCancelReturnTest {
                 + " '2026-12-14', '2026-12-17', 'SYSTEM', 'test')", pa.orderId(), pa.paymentId(), "TEST:" + pa.orderId(), now);
         assertThat(archives.targets(maxOrderId, 100, today)).isEmpty();
         assertThat(archives.archive(pa.orderId(), now)).isFalse();
+        // 근거: V322 FK·V340 — 시나리오 중 환불 부모 정리에도 같은 자식 우선 순서를 쓴다.
+        jdbc.update("DELETE FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID IN (SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?) ORDER BY CORRECTION_SN DESC", pa.orderId());
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", pa.orderId());
 
         // 매일 검증: 옮기지 않고 며칠 지나면 누락으로 잡힌다 (DB 날짜 기준이라 날짜를 과거로)

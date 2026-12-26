@@ -107,10 +107,12 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(status(f.order)).isIn("RELEASED", "SHIPPED"); balanced(f.stock);
         assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = ?", Integer.class, f.stock)).isZero();
     }
+    // 근거: ord_content.py 1-6 A·V9 상태/수량 제약 — 전체 취소 상태와 취소 수량을 함께 준비한다.
     private void endProductItems(long order) {
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i USING (ORDER_ITEM_ID) SET d.CANCELED_QTY = i.ORDER_QTY WHERE i.ORDER_ID = ?", order);
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i USING (ORDER_ITEM_ID) SET d.ORDER_ITEM_STATUS_CD = 'CANCELED', d.CANCELED_QTY = i.ORDER_QTY WHERE i.ORDER_ID = ?", order);
         assertThat(mapper.allEnded(order)).isTrue();
     }
+    // 근거: inv_content.py IC-395 A·ord_content.py OC-362~OC-365 — 전 상품 종료 시 예약을 한 번 해제한다.
     @Test void allEndedReleaseTwiceClosesWorkingUnpackedFollowUpOnce() {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
         long request = tx.execute(s -> {
@@ -127,6 +129,7 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = ?", Integer.class, f.stock)).isZero();
         balanced(f.stock);
     }
+    // 근거: inv_content.py IC-395 A·ord_content.py OC-362~OC-365 — 전 상품 종료 시 예약을 한 번 해제한다.
     @Test void allEndedReleaseAndDispatchSerialize() throws Exception {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
         tx.executeWithoutResult(s -> { lock(f.order); endProductItems(f.order); });
