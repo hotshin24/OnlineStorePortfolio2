@@ -1,8 +1,9 @@
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { can, useMe } from "../lib/session";
-import { fetchSummary, type Card } from "../lib/stats";
-import { num, won } from "../lib/format";
+import { fetchSummary } from "../lib/stats";
+import { KpiGrid, type Kpi } from "../components/ui/KpiGrid";
+import { won } from "../lib/format";
 import { MENU_GROUPS, SHARED_PAGES, shownItems } from "../config/menu";
 import { AI_CENTER_NAME, aiNavigation } from "../config/aiMenu";
 import { useAgents } from "../lib/ai";
@@ -20,24 +21,16 @@ function StatCards() {
   const { data } = useQuery({ queryKey: ["statSummary"], queryFn: fetchSummary, staleTime: 60_000 });
   if (!data || (!data.sales && !data.members)) return null;
   const d = data.today;
-  const card = (title: string, to: string, go: string, f: (c: Card) => string, t?: Card, y?: Card) => (
-    <li key={title}>
-      <Link to={to}>
-        <small>{title}</small>
-        <b className={styles.bigNum}>{t ? f(t) : "-"}</b>
-        <small className={styles.sub}>어제 {y ? f(y) : "-"} · {go}</small>
-      </Link>
-    </li>
+  const items: Kpi[] = [];
+  if (data.sales) items.push(
+    { key: "sales", label: "순매출", value: data.sales.today.netSalesAmt, format: won, delta: data.sales.today.netSalesAmt - data.sales.yesterday.netSalesAmt, deltaFormat: won, deltaLabel: "어제 대비", to: "/stats/sales" },
+    { key: "orders", label: "결제 완료 주문", value: data.sales.today.paidOrderCnt, unit: "건", delta: data.sales.today.paidOrderCnt - data.sales.yesterday.paidOrderCnt, deltaLabel: "어제 대비", to: `/orders?paidFrom=${d}&paidTo=${d}&excludeTest=true` },
   );
+  if (data.members) items.push({ key: "members", label: "신규 가입", value: data.members.today.joinCnt, unit: "명", delta: data.members.today.joinCnt - data.members.yesterday.joinCnt, deltaLabel: "어제 대비", to: `/members?from=${d}&to=${d}` });
   return (
     <section aria-labelledby="today-summary">
       <h2 id="today-summary" className={styles.groupTitle}>오늘 요약 ({d}, 지금 기준)</h2>
-      <ul className={styles.cards}>
-        {data.sales && card("순매출", "/stats/sales", "매출 통계 보기", (c) => won(c.netSalesAmt), data.sales.today, data.sales.yesterday)}
-        {data.sales && card("결제 완료 주문", `/orders?paidFrom=${d}&paidTo=${d}&excludeTest=true`, "주문 목록 보기",
-          (c) => `${num(c.paidOrderCnt)}건`, data.sales.today, data.sales.yesterday)}
-        {data.members && card("신규 가입", `/members?from=${d}&to=${d}`, "회원 목록 보기", (c) => `${num(c.joinCnt)}명`, data.members.today, data.members.yesterday)}
-      </ul>
+      <KpiGrid colored label="오늘 요약" items={items} />
     </section>
   );
 }
