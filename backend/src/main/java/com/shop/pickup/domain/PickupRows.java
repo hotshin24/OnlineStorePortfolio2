@@ -239,6 +239,7 @@ public final class PickupRows {
 
     /** 회수 요청을 만들 때 읽는 클레임과 주문의 값 */
     public static class Source {
+        public LocalDateTime approvedAt;
         public long claimId;
         public long orderId;
         public String claimTypeCd;
@@ -277,5 +278,7 @@ public final class PickupRows {
     public static class ClaimMethod extends Audited {
         public long claimId;
         public String pickupMethodCd;
+        /** 회수 기한. 고객이 직접 보내면 NULL (CL-216 A) */
+        public LocalDateTime pickupDueAt;
     }
 }

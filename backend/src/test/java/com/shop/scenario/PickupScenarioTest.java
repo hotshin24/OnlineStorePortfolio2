@@ -482,7 +482,8 @@ class PickupScenarioTest extends PickupShop {
         assertThat(expectedNormal).isEqualTo(7);
         assertThat(expectedDefective).isEqualTo(1);
         stockIs(0, 0);
-        assertThat(violations(day(115, 0, 0).toLocalDate())).isEmpty();
+        // 아홉째 흐름은 가져갔다는 소식 없이 도착한 박스다. 잘못이 아니라 보여 주기만 하는 규칙(DC-269 A)이 그 한 박스를 보인다. 그 밖에는 하나도 없어야 한다
+        assertThat(violations(day(115, 0, 0).toLocalDate())).singleElement(org.assertj.core.api.InstanceOfAssertFactories.STRING).contains("PICKUP_TIME_UNKNOWN", "\"violations\":1}");
         // 23번 X-5의 날짜: 회수에 남은 이름과 주소는 주문과 같은 날에 파기된다. 끝나지 않은 주문이면 둘 다 비어 있다 (탈퇴 회원의 정보를 옮기는 일은 아직 없음)
         String pickups = "SELECT COUNT(*) FROM DLV_PICKUP_REQUEST q JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = q.ORDER_ID LEFT JOIN DLV_PICKUP p ON p.PICKUP_ID = q.CURRENT_PICKUP_ID"
                 + " JOIN ORD_ORDER o ON o.ORDER_ID = q.ORDER_ID AND o.ORDERED_AT >= '2026-12-07 13:00:00' AND q.CREATED_AT >= '2026-12-07 13:00:00'";   // 미리 넣어 둔 시험 자료의 회수는 뺀다

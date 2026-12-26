@@ -14,15 +14,15 @@
          WHERE s.STYLE_ID IN <foreach collection="styleIds" item="x" open="(" separator="," close=")">#{x}</foreach>
     </select>
 
-    <!-- 지금 걸 수 있는 즉시 할인과 함께 구매 할인. 임직원 제외 정책은 임직원인지 알 수 있을 때까지 걸지 않는다 -->
+    <!-- 지금 걸 수 있는 즉시 할인과 함께 구매 할인. 임직원 제외 정책은 임직원이 아닌 것을 확인한 회원에게만 건다 -->
     <select id="findOpenPolicies" resultType="com.shop.order.mapper.OrderDiscountMapper$PolicyRow">
         SELECT p.DISCOUNT_POLICY_ID, p.DISCOUNT_POLICY_NO, p.DISCOUNT_POLICY_TYPE_CD, p.CUSTOMER_DISPLAY_NM, p.BENEFIT_METHOD_CD, p.DISCOUNT_AMT, p.DISCOUNT_RT,
-               p.MAX_DISCOUNT_AMT, p.MIN_PURCHASE_AMT, p.POLICY_END_AT, p.GRADE_DISCOUNT_STACKABLE_YN, r.BUDGET_AMT IS NOT NULL AS BUDGETED, r.FIRST_PURCHASE_ONLY_YN, r.NEW_MEMBER_JOIN_DAY_CNT, r.REJOIN_RESTRICTION_APPLIED_YN
+               p.MAX_DISCOUNT_AMT, p.MIN_PURCHASE_AMT, p.POLICY_END_AT, p.GRADE_DISCOUNT_STACKABLE_YN, p.EMPLOYEE_DISCOUNT_STACKABLE_YN, r.BUDGET_AMT IS NOT NULL AS BUDGETED, r.FIRST_PURCHASE_ONLY_YN, r.NEW_MEMBER_JOIN_DAY_CNT, r.REJOIN_RESTRICTION_APPLIED_YN
           FROM PRM_DISCOUNT_POLICY p JOIN PRM_DISCOUNT_POLICY_RULE r ON r.DISCOUNT_POLICY_ID = p.DISCOUNT_POLICY_ID
          WHERE p.DISCOUNT_POLICY_TYPE_CD IN ('INSTANT_DISCOUNT', 'BUNDLE_DISCOUNT') AND p.USE_YN = 'Y' AND p.DELETED_AT IS NULL
            AND p.POLICY_START_AT &lt;= #{now} AND p.POLICY_END_AT &gt; #{now}
            AND (p.APPROVAL_REQUIRED_YN = 'N' OR p.APPROVAL_STATUS_CD = 'APPROVED')
-           AND r.EMPLOYEE_EXCLUDED_YN = 'N'
+           <if test="!notEmployee">AND r.EMPLOYEE_EXCLUDED_YN = 'N'</if>
          ORDER BY p.DISCOUNT_POLICY_ID
     </select>
 
@@ -57,6 +57,11 @@
           FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = #{orderId} AND d.CART_MEMBER_COUPON_ID IS NOT NULL
         UNION ALL
         SELECT NULL, o.DELIVERY_FEE_MEMBER_COUPON_ID FROM ORD_ORDER o WHERE o.ORDER_ID = #{orderId} AND o.DELIVERY_FEE_MEMBER_COUPON_ID IS NOT NULL
+    </select>
+
+    <select id="findWithdrawnOwnersCoupons" resultType="long">
+        SELECT c.MEMBER_COUPON_ID FROM PRM_MEMBER_COUPON c JOIN MBR_MEMBER m ON m.MEMBER_ID = c.MEMBER_ID
+         WHERE m.MEMBER_STATUS_CD = 'WITHDRAWN' AND c.MEMBER_COUPON_ID IN <foreach collection="couponIds" item="x" open="(" separator="," close=")">#{x}</foreach>
     </select>
 
     <select id="findBudgets" resultType="com.shop.order.mapper.OrderDiscountMapper$BudgetLeft">

@@ -38,14 +38,17 @@ public class OrderPaymentSupport {
     private final BusinessCalendar calendar;
     private final com.shop.order.discount.OrderPoints points;
     private final com.shop.payment.point.PurchasePoints earn;
+    private final com.shop.order.discount.EmployeeLimits employees;
     private final com.shop.order.OrderPolicy policy;
 
     private final com.shop.order.discount.OrderCoupons coupons;
     private final com.shop.cart.CartService carts;
 
     public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records, BusinessCalendar calendar,
-                               com.shop.order.OrderPolicy policy, com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points,
-                               com.shop.payment.point.PurchasePoints earn, com.shop.cart.CartService carts) {
+                               com.shop.order.OrderPolicy policy,
+            com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points, com.shop.payment.point.PurchasePoints earn, com.shop.order.discount.EmployeeLimits employees,
+            com.shop.cart.CartService carts) {
+        this.employees = employees;
         this.carts = carts;
         this.points = points;
         this.earn = earn;
@@ -85,9 +88,9 @@ public class OrderPaymentSupport {
         return o.orderedAt.plus(policy.paymentDue(paymentMethodCd));
     }
 
-    /** 결제 기한을 고른 수단의 기한으로 바꾼다. 같으면 쓰지 않는다. 주문 행을 잠근 트랜잭션에서만 부른다 (만료 배치도 같은 행을 잠그고 다시 읽는다) */
-    public void changePaymentDue(OrderPaymentState o, LocalDateTime due) {
-        if (due.equals(o.paymentDueAt)) return;
+    /** 결제 기한을 고른 수단의 기한으로 바꾼다. 같으면 쓰지 않는다. 임직원 자격이 끝난 사람의 임직원 할인 주문은 늘리지 않는다 (OC-395 A). 주문 행을 잠근 트랜잭션에서만 부른다 (만료 배치도 같은 행을 잠그고 다시 읽는다) */
+    public void changePaymentDue(OrderPaymentState o, LocalDateTime due, LocalDateTime now) {
+        if (due.equals(o.paymentDueAt) || due.isAfter(o.paymentDueAt) && !employees.mayExtendDue(o.orderId, now)) return;
         o.paymentDueAt = due;
         if (mapper.updatePaymentDue(o) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 " + o.orderNo + "이 다른 처리에서 바뀌었습니다.");
@@ -111,6 +114,7 @@ public class OrderPaymentSupport {
         points.lockMember(o.memberId);
         points.paid(o.orderId);   // 잡아 둔 적립금 → 사용
         earn.paid(o.orderId);     // 구매 적립 예정
+        employees.paid(o.orderId, now);   // 잡아 둔 임직원 할인 한도 → 사용
         coupons.paid(o.orderId, o.memberId, paymentId, now);   // 예약한 쿠폰 → 사용
         stock.allocate(ids);
         carts.ordered(o.orderId, o.memberId);   // 장바구니에서 산 줄 지우기. 주문한 뒤 담은 것은 남김 (OC-389 A)
@@ -152,6 +156,7 @@ public class OrderPaymentSupport {
         }
         points.lockMember(o.memberId);
         points.expired(o.orderId);   // 잡아 둔 적립금을 원래 적립 건에 되돌린다
+        employees.expired(o.orderId);
         coupons.expired(o.orderId, o.memberId, failed, now);   // 예약한 쿠폰을 돌려준다. 재고보다 먼저
         stock.release(release, failed ? ReleaseReason.PAYMENT_FAILED : ReleaseReason.PAYMENT_EXPIRED);
         records.retainExpired(o.orderId, now);   // 만료일 + 30일 (주문 3-5 A, 구현 IM-457 A)

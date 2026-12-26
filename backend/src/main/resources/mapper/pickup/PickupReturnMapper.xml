@@ -8,15 +8,29 @@
          GROUP BY i.CLAIM_ITEM_ID
     </select>
 
-    <!-- 택배사가 인정한 분실: 박스째 분실이라고 알렸거나, 이어진 회수 사고를 전부 또는 일부 승인했다 -->
-    <select id="findLosses" resultType="com.shop.pickup.mapper.PickupReturnMapper$Loss">
-        SELECT i.CLAIM_ITEM_ID, ci.APPROVED_QTY, i.ARRIVED_QTY, i.COURIER_LOST_QTY AS LOST_QTY,
-               LEAST(i.COURIER_LOST_QTY, COALESCE((SELECT SUM(l.COURIER_LOST_QTY) FROM DLV_PICKUP_WAYBILL_ITEM l JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = l.PICKUP_WAYBILL_ID
+    <!-- 회수 요청 상품(i)의 분실 가운데 지금 택배사가 인정한 수량. 분실 심사(LostClaimMapper)도 쓴다 -->
+    <sql id="confirmedLost">LEAST(i.COURIER_LOST_QTY, COALESCE((SELECT SUM(l.COURIER_LOST_QTY) FROM DLV_PICKUP_WAYBILL_ITEM l JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = l.PICKUP_WAYBILL_ID
                           LEFT JOIN DLV_PICKUP_WAYBILL_ACCIDENT a ON a.PICKUP_WAYBILL_ACCIDENT_ID = l.LOSS_PICKUP_WAYBILL_ACCIDENT_ID
                          WHERE l.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID AND w.PICKUP_WAYBILL_STATUS_CD NOT IN ('PICKUP_FAILED', 'INVOICE_CANCELED')
-                           AND (w.PICKUP_WAYBILL_STATUS_CD = 'LOST' OR a.COMPENSATION_DECISION_CD IN ('APPROVED_FULL', 'APPROVED_PARTIAL'))), 0)) AS CONFIRMED_LOST_QTY
+                           AND (w.PICKUP_WAYBILL_STATUS_CD = 'LOST' OR a.COMPENSATION_DECISION_CD IN ('APPROVED_FULL', 'APPROVED_PARTIAL'))), 0))</sql>
+    <!-- 신청 상품(ci)의 분실 가운데 택배사가 인정해 이미 환불한 수량. 심사로 받아들인 것은 뺀다 -->
+    <sql id="refundedLost">(ci.CONFIRMED_COURIER_LOST_QTY - (SELECT COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.qty')) AS SIGNED)), 0) FROM CLM_CLAIM_STATUS_HIST h
+                          WHERE h.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID AND h.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_APPROVED'))</sql>
+
+    <!-- 택배사가 인정한 분실: 박스째 분실이라고 알렸거나, 이어진 회수 사고를 전부 또는 일부 승인했다 -->
+    <select id="findLosses" resultType="com.shop.pickup.mapper.PickupReturnMapper$Loss">
+        SELECT i.CLAIM_ITEM_ID, ci.REQUESTED_QTY, ci.APPROVED_QTY, i.ARRIVED_QTY, i.COURIER_LOST_QTY AS LOST_QTY,
+               <include refid="confirmedLost"/> AS CONFIRMED_LOST_QTY, <include refid="refundedLost"/> AS REFUNDED_LOST_QTY,
+               (SELECT MAX(l.DIFFERENCE_RESOLVED_BY_ADMIN_USER_ID) FROM DLV_PICKUP_WAYBILL_ITEM l WHERE l.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID AND l.COURIER_LOST_QTY &gt; 0) AS RESOLVED_BY_ADMIN_USER_ID
           FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ITEM_ID = i.CLAIM_ITEM_ID
          WHERE i.CLAIM_ITEM_ID IN <foreach collection="claimItemIds" item="x" open="(" separator="," close=")">#{x}</foreach> AND r.PICKUP_REQUEST_STATUS_CD = 'PICKUP_COMPLETED'
          ORDER BY i.CLAIM_ITEM_ID
+    </select>
+
+    <!-- 환불을 기다리는 분실이 있을 수 있는 주문 상품만 -->
+    <select id="findItemsWithLoss" resultType="long">
+        SELECT DISTINCT ci.ORDER_ITEM_ID FROM CLM_CLAIM_ITEM ci JOIN DLV_PICKUP_REQUEST_ITEM i ON i.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID
+         WHERE ci.ORDER_ITEM_ID IN <foreach collection="orderItemIds" item="x" open="(" separator="," close=")">#{x}</foreach> AND i.COURIER_LOST_QTY &gt; 0
+         ORDER BY ci.ORDER_ITEM_ID
     </select>
 </mapper>

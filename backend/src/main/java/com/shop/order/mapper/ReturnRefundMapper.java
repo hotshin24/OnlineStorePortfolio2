@@ -17,7 +17,10 @@ public interface ReturnRefundMapper {
     /** 그 주문 상품의 반품 원장: 순번, 수량, 확인한 때 */
     List<Map<String, Object>> findReturns(@Param("orderItemId") long orderItemId);
 
-    /** 그 주문 상품에 걸린 환불 요청: 키, 금액, 요청한 때 */
+    /** 회수 중 분실로 환불한 회차마다의 수량, 때, 환불 요청. 재고 원장에는 없다 */
+    List<Map<String, Object>> findLostReturns(@Param("orderItemId") long orderItemId);
+
+    /** 그 주문 상품에 걸린 환불 요청(결품, 미수령, 도착한 반품): 키, 금액, 요청한 때 */
     List<Map<String, Object>> findRefunds(@Param("orderItemId") long orderItemId);
 
     /** since부터 반품 확인을 한 주문. 확인 중 다시 읽지 않게 번호 순 */

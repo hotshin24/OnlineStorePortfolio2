@@ -55,7 +55,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 주문·결제·취소·반품에 연결한 할인 (PM-192 A, OC-391 A). 사용자가 정한 시험: 적용 순서, 원 단위 계산, 부분 반품, 전체 취소, 쿠폰 복원, 할인 총액 일치, 동시 주문.
  * 회원 1 PLATINUM(등급 할인 2%, 무료배송), 회원 3 SILVER(할인 없음). SKU 1 코트 359,000원, 4 니트 109,000원, 7 파자마 상의 39,000원.
  */
-@SpringBootTest(properties = {"shop.order.point-use-enabled=true", "shop.order.point-earn-enabled=true"})
+@SpringBootTest(properties = {"shop.order.point-use-enabled=true", "shop.order.point-earn-enabled=true", "shop.order.employee-discount-enabled=true"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, OrderDiscountFlowTest.Clocks.class})
 class OrderDiscountFlowTest {
@@ -119,6 +119,7 @@ class OrderDiscountFlowTest {
     long maxLedgerId;
     long maxRunId;
     Map<String, Object> savedColor;
+    Map<String, Object> savedEmployee;
     List<Map<String, Object>> savedStock;
     List<Map<String, Object>> savedJobs;
 
@@ -133,6 +134,9 @@ class OrderDiscountFlowTest {
         maxExceptionId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_EXCEPTION_ID), 0) FROM INV_STOCK_EXCEPTION", Long.class);
         maxLedgerId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_LEDGER_ID), 0) FROM INV_STOCK_LEDGER", Long.class);
         maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
+        // 시험 자료의 회원 3은 임직원이다. 임직원 할인을 켠 시험이라 다른 할인의 금액이 달라지므로 이 시험 동안만 임직원이 아니게 한다. 임직원 할인은 새로 만든 회원으로 시험한다
+        savedEmployee = jdbc.queryForMap("SELECT EMPLOYEE_YN, EMPLOYEE_COMPANY_EMAIL_HASH FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = 3");
+        jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_YN = 'N', EMPLOYEE_COMPANY_EMAIL_HASH = NULL WHERE MEMBER_ID = 3");
         savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
         savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('MBR_WITHDRAWAL_BATCH', 'ORD_AUTO_PURCHASE_CONFIRM', 'PAY_REFUND_PROCESS', 'PAY_CANCEL_INQUIRY')");
@@ -145,9 +149,10 @@ class OrderDiscountFlowTest {
     @AfterEach
     void restore() {
         clock.set(NOW);
+        jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_YN = ?, EMPLOYEE_COMPANY_EMAIL_HASH = ? WHERE MEMBER_ID = 3", savedEmployee.get("EMPLOYEE_YN"), savedEmployee.get("EMPLOYEE_COMPANY_EMAIL_HASH"));
         jdbc.update("DELETE FROM PAY_POINT_LEDGER WHERE MEMBER_ID > ? OR ORDER_ID > ? ORDER BY POINT_LEDGER_ID DESC", maxMemberId, maxOrderId);
         jdbc.update("DELETE FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID > ?", maxCoupon);
-        jdbc.update("UPDATE PRM_MEMBER_COUPON SET COUPON_STATUS_CD = 'AVAILABLE', RESERVED_ORDER_ID = NULL, RESERVED_AT = NULL, USED_ORDER_ID = NULL, USED_AT = NULL WHERE MEMBER_COUPON_ID > ?", maxCoupon);
+        jdbc.update("UPDATE PRM_MEMBER_COUPON SET COUPON_STATUS_CD = 'AVAILABLE', RESERVED_ORDER_ID = NULL, RESERVED_AT = NULL, USED_ORDER_ID = NULL, USED_AT = NULL, REVOCATION_REASON_CD = NULL WHERE MEMBER_COUPON_ID > ?", maxCoupon);
         jdbc.update("UPDATE PRD_STYLE_COLOR SET PREORDER_YN = ?, PREORDER_SUSPENDED_AT = ?, PREORDER_SUSPENSION_REASON_CD = ? WHERE STYLE_COLOR_ID = 3",
                 savedColor.get("PREORDER_YN"), savedColor.get("PREORDER_SUSPENDED_AT"), savedColor.get("PREORDER_SUSPENSION_REASON_CD"));
         jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL SET COUPON_EXCLUDED_YN = 'N' WHERE STYLE_ID = 2");
@@ -208,6 +213,8 @@ class OrderDiscountFlowTest {
         jdbc.update("DELETE FROM SYS_PII_ARCHIVE WHERE MEMBER_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ROW_ID > ?", maxMemberId);
+        jdbc.update("DELETE FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT WHERE MEMBER_ID > ? ORDER BY MERGED_INTO_DISCOUNT_LIMIT_ID DESC", maxMemberId);
+        jdbc.update("DELETE FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM MBR_MEMBER WHERE MEMBER_ID > ?", maxMemberId);
         for (Map<String, Object> r : savedStock)
@@ -425,6 +432,114 @@ class OrderDiscountFlowTest {
             asWorker(() -> returns.confirm(itemId, 1L, new ReturnRequest(1, 1, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7), "단순 변심", ver)));
             assertThat(refunded(id)).isEqualTo(n == 1 ? 104_320 : 208_641);
             assertThat(state(cc)).isEqualTo(n == 1 ? "USED" : "AVAILABLE");
+        }
+    }
+
+    @Autowired com.shop.delivery.service.WaybillShortageService shortages;
+
+    /** 쿠폰을 쓴 두 벌을 보냈는데 둘 다 오지 않은 주문. 예산이 있는 5,000원 쿠폰 */
+    private record Lost(long policyId, long couponId, long orderId, long paid, long waybillId, long requestItemId) {}
+
+    private Lost lostBoth(long member, boolean confirmed) {
+        clock.set(NOW);   // 앞 주문의 배송이 시계를 이튿날로 옮긴다
+        long p = policy(102, 5_000, null, 0, "Y");
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 15000 WHERE DISCOUNT_POLICY_ID = ?", p);
+        long cc = coupon(member, p);
+        List<OrderCreateRequest.Line> lines = List.of(line(4, 2, null));
+        long amount = quote(member, lines, cc, null).paymentAmt(), id = order(member, lines, cc, null, amount);
+        pay(member, id);
+        deliver(id, 2, 0);
+        if (confirmed) confirmPurchase(member, id);
+        Map<String, Object> box = jdbc.queryForMap("SELECT i.SHIPMENT_WAYBILL_ID, i.SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_WAYBILL_ITEM i JOIN DLV_SHIPMENT_REQUEST_ITEM q ON q.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID"
+                + " JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = q.SHIPMENT_REQUEST_ID WHERE r.ORDER_ID = ?", id);
+        long w = l(box.get("SHIPMENT_WAYBILL_ID")), it = l(box.get("SHIPMENT_REQUEST_ITEM_ID"));
+        asWorker(() -> shortages.confirm(w, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(it, 2, "COURIER_PARTIAL_LOSS", 0, null)), "고객 전화: 상자가 비어 있음"));
+        assertThat(state(cc)).isEqualTo("USED");
+        assertThat(money(p)).containsExactly(0L, 5_000L);
+        return new Lost(p, cc, id, amount, w, it);
+    }
+
+    private com.shop.delivery.service.WaybillShortageService.MissingRefundInput missing(Lost x, int qty) {
+        var q = asWorker(() -> shortages.quoteMissingRefund(x.waybillId(), x.requestItemId(), qty));
+        return new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(x.requestItemId(), qty, q.rowVer(), q.refundAmt(), "문의 전화 12-07",
+                new com.shop.delivery.service.WaybillShortageService.CustomerRequest("PHONE", LocalDateTime.of(2026, 12, 7, 11, 0), "다시 받지 않고 환불"));
+    }
+
+    private void refundMissing(Lost x, com.shop.delivery.service.WaybillShortageService.MissingRefundInput in) {
+        asWorker(() -> shortages.refundMissing(x.waybillId(), in, r -> {}));
+    }
+
+    /** 쿠폰의 이력에 남은 사건의 수 */
+    private int events(long couponId, String event) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID = ? AND COUPON_EVENT_TYPE_CD = ?", Integer.class, couponId, event);
+    }
+
+    /** 끝난 주문: 환불 합계 = 낸 금액, 예산은 모두 돌아옴 */
+    private void allBack(Lost x, String couponState, int restored) {
+        assertThat(refunded(x.orderId())).isEqualTo(x.paid());
+        assertThat(money(x.policyId())).as("예산").containsExactly(0L, 0L);
+        assertThat(state(x.couponId())).isEqualTo(couponState);
+        assertThat(events(x.couponId(), "RESTORED")).as("복원 이력").isEqualTo(restored);
+        assertThat(checks.countCheck("COUPON_STATE")).isZero();
+    }
+
+    @Test
+    @DisplayName("보낸 두 벌을 모두 못 받아 한 벌씩 환불: 첫 벌에는 할인 예산만 절반 돌아오고, 둘째 벌에 쿠폰과 나머지 예산이 돌아온다. 환불 합계는 낸 금액과 같다")
+    void missingRefundInTwo() {
+        Lost x = lostBoth(MEMBER, false);
+        refundMissing(x, missing(x, 1));
+        assertThat(state(x.couponId())).as("한 벌은 아직 올 수 있다").isEqualTo("USED");
+        assertThat(events(x.couponId(), "RESTORED")).isZero();
+        assertThat(money(x.policyId())).containsExactly(0L, 2_500L);
+        refundMissing(x, missing(x, 1));
+        allBack(x, "AVAILABLE", 1);
+    }
+
+    @Test
+    @DisplayName("모두 못 받은 두 벌을 한 번에 환불: 같은 요청을 다시 보내거나 두 사람이 함께 눌러도 환불, 쿠폰, 예산이 한 번만 돌아온다")
+    void missingRefundOnce() throws Exception {
+        Lost x = lostBoth(MEMBER, false);
+        var in = missing(x, 2);
+        List<String> got = together(3, n -> { refundMissing(x, in); return n; });
+        assertThat(got).filteredOn(r -> Character.isDigit(r.charAt(0))).as("%s", got).hasSize(1);
+        allBack(x, "AVAILABLE", 1);
+        assertThatThrownBy(() -> refundMissing(x, in)).isInstanceOf(BusinessException.class);
+        allBack(x, "AVAILABLE", 1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Integer.class, x.orderId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("미수령 환불과 쓸 수 없는 쿠폰: 기한이 지났으면 쓴 상태 그대로, 정책이 끝났어도 쿠폰 기한이 남았으면 돌려주고, 회수한 정책이면 회수된다. 예산은 언제나 돌아온다 (PM-13 A)")
+    void missingRefundDeadCoupon() {
+        Lost expired = lostBoth(MEMBER, false);
+        jdbc.update("UPDATE PRM_MEMBER_COUPON SET EXPIRES_AT = ? WHERE MEMBER_COUPON_ID = ?", LocalDateTime.now(clock), expired.couponId());   // 이 순간 끝남
+        refundMissing(expired, missing(expired, 2));
+        allBack(expired, "USED", 0);
+
+        Lost ended = lostBoth(MEMBER, false);
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY SET USE_YN = 'N', STOP_REASON_CD = 'PLANNED_END', STOPPED_AT = ? WHERE DISCOUNT_POLICY_ID = ?", NOW, ended.policyId());
+        refundMissing(ended, missing(ended, 2));
+        allBack(ended, "AVAILABLE", 1);
+
+        Lost revoked = lostBoth(MEMBER, false);
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY SET USE_YN = 'N', STOP_REASON_CD = 'INPUT_ERROR', STOPPED_AT = ?, ISSUED_COUPON_REVOKED_YN = 'Y' WHERE DISCOUNT_POLICY_ID = ?", NOW, revoked.policyId());
+        refundMissing(revoked, missing(revoked, 2));
+        allBack(revoked, "REVOKED", 1);
+        assertThat(events(revoked.couponId(), "REVOKED")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("미수령 환불과 탈퇴: 구매 확정 뒤 탈퇴한 회원의 주문을 환불해도 쿠폰은 살아나지 않고, 돈과 예산은 돌아온다. 탈퇴 유예는 철회할 수 있으므로 돌려준다")
+    void missingRefundWithdrawn() {
+        for (boolean gone : new boolean[]{true, false}) {
+            long m = copyMember("김탈퇴");
+            Lost x = lostBoth(m, true);
+            jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', MEMBER_STATUS_CHANGED_AT = ?, WITHDRAWAL_TYPE_CD = 'SELF', WITHDRAWAL_REQUESTED_AT = ?, WITHDRAWAL_SCHEDULED_AT = ? WHERE MEMBER_ID = ?",
+                    NOW, NOW.minusDays(8), NOW.minusDays(1), m);
+            if (gone) jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWN', WITHDRAWN_AT = ?, CI_HASH = NULL, MEMBER_NM = NULL, BIRTH_DT = NULL, LAST_ACTIVITY_AT = NULL, REJOIN_BENEFIT_RESTRICTION_END_DT = ?,"
+                    + " ANALYTICS_DATA_DELETION_STATUS_CD = 'NOT_TRANSFERRED', ANALYTICS_IDENTIFIER_VAL = NULL WHERE MEMBER_ID = ?", NOW, NOW.toLocalDate().plusDays(30), m);
+            refundMissing(x, missing(x, 2));
+            allBack(x, gone ? "USED" : "AVAILABLE", gone ? 0 : 1);
         }
     }
 
@@ -1014,5 +1129,140 @@ class OrderDiscountFlowTest {
         assertThat(points.balance(m)).isEqualTo(l(item(itemOf(id)).get("EXPECTED_POINT_EARN_AMT")));
         assertThat(checks.countCheck("ORDER_POINT_EARN")).isZero();
         pointChecks();
+    }
+
+    // ---------------------------------------------------------------- 임직원 할인. SKU 4는 109,000원이라 30%는 32,700원
+
+    private long employee(LocalDate due) {
+        long m = copyMember("이임직");
+        jdbc.update("INSERT INTO MBR_MEMBER_ELIGIBILITY (MEMBER_ID, EMPLOYEE_YN, EMPLOYEE_VERIFIED_AT, EMPLOYEE_COMPANY_EMAIL_HASH, EMPLOYEE_REVERIFICATION_DUE_DT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'Y', ?, ?, ?, 'SYSTEM', 'TEST')",
+                m, NOW.minusDays(10), hash(), due);
+        return m;
+    }
+
+    private long limitRow(long member, int year, long limit, long used) {
+        return tx.execute(x -> {
+            jdbc.update("INSERT INTO MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT (MEMBER_ID, DISCOUNT_YEAR_VAL, LIMIT_STATUS_CD, STATUS_CHANGED_AT, BASE_DISCOUNT_LIMIT_AMT, ANNUAL_DISCOUNT_LIMIT_AMT, USED_DISCOUNT_AMT, LIMIT_GRANTED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                    + " VALUES (?, ?, 'AVAILABLE', ?, ?, ?, ?, ?, 'SYSTEM', 'TEST')", member, year, NOW, limit, limit, used, NOW);
+            return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        });
+    }
+
+    /** 예약, 사용, 넘어온 금액, 되돌린 금액 */
+    private void limits(long member, int year, long reserved, long used, long merged, long restored) {
+        Map<String, Object> r = jdbc.queryForMap("SELECT * FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT WHERE MEMBER_ID = ? AND DISCOUNT_YEAR_VAL = ?", member, year);
+        assertThat(List.of(l(r.get("RESERVED_DISCOUNT_AMT")), l(r.get("USED_DISCOUNT_AMT")), l(r.get("MERGED_USED_DISCOUNT_AMT")), l(r.get("RESTORED_DISCOUNT_AMT")))).as(year + "년 한도").containsExactly(reserved, used, merged, restored);
+    }
+
+    private void employeeChecks() {
+        for (String rule : List.of("EMPLOYEE_DISCOUNT_SUM", "EMPLOYEE_LIMIT_BALANCE", "ITEM_PAYMENT_AMT", "DISCOUNT_SUM")) assertThat(checks.countCheck(rule)).as(rule).isZero();
+    }
+
+    private Map<String, Object> memberDetail(long orderId) { return jdbc.queryForMap("SELECT * FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID = ?", orderId); }
+
+    @Test
+    @DisplayName("임직원 할인: 30%를 깎고 한도를 예약한다. 결제하면 사용, 하나 결품이면 그 몫을 되돌리고, 남은 것을 취소하면 0원이 된다. 만료하면 예약이 풀린다")
+    void employeeLifecycle() {
+        long m = employee(LocalDate.of(2027, 6, 30));
+        Quote q = quote(m, List.of(line(4, 2, null)), null, null);
+        assertThat(q.employeeDiscountAmt()).isEqualTo(65_400);
+        assertThat(q.employeeDiscountResultCd()).isEqualTo("APPLIED");
+        assertThat(q.employeeLimitLeftAmt()).isEqualTo(2_000_000);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT WHERE MEMBER_ID = ?", Integer.class, m)).as("미리 보기는 한도를 만들지 않는다").isZero();
+        long id = order(m, List.of(line(4, 2, null)), null, null, q.paymentAmt()), it = itemOf(id);
+        limits(m, 2026, 65_400, 0, 0, 0);
+        assertThat(memberDetail(id)).containsEntry("ORDER_EMPLOYEE_YN", "Y").containsEntry("EMPLOYEE_DISCOUNT_RESULT_CD", "APPLIED");
+        assertThat(l(jdbc.queryForObject("SELECT EMPLOYEE_PURCHASE_MARKET_PRICE_AMT FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, it))).isEqualTo(218_000);
+        pay(m, id);
+        limits(m, 2026, 0, 65_400, 0, 0);
+        employeeChecks();
+        NotificationTestSupport.issueContract(ntfSender, jdbc, ntfCipher, id);
+        long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, id);
+        long reqItem = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
+        assertThat(asWorker(() -> work.release(req)).done()).isTrue();
+        asWorker(() -> work.reportPickShortage(reqItem, 1, "NT" + key().substring(0, 8).toUpperCase()));
+        limits(m, 2026, 0, 32_700, 0, 32_700);
+        employeeChecks();
+
+        long c = order(m, List.of(line(4, 1, null)), null, null, 76_300);
+        pay(m, c);
+        cancelOrder(m, c);
+        limits(m, 2026, 0, 32_700, 0, 65_400);
+        long e = order(m, List.of(line(4, 1, null)), null, null, 76_300);
+        limits(m, 2026, 32_700, 32_700, 0, 65_400);
+        asWorker(() -> { tx.executeWithoutResult(x -> paymentSupport.expire(paymentSupport.lockById(e), "PAYMENT_TIMEOUT", null, NOW.plusHours(1))); return null; });
+        limits(m, 2026, 0, 32_700, 0, 65_400);
+        employeeChecks();
+    }
+
+    @Test
+    @DisplayName("한도가 20,000원 남았으면 20,000원만 깎고, 두 번 함께 주문하면 하나만 그 금액으로 된다. 다 쓴 임직원도 할인 없이 주문한다. 합친 계정이 한도를 넘은 금액은 그대로 적힌다")
+    void employeeLimitShort() throws Exception {
+        long m = employee(LocalDate.of(2027, 6, 30));
+        limitRow(m, 2026, 2_000_000, 1_980_000);
+        Quote q = quote(m, List.of(line(4, 1, null)), null, null);
+        assertThat(q.employeeDiscountAmt()).isEqualTo(20_000);
+        assertThat(q.employeeDiscountResultCd()).isEqualTo("LIMIT_PARTIAL");
+        Callable<String> buy = () -> {
+            try { order(m, List.of(line(4, 1, null)), null, null, 89_000); return "OK"; } catch (BusinessException ex) { return ex.code().name(); }
+        };
+        assertThat(together(List.of(buy, buy))).containsExactlyInAnyOrder("OK", "ORDER_AMOUNT_CHANGED");
+        limits(m, 2026, 20_000, 1_980_000, 0, 0);
+        Quote none = quote(m, List.of(line(4, 1, null)), null, null);
+        assertThat(none.employeeDiscountResultCd()).isEqualTo("LIMIT_EXHAUSTED");
+        assertThat(none.employeeDiscountAmt()).isZero();
+        jdbc.update("UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET MERGED_USED_DISCOUNT_AMT = 700000 WHERE MEMBER_ID = ?", m);
+        long id = order(m, List.of(line(4, 1, null)), null, null, none.paymentAmt());
+        assertThat(l(memberDetail(id).get("EMPLOYEE_USED_BEFORE_ORDER_AMT"))).isEqualTo(2_700_000);
+        assertThat(quote(m, List.of(line(4, 1, null)), null, null).employeeLimitLeftAmt()).isZero();
+    }
+
+    @Test
+    @DisplayName("12월 31일에 주문하고 1월 1일에 결제하고 취소해도 주문한 해의 한도에서 옮긴다. 새해 주문은 새 한도를 만든다")
+    void employeeYearEnd() {
+        long m = employee(LocalDate.of(2027, 6, 30));
+        clock.set(LocalDateTime.of(2026, 12, 31, 23, 50));
+        long id = order(m, List.of(line(4, 1, null)), null, null, 76_300);
+        clock.set(LocalDateTime.of(2027, 1, 1, 0, 5));
+        pay(m, id);
+        limits(m, 2026, 0, 32_700, 0, 0);
+        order(m, List.of(line(4, 1, null)), null, null, 76_300);
+        limits(m, 2027, 32_700, 0, 0, 0);
+        cancelOrder(m, id);
+        limits(m, 2026, 0, 0, 0, 32_700);
+        limits(m, 2027, 32_700, 0, 0, 0);
+        employeeChecks();
+    }
+
+    @Test
+    @DisplayName("재인증 기한 당일까지 임직원이다. 주문한 뒤 자격이 끝나도 그 값으로 결제하지만 결제 기한은 늘어나지 않는다 (OC-395 A)")
+    void employeeEnded() {
+        long m = employee(NOW.toLocalDate()), late = employee(NOW.toLocalDate().minusDays(1));
+        assertThat(quote(late, List.of(line(4, 1, null)), null, null)).satisfies(q -> { assertThat(q.employeeDiscountAmt()).isZero(); assertThat(q.employeeDiscountResultCd()).isNull(); assertThat(q.employeeLimitLeftAmt()).isNull(); });
+        long id = order(m, List.of(line(4, 1, null)), null, null, 76_300);
+        jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_YN = 'N', EMPLOYEE_COMPANY_EMAIL_HASH = NULL WHERE MEMBER_ID = ?", m);
+        Object due = row(id).get("PAYMENT_DUE_AT");
+        ActorContext.callAs(Actor.member(m), () -> { tx.executeWithoutResult(x -> { var o = paymentSupport.lockById(id); paymentSupport.changePaymentDue(o, o.paymentDueAt.plusHours(5), NOW); }); return null; });
+        assertThat(row(id).get("PAYMENT_DUE_AT")).isEqualTo(due);
+        pay(m, id);
+        limits(m, 2026, 0, 32_700, 0, 0);
+    }
+
+    @Test
+    @DisplayName("계정을 합친 뒤 옛 주문을 취소하면 옛 한도와 남는 한도가 함께 줄고, 합치기 전에 잡은 예약이 만료돼도 같다")
+    void employeeMerged() {
+        long old = employee(LocalDate.of(2027, 6, 30)), kept = employee(LocalDate.of(2027, 6, 30));
+        long keptLimit = limitRow(kept, 2026, 2_000_000, 0);
+        long paid = order(old, List.of(line(4, 1, null)), null, null, 76_300), open = order(old, List.of(line(4, 1, null)), null, null, 76_300);
+        pay(old, paid);
+        jdbc.update("UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET LIMIT_STATUS_CD = 'MERGED', MERGED_INTO_DISCOUNT_LIMIT_ID = ? WHERE MEMBER_ID = ?", keptLimit, old);
+        jdbc.update("UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET MERGED_USED_DISCOUNT_AMT = 65400 WHERE MEMBER_ID = ?", kept);
+        cancelOrder(old, paid);
+        limits(old, 2026, 32_700, 0, 0, 32_700);
+        limits(kept, 2026, 0, 0, 32_700, 0);
+        asWorker(() -> { tx.executeWithoutResult(x -> paymentSupport.expire(paymentSupport.lockById(open), "PAYMENT_TIMEOUT", null, NOW.plusHours(1))); return null; });
+        limits(old, 2026, 0, 0, 0, 32_700);
+        limits(kept, 2026, 0, 0, 0, 0);
+        employeeChecks();
     }
 }

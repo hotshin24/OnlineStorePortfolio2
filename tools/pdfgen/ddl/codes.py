@@ -305,7 +305,7 @@ def policies(G):
     out.append(dict(gid=g['GID']['SYSTEM_POLICY'], gc='SYSTEM_POLICY', ko='시스템 정책 기준값', en='System Policy Threshold', own='SYS',
                     vals=[row('SYSTEM_POLICY', g['CODEID'][('SYSTEM_POLICY', r[0])], r[0], r[1], r[2], r[3], r[5], r[6], '', '', r[9], r[8], [r[7]], r[10]) for r in g['POLICY']]))
     import policy_ns127 as N2   # 여러 도메인에 더한 2차 기준값 (NS-127 A)
-    for gc, cd, ko, en, val, unit, desc, basis, use in N2.V:
+    for gc, cd, ko, en, val, unit, desc, basis, use in N2.ALL:
         g = next((x for x in out if x['gc'] == gc), None)
         if g is None: continue   # 프로모션·클레임의 정책값 목록은 아직 이 함수가 읽지 않는다. V 파일은 common/sysvals_p2.py가 만든다
         g['vals'].append(row(gc, N2.ID[(gc, cd)], cd, ko, en, val, unit, 'INTEGER', '', '', desc + '.' + PR.note(gc, cd), basis, [use], '2차'))

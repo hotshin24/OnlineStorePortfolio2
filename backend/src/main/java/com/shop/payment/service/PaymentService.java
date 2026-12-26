@@ -141,7 +141,7 @@ public class PaymentService {
             if (route == null)
                 throw new BusinessException(ErrorCode.PG_ROUTING_NOT_FOUND, "지금 이 결제 수단을 쓸 수 없습니다.");
 
-            orders.changePaymentDue(o, due);
+            orders.changePaymentDue(o, due, now);
 
             // 진행 중인 시도는 주문마다 최신 1개: 이전 준비·인증 완료(승인 요청 전) 행을 만료 (PYC-21 A, 입금 대기는 이번 범위 밖)
             for (PaymentRow p : ps) {

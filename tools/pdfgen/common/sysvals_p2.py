@@ -5,7 +5,7 @@ H = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(os.path.dirname
 sys.path.insert(0, D)
 import codes as C
 q = C.q; G = C.generators(tempfile.mkdtemp())
-OLD = '\n'.join(open(os.path.join(MIG, f), encoding='utf-8').read() for f in os.listdir(MIG) if re.match(r'V\d+__', f) and not f.startswith(('V220_', 'V222_', 'V226_', 'V229_')))
+OLD = '\n'.join(open(os.path.join(MIG, f), encoding='utf-8').read() for f in os.listdir(MIG) if re.match(r'V\d+__', f) and not f.startswith(('V220_', 'V222_', 'V226_', 'V229_', 'V233_')))
 KEYS = {
  'ORDER_POLICY': ['CART_MEMBER_MAX_ROWS', 'CART_GUEST_MAX_ROWS', 'GIFT_ADDRESS_INPUT_DAYS', 'GIFT_LINK_MAX_SEND', 'GIFT_LINK_MIN_INTERVAL', 'GUEST_LOOKUP_LOCK_COUNT', 'GUEST_LOOKUP_LOCK_PERIOD', 'GUEST_LOOKUP_FAIL_RESET',
                   'GUEST_LOOKUP_IP_FAIL_LIMIT', 'GUEST_LOOKUP_IP_WINDOW', 'GUEST_LOOKUP_IP_BLOCK_PERIOD', 'GUEST_LOOKUP_CAPTCHA_COUNT'],
@@ -79,12 +79,12 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 ''')
 # 2차 기준값 16개, 회사 이메일 도메인 그룹, 임직원·계정 합치기 안내 4종 (NS-127 A)
 import policy_ns127 as N2
-def vals(gc):
-    g = [v for v in N2.V if v[0] == gc]; r = []
+def vals(gc, lst=N2.V, off=0, ver='V229'):
+    g = [v for v in lst if v[0] == gc]; r = []
     top = max(int(x) for x in re.findall(rf"^\(\d+, \d+, '{gc}', .*?, (\d+), '[YN]', (?:NULL|'[^']*'), '[A-Z_]+', ", OLD, re.M))
     gid = re.search(rf"^\(\d+, (\d+), '{gc}', ", OLD, re.M)[1]
     for n, (_, cd, ko, en, val, unit, desc, basis, _u) in enumerate(g, 1):
-        a, b = C.PR.rng(gc, cd); r.append('(' + ', '.join([str(N2.ID[(gc, cd)]), gid, q(gc), q(cd), q(ko), q(en), q(f'{desc}.{C.PR.note(gc, cd)} ({basis}).'), str(top + n * 10), q(C.PR.edit_yn(gc, cd)), q(val), q(unit), q('INTEGER'), q(a or None), q(b or None), q('SYSTEM'), q('FLYWAY:V229')]) + ')')
+        a, b = C.PR.rng(gc, cd); r.append('(' + ', '.join([str(N2.ID[(gc, cd)]), gid, q(gc), q(cd), q(ko), q(en), q(f'{desc}.{C.PR.note(gc, cd)} ({basis}).'), str(top + (off + n) * 10), q(C.PR.edit_yn(gc, cd)), q(val), q(unit), q('INTEGER'), q(a or None), q(b or None), q('SYSTEM'), q(f'FLYWAY:{ver}')]) + ')')
     return f'-- {gc} {len(g)}개\n' + head.replace('\n', '\n', 1) + ',\n'.join(r) + ';'
 NOTI = [
  ('MBR_EMPLOYEE_REVERIFICATION_DUE', '임직원 재인증 안내', '#{재인증기한}까지 회사 이메일을 다시 확인해 주세요.\\n기한이 지나면 임직원 할인을 쓸 수 없습니다. 이미 하신 주문은 그대로입니다.'),
@@ -127,4 +127,25 @@ INSERT INTO SYS_NOTIFICATION_TEMPLATE (NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TY
 -- 기한이 지난 회수의 자동 철회 (클레임 CL-216 A, 배치 BT-38 A)
 INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (96, 'CLM_AUTO_WITHDRAW', '클레임 기한 경과 자동 철회 (회수 기한, 추가 결제 대기 기한)', '클레임 기한 경과 자동 철회. 고객 책임이 확인된 회수만 철회하고 나머지는 관리자 확인으로 올린다 (클레임 CL-9 A, CL-216 A, BT-38 A)', 'CLM', 'APPLICATION', 'Y', 10, 5, '1시간마다', 60, 'N', 0, 'N', 'SYSTEM', 'FLYWAY:V229');
+''')
+
+# V233: 서류 연장의 상한 2개(C-350 A), 결산 확정 권한(NS-131 A), 계정 합치기 승인 권한(AD-64 A)
+PM = [(99, 'INV_CLOSING_FINALIZATION', 'READ', '재고 결산 확정', 76), (100, 'INV_CLOSING_FINALIZATION', 'APPROVE', '재고 결산 확정', 76)]
+rq = re.search(r"\(\d+, 'MBR_REQUEST', 'WRITE', '([^']+)', (\d+), ", OLD)
+PM.append((101, 'MBR_REQUEST', 'APPROVE', rq[1], int(rq[2])))
+out('V233__evidence_limit_closing_finalization.sql', f'''-- V233__evidence_limit_closing_finalization.sql: 신원 서류 연장의 상한 2개, 재고 결산 확정 권한 2개, 계정 합치기 승인 권한 1개
+-- tools/pdfgen/common/sysvals_p2.py가 만든다. 손으로 고치지 않는다
+-- 근거: 회원 C-350 A, 이름 NS-131 A, 관리자 AD-63 A·AD-64 A (2026-12-25 14:52 승인)
+-- 세 권한 모두 최고 관리자만 받는다. 자기가 올린 신청을 승인하지 못하는 것과 서류를 신청 한 건 단위로만 여는 것은 서버가 막는다
+
+SET NAMES utf8mb4;
+
+{vals('MEMBER_POLICY', N2.NEXT, sum(v[0] == 'MEMBER_POLICY' for v in N2.V), 'V233')}
+
+INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+''' + ',\n'.join(f"({i}, '{m}', '{a}', '{n}', {o}, 'Y', 'N', 'SYSTEM', 'FLYWAY:V233')" for i, m, a, n, o in PM) + ''';
+
+-- 1 최고 관리자
+INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+''' + ',\n'.join(f"(1, {p[0]}, 'SYSTEM', 'FLYWAY:V233')" for p in PM) + ''';
 ''')

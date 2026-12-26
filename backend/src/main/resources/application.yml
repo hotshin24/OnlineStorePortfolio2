@@ -155,6 +155,7 @@ shop:
     create-enabled: ${SHOP_PICKUP_CREATE_ENABLED:false}  # 새 회수 요청. 회수 중 분실의 환불(D23-15)이 확인되고 관리자 반품 확인 창이 갖춰질 때까지 끈다 (2차)
   order:
     point-use-enabled: ${SHOP_POINT_USE_ENABLED:false}   # 적립금 쓰기. 화면과 검증이 끝날 때까지 끈다 (2차)
+    employee-discount-enabled: ${SHOP_EMPLOYEE_DISCOUNT_ENABLED:false}   # 임직원 할인. 회사 이메일 인증과 검증이 갖춰질 때까지 끈다 (2차)
     point-earn-enabled: ${SHOP_POINT_EARN_ENABLED:false} # 구매 적립. 화면과 검증이 갖춰질 때까지 끈다 (2차)
     contract-resend-intervals: 1h,6h,24h   # 계약 서면 자동 재발송 간격: 마지막 실패 뒤 차수별 (구현 IM-600 A). 횟수는 ORDER_POLICY CONTRACT_DOC_RESEND_MAX
     list-max-start-years: 5           # 같은 정책값의 시작일은 최근 5년 안 (CM-45 A)

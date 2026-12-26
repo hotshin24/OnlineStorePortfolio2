@@ -90,7 +90,7 @@
                    AND (CASE WHEN JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC) THEN CAST(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.after') AS SIGNED) END &lt;&gt; COALESCE(r.PAYMENT_REFUND_AMT, 0)
                         OR NOT (CASE WHEN JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC) THEN JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.to')) END &lt;=&gt; ci.CONFIRMED_REASON_CD))
             </when>
-            <!-- 고객 부담 반품 배송비 (CL-217 A): 한 회수에서 두 클레임이 냈거나, 같은 회수라서 면제했는데 낸 클레임도 기다리는 클레임도 다른 까닭의 면제도, 환불액이 없어 못 낸 기록도 없다 -->
+            <!-- 고객 부담 반품 배송비 (CL-217 A): 한 회수에서 두 클레임이 냈거나, 같은 회수라서 면제했는데 낸 클레임도 기다리는 클레임도 다른 까닭의 면제도, 환불액이 없어 못 낸 기록도 없다. 낼 차례였던 클레임이 온 상품 없이 모두 분실로 끝났으면 뺄 환불이 없던 것이라 괜찮다 -->
             <when test="rule == 'RETURN_FEE_PER_PICKUP'">
                 SELECT CONCAT('DLV_PICKUP:', p.PICKUP_ID) AS K
                   FROM (SELECT DISTINCT w.PICKUP_ID, r.CLAIM_ID FROM DLV_PICKUP_WAYBILL w JOIN DLV_PICKUP_WAYBILL_ITEM wi ON wi.PICKUP_WAYBILL_ID = w.PICKUP_WAYBILL_ID
@@ -100,7 +100,35 @@
                 HAVING SUM(c.CUSTOMER_SHIPPING_FEE_AMT + c.REMOTE_AREA_SHIPPING_FEE_AMT &gt; 0) &gt; 1
                     OR (SUM(c.SHIPPING_FEE_WAIVER_REASON_CD &lt;=&gt; 'SAME_PICKUP_CHARGED') &gt; 0 AND SUM(c.CUSTOMER_SHIPPING_FEE_AMT + c.REMOTE_AREA_SHIPPING_FEE_AMT &gt; 0) = 0
                         AND SUM(c.CLAIM_STATUS_CD = 'APPROVED' OR COALESCE(c.SHIPPING_FEE_WAIVER_REASON_CD, 'SAME_PICKUP_CHARGED') &lt;&gt; 'SAME_PICKUP_CHARGED'
+                                OR (NOT (c.SHIPPING_FEE_WAIVER_REASON_CD &lt;=&gt; 'SAME_PICKUP_CHARGED') AND EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM x WHERE x.CLAIM_ID = c.CLAIM_ID AND x.CONFIRMED_COURIER_LOST_QTY &gt; 0)
+                                    AND NOT EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM x WHERE x.CLAIM_ID = c.CLAIM_ID AND x.APPROVED_QTY &gt; x.CONFIRMED_COURIER_LOST_QTY))
                                 OR EXISTS (SELECT 1 FROM CLM_CLAIM_STATUS_HIST h WHERE h.CLAIM_ID = c.CLAIM_ID AND h.STATUS_CHANGE_REASON_CD = 'REFUND_REQUESTED' AND h.STATUS_CHANGE_DETAIL_DESC LIKE '%"returnFee":0%' AND h.STATUS_CHANGE_DETAIL_DESC NOT LIKE '%"waiver"%')) = 0)
+            </when>
+            <!-- 오지 않은 상품의 심사 (CL-220 A): 결정한 사람이 그 심사를 요청했거나 앞서 거절했음, 심사 요청 없이 결정함, 받아들인 수량보다 확정 분실 수량이 적음 -->
+            <when test="rule == 'LOST_CLAIM_REVIEW'">
+                SELECT CONCAT('CLM_CLAIM_ITEM:', d.CLAIM_ITEM_ID) AS K FROM CLM_CLAIM_STATUS_HIST d
+                 WHERE d.STATUS_CHANGE_REASON_CD IN ('LOST_CLAIM_APPROVED', 'LOST_CLAIM_REJECTED')
+                   AND (NOT EXISTS (SELECT 1 FROM CLM_CLAIM_STATUS_HIST q WHERE q.CLAIM_ITEM_ID = d.CLAIM_ITEM_ID AND q.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_REVIEW_REQUESTED' AND q.CLAIM_ROW_VER &lt; d.CLAIM_ROW_VER)
+                        OR EXISTS (SELECT 1 FROM CLM_CLAIM_STATUS_HIST q WHERE q.CLAIM_ITEM_ID = d.CLAIM_ITEM_ID AND q.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_REJECTED' AND q.CLAIM_ROW_VER &lt; d.CLAIM_ROW_VER AND q.CREATED_BY = d.CREATED_BY)
+                        OR (SELECT q.CREATED_BY FROM CLM_CLAIM_STATUS_HIST q WHERE q.CLAIM_ITEM_ID = d.CLAIM_ITEM_ID AND q.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_REVIEW_REQUESTED' AND q.CLAIM_ROW_VER &lt; d.CLAIM_ROW_VER
+                             ORDER BY q.CLAIM_ROW_VER DESC LIMIT 1) = d.CREATED_BY
+                        OR (d.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_APPROVED' AND EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM ci WHERE ci.CLAIM_ITEM_ID = d.CLAIM_ITEM_ID AND ci.CONFIRMED_COURIER_LOST_QTY &lt; CAST(JSON_UNQUOTE(JSON_EXTRACT(d.STATUS_CHANGE_DETAIL_DESC, '$.qty')) AS SIGNED))))
+            </when>
+            <!-- 가져간 시각을 모른 채 움직인 박스 (DC-269 A). 잘못은 아니라 최근 8일에 바뀐 것만 보인다 -->
+            <when test="rule == 'PICKUP_TIME_UNKNOWN'">
+                SELECT CONCAT('DLV_PICKUP_WAYBILL:', w.PICKUP_WAYBILL_ID) AS K FROM DLV_PICKUP_WAYBILL w
+                 WHERE w.PICKUP_WAYBILL_STATUS_CD IN ('PICKED_UP', 'IN_TRANSIT', 'DELIVERED', 'LOST') AND w.PICKED_UP_AT IS NULL
+                   AND COALESCE(w.UPDATED_AT, w.CREATED_AT) &gt;= CURDATE() - INTERVAL 8 DAY
+            </when>
+            <!-- 분실이나 훼손으로 정한 상품이 있는데 청구하지 않고 닫은 사고 (AD-57 B). 같은 사고를 두 번 등록한 것은 뺀다. 최근 8일에 닫은 것만 -->
+            <when test="rule == 'ACCIDENT_NOT_CLAIMED'">
+                SELECT CONCAT('DLV_WAYBILL_ACCIDENT:', a.WAYBILL_ACCIDENT_ID) AS K FROM DLV_WAYBILL_ACCIDENT a
+                 WHERE a.ACCIDENT_STATUS_CD = 'CLOSED' AND a.ACCIDENT_CLOSE_REASON_CD &lt;&gt; 'DUPLICATE_CASE' AND a.COMPENSATION_CLAIMED_AT IS NULL AND a.STATUS_CHANGED_AT &gt;= CURDATE() - INTERVAL 8 DAY
+                   AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL_ITEM i WHERE i.WAYBILL_ACCIDENT_ID = a.WAYBILL_ACCIDENT_ID AND i.CONFIRMED_SHORTAGE_QTY + i.CONFIRMED_DAMAGED_QTY &gt; 0)
+                UNION ALL
+                SELECT CONCAT('DLV_PICKUP_WAYBILL_ACCIDENT:', a.PICKUP_WAYBILL_ACCIDENT_ID) FROM DLV_PICKUP_WAYBILL_ACCIDENT a
+                 WHERE a.ACCIDENT_STATUS_CD = 'CLOSED' AND a.ACCIDENT_CLOSE_REASON_CD &lt;&gt; 'DUPLICATE_CASE' AND a.COMPENSATION_CLAIMED_AT IS NULL AND a.STATUS_CHANGED_AT &gt;= CURDATE() - INTERVAL 8 DAY
+                   AND EXISTS (SELECT 1 FROM DLV_PICKUP_WAYBILL_ITEM i WHERE i.LOSS_PICKUP_WAYBILL_ACCIDENT_ID = a.PICKUP_WAYBILL_ACCIDENT_ID OR i.DAMAGE_PICKUP_WAYBILL_ACCIDENT_ID = a.PICKUP_WAYBILL_ACCIDENT_ID)
             </when>
             <!-- 사고의 결정 = 마지막으로 적은 결정 이력. 고친 결정도 이력이 근거다 (확정설계_배송.md 2-14). 이 형식의 이력이 없는 사고는 보지 않는다 -->
             <when test="rule == 'ACCIDENT_DECISION_HIST'">
@@ -190,13 +218,14 @@
                   JOIN DLV_SHIPMENT_TRACKING_EVENT e ON e.TRACKING_EVENT_ID = x.LAST_ID
                  WHERE w.MANUAL_DELIVERY_INPUT_AT IS NULL AND w.SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED' AND e.WAYBILL_STATUS_CD &lt;&gt; w.SHIPMENT_WAYBILL_STATUS_CD
             </when>
-            <!-- 회수로 돌려받는 반품은 창고에서 센 수량까지만 확인한다 (23번 D23-16). 환불한 분실 수량(CL-219 A)은 도착에 더하고, 그 수량은 회수에서 분실로 나눈 수량을 넘지 못한다. 취소한 회수 요청은 뺀다 -->
+            <!-- 회수로 돌려받는 반품은 창고에서 센 수량까지만 확인한다 (23번 D23-16). 환불한 분실 수량(CL-219 A)은 도착에 더하고, 그 수량은 회수에서 분실로 나눈 수량과 심사에서 받아들인 수량의 합을 넘지 못한다. 취소한 회수 요청은 뺀다 -->
             <when test="rule == 'RETURN_APPROVED_OVER_ARRIVED'">
                 SELECT CONCAT('CLM_CLAIM_ITEM:', c.CLAIM_ITEM_ID) AS K
                   FROM CLM_CLAIM_ITEM c
                   JOIN (SELECT i.CLAIM_ITEM_ID, SUM(i.ARRIVED_QTY) AS ARRIVED, SUM(i.COURIER_LOST_QTY) AS LOST FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID
                          WHERE r.PICKUP_REQUEST_STATUS_CD &lt;&gt; 'CANCELED' GROUP BY i.CLAIM_ITEM_ID) x ON x.CLAIM_ITEM_ID = c.CLAIM_ITEM_ID
                  WHERE c.APPROVED_QTY - c.CONFIRMED_COURIER_LOST_QTY &gt; x.ARRIVED OR c.CONFIRMED_COURIER_LOST_QTY &gt; x.LOST
+                       + (SELECT COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.qty')) AS SIGNED)), 0) FROM CLM_CLAIM_STATUS_HIST h WHERE h.CLAIM_ITEM_ID = c.CLAIM_ITEM_ID AND h.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_APPROVED')
             </when>
         </choose>
     </sql>

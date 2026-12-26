@@ -408,6 +408,7 @@ public class WaybillShortageService {
         RefundRequestRow r = refunds.createMissing(it.orderItemId, l.shipmentRequestItemId, key, p.money(), now);
         MissingRefundResult done = new MissingRefundResult(it.orderItemId, it.orderItemStatusCd, it.canceledQty, r == null ? null : r.refundRequestId, q.refundAmt(), q.deliveryFeeAmt());
         audit.accept(done);   // 처리 기록은 환불과 함께 남거나 함께 되돌려진다
+        orders.itemsChanged(List.of(it.orderItemId), now);   // 다시 배송 완료가 됐으면 기다리던 분실 환불을 이어서 한다
         return done;
     }
 
