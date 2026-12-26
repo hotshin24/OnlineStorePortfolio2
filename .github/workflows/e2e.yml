@@ -1,57 +1,52 @@
+# 시험 전용(합치지 않음): 유료-2 실행기를 실제 서버와 잇는 연습. 업체는 이 기계 안의 가짜이고 밖으로 나가지 않는다 (7번)
 name: e2e
 on:
   workflow_dispatch:
-    inputs:
-      agents: { required: true, type: string }
-      args: { required: true, type: string }
-concurrency: { group: "e2e-live-${{ github.ref }}", cancel-in-progress: true }
 jobs:
-  live:
+  rehearse:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "25" }
       - uses: gradle/actions/setup-gradle@v4
       - uses: actions/setup-node@v4
-        with: { node-version: "24", cache: npm, cache-dependency-path: "frontend/*/package-lock.json" }
-      - run: for a in customer admin e2e; do npm ci --prefix frontend/$a; done
-      - run: npx playwright install --with-deps chromium
-        working-directory: frontend/e2e
-      # agents=SHOW: 띄워 보기 명령(show.sh)이 되는지
-      - if: inputs.agents == 'SHOW'
+        with: { node-version: "24" }
+      - name: 서버와 데모 자료
+        run: bash frontend/e2e/scripts/db.sh up
+      - name: 유료 방식으로 다시 켜고 연습
         run: |
-          bash frontend/e2e/scripts/show.sh up && curl -sf http://127.0.0.1:5199/ -o /dev/null && curl -sf http://127.0.0.1:3199/ -o /dev/null
-          cp frontend/e2e/.logs/show-script.json /tmp/before.json; node -e 'const l=JSON.parse(require("fs").readFileSync("/tmp/before.json"));console.log("대본",l.length,l.slice(0,8).map(x=>x.agent).join(" "))'
-          bash frontend/e2e/scripts/show.sh down; sleep 3; docker ps -a --format '{{.Names}}'; ! curl -s http://127.0.0.1:5199/ -o /dev/null
-      # agents=MOCK: DB 없이 정해 둔 응답으로 화면만
-      - if: inputs.agents == 'MOCK'
-        env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e", SHOTS: "${{ github.workspace }}/frontend/e2e/test-results/shots" }
-        run: cd frontend/e2e && npx playwright test -c playwright.mock.config.ts ${{ inputs.args }}
-      # agents=SEAT: 실제 모델 자리를 켜고 되돌리는 차례를 가짜 업체로 (키 없음, 돈 0원)
-      - if: inputs.agents == 'SEAT'
-        run: |
-          S=frontend/e2e/scripts; export SEAT_SQL=/tmp/r.sql; echo "SELECT 'RUN', AI_RUN_ID, RUN_NO, AI_RUN_STATUS_CD FROM SYS_AI_RUN WHERE ACCEPTED_AT >= @T0; SELECT 'REQ', COUNT(*) FROM PRD_PRICE_CHANGE_REQUEST;" >/tmp/r.sql; T() { (cd frontend/e2e && export E2E_DB_CONTAINER=shop-ai-seat E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199 && . scripts/env.sh && CI= AI_L2=$1 npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line); }
-          NO() { if "$@" >/dev/null 2>&1; then echo "되면 안 되는 것이 됨: $*"; exit 1; fi; }
-          NO bash $S/real-seat.sh on
-          bash $S/real-seat.sh ready
-          date +%T; bash $S/real-seat.sh on --rehearsal; date +%T; T HACDSSEAT; bash $S/real-seat.sh times
-          curl -s http://127.0.0.1:8398/health
-          date +%T; bash $S/real-seat.sh fake; date +%T; NO curl -s -m 2 http://127.0.0.1:8398/health -o /dev/null; NO grep -q seat-bar frontend/admin/dist-show/index.html; curl -sf http://127.0.0.1:5199/ -o /dev/null
-          mv frontend/e2e/.logs/rehearsal-vc /tmp/vc1; bash $S/real-seat.sh on --rehearsal; T HACDSSEAT; NO bash $S/show-hacds.sh down; bash $S/real-seat.sh off; ls frontend/e2e/.logs/evidence; cat frontend/e2e/.logs/evidence/*.tsv; head -c 300 frontend/e2e/.logs/evidence/01.json; echo; docker ps -a --format '{{.Names}} {{.Status}}'; for p in 5199 8199 8398 8397 5197; do NO curl -s -m 2 http://127.0.0.1:$p/ -o /dev/null; done; NO bash $S/real-seat.sh ready
-      - if: inputs.agents != 'MOCK' && inputs.agents != 'SHOW' && inputs.agents != 'SEAT'
-        run: bash frontend/e2e/scripts/l2.sh up vc
-      - if: inputs.agents != 'MOCK' && inputs.agents != 'SHOW' && inputs.agents != 'SEAT'
-        env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e", L2_FILES: hacds-voice-l2 }
-        run: bash frontend/e2e/scripts/l2.sh test "${{ inputs.agents }}" ${{ inputs.args }}
-      - uses: actions/upload-artifact@v4
-        if: always()
+          . frontend/e2e/scripts/env.sh
+          kill "$(cat frontend/e2e/.backend.pid)" || true
+          for p in $(lsof -nP -t -iTCP:8189 -sTCP:LISTEN); do kill "$p"; done
+          for i in $(seq 1 60); do lsof -nP -t -iTCP:8189 -sTCP:LISTEN >/dev/null || break; sleep 1; done
+          export SHOP_AI_MODEL_MODE=ANTHROPIC SHOP_AI_PAID_ENABLED=true SHOP_AI_BASE_URL=http://127.0.0.1:8398 SHOP_AI_ANTHROPIC_API_KEY=rehearsal-not-a-key SHOP_AI_HIDDEN_CHATS=OPERATIONS_ASSISTANT,SALES_ANALYST,DAILY_CHECK_EXPLAINER,BUSINESS_SIMULATOR,PRODUCT_DRAFT,PRICE_REVIEW,AD_LABEL_REVIEW SHOP_AI_LIMIT_NOTICE="이 시험의 한도에 닿아 멈췄습니다."
+          (cd backend && nohup bash ./gradlew -q bootRun --args="--server.port=8189 --shop.batch.scheduling.enabled=false" > ../frontend/e2e/.logs/backend-paid.log 2>&1 &)
+          for i in $(seq 1 150); do curl -s -o /dev/null http://127.0.0.1:8189/ && break; sleep 2; done
+          cat > "$RUNNER_TEMP/sql.sh" <<'S'
+          #!/bin/bash
+          docker exec -i shop-e2e mysql --default-character-set=utf8mb4 -N -ushop_owner -pe2e-owner -h127.0.0.1 shop -e "$1" 2>/dev/null
+          S
+          export SQL="bash $RUNNER_TEMP/sql.sh" VC_DATA="$RUNNER_TEMP/vc" VC_BACKEND=http://127.0.0.1:8189
+          mkdir -p "$VC_DATA"; cp "tools/pdfgen/screen/ai_review/img/01_답.jpg" "$VC_DATA/photo.jpg"
+          export PRICE_NO="$($SQL "SELECT PRICE_CHANGE_REQUEST_NO FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_APPROVAL_STATUS_CD='PENDING' AND PRICE_CHANGE_REQUEST_STATUS_CD='REQUESTED' ORDER BY 1 LIMIT 1")"
+          echo "결재 대기 $PRICE_NO"
+          export T="$PWD/tools/ai_vc"
+          echo '{}' > "$VC_DATA/paid2_data.json"; mkdir -p "$VC_DATA/out"
+          $SQL "UPDATE SYS_CODE SET ATTR1_VAL='0.40' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD IN ('DAILY_COST_LIMIT','CUSTOMER_DAILY_COST_LIMIT','ADMIN_DAILY_COST_LIMIT','TEST_DAILY_COST_LIMIT')"
+          sleep 70
+          (cd tools/ai_vc && node paid2_gate.mjs stub ok-0 > /dev/null 2>&1 & echo $! > "$RUNNER_TEMP/g"; sleep 3; cd tools/ai_vc; node paid2_run.mjs use --rehearsal; pkill -f paid2_gate.mjs; sleep 2)
+          $SQL "UPDATE SYS_CODE SET ATTR1_VAL='5' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD IN ('DAILY_COST_LIMIT','CUSTOMER_DAILY_COST_LIMIT','ADMIN_DAILY_COST_LIMIT','TEST_DAILY_COST_LIMIT')"
+          $SQL "UPDATE SYS_CODE SET ATTR1_VAL='200' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD='ADMIN_DAILY_RUN_LIMIT'"
+          sleep 75
+          (cd tools/s14 && node live13.mjs) | tee "$VC_DATA/live13.md"; A=${PIPESTATUS[0]}
+          (cd tools/s14 && node seat_live.mjs) | tee "$VC_DATA/seat_live.md"; B=${PIPESTATUS[0]}
+          echo "끝값 13번 $A 14번 $B"; [ "$A$B" = 00 ]
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: demo
-          retention-days: 7
-          include-hidden-files: true
+          name: paid2
           path: |
-            frontend/e2e/test-results
-            frontend/e2e/mock-results
+            ${{ runner.temp }}/vc
             frontend/e2e/.logs

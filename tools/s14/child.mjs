@@ -1,0 +1,1 @@
+const { door } = await import(process.env.T + "/paid2_gate.mjs"); const g = door("stub", process.env.UP, process.env.F, "attack", process.env.SEAT ? JSON.parse(process.env.SEAT) : null); g.listen(Number(process.env.P), "127.0.0.1", () => console.log("열림"));
