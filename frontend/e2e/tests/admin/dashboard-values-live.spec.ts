@@ -147,7 +147,13 @@ test("대시보드 담당 warehouse: 부산 재고 합계·품절 임박·이동
       expect(w, `자료: ${code} 창고 필요`).toBeDefined();
       return w!.warehouseId;
     });
-    const read = (a: Admin, id?: number) => a.call<{ totalCnt: number; totals: Row; items: Row[] }>("GET", `/api/admin/stocks?page=1&size=500${id === undefined ? "" : `&warehouseId=${id}`}`);
+    // 500행이 넘으면 다음 쪽까지 모두 읽는다(품절 임박 합계를 한 쪽으로 추정하지 않음).
+    const read = async (a: Admin, id?: number) => {
+      const at = (page: number) => a.call<{ totalCnt: number; totals: Row; items: Row[] }>("GET", `/api/admin/stocks?page=${page}&size=500${id === undefined ? "" : `&warehouseId=${id}`}`);
+      const first = await at(1);
+      for (let page = 2; first.items.length < first.totalCnt && page <= 20; page++) first.items.push(...(await at(page)).items);
+      return first;
+    };
     const before = await read(limited);
     expect(before.totalCnt, "자료: 부산 재고 필요").toBeGreaterThan(0);
     for (const [a, state, expectedIds] of [[admin, ADMIN_STATE, ids], [limited, ADMIN_STATE.replace(/[^/]+$/, `as-${login}.json`), [ids[1]]]] as const) {
@@ -158,7 +164,7 @@ test("대시보드 담당 warehouse: 부산 재고 합계·품절 임박·이동
           const expected = await Promise.all(expectedIds.map(async id => {
             const list = await read(a, id);
             // 전체 행을 확보하지 못하면 품절 임박 합계를 추정하지 않고 자료 오류로 실패한다.
-            expect(list.totalCnt, "자료: 500행 이내 고정 자료 필요").toBe(list.items.length);
+            expect(list.totalCnt, "자료: 전체 재고 행을 모두 읽어야 함").toBe(list.items.length);
             expect(list.totalCnt).toBeGreaterThan(0);
             return { warehouseId: id, available: list.totals.AVAILABLE_QTY,
               low: list.items.filter(r => r.GENERAL_ORDERABLE_QTY >= 1 && r.GENERAL_ORDERABLE_QTY <= 5).length };

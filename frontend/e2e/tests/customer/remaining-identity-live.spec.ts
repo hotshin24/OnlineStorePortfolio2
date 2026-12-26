@@ -60,7 +60,7 @@ test("F084 비회원: 문자 인증 → 접수 → 답변 → 새 창에서 재�
   let stage = "문의 작성";
   try {
     const mobile = required("C36_GUEST_MOBILE"); need(/^01\d{8,9}$/.test(mobile), "자료: 전용 시험 휴대폰 필요");
-    await page.goto("/inquiry"); await page.getByRole("combobox", { name: "Topic (required)", exact: true }).click(); await page.getByRole("option").first().click();
+    await page.goto("/inquiry"); await page.getByRole("combobox", { name: /^Topic \(required\)/ }).click(); await page.getByRole("option", { name: "Something else", exact: true }).click();
     await page.getByLabel("Title (required)", { exact: true }).fill("C36-039 비회원 문의");
     await page.getByLabel("Your question (required)", { exact: true }).fill("옆자리에서 문의 접수와 답변 재조회를 확인합니다.");
     await page.getByLabel("Your name (required)", { exact: true }).fill("시험고객"); await page.getByLabel("Mobile number (required)", { exact: true }).fill(mobile);
@@ -92,7 +92,9 @@ test("F084 비회원: 문자 인증 → 접수 → 답변 → 새 창에서 재�
       const viewCode = await freshNotification("SMS", mobile), sent = check.waitForResponse(r => r.url().endsWith("/inquiries/guest/codes") && r.request().method() === "POST");
       await check.getByRole("button", { name: "Send a code", exact: true }).click(); need((await sent).ok(), "API: 조회 문자 발급 실패"); await screenCode(check, viewCode);
       await check.getByRole("button", { name: "Show my inquiry", exact: true }).click(); stage = "답변 재조회";
-      await expect(check.getByText(answer, { exact: true })).toBeVisible(); await check.reload(); await expect(check.getByText(answer, { exact: true })).toBeVisible();
+      await expect(check.getByText(answer, { exact: true })).toBeVisible(); 
+      // GuestCheck.tsx: 문자 확인 한 번에 문의 하나만 연다. 새로 고치면 앞 사람의 문의가 남지 않고 다시 확인을 받는다.
+      await check.reload(); await expect(check.getByLabel("Inquiry number (required)", { exact: true })).toBeVisible(); await expect(check.getByText(answer, { exact: true })).toHaveCount(0);
     } finally { await context.close(); }
   } catch { throw Error(`F084 실패: ${stage} (코드·본문 비기록)`); }
 });

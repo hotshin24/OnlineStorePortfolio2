@@ -30,6 +30,7 @@ test("메인: 쓴 판은 승인하기 전까지 새지 않고, 승인하면 정�
   await press(md, "새 판 만들기");
   await expect(md).toHaveURL(/\/home-pages\/\d+\/edit$/);
   const id = md.url().split("/").at(-2)!;
+  if (before !== null) await expect(md.getByRole("listitem", { name: /^구역 1 \S+( \S+)?$/ })).toBeVisible();   // 보이는 판에서 베껴 온 구역이 그려진 뒤에
   while (await md.getByRole("listitem", { name: /^구역 1 \S+( \S+)?$/ }).count()) await md.getByRole("button", { name: /^구역 1 \S+( \S+)? 빼기$/ }).click();   // 베껴 온 구역을 비운다
   await press(md, "상품 줄 더하기");
   const list = md.getByRole("listitem", { name: "구역 1 상품 줄", exact: true });
