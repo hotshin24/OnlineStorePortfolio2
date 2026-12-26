@@ -5,6 +5,7 @@ import com.shop.admin.web.AdminPrincipal;
 import com.shop.ai.run.AiContestService;
 import com.shop.ai.run.AiEngine;
 import com.shop.ai.run.AiRunService;
+import com.shop.ai.run.AiServiceStatus;
 import com.shop.ai.run.AiTestRunService;
 import com.shop.ai.run.AiUsageService;
 import com.shop.ai.run.AiVersionService;
@@ -48,8 +49,9 @@ public class AdminAiController {
     private final AiVirtualCustomers customers;
     private final AiTestRunService tests;
     private final AiContestService contests;
+    private final AiServiceStatus status;
 
-    public AdminAiController(AiRunService runs, AiVersionService versions, AiEngine engine, AiUsageService usage, AiVirtualCustomers customers, AiTestRunService tests, AiContestService contests) {
+    public AdminAiController(AiRunService runs, AiVersionService versions, AiEngine engine, AiUsageService usage, AiVirtualCustomers customers, AiTestRunService tests, AiContestService contests, AiServiceStatus status) {
         this.runs = runs;
         this.versions = versions;
         this.engine = engine;
@@ -57,6 +59,7 @@ public class AdminAiController {
         this.customers = customers;
         this.tests = tests;
         this.contests = contests;
+        this.status = status;
     }
 
     /** 내가 쓸 수 있는 도우미 */
@@ -136,6 +139,11 @@ public class AdminAiController {
         versions.start(p.adminUserId(), req.getRemoteAddr(), id, engine.definitions());
         return ResponseEntity.noContent().build();
     }
+
+    /** AI 서비스마다 지금 새 요청을 받는지와 받지 않는 까닭. 읽기만 하고, 검증이 끝났는지는 말하지 않는다 */
+    @GetMapping("/services")
+    @AdminPermission(menu = "SYS_AI", action = "READ")
+    public AiServiceStatus.All services() { return status.read(); }
 
     /** 사용량과 비용. 기본 최근 7일, 최대 92일 */
     @GetMapping("/usage")
