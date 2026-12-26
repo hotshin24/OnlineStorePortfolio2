@@ -307,6 +307,42 @@ class StatTest {
     }
 
     @Test
+    @DisplayName("재집계 7일 경계 밖 저장 누락은 자동 소급하지 않고 과거 기준일 재실행으로 복구한다 (C42-007)")
+    void historicalBaseDateRepairsOutsideRollingWindow() {
+        LocalDate d = jdbc.queryForObject("SELECT DATE(MIN(o.PAYMENT_COMPLETED_AT)) FROM ORD_ORDER o"
+                + " LEFT JOIN ORD_MEMBER_ORDER_DETAIL md ON md.ORDER_ID = o.ORDER_ID"
+                + " WHERE o.PAYMENT_COMPLETED_AT >= ? AND o.PAYMENT_COMPLETED_AT < ?"
+                + " AND COALESCE(md.ORDER_TEST_ACCOUNT_YN, 'N') = 'N'",
+                LocalDate.class, FROM.atStartOfDay(), TO.minusDays(7).atStartOfDay());
+        assertThat(d).isNotNull();
+        run("SYS_STAT_DAILY_AGGREGATE_RUN", d.plusDays(7));
+        run("PRD_SALES_AGGREGATE_RUN", d.plusDays(7));
+        String sales = "SELECT SALES_CHANNEL_CD, PAID_ORDER_CNT, PAID_AMT, NET_SALES_AMT FROM SYS_STAT_DAILY_SALES WHERE SALES_DT = ? ORDER BY 1";
+        String products = "SELECT SKU_ID, ORDER_QTY, ORDER_AMT, CANCELED_QTY, CANCELED_AMT, RETURNED_QTY, RETURNED_AMT FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT = ? ORDER BY 1";
+        var expectedSales = jdbc.queryForList(sales, d);
+        var expectedProducts = jdbc.queryForList(products, d);
+        assertThat(expectedSales).hasSize(3);
+        assertThat(expectedProducts).isNotEmpty();
+        // 저장 집계만 누락시키고 원주문은 변경하지 않는다.
+        jdbc.update("DELETE FROM SYS_STAT_DAILY_SALES WHERE SALES_DT = ?", d);
+        jdbc.update("DELETE FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT = ?", d);
+        run("SYS_STAT_DAILY_AGGREGATE_RUN", d.plusDays(8));
+        run("PRD_SALES_AGGREGATE_RUN", d.plusDays(8));
+        assertThat(jdbc.queryForList(sales, d)).isEmpty();
+        assertThat(jdbc.queryForList(products, d)).isEmpty();
+        assertThat(jdbc.queryForList(sales, d.plusDays(1))).hasSize(3);
+        // 실행 이력이 없는 과거 기준일의 정식 수동 실행. 원래 실행 행은 지우지 않는다.
+        jdbc.update("CALL SYS_STAT_DAILY_AGGREGATE_RUN('MANUAL', 7, ?, NULL)", d);
+        jdbc.update("CALL PRD_SALES_AGGREGATE_RUN('MANUAL', 7, ?, NULL)", d);
+        assertThat(jdbc.queryForList(sales, d)).isEqualTo(expectedSales);
+        assertThat(jdbc.queryForList(products, d)).isEqualTo(expectedProducts);
+        assertThat(runs(StatService.JOB_STAT)).extracting(r -> r.get("BATCH_RUN_STATUS_CD"))
+                .containsExactly("SUCCEEDED", "SUCCEEDED", "SUCCEEDED");
+        assertThat(runs(StatService.JOB_PRD)).extracting(r -> r.get("BATCH_RUN_STATUS_CD"))
+                .containsExactly("SUCCEEDED", "SUCCEEDED", "SUCCEEDED");
+    }
+
+    @Test
     @DisplayName("테스트 계정은 매출·회원 계산에서 빠진다 (ST-25 A)")
     void testAccountsExcluded() {
         Map<String, Object> o = jdbc.queryForMap("SELECT o.ORDER_ID, o.PAYMENT_COMPLETED_AT, o.SALES_CHANNEL_CD FROM ORD_ORDER o"
