@@ -100,8 +100,11 @@ test("쿠폰과 적립금을 함께 쓰면 배송비·결제액과 주문 저장
   await expect(pay).toHaveText(`Pay now · ₩${expectedWithoutPoints.toLocaleString("en-US")}`);
   const pointAmt = Math.min(100, balanceBefore, quote.maxPointUseAmt);
   expect(pointAmt).toBeGreaterThan(0);
+  // 근거: IM-1365 A·C34-018 F067 — 실행기와 별개로 배포 앱의 빌드 스위치도 on이어야 사용 칸이 있다.
+  const pointInput = page.getByRole("region", { name: "Points", exact: true }).getByLabel("Points to use", { exact: true });
+  await expect(pointInput, "F067 배포 확인: Points 입력 없음 — 고객 빌드의 NEXT_PUBLIC_POINTS=on과 PointsPicker 포함 판을 확인").toBeVisible();
   const simultaneous = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/members/orders/quote" && r.request().postDataJSON()?.pointUseAmt === pointAmt && !!r.request().postDataJSON()?.cartMemberCouponId);
-  await page.getByRole("region", { name: "Points", exact: true }).getByLabel("Points to use", { exact: true }).fill(String(pointAmt));
+  await pointInput.fill(String(pointAmt));
   const combinedResponse = await simultaneous;
   expect(combinedResponse.ok(), await combinedResponse.text()).toBe(true);
   const combined = await combinedResponse.json();
