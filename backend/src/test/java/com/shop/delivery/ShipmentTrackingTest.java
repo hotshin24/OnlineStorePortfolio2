@@ -395,7 +395,8 @@ class ShipmentTrackingTest {
     @Autowired com.shop.order.service.OrderQueryService orderQuery;
 
     @Test
-    @DisplayName("며칠 늦게 온 배송 완료: 배송 완료 일시는 배달된 날이고 자동 구매 확정은 그날부터 7일 (DC-277 답 전의 지금 동작)")
+    @DisplayName("며칠 늦게 온 배송 완료: 배송 완료 일시는 배달된 날이고 자동 구매 확정은 최초 수신 48시간 뒤 날짜부터 (DC-277 B)")
+    // 근거: ord_content.py DC-277 B·대기-23 B — 배송일 기준 일수와 최초 수신 48시간 중 늦은 때를 따른다.
     void lateDeliveredAndAutoConfirm() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
@@ -406,7 +407,13 @@ class ShipmentTrackingTest {
         clock.set(dec(14, 2));
         confirm.autoConfirm();
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
-        clock.set(dec(15, 2));
+        clock.set(dec(15, 2));   // 최초 수신 후 30시간: 확정 금지
+        confirm.autoConfirm();
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        clock.set(dec(15, 19).plusMinutes(59));   // 최초 수신 후 48시간 직전
+        confirm.autoConfirm();
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        clock.set(dec(16, 2));   // 저장된 예정일 도달, 48시간 경과
         confirm.autoConfirm();
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
     }
