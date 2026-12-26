@@ -219,7 +219,7 @@ public class AdminAccidentController {
         return log(p, req, k, "사고 종결 " + b.reasonCd(), b.reasonDesc(), money.close(k, id, b.reasonCd(), b.reasonDesc(), b.rowVersion()));
     }
 
-    /** 덜 받고 끝내기, 청구액 낮추기, 청구 철회, 다시 청구, 배상금 돌려주기의 승인을 요청한다 (DC-281 A) */
+    /** 기존 금액 승인과 회수 전부 분실 확정(TOTAL_LOSS_CONFIRMATION, amount=0, 선택 필드 null)을 요청한다 (DC-281 A, HX-68 A) */
     @PostMapping(value = "/{id}/approval-requests", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public ResponseEntity<AccidentApprovalService.Outcome> askApproval(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id,

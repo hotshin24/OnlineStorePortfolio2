@@ -32,7 +32,7 @@ import java.util.Map;
 
 /**
  * 배송 사고 승인 대기 목록과 결정 (배송 DC-281 A). 메뉴 DLV_SHIPMENT, 담당 창고의 박스만.
- * 승인과 반려는 APPROVE 권한이 있어야 하고, 청구했거나 요청한 사람은 하지 못한다. 최고 관리자도 같다.
+ * 승인과 반려는 APPROVE 권한이 필요하며 요청자는 결정하지 못한다. 금액 승인 다섯 유형은 과거 청구자도 제외한다. 최고 관리자도 같다.
  */
 @RestController
 @RequestMapping("/api/admin/accident-approvals")

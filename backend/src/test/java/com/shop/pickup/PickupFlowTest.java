@@ -1573,4 +1573,146 @@ class PickupFlowTest {
         return admin(() -> returns.confirm(orderItemId, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(qty, qty, 0, "PHONE", at,
                 java.time.LocalDate.of(2026, 12, 11), null, num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId), null, null, sentByCustomer, lostSeen, null)));
     }
+
+    @Autowired com.shop.courier.service.AccidentApprovalService lossApprovals;
+
+    private long settledTotalLoss(long box) {
+        var kind = com.shop.courier.domain.AccidentKind.PICKUP;
+        LocalDateTime at = LocalDateTime.of(2026, 12, 15, 10, 0);
+        var r = admin(() -> accidents.register(kind, box, new com.shop.courier.service.AccidentService.Register("TOTAL_LOSS", "CUSTOMER_REPORT", at, "박스 전부 분실", null, null, null, true)));
+        var n = admin(() -> accidents.notifyCourier(kind, r.accidentId(), at, r.rowVersion()));
+        var c = admin(() -> accidents.accepted(kind, r.accidentId(), "HX68-" + key(), at, n.rowVersion()));
+        long claimedVersion;
+        if (num("SELECT COUNT(*) FROM DLV_PICKUP_WAYBILL_ACCIDENT WHERE PICKUP_WAYBILL_ID = ? AND COMPENSATION_RECEIVED_AMT > 0", box) == 0) {
+            claimedVersion = admin(() -> money.claim(kind, r.accidentId(), 1000, at, null, c.rowVersion())).rowVersion();
+        } else {
+            var again = admin(() -> lossApprovals.request(kind, r.accidentId(), new com.shop.courier.service.AccidentApprovalService.Ask(
+                "DUPLICATE_CLAIM", 1000, null, null, null, "같은 박스 추가 사고 시험", key(), List.of("%PDF-1.4 합의서".getBytes(java.nio.charset.StandardCharsets.UTF_8))), c.rowVersion()));
+            ActorContext.callAs(Actor.admin(9), () -> lossApprovals.approve(again.approvalRequestId(), null, again.rowVersion()));
+            claimedVersion = num("SELECT ROW_VER FROM DLV_PICKUP_WAYBILL_ACCIDENT WHERE PICKUP_WAYBILL_ACCIDENT_ID = ?", r.accidentId());
+        }
+        var d = admin(() -> money.decide(kind, r.accidentId(), "APPROVED_FULL", 1000, null, at, claimedVersion));
+        var got = admin(() -> money.received(kind, r.accidentId(), 1000, at, d.rowVersion()));
+        return admin(() -> money.close(kind, r.accidentId(), "SETTLEMENT_CONFIRMED", "배상 대사 완료", got.rowVersion())).accidentId();
+    }
+
+    private com.shop.courier.service.AccidentApprovalService.Outcome askTotalLoss(long accident) {
+        long version = num("SELECT ROW_VER FROM DLV_PICKUP_WAYBILL_ACCIDENT WHERE PICKUP_WAYBILL_ACCIDENT_ID = ?", accident);
+        return admin(() -> lossApprovals.request(com.shop.courier.domain.AccidentKind.PICKUP, accident,
+                new com.shop.courier.service.AccidentApprovalService.Ask("TOTAL_LOSS_CONFIRMATION", 0, null, null, null,
+                    "배상 대사 완료 박스 분실 확정", key(), List.of("%PDF-1.4 합의서".getBytes(java.nio.charset.StandardCharsets.UTF_8))), version));
+    }
+
+    @Test
+    @DisplayName("HX-68: LOST 통보 없는 박스를 다른 관리자가 승인하면 CL-219로 한 번 환불한다")
+    void totalLossApprovalWithoutTrackingLost() {
+        Made m = made(2);
+        String no = book(m, 2).trackingNos().get(0);
+        clock.set(LocalDateTime.of(2026, 12, 15, 12, 0));
+        event(no, "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+        track(no);
+        long b = boxId(no), accident = settledTotalLoss(b);
+        var q = askTotalLoss(accident);
+        assertThat(refunds(m)).isEmpty();
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> lossApprovals.approve(q.approvalRequestId(), null, q.rowVersion()));
+        var done = ActorContext.callAs(Actor.admin(9), () -> lossApprovals.approve(q.approvalRequestId(), null, q.rowVersion()));
+        assertThat(done.statusCd()).isEqualTo("APPROVED");
+        assertThat(item(m)).containsEntry("COURIER_LOST_QTY", 2).containsEntry("ARRIVED_QTY", 0);
+        assertThat(refunds(m)).containsExactly(paid(m));
+        assertThat(ledgers(m)).isZero();
+        assertThat(num("SELECT LOSS_PICKUP_WAYBILL_ACCIDENT_ID FROM DLV_PICKUP_WAYBILL_ITEM WHERE PICKUP_WAYBILL_ID = ? AND PICKUP_REQUEST_ITEM_ID = ?", b, m.itemId())).isEqualTo(accident);
+        assertThatThrownBy(() -> ActorContext.callAs(Actor.admin(9), () -> lossApprovals.approve(q.approvalRequestId(), null, done.rowVersion()))).isInstanceOf(BusinessException.class);
+        noThreeWayViolation();
+    }
+
+    @Test
+    @DisplayName("HX-68: 같은 박스의 두 사고를 동시에 승인해도 분실 수량과 환불은 한 번만 저장한다")
+    void totalLossDifferentAccidentsRace() throws Exception {
+        Made m = made(2);
+        String no = book(m, 2).trackingNos().get(0);
+        clock.set(LocalDateTime.of(2026, 12, 15, 12, 0));
+        event(no, "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+        track(no);
+        long b = boxId(no);
+        var first = askTotalLoss(settledTotalLoss(b));
+        var second = askTotalLoss(settledTotalLoss(b));
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var tasks = new java.util.ArrayList<java.util.concurrent.Future<String>>();
+            for (var q : List.of(first, second)) tasks.add(pool.submit(() -> {
+                start.await();
+                return ActorContext.callAs(Actor.admin(9), () -> lossApprovals.approve(q.approvalRequestId(), null, q.rowVersion())).statusCd();
+            }));
+            start.countDown();
+            assertThat(List.of(tasks.get(0).get(30, java.util.concurrent.TimeUnit.SECONDS), tasks.get(1).get(30, java.util.concurrent.TimeUnit.SECONDS)))
+                .containsExactlyInAnyOrder("APPROVED", "INVALIDATED");
+        }
+        assertThat(refunds(m)).containsExactly(paid(m));
+        assertThat(item(m)).containsEntry("COURIER_LOST_QTY", 2);
+        noThreeWayViolation();
+    }
+
+    @Test
+    @DisplayName("HX-68: 같은 요청의 동시 승인도 한 번만 반영한다")
+    void totalLossSameRequestRace() throws Exception {
+        Made m = made(1);
+        String no = book(m, 1).trackingNos().get(0);
+        clock.set(LocalDateTime.of(2026, 12, 15, 12, 0));
+        event(no, "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+        track(no);
+        var q = askTotalLoss(settledTotalLoss(boxId(no)));
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<Boolean> task = () -> {
+                start.await();
+                try {
+                    return ActorContext.callAs(Actor.admin(9), () -> lossApprovals.approve(q.approvalRequestId(), null, q.rowVersion())).statusCd().equals("APPROVED");
+                } catch (BusinessException e) {
+                    assertThat(e.code()).isEqualTo(ErrorCode.ACCIDENT_STATE_CONFLICT);
+                    return false;
+                }
+            };
+            var a = pool.submit(task); var b = pool.submit(task);
+            start.countDown();
+            assertThat(List.of(a.get(30, java.util.concurrent.TimeUnit.SECONDS), b.get(30, java.util.concurrent.TimeUnit.SECONDS)))
+                .containsExactlyInAnyOrder(true, false);
+        }
+        assertThat(refunds(m)).containsExactly(paid(m));
+    }
+
+    @Test
+    @DisplayName("HX-68: 요청 뒤 종결 조건이 바뀌면 승인 대신 무효로 남긴다")
+    void totalLossChangedSettlementInvalidates() {
+        Made m = made(1);
+        String no = book(m, 1).trackingNos().get(0);
+        clock.set(LocalDateTime.of(2026, 12, 15, 12, 0));
+        event(no, "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+        track(no);
+        long accident = settledTotalLoss(boxId(no));
+        var q = askTotalLoss(accident);
+        jdbc.update("UPDATE DLV_PICKUP_WAYBILL_ACCIDENT SET ACCIDENT_CLOSE_REASON_CD = 'LIABILITY_EXPIRED' WHERE PICKUP_WAYBILL_ACCIDENT_ID = ?", accident);
+        assertThat(ActorContext.callAs(Actor.admin(9), () -> lossApprovals.approve(q.approvalRequestId(), null, q.rowVersion())).statusCd()).isEqualTo("INVALIDATED");
+        assertThat(refunds(m)).isEmpty();
+        assertThat(item(m)).containsEntry("COURIER_LOST_QTY", 0);
+    }
+
+    @Test
+    @DisplayName("HX-68: 요청 때 전부 분실·승인·대사 종결 조건을 모두 확인한다")
+    void totalLossRequestRequiresSettledApproval() {
+        Made m = made(1);
+        String no = book(m, 1).trackingNos().get(0);
+        clock.set(LocalDateTime.of(2026, 12, 15, 12, 0));
+        event(no, "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+        track(no);
+        long accident = settledTotalLoss(boxId(no));
+        // DB 제약 안에서 가능한 다른 상태로 바꾸어 제품의 요청 조건을 검사한다.
+        jdbc.update("UPDATE DLV_PICKUP_WAYBILL_ACCIDENT SET ACCIDENT_TYPE_CD = 'DELAY' WHERE PICKUP_WAYBILL_ACCIDENT_ID = ?", accident);
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> askTotalLoss(accident));
+        jdbc.update("UPDATE DLV_PICKUP_WAYBILL_ACCIDENT SET ACCIDENT_TYPE_CD = 'TOTAL_LOSS', ACCIDENT_CLOSE_REASON_CD = 'LIABILITY_EXPIRED' WHERE PICKUP_WAYBILL_ACCIDENT_ID = ?", accident);
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> askTotalLoss(accident));
+        jdbc.update("UPDATE DLV_PICKUP_WAYBILL_ACCIDENT SET ACCIDENT_STATUS_CD = 'COMPENSATION_DECIDED', ACCIDENT_CLOSE_REASON_CD = NULL WHERE PICKUP_WAYBILL_ACCIDENT_ID = ?", accident);
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> askTotalLoss(accident));
+        assertThat(refunds(m)).isEmpty();
+        assertThat(num("SELECT COUNT(*) FROM DLV_ACCIDENT_APPROVAL_REQUEST WHERE PICKUP_WAYBILL_ACCIDENT_ID = ?", accident)).isZero();
+    }
 }

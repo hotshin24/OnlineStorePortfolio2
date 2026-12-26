@@ -196,6 +196,35 @@ public class PickupCountService {
         Waybill w = k.waybill(waybillId);
         PickupRequestService.version(w.rowVer, rowVersion, waybillId);
         stop(lossBlocked(k, w));
+        return writeLoss(k, w, null, adminId, now);
+    }
+
+    /** 사고 승인에서만 사용한다. 주문·회수부터 잠근 상태로 미확정 여부를 다시 확인한다. */
+    public void checkAccidentLoss(long waybillId) {
+        Locked k = locks.byWaybill(waybillId, true);
+        stop(accidentLossBlocked(k, k.waybill(waybillId)));
+    }
+
+    @Transactional
+    public PickupResult confirmAccidentLoss(long waybillId, long accidentId, long adminId) {
+        Locked k = locks.byWaybill(waybillId, true);
+        Waybill w = k.waybill(waybillId);
+        stop(accidentLossBlocked(k, w));
+        // 관리자 확정이다. 택배사 추적 이벤트나 이벤트 시각은 만들지 않는다.
+        w.pickupWaybillStatusCd = PickupCodes.code(PickupWaybillState.LOST);
+        return writeLoss(k, w, accidentId, adminId, now());
+    }
+
+    private static String accidentLossBlocked(Locked k, Waybill w) {
+        if (Locked.state(w) == PickupWaybillState.ARRIVED || Locked.state(w) == PickupWaybillState.FAILED || Locked.state(w) == PickupWaybillState.CANCELED)
+            return "도착하거나 실패·취소된 박스는 분실 확정할 수 없습니다.";
+        if (k.linesOf(w.pickupWaybillId).isEmpty() || k.linesOf(w.pickupWaybillId).stream().anyMatch(l -> l.countedQty != null || l.lossPickupWaybillAccidentId != null || (k.closed(l.pickupRequestItemId) && !k.withdrawn(l.pickupRequestItemId))))
+            return "이미 확정했거나 끝난 회수의 박스입니다.";
+        return null;
+    }
+
+    private PickupResult writeLoss(Locked k, Waybill w, Long accidentId, long adminId, LocalDateTime now) {
+        long waybillId = w.pickupWaybillId;
         for (Line l : k.linesOf(waybillId)) {
             l.countedQty = 0;
             l.countMethodCd = "BOX_LOST";
@@ -204,6 +233,7 @@ public class PickupCountService {
             // 철회한 상품이 이 박스에 들어 있었는지는 알 수 없다. 예외 처리함에 올리고 사람이 증거를 보고 고른다 (DC-271 A에 이은 답, 2026-12-25 08:26)
             if (!k.withdrawn(l.pickupRequestItemId)) {
                 l.courierLostQty = l.bookedQty;
+                if (accidentId != null) l.lossPickupWaybillAccidentId = accidentId;
                 l.differenceResolvedAt = now;
                 l.differenceResolvedByAdminUserId = adminId;
             }

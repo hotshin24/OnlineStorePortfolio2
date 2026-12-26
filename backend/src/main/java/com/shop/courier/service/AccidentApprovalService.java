@@ -47,12 +47,15 @@ public class AccidentApprovalService {
     private final CompensationService money;
     private final AccidentApprovalMapper mapper;
     private final SourcingFiles files;
+    private final com.shop.pickup.service.PickupCountService counts;
+    static final String TOTAL_LOSS = "TOTAL_LOSS_CONFIRMATION";
 
-    public AccidentApprovalService(AccidentService accidents, CompensationService money, AccidentApprovalMapper mapper, SourcingFiles files) {
+    public AccidentApprovalService(AccidentService accidents, CompensationService money, AccidentApprovalMapper mapper, SourcingFiles files, com.shop.pickup.service.PickupCountService counts) {
         this.accidents = accidents;
         this.money = money;
         this.mapper = mapper;
         this.files = files;
+        this.counts = counts;
     }
 
     /** 같은 요청 키로 다시 오면 처음 것을 돌려준다 */
@@ -61,6 +64,7 @@ public class AccidentApprovalService {
         String key = key(in.requestKey());
         text(in.reason(), "요청 사유");
         if (in.files() == null || in.files().isEmpty() || in.files().size() > MAX_FILES) throw invalid("증빙 파일을 1개에서 " + MAX_FILES + "개까지 붙여 주세요.");
+        accidents.lockForRefund(kind, accidentId);
         Locked k = accidents.locked(kind, accidentId, null);
         AccidentApprovalRow same = mapper.findByKey(key);
         if (same != null) {
@@ -85,7 +89,7 @@ public class AccidentApprovalService {
         r.recoveredDt = in.recoveredDt();
         r.recoveredItemConditionCn = in.recoveredItemCondition() == null || in.recoveredItemCondition().isBlank() ? null : in.recoveredItemCondition().strip();
         r.requestReasonCn = in.reason().strip();
-        Plan p = money.plan(k, r);
+        Plan p = plan(k, r);
         r.maxClaimAmt = p.max();
         r.currentClaimAmt = p.current();
         r.agreedAmt = p.agreed();
@@ -96,6 +100,22 @@ public class AccidentApprovalService {
         r.evidenceJson = evidence(accidentId, in.files());
         mapper.insert(r);
         return outcome(r);
+    }
+
+    private Plan plan(Locked k, AccidentApprovalRow r) {
+        if (!TOTAL_LOSS.equals(r.approvalTypeCd)) return money.plan(k, r);
+        var a = k.row();
+        if (k.kind() != AccidentKind.PICKUP || !"TOTAL_LOSS".equals(a.accidentTypeCd)
+                || !"CLOSED".equals(a.accidentStatusCd) || !"SETTLEMENT_CONFIRMED".equals(a.accidentCloseReasonCd)
+                || !("APPROVED_FULL".equals(a.compensationDecisionCd) || "APPROVED_PARTIAL".equals(a.compensationDecisionCd))
+                || a.compensationApprovedAmt == null || a.compensationApprovedAmt <= 0
+                || !Objects.equals(a.compensationApprovedAmt, a.compensationReceivedAmt))
+            throw conflict("배상을 인정받아 전액 수령하고 대사를 끝낸 회수 전부 분실 사고만 확정할 수 있습니다.");
+        if (r.agreedAmt != 0 || r.accidentCloseReasonCd != null || r.recoveredDt != null || r.recoveredItemConditionCn != null)
+            throw invalid("분실 확정은 금액 0이며 종결·회수상품 입력은 비워 주세요.");
+        counts.checkAccidentLoss(k.box().waybillId);
+        var c = money.claimed(k.kind(), r.accidentId(), a);
+        return new Plan(c.max(), a.compensationClaimAmt == null ? 0 : a.compensationClaimAmt, 0, null);
     }
 
     private static final String STALE = "요청한 뒤 사고가 바뀌었습니다.";
@@ -109,11 +129,12 @@ public class AccidentApprovalService {
         stop(approveBlocked(k, r, me()));
         if (r.accidentRowVer != k.row().rowVer) return decide(k, r, "INVALIDATED", STALE, null);
         try {
-            Plan p = money.plan(k, r);   // 행 버전이 같아도 날짜나 같은 박스의 다른 사고 때문에 조건이 달라질 수 있다
+            Plan p = plan(k, r);   // 행 버전이 같아도 날짜나 같은 박스의 다른 사고 때문에 조건이 달라질 수 있다
             if (p.max() != r.maxClaimAmt || p.agreed() != r.agreedAmt || !Objects.equals(p.previousId(), r.previousAccidentId())) return decide(k, r, "INVALIDATED", STALE, null);
         } catch (BusinessException e) {
             return decide(k, r, "INVALIDATED", e.getMessage(), null);
         }
+        if (TOTAL_LOSS.equals(r.approvalTypeCd)) counts.confirmAccidentLoss(k.box().waybillId, r.accidentId(), me());
         return decide(k, r, "APPROVED", reason, money.apply(k, r, me()));
     }
 
@@ -146,7 +167,7 @@ public class AccidentApprovalService {
 
     static String approveBlocked(AccidentApprovalRow r, CompensationService.Claimed c, long admin) {
         if (decided(r) != null) return decided(r);
-        return r.requestedByAdminUserId == admin ? "내가 요청한 것은 승인하거나 반려할 수 없습니다." : CompensationService.approveBlocked(c, admin);
+        return r.requestedByAdminUserId == admin ? "내가 요청한 것은 승인하거나 반려할 수 없습니다." : TOTAL_LOSS.equals(r.approvalTypeCd) ? null : CompensationService.approveBlocked(c, admin);
     }
 
     static String withdrawBlocked(AccidentApprovalRow r, long admin) {
@@ -159,6 +180,7 @@ public class AccidentApprovalService {
     private Locked lockAccident(long id) {
         AccidentApprovalRow r = mapper.find(id);
         if (r == null) throw notFound();
+        accidents.lockForRefund(r.kind(), r.accidentId());
         return accidents.locked(r.kind(), r.accidentId(), null);
     }
 

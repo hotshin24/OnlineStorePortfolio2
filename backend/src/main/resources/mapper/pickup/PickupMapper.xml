@@ -267,6 +267,7 @@
            SET COUNTED_QTY = #{countedQty}, COUNT_METHOD_CD = #{countMethodCd}, COUNTED_AT = #{countedAt}, COUNTED_BY_ADMIN_USER_ID = #{countedByAdminUserId},
                COURIER_LOST_QTY = #{courierLostQty}, NOT_PACKED_QTY = #{notPackedQty}, OTHER_BOX_QTY = #{otherBoxQty}, COURIER_DAMAGED_QTY = #{courierDamagedQty},
                DIFFERENCE_RESOLVED_AT = #{differenceResolvedAt}, DIFFERENCE_RESOLVED_BY_ADMIN_USER_ID = #{differenceResolvedByAdminUserId},
+               LOSS_PICKUP_WAYBILL_ACCIDENT_ID = #{lossPickupWaybillAccidentId},
                PREVIOUS_COUNTED_QTY = #{previousCountedQty}, COUNT_CORRECTED_AT = #{countCorrectedAt},
                COUNT_CORRECTED_BY_ADMIN_USER_ID = #{countCorrectedByAdminUserId}, COUNT_CORRECTION_REASON_CN = #{countCorrectionReasonCn}, ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
