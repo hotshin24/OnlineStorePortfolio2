@@ -62,10 +62,10 @@ function fold(items: TreeItem[], W: number, H: number): Placed[] {
   }
 }
 
-export function Treemap({ label, items, format, height = 320 }: { label: string; items: TreeItem[]; format: (n: number) => string; height?: number }) {
+export function Treemap({ showTable = true, label, items, format, height = 320 }: { showTable?: boolean; label: string; items: TreeItem[]; format: (n: number) => string; height?: number }) {
   const { ref, width } = useChartWidth();
   const shown = items.filter((i) => i.value > 0);
-  if (shown.length === 0) return <><EmptyChart title={items.length ? `${label}: 모두 0 이하` : label} /><BiDataTable label={label} heads={["이름","값","증감"]} rows={items.map(i=>[i.label,format(i.value),i.change==null?"비교 없음":`${i.change}%`])}/></>;
+  if (shown.length === 0) return <><EmptyChart title={items.length ? `${label}: 모두 0 이하` : label} />{showTable && <BiDataTable label={label} heads={["이름","값","증감"]} rows={items.map(i=>[i.label,format(i.value),i.change==null?"비교 없음":`${i.change}%`])}/>}</>;
   const H = width < 480 ? height * 1.25 : height;
   return (
     <><div ref={ref} className={styles.map} role="group" aria-label={label} style={{ height: H }}>
@@ -73,7 +73,7 @@ export function Treemap({ label, items, format, height = 320 }: { label: string;
         <div key={g.name} style={{ position: "absolute", left: g.box.x, top: g.box.y, width: g.box.w, height: g.box.h }}>
           {g.head > 0 && <strong className={styles.groupName}>{g.name}</strong>}
           {g.leaves.map((i) => {
-            const at = { background: i.change == null ? "var(--c-bi-neutral)" : i.change > 0 ? "var(--c-bi-up)" : i.change < 0 ? "var(--c-bi-down)" : "var(--c-bi-neutral)", color: "var(--c-bi-on)", left: i.x + 1, top: i.y + 1, width: Math.max(1, i.w - 2), height: Math.max(1, i.h - 2) }, cls = `${styles.leaf} ${i.soft ? styles.soft : ""}`;
+            const at = { background: i.change === undefined ? "var(--c-series-1)" : i.change === null ? "var(--c-bi-neutral)" : i.change > 0 ? "var(--c-bi-up)" : i.change < 0 ? "var(--c-bi-down)" : "var(--c-bi-neutral)", color: "var(--c-bi-on)", left: i.x + 1, top: i.y + 1, width: Math.max(1, i.w - 2), height: Math.max(1, i.h - 2) }, cls = `${styles.leaf} ${i.soft ? styles.soft : ""}`;
             const words = i.of.length > 1 ? `${i.of.map((x) => x.label).join(", ")} 합계 ${format(i.value)}` : `${g.name ? `${g.name} ` : ""}${i.label} ${format(i.value)}${i.note ? ` ${i.note}` : ""}${i.change == null ? " 비교 없음" : ` 증감 ${i.change}%`}`;
             // 둘째 줄은 달라진 정도(옅은 칸의 까닭), 셋째 줄이 값. 들어가지 않는 셋째 줄은 눈에만 숨긴다
             const body = <>{g.name && <span className={styles.srOnly}>{g.name}</span>}<b>{i.label}</b>{i.change != null && <span>{i.change > 0 ? "↑ +" : i.change < 0 ? "↓ " : "→ "}{i.change}%</span>}{i.note && <span>{i.note}</span>}<span className={i.note && i.h <= 66 ? styles.srOnly : undefined}>{format(i.value)}</span></>;
@@ -81,6 +81,6 @@ export function Treemap({ label, items, format, height = 320 }: { label: string;
           })}
         </div>
       ))}
-    </div><BiDataTable label={label} heads={["이름","값","증감"]} rows={items.map(i=>[i.label,format(i.value),i.change==null?"비교 없음":`${i.change}%`])}/></>
+    </div>{showTable && <BiDataTable label={label} heads={["이름","값","증감"]} rows={items.map(i=>[i.label,format(i.value),i.change==null?"비교 없음":`${i.change}%`])}/>}</>
   );
 }

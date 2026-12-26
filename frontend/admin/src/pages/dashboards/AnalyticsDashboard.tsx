@@ -1,4 +1,4 @@
-import { CompareChart } from "../../components/ui/CompareChart";
+import { DailyTrend } from "./DailyTrend";
 import { Link, useSearchParams } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num, shortWon, won } from "../../lib/format";
@@ -51,7 +51,7 @@ export function AnalyticsDashboard() {
               link={can(me, "SYS_STAT_SALES") ? <Link to={`/stats/sales?from=${p.from}&to=${p.to}`}>매출 통계 ›</Link> : undefined}>
               <p className={d.cellSub}>과거 매출은 일별 집계 값입니다. 원장 대조가 끝나지 않아 결산 확정값으로 사용하지 마세요.</p>
               <div className={d.stack}>
-                <KpiGrid colored label="매출 요약" items={[
+                <KpiGrid showTable={false} colored label="매출 요약" items={[
                   { key: "amt", label: "총 매출 (순매출)", value: n(s.totalAmt), format: won, delta: n(s.totalAmt) - n(s.prevTotalAmt), deltaFormat: won,
                     deltaLabel: totalPct == null ? "앞 기간 대비" : `앞 기간 대비 ${totalPct}%` },
                   { key: "paid", label: "결제 완료 주문", value: n(s.paidOrderCnt), unit: "건" },
@@ -61,8 +61,8 @@ export function AnalyticsDashboard() {
                 ]} />
 
                 <div className={d.stack}>
-                  <CompareChart height={300} title="일별 순매출" name="순매출" points={trend.map((r) => ({ label: String(r.dt).slice(5), value: typeof r.netSalesAmt === "number" ? r.netSalesAmt : null }))} format={won} tick={shortWon} />
-                  <DonutChart title="첫 구매·재구매 고객 비율" totalLabel="구매자" format={(v) => `${num(v)}명`} parts={[{ label: "첫 구매", value: first }, { label: "재구매", value: repeat }]} />
+                  <DailyTrend title="일별 순매출" rows={trend} today={data.baseAt.slice(0, 10)} fields={[{ key: "netSalesAmt", name: "순매출" }]} format={won} tick={shortWon} />
+
                 </div>
                 <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
@@ -88,7 +88,7 @@ export function AnalyticsDashboard() {
                 link={<Link to="/stats/members/attribution">유입 경로 통계 ›</Link>}>
                 <div className={sources.length === 0 ? d.stack : d.two}>
                   {sources.length === 0 ? <p className={d.cellSub}>이 기간 가입이 없습니다.</p> : (
-                    <DonutChart title="가입 유입 출처 (위 5 + 기타)" format={(v) => `${num(v)}명`} totalLabel="가입"
+                    <DonutChart showTable={false} title="가입 유입 출처 (위 5 + 기타)" format={(v) => `${num(v)}명`} totalLabel="가입"
                       parts={sources.map((r) => ({ label: src(r), value: n(r.joinCnt) }))} />
                   )}
                   <ul className={d.ranks} aria-label="유입 출처 요약">
@@ -117,7 +117,7 @@ export function AnalyticsDashboard() {
               </Section>
               <Section id="an-customer" title="고객 비교" note="이 기간에 결제한 회원 · 그 전 결제 이력 유무">
                 <div className={d.stack}>
-                {buyers > 0 ? <DonutChart title="첫 구매자·재구매자 구성비" totalLabel="구매자" format={(v) => `${num(v)}명`} parts={[{ label: "첫 구매자", value: first }, { label: "재구매자", value: repeat }]} /> : <p className={d.cellSub}>이 기간에 결제한 회원이 없어 구매자 구성비를 계산하지 않습니다.</p>}
+                {buyers > 0 ? <DonutChart showTable={false} title="첫 구매자·재구매자 구성비" totalLabel="구매자" format={(v) => `${num(v)}명`} parts={[{ label: "첫 구매자", value: first }, { label: "재구매자", value: repeat }]} /> : <p className={d.cellSub}>이 기간에 결제한 회원이 없어 구매자 구성비를 계산하지 않습니다.</p>}
                 <p className={d.cellSub}>앞 기간: 첫 구매자 {num(n(cu.prevFirst))}명 · 재구매자 {num(n(cu.prevRepeat))}명</p>
                 <div className={d.emptyBox}><p>첫 방문자 vs 재방문자: 외부 분석 도구</p></div>
                 </div>

@@ -1,4 +1,4 @@
-import { DonutChart } from "../../components/ui/DonutChart";
+import { StageBars } from "../../components/ui/StageBars";
 import { useQuery } from "@tanstack/react-query";
 import { fetchSupplyDeadlines } from "../../lib/orders";
 import { KpiGrid } from "../../components/ui/KpiGrid";
@@ -8,7 +8,7 @@ import { SortHead, type SortDir } from "../../components/ui/SortHead";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num, shortWon, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
-import { LineChart } from "../../components/ui/LineChart";
+import { DailyTrend } from "./DailyTrend";
 import { TodoGrid, type TodoCell } from "../../components/ui/TodoGrid";
 import table from "../../components/ui/Table.module.css";
 import { DashboardFrame, Section } from "./DashboardFrame";
@@ -35,19 +35,27 @@ export function OrdersDashboard() {
           list.filter(([k]) => k in src).map(([key, label, to]) => ({ key, label, count: n(src[key]), to }));
         return (
           <>
-            <KpiGrid colored label="오늘 주문 요약" items={[
+            <KpiGrid showTable={false} colored label="오늘 주문 요약" items={[
               { key: "count", label: "오늘 주문", value: n(t.orderCnt), unit: "건", sub: `${today} · 진행 중` },
               { key: "order", label: "오늘 주문 금액", value: n(t.orderAmt), format: won, sub: `${num(n(t.orderCnt))}건 · 이번 달 ${won(n(m.orderAmt))} / ${num(n(m.orderCnt))}건`, to: `/orders?from=${monthFrom}&to=${today}` },
               { key: "paid", label: "오늘 실결제", value: n(t.paidAmt), format: won, sub: `${num(n(t.paidCnt))}건 · 이번 달 ${won(n(m.paidAmt))} / ${num(n(m.paidCnt))}건`, to: `/orders?paidFrom=${monthFrom}&paidTo=${today}&excludeTest=true` },
               ...(pay ? [{ key: "refund", label: "오늘 환불", value: n(t.refundAmt), format: won, sub: `이번 달 ${won(n(m.refundAmt))} / ${num(n(m.refundRequestCompletedCnt))}건`, to: `/refund-requests?status=COMPLETED&from=${monthFrom}&to=${today}` }] : []),
             ]} />
-            <div className={d.insights}>
+            <Section id="ord-flow" title="주문 단계 흐름" note="최근 92일 · 지금 각 단계에 머문 주문 수 (단계 간 전환율 아님)">
+              <StageBars label="결제 대기 → 출고 준비 → 배송 중 → 배송 완료 → 구매 확정" stages={[
+                ["PAYMENT_PENDING", "결제 대기"], ["PAID", "결제 완료"], ["SHIPMENT_REQUESTED", "출고 준비"],
+                ["PARTIALLY_SHIPPED", "부분 출고"], ["SHIPPED", "배송 중"], ["DELIVERED", "배송 완료"], ["COMPLETED", "구매 확정"],
+              ].flatMap(([key, name]) => {
+                const flow = rows(sec<Row>(data, "stageFlow")?.orderCounts).find(r => r.statusCd === key);
+                return flow ? [{ key, name, count: n(flow.orderCnt) }] : [];
+              })} />
+              {!sec<Row>(data, "stageFlow") && <p>단계별 주문 자료가 제공되지 않았습니다.</p>}
+              <p className={d.cellSub}>취소·반품·결제 만료는 진행 단계에서 제외합니다. 오늘 처리한 건수와는 기준이 다릅니다.</p>
+            </Section>
+            <div className={d.stack}>
             <Section id="ord-trend" title="최근 14일 결제·환불" note="주문 금액과 건수는 표로 보기에서 확인">
               <div className={d.stack}>
-                <LineChart height={300} title="최근 14일 실결제 (선)·환불 (막대)" labels={trend.map((r) => String(r.dt).slice(5))} format={won} tick={shortWon}
-                  series={[
-                    { name: "실결제", values: trend.map((r) => typeof r.paidAmt === "number" ? r.paidAmt : null) },
-                  ]} bars={pay ? { name: "환불 (막대)", values: trend.map((r) => typeof r.refundAmt === "number" ? r.refundAmt : null) } : undefined} />
+                <DailyTrend title="주문 일별 추이" rows={trend} today={today} fields={[{ key: "paidAmt", name: "실결제" }, ...(pay ? [{ key: "refundAmt", name: "환불" }] : [])]} format={won} tick={shortWon} />
                 <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
                     <thead>
@@ -71,10 +79,7 @@ export function OrdersDashboard() {
                 </div></details>
               </div>
             </Section>
-              <Section id="ord-mix" title="현재 주문 상태 구성" note="최근 92일 · 결제 대기·출고 준비·배송 중만">
-                <DonutChart title="진행 주문의 세 상태" format={(v) => `${num(v)}건`} parts={[["PAYMENT_PENDING", "결제 대기"], ["SHIPMENT_REQUESTED", "출고 준비"], ["SHIPPED", "배송 중"]].filter(([k]) => typeof todo[k] === "number").map(([k, label]) => ({ label, value: n(todo[k]) }))} />
-                <p className={d.cellSub}>보류·환불은 겹칠 수 있어 구성에서 제외합니다.</p>
-              </Section>
+
             </div>
             <div className={d.insights}>
               <Section id="ord-supply" title="공급 기한 구성" note="법정 공급 기한 · 결제 완료 + 3영업일" link={<Link to="/orders/supply-deadlines">기한 목록 ›</Link>}>
