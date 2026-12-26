@@ -24,12 +24,13 @@ test("진행 단계는 서버 값 그대로, 답은 표·안전한 링크·출�
   const log = await fakeAi(page, "admin", [running, running, ok({
     text: "<img src=x onerror=alert(1)> 1건입니다.", tables: [{ columns: ["출고", "상태"], rows: [["S1", "보류"]] }],
     links: [{ label: "출고 목록", path: "/shipments?holdOnly=true" }, { label: "나쁜 링크", path: "https://evil.test" }, { label: "나쁜 링크2", path: "//evil.test" }],
-    sources: [{ label: "출고 조회", readAt: "2026-12-24T16:00:00" }], checkPoints: ["보류 사유"], fake: true })]);
+    sources: [{ label: "출고 조회", readAt: "2026-12-24T16:00:00" }, { label: "재고 조회", readAt: "2026-12-24T16:02:10" }, { label: "규칙" }], checkPoints: ["보류 사유"], fake: true })]);
   await open(page);
   await ask(page);
   await expect(page.getByRole("status").filter({ hasText: "재고를 읽는 중… (자료 2번 조회)" })).toBeVisible();
   const answer = page.getByRole("article", { name: "AI 답" });
   await expect(answer).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답");
+  await expect(answer.getByText("12-24 16:00부터 12-24 16:02 사이에 조회한 자료로 답했습니다. 그 뒤에 바뀐 내용은 들어 있지 않습니다."), "출처를 펼치지 않아도 보인다 (HX-54)").toBeVisible();
   await expect(answer).toContainText("<img src=x");   // 글자로만
   await expect(answer.locator("img")).toHaveCount(0);
   await expect(answer.getByRole("link", { name: "출고 목록" })).toHaveAttribute("href", "/shipments?holdOnly=true");
@@ -317,7 +318,7 @@ test("차례를 오래 기다려도 포기하지 않는다 (시간은 실행이 
 
 test("설계 문서 도우미: 왼쪽 메뉴로 들어가 묻고, 출처와 함께 답을 본다", async ({ page, viewport }) => {
   await adminSession(page, [], [{ agentCd: "DESIGN_DOC", agentNm: "설계 문서 도우미" }]);
-  const log = await fakeAi(page, "admin", [running, ok({ text: "Redis는 쓰지 않습니다.", sources: [{ label: "선행결정 9번" }] })]);
+  const log = await fakeAi(page, "admin", [running, ok({ text: "Redis는 쓰지 않습니다.", sources: [{ label: "선행결정 9번" }] }, { finishedAt: "2026-12-26T10:05:30" })]);
   await page.goto(ADMIN);
   if (viewport!.width < 1024) await page.getByRole("button", { name: "메뉴" }).first().click();
   await page.getByRole("link", { name: "설계 문서 도우미" }).click();
@@ -327,6 +328,7 @@ test("설계 문서 도우미: 왼쪽 메뉴로 들어가 묻고, 출처와 함�
   const a = page.getByRole("article", { name: "AI 답" });
   await expect(a).toContainText("Redis는 쓰지 않습니다.");
   await expect(a).toContainText("선행결정 9번");
+  await expect(a, "조회한 때가 없으면 답한 때").toContainText("12-26 10:05에 답했습니다.");
   expect(log.starts).toHaveLength(1);
   expect(log.starts[0].body).toMatchObject({ agentCd: "DESIGN_DOC", question: "Redis를 쓰지 않는 까닭은?" });
 });

@@ -30,7 +30,8 @@ if ((process.env.AI_L2 ?? "").includes("PERM")) {
       const { styleNo, requestNo } = await material(true);
       scripts(...crossScripts(styleNo).lines);
       const ctx = await request.newContext({ storageState: NOBODY });
-      await adminLogin(ctx, who, ADMIN_PASSWORD);
+      // 같은 관리자가 60초 안에 다시 로그인하면 인증번호를 주지 않는다 (전역 준비가 md.kim으로 먼저 로그인함)
+      await adminLogin(ctx, who, ADMIN_PASSWORD).catch(async (e) => { if (!String(e).includes("VERIFICATION_TOO_SOON")) throw e; await new Promise((x) => setTimeout(x, 62_000)); await adminLogin(ctx, who, ADMIN_PASSWORD); });
       const me = (await (await ctx.get(`${BACKEND}/api/admin/me`)).json()) as { permissions: string[] }, can = (m: string) => me.permissions.includes(`${m}:READ`);
       const open = ((await (await ctx.get(`${BACKEND}/api/admin/ai/agents`)).json()) as { agentCd: string }[]).map((a) => a.agentCd);
       const say = (x: string) => console.log(`PERM|${who}|${x}`);
