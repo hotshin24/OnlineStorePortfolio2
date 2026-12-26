@@ -249,7 +249,11 @@ class VoiceShoppingDbTest {
         Map<String, Object> shown = demoSay(null, "이거 보여 줘", sku.styleNo);
         Map<String, Object> asked = demoSay(shown, "이거 담아 줘", sku.styleNo, sku.skuId);
         assertThat(answer(asked).path("text").asString()).isEqualTo("몇 개 담을까요?");
-        JsonNode added = answer(demoSay(asked, "하나", sku.styleNo)).path("actions").get(0);
+        assertThat(model.requests().getLast().messages().getFirst().text()).contains("[고른 상품", "이거 담아 줘");
+        JsonNode addedAnswer = answer(demoSay(asked, "하나", sku.styleNo));
+        assertThat(addedAnswer.path("actions")).hasSize(1);
+        JsonNode added = addedAnswer.path("actions").get(0);
+        assertThat(addedAnswer.path("text").asString()).isEqualTo("담을게요.");
         assertThat(added.path("type").asString()).isEqualTo("ADD_TO_BAG");
         assertThat(added.path("skuId").asLong()).isEqualTo(sku.skuId);
         assertThat(added.path("qty").asInt()).isEqualTo(1);
