@@ -51,6 +51,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, StockTransferTest.FixedClock.class, TransferArrivalOrderRaceTest.Hooks.class})
 class TransferArrivalOrderRaceTest {
+    @Autowired InventoryPolicy inventoryPolicy;
+
     private static final long SKU = 1, DEST = 1, SOURCE = 6;
     private static final ThreadLocal<String> ROLE = new ThreadLocal<>();
     private static final Map<String, Long> CONNECTIONS = new ConcurrentHashMap<>();
@@ -283,6 +285,9 @@ class TransferArrivalOrderRaceTest {
                 LedgerRow ledger = new LedgerRow();
                 ledger.stockId = exception.stockId; ledger.stockExceptionId = exception.stockExceptionId; ledger.stockLedgerReasonCd = "STOCKTAKE_ADJUSTMENT";
                 ledger.adjustmentDetailReasonCd = "INPUT_ERROR"; ledger.ledgerKeyVal = "RACE_FIXTURE:" + UUID.randomUUID(); ledger.normalDeltaQty = gap;
+                // 근거: inv_content.py IC-110 A·IC-111 A — 실사 조정에는 요청자와 적용 승인 기준을 기록한다.
+                ledger.requestedByAdminUserId = 21L;
+                ledger.approvalThresholdQty = inventoryPolicy.stocktakeApprovalQty();
                 ledger.businessDt = StockTransferTest.NOW.toLocalDate(); ledger.reasonNoteCn = "시험 시작 자료의 원장 맞춤"; stocks.insertLedger(ledger);
                 return null;
             });
