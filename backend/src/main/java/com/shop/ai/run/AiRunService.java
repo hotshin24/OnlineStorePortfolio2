@@ -543,7 +543,8 @@ public class AiRunService {
 
     /** 화면 계약 frontend/shared/aiRun.ts. 토큰과 비용은 주지 않는다 (회의실의 부분별 값만 SYS_AI 조회 권한자에게) */
     private Map<String, Object> view(AiSubject subject, Run r, AiDefinition def) {
-        boolean hidden = r.endedAt != null && !access.viewer(subject).canSee(r.aiRunId, r.aiAgentCd == null ? def.code() : r.aiAgentCd);
+        boolean shut = r.answerEnc != null && props.hiddenChats().contains(r.aiAgentCd == null ? def.code() : r.aiAgentCd);   // 숨기기 전에 받은 답도 열지 않는다 (HX-45). 회의실의 부분으로 나온 답은 회의실이 보인다
+        boolean hidden = shut || r.endedAt != null && !access.viewer(subject).canSee(r.aiRunId, r.aiAgentCd == null ? def.code() : r.aiAgentCd);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("runNo", r.runNo);
         m.put("conversationNo", r.conversationNo);
@@ -592,7 +593,8 @@ public class AiRunService {
             if (def.meeting() && "INTERNAL".equals(r.failureReasonCd) && mapper.findChildViews(r.aiRunId).stream().allMatch(c -> AiMeeting.Skip.is(c.failureReasonCd)))
                 m.put("failure", Map.of("code", "INTERNAL", "message", "시작한 부분이 없습니다. 볼 수 있는 메뉴와 도우미 설정을 확인하거나 다시 질문해 주세요."));
         }
-        if (hidden) m.put("failure", Map.of("code", "NOT_PERMITTED", "message", "권한이 바뀌어 이 답을 볼 수 없습니다."));
+        if (shut) m.put("failure", Map.of("code", "CHAT_CLOSED", "message", "지금은 이 도우미의 답을 열지 않습니다."));
+        else if (hidden) m.put("failure", Map.of("code", "NOT_PERMITTED", "message", "권한이 바뀌어 이 답을 볼 수 없습니다."));
         m.put("acceptedAt", r.acceptedAt);
         m.put("startedAt", r.startedAt);
         m.put("finishedAt", r.endedAt);
