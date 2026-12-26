@@ -79,7 +79,7 @@ export const TEXT = {
   chiefDone: (canceled: boolean, n: number, sent: number, whole: boolean, partial: boolean) => (canceled ? "회의가 중단됨" : n === 0 ? "종합하지 못함" : n < sent ? `확인된 ${n}개로 종합` : !whole ? "일부 자료로 종합" : partial ? "일부를 마치지 못함" : "종합 완료"),
   /** 마지막 AI 호출(보여 줄 차례 고르기)만 실패한 때. 조사와 서버의 종합은 끝났다 */
   noOrder: "AI가 결과의 순서를 정하지 못해 정해 둔 순서로 보입니다. 조회한 값과 결론은 그대로입니다.",
-  stopped: { SPEND_LIMIT: "정해 둔 AI 사용 한도에 닿아 회의를 멈췄습니다. 다시 보내도 같습니다. 담당자에게 알려 주세요.", MODEL_ERROR: "AI와의 연결이 끊기거나 오류가 나서 이번 질문의 결과를 만들지 못했습니다. 다시 시작하면 같은 질문을 처음부터 조사합니다.", SERVER_STOPPED: "서버가 다시 시작되어 회의가 중간에 멈췄습니다. 다시 시작하면 같은 질문을 처음부터 조사합니다." } as Record<string, string>,
+  stopped: { MODEL_ERROR: "AI와의 연결이 끊기거나 오류가 나서 이번 질문의 결과를 만들지 못했습니다. 다시 시작하면 같은 질문을 처음부터 조사합니다.", SERVER_STOPPED: "서버가 다시 시작되어 회의가 중간에 멈췄습니다. 다시 시작하면 같은 질문을 처음부터 조사합니다." } as Record<string, string>,
   notAccepted: "지금은 AI 회의를 할 수 없어 질문이 접수되지 않았습니다. 다시 시도해도 같으면 담당자에게 알려 주세요.",
   absent: "이번 회차 미참여", many: (n: number) => `상품 ${n}개를 확인했습니다`,
   fresh: "앞 회차를 이어 볼 수 없어 새 회의로 물었습니다. 시간이 많이 지나면 앞 회의를 이을 수 없습니다. 이 답에는 앞에서 나온 내용이 들어 있지 않습니다.",

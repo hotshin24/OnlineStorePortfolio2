@@ -161,7 +161,7 @@ function Now({ c, turn, label, no, box, ask, list, before, voice }: { label: str
       {no > 1 && turn.fresh && <p className={form.notice} role="note">{TEXT.fresh}</p>}
       {turn.error && <Fail text={turn.error.status === 403 || turn.error.status === 404 ? TEXT.notFound : turn.error.status === 503 ? TEXT.notAccepted : sendErrorText(turn.error)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} />}
       {turn.stalled && <Fail text="결과가 늦어지고 있습니다. 회의는 아직 끝나지 않았습니다. 계속 확인을 누르면 이어서 기다립니다." retry={() => c.retry(turn)} action="계속 확인" />}
-      {done && run!.status === "FAILED" && <Fail text={TEXT.stopped[run!.failure?.code ?? ""] ?? failureText(run!.failure)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} action="다시 시작" />}
+      {done && run!.status === "FAILED" && <Fail text={run!.failure?.code === "SPEND_LIMIT" ? `${failureText(run!.failure)} 다시 보내도 같습니다. 담당자에게 알려 주세요.` : TEXT.stopped[run!.failure?.code ?? ""] ?? failureText(run!.failure)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} action="다시 시작" />}
       {done && run!.status === "CANCELED" && <p className={form.notice}>회의를 취소했습니다.</p>}
       {!turn.error && (
         <>
