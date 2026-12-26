@@ -6,7 +6,7 @@ import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
+import { refusedTurn, arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
 import { pickBySpeech } from "../../../lib/pickBySpeech";
 import { useMeetingVoice, type VoiceState } from "../../../lib/meetingVoice";
 import { AI_BADGE } from "../../../config/codes";
@@ -106,9 +106,9 @@ function Room({ agent }: { agent: AiAgent }) {
         </ul>)}
       {turn && (
         <ol className={stage.rounds} aria-label="회차">
-          {/* 되묻기만 한 차례는 회차로 세지 않는다: 조사한 것부터 1차 */}
+          {/* 되묻기만 한 차례와 접수되지 않은 질문은 회차로 세지 않는다: 조사한 것부터 1차 */}
           {/* 이어 묻지 못해 새로 시작했으면 거기서부터 다시 1차. 앞 회의의 값을 "1차와 같음"처럼 견주지 않는다 (HX-47) */}
-          {c.turns.map((t, i) => { const old = i < start, before = c.turns.slice(old ? 0 : start, i).filter((x) => !isAsk(x)), no = before.length + 1, label = (old ? TEXT.oldMeeting : "") + (isAsk(t) ? TEXT.askRound : TEXT.round(no)); return (
+          {c.turns.map((t, i) => { const old = i < start, before = c.turns.slice(old ? 0 : start, i).filter((x) => !isAsk(x) && !refusedTurn(x)), no = before.length + 1, label = (old ? TEXT.oldMeeting : "") + (refusedTurn(t) && i < c.turns.length - 1 ? TEXT.refusedRound : isAsk(t) ? TEXT.askRound : TEXT.round(no)); return (
             <li key={t.key} aria-label={label}>
               {i < c.turns.length - 1 ? <Past turn={t} label={label} no={no}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now renewed={start > 0 && i === start} c={c} turn={t} label={label} no={no} box={now} ask={box()} list={waitingFor && <AskList ask={waitingFor} text={readAnswer(run!.answer)?.text} picked={now1.no} hint={now1.hint} near={now1.near} onPick={pick} />} before={before} voice={v.state} />}
             </li>
@@ -217,7 +217,7 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
         <p className={stage.timer} title={runNo && `실행 ${runNo.slice(0, 8)}`}>전체 <b>{(clock.elapsed / 1000).toFixed(1)}초</b></p>
       </div>
       <Board list={l} agents={AGENTS} clock={clock} status={status} ended={chief} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
-        {ok && first ? <Insight lead={otherPeriod} m={first} told={found!.compareText ?? found!.conclusions.get(first.styleNo)} card={card} others={others} answer={again && done && over.every(good)} fake={readAnswer(run!.answer)?.fake === true} />
+        {ok && first ? <Insight lead={<>{otherPeriod}{reads.get("PRICE_REVIEW") === "EMPTY" && !first.discount && <p className={form.notice} role="note" data-say>{TEXT.noRequest}</p>}</>} request={reads.get("PRICE_REVIEW") !== "EMPTY" || !!first.discount} m={first} told={found!.compareText ?? found!.conclusions.get(first.styleNo)} card={card} others={others} answer={again && done && over.every(good)} fake={readAnswer(run!.answer)?.fake === true} />
           : ok && found && found.conclusions.size > 0 ? (   /* 상품이 여럿이고 갈린 판단이 없음: 서버가 상품마다 쓴 결론 (HX-43) */
             <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="many-h">{otherPeriod}<h2 id="many-h">{TEXT.many(found.conclusions.size)}</h2><ul>{[...found.conclusions].map(([no, x]) => <li key={no}><b>{no}</b><span data-say>{x}</span></li>)}</ul>{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
           : ok && found && found.keyLines.length > 0 ? (   /* 견줄 상품이 없는 질문: 서버가 조회한 값으로 쓴 핵심 줄 (HX-49) */

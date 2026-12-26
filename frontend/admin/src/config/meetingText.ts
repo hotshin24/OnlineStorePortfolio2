@@ -34,7 +34,7 @@ export const TEXT = {
   assign: "업무 배정",
   merge: "종합",
   dbValue: "DB 조회값",
-  assume: (n: number, unit: string) => `예상 판매 금액: 주문 가능 재고 ${n.toLocaleString("ko-KR")}${unit}${unit === "장" ? "이" : "가"} 모두 팔린다고 가정`, askRound: "확인",
+  assume: (n: number, unit: string) => `예상 판매 금액: 주문 가능 재고 ${n.toLocaleString("ko-KR")}${unit}${unit === "장" ? "이" : "가"} 모두 팔린다고 가정`, askRound: "확인", refusedRound: "접수 안 됨",
   askTitle: (n: number) => `결재를 기다리는 할인 요청이 ${n}건입니다. 어느 요청을 볼까요?`, askHow: "번호나 할인율을 말하거나 줄을 고르세요. 그다음 보내기를 누르면 조사합니다.",
   askPicked: (n: number, name: string) => `${n}번 ${name}, 이 요청으로 봅니다. 보내기를 누르면 조사합니다.`, askMany: (l: number[]) => `${l.join("번, ")}번이 해당합니다. 어느 것인가요?`, askNone: "목록에 없는 말입니다. 번호로 말하거나 줄을 골라 주세요.",
   slot: "결과를 기다리는 중", slotEnded: "조회를 마쳤습니다. 종합할 때 보입니다", detail: "분석 내용 및 근거", basisOpen: "근거",
@@ -65,7 +65,7 @@ export const TEXT = {
   /** 재고는 그 옵션 하나의 것이다. 상품 전체로 읽히지 않게 옵션을 문장에 넣는다 */
   stockNow: (option: string, qty: string, unit: string) => `${option}의 주문 가능 재고는 ${qty}${unit}입니다.`,
   /** 2차의 물음에 답하는 고정 문장. AI가 승인이나 반려를 권하지 않는다 */
-  answerLine: "승인할지는 관리자가 정합니다. 판단에 필요한 사실을 다시 확인했습니다.",
+  answerLine: "승인할지는 관리자가 정합니다. 판단에 필요한 사실을 다시 확인했습니다.", noRequest: "가격 심사 에이전트가 조회한 할인 요청은 0건입니다. 아래는 함께 조회한 다른 자료의 결과입니다.",
   authority: "최종 승인 권한은 관리자에게 있습니다.",
   links: { stock: "재고 상세", price: "가격 요청 상세", simulate: "할인 시뮬레이션" },
   others: "다른 교차 분석",

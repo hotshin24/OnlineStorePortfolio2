@@ -63,6 +63,8 @@ export function readMeeting(answer: unknown): Meeting | null {
 }
 
 /** 질문에 붙인 것이 상품인가 가격 요청인가 */
+/** 서버가 접수하지 않은 질문 (앞 질문에 답하는 중, 한도 등). 조사한 것이 없으므로 회차로 세지 않는다 */
+export const refusedTurn = (t: { error?: unknown; runNo?: string }) => !!t.error && !t.runNo;
 export const styleOf = (t?: { context?: { screenCd: string; targetNo?: string } }) => (t?.context?.screenCd === "STYLE_DETAIL" ? (t.context.targetNo ?? null) : null);
 export const requestOf = (t?: { context?: { screenCd: string; targetNo?: string } }) => (t?.context?.screenCd === "PRICE_REQUEST" ? (t.context.targetNo ?? null) : null);
 
@@ -122,7 +124,7 @@ export const missingWith = (missing: string[], l: Child[], m: Meeting | null) =>
 
 /** 매일 검증의 말. 대상이 모두 끝나지 않았으면 결론을 내리지 않는다 */
 export function systemCheckText(k: SystemCheck): string[] {
-  return [k.finished ? `대상 검사 작업 ${k.jobCnt}개 모두 끝남` : `대상 검사 작업 ${k.jobCnt}개 중 ${k.doneCnt}개만 끝남`, `위반이 나온 검사 ${k.violatedCnt}개`, k.unverifiedCnt > 0 ? `확인하지 못한 검사 ${k.unverifiedCnt}개` : ""].filter(Boolean);
+  return [k.finished ? `대상 검사 작업 ${k.jobCnt}개 모두 끝남` : k.doneCnt < k.jobCnt ? `대상 검사 작업 ${k.jobCnt}개 중 ${k.doneCnt}개만 끝남` : `대상 검사 작업 ${k.jobCnt}개는 끝났지만 확인하지 못한 검사가 있음`, `위반이 나온 검사 ${k.violatedCnt}개`, k.unverifiedCnt > 0 ? `확인하지 못한 검사 ${k.unverifiedCnt}개` : ""].filter(Boolean);
 }
 
 /** 종합 카드의 값 셋. 서버의 규칙이 정해진 모양으로 쓴 근거 문장에서만 읽고, 읽지 못하면 없는 것으로 둔다 */
