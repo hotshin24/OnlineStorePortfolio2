@@ -1,4 +1,3 @@
-import { ColorKpi } from "../../components/ui/ColorKpi";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -60,7 +59,7 @@ function TodoPanel() {
         <div key={g.name} className={h.todoGroup}>
           <div className={h.todoName}>{g.name}</div>
           {/* 공용 할 일 칸 (관리자 33에서 공용으로 옮김) */}
-          <TodoGrid label={g.name} cells={[...g.items].sort((a, b) => Number(["SUPPLY_OVERDUE", "REFUND_DUE"].includes(b.key)) - Number(["SUPPLY_OVERDUE", "REFUND_DUE"].includes(a.key)) || data!.counts[b.key] - data!.counts[a.key]).map((i) => ({ key: i.key, label: i.label, count: data!.counts[i.key], to: i.to(today) }))} />
+          <TodoGrid label={g.name} cells={[...g.items].sort((a, b) => Number(["SUPPLY_OVERDUE", "REFUND_DUE"].includes(b.key)) - Number(["SUPPLY_OVERDUE", "REFUND_DUE"].includes(a.key)) || data!.counts[b.key] - data!.counts[a.key]).map((i) => ({ key: i.key, label: i.label, count: data!.counts[i.key], late: i.key === "SUPPLY_OVERDUE" && data!.counts[i.key] > 0, to: i.to(today) }))} />
         </div>
       ))}
     </section>
@@ -90,7 +89,7 @@ function PeriodTable({ tab, today }: { tab: FlowTab; today: string }) {
     </tr>
   );
   return (
-    <div className={table.wrap}>
+    <details><summary>표로 보기</summary><div className={table.wrap}>
       <table className={table.table}>
         <thead><tr><th>기간</th>{tab.cols.map((c) => <th key={c.key} className={table.num}>{c.label}</th>)}</tr></thead>
         <tbody>
@@ -105,7 +104,7 @@ function PeriodTable({ tab, today }: { tab: FlowTab; today: string }) {
           {line("최근 30일 합계", t30)}
         </tbody>
       </table>
-    </div>
+    </div></details>
   );
 }
 
@@ -149,11 +148,6 @@ function FlowPanel({ me }: { me: Me }) {
         {tab.loading && <Loading />}
         {tab.rows && (
           <div className={h.flow}>
-            <ColorKpi label="오늘 현황" items={list.flatMap((t, i) => {
-              const r = t.rows?.find((r) => String(r[t.dateKey]) === today);
-              const key = t.id === "sales" ? "netSalesAmt" : t.id === "orders" ? "paidOrderCnt" : "joinCnt";
-              return r && typeof r[key] === "number" ? [{ key: t.id, name: t.id === "sales" ? "오늘 순매출" : t.id === "orders" ? "오늘 결제 주문" : "오늘 가입", value: n0(r[key]), format: t.id === "sales" ? won : num, unit: t.id === "sales" ? undefined : t.id === "orders" ? "건" : "명", color: (["purple", "blue", "green"] as const)[i] }] : [];
-            })} />
             <LineChart title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
               labels={tab.rows.slice(-14).map((r) => String(r[tab.dateKey]).slice(5))}
               series={tab.lines.map(([k, name]) => ({ name, values: tab.rows!.slice(-14).map((r) => n0(r[k])) }))} />
