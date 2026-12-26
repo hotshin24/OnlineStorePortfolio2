@@ -114,9 +114,18 @@ class TossTestPgClientTest {
         assertThrows(PgUnknownResultException.class, () -> client.confirm("TOSS_PAYMENTS", "key", "order", 1000));
     }
     @Test void configurationIsTestOnly() {
-        for (String key : new String[]{"", "live_gsk_value", "test_gsk_live_value", "test_sk_value"})
+        for (String key : new String[]{"", "live_gsk_value", "test_gsk_live_value"})
             assertThrows(IllegalArgumentException.class, () -> new TossTestPgClient(key, "local", URI.create("https://api.tosspayments.com"), Duration.ofSeconds(2)));
         assertThrows(IllegalArgumentException.class, () -> new TossTestPgClient("test_gsk_fixture", "production", URI.create("https://api.tosspayments.com"), Duration.ofSeconds(2)));
+    }
+    @Test void individualKeyAndDiagnosticsAreSafe() {
+        String secret = "test_sk_fixture";
+        var individual = new TossTestPgClient(secret, "local", URI.create("https://api.tosspayments.com"), Duration.ofSeconds(2));
+        assertFalse(individual.toString().contains(secret));
+        status = 400; response = "{\"code\":\"test_sk_fixture\",\"message\":\"test_sk_fixture\"}";
+        var error = assertThrows(PgDeclinedException.class, () -> client.confirm("TOSS_PAYMENTS", "key", "order", 1000));
+        assertFalse(error.toString().contains(secret));
+        assertFalse(error.code().contains(secret));
     }
     @Test void selectionUsesRecordedEnvironment() {
         var fake = new FakePgClient(java.time.Clock.systemUTC());

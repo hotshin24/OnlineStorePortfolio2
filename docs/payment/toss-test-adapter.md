@@ -1,7 +1,7 @@
 # 토스 테스트 서버 어댑터
 
 기본은 FAKE다. `SHOP_PAYMENT_PG_CLIENT=toss-test`일 때만 토스 테스트 연결을 등록한다.
-`SHOP_TOSS_SECRET_KEY`는 `test_gsk_` 접두사가 필요하며 `live`를 포함하면 시작을 거절한다.
+`SHOP_TOSS_SECRET_KEY`는 `test_sk_` 또는 `test_gsk_` 접두사가 필요하며 `live`를 포함하면 시작을 거절한다.
 `SHOP_ENVIRONMENT=production`도 시작을 거절한다. 비밀값은 저장소에 넣지 않는다.
 `SHOP_TOSS_WEBHOOK_SECURITY_KEY`는 선택 사항이다. 설정하면 토스 웹훅의 본문·서명·전송 시각을 검증한다.
 
@@ -31,3 +31,17 @@ DB·Docker·전체 빌드·실제 토스 호출은 로컬에서 실행하지 않
 승인 전 카드 식별값과 인증 방식은 문서에 확실한 대응이 없어 어댑터에서 만들지 않는다([확인 필요]). 기존 서비스의 기본 처리는 유지한다.
 취소 전표는 Payment의 receipt.url을 전달한다. 취소별 별도 전표 URL은 [확인 필요]다.
 실제 키의 승인·부분 취소·웹훅 전달과 화면 통합은 1번·독립 검증 담당의 확인이 필요하다.
+
+## 키 종류와 C41-012 확인
+
+`SHOP_TOSS_CLIENT_KEY`도 실행 환경에 주입한다. sk/ck 또는 gsk/gck 쌍만 허용한다.
+pg-config는 TOSS_TEST에서만 clientKey를 보내며 availablePaymentMethods, availableEasyPayProviders를 함께 보낸다.
+애플페이는 applePayRequiresSafari=true로 표시한다. 테스트 모드에서 카카오페이·페이코는 목록에서 제외한다.
+승인 응답의 실제 카드/간편결제와 제공사를 저장한다. 할인 조건 검사는 최초 선택과 PG 응답을 먼저 대조한다.
+
+운영자 실행: backend에서 `./gradlew --no-daemon tossTestConnectionCheck`.
+운영자 확인 도구: 테스트 클래스 경로에서 `com.shop.payment.pg.TossTestConnectionCheck`의 main을 실행한다.
+인자는 받지 않으며 키는 위 두 환경 변수로만 읽는다. 실행은 1번이 한다.
+없는 주문 조회 1회와 임의의 확인용 결제키를 쓴 잘못된 승인 1회만 보내고, 예상한 거절만 성공으로 판정한다.
+응답 원문·키·예외 상세는 출력하지 않는다. 실제 승인은 브라우저 검수가 필요하다.
+공식 근거: s38/jobs/토스문서/reference_using-api_api-keys.md, sdk_v2_js_payment.md, direct.md.

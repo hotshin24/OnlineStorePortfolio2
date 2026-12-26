@@ -521,6 +521,13 @@ public class PaymentService {
         boolean amountMismatch = r.totalAmount() != p.requestAmt;
         // 할인 조건과 실제로 낸 수단을 PG가 준 값으로 견준다. 다르면 주문을 확정하지 않고 전액 취소한다 (PYC-254 A)
         if (!amountMismatch && abnormalReason == null && !paidAsPromised(orders.paymentCondition(o.orderId), p, pr, r)) abnormalReason = "PAYMENT_METHOD_MISMATCH";
+        if (r.easyPay() != null) {
+            p.paymentMethodCd = "EASY_PAY";
+            pr.easyPayProviderCd = mapper.findCodeMapping(p.pgCd, "EASY_PAY_PROVIDER", r.easyPay().provider());
+        } else if ("카드".equals(r.method())) {
+            p.paymentMethodCd = "CARD";
+            pr.easyPayProviderCd = null;
+        }
         boolean abnormal = amountMismatch || abnormalReason != null;
         if (late) {
             // 만료·실패 뒤 승인 (3-8 A): 이전 사유·일시는 두고 이전 확정 경로를 옮긴다 (PYC-47 B)

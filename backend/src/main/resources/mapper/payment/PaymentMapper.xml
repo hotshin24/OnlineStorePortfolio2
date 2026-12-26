@@ -193,7 +193,8 @@
 
     <update id="updateProcessing">
         UPDATE PAY_PAYMENT_PROCESSING
-           SET PG_PAYMENT_STATUS_RAW_VAL = #{pgPaymentStatusRawVal},
+           SET EASY_PAY_PROVIDER_CD = #{easyPayProviderCd},
+               PG_PAYMENT_STATUS_RAW_VAL = #{pgPaymentStatusRawVal},
                PG_RESULT_CODE_RAW_VAL = #{pgResultCodeRawVal},
                PG_RESULT_MESSAGE_CN = #{pgResultMessageCn},
                RESULT_CONFIRM_REASON_CN = #{resultConfirmReasonCn},
