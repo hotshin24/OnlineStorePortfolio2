@@ -40,13 +40,15 @@ test("해외 조달: 외화 발주 → 선적 → 도착 → 통관, 부분 입�
     order = await md.upload<Order>(`${op}/document`, { file: pdf });
     order = await md.call<Order>("POST", `${op}/submit`, { rowVer: order.rowVer });
     await admin.call("POST", `${op}/confirm`, { rowVer: order.rowVer });
+    // 근거: C34-004 2항 — 시험 선적의 출항은 이 발주의 확정 뒤여야 한다. 초 단위 일시가 확정 시각보다 앞서지 않게 기다린다.
+    await page.waitForTimeout(1100);
     const options = await admin.call<{ plans: { inboundPlanId: number; purchaseOrderNo: string }[]; vendors: { externalVendorId: number; vendorTypeCd: string }[] }>("GET", `/api/admin/cargo-shipments/options?orderNo=${order.purchaseOrderNo}`);
     const plan = options.plans.find(x => x.purchaseOrderNo === order.purchaseOrderNo)!;
     const vendor = async (vendorTypeCd: string, suffix: string) => admin.call<{ externalVendorId: number }>("POST", "/api/admin/external-vendors", { vendorTypeCd, vendorCd: `${code}_${suffix}`, vendorNm: `해외시험 ${suffix} ${code}`, businessRegistrationNo: null, contractStartDt: null, contractEndDt: null, responsibleAdminUserId: null, customerServicePhoneNo: null, memoCn: "실서버 시험 자료" });
     const forwarder = await vendor("FORWARDER", "FW");
     const broker = await vendor("CUSTOMS_BROKER", "CB");
     expect(plan).toBeTruthy();
-    let ship = await admin.call<Shipment>("POST", "/api/admin/cargo-shipments", { billOfLadingNo: code, forwarderVendorId: forwarder.externalVendorId, transportModeCd: "SEA", loadingPortNm: "상하이", dischargePortNm: "부산", departedAt: at(-1), expectedArrivalAt: at(), containerCnt: 1, boxCnt: 1, items: [{ inboundPlanId: plan.inboundPlanId, shippedQty: 10 }] });
+    let ship = await admin.call<Shipment>("POST", "/api/admin/cargo-shipments", { billOfLadingNo: code, forwarderVendorId: forwarder.externalVendorId, transportModeCd: "SEA", loadingPortNm: "상하이", dischargePortNm: "부산", departedAt: at(), expectedArrivalAt: at(), containerCnt: 1, boxCnt: 1, items: [{ inboundPlanId: plan.inboundPlanId, shippedQty: 10 }] });
     const sp = `/api/admin/cargo-shipments/${ship.cargoShipmentId}`;
     await admin.call("POST", `${sp}/arrive`, { updatedAt: ship.updatedAt, arrivedAt: at() });
     ship = await admin.call<Shipment>("GET", sp);

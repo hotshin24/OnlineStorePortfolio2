@@ -216,6 +216,28 @@ class SettlementClosingTest {
     }
 
     @Test
+    @DisplayName("7월을 가마감한 뒤에 보인 7월 날짜의 적립금 300원은 8월의 조정 칸에 들어가고 7월은 그대로. 줄 수는 8월의 줄만 셈")
+    void latePoint() throws Exception {
+        // 근거: stl_content.py WC-40 A·WC-425 A — 지난 달의 늦은 원장은 열린 달 조정으로, 원장 건수는 당월분만 센다.
+        // 10월 ADMIN_GRANT 시드와 격리한다. 기존 시드 금액은 바꾸지 않는다.
+        YearMonth jul = YearMonth.of(2026, 7), aug = YearMonth.of(2026, 8);
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_CLOSING");
+        for (String month : List.of("202607", "202608"))
+            jdbc.update("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'TEST')", month);
+        jdbc.update("UPDATE SCM_SETTLEMENT_OPENING_BALANCE SET BASE_DT = '2026-07-01' WHERE BASIS_CN = 'S20'");
+        preClose(jul);
+        try {
+            jdbc.update("INSERT INTO PAY_POINT_LEDGER (MEMBER_ID, LEDGER_KEY_VAL, POINT_TRANSACTION_TYPE_CD, POINT_LEDGER_STATUS_CD, POINT_AMT, POINT_KIND_CD, POINT_ACCRUAL_REASON_CD, REMAINING_AMT, EXPIRES_DT, ORDER_ITEM_ID,"
+                    + " CONFIRMED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (1, 'S20:LATE', 'ACCRUAL', 'CONFIRMED', 300, 'PURCHASE', 'PURCHASE', 300, '2027-12-31', 990001, '2026-07-31 23:59:59', 'SYSTEM', 'TEST', '2026-07-31 23:59:59')");
+            preClose(aug);
+            assertThat(jdbc.queryForList("SELECT CONCAT_WS('/', BALANCE_YM, OPENING_BALANCE_AMT, ADJUSTED_AMT, EXPIRED_AMT, LEDGER_TOTAL_AMT, CLOSING_BALANCE_AMT, LEDGER_ROW_CNT) FROM SCM_SETTLEMENT_MONTHLY_BALANCE"
+                    + " WHERE BALANCE_TYPE_CD = 'POINT_CONFIRMED' ORDER BY BALANCE_YM", String.class)).containsExactly("202607/0/0/0/0/0/0", "202608/0/300/0/300/300/0");
+        } finally {
+            jdbc.update("DELETE FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = 'S20:LATE'");
+        }
+    }
+
+    @Test
     @DisplayName("동시성: 두 승인자가 같은 달을 함께 마감해도 한 번만 되고 이력도 한 줄")
     void twoApprovers() throws Exception {
         preClose(SEP);

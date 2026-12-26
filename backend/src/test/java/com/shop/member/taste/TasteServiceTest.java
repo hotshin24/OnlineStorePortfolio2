@@ -288,6 +288,7 @@ class TasteServiceTest {
 
     @Test
     @DisplayName("밤 작업: 켠 회원을 다시 계산하고, 탈퇴하면 줄이 남지 않는다. 기준을 바꾸면 규칙 버전이 오른다")
+    // 근거: C34-004 5항·33번 C33-026(변경 사유 필수 계약) — 정책 변경 요청에 변경 사유를 남긴다.
     void nightly() {
         on();
         assertThat(rows(m, "INFERRED")).isZero();
@@ -298,11 +299,11 @@ class TasteServiceTest {
         int v1 = Integer.parseInt(taste.mine(m).ruleVer());
 
         Map<String, Object> p = jdbc.queryForMap("SELECT CODE_ID, ROW_VER FROM SYS_CODE WHERE CODE_GROUP_CD = 'MEMBER_POLICY' AND CODE_CD = 'PREFERENCE_HALF_SCORE_ORDER_COUNT'");
-        codes.updatePolicy(((Number) p.get("CODE_ID")).longValue(), Map.of("value", "1", "rowVer", p.get("ROW_VER")));
+        codes.updatePolicy(((Number) p.get("CODE_ID")).longValue(), Map.of("value", "1", "rowVer", p.get("ROW_VER"), "reason", "취향 반감 주문 수 시험 기준 적용"));
         taste.recalculate(m);
         assertThat(Integer.parseInt(taste.mine(m).ruleVer())).isEqualTo(v1 + 1);
         score(item(taste.mine(m), path(1)), "50.00");
-        codes.updatePolicy(((Number) p.get("CODE_ID")).longValue(), Map.of("value", "2", "rowVer", ((Number) p.get("ROW_VER")).intValue() + 1));
+        codes.updatePolicy(((Number) p.get("CODE_ID")).longValue(), Map.of("value", "2", "rowVer", ((Number) p.get("ROW_VER")).intValue() + 1, "reason", "취향 반감 주문 수 시험 기준 복원"));
 
         tx.executeWithoutResult(s -> taste.onWithdrawn(m, LocalDateTime.now(clock)));
         assertThat(rows(m, "INFERRED")).isZero();

@@ -133,6 +133,7 @@ class EmployeeTest {
     }
     private int sends(long m, String type) { return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID = ? AND NOTIFICATION_TYPE_CD = ?", Integer.class, m, type); }
 
+    // 근거: ord_content.py 주문 6-9 A, C34-004 5항 — 결제 전 임직원 할인은 주문 한도 참조와 예약 금액을 함께 갖춘다.
     /** 회원 1의 코트 한 벌. 등급 할인을 임직원 할인으로 바꿔 적는다(할인 계산은 이 시험의 대상이 아니다) */
     private long discountedOrder() {
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null, "101동 1001호", "DOOR", null, null, null, null);
@@ -142,6 +143,8 @@ class EmployeeTest {
         assertThat(jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID SET d.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = ?, d.ITEM_EMPLOYEE_DISCOUNT_AMT = d.ITEM_GRADE_DISCOUNT_AMT, d.ITEM_GRADE_DISCOUNT_AMT = 0"
                 + " WHERE i.ORDER_ID = ? AND d.ITEM_GRADE_DISCOUNT_AMT > 0", limit, id)).isEqualTo(1);
         jdbc.update("UPDATE ORD_ORDER SET EMPLOYEE_DISCOUNT_AMT = GRADE_DISCOUNT_AMT, GRADE_DISCOUNT_AMT = 0 WHERE ORDER_ID = ?", id);
+        assertThat(jdbc.update("UPDATE ORD_MEMBER_ORDER_DETAIL SET EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = ? WHERE ORDER_ID = ?", limit, id)).isEqualTo(1);
+        assertThat(jdbc.update("UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT l JOIN ORD_ORDER o ON o.ORDER_ID = ? SET l.RESERVED_DISCOUNT_AMT = l.RESERVED_DISCOUNT_AMT + o.EMPLOYEE_DISCOUNT_AMT WHERE l.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = ?", id, limit)).isEqualTo(1);
         return id;
     }
     private Map<String, Object> order(long id) { return row("SELECT * FROM ORD_ORDER WHERE ORDER_ID = ?", id); }
