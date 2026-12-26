@@ -1,0 +1,53 @@
+-- C42-010 / SELECT 전용 진단. 무결성.sql과 같은 조용한 복원본·KST 세션.
+-- @stock_lo/@stock_hi는 기본 전체. 55초 초과 시 1천 PK씩 나눔. 200은 기대값일 뿐 LIMIT 아님.
+SET SESSION max_execution_time = 55000;
+SET @stock_lo=COALESCE(@stock_lo,1), @stock_hi=COALESCE(@stock_hi,9223372036854775807);
+SET @lo=COALESCE(@lo,1), @hi=COALESCE(@hi,50001);
+START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY;
+WITH l AS (
+ SELECT STOCK_ID,COUNT(*) rows_n,SUM(NORMAL_DELTA_QTY) n,SUM(INSPECTION_PENDING_DELTA_QTY) ip,
+ SUM(DEFECTIVE_DELTA_QTY) d,SUM(HOLD_DELTA_QTY) h,MIN(BUSINESS_DT) first_dt,MAX(BUSINESS_DT) last_dt
+ FROM INV_STOCK_LEDGER WHERE STOCK_ID>=@stock_lo AND STOCK_ID<@stock_hi GROUP BY STOCK_ID)
+SELECT s.STOCK_ID,s.SKU_ID,s.WAREHOUSE_ID,l.rows_n,l.first_dt,l.last_dt,
+ s.NORMAL_QTY,l.n,s.NORMAL_QTY-COALESCE(l.n,0) normal_delta,
+ s.INSPECTION_PENDING_QTY,l.ip,s.INSPECTION_PENDING_QTY-COALESCE(l.ip,0) inspection_delta,
+ s.DEFECTIVE_QTY,l.d,s.DEFECTIVE_QTY-COALESCE(l.d,0) defective_delta,
+ s.HOLD_QTY,l.h,s.HOLD_QTY-COALESCE(l.h,0) hold_delta,
+ s.RESERVED_QTY,s.ALLOCATED_QTY,s.ROW_VER
+FROM INV_STOCK s LEFT JOIN l ON l.STOCK_ID=s.STOCK_ID
+WHERE s.STOCK_ID>=@stock_lo AND s.STOCK_ID<@stock_hi AND
+(l.rows_n IS NULL OR s.NORMAL_QTY<>l.n OR s.INSPECTION_PENDING_QTY<>l.ip OR s.DEFECTIVE_QTY<>l.d OR s.HOLD_QTY<>l.h)
+ORDER BY s.STOCK_ID;
+
+-- 부하 주문 탐색 1: 모든 주문을 5만 PK씩 분류. scale-o-는 기존 규모 생성기 자체의 표식이므로 부하 증거 아님.
+-- IP/이름/금액만으로 부하 주문이라고 판정하지 않는다. prefix도 후보 근거일 뿐.
+WITH fingerprints AS (
+ SELECT o.ORDER_ID,o.ORDERED_AT,o.PAYMENT_COMPLETED_AT,o.PAYMENT_AMT,o.ORDER_REQUEST_KEY_VAL,
+ COALESCE(md.ORDER_TEST_ACCOUNT_YN,'N') test_yn,
+ CASE WHEN o.ORDER_REQUEST_KEY_VAL LIKE 'scale-o-%' THEN 'scale_generator'
+ WHEN o.ORDER_REQUEST_KEY_VAL LIKE 'load-%' OR o.ORDER_REQUEST_KEY_VAL LIKE 'perf-%'
+ OR o.ORDER_REQUEST_KEY_VAL LIKE 'k6-%' OR o.ORDER_REQUEST_KEY_VAL LIKE 'stress-%' THEN 'load_prefix_candidate'
+ ELSE 'unclassified' END origin
+ FROM ORD_ORDER o LEFT JOIN ORD_MEMBER_ORDER_DETAIL md ON md.ORDER_ID=o.ORDER_ID
+ WHERE o.ORDER_ID>=@lo AND o.ORDER_ID<@hi)
+SELECT DATE(ORDERED_AT) day,origin,test_yn,COUNT(*) orders_n,MIN(ORDER_ID) first_id,MAX(ORDER_ID) last_id,
+ SUM(PAYMENT_COMPLETED_AT IS NOT NULL) paid_n,SUM(PAYMENT_AMT) pg_requested_amt
+FROM fingerprints GROUP BY DATE(ORDERED_AT),origin,test_yn ORDER BY day,origin,test_yn;
+
+-- 탐색 2: 명시적 scale 표식 외의 행을 빠짐없이 후보로 내보냄(성공적인 주문도 삭제 대상 아님).
+SELECT o.ORDER_ID,o.ORDER_NO,o.ORDER_REQUEST_KEY_VAL,o.ORDERED_AT,o.PAYMENT_COMPLETED_AT,o.PAYMENT_AMT,
+ md.ORDER_TEST_ACCOUNT_YN
+FROM ORD_ORDER o LEFT JOIN ORD_MEMBER_ORDER_DETAIL md ON md.ORDER_ID=o.ORDER_ID
+WHERE o.ORDER_ID>=@lo AND o.ORDER_ID<@hi AND
+(o.ORDER_REQUEST_KEY_VAL NOT LIKE 'scale-o-%' OR o.ORDER_REQUEST_KEY_VAL IS NULL OR md.ORDER_TEST_ACCOUNT_YN='Y')
+ORDER BY o.ORDER_ID;
+
+-- 탐색 3: 운영자가 위 결과에서 고른 키 하나. 다른 주문의 개인정보는 출력하지 않음.
+-- SET @candidate_order_id=<후보 ID>; 지정하지 않으면 0행.
+SELECT p.ORDER_ID,p.PAYMENT_ID,p.PAYMENT_PURPOSE_CD,p.PAYMENT_STATUS_CD,p.PAYMENT_REQUEST_KEY_VAL,
+ p.PG_TRANSACTION_NO,p.APPROVED_AT,p.APPROVED_AMT,pr.PG_ENVIRONMENT_CD
+FROM PAY_PAYMENT p LEFT JOIN PAY_PAYMENT_PROCESSING pr ON pr.PAYMENT_ID=p.PAYMENT_ID
+WHERE p.ORDER_ID=@candidate_order_id ORDER BY p.PAYMENT_ID;
+SELECT o.ORDER_ID,COUNT(*) item_n,SUM(i.ORDER_QTY) item_qty,SUM(i.PRODUCT_AMT) item_amt
+FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID=o.ORDER_ID WHERE o.ORDER_ID=@candidate_order_id GROUP BY o.ORDER_ID;
+ROLLBACK;

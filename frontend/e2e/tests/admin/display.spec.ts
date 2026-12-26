@@ -46,7 +46,8 @@ test("기획전: 두 번째 최고 관리자가 쓰고, 다른 사람이 승인�
   const no = (await admin.call<{ exhibitionNo: string }>("GET", `/api/admin/exhibitions/${id}`)).exhibitionNo;
   expect(await seen(c, "exhibitions", no, name)).toEqual([404, false]);
   await handle(md, "검수 요청");
-  await expect(md.getByRole("button", { name: "승인", exact: true })).toHaveCount(0);   // 작성자는 자기 자료를 승인할 수 없다
+  // 근거: dsp_content.py PM-78 A — 작성자는 승인할 수 없다. C34-024 p2 사진·접근 트리의 비활성 단추로 확인한다.
+  await expect(md.getByRole("button", { name: "승인", exact: true })).toBeDisabled();
   expect(await seen(c, "exhibitions", no, name)).toEqual([404, false]);
 
   await page.goto(`/exhibitions/${id}`);

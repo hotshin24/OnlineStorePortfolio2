@@ -2,6 +2,9 @@ package com.shop.freebie;
 
 import com.shop.TestcontainersConfiguration;
 import com.shop.common.persistence.Audited;
+import com.shop.common.web.SalesChannel;
+import com.shop.order.service.OrderCreateRequest;
+import com.shop.order.service.OrderCreateService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,6 +32,7 @@ class FreebieLifecycleConcurrencyTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired TransactionTemplate tx;
     @Autowired Clock clock;
+    @Autowired OrderCreateService orders;
 
     private record Fixture(long stock, long item, long order, long warehouse) {}
     private Fixture fixture(int qty, boolean reserve) {
@@ -36,22 +40,27 @@ class FreebieLifecycleConcurrencyTest {
         items.start(item.freebieItemId, item.rowVer);
         long warehouse = warehouse();
         long stock = stocks.open(warehouse, item.freebieItemId, qty, 0, null);
-        long order = cloneOrder();
+        long order = createOrder();
         if (reserve) tx.executeWithoutResult(s -> { lock(order); reserve(stock, item.freebieItemId, order); });
         return new Fixture(stock, item.freebieItemId, order, warehouse);
     }
     private long warehouse() { return com.shop.fixtures.WarehouseFixture.create(jdbc, clock); }
-    private long cloneOrder() {
-        // 기존 테스트 주문의 필수 사본을 복제하고 중복 방지 값만 새로 만든다. 운영 자료에는 실행하지 않는다.
-        var columns = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ORD_ORDER' AND EXTRA NOT LIKE '%GENERATED%' AND EXTRA NOT LIKE '%auto_increment%' ORDER BY ORDINAL_POSITION", String.class);
-        String names = String.join(",", columns);
-        String values = String.join(",", columns.stream().map(c -> switch (c) {
-            case "ORDER_NO", "ORDER_REQUEST_KEY_VAL" -> "?";
-            default -> c;
-        }).toList());
-        String unique = UUID.randomUUID().toString().replace("-", "");
-        jdbc.update("INSERT INTO ORD_ORDER (" + names + ") SELECT " + values + " FROM ORD_ORDER ORDER BY ORDER_ID LIMIT 1", "20261226-" + unique.substring(0,6).toUpperCase(Locale.ROOT), "C33-" + unique);
-        return jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_REQUEST_KEY_VAL = ?", Long.class, "C33-" + unique);
+    // 근거: ord_content.py OC-59 A·OC-241 A·OC-130 B — 번호·결제 기한·주문 상세는 정식 주문 생성 경로로 함께 준비한다.
+    private long createOrder() {
+        // RetentionJudgeTest.buy와 같은 견적 → 주문 생성 서비스. 상품 재고는 경합 대상인 사은품 재고와 분리한다.
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 2, SOLD_OUT_AT = NULL WHERE SKU_ID = 1");
+        var address = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236",
+                "서울특별시 강남구 테헤란로 123", null, "101동 1001호", "DOOR", null, null, null, null);
+        var lines = List.of(new OrderCreateRequest.Line(1L, 1));
+        long amount = orders.quote(1, SalesChannel.APP, new OrderCreateService.QuoteRequest("BUY_NOW", lines)).paymentAmt();
+        String orderNo = orders.create(1, SalesChannel.APP, UUID.randomUUID().toString(), "127.0.0.1",
+                new OrderCreateRequest("BUY_NOW", "IOS", lines, amount, address, "TERMS-2026-11")).orderNo();
+        long id = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", Integer.class, id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT PAYMENT_DUE_AT > ORDERED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", Boolean.class, id)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_SUPPLEMENT WHERE ORDER_ID = ?", Integer.class, id))
+                .as("수동 예약 전 주문에 다른 행사 사은품이 없어야 한다").isZero();
+        return id;
     }
     private void lock(long order) { jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", Long.class, order); }
     private boolean reserve(long stock, long item, long order) {
@@ -73,12 +82,14 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(recon.freebieDiffs().stream().filter(d -> Objects.equals(d.freebieStockId, stock)).toList())
             .hasSize(1).allSatisfy(d -> assertThat(d.firstBookQty).isEqualTo(d.firstComparedQty));
     }
+    // 근거: inv_content.py IC-383 A — 증정 가능 수량 이상으로 예약하지 않는다.
     @Test void twoOrdersCompeteForLastUnit() throws Exception {
-        var f = fixture(1, false); long second = cloneOrder();
+        var f = fixture(1, false); long second = createOrder();
         var result = race(() -> tx.execute(s -> { lock(f.order); return reserve(f.stock, f.item, f.order); }),
                           () -> tx.execute(s -> { lock(second); return reserve(f.stock, f.item, second); }));
         assertThat(result.stream().filter(Boolean.TRUE::equals).count()).isEqualTo(1); balanced(f.stock);
     }
+    // 근거: inv_content.py IC-395 A — 출고 때 정상·예약을 함께 한 번 줄인다.
     @Test void sameDispatchTwicePostsOneLedger() throws Exception {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
         Callable<Object> ship = () -> tx.execute(s -> { lock(f.order); lifecycle.ship(f.order, f.warehouse, 770001, 770002, 1, now); return true; });
@@ -87,6 +98,7 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_FREEBIE_LEDGER WHERE FREEBIE_STOCK_ID = ? AND FREEBIE_LEDGER_REASON_CD = 'ORDER_SHIPMENT'", Integer.class, f.stock)).isEqualTo(1);
         balanced(f.stock);
     }
+    // 근거: inv_content.py IC-395 A·IC-501 A — 취소·출고는 직렬 처리하고 예약을 한 번 소진한다.
     @Test void cancelAndDispatchSerializeAndNeverConsumeReleasedStock() throws Exception {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
         race(() -> tx.execute(s -> { lock(f.order); lifecycle.release(f.order, now); return true; }),
@@ -95,6 +107,7 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(status(f.order)).isIn("RELEASED", "SHIPPED"); balanced(f.stock);
         assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = ?", Integer.class, f.stock)).isZero();
     }
+    // 근거: dlv_content.py DC-227 A — 후속 발송은 FREEBIE:{주문 ID}:{순번} 요청 키를 쓴다.
     @Test void twoFollowUpRequestsCreateOnlyOneRequestAndLine() throws Exception {
         var f = fixture(1, true); var now = LocalDateTime.now(clock); String key = "FREEBIE:" + f.order + ":1";
         Callable<Object> follow = () -> tx.execute(s -> { lock(f.order); mapper.insertFollowUp(f.order, key, now, new Audited() {}); lifecycle.attach(f.order, mapper.followUpId(key)); return true; });
@@ -102,6 +115,7 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_KEY_VAL = ?", Integer.class, key)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST_ITEM WHERE FREEBIE_ORDER_ID = ?", Integer.class, f.order)).isEqualTo(1);
     }
+    // 근거: inv_content.py IC-395 A — 취소는 기존 사은품 예약을 해제한다.
     @Test void repeatedCancellationLeavesZeroReservationAndNoReconDifference() {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
         tx.executeWithoutResult(s -> { lock(f.order); lifecycle.release(f.order, now); lifecycle.release(f.order, now); });

@@ -535,7 +535,9 @@ export function OrderDetailPage() {
       {open === "unmask" && <UnmaskDialog orderNo={orderNo} guest={guest} onClose={close} onDone={(x) => setUnmasked((prev) => ({ ...prev, ...x }))} />}
       {open === "address" && <AddressDialog order={o} onClose={close} />}
       {open === "resend" && <ResendDialog orderNo={orderNo} seenCnt={Number(o.CONTRACT_RESEND_CNT)} onClose={close} />}
-      {open === "proxy" && <ProxyReturnDialog orderNo={orderNo} items={proxyItems} closedAt={claims.data?.filter((c) => c.rejectionReasonCd === "NOT_ARRIVED").map((c) => c.requestedAt).sort().at(-1)} onClose={close} />}
+      {open === "proxy" && <ProxyReturnDialog orderNo={orderNo} items={proxyItems} gift={data.freebie}
+        giftMax={Math.max(0, (data.freebie?.qty ?? 0) - (claims.data ?? []).filter(c => c.claimStatusCd !== "WITHDRAWN").reduce((sum, c) => sum + (c.freebieReturn?.returnQty ?? 0), 0))}
+        remainingQty={data.items.reduce((sum, i) => sum + Math.max(0, Number(i.ORDER_QTY) - Number(i.CANCELED_QTY ?? 0) - Number(i.RETURNED_QTY ?? 0) - openClaimFor(claims.data, Number(i.ORDER_ITEM_ID)).qty), 0)} closedAt={claims.data?.filter((c) => c.rejectionReasonCd === "NOT_ARRIVED").map((c) => c.requestedAt).sort().at(-1)} onClose={close} />}
       {notArrived && <NotArrivedDialog orderNo={orderNo} claim={notArrived} onClose={() => setNotArrived(null)} onDone={(t) => { setNotArrived(null); setClaimNotice(t); }} />}
       {returning && (
         <ReturnDialog

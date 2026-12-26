@@ -1,11 +1,25 @@
 import { expect, test } from "../../lib/fixtures";
-import { buyableSku, H } from "../../lib/member";
+import { H } from "../../lib/member";
 
 for (const kind of ["single", "set"] as const) {
   // 근거: prd_content.py PC-143 A·PC-105 A, C34-012 F007 — 두 한도 중 작은 값, 세트도 독립 SKU로 판매한다.
   test(`F007 ${kind}: 컬러·사이즈별 구매 수량 경계와 옵션 재조회`, async ({ page }) => {
     test.setTimeout(180_000);
-    const no = kind === "set" ? "MW26FWTS107" : (await buyableSku(page.request)).styleNo;
+    // 근거: PC-143 A·PC-105 A — 임의 상품 대신 종류와 명시적 한도를 모두 만족하는 자료를 먼저 찾는다.
+    const list = await page.request.get("/api/products?size=100&sort=NEW", { headers: H });
+    expect(list.ok()).toBe(true);
+    let no: string | undefined;
+    for (const card of (await list.json()).items) {
+      const r = await page.request.get(`/api/products/${card.styleNo}`, { headers: H });
+      expect(r.ok()).toBe(true);
+      const d = await r.json();
+      if ((d.setComponents?.length > 0) !== (kind === "set")) continue;
+      if (d.colors.some((c: { skus: { purchasable: boolean; soldOut: boolean; perOrderLimitQty: number | null }[] }) => c.skus.some(k => {
+        const limits = [d.perOrderLimitQty, k.perOrderLimitQty].filter((n): n is number => typeof n === "number" && n > 0);
+        return k.purchasable && !k.soldOut && limits.length && Math.min(...limits) <= 99;
+      }))) { no = card.styleNo; break; }
+    }
+    expect(no, `자료의 잘못: 첫 100개에 ${kind} 명시적 한도 SKU 없음; 1번/36번 자료 준비 필요`).toBeTruthy();
     const read = async () => {
       const r = await page.request.get(`/api/products/${no}`, { headers: H });
       expect(r.status()).toBe(200);

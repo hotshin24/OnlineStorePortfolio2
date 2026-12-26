@@ -56,7 +56,8 @@ test("매거진: 임시저장은 새지 않고, 다른 사람이 승인해야 �
   await press(md, "저장하고 닫기");
   await expect(md).toHaveURL(/\/contents\/\d+$/);
   await handle(md, "검수 요청");
-  await expect(md.getByRole("button", { name: "승인", exact: true })).toHaveCount(0);
+  // 근거: dsp_content.py PM-78 A — 작성자는 승인할 수 없다. C34-024 p2 사진·접근 트리의 비활성 단추로 확인한다.
+  await expect(md.getByRole("button", { name: "승인", exact: true })).toBeDisabled();
   expect(await seen()).toEqual([404, false]);
 
   await page.goto(`/contents/${id}`);

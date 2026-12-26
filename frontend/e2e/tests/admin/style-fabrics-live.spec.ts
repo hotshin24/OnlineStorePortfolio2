@@ -25,7 +25,8 @@ test("상품 원단: 실제 서버 연결·행 충돌·대기 빼기", async ({ 
   const base = `/api/admin/styles/${styleId}/fabrics`;
   const section = page.getByRole("region", { name: "상품 원단", exact: true });
   const slot = { colorId: null, piece: 1, part: "LINING" };
-  await section.getByLabel("원단 용도", { exact: true }).selectOption("LINING");
+  // 근거: C34-026 — 중첩 label 안의 선택지 글자가 접근 이름에 포함되어도 용도 선택기를 찾는다. 저장 기대값은 유지한다.
+  await section.getByRole("combobox", { name: /^원단 용도/ }).selectOption("LINING");
   await section.getByRole("button", { name: "원단 연결", exact: true }).click();
   const connect = dialog(page, "원단 연결");
   await connect.getByLabel("연결할 원단 찾기", { exact: true }).fill(code);
