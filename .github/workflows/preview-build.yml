@@ -1,0 +1,63 @@
+# 통합 시험판의 빌드 (1번, 12-26). 맥북에서 짓지 않으려고 여기서 짓고 내려받는다. s1-preview에만 있고 main에 넣지 않는다
+name: preview-build
+on:
+  push:
+    branches: ['s1-pv2', 's1-pv-full*']
+jobs:
+  backend:
+    if: contains(github.event.head_commit.message, '서버도')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "25" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: cd backend && bash ./gradlew -q --no-daemon bootJar && mkdir -p ../out && cp "$(ls build/libs/*.jar | grep -v plain | head -1)" ../out/shop.jar
+      - uses: actions/upload-artifact@v4
+        with: { name: jar, path: out/shop.jar, retention-days: 3 }
+  front:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BACKEND_URL: http://localhost:8401
+      SITE_ENV: test
+      SITE_URL: http://localhost:3401
+      NEXT_PUBLIC_AI_ASSISTANT: 'on'
+      NEXT_PUBLIC_AI_SIZE: 'off'
+      NEXT_PUBLIC_AI_STUDIO: 'find=demo,photo=demo'
+      NEXT_PUBLIC_AI_VOICE: 'off'
+      NEXT_PUBLIC_COUPONS: 'on'
+      NEXT_PUBLIC_DISPLAY_MENU: 'on'
+      NEXT_PUBLIC_EXHIBITIONS: 'on'
+      NEXT_PUBLIC_GUEST_INQUIRY: 'on'
+      NEXT_PUBLIC_HOME_DISPLAY: 'on'
+      NEXT_PUBLIC_INQUIRY: 'on'
+      NEXT_PUBLIC_MEMBER_CART: 'on'
+      NEXT_PUBLIC_NOTICES: 'on'
+      NEXT_PUBLIC_PAIRINGS: 'on'
+      NEXT_PUBLIC_PAYMENT_DISCOUNT: 'on'
+      NEXT_PUBLIC_POINTS: 'on'
+      NEXT_PUBLIC_PRICE_DROP: 'on'
+      NEXT_PUBLIC_PRIVACY_REQUESTS: 'on'
+      NEXT_PUBLIC_PRODUCT_ALERTS: 'on'
+      NEXT_PUBLIC_RECENT: 'on'
+      NEXT_PUBLIC_REVIEWS: 'on'
+      NEXT_PUBLIC_SEARCH: 'on'
+      NEXT_PUBLIC_STORIES: 'on'
+      NEXT_PUBLIC_TASTE: 'on'
+      NEXT_PUBLIC_TASTE_TERMS: ''
+      NEXT_PUBLIC_TRACKING: 'on'
+      NEXT_PUBLIC_WISHLIST: 'on'
+      NEXT_PUBLIC_PREVIEW_NOTE: '1'
+      VITE_PREVIEW_NOTE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24", cache: npm, cache-dependency-path: "frontend/*/package-lock.json" }
+      - run: npm ci --prefix frontend/customer & npm ci --prefix frontend/admin & wait
+      - run: cd frontend/customer && npm run build
+      - run: cd frontend/admin && npx tsc -b && npx vite build --outDir dist-p
+      - run: tar -czf front.tgz --exclude=.next/cache frontend/customer/.next frontend/admin/dist-p
+      - uses: actions/upload-artifact@v4
+        with: { name: front, path: front.tgz, retention-days: 3 }

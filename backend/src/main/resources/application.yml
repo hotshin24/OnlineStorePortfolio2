@@ -73,7 +73,7 @@ springdoc:
     enabled: ${SHOP_OPENAPI_ENABLED:false}
   group-configs:
     - group: customer
-      paths-to-match: /api/members/**, /api/orders/**, /api/products/**, /api/categories
+      paths-to-match: /api/members/**, /api/orders/**, /api/products/**, /api/categories, /api/search/**
     - group: admin
       paths-to-match: /api/admin/**
 
@@ -258,6 +258,11 @@ shop:
     max-member-days: 366
     max-product-days: 92
     product-limit-max: 500
+  # 상품 검색 (3차). 적는 동안의 상품 보이기는 성능 시험을 통과한 뒤에 켠다. 끄면 엔터를 눌러 찾는 방식만 남는다 (IM-1575 조건부 B)
+  search:
+    preview-enabled: ${SHOP_SEARCH_PREVIEW_ENABLED:false}
+    search-per-minute: 60
+    preview-per-minute: 120
   product:
     # 미디어 파일 저장 (IM-197 A). 로컬 폴더만, 운영 저장소는 배포 단계 [확인 필요]. 크기 한도는 제안값 [확인 필요]
     media:

@@ -444,6 +444,61 @@ class AccountMergeTest {
         assertThat(jdbc.queryForObject("SELECT EMPLOYEE_YN FROM MBR_MEMBER_ELIGIBILITY WHERE MEMBER_ID = ?", String.class, s)).isEqualTo("N");
     }
 
+    /** 끝난 임직원 자격의 기록. 만료는 사람이 정하지 않는다 */
+    private void ended(long m, String why) {
+        boolean decided = !why.equals("EXPIRED");
+        jdbc.update("INSERT INTO MBR_EMPLOYEE_ELIGIBILITY_TERMINATION (MEMBER_ID, TERMINATION_REASON_CD, TERMINATION_STATUS_CD, EMPLOYEE_VERIFIED_AT, EMPLOYEE_REVERIFICATION_DUE_DT, TERMINATION_REASON_CN, EVIDENCE_CN,"
+                + " DISCOUNT_BLOCKED_AT, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, DECIDED_BY_ADMIN_USER_ID, DECIDED_AT, TERMINATED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (?, ?, 'TERMINATED', '2026-01-01', '2027-01-01', '시험', '확인 기록', '2026-02-01', ?, ?, ?, ?, '2026-02-02', 'SYSTEM', 'test')",
+                m, why, decided ? ASKER : null, decided ? "2026-02-01" : null, decided ? APPROVER : null, decided ? "2026-02-02" : null);
+    }
+
+    /** 자격이 살아 있는 s를, 자격이 why로 끝난 t에 합친 뒤 t의 자격 */
+    private Map<String, Object> mergedInto(String why) {
+        s = member();
+        t = member();
+        ended(t, why);
+        byte[] hash = new byte[32];
+        java.util.concurrent.ThreadLocalRandom.current().nextBytes(hash);
+        jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_YN = 'Y', EMPLOYEE_VERIFIED_AT = NOW(6), EMPLOYEE_REVERIFICATION_DUE_DT = '2027-12-01', EMPLOYEE_COMPANY_EMAIL_HASH = ? WHERE MEMBER_ID = ?", hash, s);
+        jdbc.update("INSERT INTO MBR_CONSENT (MEMBER_ID, CONSENT_ITEM_CD, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD, CURRENT_YN, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (?, 'EMPLOYEE_RESALE_RESTRICTION', 'Y', 'TEST-1', NOW(6), 'MY_PAGE', 'Y', 'SYSTEM', 'test')", s);
+        for (long m : new long[] {s, t})
+            jdbc.update("INSERT INTO MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT (MEMBER_ID, DISCOUNT_YEAR_VAL, LIMIT_STATUS_CD, STATUS_CHANGED_AT, BASE_DISCOUNT_LIMIT_AMT, ANNUAL_DISCOUNT_LIMIT_AMT, USED_DISCOUNT_AMT,"
+                    + " LIMIT_GRANTED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, ?, NOW(6), 1000000, 1000000, 300000, NOW(6), 'SYSTEM', 'test')", m, java.time.LocalDate.now(clock).getYear(), m == s ? "AVAILABLE" : "ELIGIBILITY_ENDED");
+        merge();
+        return jdbc.queryForMap("SELECT e.EMPLOYEE_YN, e.EMPLOYEE_COMPANY_EMAIL_HASH IS NOT NULL AS HAS_EMAIL, l.LIMIT_STATUS_CD, l.USED_DISCOUNT_AMT, l.MERGED_USED_DISCOUNT_AMT,"
+                + " (SELECT COUNT(*) FROM MBR_CONSENT c WHERE c.MEMBER_ID = e.MEMBER_ID AND c.CONSENT_ITEM_CD = 'EMPLOYEE_RESALE_RESTRICTION' AND c.AGREED_YN = 'Y' AND c.CURRENT_YN = 'Y') AS AGREED,"
+                + " (SELECT COUNT(*) FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION x WHERE x.MEMBER_ID = e.MEMBER_ID AND x.TERMINATION_REASON_CD = ?) AS ENDED"
+                + " FROM MBR_MEMBER_ELIGIBILITY e JOIN MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT l ON l.MEMBER_ID = e.MEMBER_ID WHERE e.MEMBER_ID = ?", why, t);
+    }
+
+    @Test
+    @DisplayName("거짓 인증이나 강제 취소로 끝난 계정은 병합으로도 임직원 자격을 얻지 못한다. 한도는 닫힌 채이고 쓴 금액과 취소 기록은 남는다 (C-352 A)")
+    void revokedCannotRegainByMerge() {
+        for (String why : List.of("FALSE_VERIFICATION", "ADMIN_REVOKED")) {
+            Map<String, Object> r = mergedInto(why);
+            assertThat(r).as(why).containsEntry("EMPLOYEE_YN", "N").containsEntry("LIMIT_STATUS_CD", "ELIGIBILITY_ENDED")
+                    .containsEntry("USED_DISCOUNT_AMT", new BigDecimal(300000)).containsEntry("MERGED_USED_DISCOUNT_AMT", new BigDecimal(300000));
+            assertThat(((Number) r.get("HAS_EMAIL")).intValue()).as(why).isZero();
+            assertThat(((Number) r.get("AGREED")).intValue()).as(why).isZero();
+            assertThat(((Number) r.get("ENDED")).intValue()).as(why).isOne();
+            assertThat(employees.isUsable(t, java.time.LocalDate.now(clock))).as(why).isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("기한이 지났거나 퇴사로 끝난 계정에는 살아 있는 임직원 자격이 전처럼 옮겨진다. 강제 취소와 구분한다 (C-352 A)")
+    void normallyEndedStillReceives() {
+        for (String why : List.of("EXPIRED", "RESIGNED")) {
+            Map<String, Object> r = mergedInto(why);
+            assertThat(r).as(why).containsEntry("EMPLOYEE_YN", "Y").containsEntry("LIMIT_STATUS_CD", "AVAILABLE")
+                    .containsEntry("USED_DISCOUNT_AMT", new BigDecimal(300000)).containsEntry("MERGED_USED_DISCOUNT_AMT", new BigDecimal(300000));
+            assertThat(((Number) r.get("AGREED")).intValue()).as(why).isOne();
+            assertThat(employees.isUsable(t, java.time.LocalDate.now(clock))).as(why).isTrue();
+        }
+    }
+
     @Test
     @DisplayName("동시성: 두 관리자가 함께 승인해도 한 번만 옮긴다")
     void approvedTwice() {
