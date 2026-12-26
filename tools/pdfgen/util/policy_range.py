@@ -222,6 +222,17 @@ SCOPE.update({
     ('SYSTEM_POLICY', 'VERIFICATION_VALID_PERIOD_EMPLOYEE_COMPANY_EMAIL'): 'NEW_TRANSACTION',
 })
 
+# C33-062: 아래 6개는 실행 코드가 아직 읽지 않는다. 표시 구분만 기존 정책·DDL에 맞춘다.
+# 기한을 행에 저장하는 3개는 새 거래부터, 심사 조건 3개는 다음 판단부터다.
+# 구현 근거와 혼동하지 않도록 evidence.tsv에 미사용 사실과 정책 근거를 함께 적는다.
+SCOPE.update({
+    ('CLAIM_POLICY', 'CLAIM_APPROVAL_DUE_BUSINESS_DAYS'): 'NEW_TRANSACTION',
+    ('CLAIM_POLICY', 'CLAIM_PAYMENT_WAIT_LIMIT_DAYS'): 'NEW_TRANSACTION',
+    ('CLAIM_POLICY', 'COURIER_LOSS_REFUND_DUE_BUSINESS_DAYS'): 'NEW_TRANSACTION',
+    ('CLAIM_POLICY', 'COURIER_LOSS_REPEAT_PERIOD_MONTHS'): 'NEXT_DECISION',
+    ('CLAIM_POLICY', 'COURIER_LOSS_REPEAT_HOLD_COUNT'): 'NEXT_DECISION',
+    ('CLAIM_POLICY', 'COURIER_LOSS_AUTO_REFUND_MAX_AMT'): 'NEXT_DECISION',
+})
 def apply_scope(gc, k):
     assert (gc, k) in SCOPE, f'정책값 {gc}.{k}의 적용 구분이 없음: util/policy_range.py SCOPE에 더한다 (CM-59 A)'
     return SCOPE[(gc, k)]
