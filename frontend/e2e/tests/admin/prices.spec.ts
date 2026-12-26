@@ -57,41 +57,71 @@ test("새 요청: 스타일 전체 특가 저장(겹치면 기존 예약 철회)
   await expect(page.getByRole("heading", { level: 1 })).toContainText("철회");
 });
 
+// 근거: prd_content.py PC-293 A — 결재 결과는 재조회에 남고 반려 시 가격 예약은 철회된다.
 test("결재: 한도를 올린 뒤 MD가 특별 할인 요청 → 최고 관리자가 승인(firefox는 반려)", async ({ page, admin, browserName }) => {
   const s = await pickStyle(admin, 4 * 3 + browserNo(browserName));
-  await raiseLimit(s.STYLE_ID, 75);
+  type Limit = { limitRt: number | null; endAt: string | null; effectiveRt: number };
+  const path = `/api/admin/styles/${s.STYLE_ID}/discount-limit`;
+  const before = await admin.call<Limit>("GET", path);
   const md = await mdAdmin();
-  const r = await md.call<{ requestNo: string; approvalRequired: boolean }>("POST", "/api/admin/price-change-requests", {
-    title: `E2E 결재 ${browserName}`, desc: null, endChanges: [],
-    lines: [{ priceRowTypeCd: "SALE_PRICE", styleId: s.STYLE_ID, styleColorId: null, skuId: null, amount: round100(s.LIST_PRICE_AMT * 0.3),
-      applyStartAt: `${kstAt(30)}:00`, applyEndAt: `${kstAt(31)}:00`, priceChangeReasonCd: "MARKDOWN" }],
-    overlapChoices: { [s.STYLE_ID]: "WITHDRAW_EXISTING" },
-  });
-  await md.close();
-  expect(r.approvalRequired).toBe(true);
-  await page.goto(`/products/price-changes/${r.requestNo}`);
-  const sec = page.getByRole("region", { name: "결재", exact: true });
-  await expect(sec).toContainText("필요 (특별 할인)");
-  if (browserName === "firefox") {
-    await sec.getByRole("button", { name: "반려", exact: true }).click();
-    await dialog(page, "가격 변경 반려").getByRole("textbox", { name: "반려 의견 (필수)" }).fill("할인 폭이 너무 큽니다 (화면 테스트)");
-    await ok(page, "가격 변경 반려", "반려");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("반려");
-    // 근거: prd_content.py 가격 변경 결재, C34-003 1항 — 반려 결재 결과를 재조회한다.
-    await page.reload();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("반려");
-  } else {
-    await sec.getByRole("button", { name: "승인", exact: true }).click();
-    await ok(page, "가격 변경 승인", "승인");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("승인");
-    // 근거: prd_content.py 가격 변경 결재, C34-003 1항 — 철회하기 전에 저장된 승인 결과를 재조회한다.
-    await page.reload();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("승인");
-    // 결재 뒤 철회해 다음 실행이 같은 스타일에서 겹치지 않게
-    await page.getByRole("region", { name: "철회" }).getByRole("button", { name: "요청 전체 철회" }).click();
-    await ok(page, "요청 전체 철회", "철회");
+  const plan = await planAdmin();
+  let requestNo: string | undefined;
+  try {
+    await raiseLimit(s.STYLE_ID, 75);
+    const r = await md.call<{ requestNo: string; approvalRequired: boolean }>("POST", "/api/admin/price-change-requests", {
+      title: `E2E 결재 ${browserName}`, desc: null, endChanges: [],
+      lines: [{ priceRowTypeCd: "SALE_PRICE", styleId: s.STYLE_ID, styleColorId: null, skuId: null, amount: round100(s.LIST_PRICE_AMT * 0.3),
+        applyStartAt: `${kstAt(30)}:00`, applyEndAt: `${kstAt(31)}:00`, priceChangeReasonCd: "MARKDOWN" }],
+      overlapChoices: {},
+    });
+    requestNo = r.requestNo;
+    expect(r.approvalRequired).toBe(true);
+    await page.goto(`/products/price-changes/${r.requestNo}`);
+    const sec = page.getByRole("region", { name: "결재", exact: true });
+    await expect(sec).toContainText("필요 (특별 할인)");
+    if (browserName === "firefox") {
+      await sec.getByRole("button", { name: "반려", exact: true }).click();
+      await dialog(page, "가격 변경 반려").getByRole("textbox", { name: "반려 의견 (필수)" }).fill("할인 폭이 너무 큽니다 (화면 테스트)");
+      await ok(page, "가격 변경 반려", "반려");
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("반려");
+      // 근거: prd_content.py 가격 변경 결재, C34-003 1항 — 반려 결재 결과를 재조회한다.
+      await page.reload();
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("반려");
+    } else {
+      await sec.getByRole("button", { name: "승인", exact: true }).click();
+      await ok(page, "가격 변경 승인", "승인");
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("승인");
+      // 근거: prd_content.py 가격 변경 결재, C34-003 1항 — 철회하기 전에 저장된 승인 결과를 재조회한다.
+      await page.reload();
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("승인");
+      // 결재 뒤 철회해 다음 실행이 같은 스타일에서 겹치지 않게
+      await page.getByRole("region", { name: "철회" }).getByRole("button", { name: "요청 전체 철회" }).click();
+      await ok(page, "요청 전체 철회", "철회");
+    }
+    await expect(sec.getByRole("button", { name: "승인", exact: true })).toHaveCount(0);
+  } finally {
+    try {
+      if (requestNo) {
+        const saved = await md.call<{ rows: { revokedAt: string | null; appliedAt: string | null }[] }>("GET", `/api/admin/price-change-requests/${requestNo}`);
+        if (saved.rows.some(x => !x.revokedAt && !x.appliedAt)) {
+          await md.call("POST", `/api/admin/price-change-requests/${requestNo}/withdraw`, { reasonCd: "INPUT_ERROR", reasonCn: "시험 요청 정리" });
+        }
+        const closed = await md.call<{ rows: { revokedAt: string | null }[] }>("GET", `/api/admin/price-change-requests/${requestNo}`);
+        expect(closed.rows.length).toBeGreaterThan(0);
+        for (const row of closed.rows) expect(row.revokedAt).toEqual(expect.any(String));
+      }
+    } finally {
+      try {
+        // 근거: prd_content.py PC-293 A·PC-279 A — 시험 가격 예약을 철회하고 공용 할인 한도를 원래 값으로 복원한다.
+        const current = await admin.call<Limit>("GET", path);
+        if (current.limitRt !== before.limitRt || current.endAt !== before.endAt) {
+          await plan.call("POST", path, { limitRt: before.limitRt, endAt: before.endAt, reasonCd: "INPUT_CORRECTION", reasonCn: "시험 전 한도 복원", seenLimitRt: current.limitRt, seenEndAt: current.endAt });
+        }
+        const restored = await admin.call<Limit>("GET", path);
+        expect(restored).toMatchObject({ limitRt: before.limitRt, endAt: before.endAt, effectiveRt: before.effectiveRt });
+      } finally { await md.close(); await plan.close(); }
+    }
   }
-  await expect(sec.getByRole("button", { name: "승인", exact: true })).toHaveCount(0);
 });
 
 test("할인 한도: 늘리면 승인 대기 → 다른 관리자가 승인 → 줄이면 바로 적용, 한도를 넘는 할인은 거절 (STB-123)", async ({ page, admin, browserName }) => {

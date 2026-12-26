@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { type Page } from "@playwright/test";
 import { browserNo } from "../../lib/admin";
 import { dialog, expect, pickOption, test, choose } from "../../lib/adminFixtures";
@@ -57,38 +58,73 @@ test("현장 발견 → 조정 없음으로 종결", async ({ page, admin, brows
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/조정 없음|종결/);
 });
 
+// 근거: inv_content.py IC-438 B — 출발·양품 검수는 이동별 수량과 원장에 기록되고 시험 후 양 창고 수량을 복원한다.
 test("창고 이동: 재고 상세에서 등록 → 출발 → 도착 검수 → 접수 종료", async ({ page, admin, browserName }) => {
   const st = await admin.pickStock(2 * 3 + browserNo(browserName));
+  type Stock = { NORMAL_QTY: number; HOLD_QTY: number; DEFECTIVE_QTY: number; INSPECTION_PENDING_QTY: number };
+  type Transfer = { TO_STOCK_ID: number; FROM_WAREHOUSE_ID: number; TO_WAREHOUSE_ID: number; TRANSFER_SHIPPED_QTY: number; RECEIVED_QTY: number; CLOSED_AT: string | null };
+  const stock = async (id: number) => (await admin.call<{ stock: Stock }>("GET", `/api/admin/stocks/${id}`)).stock;
+  const before = await stock(st.STOCK_ID);
   await page.goto(`/stocks/${st.STOCK_ID}`);
   await page.getByRole("button", { name: "창고 이동 등록" }).click();
   const r = dialog(page, "창고 이동 등록");
   await expect(r.getByRole("combobox", { name: "도착 창고" })).toContainText("BSN01");   // 다른 창고가 하나라 정해져 있음
   await r.getByLabel("예정 수량").fill("1");
   await r.getByLabel("도착 예정일").fill(kst(2));
+  const created = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/admin/stock-transfers");
   await ok(page, "창고 이동 등록", "등록");
-  await page.goto(`/stock-transfers?skuNo=${st.SKU_NO}`);
-  await page.locator("main table tbody a").first().click();
+  const response = await created;
+  expect(response.ok()).toBe(true);
+  const transferId = String((await response.json()).inboundPlanId);
+  expect(transferId).toMatch(/^\d+$/);
+  await page.goto(`/stock-transfers/${transferId}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("출발 전");
-  const transferId = new URL(page.url()).pathname.split("/").at(-1)!;
-  await page.getByRole("button", { name: "출발", exact: true }).click();
-  await ok(page, "출발", "출발 확정");
-  await page.getByRole("button", { name: "도착 검수" }).click();
-  const a = dialog(page, "도착 검수");
-  await a.getByLabel("양품").fill("1");
-  await ok(page, "도착 검수", "검수 반영");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("일부 입고");
-  await page.getByRole("button", { name: "접수 종료" }).click();
-  const c = dialog(page, "접수 종료");
-  await c.getByRole("textbox").last().fill("예정 수량 모두 받음").catch(() => undefined);
-  await ok(page, "접수 종료", "접수 종료");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("완료");
-  // 근거: inv_content.py 창고 이동(IC-438 B), C34-003 1항 — 이동 1개 출발·양품 입고는 이동별 수량과 원장에 남는다.
-  await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("완료");
-  const read = await admin.call<{ transfer: { TRANSFER_SHIPPED_QTY: number; RECEIVED_QTY: number; INSPECTED_NORMAL_QTY: number }; ledgers: { NORMAL_DELTA_QTY: number }[] }>("GET", `/api/admin/stock-transfers/${transferId}`);
-  expect(read.transfer).toMatchObject({ TRANSFER_SHIPPED_QTY: 1, RECEIVED_QTY: 1, INSPECTED_NORMAL_QTY: 1 });
-  expect(read.ledgers.some(x => Number(x.NORMAL_DELTA_QTY) === -1)).toBe(true);
-  expect(read.ledgers.some(x => Number(x.NORMAL_DELTA_QTY) === 1)).toBe(true);
+  const readTransfer = async () => (await admin.call<{ transfer: Transfer }>("GET", `/api/admin/stock-transfers/${transferId}`)).transfer;
+  const registered = await readTransfer();
+  const destinationBefore = await stock(registered.TO_STOCK_ID);
+  try {
+    await page.getByRole("button", { name: "출발", exact: true }).click();
+    await ok(page, "출발", "출발 확정");
+    await page.getByRole("button", { name: "도착 검수" }).click();
+    const a = dialog(page, "도착 검수");
+    await a.getByLabel("양품").fill("1");
+    await ok(page, "도착 검수", "검수 반영");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("일부 입고");
+    await page.getByRole("button", { name: "접수 종료" }).click();
+    const c = dialog(page, "접수 종료");
+    await c.getByRole("textbox").last().fill("예정 수량 모두 받음").catch(() => undefined);
+    await ok(page, "접수 종료", "접수 종료");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("완료");
+    // 근거: inv_content.py 창고 이동(IC-438 B), C34-003 1항 — 이동 1개 출발·양품 입고는 이동별 수량과 원장에 남는다.
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("완료");
+    const read = await admin.call<{ transfer: { TRANSFER_SHIPPED_QTY: number; RECEIVED_QTY: number; INSPECTED_NORMAL_QTY: number }; ledgers: { NORMAL_DELTA_QTY: number }[] }>("GET", `/api/admin/stock-transfers/${transferId}`);
+    expect(read.transfer).toMatchObject({ TRANSFER_SHIPPED_QTY: 1, RECEIVED_QTY: 1, INSPECTED_NORMAL_QTY: 1 });
+    expect(read.ledgers.some(x => Number(x.NORMAL_DELTA_QTY) === -1)).toBe(true);
+    expect(read.ledgers.some(x => Number(x.NORMAL_DELTA_QTY) === 1)).toBe(true);
+  } finally {
+    const current = await readTransfer();
+    if (current.TRANSFER_SHIPPED_QTY > 0) {
+      const remaining = current.TRANSFER_SHIPPED_QTY - current.RECEIVED_QTY;
+      if (remaining > 0) await admin.call("POST", `/api/admin/stock-transfers/${transferId}/arrivals`, { goodQty: remaining, defectiveQty: 0 }, { "Idempotency-Key": randomUUID() });
+      if (!(await readTransfer()).CLOSED_AT) await admin.call("POST", `/api/admin/stock-transfers/${transferId}/close`, {});
+      // 근거: inv_content.py IC-438 B·IC-474 A — 원장은 남기고 반대 방향의 정식 이동으로 공용 수량을 복원한다.
+      const back = await admin.call<{ inboundPlanId: number }>("POST", "/api/admin/stock-transfers", {
+        skuId: st.SKU_ID, fromWarehouseId: current.TO_WAREHOUSE_ID, toWarehouseId: current.FROM_WAREHOUSE_ID,
+        plannedQty: current.TRANSFER_SHIPPED_QTY, plannedDt: kst(2),
+      });
+      await admin.call("POST", `/api/admin/stock-transfers/${back.inboundPlanId}/dispatch`, { shippedQty: current.TRANSFER_SHIPPED_QTY });
+      await admin.call("POST", `/api/admin/stock-transfers/${back.inboundPlanId}/arrivals`, { goodQty: current.TRANSFER_SHIPPED_QTY, defectiveQty: 0 }, { "Idempotency-Key": randomUUID() });
+      await admin.call("POST", `/api/admin/stock-transfers/${back.inboundPlanId}/close`, {});
+    } else if (!current.CLOSED_AT) {
+      await admin.call("POST", `/api/admin/stock-transfers/${transferId}/close`, {});
+    }
+    const origin = await stock(st.STOCK_ID), destination = await stock(registered.TO_STOCK_ID);
+    for (const key of ["NORMAL_QTY", "HOLD_QTY", "DEFECTIVE_QTY", "INSPECTION_PENDING_QTY"] as const) {
+      expect(origin[key], `출발 ${key}`).toBe(before[key]);
+      expect(destination[key], `도착 ${key}`).toBe(destinationBefore[key]);
+    }
+  }
 });
 
 test("세트 풀기 → 되묶기: 처리 목록에 두 줄", async ({ page }) => {
