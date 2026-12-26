@@ -1,130 +1,298 @@
-import { useState } from "react";
-import { Link } from "react-router";
-import { n, rows, sec, type Row } from "../../lib/dashboards";
+import { useState, type ReactNode } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router";
+import { n, rows, sec, type Dashboard, type Row } from "../../lib/dashboards";
 import { num, shortWon, won } from "../../lib/format";
-import { BarChart } from "../../components/ui/BarChart";
+import { changeRt, dayNm, daysOf, fetchSeasons, largeNm, periodOf, salesSteps, total, WEEKS, type Day, type Period } from "../../lib/management";
+import { can, useMe } from "../../lib/session";
+import { fetchProducts, fetchSales, n0, SALES_SUM_KEYS } from "../../lib/stats";
+import { ChartTable } from "../../components/ui/ChartTable";
+import { ColorKpi } from "../../components/ui/ColorKpi";
+import { CompareChart } from "../../components/ui/CompareChart";
 import { DonutChart } from "../../components/ui/DonutChart";
-import { LineChart } from "../../components/ui/LineChart";
+import { OpenTables } from "../../components/ui/openTables";
+import { Panel, PanelEmpty, PanelNote } from "../../components/ui/Panel";
 import { RankTable } from "../../components/ui/RankTable";
-import { label, PAYMENT_METHOD } from "../../config/codes";
-import tabs from "../../components/ui/LinkTabs.module.css";
+import { Treemap, type TreeItem } from "../../components/ui/Treemap";
+import { WaterfallChart } from "../../components/ui/WaterfallChart";
+import { label, PAYMENT_METHOD, SALES_CHANNEL } from "../../config/codes";
+import button from "../../components/ui/Button.module.css";
+import form from "../../components/ui/Form.module.css";
 import table from "../../components/ui/Table.module.css";
-import { DashboardFrame, Section } from "./DashboardFrame";
+import { DashboardFrame } from "./DashboardFrame";
 import d from "./Dashboards.module.css";
+import s from "./StatsDashboard.module.css";
 
-type Tab = "daily" | "weekly" | "monthly" | "method";
-const TABS: [Tab, string][] = [["daily", "일별"], ["weekly", "주별"], ["monthly", "월별"], ["method", "결제 수단별"]];
-const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
+// 경영 통계 (통계 대시보드 다시 짓기, docs/관리자대시보드_고도화_2026-12-25.md 9~12장). 기간은 어제까지 끝난 7·28·91일이고 앞 기간은 바로 앞의 같은 일수라 요일이 맞는다.
+// 숫자는 모두 서버가 준 날짜별 값의 합이다. 집계가 없는 날은 0으로 그리지 않고, 앞 기간이 0원이거나 음수면 견주지 않는다. 오늘은 어느 기간에도 넣지 않는다
+const TREE_MAX = 24;
+const q2 = (o: Record<string, string>) => new URLSearchParams(o);
+const signed = (v: number, f: (n: number) => string) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${f(Math.abs(v))}`;
+const md = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
 
-// 5. 통계 대시보드 = Today 리포트 (관리자 33 IM-953 B, 참고 이미지 "통계 대시보드")
 export function StatsDashboard() {
-  const [tab, setTab] = useState<Tab>("daily");
+  const [sp, setSp] = useSearchParams();
+  const weeks = WEEKS.find((w) => String(w) === sp.get("weeks")) ?? 4;
+  const [open, setOpen] = useState(false);
   return (
-    <DashboardFrame name="stats" title="통계 대시보드 (Today 리포트)">
-      {(data) => {
-        const today = data.baseAt.slice(0, 10);
-        const at = data.baseAt.slice(11, 16);
-        const t = sec<Row>(data, "today")!;
-        const trend = sec<Row>(data, "trend")!;
-        const ranks = sec<Row>(data, "ranks");
-        const style = (r: Row) => `/products/styles/${r.styleId}`;
-        const daily = rows(trend.daily), weekly = rows(trend.weekly), monthly = rows(trend.monthly), methods = rows(trend.byMethod);
-        const amtTable = (list: Row[], head: string, fmt: (r: Row) => string) => (
-          <div className={table.wrap}>
-            <table className={table.table}>
-              <thead><tr><th>{head}</th><th className={table.num}>순매출</th></tr></thead>
-              <tbody>{[...list].reverse().map((r) => <tr key={String(r.label)}><td className={table.nowrap}>{fmt(r)}</td><td className={table.num}>{won(n(r.netSalesAmt))}</td></tr>)}</tbody>
-            </table>
+    <OpenTables value={open}>
+      <DashboardFrame name="stats" title="통계 대시보드" tools={
+        <>
+          <div className={s.periods} role="group" aria-label="기간">
+            {WEEKS.map((w) => <button key={w} type="button" aria-pressed={w === weeks} onClick={() => setSp({ weeks: String(w) }, { replace: true })}>{w}주</button>)}
           </div>
-        );
-        const delta = n(t.deltaAmt);
+          <button type="button" className={`${button.btn} ${button.line} ${button.small}`} aria-pressed={open} onClick={() => setOpen(!open)}>{open ? "표 모두 접기" : "표 모두 펼치기"}</button>
+        </>
+      }>
+        {(data) => <Body data={data} weeks={weeks} />}
+      </DashboardFrame>
+    </OpenTables>
+  );
+}
+
+function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
+  const { data: me } = useMe(), product = can(me, "SYS_STAT_PRODUCT");
+  const today = data.baseAt.slice(0, 10), clock = data.baseAt.slice(11, 16), p = periodOf(today, weeks);
+  // 새로 고침은 기준 시각이 바뀌며 함께 다시 읽는다. 같은 기간이면 앞 값을 두고, 다른 기간의 값은 보이지 않는다
+  const sales = useQuery({ queryKey: ["mgmtSales", p.prevFrom, p.to, data.baseAt], queryFn: () => fetchSales(q2({ from: p.prevFrom, to: p.to })), staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: (v, q) => (q?.queryKey[1] === p.prevFrom ? v : undefined) });
+  const cats = useQuery({
+    queryKey: ["mgmtCats", p.prevFrom, p.to, data.baseAt], enabled: product, staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: (v, q) => (q?.queryKey[1] === p.prevFrom ? v : undefined),
+    queryFn: async () => {
+      const [now, prev] = await Promise.all([[p.from, p.to], [p.prevFrom, p.prevTo]].map(([from, to]) => fetchProducts(q2({ from, to, groupBy: "CATEGORY", limit: "500" }))));
+      return { now, prev };
+    },
+  });
+  const seasons = useQuery({ queryKey: ["mgmtSeasons", data.baseAt], queryFn: fetchSeasons, enabled: product, staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: keepPreviousData });
+
+  const all = sales.data, now = all && daysOf(all, p.from, p.days, SALES_SUM_KEYS), prev = all && daysOf(all, p.prevFrom, p.days, SALES_SUM_KEYS);
+  const t = now && total(now, SALES_SUM_KEYS), b = prev && total(prev, SALES_SUM_KEYS);
+  const gone = now?.filter((x) => !x.row).length ?? 0, prevGone = prev?.filter((x) => !x.row).length ?? 0;
+  const before = `앞 ${weeks}주`, todayBox = sec<Row>(data, "today")!;
+  const vs = (a: number, c: number, none: string, f: (v: number) => string): ReactNode => {
+    if (c <= 0) return none;
+    if (prevGone > 0) return `${before}의 집계가 ${prevGone}일 없어 견주지 않음`;
+    const rt = changeRt(a, c)!, r = Math.abs(rt).toFixed(1);
+    return <><span aria-hidden="true">{r === "0.0" ? "" : rt > 0 ? "▲ " : "▼ "}</span>{r === "0.0" ? "거의 같음" : `${r}% ${rt > 0 ? "늘어남" : "줄어듦"}`} ({before} {f(c)})</>;
+  };
+  const cnt = t && n0(t.paidOrderCnt), prevCnt = n0(b?.paidOrderCnt), short = (v: number) => `${shortWon(v)}원`;
+  const per = t && cnt ? Math.round(n0(t.paidAmt) / cnt) : undefined;
+
+  return (
+    <>
+      <section className={s.top} aria-label={`${weeks}주 요약`}>
+        <ColorKpi label={`${weeks}주 매출 요약`} items={[
+          { key: "net", name: `${weeks}주 순매출`, color: "purple", value: t && n0(t.netSalesAmt), format: shortWon, unit: "원", sub: t && b && vs(n0(t.netSalesAmt), n0(b.netSalesAmt), "비교할 매출 없음", short) },
+          { key: "cnt", name: "결제 완료 주문", color: "blue", value: cnt, unit: "건", to: `/orders?paidFrom=${p.from}&paidTo=${p.to}&excludeTest=true`, sub: b && vs(cnt!, prevCnt, "비교할 주문 없음", (v) => `${num(v)}건`) },
+          { key: "per", name: "주문당 결제 금액", color: "green", value: per, unit: "원", sub: t && (per === undefined ? "결제한 주문 없음" : vs(per, prevCnt > 0 ? Math.round(n0(b!.paidAmt) / prevCnt) : 0, "비교할 주문 없음", won)) },
+          { key: "refund", name: "취소·환불", color: "orange", value: t && n0(t.refundTotalAmt), format: shortWon, unit: "원", sub: t && b && vs(n0(t.refundTotalAmt), n0(b.refundTotalAmt), `${before}에는 환불 없음`, short) },
+        ]} />
+        <p className={s.basis}>
+          <span><b>{dayNm(p.from)} ~ {dayNm(p.to)}</b> (어제까지 끝난 {p.days}일)</span><span>{before} {dayNm(p.prevFrom)} ~ {dayNm(p.prevTo)}</span>
+          <span>집계 기준 시각 {data.baseAt.slice(0, 10)} {clock}의 값. 이후 취소·반품에 따라 바뀔 수 있음</span><span>테스트 계정 제외</span>
+        </p>
+        {gone > 0 && <p className={form.notice} role="note">이 기간에 집계가 없는 날이 {gone}일 있습니다. 그 날은 합계에 들지 않았고 매출이 0원이라는 뜻이 아닙니다.</p>}
+      </section>
+
+      <div className={s.wide}>
+        <Panel title="순매출 추이" sub={`${before}의 같은 요일과 견줌`} to={`/stats/sales?from=${p.from}&to=${p.to}`} link="매출 통계" q={sales}>
+          {now && prev && ([...now, ...prev].every((x) => !x.row) ? <PanelEmpty>두 기간 모두 집계된 매출이 없습니다.</PanelEmpty> : (
+            <Trend p={p} now={now} prev={prev} before={before} open={{ label: "오늘", value: n(todayBox.netSalesAmt), note: `${clock}까지, 진행 중` }} />
+          ))}
+        </Panel>
+        <Today t={todayBox} today={today} clock={clock} />
+      </div>
+
+      <div className={s.wide}>
+        <Panel title="순매출이 되기까지" sub={`${dayNm(p.from)} ~ ${dayNm(p.to)}`} q={sales}>{t && <Steps t={t} />}</Panel>
+        {product && (
+          <Panel title="시즌 목표와 판매" sub="그 시즌의 상품이 지금까지 팔린 금액" q={seasons}>
+            {seasons.data === null ? <PanelEmpty>시즌 목표와 판매를 제공하지 않는 서버입니다.</PanelEmpty> : seasons.data && (seasons.data.seasons.length === 0 ? <PanelEmpty>등록된 시즌이 없습니다.</PanelEmpty> : <SeasonTable x={seasons.data} link={can(me, "PRD_MASTER")} />)}
+          </Panel>
+        )}
+      </div>
+
+      <div className={s.wide}>
+        {product && (
+          <Panel title="관리 분류별 판매" sub="할인 전 금액 − 취소·반품. 위의 순매출과 다른 값" to={`/stats/products?groupBy=CATEGORY&from=${p.from}&to=${p.to}`} link="상품 판매 통계" q={cats}>
+            {cats.data && <Categories p={p} now={cats.data.now} prev={cats.data.prev} before={before} productAmt={t && gone === 0 ? n0(t.productSalesAmt) : undefined} />}
+          </Panel>
+        )}
+        <Panel title="판매 채널" sub="순매출" q={sales}>{all && <Channels all={all} p={p} before={before} />}</Panel>
+      </div>
+      <Ranks ranks={sec<Row>(data, "ranks")} today={today} />
+      <More data={data} />
+    </>
+  );
+}
+
+function Trend({ p, now, prev, before, open }: { p: Period; now: Day[]; prev: Day[]; before: string; open: { label: string; value: number; note: string } }) {
+  const amt = (x: Day) => (x.row ? n0(x.row.netSalesAmt) : null);
+  return (
+    <>
+      <CompareChart title={`날짜별 순매출, ${dayNm(p.from)}부터 ${dayNm(p.to)}까지`} name="이 기간" prevName={before} format={won} tick={shortWon} open={open}
+        points={now.map((x, i) => ({ label: md(x.date), name: dayNm(x.date), value: amt(x), prevName: dayNm(prev[i].date), prev: amt(prev[i]) }))} />
+      <ChartTable label="날짜별 순매출">
+        <thead><tr><th scope="col">날짜</th><th scope="col" className={table.num}>순매출</th><th scope="col">{before}</th><th scope="col" className={table.num}>{before} 순매출</th><th scope="col" className={table.num}>차이</th></tr></thead>
+        <tbody>{now.map((x, i) => {
+          const a = amt(x), c = amt(prev[i]);
+          return <tr key={x.date}><td className={table.nowrap}><Link to={`/stats/sales?from=${x.date}&to=${x.date}`}>{x.date}</Link></td><td className={table.num}>{a === null ? "집계 없음" : won(a)}</td><td className={table.nowrap}>{prev[i].date}</td><td className={table.num}>{c === null ? "집계 없음" : won(c)}</td><td className={table.num}>{a === null || c === null ? "-" : signed(a - c, won)}</td></tr>;
+        }).reverse()}</tbody>
+      </ChartTable>
+    </>
+  );
+}
+
+/** 끝나지 않은 하루. 어제 하루가 아니라 어제의 같은 시각까지와 견준다 */
+function Today({ t, today, clock }: { t: Row; today: string; clock: string }) {
+  const y = n(t.yesterdaySameTimeAmt), v = n(t.netSalesAmt), rt = changeRt(v, y), diff = v - y, orders = `/orders?paidFrom=${today}&paidTo=${today}&excludeTest=true`;
+  return (
+    <Panel title="오늘의 순매출 현황" sub={<span className={s.running}>진행 중 · {clock}까지</span>} className={s.today}>
+      <p className={s.big}><b>{won(v)}</b><small>{rt === null ? "비교할 매출 없음" : <><span aria-hidden="true">{diff > 0 ? "▲ " : diff < 0 ? "▼ " : ""}</span>{diff === 0 ? "같음" : `${won(Math.abs(diff))} ${diff > 0 ? "많음" : "적음"} (${Math.abs(rt).toFixed(1)}%)`}</>}</small><small>어제 {clock}까지 {won(y)}</small></p>
+      <dl className={s.kv}>
+        <div><dt>결제 금액</dt><dd>{won(n(t.paidAmt))}</dd></div><div><dt>환불 금액</dt><dd>{won(n(t.refundAmt))}</dd></div>
+        <div><dt>결제 완료 주문</dt><dd><Link to={orders}>{num(n(t.paidCnt))}건</Link></dd></div><div><dt>취소·반품</dt><dd>{num(n(t.cancelReturnQty))}개</dd></div>
+        <div><dt>출고 (창고 출발)</dt><dd>{num(n(t.shippedCnt))}건</dd></div><div><dt>배송 완료 (주문 상품)</dt><dd>{num(n(t.deliveredCnt))}건</dd></div>
+      </dl>
+    </Panel>
+  );
+}
+
+function Steps({ t }: { t: Row }) {
+  const { ok, steps } = salesSteps(t), zero = steps.filter((x) => x.value === 0 && !x.total).map((x) => x.name);
+  if (steps.every((x) => x.value === 0)) return <PanelEmpty>이 기간에 결제와 환불이 없습니다.</PanelEmpty>;
+  return (
+    <>
+      {ok ? <WaterfallChart label="상품 판매가에서 순매출까지" format={won} steps={steps.filter((x) => x.value !== 0 || x.total)} />
+        : <p className={form.notice} role="note">단계의 금액을 더한 값이 결제 금액이나 순매출과 맞지 않아 그림을 그리지 않았습니다. 아래 표는 서버의 값 그대로입니다.</p>}
+      <PanelNote>{ok && zero.length > 0 && `${zero.join(", ")}: 이 기간 0원. `}취소·환불은 환불이 끝난 날로 셉니다. 이 기간의 주문이 아닌 환불도 들어 있습니다.</PanelNote>
+      <ChartTable label="순매출이 되기까지"><thead><tr><th scope="col">단계</th><th scope="col" className={table.num}>금액</th></tr></thead><tbody>{steps.map((x) => <tr key={x.key}><td>{x.name}</td><td className={table.num}>{x.total ? won(x.value) : signed(x.value, won)}</td></tr>)}</tbody></ChartTable>
+    </>
+  );
+}
+
+/** 목표와 판매는 금액만. 기준이 같은지 확인되지 않아 나누거나 빼지 않는다 */
+function SeasonTable({ x, link }: { x: NonNullable<Awaited<ReturnType<typeof fetchSeasons>>>; link: boolean }) {
+  const missing = [...new Set(x.seasons.map((v) => v.returnsMissingToDt).filter((v) => v !== null))].sort().at(-1);
+  return (
+    <>
+      <div className={table.wrap} role="group" aria-label="시즌 목표와 판매" tabIndex={0}>
+        <table className={table.table}>
+          <thead><tr><th scope="col">시즌</th><th scope="col" className={table.num}>목표 금액</th><th scope="col" className={table.num}>판매 금액</th></tr></thead>
+          <tbody>{x.seasons.map((v) => <tr key={v.seasonId}><td>{link ? <Link to={`/products/masters/seasons?id=${v.seasonId}`}>{v.seasonNm}</Link> : v.seasonNm}</td><td className={table.num}>{v.targetAmt !== null ? won(v.targetAmt) : x.targetVisible ? "목표 없음" : "볼 권한 없음"}</td><td className={table.num}>{won(v.actualAmt)}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <dl className={s.bases}><div><dt>목표</dt><dd>기준 미확정</dd></div><div><dt>판매</dt><dd>할인 전 금액 − 취소·반품{x.recordedFromDt && `, ${x.recordedFromDt}부터의 집계`}</dd></div></dl>
+      {missing && <p className={form.notice} role="note">{dayNm(missing)}까지 반품 미반영. 판매 금액이 실제보다 클 수 있습니다.</p>}
+      <PanelNote>두 금액의 기준이 같은지 정해지지 않아 견주지 않습니다.</PanelNote>
+    </>
+  );
+}
+
+function Categories({ p, now, prev, before, productAmt }: { p: Period; now: Row[]; prev: Row[]; before: string; productAmt?: number }) {
+  const old = new Map(prev.map((r) => [String(r.keyId), n0(r.netAmt)])), to = `/stats/products?groupBy=CATEGORY&from=${p.from}&to=${p.to}`;
+  if (now.length === 0) return <PanelEmpty>이 기간에 판매가 없습니다.</PanelEmpty>;
+  const change = (r: Row) => changeRt(n0(r.netAmt), old.get(String(r.keyId)) ?? 0);
+  const text = (rt: number | null) => (rt === null ? "비교할 판매 없음" : `${rt >= 0 ? "▲" : "▼"} ${Math.abs(rt).toFixed(1)}%`);
+  const list = now.filter((r) => n0(r.netAmt) > 0).sort((a, c) => n0(c.netAmt) - n0(a.netAmt)), rest = new Map<string, Row[]>();
+  for (const r of list.slice(TREE_MAX)) rest.set(largeNm(r.keyCd), [...(rest.get(largeNm(r.keyCd)) ?? []), r]);
+  const items: TreeItem[] = [
+    ...list.slice(0, TREE_MAX).map((r) => { const rt = change(r); return { key: String(r.keyId), label: String(r.keyNm), group: largeNm(r.keyCd), value: n0(r.netAmt), note: text(rt), soft: rt !== null && rt < 0, to }; }),
+    ...[...rest].map(([group, v]) => ({ key: `rest-${group}`, label: `그 밖 ${v.length}개`, group, value: v.reduce((a, r) => a + n0(r.netAmt), 0), to })),
+  ];
+  // 두 집계는 따로 돈다. 같은 주문의 할인 전 금액이므로 어긋나면 한쪽이 덜 된 것이다
+  const sum = now.reduce((a, r) => a + n0(r.orderAmt), 0), off = productAmt === undefined || now.length >= 500 ? 0 : sum - productAmt, hidden = now.length - list.length;
+  return (
+    <>
+      {off !== 0 && <p className={form.notice} role="note">상품 집계가 매출 집계의 상품 판매가와 {won(Math.abs(off))} 다릅니다. 상품 집계가 덜 된 날이 있을 수 있습니다.</p>}
+      {items.length > 0 && <Treemap label="관리 분류별 판매, 칸을 누르면 같은 기간의 상품 판매 통계" items={items} format={(v) => `${shortWon(v)}원`} />}
+      <PanelNote>칸의 크기는 금액, 옅은 칸은 {before}보다 줄어든 분류.{hidden > 0 && ` 0원이거나 취소·반품이 더 많은 분류 ${hidden}개는 표에만 있습니다.`}</PanelNote>
+      <ChartTable label="관리 분류별 판매">
+        <thead><tr><th scope="col">대분류</th><th scope="col">분류</th><th scope="col" className={table.num}>판매 금액</th><th scope="col" className={table.num}>{before}</th><th scope="col" className={table.num}>달라진 정도</th></tr></thead>
+        <tbody>{[...now].sort((a, c) => n0(c.netAmt) - n0(a.netAmt)).map((r) => <tr key={String(r.keyId)}><td>{largeNm(r.keyCd)}</td><td>{String(r.keyNm)}</td><td className={table.num}>{won(n0(r.netAmt))}</td><td className={table.num}>{won(old.get(String(r.keyId)) ?? 0)}</td><td className={`${table.num} ${table.nowrap}`}>{text(change(r))}</td></tr>)}</tbody>
+      </ChartTable>
+    </>
+  );
+}
+
+function Channels({ all, p, before }: { all: Row[]; p: Period; before: string }) {
+  const list = SALES_CHANNEL.map(([cd, name]) => {
+    const mine = all.filter((r) => r.salesChannelCd === cd), of = (from: string) => n0(total(daysOf(mine, from, p.days, ["netSalesAmt"]), ["netSalesAmt"]).netSalesAmt);
+    return { cd, name, now: of(p.from), prev: of(p.prevFrom) };
+  });
+  const sum = list.reduce((a, r) => a + r.now, 0), share = sum > 0 && list.every((r) => r.now >= 0);
+  if (list.every((r) => r.now === 0)) return <PanelEmpty>이 기간의 순매출이 없습니다.</PanelEmpty>;
+  return (
+    <ul className={s.channels}>
+      {list.map((r) => {
+        const rt = changeRt(r.now, r.prev);
         return (
-          <>
-            <div className={d.two}>
-              <Section id="st-today" title="오늘의 순매출 현황" note={`${today} (${WEEKDAY[new Date(`${today}T00:00:00`).getDay()]}) · 기준 ${at} · 테스트 계정 제외`}>
-                <div className={d.hero}>
-                  <b>{won(n(t.netSalesAmt))}</b>
-                  <small>
-                    <span className={delta >= 0 ? d.markUp : d.markDown} aria-hidden="true">{delta >= 0 ? "▲" : "▼"}</span> {won(Math.abs(delta))} 어제 같은 시각({won(n(t.yesterdaySameTimeAmt))}) 대비
-                  </small>
-                </div>
-                <dl className={d.kv}>
-                  <div><dt>결제 금액</dt><dd><Link to="/stats/sales" className={d.numLink}>{won(n(t.paidAmt))}</Link></dd></div>
-                  <div><dt>환불 금액</dt><dd>{won(n(t.refundAmt))}</dd></div>
-                  <div><dt>결제 건수</dt><dd><Link to={`/orders?paidFrom=${today}&paidTo=${today}&excludeTest=true`} className={d.numLink}>{num(n(t.paidCnt))}건</Link></dd></div>
-                  <div><dt>취소·반품 수</dt><dd>{num(n(t.cancelReturnQty))}개</dd></div>
-                  <div><dt>출고 (창고 출발)</dt><dd>{num(n(t.shippedCnt))}건</dd></div>
-                  <div><dt>배송 완료 (주문 상품)</dt><dd>{num(n(t.deliveredCnt))}건</dd></div>
-                </dl>
-              </Section>
-              <Section id="st-trend" title="순매출 추이" link={<Link to="/stats/sales">매출 통계 ›</Link>}>
-                <div className={tabs.tabs} role="tablist" aria-label="순매출 추이 단위">
-                  {TABS.map(([k, lb]) => (
-                    <button key={k} id={`st-tab-${k}`} type="button" role="tab" aria-selected={tab === k} aria-controls="st-panel"
-                      className={`${tabs.tabButton} ${tab === k ? tabs.active : ""}`} onClick={() => setTab(k)}>{lb}</button>
-                  ))}
-                </div>
-                <div id="st-panel" role="tabpanel" aria-labelledby={`st-tab-${tab}`} className={d.stack}>
-                  {tab === "daily" && <>
-                    <BarChart title="최근 7일 평균 · 어제 · 오늘 순매출" format={won} bars={daily.map((r) => ({ label: String(r.label), value: n(r.netSalesAmt) }))} />
-                    {amtTable(daily, "구분", (r) => String(r.label))}
-                  </>}
-                  {tab === "weekly" && <>
-                    <LineChart title="최근 12주 순매출 (월요일 시작)" labels={weekly.map((r) => String(r.label).slice(5))} format={won} tick={shortWon}
-                      series={[{ name: "순매출", values: weekly.map((r) => n(r.netSalesAmt)) }]} />
-                    {amtTable(weekly, "주 (월요일)", (r) => String(r.label))}
-                  </>}
-                  {tab === "monthly" && <>
-                    <LineChart title="최근 12개월 순매출" labels={monthly.map((r) => String(r.label).slice(2))} format={won} tick={shortWon}
-                      series={[{ name: "순매출", values: monthly.map((r) => n(r.netSalesAmt)) }]} />
-                    {amtTable(monthly, "월", (r) => String(r.label))}
-                  </>}
-                  {tab === "method" && (methods.length === 0 ? <p className={d.cellSub}>이번 달 결제가 없습니다.</p> : <>
-                    <DonutChart title="이번 달 결제 수단별 결제 금액" format={won} centerFormat={shortWon}
-                      parts={methods.map((r) => ({ label: label(PAYMENT_METHOD, r.methodCd), value: n(r.amt) }))} />
-                    <div className={table.wrap}>
-                      <table className={table.table}>
-                        <thead><tr><th>결제 수단</th><th className={table.num}>결제 금액</th><th className={table.num}>건수</th></tr></thead>
-                        <tbody>{methods.map((r) => <tr key={String(r.methodCd)}><td>{label(PAYMENT_METHOD, r.methodCd)}</td><td className={table.num}>{won(n(r.amt))}</td><td className={table.num}>{num(n(r.cnt))}</td></tr>)}</tbody>
-                      </table>
-                    </div>
-                  </>)}
-                </div>
-              </Section>
-            </div>
-            {ranks && (
-              <>
-                <div className={d.two}>
-                  <Section id="st-top" title="오늘 상품 판매량 TOP 10" note="결제 완료 주문 상품 수량"
-                    link={<Link to={`/stats/products?from=${today}&to=${today}&groupBy=SKU`}>더보기 ›</Link>}>
-                    <RankTable label="오늘 상품 판매량 TOP 10" valueLabel="수량" format={(v) => `${num(v)}개`} empty="오늘 판매가 없습니다."
-                      extraLabel="금액" rows={rows(ranks.todayTop).map((r, i) => ({ key: `t${i}`, name: String(r.styleNm), sub: `${r.colorNm} / ${r.sizeNm}`, to: style(r), value: n(r.qty), extra: won(n(r.amt)) }))} />
-                  </Section>
-                  <Section id="st-cq" title="주간 취소·반품 TOP 5 (수량)" note={`${String(ranks.weekFrom).slice(5)}~${String(ranks.weekTo).slice(5)}`}>
-                    <RankTable label="주간 취소·반품 TOP 5 수량" valueLabel="취소·반품" format={(v) => `${num(v)}개`} empty="취소·반품이 없습니다."
-                      extraLabel="주문 수량" rows={rows(ranks.weekCancelQty).map((r, i) => ({ key: `q${i}`, name: String(r.styleNm), sub: `${r.colorNm} / ${r.sizeNm}`, to: style(r), value: n(r.cancelReturnQty), extra: `${num(n(r.orderQty))}개` }))} />
-                  </Section>
-                </div>
-                <div className={d.two}>
-                  <Section id="st-cr" title="주간 취소·반품 TOP 5 (비율)" note="같은 7일 · 주문 수량 10개 이상">
-                    <RankTable label="주간 취소·반품 TOP 5 비율" valueLabel="비율" format={(v) => `${v.toFixed(1)}%`} empty="해당 SKU가 없습니다."
-                      extraLabel="취소·반품 / 주문" rows={rows(ranks.weekCancelRate).map((r, i) => ({ key: `r${i}`, name: String(r.styleNm), sub: `${r.colorNm} / ${r.sizeNm}`, to: style(r), value: n(r.cancelReturnRt), extra: `${num(n(r.cancelReturnQty))} / ${num(n(r.orderQty))}` }))} />
-                  </Section>
-                  <Section id="st-cat" title="관리 분류별 판매 TOP 5" note={`최근 7일 · 지난달(${String(ranks.lastMonth)})`}
-                    link={<Link to="/stats/products?groupBy=CATEGORY">더보기 ›</Link>}>
-                    <div className={d.stack}>
-                      <RankTable label="주간 관리 분류별 판매 TOP 5" valueLabel="순매출 (최근 7일)" format={won} empty="최근 7일 판매가 없습니다."
-                        rows={rows(ranks.weekCategory).map((r) => ({ key: `w${r.keyId}`, name: String(r.keyNm), value: n(r.netAmt) }))} />
-                      <RankTable label="전월 관리 분류별 판매 TOP 5" valueLabel="순매출 (지난달)" format={won} empty="지난달 판매가 없습니다."
-                        rows={rows(ranks.monthCategory).map((r) => ({ key: `m${r.keyId}`, name: String(r.keyNm), value: n(r.netAmt) }))} />
-                    </div>
-                  </Section>
-                </div>
-              </>
-            )}
-          </>
+          <li key={r.cd}>
+            <Link to={`/stats/sales?channel=${r.cd}&from=${p.from}&to=${p.to}`}>{r.name}</Link><b>{won(r.now)}</b>
+            {share && <span className={s.bar} aria-hidden="true"><i style={{ width: `${(r.now / sum) * 100}%` }} /></span>}
+            <small>{share && `${((r.now / sum) * 100).toFixed(1)}% · `}{rt === null ? "비교할 매출 없음" : `${before}보다 ${rt >= 0 ? "▲" : "▼"} ${Math.abs(rt).toFixed(1)}%`}</small>
+          </li>
         );
-      }}
-    </DashboardFrame>
+      })}
+    </ul>
+  );
+}
+
+const style = (r: Row) => `/products/styles/${r.styleId}`, sku = (r: Row) => `${r.colorNm} / ${r.sizeNm}`;
+
+function Ranks({ ranks, today }: { ranks?: Row; today: string }) {
+  if (!ranks) return null;
+  return (
+    <div className={d.two}>
+      <Panel title="오늘 많이 팔린 상품" sub="결제 완료 주문 상품 수량, 위 5개" to={`/stats/products?from=${today}&to=${today}&groupBy=SKU`} link="더 보기">
+        <RankTable label="오늘 많이 팔린 상품" valueLabel="수량" format={(v) => `${num(v)}개`} empty="오늘 판매가 없습니다." extraLabel="금액 (할인 전)"
+          rows={rows(ranks.todayTop).slice(0, 5).map((r, i) => ({ key: `t${i}`, name: String(r.styleNm), sub: sku(r), to: style(r), value: n(r.qty), extra: won(n(r.amt)) }))} />
+      </Panel>
+      <Panel title="취소·반품 비율이 높은 상품" sub={`${String(ranks.weekFrom)} ~ ${String(ranks.weekTo)} · 주문 수량 5개 이상`}>
+        <RankTable label="취소·반품 비율이 높은 상품" valueLabel="비율" format={(v) => `${v.toFixed(1)}%`} empty="해당 상품이 없습니다." extraLabel="취소·반품 / 주문"
+          rows={rows(ranks.weekCancelRate).map((r, i) => ({ key: `r${i}`, name: String(r.styleNm), sub: sku(r), to: style(r), value: n(r.cancelReturnRt), extra: `${num(n(r.cancelReturnQty))} / ${num(n(r.orderQty))}` }))} />
+      </Panel>
+    </div>
+  );
+}
+
+/** 끝나지 않은 이번 주와 이번 달은 끝난 것과 선으로 잇지 않는다 */
+function Long({ title, head, open, list, name }: { title: string; head: string; open: string; list: Row[]; name: (label: string) => string }) {
+  const last = list.at(-1);
+  if (!last) return null;
+  return (
+    <Panel title={title} sub="순매출">
+      <CompareChart title={title} name="순매출" format={won} tick={shortWon} points={list.slice(0, -1).map((r) => ({ label: name(String(r.label)), name: String(r.label), value: n(r.netSalesAmt) }))} open={{ label: open, value: n(last.netSalesAmt), note: "진행 중" }} />
+      <ChartTable label={title}><thead><tr><th scope="col">{head}</th><th scope="col" className={table.num}>순매출</th></tr></thead><tbody>{[...list].reverse().map((r) => <tr key={String(r.label)}><td className={table.nowrap}>{String(r.label)}{r === last && <span className={table.badge}>진행 중</span>}</td><td className={table.num}>{won(n(r.netSalesAmt))}</td></tr>)}</tbody></ChartTable>
+    </Panel>
+  );
+}
+
+/** 접어 둔 나머지. 고른 기간을 따르지 않는 값이라 따로 둔다 */
+function More({ data }: { data: Dashboard }) {
+  const [open, setOpen] = useState(false);
+  const trend = sec<Row>(data, "trend")!, ranks = sec<Row>(data, "ranks"), methods = rows(trend.byMethod), week = rows(trend.weekly);
+  return (
+    <details className={s.more} onToggle={(e) => { if (e.target === e.currentTarget) setOpen(e.currentTarget.open); }}>
+      <summary>더 보기: 최근 12주와 12개월, 결제 수단, 취소·반품 수량</summary>
+      {open && (
+        <div className={s.moreBody}>
+          <div className={d.two}>
+            <Long title="최근 12주" head="주 (월요일 ~ 일요일)" open="이번 주" list={week} name={(v) => md(v)} />
+            <Long title="최근 12개월" head="월" open="이번 달" list={rows(trend.monthly)} name={(v) => v.slice(2)} />
+          </div>
+          <div className={d.two}>
+            <Panel title="이번 달 결제 수단" sub="결제 금액, 오늘 포함">
+              {methods.length === 0 ? <PanelEmpty>이번 달 결제가 없습니다.</PanelEmpty> : <DonutChart title="이번 달 결제 수단별 결제 금액" format={won} centerFormat={shortWon} parts={methods.map((r) => ({ label: label(PAYMENT_METHOD, r.methodCd), value: n(r.amt) }))} />}
+            </Panel>
+            {ranks && (
+              <Panel title="취소·반품 수량이 많은 상품" sub={`${String(ranks.weekFrom)} ~ ${String(ranks.weekTo)}`}>
+                <RankTable label="취소·반품 수량이 많은 상품" valueLabel="취소·반품" format={(v) => `${num(v)}개`} empty="취소·반품이 없습니다." extraLabel="주문 수량"
+                  rows={rows(ranks.weekCancelQty).map((r, i) => ({ key: `q${i}`, name: String(r.styleNm), sub: sku(r), to: style(r), value: n(r.cancelReturnQty), extra: `${num(n(r.orderQty))}개` }))} />
+              </Panel>
+            )}
+          </div>
+        </div>
+      )}
+    </details>
   );
 }

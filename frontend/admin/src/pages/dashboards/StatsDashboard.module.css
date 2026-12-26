@@ -1,0 +1,205 @@
+/* 경영 통계의 배치 (글자, 색, 카드는 공용 부품과 토큰) */
+.periods {
+  display: inline-flex;
+  overflow: hidden;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-small);
+}
+
+.periods button {
+  padding: var(--sp10) var(--sp15);
+  font: inherit;
+  font-size: var(--fs13);
+  color: var(--c-text);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.periods button + button {
+  border-left: 1px solid var(--c-line);
+}
+
+.periods button[aria-pressed="true"] {
+  font-weight: 700;
+  color: var(--c-on-hero);
+  background: var(--c-hero-to);
+}
+
+.periods button:focus-visible {
+  outline: 2px solid var(--c-ink-1);
+  outline-offset: -3px;
+}
+
+.top > ul {
+  margin-top: 0;
+}
+
+.basis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp20);
+  margin: var(--sp10) 0 0;
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.basis b {
+  color: var(--c-text);
+}
+
+.top p + p {
+  margin-top: var(--sp10);
+}
+
+.wide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+}
+
+@media (min-width: 1200px) {
+  .wide {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .wide > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.today {
+  border-top: 4px solid var(--c-series-1);
+}
+
+.running {
+  padding: 2px var(--sp10);
+  color: var(--c-ink-1);
+  border: 1px dashed var(--c-ink-1);
+  border-radius: var(--sp15);
+}
+
+.big {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 var(--sp15);
+}
+
+.big b {
+  font-size: var(--fs32);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.big small {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.big small:first-of-type {
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.kv,
+.bases {
+  margin: 0;
+  font-size: var(--fs13);
+}
+
+.kv div {
+  display: flex;
+  gap: var(--sp10);
+  justify-content: space-between;
+  padding: var(--sp10) 0;
+  border-top: 1px solid var(--c-line-cool);
+}
+
+.kv dt,
+.bases dt {
+  color: var(--c-text-sub);
+}
+
+.kv dd,
+.bases dd {
+  margin: 0;
+}
+
+.kv dd {
+  font-weight: 700;
+}
+
+.kv a,
+.channels a {
+  color: var(--c-ink-1);
+}
+
+.bases {
+  display: grid;
+  gap: var(--sp05);
+  margin-top: var(--sp15);
+}
+
+.bases div {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+}
+
+.channels {
+  display: grid;
+  gap: var(--sp20);
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs14);
+  list-style: none;
+}
+
+.channels li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--sp05) var(--sp10);
+}
+
+.channels b {
+  font-variant-numeric: tabular-nums;
+}
+
+.bar,
+.channels small {
+  grid-column: 1 / -1;
+}
+
+.bar {
+  overflow: hidden;
+  height: 12px;
+  background: var(--c-surface-alt);
+  border-radius: 6px;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--c-series-1);
+  border-radius: 0 6px 6px 0;
+}
+
+.channels small {
+  color: var(--c-text-sub);
+}
+
+.more > summary {
+  padding: var(--sp15) var(--sp25);
+  font-size: var(--fs14);
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--c-surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.moreBody {
+  display: grid;
+  gap: var(--sp20);
+  margin-top: var(--sp20);
+}
