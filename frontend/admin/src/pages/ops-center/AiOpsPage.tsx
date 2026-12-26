@@ -63,7 +63,7 @@ function Meeting({ runs }: { runs: OpsRun[] }) {
   return (
     <Panel title="멀티에이전트 실행 현황" q={last ? q : undefined} to={last && `/ops-center/ai/${encodeURIComponent(last.runNo)}`} link="실행 상세"
       sub={v && <>{v.run.endedAt ? "최근 운영 회의" : <b className={center.live}>진행 중</b>} · {clock(v.run.acceptedAt)} 접수 · {v.run.fake ? "테스트 모델" : "실제 모델"}</>}>
-      {!last ? <PanelEmpty>최근 24시간 동안 진행된 운영 회의가 없습니다.</PanelEmpty> : v ? <BriefLanes tree={v} readAt={q.data!.readAt ?? v.run.acceptedAt} dense large /> : <Unread />}
+      {!last ? <PanelEmpty>최근 24시간 동안 진행된 운영 회의가 없습니다.</PanelEmpty> : v ? <BriefLanes tree={v} readAt={q.data!.readAt} dense large /> : <Unread />}
     </Panel>
   );
 }
