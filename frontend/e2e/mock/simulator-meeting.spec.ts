@@ -311,6 +311,8 @@ test("회의실: 질문과 다른 기간, 매일 검증의 수는 서버가 준 
   await page.getByRole("button", { name: "아침 회의" }).click();
   await page.getByRole("button", { name: "회의 시작" }).click();
   await expect(page.getByRole("note").filter({ hasText: "조회 기간이 질문과 다릅니다" })).toContainText("최근 7일 (2026-12-19 ~ 2026-12-25)");
+  // 결론보다 먼저 보이고 먼저 읽는다
+  expect(await page.locator("[data-say]").first().innerText()).toContain("조회 기간이 질문과 다릅니다");
   await expect(page.getByRole("region", { name: "핵심 지표" }), "사실에 기간이 붙어도 순위를 읽는다").toContainText("12월 11일~24일 판매 금액 순위");
   const card = page.getByRole("listitem", { name: "시스템 검증 에이전트" });
   for (const x of ["대상 검사 작업 11개 중 9개만 끝남", "위반이 나온 검사 0개", "확인하지 못한 검사 2개"]) await expect(card).toContainText(x);

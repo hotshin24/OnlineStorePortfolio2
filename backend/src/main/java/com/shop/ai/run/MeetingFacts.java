@@ -107,7 +107,7 @@ final class MeetingFacts {
 
     private static String sold(Rank r, String unit) { return r.soldQty() == null ? "" : Ko.n(r.soldQty()) + unit + " 판매로 "; }
 
-    private static String period(Rank r, String label) { return label != null ? label : r.from() == null ? "조회한 기간에" : Ko.period(LocalDate.parse(r.from()), LocalDate.parse(r.to())); }
+    private static String period(Rank r, String label) { return label != null ? label : r.from() == null ? "조회한 기간에" : Ko.period(LocalDate.parse(r.from()), LocalDate.parse(r.to()), r.readAt() == null ? null : java.time.LocalDateTime.parse(r.readAt()).toLocalDate()); }
 
     private static String limit(Discount d) { return d.limitRt() == null || d.maxDiscountRt() == null ? "" : d.maxDiscountRt().compareTo(d.limitRt()) > 0 ? " 할인 한도 " + rate(d.limitRt()) + "를 넘는 요청입니다." : " 할인 한도 " + rate(d.limitRt()) + " 안의 요청입니다."; }
 

@@ -67,9 +67,29 @@ class MeetingWordsTest {
         for (Outcome o : List.of(sales, stock, todo, none)) assertThat(text(o)).as("카드에 없는 말은 쓰지 않는다").startsWith(key(o));
         assertThat(key(Outcome.denied("today_todo", com.shop.ai.tool.AiToolGate.Denial.PERMISSION), sales)).startsWith("12월 19일");
         assertThat(key(Outcome.denied("today_todo", com.shop.ai.tool.AiToolGate.Denial.PERMISSION))).isNull();
+        assertThat(key(out("sales_stat", row("netSales", 10, "orderCnt", 1, "canceled", 5), row("from", "2026-12-20", "to", "2026-12-26"), 1, List.of(row("date", "2026-12-26"))))).as("오늘이 든 기간 (HX-51)")
+                .isEqualTo("12월 20일~26일 순매출은 10원, 결제된 주문은 1건입니다. 오늘은 아직 끝나지 않아 9시 0분까지의 값입니다.");
+        assertThat(key(out("product_stat", row("soldQty", 3), row("from", "2026-12-20", "to", "2026-12-26", "groupBy", "상품"), 2, List.of(row("rank", 1, "name", "Loafer", "styleNo", "MW26FWSB103", "soldQty", 2, "salesAmt", 10)))))
+                .isEqualTo("12월 20일~26일 판매 금액이 가장 큰 상품은 Loafer(MW26FWSB103)입니다. 오늘은 아직 끝나지 않아 9시 0분까지의 값입니다.");
+        assertThat(key(out("payment_exceptions", row("paymentCnt", 1, "paymentAmt", 10), row("note", "일부"), 1, List.of()))).endsWith("더 있을 수 있습니다.");
+        for (String narrow : List.of("styleNo", "waitingForMe")) assertThat(key(new Outcome("price_requests", null, Map.of("approval", "PENDING", narrow, "Y"), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), List.of(), row(), row(), 0, false)))
+                .as("좁혀 물은 0건은 모두 없다는 뜻이 아니다").doesNotContain("없습니다");
         for (int n : List.of(0, 3)) assertThat(key(new Outcome("price_requests", null, Map.of("approval", "PENDING"), null, null, null, LocalDateTime.of(2026, 12, 26, 9, 0), n == 0 ? List.of() : List.of(row("requestNo", "PCR-20261226-001")), row(), row(), n, false)))
                 .isEqualTo(n == 0 ? "결재를 기다리는 가격 변경 요청이 없습니다." : "결재를 기다리는 가격 변경 요청이 3건 있습니다.");
         assertThat(MeetingWords.key(new AiAnswer.SystemCheck(false, 9, 7, 0, 2, "2026-12-26T09:00"))).isEqualTo("오늘의 검사 작업 9개 가운데 7개가 끝났고, 찾은 위반은 0건입니다. 확인하지 못한 검사가 2개 있습니다.");
+    }
+
+    @Test
+    @DisplayName("조회한 해의 날짜가 아니면 해를 붙인다. 올해는 붙이지 않고, 해를 넘는 기간은 지금처럼 둘 다 붙인다 (HX-52)")
+    void years() {
+        Function<String[], String> at = d -> key(out("sales_stat", row("netSales", 10, "orderCnt", 1), row("from", d[0], "to", d[1]), 1, List.of(row("date", d[0]))));
+        assertThat(at.apply(new String[]{"2025-12-25", "2025-12-25"})).startsWith("2025년 12월 25일 순매출은 10원");
+        assertThat(at.apply(new String[]{"2025-12-19", "2025-12-25"})).startsWith("2025년 12월 19일~25일 순매출은");
+        assertThat(at.apply(new String[]{"2025-11-30", "2025-12-02"})).startsWith("2025년 11월 30일~12월 2일 순매출은");
+        assertThat(at.apply(new String[]{"2026-12-25", "2026-12-25"})).startsWith("12월 25일 순매출은");
+        assertThat(at.apply(new String[]{"2025-12-25", "2026-01-03"})).startsWith("2025년 12월 25일~2026년 1월 3일 순매출은");
+        assertThat(text(out("sales_stat", row("netSales", 10, "orderCnt", 1, "bestDate", "2025-12-24", "bestNetSales", 9), row("from", "2025-12-19", "to", "2025-12-25"), 2, List.of(row("date", "2025-12-24"), row("date", "2025-12-25")))))
+                .contains("가장 높았던 날은 2025년 12월 24일(9원)");
     }
 
     private static String key(Outcome... o) { return MeetingWords.key(List.of(o), GOODS); }
