@@ -20,6 +20,9 @@ public interface AdminDashboardMapper {
                                   @Param("shipmentRead") boolean shipmentRead, @Param("warehouseIds") List<Long> warehouseIds);
     List<Map<String, Object>> orderTrend(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
+    List<Map<String, Object>> paidHourly(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+    List<Map<String, Object>> orderStages(@Param("since") LocalDateTime since);
+
     // 2. 상품 (담당 브랜드 범위)
     Map<String, Object> productSoldOut(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
     long mediaPending(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);

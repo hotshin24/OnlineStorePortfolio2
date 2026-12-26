@@ -29,9 +29,23 @@ class AdminDashboardShipmentScopeTest {
                 invocation.getMethod().getName().equals("orderDone")
                         ? Map.of("SHIPPED", 91L, "DELIVERED", 2L, "CONFIRMED", 3L)
                         : org.mockito.Answers.RETURNS_DEFAULTS.answer(invocation));
+        var returns = mock(com.shop.claim.service.ReturnListService.class);
+        when(returns.waitingCount(null)).thenReturn(11L);
+        when(returns.lateCount(null)).thenReturn(3L);
+        when(supply.list(null, 1, 1).overdueCnt()).thenReturn(2);
+        when(supply.list(null, 1, 1).dueTodayCnt()).thenReturn(5);
         var service = new AdminDashboardService(respondingMapper, authz, null, supply,
-                null, null, null, null, null, null, null, null, null, Clock.systemUTC());
-        Map<?, ?> done = (Map<?, ?>) service.dashboard(7L, "orders", null).sections().get("done");
+                null, null, null, null, null, null, null, null, null, returns, Clock.systemUTC());
+        var sections = service.dashboard(7L, "orders", null).sections();
+        assertThat(sections).containsKey("stageFlow");
+        Map<?, ?> flow = (Map<?, ?>) sections.get("stageFlow");
+        assertThat(flow.containsKey("dwellHours")).isFalse();
+        assertThat(flow.get("returnWaitingItemCnt")).isEqualTo(11L);
+        Map<?, ?> delays = (Map<?, ?>) flow.get("delays");
+        assertThat(delays.get("supplyOverdueItemCnt")).isEqualTo(2L);
+        assertThat(delays.get("returnArrivalLateItemCnt")).isEqualTo(3L);
+        assertThat(delays.containsKey("dispatchStalledRequestCnt")).isFalse();
+        Map<?, ?> done = (Map<?, ?>) sections.get("done");
         assertThat(done.containsKey("SHIPPED")).isFalse();
         assertThat(done.get("DELIVERED")).isEqualTo(2L);
         verify(authz, never()).warehouseScopes(anyLong());
@@ -49,8 +63,12 @@ class AdminDashboardShipmentScopeTest {
             when(mapper.orderDone(any(), any(), eq(true), nullable(List.class)))
                     .thenReturn(Map.of("SHIPPED", scopes.isEmpty() ? 0L : 4L));
             var service = new AdminDashboardService(mapper, authz, queries, supply,
-                    null, null, null, null, null, null, null, null, null, Clock.systemUTC());
-            Map<?, ?> done = (Map<?, ?>) service.dashboard(7L, "orders", null).sections().get("done");
+                    null, null, null, null, null, null, null, null, null, mock(com.shop.claim.service.ReturnListService.class, RETURNS_DEEP_STUBS), Clock.systemUTC());
+            var sections = service.dashboard(7L, "orders", null).sections();
+            assertThat(sections).containsKey("stageFlow");
+            Map<?, ?> flow = (Map<?, ?>) sections.get("stageFlow");
+            assertThat(flow.containsKey("dwellHours")).isFalse();
+            Map<?, ?> done = (Map<?, ?>) sections.get("done");
             assertThat(done.get("SHIPPED")).isEqualTo(scopes.isEmpty() ? 0L : 4L);
             verify(mapper).orderDone(any(), any(), eq(true), eq(scopes.contains(-1L) ? null : scopes));
         }

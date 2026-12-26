@@ -61,6 +61,12 @@ public class ReturnListService {
         return scopes != null && scopes.isEmpty() ? 0 : waiting(scopes, null);
     }
 
+    /** 대시보드 지연 건수. 개인정보가 포함된 목록 행을 읽지 않는다. */
+    @Transactional(readOnly = true)
+    public long lateCount(List<Long> scopes) {
+        return scopes != null && scopes.isEmpty() ? 0 : waiting(scopes, lateBefore(LocalDate.now(clock)));
+    }
+
     private long waiting(List<Long> scopes, LocalDateTime lateBefore) {
         return mapper.countReturns(new Filter("WAITING", null, null, null, null, null, null, lateBefore, false, scopes, 1, 0));
     }
