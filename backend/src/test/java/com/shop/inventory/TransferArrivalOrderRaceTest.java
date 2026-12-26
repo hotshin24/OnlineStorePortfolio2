@@ -118,7 +118,10 @@ class TransferArrivalOrderRaceTest {
                  WHERE s.SKU_ID=1
                 """);
         setAvailable(0);
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY=NORMAL_QTY+20 WHERE STOCK_ID=?", SOURCE);
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY=NORMAL_QTY+20, SOLD_OUT_AT=NULL, FIRST_GENERAL_ORDERABLE_AT=COALESCE(FIRST_GENERAL_ORDERABLE_AT,?) WHERE STOCK_ID=?",
+                StockTransferTest.NOW.minusDays(30), SOURCE);
+        assertThat(n("SELECT GENERAL_ORDERABLE_QTY FROM INV_STOCK WHERE STOCK_ID=?", SOURCE)).isEqualTo(20);
+        assertThat(n("SELECT COUNT(*) FROM INV_STOCK WHERE SKU_ID=1 AND ((FIRST_GENERAL_ORDERABLE_AT IS NOT NULL AND GENERAL_ORDERABLE_QTY=0)<>(SOLD_OUT_AT IS NOT NULL))")).isZero();
         balanceFixtureLedgers();
     }
 
@@ -265,7 +268,8 @@ class TransferArrivalOrderRaceTest {
     }
 
     private void setAvailable(int qty) {
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY=RESERVED_QTY+ALLOCATED_QTY+SAFETY_STOCK_QTY+?, SOLD_OUT_AT=?, FIRST_GENERAL_ORDERABLE_AT=COALESCE(FIRST_GENERAL_ORDERABLE_AT,?) WHERE SKU_ID=1", qty, StockTransferTest.NOW.minusHours(1), StockTransferTest.NOW.minusDays(30));
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY=RESERVED_QTY+ALLOCATED_QTY+SAFETY_STOCK_QTY+?, SOLD_OUT_AT=?, FIRST_GENERAL_ORDERABLE_AT=COALESCE(FIRST_GENERAL_ORDERABLE_AT,?) WHERE SKU_ID=1", qty,
+                qty == 0 ? StockTransferTest.NOW.minusHours(1) : null, StockTransferTest.NOW.minusDays(30));
     }
     /** 원천 데이터의 원장 차이를 시험 시작 때만 명시적 실사 원장으로 맞춘다. 시험 뒤의 차이를 기대값으로 흡수하지 않는다. */
     private void balanceFixtureLedgers() {
