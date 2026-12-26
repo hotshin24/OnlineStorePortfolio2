@@ -241,7 +241,8 @@ class AdminMemberRequestTest {
         var json = new org.springframework.mock.web.MockMultipartFile("merge", "", "application/json", ("{\"sourceMemberNo\": \"" + source.no() + "\", \"targetMemberNo\": \"" + target.no()
                 + "\", \"verificationMethodCd\": \"CUSTOMER_SERVICE_DOCUMENT\", \"identityVerifiedAt\": \"" + at + "\", \"sourceVerifiedAt\": \"" + at
                 + "\", \"reasonCd\": \"DUPLICATE_SIGNUP\", \"reason\": \"같은 사람\", \"evidenceTypeCd\": \"BASIC_CERTIFICATE\", \"residentNoMasked\": true}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        var paper = new org.springframework.mock.web.MockMultipartFile("evidence", "a.pdf", "application/pdf", "%PDF-1.4 fake paper for tests".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        // 근거: C34-050 — 정상 증빙 준비는 머리글뿐인 가짜 대신 쪽·본문·교차 참조가 있는 공용 PDF를 쓴다.
+        var paper = new org.springframework.mock.web.MockMultipartFile("evidence", "a.pdf", "application/pdf", com.shop.EvidencePdfTestConfiguration.document());
         MvcResult r = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/admin/account-merges").file(json).file(paper)
                 .cookie(l.session(), l.csrf()).header("X-CSRF-Token", l.csrf().getValue()).header("Idempotency-Key", UUID.randomUUID().toString())).andReturn();
         assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);

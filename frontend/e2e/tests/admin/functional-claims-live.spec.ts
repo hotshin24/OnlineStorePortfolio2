@@ -1,3 +1,4 @@
+import { evidencePdf } from "../../evidence";
 import { test, expect, dialog, choose } from "../../lib/adminFixtures";
 import { ADMIN, SECOND_STATE } from "../../lib/env";
 import { browserNo } from "../../lib/admin";
@@ -27,7 +28,7 @@ test("기능성 표시: 등록 → 검수 요청 → 타인 승인 → 재조회
   await d.getByLabel("발급일", { exact: true }).fill(new Date(Date.now() - 86400000).toISOString().slice(0, 10));
   await d.getByLabel("시험 방법", { exact: true }).fill("통합 시험 근거 확인");
   await d.getByLabel("시험 결과", { exact: true }).fill("시험 문구 및 결과 확인");
-  await d.getByLabel("시험성적서 PDF", { exact: true }).setInputFiles({ name: "검수성적서.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n") });
+  await d.getByLabel("시험성적서 PDF", { exact: true }).setInputFiles({ name: "검수성적서.pdf", mimeType: "application/pdf", buffer: evidencePdf() });
   await d.getByRole("checkbox", { name: "대상과 내용을 확인했습니다." }).check();
   await d.getByRole("button", { name: "확인 처리" }).click();
   await expect(d).toBeHidden();

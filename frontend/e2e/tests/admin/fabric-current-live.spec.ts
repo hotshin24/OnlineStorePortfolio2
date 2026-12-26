@@ -1,3 +1,4 @@
+import { evidencePdf } from "../../evidence";
 import { test, expect, secondAdmin } from "../../lib/adminFixtures";
 import { CUSTOMER } from "../../lib/env";
 import { H } from "../../lib/member";
@@ -27,7 +28,7 @@ test("F088 원단 연결: 타인 확인→CURRENT→고객 소재→연결 끝�
       code, name: code, structure: options.FABRIC_STRUCTURE[0].code, composition: [{ fiber: fiber.code, rate: 100 }],
     });
     const attached = await admin.upload<{ rowVersion: number }>(`/api/admin/fabrics/${fabric.fabricId}/evidence`, {
-      rowVersion: String(fabric.rowVersion), file: { name: "C34-038.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n") },
+      rowVersion: String(fabric.rowVersion), file: { name: "C34-038.pdf", mimeType: "application/pdf", buffer: evidencePdf() },
     });
     await other.call("POST", `/api/admin/fabrics/${fabric.fabricId}/verify`, { rowVersion: attached.rowVersion });
     const base = `/api/admin/styles/${styleId}/fabrics`;

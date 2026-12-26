@@ -63,8 +63,9 @@ class FabricClaimTest {
             @Override public boolean enabled() { return true; }
             @Override public List<byte[]> render(byte[] body) { return List.of(PAGE); }
         };
+        // 근거: C34-050 — 정상 증빙 준비는 머리글뿐인 가짜 대신 쪽·본문·교차 참조가 있는 공용 PDF를 쓴다.
         return new com.shop.common.upload.EvidenceDocumentSanitizer(renderer, new com.shop.common.photo.PhotoSanitizer())
-                .sanitize("%PDF-1.4".getBytes(StandardCharsets.US_ASCII));
+                .sanitize(com.shop.EvidencePdfTestConfiguration.document());
     }
     static final Checks ALL = new Checks(true, true, true, true);
     static final Slot SHELL = new Slot(null, 1, "SHELL"), LINING = new Slot(null, 1, "LINING");

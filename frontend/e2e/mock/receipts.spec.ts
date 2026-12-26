@@ -1,3 +1,4 @@
+import { evidencePdf } from "../evidence";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, adminSession, json } from "./lib";
@@ -87,7 +88,7 @@ test("입고 완료: 하도급이면 수령증명서의 일시와 파일이 있�
   await expect(d.getByRole("button", { name: "입고 완료" })).toBeDisabled();
   await d.getByLabel("수령증명서 발급 일시").fill("2026-12-25T10:00");
   await expect(d.getByRole("button", { name: "입고 완료" })).toBeDisabled();
-  await d.getByLabel("수령증명서 PDF").setInputFiles({ name: "c.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await d.getByLabel("수령증명서 PDF").setInputFiles({ name: "c.pdf", mimeType: "application/pdf", buffer: evidencePdf() });
   await d.getByRole("button", { name: "입고 완료" }).click();
   await expect(page.getByText("이미 완료한 입고입니다.")).toBeVisible();
   expect(new URL(url).searchParams.get("rowVer")).toBe("5");
@@ -139,7 +140,7 @@ test("검사 결과 통지: 검수를 마친 그 분에도 적을 수 있게 초
   await page.getByRole("button", { name: "검사 결과 통지 적기" }).click();
   const d = page.getByRole("dialog");
   await d.getByLabel("알린 일시 (필수)").fill("2026-12-25T10:00:07");
-  await d.getByLabel("보낸 통지서 PDF (필수)").setInputFiles({ name: "n.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await d.getByLabel("보낸 통지서 PDF (필수)").setInputFiles({ name: "n.pdf", mimeType: "application/pdf", buffer: evidencePdf() });
   await d.getByRole("button", { name: "저장" }).click();
   await expect(page.getByText("검사 결과를 알린 것을 적었습니다.")).toBeVisible();
   expect(at).toBe("2026-12-25T10:00:07");

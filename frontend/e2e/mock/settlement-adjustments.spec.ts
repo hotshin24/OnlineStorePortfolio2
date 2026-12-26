@@ -1,3 +1,4 @@
+import { evidencePdf } from "../evidence";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { ADMIN, adminSession, json } from "./lib";
@@ -32,7 +33,7 @@ const clean = async (page: Page) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 };
 const choose = async (page: Page, name: string, option: string) => { await page.getByRole("dialog").getByRole("combobox", { name }).click(); await page.getByRole("option", { name: option, exact: true }).click(); };
-const PDF = { name: "bill.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 demo") };
+const PDF = { name: "bill.pdf", mimeType: "application/pdf", buffer: evidencePdf() };
 
 test("요청: 증빙이 필수이고, 막혀 다시 눌러도 같은 키로 보내며 파일을 또 올리지 않는다", async ({ page }) => {
   const s = await open(page, FINANCE);

@@ -1,3 +1,4 @@
+import { evidencePdf } from "../evidence";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, adminSession, json } from "./lib";
@@ -321,7 +322,7 @@ test("기다리는 승인 요청이 있으면 저장하기 전에 무효가 된�
 
 // ---- 승인 요청과 승인 대기 목록 (사고승인-1 B, DC-281 A, 사고승인화면-1 A). 자기 승인·동시 승인·무효는 백엔드(16번)의 실제 MySQL 시험이 본다
 const need = { claimMaxAmt: 80000, claim: false, close: true, pending: null };
-const pdf = (name = "합의서.pdf", size = 2048) => ({ name, mimeType: "application/pdf", buffer: Buffer.concat([Buffer.from("%PDF-"), Buffer.alloc(size)]) });
+const pdf = (name = "합의서.pdf", size = 2048) => ({ name, mimeType: "application/pdf", buffer: size > 10 * 1024 * 1024 ? Buffer.concat([evidencePdf(), Buffer.alloc(size)]) : evidencePdf() });
 const reqRow = { ACCIDENT_APPROVAL_REQUEST_ID: 12, KIND: "shipment", ACCIDENT_ID: 5, TRACKING_NO: "600000000041", WAREHOUSE_ID: 1, ACCIDENT_TYPE_CD: "DAMAGE", ACCIDENT_STATUS_CD: "COMPENSATION_DECIDED", APPROVAL_TYPE_CD: "REDUCED_SETTLEMENT", APPROVAL_STATUS_CD: "PENDING",
   MAX_CLAIM_AMT: 80000, CURRENT_CLAIM_AMT: 80000, AGREED_AMT: 50000, REDUCED_AMT: 30000, ACCIDENT_CLOSE_REASON_CD: "SETTLEMENT_CONFIRMED", REQUEST_REASON_CN: "포장이 약했다는 점을 인정함", REQUESTED_BY_ADMIN_USER_ID: 7, REQUESTED_BY_ADMIN_NM: "김물류", REQUESTED_AT: "2026-12-24T09:00:00", ROW_VER: 0, STALE_YN: "N" };
 const APPROVER = [...WRITE, "DLV_SHIPMENT:APPROVE"], CAN = { APPROVE: null, REJECT: null, WITHDRAW: "요청한 사람만 거둘 수 있습니다." };
@@ -335,7 +336,7 @@ async function approvals(page: Page, perms: string[], row = () => reqRow as Reco
       return json(r, b, st);
     }
     if (tail === "/pending-count") return json(r, { pendingCnt: 1 });
-    if (tail.includes("/evidence/")) return r.fulfill({ status: 200, contentType: "application/pdf", headers: { "Content-Disposition": 'attachment; filename="approval-12-1.pdf"' }, body: "%PDF-" });
+    if (tail.includes("/evidence/")) return r.fulfill({ status: 200, contentType: "application/pdf", headers: { "Content-Disposition": 'attachment; filename="approval-12-1.pdf"' }, body: evidencePdf() });
     if (tail === "") { asked.push(u); return json(r, { page: 1, size: 50, totalCnt: 1, items: [row()] }); }
     return json(r, { request: row(), evidence: [{ n: 1, type: "PDF", size: 245760 }], actions });
   });

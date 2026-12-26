@@ -1,3 +1,4 @@
+import { evidencePdf } from "../../evidence";
 import { type Page } from "@playwright/test";
 import { H, placeOrder } from "../../lib/member";
 import { orderSkuCandidates } from "../../lib/admin";
@@ -8,7 +9,7 @@ import { choose, dialog, expect, secondAdmin, test } from "../../lib/adminFixtur
 type Acc = { accident: { accidentId: number; accidentStatusCd: string; rowVer: number; compensationClaimAmt: number | null }; remainingLimitAmt: number; approvals: { pending: { approvalRequestId: number } | null }; pickupRequestIds: number[] };
 const now = () => new Date(Date.now() + 9 * 3600_000 - 2_000).toISOString().slice(0, 19);
 const box = (page: Page) => page.getByRole("region", { name: "요청 상세" });
-const pdf = { name: "합의서.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n") };
+const pdf = { name: "합의서.pdf", mimeType: "application/pdf", buffer: evidencePdf() };
 
 /** 고객 앱의 반품 신청 API */
 const returnsOf = (shop: { customer: import("@playwright/test").APIRequestContext; member: { token: string } }, no: string) => async (items?: object[]) => {

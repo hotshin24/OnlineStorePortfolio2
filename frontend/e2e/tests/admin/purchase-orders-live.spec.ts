@@ -1,3 +1,4 @@
+import { evidencePdf } from "../../evidence";
 import { type Page } from "@playwright/test";
 import { pickStyle, type Admin } from "../../lib/admin";
 import { choose, dialog, expect, test } from "../../lib/adminFixtures";
@@ -5,7 +6,7 @@ import { ADMIN, MD_STATE, QA_STATE } from "../../lib/env";
 
 // 4차 핵심 흐름을 실제 서버로 잇는다 (30번): 협력사 등록 → 거래 시작 → 발주 작성과 결재 올리기(김하늘) → 확정(최고 관리자) → 입고 → 세기 → 완료 → 검수 → 통지 → 대금 지급(김하늘이 만들고 요청, 최고 관리자가 승인).
 // 올린 사람과 결재하는 사람이 달라야 해서 김하늘에게 시험 DB 안에서 생산 담당과 재무 담당 역할을 준다. 은행 이체는 하지 않고 증거 PDF도 시험용이다.
-const PDF = { name: "file.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") };
+const PDF = { name: "file.pdf", mimeType: "application/pdf", buffer: evidencePdf() };
 const PNG = { name: "defect.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
 /* 관리자 번호는 API에서 찾는다. */ //   // 김하늘(만들고 요청), 박서준(계좌를 전화로 확인)
 const kst = (days = 0, length = 10) => new Date(Date.now() + 9 * 3_600_000 + days * 86_400_000).toISOString().slice(0, length);

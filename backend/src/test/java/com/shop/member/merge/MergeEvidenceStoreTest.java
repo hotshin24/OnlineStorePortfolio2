@@ -50,9 +50,10 @@ class MergeEvidenceStoreTest {
     @Test
     @DisplayName("암호화해 두고 같은 내용으로 읽는다. 파일에는 원문이 보이지 않는다. 지운 뒤에는 열리지 않고 다시 지워도 된다")
     void roundTrip() throws Exception {
-        byte[] doc = pdf("가짜 서류 KIM-SAMPLE 900101-*******");
+        // 근거: C-338 A, C34-050 — 정상 PDF도 저장 후 원문·지문·형식을 그대로 읽는다.
+        byte[] doc = com.shop.EvidencePdfTestConfiguration.document();
         MergeEvidenceStore.Saved saved = store.save(doc, true);
-        assertThat(new String(Files.readAllBytes(files().getFirst()), StandardCharsets.ISO_8859_1)).doesNotContain("KIM-SAMPLE").doesNotContain("%PDF");
+        assertThat(new String(Files.readAllBytes(files().getFirst()), StandardCharsets.ISO_8859_1)).doesNotContain("%PDF");
         MergeEvidenceStore.Document read = store.read(saved.name()).orElseThrow();
         assertThat(read.bytes()).isEqualTo(doc);
         assertThat(read.sha256()).isEqualTo(saved.sha256());
@@ -88,7 +89,7 @@ class MergeEvidenceStoreTest {
             assertThatThrownBy(() -> store.delete(n)).isInstanceOf(IllegalArgumentException.class);
         }
         assertThat(secret).exists();
-        String name = store.save(pdf("가짜"), true).name();
+        String name = store.save(com.shop.EvidencePdfTestConfiguration.document(), true).name();
         byte[] b = Files.readAllBytes(files().getFirst());
         b[b.length - 1] ^= 1;
         Files.write(files().getFirst(), b);

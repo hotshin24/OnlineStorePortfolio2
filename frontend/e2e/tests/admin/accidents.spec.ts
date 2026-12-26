@@ -1,3 +1,4 @@
+import { evidencePdf } from "../../evidence";
 import { type Page } from "@playwright/test";
 import { choose, dialog, expect, secondAdmin, test } from "../../lib/adminFixtures";
 
@@ -5,7 +6,7 @@ import { choose, dialog, expect, secondAdmin, test } from "../../lib/adminFixtur
 type Acc = { accident: { accidentId: number; accidentStatusCd: string; rowVer: number }; remainingLimitAmt: number; approvals: { pending: { approvalRequestId: number } | null } };
 const now = () => new Date(Date.now() + 9 * 3600_000 - 2_000).toISOString().slice(0, 19);
 const box = (page: Page) => page.getByRole("region", { name: "요청 상세" });
-const pdf = { name: "합의서.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n") };
+const pdf = { name: "합의서.pdf", mimeType: "application/pdf", buffer: evidencePdf() };
 
 test("배송 사고: 등록 → 청구 → 일부 받음 → 승인 요청 → 내 요청은 승인 못 함 → 다른 관리자의 승인으로 종결", async ({ page, shop, admin, browserName }) => {
   test.setTimeout(240_000);

@@ -1,3 +1,4 @@
+import { evidencePdf } from "../evidence";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, adminSession, json } from "./lib";
@@ -77,7 +78,7 @@ test("작성: 적은 사이즈만 보내고, 꺼 둔 값은 보내지 않으며,
   await pick(page, f, "하도급 대금 연동", "미연동 합의");
   await expect(f.getByRole("button", { name: "저장", exact: true })).toBeDisabled();
   await f.getByLabel("미연동 사유 (필수)").fill("원재료 비중이 낮음");
-  await f.locator("input[type=file]").setInputFiles({ name: "po.pdf", mimeType: "application/pdf", buffer: Buffer.from("x") });
+  await f.locator("input[type=file]").setInputFiles({ name: "po.pdf", mimeType: "application/pdf", buffer: evidencePdf() });
   await f.getByRole("button", { name: "저장하고 결재 올리기" }).click();
   await expect(page).toHaveURL(/\/purchase-orders\/PO2612-0001$/);
   await expect(page.getByRole("alert")).toContainText("발주는 저장했지만 다음 일이 되지 않았습니다. PDF 파일만 올릴 수 있습니다.");
