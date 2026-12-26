@@ -9,8 +9,6 @@
         AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE')
         AND s.FIRST_DISPLAYED_AT IS NOT NULL
         AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) &lt;= #{now}
-        AND EXISTS (SELECT 1 FROM PRD_STYLE_COLOR c
-                     WHERE c.STYLE_ID = s.STYLE_ID AND <include refid="com.shop.product.mapper.ProductMapper.visibleColor"/>)
         <choose>
             <when test="channel == 'PC'">AND s.PC_EXPOSURE_YN = 'Y'</when>
             <when test="channel == 'MOBILE_WEB'">AND s.MOBILE_WEB_EXPOSURE_YN = 'Y'</when>

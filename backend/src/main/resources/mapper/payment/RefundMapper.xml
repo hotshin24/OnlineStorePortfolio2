@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.shop.payment.mapper.RefundMapper">
-  <select id="findPgEnvironment" resultType="string">SELECT pr.PG_ENVIRONMENT_CD FROM PAY_PAYMENT_REFUND c JOIN PAY_PAYMENT_PROCESSING pr ON pr.PAYMENT_ID = c.PAYMENT_ID WHERE c.CANCEL_NO = #{cancelNo}</select>
-
 
     <!-- ================================================================ 환불 요청 (1-3 A, PYC-138 A) -->
 

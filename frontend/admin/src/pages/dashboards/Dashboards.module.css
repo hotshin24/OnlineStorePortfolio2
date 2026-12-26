@@ -292,8 +292,3 @@
 
 /* 서로 길이가 다른 카드의 아래쪽에 빈 공간을 늘리지 않는다. */
 .two { align-items: start; }
-
-@media (max-width: 767px) {
-  .periodBar { flex-wrap: wrap; }
-  .periodBar small { flex-basis: 100%; font-size: var(--fs14); }
-}

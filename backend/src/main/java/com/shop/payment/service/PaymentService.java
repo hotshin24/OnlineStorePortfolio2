@@ -211,7 +211,7 @@ public class PaymentService {
             if (step == Step.CALL_PG) {
                 Outcome out;
                 try {
-                    out = new Outcome(own(pg(p0.pgCd, p0.paymentNo).confirm(p0.pgCd, req.paymentKey(), p0.paymentNo, req.amount()), p0.paymentNo), null, null);
+                    out = new Outcome(own(pg(p0.pgCd).confirm(p0.pgCd, req.paymentKey(), p0.paymentNo, req.amount()), p0.paymentNo), null, null);
                 } catch (PgDeclinedException e) {
                     out = new Outcome(null, e, null);
                 } catch (PgUnknownResultException e) {
@@ -241,7 +241,7 @@ public class PaymentService {
         PaymentProcessingRow pr = mapper.lockProcessing(p.paymentId);
 
         if ("READY".equals(p.paymentStatusCd)) {
-            if (!pg(p.pgCd, p.paymentNo).environmentCode().equals(pr.pgEnvironmentCd))
+            if (!pg(p.pgCd).environmentCode().equals(pr.pgEnvironmentCd))
                 throw new BusinessException(ErrorCode.PG_ROUTING_NOT_FOUND, "결제를 시작한 때와 결제사 연결이 다릅니다.");
             p.expectStatus = "READY";
             p.authenticatedAmt = req.amount();
@@ -521,13 +521,6 @@ public class PaymentService {
         boolean amountMismatch = r.totalAmount() != p.requestAmt;
         // 할인 조건과 실제로 낸 수단을 PG가 준 값으로 견준다. 다르면 주문을 확정하지 않고 전액 취소한다 (PYC-254 A)
         if (!amountMismatch && abnormalReason == null && !paidAsPromised(orders.paymentCondition(o.orderId), p, pr, r)) abnormalReason = "PAYMENT_METHOD_MISMATCH";
-        if (r.easyPay() != null) {
-            p.paymentMethodCd = "EASY_PAY";
-            pr.easyPayProviderCd = easyPayProviderCode(p.pgCd, r.easyPay().provider());
-        } else if ("카드".equals(r.method())) {
-            p.paymentMethodCd = "CARD";
-            pr.easyPayProviderCd = null;
-        }
         boolean abnormal = amountMismatch || abnormalReason != null;
         if (late) {
             // 만료·실패 뒤 승인 (3-8 A): 이전 사유·일시는 두고 이전 확정 경로를 옮긴다 (PYC-47 B)
@@ -584,16 +577,11 @@ public class PaymentService {
         }
     }
 
-    private String easyPayProviderCode(String pgCd, String provider) {
-        return EasyPayProviderCodes.resolve(pgCd, provider,
-                mapper.findCodeMapping(pgCd, "EASY_PAY_PROVIDER", provider));
-    }
-
     /** PG가 알려 준 수단과 카드사가 할인 조건에 맞는가. 우리 코드로 바꿀 수 없는 값은 맞는 것으로 보지 않는다 */
     private boolean paidAsPromised(com.shop.order.domain.PaymentCondition c, PaymentRow p, PaymentProcessingRow pr, PgPayment r) {
         if (c == null) return true;
         if (!c.choice().allowsStart(p.paymentMethodCd, pr.easyPayProviderCd) || "EASY_PAY".equals(c.methodCd) != (r.easyPay() != null)) return false;
-        if (c.easyPayProviderCd != null && !c.easyPayProviderCd.equals(easyPayProviderCode(p.pgCd, r.easyPay().provider()))) return false;
+        if (c.easyPayProviderCd != null && !c.easyPayProviderCd.equals(mapper.findCodeMapping(p.pgCd, "EASY_PAY_PROVIDER", r.easyPay().provider()))) return false;
         return c.cardCompanyCd == null || r.card() != null && c.cardCompanyCd.equals(mapper.findCodeMapping(p.pgCd, "CARD_COMPANY", r.card().issuerCode()));
     }
 
@@ -688,7 +676,7 @@ public class PaymentService {
         com.shop.order.domain.PaymentCondition c = tx.execute(s -> orders.paymentCondition(p0.orderId));
         if (c == null || c.cardCompanyCd == null) return null;
         try {
-            return pg(p0.pgCd, p0.paymentNo).cardIssuer(p0.pgCd, req.paymentKey(), p0.paymentNo);
+            return pg(p0.pgCd).cardIssuer(p0.pgCd, req.paymentKey(), p0.paymentNo);
         } catch (RuntimeException e) {
             log.warn("승인 전 카드사 조회 실패, 승인 응답으로 확인: payment={}", p0.paymentNo, e);
             return null;
@@ -700,7 +688,7 @@ public class PaymentService {
         boolean open = "READY".equals(p0.paymentStatusCd) || ("AUTHENTICATED".equals(p0.paymentStatusCd) && p0.approvalRequestedAt == null);
         if (!open || !"CARD".equals(p0.paymentMethodCd)) return null;
         try {
-            String v = pg(p0.pgCd, p0.paymentNo).cardIdentifier(p0.pgCd, req.paymentKey(), p0.paymentNo);
+            String v = pg(p0.pgCd).cardIdentifier(p0.pgCd, req.paymentKey(), p0.paymentNo);
             return v == null || v.isBlank() ? null : cut(v, 100);
         } catch (RuntimeException e) {
             log.warn("승인 전 카드 식별 값 조회 실패, 카드별 제한 없이 진행: payment={}", p0.paymentNo, e);
@@ -713,7 +701,7 @@ public class PaymentService {
      * 다른 결제의 거래를 이 결제의 승인으로 쓰지 못하게 관리자 조회, 결과 불명 배치, 웹훅이 모두 이것으로 조회한다.
      */
     PgPayment inquirePg(String pgCd, String paymentKey, String paymentNo) {
-        return own(pg(pgCd, paymentNo).inquire(pgCd, paymentKey, paymentNo), paymentNo);
+        return own(pg(pgCd).inquire(pgCd, paymentKey, paymentNo), paymentNo);
     }
 
     /** 이 결제의 거래인지 확인한다. 빈 응답은 "거래 없음"이 아니라 답이 없는 것이다 */
@@ -727,13 +715,8 @@ public class PaymentService {
     }
 
     PgClient pg(String pgCd) {
-        return com.shop.payment.pg.PgSelection.select(pgClients, pgCd, null);
-    }
-
-    private PgClient pg(String pgCd, String paymentNo) {
-        String environment = mapper.findPgEnvironment(paymentNo);
-        if (environment == null && pgClients.size() > 1) throw new IllegalStateException("결제 환경 없음");
-        return com.shop.payment.pg.PgSelection.select(pgClients, pgCd, environment);
+        return pgClients.stream().filter(c -> c.supports(pgCd)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("PG 어댑터가 없습니다: " + pgCd));
     }
 
     static PaymentRow pick(List<PaymentRow> ps, long paymentId) {

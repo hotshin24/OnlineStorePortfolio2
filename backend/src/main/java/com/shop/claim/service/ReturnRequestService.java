@@ -59,7 +59,6 @@ public class ReturnRequestService {
 
     /** 고객이 신청한 사유와 다르게 확정함. 신청 상품마다 처음 확정할 때 한 번뿐이다 @param requestedReasonCds 고객이 고른 사유 */
     public record ReasonChange(long claimId, List<String> requestedReasonCds) {}
-    public record Arrival(ReasonChange reasonChange, long firstClaimItemId) {}
 
     /** 이번 반품 확인의 환불액과, 신청 사유 그대로였으면 환불했을 금액. 매일 검증이 실제 환불과 맞춰 본다 */
     public record Refunded(int seq, long amt, long byRequestedReason) {}
@@ -336,13 +335,12 @@ public class ReturnRequestService {
     /**
      * 관리자 반품 확인(도착 확인)이 같은 트랜잭션에서 부른다 (CL-115 A). 그 주문 상품의 진행 중 신청 상품에 먼저 신청한 것부터 수량을 채우고,
      * 택배로 회수한 신청 상품에는 창고에서 센 수량까지만 담는다(D23-16). 센 것보다 많으면 거절해 없는 상품이 재고에 들어가거나 환불되지 않게 한다. 고객이 직접 부친 상품(sentByCustomer)은 센 기록이 없어 회수 중인 신청을 건너뛴다.
-     * 신청 상품이 모두 끝나면 클레임을 완료한다. 고객에게 알릴 사유 변경(없으면 null)과 실제로 처리한 첫 신청 상품 번호를 돌려준다. 진행 중 신청이 모자라면 관리자 대리 신청을 만들어 남는 수량을 담는다(CL-114 A).
+     * 신청 상품이 모두 끝나면 클레임을 완료한다. 고객에게 알릴 사유 변경을 돌려주고 없으면 null. 진행 중 신청이 모자라면 관리자 대리 신청을 만들어 남는 수량을 담는다(CL-114 A).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Arrival onArrival(long orderId, Long memberId, long orderItemId, int qty, Boolean sent, int returnableQty, LocalDateTime receivedAt, Decision d, Refunded refunded, LocalDateTime now) {
+    public ReasonChange onArrival(long orderId, Long memberId, long orderItemId, int qty, Boolean sent, int returnableQty, LocalDateTime receivedAt, Decision d, Refunded refunded, LocalDateTime now) {
         Actor a = ActorContext.current();
         int left = qty;
-        Long firstClaimItemId = null;
         Set<Long> touched = new LinkedHashSet<>();
         Long changedClaim = null;
         Set<String> was = new LinkedHashSet<>();
@@ -364,7 +362,6 @@ public class ReturnRequestService {
                 if (changedClaim == null) changedClaim = e.getKey().claimId;
                 was.add(e.getKey().customerReasonCd);
             }
-            if (firstClaimItemId == null) firstClaimItemId = e.getKey().claimItemId;
             left -= e.getValue();
             touched.add(e.getKey().claimId);
         }
@@ -377,13 +374,11 @@ public class ReturnRequestService {
                         + ")의 상품일 수 있습니다. 그 신청 일시와 사유로 반품을 대신 접수한 뒤 확인하세요.");
         }
         if (left > 0) {   // 신청 없이 들어온 반품: 관리자 대리 신청 (사유 단순 변심, 접수 일시 = 고객센터 접수 일시)
-            ClaimRows.Item added = proxy(orderId, memberId, orderItemId, left, receivedAt, "관리자 반품 확인에서 대리 신청", d, refunded, now);
-            if (firstClaimItemId == null) firstClaimItemId = added.claimItemId;
-            touched.add(added.claimId);
+            touched.add(proxy(orderId, memberId, orderItemId, left, receivedAt, "관리자 반품 확인에서 대리 신청", d, refunded, now).claimId);
         }
         touched.forEach(claimId -> completeIfDone(claimId, now));
         orderSummary.claimChanged(orderId, now);   // 일부 반품도 주문의 거래 종료일을 다시 계산한다 (주문 10-9 B)
-        return new Arrival(changedClaim == null ? null : new ReasonChange(changedClaim, List.copyOf(was)), firstClaimItemId);
+        return changedClaim == null ? null : new ReasonChange(changedClaim, List.copyOf(was));
     }
 
     /** 확정한 사유, 바꾼 까닭, 검수 증빙, 확정 전과 후의 환불액을 이력 한 줄(JSON)로 남기고 귀책을 확정한다. 정한 사람은 이력의 작성자와 귀책 확정 관리자다 */

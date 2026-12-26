@@ -169,7 +169,6 @@ function Costs({ q }: { q: Q & { data?: Awaited<ReturnType<typeof fetchAiUsage>>
   const u = q.data, all = u?.budgets.find((b) => b.code === "TOTAL"), sum = (fake: boolean, k: "actualUsd" | "estimatedUsd") => (u?.models ?? []).filter((m) => m.fake === fake).reduce((a, m) => a + m[k], 0);
   return (
     <Panel title="비용 및 예산" sub={u && `오늘 ${u.budgetDt} · 집계 중`} to="/ai/usage" link="모델·비용" q={q}>
-      {u && !all && <PanelEmpty>오늘의 전체 예산 자료가 없어 비용과 사용률을 표시할 수 없습니다. 모델·비용에서 세부 집계를 확인하세요.</PanelEmpty>}
       {u && all && (
         <>
           <CostGauge used={all.actualUsd + all.estimatedUsd} reserved={all.reservedUsd} limit={all.limitUsd} />

@@ -9,5 +9,5 @@ import { MegaMenu } from "./MegaMenu";
 export async function PrimaryNav() {
   const channel = channelFromUserAgent((await headers()).get("user-agent"));
   const [tree, exhibitions, stories] = await Promise.all([getCategories(channel), hasExhibitions(channel), hasStories(channel)]);
-  return <MegaMenu channel={channel} tree={visibleTree(tree)} links={[...(exhibitions ? [{ href: "/exhibition", label: "Exhibitions" }] : []), ...(stories ? [{ href: "/stories", label: "Stories" }] : [])]} />;
+  return <MegaMenu tree={visibleTree(tree)} links={[...(exhibitions ? [{ href: "/exhibition", label: "Exhibitions" }] : []), ...(stories ? [{ href: "/stories", label: "Stories" }] : [])]} />;
 }

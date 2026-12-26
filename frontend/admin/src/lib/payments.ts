@@ -94,13 +94,3 @@ export const reprocessWebhook = (id: number, memo: string) =>
   adminCall(`/api/admin/pg-webhooks/${id}/reprocess`, { method: "POST", body: JSON.stringify({ memo }) });
 export const dismissWebhook = (id: number, memo: string) =>
   adminCall(`/api/admin/pg-webhooks/${id}/dismiss`, { method: "POST", body: JSON.stringify({ memo }) });
-
-
-/** C38-014: counts missing from an older server remain unknown, never zero. */
-export type PaymentEnvironment = {
-  pg: "FAKE" | "TOSS_TEST";
-  providers: { pgCd: string; pgEnvironmentCd: string; connectionStatus: string; lastSuccessAt: string | null; lastFailureAt: string | null; approvedCount: number | null; canceledCount: number | null; failedCount: number | null; webhookCount: number | null; lastResultCode: string | null }[];
-  webhook: { limitPerMinute: number | null; rejectedLastHour: number | null };
-};
-export const fetchPaymentEnvironment = () => adminCall<PaymentEnvironment>("/api/admin/payments/environment");
-export const paymentEnvironmentName = (code: unknown): string => code === "FAKE" ? "가짜 PG" : code === "PG_TEST" || code === "TOSS_TEST" ? "토스 테스트" : "미확인";

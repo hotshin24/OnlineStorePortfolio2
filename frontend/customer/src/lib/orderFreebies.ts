@@ -2,7 +2,6 @@
 export type OrderFreebie = {
   name: string;
   qty: number;
-  unitValueAmt?: number;
   statusCd: string;
   waybills: { trackingNo: string; statusCd: string; shippedAt: string }[];
 };
@@ -16,9 +15,4 @@ export function freebieStatus(code: string, en = false): string {
     FOLLOW_UP_WAITING: ["따로 발송 예정(배송비 없음)", "Shipping separately (no shipping fee)"],
   };
   return labels[code]?.[en ? 1 : 0] ?? (en ? "Status unavailable" : "상태 확인 필요");
-}
-
-export type FreebieReturnNotice = { name: string; qty: number; unitValueAmt: number; returnQty: number | null; notice: string };
-export function validGiftReturn(value: string, max: number): boolean {
-  return value !== "" && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= max;
 }

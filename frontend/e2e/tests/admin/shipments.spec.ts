@@ -121,15 +121,10 @@ test("피킹 결품: 작업 지시 뒤 결품 수량·통지 번호로 처리", 
   test.setTimeout(240_000);
   const no = await shop.order();
   await admin.issueContract(no);
-  const req = await admin.requestIdOf(no);
-  await page.goto(`/shipments/${req}`);
+  await page.goto(`/shipments/${await admin.requestIdOf(no)}`);
   await step(page, "작업 지시").click();
   await ok(page, "작업 지시", "작업 지시");
-  // 근거: IM-81 A·C34-024 p1 — 사은품 행과 구분해 주문 SKU의 결품만 처리한다.
-  const detail = await admin.call<{ items: { SKU_NO: string | null }[] }>("GET", `/api/admin/shipments/${req}`, undefined, admin.reason);
-  const skuNo = detail.items.find(i => i.SKU_NO)?.SKU_NO;
-  expect(skuNo, "주문 SKU 자료 필요").toBeTruthy();
-  await page.getByRole("region", { name: "요청 상품" }).getByRole("row").filter({ hasText: skuNo! }).getByRole("button", { name: "피킹 결품" }).click();
+  await page.getByRole("region", { name: "요청 상품" }).getByRole("button", { name: "피킹 결품" }).click();
   const d = dialog(page, "피킹 결품");
   await d.getByLabel("결품 수량").fill("1");
   await d.getByLabel("결품 통지 번호 (영문·숫자 8~40자)").fill(`E2E${Date.now()}`);
@@ -147,11 +142,7 @@ test("피킹 결품 뒤 다시 찾아도 없으면 닫고, 재고는 한 번만 
   const list = async () => { const r = await admin.call<Ex[] | { items: Ex[] }>("GET", "/api/admin/stock-exceptions?status=CHECKING&size=100"); return Array.isArray(r) ? r : r.items; };
   const seen = new Map((await list()).map((e) => [e.stockExceptionId, e.pickShortageQty]));
   await page.goto(`/shipments/${req}`);
-  // 근거: IM-81 A·C34-024 p1 — 사은품 행과 구분해 주문 SKU의 결품만 처리한다.
-  const detail = await admin.call<{ items: { SKU_NO: string | null }[] }>("GET", `/api/admin/shipments/${req}`, undefined, admin.reason);
-  const skuNo = detail.items.find(i => i.SKU_NO)?.SKU_NO;
-  expect(skuNo, "주문 SKU 자료 필요").toBeTruthy();
-  await page.getByRole("region", { name: "요청 상품" }).getByRole("row").filter({ hasText: skuNo! }).getByRole("button", { name: "피킹 결품" }).click();
+  await page.getByRole("region", { name: "요청 상품" }).getByRole("button", { name: "피킹 결품" }).click();
   const d = dialog(page, "피킹 결품");
   await d.getByLabel("결품 수량").fill("1");
   await d.getByLabel("결품 통지 번호 (영문·숫자 8~40자)").fill(`E2E${Date.now()}`);

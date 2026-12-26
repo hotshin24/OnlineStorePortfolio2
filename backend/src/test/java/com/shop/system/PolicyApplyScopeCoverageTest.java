@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** DB 없이 실제 서버가 읽는 적용 구분에 새 정책 키가 빠지는 것을 잡는다. */
 class PolicyApplyScopeCoverageTest {
-    // 근거 없음: 전체 PolicyKey에 적용 구분을 요구하는 독립 정책은 미확인(C34-022·025); 1번/31번 판정 전 기대값 유지.
     @Test
     void everyRuntimePolicyHasAnApplicationScope() throws Exception {
         try (var in = getClass().getResourceAsStream("/ops/policy_apply_scope.tsv")) {

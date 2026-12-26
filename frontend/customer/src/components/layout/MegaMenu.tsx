@@ -8,14 +8,11 @@ import { mediaSrc, navTiles } from "@/config/site";
 import { assetKey, categoryHref, type CategoryNode } from "@/lib/category";
 import { AiStudioLink } from "./AiStudioLink";
 import { useShell } from "./ShellProvider";
-import { useCategoryRecovery } from "./useCategoryRecovery";
-import type { SalesChannel } from "@/lib/channel";
 import styles from "./MegaMenu.module.css";
 
 // 시안 헤더의 부서별 메가 메뉴 (IM-336 A). 메뉴 축은 관리 분류 대분류 (IM-347 A).
 // 시안의 체크박스 토글 대신 button + aria-expanded라 키보드로 열고 Esc로 닫는다.
-export function MegaMenu({ tree: initialTree, channel, links = [] }: { tree: CategoryNode[]; channel: SalesChannel; links?: { href: string; label: string }[] }) {
-  const { tree, retry } = useCategoryRecovery(initialTree, channel);
+export function MegaMenu({ tree, links = [] }: { tree: CategoryNode[]; links?: { href: string; label: string }[] }) {
   const { menuOpen, setMenuOpen } = useShell();
   const [open, setOpen] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -55,7 +52,6 @@ export function MegaMenu({ tree: initialTree, channel, links = [] }: { tree: Cat
         className={`container ${styles.navList}`}
         onMouseLeave={() => setOpen(null)}
       >
-        {tree.length === 0 && <li><button type="button" onClick={retry}>Reload shop categories</button></li>}
         {tree.map((top) => {
           const expanded = open === top.pathKey;
           const tiles = navTiles[assetKey(top.pathKey)];

@@ -1,5 +1,4 @@
 import "server-only";
-import { connection } from "next/server";
 import { cacheLife } from "next/cache";
 import { EXHIBITIONS_ENABLED } from "@/config/display";
 import { STORIES_ENABLED } from "@/config/stories";
@@ -31,11 +30,7 @@ export const getNotices = (ch: SalesChannel) => must<DisplayPage<Notice>>("/noti
 export const getNotice = (ch: SalesChannel, id: string) => read<NoticeDetail>(`/notices/${id}`, ch);
 
 /** 곁들이는 것(메뉴, 상세의 링크, 유출 공지 띠): 읽지 못하면 없는 것으로 보고 쪽은 그대로 */
-const quiet = async <T>(v: Promise<T | null>, none: T): Promise<T> => {
-  const settled = v.catch(() => null);
-  await connection();
-  return (await settled) ?? none;
-};
+const quiet = async <T>(v: Promise<T | null>, none: T): Promise<T> => (await v.catch(() => null)) ?? none;
 export const hasExhibitions = async (ch: SalesChannel) => EXHIBITIONS_ENABLED && (await quiet(read<DisplayPage<Exhibition>>("/exhibitions?size=12", ch), { items: [], nextCursor: null, totalCount: 0 })).items.length > 0;
 export const getProductExhibitions = (ch: SalesChannel, styleNo: string) => quiet(read<{ exhibitionNo: string; name: string }[]>(`/products/${encodeURIComponent(styleNo)}/exhibitions`, ch), []);
 export const getImportantNotices = (ch: SalesChannel) => quiet(read<{ noticeId: number; title: string }[]>("/notices/important", ch), []);

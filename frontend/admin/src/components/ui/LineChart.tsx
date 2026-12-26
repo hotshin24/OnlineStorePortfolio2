@@ -22,7 +22,7 @@ function runs(values: (number | null)[]): number[][] {
 
 const COLOR = (i: number) => `var(--c-series-${(i % 5) + 1})`;
 
-export function LineChart({ title, labels, series, format, tick, bars, empty = "자료 없음", hint = "날짜를 터치하거나 마우스를 올리면 값이 보입니다. 키보드는 ←/→로 이동합니다" }: {
+export function LineChart({ title, labels, series, format, tick, bars, empty = "자료 없음", hint = "마우스를 올리거나 ←/→를 누르면 그날 값이 모두 보입니다" }: {
   bars?: LineSeries; title: string; labels: string[]; series: LineSeries[]; format: (n: number) => string; tick?: (n: number) => string; empty?: string; hint?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -88,7 +88,7 @@ export function LineChart({ title, labels, series, format, tick, bars, empty = "
         ))}
         {labels.map((_, i) => (
           <rect key={i} x={x(i) - colW / 2} y={T} width={colW} height={H - T - B} className={styles.hit}
-            onPointerDown={() => setHover(i)} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
+            onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
         ))}
       </svg>
       </div>

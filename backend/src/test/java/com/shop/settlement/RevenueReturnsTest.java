@@ -24,7 +24,6 @@ class RevenueReturnsTest {
     static final YearMonth START = YearMonth.of(2027, 1);
     static final LocalDateTime DAY = LocalDateTime.of(2027, 1, 5, 10, 0);
 
-    boolean undetailedRefund;
     final Order order = new Order();
     final List<Item> items = new ArrayList<>();
     final List<Event> events = new ArrayList<>();
@@ -43,7 +42,6 @@ class RevenueReturnsTest {
     int run(boolean onRefund) {
         RevenueMapper mapper = (RevenueMapper) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{RevenueMapper.class}, (p, m, a) -> switch (m.getName()) {
             case "findOrder" -> order;
-            case "hasUndetailedRefund" -> undetailedRefund;
             case "findItems" -> items;
             case "findEvents" -> events;
             case "findReturns" -> details;
@@ -56,16 +54,6 @@ class RevenueReturnsTest {
     }
 
     int run() { return run(false); }
-
-    @Test
-    @DisplayName("상세를 적지 못한 판매 후 환불이 있으면 일부 원장도 적지 않고 정산을 멈춘다")
-    void undetailedPostSaleRefundStopsSettlement() {
-        event("DELIVERED", 1, item(8, 10000, 0, 0, 1), DAY);
-        undetailedRefund = true;
-        assertThatThrownBy(this::run).isInstanceOf(RevenueService.UnclearException.class)
-                .hasMessageContaining("판매 후 환불 상세");
-        assertThat(ledger).isEmpty();
-    }
 
     @Test
     @DisplayName("실제 정산은 승인한 결제의 연결만 본다. 가짜와 시험 상점은 빼고 구분이 섞이거나 없으면 알린다")

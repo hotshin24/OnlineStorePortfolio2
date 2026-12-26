@@ -4,8 +4,6 @@
  * 값은 시안 jw-anderson의 css/module.css에서 가져왔다 (IM-336 A). 컴포넌트는 원시 토큰(--gs05)이 아니라 의미 토큰(--c-text)을 쓴다.
  */
 :root {
-  --checkout-photo: 104px;
-  --checkout-logo-width: 124px;
   /* 원시 토큰: 회색 8단계, 웜 베이지 2단계, 강조, 오류 */
   --gs00: #ffffff;
   --gs01: #d9dbdd;
@@ -41,6 +39,7 @@
   --c-shadow: var(--ov10);
   /* 사진 위 흰 글자 그림자 (메인 헤더 겹침, 접근성: 밝은 사진에서도 읽히게) */
   --c-text-shadow-on-photo: 0 0 2px rgb(0 0 0 / 80%), 0 1px 3px rgb(0 0 0 / 60%);
+  --c-icon-shadow-on-photo: drop-shadow(0 0 1px rgb(0 0 0 / 80%)) drop-shadow(0 1px 1.5px rgb(0 0 0 / 60%)); /* 위와 같은 그림자의 아이콘용 */
   --c-line-on-dark: rgb(243 237 227 / 15%); /* 어두운 바탕(푸터) 위 선: 글자색 --be01을 옅게 */
   /* 소셜 로그인 버튼: 각 제공자 브랜드 지침의 색 (구현 IM-930 A). 버튼에만 쓴다 */
   --c-brand-kakao: #fee500;

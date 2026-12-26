@@ -18,8 +18,6 @@ public interface RevenueMapper {
      */
     List<Long> findPendingOrders(@Param("from") LocalDateTime from, @Param("start") LocalDateTime start, @Param("after") long after, @Param("limit") int limit);
 
-    boolean hasUndetailedRefund(@Param("orderId") long orderId, @Param("start") LocalDateTime start);
-
     Order findOrder(@Param("orderId") long orderId);
 
     List<Item> findItems(@Param("orderId") long orderId);

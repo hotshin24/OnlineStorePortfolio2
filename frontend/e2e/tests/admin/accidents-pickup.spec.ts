@@ -1,6 +1,4 @@
 import { type Page } from "@playwright/test";
-import { H, placeOrder } from "../../lib/member";
-import { orderSkuCandidates } from "../../lib/admin";
 import { choose, dialog, expect, secondAdmin, test } from "../../lib/adminFixtures";
 
 // 회수 사고의 승인을 실제 서버와 MySQL로: 고객 반품 신청 → 회수 요청 → 택배 접수(가짜 택배사) → 회수 박스가 사라짐 → 배상 청구 → 낮추기 승인 → 덜 받고 끝내기 승인.
@@ -20,21 +18,7 @@ const returnsOf = (shop: { customer: import("@playwright/test").APIRequestContex
 
 test("회수 사고: 반품 상품이 회수 중 분실 → 청구액 낮추기와 덜 받고 끝내기를 다른 관리자가 승인", async ({ page, shop, admin, browserName }) => {
   test.setTimeout(300_000);
-  // 근거: dlv_content.py IM-872 A·택배 표준약관 12조, C34-028 — 사고 본문은 300만 원 이하의 작은 주문으로 준비한다.
-  const candidates = new Set(await orderSkuCandidates(admin));
-  const list = await shop.customer.get("/api/products?size=100&sort=NEW", { headers: H });
-  expect(list.ok()).toBe(true);
-  let skuId: number | undefined;
-  for (const card of (await list.json()).items) {
-    const r = await shop.customer.get(`/api/products/${card.styleNo}`, { headers: H });
-    expect(r.ok()).toBe(true);
-    const d = await r.json();
-    const sku = d.colors.flatMap((c: { skus: { skuId: number; purchasable: boolean; soldOut: boolean; salePriceAmt: number }[] }) => c.skus)
-      .find((k: { skuId: number; purchasable: boolean; soldOut: boolean; salePriceAmt: number }) => candidates.has(k.skuId) && k.purchasable && !k.soldOut && k.salePriceAmt > 0 && k.salePriceAmt <= 100_000);
-    if (sku) { skuId = sku.skuId; break; }
-  }
-  expect(skuId, "자료의 잘못: 출고 센터 재고와 10만 원 이하 판매가인 SKU 필요").toBeDefined();
-  const no = await placeOrder(shop.customer, shop.member, skuId!, true, 1);
+  const no = await shop.order();
   await admin.ship(no);
   await admin.deliver(no);
   const returns = returnsOf(shop, no);

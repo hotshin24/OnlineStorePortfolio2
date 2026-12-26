@@ -141,3 +141,32 @@ test("전용 세션: 다른 관리자로 다시 로그인하면 이전 관리자
   expect(me.adminUserId).not.toBe(owner);
   await expect.poll(() => page.evaluate(() => localStorage.getItem("adminAccessReasonOwner"))).toBe(String(me.adminUserId));
 });
+
+for (const kind of ["covered", "missing"] as const) test(`실제 매출 통계: ${kind === "covered" ? "집계 기간에는 누락 안내가 없다" : "누락일이 있는 기간에는 API와 같은 안내가 있다"}`, async ({ page }, info) => {
+  const d = demo(info);
+  await login(page, d.first);
+  const span = d[kind], params = new URLSearchParams(span);
+  const response = page.waitForResponse(r => {
+    const u = new URL(r.url());
+    return u.pathname === "/api/admin/stats/sales" && u.searchParams.get("from") === span.from && u.searchParams.get("to") === span.to;
+  });
+  await page.goto(`/stats/sales?${params}`);
+  const r = await response;
+  expect(r.ok()).toBe(true);
+  const data = await r.json();
+  expect(Array.isArray(data.rows)).toBe(true);
+  expect(Array.isArray(data.coverage?.missingDates)).toBe(true);
+  const dates = [...new Set<string>(data.coverage.missingDates)];
+  if (kind === "covered") { expect(dates).toHaveLength(0); expect(data.rows.length).toBeGreaterThan(0); }
+  else expect(dates.length).toBeGreaterThan(0);
+  await expect(page.locator("main table").getByRole("row").filter({ hasText: "기간 합계" })).toBeVisible();
+  const notice = page.getByRole("status").filter({ hasText: "집계가 없어 합계에 빠졌습니다" });
+  if (kind === "covered") await expect(notice).toHaveCount(0);
+  else { await expect(notice).toBeVisible(); await expect(notice).toContainText(`${dates.length}일(`); await expect(notice).toContainText([...dates].sort()[0].slice(5)); }
+  const sum = data.rows.reduce((total: number, row: { netSalesAmt: number }) => {
+    expect(Number.isSafeInteger(row.netSalesAmt)).toBe(true);
+    expect(Number.isSafeInteger(total + row.netSalesAmt)).toBe(true);
+    return total + row.netSalesAmt;
+  }, 0);
+  await expect(page.locator("main table").getByRole("row").filter({ hasText: "기간 합계" }).locator("td b")).toHaveText(`${sum.toLocaleString("ko-KR")}원`);
+});

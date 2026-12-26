@@ -1,5 +1,6 @@
 package com.shop.payment.pg;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -10,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 /**
- * 가짜 PG (IM-54 A, 로컬·테스트 전용). 기존 FAKE 결제의 조회와 취소를 위해 항상 제공하며 모든 PG 코드를 맡는다.
+ * 가짜 PG (IM-54 A, 로컬·테스트 전용). shop.payment.pg.client = fake 일 때만 뜨고 모든 PG 코드를 맡는다.
  * 결제 키마다 테스트가 {@link #prepare}로 정한 결과를 돌려주고, 없으면 신한카드(토스 발급사 코드 4V) 일시불 승인을 돌려준다.
  * 결제 키별 호출 수를 센다 (중복 승인 방지 시험, IM-61 A).
  * 취소(IM-90 A)는 테스트가 {@link #prepareCancel}로 정한 결과를, 없으면 DONE을 돌려주고 취소번호별 호출 수를 센다. 취소 조회는
@@ -18,6 +19,7 @@ import java.util.function.Function;
  * 조회(IM-78 A)는 테스트가 {@link #prepareInquiry}로 정한 결과를, 없으면 그 결제 키로 승인해 준 결과를, 그것도 없으면 거래 없음을 돌려준다.
  */
 @Component
+@ConditionalOnProperty(name = "shop.payment.pg.client", havingValue = "fake")
 public class FakePgClient implements PgClient {
     @Override public String environmentCode() { return "FAKE"; }
 

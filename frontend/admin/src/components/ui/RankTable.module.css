@@ -34,8 +34,3 @@ div.full {
     display: none;
   }
 }
-
-@media (max-width: 767px) {
-  .name { min-width: 180px; }
-  .name a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-}

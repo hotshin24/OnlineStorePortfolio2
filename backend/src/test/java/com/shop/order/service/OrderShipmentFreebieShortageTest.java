@@ -49,25 +49,6 @@ class OrderShipmentFreebieShortageTest {
         service.cancelMissing(order(), items, 7, 1, 11, 12, "MISSING:2", true, now);
         assertReleasedOnce();
     }
-    @Test void fullShortageClosesUnpackedGiftEvenWhileWarehouseWorkIsActive() {
-        var item = item("SHIPMENT_REQUESTED");
-        when(gifts.giftWorkStarted(1)).thenReturn(true);
-        service.applyShortage(order(), List.of(item), 7, 2, 11, 12, "SHORT:FULL", now);
-        assertReleasedOnce();
-    }
-    @Test void sameFullShortageNoticeCannotReleaseGiftTwice() {
-        var item = item("SHIPMENT_REQUESTED");
-        when(gifts.giftWorkStarted(1)).thenReturn(true);
-        var items = List.of(item);
-        service.applyShortage(order(), items, 7, 2, 11, 12, "SHORT:SAME", now);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                service.applyShortage(order(), items, 7, 2, 11, 12, "SHORT:SAME", now))
-                .isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, ex ->
-                        org.assertj.core.api.Assertions.assertThat(ex.code())
-                                .isEqualTo(com.shop.common.web.ErrorCode.SHORTAGE_QTY_EXCEEDED));
-        verify(mapper, times(1)).addItemShortage(any());
-        assertReleasedOnce();
-    }
     private void assertReleasedOnce() {
         verify(stocks).addQty(argThat(s -> s.reservedDelta == -1 && s.normalDelta == 0));
         verify(gifts).cancelGiftLines(eq(1L), eq(now), any());

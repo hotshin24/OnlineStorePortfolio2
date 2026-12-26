@@ -84,29 +84,6 @@ class ProductQueryTest {
 
     private MvcResult cards(String items) throws Exception { return mvc.perform(get("/api/products/cards").param("items", items).header(CH, "PC")).andReturn(); }
 
-    @Test
-    @Transactional
-    @DisplayName("HX-81: 모든 컬러를 숨기면 모든 채널의 목록·상세·추천 카드에서 빠지고 하나를 다시 열면 보인다")
-    void stylesWithoutVisibleColorsAreHidden() throws Exception {
-        String styleNo = "MW26FWCT001";
-        for (String channel : List.of("PC", "MOBILE_WEB", "APP")) {
-            assertThat(detail(styleNo, channel).getResponse().getStatus()).isEqualTo(200);
-        }
-        jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'N' WHERE STYLE_ID = 1");
-        for (String channel : List.of("PC", "MOBILE_WEB", "APP")) {
-            assertThat(detail(styleNo, channel).getResponse().getStatus()).isEqualTo(404);
-            MvcResult list = mvc.perform(get("/api/products").header(CH, channel)).andReturn();
-            assertThat(list.getResponse().getStatus()).isEqualTo(200);
-            assertThat(list.getResponse().getContentAsString()).doesNotContain(styleNo);
-            MvcResult featured = mvc.perform(get("/api/products/cards").param("items", styleNo).header(CH, channel)).andReturn();
-            assertThat(featured.getResponse().getStatus()).isEqualTo(200);
-            assertThat(featured.getResponse().getContentAsString()).isEqualTo("[]");
-        }
-        jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'Y' WHERE STYLE_COLOR_ID = (SELECT id FROM (SELECT MIN(STYLE_COLOR_ID) id FROM PRD_STYLE_COLOR WHERE STYLE_ID = 1) x)");
-        assertThat(detail(styleNo, "PC").getResponse().getStatus()).isEqualTo(200);
-        assertThat(cards(styleNo).getResponse().getContentAsString()).contains(styleNo);
-    }
-
     // ---- 상세 ----
 
     @Test

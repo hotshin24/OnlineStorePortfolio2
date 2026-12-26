@@ -85,7 +85,7 @@ for (const kind of ["brand", "warehouse"] as const) {
       const name = kind === "brand" ? "products" : "inventory";
       const listPath = kind === "brand" ? "/api/admin/styles?page=1&size=1" : "/api/admin/shipments?overdue=true&page=1&size=1";
       const full = await total(admin, listPath), scoped = await total(limited, listPath);
-      expect(full, `자료 또는 권한 확인 필요: 범위 밖 자료가 있어야 축소를 검증할 수 있음 (${kind}, 전체=${full}, 담당=${scoped})`).toBeGreaterThan(scoped);
+      expect(full, "범위 밖 자료가 있어야 축소를 검증할 수 있음").toBeGreaterThan(scoped);
       const d = await limited.call<Dashboard>("GET", `/api/admin/dashboards/${name}`);
       expect(kind === "brand" ? (d.sections.status as Row).ALL : (d.sections.todo as Row).OVERDUE).toBe(scoped);
       const context = await browser.newContext({ baseURL, storageState: kind === "brand" ? MD_STATE : ADMIN_STATE.replace(/[^/]+$/, "as-wh.ich.json") });

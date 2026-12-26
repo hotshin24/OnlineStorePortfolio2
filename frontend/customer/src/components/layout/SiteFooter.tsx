@@ -2,14 +2,21 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { site } from "@/config/site";
 import { getCategories } from "@/lib/catalog";
-import { visibleTree } from "@/lib/category";
-import { FooterShopLinks } from "./FooterShopLinks";
+import { categoryHref, visibleTree } from "@/lib/category";
 import styles from "./SiteFooter.module.css";
 
 // 공통 레이아웃 푸터 (시안 footer, IM-336 A). 뉴스레터는 두지 않고 사업자 정보를 시안 안내문 자리에 표시한다 (IM-349 A). 색·글자 크기는 시안 global.css 값
 async function ShopLinks() {
   const tree = visibleTree(await getCategories("PC"));
-  return <FooterShopLinks initial={tree} />;
+  return (
+    <ul>
+      {tree.map((n) => (
+        <li key={n.pathKey}>
+          <Link href={categoryHref(n.pathKey!)}>{n.name}</Link>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function SiteFooter() {

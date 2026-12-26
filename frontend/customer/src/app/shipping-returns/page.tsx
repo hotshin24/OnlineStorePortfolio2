@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { ISLAND_NOTE } from "@/config/delivery";
 import type { Metadata } from "next";
 import { contact } from "@/config/legal";
@@ -60,13 +59,11 @@ function sections(p: DeliveryPolicy | null): InfoSection[] {
   ];
 }
 
-async function PolicySections() {
+export default async function Page() {
   const policy = await getDeliveryPolicy();
-  return <InfoSections sections={sections(policy)} />;
-}
-
-export default function Page() {
-  return <InfoShell active="/shipping-returns" title="Shipping & Returns">
-    <Suspense fallback={<p role="status">Loading shipping policy…</p>}><PolicySections /></Suspense>
-  </InfoShell>;
+  return (
+    <InfoShell active="/shipping-returns" title="Shipping & Returns">
+      <InfoSections sections={sections(policy)} />
+    </InfoShell>
+  );
 }

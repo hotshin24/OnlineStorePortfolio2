@@ -63,14 +63,14 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
       <section className={page.block} aria-labelledby="it-summary">
         <h2 id="it-summary">검증 결과 요약</h2>
         <KpiGrid colored label="무결성 검증 현황" items={[
-          { key: "passed", color: "green", label: "통과", value: sum("normalCnt"), unit: "개" },
-          { key: "defect", color: "orange", label: "위반", value: sum("defectCnt"), unit: "개" },
-          { key: "unverified", color: "amber", label: "미검증", value: sum("unverifiedCnt"), unit: "개", sub: "실패·오래된 결과·아직 돌지 않음" },
-          { key: "candidate", color: "gray", label: "미구현 후보", value: sum("notBuiltCnt"), unit: "개", sub: "검증 대상 규칙 수에서 제외" },
+          { key: "passed", label: "통과", value: sum("normalCnt"), unit: "개" },
+          { key: "defect", label: "위반", value: sum("defectCnt"), unit: "개" },
+          { key: "unverified", label: "미검증", value: sum("unverifiedCnt"), unit: "개", sub: "실패·오래된 결과·아직 돌지 않음" },
+          { key: "candidate", label: "미구현 후보", value: sum("notBuiltCnt"), unit: "개", sub: "검증 대상 규칙 수에서 제외" },
         ]} />
         {built > 0 ? <DonutChart title="정해 둔 규칙의 결과 구성비" totalLabel="규칙" format={(v) => `${num(v)}개`} parts={[
-          { label: "통과", color: "var(--c-ink-3)", value: sum("normalCnt") }, { label: "위반", color: "var(--c-ink-2)", value: sum("defectCnt") },
-          { label: "정상 예외", color: "var(--c-ink-1)", value: sum("knownExceptionCnt") }, { label: "미검증", color: "var(--c-ink-4)", value: sum("unverifiedCnt") },
+          { label: "통과", value: sum("normalCnt") }, { label: "위반", value: sum("defectCnt") },
+          { label: "정상 예외", value: sum("knownExceptionCnt") }, { label: "미검증", value: sum("unverifiedCnt") },
         ]} /> : <p>정해 둔 검증 규칙이 없어 구성비를 계산하지 않습니다.</p>}
       </section>
       <section className={page.block} aria-labelledby="it-domain">

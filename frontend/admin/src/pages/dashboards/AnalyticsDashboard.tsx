@@ -41,7 +41,7 @@ export function AnalyticsDashboard() {
         const pr = sec<Row>(data, "products");
         const first = n(cu.first), repeat = n(cu.repeat), buyers = first + repeat;
         const pay = f.medianPaySeconds == null ? null : Math.round(n(f.medianPaySeconds) / 60);
-        const src = (r: Row | null | undefined) => (r ? (r.sourceVal == null || r.sourceVal === "(direct)" ? "직접 유입 (direct)" : String(r.sourceVal)) : "-");
+        const src = (r: Row | null | undefined) => (r ? String(r.sourceVal ?? "(direct)") : "-");
         const totalPct = pct(n(s.totalAmt), n(s.prevTotalAmt));
         const sources = utm ? rows(utm.sources) : [];
 
@@ -49,15 +49,15 @@ export function AnalyticsDashboard() {
           <>
             <Section id="an-sales" title="매출 요약" note={`${String(p.from)}~${String(p.to)} · 앞 기간 ${String(p.prevFrom)}~${String(p.prevTo)} · 결제 완료일 기준 순매출`}
               link={can(me, "SYS_STAT_SALES") ? <Link to={`/stats/sales?from=${p.from}&to=${p.to}`}>매출 통계 ›</Link> : undefined}>
-              <p className={d.cellSub}>과거 매출은 일별 집계 값입니다. 원장 대조가 끝나지 않아 결산 확정값으로 사용하지 마세요.</p>
               <div className={d.stack}>
                 <KpiGrid colored label="매출 요약" items={[
                   { key: "amt", label: "총 매출 (순매출)", value: n(s.totalAmt), format: won, delta: n(s.totalAmt) - n(s.prevTotalAmt), deltaFormat: won,
                     deltaLabel: totalPct == null ? "앞 기간 대비" : `앞 기간 대비 ${totalPct}%` },
                   { key: "per", label: "구매당 매출", value: n(s.perOrderAmt), format: won, delta: n(s.perOrderAmt) - n(s.prevPerOrderAmt), deltaFormat: won,
                     deltaLabel: "앞 기간 대비", sub: `결제 완료 주문 ${num(n(s.paidOrderCnt))}건` },
+                  { key: "visit", label: "방문당 매출", value: null, empty: "외부 분석 도구", help: "방문 기록은 외부 분석 도구에서 확인하세요. 이 화면에서는 수집하지 않습니다." },
+                  { key: "conv", label: "구매 전환율", value: null, empty: "외부 분석 도구", help: "방문 기록은 외부 분석 도구에서 확인하세요. 이 화면에서는 수집하지 않습니다." },
                 ]} />
-                <p className={d.cellSub}>방문당 매출·구매 전환율은 방문 기록을 수집하지 않아 외부 분석 도구에서 확인합니다.</p>
                 <div className={d.two}>
                   <CompareChart title="일별 순매출" name="순매출" points={trend.map((r) => ({ label: String(r.dt).slice(5), value: typeof r.netSalesAmt === "number" ? r.netSalesAmt : null }))} format={won} tick={shortWon} />
                   <BarChart showValues title="일별 결제 완료 주문" format={(v) => `${num(v)}건`}
@@ -121,7 +121,7 @@ export function AnalyticsDashboard() {
             </div>
             {pr && (
               <div className={d.two}>
-                <Section id="an-top" title="매출 높은 상품 TOP 3" note="상품 판매 일 집계 · 순판매 금액 · 수량은 환불 차감 전 주문 수량">
+                <Section id="an-top" title="매출 높은 상품 TOP 3" note="상품 판매 일 집계 · 순판매 금액">
                   <RankTable label="매출 높은 상품 TOP 3" valueLabel="순매출" format={won} empty="조회 기간에 결제된 주문이 없습니다." extraLabel="수량"
                     rows={rows(pr.top).map((r) => ({ key: String(r.keyId), name: String(r.keyNm), to: `/products/styles/${r.keyId}`, value: n(r.netAmt), extra: `${num(n(r.orderQty))}개` }))} />
                 </Section>

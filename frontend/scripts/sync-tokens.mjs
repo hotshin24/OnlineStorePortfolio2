@@ -7,5 +7,5 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 for (const app of ['customer', 'admin']) {
   copyFileSync(join(root, 'tokens.css'), join(root, app, 'src', 'styles', 'tokens.css'));
-  for (const f of ['aiRun.ts', 'aiExtras.ts', 'once.ts', 'voice.ts', 'orderFreebies.ts', 'FreebieReturnChoice.tsx']) copyFileSync(join(root, 'shared', f), join(root, app, 'src', 'lib', f));
+  for (const f of ['aiRun.ts', 'aiExtras.ts', 'once.ts', 'voice.ts', 'orderFreebies.ts']) copyFileSync(join(root, 'shared', f), join(root, app, 'src', 'lib', f));
 }

@@ -14,7 +14,6 @@ public interface FreebieFulfillmentMapper {
         public String freebieReservationStatusCd;
         public String displayNm;
     }
-    boolean giftPacked(@Param("orderId") long orderId);
     boolean giftWorkStarted(@Param("orderId") long orderId);
     int cancelGiftLines(@Param("orderId") long orderId, @Param("now") LocalDateTime now, @Param("w") Audited w);
     int canceledGiftHistory(@Param("orderId") long orderId, @Param("now") LocalDateTime now, @Param("w") Audited w);

@@ -1,25 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.shop.payment.mapper.PaymentMapper">
-  <select id="pgEnvironmentCounts" resultType="map">
-    SELECT p.PG_CD AS pgCd, pr.PG_ENVIRONMENT_CD AS pgEnvironmentCd,
-           COUNT(CASE WHEN p.APPROVED_AT IS NOT NULL THEN 1 END) AS approvalCount,
-           COUNT(CASE WHEN p.FAILED_AT IS NOT NULL THEN 1 END) + COALESCE(SUM(c.failureCount), 0) AS failureCount,
-           MAX(p.APPROVED_AT) AS lastApprovalAt, MAX(p.FAILED_AT) AS lastFailureAt,
-           COALESCE(SUM(c.cancelCount), 0) AS cancelCount,
-           COALESCE(SUM(w.webhookCount), 0) AS webhookCount
-      FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pr ON pr.PAYMENT_ID = p.PAYMENT_ID
-      LEFT JOIN (SELECT PAYMENT_ID,
-                        COUNT(CASE WHEN PAYMENT_REFUND_PROCESS_STATUS_CD = 'COMPLETED' THEN 1 END) AS cancelCount,
-                        COUNT(CASE WHEN PAYMENT_REFUND_PROCESS_STATUS_CD = 'FAILED' THEN 1 END) AS failureCount
-                   FROM PAY_PAYMENT_REFUND GROUP BY PAYMENT_ID) c ON c.PAYMENT_ID = p.PAYMENT_ID
-      LEFT JOIN (SELECT PAYMENT_NO, PG_CD, COUNT(*) AS webhookCount FROM PAY_PG_WEBHOOK_INBOX
-                  GROUP BY PAYMENT_NO, PG_CD) w ON w.PAYMENT_NO = p.PAYMENT_NO AND w.PG_CD = p.PG_CD
-     GROUP BY p.PG_CD, pr.PG_ENVIRONMENT_CD
-  </select>
-
-  <select id="findPgEnvironment" resultType="string">SELECT pr.PG_ENVIRONMENT_CD FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pr ON pr.PAYMENT_ID = p.PAYMENT_ID WHERE p.PAYMENT_NO = #{paymentNo}</select>
-
 
     <sql id="paymentCols">
         PAYMENT_ID, ORDER_ID, PAYMENT_SN, PAYMENT_NO, PAYMENT_PURPOSE_CD, PAYMENT_REQUEST_KEY_VAL, MEMBER_ID, PAYMENT_STATUS_CD,
@@ -193,8 +174,7 @@
 
     <update id="updateProcessing">
         UPDATE PAY_PAYMENT_PROCESSING
-           SET EASY_PAY_PROVIDER_CD = #{easyPayProviderCd},
-               PG_PAYMENT_STATUS_RAW_VAL = #{pgPaymentStatusRawVal},
+           SET PG_PAYMENT_STATUS_RAW_VAL = #{pgPaymentStatusRawVal},
                PG_RESULT_CODE_RAW_VAL = #{pgResultCodeRawVal},
                PG_RESULT_MESSAGE_CN = #{pgResultMessageCn},
                RESULT_CONFIRM_REASON_CN = #{resultConfirmReasonCn},
@@ -242,11 +222,11 @@
 
     <insert id="insertWebhook" useGeneratedKeys="true" keyProperty="pgWebhookInboxId">
         INSERT INTO PAY_PG_WEBHOOK_INBOX (PG_CD, DEDUPLICATION_KEY_VAL, DEDUPLICATION_KEY_RULE_VER, WEBHOOK_EVENT_TYPE_RAW_VAL, RECEIVED_AT,
-                                          WEBHOOK_PROCESSING_STATUS_CD, NEXT_RETRY_AT, WEBHOOK_VERIFICATION_METHOD_CD, SIGNATURE_VERIFICATION_RESULT_CD, VERIFIED_AT,
+                                          WEBHOOK_PROCESSING_STATUS_CD, NEXT_RETRY_AT, WEBHOOK_VERIFICATION_METHOD_CD, SIGNATURE_VERIFICATION_RESULT_CD,
                                           PAYMENT_NO, PG_TRANSACTION_NO, PG_EVENT_STATUS_RAW_VAL, PG_EVENT_OCCURRED_AT, PG_TRANSMISSION_ID_VAL,
                                           PG_RETRANSMISSION_CNT, SENDER_IP, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{pgCd}, #{deduplicationKeyVal}, #{deduplicationKeyRuleVer}, #{webhookEventTypeRawVal}, #{receivedAt},
-                #{webhookProcessingStatusCd}, #{nextRetryAt}, #{webhookVerificationMethodCd}, #{signatureVerificationResultCd}, #{verifiedAt},
+                #{webhookProcessingStatusCd}, #{nextRetryAt}, #{webhookVerificationMethodCd}, #{signatureVerificationResultCd},
                 #{paymentNo}, #{pgTransactionNo}, #{pgEventStatusRawVal}, #{pgEventOccurredAt}, #{pgTransmissionIdVal},
                 #{pgRetransmissionCnt}, #{senderIp}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
@@ -279,7 +259,7 @@
     <select id="findWebhook" resultType="com.shop.payment.domain.WebhookInboxRow">
         SELECT PG_WEBHOOK_INBOX_ID, PG_CD, DEDUPLICATION_KEY_VAL, WEBHOOK_EVENT_TYPE_RAW_VAL, RECEIVED_AT, WEBHOOK_PROCESSING_STATUS_CD,
                WEBHOOK_PROCESSING_REASON_CD, PROCESSED_AT, RETRY_CNT, NEXT_RETRY_AT, LAST_ATTEMPT_AT, WEBHOOK_VERIFICATION_METHOD_CD,
-               SIGNATURE_VERIFICATION_RESULT_CD, VERIFIED_AT, PAYMENT_NO, PG_TRANSACTION_NO, MATCHED_PAYMENT_ID, LAST_FAILURE_STAGE_CD, LAST_FAILURE_CODE_VAL,
+               SIGNATURE_VERIFICATION_RESULT_CD, PAYMENT_NO, PG_TRANSACTION_NO, MATCHED_PAYMENT_ID, LAST_FAILURE_STAGE_CD, LAST_FAILURE_CODE_VAL,
                REVIEW_REQUIRED_AT, PG_EVENT_STATUS_RAW_VAL, PG_EVENT_OCCURRED_AT, PG_TRANSMISSION_ID_VAL, PG_RETRANSMISSION_CNT,
                DUPLICATE_RECEIPT_CNT, SENDER_IP
           FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID = #{id}

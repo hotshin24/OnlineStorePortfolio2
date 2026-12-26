@@ -83,7 +83,6 @@ test("할인 한도: MD 요청 → 다른 관리자 승인 → 재조회, 원래
     await plan.call("POST", `/api/admin/discount-limit-changes/${pending.id}/approve`, { comment: "분리 승인 시험" });
     const approved = await admin.call<Limit>("GET", path);
     expect(approved.effectiveRt).toBe(rt);
-    // 근거 없음(C34-026): PC-48 재확인 A·할인한도-5 수정 B는 승인 뒤 효력만 규정. 이력 코드 확정은 1번·31번 확인 필요.
     expect(approved.history.find(x => x.id === pending.id)?.statusCd).toBe("APPROVED");
     await page.goto(`/products/styles/${style.STYLE_ID}`);
     await expect(page.locator("main")).toContainText("한도 실서버 시험");

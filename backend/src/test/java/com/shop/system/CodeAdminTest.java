@@ -127,7 +127,6 @@ class CodeAdminTest {
         assertThat(log.get("CREATED_BY")).isNotNull();
     }
 
-    // 근거 없음: 기존 CM-59 A 표기는 util/policy_range.py:68에 있으나 독립 정책 원문과 개별 구분은 미확인; 1번/31번 판정 전 기대값 유지.
     @Test
     @DisplayName("정책값마다 언제부터 적용되는지가 응답에 있다: DB의 모든 정책값에 구분이 있고, 정책값이 아닌 코드에는 칸이 없다 (CM-59 A)")
     void applyScope() {

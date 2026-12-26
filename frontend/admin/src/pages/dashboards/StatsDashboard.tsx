@@ -80,7 +80,6 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
 
   return (
     <>
-      <p className={form.notice} role="note">과거 매출은 일별 집계 기준이며 결제·환불 원장과의 대조가 진행 중입니다. 차이가 해소되기 전에는 결산 확정값으로 사용하지 마세요.</p>
       <section className={s.top} aria-label={`${weeks}주 요약`}>
         <ColorKpi label={`${weeks}주 매출 요약`} items={[
           { key: "net", name: `${weeks}주 순매출`, color: "purple", value: t && n0(t.netSalesAmt), format: shortWon, unit: "원", sub: t && b && vs(n0(t.netSalesAmt), n0(b.netSalesAmt), "비교할 매출 없음", short) },

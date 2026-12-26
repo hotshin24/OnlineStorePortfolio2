@@ -54,14 +54,14 @@ export function StyleFabricPanel({ styleId, colors }: { styleId: number; colors:
   const valid = chosen.every(f => (slot.part !== "SHELL" || f.inNotice !== false) && (!f.startYm || !f.endYm || f.startYm <= f.endYm) && (!f.custom || (!!f.file && f.composition.length > 0 && f.composition.every(p => p.fiber && p.rate > 0 && p.rate <= 100) && new Set(f.composition.map(p => p.fiber)).size === f.composition.length && f.composition.reduce((a,p) => a + p.rate, 0) === 100)));
   const title = mode === "save" ? "원단 연결" : mode === "remove" ? "대기 원단 빼기" : mode === "verify" ? "원단 연결 확인" : "원단 연결 종료";
   const slotLabel = (r: Slot) => `${r.colorId == null ? "모든 컬러" : colors.find(c => c.id === r.colorId)?.name ?? r.colorId} · 구성품 ${r.piece} · ${parts[r.part]}`;
-  return <section className={styles.block} style={{ overflowWrap: "anywhere", minWidth: 0 }} aria-label="상품 원단"><h2>상품 원단</h2>
+  return <section className={styles.block} aria-label="상품 원단"><h2>상품 원단</h2>
     <p>컬러·구성품·부위별로 연결하고 다른 승인자가 확인합니다. 확인 전에는 고객 소재 표시가 바뀌지 않습니다.</p>
     <Link to={`/products/functional-claims?styleId=${styleId}`}>기능성 표시 관리</Link><button disabled={busy} onClick={() => void list.refetch()}>원단 새로고침</button>
     {notice && <p role="status">{notice}</p>}{list.isPending && <p>불러오는 중…</p>}{list.isError && <p role="alert">{materialFailure(list.error)}</p>}
     {data && <><p>현재 소재 표시: {data.textNow ?? "기존 상품 고시 유지"}</p>{data.textAfter && <p>확인 후 소재 표시: {data.textAfter}</p>}{data.outdated && <p role="alert">원단 혼용률 버전이 바뀌었습니다. 새로 연결하고 확인하세요.</p>}
-      {write && <><label className={form.field}>원단 컬러<select aria-label="원단 컬러" value={slot.colorId ?? ""} onChange={e => setSlot({ ...slot, colorId: e.target.value ? Number(e.target.value) : null })}><option value="">모든 컬러</option>{colors.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <label className={form.field}>원단 구성품<select aria-label="원단 구성품" value={slot.piece} onChange={e => setSlot({ ...slot, piece: Number(e.target.value) })}>{(data.pieces.length ? data.pieces : [{ piece: 1, name: "본품" }]).map(p => <option key={p.piece} value={p.piece}>{p.name || `구성품 ${p.piece}`}</option>)}</select></label>
-      <label className={form.field}>원단 용도<select aria-label="원단 용도" value={slot.part} onChange={e => setSlot({ ...slot, part: e.target.value })}>{Object.entries(parts).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+      {write && <><label className={form.field}>원단 컬러<select value={slot.colorId ?? ""} onChange={e => setSlot({ ...slot, colorId: e.target.value ? Number(e.target.value) : null })}><option value="">모든 컬러</option>{colors.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label className={form.field}>원단 구성품<select value={slot.piece} onChange={e => setSlot({ ...slot, piece: Number(e.target.value) })}>{(data.pieces.length ? data.pieces : [{ piece: 1, name: "본품" }]).map(p => <option key={p.piece} value={p.piece}>{p.name || `구성품 ${p.piece}`}</option>)}</select></label>
+      <label className={form.field}>원단 용도<select value={slot.part} onChange={e => setSlot({ ...slot, part: e.target.value })}>{Object.entries(parts).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></label>
       {master ? <button onClick={() => show("save")}>원단 연결</button> : <p>원단 찾기는 상품 마스터 조회 권한이 필요합니다.</p>}</>}
       {!active.length && <p>연결된 원단이 없습니다.</p>}
       {groups.map(g => { const rows = active.filter(r => key(r) === key(g)), pending = rows.filter(r => r.state === "PENDING"), current = rows.filter(r => r.state === "CURRENT"); return <div key={key(g)}><h3>{slotLabel(g)}</h3>

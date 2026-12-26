@@ -1,6 +1,5 @@
 import "server-only";
 import { cacheLife } from "next/cache";
-import { connection } from "next/server";
 import { DISPLAY_MENU_ENABLED, LIST_PATH_PARAM } from "@/config/display";
 import { visibleTree, type CategoryNode } from "./category";
 import type { Gender, ProductCardData, ProductDetailData, ProductPage, ProductSort } from "./product";
@@ -19,7 +18,6 @@ export class BackendError extends Error {
 
 /** 메뉴용 관리 분류 트리 (구현 IM-350 A). 분류는 자주 바뀌지 않아 몇 분 캐시한다. 백엔드가 꺼져 있으면 빈 메뉴 */
 export async function getCategories(channel: SalesChannel): Promise<CategoryNode[]> {
-  await connection(); // 빌드 중 빈 분류가 고정되지 않도록 요청 시점에 읽는다.
   // 실패는 캐시 밖에서 빈 목록으로 바꾼다: 캐시 안에서 바꾸면 빈 메뉴가 몇 분 캐시되어 백엔드가 살아나도 비어 있다 (고객 12)
   try {
     return await fetchCategories(channel);
@@ -30,7 +28,6 @@ export async function getCategories(channel: SalesChannel): Promise<CategoryNode
 
 /** 전시 메뉴를 켜도 언제나 관리 분류. 취향은 관리 분류로 셈한다 (3차) */
 export async function getManagedCategories(channel: SalesChannel): Promise<CategoryNode[]> {
-  await connection(); // 빌드 중 빈 분류가 고정되지 않도록 요청 시점에 읽는다.
   return fetchCategories(channel, "categories").catch(() => []);
 }
 
@@ -50,7 +47,6 @@ export async function getProducts(
   channel: SalesChannel,
   q: { gender?: Gender; category?: string; sort?: "NEW" | "PRICE_ASC"; size?: number },
 ): Promise<ProductCardData[]> {
-  await connection(); // 빌드 중 실패를 정적 빈 화면으로 굳히지 않는다.
   try {
     return await fetchProducts(channel, q);
   } catch {
@@ -141,7 +137,6 @@ export type DeliveryPolicy = {
 };
 
 export async function getDeliveryPolicy(): Promise<DeliveryPolicy | null> {
-  await connection(); // 빌드 중 실패를 정적 빈 화면으로 굳히지 않는다.
   try {
     return await fetchDeliveryPolicy();
   } catch {

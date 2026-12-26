@@ -7,7 +7,7 @@ import { fetchFailedSends, fetchOrderFlow, fetchTodo, TODO_GROUPS } from "../../
 import { fetchSales, fetchMembers, n0, byDate, MEMBER_SUM_KEYS, SALES_SUM_KEYS, type Row } from "../../lib/stats";
 import { fetchSupplyDeadlines } from "../../lib/orders";
 import { fetchStallCounts } from "../../lib/shipments";
-import { fetchJobs, fetchRuns } from "../../lib/batches";
+import { fetchRuns } from "../../lib/batches";
 import { label, NOTIFICATION_CHANNEL, NOTIFICATION_FAILURE_REASON, NOTIFICATION_TYPE } from "../../config/codes";
 import { daysAgo, num, shortDateTime, shortWon, won } from "../../lib/format";
 import { LineChart } from "../../components/ui/LineChart";
@@ -167,7 +167,6 @@ function FlowPanel({ me }: { me: Me }) {
 function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined }) {
   const supply = useQuery({ queryKey: ["supplyDeadlines", "summary"], queryFn: () => fetchSupplyDeadlines(new URLSearchParams({ size: "1" })), enabled: can(me, "ORD_ORDER"), staleTime: 60_000 });
   const stall = useQuery({ queryKey: ["shipmentStallCounts"], queryFn: fetchStallCounts, enabled: can(me, "DLV_SHIPMENT"), staleTime: 60_000 });
-  const jobs = useQuery({ queryKey: ["homeBatchJobs"], queryFn: fetchJobs, enabled: can(me, "SYS_BATCH"), staleTime: 60_000 });
   const runs = useQuery({ queryKey: ["homeFailedRuns"], queryFn: () => fetchRuns(new URLSearchParams({ status: "FAILED", size: "5" })), enabled: can(me, "SYS_BATCH"), staleTime: 60_000 });
   const sends = useQuery({ queryKey: ["homeFailedSends"], queryFn: fetchFailedSends, enabled: can(me, "SYS_NOTIFICATION"), staleTime: 60_000 });
   const scopes = me.warehouseScopes.includes(-1) ? "전체 창고" : me.warehouseScopes.map((w) => WAREHOUSE[w] ?? `창고 ${w}`).join(", ") || "없음";
@@ -211,7 +210,7 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
           <ul className={h.sideList}>
             {runs.data.items.length === 0 && <li className={page.muted}>없습니다.</li>}
             {runs.data.items.map((r) => (
-              <li key={r.batchRunId}><Link to={`/batches/runs/${r.batchRunId}`}>{jobs.data?.find(j => j.jobCd === r.jobCd)?.jobNm ?? (r.jobCd === "ORD_PAYMENT_EXPIRY" ? "미결제 주문 만료 처리" : "배치 작업")} <small>({r.jobCd})</small></Link> <small>{shortDateTime(r.startedAt)}</small></li>
+              <li key={r.batchRunId}><Link to={`/batches/runs/${r.batchRunId}`}>{r.jobCd}</Link> <small>{shortDateTime(r.startedAt)}</small></li>
             ))}
           </ul>
         </SectionCard>

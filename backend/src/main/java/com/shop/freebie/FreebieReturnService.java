@@ -25,22 +25,7 @@ public class FreebieReturnService {
     public FreebieReturnService(FreebieFulfillmentMapper gifts, FreebieReturnMapper mapper, FreebieStockMapper stocks, FreebieStockService ledger, ReturnShippingFeeMapper claims) {
         this.gifts = gifts; this.mapper = mapper; this.stocks = stocks; this.ledger = ledger; this.claims = claims;
     }
-    public record Plan(int qty, int normal, int defective, long deduction, Long reviewClaimId) {
-        public Plan(int qty, int normal, int defective, long deduction) { this(qty, normal, defective, deduction, null); }
-    }
-    /** 본품 회수 분실에서 접수 수량 미기재는 미반환 확정이 아니다. 기존 심사 대상으로 보존한다. */
-    public Plan planLost(long orderId, List<OrderShipmentItem> items, long itemId, int returned, long claimItemId) {
-        long claimId = mapper.claimIdOf(claimItemId);
-        Integer intake = mapper.intakeQty(claimId);
-        if (Integer.valueOf(0).equals(intake)) return plan(orderId, items, itemId, returned, 0, 0);
-        boolean allEnded = items.stream().allMatch(i -> i.orderQty == i.canceledQty + i.returnedQty + (i.orderItemId == itemId ? returned : 0));
-        var gift = gifts.findGift(orderId);
-        if (!allEnded || gift == null || !"SHIPPED".equals(gift.freebieReservationStatusCd)) return new Plan(0, 0, 0, 0);
-        int left = gift.freebieQty - mapper.returnedQty(orderId);
-        long notPacked = mapper.pickupReturns(orderId).stream().filter(r -> !"CANCELED".equals(r.pickupStatus))
-                .mapToLong(r -> r.notPacked).sum();
-        return new Plan(left, 0, 0, Math.multiplyExact(Math.min(left, notPacked), gift.freebieUnitValueAmt), claimId);
-    }
+    public record Plan(int qty, int normal, int defective, long deduction) {}
     @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = BusinessException.class)
     public Plan plan(long orderId, List<OrderShipmentItem> items, long itemId, int returned, Integer normal, Integer defective) {
         int n = normal == null ? 0 : normal, d = defective == null ? 0 : defective;
@@ -78,14 +63,6 @@ public class FreebieReturnService {
     /** 판매 상품 반품 재고 뒤에 사은품 재고를 처리한다. 주문 잠금으로 같은 최종 반품의 중복 저장을 막는다. */
     public void record(long orderId, long orderItemId, long warehouseId, Plan p, String refundKey, LocalDateTime now) {
         if (p.qty == 0) return;
-        if (p.reviewClaimId != null) {
-            var pending = new FreebieReturnMapper.Returned(); pending.orderId = orderId;
-            pending.claimId = p.reviewClaimId; pending.now = now; pending.deduction = p.deduction;
-            pending.qty = Math.max(0, p.qty - (mapper.allocatedQty(orderId) - mapper.returnedQty(orderId)));
-            if (pending.qty > 0) mapper.insertRequested(pending);
-            mapper.advanceClaim(pending); mapper.recordDeduction(pending, refundKey);
-            return;
-        }
         var gift = gifts.findGift(orderId);
         var rows = mapper.pickupReturns(orderId);
         int normalLeft = p.normal, defectiveLeft = p.defective, pending = 0;
