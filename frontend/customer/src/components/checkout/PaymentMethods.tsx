@@ -1,13 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { benefitText } from "@/lib/coupons";
 import { formatPrice } from "@/lib/format";
 import { fits, OTHER_CARD, payName, pickOf, choiceOf, type BetterPayment, type PaymentOffer } from "@/lib/paymentDiscount";
 import { PAY_METHODS } from "@/lib/payment";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import form from "@/components/ui/Form.module.css";
-import choices from "@/components/ui/ChoiceCards.module.css";
 import styles from "./PaymentMethods.module.css";
 
 // 결제 수단 고르기와 수단에 붙은 할인 (결제수단할인-화면 A). 할인이 붙는지, 얼마인지, 무엇이 더 유리한지는 서버의 미리 보기가 정한다.
@@ -25,10 +23,9 @@ type Props = {
   changed: { from: number; to: number } | null;
   /** 다른 카드로 낸 결제를 정리하는 동안: 같은 주문을 같은 수단으로만 다시 낸다 */
   locked: boolean;
-  unavailable?: (code: string) => string | null;
 };
 
-export function PaymentMethods({ method, card, onChange, offers, applied, better, changed, locked, unavailable }: Props) {
+export function PaymentMethods({ method, card, onChange, offers, applied, better, changed, locked }: Props) {
   const cards = offers.filter((o) => o.condition.cardCompanyCd);
   const chosen = choiceOf(method, card);
   const here = offers.filter((o) => fits(o.condition, PAY_METHODS.find((m) => m.code === method)!) && (o.condition.cardCompanyCd === null || o.condition.cardCompanyCd === chosen.cardCompanyCd));
@@ -46,17 +43,17 @@ export function PaymentMethods({ method, card, onChange, offers, applied, better
 
   return (
     <div className={styles.box}>
-      <fieldset className={choices.group} disabled={locked}>
+      <fieldset className={styles.methods} disabled={locked}>
         <legend className={styles.srOnly}>Payment method</legend>
-        {(["CARD", "EASY_PAY"] as const).map((kind) => <div key={kind}>
-          <h3 className={choices.heading}>{kind === "CARD" ? "Card" : "Easy pay"}</h3>
-          <div className={choices.cards}>{PAY_METHODS.filter((m) => m.paymentMethodCd === kind).map((m) => (
-            <label key={m.code} className={choices.choice} data-selected={method === m.code}>
-              <input type="radio" name="pay" value={m.code} checked={method === m.code} disabled={!!unavailable?.(m.code)} onChange={() => onChange(m.code, "")} />
-              <span className={choices.details}>{m.code === "CARD" && <svg aria-hidden="true" width="28" height="20" viewBox="0 0 28 20" fill="none"><rect x="1" y="1" width="26" height="18" rx="3" stroke="currentColor"/><path d="M1 6h26M5 14h7" stroke="currentColor"/></svg>}{m.code === "TOSS_PAY" ? <Image src="/payments/toss-pay.png" alt={m.label} width={124} height={40} className={choices.logo} unoptimized /> : <strong>{m.label}</strong>}<small className={choices.description}>{unavailable?.(m.code) ?? (m.code === "CARD" ? "All major Korean cards" : "Continue with your wallet")}</small>{hint(m.code) && <span className={styles.hint}> {hint(m.code)}</span>}</span><span className={choices.tick} aria-hidden="true">{method === m.code ? "✓" : ""}</span>
-            </label>
-          ))}</div>
-        </div>)}
+        {PAY_METHODS.map((m) => (
+          <label key={m.code} className={form.check}>
+            <input type="radio" name="pay" value={m.code} checked={method === m.code} onChange={() => onChange(m.code, "")} />
+            <span>
+              {m.label}
+              {hint(m.code) && <span className={styles.hint}> {hint(m.code)}</span>}
+            </span>
+          </label>
+        ))}
       </fieldset>
       {method === "CARD" && cards.length > 0 && !locked && (
         <ListboxSelect
@@ -91,11 +88,10 @@ export function PaymentMethods({ method, card, onChange, offers, applied, better
           You&apos;d save {formatPrice(better.saveAmt)} more with {payName(better.condition)}.{" "}
           <button
             type="button"
-            disabled={!!unavailable?.(pickOf(better.condition).method)}
             className={form.textLink}
             onClick={() => {
               const to = pickOf(better.condition);
-              if (!unavailable?.(to.method)) onChange(to.method, to.card);
+              onChange(to.method, to.card);
             }}
           >
             Use {payName(better.condition)}

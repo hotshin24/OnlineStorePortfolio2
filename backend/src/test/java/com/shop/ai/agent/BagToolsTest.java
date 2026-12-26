@@ -199,38 +199,4 @@ class BagToolsTest {
         for (String s : List.of("담지 마", "담을까?", "장바구니에서 빼 줘", "담아도 될까", "나중에 담을게", "보여 줘")) assertThat(new SpokenBag(s).asks()).as(s).isFalse();
         assertThat(new SpokenBag("엘 사이즈로 엘로우 하나").text()).contains(" l ").contains("엘로우");
     }
-    @Test
-    @DisplayName("음성 테스트 모델의 조회 결과를 기존 담기 확인과 화면 동작 변환에 연결한다")
-    void demoVoiceUsesVerifiedBag() throws Exception {
-        var model = new com.shop.ai.model.DemoAiModelClient(null);
-        for (String said : List.of("검은색 M으로 하나 담아 줘", "검은색으로 하나 담아 줘", "M으로 골라 줘")) {
-            String prompt = "[앞선 답에 보인 상품] 1) " + SHIRT + ", 2) " + COAT + ", 3) " + BAG
-                    + "\n[지금 오늘, 화면 VOICE_PRODUCT " + COAT + "]\n" + said;
-            var specs = List.of(new com.shop.ai.model.AiModelClient.ToolSpec("choose_item", "", Map.<String, Object>of(), List.of("styleNo")));
-            var request = new com.shop.ai.model.AiModelClient.Request("VOICE_SHOPPING", "demo", "",
-                    List.of(com.shop.ai.model.AiModelClient.Message.user(prompt)), specs, 1000,
-                    java.time.Duration.ofSeconds(5), com.shop.ai.model.AiModelClient.Options.DEFAULT, null);
-            var first = model.call(request);
-            assertThat(first.calls()).singleElement().satisfies(c -> assertThat(c.name()).isEqualTo("choose_item"));
-            var call = first.calls().getFirst();
-            Rows checked = CHOOSE.query().run(new AiTool.Call(null, call.args(), null, null, new AiTool.Talk(said, SHOWN, on(COAT))));
-            String json = tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(Map.of("rows", checked.rows()));
-            var finished = model.call(new com.shop.ai.model.AiModelClient.Request(request.agent(), request.model(), request.system(),
-                    List.of(request.messages().getFirst(), com.shop.ai.model.AiModelClient.Message.model(first),
-                            com.shop.ai.model.AiModelClient.Message.tools(List.of(new com.shop.ai.model.AiModelClient.ToolResult(call.id(), false, json)))),
-                    specs, 1000, request.timeout(), request.options(), null));
-            assertThat(finished.text()).contains("테스트 모델");
-            AiAnswer a = answer(finished.text(), checked);
-            assertThat(a).as(said).isNotNull();
-            if (said.equals("검은색 M으로 하나 담아 줘")) {
-                assertThat(a.actions()).containsExactly(new Action("ADD_TO_BAG", COAT, null, 12L, 1, List.of()));
-            } else if (said.equals("검은색으로 하나 담아 줘")) {
-                assertThat(a.actions()).isEmpty();
-                assertThat(a.text()).contains("사이즈는 무엇으로 할까요?");
-            } else {
-                assertThat(a.actions()).noneMatch(x -> x.type().equals("ADD_TO_BAG"));
-            }
-        }
-    }
-
 }

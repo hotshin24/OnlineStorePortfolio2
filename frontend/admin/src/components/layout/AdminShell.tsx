@@ -10,6 +10,7 @@ import { SIGNED_IN } from "../../lib/queryClient";
 import { can, serverDown, useMe } from "../../lib/session";
 import { DASHBOARDS, MENU_GROUPS, menuActive, SHARED_PAGES, shownItems } from "../../config/menu";
 import styles from "./AdminShell.module.css";
+import { useTabTitle } from "./useTabTitle";
 import { Loading } from "../ui/Loading";
 import { StatePage } from "../ui/StatePage";
 import state from "../ui/StatePage.module.css";
@@ -23,6 +24,7 @@ import { clearAiStorage } from "../../lib/aiRun";
 export function AdminShell() {
   const { data: me, isPending, error, refetch, isFetching } = useMe();
   const location = useLocation();
+  useTabTitle(location.pathname);
   const qc = useQueryClient();
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);

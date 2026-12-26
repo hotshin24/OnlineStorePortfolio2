@@ -114,11 +114,11 @@
 
     <!-- 결제 금액 기준. 환불 차감 없음, 월요일=1~일요일=7, 결제 완료 시각의 0~23시. -->
     <select id="paidHourly" resultType="java.util.LinkedHashMap">
-        SELECT WEEKDAY(o.PAYMENT_COMPLETED_AT) + 1 AS weekday, HOUR(o.PAYMENT_COMPLETED_AT) AS hour,
-               SUM(o.PAYMENT_AMT) AS paidAmt, COUNT(*) AS paidOrderCnt
-          FROM ORD_ORDER o
-         WHERE <include refid="paidRange"/> AND <include refid="notTest"/>
-         GROUP BY WEEKDAY(o.PAYMENT_COMPLETED_AT), HOUR(o.PAYMENT_COMPLETED_AT)
+        <!-- 별칭 hour·weekday가 함수 이름과 같아 ONLY_FULL_GROUP_BY에서 1055가 남. 안에서 값을 먼저 만든 뒤 묶는다 -->
+        SELECT x.wd + 1 AS weekday, x.hr AS hour, SUM(x.amt) AS paidAmt, COUNT(*) AS paidOrderCnt
+          FROM (SELECT WEEKDAY(o.PAYMENT_COMPLETED_AT) AS wd, HOUR(o.PAYMENT_COMPLETED_AT) AS hr, o.PAYMENT_AMT AS amt
+                  FROM ORD_ORDER o WHERE <include refid="paidRange"/> AND <include refid="notTest"/>) x
+         GROUP BY x.wd, x.hr
     </select>
 
     <!-- 주문 목록과 같은 최근 92일 주문, 상태 진입 시각이나 체류 시간은 추정하지 않는다. -->

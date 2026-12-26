@@ -26,7 +26,6 @@ public class DemoAiModelClient implements AiModelClient {
     public Reply call(Request r) throws InterruptedException {
         Thread.sleep(400);
         Usage usage = new Usage(900, 120, 0, 0);
-        if (r.agent().equals("VOICE_SHOPPING")) return DemoVoiceShopping.call(r, usage);
         JsonNode line = line(r);
         if (line != null) {
             if (line.path("silent").asBoolean(false)) {

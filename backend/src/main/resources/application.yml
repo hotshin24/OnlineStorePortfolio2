@@ -200,7 +200,7 @@ shop:
   payment:
     monitor:                          # 결제 감시 PAY_MONITOR (PYC-217 A, 구현 IM-330 A)
       other-failure-min-count: 20     # 그날 실패가 20건 미만이면 판단하지 않음 (CM-50 A)
-    # PG 어댑터: 기본 fake, 명시적인 toss-test 설정만 테스트 연결을 켠다
+    # PG 어댑터 (IM-54 A). PG 계약 전이라 가짜 구현(fake)만 있다
     pg:
       client: fake
   delivery:

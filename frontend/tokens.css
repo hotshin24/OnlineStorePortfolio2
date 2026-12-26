@@ -4,8 +4,6 @@
  * 값은 시안 jw-anderson의 css/module.css에서 가져왔다 (IM-336 A). 컴포넌트는 원시 토큰(--gs05)이 아니라 의미 토큰(--c-text)을 쓴다.
  */
 :root {
-  --checkout-photo: 104px;
-  --checkout-logo-width: 124px;
   /* 원시 토큰: 회색 8단계, 웜 베이지 2단계, 강조, 오류 */
   --gs00: #ffffff;
   --gs01: #d9dbdd;
