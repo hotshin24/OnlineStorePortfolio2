@@ -314,3 +314,9 @@
 
 /* 상품 개수는 짧은 정수이므로 설명보다 크게 고정한다. */
 .productStatus > ul b { font-size: clamp(1.5rem, 16cqi, 2rem); }
+/* 회원·상품 첫 줄: 기존 집계 설명으로 오른쪽 카드를 채우고 높이를 맞춘다. */
+.snapshotFacts { margin: var(--sp20) 0 0; }
+.snapshotFacts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp05) var(--sp10); padding: var(--sp10) 0; border-top: 1px solid var(--c-line); }
+.snapshotFacts dt { color: var(--c-text-sub); font-size: var(--fs13); }
+.snapshotFacts dd { margin: 0; font-weight: 500; }
+@media (min-width: 1024px) { .filledInsights { align-items: stretch; } }

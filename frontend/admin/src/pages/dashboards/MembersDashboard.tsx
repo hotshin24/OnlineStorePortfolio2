@@ -30,7 +30,7 @@ export function MembersDashboard() {
         const monthFrom = `${today.slice(0, 8)}01`;
         return (
           <>
-            <div className={d.insights}>
+            <div className={`${d.insights} ${d.filledInsights}`}>
               <Section id="mbr-grade" title="등급 분포" note="최근 일 회원 통계 기준">
                 {grades.length === 0 || grades.every(g => n(g.cnt) === 0) ? <p className={form.small}>등급 분포 자료가 없습니다.</p> : (
                   <DonutChart title="회원 등급 구성비" totalLabel="회원" format={(v) => `${num(v)}명`} parts={grades.map((g) => ({ label: String(g.gradeNm), value: n(g.cnt) }))} />
@@ -39,6 +39,12 @@ export function MembersDashboard() {
               <Section id="mbr-today" title="오늘 가입" note={`진행 중 · ${data.baseAt.slice(11, 16)}까지`}>
                 <p className={d.cellNum}><Link to={`/members?from=${today}&to=${today}`}>{num(n(st.joinToday))}명</Link></p>
                 <p>오늘 0시부터 현재까지 · 테스트 계정 제외</p>
+                <dl className={d.snapshotFacts}>
+                  <div><dt>이번 달 가입</dt><dd><Link to={`/members?from=${monthFrom}&to=${today}`}>{num(n(st.joinMonth))}명</Link></dd></div>
+                  <div><dt>오늘 로그인</dt><dd>{num(n(st.loginToday))}명</dd></div>
+                  <div><dt>전체 회원</dt><dd>{num(n(st.total))}명</dd></div>
+                </dl>
+                <p className={d.cellSub}>오늘 로그인은 마지막 로그인 기준 · 전체 회원은 정상·휴면·탈퇴 유예·정지 포함</p>
               </Section>
             </div>
             <Section id="mbr-status" title="회원 현황" note="테스트 계정 제외 · 오늘은 현재 조회, 과거는 일별 집계 · 탈퇴 확정 원장과 집계의 대조가 진행 중입니다" link={<Link to="/members">회원 목록 ›</Link>}>

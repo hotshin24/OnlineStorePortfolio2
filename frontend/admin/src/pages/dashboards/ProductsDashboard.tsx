@@ -52,11 +52,15 @@ export function ProductsDashboard() {
                   help: "판매 중 상품의 SKU 중 두 창고 일반 주문 가능 수량 합계가 0", to: can(me, "INV_STOCK") ? "/stocks?soldOut=true&saleStatus=ON_SALE" : undefined },
               ]} /></div>
             </Section>
-            <div className={d.insights}>
+            <div className={`${d.insights} ${d.filledInsights}`}>
               <CategoryMap today={data.baseAt.slice(0,10)} baseAt={data.baseAt} allowed={can(me, "SYS_STAT_PRODUCT")} />
               <Section id="prd-ratio" title="품절 비율" note="판매 중 SKU · 두 창고 주문 가능 합계 0">
                 <RatioGauge used={n(st.SOLD_OUT_SKU)} limit={n(st.ON_SALE_SKU)} label="품절 SKU 비율" description={`${num(n(st.SOLD_OUT_SKU))} / ${num(n(st.ON_SALE_SKU))}개`} />
-                <p>{num(n(st.SOLD_OUT_SKU))} / {num(n(st.ON_SALE_SKU))}개</p>
+                <dl className={d.snapshotFacts}>
+                  <div><dt>품절 SKU</dt><dd>{num(n(st.SOLD_OUT_SKU))}개</dd></div>
+                  <div><dt>판매 중 SKU</dt><dd>{num(n(st.ON_SALE_SKU))}개</dd></div>
+                </dl>
+                <p className={d.cellSub}>상품 수와 SKU 수는 다릅니다. 품절은 판매 중 상품의 SKU 중 두 창고 일반 주문 가능 수량 합계가 0인 경우입니다.</p>
               </Section>
             </div>
             <Section id="prd-todo" title="처리할 일" note="지금 남은 건">
