@@ -24,6 +24,18 @@ class DemoAiModelClientTest {
     private static Request ask(String agent, Message... m) { return new Request(agent, "fake", "", List.of(m), List.of(), 100, Duration.ofMillis(300), Options.DEFAULT, null); }
 
     @Test
+    void voiceSelectedLabelKeepsScreenOptions() {
+        for (String label : List.of("MW26FWCT101, 코트 26, Black, M", "MW26FWCT101, 코트, Navy, S")) {
+            Reply r = DemoVoiceShopping.call(voice("[고른 담기 상품] MW26FWCT101\n[지금 오늘, 화면 VOICE_PRODUCT MW26FWCT101]\n[고른 상품 " + label + "]\n이거 담아 줘"), FakeAiModelClient.USAGE);
+            assertThat(r.calls()).singleElement().satisfies(c -> assertThat(c.args())
+                    .containsEntry("styleNo", "MW26FWCT101").doesNotContainKeys("size", "color", "qty"));
+        }
+        Reply explicit = DemoVoiceShopping.call(voice("[지금 오늘, 화면 VOICE_PRODUCT MW26FWCT101]\n[고른 상품 MW26FWCT101, 코트 26, Black, M]\n라지 두 개 담아 줘"), FakeAiModelClient.USAGE);
+        assertThat(explicit.calls()).singleElement().satisfies(c -> assertThat(c.args())
+                .containsEntry("size", "L").containsEntry("qty", 2));
+    }
+
+    @Test
     void voicePendingColorReplies() {
         for (String text : List.of("인디고", "스몰", "네", "미드 블루")) {
             Reply r = DemoVoiceShopping.call(voice("[담기 대기 상품] ABCD1234\n[앞선 질문] 28 사이즈로 한 벌 담아 줘\n[앞선 답] \n[지금 오늘, 화면 VOICE_PRODUCT ABCD1234]\n" + text), FakeAiModelClient.USAGE);

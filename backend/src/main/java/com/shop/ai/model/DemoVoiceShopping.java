@@ -30,6 +30,10 @@ final class DemoVoiceShopping {
         String prompt = r.messages().getFirst().text();
         int at = prompt.lastIndexOf("[지금 ");
         String text = at < 0 ? prompt : prompt.substring(prompt.indexOf('\n', at) + 1);
+        if (text.startsWith("[고른 상품 ")) {
+            int labelEnd = text.indexOf("]\n");
+            if (labelEnd >= 0) text = text.substring(labelEnd + 2);
+        }
         SpokenBag spoken = new SpokenBag(text);
         Said said = new Said(spoken.text(), () -> categories(prompt));
         Stated stated = said.stated();

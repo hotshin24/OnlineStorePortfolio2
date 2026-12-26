@@ -86,3 +86,24 @@ CLAIM_POLICY	COURIER_LOSS_AUTO_REFUND_MAX_AMT	NEXT_DECISION	db/migration/V334__c
 SETTLEMENT_POLICY	PG_FEE_ON_PAYOUT_MONTH_YN	NEXT_DECISION	backend/src/main/java/com/shop/settlement/JournalService.java:63;backend/src/main/java/com/shop/settlement/JournalPolicy.java:61;backend/src/main/resources/mapper/settlement/JournalMapper.xml:102	다음 정산 생성 때 DB 값과 기준 파일의 불일치를 검사하여 생성을 막음. 계산 기준 자체는 파일을 사용
 SETTLEMENT_POLICY	RETURN_REVENUE_ON_REFUND_YN	NEXT_DECISION	backend/src/main/java/com/shop/settlement/JournalService.java:63;backend/src/main/java/com/shop/settlement/JournalPolicy.java:61;backend/src/main/resources/mapper/settlement/JournalMapper.xml:102	다음 정산 생성 때 DB 값과 기준 파일의 불일치를 검사하여 생성을 막음. 계산 기준 자체는 파일을 사용
 SETTLEMENT_POLICY	VAT_ROUND_HALF_UP_YN	NEXT_DECISION	backend/src/main/java/com/shop/settlement/JournalService.java:63;backend/src/main/java/com/shop/settlement/JournalPolicy.java:61;backend/src/main/resources/mapper/settlement/JournalMapper.xml:102	다음 정산 생성 때 DB 값과 기준 파일의 불일치를 검사하여 생성을 막음. 계산 기준 자체는 파일을 사용
+DELIVERY_POLICY	PICKUP_COUNT_DUE_BUSINESS_DAYS	NEXT_DECISION	docs/db/2차구현/질문_정책값소급_CM-59_이름_NS-127.md:78-79;tools/pdfgen/policy/p2_answers.txt:119	NS-127 A: 다음 판단부터
+DELIVERY_POLICY	REMOTE_AREA_RECHECK_DAYS	NEXT_DECISION	docs/db/2차구현/질문_정책값소급_CM-59_이름_NS-127.md:78-79;tools/pdfgen/policy/p2_answers.txt:119	NS-127 A: 다음 판단부터
+MEMBER_POLICY	RETURN_ABUSE_PERIOD_DAYS	NEXT_DECISION	docs/db/2차구현/질문_정책값소급_CM-59_이름_NS-127.md:76;tools/pdfgen/policy/p2_answers.txt:135	NS-127 A: 다음 계산부터
+MEMBER_POLICY	RETURN_ABUSE_MIN_ITEM_COUNT	NEXT_DECISION	docs/db/2차구현/질문_정책값소급_CM-59_이름_NS-127.md:76;tools/pdfgen/policy/p2_answers.txt:135	NS-127 A: 다음 계산부터
+MEMBER_POLICY	PROFILE_IMAGE_APPEAL_DUE_DAYS	NEW_TRANSACTION	docs/db/2차구현/질문_정책값소급_CM-59_이름_NS-127.md:77;tools/pdfgen/policy/p2_answers.txt:151	NS-127 A: 새 사진부터; 실행 코드의 소급 반영을 보증하지 않음
+MEMBER_POLICY	PROFILE_IMAGE_REVIEW_DUE_DAYS	NEW_TRANSACTION	docs/db/2차구현/질문_정책값소급_CM-59_이름_NS-127.md:77;tools/pdfgen/policy/p2_answers.txt:151	NS-127 A: 새 사진부터; 실행 코드의 소급 반영을 보증하지 않음
+MEMBER_POLICY	PROFILE_IMAGE_REJECTED_RETENTION_PERIOD	NEW_TRANSACTION	docs/db/2차구현/질문_정책값소급_CM-59_이름_NS-127.md:77;tools/pdfgen/policy/p2_answers.txt:151	NS-127 A: 새 사진부터; 실행 코드의 소급 반영을 보증하지 않음
+PAYMENT_POLICY	TAX_INVOICE_INQUIRY_HOURS	NEXT_DECISION	docs/db/2차구현/질문_정책값소급_CM-59_이름_NS-127.md:81;tools/pdfgen/policy/p2_answers.txt:73	NS-127 A: 다음 조회부터
+PROMOTION_POLICY	COUPON_PACK_CATCH_UP_DAYS	NEXT_DECISION	docs/db/2차구현/질문_정책값소급_CM-59_이름_NS-127.md:82;tools/pdfgen/policy/p2_answers.txt:25	NS-127 A: 다음 발급부터
+PROMOTION_POLICY	DISCOUNT_STAT_CHANGE_RETENTION_PERIOD	EXISTING_RECORD	docs/db/2차구현/질문_정책값소급_CM-59_이름_NS-127.md:83;tools/pdfgen/policy/p2_answers.txt:22	NS-127 A: 이미 쌓인 기록까지
+PROMOTION_POLICY	GRADE_EXCLUSION_RELEASE_DAYS	NEXT_DECISION	tools/pdfgen/policy/prm_content.py:88	PM-18 A: 주문 때 현재 조건으로 자동 제외 판단
+PROMOTION_POLICY	GRADE_EXCLUSION_DISCOUNT_RT	NEXT_DECISION	tools/pdfgen/policy/prm_content.py:88	PM-18 A: 주문 때 현재 조건으로 자동 제외 판단
+PROMOTION_POLICY	BUDGET_AGGREGATION_INTERVAL	NEXT_DECISION	tools/pdfgen/policy/prm_content.py:165	PM-36 B: 다음 주기 집계부터
+SETTLEMENT_POLICY	LEDGER_RETENTION_PERIOD	EXISTING_RECORD	tools/pdfgen/policy/stl_content.py:199-200	WC-49 A: 보관 기한이 지난 기존 장부와 대사 자료를 배치 삭제
+SETTLEMENT_POLICY	RECONCILIATION_RETENTION_PERIOD	EXISTING_RECORD	tools/pdfgen/policy/stl_content.py:199-200	WC-49 A: 보관 기한이 지난 기존 장부와 대사 자료를 배치 삭제
+SETTLEMENT_POLICY	OTHER_POINT_TAXABLE_YN	NEW_TRANSACTION	tools/pdfgen/policy/stl_content.py:154	WC-42 A: 그 뒤 마감하는 달부터
+SETTLEMENT_POLICY	WITHHOLDING_INCOME_TAX_RT	NEW_TRANSACTION	tools/pdfgen/policy/stl_content.py:135	WC-54 A: 지급 때 적용 세율을 지급 대장에 저장
+SETTLEMENT_POLICY	LOCAL_INCOME_TAX_RT	NEW_TRANSACTION	tools/pdfgen/policy/stl_content.py:135	WC-54 A: 지급 때 적용 세율을 지급 대장에 저장
+SOURCING_POLICY	STANDARD_FREIGHT_COST_RT	NEXT_DECISION	tools/pdfgen/policy/sou_content.py:151	기준값-4차 A: 다음 시뮬레이션부터; 원가·세금·정산에는 사용하지 않음
+SOURCING_POLICY	STANDARD_CUSTOMS_DUTY_RT	NEXT_DECISION	tools/pdfgen/policy/sou_content.py:151	기준값-4차 A: 다음 시뮬레이션부터; 원가·세금·정산에는 사용하지 않음
+WAREHOUSE_POLICY	EMPTY_LOCATION_STOCK_RETENTION_PERIOD	EXISTING_RECORD	tools/pdfgen/policy/wms_content.py:167	기준값-4차 A: 기존 빈 선반 줄의 보관 정리

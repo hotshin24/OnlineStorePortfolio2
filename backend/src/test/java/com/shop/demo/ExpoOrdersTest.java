@@ -42,9 +42,37 @@ class ExpoOrdersTest {
         assertArrayEquals(new int[]{400, 600, 1000}, actual);
         assertThrows(IllegalArgumentException.class, () -> ExpoOrders.channelIndex(0, 2000, new long[]{0, 0, 0}));
     }
+    // 근거: C42-025 실행 안내의 약 1건 반올림·구간 재개 계약(정식 정책 결정 근거 없음, 1번 확인 필요).
+    @Test void roundedAllocationIsStableAcrossResumeAndSkipsZeroWeights() {
+        long[] weights = {0, 2, 5};
+        int[] counts = new int[3];
+        int[] whole = new int[2596];
+        for (int i = 0; i < whole.length; i++) {
+            whole[i] = ExpoOrders.channelIndex(i, whole.length, weights);
+            counts[whole[i]]++;
+        }
+        assertArrayEquals(new int[]{0, 742, 1854}, counts);
+        for (int start = 0; start < whole.length; start += 500)
+            for (int i = start; i < Math.min(start + 500, whole.length); i++)
+                assertEquals(whole[i], ExpoOrders.channelIndex(i, whole.length, weights));
+        assertArrayEquals(new long[]{0, 2, 5}, weights);
+    }
+
+    // 근거: C42-025 실행 안내의 유효 순번·관측치 없는 실행 중단 계약(정식 정책 결정 근거 없음, 1번 확인 필요).
+    @Test void rejectsInvalidChannelBoundariesAndOverflow() {
+        assertThrows(IllegalArgumentException.class, () -> ExpoOrders.channelIndex(-1, 2000, new long[]{1}));
+        assertThrows(IllegalArgumentException.class, () -> ExpoOrders.channelIndex(2000, 2000, new long[]{1}));
+        assertThrows(IllegalArgumentException.class, () -> ExpoOrders.channelIndex(0, 0, new long[]{1}));
+        assertThrows(IllegalArgumentException.class, () -> ExpoOrders.channelIndex(0, 2000, new long[]{2, -1}));
+        assertThrows(IllegalArgumentException.class, () -> ExpoOrders.channelIndex(0, 2000, new long[]{}));
+        assertThrows(ArithmeticException.class, () -> ExpoOrders.channelIndex(0, 2000, new long[]{Long.MAX_VALUE, 1}));
+        assertThrows(ArithmeticException.class, () -> ExpoOrders.channelIndex(2, 3, new long[]{Long.MAX_VALUE}));
+    }
+
     // DB 없는 javac 확인 환경에서도 같은 단언을 실행한다.
     public static void main(String[] args) throws Exception {
         var t = new ExpoOrdersTest();
+        t.roundedAllocationIsStableAcrossResumeAndSkipsZeroWeights(); t.rejectsInvalidChannelBoundariesAndOverflow();
         t.channelsFollowObservedWeights(); t.acceptsFullPlanAndSmallRun(); t.rejectsUnsafeRange();
         t.rejectsDuplicateAndChangedOutcome(); t.rejectsReorderedAndOutOfPlanSequence();
         if (args.length == 1) {
@@ -54,6 +82,6 @@ class ExpoOrdersTest {
             ExpoOrders.validate(generated, 0, 50);
             assertEquals(entries(), generated);
         }
-        System.out.println("ExpoOrdersTest: 5 tests passed; manifest checked=" + (args.length == 1));
+        System.out.println("ExpoOrdersTest: 7 tests passed; manifest checked=" + (args.length == 1));
     }
 }

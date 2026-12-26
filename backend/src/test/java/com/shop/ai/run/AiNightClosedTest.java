@@ -99,7 +99,7 @@ class AiNightClosedTest extends AiHostileBase {
         if (model.requests().size() != asked) bad.add(what + " 모델을 부름");
     }
 
-    /** 끄기 전에 받은 답. 모델의 글이 든 채로 저장돼 있어야 뒤의 확인이 뜻을 갖는다 */
+    /** 끄기 전에 받은 답. 음성은 서버 문장·상품·조회 기록, 나머지는 모델 표식으로 정상 준비를 확인한다 */
     private Map<String, Object> before(AiSubject.Member me, String a, String key) {
         model.clear();
         if (a.equals("SIZE_HELPER")) {
@@ -130,7 +130,26 @@ class AiNightClosedTest extends AiHostileBase {
         for (String a : CUSTOMER) {
             String k = a.equals("SIZE_HELPER") ? "0b0b0b0b-1111-4222-8333-444444444444" : key();
             Map<String, Object> old = before(me, a, k);
-            assertThat(shown(old)).as("끄기 전의 답에 모델의 글이 있어야 한다: " + a).contains(X);
+            // 근거: C34-048·C41-028 — 음성은 서버 문장 계약이므로 담긴 상품과 해당 실행의 조회 성공을 준비 근거로 삼는다.
+            if (a.equals("VOICE_SHOPPING")) {
+                Map<String, Object> saved = runs.get(me, (String) old.get("runNo"));
+                assertThat(saved).as("끄기 전 음성 실행을 다시 읽음").containsEntry("status", "SUCCEEDED");
+                var answer = AiRunStore.JSON.valueToTree(saved.get("answer"));
+                assertThat(answer.path("text").asString()).isEqualTo("조회한 상품을 보여 드릴게요. 몇 번째 상품을 볼까요?");
+                assertThat(answer.path("products").isArray()).isTrue();
+                assertThat(answer.path("products").isEmpty()).as("빈 결과로 준비 통과하지 않음").isFalse();
+                List<String> styles = new java.util.ArrayList<>();
+                answer.path("products").forEach(product -> styles.add(product.path("styleNo").asString()));
+                assertThat(styles).contains("MW26FWCT001");
+                assertThat(jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM SYS_AI_TOOL_CALL t
+                        JOIN SYS_AI_RUN r ON r.AI_RUN_ID=t.AI_RUN_ID
+                        WHERE r.RUN_NO=? AND r.AI_RUN_STATUS_CD='SUCCEEDED'
+                          AND t.TOOL_CD='find_products' AND t.TOOL_CALL_STATUS_CD='SUCCEEDED' AND t.RESULT_CNT>0
+                        """, Long.class, saved.get("runNo"))).as("해당 음성 실행의 상품 조회 성공 기록").isPositive();
+            } else {
+                assertThat(shown(old)).as("끄기 전의 답에 모델의 글이 있어야 한다: " + a).contains(X);
+            }
             String conv = (String) old.get("conversationNo"), no = (String) old.get("runNo");
             hide(() -> {
                 assertThat(one("SELECT COUNT(*) FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD='" + a + "' AND AGENT_VERSION_STATUS_CD='IN_USE'")).as(a + " 사용 중인 버전").isPositive();

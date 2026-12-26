@@ -70,7 +70,7 @@ export function MemberStatPage() {
               <DonutChart title={`회원 상태 (${last.date})`} format={(n) => `${num(n)}명`} totalLabel="회원"
                 parts={STATE_KEYS.map(([k, l]) => ({ label: l, value: n0(state[k]) }))} /></div>
               <div>{snapshot && <p className={form.small}>{snapshot}</p>}
-              <BarChart title={`등급 분포 (${last.date}, 정상 회원)`} format={(n) => `${num(n)}명`}
+              <BarChart showValues wrapLabels title={`등급 분포 (${last.date}, 정상 회원)`} format={(n) => `${num(n)}명`}
                 bars={[...GRADES, ...Object.keys(grade).filter((k) => !GRADES.includes(k))].filter((k) => k in grade).map((k) => ({ label: k, value: grade[k] }))} /></div>
             </div>
           )}
