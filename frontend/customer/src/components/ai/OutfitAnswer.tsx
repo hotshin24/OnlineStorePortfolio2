@@ -14,6 +14,7 @@ import { productHref, type ProductCardData } from "@/lib/product";
 import type { ChoiceSet } from "@/lib/productSearch";
 import type { AnswerView } from "./AiConversation";
 import { AnswerNotes } from "./AnswerParts";
+import { NotApplied } from "./NotApplied";
 import { Choices } from "./Choices";
 import ai from "./Ai.module.css";
 import styles from "./Stylist.module.css";
@@ -26,10 +27,11 @@ const chip = (p: ProductCardData | null, colorCd: string | null) => p?.colors?.f
 const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 
 /** 코디 한 벌. 바꾸기, 사이즈, 빼기는 AI를 부르지 않고 누를 때마다 서버가 가격, 재고, 합계를 다시 준다 (사용자 승인 2026-12-25) */
-export function OutfitAnswer({ view: v, start, choices }: { view: AnswerView; start: Outfit | null; choices: ChoiceSet | null }) {
+export function OutfitAnswer({ view: v, start, choices, notApplied = [] }: { view: AnswerView; start: Outfit | null; choices: ChoiceSet | null; notApplied?: string[] }) {
   return (
     <article className={ai.answer} aria-label="AI answer">
       <span className={ai.badge}>{v.answer.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
+      <NotApplied items={notApplied} />
       {v.answer.text && <p>{v.answer.text}</p>}
       {start && <OutfitBox view={v} start={start} />}
       {choices && <Choices set={choices} now={[]} off={!v.active} onChoose={(o) => v.ask(o.label, { choice: { runNo: v.turn.run!.runNo, optionNo: o.optionNo } })} />}

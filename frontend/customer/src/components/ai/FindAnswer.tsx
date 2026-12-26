@@ -8,6 +8,7 @@ import { formatPrice } from "@/lib/format";
 import { appendNew, checksOf, compareProducts, notFiltered, isBudget, MAX_COMPARE, readFound, SEARCH_SORTS, sourced, searchProducts, type ChoiceOption, type CompareTable, type Condition, type Found, type SearchAction } from "@/lib/productSearch";
 import type { ProductCardData } from "@/lib/product";
 import { AnswerNotes, AnswerTables } from "./AnswerParts";
+import { NotApplied } from "./NotApplied";
 import { Choices } from "./Choices";
 import { CompactCard } from "./CompactCard";
 import styles from "./FindAnswer.module.css";
@@ -129,7 +130,7 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
         {search.relaxed.length > 0 && <p className={styles.small}>Nothing matched your preference, so we left out: {search.relaxed.map((c) => c.label).join(", ")}.</p>}
         {/* removed의 source는 그 조건이 처음 들어온 곳이라 쓰지 않는다. 빼 달라고 한 곳은 늘 고객의 글이다 */}
         {search.removed.length > 0 && <p className={styles.small}>Removed: {search.removed.map((c) => c.label).join(", ")} (from your message)</p>}
-        {search.notApplied.length > 0 && <p className={form.notice} role="note">We couldn&apos;t filter by: {search.notApplied.join(", ")}. Please check these yourself.</p>}
+        <NotApplied items={search.notApplied} />
         {before !== null && <p className={styles.narrowed}>{before.toLocaleString("en-US")} <span aria-hidden="true">→</span><span className={styles.srOnly}>narrowed to</span> {n!.toLocaleString("en-US")} <small>with your price filter</small></p>}
         <p ref={countRef} role="status" tabIndex={-1} className={styles.count}>
           {n === null ? "" : n === 0 ? "No matches." : `${n.toLocaleString("en-US")}${search.exact ? "" : "+"} ${n === 1 && search.exact ? "match" : "matches"} · showing ${products.length}`}

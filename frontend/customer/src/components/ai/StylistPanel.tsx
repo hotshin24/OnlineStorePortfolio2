@@ -7,6 +7,7 @@ import { formatPrice } from "@/lib/format";
 import { readOutfit } from "@/lib/outfit";
 import { readChoices } from "@/lib/productSearch";
 import { AiConversation } from "./AiConversation";
+import { readNotApplied } from "./NotApplied";
 import { OutfitAnswer } from "./OutfitAnswer";
 import styles from "./Stylist.module.css";
 
@@ -23,7 +24,8 @@ export function StylistPanel({ styleNo, styleNm, onRemove }: { styleNo?: string;
       intro={(ask) => <Brief start={styleNo ? (styleNm ?? styleNo) : undefined} onRemove={onRemove} onAsk={ask} />}
       render={(v) => {
         const raw = v.turn.run?.answer, outfit = readOutfit((raw as { outfit?: unknown } | null)?.outfit), choices = readChoices(raw);
-        return outfit || choices ? <OutfitAnswer key={v.turn.key} view={v} start={outfit} choices={choices} /> : null;
+        const notApplied = readNotApplied((raw as { notApplied?: unknown } | null)?.notApplied);
+        return outfit || choices || notApplied.length ? <OutfitAnswer key={v.turn.key} view={v} start={outfit} choices={choices} notApplied={notApplied} /> : null;
       }}
     />
   );
