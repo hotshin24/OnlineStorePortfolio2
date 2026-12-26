@@ -41,6 +41,8 @@ public class PaymentPolicy {
     public Duration inquiryInterval() { return p.duration(PolicyKey.PAY_INQUIRY_INTERVAL); }
 
     /** PG 조회 최대 횟수 (INQUIRY_MAX_COUNT, 3-7 A) */
+    public int payoutTransferRetryMax() { return p.number(PolicyKey.PAY_PAYOUT_TRANSFER_RETRY_MAX); }
+
     public int inquiryMaxCount() { return p.number(PolicyKey.PAY_INQUIRY_MAX_COUNT); }
 
     /** 웹훅 재시도 최대 횟수 (WEBHOOK_RETRY_MAX, PYC-130 A) */
