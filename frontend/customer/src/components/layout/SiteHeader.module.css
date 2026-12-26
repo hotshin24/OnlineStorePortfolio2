@@ -59,6 +59,7 @@
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
+  text-shadow: inherit; /* 브라우저는 단추의 그림자를 없앤다. 메인 사진 위에서 링크와 같게 */
   color: inherit;
   background: none;
   border: 0;
