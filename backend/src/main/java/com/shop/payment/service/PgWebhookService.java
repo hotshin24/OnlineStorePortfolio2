@@ -43,7 +43,7 @@ import java.util.regex.Pattern;
  * PG 웹훅 (7-2 A, 3-5 C, IM-78 A). 웹훅은 "조회하라"는 신호로만 쓴다.
  * <ul>
  *   <li>수신: 수신함에 1행을 넣어 커밋하고 바로 응답한다. 중복 방지 키는 PG 이벤트 ID, 없으면 (PG, 종류, 거래번호, 상태, PG 시각)의 SHA-256 (PYC-134 A).
- *       같은 키가 다시 오면 원래 행의 중복 수신 횟수만 늘린다 (PYC-135 B). 토스 결제 상태 웹훅은 서명이 없어 검증 방식 NONE [확인 필요: 계약 PG 웹훅 서명].</li>
+ *       같은 키가 다시 오면 원래 행의 중복 수신 횟수만 늘린다 (PYC-135 B). 토스 서명은 보안 키 설정 시 수신 경계에서 확인하고, 상태 반영은 항상 조회로 확인한다.</li>
  *   <li>처리 PAY_WEBHOOK_PROCESS: 행을 잡고(선점 기한, PYC-107 A) → 결제를 찾고 → PG 조회(트랜잭션 밖) → 같은 적용 함수로 반영(확정 경로 WEBHOOK).
  *       대상 없음은 대상 매칭 대기, 조회 실패는 조회 실패로 정책값 간격 뒤 다시, 한도를 넘으면 운영 검토 필요(재시도 한도 초과, PYC-130 A).</li>
  * </ul>
@@ -78,7 +78,11 @@ public class PgWebhookService {
     }
 
     /** 웹훅 헤더 값 (토스 tosspayments-webhook-transmission-id, -retried-count) */
-    public record Transmission(String transmissionId, Integer retriedCount, String senderIp) {}
+    public record Transmission(String transmissionId, Integer retriedCount, String senderIp, boolean signatureVerified) {
+        public Transmission(String transmissionId, Integer retriedCount, String senderIp) {
+            this(transmissionId, retriedCount, senderIp, false);
+        }
+    }
 
     // ================================================================ 수신
 
@@ -101,8 +105,9 @@ public class PgWebhookService {
         w.receivedAt = now;
         w.webhookProcessingStatusCd = "RECEIVED";
         w.nextRetryAt = now;   // 첫 처리도 이 값으로 (PYC-107 A)
-        w.webhookVerificationMethodCd = "NONE";
-        w.signatureVerificationResultCd = "NOT_APPLICABLE";
+        w.webhookVerificationMethodCd = t.signatureVerified() ? "HEADER_SIGNATURE" : "NONE";
+        w.signatureVerificationResultCd = t.signatureVerified() ? "VALID" : "NOT_APPLICABLE";
+        w.verifiedAt = t.signatureVerified() ? now : null;
         w.paymentNo = orderId != null && PAYMENT_NO.matcher(orderId).matches() ? orderId : null;
         w.pgTransactionNo = paymentKey != null && paymentKey.length() <= 200 ? paymentKey : null;
         w.pgEventStatusRawVal = PaymentService.cut(status, 50);
