@@ -1,5 +1,5 @@
 import { fakePostcode, jejuPostcode, test, expect } from "../../lib/fixtures";
-import { buyableSku, newMember, uniqueDetail } from "../../lib/member";
+import { H, buyableSku, newMember, uniqueDetail } from "../../lib/member";
 import { seedBag, submitLogin } from "../../lib/ui";
 import { Admin } from "../../lib/admin";
 
@@ -53,17 +53,46 @@ async function agreeAndPay(page: import("@playwright/test").Page) {
 }
 
 test("체크아웃: 배송지(우편번호 찾기) → 결제 수단·동의 → 데모 PG 결제 → 주문 완료 → 주문 상세", async ({ page }) => {
-  await newMember(page.request);
+  const member = await newMember(page.request);
   const sku = await buyableSku(page.request);
   await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
   await page.goto("/checkout");
   await fillAddress(page);
   await page.getByLabel("Kakao Pay").check();
+  const created = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/members/orders"));
+  const paymentStarted = page.waitForResponse(r => r.request().method() === "POST" && /\/api\/members\/orders\/[^/]+\/payments$/.test(r.url()));
   const pg = await agreeAndPay(page);
+  const createdResponse = await created;
+  expect(createdResponse.ok()).toBe(true);
+  const createdOrder = await createdResponse.json() as { orderNo: string };
+  const expectedPaymentAmt = createdResponse.request().postDataJSON().expectedPaymentAmt as number;
+  const started = await paymentStarted;
+  expect(started.ok()).toBe(true);
+  expect((await started.json()).requestAmt).toBe(expectedPaymentAmt);
+  const a = await Admin.open();
+  const stockPage = await a.call<{ items: { STOCK_ID: number; SKU_ID: number }[] }>("GET", `/api/admin/stocks?styleNo=${sku.styleNo}&size=500`);
+  const stocks = stockPage.items.filter(x => Number(x.SKU_ID) === sku.skuId);
+  expect(stocks.length).toBeGreaterThan(0);
+  const commitments = async () => {
+    const all = await Promise.all(stocks.map(x => a.call<{ items: { ORDER_NO: string; STOCK_COMMITMENT_STATUS_CD: string; REMAINING_COMMITTED_QTY: number }[] }>("GET", `/api/admin/stocks/${x.STOCK_ID}/commitments`)));
+    return all.flatMap(x => x.items).filter(x => x.ORDER_NO === createdOrder.orderNo && Number(x.REMAINING_COMMITTED_QTY) > 0);
+  };
+  // 근거: inv_content.py 3-2 A·2-3 C — 결제 대기는 예약 1개, 승인 뒤에는 같은 주문의 할당 1개다.
+  const reserved = await commitments();
+  expect(reserved.map(x => x.STOCK_COMMITMENT_STATUS_CD)).toEqual(["RESERVED"]);
+  expect(reserved.reduce((n, x) => n + Number(x.REMAINING_COMMITTED_QTY), 0)).toBe(1);
   await pg.getByRole("button", { name: /^Pay / }).click();
   await expect(page.getByText("Thank you!")).toBeVisible();
   await expect(page.getByRole("main").getByText("Order confirmation").first()).toBeVisible();
   const orderNo = (await page.getByText(/\d{8}-[A-Z0-9]{6}/).first().textContent())!.match(/\d{8}-[A-Z0-9]{6}/)![0];
+  expect(orderNo).toBe(createdOrder.orderNo);
+  const detail = await page.request.get(`/api/members/orders/${orderNo}`, { headers: { ...H, Authorization: `Bearer ${member.token}` } });
+  expect(detail.ok()).toBe(true);
+  // 근거: ord_content.py 결제 금액·6-4 A — 저장된 결제액은 주문서 동의 금액과 같다.
+  expect((await detail.json()).paymentAmt).toBe(expectedPaymentAmt);
+  const allocated = await commitments();
+  expect(allocated.map(x => x.STOCK_COMMITMENT_STATUS_CD)).toEqual(["ALLOCATED"]);
+  expect(allocated.reduce((n, x) => n + Number(x.REMAINING_COMMITTED_QTY), 0)).toBe(1);
   // 주문한 SKU는 장바구니에서 빠짐 (IM-493 A)
   await expect(page.getByRole("button", { name: /Bag \(0\)/ }).first()).toBeAttached();
   await page.goto(`/account/orders/${orderNo}`);
@@ -71,7 +100,6 @@ test("체크아웃: 배송지(우편번호 찾기) → 결제 수단·동의 →
   // 주문 행에 기기 OS가 남음 (IM-910 A, 브라우저 userAgent로 판단)
   const os = await page.evaluate(() => navigator.userAgent);
   const want = /iPhone|iPad|iPod/.test(os) ? "IOS" : /Android/.test(os) ? "ANDROID" : /Mac OS X|Macintosh/.test(os) ? undefined : /Windows/.test(os) ? "WINDOWS" : "OTHER";
-  const a = await Admin.open();
   try {
     const d = await a.call<{ order: { OS_CD: string | null } }>("GET", `/api/admin/orders/${orderNo}`, undefined, { "X-Access-Reason": "ORDER_DELIVERY" });
     if (want) expect(d.order.OS_CD).toBe(want);
