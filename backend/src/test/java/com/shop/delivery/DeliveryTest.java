@@ -39,6 +39,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -640,6 +641,61 @@ class DeliveryTest {
         assertThat(asWorker(() -> work.dispatch(x[2])).done()).isTrue();
         assertThat(count("SELECT VALID_WAYBILL_CNT FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(1);
         assertThat(count("SELECT SUM(SHIPPED_QTY) FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", x[1])).isEqualTo(1);
+    }
+
+    @Autowired com.shop.courier.service.CourierRateService rates;
+
+    private long shipRate(String box, int min, Integer max, long base) {
+        long id = asWorker(() -> rates.create(new com.shop.courier.service.CourierRateService.Input("SHIP-T", "SHIP", "STANDARD", box, "NONE", min, max, base, 0, 3000L, false,
+                java.time.LocalDate.of(2026, 12, 1), null, null, "INITIAL", null, null), 7));
+        ActorContext.callAs(Actor.admin(1), () -> { rates.verify(id, 0, 1); return null; });
+        return id;
+    }
+
+    @Test
+    @DisplayName("운임 (DC-252 A): 포장 확인 때 그날의 단가를 복사한다. 무게를 모르거나 맞는 단가가 없으면 비우고 출고는 된다. 같은 상자의 재발번은 운임을 잇고, 두 상자를 동시에 확인해도 막히지 않는다")
+    void freight() throws Exception {
+        long[] a = readyShipment(), b = readyShipment();
+        long wa = ((Number) validWaybill(a[2]).get("SHIPMENT_WAYBILL_ID")).longValue(), wb = ((Number) validWaybill(b[2]).get("SHIPMENT_WAYBILL_ID")).longValue();
+        assertThat(validWaybill(a[2]).get("COURIER_RATE_ID")).as("단가가 없을 때").isNull();
+        // 시험 자료의 중형 단가(1번)는 이 시험의 단가와 기간이 겹치므로 11월까지만 쓰던 것으로 두고 끝나면 되돌린다
+        Object ended = jdbc.queryForMap("SELECT APPLY_END_DT FROM DLV_COURIER_RATE WHERE COURIER_RATE_ID = 1").get("APPLY_END_DT");
+        List<Long> made = new ArrayList<>();
+        try {
+            jdbc.update("UPDATE DLV_COURIER_RATE SET APPLY_END_DT = '2026-11-30' WHERE COURIER_RATE_ID = 1");
+            made.add(shipRate("MEDIUM", 0, 5000, 2300));
+            made.add(shipRate("MEDIUM", 5000, null, 4100));
+            run(() -> work.verifyPack(wa, "BARCODE_SCAN"));
+            assertThat(validWaybill(a[2]).get("COURIER_RATE_ID")).as("무게를 모르면 어느 구간인지 정하지 못한다").isNull();
+
+            var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+            var gate = new java.util.concurrent.CountDownLatch(1);
+            try {
+                var f = java.util.stream.Stream.of(wa, wb).map(w -> pool.submit(() -> { gate.await(); run(() -> work.verifyPack(w, "BARCODE_SCAN", 1200)); return null; })).toList();
+                gate.countDown();
+                for (var x : f) x.get(30, java.util.concurrent.TimeUnit.SECONDS);   // 같은 단가를 처음 쓰는 두 사람
+            } finally {
+                pool.shutdownNow();
+            }
+            Map<String, Object> w = validWaybill(a[2]);
+            assertThat(((Number) w.get("COURIER_RATE_ID")).longValue()).isEqualTo(made.get(0));
+            assertThat(((Number) w.get("BASE_FREIGHT_AMT")).longValue()).isEqualTo(2300);
+            assertThat(((Number) w.get("SURCHARGE_FREIGHT_AMT")).longValue()).isZero();
+            assertThat(w).containsEntry("FREIGHT_BEARER_CD", "COMPANY").containsEntry("WEIGHT_GRAM_VAL", 1200);
+            assertThat(((Number) validWaybill(b[2]).get("BASE_FREIGHT_AMT")).longValue()).isEqualTo(2300);
+
+            asWorker(() -> undo.reissue(wa, null, "송장 훼손"));
+            assertThat(((Number) validWaybill(a[2]).get("BASE_FREIGHT_AMT")).longValue()).isEqualTo(2300);
+            asWorker(() -> undo.reissue(wb, "LARGE", "상자 터짐"));
+            assertThat(validWaybill(b[2])).containsEntry("COURIER_RATE_ID", null).containsEntry("WEIGHT_GRAM_VAL", null);
+            assertThat(asWorker(() -> work.dispatch(a[2])).done()).isTrue();
+        } finally {
+            for (long id : made) {
+                jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET COURIER_RATE_ID = NULL, BASE_FREIGHT_AMT = NULL, SURCHARGE_FREIGHT_AMT = NULL, FREIGHT_BEARER_CD = NULL WHERE COURIER_RATE_ID = ?", id);
+                jdbc.update("DELETE FROM DLV_COURIER_RATE WHERE COURIER_RATE_ID = ?", id);
+            }
+            jdbc.update("UPDATE DLV_COURIER_RATE SET APPLY_END_DT = ? WHERE COURIER_RATE_ID = 1", ended);
+        }
     }
 
     @Test

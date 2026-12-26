@@ -9,6 +9,7 @@ import com.shop.member.domain.ConsentItems;
 import com.shop.member.domain.ConsentRow;
 import com.shop.member.mapper.ConsentMapper;
 import com.shop.member.mapper.MemberAccountMapper;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,23 +31,34 @@ import java.util.*;
 @Service
 public class ConsentService {
 
-    public record ConsentView(String item, boolean agreed, LocalDateTime changedAt) {}
+    private static final String BODY = "BODY_INFORMATION";
+
+    /** @param termsVersion 지금 켜면 동의하게 될 글의 버전. 글이 없는 항목은 null */
+    public record ConsentView(String item, boolean agreed, LocalDateTime changedAt, String termsVersion) {}
 
     /** 바꿀 항목 하나와 화면에서 본 의사 표시 일시 (없으면 확인하지 않음) */
-    public record Change(String item, boolean agreed, LocalDateTime seenChangedAt) {}
+    /** @param seenTermsVersion 화면이 보여 준 글의 버전. 가입 뒤에 따로 받는 동의를 켤 때는 반드시 있어야 한다 */
+    public record Change(String item, boolean agreed, LocalDateTime seenChangedAt, String seenTermsVersion) {
+        public Change(String item, boolean agreed, LocalDateTime seenChangedAt) { this(item, agreed, seenChangedAt, null); }
+    }
 
     private final ConsentMapper consents;
     private final MemberAccountMapper members;
     private final AdConsentNotices notices;
     private final MemberPolicy props;
     private final Clock clock;
+    private final ObjectProvider<ConsentChangeListener> listeners;
+    private final List<BodyConsentListener> bodyListeners;
 
-    public ConsentService(ConsentMapper consents, MemberAccountMapper members, AdConsentNotices notices, MemberPolicy props, Clock clock) {
+    public ConsentService(ConsentMapper consents, MemberAccountMapper members, AdConsentNotices notices, MemberPolicy props, Clock clock, List<BodyConsentListener> bodyListeners,
+                          ObjectProvider<ConsentChangeListener> listeners) {
+        this.bodyListeners = bodyListeners;
         this.consents = consents;
         this.members = members;
         this.notices = notices;
         this.props = props;
         this.clock = clock;
+        this.listeners = listeners;
     }
 
     @Transactional(readOnly = true)
@@ -60,6 +72,19 @@ public class ConsentService {
         return views(current(memberId));
     }
 
+    /** 지금 유효한 체형 정보 동의 행. 없으면 null */
+    @Transactional(readOnly = true)
+    public Long bodyConsentId(long memberId) {
+        ConsentRow r = current(memberId).get(BODY);
+        return r != null && "Y".equals(r.getAgreedYn()) ? r.getConsentId() : null;
+    }
+
+    /** 키나 평소 사이즈를 적는 화면에서 받은 동의. 회원 행을 배타로 잠그므로 부르는 쪽은 회원을 먼저 공유로 잠그지 않는다 */
+    @Transactional
+    public void agreeBody(long memberId, String salesChannelCd, String requestIp) {
+        apply(memberId, List.of(new Change(BODY, true, null)), "REGISTRATION", salesChannelCd, requestIp);
+    }
+
     /**
      * 고객센터가 고객 대신 광고 수신을 거부한다 (구현 IM-883 A). 동의는 대신 넣지 않는다. 경로 ADMIN_PROXY, 채널과 IP는 고객 것이 아니라 비운다.
      *
@@ -70,6 +95,13 @@ public class ConsentService {
         if (items == null || items.isEmpty() || !ConsentItems.ADS.containsAll(items))
             throw new BusinessException(ErrorCode.CONSENT_ITEM_INVALID, "광고 수신 항목만 대신 거부할 수 있습니다.");
         return apply(memberId, items.stream().distinct().map(i -> new Change(i, false, null)).toList(), "ADMIN_PROXY", null, null);
+    }
+
+    /** 광고 메시지의 수신거부 링크로 로그인 없이 거부한다 (C-268 A) */
+    @Transactional
+    public List<String> refuseByLink(long memberId, List<String> items) {
+        if (!ConsentItems.ADS.containsAll(items)) throw new BusinessException(ErrorCode.CONSENT_ITEM_INVALID, "광고 수신 항목만 거부할 수 있습니다.");
+        return apply(memberId, items.stream().map(i -> new Change(i, false, null)).toList(), "UNSUBSCRIBE_LINK", null, null);
     }
 
     private List<String> apply(long memberId, List<Change> changes, String pathCd, String salesChannelCd, String requestIp) {
@@ -88,8 +120,11 @@ public class ConsentService {
             ConsentRow r = cur.get(c.item());
             if (c.seenChangedAt() != null && (r == null || !c.seenChangedAt().equals(r.getConsentChangedAt())))
                 throw new BusinessException(ErrorCode.CONSENT_CHANGED, "다른 곳에서 동의를 바꿨습니다. 화면을 다시 불러오세요.");
-            if (c.agreed() && ConsentItems.CLOSED.contains(c.item()) && (r == null || !"Y".equals(r.getAgreedYn())))
+            if (c.agreed() && closed(c.item()) && (r == null || !"Y".equals(r.getAgreedYn())))
                 throw new BusinessException(ErrorCode.CONSENT_ITEM_INVALID, "지금은 받지 않는 동의 항목입니다: " + c.item());
+            boolean turningOn = c.agreed() && (r == null || !"Y".equals(r.getAgreedYn()));
+            if (turningOn && (c.seenTermsVersion() != null || ConsentItems.AFTER_JOIN.contains(c.item())) && !java.util.Objects.equals(c.seenTermsVersion(), terms(c.item())))
+                throw new BusinessException(ErrorCode.CONSENT_TERMS_CHANGED, "동의 글이 바뀌었습니다. 새 글을 읽고 다시 골라 주세요.");
             want.put(c.item(), c.agreed() ? "Y" : "N");
         }
         if ("N".equals(want.get("ADVERTISING_SMS")) && "N".equals(want.get("ADVERTISING_PUSH"))) want.put("NIGHT_ADVERTISING", "N");   // IM-537 A
@@ -111,9 +146,15 @@ public class ConsentService {
                     .setLastNoticeSentAt(old != null && ConsentItems.NOTICE_CARRIED.contains(item) ? old.getLastNoticeSentAt() : null);
             consents.insert(row);
             changed.add(new AdConsentNotices.Changed(row, before));
+            if (BODY.equals(item) && !agreed) for (BodyConsentListener l : bodyListeners) l.onBodyConsentRevoked(memberId, now);
         }
         notices.request(memberId, changed);
+        changed.forEach(c -> listeners.orderedStream().forEach(l -> l.onConsentChanged(memberId, c.row().getConsentItemCd(), "Y".equals(c.row().getAgreedYn()), now)));
         return changed.stream().map(c -> c.row().getConsentItemCd()).toList();
+    }
+
+    private String terms(String item) {
+        return !ConsentItems.VERSIONED_OPTIONAL.contains(item) || props.termsVersions() == null ? null : props.termsVersions().get(item);
     }
 
     private String version(String item) {
@@ -128,12 +169,17 @@ public class ConsentService {
         return m;
     }
 
-    private static List<ConsentView> views(Map<String, ConsentRow> cur) {
+    /** 지금 새로 받지 않는 항목. 이미 동의한 회원은 볼 수 있고 거둘 수 있다 */
+    private boolean closed(String item) {
+        return ConsentItems.CLOSED.contains(item) || ConsentItems.AFTER_JOIN.contains(item) && (props.termsVersions() == null || props.termsVersions().getOrDefault(item, "").isBlank());
+    }
+
+    private List<ConsentView> views(Map<String, ConsentRow> cur) {
         List<ConsentView> out = new ArrayList<>();
         for (String item : ConsentItems.EDITABLE) {
             ConsentRow r = cur.get(item);
-            if (ConsentItems.CLOSED.contains(item) && (r == null || !"Y".equals(r.getAgreedYn()))) continue;
-            out.add(new ConsentView(item, r != null && "Y".equals(r.getAgreedYn()), r == null ? null : r.getConsentChangedAt()));
+            if (closed(item) && (r == null || !"Y".equals(r.getAgreedYn()))) continue;
+            out.add(new ConsentView(item, r != null && "Y".equals(r.getAgreedYn()), r == null ? null : r.getConsentChangedAt(), terms(item)));
         }
         return out;
     }

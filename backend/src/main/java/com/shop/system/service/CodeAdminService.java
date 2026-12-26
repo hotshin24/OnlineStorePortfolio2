@@ -190,6 +190,7 @@ public class CodeAdminService {
         v.codeGroupCd = g.codeGroupCd;
         v.codeCd = cd;
         v.codeNm = text(body, "codeNm", null, 50, true);
+        requireEmailDomain(groupCd, v.codeNm);
         v.codeEnglishNm = text(body, "codeEnglishNm", null, 100, true);
         v.codeDesc = text(body, "codeDesc", null, 500, false);
         v.sortSn = sort(body, nextSort(groupCd));
@@ -203,6 +204,12 @@ public class CodeAdminService {
         }
         reloadAfterCommit();
         return v.codeId;
+    }
+
+    /** 회사 이메일 주소 목록은 이름 칸이 곧 인정하는 주소다. 틀린 주소나 누구나 만드는 이메일을 넣으면 모두가 임직원 할인을 받는다 (C-332 A) */
+    private static void requireEmailDomain(String groupCd, String name) {
+        if (com.shop.member.eligibility.EmployeeEmailDomains.GROUP.equals(groupCd) && !com.shop.member.eligibility.EmployeeEmailDomains.registrable(name))
+            throw new BusinessException(ErrorCode.CODE_INPUT_INVALID, "이름 칸에 회사 이메일의 @ 뒤 주소를 소문자로 적어 주세요. 누구나 만들 수 있는 이메일 주소는 넣을 수 없습니다.");
     }
 
     /** 값 수정. 바뀐 칸 이름 목록을 돌려준다 */
@@ -219,6 +226,7 @@ public class CodeAdminService {
         Map<String, Object[]> ch = new LinkedHashMap<>();
         String nm = text(body, "codeNm", v.codeNm, 50, true), en = text(body, "codeEnglishNm", v.codeEnglishNm, 100, true);
         String desc = text(body, "codeDesc", v.codeDesc, 500, false), use = yn(body, "useYn", v.useYn);
+        if (!nm.equals(v.codeNm)) requireEmailDomain(g.codeGroupCd, nm);
         int sortSn = sort(body, v.sortSn);
         String[] before = v.attrs(), after = attrs(g, body, before);
         diff(ch, "CODE_NM", v.codeNm, nm);
@@ -267,8 +275,20 @@ public class CodeAdminService {
         v.attr1Val = value;
         RowVersions.requireUpdated(mapper.updateValue(v), "SYS_CODE", codeId);
         changeLog.record("SYS_CODE", codeId, Map.of("ATTR1_VAL", new Object[]{old, value}), "SCREEN", null, reason, now());
+        if (v.codeGroupCd.equals("MEMBER_POLICY") && TASTE_RULES.contains(v.codeCd)) raiseTasteRuleVer();
         reloadAfterCommit();
         return new Object[]{old, value};
+    }
+
+    private static final java.util.Set<String> TASTE_RULES = java.util.Set.of("PREFERENCE_PERIOD", "PREFERENCE_HALF_LIFE", "PREFERENCE_HALF_SCORE_ORDER_COUNT");
+
+    /** 취향 점수의 계산 기준이 바뀌면 규칙 버전을 1 올린다. 어느 규칙으로 계산한 점수인지 행에 남는다 (C-404 B). 정책 그룹을 잠근 채 부른다 */
+    private void raiseTasteRuleVer() {
+        CodeRows.Value r = mapper.findValue(cache.find("MEMBER_POLICY", "PREFERENCE_RULE_VER").codeId);
+        String old = r.attr1Val;
+        r.attr1Val = String.valueOf(Integer.parseInt(old) + 1);
+        RowVersions.requireUpdated(mapper.updateValue(r), "SYS_CODE", r.codeId);
+        changeLog.record("SYS_CODE", r.codeId, Map.of("ATTR1_VAL", new Object[]{old, r.attr1Val}), "SCREEN", null, null, now());
     }
 
     /** 그룹·코드 (작업 로그 참고용) */

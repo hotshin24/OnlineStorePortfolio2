@@ -6,7 +6,7 @@
 
     <sql id="refundCols">
         REFUND_REQUEST_ID, ORDER_ID, REFUND_REQUEST_KEY_VAL, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, SOURCE_SHIPMENT_REQUEST_ITEM_ID,
-        OUT_OF_STOCK_PROCESS_KEY_VAL, REFUND_TOTAL_AMT, PAYMENT_REFUND_AMT, REFUND_REQUEST_STATUS_CD, PAYMENT_REFUND_COMPLETED_AMT,
+        OUT_OF_STOCK_PROCESS_KEY_VAL, REFUND_TOTAL_AMT, PAYMENT_REFUND_AMT, POINT_RESTORE_AMT, POINT_RESTORE_COMPLETED_AMT, REFUND_REQUEST_STATUS_CD, PAYMENT_REFUND_COMPLETED_AMT,
         REFUND_REQUEST_STATUS_CHANGED_AT, REQUESTED_AT, COMPLETED_AT, NEXT_PROCESS_AT, FIRST_PROCESS_STARTED_AT, REFUND_HOLD_REASON_CD,
         REFUND_HOLD_STARTED_AT, REFUND_BASE_DT, REFUND_DUE_DT
     </sql>
@@ -32,15 +32,15 @@
          WHERE r.REFUND_REQUEST_ID = #{refundRequestId}
     </select>
 
-    <!-- 1차는 원결제 환불만 있어 적립금·예치금 복원 지시·완료 금액은 기본값 0 -->
+    <!-- 적립금은 같은 트랜잭션에서 되돌려 지시 = 완료. 예치금은 아직 없어 0 -->
     <insert id="insertRefund" useGeneratedKeys="true" keyProperty="refundRequestId">
         INSERT INTO PAY_REFUND_REQUEST (ORDER_ID, REFUND_REQUEST_KEY_VAL, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, SOURCE_SHIPMENT_REQUEST_ITEM_ID,
-                                        OUT_OF_STOCK_PROCESS_KEY_VAL, REFUND_TOTAL_AMT, PAYMENT_REFUND_AMT, POINT_RESTORE_AMT, DEPOSIT_RESTORE_AMT,
-                                        REFUND_REQUEST_STATUS_CD, REFUND_REQUEST_STATUS_CHANGED_AT, REQUESTED_AT, NEXT_PROCESS_AT, REFUND_BASE_DT, REFUND_DUE_DT,
+                                        OUT_OF_STOCK_PROCESS_KEY_VAL, REFUND_TOTAL_AMT, PAYMENT_REFUND_AMT, POINT_RESTORE_AMT, POINT_RESTORE_COMPLETED_AMT, DEPOSIT_RESTORE_AMT,
+                                        REFUND_REQUEST_STATUS_CD, REFUND_REQUEST_STATUS_CHANGED_AT, REQUESTED_AT, COMPLETED_AT, NEXT_PROCESS_AT, REFUND_BASE_DT, REFUND_DUE_DT,
                                         CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderId}, #{refundRequestKeyVal}, #{targetPaymentId}, #{paymentRefundReasonCd}, #{sourceShipmentRequestItemId},
-                #{outOfStockProcessKeyVal}, #{refundTotalAmt}, #{paymentRefundAmt}, 0, 0,
-                #{refundRequestStatusCd}, #{refundRequestStatusChangedAt}, #{requestedAt}, #{nextProcessAt}, #{refundBaseDt}, #{refundDueDt},
+                #{outOfStockProcessKeyVal}, #{refundTotalAmt}, #{paymentRefundAmt}, #{pointRestoreAmt}, #{pointRestoreCompletedAmt}, 0,
+                #{refundRequestStatusCd}, #{refundRequestStatusChangedAt}, #{requestedAt}, #{completedAt}, #{nextProcessAt}, #{refundBaseDt}, #{refundDueDt},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -77,13 +77,32 @@
 
     <!-- 주문 상품의 앞 환불 합계: 결품 환불(출고 요청 상품으로)과 고객 철회 반품 환불(키 WITHDRAW:{주문 상품 ID}:, 구현 IM-392 A) -->
     <select id="sumItemOutOfStockRefunds" resultType="long">
-        SELECT COALESCE(SUM(r.REFUND_TOTAL_AMT), 0)
+        SELECT COALESCE(SUM(r.PAYMENT_REFUND_AMT), 0)
           FROM PAY_REFUND_REQUEST r
           LEFT JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = r.SOURCE_SHIPMENT_REQUEST_ITEM_ID
          WHERE ((r.PAYMENT_REFUND_REASON_CD = 'OUT_OF_STOCK_REFUND' AND ri.ORDER_ITEM_ID = #{orderItemId})
-                OR (r.PAYMENT_REFUND_REASON_CD = 'CUSTOMER_WITHDRAWAL_REFUND' AND r.REFUND_REQUEST_KEY_VAL LIKE CONCAT('WITHDRAW:', #{orderItemId}, ':%')))
+                OR (r.PAYMENT_REFUND_REASON_CD = 'CUSTOMER_WITHDRAWAL_REFUND' AND (r.REFUND_REQUEST_KEY_VAL LIKE CONCAT('WITHDRAW:', #{orderItemId}, ':%')
+                    OR EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM lc WHERE lc.ORDER_ITEM_ID = #{orderItemId} AND (r.REFUND_REQUEST_KEY_VAL = CONCAT('WITHDRAW_LOST:', lc.CLAIM_ITEM_ID) OR r.REFUND_REQUEST_KEY_VAL LIKE CONCAT('WITHDRAW\\_LOST:', lc.CLAIM_ITEM_ID, ':%'))))))
            <if test="beforeId != null">AND r.REFUND_REQUEST_ID &lt; #{beforeId}</if>
     </select>
+
+    <select id="findPriorWithdrawalQtys" resultType="int">
+        SELECT PHYSICAL_TOTAL_DELTA_QTY FROM INV_STOCK_LEDGER
+         WHERE STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND REVERSED_STOCK_LEDGER_ID IS NULL
+           AND LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':%')
+           AND LEDGER_KEY_VAL NOT LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':', #{seq}, ':%')
+        UNION ALL
+        <!-- 분실 환불의 회차: 택배사가 인정할 때마다, 심사에서 받아들일 때 (CL-219 A, CL-220 A) -->
+        SELECT x.QTY FROM (<include refid="com.shop.order.mapper.ReturnRefundMapper.lostRounds"/>) x WHERE x.QTY &gt; 0
+    </select>
+
+    <select id="sumItemWithdrawalRefunds" resultType="long">
+        SELECT COALESCE(SUM(r.PAYMENT_REFUND_AMT), 0) FROM PAY_REFUND_REQUEST r
+         WHERE r.PAYMENT_REFUND_REASON_CD = 'CUSTOMER_WITHDRAWAL_REFUND' AND (r.REFUND_REQUEST_KEY_VAL LIKE CONCAT('WITHDRAW:', #{orderItemId}, ':%')
+                OR EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM lc WHERE lc.ORDER_ITEM_ID = #{orderItemId} AND (r.REFUND_REQUEST_KEY_VAL = CONCAT('WITHDRAW_LOST:', lc.CLAIM_ITEM_ID) OR r.REFUND_REQUEST_KEY_VAL LIKE CONCAT('WITHDRAW\\_LOST:', lc.CLAIM_ITEM_ID, ':%'))))
+    </select>
+
+    <select id="findOrderItemOfClaimItem" resultType="long">SELECT ORDER_ITEM_ID FROM CLM_CLAIM_ITEM WHERE CLAIM_ITEM_ID = #{claimItemId}</select>
 
     <!-- 반품 환불 금액 근거 (구현 IM-392 A): 결품 근거와 같은 값을 주문 상품으로 읽는다 -->
     <select id="findItemRefundBasis" resultType="com.shop.payment.domain.OutOfStockBasis">
@@ -98,20 +117,20 @@
     <!-- 결제에 걸린 환불 요청 합계 (고객 출고 전 취소의 남은 금액, 구현 IM-388 A) -->
     <!-- 결과 미확인: PG의 답을 모르는 취소가 있거나 그 까닭으로 보류 -->
     <select id="findRefundStates" resultType="com.shop.payment.service.RefundRequestService$RefundState">
-        SELECT r.REFUND_REQUEST_ID AS refundRequestId, r.REFUND_REQUEST_KEY_VAL AS refundRequestKeyVal, r.REFUND_TOTAL_AMT AS refundAmt,
+        SELECT r.REFUND_REQUEST_ID AS refundRequestId, r.REFUND_REQUEST_KEY_VAL AS refundRequestKeyVal, r.PAYMENT_REFUND_AMT AS refundAmt,
                CASE WHEN r.REFUND_REQUEST_STATUS_CD = 'COMPLETED' THEN 'SUCCEEDED'
                     WHEN r.REFUND_HOLD_REASON_CD = 'EXECUTION_UNKNOWN'
                       OR EXISTS (SELECT 1 FROM PAY_PAYMENT_REFUND c WHERE c.REFUND_REQUEST_ID = r.REFUND_REQUEST_ID AND c.PAYMENT_REFUND_PROCESS_STATUS_CD = 'UNKNOWN') THEN 'UNKNOWN'
                     WHEN r.REFUND_REQUEST_STATUS_CD IN ('FAILED', 'PARTIALLY_FAILED') THEN 'FAILED'
                     ELSE r.REFUND_REQUEST_STATUS_CD END AS stateCd,
-               r.REFUND_HOLD_REASON_CD AS holdReasonCd, r.REQUESTED_AT AS requestedAt, r.COMPLETED_AT AS completedAt
+               r.REFUND_HOLD_REASON_CD AS holdReasonCd, r.REQUESTED_AT AS requestedAt, r.COMPLETED_AT AS completedAt, r.POINT_RESTORE_AMT AS pointRestoreAmt
           FROM PAY_REFUND_REQUEST r
          WHERE <if test="id != null">r.REFUND_REQUEST_ID = #{id}</if><if test="id == null">r.REFUND_REQUEST_KEY_VAL LIKE #{keyLike}</if>
          ORDER BY r.REFUND_REQUEST_ID
     </select>
 
     <select id="sumPaymentRefunds" resultType="long">
-        SELECT COALESCE(SUM(REFUND_TOTAL_AMT), 0) FROM PAY_REFUND_REQUEST WHERE TARGET_PAYMENT_ID = #{paymentId}
+        SELECT COALESCE(SUM(PAYMENT_REFUND_AMT), 0) FROM PAY_REFUND_REQUEST WHERE TARGET_PAYMENT_ID = #{paymentId}
     </select>
 
     <sql id="balanceCols">
@@ -141,7 +160,7 @@
     </select>
 
     <select id="findOrderRefunds" resultType="com.shop.payment.domain.RefundView">
-        SELECT REFUND_TOTAL_AMT AS REFUND_AMT,
+        SELECT PAYMENT_REFUND_AMT AS REFUND_AMT, POINT_RESTORE_AMT,
                CASE WHEN REFUND_REQUEST_STATUS_CD = 'COMPLETED' THEN 'COMPLETED'
                     WHEN REFUND_DUE_DT &lt; #{today} THEN 'DELAYED' ELSE 'IN_PROGRESS' END AS CUSTOMER_STATUS_CD,
                PAYMENT_REFUND_REASON_CD, REQUESTED_AT, COMPLETED_AT
@@ -307,4 +326,16 @@
            AND PAYMENT_REFUND_ID &gt; #{afterId}
          ORDER BY PAYMENT_REFUND_ID LIMIT #{limit}
     </select>
+    <sql id="pointUse">
+        SELECT d.ORDER_ITEM_ID, d.ITEM_PURCHASE_POINT_USED_AMT AS PURCHASE_AMT, d.ITEM_OTHER_POINT_USED_AMT AS OTHER_AMT, d.ORDER_QTY, d.CANCELED_QTY + d.RETURNED_QTY AS ENDED_QTY
+          FROM ORD_ORDER_ITEM_DETAIL d
+    </sql>
+
+    <select id="findItemPointUse" resultType="com.shop.payment.domain.ItemPointUse"><include refid="pointUse"/> WHERE d.ORDER_ITEM_ID = #{orderItemId}</select>
+
+    <select id="findOrderPointUses" resultType="com.shop.payment.domain.ItemPointUse">
+        <include refid="pointUse"/> JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID WHERE i.ORDER_ID = #{orderId}
+    </select>
+
+    <select id="findOrderMember" resultType="long">SELECT MEMBER_ID FROM ORD_ORDER WHERE ORDER_ID = #{orderId}</select>
 </mapper>

@@ -67,13 +67,19 @@ public class SignupService {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
+    private final com.shop.member.setting.MemberSettingService settings;
+    private final com.shop.member.eligibility.EligibilityService eligibility;
+
     public SignupService(MemberMapper members, com.shop.member.mapper.MemberGradeMapper grades, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
                          FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberPolicy props,
                          com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, JoinAttributions attributions,
                          com.shop.member.social.SocialAccounts socials, com.shop.member.mapper.MemberAccountMapper memberLocks,
-                         MemberAccountService memberAccounts, Clock clock) {
+                         MemberAccountService memberAccounts, Clock clock,
+                         com.shop.member.setting.MemberSettingService settings, com.shop.member.eligibility.EligibilityService eligibility) {
         this.memberAccounts = memberAccounts;
         this.memberLocks = memberLocks;
+        this.eligibility = eligibility;
+        this.settings = settings;
         this.members = members;
         this.grades = grades;
         this.accounts = accounts;
@@ -213,6 +219,8 @@ public class SignupService {
                     .setHashKeyVer(ver).setBirthMonthDayVal(ticket.birthDate().format(DateTimeFormatter.ofPattern("MMdd")))
                     .setGenderCd(ticket.genderCd()).setForeignerYn(ticket.foreigner() ? "Y" : "N")
                     .setNicknameNm(blankToNull(cmd.nickname())).setLastIdentityVerifiedAt(idv.getVerificationCompletedAt()));
+            settings.create(memberId);   // 개인 설정 1행 (C-326 A)
+            eligibility.create(memberId);   // 자격·제한·실적 1행 (C-171 A)
             com.shop.member.domain.JoinAttributionRow ja = new com.shop.member.domain.JoinAttributionRow();
             ja.memberId = memberId;
             ja.joinChannelCd = cmd.salesChannelCd();
@@ -231,7 +239,7 @@ public class SignupService {
             }
             java.util.List<AdConsentNotices.Changed> joined = new java.util.ArrayList<>();
             for (SignupCommand.ConsentItem c : cmd.consents()) {
-                if (com.shop.member.domain.ConsentItems.CLOSED.contains(c.itemCd())) continue;   // 옛 화면이 보내도 가입은 된다 (결정 48번 B)
+                if (com.shop.member.domain.ConsentItems.CLOSED.contains(c.itemCd()) || com.shop.member.domain.ConsentItems.AFTER_JOIN.contains(c.itemCd())) continue;   // 옛 화면이 보내도 가입은 된다 (결정 48번 B)
                 ConsentRow row = new ConsentRow().setMemberId(memberId).setConsentItemCd(c.itemCd()).setAgreedYn(c.agreed() ? "Y" : "N")
                         .setTermsVer(termsVer(c)).setConsentChangedAt(now).setConsentPathCd("JOIN")
                         .setSalesChannelCd(cmd.salesChannelCd()).setRequestIp(cmd.requestIp());

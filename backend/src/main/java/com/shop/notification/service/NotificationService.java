@@ -51,6 +51,9 @@ public class NotificationService {
         this.clock = clock;
     }
 
+    /** 발송 키의 시도 1 행 번호, 없으면 null */
+    public Long firstAttemptId(String sendKey) { return mapper.findFirstAttemptId(sendKey); }
+
     /** 같은 발송 키로 이미 요청했는지 */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean requested(String sendKey) {
@@ -107,6 +110,20 @@ public class NotificationService {
         if (mapper.existsSentByRef(type.name(), refTypeCd, refId, memberId)) return Withdrawn.ALREADY_SENT;
         return canceled > 0 ? Withdrawn.CANCELED : Withdrawn.NONE;
     }
+
+    /** 그 발송 키의 알림이 고객에게 닿았는지. finished = 다른 수단으로 다시 보낼 것도 남지 않음, deliveredAt = 닿은 시각(없으면 null) */
+    public record Reach(boolean requested, boolean finished, LocalDateTime deliveredAt) {}
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Reach reach(String sendKey) {
+        var rows = mapper.findStates(sendKey);
+        LocalDateTime at = rows.stream().filter(r -> r.notificationSendStatusCd.equals("DELIVERED")).map(r -> r.resultConfirmedAt).findFirst().orElse(null);
+        boolean open = rows.stream().anyMatch(r -> List.of("PENDING", "SENDING", "ACCEPTED").contains(r.notificationSendStatusCd));
+        return new Reach(!rows.isEmpty(), !rows.isEmpty() && !open, at);
+    }
+
+    /** 이 접두어로 시작하는 키의 알림이 살아 있는가: 기다리는 중, 보내는 중, 보냄 */
+    public boolean hasLive(String sendKeyPrefix) { return mapper.countLive(sendKeyPrefix) > 0; }
 
     /** 같은 접두어로 시작하는 발송 키의 시도 1 행 수 (공급 곤란 통지 차수, 계약 서면 다시 보내기 차수) */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -245,6 +262,7 @@ public class NotificationService {
         switch (to.typeCd()) {
             case "MEMBER" -> r.memberId = to.id();
             case "ADMIN" -> r.adminUserId = to.id();
+            case "GUEST_INQUIRER" -> {}
             default -> r.orderId = to.id();
         }
     }

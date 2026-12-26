@@ -52,11 +52,18 @@ public class OrderCancelService {
     private final StockTransferService transfers;
     private final TransactionTemplate tx;
 
+    private final com.shop.order.discount.OrderCoupons coupons;
+    private final com.shop.order.discount.OrderPoints points;
+    private final com.shop.order.discount.EmployeeLimits employees;
+
     public OrderCancelService(OrderMapper mapper, OrderSummaryWriter summary, ShipmentRequestService requests,
                               StockCommitmentService commitments, RefundRequestService refunds, Clock clock,
-                              StockTransferService transfers, PlatformTransactionManager tm) {
+                              StockTransferService transfers, PlatformTransactionManager tm, com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points, com.shop.order.discount.EmployeeLimits employees) {
         this.transfers = transfers;
         this.tx = new TransactionTemplate(tm);
+        this.employees = employees;
+        this.points = points;
+        this.coupons = coupons;
         this.mapper = mapper;
         this.summary = summary;
         this.requests = requests;
@@ -99,6 +106,8 @@ public class OrderCancelService {
         requests.lockForOrders(orderIds);
         // 출고 요청 (작업 지시 뒤면 409)
         List<CanceledLine> lines = requests.cancelForOrder(orderId, now);
+        points.lockMember(o.memberId);   // 회원 → 재고 순서. 적립금을 되돌리므로 배타
+        coupons.lockBeforeStock(List.of(orderId));
         // 재고 확보 해제: 주문 상품마다 남은 확보 전부
         Map<Long, String> keyByItem = new LinkedHashMap<>();
         for (CanceledLine l : lines) keyByItem.putIfAbsent(l.orderItemId(), l.releaseKey());
@@ -106,6 +115,8 @@ public class OrderCancelService {
         keyByItem.forEach((id, key) -> release.add(new ReleaseLine(id, null, key)));
         if (!release.isEmpty()) commitments.release(release, ReleaseReason.ORDER_CANCELED);
         transfers.reassignAfterCancel(waiting.stream().map(Waiting::inboundPlanId).toList());
+        RefundRequestService.PointShare back = refunds.pointsLeft(orderId);   // 취소 수량을 바꾸기 전에
+        long employeeBack = employees.left(orderId);
         // 주문 상품
         for (OrderShipmentItem it : open) {
             OrderItemShortageChange c = new OrderItemShortageChange();
@@ -128,8 +139,10 @@ public class OrderCancelService {
             it.orderItemStatusCd = "CANCELED";
             it.canceledQty = it.orderQty;
         }
+        employees.canceled(orderId, employeeBack);
+        coupons.ended(orderId, o.memberId, items, false, now);   // 이 주문에 쓴 쿠폰을 돌려준다 (PM-13 A). 회원 공유 잠금은 재고 앞에서 잡았다
         summary.resummarize(o, items);
-        refunds.createCustomerCancel(orderId, now);
+        refunds.createCustomerCancel(orderId, back, now);
         return true;
     }
 

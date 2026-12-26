@@ -43,6 +43,10 @@ public final class DisplaySource {
         public Integer noticeDefaultVer;
         // 관리 분류 (PC-210 A)
         public String itemNoticeGroupCd;
+        // 확인한 원단에서 만든 소재 글과 그 줄, 게시 중인 기능성 표시 (PC-401 A). MaterialDisplay가 채운다. 글이 null이면 고시에 적은 소재를 그대로 쓴다
+        public String materialText;
+        public java.util.List<Long> materialRowIds = java.util.List.of();
+        public java.util.List<FabricRows.Claim> claims = java.util.List.of();
 
         /** 단종한 상품은 쇼핑몰에 보이지 않으므로 표시 기록을 새로 만들지 않는다 (STB-122) */
         public boolean discontinued() {

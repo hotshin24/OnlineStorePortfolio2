@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 임직원 자격과 종료 (2차, C-332 A~C-336 A, C-351 A) -->
+<mapper namespace="com.shop.member.eligibility.EmployeeMapper">
+
+    <sql id="by">UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}</sql>
+    <sql id="mine">VERIFICATION_PURPOSE_CD = 'EMPLOYEE_COMPANY_EMAIL' AND VERIFICATION_TARGET_TYPE_CD = 'MEMBER' AND TARGET_ID = #{memberId}</sql>
+    <sql id="code">VERIFICATION_CODE_ID, TARGET_ID, RECIPIENT_HASH, RECIPIENT_ENC, HASH_KEY_VER, VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT</sql>
+    <sql id="revoked">TERMINATION_STATUS_CD = 'TERMINATED' AND t.TERMINATION_REASON_CD IN ('FALSE_VERIFICATION', 'ADMIN_REVOKED')</sql>
+
+    <!-- 확인에 쓴 번호는 뺀다. 틀린 횟수를 이어 세려고 읽는다 -->
+    <select id="findLastCode" resultType="com.shop.member.domain.AccountRows$EmailCode">
+        SELECT * FROM (SELECT <include refid="code"/>, VERIFIED_AT FROM SYS_VERIFICATION_CODE WHERE <include refid="mine"/> ORDER BY VERIFICATION_CODE_ID DESC LIMIT 1) x WHERE x.VERIFIED_AT IS NULL
+    </select>
+    <select id="findLastCodeAt" resultType="java.time.LocalDateTime">SELECT MAX(CREATED_AT) FROM SYS_VERIFICATION_CODE WHERE <include refid="mine"/></select>
+    <select id="countCodesSince" resultType="int">SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE <include refid="mine"/> AND CREATED_AT &gt;= #{since}</select>
+    <update id="closeOpenCodes">
+        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALIDATION_REASON_CD = #{reason}, <include refid="by"/> WHERE <include refid="mine"/> AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+    </update>
+    <insert id="insertCode" useGeneratedKeys="true" keyProperty="verificationCodeId">
+        INSERT INTO SYS_VERIFICATION_CODE (VERIFICATION_PURPOSE_CD, VERIFICATION_CHANNEL_CD, VERIFICATION_TARGET_TYPE_CD, TARGET_ID, RECIPIENT_HASH, RECIPIENT_ENC, HASH_KEY_VER, 
+               VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('EMPLOYEE_COMPANY_EMAIL', 'EMAIL', 'MEMBER', #{targetId}, #{recipientHash}, #{recipientEnc}, #{hashKeyVer},
+                #{verificationCodeHash}, #{expiresAt}, #{attemptLimitCnt}, #{failedAttemptCnt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <select id="lockOpenCode" resultType="com.shop.member.domain.AccountRows$EmailCode">
+        SELECT <include refid="code"/> FROM SYS_VERIFICATION_CODE WHERE <include refid="mine"/> AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL ORDER BY VERIFICATION_CODE_ID DESC LIMIT 1 FOR UPDATE
+    </select>
+    <!-- SET은 왼쪽부터 바뀐 값으로 계산하므로 횟수를 맨 뒤에 올린다 -->
+    <update id="failCode">
+        UPDATE SYS_VERIFICATION_CODE SET INVALIDATION_REASON_CD = IF(FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT, 'ATTEMPT_EXCEEDED', NULL), INVALIDATED_AT = IF(FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT, #{now}, NULL),
+               FAILED_ATTEMPT_CNT = FAILED_ATTEMPT_CNT + 1, <include refid="by"/> WHERE VERIFICATION_CODE_ID = #{id} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+    </update>
+    <update id="verifyCode">
+        UPDATE SYS_VERIFICATION_CODE SET VERIFIED_AT = #{now}, <include refid="by"/>
+         WHERE VERIFICATION_CODE_ID = #{id} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL AND EXPIRES_AT &gt; #{now} AND FAILED_ATTEMPT_CNT &lt; ATTEMPT_LIMIT_CNT
+    </update>
+
+    <select id="findAgreedTermsVer" resultType="string">SELECT TERMS_VER FROM MBR_CONSENT WHERE MEMBER_ID = #{memberId} AND CONSENT_ITEM_CD = 'EMPLOYEE_RESALE_RESTRICTION' AND AGREED_YN = 'Y' ORDER BY CONSENT_ID DESC LIMIT 1</select>
+    <select id="findOwner" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER_ELIGIBILITY WHERE EMPLOYEE_COMPANY_EMAIL_HASH IN <foreach collection="hashes" item="h" open="(" separator="," close=")">#{h}</foreach> LIMIT 1
+    </select>
+    <update id="grant">
+        UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_YN = 'Y', EMPLOYEE_VERIFIED_AT = #{now}, EMPLOYEE_COMPANY_EMAIL_HASH = #{hash}, EMPLOYEE_REVERIFICATION_DUE_DT = #{due}, ROW_VER = ROW_VER + 1, <include refid="by"/>
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+    <update id="revoke">
+        UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_YN = 'N', EMPLOYEE_VERIFIED_AT = NULL, EMPLOYEE_COMPANY_EMAIL_HASH = NULL, EMPLOYEE_REVERIFICATION_DUE_DT = NULL, ROW_VER = ROW_VER + 1, <include refid="by"/>
+         WHERE MEMBER_ID = #{memberId} AND EMPLOYEE_YN = 'Y'
+    </update>
+    <select id="isReviewing" resultType="boolean">SELECT EXISTS (SELECT 1 FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION WHERE MEMBER_ID = #{memberId} AND TERMINATION_STATUS_CD = 'REVIEWING')</select>
+    <select id="findLastEndReason" resultType="string">
+        SELECT TERMINATION_REASON_CD FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION WHERE MEMBER_ID = #{memberId} AND TERMINATION_STATUS_CD = 'TERMINATED' ORDER BY EMPLOYEE_ELIGIBILITY_TERMINATION_ID DESC LIMIT 1
+    </select>
+    <select id="wasRevoked" resultType="boolean">
+        WITH RECURSIVE mine (MEMBER_ID) AS (   /* 이 계정에 합쳐진 계정을 끝까지 */
+            SELECT CAST(#{memberId} AS SIGNED) UNION SELECT h.SOURCE_MEMBER_ID FROM MBR_ACCOUNT_MERGE_HIST h JOIN mine ON h.TARGET_MEMBER_ID = mine.MEMBER_ID WHERE h.MERGE_STATUS_CD = 'COMPLETED')
+        SELECT EXISTS (SELECT 1 FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION t JOIN mine ON mine.MEMBER_ID = t.MEMBER_ID WHERE t.<include refid="revoked"/>)
+    </select>
+    <!-- 만료 작업이 아직 돌지 않았어도 기한이 지났으면 자격이 없다 -->
+    <select id="isUsable" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM MBR_MEMBER_ELIGIBILITY e WHERE e.MEMBER_ID = #{memberId} AND e.EMPLOYEE_YN = 'Y' AND e.EMPLOYEE_REVERIFICATION_DUE_DT &gt;= #{today}
+                          AND NOT EXISTS (SELECT 1 FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION t WHERE t.MEMBER_ID = e.MEMBER_ID AND t.TERMINATION_STATUS_CD = 'REVIEWING'))
+    </select>
+    <sql id="notReviewing">NOT EXISTS (SELECT 1 FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION t WHERE t.MEMBER_ID = e.MEMBER_ID AND t.TERMINATION_STATUS_CD = 'REVIEWING')</sql>
+    <select id="findExpired" resultType="long">
+        SELECT e.MEMBER_ID FROM MBR_MEMBER_ELIGIBILITY e WHERE e.EMPLOYEE_YN = 'Y' AND e.EMPLOYEE_REVERIFICATION_DUE_DT &lt; #{today} AND e.MEMBER_ID &gt; #{after} AND <include refid="notReviewing"/> ORDER BY e.MEMBER_ID LIMIT #{limit}
+    </select>
+    <select id="findDueSoon" resultType="long">
+        SELECT e.MEMBER_ID FROM MBR_MEMBER_ELIGIBILITY e WHERE e.EMPLOYEE_YN = 'Y' AND e.EMPLOYEE_REVERIFICATION_DUE_DT BETWEEN #{today} AND #{until} AND e.MEMBER_ID &gt; #{after} AND <include refid="notReviewing"/> ORDER BY e.MEMBER_ID LIMIT #{limit}
+    </select>
+
+    <!-- 연중에 되어도 그해 전액 (C-331 A). 끝났다가 다시 얻으면 같은 해의 행을 다시 연다. 쓴 금액과 개인 조정은 그대로 -->
+    <insert id="openLimit">
+        INSERT INTO MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT (MEMBER_ID, DISCOUNT_YEAR_VAL, LIMIT_STATUS_CD, STATUS_CHANGED_AT, BASE_DISCOUNT_LIMIT_AMT, ANNUAL_DISCOUNT_LIMIT_AMT, LIMIT_GRANTED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{year}, 'AVAILABLE', #{now}, #{amt}, #{amt}, #{now}, #{w.createdByTypeCd}, #{w.createdBy}, #{w.createdAt})
+        ON DUPLICATE KEY UPDATE STATUS_CHANGED_AT = IF(LIMIT_STATUS_CD = 'ELIGIBILITY_ENDED', #{now}, STATUS_CHANGED_AT), ROW_VER = ROW_VER + IF(LIMIT_STATUS_CD = 'ELIGIBILITY_ENDED', 1, 0),
+            LIMIT_STATUS_CD = IF(LIMIT_STATUS_CD = 'ELIGIBILITY_ENDED', 'AVAILABLE', LIMIT_STATUS_CD)
+    </insert>
+    <update id="endLimits">
+        UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET LIMIT_STATUS_CD = 'ELIGIBILITY_ENDED', STATUS_CHANGED_AT = #{now}, ROW_VER = ROW_VER + 1, <include refid="by"/>
+         WHERE MEMBER_ID = #{memberId} AND DISCOUNT_YEAR_VAL &gt;= #{year} AND LIMIT_STATUS_CD = 'AVAILABLE'
+    </update>
+    <select id="findLimit" resultType="com.shop.member.eligibility.EmployeeMapper$Limit">
+        SELECT EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID, LIMIT_STATUS_CD, ANNUAL_DISCOUNT_LIMIT_AMT, RESERVED_DISCOUNT_AMT + USED_DISCOUNT_AMT + MERGED_USED_DISCOUNT_AMT AS USED_AMT
+          FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT WHERE MEMBER_ID = #{memberId} AND DISCOUNT_YEAR_VAL = #{year}
+    </select>
+
+    <insert id="insertTermination" useGeneratedKeys="true" keyProperty="employeeEligibilityTerminationId" keyColumn="EMPLOYEE_ELIGIBILITY_TERMINATION_ID">
+        INSERT INTO MBR_EMPLOYEE_ELIGIBILITY_TERMINATION (MEMBER_ID, TERMINATION_REASON_CD, TERMINATION_STATUS_CD, EMPLOYEE_VERIFIED_AT, EMPLOYEE_REVERIFICATION_DUE_DT, EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID,
+               TERMINATION_REASON_CN, EVIDENCE_CN, DISCOUNT_BLOCKED_AT, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, TERMINATED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{terminationReasonCd}, #{terminationStatusCd}, #{employeeVerifiedAt}, #{employeeReverificationDueDt}, #{employeeAnnualDiscountLimitId},
+                #{terminationReasonCn}, #{evidenceCn}, #{discountBlockedAt}, #{requestedByAdminUserId}, #{requestedAt}, #{terminatedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <sql id="term">t.EMPLOYEE_ELIGIBILITY_TERMINATION_ID, t.MEMBER_ID, t.TERMINATION_REASON_CD, t.TERMINATION_STATUS_CD, t.EMPLOYEE_VERIFIED_AT, t.EMPLOYEE_REVERIFICATION_DUE_DT, t.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID,
+        t.TERMINATION_REASON_CN, t.EVIDENCE_CN, t.DISCOUNT_BLOCKED_AT, t.REQUESTED_BY_ADMIN_USER_ID, t.REQUESTED_AT, t.DECIDED_BY_ADMIN_USER_ID, t.DECIDED_AT, t.DECISION_REASON_CN, t.TERMINATED_AT,
+        t.PAYMENT_PENDING_ORDER_CNT, t.HELD_ORDER_CNT, t.SHIPPED_ORDER_CNT, t.SHIPPED_DISCOUNT_AMT, t.ROW_VER</sql>
+    <select id="findTermination" resultType="com.shop.member.eligibility.EmployeeMapper$Termination">SELECT <include refid="term"/> FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION t WHERE t.EMPLOYEE_ELIGIBILITY_TERMINATION_ID = #{id}</select>
+    <select id="lockTermination" resultType="com.shop.member.eligibility.EmployeeMapper$Termination">SELECT <include refid="term"/> FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION t WHERE t.EMPLOYEE_ELIGIBILITY_TERMINATION_ID = #{id} FOR UPDATE</select>
+    <update id="decide">
+        UPDATE MBR_EMPLOYEE_ELIGIBILITY_TERMINATION SET TERMINATION_STATUS_CD = #{terminationStatusCd}, DECIDED_BY_ADMIN_USER_ID = #{decidedByAdminUserId}, DECIDED_AT = #{decidedAt}, DECISION_REASON_CN = #{decisionReasonCn},
+               TERMINATED_AT = #{terminatedAt}, PAYMENT_PENDING_ORDER_CNT = #{paymentPendingOrderCnt}, HELD_ORDER_CNT = #{heldOrderCnt}, SHIPPED_ORDER_CNT = #{shippedOrderCnt}, SHIPPED_DISCOUNT_AMT = #{shippedDiscountAmt},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE EMPLOYEE_ELIGIBILITY_TERMINATION_ID = #{employeeEligibilityTerminationId} AND TERMINATION_STATUS_CD = 'REVIEWING' AND ROW_VER = #{rowVer}
+    </update>
+    <sql id="listWhere"><where><if test="memberId != null">t.MEMBER_ID = #{memberId}</if><if test="status != null">AND t.TERMINATION_STATUS_CD = #{status}</if></where></sql>
+    <select id="findTerminations" resultType="com.shop.member.eligibility.EmployeeMapper$Termination">
+        SELECT <include refid="term"/>, m.MEMBER_NO, a.ADMIN_NM AS REQUESTED_BY_ADMIN_NM, d.ADMIN_NM AS DECIDED_BY_ADMIN_NM
+          FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION t JOIN MBR_MEMBER m ON m.MEMBER_ID = t.MEMBER_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = t.REQUESTED_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER d ON d.ADMIN_USER_ID = t.DECIDED_BY_ADMIN_USER_ID
+        <include refid="listWhere"/> ORDER BY t.EMPLOYEE_ELIGIBILITY_TERMINATION_ID DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countTerminations" resultType="int">SELECT COUNT(*) FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION t <include refid="listWhere"/></select>
+
+    <select id="findDiscountedOrders" resultType="long">SELECT ORDER_ID FROM ORD_ORDER WHERE MEMBER_ID = #{memberId} AND EMPLOYEE_DISCOUNT_AMT &gt; 0 ORDER BY ORDER_ID</select>
+    <select id="findImpact" resultType="com.shop.member.eligibility.EmployeeMapper$OrderImpact">
+        SELECT o.ORDER_NO, o.ORDER_STATUS_CD, SUM(d.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED')) AS BEFORE_SHIP_CNT, SUM(d.ORDER_ITEM_STATUS_CD IN ('SHIPPED', 'DELIVERED', 'PURCHASE_CONFIRMED')) AS SHIPPED_CNT,
+               SUM(IF(d.ORDER_ITEM_STATUS_CD IN ('SHIPPED', 'DELIVERED', 'PURCHASE_CONFIRMED'), d.ITEM_EMPLOYEE_DISCOUNT_AMT, 0)) AS SHIPPED_DISCOUNT_AMT
+          FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE o.ORDER_ID = #{orderId} GROUP BY o.ORDER_ID, o.ORDER_NO, o.ORDER_STATUS_CD
+    </select>
+    <select id="isOrderAffected" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM ORD_ORDER o JOIN MBR_EMPLOYEE_ELIGIBILITY_TERMINATION t ON t.MEMBER_ID = o.MEMBER_ID
+                        WHERE o.ORDER_ID = #{orderId} AND o.EMPLOYEE_DISCOUNT_AMT &gt; 0 AND t.<include refid="revoked"/> AND t.TERMINATED_AT &gt;= o.ORDERED_AT)
+    </select>
+</mapper>

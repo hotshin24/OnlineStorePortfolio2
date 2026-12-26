@@ -125,4 +125,7 @@ public interface StockMapper {
     List<java.util.Map<String, Object>> findNormalQty(@Param("stockIds") Collection<Long> stockIds);
 
     List<java.util.Map<String, Object>> findSetLedgers(@Param("requestKey") String requestKey);
+
+    java.time.LocalDateTime findLedgerCreatedAt(@org.apache.ibatis.annotations.Param("stockLedgerId") long stockLedgerId);
+    java.util.List<com.shop.inventory.service.StockQueryService.Increase> findNormalIncreases(@Param("skuId") long skuId, @Param("after") java.time.LocalDateTime after);
 }

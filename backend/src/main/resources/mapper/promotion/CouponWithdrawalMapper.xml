@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.promotion.mapper.CouponWithdrawalMapper">
+    <sql id="in"><foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach></sql>
+
+    <select id="lockUnused" resultType="long">
+        SELECT c.MEMBER_COUPON_ID FROM PRM_MEMBER_COUPON c
+         WHERE c.MEMBER_ID = #{memberId} AND c.COUPON_STATUS_CD IN ('AVAILABLE', 'EXPIRED', 'REVOKED')
+           AND NOT EXISTS (SELECT 1 FROM ORD_ORDER o WHERE o.DELIVERY_FEE_MEMBER_COUPON_ID = c.MEMBER_COUPON_ID)
+           AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_DETAIL d WHERE d.PRODUCT_MEMBER_COUPON_ID = c.MEMBER_COUPON_ID)
+           AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_DETAIL d WHERE d.CART_MEMBER_COUPON_ID = c.MEMBER_COUPON_ID)
+         ORDER BY c.MEMBER_COUPON_ID
+           FOR UPDATE OF c
+    </select>
+
+    <!-- 장바구니가 가리키면 지울 수 없다. 장바구니를 지우는 연결이 먼저 돌았는지와 상관없게 한다 -->
+    <update id="clearCartSelection">UPDATE ORD_CART SET SELECTED_MEMBER_COUPON_ID = NULL WHERE SELECTED_MEMBER_COUPON_ID IN <include refid="in"/></update>
+    <delete id="deleteHist">DELETE FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID IN <include refid="in"/></delete>
+    <delete id="deleteCoupons">DELETE FROM PRM_MEMBER_COUPON WHERE MEMBER_COUPON_ID IN <include refid="in"/></delete>
+</mapper>

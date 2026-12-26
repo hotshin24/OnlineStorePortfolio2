@@ -74,12 +74,15 @@ public class MemberAccountService {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
+    private final com.shop.member.sanction.SanctionService sanctions;
+
     public MemberAccountService(MemberAccountMapper mapper, MemberMapper members, LoginAccountMapper accounts, StatusHistory history,
                                 DataChangeLog changes, NotificationService notifications, FieldCipher cipher, Hasher hasher,
                                 PasswordEncoder passwords, MemberPolicy props, MemberPasswordPolicy policy, IdentityVerificationService idv,
-                                OrderMemberSupport orders, PaymentMemberSupport payments, CodeCache codes, AuthService auth, Clock clock) {
+                                OrderMemberSupport orders, PaymentMemberSupport payments, CodeCache codes, AuthService auth, Clock clock, com.shop.member.sanction.SanctionService sanctions) {
         this.codes = codes;
         this.auth = auth;
+        this.sanctions = sanctions;
         this.mapper = mapper;
         this.members = members;
         this.accounts = accounts;
@@ -222,6 +225,7 @@ public class MemberAccountService {
             if (m == null || mapper.revokeWithdrawal(memberId, now, pendingTransactions(memberId) > 0, new Write()) != 1)
                 throw new BusinessException(ErrorCode.WITHDRAWAL_NOT_REVOCABLE, "철회할 수 있는 탈퇴 신청이 없습니다.");
             history.record(MEMBER, memberId, STATUS, "WITHDRAWAL_PENDING", "ACTIVE", "본인 탈퇴 철회", now);
+            sanctions.afterWithdrawalRevoked(memberId);   // 유효한 전체 정지가 있으면 정지로 (C-130 A)
         }
     }
 

@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 배송 사고 (배송 DC-237 A~DC-243 A). 표와 키의 이름은 코드의 열거형 AccidentKind에서만 온다(입력값이 아니다) -->
+<mapper namespace="com.shop.courier.mapper.AccidentMapper">
+
+    <sql id="cols">a.${k.idColumn} AS ACCIDENT_ID, a.${k.waybillColumn} AS WAYBILL_ID,
+               a.ACCIDENT_TYPE_CD, a.ACCIDENT_STATUS_CD, a.STATUS_CHANGED_AT, a.DETECTION_METHOD_CD, a.DETECTED_AT, a.CREATED_AT, a.ACCIDENT_CN, a.COURIER_CASE_NO,
+               a.COURIER_CASE_ACCEPTED_AT, a.RESPONSIBLE_ADMIN_USER_ID, a.NEXT_FOLLOWUP_AT, a.COURIER_NOTICE_DEADLINE_DT, a.COURIER_NOTIFIED_AT, a.DEADLINE_BASE_DT,
+               a.LIABILITY_EXPIRY_DT, a.COMPENSATION_CLAIM_AMT, a.COMPENSATION_CLAIMED_AT, a.PROOF_SUBMITTED_AT, a.COMPENSATION_DUE_DT, a.SUPPLEMENT_REQUESTED_AT,
+               a.SUPPLEMENT_DUE_DT, a.SUPPLEMENT_SUBMITTED_AT, a.COMPENSATION_DECIDED_AT, a.COMPENSATION_DECISION_CD, a.COMPENSATION_APPROVED_AMT,
+               a.COMPENSATION_REJECTION_REASON_CN, a.OBJECTION_AT, a.EXPECTED_COMPENSATION_METHOD_CD, a.COMPENSATION_RECEIVED_AMT, a.COMPENSATION_RECEIVED_AT,
+               a.ACCIDENT_CLOSE_REASON_CD, a.SOURCE_INQUIRY_ID, a.ROW_VER</sql>
+
+    <sql id="box">
+        <choose>
+            <when test="k.name() == 'SHIPMENT'">
+        SELECT w.SHIPMENT_WAYBILL_ID AS WAYBILL_ID, w.TRACKING_NO, w.SHIPMENT_WAYBILL_STATUS_CD AS STATUS_CD, s.WAREHOUSE_ID, w.EXPECTED_DELIVERY_DT, w.DELIVERED_AT, w.DECLARED_VALUE_AMT
+          FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID WHERE w.SHIPMENT_WAYBILL_ID = #{id}</when>
+            <otherwise>
+        SELECT w.PICKUP_WAYBILL_ID AS WAYBILL_ID, w.TRACKING_NO, w.PICKUP_WAYBILL_STATUS_CD AS STATUS_CD, s.WAREHOUSE_ID, w.EXPECTED_DELIVERY_DT, w.DELIVERED_AT, w.DECLARED_VALUE_AMT
+          FROM DLV_PICKUP_WAYBILL w JOIN DLV_PICKUP s ON s.PICKUP_ID = w.PICKUP_ID WHERE w.PICKUP_WAYBILL_ID = #{id}</otherwise>
+        </choose>
+    </sql>
+
+    <select id="lockBox" resultType="com.shop.courier.domain.AccidentRow$Box"><include refid="box"/> FOR UPDATE OF w</select>
+    <select id="findBox" resultType="com.shop.courier.domain.AccidentRow$Box"><include refid="box"/></select>
+    <select id="findWaybillId" resultType="long">SELECT ${k.waybillColumn} FROM ${k.table} WHERE ${k.idColumn} = #{id}</select>
+
+    <select id="findByBox" resultType="com.shop.courier.domain.AccidentRow">
+        SELECT <include refid="cols"/> FROM ${k.table} a WHERE a.${k.waybillColumn} = #{id} ORDER BY a.${k.idColumn}
+    </select>
+    <select id="lockByBox" resultType="com.shop.courier.domain.AccidentRow">
+        SELECT <include refid="cols"/> FROM ${k.table} a WHERE a.${k.waybillColumn} = #{id} ORDER BY a.${k.idColumn} FOR UPDATE
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="r.accidentId">
+        INSERT INTO ${k.table} (${k.waybillColumn}, ACCIDENT_TYPE_CD, ACCIDENT_STATUS_CD, STATUS_CHANGED_AT, DETECTION_METHOD_CD, DETECTED_AT, ACCIDENT_CN, COURIER_CASE_NO, COURIER_CASE_ACCEPTED_AT,
+            RESPONSIBLE_ADMIN_USER_ID, NEXT_FOLLOWUP_AT, COURIER_NOTICE_DEADLINE_DT, COURIER_NOTIFIED_AT, DEADLINE_BASE_DT, LIABILITY_EXPIRY_DT,
+            COMPENSATION_CLAIM_AMT, COMPENSATION_CLAIMED_AT, PROOF_SUBMITTED_AT, COMPENSATION_DUE_DT, SUPPLEMENT_REQUESTED_AT, SUPPLEMENT_DUE_DT,
+            SUPPLEMENT_SUBMITTED_AT, COMPENSATION_DECIDED_AT, COMPENSATION_DECISION_CD, COMPENSATION_APPROVED_AMT, COMPENSATION_REJECTION_REASON_CN, OBJECTION_AT,
+            EXPECTED_COMPENSATION_METHOD_CD, COMPENSATION_RECEIVED_AMT, COMPENSATION_RECEIVED_AT, ACCIDENT_CLOSE_REASON_CD, SOURCE_INQUIRY_ID, ROW_VER,
+            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{r.waybillId}, #{r.accidentTypeCd}, #{r.accidentStatusCd}, #{r.statusChangedAt}, #{r.detectionMethodCd}, #{r.detectedAt}, #{r.accidentCn}, #{r.courierCaseNo},
+            #{r.courierCaseAcceptedAt}, #{r.responsibleAdminUserId}, #{r.nextFollowupAt}, #{r.courierNoticeDeadlineDt}, #{r.courierNotifiedAt},
+            #{r.deadlineBaseDt}, #{r.liabilityExpiryDt}, #{r.compensationClaimAmt}, #{r.compensationClaimedAt}, #{r.proofSubmittedAt}, #{r.compensationDueDt},
+            #{r.supplementRequestedAt}, #{r.supplementDueDt}, #{r.supplementSubmittedAt}, #{r.compensationDecidedAt}, #{r.compensationDecisionCd},
+            #{r.compensationApprovedAmt}, #{r.compensationRejectionReasonCn}, #{r.objectionAt}, #{r.expectedCompensationMethodCd}, #{r.compensationReceivedAmt},
+            #{r.compensationReceivedAt}, #{r.accidentCloseReasonCd}, #{r.sourceInquiryId}, #{r.rowVer}, #{r.createdByTypeCd}, #{r.createdBy}, #{r.createdAt})
+    </insert>
+
+    <update id="update">
+        UPDATE ${k.table}
+           SET ACCIDENT_TYPE_CD = #{r.accidentTypeCd}, ACCIDENT_STATUS_CD = #{r.accidentStatusCd}, STATUS_CHANGED_AT = #{r.statusChangedAt},
+               DETECTION_METHOD_CD = #{r.detectionMethodCd}, DETECTED_AT = #{r.detectedAt}, ACCIDENT_CN = #{r.accidentCn}, COURIER_CASE_NO = #{r.courierCaseNo},
+               COURIER_CASE_ACCEPTED_AT = #{r.courierCaseAcceptedAt}, RESPONSIBLE_ADMIN_USER_ID = #{r.responsibleAdminUserId}, NEXT_FOLLOWUP_AT = #{r.nextFollowupAt},
+               COURIER_NOTICE_DEADLINE_DT = #{r.courierNoticeDeadlineDt}, COURIER_NOTIFIED_AT = #{r.courierNotifiedAt}, DEADLINE_BASE_DT = #{r.deadlineBaseDt},
+               LIABILITY_EXPIRY_DT = #{r.liabilityExpiryDt}, COMPENSATION_CLAIM_AMT = #{r.compensationClaimAmt}, COMPENSATION_CLAIMED_AT = #{r.compensationClaimedAt},
+               PROOF_SUBMITTED_AT = #{r.proofSubmittedAt}, COMPENSATION_DUE_DT = #{r.compensationDueDt}, SUPPLEMENT_REQUESTED_AT = #{r.supplementRequestedAt},
+               SUPPLEMENT_DUE_DT = #{r.supplementDueDt}, SUPPLEMENT_SUBMITTED_AT = #{r.supplementSubmittedAt}, COMPENSATION_DECIDED_AT = #{r.compensationDecidedAt},
+               COMPENSATION_DECISION_CD = #{r.compensationDecisionCd}, COMPENSATION_APPROVED_AMT = #{r.compensationApprovedAmt},
+               COMPENSATION_REJECTION_REASON_CN = #{r.compensationRejectionReasonCn}, OBJECTION_AT = #{r.objectionAt},
+               EXPECTED_COMPENSATION_METHOD_CD = #{r.expectedCompensationMethodCd}, COMPENSATION_RECEIVED_AMT = #{r.compensationReceivedAmt},
+               COMPENSATION_RECEIVED_AT = #{r.compensationReceivedAt}, ACCIDENT_CLOSE_REASON_CD = #{r.accidentCloseReasonCd},
+               SOURCE_INQUIRY_ID = #{r.sourceInquiryId}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{r.updatedByTypeCd}, UPDATED_BY = #{r.updatedBy},
+               UPDATED_AT = #{r.updatedAt}
+         WHERE ${k.idColumn} = #{r.accidentId} AND ROW_VER = #{r.rowVer}
+    </update>
+
+    <!-- 출고 줄은 원인이 택배사일 때만 배상 대상 수량으로 본다. 한 줄에 사고 칸이 하나라 분실과 훼손이 같은 사고를 가리킨다 -->
+    <select id="findLines" resultType="com.shop.courier.domain.AccidentRow$BoxLine">
+        <choose>
+            <when test="k.name() == 'SHIPMENT'">
+        SELECT l.SHIPMENT_WAYBILL_ID AS WAYBILL_ID, l.SHIPMENT_REQUEST_ITEM_ID AS REQUEST_ITEM_ID, ri.TARGET_TYPE_CD, o.ORDER_NO, COALESCE(i.STYLE_NM, st.STYLE_NM) AS ITEM_NM, i.COLOR_DISPLAY_NM AS COLOR_NM, i.SIZE_NM, l.PACKED_QTY AS QTY,
+               CASE WHEN l.SHORTAGE_CAUSE_CD = 'COURIER_PARTIAL_LOSS' THEN l.CONFIRMED_SHORTAGE_QTY ELSE 0 END AS LOST_QTY,
+               CASE WHEN l.DAMAGE_CAUSE_CD = 'COURIER_DAMAGE' THEN l.CONFIRMED_DAMAGED_QTY ELSE 0 END AS DAMAGED_QTY,
+               l.WAYBILL_ACCIDENT_ID AS LOSS_ACCIDENT_ID, l.WAYBILL_ACCIDENT_ID AS DAMAGE_ACCIDENT_ID, l.ROW_VER
+          FROM DLV_SHIPMENT_WAYBILL_ITEM l
+          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = l.SHIPMENT_REQUEST_ITEM_ID
+          LEFT JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = ri.ORDER_ITEM_ID
+          LEFT JOIN ORD_ORDER o ON o.ORDER_ID = COALESCE(i.ORDER_ID, ri.FREEBIE_ORDER_ID)
+          LEFT JOIN PRD_SKU k ON k.SKU_ID = ri.SKU_ID
+          LEFT JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          LEFT JOIN PRD_STYLE st ON st.STYLE_ID = sc.STYLE_ID
+         WHERE l.SHIPMENT_WAYBILL_ID = #{id} ORDER BY l.SHIPMENT_REQUEST_ITEM_ID</when>
+            <otherwise>
+        SELECT l.PICKUP_WAYBILL_ID AS WAYBILL_ID, l.PICKUP_REQUEST_ITEM_ID AS REQUEST_ITEM_ID, CASE WHEN ri.FREEBIE_ITEM_ID IS NULL THEN 'ORDER_ITEM' ELSE 'ORDER_FREEBIE' END AS TARGET_TYPE_CD, o.ORDER_NO, i.STYLE_NM AS ITEM_NM, i.COLOR_DISPLAY_NM AS COLOR_NM, i.SIZE_NM, l.BOOKED_QTY AS QTY,
+               l.COURIER_LOST_QTY AS LOST_QTY, l.COURIER_DAMAGED_QTY AS DAMAGED_QTY,
+               l.LOSS_PICKUP_WAYBILL_ACCIDENT_ID AS LOSS_ACCIDENT_ID, l.DAMAGE_PICKUP_WAYBILL_ACCIDENT_ID AS DAMAGE_ACCIDENT_ID, l.ROW_VER
+          FROM DLV_PICKUP_WAYBILL_ITEM l
+          JOIN DLV_PICKUP_REQUEST_ITEM ri ON ri.PICKUP_REQUEST_ITEM_ID = l.PICKUP_REQUEST_ITEM_ID
+          JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ITEM_ID = ri.CLAIM_ITEM_ID
+          LEFT JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = ci.ORDER_ITEM_ID
+          JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
+          JOIN ORD_ORDER o ON o.ORDER_ID = c.ORDER_ID
+         WHERE l.PICKUP_WAYBILL_ID = #{id} ORDER BY l.PICKUP_REQUEST_ITEM_ID</otherwise>
+        </choose>
+    </select>
+
+    <!-- 한 번 이은 사고는 바꾸지 않는다: 비어 있을 때만 -->
+    <update id="linkLine">
+        <choose>
+            <when test="k.name() == 'SHIPMENT'">
+        UPDATE DLV_SHIPMENT_WAYBILL_ITEM SET WAYBILL_ACCIDENT_ID = #{accidentId}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{r.updatedByTypeCd}, UPDATED_BY = #{r.updatedBy}, UPDATED_AT = #{r.updatedAt}
+         WHERE SHIPMENT_WAYBILL_ID = #{r.waybillId} AND SHIPMENT_REQUEST_ITEM_ID = #{r.requestItemId} AND ROW_VER = #{r.rowVer} AND WAYBILL_ACCIDENT_ID IS NULL</when>
+            <otherwise>
+        UPDATE DLV_PICKUP_WAYBILL_ITEM
+           SET <choose><when test="loss">LOSS_PICKUP_WAYBILL_ACCIDENT_ID</when><otherwise>DAMAGE_PICKUP_WAYBILL_ACCIDENT_ID</otherwise></choose> = #{accidentId},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{r.updatedByTypeCd}, UPDATED_BY = #{r.updatedBy}, UPDATED_AT = #{r.updatedAt}
+         WHERE PICKUP_WAYBILL_ID = #{r.waybillId} AND PICKUP_REQUEST_ITEM_ID = #{r.requestItemId} AND ROW_VER = #{r.rowVer}
+           AND <choose><when test="loss">LOSS_PICKUP_WAYBILL_ACCIDENT_ID</when><otherwise>DAMAGE_PICKUP_WAYBILL_ACCIDENT_ID</otherwise></choose> IS NULL</otherwise>
+        </choose>
+    </update>
+
+    <sql id="from">
+        FROM ${k.table} a
+        <choose>
+            <when test="k.name() == 'SHIPMENT'">JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = a.SHIPMENT_WAYBILL_ID JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID</when>
+            <otherwise>JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = a.PICKUP_WAYBILL_ID JOIN DLV_PICKUP s ON s.PICKUP_ID = w.PICKUP_ID</otherwise>
+        </choose>
+        <where>
+            <if test="f.scopes != null">AND s.WAREHOUSE_ID IN <foreach collection="f.scopes" item="x" open="(" separator="," close=")">#{x}</foreach></if>
+            <if test="f.trackingNo != null">AND w.TRACKING_NO = #{f.trackingNo}</if>
+            <if test="f.caseNo != null">AND a.COURIER_CASE_NO = #{f.caseNo}</if>
+            <if test="f.status != null">AND a.ACCIDENT_STATUS_CD = #{f.status}</if>
+            <if test="f.type != null">AND a.ACCIDENT_TYPE_CD = #{f.type}</if>
+            <if test="f.adminId != null">AND a.RESPONSIBLE_ADMIN_USER_ID = #{f.adminId}</if>
+            <if test="f.openOnly">AND a.ACCIDENT_STATUS_CD != 'CLOSED'</if>
+            <if test="f.followupBefore != null">AND a.NEXT_FOLLOWUP_AT &lt; #{f.followupBefore}</if>
+            <if test="f.noticeBefore != null">AND a.ACCIDENT_STATUS_CD = 'RECEIVED' AND a.COURIER_NOTICE_DEADLINE_DT &lt;= #{f.noticeBefore}</if>
+        </where>
+    </sql>
+
+    <!-- 다음 기한 하나: 통지 전이면 통지 기한, 보완 요청을 받았으면 보완 기한, 청구했으면 배상 기한, 그 밖에는 책임 소멸 일자. 끝난 사고는 없다 -->
+    <sql id="deadline">CASE WHEN a.ACCIDENT_STATUS_CD = 'CLOSED' THEN NULL
+                    WHEN a.COURIER_NOTIFIED_AT IS NULL AND a.COURIER_NOTICE_DEADLINE_DT IS NOT NULL THEN 'NOTICE'
+                    WHEN a.SUPPLEMENT_DUE_DT IS NOT NULL AND a.SUPPLEMENT_SUBMITTED_AT IS NULL THEN 'SUPPLEMENT'
+                    WHEN a.COMPENSATION_DUE_DT IS NOT NULL AND a.COMPENSATION_DECIDED_AT IS NULL THEN 'COMPENSATION'
+                    WHEN a.LIABILITY_EXPIRY_DT IS NOT NULL THEN 'LIABILITY' END</sql>
+    <sql id="deadlineDt">CASE <include refid="deadline"/> WHEN 'NOTICE' THEN a.COURIER_NOTICE_DEADLINE_DT WHEN 'SUPPLEMENT' THEN a.SUPPLEMENT_DUE_DT
+                    WHEN 'COMPENSATION' THEN a.COMPENSATION_DUE_DT WHEN 'LIABILITY' THEN a.LIABILITY_EXPIRY_DT END</sql>
+
+    <select id="list" resultType="java.util.LinkedHashMap">
+        SELECT a.${k.idColumn} AS ACCIDENT_ID, a.${k.waybillColumn} AS WAYBILL_ID, w.TRACKING_NO, s.WAREHOUSE_ID, a.ACCIDENT_TYPE_CD, a.ACCIDENT_STATUS_CD, a.STATUS_CHANGED_AT, a.DETECTED_AT,
+               a.COURIER_CASE_NO, a.RESPONSIBLE_ADMIN_USER_ID, (SELECT u.ADMIN_NM FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = a.RESPONSIBLE_ADMIN_USER_ID) AS RESPONSIBLE_ADMIN_NM,
+               a.NEXT_FOLLOWUP_AT, a.COURIER_NOTICE_DEADLINE_DT, a.COURIER_NOTIFIED_AT, a.LIABILITY_EXPIRY_DT, a.COMPENSATION_CLAIM_AMT, a.COMPENSATION_DUE_DT, a.SUPPLEMENT_DUE_DT,
+               a.COMPENSATION_APPROVED_AMT, a.COMPENSATION_RECEIVED_AMT, a.ACCIDENT_CLOSE_REASON_CD, a.ROW_VER,
+               <include refid="deadline"/> AS NEXT_DEADLINE_CD, <include refid="deadlineDt"/> AS NEXT_DEADLINE_DT, DATEDIFF(<include refid="deadlineDt"/>, #{f.today}) AS DAYS_LEFT
+        <include refid="from"/>
+         ORDER BY <if test="f.byDue"><include refid="deadlineDt"/> IS NULL, <include refid="deadlineDt"/>, </if>a.${k.idColumn} DESC LIMIT #{f.size} OFFSET #{f.offset}
+    </select>
+    <select id="count" resultType="long">SELECT COUNT(*) <include refid="from"/></select>
+
+    <select id="history" resultType="java.util.LinkedHashMap">
+        SELECT BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD, STATUS_CHANGE_REASON_CN, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY,
+               (SELECT u.ADMIN_NM FROM SYS_ADMIN_USER u WHERE h.CREATED_BY_TYPE_CD = 'ADMIN' AND u.ADMIN_USER_ID = CAST(h.CREATED_BY AS UNSIGNED)) AS CREATED_BY_ADMIN_NM
+          FROM SYS_STATUS_HIST h WHERE TARGET_TABLE_NM = #{table} AND TARGET_ROW_ID = #{id} ORDER BY CHANGED_AT, STATUS_HIST_ID
+    </select>
+
+    <select id="findPickupRequestIds" resultType="long">
+        SELECT DISTINCT i.PICKUP_REQUEST_ID FROM DLV_PICKUP_WAYBILL_ITEM l JOIN DLV_PICKUP_REQUEST_ITEM i ON i.PICKUP_REQUEST_ITEM_ID = l.PICKUP_REQUEST_ITEM_ID
+         WHERE l.PICKUP_WAYBILL_ID = #{waybillId} ORDER BY i.PICKUP_REQUEST_ID
+    </select>
+
+    <select id="countActiveAdmin" resultType="int">SELECT COUNT(*) FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{id} AND ADMIN_USER_STATUS_CD = 'ACTIVE'</select>
+    <select id="activeAdmins" resultType="java.util.LinkedHashMap">SELECT ADMIN_USER_ID, ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY ADMIN_NM, ADMIN_USER_ID</select>
+    <select id="adminName" resultType="string">SELECT ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{id}</select>
+</mapper>

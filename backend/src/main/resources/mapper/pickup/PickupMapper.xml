@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 배송 회수 쓰기 (배송 DC-244 A~DC-268 A). 잠금 순서: 주문 → 회수 요청 → 요청 상품 → 접수 → 운송장 → 운송장 상품, 표마다 번호 순 -->
+<mapper namespace="com.shop.pickup.mapper.PickupMapper">
+
+    <sql id="ids"><foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach></sql>
+
+    <select id="findPickupIdOfWaybill" resultType="long">SELECT PICKUP_ID FROM DLV_PICKUP_WAYBILL WHERE PICKUP_WAYBILL_ID = #{id}</select>
+
+    <select id="findRequestIdOfItem" resultType="long">SELECT PICKUP_REQUEST_ID FROM DLV_PICKUP_REQUEST_ITEM WHERE PICKUP_REQUEST_ITEM_ID = #{id}</select>
+
+    <select id="findCurrentPickupId" resultType="long">SELECT CURRENT_PICKUP_ID FROM DLV_PICKUP_REQUEST WHERE PICKUP_REQUEST_ID = #{id}</select>
+
+    <!-- 한 접수에 묶였던 요청은 접수 연결 이력으로 찾는다. 접수할 때 정해지고 바뀌지 않는다 (26-1) -->
+    <select id="findRequestIdsOfPickup" resultType="long">
+        SELECT DISTINCT PICKUP_REQUEST_ID FROM DLV_PICKUP_STATUS_HIST WHERE SOURCE_PICKUP_ID = #{id} AND HISTORY_EVENT_TYPE_CD = 'PICKUP_LINKED' ORDER BY PICKUP_REQUEST_ID
+    </select>
+
+    <select id="findOrderIds" resultType="long">SELECT DISTINCT ORDER_ID FROM DLV_PICKUP_REQUEST WHERE PICKUP_REQUEST_ID IN <include refid="ids"/></select>
+
+    <select id="findPickupIds" resultType="long">
+        SELECT DISTINCT SOURCE_PICKUP_ID FROM DLV_PICKUP_STATUS_HIST WHERE PICKUP_REQUEST_ID IN <include refid="ids"/> AND HISTORY_EVENT_TYPE_CD = 'PICKUP_LINKED'
+    </select>
+
+    <select id="findOrderIdOfClaim" resultType="long">SELECT ORDER_ID FROM CLM_CLAIM WHERE CLAIM_NO = #{no}</select>
+
+    <select id="lockOrders" resultType="long">SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID IN <include refid="ids"/> ORDER BY ORDER_ID FOR UPDATE</select>
+
+    <select id="lockRequests" resultType="com.shop.pickup.domain.PickupRows$Request">
+        SELECT r.PICKUP_REQUEST_ID, r.PICKUP_REASON_CD, r.PICKUP_REQUEST_KEY_VAL, r.ORDER_ID, r.CLAIM_ID, r.PICKUP_REQUEST_STATUS_CD, r.REQUESTED_AT,
+               r.STATUS_CHANGED_AT, r.INTERNAL_PICKUP_TARGET_DT, r.FIRST_BOX_ARRIVED_AT, r.LAST_BOX_ARRIVED_AT, r.WAREHOUSE_ID, r.DESIRED_PICKUP_DT, r.SENDER_NM,
+               r.SENDER_MOBILE_PHONE_NUMBER_ENC, r.POSTAL_CODE_VAL, r.LEGAL_DONG_CD, r.ROAD_ADDR, r.LOT_NUMBER_ADDR, r.DETAIL_ADDRESS_ENC, r.PICKUP_PLACE_CD,
+               r.PICKUP_REQUEST_ENC, r.PICKUP_RETRY_CNT, r.LAST_PICKUP_FAILURE_REASON_CD, r.CURRENT_PICKUP_ID, r.PICKUP_REQUEST_CANCEL_REASON_CD,
+               r.PICKUP_MANUAL_CHECK_REASON_CD, r.MANUAL_CHECK_FLAGGED_AT, r.MANUAL_CHECK_RESOLVED_AT, r.ROW_VER, r.PII_RETENTION_REASON_CD, r.PII_RETENTION_BASE_DT,
+               r.PII_RETENTION_END_DT,
+               c.CLAIM_STATUS_CD, c.REQUEST_GROUP_NO
+          FROM DLV_PICKUP_REQUEST r
+          JOIN CLM_CLAIM c ON c.CLAIM_ID = r.CLAIM_ID
+         WHERE r.PICKUP_REQUEST_ID IN <include refid="ids"/>
+         ORDER BY r.PICKUP_REQUEST_ID
+         <if test="lock">FOR UPDATE OF r</if>
+    </select>
+
+    <select id="lockItems" resultType="com.shop.pickup.domain.PickupRows$Item">
+        SELECT i.PICKUP_REQUEST_ITEM_ID, i.PICKUP_REQUEST_ID, i.CLAIM_ITEM_ID, i.SKU_ID, i.PICKUP_REQUEST_ITEM_STATUS_CD, i.STATUS_CHANGED_AT, i.REQUEST_QTY,
+               i.CANCELED_QTY, i.BOOKED_QTY, i.PICKED_UP_QTY, i.ARRIVED_QTY, i.NOT_ARRIVED_QTY, i.EXCESS_ARRIVED_QTY, i.COURIER_LOST_QTY, i.COURIER_DAMAGED_QTY,
+               i.FIRST_ARRIVED_AT, i.LAST_ARRIVED_AT, i.LAST_CANCELED_AT, i.LAST_CANCEL_REASON_CD, i.EXCESS_HANDLING_CD, i.EXCESS_HANDLED_AT,
+               i.EXCESS_HANDLED_BY_ADMIN_USER_ID, i.ROW_VER,
+               COALESCE(ci.INSPECTED_AT, CASE WHEN ci.APPROVED_QTY &gt; 0 THEN ci.UPDATED_AT END) AS INSPECTED_AT
+          FROM DLV_PICKUP_REQUEST_ITEM i
+          JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ITEM_ID = i.CLAIM_ITEM_ID
+         WHERE i.PICKUP_REQUEST_ID IN <include refid="ids"/>
+         ORDER BY i.PICKUP_REQUEST_ITEM_ID
+         <if test="lock">FOR UPDATE OF i</if>
+    </select>
+
+    <select id="lockPickups" resultType="com.shop.pickup.domain.PickupRows$Pickup">
+        SELECT p.PICKUP_ID, p.PICKUP_BOOKING_KEY_VAL, p.COURIER_BOOKING_NO, p.PICKUP_STATUS_CD, p.STATUS_CHANGED_AT, p.PICKUP_BOOKED_AT, p.SCHEDULED_VISIT_DT,
+               p.DELIVERED_AT, p.PICKUP_FAILURE_REASON_CD, p.PICKUP_CANCEL_REASON_CD, p.SENDER_NM, p.SENDER_MOBILE_PHONE_NUMBER_ENC, p.POSTAL_CODE_VAL, p.ROAD_ADDR,
+               p.LOT_NUMBER_ADDR, p.DETAIL_ADDRESS_ENC, p.PICKUP_PLACE_CD, p.PICKUP_REQUEST_ENC, p.REMOTE_AREA_CD, p.REMOTE_AREA_POSTCODE_ID, p.WAREHOUSE_ID,
+               p.ROW_VER, p.PII_RETENTION_REASON_CD, p.PII_RETENTION_BASE_DT, p.PII_RETENTION_END_DT
+          FROM DLV_PICKUP p
+         WHERE p.PICKUP_ID IN <include refid="ids"/>
+         ORDER BY p.PICKUP_ID
+         <if test="lock">FOR UPDATE</if>
+    </select>
+
+    <select id="lockWaybills" resultType="com.shop.pickup.domain.PickupRows$Waybill">
+        SELECT w.PICKUP_WAYBILL_ID, w.PICKUP_ID, w.TRACKING_NO, w.EXTERNAL_VENDOR_ID, w.COURIER_CUSTOMER_CD, w.PICKUP_WAYBILL_STATUS_CD, w.STATUS_EVENT_OCCURRED_AT,
+               w.WAYBILL_ISSUED_AT, w.PICKED_UP_AT, w.EXPECTED_DELIVERY_DT, w.DELIVERED_AT, w.DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL, w.MANUAL_DELIVERY_BASIS_CN,
+               w.MANUAL_DELIVERY_INPUT_AT, w.MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID, w.BOX_SIZE_CD, w.WEIGHT_GRAM_VAL, w.DECLARED_VALUE_AMT, w.COURIER_RATE_ID,
+               w.BASE_FREIGHT_AMT, w.SURCHARGE_FREIGHT_AMT, w.FREIGHT_BEARER_CD, w.PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD, w.MANUAL_CHECK_FLAGGED_AT,
+               w.MANUAL_CHECK_RESOLVED_AT, w.ROW_VER
+          FROM DLV_PICKUP_WAYBILL w
+         WHERE w.PICKUP_ID IN <include refid="ids"/>
+         ORDER BY w.PICKUP_WAYBILL_ID
+         <if test="lock">FOR UPDATE</if>
+    </select>
+
+    <select id="lockLines" resultType="com.shop.pickup.domain.PickupRows$Line">
+        SELECT l.PICKUP_WAYBILL_ID, l.PICKUP_REQUEST_ITEM_ID, l.BOOKED_QTY, l.COUNTED_QTY, l.COUNT_METHOD_CD, l.COUNTED_AT, l.COUNTED_BY_ADMIN_USER_ID,
+               l.COURIER_LOST_QTY, l.NOT_PACKED_QTY, l.OTHER_BOX_QTY, l.COURIER_DAMAGED_QTY, l.DIFFERENCE_RESOLVED_AT, l.DIFFERENCE_RESOLVED_BY_ADMIN_USER_ID,
+               l.LOSS_PICKUP_WAYBILL_ACCIDENT_ID, l.DAMAGE_PICKUP_WAYBILL_ACCIDENT_ID, l.PREVIOUS_COUNTED_QTY, l.COUNT_CORRECTED_AT,
+               l.COUNT_CORRECTED_BY_ADMIN_USER_ID, l.COUNT_CORRECTION_REASON_CN, l.ROW_VER
+          FROM DLV_PICKUP_WAYBILL_ITEM l
+         WHERE l.PICKUP_WAYBILL_ID IN <include refid="ids"/>
+         ORDER BY l.PICKUP_WAYBILL_ID, l.PICKUP_REQUEST_ITEM_ID
+         <if test="lock">FOR UPDATE</if>
+    </select>
+
+    <select id="lockSource" resultType="com.shop.pickup.domain.PickupRows$Source">
+        SELECT c.CLAIM_ID, c.ORDER_ID, c.CLAIM_TYPE_CD, c.CLAIM_STATUS_CD, c.APPROVED_AT, d.RECIPIENT_NM AS SENDER_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC AS SENDER_MOBILE_PHONE_NUMBER_ENC,
+               d.POSTAL_CODE_VAL, d.LEGAL_DONG_CD, d.ROAD_ADDR, d.LOT_NUMBER_ADDR, d.DETAIL_ADDRESS_ENC, d.DELIVERY_PLACE_CD AS PICKUP_PLACE_CD,
+               d.PII_RETENTION_REASON_CD, d.PII_RETENTION_BASE_DT, d.PII_RETENTION_END_DT, d.PII_PURGED_AT
+          FROM CLM_CLAIM c JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = c.ORDER_ID
+         WHERE c.CLAIM_NO = #{claimNo}
+           FOR UPDATE OF c
+    </select>
+
+    <!-- 창고는 그 상품을 마지막으로 보낸 창고 (1차 반품 확인과 같은 기준) -->
+    <select id="findSourceItems" resultType="com.shop.pickup.domain.PickupRows$SourceItem">
+        SELECT ci.CLAIM_ITEM_ID, oi.SKU_ID, ci.REQUESTED_QTY - ci.APPROVED_QTY - ci.REJECTED_QTY AS OPEN_QTY,
+               (SELECT s.WAREHOUSE_ID FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+                         JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID
+                 WHERE ri.ORDER_ITEM_ID = ci.ORDER_ITEM_ID AND s.SHIPPED_AT IS NOT NULL ORDER BY s.SHIPMENT_ID DESC LIMIT 1) AS WAREHOUSE_ID
+          FROM CLM_CLAIM_ITEM ci JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ci.ORDER_ITEM_ID
+         WHERE ci.CLAIM_ID = #{claimId} AND ci.CLAIM_ITEM_KIND_CD = 'ORDER_ITEM'
+         ORDER BY ci.CLAIM_ITEM_ID
+    </select>
+
+    <select id="countRequestsOfClaim" resultType="int">SELECT COUNT(*) FROM DLV_PICKUP_REQUEST WHERE CLAIM_ID = #{claimId}</select>
+
+    <!-- 다른 관리자가 확인한 택배사 근거 행만 쓴다. 우편번호와 법정동이 모두 맞는 행이 먼저 (27-1, DC-253 B) -->
+    <select id="findArea" resultType="com.shop.pickup.domain.PickupRows$Area">
+        SELECT REMOTE_AREA_POSTCODE_ID, REMOTE_AREA_CD, PICKUP_AVAILABLE_YN, PICKUP_ADDITIONAL_DAY_CNT
+          FROM DLV_REMOTE_AREA_POSTCODE
+         WHERE POSTAL_CODE_VAL = #{postalCode} AND (LEGAL_DONG_CD IS NULL OR LEGAL_DONG_CD = #{legalDongCd}) AND DELETED_AT IS NULL
+           AND APPLY_START_DT &lt;= #{dt} AND (APPLY_END_DT IS NULL OR APPLY_END_DT &gt;= #{dt})
+           AND BASIS_SOURCE_CD IN ('COURIER_CONTRACT', 'COURIER_NOTICE') AND VERIFIED_AT IS NOT NULL
+         ORDER BY LEGAL_DONG_CD IS NULL, APPLY_START_DT DESC, REMOTE_AREA_POSTCODE_ID DESC
+         LIMIT 1
+    </select>
+
+    <select id="findCourierCustomerCd" resultType="string">SELECT COURIER_CUSTOMER_CD FROM SCM_WAREHOUSE WHERE WAREHOUSE_ID = #{id}</select>
+
+    <select id="countPickupsWithKeyPrefix" resultType="int">SELECT COUNT(*) FROM DLV_PICKUP WHERE PICKUP_BOOKING_KEY_VAL LIKE CONCAT(#{prefix}, '%')</select>
+
+    <insert id="insertRequest" useGeneratedKeys="true" keyProperty="pickupRequestId">
+        INSERT INTO DLV_PICKUP_REQUEST (PICKUP_REASON_CD, PICKUP_REQUEST_KEY_VAL, ORDER_ID, CLAIM_ID, PICKUP_REQUEST_STATUS_CD, REQUESTED_AT, STATUS_CHANGED_AT, INTERNAL_PICKUP_TARGET_DT,
+            FIRST_BOX_ARRIVED_AT, LAST_BOX_ARRIVED_AT, WAREHOUSE_ID, DESIRED_PICKUP_DT, SENDER_NM, SENDER_MOBILE_PHONE_NUMBER_ENC, POSTAL_CODE_VAL, LEGAL_DONG_CD,
+            ROAD_ADDR, LOT_NUMBER_ADDR, DETAIL_ADDRESS_ENC, PICKUP_PLACE_CD, PICKUP_REQUEST_ENC, PICKUP_RETRY_CNT, LAST_PICKUP_FAILURE_REASON_CD,
+            CURRENT_PICKUP_ID, PICKUP_REQUEST_CANCEL_REASON_CD, PICKUP_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT, ROW_VER,
+            PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{pickupReasonCd}, #{pickupRequestKeyVal}, #{orderId}, #{claimId}, #{pickupRequestStatusCd}, #{requestedAt}, #{statusChangedAt},
+            #{internalPickupTargetDt}, #{firstBoxArrivedAt}, #{lastBoxArrivedAt}, #{warehouseId}, #{desiredPickupDt}, #{senderNm}, #{senderMobilePhoneNumberEnc},
+            #{postalCodeVal}, #{legalDongCd}, #{roadAddr}, #{lotNumberAddr}, #{detailAddressEnc}, #{pickupPlaceCd}, #{pickupRequestEnc}, #{pickupRetryCnt},
+            #{lastPickupFailureReasonCd}, #{currentPickupId}, #{pickupRequestCancelReasonCd}, #{pickupManualCheckReasonCd}, #{manualCheckFlaggedAt},
+            #{manualCheckResolvedAt}, #{rowVer}, #{piiRetentionReasonCd}, #{piiRetentionBaseDt}, #{piiRetentionEndDt}, #{createdByTypeCd}, #{createdBy},
+            #{createdAt})
+    </insert>
+
+    <insert id="insertItem" useGeneratedKeys="true" keyProperty="pickupRequestItemId">
+        INSERT INTO DLV_PICKUP_REQUEST_ITEM (PICKUP_REQUEST_ID, CLAIM_ITEM_ID, SKU_ID, PICKUP_REQUEST_ITEM_STATUS_CD, STATUS_CHANGED_AT, REQUEST_QTY, CANCELED_QTY, BOOKED_QTY, PICKED_UP_QTY,
+            ARRIVED_QTY, NOT_ARRIVED_QTY, EXCESS_ARRIVED_QTY, COURIER_LOST_QTY, COURIER_DAMAGED_QTY, FIRST_ARRIVED_AT, LAST_ARRIVED_AT, LAST_CANCELED_AT,
+            LAST_CANCEL_REASON_CD, EXCESS_HANDLING_CD, EXCESS_HANDLED_AT, EXCESS_HANDLED_BY_ADMIN_USER_ID, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{pickupRequestId}, #{claimItemId}, #{skuId}, #{pickupRequestItemStatusCd}, #{statusChangedAt}, #{requestQty}, #{canceledQty}, #{bookedQty},
+            #{pickedUpQty}, #{arrivedQty}, #{notArrivedQty}, #{excessArrivedQty}, #{courierLostQty}, #{courierDamagedQty}, #{firstArrivedAt}, #{lastArrivedAt},
+            #{lastCanceledAt}, #{lastCancelReasonCd}, #{excessHandlingCd}, #{excessHandledAt}, #{excessHandledByAdminUserId}, #{rowVer}, #{createdByTypeCd},
+            #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertPickup" useGeneratedKeys="true" keyProperty="pickupId">
+        INSERT INTO DLV_PICKUP (PICKUP_BOOKING_KEY_VAL, COURIER_BOOKING_NO, PICKUP_STATUS_CD, STATUS_CHANGED_AT, PICKUP_BOOKED_AT, SCHEDULED_VISIT_DT, DELIVERED_AT,
+            PICKUP_FAILURE_REASON_CD, PICKUP_CANCEL_REASON_CD, SENDER_NM, SENDER_MOBILE_PHONE_NUMBER_ENC, POSTAL_CODE_VAL, ROAD_ADDR, LOT_NUMBER_ADDR,
+            DETAIL_ADDRESS_ENC, PICKUP_PLACE_CD, PICKUP_REQUEST_ENC, REMOTE_AREA_CD, REMOTE_AREA_POSTCODE_ID, WAREHOUSE_ID, ROW_VER, PII_RETENTION_REASON_CD,
+            PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{pickupBookingKeyVal}, #{courierBookingNo}, #{pickupStatusCd}, #{statusChangedAt}, #{pickupBookedAt}, #{scheduledVisitDt}, #{deliveredAt},
+            #{pickupFailureReasonCd}, #{pickupCancelReasonCd}, #{senderNm}, #{senderMobilePhoneNumberEnc}, #{postalCodeVal}, #{roadAddr}, #{lotNumberAddr},
+            #{detailAddressEnc}, #{pickupPlaceCd}, #{pickupRequestEnc}, #{remoteAreaCd}, #{remoteAreaPostcodeId}, #{warehouseId}, #{rowVer},
+            #{piiRetentionReasonCd}, #{piiRetentionBaseDt}, #{piiRetentionEndDt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertWaybill" useGeneratedKeys="true" keyProperty="pickupWaybillId">
+        INSERT INTO DLV_PICKUP_WAYBILL (PICKUP_ID, TRACKING_NO, EXTERNAL_VENDOR_ID, COURIER_CUSTOMER_CD, PICKUP_WAYBILL_STATUS_CD, STATUS_EVENT_OCCURRED_AT, WAYBILL_ISSUED_AT, PICKED_UP_AT,
+            EXPECTED_DELIVERY_DT, DELIVERED_AT, DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL, MANUAL_DELIVERY_BASIS_CN, MANUAL_DELIVERY_INPUT_AT,
+            MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID, BOX_SIZE_CD, WEIGHT_GRAM_VAL, DECLARED_VALUE_AMT, COURIER_RATE_ID, BASE_FREIGHT_AMT, SURCHARGE_FREIGHT_AMT,
+            FREIGHT_BEARER_CD, PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY,
+            CREATED_AT)
+        VALUES (#{pickupId}, #{trackingNo}, #{externalVendorId}, #{courierCustomerCd}, #{pickupWaybillStatusCd}, #{statusEventOccurredAt}, #{waybillIssuedAt},
+            #{pickedUpAt}, #{expectedDeliveryDt}, #{deliveredAt}, #{deliveryEvidenceCourierEventRawVal}, #{manualDeliveryBasisCn}, #{manualDeliveryInputAt},
+            #{manualDeliveryInputByAdminUserId}, #{boxSizeCd}, #{weightGramVal}, #{declaredValueAmt}, #{courierRateId}, #{baseFreightAmt}, #{surchargeFreightAmt},
+            #{freightBearerCd}, #{pickupWaybillManualCheckReasonCd}, #{manualCheckFlaggedAt}, #{manualCheckResolvedAt}, #{rowVer}, #{createdByTypeCd},
+            #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertLine">
+        INSERT INTO DLV_PICKUP_WAYBILL_ITEM (PICKUP_WAYBILL_ID, PICKUP_REQUEST_ITEM_ID, BOOKED_QTY, COUNTED_QTY, COUNT_METHOD_CD, COUNTED_AT, COUNTED_BY_ADMIN_USER_ID, COURIER_LOST_QTY,
+            NOT_PACKED_QTY, OTHER_BOX_QTY, COURIER_DAMAGED_QTY, DIFFERENCE_RESOLVED_AT, DIFFERENCE_RESOLVED_BY_ADMIN_USER_ID, LOSS_PICKUP_WAYBILL_ACCIDENT_ID,
+            DAMAGE_PICKUP_WAYBILL_ACCIDENT_ID, PREVIOUS_COUNTED_QTY, COUNT_CORRECTED_AT, COUNT_CORRECTED_BY_ADMIN_USER_ID, COUNT_CORRECTION_REASON_CN, ROW_VER,
+            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{pickupWaybillId}, #{pickupRequestItemId}, #{bookedQty}, #{countedQty}, #{countMethodCd}, #{countedAt}, #{countedByAdminUserId}, #{courierLostQty},
+            #{notPackedQty}, #{otherBoxQty}, #{courierDamagedQty}, #{differenceResolvedAt}, #{differenceResolvedByAdminUserId}, #{lossPickupWaybillAccidentId},
+            #{damagePickupWaybillAccidentId}, #{previousCountedQty}, #{countCorrectedAt}, #{countCorrectedByAdminUserId}, #{countCorrectionReasonCn}, #{rowVer},
+            #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertHist" useGeneratedKeys="true" keyProperty="pickupStatusHistId">
+        INSERT INTO DLV_PICKUP_STATUS_HIST (PICKUP_REQUEST_ID, PICKUP_ID, TARGET_ROW_VER, HISTORY_EVENT_TYPE_CD, BEFORE_STATUS_CD, AFTER_STATUS_CD, PICKUP_STATUS_CHANGE_REASON_CD,
+            CHANGE_REASON_CN, CHANGED_AT, CHANGED_ITEMS_JSON, VALID_WAYBILL_CNT, ARRIVED_WAYBILL_CNT, LOST_WAYBILL_CNT, FAILED_WAYBILL_CNT, SOURCE_PICKUP_ID,
+            SOURCE_PICKUP_REQUEST_ITEM_ID, SOURCE_PICKUP_WAYBILL_ID, SOURCE_PICKUP_TRACKING_EVENT_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{pickupRequestId}, #{pickupId}, #{targetRowVer}, #{historyEventTypeCd}, #{beforeStatusCd}, #{afterStatusCd}, #{pickupStatusChangeReasonCd},
+            #{changeReasonCn}, #{changedAt}, #{changedItemsJson}, #{validWaybillCnt}, #{arrivedWaybillCnt}, #{lostWaybillCnt}, #{failedWaybillCnt},
+            #{sourcePickupId}, #{sourcePickupRequestItemId}, #{sourcePickupWaybillId}, #{sourcePickupTrackingEventId}, #{createdByTypeCd}, #{createdBy},
+            #{createdAt})
+    </insert>
+
+    <insert id="insertEvent" useGeneratedKeys="true" keyProperty="pickupTrackingEventId">
+        INSERT INTO DLV_PICKUP_TRACKING_EVENT (PICKUP_WAYBILL_ID, EVENT_DEDUP_KEY_VAL, EVENT_SOURCE_CD, COURIER_EVENT_CD, COURIER_EVENT_NM, PICKUP_WAYBILL_STATUS_CD, EVENT_OCCURRED_AT, RECEIVED_AT,
+            LOCATION_NM, COURIER_LOCATION_CD, STATUS_DECISION_CD, STATUS_DECIDED_AT, PREVIOUS_PICKUP_WAYBILL_STATUS_CD, INVALIDATED_AT, COURIER_FAILURE_REASON_CD,
+            PICKUP_FAILURE_REASON_CD, REVISIT_SCHEDULED_DT, COURIER_INGEST_CHANNEL_CD, COURIER_EVENT_ID_VAL, COURIER_EVENT_SEQUENCE_NO, SOURCE_INTERFACE_LOG_ID,
+            SOURCE_INTERFACE_REQUESTED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{pickupWaybillId}, #{eventDedupKeyVal}, #{eventSourceCd}, #{courierEventCd}, #{courierEventNm}, #{pickupWaybillStatusCd}, #{eventOccurredAt},
+            #{receivedAt}, #{locationNm}, #{courierLocationCd}, #{statusDecisionCd}, #{statusDecidedAt}, #{previousPickupWaybillStatusCd}, #{invalidatedAt},
+            #{courierFailureReasonCd}, #{pickupFailureReasonCd}, #{revisitScheduledDt}, #{courierIngestChannelCd}, #{courierEventIdVal}, #{courierEventSequenceNo},
+            #{sourceInterfaceLogId}, #{sourceInterfaceRequestedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertCourierLog" useGeneratedKeys="true" keyProperty="courierInterfaceLogId">
+        INSERT INTO DLV_COURIER_INTERFACE_LOG (BATCH_RUN_ID, REQUESTED_AT, EXTERNAL_VENDOR_ID, COURIER_API_TYPE_CD, REQUEST_KEY_VAL, API_CALL_RESULT_CD, COURIER_RESULT_CD, RESPONDED_AT,
+            ELAPSED_MILLISECOND_CNT, RECEIVED_EVENT_CNT, STORED_EVENT_CNT, DUPLICATE_EVENT_CNT, REJECTED_EVENT_CNT, PICKUP_REQUEST_ID, PICKUP_ID,
+            PICKUP_WAYBILL_ID, TRACKING_NO, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{batchRunId}, #{requestedAt}, #{externalVendorId}, #{courierApiTypeCd}, #{requestKeyVal}, #{apiCallResultCd}, #{courierResultCd}, #{respondedAt},
+            #{elapsedMillisecondCnt}, #{receivedEventCnt}, #{storedEventCnt}, #{duplicateEventCnt}, #{rejectedEventCnt}, #{pickupRequestId}, #{pickupId},
+            #{pickupWaybillId}, #{trackingNo}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateRequest">
+        UPDATE DLV_PICKUP_REQUEST
+           SET PICKUP_REQUEST_STATUS_CD = #{pickupRequestStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, FIRST_BOX_ARRIVED_AT = #{firstBoxArrivedAt},
+               LAST_BOX_ARRIVED_AT = #{lastBoxArrivedAt}, SENDER_NM = #{senderNm}, SENDER_MOBILE_PHONE_NUMBER_ENC = #{senderMobilePhoneNumberEnc},
+               POSTAL_CODE_VAL = #{postalCodeVal}, LEGAL_DONG_CD = #{legalDongCd}, ROAD_ADDR = #{roadAddr}, LOT_NUMBER_ADDR = #{lotNumberAddr},
+               DETAIL_ADDRESS_ENC = #{detailAddressEnc}, PICKUP_PLACE_CD = #{pickupPlaceCd}, PICKUP_REQUEST_ENC = #{pickupRequestEnc},
+               PICKUP_RETRY_CNT = #{pickupRetryCnt}, LAST_PICKUP_FAILURE_REASON_CD = #{lastPickupFailureReasonCd}, CURRENT_PICKUP_ID = #{currentPickupId},
+               PICKUP_REQUEST_CANCEL_REASON_CD = #{pickupRequestCancelReasonCd}, PICKUP_MANUAL_CHECK_REASON_CD = #{pickupManualCheckReasonCd},
+               MANUAL_CHECK_FLAGGED_AT = #{manualCheckFlaggedAt}, MANUAL_CHECK_RESOLVED_AT = #{manualCheckResolvedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PICKUP_REQUEST_ID = #{pickupRequestId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <update id="updateItem">
+        UPDATE DLV_PICKUP_REQUEST_ITEM
+           SET PICKUP_REQUEST_ITEM_STATUS_CD = #{pickupRequestItemStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, CANCELED_QTY = #{canceledQty},
+               BOOKED_QTY = #{bookedQty}, PICKED_UP_QTY = #{pickedUpQty}, ARRIVED_QTY = #{arrivedQty}, NOT_ARRIVED_QTY = #{notArrivedQty},
+               EXCESS_ARRIVED_QTY = #{excessArrivedQty}, COURIER_LOST_QTY = #{courierLostQty}, COURIER_DAMAGED_QTY = #{courierDamagedQty},
+               FIRST_ARRIVED_AT = #{firstArrivedAt}, LAST_ARRIVED_AT = #{lastArrivedAt}, LAST_CANCELED_AT = #{lastCanceledAt},
+               LAST_CANCEL_REASON_CD = #{lastCancelReasonCd}, EXCESS_HANDLING_CD = #{excessHandlingCd}, EXCESS_HANDLED_AT = #{excessHandledAt},
+               EXCESS_HANDLED_BY_ADMIN_USER_ID = #{excessHandledByAdminUserId}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd},
+               UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PICKUP_REQUEST_ITEM_ID = #{pickupRequestItemId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <update id="updatePickup">
+        UPDATE DLV_PICKUP
+           SET COURIER_BOOKING_NO = #{courierBookingNo}, PICKUP_STATUS_CD = #{pickupStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt},
+               SCHEDULED_VISIT_DT = #{scheduledVisitDt}, DELIVERED_AT = #{deliveredAt}, PICKUP_FAILURE_REASON_CD = #{pickupFailureReasonCd},
+               PICKUP_CANCEL_REASON_CD = #{pickupCancelReasonCd}, PICKUP_REQUEST_ENC = #{pickupRequestEnc}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PICKUP_ID = #{pickupId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <update id="updateWaybill">
+        UPDATE DLV_PICKUP_WAYBILL
+           SET PICKUP_WAYBILL_STATUS_CD = #{pickupWaybillStatusCd}, STATUS_EVENT_OCCURRED_AT = #{statusEventOccurredAt}, PICKED_UP_AT = #{pickedUpAt},
+               EXPECTED_DELIVERY_DT = #{expectedDeliveryDt}, DELIVERED_AT = #{deliveredAt},
+               DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL = #{deliveryEvidenceCourierEventRawVal}, MANUAL_DELIVERY_BASIS_CN = #{manualDeliveryBasisCn},
+               MANUAL_DELIVERY_INPUT_AT = #{manualDeliveryInputAt}, MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID = #{manualDeliveryInputByAdminUserId},
+               WEIGHT_GRAM_VAL = #{weightGramVal}, COURIER_RATE_ID = #{courierRateId}, BASE_FREIGHT_AMT = #{baseFreightAmt},
+               SURCHARGE_FREIGHT_AMT = #{surchargeFreightAmt}, FREIGHT_BEARER_CD = #{freightBearerCd},
+               PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD = #{pickupWaybillManualCheckReasonCd}, MANUAL_CHECK_FLAGGED_AT = #{manualCheckFlaggedAt},
+               MANUAL_CHECK_RESOLVED_AT = #{manualCheckResolvedAt}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy},
+               UPDATED_AT = #{updatedAt}
+         WHERE PICKUP_WAYBILL_ID = #{pickupWaybillId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <update id="updateLine">
+        UPDATE DLV_PICKUP_WAYBILL_ITEM
+           SET COUNTED_QTY = #{countedQty}, COUNT_METHOD_CD = #{countMethodCd}, COUNTED_AT = #{countedAt}, COUNTED_BY_ADMIN_USER_ID = #{countedByAdminUserId},
+               COURIER_LOST_QTY = #{courierLostQty}, NOT_PACKED_QTY = #{notPackedQty}, OTHER_BOX_QTY = #{otherBoxQty}, COURIER_DAMAGED_QTY = #{courierDamagedQty},
+               DIFFERENCE_RESOLVED_AT = #{differenceResolvedAt}, DIFFERENCE_RESOLVED_BY_ADMIN_USER_ID = #{differenceResolvedByAdminUserId},
+               PREVIOUS_COUNTED_QTY = #{previousCountedQty}, COUNT_CORRECTED_AT = #{countCorrectedAt},
+               COUNT_CORRECTED_BY_ADMIN_USER_ID = #{countCorrectedByAdminUserId}, COUNT_CORRECTION_REASON_CN = #{countCorrectionReasonCn}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PICKUP_WAYBILL_ID = #{pickupWaybillId} AND PICKUP_REQUEST_ITEM_ID = #{pickupRequestItemId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <!-- 호출 결과는 한 번만 적는다 -->
+    <update id="updateCourierLog">
+        UPDATE DLV_COURIER_INTERFACE_LOG
+           SET API_CALL_RESULT_CD = #{apiCallResultCd}, COURIER_RESULT_CD = #{courierResultCd}, RESPONDED_AT = #{respondedAt}, ELAPSED_MILLISECOND_CNT = #{elapsedMillisecondCnt},
+               RECEIVED_EVENT_CNT = #{receivedEventCnt}, STORED_EVENT_CNT = #{storedEventCnt}, DUPLICATE_EVENT_CNT = #{duplicateEventCnt}, REJECTED_EVENT_CNT = #{rejectedEventCnt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE COURIER_INTERFACE_LOG_ID = #{courierInterfaceLogId} AND REQUESTED_AT = #{requestedAt} AND API_CALL_RESULT_CD = 'IN_PROGRESS'
+    </update>
+
+    <select id="findEvents" resultType="com.shop.pickup.domain.PickupRows$Event">
+        SELECT e.PICKUP_TRACKING_EVENT_ID, e.PICKUP_WAYBILL_ID, e.EVENT_DEDUP_KEY_VAL, e.EVENT_SOURCE_CD, e.COURIER_EVENT_CD, e.COURIER_EVENT_NM,
+               e.PICKUP_WAYBILL_STATUS_CD, e.EVENT_OCCURRED_AT, e.RECEIVED_AT, e.LOCATION_NM, e.COURIER_LOCATION_CD, e.STATUS_DECISION_CD, e.STATUS_DECIDED_AT,
+               e.PREVIOUS_PICKUP_WAYBILL_STATUS_CD, e.INVALIDATED_AT, e.COURIER_FAILURE_REASON_CD, e.PICKUP_FAILURE_REASON_CD, e.REVISIT_SCHEDULED_DT,
+               e.COURIER_INGEST_CHANNEL_CD, e.COURIER_EVENT_ID_VAL, e.COURIER_EVENT_SEQUENCE_NO, e.SOURCE_INTERFACE_LOG_ID, e.SOURCE_INTERFACE_REQUESTED_AT
+          FROM DLV_PICKUP_TRACKING_EVENT e
+         WHERE e.PICKUP_WAYBILL_ID = #{id}
+         ORDER BY e.EVENT_OCCURRED_AT, e.PICKUP_TRACKING_EVENT_ID
+    </select>
+
+    <update id="countDuplicateEvent">
+        UPDATE DLV_PICKUP_TRACKING_EVENT
+           SET DUPLICATE_RECEIVED_CNT = DUPLICATE_RECEIVED_CNT + 1, LAST_DUPLICATE_RECEIVED_AT = #{receivedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE PICKUP_WAYBILL_ID = #{pickupWaybillId} AND EVENT_DEDUP_KEY_VAL = #{eventDedupKeyVal} AND EVENT_OCCURRED_AT = #{eventOccurredAt}
+    </update>
+
+    <!-- 주문 행을 잠근 뒤에만 부른다. 클레임 상태는 바뀌지 않아 상태 이력과 행 버전은 그대로 둔다 -->
+    <update id="updateClaimPickupMethod">
+        UPDATE CLM_CLAIM SET PICKUP_METHOD_CD = #{pickupMethodCd}, PICKUP_DUE_AT = #{pickupDueAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE CLAIM_ID = #{claimId} AND CLAIM_STATUS_CD NOT IN ('WITHDRAWN', 'REJECTED', 'COMPLETED')
+    </update>
+</mapper>

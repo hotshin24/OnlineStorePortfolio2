@@ -65,9 +65,12 @@ public class PaymentService {
     private final ShipmentRequestService shipmentRequests;
     private final RefundRequestService refunds;
     private final com.shop.order.service.ResaleCheckService resale;
+    private final com.shop.member.eligibility.EmployeeOrderGuard employees;
+    private final com.shop.order.service.OrderHoldService holds;
     private final NotificationService notifications;
     private final com.shop.product.service.ProductOrderService products;
     private final PaymentFailureGuard guard;
+    private final com.shop.member.sanction.SanctionGuard sanctions;
     private final List<PgClient> pgClients;
     private final PaymentPolicy props;
     private final TransactionTemplate tx;
@@ -77,10 +80,14 @@ public class PaymentService {
     public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, RefundRequestService refunds,
                           List<PgClient> pgClients, PaymentPolicy props, PlatformTransactionManager tm, Clock clock, NotificationService notifications,
                           com.shop.product.service.ProductOrderService products,
-                          com.shop.order.service.ResaleCheckService resale, PaymentFailureGuard guard, com.shop.delivery.service.DeliveryAreas areas) {
+                          com.shop.order.service.ResaleCheckService resale, com.shop.member.eligibility.EmployeeOrderGuard employees, com.shop.order.service.OrderHoldService holds, PaymentFailureGuard guard, com.shop.delivery.service.DeliveryAreas areas,
+                          com.shop.member.sanction.SanctionGuard sanctions) {
+        this.sanctions = sanctions;
         this.areas = areas;
         this.guard = guard;
         this.resale = resale;
+        this.employees = employees;
+        this.holds = holds;
         this.notifications = notifications;
         this.products = products;
         this.mapper = mapper;
@@ -117,8 +124,12 @@ public class PaymentService {
                 if (existing.orderId == o.orderId && "ORDER".equals(existing.paymentPurposeCd)) return new StartResult(existing.paymentNo, false);
                 throw keyReused();
             }
+            sanctions.require(memberId, com.shop.member.sanction.SanctionRules.Type.PAYMENT);   // 결제 제한 (2차 제재). 이미 시작한 결제의 승인은 막지 않는다
             if (!"PAYMENT_PENDING".equals(o.orderStatusCd))
                 throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE, "결제할 수 없는 주문입니다. (" + o.orderStatusCd + ")");
+            employees.requirePayable(o.orderId);   // 거짓 인증이나 강제 취소로 끝난 임직원의 할인 주문 (C-335 조건부 A)
+            if (req.expectedPaymentAmt() != null && req.expectedPaymentAmt() != o.paymentAmt)
+                throw new BusinessException(ErrorCode.ORDER_AMOUNT_CHANGED, "화면에 보인 금액과 주문 금액이 다릅니다. 다시 확인하세요.", java.util.Map.of("paymentAmt", o.paymentAmt));
             // 기한은 주문 일시 + 고른 수단의 기한 (구현 IM-963 A). 거부하면 주문의 기한은 그대로라 기한이 더 긴 다른 수단은 고를 수 있다
             LocalDateTime due = orders.paymentDueAt(o, req.paymentMethodCd());
             if (!now.isBefore(due))
@@ -132,12 +143,21 @@ public class PaymentService {
             int sn = ps.stream().mapToInt(p -> p.paymentSn).max().orElse(0) + 1;
             if (sn > props.orderAttemptMax())
                 throw new BusinessException(ErrorCode.PAYMENT_ATTEMPT_LIMIT_EXCEEDED, "이 주문의 결제 시도 횟수를 넘었습니다.");
+            com.shop.order.domain.PaymentCondition cond = orders.paymentCondition(o.orderId);
+            if (cond != null) {   // 결제 수단 할인을 받은 주문 (PYC-254 A)
+                if (!cond.choice().allowsStart(req.paymentMethodCd(), req.easyPayProviderCd()))
+                    throw new BusinessException(ErrorCode.PAYMENT_METHOD_NOT_ALLOWED, "이 주문은 \"" + cond.discountNm + "\" 할인을 받아 정해진 결제 수단으로만 낼 수 있습니다. 다른 수단으로 내려면 주문을 취소하고 다시 주문하세요.",
+                            java.util.Map.of("paymentCondition", cond));
+                String canceling = mapper.findCancelingMismatch(o.orderId);
+                if (canceling != null)
+                    throw new BusinessException(ErrorCode.PAYMENT_CANCEL_UNCONFIRMED, "앞서 낸 결제를 취소하고 있습니다. 취소가 확인되면 다시 결제할 수 있습니다.", java.util.Map.of("paymentNo", canceling));
+            }
             guard.checkStart(memberId, ip(requestIp), now);   // 회원·IP 반복 실패 (9-2 A)
             PgRouting route = mapper.findRouting(now, req.paymentMethodCd(), req.easyPayProviderCd());
             if (route == null)
                 throw new BusinessException(ErrorCode.PG_ROUTING_NOT_FOUND, "지금 이 결제 수단을 쓸 수 없습니다.");
 
-            orders.changePaymentDue(o, due);
+            orders.changePaymentDue(o, due, now);
 
             // 진행 중인 시도는 주문마다 최신 1개: 이전 준비·인증 완료(승인 요청 전) 행을 만료 (PYC-21 A, 입금 대기는 이번 범위 밖)
             for (PaymentRow p : ps) {
@@ -168,6 +188,7 @@ public class PaymentService {
             }
             PaymentProcessingRow pr = new PaymentProcessingRow();
             pr.paymentId = p.paymentId;
+            pr.pgEnvironmentCd = pg(p.pgCd).environmentCode();
             pr.easyPayProviderCd = req.easyPayProviderCd();
             pr.pgMidVal = route.pgMidVal;
             pr.midPurposeCd = route.midPurposeCd;
@@ -185,7 +206,8 @@ public class PaymentService {
         PaymentRow p0 = owned(memberId, paymentNo);
         return ActorContext.callAs(Actor.member(memberId), () -> {
             String card = cardIdentifier(p0, req);   // PG 호출이라 트랜잭션 밖에서 (IM-876 A)
-            Step step = tx.execute(s -> claim(p0, req, card));
+            String issuer = cardIssuer(p0, req);
+            Step step = tx.execute(s -> claim(p0, req, card, issuer));
             if (step == Step.CALL_PG) {
                 Outcome out;
                 try {
@@ -203,14 +225,14 @@ public class PaymentService {
                 // 끝내 실패하면 결제는 승인 요청 중으로 남고 결과 불명 조회 배치·웹훅이 나중에 반영한다
                 com.shop.common.persistence.LockConflictRetry.run("결제 승인 반영 " + p0.paymentNo, () -> tx.executeWithoutResult(s -> apply(p0, result)));
             }
-            return mapper.findView(paymentNo);
+            return seen(paymentNo);
         });
     }
 
     private record Outcome(PgPayment approved, PgDeclinedException declined, PgUnknownResultException unknown) {}
 
     /** T1: 인증 기록·검증·승인 요청 선점. PG를 불러도 되면 CALL_PG */
-    private Step claim(PaymentRow p0, PaymentConfirmRequest req, String card) {
+    private Step claim(PaymentRow p0, PaymentConfirmRequest req, String card, String issuer) {
         guard.lockForClaim(p0.memberId, card);   // 행 잠금보다 먼저
         LocalDateTime now = now();
         OrderPaymentState o = orders.lockById(p0.orderId);
@@ -219,6 +241,8 @@ public class PaymentService {
         PaymentProcessingRow pr = mapper.lockProcessing(p.paymentId);
 
         if ("READY".equals(p.paymentStatusCd)) {
+            if (!pg(p.pgCd).environmentCode().equals(pr.pgEnvironmentCd))
+                throw new BusinessException(ErrorCode.PG_ROUTING_NOT_FOUND, "결제를 시작한 때와 결제사 연결이 다릅니다.");
             p.expectStatus = "READY";
             p.authenticatedAmt = req.amount();
             p.pgTransactionNo = req.paymentKey();
@@ -254,6 +278,14 @@ public class PaymentService {
         // 이미 결제된 주문 (PYC-26 A)
         if (ps.stream().anyMatch(x -> x.paymentId.longValue() != p.paymentId && inProgress(x))) {
             failRow(p, "DUPLICATE_PAYMENT", "INTERNAL_DECISION", now);
+            finish(o, p, pr, now);
+            return Step.DONE;
+        }
+        // 승인 전에 할인 조건과 다른 카드인 것을 알았다: PG에 승인을 요청하지 않는다 (PYC-254 A). 모르면 승인 응답으로 확인한다
+        String company = issuer == null ? null : mapper.findCodeMapping(p.pgCd, "CARD_COMPANY", issuer);
+        com.shop.order.domain.PaymentCondition cond = issuer == null ? null : orders.paymentCondition(o.orderId);   // 우리 카드사로 바꿀 수 없는 코드도 맞는 것으로 보지 않는다
+        if (cond != null && cond.cardCompanyCd != null && !cond.cardCompanyCd.equals(company)) {
+            failRow(p, "PAYMENT_METHOD_MISMATCH", "INTERNAL_DECISION", now);
             finish(o, p, pr, now);
             return Step.DONE;
         }
@@ -487,6 +519,8 @@ public class PaymentService {
         pr.pgReceiptUrl = cut(r.receiptUrl(), 500);
 
         boolean amountMismatch = r.totalAmount() != p.requestAmt;
+        // 할인 조건과 실제로 낸 수단을 PG가 준 값으로 견준다. 다르면 주문을 확정하지 않고 전액 취소한다 (PYC-254 A)
+        if (!amountMismatch && abnormalReason == null && !paidAsPromised(orders.paymentCondition(o.orderId), p, pr, r)) abnormalReason = "PAYMENT_METHOD_MISMATCH";
         boolean abnormal = amountMismatch || abnormalReason != null;
         if (late) {
             // 만료·실패 뒤 승인 (3-8 A): 이전 사유·일시는 두고 이전 확정 경로를 옮긴다 (PYC-47 B)
@@ -499,6 +533,7 @@ public class PaymentService {
             p.abnormalApprovalYn = "Y";
             p.paymentFailureReasonCd = amountMismatch ? "AMOUNT_MISMATCH" : abnormalReason;
             pr.resultConfirmReasonCn = cut(amountMismatch ? "승인 금액 불일치(요청 " + p.requestAmt + ", PG " + r.totalAmount() + "), 자동 전액 취소"
+                    : "PAYMENT_METHOD_MISMATCH".equals(abnormalReason) ? "할인 조건과 다른 결제 수단으로 승인됨, 자동 전액 취소"
                     : "주문 " + o.orderStatusCd + " 상태에서 PG 승인 확인(" + abnormalReason + "), 자동 전액 취소", 167);
         } else if (r.balanceAmount() != p.approvedAmt) {
             manual(pr, "STATUS_MISMATCH", "PG 남은 결제 금액 " + r.balanceAmount() + " ≠ 승인 금액 " + p.approvedAmt);   // PYC-72 A
@@ -534,11 +569,20 @@ public class PaymentService {
         if ("PAYMENT_PENDING".equals(o.orderStatusCd)) {
             orders.markPaid(o, p.paymentId, now);
             shipmentRequests.createForPaidOrder(o.orderId, now);   // 결제 완료와 같은 트랜잭션에서 출고 요청 (IM-63 A, 주문 1-5 A)
+            if (employees.affected(o.orderId)) holds.holdForEmployeeReview(o.orderId, "결제 결과를 기다리는 동안 임직원 자격이 끝남. 고객에게 알리고 정해 주세요");
             resale.holdIfSuspected(o.orderId);   // 재판매 의심이면 주문과 방금 만든 출고 요청을 함께 보류 (주문 8-3 A, 구현 IM-851 B)
         } else {   // 승인 요청 중인 주문은 만료하지 않으므로 오지 않는 경로. 오면 운영자가 확인
             manual(pr, "STATUS_MISMATCH", "승인됐으나 주문 상태 " + o.orderStatusCd);
             mapper.updateProcessing(pr);
         }
+    }
+
+    /** PG가 알려 준 수단과 카드사가 할인 조건에 맞는가. 우리 코드로 바꿀 수 없는 값은 맞는 것으로 보지 않는다 */
+    private boolean paidAsPromised(com.shop.order.domain.PaymentCondition c, PaymentRow p, PaymentProcessingRow pr, PgPayment r) {
+        if (c == null) return true;
+        if (!c.choice().allowsStart(p.paymentMethodCd, pr.easyPayProviderCd) || "EASY_PAY".equals(c.methodCd) != (r.easyPay() != null)) return false;
+        if (c.easyPayProviderCd != null && !c.easyPayProviderCd.equals(mapper.findCodeMapping(p.pgCd, "EASY_PAY_PROVIDER", r.easyPay().provider()))) return false;
+        return c.cardCompanyCd == null || r.card() != null && c.cardCompanyCd.equals(mapper.findCodeMapping(p.pgCd, "CARD_COMPANY", r.card().issuerCode()));
     }
 
     /**
@@ -598,13 +642,19 @@ public class PaymentService {
                 pr.pgResultMessageCn = cut(req.message(), 334);
                 finish(o, p, pr, now);
             });
-            return mapper.findView(paymentNo);
+            return seen(paymentNo);
         });
     }
 
     public PaymentView view(long memberId, String paymentNo) {
         owned(memberId, paymentNo);
-        return mapper.findView(paymentNo);
+        return seen(paymentNo);
+    }
+
+    private PaymentView seen(String paymentNo) {
+        PaymentView v = mapper.findView(paymentNo);
+        v.payAgain = "PAYMENT_PENDING".equals(v.orderStatusCd) && !v.blocked && now().isBefore(v.paymentDueAt);
+        return v;
     }
 
     // ================================================================ 도우미
@@ -617,6 +667,20 @@ public class PaymentService {
 
     private static String ip(String requestIp) {
         return requestIp != null && requestIp.length() <= 45 ? requestIp : null;
+    }
+
+    /** 승인 전 카드사. 카드사 조건이 있는 주문만 묻고, 조회가 안 되면 승인 응답으로 확인한다 (PYC-254 A) */
+    private String cardIssuer(PaymentRow p0, PaymentConfirmRequest req) {
+        boolean open = "READY".equals(p0.paymentStatusCd) || ("AUTHENTICATED".equals(p0.paymentStatusCd) && p0.approvalRequestedAt == null);
+        if (!open || !"CARD".equals(p0.paymentMethodCd)) return null;
+        com.shop.order.domain.PaymentCondition c = tx.execute(s -> orders.paymentCondition(p0.orderId));
+        if (c == null || c.cardCompanyCd == null) return null;
+        try {
+            return pg(p0.pgCd).cardIssuer(p0.pgCd, req.paymentKey(), p0.paymentNo);
+        } catch (RuntimeException e) {
+            log.warn("승인 전 카드사 조회 실패, 승인 응답으로 확인: payment={}", p0.paymentNo, e);
+            return null;
+        }
     }
 
     /** 승인 전 카드 식별 값. 카드 결제만 부르고, 조회가 안 되면 막지 않고 진행한다 (IM-876 A) */

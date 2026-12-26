@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 품목 월 원가 (WC-45 A). 판매 상품만 다룬다. 사은품과 운영자재는 원장이 따로라 다음에 잇는다 -->
+<mapper namespace="com.shop.settlement.ItemCostMapper">
+
+    <!-- 분실을 우리가 안 때. 택배사가 지난달의 분실을 이번 달에 알려 주면 이번 달의 기타다. 마감한 달의 숫자가 뒤늦게 달라지지 않는다 (WC-463 A와 같은 기준) -->
+    <sql id="lostKnownAt">COALESCE((SELECT MIN(e.STATUS_DECIDED_AT) FROM DLV_SHIPMENT_TRACKING_EVENT e WHERE e.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID AND e.WAYBILL_STATUS_CD = 'LOST' AND e.STATUS_DECISION_CD = 'APPLIED'), w.STATUS_EVENT_OCCURRED_AT)</sql>
+
+    <!-- 정산을 열기 전 판매의 줄과 그 정정. 이 달의 매출과 섞어 세지 않는다 (WC-461 A) -->
+    <sql id="beforeStart">(l.REVENUE_EVENT_CD = 'PRE_OPENING_RETURN' OR l.REVENUE_EVENT_CD = 'CORRECTION' AND EXISTS (SELECT 1 FROM SCM_SETTLEMENT_REVENUE_LEDGER p WHERE p.REVENUE_LEDGER_ID = l.ORIGINAL_REVENUE_LEDGER_ID AND p.REVENUE_EVENT_CD = 'PRE_OPENING_RETURN'))</sql>
+
+    <select id="lockOpenClosing" resultType="long">
+        SELECT SETTLEMENT_CLOSING_ID FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = #{ym} AND SETTLEMENT_CLOSING_STATUS_CD = 'OPEN' FOR UPDATE
+    </select>
+
+    <select id="findFirstYm" resultType="string">SELECT MIN(CLOSING_YM) FROM SCM_SETTLEMENT_MONTHLY_CLOSING</select>
+
+    <select id="findPreviousOpenings" resultType="com.shop.settlement.ItemCostMapper$OpeningRow">
+        SELECT SKU_ID, CLOSING_QTY QTY, IN_TRANSIT_QTY, CLOSING_AMT AMT, AVERAGE_UNIT_COST_AMT UNIT_COST_AMT, COST_BASIS_STATUS_CD STATUS_CD, 'PREVIOUS_MONTH' BASIS_CD
+          FROM SCM_SETTLEMENT_ITEM_MONTHLY_COST WHERE COST_YM = #{ym} AND SKU_ID IS NOT NULL
+    </select>
+
+    <select id="findOpeningBalances" resultType="com.shop.settlement.ItemCostMapper$OpeningRow">
+        SELECT SKU_ID, OPENING_QTY QTY, 0 IN_TRANSIT_QTY, OPENING_AMT AMT, UNIT_COST_AMT,
+               CASE OPENING_BALANCE_BASIS_CD WHEN 'UNKNOWN' THEN 'UNKNOWN' WHEN 'ESTIMATE' THEN 'ESTIMATED' ELSE 'CONFIRMED' END STATUS_CD, 'OPENING_BALANCE' BASIS_CD
+          FROM SCM_SETTLEMENT_OPENING_BALANCE WHERE OPENING_BALANCE_TYPE_CD = 'ITEM_COST' AND OPENING_BALANCE_STATUS_CD = 'APPROVED' AND SKU_ID IS NOT NULL AND BASE_DT = #{day}
+    </select>
+
+    <!-- 임시 원가도 0보다 크면 쓴다. 임시가 남은 달은 마감을 따로 막는다(PROVISIONAL_RECEIPT). 기초 재고는 원가 행이 없어 모르는 원가다. 세트 풀기와 되묶기는 세트와 구성품을 모두 기타로 센다 -->
+    <select id="findInbounds" resultType="com.shop.settlement.ItemCostMapper$InboundRow">
+        SELECT x.SKU_ID, SUM(x.QTY) QTY, x.UNIT_COST_AMT
+          FROM (SELECT s.SKU_ID, g.PHYSICAL_TOTAL_DELTA_QTY QTY,
+                       CASE WHEN g.STOCK_LEDGER_REASON_CD = 'PRODUCTION_INBOUND' THEN
+                            (SELECT NULLIF(k.CONFIRMED_UNIT_COST_AMT, 0) FROM SCM_RECEIPT_COST k LEFT JOIN SCM_RECEIPT_LINE n ON n.RECEIPT_LINE_ID = k.RECEIPT_LINE_ID
+                              WHERE k.INBOUND_PLAN_ID = g.INBOUND_PLAN_ID AND (n.RECEIPT_ID IS NULL OR g.RECEIPT_ID IS NULL OR n.RECEIPT_ID = g.RECEIPT_ID)
+                              ORDER BY k.COST_STATUS_CD = 'CONFIRMED' DESC, k.RECEIPT_COST_ID DESC LIMIT 1) END UNIT_COST_AMT
+                  FROM INV_STOCK_LEDGER g JOIN INV_STOCK s ON s.STOCK_ID = g.STOCK_ID
+                 WHERE g.BUSINESS_DT &gt;= #{first} AND g.BUSINESS_DT &lt; #{next}
+                   AND g.STOCK_LEDGER_REASON_CD IN ('PRODUCTION_INBOUND', 'OPENING_STOCK')) x
+         GROUP BY x.SKU_ID, x.UNIT_COST_AMT HAVING SUM(x.QTY) &lt;&gt; 0
+    </select>
+
+    <!-- 이 달 창고 수량의 변화. 창고끼리의 이동은 회사 전체로는 그대로라 뺀다(이동 중도 우리 창고로 본다). definite는 주문과 상관없이 늘 기타인 것 -->
+    <select id="findMoves" resultType="com.shop.settlement.ItemCostMapper$MoveRow">
+        SELECT s.SKU_ID, SUM(g.PHYSICAL_TOTAL_DELTA_QTY) DELTA_QTY,
+               -SUM(IF(g.STOCK_LEDGER_REASON_CD NOT IN ('SALES_SHIPMENT', 'RESHIP_SHIPMENT', 'RETURN_INBOUND', 'DIRECT_RETURN_INBOUND', 'COURIER_RETURN_INBOUND', 'CONSUMER_WITHDRAWAL_RETURN'), g.PHYSICAL_TOTAL_DELTA_QTY, 0)) DEFINITE_QTY,
+               SUM(IF(g.STOCK_LEDGER_REASON_CD IN ('RETURN_INBOUND', 'DIRECT_RETURN_INBOUND', 'COURIER_RETURN_INBOUND', 'CONSUMER_WITHDRAWAL_RETURN'), g.PHYSICAL_TOTAL_DELTA_QTY, 0)) BACK_QTY,
+               -SUM(IF(g.STOCK_LEDGER_REASON_CD = 'RESHIP_SHIPMENT', g.PHYSICAL_TOTAL_DELTA_QTY, 0)) RESHIPPED_QTY
+          FROM INV_STOCK_LEDGER g JOIN INV_STOCK s ON s.STOCK_ID = g.STOCK_ID
+         WHERE g.BUSINESS_DT &gt;= #{first} AND g.BUSINESS_DT &lt; #{next} AND g.PHYSICAL_TOTAL_DELTA_QTY &lt;&gt; 0
+           AND g.STOCK_LEDGER_REASON_CD NOT IN ('PRODUCTION_INBOUND', 'OPENING_STOCK', 'TRANSFER_OUT', 'TRANSFER_IN')
+         GROUP BY s.SKU_ID
+    </select>
+
+    <!--
+        월말에 아직 줄 것이 남은 주문의 상품. 한 주문의 같은 SKU는 서로 바꿔 쓸 수 있어 한 줄로 묶는다. 셈은 TransitCount가 한다.
+        언제 계산해도 같게 날짜가 있는 자료만 쓴다: 떠난 수는 재고 원장의 업무 일자(출고 확정 무효와 찾은 상품도 그날의 반대 줄), 받지 못해 환불한 수는 환불 요청을 만든 때, 매출과 반품은 인식 연월.
+        떠나기 전의 취소는 날짜로 가르지 않는다. 떠난 수가 이미 그만큼 적어 답이 달라지지 않는다.
+        정산을 열기 전에 배송 완료로 적힌 상품은 고객에게 있으므로 뺀다. 그 배송 완료를 되돌렸으면 다시 배송 중이다.
+    -->
+    <select id="findTransit" resultType="com.shop.settlement.TransitCount$Line">
+        WITH sent AS (
+            SELECT q.ORDER_ID, k.SKU_ID, -SUM(IF(g.STOCK_LEDGER_REASON_CD = 'SALES_SHIPMENT', g.PHYSICAL_TOTAL_DELTA_QTY, 0)) FIRST_QTY, -SUM(g.PHYSICAL_TOTAL_DELTA_QTY) SENT_QTY
+              FROM INV_STOCK_LEDGER g JOIN INV_STOCK k ON k.STOCK_ID = g.STOCK_ID JOIN DLV_SHIPMENT_REQUEST q ON q.SHIPMENT_REQUEST_ID = g.SHIPMENT_REQUEST_ID
+             WHERE g.BUSINESS_DT &gt;= #{from} AND g.BUSINESS_DT &lt; #{next} AND g.STOCK_LEDGER_REASON_CD IN ('SALES_SHIPMENT', 'RESHIP_SHIPMENT') AND q.ORDER_ID IS NOT NULL
+             GROUP BY q.ORDER_ID, k.SKU_ID),
+        booked AS (
+            SELECT i.ORDER_ID, i.SKU_ID, SUM(l.RECOGNIZED_QTY) SOLD_QTY, -SUM(IF((l.REVENUE_EVENT_CD = 'RETURN' AND l.LEDGER_KEY_VAL NOT LIKE 'MISSING\_REFUND:%' OR l.REVENUE_EVENT_CD = 'CORRECTION'), l.RECOGNIZED_QTY, 0)) RETURNED_QTY
+              FROM SCM_SETTLEMENT_REVENUE_LEDGER l JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = l.ORDER_ITEM_ID
+             WHERE l.RECOGNITION_YM &lt;= #{ym} AND NOT <include refid="beforeStart"/> AND i.ORDER_ID IN (SELECT ORDER_ID FROM sent)
+             GROUP BY i.ORDER_ID, i.SKU_ID),
+        ordered AS (
+            SELECT i.ORDER_ID, i.SKU_ID, SUM(d.ORDER_QTY - d.CANCELED_QTY) KEPT_QTY
+              FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+             WHERE i.ORDER_ID IN (SELECT ORDER_ID FROM sent)
+               AND NOT (EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST t WHERE t.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND t.AFTER_STATUS_CD = 'DELIVERED' AND t.CREATED_AT &lt; #{openedAt})
+                        AND NOT EXISTS (SELECT 1 FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                                          AND l.RECOGNITION_YM &lt;= #{ym} AND (NOT <include refid="beforeStart"/> OR l.LEDGER_KEY_VAL LIKE 'PRE\_OPENING\_REVERSAL:%')))
+             GROUP BY i.ORDER_ID, i.SKU_ID),
+        refunded AS (
+            SELECT q.ORDER_ID, r.SKU_ID, SUM(x.CANCELED_QTY) ALL_QTY, SUM(x.BY_THEN_QTY) BY_THEN_QTY
+              FROM (SELECT w.SHIPMENT_REQUEST_ITEM_ID, w.CANCELED_INSTEAD_OF_RESHIPMENT_QTY CANCELED_QTY,
+                           CASE WHEN m.FIRST_AT IS NULL THEN w.CANCELED_INSTEAD_OF_RESHIPMENT_QTY ELSE COALESCE(m.QTY, 0) END BY_THEN_QTY
+                      FROM DLV_SHIPMENT_WAYBILL_ITEM w
+                      LEFT JOIN (SELECT SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', 3) LINE_KEY, MIN(CREATED_AT) FIRST_AT,
+                                        MAX(CASE WHEN CREATED_AT &lt; #{next} THEN CAST(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED) END) QTY
+                                   FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL LIKE 'MISSING\_REFUND:%' GROUP BY LINE_KEY) m
+                        ON m.LINE_KEY = CONCAT('MISSING_REFUND:', w.SHIPMENT_WAYBILL_ID, ':', w.SHIPMENT_REQUEST_ITEM_ID)
+                     WHERE w.CANCELED_INSTEAD_OF_RESHIPMENT_QTY &gt; 0) x
+              JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = x.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST q ON q.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+             WHERE q.ORDER_ID IS NOT NULL AND r.SKU_ID IS NOT NULL GROUP BY q.ORDER_ID, r.SKU_ID)
+        SELECT s.ORDER_ID, s.SKU_ID, s.FIRST_QTY, s.SENT_QTY, COALESCE(b.SOLD_QTY, 0) SOLD_QTY, COALESCE(b.RETURNED_QTY, 0) RETURNED_QTY,
+               LEAST(s.FIRST_QTY, o.KEPT_QTY + COALESCE(f.ALL_QTY - f.BY_THEN_QTY, 0)) OWED_QTY,
+               COALESCE((SELECT SUM(i.NET_SHIPPED_QTY) FROM DLV_SHIPMENT_REQUEST q JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ID = q.SHIPMENT_REQUEST_ID AND r.SKU_ID = s.SKU_ID
+                           JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_REQUEST_ITEM_ID = r.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = i.SHIPMENT_WAYBILL_ID
+                          WHERE q.ORDER_ID = s.ORDER_ID AND w.SHIPMENT_WAYBILL_STATUS_CD = 'LOST' AND <include refid="lostKnownAt"/> &lt; #{next}), 0) LOST_QTY
+          FROM sent s JOIN ordered o ON o.ORDER_ID = s.ORDER_ID AND o.SKU_ID = s.SKU_ID
+          LEFT JOIN booked b ON b.ORDER_ID = s.ORDER_ID AND b.SKU_ID = s.SKU_ID LEFT JOIN refunded f ON f.ORDER_ID = s.ORDER_ID AND f.SKU_ID = s.SKU_ID
+        HAVING OWED_QTY &gt; RETURNED_QTY + SOLD_QTY
+         ORDER BY s.ORDER_ID, s.SKU_ID
+    </select>
+
+    <!-- 월말까지 반송되어 돌아온 상자. 한 상자에 여러 주문의 같은 SKU가 들 수 있어 주문마다 한 줄이고, 돌아온 수는 상자와 SKU마다 하나다 -->
+    <select id="findBoxReturns" resultType="com.shop.settlement.TransitCount$BoxReturn">
+        SELECT x.WAYBILL_ID, x.SKU_ID, x.BACK_QTY, q.ORDER_ID, SUM(i.NET_SHIPPED_QTY) BOX_QTY
+          FROM (SELECT g.WAYBILL_ID, k.SKU_ID, SUM(g.PHYSICAL_TOTAL_DELTA_QTY) BACK_QTY
+                  FROM INV_STOCK_LEDGER g JOIN INV_STOCK k ON k.STOCK_ID = g.STOCK_ID
+                 WHERE g.BUSINESS_DT &gt;= #{from} AND g.BUSINESS_DT &lt; #{next} AND g.STOCK_LEDGER_REASON_CD = 'COURIER_RETURN_INBOUND' AND g.WAYBILL_ID IS NOT NULL
+                 GROUP BY g.WAYBILL_ID, k.SKU_ID HAVING BACK_QTY &gt; 0) x
+          JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_WAYBILL_ID = x.WAYBILL_ID JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID AND r.SKU_ID = x.SKU_ID
+          JOIN DLV_SHIPMENT_REQUEST q ON q.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+         WHERE q.ORDER_ID IS NOT NULL
+         GROUP BY x.WAYBILL_ID, x.SKU_ID, x.BACK_QTY, q.ORDER_ID ORDER BY x.WAYBILL_ID, x.SKU_ID, q.ORDER_ID
+    </select>
+
+    <!-- 이 달에 재발송하지 않고 환불한 미수령. 키의 끝이 그 줄에서 환불한 누계라 앞 요청과의 차이가 이번 수량이다. 기타가 얼마까지 커질 수 있는지 볼 때 쓴다 -->
+    <select id="findMissingRefunds" resultType="com.shop.settlement.ItemCostMapper$MoveRow">
+        SELECT r.SKU_ID, SUM(x.QTY - x.BEFORE_QTY) DELTA_QTY
+          FROM (SELECT CREATED_AT, CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', 3), ':', -1) AS UNSIGNED) LINE_ID, CAST(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED) QTY,
+                       COALESCE(LAG(CAST(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED)) OVER (PARTITION BY SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', 3)
+                                ORDER BY CAST(SUBSTRING_INDEX(REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED)), 0) BEFORE_QTY
+                  FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL LIKE 'MISSING\_REFUND:%') x
+          JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = x.LINE_ID
+         WHERE x.CREATED_AT &gt;= #{first} AND x.CREATED_AT &lt; #{next} AND r.SKU_ID IS NOT NULL GROUP BY r.SKU_ID
+    </select>
+
+    <!-- 배송 완료 전에 잃어버린 상자. 재고 원장에는 줄이 없다: 떠날 때 이미 줄었다. 기타가 얼마까지 커질 수 있는지 볼 때 쓴다 -->
+    <select id="findLost" resultType="com.shop.settlement.ItemCostMapper$MoveRow">
+        SELECT r.SKU_ID, SUM(i.NET_SHIPPED_QTY) DELTA_QTY
+          FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID JOIN DLV_SHIPMENT_REQUEST_ITEM r ON r.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID
+         WHERE w.SHIPMENT_WAYBILL_STATUS_CD = 'LOST' AND <include refid="lostKnownAt"/> &gt;= #{first} AND <include refid="lostKnownAt"/> &lt; #{next} AND r.SKU_ID IS NOT NULL
+         GROUP BY r.SKU_ID HAVING SUM(i.NET_SHIPPED_QTY) &lt;&gt; 0
+    </select>
+
+    <!-- 정산을 여는 순간 창고에 있던 수량. 처음 값(창고 + 배송 중)에서 빼면 그때의 배송 중이다 -->
+    <select id="findPhysicalBefore" resultType="com.shop.settlement.ItemCostMapper$InboundRow">
+        SELECT s.SKU_ID, SUM(g.PHYSICAL_TOTAL_DELTA_QTY) QTY FROM INV_STOCK_LEDGER g JOIN INV_STOCK s ON s.STOCK_ID = g.STOCK_ID WHERE g.BUSINESS_DT &lt; #{first} AND g.STOCK_LEDGER_REASON_CD NOT IN ('TRANSFER_OUT', 'TRANSFER_IN') GROUP BY s.SKU_ID
+    </select>
+
+    <!-- 이 달에 판 줄이 아니면 처음 판 달과 그때의 단가. 정산을 열기 전 판매면 승인된 처음 값의 단가이고 "미확인"이면 비운다 -->
+    <select id="findSales" resultType="com.shop.settlement.ItemCostMapper$SaleRow">
+        SELECT l.SKU_ID, l.REVENUE_LEDGER_ID, l.RECOGNIZED_QTY,
+               CASE l.REVENUE_EVENT_CD WHEN 'PRE_OPENING_RETURN' THEN l.ORIGINAL_RECOGNITION_YM ELSE COALESCE(f.RECOGNITION_YM, o.RECOGNITION_YM) END ORIGINAL_YM,
+               CASE l.REVENUE_EVENT_CD WHEN 'PRE_OPENING_RETURN' THEN
+                    (SELECT MAX(b.UNIT_COST_AMT) FROM SCM_SETTLEMENT_OPENING_BALANCE b WHERE b.OPENING_BALANCE_TYPE_CD = 'ITEM_COST' AND b.OPENING_BALANCE_STATUS_CD = 'APPROVED' AND b.SKU_ID = l.SKU_ID AND b.OPENING_BALANCE_BASIS_CD &lt;&gt; 'UNKNOWN')
+                    ELSE COALESCE(f.UNIT_COST_AMT, o.UNIT_COST_AMT) END ORIGINAL_UNIT_COST_AMT
+          FROM SCM_SETTLEMENT_REVENUE_LEDGER l LEFT JOIN SCM_SETTLEMENT_REVENUE_LEDGER o ON o.REVENUE_LEDGER_ID = l.ORIGINAL_REVENUE_LEDGER_ID
+          LEFT JOIN SCM_SETTLEMENT_REVENUE_LEDGER f ON f.REVENUE_LEDGER_ID = o.ORIGINAL_REVENUE_LEDGER_ID AND l.REVENUE_EVENT_CD = 'CORRECTION'
+         WHERE l.RECOGNITION_YM = #{ym} AND l.SKU_ID IS NOT NULL AND l.RECOGNIZED_QTY &lt;&gt; 0 ORDER BY l.REVENUE_LEDGER_ID
+    </select>
+
+    <delete id="deleteMonth">DELETE FROM SCM_SETTLEMENT_ITEM_MONTHLY_COST WHERE COST_YM = #{ym} AND SKU_ID IS NOT NULL</delete>
+
+    <insert id="insert">
+        INSERT INTO SCM_SETTLEMENT_ITEM_MONTHLY_COST (COST_YM, SKU_ID, AVERAGE_UNIT_COST_AMT, OPENING_BASIS_CD, COST_BASIS_STATUS_CD, OPENING_QTY, OPENING_AMT, INBOUND_QTY, INBOUND_AMT, SOLD_QTY,
+               COST_OF_GOODS_SOLD_AMT, OTHER_OUT_QTY, OTHER_OUT_AMT, CLOSING_QTY, IN_TRANSIT_QTY, CLOSING_AMT, CALCULATED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{costYm}, #{skuId}, #{r.unitCost}, #{openingBasisCd}, #{r.statusCd}, #{r.openingQty}, #{r.openingAmt}, #{r.inboundQty}, #{r.inboundAmt}, #{r.soldQty},
+               #{r.costOfGoodsSoldAmt}, #{r.otherOutQty}, #{r.otherOutAmt}, #{r.closingQty}, #{inTransitQty}, #{r.closingAmt}, #{calculatedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="fillLedger">
+        UPDATE SCM_SETTLEMENT_REVENUE_LEDGER SET UNIT_COST_AMT = #{unitCostAmt}, COST_AMT = #{costAmt}, COST_FILLED_AT = #{filledAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE REVENUE_LEDGER_ID = #{revenueLedgerId} AND NOT (UNIT_COST_AMT &lt;=&gt; #{unitCostAmt} AND COST_AMT &lt;=&gt; #{costAmt})
+    </update>
+</mapper>

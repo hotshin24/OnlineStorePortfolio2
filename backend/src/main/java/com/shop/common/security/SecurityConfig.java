@@ -19,7 +19,7 @@ import org.springframework.security.web.SecurityFilterChain;
  * 관리자 경로 /api/admin/**는 관리자 설계대로 DB 세션 쿠키 + CSRF (IM-115 A, IM-123 A, admin.web.AdminSecurityConfig, @Order(2)).
  */
 @Configuration
-@EnableConfigurationProperties({JwtProperties.class, CryptoProperties.class})
+@EnableConfigurationProperties({JwtProperties.class, CryptoProperties.class, com.shop.common.crypto.ProofProperties.class})
 public class SecurityConfig {
 
     /** 비밀번호 해시 Argon2id (공통 결정 5번, IM-22 A). 비용 값은 Spring Security 5.8 기본값(메모리 16MB, 반복 2). */
@@ -32,11 +32,12 @@ public class SecurityConfig {
     @Order(1)
     SecurityFilterChain memberChain(HttpSecurity http, JwtService jwt,
                                     org.springframework.beans.factory.ObjectProvider<MemberAccessGuard> guard) throws Exception {
-        http.securityMatcher("/api/members/**")
+        // 권리 요청은 회원이면 토큰으로, 비회원이면 토큰 없이 받는다 (고객센터 CL-222 A)
+        http.securityMatcher("/api/members/**", "/api/privacy-requests")
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/members/identity-verifications/**", "/api/members/signup", "/api/members/signup/identity",
                                 "/api/members/login", "/api/members/token/**", "/api/members/account/**",
-                                "/api/members/social/**", "/api/members/signup/social").permitAll()
+                                "/api/privacy-requests", "/api/members/social/**", "/api/members/signup/social", "/api/members/unsubscribe").permitAll()
                         .anyRequest().authenticated());
         http.addFilterAfter(new MemberGuardFilter(guard.getIfAvailable()), BearerTokenAuthenticationFilter.class);   // 탈퇴 유예 차단 (IM-240 A)
         return common(http, jwt, TokenAudience.MEMBER);

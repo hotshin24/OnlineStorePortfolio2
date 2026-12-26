@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 관리자 회수 조회 (계약: docs/db/2차구현/API계약_배송회수.md) -->
+<mapper namespace="com.shop.pickup.mapper.PickupQueryMapper">
+
+    <sql id="pending">EXISTS (SELECT 1 FROM DLV_PICKUP p WHERE p.PICKUP_ID = r.CURRENT_PICKUP_ID AND p.PICKUP_STATUS_CD = 'PICKUP_REQUESTED' AND p.COURIER_BOOKING_NO IS NULL
+        AND NOT EXISTS (SELECT 1 FROM DLV_PICKUP_WAYBILL w WHERE w.PICKUP_ID = p.PICKUP_ID))</sql>
+
+    <!-- 도착했거나 분실됐는데 아직 세지 않은 박스 -->
+    <sql id="waiting">FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_WAYBILL_ITEM l ON l.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID
+        JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = l.PICKUP_WAYBILL_ID
+        WHERE i.PICKUP_REQUEST_ID = r.PICKUP_REQUEST_ID AND w.PICKUP_WAYBILL_STATUS_CD IN ('DELIVERED', 'LOST') AND l.COUNTED_QTY IS NULL</sql>
+
+    <sql id="manual">((r.PICKUP_MANUAL_CHECK_REASON_CD IS NOT NULL AND r.MANUAL_CHECK_RESOLVED_AT IS NULL) OR EXISTS (SELECT 1 FROM DLV_PICKUP_REQUEST_ITEM i
+        JOIN DLV_PICKUP_WAYBILL_ITEM l ON l.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = l.PICKUP_WAYBILL_ID
+        WHERE i.PICKUP_REQUEST_ID = r.PICKUP_REQUEST_ID AND w.PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD IS NOT NULL AND w.MANUAL_CHECK_RESOLVED_AT IS NULL))</sql>
+
+    <!-- 목표일이 지났는데 아직 접수하지 못한 회수 -->
+    <sql id="overdue">(r.PICKUP_REQUEST_STATUS_CD IN ('PICKUP_READY', 'PICKUP_FAILED') AND r.INTERNAL_PICKUP_TARGET_DT &lt; #{today})</sql>
+
+    <sql id="scope"><if test="scopes != null">AND r.WAREHOUSE_ID IN <foreach collection="scopes" item="x" open="(" separator="," close=")">#{x}</foreach></if></sql>
+
+    <sql id="from">
+          FROM DLV_PICKUP_REQUEST r
+          JOIN CLM_CLAIM c ON c.CLAIM_ID = r.CLAIM_ID
+          JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
+        <where>
+            <if test="f.scopes != null">AND r.WAREHOUSE_ID IN <foreach collection="f.scopes" item="x" open="(" separator="," close=")">#{x}</foreach></if>
+            <if test="f.status != null">AND r.PICKUP_REQUEST_STATUS_CD = #{f.status}</if>
+            <if test="f.reason != null">AND r.PICKUP_REASON_CD = #{f.reason}</if>
+            <if test="f.warehouseId != null">AND r.WAREHOUSE_ID = #{f.warehouseId}</if>
+            <if test="f.claimNo != null">AND c.CLAIM_NO = #{f.claimNo}</if>
+            <if test="f.orderNo != null">AND o.ORDER_NO = #{f.orderNo}</if>
+            <if test="f.from != null">AND r.REQUESTED_AT &gt;= #{f.from}</if>
+            <if test="f.to != null">AND r.REQUESTED_AT &lt; #{f.to}</if>
+            <if test="f.openOnly">AND r.PICKUP_REQUEST_STATUS_CD IN ('PICKUP_READY', 'PICKUP_BOOKED', 'PICKUP_FAILED', 'ARRIVAL_CHECKING')</if>
+            <if test="f.manualOpen">AND <include refid="manual"/></if>
+            <if test="f.overdue">AND r.PICKUP_REQUEST_STATUS_CD IN ('PICKUP_READY', 'PICKUP_FAILED') AND r.INTERNAL_PICKUP_TARGET_DT &lt; #{f.today}</if>
+            <if test="f.countWaiting">AND EXISTS (SELECT 1 <include refid="waiting"/>)</if>
+            <if test="f.resultPending">AND <include refid="pending"/></if>
+        </where>
+    </sql>
+
+    <select id="list" resultType="map">
+        SELECT r.PICKUP_REQUEST_ID, c.CLAIM_NO, o.ORDER_NO, r.PICKUP_REASON_CD, r.PICKUP_REQUEST_STATUS_CD, IF(<include refid="pending"/>, 'Y', 'N') AS RESULT_PENDING_YN,
+               r.WAREHOUSE_ID, r.REQUESTED_AT, r.INTERNAL_PICKUP_TARGET_DT,
+               IF(r.PICKUP_REQUEST_STATUS_CD IN ('PICKUP_READY', 'PICKUP_FAILED') AND r.INTERNAL_PICKUP_TARGET_DT &lt; #{f.today}, 'Y', 'N') AS OVERDUE_YN,
+               r.FIRST_BOX_ARRIVED_AT, r.LAST_BOX_ARRIVED_AT, r.PICKUP_RETRY_CNT, r.PICKUP_MANUAL_CHECK_REASON_CD, r.MANUAL_CHECK_RESOLVED_AT, r.ROW_VER,
+               (SELECT oi.STYLE_NM FROM DLV_PICKUP_REQUEST_ITEM i JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ITEM_ID = i.CLAIM_ITEM_ID JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ci.ORDER_ITEM_ID
+                 WHERE i.PICKUP_REQUEST_ID = r.PICKUP_REQUEST_ID ORDER BY i.PICKUP_REQUEST_ITEM_ID LIMIT 1) AS ITEM_NM,
+               (SELECT COUNT(*) FROM DLV_PICKUP_REQUEST_ITEM i WHERE i.PICKUP_REQUEST_ID = r.PICKUP_REQUEST_ID) AS ITEM_CNT,
+               (SELECT SUM(i.REQUEST_QTY - i.CANCELED_QTY) FROM DLV_PICKUP_REQUEST_ITEM i WHERE i.PICKUP_REQUEST_ID = r.PICKUP_REQUEST_ID) AS REQUEST_QTY,
+               (SELECT SUM(i.ARRIVED_QTY) FROM DLV_PICKUP_REQUEST_ITEM i WHERE i.PICKUP_REQUEST_ID = r.PICKUP_REQUEST_ID) AS ARRIVED_QTY,
+               (SELECT COUNT(DISTINCT w.PICKUP_WAYBILL_ID) FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_WAYBILL_ITEM l ON l.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID
+                  JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = l.PICKUP_WAYBILL_ID WHERE i.PICKUP_REQUEST_ID = r.PICKUP_REQUEST_ID AND w.PICKUP_WAYBILL_STATUS_CD != 'INVOICE_CANCELED') AS BOX_CNT,
+               (SELECT COUNT(DISTINCT w.PICKUP_WAYBILL_ID) FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_WAYBILL_ITEM l ON l.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID
+                  JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = l.PICKUP_WAYBILL_ID WHERE i.PICKUP_REQUEST_ID = r.PICKUP_REQUEST_ID AND w.PICKUP_WAYBILL_STATUS_CD = 'DELIVERED') AS ARRIVED_BOX_CNT,
+               (SELECT COUNT(DISTINCT w.PICKUP_WAYBILL_ID) <include refid="waiting"/>) AS COUNT_WAITING_BOX_CNT
+        <include refid="from"/>
+         ORDER BY r.INTERNAL_PICKUP_TARGET_DT, r.PICKUP_REQUEST_ID
+         LIMIT #{f.size} OFFSET #{f.offset}
+    </select>
+
+    <select id="count" resultType="long">SELECT COUNT(*) <include refid="from"/></select>
+
+    <!-- 끝난 회수는 세지 않아 (상태, 목표일) 인덱스로 끝나지 않은 것만 읽는다 -->
+    <select id="counts" resultType="map">
+        SELECT COALESCE(SUM(r.PICKUP_REQUEST_STATUS_CD = 'PICKUP_READY'), 0) AS PICKUP_READY, COALESCE(SUM(r.PICKUP_REQUEST_STATUS_CD = 'PICKUP_BOOKED'), 0) AS PICKUP_BOOKED,
+               COALESCE(SUM(r.PICKUP_REQUEST_STATUS_CD = 'PICKUP_FAILED'), 0) AS PICKUP_FAILED, COALESCE(SUM(r.PICKUP_REQUEST_STATUS_CD = 'ARRIVAL_CHECKING'), 0) AS ARRIVAL_CHECKING,
+               COALESCE(SUM(<include refid="pending"/>), 0) AS RESULT_PENDING, COALESCE(SUM(EXISTS (SELECT 1 <include refid="waiting"/>)), 0) AS COUNT_WAITING,
+               COALESCE(SUM(<include refid="manual"/>), 0) AS MANUAL_OPEN, COALESCE(SUM(<include refid="overdue"/>), 0) AS OVERDUE
+          FROM DLV_PICKUP_REQUEST r
+         WHERE r.PICKUP_REQUEST_STATUS_CD IN ('PICKUP_READY', 'PICKUP_BOOKED', 'PICKUP_FAILED', 'ARRIVAL_CHECKING')
+         <include refid="scope"/>
+    </select>
+
+    <select id="head" resultType="map">
+        SELECT c.CLAIM_NO, c.CLAIM_STATUS_CD, c.REQUESTED_AT AS CLAIM_REQUESTED_AT, c.PICKUP_DUE_AT,
+               IF(c.CLAIM_STATUS_CD = 'APPROVED' AND r.PICKUP_REQUEST_STATUS_CD NOT IN ('PICKUP_COMPLETED', 'CANCELED') AND c.PICKUP_DUE_AT &lt; #{now}, 'Y', 'N') AS PICKUP_OVERDUE_YN, o.ORDER_NO, o.MEMBER_ID
+          FROM DLV_PICKUP_REQUEST r JOIN CLM_CLAIM c ON c.CLAIM_ID = r.CLAIM_ID JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID
+         WHERE r.PICKUP_REQUEST_ID = #{id}
+    </select>
+
+    <select id="itemNames" resultType="map">
+        SELECT i.PICKUP_REQUEST_ITEM_ID, ci.ORDER_ITEM_ID, oi.STYLE_NM AS ITEM_NM, oi.COLOR_DISPLAY_NM AS COLOR_NM, oi.SIZE_NM,
+               IF(r.PICKUP_REQUEST_STATUS_CD = 'PICKUP_COMPLETED' AND (EXISTS (SELECT 1 FROM CLM_CLAIM_STATUS_HIST h WHERE h.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID AND h.STATUS_CHANGE_REASON_CD LIKE 'LOST\_CLAIM\_%')
+                  OR (ci.ITEM_RESULT_CD = 'PENDING' AND ci.APPROVED_QTY &gt;= i.ARRIVED_QTY AND ci.APPROVED_QTY &lt; ci.REQUESTED_QTY)
+                  OR (ci.CONFIRMED_COURIER_LOST_QTY &gt; 0 AND ci.INSPECTED_NOT_ARRIVED_QTY &gt; 0)), ci.CLAIM_ITEM_ID, NULL) AS LOST_CLAIM_ITEM_ID
+          FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ITEM_ID = i.CLAIM_ITEM_ID JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ci.ORDER_ITEM_ID
+         WHERE i.PICKUP_REQUEST_ID IN <foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach> ORDER BY i.PICKUP_REQUEST_ITEM_ID
+    </select>
+
+    <select id="history" resultType="map">
+        SELECT h.CHANGED_AT, h.HISTORY_EVENT_TYPE_CD, h.PICKUP_REQUEST_ID, h.PICKUP_ID, h.BEFORE_STATUS_CD, h.AFTER_STATUS_CD, h.PICKUP_STATUS_CHANGE_REASON_CD, h.CHANGE_REASON_CN,
+               h.CHANGED_ITEMS_JSON, h.SOURCE_PICKUP_ID, h.SOURCE_PICKUP_WAYBILL_ID, h.CREATED_BY_TYPE_CD,
+               (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE h.CREATED_BY_TYPE_CD = 'ADMIN' AND a.ADMIN_USER_ID = CAST(h.CREATED_BY AS UNSIGNED)) AS CREATED_BY_ADMIN_USER_NM
+          FROM DLV_PICKUP_STATUS_HIST h
+         WHERE h.PICKUP_REQUEST_ID = #{requestId}
+         <if test="!pickupIds.isEmpty()">OR h.PICKUP_ID IN <foreach collection="pickupIds" item="x" open="(" separator="," close=")">#{x}</foreach></if>
+         ORDER BY h.PICKUP_STATUS_HIST_ID
+    </select>
+
+    <select id="events" resultType="map">
+        SELECT PICKUP_WAYBILL_ID, EVENT_OCCURRED_AT, RECEIVED_AT, EVENT_SOURCE_CD, COURIER_EVENT_NM, PICKUP_WAYBILL_STATUS_CD, STATUS_DECISION_CD, LOCATION_NM, PICKUP_FAILURE_REASON_CD
+          FROM DLV_PICKUP_TRACKING_EVENT WHERE PICKUP_WAYBILL_ID IN <foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach>
+         ORDER BY EVENT_OCCURRED_AT, PICKUP_TRACKING_EVENT_ID
+    </select>
+
+    <select id="adminNames" resultType="map">
+        SELECT ADMIN_USER_ID, ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN <foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach>
+    </select>
+
+    <select id="findByTrackingNo" resultType="map">
+        SELECT 'PICKUP' AS KIND, w.PICKUP_WAYBILL_ID, w.PICKUP_ID, w.TRACKING_NO, w.PICKUP_WAYBILL_STATUS_CD, p.WAREHOUSE_ID
+          FROM DLV_PICKUP_WAYBILL w JOIN DLV_PICKUP p ON p.PICKUP_ID = w.PICKUP_ID WHERE w.TRACKING_NO = #{no}
+    </select>
+
+    <select id="requestsOfWaybill" resultType="map">
+        SELECT r.PICKUP_REQUEST_ID, r.PICKUP_REQUEST_STATUS_CD, SUM(l.COUNTED_QTY IS NULL) AS UNCOUNTED_CNT
+          FROM DLV_PICKUP_WAYBILL_ITEM l JOIN DLV_PICKUP_REQUEST_ITEM i ON i.PICKUP_REQUEST_ITEM_ID = l.PICKUP_REQUEST_ITEM_ID JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID
+         WHERE l.PICKUP_WAYBILL_ID = #{id} GROUP BY r.PICKUP_REQUEST_ID, r.PICKUP_REQUEST_STATUS_CD ORDER BY r.PICKUP_REQUEST_ID
+    </select>
+
+    <select id="shipmentOfTrackingNo" resultType="map">
+        SELECT DISTINCT ri.SHIPMENT_REQUEST_ID, s.WAREHOUSE_ID
+          FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
+          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+         WHERE w.TRACKING_NO = #{no} ORDER BY ri.SHIPMENT_REQUEST_ID
+    </select>
+
+    <select id="warehouseOfRequest" resultType="long">SELECT WAREHOUSE_ID FROM DLV_PICKUP_REQUEST WHERE PICKUP_REQUEST_ID = #{id}</select>
+    <select id="warehouseOfPickup" resultType="long">SELECT WAREHOUSE_ID FROM DLV_PICKUP WHERE PICKUP_ID = #{id}</select>
+    <select id="warehouseOfWaybill" resultType="long">SELECT p.WAREHOUSE_ID FROM DLV_PICKUP_WAYBILL w JOIN DLV_PICKUP p ON p.PICKUP_ID = w.PICKUP_ID WHERE w.PICKUP_WAYBILL_ID = #{id}</select>
+    <select id="warehouseOfItem" resultType="long">
+        SELECT r.WAREHOUSE_ID FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID WHERE i.PICKUP_REQUEST_ITEM_ID = #{id}
+    </select>
+    <select id="warehouseOfClaim" resultType="long">
+        SELECT s.WAREHOUSE_ID FROM CLM_CLAIM c JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ID = c.CLAIM_ID JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.ORDER_ITEM_ID = ci.ORDER_ITEM_ID
+          JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
+          JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID
+         WHERE c.CLAIM_NO = #{no} AND s.SHIPPED_AT IS NOT NULL ORDER BY s.SHIPMENT_ID DESC LIMIT 1
+    </select>
+</mapper>

@@ -1,0 +1,38 @@
+-- V135__scm_cost_payment_seed.sql: 원가·협력사 대금 6개 표의 정책값 1개, 상태 이력 대상, 역할 2개, 메뉴 1개의 권한 3개
+-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
+-- 근거: WC-244 A·WC-263 A(지급 기한 60일, 하도급법 13조 1항), SY-62 A~SY-68 A(시스템 값), AD-32 A·AD-34 A(재무 역할), WC-268 A(요청 ≠ 승인). 사용자 승인 2026-12-25 08:26, 09:44.
+-- 넣지 않은 것: 지연 이자율([미정]), 정산 메뉴(정산을 열 때).
+
+SET NAMES utf8mb4;
+
+-- SOURCING_POLICY 정책값. 법정 상한이 60일이라 줄일 수만 있다
+INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(104258, 1887, 'SOURCING_POLICY', 'SUBCONTRACT_PAYMENT_DUE_DAYS', '하도급 법정 지급 기한 일수', 'Subcontract Payment Due Days', '기산일 뒤 이 일수 안에 지급 (하도급법 13조 1항) (WC-244 A, WC-263 A).', 10, 'Y', '60', 'DAY', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V135');
+
+-- STATUS_HIST_TARGET 상태 이력 대상
+INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(104610, 1581, 'STATUS_HIST_TARGET', 'SCM_SUPPLIER_PAYMENT', '협력사 지급 건', 'Supplier Payment', '지급 상태 (생산·소싱 WC-241 A). 보관: 원래 행과 같이 (SY-67 A). 4차', 450, 'N', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V135'),
+(104626, 1581, 'STATUS_HIST_TARGET', 'SCM_DISPOSAL_WORK', '창고 처분 작업', 'Disposal Work', '처분 상태, 승인 대기·반려 포함 (창고 WC-140 B). 보관은 정산 장부 기간. 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차', 460, 'N', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V135'),
+(105901, 1581, 'STATUS_HIST_TARGET', 'SCM_VENDOR_RETURN', '업체 반품', 'Vendor Return', '업체 반품 상태 (생산·소싱 WC-411 A). 보관: 원래 행과 같이 (SY-67 A와 같은 기준). 4차', 470, 'N', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V135');
+
+-- 역할 (AD-32 A)
+INSERT INTO SYS_ADMIN_ROLE (ADMIN_ROLE_ID, ROLE_CD, ROLE_NM, ROLE_DESC, USE_YN, USE_STATUS_CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(142, 'FINANCE', '재무 담당', '협력사 지급을 만들고 요청함. 승인과 완료 확인은 못 함', 'Y', '2026-12-25 09:00:00', 'SYSTEM', 'FLYWAY:V135'),
+(143, 'FINANCE_APPROVER', '재무 승인자', '협력사 지급을 승인하고 은행에서 나간 것을 확인함. 자기가 요청한 것은 못 함', 'Y', '2026-12-25 09:00:00', 'SYSTEM', 'FLYWAY:V135');
+
+-- 메뉴와 권한 (AD-34 A)
+INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(148, 'SCM_SUPPLIER_PAYMENT', 'READ', '매입·지급', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V135'),
+(149, 'SCM_SUPPLIER_PAYMENT', 'WRITE', '매입·지급', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V135'),
+(150, 'SCM_SUPPLIER_PAYMENT', 'APPROVE', '매입·지급', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V135');
+-- 1 최고 관리자 전부 / 142 재무 담당: 협력사 조회, 지급 조회·등록 / 143 재무 승인자: 지급 조회·승인 / 140 생산 담당: 지급 조회
+INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(1, 148, 'SYSTEM', 'FLYWAY:V135'),
+(1, 149, 'SYSTEM', 'FLYWAY:V135'),
+(1, 150, 'SYSTEM', 'FLYWAY:V135'),
+(142, 140, 'SYSTEM', 'FLYWAY:V135'),
+(142, 148, 'SYSTEM', 'FLYWAY:V135'),
+(142, 149, 'SYSTEM', 'FLYWAY:V135'),
+(143, 148, 'SYSTEM', 'FLYWAY:V135'),
+(143, 150, 'SYSTEM', 'FLYWAY:V135'),
+(140, 148, 'SYSTEM', 'FLYWAY:V135');
