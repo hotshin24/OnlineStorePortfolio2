@@ -37,40 +37,40 @@ final class ExcelPreflight {
                 boolean sheet = name.startsWith("xl/worksheets/") && name.endsWith(".xml");
                 if (sheet && ++sheets > 1) throw invalid();
                 try (InputStream entryStream = zip.getInputStream(entry)) {
-                InputStream bounded = new FilterInputStream(entryStream) {
-                    int count;
-                    private void add(int n) {
-                        if (n > 0 && ((count += n) > ENTRY_BYTES || (total[0] += n) > TOTAL_BYTES)) throw invalid();
-                    }
-                    @Override public int read() throws IOException { int v = in.read(); if (v != -1) add(1); return v; }
-                    @Override public int read(byte[] b, int off, int len) throws IOException {
-                        int n = in.read(b, off, Math.min(len, 8192)); add(n); return n;
-                    }
-                    @Override public void close() {}
-                };
-                if (name.endsWith(".xml") || name.endsWith(".rels")) {
-                    var parser = factory.newSAXParser();
-                    parser.parse(bounded, new DefaultHandler() {
-                        int elements, rowCount, cells, stringLength, strings, styles;
-                        @Override public void startElement(String uri, String local, String q, Attributes a) {
-                            if (++elements > 250_000) throw invalid();
-                            if (sheet && "row".equals(local)) {
-                                if (++rowCount > (long) rows + 1) throw invalid();
-                                String n = a.getValue("r");
-                                if (n != null && (Long.parseLong(n) < 1 || Long.parseLong(n) > (long) rows + 1)) throw invalid();
+                    InputStream bounded = new FilterInputStream(entryStream) {
+                        int count;
+                        private void add(int n) {
+                            if (n > 0 && ((count += n) > ENTRY_BYTES || (total[0] += n) > TOTAL_BYTES)) throw invalid();
+                        }
+                        @Override public int read() throws IOException { int v = in.read(); if (v != -1) add(1); return v; }
+                        @Override public int read(byte[] b, int off, int len) throws IOException {
+                            int n = in.read(b, off, Math.min(len, 8192)); add(n); return n;
+                        }
+                        @Override public void close() {}
+                    };
+                    if (name.endsWith(".xml") || name.endsWith(".rels")) {
+                        var parser = factory.newSAXParser();
+                        parser.parse(bounded, new DefaultHandler() {
+                            int elements, rowCount, cells, stringLength, strings, styles;
+                            @Override public void startElement(String uri, String local, String q, Attributes a) {
+                                if (++elements > 250_000) throw invalid();
+                                if (sheet && "row".equals(local)) {
+                                    if (++rowCount > (long) rows + 1) throw invalid();
+                                    String n = a.getValue("r");
+                                    if (n != null && (Long.parseLong(n) < 1 || Long.parseLong(n) > (long) rows + 1)) throw invalid();
+                                }
+                                if (sheet && "c".equals(local) && ++cells > ((long) rows + 1) * columns) throw invalid();
+                                if ("si".equals(local)) { if (++strings > ((long) rows + 1) * columns) throw invalid(); stringLength = 0; }
+                                if ("xf".equals(local) && ++styles > 256) throw invalid();
                             }
-                            if (sheet && "c".equals(local) && ++cells > ((long) rows + 1) * columns) throw invalid();
-                            if ("si".equals(local)) { if (++strings > ((long) rows + 1) * columns) throw invalid(); stringLength = 0; }
-                            if ("xf".equals(local) && ++styles > 256) throw invalid();
-                        }
-                        @Override public void characters(char[] ch, int start, int length) {
-                            stringLength += length;
-                            if (name.equals("xl/sharedStrings.xml") && stringLength > 32767) throw invalid();
-                        }
-                    });
-                }
-                byte[] buffer = new byte[8192];
-                while (bounded.read(buffer) != -1) { /* 항목 끝까지 같은 한도를 적용한다. */ }
+                            @Override public void characters(char[] ch, int start, int length) {
+                                stringLength += length;
+                                if (name.equals("xl/sharedStrings.xml") && stringLength > 32767) throw invalid();
+                            }
+                        });
+                    }
+                    byte[] buffer = new byte[8192];
+                    while (bounded.read(buffer) != -1) { /* 항목 끝까지 같은 한도를 적용한다. */ }
                 }
             }
             if (sheets != 1 || !names.contains("[Content_Types].xml") || !names.contains("xl/workbook.xml")) throw invalid();

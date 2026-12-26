@@ -142,6 +142,22 @@ public class UploadContent {
         if (!type || pos[0] != end || vint(b, pos, true) != 0x18538067L) throw invalid();
         long segment = vint(b, pos, false);
         if (pos[0] >= b.length || segment == 0) throw invalid();
+        boolean unknown = segment == (1L << 56) - 1;
+        if (!unknown && segment > b.length - pos[0]) throw invalid();
+        int segmentEnd = unknown ? b.length : pos[0] + (int) segment;
+        boolean info = false, tracks = false, cluster = false;
+        int elements = 0;
+        while (pos[0] < segmentEnd) {
+            if (++elements > 100_000) throw invalid();
+            long id = vint(b, pos, true), size = vint(b, pos, false);
+            info |= id == 0x1549a966L;
+            tracks |= id == 0x1654ae6bL;
+            cluster |= id == 0x1f43b675L;
+            if (id == 0x1f43b675L && size == (1L << 56) - 1) { pos[0] = segmentEnd; break; }
+            if (size > segmentEnd - pos[0]) throw invalid();
+            pos[0] += (int) size;
+        }
+        if (!info || !tracks || !cluster || pos[0] != segmentEnd || segmentEnd != b.length) throw invalid();
     }
 
     private static long vint(byte[] b, int[] pos, boolean id) {
@@ -151,6 +167,7 @@ public class UploadContent {
         if (mask == 0 || n > (id ? 4 : 8) || b.length - pos[0] < n - 1) throw invalid();
         long value = id ? first : first & (mask - 1);
         for (int i = 1; i < n; i++) value = (value << 8) | (b[pos[0]++] & 255);
+        if (!id && value == (1L << (7 * n)) - 1) return (1L << 56) - 1;
         return value;
     }
 
