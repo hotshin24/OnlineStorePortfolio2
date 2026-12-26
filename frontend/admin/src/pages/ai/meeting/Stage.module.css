@@ -807,3 +807,32 @@
   font-size: var(--fs15);
   color: var(--c-text-sub);
 }
+
+/* 이어지는 회의인가 새 회의인가 */
+.which {
+  padding: 2px var(--sp10);
+  font-size: var(--fs15);
+  font-style: normal;
+  font-weight: 400;
+  border: 1px solid var(--c-text-sub);
+  border-radius: 20px;
+}
+
+.which[data-going] {
+  color: var(--c-ink-1);
+  border-color: var(--c-ink-1);
+}
+
+.ending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.ending p {
+  margin: 0;
+  font-size: var(--fs15);
+  word-break: keep-all;
+}
