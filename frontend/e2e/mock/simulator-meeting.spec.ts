@@ -763,3 +763,33 @@ test("HACDS: 다른 상품을 보게 되면 분석 대상이 바뀐 것을 알�
   await follow.getByRole("button", { name: "보내기" }).click();
   await expect(page.getByText(`분석 대상이 바뀌었습니다: Messenger Loafer Bag → ${other}`)).toBeVisible();
 });
+
+// 한도나 끊김으로 멈춘 때의 말 (14번이 찾음). 실패를 "종합 완료"라고 하지 않는다
+const KIDS4 = () => FOUR.map(([cd, nm]) => ({ ...part(cd, nm, "SUCCEEDED", done("", "조회했습니다.")), reading: { state: "COMPLETE", writing: "DONE", reasons: [] } }));
+for (const [name, end, wants] of [
+  ["마지막 AI 호출만 실패", { ...ok({ ...REPORT, meeting: { ...EMPTY, compared: true } }, { children: KIDS4(), missingParts: ["급한 차례 정하기 (정해 둔 차례로 보임)"] }), status: "PARTIALLY_SUCCEEDED" }, ["일부를 마치지 못함", "AI가 결과의 순서를 정하지 못해"]],
+  ["다른 부분이 빠짐", { ...ok({ ...REPORT, meeting: { ...EMPTY, compared: true } }, { children: KIDS4(), missingParts: ["종합 보고"] }), status: "PARTIALLY_SUCCEEDED" }, ["일부를 마치지 못함", "확인하지 못한 부분"]],
+  ["사용 한도", { status: "FAILED", failure: { code: "SPEND_LIMIT", message: "지금은 AI 도우미를 쓸 수 없습니다." }, children: [] }, ["정해 둔 AI 사용 한도에 닿아 회의를 멈췄습니다."]],
+  ["연결 끊김", { status: "FAILED", failure: { code: "MODEL_ERROR", message: "답을 만들지 못했습니다." }, children: [] }, ["AI와의 연결이 끊기거나 오류가 나서"]],
+] as [string, Parameters<typeof fakeAi>[2][number], string[]][])
+  test(`회의실: 멈춘 까닭을 사실대로 말한다: ${name}`, async ({ page }) => {
+    await adminSession(page, [], ROOM);
+    await fakeAi(page, "admin", [end]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    for (const x of wants) await expect(page.getByRole("main")).toContainText(x);
+    await expect(page.getByRole("main")).not.toContainText("종합 완료");
+    if (name === "마지막 AI 호출만 실패") await expect(page.getByRole("main")).not.toContainText("확인하지 못한 부분");
+    if (name === "사용 한도") await expect(page.getByRole("button", { name: "다시 시작" })).toHaveCount(0);
+  });
+
+test("회의실: 첫 질문이 접수되지 않으면 이어지는 회의라고 하지 않는다", async ({ page }) => {
+  await adminSession(page, [], ROOM);
+  await fakeAi(page, "admin", [{ status: "RUNNING" }], async (_n, r) => { await json(r, { code: "AI_UNAVAILABLE" }, 503); return true; });
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByRole("alert")).toContainText("질문이 접수되지 않았습니다.");
+  await expect(page.getByRole("region", { name: "말이나 글로 묻기" })).not.toContainText("이어지는 회의");
+});
