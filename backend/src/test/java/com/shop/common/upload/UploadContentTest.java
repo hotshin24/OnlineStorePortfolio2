@@ -24,6 +24,24 @@ class UploadContentTest {
         assertThatThrownBy(() -> content.image(image(), "image/jpeg")).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> content.image(new byte[12], "image/png")).isInstanceOf(BusinessException.class);
     }
+    @Test void imageDimensions() throws Exception {
+        var out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(12001, 1, BufferedImage.TYPE_INT_RGB), "png", out);
+        assertThatThrownBy(() -> new UploadContent().image(out.toByteArray(), "image/png"))
+                .isInstanceOf(BusinessException.class);
+    }
+    @Test void imageStoredContent() throws Exception {
+        byte[] original = image();
+        byte[] source = java.util.Arrays.copyOf(original, original.length + 16);
+        var clean = new UploadContent().image(source, "image/png");
+        assertThat(clean.bytes()).isNotEqualTo(source);
+        assertThat(ImageIO.read(new java.io.ByteArrayInputStream(clean.bytes())).getHeight()).isEqualTo(2);
+    }
+    @Test void videoContainerPolicy() {
+        var content = new UploadContent();
+        assertThatThrownBy(() -> content.video(new byte[16], "video/mp4")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> content.video(new byte[16], "video/webm")).isInstanceOf(BusinessException.class);
+    }
     @Test void documentAvailability() throws Exception {
         var renderer = mock(PdfRenderer.class);
         var documents = new EvidenceDocumentSanitizer(renderer, new com.shop.common.photo.PhotoSanitizer());

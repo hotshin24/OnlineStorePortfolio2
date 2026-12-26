@@ -12,6 +12,16 @@ class ExcelFormLimitsTest {
         byte[] body = ExcelForm.write("등록", List.of("이름"), List.of(List.of("상품")));
         assertThat(ExcelForm.read(body, List.of("이름"), 2)).hasSize(1);
     }
+    @Test void archiveBudget() throws Exception {
+        var out = new ByteArrayOutputStream();
+        try (var zip = new java.util.zip.ZipOutputStream(out)) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("content.bin"));
+            byte[] block = new byte[8192];
+            for (int i = 0; i < 1025; i++) zip.write(block);
+            zip.closeEntry();
+        }
+        assertThatThrownBy(() -> ExcelForm.read(out.toByteArray(), List.of("이름"), 2)).isInstanceOf(BusinessException.class);
+    }
     @Test void sheetPolicy() throws Exception {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             wb.createSheet("등록").createRow(0).createCell(0).setCellValue("이름");
