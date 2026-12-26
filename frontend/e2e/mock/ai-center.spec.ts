@@ -35,7 +35,7 @@ const ops = (on: boolean) => ({ respondedAt: T(14000), enabled: true, engine: { 
 const st = (agentCd: string, reasons: string[] = [], worksInMeeting: boolean | null = null) => ({ agentCd, use: "ADMIN", agentVer: 3, useStartedAt: null, running: reasons.length === 0, reasons, worksInMeeting, fake: true });
 const services = { readAt: T(14000), modelMode: "FAKE", services: [st("PRODUCT_FINDER"), st("IMAGE_PRODUCT_FINDER"), st("SIZE_HELPER", ["HIDDEN"]), st("STYLIST", ["HIDDEN"]), st("VOICE_SHOPPING", ["HIDDEN"]), st("OPERATIONS_MEETING"), st("PRICE_REVIEW", [], true), st("AD_LABEL_REVIEW"), st("SALES_ANALYST", ["HIDDEN"], true), st("OPERATIONS_ASSISTANT", ["HIDDEN"], true), st("DAILY_CHECK_EXPLAINER", ["HIDDEN"], true), st("BUSINESS_SIMULATOR", ["HIDDEN"]), st("PRODUCT_DRAFT", ["HIDDEN", "VERSION_NOT_STARTED"]), st("DESIGN_DOC", ["NOT_REGISTERED"]), st("VIRTUAL_CUSTOMER", ["NOT_REGISTERED"])] };
 const vf = (agentCd: string, state: string, o: object = {}) => ({ agentCd, state, agentVer: 3, commit: "0123456789ab", modelNm: "fake-1", promptVer: 3, fake: true, result: "정상", verifiedDt: "2026-12-26", verifiedBy: "시험 담당", unverifiedItems: ["실제 AI 응답"], limits: [], recheckReason: null, ...o });
-const verifications = { readAt: T(14000), items: [vf("PRODUCT_FINDER", "VERIFIED_TEST"), vf("PRICE_REVIEW", "VERIFIED_REAL", { fake: false, modelNm: "claude-haiku" }), vf("OPERATIONS_MEETING", "RECHECK", { recheckReason: "검증 이후 설정이 변경됨" }), vf("STYLIST", "UNVERIFIED")] };
+const verifications = { readAt: T(14000), items: [vf("PRODUCT_FINDER", "VERIFIED_TEST"), vf("PRICE_REVIEW", "VERIFIED_REAL", { fake: false, modelNm: "claude-haiku" }), vf("OPERATIONS_MEETING", "RECHECK", { recheckReason: "검증 이후 설정이 변경됨" }), vf("STYLIST", "UNVERIFIED", { agentVer: null, commit: null, modelNm: null, promptVer: null, fake: null, verifiedDt: null, verifiedBy: null, result: "기준을 통과하지 못함", unverifiedItems: [] })] };
 const tests = (on: boolean) => ({ page: 1, size: 1, totalCnt: on ? 1 : 0, items: on ? [{ runNo: "V1", openedAt: "2026-12-24T10:00:00", closedAt: null, modelNm: "fake-1", fake: true, environmentNm: null, customerCnt: 38, activeCnt: 0, passedCnt: 35, limitedCnt: 2, defectCnt: 1, notStartedCnt: 0 }] : [] });
 
 async function open(page: Page, path: string, on = true, over: Record<string, [unknown, number]> = {}) {
@@ -113,6 +113,8 @@ test("서비스: 운영, 검증, 현재 실행이 따로이고 HACDS 안에서 �
   await expect(of("매출 분석")).toContainText("확인 불가");
   await of("HACDS 운영 회의실").getByText("검증 내역").click();
   await expect(of("HACDS 운영 회의실")).toContainText("검증 이후 설정이 변경됨");
+  await of("스타일리스트").getByText("검증 내역").click();
+  await expect(of("스타일리스트")).toContainText("기준을 통과하지 못함");
   await expect(of("표시·광고 점검").getByRole("link", { name: /실행 이력/ })).toHaveAttribute("href", "/ai/runs?agentCd=AD_LABEL_REVIEW");
   if (DIR) await page.screenshot({ path: `${DIR}/services-1440.png`, fullPage: true });
   expect((await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);

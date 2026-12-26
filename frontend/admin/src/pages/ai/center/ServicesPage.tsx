@@ -85,7 +85,7 @@ function Service({ s, st, v, running, cnt, customer, meeting }: { s: AiService; 
         : st?.worksInMeeting === false ? <p className={styles.inside}>HACDS 운영 회의실에서도 현재 사용할 수 없습니다.</p> : <p className={styles.inside}>HACDS 운영 회의실의 참여 에이전트입니다.</p>)}
       <p className={styles.place}>연동 기능: {s.place}</p>
       {customer && <p className={styles.place}>쇼핑몰 노출 여부는 쇼핑몰 배포 설정에 따르며 이 화면에서 확인할 수 없습니다.</p>}
-      {v && v.state !== "UNVERIFIED" && <Detail v={v} />}
+      {v && (v.state !== "UNVERIFIED" || v.result || v.unverifiedItems.length > 0 || v.limits.length > 0) && <Detail v={v} />}
       <footer>
         <Link to={`/ai/runs?agentCd=${s.agentCd}`}>실행 이력{cnt === null ? "" : ` ${num(cnt)}건`}</Link>
         {s.to && (!enter || meeting) && <Link to={s.to} aria-label={`${s.name} ${s.go ?? "서비스 바로가기"}`}>{s.go ?? "서비스 바로가기"} ›</Link>}
@@ -95,15 +95,15 @@ function Service({ s, st, v, running, cnt, customer, meeting }: { s: AiService; 
 }
 
 function Detail({ v }: { v: Verification }) {
-  const rows: [string, string | null][] = [["검증 모델", v.fake === null ? null : `${v.fake ? "테스트 모델" : "실제 AI"}${v.modelNm ? ` (${v.modelNm})` : ""}`], ["대상 버전", v.agentVer === null ? null : `${v.agentVer}${v.commit ? ` · 커밋 ${v.commit.slice(0, 9)}` : ""}`],
+  const rows: [string, string | null][] = [["검증 모델", v.fake === null ? null : `${v.fake ? "테스트 모델" : "실제 AI"}${v.modelNm ? ` (${v.modelNm})` : ""}`], ["대상 버전", v.agentVer === null ? null : String(v.agentVer)], ["대상 커밋", v.commit && v.commit.slice(0, 9)],
     ["프롬프트 버전", v.promptVer === null ? null : String(v.promptVer)], ["검증 결과", v.result], ["검증 일시", v.verifiedDt], ["담당자", v.verifiedBy], ["재검증 사유", v.recheckReason]];
   return (
     <details className={styles.detail}>
       <summary>검증 내역</summary>
       <dl>
         {rows.map(([k, x]) => x && <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}
-        <div><dt>미검증 항목</dt><dd>{v.unverifiedItems.length ? v.unverifiedItems.join(", ") : "없음"}</dd></div>
-        <div><dt>제한 사항</dt><dd>{v.limits.length ? v.limits.join(", ") : "없음"}</dd></div>
+        <div><dt>미검증 항목</dt><dd>{v.unverifiedItems.length ? v.unverifiedItems.join(", ") : "기록 없음"}</dd></div>
+        <div><dt>제한 사항</dt><dd>{v.limits.length ? v.limits.join(", ") : "기록 없음"}</dd></div>
       </dl>
     </details>
   );
