@@ -47,3 +47,17 @@
   text-anchor: middle;
   fill: var(--c-text-muted);
 }
+
+.scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.withValues {
+  width: auto;
+  max-width: none;
+}
+.yTick {
+  font-size: var(--fs11);
+  text-anchor: end;
+  fill: var(--c-text-muted);
+}
