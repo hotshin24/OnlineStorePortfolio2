@@ -91,7 +91,8 @@ public final class DemoOrders {
                 .initializers(c -> c.getBeanFactory().registerSingleton("demoTestClassExclude", new TestClassExclude()))
                 .run(args);
         try {
-            if (java.util.Arrays.asList(args).contains("supply")) new Scenario(ctx).runSupplyOnly();   // 관리자 22: 공급 기한 사례만
+            if (java.util.Arrays.asList(args).contains("exceptions")) new Scenario(ctx).runExceptionsOnly();
+            else if (java.util.Arrays.asList(args).contains("supply")) new Scenario(ctx).runSupplyOnly();   // 관리자 22: 공급 기한 사례만
             else if (java.util.Arrays.asList(args).contains("undo")) new Scenario(ctx).runUndoOnly();   // 관리자 24: 출발 전 되돌리기 사례만
             else if (java.util.Arrays.asList(args).contains("ops")) new Scenario(ctx).runOpsOnly();   // 1차 마무리 화면: 찾은 상품·웹훅 검토 사례만 (IM-906 A)
             else new Scenario(ctx).run();
@@ -268,6 +269,16 @@ public final class DemoOrders {
             supplyCases(members, today);
             undoCases(members, now);
             opsCases(members, now);
+            play(now);
+        }
+
+        /** 기존 사본 DB에 결제 예외 3건만 추가: ./gradlew demoOrders --args=exceptions. 재실행하면 주문도 추가된다. */
+        void runExceptionsOnly() {
+            List<Member> members = members();
+            if (members.size() < 4) throw new IllegalStateException("결제 예외용 데모 회원이 4명 이상 필요합니다.");
+            LocalDateTime now = LocalDateTime.now(KST).truncatedTo(ChronoUnit.MINUTES).minusMinutes(5);
+            required = true;
+            exceptions(members, now.toLocalDate());
             play(now);
         }
 
