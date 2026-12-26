@@ -63,20 +63,6 @@ export const fetchItemCosts = (ym: string, status: string, page: number, size: n
 export type ClosingStep = "pre-close" | "close" | "hand-over" | "cancel-close" | "finalize";
 export const closingStep = (ym: string, step: ClosingStep, body: { rowVer: number; noteCn?: string }) => post(`${CLOSING}/${encodeURIComponent(ym)}/${step}`, body);
 
-/** 진행 중인 요청만 조회. 재가마감 후 request는 null이다. 월 rowVer와 요청 rowVer는 서로 다르다. */
-export type Reopening = {
-  closingReopeningId: number; requestedByAdminUserId: number; rowVer: number;
-  beforeClosingVersionNo: number; beforeClosingStatusCd: string; beforeAccountingPolicyVer: string | null;
-  closingReopeningStatusCd: string; requestReasonCn: string;
-};
-export const fetchReopening = (ym: string): Promise<{ request: Reopening | null }> => adminCall(`${CLOSING}/${encodeURIComponent(ym)}/reopening`);
-export const requestReopening = (ym: string, body: { rowVer: number; reasonCn: string }): Promise<{ request: Reopening | null }> =>
-  adminCall(`${CLOSING}/${encodeURIComponent(ym)}/reopening`, { method: "POST", body: JSON.stringify(body) });
-export const approveReopening = (ym: string, id: number, rowVer: number): Promise<ClosingDetail> =>
-  adminCall(`${CLOSING}/${encodeURIComponent(ym)}/reopening/${id}/approve`, { method: "POST", body: JSON.stringify({ rowVer }) });
-export const decideReopening = (ym: string, id: number, decision: "withdraw" | "reject", body: { rowVer: number; reasonCn: string }): Promise<{ request: Reopening | null }> =>
-  adminCall(`${CLOSING}/${encodeURIComponent(ym)}/reopening/${id}/${decision}`, { method: "POST", body: JSON.stringify(body) });
-
 export const fetchDifferences = (q: URLSearchParams): Promise<DifferenceListPage> => adminCall(`${DIFF}?${q}`);
 export const fetchDifference = (id: number): Promise<DifferenceDetail> => adminCall(`${DIFF}/${id}`);
 export const assignDifference = (id: number, rowVer: number) => post(`${DIFF}/${id}/assign`, { rowVer });
@@ -92,6 +78,7 @@ export const lastDay = (ym: string) => `${ym}-${new Date(Date.UTC(Number(ym.slic
 export const side = (amt?: number | null, val?: string | null) => [val, amt == null ? null : won(amt)].filter(Boolean).join(", ") || "기록 없음";
 export const signed = (v: number) => `${v > 0 ? "+" : ""}${won(v)}`;
 
+/** 진행 중인 요청만 조회. 재가마감 후 request는 null이다. 월 rowVer와 요청 rowVer는 서로 다르다. */
 // C42-002: 월 버전은 요청 생성, 요청 버전은 승인·거두기·반려에만 쓴다.
 export type Reopening = {
   closingReopeningId: number; requestedByAdminUserId: number; rowVer: number; beforeClosingVersionNo: number;
