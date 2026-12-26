@@ -31,6 +31,11 @@
     </select>
 
     <!-- 이 환불에서 뺀, 거두지 못한 구매 적립 -->
+    <select id="findFreebieDeduction" resultType="long">
+        SELECT COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.freebieUnreturned')) AS UNSIGNED)), 0)
+        FROM CLM_CLAIM_STATUS_HIST h
+        WHERE h.STATUS_CHANGE_REASON_CD = 'REFUND_REQUESTED' AND <include refid="keyOf"/> = #{refundKey}
+    </select>
     <select id="findPointShortage" resultType="long">
         SELECT COALESCE(SUM(<include refid="shortOf"/>), 0) FROM ORD_ORDER_ITEM i JOIN CLM_CLAIM c ON c.ORDER_ID = i.ORDER_ID JOIN CLM_CLAIM_STATUS_HIST h ON h.CLAIM_ID = c.CLAIM_ID
          WHERE i.ORDER_ITEM_ID = CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(#{refundKey}, ':', 2), ':', -1) AS SIGNED) AND h.STATUS_CHANGE_REASON_CD = 'REFUND_REQUESTED' AND <include refid="keyOf"/> = #{refundKey}
