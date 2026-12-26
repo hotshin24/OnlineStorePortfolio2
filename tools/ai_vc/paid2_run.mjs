@@ -37,7 +37,7 @@ export function used(all, log, gate) {
     t.runs++; t.children += d?.children ?? 0; t.calls += d?.calls ?? w.calls; t.usd += d?.usd ?? w.usd;
   }
   const v = gate?.screen ?? { runs: 0, calls: 0, usd: 0 };   // 사람이 화면에서 직접 물은 것. 실행기의 기록에는 없고 문만 안다
-  return gate ? { ...t, runs: t.runs + v.runs, calls: Math.max(t.calls + v.calls, gate.calls ?? 0), usd: Math.max(t.usd + v.usd, gate.usd ?? 0) } : t;
+  return gate ? { ...t, runs: Math.max(t.runs + v.runs, gate.runs ?? 0), calls: Math.max(t.calls + v.calls, gate.calls ?? 0), usd: Math.max(t.usd + v.usd, gate.usd ?? 0) } : t;
 }
 /** 기록만 보고 다음을 정한다. 돌려주는 것: {stop: 까닭, all: 다시 이을 수 없음, need: confirm|choose|lost} 또는 {next} */
 export function decide(all, log, { paid = false, stage = false, gate = null } = {}) {

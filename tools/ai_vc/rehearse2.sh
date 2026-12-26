@@ -82,7 +82,7 @@ want 비싼_답 "모든 유료 시험" p run --rehearsal
 N=$((N + 1))
 [ -e "$L" ] && mv -n "$L" "$O/ledger_$N.jsonl"
 GATE="$O/paid2_sent_stub_ok-$N.jsonl"
-python3 -B -c 'import json,sys; open(sys.argv[1],"x").write("".join(json.dumps({"n": i + 1, "sent": True, "max": 0}) + "\n" for i in range(400)))' "$GATE"
+node --input-type=module -e 'import { seed } from "./paid2_gate.mjs"; seed(process.argv[1], Array.from({ length: 400 }, (_, i) => JSON.stringify({ n: i + 1, sent: true, max: 0 }) + "\n").join(""));' "$GATE"
 curl -s -X POST "http://127.0.0.1:8397/kind/ok-$N" > /dev/null
 want 호출_400 "호출 .* > 400" p run --rehearsal
 is 호출_400_안_보냄 "$(count SENT)" ""
