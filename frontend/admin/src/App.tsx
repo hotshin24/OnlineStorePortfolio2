@@ -1,3 +1,4 @@
+import { EmployeePage } from "./pages/member-ops/EmployeePage";
 import { MemberTagPage } from "./pages/member-ops/MemberTagPage";
 import { SanctionPage } from "./pages/member-ops/SanctionPage";
 import { TransferShortagePage } from "./pages/orders/TransferShortagePage";
@@ -304,7 +305,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   INV_GRADE_STANDARD: [{ path: "stocks/grade-standards", element: <GradeStandardPage /> }],
   // 관리자 12 회원 관리: 목록·상세 + 수동 등급 쪽 (IM-677 A, IM-680 C)
   MBR_TAG: [{ path: "members/tags", element: <MemberTagPage /> }],
-  MBR_SANCTION: [{ path: "members/sanctions", element: <SanctionPage /> }],
+  MBR_SANCTION: [{ path: "members/sanctions", element: <SanctionPage /> }, { path: "members/employees", element: <EmployeePage /> }],
   MBR_MEMBER: [
     { path: "members", element: <MemberListPage /> },
     { path: "members/manual-grades", element: <ManualGradePage /> },
