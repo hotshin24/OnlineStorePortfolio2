@@ -29,7 +29,7 @@ main > DashboardFrame
 │  │  ├ Treemap (누르면 그 분류·브랜드의 재고 목록)
 │  │  └ details "표로 보기" > RankTable 이름 a · 몫 % · 판매 가능
 │  └ section "곧 품절될 상품" + a 적은 순서 목록 ›
-│     ├ ol 상품 a[/stocks/:id] + 컬러 / 사이즈 · 창고 · b "마지막 1개" / "n개 남음" (적을수록 진하게)   6줄, 남은 수량이 적은 순
+│     ├ ol 상품 a[/stocks/:id] + 컬러 / 사이즈 · 창고 · b "마지막 1개" / "n개 남음" (적을수록 진하게)   8줄, 남은 수량이 적은 순
 │     └ p.note  주문 가능 = 판매 가능 − 안전 재고. 위의 품절 임박과 다를 수 있는 까닭
 ├ section "최근 n일 출고·배송 완료"
 │  ├ div[role=group] > button[aria-pressed] 7일 · 14일 · 30일      기간은 여기에만. 재고에는 지난 기록이 없음
