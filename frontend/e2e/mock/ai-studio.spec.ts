@@ -40,6 +40,7 @@ test("허브: 다섯 서비스와 시험용 답 표시를 보이고, 서버가 �
   await page.goto(`${CUSTOMER}/ai-studio`);
   const card = (name: string) => page.getByRole("main").getByRole("listitem").filter({ has: page.getByRole("heading", { name }) });
   await expect(card("AI Product Finder").getByRole("button", { name: "Find products" })).toBeEnabled();
+  await expect(page.getByText("Sign in to use AI services.", { exact: false })).toHaveCount(0);
   await expect(card("AI Product Finder")).toContainText("Demo");
   await expect(card("AI Size Advisor").getByRole("link", { name: "Choose a product" })).toHaveAttribute("href", "/category");
   await expect(card("AI Size Advisor")).toContainText("Your numbers aren’t sent to AI.");

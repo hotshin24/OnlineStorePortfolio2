@@ -876,3 +876,28 @@ test("회의실: 첫 질문이 접수되지 않으면 이어지는 회의라고 
   await expect(page.getByRole("alert")).toContainText("질문이 접수되지 않았습니다.");
   await expect(page.getByRole("region", { name: "말이나 글로 묻기" })).not.toContainText("이어지는 회의");
 });
+
+test("접수되지 않은 질문은 회차로 세지 않고, 할인 요청이 0건이면 그렇다고 먼저 말한다 (통합 검수 12-26)", async ({ page }) => {
+  const x = cross(SB, "60", 1, "Black / FREE 3장", "2026-12-18 ~ 2026-12-24"), noAsk = x.meeting.basis.filter((b) => b.agent !== "가격 결재 도우미");
+  const kids = KIDS4().map((k) => (k.agentCd === "PRICE_REVIEW" ? { ...k, reading: { state: "EMPTY", writing: "DONE", reasons: [] } } : k));
+  const answer = { ...x, meeting: { ...x.meeting, basis: noAsk, conflicts: [{ styleNo: SB, pair: "많이 팔렸는데 재고가 적음", sides: x.meeting.conflicts.flatMap((c) => (c ? c.sides : [])).filter((v) => v.agent !== "가격 결재 도우미") }], systemCheck: { finished: false, jobCnt: 8, doneCnt: 8, violatedCnt: 1, unverifiedCnt: 3, readAt: "2026-12-25T10:00:00" } } };
+  await adminSession(page, ["SYS_STAT_PRODUCT:READ", "PRD_PRICE_CHANGE:READ", "PRD_STYLE:READ"], ROOM);
+  await product(page);
+  await fakeAi(page, "admin", [{ ...ok(answer, { missingParts: [], children: kids }), status: "SUCCEEDED" }] as Parameters<typeof fakeAi>[2]);
+  let refuse = true;
+  await page.route("**/api/admin/ai/runs", (r) => { if (r.request().method() !== "POST" || !refuse) return r.fallback(); refuse = false; return json(r, { code: "AI_BUSY", detail: "앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요." }, 429); });
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("textbox").fill("지난주 매출은 어때요?");
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByRole("alert")).toContainText("앞선 질문에 답하는 중입니다");
+  await page.getByRole("textbox").fill("결재를 기다리는 할인 요청을 검토해 주세요.");
+  await page.getByRole("button", { name: "보내기" }).click();
+  const refused = page.getByRole("listitem", { name: "접수 안 됨", exact: true }), first = page.getByRole("listitem", { name: "1차", exact: true });
+  await expect(refused).toContainText("접수되지 않은 질문입니다. 조사하지 않았습니다.");
+  await expect(first).toContainText("AI 에이전트 4개가 조사했습니다");
+  await expect(first).toContainText("가격 심사 에이전트가 조회한 할인 요청은 0건입니다.");
+  await expect(first.getByRole("link", { name: "가격 요청 상세" })).toHaveCount(0);
+  await expect(first).toContainText("대상 검사 작업 8개는 끝났지만 확인하지 못한 검사가 있음");
+  await expect(first).not.toContainText(/8개 중 8개만|다시 조사|승인할지는 관리자가/);
+  await expect(page.getByText("이어지는 회의 · 다음은 2차")).toBeVisible();
+});

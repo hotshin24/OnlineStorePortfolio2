@@ -58,7 +58,7 @@ export function ReleaseDialog({ request, onClose }: { request: Row; onClose: () 
         <p className={styles.lead}>
           출고 요청 #{String(request.SHIPMENT_REQUEST_ID)} · {label(SHIPMENT_REQUEST_STATUS, request.SHIPMENT_REQUEST_STATUS_CD)} → 창고 작업 중
         </p>
-        <p className={form.small}>계약 서면을 아직 보내지 않은 주문은 막힙니다. 주문이 보류 중이면 이 요청도 보류됩니다.</p>
+        <p className={form.small}>계약 서면을 아직 보내지 않은 주문은 막힙니다. 발송 결과가 들어오면 작업 지시를 할 수 있으며, 길면 약 10분 걸립니다. 주문이 보류 중이면 이 요청도 보류됩니다.</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <Blocked r={res} />
       </form>

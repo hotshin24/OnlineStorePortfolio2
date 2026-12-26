@@ -1,5 +1,6 @@
 "use client";
 
+import { PREVIEW_ENABLED } from "@/config/preview";
 import { useState } from "react";
 import { ymd, ymdHm } from "@/lib/orderStatus";
 import { EVENT_TEXT, getEvents, parcelStatus, RECEIVED, type Parcel } from "@/lib/tracking";
@@ -50,7 +51,9 @@ export function ParcelCard({ parcel: p, title, items, historyOf, returning }: Pr
         <dd>{p.carrierNm}</dd>
         <dt>Tracking number</dt>
         <dd>
-          {p.trackingUrl ? (
+          {PREVIEW_ENABLED ? (
+            <>Demo tracking number · {p.trackingNo}</>
+          ) : p.trackingUrl ? (
             <a href={p.trackingUrl} target="_blank" rel="noopener noreferrer">
               {p.trackingNo}
             </a>

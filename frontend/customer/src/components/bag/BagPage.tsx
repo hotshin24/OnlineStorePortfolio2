@@ -1,5 +1,6 @@
 "use client";
 
+import { ISLAND_NOTE } from "@/config/delivery";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
@@ -182,7 +183,7 @@ export function BagPage() {
                   <strong>{formatPrice(subtotal + shipping)}</strong>
                 </dd>
               </dl>
-              <p className={styles.note}>VAT included. Member benefits are applied at checkout. We cannot deliver to remote islands and mountain areas at the moment.</p>
+              <p className={styles.note}>VAT included. Member benefits are applied at checkout. {ISLAND_NOTE}</p>
               {unavailable.length > 0 && (
                 <div className={styles.unavailableBox}>
                   <p>Unavailable items are not included.</p>

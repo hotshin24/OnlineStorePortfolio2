@@ -111,7 +111,7 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
       <div className={`${styles.search} ${side ? styles.searchWide : ""}`}>
         {side && asked && <p className={styles.asked}>You asked: “{asked}”</p>}
         {side && seen && <p className={styles.asked}>Seen in your photo: {[seen.type, seen.color].filter(Boolean).map((x) => codeWords(x!)).join(" · ")}</p>}
-        {side && missed.length > 0 && <p className={form.alert} role="note">Seen in your photo but not in the filters: {missed.map(codeWords).join(", ")}.</p>}
+        {side && missed.length > 0 && <p className={form.notice} role="note">Photo suggestion: {missed.map(codeWords).join(", ")}. These details were recognised in your photo and have not been added to your search filters.</p>}
         {side && <h3 className={styles.asked}>Applied filters{search.conditions.length === 0 && ": none"}</h3>}
         {search.conditions.length > 0 && (
           <ul className={styles.conditions} aria-label="What we looked for">

@@ -23,7 +23,6 @@ function sections(p: DeliveryPolicy | null): InfoSection[] {
       blocks: [
         fee + free,
         "We ship within 3 business days of payment (Monday to Friday).",
-        "We cannot deliver to remote islands and mountain areas at the moment.",
         ISLAND_NOTE,
         "When your order leaves our warehouse you get a delivery notice with the tracking number. You can follow it in [Track Your Order](/track-order).",
       ],

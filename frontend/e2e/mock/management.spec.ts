@@ -97,6 +97,9 @@ test("집계가 없는 날은 0원이 아니라 없다고 적고, 앞 기간이 
   await open(page, { rows: (f, t) => normal(f, t).filter((r) => !["2026-12-10", "2026-12-11", "2026-11-05"].includes(String(r.salesDt))) });
   await expect(region(page, "4주 요약")).toContainText("집계가 없는 날이 2일");
   await expect(kpi(page, "4주 순매출")).toContainText("앞 4주의 집계가 1일 없어 견주지 않음");
+  const channels = region(page, "판매 채널");
+  await expect(channels.getByRole("listitem").first()).toContainText("앞 4주의 집계가 1일 없어 견주지 않음");
+  await expect(channels).not.toContainText(/보다 [▲▼]/);
   await region(page, "순매출 추이").getByText("표로 보기").click();
   await expect(region(page, "순매출 추이").getByRole("row", { name: /2026-12-10/ })).toContainText("집계 없음");
   await shot(page, "빠진날", info.project.name);

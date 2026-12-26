@@ -75,9 +75,9 @@ export const get = <T>(path: string, q?: URLSearchParams) => adminCall<T>(`${BAS
 
 export const fetchSchemaCheck = () => get<SchemaCheck>("schema-check");
 
-/** 켜진 화면. 개발 환경이 아니거나 최고 관리자가 아니면 서버가 거절하고, 그때는 메뉴를 두지 않는다. 보이고 안 보이고일 뿐 막는 것은 서버다 */
+/** VITE_DESIGN_REVIEW=on인 검토 서버 빌드에서만 화면 목록을 읽는다. 꺼진 서버에는 요청하지 않는다. 권한의 최종 판단은 서버가 한다. */
 export function useReviewScreens(me: Me | undefined) {
-  return useQuery({ queryKey: ["design-review", "screens"], queryFn: () => get<{ screens: Record<ScreenCd, ScreenState> }>("screens"), enabled: me?.superAdmin === true, staleTime: Infinity, retry: false });
+  return useQuery({ queryKey: ["design-review", "screens"], queryFn: () => get<{ screens: Record<ScreenCd, ScreenState> }>("screens"), enabled: import.meta.env.VITE_DESIGN_REVIEW === "on" && me?.superAdmin === true, staleTime: Infinity, retry: false });
 }
 
 /** 화면 하나의 자료. 저절로 다시 묻지 않는다 (커밋마다 한 번 만드는 결과라 열 때 한 번이면 된다) */

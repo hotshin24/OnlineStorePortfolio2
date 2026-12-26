@@ -40,12 +40,13 @@ for (const held of [false, true]) test(`처리 창의 401 위에 재로그인 �
   await page.goto(`${ADMIN}/orders/SESSIONTEST`);
   const action = page.getByRole("button", { name: held ? "보류 해제" : "보류 걸기", exact: true });
   await expect(action).toBeVisible();
-  await page.route("**/api/admin/me",r=>json(r,{code:"UNAUTHORIZED"},401));
   await action.click();
   const work=page.getByRole("dialog").first();
   await work.getByLabel(/메모/).fill("작성 중 메모");
   const combo=work.getByRole("combobox").first(); await combo.click();
   await page.getByRole("option").nth(1).click();
+  // 처리 창을 연 뒤에 만료시켜, 클릭 전 세션 확인과 경합하지 않게 한다.
+  await page.route("**/api/admin/me",r=>json(r,{code:"UNAUTHORIZED"},401));
   await work.locator("form").evaluate(el=>(el as HTMLFormElement).requestSubmit());
   const login=page.getByRole("dialog",{name:"다시 로그인"});
   await expect(login).toBeVisible();

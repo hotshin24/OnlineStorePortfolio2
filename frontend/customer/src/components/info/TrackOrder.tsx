@@ -1,5 +1,6 @@
 "use client";
 
+import { PREVIEW_ENABLED } from "@/config/preview";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -179,7 +180,9 @@ function Result({ order }: { order: OrderLookup }) {
             <li key={w.trackingNo}>
               <p>
                 {w.carrierNm} · Tracking number{" "}
-                {w.trackingUrl ? (
+                {PREVIEW_ENABLED ? (
+                  <>Demo tracking number · {w.trackingNo}</>
+                ) : w.trackingUrl ? (
                   <a href={w.trackingUrl} target="_blank" rel="noopener noreferrer">
                     {w.trackingNo}
                   </a>

@@ -82,7 +82,7 @@ export const conclusion = (m: Metrics, unit: string) =>
   [m.discount && m.rank ? TEXT.rankAndDiscount(m.rank.period, m.rank.rank, m.discount) : m.discount ? TEXT.onlyDiscount(m.discount) : m.rank ? TEXT.onlyRank(m.rank.period, m.rank.rank, m.rank.qty, unit) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(optionOf(m.stock.what), m.stock.qty, unit)].filter(Boolean).join(" ");
 
 /** 결론: 같은 품번의 값을 서버의 규칙이 모은 문장. 수는 아래 지표 카드에 있다. fake: 테스트 모델이면 표지를 함께 */
-export function Insight({ lead, m, card, others, told, answer, fake }: { /** 결론보다 먼저 볼 말 */ lead?: ReactNode; m: Metrics; /** 서버가 쓴 결론. 없으면 값으로 만든 문장 */ told?: string; card: StyleCard; others: Metrics[]; /** 이어 물은 회차의 끝: 물음에 답하는 고정 문장 */ answer: boolean; fake: boolean }) {
+export function Insight({ lead, m, card, others, told, answer, fake, request }: { /** 조회한 할인 요청이 있는가. 없으면 승인이나 요청 상세를 말하지 않는다 */ request: boolean; /** 결론보다 먼저 볼 말 */ lead?: ReactNode; m: Metrics; /** 서버가 쓴 결론. 없으면 값으로 만든 문장 */ told?: string; card: StyleCard; others: Metrics[]; /** 이어 물은 회차의 끝: 물음에 답하는 고정 문장 */ answer: boolean; fake: boolean }) {
   const { data: me } = useMe(), [broken, setBroken] = useState(false);
   const say = others.length > 0 && !/^(승인|반려|결재|철회)[은는] 하지 않았습니다/.test(told ?? "") ? "" : undefined;   // 갈린 상품이 여럿이면 어느 상품의 결론인지 이름부터 읽는다 (HX-48)
   return (
@@ -93,10 +93,10 @@ export function Insight({ lead, m, card, others, told, answer, fake }: { /** 결
       <p className={styles.say} role="status" data-long={(told?.length ?? 0) > 95 || undefined}>{(told ?? conclusion(m, card.unit)).split(/(?<=\.) (?=\S)/).map((x, i) => <span key={i} data-say>{i > 0 && " "}{x}</span>)}</p>
       {/* 이어 물은 회차의 고정 문장도 결정은 사람이 한다는 말이라 둘을 함께 쓰지 않는다 */}
       {/* 서버의 결론이 이미 "결정해 주세요"로 끝나면 같은 말을 되풀이하지 않는다 */}
-      {!told?.includes("결정해 주세요") && <p className={styles.authority}><b data-say>{answer ? TEXT.answerLine : TEXT.authority}</b></p>}
+      {!told?.includes("결정해 주세요") && (request || !answer) && <p className={styles.authority}><b data-say>{answer ? TEXT.answerLine : TEXT.authority}</b></p>}
       <div className={styles.foot}>
         {can(me, "INV_STOCK") && <Link to={`/stocks?styleNo=${m.styleNo}`}>{TEXT.links.stock}</Link>}
-        {can(me, "PRD_PRICE_CHANGE") && <Link to={`/products/price-changes?styleNo=${m.styleNo}`}>{TEXT.links.price}</Link>}
+        {request && can(me, "PRD_PRICE_CHANGE") && <Link to={`/products/price-changes?styleNo=${m.styleNo}`}>{TEXT.links.price}</Link>}
         {can(me, "SYS_STAT_PRODUCT") && <Link to={`/stats/simulator?target=STYLE&styleNo=${m.styleNo}`}>{TEXT.links.simulate}</Link>}
         <span>{TEXT.basis(card.unit)}</span>
       </div>
