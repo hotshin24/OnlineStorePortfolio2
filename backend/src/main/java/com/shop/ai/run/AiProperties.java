@@ -18,17 +18,18 @@ import java.time.LocalDateTime;
  * @param finderServerText 고객 상품 찾기를 서버의 문장과 카드로만 답한다 (찾기글-1 A). 발표 전 임시 안정화 정책이다: 끄면 거른 모델의 글이 나간다
  * @param hiddenChats     1:1로 부를 수 없게 숨긴 도우미의 코드 (관리자글-1 A). 발표 전 임시 안정화 정책이고, 비우면 모두 보인다. 운영 회의실은 숨긴 도우미도 부른다: 회의실의 글은 서버가 쓴다
  *                        발표 뒤의 개선 과제는 STB-165
+ * @param limitNotice     금액이나 횟수의 한도에 닿아 받지 않거나 멈췄을 때 관리자에게 보일 말. 비우면 까닭을 말하지 않는다. 한도를 정해 두고 실제 모델을 시험하는 자리에서만 적는다
  */
 @ConfigurationProperties("shop.ai")
 public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("local") String applicationVersion, String environmentNm, String testRecordsDir,
                            LocalDateTime spendLimitClearedAt, String customerOpen, @DefaultValue("false") boolean photoExternalEnabled,
-                           @DefaultValue("true") boolean finderServerText, @DefaultValue java.util.List<String> hiddenChats) {
+                           @DefaultValue("true") boolean finderServerText, @DefaultValue java.util.List<String> hiddenChats, String limitNotice) {
 
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public AiProperties {}
 
     public AiProperties(AiModelSettings model, String applicationVersion, String environmentNm, String testRecordsDir, LocalDateTime spendLimitClearedAt, String customerOpen, boolean photoExternalEnabled) {
-        this(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, true, java.util.List.of());
+        this(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, true, java.util.List.of(), null);
     }
 
     /** 글자 그대로 "true"일 때만 연다. 없거나, 비었거나, "yes"나 "TRUE "처럼 다르게 적으면 닫혀 있다 */

@@ -337,6 +337,35 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("한도 안내: 적어 두면 업체 한도, 하루 금액, 하루 횟수에 닿은 관리자에게 그 말이 그대로 나오고, 비우면 까닭을 말하지 않는다")
+    void limitNotice() {
+        Object was = org.springframework.test.util.ReflectionTestUtils.getField(runs, "props");
+        AiProperties p = (AiProperties) was;
+        String notice = "이 시험의 한도에 닿아 멈췄습니다.";
+        for (String say : new String[]{notice, ""}) {
+            jdbc.update("DELETE FROM SYS_AI_MODEL_CALL");
+            jdbc.update("DELETE FROM SYS_AI_RUN");
+            org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", new AiProperties(p.model(), p.applicationVersion(), p.environmentNm(), p.testRecordsDir(), p.spendLimitClearedAt(), p.customerOpen(), p.photoExternalEnabled(), true, List.of(), say));
+            try {
+                model.thenError(OPS, Kind.SPEND_LIMIT);
+                AiRunService.Accepted a = ask(root, "key-notice-1" + say.length(), "질문");
+                String failed = ((Map<?, ?>) done(root, no(a)).get("failure")).get("message").toString();
+                BusinessException next = catchThrowableOfType(BusinessException.class, () -> ask(root, "key-notice-2" + say.length(), "질문"));
+                BusinessException money = catchThrowableOfType(BusinessException.class, () -> runs.reserve("ADMIN", new BigDecimal("999"), NOW.toLocalDate().atStartOfDay()));
+                if (say.isEmpty()) {
+                    assertThat(next.code()).isEqualTo(ErrorCode.AI_UNAVAILABLE);
+                    assertThat(List.of(failed, next.getMessage(), money.getMessage())).allMatch(m -> m.startsWith("지금은 AI 도우미를 쓸 수 없습니다."));
+                } else {
+                    assertThat(next.code()).as("화면이 서버의 말을 보이는 429").isEqualTo(ErrorCode.AI_LIMITED);
+                    assertThat(List.of(failed, next.getMessage(), money.getMessage())).allMatch(notice::equals);
+                }
+            } finally {
+                org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", was);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("재시도와 형식 오류: 두 호출이 이어진 행으로 남고, 정해진 모양이 아닌 답은 저장하지 않는다. 도는 중에 로그아웃하면 답을 주지 않는다")
     void failures() {
         model.thenError(OPS, Kind.CONNECTION).thenText(OPS, "그냥 글");
@@ -1247,7 +1276,7 @@ class AiRunDbTest {
     void hiddenChats() {
         Object was = org.springframework.test.util.ReflectionTestUtils.getField(runs, "props");
         AiProperties p = (AiProperties) was;
-        org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", new AiProperties(p.model(), p.applicationVersion(), p.environmentNm(), p.testRecordsDir(), p.spendLimitClearedAt(), p.customerOpen(), p.photoExternalEnabled(), true, List.of(OPS, SALES, DAILY, "BUSINESS_SIMULATOR", "PRODUCT_DRAFT")));
+        org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", new AiProperties(p.model(), p.applicationVersion(), p.environmentNm(), p.testRecordsDir(), p.spendLimitClearedAt(), p.customerOpen(), p.photoExternalEnabled(), true, List.of(OPS, SALES, DAILY, "BUSINESS_SIMULATOR", "PRODUCT_DRAFT"), null));
         try {
             assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).containsExactly(PRICE, "AD_LABEL_REVIEW", MEETING);
             assertThat(catchThrowableOfType(BusinessException.class, () -> ask(root, "key-hidden-1", "오늘 급한 일은?")).code()).isEqualTo(ErrorCode.AI_UNAVAILABLE);
