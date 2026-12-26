@@ -83,7 +83,7 @@ def from_seed(t, cc, cn, note):  # 마스터 테이블 초기 데이터에서 �
     return [(r[ix[cc]], r[ix[cn]], SEED_EN.get(t, {}).get(r[ix[cc]], r[ix[cc]].capitalize()), note if n == 0 else '', []) for n, r in enumerate(SEED[t][2])]
 add('MEMBER_STATUS','회원 계정 상태','Member Account Status','`MBR_MEMBER.MEMBER_STATUS_CD`','Y',[],from_codes('MEMBER_STATUS_CD'),'10-1, 10-2')
 add('MEMBER_TYPE','회원 혜택 유형','Member Benefit Type','`MBR_MEMBER.MEMBER_TYPE_CD`','Y',[],from_codes('MEMBER_TYPE_CD'),'11-3')
-add('MEMBER_TAG','회원 마케팅 태그','Member Marketing Tag','`MBR_TAG.TAG_CD`','N',[],from_seed('MBR_TAG', 'TAG_CD', 'TAG_NM', '마스터 `MBR_TAG` 초기 데이터와 같은 값. 태그 행을 더하거나 바꾸면 애플리케이션이 같은 트랜잭션에서 고치고 매일 검증 배치가 대조한다 (C-224 재확인 A).'),'11-5 B, C-223 A, C-224 재확인 A')
+add('MEMBER_TAG','회원 마케팅 태그','Member Marketing Tag','`MBR_TAG.TAG_CD`','N',[],from_seed('MBR_TAG', 'TAG_CD', 'TAG_NM', '**쓰지 않는다. DB에 넣지 않았다** (C-401 A 조건, 2026-12-25). 반품 잦음, 이탈 위험처럼 고객을 불리하게 나누는 값이 있어 버렸다. 태그는 관리자가 화면에서 만든다. 번호는 다시 쓰지 않으려고 남긴다.'),'11-5 B, C-223 A, C-224 재확인 A, C-401 A로 바뀜')
 add('GENDER','성별','Gender','`MBR_MEMBER_DETAIL.GENDER_CD`','Y',[],from_codes('GENDER_CD'),'37-4')
 add('MOBILE_CARRIER','휴대폰 통신사','Mobile Carrier','`MBR_MEMBER_DETAIL.MOBILE_CARRIER_CD`','N',['모회선 통신사'],
     [(c0,k,e,dd,[{'SKT_MVNO':'SKT','KT_MVNO':'KT','LG_UPLUS_MVNO':'LG_UPLUS'}.get(c0,'')]) for c0,k,e,dd,_ in from_codes('MOBILE_CARRIER_CD')],

@@ -372,7 +372,7 @@ CONFIRM = [
  ('정책값', '`REVIEW_POLICY` 10개 모두 질문 표의 제안값 [예]이다. 출시 전에 정한다 (CM-26 A).', '`REVIEW_POLICY`'),
  ('세부 평가 항목 값', '`REVIEW_DETAIL_RATING_ITEM` 값 4개는 반영 때 넣은 [제안] 예시다. 관리 분류별 항목과 값 목록은 MD와 정한다 (PM-114 A).', '`REVIEW_DETAIL_RATING_ITEM`'),
  ('대가 표시 범위', '모든 구매자에게 같은 조건인 이벤트 적립을 일괄 안내로 갈음해도 되는지 [확인 필요: 법무] (PM-137 A).', '`COMPENSATION_TYPE_CD`'),
- ('3차 DDL', '모두 3차라 1차 DDL에 없다 (PM-141 A). DDL 대응 파일은 3차 때 만든다.', '구현 3차'),
+ ('3차 DDL [닫힘]', '2026-12-26 닫음: 테이블 7개가 `db/migration`에 있다.', '구현 3차'),
 ]
 
 PHASE = {t['t']: '3차' for t in T}  # 차수 계획표 util/phase_plan.py와 같음 (차수-1 B)

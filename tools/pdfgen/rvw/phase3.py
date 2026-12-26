@@ -294,6 +294,6 @@ POLICY = [r[:3] + (_P3[r[0]][0],) + ((('DAY',) if r[0] == 'REVIEW_HIDDEN_MEDIA_R
  ('REVIEW_HELPFUL_TOGGLE_LIMIT', '도움돼요 되풀이 한도', 'Helpful Toggle Limit', '10', 'COUNT', 'PM-435 A', '한 리뷰에 누름과 취소를 이 횟수를 넘겨 되풀이하면 그 누름을 뺀다')]
 CONFIRM = [('이의신청 기간과 탈퇴 사진 즉시 파기', '90일과 바로 파기가 개인정보 보호법 21조, 정보통신망법 44조의2에 맞는지 [확인 필요: 법무] (PM-436 A 조건).', '`PRM_REVIEW_MEDIA`'),
  ('임시조치 기한 경과', '30일 안에 판단하지 못한 임시조치를 어떻게 닫을지. 법률 검토 뒤 다시 묻는다. 그때까지 저절로 공개하거나 지우지 않고 최고 관리자에게 매일 알린다 (PM-432 보류)', '`PRM_REVIEW_MODERATION`'), ('공식 증거 보존 요구', '수사기관이나 법원이 문서로 보존을 요구한 사진. 만들지 않았고 따로 검토한다 (PM-434 A 조건)', '`PRM_REVIEW_MEDIA`'),
- ('조작 판정 기준', '집계에서 빼는 숫자 기준 (PM-435).', '`PRM_REVIEW_HELPFUL`'), ('리뷰 적립의 남은 정책', '회사 잘못으로 반품한 때도 거둘지, 검사를 기다리는 사이 사진을 바꿔 끼운 때, 원장을 지우기 전 확인하는 기간 (PM-408 A에서 정하지 않음).', '`PRM_REVIEW_REWARD`'),
+ ('조작 판정 기준', '집계에서 빼는 숫자 기준 (PM-435).', '`PRM_REVIEW_HELPFUL`'), ('리뷰 적립의 사진 처리 기한', '검사를 기다리는 사진을 바꿔 끼워 회수를 미루지 못하게 하는 처리 기한의 값 (PM-202 A의 조건). 회사 잘못의 반품은 거두지 않고(PM-201 A), 원장 확인은 지우기 90일 전부터다(PM-203 A).', '`PRM_REVIEW_REWARD`'),
  ('세부 평가 항목 값', '`REVIEW_DETAIL_RATING_ITEM` 값 4개는 [제안] 예시다 (PM-114 A).', '`REVIEW_DETAIL_RATING_ITEM`')]
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3c.py'), encoding='utf-8').read(), 'phase3c.py', 'exec'))

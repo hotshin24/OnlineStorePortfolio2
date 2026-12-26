@@ -63,6 +63,7 @@ CMM_BIG = {'BANK', 'CARD_COMPANY', 'SIDO', 'SIGUNGU'}
 CMM_REF = {}
 _cmm_hits = {}
 for _gc, _g in _CV.items():
+    if _gc == 'MEMBER_TAG': continue   # 태그는 관리자가 화면에서 만들고 공통코드에 두지 않는다 (C-401 A, C-224 변경)
     for _tb, _col in re.findall(r'`(MBR_[A-Z_]+)\.([A-Z_]+)`', _g['cols']):
         if (_tb, _col) in CODE_MAP: continue
         _cmm_hits.setdefault((_tb, _col), []).append(_gc)
@@ -338,7 +339,7 @@ for i, t in enumerate(T, 1):
             _ph = next((v for c, v in _c2.items() if c in x), tphase(t['t'])) if tphase(t['t']) == '1차' and x.startswith('IX') else tphase(t['t'])
             secs += f'<tr><td class="n">{i}-X{k}</td><td>{il(x)}</td>' + ('<td class="ck on">☑</td>' if c1(t['t'], _ph) and not any(u in x for u in UNCONFIRMED_X) else f'<td class="ck">{BOX}</td>') + phcell(_ph) + '<td class="memo"></td></tr>'
         secs += '</table>'
-    if t['t'] in SEED:  # 초기 데이터 (C-163 A)
+    if t['t'] in SEED and t['t'] != 'MBR_TAG':  # 초기 데이터 (C-163 A). 태그의 처음 8행은 쓰지 않는다 (C-401 A 조건, V305)
         _cap, _hd, _rows = SEED[t['t']]
         secs += (f'<h3>초기 데이터 (제안 값)</h3><p>{il(_cap)}</p><table><tr>' + ''.join(f'<th>{pn(x) if x.isupper() else il(x)}</th>' for x in _hd) + '</tr>'
                  + ''.join('<tr>' + ''.join(f'<td>{il(v)}</td>' for v in r) + '</tr>' for r in _rows) + '</table>')

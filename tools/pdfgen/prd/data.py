@@ -1633,7 +1633,7 @@ assert len(PHASE_COL) == 49  # 16 + 4 + 10 + 3 + 5 + 3 + 1 + 4 + 1 (PC-332 A) + 
 PHASE_VAL = {('PRD_STYLE_SALE_DETAIL', 'PURCHASE_TARGET_CD', 'EMPLOYEE'): '2차'}  # PC-312 A: 임직원 판별(회원 C-121 A)이 2차, 1차 화면에서 고를 수 없음
 
 CONFIRM = [
- ('테이블 이름', '23개 모두 후보 (PC-101 A의 `PRD_STYLE_CONTENT`, PC-105 A의 `PRD_SET_COMPONENT`, PC-294 A의 `PRD_STYLE_SALE_DETAIL` 포함). 회원 도메인처럼 이름 결정 질문을 거쳐 확정한다.', '전체'),
+ ('테이블 이름', 'DB에 만든 테이블의 이름은 사용자가 확정했다(NS-27~NS-115와 3차 승인). 만들지 않은 검색 색인 아웃박스 `PRD_SEARCH_INDEX_OUTBOX`만 후보다.', '테이블 1개'),
  ('컬럼 검토 질문 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 착용 계절감·모델 신체 수치·품번 약어·보관 기간 등은 컬럼 검토 PC 질문(PC-1~PC-348)으로 정했다.', 'PC 질문'),
  ('`SYS_STATUS_HIST` 사유 컬럼 [닫힘]', '2026-12-13 닫음 (확인 목록 정리, 회원 C-292 경위): 시스템 상태 이력에 사유 코드·상세 칸(`STATUS_CHANGE_REASON_CD`, `STATUS_CHANGE_REASON_CN`)이 있다 (시스템 SY-3 A, 판매 중지 사유 PC-346 A).', '`SYS_STATUS_HIST`'),
  ('비판매 품목', '[닫힘] 2026-12-12 PC-339 A: 사은품·포장재·부자재 품목 마스터는 창고(공급·정산 `SCM`)의 `SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM`(2차, WC-101~WC-128)이다. 재고는 SKU와 비판매 품목을 따로 세는 현재고 테이블로 나눠(재고 IC-40 B·IC-42 B) 각 품목 마스터를 FK로 가리킨다(재고 IC-525 A) (M-12 C, PC-328 A).', '창고 도메인 (SCM)'),
