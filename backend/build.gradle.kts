@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 // 백엔드 빌드 (구현 결정 IM-2 A Java 25 + Spring Boot 4.x, IM-3 A MyBatis, IM-5 A Testcontainers, IM-16 A, IM-18 A)
 plugins {
     java
@@ -43,7 +45,27 @@ dependencies {
 }
 
 // Flyway 파일은 저장소의 db/migration/ (DDL 생성기 출력, IM-1 A·IM-4 A)을 classpath:db/migration으로 넣는다
+// AI 서비스의 검증 상태(센터-2 A): 검증에 영향을 주는 소스마다 지문을 세어 앱에 넣는다. 검증한 때의 지문과 다르면 앱이 재검증 대기로 보인다.
+// 같은 셈을 tools/ai_verification.py가 옛 커밋에서도 한다. 검증 기록과 그 규칙(verify 폴더, verification*.tsv)은 세지 않는다
+val aiSources by tasks.registering {
+    val root = layout.projectDirectory.dir("src/main").asFile
+    val rules = layout.projectDirectory.file("src/main/resources/ai/verification_sources.tsv").asFile
+    val out = layout.buildDirectory.file("ai-sources/ai/source_files.tsv")
+    inputs.files(fileTree("src/main") { include("**/*.java", "**/*.xml", "resources/ai/**"); exclude("**/._*") }).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(out)
+    doLast {
+        val prefixes = rules.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore('\t') }
+        val lines = root.walkTopDown().filter { it.isFile && !it.name.startsWith("._") && it.name != ".DS_Store" }
+            .map { it.relativeTo(root).invariantSeparatorsPath to it }
+            .filter { (path, _) -> prefixes.any { path.startsWith(it) } && !path.startsWith("java/com/shop/ai/verify/") && !path.startsWith("resources/ai/verification") }
+            .map { (path, f) -> path + "\t" + MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) } }
+            .sorted().toList()
+        out.get().asFile.apply { parentFile.mkdirs(); writeText(lines.joinToString("\n", postfix = "\n")) }
+    }
+}
+
 tasks.processResources {
+    from(aiSources) { into("ai") }
     from("../db/migration") { into("db/migration") }
     from("../db/callback") { into("db/callback") }   // 마이그레이션 뒤 앱 계정 권한 (SY-29 A)
 }
