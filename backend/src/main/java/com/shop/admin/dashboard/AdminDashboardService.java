@@ -211,7 +211,8 @@ public class AdminDashboardService {
         }
         out.put("todo", todo);
         out.put("seasons", mapper.productSeasons(c.adminUserId, c.now).stream().map(AdminDashboardService::nums).toList());
-        if (c.can("INV_STOCK")) out.put("lowStock", mapper.lowStockSkus(c.adminUserId, c.now).stream().map(AdminDashboardService::nums).toList());
+        List<Long> ws = c.warehouses(authz);
+        if (c.can("INV_STOCK")) out.put("lowStock", ws != null && ws.isEmpty() ? List.of() : mapper.lowStockSkus(c.adminUserId, c.now, ws).stream().map(AdminDashboardService::nums).toList());
         return out;
     }
 
@@ -560,7 +561,7 @@ public class AdminDashboardService {
             out.put("dueSoonHours", stall.dueSoonHours());
             out.put("shipCutoff", stall.cutoff());
             LocalDate from = c.today().minusDays(TREND_DAYS - 1);
-            out.put("trend", fillDays(from, c.today(), mapper.logisticsTrend(from.atStartOfDay(), c.tomorrow()), List.of("shippedCnt", "deliveredCnt")));
+            out.put("trend", fillDays(from, c.today(), none ? List.of() : mapper.logisticsTrend(from.atStartOfDay(), c.tomorrow(), ws), List.of("shippedCnt", "deliveredCnt")));
         }
         out.put("todo", todo);
         return out;
