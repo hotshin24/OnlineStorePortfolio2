@@ -8,7 +8,7 @@
 +#         tests=all 이면 시험 클래스를 16개로 나눠 모두 돌린다. tests=none 이면 verify만
  name: db-test
  run-name: "${{ inputs.ref }} · ${{ inputs.tests }} · verify ${{ inputs.verify }}"
- 
+
 @@ -32,7 +32,7 @@
          run: |
            case "$TESTS" in
@@ -17,7 +17,7 @@
 +            all) echo 'shards=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]' ;;
              *) echo 'shards=[0]' ;;
            esac >> "$GITHUB_OUTPUT"
- 
+
 @@ -52,30 +52,41 @@
        - uses: actions/setup-java@v4
          with: { distribution: temurin, java-version: "25" }
@@ -72,6 +72,6 @@
 +            backend/build/test-results/test
 +            ci-diagnostics
 +          retention-days: 7
- 
+
    verify:
      if: inputs.verify != 'none'
