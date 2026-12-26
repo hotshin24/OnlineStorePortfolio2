@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
-/** 고객 신청·취소만 처리한다. 은행 전송과 승인 상태는 별도 설계 확정 전까지 열지 않는다. */
+/** 고객 신청·취소만 처리한다. 관리자 결재와 가짜 은행 이체는 DepositTransferService가 맡는다. */
 @Service
 public class DepositPayoutService {
     private static final String TABLE = "PAY_DEPOSIT_PAYOUT_REQUEST";

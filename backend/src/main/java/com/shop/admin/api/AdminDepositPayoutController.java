@@ -9,7 +9,7 @@ import com.shop.payment.deposit.AdminDepositPayoutView;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
-/** 결제 운영의 전체 회원 조회 권한을 따른다. 이름·계좌·은행 거래 정보는 보내지 않는다. */
+/** 결제 운영의 조회·작성·승인 권한을 따른다. 계좌 원문·암호문과 은행 원문 응답은 보내지 않는다. */
 @RestController
 @RequestMapping("/api/admin/deposit-payouts")
 public class AdminDepositPayoutController {
