@@ -154,11 +154,6 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
           {order.orderStatusCd === "ALL_CANCELED" && <em>Cancellation completed</em>}
         </span>
       </h1>
-      {order.freebie && <section aria-label="Complimentary gift">
-        <h2>Complimentary gift</h2>
-        <p>{order.freebie.name} × {order.freebie.qty} · {({ RESERVED: "Reserved", PREPARING: "Preparing shipment", SHIPPED: "Shipped", RELEASED: "Released", FOLLOW_UP_WAITING: "Awaiting a separate shipment" } as Record<string, string>)[order.freebie.statusCd] ?? order.freebie.statusCd}</p>
-        <ul>{order.freebie.waybills.map((w) => <li key={w.trackingNo}>{w.trackingNo} · {w.statusCd} · {ymdHm(w.shippedAt)}</li>)}</ul>
-      </section>}
       <div className={styles.meta}>
         <i>Order date : {ymd(order.orderedAt)}</i>
         <i>Order number : {order.orderNo}</i>

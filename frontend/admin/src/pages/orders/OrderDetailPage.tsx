@@ -122,11 +122,6 @@ export function OrderDetailPage() {
         <AccessReasonBar />
       </div>
 
-      {data.freebie && <section className={styles.card} aria-label="사은품 지급·발송">
-        <h2>사은품 지급·발송</h2>
-        <p>{data.freebie.name} × {data.freebie.qty} · {({ RESERVED: "예약", PREPARING: "출고 준비", SHIPPED: "발송", RELEASED: "해제", FOLLOW_UP_WAITING: "후속 발송 대기" } as Record<string, string>)[data.freebie.statusCd] ?? data.freebie.statusCd}</p>
-        <ul>{data.freebie.waybills.map((w) => <li key={w.trackingNo}>{w.trackingNo} · {label(WAYBILL_STATUS, w.statusCd) || w.statusCd} · {dateTime(w.shippedAt)}</li>)}</ul>
-      </section>}
       <div className={styles.grid}>
         {/* ① 주문 머리: 법정 확인·고지 */}
         <section className={styles.card} aria-labelledby="sec-head">
