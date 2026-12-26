@@ -18,6 +18,8 @@ export type CodeAttr = { no: number; name: string; typeCd: string; refGroupCd: s
 export type CodeValue = {
   codeId: number; codeCd: string; codeNm: string; codeEnglishNm: string; codeDesc: string | null; sortSn: number;
   useYn: string; adminValueEditYn: string; rowVer: number;
+  /** 화면에서 못 바꾸는 까닭. 바꿀 수 있으면 null (STB-127) */ editLockReasonCd?: string | null;
+  /** 바꾸면 어디부터 적용되나 (CM-59 A) */ applyScopeCd?: string | null;
   attr1Val: string | null; attr2Val: string | null; attr3Val: string | null; attr4Val: string | null; attr5Val: string | null;
 };
 export type CodeGroupDetail = CodeGroup & {
@@ -38,7 +40,7 @@ export function fetchCodeGroup(groupCd: string): Promise<CodeGroupDetail> {
 export const updateCodeGroup = (g: CodeGroup, body: Row) => send<CodeGroupDetail>(`/api/admin/codes/groups/${g.codeGroupCd}`, "PUT", { ...body, rowVer: g.rowVer });
 export const addCodeValue = (groupCd: string, body: Row) => send<CodeGroupDetail>(`/api/admin/codes/groups/${groupCd}/values`, "POST", body);
 export const updateCodeValue = (v: CodeValue, body: Row) => send<CodeGroupDetail>(`/api/admin/codes/values/${v.codeId}`, "PUT", { ...body, rowVer: v.rowVer });
-export const updatePolicy = (v: CodeValue, value: string) => send<CodeGroupDetail>(`/api/admin/codes/policies/${v.codeId}`, "PUT", { value, rowVer: v.rowVer });
+export const updatePolicy = (v: CodeValue, value: string, reason: string) => send<CodeGroupDetail>(`/api/admin/codes/policies/${v.codeId}`, "PUT", { value, rowVer: v.rowVer, reason });
 
 /** 화면 수정 범위 (CM-19 A, IM-571 B): CHECK 그룹·정책 그룹·화면 수정 불가 값은 이름·설명·정렬만 */
 export function groupLocked(g: CodeGroup): boolean {

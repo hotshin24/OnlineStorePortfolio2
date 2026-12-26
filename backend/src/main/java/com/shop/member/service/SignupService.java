@@ -36,6 +36,7 @@ import java.util.UUID;
 /**
  * 회원 가입 (4-2, C-107, C-183, C-188). 본인인증 결과 소비, 회원·회원 상세·이메일 로그인 계정·동의 행을 한 트랜잭션에서 만든다.
  * 회원 자격·실적과 개인 설정 테이블은 2차라 만들지 않는다(C-168, C-171). 가입도 상태 이력(없음 → 정상) 1행 (구현 IM-238 A).
+ * 인증한 번호를 다른 회원이 갖고 있으면(재할당, C-15) 그 회원의 휴대폰 값을 비우고 재인증을 요구한 뒤 가입한다. 계정은 합치지 않는다.
  * 같은 CI의 탈퇴 회원 중 재가입 신규 혜택 제한이 끝나지 않은 사람이 있으면 가장 늦은 만료일을 새 회원 행에 복사한다 (39-2, C-134 A, IM-243 A).
  */
 @Service
@@ -62,13 +63,16 @@ public class SignupService {
     private final JoinAttributions attributions;
     private final com.shop.member.social.SocialAccounts socials;
     private final com.shop.member.mapper.MemberAccountMapper memberLocks;
+    private final MemberAccountService memberAccounts;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
     public SignupService(MemberMapper members, com.shop.member.mapper.MemberGradeMapper grades, LoginAccountMapper accounts, ConsentMapper consents, IdentityVerificationLogMapper logs,
                          FieldCipher cipher, Hasher hasher, PasswordEncoder passwords, MemberPolicy props,
                          com.shop.common.history.StatusHistory history, MemberPasswordPolicy policy, AdConsentNotices adNotices, JoinAttributions attributions,
-                         com.shop.member.social.SocialAccounts socials, com.shop.member.mapper.MemberAccountMapper memberLocks, Clock clock) {
+                         com.shop.member.social.SocialAccounts socials, com.shop.member.mapper.MemberAccountMapper memberLocks,
+                         MemberAccountService memberAccounts, Clock clock) {
+        this.memberAccounts = memberAccounts;
         this.memberLocks = memberLocks;
         this.members = members;
         this.grades = grades;
@@ -179,6 +183,8 @@ public class SignupService {
             throw new BusinessException(ErrorCode.EMAIL_IN_USE, "이미 사용 중인 이메일입니다.");
         Long gradeId = members.findDefaultGradeId(today);
         if (gradeId == null) throw new BusinessException(ErrorCode.NO_DEFAULT_GRADE, "가입 등급이 설정되지 않았습니다.");
+        // 통신사가 다시 준 번호면 이전 보유 회원을 새 회원 행보다 먼저 잠근다 (C-15, 회원 ID 순)
+        List<Long> holders = memberAccounts.lockPhoneHolders(ticket.mobilePhone(), null);
 
         MemberRow m = new MemberRow().setMemberStatusCd("ACTIVE").setMemberStatusChangedAt(now).setJoinedAt(now)
                 .setAnalyticsIdentifierVal(UUID.randomUUID().toString()).setCiHash(idv.getCiHash()).setMemberNm(ticket.name())
@@ -189,6 +195,7 @@ public class SignupService {
         insertWithMemberNo(m);
         long memberId = m.getMemberId();
         members.fillCreatedByMemberSelf(memberId);
+        memberAccounts.clearReassignedPhones(holders, memberId, now);   // 휴대폰 해시가 UK라 내 상세 행보다 먼저 비운다
 
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             history.record("MBR_MEMBER", memberId, "MEMBER_STATUS_CD", null, "ACTIVE", "회원 가입", now);

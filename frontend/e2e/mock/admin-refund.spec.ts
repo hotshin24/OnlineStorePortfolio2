@@ -11,12 +11,14 @@ const quote = (b: Body, refundAmt = 109000 * b.qty - 3000) => ({ itemNm: "네이
   remainAfterQty: 3 - b.qty, productRefundAmt: 109000 * b.qty, waivedDeliveryFeeDeductedAmt: 3000, deliveryFeeRefundedAmt: 0, refundAmt, paidAmt: 327000, alreadyRefundedAmt: 0, refundableLeftAmt: 327000 - refundAmt, requestKey: "WITHDRAW:7:1" });
 const saved = { orderItemStatusCd: "DELIVERED", returnedQty: 1, seq: 1, refundRequestId: 31, refundAmt: 106000, waivedDeliveryFeeDeductedAmt: 3000, deliveryFeeRefundedAmt: 0 };
 
+// 나중에 건 경로가 먼저 받으므로, 모두 받는 세션 경로를 시험마다 맨 먼저 건다
+test.beforeEach(({ page }) => adminSession(page, ["DLV_SHIPMENT:READ", "DLV_SHIPMENT:WRITE"], []));
+
 /** 환불 상태를 읽을 때마다 다음 값 (마지막 값은 계속) */
 async function status(page: Page, ...cds: string[]) {
   await page.route("**/api/admin/shipments/refund-status/*", (r) => json(r, { refundRequestId: 1, holdReasonCd: null, stateCd: cds.length > 1 ? cds.shift() : cds[0], refundAmt: 1 }));
 }
 async function openReturn(page: Page): Promise<Locator> {
-  await adminSession(page, ["DLV_SHIPMENT:READ", "DLV_SHIPMENT:WRITE"], []);
   await page.route(/\/api\/admin\/returns(\?|$)/, (r) => json(r, { page: 1, size: 50, totalCnt: 1, baseDt: "2026-12-25", lateDays: 7, summary: { waitingCnt: 1, lateCnt: 0, monthCompletedCnt: 0 }, items: [row] }));
   await page.goto(`${ADMIN}/returns`);
   await page.getByRole("button", { name: /^반품 확인/ }).click();
@@ -126,7 +128,6 @@ for (const [name, state, texts] of LOST)
 
 const line = { SHIPMENT_WAYBILL_ID: 5, SHIPMENT_REQUEST_ITEM_ID: 9, PACKED_QTY: 3, CONFIRMED_SHORTAGE_QTY: 3, SHORTAGE_CAUSE_CD: "WAREHOUSE_OMISSION", SHORTAGE_RESHIPMENT_REQUEST_QTY: 0, NET_DELIVERED_QTY: 0, ROW_VER: 2 };
 async function shipment(page: Page, l: Record<string, unknown> = line) {
-  await adminSession(page, ["DLV_SHIPMENT:READ", "DLV_SHIPMENT:WRITE"], []);
   await page.addInitScript(() => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "ORDER_DELIVERY", desc: "" })));
   await page.route("**/api/admin/shipments/1", (r) => json(r, {
     request: { SHIPMENT_REQUEST_ID: 1, SHIPMENT_REQUEST_STATUS_CD: "SHIPPED", SHIPMENT_REQUEST_REASON_CD: "ORDER", WAREHOUSE_ID: 1, ORDER_ID: 1, ORDER_NO: "O1" },

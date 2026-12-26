@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 상품별 할인 한도와 변경 요청 (STB-123, V46) -->
+<mapper namespace="com.shop.product.mapper.DiscountLimitMapper">
+
+    <!-- 칸의 차례가 AppliedChange의 차례와 같아야 한다 -->
+    <select id="findApplied" resultType="com.shop.product.mapper.DiscountLimitMapper$AppliedChange">
+        SELECT DISCOUNT_LIMIT_CHANGE_REQUEST_ID, LIMIT_CHANGE_DIRECTION_CD, BEFORE_DISCOUNT_LIMIT_RT, BEFORE_LIMIT_APPLY_END_AT, COMPANY_DEFAULT_LIMIT_RT, SPECIAL_DISCOUNT_BASIS_LIMIT_RT,
+               REQUESTED_BY_ADMIN_USER_ID, DECIDED_BY_ADMIN_USER_ID
+          FROM PRD_DISCOUNT_LIMIT_CHANGE_REQUEST
+         WHERE STYLE_ID = #{styleId} AND LIMIT_CHANGE_STATUS_CD = 'APPLIED'
+         ORDER BY APPLIED_AT DESC, DISCOUNT_LIMIT_CHANGE_REQUEST_ID DESC
+    </select>
+
+    <select id="find" resultType="com.shop.product.domain.DiscountLimitChangeRow">
+        SELECT * FROM PRD_DISCOUNT_LIMIT_CHANGE_REQUEST WHERE DISCOUNT_LIMIT_CHANGE_REQUEST_ID = #{id}
+    </select>
+
+    <select id="countPending" resultType="int">
+        SELECT COUNT(*) FROM PRD_DISCOUNT_LIMIT_CHANGE_REQUEST WHERE STYLE_ID = #{styleId} AND LIMIT_CHANGE_STATUS_CD = 'PENDING'
+    </select>
+
+    <select id="maxSn" resultType="int">
+        SELECT COALESCE(MAX(CHANGE_REQUEST_SN), 0) FROM PRD_DISCOUNT_LIMIT_CHANGE_REQUEST WHERE STYLE_ID = #{styleId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="discountLimitChangeRequestId">
+        INSERT INTO PRD_DISCOUNT_LIMIT_CHANGE_REQUEST (STYLE_ID, CHANGE_REQUEST_SN, PREVIOUS_CHANGE_REQUEST_ID, LIMIT_CHANGE_DIRECTION_CD, LIMIT_CHANGE_STATUS_CD,
+               BEFORE_DISCOUNT_LIMIT_RT, BEFORE_LIMIT_APPLY_END_AT, BEFORE_EFFECTIVE_LIMIT_RT, AFTER_DISCOUNT_LIMIT_RT, AFTER_LIMIT_APPLY_END_AT, AFTER_EFFECTIVE_LIMIT_RT,
+               COMPANY_DEFAULT_LIMIT_RT, SPECIAL_DISCOUNT_BASIS_LIMIT_RT, LIMIT_CHANGE_REASON_CD, LIMIT_CHANGE_REASON_CN, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT,
+               APPLIED_AT, RUNNING_OVER_LIMIT_CNT, RESERVED_OVER_LIMIT_CNT, IMPACT_JSON, IMPACT_CHECKED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{changeRequestSn}, #{previousChangeRequestId}, #{limitChangeDirectionCd}, #{limitChangeStatusCd},
+               #{beforeDiscountLimitRt}, #{beforeLimitApplyEndAt}, #{beforeEffectiveLimitRt}, #{afterDiscountLimitRt}, #{afterLimitApplyEndAt}, #{afterEffectiveLimitRt},
+               #{companyDefaultLimitRt}, #{specialDiscountBasisLimitRt}, #{limitChangeReasonCd}, #{limitChangeReasonCn}, #{requestedByAdminUserId}, #{requestedAt},
+               #{appliedAt}, #{runningOverLimitCnt}, #{reservedOverLimitCnt}, #{impactJson}, #{impactCheckedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="decide">
+        UPDATE PRD_DISCOUNT_LIMIT_CHANGE_REQUEST
+           SET LIMIT_CHANGE_STATUS_CD = #{limitChangeStatusCd}, DECIDED_BY_ADMIN_USER_ID = #{decidedByAdminUserId}, DECIDED_AT = #{decidedAt},
+               DECISION_COMMENT_CN = #{decisionCommentCn}, APPLIED_AT = #{appliedAt}, REVOKED_AT = #{revokedAt},
+               RUNNING_OVER_LIMIT_CNT = #{runningOverLimitCnt}, RESERVED_OVER_LIMIT_CNT = #{reservedOverLimitCnt}, IMPACT_JSON = #{impactJson}, IMPACT_CHECKED_AT = #{impactCheckedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DISCOUNT_LIMIT_CHANGE_REQUEST_ID = #{discountLimitChangeRequestId} AND LIMIT_CHANGE_STATUS_CD = 'PENDING'
+    </update>
+
+    <update id="updateStyleLimit">
+        UPDATE PRD_STYLE SET DISCOUNT_LIMIT_RT = #{rt}, DISCOUNT_LIMIT_APPLY_END_AT = #{endAt},
+               UPDATED_BY_TYPE_CD = 'ADMIN', UPDATED_BY = #{adminId}, UPDATED_AT = #{now}
+         WHERE STYLE_ID = #{styleId}
+    </update>
+
+    <sql id="line">
+        r.DISCOUNT_LIMIT_CHANGE_REQUEST_ID AS id, r.STYLE_ID AS styleId, r.CHANGE_REQUEST_SN AS sn, r.LIMIT_CHANGE_DIRECTION_CD AS directionCd, r.LIMIT_CHANGE_STATUS_CD AS statusCd,
+        r.BEFORE_DISCOUNT_LIMIT_RT AS beforeLimitRt, r.BEFORE_LIMIT_APPLY_END_AT AS beforeEndAt, r.BEFORE_EFFECTIVE_LIMIT_RT AS beforeEffectiveRt,
+        r.AFTER_DISCOUNT_LIMIT_RT AS afterLimitRt, r.AFTER_LIMIT_APPLY_END_AT AS afterEndAt, r.AFTER_EFFECTIVE_LIMIT_RT AS afterEffectiveRt,
+        r.COMPANY_DEFAULT_LIMIT_RT AS companyDefaultRt, r.SPECIAL_DISCOUNT_BASIS_LIMIT_RT AS basisRt, r.LIMIT_CHANGE_REASON_CD AS reasonCd, r.LIMIT_CHANGE_REASON_CN AS reasonCn,
+        r.REQUESTED_BY_ADMIN_USER_ID AS requestedBy, q.ADMIN_NM AS requestedByNm, r.REQUESTED_AT AS requestedAt,
+        r.DECIDED_BY_ADMIN_USER_ID AS decidedBy, d.ADMIN_NM AS decidedByNm, r.DECIDED_AT AS decidedAt, r.DECISION_COMMENT_CN AS commentCn,
+        r.APPLIED_AT AS appliedAt, r.REVOKED_AT AS revokedAt, r.RUNNING_OVER_LIMIT_CNT AS runningOverCnt, r.RESERVED_OVER_LIMIT_CNT AS reservedOverCnt
+    </sql>
+    <sql id="names">
+        JOIN SYS_ADMIN_USER q ON q.ADMIN_USER_ID = r.REQUESTED_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER d ON d.ADMIN_USER_ID = r.DECIDED_BY_ADMIN_USER_ID
+    </sql>
+
+    <select id="findHistory" resultType="map">
+        SELECT <include refid="line"/> FROM PRD_DISCOUNT_LIMIT_CHANGE_REQUEST r <include refid="names"/>
+         WHERE r.STYLE_ID = #{styleId} ORDER BY r.CHANGE_REQUEST_SN DESC LIMIT 100
+    </select>
+
+    <select id="findPendingList" resultType="map">
+        SELECT <include refid="line"/>, s.STYLE_NO AS styleNo, s.STYLE_NM AS styleNm
+          FROM PRD_DISCOUNT_LIMIT_CHANGE_REQUEST r <include refid="names"/>
+          JOIN PRD_STYLE s ON s.STYLE_ID = r.STYLE_ID JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+         WHERE r.LIMIT_CHANGE_STATUS_CD = 'PENDING'
+           AND EXISTS (SELECT 1 FROM SYS_ADMIN_USER_SCOPE c
+                        WHERE c.ADMIN_USER_ID = #{adminUserId} AND c.SCOPE_TYPE_CD = 'BRAND' AND c.REVOKED_AT IS NULL
+                          AND c.VALID_FROM_AT &lt;= #{now} AND (c.VALID_TO_AT IS NULL OR c.VALID_TO_AT &gt; #{now})
+                          AND (c.ALL_TARGET_YN = 'Y' OR c.BRAND_ID IN (b.BRAND_ID, b.PARENT_BRAND_ID)))
+         ORDER BY r.REQUESTED_AT LIMIT 200
+    </select>
+
+    <select id="findStyle" resultType="map">
+        SELECT STYLE_ID AS styleId, STYLE_NO AS styleNo, DISCOUNT_LIMIT_RT AS limitRt, DISCOUNT_LIMIT_APPLY_END_AT AS endAt FROM PRD_STYLE WHERE STYLE_ID = #{styleId}
+    </select>
+</mapper>

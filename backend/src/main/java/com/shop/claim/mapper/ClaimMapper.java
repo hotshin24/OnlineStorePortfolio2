@@ -28,7 +28,8 @@ public interface ClaimMapper {
                     @Param("ut") String ut, @Param("ub") String ub);
     int sumApproved(@Param("claimId") long claimId);
 
-    int sumSellerFaultReturned(long orderId);
+    /** 도착을 확인한 수량 가운데 그 사유의 합. 관리자가 확정한 사유가 있으면 그것을, 없으면 고객이 고른 사유를 본다 */
+    int sumReturnedByReasons(@Param("orderId") long orderId, @Param("reasons") java.util.Collection<String> reasons);
     Map<String, Object> findOrder(@Param("orderNo") String orderNo);
     int countPendingItems(@Param("claimId") long claimId);
     ClaimRows.Claim lockClaimById(@Param("claimId") long claimId);

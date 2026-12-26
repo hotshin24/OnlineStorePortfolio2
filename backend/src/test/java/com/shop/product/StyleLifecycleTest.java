@@ -74,6 +74,8 @@ class StyleLifecycleTest {
 
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
+    /** 니트 단종 시각: 진행 중 출고 예정일 기록(13번)이 시작한 12-10 15:00 뒤 */
+    static final LocalDateTime KNIT_END = LocalDateTime.of(2026, 12, 11, 12, 0);
     static final LocalDateTime SALE = LocalDateTime.of(2026, 12, 8, 10, 0);
     static final long MD = 7, APPROVER = 9, PLANNER = 3, BRAND = 1, SEASON = 4, CARDIGAN = 27, SET_SKU = 6;
     static final String PW = "Shop!Pass2026";
@@ -112,7 +114,7 @@ class StyleLifecycleTest {
     @Autowired FieldCipher cipher;
 
     long maxStyle, maxColor, maxSku, maxStatus, maxPrice, maxReq, maxReserved, maxChange, maxSession, maxCode, maxLog, maxAction;
-    List<Map<String, Object>> savedStyles, savedColors, savedSkus, savedSet, savedAdmins, savedColorMaster;
+    List<Map<String, Object>> savedStyles, savedColors, savedSkus, savedSet, savedAdmins, savedColorMaster, savedHist, savedMediaRetain;
 
     @BeforeEach
     void save() {
@@ -132,6 +134,8 @@ class StyleLifecycleTest {
         savedStyles = jdbc.queryForList("SELECT STYLE_ID, " + STATUS_COLS + " FROM PRD_STYLE");
         savedColors = jdbc.queryForList("SELECT STYLE_COLOR_ID, SALE_STATUS_CHANGED_AT, " + STATUS_COLS + " FROM PRD_STYLE_COLOR");
         savedSkus = jdbc.queryForList("SELECT SKU_ID, SIZE_NOTICE_CN, SALE_STATUS_CHANGED_AT, " + STATUS_COLS + " FROM PRD_SKU");
+        savedHist = jdbc.queryForList("SELECT STYLE_DISPLAY_CONTENT_HIST_ID, DISPLAY_END_AT, DISPLAY_END_REASON_CD, RETAIN_UNTIL_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PRD_STYLE_DISPLAY_CONTENT_HIST");
+        savedMediaRetain = jdbc.queryForList("SELECT STYLE_MEDIA_ID, FILE_RETAIN_UNTIL_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PRD_STYLE_MEDIA");
         savedSet = jdbc.queryForList("SELECT * FROM PRD_SET_COMPONENT");
         savedColorMaster = jdbc.queryForList("SELECT COLOR_ID, FIRST_USED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PRD_COLOR");
         savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
@@ -160,6 +164,8 @@ class StyleLifecycleTest {
             return null;
         });
         for (Map<String, Object> r : savedSet) insert("PRD_SET_COMPONENT", r);
+        restoreRows("PRD_STYLE_DISPLAY_CONTENT_HIST", "STYLE_DISPLAY_CONTENT_HIST_ID", savedHist);
+        restoreRows("PRD_STYLE_MEDIA", "STYLE_MEDIA_ID", savedMediaRetain);
         restoreRows("PRD_STYLE", "STYLE_ID", savedStyles);
         restoreRows("PRD_STYLE_COLOR", "STYLE_COLOR_ID", savedColors);
         restoreRows("PRD_SKU", "SKU_ID", savedSkus);
@@ -202,18 +208,113 @@ class StyleLifecycleTest {
     @Test
     @DisplayName("스타일 단종: 컬러·SKU도 같은 시각·사유로 단종(이미 단종인 컬러 7·SKU 11은 그대로), 대체 사유 400, 단종 뒤 재개 409")
     void discontinueCascade() {
+        clock.set(KNIT_END);
         assertError(() -> as(APPROVER, () -> lifecycle.changeStyle(2, Action.DISCONTINUE, "REPLACED", null)), ErrorCode.STYLE_INPUT_INVALID);
         LocalDateTime before7 = jdbc.queryForObject("SELECT DISCONTINUED_AT FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = 7", LocalDateTime.class);
         StyleLifecycleService.Result r = as(APPROVER, () -> lifecycle.changeStyle(2, Action.DISCONTINUE, "SEASON_END", "26FW 정리"));
         assertThat(r.cascadedColorIds()).containsExactly(3L);
         assertThat(r.cascadedSkuIds()).containsExactlyInAnyOrder(4L, 5L, 9L);
-        assertThat(jdbc.queryForList("SELECT DISCONTINUED_AT FROM PRD_SKU WHERE SKU_ID IN (4, 5, 9)", LocalDateTime.class)).containsOnly(NOW);
+        assertThat(jdbc.queryForList("SELECT DISCONTINUED_AT FROM PRD_SKU WHERE SKU_ID IN (4, 5, 9)", LocalDateTime.class)).containsOnly(KNIT_END);
         assertThat(jdbc.queryForList("SELECT DISCONTINUATION_REASON_CD FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = 3", String.class)).containsOnly("SEASON_END");
         assertThat(jdbc.queryForObject("SELECT DISCONTINUED_AT FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = 7", LocalDateTime.class)).isEqualTo(before7);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE STATUS_HIST_ID > ? AND AFTER_STATUS_CD = 'DISCONTINUED'"
                 + " AND STATUS_CHANGE_REASON_CD = 'SEASON_END'", Integer.class, maxStatus)).isEqualTo(5);   // 스타일 1 + 컬러 1 + SKU 3
         assertError(() -> as(APPROVER, () -> lifecycle.changeStyle(2, Action.RESUME, null, null)), ErrorCode.STYLE_STATE_CONFLICT);
         assertError(() -> as(APPROVER, () -> lifecycle.changeStyle(2, Action.DISCONTINUE, "SEASON_END", null)), ErrorCode.STYLE_STATE_CONFLICT);
+    }
+
+    @Autowired com.shop.product.service.ProductDisplayService display;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean com.shop.product.mapper.ProductDisplayMapper displayMapper;
+
+    private static final String OPEN = "SELECT STYLE_DISPLAY_CONTENT_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ? AND DISPLAY_END_AT IS NULL ORDER BY 1";
+
+    @Test
+    @DisplayName("STB-122 스타일 단종: 진행 중 표시 기록(출고 예정일·SKU 행 포함)이 모두 단종 일시·사유 단종·보존 6개월로 끝나고, 이미 끝난 기록과 다른 스타일은 그대로, 뒤의 노출 전환이 새 기록을 만들지 않음")
+    void discontinueClosesDisplay() {
+        clock.set(KNIT_END);
+        List<Long> open = jdbc.queryForList(OPEN, Long.class, 2);
+        assertThat(open).contains(16L);   // 니트 고시
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 2 AND DISPLAY_END_AT IS NULL AND STYLE_DISPLAY_CONTENT_TYPE_CD = 'SHIPMENT_SCHEDULE'", Integer.class)).isPositive();
+        List<Map<String, Object>> others = jdbc.queryForList("SELECT * FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID <> 2 OR DISPLAY_END_AT IS NOT NULL ORDER BY 1");
+        int rows = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST", Integer.class);
+
+        as(APPROVER, () -> lifecycle.changeStyle(2, Action.DISCONTINUE, "SEASON_END", null));
+        assertThat(jdbc.queryForList(OPEN, Long.class, 2)).isEmpty();
+        for (long id : open)
+            assertThat(jdbc.queryForMap("SELECT DISPLAY_END_AT, DISPLAY_END_REASON_CD, RETAIN_UNTIL_AT, UPDATED_BY FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", id))
+                    .containsEntry("DISPLAY_END_AT", KNIT_END).containsEntry("DISPLAY_END_REASON_CD", "DISCONTINUED")
+                    .containsEntry("RETAIN_UNTIL_AT", KNIT_END.plusMonths(6)).containsEntry("UPDATED_BY", String.valueOf(APPROVER));
+        for (Map<String, Object> o : others) {
+            Map<String, Object> n = jdbc.queryForMap("SELECT * FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", o.get("STYLE_DISPLAY_CONTENT_HIST_ID"));
+            assertThat(n.get("DISPLAY_END_AT")).isEqualTo(o.get("DISPLAY_END_AT"));
+            assertThat(n.get("DISPLAY_END_REASON_CD")).isEqualTo(o.get("DISPLAY_END_REASON_CD"));
+            assertThat(n.get("RETAIN_UNTIL_AT")).isEqualTo(o.get("RETAIN_UNTIL_AT"));
+        }
+        // 매일 검증은 끝난 상품을 "고시 없음"으로 세지 않는다
+        assertThat(displayMapper.check("DISPLAY_MISSING", 100)).doesNotContain("PRD_STYLE:2");
+
+        clock.set(KNIT_END.plusHours(1));
+        for (boolean on : new boolean[]{false, true}) {
+            long v = jdbc.queryForObject("SELECT ROW_VER FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = 3", Long.class);
+            as(APPROVER, () -> display.setColorDisplay(3, on, v));
+            long k = jdbc.queryForObject("SELECT ROW_VER FROM PRD_SKU WHERE SKU_ID = 5", Long.class);
+            as(APPROVER, () -> display.setSkuDisplay(5, on, k));
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST", Integer.class)).isEqualTo(rows);
+    }
+
+    @Autowired com.shop.product.service.ProductQueryService query;
+
+    @Test
+    @DisplayName("컬러만 단종 (단종컬러-1 B): 상세에 판매 종료로 남고 표시 기록도 이어지지만, 상세·장바구니에서 살 수 없고 새 주문과 결제가 막히며, 이미 산 주문의 컬러는 그대로")
+    @org.springframework.transaction.annotation.Transactional
+    void discontinuedColorStaysButCannotBeBought() {
+        String coat = "MW26FWCT001";   // 컬러 1 = SKU 1, 2. 주문 1·4·5가 이 컬러를 샀고 주문 4는 결제를 기다린다
+        assertThat(coatColor(coat).saleState).isEqualTo("ON_SALE");
+        productOrders.requireOrderable(SalesChannel.PC, List.of(1L), NOW);   // 단종 전에는 주문과 결제가 된다
+        LocalDateTime paying = LocalDateTime.of(2026, 11, 20, 22, 0);
+        LocalDateTime orderedAt = jdbc.queryForObject("SELECT ORDERED_AT FROM ORD_ORDER WHERE ORDER_ID = 4", LocalDateTime.class);
+        productOrders.requirePayable(orderPayments.lines(4), orderedAt, paying);
+        List<Long> open = jdbc.queryForList(OPEN, Long.class, 1);
+        assertThat(open).isNotEmpty();
+        List<Map<String, Object>> sold = jdbc.queryForList("SELECT * FROM ORD_ORDER_ITEM WHERE SKU_ID IN (1, 2) ORDER BY ORDER_ITEM_ID");
+        assertThat(sold).hasSizeGreaterThan(1);
+
+        as(APPROVER, () -> lifecycle.changeColor(1, Action.DISCONTINUE, "SEASON_END", null));
+        var color = coatColor(coat);   // 화면에는 남는다
+        assertThat(color.saleState).isEqualTo("ENDED");
+        assertThat(color.skus).isNotEmpty().noneMatch(k -> k.purchasable);
+        assertThat(query.bagSkus(SalesChannel.PC, List.of(1L))).singleElement().satisfies(b -> {
+            assertThat(b.saleState).isEqualTo("ENDED");
+            assertThat(b.purchasable).isFalse();
+            assertThat(b.sizes).isNotEmpty().noneMatch(z -> z.purchasable);
+        });
+        assertError(() -> productOrders.requireOrderable(SalesChannel.PC, List.of(1L), NOW), ErrorCode.PRODUCT_NOT_ORDERABLE);
+        assertError(() -> productOrders.requirePayable(orderPayments.lines(4), orderedAt, paying), ErrorCode.PRODUCT_NOT_ORDERABLE);
+        assertThat(jdbc.queryForList(OPEN, Long.class, 1)).isEqualTo(open);   // 보이는 동안 표시 기록도 이어진다
+        assertThat(jdbc.queryForList("SELECT * FROM ORD_ORDER_ITEM WHERE SKU_ID IN (1, 2) ORDER BY ORDER_ITEM_ID"))
+                .usingRecursiveComparison().isEqualTo(sold);   // 이미 산 컬러의 이름과 금액은 그대로
+    }
+
+    private com.shop.product.domain.ProductDetail.Color coatColor(String styleNo) {
+        return query.detail(SalesChannel.PC, styleNo).colors.stream().filter(c -> c.styleColorId == 1L).findFirst().orElseThrow();
+    }
+
+    @Test
+    @DisplayName("STB-122 표시 기록 하나를 닫지 못하면 단종과 먼저 닫은 기록까지 모두 되돌아감")
+    void discontinueRollsBackTogether() {
+        clock.set(KNIT_END);
+        List<Long> open = jdbc.queryForList(OPEN, Long.class, 2);
+        assertThat(open.size()).isGreaterThan(1);
+        long last = open.get(open.size() - 1);
+        org.mockito.Mockito.doReturn(0).when(displayMapper).closeHist(org.mockito.ArgumentMatchers.eq(last), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> as(APPROVER, () -> lifecycle.changeStyle(2, Action.DISCONTINUE, "SEASON_END", null)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForList(OPEN, Long.class, 2)).isEqualTo(open);
+        assertThat(saleStatus("PRD_STYLE", "STYLE_ID", 2)).isEqualTo("ON_SALE");
+        assertThat(saleStatus("PRD_STYLE_COLOR", "STYLE_COLOR_ID", 3)).isEqualTo("ON_SALE");
+        assertThat(max("STATUS_HIST_ID", "SYS_STATUS_HIST")).isEqualTo(maxStatus);
     }
 
     @Test
@@ -313,6 +414,9 @@ class StyleLifecycleTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK WHERE SKU_ID > ?", Integer.class, maxSku)).isPositive();
         jdbc.update("UPDATE INV_STOCK SET DEFECTIVE_QTY = 1 WHERE SKU_ID > ?", maxSku);
         assertThat(assertError(() -> as(APPROVER, () -> lifecycle.delete(id)), ErrorCode.STYLE_DELETE_BLOCKED).properties().get("references").toString()).contains("STOCK");
+        LimitSeed.raise(jdbc, id);
+        assertThat(assertError(() -> as(APPROVER, () -> lifecycle.delete(id)), ErrorCode.STYLE_DELETE_BLOCKED).properties().get("references").toString()).contains("DISCOUNT_LIMIT_CHANGE");
+        LimitSeed.restore(jdbc);
         jdbc.update("UPDATE INV_STOCK SET DEFECTIVE_QTY = 0 WHERE SKU_ID > ?", maxSku);
         StyleLifecycleService.Deleted d = as(APPROVER, () -> lifecycle.delete(id));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK WHERE SKU_ID > ?", Integer.class, maxSku)).isZero();

@@ -6,6 +6,7 @@ import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.order.service.OrderSummaryWriter;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -36,7 +37,7 @@ public class ReturnRequestService {
     /** 표시·광고나 계약과 다른 상품의 청약철회 기간 (전자상거래법 17조 3항) */
     public static final int SELLER_FAULT_MONTHS = 3;
     /** 판매자 귀책 사유: 반송비를 우리가 낸다. 나머지는 고객 귀책 (CL-110 A, 공통코드 CLAIM_REASON의 기본 귀책) */
-    private static final Set<String> SELLER_REASONS = Set.of("DEFECTIVE", "WRONG_DELIVERY", "MISREPRESENTATION");
+    public static final Set<String> SELLER_REASONS = Set.of("DEFECTIVE", "WRONG_DELIVERY", "MISREPRESENTATION");
     private static final Set<String> CUSTOMER_REASONS = Set.of("SIMPLE_CHANGE_OF_MIND", "SIZE_TOO_SMALL", "SIZE_TOO_LARGE", "COLOR_DESIGN_DIFFERENT", "OTHER");
     private static final DateTimeFormatter YMD = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final SecureRandom RND = new SecureRandom();
@@ -50,10 +51,12 @@ public class ReturnRequestService {
                             LocalDateTime completedAt, LocalDateTime withdrawnAt, boolean withdrawable, List<ItemView> items, String rejectionReasonCd) {}
 
     private final ClaimMapper mapper;
+    private final OrderSummaryWriter orderSummary;
     private final Clock clock;
 
-    public ReturnRequestService(ClaimMapper mapper, Clock clock) {
+    public ReturnRequestService(ClaimMapper mapper, OrderSummaryWriter orderSummary, Clock clock) {
         this.mapper = mapper;
+        this.orderSummary = orderSummary;
         this.clock = clock;
     }
 
@@ -99,12 +102,6 @@ public class ReturnRequestService {
     @Transactional(propagation = Propagation.MANDATORY)
     public int openQty(long orderItemId) {
         return mapper.lockOpenItems(orderItemId).stream().mapToInt(i -> i.requestedQty - i.approvedQty).sum();
-    }
-
-    /** 이 주문에서 판매자 잘못으로 돌려받은 수량 합계 (onArrival 뒤에 부르면 이번 수량도 든다) */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public int sellerFaultReturned(long orderId) {
-        return mapper.sumSellerFaultReturned(orderId);
     }
 
     private Map<String, Object> lockOrder(String orderNo) {
@@ -173,6 +170,7 @@ public class ReturnRequestService {
         }
         hist(c.claimId, null, "REQUESTED", "REQUESTED", 1, at, null);
         hist(c.claimId, "REQUESTED", "APPROVED", "AUTO_APPROVED", 2, at, null);
+        orderSummary.claimChanged(orderId, now());   // 끝난 주문이면 보존 기산일을 비운다 (주문 10-9 B)
         return c.claimNo;
     }
 
@@ -204,6 +202,7 @@ public class ReturnRequestService {
         if (mapper.withdraw(c.claimId, c.rowVer, at, "MEMBER", a.type().name(), a.id()) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
         hist(c.claimId, "APPROVED", "WITHDRAWN", "CUSTOMER_WITHDRAWN", c.rowVer + 1, at, null);
+        orderSummary.claimChanged(((Number) o.get("ORDER_ID")).longValue(), at);
     }
 
     /**
@@ -264,6 +263,7 @@ public class ReturnRequestService {
                 throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
             hist(claimId, "APPROVED", "COMPLETED", "PROCESS_COMPLETED", c.rowVer + 1, now, null);
         }
+        orderSummary.claimChanged(orderId, now);   // 일부 반품은 주문 상태가 그대로라 여기서 다시 잡는다 (주문 10-9 B)
     }
 
     /** 주문의 반품 신청 목록 (주문 상세 화면) */

@@ -127,6 +127,13 @@ public class ShipmentRequestService {
     /** 고객 주문 취소로 푼 출고 요청 상품 줄: 주문 상품, 재고 해제 요청 키 DLV_REQ:{출고 요청 상품 ID}:{취소 뒤 누적 취소 수량} (IC-538 A) */
     public record CanceledLine(long orderItemId, String releaseKey) {}
 
+    /** 주문들의 출고 요청을 번호 순으로 한 번에 잠근다. 주문 행을 먼저 잠근 뒤 부른다 (STB-146) */
+    public void lockForOrders(java.util.Collection<Long> orderIds) {
+        java.util.TreeSet<Long> ids = new java.util.TreeSet<>();
+        for (Long id : orderIds) ids.addAll(mapper.findRequestIdsByOrder(id));
+        if (!ids.isEmpty()) mapper.lockRequests(ids);
+    }
+
     /**
      * 고객 출고 전 주문 취소 (주문 OC-370 A, 구현 IM-389 B). 호출자가 주문 행 → 주문 상품 상세를 잠근 뒤 부른다.
      * 그 주문의 출고 요청을 ID 순으로 잠그고, 취소되지 않은 요청이 모두 출고 대기·재고 입고 대기(작업 지시 전, 보류 여부와 관계없이)일 때만

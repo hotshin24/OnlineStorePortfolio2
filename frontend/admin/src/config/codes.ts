@@ -886,6 +886,12 @@ export const OWNER_DOMAIN: CodeList = [
 export const ATTR_VALUE_TYPE: CodeList = [
   ["TEXT", "문자"], ["INTEGER", "정수"], ["DECIMAL", "소수"], ["YN", "Y/N"], ["DATE", "일자"], ["TIME", "시각"], ["CODE", "코드"],
 ];
+/** 정책값을 바꾸면 어디부터 적용되나 (공통코드 CM-59 A) */
+export const POLICY_APPLY_SCOPE: CodeList = [
+  ["NEW_TRANSACTION", "새 거래부터 적용됩니다. 이미 있는 거래는 그대로입니다."], ["NEXT_DECISION", "다음 판단부터 적용됩니다. 진행 중인 것에도 바뀐 값이 쓰입니다."], ["EXISTING_RECORD", "이미 쌓인 기록에도 적용됩니다. 줄이면 옛 기록이 지워지고 되돌릴 수 없습니다."],
+];
+/** 정책값을 화면에서 못 바꾸는 까닭 (공통코드 CM-61 A) */
+export const POLICY_EDIT_LOCK: CodeList = [["APPROVAL_CRITERION", "승인 기준이라 화면에서 바꿀 수 없음. 배포로만"], ["MIGRATION_ONLY", "화면에서 바꿀 수 없음. 배포로만"]];
 export const POLICY_UNIT: CodeList = [
   ["DAY", "일"], ["HOUR", "시간"], ["MINUTE", "분"], ["MONTH", "개월"], ["YEAR", "년"], ["COUNT", "회"], ["PIECE", "개"],
   ["PERCENT", "%"], ["KRW", "원"], ["TIME_OF_DAY", "시각"], ["SECOND", "초"], ["MULTIPLE", "배"], ["MEGABYTE", "메가바이트"],

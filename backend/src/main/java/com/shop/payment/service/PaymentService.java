@@ -14,6 +14,7 @@ import com.shop.order.service.OrderPaymentSupport;
 import com.shop.payment.PaymentPolicy;
 import com.shop.payment.domain.*;
 import com.shop.payment.mapper.PaymentMapper;
+import com.shop.payment.pg.PgCancel;
 import com.shop.payment.pg.PgClient;
 import com.shop.payment.pg.PgDeclinedException;
 import com.shop.payment.pg.PgPayment;
@@ -50,6 +51,10 @@ public class PaymentService {
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
     private static final Pattern REQUEST_KEY = Pattern.compile("[A-Za-z0-9_-]{8,64}");
     /** 결과 확정 경로 BROWSER_RETURN·SYNC_RESPONSE로 둘 수 있는 실패 사유 (CK_PAY_PAYMENT_BROWSER_RETURN, CK_PAY_PAYMENT_FAILURE_REASON_BY_STATUS) */
+    /** PG가 "취소됨, 남은 금액 0원"이라고 답함. 고객에게 남은 청구가 없다고 말해도 되는 유일한 근거 (PYC-242) */
+    static final String CANCELED_NO_BALANCE = "CANCELED_NO_BALANCE";
+    /** 전액 취소됐다고 했다가 다르게 답함. 자동으로는 정하지 않고, 담당자가 PG에 확인한 뒤 다시 조회하면 그때의 답을 따른다 (PYC-243) */
+    static final String CANCELED_CONTRADICTED = "CANCELED_CONTRADICTED";
     static final Set<String> PG_FAILURE_REASONS =
             Set.of("USER_ABORTED", "PG_DECLINED", "AUTHENTICATION_FAILED", "SAVED_CARD_INVALID", "CARRIER_LIMIT_EXCEEDED", "PG_ERROR", "OTHER");
     /** 토스 결제창 이탈 코드 */
@@ -311,6 +316,7 @@ public class PaymentService {
      *       다른 진행 중 결제가 있어도 이상 승인. 같은 트랜잭션에서 자동 전액 취소 환불 요청을 만든다 (IM-71 B, IM-92 A).</li>
      *   <li>거래 없음(r = null)·PG 중단·만료(ABORTED, EXPIRED): 결과 불명이나 승인 요청 중인 인증 완료 행만 실패로 (3-7 A).
      *       승인을 요청한 지 정책값(2분)이 지나지 않았으면 거래 없음은 쓰지 않는다.</li>
+     *   <li>PG 취소됨(CANCELED): 승인과 전액 취소가 모두 확인되면 각각 적고, 아니면 원래 상태와 확인할 수 없는 항목만 남긴다 (PYC-242).</li>
      *   <li>그 밖의 PG 상태: 바꾸지 않고 PG 상태 값만 남긴다.</li>
      * </ul>
      *
@@ -321,6 +327,20 @@ public class PaymentService {
         boolean requested = p.approvalRequestedAt != null;
         p.expectStatus = st;
         p.expectApprovalRequested = requested;
+        if ("UNKNOWN".equals(st) && CANCELED_CONTRADICTED.equals(pr.pgResultCodeRawVal)) {
+            // 답이 엇갈린 결제는 다음 답이 무엇이든 자동으로 정하지 않는다. 담당자가 다시 조회하면 이 표시를 지우고 들어온다 (PYC-243)
+            p.expectStatus = null;
+            return false;
+        }
+        if ("UNKNOWN".equals(st) && CANCELED_NO_BALANCE.equals(pr.pgResultCodeRawVal) && (r == null || !"CANCELED".equals(r.status()))) {
+            // 전액 취소됐다고 했던 결제를 PG가 이제 다르게 답함: 어느 쪽도 믿고 정하지 않는다. 담당자가 끝낸 확인도 다시 연다 (PYC-243 조건부 A)
+            p.expectStatus = null;
+            pr.pgResultCodeRawVal = CANCELED_CONTRADICTED;
+            if (r != null) pr.pgPaymentStatusRawVal = cut(r.status(), 30);
+            manual(pr, "STATUS_MISMATCH", "PG가 전액 취소됐다고 답했다가 이제 " + (r == null ? "거래 없음" : r.status()) + "이라고 답함. 어느 쪽인지 PG에 확인 필요");
+            mapper.updateProcessing(pr);
+            return false;
+        }
         if (r != null && "DONE".equals(r.status())) {
             if ("APPROVED".equals(st)) {
                 p.expectStatus = null;
@@ -335,6 +355,7 @@ public class PaymentService {
         }
         boolean open = "UNKNOWN".equals(st) || ("AUTHENTICATED".equals(st) && requested);
         if (r != null) pr.pgPaymentStatusRawVal = cut(r.status(), 30);
+        if (open && r != null && "CANCELED".equals(r.status())) return canceledAtPg(o, p, pr, r, route, now);
         if (!open || (r != null && !Set.of("ABORTED", "EXPIRED").contains(r.status()))) {
             p.expectStatus = null;
             if (r != null) mapper.updateProcessing(pr);
@@ -349,6 +370,85 @@ public class PaymentService {
         pr.pgResultCodeRawVal = r == null ? "NOT_FOUND_PAYMENT" : cut(r.status(), 50);
         finish(o, p, pr, now);
         return true;
+    }
+
+    /**
+     * 우리가 승인을 기록하지 못한 결제에 PG가 "취소됨"이라고 답함 (PYC-242 조건부 B, 2026-12-25). 우리는 취소를 보낸 적이 없으므로 PG 관리자 화면 등에서 취소된 것이다.
+     * <ul>
+     *   <li>승인과 전액 취소를 PG의 답으로 모두 확인하면 각각 적는다: 받아들이지 않은 승인 + 완료된 환불(사유 PG_CONSOLE_CANCEL). PG에 취소를 다시 보내지 않고 주문도 결제 완료로 바꾸지 않는다.</li>
+     *   <li>하나라도 확인되지 않으면 지어내지 않는다. 결제는 그대로 두고 PG 원래 상태와 확인할 수 없는 항목을 남긴다. 남은 금액이 0원이라는 답일 때만 0원이라고 적는다.</li>
+     * </ul>
+     * 카드 정보가 없는 것은 적지 않을 뿐 승인과 취소의 증거에는 넣지 않는다.
+     */
+    private boolean canceledAtPg(OrderPaymentState o, PaymentRow p, PaymentProcessingRow pr, PgPayment r, String route, LocalDateTime now) {
+        long approvedAmt = r.discountAmount() == null ? r.totalAmount() : r.discountAmount();
+        if (r.easyPay() != null) approvedAmt -= r.easyPay().discountAmount();
+        List<String> missing = new java.util.ArrayList<>();
+        if (r.approvedAt() == null) missing.add("승인 시각");
+        if (r.paymentKey() == null || r.paymentKey().isBlank()) missing.add("거래번호");
+        if (r.totalAmount() <= 0 || approvedAmt <= 0) missing.add("승인 금액");
+        List<PgCancel> cs = r.cancels() == null ? List.of() : r.cancels();
+        if (cs.isEmpty() || cs.stream().anyMatch(c -> !c.done() || c.canceledAt() == null || c.transactionKey() == null || c.transactionKey().isBlank() || c.cancelAmount() <= 0)) missing.add("취소 내역");
+        else if (cs.stream().mapToLong(PgCancel::cancelAmount).sum() != approvedAmt) missing.add("취소 금액 합계");
+        else if (r.approvedAt() != null && cs.stream().anyMatch(c -> c.canceledAt().isBefore(r.approvedAt()))) missing.add("승인과 취소의 앞뒤");
+        if (r.balanceAmount() != 0) missing.add("남은 금액 0원");
+        if (!missing.isEmpty()) {
+            p.expectStatus = null;
+            // 담당자가 같은 증빙으로 이미 끝낸 확인은 다시 열지 않는다. 증빙이 달라지면(남은 금액이 생김 등) 다시 연다 (PYC-243 조건부 A)
+            if (r.balanceAmount() == 0 && canceledCheckClosed(pr)) return false;
+            pr.pgPaymentStatusRawVal = r.status();
+            pr.pgResultCodeRawVal = r.balanceAmount() == 0 ? CANCELED_NO_BALANCE : "CANCELED_BALANCE_REMAINS";
+            manual(pr, "STATUS_MISMATCH", "PG 취소됨, 남은 금액 " + r.balanceAmount() + "원. 확인 불가: " + String.join(", ", missing));
+            mapper.updateProcessing(pr);
+            return false;
+        }
+        boolean amountMismatch = r.totalAmount() != p.requestAmt;
+        p.paymentStatusCd = "APPROVED";
+        p.approvedAmt = approvedAmt;
+        p.cardIssuerInstantDiscountAmt = r.discountAmount() == null ? 0 : r.totalAmount() - r.discountAmount();
+        p.easyPayProviderInstantDiscountAmt = r.easyPay() == null ? 0 : r.easyPay().discountAmount();
+        p.approvedAt = local(r.approvedAt());
+        p.pgTransactionNo = r.paymentKey();
+        p.pgBalanceAmt = r.balanceAmount();
+        p.pgPartialCancelableYn = r.isPartialCancelable() == null ? null : r.isPartialCancelable() ? "Y" : "N";
+        p.resultConfirmRouteCd = route;
+        p.resultConfirmedAt = now;
+        p.nextInquiryAt = null;
+        p.abnormalApprovalYn = "Y";
+        p.paymentFailureReasonCd = amountMismatch ? "AMOUNT_MISMATCH" : "OTHER";
+        pr.pgPaymentStatusRawVal = r.status();
+        pr.pgResultCodeRawVal = CANCELED_NO_BALANCE;
+        pr.pgReceiptUrl = cut(r.receiptUrl(), 500);
+        pr.resultConfirmReasonCn = "PG가 승인 뒤 전액 취소됐다고 답함(" + route + "). 승인과 취소를 각각 기록. 승인 거래 키는 확인 불가";
+        if (pr.manualCheckRequiredYn != null && "Y".equals(pr.manualCheckRequiredYn) && pr.manualCheckResolvedAt == null)
+            pr.resultConfirmReasonCn += ". 열린 예외는 담당자가 확인";
+        PaymentMethodDetailRow d = new PaymentMethodDetailRow();
+        d.paymentId = p.paymentId;
+        if (r.easyPay() != null) {
+            long cash = Math.min(r.easyPay().amount(), p.approvedAmt);
+            pr.pgEasyPayProviderRawVal = cut(r.easyPay().provider(), 10);
+            pr.easyPayInnerCashAmt = cash;
+            pr.easyPayInnerCardAmt = p.approvedAmt - cash;
+            pr.easyPayInnerMethodCd = cash == 0 ? "CARD" : cash == p.approvedAmt ? "MONEY" : "MIXED";
+            d.paymentAuthenticationProviderCd = "EASY_PAY_PROVIDER";
+        }
+        pr.cashReceiptTargetAmt = 0;   // 전액 취소돼 발급할 금액이 없다
+        if (r.card() != null) card(p, pr, d, r.card());
+        write(p);
+        mapper.updateProcessing(pr);
+        mapper.insertMethodDetail(d);
+        refunds.importPgCancels(o.orderId, p.paymentId, p.approvedAmt, p.approvedAt.toLocalDate(), cs.stream()
+                .map(c -> new RefundRequestService.PgCanceled(c.transactionKey(), c.cancelAmount(), local(c.canceledAt()), c.cardDiscountAmount(), c.easyPayDiscountAmount(), c.receiptUrl())).toList(), now);
+        return true;
+    }
+
+    /** 결제 상태는 결과 불명 그대로지만, 담당자가 PG의 전액 취소 답을 확인하고 확인 일을 끝냈는가 (PYC-243 조건부 A) */
+    static boolean canceledCheckClosed(PaymentProcessingRow pr) {
+        return CANCELED_NO_BALANCE.equals(pr.pgResultCodeRawVal) && "Y".equals(pr.manualCheckRequiredYn) && pr.manualCheckResolvedAt != null;
+    }
+
+    private LocalDateTime local(java.time.OffsetDateTime at) {
+        return at.atZoneSameInstant(clock.getZone()).toLocalDateTime().truncatedTo(ChronoUnit.MICROS);
     }
 
     /**

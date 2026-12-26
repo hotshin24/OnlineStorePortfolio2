@@ -96,6 +96,14 @@
                  WHERE h.STATUS_CHANGE_REASON_CD = 'AUTO_CONFIRMATION' AND h.STATUS_CHANGED_AT &gt;= CURDATE() - INTERVAL 8 DAY
                    AND c.CREATED_AT &lt; h.STATUS_CHANGED_AT AND (c.COMPLETED_AT IS NULL OR c.COMPLETED_AT &gt; h.STATUS_CHANGED_AT)
             </when>
+            <!-- 예정일이 이틀 넘게 지났는데 끝나지 않은 클레임도 주문 보류도 없이 확정되지 않음: 배치가 멈췄거나 계속 실패 (OC-396 A) -->
+            <when test="rule == 'CONFIRM_OVERDUE'">
+                SELECT CONCAT('ORD_ORDER_ITEM:', d.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM_DETAIL d
+                 WHERE d.ORDER_ITEM_STATUS_CD = 'DELIVERED' AND d.AUTO_PURCHASE_CONFIRM_DUE_DT &lt; CURDATE() - INTERVAL 2 DAY
+                   AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE i.ORDER_ITEM_ID = d.ORDER_ITEM_ID AND o.HELD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL)
+                   AND NOT EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
+                                    WHERE ci.ORDER_ITEM_ID = d.ORDER_ITEM_ID AND c.CLAIM_STATUS_CD NOT IN ('COMPLETED', 'WITHDRAWN', 'REJECTED'))
+            </when>
             <!-- 현재 상태: 첫 행 ORDER_CREATED가 있고 상세 상태 = 행 버전이 가장 큰 이력 행의 다음 상태 (OC-245 A) -->
             <otherwise>
                 SELECT CONCAT('ORD_ORDER_ITEM:', d.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM_DETAIL d

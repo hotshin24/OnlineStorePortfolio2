@@ -11,7 +11,7 @@ import java.util.Map;
 @Mapper
 public interface ReturnRefundMapper {
 
-    /** 주문의 배송비 근거와 반품이 있는 주문 상품 */
+    /** 주문의 배송비 근거와 주문 상품 */
     List<Map<String, Object>> findItems(@Param("orderId") long orderId);
 
     /** 그 주문 상품의 반품 원장: 순번, 수량, 확인한 때 */
@@ -20,6 +20,6 @@ public interface ReturnRefundMapper {
     /** 그 주문 상품에 걸린 환불 요청: 키, 금액, 요청한 때 */
     List<Map<String, Object>> findRefunds(@Param("orderItemId") long orderItemId);
 
-    /** since부터 반품 확인을 한 주문. 확인 중 다시 읽지 않게 번호 순 */
+    /** since부터 반품 확인이나, 결품과 못 받은 수량의 환불이 있던 반품 주문. 확인 중 다시 읽지 않게 번호 순 */
     List<Long> findOrdersReturnedSince(@Param("since") LocalDate since);
 }

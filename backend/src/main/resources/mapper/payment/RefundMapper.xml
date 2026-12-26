@@ -85,18 +85,6 @@
            <if test="beforeId != null">AND r.REFUND_REQUEST_ID &lt; #{beforeId}</if>
     </select>
 
-    <select id="findPriorWithdrawalQtys" resultType="int">
-        SELECT PHYSICAL_TOTAL_DELTA_QTY FROM INV_STOCK_LEDGER
-         WHERE STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND REVERSED_STOCK_LEDGER_ID IS NULL
-           AND LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':%')
-           AND LEDGER_KEY_VAL NOT LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':', #{seq}, ':%')
-    </select>
-
-    <select id="sumItemWithdrawalRefunds" resultType="long">
-        SELECT COALESCE(SUM(REFUND_TOTAL_AMT), 0) FROM PAY_REFUND_REQUEST
-         WHERE PAYMENT_REFUND_REASON_CD = 'CUSTOMER_WITHDRAWAL_REFUND' AND REFUND_REQUEST_KEY_VAL LIKE CONCAT('WITHDRAW:', #{orderItemId}, ':%')
-    </select>
-
     <!-- 반품 환불 금액 근거 (구현 IM-392 A): 결품 근거와 같은 값을 주문 상품으로 읽는다 -->
     <select id="findItemRefundBasis" resultType="com.shop.payment.domain.OutOfStockBasis">
         SELECT o.ORDER_ID, i.ORDER_ITEM_ID, i.ITEM_PAYMENT_AMT, d.ORDER_QTY, i.TAXATION_TYPE_CD,
@@ -137,7 +125,19 @@
     </select>
 
     <select id="countUnknownPayments" resultType="int">
+        SELECT COUNT(*) FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pp ON pp.PAYMENT_ID = p.PAYMENT_ID
+         WHERE p.ORDER_ID = #{orderId} AND p.PAYMENT_STATUS_CD = 'UNKNOWN' AND NOT (pp.PG_RESULT_CODE_RAW_VAL &lt;=&gt; 'CANCELED_NO_BALANCE')
+    </select>
+
+    <select id="countResultUnknown" resultType="int">
         SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = #{orderId} AND PAYMENT_STATUS_CD = 'UNKNOWN'
+    </select>
+
+    <!-- PG가 "취소됨, 남은 금액 0원"이라고 답한 결제가 있고 받아들인 승인이 없는 주문 (PYC-242) -->
+    <select id="countCanceledNoCharge" resultType="int">
+        SELECT COUNT(*) FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pp ON pp.PAYMENT_ID = p.PAYMENT_ID
+         WHERE p.ORDER_ID = #{orderId} AND pp.PG_RESULT_CODE_RAW_VAL = 'CANCELED_NO_BALANCE'
+           AND NOT EXISTS (SELECT 1 FROM PAY_PAYMENT x WHERE x.ORDER_ID = p.ORDER_ID AND x.PAYMENT_STATUS_CD = 'APPROVED' AND x.ABNORMAL_APPROVAL_YN = 'N')
     </select>
 
     <select id="findOrderRefunds" resultType="com.shop.payment.domain.RefundView">
