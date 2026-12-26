@@ -27,6 +27,7 @@
   background: transparent;
   border-bottom-color: transparent;
   text-shadow: var(--c-text-shadow-on-photo);
+  --header-icon-shadow: var(--c-icon-shadow-on-photo);
 }
 
 .utilityBar {
