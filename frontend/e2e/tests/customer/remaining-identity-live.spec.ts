@@ -92,9 +92,62 @@ test("F084 비회원: 문자 인증 → 접수 → 답변 → 새 창에서 재�
       const viewCode = await freshNotification("SMS", mobile), sent = check.waitForResponse(r => r.url().endsWith("/inquiries/guest/codes") && r.request().method() === "POST");
       await check.getByRole("button", { name: "Send a code", exact: true }).click(); need((await sent).ok(), "API: 조회 문자 발급 실패"); await screenCode(check, viewCode);
       await check.getByRole("button", { name: "Show my inquiry", exact: true }).click(); stage = "답변 재조회";
-      await expect(check.getByText(answer, { exact: true })).toBeVisible(); 
+      await expect(check.getByText(answer, { exact: true })).toBeVisible();
       // GuestCheck.tsx: 문자 확인 한 번에 문의 하나만 연다. 새로 고치면 앞 사람의 문의가 남지 않고 다시 확인을 받는다.
       await check.reload(); await expect(check.getByLabel("Inquiry number (required)", { exact: true })).toBeVisible(); await expect(check.getByText(answer, { exact: true })).toHaveCount(0);
     } finally { await context.close(); }
   } catch { throw Error(`F084 실패: ${stage} (코드·본문 비기록)`); }
 });
+
+for (const [kind, label] of [["VIEW", "See my data"], ["CORRECTION", "Correct my data"], ["DELETION", "Delete my data"]] as const) {
+test(`F084 개인정보 ${kind}: 화면 접수 → 처리 중 → 새 창 재인증·상태 조회`, async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000); // 접수/조회 공통 휴대폰 재발급 간격을 서버 응답대로 지킨다.
+  let stage = "문의 작성";
+  try {
+    const mobile = required(`C36_PRIVACY_${kind}_MOBILE`); need(/^01\d{8,9}$/.test(mobile), "자료: 전용 시험 휴대폰 필요");
+    const phones = ["VIEW", "CORRECTION", "DELETION"].map(k => required(`C36_PRIVACY_${k}_MOBILE`));
+    if (process.env.C36_GUEST_MOBILE) phones.push(process.env.C36_GUEST_MOBILE);
+    need(phones.every(p => /^01\d{8,9}$/.test(p)) && new Set(phones.map(p => p.slice(-4))).size === phones.length, "자료: 가짜 SMS 전용 번호의 끝 네 자리는 서로 달라야 함");
+    await page.goto("/privacy-request");
+    await page.getByRole("radio", { name: label, exact: true }).check();
+    await page.getByRole("radio", { name: "Myself", exact: true }).check();
+    await page.getByLabel("Details (required)", { exact: true }).fill(`C36-042 ${kind} 개인정보 요구 접수 시험`);
+    await page.getByLabel("Your name (required)", { exact: true }).fill("시험고객");
+    await page.getByLabel("Mobile number (required)", { exact: true }).fill(mobile);
+    await page.getByRole("checkbox", { name: /I agree to the collection of my name and mobile number/ }).check();
+    const read = await freshNotification("SMS", mobile); stage = "접수 문자 인증";
+    const sent = page.waitForResponse(r => r.url().endsWith("/inquiries/guest/codes") && r.request().method() === "POST");
+    await page.getByRole("button", { name: "Continue", exact: true }).click(); const issued = await sent; need(issued.ok(), "API: 문자 발급 실패");
+    const { resendInSec } = await issued.json();
+    need(Number.isFinite(resendInSec) && resendInSec >= 0 && resendInSec <= 60, "환경: 지원 범위 밖 재발급 정책");
+    const viewAfter = Date.now() + resendInSec * 1000;
+    await screenCode(page, read);
+    const submitted = page.waitForResponse(r => r.url().endsWith("/api/privacy-requests") && r.request().method() === "POST");
+    await page.getByRole("button", { name: "Confirm and send", exact: true }).click();
+    const result = await submitted; need(result.ok(), "API: 문의 접수 실패"); const { inquiryNo } = await result.json(); need(/^Q\d{8}-\d{6}$/.test(inquiryNo), "API: 접수 번호 형식 오류");
+    await expect(page.getByRole("heading", { name: "We've received your request", exact: true })).toBeVisible(); await expect(page.getByText(inquiryNo, { exact: true })).toBeVisible();
+    stage = "관리자 상태 변경";
+    const rows = await adminQuery<{ items: { inquiryId: number; inquiryNo: string }[] }>("GET", `/api/admin/inquiries?inquiryNo=${encodeURIComponent(inquiryNo)}`);
+    const row = rows.items.find(i => i.inquiryNo === inquiryNo); need(row, "자료: 새 개인정보 요구 없음");
+    const detail = await adminQuery<{ rowVersion: number; status: string; legalRequest: { request: string } }>("GET", `/api/admin/inquiries/${row.inquiryId}`);
+    need(detail.status === "RECEIVED" && detail.legalRequest?.request === kind, "API: 접수 상태·요구 종류 불일치");
+    const changed = await adminQuery<{ status: string }>("POST", `/api/admin/inquiries/${row.inquiryId}/assign`, { adminUserId: null, rowVersion: detail.rowVersion });
+    need(changed.status === "IN_PROGRESS", "API: 처리 중 변경 실패");
+    stage = "새 창 조회 문자 인증";
+    const context = await browser.newContext({ baseURL });
+    try {
+      const check = await context.newPage(); await check.goto("/inquiry/check");
+      await check.getByLabel("Inquiry number (required)", { exact: true }).fill(inquiryNo); await check.getByLabel("Mobile number (required)", { exact: true }).fill(mobile);
+      // 같은 번호의 SUBMIT/VIEW도 재발급 제한을 공유한다. 정책을 낮추거나 거절을 무시하지 않는다.
+      const remaining = viewAfter - Date.now();
+      if (remaining > 0) await new Promise(r => setTimeout(r, remaining));
+      const viewCode = await freshNotification("SMS", mobile), sent = check.waitForResponse(r => r.url().endsWith("/inquiries/guest/codes") && r.request().method() === "POST");
+      await check.getByRole("button", { name: "Send a code", exact: true }).click(); need((await sent).ok(), "API: 조회 문자 발급 실패"); await screenCode(check, viewCode);
+      await check.getByRole("button", { name: "Show my inquiry", exact: true }).click(); stage = "개인정보 요구 상태 재조회";
+      await expect(check.getByText("In progress", { exact: true })).toBeVisible(); await expect(check.getByText(label, { exact: true })).toBeVisible();
+      // GuestCheck.tsx: 문자 확인 한 번에 문의 하나만 연다. 새로 고치면 앞 사람의 문의가 남지 않고 다시 확인을 받는다.
+      await check.reload(); await expect(check.getByLabel("Inquiry number (required)", { exact: true })).toBeVisible(); await expect(check.getByText("In progress", { exact: true })).toHaveCount(0);
+    } finally { await context.close(); }
+  } catch { throw Error(`F084 실패: ${stage} (코드·본문 비기록)`); }
+});
+}
